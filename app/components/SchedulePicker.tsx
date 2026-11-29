@@ -7226,7 +7226,17 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
     if(!ref||!result||result.sourdoughSweetFrom==null||result.sourdoughSweetTo==null)return null;
     type Found={c:ReturnType<typeof evaluateStarterCandidate>;busy:ReturnType<typeof planBusySteps>;green:boolean;mix:number};
     const usable=(c:ReturnType<typeof evaluateStarterCandidate>)=>!!c.probe.result&&c.validation.reason!=='timing'&&c.validation.reason!=='date'&&(c.probe.result.starterEvents?.length??0)>0;
-    const wrap=(c:ReturnType<typeof evaluateStarterCandidate>):Found=>({c,busy:planBusySteps(c,candidateBlocks),green:c.probe.result?.starterPillState==='green',mix:+c.probe.start});
+    // Green as shown: the mix within the green band of the peak of the last feed before it (the shared peak model;
+    // a pinned-mix probe's pill describes its candidate, not the mix shown), so green stays green.
+    const shownGreen=(c:ReturnType<typeof evaluateStarterCandidate>)=>{
+      const mix=+c.probe.start;
+      const feeds=(c.probe.result?.starterEvents??[]).filter(e=>['last_fed','refresh','intermediate_refresh','pre_mix'].includes(e.kind)&&+e.time<=mix).sort((a,b)=>+a.time-+b.time);
+      const last=feeds.at(-1);
+      if(!last?.bellPeakTime)return false;
+      const before=feeds.at(-2);
+      return mixNearPeak(mix,+last.bellPeakTime,preMixRiseH(+last.time,+last.bellPeakTime,before?+before.time:null));
+    };
+    const wrap=(c:ReturnType<typeof evaluateStarterCandidate>):Found=>({c,busy:planBusySteps(c,candidateBlocks),green:shownGreen(c),mix:+c.probe.start});
     const anchor=+ref.probe.start;
     const better=(a:Found,b:Found)=>a.busy.total-b.busy.total||a.busy.starterFeeds-b.busy.starterFeeds||a.busy.starter-b.busy.starter
       ||Number(b.green)-Number(a.green)||a.busy.feeds-b.busy.feeds||a.busy.runUp-b.busy.runUp||Math.abs(a.mix-anchor)-Math.abs(b.mix-anchor);
@@ -7245,7 +7255,7 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
     const tryAt=(at:number)=>{
       const tries=[evaluateStarterCandidateOnce({mix:at,feed:null,refresh:null},candidateBlocks,undefined,false,undefined,pendingEatTime)];
       if(revival){probeRevivalFromMixRef.current=true;try{tries.push(evaluateStarterCandidateOnce({mix:at,feed:null,refresh:null},candidateBlocks,undefined,false,undefined,pendingEatTime));}finally{probeRevivalFromMixRef.current=false;}}
-      for(const c of tries){if(!usable(c)||+c.probe.start!==at)continue;const f=wrap(c);if(start&&f.busy.starter>start.busy.starter)continue;if(!best||better(f,best)<0)best=f;}
+      for(const c of tries){if(!usable(c)||+c.probe.start!==at)continue;const f=wrap(c);if(start&&(f.busy.starter>start.busy.starter||start.green&&!f.green))continue;if(!best||better(f,best)<0)best=f;}
     };
     const top:number[]=[];
     // At most 24 mixes are solved (each solve is the whole starter plan).
@@ -7273,7 +7283,7 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
           if(best.busy.runUp<=mix-t)break; // no shorter than the best plan's own run-up
           n++;probeRevivalAtRef.current=t;
           const c=evaluateStarterCandidateOnce({mix,feed:null,refresh:null},candidateBlocks,undefined,false,undefined,pendingEatTime);
-          if(usable(c)&&+c.probe.start===mix){const f=wrap(c);if(!(start&&f.busy.starter>start.busy.starter)&&better(f,best)<0)best=f;}
+          if(usable(c)&&+c.probe.start===mix){const f=wrap(c);if(!(start&&(f.busy.starter>start.busy.starter||start.green&&!f.green))&&better(f,best)<0)best=f;}
         }
       }finally{probeRatioRef.current=previousRatio;probeRevivalAtRef.current=previousAt;}
     }
