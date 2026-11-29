@@ -815,7 +815,7 @@ export default function FlourPicker({ blend, onBlendChange, bakeType = 'pizza', 
         {road==='type'&&<section className="manual-flour-form" aria-label={isFr?'Saisir une farine':'Enter your flour'}>
           <h3>{isFr?'Votre farine':'Your flour'}</h3>
           <label style={{display:'block',marginBottom:16}}>{isFr?'Type de farine':'Flour type'}
-            <select value={manualType} onChange={e=>setManualType(e.target.value as FlourKey)} className="manual-flour-input">
+            <select aria-label={locale==='fr'?'Type de farine':'Flour type'} value={manualType} onChange={e=>setManualType(e.target.value as FlourKey)} className="manual-flour-input">
               {(Object.keys(FLOUR_DATA) as FlourKey[]).map(type=><option key={type} value={type}>{isFr?FLOUR_DATA[type].nameFr:FLOUR_DATA[type].name}</option>)}
             </select>
           </label>
@@ -992,7 +992,7 @@ export default function FlourPicker({ blend, onBlendChange, bakeType = 'pizza', 
         {blendRoad==='type'&&<section className="manual-flour-form" aria-label={isFr?'Saisir une farine':'Enter your flour'}>
           <h3>{isFr?'Votre farine':'Your flour'}</h3>
           <label style={{display:'block',marginBottom:16}}>{isFr?'Type de farine':'Flour type'}
-            <select value={manualType} onChange={e=>setManualType(e.target.value as FlourKey)} className="manual-flour-input">
+            <select aria-label={locale==='fr'?'Type de farine':'Flour type'} value={manualType} onChange={e=>setManualType(e.target.value as FlourKey)} className="manual-flour-input">
               {(Object.keys(FLOUR_DATA) as FlourKey[]).map(type=><option key={type} value={type}>{isFr?FLOUR_DATA[type].nameFr:FLOUR_DATA[type].name}</option>)}
             </select>
           </label>

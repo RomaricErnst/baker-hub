@@ -1,4 +1,5 @@
 'use client';
+import { ovenTopWord } from '../../utils/ovenWords';
 import JourneyCompletion, { type CompletionActions } from '../JourneyCompletion';
 import { approvedPizzaImage } from '../../lib/approvedPizzaImage';
 import { useState, useEffect } from 'react';
@@ -160,7 +161,8 @@ const OVEN_GUIDANCE: Record<string, OvenGuide> = {
 
 function getOvenGuidance(ovenType: string | undefined, ovenTemp: OvenTempKey, l: 'en' | 'fr'): string[] {
   const guide = (ovenType && OVEN_GUIDANCE[ovenType]) || FALLBACK_GUIDE;
-  return (guide[ovenTemp] ?? guide.high)[l];
+  const lines = (guide[ovenTemp] ?? guide.high)[l];
+  return l === 'en' ? lines.map(line => ovenTopWord(line)) : lines;
 }
 
 
@@ -837,8 +839,8 @@ export default function BakeTab({ onBack, backLabel, maestroContext, selectedPiz
                 <div style={{padding:'20px 16px 0'}}>
                   <h3 style={{fontSize:16,margin:'0 0 12px'}}>{l === 'fr' ? 'Questions fréquentes' : 'Common questions'}</h3>
                   {BAKE_FAQ.map((f,i)=><div key={i} style={{marginBottom:16}}>
-                    <h4 style={{fontSize:14,margin:'0 0 4px'}}>{f.q[l]}</h4>
-                    <p style={{fontSize:14,lineHeight:1.6,margin:0,color:'var(--ash)'}}>{f.a[l]}</p>
+                    <h4 style={{fontSize:14,margin:'0 0 4px'}}>{l === 'en' ? ovenTopWord(f.q[l]) : f.q[l]}</h4>
+                    <p style={{fontSize:14,lineHeight:1.6,margin:0,color:'var(--ash)'}}>{l === 'en' ? ovenTopWord(f.a[l]) : f.a[l]}</p>
                   </div>)}
                 </div>
                 <div style={{padding:'12px 16px'}}>

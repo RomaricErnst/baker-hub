@@ -58,7 +58,8 @@ test('one short line says what changed, in English and French',()=>{
  for(const s of ["isFr?`rafraîchi ${r}${when}`:`feed ${r}${when}`","isFr?'un peu plus de levain':'a little more levain'","' la veille au soir':h<12?' la veille au matin':' la veille'","' the evening before':h<12?' the morning before':' the day before'"])
   assert.ok(source.includes(s),s);
  // The sheet: the lever bake first, then the default one; the Custom list the same.
- assert.match(source,/const sheetSuggestions=simpleSuggestion\?\(simpleSuggestion\.levers\?suggestedTargets\.slice\(0,2\):\[simpleSuggestion\]\):\[\];/);
+ // Round 26: the same list, with options giving the same plan made one.
+ assert.match(source,/const sheetSuggestions=\(simpleSuggestion\?\(simpleSuggestion\.levers\?suggestedTargets\.slice\(0,2\):\[simpleSuggestion\]\):\[\]\)/);
  assert.match(source,/data-suggest-levers>\{leverLine\(candidate\)\}/);
  // Choosing it plans at the raised % it was found with.
  assert.match(source,/probeBulkFactorRef\.current=candidate\.levers\?\.factor\?\?/);

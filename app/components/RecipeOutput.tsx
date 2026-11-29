@@ -437,7 +437,11 @@ export default function RecipeOutput({
   const { flour, water, salt, yeast, sourdough, oil, sugar, waterTemp, hydration, totalDough } = result;
   const enrichment = result.enrichment;
   const breadProtocol = getBreadProtocol(styleKey ?? '');
-  const enrichmentRows = enrichment ? (['milk','eggs','butter'] as const).filter(key => enrichment[key] > 0).map(key => <IngRow key={key} label={({milk:locale === 'fr' ? 'Lait' : 'Milk',eggs:locale === 'fr' ? 'Œufs sans coquille' : 'Eggs, without shells',butter:locale === 'fr' ? 'Beurre' : 'Butter'})[key]} grams={wStr(enrichment[key])} sub={key === 'eggs' ? eggCountLabel(enrichment[key], locale === 'fr') : undefined} advancedPct={mode === 'custom' ? pctStr(enrichment[key] / flour * 100) : undefined} />) : null;
+  // A warm kitchen whose water line asks for cooler water (round 26, H6: brioche at 31 °C had no word on its eggs, the
+  // dough's main liquid): the eggs and milk go in cold, straight from the fridge, as the water line says for the water.
+  const coldLiquids = !!enrichment && kitchenTemp >= 26 && typeof waterTemp === 'number' && waterTemp < kitchenTemp - 2;
+  const coldNote = locale === 'fr' ? 'froids, sortis du réfrigérateur' : 'cold, straight from the fridge';
+  const enrichmentRows = enrichment ? (['milk','eggs','butter'] as const).filter(key => enrichment[key] > 0).map(key => <IngRow key={key} label={({milk:locale === 'fr' ? 'Lait' : 'Milk',eggs:locale === 'fr' ? 'Œufs sans coquille' : 'Eggs, without shells',butter:locale === 'fr' ? 'Beurre' : 'Butter'})[key]} grams={wStr(enrichment[key])} sub={key === 'eggs' ? (coldLiquids ? `${eggCountLabel(enrichment[key], locale === 'fr')} · ${coldNote}` : eggCountLabel(enrichment[key], locale === 'fr')) : key === 'milk' && coldLiquids ? (locale === 'fr' ? 'froid, sorti du réfrigérateur' : coldNote) : undefined} advancedPct={mode === 'custom' ? pctStr(enrichment[key] / flour * 100) : undefined} />) : null;
   // Sourdough starter accounting: half the starter is flour, half water
   // (100% hydration). Subtract from the main-dough amounts so the card's
   // total actually tallies. Preferment mode has its own accounting already.

@@ -44,6 +44,8 @@ export function generateStaticParams() {
   return routing.locales.map((locale) => ({ locale }));
 }
 
+const EARLY_TAP_SCRIPT = "(function(){document.addEventListener('click',function(e){if(window.__bhReady)return;var t=e.target&&e.target.closest&&e.target.closest('[data-early-family]');if(!t)return;e.preventDefault();window.__bhEarlyFamily=t.getAttribute('data-early-family');t.setAttribute('data-early-pressed','true');},true);})();";
+
 export default async function LocaleLayout({
   children,
   params,
@@ -60,6 +62,9 @@ export default async function LocaleLayout({
     <html lang={locale} data-preview={process.env.VERCEL_ENV === 'preview' ? 'true' : undefined}>
       <head>
         <link rel="preload" href="/fonts/figtree-latin.woff2" as="font" type="font/woff2" crossOrigin="anonymous" />
+        {/* Round 26 (H1): on a slow network the home page shows long before it answers (about 32 s at 400 kbps). A tap
+            on a family card before then is kept here and replayed by the card once the page is ready (OpeningChoices). */}
+        <script dangerouslySetInnerHTML={{ __html: EARLY_TAP_SCRIPT }} />
       </head>
       <body className={`${dmMono.variable} antialiased`}>
         <NextIntlClientProvider messages={messages}>

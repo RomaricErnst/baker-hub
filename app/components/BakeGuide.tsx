@@ -40,6 +40,7 @@ import { panPizzaGuide, isPanPizzaStyle } from '../utils/panPizza';
 import { needsScaleHelp, yeastSpoonMeasure, DILUTION_BASE_YEAST_G } from '../utils/yeastMeasure';
 import { commercialDilution } from '../utils';
 import { RECORDED_ON_PLAN_MS } from '../utils/bakeExecution';
+import { ovenTopWord } from '../utils/ovenWords';
 
 interface BakeGuideProps extends WaterSettingsProps, CompletionActions {
   preparationMade?: boolean;
@@ -655,8 +656,8 @@ function StepExtras({ tips, visuals, faqKey, faqOverride, coachStepId, coachTitl
         <div style={{fontSize:15,lineHeight:1.55}}>{tips}</div>
         {faq.length > 0 && <div role="group" aria-label={l === 'fr' ? 'Questions fréquentes' : 'Common questions'} style={{marginTop:12}}>
           {faq.map((f,i)=><div key={i} style={{marginBottom:16}}>
-            <p style={{fontSize:14,fontWeight:600,margin:'0 0 4px',color:D.char}}>{guideUnitText(f.q[l], units, l)}</p>
-            <p style={{fontSize:14,lineHeight:1.6,margin:0,color:D.ash}}>{guideUnitText(f.a[l], units, l)}</p>
+            <p style={{fontSize:14,fontWeight:600,margin:'0 0 4px',color:D.char}}>{guideUnitText(l === 'en' ? ovenTopWord(f.q[l]) : f.q[l], units, l)}</p>
+            <p style={{fontSize:14,lineHeight:1.6,margin:0,color:D.ash}}>{guideUnitText(l === 'en' ? ovenTopWord(f.a[l]) : f.a[l], units, l)}</p>
           </div>)}
         </div>}
         <AskMaestro stepId={coachStepId ?? faqKey ?? 'mix'} stepTitle={coachTitle}
@@ -1847,7 +1848,9 @@ export default function BakeGuide({sharedOven,sharedStarterFeed,onStarterFed, on
           ]} />}
         </Section>
 
-        <p style={{fontSize:15,lineHeight:1.5}}><strong>{l==='fr'?'Prêt quand : ':'Ready when: '}</strong>{shortColdBulk ? (l==='fr'?'La pâte est lisse ; elle lèvera au froid.':'Smooth; it rises in the fridge.') : isRye ? (l==='fr'?'La pâte a un peu gonflé et de fines fissures apparaissent en surface.':'The dough has risen a little and fine cracks show on its surface.') : l==='fr'?'La pâte a pris environ 50 %, bombée, des bulles sur les bords.':'Risen by about half, domed, with bubbles at the edges.'}</p>
+        <p style={{fontSize:15,lineHeight:1.5}}>{/* Round 26 (H6): the short room-temperature rise before the fridge is judged by what it looks like now
+          ("Smooth; it rises in the fridge" was shown on the room-temperature rise). */}
+          {shortColdBulk ? <><strong>{l==='fr'?'Prête quand':'Ready when'}</strong>{l==='fr'?' elle est lisse et légèrement gonflée.':' it looks smooth and a little puffy.'}</> : <><strong>{l==='fr'?'Prêt quand : ':'Ready when: '}</strong>{isRye ? (l==='fr'?'La pâte a un peu gonflé et de fines fissures apparaissent en surface.':'The dough has risen a little and fine cracks show on its surface.') : l==='fr'?'La pâte a pris environ 50 %, bombée, des bulles sur les bords.':'Risen by about half, domed, with bubbles at the edges.'}</>}</p>
 
         {!breadProtocol && <StepExtras
           tips={<>
@@ -2228,7 +2231,7 @@ export default function BakeGuide({sharedOven,sharedStarterFeed,onStarterFed, on
               { bold: l === 'fr' ? 'Chauffez la sole et la voûte à cœur.' : 'Heat the floor and dome thoroughly.', note: l === 'fr' ? 'Suivez le temps de chauffe de votre four à pizza traditionnel.' : 'Follow your traditional pizza oven’s heat-up instructions.' },
               { bold: l === 'fr' ? 'Contrôlez la température de la sole avant d’enfourner.' : 'Check the floor temperature before launching.', note: l === 'fr' ? 'Laissez-la remonter entre deux pizzas.' : 'Let it recover between pizzas.' },
             ] : ovenConstruction === 'tabletop' ? ovenSteps(l === 'fr' ? [
-              { bold: 'Allumez le four à fond', note: 'gaz ou bois : flamme haute, sole visée 400–450°C' },
+              { bold: 'Allumez le four à fond', note: 'gaz ou bois : flamme haute, sole visée 400–450 °C' },
               { bold: 'Comptez 30–45 min de chauffe', note: 'la pierre doit chauffer à cœur, pas seulement en surface' },
               { bold: 'Contrôlez la sole au thermomètre infrarouge', note: 'enfournez seulement quand elle est à température' },
               { bold: 'Baissez la flamme juste avant d’enfourner', note: 'sinon le dessus brûle avant que le dessous soit cuit' },

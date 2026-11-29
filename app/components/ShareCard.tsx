@@ -61,13 +61,15 @@ function stripTime(name: string): string {
   return name.replace(/\s+\d{1,2}:\d{2}$/, '').trim();
 }
 
-function formatH(h: number): string {
+function formatH(h: number, l = 'en'): string {
   const whole = Math.floor(h);
   const mins = Math.round((h - whole) * 60);
   const rounded = Math.round(mins / 15) * 15;
-  if (rounded === 0) return `${whole}h`;
-  if (rounded === 60) return `${whole + 1}h`;
-  return `${whole}h ${rounded}m`;
+  // French « 4 h 30 », never "4h 30m" (round 26, H6).
+  const fr = l === 'fr';
+  if (rounded === 0) return fr ? `${whole} h` : `${whole}h`;
+  if (rounded === 60) return fr ? `${whole + 1} h` : `${whole + 1}h`;
+  return fr ? `${whole} h ${rounded}` : `${whole}h ${rounded}m`;
 }
 
 const LS_TITLE = 'bh_share_title';
@@ -224,8 +226,8 @@ export default function ShareCard({
   const pctLine = null; // merged inline above
 
   const timingLine = [
-    coldH > 0 ? `${l === 'fr' ? 'Au froid' : 'Cold'} ${formatH(coldH)}` : null,
-    rtH > 0 ? `${l === 'fr' ? 'À température ambiante' : 'Room temperature'} ${formatH(rtH)}` : null,
+    coldH > 0 ? `${l === 'fr' ? 'Au froid' : 'Cold'} ${formatH(coldH, l)}` : null,
+    rtH > 0 ? `${l === 'fr' ? 'À température ambiante' : 'Room temperature'} ${formatH(rtH, l)}` : null,
   ].filter(Boolean).join(' · ');
 
   const gearLine = [

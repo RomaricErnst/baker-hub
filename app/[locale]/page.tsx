@@ -2594,7 +2594,13 @@ export default function Home() {
       {id:'yeast', name:(()=>{const grams=recipeYeastTotal(cr) ?? 0, hint=yeastBuyingHint(grams, yeastType ?? 'instant', locale, units);return yeastShoppingName(yeastType ?? 'instant', locale)+(hint?` · ${hint}`:'');})(), grams:recipeYeastTotal(cr) ?? 0},
       ...(['milk','eggs','butter'] as const).map(id=>({id,name:({milk:fr?'Lait':'Milk',eggs:eggShoppingLabel(cr.enrichment?.eggs ?? 0,fr),butter:fr?'Beurre':'Butter'})[id],grams:cr.enrichment?.[id] ?? 0})),
     ];
-    if (starterFeedFlour > 0) rows.splice(cr.flourParts?.length ?? 1, 0, {id:'starter_feed_flour', name:starterFeedFlourName, grams:Math.round(starterFeedFlour)});
+    if (starterFeedFlour > 0) {
+      // The levain's flour comes from the feeds, which have their own line: the dough's first flour line leaves it out,
+      // as the pizza list does (round 26, H6: "507 g + 100 g for the feeds" for 531 g of flour in all).
+      const levainFlour = cr.sourdough && !cr.preferment ? Math.round((Number(cr.sourdough.starterGramsMid) || 0) / 2) : 0;
+      if (levainFlour > 0 && rows[0]) rows[0] = {...rows[0], grams: Math.max(0, rows[0].grams - levainFlour)};
+      rows.splice(cr.flourParts?.length ?? 1, 0, {id:'starter_feed_flour', name:starterFeedFlourName, grams:Math.round(starterFeedFlour)});
+    }
     // What the steps ask for besides the dough (finish, dusting, egg wash).
     rows.push(...breadFinishShopping(styleKey ?? '', numItems, locale));
     return rows.filter(row=>Number.isFinite(row.grams)&&row.grams>0);
@@ -5280,13 +5286,13 @@ export default function Home() {
   // What is picked, said where the choice is offered (round 23, item 11): the Recipe's row and the navigator read
   // "Pizzas · 3 of 4 chosen" once pizzas are picked, "Add pizzas (optional)" / "Optional" only while none are.
   const mealChosenLabel=!hasFillings?undefined:bakeType==='pizza'&&pizzaTallyN>0
-    ?(fr?`${pizzaTallyN} sur ${numItems} choisie${pizzaTallyN>1?'s':''}`:`${pizzaTallyN} of ${numItems} chosen`)
+    ?(pizzaTallyN>numItems?(fr?`${pizzaTallyN} pizzas pour ${numItems} pâton${numItems>1?'s':''}`:`${pizzaTallyN} pizzas for ${numItems} ball${numItems>1?'s':''}`):fr?`${pizzaTallyN} sur ${numItems} choisie${pizzaTallyN>1?'s':''}`:`${pizzaTallyN} of ${numItems} chosen`)
     :(fr?'Garnitures choisies':'Fillings chosen');
   const fillingsRowLabel=hasFillings
     ?(bakeType==='pizza'?`Pizzas · ${mealChosenLabel}`:mealChosenLabel)
     :bakeType==='pizza'?(fr?'Ajouter des pizzas (facultatif)':'Add pizzas (optional)'):(fr?'Ajouter des garnitures (facultatif)':'Add fillings (optional)');
   const pizzaTally=browsingFillings&&bakeType==='pizza'&&pizzaTallyN>0&&(qtyChosen||!!recipeGenerated)
-    ?(fr?`${pizzaTallyN} sur ${numItems} choisie${pizzaTallyN>1?'s':''}`:`${pizzaTallyN} of ${numItems} chosen`):undefined;
+    ?(pizzaTallyN>numItems?(fr?`${pizzaTallyN} pour ${numItems} pâton${numItems>1?'s':''}`:`${pizzaTallyN} for ${numItems} ball${numItems>1?'s':''}`):fr?`${pizzaTallyN} sur ${numItems} choisie${pizzaTallyN>1?'s':''}`:`${pizzaTallyN} of ${numItems} chosen`):undefined;
   const compactBakeContext = recipeGenerated && !browsingFillings && ['shopping','protocol','service'].includes(destination);
   // "Your bake" lists My bake's answers; in Custom, The basics before Customize (16 Nov 2026).
   const showStepInBar = !execution&&!mixExecution&&!browsingFillings&&!setupOverview&&['batch','organisation'].includes(destination);
@@ -6403,6 +6409,7 @@ export default function Home() {
             {pizzaPartyEnabled && (
               <div style={{ display: companionVisible ? 'block' : 'none' }}>
                 <PizzaParty
+                  onAddBalls={count=>chooseNumItems(count)}
                   locale={locale}
                   maestroContext={buildMaestroContext({recipe, schedule, styleKey, numItems, hydration: recipe?.hydration ?? 0, kitchenTemp, prefermentType, ovenType})}
                   kitchenTemp={kitchenTemp} prefermentType={prefermentType}
@@ -7202,6 +7209,7 @@ export default function Home() {
             {pizzaPartyEnabled && (
               <div style={{ display: companionVisible ? 'block' : 'none' }}>
                 <PizzaParty
+                  onAddBalls={count=>chooseNumItems(count)}
                   locale={locale}
                   maestroContext={buildMaestroContext({recipe, schedule, styleKey, numItems, hydration: recipe?.hydration ?? 0, kitchenTemp, prefermentType, ovenType})}
                   kitchenTemp={kitchenTemp} prefermentType={prefermentType}

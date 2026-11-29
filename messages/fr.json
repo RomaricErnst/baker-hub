@@ -1078,8 +1078,8 @@
         "note": "l’apprêt commence maintenant"
       },
       "coverCold": {
-        "bold": "Couvrez et réfrigérez",
-        "note": "suivez la durée de repos au froid prévue"
+        "bold": "Couvrez et mettez au frigo jusqu’à l’heure indiquée",
+        "note": ""
       }
     },
     "coldBalls": {

@@ -34,7 +34,7 @@ const ING: Record<string, Ingredient> = {
       pan:        { en: 'For pan/Detroit: cook sauce 20 min to a thick concentrate — it goes on top of the cheese and needs to hold its shape.', fr: 'Pour le style pan/Detroit : cuire la sauce 20 min en concentré épais — elle va sur le fromage et doit tenir.', timing: 20 },
       roman:      { en: 'For Pizza Romana: a light cook (10 min) works well — the thin crispy base can\'t handle excess moisture.', fr: 'Pour la Pizza Romana : une cuisson légère (10 min) est idéale — la base fine et croustillante ne supporte pas l\'excès d\'humidité.', timing: 10 },
     },
-    qtyPerPizza: { amount: 80, unit: 'g', noteEN: '3–4 tbsp · thin layer, not a pool', noteFR: '3–4 c.à.s. · couche fine, pas trop' },
+    qtyPerPizza: { amount: 80, unit: 'g', noteEN: 'about 5 tbsp · thin layer, not a pool', noteFR: 'environ 5 c.à.s. · couche fine, pas trop' },
     qtyMultiplierByStyle: { roman: 1.3, pan: 1.4 },
     bakeOrderByStyle: { pan: 'after' },
     hardToFind: true,
@@ -68,7 +68,7 @@ const ING: Record<string, Ingredient> = {
       neapolitan: { en: 'For Neapolitan: use raw hand-crushed San Marzano instead — cooked sauce scorches at 450°C. Season with salt only.', fr: 'Pour le napolitain : utiliser des San Marzano écrasées à la main crues — la sauce cuite brûle à 450 °C. Assaisonner avec du sel uniquement.', timing: 0 },
       sourdough:  { en: 'For sourdough: same as Neapolitan — use raw crushed tomatoes, do not cook.', fr: 'Pour le levain : même approche que le napolitain — tomates crues écrasées, ne pas cuire.', timing: 0 },
     },
-    qtyPerPizza: { amount: 80, unit: 'g', noteEN: '3–4 tbsp · spread to 1cm from edge', noteFR: '3–4 c.à.s. · étaler à 1cm du bord' },
+    qtyPerPizza: { amount: 80, unit: 'g', noteEN: 'about 5 tbsp · spread to 1cm from edge', noteFR: 'environ 5 c.à.s. · étaler à 1cm du bord' },
     qtyMultiplierByStyle: { roman: 1.3, pan: 1.4 },
     bakeOrderByStyle: { pan: 'after' },
     goodEnough: {
@@ -94,8 +94,9 @@ const ING: Record<string, Ingredient> = {
     name: { en: 'Fior di latte', fr: 'Fior di latte' },
     prepNote: { en: 'Slice 5 mm, drain on paper towel 30 min before baking', fr: 'Trancher à 5 mm, égoutter sur papier 30 min avant cuisson', timing: 30 },
     prepNoteByStyle: {
-      newyork: { en: 'For NY style, low-moisture mozzarella is preferred. If using fresh fior di latte: dice small and drain very well — excess moisture makes NY crust soggy.', fr: 'Pour le style NY, la mozzarella faible humidité est préférable. Si vous utilisez de la fior di latte fraîche : couper en petits dés et bien égoutter.', timing: 10 },
-      pan:     { en: 'Dice small for pan style — needs to melt into the thick base. Low-moisture preferred. Press to edges for frico crust.', fr: 'Couper en petits dés pour le style pan — doit fondre dans la base épaisse. Faible humidité préférable. Pousser jusqu\'aux bords pour la croûte frico.', timing: 5 },
+      // Round 26 (H6): the shopping list buys this fresh fior di latte; Preparation no longer says another cheese is preferred.
+      newyork: { en: 'For NY style, dice small and drain very well: excess moisture makes the crust soggy.', fr: 'Pour le style NY, couper en petits dés et bien égoutter : trop d’humidité ramollit la pâte.', timing: 10 },
+      pan:     { en: 'Dice small for pan style, drain well, and press to the edges for a frico crust.', fr: 'Couper en petits dés pour le style pan, bien égoutter, et pousser jusqu’aux bords pour la croûte frico.', timing: 5 },
     },
     qtyPerPizza: { amount: 100, unit: 'g', noteEN: '5 mm slices or tear — drained', noteFR: 'tranches 5 mm ou déchirer — bien égoutté' },
     qtyMultiplierByStyle: { roman: 1.3, pan: 1.5 },
@@ -837,6 +838,8 @@ const ING: Record<string, Ingredient> = {
   garlic: {
     id: 'garlic', category: 'veg', bakeOrder: 'before',
     name: { en: 'Garlic', fr: 'Ail' },
+    // Round 26 (H6): a slicing step ("Keep it ready to top" under Slice & chop said nothing to do).
+    prepNote: { en: 'Peel and slice thinly.', fr: 'Épluchez et émincez finement.', timing: 5 },
     isCommonPantry: true,
     qtyPerPizza: { amount: 2, unit: 'pcs', noteEN: 'cloves', noteFR: 'gousses' },
   },
@@ -1099,7 +1102,7 @@ const ING: Record<string, Ingredient> = {
   mixedPeppers: {
     id: 'mixed_peppers', category: 'veg', bakeOrder: 'before',
     name: { en: 'Mixed peppers (roasted)', fr: 'Poivrons mélangés (rôtis)' },
-    prepNote: { en: 'Slice and roast at 200°C until soft — or use jarred roasted peppers', fr: "Couper et rôtir à 200°C jusqu'à tendreté — ou utiliser des poivrons en bocal", timing: 25 },
+    prepNote: { en: 'Slice and roast at 200°C until soft — or use jarred roasted peppers', fr: "Couper et rôtir à 200 °C jusqu'à tendreté — ou utiliser des poivrons en bocal", timing: 25 },
     qtyPerPizza: { amount: 80, unit: 'g', noteEN: '1 pepper · strips', noteFR: '1 poivron · en lanières' },
     goodEnough: { name: { en: 'Jarred roasted red peppers — excellent substitute', fr: 'Poivrons rouges rôtis en bocal — excellent substitut' } },
   },

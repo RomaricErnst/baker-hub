@@ -208,6 +208,8 @@ interface Props {
   countKnown?:boolean;
   /** Main journey: the tally sits in the Your bake bar, so the line under the title stays the instruction. */
   tallyInBar?:boolean;
+  /** Over-picked: one tap sets the dough balls to the pizzas chosen (round 26, H6). */
+  onAddBalls?: (count: number) => void;
   directSelectionReturn?:boolean;
   active?:boolean;
   baseReady?:boolean;
@@ -1365,7 +1367,7 @@ export function shoppingSpoonNote(note: string | undefined, fr: boolean): string
   return spoon ? `${spoon[1]} ${fr ? 'par pizza' : 'per pizza'}` : note;
 }
 
-export default function ToppingSelector({ locale, numItems, activePill, onPillChange, t, styleKey, controlledQtys, onQtysChange, hidePillBar, onStyleChange, activeStyleKey, onStyleKeyChange, doughConfigured, onGoToMyDough, recipeIngredients,onSelectionBack,onBackToRecipe, shoppingBackLabel,onSelectionDone,selectionDoneLabel, selectionBackLabel,selectionForward,skipLabel,countKnown=true,tallyInBar=false,directSelectionReturn=false,active=true,storagePrefix="bh",baseReady=false }: Props) {
+export default function ToppingSelector({ locale, numItems, activePill, onPillChange, t, styleKey, controlledQtys, onQtysChange, hidePillBar, onStyleChange, activeStyleKey, onStyleKeyChange, doughConfigured, onGoToMyDough, recipeIngredients,onSelectionBack,onBackToRecipe, shoppingBackLabel,onSelectionDone,selectionDoneLabel, selectionBackLabel,selectionForward,skipLabel,countKnown=true,tallyInBar=false,directSelectionReturn=false,active=true,storagePrefix="bh",baseReady=false,onAddBalls }: Props) {
   const l = locale as 'en' | 'fr';
 
   // On-screen keyboard detection — position:fixed bottom bars anchor to the
@@ -1733,7 +1735,14 @@ export default function ToppingSelector({ locale, numItems, activePill, onPillCh
               ? (!countKnown ? (l === 'fr' ? 'Choisissez vos pizzas : vous fixerez la quantité ensuite.' : 'Pick your pizzas; you’ll set how many next.')
                 : <>{l === 'fr' ? `Choisissez une pizza pour chacun de vos ${numItems} pâton${numItems > 1 ? 's' : ''}.` : `Pick one for each of your ${numItems} dough ball${numItems === 1 ? '' : 's'}.`}{totalQty>0&&<>{' '}<button type="button" data-see-selection onClick={()=>setSummarySheetOpen(true)} style={{minHeight:44,margin:'-12px 0',verticalAlign:'baseline',border:0,background:'none',color:'var(--terra)',textDecoration:'underline',textUnderlineOffset:2,padding:0,font:'inherit',cursor:'pointer'}}>{l === 'fr' ? 'Voir ma sélection' : 'See my selection'}</button></>}</>)
               : <><strong style={{color:'var(--char)'}}>{!countKnown ? (l === 'fr' ? `${totalQty} choisie${totalQty > 1 ? 's' : ''}` : `${totalQty} chosen`) : totalQty > numItems
-                ? (l === 'fr' ? `${totalQty} pizzas, ${numItems} pâton${numItems > 1 ? 's' : ''} · ajoutez ${totalQty - numItems} pâton${totalQty - numItems > 1 ? 's' : ''}` : `${totalQty} pizzas, ${numItems} dough ball${numItems > 1 ? 's' : ''} · add ${totalQty - numItems} ball${totalQty - numItems > 1 ? 's' : ''}`)
+                ? (()=>{
+                    // Round 26 (H6): "9 pizzas for 8 balls: add a ball or remove a pizza", and "add a ball" does it.
+                    const extra=totalQty-numItems;
+                    const addText=l==='fr'?(extra===1?'ajoutez un pâton':`ajoutez ${extra} pâtons`):(extra===1?'add a ball':`add ${extra} balls`);
+                    const removeText=l==='fr'?(extra===1?'retirez une pizza':`retirez ${extra} pizzas`):(extra===1?'remove a pizza':`remove ${extra} pizzas`);
+                    const lead=l==='fr'?`${totalQty} pizzas pour ${numItems} pâton${numItems>1?'s':''} : `:`${totalQty} pizzas for ${numItems} ball${numItems>1?'s':''}: `;
+                    return <span data-over-pick>{lead}{onAddBalls?<button type="button" data-add-balls onClick={()=>onAddBalls(totalQty)} style={{minHeight:44,margin:'-12px 0',verticalAlign:'baseline',border:0,background:'none',color:'var(--terra)',textDecoration:'underline',textUnderlineOffset:2,padding:0,font:'inherit',fontWeight:'inherit',cursor:'pointer'}}>{addText}</button>:addText}{l==='fr'?` ou ${removeText}`:` or ${removeText}`}</span>;
+                  })()
                 : l === 'fr' ? `${totalQty} sur ${numItems} choisie${totalQty > 1 ? 's' : ''}` : `${totalQty} of ${numItems} chosen`}</strong>{' · '}<button type="button" data-see-selection onClick={()=>setSummarySheetOpen(true)} style={{minHeight:44,margin:'-12px 0',verticalAlign:'baseline',border:0,background:'none',color:'var(--terra)',textDecoration:'underline',textUnderlineOffset:2,padding:0,font:'inherit',cursor:'pointer'}}>{l === 'fr' ? 'Voir ma sélection' : 'See my selection'}</button></>}
           </p>
           {/* Dough only: skipping should not mean scrolling past the whole catalogue (16 Nov 2026 review). */}

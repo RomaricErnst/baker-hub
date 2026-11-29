@@ -43,6 +43,51 @@ for(const lang of ['en','fr']){
  test.describe(`round 26 (${lang})`,()=>{
   test.use({timezoneId:'Asia/Singapore',locale:fr?'fr-FR':'en-GB'});
 
+  test('H1: a tap on a family card before the page is ready is kept and done',async({browser})=>{
+   test.setTimeout(120000);
+   const context=await browser.newContext({serviceWorkers:'block',locale:fr?'fr-FR':'en-GB',timezoneId:'Asia/Singapore',viewport:{width:390,height:664},hasTouch:true,isMobile:true});
+   const page=await context.newPage();
+   await page.route('http://127.0.0.1:54321/**',r=>r.fulfill({status:401,contentType:'application/json',body:'{}'}));
+   // A slow network: every script arrives 4 s late, the page is drawn first.
+   await page.route('**/_next/static/chunks/**',async r=>{await new Promise(res=>setTimeout(res,4000));await r.continue();});
+   await page.goto(fr?'/fr':'/',{waitUntil:'commit'});
+   const card=page.locator('[data-early-family="pizza"]');
+   await card.waitFor({state:'visible',timeout:30000});
+   const ready=await page.evaluate(()=>!!window.__bhReady);
+   expect(ready).toBe(false);
+   await card.click();
+   await expect(card).toHaveAttribute('data-early-pressed','true');
+   // Once the page answers, the pizza styles are on screen: the tap was not lost.
+   await expect(page.getByRole('button',{name:fr?/^Napolitaine/:/^Classic Neapolitan/}).first()).toBeVisible({timeout:60000});
+   await context.close();
+  });
+
+  test('B2: a weekday focaccia dinner gets the evening-before fridge plan',async({context})=>{
+   test.setTimeout(120000);
+   await context.addInitScript(()=>{if(!localStorage.getItem('bh_profile_v1'))localStorage.setItem('bh_profile_v1',JSON.stringify({version:1,blockers:{sleep:{enabled:true,from:'23:00',to:'07:00'},work:{enabled:true,from:'09:00',to:'18:00'}}}));});
+   const page=await visit(context,'2026-12-07T12:00:00+08:00',lang);
+   await page.getByRole('button',{name:fr?'Pain & repas':'Bread & meals',exact:true}).tap();
+   await page.getByRole('button',{name:/^Focaccia\b/}).first().tap();
+   await page.getByRole('button',{name:fr?/^Quantité →$/:/^Quantity →$/}).tap();
+   await forward(page).tap();
+   await page.getByRole('slider').first().fill('22');
+   await forward(page).tap();
+   await generate(page,fr,'2026-12-09T19:30');
+   // No "Before your recipe" sheet: the recipe is made with the dough mixed Tuesday evening and kept in the fridge.
+   await expect.poll(async()=>(await stored(page))?.recipeGenerated,{timeout:20000}).toBe(true);
+   await expect(page.locator('[data-simple-decision]:visible')).toHaveCount(0);
+   const s=await stored(page);
+   const at=await page.evaluate(([a,b])=>[new Date(a).getDay(),new Date(a).getHours(),new Date(b).getDay(),new Date(b).getHours(),new Date(b).getMinutes()],[s.startTime,s.eatTime]);
+   expect(at[0]).toBe(2);expect(at[1]).toBeGreaterThanOrEqual(18);
+   expect(at.slice(2)).toEqual([3,19,30]);
+   await page.locator('[data-plan-all-steps]').first().tap();
+   await shot(page,'b2-plan');
+   const plan=await page.locator('[data-plan-all-steps]').first().locator('xpath=..').innerText();
+   console.log('PLAN',lang,plan.replace(/\n+/g,' | '));
+   // No step during work hours or the night (the plan rows carry no busy tag).
+   await expect(page.getByText(fr?/pendant un moment occupé/:/during a busy time/).filter({visible:true})).toHaveCount(0);
+  });
+
   test('B1: a late mix, the open step stays put, Adjust timing after the mix',async({context})=>{
    test.setTimeout(180000);
    const plan=await visit(context,'2026-11-28T12:00:00+08:00',lang);
@@ -66,6 +111,7 @@ for(const lang of ['en','fr']){
    await page.clock.fastForward('40:00');
    await page.waitForTimeout(1500);
    await shot(page,'b1-prep-later');
+
    await expect(page.locator('[data-guide-step]:visible:has([data-step-done])')).toHaveAttribute('data-guide-title',title);
    // Step done, late: the two answers; "Done just now" records the tap's clock on Start Dough.
    await page.locator('[data-guide-step]:visible [data-step-done] input').tap();
@@ -73,6 +119,9 @@ for(const lang of ['en','fr']){
    await page.locator('[data-guide-step]:visible [data-late-done] [data-late-now]').tap();
    await expect.poll(async()=>{const s=await stored(page);return s?.execution?.stated||s?.mixExecution?.stated;},{timeout:10000}).toBe(true);
    await shot(page,'b1-prep-done');
+   // H6: the short rise before the fridge (now the open step) is judged by what it looks like now.
+   await expect(page.locator('[data-guide-step]:visible').getByText(fr?/elle est lisse et légèrement gonflée\./:/it looks smooth and a little puffy\./).first()).toBeVisible();
+   await expect(page.getByText(fr?/elle lèvera au froid/:/it rises in the fridge/)).toHaveCount(0);
    const s=await stored(page);
    const rec=s.mixExecution??s.execution;
    expect(rec.actualAt).toBeGreaterThan(mixAt+59*60000);

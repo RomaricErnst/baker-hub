@@ -1078,8 +1078,8 @@
         "note": "final proof begins now"
       },
       "coverCold": {
-        "bold": "Cover and refrigerate",
-        "note": "follow the planned cold-rest duration"
+        "bold": "Cover and put in the fridge until the time shown",
+        "note": ""
       }
     },
     "coldBalls": {
