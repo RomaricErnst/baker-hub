@@ -38,7 +38,7 @@ test('the search: default plan first at every bake, levers only before its sugge
  // The lever scan runs after it, only on bakes before its first suggestion, the requested day then the next.
  const lever=search.indexOf('starterLeversAt(bake,candidateBlocks)');
  assert.ok(lever>search.indexOf('const plain='),'levers after the default search');
- assert.match(search,/if\(first&&\+bake>=\+first\.bake\)break;/);
+ assert.match(search,/\(!first\|\|\+bake<\+first\.bake\)/);
  assert.match(search,/for\(const offset of \[0,1\]\)/);
  assert.match(search,/return first\?\[lever,first\]:\[lever\];/);
  // Never a suggestion with an undeclared night step, the default search's included.

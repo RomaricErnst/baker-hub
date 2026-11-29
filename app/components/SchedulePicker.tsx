@@ -7910,18 +7910,26 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
       const first=plain[0];
       const dayOf=(at:Date)=>new Date(at).setHours(0,0,0,0);
       const requestedDay=dayOf(pendingEatTime);
+      const tried=new Map<number,SuggestedTargets[number]|null>();
+      const leverAt=function*(bake:Date):Generator<void,SuggestedTargets[number]|null>{
+        if(tried.has(+bake))return tried.get(+bake)!;
+        yield;
+        const candidateBlocks=blocksFor(bake);
+        const found=candidateBlocks?yield* starterLeversAt(bake,candidateBlocks):null;
+        tried.set(+bake,found);
+        return found;
+      };
       for(const offset of [0,1]){
-        let lever:SuggestedTargets[number]|null=null;
-        for(const bake of bakeChoices.slice(0,nearChoices)){
-          if(first&&+bake>=+first.bake)break;
+        const bakes=bakeChoices.slice(0,nearChoices).filter(bake=>{
           const day=dayOf(bake);
-          if(day<requestedDay+offset*86400000-3*3600000||day>requestedDay+offset*86400000+3*3600000)continue; // that calendar day (DST-safe)
-          if(+bake<=now||+bake<=+pendingEatTime)continue;
-          yield;
-          const candidateBlocks=blocksFor(bake);
-          if(!candidateBlocks)continue;
-          lever=yield* starterLeversAt(bake,candidateBlocks);
-          if(lever)break;
+          return day>=requestedDay+offset*86400000-3*3600000&&day<=requestedDay+offset*86400000+3*3600000 // that calendar day (DST-safe)
+            &&+bake>now&&+bake>+pendingEatTime&&(!first||+bake<+first.bake);
+        });
+        // Every half hour, then the quarter before a half hour that plans (the nearest), to halve the searches.
+        let lever:SuggestedTargets[number]|null=null;
+        for(let i=Math.min(1,bakes.length-1);i>=0&&i<bakes.length&&!lever;i=i===bakes.length-1?bakes.length:Math.min(i+2,bakes.length-1)){
+          const found=yield* leverAt(bakes[i]);
+          if(found)lever=(i>0?yield* leverAt(bakes[i-1]):null)??found;
         }
         // The next day only when the requested day has none (and only before the default suggestion).
         if(lever)return first?[lever,first]:[lever];
