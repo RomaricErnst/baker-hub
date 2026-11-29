@@ -7877,7 +7877,7 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
               const count=new Set(findAvailabilityConflicts(actions,candidateBlocks,now).map(({action})=>action.id+'@'+(+action.at))).size;
               const candidate={start:open.probe.start,bake,prefHours:prefOffsetH,blocks:chronologicalBlocks(candidateBlocks),starter:{...withRules,probe:open.probe},assistance:count};
               if(!count&&withRules.valid&&!starterPlanNightSteps(withRules,candidateBlocks).length){found.push(candidate);break;}
-              if(count)assisted=candidate;
+              if(count&&!starterPlanNightSteps(withRules,candidateBlocks).length)assisted=candidate;
             }
           }
         }
