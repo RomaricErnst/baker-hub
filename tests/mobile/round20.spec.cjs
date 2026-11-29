@@ -231,8 +231,8 @@ for(const fr of [false,true]){
    await loaf.getByRole('button',{name:fr?/^Quantité →$/:/^Quantity →$/}).tap();
    await forward(loaf).tap();
    if(await loaf.getByRole('slider').count()){await loaf.getByRole('slider').first().fill('22');await forward(loaf).tap();}
-   await loaf.getByRole('button',{name:L('In the fridge','Au réfrigérateur'),exact:true}).tap();
-   await forward(loaf).tap();
+   // Round 23 (item 3): the jar's state comes from the pizza's bake; the starter question is not asked again.
+   await expect(loaf.getByRole('button',{name:L('In the fridge','Au réfrigérateur'),exact:true})).toHaveCount(0);
    const d2=loaf.getByLabel(L('Bake date and time','Date et heure de cuisson'),{exact:true});
    await d2.fill('2026-11-27T11:30');await d2.blur();
    await loaf.getByRole('button',{name:L('Generate my recipe','Générer ma recette'),exact:true}).tap();

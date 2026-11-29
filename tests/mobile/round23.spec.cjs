@@ -211,7 +211,7 @@ for(const fr of [false,true]){
    await open(page,fr,SGT('2026-11-25T19:00'));
    await neapolitan(page,fr,'2026-11-26T19:30');
    // 10: the spoon, then the fresh yeast, on the yeast's own line.
-   await expect(page.locator('body')).toContainText(L(/≈ [^\n]*tsp · or [\d.]+\s?g fresh yeast/,/≈ [^\n]*c\. à café · ou [\d,]+\s?g de levure fraîche/));
+   await expect(page.locator('body')).toContainText(L(/tsp[^·\n]* · or [\d.]+\s?g fresh yeast/,/c\. à café[^·\n]* · ou [\d,]+\s?g de levure fraîche/));
    // 11: three pizzas picked.
    await page.locator('[data-add-fillings]:visible').tap();
    const card=page.getByRole('button',{name:/^Margherita(?: · \d+)?$/});

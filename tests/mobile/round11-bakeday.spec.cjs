@@ -108,8 +108,8 @@ for(const lang of ['en','fr']){
    await page.getByRole('button',{name:fr?/^Quantité →$/:/^Quantity →$/}).tap();
    await forward(page).tap();
    if(await page.getByRole('slider').count()){await page.getByRole('slider').first().fill('22');await forward(page).tap();}
-   await page.getByRole('button',{name:fr?'Au réfrigérateur':'In the fridge',exact:true}).tap();
-   await forward(page).tap();
+   // Round 23 (item 3): the jar's state comes from the pizza's bake (in the fridge); the question is not asked again.
+   await expect(page.getByRole('button',{name:fr?'Au réfrigérateur':'In the fridge',exact:true})).toHaveCount(0);
    await generate(page,fr,'2026-11-27T11:30');
    const loafCard=await starterCard(page,fr);
    const both=fr?/Rafraîchir 1:1:1 pour les deux fournées · \d+\s*g\s*:\s*\d+\s*g pour les pizzas, \d+\s*g pour/:/Feed 1:1:1 for both bakes · \d+\s*g: \d+\s*g for the pizzas, \d+\s*g for/;
