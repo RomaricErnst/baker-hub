@@ -157,11 +157,12 @@ test.describe('round 27 (en-US)',()=>{
  test('H5: en-US starts in imperial, with salt in grams',async({context})=>{
   test.setTimeout(120000);
   const page=await visit(context,'2026-11-28T12:00:00-05:00','en');
-  await neapolitan(page,false,72);
+  // The kitchen slider (kept in °C) reads in °F before any choice: aria-valuetext "72°F · Mild".
+  await neapolitan(page,false,22);
   await generate(page,false,'2026-11-29T19:30');
   await expect.poll(async()=>(await stored(page))?.recipeGenerated,{timeout:20000}).toBe(true);
   await shot(page,'h5-recipe');
-  const text=(await page.locator('main').innerText());
+  const text=(await page.locator('body').innerText());
   expect(text).toMatch(/\d+(\.\d)? oz/);
   const salt=/Salt\s*\n?\s*([\d.]+ (g|oz))/.exec(text);
   expect(salt?.[2]).toBe('g');

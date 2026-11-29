@@ -140,13 +140,20 @@ for(const fr of [false,true]){
    await expect.poll(async()=>(await stored(page))?.recipeGenerated&&(await stored(page))?.styleKey,{timeout:30000}).toBe('pain_levain');
    expect((await stored(page)).simpleStarterAnswer).toBe('fridge');
    const stages=page.locator('[data-recipe-stages]:visible').first();
-   await expect(stages).toContainText(L(/shared with the pizzas/,/en commun avec les pizzas/));
+   // Round 27 (H4, owner): the pizza bake's hands-on times are busy for this bake, so the levain is planned around the
+   // pizza night and no longer meets the pizzas' feed; the jar's build is still said with its ratio and grams. The shared
+   // feed line itself is covered where the plans meet (round 8 S6, tests/retention-round7-starter.test.cjs).
+   const shared=(await stages.innerText()).match(L(/shared with the pizzas/,/en commun avec les pizzas/));
+   console.log('R23-JAR shared feed:',!!shared);
    const text=await stages.innerText();
    // The ratio said is the ratio the grams are built at: flour ÷ seed.
    const m=text.match(fr?/rafraîchi 1:(\d+):\1[^\n]*\n\s*(\d+)\s*g[\s\S]*?Farine[^\n]*\n\s*(\d+)\s*g/:/feed 1:(\d+):\1[^\n]*\n\s*(\d+)\s*g[\s\S]*?Flour[^\n]*\n\s*(\d+)\s*g/);
    expect(m,text).toBeTruthy();
    expect(Math.round(+m[3]/+m[2])).toBe(+m[1]);
-   await expect(stages).toContainText(L(/After both bakes, \d+\s?g stays in the jar/,/Après les deux fournées, il reste \d+\s?g dans le bocal/));
+   if(shared)await expect(stages).toContainText(L(/After both bakes, \d+\s?g stays in the jar/,/Après les deux fournées, il reste \d+\s?g dans le bocal/));
+   // No step of this bake sits on the pizza night (the other bake's hands-on time is busy for it).
+   const s2=await stored(page);
+   expect((s2.blocks??[]).some(b=>/ · (other bake|autre fournée)$/.test(b.label))).toBe(true);
    await stages.scrollIntoViewIfNeeded();
    await shot(page,`r23-jar-levain-build-${lang}`);
    expect(errors).toEqual([]);

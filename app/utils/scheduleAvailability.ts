@@ -313,7 +313,8 @@ export function otherBakeBusyBlocks(steps: ReadonlyArray<{ id: string; time: num
     let to: number;
     if (step.id === 'eat') to = Math.max(bakeEnd, step.time + 15 * 60000);
     else if (step.id === 'bulk_ferm') to = Math.min(sorted[i + 1]?.time ?? step.time + 3 * 3600000, step.time + 3 * 3600000);
-    else if (step.id === 'rest') return;
+    // A starter feed of the other bake is not a clash: one jar, its feed can be shared (round 8 S6, round 23).
+    else if (step.id === 'rest' || step.id === 'feed_starter') return;
     else to = step.time + (HANDS_ON_MIN[step.id] ?? 15) * 60000;
     spans.push([step.time, to]);
   });
