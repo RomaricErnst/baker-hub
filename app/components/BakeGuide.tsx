@@ -39,10 +39,17 @@ import { leanBreadBake, guideUnitText, guideWeightText, type RoundsTakeOut } fro
 import { panPizzaGuide, isPanPizzaStyle } from '../utils/panPizza';
 import { needsScaleHelp, yeastSpoonMeasure, DILUTION_BASE_YEAST_G } from '../utils/yeastMeasure';
 import { commercialDilution } from '../utils';
+import { RECORDED_ON_PLAN_MS } from '../utils/bakeExecution';
 
 interface BakeGuideProps extends WaterSettingsProps, CompletionActions {
   preparationMade?: boolean;
   onStarterFed?:(event:StarterEvent)=>void;
+  /** A feed done at a time the baker gives (a late tap's "Done just now", or "Different time?"). */
+  onStarterFedAt?:(event:StarterEvent,at:number)=>void;
+  /** The mix done at a time the baker gives (round 26: a late tap's "Done just now"). */
+  onMixDoneAt?:(at:number)=>void;
+  /** Bumped by "Start now" on the Recipe: Preparation opens the Start Dough step. */
+  openMixRequest?:number;
   /** Undoing a feed's tick (a tap recorded no time of its own). */
   onStarterUnfed?:(event:StarterEvent)=>void;
   /** Times of starter feeds already confirmed (planned and actual): their steps read as done. */
@@ -327,9 +334,33 @@ function DoneTimeEditor({at,fr,stated,onChange}:{at:number;fr:boolean;stated:boo
   </p>;
 }
 
+/** A timed action tapped more than 15 minutes after its planned time: two plain buttons, no primary between them, and
+ *  "Different time?" beside them (round 26, owner B1.2: a late tap can mean "I forgot to tick" or "I mixed late"; only
+ *  the baker knows). "Done at 5:30pm (as planned)" keeps the plan; "Done just now · 6:10pm" records the tap's clock. */
+export function LateDoneChoice({fr,plannedAt,tappedAt,onPlanned,onAt}:{fr:boolean;plannedAt:number;tappedAt:number;onPlanned:()=>void;onAt:(at:number)=>void}){
+  const locale=fr?'fr':'en';
+  const [value,setValue]=useState<string|null>(null);
+  const local=(ms:number)=>{const d=new Date(ms);d.setMinutes(d.getMinutes()-d.getTimezoneOffset());return d.toISOString().slice(0,16);};
+  const plain={...SECONDARY_CTA,width:'auto',minHeight:44,padding:'10px 14px',fontSize:15,color:'var(--char)'} as const;
+  const link={minHeight:44,padding:'10px 0',border:0,background:'transparent',font:'inherit',fontSize:15,color:D.terra,textDecoration:'underline',textUnderlineOffset:3,cursor:'pointer'} as const;
+  const parsed=value?+new Date(value):NaN,valid=!!value&&Number.isFinite(parsed)&&parsed<=Date.now();
+  return <div data-late-done style={{display:'flex',flexWrap:'wrap',gap:8,alignItems:'center',margin:'-4px 0 12px'}}>
+    <button type="button" data-late-planned style={plain} onClick={onPlanned}>{fr?`Fait à ${formatPlanClock(new Date(plannedAt),locale)} (comme prévu)`:`Done at ${formatPlanClock(new Date(plannedAt),locale)} (as planned)`}</button>
+    <button type="button" data-late-now style={plain} onClick={()=>onAt(Date.now())}>{fr?`Fait à l’instant · ${formatPlanClock(new Date(tappedAt),locale)}`:`Done just now · ${formatPlanClock(new Date(tappedAt),locale)}`}</button>
+    {value===null
+      ?<button type="button" style={link} onClick={()=>setValue(local(Math.floor(Date.now()/300000)*300000))}>{fr?'À une autre heure ?':'Different time?'}</button>
+      :<><input type="datetime-local" aria-label={fr?'Heure réelle':'Actual time'} value={value} onChange={e=>setValue(e.target.value)} style={{minHeight:44}}/>
+        <button type="button" disabled={!valid} style={plain} onClick={()=>{if(valid)onAt(parsed);}}>{fr?'Enregistrer':'Set time'}</button></>}
+  </div>;
+}
+
+/** An unticked open step left this long is an old card on return (round 26, B1.1): a mix opened yesterday is not
+ *  the step to show today; while the baker is at it (minutes, an hour of mixing), the step stays put. */
+const OPEN_STEP_STALE_MS = 6 * 3600000;
+
 // ── Step card ────────────────────────────────────────
 function StepCard({
-  number, displayNumber = number, icon, title, time, duration, open, done, overview = false, onToggle, onDone, children, divRef, final = false, completeLabel, batchCompletion = false, preview = false, onReturnCurrent, onPrevious, onNext, hidden = false, stepPhase = 'preparation', after, previousLabel, nextLabel, passive = false, overviewNote, mark, anchor = false, action, held = false, doneAt, doneStated = false, onDoneTimeChange, until,
+  number, displayNumber = number, icon, title, time, duration, open, done, overview = false, onToggle, onDone, children, divRef, final = false, completeLabel, batchCompletion = false, preview = false, onReturnCurrent, onPrevious, onNext, hidden = false, stepPhase = 'preparation', after, previousLabel, nextLabel, passive = false, overviewNote, mark, anchor = false, action, held = false, doneAt, doneStated = false, onDoneTimeChange, until, onDoneAt,
 }: {
   number: number; displayNumber?: number; icon: React.ReactNode; title: string; overview?: boolean; totalSteps?: number;
   externalProgress?: boolean; hidden?: boolean; stepPhase?: 'preparation' | 'cooking'; previousLabel?: string; nextLabel?: string;
@@ -347,6 +378,9 @@ function StepCard({
   /** The baker gave that time; otherwise the step reads "Done" with no time. */
   doneStated?: boolean;
   onDoneTimeChange?: (at: number) => void;
+  /** A timed action (mix, preferment, starter feed) recorded at a time the baker gives. A tap more than 15 minutes
+   *  after the planned time asks which it was (round 26, owner B1): "Done at 5:30pm (as planned)" or "Done just now". */
+  onDoneAt?: (at: number) => void;
   /** When the step ends, shown as a range ("Sat 7:30–9:00pm"). */
   until?: Date | null;
   /** Shown under the step's own actions (the end-of-bake block follows "Step done"). */
@@ -365,6 +399,13 @@ function StepCard({
   });
   duration = shownDuration(number, time, duration, stepTimes);
   const TitleContainer = overview ? 'button' : 'div';
+  // A late tap on a timed action: the baker says whether it was done as planned or just now (round 26, B1.2).
+  const [lateAsk, setLateAsk] = useState<number | null>(null);
+  const tap = () => {
+    if (!done && onDoneAt && at !== undefined && Date.now() - at > RECORDED_ON_PLAN_MS) { setLateAsk(Date.now()); return; }
+    setLateAsk(null); onDone();
+  };
+  useEffect(() => { if (done) setLateAsk(null); }, [done]);
   return (
     <section ref={divRef} data-guide-step={number} data-guide-phase={stepPhase} data-guide-title={title} data-guide-done={done ? 'true' : undefined} data-guide-anchor={anchor ? 'true' : undefined} data-guide-action={(action ?? !passive) ? 'true' : undefined} data-guide-mark={overview ? mark : undefined} hidden={hidden} tabIndex={-1} aria-label={`${title} · ${fr ? 'Étape' : 'Step'} ${displayNumber}`} style={{ display: !hidden && (open || overview) ? undefined : 'none', background: D.warm, borderRadius: 0,
       // Longhands only: the bottom border changes with the overview, and a shorthand beside it makes React warn.
@@ -389,16 +430,19 @@ function StepCard({
       {open && <div id={`bake-step-${number}`} style={{ padding: overview ? '0 20px 20px' : '0 0 20px' }}>
         {preview && <p style={{color:D.smoke,fontSize:12}}>{fr ? 'Aperçu — votre progression ne change pas.' : 'Preview — your progress stays unchanged.'}</p>}
         {done && doneAt && onDoneTimeChange && <DoneTimeEditor at={doneAt} fr={fr} stated={doneStated} onChange={onDoneTimeChange}/>}
-        {held && !done && <p data-held-step style={{margin:'-8px 0 12px',fontSize:15,color:D.ash}}>{fr ? 'Fait ?' : 'Done?'} · <button type="button" onClick={onDone} style={{minHeight:44,padding:'10px 0',border:0,background:'transparent',font:'inherit',color:D.terra,textDecoration:'underline',textUnderlineOffset:3,cursor:'pointer'}}>{fr ? 'Étape faite' : 'Step done'}</button></p>}
+        {held && !done && lateAsk === null && <p data-held-step style={{margin:'-8px 0 12px',fontSize:15,color:D.ash}}>{fr ? 'Fait ?' : 'Done?'} · <button type="button" onClick={tap} style={{minHeight:44,padding:'10px 0',border:0,background:'transparent',font:'inherit',color:D.terra,textDecoration:'underline',textUnderlineOffset:3,cursor:'pointer'}}>{fr ? 'Étape faite' : 'Step done'}</button></p>}
+        {/* "Step done" near the top of the open step, full size (round 26, B1.5: an 18 px box below long panels was
+            missed, and the one tapped belonged to whatever step had opened). The bottom bar keeps back and forward only. */}
+        {!preview && !batchCompletion && !held && lateAsk === null && <label data-step-done className="bh-step-done" style={{display:'inline-flex',alignItems:'center',gap:10,fontSize:15,fontWeight:600,minHeight:44,padding:'0 14px',margin:'-4px 0 12px',border:`1.5px solid ${done ? D.sage : D.border}`,borderRadius:12,background:'var(--card, #fff)',color:D.char,cursor:'pointer'}}>
+              <input type="checkbox" checked={done} onChange={tap} title={done ? (fr ? 'Annuler cette étape' : 'Undo this step') : (fr ? 'Marquer comme terminée' : 'Mark as completed')} style={{width:22,height:22,margin:0,accentColor:D.terra}}/>
+              {fr ? 'Étape faite' : 'Step done'}
+            </label>}
+        {lateAsk !== null && !done && at !== undefined && onDoneAt && <LateDoneChoice fr={fr} plannedAt={at} tappedAt={lateAsk} onPlanned={() => { setLateAsk(null); onDone(); }} onAt={t => { setLateAsk(null); onDoneAt(t); }}/>}
         {children}
         <div className="bh-guide-actions" style={{position:'relative',borderTop:`1px solid ${D.border}`,marginTop:24,background:D.warm,paddingTop:12,paddingBottom:'max(8px, env(safe-area-inset-bottom))'}}>
         {preview ? <button type="button" onClick={onReturnCurrent} style={{minHeight:44}}>{fr ? 'Revenir à l’étape en cours' : 'Back to current step'}</button>
           : batchCompletion && !done ? <button type="button" onClick={onDone} style={{minHeight:44,padding:'8px 12px',marginBottom:8,border:`1px solid ${D.terra}`,borderRadius:10,background:D.terra,color:'white',cursor:'pointer'}}>{completeLabel}</button>
-          // One "Step done" per step: with "Done? · Step done" above, the box below would say it twice (18 Nov 2026 retention round 4).
-          : held && !done ? null : <label style={{display:'inline-flex',alignItems:'center',gap:8,fontSize:14,minHeight:44,margin:'0 0 4px',cursor:'pointer'}}>
-              <input type="checkbox" checked={done} onChange={onDone} title={done ? (fr ? 'Annuler cette étape' : 'Undo this step') : (fr ? 'Marquer comme terminée' : 'Mark as completed')} style={{width:18,height:18,margin:0,accentColor:D.terra}}/>
-              {fr ? 'Étape faite' : 'Step done'}
-            </label>}
+          : null}
         {/* Same shape as the section bars: back as text on the left, next filled on the right (14 Nov 2026 audit). */}
         <nav aria-label={fr ? 'Navigation entre les étapes' : 'Step navigation'} className="bh-guide-step-nav" style={{display:'grid',gridTemplateColumns:'minmax(0,1fr) minmax(0,2fr)',gap:12,alignItems:'center'}}>
           {onPrevious?<button type="button" className="bh-back-action" onClick={onPrevious} style={{minHeight:44,justifySelf:'start'}}><BackLabel text={previousLabel ?? (fr ? 'Étape précédente' : 'Previous step')}/></button>:<span/>}
@@ -663,7 +707,7 @@ const TERM_TO_STEPID: Record<string, string> = {
   stretch_bake:      'open',
 };
 
-export default function BakeGuide({sharedOven,sharedStarterFeed,onStarterFed, onStarterUnfed, starterFedTimes, mixingMade,onMixComplete,preparationMade, onPreparationComplete,
+export default function BakeGuide({sharedOven,sharedStarterFeed,onStarterFed, onStarterFedAt, onMixDoneAt, openMixRequest, onStarterUnfed, starterFedTimes, mixingMade,onMixComplete,preparationMade, onPreparationComplete,
   onSave,onShare,onRepeat,resultNotes,onResultNotesChange,sessionSaved,onBakedChange,completionEnabled=true,
   schedule, mixerType, styleKey, kitchenTemp, fridgeTemp = 4, measuredWaterTemp, onMeasuredWaterTempChange, waterMethod, onWaterMethodChange, spiralIceConfirmed, onSpiralIceConfirmedChange, mixingBatches, mixerCapacityG, onMixingBatchesChange, waterSource = 'room', onWaterSourceChange, numItems,
   prefermentType, oil, hydration, ovenType, ovenConstruction, prefStartTime, feedTime, starterEvents,
@@ -699,6 +743,8 @@ export default function BakeGuide({sharedOven,sharedStarterFeed,onStarterFed, on
   const batch = recipe ? mixingBatchPlan(recipe, mixerType, mixingBatches, 0, mixerCapacityG) : null;
   const batchPortions = recipe && batch && batch.count > 1 ? Array.from({length: batch.count}, (_, i) => mixingBatchPlan(recipe, mixerType, mixingBatches, i, mixerCapacityG).portion) : null;
   const stepRefs = useRef<(HTMLDivElement | null)[]>([]);
+  /** The step the overview opened for the baker (round 26, B1.1): it stays open until ticked or another is opened. */
+  const pinnedOpen = useRef(0);
   const focusRequestedStep = useRef<number | null>(null);
   const previousGuideView = useRef({active:false,phase});
   const viewedPhase = useRef<'preparation' | 'cooking' | undefined>(undefined);
@@ -710,6 +756,7 @@ export default function BakeGuide({sharedOven,sharedStarterFeed,onStarterFed, on
       if (targetPhase === 'preparation') onNavigateToPreparation?.();
     }
     focusRequestedStep.current = step;
+    pinnedOpen.current = 0;
     setCurrentStep(step);
   }
   useEffect(() => { setTotalSteps(stepRefs.current.filter(Boolean).length); });
@@ -1128,9 +1175,16 @@ export default function BakeGuide({sharedOven,sharedStarterFeed,onStarterFed, on
     returning.current = false;
     if (currentStep === guideMark.step) return;
     let seenAt = 0; try { seenAt = Number(localStorage.getItem(progressKey.replace('bh_guide_done_v2:', 'bh_guide_seen_v1:'))) || 0; } catch {}
-    const openAt = currentStep > 0 ? stepTimesCtx?.times.get(currentStep) : undefined;
-    // An open card that is finished, or planned before the marked step, is an old card.
-    const oldCard = currentStep > 0 && (stepIsDone(currentStep) || (openAt !== undefined && openAt < markAt));
+    const openStep = currentStep > 0 ? currentStep : pinnedStillOpen();
+    const openAt = openStep > 0 ? stepTimesCtx?.times.get(openStep) : undefined;
+    // An open step the baker has not ticked stays open on its own panel (round 26, owner B1.1: the Start Dough card
+    // turned into "Let the dough rise" while the baker mixed, and "Step done" ticked the rise). Only after a long
+    // absence (`OPEN_STEP_STALE_MS`) is an unticked card planned before the marked step an old card; a finished one
+    // always is.
+    const away = seenAt > 0 && Date.now() - seenAt > OPEN_STEP_STALE_MS;
+    const oldCard = openStep > 0 && (stepIsDone(openStep) || (away && openAt !== undefined && openAt < markAt));
+    if (openStep > 0 && !oldCard) return;
+    if (oldCard) pinnedOpen.current = 0;
     const becameDue = guideMark.kind === 'now' && seenAt > 0 && markAt > seenAt;
     if (!oldCard && !becameDue) return;
     // The oven step lives in Baking & serving: Preparation shows its overview, whose button leads there.
@@ -1140,13 +1194,33 @@ export default function BakeGuide({sharedOven,sharedStarterFeed,onStarterFed, on
     if (guideMark.kind === 'next' && markAt - Date.now() > 30 * 60000) { if (oldCard) { setCurrentStep(0); phasePositions.current[phase] = 0; } return; }
     navigateGuideStep(guideMark.step);
   });
+  // "Start now" on the Recipe opens the Start Dough step itself (round 26, B1.2), not whatever the clock marks.
+  const seenMixRequest = useRef(openMixRequest ?? 0);
+  useEffect(() => {
+    if (!openMixRequest || openMixRequest === seenMixRequest.current || !active || phase !== 'preparation') return;
+    const mix = [...stepKinds.current.entries()].find(([n, kind]) => kind.mixing && !!stepRefs.current[n])?.[0];
+    if (mix === undefined) return;
+    seenMixRequest.current = openMixRequest;
+    returning.current = false;
+    navigateGuideStep(mix);
+  });
   let firstPendingPreparation = 0;
   // The overview opens one step when it is due within 30 minutes: the marked Preparation step, else the first pending one.
+  // An open step never switches under the baker (round 26, owner B1.1): the step the overview opened stays open on its
+  // panel until the baker ticks it or opens another; the clock moves only the Now mark and the bar (rule A).
+  const pinnedStillOpen = () => {
+    const p = pinnedOpen.current;
+    return p > 0 && phase === 'preparation' && stepRefs.current[p]?.dataset.guidePhase === 'preparation' && !stepIsDone(p) ? p : 0;
+  };
   const overviewOpens = (s: number) => {
+    const pinned = pinnedStillOpen();
+    if (pinned) return s === pinned;
     if (guideMark?.cooking) return false;
     const step = guideMark ? guideMark.step : firstPendingPreparation;
     const at = stepTimesCtx?.times.get(s);
-    return step === s && at !== undefined && at - Date.now() <= 30 * 60000;
+    const opens = step === s && at !== undefined && at - Date.now() <= 30 * 60000;
+    if (opens && currentStep === 0 && active) pinnedOpen.current = s;
+    return opens;
   };
   let stepNum = 0;
   let lastStep = 0;
@@ -1185,7 +1259,22 @@ export default function BakeGuide({sharedOven,sharedStarterFeed,onStarterFed, on
       open: currentStep === s || (currentStep === 0 && phase === 'preparation' && stepPhase === 'preparation' && overviewOpens(s)),
       done: actionDone,
       onToggle: () => navigateGuideStep(s),
+      // A timed action tapped late asks which it was (round 26, B1.2); the time the baker gives is recorded as stated.
+      onDoneAt: (() => {
+        const record = actionDone ? undefined
+          : starterFeed && onStarterFedAt ? (at: number) => onStarterFedAt(starterFeed, at)
+          : firstAction && onPrefTimeChange ? onPrefTimeChange
+          : mixing && onMixComplete && onMixDoneAt ? (at: number) => { onMixDoneAt(at); setActiveBatch(0); try { localStorage.setItem(progressKey + ':batch', '0'); } catch {} }
+          : undefined;
+        return record && ((at: number) => {
+          if (pinnedOpen.current === s) pinnedOpen.current = 0;
+          record(at);
+          if (!doneSteps.has(s)) { const next = new Set(doneSteps); next.add(s); setDoneSteps(next); saveProgress(next); }
+        });
+      })(),
       onDone: () => {
+        // The step the baker ticks is the step whose panel it is in; ticking it releases the open panel (round 26, B1.1).
+        if (pinnedOpen.current === s) pinnedOpen.current = 0;
         if(starterFeed)(actionDone?onStarterUnfed:onStarterFed)?.(starterFeed);
         if(firstAction)onPreparationComplete?.(!actionDone);
         if(mixing&&onMixComplete)onMixComplete(!actionDone);

@@ -1,0 +1,97 @@
+const {test,expect}=require('../../.ci-tools/node_modules/@playwright/test');
+
+// 29 Nov 2026 round 26 (final fresh-eyes test), EN and FR.
+// B1 bake day: a late mix offers "Done at … (as planned)" / "Done just now"; the open step stays put while the clock
+//    moves; Adjust timing after a recorded mix moves only the remaining steps.
+// B2 weekday dinner: focaccia, work 9–6 + nights, 22 °C, Wed 7:30pm gets the evening-before fridge plan.
+// H1 an early tap on a family card works before hydration.
+// H6 texts.
+// R26_SHOTS=<dir> saves screenshots for review.
+const shot=async(page,name)=>{if(process.env.R26_SHOTS)await page.screenshot({path:`${process.env.R26_SHOTS}/${name}-${page.viewportSize().width}.png`,fullPage:true});};
+const stored=page=>page.evaluate(()=>JSON.parse(localStorage.getItem('bh_session_v1')||'null'));
+const forward=page=>page.locator('.bh-step-actions:visible [data-bh-forward]:visible');
+async function visit(context,at,lang){
+ const page=await context.newPage();
+ await page.clock.install({time:new Date(at)});
+ await page.route('http://127.0.0.1:54321/**',r=>r.fulfill({status:401,contentType:'application/json',body:'{}'}));
+ await page.goto(lang==='fr'?'/fr':'/');
+ return page;
+}
+async function generate(page,fr,bake){
+ const date=page.getByLabel(fr?'Date et heure de cuisson':'Bake date and time',{exact:true});
+ await date.fill(bake);await date.blur();
+ const go=page.getByRole('button',{name:fr?'Générer ma recette':'Generate my recipe',exact:true});
+ await expect(go).toBeEnabled({timeout:20000});await go.tap();
+ await page.waitForTimeout(800);
+}
+async function section(page,fr,name){
+ const t=page.locator('.bh-bake-navigator-trigger');
+ if(await t.getAttribute('aria-expanded')!=='true')await t.tap();
+ await page.getByRole('navigation',{name:fr?'Votre fournée':'Your bake',exact:true}).getByRole('button').filter({has:page.getByText(name,{exact:true})}).first().tap();
+}
+async function neapolitan(page,fr,temp){
+ await page.getByRole('button',{name:/^Pizza/}).first().tap();
+ await page.getByRole('button',{name:fr?/^Napolitaine/:/^Classic Neapolitan/}).first().tap();
+ await page.getByRole('button',{name:fr?/^Quantité →$/:/^Quantity →$/}).tap();
+ await forward(page).tap();
+ await page.getByRole('slider').first().fill(String(temp));
+ await forward(page).tap();
+}
+
+for(const lang of ['en','fr']){
+ const fr=lang==='fr';
+ test.describe(`round 26 (${lang})`,()=>{
+  test.use({timezoneId:'Asia/Singapore',locale:fr?'fr-FR':'en-GB'});
+
+  test('B1: a late mix, the open step stays put, Adjust timing after the mix',async({context})=>{
+   test.setTimeout(180000);
+   const plan=await visit(context,'2026-11-28T12:00:00+08:00',lang);
+   await neapolitan(plan,fr,22);
+   await generate(plan,fr,'2026-11-30T19:30');
+   await expect.poll(async()=>(await stored(plan))?.recipeGenerated,{timeout:20000}).toBe(true);
+   const mixAt=(await stored(plan)).startTime;
+   await plan.close();
+   const page=await visit(context,mixAt+20*60000,lang);
+   const resume=page.getByRole('button',{name:fr?/Reprendre/:/Resume/}).first();
+   await expect(resume).toBeVisible({timeout:20000});await resume.tap();
+   await section(page,fr,fr?'Préparation':'Preparation');
+   await shot(page,'b1-prep-late');
+   // The question sits at the top of Preparation, with both answers and Different time?.
+   await expect(page.locator('.bh-start-status [data-late-planned]')).toBeVisible();
+   await expect(page.locator('.bh-start-status [data-late-now]')).toBeVisible();
+   // The Start Dough step is open (due); 40 minutes on, the clock marks the rise but the panel stays Start Dough.
+   const open=page.locator('[data-guide-step]:visible:has([data-step-done])');
+   await expect(open).toHaveCount(1);
+   const title=await open.getAttribute('data-guide-title');
+   await page.clock.fastForward('40:00');
+   await page.waitForTimeout(1500);
+   await shot(page,'b1-prep-later');
+   await expect(page.locator('[data-guide-step]:visible:has([data-step-done])')).toHaveAttribute('data-guide-title',title);
+   // Step done, late: the two answers; "Done just now" records the tap's clock on Start Dough.
+   await page.locator('[data-guide-step]:visible [data-step-done] input').tap();
+   await expect(page.locator('[data-guide-step]:visible [data-late-done] [data-late-planned]')).toBeVisible();
+   await page.locator('[data-guide-step]:visible [data-late-done] [data-late-now]').tap();
+   await expect.poll(async()=>{const s=await stored(page);return s?.execution?.stated||s?.mixExecution?.stated;},{timeout:10000}).toBe(true);
+   await shot(page,'b1-prep-done');
+   const s=await stored(page);
+   const rec=s.mixExecution??s.execution;
+   expect(rec.actualAt).toBeGreaterThan(mixAt+59*60000);
+   // Adjust timing after the mix: in Preparation, the bake time only; the recorded mix stays, the rest moves.
+   await page.getByRole('button',{name:fr?'Ajuster les horaires':'Adjust timing',exact:true}).filter({visible:true}).first().tap();
+   const editor=page.locator('[data-remaining-timing]');
+   await expect(editor).toBeVisible();
+   await expect(page.getByText(fr?/une heure déjà passée/:/which has passed/)).toHaveCount(0);
+   await expect(page.getByText(/poolish/i).filter({visible:true})).toHaveCount(0);
+   const local=await page.evaluate(ms=>{const d=new Date(ms);d.setMinutes(d.getMinutes()-d.getTimezoneOffset());return d.toISOString().slice(0,16);},s.eatTime+30*60000);
+   await editor.locator('input[type="datetime-local"]').fill(local);
+   await editor.locator('[data-remaining-apply]').tap();
+   await expect.poll(async()=>(await stored(page)).eatTime,{timeout:10000}).toBe(s.eatTime+30*60000);
+   const after=await stored(page);
+   expect(after.startTime).toBe(rec.actualAt);
+   expect(after.executionClash).toBeFalsy();
+   // Still in Preparation (never setup).
+   await expect(page.locator('[data-preparation-timing]')).toBeVisible();
+   await shot(page,'b1-adjusted');
+  });
+ });
+}

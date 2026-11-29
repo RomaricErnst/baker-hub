@@ -621,7 +621,7 @@ body:has([role="dialog"][aria-modal="true"]) .bh-step-actions, body:has([role="d
 .bh-start-status .bh-start-link { display: block; min-height: 44px; padding: 10px 0; border: none; background: transparent; font: inherit; font-size: 15px; color: var(--terra); text-decoration: underline; text-underline-offset: 3px; }
 .bh-start-actions .bh-start-link { display: inline-block; padding-inline: 4px; }
 .bh-start-status .bh-start-compact { display: flex; flex-wrap: wrap; align-items: center; column-gap: 12px; margin: 0; font-size: 15px; }
-.bh-start-compact .bh-start-link { display: inline-block; padding-inline: 0; font-size: 14px; }
+.bh-start-compact .bh-start-link { display: inline-block; padding-inline: 0; font-size: 14px; min-width: 44px; } /* round 26: Undo was 34 px wide */
 .bh-start-status:has(.bh-start-compact) { padding: 0 12px; }
 .bh-start-status input { display: block; max-width: 100%; }
 .bh-start-status details { margin-top: 12px; }

@@ -14,24 +14,28 @@ export function statusTime(at:number,now:number,fr:boolean){
 }
 import {useState} from 'react';
 import type {BakeExecution} from '../utils/bakeExecution';
-import {preparationStatus} from '../utils/bakeExecution';
+import {preparationStatus,RECORDED_ON_PLAN_MS} from '../utils/bakeExecution';
 
-export default function BakeStartStatus({fr,method,plannedAt,now,execution,preparing,superseded=false,onMade,onNotYet,onRecipe,onNext,onUndo}:{
+export default function BakeStartStatus({fr,method,plannedAt,now,execution,preparing,superseded=false,ovenDue=false,onMade,onNotYet,onRecipe,onNext,onUndo}:{
   fr:boolean;method:'none'|'poolish'|'biga';plannedAt:number;now:number;execution?:BakeExecution;preparing:boolean;
+  /** The clock is on the oven: Preparation's question has done its job (round 26). */
+  ovenDue?:boolean;
   /** A later step of the plan is now current: the confirmation note, or the unanswered question, has done its job. */
   superseded?:boolean;
   onMade:(at:number)=>void;onNotYet:()=>void;onRecipe:()=>void;onNext:()=>void;onUndo:()=>void;
 }) {
   const [different,setDifferent]=useState(false),[time,setTime]=useState('');
   const status=preparationStatus(plannedAt,execution,now);
-  // In Preparation the step itself says it all (round 21, owner): "Step done", then "Different time?" on the step
-  // (prefilled with the tap's own clock); the separate "Start Dough / Done now" card above the steps is gone.
-  if(preparing)return null;
-  // Outside Preparation nothing is asked before the planned time.
+  // Nothing is asked before the planned time.
   if(status==='planned')return null;
+  // Round 26 (owner B1.3): "Have you mixed the dough? … Different time?" sits at the top of Preparation too, once the
+  // step is more than 15 minutes late and nothing is recorded (the step's own "Step done" covers the first 15 minutes,
+  // and a recorded fact is said on its step). The clock moving to a later step does not hide it there: only the oven does.
+  const late=now-plannedAt>RECORDED_ON_PLAN_MS;
+  if(preparing&&(execution||!late||status!=='unconfirmed'||ovenDue))return null;
   // At the planned minute the honest answer is "starting now": for the first 45 minutes it is a start,
   // not a question; in Preparation the step itself (marked Now) takes over (16 Nov retention review).
-  const starting=!execution&&status==='unconfirmed'&&now-plannedAt<45*60_000;
+  const starting=!preparing&&!execution&&status==='unconfirmed'&&now-plannedAt<45*60_000;
   // Once confirmed, the note stays for half an hour, not for the rest of the bake (retention review).
   if(execution&&now-(execution.recordedAt??execution.actualAt)>30*60_000)return null;
   // Once a later step is the one to do, the note goes (17 Nov 2026 retention round 2); right after the tap it
@@ -39,7 +43,7 @@ export default function BakeStartStatus({fr,method,plannedAt,now,execution,prepa
   if(execution&&superseded&&now-(execution.recordedAt??execution.actualAt)>5*60_000)return null;
   // A question is an optional shortcut, never a gate: once the clock has moved on to a later step the bake
   // simply follows it, and the question goes (18 Nov 2026 retention round 3).
-  if(!execution&&superseded)return null;
+  if(!execution&&superseded&&!preparing)return null;
     const fmt=(at:number)=>statusTime(at,now,fr);
   const noun=method==='none'?(fr?'la pâte':'the dough'):method==='biga'?(fr?'la biga':'the biga'):(fr?'le poolish':'the poolish');
   const editTime=(at:number)=>{const date=new Date(at);date.setMinutes(date.getMinutes()-date.getTimezoneOffset());setTime(date.toISOString().slice(0,16));setDifferent(true);};
@@ -53,12 +57,20 @@ export default function BakeStartStatus({fr,method,plannedAt,now,execution,prepa
     ):<>
       {starting?<>
         <p><strong>{method==='none'?(fr?'C’est l’heure de pétrir':'Time to mix the dough'):(fr?`C’est l’heure de préparer ${noun}`:`Time to make ${noun}`)}</strong></p>
-        <div className="bh-start-actions"><button type="button" style={STATUS_ANSWER} onClick={onNext}>{fr?'Je commence →':'Start now →'}</button><button type="button" style={STATUS_BUTTON} onClick={()=>onMade(plannedAt)}>{fr?'Déjà fait':'Already done'}</button></div>
+        <div className="bh-start-actions"><button type="button" style={STATUS_ANSWER} onClick={()=>{
+          // More than 15 minutes late, "Start now" is the time it starts: recorded, and said ("Dough started · 6:10pm",
+          // Change time) (round 26, owner B1.2). On time it opens the step, the plan's time stands.
+          if(Date.now()-plannedAt>RECORDED_ON_PLAN_MS)onMade(Date.now());
+          onNext();}}>{fr?'Je commence →':'Start now →'}</button><button type="button" style={STATUS_BUTTON} onClick={()=>onMade(plannedAt)}>{fr?'Déjà fait':'Already done'}</button></div>
       </>:<>
       <p><strong>{method==='none'?(status==='unconfirmed'?(fr?'Avez-vous pétri la pâte ?':'Have you mixed the dough?'):(fr?'Pétrir la pâte':'Start Dough')):status==='unconfirmed'?(fr?`Avez-vous préparé ${noun} ?`:`Have you made ${noun}?`):(fr?`Préparer ${noun}`:`Make ${noun}`)}</strong></p>
       <div className="bh-start-actions">
         {/* FR: "Oui, à 19h00" the same day, "Oui, le ven. 20 nov. · 19h00" another day (18 Nov 2026 retention round 3). */}
-        {status==='unconfirmed'&&<button type="button" style={STATUS_ANSWER} onClick={()=>onMade(plannedAt)}>{fr?(new Date(plannedAt).toDateString()===new Date(now).toDateString()?'Oui, à':'Oui, le'):'Yes, at'} {fmt(plannedAt)}</button>}
+        {/* More than 15 minutes late, a tap can mean "I forgot to tick" or "I mixed late": two plain buttons, no
+            primary between them (round 26, owner B1.2). Within 15 minutes, one tap as before. */}
+        {status==='unconfirmed'&&late&&<button type="button" data-late-planned style={STATUS_BUTTON} onClick={()=>onMade(plannedAt)}>{fr?`Fait ${new Date(plannedAt).toDateString()===new Date(now).toDateString()?'à':'le'} ${fmt(plannedAt)} (comme prévu)`:`Done at ${fmt(plannedAt)} (as planned)`}</button>}
+        {status==='unconfirmed'&&late&&<button type="button" data-late-now style={STATUS_BUTTON} onClick={()=>onMade(Date.now())}>{fr?`Fait à l’instant · ${fmt(now)}`:`Done just now · ${fmt(now)}`}</button>}
+        {status==='unconfirmed'&&!late&&<button type="button" style={STATUS_ANSWER} onClick={()=>onMade(plannedAt)}>{fr?(new Date(plannedAt).toDateString()===new Date(now).toDateString()?'Oui, à':'Oui, le'):'Yes, at'} {fmt(plannedAt)}</button>}
         {status==='unconfirmed'&&<button type="button" style={STATUS_BUTTON} onClick={onNotYet}>{fr?'Pas encore · Actualiser le plan':'Not yet · Update plan'}</button>}
       </div>
       <button type="button" className="bh-start-link" onClick={()=>{if(!different&&!time){const d=new Date(Math.floor(Date.now()/300000)*300000);d.setMinutes(d.getMinutes()-d.getTimezoneOffset());setTime(d.toISOString().slice(0,16));}setDifferent(!different);}}>{fr?'À une autre heure ?':'Different time?'}</button>

@@ -11,15 +11,24 @@ function render(overrides={}){
  const props={fr:false,method:'none',plannedAt,now:NOW,preparing:false,onMade(){},onNotYet(){},onRecipe(){},onNext(){},onUndo(){},...overrides};
  return renderToStaticMarkup(React.createElement(Status,props));
 }
-test('overdue preparation asks one question with one yes and one not-yet action in both languages',()=>{
+test('overdue preparation asks one question in both languages; within 15 minutes one yes, later the two answers (round 26)',()=>{
  for(const fr of [false,true])for(const method of ['none','poolish','biga'])for(const preparing of [false,true]){
+  // Within the plan's 15 minutes: in Preparation the step says it (Step done); elsewhere one "Yes, at …".
+  const onTime=render({fr,method,preparing,plannedAt:NOW-10*60000});
+  if(preparing)assert.equal(onTime,'');
+  else assert.match(onTime,fr?/Je commence →/:/Start now →/);
+  // 30 minutes late, outside Preparation: one "Yes, at …" no more (the two answers, below).
+  if(!preparing)assert.doesNotMatch(render({fr,method,preparing,plannedAt:NOW-60*60000}),fr?/Oui, à/:/Yes, at/);
+  // An hour late (round 26, owner B1.2/B1.3): also at the top of Preparation, two plain answers, no primary.
   const html=render({fr,method,preparing});
-  // Round 21 (P): in Preparation the step says it (Step done, Different time?): no card at all.
-  if(preparing){assert.equal(html,'');continue;}
-  // Same day in FR: "Oui, à 11h00" (18 Nov 2026 retention round 3).
-  assert.equal((html.match(fr?/Oui, à/g:/Yes, at/g)||[]).length,1);
+  assert.match(html,fr?/Fait à 11h00 \(comme prévu\)/:/Done at 11:00am \(as planned\)/);
+  assert.match(html,fr?/Fait à l’instant · 12h00/:/Done just now · 12:00pm/);
+  assert.doesNotMatch(html,fr?/Oui, à/:/Yes, at/);
+  assert.doesNotMatch(html,/font-weight:600/,'no primary between the two answers');
   assert.equal((html.match(fr?/Pas encore/g:/Not yet/g)||[]).length,1);
-  assert.doesNotMatch(html,/Made now|Préparé maintenant|Mixed now|Pétrie maintenant|Start mixing now|Commencer le pétrissage maintenant/,'the overdue question must not offer competing completion actions');
+  assert.match(html,fr?/À une autre heure \?/:/Different time\?/);
+  // The oven's time: Preparation's question has done its job.
+  if(preparing)assert.equal(render({fr,method,preparing,ovenDue:true}),'');
  }
 });
 test('future preparation does not interrupt recipe viewing; a recorded fact does not ask again',()=>{
@@ -70,8 +79,8 @@ test('the first 45 minutes after the planned start offer a start, not the did-yo
  }
 });
 
-test('another day reads "Oui, le …"; a question the clock has moved past goes (18 Nov 2026 retention round 3)',()=>{
+test('another day reads "Fait le …"; a question the clock has moved past goes (18 Nov 2026 retention round 3)',()=>{
  const html=render({fr:true,plannedAt:NOW-26*3600000});
- assert.match(html,/Oui, le /);
+ assert.match(html,/Fait le .* \(comme prévu\)/);
  assert.equal(render({superseded:true}),'','an unanswered question never stays once a later step is Now');
 });
