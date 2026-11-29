@@ -29,7 +29,7 @@ test('batches collapse into one mixing event and one fold event; past steps are 
  ];
  const events=keyPlanEvents(actions,false,{from:+at(9,40)});
  assert.deepEqual(events.map(e=>e.key),['folds','cold-in'],'mixing is over, so it is not exported');
- assert.equal(events[0].label,'Stretch and folds (1)');
+ assert.equal(events[0].label,'Stretch and fold'); // round 26: one fold reads as one, never "(1)"
 });
 
 test('steps close together keep their own event, but only the first alerts',()=>{

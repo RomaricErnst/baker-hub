@@ -61,7 +61,7 @@ export default function DecisionList({ options, selectedId, onSelect, disabledId
               background: option.thumbnailBg ?? (layout === 'illustrated' ? '#f3ede3' : '#2B2420'),
             }}>
               {!option.thumbnailBg && option.image && (
-                <img src={option.image} alt="" style={{ width: '100%', height: '100%', objectFit: layout === 'illustrated' ? 'contain' : 'cover' }} />
+                <img src={option.image} alt="" loading="lazy" decoding="async" style={{ width: '100%', height: '100%', objectFit: layout === 'illustrated' ? 'contain' : 'cover' }} />
               )}
             </div>
             <div style={{ flex: 1, minWidth: 0 }}>

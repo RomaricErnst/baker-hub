@@ -64,8 +64,9 @@ export function bakeSubject(styleKey: string | null | undefined, count: number, 
 }
 
 /** Eggs are weighed without shells; a count helps the shopping and the bowl. */
+/** One count, the shopping list's (round 26, H6: the recipe read "about 2–3 eggs" and the list "about 3"): the eggs
+ *  to have at hand, 50 g each without shell; the recipe's grams are what is weighed. */
 export function eggCountLabel(grams: number, fr: boolean): string {
-  const lo = Math.max(1, Math.floor(grams / 50)), hi = Math.max(1, Math.ceil(grams / 50));
-  if (lo === hi) return fr ? `environ ${lo} œuf${lo > 1 ? 's' : ''}` : `about ${lo} egg${lo > 1 ? 's' : ''}`;
-  return fr ? `environ ${lo} à ${hi} œufs` : `about ${lo}–${hi} eggs`;
+  const count = Math.max(1, Math.ceil(grams / 50));
+  return fr ? `environ ${count} œuf${count > 1 ? 's' : ''}` : `about ${count} egg${count > 1 ? 's' : ''}`;
 }

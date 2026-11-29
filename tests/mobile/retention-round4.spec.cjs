@@ -131,7 +131,9 @@ test.describe('items 2 and 5 · a levain bake',()=>{
   await openPriya(page,'2026-11-20T12:00:00Z','/fr');
   const status=page.getByRole('region',{name:'Rafraîchi du levain'});
   await shot(page,'fr-feed-prompt');
-  await expect(status.getByRole('button',{name:'Oui, à 8h30',exact:true})).toBeVisible();
+  // Round 26 (owner B1.2): hours late, the two answers, the plan's time first, with the same-day wording.
+  await expect(status.getByRole('button',{name:'Fait à 8h30 (comme prévu)',exact:true})).toBeVisible();
+  await expect(status.getByRole('button',{name:/^Fait à l’instant · /})).toBeVisible();
  });
  test('item 5: a tap is Done with no time, the plan unchanged; one Step done on a held step',async({page})=>{
   await openPriya(page,'2026-11-20T09:10:00Z');
@@ -141,6 +143,8 @@ test.describe('items 2 and 5 · a levain bake',()=>{
    await page.locator('section[data-guide-title="Pre-mix feed"]').tap();
    await feed.getByRole('checkbox',{name:'Step done',exact:true}).click();
   });
+  // Round 26 (owner B1.2): 40 minutes late, the tap asks; "as planned" records the plan's time and states none.
+  await feed.locator('[data-late-done] [data-late-planned]').tap();
   await expect.poll(async()=>(await stored(page)).starterFeedRecords?.length??0).toBe(1);
   let s=await stored(page);
   expect(s.starterFeedRecords[0].actualAt).toBe(Date.parse('2026-11-20T08:30:00Z'));
@@ -156,6 +160,7 @@ test.describe('items 2 and 5 · a levain bake',()=>{
   await expect(mix.locator('[data-held-step]')).toHaveText('Done? · Step done');
   await expect(mix.getByRole('checkbox',{name:'Step done',exact:true})).toHaveCount(0);
   await mix.locator('[data-held-step]').getByRole('button',{name:'Step done',exact:true}).tap();
+  await mix.locator('[data-late-done] [data-late-planned]').tap();
   await expect.poll(async()=>(await stored(page)).mixExecution?.actualAt??null).toBe(Date.parse('2026-11-20T17:30:00Z'));
   s=await stored(page);
   expect(s.mixExecution.stated).toBe(false);

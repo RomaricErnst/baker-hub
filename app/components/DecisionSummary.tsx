@@ -34,7 +34,7 @@ export default function DecisionSummary({ thumbnail, thumbnailBg, title, tagline
         background: thumbnailBg ?? '#2B2420',
       }}>
         {thumbnail && !thumbnailBg && (
-          <img src={thumbnail} alt={title} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+          <img src={thumbnail} alt={title} loading="lazy" decoding="async" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
         )}
       </div>
       <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: '2px', minWidth: 0 }}>

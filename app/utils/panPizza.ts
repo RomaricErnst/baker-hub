@@ -92,8 +92,9 @@ export function panPizzaGuide(input: {
       ? s('Si la pâte se rétracte, couvrez, laissez-la reposer 10 min, puis étalez de nouveau jusqu’aux coins', 'le repos détend la pâte : elle s’étire ensuite sans résister')
       : s('If the dough springs back, cover it, rest 10 min, then press again until it reaches the corners', 'the rest relaxes the dough: it then stretches without resisting'),
     chilledAfterShaping
-      ? (lang === 'fr' ? s(`Couvrez ${pan(lang)} et placez au réfrigérateur`, 'suivez la durée de repos au froid prévue')
-        : s(`Cover ${pan(lang)} and refrigerate`, 'follow the planned cold-rest duration'))
+      // Round 26 (H6 rewrite table): the time shown, not "the planned cold-rest duration".
+      ? (lang === 'fr' ? s(`Couvrez ${pan(lang)} et mettez au frigo jusqu’à l’heure indiquée`, '')
+        : s(`Cover ${pan(lang)} and put in the fridge until the time shown`, ''))
       : (lang === 'fr' ? s(`Couvrez et laissez la pâte lever ${inPan(lang)} jusqu’à ce qu’elle soit bien gonflée`, 'suivez la durée d’apprêt prévue')
         : s(`Cover and let the dough rise ${inPan(lang)} until puffy`, 'follow the planned proof time')),
   ]);

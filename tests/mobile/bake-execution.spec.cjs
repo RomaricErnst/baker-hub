@@ -1,3 +1,4 @@
+// Round 26 (owner B1.2): a prompt more than 15 minutes late offers "Done at … (as planned)" and "Done just now".
 const {test,expect}=require('../../.ci-tools/node_modules/@playwright/test');
 test.use({timezoneId:'UTC'});
 const NOW=Date.parse('2026-11-04T22:00Z'),H=3600000;
@@ -14,7 +15,7 @@ async function seed(page,{locale='en',method='biga',lead=36,bread=false,mode='cu
 for(const locale of ['en','fr'])for(const bread of [false,true])test(`${locale} ${bread?'bread':'pizza'}: missed start, cancel, accept and reload`,async({page},testInfo)=>{
  const fr=locale==='fr',original=await seed(page,{locale,bread});
  const status=page.getByRole('region',{name:fr?'Préparation de la fournée':'Bake preparation'});
- await expect(status.getByRole('button',{name:fr?/^Oui, le/:/^Yes, at/})).toBeVisible();
+ await expect(status.getByRole('button',{name:fr?/^Fait (à|le) .* \(comme prévu\)$/:/^Done at .* \(as planned\)$/})).toBeVisible();
  await expect.poll(async()=>(await stored(page)).execution).toBeUndefined();
  await status.getByRole('button',{name:fr?'Pas encore · Actualiser le plan':'Not yet · Update plan',exact:true}).tap();
  const proposal=page.getByRole('region',{name:fr?'Nouveau plan':'Updated plan'}).filter({visible:true});
@@ -38,7 +39,7 @@ for(const locale of ['en','fr'])for(const bread of [false,true])test(`${locale} 
 test('made record persists actual time, recipe and dose; correction preserves ingredients',async({page})=>{
  const original=await seed(page,{method:'poolish'});
  const status=page.getByRole('region',{name:'Bake preparation'});
- await status.getByRole('button',{name:/^Yes, at/}).tap();
+ await status.getByRole('button',{name:/^Done at .* \(as planned\)$/}).tap();
  await expect.poll(async()=>!!(await stored(page)).execution).toBe(true);
  const first=(await stored(page)).execution;
  expect(first.actualAt).toBe(original.startTime-original.prefOffsetH*H);
@@ -93,7 +94,7 @@ for(const locale of ['en','fr'])test(`${locale}: mixing is one completed action;
 test('post-preferment overdue mixing is confirmed once without changing the made preferment',async({page})=>{
  await seed(page,{method:'poolish'});
  const status=page.getByRole('region',{name:'Bake preparation'});
- await status.getByRole('button',{name:/^Yes, at/}).tap();
+ await status.getByRole('button',{name:/^Done at .* \(as planned\)$/}).tap();
  await expect.poll(async()=>!!(await stored(page)).execution).toBe(true);
  const prepared=(await stored(page)).execution;
  // Reopen the same bake after its mixing time, leaving the made preferment intact.
@@ -123,7 +124,7 @@ for(const confirm of [true,false])test(`sourdough missed feed ${confirm?'confirm
  const original=await seed(page,{method:'none',extra:{yeastType:'sourdough',prefermentType:'levain',startTime:NOW+10*H,planningMode:'last_fed',lastFedTime:NOW-48*H,lastFedAge:'days23',starterLocation:'rt',starterState:'rt_fed',lastFeedRatio:2,nextFeedRatio:2,ratioMode:'keep',starterTimingValid:true,starterEvents:[{kind:'last_fed',time:NOW-48*H},{kind:'refresh',time:plannedAt,feedingRatio:2}]}});
  const feed=page.getByRole('region',{name:'Starter feeding'});
  await expect(feed.getByText('Have you fed the starter?',{exact:true})).toBeVisible();
- await feed.getByRole('button',{name:confirm?/^Yes, at/:'Not yet · Update plan'}).tap();
+ await feed.getByRole('button',{name:confirm?/^Done at .* \(as planned\)$/:'Not yet · Update plan'}).tap();
  await expect(feed).toHaveCount(0);
  const saved=await stored(page);
  expect(saved.eatTime).toBe(original.eatTime);
@@ -185,7 +186,9 @@ test('Guide Done records planned mixing immediately with optional time correctio
  // the mix is still there to tick.
  const step=page.locator('section[data-guide-title="Start Dough"]');
  await step.getByRole('button').first().tap();
- await step.getByRole('checkbox',{name:'Step done',exact:true}).check();
+ // Round 26 (owner B1.2): an hour late the tap asks which it was; "as planned" keeps the plan's time.
+ await step.getByRole('checkbox',{name:'Step done',exact:true}).tap();
+ await step.locator('[data-late-done] [data-late-planned]').tap();
  await expect.poll(async()=>(await stored(page)).execution?.actualAt).toBe(original.startTime);
  await expect(page.locator('.bh-navigator-current')).toContainText('Preparation');
  await expect(step.getByRole('checkbox',{name:'Step done',exact:true})).toBeChecked();

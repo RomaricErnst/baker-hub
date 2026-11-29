@@ -122,9 +122,12 @@ test('P: the clash sentence names the step and its time; Preparation has no sepa
   const React = require('react'), { renderToStaticMarkup } = require('react-dom/server');
   const Status = require('../app/components/BakeStartStatus.tsx').default;
   const NOW = Date.parse('2030-04-01T12:00Z');
+  // Round 26 (owner B1.3): within the plan's 15 minutes the step says it alone; later the question sits at the top of
+  // Preparation too.
   for (const plannedAt of [NOW + 20 * M, NOW - 10 * M, NOW - 60 * M]) for (const fr of [false, true]) {
     const html = renderToStaticMarkup(React.createElement(Status, { fr, method: 'none', plannedAt, now: NOW, preparing: true, onMade() {}, onNotYet() {}, onRecipe() {}, onNext() {}, onUndo() {} }));
-    assert.equal(html, '');
+    if (plannedAt === NOW - 60 * M) assert.match(html, fr ? /Avez-vous pétri la pâte/ : /Have you mixed the dough/);
+    else assert.equal(html, '');
   }
 });
 

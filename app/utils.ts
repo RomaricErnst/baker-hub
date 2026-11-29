@@ -1476,7 +1476,10 @@ function buildSchedulePhases(
 export function finalProofWindow(schedule: ScheduleResult, numItems = 4): { start: Date; end: Date; hours: number } {
   const rawStart = schedule.rtWarmupStart ?? schedule.coldRetardEnd ?? schedule.finalProofStart;
   const divisionEnd = +schedule.divideBallTime + (schedule.divisionMinutes ?? divisionMinutesFor(numItems)) * 60000;
-  const start = new Date(Math.max(+rawStart, divisionEnd));
+  // Round 26 (H6): with no fridge between the shaping and the proof, the shaped dough rises from the end of the
+  // shaping; "Shape 15:00 (15 min) / Apprêt 16:00" left 45 minutes nobody could place. The plan is unchanged.
+  const roomGap = !schedule.rtWarmupStart && !schedule.coldRetardEnd && !schedule.coldRetard2End && +rawStart > divisionEnd;
+  const start = new Date(roomGap ? divisionEnd : Math.max(+rawStart, divisionEnd));
   const end = schedule.rollStart ?? schedule.poachStart ?? schedule.bakeStart;
   return { start, end, hours: Math.max(0, (+end - +start) / 3600000) };
 }
@@ -2846,7 +2849,10 @@ export function formatTime(d: Date, locale?: string): string {
     : ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
   // A weekday alone is ambiguous once a plan spans more than a week (a
   // fridge-kept starter): from six days away the date is added.
-  if (Math.abs(+d - Date.now()) >= 6 * 86400000) {
+  // By calendar day (round 26, H6): two folds of one bake read alike ("Rabat 1 · sam. 10h00" stood beside
+  // "Rabat 2 · sam. 5 déc. 10h30" when the six days ran out between them).
+  const midnight = (ms: number) => { const x = new Date(ms); x.setHours(0, 0, 0, 0); return +x; };
+  if (Math.abs(Math.round((midnight(+d) - midnight(Date.now())) / 86400000)) >= 6) {
     const months = fr
       ? ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.']
       : ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];

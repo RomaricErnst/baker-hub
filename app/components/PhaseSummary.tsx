@@ -45,7 +45,7 @@ export default function PhaseSummary({ schedule, numItems = 4 }: { schedule: Sch
                 background: 'var(--cream)', color: 'var(--ash)',
                 borderRadius: '8px', padding: '.15rem 8px',
               }}>
-                {hoursLabel(phase.durationH)}
+                {hoursLabel(phase.durationH, locale)}
               </span>
             </div>
             {i < phases.length - 1 && (

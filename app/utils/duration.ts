@@ -3,7 +3,8 @@ export function formatDuration(hours: number, locale: string): string {
   if (totalMinutes < 60) return `${totalMinutes} min`;
   const h = Math.floor(totalMinutes / 60);
   const m = totalMinutes % 60;
-  if (locale === 'fr') return m ? `${h} h ${String(m).padStart(2,'0')}` : `${h} h`;
+  // Any French locale ("fr", "fr-FR"): « 4 h 30 », never "4h 30m" (round 26, H6).
+  if (locale.toLowerCase().startsWith('fr')) return m ? `${h} h ${String(m).padStart(2,'0')}` : `${h} h`;
   return m ? `${h}h ${m}m` : `${h}h`;
 }
 

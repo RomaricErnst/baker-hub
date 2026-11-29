@@ -27,7 +27,7 @@ export const GUIDE_FAQ: Record<string,FaqEntry[]> = {
       },
       "a": {
         "en": "It needs more time or more warmth. Move it somewhere warmer (25–27°C is ideal) and check every 30 min. If your yeast was old, a flat poolish after 12h+ means start a fresh one with new yeast.",
-        "fr": "Il lui faut plus de temps ou de chaleur. Placez-le dans un endroit plus chaud (25–27°C idéalement) et vérifiez toutes les 30 min. Si votre levure était vieille, un poolish plat après 12h+ signifie qu’il faut en relancer un avec de la levure neuve."
+        "fr": "Il lui faut plus de temps ou de chaleur. Placez-le dans un endroit plus chaud (25–27 °C idéalement) et vérifiez toutes les 30 min. Si votre levure était vieille, un poolish plat après 12h+ signifie qu’il faut en relancer un avec de la levure neuve."
       }
     },
     {
