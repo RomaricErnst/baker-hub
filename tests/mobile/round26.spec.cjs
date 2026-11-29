@@ -43,22 +43,28 @@ for(const lang of ['en','fr']){
  test.describe(`round 26 (${lang})`,()=>{
   test.use({timezoneId:'Asia/Singapore',locale:fr?'fr-FR':'en-GB'});
 
-  test('H1: a tap on a family card before the page is ready is kept and done',async({browser})=>{
+  test('H1: a tap on a family card before the page is ready is kept and done',async({browser,browserName})=>{
    test.setTimeout(120000);
    const context=await browser.newContext({serviceWorkers:'block',locale:fr?'fr-FR':'en-GB',timezoneId:'Asia/Singapore',viewport:{width:390,height:664},hasTouch:true,isMobile:true});
    const page=await context.newPage();
    await page.route('http://127.0.0.1:54321/**',r=>r.fulfill({status:401,contentType:'application/json',body:'{}'}));
-   // A slow network: every script arrives 4 s late, the page is drawn first.
-   await page.route('**/_next/static/chunks/**',async r=>{await new Promise(res=>setTimeout(res,4000));await r.continue();});
+   // R26_CPU=6 (Chromium only) also slows the CPU, as a phone.
+   if(browserName==='chromium'&&process.env.R26_CPU){const cdp=await context.newCDPSession(page);await cdp.send('Emulation.setCPUThrottlingRate',{rate:+process.env.R26_CPU});}
+   // A slow network: every script arrives 15 s late, the page is drawn first.
+   await page.route('**/_next/static/chunks/**',async r=>{await new Promise(res=>setTimeout(res,15000));await r.continue();});
    await page.goto(fr?'/fr':'/',{waitUntil:'commit'});
    const card=page.locator('[data-early-family="pizza"]');
    await card.waitFor({state:'visible',timeout:30000});
-   const ready=await page.evaluate(()=>!!window.__bhReady);
-   expect(ready).toBe(false);
-   await card.click();
-   await expect(card).toHaveAttribute('data-early-pressed','true');
-   // Once the page answers, the pizza styles are on screen: the tap was not lost.
+   expect(await page.evaluate(()=>!!window.__bhReady)).toBe(false);
+   // A finger tap (touch events, then the click the browser derives from them), as on an iPhone, at once: no wait for
+   // the page (Playwright's own tap waits for the element to settle, by which time the page may have answered).
+   await card.evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}));
+   const box=await card.boundingBox();
+   await page.touchscreen.tap(box.x+box.width/2,box.y+Math.min(box.height/2,120));
+   // Once the page answers, the pizza styles are on screen and the tap was the one kept before hydration (WebKit CI:
+   // hydration can finish while a check on the card waits, and the card is gone by then).
    await expect(page.getByRole('button',{name:fr?/^Napolitaine/:/^Classic Neapolitan/}).first()).toBeVisible({timeout:60000});
+   await expect(page.locator('html')).toHaveAttribute('data-early-tap','pizza');
    await context.close();
   });
 

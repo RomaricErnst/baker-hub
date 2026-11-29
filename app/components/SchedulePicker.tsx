@@ -84,7 +84,8 @@ export const ENRICHED_OVERNIGHT_MAX_H = 16;
  *  tries every start of the style's own window first (nearest the target), so this only adds plans where none fit.
  *  Not for enriched doughs (their own overnight limit, `ENRICHED_OVERNIGHT_MAX_H`), room-temperature-only styles
  *  (Roman tray, pan pizza, rye: no cold phase in any of the three engines) or rye breads (rye shortens the useful
- *  fermentation). Sources: King Arthur's focaccia, refrigerated 12–72 h; Bouabsa's baguette, about 21 h in the fridge
+ *  fermentation). Direct doughs only: a poolish or biga keeps its own windows (round 26 CI: a baguette poolish moved
+ *  from 7:00 to the night before). Sources: King Arthur's focaccia, refrigerated 12–72 h; Bouabsa's baguette, about 21 h in the fridge
  *  between a short bulk and the shaping. */
 export const OVERNIGHT_FROM_H = 27;
 const OVERNIGHT_EXCLUDED = new Set(['pain_au_seigle', 'pain_seigle']);
@@ -783,7 +784,7 @@ export function validateConfirmedBake({prefermentFlourPct,doughMassG,hydrationPc
     now:Date.now(),hasPreferment:execution.method!=='none',prefHours,preferDaytime:true,supported:!!STYLE_FERM_DEFAULTS[styleKey],
     completedPrefermentAt:execution.method!=='none'?execution.actualAt:undefined,completedMixAt:completedMixAt??(execution.method==='none'?execution.actualAt:undefined),
     prefWindow:execution.prefWindow,prefWarmupHours:requiredPrefWarmupH(thermal),prefCooldownHours:requiredPrefCooldownH(thermal),
-    window:target=>{const bounds=commercialReadinessWindow({...STYLE_FERM_DEFAULTS[styleKey],styleKey,busy:blocks.length>0,flourStrength,kitchenTemp,preheatMin,totalWindowH:(+target-(completedMixAt??(execution.method==='none'?execution.actualAt:Date.now())))/3600000});return {from:new Date(+target-bounds.from*3600000),to:new Date(+target-bounds.to*3600000)};},
+    window:target=>{const bounds=commercialReadinessWindow({...STYLE_FERM_DEFAULTS[styleKey],styleKey,busy:execution.method==='none'&&blocks.length>0,flourStrength,kitchenTemp,preheatMin,totalWindowH:(+target-(completedMixAt??(execution.method==='none'?execution.actualAt:Date.now())))/3600000});return {from:new Date(+target-bounds.from*3600000),to:new Date(+target-bounds.to*3600000)};},
     methodValid:times=>commercialPrefermentPlanValid({type:execution.method,inFridge:execution.inFridge,mixTime:times.start,bakeTime:times.bake,offsetHours:times.prefHours,blocks,alreadyStarted:true,mixCompleted:completedMixAt!==undefined||execution.method==='none'})};
   return validateScheduleCandidate(input);
 }
@@ -831,7 +832,7 @@ export function earliestPrefermentBake({type,storages,from,now=Date.now(),blocks
         hasPreferment:true,prefHours:getPrefOptH(type,kitchenTemp,inFridge,styleKey,fridgeTemp),preferDaytime:true,supported:true,
         prefWindow:commercialPrefermentWindow(type,inFridge,kitchenTemp,styleKey,fridgeTemp),
         prefWarmupHours:requiredPrefWarmupH(thermal),prefCooldownHours:requiredPrefCooldownH(thermal),
-        window:target=>{const b=commercialReadinessWindow({...defaults,styleKey,busy:blocks.length>0,flourStrength,kitchenTemp,preheatMin,totalWindowH:(+target-now)/3600000});return {from:new Date(+target-b.from*3600000),to:new Date(+target-b.to*3600000)};},
+        window:target=>{const b=commercialReadinessWindow({...defaults,flourStrength,kitchenTemp,preheatMin,totalWindowH:(+target-now)/3600000});return {from:new Date(+target-b.from*3600000),to:new Date(+target-b.to*3600000)};},
         methodValid:times=>commercialPrefermentPlanValid({type,inFridge,mixTime:times.start,bakeTime:times.bake,offsetHours:times.prefHours,blocks,now:new Date(now)})};
       // A promised bake adds no hands-on step between 22:00 and 07:00 the baker did not declare free (round 9, bug G:
       // "Keep the biga and bake Sat 7:00am" put the take-out at 4:30 and the preheat at 6:15); the cool spot as before (D1, rule D4).
@@ -902,7 +903,7 @@ export function commercialPlanInput(c: CommercialPlanContext, candidateBlocks: A
     blocks:candidateBlocks,kitchenTemp,preheatMin,exitLeadMin:c.exitLeadMin,planLadder:c.planLadder,preheatExtraMin:c.preheatExtraMin,mixerType:c.mixerType,styleKey,numItems:c.numItems,mixingBatches:c.mixingBatches,
     prefHours:hasPrefActive?c.prefOffsetH:0,hasPreferment:hasPrefActive,prefWindow:execution?.prefWindow??prefWindow,pins:execution&&execution.method!=='none'?{preferment:new Date(execution.actualAt)}:undefined,prefWarmupHours:requiredPrefWarmupH(planThermal(c,method,inFridge)),prefCooldownHours:requiredPrefCooldownH(planThermal(c,method,inFridge)),
     preferDaytime:true,supported:!!STYLE_FERM_DEFAULTS[styleKey]&&(!getBreadProtocol(styleKey)||getBreadProtocol(styleKey)!.supportedPreferments.includes(method as 'none')),
-    window:bake=>{const bounds=c.yeastTiming?.(bake,candidateBlocks,method)??commercialReadinessWindow({...(STYLE_FERM_DEFAULTS[styleKey]??FERM_FALLBACK),styleKey,busy:overnight&&candidateBlocks.length>0,flourStrength,kitchenTemp,preheatMin,totalWindowH:(+bake-(completedMixAt??(execution?.method==='none'?execution.actualAt:c.now)))/3600000});return {from:bounds.from!==null?new Date(+bake-bounds.from*3600000):null,to:bounds.to!==null?new Date(+bake-bounds.to*3600000):null};},
+    window:bake=>{const bounds=c.yeastTiming?.(bake,candidateBlocks,method)??commercialReadinessWindow({...(STYLE_FERM_DEFAULTS[styleKey]??FERM_FALLBACK),styleKey,busy:overnight&&method==='none'&&candidateBlocks.length>0,flourStrength,kitchenTemp,preheatMin,totalWindowH:(+bake-(completedMixAt??(execution?.method==='none'?execution.actualAt:c.now)))/3600000});return {from:bounds.from!==null?new Date(+bake-bounds.from*3600000):null,to:bounds.to!==null?new Date(+bake-bounds.to*3600000):null};},
     methodValid:times=>commercialPrefermentPlanValid({type:method,inFridge,mixTime:times.start,bakeTime:times.bake,offsetHours:times.prefHours,blocks:candidateBlocks,alreadyStarted:!!execution,mixCompleted:completedMixAt!==undefined}),
   };
   return input;
@@ -6899,7 +6900,7 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
   // These are planning windows supplied by the existing engine, not a new
   // maturity model. In particular, a missing sourdough solve is unknown.
   const commercialReadinessBounds = yeastTiming ? {from:yeastTiming.from,to:yeastTiming.to} : commercialReadinessWindow({
-    ...(STYLE_FERM_DEFAULTS[styleKey ?? ''] ?? FERM_FALLBACK), styleKey, busy: localBlocks.length > 0, flourStrength,
+    ...(STYLE_FERM_DEFAULTS[styleKey ?? ''] ?? FERM_FALLBACK), styleKey, busy: prefermentType === 'none' && localBlocks.length > 0, flourStrength,
     kitchenTemp, preheatMin, totalWindowH: (pendingEatTime.getTime() - (completedMixAt??(execution?.method==='none'?execution.actualAt:Date.now()))) / 3600000,
   });
   const readinessFromH = isSourdough ? solverResult?.sourdoughSweetFrom ?? null : commercialReadinessBounds?.from ?? null;
@@ -7317,7 +7318,7 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
   const acceptsCommercialRepair = (candidate: { startTime: Date; eatTime: Date }, now: number) => {
     if (isSourdough || +candidate.startTime < now) return false;
     const duration = (+candidate.eatTime - +candidate.startTime) / 3600000;
-    const bounds = commercialReadinessWindow({ ...(STYLE_FERM_DEFAULTS[styleKey ?? ''] ?? FERM_FALLBACK), styleKey, busy: repairBlocks.length > 0,
+    const bounds = commercialReadinessWindow({ ...(STYLE_FERM_DEFAULTS[styleKey ?? ''] ?? FERM_FALLBACK), styleKey, busy: prefermentType === 'none' && repairBlocks.length > 0,
       flourStrength, kitchenTemp, preheatMin, totalWindowH: (+candidate.eatTime - now) / 3600000 });
     if (!(bounds.from > bounds.to && duration >= bounds.to && duration <= bounds.from)) return false;
     if (!commercialPrefermentPlanValid({type:prefermentType, inFridge:prefGoesInFridge,
@@ -7332,7 +7333,7 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
     ? findScheduleRepair({ starterFactor: starterBulkFactor, isSourdough,startTime: pendingStart, eatTime: pendingEatTime, availabilityBlocks: repairBlocks, numItems, mixingBatches,
       kitchenTemp, preheatMin, exitLeadMin,planLadder, mixerType, styleKey, now: new Date(readinessNow), allowStartShift: true,
       mixWindow: bake=>{
-        const bounds=commercialReadinessWindow({...(STYLE_FERM_DEFAULTS[styleKey]??FERM_FALLBACK),styleKey,busy:repairBlocks.length>0,flourStrength,
+        const bounds=commercialReadinessWindow({...(STYLE_FERM_DEFAULTS[styleKey]??FERM_FALLBACK),styleKey,busy:prefermentType==='none'&&repairBlocks.length>0,flourStrength,
           kitchenTemp,preheatMin,totalWindowH:(+bake-readinessNow)/3600000});
         return {from:new Date(+bake-bounds.from*3600000),to:new Date(+bake-bounds.to*3600000)};
       },

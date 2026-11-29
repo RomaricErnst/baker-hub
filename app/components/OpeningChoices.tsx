@@ -11,7 +11,8 @@ export default function OpeningChoices({fr,onSelect}:Props){
   w.__bhReady=true;
   const early=w.__bhEarlyFamily;w.__bhEarlyFamily=null;
   document.querySelectorAll('[data-early-pressed]').forEach(el=>el.removeAttribute('data-early-pressed'));
-  if(early==='pizza'||early==='bread')onSelect(early as BakeType);
+  // The replayed tap is marked on the page (data-early-tap) so a test can tell it from a tap after hydration.
+  if(early==='pizza'||early==='bread'){document.documentElement.dataset.earlyTap=early;onSelect(early as BakeType);}
  // eslint-disable-next-line react-hooks/exhaustive-deps
  },[]);
  const choices=[

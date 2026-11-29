@@ -61,6 +61,11 @@ export default async function LocaleLayout({
   return (
     <html lang={locale} data-preview={process.env.VERCEL_ENV === 'preview' ? 'true' : undefined}>
       <head>
+        {/* Round 26 (H1): on a slow network the home page shows long before it answers (about 30 s at 400 kbps). A tap
+            on a family card before then is kept here and replayed by the card once the page is ready (OpeningChoices).
+            First in the head, so it runs before any content can be tapped (at the end of the body it ran only once
+            the whole page had been read, and a tap before that was still lost on a slow phone). */}
+        <script dangerouslySetInnerHTML={{ __html: EARLY_TAP_SCRIPT }} />
         <link rel="preload" href="/fonts/figtree-latin.woff2" as="font" type="font/woff2" crossOrigin="anonymous" />
       </head>
       <body className={`${dmMono.variable} antialiased`}>
@@ -68,10 +73,6 @@ export default async function LocaleLayout({
           {children}
         </NextIntlClientProvider>
         <ServiceWorkerRegistration />
-        {/* Round 26 (H1): on a slow network the home page shows long before it answers (about 30 s at 400 kbps). A tap
-            on a family card before then is kept here and replayed by the card once the page is ready (OpeningChoices).
-            At the end of the body: an inline script in the head waits for the stylesheet and held back the page's text. */}
-        <script dangerouslySetInnerHTML={{ __html: EARLY_TAP_SCRIPT }} />
       </body>
     </html>
   );
