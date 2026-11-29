@@ -13,6 +13,8 @@ const {test,expect}=require('../../.ci-tools/node_modules/@playwright/test');
 // 10 The yeast line: the spoon, then the fresh-yeast equivalent.
 // 11 Pizzas picked: the Recipe's row reads "Pizzas · 3 of 4 chosen", the navigator no longer says Optional, the Pizzas
 //    button reads "Shopping & prep →". 12: the cooking screen has the bottom bar; the question box's example fits the step.
+// WebKit lets the app's service worker fetch /api/* itself, past page.route: block it so item 5's scan mock is used.
+test.use({serviceWorkers:'block'});
 test.use({timezoneId:'Asia/Singapore'});
 const SGT=s=>Date.parse(s+'+08:00');
 const stored=page=>page.evaluate(()=>JSON.parse(localStorage.getItem('bh_session_v1')||'null'));
