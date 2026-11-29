@@ -691,7 +691,7 @@ export function PizzaSheet({ pizza, qty, locale, styleKey, onQtyChange, onClose 
               {l === 'fr' ? 'Combien ?' : 'How many?'}
             </span>
             <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-              <button
+              <button type="button" aria-label={l === 'fr' ? `Une ${pizza.name.fr} de moins` : `One fewer ${pizza.name.en}`}
                 onClick={e => { e.stopPropagation(); onQtyChange(-1); }}
                 style={{
                   width: '44px', height: '44px', borderRadius: '50%',
@@ -709,7 +709,7 @@ export function PizzaSheet({ pizza, qty, locale, styleKey, onQtyChange, onClose 
                 }}
                 style={{fontSize:20,fontWeight:700,color:'#2B2420',fontFamily:'var(--font-ui)',width:70,minHeight:44,textAlign:'center',border:'1px solid #E0D8CF',borderRadius:8,background:'#FDFBF7'}}
               />
-              <button
+              <button type="button" aria-label={l === 'fr' ? `Une ${pizza.name.fr} de plus` : `One more ${pizza.name.en}`}
                 onClick={e => { e.stopPropagation(); onQtyChange(1); }}
                 style={{
                   width: '44px', height: '44px', borderRadius: '50%',

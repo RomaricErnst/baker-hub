@@ -253,10 +253,11 @@ for(const fr of [false,true]){
    if(!(await later.getByRole('checkbox',{name:L(/Step done/,/Étape faite/)}).filter({visible:true}).count())&&await startStep.count())await startStep.filter({visible:true}).first().tap();
    const done=later.getByRole('checkbox',{name:L(/Step done/,/Étape faite/)}).filter({visible:true}).first();
    await done.scrollIntoViewIfNeeded();await done.tap();
-   const different=later.getByRole('button',{name:L('Different time?','À une autre heure ?')}).filter({visible:true});
-   if(!(await different.count()))await startStep.filter({visible:true}).first().tap();
-   await different.first().tap();
-   const field=later.locator('[data-done-time]:visible input[type="datetime-local"]').first();
+   // Round 26 (owner B1.2): 27 minutes late the tap asks which it was; "Different time?" beside the two answers.
+   const different=later.locator('[data-late-done]:visible').getByRole('button',{name:L('Different time?','À une autre heure ?')});
+   await expect(different).toBeVisible();
+   await different.tap();
+   const field=later.locator('[data-late-done]:visible input[type="datetime-local"]').first();
    const value=await field.inputValue();
    const now=await later.evaluate(()=>Date.now());
    const want=new Date(Math.floor(now/300000)*300000);

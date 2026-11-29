@@ -30,7 +30,7 @@ export default function BakeStartStatus({fr,method,plannedAt,now,execution,prepa
   if(status==='planned')return null;
   // Round 26 (owner B1.3): "Have you mixed the dough? … Different time?" sits at the top of Preparation too, once the
   // step is more than 15 minutes late and nothing is recorded (the step's own "Step done" covers the first 15 minutes,
-  // and a recorded fact is said on its step). The clock moving to a later step does not hide it there: only the oven does.
+  // and a recorded fact is said on its step). Like everywhere, it goes once the clock is on a later step (never a gate).
   const late=now-plannedAt>RECORDED_ON_PLAN_MS;
   if(preparing&&(execution||!late||status!=='unconfirmed'||ovenDue))return null;
   // At the planned minute the honest answer is "starting now": for the first 45 minutes it is a start,
@@ -43,7 +43,7 @@ export default function BakeStartStatus({fr,method,plannedAt,now,execution,prepa
   if(execution&&superseded&&now-(execution.recordedAt??execution.actualAt)>5*60_000)return null;
   // A question is an optional shortcut, never a gate: once the clock has moved on to a later step the bake
   // simply follows it, and the question goes (18 Nov 2026 retention round 3).
-  if(!execution&&superseded&&!preparing)return null;
+  if(!execution&&superseded)return null;
     const fmt=(at:number)=>statusTime(at,now,fr);
   const noun=method==='none'?(fr?'la pâte':'the dough'):method==='biga'?(fr?'la biga':'the biga'):(fr?'le poolish':'the poolish');
   const editTime=(at:number)=>{const date=new Date(at);date.setMinutes(date.getMinutes()-date.getTimezoneOffset());setTime(date.toISOString().slice(0,16));setDifferent(true);};

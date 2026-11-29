@@ -798,14 +798,14 @@ function StepPage({ flow, id, children, nextOverride, backOverride }: { flow: St
 function RemainingTimingEditor({fr,mixAt,bakeAt,onApply,onClose}:{fr:boolean;mixAt:number;bakeAt:Date;onApply:(bake:Date)=>void;onClose:()=>void}){
   const local=(d:Date)=>{const x=new Date(d);x.setMinutes(x.getMinutes()-x.getTimezoneOffset());return x.toISOString().slice(0,16);};
   const [value,setValue]=React.useState(local(bakeAt));
-  const chosen=new Date(value),valid=!!value&&Number.isFinite(+chosen)&&+chosen>Date.now()&&+chosen>mixAt;
+  const chosen=new Date(value),valid=!!value&&Number.isFinite(+chosen)&&+chosen>mixAt;
   const locale=fr?'fr':'en';
   return <div data-remaining-timing style={{display:'flex',flexDirection:'column',gap:8,padding:'4px 0 10px'}}>
     <p style={{margin:0,fontSize:15,lineHeight:1.45,color:'var(--char)'}}>{fr?`Pâte commencée à ${formatClock(new Date(mixAt),locale)} : seules les étapes à venir bougent.`:`Dough started at ${formatClock(new Date(mixAt),locale)}: only the steps still to come move.`}</p>
     <label style={{display:'flex',flexDirection:'column',gap:4,fontSize:15}}>{fr?'Heure de cuisson':'Bake time'}
       <input type="datetime-local" step={900} value={value} onChange={e=>setValue(e.target.value)} style={{minHeight:44,padding:'0 8px',border:'1px solid var(--border)',borderRadius:8,maxWidth:260}}/></label>
     <span style={{display:'flex',flexWrap:'wrap',gap:8}}>
-      <button type="button" data-remaining-apply disabled={!valid} style={{...SECONDARY_CTA,width:'auto',minHeight:44,padding:'8px 14px'}} onClick={()=>{if(valid)onApply(chosen);}}>{fr?'Mettre à jour les horaires':'Update times'}</button>
+      <button type="button" data-remaining-apply disabled={!valid} style={{...SECONDARY_CTA,width:'auto',minHeight:44,padding:'8px 14px'}} onClick={()=>{if(valid&&+chosen>Date.now())onApply(chosen);}}>{fr?'Mettre à jour les horaires':'Update times'}</button>
       <button type="button" className="bh-section-back" style={{minHeight:44}} onClick={onClose}>{fr?'Annuler':'Cancel'}</button>
     </span>
   </div>;

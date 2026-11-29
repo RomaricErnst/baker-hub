@@ -168,7 +168,7 @@ export function buildItems(
         tip: prefermentType === 'biga'
           ? t('timeline.prefSteps.tipRemoveBiga')
           : t('timeline.prefSteps.tipRemovePoolish', {
-              dur: hoursLabel(warmupH), temp: `${temp}°C`,
+              dur: hoursLabel(warmupH, locale), temp: locale === 'fr' ? `${temp}\u00a0°C` : `${temp}°C`,
             }),
         durationH: warmupH > 0 ? warmupH : null,
       });
@@ -179,9 +179,9 @@ export function buildItems(
   if (feedTime && isSourdough) {
     const temp = kitchenTemp ?? 20;
     const tip = temp >= 28
-      ? t('timeline.prefSteps.tipFeedHot', { temp: `${temp}°C` })
+      ? t('timeline.prefSteps.tipFeedHot', { temp: locale === 'fr' ? `${temp}\u00a0°C` : `${temp}°C` })
       : temp >= 24
-      ? t('timeline.prefSteps.tipFeedWarm', { temp: `${temp}°C` })
+      ? t('timeline.prefSteps.tipFeedWarm', { temp: locale === 'fr' ? `${temp}\u00a0°C` : `${temp}°C` })
       : t('timeline.prefSteps.tipFeedRT');
     items.push({
       kind: 'step', id: 'feed_starter', stepKind: 'feed_starter',
@@ -528,7 +528,7 @@ export default function Timeline({
           </div>
           <div style={{ fontSize: '12px', color: 'var(--smoke)', marginTop: '.1rem', fontFamily: 'var(--font-ui)' }}>
             {formatPlanTime(displayStartTime, _fmtLocale)} → {formatPlanTime(eatTime, _fmtLocale)}
-            {' · '}{hoursLabel((eatTime.getTime() - displayStartTime.getTime()) / 3600000)} total
+            {' · '}{hoursLabel((eatTime.getTime() - displayStartTime.getTime()) / 3600000, _fmtLocale)} {_fmtLocale === 'fr' ? 'au total' : 'total'}
           </div>
           {/* Quick-bake honesty note — short windows silently produced an
               express plan with no hint that it trades flavour for speed */}
@@ -581,7 +581,7 @@ export default function Timeline({
                   background: th.pill, color: th.pillText,
                   borderRadius: '8px', padding: '.15rem 8px',
                 }}>
-                  {hoursLabel(phase.durationH)}
+                  {hoursLabel(phase.durationH, _fmtLocale)}
                 </span>
               </div>
 
@@ -678,7 +678,7 @@ export default function Timeline({
                       padding: '.18rem 8px',
                       flexShrink: 0,
                     }}>
-                      {hoursLabel(item.durationH)}
+                      {hoursLabel(item.durationH, _fmtLocale)}
                     </span>
                   )}
                 </div>
@@ -735,11 +735,11 @@ export default function Timeline({
                       background: th.dot, flexShrink: 0,
                     }} />
                     {item.stepKind === 'cold' && `${formatPlanTime(item.time, _fmtLocale)} → ${_fmtLocale === 'fr' ? "jusqu'\u00e0" : 'ends at'} ${formatPlanTime(new Date(item.time.getTime() + (item.durationH ?? 0) * 3600000), _fmtLocale)}`}
-                    {item.stepKind === 'bulk_ferm' && t('timeline.blockLabels.bulkFerm', { dur: hoursLabel(item.durationH ?? 0) })}
-                    {item.stepKind === 'final_proof' && t('timeline.blockLabels.finalProof', { dur: hoursLabel(schedule.finalProofHours) })}
-                    {item.stepKind === 'rest_rt' && item.id !== 'remove_pref_fridge' && t('timeline.blockLabels.roomTemp', { dur: hoursLabel(item.durationH ?? 0) })}
-                    {item.id === 'remove_pref_fridge' && item.durationH && item.durationH > 0 && t('timeline.blockLabels.warmup', { dur: hoursLabel(item.durationH ?? 0) })}
-                    {item.stepKind === 'rt_warmup' && t('timeline.blockLabels.rtWarmup', { dur: hoursLabel(item.durationH ?? 0) })}
+                    {item.stepKind === 'bulk_ferm' && t('timeline.blockLabels.bulkFerm', { dur: hoursLabel(item.durationH ?? 0, _fmtLocale) })}
+                    {item.stepKind === 'final_proof' && t('timeline.blockLabels.finalProof', { dur: hoursLabel(schedule.finalProofHours, _fmtLocale) })}
+                    {item.stepKind === 'rest_rt' && item.id !== 'remove_pref_fridge' && t('timeline.blockLabels.roomTemp', { dur: hoursLabel(item.durationH ?? 0, _fmtLocale) })}
+                    {item.id === 'remove_pref_fridge' && item.durationH && item.durationH > 0 && t('timeline.blockLabels.warmup', { dur: hoursLabel(item.durationH ?? 0, _fmtLocale) })}
+                    {item.stepKind === 'rt_warmup' && t('timeline.blockLabels.rtWarmup', { dur: hoursLabel(item.durationH ?? 0, _fmtLocale) })}
                   </div>
                 )}
               </div>

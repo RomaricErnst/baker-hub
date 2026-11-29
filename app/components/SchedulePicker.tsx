@@ -8099,19 +8099,10 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
   const ovenClause=ovenOther?ovenBusyClause(ovenOther,isFr,ms=>simpleTimeLabel(new Date(ms))):null;
   const ovenJoined=ovenClause?(isFr?', et ':', and ')+(ovenOther?.subject?ovenClause.charAt(0).toLowerCase()+ovenClause.slice(1):ovenClause):'';
   const keepOven=()=>{if(ovenOther)onOvenKept?.(+pendingEatTime);};
-  // One value for the time out of the fridge (round 26, H6: the sheet said 2 h 30, the short warm-up then gave 1 h 45).
-  // The dough's least time out is the warm-up plus the shortest proof, the oven heating meanwhile (`shortWarmupOption`);
-  // when leaving the fridge that late is still busy, the sentence says that time, the one the short warm-up keeps.
-  const leastOutMin=Math.max(((kitchenTemp>=30?0.5:0.75)+1)*60,(kitchenTemp>=30?0.5:0.75)*60+preheatMin);
-  const leastOutAt=new Date(Math.floor((+pendingEatTime-leastOutMin*60000)/900000)*900000);
-  const leastOutBusy=simpleConflicts.length===1&&simpleConflicts[0].action.id==='cold-out-2'&&!isSourdough&&isTimeBlocked(+leastOutAt,repairBlocks,true);
   const simpleDecisionSentence=(simpleConflicts.length===1
     ? isFridgeExit(simpleConflicts[0].action.id)
-      ? leastOutBusy
-        ? (isFr?`Pour enfourner à ${simpleTimeLabel(pendingEatTime)}, la pâte doit sortir du réfrigérateur au plus tard à ${simpleTimeLabel(leastOutAt)} (${formatDuration(leastOutMin/60,'fr')} avant), ${during}${ovenJoined}.`
-          :`To bake at ${simpleTimeLabel(pendingEatTime)}, your dough needs to leave the fridge by ${simpleTimeLabel(leastOutAt)} (${formatDuration(leastOutMin/60,'en')} before), ${during}${ovenJoined}.`)
       // Lead with the baker's own time, so both options read as answers to it.
-      : (isFr?`Pour enfourner à ${simpleTimeLabel(pendingEatTime)}, la pâte doit sortir du réfrigérateur à ${simpleTimeLabel(simpleConflicts[0].action.at)}, ${during}${ovenJoined}.`
+      ? (isFr?`Pour enfourner à ${simpleTimeLabel(pendingEatTime)}, la pâte doit sortir du réfrigérateur à ${simpleTimeLabel(simpleConflicts[0].action.at)}, ${during}${ovenJoined}.`
         :`To bake at ${simpleTimeLabel(pendingEatTime)}, your dough needs to leave the fridge at ${simpleTimeLabel(simpleConflicts[0].action.at)}, ${during}${ovenJoined}.`)
       : (isFr?`${simpleConflictName(simpleConflicts[0].action)} tombe à ${simpleTimeLabel(simpleConflicts[0].action.at)}, ${during}.`
         :`${simpleConflictName(simpleConflicts[0].action)} falls at ${simpleTimeLabel(simpleConflicts[0].action.at)}, ${during}.`)
@@ -9101,7 +9092,7 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
                     marginLeft: '.35rem', fontSize: '11px',
                     color: 'var(--terra)', opacity: .5, fontFamily: 'var(--font-ui)',
                   }}>
-                    ({hoursLabel(durationH)})
+                    ({hoursLabel(durationH,isFr?'fr':'en')})
                   </span>
                 </div>
                 <button
@@ -9578,7 +9569,7 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
           :preview?.issue==='past'?(isFr?'Ce changement placerait une préparation dans le passé. Choisissez un départ plus tardif.':'This change would put preparation in the past. Choose a later start.')
           :preview?.issue==='unsupported'?(isFr?'Fenêtre non calculée pour cette méthode. Revoyez les réglages.':'Window not calculated for this method. Review its settings.')
           :preview?.issue==='date'?(isFr?'Indiquez une date et une heure complètes.':'Enter a complete date and time.')
-          // Round 26 (H6): the "final mixer loads … supported fermentation window" sentence is gone; where the baker's yeast
+          // Round 26 (H6): the sentence about the last mixer loads and the window is gone; where the baker’s yeast
           // amount sets the window, the yeast is named as the cause.
           :preview?.issue==='range'&&yeastPctOverride!==undefined&&!isSourdough?(isFr?'Cet horaire ne convient pas à cette quantité de levure.':'This timing doesn’t fit this yeast amount.')
           :preview?.issue==='preferment'&&mixingBatches>1?(isFr?'Le préferment doit rester dans sa fenêtre de maturité jusqu’à la dernière pétrissée. Ajustez ses horaires ou préparez moins de lots.':'The preferment must remain within its maturity window until the final mixer load. Adjust its timing or prepare fewer batches.')

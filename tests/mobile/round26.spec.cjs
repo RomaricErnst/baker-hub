@@ -62,6 +62,32 @@ for(const lang of ['en','fr']){
    await context.close();
   });
 
+  test('H6: buttons have names on the Bake step and in the pizza sheet',async({context})=>{
+   test.setTimeout(120000);
+   const page=await visit(context,'2026-11-28T12:00:00+08:00',lang);
+   await neapolitan(page,fr,22);
+   await generate(page,fr,'2026-11-29T19:30');
+   await expect.poll(async()=>(await stored(page))?.recipeGenerated,{timeout:20000}).toBe(true);
+   const unnamed=()=>page.evaluate(()=>[...document.querySelectorAll('button')].filter(b=>{const r=b.getBoundingClientRect();if(!r.width||!r.height||getComputedStyle(b).visibility==='hidden')return false;
+     const c=b.cloneNode(true);c.querySelectorAll('[aria-hidden="true"]').forEach(x=>x.remove());
+     const name=(b.getAttribute('aria-label')||c.textContent||'').trim()||(b.getAttribute('aria-labelledby')||'').split(' ').map(id=>document.getElementById(id)?.textContent||'').join('').trim()||b.title;return !name;}).map(b=>b.outerHTML.slice(0,160)));
+   // The pizza sheet.
+   await page.locator('[data-add-fillings]:visible').tap();
+   await page.getByRole('button',{name:/^Margherita(?: · \d+)?$/}).first().click({position:{x:40,y:40}});
+   await page.waitForTimeout(800);
+   await shot(page,'h6-sheet');
+   console.log('SHEET-UNNAMED',lang,JSON.stringify(await unnamed()));
+   expect(await unnamed()).toEqual([]);
+   await page.keyboard.press('Escape');
+   // The Bake step.
+   await section(page,fr,fr?'Cuisson & service':'Baking & serving');
+   await page.getByRole('button',{name:fr?/^Cuire les pizzas/:/^Bake the pizzas/}).filter({visible:true}).first().tap();
+   await page.waitForTimeout(800);
+   await shot(page,'h6-bake');
+   console.log('BAKE-UNNAMED',lang,JSON.stringify(await unnamed()));
+   expect(await unnamed()).toEqual([]);
+  });
+
   test('B2: a weekday focaccia dinner gets the evening-before fridge plan',async({context})=>{
    test.setTimeout(120000);
    await context.addInitScript(()=>{if(!localStorage.getItem('bh_profile_v1'))localStorage.setItem('bh_profile_v1',JSON.stringify({version:1,blockers:{sleep:{enabled:true,from:'23:00',to:'07:00'},work:{enabled:true,from:'09:00',to:'18:00'}}}));});
@@ -141,6 +167,11 @@ for(const lang of ['en','fr']){
    // Still in Preparation (never setup).
    await expect(page.locator('[data-preparation-timing]')).toBeVisible();
    await shot(page,'b1-adjusted');
+   // The recorded mix on the Recipe: "Dough started · time", Change time, and an Undo at least 44 px wide.
+   await section(page,fr,fr?'Recette':'Recipe');
+   const undo=page.getByRole('button',{name:fr?'Annuler la confirmation':'Undo completion',exact:true}).filter({visible:true});
+   await expect(undo).toBeVisible();
+   const box=await undo.boundingBox();expect(box.width).toBeGreaterThanOrEqual(44);expect(box.height).toBeGreaterThanOrEqual(44);
   });
  });
 }

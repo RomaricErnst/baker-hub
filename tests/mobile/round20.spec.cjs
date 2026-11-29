@@ -83,12 +83,14 @@ for(const fr of [false,true]){
    const startStep=page.getByRole('button',{name:fr?/^Pétrir la pâte/:/^Start Dough/});
    if(!(await page.getByRole('checkbox',{name:L(/Step done/,/Étape faite/)}).count())&&await startStep.count())await startStep.first().tap();
    const done=page.getByRole('checkbox',{name:L(/Step done/,/Étape faite/)}).first();
-   await done.scrollIntoViewIfNeeded();await done.check();
-   await page.getByRole('button',{name:L('Different time?','À une autre heure ?')}).first().tap();
+   // Round 26 (owner B1.2): 25 minutes late, the tap asks which it was; "Different time?" sits beside the two answers.
+   await done.scrollIntoViewIfNeeded();await done.tap();
+   await expect(page.locator('[data-late-done]:visible')).toBeVisible();
+   await page.locator('[data-late-done]:visible').getByRole('button',{name:L('Different time?','À une autre heure ?')}).tap();
    // The box's local time in the page's time zone (Asia/Singapore), never the test runner's (CI runs in UTC).
    const local=await page.evaluate(ms=>{const d=new Date(ms);return new Date(+d-d.getTimezoneOffset()*60000).toISOString().slice(0,16);},mixAt+15*60000);
    await page.getByLabel(L(/Actual time|Mixing time/,/Heure réelle|Heure du pétrissage/)).first().fill(local);
-   await page.locator('[data-done-time]:visible, .bh-start-status:visible').getByRole('button',{name:L('Set time','Enregistrer'),exact:true}).first().tap();
+   await page.locator('[data-late-done]:visible, [data-done-time]:visible, .bh-start-status:visible').getByRole('button',{name:L('Set time','Enregistrer'),exact:true}).first().tap();
    await expect.poll(async()=>(await stored(page))?.execution?.actualAt,{timeout:10000}).toBe(mixAt+15*60000);
    expect((await stored(page)).executionClash).toBe(false);
    await expect(page.locator('[data-plan-clash]:visible')).toHaveCount(0);
@@ -104,6 +106,8 @@ for(const fr of [false,true]){
    const overview=page.getByRole('button',{name:L(/Overview/,/Vue d’ensemble/)});
    if(await overview.count())await overview.first().tap();
    await page.getByRole('button',{name:L('Adjust timing','Ajuster les horaires'),exact:true}).first().tap();
+   // Round 26 (owner B1.4): after the mix, Adjust timing asks the bake time in Preparation; the rest moves from the mix.
+   await expect(page.locator('[data-remaining-timing]:visible')).toBeVisible();
    await expect(page.getByText(L('No time fits all steps. Try a later bake time.','Aucun horaire ne convient à toutes les étapes. Essayez une cuisson plus tardive.'))).toHaveCount(0);
    await expect(page.getByText(L('The plan needs another available time','Le planning demande un autre horaire disponible'))).toHaveCount(0);
    expect(errors).toEqual([]);
@@ -192,7 +196,8 @@ for(const fr of [false,true]){
    await card.getByRole('button',{name:/^\+/}).tap();
    await expect(page.locator('[data-navigator-bake]')).toHaveText(L('· 1 of 4 chosen','· 1 sur 4 choisie'));
    for(let i=0;i<4;i++)await card.getByRole('button',{name:/^\+/}).tap();
-   await expect(page.locator('[data-navigator-bake]')).toHaveText(L('· 5 of 4 chosen','· 5 sur 4 choisies'));
+   // Round 26 (H6): over-picked, the tally says it plainly.
+   await expect(page.locator('[data-navigator-bake]')).toHaveText(L('· 5 for 4 balls','· 5 pour 4 pâtons'));
    await page.evaluate(()=>window.scrollTo(0,document.documentElement.scrollHeight));
    await expect(page.locator('[data-navigator-bake]')).toBeInViewport();
    const search=page.getByRole('searchbox').first();

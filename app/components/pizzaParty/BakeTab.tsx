@@ -1010,7 +1010,7 @@ export default function BakeTab({ onBack, backLabel, maestroContext, selectedPiz
                   border: '1px solid var(--border)',
                   overflow: 'hidden',
                 }}>
-                  <button
+                  <button type="button" aria-label={l === 'fr' ? 'Une pizza cuite de moins' : 'One fewer baked'}
                     onClick={() => changeDoneCount(sheetPizzaId, -1)}
                     disabled={baked === 0}
                     style={{
@@ -1043,7 +1043,7 @@ export default function BakeTab({ onBack, backLabel, maestroContext, selectedPiz
                       {l === 'fr' ? 'cuites' : 'baked'}
                     </div>
                   </div>
-                  <button
+                  <button type="button" aria-label={l === 'fr' ? 'Une pizza cuite de plus' : 'One more baked'}
                     onClick={() => changeDoneCount(sheetPizzaId, 1)}
                     style={{
                       width: '48px', height: '44px', flexShrink: 0,

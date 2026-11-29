@@ -344,14 +344,14 @@ export function LateDoneChoice({fr,plannedAt,tappedAt,onPlanned,onAt}:{fr:boolea
   const local=(ms:number)=>{const d=new Date(ms);d.setMinutes(d.getMinutes()-d.getTimezoneOffset());return d.toISOString().slice(0,16);};
   const plain={...SECONDARY_CTA,width:'auto',minHeight:44,padding:'10px 14px',fontSize:15,color:'var(--char)'} as const;
   const link={minHeight:44,padding:'10px 0',border:0,background:'transparent',font:'inherit',fontSize:15,color:D.terra,textDecoration:'underline',textUnderlineOffset:3,cursor:'pointer'} as const;
-  const parsed=value?+new Date(value):NaN,valid=!!value&&Number.isFinite(parsed)&&parsed<=Date.now();
+  const parsed=value?+new Date(value):NaN,valid=!!value&&Number.isFinite(parsed);
   return <div data-late-done style={{display:'flex',flexWrap:'wrap',gap:8,alignItems:'center',margin:'-4px 0 12px'}}>
     <button type="button" data-late-planned style={plain} onClick={onPlanned}>{fr?`Fait à ${formatPlanClock(new Date(plannedAt),locale)} (comme prévu)`:`Done at ${formatPlanClock(new Date(plannedAt),locale)} (as planned)`}</button>
     <button type="button" data-late-now style={plain} onClick={()=>onAt(Date.now())}>{fr?`Fait à l’instant · ${formatPlanClock(new Date(tappedAt),locale)}`:`Done just now · ${formatPlanClock(new Date(tappedAt),locale)}`}</button>
     {value===null
       ?<button type="button" style={link} onClick={()=>setValue(local(Math.floor(Date.now()/300000)*300000))}>{fr?'À une autre heure ?':'Different time?'}</button>
       :<><input type="datetime-local" aria-label={fr?'Heure réelle':'Actual time'} value={value} onChange={e=>setValue(e.target.value)} style={{minHeight:44}}/>
-        <button type="button" disabled={!valid} style={plain} onClick={()=>{if(valid)onAt(parsed);}}>{fr?'Enregistrer':'Set time'}</button></>}
+        <button type="button" disabled={!valid} style={plain} onClick={()=>{if(valid&&parsed<=Date.now())onAt(parsed);}}>{fr?'Enregistrer':'Set time'}</button></>}
   </div>;
 }
 
@@ -406,7 +406,7 @@ function StepCard({
     if (!done && onDoneAt && at !== undefined && Date.now() - at > RECORDED_ON_PLAN_MS) { setLateAsk(Date.now()); return; }
     setLateAsk(null); onDone();
   };
-  useEffect(() => { if (done) setLateAsk(null); }, [done]);
+
   return (
     <section ref={divRef} data-guide-step={number} data-guide-phase={stepPhase} data-guide-title={title} data-guide-done={done ? 'true' : undefined} data-guide-anchor={anchor ? 'true' : undefined} data-guide-action={(action ?? !passive) ? 'true' : undefined} data-guide-mark={overview ? mark : undefined} hidden={hidden} tabIndex={-1} aria-label={`${title} · ${fr ? 'Étape' : 'Step'} ${displayNumber}`} style={{ display: !hidden && (open || overview) ? undefined : 'none', background: D.warm, borderRadius: 0,
       // Longhands only: the bottom border changes with the overview, and a shorthand beside it makes React warn.
