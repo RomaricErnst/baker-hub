@@ -49,7 +49,7 @@ import { useReloadOnNewDeployment } from '../hooks/useReloadOnNewDeployment';
 import { noteJournalNavigation, pendingJournalRemoval, subscribeJournalRemoval, undoJournalRemoval } from '../lib/journalRemoval';
 import {commercialPrefermentWindow, commercialPrefermentPlanValid, commercialReadinessWindow, automaticCommercialPlan, earliestPrefermentBake, validateConfirmedBake, STYLE_FERM_DEFAULTS, type StarterEvent } from '../components/SchedulePicker';
 import { prefermentConditioningAction } from '../utils/scheduleEdit';
-import { busyHit, findAvailabilityConflicts, planActions, isTimeBlocked, normalizeCoveredActions, normalizeFridgeRemoval, selectedAvailabilityCount, profileBlocksForBake, personBlocksForBake, otherBakeBusyBlocks, nightHandsOn, blocksForLaterBake } from '../utils/scheduleAvailability';
+import { busyHit, findAvailabilityConflicts, planActions, isTimeBlocked, normalizeCoveredActions, normalizeFridgeRemoval, selectedAvailabilityCount, personBlocksForBake, otherBakeBusyBlocks, nightHandsOn, blocksForLaterBake } from '../utils/scheduleAvailability';
 import { retainCurrentFridgeRemoval } from '../utils/fridgeRemovalSession';
 import { normalizeTimingOverrides, type TimingOverrides } from '../utils/timingOverrides';
 import ClimatePicker from '../components/ClimatePicker';
