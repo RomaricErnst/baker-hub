@@ -136,6 +136,8 @@ export interface SessionData {
   bigaStorage?: 'auto' | 'fridge' | 'cool';
   /** Custom: baker's IDY % of flour for the (final) dough; the plan is timed to it (a poolish or biga's final dough too, round 7). */
   yeastPctOverride?: number;
+  /** Custom fridge time (round 27, H2): the cold-retard target, 24/48/72 h; absent is Auto. Exclusive with yeastPctOverride. */
+  fridgeTimeH?: number;
   /** Round 9 (owner, 22 Nov 2026): the entered amounts whose night steps the baker chose to keep ("keep night steps for this
    * amount", never a plan). */
   entryNightKept?: { yeast?: number; pref?: { type: 'poolish' | 'biga'; pct: number } };

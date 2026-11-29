@@ -136,6 +136,11 @@ const S = 15;
 const COLD_STROKE = '#5B87AD';
 const BUSY_FILL   = '#8A7F78';
 
+// Round 27 (T1, multi-engine rule): the optional overnight cold of the room-temperature styles, in step with
+// utils.ts and SchedulePicker.tsx STYLE_FERM_DEFAULTS (`optionalColdH`). With it a plan has a cold retard, so the
+// chart's cold-retard shape (hasColdRetard) applies; the sweet centre is passed in as for any cold style.
+export const OPTIONAL_OVERNIGHT_COLD_H: Readonly<Record<string, number>> = { roman: 24, pan: 24 };
+
 // ── Sigma / optimal-hours functions ──────────────────────────
 // ── Poolish RT peak time (hours from start to peak at room temp) ─────
 // Style-sensitive: pizza doughs ferment slightly faster (more yeast activity)

@@ -12,7 +12,7 @@ import { YEAST_DOSE_B } from '../utils/yeastModel';
 import Header from '../components/Header';
 import dynamic from 'next/dynamic';
 const ProfileSheet = dynamic(() => import('../components/ProfileSheet'), { ssr: false });
-import { DEFAULT_BLOCKERS, loadProfile, updateProfile, setProfileListener, loadLastEquipment, rememberLastEquipment } from '../lib/profile';
+import { DEFAULT_BLOCKERS, loadProfile, updateProfile, setProfileListener, loadLastEquipment, rememberLastEquipment, loadCustomBusy } from '../lib/profile';
 import { useBottomNavHeight } from '../hooks/useBottomNavHeight';
 import { pushProfile, pullAndMergeProfile } from '../lib/supabase/profileSync';
 import OpeningChoices from '../components/OpeningChoices';
@@ -49,7 +49,7 @@ import { useReloadOnNewDeployment } from '../hooks/useReloadOnNewDeployment';
 import { noteJournalNavigation, pendingJournalRemoval, subscribeJournalRemoval, undoJournalRemoval } from '../lib/journalRemoval';
 import {commercialPrefermentWindow, commercialPrefermentPlanValid, commercialReadinessWindow, automaticCommercialPlan, earliestPrefermentBake, validateConfirmedBake, STYLE_FERM_DEFAULTS, type StarterEvent } from '../components/SchedulePicker';
 import { prefermentConditioningAction } from '../utils/scheduleEdit';
-import { busyHit, findAvailabilityConflicts, planActions, isTimeBlocked, normalizeCoveredActions, normalizeFridgeRemoval, selectedAvailabilityCount, profileBlocksForBake, nightHandsOn, blocksForLaterBake } from '../utils/scheduleAvailability';
+import { busyHit, findAvailabilityConflicts, planActions, isTimeBlocked, normalizeCoveredActions, normalizeFridgeRemoval, selectedAvailabilityCount, profileBlocksForBake, personBlocksForBake, otherBakeBusyBlocks, nightHandsOn, blocksForLaterBake } from '../utils/scheduleAvailability';
 import { retainCurrentFridgeRemoval } from '../utils/fridgeRemovalSession';
 import { normalizeTimingOverrides, type TimingOverrides } from '../utils/timingOverrides';
 import ClimatePicker from '../components/ClimatePicker';
@@ -95,7 +95,7 @@ import {
   type BakeType, type StyleKey, type OvenType, type BreadOvenType, type AnyOvenType, type MixerType, type YeastType, type FlourBlend, type PrefermentType,
 } from '../data';
 import {
-  buildSchedule, type PlanLadder, calculateRecipe, recommendedHydration, formatTime, requiredPrefWarmupH, requiredPrefCooldownH,
+  buildSchedule, type PlanLadder, calculateRecipe, recommendedHydration, FRIDGE_TIME_CHOICES, fridgeTimeOffered, fridgeTimeTiming, longestFittingFridgeTime, formatTime, requiredPrefWarmupH, requiredPrefCooldownH,
   type AvailabilityBlock, type EnteredYeastTiming, type ScheduleResult,
   starterBulkFactor, raisedLevainFits, referenceStarterPct, prefTempAfterWarmup, sourdoughBulkH, hasCoherentScheduleShape, withLongerPreheat,
 } from '../utils';
@@ -1193,6 +1193,9 @@ export default function Home() {
   const [manualSalt, setManualSalt]           = useState<number | undefined>(undefined);
   // Custom, direct dough: the baker's yeast amount as IDY % of flour. The plan is re-timed to it.
   const [yeastPctOverride, setYeastPctOverride] = useState<number | undefined>(undefined);
+  // Round 27 (H2): Custom's fridge time (24/48/72 h), Auto when undefined; an entered amount and a fridge time exclude each other.
+  const [fridgeTimeH, setFridgeTimeH] = useState<number | undefined>(undefined);
+  const [fridgeTimeNote, setFridgeTimeNote] = useState<'yeastCleared' | 'fridgeCleared' | null>(null);
   // Round 9 (bug B): a preferment amount the baker entered and that no longer applies (another storage, or a
   // change that leaves it no window) is cleared, and said once where the baker sees the field.
   const [prefYeastCleared, setPrefYeastCleared] = useState<{type:FlourPreferment;idyPct:number} | null>(null);
@@ -1775,6 +1778,7 @@ export default function Home() {
     setManualSugar(session.manualSugar);
     setManualSalt(session.manualSalt);
     setYeastPctOverride(session.yeastPctOverride);
+    setFridgeTimeH(session.yeastPctOverride===undefined&&typeof session.fridgeTimeH==='number'&&(FRIDGE_TIME_CHOICES as readonly number[]).includes(session.fridgeTimeH)?session.fridgeTimeH:undefined);setFridgeTimeNote(null);
     setPrefYeastOverride(normalizePrefYeastOverride(session.prefYeastOverride));setPrefYeastIssue(null);
     setEntryNightKept(normalizeEntryNightKept(session.entryNightKept));
     setAcceptedPlan(normalizeAcceptedPlan(session.acceptedStartTime, session.acceptedPreparationAt, session.acceptedEatTime));
@@ -1944,7 +1948,7 @@ export default function Home() {
   // Starter choices below come from user controls. Do not include solver outputs
   // (nextFeedRatio, events, peak or validity): planner initialization can refresh
   // those without changing a restored, already validated recipe.
-  const recipeInputKey = JSON.stringify([bakeType,styleKey,numItems,itemWeight,totalFlourTarget,ovenType,ovenConstruction,mixerType,customMixerCapacityG,mixingBatches,yeastType,kitchenTemp,humidity,fridgeTemp,manualHydration,manualOil,manualSugar,manualSalt,flourChosen?flourBlend:null,prefermentType,prefermentType!=='none'?(prefermentFlourPct??20):prefermentFlourPct,targetDoughTemp,flourInFridge,measuredFlourTemp,measuredPrefermentTemp,wasteAllowance,addSeeds,priorityOverride,yeastPctOverride,prefYeastOverride,starterPctOverride,autoStarterPct,starterState,starterLocation,planningMode,lastFedTime?.getTime()??null,knownPeakTime?.getTime()??null,hasNotFedYet,lastFedAge,lastFeedRatio,nextFeedRatioOverride,ratioMode,tang,
+  const recipeInputKey = JSON.stringify([bakeType,styleKey,numItems,itemWeight,totalFlourTarget,ovenType,ovenConstruction,mixerType,customMixerCapacityG,mixingBatches,yeastType,kitchenTemp,humidity,fridgeTemp,manualHydration,manualOil,manualSugar,manualSalt,flourChosen?flourBlend:null,prefermentType,prefermentType!=='none'?(prefermentFlourPct??20):prefermentFlourPct,targetDoughTemp,flourInFridge,measuredFlourTemp,measuredPrefermentTemp,wasteAllowance,addSeeds,priorityOverride,yeastPctOverride,fridgeTimeH,prefYeastOverride,starterPctOverride,autoStarterPct,starterState,starterLocation,planningMode,lastFedTime?.getTime()??null,knownPeakTime?.getTime()??null,hasNotFedYet,lastFedAge,lastFeedRatio,nextFeedRatioOverride,ratioMode,tang,
     // Round 9 (bug B): where the poolish or biga ripens changes the recipe; appended so the stale card's indices hold.
     prefermentType==='poolish'?poolishStorage:null,prefermentType==='biga'?bigaStorage:null]);
   const previousRecipeInputKey = useRef(recipeInputKey);
@@ -2006,9 +2010,11 @@ export default function Home() {
     if (!eatTime || profileBlockersAppliedRef.current) return;
     if (blocks.length > 0) { profileBlockersAppliedRef.current = true; return; }
     const bl = loadProfile()?.blockers ?? DEFAULT_BLOCKERS;
-    if (!bl || (!bl.sleep.enabled && !bl.work.enabled)) return;
+    // Round 27 (H4): the baker's own busy times and other live bakes' hands-on times come with the presets.
+    const custom = loadCustomBusy(), others = otherBakeBlocks();
+    if (!bl || (!bl.sleep.enabled && !bl.work.enabled && !custom.length && !others.length)) return;
     profileBlockersAppliedRef.current = true;
-    const out = profileBlocksForBake(new Date(),eatTime,bl);
+    const out = personBlocksForBake(new Date(),eatTime,bl,custom,others);
     if (out.length) setBlocks(out);
   }, [eatTime]);
 
@@ -2724,6 +2730,20 @@ export default function Home() {
     }}catch{}
     return uses;
   }
+  // Other bakes under way: their hands-on times are busy for a new bake (round 27, H4: a levain's mix and folds sat on
+  // the baker's own pizza night). None with one bake (owner's rule B).
+  function otherBakeBlocks():AvailabilityBlock[]{
+    const own=journalId??currentJournalId();
+    const out:AvailabilityBlock[]=[];
+    try{for(const row of liveJournalBakes()){
+      const other=row.entry;if(row.rate||other.id===own||other.eatTime==null)continue;
+      const ses=other.session;
+      const end=ses.ovenTo!=null?ses.ovenTo:ovenUseEnd(other.eatTime,ovenBusyMinutes(other.bakeType,other.styleKey,other.numItems,ses.ovenType));
+      const label=`${other.bakeName||styleDisplayName(other.styleKey)} · ${fr?'autre fournée':'other bake'}`;
+      out.push(...otherBakeBusyBlocks(ses.computedRecipe?.timelineSteps??[],other.eatTime,end,label,Date.now()));
+    }}catch{}
+    return out;
+  }
   // A function, so it reads the render's values when called (declared above them).
   function renderOvenOfferSheet(){
           if(!ovenOffer||!eatTime)return null;
@@ -2756,7 +2776,7 @@ export default function Home() {
       kitchenTemp, waterSource, measuredWaterTemp, waterMethod, spiralIceConfirmed, mixingBatches, mixerCapacityG: customMixerCapacityG, resultNotes, previousNote, preheatExtraMin, exitLead, planExitLead: planExitLead(schedule, kitchenTemp, styleKey), containerCapacityLitres, humidity, fridgeTemp,
       flourBlend, prefermentType, prefermentFlourPct, prefOffsetH, timingOverrides, execution, mixExecution, starterFeedRecords, starterRecoveryPending,
       qtyChosen, flourChosen, prefermentChosen, customKitchenConfirmed, confirmedSettings,
-      manualHydration, manualOil, manualSugar, manualSalt, yeastPctOverride, prefYeastOverride, entryNightKept: yeastPctOverride !== undefined || prefYeastOverride ? entryNightKept : undefined, starterPctOverride, autoStarterPct,
+      manualHydration, manualOil, manualSugar, manualSalt, yeastPctOverride, ...(fridgeTimeH!==undefined&&yeastPctOverride===undefined?{fridgeTimeH}:{}), prefYeastOverride, entryNightKept: yeastPctOverride !== undefined || prefYeastOverride ? entryNightKept : undefined, starterPctOverride, autoStarterPct,
       targetDoughTemp, flourInFridge, measuredFlourTemp, measuredPrefermentTemp, wastePct: wasteAllowance, addSeeds, priorityOverride,
       prefGoesInFridge, poolishStorage, bigaStorage,
       startTime: startTime?.getTime() ?? null,
@@ -2980,7 +3000,7 @@ export default function Home() {
     // Recorded within the plan's 15 minutes (round 11, Maya: mixed 1 min early): the dough in the bowl is the plan's,
     // so the remaining plan is judged on its times and busy periods only, never on the dose that minute would call for.
     const onPlan=recordedOnPlan(at,plannedPreparationAt);
-    const remainingValid=!!eatTime&&validateConfirmedBake({...poolishInputs,execution:actual,start:mix,bake:eatTime,blocks,kitchenTemp,fridgeTemp,styleKey:styleKey??'',flourStrength,preheatMin:planPreheatMin,exitLeadMin,planLadder,mixerType:mixerType??'hand',numItems,mixingBatches:selectedMixingBatches,formulaValid:onPlan?undefined:(candidate,times)=>madeFormulaMatches(actual,candidate,times)}).valid;
+    const remainingValid=!!eatTime&&validateConfirmedBake({...poolishInputs,fridgeTimeH:tab==='custom'&&yeastPctOverride===undefined?fridgeTimeH:undefined,execution:actual,start:mix,bake:eatTime,blocks,kitchenTemp,fridgeTemp,styleKey:styleKey??'',flourStrength,preheatMin:planPreheatMin,exitLeadMin,planLadder,mixerType:mixerType??'hand',numItems,mixingBatches:selectedMixingBatches,formulaValid:onPlan?undefined:(candidate,times)=>madeFormulaMatches(actual,candidate,times)}).valid;
     // A recorded fact is not a change of choices: no "You changed your choices" card and no trip to setup.
     // A remaining plan that no longer works is said in Preparation, by Adjust timing (17 Nov 2026 retention round 2).
     setExecution(actual);setReplanRequested(false);setStartTime(mix);setPrefOffsetH(nextOffset);setTimingOverrides({});setSessionRestored(true);setScheduleCandidateValid(remainingValid);setExecutionClash(!remainingValid);
@@ -2998,7 +3018,7 @@ export default function Home() {
     const mix=new Date(at),offset=prepared?(at-prepared.actualAt)/3600000:prefOffsetH;
     // Mixed within half an hour of the plan: the plan holds; a few minutes are not a new plan (17 Nov review).
     const onTime=Math.abs(at-+startTime)<=30*60_000&&!!scheduleCandidateValid;
-    const valid=onTime||(prepared?validateConfirmedBake({...poolishInputs,completedMixAt:at,execution:prepared,start:mix,bake:eatTime,blocks,kitchenTemp,fridgeTemp,styleKey:styleKey??'',flourStrength,preheatMin:planPreheatMin,exitLeadMin,planLadder,mixerType:mixerType??'hand',numItems,mixingBatches:selectedMixingBatches,formulaValid:(candidate,times)=>madeFormulaMatches(prepared,candidate,times,actual.recipe)}).valid:yeastType==='sourdough'?sourdoughDoughFitsFrom(mix):at===+startTime&&starterTimingValid&&scheduleCandidateValid);
+    const valid=onTime||(prepared?validateConfirmedBake({...poolishInputs,fridgeTimeH:tab==='custom'&&yeastPctOverride===undefined?fridgeTimeH:undefined,completedMixAt:at,execution:prepared,start:mix,bake:eatTime,blocks,kitchenTemp,fridgeTemp,styleKey:styleKey??'',flourStrength,preheatMin:planPreheatMin,exitLeadMin,planLadder,mixerType:mixerType??'hand',numItems,mixingBatches:selectedMixingBatches,formulaValid:(candidate,times)=>madeFormulaMatches(prepared,candidate,times,actual.recipe)}).valid:yeastType==='sourdough'?sourdoughDoughFitsFrom(mix):at===+startTime&&starterTimingValid&&scheduleCandidateValid);
     if(prepared)setExecution(prepared);
     // Recording the mix never routes into setup and never gates the guide: the dough exists, the steps that
     // follow are what the baker needs. A plan that no longer fits is said in Preparation (17 Nov 2026 retention round 2).
@@ -3016,7 +3036,7 @@ export default function Home() {
     const prepared=execution&&execution.method!=='none'?execution:undefined;
     const valid=yeastType==='sourdough'||!execution?(()=>{const plan=buildSchedule(mix,bake,blocks,kitchenTemp,planPreheatMin,mixerType??'hand',styleKey??'',numItems,selectedMixingBatches,yeastType==='sourdough',levainBulkFactor,exitLeadMin,planLadder);
         return +plan.bakeStart===+bake&&hasCoherentScheduleShape(plan,mix)&&!plan.bulkConflict&&!findAvailabilityConflicts(planActions(plan.availabilityActions??[],[],+mix),blocks,Date.now()).length;})()
-      :validateConfirmedBake({...poolishInputs,completedMixAt:prepared?recordedMixAt:undefined,execution:prepared??execution!,start:mix,bake,blocks,kitchenTemp,fridgeTemp,styleKey:styleKey??'',flourStrength,preheatMin:planPreheatMin,exitLeadMin,planLadder,mixerType:mixerType??'hand',numItems,mixingBatches:selectedMixingBatches,
+      :validateConfirmedBake({...poolishInputs,fridgeTimeH:tab==='custom'&&yeastPctOverride===undefined?fridgeTimeH:undefined,completedMixAt:prepared?recordedMixAt:undefined,execution:prepared??execution!,start:mix,bake,blocks,kitchenTemp,fridgeTemp,styleKey:styleKey??'',flourStrength,preheatMin:planPreheatMin,exitLeadMin,planLadder,mixerType:mixerType??'hand',numItems,mixingBatches:selectedMixingBatches,
         formulaValid:(candidate,times)=>prepared?madeFormulaMatches(prepared,candidate,times,mixExecution?.recipe):madeFormulaMatches(execution!,candidate,times)}).valid;
     setEatTime(bake);setStartTime(mix);setTimingOverrides({});setScheduleCandidateValid(valid);setExecutionClash(!valid);setReplanRequested(false);
     saveSession(buildSessionPayload({eatTime:+bake,startTime:recordedMixAt,timingOverrides:{},executionClash:!valid}));
@@ -4063,7 +4083,7 @@ export default function Home() {
     setShowResults(false); setActiveStep(1); setHighestStep(1);
     setAdvancedStep(1); setAdvancedHighestStep(1); setFlourBlend({ flour1: bakeType === 'bread' ? 'bread' : 'pizza00', flour2: null, ratio1: 100 }); setPriorityOverride(undefined); setPrefermentType('none');
     setManualHydration(undefined); setManualOil(undefined); setManualSugar(undefined);
-    setManualSalt(undefined); setTargetDoughTemp(undefined); setWastePct(undefined); setFlourInFridge(false); setPoolishStorage('auto'); setBigaStorage('auto'); setYeastPctOverride(undefined); setStarterPctOverride(undefined); setMeasuredFlourTemp(undefined); setMeasuredPrefermentTemp(undefined); setPrefermentFlourPct(undefined);
+    setManualSalt(undefined); setTargetDoughTemp(undefined); setWastePct(undefined); setFlourInFridge(false); setPoolishStorage('auto'); setBigaStorage('auto'); setYeastPctOverride(undefined); setFridgeTimeH(undefined); setFridgeTimeNote(null); setStarterPctOverride(undefined); setMeasuredFlourTemp(undefined); setMeasuredPrefermentTemp(undefined); setPrefermentFlourPct(undefined);
     setRecipeGenerated(false); setProtocolStale(false); setActiveTab('batch'); setAcceptedPlan(undefined); setCustomPlanSeen(false);
     setReviewMode(false); setSetupOverview(false);
     setModeChosen(false);
@@ -5356,6 +5376,7 @@ export default function Home() {
   // the Recipe's plan, inline there (never both: planEdit unmounts the step's copy).
   // Another live bake in the same oven: the planner's "Before your recipe" sheet says it with any clash, once.
   const ovenOthers = eatTime && styleKey ? otherOvenUses() : [];
+  const otherBakeBusy = otherBakeBlocks();
   const ovenShare = ovenOthers.length ? {others:ovenOthers, leadMin:preheatMin, busyMin:ovenBusyMinutes(bakeType,styleKey,numItems,ovenType), ovenType:ovenType ?? null} : undefined;
   const keepOvenAt = (bakeMs:number) => { ovenKept.current = bakeMs; };
   const renderSimpleScheduler = (extra?: {planInline?: {focus:'mix'|'pref';applyLabel:string;onClose:()=>void}}) => (
@@ -5378,7 +5399,7 @@ export default function Home() {
                 confirmedPlan={confirmedSchedulePlan}
                 timingOverrides={timingOverrides}
                 startTime={startTime} eatTime={eatTime} blocks={blocks}
-                preheatMin={planPreheatMin} preheatExtraMin={preheatExtraMin} exitLeadMin={exitLeadMin} planLadder={planLadder} ovenShare={ovenShare} onOvenKept={keepOvenAt}
+                preheatMin={planPreheatMin} preheatExtraMin={preheatExtraMin} exitLeadMin={exitLeadMin} planLadder={planLadder} ovenShare={ovenShare} onOvenKept={keepOvenAt} otherBakeBusy={otherBakeBusy} fridgeTimeH={tab==='custom'&&yeastPctOverride===undefined?fridgeTimeH??null:null}
                 styleKey={styleKey ?? ''}
                 kitchenTemp={kitchenTemp}
                 fridgeTemp={fridgeTemp}
@@ -5462,7 +5483,7 @@ export default function Home() {
                 confirmedPlan={confirmedSchedulePlan}
                 timingOverrides={timingOverrides}
                 startTime={startTime} eatTime={eatTime} blocks={blocks}
-                preheatMin={planPreheatMin} preheatExtraMin={preheatExtraMin} exitLeadMin={exitLeadMin} planLadder={planLadder} ovenShare={ovenShare} onOvenKept={keepOvenAt}
+                preheatMin={planPreheatMin} preheatExtraMin={preheatExtraMin} exitLeadMin={exitLeadMin} planLadder={planLadder} ovenShare={ovenShare} onOvenKept={keepOvenAt} otherBakeBusy={otherBakeBusy} fridgeTimeH={tab==='custom'&&yeastPctOverride===undefined?fridgeTimeH??null:null}
                 styleKey={styleKey ?? ''}
                 kitchenTemp={kitchenTemp}
                 fridgeTemp={fridgeTemp}
@@ -6734,6 +6755,36 @@ export default function Home() {
                       {starterPctOverride!==undefined&&<button type="button" onClick={()=>{setStarterPctOverride(undefined);setPlanReplanPending(true);}} style={{minHeight:44,marginTop:6,padding:'8px 12px',border:'1px solid var(--border)',borderRadius:9,background:'var(--paper)',color:'var(--char)',fontSize:16,cursor:'pointer'}}>{fr?'Revenir à la quantité calculée':'Use the calculated amount'}</button>}
                     </div>;
                   })()}
+                  {/* Round 27 (H2): Custom's fridge time. Auto is today's plan; a time sets the cold retard and the yeast follows
+                      the plan (the yeast model). An entered amount and a fridge time exclude each other, each saying so in one line. */}
+                  {tab==='custom' && yeastType && yeastType!=='sourdough' && (prefermentType ?? 'none')==='none' && fridgeTimeOffered(styleKey) && mixerType && (()=>{
+                    const timingIn = eatTime ? { bake: eatTime, blocks: [], kitchenTemp, preheatMin: planPreheatMin, exitLeadMin: exitLeadOnly, planLadder, mixerType: mixerType as MixerType, styleKey: styleKey!, numItems, itemWeight, mixingBatches: selectedMixingBatches, fridgeTemp, hydration: poolishInputs.hydrationPct ?? 65, doughTempC: targetDoughTemp, maxH: Math.max(0, (+eatTime - Date.now()) / 3600000) } : null;
+                    const holds = (h: number) => !timingIn || !!fridgeTimeTiming(h, timingIn);
+                    const longest = timingIn ? longestFittingFridgeTime(timingIn) : null;
+                    const choose = (h: number | undefined) => {
+                      setFridgeTimeH(h);
+                      if (h !== undefined && yeastPctOverride !== undefined) { setYeastPctOverride(undefined); setYeastEntryIssue(null); setFridgeTimeNote('yeastCleared'); }
+                      else setFridgeTimeNote(null);
+                      setPlanReplanPending(true);
+                    };
+                    const lineStyle = { margin: '6px 0 0', fontSize: 14, color: 'var(--smoke)', lineHeight: 1.45 } as const;
+                    return <div data-fridge-time style={{ marginBottom: 18 }}>
+                      <label data-finetune-row style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, fontSize: 16 }}><span data-finetune-label style={{ minWidth: 0 }}>{fr ? 'Temps au frigo' : 'Fridge time'}</span>
+                        <select aria-label={fr ? 'Temps au frigo' : 'Fridge time'} value={fridgeTimeH === undefined || yeastPctOverride !== undefined ? 'auto' : String(fridgeTimeH)} onChange={e => choose(e.target.value === 'auto' ? undefined : Number(e.target.value))}
+                          style={{ minHeight: 44, padding: '8px 10px', fontSize: 16, border: '1px solid var(--border)', borderRadius: 8, background: 'var(--paper, #fff)', color: 'var(--char)' }}>
+                          <option value="auto">Auto</option>
+                          {FRIDGE_TIME_CHOICES.map(h => <option key={h} value={h}>{`${h} h`}</option>)}
+                        </select>
+                      </label>
+                      {fridgeTimeH !== undefined && yeastPctOverride === undefined && !holds(fridgeTimeH) && <p data-fridge-time-nofit style={lineStyle}>
+                        {fr ? `${fridgeTimeH} h au frigo ne tiennent pas avant votre cuisson.` : `${fridgeTimeH} h in the fridge doesn’t fit before your bake.`}{' '}
+                        {longest !== null ? <button type="button" data-fridge-time-longest onClick={() => choose(longest)} style={{ minHeight: 44, padding: '8px 0', border: 0, background: 'transparent', font: 'inherit', color: 'var(--terra)', textDecoration: 'underline', textUnderlineOffset: 3, cursor: 'pointer' }}>{fr ? `Prendre ${longest} h, le plus long qui tient` : `Use ${longest} h, the longest that fits`}</button>
+                          : (fr ? 'Aucun ne tient : le planning reste en Auto.' : 'None fits: the plan stays on Auto.')}
+                      </p>}
+                      {fridgeTimeNote === 'yeastCleared' && <p data-fridge-time-note style={lineStyle}>{fr ? 'Votre quantité de levure est effacée : le temps au frigo la fixe.' : 'Your yeast amount is cleared: the fridge time sets it.'}</p>}
+                      {fridgeTimeNote === 'fridgeCleared' && <p data-fridge-time-note style={lineStyle}>{fr ? 'Temps au frigo revenu à Auto : votre quantité de levure fixe les horaires.' : 'Fridge time is back to Auto: your yeast amount sets the timing.'}</p>}
+                    </div>;
+                  })()}
                   {yeastType && yeastType!=='sourdough' && yeastEntryMethod && (()=>{
                     // Entered in the baker's own yeast; stored as IDY so a yeast change keeps the timing.
                     const conversion = YEAST_TYPES[yeastType]?.conversion ?? 1;
@@ -6855,7 +6906,7 @@ export default function Home() {
                     const autoPct = yeastPctOverride===undefined && shownPct!==undefined ? (planReplanPending && calcYeast?.idyPct!==undefined ? calcYeast?.idyPct*conversion : shownPct) : undefined;
                     const clearYeast=()=>{setYeastEntryIssue(null);if(yeastPctOverride!==undefined){setYeastPctOverride(undefined);setPlanReplanPending(true);}};
                     // Round 15 (O2): the amount alone; its plan is derived from the current inputs (no knead remembered with it).
-                    const applyYeast=(idy:number)=>{setYeastEntryIssue(null);setYeastPctOverride(idy);setPlanReplanPending(true);};
+                    const applyYeast=(idy:number)=>{setYeastEntryIssue(null);setYeastPctOverride(idy);if(fridgeTimeH!==undefined){setFridgeTimeH(undefined);setFridgeTimeNote('fridgeCleared');}else setFridgeTimeNote(null);setPlanReplanPending(true);};
                     // One helper line, none while a statement shows (round 8, S3).
                     // Round 13 (item 7): "less yeast, longer rise" only when less than the calculated amount was entered.
                     const lessDough = yeastPctOverride!==undefined&&calcYeast?.idyPct!==undefined&&yeastPctOverride<calcYeast?.idyPct-1e-9;

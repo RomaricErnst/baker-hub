@@ -252,3 +252,78 @@ export function blocksForLaterBake<T extends AvailabilityPeriod>(blocks:T[],now:
   const carried=profileBlocksForBake(now,bake,{sleep:{...presets.sleep,enabled:sleep},work:{...presets.work,enabled:work}});
   return [...blocks,...carried.filter(extra=>!blocks.some(block=>+block.from===+extra.from&&+block.to===+extra.to))];
 }
+
+/** One of the baker's own busy times (profile.customBusy, round 27 H4/H7), structurally. */
+export interface PersonBusyTime { id: string; label: string; repeat: 'once' | 'daily' | 'weekdays'; from: string; to: string }
+
+/** The labels of the baker's repeating busy times: their blocks are re-made for each bake window, like the presets. */
+export function repeatingBusyLabels(custom: readonly PersonBusyTime[]): Set<string> {
+  return new Set(custom.filter(c => c.repeat !== 'once').map(c => c.label));
+}
+
+/** The baker's own busy times over a bake's window (the presets' six days): one-off ones that overlap it, and
+ *  repeating ones expanded day by day under their own name. */
+export function customBlocksForBake(now: Date, target: Date, custom: readonly PersonBusyTime[]): Array<{from: Date; to: Date; label: string}> {
+  const out: Array<{from: Date; to: Date; label: string}> = [];
+  if (!Number.isFinite(+now) || !Number.isFinite(+target) || +target < +now) return out;
+  const start = Math.max(+now, +target - 6 * 86400000);
+  for (const c of custom) {
+    if (c.repeat === 'once') {
+      const from = new Date(c.from), to = new Date(c.to);
+      if (Number.isFinite(+from) && Number.isFinite(+to) && +from < +to && +from <= +target && +to > start) out.push({ from, to, label: c.label });
+      continue;
+    }
+    if (!/^\d\d:\d\d$/.test(c.from) || !/^\d\d:\d\d$/.test(c.to) || c.from === c.to) continue;
+    const cursor = new Date(start); cursor.setHours(0, 0, 0, 0); cursor.setDate(cursor.getDate() - 1);
+    while (+cursor <= +target) {
+      const weekday = cursor.getDay();
+      if (c.repeat === 'daily' || (weekday >= 1 && weekday <= 5)) {
+        const from = blockClock(cursor, c.from), to = blockClock(cursor, c.to);
+        if (+to <= +from) to.setDate(to.getDate() + 1);
+        if (+from <= +target && +to > start) out.push({ from, to, label: c.label });
+      }
+      cursor.setDate(cursor.getDate() + 1);
+    }
+  }
+  return out;
+}
+
+/** Every busy time a new bake starts with (round 27, H4): the presets, the baker's own busy times and other live
+ *  bakes' hands-on steps. With no own busy time and no other bake, exactly the presets (owner's rule B). */
+export function personBlocksForBake<T extends AvailabilityPeriod>(now: Date, target: Date, presets: Record<PresetName, RecurringPreset>,
+  custom: readonly PersonBusyTime[] = [], otherBakes: readonly T[] = []): Array<T | {from: Date; to: Date; label: string}> {
+  const base = profileBlocksForBake(now, target, presets);
+  if (!custom.length && !otherBakes.length) return base;
+  const start = Math.max(+now, +target - 6 * 86400000);
+  const others = otherBakes.filter(b => +b.from <= +target && +b.to > start);
+  return chronologicalBlocks([...base, ...customBlocksForBake(now, target, custom), ...others] as Array<{from: Date; to: Date; label: string}>) as Array<T | {from: Date; to: Date; label: string}>;
+}
+
+/** Minutes a saved plan step keeps the baker's hands busy (another live bake's, round 27 H4). Planning allowances:
+ *  the bulk holds its folds until the next step (at most 3 h); the bake holds the oven window. */
+const HANDS_ON_MIN: Record<string, number> = { mixing: 45, make_preferment: 15, feed_starter: 10, divide: 30, divide_ball: 30, roll: 20, poach: 20,
+  preheat: 5, final_proof: 10, 'preferment-cold-in': 5, remove_pref_fridge: 5, autolyse: 15, 'pre-mix-autolyse': 15, cold: 5, cold_1: 5, cold_2: 5 };
+
+/** Another live bake's hands-on time as busy blocks for a new bake (round 27, H4: the levain's mix and folds sat on
+ *  the baker's own pizza night). Steps closer than 30 minutes join into one block, named after that bake. */
+export function otherBakeBusyBlocks(steps: ReadonlyArray<{ id: string; time: number }>, bakeAt: number, bakeEnd: number, label: string, now: number): Array<{from: Date; to: Date; label: string}> {
+  const sorted = steps.filter(s => Number.isFinite(s.time)).slice().sort((a, b) => a.time - b.time);
+  const spans: Array<[number, number]> = [];
+  sorted.forEach((step, i) => {
+    let to: number;
+    if (step.id === 'eat') to = Math.max(bakeEnd, step.time + 15 * 60000);
+    else if (step.id === 'bulk_ferm') to = Math.min(sorted[i + 1]?.time ?? step.time + 3 * 3600000, step.time + 3 * 3600000);
+    else if (step.id === 'rest') return;
+    else to = step.time + (HANDS_ON_MIN[step.id] ?? 15) * 60000;
+    spans.push([step.time, to]);
+  });
+  if (!sorted.some(s => s.id === 'eat') && Number.isFinite(bakeAt)) spans.push([bakeAt, Math.max(bakeEnd, bakeAt + 15 * 60000)]);
+  spans.sort((a, b) => a[0] - b[0]);
+  const merged: Array<[number, number]> = [];
+  for (const span of spans) {
+    const last = merged.at(-1);
+    if (last && span[0] <= last[1] + 30 * 60000) last[1] = Math.max(last[1], span[1]);
+    else merged.push([...span]);
+  }
+  return merged.filter(([, to]) => to > now).map(([from, to]) => ({ from: new Date(from), to: new Date(to), label }));
+}
