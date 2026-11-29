@@ -1,5 +1,5 @@
 // @ts-check
-const { test, expect } = require('@playwright/test');
+const { test, expect } = require('../../.ci-tools/node_modules/@playwright/test');
 // Round 25 (29 Nov 2026, owner: "the value of the app is to find tricks to match the schedule"). Priya: sourdough pizza,
 // 26 °C, starter in the fridge, Fri 27 Nov 7pm → bake Sat 7:30pm, Nights 23:00–7:00. Her bake has no plan (the starter's
 // take-out and the pre-mix feed fall in the night). The "Before your recipe" sheet now offers the same evening first,
