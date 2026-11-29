@@ -32,7 +32,8 @@ test('quantities follow the selected units, with one format',()=>{
  const metric=list({...base,oil:18});
  a.deepEqual(metric.map(item=>item.amount),['616 g','15 g','1 sachet (7 g)','18 g']);
  const imperial=list({...base,oil:18},{units:'imperial'});
- a.deepEqual(imperial.map(item=>item.amount),['21.7 oz','0.5 oz','1 packet (¼ oz)','0.6 oz']);
+ // Salt under an ounce stays in grams, as yeast does (round 27, H5).
+ a.deepEqual(imperial.map(item=>item.amount),['21.7 oz','15 g','1 packet (¼ oz)','0.6 oz']);
  for(const item of [...metric,...imperial].filter(item=>item.tickKey!=='dough_2'))a.match(item.amount,/^[\d.,]+ (g|oz)$/);
  const parts=list({...base,flourParts:[{key:'bread',name:'Bread flour',nameFr:'Farine T65',grams:554.4},{key:'rye',name:'Rye flour',nameFr:'Farine de seigle',grams:61.6}]},{locale:'fr'});
  a.deepEqual(parts.slice(0,2),[{tickKey:'dough_flour_bread',name:'Farine T65',amount:'554 g'},{tickKey:'dough_flour_rye',name:'Farine de seigle',amount:'62 g'}]);

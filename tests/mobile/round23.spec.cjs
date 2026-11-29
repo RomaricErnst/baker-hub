@@ -85,7 +85,8 @@ for(const fr of [false,true]){
    const step=page.getByRole('button',{name:fr?/^Pétrir la pâte/:/^Start Dough/}).filter({visible:true}).first();
    if(await step.count())await step.tap();
    const box=page.getByLabel(L('A question about this step?','Une question sur cette étape ?')).filter({visible:true}).first();
-   if(!(await box.count())){const tips=page.locator('summary.bh-chevron:visible').filter({hasText:L(/tips/i,/Conseils/)}).first();await tips.scrollIntoViewIfNeeded();await tips.tap();}
+   // Round 27 (H3): the box opens from the step's own line, not from its tips.
+   if(!(await box.count())){const line=page.getByRole('button',{name:L('Ask about this step','Poser une question sur cette étape'),exact:true}).filter({visible:true}).first();await line.scrollIntoViewIfNeeded();await line.tap();}
    await expect(box).toBeVisible();
    await expect(box).toHaveAttribute('placeholder',L('My dough is sticky…','Ma pâte colle…'));
    const ask=page.getByRole('button',{name:L('Ask','Demander'),exact:true}).filter({visible:true}).first();

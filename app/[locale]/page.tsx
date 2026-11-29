@@ -86,7 +86,7 @@ import { soonStartLabel } from '../utils/startNotice';
 import { nightStepsLine } from '../utils/nightSteps';
 import { checkYeastEntry, entryPlan, entryTiming, type EntryPlan, entryPlanShape, entryPlanSearch, isNightBlock, nearestFittingShownPct, bakerHours, bakerPct, parseDecimal, formatDecimal, normalizeEntryNightKept, nightFreeShownPct, uncovered, type YeastEntryCheck, type YeastEntryInput, type PrefermentPlanOption } from '../utils/yeastEntry';
 import { starterActionLabelFor, starterBuild } from '../utils/starterBuild';
-import { type UnitSystem, cToDisplay, displayTemp, inputTempToC, tempUnit, formatClock, formatPlanClock, clockRange, roundToQuarter, formatBakeDateTime, displayWeight, formatPercent } from '../utils/units';
+import { type UnitSystem, cToDisplay, displayTemp, inputTempToC, tempUnit, formatClock, formatPlanClock, clockRange, roundToQuarter, formatBakeDateTime, displayWeight, formatPercent, defaultUnits } from '../utils/units';
 import { formatDuration } from '../utils/duration';
 import {
   ALL_STYLES, OVEN_TYPES, BREAD_OVEN_TYPES, MIXER_TYPES, YEAST_TYPES, PREFERMENT_TYPES,
@@ -1122,7 +1122,8 @@ export default function Home() {
   const [fridgeTemp, setFridgeTemp] = useState(6);
   const [units, setUnits] = useState<UnitSystem>(() => {
     if (typeof window !== 'undefined') {
-      return (localStorage.getItem('bh_units') as UnitSystem) ?? 'metric';
+      // Round 27 (H5): before a choice, en-US starts in imperial.
+      return (localStorage.getItem('bh_units') as UnitSystem) ?? defaultUnits(navigator.language);
     }
     return 'metric';
   });
@@ -6963,7 +6964,9 @@ export default function Home() {
                     <small style={{display:'block',fontSize:14,lineHeight:1.5,marginTop:8}}>{locale==='fr'?'Vérifiez que votre pétrin accepte la glace.':'Check that your mixer allows ice.'}</small>
                   </label>}
                   <details style={{margin:'12px 0'}}><summary className="bh-chevron" style={{minHeight:44,cursor:'pointer'}}>{fr?'Températures mesurées · facultatif':'Measured temperatures · optional'}</summary><p id="measured-temp-hint" style={{margin:'4px 0 0',fontSize:14,lineHeight:1.45,color:'var(--smoke)'}}>{fr?'Laissez vide pour une estimation automatique.':'Leave blank for an automatic estimate.'}</p>
-                    {[{label:fr?'Farine':'Flour',value:measuredFlourTemp,set:setMeasuredFlourTemp},...((prefermentType!=='none'||yeastType==='sourdough')?[{label:yeastType==='sourdough'||prefermentType==='levain'?(fr?'Levain':'Starter'):prefermentType==='biga'?'Biga':'Poolish',value:measuredPrefermentTemp,set:setMeasuredPrefermentTemp}]:[])].map(field=><label key={field.label} data-finetune-row style={{display:'flex',alignItems:'center',justifyContent:'space-between',gap:12,fontSize:16,margin:'12px 0'}}><span data-finetune-label style={{minWidth:0}}>{field.label}</span><UnitInput suffix="°C" label={fr?`${field.label}, température mesurée, °C`:`${field.label}, measured temperature, °C`} value={field.value??''} min={-5} max={45} step={0.5} placeholder="Auto" aria-describedby="measured-temp-hint" onChange={e=>field.set(e.target.value===''?undefined:Number(e.target.value))}/></label>)}
+                    {[{label:fr?'Farine':'Flour',value:measuredFlourTemp,set:setMeasuredFlourTemp},...((prefermentType!=='none'||yeastType==='sourdough')?[{label:yeastType==='sourdough'||prefermentType==='levain'?(fr?'Levain':'Starter'):prefermentType==='biga'?'Biga':'Poolish',value:measuredPrefermentTemp,set:setMeasuredPrefermentTemp}]:[])].map(field=><label key={field.label} data-finetune-row style={{display:'flex',alignItems:'center',justifyContent:'space-between',gap:12,fontSize:16,margin:'12px 0'}}><span data-finetune-label style={{minWidth:0}}>{field.label}</span><UnitInput suffix={tempUnit(units)} label={fr?`${field.label}, température mesurée, ${tempUnit(units)}`:`${field.label}, measured temperature, ${tempUnit(units)}`} value={field.value===undefined?'':units==='imperial'?cToDisplay(field.value,units):field.value} min={units==='imperial'?23:-5} max={units==='imperial'?113:45} step={units==='imperial'?1:0.5} placeholder="Auto" aria-describedby="measured-temp-hint" onChange={e=>{if(e.target.value===''){field.set(undefined);return;}const n=Number(e.target.value);
+                      // Round 27 (H5): shown and typed in the baker's unit, kept in °C (unrounded, so a typed °F reads back as typed).
+                      field.set(units==='imperial'?(n-32)*5/9:n);}}/></label>)}
                   </details>
                   {/* Only a value that differs from its recommendation calls for a reset (a tap through a field changes nothing). */}
                   {(fields.some(field=>Math.abs(field.value-field.rec)>1e-6)||yeastPctOverride!=null||prefYeastOverride!=null||starterPctOverride!=null)&&<button type="button" data-reset-finetune style={{minHeight:44,padding:'10px 12px',border:'1px solid var(--border)',borderRadius:9}} onClick={()=>{setManualHydration(undefined);if(yeastPctOverride!==undefined){setYeastPctOverride(undefined);setPlanReplanPending(true);}if(prefYeastOverride!==undefined){setPrefYeastOverride(undefined);setPrefYeastIssue(null);setPlanReplanPending(true);}if(starterPctOverride!==undefined){setStarterPctOverride(undefined);setPlanReplanPending(true);}setManualSalt(undefined);setManualOil(undefined);setManualSugar(undefined);setTargetDoughTemp(undefined);setWastePct(undefined);}}>{fr?'Rétablir les valeurs conseillées':'Reset recommended values'}</button>}

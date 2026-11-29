@@ -15,6 +15,8 @@ import { BackLabel } from '../BackLabel';
 import PizzaPlaceholder from '../PizzaPlaceholder';
 import { AskMaestro } from '../BakeGuide';
 import SelectionCoverage from './SelectionCoverage';
+import { partyPacing, pacingLine, pacingHours } from '../../utils/partyPacing';
+import { formatDuration } from '../../utils/duration';
 
 // Word units need a space and a FR translation — raw join produced "5leaves".
 const UNIT_LABELS: Record<string, { en: string; fr: string }> = {
@@ -187,6 +189,8 @@ interface BakeTabProps extends CompletionActions {
   backLabel?: string;
 }
 
+const DESSERT_IDS: ReadonlySet<string> = new Set(DESSERT_PIZZAS.map(p => p.id));
+
 function getAllPizzas(): Pizza[] {
   return [...PIZZAS, ...DESSERT_PIZZAS, ...getCustomPizzaList()];
 }
@@ -289,6 +293,7 @@ export default function BakeTab({ onBack, backLabel, maestroContext, selectedPiz
   const totalDone = selectedEntries.reduce((sum, {pizza, qty}) => sum + Math.min(qty, Math.max(0, doneCounts[pizza.id] ?? 0)), 0);
   const extraDone = selectedEntries.reduce((sum, {pizza, qty}) => sum + Math.max(0, (doneCounts[pizza.id] ?? 0) - qty), 0);
   const allSelectedDone = selectedEntries.length > 0 && selectedEntries.every(({pizza, qty}) => (doneCounts[pizza.id] ?? 0) >= qty);
+  const pacing = partyPacing(selectedEntries, ovenType, DESSERT_IDS);
 
   function changeDoneCount(pizzaId: string, delta: number) {
     setDoneCounts(prev => {
@@ -376,6 +381,14 @@ export default function BakeTab({ onBack, backLabel, maestroContext, selectedPiz
           {allSelectedDone ? (l === 'fr' ? 'Retrouvez les pizzas servies ci-dessous.' : 'Your baked pizzas are listed below.') : t('header.subtitle')}
         </p>
         {plannedPizzaCount != null && <SelectionCoverage selected={totalOrdered} planned={plannedPizzaCount} locale={l} />}
+        {/* Party quantities (round 27): the order to bake them in and the pace, in one block. */}
+        {pacing && !allSelectedDone && <section data-party-pacing aria-label={l === 'fr' ? 'Ordre de cuisson' : 'Bake order'} style={{ margin: '0 0 12px', padding: '12px 14px', border: '1px solid var(--border)', borderRadius: 12, background: 'var(--warm)' }}>
+          <p style={{ margin: '0 0 6px', fontSize: 15, fontWeight: 700, color: 'var(--char)' }}>{l === 'fr' ? 'Ordre de cuisson' : 'Bake order'}</p>
+          <p data-party-pace style={{ margin: '0 0 8px', fontSize: 14, color: 'var(--ash)' }}>{pacingLine(pacing, l === 'fr')} · {l === 'fr' ? `${pacing.waves} ${pacing.wave > 1 ? 'vagues' : 'pizzas'}, environ ${formatDuration(pacingHours(pacing.totalMin), 'fr')} en tout` : `${pacing.waves} ${pacing.wave > 1 ? 'waves' : 'pizzas'}, about ${formatDuration(pacingHours(pacing.totalMin), 'en')} in all`}</p>
+          <ol style={{ margin: 0, paddingLeft: 20, fontSize: 14, lineHeight: 1.6, color: 'var(--char)' }}>
+            {pacing.order.map(({ pizza, qty }) => <li key={pizza.id}>{pizza.name[l]}{qty > 1 ? ` ×${qty}` : ''}</li>)}
+          </ol>
+        </section>}
         {totalDone > 0 && (
           <div style={{ marginBottom: '16px' }}>
             <div style={{

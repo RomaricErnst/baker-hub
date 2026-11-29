@@ -15,6 +15,9 @@ module.exports = defineConfig({
   reporter: [['list'], ['html', { open: 'never' }]],
   use: {
     ...devices['iPhone 13'],
+    // Round 27 (H5): en-US now starts in imperial; the suite is written for metric, so its default reader is en-GB.
+    // round27.spec.cjs opens en-US on purpose.
+    locale: 'en-GB',
     browserName: 'webkit',
     baseURL: 'http://localhost:3015',
     trace: 'retain-on-failure',

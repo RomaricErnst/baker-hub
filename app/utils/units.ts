@@ -100,6 +100,16 @@ export function formatPercent(value: number, locale: string): string {
   return value.toLocaleString(fr ? 'fr-FR' : 'en-US', {maximumFractionDigits:1}) + (fr ? '\u202f%' : '%');
 }
 
+/** Salt under an ounce stays in grams in imperial, as yeast does (round 27, H5: 27 g read "1 oz", 13.5 g "0.5 oz"). */
+export const SALT_OZ_FROM_G = 28.3495;
+export function displaySaltWeight(g: number, units: UnitSystem, locale='en'): string {
+  return displayWeight(g, units === 'imperial' && g < SALT_OZ_FROM_G ? 'metric' : units, locale);
+}
+/** The units a baker starts with before choosing (round 27, H5): imperial for en-US, metric elsewhere. */
+export function defaultUnits(language?: string): UnitSystem {
+  return /^en-US\b/i.test(language ?? '') ? 'imperial' : 'metric';
+}
+
 export function displayWeight(g: number, units: UnitSystem, locale='en'): string {
   const oz = units === 'imperial' && (g <= 0 || g >= 10); // under 10 g an ounce reads too coarsely (0.3 oz salt) — 14 Nov 2026
   const value = oz ? gToOz(g) : g > 0 && g < 1 ? Math.max(0.1,g) : Math.max(0,g);
