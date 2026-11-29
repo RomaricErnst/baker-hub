@@ -7866,7 +7866,8 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
           found.push({start:checked.probe.start,bake,prefHours:prefOffsetH,blocks:chronologicalBlocks(candidateBlocks),starter:checked});
           break;
         }
-        if(!assisted&&candidateBlocks.length&&+bake<=+pendingEatTime+72*3600000){
+        // That bake's plan is the one with the night step (choosing the bake lands on it): no "steps need someone" either.
+        if(!assisted&&!checked?.valid&&candidateBlocks.length&&+bake<=+pendingEatTime+72*3600000){
           // Preserve every unavailable period. A later plan can sometimes
           // work only with help; present those commitments for individual review.
           const open=searchStarterCandidate({mix:null,feed:null,refresh:null},[],false,bake);
