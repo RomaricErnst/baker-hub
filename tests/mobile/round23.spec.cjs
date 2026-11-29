@@ -173,7 +173,7 @@ for(const fr of [false,true]){
 
   test('5: a scanned flour with no catalogue match keeps its protein and W estimate',async({page})=>{
    test.setTimeout(150000);
-   const errors=[];page.on('pageerror',e=>errors.push(e.message));page.on('console',m=>{if(m.type()==='error')errors.push('console: '+m.text());});
+   const errors=[];page.on('pageerror',e=>errors.push(e.message));const consoleErrors=[];page.on('console',m=>{if(m.type()==='error')consoleErrors.push(m.text());});
    await page.route('**/api/flour-scan',r=>r.request().method()==='GET'
     ?r.fulfill({status:200,contentType:'application/json',body:'{"token":"t"}'})
     :r.fulfill({status:200,contentType:'application/json',body:JSON.stringify({result:{name:'Moulin du Val T65 Tradition',w:220,protein:11.5,wOnBag:false,proteinOnBag:true,confidence:'medium',readability:'clear',source:'estimated',note:''}})}));
@@ -197,7 +197,7 @@ for(const fr of [false,true]){
    const choose=page.getByRole('button',{name:L(/^Choose flour type/,/^Choisir le type de farine/)});
    try{await expect(choose).toBeVisible({timeout:20000});}
    catch(e){ // diagnostics for WebKit CI: what the scan screen shows instead
-     console.log('SCAN-DIAG',JSON.stringify({text:(await page.locator('main').first().innerText().catch(()=>'')).slice(0,1500),errors}));
+     console.log('SCAN-DIAG',JSON.stringify({text:(await page.locator('main').first().innerText().catch(()=>'')).slice(0,1500),errors,consoleErrors}));
      throw e;}
    await choose.tap();
    await expect(page.getByLabel(L('Protein, %','Protéines, %'))).toHaveValue(L('11.5','11,5'));
