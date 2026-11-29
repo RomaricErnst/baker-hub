@@ -7739,7 +7739,70 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
     ?ovenClash({from:bakeMs-ovenShare.leadMin*60000,to:ovenUseEnd(bakeMs,ovenShare.busyMin),ovenType:ovenShare.ovenType},ovenShare.others):null,
   // eslint-disable-next-line react-hooks/exhaustive-deps
   [ovenShareKey]);
-  type SuggestedTargets=Array<{start:Date;bake:Date;prefHours:number;inFridge?:boolean;blocks:AvailabilityBlock[];assistance?:number;clearedAction?:AvailabilityAction;starter?:ReturnType<typeof evaluateStarterCandidate>}>;
+  /** A suggested sourdough bake found with the requested bake's levers (round 25): `pct` the raised levain % it was
+   * planned at (null: the default %), `ratio` its levain build's feed when that is not the baker's current one. */
+  type StarterLevers={pct:number|null;ratio:number|null;factor:number};
+  type SuggestedTargets=Array<{start:Date;bake:Date;prefHours:number;inFridge?:boolean;blocks:AvailabilityBlock[];assistance?:number;clearedAction?:AvailabilityAction;starter?:ReturnType<typeof evaluateStarterCandidate>;levers?:StarterLevers}>;
+  /** Hands-on steps of a starter plan, its dough included, between 22:00 and 07:00 the baker did not declare free
+   * (newNightHandsOn, rule E1 edges): a suggestion never has one (round 25). */
+  function starterPlanNightSteps(checked:ReturnType<typeof evaluateStarterCandidate>,candidateBlocks:AvailabilityBlock[]) {
+    const now=Date.now();
+    return newNightHandsOn([...(checked.validation?.schedule?.availabilityActions??[]),...starterHandsOnActions(checked.probe.result?.starterEvents??[],now)]
+      .filter(action=>+action.at>=now),candidateBlocks);
+  }
+  /** Round 25 (owner: "the value of the app is to find tricks to match the schedule"): a later bake or another day is
+   * searched with the levers the requested bake's search uses (replanCurrentSchedule), in the same order, so a plan the
+   * default search finds is always the one taken. At the default levain %: the fallback passes (B: the fridge revival
+   * started from the mix; C: the other last-feed ratios, nearest the baker's usual first, never in 'keep' or with a
+   * chosen ratio). Then the raised levain %, smallest first, only without a baker-entered % (canRaiseStarterPct), with
+   * busy times, never while the levain % is held for recorded feeds, and only while raisedLevainFits. Called only for
+   * bakes where the default search found nothing. Yields between probes so the scan stays in small batches. */
+  function* starterLeversAt(bake:Date,candidateBlocks:AvailabilityBlock[]):Generator<void,SuggestedTargets[number]|null>{
+    const pins:StarterPins={mix:null,feed:null,refresh:null};
+    const baseFactor=autoStarterPct!=null&&!holdStarterPct?1:starterBulkFactor;
+    const levers=(checked:ReturnType<typeof evaluateStarterCandidate>,pct:number|null,factor:number):SuggestedTargets[number]|null=>{
+      if(!checked.valid||!checked.probe.result||starterPlanNightSteps(checked,candidateBlocks).length)return null;
+      const build=checked.probe.result.starterEvents.filter(e=>e.kind==='pre_mix'&&+e.time<=+checked.probe.start).at(-1);
+      const ratio=build?.feedingRatio!=null&&build.feedingRatio!==nextFeedRatio?build.feedingRatio:null;
+      return {start:checked.probe.start,bake,prefHours:prefOffsetH,blocks:chronologicalBlocks(candidateBlocks),starter:checked,levers:{pct,ratio,factor}};
+    };
+    const probe=(factor:number,holdRatio:boolean)=>{
+      probeBulkFactorRef.current=factor;
+      try{return searchStarterCandidate(pins,candidateBlocks,false,bake,true,holdRatio);}finally{probeBulkFactorRef.current=null;}
+    };
+    // A cheap necessary test before each search: some mix in the dough's window (the solver's sweet window at this
+    // levain %, as the plan is validated with) gives dough steps clear of the busy times and of undeclared night
+    // steps. The levers only change the starter's run-up and, with a raised %, the bulk; without such a mix no
+    // search at that % can return a suggestion.
+    const sf=STYLE_FERM_DEFAULTS[styleKey??'']??FERM_FALLBACK;
+    const now=Date.now(),hour=3600000;
+    const doughFits=(factor:number)=>{
+      const delta=styleKey?sourdoughBulkH(styleKey,kitchenTemp)*(factor-1):0;
+      const from=new Date(+bake-((sf.preferredColdH??sf.coldH)+sf.rtH+delta)*hour);
+      const to=new Date(+bake-Math.max(1,(sf.minTotalFermH??4)+delta)*hour);
+      for(let at=Math.ceil(Math.max(+from,now+1)/900000)*900000;at<=+to;at+=900000){
+        const dough=assessScheduleDraft({planLadder,starterFactor:factor,isSourdough,start:new Date(at),bake,from,to,blocks:candidateBlocks,kitchenTemp,preheatMin,preheatExtraMin,mixerType,styleKey,numItems,mixingBatches,now,methodValid:true});
+        if(dough.valid&&!newNightHandsOn((dough.schedule?.availabilityActions??[]).filter(action=>+action.at>=now),candidateBlocks).length)return true;
+      }
+      return false;
+    };
+    const atDefault=doughFits(baseFactor)?probe(baseFactor,false):null;
+    if(atDefault){const found=levers(atDefault,null,baseFactor);if(found)return found;}
+    if(!canRaiseStarterPct||holdStarterPct||!styleKey||!candidateBlocks.length||planningMode!=='last_fed')return null;
+    for(const pct of raisedStarterPcts(kitchenTemp)){
+      yield;
+      const factor=starterBulkFactorFor(pct,kitchenTemp);
+      if(!doughFits(factor))continue;
+      const raised=probe(factor,true);
+      if(!raised?.valid||!raised.probe.result)continue;
+      const ratios=raised.probe.result.starterEvents.filter(e=>['refresh','intermediate_refresh','pre_mix'].includes(e.kind)&&+e.time>=now)
+        .sort((a,b)=>+a.time-+b.time).map(e=>e.feedingRatio??nextFeedRatio);
+      if(!canRaiseStarterPct(pct,ratios))break; // more starter is needed at every higher %
+      const found=levers(raised,pct,factor);
+      if(found)return found;
+    }
+    return null;
+  }
   const [repairRevision,setRepairRevision]=useState(0);
   const targetSearch=useMemo(()=>function* ():Generator<void,SuggestedTargets>{
     // Round 11 (item 4): a bake-time edit after the recipe gets the nearest bakes that fit too; a bake under way none.
@@ -7775,28 +7838,36 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
     }
     // The first 4 days (3 days and the next weekend once a bake time is set) come first; later days only when they found nothing.
     if(!eatTimeSet){const limit=new Date(now);limit.setDate(limit.getDate()+4);limit.setHours(0,0,0,0);nearChoices=bakeChoices.filter(bake=>+bake<+limit).length;}
-    for(const [index,bake] of bakeChoices.entries()) {
-      yield;
-      if(index>=nearChoices&&(found.length||assisted))break;
-      if(+bake<=now||(eatTimeSet&&+bake===+pendingEatTime))continue;
+    // The busy times a bake at this time is planned with, or null when the bake itself cannot be offered.
+    const blocksFor=(bake:Date):AvailabilityBlock[]|null=>{
       const candidateBlocks:AvailabilityBlock[]=localBlocks.map(({label,from,to})=>({label,from,to}));
       if(savedPresets&&!candidateBlocks.length)candidateBlocks.push(...profileBlocksForBake(new Date(now),bake,savedPresets));
       const append=(entries:ReturnType<typeof getWorkdaysInWindow>)=>{for(const e of entries)if(!candidateBlocks.some(b=>+b.from===+e.blockStart&&+b.to===+e.blockEnd))candidateBlocks.push({from:e.blockStart,to:e.blockEnd,label:e.label});};
       if(localBlocks.some(b=>b.label.startsWith('Work · ')))append(getWorkdaysInWindow(new Date(now),bake));
       if(localBlocks.some(b=>b.label.endsWith(' night')))append(getNightsInWindow(new Date(now),bake));
-      if(isTimeBlocked(bake,candidateBlocks)||isTimeBlocked(+bake-(preheatMin+preheatExtraMin)*60000,candidateBlocks))continue;
+      if(isTimeBlocked(bake,candidateBlocks)||isTimeBlocked(+bake-(preheatMin+preheatExtraMin)*60000,candidateBlocks))return null;
       // A suggestion never puts this bake in the oven while another live bake is in it.
-      if(ovenClashAt(+bake))continue;
+      if(ovenClashAt(+bake))return null;
+      return candidateBlocks;
+    };
+    for(const [index,bake] of bakeChoices.entries()) {
+      yield;
+      if(index>=nearChoices&&(found.length||assisted))break;
+      if(+bake<=now||(eatTimeSet&&+bake===+pendingEatTime))continue;
+      const candidateBlocks=blocksFor(bake);
+      if(!candidateBlocks)continue;
       if(isSourdough){
-        // Other days are offered at the default levain % (a raise is for the requested bake only).
+        // The default levain % and the established search first: whatever it finds at a bake is that bake's plan.
         probeBulkFactorRef.current=autoStarterPct!=null&&!holdStarterPct?1:starterBulkFactor;
         try{
         const checked=searchStarterCandidate({mix:null,feed:null,refresh:null},candidateBlocks,false,bake);
-        if(checked?.valid){
+        // Never a suggestion with a hands-on step in the night the baker did not declare free (round 25).
+        if(checked?.valid&&!starterPlanNightSteps(checked,candidateBlocks).length){
           found.push({start:checked.probe.start,bake,prefHours:prefOffsetH,blocks:chronologicalBlocks(candidateBlocks),starter:checked});
           break;
         }
-        if(!assisted&&candidateBlocks.length&&+bake<=+pendingEatTime+72*3600000){
+        // That bake's plan is the one with the night step (choosing the bake lands on it): no "steps need someone" either.
+        if(!assisted&&!checked?.valid&&candidateBlocks.length&&+bake<=+pendingEatTime+72*3600000){
           // Preserve every unavailable period. A later plan can sometimes
           // work only with help; present those commitments for individual review.
           const open=searchStarterCandidate({mix:null,feed:null,refresh:null},[],false,bake);
@@ -7806,8 +7877,8 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
               const actions=planActions(withRules.validation.schedule?.availabilityActions??[],starterHandsOnActions(open.probe.result.starterEvents,now));
               const count=new Set(findAvailabilityConflicts(actions,candidateBlocks,now).map(({action})=>action.id+'@'+(+action.at))).size;
               const candidate={start:open.probe.start,bake,prefHours:prefOffsetH,blocks:chronologicalBlocks(candidateBlocks),starter:{...withRules,probe:open.probe},assistance:count};
-              if(!count&&withRules.valid){found.push(candidate);break;}
-              if(count)assisted=candidate;
+              if(!count&&withRules.valid&&!starterPlanNightSteps(withRules,candidateBlocks).length){found.push(candidate);break;}
+              if(count&&!starterPlanNightSteps(withRules,candidateBlocks).length)assisted=candidate;
             }
           }
         }
@@ -7831,8 +7902,42 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
       if(result.found)found.push({...result.candidate.times,...(coolTarget?{inFridge:false}:{}),blocks:chronologicalBlocks(candidateBlocks),clearedAction:firstReadinessConflict && result.candidate.schedule?.availabilityActions?.find(a=>a.id===firstReadinessConflict.action.id)});
       if(found.length===3)break;
     }
-    return !found.length&&assisted?[assisted]:found;
-  },[ovenClashAt,repairRevision,bigaStorage,isSourdough,readinessUnsupported,execution,completedMixAt,eatTimeSet,currentCandidateValid,+pendingEatTime,JSON.stringify(manualTimes),JSON.stringify(localBlocks.map(b=>[b.label,+b.from,+b.to])),styleKey,flourStrength,kitchenTemp,fridgeTemp,preheatMin,exitLeadMin,preheatExtraMin,mixerType,numItems,mixingBatches,prefermentType,hasPrefActive,prefGoesInFridge,prefOffsetH,prefRTWarmupH,prefCooldownHours,_optimalMix,planningMode,lastFedTime?.getTime(),lastFedAge,starterLocation,lastFeedRatio,nextFeedRatio,ratioMode,starterMature,starterHasRye,knownPeakTime?.getTime(),tang,holdStarterPct,starterBulkFactor,autoStarterPct,planLadder]);
+    const plain=!found.length&&assisted?[assisted]:found;
+    // Round 25: a sourdough bake that does not fit gets, first, the nearest later bake on the requested day that the
+    // requested bake's levers plan (starterLeversAt), else the nearest on the next day; then the default search's own
+    // suggestion. Only bakes before that suggestion are searched (where the default plan fits, it is the plan). At most
+    // two suggestions.
+    if(isSourdough&&eatTimeSet){
+      const first=plain[0];
+      const dayOf=(at:Date)=>new Date(at).setHours(0,0,0,0);
+      const requestedDay=dayOf(pendingEatTime);
+      const tried=new Map<number,SuggestedTargets[number]|null>();
+      const leverAt=function*(bake:Date):Generator<void,SuggestedTargets[number]|null>{
+        if(tried.has(+bake))return tried.get(+bake)!;
+        yield;
+        const candidateBlocks=blocksFor(bake);
+        const found=candidateBlocks?yield* starterLeversAt(bake,candidateBlocks):null;
+        tried.set(+bake,found);
+        return found;
+      };
+      for(const offset of [0,1]){
+        const bakes=bakeChoices.slice(0,nearChoices).filter(bake=>{
+          const day=dayOf(bake);
+          return day>=requestedDay+offset*86400000-3*3600000&&day<=requestedDay+offset*86400000+3*3600000 // that calendar day (DST-safe)
+            &&+bake>now&&+bake>+pendingEatTime&&(!first||+bake<+first.bake);
+        });
+        // Every half hour, then the quarter before a half hour that plans (the nearest), to halve the searches.
+        let lever:SuggestedTargets[number]|null=null;
+        for(let i=Math.min(1,bakes.length-1);i>=0&&i<bakes.length&&!lever;i=i===bakes.length-1?bakes.length:Math.min(i+2,bakes.length-1)){
+          const found=yield* leverAt(bakes[i]);
+          if(found)lever=(i>0?yield* leverAt(bakes[i-1]):null)??found;
+        }
+        // The next day only when the requested day has none (and only before the default suggestion).
+        if(lever)return first?[lever,first]:[lever];
+      }
+    }
+    return plain;
+  },[canRaiseStarterPct,nextFeedRatioOverride,ovenClashAt,repairRevision,bigaStorage,isSourdough,readinessUnsupported,execution,completedMixAt,eatTimeSet,currentCandidateValid,+pendingEatTime,JSON.stringify(manualTimes),JSON.stringify(localBlocks.map(b=>[b.label,+b.from,+b.to])),styleKey,flourStrength,kitchenTemp,fridgeTemp,preheatMin,exitLeadMin,preheatExtraMin,mixerType,numItems,mixingBatches,prefermentType,hasPrefActive,prefGoesInFridge,prefOffsetH,prefRTWarmupH,prefCooldownHours,_optimalMix,planningMode,lastFedTime?.getTime(),lastFedAge,starterLocation,lastFeedRatio,nextFeedRatio,ratioMode,starterMature,starterHasRye,knownPeakTime?.getTime(),tang,holdStarterPct,starterBulkFactor,autoStarterPct,planLadder]);
 
   // Each cover action updates validation immediately. The expensive later-bake
   // scan runs in small cancellable batches so it never holds up those controls.
@@ -7871,8 +7976,8 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
     return `${at.getFullYear()}-${pad(at.getMonth()+1)}-${pad(at.getDate())}T${pad(hour)}:00`;
   },[suggestedTargets,bakeType,styleKey]);
   const applySuggestedTarget=(candidate:typeof suggestedTargets[number])=>{
-    // Suggested days are planned at the default levain % (targetSearch).
-    probeBulkFactorRef.current=autoStarterPct!=null&&!holdStarterPct?1:starterBulkFactor;
+    // Suggested bakes are planned at the default levain %, or at the raised % their levers found (targetSearch).
+    probeBulkFactorRef.current=candidate.levers?.factor??(autoStarterPct!=null&&!holdStarterPct?1:starterBulkFactor);
     let verify:ReturnType<typeof evaluateStarterCandidate>|null=null;
     try{verify=candidate.starter?evaluateStarterCandidate({mix:+candidate.start,feed:null,refresh:null},
       candidate.blocks,undefined,false,candidate.starter.probe.result??undefined,candidate.bake):null;}
@@ -7891,7 +7996,9 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
     setSearchFailed(false);setPrefAlgoRed(false);setWindowTooShort(false);
     const target=candidate.bake;setPickerDate(`${target.getFullYear()}-${String(target.getMonth()+1).padStart(2,'0')}-${String(target.getDate()).padStart(2,'0')}`);setPickerHour(target.getHours());setPickerMinute(target.getMinutes());
     if(candidate.starter){
-      if(autoStarterPct!=null&&!holdStarterPct)onAutoStarterPctChange?.(null);
+      const pct=candidate.levers?.pct??null;
+      if(pct!==null)onAutoStarterPctChange?.(pct);
+      else if(autoStarterPct!=null&&!holdStarterPct)onAutoStarterPctChange?.(null);
       candidate.starter.probe.effects.forEach(effect=>effect());
       const result=candidate.starter.probe.result!;
       manualMixRef.current=null;manualFeed2Ref.current=null;manualRefreshRef.current=null;
@@ -8021,6 +8128,30 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
   // Every way out of a clash is an equal choice: same card, title and one line under it.
   const optionCard:React.CSSProperties={display:'block',width:'100%',minHeight:56,marginTop:8,padding:'12px 14px',border:'1.5px solid var(--border)',borderRadius:12,background:'var(--card, #fff)',color:'var(--char)',textAlign:'left',whiteSpace:'normal',fontSize:15,lineHeight:1.4,cursor:'pointer'};
   const simpleSuggestion=!searchingTargets?firstSuggestedTarget:undefined;
+  // The sheet's ways to another bake (round 25): a bake found with the levers first, then the default search's own; else that one alone.
+  const sheetSuggestions=simpleSuggestion?(simpleSuggestion.levers?suggestedTargets.slice(0,2):[simpleSuggestion]):[];
+  /** What a suggestion found with the requested bake's levers changes, in one short line; null for none to say. */
+  const leverLine=(candidate:SuggestedTargets[number]):string|null=>{
+    const levers=candidate.levers;
+    if(!levers||(levers.ratio===null&&levers.pct===null))return null;
+    const parts:string[]=[];
+    if(levers.ratio!==null){
+      const build=candidate.starter?.probe.result?.starterEvents.filter(e=>e.kind==='pre_mix'&&+e.time<=+candidate.start).at(-1);
+      const r=`1:${levers.ratio}:${levers.ratio}`;
+      let when='';
+      if(build){
+        const days=Math.round((new Date(candidate.bake).setHours(0,0,0,0)-new Date(build.time).setHours(0,0,0,0))/86400000);
+        const h=new Date(build.time).getHours();
+        when=days===0?(isFr?` à ${fmtCardHM(build.time,true)}`:` at ${fmtCardHM(build.time,false)}`)
+          :days===1?(isFr?(h>=17?' la veille au soir':h<12?' la veille au matin':' la veille'):(h>=17?' the evening before':h<12?' the morning before':' the day before'))
+          :` ${fmtCardDT(build.time,isFr)}`;
+      }
+      parts.push(isFr?`rafraîchi ${r}${when}`:`feed ${r}${when}`);
+    }
+    if(levers.pct!==null)parts.push(isFr?'un peu plus de levain':'a little more levain');
+    const line=parts.join(', ');
+    return line.charAt(0).toUpperCase()+line.slice(1);
+  };
   // A fridge exit in busy time: take the dough out when the baker is free again and bake after the
   // shortest warm-up, the oven heating meanwhile (round 6, Thomas: out at 19:00 after work, bake 20:45),
   // when it bakes earlier than the later bake already offered. Commercial dough only (sourdough keeps
@@ -8038,9 +8169,12 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
   const simpleDecision=eatTimeSet&&starterDescribed&&!currentCandidateValid&&(mode==='simple'||inputsOnly?(simpleSuggestion||simpleOnlyFridgeClash||customDecision):customDecision)
     ? <div className="bh-simple-decision" data-simple-decision role="status" style={{border:'1px solid var(--border)',borderRadius:12,padding:'14px 16px',margin:'12px 0',background:'var(--warm)'}}>
         <p style={{margin:'0 0 12px',fontSize:15,lineHeight:1.5,color:'var(--char)'}}>{simpleDecisionSentence}</p>
-        {simpleSuggestion&&<button type="button" className="bh-plan-option" data-simple-accept style={optionCard} onClick={()=>{setSimpleMoved({from:new Date(pendingEatTime),to:+simpleSuggestion.bake});applySuggestedTarget(simpleSuggestion);}}>
+        {sheetSuggestions.map((simpleSuggestion,place)=><button type="button" key={+simpleSuggestion.bake} className="bh-plan-option" {...(place===0?{'data-simple-accept':''}:{'data-simple-accept-next':''})} data-suggest-bake={+simpleSuggestion.bake} style={optionCard} onClick={()=>{setSimpleMoved({from:new Date(pendingEatTime),to:+simpleSuggestion.bake});applySuggestedTarget(simpleSuggestion);}}>
           <strong style={{display:'block'}}>{isFr?`Enfourner à ${simpleTimeLabel(simpleSuggestion.bake)}`:`Bake at ${simpleTimeLabel(simpleSuggestion.bake)}`}</strong>{' '}
           {(()=>{
+            // Round 25: a bake its levers plan says what changed ("Feed 1:2:2 the evening before, a little more levain").
+            const changed=leverLine(simpleSuggestion);
+            if(changed)return <small style={{display:'block',fontWeight:400}} data-suggest-levers>{changed}</small>;
             // A different day needs its reason; otherwise say what the move frees.
             const dayDiff=Math.round((new Date(simpleSuggestion.bake).setHours(0,0,0,0)-new Date(pendingEatTime).setHours(0,0,0,0))/86400000);
             const laterH=(+simpleSuggestion.bake-+pendingEatTime)/3600000;
@@ -8062,7 +8196,7 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
                 : <>{foldActionLabel(cleared.id,locale,mixingBatches)??conflictNames[cleared.id]?.[isFr?0:1]} · {at(cleared.at)}</>}</small>;
           })()}
           {simpleSuggestion.assistance?<small style={{display:'block',fontWeight:400}}>{isFr?`${simpleSuggestion.assistance} étapes demandent quelqu’un sur place`:`${simpleSuggestion.assistance} steps need someone at home`}</small>:null}
-        </button>}
+        </button>)}
         {/* A pinned mix the busy times no longer allow: the nearest mix that keeps this bake time (round 7, Task 2). */}
         {isSourdough&&unkeptPin?.nearest!=null&&+pendingStart===unkeptPin.mix&&<button type="button" className="bh-plan-option" data-nearest-mix style={optionCard} onClick={applyNearestKeptMix}>
           <strong style={{display:'block'}}>{isFr?`Pétrir ${fmtCardDT(new Date(unkeptPin.nearest),true)}`:`Start Dough ${fmtCardDT(new Date(unkeptPin.nearest),false)}`}</strong>{' '}<small style={{display:'block',fontWeight:400}}>{isFr?`L’horaire le plus proche qui convient · cuisson à ${simpleTimeLabel(pendingEatTime)}`:`The nearest time that fits · bake at ${simpleTimeLabel(pendingEatTime)}`}</small>
@@ -8102,7 +8236,7 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
         <button type="button" className="bh-back-action" data-simple-moved-undo style={{minHeight:44,minWidth:44}} onClick={()=>{const previous=simpleMoved.from;setSimpleMoved(null);
           applyTimePick(`${previous.getFullYear()}-${String(previous.getMonth()+1).padStart(2,'0')}-${String(previous.getDate()).padStart(2,'0')}`,previous.getHours(),previous.getMinutes());}}>{isFr?'Annuler':'Undo'}</button></p>
     : null;
-  const targetChoices=<div className="bh-target-choices">{suggestedTargets.map(candidate=><button type="button" key={+candidate.bake} onClick={()=>applySuggestedTarget(candidate)}>{candidate.bake.toDateString()===pendingEatTime.toDateString()&&suggestedTargets.every(other=>other.bake.toDateString()===pendingEatTime.toDateString())?fmtCardHM(candidate.bake,isFr):fmtCardDT(candidate.bake,isFr)}{candidate.assistance?<small style={{display:'block'}}>{isFr?`Vérifier ${candidate.assistance} interventions à assurer`:`Review ${candidate.assistance} steps needing cover`}</small>:null}{eatTimeSet&&candidate.clearedAction&&<small style={{display:'block'}}>{foldActionLabel(candidate.clearedAction.id,locale,mixingBatches)??conflictNames[candidate.clearedAction.id]?.[isFr?0:1]} · {fmtCardHM(candidate.clearedAction.at,isFr)}</small>}</button>)}</div>;
+  const targetChoices=<div className="bh-target-choices">{suggestedTargets.map(candidate=><button type="button" key={+candidate.bake} data-suggest-bake={+candidate.bake} onClick={()=>applySuggestedTarget(candidate)}>{candidate.bake.toDateString()===pendingEatTime.toDateString()&&suggestedTargets.every(other=>other.bake.toDateString()===pendingEatTime.toDateString())?fmtCardHM(candidate.bake,isFr):fmtCardDT(candidate.bake,isFr)}{candidate.assistance?<small style={{display:'block'}}>{isFr?`Vérifier ${candidate.assistance} interventions à assurer`:`Review ${candidate.assistance} steps needing cover`}</small>:null}{leverLine(candidate)&&<small style={{display:'block'}} data-suggest-levers>{leverLine(candidate)}</small>}{eatTimeSet&&candidate.clearedAction&&<small style={{display:'block'}}>{foldActionLabel(candidate.clearedAction.id,locale,mixingBatches)??conflictNames[candidate.clearedAction.id]?.[isFr?0:1]} · {fmtCardHM(candidate.clearedAction.at,isFr)}</small>}</button>)}</div>;
 
   // The starter's own questions. Custom levain shows them on the Starter step
   // (schedulerSection 'starter') and leaves the bake-time step to the plan.
