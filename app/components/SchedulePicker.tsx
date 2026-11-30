@@ -7238,7 +7238,11 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
     };
     // A probe whose pill reads green while the mix shown misses that band (its own peak hours too) would be a false
     // green on screen: never taken.
+    // A plan found with a green pill is kept with Keep (its busy steps covered, it is valid): a replacement must keep the
+    // pill green too, or Keep would leave a plan that still needs another time (closing-levain harness).
+    const keepsPill=(c:ReturnType<typeof evaluateStarterCandidate>)=>current?.probe.result?.starterPillState!=='green'||c.probe.result?.starterPillState==='green';
     const falseGreen=(c:ReturnType<typeof evaluateStarterCandidate>)=>{
+      if(!keepsPill(c))return true;
       if(c.probe.result?.starterPillState!=='green')return false;
       if(!shownGreen(c))return true;
       const mix=+c.probe.start,adj=c.probe.result.adjPeakHValue;
@@ -7250,6 +7254,9 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
     const better=(a:Found,b:Found)=>a.busy.total-b.busy.total||a.busy.starterFeeds-b.busy.starterFeeds||a.busy.starter-b.busy.starter
       ||Number(b.green)-Number(a.green)||a.busy.feeds-b.busy.feeds||a.busy.runUp-b.busy.runUp||Math.abs(a.mix-anchor)-Math.abs(b.mix-anchor);
     let best:Found|null=current&&usable(current)?wrap(current):null;
+    // The plan found reads green when it meets its peak as shown or its own pill says so (a Keep then makes it valid):
+    // only plans that keep that are taken.
+    if(best&&current?.probe.result?.starterPillState==='green')best={...best,green:true};
     const start=best;
     const from=Math.max(now+1,+pendingEatTime-result.sourdoughSweetFrom*hour),to=+pendingEatTime-result.sourdoughSweetTo*hour;
     const mixes:{at:number;dough:number}[]=[];
