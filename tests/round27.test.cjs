@@ -141,14 +141,14 @@ test('H4/H7: busy times belong to the person; repeating ones carry under their o
   assert.equal(sp.namedBusy('Pizza night · other bake', false), 'during your other bake, Pizza night');
 });
 
-test('H5: en-US starts in imperial; salt under an ounce stays in grams', () => {
+test('H5: en-US starts in imperial; salt never in ounces (round 29: table-salt teaspoons with grams)', () => {
   assert.equal(units.defaultUnits('en-US'), 'imperial');
   assert.equal(units.defaultUnits('en-GB'), 'metric');
   assert.equal(units.defaultUnits('fr-FR'), 'metric');
-  assert.equal(units.displaySaltWeight(27, 'imperial', 'en'), '27 g');
-  assert.equal(units.displaySaltWeight(13.5, 'imperial', 'en'), '14 g');
-  assert.equal(units.displaySaltWeight(8.4, 'imperial', 'en'), '8.4 g');
-  assert.equal(units.displaySaltWeight(40, 'imperial', 'en'), '1.4 oz');
+  assert.equal(units.displaySaltWeight(27, 'imperial', 'en'), '4 ½ tsp table salt · 27 g');
+  assert.equal(units.displaySaltWeight(13.5, 'imperial', 'en'), '2 ¼ tsp table salt · 14 g');
+  assert.equal(units.displaySaltWeight(8.4, 'imperial', 'en'), '1 ⅜ tsp table salt · 8 g');
+  assert.equal(units.displaySaltWeight(40, 'imperial', 'en'), '6 ⅝ tsp table salt · 40 g');
   assert.equal(units.displaySaltWeight(27, 'metric', 'en'), '27 g');
   assert.match(lean.guideWeightText('Add salt (17 g)', 'imperial', 'en'), /17 g/);
   assert.match(lean.guideWeightText('Flour (600 g)', 'imperial', 'en'), /oz/);

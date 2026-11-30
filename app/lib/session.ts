@@ -301,6 +301,20 @@ export function localBakes(): LocalBake[] {
     if(backup) { const session=JSON.parse(JSON.parse(backup).session); if(session?.version===1 && !rows.some(row=>JSON.stringify({...row.session,savedAt:0})===JSON.stringify({...session,savedAt:0}))) rows.push({id:'previous-bake',session}); }
     return rows; } catch { return []; }
 }
+/** One bake as My bakes names it: the same bake saved twice while switching (the screen's copy and the stored draft,
+ *  round 29 polish: "EARLIER PLANS: New York pizza 4×320 g" listed twice) is one row. */
+export function localBakeIdentity(s: Pick<SessionData,'bakeType'|'styleKey'|'numItems'|'itemWeight'|'eatTime'|'bakeName'>): string {
+  return JSON.stringify([s.bakeType ?? null, s.styleKey ?? null, s.numItems ?? null, s.itemWeight ?? null, s.eatTime ?? null, s.bakeName?.trim() || null]);
+}
+/** The device's earlier plans, one row per bake (the newest copy). */
+export function listedLocalBakes(): LocalBake[] {
+  const rows = localBakes(), newest = new Map<string, LocalBake>();
+  for (const row of rows) {
+    const key = localBakeIdentity(row.session), seen = newest.get(key);
+    if (!seen || (row.session.savedAt ?? 0) > (seen.session.savedAt ?? 0)) newest.set(key, row);
+  }
+  return rows.filter(row => newest.get(localBakeIdentity(row.session)) === row);
+}
 export function archiveLocalBake(data: SessionData): boolean {
   if (!data.bakeType || (!data.styleKey && !Object.keys(data.pizzaParty?.qtys ?? {}).length && !data.sandwichParty?.familyId)) return true;
   try {

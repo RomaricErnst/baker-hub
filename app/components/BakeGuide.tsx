@@ -1742,7 +1742,8 @@ export default function BakeGuide({sharedOven,sharedStarterFeed,onStarterFed, on
             });
           };
           const names = {milk:l==='fr'?'Lait':'Milk',eggs:l==='fr'?'Œufs sans coquille':'Eggs, without shells',butter:l==='fr'?'Beurre':'Butter',flour:l==='fr'?'Farine':'Flour',water:l==='fr'?'Eau':'Water',salt:l==='fr'?'Sel':'Salt',oil:l==='fr'?'Huile':'Oil',sugar:l==='fr'?'Sucre':'Sugar',yeast:l==='fr'?'Levure':'Yeast',starter:l==='fr'?'Levain':'Starter',preferment:isBiga?'Biga':isPoolish?'Poolish':(l==='fr'?'Préferment':'Preferment')} as Record<string,string>;
-          const fmt = (key:string, grams:number) => key==='yeast' ? formatYeastDose(grams,l) : displayWeight(grams,u,l);
+          // Salt under an ounce stays in grams, as everywhere (round 29 H1, owner).
+          const fmt = (key:string, grams:number) => key==='yeast' ? formatYeastDose(grams,l) : key==='salt' ? displaySaltWeight(grams,u,l) : displayWeight(grams,u,l);
           // In the order they go into the bowl.
           const keys = Object.keys(batch.portion).filter(key => portions.some(p => (p as Record<string,number>)[key] > 0) && !(key === 'flour' && recipe?.flourParts?.length)).sort((a,b) => BATCH_ORDER.indexOf(a) - BATCH_ORDER.indexOf(b));
           const rows: {key:string; label:string; values:string[]; grams:number}[] = [

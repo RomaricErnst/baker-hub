@@ -28,7 +28,7 @@ export function pageBackClick(e: { preventDefault(): void }) {
 import { type UnitSystem, displayWeight, formatBakeDateTime, defaultShoppingLocation, browserLanguage } from '../utils/units';
 import { ALL_STYLES } from '@/app/data';
 import SessionViewer from './SessionViewer';
-import {localBakes, type LocalBake, type SessionData, readAuthIntent, type AuthIntent} from '../lib/session';
+import {listedLocalBakes, type LocalBake, type SessionData, readAuthIntent, type AuthIntent} from '../lib/session';
 import { PIZZAS, DESSERT_PIZZAS } from '@/app/lib/toppingDatabase';
 import { JournalCard, JournalEntrySheet, RemovedUndo } from './BakeJournal';
 import { noteJournalNavigation, pendingJournalRemoval, subscribeJournalRemoval } from '../lib/journalRemoval';
@@ -406,7 +406,7 @@ export default function Header({
   }, []);
 
   useEffect(() => {
-    if(menuOpen) { setDeviceBakes(localBakes()); setJournal(listJournal()); setJournalCurrent(currentJournalId()); setConfirmDeleteEventId(null); }
+    if(menuOpen) { setDeviceBakes(listedLocalBakes()); setJournal(listJournal()); setJournalCurrent(currentJournalId()); setConfirmDeleteEventId(null); }
     if (menuOpen && user) {
       setLoadingRecipes(true);
       Promise.all([fetchRecipes(), fetchBakeEvents()]).then(([recipeData, eventData]) => {

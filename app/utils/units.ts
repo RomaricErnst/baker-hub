@@ -100,10 +100,27 @@ export function formatPercent(value: number, locale: string): string {
   return value.toLocaleString(fr ? 'fr-FR' : 'en-US', {maximumFractionDigits:1}) + (fr ? '\u202f%' : '%');
 }
 
-/** Salt under an ounce stays in grams in imperial, as yeast does (round 27, H5: 27 g read "1 oz", 13.5 g "0.5 oz"). */
+/** Kept for the guide text's salt test (an ounce of salt): see displaySaltWeight for what is shown. */
 export const SALT_OZ_FROM_G = 28.3495;
+/** Table salt per level teaspoon (King Arthur's conversion chart and Wild Yeast: 1 tsp table salt = 6 g). */
+export const TABLE_SALT_G_PER_TSP = 6;
+/** A teaspoon count on the ⅛ grid, with the measuring-spoon glyphs the yeast line uses: "1 ¼", "⅜", "2". */
+export function eighthSpoons(tsp: number): string {
+  const eighths = Math.max(1, Math.round(tsp * 8));
+  const whole = Math.floor(eighths / 8), rest = eighths % 8;
+  const glyph = ['', '⅛', '¼', '⅜', '½', '⅝', '¾', '⅞'][rest];
+  return whole ? (glyph ? `${whole} ${glyph}` : String(whole)) : glyph;
+}
+/** Salt as US bakers measure it (round 29 H1, owner after a best-practice check): in imperial, table-salt teaspoons first
+ *  with grams beside them, as the yeast is ("1 ¼ tsp table salt · 7 g" / « 1 ¼ c. à café de sel fin · 7 g »), never
+ *  ounces. King Arthur gives volume beside weight and does not recommend weighing salt on a home scale (±5 g); Wild
+ *  Yeast: measure salt and yeast by volume unless the scale reads 0.1 g. Metric is unchanged. */
 export function displaySaltWeight(g: number, units: UnitSystem, locale='en'): string {
-  return displayWeight(g, units === 'imperial' && g < SALT_OZ_FROM_G ? 'metric' : units, locale);
+  if (units !== 'imperial' || !(g > 0)) return displayWeight(g, 'metric', locale);
+  const fr = locale.startsWith('fr');
+  const spoons = eighthSpoons(g / TABLE_SALT_G_PER_TSP);
+  return fr ? `${spoons}\u00a0c. à café de sel fin · ${displayWeight(Math.round(g), 'metric', locale)}`
+    : `${spoons} tsp table salt · ${displayWeight(Math.round(g), 'metric', locale)}`;
 }
 /** The ingredient names a baker starts with before choosing (round 28, H6: en-US read "International" names): the
  *  browser's region where the app has names for it, else International. */

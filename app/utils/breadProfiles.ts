@@ -559,18 +559,18 @@ export const BREAD_PROTOCOLS: Record<keyof typeof BREAD_STYLE_DEFINITIONS | 'bri
     },
     "preheat": {
       "en": [
-        "Heat the oven to 230°C; use an oiled metal tray."
+        "Heat the oven to 230°C with a rack in the lower third; the oiled metal tray bakes there."
       ],
       "fr": [
-        "Préchauffez à 230 °C ; utilisez une plaque métallique huilée."
+        "Préchauffez à 230 °C avec une grille au tiers inférieur ; la plaque métallique huilée y cuira."
       ]
     },
     "cookingSteps": {
       "en": [
-        "Bake at 230°C for about 20–25 minutes, until the top and underside are golden."
+        "Bake on the lower rack at 230°C for about 20–25 minutes, until the top and underside are golden."
       ],
       "fr": [
-        "Cuisez à 230 °C environ 20–25 min, jusqu’à dorer le dessus et le dessous."
+        "Cuisez sur la grille du bas à 230 °C environ 20–25 min, jusqu’à dorer le dessus et le dessous."
       ]
     },
     "cooling": {

@@ -2,7 +2,7 @@
  * measured the way the recipe card does. Pure, so the page can build its list
  * from the live recipe with one call.
  */
-import { displayWeight, SALT_OZ_FROM_G, type UnitSystem } from '../utils/units';
+import { displayWeight, displaySaltWeight, type UnitSystem } from '../utils/units';
 import { formatYeastDose } from '../utils/prefermentDose';
 
 export interface DoughShoppingItem { name: string; amount: string; tickKey?: string; hint?: string }
@@ -97,8 +97,8 @@ export function doughShoppingItems(input: {
   if (starterHint && !feedsListed && flourRows[0]) flourRows[0] = { ...flourRows[0], hint: starterHint };
   const items: DoughShoppingItem[] = [
     ...flourRows,
-    // Salt under an ounce stays in grams (round 27, H5).
-    { tickKey: 'dough_1', name: fr ? 'Sel' : 'Salt', amount: units === 'imperial' && recipe.salt < SALT_OZ_FROM_G ? weightIn(recipe.salt, 'metric') : weight(recipe.salt) },
+    // Salt in imperial: table-salt teaspoons with grams beside them, as everywhere (round 29 H1).
+    { tickKey: 'dough_1', name: fr ? 'Sel' : 'Salt', amount: displaySaltWeight(Math.round(recipe.salt), units, locale) },
   ];
   const yeastGrams = recipe.preferment != null ? recipe.preferment.prefYeastGrams + (recipe.preferment.finalYeastGrams ?? 0) : recipe.yeast?.convertedGrams;
   const leavened = yeastType === 'sourdough' || (!!yeastGrams && yeastGrams > 0);

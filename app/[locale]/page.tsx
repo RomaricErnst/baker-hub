@@ -74,6 +74,7 @@ import { createClient } from '../lib/supabase/client';
 import type { SavedRecipe } from '../lib/supabase/fetchRecipes';
 import { archivedBlendSelections } from '../lib/flourRecovery';
 import { flourShoppingName } from '../lib/flourGuidance';
+import { prefersBroiler } from '../utils/ovenWords';
 import { clockMark } from '../utils/guideProgress';
 import { ovenBusyMinutes, bakeEndAt, ovenClash, nextFreeOvenShift, ovenBusyClause, ovenUseEnd, ovenFreeAt, ovenTakenAt, type OvenUse } from '../utils/ovenWindow';
 import { recordGeneratedBake, refreshCurrentJournalSnapshot, forgetCurrentJournalBake, setCurrentJournalId, currentJournalId, getJournalEntry, dueJournalEntry, liveJournalBakes, mergeSharedJarRows, homeJournalRows, guidePlanSnapshot, journalDueStep, type JournalEntry, type LiveJournalBake } from '../lib/localJournal';
@@ -2116,8 +2117,13 @@ export default function Home() {
   // It moves the Preheat step alone: the dough's times are planned with the oven's own preheat
   // (planPreheatMin), so a longer preheat never lengthens the final rise (18 Nov 2026 retention
   // round 4, Maya: preheat 7:00 → 6:30 moved the take-out 5:30 → 5:00 at 30 °C).
-  const preheatMin = basePreheatMin + preheatExtraMin;
+  // One preheat value (round 29 H2): every planned time is shown on the quarter-hour grid, so a 20 min oven read
+  // "12:45" in the plan beside "20 min" on its step. An oven preheat is put on that grid by starting it earlier
+  // (20 → 30 min); the dough is still planned with the oven's own figure, so only the Preheat step moves (as a
+  // longer preheat chosen on the plan does). A griddle's few minutes are left as they are.
+  const preheatMin = basePreheatMin >= 15 ? Math.ceil((basePreheatMin + preheatExtraMin) / 15) * 15 : basePreheatMin + preheatExtraMin;
   const planPreheatMin = basePreheatMin;
+  const shownPreheatExtraMin = preheatMin - planPreheatMin;
   // Bake again's fridge-exit lead; `exitLeadMin` below is what every schedule is built with (an entered yeast's fit wins).
   const exitLeadOnly = exitLeadFor(exitLead, kitchenTemp, styleKey);
   // One trip to the fridge (buildSchedule planLadder): every kitchen in Simple, hot kitchens in Custom (owner,
@@ -2296,7 +2302,7 @@ export default function Home() {
     if (tab !== 'custom' || !yeastEntryRaw || !yeastType || yeastType === 'sourdough' || !bake || !styleKey || !mixerType) return null;
     const now = Date.now(), planBlocks = uncovered(busy), eatTime = bake;
     try {
-      const plan = automaticCommercialPlan({ now, styleKey, kitchenTemp, fridgeTemp, flourStrength, tang, preheatMin: planPreheatMin, preheatExtraMin, exitLeadMin: exitLeadOnly, planLadder,
+      const plan = automaticCommercialPlan({ now, styleKey, kitchenTemp, fridgeTemp, flourStrength, tang, preheatMin: planPreheatMin, preheatExtraMin: shownPreheatExtraMin, exitLeadMin: exitLeadOnly, planLadder,
         mixerType: mixerType as MixerType, numItems, mixingBatches: selectedMixingBatches, prefermentType: prefermentType ?? 'none',
         poolishStorage: prefermentType === 'poolish' ? poolishStorage : 'auto', bigaStorage, prefOffsetH: 0, prefInFridge: prefGoesInFridgeState, poolishPeakAtMix,
         execution, completedMixAt: mixExecution?.actualAt, formulaValid: (candidate, times) => !execution || madeFormulaMatches(execution, candidate, times), ...poolishInputs },
@@ -2308,7 +2314,7 @@ export default function Home() {
   };
   const autoPlan = useMemo(() => automaticAnchor(blocks, eatTime),
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  [tab, yeastEntryRaw, yeastType, flourStrength, poolishStorage, bigaStorage, tang, preheatExtraMin, prefGoesInFridgeState, poolishPeakAtMix, execution, mixExecution, poolishInputs.prefermentFlourPct, poolishInputs.doughMassG, poolishInputs.flourTempC, timingOverrides]);
+  [tab, yeastEntryRaw, yeastType, flourStrength, poolishStorage, bigaStorage, tang, shownPreheatExtraMin, prefGoesInFridgeState, poolishPeakAtMix, execution, mixExecution, poolishInputs.prefermentFlourPct, poolishInputs.doughMassG, poolishInputs.flourTempC, timingOverrides]);
   const entryAnchor = autoPlan?.anchorH;
   const yeastEntryBase = useMemo(() => yeastEntryRaw ? { ...yeastEntryRaw, anchorH: entryAnchor } : null, [yeastEntryRaw, entryAnchor]);
   // Round 17 (finding 1): the shape every schedule is built with is the shape of the plan `entryPlan` builds for these
@@ -2348,8 +2354,8 @@ export default function Home() {
       plan.prefermentCooldownHours = cooldown;
       plan.availabilityActions = [...(plan.availabilityActions ?? []), action].sort((a,b)=>+a.at-+b.at);
     }
-    return withLongerPreheat(plan, eatTime, preheatExtraMin, blocks);
-  }, [startTime, eatTime, blocks, kitchenTemp, planPreheatMin, preheatExtraMin, exitLeadMin, planLadder, mixerType, styleKey, numItems, selectedMixingBatches, yeastType, prefermentType, prefermentFlourPct, itemWeight, manualHydration, measuredFlourTemp, flourInFridge, targetDoughTemp, fridgeTemp, prefGoesInFridgeState, prefOffsetH, levainBulkFactor]);
+    return withLongerPreheat(plan, eatTime, shownPreheatExtraMin, blocks);
+  }, [startTime, eatTime, blocks, kitchenTemp, planPreheatMin, shownPreheatExtraMin, exitLeadMin, planLadder, mixerType, styleKey, numItems, selectedMixingBatches, yeastType, prefermentType, prefermentFlourPct, itemWeight, manualHydration, measuredFlourTemp, flourInFridge, targetDoughTemp, fridgeTemp, prefGoesInFridgeState, prefOffsetH, levainBulkFactor]);
 
   // Confirmation belongs to this exact committed action, never to a work preset.
   useEffect(() => {
@@ -2589,7 +2595,7 @@ export default function Home() {
     const cr = tab === 'custom' ? advancedRecipe : recipe;
     if (!cr) return undefined;
     // Yeast named by type, sugar and oil listed, quantities in the selected units.
-    const items = buildDoughShoppingItems({ recipe: cr, yeastType: yeastType ?? 'instant', locale, units, flourName: flourShoppingName(styleKey ?? '', locale, flourChosen ? 'custom' : 'simple', flourBlend, !cr.preferment && !cr.sourdough), feedsListed: starterFeedFlour > 0 });
+    const items = buildDoughShoppingItems({ recipe: cr, yeastType: yeastType ?? 'instant', locale, units, flourName: flourShoppingName(styleKey ?? '', locale, flourChosen ? 'custom' : 'simple', flourBlend, !cr.preferment && !cr.sourdough, prefersBroiler()), feedsListed: starterFeedFlour > 0 });
     if (starterFeedFlour > 0) items.push({ tickKey: 'dough_starter_feeds', name: starterFeedFlourName, amount: displayWeight(Math.round(starterFeedFlour), units, locale) });
     return items;
   }, [tab, advancedRecipe, recipe, yeastType, locale, units, styleKey, flourChosen, flourBlend, starterFeedFlour, starterFeedFlourName]);
@@ -2599,7 +2605,7 @@ export default function Home() {
     if (!cr) return undefined;
     const fr = locale === 'fr';
     const rows = [
-      ...(cr.flourParts?.length ? cr.flourParts.map(part=>({id:`flour_${part.key}`,name:fr?part.nameFr:part.name,grams:part.grams})) : [{id:'flour', name:flourShoppingName(styleKey ?? '', locale, flourChosen ? 'custom' : 'simple', flourBlend, !cr.preferment && !cr.sourdough), grams:cr.flour}]),
+      ...(cr.flourParts?.length ? cr.flourParts.map(part=>({id:`flour_${part.key}`,name:fr?part.nameFr:part.name,grams:part.grams})) : [{id:'flour', name:flourShoppingName(styleKey ?? '', locale, flourChosen ? 'custom' : 'simple', flourBlend, !cr.preferment && !cr.sourdough, prefersBroiler()), grams:cr.flour}]),
       {id:'water', name:fr?'Eau':'Water', grams:cr.water},
       {id:'salt', name:fr?'Sel':'Salt', grams:cr.salt},
       {id:'olive_oil', name:fr?'Huile d’olive':'Olive oil', grams:cr.oil},
@@ -5471,7 +5477,7 @@ export default function Home() {
                 confirmedPlan={confirmedSchedulePlan}
                 timingOverrides={timingOverrides}
                 startTime={startTime} eatTime={eatTime} blocks={blocks}
-                preheatMin={planPreheatMin} preheatExtraMin={preheatExtraMin} exitLeadMin={exitLeadMin} planLadder={planLadder} ovenShare={ovenShare} onOvenKept={keepOvenAt} otherBakeBusy={otherBakeBusy} fridgeTimeH={tab==='custom'&&yeastPctOverride===undefined?fridgeTimeH??null:null}
+                preheatMin={planPreheatMin} preheatExtraMin={shownPreheatExtraMin} exitLeadMin={exitLeadMin} planLadder={planLadder} ovenShare={ovenShare} onOvenKept={keepOvenAt} otherBakeBusy={otherBakeBusy} fridgeTimeH={tab==='custom'&&yeastPctOverride===undefined?fridgeTimeH??null:null}
                 styleKey={styleKey ?? ''}
                 kitchenTemp={kitchenTemp}
                 fridgeTemp={fridgeTemp}
@@ -5555,7 +5561,7 @@ export default function Home() {
                 confirmedPlan={confirmedSchedulePlan}
                 timingOverrides={timingOverrides}
                 startTime={startTime} eatTime={eatTime} blocks={blocks}
-                preheatMin={planPreheatMin} preheatExtraMin={preheatExtraMin} exitLeadMin={exitLeadMin} planLadder={planLadder} ovenShare={ovenShare} onOvenKept={keepOvenAt} otherBakeBusy={otherBakeBusy} fridgeTimeH={tab==='custom'&&yeastPctOverride===undefined?fridgeTimeH??null:null}
+                preheatMin={planPreheatMin} preheatExtraMin={shownPreheatExtraMin} exitLeadMin={exitLeadMin} planLadder={planLadder} ovenShare={ovenShare} onOvenKept={keepOvenAt} otherBakeBusy={otherBakeBusy} fridgeTimeH={tab==='custom'&&yeastPctOverride===undefined?fridgeTimeH??null:null}
                 styleKey={styleKey ?? ''}
                 kitchenTemp={kitchenTemp}
                 fridgeTemp={fridgeTemp}
