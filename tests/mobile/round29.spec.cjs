@@ -126,8 +126,10 @@ test.describe('round 29 (en-US)',()=>{
   expect(shop).toMatch(/[\d ⅛¼⅜½⅝¾⅞]+ tsp table salt · \d+ g/);
   await page.locator('.bh-step-actions:visible, [data-companion-action]:visible').last().getByRole('button').last().tap();
   await expect(page.locator('.bh-navigator-current')).toContainText('Preparation');
-  const mix=page.getByText('Start Dough',{exact:false}).filter({visible:true}).first();
-  await mix.tap();
+  // Open the Start Dough step from the Preparation overview (not the bar's "Next: Start Dough").
+  const mix=page.locator('section[data-guide-step]:visible').filter({hasText:'Start Dough'}).first();
+  await mix.scrollIntoViewIfNeeded();
+  await mix.locator('button, summary, [role="button"]').first().tap();
   const list=page.locator('[data-batch-amounts]:visible').first();
   await expect(list).toBeVisible({timeout:20000});
   const text=await list.innerText();

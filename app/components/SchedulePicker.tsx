@@ -2300,6 +2300,8 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
   // only inside the requested bake's fallback passes (revivalRetryRef, searchStarterCandidate).
   const probeRevivalFromMixRef = useRef(false);
   const revivalRetryRef = useRef(false);
+  // Round 29 (B1): the after-work fridge hold for a counter starter, only once every earlier pass found nothing.
+  const holdLaterRef = useRef(false);
   // A fixed revival start (ms) for one probe: the revival feed timed from the pre-mix feed so the
   // starter needs no fridge spell between them (eveningRevival, round 6 B3).
   const probeRevivalAtRef = useRef<number | null>(null);
@@ -6049,11 +6051,11 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
     // model), goes into the fridge at that peak when it falls in free time, and comes out for the pre-mix feed
     // as Path B does. The ratio is the solver's (pass C of searchStarterCandidate tries the others), so a feed
     // at 1:2:2 can carry the peak past the night. Only when no candidate above is clear of the busy times, and
-    // only its candidates that are clear are kept, and only in the fallback passes (revivalRetryRef: pass B/C of
-    // searchStarterCandidate and a remounted picker's re-derivation, never pass A), so every plan the established
+    // only its candidates that are clear are kept, and only in a last pass (holdLaterRef: after passes A, B and C of
+    // searchStarterCandidate found nothing, and in a remounted picker's re-derivation), so every plan the established
     // search finds is unchanged and a plan that still clashes is ranked as before (S1). No refresh, fridge step (in or
     // out), pre-mix feed or mix in the night the baker did not declare free.
-    if (revivalRetryRef.current && effectiveBlocks.length && starterLocation === 'rt' && planningMode === 'last_fed' && lastFedTime
+    if (holdLaterRef.current && effectiveBlocks.length && starterLocation === 'rt' && planningMode === 'last_fed' && lastFedTime
         && !candidates.some(candidateValid)) {
       const first = candidates.length;
       const nowD = Date.now();
@@ -7249,11 +7251,11 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
     // way; the retry runs only when the bake-relative revival fails, and the displayed events
     // must still match exactly (expectedEvents), so a plan the established search found is
     // judged as before (17 Nov 2026 retention: a raised plan read "no time" on Fine-tune).
-    const previous=revivalRetryRef.current;
-    revivalRetryRef.current=true;
+    const previous=revivalRetryRef.current,previousHold=holdLaterRef.current;
+    revivalRetryRef.current=true;holdLaterRef.current=true;
     let derived:ReturnType<typeof evaluateStarterCandidate>;
     try{derived=evaluateStarterCandidate({mix:completedMixAt??+pendingStart,feed:feed?+feed.time:null,refresh:refresh?+refresh.time:null},candidateBlocks,displayStarterEvents);}
-    finally{revivalRetryRef.current=previous;}
+    finally{revivalRetryRef.current=previous;holdLaterRef.current=previousHold;}
     // A generated recipe's saved plan that the current model no longer re-derives (made before a model change:
     // Priya's levain, planned Tuesday, opened Thursday, round 7 Task 4) is judged as shown, as a plan kept after
     // recorded feeds is: its remaining steps against the busy times, the mix near the pre-mix feed's shown peak.
@@ -7323,6 +7325,19 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
         const order=([1,2,4,5,10] as const).filter(r=>r!==nextFeedRatio)
           .sort((a,b)=>Math.abs(Math.log(a/lastFeedRatio))-Math.abs(Math.log(b/lastFeedRatio))||a-b);
         for(const r of order){const checked=atRatio(r);if(checked){fallback=checked;break;}}
+      }
+      // Round 29 (B1): a counter starter with still no plan: the fridge hold with its refresh after a busy time,
+      // at the current ratio, then the others in the same order.
+      if(!fallback&&planningMode==='last_fed'&&starterLocation==='rt'&&candidateBlocks.length){
+        holdLaterRef.current=true;
+        try{
+          fallback=atRatio(nextFeedRatio);
+          if(!fallback&&ratioMode==='recommend'&&nextFeedRatioOverride===null){
+            const order=([1,2,4,5,10] as const).filter(r=>r!==nextFeedRatio)
+              .sort((a,b)=>Math.abs(Math.log(a/lastFeedRatio))-Math.abs(Math.log(b/lastFeedRatio))||a-b);
+            for(const r of order){const checked=atRatio(r);if(checked){fallback=checked;break;}}
+          }
+        }finally{holdLaterRef.current=false;}
       }
     }finally{revivalRetryRef.current=false;}
     return lighter(fallback);
