@@ -6049,31 +6049,39 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
     // model), goes into the fridge at that peak when it falls in free time, and comes out for the pre-mix feed
     // as Path B does. The ratio is the solver's (pass C of searchStarterCandidate tries the others), so a feed
     // at 1:2:2 can carry the peak past the night. Only when no candidate above is clear of the busy times, and
-    // only its candidates that are clear are kept: plans found today are unchanged, and a plan that still
-    // clashes is ranked as before (S1). No refresh or fridge step in the night the baker did not declare free.
-    if (effectiveBlocks.length && starterLocation === 'rt' && planningMode === 'last_fed' && lastFedTime
-        && manualRefreshRef.current == null && manualFeed2Ref.current == null && !candidates.some(candidateValid)) {
+    // only its candidates that are clear are kept, and only in the fallback passes (revivalRetryRef: pass B/C of
+    // searchStarterCandidate and a remounted picker's re-derivation, never pass A), so every plan the established
+    // search finds is unchanged and a plan that still clashes is ranked as before (S1). No refresh, fridge step,
+    // pre-mix feed or mix in the night the baker did not declare free.
+    if (revivalRetryRef.current && effectiveBlocks.length && starterLocation === 'rt' && planningMode === 'last_fed' && lastFedTime
+        && !candidates.some(candidateValid)) {
       const first = candidates.length;
       const nowD = Date.now();
       const lastFedMs = lastFedTime.getTime();
       const warmD = getStarterFridgeWarmupH(kitchenTemp) * 3600000;
       const idealMixD = targetMixTime ?? new Date(bakeMs - ((sweetFromHBF + sweetToHBF) / 2) * 3600000);
       const baseFeedD = idealMixD.getTime() - adjPeakH * 3600000;
-      const tFrom = targetMixTime ? baseFeedD - 15 * 60000 : baseFeedD - 24 * 3600000;
-      const tTo = targetMixTime ? baseFeedD + 15 * 60000 : baseFeedD + 14 * 3600000;
+      // A pinned pre-mix feed (a remounted picker) is that feed alone, as Path B honours it.
+      const tFrom = manualFeed2Ref.current ?? (targetMixTime ? baseFeedD - 15 * 60000 : baseFeedD - 24 * 3600000);
+      const tTo = manualFeed2Ref.current ?? (targetMixTime ? baseFeedD + 15 * 60000 : baseFeedD + 14 * 3600000);
       const minGapD = Math.max(6, Math.min(10, adjPeakH * 1.5));
       const nightFree = (id: string, at: number) => !newNightHandsOn([{ id, at: new Date(at) }], effectiveBlocks).length;
       // A starter still rising is fed again only once past its peak, as a refresh is.
-      for (let r = ceilQuarterMs(Math.max(nowD + 15 * 60000, lastFedMs + adjPeakH * 3600000)); r <= nowD + 48 * 3600000; r += 15 * 60000) {
+      // A remounted picker re-derives a shown plan with its refresh pinned: that refresh alone.
+      const pinnedR = manualRefreshRef.current;
+      const rFrom = pinnedR ?? ceilQuarterMs(Math.max(nowD + 15 * 60000, lastFedMs + adjPeakH * 3600000));
+      const rTo = pinnedR ?? nowD + 48 * 3600000;
+      for (let r = rFrom; r <= rTo; r += 15 * 60000) {
         if (inBlockerMs(r) || !nightFree('starter-feed', r)) continue;
         const stretch = restStretchFactor((r - lastFedMs) / 3600000, adjPeakH, troughH);
         const fridgeInMs = r + adjPeakH * stretch * 3600000;
         if (inBlockerQuickMs(fridgeInMs) || !nightFree('starter-cold', fridgeInMs)) continue;
-        for (let t = ceilQuarterMs(Math.max(tFrom, fridgeInMs)); t <= tTo; t += 15 * 60000) {
+        for (let t = manualFeed2Ref.current ?? ceilQuarterMs(Math.max(tFrom, fridgeInMs)); t <= tTo; t += 15 * 60000) {
           if (t <= nowD) continue;
           const mHBF = (bakeMs - (t + adjPeakH * 3600000)) / 3600000;
           if (mHBF < sweetToHBF - 4 || mHBF > sweetFromHBF + 4) continue;
           if (bakeMs - mHBF * 3600000 <= nowD || inBlocker(mHBF) || inBlockerMs(t)) continue;
+          if (!nightFree('starter-feed', t) || !nightFree('mix', bakeMs - mHBF * 3600000)) continue;
           const fridgeOutMs = t - warmD;
           const holdH = (fridgeOutMs - fridgeInMs) / 3600000;
           if (holdH < 6 || holdH > 120 || (fridgeOutMs - fridgeInMs) / 3600000 < minGapD - 1) continue;
