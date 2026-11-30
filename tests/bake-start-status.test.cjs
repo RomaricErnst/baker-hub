@@ -22,7 +22,9 @@ test('overdue preparation asks one question in both languages; within 15 minutes
   // An hour late (round 26, owner B1.2/B1.3): also at the top of Preparation, two plain answers, no primary.
   const html=render({fr,method,preparing});
   assert.match(html,fr?/Fait à 11h00 \(comme prévu\)/:/Done at 11:00am \(as planned\)/);
-  assert.match(html,fr?/Fait à l’instant · 12h00/:/Done just now · 12:00pm/);
+  // Round 28 (H1): for the dough, "just now" is the end of the mix.
+  if(method==='none')assert.match(html,fr?/Pétrissage terminé à l’instant · 12h00/:/Finished mixing just now · 12:00pm/);
+  else assert.match(html,fr?/Fait à l’instant · 12h00/:/Done just now · 12:00pm/);
   assert.doesNotMatch(html,fr?/Oui, à/:/Yes, at/);
   assert.doesNotMatch(html,/font-weight:600/,'no primary between the two answers');
   assert.equal((html.match(fr?/Pas encore/g:/Not yet/g)||[]).length,1);

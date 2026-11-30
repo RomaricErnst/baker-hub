@@ -15,7 +15,7 @@ import { BackLabel } from '../BackLabel';
 import PizzaPlaceholder from '../PizzaPlaceholder';
 import { AskMaestro } from '../BakeGuide';
 import SelectionCoverage from './SelectionCoverage';
-import { partyPacing, pacingLine, pacingHours } from '../../utils/partyPacing';
+import { partyPacing, pacingLine, pacingHours, longServiceTip } from '../../utils/partyPacing';
 import { formatDuration } from '../../utils/duration';
 
 // Word units need a space and a FR translation — raw join produced "5leaves".
@@ -171,6 +171,8 @@ function getOvenGuidance(ovenType: string | undefined, ovenTemp: OvenTempKey, l:
 interface BakeTabProps extends CompletionActions {
   selectedPizzas: Record<string, number>;
   plannedPizzaCount?: number;
+  /** Picks beyond the dough balls: "Remove 2 pizzas" (round 28, H2). */
+  onTrimPicks?: () => void;
   locale: string;
   styleKey?: string;
   kitchenTemp?: number;
@@ -232,7 +234,7 @@ const BAKE_FAQ: Array<{ q: { en: string; fr: string }; a: { en: string; fr: stri
   },
 ];
 
-export default function BakeTab({ onBack, backLabel, maestroContext, selectedPizzas, plannedPizzaCount, locale, styleKey, kitchenTemp, prefermentType, bakeEventId, ovenType, onEnsureBakeEvent, onSave, onShare, sessionSaved, onRepeat, resultNotes, onResultNotesChange, saveKind, onBakedQtysChange, initialDoneCounts }: BakeTabProps) {
+export default function BakeTab({ onBack, backLabel, maestroContext, selectedPizzas, plannedPizzaCount, onTrimPicks, locale, styleKey, kitchenTemp, prefermentType, bakeEventId, ovenType, onEnsureBakeEvent, onSave, onShare, sessionSaved, onRepeat, resultNotes, onResultNotesChange, saveKind, onBakedQtysChange, initialDoneCounts }: BakeTabProps) {
   const t = useTranslations('bake');
   const l = locale as 'en' | 'fr';
   const [sheetPizzaId, setSheetPizzaId] = useState<string | null>(null);
@@ -293,7 +295,8 @@ export default function BakeTab({ onBack, backLabel, maestroContext, selectedPiz
   const totalDone = selectedEntries.reduce((sum, {pizza, qty}) => sum + Math.min(qty, Math.max(0, doneCounts[pizza.id] ?? 0)), 0);
   const extraDone = selectedEntries.reduce((sum, {pizza, qty}) => sum + Math.max(0, (doneCounts[pizza.id] ?? 0) - qty), 0);
   const allSelectedDone = selectedEntries.length > 0 && selectedEntries.every(({pizza, qty}) => (doneCounts[pizza.id] ?? 0) >= qty);
-  const pacing = partyPacing(selectedEntries, ovenType, DESSERT_IDS);
+  // The dough balls bound the service (round 28, H2: 12 picks for 10 balls read "12 pizzas, about 3h").
+  const pacing = partyPacing(selectedEntries, ovenType, DESSERT_IDS, plannedPizzaCount);
 
   function changeDoneCount(pizzaId: string, delta: number) {
     setDoneCounts(prev => {
@@ -380,11 +383,12 @@ export default function BakeTab({ onBack, backLabel, maestroContext, selectedPiz
         }}>
           {allSelectedDone ? (l === 'fr' ? 'Retrouvez les pizzas servies ci-dessous.' : 'Your baked pizzas are listed below.') : t('header.subtitle')}
         </p>
-        {plannedPizzaCount != null && <SelectionCoverage selected={totalOrdered} planned={plannedPizzaCount} locale={l} />}
+        {plannedPizzaCount != null && <SelectionCoverage selected={totalOrdered} planned={plannedPizzaCount} locale={l} onRemoveExtra={onTrimPicks} />}
         {/* Party quantities (round 27): the order to bake them in and the pace, in one block. */}
         {pacing && !allSelectedDone && <section data-party-pacing aria-label={l === 'fr' ? 'Ordre de cuisson' : 'Bake order'} style={{ margin: '0 0 12px', padding: '12px 14px', border: '1px solid var(--border)', borderRadius: 12, background: 'var(--warm)' }}>
           <p style={{ margin: '0 0 6px', fontSize: 15, fontWeight: 700, color: 'var(--char)' }}>{l === 'fr' ? 'Ordre de cuisson' : 'Bake order'}</p>
           <p data-party-pace style={{ margin: '0 0 8px', fontSize: 14, color: 'var(--ash)' }}>{pacingLine(pacing, l === 'fr')} · {l === 'fr' ? `${pacing.waves} ${pacing.wave > 1 ? 'vagues' : 'pizzas'}, environ ${formatDuration(pacingHours(pacing.totalMin), 'fr')} en tout` : `${pacing.waves} ${pacing.wave > 1 ? 'waves' : 'pizzas'}, about ${formatDuration(pacingHours(pacing.totalMin), 'en')} in all`}</p>
+          {longServiceTip(pacing, l === 'fr') && <p data-party-tip style={{ margin: '0 0 8px', fontSize: 14, color: 'var(--ash)' }}>{longServiceTip(pacing, l === 'fr')}</p>}
           <ol style={{ margin: 0, paddingLeft: 20, fontSize: 14, lineHeight: 1.6, color: 'var(--char)' }}>
             {pacing.order.map(({ pizza, qty }) => <li key={pizza.id}>{pizza.name[l]}{qty > 1 ? ` ×${qty}` : ''}</li>)}
           </ol>

@@ -70,3 +70,9 @@ export function eggCountLabel(grams: number, fr: boolean): string {
   const count = Math.max(1, Math.ceil(grams / 50));
   return fr ? `environ ${count} œuf${count > 1 ? 's' : ''}` : `about ${count} egg${count > 1 ? 's' : ''}`;
 }
+
+/** A tray bread is spread, not shaped (round 28, H3): "Spread the dough in the tray" / « Étaler la pâte dans la plaque ». */
+export function trayShapeTitle(styleKey: string | null | undefined, count: number, fr: boolean): string | null {
+  if (styleKey !== 'focaccia') return null;
+  return fr ? (count > 1 ? 'Étaler la pâte dans les plaques' : 'Étaler la pâte dans la plaque') : (count > 1 ? 'Spread the dough in the trays' : 'Spread the dough in the tray');
+}

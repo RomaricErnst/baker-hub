@@ -44,7 +44,7 @@ export function generateStaticParams() {
   return routing.locales.map((locale) => ({ locale }));
 }
 
-const EARLY_TAP_SCRIPT = "(function(){document.addEventListener('click',function(e){if(window.__bhReady)return;var t=e.target&&e.target.closest&&e.target.closest('[data-early-family]');if(!t)return;e.preventDefault();window.__bhEarlyFamily=t.getAttribute('data-early-family');t.setAttribute('data-early-pressed','true');},true);})();";
+const EARLY_TAP_SCRIPT = "(function(){document.addEventListener('click',function(e){if(window.__bhReady)return;var t=e.target&&e.target.closest&&e.target.closest('[data-early-family]');if(!t)return;e.preventDefault();window.__bhEarlyFamily=t.getAttribute('data-early-family');t.setAttribute('data-early-pressed','true');t.setAttribute('aria-busy','true');},true);})();";
 
 export default async function LocaleLayout({
   children,

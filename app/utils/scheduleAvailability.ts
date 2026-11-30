@@ -157,6 +157,18 @@ export function planActions(dough:AvailabilityAction[],method:AvailabilityAction
   }).sort((a,b)=>+a.at-+b.at);
 }
 
+/** Another live bake's hands-on time on this device (`otherBakeBusyBlocks`' label, either language). */
+export function isOtherBakeBlock(block: { label?: string }): boolean {
+  return / · (?:other bake|autre fournée)$/.test(block.label ?? '');
+}
+/** The busy times a starter step (feed, into or out of the fridge) is judged against (round 28, B1): another bake's
+ *  hands-on time is not one of them. A starter step takes a few minutes and the same baker does it beside the other
+ *  dough, as the other bake's own feeds are not a clash for this one (`otherBakeBusyBlocks`). With no other bake,
+ *  the blocks themselves (rule B). */
+export function starterBusyBlocks<T extends { label?: string }>(blocks: T[]): T[] {
+  return blocks.some(isOtherBakeBlock) ? blocks.filter(block => !isOtherBakeBlock(block)) : blocks;
+}
+
 export function findAvailabilityConflicts(
   actions: AvailabilityAction[], blocks: AvailabilityPeriod[], now = -Infinity,
 ): AvailabilityConflict[] {
@@ -168,6 +180,7 @@ export function findAvailabilityConflicts(
     for (const block of blocks) {
       if (!(+block.from < +block.to)) continue;
       if (isFridgeRemovalCovered(action, block)) continue;
+      if (action.id.startsWith('starter-') && isOtherBakeBlock(block)) continue;
       if (block.coveredActions?.some(item=>item.id===action.id&&item.at===+action.at&&item.end===(action.end?+action.end:undefined))) continue;
       // Rule E1 (busyHit): a span overlaps (its end exclusive, the part already past ignored); a quick point step may
       // sit on either edge; a long point step at the start is inside.

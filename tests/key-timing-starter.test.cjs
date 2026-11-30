@@ -116,11 +116,16 @@ test('poolish keeping lives beside mixing and remains visible on the preparation
  assert.match(renderToStaticMarkup(kept.anchors.find(a=>a.id==='mix').control),/Time kept/);
 });
 
-test('blocked starter offers Find compatible times without manual pins and publishes the winning feed peak',()=>{
+// Round 28 (B1): "Find compatible times" is gone (it re-ran the search that had found the plan shown). The reset is
+// "Return to recommended times" once a time is pinned; this test pins the mix and resets from there.
+test('blocked starter offers no Find compatible times; a pinned mix resets and publishes the winning feed peak',()=>{
  const peaks=[],eventPlans=[];
- const {controls:c}=setup({planningMode:'last_fed',knownPeakTime:null,lastFedAge:'today',lastFedTime:new Date(Date.now()-3*3600000),starterLocation:'rt',lastFeedRatio:2,nextFeedRatio:2,onStarterPeakTimeChange:p=>peaks.push(p),onStarterEventsChange:e=>eventPlans.push(e),onChange:(s,b,blocks,options)=>{if(options?.starterPlan)eventPlans.push(options.starterPlan.events);}});
- assert.ok(c.header,'invalid restored mixing still offers a way to recompute');
- assert.equal(c.header.props.children,'Find compatible times');
+ const plain=setup({planningMode:'last_fed',knownPeakTime:null,lastFedAge:'today',lastFedTime:new Date(Date.now()-3*3600000),starterLocation:'rt',lastFeedRatio:2,nextFeedRatio:2});
+ assert.equal(plain.controls.header,undefined,'no Find compatible times');
+ const bake=new Date();bake.setDate(bake.getDate()+5);bake.setHours(18,0,0,0);
+ const {controls:c}=setup({timingOverrides:{mix:+bake-26*3600000},planningMode:'last_fed',knownPeakTime:null,lastFedAge:'today',lastFedTime:new Date(Date.now()-3*3600000),starterLocation:'rt',lastFeedRatio:2,nextFeedRatio:2,onStarterPeakTimeChange:p=>peaks.push(p),onStarterEventsChange:e=>eventPlans.push(e),onChange:(s,b,blocks,options)=>{if(options?.starterPlan)eventPlans.push(options.starterPlan.events);}});
+ assert.ok(c.header,'a pinned mix offers the way back to the recommendation');
+ assert.equal(c.header.props.children,'Return to recommended times');
  c.header.props.onClick();
  const events=eventPlans.at(-1);assert.ok(events?.length,'Reset commits canonical events');
  const active=events.filter(e=>e.isActive&&e.bellPeakTime).sort((a,b)=>+b.time-+a.time)[0];
@@ -132,7 +137,8 @@ test('yesterday ambient feed can reset its future plan without inventing complet
  const bake=new Date('2026-09-30T01:00:00Z'),start=new Date('2026-09-28T21:00:00Z');
  let committed;
  const args={styleKey:'sourdough',mode:'simple',recipeGenerated:false,sessionRestored:false,confirmedPlan:false,startTime:start,eatTime:bake,planningMode:'last_fed',knownPeakTime:null,lastFedAge:'yesterday',lastFedTime:new Date('2026-09-27T03:00:00Z'),starterLocation:'rt',lastFeedRatio:1,nextFeedRatio:1,ratioMode:'recommend',onChange:(s,b,blocks,o)=>{if(o?.starterPlan)committed={start:s,events:o.starterPlan.events};}};
- const first=setup(args);first.controls.header?.props.onClick();
+ // Round 28: the reset is offered from a pinned time (no "Find compatible times").
+ const first=setup({...args,timingOverrides:{mix:+start}});first.controls.header?.props.onClick();
  assert.ok(committed);
  const second=setup({...args,startTime:committed.start,savedStarterEvents:committed.events,sessionRestored:true,recipeGenerated:true});
  assert.equal(second.controls.notice,undefined,'the committed delayed single feed validates itself without adding a new refresh');

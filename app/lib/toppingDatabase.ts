@@ -4888,3 +4888,6 @@ export function getPizzaById(id: string): Pizza | undefined {
   return [...PIZZAS, ...DESSERT_PIZZAS].find(p => p.id === id)
 }
 
+/** A New York pie is 35 cm across, the toppings' amounts are for about 30 cm (round 28: 100 g of mozzarella on a 35 cm
+ *  pie, 133 g on a 30 cm Neapolitan): the amounts scale with the area, (35/30)², rounded to the twentieth. */
+export const NY_TOPPING_AREA = Math.round((35 / 30) ** 2 * 20) / 20;

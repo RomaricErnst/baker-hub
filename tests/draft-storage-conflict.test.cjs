@@ -42,7 +42,7 @@ test('actual dismissed resume handler refuses a new family when recovery cannot 
  const names=new Set(['answerWelcomeBack','selectBakeType']);const functions=[];
  function visit(node){if(ts.isFunctionDeclaration(node)&&node.name&&names.has(node.name.text))functions.push(node.getText(ast));ts.forEachChild(node,visit);}visit(ast);
  const saved={bakeType:'bread',styleKey:'pain_levain'};let attempts=0,claims=0;
- const state={pendingSession:saved,bakeType:null,fr:true,startRecoverableBake(){attempts++;return false;},sessionStorage:{setItem(){}},
+ const state={switchFromRef:{current:null},pendingSession:saved,bakeType:null,fr:true,startRecoverableBake(){attempts++;return false;},sessionStorage:{setItem(){}},
   loadSession:()=>saved,acceptCurrentSessionStorage(){claims++;},setPendingSession(value){state.pendingSession=value;},setShowWelcomeBack(){},setLocalSaveConflict(){}};
  const code=ts.transpileModule(functions.join('\n')+'\nanswerWelcomeBack();selectBakeType("pizza");',{compilerOptions:{target:ts.ScriptTarget.ES2020,module:ts.ModuleKind.CommonJS}}).outputText;
  const pending=vm.runInNewContext(code,state);

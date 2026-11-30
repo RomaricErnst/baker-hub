@@ -57,7 +57,7 @@ test('a family card starts a fresh bake: the target is cleared, never a confirma
  let handler;function visit(n){if(ts.isFunctionDeclaration(n)&&n.name?.text==='selectBakeType')handler=n.getText(tree);ts.forEachChild(n,visit);}visit(tree);
  a.doesNotMatch(handler,/confirm\(/);
  const cleared=new Error('target-cleared');let value=750,fresh=0,allow=true;
- const context={bakeType:'bread',styleKey:'brioche',hasWorkInProgress:true,fr:true,startRecoverableBake:()=>{fresh++;return allow;},createSandwichSnapshot:()=>({})};
+ const context={switchFromRef:{current:null},bakeType:'bread',styleKey:'brioche',hasWorkInProgress:true,fr:true,startRecoverableBake:()=>{fresh++;return allow;},createSandwichSnapshot:()=>({})};
  for(const name of new Set(handler.match(/\bset[A-Z]\w+/g)))context[name]=()=>{};
  context.setTotalFlourTarget=v=>{value=v;throw cleared;};
  vm.createContext(context);vm.runInContext(ts.transpileModule(handler,{compilerOptions:{target:ts.ScriptTarget.ES2020}}).outputText,context);
