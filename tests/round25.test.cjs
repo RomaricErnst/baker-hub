@@ -44,7 +44,7 @@ test('the search: default plan first at every bake, levers only before its sugge
  // Never a suggestion with an undeclared night step, the default search's included.
  assert.match(search,/checked\?\.valid&&!starterPlanNightSteps\(checked,candidateBlocks\)\.length/);
  // The "steps need someone" fallback too: never with a step in the night.
- assert.match(search,/if\(count&&!starterPlanNightSteps\(withRules,candidateBlocks\)\.length\)assisted=candidate;/);
+ assert.match(search,/if\(count&&!starterPlanNightSteps\(withRules,candidateBlocks\)\.length\)\{assisted=candidate;/);
  // The levers in the requested bake's order: the fallback passes at the default %, then the raise, smallest first,
  // only with canRaiseStarterPct (no baker-entered %), never while the % is held, stopped where the starter runs out.
  const fn=source.slice(source.indexOf('function* starterLeversAt('),source.indexOf('const [repairRevision,setRepairRevision]'));

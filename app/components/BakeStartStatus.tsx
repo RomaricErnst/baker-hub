@@ -16,7 +16,9 @@ import {useState} from 'react';
 import type {BakeExecution} from '../utils/bakeExecution';
 import {preparationStatus,RECORDED_ON_PLAN_MS} from '../utils/bakeExecution';
 
-export default function BakeStartStatus({fr,method,plannedAt,now,execution,preparing,superseded=false,ovenDue=false,onMade,onNotYet,onRecipe,onNext,onUndo}:{
+export default function BakeStartStatus({fr,method,plannedAt,now,execution,preparing,superseded=false,ovenDue=false,mixLeadMs,onMade,onNotYet,onRecipe,onNext,onUndo}:{
+  /** The mix's length: "Finished mixing just now" records the mix as started that long before the tap (round 28, H1). */
+  mixLeadMs?:number;
   fr:boolean;method:'none'|'poolish'|'biga';plannedAt:number;now:number;execution?:BakeExecution;preparing:boolean;
   /** The clock is on the oven: Preparation's question has done its job (round 26). */
   ovenDue?:boolean;
@@ -69,7 +71,10 @@ export default function BakeStartStatus({fr,method,plannedAt,now,execution,prepa
         {/* More than 15 minutes late, a tap can mean "I forgot to tick" or "I mixed late": two plain buttons, no
             primary between them (round 26, owner B1.2). Within 15 minutes, one tap as before. */}
         {status==='unconfirmed'&&late&&<button type="button" data-late-planned style={STATUS_BUTTON} onClick={()=>onMade(plannedAt)}>{fr?`Fait ${new Date(plannedAt).toDateString()===new Date(now).toDateString()?'à':'le'} ${fmt(plannedAt)} (comme prévu)`:`Done at ${fmt(plannedAt)} (as planned)`}</button>}
-        {status==='unconfirmed'&&late&&<button type="button" data-late-now style={STATUS_BUTTON} onClick={()=>onMade(Date.now())}>{fr?`Fait à l’instant · ${fmt(now)}`:`Done just now · ${fmt(now)}`}</button>}
+        {/* Round 28 (H1): for the dough, "just now" is the end of the mix: recorded as started the mix's length before. */}
+        {status==='unconfirmed'&&late&&<button type="button" data-late-now style={STATUS_BUTTON} onClick={()=>onMade(Date.now()-(method==='none'?mixLeadMs??0:0))}>{method==='none'
+          ?(fr?`Pétrissage terminé à l’instant · ${fmt(now)}`:`Finished mixing just now · ${fmt(now)}`)
+          :(fr?`Fait à l’instant · ${fmt(now)}`:`Done just now · ${fmt(now)}`)}</button>}
         {status==='unconfirmed'&&!late&&<button type="button" style={STATUS_ANSWER} onClick={()=>onMade(plannedAt)}>{fr?(new Date(plannedAt).toDateString()===new Date(now).toDateString()?'Oui, à':'Oui, le'):'Yes, at'} {fmt(plannedAt)}</button>}
         {status==='unconfirmed'&&<button type="button" style={STATUS_BUTTON} onClick={onNotYet}>{fr?'Pas encore · Actualiser le plan':'Not yet · Update plan'}</button>}
       </div>

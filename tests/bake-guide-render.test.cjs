@@ -29,7 +29,7 @@ test('sourdough choice uses planned starter events for any bread style',()=>{
  const recipe=utils.calculateRecipe('pain_campagne','dutch_oven',1,800,22,'normal',schedule,6,'sourdough','custom','stand');
  const starterEvents=['refresh','intermediate_refresh','pre_mix'].map((kind,i)=>({kind,time:new Date(`2026-09-23T${['08','12','18'][i]}:00Z`),isPast:false,isActive:true,label:'Feed',isDraggable:false,cardTimeFormat:'absolute',bellStyle:'solid',bellSigmaScale:1}));
  const html=renderToStaticMarkup(React.createElement(NextIntlClientProvider,{locale:'en',messages,timeZone:'UTC'},React.createElement(Guide,{schedule,recipe,starterEvents,mixerType:'stand',styleKey:'pain_campagne',kitchenTemp:22,numItems:1,oil:0,hydration:75,locale:'en'})));
- for(const label of ['Refresh feed','Intermediate feed','Pre-mix feed'])assert.ok(html.includes(label+'</strong>'),label);
+ for(const label of ['Feed the starter','Intermediate feed','Last feed before mixing'])assert.ok(html.includes(label+'</strong>'),label);
  assert.ok(html.includes('starter.webp'));
 });
 test('sourdough pizza hands off to pizza journey, bread cooling uses loaf size',()=>{
@@ -99,7 +99,9 @@ test('short mixing duration reads to 5 minutes and hand instructions exclude mac
 
 
 test('cooking phase shows local step numbers while pizza advice leads into one queue action',()=>{
- const schedule=utils.buildSchedule(new Date('2026-09-24T08:00Z'),new Date('2026-09-24T18:00Z'),[],22,60,'hand','neapolitan');
+ // A bake still ahead (round 28: no "pick pizzas" once the bake time has passed).
+ const day=new Date(Date.now()+2*86400000).toISOString().slice(0,10);
+ const schedule=utils.buildSchedule(new Date(day+'T08:00Z'),new Date(day+'T18:00Z'),[],22,60,'hand','neapolitan');
  const props={schedule,mixerType:'hand',styleKey:'neapolitan',ovenType:'home_oven_steel',kitchenTemp:22,numItems:4,oil:0,hydration:65,locale:'en',phase:'cooking',onNavigateToPizzaParty:()=>{},pizzasChosen:true};
  const render=()=>renderToStaticMarkup(React.createElement(NextIntlClientProvider,{locale:'en',messages,timeZone:'UTC'},React.createElement(Guide,props)));
  const initial=render();
@@ -124,6 +126,8 @@ test('cooking phase shows local step numbers while pizza advice leads into one q
    // Nothing chosen yet: a quiet link instead of the full-width action.
    props.pizzasChosen=false;
    assert.ok(render().includes('No toppings planned? Pick pizzas'));
+   const ahead=props.schedule;props.schedule=utils.buildSchedule(new Date('2026-09-24T08:00Z'),new Date('2026-09-24T18:00Z'),[],22,60,'hand','neapolitan');
+   assert.ok(!render().includes('No toppings planned? Pick pizzas'),'not after the bake time');props.schedule=ahead;
    props.phase='preparation';
    let zeroState=0;
    React.useState=(value)=>{ if(value===0){zeroState++;if(zeroState===1)return useState(1);if(zeroState===2)return useState(globalStep);} return useState(value); };
@@ -275,7 +279,7 @@ test('the first planned feed is a feed, not an intermediate one',()=>{
  const {starterFeedLabelFor,starterActionLabelFor}=require('../app/utils/starterBuild.ts');
  const t=h=>new Date(Date.UTC(2026,10,20,h));
  const plan=[{kind:'fridge_out',time:t(7)},{kind:'intermediate_refresh',time:t(9)},{kind:'intermediate_refresh',time:t(15)},{kind:'pre_mix',time:t(21)}];
- assert.equal(starterFeedLabelFor(plan[1],plan,false),'Refresh feed');
+ assert.equal(starterFeedLabelFor(plan[1],plan,false),'Feed the starter');
  assert.equal(starterFeedLabelFor(plan[1],plan,true),'Rafraîchir le levain');
  assert.equal(starterFeedLabelFor(plan[2],plan,false),'Intermediate feed');
  assert.equal(starterActionLabelFor(plan[1],plan,true),'Rafraîchir le levain');

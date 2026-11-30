@@ -40,7 +40,7 @@ function fold(line: string) {
   return out.join('\r\n ');
 }
 
-type LabelOpts = { singleLoaf?: boolean; panStyle?: boolean };
+type LabelOpts = { singleLoaf?: boolean; panStyle?: boolean; tray?: boolean };
 
 /** Labels for the scheduler's action ids, in the words the guide uses. */
 export function planActionLabel(id: string, fr: boolean, opts: LabelOpts = {}): string | null {
@@ -55,7 +55,7 @@ export function planActionLabel(id: string, fr: boolean, opts: LabelOpts = {}): 
     'mix-finish': ['Fin du pétrissage', 'Finish mixing'],
     'cold-in': ['Mettre la pâte au réfrigérateur', 'Dough into the fridge'],
     'cold-out': ['Sortir la pâte du réfrigérateur', 'Take the dough out of the fridge'],
-    divide: opts.panStyle ? ['Diviser et presser dans les moules', 'Divide and press into the pans']
+    divide: opts.tray ? ['Étaler la pâte dans la plaque', 'Spread the dough in the tray'] : opts.panStyle ? ['Diviser et presser dans les moules', 'Divide and press into the pans']
       : opts.singleLoaf ? ['Façonner le pain', 'Shape the loaf'] : ['Diviser et façonner', 'Divide and shape'],
     'cold-in-2': opts.singleLoaf ? ['Mettre le pâton au réfrigérateur', 'Shaped loaf into the fridge'] : ['Mettre les pâtons au réfrigérateur', 'Shaped dough into the fridge'],
     'cold-out-2': opts.singleLoaf ? ['Sortir le pâton du réfrigérateur', 'Take the shaped loaf out of the fridge'] : ['Sortir les pâtons du réfrigérateur', 'Take the shaped dough out of the fridge'],

@@ -25,7 +25,7 @@ async function openRecipe(page,fr){
 async function checkStrip(page,strip,fr){
  // Between the pre-mix feed and Start Dough.
  const item=page.locator('li[data-plan-strip]:visible');
- expect(await item.evaluate(li=>li.previousElementSibling?.textContent)).toMatch(fr?/Rafraîchi avant pétrissage/:/Pre-mix feed/);
+ expect(await item.evaluate(li=>li.previousElementSibling?.textContent)).toMatch(fr?/Rafraîchir avant le pétrissage/:/Last feed before mixing/);
  expect(await item.evaluate(li=>li.nextElementSibling?.textContent)).toMatch(fr?/Pétrir la pâte/:/Start Dough/);
  // Start Dough sits inside the ready window.
  const [from,to,mix,peak]=await Promise.all(['bandFrom','bandTo','mixMs','peakMs'].map(k=>strip.evaluate((el,k)=>Number(el.dataset[k]),k)));
@@ -65,7 +65,7 @@ test('EN 390 px: the starter strip sits before Start Dough, ready window around 
  const alt=await strip.getByRole('img').getAttribute('aria-label');
  const words=alt.match(/peak (around \d+:\d\d(am|pm))/)[1];
  await page.getByRole('button',{name:'Change times',exact:true}).tap();
- await page.getByRole('button',{name:/^Edit Pre-mix feed/}).first().tap();
+ await page.getByRole('button',{name:/^Edit Last feed before mixing/}).first().tap();
  await expect(page.getByText(new RegExp('Peak '+words)).first()).toBeVisible();
  expect(errors).toEqual([]);
 });

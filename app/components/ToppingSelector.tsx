@@ -1,4 +1,6 @@
 'use client';
+import { NY_TOPPING_AREA } from '../lib/toppingDatabase';
+import { defaultShoppingLocation, browserLanguage } from '../utils/units';
 import { BackLabel } from './BackLabel';
 import { pizzaShoppingWeightNote } from '../lib/ingredientWeights';
 import { useState, useMemo, useEffect, useRef } from 'react';
@@ -485,7 +487,7 @@ export function PizzaIngredientDetails({pizza,locale,styleKey}: {pizza: Pizza; l
         {ingredients.map(ingredient => {
           const note = (style && ingredient.prepNoteByStyle?.[style]) || ingredient.prepNote;
           const quantity = ingredient.qtyPerPizza;
-          const multiplier = style ? ingredient.qtyMultiplierByStyle?.[style] ?? 1 : 1;
+          const multiplier = style ? ingredient.qtyMultiplierByStyle?.[style] ?? (style === 'newyork' ? NY_TOPPING_AREA : 1) : 1;
           return <div key={ingredient.id} style={{padding:'8px 0',borderBottom:'1px solid var(--border)'}}>
             <div style={{display:'flex',justifyContent:'space-between',gap:12,fontSize:14}}><strong>{ingredient.name[l]}</strong><span style={{whiteSpace:'nowrap',flexShrink:0}}>{quantity ? formatQty(quantity.amount * multiplier,quantity.unit,locale) : ''}</span></div>
             {note && <p style={{fontSize:13,lineHeight:1.5,margin:'4px 0'}}>{note[l]}</p>}
@@ -872,14 +874,15 @@ export function buildShoppingList(
       const item = ingredientMap[ing.id];
       if (ing.qtyPerPizza) {
         const multiplier = styleKey
-          ? ((ing as import('../lib/toppingTypes').Ingredient).qtyMultiplierByStyle?.[styleKey as import('../lib/toppingTypes').StyleKey] ?? 1)
+          ? ((ing as import('../lib/toppingTypes').Ingredient).qtyMultiplierByStyle?.[styleKey as import('../lib/toppingTypes').StyleKey] ?? (styleKey === 'newyork' ? NY_TOPPING_AREA : 1))
           : 1;
         const prev = item.totalAmount ?? 0;
         item.totalAmount = prev + ing.qtyPerPizza.amount * qty * multiplier;
         // A counted piece with its own noun reads as one amount: "2 cloves", not "2 pcs" over "cloves".
         const counted = ing.qtyPerPizza.unit === 'pcs' && ing.qtyPerPizza.noteEN === 'cloves';
         item.unit = counted ? 'cloves' : ing.qtyPerPizza.unit;
-        item.qtyNote = counted ? undefined : shoppingSpoonNote(l === 'fr' ? ing.qtyPerPizza.noteFR : ing.qtyPerPizza.noteEN, l === 'fr');
+        item.qtyNote = counted ? undefined : spoonTotalNote(l === 'fr' ? ing.qtyPerPizza.noteFR : ing.qtyPerPizza.noteEN, ing.qtyPerPizza.amount, item.totalAmount, ing.qtyPerPizza.unit, l === 'fr')
+          ?? shoppingSpoonNote(l === 'fr' ? ing.qtyPerPizza.noteFR : ing.qtyPerPizza.noteEN, l === 'fr');
       }
       const pizzaName = pizza.name[l] ?? pizza.name.en;
       if (!item.pizzaCount[pizzaName]) item.pizzaCount[pizzaName] = 0;
@@ -1007,7 +1010,8 @@ function ShoppingList({ qtys, locale, numItems, styleKey, recipeIngredients, onG
   useEffect(() => {
     try {
       const saved = localStorage.getItem('bh_shopping_location');
-      if (saved) setShoppingLocation(saved);
+      // Before a choice, the browser's region (round 28, H6).
+      setShoppingLocation(saved || defaultShoppingLocation(browserLanguage()));
     } catch {}
     try {
       const rawTicks = localStorage.getItem(`${storagePrefix}_shop_ticks_v1`);
@@ -1362,6 +1366,24 @@ function ShoppingList({ qtys, locale, numItems, styleKey, recipeIngredients, onG
 // ─── Main component ───────────────────────────────────────────
 
 // On a shopping list a spoon measure is per pizza; the spreading advice belongs to the prep.
+/** Spoons for the whole amount bought, from its grams (round 28: "Tomatoes 240 g · about 5 tbsp" was one pizza's
+ *  spoons beside three pizzas' grams): the note's spoons per pizza give the grams in a spoon. Null when the note
+ *  has no spoon count or the amount is not in grams or millilitres. */
+export function spoonTotalNote(note: string | undefined, perPizza: number, total: number | undefined, unit: string, fr: boolean): string | null {
+  const m = note?.match(/^(?:about |environ )?(\d+)(?:[–-](\d+))?\s*(tbsp|c\.à\.s\.|slices|tranches)/);
+  if (!m || !total || !(perPizza > 0) || (unit !== 'g' && unit !== 'ml')) return null;
+  const low = Number(m[1]), high = Number(m[2] ?? m[1]);
+  // Slices (pepperoni) keep their range, scaled to the grams bought.
+  if (m[3] === 'slices' || m[3] === 'tranches') {
+    const a = Math.max(1, Math.round(low * total / perPizza)), b = Math.max(a, Math.round(high * total / perPizza));
+    return `${a === b ? a : `${a}–${b}`} ${fr ? 'tranches' : 'slices'}`;
+  }
+  const spoons = (low + high) / 2;
+  if (!(spoons > 0)) return null;
+  const count = Math.max(1, Math.round(total / (perPizza / spoons)));
+  return fr ? `environ ${count} c.à.s.` : `about ${count} tbsp`;
+}
+
 export function shoppingSpoonNote(note: string | undefined, fr: boolean): string | undefined {
   const spoon = note?.match(/^(\d+(?:[–-]\d+)?\s*(?:tbsp|c\.à\.s\.))/);
   return spoon ? `${spoon[1]} ${fr ? 'par pizza' : 'per pizza'}` : note;

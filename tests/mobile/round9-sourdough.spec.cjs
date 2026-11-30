@@ -26,7 +26,7 @@ const entryOf=(id,s)=>({...baseEntry,id,bakeType:s.bakeType,styleKey:s.styleKey,
 // Each guide's saved steps (the follower's guide shows the shared feed at 8:15).
 const snap=(lang,mix,feedDone=false)=>JSON.stringify({locale:lang,steps:[
  {step:1,at:Z('2026-11-19T19:00'),phase:'preparation',action:true,done:false,title:lang==='fr'?'Sortir le levain du réfrigérateur':'Take starter out of the fridge'},
- {step:3,at:Z('2026-11-20T08:15'),phase:'preparation',action:true,done:feedDone,title:lang==='fr'?'Rafraîchi final':'Pre-mix feed'},
+ {step:3,at:Z('2026-11-20T08:15'),phase:'preparation',action:true,done:feedDone,title:lang==='fr'?'Rafraîchir avant le pétrissage':'Last feed before mixing'},
  {step:4,at:mix,phase:'preparation',action:true,done:false,title:lang==='fr'?'Pétrir la pâte':'Start Dough'}]});
 const guideKey=id=>'bh_guide_done_v2:'+JSON.stringify({bake:id})+':plan';
 function storage(lang,{campRecords,campDone=false}={}){
@@ -85,7 +85,7 @@ for(const lang of ['en','fr']){
    const rec=[{kind:'pre_mix',plannedAt:Z('2026-11-20T08:15'),actualAt:Z('2026-11-20T08:15'),recordedAt:Z('2026-11-20T08:16'),ratio:1,stated:false}];
    await open(page,storage(lang,{campRecords:rec,campDone:true}),Z('2026-11-20T09:00'),lang);
    await expect(page.locator('[data-live-bake]')).toHaveCount(2);
-   await expect(page.locator('[data-live-bake]',{hasText:fr?'Rafraîchi final':'Pre-mix feed'})).toHaveCount(0);
+   await expect(page.locator('[data-live-bake]',{hasText:fr?'Rafraîchir avant le pétrissage':'Last feed before mixing'})).toHaveCount(0);
    await expect(page.locator(`[data-live-bake="${MINE}"]`)).toContainText(fr?'Pétrir la pâte':'Start Dough');
    await shot(page,`r9-home-after-tick-${lang}`);
   });

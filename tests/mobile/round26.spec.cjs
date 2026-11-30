@@ -160,7 +160,9 @@ for(const lang of ['en','fr']){
    await expect(page.getByText(fr?/elle lèvera au froid/:/it rises in the fridge/)).toHaveCount(0);
    const s=await stored(page);
    const rec=s.mixExecution??s.execution;
-   expect(rec.actualAt).toBeGreaterThan(mixAt+59*60000);
+   // Round 28 (H1): "Finished mixing just now" ends the mix at the tap (an hour after the planned mix): the mix is
+   // recorded as started the mix's length before it.
+   expect(rec.actualAt).toBeGreaterThan(mixAt);expect(rec.actualAt).toBeLessThan(mixAt+59*60000);
    // Adjust timing after the mix: in Preparation, the bake time only; the recorded mix stays, the rest moves.
    await page.getByRole('button',{name:fr?'Ajuster les horaires':'Adjust timing',exact:true}).filter({visible:true}).first().tap();
    const editor=page.locator('[data-remaining-timing]');

@@ -27,8 +27,10 @@ export interface PartyPacing {
 
 const HEAT: Record<string, number> = { high: 0, mid: 1, low: 2 };
 
-export function partyPacing(entries: Array<{ pizza: Pizza; qty: number }>, ovenType: string | null | undefined, dessertIds: ReadonlySet<string> = new Set()): PartyPacing | null {
-  const total = entries.reduce((sum, entry) => sum + Math.max(0, entry.qty), 0);
+export function partyPacing(entries: Array<{ pizza: Pizza; qty: number }>, ovenType: string | null | undefined, dessertIds: ReadonlySet<string> = new Set(), doughBalls?: number): PartyPacing | null {
+  const picked = entries.reduce((sum, entry) => sum + Math.max(0, entry.qty), 0);
+  // Only as many pizzas as there are dough balls are baked (round 28, H2).
+  const total = doughBalls != null && doughBalls > 0 ? Math.min(picked, doughBalls) : picked;
   if (total < PARTY_PACING_FROM) return null;
   const each = minutesPerPizza(ovenType);
   const wave = Math.max(1, Math.floor(WAVE_TARGET_MIN / each));
@@ -49,4 +51,14 @@ export function pacingLine(p: PartyPacing, fr: boolean): string {
 /** The whole service, in hours as a baker reads it: 5-minute steps under an hour, quarters above. */
 export function pacingHours(totalMin: number): number {
   return totalMin < 60 ? Math.round(totalMin / 5) * 5 / 60 : Math.round(totalMin / 15) / 4;
+}
+
+/** A long service baked one at a time (round 28, H2: 12 pizzas, one home oven, 3 h with no tip): serve in rounds at
+ *  the table, about 45 minutes each, and share each pizza as it comes out. Null when the service is short or the oven
+ *  already bakes in waves. */
+export function longServiceTip(p: PartyPacing, fr: boolean): string | null {
+  if (p.wave > 1 || p.totalMin < 90) return null;
+  const k = Math.max(2, Math.round(45 / p.waveMin));
+  return fr ? `Servez par vagues de ${k}, environ ${k * p.waveMin} min chacune : partagez chaque pizza dès sa sortie.`
+    : `Serve in waves of ${k}, about ${k * p.waveMin} min each: share each pizza as it comes out.`;
 }

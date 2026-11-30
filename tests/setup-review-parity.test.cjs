@@ -39,7 +39,7 @@ test('both review actions regenerate stale recipes and expose explicit edits; gu
 test('first recipe action uses the current locale when a restored starter event has an old label',()=>{
  require('./load-production.cjs');
  const {starterActionLabelFor}=require('../app/utils/starterBuild.ts');
- for(const [fr,expected] of [[true,'Rafraîchi avant pétrissage'],[false,'Pre-mix feed']]){
+ for(const [fr,expected] of [[true,'Rafraîchir avant le pétrissage'],[false,'Last feed before mixing']]){
   const firstStarterAction={kind:'pre_mix',label:'Pre-mix Feed',time:new Date(0)};
   const context={firstStarterAction,starterEvents:[firstStarterAction],shownStarterEvents:[firstStarterAction],guideStarterEvents:[firstStarterAction],fr,starterActionLabelFor};
   vm.runInNewContext(ts.transpileModule('const '+declaration('firstRecipeActionLabel')+';result=firstRecipeActionLabel;',{}).outputText,context);

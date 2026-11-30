@@ -31,7 +31,7 @@ export default function StylePicker({bakeType,selected,onSelect,disabledIds=[],d
  }
  if(!bread)return <div style={{display:'grid',gap:10}}>{Object.keys(styles).map(card)}</div>;
  return <div>
-  <nav className="bh-bread-jumps" aria-label={fr?'Aller à un groupe de pains':'Jump to a bread group'}>{BREAD_GROUPS.map((item,index)=><a key={item.id} href={`#bread-group-${item.id}`}>{(fr?['À trancher','À garnir','Pitas & wraps','Moelleux & partage']:['Loaves','Sandwich breads','Pitas & wraps','Soft & sharing'])[index]}</a>)}</nav>
+  <nav className="bh-bread-jumps" aria-label={fr?'Aller à un groupe de pains':'Jump to a bread group'}>{BREAD_GROUPS.map(item=><a key={item.id} href={`#bread-group-${item.id}`}>{/* The chips read as the headings they jump to (round 28). */fr?item.fr:item.en}</a>)}</nav>
   {BREAD_GROUPS.map(item=><section className="bh-bread-group" key={item.id} aria-labelledby={`bread-group-${item.id}`} style={{marginBottom:24}}><h3 className="bh-bread-group" id={`bread-group-${item.id}`} style={{fontSize:18,margin:'0 0 10px'}}>{fr?item.fr:item.en}</h3><div className="bh-bread-group-grid">{item.keys.map(card)}</div></section>)}
  </div>;
 }

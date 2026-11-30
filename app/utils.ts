@@ -996,6 +996,11 @@ function buildSchedulePhases(
   const minBulkRT  = isTropical ? 0.5 : 1.5;
   const minFinalRT = 1.0;
   const minTotalRT = minBulkRT + minFinalRT;
+  // Round 28 (H3): a focaccia out of the fridge proofs in its tray at least TRAY_PROOF_AFTER_COLD_H before the bake
+  // (Alexandra Stafford, overnight refrigerator focaccia: "Don't touch the dough again for 2 to 4 hours" after the
+  // fridge; King Arthur's big and bubbly focaccia likewise rises in the pan after its cold rest). Other styles: none.
+  // A tropical kitchen (≥ 28 °C) proofs faster: its plans keep the engine's warm-up and shortest proof.
+  const minOutAfterColdMs = isTropical ? 0 : (TRAY_PROOF_AFTER_COLD_H[styleKey] ?? 0) * 3600000;
 
   // CT maximization model
   let coldH: number;
@@ -1059,7 +1064,7 @@ function buildSchedulePhases(
   // warm bulk and the balls take the whole cold; 'bulkCold' keeps the cold before shaping.
   const shapeFirst = hotPlan === 'shapeFirst';
   const isTwoPhase = hasColdRetard && totalWindowH >= minTwoPhaseWindow
-    && proofMode !== 'styleRoom' && proofMode !== 'styleBulk' && hotPlan !== 'bulkCold' && hotPlan !== 'room';
+    && proofMode !== 'styleRoom' && proofMode !== 'styleBulk' && hotPlan !== 'bulkCold' && hotPlan !== 'bulkRetard' && hotPlan !== 'room';
 
   // Filter blocks overlapping the fermentation window [fermStart, bakeTime)
   const relevantBlocks = availabilityBlocks
@@ -1151,6 +1156,15 @@ function buildSchedulePhases(
     const maxExit = shortWarmup
       ? Math.min(+bakeTime - rtWarmupH * 3600000, +eatTime - (rtWarmupH + minFinalRT) * 3600000)
       : +bakeTime - (rtWarmupH + minFinalRT) * 3600000;
+    // The first free exit from minExit: within a focaccia's tray proof when one is free (round 28, H3), else, as
+    // before, any up to the shortest proof (work until 18:00 and dinner at 19:30 keep their 18:00 exit).
+    const freeExit = (minExit: number): Date | null => {
+      const tray = minOutAfterColdMs && !shortWarmup ? Math.min(maxExit, +eatTime - minOutAfterColdMs) : maxExit;
+      for (const bound of tray < maxExit ? [tray, maxExit] : [maxExit])
+        for (let at = Math.ceil(minExit / 900000) * 900000; at <= bound; at += 900000)
+          if (!isTimeBlocked(at, relevantBlocks, true)) return new Date(at);
+      return null;
+    };
     if (searchDivideFrom.getTime() <= latestDivide.getTime()) {
       // With constraints, scan the actual quarter-hour timestamps returned below.
       // Shape and the second cold exit are one choice: a clear shaping slot is
@@ -1163,9 +1177,7 @@ function buildSchedulePhases(
           if (+scan + (divideH + minCold2H) * 3600000 <= +naturalExit) availableDivide ??= new Date(scan);
           if (!relevantBlocks.length) { divideBallTime = scan; break; }
           const minExit = Math.max(+naturalExit, +scan + (divideH + minCold2H) * 3600000);
-          for (let at = Math.ceil(minExit / 900000) * 900000; at <= maxExit; at += 900000) {
-            if (!isTimeBlocked(at, relevantBlocks, true)) { constrainedExit = new Date(at); break; }
-          }
+          constrainedExit = freeExit(minExit);
           if (constrainedExit) { divideBallTime = scan; break; }
         }
         if (shapeFirst) break;   // shaping stays at the end of the bulk; a busy slot fails the plan upstream
@@ -1183,9 +1195,7 @@ function buildSchedulePhases(
         +scan >= +coldRetard1Start + shortestCold1H * 3600000; scan = new Date(+scan - 900000)) {
         if (divideIsBlocked(scan)) continue;
         const minExit = Math.max(+naturalExit, +scan + (divideH + minCold2H) * 3600000);
-        for (let at = Math.ceil(minExit / 900000) * 900000; at <= maxExit; at += 900000) {
-          if (!isTimeBlocked(at, relevantBlocks, true)) { constrainedExit = new Date(at); break; }
-        }
+        constrainedExit = freeExit(minExit);
         availableDivide = new Date(scan);
         divideBallTime = new Date(scan);
         break;
@@ -1373,7 +1383,19 @@ function buildSchedulePhases(
   // Do not truncate passive bulk when an availability block starts. Fold
   // points and the fridge transfer are checked by canonical availability.
   const bulkConflict: ScheduleResult['bulkConflict'] = null;
-  const actualBulkH = INITIAL_BULK_H;
+  // Round 28 (B2): a levain bulk finished in the fridge at bedtime ('bulkRetard', Simple's ladder, tried last): the
+  // room-temperature bulk ends where the first busy time starts (the night, a quick step on its edge, rule E1) when at
+  // least BULK_RETARD_MIN_SHARE of it has run, and the bulk goes on slowly in the fridge until shaping (a bulk retard:
+  // The Perfect Loaf, "Bulk fermentation retard": end the warm bulk early and refrigerate overnight; Hamelman,
+  // Bread, retarding during bulk). Persona 11: mix 7:30pm at 20 °C, into the fridge 11:00pm (was 1:45am).
+  const retardBulkH = hotPlan === 'bulkRetard' && isSourdough ? (() => {
+    const earliest = +fermStart + INITIAL_BULK_H * BULK_RETARD_MIN_SHARE * 3600000, natural = +fermStart + INITIAL_BULK_H * 3600000;
+    // Bedtime: a night busy time (the Nights preset, a baker's own night, or any busy time starting 21:00–24:00).
+    const bed = relevantBlocks.filter(b => / night$/.test(b.label ?? '') || b.from.getHours() >= 21).map(b => +b.from)
+      .filter(from => from >= earliest && from < natural).sort((a, b) => a - b)[0];
+    return bed === undefined ? null : (bed - +fermStart) / 3600000;
+  })() : null;
+  const actualBulkH = retardBulkH ?? INITIAL_BULK_H;
 
   const coldRetardStart = new Date(fermStart.getTime() + actualBulkH * 3600000);
 
@@ -1388,7 +1410,11 @@ function buildSchedulePhases(
   let wasAutoAdjusted = false;
   if (relevantBlocks.length > 0) {
     const lastBlockEnd = new Date(Math.max(...relevantBlocks.map(b => b.to.getTime())));
-    const maxColdEnd = new Date(bakeTime.getTime() - restH * 3600000);
+    // A focaccia keeps its tray proof when the dough can come out then (round 28, H3); in busy time, the old exit.
+    const plainMaxColdEnd = bakeTime.getTime() - restH * 3600000;
+    const trayEnd = minOutAfterColdMs ? Math.min(plainMaxColdEnd, eatTime.getTime() - minOutAfterColdMs) : plainMaxColdEnd;
+    const maxColdEnd = new Date(trayEnd < plainMaxColdEnd && Math.min(lastBlockEnd.getTime(), plainMaxColdEnd) > trayEnd
+      && isTimeBlocked(trayEnd, relevantBlocks, true) ? plainMaxColdEnd : trayEnd);
     if (lastBlockEnd.getTime() > coldRetardEnd.getTime()) {
       coldRetardEnd = new Date(Math.min(lastBlockEnd.getTime(), maxColdEnd.getTime()));
       wasAutoAdjusted = true;
@@ -1528,7 +1554,7 @@ function nightActionIds(schedule: ScheduleResult, blocks: AvailabilityBlock[]): 
 /** How a hot kitchen's plan uses the fridge (buildSchedule's hot ladder, 21 Nov 2026 round 8):
  * 'engine' the engine's own structure; 'room' no fridge; 'shapeFirst' shape at the end of the warm
  * bulk, the balls in the fridge until the warm-up; 'bulkCold' the bulk in the fridge, shaped after it. */
-type HotPlan = 'engine' | 'room' | 'shapeFirst' | 'bulkCold';
+type HotPlan = 'engine' | 'room' | 'shapeFirst' | 'bulkCold' | 'bulkRetard';
 
 /** Lowest instant-yeast dose (% of flour) a hot kitchen's room-temperature plan may call for: the
  * low end of Naples' room-temperature doses (0.10–0.20 %, Gemignani, Pizza Today), and weighable on a
@@ -1555,7 +1581,7 @@ function hotKitchenLadder(styleKey: string, kitchenTemp: number, isSourdough: bo
   const ferm = STYLE_FERM_DEFAULTS[styleKey];
   const hot = kitchenTemp >= 28;
   if (scope === 'off' || !ferm || !(ferm.coldH > 0)) return [];
-  if (isSourdough) return scope === 'all' ? ['shapeFirst', 'bulkCold'] : [];
+  if (isSourdough) return scope === 'all' ? ['shapeFirst', 'bulkCold', 'bulkRetard'] : [];
   if (!hot && scope !== 'all') return [];
   return ferm.coldHRequired ? ['bulkCold'] : hot ? ['room', 'shapeFirst', 'bulkCold'] : ['shapeFirst', 'bulkCold'];
 }
@@ -1591,7 +1617,10 @@ function simplerHotPlan(plan: ScheduleResult, build: (hot: HotPlan) => ScheduleR
   let chosen: ScheduleResult | null = null;
   for (const hot of ladder.filter(step => step !== 'room')) {
     const one = build(hot);
-    if (!(fridgeSpellCount(one) === 1 && keeps(one) && (hot !== 'bulkCold' || one.totalRTHours <= plan.totalRTHours + 0.25))) continue;
+    if (!(fridgeSpellCount(one) === 1 && keeps(one) && ((hot !== 'bulkCold' && hot !== 'bulkRetard') || one.totalRTHours <= plan.totalRTHours + 0.25))) continue;
+    // Round 28 (B2): the bedtime bulk retard only where the plan it replaces has a hands-on step in the night or a clash,
+    // and only with fewer of them (a valid plan keeps its shape).
+    if (hot === 'bulkRetard' && !(nightActionIds(one, blocks).size + (one.availabilityConflicts?.length ?? 0) < night.size + (plan.availabilityConflicts?.length ?? 0))) continue;
     if (!chosen) chosen = one;
     else if (!mainEdgesActive() && (one.availabilityConflicts?.length ?? 0) < (chosen.availabilityConflicts?.length ?? 0)
       && nightActionIds(one, blocks).size <= nightActionIds(chosen, blocks).size) chosen = one;
@@ -1605,6 +1634,10 @@ function simplerHotPlan(plan: ScheduleResult, build: (hot: HotPlan) => ScheduleR
  * what the generic bound's plan already promised (20 Nov 2026 round 7, owner): a room-temperature plan stays
  * at room temperature (the time goes to the bulk), no hands-on step newly falls between 22:00 and 07:00,
  * no new clash, no newly invalid preparation; else the cold stays before shaping, else the generic plan. */
+/** A levain bulk finished in the fridge runs at least this share of its room-temperature time first (round 28, B2). */
+export const BULK_RETARD_MIN_SHARE = 0.5;
+/** Least time a shaped dough spends out of the fridge before the bake, by style (round 28, H3; see buildSchedule). */
+export const TRAY_PROOF_AFTER_COLD_H: Record<string, number> = { focaccia: 2 };
 export function buildSchedule(
   startTime: Date, eatTime: Date, availabilityBlocks: AvailabilityBlock[],
   kitchenTemp: number, preheatMin: number, mixerType: MixerType = 'hand',

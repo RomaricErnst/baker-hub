@@ -1,6 +1,6 @@
 'use client';
 import { useState, useEffect } from 'react';
-import { PIZZAS, DESSERT_PIZZAS, getCustomPizzaList } from '../../lib/toppingDatabase';
+import { PIZZAS, DESSERT_PIZZAS, getCustomPizzaList, NY_TOPPING_AREA } from '../../lib/toppingDatabase';
 import type { Ingredient, IngredientUnit } from '../../lib/toppingTypes';
 import BottomActions from '../BottomActions';
 import { BackLabel } from '../BackLabel';
@@ -118,11 +118,17 @@ export default function PrepTab({ locale, selectedPizzas, onGoToBake, onGoToShop
   const taskMap: Record<string, PrepTask> = {};
   const allPizzas = [...PIZZAS, ...DESSERT_PIZZAS, ...getCustomPizzaList()];
 
+  // Tomatoes once (round 28): with San Marzano and a cooked marinara both picked, the sauce is one task, made the
+  // San Marzano's way for the style (the tester's Fillings listed tomatoes twice with two simmer times).
+  const pickedIngredients = Object.entries(selectedPizzas).filter(([, q]) => q > 0).flatMap(([id]) => allPizzas.find(p => p.id === id)?.ingredients ?? []);
+  const sanMarzano = pickedIngredients.find(i => i.id === 'san_marzano');
+  const oneTomato = !!sanMarzano && pickedIngredients.some(i => i.id === 'marinara_sauce');
   Object.entries(selectedPizzas).forEach(([pizzaId, qty]) => {
     if (!qty) return;
     const pizza = allPizzas.find(p => p.id === pizzaId);
     if (!pizza) return;
-    pizza.ingredients.forEach((ing: Ingredient) => {
+    pizza.ingredients.forEach((picked: Ingredient) => {
+      const ing: Ingredient = oneTomato && picked.id === 'marinara_sauce' ? { ...sanMarzano!, qtyPerPizza: picked.qtyPerPizza ?? sanMarzano!.qtyPerPizza } : picked;
       const styleNote = styleKey ? (ing as any).prepNoteByStyle?.[styleKey] : undefined;
       // Every topping the shopping list has (round 20, item 8: salami, garlic, chilli and oregano were missing because
       // they carry no preparation note): one without a note is simply kept ready to top.
@@ -148,7 +154,7 @@ export default function PrepTab({ locale, selectedPizzas, onGoToBake, onGoToShop
         };
       }
       if (ing.qtyPerPizza) {
-        const multiplier = styleKey ? ((ing as any).qtyMultiplierByStyle?.[styleKey] ?? 1) : 1;
+        const multiplier = styleKey ? ((ing as any).qtyMultiplierByStyle?.[styleKey] ?? (styleKey === 'newyork' ? NY_TOPPING_AREA : 1)) : 1;
         taskMap[taskKey].totalAmount = (taskMap[taskKey].totalAmount ?? 0) + ing.qtyPerPizza.amount * qty * multiplier;
         taskMap[taskKey].unit = ing.qtyPerPizza.unit;
       }

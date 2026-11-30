@@ -20,8 +20,8 @@ const {guideStepSignatures, remapCompletedSteps} = require('../app/utils/guidePr
 test('ticks follow their step when a late feed inserts a step, and drop with a removed one (17 Nov 2026 retention round 2)', () => {
   const step = (phase, title) => ({phase, title});
   // Index = step number (1-based; 0 unused).
-  const before = guideStepSignatures([null, step('preparation','Refresh feed'), step('preparation','Start Dough'), step('preparation','Refrigerate the dough'), step('cooking','Preheat the oven')]);
-  const after = guideStepSignatures([null, step('preparation','Refresh feed'), step('preparation','Refresh feed'), step('preparation','Start Dough'), step('preparation','Refrigerate the dough'), step('cooking','Preheat the oven')]);
+  const before = guideStepSignatures([null, step('preparation','Feed the starter'), step('preparation','Start Dough'), step('preparation','Refrigerate the dough'), step('cooking','Preheat the oven')]);
+  const after = guideStepSignatures([null, step('preparation','Feed the starter'), step('preparation','Feed the starter'), step('preparation','Start Dough'), step('preparation','Refrigerate the dough'), step('cooking','Preheat the oven')]);
   assert.deepEqual(remapCompletedSteps([1, 3], before, after), [1, 4], 'the refrigerate tick stays on Refrigerate');
   assert.deepEqual(remapCompletedSteps([1, 4], after, before), [1, 3]);
   // The second feed was ticked and no longer exists: its tick goes, the others stay.

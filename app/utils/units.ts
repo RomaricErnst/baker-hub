@@ -105,6 +105,21 @@ export const SALT_OZ_FROM_G = 28.3495;
 export function displaySaltWeight(g: number, units: UnitSystem, locale='en'): string {
   return displayWeight(g, units === 'imperial' && g < SALT_OZ_FROM_G ? 'metric' : units, locale);
 }
+/** The ingredient names a baker starts with before choosing (round 28, H6: en-US read "International" names): the
+ *  browser's region where the app has names for it, else International. */
+export function defaultShoppingLocation(language?: string): string {
+  const tag = (language ?? '').toLowerCase();
+  if (/^en-us\b/.test(tag)) return 'us';
+  if (/^en-gb\b/.test(tag)) return 'uk';
+  if (/^en-au\b/.test(tag)) return 'australia';
+  if (/^(en|zh|ms)-sg\b/.test(tag)) return 'singapore';
+  if (/^fr-fr\b/.test(tag)) return 'france';
+  return 'international';
+}
+/** The browser's language, read safely. */
+export function browserLanguage(): string | undefined {
+  try { return typeof navigator !== 'undefined' ? navigator.languages?.[0] ?? navigator.language : undefined; } catch { return undefined; }
+}
 /** The units a baker starts with before choosing (round 27, H5): imperial for en-US, metric elsewhere. */
 export function defaultUnits(language?: string): UnitSystem {
   return /^en-US\b/i.test(language ?? '') ? 'imperial' : 'metric';

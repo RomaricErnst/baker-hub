@@ -95,12 +95,12 @@ export const PIZZA_STYLES = {
 // ── BREAD STYLES ──────────────────────────
 export const BREAD_STYLES = {
   pain_campagne: {
-    name: 'Pain de campagne',
+    name: 'Country bread',
     nameFr: 'Pain de campagne',
     emoji: '🍞',
     image: '/images/approved/bread/campagne-rustic.webp',
-    desc: 'Rustic country bread. Wheat and rye blend, thick crust.',
-    descFr: 'Pain de campagne rustique. Blé et seigle, croûte épaisse.',
+    desc: 'Rustic, with a little rye. Wheat and rye blend, thick crust.',
+    descFr: 'Rustique, un peu de seigle. Blé et seigle, croûte épaisse.',
     hydration: 72,
     salt: 2.0,
     yeast: 0.15,
@@ -149,12 +149,12 @@ export const BREAD_STYLES = {
     flourNote: 'T55 or plain bread flour.',
   },
   pain_complet: {
-    name: 'Pain complet',
+    name: 'Wholemeal bread',
     nameFr: 'Pain complet',
     emoji: '🌾',
     image: '/images/approved/bread/complet-rustic.webp',
-    desc: 'Wholemeal loaf. Nutty, dense, nutritious.',
-    descFr: 'Pain complet. Goût de noisette, dense, nutritif.',
+    desc: 'All wholemeal flour. Nutty, dense, nutritious.',
+    descFr: 'Tout en farine complète. Goût de noisette, dense, nutritif.',
     hydration: 70,
     salt: 2.0,
     yeast: 0.4,
@@ -167,7 +167,7 @@ export const BREAD_STYLES = {
     flourNote: 'T110 or T150 wholemeal flour.',
   },
   pain_seigle: {
-    name: 'Pain de seigle',
+    name: 'Rye bread',
     nameFr: 'Pain de seigle',
     emoji: '🌑',
     image: '/images/approved/bread/seigle-rustic.webp',
@@ -185,7 +185,7 @@ export const BREAD_STYLES = {
     flourNote: 'Blend: 70% T130/T170 rye + 30% T65 bread flour, raised with levain.',
   },
   pain_au_seigle: {
-    name: 'Pain au seigle',
+    name: 'Light rye bread',
     nameFr: 'Pain au seigle',
     emoji: '🍞',
     // Closest approved photo: a floured, crackled rye-wheat bâtard.
@@ -245,7 +245,7 @@ export const BREAD_STYLES = {
     emoji: '🍞',
     image: '/images/approved/bread/mie-rustic.webp',
     desc: 'Soft sandwich loaf with milk and butter. Fine crumb, thin crust.',
-    descFr: 'Pain de mie au lait et au beurre. Mie fine, croûte fine.',
+    descFr: 'Moelleux, au lait et au beurre. Mie fine, croûte fine.',
     hydration: 63,
     salt: 1.8,
     yeast: 0.6,

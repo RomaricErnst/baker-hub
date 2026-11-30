@@ -40,13 +40,15 @@ export function eachPizzaShort(args: Parameters<typeof eachPizzaNote>[0]): strin
 }
 
 /** Keep incomplete keystrokes local; normalize only when the baker commits. */
-function DraftNumberInput({ value, onCommit, ...props }: Omit<InputHTMLAttributes<HTMLInputElement>, 'value' | 'onChange' | 'onBlur' | 'onKeyDown'> & { value: number; onCommit: (value: number) => void }) {
+/** `onDraft` (round 28, H2): told while a typed value differs from the committed one, so the page's forward button
+ *  can read "Update recipe" before the field is left. */
+function DraftNumberInput({ value, onCommit, onDraft, ...props }: Omit<InputHTMLAttributes<HTMLInputElement>, 'value' | 'onChange' | 'onBlur' | 'onKeyDown'> & { value: number; onCommit: (value: number) => void; onDraft?: (dirty: boolean) => void }) {
   const [draft, setDraft] = useState<string | null>(null);
   return <input {...props} value={draft ?? String(value)}
-    onChange={event => setDraft(event.target.value)}
+    onChange={event => { setDraft(event.target.value); onDraft?.(event.target.value.trim() !== '' && Number(event.target.value) !== value); }}
     onBlur={() => {
       if (draft !== null && draft.trim() !== '' && Number.isFinite(Number(draft))) onCommit(Number(draft));
-      setDraft(null);
+      setDraft(null); onDraft?.(false);
     }}
     onKeyDown={event => {
       if (event.key === 'Enter') { event.preventDefault(); event.currentTarget.blur(); }
@@ -93,6 +95,8 @@ export interface PrototypeQuantityPickerProps {
   onFlourTargetChange?: (grams: number | undefined) => void;
   calculateWeight?: (diameter: number, crust: QuantityCrust) => number;
   onCountChange: (value: number) => void;
+  /** A typed count or weight not yet committed (round 28, H2). */
+  onDraftChange?: (dirty: boolean) => void;
   onItemWeightChange: (value: number) => void;
   onDiameterChange?: (value: number) => void;
   onCrustChange?: (value: QuantityCrust) => void;
@@ -145,6 +149,7 @@ export default function PrototypeQuantityPicker({
   itemLabel, countLabel, weightLabel, totalFlourTarget, onFlourTargetChange,
   calculateWeight,
   onCountChange,
+  onDraftChange,
   onItemWeightChange,
   onDiameterChange,
   onCrustChange,
@@ -226,7 +231,7 @@ export default function PrototypeQuantityPicker({
 
   const gramsField = <div style={{ marginTop: 8 }}>
           <label htmlFor="quantity-count-weight" style={{ ...labelStyle, fontSize: 15 }}>{weightLabel ?? (bakeType === 'bread' ? (fr ? 'Poids de pâte par pièce' : 'Dough per piece') : (fr ? 'Pâte par pizza' : 'Dough per pizza'))} ({weightUnit})</label>
-          <DraftNumberInput id="quantity-count-weight" type="number" inputMode="decimal"
+          <DraftNumberInput onDraft={onDraftChange} id="quantity-count-weight" type="number" inputMode="decimal"
             min={shownWeight(weightBounds.min)} max={shownWeight(weightBounds.max)}
             step={units === 'imperial' ? 0.1 : weightBounds.step} value={shownWeight(itemWeight)}
             onCommit={value => { if (roundPizza) { setManualEditing(true); onWeightModeChange?.(true); } onItemWeightChange(clamp(storedWeight(value), weightBounds.min, weightBounds.max, weightBounds.step)); }}
@@ -244,7 +249,7 @@ export default function PrototypeQuantityPicker({
         <label htmlFor="quantity-count" style={labelStyle}>
           {countLabel ?? (bakeType === 'bread' ? (fr ? 'Nombre de pains' : 'Number of loaves') : (fr ? 'Nombre de pizzas' : 'Number of pizzas'))}
         </label>
-        <DraftNumberInput
+        <DraftNumberInput onDraft={onDraftChange}
           id="quantity-count"
           type="number"
           inputMode="numeric"
@@ -317,7 +322,7 @@ export default function PrototypeQuantityPicker({
             </button>
           : <div data-flour-basis-field style={{ marginTop: 8, padding: '14px', border: '1px solid var(--border)', borderRadius: 14, background: 'var(--warm)' }}>
               <label htmlFor="quantity-total-flour" style={labelStyle}>{fr ? 'Farine totale' : 'Total flour'} ({weightUnit})</label>
-              <DraftNumberInput id="quantity-total-flour" type="number" inputMode="decimal" min={shownWeight(50)} max={shownWeight(25000)} step={units === 'imperial' ? 0.1 : 1} value={shownWeight(totalFlourTarget)} onCommit={value => onFlourTargetChange(clamp(storedWeight(value), 50, 25000, 1))} style={{ ...inputStyle, maxWidth: 160, boxSizing: 'border-box' }} />
+              <DraftNumberInput onDraft={onDraftChange} id="quantity-total-flour" type="number" inputMode="decimal" min={shownWeight(50)} max={shownWeight(25000)} step={units === 'imperial' ? 0.1 : 1} value={shownWeight(totalFlourTarget)} onCommit={value => onFlourTargetChange(clamp(storedWeight(value), 50, 25000, 1))} style={{ ...inputStyle, maxWidth: 160, boxSizing: 'border-box' }} />
               <p style={{ fontSize: 14, lineHeight: 1.5, margin: '8px 0 0', color: 'var(--ash)' }}>{fr ? `Farine du levain ou du préferment comprise. La pâte est répartie en ${count} pièces.` : `Including any starter or preferment flour. The dough is divided into ${count} pieces.`}</p>
               <button type="button" data-flour-basis="off" onClick={() => onFlourTargetChange(undefined)} style={{ display: 'block', minHeight: 44, padding: 0, border: 0, background: 'transparent', color: 'var(--terra)', textDecoration: 'underline', font: 'inherit', fontSize: 14, cursor: 'pointer' }}>
                 {fr ? 'Revenir au poids par pièce' : 'Set by piece weight instead'}
@@ -335,7 +340,7 @@ export default function PrototypeQuantityPicker({
           <label htmlFor="quantity-diameter" style={labelStyle}>
             {fr ? 'Diamètre' : 'Pizza diameter'} <span style={{ fontWeight: 400, color: 'var(--smoke)' }}>({units === 'imperial' ? 'in' : 'cm'})</span>
           </label>
-          <DraftNumberInput
+          <DraftNumberInput onDraft={onDraftChange}
             id="quantity-diameter"
             type="number"
             inputMode="decimal"
@@ -373,7 +378,7 @@ export default function PrototypeQuantityPicker({
 
           <div style={{ borderTop: '1px solid var(--border)', paddingTop: 14 }}>
             <label htmlFor="quantity-custom-weight" style={labelStyle}>{fr ? 'Pâte par pizza' : 'Dough per pizza'} ({weightUnit})</label>
-            <DraftNumberInput id="quantity-custom-weight" type="number" inputMode="decimal"
+            <DraftNumberInput onDraft={onDraftChange} id="quantity-custom-weight" type="number" inputMode="decimal"
               min={shownWeight(weightBounds.min)} max={shownWeight(weightBounds.max)}
               step={units === 'imperial' ? 0.1 : weightBounds.step} value={shownWeight(itemWeight)}
               onCommit={value => { setManualEditing(true); onWeightModeChange?.(true); onItemWeightChange(clamp(storedWeight(value), weightBounds.min, weightBounds.max, weightBounds.step)); }}
@@ -385,7 +390,7 @@ export default function PrototypeQuantityPicker({
         </section>
       ) : totalFlourTarget!==undefined&&onFlourTargetChange ? <section style={cardStyle}>
         <label htmlFor="quantity-total-flour" style={labelStyle}>{fr?'Farine totale':'Total flour'} ({weightUnit})</label>
-        <DraftNumberInput id="quantity-total-flour" type="number" inputMode="decimal" min={shownWeight(50)} max={shownWeight(25000)} step={units==='imperial'?0.1:1} value={shownWeight(totalFlourTarget)} onCommit={value=>onFlourTargetChange(clamp(storedWeight(value),50,25000,1))} style={inputStyle}/>
+        <DraftNumberInput onDraft={onDraftChange} id="quantity-total-flour" type="number" inputMode="decimal" min={shownWeight(50)} max={shownWeight(25000)} step={units==='imperial'?0.1:1} value={shownWeight(totalFlourTarget)} onCommit={value=>onFlourTargetChange(clamp(storedWeight(value),50,25000,1))} style={inputStyle}/>
         <p style={{fontSize:14,lineHeight:1.5}}>{fr?'Inclut la farine du levain ou du préferment. Cette quantité reste fixe quand les réglages changent ; aucune farine supplémentaire n’est ajoutée pour les pertes.':'Includes flour in the starter or preferment. This amount stays fixed when settings change; no extra flour is added for losses.'}</p>
         <p style={{fontSize:14}}>{fr?`Le poids de pâte sera calculé avec vos réglages, puis réparti en ${count} pièces.`:`Dough weight will be calculated from your settings, then divided into ${count} pieces.`}</p>
       </section> : (
@@ -396,7 +401,7 @@ export default function PrototypeQuantityPicker({
           <label htmlFor="quantity-item-weight" style={labelStyle}>
             {weightLabel ?? (bakeType === 'bread' ? (fr ? 'Poids de pâte par pain' : 'Dough per loaf') : (fr ? 'Poids par pizza en plaque' : 'Dough per tray pizza'))} ({weightUnit})
           </label>
-          <DraftNumberInput
+          <DraftNumberInput onDraft={onDraftChange}
             id="quantity-item-weight"
             type="number"
             min={shownWeight(weightBounds.min)}

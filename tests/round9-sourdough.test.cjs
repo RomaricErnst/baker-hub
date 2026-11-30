@@ -114,16 +114,16 @@ test('N: a feed ticked in one bake moves the other bake\'s home row on, before t
   const ticked={...bake1,session:{...bake1.session,starterFeedRecords:[rec]}};
   const evening=at(2026,11,26,19);
   // Bake 1 moved to its Start Dough; bake 2's guide snapshot still names the pre-mix feed.
-  const rows=[row(bake2,at(2026,11,26,18,30),'Pre-mix feed'),row(ticked,at(2026,11,27,7),'Start Dough')];
+  const rows=[row(bake2,at(2026,11,26,18,30),'Last feed before mixing'),row(ticked,at(2026,11,27,7),'Start Dough')];
   const out=mergeSharedJarRows(rows,evening);
   const second=out.find(r=>r.entry.id==='b-2');
-  assert.notEqual(second.label,'Pre-mix feed');
+  assert.notEqual(second.label,'Last feed before mixing');
   assert.equal(second.at,bake2.session.startTime,'its next step: the mix');
   // Nothing recorded: the rows stay as they were.
-  assert.equal(mergeSharedJarRows([row(bake2,at(2026,11,26,18,30),'Pre-mix feed'),row(bake1,at(2026,11,27,7),'Start Dough')],evening).find(r=>r.entry.id==='b-2').label,'Pre-mix feed');
+  assert.equal(mergeSharedJarRows([row(bake2,at(2026,11,26,18,30),'Last feed before mixing'),row(bake1,at(2026,11,27,7),'Start Dough')],evening).find(r=>r.entry.id==='b-2').label,'Last feed before mixing');
   // The other way round too: the follower's tick moves the leader's row.
   const ticked2={...bake2,session:{...bake2.session,starterFeedRecords:[rec]}};
-  assert.equal(mergeSharedJarRows([row(bake1,at(2026,11,26,18,30),'Pre-mix feed'),row(ticked2,at(2026,11,27,7),'Start Dough')],evening).find(r=>r.entry.id==='a-1').label,null);
+  assert.equal(mergeSharedJarRows([row(bake1,at(2026,11,26,18,30),'Last feed before mixing'),row(ticked2,at(2026,11,27,7),'Start Dough')],evening).find(r=>r.entry.id==='a-1').label,null);
 });
 
 test('S4: the levain % reads the % it was sized from, the same for every flour',()=>{

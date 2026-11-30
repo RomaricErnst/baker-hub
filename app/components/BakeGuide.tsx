@@ -1,4 +1,5 @@
 'use client';
+import { trayShapeTitle } from '../utils/breadNames';
 import { BackLabel } from './BackLabel';
 import { NEXT_CTA, oneLineCta } from '../lib/navButtons';
 import { splitStepWhy, splitLineWhy } from '../utils/stepWhy';
@@ -344,7 +345,9 @@ function DoneTimeEditor({at,fr,stated,onChange}:{at:number;fr:boolean;stated:boo
 /** A timed action tapped more than 15 minutes after its planned time: two plain buttons, no primary between them, and
  *  "Different time?" beside them (round 26, owner B1.2: a late tap can mean "I forgot to tick" or "I mixed late"; only
  *  the baker knows). "Done at 5:30pm (as planned)" keeps the plan; "Done just now · 6:10pm" records the tap's clock. */
-export function LateDoneChoice({fr,plannedAt,tappedAt,onPlanned,onAt}:{fr:boolean;plannedAt:number;tappedAt:number;onPlanned:()=>void;onAt:(at:number)=>void}){
+/** `finishLeadMs` (the mix): "Done just now" means the mixing is finished at the tap (round 28, H1): the mix is recorded
+ *  as started that long before, so the rise starts at the tap ("Finished mixing just now · 6:30pm"). */
+export function LateDoneChoice({fr,plannedAt,tappedAt,onPlanned,onAt,finishLeadMs}:{fr:boolean;plannedAt:number;tappedAt:number;onPlanned:()=>void;onAt:(at:number)=>void;finishLeadMs?:number}){
   const locale=fr?'fr':'en';
   const [value,setValue]=useState<string|null>(null);
   const local=(ms:number)=>{const d=new Date(ms);d.setMinutes(d.getMinutes()-d.getTimezoneOffset());return d.toISOString().slice(0,16);};
@@ -353,7 +356,9 @@ export function LateDoneChoice({fr,plannedAt,tappedAt,onPlanned,onAt}:{fr:boolea
   const parsed=value?+new Date(value):NaN,valid=!!value&&Number.isFinite(parsed);
   return <div data-late-done style={{display:'flex',flexWrap:'wrap',gap:8,alignItems:'center',margin:'-4px 0 12px'}}>
     <button type="button" data-late-planned style={plain} onClick={onPlanned}>{fr?`Fait à ${formatPlanClock(new Date(plannedAt),locale)} (comme prévu)`:`Done at ${formatPlanClock(new Date(plannedAt),locale)} (as planned)`}</button>
-    <button type="button" data-late-now style={plain} onClick={()=>onAt(Date.now())}>{fr?`Fait à l’instant · ${formatPlanClock(new Date(tappedAt),locale)}`:`Done just now · ${formatPlanClock(new Date(tappedAt),locale)}`}</button>
+    <button type="button" data-late-now style={plain} onClick={()=>onAt(Date.now()-(finishLeadMs??0))}>{finishLeadMs!==undefined
+      ?(fr?`Pétrissage terminé à l’instant · ${formatPlanClock(new Date(tappedAt),locale)}`:`Finished mixing just now · ${formatPlanClock(new Date(tappedAt),locale)}`)
+      :(fr?`Fait à l’instant · ${formatPlanClock(new Date(tappedAt),locale)}`:`Done just now · ${formatPlanClock(new Date(tappedAt),locale)}`)}</button>
     {value===null
       ?<button type="button" style={link} onClick={()=>setValue(local(Math.floor(Date.now()/300000)*300000))}>{fr?'À une autre heure ?':'Different time?'}</button>
       :<><input type="datetime-local" aria-label={fr?'Heure réelle':'Actual time'} value={value} onChange={e=>setValue(e.target.value)} style={{minHeight:44}}/>
@@ -367,7 +372,7 @@ const OPEN_STEP_STALE_MS = 6 * 3600000;
 
 // ── Step card ────────────────────────────────────────
 function StepCard({
-  number, displayNumber = number, icon, title, time, duration, open, done, overview = false, onToggle, onDone, children, divRef, final = false, completeLabel, batchCompletion = false, preview = false, onReturnCurrent, onPrevious, onNext, hidden = false, stepPhase = 'preparation', after, previousLabel, nextLabel, passive = false, overviewNote, mark, anchor = false, action, held = false, doneAt, doneStated = false, onDoneTimeChange, until, onDoneAt,
+  number, displayNumber = number, icon, title, time, duration, open, done, overview = false, onToggle, onDone, children, divRef, final = false, completeLabel, batchCompletion = false, preview = false, onReturnCurrent, onPrevious, onNext, hidden = false, stepPhase = 'preparation', after, previousLabel, nextLabel, passive = false, overviewNote, mark, anchor = false, action, held = false, finishLeadH, doneAt, doneStated = false, onDoneTimeChange, until, onDoneAt,
 }: {
   number: number; displayNumber?: number; icon: React.ReactNode; title: string; overview?: boolean; totalSteps?: number;
   externalProgress?: boolean; hidden?: boolean; stepPhase?: 'preparation' | 'cooking'; previousLabel?: string; nextLabel?: string;
@@ -388,6 +393,8 @@ function StepCard({
   /** A timed action (mix, preferment, starter feed) recorded at a time the baker gives. A tap more than 15 minutes
    *  after the planned time asks which it was (round 26, owner B1): "Done at 5:30pm (as planned)" or "Done just now". */
   onDoneAt?: (at: number) => void;
+  /** The mix's own length (hours): a late "Done just now" ends the mix at the tap (round 28, H1). */
+  finishLeadH?: number;
   /** When the step ends, shown as a range ("Sat 7:30–9:00pm"). */
   until?: Date | null;
   /** Shown under the step's own actions (the end-of-bake block follows "Step done"). */
@@ -425,7 +432,7 @@ function StepCard({
         {/* The icon itself becomes the tick once done: no column reserved for it (16 Nov 2026). */}
         <span aria-hidden="true" style={{ color: done ? D.sage : D.terra, width: 22, height: 22, display: overview ? 'inline-flex' : 'none', alignItems: 'center', justifyContent: 'center', flexShrink: 0, fontSize: done ? 18 : undefined }}>{done ? '✓' : icon}</span>
         <span style={{ flex: 1 }}>
-          <strong role={overview?undefined:'heading'} aria-level={overview?undefined:2} style={{ display: 'block', fontSize: overview ? 15 : 22, fontFamily: 'inherit', fontWeight: 700, lineHeight:1.2 }}>{title}{overview && mark && !done && <span className="bh-step-mark" data-step-mark={mark}>{mark === 'now' ? (fr ? 'Maintenant' : 'Now') : (fr ? 'Ensuite' : 'Next')}</span>}</strong>
+          <strong role={overview?undefined:'heading'} aria-level={overview?undefined:2} style={{ display: 'block', fontSize: overview ? 15 : 22, fontFamily: 'inherit', fontWeight: 700, lineHeight:1.2 }}>{title}{overview && mark && !done && ' '}{overview && mark && !done && <span className="bh-step-mark" data-step-mark={mark}>{mark === 'now' ? (fr ? 'Maintenant' : 'Now') : (fr ? 'Ensuite' : 'Next')}</span>}</strong>
           {time && <span style={{ display: 'block', marginTop: 4, fontSize: 14, color: D.smoke }}>
             {/* Inside a step its own time is the one to read at a glance. */}
             <strong style={overview ? { fontWeight: 400 } : { fontSize: 16, fontWeight: 700, color: 'var(--char)' }}>{until && +until > +time ? `${formatPlanTime(time, locale).replace(/\s*\S+$/, '')} ${clockRange(time, until, locale)}` : formatPlanTime(time, locale)}</strong>{duration && !(until && +until > +time) ? ` · ${overview ? (passive ? (fr ? 'repos ' : 'rest ') : (fr ? 'durée ' : 'duration ')) : ''}${formatPlanDuration(duration, fr ? 'fr' : 'en')}` : ''}
@@ -446,7 +453,7 @@ function StepCard({
               <input type="checkbox" checked={done} onChange={tap} title={done ? (fr ? 'Annuler cette étape' : 'Undo this step') : (fr ? 'Marquer comme terminée' : 'Mark as completed')} style={{width:22,height:22,margin:0,accentColor:D.terra}}/>
               {fr ? 'Étape faite' : 'Step done'}
             </label>}
-        {lateAsk !== null && !done && at !== undefined && onDoneAt && <LateDoneChoice fr={fr} plannedAt={at} tappedAt={lateAsk} onPlanned={() => { setLateAsk(null); onDone(); }} onAt={t => { setLateAsk(null); onDoneAt(t); }}/>}
+        {lateAsk !== null && !done && at !== undefined && onDoneAt && <LateDoneChoice fr={fr} plannedAt={at} tappedAt={lateAsk} finishLeadMs={finishLeadH !== undefined ? Math.round(finishLeadH * 3600000) : undefined} onPlanned={() => { setLateAsk(null); onDone(); }} onAt={t => { setLateAsk(null); onDoneAt(t); }}/>}
         <AskSlotCtx.Provider value={setAskSpec}>{children}</AskSlotCtx.Provider>
         {!preview && <StepAsk spec={askSpec ?? { id: 'step', title }} />}
         <div className="bh-guide-actions" style={{position:'relative',borderTop:`1px solid ${D.border}`,marginTop:24,background:D.warm,paddingTop:12,paddingBottom:'max(8px, env(safe-area-inset-bottom))'}}>
@@ -515,6 +522,8 @@ export function AskMaestro({ stepId, stepTitle, styleKey, kitchenTemp, prefermen
   /** The step's own instructions as shown (rack, preheat time, oven method, temperatures), read when asked (round 27, H3). */
   stepFacts?: () => string; autoFocus?: boolean;
 }) {
+  // The baker's units go with the question (round 28, H4: an imperial baker got °C in the answer).
+  const units = useContext(UnitsCtx);
   const [q, setQ] = useState('');
   const [answer, setAnswer] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -526,7 +535,7 @@ export function AskMaestro({ stepId, stepTitle, styleKey, kitchenTemp, prefermen
     if (!question || loading) return;
     setLoading(true); setError(null); setAnswer(null);
     try {
-      const body = JSON.stringify({ question, stepId, stepTitle, styleKey, kitchenTemp, prefermentType, locale, ovenType, recipeContext, stepFacts: stepFacts?.() || undefined });
+      const body = JSON.stringify({ question, stepId, stepTitle, styleKey, kitchenTemp, prefermentType, locale, ovenType, recipeContext, stepFacts: stepFacts?.() || undefined, units });
       // A token from before a deployment or past its time: one fresh try, silently (askPost).
       const res = await askPost('bake-coach', body);
       const data = await res.json().catch(() => ({}));
@@ -1288,6 +1297,7 @@ export default function BakeGuide({sharedOven,sharedStarterFeed,onStarterFed, on
       held: guideMark?.step === s && guideMark.held,
       doneAt: (mixing && onMixComplete ? mixDoneAt : firstAction ? prefDoneAt : undefined) ?? undefined,
       doneStated: mixing && onMixComplete ? !!mixDoneStated : firstAction ? !!prefDoneStated : false,
+      finishLeadH: mixing && onMixComplete ? schedule.mixingDurationH ?? undefined : undefined,
       onDoneTimeChange: mixing && onMixComplete ? onMixTimeChange : firstAction ? onPrefTimeChange : undefined,
       anchor: mixing || preferment,
       overview: currentStep === 0, totalSteps: phase === 'cooking' ? cookingStepTotal : phase === 'preparation' ? Math.max(0,totalSteps-cookingStepTotal) : totalSteps,
@@ -1994,7 +2004,7 @@ export default function BakeGuide({sharedOven,sharedStarterFeed,onStarterFed, on
       {/* ── STEP: Divide & Shape (bread) / Divide & Ball (pizza) ── */}
       {schedule.divideBallTime && (
         <StepCard number={n()} {...sc()} icon={<IconDivide />}
-          title={panGuide ? panGuide.title[l] : styleKey === 'greek_pita' ? (l === 'fr' ? 'Diviser et bouler' : 'Divide and round') : isBread ? (numItems===1 ? (l==='fr'?`Façonner ${breadNoun}`:(styleKey === 'brioche' ? 'Shape the brioche' : 'Shape the loaf')) : t('stepTitles.divideShape')) : t('stepTitles.divideBall')}
+          title={panGuide ? panGuide.title[l] : trayShapeTitle(styleKey, numItems, l === 'fr') ?? (styleKey === 'greek_pita' ? (l === 'fr' ? 'Diviser et bouler' : 'Divide and round') : isBread ? (numItems===1 ? (l==='fr'?`Façonner ${breadNoun}`:(styleKey === 'brioche' ? 'Shape the brioche' : 'Shape the loaf')) : t('stepTitles.divideShape')) : t('stepTitles.divideBall'))}
           time={schedule.divideBallTime} duration={divideMin / 60} accent="#8A6A4A">
 
           <StepsLeadCtx.Provider value={shapeAfterFridgeLead}>
@@ -2091,7 +2101,7 @@ export default function BakeGuide({sharedOven,sharedStarterFeed,onStarterFed, on
             </>}
             faqKey="divide"
             coachStepId="shape"
-            coachTitle={panGuide ? panGuide.title[l] : isBread ? (numItems===1 ? (l==='fr'?`Façonner ${breadNoun}`:(styleKey === 'brioche' ? 'Shape the brioche' : 'Shape the loaf')) : t('stepTitles.divideShape')) : t('stepTitles.divideBall')}
+            coachTitle={panGuide ? panGuide.title[l] : trayShapeTitle(styleKey, numItems, l === 'fr') ?? (isBread ? (numItems===1 ? (l==='fr'?`Façonner ${breadNoun}`:(styleKey === 'brioche' ? 'Shape the brioche' : 'Shape the loaf')) : t('stepTitles.divideShape')) : t('stepTitles.divideBall'))}
             recipeContext={maestroRecipeContext}
             styleKey={styleKey} kitchenTemp={kitchenTemp} prefermentType={prefermentType} locale={locale ?? 'en'} ovenType={ovenType}
           />}
@@ -2419,7 +2429,8 @@ export default function BakeGuide({sharedOven,sharedStarterFeed,onStarterFed, on
             pizzas is only an option at the oven, so it is a quiet link. */}
         {!isBread && onNavigateToPizzaParty && (pizzasChosen
           ? <button type="button" onClick={onNavigateToPizzaParty} style={{width:'100%',minHeight:48,margin:'14px 0',border:0,borderRadius:10,background:D.terra,color:'white'}}>{pizzaActionLabel ?? (l === 'fr' ? 'Commencer la cuisson des pizzas' : 'Start baking the pizzas')} →</button>
-          : <button type="button" className="bh-back-action" data-pizza-link onClick={onNavigateToPizzaParty} style={{minHeight:44,marginTop:12,textAlign:'left',paddingLeft:0,paddingRight:0}}><BackLabel text={l === 'fr' ? 'Pas de garnitures prévues ? Choisir des pizzas' : 'No toppings planned? Pick pizzas'}/></button>)}
+          // Round 28: no "pick pizzas" once the bake time has passed.
+          : Date.now() >= +schedule.bakeStart ? null : <button type="button" className="bh-back-action" data-pizza-link onClick={onNavigateToPizzaParty} style={{minHeight:44,marginTop:12,textAlign:'left',paddingLeft:0,paddingRight:0}}><BackLabel text={l === 'fr' ? 'Pas de garnitures prévues ? Choisir des pizzas' : 'No toppings planned? Pick pizzas'}/></button>)}
       </StepCard>
 
       {isBread && <StepCard final number={n()} {...sc(false, 'cooking')} icon={<IconBake />} title={breadProtocol?.cooking === 'griddle' ? (l === 'fr' ? 'Garder les pains souples' : 'Keep the breads soft') : (l === 'fr' ? `Laisser refroidir ${breadNoun}` : `Cool ${breadNoun}`)}>

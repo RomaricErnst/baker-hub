@@ -1,4 +1,5 @@
 'use client';
+import { trayShapeTitle } from '../utils/breadNames';
 import { useState, useMemo } from 'react';
 import { useTranslations, useLocale } from 'next-intl';
 import {
@@ -213,7 +214,7 @@ export function buildItems(
   // Divide & ball tip
   function divideBallTip(): string {
     const _bread = bakeType === 'bread';
-    let tip = _bread && numItems===1 ? (lang==='fr'?'Façonnez le pâton et couvrez-le pour l’apprêt.':'Shape the loaf and cover it for the final proof.') : t(_bread ? 'timeline.divideTipBread' : 'timeline.divideTip', { n: numItems, plural: numItems !== 1 ? 's' : '' });
+    let tip = styleKey==='focaccia' ? (lang==='fr'?'Étalez la pâte dans la plaque huilée et couvrez-la pour l’apprêt.':'Spread the dough in the oiled tray and cover it for the final proof.') : _bread && numItems===1 ? (lang==='fr'?'Façonnez le pâton et couvrez-le pour l’apprêt.':'Shape the loaf and cover it for the final proof.') : t(_bread ? 'timeline.divideTipBread' : 'timeline.divideTip', { n: numItems, plural: numItems !== 1 ? 's' : '' });
     if (schedule.coldRetard1Start) {
       tip += t(_bread ? 'timeline.divideTipColdBread' : 'timeline.divideTipCold');
     }
@@ -303,7 +304,7 @@ export function buildItems(
     items.push({
       kind: 'step', id: 'divide_ball', stepKind: 'divide_ball',
       time: schedule.divideBallTime,
-      label: styleKey === 'greek_pita' ? (lang === 'fr' ? 'Diviser et bouler' : 'Divide and round') : bakeType==='bread'&&numItems===1 ? (lang==='fr'?'Façonnage':'Shape the loaf') : t(bakeType === 'bread' ? 'timeline.steps.divideShape' : 'timeline.steps.divideBall'),
+      label: trayShapeTitle(styleKey, numItems, lang === 'fr') ?? (styleKey === 'greek_pita' ? (lang === 'fr' ? 'Diviser et bouler' : 'Divide and round') : bakeType==='bread'&&numItems===1 ? (lang==='fr'?'Façonnage':'Shape the loaf') : t(bakeType === 'bread' ? 'timeline.steps.divideShape' : 'timeline.steps.divideBall')),
       icon: '',
       iconKey: 'divide',
       tip: divideBallTip(),
@@ -361,7 +362,7 @@ export function buildItems(
     items.push({
       kind: 'step', id: 'divide_ball', stepKind: 'divide_ball',
       time: schedule.divideBallTime,
-      label: styleKey === 'greek_pita' ? (lang === 'fr' ? 'Diviser et bouler' : 'Divide and round') : bakeType==='bread'&&numItems===1 ? (lang==='fr'?'Façonnage':'Shape the loaf') : t(bakeType === 'bread' ? 'timeline.steps.divideShape' : 'timeline.steps.divideBall'),
+      label: trayShapeTitle(styleKey, numItems, lang === 'fr') ?? (styleKey === 'greek_pita' ? (lang === 'fr' ? 'Diviser et bouler' : 'Divide and round') : bakeType==='bread'&&numItems===1 ? (lang==='fr'?'Façonnage':'Shape the loaf') : t(bakeType === 'bread' ? 'timeline.steps.divideShape' : 'timeline.steps.divideBall')),
       icon: '',
       iconKey: 'divide',
       tip: divideBallTip(),

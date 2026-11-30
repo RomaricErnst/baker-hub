@@ -5,7 +5,7 @@ import ToppingSelector from './ToppingSelector';
 import PrepTab from './pizzaParty/PrepTab';
 import BakeTab from './pizzaParty/BakeTab';
 import type { CompletionActions } from './JourneyCompletion';
-import SelectionCoverage from './pizzaParty/SelectionCoverage';
+import SelectionCoverage, { trimPicks } from './pizzaParty/SelectionCoverage';
 
 type Tab = PizzaPartyTab;
 type Pill = 'pizzas' | 'shopping' | 'party';
@@ -131,7 +131,7 @@ export default function PizzaParty({onCookBack, cookBackLabel, countKnown=true, 
 
   return (
     <div>
-      {activeTab === 'prep' && <SelectionCoverage selected={Object.values(qtys).reduce((sum,n)=>sum+Math.max(0,n),0)} planned={numItems} locale={locale} />}
+      {activeTab === 'prep' && <SelectionCoverage selected={Object.values(qtys).reduce((sum,n)=>sum+Math.max(0,n),0)} planned={numItems} locale={locale} onRemoveExtra={()=>setQtys(q=>trimPicks(q,numItems))} />}
       {slotNote && (
         <div style={{
           background: 'rgba(156, 130, 72,0.12)',
@@ -148,11 +148,13 @@ export default function PizzaParty({onCookBack, cookBackLabel, countKnown=true, 
         }}>
           <span style={{ flex: 1 }}>{slotNote}</span>
           <button
+            type="button"
             onClick={() => setSlotNote(null)}
+            aria-label={locale === 'fr' ? 'Fermer' : 'Dismiss'}
             style={{
               background: 'none', border: 'none', cursor: 'pointer',
               color: 'var(--smoke, #8A7F78)', fontSize: '13px',
-              padding: '0 2px', lineHeight: 1, flexShrink: 0,
+              padding: 0, minWidth: 44, minHeight: 44, lineHeight: 1, flexShrink: 0,
             }}
           >✕</button>
         </div>
@@ -213,6 +215,7 @@ export default function PizzaParty({onCookBack, cookBackLabel, countKnown=true, 
         <BakeTab
           plannedPizzaCount={numItems}
           selectedPizzas={qtys}
+          onTrimPicks={()=>setQtys(q=>trimPicks(q,numItems))}
           locale={locale}
           styleKey={pickStyleKey}
           bakeEventId={bakeEventId}
