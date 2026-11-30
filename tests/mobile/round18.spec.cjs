@@ -116,10 +116,12 @@ for(const fr of [false,true]){
    const s=session({tab:'custom',startTime:NOW-2*H,eatTime:NOW+6*H,kitchenTemp:30,execution:{method:'none',actualAt:NOW-2*H,recordedAt:NOW-2*H+60000,prefHours:0,inFridge:false,recipe:{flour:600,water:390,salt:17,totalDough:1040}}});
    await open(page,{bh_session_v1:JSON.stringify(s),bh_journal_v1:JSON.stringify([entryFor('one',s,NOW-3*H)]),bh_journal_current_v1:'one'},path);
    await page.getByRole('button',{name:L(/^(Resume|View ingredients) →$/,/^(Reprendre|Voir les ingrédients) →$/)}).tap();
-   // Preparation: a step's tips hold the question box, words only.
-   const tips=page.locator('details:visible').filter({has:page.locator('[data-ask-maestro]')}).first();
-   await tips.locator('summary').tap();
-   const ask=tips.locator('[data-ask-maestro]');
+   // Preparation: each step's quiet "Ask about this step" line opens the question box, words only (round 27, H3:
+   // it was inside the folded tips); the tips stay folded and hold no box.
+   const line=page.getByRole('button',{name:L('Ask about this step','Poser une question sur cette étape'),exact:true}).filter({visible:true}).first();
+   await line.scrollIntoViewIfNeeded();await line.tap();
+   const ask=page.locator('[data-ask-maestro]:visible').first();
+   await expect(page.locator('details:visible [data-ask-maestro]')).toHaveCount(0);
    await expect(ask).toBeVisible();
    await expect(ask.getByRole('textbox',{name:L('A question about this step?','Une question sur cette étape ?'),exact:true})).toBeVisible();
    await expect(ask.locator('input[type="file"]')).toHaveCount(0);

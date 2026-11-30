@@ -10,7 +10,7 @@ import { createContext, useContext, useState, type ReactNode } from 'react';
 import { useTranslations, useLocale } from 'next-intl';
 import { commercialDilution, type RecipeResult, type YeastResult, type YeastWarningKey } from '../utils';
 import { YEAST_TYPES, PREFERMENT_TYPES, MIXER_TYPES, FLOUR_DATA, type PrefermentType, type FlourBlend } from '../data';
-import { type UnitSystem, displayWeight, displayTemp, formatPercent, formatBakeDateTime, roundToQuarter } from '../utils/units';
+import { type UnitSystem, displayWeight, displaySaltWeight, displayTemp, formatPercent, formatBakeDateTime, roundToQuarter } from '../utils/units';
 import PlanNav from './PlanNav';
 import WaterPreparation, { waterSplit, waterGuideLine, type WaterSource, type WaterSettingsProps } from './WaterPreparation';
 import { formatPrefermentDose, formatYeastDose, prefermentDilution } from '../utils/prefermentDose';
@@ -413,6 +413,8 @@ export default function RecipeOutput({
   const locale = useLocale();
   const u = units ?? 'metric';
   const wStr = (g: number) => displayWeight(g, u, locale);
+  // Salt under an ounce stays in grams (round 27, H5).
+  const sStr = (g: number) => displaySaltWeight(g, u, locale);
   const formatTimeLabel = (date: Date) => formatBakeDateTime(date,locale);
   const pctStr = (n:number) => n>0&&n<1
     ? n.toLocaleString(locale,{maximumSignificantDigits:2})+(locale==='fr'?' %':'%')
@@ -651,7 +653,7 @@ export default function RecipeOutput({
           sub={<span data-flour-parts style={{display:'flex',flexDirection:'column'}}>{parts.map((part, index) => <span key={`${part.key}-${index}`}>{flourName(index)} · {wStr(part.grams)}</span>)}</span>} />
       : <IngRow label={singleFlourLabel} grams={wStr(flour)} advancedPct={custom ? formatPercent(100, locale) : undefined} sub={guidedFlourGuidance} />}
     <IngRow label={t('recipeOutput.ingredientWater')} grams={wStr(water)} advancedPct={custom ? pctStr(waterPct) : undefined} />
-    <IngRow label={t('recipeOutput.ingredientSalt')} grams={wStr(salt)} advancedPct={custom ? pctStr(saltPct) : undefined} />
+    <IngRow label={t('recipeOutput.ingredientSalt')} grams={sStr(salt)} advancedPct={custom ? pctStr(saltPct) : undefined} />
     {pf && yeastDoses && yeastDoses.shownTotal > 0 && <IngRow label={prefYeastLabel} grams={yeastDoses.total} advancedPct={pctOfExact(pf.prefYeastGrams + (pf.finalYeastGrams ?? 0))} />}
     {oil > 0 && <IngRow label={t('recipeOutput.ingredientOil')} grams={wStr(oil)} advancedPct={custom ? pctStr(oilPct) : undefined} />}
     {sugar > 0 && <IngRow label={t('recipeOutput.ingredientSugar')} grams={wStr(sugar)} advancedPct={custom ? pctStr(sugarPct) : undefined} />}
@@ -668,7 +670,7 @@ export default function RecipeOutput({
         if (stage.key === 'preferment') return <IngRow key={key} label={t('recipeOutput.ingredientWater')} grams={wStr(row.grams)} advancedPct={pctOf(row.grams)} sub={t('recipeOutput.atRoomTemp')} />;
         if (stage.key === 'levain') return <IngRow key={key} label={t('recipeOutput.ingredientWater')} grams={wStr(row.grams)} />;
         return <IngRow key={key} label={t('recipeOutput.ingredientWater')} grams={wStr(row.grams)} advancedPct={pctOf(row.grams)} sub={!enrichment ? waterSub(row.grams, stagedPref ? finalDoughWaterSubNode : waterSubNode) : undefined} />;
-      case 'salt': return <IngRow key={key} label={t('recipeOutput.ingredientSalt')} grams={wStr(row.grams)} advancedPct={custom ? pctStr(saltPct) : undefined} />;
+      case 'salt': return <IngRow key={key} label={t('recipeOutput.ingredientSalt')} grams={sStr(row.grams)} advancedPct={custom ? pctStr(saltPct) : undefined} />;
       case 'oil': return <IngRow key={key} label={t('recipeOutput.ingredientOil')} grams={wStr(row.grams)} advancedPct={custom ? pctStr(oilPct) : undefined} />;
       case 'sugar': return <IngRow key={key} label={t('recipeOutput.ingredientSugar')} grams={wStr(row.grams)} advancedPct={custom ? pctStr(sugarPct) : undefined} />;
       case 'yeast': {
@@ -807,7 +809,7 @@ export default function RecipeOutput({
           }).filter(Boolean).join(' · ')} ({locale==='fr'?'farine ajoutée au pétrissage':'flour added at mixing'})</p>}
           {enrichmentRows}
           {enrichment && (styleKey === 'brioche' || styleKey === 'pain_viennois') && <p data-egg-wash style={{margin:'8px 0 0',fontSize:14,color:'var(--smoke)'}}>{locale === 'fr' ? 'Pour la dorure (facultatif) : 1 œuf battu' : 'For the egg wash (optional): 1 beaten egg'}</p>}
-          <IngRow label={t('recipeOutput.ingredientSalt')}  grams={wStr(salt)}  pct={pctStr(saltPct)} noPct={sdActive} advancedPct={mode === 'custom' ? pctStr(saltPct) : undefined} />
+          <IngRow label={t('recipeOutput.ingredientSalt')}  grams={sStr(salt)}  pct={pctStr(saltPct)} noPct={sdActive} advancedPct={mode === 'custom' ? pctStr(saltPct) : undefined} />
 
           {yeastInfo && (
             <IngRow
@@ -906,7 +908,7 @@ export default function RecipeOutput({
           </div>
           <p>{locale === 'fr' ? `${effectiveBatches} pétrissée${effectiveBatches > 1 ? 's' : ''}` : `${effectiveBatches} mixing batch${effectiveBatches > 1 ? 'es' : ''}`}</p>
           {batchPlan.overCapacity && <p role="alert">{locale === 'fr' ? 'Cette pétrissée dépasse la capacité indiquée du pétrin.' : 'This batch exceeds the stated mixer capacity.'}</p>}
-          {effectiveBatches > 1 && <label>{locale === 'fr' ? 'Afficher la pétrissée' : 'Show batch'} <select value={batchPlan.active} onChange={e=>setBatchIndex(Number(e.target.value))}>{Array.from({length:effectiveBatches},(_,i)=><option key={i} value={i}>{i+1} / {effectiveBatches}</option>)}</select></label>}
+          {effectiveBatches > 1 && <label data-batch-picker style={{display:'inline-flex',alignItems:'center',gap:8,minHeight:44}}>{locale === 'fr' ? 'Afficher la pétrissée' : 'Show batch'} <select value={batchPlan.active} onChange={e=>setBatchIndex(Number(e.target.value))} style={{minHeight:44,minWidth:64,padding:'8px 10px',fontSize:16,border:'1px solid var(--border)',borderRadius:8,background:'var(--paper, #fff)',color:'var(--char)'}}>{Array.from({length:effectiveBatches},(_,i)=><option key={i} value={i}>{i+1} / {effectiveBatches}</option>)}</select></label>}
           {/* Per-batch breakdown */}
           <div style={{ background: 'white', borderRadius: '16px', padding: '12px 16px', border: '1px solid #E8D890', marginBottom: '12px' }}>
             <div style={{ fontSize: '11px', fontWeight: 600, color: 'var(--smoke)', textTransform: 'uppercase', letterSpacing: '.07em', fontFamily: 'var(--font-ui)', marginBottom: '8px' }}>
@@ -921,7 +923,7 @@ export default function RecipeOutput({
               }] : []),
               { label: hasPref ? t('recipeOutput.flourFinalDough') : t('recipe.flour'), value: wStr(Math.round(flourPerBatch)), highlight: false, isTotal: false },
               { label: hasPref ? t('recipeOutput.waterFinalDough') : t('recipe.water'), value: wStr(Math.round(waterPerBatch)), highlight: false, isTotal: false },
-              { label: t('recipe.salt'), value: wStr(Math.round(saltPerBatch)), highlight: false, isTotal: false },
+              { label: t('recipe.salt'), value: sStr(Math.round(saltPerBatch)), highlight: false, isTotal: false },
               ...(yeastPerBatch !== null ? [{
                 label: yeastTypeName || (locale === 'fr' ? 'Levure' : 'Yeast'),
                 value: formatYeastDose(yeastPerBatch,locale),

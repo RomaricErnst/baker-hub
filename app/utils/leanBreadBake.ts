@@ -6,7 +6,7 @@
  * schedule engines. Temperatures are written in °C here and converted for the
  * baker's unit system by ovenTempText.
  */
-import { gToOz, type UnitSystem } from './units';
+import { gToOz, SALT_OZ_FROM_G, type UnitSystem } from './units';
 import { formatPlanDuration } from './duration';
 
 export type GuideStep = { bold: string; note: string };
@@ -60,9 +60,11 @@ export function guideWeightText(text: string, units: UnitSystem, locale = 'en'):
   const oz = (grams: number) => gToOz(grams).toLocaleString(fr ? 'fr-FR' : 'en-US', { maximumFractionDigits: 1 });
   const grams = (value: string) => num(value) >= 1000 && Number.isInteger(num(value)) ? num(value).toLocaleString(fr ? 'fr-FR' : 'en-US') : value;
   return text.replace(/(^|[^\w.,])(±\s?)?(\d+(?:[.,]\d+)?)(?:–(\d+(?:[.,]\d+)?))?([   ]?)g\b/g,
-    (whole, pre: string, plusMinus: string | undefined, a: string, b: string | undefined, gap: string) => {
+    (whole, pre: string, plusMinus: string | undefined, a: string, b: string | undefined, gap: string, offset: number) => {
       const pm = plusMinus ? '±' : '';
-      if (units !== 'imperial' || (!plusMinus && num(b ?? a) < 6)) return `${pre}${pm}${b ? `${grams(a)}–${grams(b)}` : grams(a)}${gap || unitGap}g`;
+      // Salt under an ounce stays in grams, as on the recipe (round 27, H5): "Add salt (17 g)".
+      const salt = /\b(?:salt|sel)\b[^\d]{0,4}$/i.test(text.slice(Math.max(0, offset - 14), offset + pre.length)) && num(b ?? a) < SALT_OZ_FROM_G;
+      if (units !== 'imperial' || salt || (!plusMinus && num(b ?? a) < 6)) return `${pre}${pm}${b ? `${grams(a)}–${grams(b)}` : grams(a)}${gap || unitGap}g`;
       return `${pre}${pm}${b ? `${oz(num(a))}–${oz(num(b))}` : oz(num(a))}${unitGap}oz`;
     });
 }

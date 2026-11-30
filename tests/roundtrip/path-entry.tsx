@@ -6,6 +6,8 @@ import { createRoot } from 'react-dom/client';
 import SchedulePicker from '../../app/components/SchedulePicker';
 import StarterStrip from '../../app/components/StarterStrip';
 import {buildSchedule,starterBulkFactor,raisedLevainFits} from '../../app/utils';
+import {profileBlocksForBake} from '../../app/utils/scheduleAvailability';
+import {loadProfile,DEFAULT_BLOCKERS} from '../../app/lib/profile';
 
 type Ratio = 1 | 2 | 4 | 5 | 10;
 const w = window as any;
@@ -27,7 +29,10 @@ function Harness({ sc }: { sc: any }) {
   const factor=AUTO?starterBulkFactor(sc.bakerPct??autoPct,sc.temp):bulkFactor;
   w.__h.rec.autoPct=autoPct;
   const [startTime, setStartTime] = useState<Date>(sc.start);
-  const [blocks, setBlocks] = useState<any[]>([]);
+  // sc.extraBlocks (round 27): one-off busy times beside the profile's presets (the picker applies presets only to
+  // an empty list, so both are passed together, as a restored bake would).
+  const [blocks, setBlocks] = useState<any[]>(()=>sc.extraBlocks?.length
+    ?[...profileBlocksForBake(sc.start,sc.eat,loadProfile()?.blockers??DEFAULT_BLOCKERS),...sc.extraBlocks]:[]);
   const [starterLocation, setStarterLocation] = useState<'rt' | 'fridge'>(sc.loc);
   const [lastFedAge, setLastFedAge] = useState<any>(sc.age);
   const [lastFedTime, setLastFedTime] = useState<Date | null>(sc.lastFed);

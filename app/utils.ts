@@ -785,14 +785,21 @@ export const REQUIRED_COLD_MIN_HOURS: Readonly<Record<string, number>> = { brioc
 const STYLE_FERM_DEFAULTS: Record<string, { coldH: number; rtH: number; coldHRequired?: boolean;
   /** Longest final proof of the shaped pieces, hours at 24 °C (styleMaxFinalProofHours). Used only by
    * buildSchedule's exit and proof bounds; coldH and rtH (and so the three-engine sweet spot) are unchanged. */
-  shapedProofH24?: number }> = {
+  shapedProofH24?: number;
+  /** Round 27 (T1, owner): an OPTIONAL overnight cold retard (hours, at most) for a room-temperature style, used only
+   *  when the baker has busy times and the window is longer than the style's room plan (no same-day plan fits there).
+   *  coldH stays 0, so every other plan is unchanged. Kept in step with SchedulePicker.tsx and FermentChart.tsx. */
+  optionalColdH?: number }> = {
   ...BREAD_FERMENTATION_DEFAULTS,
   // Pizza — sweet spot = coldH + rtH (where dough peaks at bake)
   neapolitan:    { coldH: 24, rtH: 2 },                          // sweet: 26h
   newyork:       { coldH: 24, rtH: 2 },                          // sweet: 26h
   pizza_romana:  { coldH: 24, rtH: 2 },                          // sweet: 26h — same window as neapolitan
-  roman:         { coldH: 0,  rtH: 6 },                          // RT only: sweet 6h
-  pan:           { coldH: 0,  rtH: 5 },                          // RT only: sweet 5h
+  // Round 27 (T1): optional overnight cold up to 24 h, only with busy times (Bonci's teglia, Katie Parla's Rome: "budget
+  // 12 to 24 hours for cold fermenting"; Detroit-style pan, Alexandra Stafford: "transfer the dough to the fridge for 24
+  // to 48 hours").
+  roman:         { coldH: 0,  rtH: 6, optionalColdH: 24 },       // RT only: sweet 6h
+  pan:           { coldH: 0,  rtH: 5, optionalColdH: 24 },       // RT only: sweet 5h
   sourdough:     { coldH: 24, rtH: 4 },                          // sweet: 28h
   // Bread
   pain_campagne: { coldH: 18, rtH: 3 },                          // sweet: 21h
@@ -892,6 +899,15 @@ export function roomPlanAllowed(styleKey: string): boolean {
 }
 const isRoomShape = (shape: PlanShape | undefined): boolean => typeof shape === 'object' && !!shape && shape.room === true;
 
+/** Round 27 (T1): the optional overnight cold (hours) of a room-temperature style (roman, pan): its `optionalColdH`
+ *  when the baker has busy times and the mix-to-bake window is longer than the style's room plan (rtH + its plateau,
+ *  the readiness window's own limit), else 0. */
+export function overnightColdH(styleKey: string, busy: boolean, windowH: number, isSourdough = false): number {
+  const ferm = STYLE_FERM_DEFAULTS[styleKey];
+  if (isSourdough || !busy || !ferm || ferm.coldH > 0 || !ferm.optionalColdH) return 0;
+  return windowH > ferm.rtH + Math.round(ferm.rtH * .75) ? ferm.optionalColdH : 0;
+}
+
 function buildSchedulePhases(
   startTime: Date,
   eatTime: Date,
@@ -968,7 +984,9 @@ function buildSchedulePhases(
 
   // ── Style-aware cold retard model ────────────────────────────
   const styleFerm = STYLE_FERM_DEFAULTS[styleKey] ?? { coldH: 0 };
-  const preferredColdH = styleFerm.coldH;
+  // Round 27 (T1): a room-temperature style's optional overnight cold, only with busy times and a window longer than
+  // its room plan (overnightColdH); otherwise the style's own coldH, as before.
+  const preferredColdH = styleFerm.coldH || overnightColdH(styleKey, availabilityBlocks.length > 0, (eatTime.getTime() - startTime.getTime()) / 3600000, isSourdough);
   const coldHRequired = styleFerm.coldHRequired === true;
 
   const isTropical = kitchenTemp >= 28;
@@ -2196,14 +2214,15 @@ export function enteredYeastTiming(modelIdyPct: number, o: FermentationTimingInp
       return Number.isFinite(b) && Math.abs(b - target) <= tolerance;
     } catch { return false; }
   };
-  const bandAround = (shape: { rtScale: number; proof?: boolean }): EnteredYeastTiming => {
-    let from = h0, to = h0;
-    while (from + 0.25 <= Math.min(maximum, h0 + 6) + 1e-9 && inBand(shape, from + 0.25)) from += 0.25;
-    while (to - 0.25 >= Math.max(minimum, h0 - 6) - 1e-9 && inBand(shape, to - 0.25)) to -= 0.25;
+  const bandAroundAt = (shape: { rtScale: number; proof?: boolean }, hc: number): EnteredYeastTiming => {
+    let from = hc, to = hc;
+    while (from + 0.25 <= Math.min(maximum, hc + 6) + 1e-9 && inBand(shape, from + 0.25)) from += 0.25;
+    while (to - 0.25 >= Math.max(minimum, hc - 6) - 1e-9 && inBand(shape, to - 0.25)) to -= 0.25;
     // The anchor alone is a window no search accepts (from must precede to): give it the quarter hour before (round 13:
     // B3's 0.17 % at lunch was within the band at the calculated knead and had no plan).
-    return { center: h0, from: Math.min(from > to ? from : to + 0.25, maximum), to, shape };
+    return { center: hc, from: Math.min(from > to ? from : to + 0.25, maximum), to, shape };
   };
+  const bandAround = (shape: { rtScale: number; proof?: boolean }): EnteredYeastTiming => bandAroundAt(shape, h0);
   if (typeof input.exitLeadMin === 'object' && input.exitLeadMin) {
     const fixed = { rtScale: input.exitLeadMin.rtScale, ...(input.exitLeadMin.proof ? { proof: true } : {}), ...(input.exitLeadMin.oneTrip ? { oneTrip: true } : {}) };
     if (h0 < minimum || h0 > maximum) return fermentationWindowForYeast(modelIdyPct, { ...input, nearH: anchorH });
@@ -2212,85 +2231,154 @@ export function enteredYeastTiming(modelIdyPct: number, o: FermentationTimingInp
     return bandAround(fixed);
   }
   if (h0 < minimum || h0 > maximum) return plain();
-  const start = new Date(+input.bake - h0 * 3600000);
-  const build = (shape?: PlanShape) => buildSchedule(start, input.bake, input.blocks, input.kitchenTemp, input.preheatMin, input.mixerType,
-    input.styleKey, input.numItems, input.mixingBatches, false, 1, shape, input.planLadder);
-  // The fit with the fewest steps between 22:00 and 07:00 not declared free (`newNightHandsOn`) is taken first, so the
-  // knead stays at the calculated one without night steps when such a fit exists. When no fit clears the busy times, a
-  // fit whose steps fall only in the baker's own nights is still one (decision O1: those are night steps, named), taken
-  // when it has fewer night steps than the established timing (`plain`) at its best placement.
-  let ownNightsSoft = false;
-  const clashes = (s: ScheduleResult) => (s.availabilityConflicts ?? []).filter(c => !ownNightsSoft || !c.block.label?.endsWith(' night')).length;
-  // Night steps of a plan kneaded `h` hours before the bake, its preferment's start included (round 13: the sweep's two
-  // poolish plans gained a night step the dough's steps alone did not show).
-  const nightOf = (s: ScheduleResult, h: number) => nightScore([...(s.availabilityActions ?? []),
-    ...(prefStartH ? [{ id: 'preferment', at: new Date(+input.bake - (h + prefStartH) * 3600000) }] : [])], input.blocks);
-  const nightSteps = (s: ScheduleResult) => nightOf(s, h0);
-  let base: ScheduleResult;
-  try { base = build(); } catch { return plain(); }
-  if (!(base.totalColdHours > 0)) return plain();
-  const budgetAt = (shape: { rtScale: number; proof?: boolean }) => {
-    try {
-      const s = build(shape);
-      const path = doughThermalPath(s, input.numItems, input.itemWeight, input.hydration, input.kitchenTemp, input.fridgeTemp, doughTempC);
-      const b = fermentationBudget(modelIdyPct, path.warmHours, input.kitchenTemp, path.coldHours, input.fridgeTemp, path);
-      return { s, b: Number.isFinite(b) ? b : NaN };
-    } catch { return { s: null, b: NaN }; }
-  };
-  const usable = (s: ScheduleResult | null): s is ScheduleResult => !!s && s.totalColdHours > 0 && clashes(s) <= clashes(base) && !s.preparationInvalid;
-  // Every 0.05 step of the scale, within the readiness band (round 11, D2: ±10 %, the band the plan's dough is judged
-  // ready in; 5 % moved B3's 0.1 % knead by 13 h): fewest night steps, then the scaled bulk-and-proof fit before a proof
-  // fit, then the budget nearest the target, then the scale nearest 1.
-  type Fit = { shape: { rtScale: number; proof?: true; oneTrip?: true }; night: number; family: number; gap: number };
-  const scaled = new Map<string, ReturnType<typeof budgetAt>>();
-  const fit = (): Fit | null => {
-    let best: Fit | null = null;
-    const consider = (shape: Fit['shape'], family: number) => {
-      const id = JSON.stringify(shape);
-      if (!scaled.has(id)) scaled.set(id, budgetAt(shape));
-      const { s, b } = scaled.get(id)!;
-      if (!Number.isFinite(b) || !usable(s)) return;
-      const gap = Math.abs(b - target);
-      if (gap > tolerance) return;
-      const next: Fit = { shape, night: nightSteps(s), family, gap };
-      const key = (f: Fit) => [f.night, f.family, f.gap, Math.abs(f.shape.rtScale - 1)];
-      const a = key(next), c = best ? key(best) : null;
-      if (!c) { best = next; return; }
-      for (let i = 0; i < a.length; i++) {
-        if (Math.abs(a[i] - c[i]) <= 1e-9) continue;
-        if (a[i] < c[i]) best = next;
-        return;
-      }
-    };
-    const trip = oneTrip ? { oneTrip: true as const } : {};
-    for (let k = Math.round(RT_SCALE_MIN * 20); k <= Math.round(RT_SCALE_MAX * 20); k++) consider({ rtScale: k / 20, ...trip }, 0);
-    if (BALL_PROOF_STYLES.has(input.styleKey)) for (let k = 21; k <= Math.round(PROOF_SCALE_MAX * 20); k++) consider({ rtScale: k / 20, proof: true, ...trip }, 1);
-    return best;
-  };
-  let chosen = fit();
-  if (!chosen && input.blocks.some(b => b.label?.endsWith(' night'))) {
-    ownNightsSoft = true;
-    const soft = fit();
-    ownNightsSoft = false;
-    if (!soft) return plain();
-    // The established timing's fewest night steps over its window (quarter hours within the time left, no other clash).
-    const other = plain();
-    let otherNight = Infinity;
-    for (let h = other ? Math.ceil(other.to * 4) / 4 : Infinity; other && h <= Math.min(other.from, maximum) + 1e-9; h += 0.25) {
+  const solveAt = (hAt: number): EnteredYeastTiming | 'plain' | 'nofit' => {
+    const start = new Date(+input.bake - hAt * 3600000);
+    const build = (shape?: PlanShape) => buildSchedule(start, input.bake, input.blocks, input.kitchenTemp, input.preheatMin, input.mixerType,
+      input.styleKey, input.numItems, input.mixingBatches, false, 1, shape, input.planLadder);
+    // The fit with the fewest steps between 22:00 and 07:00 not declared free (`newNightHandsOn`) is taken first, so the
+    // knead stays at the calculated one without night steps when such a fit exists. When no fit clears the busy times, a
+    // fit whose steps fall only in the baker's own nights is still one (decision O1: those are night steps, named), taken
+    // when it has fewer night steps than the established timing (`plain`) at its best placement.
+    let ownNightsSoft = false;
+    const clashes = (s: ScheduleResult) => (s.availabilityConflicts ?? []).filter(c => !ownNightsSoft || !c.block.label?.endsWith(' night')).length;
+    // Night steps of a plan kneaded `h` hours before the bake, its preferment's start included (round 13: the sweep's two
+    // poolish plans gained a night step the dough's steps alone did not show).
+    const nightOf = (s: ScheduleResult, h: number) => nightScore([...(s.availabilityActions ?? []),
+      ...(prefStartH ? [{ id: 'preferment', at: new Date(+input.bake - (h + prefStartH) * 3600000) }] : [])], input.blocks);
+    const nightSteps = (s: ScheduleResult) => nightOf(s, hAt);
+    let base: ScheduleResult;
+    try { base = build(); } catch { return 'plain'; }
+    if (!(base.totalColdHours > 0)) return 'plain';
+    const budgetAt = (shape: { rtScale: number; proof?: boolean }) => {
       try {
-        const s = buildSchedule(new Date(+input.bake - h * 3600000), input.bake, input.blocks, input.kitchenTemp, input.preheatMin, input.mixerType,
-          input.styleKey, input.numItems, input.mixingBatches, false, 1, other.shape ?? input.exitLeadMin, input.planLadder);
-        if (s.preparationInvalid || (s.availabilityConflicts ?? []).some(c => !c.block.label?.endsWith(' night'))) continue;
-        otherNight = Math.min(otherNight, nightOf(s, h));
-      } catch { /* not buildable at this window */ }
+        const s = build(shape);
+        const path = doughThermalPath(s, input.numItems, input.itemWeight, input.hydration, input.kitchenTemp, input.fridgeTemp, doughTempC);
+        const b = fermentationBudget(modelIdyPct, path.warmHours, input.kitchenTemp, path.coldHours, input.fridgeTemp, path);
+        return { s, b: Number.isFinite(b) ? b : NaN };
+      } catch { return { s: null, b: NaN }; }
+    };
+    const usable = (s: ScheduleResult | null): s is ScheduleResult => !!s && s.totalColdHours > 0 && clashes(s) <= clashes(base) && !s.preparationInvalid;
+    // Every 0.05 step of the scale, within the readiness band (round 11, D2: ±10 %, the band the plan's dough is judged
+    // ready in; 5 % moved B3's 0.1 % knead by 13 h): fewest night steps, then the scaled bulk-and-proof fit before a proof
+    // fit, then the budget nearest the target, then the scale nearest 1.
+    type Fit = { shape: { rtScale: number; proof?: true; oneTrip?: true }; night: number; family: number; gap: number };
+    const scaled = new Map<string, ReturnType<typeof budgetAt>>();
+    const fit = (): Fit | null => {
+      let best: Fit | null = null;
+      const consider = (shape: Fit['shape'], family: number) => {
+        const id = JSON.stringify(shape);
+        if (!scaled.has(id)) scaled.set(id, budgetAt(shape));
+        const { s, b } = scaled.get(id)!;
+        if (!Number.isFinite(b) || !usable(s)) return;
+        const gap = Math.abs(b - target);
+        if (gap > tolerance) return;
+        const next: Fit = { shape, night: nightSteps(s), family, gap };
+        const key = (f: Fit) => [f.night, f.family, f.gap, Math.abs(f.shape.rtScale - 1)];
+        const a = key(next), c = best ? key(best) : null;
+        if (!c) { best = next; return; }
+        for (let i = 0; i < a.length; i++) {
+          if (Math.abs(a[i] - c[i]) <= 1e-9) continue;
+          if (a[i] < c[i]) best = next;
+          return;
+        }
+      };
+      const trip = oneTrip ? { oneTrip: true as const } : {};
+      for (let k = Math.round(RT_SCALE_MIN * 20); k <= Math.round(RT_SCALE_MAX * 20); k++) consider({ rtScale: k / 20, ...trip }, 0);
+      if (BALL_PROOF_STYLES.has(input.styleKey)) for (let k = 21; k <= Math.round(PROOF_SCALE_MAX * 20); k++) consider({ rtScale: k / 20, proof: true, ...trip }, 1);
+      return best;
+    };
+    let chosen = fit();
+    if (!chosen && input.blocks.some(b => b.label?.endsWith(' night'))) {
+      ownNightsSoft = true;
+      const soft = fit();
+      ownNightsSoft = false;
+      if (!soft) return 'nofit';
+      // The established timing's fewest night steps over its window (quarter hours within the time left, no other clash).
+      const other = plain();
+      let otherNight = Infinity;
+      for (let h = other ? Math.ceil(other.to * 4) / 4 : Infinity; other && h <= Math.min(other.from, maximum) + 1e-9; h += 0.25) {
+        try {
+          const s = buildSchedule(new Date(+input.bake - h * 3600000), input.bake, input.blocks, input.kitchenTemp, input.preheatMin, input.mixerType,
+            input.styleKey, input.numItems, input.mixingBatches, false, 1, other.shape ?? input.exitLeadMin, input.planLadder);
+          if (s.preparationInvalid || (s.availabilityConflicts ?? []).some(c => !c.block.label?.endsWith(' night'))) continue;
+          otherNight = Math.min(otherNight, nightOf(s, h));
+        } catch { /* not buildable at this window */ }
+      }
+      // `fitFirst` (entryPlan's extra candidate): the fit in the baker's nights even when the established timing looks lighter,
+      // as that timing's count does not check the preferment (a poolish ripe for a mix in the night is not a plan).
+      if (!fitFirst && otherNight < soft.night) return other ?? 'plain';
+      chosen = soft;
     }
-    // `fitFirst` (entryPlan's extra candidate): the fit in the baker's nights even when the established timing looks lighter,
-    // as that timing's count does not check the preferment (a poolish ripe for a mix in the night is not a plan).
-    if (!fitFirst && otherNight < soft.night) return other;
-    chosen = soft;
+    if (!chosen) return 'nofit';
+    return bandAroundAt(chosen.shape, hAt);
+  };
+  const atAnchor = solveAt(h0);
+  if (atAnchor === 'plain') return plain();
+  if (atAnchor !== 'nofit') return atAnchor;
+  // Round 27 (H2, the entered-yeast jump: 0.12 % needed 52 h or more, 0.13 % at most 32 h). No fit at the calculated
+  // knead: the nearest longer window where one does (an hour at a time, up to 48 h), so an amount a little lower moves
+  // the knead a little earlier instead of to the style's far window. A faster amount keeps the established timing. A
+  // window can fit only when the slowest and the fastest room-temperature scale bracket the target (the budget rises
+  // with the scale); only those are solved. Else the established timing.
+  const budgets = (h: number) => {
+    const at = (rtScale: number) => {
+      try {
+        const sched = buildSchedule(new Date(+input.bake - h * 3600000), input.bake, input.blocks, input.kitchenTemp, input.preheatMin, input.mixerType,
+          input.styleKey, input.numItems, input.mixingBatches, false, 1, { rtScale }, input.planLadder);
+        if (!(sched.totalColdHours > 0) || sched.preparationInvalid) return NaN;
+        const path = doughThermalPath(sched, input.numItems, input.itemWeight, input.hydration, input.kitchenTemp, input.fridgeTemp, doughTempC);
+        return fermentationBudget(modelIdyPct, path.warmHours, input.kitchenTemp, path.coldHours, input.fridgeTemp, path);
+      } catch { return NaN; }
+    };
+    const lo = at(RT_SCALE_MIN), hi = at(BALL_PROOF_STYLES.has(input.styleKey) ? Math.max(RT_SCALE_MAX, PROOF_SCALE_MAX) : RT_SCALE_MAX);
+    return { lo, hi, fits: Number.isFinite(lo) && Number.isFinite(hi) && lo <= target + tolerance && hi >= target - tolerance };
+  };
+  const bracketed = (h: number) => budgets(h).fits;
+  const bracketedBelow = (h: number) => { const b = budgets(h); return Number.isFinite(b.hi) && b.hi < target - tolerance; };
+  // Only for an amount slower than the fit at the knead (its budget there below the target at the warmest scale).
+  if (!bracketedBelow(h0)) return plain();
+  for (let d = 1; d <= 48; d++) for (const h of [h0 + d]) {
+    if (h < minimum || h > maximum || !bracketed(h)) continue;
+    const found = solveAt(h);
+    if (found !== 'plain' && found !== 'nofit') return found;
   }
-  if (!chosen) return plain();
-  return bandAround(chosen.shape);
+  return plain();
+}
+
+/** Fridge time (round 27, H2, Custom only): the baker's own cold-retard target. Auto (null) is today's plan. */
+export const FRIDGE_TIME_CHOICES = [24, 48, 72] as const;
+/** The styles a fridge time is offered for: lean commercial doughs with a cold retard (enriched doughs keep their
+ *  overnight rule; room-temperature-only styles, rye and levain have none to set). */
+export function fridgeTimeOffered(styleKey: string | null | undefined): boolean {
+  const style = styleKey ? STYLE_FERM_DEFAULTS[styleKey] : undefined;
+  return !!style && style.coldH > 0 && !style.coldHRequired && !isLevainStyle(styleKey!) && styleKey !== 'pain_seigle' && styleKey !== 'pain_au_seigle';
+}
+/** The plan window (mix to bake, hours) whose dough spends about `coldH` hours in the fridge, and a band of 12 h
+ *  either side so the bake time and the baker's busy times (and night rule) come first, the fridge time last
+ *  (owner's priority). The yeast follows the plan through the yeast model. Null when the window does not fit in
+ *  `maxH` (the time left) or the style's plan has no cold phase there. */
+export function fridgeTimeTiming(coldH: number, o: FermentationTimingInput): EnteredYeastTiming | null {
+  const maximum = Math.min(96, o.maxH ?? 96), minimum = 2 + o.preheatMin / 60;
+  let w = coldH + 6;
+  for (let i = 0; i < 8; i++) {
+    let cold: number;
+    try {
+      const sched = buildSchedule(new Date(+o.bake - w * 3600000), o.bake, [], o.kitchenTemp, o.preheatMin, o.mixerType, o.styleKey, o.numItems, o.mixingBatches, false, 1, o.exitLeadMin, o.planLadder);
+      cold = sched.totalColdHours;
+    } catch { return null; }
+    if (!(cold > 0)) return null;
+    const gap = coldH - cold;
+    if (Math.abs(gap) < 0.125) break;
+    w += gap;
+  }
+  w = Math.round(w * 4) / 4;
+  if (!(w <= maximum + 1e-9) || w < minimum) return null;
+  return { center: w, from: Math.min(maximum, w + 12), to: Math.max(minimum, w - 12) };
+}
+/** The longest fridge time whose window fits in `maxH` (the "longest that fits" offer), or null. */
+export function longestFittingFridgeTime(o: FermentationTimingInput): number | null {
+  for (const h of [...FRIDGE_TIME_CHOICES].reverse()) if (fridgeTimeTiming(h, o)) return h;
+  return null;
 }
 
 /** The "bake straight from the fridge" variant of a plan whose final fridge exit

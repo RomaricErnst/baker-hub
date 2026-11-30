@@ -1,0 +1,52 @@
+// Bake order and pacing for a pizza party (round 27, owner: "for party quantities, a bake order and pacing").
+// Planning guidance, not measurements: the per-pizza minutes are the oven allowances of ovenWindow.ts.
+import type { Pizza } from '../lib/toppingTypes';
+
+/** Party quantities start here: below it the order is obvious and pacing needs no plan. */
+export const PARTY_PACING_FROM = 6;
+/** A round at the table: pizzas that come out within about this long are served together. */
+const WAVE_TARGET_MIN = 12;
+
+/** Minutes per pizza, the oven's surface reheating included (ovenBusyMinutes: a pizza oven about 2, a home oven
+ *  with a steel 7 + 3, another home oven 12 + 3). */
+export function minutesPerPizza(ovenType: string | null | undefined): number {
+  if (ovenType === 'pizza_oven' || ovenType === 'electric_pizza') return 2;
+  return ovenType === 'home_oven_steel' ? 10 : 15;
+}
+
+export interface PartyPacing {
+  /** Pizzas per wave, served together. */
+  wave: number;
+  /** Minutes one wave takes. */
+  waveMin: number;
+  waves: number;
+  totalMin: number;
+  /** The order to bake them in: hottest bakes first while the oven is at its hottest, the sweet ones last. */
+  order: Array<{ pizza: Pizza; qty: number }>;
+}
+
+const HEAT: Record<string, number> = { high: 0, mid: 1, low: 2 };
+
+export function partyPacing(entries: Array<{ pizza: Pizza; qty: number }>, ovenType: string | null | undefined, dessertIds: ReadonlySet<string> = new Set()): PartyPacing | null {
+  const total = entries.reduce((sum, entry) => sum + Math.max(0, entry.qty), 0);
+  if (total < PARTY_PACING_FROM) return null;
+  const each = minutesPerPizza(ovenType);
+  const wave = Math.max(1, Math.floor(WAVE_TARGET_MIN / each));
+  const order = [...entries].filter(entry => entry.qty > 0).sort((a, b) =>
+    Number(dessertIds.has(a.pizza.id)) - Number(dessertIds.has(b.pizza.id))
+    || (HEAT[a.pizza.ovenTemp] ?? 1) - (HEAT[b.pizza.ovenTemp] ?? 1)
+    || a.pizza.ingredients.length - b.pizza.ingredients.length);
+  return { wave, waveMin: wave * each, waves: Math.ceil(total / wave), totalMin: total * each, order };
+}
+
+/** "Bake in waves of 6, about 12 min each" / « Cuisez par vagues de 6, environ 12 min chacune »; one at a time:
+ *  "One at a time, about 15 min each". */
+export function pacingLine(p: PartyPacing, fr: boolean): string {
+  if (p.wave > 1) return fr ? `Cuisez par vagues de ${p.wave}, environ ${p.waveMin} min chacune` : `Bake in waves of ${p.wave}, about ${p.waveMin} min each`;
+  return fr ? `Une à la fois, environ ${p.waveMin} min chacune` : `One at a time, about ${p.waveMin} min each`;
+}
+
+/** The whole service, in hours as a baker reads it: 5-minute steps under an hour, quarters above. */
+export function pacingHours(totalMin: number): number {
+  return totalMin < 60 ? Math.round(totalMin / 5) * 5 / 60 : Math.round(totalMin / 15) / 4;
+}

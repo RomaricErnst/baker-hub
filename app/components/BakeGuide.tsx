@@ -28,7 +28,7 @@ import { toggleStepCompletion, guideStepSignatures, remapCompletedSteps, clockMa
 import { mixingBatchPlan, largeManualDough } from '../utils/mixingBatches';
 import PhaseSummary from './PhaseSummary';
 import WaterPreparation, { waterSplit, waterGuideLine, type WaterSource, type WaterSettingsProps } from './WaterPreparation';
-import { type UnitSystem, displayTemp, displayWeight, formatPlanClock, clockRange, tempC, tempRange } from '../utils/units';
+import { type UnitSystem, displayTemp, displayWeight, displaySaltWeight, formatPlanClock, clockRange, tempC, tempRange } from '../utils/units';
 import { getPrefPeakH_RT, getStarterFridgeWarmupH } from './FermentChart';
 import { GUIDE_FAQ } from '../lib/guideFaq';
 import { WOOD_OVEN_FAQ } from '../lib/woodOvenFaq';
@@ -204,6 +204,12 @@ const StepsLeadCtx = createContext<{ bold: string; note: string } | null>(null);
 const UnitsCtx = createContext<UnitSystem>('metric');
 // Whether the plan has a cold stage: fridge questions stay out of plans without one.
 const PlanHasFridgeCtx = createContext(true);
+/** Maestro's bake facts for every step's "Ask about this step" line (round 27, H3). */
+type MaestroBase = { styleKey: string; kitchenTemp: number; prefermentType?: string; locale: string; ovenType?: string; recipeContext?: string };
+const MaestroCtx = createContext<MaestroBase | null>(null);
+/** The step's own question id and title, set by its tips (StepExtras) when it has them. */
+type AskSpec = { id: string; title: string };
+const AskSlotCtx = createContext<((spec: AskSpec) => void) | null>(null);
 function useWeightText() {
   const units = useContext(UnitsCtx);
   const locale = useLocale();
@@ -402,6 +408,8 @@ function StepCard({
   const TitleContainer = overview ? 'button' : 'div';
   // A late tap on a timed action: the baker says whether it was done as planned or just now (round 26, B1.2).
   const [lateAsk, setLateAsk] = useState<number | null>(null);
+  // The step's question line (round 27, H3): its tips name the subject; a step without tips asks about itself.
+  const [askSpec, setAskSpec] = useState<AskSpec | null>(null);
   const tap = () => {
     if (!done && onDoneAt && at !== undefined && Date.now() - at > RECORDED_ON_PLAN_MS) { setLateAsk(Date.now()); return; }
     setLateAsk(null); onDone();
@@ -439,7 +447,8 @@ function StepCard({
               {fr ? 'Étape faite' : 'Step done'}
             </label>}
         {lateAsk !== null && !done && at !== undefined && onDoneAt && <LateDoneChoice fr={fr} plannedAt={at} tappedAt={lateAsk} onPlanned={() => { setLateAsk(null); onDone(); }} onAt={t => { setLateAsk(null); onDoneAt(t); }}/>}
-        {children}
+        <AskSlotCtx.Provider value={setAskSpec}>{children}</AskSlotCtx.Provider>
+        {!preview && <StepAsk spec={askSpec ?? { id: 'step', title }} />}
         <div className="bh-guide-actions" style={{position:'relative',borderTop:`1px solid ${D.border}`,marginTop:24,background:D.warm,paddingTop:12,paddingBottom:'max(8px, env(safe-area-inset-bottom))'}}>
         {preview ? <button type="button" onClick={onReturnCurrent} style={{minHeight:44}}>{fr ? 'Revenir à l’étape en cours' : 'Back to current step'}</button>
           : batchCompletion && !done ? <button type="button" onClick={onDone} style={{minHeight:44,padding:'8px 12px',marginBottom:8,border:`1px solid ${D.terra}`,borderRadius:10,background:D.terra,color:'white',cursor:'pointer'}}>{completeLabel}</button>
@@ -494,14 +503,17 @@ export function askPlaceholder(stepId: string, fr: boolean): string {
   if (id === 'starter') return pick('My starter is not rising…', 'Mon levain ne monte pas…');
   if (id === 'poolish') return pick('Is my poolish ready?', 'Mon poolish est-il prêt ?');
   if (id === 'biga') return pick('Is my biga ready?', 'Ma biga est-elle prête ?');
+  if (id === 'step') return pick('What should I check now?', 'Que dois-je vérifier maintenant ?');
   return pick('My dough is sticky…', 'Ma pâte colle…');
 }
 
 // ── Ask Maestro — a question about this step, in words (24 Nov 2026 round 18: photo verdicts were wrong
 // too often to keep, so Maestro reads no photos). ─────────
-export function AskMaestro({ stepId, stepTitle, styleKey, kitchenTemp, prefermentType, locale, ovenType, recipeContext }: {
+export function AskMaestro({ stepId, stepTitle, styleKey, kitchenTemp, prefermentType, locale, ovenType, recipeContext, stepFacts, autoFocus = false }: {
   stepId: string; stepTitle: string; styleKey: string; kitchenTemp: number;
   prefermentType?: string; locale: string; ovenType?: string; recipeContext?: string;
+  /** The step's own instructions as shown (rack, preheat time, oven method, temperatures), read when asked (round 27, H3). */
+  stepFacts?: () => string; autoFocus?: boolean;
 }) {
   const [q, setQ] = useState('');
   const [answer, setAnswer] = useState<string | null>(null);
@@ -514,7 +526,7 @@ export function AskMaestro({ stepId, stepTitle, styleKey, kitchenTemp, prefermen
     if (!question || loading) return;
     setLoading(true); setError(null); setAnswer(null);
     try {
-      const body = JSON.stringify({ question, stepId, stepTitle, styleKey, kitchenTemp, prefermentType, locale, ovenType, recipeContext });
+      const body = JSON.stringify({ question, stepId, stepTitle, styleKey, kitchenTemp, prefermentType, locale, ovenType, recipeContext, stepFacts: stepFacts?.() || undefined });
       // A token from before a deployment or past its time: one fresh try, silently (askPost).
       const res = await askPost('bake-coach', body);
       const data = await res.json().catch(() => ({}));
@@ -539,6 +551,7 @@ export function AskMaestro({ stepId, stepTitle, styleKey, kitchenTemp, prefermen
           onChange={e => setQ(e.target.value)}
           onKeyDown={e => { if (e.key === 'Enter') ask(); }}
           placeholder={askPlaceholder(stepId, l === 'fr')}
+          autoFocus={autoFocus}
           style={{
             flex: 1, border: `1px solid ${D.border}`, borderRadius: '8px', minHeight: 44, boxSizing: 'border-box',
             padding: '8px 12px', fontSize: '16px', fontFamily: 'var(--font-ui)',
@@ -594,13 +607,40 @@ export function AskMaestro({ stepId, stepTitle, styleKey, kitchenTemp, prefermen
   );
 }
 
+/** The step's own words, as shown, for Maestro (round 27, H3: Maestro said "a shelf in the lower third" beside
+ *  "upper-middle rack", and 20–30 min of preheat beside the plan's 45): the open step's text without its tips, the
+ *  question box and the step buttons. Read when the baker asks, never during render. */
+export function stepFactsText(section: Element | null): string {
+  if (!section) return '';
+  const copy = section.cloneNode(true) as Element;
+  copy.querySelectorAll('details, [data-ask-maestro], [data-step-ask], .bh-guide-actions, button, input, label[data-step-done], [data-late-done]').forEach(node => node.remove());
+  return (copy.textContent ?? '').replace(/\s+/g, ' ').trim().slice(0, 1500);
+}
+
+/** A quiet line under each guide step: "Ask about this step" opens the question box; the tips stay folded. */
+function StepAsk({ spec }: { spec: AskSpec }) {
+  const base = useContext(MaestroCtx);
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  if (!base) return null;
+  const fr = base.locale === 'fr';
+  return <div ref={ref} data-step-ask style={{ marginTop: 16 }}>
+    {!open && <button type="button" data-step-ask-open aria-expanded={false} onClick={() => setOpen(true)} style={{ minHeight: 44, padding: '10px 0', border: 0, background: 'transparent', font: 'inherit', fontSize: 15, color: D.terra, textDecoration: 'underline', textUnderlineOffset: 3, cursor: 'pointer' }}>
+      {fr ? 'Poser une question sur cette étape' : 'Ask about this step'}
+    </button>}
+    {open && <AskMaestro stepId={spec.id} stepTitle={spec.title} styleKey={base.styleKey} kitchenTemp={base.kitchenTemp} prefermentType={base.prefermentType}
+      locale={base.locale} ovenType={base.ovenType} recipeContext={base.recipeContext} autoFocus
+      stepFacts={() => stepFactsText(ref.current?.closest('[data-guide-step]') ?? null)} />}
+  </div>;
+}
+
 // ── Step extras — practical tips and optional questions ─────────────
 // Keeps the timeline clean: the step card shows only "what to do";
 // Practical advice and optional troubleshooting are sibling disclosures, never nested.
 // Inside the closed disclosure the questions and figure titles are bold
 // paragraphs, not headings: a heading in collapsed content was read out as an
 // empty heading in the Preparation outline.
-function StepExtras({ tips, visuals, faqKey, faqOverride, coachStepId, coachTitle, styleKey, kitchenTemp, prefermentType, locale, ovenType, recipeContext }: {
+function StepExtras({ tips, visuals, faqKey, faqOverride, coachStepId, coachTitle, styleKey, locale, ovenType }: {
   tips: React.ReactNode;
   visuals?: React.ReactNode;
   faqKey?: string;
@@ -648,6 +688,10 @@ function StepExtras({ tips, visuals, faqKey, faqOverride, coachStepId, coachTitl
     cool:['Conseils de conservation','Storage tips'],
   };
   const helpTitle = (helpTitles[faqKey ?? coachStepId ?? ''] ?? ['Conseils pour cette étape','Tips for this step'])[l === 'fr' ? 0 : 1];
+  // The question box is the step's own line now (StepAsk, round 27 H3): the tips name its subject.
+  const setAsk = useContext(AskSlotCtx);
+  const askId = coachStepId ?? faqKey ?? 'mix';
+  useEffect(() => { setAsk?.({ id: askId, title: coachTitle }); }, [setAsk, askId, coachTitle]);
   return (
     <div>
       <details style={{ marginTop:16, borderTop:`1px solid ${D.border}`, paddingTop:8 }}>
@@ -660,9 +704,6 @@ function StepExtras({ tips, visuals, faqKey, faqOverride, coachStepId, coachTitl
             <p style={{fontSize:14,lineHeight:1.6,margin:0,color:D.ash}}>{guideUnitText(l === 'en' ? ovenTopWord(f.a[l]) : f.a[l], units, l)}</p>
           </div>)}
         </div>}
-        <AskMaestro stepId={coachStepId ?? faqKey ?? 'mix'} stepTitle={coachTitle}
-          styleKey={styleKey} kitchenTemp={kitchenTemp} prefermentType={prefermentType}
-          locale={locale} ovenType={ovenType} recipeContext={recipeContext}/>
       </details>
     </div>
   );
@@ -1012,6 +1053,7 @@ export default function BakeGuide({sharedOven,sharedStarterFeed,onStarterFed, on
   const bgPoolishG = batch?.portion.preferment || null;
   // The bake's own numbers for Maestro (one builder with Pizza Party's box, `buildMaestroContext`).
   const maestroRecipeContext = buildMaestroContext({ recipe, schedule, styleKey, numItems, hydration, kitchenTemp, prefermentType, ovenType });
+  const maestroBase: MaestroBase = { styleKey, kitchenTemp, prefermentType, locale: locale ?? 'en', ovenType, recipeContext: maestroRecipeContext };
 
   const bgFlour90Label = bgMainFlour && bgWater90 ? (l === 'fr' ? `${bgMainFlour}g de farine + ${bgWater90}g d’eau (90%)` : `${bgMainFlour}g flour + ${bgWater90}g water (90%)`) : (l === 'fr' ? 'Farine + 90% de votre eau' : 'Flour + 90% of your water');
   const bgSaltLabel    = bgSaltG ? (l === 'fr' ? `Ajoutez le sel (${bgSaltG}g)` : `Add salt (${bgSaltG}g)`) : (l === 'fr' ? 'Ajoutez le sel' : 'Add salt');
@@ -1338,14 +1380,14 @@ export default function BakeGuide({sharedOven,sharedStarterFeed,onStarterFed, on
 
   if (recipe?.enrichment?.unsupportedMethod) return <p role="alert">{l === 'fr' ? 'Modifiez le choix de levure dans les réglages et recalculez cette formule enrichie avant de suivre les étapes.' : 'Update the leavening choice in setup and recalculate this enriched formula before following the steps.'}</p>;
 
-  if (breadProtocol?.method === 'unleavened') return <StepTimesCtx.Provider value={stepTimesCtx}><UnitsCtx.Provider value={u}><PlanHasFridgeCtx.Provider value={hasCold}><SimpleModeCtx.Provider value={!!simpleMode}>
+  if (breadProtocol?.method === 'unleavened') return <MaestroCtx.Provider value={maestroBase}><StepTimesCtx.Provider value={stepTimesCtx}><UnitsCtx.Provider value={u}><PlanHasFridgeCtx.Provider value={hasCold}><SimpleModeCtx.Provider value={!!simpleMode}>
     <div style={{display:'flex',flexDirection:'column',gap:currentStep===0?4:16}}>
       {progressControl}
       {!progressTarget&&<button type="button" onClick={() => setCurrentStep(0)} style={{minHeight:44,padding:'8px 16px',border:`1px solid ${D.border}`,borderRadius:10,background:D.warm}}>{overviewLabel}</button>}
       <StepCard number={n()} {...sc(true)} icon={<IconMix />} title={t('stepTitles.mixDough')} time={displayedMixTime} duration={displayedMixDuration} overviewNote={mixingOverviewNote}>
         {serialMixNote}
         <Section icon="" title={l === 'fr' ? 'À incorporer' : 'Use now'}>
-          {batch && Object.entries(batch.portion).filter(([,grams]) => grams > 0).map(([key,grams]) => <p key={key}>{({flour:l === 'fr' ? 'Farine' : 'Flour',water:l === 'fr' ? 'Eau' : 'Water',salt:l === 'fr' ? 'Sel' : 'Salt',oil:l === 'fr' ? 'Huile' : 'Oil',sugar:l === 'fr' ? 'Sucre' : 'Sugar'} as Record<string,string>)[key] ?? key} · {displayWeight(grams,u,l)}</p>)}
+          {batch && Object.entries(batch.portion).filter(([,grams]) => grams > 0).map(([key,grams]) => <p key={key}>{({flour:l === 'fr' ? 'Farine' : 'Flour',water:l === 'fr' ? 'Eau' : 'Water',salt:l === 'fr' ? 'Sel' : 'Salt',oil:l === 'fr' ? 'Huile' : 'Oil',sugar:l === 'fr' ? 'Sucre' : 'Sugar'} as Record<string,string>)[key] ?? key} · {key === 'salt' ? displaySaltWeight(grams,u,l) : displayWeight(grams,u,l)}</p>)}
           <Steps items={[{bold:l === 'fr' ? 'Réunissez la farine, le sel, l’eau et la matière grasse pesés. Pétrissez jusqu’à obtenir une pâte lisse et souple.' : 'Combine the measured flour, salt, water and fat. Knead until smooth and pliable.',note:''}]} />
         </Section>
       </StepCard>
@@ -1373,9 +1415,10 @@ export default function BakeGuide({sharedOven,sharedStarterFeed,onStarterFed, on
       </BottomActions>}
       {completionEnabled&&(!phase||phase==='cooking')&&!onNavigateToFillings&&doneSteps.has(totalSteps)&&<JourneyCompletion isFr={l==='fr'} onSave={onSave} onShare={onShare} onRepeat={onRepeat} resultNotes={resultNotes} onResultNotesChange={onResultNotesChange} sessionSaved={sessionSaved}/>}
     </div>
-  </SimpleModeCtx.Provider></PlanHasFridgeCtx.Provider></UnitsCtx.Provider></StepTimesCtx.Provider>;
+  </SimpleModeCtx.Provider></PlanHasFridgeCtx.Provider></UnitsCtx.Provider></StepTimesCtx.Provider></MaestroCtx.Provider>;
 
   return (
+    <MaestroCtx.Provider value={maestroBase}>
     <StepTimesCtx.Provider value={stepTimesCtx}>
     <UnitsCtx.Provider value={u}>
     <PlanHasFridgeCtx.Provider value={hasCold}>
@@ -2415,5 +2458,6 @@ export default function BakeGuide({sharedOven,sharedStarterFeed,onStarterFed, on
     </PlanHasFridgeCtx.Provider>
     </UnitsCtx.Provider>
     </StepTimesCtx.Provider>
+    </MaestroCtx.Provider>
   );
 }

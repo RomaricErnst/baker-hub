@@ -173,7 +173,7 @@ for(const locale of ['fr','en'])test(`${locale} simple: one decision card keeps 
  const {plan}=await seedParty(page,locale,'simple');
  const decision=page.locator('[data-simple-decision]');
  await expect(decision).toBeVisible();
- await expect(decision).toContainText(locale==='fr'?/la pâte doit sortir du réfrigérateur à .*pendant vos heures de travail/:/your dough needs to leave the fridge at .*during work hours/);
+ await expect(decision).toContainText(locale==='fr'?/ce plan sort la pâte du réfrigérateur à .* avant\), pendant vos heures de travail/:/this plan takes your dough out of the fridge at .* before\), during work hours/);
  await expect(page.locator('.bh-fridge-arrangement')).toHaveCount(0);
  await expect(page.locator('.bh-plan-notice')).toHaveCount(0);
  await expect(page.getByRole('button',{name:locale==='fr'?/^Je peux assurer cette étape/:/^I can cover this step/})).toHaveCount(0);

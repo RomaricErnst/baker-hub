@@ -2,7 +2,7 @@
  * measured the way the recipe card does. Pure, so the page can build its list
  * from the live recipe with one call.
  */
-import { displayWeight, type UnitSystem } from '../utils/units';
+import { displayWeight, SALT_OZ_FROM_G, type UnitSystem } from '../utils/units';
 import { formatYeastDose } from '../utils/prefermentDose';
 
 export interface DoughShoppingItem { name: string; amount: string; tickKey?: string; hint?: string }
@@ -82,7 +82,8 @@ export function doughShoppingItems(input: {
   const { recipe, yeastType, locale, units = 'metric', flourName, feedsListed = false } = input;
   const fr = locale === 'fr';
   // Whole grams on a shopping list; the selected unit system like the recipe.
-  const weight = (grams: number) => displayWeight(Math.round(grams), units, locale).replace(' ', ' ');
+  const weightIn = (grams: number, system: UnitSystem) => displayWeight(Math.round(grams), system, locale).replace(' ', ' ');
+  const weight = (grams: number) => weightIn(grams, units);
   // The recipe card lists the dough's flour without the starter's; the list buys
   // both, so the first flour line says how much of it is in the starter.
   const starterGrams = yeastType === 'sourdough' && !recipe.preferment && recipe.sourdough && typeof recipe.sourdough === 'object'
@@ -96,7 +97,8 @@ export function doughShoppingItems(input: {
   if (starterHint && !feedsListed && flourRows[0]) flourRows[0] = { ...flourRows[0], hint: starterHint };
   const items: DoughShoppingItem[] = [
     ...flourRows,
-    { tickKey: 'dough_1', name: fr ? 'Sel' : 'Salt', amount: weight(recipe.salt) },
+    // Salt under an ounce stays in grams (round 27, H5).
+    { tickKey: 'dough_1', name: fr ? 'Sel' : 'Salt', amount: units === 'imperial' && recipe.salt < SALT_OZ_FROM_G ? weightIn(recipe.salt, 'metric') : weight(recipe.salt) },
   ];
   const yeastGrams = recipe.preferment != null ? recipe.preferment.prefYeastGrams + (recipe.preferment.finalYeastGrams ?? 0) : recipe.yeast?.convertedGrams;
   const leavened = yeastType === 'sourdough' || (!!yeastGrams && yeastGrams > 0);

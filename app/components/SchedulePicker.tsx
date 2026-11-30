@@ -3,14 +3,14 @@ import {starterFeedLabelFor} from '../utils/starterBuild';
 import { BREAD_FERMENTATION_DEFAULTS, getBreadProtocol, breadActiveCookMinutes } from '../utils/breadProfiles';
 import { breadOvenQuestion } from '../utils/breadNames';
 import { ovenClash, ovenBusyClause, ovenUseEnd, type OvenUse } from '../utils/ovenWindow';
-import { loadProfile, updateProfile, DEFAULT_BLOCKERS, type StandardBlocker } from '../lib/profile';
+import { loadProfile, updateProfile, DEFAULT_BLOCKERS, loadCustomBusy, saveCustomBusy, type StandardBlocker, type CustomBusyTime } from '../lib/profile';
 import { formatClock, formatBakeDateTime } from '../utils/units';
 import { useState, useMemo, useEffect, useRef, useId, useCallback } from 'react';
 import { useTranslations, useLocale } from 'next-intl';
 import { computePreMixStretchFactor, computeStarterPeakMs, mixNearPeak, planIntermediateFeeds, preMixRiseH, restStretchFactor } from '../utils/starterPeak';
 import { peakAround, peakNote } from '../utils/peakTime';
 import { starterStepShownTime, inventedStarterHistory } from '../utils/sharedStarter';
-import { type AvailabilityBlock, type EnteredYeastTiming, type PlanLadder, type PlanShape, type ScheduleResult, enteredYeastTiming, starterBulkFactor as starterBulkFactorFor, raisedStarterPcts, hoursLabel, requiredPrefWarmupH, requiredPrefCooldownH, findScheduleRepair, buildSchedule, REQUIRED_COLD_MIN_HOURS, fermentationBudget, sourdoughBulkH, bakeFromFridgeOption, shortWarmupOption, BAKE_FROM_FRIDGE_STYLES, fridgeSpellCount } from '../utils';
+import { type AvailabilityBlock, type EnteredYeastTiming, type PlanLadder, type PlanShape, type ScheduleResult, enteredYeastTiming, starterBulkFactor as starterBulkFactorFor, raisedStarterPcts, fridgeTimeTiming, fridgeTimeOffered, hoursLabel, requiredPrefWarmupH, requiredPrefCooldownH, findScheduleRepair, buildSchedule, REQUIRED_COLD_MIN_HOURS, fermentationBudget, sourdoughBulkH, bakeFromFridgeOption, shortWarmupOption, BAKE_FROM_FRIDGE_STYLES, fridgeSpellCount } from '../utils';
 import { formatDuration } from '../utils/duration';
 import { earliestQuarterStart, quarterStartNoEarlier } from '../utils/startNotice';
 import { getPrefOptH, getPrefPeakH_RT, getStarterTroughH, getStarterFridgeWarmupH } from './FermentChart';
@@ -23,7 +23,7 @@ import {assessScheduleDraft} from '../utils/scheduleDraft';
 import {recommendRipePoolish, ripenFixedPoolish, ripenPoolish, type PoolishPeakCheck} from '../utils/poolishRipeness';
 import { uncovered, type EntryPlan } from '../utils/yeastEntry';
 import {prefermentConditioningAction,withNightRule,proposeScheduleEdit, validateScheduleCandidate, findFixedBakeSchedule, recommendPreferment, laterBakeAlternative, scheduleEditSlots, type EditInput, type EditTimes} from '../utils/scheduleEdit';
-import { busyHit, isDeepNight, isQuickAction, withMainEdges, isOvernightPreparation, newNightHandsOn, planActions, blockClock, chronologicalBlocks, profileBlocksForBake, recurringBlockEntries, selectedAvailabilityCount, foldActionLabel, isTimeBlocked, findAvailabilityConflicts, getFinalFridgeRemoval, isFridgeRemovalCovered, type AvailabilityAction } from '../utils/scheduleAvailability';
+import { busyHit, isDeepNight, isQuickAction, withMainEdges, isOvernightPreparation, newNightHandsOn, planActions, blockClock, chronologicalBlocks, personBlocksForBake, customBlocksForBake, repeatingBusyLabels, recurringBlockEntries, selectedAvailabilityCount, foldActionLabel, isTimeBlocked, findAvailabilityConflicts, getFinalFridgeRemoval, isFridgeRemovalCovered, type AvailabilityAction } from '../utils/scheduleAvailability';
 import { kneadMinFor, bigaWindow, bigaCoolOffered, type BigaStorage, type MixerType } from '../data';
 import { prefermentYeastTiming, prefermentYeastStorages, prefermentMassG, type FlourPreferment } from '../utils/prefermentYeast';
 import type {BakeExecution} from '../utils/bakeExecution';
@@ -89,13 +89,15 @@ export const ENRICHED_OVERNIGHT_MAX_H = 16;
  *  between a short bulk and the shaping. */
 export const OVERNIGHT_FROM_H = 27;
 const OVERNIGHT_EXCLUDED = new Set(['pain_au_seigle', 'pain_seigle']);
-export function overnightReachH(styleKey: string | undefined, d: { coldH: number; rtH: number; coldHRequired?: boolean }): number | null {
-  if (!styleKey || OVERNIGHT_EXCLUDED.has(styleKey) || d.coldHRequired || !(d.coldH > 0)) return null;
-  return Math.min(OVERNIGHT_FROM_H, 2 * d.coldH + d.rtH);
+export function overnightReachH(styleKey: string | undefined, d: { coldH: number; rtH: number; coldHRequired?: boolean; optionalColdH?: number }): number | null {
+  // Round 27 (T1): a room-temperature style with an optional overnight cold reaches back as a cold-retarded one does.
+  const coldH = d.coldH > 0 ? d.coldH : d.optionalColdH ?? 0;
+  if (!styleKey || OVERNIGHT_EXCLUDED.has(styleKey) || d.coldHRequired || !(coldH > 0)) return null;
+  return Math.min(OVERNIGHT_FROM_H, 2 * coldH + d.rtH);
 }
-export function commercialReadinessWindow({ coldH, preferredColdH, rtH, minTotalFermH, coldHRequired,
+export function commercialReadinessWindow({ coldH, preferredColdH, rtH, minTotalFermH, coldHRequired, optionalColdH,
   flourStrength, kitchenTemp, preheatMin, totalWindowH, styleKey, busy = false,
-}: { coldH: number; preferredColdH?: number; rtH: number; minTotalFermH?: number; coldHRequired?: boolean;
+}: { coldH: number; preferredColdH?: number; rtH: number; minTotalFermH?: number; coldHRequired?: boolean; optionalColdH?: number;
   flourStrength: number; kitchenTemp: number; preheatMin: number; totalWindowH: number;
   /** With `busy` (the baker has busy times), the weekday-dinner reach (round 26, `overnightReachH`). */
   styleKey?: string; busy?: boolean;
@@ -114,7 +116,10 @@ export function commercialReadinessWindow({ coldH, preferredColdH, rtH, minTotal
     // Enriched doughs retard overnight: mixed in the evening, shaped before bed and
     // baked in the morning is the usual home schedule, so their plans may run to
     // ENRICHED_OVERNIGHT_MAX_H instead of stopping at the short sweet spot.
-    from: hasCold ? Math.min(72, Math.max(coldH + rtH + plateau, coldHRequired ? ENRICHED_OVERNIGHT_MAX_H : 0, busy ? overnightReachH(styleKey, { coldH, rtH, coldHRequired }) ?? 0 : 0)) : rtH + plateau,
+    // Round 27 (T1): with busy times, a room-temperature style with an optional overnight cold reaches back to the
+    // evening before (its plan beyond the room window takes the cold, buildSchedule's overnightColdH).
+    from: hasCold ? Math.min(72, Math.max(coldH + rtH + plateau, coldHRequired ? ENRICHED_OVERNIGHT_MAX_H : 0, busy ? overnightReachH(styleKey, { coldH, rtH, coldHRequired }) ?? 0 : 0))
+      : busy && optionalColdH ? Math.max(rtH + plateau, overnightReachH(styleKey, { coldH, rtH, coldHRequired, optionalColdH }) ?? 0) : rtH + plateau,
     to: minTotalFermH ?? minimumRT + 1,
   };
 }
@@ -327,6 +332,10 @@ interface SchedulePickerProps extends WarmupInputs {
   /** Present only when the planner may raise the levain % (no baker-entered %): whether
    *  every planned feed, with these ratios, can build that amount (raisedLevainFits). */
   canRaiseStarterPct?: (pct: number, feedRatios: number[]) => boolean;
+  /** Custom's fridge time (round 27, H2): the cold-retard target in hours; null/undefined is Auto (unchanged). */
+  fridgeTimeH?: number | null;
+  /** Other live bakes' hands-on times, busy for a new bake (round 27, H4); empty with one bake (rule B). */
+  otherBakeBusy?: AvailabilityBlock[];
   /** Simple sourdough: the answer from the "Your starter" screen. The page turns it
    *  into starter state (location, last feed, ready now); the picker only hides the
    *  inferred last feed, which the baker never told us. */
@@ -486,6 +495,8 @@ export const STYLE_FERM_DEFAULTS: Record<string, {
   coldH: number; rtH: number;
   preferredColdH?: number; minColdH?: number;
   minTotalFermH: number; coldHRequired?: boolean;
+  /** Round 27 (T1): optional overnight cold (h) for a room-temperature style, only with busy times. */
+  optionalColdH?: number;
 }> = {
   ...BREAD_FERMENTATION_DEFAULTS,
   // Pizza — sweet spot = coldH + rtH. RT durations are minimums; climate adjusts yeast not timing.
@@ -495,8 +506,9 @@ export const STYLE_FERM_DEFAULTS: Record<string, {
   neapolitan:    { coldH: 24, rtH: 2, preferredColdH: 48, minColdH: 12, minTotalFermH: 8  },
   newyork:       { coldH: 24, rtH: 2, preferredColdH: 48, minColdH: 12, minTotalFermH: 8  },
   pizza_romana:  { coldH: 24, rtH: 2, preferredColdH: 48, minColdH: 12, minTotalFermH: 6  },
-  roman:         { coldH: 0,  rtH: 6, minColdH: 0,        minTotalFermH: 4  },
-  pan:           { coldH: 0,  rtH: 5, minColdH: 0,        minTotalFermH: 3  },
+  // Round 27 (T1): optional overnight cold, only with busy times (utils.ts STYLE_FERM_DEFAULTS, FermentChart, in step).
+  roman:         { coldH: 0,  rtH: 6, minColdH: 0,        minTotalFermH: 4, optionalColdH: 24 },
+  pan:           { coldH: 0,  rtH: 5, minColdH: 0,        minTotalFermH: 3, optionalColdH: 24 },
   sourdough:     { coldH: 24, rtH: 4, preferredColdH: 48, minColdH: 12, minTotalFermH: 12 },
   // Bread
   pain_campagne: { coldH: 18, rtH: 3, preferredColdH: 24, minColdH: 8,  minTotalFermH: 10 },
@@ -651,6 +663,15 @@ function computeSuggestion(
   };
 }
 
+const NO_BLOCKS: AvailabilityBlock[] = [];
+/** A busy time by the baker's own name (round 27, H7): "during “Sleep”" / « pendant « Sommeil » »; another live
+ *  bake's hands-on time: "during your other bake, Pizza night". */
+export function namedBusy(label: string, fr: boolean): string {
+  const other = /^(.*) · (?:other bake|autre fournée)$/.exec(label);
+  if (other) return fr ? `pendant votre autre fournée, ${other[1]}` : `during your other bake, ${other[1]}`;
+  return fr ? `pendant « ${label} »` : `during “${label}”`;
+}
+
 // ── Workday helper ────────────────────────────
 function presetHours(key:'sleep'|'work'):StandardBlocker {
   return loadProfile()?.blockers?.[key] ?? DEFAULT_BLOCKERS[key];
@@ -777,14 +798,15 @@ export function commercialPrefermentWindow(type:string,inFridge:boolean,kitchenT
 }
 
 /** Check only the remaining plan against an explicitly recorded first action. */
-export function validateConfirmedBake({prefermentFlourPct,doughMassG,hydrationPct,flourTempC,targetDoughTemp,completedMixAt,execution,start,bake,blocks,kitchenTemp,fridgeTemp,styleKey,flourStrength,preheatMin,exitLeadMin,planLadder,mixerType,numItems,mixingBatches,formulaValid}:WarmupInputs & {exitLeadMin?:PlanShape;planLadder?:PlanLadder;completedMixAt?:number;formulaValid?:EditInput['formulaValid'];execution:BakeExecution;start:Date;bake:Date;blocks:AvailabilityBlock[];kitchenTemp:number;fridgeTemp:number;styleKey:string;flourStrength:number;preheatMin:number;mixerType:MixerType;numItems:number;mixingBatches:number}) {
+export function validateConfirmedBake({prefermentFlourPct,doughMassG,hydrationPct,flourTempC,targetDoughTemp,completedMixAt,execution,start,bake,blocks,kitchenTemp,fridgeTemp,styleKey,flourStrength,preheatMin,exitLeadMin,planLadder,mixerType,numItems,mixingBatches,formulaValid,fridgeTimeH}:WarmupInputs & {fridgeTimeH?:number;exitLeadMin?:PlanShape;planLadder?:PlanLadder;completedMixAt?:number;formulaValid?:EditInput['formulaValid'];execution:BakeExecution;start:Date;bake:Date;blocks:AvailabilityBlock[];kitchenTemp:number;fridgeTemp:number;styleKey:string;flourStrength:number;preheatMin:number;mixerType:MixerType;numItems:number;mixingBatches:number}) {
   const prefHours=execution.method==='none'?0:(+start-execution.actualAt)/3600000;
   const thermal={prefermentFlourPct,doughMassG,hydrationPct,flourTempC,targetDoughTemp,mixerType,prefermentType:execution.method,prefInFridge:execution.inFridge,styleKey,kitchenTemp,fridgeTemp};
   const input:EditInput={formulaValid,id:'mix',at:start,start,bake,blocks,kitchenTemp,preheatMin,exitLeadMin,planLadder,mixerType,styleKey,numItems,mixingBatches,
     now:Date.now(),hasPreferment:execution.method!=='none',prefHours,preferDaytime:true,supported:!!STYLE_FERM_DEFAULTS[styleKey],
     completedPrefermentAt:execution.method!=='none'?execution.actualAt:undefined,completedMixAt:completedMixAt??(execution.method==='none'?execution.actualAt:undefined),
     prefWindow:execution.prefWindow,prefWarmupHours:requiredPrefWarmupH(thermal),prefCooldownHours:requiredPrefCooldownH(thermal),
-    window:target=>{const bounds=commercialReadinessWindow({...STYLE_FERM_DEFAULTS[styleKey],styleKey,busy:execution.method==='none'&&blocks.length>0,flourStrength,kitchenTemp,preheatMin,totalWindowH:(+target-(completedMixAt??(execution.method==='none'?execution.actualAt:Date.now())))/3600000});return {from:new Date(+target-bounds.from*3600000),to:new Date(+target-bounds.to*3600000)};},
+    // A chosen fridge time (round 27, H2) keeps its own longer window after the mix is recorded.
+    window:target=>{const bounds=commercialReadinessWindow({...STYLE_FERM_DEFAULTS[styleKey],styleKey,busy:execution.method==='none'&&blocks.length>0,flourStrength,kitchenTemp,preheatMin,totalWindowH:(+target-(completedMixAt??(execution.method==='none'?execution.actualAt:Date.now())))/3600000});const from=fridgeTimeH&&execution.method==='none'?Math.max(bounds.from,fridgeTimeH+18):bounds.from;return {from:new Date(+target-from*3600000),to:new Date(+target-bounds.to*3600000)};},
     methodValid:times=>commercialPrefermentPlanValid({type:execution.method,inFridge:execution.inFridge,mixTime:times.start,bakeTime:times.bake,offsetHours:times.prefHours,blocks,alreadyStarted:true,mixCompleted:completedMixAt!==undefined||execution.method==='none'})};
   return validateScheduleCandidate(input);
 }
@@ -2243,7 +2265,7 @@ export default function SchedulePicker(props: SchedulePickerProps) {
     ? <UnleavenedSchedulePicker {...props} /> : <FermentedSchedulePicker {...props} />;
 }
 
-function FermentedSchedulePicker({ starterLocationAnswered = true, starterMatureAnswered = true, afterBakeInput, onUseCalculatedYeast, enteredYeastShownPct, schedulerSection = 'all', simpleStarterAnswer = null, starterBulkFactor = 1, autoStarterPct = null, onAutoStarterPctChange, keptStarterPlan = false, holdStarterPct = false, canRaiseStarterPct, replanPending = false, onReplanHandled, yeastPctOverride, prefYeastPctOverride, entryNightNode, planEntry, entryTimingFor, poolishStorage = 'auto', bigaStorage = 'auto', poolishPeakAtMix, onSimpleDecisionChange, prefermentFlourPct,doughMassG,hydrationPct,flourTempC,targetDoughTemp, inputsOnly=false, planInline, decisionSheet=false, onDecisionSheetClose, onDecisionSheetBack, completedMixAt, execution, validateMadeFormula, replanRequested=false, onAcceptReplan, onCancelReplan, startTime, eatTime, blocks, preheatMin, exitLeadMin, preheatExtraMin = 0, ovenShare, onOvenKept, mixerType = 'hand', numItems, mixingBatches = 1, mixerCapacityG, itemWeight, wastePct = 0, onEditQuantity, confirmedPlan = false, timingOverrides = {}, styleKey, kitchenTemp, schedule, onChange, bakeType = 'pizza', isSourdough = false, onFeedTimeChange, onStarterEventsChange, savedStarterEvents = [], prefermentType = 'none', onPrefermentValidityChange, onScheduleValidityChange, onPrefOffsetChange, onPrefGoesInFridgeChange, onFridgeOutTimeChange, onUsingPeak2Change, onFeed2TimeChange, onStarterFridgeInTimeChange, onStarterStateChange, starterLocation: starterLocationProp, planningMode: planningModeProp, lastFedTime: lastFedTimeProp, knownPeakTime: knownPeakTimeProp, onStarterLocationChange, onPlanningModeChange, onLastFedTimeChange, onKnownPeakTimeChange, hasNotFedYet: hasNotFedYetProp = null, onHasNotFedYetChange, lastFedAge: lastFedAgeProp, starterMature: starterMatureProp, starterHasRye: starterHasRyeProp, onStarterMatureChange, onStarterHasRyeChange, onLastFedAgeChange, lastFeedRatio: lastFeedRatioProp, onLastFeedRatioChange, nextFeedRatio: nextFeedRatioProp, onNextFeedRatioChange, nextFeedRatioOverride: nextFeedRatioOverrideProp, onNextFeedRatioOverrideChange, ratioMode: ratioModeProp, onRatioModeChange, onStarterPeakTimeChange, starterTimingValid: starterTimingValidProp = true, onStarterTimingValidityChange, mode = 'custom', readyTimeOffsetMinutes, readyTimeLabel, readyTimeNote, onReady, onEditingChange, fridgeTemp = 6, sessionRestored = false, savedPrefOffsetHours, savedPrefGoesInFridge, recipeGenerated = false, flourStrength = 1.0, startTimeInPast = false, tang = 'balanced', onTangChange ,planLadder}: SchedulePickerProps) {
+function FermentedSchedulePicker({ starterLocationAnswered = true, starterMatureAnswered = true, afterBakeInput, onUseCalculatedYeast, enteredYeastShownPct, schedulerSection = 'all', simpleStarterAnswer = null, starterBulkFactor = 1, autoStarterPct = null, onAutoStarterPctChange, keptStarterPlan = false, holdStarterPct = false, canRaiseStarterPct, otherBakeBusy = NO_BLOCKS, fridgeTimeH = null, replanPending = false, onReplanHandled, yeastPctOverride, prefYeastPctOverride, entryNightNode, planEntry, entryTimingFor, poolishStorage = 'auto', bigaStorage = 'auto', poolishPeakAtMix, onSimpleDecisionChange, prefermentFlourPct,doughMassG,hydrationPct,flourTempC,targetDoughTemp, inputsOnly=false, planInline, decisionSheet=false, onDecisionSheetClose, onDecisionSheetBack, completedMixAt, execution, validateMadeFormula, replanRequested=false, onAcceptReplan, onCancelReplan, startTime, eatTime, blocks, preheatMin, exitLeadMin, preheatExtraMin = 0, ovenShare, onOvenKept, mixerType = 'hand', numItems, mixingBatches = 1, mixerCapacityG, itemWeight, wastePct = 0, onEditQuantity, confirmedPlan = false, timingOverrides = {}, styleKey, kitchenTemp, schedule, onChange, bakeType = 'pizza', isSourdough = false, onFeedTimeChange, onStarterEventsChange, savedStarterEvents = [], prefermentType = 'none', onPrefermentValidityChange, onScheduleValidityChange, onPrefOffsetChange, onPrefGoesInFridgeChange, onFridgeOutTimeChange, onUsingPeak2Change, onFeed2TimeChange, onStarterFridgeInTimeChange, onStarterStateChange, starterLocation: starterLocationProp, planningMode: planningModeProp, lastFedTime: lastFedTimeProp, knownPeakTime: knownPeakTimeProp, onStarterLocationChange, onPlanningModeChange, onLastFedTimeChange, onKnownPeakTimeChange, hasNotFedYet: hasNotFedYetProp = null, onHasNotFedYetChange, lastFedAge: lastFedAgeProp, starterMature: starterMatureProp, starterHasRye: starterHasRyeProp, onStarterMatureChange, onStarterHasRyeChange, onLastFedAgeChange, lastFeedRatio: lastFeedRatioProp, onLastFeedRatioChange, nextFeedRatio: nextFeedRatioProp, onNextFeedRatioChange, nextFeedRatioOverride: nextFeedRatioOverrideProp, onNextFeedRatioOverrideChange, ratioMode: ratioModeProp, onRatioModeChange, onStarterPeakTimeChange, starterTimingValid: starterTimingValidProp = true, onStarterTimingValidityChange, mode = 'custom', readyTimeOffsetMinutes, readyTimeLabel, readyTimeNote, onReady, onEditingChange, fridgeTemp = 6, sessionRestored = false, savedPrefOffsetHours, savedPrefGoesInFridge, recipeGenerated = false, flourStrength = 1.0, startTimeInPast = false, tang = 'balanced', onTangChange ,planLadder}: SchedulePickerProps) {
   // A baker-chosen starter % lengthens or shortens the levain room-temperature
   // bulk (starterBulkFactor). The solver windows add the same hours the
   // schedule builder does, so scoring, card and chart stay on one bulk.
@@ -2326,6 +2348,8 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
   const [customLabel, setCustomLabel] = useState('');
   const [customFrom, setCustomFrom] = useState('');
   const [customTo, setCustomTo] = useState('');
+  // Round 27 (H7): a busy time can repeat every day or on weekdays, under its own name.
+  const [customRepeat, setCustomRepeat] = useState<CustomBusyTime['repeat']>('once');
   const [isNarrow, setIsNarrow] = useState(false);
   const [blockerNote, setBlockerNote] = useState<string | null>(null);
   // Simple mode has no chart, so the start row IS the control. Its open state
@@ -2788,7 +2812,7 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
     setPendingEatTime(d);
     setEatTimeSet(true);
     const firstBakeBlocks = !eatTimeSet && !sessionRestored && blocks.length===0
-      ? profileBlocksForBake(new Date(),d,loadProfile()?.blockers ?? DEFAULT_BLOCKERS)
+      ? personBlocksForBake(new Date(),d,loadProfile()?.blockers ?? DEFAULT_BLOCKERS,loadCustomBusy(),otherBakeBusy)
       : blocks;
     solverBlocksRef.current = firstBakeBlocks;
     setLocalBlocks(firstBakeBlocks);
@@ -2814,7 +2838,7 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
     }
     // A chosen yeast amount fixes the fermentation length; search availability
     // around that length instead of the style's default.
-    if (yeastPctOverride !== undefined && !hasPrefActive && yeastTimingFor(et, currentBlocks)) {
+    if ((yeastPctOverride !== undefined || !!fridgeTimeH) && !hasPrefActive && yeastTimingFor(et, currentBlocks)) {
       replanCurrentSchedule(currentBlocks, manualTimesRef.current, true);
       return;
     }
@@ -3054,17 +3078,21 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
     // the old prefix check never matched, so nights were both (a) never
     // regenerated on date change and (b) kept as stale "custom" blocks below.
     const wasNightActive = blocks.some(b => b.label.endsWith(' night'));
-    if (!wasWorkActive && !wasNightActive) return;
+    // The baker's repeating busy times are re-made for the new window, like the presets (round 27, H7).
+    const repeating = loadCustomBusy().filter(c => c.repeat !== 'once' && blocks.some(b => b.label === c.label));
+    if (!wasWorkActive && !wasNightActive && !repeating.length) return;
 
     const freshWorkdays = getWorkdaysInWindow(blockerWindowStart, pendingEatTime);
     const freshNights   = getNightsInWindow(blockerWindowStart, pendingEatTime);
 
     // Keep any custom blocks (non-preset), then re-add active presets
+    const repeatingLabels = repeatingBusyLabels(repeating);
     const customBlocks = blocks.filter(
-      b => !b.label.startsWith('Work · ') && !b.label.endsWith(' night')
+      b => !b.label.startsWith('Work · ') && !b.label.endsWith(' night') && !repeatingLabels.has(b.label)
     );
     const newBlocks = [
       ...customBlocks,
+      ...customBlocksForBake(blockerWindowStart, pendingEatTime, repeating),
       ...(wasWorkActive  ? freshWorkdays.map(d => ({ from: d.blockStart, to: d.blockEnd, label: d.label })) : []),
       ...(wasNightActive ? freshNights.map(n => ({ from: n.blockStart, to: n.blockEnd, label: n.label })) : []),
     ];
@@ -3167,7 +3195,7 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
   // Zone guides the baker on what's ideal. Diamond clamped to nowHBF separately.
   const yeastTiming=useMemo(()=>yeastTimingFor(pendingEatTime,localBlocks),
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  [yeastPctOverride,flourStrength,isSourdough,prefermentType,styleKey,+pendingEatTime,localBlocks,kitchenTemp,preheatMin,exitLeadMin,planLadder,preheatExtraMin,mixerType,numItems,itemWeight,mixingBatches,fridgeTemp,hydrationPct,targetDoughTemp]);
+  [yeastPctOverride,fridgeTimeH,flourStrength,isSourdough,prefermentType,styleKey,+pendingEatTime,localBlocks,kitchenTemp,preheatMin,exitLeadMin,planLadder,preheatExtraMin,mixerType,numItems,itemWeight,mixingBatches,fridgeTemp,hydrationPct,targetDoughTemp]);
   const renderSweetFrom = yeastTiming?.from ?? (_prefColdH + _rtH_render);
   const renderSweetTo   = yeastTiming?.to ?? Math.max(1, (_sfDef.minTotalFermH ?? 4) + starterBulkDeltaH);
   // Yellow zone extends 2h past green right edge
@@ -3176,6 +3204,10 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
   // model through the schedule builder so timing and amount agree. The window
   // spans the same ±10% budget band the recipe uses for its budget note.
   function yeastTimingFor(bake:Date,candidateBlocks:AvailabilityBlock[],method:string=prefermentType){
+    // Round 27 (H2): a chosen fridge time sets the window (an entered amount clears it, so the two never meet); the
+    // yeast follows the plan. Its band lets the bake time and the busy times come first.
+    if(fridgeTimeH&&yeastPctOverride===undefined&&!isSourdough&&method==='none'&&styleKey&&fridgeTimeOffered(styleKey)&&!isNaN(+bake))
+      return fridgeTimeTiming(fridgeTimeH,{bake,blocks:uncovered(candidateBlocks),kitchenTemp,preheatMin,exitLeadMin,planLadder,mixerType,styleKey,numItems:numItems??1,itemWeight:itemWeight??250,mixingBatches,fridgeTemp,hydration:hydrationPct??65,doughTempC:targetDoughTemp,maxH:Math.max(0,(+bake-Date.now())/3600000)});
     if(yeastPctOverride===undefined||isSourdough||(method!=='none'&&method!==''&&method!=='poolish'&&method!=='biga')||!styleKey||isNaN(+bake))return null;
     // The recipe shows the entered amount as typed; the flour does not rescale it (21 Nov 2026).
     const model=yeastPctOverride;
@@ -3273,7 +3305,7 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
     if (!eatTimeSet || sessionRestored || confirmedPlan || defaultAvailabilityApplied.current) return;
     defaultAvailabilityApplied.current = true;
     if (solverBlocksRef.current.length || blocks.length) return;
-    const presets = profileBlocksForBake(blockerWindowStart, pendingEatTime, loadProfile()?.blockers ?? DEFAULT_BLOCKERS);
+    const presets = personBlocksForBake(blockerWindowStart, pendingEatTime, loadProfile()?.blockers ?? DEFAULT_BLOCKERS, loadCustomBusy(), otherBakeBusy);
     if (presets.length) applyAndUpdate(presets);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [eatTimeSet, sessionRestored, confirmedPlan, pendingEatTime]);
@@ -6091,6 +6123,19 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
         break;
       }
     }
+    // Round 27 (S1, owner: "very important"): with no candidate clear of the baker's busy times, the one with the
+    // fewest starter steps (and mix) inside them, before every other preference; equal counts keep the score order.
+    // Without busy times nothing changes.
+    if (!foundValid && effectiveBlocks.length) {
+      // Starter steps first (the mix is the dough's), then the mix: a fallback never trades a dough clash for a feed in a busy time.
+      const busySteps = (cand: Candidate) => {
+        const times = candidateActionTimes(cand), quick = candidateQuickTimes(cand);
+        const count = (list: number[], ms: number) => list.filter(other => other === ms).length;
+        return times.filter(ms => ms != null && isBlockedActionMs(ms, count(quick, ms) >= count(times, ms))).length * 2 + (inBlocker(cand.mixHBF) ? 1 : 0);
+      };
+      let fewest = busySteps(best);
+      for (const cand of candidates) { const n = busySteps(cand); if (n < fewest) { fewest = n; best = cand; } }
+    }
     // A pinned refresh that can't produce ANY executable plan must not
     // commit a fallback: the best-invalid candidate's other events (pre-mix,
     // fridge moves) come from a family that ignored the pin, so the card
@@ -6867,20 +6912,40 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
   }
 
   function removeBlock(block: AvailabilityBlock) {
-    applyAndUpdate(_effectiveBlocks.filter(b => !(+b.from===+block.from&&+b.to===+block.to&&b.label===block.label)));
+    // The baker's own busy times live on the person (round 27, H4): removing one removes it for every bake; a
+    // repeating one goes with all its days.
+    const custom = loadCustomBusy();
+    const repeating = custom.find(c => c.repeat !== 'once' && c.label === block.label);
+    const kept = custom.filter(c => repeating ? c !== repeating
+      : !(c.repeat === 'once' && c.label === block.label && +new Date(c.from) === +block.from && +new Date(c.to) === +block.to));
+    if (kept.length !== custom.length) saveCustomBusy(kept);
+    applyAndUpdate(_effectiveBlocks.filter(b => repeating ? b.label !== block.label : !(+b.from===+block.from&&+b.to===+block.to&&b.label===block.label)));
   }
 
   function addCustomBlock() {
-    const from = new Date(customFrom);
-    const to   = new Date(customTo);
-    if (!customLabel.trim() || isNaN(from.getTime()) || isNaN(to.getTime()) || to <= from) return;
-    applyAndUpdate([..._effectiveBlocks, { from, to, label: customLabel.trim() }]);
-    setCustomLabel(''); setCustomFrom(''); setCustomTo('');
+    const label = customLabel.trim();
+    if (!label) return;
+    const id = `busy_${Date.now().toString(36)}`;
+    if (customRepeat === 'once') {
+      const from = new Date(customFrom);
+      const to   = new Date(customTo);
+      if (isNaN(from.getTime()) || isNaN(to.getTime()) || to <= from) return;
+      saveCustomBusy([...loadCustomBusy(), { id, label, repeat: 'once', from: customFrom, to: customTo }]);
+      applyAndUpdate([..._effectiveBlocks, { from, to, label }]);
+    } else {
+      if (!/^\d\d:\d\d$/.test(customFrom) || !/^\d\d:\d\d$/.test(customTo) || customFrom === customTo) return;
+      const entry: CustomBusyTime = { id, label, repeat: customRepeat, from: customFrom, to: customTo };
+      // One name, one repeating time: a new one under the same name replaces it.
+      saveCustomBusy([...loadCustomBusy().filter(c => !(c.repeat !== 'once' && c.label === label)), entry]);
+      applyAndUpdate([..._effectiveBlocks.filter(b => b.label !== label), ...customBlocksForBake(blockerWindowStart, pendingEatTime, [entry])]);
+    }
+    setCustomLabel(''); setCustomFrom(''); setCustomTo(''); setCustomRepeat('once');
     setShowCustom(false);
   }
 
-  const customReady = customLabel.trim() && customFrom && customTo
-    && new Date(customTo) > new Date(customFrom);
+  const customReady = !!customLabel.trim() && !!customFrom && !!customTo
+    && (customRepeat === 'once' ? new Date(customTo) > new Date(customFrom) : customFrom !== customTo);
+  const repeatingCustom = loadCustomBusy().filter(c => c.repeat !== 'once');
 
   // ── Shared sub-components ─────────────────────
   const continueBtnStyle: React.CSSProperties = {
@@ -7131,6 +7196,114 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
       }
     }finally{revivalRetryRef.current=false;}
     return lighter(fallback);
+  }
+
+  /** The starter and dough steps of a plan inside the baker's busy times (rule E1, as the sheet counts them). */
+  function planBusySteps(c:ReturnType<typeof evaluateStarterCandidate>,candidateBlocks:AvailabilityBlock[]){
+    const now=Date.now();
+    const events=c.probe.result?.starterEvents??[];
+    const acts=planActions(c.validation?.schedule?.availabilityActions??[],starterHandsOnActions(events,now));
+    const seen=new Set<string>();
+    const hits=findAvailabilityConflicts(acts,candidateBlocks,now).filter(h=>{const k=h.action.id+'@'+(+h.action.at);if(seen.has(k))return false;seen.add(k);return true;});
+    const feeds=events.filter(e=>(e.kind==='refresh'||e.kind==='intermediate_refresh'||e.kind==='pre_mix')&&+e.time>=now&&!e.historicalStorage).length;
+    const future=events.filter(e=>e.kind!=='last_fed'&&e.kind!=='known_peak'&&!e.historicalStorage&&+e.time>=now);
+    // The run-up: from the first starter step still to do to the mix (shortest first, owner).
+    const runUp=future.length?+c.probe.start-Math.min(...future.map(e=>+e.time)):0;
+    return {total:hits.length,starter:hits.filter(h=>h.action.id.startsWith('starter-')).length,starterFeeds:hits.filter(h=>h.action.id==='starter-feed').length,feeds,runUp};
+  }
+
+  /** Round 27 (S1): when no plan at this bake is clear of the busy times, the plan with the fewest steps inside them.
+   *  Ranking, in order: fewest starter and dough steps in busy times, fewest feeds in them, green before yellow,
+   *  fewer feeds, nearest the plan found. Mixes on the half hour through the dough's window, the fewest dough clashes
+   *  first (a feed cannot clear a fold); each with the bake-relative revival and, for a fridge starter that needs one,
+   *  the revival started from that mix; then the other feed ratios for the best mixes (recommend mode, no chosen ratio).
+   *  Returns null when nothing has fewer busy steps than the plan given. */
+  function fewestBusyPlan(current:ReturnType<typeof evaluateStarterCandidate>|null,candidateBlocks:AvailabilityBlock[]){
+    const hour=3600000,now=Date.now(),step=1800000;
+    const base=current?.probe.result?null:evaluateStarterCandidate({mix:null,feed:null,refresh:null},candidateBlocks,undefined,false);
+    const ref=current?.probe.result?current:base;
+    const result=ref?.probe.result;
+    if(!ref||!result||result.sourdoughSweetFrom==null||result.sourdoughSweetTo==null)return null;
+    type Found={c:ReturnType<typeof evaluateStarterCandidate>;busy:ReturnType<typeof planBusySteps>;green:boolean;mix:number};
+    const usable=(c:ReturnType<typeof evaluateStarterCandidate>)=>!!c.probe.result&&c.validation.reason!=='timing'&&c.validation.reason!=='date'&&(c.probe.result.starterEvents?.length??0)>0;
+    // Green as shown: the mix within the green band of the peak of the last feed before it (the shared peak model;
+    // a pinned-mix probe's pill describes its candidate, not the mix shown), so green stays green.
+    const shownGreen=(c:ReturnType<typeof evaluateStarterCandidate>)=>{
+      const mix=+c.probe.start;
+      const feeds=(c.probe.result?.starterEvents??[]).filter(e=>['last_fed','refresh','intermediate_refresh','pre_mix'].includes(e.kind)&&+e.time<=mix).sort((a,b)=>+a.time-+b.time);
+      const last=feeds.at(-1);
+      if(!last?.bellPeakTime)return false;
+      const before=feeds.at(-2);
+      return mixNearPeak(mix,+last.bellPeakTime,preMixRiseH(+last.time,+last.bellPeakTime,before?+before.time:null));
+    };
+    // A probe whose pill reads green while the mix shown misses that band (its own peak hours too) would be a false
+    // green on screen: never taken.
+    // A plan found with a green pill is kept with Keep (its busy steps covered, it is valid): a replacement must keep the
+    // pill green too, or Keep would leave a plan that still needs another time (closing-levain harness).
+    const keepsPill=(c:ReturnType<typeof evaluateStarterCandidate>)=>current?.probe.result?.starterPillState!=='green'||c.probe.result?.starterPillState==='green';
+    const falseGreen=(c:ReturnType<typeof evaluateStarterCandidate>)=>{
+      if(!keepsPill(c))return true;
+      if(c.probe.result?.starterPillState!=='green')return false;
+      if(!shownGreen(c))return true;
+      const mix=+c.probe.start,adj=c.probe.result.adjPeakHValue;
+      const last=(c.probe.result.starterEvents??[]).filter(e=>['last_fed','refresh','intermediate_refresh','pre_mix'].includes(e.kind)&&+e.time<=mix&&e.bellPeakTime).sort((a,b)=>+a.time-+b.time).at(-1);
+      return !!(adj&&last?.bellPeakTime)&&!mixNearPeak(mix,+last.bellPeakTime,adj);
+    };
+    const wrap=(c:ReturnType<typeof evaluateStarterCandidate>):Found=>({c,busy:planBusySteps(c,candidateBlocks),green:shownGreen(c),mix:+c.probe.start});
+    const anchor=+ref.probe.start;
+    const better=(a:Found,b:Found)=>a.busy.total-b.busy.total||a.busy.starterFeeds-b.busy.starterFeeds||a.busy.starter-b.busy.starter
+      ||Number(b.green)-Number(a.green)||a.busy.feeds-b.busy.feeds||a.busy.runUp-b.busy.runUp||Math.abs(a.mix-anchor)-Math.abs(b.mix-anchor);
+    let best:Found|null=current&&usable(current)?wrap(current):null;
+    // The plan found reads green when it meets its peak as shown or its own pill says so (a Keep then makes it valid):
+    // only plans that keep that are taken.
+    if(best&&current?.probe.result?.starterPillState==='green')best={...best,green:true};
+    const start=best;
+    const from=Math.max(now+1,+pendingEatTime-result.sourdoughSweetFrom*hour),to=+pendingEatTime-result.sourdoughSweetTo*hour;
+    const mixes:{at:number;dough:number}[]=[];
+    for(let at=Math.ceil(from/step)*step;at<=to&&mixes.length<64;at+=step){
+      const dough=assessScheduleDraft({planLadder,starterFactor:solverBulkFactor(),isSourdough:true,start:new Date(at),bake:pendingEatTime,from:new Date(from),to:new Date(to),
+        blocks:candidateBlocks,kitchenTemp,preheatMin,preheatExtraMin,mixerType,styleKey,numItems,mixingBatches,now,methodValid:true});
+      if(!dough.schedule)continue;
+      mixes.push({at,dough:findAvailabilityConflicts(dough.schedule.availabilityActions??[],candidateBlocks,now).length});
+    }
+    mixes.sort((a,b)=>a.dough-b.dough||Math.abs(a.at-anchor)-Math.abs(b.at-anchor));
+    const revival=planningMode==='last_fed'&&starterLocation==='fridge'&&lastFedAge!==null&&revivalCycles(lastFedAge,starterMature,tang)>=1;
+    const tryAt=(at:number)=>{
+      const tries=[evaluateStarterCandidateOnce({mix:at,feed:null,refresh:null},candidateBlocks,undefined,false,undefined,pendingEatTime)];
+      if(revival){probeRevivalFromMixRef.current=true;try{tries.push(evaluateStarterCandidateOnce({mix:at,feed:null,refresh:null},candidateBlocks,undefined,false,undefined,pendingEatTime));}finally{probeRevivalFromMixRef.current=false;}}
+      for(const c of tries){if(!usable(c)||+c.probe.start!==at)continue;if(falseGreen(c))continue;const f=wrap(c);if(start&&(f.busy.starter>start.busy.starter||start.green&&!f.green))continue;if(!best||better(f,best)<0)best=f;}
+    };
+    const top:number[]=[];
+    // At most 24 mixes are solved (each solve is the whole starter plan).
+    for(const m of mixes.slice(0,24)){
+      if(best&&m.dough>best.busy.total)break; // a mix's dough clashes alone already exceed the best plan
+      tryAt(m.at);if(top.length<4)top.push(m.at);
+    }
+    const ratioOf=(f:Found)=>f.c.probe.result?.starterEvents.filter(e=>e.kind==='pre_mix').at(-1)?.feedingRatio??probeRatioRef.current??nextFeedRatio;
+    if(ratioMode==='recommend'&&nextFeedRatioOverride===null&&planningMode==='last_fed'&&best&&best.busy.starter>0){
+      const previous=probeRatioRef.current;
+      try{for(const r of [1,2,4,5,10] as const){if(r===nextFeedRatio)continue;probeRatioRef.current=r;for(const at of top)tryAt(at);}}
+      finally{probeRatioRef.current=previous;}
+    }
+    // A fridge starter's revival, shortest run-up first: later starts at the best plan's mix and ratio, the removal and
+    // the first feed in free time (rule E1: the removal is quick), latest first (owner: "feed Friday evening, mix
+    // Saturday morning" before a Wednesday revival).
+    if(revival&&best){
+      const mix=best.mix,warm=getStarterFridgeWarmupH(kitchenTemp)*hour;
+      const previousRatio=probeRatioRef.current,previousAt=probeRevivalAtRef.current;
+      try{
+        probeRatioRef.current=ratioOf(best) as typeof nextFeedRatio;
+        let n=0;
+        for(let t=Math.floor((mix-6*hour)/step)*step;t>=Math.max(now+warm,mix-72*hour)&&n<16;t-=step){
+          if(isTimeBlocked(t,candidateBlocks)||isTimeBlocked(t-warm,candidateBlocks,true))continue;
+          if(best.busy.runUp<=mix-t)break; // no shorter than the best plan's own run-up
+          n++;probeRevivalAtRef.current=t;
+          const c=evaluateStarterCandidateOnce({mix,feed:null,refresh:null},candidateBlocks,undefined,false,undefined,pendingEatTime);
+          if(usable(c)&&+c.probe.start===mix&&!falseGreen(c)){const f=wrap(c);if(!(start&&(f.busy.starter>start.busy.starter||start.green&&!f.green))&&better(f,best)<0)best=f;}
+        }
+      }finally{probeRatioRef.current=previousRatio;probeRevivalAtRef.current=previousAt;}
+    }
+    return best&&best!==start&&(!start||better(best,start)<0)?best.c:null;
   }
 
   /** One trip to the fridge for a Simple levain dough (round 11, owner decision 4; Priya: sourdough pizza, 22 °C,
@@ -7485,7 +7658,7 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
   // Say why this bake time doesn't work, never just that it doesn't.
   const planStateReason=(()=>{
     if('message' in currentCandidate&&currentCandidate.message)return currentCandidate.message;
-    if(yeastTiming&&!isSourdough){
+    if(yeastTiming&&!isSourdough&&yeastPctOverride!==undefined){
       const h=formatDuration(Math.round(yeastTiming.center*4)/4,isFr?'fr':'en');
       const clash=readinessConflicts[0];
       return isFr?`Avec cette quantité de levure, la pâte a besoin d’environ ${h} : pétrissage ${fmtCardDT(pendingStart,isFr)}${clash?', pendant une indisponibilité':''}. Choisissez une heure de cuisson plus loin, ou moins de levure.`
@@ -7498,7 +7671,7 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
       const id=busy?.action.id??conflictId!;
       const name=foldActionLabel(id,locale,mixingBatches)??(conflictNames[id]??['Une étape','A step'])[isFr?0:1];
       const label=busy?.block.label;
-      const when=label?.startsWith('Work · ')?(isFr?'pendant vos heures de travail':'during your work hours'):label?.endsWith(' night')?(isFr?'pendant la nuit':'during the night'):(isFr?'pendant une indisponibilité':'during your unavailable time');
+      const when=label?.startsWith('Work · ')?(isFr?'pendant vos heures de travail':'during your work hours'):label?.endsWith(' night')?(isFr?'pendant la nuit':'during the night'):label?namedBusy(label,isFr):(isFr?'pendant une indisponibilité':'during your unavailable time');
       return `${name}${busy?` ${isFr?'à':'at'} ${fmtCardDT(busy.action.at,isFr)}`:''} ${isFr?'tombe':'falls'} ${when}.`;
     }
     if(issue==='range')return isFr?'À cette heure, la pâte ne serait pas prête au bon moment.':'At this time, the dough would not be ready when you bake.';
@@ -7593,6 +7766,14 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
           if(!canRaiseStarterPct(pct,ratios))break; // more starter is needed at every higher %
           checked=raised;raisedPct=pct;foundValid=true;break;
         }
+      }
+      // Round 27 (S1, owner: "very important"): no plan clear of the busy times at this bake → the plan with the
+      // fewest starter and dough steps inside them is the one shown (and kept with Keep), before every other
+      // preference. Without busy times, or once a plan fits, nothing changes.
+      if(!foundValid&&candidateBlocks.length&&Object.keys(overrides).length===0&&completedMixAt===undefined&&!execution&&!keptStarterPlan){
+        probeBulkFactorRef.current=baseFactor;
+        const fewer=fewestBusyPlan(checked,candidateBlocks);
+        if(fewer)checked=fewer;
       }
       // A pinned mix that can no longer be kept (round 7, Task 2: a confirmed mix, then Nights) keeps the plan
       // on screen at that mix (the displayed plan, judged against the new busy times), so the time editor and
@@ -7866,7 +8047,10 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
     // The busy times a bake at this time is planned with, or null when the bake itself cannot be offered.
     const blocksFor=(bake:Date):AvailabilityBlock[]|null=>{
       const candidateBlocks:AvailabilityBlock[]=localBlocks.map(({label,from,to})=>({label,from,to}));
-      if(savedPresets&&!candidateBlocks.length)candidateBlocks.push(...profileBlocksForBake(new Date(now),bake,savedPresets));
+      if(savedPresets&&!candidateBlocks.length)candidateBlocks.push(...personBlocksForBake(new Date(now),bake,savedPresets,loadCustomBusy(),otherBakeBusy));
+      // The baker's repeating busy times carry to a later bake, as the presets do (round 27, H7).
+      {const repeating=loadCustomBusy().filter(c=>c.repeat!=='once'&&localBlocks.some(b=>b.label===c.label));
+        for(const e of customBlocksForBake(new Date(now),bake,repeating))if(!candidateBlocks.some(b=>+b.from===+e.from&&+b.to===+e.to))candidateBlocks.push(e);}
       const append=(entries:ReturnType<typeof getWorkdaysInWindow>)=>{for(const e of entries)if(!candidateBlocks.some(b=>+b.from===+e.blockStart&&+b.to===+e.blockEnd))candidateBlocks.push({from:e.blockStart,to:e.blockEnd,label:e.label});};
       if(localBlocks.some(b=>b.label.startsWith('Work · ')))append(getWorkdaysInWindow(new Date(now),bake));
       if(localBlocks.some(b=>b.label.endsWith(' night')))append(getNightsInWindow(new Date(now),bake));
@@ -8091,8 +8275,11 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
   // Name the busy time the baker chose, never a generic "unavailable".
   const blockKind=(label:string)=>/^Work\b/.test(label)?'work':label.endsWith(' night')?'night':'other';
   const clashKinds=new Set(simpleConflicts.map(conflict=>blockKind(conflict.block.label??'')));
+  // Round 27 (H7): a busy time of the baker's own is said by its name ("during “Sleep”"), never "work hours".
+  const clashLabels=new Set(simpleConflicts.map(conflict=>conflict.block.label??''));
   const during=clashKinds.size===1&&clashKinds.has('work')?(isFr?'pendant vos heures de travail':'during work hours')
     :clashKinds.size===1&&clashKinds.has('night')?(isFr?'pendant la nuit':'during the night')
+    :clashLabels.size===1&&clashKinds.has('other')&&[...clashLabels][0]?namedBusy([...clashLabels][0],isFr)
     :(isFr?'pendant vos indisponibilités':'during your busy times');
   // Two live bakes in one oven: the same sheet says it in the same statement, so the baker
   // makes one decision for both (18 Nov 2026 retention round 4: a night-exit sheet, then an oven sheet).
@@ -8100,11 +8287,19 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
   const ovenClause=ovenOther?ovenBusyClause(ovenOther,isFr,ms=>simpleTimeLabel(new Date(ms))):null;
   const ovenJoined=ovenClause?(isFr?', et ':', and ')+(ovenOther?.subject?ovenClause.charAt(0).toLowerCase()+ovenClause.slice(1):ovenClause):'';
   const keepOven=()=>{if(ovenOther)onOvenKept?.(+pendingEatTime);};
+  // Round 27 (T2): an option's time out of the fridge beside the sentence's (the plan's own, "2 h 30 before"): a shorter
+  // one says so ("a shorter warm-up, 1 h 45"), so the two never read as a need and a contradiction.
+  const planExitLeadMs=simpleConflicts.length===1&&isFridgeExit(simpleConflicts[0].action.id)?+pendingEatTime-+simpleConflicts[0].action.at:null;
+  const warmWords=(ms:number,warm:string)=>planExitLeadMs!=null&&ms<planExitLeadMs
+    ?(isFr?`réchauffage plus court, ${warm}`:`a shorter warm-up, ${warm}`):(isFr?`${warm} pour se réchauffer`:`${warm} to warm up`);
   const simpleDecisionSentence=(simpleConflicts.length===1
     ? isFridgeExit(simpleConflicts[0].action.id)
       // Lead with the baker's own time, so both options read as answers to it.
-      ? (isFr?`Pour enfourner à ${simpleTimeLabel(pendingEatTime)}, la pâte doit sortir du réfrigérateur à ${simpleTimeLabel(simpleConflicts[0].action.at)}, ${during}${ovenJoined}.`
-        :`To bake at ${simpleTimeLabel(pendingEatTime)}, your dough needs to leave the fridge at ${simpleTimeLabel(simpleConflicts[0].action.at)}, ${during}${ovenJoined}.`)
+      // Round 27 (T2, owner): the plan's own time out of the fridge, said as this plan's ("2 h 30 before"), so the
+      // shortest warm-up's own time ("a shorter warm-up, 1 h 45") never reads as a contradiction of a "need".
+      ? (()=>{const lead=formatDuration(Math.round((+pendingEatTime-+simpleConflicts[0].action.at)/900000)/4,isFr?'fr':'en');
+        return isFr?`Pour enfourner à ${simpleTimeLabel(pendingEatTime)}, ce plan sort la pâte du réfrigérateur à ${simpleTimeLabel(simpleConflicts[0].action.at)} (${lead} avant), ${during}${ovenJoined}.`
+        :`To bake at ${simpleTimeLabel(pendingEatTime)}, this plan takes your dough out of the fridge at ${simpleTimeLabel(simpleConflicts[0].action.at)} (${lead} before), ${during}${ovenJoined}.`;})()
       : (isFr?`${simpleConflictName(simpleConflicts[0].action)} tombe à ${simpleTimeLabel(simpleConflicts[0].action.at)}, ${during}.`
         :`${simpleConflictName(simpleConflicts[0].action)} falls at ${simpleTimeLabel(simpleConflicts[0].action.at)}, ${during}.`)
     : simpleConflicts.length>1
@@ -8196,6 +8391,11 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
   const simpleDecision=eatTimeSet&&starterDescribed&&!currentCandidateValid&&(mode==='simple'||inputsOnly?(simpleSuggestion||simpleOnlyFridgeClash||customDecision):customDecision)
     ? <div className="bh-simple-decision" data-simple-decision role="status" style={{border:'1px solid var(--border)',borderRadius:12,padding:'14px 16px',margin:'12px 0',background:'var(--warm)'}}>
         <p style={{margin:'0 0 12px',fontSize:15,lineHeight:1.5,color:'var(--char)'}}>{simpleDecisionSentence}</p>
+        {/* Round 27 (S1, the commuter case): the plan shown is the one with the fewest steps in busy times; when even it
+            feeds the starter in them, say so once (the options below are bakes whose feeds all fit). */}
+        {isSourdough&&simpleConflicts.some(conflict=>conflict.action.id==='starter-feed')&&<p data-no-home-cadence style={{margin:'0 0 12px',fontSize:15,lineHeight:1.5,color:'var(--char)'}}>{isFr
+          ?'Pour cette cuisson, chaque plan prévoit un rafraîchi pendant vos indisponibilités.'
+          :'For this bake, every feeding plan has a feed during your busy times.'}</p>}
         {sheetSuggestions.map((simpleSuggestion,place)=><button type="button" key={+simpleSuggestion.bake} className="bh-plan-option" {...(place===0?{'data-simple-accept':''}:{'data-simple-accept-next':''})} data-suggest-bake={+simpleSuggestion.bake} style={optionCard} onClick={()=>{setSimpleMoved({from:new Date(pendingEatTime),to:+simpleSuggestion.bake});applySuggestedTarget(simpleSuggestion);}}>
           {(()=>{
             // Every option names its bake time; a moved mix is said with it, once (round 26, B2):
@@ -8227,7 +8427,7 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
             return <small style={{display:'block',fontWeight:400}}>{/cold-out/.test(cleared.id)
               // Say why the exit moved: it now waits until you're free, so the warm-up is shorter.
               ? (()=>{const warm=formatDuration(Math.round((+simpleSuggestion.bake-+cleared.at)/900000)/4,isFr?'fr':'en');
-                  return isFr?`Sortie du frigo à ${at(cleared.at)}, quand vous êtes libre · ${warm} pour se réchauffer`:`Out of the fridge at ${at(cleared.at)}, when you’re free · ${warm} to warm up`;})()
+                  return isFr?`Sortie du frigo à ${at(cleared.at)}, quand vous êtes libre · ${warmWords(+simpleSuggestion.bake-+cleared.at,warm)}`:`Out of the fridge at ${at(cleared.at)}, when you’re free · ${warmWords(+simpleSuggestion.bake-+cleared.at,warm)}`;})()
               : <>{foldActionLabel(cleared.id,locale,mixingBatches)??conflictNames[cleared.id]?.[isFr?0:1]} · {at(cleared.at)}</>}</small>;
           })()}
           {simpleSuggestion.assistance?<small style={{display:'block',fontWeight:400}}>{isFr?`${simpleSuggestion.assistance} étapes demandent quelqu’un sur place`:`${simpleSuggestion.assistance} steps need someone at home`}</small>:null}
@@ -8238,7 +8438,7 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
         </button>}
         {shortWarmupChoice&&!sheetSuggestions.some(c=>+c.bake===+shortWarmupChoice.bake)&&<button type="button" className="bh-plan-option" data-simple-short-warmup style={optionCard} onClick={()=>{keepOven();setSimpleMoved({from:new Date(pendingEatTime),to:+shortWarmupChoice.bake});applySuggestedTarget({start:pendingStart,bake:shortWarmupChoice.bake,prefHours:prefOffsetH,blocks:shortWarmupChoice.blocks});}}>
           <strong style={{display:'block'}}>{isFr?`Enfourner à ${simpleTimeLabel(shortWarmupChoice.bake)}`:`Bake at ${simpleTimeLabel(shortWarmupChoice.bake)}`}</strong>{' '}<small style={{display:'block',fontWeight:400}}>{(()=>{const warm=formatDuration(shortWarmupChoice.warmMin/60,isFr?'fr':'en');
-            return isFr?`Sortie du frigo à ${simpleTimeLabel(shortWarmupChoice.exitAt)}, quand vous êtes libre · ${warm} pour se réchauffer`:`Out of the fridge at ${simpleTimeLabel(shortWarmupChoice.exitAt)}, when you’re free · ${warm} to warm up`;})()}</small>
+            return isFr?`Sortie du frigo à ${simpleTimeLabel(shortWarmupChoice.exitAt)}, quand vous êtes libre · ${warmWords(shortWarmupChoice.warmMin*60000,warm)}`:`Out of the fridge at ${simpleTimeLabel(shortWarmupChoice.exitAt)}, when you’re free · ${warmWords(shortWarmupChoice.warmMin*60000,warm)}`;})()}</small>
         </button>}
         {simpleOnlyFridgeClash&&finalFridgeRemoval&&<button type="button" className="bh-plan-option" data-simple-keep style={optionCard} onClick={()=>{keepOven();setFridgeRemovalCovered(true);}}>
           <strong style={{display:'block'}}>{isFr?`Garder ${fmtCardHM(pendingEatTime,isFr)}`:`Keep ${fmtCardHM(pendingEatTime,isFr)}`}</strong>{' '}<small style={{display:'block',fontWeight:400}}>{isFr?`Vous, ou quelqu’un d’autre, sortez la pâte à ${fmtCardHM(finalFridgeRemoval.at,isFr)}`:`You or someone else takes the dough out at ${fmtCardHM(finalFridgeRemoval.at,isFr)}`}</small>
@@ -8993,6 +9193,7 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
             <input
               type="text"
               placeholder={t('blockers.customLabelPlaceholder')}
+              aria-label={isFr ? 'Nom de cette indisponibilité' : 'Name of this busy time'}
               value={customLabel}
               onChange={e => setCustomLabel(e.target.value)}
               style={{
@@ -9002,13 +9203,23 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
                 fontSize: '13px', fontFamily: 'var(--font-ui)', outline: 'none',
               }}
             />
+            <label style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, fontSize: '13px', color: 'var(--ash)' }}>
+              {isFr ? 'Se répète' : 'Repeats'}
+              <select data-busy-repeat value={customRepeat} onChange={e => { setCustomRepeat(e.target.value as CustomBusyTime['repeat']); setCustomFrom(''); setCustomTo(''); }}
+                style={{ minHeight: 44, padding: '8px 10px', fontSize: 15, border: '1.5px solid var(--border)', borderRadius: 8, background: 'var(--card)', color: 'var(--char)' }}>
+                <option value="once">{isFr ? 'Une seule fois' : 'Once'}</option>
+                <option value="daily">{isFr ? 'Tous les jours' : 'Every day'}</option>
+                <option value="weekdays">{isFr ? 'En semaine' : 'Weekdays'}</option>
+              </select>
+            </label>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(165px, 1fr))', gap: '8px' }}>
               <div style={{ minWidth: 0 }}>
                 <div style={{ fontSize: '13px', color: 'var(--ash)', fontFamily: 'var(--font-ui)', marginBottom: '4px' }}>
                   {t('blockers.from')}
                 </div>
                 <input
-                  type="datetime-local"
+                  type={customRepeat === 'once' ? 'datetime-local' : 'time'}
+                  aria-label={isFr ? 'Occupé à partir de' : 'Busy from'}
                   step={900}
                   value={customFrom}
                   onChange={e => setCustomFrom(e.target.value)}
@@ -9026,7 +9237,8 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
                   {t('blockers.to')}
                 </div>
                 <input
-                  type="datetime-local"
+                  type={customRepeat === 'once' ? 'datetime-local' : 'time'}
+                  aria-label={isFr ? 'Occupé jusqu’à' : 'Busy until'}
                   step={900}
                   value={customTo}
                   onChange={e => setCustomTo(e.target.value)}
@@ -9062,12 +9274,15 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
       {/* Active block chips — custom blocks only */}
       {localBlocks.some(b => !b.label.endsWith(' night') && !b.label.startsWith('Work · ')) && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', marginBottom: '8px' }}>
-          {localBlocks.filter((block) => {
+          {localBlocks.filter((block, index, all) => {
             const isNightBlock = block.label.endsWith(' night');
             const isWorkBlock = block.label.startsWith('Work · ');
+            // A repeating busy time is one chip, its first day (round 27, H7).
+            if (repeatingCustom.some(c => c.label === block.label)) return all.findIndex(b => b.label === block.label) === index;
             return !isNightBlock && !isWorkBlock;
           }).map((block, i) => {
             const durationH = (block.to.getTime() - block.from.getTime()) / 3600000;
+            const repeat = repeatingCustom.find(c => c.label === block.label);
             return (
               <div
                 key={i}
@@ -9087,7 +9302,7 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
                     marginLeft: '.5rem', fontSize: '12px',
                     color: 'var(--terra)', opacity: .75, fontFamily: 'var(--font-ui)',
                   }}>
-                    {formatTimeShort(block.from, isFr)} → {formatTimeShort(block.to, isFr)}
+                    {repeat ? `${repeat.repeat === 'daily' ? (isFr ? 'tous les jours' : 'every day') : (isFr ? 'en semaine' : 'weekdays')} · ${fmtCardHM(block.from, isFr)} → ${fmtCardHM(block.to, isFr)}` : <>{formatTimeShort(block.from, isFr)} → {formatTimeShort(block.to, isFr)}</>}
                   </span>
                   <span style={{
                     marginLeft: '.35rem', fontSize: '11px',

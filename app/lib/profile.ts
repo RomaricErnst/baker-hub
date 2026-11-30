@@ -35,6 +35,17 @@ export interface StandardBlocker {
   to: string;   // "07:00"
 }
 
+/** A busy time of the baker's own (round 27, H4/H7): it belongs to the person and carries to every bake.
+ *  'once': from/to are local date-times ("2026-12-04T19:30"); 'daily' / 'weekdays': clock times ("09:00"),
+ *  repeated with the baker's own name ("Sleep"), which the messages use. */
+export interface CustomBusyTime {
+  id: string;
+  label: string;
+  repeat: 'once' | 'daily' | 'weekdays';
+  from: string;
+  to: string;
+}
+
 export interface BakerProfile {
   version: 1;
   ovenType?: string | null; // legacy single field — read as fallback
@@ -59,6 +70,8 @@ export interface BakerProfile {
     work: StandardBlocker;
   };
   customPizzas?: CustomPizzaDef[];
+  /** The baker's own busy times, one-off and recurring (round 27). */
+  customBusy?: CustomBusyTime[];
   /** last local change, ms — drives newest-wins sync */
   updatedAt?: number;
 }
@@ -169,4 +182,14 @@ export function rememberLastEquipment({bakeType, oven, mixer, yeast, kitchenTemp
     if (flour && typeof flour === 'object' && flour.flour1) next[bakeType === 'bread' ? 'flourBread' : 'flourPizza'] = flour;
     localStorage.setItem(LAST_EQUIPMENT_KEY, JSON.stringify(next));
   } catch {}
+}
+
+// ── The baker's own busy times (round 27, H4/H7) ─────────────────────────────
+export function loadCustomBusy(): CustomBusyTime[] {
+  const list = loadProfile()?.customBusy;
+  return Array.isArray(list) ? list.filter(b => b && typeof b.label === 'string' && typeof b.from === 'string' && typeof b.to === 'string'
+    && (b.repeat === 'once' || b.repeat === 'daily' || b.repeat === 'weekdays')) : [];
+}
+export function saveCustomBusy(list: CustomBusyTime[]): void {
+  updateProfile({ customBusy: list });
 }
