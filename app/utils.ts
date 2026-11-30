@@ -1155,7 +1155,16 @@ function buildSchedulePhases(
     const shortWarmup = availabilityBlocks.some(block => block.shortWarmup === +eatTime);
     const maxExit = shortWarmup
       ? Math.min(+bakeTime - rtWarmupH * 3600000, +eatTime - (rtWarmupH + minFinalRT) * 3600000)
-      : Math.min(+bakeTime - (rtWarmupH + minFinalRT) * 3600000, minOutAfterColdMs ? +eatTime - minOutAfterColdMs : Infinity);
+      : +bakeTime - (rtWarmupH + minFinalRT) * 3600000;
+    // The first free exit from minExit: within a focaccia's tray proof when one is free (round 28, H3), else, as
+    // before, any up to the shortest proof (work until 18:00 and dinner at 19:30 keep their 18:00 exit).
+    const freeExit = (minExit: number): Date | null => {
+      const tray = minOutAfterColdMs && !shortWarmup ? Math.min(maxExit, +eatTime - minOutAfterColdMs) : maxExit;
+      for (const bound of tray < maxExit ? [tray, maxExit] : [maxExit])
+        for (let at = Math.ceil(minExit / 900000) * 900000; at <= bound; at += 900000)
+          if (!isTimeBlocked(at, relevantBlocks, true)) return new Date(at);
+      return null;
+    };
     if (searchDivideFrom.getTime() <= latestDivide.getTime()) {
       // With constraints, scan the actual quarter-hour timestamps returned below.
       // Shape and the second cold exit are one choice: a clear shaping slot is
@@ -1168,9 +1177,7 @@ function buildSchedulePhases(
           if (+scan + (divideH + minCold2H) * 3600000 <= +naturalExit) availableDivide ??= new Date(scan);
           if (!relevantBlocks.length) { divideBallTime = scan; break; }
           const minExit = Math.max(+naturalExit, +scan + (divideH + minCold2H) * 3600000);
-          for (let at = Math.ceil(minExit / 900000) * 900000; at <= maxExit; at += 900000) {
-            if (!isTimeBlocked(at, relevantBlocks, true)) { constrainedExit = new Date(at); break; }
-          }
+          constrainedExit = freeExit(minExit);
           if (constrainedExit) { divideBallTime = scan; break; }
         }
         if (shapeFirst) break;   // shaping stays at the end of the bulk; a busy slot fails the plan upstream
@@ -1188,9 +1195,7 @@ function buildSchedulePhases(
         +scan >= +coldRetard1Start + shortestCold1H * 3600000; scan = new Date(+scan - 900000)) {
         if (divideIsBlocked(scan)) continue;
         const minExit = Math.max(+naturalExit, +scan + (divideH + minCold2H) * 3600000);
-        for (let at = Math.ceil(minExit / 900000) * 900000; at <= maxExit; at += 900000) {
-          if (!isTimeBlocked(at, relevantBlocks, true)) { constrainedExit = new Date(at); break; }
-        }
+        constrainedExit = freeExit(minExit);
         availableDivide = new Date(scan);
         divideBallTime = new Date(scan);
         break;
@@ -1385,7 +1390,9 @@ function buildSchedulePhases(
   // Bread, retarding during bulk). Persona 11: mix 7:30pm at 20 °C, into the fridge 11:00pm (was 1:45am).
   const retardBulkH = hotPlan === 'bulkRetard' && isSourdough ? (() => {
     const earliest = +fermStart + INITIAL_BULK_H * BULK_RETARD_MIN_SHARE * 3600000, natural = +fermStart + INITIAL_BULK_H * 3600000;
-    const bed = relevantBlocks.map(b => +b.from).filter(from => from >= earliest && from < natural).sort((a, b) => a - b)[0];
+    // Bedtime: a night busy time (the Nights preset, a baker's own night, or any busy time starting 21:00–24:00).
+    const bed = relevantBlocks.filter(b => / night$/.test(b.label ?? '') || b.from.getHours() >= 21).map(b => +b.from)
+      .filter(from => from >= earliest && from < natural).sort((a, b) => a - b)[0];
     return bed === undefined ? null : (bed - +fermStart) / 3600000;
   })() : null;
   const actualBulkH = retardBulkH ?? INITIAL_BULK_H;
@@ -1403,7 +1410,11 @@ function buildSchedulePhases(
   let wasAutoAdjusted = false;
   if (relevantBlocks.length > 0) {
     const lastBlockEnd = new Date(Math.max(...relevantBlocks.map(b => b.to.getTime())));
-    const maxColdEnd = new Date(Math.min(bakeTime.getTime() - restH * 3600000, minOutAfterColdMs ? eatTime.getTime() - minOutAfterColdMs : Infinity));
+    // A focaccia keeps its tray proof when the dough can come out then (round 28, H3); in busy time, the old exit.
+    const plainMaxColdEnd = bakeTime.getTime() - restH * 3600000;
+    const trayEnd = minOutAfterColdMs ? Math.min(plainMaxColdEnd, eatTime.getTime() - minOutAfterColdMs) : plainMaxColdEnd;
+    const maxColdEnd = new Date(trayEnd < plainMaxColdEnd && Math.min(lastBlockEnd.getTime(), plainMaxColdEnd) > trayEnd
+      && isTimeBlocked(trayEnd, relevantBlocks, true) ? plainMaxColdEnd : trayEnd);
     if (lastBlockEnd.getTime() > coldRetardEnd.getTime()) {
       coldRetardEnd = new Date(Math.min(lastBlockEnd.getTime(), maxColdEnd.getTime()));
       wasAutoAdjusted = true;
@@ -1606,7 +1617,10 @@ function simplerHotPlan(plan: ScheduleResult, build: (hot: HotPlan) => ScheduleR
   let chosen: ScheduleResult | null = null;
   for (const hot of ladder.filter(step => step !== 'room')) {
     const one = build(hot);
-    if (!(fridgeSpellCount(one) === 1 && keeps(one) && (hot !== 'bulkCold' || one.totalRTHours <= plan.totalRTHours + 0.25))) continue;
+    if (!(fridgeSpellCount(one) === 1 && keeps(one) && ((hot !== 'bulkCold' && hot !== 'bulkRetard') || one.totalRTHours <= plan.totalRTHours + 0.25))) continue;
+    // Round 28 (B2): the bedtime bulk retard only where the plan it replaces has a hands-on step in the night or a clash,
+    // and only with fewer of them (a valid plan keeps its shape).
+    if (hot === 'bulkRetard' && !(nightActionIds(one, blocks).size + (one.availabilityConflicts?.length ?? 0) < night.size + (plan.availabilityConflicts?.length ?? 0))) continue;
     if (!chosen) chosen = one;
     else if (!mainEdgesActive() && (one.availabilityConflicts?.length ?? 0) < (chosen.availabilityConflicts?.length ?? 0)
       && nightActionIds(one, blocks).size <= nightActionIds(chosen, blocks).size) chosen = one;
