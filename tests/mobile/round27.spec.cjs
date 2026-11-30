@@ -165,7 +165,7 @@ test.describe('round 27 (en-US)',()=>{
   const text=(await page.locator('body').innerText());
   expect(text).toMatch(/\d+(\.\d)? oz/);
   // Round 29 (owner): salt in table-salt teaspoons with grams beside them, never ounces.
-  expect(text).toMatch(/Salt\s*\n?\s*[\d ⅛¼⅜½⅝¾⅞]+ tsp table salt · \d+ g/);
+  expect(text).toMatch(/Salt\s*\n(?:[^\n]*\n)?\s*[\d ⅛¼⅜½⅝¾⅞]+ tsp table salt · \d+ g/);
   expect(await page.evaluate(()=>localStorage.getItem('bh_units'))).toBe(null);
  });
 });

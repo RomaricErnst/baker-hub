@@ -64,7 +64,7 @@ for(const lang of ['en','fr']){
    const all=page.locator('[data-plan-all-steps]:visible');
    if(await all.count())await all.first().tap();
    await expect(page.locator('[data-recipe-plan] [data-plan-busy]:visible')).toHaveCount(0);
-   await expect(page.getByText(L('Starter into the fridge','Levain au frigo')).filter({visible:true}).first()).toBeVisible();
+   await expect(page.getByText(L(/Refrigerate starter|Starter into the fridge/,/Mettre le levain au réfrigérateur|Levain au frigo/)).filter({visible:true}).first()).toBeVisible();
    await page.screenshot({path:test.info().outputPath(`r29-b1-${lang}.png`),fullPage:true});
    expect(errors).toEqual([]);
   });
@@ -113,7 +113,8 @@ test.describe('round 29 (en-US)',()=>{
   await expect(page.getByText(/Strong bread flour/).filter({visible:true})).toHaveCount(0);
   const recipe=await page.locator('body').innerText();
   // Salt as US bakers measure it: table-salt teaspoons first, grams beside them, never ounces; one kosher-salt note.
-  expect(recipe).toMatch(/Salt\s*\n?\s*[\d ⅛¼⅜½⅝¾⅞]+ tsp table salt · \d+ g/);
+  // The kosher-salt note sits under the label, before the amount.
+  expect(recipe).toMatch(/Salt\s*\n(?:[^\n]*\n)?\s*[\d ⅛¼⅜½⅝¾⅞]+ tsp table salt · \d+ g/);
   expect(recipe).not.toMatch(/Salt\s*\n?\s*[\d.]+ oz/);
   await expect(page.locator('[data-salt-note]:visible')).toHaveCount(1);
   await expect(page.locator('[data-salt-note]:visible')).toHaveText('Using kosher salt? Diamond Crystal: about double the spoons; weigh it if you can.');
@@ -130,7 +131,7 @@ test.describe('round 29 (en-US)',()=>{
   const list=page.locator('[data-batch-amounts]:visible').first();
   await expect(list).toBeVisible({timeout:20000});
   const text=await list.innerText();
-  expect(text).toMatch(/Salt\s*\n?\s*[\d ⅛¼⅜½⅝¾⅞]+ tsp table salt · \d+ g/);
+  expect(text).toMatch(/Salt\s*(?:·\s*)?\n?\s*[\d ⅛¼⅜½⅝¾⅞]+ tsp table salt · \d+ g/);
   expect(text).not.toMatch(/Salt\s*\n?\s*[\d.]+ oz/);
   await page.screenshot({path:test.info().outputPath('r29-h1-preparation.png'),fullPage:true});
  });

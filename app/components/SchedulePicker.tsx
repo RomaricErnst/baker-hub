@@ -6051,8 +6051,8 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
     // at 1:2:2 can carry the peak past the night. Only when no candidate above is clear of the busy times, and
     // only its candidates that are clear are kept, and only in the fallback passes (revivalRetryRef: pass B/C of
     // searchStarterCandidate and a remounted picker's re-derivation, never pass A), so every plan the established
-    // search finds is unchanged and a plan that still clashes is ranked as before (S1). No refresh, fridge step,
-    // pre-mix feed or mix in the night the baker did not declare free.
+    // search finds is unchanged and a plan that still clashes is ranked as before (S1). No refresh, fridge step (in or
+    // out), pre-mix feed or mix in the night the baker did not declare free.
     if (revivalRetryRef.current && effectiveBlocks.length && starterLocation === 'rt' && planningMode === 'last_fed' && lastFedTime
         && !candidates.some(candidateValid)) {
       const first = candidates.length;
@@ -6085,7 +6085,7 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
           const fridgeOutMs = t - warmD;
           const holdH = (fridgeOutMs - fridgeInMs) / 3600000;
           if (holdH < 6 || holdH > 120 || (fridgeOutMs - fridgeInMs) / 3600000 < minGapD - 1) continue;
-          if (inBlockerQuickMs(fridgeOutMs) || !(r < fridgeInMs && fridgeInMs < fridgeOutMs && fridgeOutMs < t)) continue;
+          if (inBlockerQuickMs(fridgeOutMs) || !nightFree('starter-cold', fridgeOutMs) || !(r < fridgeInMs && fridgeInMs < fridgeOutMs && fridgeOutMs < t)) continue;
           const ss = starterScore(mHBF, mHBF);
           if (ss === 0) continue;
           pushCand({
