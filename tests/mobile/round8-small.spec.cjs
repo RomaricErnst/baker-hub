@@ -29,7 +29,7 @@ const entryOf=(id,s)=>({...baseEntry,id,bakeType:s.bakeType,styleKey:s.styleKey,
 const snap=(lang,mix)=>JSON.stringify({locale:lang,steps:[
  {step:1,at:Z('2026-11-19T19:02'),phase:'preparation',action:true,done:false,title:lang==='fr'?'Sortir le levain du réfrigérateur':'Take starter out of the fridge'},
  {step:2,at:Z('2026-11-19T20:30'),phase:'preparation',action:true,done:false,title:lang==='fr'?'Rafraîchi intermédiaire':'Intermediate feed'},
- {step:3,at:Z('2026-11-20T08:30'),phase:'preparation',action:true,done:false,title:lang==='fr'?'Rafraîchi final':'Pre-mix feed'},
+ {step:3,at:Z('2026-11-20T08:30'),phase:'preparation',action:true,done:false,title:lang==='fr'?'Rafraîchir avant le pétrissage':'Last feed before mixing'},
  {step:4,at:mix,phase:'preparation',action:true,done:false,title:lang==='fr'?'Pétrir la pâte':'Start Dough'}]});
 const guideKey=id=>'bh_guide_done_v2:'+JSON.stringify({bake:id})+':plan';
 function storage(lang,{campRecords}={}){
@@ -115,7 +115,7 @@ for(const lang of ['en','fr']){
    await page.locator(`[data-live-bake="${MINE}"]`).tap();
    await expect(page.getByText(fr?/Avez-vous rafraîchi/:/Have you fed/)).toHaveCount(0);
    await section(page,lang,fr?'Préparation':'Preparation');
-   const feed=page.getByRole('button',{name:fr?/^Rafraîchi avant pétrissage.*8h15/:/^Pre-mix feed.*8:15am/}).first();
+   const feed=page.getByRole('button',{name:fr?/^Rafraîchir avant le pétrissage.*8h15/:/^Last feed before mixing.*8:15am/}).first();
    await feed.tap();
    const done=page.getByRole('checkbox',{name:fr?'Étape faite':'Step done'}).first();
    await expect(done).toBeChecked();

@@ -68,7 +68,7 @@ test.describe('pinned mix (Singapore, counter starter)',()=>{
   // One statement and its options, in the clash card: the step that no longer fits, the later bake, the nearest
   // mix that keeps this bake time, Keep. No second notice or step list in the editor, no warning glyph.
   const card=page.locator('[data-simple-decision]');
-  await expect(card).toContainText('Pre-mix feed falls at');
+  await expect(card).toContainText('Last feed before mixing falls at');
   await expect(plan.locator('[data-unkept-pin]')).toHaveCount(0);
   await expect(plan.locator('[data-availability-conflicts]')).toHaveCount(0);
   expect(await card.innerText()).not.toMatch(/⚠|!/);
@@ -126,7 +126,7 @@ test.describe('one jar, two bakes (London)',()=>{
   await open(page,{...fixture});
   await page.getByRole('button',{name:'Resume →',exact:true}).tap();
   await preparation(page);
-  const feed=page.getByRole('button',{name:/^Pre-mix feed (Next )?Fri 8:30am/});
+  const feed=page.getByRole('button',{name:/^Last feed before mixing (Next )?Fri 8:30am/});
   await expect(feed).toBeVisible();await feed.tap();
   await expect(page.getByText(/^Mix \d+ g starter/).first()).toBeVisible();
   await expect(page.getByText(/for both bakes/)).toHaveCount(0);
@@ -142,7 +142,7 @@ test.describe('one jar, two bakes (London)',()=>{
   await page.locator('[data-live-bake]').first().waitFor().catch(()=>{});
   await page.getByRole('button',{name:/^(Resume|Pain au levain|Sourdough)/}).first().tap();
   await preparation(page);
-  await page.getByRole('button',{name:/^Pre-mix feed (Next )?Fri 8:30am/}).tap();
+  await page.getByRole('button',{name:/^Last feed before mixing (Next )?Fri 8:30am/}).tap();
   const line=page.getByText(/^Feed 1:1:1 for both bakes · \d+ g: \d+ g for .+, \d+ g for the baguettes$/).filter({visible:true}); // the Recipe's starter card (round 8, S6) carries the line too, hidden here
   await expect(line).toHaveCount(1);
   await line.scrollIntoViewIfNeeded();
@@ -161,8 +161,8 @@ test.describe('one jar, two bakes (London)',()=>{
   await preparation(page);
   // Its own Thursday 8:30pm feed is the campagne's to do: planned once, the jar's (round 8, S6: the bake that follows
   // shows the jar's own steps, so one Thursday feed, the campagne's, at its time); its pre-mix feed is the campagne's.
-  await expect(page.getByRole('button',{name:/^(Refresh feed|Intermediate feed)/})).toHaveCount(1);
-  await page.getByRole('button',{name:/^Pre-mix feed (Next )?Fri 8:15am/}).tap();
+  await expect(page.getByRole('button',{name:/^(Feed the starter|Intermediate feed)/})).toHaveCount(1);
+  await page.getByRole('button',{name:/^Last feed before mixing (Next )?Fri 8:15am/}).tap();
   const line=page.getByText(/^Feed 1:1:1 for both bakes · \d+ g: \d+ g for Campagne, \d+ g for .+$/).filter({visible:true}); // the Recipe's starter card (round 8, S6) carries the line too, hidden here
   await expect(line).toHaveCount(1);
   await line.scrollIntoViewIfNeeded();

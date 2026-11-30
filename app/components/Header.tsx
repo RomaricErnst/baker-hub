@@ -128,6 +128,7 @@ function RecipeCard({ r, onUpdate, onLoad, onDelete }: {
             }}
           />
           <textarea
+            aria-label="Notes"
             value={notes}
             onChange={e => setNotes(e.target.value)}
             placeholder="Notes..."

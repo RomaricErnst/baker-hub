@@ -15,5 +15,5 @@ test('every prescribed feed covers the whole recipe range, reserve and jar loss 
     }
   }
   assert.deepEqual(starterBuild(120, 129, 1), {seed:58, flour:58, water:58, total:174, keep:26});
-  assert.equal(starterFeedRoleLabel('pre_mix', true), 'Rafraîchi avant pétrissage');
+  assert.equal(starterFeedRoleLabel('pre_mix', true), 'Rafraîchir avant le pétrissage');
 });

@@ -671,6 +671,7 @@ export default function SessionViewer({
             {editingComment ? (
               <div>
                 <textarea
+                  aria-label={l === 'fr' ? 'Note' : 'Note'}
                   value={comment}
                   onChange={e => setComment(e.target.value)}
                   autoFocus

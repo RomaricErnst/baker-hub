@@ -2469,7 +2469,7 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
     || !!solverResult?.starterEvents.length);
 
   const savedEventLabels: Record<StarterEventKind, [string,string]> = {
-    last_fed:['Last fed','Dernier rafraîchi'], refresh:['Refresh feed','Rafraîchir le levain'], intermediate_refresh:['Refresh feed','Rafraîchir le levain'], pre_mix:['Pre-mix feed','Rafraîchi avant pétrissage'], fridge_in:['Refrigerate starter','Réfrigérer le levain'], fridge_out:['Take starter out','Sortir le levain'], known_peak:['Starter peak','Levain à son pic'],
+    last_fed:['Last fed','Dernier rafraîchi'], refresh:['Feed the starter','Rafraîchir le levain'], intermediate_refresh:['Feed the starter','Rafraîchir le levain'], pre_mix:['Last feed before mixing','Rafraîchir avant le pétrissage'], fridge_in:['Refrigerate starter','Réfrigérer le levain'], fridge_out:['Take the starter out','Sortir le levain'], known_peak:['Starter peak','Levain à son pic'],
   };
   const suggestedBakeTime=solverResult?.suggestedBakeTime;
   const labelEvent = (event:StarterEvent, _index:number, all:readonly StarterEvent[]) => ({...event, label:starterFeedLabelFor(event, all, isFr) ?? event.label});
@@ -4322,7 +4322,7 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
               isPast: _fridgeHoldRefreshTime.getTime() < nowMs - 60 * 60 * 1000,
               isActive: _refreshUpcoming,
               isDraggable: false,
-              label: isFr ? 'Rafraîchi' : 'Refresh feed',
+              label: isFr ? 'Rafraîchir le levain' : 'Feed the starter',
               cardTimeFormat: Math.abs(_fridgeHoldRefreshTime.getTime() - nowMs) < 30 * 60000 ? 'relative' : 'absolute',
               cardNote: _meaningfulHold
                 ? (isFr
@@ -4365,7 +4365,7 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
               isPast: _fridgeHoldOutTime.getTime() < nowMs,
               isActive: false,
               isDraggable: false,
-              label: isFr ? 'Sortie du frigo' : 'Out of Fridge',
+              label: isFr ? 'Sortir le levain' : 'Take the starter out',
               cardTimeFormat: 'absolute',
               cardNote: isFr
                 ? `Tempérer ~${warmupMin} min avant le rafraîchi final`
@@ -4382,7 +4382,7 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
               isPast: _feed2Time.getTime() < nowMs,
               isActive: true,
               isDraggable: true,
-              label: isFr ? 'Rafraîchi final' : 'Pre-mix feed',
+              label: isFr ? 'Rafraîchir avant le pétrissage' : 'Last feed before mixing',
               cardTimeFormat: 'absolute',
               cardNote: isFr ? `Pic ${peakAround(preMixPeakAt, isFr)}` : `Peak ${peakAround(preMixPeakAt, isFr)}`,
               bellStyle: 'solid',
@@ -4413,7 +4413,7 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
             // (one link of a chain can't move alone); intermediates recompute
             // from the pinned refresh at the next solve.
             isDraggable: !_bridgeRefreshMs,
-            label: isFr ? 'Rafraîchi' : 'Refresh feed',
+            label: isFr ? 'Rafraîchir le levain' : 'Feed the starter',
             // "Now · ..." only when it truly is now — a clamped/delayed
             // refresh (fridge warmup) shows its absolute time.
             cardTimeFormat: Math.abs(_starterRefeedTime.getTime() - nowMs) < 30 * 60000 ? 'relative' : 'absolute',
@@ -4458,7 +4458,7 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
             isDraggable: true,
             label: _usingPeak2
               ? (isFr ? 'Prochain rafraîchi' : 'Next Feed')
-              : (isFr ? 'Rafraîchi final' : 'Pre-mix feed'),
+              : (isFr ? 'Rafraîchir avant le pétrissage' : 'Last feed before mixing'),
             cardTimeFormat: isNow ? 'relative' : 'absolute',
             cardNote: isFr ? `Pic ${peakAround(preMixPeakAt, isFr)}` : `Peak ${peakAround(preMixPeakAt, isFr)}`,
             bellStyle: 'solid',

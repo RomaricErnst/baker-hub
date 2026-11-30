@@ -30,6 +30,9 @@ const PAIRS: ReadonlyArray<readonly [string, string]> = [
   ['Preheat the oven', 'Préchauffer le four'],
   ['Heat the griddle', 'Chauffer la poêle'],
   ['Bake the pizzas', 'Cuire les pizzas'],
+  // Titles saved before round 28's rewrite table.
+  ['Pre-mix feed', 'Rafraîchi avant pétrissage'],
+  ['Refresh feed', 'Rafraîchir le levain'],
   ...(['refresh', 'intermediate_refresh', 'pre_mix', 'fridge_in', 'fridge_out'].map(kind => [starterActionLabel(kind, false)!, starterActionLabel(kind, true)!] as const)),
 ];
 
