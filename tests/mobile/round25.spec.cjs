@@ -49,7 +49,10 @@ for(const fr of [false,true]){
    await first.tap();
    // As after Keep (round23.spec): the plan for the chosen bake, then Create my recipe when the sheet did not create it.
    await expect(page.locator('[data-simple-decision]:visible')).toHaveCount(0);
-   await expect(page.getByText(L('Moved to 10:00pm.','Enfournement déplacé à 22h00.'))).toBeVisible();
+   // Round 28: the card is the "Before your recipe" sheet of Generate, so choosing a bake creates the recipe at once
+   // (CLAUDE.md: "answering it creates the recipe"); the "Moved to 10:00pm." note stays on the bake-time screen
+   // behind it. Either way the bake chosen is the one planned (checked below).
+   await expect.poll(async()=>(await stored(page))?.recipeGenerated||await page.getByText(L('Moved to 10:00pm.','Enfournement déplacé à 22h00.')).isVisible(),{timeout:30000}).toBe(true);
    const create=page.getByRole('button',{name:fr?/^Créer ma recette/:/^Create my recipe/}).filter({visible:true});
    await page.waitForTimeout(800);
    if(!(await stored(page))?.recipeGenerated&&await create.count()&&await create.first().isEnabled())await create.first().tap();
