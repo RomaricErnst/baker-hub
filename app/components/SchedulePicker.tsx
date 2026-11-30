@@ -6051,8 +6051,8 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
     // model), goes into the fridge at that peak when it falls in free time, and comes out for the pre-mix feed
     // as Path B does. The ratio is the solver's (pass C of searchStarterCandidate tries the others), so a feed
     // at 1:2:2 can carry the peak past the night. Only when no candidate above is clear of the busy times, and
-    // only its candidates that are clear are kept, and only in a last pass (holdLaterRef: after passes A, B and C of
-    // searchStarterCandidate found nothing, and in a remounted picker's re-derivation), so every plan the established
+    // only its candidates that are clear are kept, and only in a last pass (holdLaterRef: replanCurrentSchedule, after
+    // the established search, its ratio passes and the raised levain found nothing, and a remounted picker's re-derivation), so every plan the established
     // search finds is unchanged and a plan that still clashes is ranked as before (S1). No refresh, fridge step (in or
     // out), pre-mix feed or mix in the night the baker did not declare free.
     if (holdLaterRef.current && effectiveBlocks.length && starterLocation === 'rt' && planningMode === 'last_fed' && lastFedTime
@@ -7326,19 +7326,6 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
           .sort((a,b)=>Math.abs(Math.log(a/lastFeedRatio))-Math.abs(Math.log(b/lastFeedRatio))||a-b);
         for(const r of order){const checked=atRatio(r);if(checked){fallback=checked;break;}}
       }
-      // Round 29 (B1): a counter starter with still no plan: the fridge hold with its refresh after a busy time,
-      // at the current ratio, then the others in the same order.
-      if(!fallback&&planningMode==='last_fed'&&starterLocation==='rt'&&candidateBlocks.length){
-        holdLaterRef.current=true;
-        try{
-          fallback=atRatio(nextFeedRatio);
-          if(!fallback&&ratioMode==='recommend'&&nextFeedRatioOverride===null){
-            const order=([1,2,4,5,10] as const).filter(r=>r!==nextFeedRatio)
-              .sort((a,b)=>Math.abs(Math.log(a/lastFeedRatio))-Math.abs(Math.log(b/lastFeedRatio))||a-b);
-            for(const r of order){const checked=atRatio(r);if(checked){fallback=checked;break;}}
-          }
-        }finally{holdLaterRef.current=false;}
-      }
     }finally{revivalRetryRef.current=false;}
     return lighter(fallback);
   }
@@ -7911,6 +7898,28 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
           if(!canRaiseStarterPct(pct,ratios))break; // more starter is needed at every higher %
           checked=raised;raisedPct=pct;foundValid=true;break;
         }
+      }
+      // Round 29 (B1): a counter starter with still no plan, at the default levain % and after every raise: the fridge
+      // hold with its refresh after a busy time (holdLaterRef), through the same search (its ratio passes included).
+      // Last, so every plan the established search and the raised levain find is unchanged.
+      if(!foundValid&&candidateBlocks.length&&planningMode==='last_fed'&&starterLocation==='rt'&&completedMixAt===undefined&&!execution){
+        holdLaterRef.current=true;
+        try{
+          probeBulkFactorRef.current=baseFactor;
+          const later=replanStarter(candidateBlocks,overrides);
+          if(later?.valid&&later.probe.result){checked=later;raisedPct=null;foundValid=true;}
+          // Then the raised levain, as above (smallest first, only where the jar holds enough starter).
+          if(!foundValid&&canRaiseStarterPct&&styleKey)for(const pct of raisedStarterPcts(kitchenTemp)){
+            probeBulkFactorRef.current=starterBulkFactorFor(pct,kitchenTemp);
+            const raised=replanStarter(candidateBlocks,overrides,true);
+            if(!raised?.valid||!raised.probe.result)continue;
+            const now=Date.now();
+            const ratios=raised.probe.result.starterEvents.filter(e=>['refresh','intermediate_refresh','pre_mix'].includes(e.kind)&&+e.time>=now)
+              .sort((x,y)=>+x.time-+y.time).map(e=>e.feedingRatio??nextFeedRatio);
+            if(!canRaiseStarterPct(pct,ratios))break;
+            checked=raised;raisedPct=pct;foundValid=true;break;
+          }
+        }finally{holdLaterRef.current=false;}
       }
       // Round 27 (S1, owner: "very important"): no plan clear of the busy times at this bake → the plan with the
       // fewest starter and dough steps inside them is the one shown (and kept with Keep), before every other
