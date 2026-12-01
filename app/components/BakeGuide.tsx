@@ -533,6 +533,10 @@ export function AskMaestro({ stepId, stepTitle, styleKey, kitchenTemp, prefermen
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<'busy' | 'failed' | null>(null);
   const l = locale === 'fr' ? 'fr' : 'en';
+  // Round 31, item 6 (blind review, screen reader: the answer was never announced and focus fell to <body>): the
+  // answer sits in a live region that exists before it arrives, and focus moves to it.
+  const answerRef = useRef<HTMLDivElement>(null);
+  useEffect(() => { if (answer) answerRef.current?.focus(); }, [answer]);
 
   async function ask() {
     const question = q.trim();
@@ -587,8 +591,9 @@ export function AskMaestro({ stepId, stepTitle, styleKey, kitchenTemp, prefermen
           {loading ? '…' : (l === 'fr' ? 'Demander' : 'Ask')}
         </button>
       </div>
+      <div aria-live="polite" data-maestro-live>
       {answer && (
-        <div data-maestro-answer style={{
+        <div data-maestro-answer ref={answerRef} tabIndex={-1} aria-label={l === 'fr' ? 'Réponse' : 'Answer'} role="region" style={{ outline: 'none',
           // Light on cream (round 20): the dark box was heavy beside the step.
           background: 'var(--cream)', borderLeft: '3px solid var(--terra)', borderRadius: '12px',
           padding: '12px 16px', marginTop: '8px',
@@ -610,6 +615,7 @@ export function AskMaestro({ stepId, stepTitle, styleKey, kitchenTemp, prefermen
           </div>
         </div>
       )}
+      </div>
       {error && (
         <div role="status" style={{ fontSize: '13px', color: D.smoke, marginTop: '8px', fontFamily: 'var(--font-ui)' }}>
           {error === 'busy'

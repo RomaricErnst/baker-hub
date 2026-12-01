@@ -405,18 +405,12 @@ function PizzaCard({ pizza, qty, locale, onQtyChange, onTap, styleKey }: {
   const name = pizza.name[l] ?? pizza.name.en;
 
   return (
+    // Round 31, item 6 (screen reader: the card was a button holding the "+ Margherita" button): the card is a plain
+    // box a finger can tap anywhere; its name is the button that opens the details, the stepper stays apart.
     <div
+      data-pizza-card
       style={S.card(qty > 0)}
       onClick={onTap}
-      role="button"
-      tabIndex={0}
-      onKeyDown={e => {
-        if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) {
-          e.preventDefault();
-          onTap();
-        }
-      }}
-      aria-label={`${name}${qty > 0 ? ` · ${qty}` : ''}`}
     >
       <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', padding: '12px' }}>
         {/* Left: image spanning all rows */}
@@ -444,9 +438,9 @@ function PizzaCard({ pizza, qty, locale, onQtyChange, onTap, styleKey }: {
         <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: '2px' }}>
           {/* Row 1: name · budget */}
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
-            <span style={{ fontSize: '16px', fontWeight: 700, color: '#2B2420', flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+            <button type="button" data-pizza-open aria-label={`${name}${qty > 0 ? ` · ${qty}` : ''}`} onClick={e => { e.stopPropagation(); onTap(); }} style={{ fontSize: '16px', fontWeight: 700, color: '#2B2420', flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', padding: 0, border: 0, background: 'transparent', font: 'inherit', textAlign: 'left', cursor: 'pointer', minHeight: 24 }}>
               {name}
-            </span>
+            </button>
 
           </div>
           {/* Row 2: story tagline — 2 line max */}
@@ -1556,6 +1550,12 @@ export default function ToppingSelector({ locale, numItems, activePill, onPillCh
     setFilterSheetKey(null);
     setDragY(d => ({ ...d, filter: 0 }));
   };
+  useEffect(() => {
+    if (filterSheetKey === null) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') { setFilterSheetKey(null); setDragY(d => ({ ...d, filter: 0 })); } };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [filterSheetKey]);
   const closeStylePicker = () => {
     setShowStylePicker(false);
     setDragY(d => ({ ...d, style: 0 }));
@@ -1981,6 +1981,10 @@ export default function ToppingSelector({ locale, numItems, activePill, onPillCh
                 style={{ position: 'fixed', inset: 0, background: 'rgba(43, 36, 32,0.5)', zIndex: 150 }}
               />
               <div
+                role="dialog" aria-modal="true" data-filter-sheet
+                aria-label={filterSheetKey === 'occasion' ? 'Occasion' : filterSheetKey === 'diet' ? (l === 'fr' ? 'Préférences' : 'Dietary') : filterSheetKey === 'base' ? 'Base' : filterSheetKey === 'complexity' ? (l === 'fr' ? 'Complexité' : 'Complexity') : filterSheetKey === 'ingredient' ? (l === 'fr' ? 'Ingrédients' : 'Ingredients') : (l === 'fr' ? 'Plus de filtres' : 'More filters')}
+                // Round 31, item 6: Escape closes the filter sheet, as every other sheet.
+                onKeyDown={e => { if (e.key === 'Escape') { e.stopPropagation(); closeFilterSheet(); } }}
                 onClick={e => e.stopPropagation()}
                 style={{
                   position: 'fixed', bottom: 0, left: 0, right: 0,
@@ -2017,9 +2021,9 @@ export default function ToppingSelector({ locale, numItems, activePill, onPillCh
                         if (filterCounts.occasion[o] === 0 && !filter.occasion.includes(o)) return null;
                         const active = filter.occasion.includes(o);
                         return (
-                          <span key={o} onClick={() => toggleOccasion(o)} style={S.pill(active, 'terra')}>
+                          <button type="button" key={o} aria-pressed={active} onClick={() => toggleOccasion(o)} style={{ ...S.pill(active, 'terra'), font: 'inherit', fontSize: 13 }}>
                             {OCCASION_LABELS[o][l]}
-                          </span>
+                          </button>
                         );
                       })}
                     </div>
@@ -2035,9 +2039,9 @@ export default function ToppingSelector({ locale, numItems, activePill, onPillCh
                       ] as [DietaryTag, string][]).map(([d, label]) => {
                         const active = filter.dietary.includes(d);
                         return (
-                          <span key={d} onClick={() => toggleDietary(d)} style={S.pill(active, 'terra')}>
+                          <button type="button" key={d} aria-pressed={active} onClick={() => toggleDietary(d)} style={{ ...S.pill(active, 'terra'), font: 'inherit', fontSize: 13 }}>
                             {label}
-                          </span>
+                          </button>
                         );
                       })}
                     </div>
@@ -2046,16 +2050,16 @@ export default function ToppingSelector({ locale, numItems, activePill, onPillCh
                   {filterSheetKey === 'base' && (
                     <div style={{ margin: '12px 14px' }}>
                       <div style={S.pillRow}>
-                        <span style={S.pill(filter.base === null, 'terra')} onClick={() => setBase(null)}>
+                        <button type="button" aria-pressed={filter.base === null} style={{ ...S.pill(filter.base === null, 'terra'), font: 'inherit', fontSize: 13 }} onClick={() => setBase(null)}>
                           {l === 'fr' ? 'Toutes' : 'All'}
-                        </span>
+                        </button>
                         {(['tomato_raw','tomato_cooked','bianca_cream','bianca_oil','bianca_ricotta','pesto','nduja','bbq'] as BaseType[]).map(b => {
                           if (filterCounts.base[b] === 0 && filter.base !== b) return null;
                           return (
-                            <span key={b} style={S.pill(filter.base === b, 'terra')}
+                            <button type="button" key={b} aria-pressed={filter.base === b} style={{ ...S.pill(filter.base === b, 'terra'), font: 'inherit', fontSize: 13 }}
                               onClick={() => setBase(filter.base === b ? null : b)}>
                               {BASE_LABELS[b][l]}
-                            </span>
+                            </button>
                           );
                         })}
                       </div>
@@ -2073,10 +2077,12 @@ export default function ToppingSelector({ locale, numItems, activePill, onPillCh
                         ] as [ComplexityTier | null, string][]).map(([v, label]) => {
                           const active = filter.complexity === v;
                           return (
-                            <div
+                            <button type="button"
                               key={String(v)}
+                              aria-pressed={active}
                               onClick={() => setComplexity(v)}
                               style={{
+                                border: 0, minHeight: 44,
                                 flex: 1, padding: '8px 4px', textAlign: 'center', fontSize: '11px',
                                 background: active ? '#6B4423' : '#FDFBF7',
                                 color: active ? '#fff' : '#8A7F78',
@@ -2087,7 +2093,7 @@ export default function ToppingSelector({ locale, numItems, activePill, onPillCh
                               }}
                             >
                               {label}
-                            </div>
+                            </button>
                           );
                         })}
                       </div>

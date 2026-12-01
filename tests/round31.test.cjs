@@ -154,3 +154,19 @@ test('5: under 3 h before the dough (or its preferment) starts, one line above t
   assert.match(page, /\{fr\?'Liste de courses':'Shopping list'\}/);
   assert.equal((page.match(/\{startsSoonView\}/g) || []).length, 2);
 });
+
+// ── 6. Screen reader ───────────────────────────────────────────────────────────────────────────────────────────────
+test('6: Ask answers sit in a live region and take focus; pizza cards hold no nested button; the filter sheet closes with Escape; no bake-time value before a choice', () => {
+  const guide = read('app/components/BakeGuide.tsx');
+  assert.match(guide, /<div aria-live="polite" data-maestro-live>/);
+  assert.match(guide, /useEffect\(\(\) => \{ if \(answer\) answerRef\.current\?\.focus\(\); \}, \[answer\]\);/);
+  const sel = read('app/components/ToppingSelector.tsx');
+  const card = sel.slice(sel.indexOf('function PizzaCard'), sel.indexOf('// ─── ', sel.indexOf('function PizzaCard') + 10));
+  assert.doesNotMatch(card, /role="button"/);
+  assert.match(card, /<button type="button" data-pizza-open aria-label=/);
+  assert.match(sel, /role="dialog" aria-modal="true" data-filter-sheet/);
+  assert.match(sel, /if \(e\.key === 'Escape'\) \{ setFilterSheetKey\(null\);/);
+  assert.doesNotMatch(sel, /<span key=\{o\} onClick=\{\(\) => toggleOccasion\(o\)\}/);
+  const picker = read('app/components/SchedulePicker.tsx');
+  assert.match(picker, /: pickFocused \? defaultPickValue : ''\}/);
+});

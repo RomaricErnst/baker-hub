@@ -8387,6 +8387,7 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
   // the style's preferred fermentation (cold + room temperature, e.g. about 48 h for a
   // Neapolitan), on the nearest 7:00pm for pizza or 10:00am for bread, never before the
   // earliest workable bake. Nothing is set until the baker confirms the picker.
+  const [pickFocused,setPickFocused]=useState(false);
   const defaultPickValue=useMemo(()=>{
     const hour=bakeType==='pizza'?19:10;
     const ferm=STYLE_FERM_DEFAULTS[styleKey]??FERM_FALLBACK;
@@ -9222,7 +9223,10 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
               ref={dateInputRef}
               type="datetime-local"
               aria-label={isFr?'Date et heure de cuisson':'Bake date and time'}
-              value={pickerDate ? `${pickerDate}T${String(pickerHour ?? 18).padStart(2,'0')}:${String(pickerMinute).padStart(2,'0')}` : defaultPickValue}
+              // Round 31, item 6 (screen reader heard "2026-12-04T19:00" beside "Choose date and time"): no value
+              // before a choice; the proposal fills in on focus, so the picker still opens on it.
+              value={pickerDate ? `${pickerDate}T${String(pickerHour ?? 18).padStart(2,'0')}:${String(pickerMinute).padStart(2,'0')}` : pickFocused ? defaultPickValue : ''}
+              onFocus={()=>setPickFocused(true)}
               onChange={e=>{
                 const [date,clock]=e.currentTarget.value.split('T');
                 if(!date||!clock)return;
