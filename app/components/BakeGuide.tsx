@@ -17,7 +17,7 @@ import { poolishCoolingAt } from '../utils/poolishCoolingAt';
 import { foldActionLabel } from '../utils/scheduleAvailability';
 import { type ScheduleResult, formatPlanTime, finalProofWindow } from '../utils';
 import { breadCoolingRange } from '../utils/servingTime';
-import { buildMaestroContext } from '../utils/maestroContext';
+import { buildMaestroContext, maestroStepWhen, maestroWhen } from '../utils/maestroContext';
 import { pieceWeightG } from '../utils/doughAllowance';
 import { askPost } from '../lib/askToken';
 import { MIXER_TYPES, isLevainStyle, AUTOLYSE_MIN, autolyseMinFor, preMixAutolyseMinFor, type MixerType } from '../data';
@@ -455,7 +455,7 @@ function StepCard({
             </label>}
         {lateAsk !== null && !done && at !== undefined && onDoneAt && <LateDoneChoice fr={fr} plannedAt={at} tappedAt={lateAsk} finishLeadMs={finishLeadH !== undefined ? Math.round(finishLeadH * 3600000) : undefined} onPlanned={() => { setLateAsk(null); onDone(); }} onAt={t => { setLateAsk(null); onDoneAt(t); }}/>}
         <AskSlotCtx.Provider value={setAskSpec}>{children}</AskSlotCtx.Provider>
-        {!preview && <StepAsk spec={askSpec ?? { id: 'step', title }} />}
+        {!preview && <StepAsk spec={askSpec ?? { id: 'step', title }} at={at} />}
         <div className="bh-guide-actions" style={{position:'relative',borderTop:`1px solid ${D.border}`,marginTop:24,background:D.warm,paddingTop:12,paddingBottom:'max(8px, env(safe-area-inset-bottom))'}}>
         {preview ? <button type="button" onClick={onReturnCurrent} style={{minHeight:44}}>{fr ? 'Revenir à l’étape en cours' : 'Back to current step'}</button>
           : batchCompletion && !done ? <button type="button" onClick={onDone} style={{minHeight:44,padding:'8px 12px',marginBottom:8,border:`1px solid ${D.terra}`,borderRadius:10,background:D.terra,color:'white',cursor:'pointer'}}>{completeLabel}</button>
@@ -516,11 +516,13 @@ export function askPlaceholder(stepId: string, fr: boolean): string {
 
 // ── Ask Maestro — a question about this step, in words (24 Nov 2026 round 18: photo verdicts were wrong
 // too often to keep, so Maestro reads no photos). ─────────
-export function AskMaestro({ stepId, stepTitle, styleKey, kitchenTemp, prefermentType, locale, ovenType, recipeContext, stepFacts, autoFocus = false }: {
+export function AskMaestro({ stepId, stepTitle, styleKey, kitchenTemp, prefermentType, locale, ovenType, recipeContext, stepFacts, stepAt, autoFocus = false }: {
   stepId: string; stepTitle: string; styleKey: string; kitchenTemp: number;
   prefermentType?: string; locale: string; ovenType?: string; recipeContext?: string;
   /** The step's own instructions as shown (rack, preheat time, oven method, temperatures), read when asked (round 27, H3). */
   stepFacts?: () => string; autoFocus?: boolean;
+  /** The step's planned time (round 31, item 1): Maestro gets today's date and the step's, never guesses "tonight". */
+  stepAt?: number;
 }) {
   // The baker's units go with the question (round 28, H4: an imperial baker got °C in the answer).
   const units = useContext(UnitsCtx);
@@ -535,7 +537,8 @@ export function AskMaestro({ stepId, stepTitle, styleKey, kitchenTemp, prefermen
     if (!question || loading) return;
     setLoading(true); setError(null); setAnswer(null);
     try {
-      const body = JSON.stringify({ question, stepId, stepTitle, styleKey, kitchenTemp, prefermentType, locale, ovenType, recipeContext, stepFacts: stepFacts?.() || undefined, units });
+      const body = JSON.stringify({ question, stepId, stepTitle, styleKey, kitchenTemp, prefermentType, locale, ovenType, recipeContext, stepFacts: stepFacts?.() || undefined, units,
+        now: maestroWhen(new Date()), stepAt: stepAt !== undefined ? maestroStepWhen(new Date(stepAt), new Date()) : undefined });
       // A token from before a deployment or past its time: one fresh try, silently (askPost).
       const res = await askPost('bake-coach', body);
       const data = await res.json().catch(() => ({}));
@@ -627,7 +630,7 @@ export function stepFactsText(section: Element | null): string {
 }
 
 /** A quiet line under each guide step: "Ask about this step" opens the question box; the tips stay folded. */
-function StepAsk({ spec }: { spec: AskSpec }) {
+function StepAsk({ spec, at }: { spec: AskSpec; at?: number }) {
   const base = useContext(MaestroCtx);
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
@@ -638,7 +641,7 @@ function StepAsk({ spec }: { spec: AskSpec }) {
       {fr ? 'Poser une question sur cette étape' : 'Ask about this step'}
     </button>}
     {open && <AskMaestro stepId={spec.id} stepTitle={spec.title} styleKey={base.styleKey} kitchenTemp={base.kitchenTemp} prefermentType={base.prefermentType}
-      locale={base.locale} ovenType={base.ovenType} recipeContext={base.recipeContext} autoFocus
+      locale={base.locale} ovenType={base.ovenType} recipeContext={base.recipeContext} autoFocus stepAt={at}
       stepFacts={() => stepFactsText(ref.current?.closest('[data-guide-step]') ?? null)} />}
   </div>;
 }
@@ -1061,7 +1064,7 @@ export default function BakeGuide({sharedOven,sharedStarterFeed,onStarterFed, on
   const serialMixNote = batch && batch.count > 1 ? <p>{l === 'fr' ? 'Pétrissez les lots l’un après l’autre. Le premier commence à lever pendant que vous pétrissez le suivant ; les horaires comptent à partir du premier.' : 'Mix the batches one after the other. The first starts rising while you mix the next; the times count from the first.'}</p> : null;
   const bgPoolishG = batch?.portion.preferment || null;
   // The bake's own numbers for Maestro (one builder with Pizza Party's box, `buildMaestroContext`).
-  const maestroRecipeContext = buildMaestroContext({ recipe, schedule, styleKey, numItems, hydration, kitchenTemp, prefermentType, ovenType });
+  const maestroRecipeContext = buildMaestroContext({ recipe, schedule, styleKey, numItems, hydration, kitchenTemp, prefermentType, ovenType, locale: l, units: u });
   const maestroBase: MaestroBase = { styleKey, kitchenTemp, prefermentType, locale: locale ?? 'en', ovenType, recipeContext: maestroRecipeContext };
 
   const bgFlour90Label = bgMainFlour && bgWater90 ? (l === 'fr' ? `${bgMainFlour}g de farine + ${bgWater90}g d’eau (90%)` : `${bgMainFlour}g flour + ${bgWater90}g water (90%)`) : (l === 'fr' ? 'Farine + 90% de votre eau' : 'Flour + 90% of your water');

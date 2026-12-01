@@ -1,0 +1,188 @@
+// Spoons, cups and millilitres for a baker without a scale (round 31: blind review finding 3, design pass B) and the
+// same values for Maestro, which must never convert grams itself (finding 1: 28 g of salt became "4½ tbsp").
+// One source for every volume the app shows: the Recipe's sub-lines, the no-scale mode, the shopping list, the guide's
+// text and Maestro's context and answer check.
+import type { UnitSystem } from './units';
+import { TABLE_SALT_G_PER_TSP, eighthSpoons } from './units';
+import { YEAST_G_PER_TSP } from './yeastMeasure';
+
+/** How the baker measures: with a scale (default) or with cups and spoons (design pass B (ii), a setting apart from
+ *  metric/imperial). Flour in cups is never the default (design pass, "Must not get worse" 4). */
+export type MeasureMode = 'scale' | 'noScale';
+
+/** Olive oil: 1 tbsp ≈ 13.5 g (King Arthur ingredient weight chart: vegetable oil 1 tbsp 14 g; olive oil density 0.91). */
+export const OIL_G_PER_TBSP = 13.5;
+/** Granulated sugar: 1 tbsp = 12.5 g (King Arthur: 1 cup 198 g). */
+export const SUGAR_G_PER_TBSP = 12.5;
+/** Honey: 1 tbsp = 21 g (King Arthur: ¼ cup 85 g). */
+export const HONEY_G_PER_TBSP = 21;
+/** Butter: one US tablespoon (the stick's marks) = 14.2 g. */
+export const BUTTER_G_PER_US_TBSP = 14.2;
+/** Flour: 120 g per US cup, spooned in and levelled (King Arthur; a packed cup "can hold up to 160 g", Mel's Kitchen
+ *  measured 130–157 g), so flour by cups is only ever approximate and always says so. */
+export const FLOUR_G_PER_US_CUP = 120;
+/** A stirred-down 100 % starter: 1 cup = 227 g (King Arthur ingredient weight chart). */
+export const STARTER_G_PER_US_CUP = 227;
+export const US_CUP_ML = 236.6;
+export const METRIC_CUP_ML = 250;
+/** One tray ice cube holds about 25–30 ml; 25 g keeps the count on the generous side of "about". */
+export const ICE_CUBE_G = 25;
+
+const fr = (locale: string) => locale.startsWith('fr');
+
+/** Halves on spoons and cups ("1 ½", "½", "3"), quarters under one. */
+function spoonCount(n: number, quarters = false): string {
+  const step = quarters && n < 1 ? 4 : 2;
+  const q = Math.max(1, Math.round(n * step));
+  const whole = Math.floor(q / step), rest = q % step;
+  const glyph = step === 4 ? ['', '¼', '½', '¾'][rest] : ['', '½'][rest];
+  return whole ? (glyph ? `${whole} ${glyph}` : String(whole)) : glyph;
+}
+
+/** Millilitres for a liquid: water 1 g/ml, milk 1.03 g/ml; to 5 ml above 50 ml. */
+export function displayVolume(g: number, kind: 'water' | 'milk' = 'water', units: UnitSystem = 'metric', locale = 'en'): string {
+  const ml = g / (kind === 'milk' ? 1.03 : 1);
+  if (units === 'imperial') {
+    const cups = ml / US_CUP_ML;
+    if (cups >= 0.25) return `${spoonCount(cups, true)} ${fr(locale) ? 'tasse' : cups > 1.25 ? 'cups' : 'cup'}`;
+    return `${spoonCount(ml / 14.79, true)} ${fr(locale) ? 'c. à soupe' : 'tbsp'}`;
+  }
+  const r = ml >= 50 ? Math.round(ml / 5) * 5 : Math.round(ml);
+  return `${r.toLocaleString(fr(locale) ? 'fr-FR' : 'en-US')} ml`;
+}
+
+/** Table-salt teaspoons ("4 ⅝ tsp" / « 4 ⅝ c. à café »). */
+export function saltSpoons(g: number, locale = 'en'): string {
+  return `${eighthSpoons(g / TABLE_SALT_G_PER_TSP)} ${fr(locale) ? 'c. à café' : 'tsp'}`;
+}
+/** Tablespoons of oil, sugar or honey; under a tablespoon, teaspoons. */
+export function tbspFor(g: number, gPerTbsp: number, locale = 'en'): string {
+  const tbsp = g / gPerTbsp;
+  if (tbsp < 0.75) return `${spoonCount(tbsp * 3, true)} ${fr(locale) ? 'c. à café' : 'tsp'}`;
+  return `${spoonCount(tbsp)} ${fr(locale) ? 'c. à soupe' : 'tbsp'}`;
+}
+/** Flour in cups: 1 US cup in imperial, 250 ml in metric; always "about". */
+export function flourCups(g: number, units: UnitSystem, locale = 'en'): string {
+  const perCup = FLOUR_G_PER_US_CUP * (units === 'imperial' ? 1 : METRIC_CUP_ML / US_CUP_ML);
+  return cupsWords(g / perCup, locale);
+}
+/** Starter in cups, stirred down. */
+export function starterCups(g: number, units: UnitSystem, locale = 'en'): string {
+  const perCup = STARTER_G_PER_US_CUP * (units === 'imperial' ? 1 : METRIC_CUP_ML / US_CUP_ML);
+  return cupsWords(g / perCup, locale);
+}
+function cupsWords(cups: number, locale: string): string {
+  const n = spoonCount(cups, true);
+  if (fr(locale)) {
+    // « 9 tasses ½ », « ½ tasse », « 2 tasses »
+    const [whole, glyph] = n.includes(' ') ? n.split(' ') : /^\d+$/.test(n) ? [n, ''] : ['', n];
+    if (!whole) return `${glyph} tasse`;
+    return `${whole} ${+whole > 1 ? 'tasses' : 'tasse'}${glyph ? ` ${glyph}` : ''}`;
+  }
+  return `${n} ${cups > 1.25 ? 'cups' : 'cup'}`;
+}
+/** "about 4 ice cubes" / « environ 4 glaçons ». */
+export function iceCubes(g: number, locale = 'en'): string {
+  const n = Math.max(1, Math.round(g / ICE_CUBE_G));
+  return fr(locale) ? `environ ${n} ${n > 1 ? 'glaçons' : 'glaçon'}` : `about ${n} ice ${n > 1 ? 'cubes' : 'cube'}`;
+}
+
+export const FLOUR_CUP_CAVEAT = {
+  en: 'Cups are approximate. Spoon the flour into the cup and level it; don\'t scoop or pack. Keep the last cup aside and add it only if the dough is too sticky to handle.',
+  fr: 'Les tasses sont approximatives. Versez la farine à la cuillère et arasez, sans tasser. Gardez la dernière tasse de côté et ajoutez-la seulement si la pâte colle trop.',
+};
+
+/** One ingredient's volume as the app gives it: the key Maestro's answer is checked against, the value in teaspoons
+ *  (cups as 48 tsp) and the line shown. */
+export interface KitchenMeasure { key: 'salt' | 'yeast' | 'oil' | 'sugar' | 'honey' | 'flour' | 'starter' | 'water'; tsp: number; line: string }
+
+/** The spoon values the app shows for a recipe (round 31, item 1: Maestro is given these and told never to convert
+ *  itself). Flour and starter only in the no-scale mode (cups are approximate). */
+export function kitchenMeasures(input: { salt?: number; oil?: number; sugar?: number; honey?: number; flour?: number; starter?: number; water?: number;
+  yeast?: { grams: number; spoon: string } | null; units?: UnitSystem; measure?: MeasureMode; locale?: string }): KitchenMeasure[] {
+  const locale = input.locale ?? 'en', f = fr(locale), units = input.units ?? 'metric';
+  const out: KitchenMeasure[] = [];
+  if (input.salt && input.salt > 0) out.push({ key: 'salt', tsp: input.salt / TABLE_SALT_G_PER_TSP, line: f ? `sel : ${saltSpoons(input.salt, locale)} de sel fin (${Math.round(input.salt)} g)` : `salt: ${saltSpoons(input.salt, locale)} table salt (${Math.round(input.salt)} g)` });
+  if (input.yeast && input.yeast.spoon && input.yeast.grams > 0) out.push({ key: 'yeast', tsp: input.yeast.grams / YEAST_G_PER_TSP, line: f ? `levure : ${input.yeast.spoon}` : `yeast: ${input.yeast.spoon}` });
+  if (input.oil && input.oil > 0) out.push({ key: 'oil', tsp: input.oil / OIL_G_PER_TBSP * 3, line: f ? `huile : ${tbspFor(input.oil, OIL_G_PER_TBSP, locale)} (${Math.round(input.oil)} g)` : `oil: ${tbspFor(input.oil, OIL_G_PER_TBSP, locale)} (${Math.round(input.oil)} g)` });
+  if (input.sugar && input.sugar > 0) out.push({ key: 'sugar', tsp: input.sugar / SUGAR_G_PER_TBSP * 3, line: f ? `sucre : ${tbspFor(input.sugar, SUGAR_G_PER_TBSP, locale)} (${Math.round(input.sugar)} g)` : `sugar: ${tbspFor(input.sugar, SUGAR_G_PER_TBSP, locale)} (${Math.round(input.sugar)} g)` });
+  if (input.honey && input.honey > 0) out.push({ key: 'honey', tsp: input.honey / HONEY_G_PER_TBSP * 3, line: f ? `miel : ${tbspFor(input.honey, HONEY_G_PER_TBSP, locale)} (${Math.round(input.honey)} g)` : `honey: ${tbspFor(input.honey, HONEY_G_PER_TBSP, locale)} (${Math.round(input.honey)} g)` });
+  if (input.water && input.water > 0) out.push({ key: 'water', tsp: input.water / 4.93, line: f ? `eau : ${displayVolume(input.water, 'water', units, locale)}` : `water: ${displayVolume(input.water, 'water', units, locale)}` });
+  if (input.measure === 'noScale') {
+    const cupMl = units === 'imperial' ? US_CUP_ML : METRIC_CUP_ML;
+    if (input.flour && input.flour > 0) out.push({ key: 'flour', tsp: input.flour / (FLOUR_G_PER_US_CUP * cupMl / US_CUP_ML) * 48, line: f ? `farine : environ ${flourCups(input.flour, units, locale)}` : `flour: about ${flourCups(input.flour, units, locale)}` });
+    if (input.starter && input.starter > 0) out.push({ key: 'starter', tsp: input.starter / (STARTER_G_PER_US_CUP * cupMl / US_CUP_ML) * 48, line: f ? `levain : environ ${starterCups(input.starter, units, locale)}, remué` : `starter: about ${starterCups(input.starter, units, locale)}, stirred down` });
+  }
+  return out;
+}
+
+// ── Maestro's answer check ─────────────────────────────────────────────────────────────────────────────────────────
+const GLYPH: Record<string, number> = { '½': 0.5, '⅓': 1 / 3, '⅔': 2 / 3, '¼': 0.25, '¾': 0.75, '⅛': 0.125, '⅜': 0.375, '⅝': 0.625, '⅞': 0.875 };
+const WORD_NUM: Record<string, number> = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, half: 0.5, un: 1, une: 1, deux: 2, trois: 3, quatre: 4, cinq: 5, six_: 6, demi: 0.5, 'demi-': 0.5 };
+const UNIT_TSP: [RegExp, number][] = [
+  [/^(?:tsp|teaspoons?|c\.\s?à\s?café|c\.\s?à\s?c\.?|cuill(?:è|e)res?\s+à\s+café|cc)(?![A-Za-zÀ-ÿ])/i, 1],
+  [/^(?:tbsp|tablespoons?|c\.\s?à\s?soupe|c\.\s?à\s?s\.?|cuill(?:è|e)res?\s+à\s+soupe|cs)(?![A-Za-zÀ-ÿ])/i, 3],
+  [/^(?:cups?|tasses?)\b/i, 48],
+];
+const INGREDIENT: [KitchenMeasure['key'], RegExp][] = [
+  ['salt', /\b(?:salt|sel)\b/i], ['yeast', /\b(?:yeast|levure)\b/i], ['oil', /\b(?:oil|huile)\b/i], ['sugar', /\b(?:sugar|sucre)\b/i],
+  ['honey', /\b(?:honey|miel)\b/i], ['flour', /\b(?:flour|farine)\b/i], ['starter', /\b(?:starter|levain)\b/i], ['water', /\b(?:water|eau)\b/i],
+];
+const AMOUNT = /(\d+(?:[.,]\d+)?(?:\s?\/\s?\d+)?)?\s?([½⅓⅔¼¾⅛⅜⅝⅞])?\s?(?:(\b(?:a|an|one|two|three|four|five|six|half(?:\s+a)?|un|une|deux|trois|quatre|cinq|demi-?)\b)\s+)?((?:level|heaped|scant|rase|bombée)\s+)?(tsp|teaspoons?|tbsp|tablespoons?|cups?|tasses?|c\.\s?à\s?café|c\.\s?à\s?soupe|c\.\s?à\s?[cs]\.?|cuill(?:è|e)res?\s+à\s+(?:café|soupe))(?![A-Za-zÀ-ÿ])/gi;
+
+/** Every spoon or cup amount in a sentence, in teaspoons, with where it stands. */
+export function spoonAmounts(sentence: string): { tsp: number; at: number }[] {
+  const out: { tsp: number; at: number }[] = [];
+  for (const m of sentence.matchAll(AMOUNT)) {
+    let n = 0;
+    if (m[1]) {
+      const frac = m[1].match(/^(\d+)\s?\/\s?(\d+)$/);
+      n = frac ? +frac[1] / +frac[2] : parseFloat(m[1].replace(',', '.'));
+    }
+    if (m[2]) n += GLYPH[m[2]];
+    if (!m[1] && !m[2]) {
+      if (!m[3]) continue;
+      const w = m[3].toLowerCase().replace(/\s+a$/, '');
+      n = WORD_NUM[w] ?? 0;
+    }
+    const unit = UNIT_TSP.find(([re]) => re.test(m[5]));
+    if (!unit || !(n > 0)) continue;
+    out.push({ tsp: n * unit[1], at: m.index ?? 0 });
+  }
+  return out;
+}
+
+/** Maestro's answer, with every sentence that gives a spoon or cup amount of an ingredient more than 30 % away from
+ *  the app's own value replaced by the app's line (round 31, item 1). The ingredient is the one named nearest the
+ *  amount in that sentence. */
+export function guardSpoonAmounts(answer: string, measures: KitchenMeasure[], locale = 'en'): { text: string; replaced: number } {
+  if (!measures.length) return { text: answer, replaced: 0 };
+  const byKey = new Map(measures.map(m => [m.key, m]));
+  // "c. à café", "e.g.": a single letter before a full stop is an abbreviation, not a sentence end.
+  const parts = answer.split(/(?<=[.!?…])(?<!(?:^|[\s(])[A-Za-zÀ-ÿ]\.)\s+/);
+  let replaced = 0;
+  const used = new Set<string>();
+  const out: string[] = [];
+  for (const sentence of parts) {
+    let wrong: KitchenMeasure | null = null;
+    for (const amount of spoonAmounts(sentence)) {
+      let best: { key: KitchenMeasure['key']; d: number } | null = null;
+      for (const [key, re] of INGREDIENT) {
+        const g = new RegExp(re.source, 'gi');
+        for (const hit of sentence.matchAll(g)) {
+          const d = Math.abs((hit.index ?? 0) - amount.at);
+          if (!best || d < best.d) best = { key, d };
+        }
+      }
+      const app = best && byKey.get(best.key);
+      if (app && Math.abs(amount.tsp / app.tsp - 1) > 0.3) { wrong = app; break; }
+    }
+    if (!wrong) { out.push(sentence); continue; }
+    replaced++;
+    if (used.has(wrong.key)) continue;
+    used.add(wrong.key);
+    const line = wrong.line.charAt(0).toUpperCase() + wrong.line.slice(1);
+    out.push(`${fr(locale) ? 'Mesure de l’app' : 'The app’s measure'}: ${line}.`.replace(/^Mesure de l’app:/, 'Mesure de l’app :'));
+  }
+  return { text: out.join(' '), replaced };
+}

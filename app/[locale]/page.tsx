@@ -6516,7 +6516,7 @@ export default function Home() {
                 <PizzaParty
                   onAddBalls={count=>chooseNumItems(count)}
                   locale={locale}
-                  maestroContext={buildMaestroContext({recipe, schedule, styleKey, numItems, hydration: recipe?.hydration ?? 0, kitchenTemp, prefermentType, ovenType})}
+                  maestroContext={buildMaestroContext({recipe, schedule, styleKey, numItems, hydration: recipe?.hydration ?? 0, kitchenTemp, prefermentType, ovenType, locale, units})}
                   kitchenTemp={kitchenTemp} prefermentType={prefermentType}
                   countKnown={qtyChosen||!!recipeGenerated} tallyInBar
                   bakeTime={eatTime ?? new Date()}
@@ -7350,7 +7350,7 @@ export default function Home() {
                 <PizzaParty
                   onAddBalls={count=>chooseNumItems(count)}
                   locale={locale}
-                  maestroContext={buildMaestroContext({recipe, schedule, styleKey, numItems, hydration: recipe?.hydration ?? 0, kitchenTemp, prefermentType, ovenType})}
+                  maestroContext={buildMaestroContext({recipe, schedule, styleKey, numItems, hydration: recipe?.hydration ?? 0, kitchenTemp, prefermentType, ovenType, locale, units})}
                   kitchenTemp={kitchenTemp} prefermentType={prefermentType}
                   countKnown={qtyChosen||!!recipeGenerated} tallyInBar
                   bakeTime={eatTime ?? new Date()}
