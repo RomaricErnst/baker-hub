@@ -40,6 +40,7 @@ import { firstBatchFoldMinutes, scheduledFoldMinutes } from '../utils/scheduleFo
 import { leanBreadBake, guideUnitText, guideWeightText, type RoundsTakeOut } from '../utils/leanBreadBake';
 import { panPizzaGuide, isPanPizzaStyle } from '../utils/panPizza';
 import { needsScaleHelp, yeastSpoonMeasure, DILUTION_BASE_YEAST_G } from '../utils/yeastMeasure';
+import { volumeShown, volumeText } from '../utils/kitchenMeasures';
 import { commercialDilution } from '../utils';
 import { RECORDED_ON_PLAN_MS } from '../utils/bakeExecution';
 import { ovenTopWord } from '../utils/ovenWords';
@@ -1078,7 +1079,7 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
   const serialMixNote = batch && batch.count > 1 ? <p>{l === 'fr' ? 'Pétrissez les lots l’un après l’autre. Le premier commence à lever pendant que vous pétrissez le suivant ; les horaires comptent à partir du premier.' : 'Mix the batches one after the other. The first starts rising while you mix the next; the times count from the first.'}</p> : null;
   const bgPoolishG = batch?.portion.preferment || null;
   // The bake's own numbers for Maestro (one builder with Pizza Party's box, `buildMaestroContext`).
-  const maestroRecipeContext = buildMaestroContext({ recipe, schedule, styleKey, numItems, hydration, kitchenTemp, prefermentType, ovenType, locale: l, units: u, measure });
+  const maestroRecipeContext = buildMaestroContext({ recipe, schedule, styleKey, numItems, hydration, kitchenTemp, prefermentType, ovenType, locale: l, units: u, measure, starterSteps: starterEvents });
   const maestroBase: MaestroBase = { styleKey, kitchenTemp, prefermentType, locale: locale ?? 'en', ovenType, recipeContext: maestroRecipeContext };
 
   const bgFlour90Label = bgMainFlour && bgWater90 ? (l === 'fr' ? `${bgMainFlour}g de farine + ${bgWater90}g d’eau (90%)` : `${bgMainFlour}g flour + ${bgWater90}g water (90%)`) : (l === 'fr' ? 'Farine + 90% de votre eau' : 'Flour + 90% of your water');
@@ -1778,9 +1779,25 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
           const fmt = (key:string, grams:number) => key==='yeast' ? formatYeastDose(grams,l) : key==='salt' ? displaySaltWeight(grams,u,l) : displayWeight(grams,u,l);
           // In the order they go into the bowl.
           const keys = Object.keys(batch.portion).filter(key => portions.some(p => (p as Record<string,number>)[key] > 0) && !(key === 'flour' && recipe?.flourParts?.length)).sort((a,b) => BATCH_ORDER.indexOf(a) - BATCH_ORDER.indexOf(b));
-          const rows: {key:string; label:string; values:string[]; grams:number}[] = [
-            ...(recipe?.flourParts ?? []).map((part,index) => ({key:`${part.key}-${index}`, label:flourProductName(l === 'fr' ? part.nameFr : part.name,l), values:portions.map(p => displayWeight(flourSplit(p.flour)[index],u,l)), grams:0})),
-            ...keys.map(key => ({key, label:names[key], values:portions.map(p => fmt(key,(p as Record<string,number>)[key] ?? 0)), grams:(batch.portion as Record<string,number>)[key] ?? 0})),
+          // Round 32 (7, 8): the recipe's own volume lines (ml for water, spoons for salt, oil and sugar, the yeast's spoon;
+          // without a scale cups for flour and the volume as the amount), one batch at a time (a list, not the table).
+          const mctx = { simple: !!simpleMode, measure: measure ?? 'scale', units: u };
+          const noScale = !!simpleMode && measure === 'noScale';
+          const volumeOf = (key:string, grams:number):string|null => {
+            if (!(grams > 0)) return null;
+            if (key === 'yeast') return simpleMode && recipe?.yeast ? yeastSpoonMeasure(grams, recipe.yeast.yeastType ?? 'instant', l) || null : null;
+            const kind = (['water','milk','salt','oil','sugar','flour'] as const).find(k => k === key);
+            return kind && volumeShown(kind, mctx) ? volumeText(kind, grams, u, l) : null;
+          };
+          const lineOf = (key:string, grams:number, weight:string) => {
+            const vol = volumeOf(key, grams);
+            return noScale && vol ? { value: vol, sub: weight } : { value: weight, sub: vol };
+          };
+          const rows: {key:string; label:string; values:string[]; grams:number; sub?:string|null}[] = [
+            ...(recipe?.flourParts ?? []).map((part,index) => { const g = flourSplit(batch.portion.flour)[index]; const one = lineOf('flour', g, displayWeight(g,u,l));
+              return {key:`${part.key}-${index}`, label:flourProductName(l === 'fr' ? part.nameFr : part.name,l), values:portions.map(p => portions.length > 1 ? displayWeight(flourSplit(p.flour)[index],u,l) : one.value), grams:0, sub:portions.length > 1 ? null : one.sub}; }),
+            ...keys.map(key => { const g = (batch.portion as Record<string,number>)[key] ?? 0; const one = lineOf(key, g, fmt(key, g));
+              return {key, label:names[key], values:portions.map(p => portions.length > 1 ? fmt(key,(p as Record<string,number>)[key] ?? 0) : one.value), grams:g, sub:portions.length > 1 ? null : one.sub}; }),
           ];
           // Equal portions read as one list; uneven ones as a small table, one column per batch.
           const table = portions.length > 1 && rows.some(row => row.values.some(v => v !== row.values[0]));
@@ -1791,7 +1808,7 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
           return <Section icon="" title={title}>
           <div data-batch-amounts={table ? 'table' : 'list'} style={{overflowX:'auto'}}>
           {table && <div style={{display:'flex',justifyContent:'space-between',gap:12,fontSize:13,color:D.smoke}}><span>{l === 'fr' ? 'Pétrissée' : 'Batch'}</span><span style={{display:'flex',gap:8}}>{portions.map((_,i) => <span key={i} style={cell}>{i + 1}</span>)}</span></div>}
-          {rows.map(row => <Fragment key={row.key}><div style={{display:'flex',justifyContent:'space-between',gap:12}}><span>{row.label}</span>{table ? <span style={{display:'flex',gap:8}}>{row.values.map((v,i) => <strong key={i} style={cell}>{v}</strong>)}</span> : <strong>{row.values[0]}</strong>}</div>{row.key==='water' && waterHelp}{row.key==='yeast' && yeastHelp(row.grams)}</Fragment>)}
+          {rows.map(row => <Fragment key={row.key}><div style={{display:'flex',justifyContent:'space-between',gap:12}}><span>{row.label}</span>{table ? <span style={{display:'flex',gap:8}}>{row.values.map((v,i) => <strong key={i} style={cell}>{v}</strong>)}</span> : <span style={{textAlign:'right'}}><strong>{row.values[0]}</strong>{row.sub && <span data-use-now-vol style={{display:'block',fontSize:13,color:D.smoke}}>{row.sub}</span>}</span>}</div>{row.key==='water' && waterHelp}{row.key==='yeast' && yeastHelp(row.grams)}</Fragment>)}
           </div>
           {recipe && largeManualDough(recipe.totalDough, mixerType, batch.count, mixerCapacityG) && <p data-large-dough-note>{l === 'fr'
             ? 'Trop pour votre saladier ? Pétrissez-la en deux moitiés, l’une après l’autre.'
