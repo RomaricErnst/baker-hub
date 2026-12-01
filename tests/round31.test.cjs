@@ -144,3 +144,13 @@ test('4: the too-little-time sheet gives the earliest start, how late, and the b
   assert.match(tooLateSentence({ start, eat, laterBake: new Date(2026, 11, 3, 12, 30), isFr: false, now }), /^The earliest you can start is 11:30am: too late for 7:00pm\. Bake Thu 12:30pm\?$/);
   assert.match(tooLateSentence({ start, eat, laterBake: later, step: 'biga', isFr: false, now }), /^The earliest you can make the biga is 11:30am\./);
 });
+
+// ── 5. Start Dough soon ────────────────────────────────────────────────────────────────────────────────────────────
+test('5: under 3 h before the dough (or its preferment) starts, one line above the plan points to the shopping list', () => {
+  const page = read('app/[locale]/page.tsx');
+  assert.match(page, /const startsSoon=Number\.isFinite\(startsSoonAt\)&&startsSoonAt>executionClock&&startsSoonAt-executionClock<=3\*3600000;/);
+  assert.match(page, /'Starts soon\. Check you have flour, salt and yeast first: '/);
+  assert.match(page, /'Ça commence bientôt\. Vérifiez farine, sel et levure : '/);
+  assert.match(page, /\{fr\?'Liste de courses':'Shopping list'\}/);
+  assert.equal((page.match(/\{startsSoonView\}/g) || []).length, 2);
+});

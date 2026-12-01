@@ -5214,6 +5214,15 @@ export default function Home() {
   })();
   const simpleSuggestedRows = { '3': equipmentOpen || yeastOpen };
   const simpleKitchenSummary = [reviewEquipment,reviewAmbient,reviewLeavening].filter(Boolean).join(' · ');
+  // Round 31, item 5 (blind review: "Start Dough · in 30 min" before the baker had shopped): when the dough (or its
+  // preferment) starts within 3 h, one line above the plan points to the shopping list.
+  const startsSoonAt=!mixExecution&&!execution?plannedPreparationAt:NaN;
+  const startsSoon=Number.isFinite(startsSoonAt)&&startsSoonAt>executionClock&&startsSoonAt-executionClock<=3*3600000;
+  const startsSoonView=startsSoon&&recipeGenerated&&!protocolStale?<p data-starts-soon style={{margin:'0 0 8px',fontSize:15,color:'var(--char)'}}>
+    {yeastType==='sourdough'?(fr?'Ça commence bientôt. Vérifiez farine, sel et levain : ':'Starts soon. Check you have flour, salt and starter first: ')
+      :(fr?'Ça commence bientôt. Vérifiez farine, sel et levure : ':'Starts soon. Check you have flour, salt and yeast first: ')}
+    <button type="button" onClick={()=>{setFillingsReturn(null);openDestination('shopping');}} style={{minHeight:44,padding:'10px 0',border:0,background:'transparent',font:'inherit',color:'var(--terra)',textDecoration:'underline',textUnderlineOffset:3,cursor:'pointer'}}>{fr?'Liste de courses':'Shopping list'}</button>
+  </p>:null;
   const firstRecipeAction = new Date(Math.min(
     +startTime,
     ...(schedule?.availabilityActions ?? []).map(action=>+action.at),
@@ -6381,6 +6390,7 @@ export default function Home() {
                           {executionClash && <p data-plan-clash role="status" style={{margin:'0 0 8px',fontSize:15,color:'var(--char)'}}>{planClashText}</p>}
                           {entryNightView('recipe')}
                           {shortOutLine && <p data-short-out style={{margin:'0 0 8px',fontSize:15,color:'var(--char)'}}>{shortOutLine}</p>}
+                          {startsSoonView}
                           {eatTime && (schedule || planEdit) && !isUnleavened && <RecipePlanCard fr={fr} locale={locale} startAt={firstRecipeAction} startLabel={firstRecipeActionLabel} bakeAt={eatTime} bakeEnd={recipeBakeEnd} steps={recipePlanSteps} startKey={recipeStartKey} startBusy={recipeStartBusy} editable={planEditable} editing={preheatEdit?'preheat':planEdit==='pref'?'preferment':planEdit} onEditTime={key=>{if(key==='preheat'){setPlanEdit(null);setPreheatEdit(v=>!v);return;}setPreheatEdit(false);setPlanEdit(current=>{const next=key==='preferment'?'pref':'mix';return current===next?null:next;});}} editor={preheatEdit?preheatEditor:planEditor} notice={planNote?{key:planNote.key,node:planInlineNote}:null} notes={planRowNotes} beforeRow={planStrip} startIsKey={planStartIsKey} moreLabel={planMoreLabel} onMore={editRecipeTiming}/>}
                         </div>
                       )}
@@ -7215,6 +7225,7 @@ export default function Home() {
                           {executionClash && <p data-plan-clash role="status" style={{margin:'0 0 8px',fontSize:15,color:'var(--char)'}}>{planClashText}</p>}
                           {entryNightView('recipe')}
                           {shortOutLine && <p data-short-out style={{margin:'0 0 8px',fontSize:15,color:'var(--char)'}}>{shortOutLine}</p>}
+                          {startsSoonView}
                           {eatTime && (schedule || planEdit) && !isUnleavened && <RecipePlanCard fr={fr} locale={locale} startAt={firstRecipeAction} startLabel={firstRecipeActionLabel} bakeAt={eatTime} bakeEnd={recipeBakeEnd} steps={recipePlanSteps} startKey={recipeStartKey} startBusy={recipeStartBusy} editable={planEditable} editing={preheatEdit?'preheat':planEdit==='pref'?'preferment':planEdit} onEditTime={key=>{if(key==='preheat'){setPlanEdit(null);setPreheatEdit(v=>!v);return;}setPreheatEdit(false);setPlanEdit(current=>{const next=key==='preferment'?'pref':'mix';return current===next?null:next;});}} editor={preheatEdit?preheatEditor:planEditor} notice={planNote?{key:planNote.key,node:planInlineNote}:null} notes={planRowNotes} beforeRow={planStrip} startIsKey={planStartIsKey} moreLabel={planMoreLabel} onMore={editRecipeTiming}/>}
                         </div>
                       )}
