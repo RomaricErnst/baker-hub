@@ -37,3 +37,12 @@ test('the next step’s time is its own run in the bar; the step opens from a la
   assert.equal(shortBackLabel('Retour aux courses'), '‹ Courses');
   assert.equal(shortBackLabel('Back to Recipe'), '‹ Recipe');
 });
+
+test('1: feeds with no effect are not shown; the plan is chosen and judged as before', () => {
+  const picker = read('app/components/SchedulePicker.tsx');
+  // Only the winner's rows: the candidates, their scores and validity still read every feed.
+  assert.match(picker, /_renderIntermediatesMs = feedsWithoutEffect\(best, best\.renderIntermediatesMs, adjPeakH, ratioMultiplier\) \? \[\] : best\.renderIntermediatesMs;/);
+  assert.match(picker, /return restAfter === restWithout;/);
+  assert.match(picker, /starterLocation === 'fridge' \|\| cand\.isFridgeHoldPath \|\| cand\.bridgeRefreshMs\?\.length\) return false;/);
+  assert.equal((picker.match(/feedsWithoutEffect\(/g) || []).length, 2);
+});
