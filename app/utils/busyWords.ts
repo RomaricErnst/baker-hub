@@ -9,18 +9,17 @@ export function shortClock(hhmm: string, fr: boolean): string {
   const hour = h % 12 || 12, ap = h < 12 ? 'am' : 'pm';
   return m ? `${hour}:${String(m).padStart(2, '0')}${ap}` : `${hour}${ap}`;
 }
-/** "11pm–7am" / « 23h00–7h00 » (rows) or « 23h–7h » (the folded summary). */
+/** "11pm–7am" / « 23h–7h », « 9h30–18h » (round 32, item 11: one hour format in French, rows and summary alike;
+ *  `compact` is kept for callers and no longer changes anything). */
 export function hoursRange(from: string, to: string, fr: boolean, compact = false): string {
-  if (fr && !compact) {
-    const full = (t: string) => { const [h, m] = t.split(':').map(Number); return `${h}h${String(m).padStart(2, '0')}`; };
-    return `${full(from)}–${full(to)}`;
-  }
+  void compact;
   return `${shortClock(from, fr)}–${shortClock(to, fr)}`;
 }
 
 /** The two preset rows' names. */
 export const ASLEEP = { en: 'Asleep', fr: 'Je dors' };
-export const WEEKDAY_DAYTIMES = { en: 'Weekday daytimes', fr: 'En semaine, en journée' };
+// French « En semaine · 9h–18h »: the hours say it is the daytime, and the row fits 320 px with « Modifier » (round 32, 11).
+export const WEEKDAY_DAYTIMES = { en: 'Weekday daytimes', fr: 'En semaine' };
 
 /** The folded one-line summary on later bakes: "Asleep 11pm–7am · Weekday daytimes 9am–6pm" /
  *  « Sommeil 23h–7h · En semaine 9h–18h »; "Change" follows it as its own control. */
@@ -53,7 +52,7 @@ export function busyWhen(o: { labels: string[]; fr: boolean; workHours?: { from:
     if (kind === 'sleep') return fr ? 'pendant votre sommeil' : 'while you’re asleep';
     if (kind === 'weekday') {
       const range = o.workHours ? ` (${hoursRange(o.workHours.from, o.workHours.to, fr, true)})` : '';
-      return fr ? `en semaine, dans votre journée${range}` : `in your weekday daytime${range}`;
+      return fr ? `pendant vos journées en semaine${range}` : `in your weekday daytime${range}`;
     }
     if (labels.length === 1) {
       const label = labels[0];

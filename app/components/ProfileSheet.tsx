@@ -266,7 +266,7 @@ export default function ProfileSheet({ locale, onClose }: { locale: string; onCl
         </div>
         {/* Round 31 (design A2): the same words as the bake-time question; never "work". */}
         {blockerRow('sleep', fr ? 'Je dors' : 'Asleep')}
-        {blockerRow('work', fr ? 'En semaine, en journée' : 'Weekday daytimes')}
+        {blockerRow('work', fr ? 'En semaine' : 'Weekday daytimes')}
 
       </div>
     </>

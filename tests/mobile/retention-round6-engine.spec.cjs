@@ -74,7 +74,7 @@ test.describe('Thomas: pizza kneaded after work',()=>{
   // new step at night, so the dough stays in the fridge in one piece until after work and is shaped then (was:
   // shaped at 7h00, the balls out at 17h45). The clash is that take-out, in the generic sentence (it is not the
   // shaped balls' final exit), at 18h30 (the latest before the 60 min preheat and a 1 h rest).
-  await expect(sheet).toContainText(/Sortir la pâte du réfrigérateur tombe à 18h30, en semaine, dans votre journée \(9h–19h\)\./ /* round 31, A2 */);
+  await expect(sheet).toContainText(/Sortir la pâte du réfrigérateur tombe à 18h30, pendant vos journées en semaine \(9h–19h\)\./ /* round 31, A2 */);
   const options=sheet.locator('.bh-plan-option');
   // The shortest warm-up is for shaped balls (none in this plan); the later bake is the one that takes the dough
   // out at 19h00, when he is free: 2 h before the bake (1 h rest after shaping, then the proof while the oven heats).
