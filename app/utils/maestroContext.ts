@@ -97,6 +97,11 @@ export interface MaestroContextInput {
   locale?: string;
   units?: UnitSystem;
   measure?: MeasureMode;
+  /** The plan's starter steps (round 32, item 4: on the Mix step "When is my next feed?" was answered "the plan doesn't
+   *  schedule a feed" while the plan had "Last feed before mixing Fri 7:45am"; only the feed step's own text carried it). */
+  starterSteps?: ReadonlyArray<{ kind: string; time: Date | string | number; feedingRatio?: number }>;
+  /** The moment of the question, for the steps' "(today)"/"(in 2 days)". */
+  now?: Date;
 }
 
 /** The app's spoon values for this recipe: salt, the final dough's yeast (none beside a preferment, whose own yeast is
@@ -110,7 +115,8 @@ export function maestroMeasures({ recipe, prefermentType, locale = 'en', units =
   return kitchenMeasures({ salt: recipe.salt, oil: recipe.oil, sugar: recipe.sugar, flour: recipe.flour, starter, yeast: y && spoon ? { grams: y.convertedGrams, spoon } : null, units, measure, locale: loc });
 }
 
-export function buildMaestroContext({ recipe, schedule, styleKey, numItems, hydration, kitchenTemp, prefermentType, ovenType, locale, units, measure }: MaestroContextInput): string | undefined {
+export function buildMaestroContext(input: MaestroContextInput): string | undefined {
+  const { recipe, schedule, styleKey, numItems, hydration, kitchenTemp, prefermentType, ovenType, locale, units, measure } = input;
   if (!recipe) return undefined;
   const totalFlour = Math.round(recipe.flour);
   const coldH = Math.round(schedule?.totalColdHours ?? 0);
@@ -161,9 +167,16 @@ export function buildMaestroContext({ recipe, schedule, styleKey, numItems, hydr
     ? '\nOVEN METHOD: the plan tops each pizza on baking paper and slides it onto the hot tray, paper and all; there is no peel or stone. Advise with that method.'
     : '';
 
+  const starterWords: Record<string, string> = { refresh: 'feed', intermediate_refresh: 'feed', pre_mix: 'last feed before mixing', fridge_in: 'starter into the fridge', fridge_out: 'starter out of the fridge' };
+  const now = input.now ?? new Date();
+  const steps = (input.starterSteps ?? []).filter(e => starterWords[e.kind] && Number.isFinite(+new Date(e.time)))
+    .sort((a, b) => +new Date(a.time) - +new Date(b.time))
+    .map(e => `${starterWords[e.kind]}${e.feedingRatio && e.kind !== 'fridge_in' && e.kind !== 'fridge_out' ? ` 1:${e.feedingRatio}:${e.feedingRatio}` : ''} ${maestroStepWhen(new Date(e.time), now)}${+new Date(e.time) < +now ? ' (done or past)' : ''}`);
+  const starterLine = recipe.sourdough && steps.length ? `\nSTARTER STEPS (the plan's own, in order; the next feed is the first one not past): ${steps.join('; ')}.` : '';
+
   return `Computed recipe estimates and settings, not measurements or proof of correctness.
 DOUGH: ${dough.join('; ')}.
 SCHEDULE: ${sched.join('; ')}.
-LEAVENING: ${leaven.join('; ')}.${method}${measuresLine(maestroMeasures({ recipe, prefermentType, locale, units, measure }))}
+LEAVENING: ${leaven.join('; ')}.${starterLine}${method}${measuresLine(maestroMeasures({ recipe, prefermentType, locale, units, measure }))}
 Actual dough condition and equipment may differ from these estimates.`;
 }

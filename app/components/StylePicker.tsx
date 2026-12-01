@@ -21,7 +21,8 @@ export default function StylePicker({bakeType,selected,onSelect,disabledIds=[],d
   const family=sandwichFamilyForStyle(key);
   const meal=bread?BREAD_MEAL_EXAMPLES[key]:undefined;
   const speed=styleSpeedTag(key,{kitchenTemp:lastKitchen,fr});
-  const use=bread?(family==='tartine'?(fr?'Pain seul · tartines':'Bread on its own · tartines'):family==='laffa'||family==='piadina'?(fr?'Pain seul · wraps':'Bread on its own · wraps'):family?(fr?'Pain seul · sandwichs':'Bread on its own · sandwiches'):(fr?'Pain seul':'Bread on its own')):null;
+  // Round 32 (9): a bread with no meal to go with it says nothing here ("Bread on its own" alone was a stray line).
+  const use=bread?(family==='tartine'?(fr?'Pain seul · tartines':'Bread on its own · tartines'):family==='laffa'||family==='piadina'?(fr?'Pain seul · wraps':'Bread on its own · wraps'):family?(fr?'Pain seul · sandwichs':'Bread on its own · sandwiches'):null):null;
   // One photo per bread, chosen or not (round 31, item 10: the bread-and-meal photo pair on selection showed
   // avocado toast for a campagne).
   return <div key={key}><button className={`dough-style-card${bread?' bh-bread-style-card':''}`} type="button" aria-label={title} aria-describedby={speed?`bh-speed-${key}`:undefined} data-meal-src={meal?(meal.image??`/images/approved/sandwich/${meal.recipeId}.webp`):undefined} disabled={disabled} aria-pressed={active} onClick={()=>onSelect(key as StyleKey)}

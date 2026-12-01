@@ -11,7 +11,8 @@ export function shopGrams(x: number): number {
 
 type L = 'en' | 'fr';
 const LABEL: Record<string, Record<L, [string, string]>> = {
-  pcs: { en: ['', ''], fr: ['', ''] },
+  // Round 32 (12): a count says what it counts ("Fresh chilli · 2" had no unit).
+  pcs: { en: ['pc', 'pcs'], fr: ['pièce', 'pièces'] },
   cloves: { en: ['clove', 'cloves'], fr: ['gousse', 'gousses'] },
   slices: { en: ['slice', 'slices'], fr: ['tranche', 'tranches'] },
   leaves: { en: ['leaf', 'leaves'], fr: ['feuille', 'feuilles'] },

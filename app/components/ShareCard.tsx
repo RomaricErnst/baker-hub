@@ -65,11 +65,11 @@ function formatH(h: number, l = 'en'): string {
   const whole = Math.floor(h);
   const mins = Math.round((h - whole) * 60);
   const rounded = Math.round(mins / 15) * 15;
-  // French « 4 h 30 », never "4h 30m" (round 26, H6).
-  const fr = l === 'fr';
-  if (rounded === 0) return fr ? `${whole} h` : `${whole}h`;
-  if (rounded === 60) return fr ? `${whole + 1} h` : `${whole + 1}h`;
-  return fr ? `${whole} h ${rounded}` : `${whole}h ${rounded}m`;
+  // « 4 h 30 » / "4 h 30" in both languages (round 26, H6; round 32, item 10).
+  void l;
+  if (rounded === 0) return `${whole} h`;
+  if (rounded === 60) return `${whole + 1} h`;
+  return `${whole} h ${rounded}`;
 }
 
 const LS_TITLE = 'bh_share_title';

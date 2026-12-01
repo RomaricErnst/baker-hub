@@ -26,7 +26,7 @@ import {assessScheduleDraft} from '../utils/scheduleDraft';
 import {recommendRipePoolish, ripenFixedPoolish, ripenPoolish, type PoolishPeakCheck} from '../utils/poolishRipeness';
 import { uncovered, type EntryPlan } from '../utils/yeastEntry';
 import {prefermentConditioningAction,withNightRule,proposeScheduleEdit, validateScheduleCandidate, findFixedBakeSchedule, recommendPreferment, laterBakeAlternative, scheduleEditSlots, type EditInput, type EditTimes} from '../utils/scheduleEdit';
-import { busyHit, isDeepNight, isQuickAction, withMainEdges, isOvernightPreparation, newNightHandsOn, planActions, blockClock, chronologicalBlocks, personBlocksForBake, customBlocksForBake, repeatingBusyLabels, recurringBlockEntries, selectedAvailabilityCount, foldActionLabel, isTimeBlocked, starterBusyBlocks, isOtherBakeBlock, findAvailabilityConflicts, getFinalFridgeRemoval, isFridgeRemovalCovered, type AvailabilityAction } from '../utils/scheduleAvailability';
+import { busyHit, suggestedBakeInNight, isDeepNight, isQuickAction, withMainEdges, isOvernightPreparation, newNightHandsOn, planActions, blockClock, chronologicalBlocks, personBlocksForBake, customBlocksForBake, repeatingBusyLabels, recurringBlockEntries, selectedAvailabilityCount, foldActionLabel, isTimeBlocked, starterBusyBlocks, isOtherBakeBlock, findAvailabilityConflicts, getFinalFridgeRemoval, isFridgeRemovalCovered, type AvailabilityAction } from '../utils/scheduleAvailability';
 import { kneadMinFor, bigaWindow, bigaCoolOffered, type BigaStorage, type MixerType } from '../data';
 import { prefermentYeastTiming, prefermentYeastStorages, prefermentMassG, type FlourPreferment } from '../utils/prefermentYeast';
 import type {BakeExecution} from '../utils/bakeExecution';
@@ -892,6 +892,9 @@ export function earliestPrefermentBake({type,storages,from,now=Date.now(),blocks
     const hour=new Date(bake).getHours();if(hour>=23||hour<7)continue;
     // The busy times as they will be for that bake: a later bake carries the baker's recurring nights and work (bug G).
     const blocks=blocksFor?blocksFor(new Date(bake)):currentBlocks;
+    // Round 32 (2): an offered later bake is never in the baker's own sleep, nor, without one, in 22:00–07:00 (the
+    // requested bake itself, maxDays 0, is judged as before).
+    if(maxDays>0){const own=blocks.filter(b=>b.label?.endsWith(' night'));if(suggestedBakeInNight(bake,preheatMin,own.length?own:null))continue;}
     // The preheat is a hands-on step at a fixed time: a bake whose preheat falls in the night is skipped before any search.
     if(!allowNight&&newNightHandsOn([{id:'preheat',at:new Date(bake-preheatMin*60000)}],blocks).length)continue;
     for(const inFridge of storages){
@@ -8243,6 +8246,16 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
     return null;
   }
   const [repairRevision,setRepairRevision]=useState(0);
+  // Round 32 (2): the baker's sleep around a suggested bake, or null when they declared none (the clock night then
+  // applies, suggestedBakeInNight). The Asleep row is on with a night in the plan's window, and reads the saved
+  // preset when the window has none (Thu 4pm for 9pm: "Bake at Fri 12:30am" was offered inside Asleep).
+  const suggestionNights=(now:number,bake:Date,blocks:AvailabilityBlock[]):AvailabilityBlock[]|null=>{
+    const own=blocks.filter(b=>b.label.endsWith(' night'));
+    const declared=localBlocks.some(b=>b.label.endsWith(' night'))||own.length>0
+      ||(eatTimeSet?!getNightsInWindow(new Date(now),pendingEatTime).length&&!!presetHours('sleep').enabled:!!loadProfile()?.blockers?.sleep?.enabled);
+    if(!declared)return null;
+    return [...own,...getNightsInWindow(new Date(now),new Date(+bake+86400000)).map(e=>({from:e.blockStart,to:e.blockEnd,label:e.label}))];
+  };
   const targetSearch=useMemo(()=>function* (sink?:{found?:SuggestedTargets;assisted?:SuggestedTargets[number]}):Generator<void,SuggestedTargets>{
     // Round 11 (item 4): a bake-time edit after the recipe gets the nearest bakes that fit too; a bake under way none.
     if(readinessUnsupported||!!execution||completedMixAt!==undefined||(eatTimeSet&&currentCandidateValid))return [];
@@ -8289,6 +8302,7 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
       if(localBlocks.some(b=>b.label.startsWith('Work · ')))append(getWorkdaysInWindow(new Date(now),bake));
       if(localBlocks.some(b=>b.label.endsWith(' night')))append(getNightsInWindow(new Date(now),bake));
       if(isTimeBlocked(bake,candidateBlocks)||isTimeBlocked(+bake-(preheatMin+preheatExtraMin)*60000,candidateBlocks))return null;
+      if(suggestedBakeInNight(bake,preheatMin+preheatExtraMin,suggestionNights(now,bake,candidateBlocks)))return null;
       // A suggestion never puts this bake in the oven while another live bake is in it.
       if(ovenClashAt(+bake))return null;
       return candidateBlocks;
@@ -8624,10 +8638,14 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
   // shortest warm-up, the oven heating meanwhile (round 6, Thomas: out at 19:00 after work, bake 20:45),
   // when it bakes earlier than the later bake already offered. Commercial dough only (sourdough keeps
   // its starter plan), never over a baker-entered yeast amount (it times its own plan).
-  const shortWarmupChoice=useMemo(()=>simpleOnlyFridgeClash&&finalFridgeRemoval&&!isSourdough&&yeastPctOverride===undefined
+  const shortWarmupChoice=useMemo(()=>{
+    const option=simpleOnlyFridgeClash&&finalFridgeRemoval&&!isSourdough&&yeastPctOverride===undefined
     ? shortWarmupOption({planLadder,start:pendingStart,bake:pendingEatTime,blocks:repairBlocks,kitchenTemp,preheatMin,mixerType,styleKey,numItems:numItems??4,mixingBatches,
         isSourdough:false,before:simpleSuggestion?.bake})
-    : null,
+    : null;
+    // Round 32 (2): never a bake in the baker's sleep or the night.
+    return option&&suggestedBakeInNight(option.bake,preheatMin,suggestionNights(Date.now(),option.bake,repairBlocks))?null:option;
+  },
   // eslint-disable-next-line react-hooks/exhaustive-deps
   [simpleOnlyFridgeClash,finalFridgeRemoval?.at.getTime(),isSourdough,yeastPctOverride,+pendingStart,+pendingEatTime,JSON.stringify(repairBlocks.map(b=>[+b.from,+b.to,b.label,b.shortWarmup])),kitchenTemp,preheatMin,mixerType,styleKey,numItems,mixingBatches,simpleSuggestion?.bake.getTime()]);
   // Custom: only for busy-time clashes; a fridge exit alone keeps its own arrangement card.
@@ -8683,7 +8701,7 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
         {isSourdough&&unkeptPin?.nearest!=null&&+pendingStart===unkeptPin.mix&&sheetSuggestions.length<2&&<button type="button" className="bh-plan-option" data-nearest-mix style={optionCard} onClick={applyNearestKeptMix}>
           <strong style={{display:'block'}}>{isFr?`Pétrir ${fmtCardDT(new Date(unkeptPin.nearest),true)}`:`Start Dough ${fmtCardDT(new Date(unkeptPin.nearest),false)}`}</strong>{' '}<small style={{display:'block',fontWeight:400}}>{isFr?`L’horaire le plus proche qui convient · cuisson à ${simpleTimeLabel(pendingEatTime)}`:`The nearest time that fits · bake at ${simpleTimeLabel(pendingEatTime)}`}</small>
         </button>}
-        {shortWarmupChoice&&!sheetSuggestions.some(c=>+c.bake===+shortWarmupChoice.bake)&&sheetSuggestions.length<2&&<button type="button" className="bh-plan-option" data-simple-short-warmup style={optionCard} onClick={()=>{keepOven();setSimpleMoved({from:new Date(pendingEatTime),to:+shortWarmupChoice.bake});applySuggestedTarget({start:pendingStart,bake:shortWarmupChoice.bake,prefHours:prefOffsetH,blocks:shortWarmupChoice.blocks});}}>
+        {shortWarmupChoice&&!sheetSuggestions.some(c=>+c.bake===+shortWarmupChoice.bake)&&sheetSuggestions.length<2&&<button type="button" className="bh-plan-option" data-simple-short-warmup data-short-warmup-bake={+shortWarmupChoice.bake} style={optionCard} onClick={()=>{keepOven();setSimpleMoved({from:new Date(pendingEatTime),to:+shortWarmupChoice.bake});applySuggestedTarget({start:pendingStart,bake:shortWarmupChoice.bake,prefHours:prefOffsetH,blocks:shortWarmupChoice.blocks});}}>
           <strong style={{display:'block'}}>{isFr?`Enfourner à ${simpleTimeLabel(shortWarmupChoice.bake)}`:`Bake at ${simpleTimeLabel(shortWarmupChoice.bake)}`}</strong>{' '}<small style={{display:'block',fontWeight:400}}>{(()=>{const warm=formatDuration(shortWarmupChoice.warmMin/60,isFr?'fr':'en');
             return isFr?`Sortie du frigo à ${simpleTimeLabel(shortWarmupChoice.exitAt)}, quand vous êtes libre · ${warmWords(shortWarmupChoice.warmMin*60000,warm)}`:`Out of the fridge at ${simpleTimeLabel(shortWarmupChoice.exitAt)}, when you’re free · ${warmWords(shortWarmupChoice.warmMin*60000,warm)}`;})()}</small>
         </button>}

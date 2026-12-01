@@ -114,7 +114,7 @@ test('several pieces get a conditional rounds step with a relative take-out',()=
  const warm=leanBreadBake('pain_campagne',800,'dutch_oven',3,{takeOutMin:60});
  assert.doesNotMatch(leanBreadBake('baguette',320,'home_oven_standard',2).bake.en[0].bold,/rounds/);
  assert.equal(warm.bake.en[0].bold,'If they don’t all fit in the oven, bake in rounds');
- assert.match(warm.bake.en[0].note,/take each round out 1h before it goes in/);
+ assert.match(warm.bake.en[0].note,/take each round out 1 h before it goes in/);
  assert.match(warm.bake.fr[0].note,/sortez chaque fournée 1 h avant de l’enfourner/);
  assert.match(leanBreadBake('baguette',320,'home_oven_standard',20,{fromFridge:true}).bake.en[0].note,/bake each round straight from it/);
  assert.match(leanBreadBake('baguette',320,'home_oven_standard',20).bake.en[0].note,/until its turn/);

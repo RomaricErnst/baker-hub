@@ -17,7 +17,7 @@ test('a start within two hours says how soon, in both languages',()=>{
  const now=new Date(2026,10,10,11,14).getTime(),at=new Date(2026,10,10,11,45);
  assert.equal(soonStartLabel(at,now,'en'),'today 11:45am · in 30 min');
  assert.equal(soonStartLabel(at,now,'fr'),'aujourd’hui 11h45 · dans 30 min');
- assert.equal(soonStartLabel(new Date(2026,10,10,12,45),now,'en'),'today 12:45pm · in 1h 30m');
+ assert.equal(soonStartLabel(new Date(2026,10,10,12,45),now,'en'),'today 12:45pm · in 1 h 30');
  assert.equal(soonStartLabel(new Date(2026,10,10,12,45),now,'fr'),'aujourd’hui 12h45 · dans 1 h 30');
  // Later than two hours, or already past: the usual date and time instead.
  assert.equal(soonStartLabel(new Date(2026,10,10,13,30),now,'en'),null);

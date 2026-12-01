@@ -59,6 +59,9 @@ export const STYLE_SWEET_H: Record<string, number> = {
   panuozzo: 26,
 };
 
+/** Unleavened bakes, in minutes from the start to cooking (the piadina picker's own `preparationMinutes`, one batch). */
+export const UNLEAVENED_MINUTES: Record<string, number> = { piadina: 45 };
+
 /** The style's sweet spot (cold + room hours) from which "best overnight" is said: 12 h. */
 export const OVERNIGHT_SWEET_H = 12;
 
@@ -77,6 +80,11 @@ export function shortestHours(styleKey: string, kitchenTemp?: number | null): nu
 export function styleSpeedTag(styleKey: string, o: { kitchenTemp?: number | null; sweetH?: number; fr: boolean }): { text: string; label: string } | null {
   const { fr } = o;
   if (LEVAIN_STYLES.has(styleKey as never)) return fr ? { text: 'Sur une nuit · avec levain', label: 'Sur une nuit, avec un levain' } : { text: 'Overnight · needs a starter', label: 'Overnight, needs a sourdough starter' };
+  // Round 32 (9): an unleavened bake the planner does not time (piadina: mix, 30 min covered rest, roll; the picker's
+  // 45 min before cooking) says its minutes.
+  const quick = UNLEAVENED_MINUTES[styleKey];
+  if (quick) return fr ? { text: `Dès ${quick} min · sans levure`, label: `Prêt au plus tôt ${quick} minutes après le début, sans levure` }
+    : { text: `From ${quick} min · no yeast`, label: `Ready at the earliest ${quick} minutes after you start, no yeast` };
   const h = shortestHours(styleKey, o.kitchenTemp);
   if (h === null) return null;
   const n = Math.max(1, Math.round(h));
