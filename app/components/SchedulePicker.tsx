@@ -6237,7 +6237,22 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
       // the feeds are placed back from the next major feed when forward placement would leave it after a
       // long rest (round 7 B3). A fridge-kept starter waits in the fridge after its chain (fridge_in at the
       // last feed's peak), and its run-up is the round-6 one (eveningRevival): unchanged.
-      return planIntermediateFeeds(startMs, nextMajorFeedMs, refreshSpacingH, MIN_INT, adjPeakH_for, Date.now(), firstIntermediateStretch(cand), restRules() && !_starterRefeedTime && starterLocation !== 'fridge');
+      const feeds = planIntermediateFeeds(startMs, nextMajorFeedMs, refreshSpacingH, MIN_INT, adjPeakH_for, Date.now(), firstIntermediateStretch(cand), restRules() && !_starterRefeedTime && starterLocation !== 'fridge');
+      // Round 30: a counter starter's feeds with no effect. With no refresh drawn (the chain starts at
+      // the last recorded feed) and no revival cycle asked for (MIN_INT 0: the feeds are spacing filler),
+      // feeds placed forward from now that still leave the next major feed after a rest the ladder reads
+      // as the same factor as the rest from the last recorded feed change nothing the model reads: the
+      // next feed's rise depends only on the rest before it (restStretchFactor), and no other step
+      // follows them. They were a lone early "Feed the starter" days ahead (Wed 2 Dec for a Tue 8 Dec
+      // pre-mix); the plan shows only the feeds it needs, its peaks and times unchanged.
+      if (feeds.length && MIN_INT === 0 && restRules() && starterLocation !== 'fridge' && (!_starterRefeedTime || cand.usingPeak2)
+        && nextMajorFeedMs > lastFedTime.getTime()) {
+        const troughFor = getStarterTroughH(kitchenTemp, starterMature, styleKey ?? 'neapolitan') * ryeF * ratioMult_for;
+        const restAfter = restStretchFactor((nextMajorFeedMs - Math.max(...feeds)) / 3600000, adjPeakH_for, troughFor);
+        const restWithout = restStretchFactor((nextMajorFeedMs - lastFedTime.getTime()) / 3600000, adjPeakH_for, troughFor);
+        if (restAfter === restWithout) return [];
+      }
+      return feeds;
     }
 
     let best = candidates[0];
