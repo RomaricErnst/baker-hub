@@ -741,6 +741,11 @@ summary.bh-chevron-inline::-webkit-details-marker { display:none; }
 .bh-navigator-name { font-weight:700; }
 .bh-navigator-bake { font-weight:400; color:var(--ash); }
 .bh-navigator-chevron { flex-shrink:0; margin-left:2px; color:var(--char); }
+/* Round 30: the next step's time is its own run, never cut; on a phone the next step stands without the section name. */
+.bh-navigator-when { flex-shrink:0; white-space:pre; font-weight:400; color:var(--ash); line-height:1.3; margin-left:-6px; }
+.bh-bar-short { display:none; }
+@media (max-width:479px){ .bh-bar-short { display:inline; } }
+@media (max-width:479px){ .bh-navigator-current.has-next .bh-navigator-name, .bh-navigator-current.has-next .bh-navigator-sep, .bh-bar-full { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); clip-path:inset(50%); white-space:nowrap; } }
 .bh-journey-scrim { position:fixed; inset:0; z-index:150; background:rgba(26,22,18,.45); }
 .bh-journey-sheet { position:fixed; left:0; right:0; bottom:0; z-index:151; max-height:86dvh; overflow-y:auto; overscroll-behavior:contain;
   background:var(--warm); border-radius:20px 20px 0 0; padding:8px max(16px,env(safe-area-inset-left,0px)) calc(20px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-right,0px));

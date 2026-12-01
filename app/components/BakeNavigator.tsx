@@ -1,5 +1,5 @@
 'use client';
-import {useEffect,useRef,useState,type CSSProperties} from 'react';
+import {useEffect,useRef,useState,type CSSProperties,type ReactNode} from 'react';
 import {createPortal} from 'react-dom';
 import {BAKE_DESTINATIONS,type BakeDestination} from '../lib/bakeNavigation';
 const icons:Record<BakeDestination,string>={
@@ -48,7 +48,7 @@ export default function BakeNavigator({active,fr,onChange,top=0,recipeMeal,conte
   /** One line at the top of the sheet once there is a plan ("4 pizzas · Sat 7:30 pm"). */
   summary?:string;
   /** After the recipe: the plan's next step ("Next: Fold 1 · 4:00 pm"), shown in the bar instead of repeating the page title. */
-  nextStep?:string;
+  nextStep?:string|{text:string;short?:string;when?:string};
   /** My bake in one line while it is the current part: "4 Neapolitan pizzas · Sun 22 Nov, 7:00pm" (the what alone before a bake time). */
   headline?:string;
   /** The bake time is set: a Recipe still to come waits for "Create my recipe", not for the bake time. */
@@ -94,7 +94,12 @@ export default function BakeNavigator({active,fr,onChange,top=0,recipeMeal,conte
   // Setup says how far along the choices are; later parts say what comes next in the plan.
   // The Recipe's own summary card already says what comes next, so its bar names the section alone.
   const showsNext=!!nextStep&&(section==='protocol'||section==='service')&&!recipeMeal?.active;
-  const barDetail=stepLabel?(stepCount?`${stepLabel} · ${stepCount}`:stepLabel):showsNext?nextStep:contextLabel;
+  // The plan's next step keeps its time in view (round 30): the time is its own run after the line, so a long
+  // step title is what ends in an ellipsis, never the time ("Ensuite : Pétrir la pât…" lost 17h00 at 320 px).
+  const next=showsNext&&nextStep?(typeof nextStep==='string'?{text:nextStep}:nextStep):null;
+  const barDetail:ReactNode=stepLabel?(stepCount?`${stepLabel} · ${stepCount}`:stepLabel):next?(next.short&&next.short!==next.text
+    // The full name stays the accessible text (and shows on wide screens); a phone shows the short one.
+    ?<><span className="bh-bar-full">{next.text}</span><span aria-hidden="true" className="bh-bar-short">{next.short}</span></>:next.text):contextLabel;
 
   type Part={key:string;label:string;sub:string;current:boolean;locked:boolean;optional?:boolean;done?:boolean;go:()=>void};
   const parts:Part[]=[
@@ -151,10 +156,13 @@ export default function BakeNavigator({active,fr,onChange,top=0,recipeMeal,conte
 
   return <div className="bh-bake-navigator" style={{top,scrollMarginTop:top,'--bh-navigator-top':`${top}px`} as CSSProperties}>
     <button ref={trigger} type="button" className="bh-navigator-band bh-bake-navigator-trigger" aria-haspopup="dialog" aria-expanded={open} onClick={()=>{setOpenGroup(null);setChoicesOpen(false);setOpen(true);}}>
-      <span className="bh-navigator-current">
+      <span className={`bh-navigator-current${next?' has-next':''}`}>
         {/* One line, one run: the detail follows the name and ends in an ellipsis, never wrapping
-            into a second column that leaves "6:00pm" on its own (16 Nov 2026 design review). */}
-        <span className="bh-navigator-line"><span className="bh-navigator-name">{currentName}</span>{barDetail&&<> <span data-navigator-bake className="bh-navigator-bake">· {barDetail}</span></>}</span>
+            into a second column that leaves "6:00pm" on its own (16 Nov 2026 design review). On a phone the
+            plan's next step stands alone (the page title under the bar names the section) and its time never
+            truncates (round 30). */}
+        <span className="bh-navigator-line"><span className="bh-navigator-name">{currentName}</span>{barDetail&&<> <span data-navigator-bake className="bh-navigator-bake"><span className="bh-navigator-sep">· </span>{barDetail}</span></>}</span>
+        {next?.when&&<span data-navigator-when className="bh-navigator-when"> · {next.when}</span>}
         <svg aria-hidden="true" className="bh-navigator-chevron" width="12" height="12" viewBox="0 0 12 12" fill="none"><path d="M2.5 4.5 6 8l3.5-3.5" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"/></svg>
       </span>
       <span className="bh-visually-hidden">{fr?' · voir toute la fournée':' · see your whole bake'}</span>

@@ -6240,6 +6240,29 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
       return planIntermediateFeeds(startMs, nextMajorFeedMs, refreshSpacingH, MIN_INT, adjPeakH_for, Date.now(), firstIntermediateStretch(cand), restRules() && !_starterRefeedTime && starterLocation !== 'fridge');
     }
 
+    // Round 30: feeds with no effect, not shown. A counter starter with no refresh drawn (the chain starts at the
+    // last recorded feed) whose intermediate feeds, placed forward from now, still leave the next major feed after
+    // a rest the ladder reads as the same factor as the rest from the last recorded feed: those feeds change nothing
+    // the model reads (the next feed's rise depends only on the rest before it, restStretchFactor, and no other step
+    // follows them). Pain au levain, 20 °C, work + Nights, Tue 1 Dec for Wed 9 Dec 8:30pm: "Feed the starter"
+    // Tue 8:45pm and an intermediate feed Wed 2 Dec 7:15am, then nothing until the last feed Tue 8 Dec 7:00am.
+    // The plan is chosen and judged as before (the same candidates, scores and validity: every plan, peak and
+    // pill is unchanged); only those rows go, so the plan shows the feeds it needs. The model has no upkeep cadence
+    // for a counter starter (its age is the baker's answer, the rest stretch tops out at 1.5): whether a week on
+    // the counter wants maintenance feeds is the owner's call, not this rule's.
+    function feedsWithoutEffect(cand: Pick<Candidate, 'usingPeak2' | 'isFridgeHoldPath' | 'bridgeRefreshMs' | 'mixHBF' | 'feed2Ms' | 'isFutureFeedPath'>, feeds: number[] | undefined, adjPeakH_for: number, ratioMult_for: number): boolean {
+      if (!feeds?.length || !restRules() || !lastFedTime || starterLocation === 'fridge' || cand.isFridgeHoldPath || cand.bridgeRefreshMs?.length) return false;
+      if (_starterRefeedTime && !cand.usingPeak2) return false;
+      const nextMajorFeedMs = (cand.isFutureFeedPath || cand.usingPeak2) && cand.feed2Ms
+        ? cand.feed2Ms
+        : bakeMs - cand.mixHBF * 3600000 - adjPeakH_for * 3600000;
+      if (!(nextMajorFeedMs > lastFedTime.getTime())) return false;
+      const troughFor = getStarterTroughH(kitchenTemp, starterMature, styleKey ?? 'neapolitan') * ryeF * ratioMult_for;
+      const restAfter = restStretchFactor((nextMajorFeedMs - Math.max(...feeds)) / 3600000, adjPeakH_for, troughFor);
+      const restWithout = restStretchFactor((nextMajorFeedMs - lastFedTime.getTime()) / 3600000, adjPeakH_for, troughFor);
+      return restAfter === restWithout;
+    }
+
     let best = candidates[0];
     let foundValid = false;
     for (const cand of candidates) {
@@ -6348,7 +6371,7 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
     // checked. Only meaningful for non-Path-B fridge winners; Path B uses the
     // _fridgeHold* mirrors below.
     if (!best.isFridgeHoldPath) {
-      if (best.renderIntermediatesMs) _renderIntermediatesMs = best.renderIntermediatesMs;
+      if (best.renderIntermediatesMs) _renderIntermediatesMs = feedsWithoutEffect(best, best.renderIntermediatesMs, adjPeakH, ratioMultiplier) ? [] : best.renderIntermediatesMs;
       if (best.renderFridgeInMs  != null) _renderFridgeInMs  = best.renderFridgeInMs;
       if (best.renderFridgeOutMs != null) _renderFridgeOutMs = best.renderFridgeOutMs;
       // Align _newFridgeOut (chart prop + non-event card paths) to the stored

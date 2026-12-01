@@ -1,4 +1,5 @@
 'use client';
+import { barStepTitle } from '../utils/barStepTitle';
 import { useState, useMemo, useEffect, useLayoutEffect, useRef, useSyncExternalStore } from 'react';
 import {usePageTop} from '../hooks/usePageTop';
 import * as React from 'react';
@@ -5401,17 +5402,19 @@ export default function Home() {
   const journeyNext = (()=>{
     if(!recipeGenerated||!eatTime||!schedule)return undefined;
     const now=Date.now();
+    // Round 30: the full step name for screen readers and wide screens, its short name on a phone (barStepTitle).
+    const barNext=(prefix:string,title:string,when?:string)=>({text:prefix+title,short:prefix+barStepTitle(title),when});
     // The same 15-minute grid as the step list (FR showed 18h40 here and 18h45 on the step).
     const whenOf=(exact:Date)=>{const at=roundToQuarter(exact);return at.toDateString()===new Date(now).toDateString()?formatClock(at,locale):`${at.toLocaleDateString(fr?'fr-FR':'en-GB',{weekday:'short'})} ${formatClock(at,locale)}`;};
     // Preparation's own step, as the guide marks it: a due step reads "Now" (16 Nov retention review).
     if(guideClock&&!bakedDone){
-      if(guideClock.kind==='now'||guideClock.at<=now)return fr?`Maintenant : ${guideClock.title}`:`Now: ${guideClock.title}`;
-      return fr?`Ensuite : ${guideClock.title}, ${whenOf(new Date(guideClock.at))}`:`Next: ${guideClock.title}, ${whenOf(new Date(guideClock.at))}`;
+      if(guideClock.kind==='now'||guideClock.at<=now)return barNext(fr?'Maintenant : ':'Now: ',guideClock.title);
+      return barNext(fr?'Ensuite : ':'Next: ',guideClock.title,whenOf(new Date(guideClock.at)));
     }
     const next=[...planCalendarEvents(now),{key:'bake',at:eatTime,label:bakeCalendarLabel}].filter(e=>+e.at>now).sort((a,b)=>+a.at-+b.at)[0];
     if(!next)return undefined;
     const when=whenOf(new Date(next.at));
-    return fr?`Ensuite : ${next.label}, ${when}`:`Next: ${next.label}, ${when}`;
+    return barNext(fr?'Ensuite : ':'Next: ',next.label,when);
   })();
   const journeySummary = recipeGenerated&&eatTime ? `${bakeQuantityLabel(numItems,bakeType,styleKey,fr)} · ${formatBakeDateTime(eatTime,locale)}` : undefined;
   const bakeNavigator = bakeType && !showProductHome ? <BakeNavigator active={browsingFillings?'recipe':destination} fr={fr} onChange={next=>{if(next==='batch'){if(recipeGenerated)openSetupReview();else if(styleKey&&qtyChosen)openDestination('organisation');else openDestination('batch');}else openDestination(next);}} top={stickTop}

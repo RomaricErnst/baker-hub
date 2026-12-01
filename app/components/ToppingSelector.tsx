@@ -1357,7 +1357,8 @@ function ShoppingList({ qtys, locale, numItems, styleKey, recipeIngredients, onG
       </div>
       {active && onBackToRecipe && <BottomActions>
         <button type="button" className="bh-back-action" onClick={onBackToRecipe}><BackLabel text={backLabel??(l==='fr'?'Retour à la recette':'Back to Recipe')}/></button>
-        <button type="button" onClick={()=>onGoPrep?.()} style={{...NEXT_CTA,flex:1,width:'auto',margin:0}}>{l==='fr'?'Passer à la préparation':'Go to preparation'} →</button>
+        {/* Round 30: one line at 320 px, naming the destination ("Go to preparation →" wrapped to two lines). */}
+        {(()=>{const cta=oneLineCta(l==='fr'?'Préparation':'Preparation');return <button type="button" data-shopping-next className={cta.className} aria-label={cta['aria-label']} onClick={()=>onGoPrep?.()} style={{...NEXT_CTA,flex:1,width:'auto',margin:0}}>{cta.children}</button>;})()}
       </BottomActions>}
     </div>
   );

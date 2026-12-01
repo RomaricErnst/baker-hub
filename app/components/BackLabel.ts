@@ -9,7 +9,8 @@ export function shortBackLabel(text: string): string | null {
   if (t === 'Previous step') return '‹ Previous';
   if (t === 'Étape précédente') return '‹ Précédent';
   const en = t.match(/^Back to (.+)$/);
-  if (en) return `‹ ${en[1].replace(/^my choices$/, 'My choices')}`;
+  // "‹ Shopping list" overflowed its slot beside Preparation's forward button at 320 px (round 30); FR is "‹ Courses".
+  if (en) return `‹ ${en[1].replace(/^my choices$/, 'My choices').replace(/^Shopping list$/, 'Shopping')}`;
   const fr = t.match(/^Retour (?:à la |à l’|aux |au |à )(.+)$/);
   if (fr) return `‹ ${fr[1].charAt(0).toUpperCase()}${fr[1].slice(1)}`;
   return null;
