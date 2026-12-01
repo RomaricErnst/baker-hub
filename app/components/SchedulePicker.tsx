@@ -430,6 +430,33 @@ export function otherBakeSpansText(spans: ReadonlyArray<{ from: Date; to: Date }
 export function fmtCardHM(d: Date, isFr = false): string {
   return formatClock(d,isFr?'fr':'en');
 }
+/** Round 31, item 4 (blind review: "Start Dough at Wed 11:30am leaves too little time for a 7:00pm bake" read as "I can
+ *  start at 11:30"): the earliest start, how much too late it is, and the bake that fits as a question.
+ *  "The earliest you can start is 11:30am. That's 30 minutes too late for 7:00pm. Bake at 7:30pm?" /
+ *  « Vous pouvez commencer au plus tôt à 11h30, soit 30 min trop tard pour 19h00. Cuire à 19h30 ? » */
+export function tooLateSentence(o: { start: Date; eat: Date; laterBake?: Date; step?: 'mix' | 'poolish' | 'biga'; isFr: boolean; now?: number }): string {
+  const { start, eat, laterBake, isFr } = o;
+  const step = o.step ?? 'mix';
+  const sameDay = (a: Date, b: Date) => a.toDateString() === b.toDateString();
+  const when = (d: Date, ref: Date) => sameDay(d, ref) ? fmtCardHM(d, isFr) : `${d.toLocaleDateString(isFr ? 'fr-FR' : 'en-GB', { weekday: 'short' })} ${fmtCardHM(d, isFr)}`;
+  const now = new Date(o.now ?? Date.now());
+  const startAt = when(start, now), eatAt = when(eat, start);
+  const late = laterBake && +laterBake > +eat ? Math.round((+laterBake - +eat) / 900000) * 15 : 0;
+  const lateWords = (m: number) => {
+    const h = Math.floor(m / 60), r = m % 60;
+    if (isFr) return h ? (r ? `${h} h ${String(r).padStart(2, '0')}` : `${h} h`) : `${r} min`;
+    if (!h) return `${r} minutes`;
+    return r ? `${h} h ${String(r).padStart(2, '0')}` : `${h} ${h > 1 ? 'hours' : 'hour'}`;
+  };
+  const frStart = step === 'biga' ? 'Vous pouvez préparer la biga au plus tôt' : step === 'poolish' ? 'Vous pouvez préparer le poolish au plus tôt' : 'Vous pouvez commencer au plus tôt';
+  const enStart = step === 'biga' ? 'The earliest you can make the biga is' : step === 'poolish' ? 'The earliest you can make the poolish is' : 'The earliest you can start is';
+  if (!late) return isFr ? `${frStart} à ${startAt}, trop tard pour ${eatAt}.` : `${enStart} ${startAt}: too late for ${eatAt}.`;
+  const bakeAt = when(laterBake!, eat);
+  // Another day: the gap in hours would not help; the question names the bake.
+  if (!sameDay(laterBake!, eat)) return isFr ? `${frStart} à ${startAt}, trop tard pour ${eatAt}. Cuire ${bakeAt} ?` : `${enStart} ${startAt}: too late for ${eatAt}. Bake ${bakeAt}?`;
+  return isFr ? `${frStart} à ${startAt}, soit ${lateWords(late)} trop tard pour ${eatAt}. Cuire à ${bakeAt} ?`
+    : `${enStart} ${startAt}. That's ${lateWords(late)} too late for ${eatAt}. Bake at ${bakeAt}?`;
+}
 export function fmtCardDT(d: Date, isFr = false): string {
   return formatBakeDateTime(d,isFr?'fr':'en');
 }
@@ -8522,12 +8549,10 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
             const at=prefFirst?new Date(+pendingStart-prefOffsetH*3600000):pendingStart;
             const name=prefFirst?(prefermentType==='biga'?(isFr?'Préparer la biga':'Make Biga'):(isFr?'Préparer le poolish':'Make Poolish')):conflictNames.mix[isFr?0:1];
             if(+at<=Date.now())return isFr?`${name} tomberait ${fmtCardDT(at,true)}, une heure déjà passée.`:`${name} would be ${fmtCardDT(at,false)}, which has passed.`;
-            // Round 23 (phrasing): the short form, the step by its own name and day ("Biga à ven. 19h30 : trop peu de
-            // temps pour cuire à 15h30.").
-            const short=prefFirst?(prefermentType==='biga'?'Biga':'Poolish'):(isFr?'Pétrissage':'Start Dough');
-            const day=`${at.toLocaleDateString(isFr?'fr-FR':'en-GB',{weekday:'short'})} ${fmtCardHM(at,isFr)}`;
-            return isFr?`${short} à ${day} : trop peu de temps pour cuire à ${fmtCardHM(pendingEatTime,true)}.`
-              :`${short} at ${day} leaves too little time for a ${fmtCardHM(pendingEatTime,false)} bake.`;
+            // Round 31, item 4: the earliest start, how late it is, and the bake that fits as a question (the sheet's
+            // first option below it).
+            return tooLateSentence({start:at,eat:pendingEatTime,laterBake:target&&+target.bake>+pendingEatTime?target.bake:undefined,
+              step:prefFirst?(prefermentType==='biga'?'biga':'poolish'):'mix',isFr});
           }
           const lang=isFr?'fr':'en';
           return isFr

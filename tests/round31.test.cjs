@@ -131,3 +131,16 @@ test('3: the out-of-fridge line says what to do, on the Recipe and on the take-o
   const { bakerHours } = require('../app/utils/yeastEntry.ts');
   assert.equal(bakerHours(1), '1 h');
 });
+
+// ── 4. The too-little-time sheet ───────────────────────────────────────────────────────────────────────────────────
+test('4: the too-little-time sheet gives the earliest start, how late, and the bake that fits', () => {
+  const { tooLateSentence } = require('../app/components/SchedulePicker.tsx');
+  const now = +new Date(2026, 11, 2, 11, 0);
+  const start = new Date(2026, 11, 2, 11, 30), eat = new Date(2026, 11, 2, 19, 0), later = new Date(2026, 11, 2, 19, 30);
+  assert.equal(tooLateSentence({ start, eat, laterBake: later, isFr: false, now }), 'The earliest you can start is 11:30am. That\'s 30 minutes too late for 7:00pm. Bake at 7:30pm?');
+  assert.equal(tooLateSentence({ start, eat, laterBake: later, isFr: true, now }), 'Vous pouvez commencer au plus tôt à 11h30, soit 30 min trop tard pour 19h00. Cuire à 19h30 ?');
+  assert.equal(tooLateSentence({ start, eat, isFr: false, now }), 'The earliest you can start is 11:30am: too late for 7:00pm.');
+  assert.equal(tooLateSentence({ start, eat, laterBake: new Date(2026, 11, 2, 21, 0), isFr: false, now }), 'The earliest you can start is 11:30am. That\'s 2 hours too late for 7:00pm. Bake at 9:00pm?');
+  assert.match(tooLateSentence({ start, eat, laterBake: new Date(2026, 11, 3, 12, 30), isFr: false, now }), /^The earliest you can start is 11:30am: too late for 7:00pm\. Bake Thu 12:30pm\?$/);
+  assert.match(tooLateSentence({ start, eat, laterBake: later, step: 'biga', isFr: false, now }), /^The earliest you can make the biga is 11:30am\./);
+});
