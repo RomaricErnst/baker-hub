@@ -121,6 +121,17 @@ export function newNightHandsOn(actions:AvailabilityAction[],blocks:Availability
   });
 }
 
+/** Round 32 (2): a suggested bake (a later bake, another day, the short warm-up's bake) never falls in the baker's sleep,
+ * nor, when they declared none, in the night 22:00–07:00. `nights` are the baker's own night blocks around that bake
+ * (null: no sleep declared). The bake is a long step (rule E1: it may start at a night's end, never at its start); its
+ * preheat is a quick one. Without a declared sleep, a bake or a preheat that starts 22:00 or later, or before 07:00,
+ * is in the night (as newNightHandsOn reads a step's start). */
+export function suggestedBakeInNight(bake:Date|number,preheatMin:number,nights:AvailabilityPeriod[]|null):boolean {
+  const at=new Date(+bake),heat=new Date(+bake-preheatMin*60000);
+  if(nights)return nights.some(block=>busyHit({id:'bake',at},+block.from,+block.to)||busyHit({id:'preheat',at:heat},+block.from,+block.to));
+  const h=at.getHours(),hh=heat.getHours();
+  return h>=22||h<7||hh>=22||hh<7;
+}
 /** How heavy a plan's night steps are for an entered amount's ranking (round 13): each step between 23:00 and 06:00
  * (a wake-up) outweighs any number of steps in the 22:00–23:00 and 06:00–07:00 shoulders; `newNightHandsOn` decides
  * which steps count (the preferment's start included when the caller passes it). */
