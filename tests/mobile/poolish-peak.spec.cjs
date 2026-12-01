@@ -67,7 +67,7 @@ test('storage auto: Generate keeps the room-temperature poolish, which now peaks
  // A draft keeps its saved times on reopening: Nights off and on again asks the planner afresh.
  const plan=page.getByRole('region',{name:'Your key times',exact:true});
  await expect(plan).toContainText('Room temperature');
- const nightsChip=page.getByRole('button',{name:/^Nights/});
+ const nightsChip=page.getByRole('checkbox',{name:/^Asleep/});
  await nightsChip.tap();await expect(nightsChip).toHaveAttribute('aria-pressed','false');
  await nightsChip.tap();await expect(nightsChip).toHaveAttribute('aria-pressed','true');
  // Round 21 (rule E1): asked afresh with the Nights, the room plan would knead 18:30 with its balls going in on the 23:00

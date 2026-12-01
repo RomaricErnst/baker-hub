@@ -68,7 +68,7 @@ for(const bread of [false,true])test(`Fresh ${bread?'baguette lunch':'pizza nigh
    const item=page.getByRole('article').filter({has:page.getByRole('heading',{name:'Jambon-beurre',exact:true})}).getByRole('spinbutton');
    await item.fill('1');await item.blur();
  }else{
-   await page.getByRole('button',{name:/^Margherita(?: · \d+)?$/}).getByRole('button',{name:/^\+/}).tap();
+   await page.getByRole('group',{name:/^Margherita(?: · \d+)?$/}).getByRole('button',{name:/^\+/}).tap();
  }
  // Plan both, then buy: the toppings step leads on to the Shopping list.
  await page.locator('[data-companion-action]:visible').getByRole('button',{name:'Courses et prépa →',exact:true}).tap(); // round 23: as the Recipe's forward button

@@ -409,6 +409,8 @@ function PizzaCard({ pizza, qty, locale, onQtyChange, onTap, styleKey }: {
     // box a finger can tap anywhere; its name is the button that opens the details, the stepper stays apart.
     <div
       data-pizza-card
+      role="group"
+      aria-label={`${name}${qty > 0 ? ` · ${qty}` : ''}`}
       style={S.card(qty > 0)}
       onClick={onTap}
     >
@@ -438,7 +440,7 @@ function PizzaCard({ pizza, qty, locale, onQtyChange, onTap, styleKey }: {
         <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: '2px' }}>
           {/* Row 1: name · budget */}
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
-            <button type="button" data-pizza-open aria-label={`${name}${qty > 0 ? ` · ${qty}` : ''}`} onClick={e => { e.stopPropagation(); onTap(); }} style={{ fontSize: '16px', fontWeight: 700, color: '#2B2420', flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', padding: 0, border: 0, background: 'transparent', font: 'inherit', textAlign: 'left', cursor: 'pointer', minHeight: 24 }}>
+            <button type="button" data-pizza-open onClick={e => { e.stopPropagation(); onTap(); }} style={{ fontSize: '16px', fontWeight: 700, color: '#2B2420', flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', padding: 0, border: 0, background: 'transparent', font: 'inherit', textAlign: 'left', cursor: 'pointer', minHeight: 24 }}>
               {name}
             </button>
 

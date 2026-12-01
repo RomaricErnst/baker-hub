@@ -1,5 +1,6 @@
 'use client';
 import { trayShapeTitle } from '../utils/breadNames';
+import { barStepTitle } from '../utils/barStepTitle';
 import { BackLabel } from './BackLabel';
 import { NEXT_CTA, oneLineCta } from '../lib/navButtons';
 import { splitStepWhy, splitLineWhy } from '../utils/stepWhy';
@@ -1393,7 +1394,7 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
       const after = stepRefs.current.findIndex((el, index) => index > openHere && el !== null);
       const afterEl = after > openHere ? stepRefs.current[after] : null;
       if (afterEl && afterEl.dataset.guidePhase === 'preparation') {
-        const nextCta = oneLineCta(afterEl.dataset.guideTitle ?? (l === 'fr' ? 'Étape suivante' : 'Next step'));
+        const nextCta = oneLineCta(barStepTitle(afterEl.dataset.guideTitle ?? (l === 'fr' ? 'Étape suivante' : 'Next step')));
         return <button type="button" data-guide-next data-guide-after-open className={nextCta.className} aria-label={`${afterEl.dataset.guideTitle ?? ''} →`} onClick={() => navigateGuideStep(after)} style={{...NEXT_CTA,minHeight:48}}>{nextCta.children}</button>;
       }
     }
@@ -1411,7 +1412,8 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
     // Round 30: one line at 320 px beside "‹ Courses" (« Commencer la prép… » was cut). French says the verb
     // (the page is Préparation / Cuisson & service); Go to shows the step it opens, its name says "Go to".
     const label = goToMarked ? goToMarked.title : phase==='cooking' ? (Array.from(doneSteps).some(index=>stepRefs.current[index]?.dataset.guidePhase==='cooking') ? (l==='fr'?'Reprendre la cuisson':breadGuide?'Resume baking':'Resume cooking') : (l==='fr'?(breadGuide?'Cuire le pain':'Commencer la cuisson'):breadGuide?'Bake the bread':'Start cooking')) : phasePositions.current.preparation ? (l==='fr'?'Reprendre':'Resume preparation') : (l==='fr'?'Commencer':'Start preparation');
-    const cta = oneLineCta(label);
+    // A long step reads by its short name on the button ("Flour and water →"); the full one is its accessible name.
+    const cta = oneLineCta(goToMarked ? barStepTitle(label) : label);
     const ctaName = goToMarked ? (l==='fr' ? `Aller à : ${goToMarked.title} →` : `Go to: ${goToMarked.title} →`) : cta['aria-label'];
     return <button type="button" data-early-start={early || undefined} data-guide-next className={cta.className} aria-label={ctaName} onClick={goToMarked ? () => navigateGuideStep(goToMarked.step) : resumeStep} style={early ? {...SECONDARY_CTA,minHeight:48,color:'var(--char)',fontWeight:600} : {...NEXT_CTA,minHeight:48}}>{cta.children}</button>;
   };

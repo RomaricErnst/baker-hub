@@ -12,7 +12,7 @@ async function expand(plan,id){const r=row(plan,id);if(!await r.locator('.bh-key
 const reset=page=>page.getByRole('button',{name:/^(Revenir aux horaires recommandés|Return to recommended times)$/});
 const confirm=plan=>plan.getByRole('button',{name:/^(Appliquer|Apply)$/});
 async function openAvailability(page){
- const group=page.getByRole('group',{name:/^(Quand ne pouvez-vous pas vous occuper de la pâte ?|When can’t you touch the dough\?)$/});
+ const group=page.getByRole('group',{name:/^(Quand ne pouvez-vous pas vous occuper de la pâte \?|When can’t you touch the dough\?)$/});
  if(await group.getAttribute('open')===null)await group.locator('summary').tap();
  return group;
 }
@@ -173,7 +173,7 @@ for(const locale of ['fr','en'])test(`${locale} simple: one decision card keeps 
  const {plan}=await seedParty(page,locale,'simple');
  const decision=page.locator('[data-simple-decision]');
  await expect(decision).toBeVisible();
- await expect(decision).toContainText(locale==='fr'?/ce plan sort la pâte du réfrigérateur à .* avant\), en semaine, dans votre journée/:/this plan takes your dough out of the fridge at .* before\), in your weekday daytime/ /* round 31, A2 */);
+ await expect(decision).toContainText(locale==='fr'?/ce plan sort la pâte du réfrigérateur à .* avant\), pendant « [^»]+ »/:/this plan takes your dough out of the fridge at .* before\), during “[^”]+”/ /* round 31, A2: the seed's busy time is named by its own label */);
  await expect(page.locator('.bh-fridge-arrangement')).toHaveCount(0);
  await expect(page.locator('.bh-plan-notice')).toHaveCount(0);
  await expect(page.getByRole('button',{name:locale==='fr'?/^Je peux assurer cette étape/:/^I can cover this step/})).toHaveCount(0);

@@ -343,7 +343,7 @@ for(const bread of [true,false])test(`late ${bread?'bread fillings':'pizza toppi
   await article.getByRole('spinbutton').fill('2');
   await article.getByRole('spinbutton').blur();
  }else{
-  const card=page.getByRole('button',{name:/^Margherita(?: · \d+)?$/});
+  const card=page.getByRole('group',{name:/^Margherita(?: · \d+)?$/});
   await card.getByRole('button',{name:/^\+/}).tap();
   await card.getByRole('button',{name:/^\+/}).tap();
  }
@@ -739,7 +739,7 @@ for(const bread of [false,true])test(`late ${bread?'bread':'pizza'} surplus keep
   const input=page.getByRole('article').first().getByRole('spinbutton');
   await input.fill('6');await input.blur();
  }else{
-  const card=page.getByRole('button',{name:/^Margherita(?: · \d+)?$/});
+  const card=page.getByRole('group',{name:/^Margherita(?: · \d+)?$/});
   for(let i=0;i<6;i++)await card.getByRole('button',{name:/^\+/}).tap();
  }
  await expect.poll(async()=>(await stored(page))?.numItems).toBe(4);

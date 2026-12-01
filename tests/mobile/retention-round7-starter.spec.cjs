@@ -37,7 +37,7 @@ test.describe('pinned mix (Singapore, counter starter)',()=>{
  async function nights(page){
   const group=page.getByRole('group',{name:'When can’t you touch the dough?'});
   if(await group.getAttribute('open')===null)await group.locator('summary').tap();
-  await group.getByRole('button',{name:/^Nights/}).tap();
+  await group.getByRole('checkbox',{name:/^Asleep/}).tap();
   await expect.poll(async()=>(await stored(page)).blocks.some(b=>b.label.endsWith(' night'))).toBe(true);
  }
 

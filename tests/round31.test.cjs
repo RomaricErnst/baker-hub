@@ -163,7 +163,8 @@ test('6: Ask answers sit in a live region and take focus; pizza cards hold no ne
   const sel = read('app/components/ToppingSelector.tsx');
   const card = sel.slice(sel.indexOf('function PizzaCard'), sel.indexOf('// ─── ', sel.indexOf('function PizzaCard') + 10));
   assert.doesNotMatch(card, /role="button"/);
-  assert.match(card, /<button type="button" data-pizza-open aria-label=/);
+  assert.match(card, /role="group"/);
+  assert.match(card, /<button type="button" data-pizza-open onClick/);
   assert.match(sel, /role="dialog" aria-modal="true" data-filter-sheet/);
   assert.match(sel, /if \(e\.key === 'Escape'\) \{ setFilterSheetKey\(null\);/);
   assert.doesNotMatch(sel, /<span key=\{o\} onClick=\{\(\) => toggleOccasion\(o\)\}/);
@@ -240,7 +241,7 @@ test('A: busy times in words, never "work"; the stored labels are kept', () => {
     assert.doesNotMatch(read(f).replace(/\/\/.*$|\/\*[\s\S]*?\*\//gm, ''), /'Work'|'Travail'|work hours|heures de travail|'travail'|\? *'work'|Jours ouvrés/, f);
   const picker = read('app/components/SchedulePicker.tsx');
   assert.match(picker, /label\.startsWith\('Work · '\)/, 'the stored label stays');
-  assert.match(picker, /<input type="checkbox" checked=\{isAnyNightActive\(\)\} onChange=\{toggleAllNights\}/);
+  assert.match(picker, /<input type="checkbox" checked=\{nights\.length \? isAnyNightActive\(\) : !!presetHours\(.sleep.\)\.enabled\} onChange=\{nights\.length \? toggleAllNights :/);
   assert.match(picker, /<input type="checkbox" checked=\{isWorkActive\} onChange=\{toggleWork\}/);
   assert.match(picker, /updateProfile\(\{weekdayAsked:true,blockers:/);
   assert.match(picker, /\+pendingEatTime - Date\.now\(\) >= 12 \* 3600000 && workdays\.some\(d => \+d\.blockStart >= tomorrowMs/);
