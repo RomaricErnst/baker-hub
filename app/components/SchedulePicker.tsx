@@ -9401,7 +9401,7 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: 4, marginBottom: 12 }}>
         {/* Always shown, ticked by default: with no night in this bake's window it is the remembered preference. */}
-        <div data-busy-row="sleep" style={{display:'flex',alignItems:'center',gap:8,flexWrap:'wrap'}}>
+        <div data-busy-row="sleep" data-busy-nights={nights.length} style={{display:'flex',alignItems:'center',gap:8,flexWrap:'wrap'}}>
           <label style={{display:'inline-flex',alignItems:'center',gap:10,minHeight:44,fontSize:15,color:'var(--char)',cursor:'pointer'}}>
             <input type="checkbox" checked={nights.length ? isAnyNightActive() : !!presetHours('sleep').enabled} onChange={nights.length ? toggleAllNights : () => { rememberPreset('sleep', !presetHours('sleep').enabled); setPresetTick(n => n + 1); }} style={{width:22,height:22,margin:0,accentColor:'var(--terra)'}}/>
             <span>{isFr?ASLEEP.fr:ASLEEP.en} · {hoursRange(presetHours('sleep').from,presetHours('sleep').to,isFr)}</span>

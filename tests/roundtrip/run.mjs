@@ -70,7 +70,11 @@ function clickBy(re) {
   el.dispatchEvent(new window.MouseEvent('click', { bubbles: true, cancelable: true }));
   return true;
 }
-function nightsChip() { return buttons().find((e) => /^nights/i.test((e.textContent || '').trim())); }
+// Round 31 (design A2): the busy presets are checkboxes in rows ("Asleep", "Weekday daytimes"). The Asleep row is
+// always shown; it counts as the Nights control only when the window holds a night (as the old chip did).
+function busyBox(kind) { return doc.querySelector(`[data-busy-row="${kind}"] input[type="checkbox"]`); }
+function clickBusy(kind) { const b = busyBox(kind); if (!b) return false; b.dispatchEvent(new window.MouseEvent('click', { bubbles: true, cancelable: true })); return true; }
+function nightsChip() { const row = doc.querySelector('[data-busy-row="sleep"]'); return row && row.dataset.busyNights !== '0' ? row.querySelector('input[type="checkbox"]') : undefined; }
 
 function signature() {
   const text = (doc.getElementById('root').textContent || '').replace(/\s+/g, ' ').trim();
@@ -89,7 +93,7 @@ function signature() {
 function chipAgrees() {
   const chip = nightsChip();
   if (!chip) return true;
-  const on = chip.getAttribute('aria-pressed') === 'true';
+  const on = chip.checked;
   const hasNight = (window.__h.rec.blocks || []).some((b) => b.split('|')[0].endsWith(' night'));
   return on === hasNight;
 }
@@ -111,13 +115,13 @@ const AGE = /^2[–-]3 days ago$/;
 
 // [name, outbound(), back()] — same controls as the original console sweep.
 const TOGGLES = {
-  nights:    [() => clickBy(/^nights/i), () => clickBy(/^nights/i)],
+  nights:    [() => clickBusy('sleep'), () => clickBusy('sleep')],
   location:  [async () => { const ok = clickBy(/^fridge$/i); await wait(SETTLE); clickBy(AGE); return ok; },
               async () => { const ok = clickBy(/^room temp$/i); await wait(SETTLE); clickBy(AGE); return ok; }],
   maturity:  [() => clickBy(/^young/i), () => clickBy(/^active & healthy/i)],
   rye:       [() => clickBy(/^rye starter/i), () => clickBy(/^rye starter/i)],
   age:       [() => clickBy(/^4[–-]5 days ago$/), () => clickBy(AGE)],
-  weekdays:  [() => clickBy(/^weekdays/i), () => clickBy(/^weekdays/i)],
+  weekdays:  [() => clickBusy('weekday'), () => clickBusy('weekday')],
   tangTangy: [() => clickBy(/^tangier/i), () => clickBy(/^balanced/i)],
   ratio:     [() => clickBy(activeMode==='recommend'?/^same as last feed/i:/^optimized/i), () => clickBy(activeMode==='recommend'?/^optimized/i:/^same as last feed/i)],
   tangMild:  [() => clickBy(/^milder/i), () => clickBy(/^balanced/i)],
@@ -135,6 +139,8 @@ for (const ratioMode of MODES) {
       // fresh mount per trip: no cross-test contamination (lesson from run 1)
       const el = doc.getElementById('root'); el.innerHTML = '';
       window.localStorage.clear();
+      // A baker who has answered the weekday question (round 31, A2): the Weekday daytimes row, unticked, as the old chip.
+      window.localStorage.setItem('bh_profile_v1', JSON.stringify({ version: 1, weekdayAsked: true }));
       let root;
       try {
         root = await mount(el, { ...sc, start: new RealDate(FROZEN), loc: 'rt', age: 'days23',

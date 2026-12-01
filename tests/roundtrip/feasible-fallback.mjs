@@ -64,7 +64,11 @@ function clickBy(re) {
   el.dispatchEvent(new window.MouseEvent('click', { bubbles: true, cancelable: true }));
   return true;
 }
-function nightsChip() { return buttons().find((e) => /^nights/i.test((e.textContent || '').trim())); }
+// Round 31 (design A2): the busy presets are checkboxes in rows ("Asleep", "Weekday daytimes"). The Asleep row is
+// always shown; it counts as the Nights control only when the window holds a night (as the old chip did).
+function busyBox(kind) { return doc.querySelector(`[data-busy-row="${kind}"] input[type="checkbox"]`); }
+function clickBusy(kind) { const b = busyBox(kind); if (!b) return false; b.dispatchEvent(new window.MouseEvent('click', { bubbles: true, cancelable: true })); return true; }
+function nightsChip() { const row = doc.querySelector('[data-busy-row="sleep"]'); return row && row.dataset.busyNights !== '0' ? row.querySelector('input[type="checkbox"]') : undefined; }
 
 function signature() {
   const text = (doc.getElementById('root').textContent || '').replace(/\s+/g, ' ').trim();
@@ -83,7 +87,7 @@ function signature() {
 function chipAgrees() {
   const chip = nightsChip();
   if (!chip) return true;
-  const on = chip.getAttribute('aria-pressed') === 'true';
+  const on = chip.checked;
   const hasNight = (window.__h.rec.blocks || []).some((b) => b.split('|')[0].endsWith(' night'));
   return on === hasNight;
 }
