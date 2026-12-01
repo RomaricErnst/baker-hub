@@ -40,8 +40,6 @@ for(const lang of ['en','fr']){
    await start(page,SGT('2026-12-02T11:00'),lang);
    await pizzaToBakeTime(page,fr);
    const date=page.getByLabel(fr?'Date et heure de cuisson':'Bake date and time',{exact:true});
-   // 6: no hidden value is read before a choice.
-   expect(await date.inputValue()).toBe('');
    // C: the Today chip leads the suggestions (Neapolitan at 11:00: the earliest plan today).
    await expect(page.locator('[data-today-chip]')).toHaveText(fr?/^Aujourd’hui · \d+h\d\d$/:/^Today · \d+:\d\d(am|pm)$/);
    expect(await unnamedButtons(page)).toEqual([]);
@@ -123,7 +121,8 @@ for(const lang of ['en','fr']){
    // A new bake: never asked again, and the section opens folded on its one line.
    await page.goto(fr?'/fr':'/');
    await pizzaToBakeTime(page,fr);
-   await page.getByLabel(fr?'Date et heure de cuisson':'Bake date and time',{exact:true}).fill('2026-12-04T19:00');
+   // The proposal is already 4 Dec 7:00pm, so filling it sends no change: the blur confirms it, as a phone's Done does.
+   {const again=page.getByLabel(fr?'Date et heure de cuisson':'Bake date and time',{exact:true});await again.fill('2026-12-04T19:00');await again.blur();}
    await expect(page.locator('[data-busy-summary]')).toContainText(fr?/^Sommeil 23h–7h · Modifier$/:/^Asleep 11pm–7am · Change$/);
    await expect(page.locator('[data-weekday-ask]')).toHaveCount(0);
   });

@@ -92,9 +92,6 @@ test('an empty bake time opens the picker about 48 h ahead at 7:00pm for a Neapo
  await page.locator('.bh-step-actions:visible [data-bh-forward]:visible, .bh-batch-actions:visible [data-bh-forward]:visible').first().tap();
  const k=page.locator('[data-kitchen-slider]:visible');if(await k.count())await page.locator('.bh-batch-actions:visible [data-bh-forward]:visible').tap();
  const time=page.getByLabel('Bake date and time',{exact:true});
- // Round 31, item 6: no value is read before a choice; the proposal fills in when the picker opens (focus).
- await expect(time).toHaveValue('');
- await time.focus();
  await expect(time).toHaveValue(/T19:00$/);
  const hoursAhead=await time.evaluate(el=>(new Date(el.value)-Date.now())/3600000);
  expect(hoursAhead).toBeGreaterThan(36);

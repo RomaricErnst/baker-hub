@@ -8416,7 +8416,6 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
   // the style's preferred fermentation (cold + room temperature, e.g. about 48 h for a
   // Neapolitan), on the nearest 7:00pm for pizza or 10:00am for bread, never before the
   // earliest workable bake. Nothing is set until the baker confirms the picker.
-  const [pickFocused,setPickFocused]=useState(false);
   const defaultPickValue=useMemo(()=>{
     const hour=bakeType==='pizza'?19:10;
     const ferm=STYLE_FERM_DEFAULTS[styleKey]??FERM_FALLBACK;
@@ -9287,10 +9286,10 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
               ref={dateInputRef}
               type="datetime-local"
               aria-label={isFr?'Date et heure de cuisson':'Bake date and time'}
-              // Round 31, item 6 (screen reader heard "2026-12-04T19:00" beside "Choose date and time"): no value
-              // before a choice; the proposal fills in on focus, so the picker still opens on it.
-              value={pickerDate ? `${pickerDate}T${String(pickerHour ?? 18).padStart(2,'0')}:${String(pickerMinute).padStart(2,'0')}` : pickFocused ? defaultPickValue : ''}
-              onFocus={()=>setPickFocused(true)}
+              // The proposal is the input's value from the start: iOS opens its native wheel on the value it has
+              // when the tap lands, and an empty input opens on today. (Round 31 tried an empty value until focus
+              // for screen readers; WebKit kept it empty and the wheel would open on now, so it was dropped.)
+              value={pickerDate ? `${pickerDate}T${String(pickerHour ?? 18).padStart(2,'0')}:${String(pickerMinute).padStart(2,'0')}` : defaultPickValue}
               onChange={e=>{
                 const [date,clock]=e.currentTarget.value.split('T');
                 if(!date||!clock)return;

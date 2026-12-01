@@ -169,7 +169,9 @@ test('6: Ask answers sit in a live region and take focus; pizza cards hold no ne
   assert.match(sel, /if \(e\.key === 'Escape'\) \{ setFilterSheetKey\(null\);/);
   assert.doesNotMatch(sel, /<span key=\{o\} onClick=\{\(\) => toggleOccasion\(o\)\}/);
   const picker = read('app/components/SchedulePicker.tsx');
-  assert.match(picker, /: pickFocused \? defaultPickValue : ''\}/);
+  // The bake-time proposal stays the input's value (iOS opens its wheel on it): the empty-until-focus try was dropped.
+  assert.match(picker, /padStart\(2,'0'\)\}` : defaultPickValue\}/);
+  assert.doesNotMatch(picker, /pickFocused/);
 });
 
 // ── 7. Traditional oven preheat ────────────────────────────────────────────────────────────────────────────────────
