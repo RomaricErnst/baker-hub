@@ -33,8 +33,9 @@ function formatHours(h: number): string {
   const snapped = Math.round(h * 4) / 4;
   const whole = Math.floor(snapped);
   const mins = Math.round((snapped - whole) * 60);
-  if (mins === 0) return `${whole}h`;
-  return `${whole}h ${mins}m`;
+  // One duration style (round 32, item 10): "4 h 30".
+  if (mins === 0) return `${whole} h`;
+  return `${whole} h ${String(mins).padStart(2, '0')}`;
 }
 
 const OVEN_LABEL: Record<string, string> = Object.fromEntries([

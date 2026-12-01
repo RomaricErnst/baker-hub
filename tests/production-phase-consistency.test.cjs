@@ -22,7 +22,7 @@ test('room-temperature bulk ends at division, with minute-exact labels and prehe
   assert.equal(+s.preheatStart,+s.bakeStart-5*60000,style);
   assert.ok(+s.finalProofStart>=+s.divideBallTime+s.divisionMinutes*60000,style);
  }
- assert.equal(utils.hoursLabel(95/60),'1h 35m');
+ assert.equal(utils.hoursLabel(95/60),'1 h 35');
  assert.equal(utils.hoursLabel(5/60),'5 min');
 });
 test('Greek pita has ordered division, 15 minute relaxation, rolling, then cooking in both displays',()=>{

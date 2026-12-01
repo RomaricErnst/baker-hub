@@ -3,9 +3,10 @@ export function formatDuration(hours: number, locale: string): string {
   if (totalMinutes < 60) return `${totalMinutes} min`;
   const h = Math.floor(totalMinutes / 60);
   const m = totalMinutes % 60;
-  // Any French locale ("fr", "fr-FR"): « 4 h 30 », never "4h 30m" (round 26, H6).
-  if (locale.toLowerCase().startsWith('fr')) return m ? `${h} h ${String(m).padStart(2,'0')}` : `${h} h`;
-  return m ? `${h}h ${m}m` : `${h}h`;
+  // One style in both languages (round 32, item 10: the sheet and plan read "2h 30m" beside "2 h 30" in the text):
+  // « 4 h 30 » / "4 h 30", "4 h" (round 26, H6 for French; bakerHours writes the same).
+  void locale;
+  return m ? `${h} h ${String(m).padStart(2,'0')}` : `${h} h`;
 }
 
 /** A planned step's length as a baker reads it: 5-minute steps under an hour ("45 min", never
