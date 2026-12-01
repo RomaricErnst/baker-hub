@@ -198,3 +198,21 @@ test('8: a step open on the overview has no bar of its own; the section bar goes
   assert.match(guide, /if \(openHere > 0 && \(!goToMarked \|\| goToMarked\.step === openHere\)\) \{/);
   assert.match(guide, /data-guide-after-open/);
 });
+
+// ── 10. Removals ───────────────────────────────────────────────────────────────────────────────────────────────────
+test('10: no "shaping and baking are in Preparation" line, no cooling for pitas, one photo per bread, Pain bis au seigle', () => {
+  const out = read('app/components/RecipeOutput.tsx');
+  assert.doesNotMatch(out, /This bread’s shaping and baking are in/);
+  assert.doesNotMatch(out, /Le façonnage et la cuisson de ce pain sont dans/);
+  const { SERVED_WARM_BREADS } = require('../app/utils/servingTime.ts');
+  assert.deepEqual([...SERVED_WARM_BREADS], ['pita']);
+  const page = read('app/[locale]/page.tsx');
+  assert.match(page, /!\['focaccia','fougasse',\.\.\.SERVED_WARM_BREADS\]\.includes\(styleKey\)/);
+  const guide = read('app/components/BakeGuide.tsx');
+  assert.match(guide, /\{isBread && !servedWarm && <StepCard final number=\{n\(\)\}/);
+  const picker = read('app/components/StylePicker.tsx');
+  assert.doesNotMatch(picker, /Idée tartine|Tartine idea|bh-bread-photos-pair/);
+  const { BREAD_STYLES } = require('../app/data.ts');
+  assert.equal(BREAD_STYLES.pain_au_seigle.nameFr, 'Pain bis au seigle (30 %)');
+  assert.equal(BREAD_STYLES.pain_seigle.nameFr, 'Pain de seigle');
+});

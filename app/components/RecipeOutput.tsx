@@ -745,13 +745,14 @@ export default function RecipeOutput({
         </div>
       </div>
 
-      {breadProtocol && <p style={{fontSize:15,lineHeight:1.5,margin:0}}>{breadProtocol.method === 'unleavened'
+      {/* Round 31, item 10: an oven bread has no line here ("This bread's shaping and baking are in Preparation…" added nothing). */}
+      {breadProtocol && (breadProtocol.method === 'unleavened' || breadProtocol.cooking === 'boil-bake' || breadProtocol.cooking === 'griddle') && <p style={{fontSize:15,lineHeight:1.5,margin:0}}>{breadProtocol.method === 'unleavened'
         ? (locale === 'fr' ? 'Sans levure : un repos couvert détend la pâte avant de l’abaisser.' : 'Unleavened: a covered rest relaxes the dough before rolling.')
         : breadProtocol.cooking === 'boil-bake'
           ? (locale === 'fr' ? 'Prévoyez une casserole pour le pochage, puis une plaque pour la cuisson au four.' : 'Have a pan ready for poaching, then a baking tray for the oven.')
           : breadProtocol.cooking === 'griddle'
             ? (locale === 'fr' ? 'Cuisson à la poêle ou sur une plaque : gardez les pains cuits couverts pour qu’ils restent souples.' : 'Cook on a skillet or griddle; keep cooked breads covered to stay soft.')
-            : (locale === 'fr' ? 'Le façonnage et la cuisson de ce pain sont dans Préparation et Cuisson & service.' : 'This bread’s shaping and baking are in Preparation and Baking & serving.')}</p>}
+            : null}</p>}
 
       <PctColumn.Provider value={custom}>
       {staged ? <>

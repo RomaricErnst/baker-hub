@@ -186,7 +186,8 @@ export const BREAD_STYLES = {
   },
   pain_au_seigle: {
     name: 'Light rye bread',
-    nameFr: 'Pain au seigle',
+    // Round 31, item 10: « Pain de seigle » and « Pain au seigle » side by side read as one bread.
+    nameFr: 'Pain bis au seigle (30 %)',
     emoji: '🍞',
     // Closest approved photo: a floured, crackled rye-wheat bâtard.
     image: '/images/approved/bread/seigle.webp',

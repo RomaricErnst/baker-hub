@@ -501,16 +501,10 @@ test('landing photos stay above text and bread meal examples are readable',async
   await expect.poll(()=>photos.locator('img').evaluateAll(images=>images.every(img=>img.complete&&img.naturalWidth>0))).toBe(true);
   sources.push(await card.getAttribute('data-meal-src'));
  }
- // Choosing a bread shows its meal idea under its own caption.
+ // Round 31, item 10: choosing a bread keeps its one photo (the "The bread / Tartine idea" pair is gone).
  const chosen=loaves.first();await chosen.tap();
- const pair=chosen.locator('.bh-bread-photo');await expect(pair).toHaveCount(2);
- for(const photo of await pair.all()){
-  const frame=await photo.locator('.bh-bread-photo-frame').boundingBox();
-  expect((await photo.locator('.bh-bread-photo-caption').boundingBox()).y).toBeGreaterThanOrEqual(frame.y+frame.height);
- }
- const meal=pair.nth(1);const box=await meal.boundingBox();expect(box.width).toBeGreaterThanOrEqual(100);expect(box.height).toBeGreaterThanOrEqual(120);
- expect((await chosen.locator('.bh-bread-card-copy').boundingBox()).y).toBeGreaterThanOrEqual(box.y+box.height);
- expect(await meal.locator('img').getAttribute('src')).toContain(sources[0].replace(/^\//,'').split('/').pop().replace('.webp',''));
+ await expect(chosen.locator('.bh-bread-photo')).toHaveCount(1);
+ await expect(chosen.locator('.bh-bread-photo-caption')).toHaveCount(0);
  expect(new Set(sources).size).toBe(6);await noOverflow(page);
  await page.getByRole('button',{name:'Pain à wrap · Laffa',exact:true}).tap();
  await page.locator('.bh-batch-actions').getByRole('button',{name:/^Quantité →$/}).tap();
