@@ -190,3 +190,11 @@ test('7: a traditional oven fires 90 min before the bake, never into a busy time
   assert.match(page, /Math\.max\(preheatExtraMin, traditionalExtraMin\)/);
   assert.match(page, /const planPreheatMin = basePreheatMin;/, 'the dough is planned with the oven’s own figure');
 });
+
+// ── 8. One bottom bar in Preparation ───────────────────────────────────────────────────────────────────────────────
+test('8: a step open on the overview has no bar of its own; the section bar goes on to the step after it', () => {
+  const guide = read('app/components/BakeGuide.tsx');
+  assert.match(guide, /\{!overview && <nav aria-label=\{fr \? 'Navigation entre les étapes' : 'Step navigation'\}/);
+  assert.match(guide, /if \(openHere > 0 && \(!goToMarked \|\| goToMarked\.step === openHere\)\) \{/);
+  assert.match(guide, /data-guide-after-open/);
+});

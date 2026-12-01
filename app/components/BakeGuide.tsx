@@ -462,12 +462,13 @@ function StepCard({
         {preview ? <button type="button" onClick={onReturnCurrent} style={{minHeight:44}}>{fr ? 'Revenir à l’étape en cours' : 'Back to current step'}</button>
           : batchCompletion && !done ? <button type="button" onClick={onDone} style={{minHeight:44,padding:'8px 12px',marginBottom:8,border:`1px solid ${D.terra}`,borderRadius:10,background:D.terra,color:'white',cursor:'pointer'}}>{completeLabel}</button>
           : null}
-        {/* Same shape as the section bars: back as text on the left, next filled on the right (14 Nov 2026 audit). */}
-        <nav aria-label={fr ? 'Navigation entre les étapes' : 'Step navigation'} className="bh-guide-step-nav" style={{display:'grid',gridTemplateColumns:'minmax(0,1fr) minmax(0,2fr)',gap:12,alignItems:'center'}}>
+        {/* Same shape as the section bars: back as text on the left, next filled on the right (14 Nov 2026 audit).
+            A step open on the overview has none: the section's own bar is the one bar (round 31, item 8). */}
+        {!overview && <nav aria-label={fr ? 'Navigation entre les étapes' : 'Step navigation'} className="bh-guide-step-nav" style={{display:'grid',gridTemplateColumns:'minmax(0,1fr) minmax(0,2fr)',gap:12,alignItems:'center'}}>
           {onPrevious?<button type="button" className="bh-back-action" onClick={onPrevious} style={{minHeight:44,justifySelf:'start'}}><BackLabel text={previousLabel ?? (fr ? 'Étape précédente' : 'Previous step')}/></button>:<span/>}
           {/* Secondary: the bottom bar holds the screen's one primary button (16 Nov 2026 design review). */}
           {!final && <button type="button" className="bh-guide-next" onClick={onNext} style={{...SECONDARY_CTA,minHeight:48,padding:'12px 16px',color:'var(--char)',fontWeight:600}}>{nextLabel ?? (fr ? 'Étape suivante' : 'Next step')} →</button>}
-        </nav>
+        </nav>}
         </div>
         {after}
       </div>}
@@ -1381,6 +1382,17 @@ export default function BakeGuide({takeOutNote,sharedOven,sharedStarterFeed,onSt
   // "Go to: X" is hidden when X is the step already open on screen (16 Nov 2026 design review).
   const overviewAction = () => {
     if (!showsOverviewBar) return null;
+    // A step open on the overview (due within 30 min) is already on screen: the way on is the step after it, never a
+    // button that reopens it (round 31, item 8: "Start preparation" reopened the open step).
+    const openHere = phase === 'preparation' ? stepRefs.current.findIndex((el, index) => index > 0 && !!el && el.dataset.guidePhase === 'preparation' && overviewOpens(index)) : -1;
+    if (openHere > 0 && (!goToMarked || goToMarked.step === openHere)) {
+      const after = stepRefs.current.findIndex((el, index) => index > openHere && el !== null);
+      const afterEl = after > openHere ? stepRefs.current[after] : null;
+      if (afterEl && afterEl.dataset.guidePhase === 'preparation') {
+        const nextCta = oneLineCta(afterEl.dataset.guideTitle ?? (l === 'fr' ? 'Étape suivante' : 'Next step'));
+        return <button type="button" data-guide-next data-guide-after-open className={nextCta.className} aria-label={`${afterEl.dataset.guideTitle ?? ''} →`} onClick={() => navigateGuideStep(after)} style={{...NEXT_CTA,minHeight:48}}>{nextCta.children}</button>;
+      }
+    }
     if (goToMarked && !goToMarked.cooking && overviewOpens(goToMarked.step)) return null;
     // Every Preparation step done, or the oven's time come: the way on is Baking & serving (17 Nov 2026 retention round 2).
     const preparationSteps = stepRefs.current.flatMap((el, index) => el?.dataset.guidePhase === 'preparation' ? [index] : []);
