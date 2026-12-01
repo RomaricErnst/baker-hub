@@ -2,6 +2,7 @@
 import {starterFeedLabelFor} from '../utils/starterBuild';
 import { ASLEEP, WEEKDAY_DAYTIMES, busyShadeLabel, busySummary, busyWhen, hoursRange } from '../utils/busyWords';
 import { SECONDARY_CTA } from '../lib/navButtons';
+import { shortestHours } from '../utils/styleSpeed';
 import { BREAD_FERMENTATION_DEFAULTS, getBreadProtocol, breadActiveCookMinutes } from '../utils/breadProfiles';
 import { breadOvenQuestion, trayShapeTitle } from '../utils/breadNames';
 import { ovenClash, ovenBusyClause, ovenUseEnd, type OvenUse } from '../utils/ovenWindow';
@@ -8724,7 +8725,7 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
   // that earliest time, never after 9:30pm and never with a hands-on step 22:00–07:00 the baker did not declare free.
   // None: "Too late for today: this dough needs about 10 h." The earliest plan is the automatic plan's (one engine).
   const todayTarget=useMemo(()=>{
-    if(eatTimeSet||isSourdough||inputsOnly||!styleKey)return null;
+    if(eatTimeSet||isSourdough||!styleKey)return null;
     try{
       const now=Date.now(),day=new Date(now);
       const at=(h:number,m:number)=>{const d=new Date(day);d.setHours(h,m,0,0);return d;};
@@ -8733,6 +8734,9 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
       const blocksFor=(bake:Date):AvailabilityBlock[]=>localBlocks.length?localBlocks.map(({label,from,to})=>({label,from,to})):presets?personBlocksForBake(new Date(now),bake,presets,loadCustomBusy(),otherBakeBusy):[];
       const tryBake=(bake:Date)=>{
         if(+bake<=now)return null;
+        // The engine's shortest accepted plan (the cards' tags, styleSpeed): never a window the picker would refuse.
+        const need=shortestHours(styleKey,kitchenTemp);
+        if(need&&(+bake-now)/3600000<need)return null;
         const blocks=blocksFor(bake);
         const plan=automaticCommercialPlan({...planCtx(),now},blocks,bake,{});
         if(!plan.times||+plan.times.start<now-60000)return null;
@@ -8745,16 +8749,15 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
       // The earliest plan today, on the quarter hour, up to 9:30pm.
       const first=Math.ceil((now+3600000)/900000)*900000;
       for(let t=first;t<=latest;t+=900000){const c=tryBake(new Date(t));if(c)return {candidate:c,tooLateH:null as number|null};}
-      // Too late: how long this dough needs, hour by hour (the engine's shortest plan, no busy times).
-      for(let h=2;h<=48;h++){const bake=new Date(Math.ceil((now+h*3600000)/900000)*900000);const plan=automaticCommercialPlan({...planCtx(),now},[],bake,{});
-        if(plan.times&&+plan.times.start>=now-60000)return {candidate:null,tooLateH:h};}
-      return null;
+      // Too late: how long this dough needs, the engine's shortest accepted plan (styleSpeed, the cards' tags).
+      const need=shortestHours(styleKey,kitchenTemp);
+      return need?{candidate:null,tooLateH:Math.max(1,Math.round(need))}:null;
     }catch{return null;}
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  },[eatTimeSet,isSourdough,inputsOnly,styleKey,kitchenTemp,prefermentType,numItems,mixingBatches,preheatMin,planLadder,localBlocks]);
+  },[eatTimeSet,isSourdough,styleKey,kitchenTemp,prefermentType,numItems,mixingBatches,preheatMin,planLadder,localBlocks]);
   const todayChip=todayTarget?.candidate?<button type="button" data-today-chip key="today" onClick={()=>applySuggestedTarget(todayTarget.candidate!)}>{isFr?'Aujourd’hui':'Today'} · {fmtCardHM(todayTarget.candidate.bake,isFr)}</button>:null;
   const tooLateToday=todayTarget?.tooLateH?<p data-too-late-today style={{fontSize:14,color:'var(--ash)',margin:'0 0 8px'}}>{isFr?`Trop tard pour aujourd’hui : cette pâte demande environ ${todayTarget.tooLateH} h.`:`Too late for today: this dough needs about ${todayTarget.tooLateH} h.`}</p>:null;
-  const targetChoices=<div className="bh-target-choices">{!eatTimeSet&&todayChip}{shownTargets.filter(c=>!todayTarget?.candidate||+c.bake!==+todayTarget.candidate.bake).map(candidate=><button type="button" key={+candidate.bake} data-suggest-bake={+candidate.bake} onClick={()=>applySuggestedTarget(candidate)}>{candidate.bake.toDateString()===pendingEatTime.toDateString()&&suggestedTargets.every(other=>other.bake.toDateString()===pendingEatTime.toDateString())?fmtCardHM(candidate.bake,isFr):fmtCardDT(candidate.bake,isFr)}{candidate.assistance?<small style={{display:'block'}}>{isFr?`Vérifier ${candidate.assistance} interventions à assurer`:`Review ${candidate.assistance} steps needing cover`}</small>:null}{leverLine(candidate)&&<small style={{display:'block'}} data-suggest-levers>{leverLine(candidate)}</small>}{eatTimeSet&&candidate.clearedAction&&<small style={{display:'block'}}>{foldActionLabel(candidate.clearedAction.id,locale,mixingBatches)??conflictNames[candidate.clearedAction.id]?.[isFr?0:1]} · {fmtCardHM(candidate.clearedAction.at,isFr)}</small>}</button>)}</div>;
+  const targetChoices=<div className="bh-target-choices">{!eatTimeSet&&todayChip}{shownTargets.filter(c=>eatTimeSet||!todayTarget?.candidate||c.bake.toDateString()!==todayTarget.candidate.bake.toDateString()).map(candidate=><button type="button" key={+candidate.bake} data-suggest-bake={+candidate.bake} onClick={()=>applySuggestedTarget(candidate)}>{candidate.bake.toDateString()===pendingEatTime.toDateString()&&suggestedTargets.every(other=>other.bake.toDateString()===pendingEatTime.toDateString())?fmtCardHM(candidate.bake,isFr):fmtCardDT(candidate.bake,isFr)}{candidate.assistance?<small style={{display:'block'}}>{isFr?`Vérifier ${candidate.assistance} interventions à assurer`:`Review ${candidate.assistance} steps needing cover`}</small>:null}{leverLine(candidate)&&<small style={{display:'block'}} data-suggest-levers>{leverLine(candidate)}</small>}{eatTimeSet&&candidate.clearedAction&&<small style={{display:'block'}}>{foldActionLabel(candidate.clearedAction.id,locale,mixingBatches)??conflictNames[candidate.clearedAction.id]?.[isFr?0:1]} · {fmtCardHM(candidate.clearedAction.at,isFr)}</small>}</button>)}</div>;
 
   // The starter's own questions. Custom levain shows them on the Starter step
   // (schedulerSection 'starter') and leaves the bake-time step to the plan.
@@ -9393,17 +9396,18 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
           what the engine reads; only the words change. */}
       <details ref={availabilityControlsRef} data-busy-section open={availabilityOpen} onToggle={e=>setAvailabilityOpen((e.currentTarget as HTMLDetailsElement).open)} tabIndex={-1} aria-label={isFr?'Quand ne pouvez-vous pas vous occuper de la pâte ?':'When can\u2019t you touch the dough?'} style={{marginBottom:16}}><summary data-busy-question className="bh-chevron-inline" style={{minHeight:44,cursor:'pointer',fontWeight:600,fontSize:16,listStyle:'none'}}>{isFr?'Quand ne pouvez-vous pas vous occuper de la pâte ?':'When can\u2019t you touch the dough?'}<span aria-hidden="true" style={{color:'var(--terra)',fontWeight:400}}>{availabilityOpen?' ▴':' ▾'}</span>{availabilityOpen
           ? <span style={{display:'block',fontSize:13,fontWeight:400,color:'var(--smoke)'}}>{isFr?'Aucune étape à faire pendant ces moments.':'We keep every hands-on step out of these times.'}</span>
-          : <span data-busy-summary style={{display:'block',fontSize:14,fontWeight:400,color:'var(--ash)'}}>{busySummary({sleep:isAnyNightActive()?presetHours('sleep'):null,work:isWorkActive?presetHours('work'):null,own:[...new Set(localBlocks.filter(b=>!b.label.endsWith(' night')&&!b.label.startsWith('Work · ')&&!isOtherBakeBlock(b)).map(b=>b.label))],fr:isFr})} · <span style={{color:'var(--terra)',textDecoration:'underline',textUnderlineOffset:3}}>{isFr?'Modifier':'Change'}</span></span>}</summary>
+          : <span data-busy-summary style={{display:'block',fontSize:14,fontWeight:400,color:'var(--ash)'}}>{busySummary({sleep:(nights.length?isAnyNightActive():!!presetHours('sleep').enabled)?presetHours('sleep'):null,work:isWorkActive?presetHours('work'):null,own:[...new Set(localBlocks.filter(b=>!b.label.endsWith(' night')&&!b.label.startsWith('Work · ')&&!isOtherBakeBlock(b)).map(b=>b.label))],fr:isFr})} · <span style={{color:'var(--terra)',textDecoration:'underline',textUnderlineOffset:3}}>{isFr?'Modifier':'Change'}</span></span>}</summary>
         <div>
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: 4, marginBottom: 12 }}>
-        {nights.length > 0 && <div data-busy-row="sleep" style={{display:'flex',alignItems:'center',gap:8,flexWrap:'wrap'}}>
+        {/* Always shown, ticked by default: with no night in this bake's window it is the remembered preference. */}
+        <div data-busy-row="sleep" style={{display:'flex',alignItems:'center',gap:8,flexWrap:'wrap'}}>
           <label style={{display:'inline-flex',alignItems:'center',gap:10,minHeight:44,fontSize:15,color:'var(--char)',cursor:'pointer'}}>
-            <input type="checkbox" checked={isAnyNightActive()} onChange={toggleAllNights} style={{width:22,height:22,margin:0,accentColor:'var(--terra)'}}/>
+            <input type="checkbox" checked={nights.length ? isAnyNightActive() : !!presetHours('sleep').enabled} onChange={nights.length ? toggleAllNights : () => { rememberPreset('sleep', !presetHours('sleep').enabled); setPresetTick(n => n + 1); }} style={{width:22,height:22,margin:0,accentColor:'var(--terra)'}}/>
             <span>{isFr?ASLEEP.fr:ASLEEP.en} · {hoursRange(presetHours('sleep').from,presetHours('sleep').to,isFr)}</span>
           </label>
           <button type="button" aria-expanded={sleepHoursOpen} aria-label={isFr?'Modifier les heures de sommeil':'Change sleep hours'} onClick={()=>setSleepHoursOpen(v=>!v)} style={{minHeight:44,padding:'0 4px',border:0,background:'transparent',font:'inherit',fontSize:15,color:'var(--terra)',textDecoration:'underline',textUnderlineOffset:3,cursor:'pointer'}}>{isFr?'Modifier':'Change'}</button>
-        </div>}
+        </div>
         {sleepHoursOpen && <div data-sleep-hours style={{display:'flex',alignItems:'center',gap:8,fontSize:14,color:'var(--ash)',paddingLeft:32}}>
           <input type="time" aria-label={isFr?'Je me couche à':'Asleep from'} value={presetHours('sleep').from} onChange={e=>setSleepHours(e.target.value,presetHours('sleep').to)} style={{minHeight:44,padding:'0 8px',border:'1px solid var(--border)',borderRadius:8,background:'#fff',font:'inherit'}}/>
           <span aria-hidden="true">–</span>
