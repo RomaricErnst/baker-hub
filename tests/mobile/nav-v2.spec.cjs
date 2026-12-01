@@ -324,7 +324,7 @@ for(const bread of [true,false])test(`late ${bread?'bread fillings':'pizza toppi
  await seed(page,{activeTab:'guide',bread});
  await navigate(page,'Préparation');
  await expect(page.locator('.bh-local-progress')).toBeEmpty();
- await page.getByRole('button',{name:'Commencer la préparation →',exact:true}).tap();
+ await page.getByRole('button',{name:'Commencer →',exact:true}).tap();
  // Mixing records an actual time; this navigation test marks the next ordinary step.
  await advanceGuideStep(page);
  const done=page.getByRole('checkbox',{name:'Étape faite',exact:true});
@@ -391,7 +391,7 @@ for(const bread of [true,false])test(`late ${bread?'bread fillings':'pizza toppi
  if(!bread){
   // The standard bar (round 20): back to the shopping list.
   await page.getByRole('button',{name:'Retour aux courses',exact:true}).filter({visible:true}).last().tap();
-  await page.getByRole('button',{name:'Passer à la préparation →',exact:true}).tap();
+  await page.getByRole('button',{name:'Préparation →',exact:true}).tap();
   await expect(choices.getByRole('button',{name:'Garnitures',exact:true})).toHaveAttribute('aria-pressed','true');
  }
  await page.getByRole('button',{name:bread?'Revenir à l’assemblage →':'Retour à Cuisson & service →',exact:true}).tap();
@@ -406,7 +406,7 @@ for(const bread of [true,false])test(`late ${bread?'bread fillings':'pizza toppi
  // The recommended forward path must include dough and baking, not jump
  // directly from shopping through toppings to serving.
  await navigate(page,'Liste de courses');
- await page.getByRole('button',{name:'Passer à la préparation →',exact:true}).tap();
+ await page.getByRole('button',{name:'Préparation →',exact:true}).tap();
  await expect(choices.getByRole('button',{name:'Pâte',exact:true})).toHaveAttribute('aria-pressed','true');
  for(let step=0;step<25;step++){
   if(await page.getByRole('button',{name:/^Préparer les garnitures(?: →)?$/}).isVisible())break;
@@ -716,7 +716,7 @@ for(const bread of [false,true])test(`clean preparation ${bread?'bread':'pizza'}
  await navigate(page,'Préparation');
  await expect(page.getByRole('region',{name:'À préparer',exact:true})).toHaveCount(0);
  const progress=page.locator('.bh-local-progress .bh-step-trigger');
- await page.getByRole('button',{name:'Commencer la préparation →',exact:true}).tap();
+ await page.getByRole('button',{name:'Commencer →',exact:true}).tap();
  // No step numbers (CLAUDE.md): the progress line keeps only the way back to the overview (17 Nov 2026).
  await expect(progress).toBeVisible();
  await expect(page.locator('.bh-local-progress')).not.toContainText(/Étape \d/);
@@ -826,8 +826,8 @@ test.describe('guided piadina with cooking time set in planning',()=>{
   await expect.poll(async()=>(await stored(page))?.eatTime).toBe(Date.parse('2030-05-10T18:00:00Z'));
   await expect.poll(async()=>{const s=await stored(page);return {generated:s?.recipeGenerated,style:s?.styleKey,oven:s?.ovenType,count:s?.numItems};}).toEqual({generated:true,style:'piadina',oven:'griddle',count:5});
   await navigate(page,'Préparation');
-  await expect(page.getByRole('button',{name:/^Commencer la préparation/})).toBeVisible();
-  await page.getByRole('button',{name:/^Commencer la préparation/}).tap();
+  await expect(page.getByRole('button',{name:/^Commencer →/})).toBeVisible();
+  await page.getByRole('button',{name:/^Commencer →/}).tap();
   for(let i=0;i<3;i++){
    const step=page.locator('section[data-guide-phase="preparation"]:visible');
    await expect(step).toHaveCount(1);

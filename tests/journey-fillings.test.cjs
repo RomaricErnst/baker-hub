@@ -61,7 +61,8 @@ test('generated shopping uses active-only shared actions while existing bases re
   for(const source of [pizza,bread]){
     assert.match(source,/Retour à la recette/);
     assert.match(source,/Back to Recipe/);
-    assert.match(source,/Go to preparation/);
+    // Round 30: the forward control names its destination in one line at 320 px.
+    assert.match(source,/'Preparation'/);
   }
   const existing=fs.readFileSync('app/components/ExistingBaseJourney.tsx','utf8');
   const label=existing.split('\n').find(line=>line.includes('const selectionDoneLabel='));
