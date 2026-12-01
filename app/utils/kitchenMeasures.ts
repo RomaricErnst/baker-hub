@@ -39,7 +39,7 @@ function spoonCount(n: number, quarters = false): string {
   return whole ? (glyph ? `${whole} ${glyph}` : String(whole)) : glyph;
 }
 
-/** Millilitres for a liquid: water 1 g/ml, milk 1.03 g/ml; to 5 ml above 50 ml. */
+/** Millilitres for a liquid: water 1 g/ml, milk 1.03 g/ml; whole millilitres. */
 export function displayVolume(g: number, kind: 'water' | 'milk' = 'water', units: UnitSystem = 'metric', locale = 'en'): string {
   const ml = g / (kind === 'milk' ? 1.03 : 1);
   if (units === 'imperial') {
@@ -47,7 +47,8 @@ export function displayVolume(g: number, kind: 'water' | 'milk' = 'water', units
     if (cups >= 0.25) return `${spoonCount(cups, true)} ${fr(locale) ? 'tasse' : cups > 1.25 ? 'cups' : 'cup'}`;
     return `${spoonCount(ml / 14.79, true)} ${fr(locale) ? 'c. à soupe' : 'tbsp'}`;
   }
-  const r = ml >= 50 ? Math.round(ml / 5) * 5 : Math.round(ml);
+  // Round 32 (8): whole millilitres, so the line beside the grams agrees with them (413 g read "415 ml").
+  const r = Math.round(ml);
   return `${r.toLocaleString(fr(locale) ? 'fr-FR' : 'en-US')} ml`;
 }
 

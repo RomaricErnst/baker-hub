@@ -8,7 +8,7 @@ import { recommendedFlourName, flourProductName } from '../lib/flourGuidance';
 import { prefersBroiler } from '../utils/ovenWords';
 import { mixingBatchPlan } from '../utils/mixingBatches';
 import { createContext, useContext, useState, type ReactNode } from 'react';
-import { FLOUR_CUP_CAVEAT, displayVolume, iceCubes, volumeShown, volumeText, type MeasureMode, type VolumeKind } from '../utils/kitchenMeasures';
+import { FLOUR_CUP_CAVEAT, displayVolume, flourCups, iceCubes, starterCups, volumeShown, volumeText, type MeasureMode, type VolumeKind } from '../utils/kitchenMeasures';
 import { useTranslations, useLocale } from 'next-intl';
 import { commercialDilution, type RecipeResult, type YeastResult, type YeastWarningKey } from '../utils';
 import { YEAST_TYPES, PREFERMENT_TYPES, MIXER_TYPES, FLOUR_DATA, type PrefermentType, type FlourBlend } from '../data';
@@ -301,11 +301,21 @@ function StarterPrepCard({
   const build = starterBuild(sourdough.starterGramsMid, sourdough.starterGramsMax, feedRatio ?? 1);
   // One jar, two bakes (round 8, S6): what stays in the jar once both doughs have taken theirs.
   const starterLeft = sharedStarterFeed ? sharedStarterFeed.keep : Math.max(build.keep, build.total - sourdough.starterGramsMid);
+  // Round 32 (6): without a scale the feed reads in cups and spoons, as the recipe's rows do.
+  const m = useContext(MeasureCtx);
+  const noScale = m.measure === 'noScale';
+  const cupsOf = (kind: 'starter' | 'flour', g: number) => kind === 'flour' ? flourCups(g, m.units, locale) : starterCups(g, m.units, locale);
+  const jarAmount = (g: number, lead = false) => noScale ? `${isFr ? (lead ? 'Environ' : 'environ') : (lead ? 'About' : 'about')} ${starterCups(g, m.units, locale)}` : `${g} g`;
   function describeFeed(ratio = feedRatio ?? 1) {
     const {seed, flour, water, total} = starterBuild(sourdough!.starterGramsMid, sourdough!.starterGramsMax, ratio);
+    const how = ratio === 1 ? (isFr ? 'Même poids de levain, farine et eau' : 'Equal weights of starter, flour and water')
+      : (isFr ? `${ratio} fois plus de farine et d’eau que de levain` : `${ratio} times as much flour and water as starter`);
+    if (noScale) {
+      const parts = isFr ? `environ ${cupsOf('starter', seed)} de levain + ${cupsOf('flour', flour)} de farine + ${displayVolume(water, 'water', m.units, locale)} d’eau`
+        : `about ${cupsOf('starter', seed)} starter + ${cupsOf('flour', flour)} flour + ${displayVolume(water, 'water', m.units, locale)} water`;
+      return `${simple ? how : `1:${ratio}:${ratio}`} · ${parts}`;
+    }
     if (simple) {
-      const how = ratio === 1 ? (isFr ? 'Même poids de levain, farine et eau' : 'Equal weights of starter, flour and water')
-        : (isFr ? `${ratio} fois plus de farine et d’eau que de levain` : `${ratio} times as much flour and water as starter`);
       return isFr ? `${how} · ${seed} g de levain + ${flour} g de farine + ${water} g d’eau = ${total} g` : `${how} · ${seed} g starter + ${flour} g flour + ${water} g water = ${total} g`;
     }
     return isFr ? `1:${ratio}:${ratio} · ${seed} g de levain + ${flour} g de farine + ${water} g d’eau = ${total} g`
@@ -352,9 +362,9 @@ function StarterPrepCard({
       <div data-starter-amount style={{fontSize:16,fontWeight:600,color:'var(--char)'}}>
         {/* What is left in the jar after the dough takes its share (17 Nov review: "keep 22 g" of a 150 g build). */}
         {/* Round 15 (item 5): it says where the rest stays (a shared jar read "keep the rest" as the dough's). */}
-        {isFr ? `${sourdough.starterGramsMid} g de levain pour la pâte · ` : `${sourdough.starterGramsMid} g of starter for the dough · `}{/* With a shared feed, what stays after both bakes (round 23, item 3; the Levain row says it with jarRestLine). */}{sharedStarterFeed
-          ? (isFr ? `après les deux fournées, il reste ${starterLeft} g dans le bocal` : `after both bakes, ${starterLeft} g stays in the jar`)
-          : (isFr ? `gardez le reste dans le bocal (${starterLeft} g) pour la prochaine fois` : `keep the rest in the jar (${starterLeft} g) for next time`)}
+        {isFr ? `${jarAmount(sourdough.starterGramsMid, true)} de levain pour la pâte · ` : `${jarAmount(sourdough.starterGramsMid, true)} of starter for the dough · `}{/* With a shared feed, what stays after both bakes (round 23, item 3; the Levain row says it with jarRestLine). */}{sharedStarterFeed
+          ? (isFr ? `après les deux fournées, il reste ${jarAmount(starterLeft)} dans le bocal` : `after both bakes, ${jarAmount(starterLeft)} stays in the jar`)
+          : (isFr ? `gardez le reste dans le bocal (${jarAmount(starterLeft)}) pour la prochaine fois` : `keep the rest in the jar (${jarAmount(starterLeft)}) for next time`)}
       </div>
 
       {/* Scheduled timeline */}
@@ -434,7 +444,10 @@ function StarterPrepCard({
         borderTop: '1px solid var(--border)',
         lineHeight: 1.5,
       }}>
-        {isFr
+        {/* Round 32 (5): a counter starter stays on the counter; only a fridge-kept one goes back. */}
+        {starterLocation === 'rt'
+          ? (isFr ? 'Après avoir prélevé votre levain, rafraîchissez le reste.' : 'After taking your starter, feed what remains.')
+          : isFr
           ? 'Après avoir prélevé votre levain, rafraîchissez le reste et remettez-le au frigo.'
           : 'After taking your starter, feed what remains and return it to the fridge.'}
       </div>}
@@ -579,6 +592,7 @@ export default function RecipeOutput({
   const smallDoseShown = !!yeastInfo && !hasPref && !!(yeastInfo.hitMinFloor || needsPrecision || dilutionTip);
   // Fresh yeast is weighed on a kitchen scale: whole grams from 10 g.
   const freshEquivalent = (grams:number) => grams >= 10 ? `${Math.round(grams)} g` : formatYeastDose(grams,locale);
+  const yeastNoScale = mode === 'simple' && measure === 'noScale' && !!yeastSpoon && !hasPref;
   const yeastSub = yeastInfo
     ? (() => {
         const isInstant = yeastInfo.yeastType === 'instant';
@@ -587,7 +601,9 @@ export default function RecipeOutput({
         // One rule (round 23, item 10): the spoon, then the fresh-yeast equivalent, on the yeast's own line on every
         // bake ("≈ ⅓ tsp · or 3.1 g fresh yeast"); it was first, so the spoon read as the fresh yeast's, and it moved
         // into the small-dose help on some bakes.
-        return [smallDoseShown ? yeastSpoon : measureHint(yeastSpoon,needsPrecision), alternatives, idyPart].filter(Boolean).join(' · ') || undefined;
+        // Round 32 (8): without a scale the spoon is the amount (the row's headline) and the grams take its place here.
+        const first = yeastNoScale ? formatYeastDose(yeastInfo.convertedGrams, locale) : smallDoseShown ? yeastSpoon : measureHint(yeastSpoon,needsPrecision);
+        return [first, alternatives, idyPart].filter(Boolean).join(' · ') || undefined;
       })()
     : undefined;
 
@@ -713,7 +729,7 @@ export default function RecipeOutput({
       case 'flour': return <IngRow key={key} label={row.part !== undefined ? flourName(row.part) : singleFlourLabel} grams={wStr(row.grams)} advancedPct={stage.key === 'levain' ? undefined : pctOf(row.grams)} vol="flour" volG={row.grams} />;
       case 'water':
         if (stage.key === 'preferment') return <IngRow key={key} label={t('recipeOutput.ingredientWater')} grams={wStr(row.grams)} advancedPct={pctOf(row.grams)} sub={t('recipeOutput.atRoomTemp')} />;
-        if (stage.key === 'levain') return <IngRow key={key} label={t('recipeOutput.ingredientWater')} grams={wStr(row.grams)} />;
+        if (stage.key === 'levain') return <IngRow key={key} label={t('recipeOutput.ingredientWater')} grams={wStr(row.grams)} vol="water" volG={row.grams} />;
         return <IngRow key={key} label={t('recipeOutput.ingredientWater')} grams={wStr(row.grams)} advancedPct={pctOf(row.grams)} sub={!enrichment ? waterSub(row.grams, stagedPref ? finalDoughWaterSubNode : waterSubNode) : undefined} vol="water" volG={row.grams} />;
       case 'salt': return <IngRow key={key} label={t('recipeOutput.ingredientSalt')} grams={sStr(row.grams)} advancedPct={custom ? pctStr(saltPct) : undefined} vol="salt" volG={row.grams} />;
       case 'oil': return <IngRow key={key} label={t('recipeOutput.ingredientOil')} grams={wStr(row.grams)} advancedPct={custom ? pctStr(oilPct) : undefined} vol="oil" volG={row.grams} />;
@@ -743,7 +759,7 @@ export default function RecipeOutput({
           // follower read "feed 1:1:1" over 19 / 76 / 76 g, which is 1:4:4).
           const r = sharedStarterFeed?.ratio ?? feedRatio ?? 1;
           const withOther = sharedStarterFeed?.otherName ? (locale === 'fr' ? ` · en commun avec ${sharedStarterFeed.otherName}` : ` · shared with ${sharedStarterFeed.otherName}`) : '';
-          if (mode === 'simple') return <IngRow key={key} label={locale === 'fr' ? 'Levain de votre pot' : 'Starter from your jar'} grams={wStr(row.grams)} sub={(r === 1 ? (locale === 'fr' ? 'même poids de levain, farine et eau' : 'equal weights of starter, flour and water') : (locale === 'fr' ? `${r} fois plus de farine et d’eau que de levain` : `${r} times as much flour and water as starter`)) + withOther} />;
+          if (mode === 'simple') return <IngRow key={key} label={locale === 'fr' ? 'Levain de votre pot' : 'Starter from your jar'} grams={wStr(row.grams)} vol="starter" volG={row.grams} sub={(r === 1 ? (locale === 'fr' ? 'même poids de levain, farine et eau' : 'equal weights of starter, flour and water') : (locale === 'fr' ? `${r} fois plus de farine et d’eau que de levain` : `${r} times as much flour and water as starter`)) + withOther} />;
           return <IngRow key={key} label={locale === 'fr' ? 'Levain de votre pot' : 'Starter from your jar'} grams={wStr(row.grams)} sub={locale === 'fr' ? `Levain liquide · 100 % d’hydratation · rafraîchi 1:${r}:${r}${withOther}` : `Liquid starter · 100% hydration · feed 1:${r}:${r}${withOther}`} />;
         }
         // Simple sourdough (round 31, design D): the starter as the baker sees it, bubbly, with the feed it comes from.
@@ -887,7 +903,7 @@ export default function RecipeOutput({
               }
               sub={smallDoseShown ? <>{yeastSub && <span>{yeastSub} · </span>}<details data-yeast-help style={{display:'inline'}} onToggle={e=>setWeighOpen(e.currentTarget.open)}><summary style={{display:'inline',padding:'13px 0',margin:'-13px 0',cursor:'pointer',color:'var(--terra)',listStyle:'none'}}>{weighOpen?t('recipeOutput.weighOrDilute').replace('▾','▴'):t('recipeOutput.weighOrDilute')}</summary>{smallDoseBody}</details></> : yeastSub}
               wideSub={smallDoseShown}
-              grams={formatYeastDose(yeastInfo.convertedGrams, locale)}
+              grams={yeastNoScale ? yeastSpoon! : formatYeastDose(yeastInfo.convertedGrams, locale)}
               pct={pctStr(yeastInfo.convertedPct)}
               advancedPct={mode === 'custom' ? pctStr(yeastInfo.convertedPct) : undefined}
             />
