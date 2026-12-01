@@ -3094,9 +3094,11 @@ export default function Home() {
       if (!freeExit) return null;
       const outH = Math.round((+eatTime - +exit) / 900000) / 4, freeH = Math.round((+eatTime - +freeExit) / 900000) / 4;
       if (outH >= freeH - 0.25) return null;
-      const isFr = locale === 'fr', at = formatClock(exit, locale), lang = isFr ? 'fr' : 'en';
-      return isFr ? `Sortie du réfrigérateur à ${at}, après votre indisponibilité : ${formatDuration(outH, lang)} pour se réchauffer et lever (${formatDuration(freeH, lang)} sans elle).`
-        : `Out of the fridge at ${at}, after your busy time: ${formatDuration(outH, lang)} to warm up and rise (${formatDuration(freeH, lang)} without it).`;
+      // Round 31, item 3 (blind review: nobody could parse "… (4 h 45 sans elle)"): what to do, no comparison with a
+      // plan the baker never saw. Shown on the Recipe and on the take-out step.
+      const isFr = locale === 'fr', at = formatClock(exit, locale);
+      return isFr ? `Sortez la pâte à ${at}, quand vous êtes libre. Elle a ${bakerHours(outH)} pour se réchauffer avant la cuisson.`
+        : `Take the dough out at ${at}, when you're free. It has ${bakerHours(outH)} to warm up before baking.`;
     } catch { return null; }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [schedule, eatTime, blocks, yeastType, styleKey, mixerType, startTime, kitchenTemp, planPreheatMin, numItems, selectedMixingBatches, prefermentType, levainBulkFactor, exitLeadMin, planLadder, locale]);
@@ -6456,7 +6458,7 @@ export default function Home() {
               {!recipeGenerated ? null : schedule && recipe && mixerType && (<>
                 {destination==='protocol'&&eatTime&&prepOverview&&<PreparationTimingSummary calendarOutdated={calendarOutdated} clash={executionClash||preparationBusy} clashText={planClashText} nightLine={entryNightView('preparation')} fr={fr} locale={locale} startAt={firstRecipeAction} startLabel={firstRecipeActionLabel} bakeAt={eatTime} helperAt={coveredFridgeRemovalAt} onAdjustTiming={editRecipeTiming} onAddToCalendar={addPlanToCalendar} afterMix={recordedMixAt!==undefined?{mixAt:recordedMixAt,onApply:moveBakeAfterMix}:undefined}/>}
                 <BakeGuide
-                  pizzaDiameterCm={bakeType==='pizza'?pizzaDiameter:undefined}
+                  pizzaDiameterCm={bakeType==='pizza'?pizzaDiameter:undefined} takeOutNote={shortOutLine??undefined}
                   onStarterFed={event=>tickStarterFeed(event,true)} onStarterFedAt={(event,at)=>updateStarterAfterMissedFeed(at,event)} onMixDoneAt={recordMixAt} openMixRequest={openMixRequest} onStarterUnfed={event=>tickStarterFeed(event,false)} starterFedTimes={starterFedTimes}
                   preparationMade={!!execution} mixingMade={!!mixExecution||execution?.method==='none'} onMixComplete={!isUnleavened?recordGuideMix:undefined} onPreparationComplete={!isUnleavened&&yeastType!=='sourdough'&&prefermentType!=='none'?done=>{if(done)markPreparationMade(plannedPreparationAt,true);else if(!mixExecution){setExecution(undefined);saveSession(buildSessionPayload({execution:undefined}));}}:undefined}
                   onBackToRecipe={()=>openDestination('recipe')}
@@ -7290,7 +7292,7 @@ export default function Home() {
               {!recipeGenerated ? null : schedule && advancedRecipe && mixerType && (<>
                 {destination==='protocol'&&eatTime&&prepOverview&&<PreparationTimingSummary calendarOutdated={calendarOutdated} clash={executionClash||preparationBusy} clashText={planClashText} nightLine={entryNightView('preparation')} fr={fr} locale={locale} startAt={firstRecipeAction} startLabel={firstRecipeActionLabel} bakeAt={eatTime} helperAt={coveredFridgeRemovalAt} onAdjustTiming={editRecipeTiming} onAddToCalendar={addPlanToCalendar} afterMix={recordedMixAt!==undefined?{mixAt:recordedMixAt,onApply:moveBakeAfterMix}:undefined}/>}
                 <BakeGuide
-                  pizzaDiameterCm={bakeType==='pizza'?pizzaDiameter:undefined}
+                  pizzaDiameterCm={bakeType==='pizza'?pizzaDiameter:undefined} takeOutNote={shortOutLine??undefined}
                   onStarterFed={event=>tickStarterFeed(event,true)} onStarterFedAt={(event,at)=>updateStarterAfterMissedFeed(at,event)} onMixDoneAt={recordMixAt} openMixRequest={openMixRequest} onStarterUnfed={event=>tickStarterFeed(event,false)} starterFedTimes={starterFedTimes}
                   preparationMade={!!execution} mixingMade={!!mixExecution||execution?.method==='none'} onMixComplete={!isUnleavened?recordGuideMix:undefined} onPreparationComplete={!isUnleavened&&yeastType!=='sourdough'&&prefermentType!=='none'?done=>{if(done)markPreparationMade(plannedPreparationAt,true);else if(!mixExecution){setExecution(undefined);saveSession(buildSessionPayload({execution:undefined}));}}:undefined}
                   onBackToRecipe={()=>openDestination('recipe')}

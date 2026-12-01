@@ -45,6 +45,8 @@ import { ovenTopWord } from '../utils/ovenWords';
 
 interface BakeGuideProps extends WaterSettingsProps, CompletionActions {
   preparationMade?: boolean;
+  /** The take-out after a busy time (round 31, item 3): "Take the dough out at 6:00pm, when you're free. It has 1 h to warm up before baking." */
+  takeOutNote?: string;
   onStarterFed?:(event:StarterEvent)=>void;
   /** A feed done at a time the baker gives (a late tap's "Done just now", or "Different time?"). */
   onStarterFedAt?:(event:StarterEvent,at:number)=>void;
@@ -761,7 +763,7 @@ const TERM_TO_STEPID: Record<string, string> = {
   stretch_bake:      'open',
 };
 
-export default function BakeGuide({sharedOven,sharedStarterFeed,onStarterFed, onStarterFedAt, onMixDoneAt, openMixRequest, onStarterUnfed, starterFedTimes, mixingMade,onMixComplete,preparationMade, onPreparationComplete,
+export default function BakeGuide({takeOutNote,sharedOven,sharedStarterFeed,onStarterFed, onStarterFedAt, onMixDoneAt, openMixRequest, onStarterUnfed, starterFedTimes, mixingMade,onMixComplete,preparationMade, onPreparationComplete,
   onSave,onShare,onRepeat,resultNotes,onResultNotesChange,sessionSaved,onBakedChange,completionEnabled=true,
   schedule, mixerType, styleKey, kitchenTemp, fridgeTemp = 4, measuredWaterTemp, onMeasuredWaterTempChange, waterMethod, onWaterMethodChange, spiralIceConfirmed, onSpiralIceConfirmedChange, mixingBatches, mixerCapacityG, onMixingBatchesChange, waterSource = 'room', onWaterSourceChange, numItems,
   prefermentType, oil, hydration, ovenType, ovenConstruction, prefStartTime, feedTime, starterEvents,
@@ -2168,6 +2170,7 @@ export default function BakeGuide({sharedOven,sharedStarterFeed,onStarterFed, on
           duration={finalProofWindow(schedule, numItems).hours}
           accent="#7A8C6E">
 
+          {takeOutNote && hasCold && <p data-short-out style={{margin:'0 0 12px',fontSize:15,color:D.char}}>{takeOutNote}</p>}
           {schedule.fridgeRemovalArranged && schedule.coldRetard2End && <p style={{fontSize:14,color:D.smoke}}>{formatPlanTime(schedule.coldRetard2End, _fmtLocale)} · {l === 'fr' ? 'Sortie du réfrigérateur prévue' : 'Fridge removal arranged'}</p>}
 
           <Section icon="" title={t('sectionTitles.whatToDo')}>

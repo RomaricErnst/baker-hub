@@ -118,3 +118,16 @@ test('2: the toppings’ olive oil joins the dough’s olive oil row; tinned tom
   // No dough oil row: the toppings keep their own line.
   assert.equal(withOneOliveOil(sections, [], 'en').sections, sections);
 });
+
+// ── 3. The out-of-fridge line ──────────────────────────────────────────────────────────────────────────────────────
+test('3: the out-of-fridge line says what to do, on the Recipe and on the take-out step', () => {
+  const page = read('app/[locale]/page.tsx');
+  assert.match(page, /`Sortez la pâte à \$\{at\}, quand vous êtes libre\. Elle a \$\{bakerHours\(outH\)\} pour se réchauffer avant la cuisson\.`/);
+  assert.match(page, /`Take the dough out at \$\{at\}, when you're free\. It has \$\{bakerHours\(outH\)\} to warm up before baking\.`/);
+  assert.doesNotMatch(page, /sans elle|without it\)/);
+  assert.equal((page.match(/takeOutNote=\{shortOutLine\?\?undefined\}/g) || []).length, 2);
+  const guide = read('app/components/BakeGuide.tsx');
+  assert.match(guide, /\{takeOutNote && hasCold && <p data-short-out/);
+  const { bakerHours } = require('../app/utils/yeastEntry.ts');
+  assert.equal(bakerHours(1), '1 h');
+});
