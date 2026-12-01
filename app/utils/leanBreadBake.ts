@@ -6,7 +6,7 @@
  * schedule engines. Temperatures are written in °C here and converted for the
  * baker's unit system by ovenTempText.
  */
-import { gToOz, SALT_OZ_FROM_G, type UnitSystem } from './units';
+import { gToOz, displaySaltWeight, type UnitSystem } from './units';
 import { formatPlanDuration } from './duration';
 
 export type GuideStep = { bold: string; note: string };
@@ -59,11 +59,21 @@ export function guideWeightText(text: string, units: UnitSystem, locale = 'en'):
   const num = (value: string) => Number(value.replace(',', '.'));
   const oz = (grams: number) => gToOz(grams).toLocaleString(fr ? 'fr-FR' : 'en-US', { maximumFractionDigits: 1 });
   const grams = (value: string) => num(value) >= 1000 && Number.isInteger(num(value)) ? num(value).toLocaleString(fr ? 'fr-FR' : 'en-US') : value;
+  // "19 g salt" / « 19 g de sel » in imperial: the whole phrase becomes the salt line ("3 ⅛ tsp table salt · 19 g").
+  if (units === 'imperial') text = text.replace(/(^|[^\w.,])(\d+(?:[.,]\d+)?)[\s\u00a0\u202f]?g\s+(?:of\s+(?:fine\s+)?salt|(?:fine\s+)?salt|de\s+sel(?:\s+fin)?)\b/gi,
+    (_whole: string, pre: string, a: string) => `${pre}${displaySaltWeight(num(a), 'imperial', locale)}`);
   return text.replace(/(^|[^\w.,])(±\s?)?(\d+(?:[.,]\d+)?)(?:–(\d+(?:[.,]\d+)?))?([   ]?)g\b/g,
     (whole, pre: string, plusMinus: string | undefined, a: string, b: string | undefined, gap: string, offset: number) => {
       const pm = plusMinus ? '±' : '';
+      // The grams of a salt line already written ("3 ⅛ tsp table salt · 19 g") stay as they are.
+      if (/(?:table salt|sel fin) ·[\s\u00a0]?$/.test(text.slice(Math.max(0, offset - 20), offset + pre.length))) return whole;
       // Salt under an ounce stays in grams, as on the recipe (round 27, H5): "Add salt (17 g)".
-      const salt = /\b(?:salt|sel)\b[^\d]{0,4}$/i.test(text.slice(Math.max(0, offset - 14), offset + pre.length)) && num(b ?? a) < SALT_OZ_FROM_G;
+      // Either order: "Add salt (17 g)" or "17 g salt" / « 17 g de sel » (round 29 H1: every place, one rule).
+      const after = text.slice(offset + whole.length, offset + whole.length + 12);
+      const salt = (/\b(?:salt|sel)\b[^\d]{0,4}$/i.test(text.slice(Math.max(0, offset - 14), offset + pre.length))
+        || /^\s*(?:of\s+|de\s+|d’|d')?(?:fine\s+)?(?:salt|sel)\b/i.test(after));
+      // Salt in imperial: table-salt teaspoons with the grams beside them, as on the recipe (round 29 H1).
+      if (units === 'imperial' && salt && !b && !plusMinus) return `${pre}${displaySaltWeight(num(a), 'imperial', locale)}`;
       if (units !== 'imperial' || salt || (!plusMinus && num(b ?? a) < 6)) return `${pre}${pm}${b ? `${grams(a)}–${grams(b)}` : grams(a)}${gap || unitGap}g`;
       return `${pre}${pm}${b ? `${oz(num(a))}–${oz(num(b))}` : oz(num(a))}${unitGap}oz`;
     });

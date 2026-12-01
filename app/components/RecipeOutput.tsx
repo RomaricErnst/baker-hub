@@ -5,6 +5,7 @@ import { peakAround } from '../utils/peakTime';
 import { starterStepShownTime, inventedStarterHistory } from '../utils/sharedStarter';
 import type { StarterEvent } from './SchedulePicker';
 import { recommendedFlourName, flourProductName } from '../lib/flourGuidance';
+import { prefersBroiler } from '../utils/ovenWords';
 import { mixingBatchPlan } from '../utils/mixingBatches';
 import { createContext, useContext, useState, type ReactNode } from 'react';
 import { useTranslations, useLocale } from 'next-intl';
@@ -415,6 +416,8 @@ export default function RecipeOutput({
   const wStr = (g: number) => displayWeight(g, u, locale);
   // Salt under an ounce stays in grams (round 27, H5).
   const sStr = (g: number) => displaySaltWeight(g, u, locale);
+  // Imperial salt is measured in table-salt spoons (round 29 H1): one note for kosher salt, where the salt line is.
+  const saltNote = u === 'imperial' ? <span data-salt-note>{t('recipeOutput.kosherSaltNote')}</span> : undefined;
   const formatTimeLabel = (date: Date) => formatBakeDateTime(date,locale);
   const pctStr = (n:number) => n>0&&n<1
     ? n.toLocaleString(locale,{maximumSignificantDigits:2})+(locale==='fr'?' %':'%')
@@ -458,7 +461,7 @@ export default function RecipeOutput({
   // retain their existing accounting and custom blends keep their own names.
   const showSelectedFlour = mode === 'custom' || explicitFlour;
   const guidedFlourGuidance = !showSelectedFlour && styleKey
-    ? <span>{recommendedFlourName(styleKey, locale)}</span> : undefined;
+    ? <span>{recommendedFlourName(styleKey, locale, prefersBroiler())}</span> : undefined;
 
   // Per-batch: final dough ingredients only.
   // When preferment active: poolish/biga added whole, yeast excluded (already in preferment).
@@ -653,7 +656,7 @@ export default function RecipeOutput({
           sub={<span data-flour-parts style={{display:'flex',flexDirection:'column'}}>{parts.map((part, index) => <span key={`${part.key}-${index}`}>{flourName(index)} · {wStr(part.grams)}</span>)}</span>} />
       : <IngRow label={singleFlourLabel} grams={wStr(flour)} advancedPct={custom ? formatPercent(100, locale) : undefined} sub={guidedFlourGuidance} />}
     <IngRow label={t('recipeOutput.ingredientWater')} grams={wStr(water)} advancedPct={custom ? pctStr(waterPct) : undefined} />
-    <IngRow label={t('recipeOutput.ingredientSalt')} grams={sStr(salt)} advancedPct={custom ? pctStr(saltPct) : undefined} />
+    <IngRow label={t('recipeOutput.ingredientSalt')} grams={sStr(salt)} advancedPct={custom ? pctStr(saltPct) : undefined} sub={saltNote} />
     {pf && yeastDoses && yeastDoses.shownTotal > 0 && <IngRow label={prefYeastLabel} grams={yeastDoses.total} advancedPct={pctOfExact(pf.prefYeastGrams + (pf.finalYeastGrams ?? 0))} />}
     {oil > 0 && <IngRow label={t('recipeOutput.ingredientOil')} grams={wStr(oil)} advancedPct={custom ? pctStr(oilPct) : undefined} />}
     {sugar > 0 && <IngRow label={t('recipeOutput.ingredientSugar')} grams={wStr(sugar)} advancedPct={custom ? pctStr(sugarPct) : undefined} />}
@@ -809,7 +812,7 @@ export default function RecipeOutput({
           }).filter(Boolean).join(' · ')} ({locale==='fr'?'farine ajoutée au pétrissage':'flour added at mixing'})</p>}
           {enrichmentRows}
           {enrichment && (styleKey === 'brioche' || styleKey === 'pain_viennois') && <p data-egg-wash style={{margin:'8px 0 0',fontSize:14,color:'var(--smoke)'}}>{locale === 'fr' ? 'Pour la dorure (facultatif) : 1 œuf battu' : 'For the egg wash (optional): 1 beaten egg'}</p>}
-          <IngRow label={t('recipeOutput.ingredientSalt')}  grams={sStr(salt)}  pct={pctStr(saltPct)} noPct={sdActive} advancedPct={mode === 'custom' ? pctStr(saltPct) : undefined} />
+          <IngRow label={t('recipeOutput.ingredientSalt')}  grams={sStr(salt)}  pct={pctStr(saltPct)} noPct={sdActive} advancedPct={mode === 'custom' ? pctStr(saltPct) : undefined} sub={saltNote} />
 
           {yeastInfo && (
             <IngRow

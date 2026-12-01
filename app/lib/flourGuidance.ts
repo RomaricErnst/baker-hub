@@ -18,19 +18,36 @@ const recommendations: Record<string, {fr:string;en:string}> = {
   piadina: {fr:'Farine de blé T55, sans levure incorporée',en:'Plain white wheat flour (French T55), not self-raising'},
 };
 
+// US names (round 29, H1: en-US read "Strong bread flour", a UK term; US mills sell "bread flour", 12.5–13 % protein:
+// King Arthur 12.7 %, Gold Medal Better for Bread 12–13 %), whole wheat, all-purpose, not self-rising.
+const usRecommendations: Record<string, string> = {
+  newyork: 'Bread flour (12.5%+ protein)',
+  sourdough: 'Bread flour (12.5%+ protein) or strong 00 flour',
+  pain_campagne: 'Bread flour, French T65 (85%), and rye flour, French T130 (15%)',
+  pain_levain: 'Bread flour (12.5%+ protein, French T65 or equivalent)',
+  pain_complet: 'Whole wheat flour (French T110 or T150)',
+  pain_seigle: 'Rye flour, French T130/T170 (70%), and bread flour, French T65 (30%)',
+  pain_au_seigle: 'Bread flour, French T65 (70%), and rye flour, French T130 (30%)',
+  brioche: 'Bread flour (12.5%+ protein), for brioche',
+  pain_viennois: 'All-purpose flour (French T45 or T55), not self-rising',
+  pain_mie: 'All-purpose flour (French T55), not self-rising',
+  piadina: 'All-purpose flour (French T55), not self-rising',
+};
+
 export function flourProductName(name:string, locale:string):string {
   return locale==='fr' ? name.replace(/^King Arthur Bread Flour$/i, 'Farine à pain King Arthur') : name;
 }
 
-export function recommendedFlourName(styleKey: string, locale: string): string {
+export function recommendedFlourName(styleKey: string, locale: string, us = false): string {
+  if (us && locale !== 'fr') return usRecommendations[styleKey] ?? recommendations[styleKey]?.en ?? 'Bread flour (French T65 or equivalent)';
   return (recommendations[styleKey] ?? {
     fr:'Farine de blé panifiable (T65 ou équivalent)',
     en:'White bread flour (French T65 or equivalent)',
   })[locale === 'fr' ? 'fr' : 'en'];
 }
 
-export function flourShoppingName(styleKey: string, locale: string, mode: 'simple'|'custom', blend?: FlourBlend, includeBlendPercentages = true): string {
-  if (mode !== 'custom' || !blend) return recommendedFlourName(styleKey, locale);
+export function flourShoppingName(styleKey: string, locale: string, mode: 'simple'|'custom', blend?: FlourBlend, includeBlendPercentages = true, us = false): string {
+  if (mode !== 'custom' || !blend) return recommendedFlourName(styleKey, locale, us);
   const name = (key: keyof typeof FLOUR_DATA, custom?: string) => (custom ? flourProductName(custom,locale) : undefined) || (locale === 'fr' ? FLOUR_DATA[key]?.nameFr : FLOUR_DATA[key]?.name) || key;
   const primary = name(blend.flour1, blend.brandProduct);
   if (!blend.flour2 || blend.ratio1 >= 100) return primary;
