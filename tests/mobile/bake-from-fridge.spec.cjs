@@ -24,7 +24,7 @@ for(const locale of ['en','fr'])test(`${locale} simple: breakfast baguettes can 
  await seed(page,locale);
  const decision=page.locator('[data-simple-decision]');
  await expect(decision).toBeVisible({timeout:30000});
- await expect(decision).toContainText(fr?/ce plan sort la pâte du réfrigérateur à .* avant\), pendant la nuit/:/this plan takes your dough out of the fridge at .* before\), during the night/);
+ await expect(decision).toContainText(fr?/ce plan sort la pâte du réfrigérateur à .* avant\), pendant votre sommeil/:/this plan takes your dough out of the fridge at .* before\), while you’re asleep/ /* round 31, A2 */);
  await expect(decision.locator('[data-simple-keep]')).toContainText(fr?/^Garder .* Vous, ou quelqu’un d’autre, sortez la pâte à /:/^Keep .* You or someone else takes the dough out at /);
  const straight=decision.locator('[data-simple-from-fridge]');
  await expect(straight).toHaveText(fr?/^Cuire à la sortie du frigo Sortez les pâtons à \d+h\d\d, pendant que le four chauffe$/:/^Bake straight from the fridge Take the loaves out at \d+:\d\d(am|pm) while the oven heats$/);

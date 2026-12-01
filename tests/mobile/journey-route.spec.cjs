@@ -24,8 +24,8 @@ for(const fr of [false,true])test(`${fr?'fr':'en'}: the whole route, without det
  const target=await page.evaluate(()=>{const d=new Date();d.setDate(d.getDate()+2);d.setHours(19,30,0,0);return new Date(+d-d.getTimezoneOffset()*60000).toISOString().slice(0,16);});
  const time=page.getByLabel(L('Bake date and time','Date et heure de cuisson'),{exact:true});
  await time.fill(target);await time.blur();
- await expect(page.locator('[data-busy-question]')).toContainText(L('When are you busy? (optional)','Quand êtes-vous occupé ? (facultatif)'));
- await expect(page.locator('[data-busy-question]')).toContainText(L('We won’t plan any hands-on step at these times.','Nous ne prévoirons aucune étape manuelle à ces heures.'));
+ await expect(page.locator('[data-busy-question]')).toContainText(L('When can’t you touch the dough?','Quand ne pouvez-vous pas vous occuper de la pâte ?'));
+ await expect(page.locator('[data-busy-question]')).toContainText(L('We keep every hands-on step out of these times.','Aucune étape à faire pendant ces moments.'));
 
  // Generate: the ingredients show first; the plan never shows above them.
  await page.evaluate(()=>{window.__planFirst=false;const f=()=>{const p=document.querySelector('[data-recipe-plan]');if(p&&p.offsetParent&&p.getBoundingClientRect().top<innerHeight*0.6)window.__planFirst=true;if(!document.querySelector('[data-recipe-plan-steps]')||performance.now()<window.__until)requestAnimationFrame(f);};window.__until=performance.now()+3000;requestAnimationFrame(f);});

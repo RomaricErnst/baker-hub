@@ -1,5 +1,7 @@
 'use client';
 import {starterFeedLabelFor} from '../utils/starterBuild';
+import { ASLEEP, WEEKDAY_DAYTIMES, busyShadeLabel, busySummary, busyWhen, hoursRange } from '../utils/busyWords';
+import { SECONDARY_CTA } from '../lib/navButtons';
 import { BREAD_FERMENTATION_DEFAULTS, getBreadProtocol, breadActiveCookMinutes } from '../utils/breadProfiles';
 import { breadOvenQuestion, trayShapeTitle } from '../utils/breadNames';
 import { ovenClash, ovenBusyClause, ovenUseEnd, type OvenUse } from '../utils/ovenWindow';
@@ -2391,6 +2393,9 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
   const [startComputed, setStartComputed] = useState(alreadySet);
 
   const [showCustom, setShowCustom] = useState(false);
+  const [sleepHoursOpen, setSleepHoursOpen] = useState(false);
+  const [presetTick, setPresetTick] = useState(0);
+  const [weekdayAnswered, setWeekdayAnswered] = useState(false);
   // The work hours are edited right after turning the chip on; a chip already on shows its hours once, on the chip
   // (18 Nov 2026 retention round 3: chip and editable row said the same fact twice).
   const [workHoursOpen, setWorkHoursOpen] = useState(false);
@@ -2483,7 +2488,8 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
   const [simpleStarterUncertain, setSimpleStarterUncertain] = useState(!starterTimingValidProp);
   useEffect(() => { if (!starterTimingValidProp) setSimpleStarterUncertain(true); }, [starterTimingValidProp]);
   // Planning around the baker's day is the point of the app: the busy-times question starts open.
-  const [availabilityOpen,setAvailabilityOpen] = useState(true);
+  // Later bakes (the weekday question answered once) open on the folded one-line summary (round 31, A2).
+  const [availabilityOpen,setAvailabilityOpen] = useState(()=>!loadProfile()?.weekdayAsked);
   // "Yes, ready now" with a far-off bake: the plan refreshes the starter once more.
   const [simpleReadyRefresh,setSimpleReadyRefresh] = useState(false);
   // Simple asks one question ("Where is your starter now?"); the last feed behind
@@ -3341,10 +3347,15 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
   // return when navigating or toggling, and currently active nights survive.
   const blockerWindowStart = useMemo(() => new Date(), [pendingEatTime]);
 
-  const nights   = useMemo(() => getNightsInWindow(blockerWindowStart, pendingEatTime), [blockerWindowStart, pendingEatTime]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const nights   = useMemo(() => getNightsInWindow(blockerWindowStart, pendingEatTime), [blockerWindowStart, pendingEatTime, presetTick]);
   const workdays = useMemo(() => getWorkdaysInWindow(blockerWindowStart, pendingEatTime), [blockerWindowStart, pendingEatTime]);
   const _effectiveBlocks = localBlocks;
   const isWorkActive = _effectiveBlocks.some(b => b.label.startsWith('Work · '));
+  // Asked once, the first time a bake's window holds a weekday daytime from tomorrow on, never for a bake within 12 h.
+  const tomorrowMs = new Date(new Date(blockerWindowStart).setHours(24, 0, 0, 0)).getTime();
+  const askWeekday = !weekdayAnswered && !isWorkActive && !loadProfile()?.weekdayAsked
+    && +pendingEatTime - Date.now() >= 12 * 3600000 && workdays.some(d => +d.blockStart >= tomorrowMs && +d.blockStart < +pendingEatTime);
 
   // The picker can also mount with a suggested date already selected. Apply
   // both profile rules together before solving so a weekday block is never
@@ -7059,6 +7070,23 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
     const days=recurringBlockEntries('work',{enabled:true,from,to},blockerWindowStart,pendingEatTime);
     applyAndUpdate([..._effectiveBlocks.filter(b=>!b.label.startsWith('Work · ')),...days.map(d=>({from:d.blockStart,to:d.blockEnd,label:d.label}))]);
   }
+  // Sleep hours are the baker's too (round 31, A2), edited like the weekday hours.
+  function setSleepHours(from:string,to:string) {
+    if(!/^\d\d:\d\d$/.test(from)||!/^\d\d:\d\d$/.test(to)||from===to)return;
+    const previous=loadProfile()?.blockers ?? DEFAULT_BLOCKERS;
+    updateProfile({blockers:{...previous,sleep:{...previous.sleep,enabled:true,from,to}}});
+    setPresetTick(n=>n+1);
+    const days=recurringBlockEntries('sleep',{enabled:true,from,to},blockerWindowStart,pendingEatTime);
+    applyAndUpdate([..._effectiveBlocks.filter(b=>!b.label.endsWith(' night')),...days.map(d=>({from:d.blockStart,to:d.blockEnd,label:d.label}))]);
+  }
+  // The weekday question, asked once (round 31, A2): Yes applies the weekday daytimes and keeps them for later bakes;
+  // either answer is remembered and never asked again.
+  function answerWeekday(yes:boolean) {
+    const previous=loadProfile()?.blockers ?? DEFAULT_BLOCKERS;
+    updateProfile({weekdayAsked:true,blockers:{...previous,work:{...previous.work,enabled:yes}}});
+    setWeekdayAnswered(true);
+    if(yes&&!isWorkActive)applyAndUpdate([..._effectiveBlocks,...workdays.map(d=>({from:d.blockStart,to:d.blockEnd,label:d.label}))]);
+  }
   function toggleWork() {
     setWorkHoursOpen(!isWorkActive);
     rememberPreset('work',!isWorkActive);
@@ -7103,8 +7131,9 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
   }
 
   function addCustomBlock() {
-    const label = customLabel.trim();
-    if (!label) return;
+    // The name is optional (round 31, A2): an unnamed one-off is "the time you set aside"; an unnamed repeating time
+    // is named by its days and hours, which keeps it one entry.
+    const label = customLabel.trim() || (customRepeat === 'once' ? '' : `${customRepeat === 'daily' ? (isFr ? 'Tous les jours' : 'Every day') : (isFr ? 'En semaine' : 'Weekdays')} ${customFrom}–${customTo}`);
     const id = `busy_${Date.now().toString(36)}`;
     if (customRepeat === 'once') {
       const from = new Date(customFrom);
@@ -7123,7 +7152,7 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
     setShowCustom(false);
   }
 
-  const customReady = !!customLabel.trim() && !!customFrom && !!customTo
+  const customReady = !!customFrom && !!customTo
     && (customRepeat === 'once' ? new Date(customTo) > new Date(customFrom) : customFrom !== customTo);
   const repeatingCustom = loadCustomBusy().filter(c => c.repeat !== 'once');
 
@@ -7662,9 +7691,8 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
   };
   const firstReadinessConflict = readinessConflicts[0];
   const conflictBlockLabel = firstReadinessConflict?.block.label;
-  const localizedConflictBlock = conflictBlockLabel?.startsWith('Work · ') ? (isFr ? 'Travail' : 'Work')
-    : conflictBlockLabel?.endsWith(' night') ? (isFr ? 'Nuit' : 'Night')
-    : conflictBlockLabel ?? (isFr ? 'Indisponible' : 'Unavailable');
+  const localizedConflictBlock = conflictBlockLabel !== undefined ? (() => { const shade = busyShadeLabel(conflictBlockLabel, isFr); return shade.charAt(0).toUpperCase() + shade.slice(1); })()
+    : (isFr ? 'Pas là' : 'Away');
   const conflictDescription = firstReadinessConflict
     ? `${(foldActionLabel(firstReadinessConflict.action.id,locale,mixingBatches) ?? (conflictNames[firstReadinessConflict.action.id] ?? ['Étape', 'Step'])[isFr ? 0 : 1])} · ${fmtCardDT(firstReadinessConflict.action.at, isFr)}${firstReadinessConflict.action.end ? `–${fmtCardHM(firstReadinessConflict.action.end, isFr)}` : ''} · ${localizedConflictBlock}`
     : undefined;
@@ -7853,7 +7881,7 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
       const id=busy?.action.id??conflictId!;
       const name=foldActionLabel(id,locale,mixingBatches)??(conflictNames[id]??['Une étape','A step'])[isFr?0:1];
       const label=busy?.block.label;
-      const when=label?.startsWith('Work · ')?(isFr?'pendant vos heures de travail':'during your work hours'):label?.endsWith(' night')?(isFr?'pendant la nuit':'during the night'):label?namedBusy(label,isFr):(isFr?'pendant une indisponibilité':'during your unavailable time');
+      const when=busyWhen({labels:[label??''],fr:isFr,workHours:presetHours('work'),spanText:busy&&!(label??'').trim()?otherBakeSpansText([{from:busy.block.from,to:busy.block.to}],isFr):undefined});
       return `${name}${busy?` ${isFr?'à':'at'} ${fmtCardDT(busy.action.at,isFr)}`:''} ${isFr?'tombe':'falls'} ${when}.`;
     }
     if(issue==='range')return isFr?'À cette heure, la pâte ne serait pas prête au bon moment.':'At this time, the dough would not be ready when you bake.';
@@ -8490,14 +8518,12 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
   const firstSuggestedTarget=suggestedTargets[0];
   const isFridgeExit=(id:string)=>id===finalFridgeRemoval?.id;
   // Name the busy time the baker chose, never a generic "unavailable".
-  const blockKind=(label:string)=>/^Work\b/.test(label)?'work':label.endsWith(' night')?'night':'other';
-  const clashKinds=new Set(simpleConflicts.map(conflict=>blockKind(conflict.block.label??'')));
   // Round 27 (H7): a busy time of the baker's own is said by its name ("during “Sleep”"), never "work hours".
   const clashLabels=new Set(simpleConflicts.map(conflict=>conflict.block.label??''));
-  const during=clashKinds.size===1&&clashKinds.has('work')?(isFr?'pendant vos heures de travail':'during work hours')
-    :clashKinds.size===1&&clashKinds.has('night')?(isFr?'pendant la nuit':'during the night')
-    :clashLabels.size===1&&clashKinds.has('other')&&[...clashLabels][0]?namedBusy([...clashLabels][0],isFr)
-    :(isFr?'pendant vos indisponibilités':'during your busy times');
+  // Round 31 (design A2): busy times in the baker's words, never "work" ("…falls while you're asleep", "…in your
+  // weekday daytime (9am–6pm)", "…during “School run”", "…when you can't get to the dough").
+  const firstClashBlock=simpleConflicts[0]?.block;
+  const during=busyWhen({labels:[...clashLabels],fr:isFr,workHours:presetHours('work'),spanText:firstClashBlock&&!(firstClashBlock.label??'').trim()?otherBakeSpansText([{from:firstClashBlock.from,to:firstClashBlock.to}],isFr):undefined});
   // Two live bakes in one oven: the same sheet says it in the same statement, so the baker
   // makes one decision for both (18 Nov 2026 retention round 4: a night-exit sheet, then an oven sheet).
   const ovenOther=eatTimeSet&&!currentCandidateValid?ovenClashAt(+pendingEatTime):null;
@@ -8677,7 +8703,7 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
         </button>}
         {/* "Change my busy times" only when the card has no other way out: one action (18 Nov 2026 retention). */}
         {!(simpleSuggestion||simpleOnlyFridgeClash&&finalFridgeRemoval||fromFridgeOption||!simpleOnlyFridgeClash&&simpleConflicts.length>0||mode==='custom'&&yeastPctOverride!==undefined&&!isSourdough&&onUseCalculatedYeast)&&<button type="button" className="bh-back-action" data-decision-availability style={{minHeight:44,marginTop:8,whiteSpace:'normal',textAlign:'left'}} onClick={openAvailability}>
-          {isFr?'Modifier mes moments occupés':'Change my busy times'}
+          {isFr?'Modifier ces moments':'Change these times'}
         </button>}
       </div>
     : null;
@@ -9291,7 +9317,7 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
         {/* Custom's single list of alternatives; Simple uses its decision card. */}
         {(!eatTimeSet||(!currentCandidateValid&&mode!=='simple'&&!inputsOnly))&&shownTargets.length>0&&<div className="bh-target-presets"><p>{eatTimeSet?(shownTargets[0]?.assistance?(isFr?'Ce créneau laisse le temps au levain. Certaines interventions nécessitent de l’aide.':'This bake gives the starter time to mature. Some steps need someone available.'):(isFr?'Ces enfournements conviennent à votre planning :':'These baking times fit your plan:')):(isFr?'Enfournements proposés':'Suggested baking times')}</p>{targetChoices}</div>}
         {eatTimeSet&&!currentCandidateValid&&!recipeGenerated&&suggestedTargets.length===0&&!searchingTargets&&!readinessUnsupported&&(!isSourdough||lastFedAge||knownPeakTime)&&<p role="status">{repairBlocks.length
-          ?<>{isFr?'Les durées de préparation et vos indisponibilités ne laissent aucun créneau vérifié.':'Preparation and your unavailable hours leave no verified baking time.'}{' '}<button type="button" className="bh-back-action" data-decision-availability style={{minHeight:44}} onClick={openAvailability}>{isFr?'Modifier mes moments occupés':'Change my busy times'}</button></>
+          ?<>{isFr?'Les durées de préparation et vos indisponibilités ne laissent aucun créneau vérifié.':'Preparation and your unavailable hours leave no verified baking time.'}{' '}<button type="button" className="bh-back-action" data-decision-availability style={{minHeight:44}} onClick={openAvailability}>{isFr?'Modifier ces moments':'Change these times'}</button></>
           :(isFr?'La préparation nécessite plus de temps. Choisissez un autre jour de cuisson.':'Preparation needs more time. Choose a later baking day.')}</p>}
         {isSourdough&&!inputsOnly&&!eatTimeSet&&<p style={{fontSize:14,color:'var(--smoke)'}}>{isFr?'Choisissez votre horaire : sa faisabilité dépendra de votre levain.':'Choose your time: feasibility depends on your starter.'}</p>}
       </div>
@@ -9326,83 +9352,52 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
       {eatTimeSet && (<div>
 
       {/* Blocker section — always visible */}
-      <details ref={availabilityControlsRef} open={availabilityOpen} onToggle={e=>setAvailabilityOpen((e.currentTarget as HTMLDetailsElement).open)} tabIndex={-1} aria-label={isFr?'Mes indisponibilités':'My unavailable times'} style={{marginBottom:16}}><summary data-busy-question className="bh-chevron-inline" style={{minHeight:44,cursor:'pointer',fontWeight:600,fontSize:16,listStyle:'none'}}>{isFr?'Quand êtes-vous occupé ? (facultatif)':'When are you busy? (optional)'}<span aria-hidden="true" style={{color:'var(--terra)',fontWeight:400}}>{availabilityOpen?' ▴':' ▾'}</span><span style={{display:'block',fontSize:13,fontWeight:400,color:'var(--smoke)'}}>{isFr?'Nous ne prévoirons aucune étape manuelle à ces heures.':'We won\u2019t plan any hands-on step at these times.'}</span></summary>
+      {/* Round 31 (design A2): busy times for everyone. One question in words, real checkboxes, the sleep hours
+          ticked and editable, weekday daytimes never pre-applied (asked once, from tomorrow on, never for a bake in the
+          next 12 h), and on later bakes the section folds to one line. The stored labels (' night', 'Work · ') are
+          what the engine reads; only the words change. */}
+      <details ref={availabilityControlsRef} data-busy-section open={availabilityOpen} onToggle={e=>setAvailabilityOpen((e.currentTarget as HTMLDetailsElement).open)} tabIndex={-1} aria-label={isFr?'Quand ne pouvez-vous pas vous occuper de la pâte ?':'When can\u2019t you touch the dough?'} style={{marginBottom:16}}><summary data-busy-question className="bh-chevron-inline" style={{minHeight:44,cursor:'pointer',fontWeight:600,fontSize:16,listStyle:'none'}}>{isFr?'Quand ne pouvez-vous pas vous occuper de la pâte ?':'When can\u2019t you touch the dough?'}<span aria-hidden="true" style={{color:'var(--terra)',fontWeight:400}}>{availabilityOpen?' ▴':' ▾'}</span>{availabilityOpen
+          ? <span style={{display:'block',fontSize:13,fontWeight:400,color:'var(--smoke)'}}>{isFr?'Aucune étape à faire pendant ces moments.':'We keep every hands-on step out of these times.'}</span>
+          : <span data-busy-summary style={{display:'block',fontSize:14,fontWeight:400,color:'var(--ash)'}}>{busySummary({sleep:isAnyNightActive()?presetHours('sleep'):null,work:isWorkActive?presetHours('work'):null,own:[...new Set(localBlocks.filter(b=>!b.label.endsWith(' night')&&!b.label.startsWith('Work · ')&&!isOtherBakeBlock(b)).map(b=>b.label))],fr:isFr})} · <span style={{color:'var(--terra)',textDecoration:'underline',textUnderlineOffset:3}}>{isFr?'Modifier':'Change'}</span></span>}</summary>
         <div>
 
-
-      {/* Quick presets — all toggles on one row */}
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', marginBottom: '12px', width: '100%', overflow: 'visible', paddingLeft: 0 }}>
-        {/* No weekday in the plan (a weekend bake): the chip would do nothing. */}
-        {(isWorkActive||workdays.length>0)&&(
-          <button
-            aria-pressed={isWorkActive}
-            onClick={toggleWork}
-            style={{
-              padding: '8px 12px', minHeight: '44px', borderRadius: '20px',
-              border: `1.5px solid ${isWorkActive ? 'var(--terra)' : 'var(--border)'}`,
-              background: isWorkActive ? 'var(--cream)' : 'var(--warm)',
-              color: isWorkActive ? 'var(--terra)' : 'var(--char)',
-              fontSize: '14px', fontWeight: isWorkActive ? 500 : 400,
-              cursor: 'pointer', fontFamily: 'var(--font-ui)',
-              transition: 'all .15s',
-              display: 'inline-flex', alignItems: 'center', gap: '4px',
-              whiteSpace: 'nowrap', flexShrink: 0,
-            }}
-          >
-            {t('blockers.weekdays')}
-            {/* The hours once: in the editor below while it is open (18 Nov 2026 retention round 4). */}
-            {!(isWorkActive && workHoursOpen) && <span style={{ fontFamily: 'var(--font-ui)', fontSize: '14px', color: 'var(--smoke)' }}>
-              {fmtCardHM(blockClock(pendingEatTime,presetHours('work').from),isFr)} – {fmtCardHM(blockClock(pendingEatTime,presetHours('work').to),isFr)}
-            </span>}
-            {isWorkActive && <span style={{ opacity: .7 }}>✓</span>}
-          </button>
-        )}
-        {nights.length > 0 && (() => {
-          const active = isAnyNightActive();
-          return (
-            <button
-              aria-pressed={active}
-              onClick={toggleAllNights}
-              style={{
-                padding: '8px 12px', minHeight: '44px', borderRadius: '20px',
-                border: `1.5px solid ${active ? 'var(--terra)' : 'var(--border)'}`,
-                background: active ? 'var(--cream)' : 'var(--warm)',
-                color: active ? 'var(--terra)' : 'var(--char)',
-                fontSize: '14px', fontWeight: active ? 500 : 400,
-                cursor: 'pointer', fontFamily: 'var(--font-ui)',
-                transition: 'all .15s',
-                display: 'inline-flex', alignItems: 'center', gap: '4px',
-                whiteSpace: 'nowrap', flexShrink: 0,
-              }}
-            >
-              {t('blockers.nights')}
-              <span style={{ fontFamily: 'var(--font-ui)', fontSize: '14px', color: 'var(--smoke)' }}>
-                {fmtCardHM(blockClock(pendingEatTime,presetHours('sleep').from),isFr)} – {fmtCardHM(blockClock(pendingEatTime,presetHours('sleep').to),isFr)}
-              </span>
-              {active && <span style={{ opacity: .7 }}>✓</span>}
-            </button>
-          );
-        })()}
-
-        <button
-          aria-expanded={showCustom}
-          onClick={() => setShowCustom(v => !v)}
-          style={{
-            minHeight:44, minWidth:44, padding: '8px 12px', borderRadius: '20px',
-            border: `1.5px solid ${showCustom ? 'var(--terra)' : 'var(--border)'}`,
-            background: showCustom ? 'var(--cream)' : 'var(--warm)',
-            color: showCustom ? 'var(--terra)' : 'var(--char)',
-            fontSize: '14px', cursor: 'pointer',
-            fontFamily: 'var(--font-ui)', transition: 'all .15s',
-          }}
-        >
-          {showCustom ? t('blockers.cancel') : t('blockers.addCustom')}
-        </button>
-        {isWorkActive && workHoursOpen && <div data-work-hours style={{display:'flex',alignItems:'center',gap:8,width:'100%',fontSize:14,color:'var(--ash)'}}>
-          <input type="time" aria-label={isFr?'Début du travail':'Work starts'} value={presetHours('work').from} onChange={e=>setWorkHours(e.target.value,presetHours('work').to)} style={{minHeight:44,padding:'0 8px',border:'1px solid var(--border)',borderRadius:8,background:'#fff',font:'inherit'}}/>
-          <span aria-hidden="true">–</span>
-          <input type="time" aria-label={isFr?'Fin du travail':'Work ends'} value={presetHours('work').to} onChange={e=>setWorkHours(presetHours('work').from,e.target.value)} style={{minHeight:44,padding:'0 8px',border:'1px solid var(--border)',borderRadius:8,background:'#fff',font:'inherit'}}/>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 4, marginBottom: 12 }}>
+        {nights.length > 0 && <div data-busy-row="sleep" style={{display:'flex',alignItems:'center',gap:8,flexWrap:'wrap'}}>
+          <label style={{display:'inline-flex',alignItems:'center',gap:10,minHeight:44,fontSize:15,color:'var(--char)',cursor:'pointer'}}>
+            <input type="checkbox" checked={isAnyNightActive()} onChange={toggleAllNights} style={{width:22,height:22,margin:0,accentColor:'var(--terra)'}}/>
+            <span>{isFr?ASLEEP.fr:ASLEEP.en} · {hoursRange(presetHours('sleep').from,presetHours('sleep').to,isFr)}</span>
+          </label>
+          <button type="button" aria-expanded={sleepHoursOpen} aria-label={isFr?'Modifier les heures de sommeil':'Change sleep hours'} onClick={()=>setSleepHoursOpen(v=>!v)} style={{minHeight:44,padding:'0 4px',border:0,background:'transparent',font:'inherit',fontSize:15,color:'var(--terra)',textDecoration:'underline',textUnderlineOffset:3,cursor:'pointer'}}>{isFr?'Modifier':'Change'}</button>
         </div>}
+        {sleepHoursOpen && <div data-sleep-hours style={{display:'flex',alignItems:'center',gap:8,fontSize:14,color:'var(--ash)',paddingLeft:32}}>
+          <input type="time" aria-label={isFr?'Je me couche à':'Asleep from'} value={presetHours('sleep').from} onChange={e=>setSleepHours(e.target.value,presetHours('sleep').to)} style={{minHeight:44,padding:'0 8px',border:'1px solid var(--border)',borderRadius:8,background:'#fff',font:'inherit'}}/>
+          <span aria-hidden="true">–</span>
+          <input type="time" aria-label={isFr?'Je me lève à':'Awake at'} value={presetHours('sleep').to} onChange={e=>setSleepHours(presetHours('sleep').from,e.target.value)} style={{minHeight:44,padding:'0 8px',border:'1px solid var(--border)',borderRadius:8,background:'#fff',font:'inherit'}}/>
+        </div>}
+        {/* No weekday in the plan (a weekend bake): the row would do nothing. */}
+        {(isWorkActive||workdays.length>0)&&!askWeekday&&<div data-busy-row="weekday" style={{display:'flex',alignItems:'center',gap:8,flexWrap:'wrap'}}>
+          <label style={{display:'inline-flex',alignItems:'center',gap:10,minHeight:44,fontSize:15,color:'var(--char)',cursor:'pointer'}}>
+            <input type="checkbox" checked={isWorkActive} onChange={toggleWork} style={{width:22,height:22,margin:0,accentColor:'var(--terra)'}}/>
+            <span>{isFr?WEEKDAY_DAYTIMES.fr:WEEKDAY_DAYTIMES.en} · {hoursRange(presetHours('work').from,presetHours('work').to,isFr)}</span>
+          </label>
+          <button type="button" aria-expanded={workHoursOpen} aria-label={isFr?'Modifier les heures en semaine':'Change weekday hours'} onClick={()=>setWorkHoursOpen(v=>!v)} style={{minHeight:44,padding:'0 4px',border:0,background:'transparent',font:'inherit',fontSize:15,color:'var(--terra)',textDecoration:'underline',textUnderlineOffset:3,cursor:'pointer'}}>{isFr?'Modifier':'Change'}</button>
+        </div>}
+        {workHoursOpen && !askWeekday && <div data-work-hours style={{display:'flex',alignItems:'center',gap:8,fontSize:14,color:'var(--ash)',paddingLeft:32}}>
+          <input type="time" aria-label={isFr?'En semaine, pris à partir de':'Weekdays, tied up from'} value={presetHours('work').from} onChange={e=>setWorkHours(e.target.value,presetHours('work').to)} style={{minHeight:44,padding:'0 8px',border:'1px solid var(--border)',borderRadius:8,background:'#fff',font:'inherit'}}/>
+          <span aria-hidden="true">–</span>
+          <input type="time" aria-label={isFr?'En semaine, libre à partir de':'Weekdays, free from'} value={presetHours('work').to} onChange={e=>setWorkHours(presetHours('work').from,e.target.value)} style={{minHeight:44,padding:'0 8px',border:'1px solid var(--border)',borderRadius:8,background:'#fff',font:'inherit'}}/>
+        </div>}
+        {askWeekday && <div data-weekday-ask role="group" aria-label={isFr?'Êtes-vous souvent pris en semaine, en journée ?':'Are you usually tied up on weekday daytimes?'} style={{padding:'8px 0'}}>
+          <p style={{margin:'0 0 8px',fontSize:15,color:'var(--char)'}}>{isFr?'Êtes-vous souvent pris en semaine, en journée ?':'Are you usually tied up on weekday daytimes?'}</p>
+          <div style={{display:'flex',gap:8,flexWrap:'wrap'}}>
+            <button type="button" data-weekday-yes onClick={()=>answerWeekday(true)} style={{...SECONDARY_CTA,width:'auto',minHeight:44,padding:'8px 16px',color:'var(--char)'}}>{isFr?`Oui · ${hoursRange(presetHours('work').from,presetHours('work').to,true,true)}`:`Yes · ${hoursRange(presetHours('work').from,presetHours('work').to,false)}`}</button>
+            <button type="button" data-weekday-no onClick={()=>answerWeekday(false)} style={{...SECONDARY_CTA,width:'auto',minHeight:44,padding:'8px 16px',color:'var(--char)'}}>{isFr?'Non':'No'}</button>
+          </div>
+        </div>}
+        <button type="button" data-busy-add aria-expanded={showCustom} onClick={() => setShowCustom(v => !v)}
+          style={{ alignSelf:'flex-start', minHeight:44, padding:'8px 0', border:0, background:'transparent', font:'inherit', fontSize:15, color:'var(--terra)', textAlign:'left', cursor:'pointer' }}>
+          {showCustom ? t('blockers.cancel') : (isFr ? '+ Un autre moment (école, sieste, horaires décalés…)' : '+ Another time (school run, nap, a shift…)')}
+        </button>
       </div>
 
       {/* Custom block form */}
@@ -9433,7 +9428,7 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
               {isFr ? 'Se répète' : 'Repeats'}
               <select data-busy-repeat value={customRepeat} onChange={e => { setCustomRepeat(e.target.value as CustomBusyTime['repeat']); setCustomFrom(''); setCustomTo(''); }}
                 style={{ minHeight: 44, padding: '8px 10px', fontSize: 15, border: '1.5px solid var(--border)', borderRadius: 8, background: 'var(--card)', color: 'var(--char)' }}>
-                <option value="once">{isFr ? 'Une seule fois' : 'Once'}</option>
+                <option value="once">{isFr ? 'Cette fois seulement' : 'Just this bake'}</option>
                 <option value="daily">{isFr ? 'Tous les jours' : 'Every day'}</option>
                 <option value="weekdays">{isFr ? 'En semaine' : 'Weekdays'}</option>
               </select>
@@ -9536,7 +9531,7 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
               >
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <span style={{ fontSize: '13px', fontWeight: 600, color: 'var(--terra)' }}>
-                    {block.label}
+                    {block.label || (isFr ? 'Moment réservé' : 'Time set aside')}
                   </span>
                   <span style={{ opacity: .7, marginLeft: '.3rem', fontSize: '13px' }}>✓</span>
                   <span style={{
@@ -9555,7 +9550,7 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
                 <button
                   onClick={() => removeBlock(block)}
                   title={isFr?"Supprimer":"Remove"}
-                  aria-label={(isFr?"Supprimer ":"Remove ")+block.label}
+                  aria-label={(isFr?"Supprimer ":"Remove ")+(block.label || (isFr ? "le moment réservé" : "the time set aside"))}
                   style={{
                     background: 'none', border: 'none', cursor: 'pointer',
                     color: 'var(--smoke)', fontSize: '13px',
@@ -10224,7 +10219,7 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
           if(mix&&busyWithFridge&&otherConflicts.length===0){mix.note=null;mix.valid=true;}
           anchors.push({id:'fridge-removal',name:isFr?'Sortir la pâte du réfrigérateur':'Take dough out',at:+finalFridgeRemoval.at,from:+finalFridgeRemoval.at,to:+finalFridgeRemoval.at,editable:false,valid:fridgeRemovalCovered,note:fridgeRemovalCovered?(isFr?'Quelqu’un d’autre sort la pâte.':'Someone else takes the dough out.'):(isFr?'À confirmer ci-dessus.':'Confirm this step above.')});
         }
-        const editAvailability=<button type="button" className="bh-back-action" onClick={()=>{if(availabilityControlsRef.current)availabilityControlsRef.current.open=true;availabilityControlsRef.current?.scrollIntoView({block:'center',behavior:'auto'});availabilityControlsRef.current?.focus({preventScroll:true});}}>{isFr?'Modifier mes moments occupés':'Change my busy times'}</button>;
+        const editAvailability=<button type="button" className="bh-back-action" onClick={()=>{if(availabilityControlsRef.current)availabilityControlsRef.current.open=true;availabilityControlsRef.current?.scrollIntoView({block:'center',behavior:'auto'});availabilityControlsRef.current?.focus({preventScroll:true});}}>{isFr?'Modifier ces moments':'Change these times'}</button>;
         const fridgeArrangement=showFridgeArrangement?<div className="bh-fridge-arrangement" data-fridge-removal={fridgeRemovalCovered?'arranged':'pending'} style={{padding:'12px 14px',marginBottom:12,border:'1px solid var(--border)',borderRadius:12}}>
           <strong>{isFr?'Sortie du réfrigérateur · ':'Take dough out · '}{fmtCardDT(finalFridgeRemoval!.at,isFr)}</strong>
           {fridgeRemovalCovered?<div role="status"><span>{isFr?'Quelqu’un d’autre sort la pâte.':'Someone else takes the dough out.'}</span>{' '}<button type="button" className="bh-back-action" style={{minHeight:44,minWidth:44}} onClick={()=>setFridgeRemovalCovered(false)}>{isFr?'Annuler':'Undo'}</button></div>:<>

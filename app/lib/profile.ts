@@ -69,6 +69,8 @@ export interface BakerProfile {
     sleep: StandardBlocker;
     work: StandardBlocker;
   };
+  /** The weekday-daytime question was answered once (round 31, design A2): never asked again. */
+  weekdayAsked?: boolean;
   customPizzas?: CustomPizzaDef[];
   /** The baker's own busy times, one-off and recurring (round 27). */
   customBusy?: CustomBusyTime[];

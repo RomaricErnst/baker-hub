@@ -35,7 +35,7 @@ test.describe('pinned mix (Singapore, counter starter)',()=>{
   await expect.poll(async()=>(await stored(page)).startTime).toBe(Date.parse(value+':00+08:00'));
  }
  async function nights(page){
-  const group=page.getByRole('group',{name:'My unavailable times'});
+  const group=page.getByRole('group',{name:'When can’t you touch the dough?'});
   if(await group.getAttribute('open')===null)await group.locator('summary').tap();
   await group.getByRole('button',{name:/^Nights/}).tap();
   await expect.poll(async()=>(await stored(page)).blocks.some(b=>b.label.endsWith(' night'))).toBe(true);

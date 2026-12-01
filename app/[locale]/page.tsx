@@ -4804,7 +4804,7 @@ export default function Home() {
   // The busy times by name ("Nights, Lunch out"): presets by their chip name, the baker's own by theirs.
   const reviewBusy = (()=>{
     const names:string[]=[];
-    for(const b of blocks){const n=b.label.endsWith(' night')?(fr?'Nuits':'Nights'):b.label.startsWith('Work · ')?(fr?'Semaine':'Weekdays'):b.label;if(n&&!names.includes(n))names.push(n);}
+    for(const b of blocks){const n=b.label.endsWith(' night')?(fr?'Sommeil':'Asleep'):b.label.startsWith('Work · ')?(fr?'En semaine':'Weekday daytimes'):b.label;if(n&&!names.includes(n))names.push(n);}
     return names.length?names.join(', '):null;
   })();
   const reviewDough = (()=>{

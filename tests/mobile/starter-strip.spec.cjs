@@ -46,7 +46,7 @@ async function checkStrip(page,strip,fr){
  expect(alt).toContain(expected.peak);
  // Busy time shaded and named; plain labels.
  await expect(strip.locator('[data-strip-busy]').first()).toBeAttached();
- await expect(strip.locator('svg text').filter({hasText:fr?/^(nuit|travail)$/:/^(night|work)$/}).first()).toBeAttached();
+ await expect(strip.locator('svg text').filter({hasText:fr?/^(sommeil|en journée)$/:/^(asleep|weekday daytime)$/ /* round 31, A2 */}).first()).toBeAttached();
  await expect(strip.locator('svg text').filter({hasText:fr?/^prêt /:/^ready /})).toHaveCount(1);
  // Fits: inside the viewport, every label inside the strip, the labels under the axis never overlap.
  const geo=await strip.evaluate(el=>{const svg=el.querySelector('svg').getBoundingClientRect();return {svg:{l:svg.left,r:svg.right},texts:[...el.querySelectorAll('svg text')].map(t=>{const b=t.getBoundingClientRect();return {l:b.left,r:b.right,t:b.top,b:b.bottom,y:t.getAttribute('y'),s:t.textContent};})};});
