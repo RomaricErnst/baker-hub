@@ -4,14 +4,19 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs'), path = require('node:path');
 const Module = require('node:module');
+const ts = require('typescript');
+const resolveFile = Module._resolveFilename;
+Module._resolveFilename = function (request, ...args) { return resolveFile.call(this, request.endsWith('/auditedPizzaRecipes') ? path.join(__dirname, '../app/lib/auditedPizzaRecipes.ts') : request.startsWith('@/') ? path.join(__dirname, '..', request.slice(2)) : request, ...args); };
 require('./load-production.cjs');
+require.extensions['.tsx'] = (m, f) => m._compile(ts.transpileModule(fs.readFileSync(f, 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020, jsx: ts.JsxEmit.ReactJSX, esModuleInterop: true }, fileName: f }).outputText, f);
+require.extensions['.ts'] = require.extensions['.tsx'];
 const read = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
 
 // ── 1. Maestro ─────────────────────────────────────────────────────────────────────────────────────────────────────
 let sent = [], reply = '';
 const original = Module._load;
 Module._load = function (id, ...args) {
-  if (id === '@anthropic-ai/sdk') return { default: class { messages = { create: async payload => { sent.push(payload);
+  if (id === '@anthropic-ai/sdk') return { __esModule: true, default: class { messages = { create: async payload => { sent.push(payload);
     return (async function* () { yield { type: 'content_block_delta', delta: { type: 'text_delta', text: reply } }; yield { type: 'message_delta', delta: { stop_reason: 'end_turn' } }; })(); } }; } };
   return original.call(this, id, ...args);
 };
@@ -83,4 +88,33 @@ test('1: today’s date and the step’s date go to Maestro, and the prompt forb
   const guide = read('app/components/BakeGuide.tsx');
   assert.match(guide, /now: maestroWhen\(new Date\(\)\), stepAt: stepAt !== undefined \? maestroStepWhen\(new Date\(stepAt\), new Date\(\)\) : undefined/);
   assert.match(guide, /<StepAsk spec=\{askSpec \?\? \{ id: 'step', title \}\} at=\{at\} \/>/);
+});
+
+// ── 2. Shopping list amounts ───────────────────────────────────────────────────────────────────────────────────────
+const shop = require('../app/utils/shopAmount.ts');
+test('2: topping totals read as a shop sells them, never as floats', () => {
+  assert.equal(shop.shopQty(20.25, 'leaves', 'en'), 'About 20 leaves');
+  assert.equal(shop.shopQty(20.25, 'leaves', 'fr'), 'Environ 20 feuilles');
+  assert.equal(shop.shopQty(202.5, 'g', 'en'), '200 g');
+  assert.equal(shop.shopQty(4.050000000000001, 'drizzle', 'en'), 'A few drizzles');
+  assert.equal(shop.shopQty(4.05, 'drizzle', 'fr'), 'Quelques filets');
+  assert.deepEqual([43, 86, 137, 648, 1310].map(shop.shopGrams), [40, 90, 125, 650, 1300]);
+  assert.equal(shop.shopQty(2.4, 'cloves', 'en'), '3 cloves');
+  assert.equal(shop.shopQty(1.35, 'tbsp', 'en'), '1 ½ tbsp');
+  for (const unit of ['g', 'ml', 'leaves', 'slices', 'pcs', 'sprigs', 'pinch', 'drizzle', 'tbsp'])
+    for (const x of [0.37, 1.35, 4.050000000000001, 20.25, 202.5]) assert.doesNotMatch(shop.shopQty(x, unit, 'en'), /\d\.\d{2,}/);
+});
+test('2: the toppings’ olive oil joins the dough’s olive oil row; tinned tomatoes by default, San Marzano the alternative', () => {
+  const { buildShoppingList, withOneOliveOil } = require('../app/components/ToppingSelector.tsx');
+  const { sections } = buildShoppingList({ margherita: 6 }, 'en', 'neapolitan');
+  const items = sections.flatMap(s => s.items);
+  const tom = items.find(i => i.id === 'san_marzano');
+  assert.equal(tom.name.en, 'Tinned tomatoes (whole or crushed)');
+  assert.equal(tom.goodEnough.name.en, 'San Marzano DOP tomatoes');
+  const dough = [{ name: 'Olive oil', amount: '23 g', kind: 'oil' }];
+  const one = withOneOliveOil(sections, dough, 'en');
+  assert.equal(one.sections.flatMap(s => s.items).some(i => /oil/.test(i.id)), false);
+  assert.match(one.recipeIngredients[0].hint, /^\+ (\d+ ml for the toppings( \+ a few drizzles to finish)?|a few drizzles to finish)$/);
+  // No dough oil row: the toppings keep their own line.
+  assert.equal(withOneOliveOil(sections, [], 'en').sections, sections);
 });

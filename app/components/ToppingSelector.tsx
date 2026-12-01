@@ -23,6 +23,7 @@ import { loadCustomPizzas, type CustomPizzaDef } from '../lib/profile';
 import PizzaPlaceholder from './PizzaPlaceholder';
 import { SHOPPING_NOTE_FR } from '../lib/shoppingNoteTranslations';
 import { shoppingAmount } from '../lib/doughShopping';
+import { pizzaQty, shopQty, toppingOilNote } from '../utils/shopAmount';
 import { filterPizzasByCourse, type Locale, type FlavorChip } from '../lib/toppingTypes';
 import SelectionCoverage from './pizzaParty/SelectionCoverage';
 import BottomActions from './BottomActions';
@@ -194,7 +195,7 @@ interface Props {
   onGoToMyDough?: () => void;
   /** Dough ingredients from the generated recipe — shown as a
       "For your dough" section so the baker shops once. */
-  recipeIngredients?: Array<{ name: string; amount: string; tickKey?: string; hint?: string }>;
+  recipeIngredients?: Array<{ name: string; amount: string; tickKey?: string; hint?: string; kind?: string }>;
   onSelectionBack?:()=>void;
   onBackToRecipe?:()=>void;
   shoppingBackLabel?:string;
@@ -489,7 +490,7 @@ export function PizzaIngredientDetails({pizza,locale,styleKey}: {pizza: Pizza; l
           const quantity = ingredient.qtyPerPizza;
           const multiplier = style ? ingredient.qtyMultiplierByStyle?.[style] ?? (style === 'newyork' ? NY_TOPPING_AREA : 1) : 1;
           return <div key={ingredient.id} style={{padding:'8px 0',borderBottom:'1px solid var(--border)'}}>
-            <div style={{display:'flex',justifyContent:'space-between',gap:12,fontSize:14}}><strong>{ingredient.name[l]}</strong><span style={{whiteSpace:'nowrap',flexShrink:0}}>{quantity ? formatQty(quantity.amount * multiplier,quantity.unit,locale) : ''}</span></div>
+            <div style={{display:'flex',justifyContent:'space-between',gap:12,fontSize:14}}><strong>{ingredient.name[l]}</strong><span style={{whiteSpace:'nowrap',flexShrink:0}}>{quantity ? pizzaQty(quantity.amount * multiplier,quantity.unit,locale) : ''}</span></div>
             {note && <p style={{fontSize:13,lineHeight:1.5,margin:'4px 0'}}>{note[l]}</p>}
           </div>;
         })}
@@ -766,22 +767,7 @@ export function shoppingNoteText(note: string | Locale | undefined, locale: stri
 }
 
 function formatQty(total: number, unit: string, locale: string): string {
-  const l = locale as 'en' | 'fr';
-  const unitLabels: Record<string, Locale> = {
-    g:      { en: 'g',       fr: 'g' },
-    ml:     { en: 'ml',      fr: 'ml' },
-    pcs:    { en: 'pcs',     fr: 'pièces' },
-    cloves: { en: 'cloves',  fr: 'gousses' },
-    slices: { en: 'slices',  fr: 'tranches' },
-    leaves: { en: 'leaves',  fr: 'feuilles' },
-    sprigs: { en: 'sprigs',  fr: 'brins' },
-    tbsp:   { en: 'tbsp',    fr: 'càs' },
-    pinch:  { en: 'pinches', fr: 'pincées' },
-    drizzle:{ en: 'drizzles', fr: 'filets' },
-  };
-  const singular: Record<string, Locale> = { pcs: {en:'pc',fr:'pièce'}, cloves: {en:'clove',fr:'gousse'}, slices: {en:'slice',fr:'tranche'}, leaves: {en:'leaf',fr:'feuille'}, sprigs: {en:'sprig',fr:'brin'}, pinch: {en:'pinch',fr:'pincée'}, drizzle: {en:'drizzle',fr:'filet'} };
-  const label = (total === 1 ? singular[unit]?.[l] : undefined) ?? unitLabels[unit]?.[l] ?? unit;
-  return `${total} ${label}`;
+  return shopQty(total, unit, locale);
 }
 
 interface ShoppingItem {
@@ -833,10 +819,33 @@ export function mergeShoppingProducts(map: Record<string, MapItem>, l: 'en' | 'f
     mergeInto(map, OLIVE_OILS, primary);
     if (ml > 0) {
       primary.totalAmount = ml; primary.unit = 'ml';
-      primary.qtyNote = drizzles > 0 ? (l === 'fr' ? `+ ${drizzles} filet${drizzles > 1 ? 's' : ''} pour finir` : `+ ${drizzles} drizzle${drizzles > 1 ? 's' : ''} to finish`) : undefined;
+      primary.qtyNote = drizzles > 0 ? (l === 'fr' ? '+ quelques filets pour finir' : '+ a few drizzles to finish') : undefined;
     } else { primary.totalAmount = drizzles; primary.unit = 'drizzle'; }
   }
 }
+
+/** The toppings' olive oil said on the dough's olive oil row, so the list buys oil once (round 31, item 2: "Olive oil
+ *  23 g" for the dough and "Extra virgin olive oil 4.05 drizzles" for the toppings). */
+export function withOneOliveOil<S extends { items: ShoppingItem[] }>(sections: S[], dough: Array<{ name: string; amount: string; tickKey?: string; hint?: string; kind?: string }> | undefined, locale: string) {
+  const oilRow = dough?.find(item => item.kind === 'oil');
+  if (!oilRow) return { sections, recipeIngredients: dough };
+  let ml = 0, drizzles = 0, found = false;
+  const kept = sections.map(section => ({ ...section, items: section.items.filter(item => {
+    if (!OLIVE_OILS.includes(item.id)) return true;
+    found = true;
+    if (item.unit === 'ml') ml += item.totalAmount ?? 0; else if (item.unit === 'drizzle') drizzles += item.totalAmount ?? 0;
+    if (item.qtyNote && /drizzle|filet/.test(item.qtyNote)) drizzles = Math.max(drizzles, 2);
+    return false;
+  }) })).filter(section => section.items.length > 0);
+  if (!found) return { sections, recipeIngredients: dough };
+  const note = toppingOilNote(ml, drizzles, locale);
+  return { sections: kept, recipeIngredients: dough!.map(item => item === oilRow ? { ...item, hint: [item.hint, note].filter(Boolean).join(' · ') } : item) };
+}
+
+/** The cheaper default where the recipe allows it (round 31, item 2): tinned tomatoes, San Marzano as the alternative. */
+const CHEAPER_DEFAULT: Record<string, { name: Locale; was: Locale }> = {
+  san_marzano: { name: { en: 'Tinned tomatoes (whole or crushed)', fr: 'Tomates pelées en boîte' }, was: { en: 'The classic for Neapolitan pizza: sweeter, less acidic', fr: 'La classique de la napolitaine : plus douce, moins acide' } },
+};
 
 export function buildShoppingList(
   qtys: Record<string, number>,
@@ -891,6 +900,14 @@ export function buildShoppingList(
   });
 
   mergeShoppingProducts(ingredientMap, l);
+  for (const [id, cheaper] of Object.entries(CHEAPER_DEFAULT)) {
+    const item = ingredientMap[id];
+    if (!item) continue;
+    item.goodEnough = { name: item.name, note: cheaper.was };
+    item.compromise = undefined;
+    item.name = cheaper.name;
+    item.hardToFind = false;
+  }
 
   Object.values(ingredientMap).forEach(item => {
     item.qtyNote = pizzaShoppingWeightNote(item.id,item.totalAmount,item.unit,locale) || item.qtyNote;
@@ -984,12 +1001,12 @@ export function IngredientShoppingHelp({item,location,locale,onLocationChange,on
   </section>;
 }
 
-function ShoppingList({ qtys, locale, numItems, styleKey, recipeIngredients, onGoPrep, onGoPizzas, onBackToRecipe, backLabel, active=true, storagePrefix="bh", baseReady=false }: {
+function ShoppingList({ qtys, locale, numItems, styleKey, recipeIngredients: recipeIngredientsIn, onGoPrep, onGoPizzas, onBackToRecipe, backLabel, active=true, storagePrefix="bh", baseReady=false }: {
   qtys: Record<string, number>;
   locale: string;
   numItems: number;
   styleKey?: string;
-  recipeIngredients?: Array<{ name: string; amount: string; tickKey?: string; hint?: string }>;
+  recipeIngredients?: Array<{ name: string; amount: string; tickKey?: string; hint?: string; kind?: string }>;
   storagePrefix?:string;
   baseReady?:boolean;
   onGoPrep?: () => void;
@@ -1030,7 +1047,9 @@ function ShoppingList({ qtys, locale, numItems, styleKey, recipeIngredients, onG
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ticked]);
 
-  const { sections } = buildShoppingList(qtys, locale, styleKey);
+  const built = buildShoppingList(qtys, locale, styleKey);
+  // Olive oil on one line (round 31, item 2): the toppings' oil joins the dough's olive oil row.
+  const { sections, recipeIngredients } = withOneOliveOil(built.sections, recipeIngredientsIn, locale);
   const totalSelected = Object.values(qtys).reduce((sum, qty) => sum + Math.max(0,qty), 0);
 
   function toggleTick(id: string) {

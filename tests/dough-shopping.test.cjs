@@ -24,7 +24,7 @@ test('sugar and oil are on the list whenever the recipe has them',()=>{
  a.equal(list(base).some(item=>/Sugar|oil/.test(item.name)),false);
  const items=list({...base,oil:18,sugar:3.4});
  a.deepEqual(items.find(item=>item.name==='Sugar'),{tickKey:'dough_sugar',name:'Sugar',amount:'3.4 g'});
- a.deepEqual(items.find(item=>item.name==='Olive oil'),{tickKey:'dough_3',name:'Olive oil',amount:'18 g'});
+ a.deepEqual(items.find(item=>item.name==='Olive oil'),{tickKey:'dough_3',name:'Olive oil',amount:'18 g',kind:'oil'});
  a.equal(list({...base,sugar:74},{locale:'fr'}).find(item=>item.name==='Sucre').amount,'74 g');
 });
 
@@ -43,7 +43,8 @@ test('amounts typed without a space and single pieces are normalised where the l
  a.equal(shoppingAmount('616g'),'616 g');a.equal(shoppingAmount('300 g'),'300 g');a.equal(shoppingAmount('2.9 g'),'2.9 g');
  a.equal(shoppingAmount('250ml'),'250 ml');a.equal(shoppingAmount('1 pcs'),'1 pc');a.equal(shoppingAmount('2 pcs'),'2 pcs');a.equal(shoppingAmount('—'),'—');
  const source=fs.readFileSync('app/components/ToppingSelector.tsx','utf8');
- a.match(source,/pcs: \{en:'pc',fr:'pièce'\}/);
+ // Round 31, item 2: topping totals go through shopQty (app/utils/shopAmount.ts): a count with no noun is the number alone.
+ a.match(source,/return shopQty\(total, unit, locale\);/);
  a.match(source,/\{shoppingAmount\(ing\.amount\)\}/);
  a.doesNotMatch(source,/>\{ing\.amount\}</);
 });
