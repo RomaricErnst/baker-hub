@@ -27,7 +27,7 @@ test.describe('Priya: Customize after a Simple levain recipe',()=>{
   await install(page,{bh_profile_v1:JSON.stringify(busy)},'2026-11-30T19:30:00Z');
   await page.goto('/');
   await page.getByRole('button',{name:/^Bread & meals/}).tap();
-  await page.getByRole('button',{name:/^Pain au levain/}).first().tap();
+  await page.getByRole('button',{name:/^(?:Pain au levain|Sourdough loaf)/}).first().tap();
   await walkTo(page,/baking plan/i,async h=>{
    if(/warm/i.test(h)){const t=page.getByLabel('Temperature where the dough rests');await t.fill('19');await t.blur();}
    if(/starter/i.test(h))await page.getByRole('button',{name:'In the fridge'}).tap();
@@ -53,7 +53,7 @@ test.describe('Priya: Customize after a Simple levain recipe',()=>{
   await page.getByRole('button',{name:'Update recipe'}).last().tap();
   await expect.poll(async()=>(await stored(page))?.starterEvents?.some(e=>e.kind==='pre_mix')??false,{timeout:30000}).toBe(true);
   await expect(page.locator('[data-simple-decision]')).toHaveCount(0);
-  await expect(page.getByRole('heading',{name:/^Pain au levain/})).toBeVisible();
+  await expect(page.getByRole('heading',{name:/^(?:Pain au levain|Sourdough loaf)/})).toBeVisible();
  });
 });
 

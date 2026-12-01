@@ -113,7 +113,8 @@ export const BREAD_STYLES = {
     flourNote: 'Blend: 85% T65 bread flour + 15% T130 rye.',
   },
   pain_levain: {
-    name: 'Pain au levain',
+    // Round 31 (design D): the English name says what it is; French keeps « Pain au levain ».
+    name: 'Sourdough loaf',
     nameFr: 'Pain au levain',
     emoji: '🫙',
     image: '/images/approved/bread/levain-rustic.webp',

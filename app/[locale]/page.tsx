@@ -5250,7 +5250,7 @@ export default function Home() {
   const firstStarterAction = yeastType==='sourdough' ? guideStarterEvents.find(e=>!e.isPast && +starterStepShownTime(e)===+firstRecipeAction && e.kind!=='last_fed' && e.kind!=='known_peak') : undefined;
   const firstRecipeActionLabel = (firstStarterAction ? starterActionLabelFor(firstStarterAction,guideStarterEvents,fr) : undefined) ?? (prefStartTime && +prefStartTime===+firstRecipeAction
     ? (prefermentType==='biga'?(fr?'Préparer la biga':'Make Biga'):(fr?'Préparer le poolish':'Make Poolish'))
-    : (schedule?.availabilityActions ?? []).some(action=>action.id==='autolyse'&&+action.at===+firstRecipeAction) ? (fr?'Autolyse puis pétrissage':'Autolyse, then mixing')
+    : (schedule?.availabilityActions ?? []).some(action=>action.id==='autolyse'&&+action.at===+firstRecipeAction) ? (tab==='simple'?(fr?'Mélangez farine et eau, repos 30 min':'Mix flour and water, rest 30 min'):(fr?'Autolyse puis pétrissage':'Autolyse, then mixing'))
     : +firstRecipeAction < +startTime ? (yeastType==='sourdough'?(fr?'Préparer le levain':'Build the levain'):(fr?'Préparer le préferment':'Make the preferment')) : (fr?'Pétrir la pâte':'Start Dough'));
   // A fridge removal the baker arranged for someone at home, for the Preparation summary.
   const coveredFridgeRemovalAt = (()=>{const at=blocks.find(block=>block.fridgeRemoval&&eatTime&&block.fridgeRemoval.bake===+eatTime)?.fridgeRemoval?.at;return at?new Date(at):undefined;})();
@@ -6281,8 +6281,8 @@ export default function Home() {
                 if(simpleStarterPending)return <div data-recipe-choice style={{marginTop:16}}><button type="button" style={NEXT_CTA} onClick={openSimpleStarter}>{fr?'Votre levain →':'Your starter →'}</button></div>;
                 // 14 Nov 2026 (Romaric): the one fork in setup reads as a choice. Generate is the filled
                 // button, Customize the outlined one with three words naming what a serious baker changes.
-                const leaven=(yeastType==='sourdough'||isLevainStyle(styleKey))?(fr?'levain':'starter'):(fr?'préferment':'preferment');
-                const customDesc=directMethodOnly?(fr?'farine, hydratation':'flour, hydration'):(fr?`farine, ${leaven}, hydratation`:`flour, ${leaven}, hydration`);
+                // Round 31 (design D): plain words, "flour, method, water" / « farine, méthode, eau ».
+                const customDesc=directMethodOnly?(fr?'farine, eau':'flour, water'):(fr?'farine, méthode, eau':'flour, method, water');
                 const outlined:React.CSSProperties={...NEXT_CTA,display:'grid',gap:2,placeItems:'center',background:'transparent',color:'var(--terra)',border:'1.5px solid var(--terra)',boxShadow:'none',minHeight:56,padding:'8px 16px'};
                 // A start within the next two hours is said on this screen, before the recipe exists.
                 const soon=!simpleDecisionPending&&scheduleCandidateValid&&!isUnleavened?soonStartLabel(firstRecipeAction,Date.now(),locale):null;

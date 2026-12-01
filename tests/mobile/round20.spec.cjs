@@ -232,7 +232,7 @@ for(const fr of [false,true]){
    await pizza.close();
    const loaf=await visit(context,'2026-11-25T20:05:00+08:00',fr);
    await loaf.getByRole('button',{name:L('Bread & meals','Pain & repas'),exact:true}).tap();
-   await loaf.getByRole('button',{name:'Pain au levain',exact:true}).tap();
+   await loaf.getByRole('button',{name:/^(?:Pain au levain|Sourdough loaf)$/}).tap();
    await loaf.getByRole('button',{name:fr?/^Quantité →$/:/^Quantity →$/}).tap();
    await forward(loaf).tap();
    if(await loaf.getByRole('slider').count()){await loaf.getByRole('slider').first().fill('22');await forward(loaf).tap();}

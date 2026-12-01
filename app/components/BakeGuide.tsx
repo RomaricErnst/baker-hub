@@ -1752,7 +1752,7 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
       )}
 
       {/* ── STEP: Mix Dough ─────────────────────────── */}
-      <StepCard number={n()} {...sc(true)} icon={<IconMix />} title={showAutolyseStart?(l==='fr'?'Autolyse puis pétrissage':'Autolyse, then mixing'):t('stepTitles.mixDough')}
+      <StepCard number={n()} {...sc(true)} icon={<IconMix />} title={showAutolyseStart?(simpleMode?(l==='fr'?'Mélangez farine et eau, repos 30 min':'Mix flour and water, rest 30 min'):(l==='fr'?'Autolyse puis pétrissage':'Autolyse, then mixing')):t('stepTitles.mixDough')}
         time={showAutolyseStart?(autolyseAction?.at??new Date(+displayedMixTime-(preMixAutolyse+2*(schedule.mixingBatches??1))*60000)):displayedMixTime} duration={showAutolyseStart?(displayedMixDuration??0)+(preMixAutolyse+2*(schedule.mixingBatches??1))/60:displayedMixDuration} overviewNote={preMixAutolyse?<span>{recipe?.sourdough?(l==='fr'?'Levain et sel à ':'Starter and salt at '):(l==='fr'?'Levure et sel à ':'Yeast and salt at ')}{formatPlanTime(displayedMixTime,_fmtLocale)}</span>:mixingOverviewNote} accent={D.ash}>
 
         {serialMixNote}

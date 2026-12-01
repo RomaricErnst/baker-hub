@@ -127,7 +127,7 @@ for(const fr of [false,true]){
    await page.getByRole('button',{name:'Menu',exact:true}).tap();
    await page.getByRole('button',{name:L(/^Start a new bake/,/^Commencer une nouvelle fournée/)}).first().tap();
    await page.getByRole('button',{name:L(/^Bread/,/^Pain/)}).first().tap().catch(()=>{});
-   await page.getByRole('button',{name:/^Pain au levain/}).first().tap();
+   await page.getByRole('button',{name:/^(?:Pain au levain|Sourdough loaf)/}).first().tap();
    const qty=page.getByRole('button',{name:L(/^Quantity →$/,/^Quantité →$/)});
    if(await qty.count())await qty.tap();
    // The jar's state is known: no "Where is your starter now?", straight to the bake time.

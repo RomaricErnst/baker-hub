@@ -74,7 +74,7 @@ for(const lang of ['en','fr']){
    const errors=[];page.on('pageerror',e=>errors.push(e.message));
    await start(page,SGT('2026-11-30T09:00'),lang,{version:1,blockers:{sleep:{enabled:true,from:'23:00',to:'07:00'},work:{enabled:false,from:'09:00',to:'18:00'}}});
    await page.getByRole('button',{name:L('Bread & meals','Pain & repas'),exact:true}).tap();
-   await page.getByRole('button',{name:/^Pain au levain/}).first().tap();
+   await page.getByRole('button',{name:/^(?:Pain au levain|Sourdough loaf)/}).first().tap();
    for(let i=0;i<8&&!(await page.getByLabel(fr?'Date et heure de cuisson':'Bake date and time',{exact:true}).count());i++){
     const h=(await page.locator('h1').first().innerText()).trim();
     if(/warm|température/i.test(h))await page.getByRole('slider').first().fill('22');

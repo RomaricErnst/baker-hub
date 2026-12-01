@@ -197,7 +197,7 @@ const CONTENT: Record<string, LocaleContent> = {
             <Table headers={['Style', 'Fridge', 'Room temperature']} rows={[
               ['Neapolitan, New York', '24 h', '2 h'],
               ['Pain de campagne', '18 h', '3 h'],
-              ['Pain au levain', '16 h', '4 h'],
+              ['Sourdough loaf', '16 h', '4 h'],
               ['Baguette', '12 h', '2 h'],
               ['Brioche', '8 h (always)', '2 h'],
               ['Roman', '—', '6 h'],

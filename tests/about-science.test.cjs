@@ -31,7 +31,7 @@ const {utils,data}=require('./load-production.cjs');
 
 test('About: style blueprints, oven and flour corrections are the engine\'s',()=>{
   // Blueprints (utils.ts STYLE_FERM_DEFAULTS) through the planner's own window for the style.
-  const rows=[['Neapolitan, New York','neapolitan',24,2],['Pain de campagne','pain_campagne',18,3],['Pain au levain','pain_levain',16,4],['Baguette','baguette',12,2],['Roman','roman',0,6],['Pan pizza','pan',0,5]];
+  const rows=[['Neapolitan, New York','neapolitan',24,2],['Pain de campagne','pain_campagne',18,3],['Sourdough loaf','pain_levain',16,4],['Baguette','baguette',12,2],['Roman','roman',0,6],['Pan pizza','pan',0,5]];
   for(const [label,,cold,rt] of rows)a.ok(en.includes(`['${label}', '${cold?cold+' h':'—'}', '${rt} h']`),label);
   // Oven hydration deltas.
   const O={...data.OVEN_TYPES,...data.BREAD_OVEN_TYPES};

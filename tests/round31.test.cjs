@@ -314,3 +314,28 @@ test('C: the Today chip offers the first meal slot today, never after 9:30pm or 
   assert.match(picker, /`Trop tard pour aujourd’hui : cette pâte demande environ \$\{todayTarget\.tooLateH\} h\.`/);
   assert.match(picker, /\{isFr\?'Aujourd’hui':'Today'\} · \{fmtCardHM\(todayTarget\.candidate\.bake,isFr\)\}/);
 });
+
+// ── Part 2 D: the Simple sourdough list and plain words ────────────────────────────────────────────────────────────
+test('D: Simple sourdough reads "What goes in the bowl"; the whole formula is folded; Custom keeps the stages', () => {
+  const out = read('app/components/RecipeOutput.tsx');
+  assert.match(out, /const simpleSourdough = mode === 'simple' && !!sourdough && sdActive;/);
+  assert.match(out, /'Ce qui va dans le saladier' : 'What goes in the bowl'/);
+  assert.match(out, /'Voir la formule complète' : 'See the whole formula'/);
+  assert.match(out, /'Levain, bien actif' : 'Starter, bubbly'/);
+  assert.match(out, /`From the feed at \$\{formatPlanClock\(starterStepShownTime\(lastStarterFeed\), locale\)\}\. `/);
+  assert.match(out, /`Keep the rest \(\$\{wStr\(starterLeft\)\}\) in the jar\.`/);
+  assert.match(out, /'Même poids de levain, farine et eau' : 'Equal weights of starter, flour and water'/);
+  assert.match(out, /sub=\{mode === 'simple' \? undefined : locale === 'fr' \? 'Levain liquide · 100 % d’hydratation'/);
+  const page = read('app/[locale]/page.tsx');
+  assert.match(page, /\(fr\?'farine, méthode, eau':'flour, method, water'\)/);
+  assert.match(page, /'Mix flour and water, rest 30 min'/);
+  const { AUTOLYSE_MIN, BREAD_STYLES } = require('../app/data.ts');
+  assert.equal(AUTOLYSE_MIN, 30, 'the plain words name the rest the plan reserves');
+  assert.equal(BREAD_STYLES.pain_levain.name, 'Sourdough loaf');
+  assert.equal(BREAD_STYLES.pain_levain.nameFr, 'Pain au levain');
+  assert.equal(JSON.parse(read('messages/en.json')).stepTitles?.divideBall ?? JSON.parse(read('messages/en.json')).guide?.stepTitles?.divideBall ?? 'Divide and shape into balls', 'Divide and shape into balls');
+  assert.match(read('messages/en.json'), /"divideBall": "Divide and shape into balls"/);
+  const { barStepTitle } = require('../app/utils/barStepTitle.ts');
+  assert.equal(barStepTitle('Divide and shape into balls'), 'Shape the balls');
+  assert.equal(barStepTitle('Mix flour and water, rest 30 min'), 'Flour and water');
+});

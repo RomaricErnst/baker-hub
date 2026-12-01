@@ -12,7 +12,7 @@ import { FLOUR_CUP_CAVEAT, displayVolume, iceCubes, volumeShown, volumeText, typ
 import { useTranslations, useLocale } from 'next-intl';
 import { commercialDilution, type RecipeResult, type YeastResult, type YeastWarningKey } from '../utils';
 import { YEAST_TYPES, PREFERMENT_TYPES, MIXER_TYPES, FLOUR_DATA, type PrefermentType, type FlourBlend } from '../data';
-import { type UnitSystem, displayWeight, displaySaltWeight, displayTemp, formatPercent, formatBakeDateTime, roundToQuarter } from '../utils/units';
+import { type UnitSystem, displayWeight, displaySaltWeight, displayTemp, formatPercent, formatBakeDateTime, formatPlanClock, roundToQuarter } from '../utils/units';
 import PlanNav from './PlanNav';
 import WaterPreparation, { waterSplit, waterGuideLine, type WaterSource, type WaterSettingsProps } from './WaterPreparation';
 import { formatPrefermentDose, formatYeastDose, prefermentDilution } from '../utils/prefermentDose';
@@ -250,8 +250,10 @@ function jarRestLine(fr: boolean, grams: string, shared: boolean): string {
 function StarterPrepCard({
   sourdough, feedTime, feed2Time, fridgeOutTime, starterEvents = [], sharedStarterFeed, mixingTime,
   starterPeakTime, planningMode, usingPeak2,
-  feedRatio, starterLocation, locale,
+  feedRatio, starterLocation, locale, simple = false,
 }: {
+  /** Simple says a feed in plain words (round 31, design D): "equal weights of starter, flour and water". */
+  simple?: boolean;
   sourdough: { starterGramsMid: number; starterGramsMin: number; starterGramsMax: number } | null;
   starterEvents?: StarterEvent[];
   sharedStarterFeed?: SharedFeedNote | null;
@@ -287,6 +289,11 @@ function StarterPrepCard({
   const starterLeft = sharedStarterFeed ? sharedStarterFeed.keep : Math.max(build.keep, build.total - sourdough.starterGramsMid);
   function describeFeed(ratio = feedRatio ?? 1) {
     const {seed, flour, water, total} = starterBuild(sourdough!.starterGramsMid, sourdough!.starterGramsMax, ratio);
+    if (simple) {
+      const how = ratio === 1 ? (isFr ? 'Même poids de levain, farine et eau' : 'Equal weights of starter, flour and water')
+        : (isFr ? `${ratio} fois plus de farine et d’eau que de levain` : `${ratio} times as much flour and water as starter`);
+      return isFr ? `${how} · ${seed} g de levain + ${flour} g de farine + ${water} g d’eau = ${total} g` : `${how} · ${seed} g starter + ${flour} g flour + ${water} g water = ${total} g`;
+    }
     return isFr ? `1:${ratio}:${ratio} · ${seed} g de levain + ${flour} g de farine + ${water} g d’eau = ${total} g`
       : `1:${ratio}:${ratio} · ${seed} g starter + ${flour} g flour + ${water} g water = ${total} g`;
   }
@@ -681,6 +688,9 @@ export default function RecipeOutput({
     <TotalRow label={t('recipeOutput.totalDough')} grams={totalDoughLabel} />
   </>;
 
+  // Simple sourdough reads one list, what goes in the bowl (round 31, design D1); the stages stay in Custom.
+  const simpleSourdough = mode === 'simple' && !!sourdough && sdActive;
+  const lastStarterFeed = starterEvents?.filter(e => ['pre_mix', 'refresh', 'intermediate_refresh'].includes(e.kind) && (!mixingTime || +e.time <= +mixingTime)).sort((a, b) => +a.time - +b.time).at(-1);
   const stageTitle = (key: RecipeStage['key']) => key === 'final' ? t('recipeOutput.finalDoughTitle')
     : key === 'levain' ? (locale === 'fr' ? 'Rafraîchi du levain' : 'Levain build') : prefName;
   const stageRow = (stage: RecipeStage, row: StageRow, index: number) => {
@@ -719,7 +729,14 @@ export default function RecipeOutput({
           // follower read "feed 1:1:1" over 19 / 76 / 76 g, which is 1:4:4).
           const r = sharedStarterFeed?.ratio ?? feedRatio ?? 1;
           const withOther = sharedStarterFeed?.otherName ? (locale === 'fr' ? ` · en commun avec ${sharedStarterFeed.otherName}` : ` · shared with ${sharedStarterFeed.otherName}`) : '';
+          if (mode === 'simple') return <IngRow key={key} label={locale === 'fr' ? 'Levain de votre pot' : 'Starter from your jar'} grams={wStr(row.grams)} sub={(r === 1 ? (locale === 'fr' ? 'même poids de levain, farine et eau' : 'equal weights of starter, flour and water') : (locale === 'fr' ? `${r} fois plus de farine et d’eau que de levain` : `${r} times as much flour and water as starter`)) + withOther} />;
           return <IngRow key={key} label={locale === 'fr' ? 'Levain de votre pot' : 'Starter from your jar'} grams={wStr(row.grams)} sub={locale === 'fr' ? `Levain liquide · 100 % d’hydratation · rafraîchi 1:${r}:${r}${withOther}` : `Liquid starter · 100% hydration · feed 1:${r}:${r}${withOther}`} />;
+        }
+        // Simple sourdough (round 31, design D): the starter as the baker sees it, bubbly, with the feed it comes from.
+        if (simpleSourdough) {
+          const fed = lastStarterFeed ? (locale === 'fr' ? `Issu du rafraîchi de ${formatPlanClock(starterStepShownTime(lastStarterFeed), locale)}. ` : `From the feed at ${formatPlanClock(starterStepShownTime(lastStarterFeed), locale)}. `) : '';
+          const keepLine = sharedStarterFeed ? jarRestLine(locale === 'fr', wStr(starterLeft), true) + '.' : (locale === 'fr' ? `Gardez le reste (${wStr(starterLeft)}) dans le pot.` : `Keep the rest (${wStr(starterLeft)}) in the jar.`);
+          return <IngRow key={key} highlight label={locale === 'fr' ? 'Levain, bien actif' : 'Starter, bubbly'} grams={wStr(row.grams)} sub={`${fed}${keepLine}`} vol="starter" volG={row.grams} />;
         }
         // The levain's % is the % it was sized from (round 9, S4): its grams are rounded to 5 g, so grams ÷ flour moved
         // with the flour's weight (15.9 % Manitoba, 16.5 % all-purpose) though no flour changes the starter.
@@ -759,7 +776,7 @@ export default function RecipeOutput({
         <div>
           {/* A section of the Recipe page: the site's section-title style, under the bake's title. */}
           <h2 id="bh-whole-dough-title" className="bh-section-title" style={{ margin: '0 0 .2rem' }}>
-            {staged ? (locale === 'fr' ? 'Pâte complète' : 'Whole dough') : (locale === 'fr' ? 'Ingrédients de la pâte' : 'Dough ingredients')}
+            {simpleSourdough ? (locale === 'fr' ? 'Ce qui va dans le saladier' : 'What goes in the bowl') : staged ? (locale === 'fr' ? 'Pâte complète' : 'Whole dough') : (locale === 'fr' ? 'Ingrédients de la pâte' : 'Dough ingredients')}
           </h2>
           {/* The recipe is the recipe: timing lives in Preparation. */}
           {wastePct !== undefined && wastePct > 0 && (
@@ -780,7 +797,15 @@ export default function RecipeOutput({
             : null}</p>}
 
       <PctColumn.Provider value={custom}>
-      {staged ? <>
+      {simpleSourdough ? <>
+        <section data-bowl-list aria-labelledby="bh-whole-dough-title">
+          {stages.find(stage => stage.key === 'final')?.rows.map((row, index) => stageRow(stages.find(stage => stage.key === 'final')!, row, index))}
+        </section>
+        <details data-whole-formula style={{marginTop:4}}><summary className="bh-chevron" style={{minHeight:44,cursor:'pointer',fontSize:15,color:'var(--terra)'}}>{locale === 'fr' ? 'Voir la formule complète' : 'See the whole formula'}</summary>
+          <section data-whole-dough aria-label={locale === 'fr' ? 'Pâte complète' : 'Whole dough'}>{wholeDoughRows}</section>
+          {stagesSection}
+        </details>
+      </> : staged ? <>
         <section data-whole-dough aria-labelledby="bh-whole-dough-title">
           {custom && <PctHeader fr={locale === 'fr'} />}
           {wholeDoughRows}
@@ -881,7 +906,7 @@ export default function RecipeOutput({
           {sourdough && (
             <IngRow
               label={t('recipeOutput.starterLabel')}
-              sub={locale === 'fr' ? 'Levain liquide · 100 % d’hydratation' : 'Liquid starter · 100% hydration'}
+              sub={mode === 'simple' ? undefined : locale === 'fr' ? 'Levain liquide · 100 % d’hydratation' : 'Liquid starter · 100% hydration'}
               grams={wStr(sdMid)}
               vol="starter" volG={sdMid}
               // Same weight styling as every other ingredient; the % sits beside it in Custom.
@@ -1028,6 +1053,7 @@ export default function RecipeOutput({
               signs live in the Pointage step of Preparation. */}
           {/* ── Starter preparation card ──────────── */}
           <StarterPrepCard
+            simple={mode === 'simple'}
             sourdough={sourdough}
             starterEvents={starterEvents}
             sharedStarterFeed={sharedStarterFeed}
