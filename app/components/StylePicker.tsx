@@ -4,10 +4,14 @@ import {useLocale,useTranslations} from 'next-intl';
 import {PIZZA_STYLES,BREAD_STYLES,type StyleKey,type BakeType} from '../data';
 import {BREAD_GROUPS,BREAD_MEAL_EXAMPLES} from '../lib/breadNavigation';
 import {sandwichFamilyForStyle} from '../lib/sandwich';
+import {useState} from 'react';
+import {styleSpeedTag} from '../utils/styleSpeed';
 interface StylePickerProps{bakeType:BakeType;selected:StyleKey|null;onSelect:(key:StyleKey)=>void;disabledIds?:string[];disabledNote?:string;}
 export default function StylePicker({bakeType,selected,onSelect,disabledIds=[],disabledNote}:StylePickerProps){
  const fr=useLocale()==='fr',t=useTranslations('style');
  const bread=bakeType==='bread';
+ // How long each bake takes (round 31, design C2): the engine's shortest plan at the last kitchen temperature, else 22 °C.
+ const [lastKitchen]=useState<number|null>(()=>{try{const v=JSON.parse(localStorage.getItem('bh_last_equipment_v1')||'null')?.kitchenTemp;return Number.isFinite(v)?v:null;}catch{return null;}});
  const styles:Record<string,{name:string;nameFr?:string;desc:string;descFr?:string;image:string}>=bread?BREAD_STYLES:PIZZA_STYLES;
  function card(key:string){
   const s=styles[key];if(!s)return null;
@@ -16,16 +20,17 @@ export default function StylePicker({bakeType,selected,onSelect,disabledIds=[],d
   const description=key==='laffa'?(fr?'Grand pain souple à rouler autour de votre garniture.':'Large, soft bread to roll around your filling.'):key==='piadina'?(fr?'Galette italienne à garnir et plier comme un wrap.':'Italian flatbread to fill and fold like a wrap.'):!bread?t(`${key}.tagline`):(fr&&'descFr' in s?s.descFr:s.desc);
   const family=sandwichFamilyForStyle(key);
   const meal=bread?BREAD_MEAL_EXAMPLES[key]:undefined;
+  const speed=styleSpeedTag(key,{kitchenTemp:lastKitchen,fr});
   const use=bread?(family==='tartine'?(fr?'Pain seul · tartines':'Bread on its own · tartines'):family==='laffa'||family==='piadina'?(fr?'Pain seul · wraps':'Bread on its own · wraps'):family?(fr?'Pain seul · sandwichs':'Bread on its own · sandwiches'):(fr?'Pain seul':'Bread on its own')):null;
   // One photo per bread, chosen or not (round 31, item 10: the bread-and-meal photo pair on selection showed
   // avocado toast for a campagne).
-  return <div key={key}><button className={`dough-style-card${bread?' bh-bread-style-card':''}`} type="button" aria-label={title} data-meal-src={meal?(meal.image??`/images/approved/sandwich/${meal.recipeId}.webp`):undefined} disabled={disabled} aria-pressed={active} onClick={()=>onSelect(key as StyleKey)}
+  return <div key={key}><button className={`dough-style-card${bread?' bh-bread-style-card':''}`} type="button" aria-label={title} aria-describedby={speed?`bh-speed-${key}`:undefined} data-meal-src={meal?(meal.image??`/images/approved/sandwich/${meal.recipeId}.webp`):undefined} disabled={disabled} aria-pressed={active} onClick={()=>onSelect(key as StyleKey)}
    style={{display:'grid',alignItems:'center',gap:12,width:'100%',height:'100%',textAlign:'left',padding:12,border:active?'2px solid var(--terra)':'1px solid var(--border)',borderRadius:12,background:active?'var(--cream)':'var(--card)',color:'var(--char)',cursor:disabled?'not-allowed':'pointer',opacity:disabled?.55:1}}>
    {bread&&<strong className="bh-bread-card-title" style={{display:'block',fontSize:16}}>{title}</strong>}
    {bread?<span className="bh-bread-photos">
     <span className="bh-bread-photo"><span className="bh-bread-photo-frame"><Image src={s.image} alt="" fill sizes="(max-width:700px) 50vw, 220px" style={{objectFit:'cover',objectPosition:'center'}}/></span></span>
    </span>:<Image src={s.image} alt="" width={800} height={500} sizes="(max-width: 600px) 120px, 160px" loading="eager" style={{width:'100%',height:'auto',aspectRatio:'1',objectFit:'cover',background:'#f3ede3',borderRadius:8}}/>}
-   <span className={bread?'bh-bread-card-copy':undefined} style={{minWidth:0}}>{!bread&&<strong style={{display:'block',fontSize:16}}>{title}</strong>}{active&&<span style={{display:'block',color:'var(--terra)',fontSize:12,fontWeight:600,marginTop:4}}><span aria-hidden="true">✓ </span>{fr?'Sélectionné':'Selected'}</span>}<span style={{display:'block',fontSize:13,lineHeight:1.5,color:'var(--ash)',marginTop:bread?0:4}}>{description}</span>{!meal&&use&&<span style={{display:'block',fontSize:12,fontWeight:600,color:'var(--terra)',marginTop:6}}>{use}</span>}</span>
+   <span className={bread?'bh-bread-card-copy':undefined} style={{minWidth:0}}>{!bread&&<strong style={{display:'block',fontSize:16}}>{title}</strong>}{active&&<span style={{display:'block',color:'var(--terra)',fontSize:12,fontWeight:600,marginTop:4}}><span aria-hidden="true">✓ </span>{fr?'Sélectionné':'Selected'}</span>}<span style={{display:'block',fontSize:13,lineHeight:1.5,color:'var(--ash)',marginTop:bread?0:4}}>{description}</span>{speed&&<span data-speed-tag style={{display:'block',fontSize:12,fontWeight:600,color:'var(--gold-text)',marginTop:4}}><span aria-hidden="true">{speed.text}</span><span id={`bh-speed-${key}`} className="bh-visually-hidden">{speed.label}</span></span>}{!meal&&use&&<span style={{display:'block',fontSize:12,fontWeight:600,color:'var(--terra)',marginTop:6}}>{use}</span>}</span>
   </button>{disabled&&disabledNote&&<p style={{fontSize:12,color:'var(--smoke)',marginTop:4}}>{disabledNote}</p>}</div>;
  }
  if(!bread)return <div style={{display:'grid',gap:10}}>{Object.keys(styles).map(card)}</div>;

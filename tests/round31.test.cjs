@@ -278,3 +278,39 @@ test('B: volumes — Simple shows ml and spoons; without a scale flour and start
   const page = read('app/[locale]/page.tsx');
   assert.match(page, /localStorage\.getItem\('bh_measure'\) === 'noScale'/);
 });
+
+// ── Part 2 C: how long a bake takes, and Today ─────────────────────────────────────────────────────────────────────
+test('C: the speed table is the engine’s shortest accepted plan (checked at 16, 22 and 30 °C), with its tags', () => {
+  const sp = require('../app/components/SchedulePicker.tsx'), sd = require('../app/utils/scheduleDraft.ts'), speed = require('../app/utils/styleSpeed.ts');
+  const NOW = Date.parse('2026-12-07T08:00:00Z');
+  for (const T of [16, 22, 30]) for (const [styleKey, row] of Object.entries(speed.STYLE_SHORTEST_H)) {
+    const c = { now: NOW, styleKey, kitchenTemp: T, fridgeTemp: 6, flourStrength: 1, tang: 'balanced', preheatMin: 45, preheatExtraMin: 0, planLadder: 'all', mixerType: 'hand', numItems: 4, mixingBatches: 1, prefermentType: 'none', poolishStorage: 'auto', bigaStorage: 'auto', prefOffsetH: 0, prefInFridge: false, targetDoughTemp: 24 };
+    let found = null;
+    for (let q = 4; q <= 72 * 4 && found === null; q++) {
+      const bake = new Date(NOW + q * 900000), p = sp.automaticCommercialPlan(c, [], bake, {});
+      if (!p.times || +p.times.start < NOW - 60000) continue;
+      const w = sp.commercialReadinessWindow({ ...sp.STYLE_FERM_DEFAULTS[styleKey], styleKey, flourStrength: 1, kitchenTemp: T, preheatMin: 45, totalWindowH: q / 4 });
+      if (sd.assessScheduleDraft({ start: p.times.start, bake, from: new Date(+bake - w.from * 3600000), to: new Date(+bake - w.to * 3600000), blocks: [], kitchenTemp: T, preheatMin: 45, mixerType: 'hand', styleKey, numItems: 4, mixingBatches: 1, now: NOW - 60000, methodValid: true, planLadder: 'all' }).valid) found = q / 4;
+    }
+    assert.equal(row[speed.SPEED_TEMPS.indexOf(T)], found, `${styleKey} at ${T} °C`);
+    const f = sp.STYLE_FERM_DEFAULTS[styleKey];
+    assert.equal(speed.STYLE_SWEET_H[styleKey], f.coldH + f.rtH, `${styleKey} sweet spot`);
+  }
+  assert.deepEqual(speed.styleSpeedTag('pita', { kitchenTemp: 22, fr: false }), { text: 'From 3 h', label: 'Ready at the earliest 3 hours after you start' });
+  assert.deepEqual(speed.styleSpeedTag('pita', { kitchenTemp: 22, fr: true }), { text: 'Dès 3 h', label: 'Prêt au plus tôt 3 heures après le début' });
+  assert.equal(speed.styleSpeedTag('neapolitan', { fr: false }).text, 'From 8 h · best overnight');
+  assert.equal(speed.styleSpeedTag('neapolitan', { fr: true }).text, 'Dès 8 h · idéal sur une nuit');
+  assert.equal(speed.styleSpeedTag('pain_levain', { fr: false }).text, 'Overnight · needs a starter');
+  assert.equal(speed.styleSpeedTag('sourdough', { fr: true }).text, 'Sur une nuit · avec levain');
+  const picker = read('app/components/StylePicker.tsx');
+  assert.match(picker, /aria-describedby=\{speed\?`bh-speed-\$\{key\}`:undefined\}/);
+});
+test('C: the Today chip offers the first meal slot today, never after 9:30pm or with a night step; else "Too late for today"', () => {
+  const picker = read('app/components/SchedulePicker.tsx');
+  assert.match(picker, /for\(const slot of \[at\(12,30\),at\(19,0\)\]\)/);
+  assert.match(picker, /const latest=\+at\(21,30\);/);
+  assert.match(picker, /if\(newNightHandsOn\(acts,blocks\)\.length\|\|findAvailabilityConflicts\(acts,blocks,now\)\.length\)return null;/);
+  assert.match(picker, /`Too late for today: this dough needs about \$\{todayTarget\.tooLateH\} h\.`/);
+  assert.match(picker, /`Trop tard pour aujourd’hui : cette pâte demande environ \$\{todayTarget\.tooLateH\} h\.`/);
+  assert.match(picker, /\{isFr\?'Aujourd’hui':'Today'\} · \{fmtCardHM\(todayTarget\.candidate\.bake,isFr\)\}/);
+});
