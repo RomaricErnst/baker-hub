@@ -241,6 +241,8 @@ function RecipeCard({ r, onUpdate, onLoad, onDelete }: {
 export default function Header({
   units = 'metric',
   onUnitsChange,
+  measure = 'scale',
+  onMeasureChange,
   onBeforeLocaleChange,
   onLoadRecipe,
   recipeGenerated,
@@ -271,6 +273,9 @@ export default function Header({
   currentBakeActive = false,
 }: {
   units?: UnitSystem;
+  /** Cups and spoons instead of a scale (round 31, design pass B (ii)). */
+  measure?: 'scale' | 'noScale';
+  onMeasureChange?: (m: 'scale' | 'noScale') => void;
   onUnitsChange?: (u: UnitSystem) => void;
   onBeforeLocaleChange?: () => void;
   onLoadRecipe?: (r: SavedRecipe) => void;
@@ -662,6 +667,7 @@ export default function Header({
           {menuPage === 'settings' && <div style={{display:'grid',gap:18}}>
             <label>{locale === 'fr' ? 'Langue' : 'Language'}<select value={locale} onChange={e=>{onBeforeLocaleChange?.();router.replace(pathname,{locale:e.target.value});setMenuOpen(false);}} style={{...menuButton,width:'100%',marginTop:6}}><option value="en">English</option><option value="fr">Français</option></select></label>
             <label>{locale === 'fr' ? 'Unités' : 'Units'}<select value={units} onChange={e=>onUnitsChange?.(e.target.value as 'metric'|'imperial')} style={{...menuButton,width:'100%',marginTop:6}}><option value="metric">{locale === 'fr' ? 'Métriques · g, °C' : 'Metric · g, °C'}</option><option value="imperial">{locale === 'fr' ? 'Impériales · oz, °F' : 'Imperial · oz, °F'}</option></select></label>
+            {onMeasureChange && <label data-measure-setting style={{display:'flex',alignItems:'center',gap:10,minHeight:44}}><input type="checkbox" checked={measure === 'noScale'} onChange={e=>onMeasureChange(e.target.checked ? 'noScale' : 'scale')} style={{width:22,height:22,margin:0,accentColor:'var(--terra)'}}/>{locale === 'fr' ? 'Tasses et cuillères (sans balance)' : 'Cups & spoons (no scale)'}</label>}
             <label>{locale === 'fr' ? 'Noms des ingrédients pour :' : 'Ingredient names for:'}<select value={shoppingLocation} onChange={e=>{const location=e.target.value;setShoppingLocation(location);try{localStorage.setItem('bh_shopping_location',location);}catch{}window.dispatchEvent(new CustomEvent('bh-shopping-location',{detail:location}));}} style={{...menuButton,width:'100%',marginTop:6}}>
               {[['singapore',locale==='fr'?'Singapour':'Singapore'],['france','France'],['uk',locale==='fr'?'Royaume-Uni':'UK'],['us',locale==='fr'?'États-Unis':'US'],['australia',locale==='fr'?'Australie':'Australia'],['international','International']].map(([value,label])=><option key={value} value={value}>{label}</option>)}
             </select></label>

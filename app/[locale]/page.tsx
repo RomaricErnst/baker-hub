@@ -112,6 +112,7 @@ import UnitInput from '@/app/components/UnitInput';
 import { yeastRowLabel, autoPctPlaceholder, roundShownPct } from '../utils/yeastRow';
 import { choosePrefermentYeastTiming, prefermentYeastTiming, prefermentWindowMiss, normalizePrefYeastOverride, prefermentYeastStorages, prefermentMassG, prefermentYeastBounds, PREF_YEAST_MIN_PCT, PREF_YEAST_MAX_PCT, type FlourPreferment } from '../utils/prefermentYeast';
 import { buildMaestroContext } from '../utils/maestroContext';
+import type { MeasureMode } from '../utils/kitchenMeasures';
 import { isTraditionalOven, traditionalPreheatExtraMin } from '../utils/ovenPreheat';
 
 
@@ -1131,6 +1132,15 @@ export default function Home() {
     }
     return 'metric';
   });
+  // Kitchen scale or cups and spoons (round 31, design pass B (ii)): a setting apart from metric/imperial.
+  const [measure, setMeasure] = useState<MeasureMode>(() => {
+    if (typeof window !== 'undefined') return localStorage.getItem('bh_measure') === 'noScale' ? 'noScale' : 'scale';
+    return 'scale';
+  });
+  function setMeasureAndPersist(m: MeasureMode) {
+    setMeasure(m);
+    if (typeof window !== 'undefined') localStorage.setItem('bh_measure', m);
+  }
   function setUnitsAndPersist(u: UnitSystem) {
     setUnits(u);
     if (typeof window !== 'undefined') localStorage.setItem('bh_units', u);
@@ -5686,6 +5696,8 @@ export default function Home() {
         <Header
           units={units}
           onUnitsChange={setUnitsAndPersist}
+          measure={measure}
+          onMeasureChange={setMeasureAndPersist}
           onLoadRecipe={loadRecipe}
           recipeGenerated={recipeGenerated}
           sessionSaved={sessionSaved}
@@ -6379,6 +6391,7 @@ export default function Home() {
                             fermEquivHours={schedule ? schedule.totalRTHours + schedule.totalColdHours * 0.18 : 0}
                             totalColdHours={schedule ? schedule.totalColdHours : 0}
                             mode={tab}
+                            measure={measure} onMeasureChange={tab==='simple'?setMeasureAndPersist:undefined}
                             bakeType={bakeType ?? 'pizza'}
                             flourBlend={flourBlend}
                             units={units}
@@ -6472,7 +6485,7 @@ export default function Home() {
               {!recipeGenerated ? null : schedule && recipe && mixerType && (<>
                 {destination==='protocol'&&eatTime&&prepOverview&&<PreparationTimingSummary calendarOutdated={calendarOutdated} clash={executionClash||preparationBusy} clashText={planClashText} nightLine={entryNightView('preparation')} fr={fr} locale={locale} startAt={firstRecipeAction} startLabel={firstRecipeActionLabel} bakeAt={eatTime} helperAt={coveredFridgeRemovalAt} onAdjustTiming={editRecipeTiming} onAddToCalendar={addPlanToCalendar} afterMix={recordedMixAt!==undefined?{mixAt:recordedMixAt,onApply:moveBakeAfterMix}:undefined}/>}
                 <BakeGuide
-                  pizzaDiameterCm={bakeType==='pizza'?pizzaDiameter:undefined} takeOutNote={shortOutLine??undefined}
+                  pizzaDiameterCm={bakeType==='pizza'?pizzaDiameter:undefined} takeOutNote={shortOutLine??undefined} measure={measure}
                   onStarterFed={event=>tickStarterFeed(event,true)} onStarterFedAt={(event,at)=>updateStarterAfterMissedFeed(at,event)} onMixDoneAt={recordMixAt} openMixRequest={openMixRequest} onStarterUnfed={event=>tickStarterFeed(event,false)} starterFedTimes={starterFedTimes}
                   preparationMade={!!execution} mixingMade={!!mixExecution||execution?.method==='none'} onMixComplete={!isUnleavened?recordGuideMix:undefined} onPreparationComplete={!isUnleavened&&yeastType!=='sourdough'&&prefermentType!=='none'?done=>{if(done)markPreparationMade(plannedPreparationAt,true);else if(!mixExecution){setExecution(undefined);saveSession(buildSessionPayload({execution:undefined}));}}:undefined}
                   onBackToRecipe={()=>openDestination('recipe')}
@@ -6532,7 +6545,7 @@ export default function Home() {
                 <PizzaParty
                   onAddBalls={count=>chooseNumItems(count)}
                   locale={locale}
-                  maestroContext={buildMaestroContext({recipe, schedule, styleKey, numItems, hydration: recipe?.hydration ?? 0, kitchenTemp, prefermentType, ovenType, locale, units})}
+                  maestroContext={buildMaestroContext({recipe, schedule, styleKey, numItems, hydration: recipe?.hydration ?? 0, kitchenTemp, prefermentType, ovenType, locale, units, measure})}
                   kitchenTemp={kitchenTemp} prefermentType={prefermentType}
                   countKnown={qtyChosen||!!recipeGenerated} tallyInBar
                   bakeTime={eatTime ?? new Date()}
@@ -7210,6 +7223,7 @@ export default function Home() {
                             fermEquivHours={schedule ? schedule.totalRTHours + schedule.totalColdHours * 0.18 : 0}
                             totalColdHours={schedule ? schedule.totalColdHours : 0}
                             mode={tab}
+                            measure={measure}
                             bakeType={bakeType ?? 'pizza'}
                             prefermentType={prefermentType}
                             priorityOverride={priorityOverride}
@@ -7307,7 +7321,7 @@ export default function Home() {
               {!recipeGenerated ? null : schedule && advancedRecipe && mixerType && (<>
                 {destination==='protocol'&&eatTime&&prepOverview&&<PreparationTimingSummary calendarOutdated={calendarOutdated} clash={executionClash||preparationBusy} clashText={planClashText} nightLine={entryNightView('preparation')} fr={fr} locale={locale} startAt={firstRecipeAction} startLabel={firstRecipeActionLabel} bakeAt={eatTime} helperAt={coveredFridgeRemovalAt} onAdjustTiming={editRecipeTiming} onAddToCalendar={addPlanToCalendar} afterMix={recordedMixAt!==undefined?{mixAt:recordedMixAt,onApply:moveBakeAfterMix}:undefined}/>}
                 <BakeGuide
-                  pizzaDiameterCm={bakeType==='pizza'?pizzaDiameter:undefined} takeOutNote={shortOutLine??undefined}
+                  pizzaDiameterCm={bakeType==='pizza'?pizzaDiameter:undefined} takeOutNote={shortOutLine??undefined} measure={measure}
                   onStarterFed={event=>tickStarterFeed(event,true)} onStarterFedAt={(event,at)=>updateStarterAfterMissedFeed(at,event)} onMixDoneAt={recordMixAt} openMixRequest={openMixRequest} onStarterUnfed={event=>tickStarterFeed(event,false)} starterFedTimes={starterFedTimes}
                   preparationMade={!!execution} mixingMade={!!mixExecution||execution?.method==='none'} onMixComplete={!isUnleavened?recordGuideMix:undefined} onPreparationComplete={!isUnleavened&&yeastType!=='sourdough'&&prefermentType!=='none'?done=>{if(done)markPreparationMade(plannedPreparationAt,true);else if(!mixExecution){setExecution(undefined);saveSession(buildSessionPayload({execution:undefined}));}}:undefined}
                   onBackToRecipe={()=>openDestination('recipe')}
@@ -7367,7 +7381,7 @@ export default function Home() {
                 <PizzaParty
                   onAddBalls={count=>chooseNumItems(count)}
                   locale={locale}
-                  maestroContext={buildMaestroContext({recipe, schedule, styleKey, numItems, hydration: recipe?.hydration ?? 0, kitchenTemp, prefermentType, ovenType, locale, units})}
+                  maestroContext={buildMaestroContext({recipe, schedule, styleKey, numItems, hydration: recipe?.hydration ?? 0, kitchenTemp, prefermentType, ovenType, locale, units, measure})}
                   kitchenTemp={kitchenTemp} prefermentType={prefermentType}
                   countKnown={qtyChosen||!!recipeGenerated} tallyInBar
                   bakeTime={eatTime ?? new Date()}

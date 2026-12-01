@@ -250,3 +250,31 @@ test('A: busy times in words, never "work"; the stored labels are kept', () => {
   assert.equal(DEFAULT_BLOCKERS.work.enabled, false, 'weekday daytimes are never pre-applied');
   assert.equal(DEFAULT_BLOCKERS.sleep.enabled, true);
 });
+
+// ── Part 2 B: no scale ─────────────────────────────────────────────────────────────────────────────────────────────
+test('B: volumes — Simple shows ml and spoons; without a scale flour and starter get cups; Custom keeps grams', () => {
+  const k = require('../app/utils/kitchenMeasures.ts');
+  assert.equal(k.volumeText('water', 750, 'metric', 'en'), '750 ml');
+  assert.equal(k.volumeText('water', 750, 'metric', 'fr'), '750 ml');
+  assert.equal(k.volumeText('salt', 28, 'metric', 'en'), '4 ⅝ tsp table salt');
+  assert.equal(k.volumeText('oil', 23, 'metric', 'en'), '1 ½ tbsp');
+  assert.equal(k.volumeText('flour', 1137, 'imperial', 'en'), 'About 9 ½ cups');
+  assert.equal(k.volumeText('flour', 1137, 'metric', 'fr'), 'Environ 9 tasses of'.replace(' of', '') || '');
+  assert.equal(k.volumeText('starter', 100, 'imperial', 'en'), 'About ½ cup, stirred down');
+  assert.equal(k.iceCubes(100, 'en'), 'about 4 ice cubes');
+  assert.equal(k.iceCubes(100, 'fr'), 'environ 4 glaçons');
+  const simple = { simple: true, measure: 'scale', units: 'metric' }, custom = { simple: false, measure: 'scale', units: 'metric' };
+  assert.equal(k.volumeShown('water', simple), true);
+  assert.equal(k.volumeShown('flour', simple), false, 'flour in cups is never the default');
+  assert.equal(k.volumeShown('water', custom), false, 'Custom keeps grams and %');
+  assert.equal(k.volumeShown('flour', { ...custom, measure: 'noScale' }), true, 'without a scale Custom adds cups as a sub-line');
+  assert.equal(k.volumeShown('salt', { ...simple, units: 'imperial' }), false, 'imperial salt is already in teaspoons');
+  assert.match(k.FLOUR_CUP_CAVEAT.en, /^Cups are approximate\. Spoon the flour into the cup and level it; don't scoop or pack\./);
+  const out = read('app/components/RecipeOutput.tsx');
+  assert.match(out, /'Pas de balance \?' : 'No kitchen scale\?'/);
+  assert.match(out, /const swap = !!volLine && m\.simple && m\.measure === 'noScale';/);
+  const header = read('app/components/Header.tsx');
+  assert.match(header, /'Tasses et cuillères \(sans balance\)' : 'Cups & spoons \(no scale\)'/);
+  const page = read('app/[locale]/page.tsx');
+  assert.match(page, /localStorage\.getItem\('bh_measure'\) === 'noScale'/);
+});

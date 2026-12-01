@@ -186,3 +186,27 @@ export function guardSpoonAmounts(answer: string, measures: KitchenMeasure[], lo
   }
   return { text: out.join(' '), replaced };
 }
+
+export type VolumeKind = 'flour' | 'water' | 'milk' | 'salt' | 'oil' | 'sugar' | 'starter';
+/** The volume beside (or, without a scale in Simple, instead of) a weight on the Recipe (design pass B):
+ *  "750 ml", "4 ⅝ tsp table salt", "1 ½ tbsp", "About 9 ½ cups", "About ½ cup, stirred down". */
+export function volumeText(kind: VolumeKind, g: number, units: UnitSystem, locale: string): string | null {
+  if (!(g > 0)) return null;
+  const f = fr(locale);
+  switch (kind) {
+    case 'water': return displayVolume(g, 'water', units, locale);
+    case 'milk': return displayVolume(g, 'milk', units, locale);
+    case 'salt': return f ? `${saltSpoons(g, locale)} de sel fin` : `${saltSpoons(g, locale)} table salt`;
+    case 'oil': return tbspFor(g, OIL_G_PER_TBSP, locale);
+    case 'sugar': return tbspFor(g, SUGAR_G_PER_TBSP, locale);
+    case 'flour': return f ? `Environ ${flourCups(g, units, locale)}` : `About ${flourCups(g, units, locale)}`;
+    case 'starter': return f ? `Environ ${starterCups(g, units, locale)}, remué` : `About ${starterCups(g, units, locale)}, stirred down`;
+  }
+}
+/** Which volumes show: in Simple, water, milk, salt (metric), oil and sugar always; without a scale, flour and starter
+ *  too, in every mode. Flour in cups is never the default ("Must not get worse" 4). */
+export function volumeShown(kind: VolumeKind, o: { simple: boolean; measure: MeasureMode; units: UnitSystem }): boolean {
+  if (kind === 'salt' && o.units === 'imperial') return false; // already in teaspoons (round 29, H1)
+  if (o.measure === 'noScale') return true;
+  return o.simple && kind !== 'flour' && kind !== 'starter';
+}
