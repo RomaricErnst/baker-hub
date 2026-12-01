@@ -2297,7 +2297,7 @@ export default function BakeGuide({takeOutNote,sharedOven,sharedStarterFeed,onSt
             ) as { bold: string; note: string }[])} />
           ) : panGuide ? <Steps items={ovenSteps(panGuide.preheat[l])} /> : ovenType === 'pizza_oven' ? (
             <Steps items={ovenConstruction === 'masonry' ? [
-              { bold: l === 'fr' ? 'Chauffez la sole et la voûte à cœur.' : 'Heat the floor and dome thoroughly.', note: l === 'fr' ? 'Suivez le temps de chauffe de votre four à pizza traditionnel.' : 'Follow your traditional pizza oven’s heat-up instructions.' },
+              { bold: l === 'fr' ? 'Chauffez la sole et la voûte à cœur.' : 'Heat the floor and dome thoroughly.', note: l === 'fr' ? 'Allumez le feu environ 1 h 30 avant la première pizza : la sole et la voûte doivent garder leur chaleur.' : 'Light the fire about 1 h 30 before the first pizza: the floor and dome need it to hold their heat.' },
               { bold: l === 'fr' ? 'Contrôlez la température de la sole avant d’enfourner.' : 'Check the floor temperature before launching.', note: l === 'fr' ? 'Laissez-la remonter entre deux pizzas.' : 'Let it recover between pizzas.' },
             ] : ovenConstruction === 'tabletop' ? ovenSteps(l === 'fr' ? [
               { bold: 'Allumez le four à fond', note: 'gaz ou bois : flamme haute, sole visée 400–450 °C' },

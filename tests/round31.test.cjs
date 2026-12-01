@@ -170,3 +170,23 @@ test('6: Ask answers sit in a live region and take focus; pizza cards hold no ne
   const picker = read('app/components/SchedulePicker.tsx');
   assert.match(picker, /: pickFocused \? defaultPickValue : ''\}/);
 });
+
+// ── 7. Traditional oven preheat ────────────────────────────────────────────────────────────────────────────────────
+test('7: a traditional oven fires 90 min before the bake, never into a busy time or the night', () => {
+  const op = require('../app/utils/ovenPreheat.ts');
+  assert.equal(op.TRADITIONAL_OVEN_PREHEAT_MIN, 90);
+  assert.equal(op.isTraditionalOven('pizza_oven', 'masonry'), true);
+  assert.equal(op.isTraditionalOven('pizza_oven', 'tabletop'), false);
+  assert.equal(op.isTraditionalOven('wood_fired', undefined), true);
+  const at = (h, m = 0) => new Date(2026, 11, 12, h, m);
+  assert.equal(op.traditionalPreheatExtraMin(at(20), [], 45), 45, 'free evening: 90 min in all');
+  // Busy until 18:00, bake at 19:00: the fire starts as the busy time ends (a quick step on its edge, rule E1).
+  assert.equal(op.traditionalPreheatExtraMin(at(19), [{ from: at(9), to: at(18), label: 'Work · ' }], 45), 15);
+  // An 8:00 bake: 6:30 would be a new night step; the fire starts at 7:00.
+  assert.equal(op.traditionalPreheatExtraMin(at(8), [], 45), 15);
+  // A 7:30 bake already fires at 6:45, in the night: the plan has that step either way, so the oven gets its 90 min.
+  assert.equal(op.traditionalPreheatExtraMin(at(7, 30), [], 45), 45);
+  const page = read('app/[locale]/page.tsx');
+  assert.match(page, /Math\.max\(preheatExtraMin, traditionalExtraMin\)/);
+  assert.match(page, /const planPreheatMin = basePreheatMin;/, 'the dough is planned with the oven’s own figure');
+});

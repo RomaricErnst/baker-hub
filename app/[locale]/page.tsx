@@ -112,6 +112,7 @@ import UnitInput from '@/app/components/UnitInput';
 import { yeastRowLabel, autoPctPlaceholder, roundShownPct } from '../utils/yeastRow';
 import { choosePrefermentYeastTiming, prefermentYeastTiming, prefermentWindowMiss, normalizePrefYeastOverride, prefermentYeastStorages, prefermentMassG, prefermentYeastBounds, PREF_YEAST_MIN_PCT, PREF_YEAST_MAX_PCT, type FlourPreferment } from '../utils/prefermentYeast';
 import { buildMaestroContext } from '../utils/maestroContext';
+import { isTraditionalOven, traditionalPreheatExtraMin } from '../utils/ovenPreheat';
 
 
 // ── Constants ────────────────────────────────
@@ -2122,7 +2123,10 @@ export default function Home() {
   // "12:45" in the plan beside "20 min" on its step. An oven preheat is put on that grid by starting it earlier
   // (20 → 30 min); the dough is still planned with the oven's own figure, so only the Preheat step moves (as a
   // longer preheat chosen on the plan does). A griddle's few minutes are left as they are.
-  const preheatMin = basePreheatMin >= 15 ? Math.ceil((basePreheatMin + preheatExtraMin) / 15) * 15 : basePreheatMin + preheatExtraMin;
+  // A traditional (masonry or wood-fired) oven's fire takes about 90 min (round 31, item 7, `traditionalPreheatExtraMin`):
+  // like a longer preheat, it moves the Preheat step only, never into a busy time or an undeclared night.
+  const traditionalExtraMin = isTraditionalOven(ovenType, ovenConstruction) && eatTime ? traditionalPreheatExtraMin(eatTime, blocks, basePreheatMin) : 0;
+  const preheatMin = basePreheatMin >= 15 ? Math.ceil((basePreheatMin + Math.max(preheatExtraMin, traditionalExtraMin)) / 15) * 15 : basePreheatMin + preheatExtraMin;
   const planPreheatMin = basePreheatMin;
   const shownPreheatExtraMin = preheatMin - planPreheatMin;
   // Bake again's fridge-exit lead; `exitLeadMin` below is what every schedule is built with (an entered yeast's fit wins).
