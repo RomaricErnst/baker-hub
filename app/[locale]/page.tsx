@@ -3967,8 +3967,13 @@ export default function Home() {
       preheatMin:planPreheatMin,exitLeadMin,mixerType:(mixerType??'hand') as MixerType,numItems,mixingBatches:selectedMixingBatches};
     // Round 9 (owner, 22 Nov 2026): the earliest bake with a plan, night steps allowed (the baker's own choice, named
     // on the sheet), and when it has some, the earliest without them.
-    const later=earliestPrefermentBake({...common,allowNight:true,type:prefermentType,storages:prefStoragesFor(prefermentType),from:new Date(now+prefermentTooCloseBase.naiveH*3600000)});
-    const laterDay=later&&later.nightSteps.length?earliestPrefermentBake({...common,type:prefermentType,storages:prefStoragesFor(prefermentType),from:new Date(+later.bake+900000)}):null;
+    // Round 33 (owner): from the requested clock time on a later day, else (none in the days searched) any time.
+    const searchLater=(o:Partial<Parameters<typeof earliestPrefermentBake>[0]>&{from:Date})=>{
+      const args={...common,type:prefermentType,storages:prefStoragesFor(prefermentType),...o};
+      return (eatTime?earliestPrefermentBake({...args,prefer:eatTime}):null)??earliestPrefermentBake(args);
+    };
+    const later=searchLater({allowNight:true,from:new Date(now+prefermentTooCloseBase.naiveH*3600000)});
+    const laterDay=later&&later.nightSteps.length?searchLater({from:new Date(+later.bake+900000)}):null;
     // Owner decision 1 (22 Nov 2026): a biga that does not fit is offered its cool spot (16–18 °C, 12–20 h) only when a
     // complete plan exists with it at this bake; never chosen for the baker.
     const coolAtBake=prefermentType==='biga'&&!prefStoragesFor('biga').includes(false)&&!!eatTime
