@@ -3094,7 +3094,7 @@ export default function Home() {
       if (!freeExit) return null;
       const outH = Math.round((+eatTime - +exit) / 900000) / 4, freeH = Math.round((+eatTime - +freeExit) / 900000) / 4;
       if (outH >= freeH - 0.25) return null;
-      // Round 31, item 3 (blind review: nobody could parse "… (4 h 45 sans elle)"): what to do, no comparison with a
+      // Round 31, item 3 (blind review: nobody could parse the comparison with the free plan): what to do, no comparison with a
       // plan the baker never saw. Shown on the Recipe and on the take-out step.
       const isFr = locale === 'fr', at = formatClock(exit, locale);
       return isFr ? `Sortez la pâte à ${at}, quand vous êtes libre. Elle a ${bakerHours(outH)} pour se réchauffer avant la cuisson.`
