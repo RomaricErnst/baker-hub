@@ -125,6 +125,20 @@ function TotalRow({ label, grams }: { label: string; grams: string }) {
   </div>;
 }
 
+/** Round 32 (1): in the % column's fixed weight track, an amount with a spoon and a weight ("3 tsp table salt · 18 g",
+ *  imperial salt) did not fit 80 px and widened the page by 56 px; it stacks: the spoons, then the salt's name and the
+ *  grams on small lines, each inside the track. Any other amount is shown as it is. */
+function StackedAmount({ text }: { text: string }) {
+  const parts = text.split(' · ');
+  if (parts.length !== 2) return <>{text}</>;
+  const m = /^(.*?(?:tsp|c\.\u00a0à café|c\. à café))\s+(.+)$/.exec(parts[0]);
+  const lines = m ? [m[2], parts[1]] : [parts[1]];
+  return <span data-stacked-amount style={{ display: 'inline-block', whiteSpace: 'normal', overflowWrap: 'anywhere', maxWidth: '100%' }}>
+    <span style={{ display: 'block' }}>{m ? m[1] : parts[0]}</span>
+    {lines.map((l, i) => <span key={i} style={{ display: 'block', fontSize: 12, fontWeight: 400, color: 'var(--smoke)' }}>{l}</span>)}
+  </span>;
+}
+
 function IngRow({
   label, sub, grams, highlight = false, range = false, advancedPct, noPct = false, wideSub = false, vol, volG,
 }: {
@@ -195,7 +209,7 @@ function IngRow({
         textAlign: 'right',
         whiteSpace: 'nowrap',
         fontVariantNumeric: 'tabular-nums',
-      }}>{grams}</span>
+      }}>{pctCol ? <StackedAmount text={grams} /> : grams}</span>
       {wideSub && subEl}
 
     </div>
