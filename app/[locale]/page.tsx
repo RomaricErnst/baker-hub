@@ -3108,6 +3108,10 @@ export default function Home() {
       if (!freeExit) return null;
       const outH = Math.round((+eatTime - +exit) / 900000) / 4, freeH = Math.round((+eatTime - +freeExit) / 900000) / 4;
       if (outH >= freeH - 0.25) return null;
+      // Round 32 (3): only when the baker is free then, by the plan row's own rule (busyHit, rule E1): an exit the
+      // plan marks "during a busy time" is never called "when you're free".
+      const exitId = schedule.availabilityActions?.find(a => +a.at === +exit && /^cold-out/.test(a.id))?.id ?? 'cold-out';
+      if (blocks.some(block => busyHit({ id: exitId, at: new Date(exit) }, +block.from, +block.to))) return null;
       // Round 31, item 3 (blind review: nobody could parse the comparison with the free plan): what to do, no comparison with a
       // plan the baker never saw. Shown on the Recipe and on the take-out step.
       const isFr = locale === 'fr', at = formatClock(exit, locale);
