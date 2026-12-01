@@ -264,8 +264,9 @@ export default function ProfileSheet({ locale, onClose }: { locale: string; onCl
         <div style={{ fontFamily: 'var(--font-ui)', fontSize: '11px', color: 'var(--smoke)', padding: '0 16px 8px' }}>
           {fr ? 'Le planning évitera ces créneaux dans chaque nouvelle session.' : 'New sessions plan around these windows.'}
         </div>
-        {blockerRow('sleep', fr ? 'Nuit' : 'Night')}
-        {blockerRow('work', fr ? 'Travail' : 'Work')}
+        {/* Round 31 (design A2): the same words as the bake-time question; never "work". */}
+        {blockerRow('sleep', fr ? 'Je dors' : 'Asleep')}
+        {blockerRow('work', fr ? 'En semaine, en journée' : 'Weekday daytimes')}
 
       </div>
     </>

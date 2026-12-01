@@ -115,9 +115,8 @@ test('P: the clash sentence names the step and its time; Preparation has no sepa
   const picker = read('app/components/SchedulePicker.tsx');
   assert.doesNotMatch(picker, /Cet horaire ne laisse pas le bon temps à la pâte/);
   assert.match(picker, /tomberait \$\{fmtCardDT\(at,true\)\}, une heure déjà passée/);
-  // Round 23: the short form ("Biga à ven. 19h30 : trop peu de temps pour cuire à 15h30.").
-  assert.match(picker, /\$\{short\} à \$\{day\} : trop peu de temps pour cuire à/);
-  assert.match(picker, /\$\{short\} at \$\{day\} leaves too little time for a/);
+  // Round 31, item 4 superseded round 23's short form: the earliest start, how late, and the bake that fits.
+  assert.match(picker, /return tooLateSentence\(\{start:at,eat:pendingEatTime/);
   require('./load-production.cjs');
   const React = require('react'), { renderToStaticMarkup } = require('react-dom/server');
   const Status = require('../app/components/BakeStartStatus.tsx').default;

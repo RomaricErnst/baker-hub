@@ -5,7 +5,7 @@
 import { displayWeight, displaySaltWeight, type UnitSystem } from '../utils/units';
 import { formatYeastDose } from '../utils/prefermentDose';
 
-export interface DoughShoppingItem { name: string; amount: string; tickKey?: string; hint?: string }
+export interface DoughShoppingItem { name: string; amount: string; tickKey?: string; hint?: string; kind?: 'oil' }
 
 interface DoughShoppingRecipe {
   flour: number; salt: number; oil?: number; sugar?: number;
@@ -120,7 +120,7 @@ export function doughShoppingItems(input: {
     items.push({ tickKey: 'dough_sugar', name: fr ? 'Sucre' : 'Sugar', amount: sugar < 10 ? displayWeight(sugar, units, locale).replace(' ', ' ') : weight(sugar) });
   }
   if ((recipe.oil ?? 0) > 0) {
-    items.push({ tickKey: leavened ? 'dough_3' : 'dough_2', name: fr ? 'Huile d’olive' : 'Olive oil', amount: weight(recipe.oil ?? 0) });
+    items.push({ tickKey: leavened ? 'dough_3' : 'dough_2', name: fr ? 'Huile d’olive' : 'Olive oil', amount: weight(recipe.oil ?? 0), kind: 'oil' });
   }
   // Milk, eggs and butter of an enriched dough (brioche, pain de mie, pain viennois).
   const enrichment = recipe.enrichment;

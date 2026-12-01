@@ -192,7 +192,7 @@ for(const fr of [false,true]){
    // Owner (25 Nov 2026): the tally rides in the Your bake bar once a pizza is picked.
    const tally=page.locator('[data-navigator-bake]').filter({hasText:L(/of 4 chosen/,/sur 4 choisie/)});
    await expect(tally).toHaveCount(0);
-   const card=page.getByRole('button',{name:/^Margherita(?: · \d+)?$/});
+   const card=page.getByRole('group',{name:/^Margherita(?: · \d+)?$/});
    await card.getByRole('button',{name:/^\+/}).tap();
    await expect(page.locator('[data-navigator-bake]')).toHaveText(L('· 1 of 4 chosen','· 1 sur 4 choisie'));
    for(let i=0;i<4;i++)await card.getByRole('button',{name:/^\+/}).tap();
@@ -232,7 +232,7 @@ for(const fr of [false,true]){
    await pizza.close();
    const loaf=await visit(context,'2026-11-25T20:05:00+08:00',fr);
    await loaf.getByRole('button',{name:L('Bread & meals','Pain & repas'),exact:true}).tap();
-   await loaf.getByRole('button',{name:'Pain au levain',exact:true}).tap();
+   await loaf.getByRole('button',{name:/^(?:Pain au levain|Sourdough loaf)$/}).tap();
    await loaf.getByRole('button',{name:fr?/^Quantité →$/:/^Quantity →$/}).tap();
    await forward(loaf).tap();
    if(await loaf.getByRole('slider').count()){await loaf.getByRole('slider').first().fill('22');await forward(loaf).tap();}
@@ -255,7 +255,9 @@ for(const fr of [false,true]){
    const sharedLine=await page.locator('[data-starter-feed-line]').filter({hasText:L(/for both bakes/,/pour les deux fournées/)}).first().textContent();
    const ratio=sharedLine.match(/1:(\d+(?:[.,]\d+)?):/)?.[1];
    expect(ratio).toBeTruthy();
-   await expect(page.locator('[data-recipe-stages]').first()).toContainText(`1:${ratio}:${ratio}`);
+   // Round 31 (design D): Simple folds the stages under "See the whole formula" and says a feed in plain words.
+   const whole=page.locator('[data-whole-formula]:visible');if(await whole.count())await whole.locator('summary').tap();
+   await expect(page.locator('[data-recipe-stages]').first()).toContainText(await whole.count()?(ratio==='1'?L('equal weights of starter, flour and water','même poids de levain, farine et eau'):L(`${ratio} times as much flour and water as starter`,`${ratio} fois plus de farine et d’eau que de levain`)):`1:${ratio}:${ratio}`);
    // Shopping: the starter's flour once, no "Active starter —".
    await section(page,fr,L('Shopping list','Liste de courses'));
    await expect(page.getByText(L(/includes \d+ g in the starter/,/dont \d+\s*g dans le levain/)).filter({visible:true})).toHaveCount(0);

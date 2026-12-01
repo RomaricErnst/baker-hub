@@ -3,6 +3,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useLocale } from 'next-intl';
 import { createClient } from '@/app/lib/supabase/client';
+import { shopQty } from '@/app/utils/shopAmount';
 
 type Locale = { en: string; fr: string };
 
@@ -41,21 +42,10 @@ const SECTION_LABELS: Record<string, Locale> = {
   spice:   { en: 'Sauce & Pantry',  fr: 'Sauces & Épicerie' },
 };
 
-const UNIT_LABELS: Record<string, Locale> = {
-  g:      { en: 'g',       fr: 'g' },
-  ml:     { en: 'ml',      fr: 'ml' },
-  pcs:    { en: 'pcs',     fr: 'pcs' },
-  slices: { en: 'slices',  fr: 'tranches' },
-  leaves: { en: 'leaves',  fr: 'feuilles' },
-  sprigs: { en: 'sprigs',  fr: 'brins' },
-  tbsp:   { en: 'tbsp',    fr: 'càs' },
-  pinch:  { en: 'pinches', fr: 'pincées' },
-  drizzle:{ en: 'drizzles', fr: 'filets' },
-};
 
 function formatQty(amount: number, unit: string, l: 'en' | 'fr'): string {
-  const label = UNIT_LABELS[unit]?.[l] ?? unit;
-  return `${amount} ${label}`;
+  // The same shop amounts as the list it was shared from (round 31, item 2): never a float.
+  return shopQty(amount, unit, l);
 }
 
 export default function ListClient({ shareId }: { shareId: string }) {

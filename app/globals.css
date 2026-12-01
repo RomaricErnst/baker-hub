@@ -228,6 +228,13 @@ body {
   .bh-header { padding-inline: 16px !important; }
   .bh-header-menu, .bh-header-save { padding-inline: 6px !important; }
 }
+/* 150 % zoom on a 390 px phone is a 260 px page (round 31, item 9: "bakerhub." ran under « Enregistrer »): a smaller
+   wordmark and controls, and the wordmark never paints outside its own box. */
+@media (max-width: 300px) {
+  .bh-header { padding-inline: 8px !important; gap: 4px; }
+  .bh-wordmark { font-size: 19px !important; overflow: hidden; }
+  .bh-header-menu, .bh-header-save { padding-inline: 4px !important; font-size: 14px !important; }
+}
 
 
 /* ── Type roles ───────────────────────────────
@@ -812,7 +819,9 @@ summary.bh-chevron-inline::-webkit-details-marker { display:none; }
 /* At 320–360 px a one-line bottom-bar label gets the button's side padding back (round 20: « Courses et prépa → » was
    one pixel short at 320 in Chromium and ellipsised in WebKit, whose Figtree runs a little wider). */
 @media (max-width: 360px) { .bh-step-actions .bh-cta-one-line { padding-left: 10px !important; padding-right: 10px !important; } }
-/* A busy-time preset that is not applied reads as an offer (a dashed outline), never as a choice already made
-   (20 Nov 2026 round 6, Wei Ling read "Weekdays 9:00am – 6:00pm" as set). Applied chips keep the cream fill,
-   brown border and tick. No generated text: it would join the button's accessible name. */
-details:has(> summary[data-busy-question]) button[aria-pressed="false"]{border-style:dashed !important;background:transparent !important}
+/* Below 300 px (150 % zoom) a label never ends in an ellipsis: it may take a second line (round 31, item 9). */
+@media (max-width: 300px) {
+  .bh-cta-one-line, .bh-step-actions .bh-cta-one-line { white-space: normal; text-align: center; line-height: 1.25; }
+  .bh-cta-one-line > .bh-cta-text { overflow: visible; text-overflow: clip; overflow-wrap: anywhere; }
+}
+/* Busy times are native checkboxes since round 31 (design A2): the dashed "offer" chip is gone. */

@@ -21,7 +21,8 @@ export function needsScaleHelp(grams: number): boolean {
 
 // The usual measuring spoons, with ⅓ and ⅔ (marked on most sets, and the halfway reading a baker can level).
 const SPOONS = [[1 / 8, '⅛'], [1 / 4, '¼'], [1 / 3, '⅓'], [1 / 2, '½'], [2 / 3, '⅔'], [3 / 4, '¾'], [1, '1'], [1.5, '1½'], [2, '2']] as const;
-const GRAMS_PER_TSP = 7 / 2.25; // packet convention: 7 g = 2¼ tsp
+export const YEAST_G_PER_TSP = 7 / 2.25; // packet convention: 7 g = 2¼ tsp
+const GRAMS_PER_TSP = YEAST_G_PER_TSP;
 
 /** One spoon to measure with (20 Nov 2026 round 6, Maya and Wei Ling: "between ¼ and ½ tsp" left them guessing):
  *  the nearest spoon within 12 % ("≈ ⅓ tsp"); else "a scant ½ tsp" just under a spoon (at least 80 % of it), or

@@ -59,7 +59,7 @@ export function waterSplit({waterGrams,targetTemp,kitchenTemp,fridgeTemp,source=
  *  a thermometer. help is true only when the preparation has steps worth a toggle (ice, or a
  *  water source the baker measured). Kneading equipment is never mentioned here: Simple assumes
  *  hand kneading, and Custom sets the equipment explicitly. */
-export function waterGuideLine(args: Parameters<typeof waterSplit>[0] & { locale: string; units: UnitSystem }): { text: string; help: boolean } {
+export function waterGuideLine(args: Parameters<typeof waterSplit>[0] & { locale: string; units: UnitSystem; noScale?: { water: (g: number) => string; ice: (g: number) => string } }): { text: string; help: boolean } {
   const { waterGrams: grams, targetTemp, kitchenTemp, fridgeTemp, source = 'room', locale, units } = args;
   const fr = locale === 'fr';
   const split = waterSplit(args);
@@ -72,6 +72,8 @@ export function waterGuideLine(args: Parameters<typeof waterSplit>[0] & { locale
     const liquid = entered && args.measuredWaterTemp != null
       ? (fr ? `d’eau à ${displayTemp(args.measuredWaterTemp, units, 'fr')}` : `water at ${displayTemp(args.measuredWaterTemp, units)}`)
       : source === 'fridge' ? (fr ? 'd’eau sortie du réfrigérateur' : 'water from the fridge') : (fr ? 'd’eau à température ambiante' : 'room-temperature water');
+    // Without a scale (round 31, design pass B): the water in ml, the ice in cubes.
+    if (args.noScale) return { text: `${args.noScale.water(split.water)} ${liquid} + ${args.noScale.ice(split.ice)}`, help: true };
     return { text: fr ? `${w(split.water)} ${liquid} + ${w(split.ice)} de glace` : `${w(split.water)} ${liquid} + ${w(split.ice)} ice`, help: true };
   }
   if (source !== 'room') return { text: fr ? `environ ${temp}` : `about ${temp}`, help: true };

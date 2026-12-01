@@ -23,6 +23,7 @@ import { loadCustomPizzas, type CustomPizzaDef } from '../lib/profile';
 import PizzaPlaceholder from './PizzaPlaceholder';
 import { SHOPPING_NOTE_FR } from '../lib/shoppingNoteTranslations';
 import { shoppingAmount } from '../lib/doughShopping';
+import { pizzaQty, shopQty, toppingOilNote } from '../utils/shopAmount';
 import { filterPizzasByCourse, type Locale, type FlavorChip } from '../lib/toppingTypes';
 import SelectionCoverage from './pizzaParty/SelectionCoverage';
 import BottomActions from './BottomActions';
@@ -194,7 +195,7 @@ interface Props {
   onGoToMyDough?: () => void;
   /** Dough ingredients from the generated recipe — shown as a
       "For your dough" section so the baker shops once. */
-  recipeIngredients?: Array<{ name: string; amount: string; tickKey?: string; hint?: string }>;
+  recipeIngredients?: Array<{ name: string; amount: string; tickKey?: string; hint?: string; kind?: string }>;
   onSelectionBack?:()=>void;
   onBackToRecipe?:()=>void;
   shoppingBackLabel?:string;
@@ -404,18 +405,14 @@ function PizzaCard({ pizza, qty, locale, onQtyChange, onTap, styleKey }: {
   const name = pizza.name[l] ?? pizza.name.en;
 
   return (
+    // Round 31, item 6 (screen reader: the card was a button holding the "+ Margherita" button): the card is a plain
+    // box a finger can tap anywhere; its name is the button that opens the details, the stepper stays apart.
     <div
+      data-pizza-card
+      role="group"
+      aria-label={`${name}${qty > 0 ? ` · ${qty}` : ''}`}
       style={S.card(qty > 0)}
       onClick={onTap}
-      role="button"
-      tabIndex={0}
-      onKeyDown={e => {
-        if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) {
-          e.preventDefault();
-          onTap();
-        }
-      }}
-      aria-label={`${name}${qty > 0 ? ` · ${qty}` : ''}`}
     >
       <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', padding: '12px' }}>
         {/* Left: image spanning all rows */}
@@ -443,9 +440,9 @@ function PizzaCard({ pizza, qty, locale, onQtyChange, onTap, styleKey }: {
         <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: '2px' }}>
           {/* Row 1: name · budget */}
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
-            <span style={{ fontSize: '16px', fontWeight: 700, color: '#2B2420', flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+            <button type="button" data-pizza-open onClick={e => { e.stopPropagation(); onTap(); }} style={{ fontSize: '16px', fontWeight: 700, color: '#2B2420', flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', padding: 0, border: 0, background: 'transparent', font: 'inherit', textAlign: 'left', cursor: 'pointer', minHeight: 24 }}>
               {name}
-            </span>
+            </button>
 
           </div>
           {/* Row 2: story tagline — 2 line max */}
@@ -489,7 +486,7 @@ export function PizzaIngredientDetails({pizza,locale,styleKey}: {pizza: Pizza; l
           const quantity = ingredient.qtyPerPizza;
           const multiplier = style ? ingredient.qtyMultiplierByStyle?.[style] ?? (style === 'newyork' ? NY_TOPPING_AREA : 1) : 1;
           return <div key={ingredient.id} style={{padding:'8px 0',borderBottom:'1px solid var(--border)'}}>
-            <div style={{display:'flex',justifyContent:'space-between',gap:12,fontSize:14}}><strong>{ingredient.name[l]}</strong><span style={{whiteSpace:'nowrap',flexShrink:0}}>{quantity ? formatQty(quantity.amount * multiplier,quantity.unit,locale) : ''}</span></div>
+            <div style={{display:'flex',justifyContent:'space-between',gap:12,fontSize:14}}><strong>{ingredient.name[l]}</strong><span style={{whiteSpace:'nowrap',flexShrink:0}}>{quantity ? pizzaQty(quantity.amount * multiplier,quantity.unit,locale) : ''}</span></div>
             {note && <p style={{fontSize:13,lineHeight:1.5,margin:'4px 0'}}>{note[l]}</p>}
           </div>;
         })}
@@ -766,22 +763,7 @@ export function shoppingNoteText(note: string | Locale | undefined, locale: stri
 }
 
 function formatQty(total: number, unit: string, locale: string): string {
-  const l = locale as 'en' | 'fr';
-  const unitLabels: Record<string, Locale> = {
-    g:      { en: 'g',       fr: 'g' },
-    ml:     { en: 'ml',      fr: 'ml' },
-    pcs:    { en: 'pcs',     fr: 'pièces' },
-    cloves: { en: 'cloves',  fr: 'gousses' },
-    slices: { en: 'slices',  fr: 'tranches' },
-    leaves: { en: 'leaves',  fr: 'feuilles' },
-    sprigs: { en: 'sprigs',  fr: 'brins' },
-    tbsp:   { en: 'tbsp',    fr: 'càs' },
-    pinch:  { en: 'pinches', fr: 'pincées' },
-    drizzle:{ en: 'drizzles', fr: 'filets' },
-  };
-  const singular: Record<string, Locale> = { pcs: {en:'pc',fr:'pièce'}, cloves: {en:'clove',fr:'gousse'}, slices: {en:'slice',fr:'tranche'}, leaves: {en:'leaf',fr:'feuille'}, sprigs: {en:'sprig',fr:'brin'}, pinch: {en:'pinch',fr:'pincée'}, drizzle: {en:'drizzle',fr:'filet'} };
-  const label = (total === 1 ? singular[unit]?.[l] : undefined) ?? unitLabels[unit]?.[l] ?? unit;
-  return `${total} ${label}`;
+  return shopQty(total, unit, locale);
 }
 
 interface ShoppingItem {
@@ -833,10 +815,33 @@ export function mergeShoppingProducts(map: Record<string, MapItem>, l: 'en' | 'f
     mergeInto(map, OLIVE_OILS, primary);
     if (ml > 0) {
       primary.totalAmount = ml; primary.unit = 'ml';
-      primary.qtyNote = drizzles > 0 ? (l === 'fr' ? `+ ${drizzles} filet${drizzles > 1 ? 's' : ''} pour finir` : `+ ${drizzles} drizzle${drizzles > 1 ? 's' : ''} to finish`) : undefined;
+      primary.qtyNote = drizzles > 0 ? (l === 'fr' ? '+ quelques filets pour finir' : '+ a few drizzles to finish') : undefined;
     } else { primary.totalAmount = drizzles; primary.unit = 'drizzle'; }
   }
 }
+
+/** The toppings' olive oil said on the dough's olive oil row, so the list buys oil once (round 31, item 2: "Olive oil
+ *  23 g" for the dough and "Extra virgin olive oil 4.05 drizzles" for the toppings). */
+export function withOneOliveOil<S extends { items: ShoppingItem[] }>(sections: S[], dough: Array<{ name: string; amount: string; tickKey?: string; hint?: string; kind?: string }> | undefined, locale: string) {
+  const oilRow = dough?.find(item => item.kind === 'oil');
+  if (!oilRow) return { sections, recipeIngredients: dough };
+  let ml = 0, drizzles = 0, found = false;
+  const kept = sections.map(section => ({ ...section, items: section.items.filter(item => {
+    if (!OLIVE_OILS.includes(item.id)) return true;
+    found = true;
+    if (item.unit === 'ml') ml += item.totalAmount ?? 0; else if (item.unit === 'drizzle') drizzles += item.totalAmount ?? 0;
+    if (item.qtyNote && /drizzle|filet/.test(item.qtyNote)) drizzles = Math.max(drizzles, 2);
+    return false;
+  }) })).filter(section => section.items.length > 0);
+  if (!found) return { sections, recipeIngredients: dough };
+  const note = toppingOilNote(ml, drizzles, locale);
+  return { sections: kept, recipeIngredients: dough!.map(item => item === oilRow ? { ...item, hint: [item.hint, note].filter(Boolean).join(' · ') } : item) };
+}
+
+/** The cheaper default where the recipe allows it (round 31, item 2): tinned tomatoes, San Marzano as the alternative. */
+const CHEAPER_DEFAULT: Record<string, { name: Locale; was: Locale }> = {
+  san_marzano: { name: { en: 'Tinned tomatoes (whole or crushed)', fr: 'Tomates pelées en boîte' }, was: { en: 'The classic for Neapolitan pizza: sweeter, less acidic', fr: 'La classique de la napolitaine : plus douce, moins acide' } },
+};
 
 export function buildShoppingList(
   qtys: Record<string, number>,
@@ -891,6 +896,14 @@ export function buildShoppingList(
   });
 
   mergeShoppingProducts(ingredientMap, l);
+  for (const [id, cheaper] of Object.entries(CHEAPER_DEFAULT)) {
+    const item = ingredientMap[id];
+    if (!item) continue;
+    item.goodEnough = { name: item.name, note: cheaper.was };
+    item.compromise = undefined;
+    item.name = cheaper.name;
+    item.hardToFind = false;
+  }
 
   Object.values(ingredientMap).forEach(item => {
     item.qtyNote = pizzaShoppingWeightNote(item.id,item.totalAmount,item.unit,locale) || item.qtyNote;
@@ -984,12 +997,12 @@ export function IngredientShoppingHelp({item,location,locale,onLocationChange,on
   </section>;
 }
 
-function ShoppingList({ qtys, locale, numItems, styleKey, recipeIngredients, onGoPrep, onGoPizzas, onBackToRecipe, backLabel, active=true, storagePrefix="bh", baseReady=false }: {
+function ShoppingList({ qtys, locale, numItems, styleKey, recipeIngredients: recipeIngredientsIn, onGoPrep, onGoPizzas, onBackToRecipe, backLabel, active=true, storagePrefix="bh", baseReady=false }: {
   qtys: Record<string, number>;
   locale: string;
   numItems: number;
   styleKey?: string;
-  recipeIngredients?: Array<{ name: string; amount: string; tickKey?: string; hint?: string }>;
+  recipeIngredients?: Array<{ name: string; amount: string; tickKey?: string; hint?: string; kind?: string }>;
   storagePrefix?:string;
   baseReady?:boolean;
   onGoPrep?: () => void;
@@ -1030,7 +1043,9 @@ function ShoppingList({ qtys, locale, numItems, styleKey, recipeIngredients, onG
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ticked]);
 
-  const { sections } = buildShoppingList(qtys, locale, styleKey);
+  const built = buildShoppingList(qtys, locale, styleKey);
+  // Olive oil on one line (round 31, item 2): the toppings' oil joins the dough's olive oil row.
+  const { sections, recipeIngredients } = withOneOliveOil(built.sections, recipeIngredientsIn, locale);
   const totalSelected = Object.values(qtys).reduce((sum, qty) => sum + Math.max(0,qty), 0);
 
   function toggleTick(id: string) {
@@ -1537,6 +1552,12 @@ export default function ToppingSelector({ locale, numItems, activePill, onPillCh
     setFilterSheetKey(null);
     setDragY(d => ({ ...d, filter: 0 }));
   };
+  useEffect(() => {
+    if (filterSheetKey === null) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') { setFilterSheetKey(null); setDragY(d => ({ ...d, filter: 0 })); } };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [filterSheetKey]);
   const closeStylePicker = () => {
     setShowStylePicker(false);
     setDragY(d => ({ ...d, style: 0 }));
@@ -1962,6 +1983,10 @@ export default function ToppingSelector({ locale, numItems, activePill, onPillCh
                 style={{ position: 'fixed', inset: 0, background: 'rgba(43, 36, 32,0.5)', zIndex: 150 }}
               />
               <div
+                role="dialog" aria-modal="true" data-filter-sheet
+                aria-label={filterSheetKey === 'occasion' ? 'Occasion' : filterSheetKey === 'diet' ? (l === 'fr' ? 'Préférences' : 'Dietary') : filterSheetKey === 'base' ? 'Base' : filterSheetKey === 'complexity' ? (l === 'fr' ? 'Complexité' : 'Complexity') : filterSheetKey === 'ingredient' ? (l === 'fr' ? 'Ingrédients' : 'Ingredients') : (l === 'fr' ? 'Plus de filtres' : 'More filters')}
+                // Round 31, item 6: Escape closes the filter sheet, as every other sheet.
+                onKeyDown={e => { if (e.key === 'Escape') { e.stopPropagation(); closeFilterSheet(); } }}
                 onClick={e => e.stopPropagation()}
                 style={{
                   position: 'fixed', bottom: 0, left: 0, right: 0,
@@ -1998,9 +2023,9 @@ export default function ToppingSelector({ locale, numItems, activePill, onPillCh
                         if (filterCounts.occasion[o] === 0 && !filter.occasion.includes(o)) return null;
                         const active = filter.occasion.includes(o);
                         return (
-                          <span key={o} onClick={() => toggleOccasion(o)} style={S.pill(active, 'terra')}>
+                          <button type="button" key={o} aria-pressed={active} onClick={() => toggleOccasion(o)} style={{ ...S.pill(active, 'terra'), font: 'inherit', fontSize: 13 }}>
                             {OCCASION_LABELS[o][l]}
-                          </span>
+                          </button>
                         );
                       })}
                     </div>
@@ -2016,9 +2041,9 @@ export default function ToppingSelector({ locale, numItems, activePill, onPillCh
                       ] as [DietaryTag, string][]).map(([d, label]) => {
                         const active = filter.dietary.includes(d);
                         return (
-                          <span key={d} onClick={() => toggleDietary(d)} style={S.pill(active, 'terra')}>
+                          <button type="button" key={d} aria-pressed={active} onClick={() => toggleDietary(d)} style={{ ...S.pill(active, 'terra'), font: 'inherit', fontSize: 13 }}>
                             {label}
-                          </span>
+                          </button>
                         );
                       })}
                     </div>
@@ -2027,16 +2052,16 @@ export default function ToppingSelector({ locale, numItems, activePill, onPillCh
                   {filterSheetKey === 'base' && (
                     <div style={{ margin: '12px 14px' }}>
                       <div style={S.pillRow}>
-                        <span style={S.pill(filter.base === null, 'terra')} onClick={() => setBase(null)}>
+                        <button type="button" aria-pressed={filter.base === null} style={{ ...S.pill(filter.base === null, 'terra'), font: 'inherit', fontSize: 13 }} onClick={() => setBase(null)}>
                           {l === 'fr' ? 'Toutes' : 'All'}
-                        </span>
+                        </button>
                         {(['tomato_raw','tomato_cooked','bianca_cream','bianca_oil','bianca_ricotta','pesto','nduja','bbq'] as BaseType[]).map(b => {
                           if (filterCounts.base[b] === 0 && filter.base !== b) return null;
                           return (
-                            <span key={b} style={S.pill(filter.base === b, 'terra')}
+                            <button type="button" key={b} aria-pressed={filter.base === b} style={{ ...S.pill(filter.base === b, 'terra'), font: 'inherit', fontSize: 13 }}
                               onClick={() => setBase(filter.base === b ? null : b)}>
                               {BASE_LABELS[b][l]}
-                            </span>
+                            </button>
                           );
                         })}
                       </div>
@@ -2054,10 +2079,12 @@ export default function ToppingSelector({ locale, numItems, activePill, onPillCh
                         ] as [ComplexityTier | null, string][]).map(([v, label]) => {
                           const active = filter.complexity === v;
                           return (
-                            <div
+                            <button type="button"
                               key={String(v)}
+                              aria-pressed={active}
                               onClick={() => setComplexity(v)}
                               style={{
+                                border: 0, minHeight: 44,
                                 flex: 1, padding: '8px 4px', textAlign: 'center', fontSize: '11px',
                                 background: active ? '#6B4423' : '#FDFBF7',
                                 color: active ? '#fff' : '#8A7F78',
@@ -2068,7 +2095,7 @@ export default function ToppingSelector({ locale, numItems, activePill, onPillCh
                               }}
                             >
                               {label}
-                            </div>
+                            </button>
                           );
                         })}
                       </div>

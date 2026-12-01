@@ -56,10 +56,10 @@ for(const lang of ['en','fr']){
    await open(page,storage(lang),Z('2026-11-19T12:00'),lang);
    const jarRow=page.locator('[data-live-jar]');
    await expect(jarRow).toHaveCount(1);
-   await expect(jarRow).toHaveAttribute('aria-label',fr?/^Pain au levain · les deux fournées · Sortir le levain/:/^Pain au levain · both bakes · Take starter out/);
-   await expect(jarRow).not.toHaveAttribute('aria-label',/Pain au levain (&|et) Pain au levain/);
+   await expect(jarRow).toHaveAttribute('aria-label',fr?/^(?:Pain au levain|Sourdough loaf) · les deux fournées · Sortir le levain/:/^(?:Pain au levain|Sourdough loaf) · both bakes · Take starter out/);
+   await expect(jarRow).not.toHaveAttribute('aria-label',/(?:Pain au levain|Sourdough loaf) (&|et) (?:Pain au levain|Sourdough loaf)/);
    // Same name, same day: the bake time tells them apart.
-   await expect(page.locator(`[data-live-bake="${MINE}"]`)).toHaveAttribute('aria-label',fr?/^Sam\. 10h00 · Pain au levain · Pétrir la pâte/:/^Sat 10:00am · Pain au levain · Start Dough/);
+   await expect(page.locator(`[data-live-bake="${MINE}"]`)).toHaveAttribute('aria-label',fr?/^Sam\. 10h00 · (?:Pain au levain|Sourdough loaf) · Pétrir la pâte/:/^Sat 10:00am · (?:Pain au levain|Sourdough loaf) · Start Dough/);
    await shot(page,`r9-home-twins-${lang}`);
   });
 
@@ -71,7 +71,7 @@ for(const lang of ['en','fr']){
    await sum.scrollIntoViewIfNeeded();await sum.tap();
    const card=page.locator('[data-starter-amount]').locator('xpath=..');
    const line=card.locator('[data-starter-feed-line]').filter({hasText:fr?/pour les deux fournées/:/for both bakes/});
-   await expect(line).toHaveText(fr?/pour Pain au levain \(sam\. 9h00\), .* pour Pain au levain \(sam\. 10h00\)$/i:/for Pain au levain \(Sat 9:00am\), .* for Pain au levain \(Sat 10:00am\)$/);
+   await expect(line).toHaveText(fr?/pour (?:Pain au levain|Sourdough loaf) \(sam\. 9h00\), .* pour (?:Pain au levain|Sourdough loaf) \(sam\. 10h00\)$/i:/for (?:Pain au levain|Sourdough loaf) \(Sat 9:00am\), .* for (?:Pain au levain|Sourdough loaf) \(Sat 10:00am\)$/);
    // One "keep the rest": the card's and the final dough's Levain row give the same amount.
    // Round 23 (item 3): a shared jar says what stays after both bakes.
    const cardKeep=(await page.locator('[data-starter-amount]').innerText()).match(fr?/après les deux fournées, il reste (\d+)\s*g dans le bocal/:/after both bakes, (\d+)\s*g stays in the jar/)[1];
@@ -122,7 +122,7 @@ for(const lang of ['en','fr']){
    await page.route('http://127.0.0.1:54321/**',r=>r.fulfill({status:401,contentType:'application/json',body:'{}'}));
    await page.goto(fr?'/fr':'/');
    await page.getByRole('button',{name:fr?'Pain & repas':'Bread & meals',exact:true}).tap();
-   await page.getByRole('button',{name:'Pain au levain',exact:true}).tap();
+   await page.getByRole('button',{name:/^(?:Pain au levain|Sourdough loaf)$/}).tap();
    await page.getByRole('button',{name:fr?/^Quantité →$/:/^Quantity →$/}).tap();
    await forward(page).tap();
    await page.getByRole('slider').first().fill('20');

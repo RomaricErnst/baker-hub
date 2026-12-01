@@ -116,7 +116,7 @@ test('the rye guide has no folds, no cold wording without a fridge and no poke t
 
 test('pain au seigle: about 30 % rye, commercial yeast, a lean loaf in both locales', () => {
   const style = data.BREAD_STYLES.pain_au_seigle;
-  assert.equal(style.nameFr, 'Pain au seigle');
+  assert.equal(style.nameFr, 'Pain bis au seigle (30 %)'); // round 31, item 10
   assert.equal(style.ballW, 800);
   assert.equal(style.salt, 2);
   assert.match(style.descFr, /Seigle et blé/);

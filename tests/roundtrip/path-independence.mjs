@@ -11,7 +11,14 @@ import { createRequire } from 'node:module';
 const require = createRequire(new URL('../../.ci-tools/package.json', import.meta.url));
 const { JSDOM } = require('jsdom');
 
-const bundle = fs.readFileSync(process.argv[2], 'utf8');
+// The later-bake search stops after TARGET_SEARCH_BUDGET_MS (8 s) of work and shows what it found by then
+// (round 28). Some cases need about 9 s in CI, so the two paths could stop on either side of a found bake
+// ("Thu 5 Nov · 7:45am" against none) depending on the runner's speed alone. This harness compares what the
+// search finds, so it lets the search finish; the budget is the app's own (tests/round28.test.cjs).
+const budgeted = /TARGET_SEARCH_BUDGET_MS = 8e3/;
+const builtBundle = fs.readFileSync(process.argv[2], 'utf8');
+if (!budgeted.test(builtBundle)) { console.error('search budget not found in the bundle'); process.exit(1); }
+const bundle = builtBundle.replace(budgeted, 'TARGET_SEARCH_BUDGET_MS = 6e5');
 const LABEL = process.argv[3] || process.argv[2];
 const SETTLE = +(process.env.SETTLE || 400);
 const FROZEN = process.env.FREEZE === '0' ? Math.ceil(Date.now()/3600000)*3600000 : Date.parse(process.env.NOW || '2026-09-27T01:00:00Z'); // Sun 09:00 Singapore
@@ -64,7 +71,11 @@ function clickBy(re) {
   el.dispatchEvent(new window.MouseEvent('click', { bubbles: true, cancelable: true }));
   return true;
 }
-function nightsChip() { return buttons().find((e) => /^nights/i.test((e.textContent || '').trim())); }
+// Round 31 (design A2): the busy presets are checkboxes in rows ("Asleep", "Weekday daytimes"). The Asleep row is
+// always shown; it counts as the Nights control only when the window holds a night (as the old chip did).
+function busyBox(kind) { return doc.querySelector(`[data-busy-row="${kind}"] input[type="checkbox"]`); }
+function clickBusy(kind) { const b = busyBox(kind); if (!b) return false; b.dispatchEvent(new window.MouseEvent('click', { bubbles: true, cancelable: true })); return true; }
+function nightsChip() { const row = doc.querySelector('[data-busy-row="sleep"]'); return row && row.dataset.busyNights !== '0' ? row.querySelector('input[type="checkbox"]') : undefined; }
 
 function signature() {
   const text = (doc.getElementById('root').textContent || '').replace(/\s+/g, ' ').trim();
@@ -84,7 +95,7 @@ function signature() {
 function chipAgrees() {
   const chip = nightsChip();
   if (!chip) return true;
-  const on = chip.getAttribute('aria-pressed') === 'true';
+  const on = chip.checked;
   const hasNight = (window.__h.rec.blocks || []).some((b) => b.split('|')[0].endsWith(' night'));
   return on === hasNight;
 }

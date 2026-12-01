@@ -172,8 +172,8 @@ const CONTENT: Record<string, LocaleContent> = {
         title: 'Planned around your busy times',
         body: (
           <>
-            <P>Every plan works around the hours you&rsquo;re unavailable: weekday work hours, nights, or any period you add. <B>Nights (11pm to 7am) are on by default</B> — untick them if you&rsquo;re happy to get up — and even then the planner avoids steps between 11pm and 7am unless they genuinely help the bake.</P>
-            <P>Only hands-on steps need you: mixing, folds, shaping, feeding a starter, putting the dough in or taking it out of the fridge, baking. Rising happens without you, so it can run through your workday or your night. A step may sit right at the start or end of a busy period, never inside it.</P>
+            <P>Every plan works around the times you can&rsquo;t touch the dough: while you&rsquo;re asleep, weekday daytimes if you say you&rsquo;re usually tied up then, or any time you add. <B>Asleep (11pm to 7am) is ticked by default</B> — untick it if you&rsquo;re happy to get up — and even then the planner avoids steps between 11pm and 7am unless they genuinely help the bake.</P>
+            <P>Only hands-on steps need you: mixing, folds, shaping, feeding a starter, putting the dough in or taking it out of the fridge, baking. Rising happens without you, so it can run through your day or your night. A step may sit right at the start or end of one of these times, never inside it.</P>
             <p style={{ margin: 0, ...bodyText }}>When a bake time can&rsquo;t fit, you get one decision — the nearest time that fits, with the reason. Once you&rsquo;ve customized your bake, you see each affected step, can mark a step someone else can do, and get the baking times that fit.</p>
           </>
         ),
@@ -197,7 +197,7 @@ const CONTENT: Record<string, LocaleContent> = {
             <Table headers={['Style', 'Fridge', 'Room temperature']} rows={[
               ['Neapolitan, New York', '24 h', '2 h'],
               ['Pain de campagne', '18 h', '3 h'],
-              ['Pain au levain', '16 h', '4 h'],
+              ['Sourdough loaf', '16 h', '4 h'],
               ['Baguette', '12 h', '2 h'],
               ['Brioche', '8 h (always)', '2 h'],
               ['Roman', '—', '6 h'],
@@ -339,7 +339,7 @@ const CONTENT: Record<string, LocaleContent> = {
             <P>When two sourdough bakes under way use the same starter and the later mix falls inside the ready window of the other bake&rsquo;s feed before its mix, one feed serves both: it is sized for both levains and said once, with each bake&rsquo;s amount.</P>
 
             <Sub>Feed ratio & timing</Sub>
-            <P>The ratio you feed at (1:1:1, 1:2:2, 1:4:4, 1:5:5 or 1:10:10) is a quiet but powerful lever. If your ideal feed time lands in the middle of your night or your workday, the engine can <B>recommend a different ratio</B> that moves the peak into a workable hour, and says in plain words what it changed and why — for example, a 3am feed becomes a 7am one at a higher ratio. Keep your usual ratio, or take the suggestion.</P>
+            <P>The ratio you feed at (1:1:1, 1:2:2, 1:4:4, 1:5:5 or 1:10:10) is a quiet but powerful lever. If your ideal feed time lands in the middle of your night or your day away, the engine can <B>recommend a different ratio</B> that moves the peak into a workable hour, and says in plain words what it changed and why — for example, a 3am feed becomes a 7am one at a higher ratio. Keep your usual ratio, or take the suggestion.</P>
 
             <Sub>Planned around your life</Sub>
             <P>Feeds, refreshes and the mix itself are moved out of your busy hours wherever the biology allows. When a bake time leaves too little room, the engine says so and suggests the earliest bake that works.</P>
@@ -474,8 +474,8 @@ const CONTENT: Record<string, LocaleContent> = {
         title: 'Planifié autour de vos indisponibilités',
         body: (
           <>
-            <P>Chaque planning s’organise autour de vos indisponibilités : heures de travail, nuits, ou toute période ajoutée. <B>Les nuits (23 h–7 h) sont cochées par défaut</B> — décochez-les si vous acceptez de vous lever — et même alors, le planning évite les étapes entre 23 h et 7 h sauf si elles servent vraiment la fournée.</P>
-            <P>Seules les étapes manuelles demandent votre présence : pétrissage, rabats, façonnage, rafraîchi du levain, mise au frigo ou sortie du frigo, cuisson. La pousse se fait sans vous, pendant votre journée de travail ou votre nuit. Une étape peut tomber pile au début ou à la fin d’une indisponibilité, jamais pendant.</P>
+            <P>Chaque planning s’organise autour des moments où vous ne pouvez pas vous occuper de la pâte : votre sommeil, vos journées en semaine si vous dites y être souvent pris, ou tout moment ajouté. <B>Le sommeil (23 h–7 h) est coché par défaut</B> — décochez-le si vous acceptez de vous lever — et même alors, le planning évite les étapes entre 23 h et 7 h sauf si elles servent vraiment la fournée.</P>
+            <P>Seules les étapes manuelles demandent votre présence : pétrissage, rabats, façonnage, rafraîchi du levain, mise au frigo ou sortie du frigo, cuisson. La pousse se fait sans vous, pendant votre journée ou votre nuit. Une étape peut tomber pile au début ou à la fin de l’un de ces moments, jamais pendant.</P>
             <p style={{ margin: 0, ...bodyText }}>Quand une heure de cuisson ne convient pas, vous avez une seule décision — l’heure la plus proche qui convient, avec la raison. Une fois votre fournée personnalisée, vous voyez chaque étape concernée, pouvez indiquer une étape que quelqu’un d’autre fera, et obtenez les heures de cuisson possibles.</p>
           </>
         ),
@@ -641,7 +641,7 @@ const CONTENT: Record<string, LocaleContent> = {
             <P>Quand deux fournées au levain en cours utilisent le même levain et que le pétrissage de la seconde tombe dans la fenêtre de maturité du rafraîchi d’avant pétrissage de la première, un seul rafraîchi sert aux deux : il est dosé pour les deux levains et indiqué une fois, avec la quantité de chaque fournée.</P>
 
             <Sub>Ratio et timing du rafraîchi</Sub>
-            <P>Le ratio de rafraîchi (1:1:1, 1:2:2, 1:4:4, 1:5:5 ou 1:10:10) est un levier discret mais puissant. Si votre rafraîchi idéal tombe au milieu de la nuit ou de votre journée de travail, le moteur peut <B>recommander un autre ratio</B> qui amène le pic à une heure praticable, et dit en mots simples ce qu’il a changé et pourquoi — par exemple, un rafraîchi à 3 h devient un rafraîchi à 7 h à un ratio plus élevé. Gardez votre ratio habituel, ou suivez la suggestion.</P>
+            <P>Le ratio de rafraîchi (1:1:1, 1:2:2, 1:4:4, 1:5:5 ou 1:10:10) est un levier discret mais puissant. Si votre rafraîchi idéal tombe au milieu de la nuit ou d’une journée où vous n’êtes pas là, le moteur peut <B>recommander un autre ratio</B> qui amène le pic à une heure praticable, et dit en mots simples ce qu’il a changé et pourquoi — par exemple, un rafraîchi à 3 h devient un rafraîchi à 7 h à un ratio plus élevé. Gardez votre ratio habituel, ou suivez la suggestion.</P>
 
             <Sub>Planifié autour de votre vie</Sub>
             <P>Les rafraîchis et le pétrissage sont déplacés hors de vos indisponibilités partout où la biologie le permet. Quand une heure de cuisson laisse trop peu de marge, le moteur le dit et suggère la première cuisson qui convient.</P>

@@ -83,10 +83,10 @@ for(const locale of ['en','fr'])test(`${locale}: bug 5 — Thomas, 20 °C, Sat 1
  const now=Date.parse('2026-11-26T22:00:00+08:00'),bake=Date.parse('2026-11-28T11:30:00+08:00');
  await seed(page,{locale,now,step:9,extra:{bakeType:'bread',styleKey:'baguette',numItems:2,itemWeight:350,ovenType:'home_oven_standard',kitchenTemp:20,eatTime:bake,startTime:Date.parse('2026-11-27T18:15:00+08:00'),prefOffsetH:30}});
  const plan=keyTimes(page,fr);await expect(plan).toBeVisible({timeout:20000});
- const summary=page.locator('summary:visible').filter({hasText:fr?/^Quand êtes-vous occupé/:/^When are you busy/});
+ const summary=page.locator('summary:visible').filter({hasText:fr?/^Quand ne pouvez-vous pas/:/^When can’t you touch/});
  if(await summary.count()&&await summary.locator('..').getAttribute('open')===null)await summary.tap();
- await page.getByRole('button',{name:fr?/^Jours ouvrés/:/^Weekdays/}).tap();
- await page.getByRole('button',{name:fr?/^Nuits/:/^Nights/}).tap();
+ await page.locator('[data-weekday-yes]:visible, [data-busy-row="weekday"] input:visible').first().tap();
+ await page.getByRole('checkbox',{name:fr?/^Je dors/:/^Asleep/}).tap();
  await expect.poll(async()=>(await stored(page)).blocks.length,{timeout:20000}).toBeGreaterThan(2);
  await expect.poll(async()=>(await stored(page)).prefGoesInFridge,{timeout:20000}).toBe(false);
  const s=await stored(page);
@@ -96,7 +96,7 @@ for(const locale of ['en','fr'])test(`${locale}: bug 5 — Thomas, 20 °C, Sat 1
  expect(inBusy(s.startTime)).toBe(false);expect(inBusy(s.startTime-s.prefOffsetH*H)).toBe(false);
  await expect(plan.locator('[data-key-timing="pref"]')).toHaveAttribute('data-candidate-valid','true');
  // No clash statement, no "Keep 11:30" as the only way.
- await expect(page.getByText(fr?/tombent pendant la nuit/:/fall during the night/)).toHaveCount(0);
+ await expect(page.getByText(fr?/tombent pendant votre sommeil/:/fall while you’re asleep/)).toHaveCount(0);
  await plan.screenshot({path:test.info().outputPath(`thomas-biga-${locale}.png`)});
  expect(errors).toEqual([]);
 });

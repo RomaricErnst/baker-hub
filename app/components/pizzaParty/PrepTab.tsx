@@ -5,23 +5,10 @@ import type { Ingredient, IngredientUnit } from '../../lib/toppingTypes';
 import BottomActions from '../BottomActions';
 import { BackLabel } from '../BackLabel';
 import { NEXT_CTA, oneLineCta } from '../../lib/navButtons';
+import { shopQty } from '../../utils/shopAmount';
 
 function formatQty(amount: number, unit: IngredientUnit, locale: string): string {
-  const unitLabels: Record<IngredientUnit, { en: string; fr: string }> = {
-    g:      { en: 'g',       fr: 'g' },
-    ml:     { en: 'ml',      fr: 'ml' },
-    pcs:    { en: '',        fr: '' },
-    slices: { en: 'slices',  fr: 'tranches' },
-    leaves: { en: 'leaves',  fr: 'feuilles' },
-    sprigs: { en: 'sprigs',  fr: 'brins' },
-    tbsp:   { en: 'tbsp',    fr: 'càs' },
-    pinch:  { en: 'pinches', fr: 'pincées' },
-    drizzle:{ en: 'drizzles', fr: 'filets' },
-  };
-  const singular: Record<string, {en:string;fr:string}> = { slices: {en:'slice',fr:'tranche'}, leaves: {en:'leaf',fr:'feuille'}, sprigs: {en:'sprig',fr:'brin'}, pinch: {en:'pinch',fr:'pincée'}, drizzle: {en:'drizzle',fr:'filet'} };
-  const label = (amount === 1 ? singular[unit]?.[locale as 'en'|'fr'] : undefined) ?? unitLabels[unit]?.[locale as 'en' | 'fr'] ?? unit;
-  // A count needs no unit: "2", never "2 pcs" (round 20).
-  return label ? `${Math.round(amount)} ${label}` : String(Math.round(amount));
+  return shopQty(amount, unit, locale);
 }
 
 interface Props {

@@ -1,5 +1,6 @@
 'use client';
 import { trayShapeTitle } from '../utils/breadNames';
+import { barStepTitle } from '../utils/barStepTitle';
 import { BackLabel } from './BackLabel';
 import { NEXT_CTA, oneLineCta } from '../lib/navButtons';
 import { splitStepWhy, splitLineWhy } from '../utils/stepWhy';
@@ -16,8 +17,8 @@ import { useTranslations, useLocale } from 'next-intl';
 import { poolishCoolingAt } from '../utils/poolishCoolingAt';
 import { foldActionLabel } from '../utils/scheduleAvailability';
 import { type ScheduleResult, formatPlanTime, finalProofWindow } from '../utils';
-import { breadCoolingRange } from '../utils/servingTime';
-import { buildMaestroContext } from '../utils/maestroContext';
+import { breadCoolingRange, SERVED_WARM_BREADS } from '../utils/servingTime';
+import { buildMaestroContext, maestroStepWhen, maestroWhen } from '../utils/maestroContext';
 import { pieceWeightG } from '../utils/doughAllowance';
 import { askPost } from '../lib/askToken';
 import { MIXER_TYPES, isLevainStyle, AUTOLYSE_MIN, autolyseMinFor, preMixAutolyseMinFor, type MixerType } from '../data';
@@ -45,6 +46,10 @@ import { ovenTopWord } from '../utils/ovenWords';
 
 interface BakeGuideProps extends WaterSettingsProps, CompletionActions {
   preparationMade?: boolean;
+  /** The take-out after a busy time (round 31, item 3): "Take the dough out at 6:00pm, when you're free. It has 1 h to warm up before baking." */
+  takeOutNote?: string;
+  /** Cups and spoons instead of a scale (round 31, design pass B): Maestro gets the app's cups too. */
+  measure?: 'scale' | 'noScale';
   onStarterFed?:(event:StarterEvent)=>void;
   /** A feed done at a time the baker gives (a late tap's "Done just now", or "Different time?"). */
   onStarterFedAt?:(event:StarterEvent,at:number)=>void;
@@ -455,17 +460,18 @@ function StepCard({
             </label>}
         {lateAsk !== null && !done && at !== undefined && onDoneAt && <LateDoneChoice fr={fr} plannedAt={at} tappedAt={lateAsk} finishLeadMs={finishLeadH !== undefined ? Math.round(finishLeadH * 3600000) : undefined} onPlanned={() => { setLateAsk(null); onDone(); }} onAt={t => { setLateAsk(null); onDoneAt(t); }}/>}
         <AskSlotCtx.Provider value={setAskSpec}>{children}</AskSlotCtx.Provider>
-        {!preview && <StepAsk spec={askSpec ?? { id: 'step', title }} />}
+        {!preview && <StepAsk spec={askSpec ?? { id: 'step', title }} at={at} />}
         <div className="bh-guide-actions" style={{position:'relative',borderTop:`1px solid ${D.border}`,marginTop:24,background:D.warm,paddingTop:12,paddingBottom:'max(8px, env(safe-area-inset-bottom))'}}>
         {preview ? <button type="button" onClick={onReturnCurrent} style={{minHeight:44}}>{fr ? 'Revenir à l’étape en cours' : 'Back to current step'}</button>
           : batchCompletion && !done ? <button type="button" onClick={onDone} style={{minHeight:44,padding:'8px 12px',marginBottom:8,border:`1px solid ${D.terra}`,borderRadius:10,background:D.terra,color:'white',cursor:'pointer'}}>{completeLabel}</button>
           : null}
-        {/* Same shape as the section bars: back as text on the left, next filled on the right (14 Nov 2026 audit). */}
-        <nav aria-label={fr ? 'Navigation entre les étapes' : 'Step navigation'} className="bh-guide-step-nav" style={{display:'grid',gridTemplateColumns:'minmax(0,1fr) minmax(0,2fr)',gap:12,alignItems:'center'}}>
+        {/* Same shape as the section bars: back as text on the left, next filled on the right (14 Nov 2026 audit).
+            A step open on the overview has none: the section's own bar is the one bar (round 31, item 8). */}
+        {!overview && <nav aria-label={fr ? 'Navigation entre les étapes' : 'Step navigation'} className="bh-guide-step-nav" style={{display:'grid',gridTemplateColumns:'minmax(0,1fr) minmax(0,2fr)',gap:12,alignItems:'center'}}>
           {onPrevious?<button type="button" className="bh-back-action" onClick={onPrevious} style={{minHeight:44,justifySelf:'start'}}><BackLabel text={previousLabel ?? (fr ? 'Étape précédente' : 'Previous step')}/></button>:<span/>}
           {/* Secondary: the bottom bar holds the screen's one primary button (16 Nov 2026 design review). */}
           {!final && <button type="button" className="bh-guide-next" onClick={onNext} style={{...SECONDARY_CTA,minHeight:48,padding:'12px 16px',color:'var(--char)',fontWeight:600}}>{nextLabel ?? (fr ? 'Étape suivante' : 'Next step')} →</button>}
-        </nav>
+        </nav>}
         </div>
         {after}
       </div>}
@@ -516,11 +522,13 @@ export function askPlaceholder(stepId: string, fr: boolean): string {
 
 // ── Ask Maestro — a question about this step, in words (24 Nov 2026 round 18: photo verdicts were wrong
 // too often to keep, so Maestro reads no photos). ─────────
-export function AskMaestro({ stepId, stepTitle, styleKey, kitchenTemp, prefermentType, locale, ovenType, recipeContext, stepFacts, autoFocus = false }: {
+export function AskMaestro({ stepId, stepTitle, styleKey, kitchenTemp, prefermentType, locale, ovenType, recipeContext, stepFacts, stepAt, autoFocus = false }: {
   stepId: string; stepTitle: string; styleKey: string; kitchenTemp: number;
   prefermentType?: string; locale: string; ovenType?: string; recipeContext?: string;
   /** The step's own instructions as shown (rack, preheat time, oven method, temperatures), read when asked (round 27, H3). */
   stepFacts?: () => string; autoFocus?: boolean;
+  /** The step's planned time (round 31, item 1): Maestro gets today's date and the step's, never guesses "tonight". */
+  stepAt?: number;
 }) {
   // The baker's units go with the question (round 28, H4: an imperial baker got °C in the answer).
   const units = useContext(UnitsCtx);
@@ -529,13 +537,18 @@ export function AskMaestro({ stepId, stepTitle, styleKey, kitchenTemp, prefermen
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<'busy' | 'failed' | null>(null);
   const l = locale === 'fr' ? 'fr' : 'en';
+  // Round 31, item 6 (blind review, screen reader: the answer was never announced and focus fell to <body>): the
+  // answer sits in a live region that exists before it arrives, and focus moves to it.
+  const answerRef = useRef<HTMLDivElement>(null);
+  useEffect(() => { if (answer) answerRef.current?.focus(); }, [answer]);
 
   async function ask() {
     const question = q.trim();
     if (!question || loading) return;
     setLoading(true); setError(null); setAnswer(null);
     try {
-      const body = JSON.stringify({ question, stepId, stepTitle, styleKey, kitchenTemp, prefermentType, locale, ovenType, recipeContext, stepFacts: stepFacts?.() || undefined, units });
+      const body = JSON.stringify({ question, stepId, stepTitle, styleKey, kitchenTemp, prefermentType, locale, ovenType, recipeContext, stepFacts: stepFacts?.() || undefined, units,
+        now: maestroWhen(new Date()), stepAt: stepAt !== undefined ? maestroStepWhen(new Date(stepAt), new Date()) : undefined });
       // A token from before a deployment or past its time: one fresh try, silently (askPost).
       const res = await askPost('bake-coach', body);
       const data = await res.json().catch(() => ({}));
@@ -582,8 +595,9 @@ export function AskMaestro({ stepId, stepTitle, styleKey, kitchenTemp, prefermen
           {loading ? '…' : (l === 'fr' ? 'Demander' : 'Ask')}
         </button>
       </div>
+      <div aria-live="polite" data-maestro-live>
       {answer && (
-        <div data-maestro-answer style={{
+        <div data-maestro-answer ref={answerRef} tabIndex={-1} aria-label={l === 'fr' ? 'Réponse' : 'Answer'} role="region" style={{ outline: 'none',
           // Light on cream (round 20): the dark box was heavy beside the step.
           background: 'var(--cream)', borderLeft: '3px solid var(--terra)', borderRadius: '12px',
           padding: '12px 16px', marginTop: '8px',
@@ -605,6 +619,7 @@ export function AskMaestro({ stepId, stepTitle, styleKey, kitchenTemp, prefermen
           </div>
         </div>
       )}
+      </div>
       {error && (
         <div role="status" style={{ fontSize: '13px', color: D.smoke, marginTop: '8px', fontFamily: 'var(--font-ui)' }}>
           {error === 'busy'
@@ -627,7 +642,7 @@ export function stepFactsText(section: Element | null): string {
 }
 
 /** A quiet line under each guide step: "Ask about this step" opens the question box; the tips stay folded. */
-function StepAsk({ spec }: { spec: AskSpec }) {
+function StepAsk({ spec, at }: { spec: AskSpec; at?: number }) {
   const base = useContext(MaestroCtx);
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
@@ -638,7 +653,7 @@ function StepAsk({ spec }: { spec: AskSpec }) {
       {fr ? 'Poser une question sur cette étape' : 'Ask about this step'}
     </button>}
     {open && <AskMaestro stepId={spec.id} stepTitle={spec.title} styleKey={base.styleKey} kitchenTemp={base.kitchenTemp} prefermentType={base.prefermentType}
-      locale={base.locale} ovenType={base.ovenType} recipeContext={base.recipeContext} autoFocus
+      locale={base.locale} ovenType={base.ovenType} recipeContext={base.recipeContext} autoFocus stepAt={at}
       stepFacts={() => stepFactsText(ref.current?.closest('[data-guide-step]') ?? null)} />}
   </div>;
 }
@@ -758,7 +773,7 @@ const TERM_TO_STEPID: Record<string, string> = {
   stretch_bake:      'open',
 };
 
-export default function BakeGuide({sharedOven,sharedStarterFeed,onStarterFed, onStarterFedAt, onMixDoneAt, openMixRequest, onStarterUnfed, starterFedTimes, mixingMade,onMixComplete,preparationMade, onPreparationComplete,
+export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterFeed,onStarterFed, onStarterFedAt, onMixDoneAt, openMixRequest, onStarterUnfed, starterFedTimes, mixingMade,onMixComplete,preparationMade, onPreparationComplete,
   onSave,onShare,onRepeat,resultNotes,onResultNotesChange,sessionSaved,onBakedChange,completionEnabled=true,
   schedule, mixerType, styleKey, kitchenTemp, fridgeTemp = 4, measuredWaterTemp, onMeasuredWaterTempChange, waterMethod, onWaterMethodChange, spiralIceConfirmed, onSpiralIceConfirmedChange, mixingBatches, mixerCapacityG, onMixingBatchesChange, waterSource = 'room', onWaterSourceChange, numItems,
   prefermentType, oil, hydration, ovenType, ovenConstruction, prefStartTime, feedTime, starterEvents,
@@ -943,6 +958,8 @@ export default function BakeGuide({sharedOven,sharedStarterFeed,onStarterFed, on
   const isBread       = !!breadProtocol || ['pain_campagne','pain_levain','baguette','pain_complet','pain_seigle','pain_au_seigle','fougasse','brioche','pain_mie','pain_viennois'].includes(styleKey);
   const isNeapolitan  = styleKey === 'neapolitan';
   const isFougasse    = styleKey === 'fougasse';
+  // Pitas are eaten warm (round 31, item 10): no cooling step; the bake is the last step.
+  const servedWarm = isBread && SERVED_WARM_BREADS.includes(styleKey);
   const isBaguette    = styleKey === 'baguette';
   const isLoafTin     = ['brioche','pain_mie','pain_viennois','pain_seigle'].includes(styleKey);
   const isBoule       = ['pain_campagne','pain_levain','sourdough','pain_complet','pain_au_seigle'].includes(styleKey);
@@ -1061,7 +1078,7 @@ export default function BakeGuide({sharedOven,sharedStarterFeed,onStarterFed, on
   const serialMixNote = batch && batch.count > 1 ? <p>{l === 'fr' ? 'Pétrissez les lots l’un après l’autre. Le premier commence à lever pendant que vous pétrissez le suivant ; les horaires comptent à partir du premier.' : 'Mix the batches one after the other. The first starts rising while you mix the next; the times count from the first.'}</p> : null;
   const bgPoolishG = batch?.portion.preferment || null;
   // The bake's own numbers for Maestro (one builder with Pizza Party's box, `buildMaestroContext`).
-  const maestroRecipeContext = buildMaestroContext({ recipe, schedule, styleKey, numItems, hydration, kitchenTemp, prefermentType, ovenType });
+  const maestroRecipeContext = buildMaestroContext({ recipe, schedule, styleKey, numItems, hydration, kitchenTemp, prefermentType, ovenType, locale: l, units: u, measure });
   const maestroBase: MaestroBase = { styleKey, kitchenTemp, prefermentType, locale: locale ?? 'en', ovenType, recipeContext: maestroRecipeContext };
 
   const bgFlour90Label = bgMainFlour && bgWater90 ? (l === 'fr' ? `${bgMainFlour}g de farine + ${bgWater90}g d’eau (90%)` : `${bgMainFlour}g flour + ${bgWater90}g water (90%)`) : (l === 'fr' ? 'Farine + 90% de votre eau' : 'Flour + 90% of your water');
@@ -1370,6 +1387,17 @@ export default function BakeGuide({sharedOven,sharedStarterFeed,onStarterFed, on
   // "Go to: X" is hidden when X is the step already open on screen (16 Nov 2026 design review).
   const overviewAction = () => {
     if (!showsOverviewBar) return null;
+    // A step open on the overview (due within 30 min) is already on screen: the way on is the step after it, never a
+    // button that reopens it (round 31, item 8: "Start preparation" reopened the open step).
+    const openHere = phase === 'preparation' ? stepRefs.current.findIndex((el, index) => index > 0 && !!el && el.dataset.guidePhase === 'preparation' && overviewOpens(index)) : -1;
+    if (openHere > 0 && (!goToMarked || goToMarked.step === openHere)) {
+      const after = stepRefs.current.findIndex((el, index) => index > openHere && el !== null);
+      const afterEl = after > openHere ? stepRefs.current[after] : null;
+      if (afterEl && afterEl.dataset.guidePhase === 'preparation') {
+        const nextCta = oneLineCta(barStepTitle(afterEl.dataset.guideTitle ?? (l === 'fr' ? 'Étape suivante' : 'Next step')));
+        return <button type="button" data-guide-next data-guide-after-open className={nextCta.className} aria-label={`${afterEl.dataset.guideTitle ?? ''} →`} onClick={() => navigateGuideStep(after)} style={{...NEXT_CTA,minHeight:48}}>{nextCta.children}</button>;
+      }
+    }
     if (goToMarked && !goToMarked.cooking && overviewOpens(goToMarked.step)) return null;
     // Every Preparation step done, or the oven's time come: the way on is Baking & serving (17 Nov 2026 retention round 2).
     const preparationSteps = stepRefs.current.flatMap((el, index) => el?.dataset.guidePhase === 'preparation' ? [index] : []);
@@ -1384,7 +1412,8 @@ export default function BakeGuide({sharedOven,sharedStarterFeed,onStarterFed, on
     // Round 30: one line at 320 px beside "‹ Courses" (« Commencer la prép… » was cut). French says the verb
     // (the page is Préparation / Cuisson & service); Go to shows the step it opens, its name says "Go to".
     const label = goToMarked ? goToMarked.title : phase==='cooking' ? (Array.from(doneSteps).some(index=>stepRefs.current[index]?.dataset.guidePhase==='cooking') ? (l==='fr'?'Reprendre la cuisson':breadGuide?'Resume baking':'Resume cooking') : (l==='fr'?(breadGuide?'Cuire le pain':'Commencer la cuisson'):breadGuide?'Bake the bread':'Start cooking')) : phasePositions.current.preparation ? (l==='fr'?'Reprendre':'Resume preparation') : (l==='fr'?'Commencer':'Start preparation');
-    const cta = oneLineCta(label);
+    // A long step reads by its short name on the button ("Flour and water →"); the full one is its accessible name.
+    const cta = oneLineCta(goToMarked ? barStepTitle(label) : label);
     const ctaName = goToMarked ? (l==='fr' ? `Aller à : ${goToMarked.title} →` : `Go to: ${goToMarked.title} →`) : cta['aria-label'];
     return <button type="button" data-early-start={early || undefined} data-guide-next className={cta.className} aria-label={ctaName} onClick={goToMarked ? () => navigateGuideStep(goToMarked.step) : resumeStep} style={early ? {...SECONDARY_CTA,minHeight:48,color:'var(--char)',fontWeight:600} : {...NEXT_CTA,minHeight:48}}>{cta.children}</button>;
   };
@@ -1725,7 +1754,7 @@ export default function BakeGuide({sharedOven,sharedStarterFeed,onStarterFed, on
       )}
 
       {/* ── STEP: Mix Dough ─────────────────────────── */}
-      <StepCard number={n()} {...sc(true)} icon={<IconMix />} title={showAutolyseStart?(l==='fr'?'Autolyse puis pétrissage':'Autolyse, then mixing'):t('stepTitles.mixDough')}
+      <StepCard number={n()} {...sc(true)} icon={<IconMix />} title={showAutolyseStart?(simpleMode?(l==='fr'?'Mélangez farine et eau, repos 30 min':'Mix flour and water, rest 30 min'):(l==='fr'?'Autolyse puis pétrissage':'Autolyse, then mixing')):t('stepTitles.mixDough')}
         time={showAutolyseStart?(autolyseAction?.at??new Date(+displayedMixTime-(preMixAutolyse+2*(schedule.mixingBatches??1))*60000)):displayedMixTime} duration={showAutolyseStart?(displayedMixDuration??0)+(preMixAutolyse+2*(schedule.mixingBatches??1))/60:displayedMixDuration} overviewNote={preMixAutolyse?<span>{recipe?.sourdough?(l==='fr'?'Levain et sel à ':'Starter and salt at '):(l==='fr'?'Levure et sel à ':'Yeast and salt at ')}{formatPlanTime(displayedMixTime,_fmtLocale)}</span>:mixingOverviewNote} accent={D.ash}>
 
         {serialMixNote}
@@ -2165,6 +2194,7 @@ export default function BakeGuide({sharedOven,sharedStarterFeed,onStarterFed, on
           duration={finalProofWindow(schedule, numItems).hours}
           accent="#7A8C6E">
 
+          {takeOutNote && hasCold && <p data-short-out style={{margin:'0 0 12px',fontSize:15,color:D.char}}>{takeOutNote}</p>}
           {schedule.fridgeRemovalArranged && schedule.coldRetard2End && <p style={{fontSize:14,color:D.smoke}}>{formatPlanTime(schedule.coldRetard2End, _fmtLocale)} · {l === 'fr' ? 'Sortie du réfrigérateur prévue' : 'Fridge removal arranged'}</p>}
 
           <Section icon="" title={t('sectionTitles.whatToDo')}>
@@ -2285,7 +2315,7 @@ export default function BakeGuide({sharedOven,sharedStarterFeed,onStarterFed, on
             ) as { bold: string; note: string }[])} />
           ) : panGuide ? <Steps items={ovenSteps(panGuide.preheat[l])} /> : ovenType === 'pizza_oven' ? (
             <Steps items={ovenConstruction === 'masonry' ? [
-              { bold: l === 'fr' ? 'Chauffez la sole et la voûte à cœur.' : 'Heat the floor and dome thoroughly.', note: l === 'fr' ? 'Suivez le temps de chauffe de votre four à pizza traditionnel.' : 'Follow your traditional pizza oven’s heat-up instructions.' },
+              { bold: l === 'fr' ? 'Chauffez la sole et la voûte à cœur.' : 'Heat the floor and dome thoroughly.', note: l === 'fr' ? 'Allumez le feu environ 1 h 30 avant la première pizza : la sole et la voûte doivent garder leur chaleur.' : 'Light the fire about 1 h 30 before the first pizza: the floor and dome need it to hold their heat.' },
               { bold: l === 'fr' ? 'Contrôlez la température de la sole avant d’enfourner.' : 'Check the floor temperature before launching.', note: l === 'fr' ? 'Laissez-la remonter entre deux pizzas.' : 'Let it recover between pizzas.' },
             ] : ovenConstruction === 'tabletop' ? ovenSteps(l === 'fr' ? [
               { bold: 'Allumez le four à fond', note: 'gaz ou bois : flamme haute, sole visée 400–450 °C' },
@@ -2348,7 +2378,7 @@ export default function BakeGuide({sharedOven,sharedStarterFeed,onStarterFed, on
       </StepCard>}
 
       {/* ── STEP: Bake & Eat ─────────────────────────── */}
-      <StepCard final={!isBread} number={n()} {...sc(false, 'cooking')} icon={<IconBake />} title={breadProtocol?.cooking === 'boil-bake' ? (hasPoachStep ? (l === 'fr' ? 'Cuire les bagels au four' : 'Bake the bagels') : (l === 'fr' ? 'Pocher puis cuire au four' : 'Poach, then bake')) : breadProtocol?.cooking === 'griddle' ? (l === 'fr' ? 'Cuire à la poêle' : 'Cook on the griddle') : isBread ? (l === 'fr' ? `Cuire ${breadNoun}` : `Bake ${breadNoun}`) : (l === 'fr' ? 'Cuire les pizzas' : 'Bake the pizzas')} time={schedule.bakeStart} until={isBread ? undefined : bakeEnd} duration={schedule.activeCookMinutes ? schedule.activeCookMinutes / 60 : undefined} accent="#5A9A50">
+      <StepCard final={!isBread || servedWarm} number={n()} {...sc(false, 'cooking')} icon={<IconBake />} title={breadProtocol?.cooking === 'boil-bake' ? (hasPoachStep ? (l === 'fr' ? 'Cuire les bagels au four' : 'Bake the bagels') : (l === 'fr' ? 'Pocher puis cuire au four' : 'Poach, then bake')) : breadProtocol?.cooking === 'griddle' ? (l === 'fr' ? 'Cuire à la poêle' : 'Cook on the griddle') : isBread ? (l === 'fr' ? `Cuire ${breadNoun}` : `Bake ${breadNoun}`) : (l === 'fr' ? 'Cuire les pizzas' : 'Bake the pizzas')} time={schedule.bakeStart} until={isBread ? undefined : bakeEnd} duration={schedule.activeCookMinutes ? schedule.activeCookMinutes / 60 : undefined} accent="#5A9A50">
         {lastTimeLine}
         <Section icon="" title={t('sectionTitles.whatToDo')}>
           {/* Only genuinely smaller pieces: 4 × 200 g is the reference itself. */}
@@ -2428,7 +2458,8 @@ export default function BakeGuide({sharedOven,sharedStarterFeed,onStarterFed, on
           recipeContext={maestroRecipeContext}
           styleKey={styleKey} kitchenTemp={kitchenTemp} prefermentType={prefermentType} locale={locale ?? 'en'} ovenType={ovenType}
         />}
-        {!isBread && !onNavigateToPizzaParty && onBackToRecipe && <button type="button" className="bh-back-action" onClick={onBackToRecipe} style={{minHeight:48,paddingLeft:0}}><BackLabel text={l==='fr'?'Retour à la recette':'Back to Recipe'}/></button>}
+        {servedWarm && fillingsAction}
+        {(servedWarm || !isBread) && !onNavigateToPizzaParty && onBackToRecipe && <button type="button" className="bh-back-action" onClick={onBackToRecipe} style={{minHeight:48,paddingLeft:0}}><BackLabel text={l==='fr'?'Retour à la recette':'Back to Recipe'}/></button>}
         {/* With pizzas chosen, cooking them one by one is the next step; without, picking
             pizzas is only an option at the oven, so it is a quiet link. */}
         {!isBread && onNavigateToPizzaParty && (pizzasChosen
@@ -2437,7 +2468,7 @@ export default function BakeGuide({sharedOven,sharedStarterFeed,onStarterFed, on
           : Date.now() >= +schedule.bakeStart ? null : <button type="button" className="bh-back-action" data-pizza-link onClick={onNavigateToPizzaParty} style={{minHeight:44,marginTop:12,textAlign:'left',paddingLeft:0,paddingRight:0}}><BackLabel text={l === 'fr' ? 'Pas de garnitures prévues ? Choisir des pizzas' : 'No toppings planned? Pick pizzas'}/></button>)}
       </StepCard>
 
-      {isBread && <StepCard final number={n()} {...sc(false, 'cooking')} icon={<IconBake />} title={breadProtocol?.cooking === 'griddle' ? (l === 'fr' ? 'Garder les pains souples' : 'Keep the breads soft') : (l === 'fr' ? `Laisser refroidir ${breadNoun}` : `Cool ${breadNoun}`)}>
+      {isBread && !servedWarm && <StepCard final number={n()} {...sc(false, 'cooking')} icon={<IconBake />} title={breadProtocol?.cooking === 'griddle' ? (l === 'fr' ? 'Garder les pains souples' : 'Keep the breads soft') : (l === 'fr' ? `Laisser refroidir ${breadNoun}` : `Cool ${breadNoun}`)}>
         {breadProtocol ? <Steps items={profileSteps(breadProtocol.cooling[l])} /> : (() => {
           const range = breadCoolingRange(styleKey, pieceWeight);
           return <><Section icon="" title={t('sectionTitles.whatToDo')}><Steps items={[

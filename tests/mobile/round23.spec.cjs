@@ -127,7 +127,7 @@ for(const fr of [false,true]){
    await page.getByRole('button',{name:'Menu',exact:true}).tap();
    await page.getByRole('button',{name:L(/^Start a new bake/,/^Commencer une nouvelle fournée/)}).first().tap();
    await page.getByRole('button',{name:L(/^Bread/,/^Pain/)}).first().tap().catch(()=>{});
-   await page.getByRole('button',{name:/^Pain au levain/}).first().tap();
+   await page.getByRole('button',{name:/^(?:Pain au levain|Sourdough loaf)/}).first().tap();
    const qty=page.getByRole('button',{name:L(/^Quantity →$/,/^Quantité →$/)});
    if(await qty.count())await qty.tap();
    // The jar's state is known: no "Where is your starter now?", straight to the bake time.
@@ -139,6 +139,8 @@ for(const fr of [false,true]){
    await expect(go).toBeEnabled({timeout:20000});await go.tap();
    await expect.poll(async()=>(await stored(page))?.recipeGenerated&&(await stored(page))?.styleKey,{timeout:30000}).toBe('pain_levain');
    expect((await stored(page)).simpleStarterAnswer).toBe('fridge');
+   // Round 31 (design D): Simple folds the stages under "See the whole formula" and says a feed in plain words.
+   const whole=page.locator('[data-whole-formula]:visible');if(await whole.count())await whole.locator('summary').tap();
    const stages=page.locator('[data-recipe-stages]:visible').first();
    // Round 27 (H4, owner): the pizza bake's hands-on times are busy for this bake, so the levain is planned around the
    // pizza night and no longer meets the pizzas' feed; the jar's build is still said with its ratio and grams. The shared
@@ -147,9 +149,9 @@ for(const fr of [false,true]){
    console.log('R23-JAR shared feed:',!!shared);
    const text=await stages.innerText();
    // The ratio said is the ratio the grams are built at: flour ÷ seed.
-   const m=text.match(fr?/rafraîchi 1:(\d+):\1[^\n]*\n\s*(\d+)\s*g[\s\S]*?Farine[^\n]*\n\s*(\d+)\s*g/:/feed 1:(\d+):\1[^\n]*\n\s*(\d+)\s*g[\s\S]*?Flour[^\n]*\n\s*(\d+)\s*g/);
+   const m=text.match(fr?/(?:même poids de levain, farine et eau|(\d+) fois plus de farine et d’eau que de levain)[^\n]*\n\s*(\d+)\s*g[\s\S]*?Farine[^\n]*\n\s*(\d+)\s*g/:/(?:equal weights of starter, flour and water|(\d+) times as much flour and water as starter)[^\n]*\n\s*(\d+)\s*g[\s\S]*?Flour[^\n]*\n\s*(\d+)\s*g/);
    expect(m,text).toBeTruthy();
-   expect(Math.round(+m[3]/+m[2])).toBe(+m[1]);
+   expect(Math.round(+m[3]/+m[2])).toBe(+(m[1]??1));
    if(shared)await expect(stages).toContainText(L(/After both bakes, \d+\s?g stays in the jar/,/Après les deux fournées, il reste \d+\s?g dans le bocal/));
    // No step of this bake sits on the pizza night (the other bake's hands-on time is busy for it).
    const s2=await stored(page);
@@ -228,7 +230,7 @@ for(const fr of [false,true]){
    await expect(page.locator('body')).toContainText(L(/tsp[^·\n]* · or [\d.]+\s?g fresh yeast/,/c\. à café[^·\n]* · ou [\d,]+\s?g de levure fraîche/));
    // 11: three pizzas picked.
    await page.locator('[data-add-fillings]:visible').tap();
-   const card=page.getByRole('button',{name:/^Margherita(?: · \d+)?$/});
+   const card=page.getByRole('group',{name:/^Margherita(?: · \d+)?$/});
    for(let i=0;i<3;i++)await card.getByRole('button',{name:/^\+/}).tap();
    const companion=page.locator('[data-companion-action]:visible');
    await expect(companion.getByRole('button').last()).toHaveText(L('Shopping & prep →','Courses et prépa →'));

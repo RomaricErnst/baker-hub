@@ -136,7 +136,7 @@ for(const lang of ['en','fr']){
    await date.fill('2026-12-01T19:30');await date.blur();
    const summary=page.locator('summary[data-busy-question]:visible').first();
    if(await summary.count()&&!(await summary.evaluate(s=>s.parentElement.open)))await summary.tap();
-   await page.getByRole('button',{name:fr?/Ajouter un/:/Add a time/}).filter({visible:true}).first().tap();
+   await page.getByRole('button',{name:fr?/Un autre moment/:/Another time/}).filter({visible:true}).first().tap();
    await page.getByRole('textbox',{name:fr?'Nom de cette indisponibilité':'Name of this busy time',exact:true}).fill(fr?'Sommeil':'Sleep');
    await page.locator('[data-busy-repeat]').selectOption('daily');
    await page.getByLabel(fr?'Occupé à partir de':'Busy from',{exact:true}).fill('09:00');

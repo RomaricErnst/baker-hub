@@ -59,7 +59,7 @@ test.describe('Maya, zero ticks',()=>{
    ['2026-11-20T10:10:00Z','Preparation','Now: Start Dough'],
    ['2026-11-20T10:50:00Z','Preparation','Now: Let the dough rise'],
    // Round 8 (hot kitchen, one fridge spell): shaped at 7:15pm after the warm rise, into the fridge at 7:34pm.
-   ['2026-11-20T11:20:00Z','Preparation','Now: Divide and shape dough balls'],
+   ['2026-11-20T11:20:00Z','Preparation','Now: Divide and shape into balls'],
    ['2026-11-20T11:40:00Z','Preparation','Now: Refrigerate the dough balls'],
    ['2026-11-21T09:40:00Z','Preparation','Now: Take the dough out of the fridge'],// named by its action since round 6 (A5)
    ['2026-11-21T11:05:00Z','Baking & serving','Now: Preheat the oven'],
@@ -125,7 +125,7 @@ test.describe('Maya, zero ticks',()=>{
   // 20 Nov 2026 round 6 (owner's decision D2): ticking a later step no longer ticks the mix, the rise and the
   // shaping ("says I folded when I didn't"); nothing is recorded for them.
   await expect(fridge).toHaveAttribute('data-guide-done','true');
-  for(const title of ['Start Dough','Let the dough rise','Divide and shape dough balls'])
+  for(const title of ['Start Dough','Let the dough rise','Divide and shape into balls'])
    await expect(page.locator(`section[data-guide-title="${title}"]`)).not.toHaveAttribute('data-guide-done','true');
   await expect(bar(page)).toContainText('Next: Take the');
   expect((await stored(page)).execution).toBeFalsy();

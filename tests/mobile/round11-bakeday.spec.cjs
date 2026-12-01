@@ -104,7 +104,7 @@ for(const lang of ['en','fr']){
    const page=await visit(context,'2026-11-25T20:05:00+08:00',lang);
    // Round 18 (H2): the family card on home starts the new bake.
    await page.getByRole('button',{name:fr?'Pain & repas':'Bread & meals',exact:true}).tap();
-   await page.getByRole('button',{name:'Pain au levain',exact:true}).tap();
+   await page.getByRole('button',{name:/^(?:Pain au levain|Sourdough loaf)$/}).tap();
    await page.getByRole('button',{name:fr?/^Quantité →$/:/^Quantity →$/}).tap();
    await forward(page).tap();
    if(await page.getByRole('slider').count()){await page.getByRole('slider').first().fill('22');await forward(page).tap();}

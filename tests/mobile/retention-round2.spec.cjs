@@ -34,8 +34,8 @@ test('EN: Step done moves the bar and Go to at once; the overview opens on the s
  await expect(page.locator('.bh-navigator-current')).toContainText('Preparation');
  // Round 17 (O3): a bake saved before round 8 is planned with today's rules when reopened: one trip, the dough
  // shaped at the end of its warm rise (7:15pm), the balls into the fridge after.
- await expect(bar(page)).toContainText('Now: Divide and shape dough balls');
- const divide=page.locator('section[data-guide-title="Divide and shape dough balls"]');
+ await expect(bar(page)).toContainText('Now: Divide and shape into balls');
+ const divide=page.locator('section[data-guide-title="Divide and shape into balls"]');
  // The step the bar names is the one open in the overview, not an older unticked one.
  await expect(divide.getByRole('checkbox',{name:'Step done',exact:true})).toBeVisible();
  await expect(page.locator('section[data-guide-title="Let the dough rise"]').getByRole('checkbox')).toBeHidden();
@@ -43,7 +43,7 @@ test('EN: Step done moves the bar and Go to at once; the overview opens on the s
  await expect(divide).toHaveAttribute('data-guide-done','true');
  // No reload, no minute tick: the bar and the overview's button follow the tick.
  await expect(bar(page)).toContainText('Next: ');
- await expect(bar(page)).not.toContainText('Divide and shape dough balls');
+ await expect(bar(page)).not.toContainText('Divide and shape into balls');
  // "Go to: X", or X already open in the overview (Go to is hidden then: 16 Nov 2026 design review).
  const goTo=page.getByRole('button',{name:/^Go to: .+ →$/});
  await expect(goTo.or(page.getByRole('button',{name:/^\S.* Next /})).first()).toBeVisible();

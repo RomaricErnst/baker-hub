@@ -61,7 +61,7 @@ for(const horizon of [24,32,48])for(const work of [false,true])for(const starter
  let mounted;
  try{
   w.localStorage.clear();
-  w.localStorage.setItem('bh_profile_v1',JSON.stringify({version:1,blockers:{
+  w.localStorage.setItem('bh_profile_v1',JSON.stringify({version:1,weekdayAsked:true,blockers:{
    sleep:{enabled:true,from:'23:00',to:'07:00'},work:{enabled:work,from:'09:00',to:'18:00'},
   }}));
   mounted=await w.__mount(query('#root'),{
@@ -69,9 +69,10 @@ for(const horizon of [24,32,48])for(const work of [false,true])for(const starter
    start:new w.Date(clock),lastFed:new w.Date(clock+starter.fedHours*hour),page:true,full:true,ratioMode:'recommend',
   });
   await settle();
-  const chip=prefix=>[...doc.querySelectorAll('button[aria-pressed]')].find(button=>button.textContent.trim().toLowerCase().startsWith(prefix));
-  assert.equal(chip('nights')?.getAttribute('aria-pressed'),'true','Nights must remain selected');
-  assert.equal(chip('weekdays')?.getAttribute('aria-pressed'),String(work),'Weekdays must match the test case');
+  // Round 31 (design A2): the presets are checkboxes in the busy rows ("Asleep", "Weekday daytimes").
+  const box=kind=>doc.querySelector(`[data-busy-row="${kind}"] input[type="checkbox"]`);
+  assert.equal(box('sleep')?.checked,true,'Nights must remain selected');
+  assert.equal(box('weekday')?.checked??false,work,'Weekdays must match the test case');
   // Check source starter events against the user's actual periods. A card
   // that omits a feed from both its headline and its rows must still fail.
   const periods=(w.__h.rec.blocks||[]).map(value=>value.split('|').slice(-2).map(Number));

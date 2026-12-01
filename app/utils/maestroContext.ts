@@ -3,6 +3,42 @@
 // them: a raw float ("0.7451489999999998g") would be repeated back to the baker as fact.
 import type { RecipeResult, ScheduleResult } from '../utils';
 import { pieceWeightG } from './doughAllowance';
+import { kitchenMeasures, type KitchenMeasure, type MeasureMode } from './kitchenMeasures';
+import { yeastSpoonMeasure } from './yeastMeasure';
+import type { UnitSystem } from './units';
+
+/** A moment for Maestro, in the baker's local time and in English (round 31, item 1: Maestro said "tonight" for a feed
+ *  nine days away): "Thursday 10 December 2026, 7:00pm". */
+export function maestroWhen(d: Date): string {
+  const day = d.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).replace(',', '');
+  const time = d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }).replace(/\s/g, '').toLowerCase();
+  return `${day}, ${time}`;
+}
+/** The step's planned moment with how far it is, by calendar day: "… (today)", "(tomorrow)", "(in 9 days)", "(2 days ago)". */
+export function maestroStepWhen(at: Date, now: Date): string {
+  const day = (d: Date) => Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86400000;
+  const n = day(at) - day(now);
+  const rel = n === 0 ? 'today' : n === 1 ? 'tomorrow' : n === -1 ? 'yesterday' : n > 1 ? `in ${n} days` : `${-n} days ago`;
+  return `${maestroWhen(at)} (${rel})`;
+}
+
+/** The MEASURES line of the context: the app's own spoon and cup values, each tagged with its ingredient so the route
+ *  can check the answer against them (`contextMeasures`). */
+export function measuresLine(measures: KitchenMeasure[]): string {
+  if (!measures.length) return '';
+  return `\nMEASURES (the app's own spoon and cup values, in the baker's language; the only volumes you may give): ${measures.map(m => `[${m.key}] ${m.line}`).join('; ')}.`;
+}
+/** The measures back out of a context string (the route's side of `measuresLine`). */
+export function contextMeasures(context: string, parseTsp: (line: string) => number | undefined): KitchenMeasure[] {
+  const line = context.split('\n').find(l => l.startsWith('MEASURES'));
+  if (!line) return [];
+  const out: KitchenMeasure[] = [];
+  for (const m of line.matchAll(/\[(salt|yeast|oil|sugar|honey|flour|starter|water)\] ([^;]+?)(?=;|\.$|$)/g)) {
+    const tsp = parseTsp(m[2]);
+    if (tsp && tsp > 0) out.push({ key: m[1] as KitchenMeasure['key'], tsp, line: m[2].trim() });
+  }
+  return out;
+}
 
 /** Grams the way the recipe card writes them: two significant figures under 10 g, whole grams above. */
 export function maestroGrams(g: number): string {
@@ -57,9 +93,24 @@ export interface MaestroContextInput {
   kitchenTemp: number;
   prefermentType?: string | null;
   ovenType?: string | null;
+  /** The baker's language, units and way of measuring, for the MEASURES line (round 31, item 1). */
+  locale?: string;
+  units?: UnitSystem;
+  measure?: MeasureMode;
 }
 
-export function buildMaestroContext({ recipe, schedule, styleKey, numItems, hydration, kitchenTemp, prefermentType, ovenType }: MaestroContextInput): string | undefined {
+/** The app's spoon values for this recipe: salt, the final dough's yeast (none beside a preferment, whose own yeast is
+ *  another amount), oil, sugar; flour and starter in cups only in the no-scale mode. */
+export function maestroMeasures({ recipe, prefermentType, locale = 'en', units = 'metric', measure = 'scale' }: Pick<MaestroContextInput, 'recipe' | 'prefermentType' | 'locale' | 'units' | 'measure'>): KitchenMeasure[] {
+  if (!recipe) return [];
+  const loc = locale.startsWith('fr') ? 'fr' : 'en';
+  const y = recipe.yeast && !(prefermentType && prefermentType !== 'none') ? recipe.yeast : null;
+  const spoon = y ? yeastSpoonMeasure(y.convertedGrams, y.yeastType ?? 'instant', loc) : '';
+  const starter = recipe.sourdough ? recipe.sourdough.starterGramsMid : undefined;
+  return kitchenMeasures({ salt: recipe.salt, oil: recipe.oil, sugar: recipe.sugar, flour: recipe.flour, starter, yeast: y && spoon ? { grams: y.convertedGrams, spoon } : null, units, measure, locale: loc });
+}
+
+export function buildMaestroContext({ recipe, schedule, styleKey, numItems, hydration, kitchenTemp, prefermentType, ovenType, locale, units, measure }: MaestroContextInput): string | undefined {
   if (!recipe) return undefined;
   const totalFlour = Math.round(recipe.flour);
   const coldH = Math.round(schedule?.totalColdHours ?? 0);
@@ -113,6 +164,6 @@ export function buildMaestroContext({ recipe, schedule, styleKey, numItems, hydr
   return `Computed recipe estimates and settings, not measurements or proof of correctness.
 DOUGH: ${dough.join('; ')}.
 SCHEDULE: ${sched.join('; ')}.
-LEAVENING: ${leaven.join('; ')}.${method}
+LEAVENING: ${leaven.join('; ')}.${method}${measuresLine(maestroMeasures({ recipe, prefermentType, locale, units, measure }))}
 Actual dough condition and equipment may differ from these estimates.`;
 }

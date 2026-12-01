@@ -19,7 +19,7 @@ for(const locale of ['en','fr'])for(const answer of ['counter','fridge','ready']
  await page.route('http://127.0.0.1:54321/**',r=>r.fulfill({status:401,contentType:'application/json',body:'{}'}));
  await page.goto(c.path);
  await page.getByRole('button',{name:c.bread,exact:true}).tap();
- await page.getByRole('button',{name:'Pain au levain',exact:true}).tap();
+ await page.getByRole('button',{name:/^(?:Pain au levain|Sourdough loaf)$/}).tap();
  await page.getByRole('button',{name:c.cont}).tap();
  await forward(page).tap();
  await page.getByRole('slider').first().fill('22');
@@ -64,7 +64,7 @@ test('simple starter screen: Previous goes back to the kitchen, and the review l
  await page.route('http://127.0.0.1:54321/**',r=>r.fulfill({status:401,contentType:'application/json',body:'{}'}));
  await page.goto('/');
  await page.getByRole('button',{name:'Bread & meals',exact:true}).tap();
- await page.getByRole('button',{name:'Pain au levain',exact:true}).tap();
+ await page.getByRole('button',{name:/^(?:Pain au levain|Sourdough loaf)$/}).tap();
  await page.getByRole('button',{name:/^Quantity →$/}).tap();
  await forward(page).tap();
  await forward(page).tap();
@@ -97,7 +97,7 @@ test('simple sourdough: bake again opens on Quantity, asks the starter, then gen
  await page.route('http://127.0.0.1:54321/**',r=>r.fulfill({status:401,contentType:'application/json',body:'{}'}));
  await page.goto(c.path);
  await page.getByRole('button',{name:c.bread,exact:true}).tap();
- await page.getByRole('button',{name:'Pain au levain',exact:true}).tap();
+ await page.getByRole('button',{name:/^(?:Pain au levain|Sourdough loaf)$/}).tap();
  await page.getByRole('button',{name:c.cont}).tap();
  await forward(page).tap();
  await page.getByRole('slider').first().fill('22');

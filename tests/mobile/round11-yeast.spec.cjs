@@ -148,7 +148,7 @@ for(const locale of ['en','fr']){
   await update(page,fr);
   await page.getByRole('button',{name:fr?/Mes choix/:/My choices/}).last().tap();
   await page.getByRole('button',{name:fr?'Modifier : Heure de cuisson':'Edit: Bake time'}).tap();
-  await page.getByRole('button',{name:fr?/^Nuits/:/^Nights/}).first().tap();
+  await page.getByRole('checkbox',{name:fr?/^Je dors/:/^Asleep/}).first().tap();
   await expect(page.locator('[data-simple-decision]')).toHaveCount(0);
   await shot(page,`picker-nights-${locale}`);
   await update(page,fr);
@@ -191,7 +191,7 @@ for(const locale of ['en','fr']){
   const ways=page.locator('[data-simple-accept], .bh-target-choices button');
   await expect(ways.first()).toBeVisible({timeout:30000});
   await expect(page.locator('[data-decision-availability]')).toHaveCount(0);
-  await expect(page.getByRole('button',{name:fr?'Modifier mes moments occupés':'Change my busy times'})).toHaveCount(0);
+  await expect(page.getByRole('button',{name:fr?'Modifier ces moments':'Change these times'})).toHaveCount(0);
   await shot(page,`4-time-editor-${locale}`,ways.first());
   expect(errors).toEqual([]);
  });

@@ -8,10 +8,11 @@ import { recommendedFlourName, flourProductName } from '../lib/flourGuidance';
 import { prefersBroiler } from '../utils/ovenWords';
 import { mixingBatchPlan } from '../utils/mixingBatches';
 import { createContext, useContext, useState, type ReactNode } from 'react';
+import { FLOUR_CUP_CAVEAT, displayVolume, iceCubes, volumeShown, volumeText, type MeasureMode, type VolumeKind } from '../utils/kitchenMeasures';
 import { useTranslations, useLocale } from 'next-intl';
 import { commercialDilution, type RecipeResult, type YeastResult, type YeastWarningKey } from '../utils';
 import { YEAST_TYPES, PREFERMENT_TYPES, MIXER_TYPES, FLOUR_DATA, type PrefermentType, type FlourBlend } from '../data';
-import { type UnitSystem, displayWeight, displaySaltWeight, displayTemp, formatPercent, formatBakeDateTime, roundToQuarter } from '../utils/units';
+import { type UnitSystem, displayWeight, displaySaltWeight, displayTemp, formatPercent, formatBakeDateTime, formatPlanClock, roundToQuarter } from '../utils/units';
 import PlanNav from './PlanNav';
 import WaterPreparation, { waterSplit, waterGuideLine, type WaterSource, type WaterSettingsProps } from './WaterPreparation';
 import { formatPrefermentDose, formatYeastDose, prefermentDilution } from '../utils/prefermentDose';
@@ -39,6 +40,9 @@ interface RecipeOutputProps extends WaterSettingsProps {
   fermEquivHours: number;
   totalColdHours?: number;
   mode?: 'simple' | 'custom';
+  /** Kitchen scale or cups and spoons (round 31, design pass B), and the quiet way to switch from the Recipe. */
+  measure?: MeasureMode;
+  onMeasureChange?: (m: MeasureMode) => void;
   /** Preserve the selected flour identity independently of presentation mode. */
   explicitFlour?: boolean;
   bakeType?: 'pizza' | 'bread';
@@ -95,6 +99,8 @@ const D = {
 // Custom shows baker's % in a true column (round 7, owner): right-aligned, tabular figures, at the same x
 // on every row of the whole dough and of each stage. Fixed px tracks (not em) so the smaller stage rows
 // line up with the whole dough. Simple has no % column at all.
+/** How the baker measures, for the volume lines (round 31, design pass B). */
+const MeasureCtx = createContext<{ simple: boolean; measure: MeasureMode; units: UnitSystem; locale: string }>({ simple: false, measure: 'scale', units: 'metric', locale: 'en' });
 const PctColumn = createContext(false);
 /** The stage breakdown's rows: a size smaller than the whole dough's. */
 const CompactRows = createContext(false);
@@ -120,8 +126,11 @@ function TotalRow({ label, grams }: { label: string; grams: string }) {
 }
 
 function IngRow({
-  label, sub, grams, highlight = false, range = false, advancedPct, noPct = false, wideSub = false,
+  label, sub, grams, highlight = false, range = false, advancedPct, noPct = false, wideSub = false, vol, volG,
 }: {
+  /** The volume of this ingredient (design pass B): a grey line in Simple, and without a scale the amount itself. */
+  vol?: VolumeKind;
+  volG?: number;
   label: React.ReactNode;
   sub?: React.ReactNode;
   grams: string;
@@ -136,6 +145,15 @@ function IngRow({
 }) {
   const pctCol = useContext(PctColumn);
   const compact = useContext(CompactRows);
+  const m = useContext(MeasureCtx);
+  const volLine = vol && volG !== undefined && volumeShown(vol, m) ? volumeText(vol, volG, m.units, m.locale) : null;
+  // Without a scale, Simple reads the volume as the amount and the weight beside it (design pass B (ii)).
+  const swap = !!volLine && m.simple && m.measure === 'noScale';
+  if (volLine) {
+    const extra = swap ? grams : volLine;
+    sub = sub ? <><span data-vol style={{display:'block'}}>{extra}</span>{sub}</> : <span data-vol>{extra}</span>;
+    if (swap) grams = volLine;
+  }
   const subEl = sub ? (
           <div style={{
             fontSize: '12px',
@@ -232,8 +250,10 @@ function jarRestLine(fr: boolean, grams: string, shared: boolean): string {
 function StarterPrepCard({
   sourdough, feedTime, feed2Time, fridgeOutTime, starterEvents = [], sharedStarterFeed, mixingTime,
   starterPeakTime, planningMode, usingPeak2,
-  feedRatio, starterLocation, locale,
+  feedRatio, starterLocation, locale, simple = false,
 }: {
+  /** Simple says a feed in plain words (round 31, design D): "equal weights of starter, flour and water". */
+  simple?: boolean;
   sourdough: { starterGramsMid: number; starterGramsMin: number; starterGramsMax: number } | null;
   starterEvents?: StarterEvent[];
   sharedStarterFeed?: SharedFeedNote | null;
@@ -269,6 +289,11 @@ function StarterPrepCard({
   const starterLeft = sharedStarterFeed ? sharedStarterFeed.keep : Math.max(build.keep, build.total - sourdough.starterGramsMid);
   function describeFeed(ratio = feedRatio ?? 1) {
     const {seed, flour, water, total} = starterBuild(sourdough!.starterGramsMid, sourdough!.starterGramsMax, ratio);
+    if (simple) {
+      const how = ratio === 1 ? (isFr ? 'Même poids de levain, farine et eau' : 'Equal weights of starter, flour and water')
+        : (isFr ? `${ratio} fois plus de farine et d’eau que de levain` : `${ratio} times as much flour and water as starter`);
+      return isFr ? `${how} · ${seed} g de levain + ${flour} g de farine + ${water} g d’eau = ${total} g` : `${how} · ${seed} g starter + ${flour} g flour + ${water} g water = ${total} g`;
+    }
     return isFr ? `1:${ratio}:${ratio} · ${seed} g de levain + ${flour} g de farine + ${water} g d’eau = ${total} g`
       : `1:${ratio}:${ratio} · ${seed} g starter + ${flour} g flour + ${water} g water = ${total} g`;
   }
@@ -405,7 +430,7 @@ function StarterPrepCard({
 
 // ── Component ─────────────────────────────────
 export default function RecipeOutput({
-  result, numItems, itemWeight, styleName, styleKey, mixerType, kitchenTemp, fridgeTemp = 6, fermEquivHours, totalColdHours = 0, mode = 'simple', bakeType = 'pizza', ovenType = null, prefermentType,
+  result, numItems, itemWeight, styleName, styleKey, mixerType, kitchenTemp, fridgeTemp = 6, fermEquivHours, totalColdHours = 0, mode = 'simple', measure = 'scale', onMeasureChange, bakeType = 'pizza', ovenType = null, prefermentType,
   saveStatus, onSave, wastePct, flourBlend, explicitFlour = false, units,
   starterEvents, sharedStarterFeed, mixingTime, feedTime, feed2Time, fridgeOutTime, starterPeakTime, planningMode, usingPeak2, feedRatio, starterLocation,
   afterIngredients, mixerConfirmed=false, onEditSetup, onShare, measuredWaterTemp, onMeasuredWaterTempChange, waterMethod, onWaterMethodChange, spiralIceConfirmed, onSpiralIceConfirmedChange, mixerCapacityG, mixingBatches, onMixingBatchesChange, waterSource, onWaterSourceChange,
@@ -446,7 +471,7 @@ export default function RecipeOutput({
   // dough's main liquid): the eggs and milk go in cold, straight from the fridge, as the water line says for the water.
   const coldLiquids = !!enrichment && kitchenTemp >= 26 && typeof waterTemp === 'number' && waterTemp < kitchenTemp - 2;
   const coldNote = locale === 'fr' ? 'froids, sortis du réfrigérateur' : 'cold, straight from the fridge';
-  const enrichmentRows = enrichment ? (['milk','eggs','butter'] as const).filter(key => enrichment[key] > 0).map(key => <IngRow key={key} label={({milk:locale === 'fr' ? 'Lait' : 'Milk',eggs:locale === 'fr' ? 'Œufs sans coquille' : 'Eggs, without shells',butter:locale === 'fr' ? 'Beurre' : 'Butter'})[key]} grams={wStr(enrichment[key])} sub={key === 'eggs' ? (coldLiquids ? `${eggCountLabel(enrichment[key], locale === 'fr')} · ${coldNote}` : eggCountLabel(enrichment[key], locale === 'fr')) : key === 'milk' && coldLiquids ? (locale === 'fr' ? 'froid, sorti du réfrigérateur' : coldNote) : undefined} advancedPct={mode === 'custom' ? pctStr(enrichment[key] / flour * 100) : undefined} />) : null;
+  const enrichmentRows = enrichment ? (['milk','eggs','butter'] as const).filter(key => enrichment[key] > 0).map(key => <IngRow key={key} label={({milk:locale === 'fr' ? 'Lait' : 'Milk',eggs:locale === 'fr' ? 'Œufs sans coquille' : 'Eggs, without shells',butter:locale === 'fr' ? 'Beurre' : 'Butter'})[key]} grams={wStr(enrichment[key])} vol={key === 'milk' ? 'milk' : undefined} volG={enrichment[key]} sub={key === 'eggs' ? (coldLiquids ? `${eggCountLabel(enrichment[key], locale === 'fr')} · ${coldNote}` : eggCountLabel(enrichment[key], locale === 'fr')) : key === 'milk' && coldLiquids ? (locale === 'fr' ? 'froid, sorti du réfrigérateur' : coldNote) : undefined} advancedPct={mode === 'custom' ? pctStr(enrichment[key] / flour * 100) : undefined} />) : null;
   // Sourdough starter accounting: half the starter is flour, half water
   // (100% hydration). Subtract from the main-dough amounts so the card's
   // total actually tallies. Preferment mode has its own accounting already.
@@ -513,7 +538,7 @@ export default function RecipeOutput({
   // The water line says how to get the temperature without a thermometer. Only ice has steps
   // worth a toggle. Kneading equipment stays silent here: Simple assumes hand kneading (its
   // effect on the water is a couple of degrees), and Custom sets the equipment explicitly.
-  const waterGuide = (grams: number) => waterGuideLine({waterGrams:grams,targetTemp:waterTemp,kitchenTemp,fridgeTemp,source:waterSource,measuredWaterTemp,waterMethod,idealWaterTemp:result.thermal?.idealWaterTemp,directIceSupported:mixerType==='spiral',locale,units:u});
+  const waterGuide = (grams: number) => waterGuideLine({waterGrams:grams,targetTemp:waterTemp,kitchenTemp,fridgeTemp,source:waterSource,measuredWaterTemp,waterMethod,idealWaterTemp:result.thermal?.idealWaterTemp,directIceSupported:mixerType==='spiral',locale,units:u,noScale:measure==='noScale'?{water:g=>displayVolume(g,'water',u,locale),ice:g=>iceCubes(g,locale)}:undefined});
   const waterSub = (grams: number, help: React.ReactNode, extra?: React.ReactNode) => {
     const guide = waterGuide(grams);
     return <><span data-water-temp>{guide.text}</span>{guide.help && <> · <details data-water-help style={{display:'inline'}}><summary style={{display:'inline-flex',alignItems:'center',minHeight:44,cursor:'pointer',color:'var(--terra)'}}>{locale === 'fr' ? 'comment l’obtenir ▾' : 'how to get it ▾'}</summary>{extra}{help}</details></>}{!guide.help && extra}</>;
@@ -654,28 +679,31 @@ export default function RecipeOutput({
     {parts.length > 1 && showSelectedFlour
       ? <IngRow label={t('recipeOutput.ingredientFlour')} grams={wStr(flour)} advancedPct={custom ? formatPercent(100, locale) : undefined}
           sub={<span data-flour-parts style={{display:'flex',flexDirection:'column'}}>{parts.map((part, index) => <span key={`${part.key}-${index}`}>{flourName(index)} · {wStr(part.grams)}</span>)}</span>} />
-      : <IngRow label={singleFlourLabel} grams={wStr(flour)} advancedPct={custom ? formatPercent(100, locale) : undefined} sub={guidedFlourGuidance} />}
-    <IngRow label={t('recipeOutput.ingredientWater')} grams={wStr(water)} advancedPct={custom ? pctStr(waterPct) : undefined} />
-    <IngRow label={t('recipeOutput.ingredientSalt')} grams={sStr(salt)} advancedPct={custom ? pctStr(saltPct) : undefined} sub={saltNote} />
+      : <IngRow label={singleFlourLabel} grams={wStr(flour)} advancedPct={custom ? formatPercent(100, locale) : undefined} sub={guidedFlourGuidance} vol="flour" volG={flour} />}
+    <IngRow label={t('recipeOutput.ingredientWater')} grams={wStr(water)} advancedPct={custom ? pctStr(waterPct) : undefined} vol="water" volG={water} />
+    <IngRow label={t('recipeOutput.ingredientSalt')} grams={sStr(salt)} advancedPct={custom ? pctStr(saltPct) : undefined} sub={saltNote} vol="salt" volG={salt} />
     {pf && yeastDoses && yeastDoses.shownTotal > 0 && <IngRow label={prefYeastLabel} grams={yeastDoses.total} advancedPct={pctOfExact(pf.prefYeastGrams + (pf.finalYeastGrams ?? 0))} />}
-    {oil > 0 && <IngRow label={t('recipeOutput.ingredientOil')} grams={wStr(oil)} advancedPct={custom ? pctStr(oilPct) : undefined} />}
-    {sugar > 0 && <IngRow label={t('recipeOutput.ingredientSugar')} grams={wStr(sugar)} advancedPct={custom ? pctStr(sugarPct) : undefined} />}
+    {oil > 0 && <IngRow label={t('recipeOutput.ingredientOil')} grams={wStr(oil)} advancedPct={custom ? pctStr(oilPct) : undefined} vol="oil" volG={oil} />}
+    {sugar > 0 && <IngRow label={t('recipeOutput.ingredientSugar')} grams={wStr(sugar)} advancedPct={custom ? pctStr(sugarPct) : undefined} vol="sugar" volG={sugar} />}
     <TotalRow label={t('recipeOutput.totalDough')} grams={totalDoughLabel} />
   </>;
 
+  // Simple sourdough reads one list, what goes in the bowl (round 31, design D1); the stages stay in Custom.
+  const simpleSourdough = mode === 'simple' && !!sourdough && sdActive;
+  const lastStarterFeed = starterEvents?.filter(e => ['pre_mix', 'refresh', 'intermediate_refresh'].includes(e.kind) && (!mixingTime || +e.time <= +mixingTime)).sort((a, b) => +a.time - +b.time).at(-1);
   const stageTitle = (key: RecipeStage['key']) => key === 'final' ? t('recipeOutput.finalDoughTitle')
     : key === 'levain' ? (locale === 'fr' ? 'Rafraîchi du levain' : 'Levain build') : prefName;
   const stageRow = (stage: RecipeStage, row: StageRow, index: number) => {
     const key = `${stage.key}-${row.kind}-${row.part ?? ''}-${index}`;
     switch (row.kind) {
-      case 'flour': return <IngRow key={key} label={row.part !== undefined ? flourName(row.part) : singleFlourLabel} grams={wStr(row.grams)} advancedPct={stage.key === 'levain' ? undefined : pctOf(row.grams)} />;
+      case 'flour': return <IngRow key={key} label={row.part !== undefined ? flourName(row.part) : singleFlourLabel} grams={wStr(row.grams)} advancedPct={stage.key === 'levain' ? undefined : pctOf(row.grams)} vol="flour" volG={row.grams} />;
       case 'water':
         if (stage.key === 'preferment') return <IngRow key={key} label={t('recipeOutput.ingredientWater')} grams={wStr(row.grams)} advancedPct={pctOf(row.grams)} sub={t('recipeOutput.atRoomTemp')} />;
         if (stage.key === 'levain') return <IngRow key={key} label={t('recipeOutput.ingredientWater')} grams={wStr(row.grams)} />;
-        return <IngRow key={key} label={t('recipeOutput.ingredientWater')} grams={wStr(row.grams)} advancedPct={pctOf(row.grams)} sub={!enrichment ? waterSub(row.grams, stagedPref ? finalDoughWaterSubNode : waterSubNode) : undefined} />;
-      case 'salt': return <IngRow key={key} label={t('recipeOutput.ingredientSalt')} grams={sStr(row.grams)} advancedPct={custom ? pctStr(saltPct) : undefined} />;
-      case 'oil': return <IngRow key={key} label={t('recipeOutput.ingredientOil')} grams={wStr(row.grams)} advancedPct={custom ? pctStr(oilPct) : undefined} />;
-      case 'sugar': return <IngRow key={key} label={t('recipeOutput.ingredientSugar')} grams={wStr(row.grams)} advancedPct={custom ? pctStr(sugarPct) : undefined} />;
+        return <IngRow key={key} label={t('recipeOutput.ingredientWater')} grams={wStr(row.grams)} advancedPct={pctOf(row.grams)} sub={!enrichment ? waterSub(row.grams, stagedPref ? finalDoughWaterSubNode : waterSubNode) : undefined} vol="water" volG={row.grams} />;
+      case 'salt': return <IngRow key={key} label={t('recipeOutput.ingredientSalt')} grams={sStr(row.grams)} advancedPct={custom ? pctStr(saltPct) : undefined} vol="salt" volG={row.grams} />;
+      case 'oil': return <IngRow key={key} label={t('recipeOutput.ingredientOil')} grams={wStr(row.grams)} advancedPct={custom ? pctStr(oilPct) : undefined} vol="oil" volG={row.grams} />;
+      case 'sugar': return <IngRow key={key} label={t('recipeOutput.ingredientSugar')} grams={wStr(row.grams)} advancedPct={custom ? pctStr(sugarPct) : undefined} vol="sugar" volG={row.grams} />;
       case 'yeast': {
         const dose = yeastDoses?.parts[stage.key === 'preferment' ? 0 : 1] ?? formatYeastDose(row.grams, locale);
         if (stage.key === 'preferment' && pf) {
@@ -701,11 +729,18 @@ export default function RecipeOutput({
           // follower read "feed 1:1:1" over 19 / 76 / 76 g, which is 1:4:4).
           const r = sharedStarterFeed?.ratio ?? feedRatio ?? 1;
           const withOther = sharedStarterFeed?.otherName ? (locale === 'fr' ? ` · en commun avec ${sharedStarterFeed.otherName}` : ` · shared with ${sharedStarterFeed.otherName}`) : '';
+          if (mode === 'simple') return <IngRow key={key} label={locale === 'fr' ? 'Levain de votre pot' : 'Starter from your jar'} grams={wStr(row.grams)} sub={(r === 1 ? (locale === 'fr' ? 'même poids de levain, farine et eau' : 'equal weights of starter, flour and water') : (locale === 'fr' ? `${r} fois plus de farine et d’eau que de levain` : `${r} times as much flour and water as starter`)) + withOther} />;
           return <IngRow key={key} label={locale === 'fr' ? 'Levain de votre pot' : 'Starter from your jar'} grams={wStr(row.grams)} sub={locale === 'fr' ? `Levain liquide · 100 % d’hydratation · rafraîchi 1:${r}:${r}${withOther}` : `Liquid starter · 100% hydration · feed 1:${r}:${r}${withOther}`} />;
+        }
+        // Simple sourdough (round 31, design D): the starter as the baker sees it, bubbly, with the feed it comes from.
+        if (simpleSourdough) {
+          const fed = lastStarterFeed ? (locale === 'fr' ? `Issu du rafraîchi de ${formatPlanClock(starterStepShownTime(lastStarterFeed), locale)}. ` : `From the feed at ${formatPlanClock(starterStepShownTime(lastStarterFeed), locale)}. `) : '';
+          const keepLine = sharedStarterFeed ? jarRestLine(locale === 'fr', wStr(starterLeft), true) + '.' : (locale === 'fr' ? `Gardez le reste (${wStr(starterLeft)}) dans le pot.` : `Keep the rest (${wStr(starterLeft)}) in the jar.`);
+          return <IngRow key={key} highlight label={locale === 'fr' ? 'Levain, bien actif' : 'Starter, bubbly'} grams={wStr(row.grams)} sub={`${fed}${keepLine}`} vol="starter" volG={row.grams} />;
         }
         // The levain's % is the % it was sized from (round 9, S4): its grams are rounded to 5 g, so grams ÷ flour moved
         // with the flour's weight (15.9 % Manitoba, 16.5 % all-purpose) though no flour changes the starter.
-        return <IngRow key={key} highlight label={locale === 'fr' ? 'Levain' : 'Levain'} grams={wStr(row.grams)} advancedPct={custom && sourdough ? pctStr(levainPlannedPct(sourdough)) : pctOf(row.grams)} sub={jarRestLine(locale === 'fr', wStr(starterLeft), !!sharedStarterFeed)} />;
+        return <IngRow key={key} highlight label={locale === 'fr' ? 'Levain' : 'Levain'} grams={wStr(row.grams)} advancedPct={custom && sourdough ? pctStr(levainPlannedPct(sourdough)) : pctOf(row.grams)} sub={jarRestLine(locale === 'fr', wStr(starterLeft), !!sharedStarterFeed)} vol="starter" volG={row.grams} />;
     }
   };
   const chillAt = stagedPref && mixingTime ? poolishCoolingAt(mixingTime, result) : null;
@@ -722,7 +757,14 @@ export default function RecipeOutput({
     </section>
   ) : null;
 
+  const noScaleLink = onMeasureChange ? <p data-no-scale style={{margin:'4px 0 0',fontSize:14,color:'var(--ash)'}}>
+    {measure === 'noScale' && <span style={{display:'block',marginBottom:4}}>{locale === 'fr' ? FLOUR_CUP_CAVEAT.fr : FLOUR_CUP_CAVEAT.en}</span>}
+    <button type="button" data-no-scale-toggle onClick={() => onMeasureChange(measure === 'noScale' ? 'scale' : 'noScale')} style={{minHeight:44,padding:'10px 0',border:0,background:'transparent',font:'inherit',color:'var(--terra)',textDecoration:'underline',textUnderlineOffset:3,cursor:'pointer'}}>
+      {measure === 'noScale' ? (locale === 'fr' ? 'J’ai une balance' : 'I have a scale') : (locale === 'fr' ? 'Pas de balance ?' : 'No kitchen scale?')}
+    </button>
+  </p> : null;
   return (
+    <MeasureCtx.Provider value={{ simple: mode === 'simple', measure, units: u, locale }}>
     <div className="bh-recipe-output" style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
 
       {/* ── Compact header row ───────────────────── */}
@@ -734,7 +776,7 @@ export default function RecipeOutput({
         <div>
           {/* A section of the Recipe page: the site's section-title style, under the bake's title. */}
           <h2 id="bh-whole-dough-title" className="bh-section-title" style={{ margin: '0 0 .2rem' }}>
-            {staged ? (locale === 'fr' ? 'Pâte complète' : 'Whole dough') : (locale === 'fr' ? 'Ingrédients de la pâte' : 'Dough ingredients')}
+            {simpleSourdough ? (locale === 'fr' ? 'Ce qui va dans le saladier' : 'What goes in the bowl') : staged ? (locale === 'fr' ? 'Pâte complète' : 'Whole dough') : (locale === 'fr' ? 'Ingrédients de la pâte' : 'Dough ingredients')}
           </h2>
           {/* The recipe is the recipe: timing lives in Preparation. */}
           {wastePct !== undefined && wastePct > 0 && (
@@ -745,16 +787,25 @@ export default function RecipeOutput({
         </div>
       </div>
 
-      {breadProtocol && <p style={{fontSize:15,lineHeight:1.5,margin:0}}>{breadProtocol.method === 'unleavened'
+      {/* Round 31, item 10: an oven bread has no line here ("This bread's shaping and baking are in Preparation…" added nothing). */}
+      {breadProtocol && (breadProtocol.method === 'unleavened' || breadProtocol.cooking === 'boil-bake' || breadProtocol.cooking === 'griddle') && <p style={{fontSize:15,lineHeight:1.5,margin:0}}>{breadProtocol.method === 'unleavened'
         ? (locale === 'fr' ? 'Sans levure : un repos couvert détend la pâte avant de l’abaisser.' : 'Unleavened: a covered rest relaxes the dough before rolling.')
         : breadProtocol.cooking === 'boil-bake'
           ? (locale === 'fr' ? 'Prévoyez une casserole pour le pochage, puis une plaque pour la cuisson au four.' : 'Have a pan ready for poaching, then a baking tray for the oven.')
           : breadProtocol.cooking === 'griddle'
             ? (locale === 'fr' ? 'Cuisson à la poêle ou sur une plaque : gardez les pains cuits couverts pour qu’ils restent souples.' : 'Cook on a skillet or griddle; keep cooked breads covered to stay soft.')
-            : (locale === 'fr' ? 'Le façonnage et la cuisson de ce pain sont dans Préparation et Cuisson & service.' : 'This bread’s shaping and baking are in Preparation and Baking & serving.')}</p>}
+            : null}</p>}
 
       <PctColumn.Provider value={custom}>
-      {staged ? <>
+      {simpleSourdough ? <>
+        <section data-bowl-list aria-labelledby="bh-whole-dough-title">
+          {stages.find(stage => stage.key === 'final')?.rows.map((row, index) => stageRow(stages.find(stage => stage.key === 'final')!, row, index))}
+        </section>
+        <details data-whole-formula style={{marginTop:4}}><summary className="bh-chevron" style={{minHeight:44,cursor:'pointer',fontSize:15,color:'var(--terra)'}}>{locale === 'fr' ? 'Voir la formule complète' : 'See the whole formula'}</summary>
+          <section data-whole-dough aria-label={locale === 'fr' ? 'Pâte complète' : 'Whole dough'}>{wholeDoughRows}</section>
+          {stagesSection}
+        </details>
+      </> : staged ? <>
         <section data-whole-dough aria-labelledby="bh-whole-dough-title">
           {custom && <PctHeader fr={locale === 'fr'} />}
           {wholeDoughRows}
@@ -768,6 +819,7 @@ export default function RecipeOutput({
           {result.flourParts?.length ? result.flourParts.map((part, index) => { const grams = part.grams - (sdActive && index === 0 ? sdHalf : 0); return <IngRow key={`${part.key}-${index}`} label={flourProductName(locale === 'fr' ? part.nameFr : part.name,locale)} grams={wStr(grams)} noPct={sdActive} pct={pctStr(grams / flour * 100)} highlight advancedPct={mode === 'custom' && !sdActive ? pctStr(grams / flour * 100) : undefined} />; }) : <IngRow
             label={t('recipeOutput.ingredientFlour')}
             grams={wStr(flourMain)}
+            vol="flour" volG={flourMain}
             noPct={sdActive}
             pct="100%"
             highlight
@@ -803,7 +855,7 @@ export default function RecipeOutput({
               )}
             </>}
           />}
-          {water > 0 && <IngRow label={t('recipeOutput.ingredientWater')} grams={wStr(sdActive ? waterMain : water)} noPct={sdActive} pct={pctStr(waterPct)} sub={
+          {water > 0 && <IngRow label={t('recipeOutput.ingredientWater')} grams={wStr(sdActive ? waterMain : water)} vol="water" volG={sdActive ? waterMain : water} noPct={sdActive} pct={pctStr(waterPct)} sub={
             !enrichment ? waterSub(waterMain, waterSubNode, sdActive ? <span style={{display:'block'}}>{locale === 'fr' ? `${wStr(sdHalf)} d’eau sont déjà dans le levain indiqué ci-dessous.` : `${wStr(sdHalf)} water is already in the starter shown below.`}</span> : undefined) : undefined} advancedPct={mode === 'custom' ? pctStr(waterPct) : undefined} />}
           {mode==='custom' && flourBlend?.flour2 && <p className="bh-key-detail">{[flourBlend.flour1,flourBlend.flour2,flourBlend.flour3].filter(Boolean).map((key,index)=>{
             const ratio=index===0?flourBlend.ratio1:index===1?(flourBlend.flour3?flourBlend.ratio2??0:100-flourBlend.ratio1):100-flourBlend.ratio1-(flourBlend.ratio2??0);
@@ -812,7 +864,7 @@ export default function RecipeOutput({
           }).filter(Boolean).join(' · ')} ({locale==='fr'?'farine ajoutée au pétrissage':'flour added at mixing'})</p>}
           {enrichmentRows}
           {enrichment && (styleKey === 'brioche' || styleKey === 'pain_viennois') && <p data-egg-wash style={{margin:'8px 0 0',fontSize:14,color:'var(--smoke)'}}>{locale === 'fr' ? 'Pour la dorure (facultatif) : 1 œuf battu' : 'For the egg wash (optional): 1 beaten egg'}</p>}
-          <IngRow label={t('recipeOutput.ingredientSalt')}  grams={sStr(salt)}  pct={pctStr(saltPct)} noPct={sdActive} advancedPct={mode === 'custom' ? pctStr(saltPct) : undefined} sub={saltNote} />
+          <IngRow label={t('recipeOutput.ingredientSalt')}  grams={sStr(salt)}  pct={pctStr(saltPct)} noPct={sdActive} advancedPct={mode === 'custom' ? pctStr(saltPct) : undefined} sub={saltNote} vol="salt" volG={salt} />
 
           {yeastInfo && (
             <IngRow
@@ -854,8 +906,9 @@ export default function RecipeOutput({
           {sourdough && (
             <IngRow
               label={t('recipeOutput.starterLabel')}
-              sub={locale === 'fr' ? 'Levain liquide · 100 % d’hydratation' : 'Liquid starter · 100% hydration'}
+              sub={mode === 'simple' ? undefined : locale === 'fr' ? 'Levain liquide · 100 % d’hydratation' : 'Liquid starter · 100% hydration'}
               grams={wStr(sdMid)}
+              vol="starter" volG={sdMid}
               // Same weight styling as every other ingredient; the % sits beside it in Custom.
               // The % of the weight shown, not the range it was chosen from.
               noPct={sdActive}
@@ -864,11 +917,11 @@ export default function RecipeOutput({
           )}
 
           {oil > 0 && (
-            <IngRow label={t('recipeOutput.ingredientOil')} grams={wStr(oil)} pct={pctStr(oilPct)} noPct={sdActive} advancedPct={mode === 'custom' ? pctStr(oilPct) : undefined} />
+            <IngRow label={t('recipeOutput.ingredientOil')} grams={wStr(oil)} pct={pctStr(oilPct)} noPct={sdActive} advancedPct={mode === 'custom' ? pctStr(oilPct) : undefined} vol="oil" volG={oil} />
           )}
 
           {sugar > 0 && (
-            <IngRow label={t('recipeOutput.ingredientSugar')} grams={wStr(sugar)} pct={pctStr(sugarPct)} noPct={sdActive} advancedPct={mode === 'custom' ? pctStr(sugarPct) : undefined} />
+            <IngRow label={t('recipeOutput.ingredientSugar')} grams={wStr(sugar)} pct={pctStr(sugarPct)} noPct={sdActive} advancedPct={mode === 'custom' ? pctStr(sugarPct) : undefined} vol="sugar" volG={sugar} />
           )}
 
           {/* TOTAL DOUGH row */}
@@ -884,6 +937,7 @@ export default function RecipeOutput({
         </div>
       </>}
       </PctColumn.Provider>
+      {noScaleLink}
       {afterIngredients}
 
       {/* The fermentation container question is gone: nothing used its answer (14 Nov 2026). */}
@@ -999,6 +1053,7 @@ export default function RecipeOutput({
               signs live in the Pointage step of Preparation. */}
           {/* ── Starter preparation card ──────────── */}
           <StarterPrepCard
+            simple={mode === 'simple'}
             sourdough={sourdough}
             starterEvents={starterEvents}
             sharedStarterFeed={sharedStarterFeed}
@@ -1022,5 +1077,6 @@ export default function RecipeOutput({
           cta variant right below would duplicate it — removed. */}
 
     </div>
+    </MeasureCtx.Provider>
   );
 }

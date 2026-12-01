@@ -50,12 +50,12 @@ export function starterStripModel(events: readonly StripEvent[], mixAt: Date): S
     fridge: fridgeIn && fridgeOut ? { from: +fridgeIn.time, to: +fridgeOut.time } : null };
 }
 
+import { busyShadeLabel } from '../utils/busyWords';
 /** The presets' internal labels ("Friday night", "Work · Fri, Nov 20") read as one plain word; a baker's own label is kept. */
 export function busyName(label: string | undefined, fr: boolean): string {
   const text = (label ?? '').trim();
-  if (text.endsWith(' night')) return fr ? 'nuit' : 'night';
-  if (text.startsWith('Work · ')) return fr ? 'travail' : 'work';
-  return text;
+  // Round 31 (design A2): "asleep" / "weekday daytime" / the time's own name; never "work".
+  return busyShadeLabel(text, fr);
 }
 const weekday = (ms: number, fr: boolean) => new Date(ms).toLocaleDateString(fr ? 'fr-FR' : 'en-GB', { weekday: 'short' });
 const textW = (text: string, size: number) => text.length * size * 0.52; // Figtree's average advance, a little generous

@@ -35,7 +35,7 @@ for(const fr of [false,true])test(`${fr?'fr':'en'}: Pizzas page, first visit to 
  await expect(page.locator('[data-create-pizza]')).toContainText(L('+ Create my own pizza','+ Créer ma pizza'));
 
  // Choosing one turns the line into a tally; its link opens the selection sheet.
- const card=page.getByRole('button',{name:/^Margherita(?: · \d+)?$/});
+ const card=page.getByRole('group',{name:/^Margherita(?: · \d+)?$/});
  await card.getByRole('button',{name:/^\+/}).tap();
  // The tally rides in the sticky Your bake bar (25 Nov 2026): one place, in view at every scroll position.
  await expect(page.locator('[data-navigator-bake]')).toHaveText(L('· 1 of 4 chosen','· 1 sur 4 choisie'));

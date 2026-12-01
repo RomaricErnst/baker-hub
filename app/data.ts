@@ -113,7 +113,8 @@ export const BREAD_STYLES = {
     flourNote: 'Blend: 85% T65 bread flour + 15% T130 rye.',
   },
   pain_levain: {
-    name: 'Pain au levain',
+    // Round 31 (design D): the English name says what it is; French keeps « Pain au levain ».
+    name: 'Sourdough loaf',
     nameFr: 'Pain au levain',
     emoji: '🫙',
     image: '/images/approved/bread/levain-rustic.webp',
@@ -186,7 +187,8 @@ export const BREAD_STYLES = {
   },
   pain_au_seigle: {
     name: 'Light rye bread',
-    nameFr: 'Pain au seigle',
+    // Round 31, item 10: « Pain de seigle » and « Pain au seigle » side by side read as one bread.
+    nameFr: 'Pain bis au seigle (30 %)',
     emoji: '🍞',
     // Closest approved photo: a floured, crackled rye-wheat bâtard.
     image: '/images/approved/bread/seigle.webp',

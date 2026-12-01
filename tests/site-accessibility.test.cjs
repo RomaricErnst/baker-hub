@@ -44,8 +44,8 @@ test('primary buttons have a hover state limited to fine pointers',()=>{
 
 test('busy-time chip hours and About diet chips are readable',()=>{
   const picker=fs.readFileSync(path.join(__dirname,'../app/components/SchedulePicker.tsx'),'utf8');
-  // The hours under "Nights" / "Weekdays": 14px in --smoke (16 Nov 2026 design review), no opacity fade (was 11px at 0.65, 3.18:1).
-  assert.equal((picker.match(/<span style=\{\{ fontFamily: 'var\(--font-ui\)', fontSize: '14px', color: 'var\(--smoke\)' \}\}>\s*\{fmtCardHM\(/g)||[]).length,2);
+  // Round 31 (design A2): the busy-time rows are checkboxes whose label carries the hours in the text colour, at 15 px.
+  assert.equal((picker.match(/<label style=\{\{display:'inline-flex',alignItems:'center',gap:10,minHeight:44,fontSize:15,color:'var\(--char\)',cursor:'pointer'\}\}>/g)||[]).length,2);
   assert.doesNotMatch(picker,/fontSize: '11px', opacity: \.65 \}\}>\s*\{fmtCardHM/);
   for(const ground of [token('warm'),token('cream')]) assert.ok(ratio(token('smoke'),ground)>=4.5);
   // Sage text on the 12% sage chip of the About page.
