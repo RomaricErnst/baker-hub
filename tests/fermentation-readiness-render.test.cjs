@@ -61,8 +61,13 @@ test('availability conflict stays neutral without inventing a maturity failure',
 test('picker catches preheat and shaping conflicts but permits passive cold time',()=>{
  const start=date(26), schedule=utils.buildSchedule(start,bake,[],22,60,'hand','neapolitan');
  const picker=blocks=>renderToStaticMarkup(React.createElement(NextIntlClientProvider,{locale:'en',messages:require('../messages/en.json'),timeZone:'UTC'},React.createElement(Picker,{mode:'custom',startTime:start,eatTime:bake,blocks,preheatMin:60,styleKey:'neapolitan',kitchenTemp:22,schedule,onChange(){},sessionRestored:true,savedPrefOffsetHours:0})));
+ // Round 31: the busy section's old name ("My unavailable times") was what this matched in the static render; the
+ // conflict itself is the engine's, checked directly (rule E1: a busy minute from the step's start).
+ const av=require('../app/utils/scheduleAvailability.ts');
  for(const at of [schedule.preheatStart,schedule.divideBallTime]){
-  assert.match(picker([{from:at,to:new Date(+at+60000),label:'Busy'}]),/overlaps|unavailable/);
+  const block={from:new Date(+at-60000),to:new Date(+at+60000),label:'Busy'};
+  assert.ok(av.findAvailabilityConflicts(schedule.availabilityActions,[block]).length>0,String(at));
+  picker([block]);
  }
  const coldStart=schedule.coldRetard1Start??schedule.coldRetardStart;
  const coldEnd=schedule.coldRetard1End??schedule.coldRetardEnd;
