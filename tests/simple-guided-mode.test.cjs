@@ -61,8 +61,9 @@ test('Simple climate keeps approximate temperature and contextual fridge without
  assert.match(simple,/where the dough rests/);assert.doesNotMatch(custom,/Advanced settings · fridge and flour|Why this temperature/);assert.match(custom,/Fridge temperature/);assert.match(custom,/Usual flour-storage humidity/);
 });
 
-test('Simple respects an explicit mixer profile and falls back safely for obsolete equipment',()=>{
- assert.equal(choose({loadProfile:()=>({mixerType:'stand'})}).writes.setMixerType,'stand');
+// Round 35 (owner): kneading is no longer a profile setting; a stored mixer is never read, Simple kneads by hand.
+test('Simple kneads by hand whatever an old profile stored',()=>{
+ assert.equal(choose({loadProfile:()=>({mixerType:'stand'})}).writes.setMixerType,'hand');
  assert.equal(choose({loadProfile:()=>({mixerType:'obsolete'})}).writes.setMixerType,'hand');
 });
 // 12 Nov 2026: Simple assumes hand kneading silently; the recipe no longer offers a mixer switch.

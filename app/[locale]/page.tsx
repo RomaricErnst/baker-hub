@@ -1554,9 +1554,7 @@ export default function Home() {
         && (sdAllowed || !isLevainStyle(prefStyle))) {
       setStyleKey(prefStyle as StyleKey); applied = true;
     }
-    if (!mixerType && prof.mixerType && prof.mixerType in MIXER_TYPES) {
-      setMixerType(prof.mixerType as MixerType); setWaterMethod(prof.mixerType==='spiral'?'direct':'premelt'); applied = true; markProfile('equip'); confirmSetting('mixer',prof.mixerType);
-    }
+    // Round 35 (owner): kneading is not a profile setting (a stored one is never read).
     // Sourdough-native styles override the yeast preference (same rule as
     // the tap-time prefill in selectBakeType).
     const effStyle = styleKey ?? ((prefStyle && prefStyle in stylePool) ? prefStyle : null);
@@ -3392,9 +3390,8 @@ export default function Home() {
       // creative decision of THIS bake. Prefilling it meant a returning baker
       // was handed a Neapolitan they never picked — and once Suivant started
       // skipping answered steps, they never even saw the page to change it.
-      if (prof.mixerType && prof.mixerType in MIXER_TYPES) {
-        setMixerType(prof.mixerType as MixerType); setWaterMethod(prof.mixerType==='spiral'?'direct':'premelt'); applied = true; markProfile('equip'); confirmSetting('mixer',prof.mixerType);
-      }
+      // Round 35 (owner): kneading is not a profile setting: Simple kneads by hand, Custom asks it (preselected
+      // from last time). A mixer stored by an earlier version is never read.
       // Round 35 (owner): the yeast type is not a profile setting: Simple plans in instant, Custom asks it
       // (preselected from last time). A yeast type stored by an earlier version is never read.
       // Preferment — Custom-mode preference only (Simple has no preferment
@@ -3691,8 +3688,7 @@ export default function Home() {
       setOvenType(profile && !profile.equipment.includes(ordinaryOven) ? profile.equipment[0] as AnyOvenType : ordinaryOven);
     }
     if (!mixerType || (profile && !profile.supportedMixers.includes(mixerType))) {
-      const savedMixer = loadProfile()?.mixerType;
-      const preferredMixer: MixerType = savedMixer && savedMixer in MIXER_TYPES ? savedMixer as MixerType : 'hand';
+      const preferredMixer: MixerType = 'hand';
       setMixerType(profile && !profile.supportedMixers.includes(preferredMixer) ? profile.supportedMixers[0] : preferredMixer);
     }
     const carriedYeast = key === 'custom' && !!lastCustomCarryRef.current?.yeast;
