@@ -3383,8 +3383,10 @@ export default function Home() {
     // was back at 22 °C); round 34: it is asked every time, so it is not confirmed here. The profile's fridge still wins below.
     if (typeof last.kitchenTemp === 'number' && last.kitchenTemp >= 10 && last.kitchenTemp <= 40) {
       setKitchenTemp(last.kitchenTemp); setLastKitchenTemp(last.kitchenTemp);
-      if (typeof last.fridgeTemp === 'number' && last.fridgeTemp >= 0 && last.fridgeTemp <= 12) setFridgeTemp(last.fridgeTemp);
     } else setLastKitchenTemp(null);
+    // Round 35 (owner): the fridge starts at 6 °C (the profile's when it sets one, below); last time's value is Custom's
+    // only, applied when the baker customizes (applyLastCustomCarry) and shown in Fine-tune.
+    setFridgeTemp(6);
     // ── Baker profile prefill — bakeType-compatible defaults, always overridable ──
     const prof = loadProfile();
     if (prof) {
@@ -3680,6 +3682,7 @@ export default function Home() {
     if (carry.mixer && !profileFields.has('equip') && (!protocol || protocol.supportedMixers.includes(carry.mixer))) {
       setMixerType(carry.mixer); setWaterMethod(carry.mixer === 'spiral' ? 'direct' : 'premelt'); confirmSetting('mixer', carry.mixer); markProfile('last'); steps.push(3);
     }
+    if (carry.fridge != null && loadProfile()?.fridgeTemp === undefined) setFridgeTemp(carry.fridge);
     if (carry.flour && !(styleKey && STYLE_DEFAULT_BLENDS[styleKey])) { setFlourBlend({ ...carry.flour }); setFlourChosen(true); steps.push(6); }
     // Round 35: last time's commercial yeast type, preselected and to check (never for a levain style or a flatbread
     // without yeast; a sourdough answer stays the baker's).
@@ -4731,6 +4734,7 @@ export default function Home() {
       if (snap.styleKey && snap.tab==='custom') { setCustomBakeQuestion(true); setQuickRebake(true); setAdvancedHighestStep(value=>Math.max(value,snap.advancedHighestStep??10,10)); setSetupOverview(false); openDestination('batch'); setBatchView('kitchen'); scrollToStepTop(); }
       else if (snap.styleKey) { openDestination('batch'); setBatchView('quantity'); }
       // Round 35 (owner): a Simple bake again plans in instant, as every Simple bake (a bake saved before kept its type).
+      if (snap.tab==='simple') { const profileFridge = loadProfile()?.fridgeTemp; setFridgeTemp(typeof profileFridge === 'number' ? profileFridge : 6); }
       if (snap.tab==='simple' && snap.yeastType && snap.yeastType!=='instant' && snap.yeastType!=='sourdough' && getBreadProtocol(snap.styleKey ?? '')?.method!=='unleavened') setYeastType('instant');
     }
     return true;
@@ -5278,9 +5282,9 @@ export default function Home() {
     if (!recipeGenerated || !bakeType) return;
     rememberLastEquipment({bakeType,oven:ovenPicked&&confirmed('oven',ovenType)?ovenType:null,mixer:mixerPicked&&confirmed('mixer',mixerType)?mixerType:null,
       yeast:yeastType&&yeastType!=='sourdough'&&confirmed('yeast',yeastType)?yeastType:null,
-      kitchenTemp:kitchenAnswered?kitchenTemp:null,fridgeTemp,flour:flourChosen&&!archivedFlourNames.length&&!(styleKey&&STYLE_DEFAULT_BLENDS[styleKey])?flourBlend:null});
+      kitchenTemp:kitchenAnswered?kitchenTemp:null,fridgeTemp:tab==='custom'?fridgeTemp:null,flour:flourChosen&&!archivedFlourNames.length&&!(styleKey&&STYLE_DEFAULT_BLENDS[styleKey])?flourBlend:null});
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [recipeGenerated, bakeType, ovenType, mixerType, yeastType, confirmedSettings, kitchenTemp, fridgeTemp, flourChosen, flourBlend]);
+  }, [recipeGenerated, bakeType, ovenType, mixerType, yeastType, confirmedSettings, kitchenTemp, fridgeTemp, flourChosen, flourBlend, tab]);
   const equipmentFromProfile = profileFields.has('oven') && ovenPicked;
   const equipmentChoices = <>
     {!compactPiadina && equipmentPanel==='mixer' && ovenPicked && <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',gap:12,marginBottom:12,fontSize:14}}>
