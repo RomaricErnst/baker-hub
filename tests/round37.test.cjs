@@ -108,3 +108,12 @@ test('7: Bake again drops the saved "other bake" blocks and takes only the bakes
   const journal = fs.readFileSync(path.join(__dirname, '../app/lib/localJournal.ts'), 'utf8');
   assert.match(journal, /const over = !!entry\.session\.bakedDone \|\| entry\.eatTime \+ 2 \* 3600000 <= now/);
 });
+
+// ── 8. One state after "Not yet · Update plan" with no plan ──────────────────────────────────────────────────────
+test('8: with no plan at the bake, no "Updated plan / No complete plan" card under the sheet and no stale start', () => {
+  const picker = fs.readFileSync(path.join(__dirname, '../app/components/SchedulePicker.tsx'), 'utf8');
+  assert.match(picker, /const replanNoPlan=replanRequested&&!execution&&!isSourdough&&restartOptions\.length===0;/);
+  assert.match(picker, /\{!\(replanNoPlan&&simpleDecision\)&&restartCard\}/);
+  assert.match(picker, /startComputed && coherentTimes && !chipsAlone && !replanNoPlan &&/);
+  assert.match(picker, /\{restartOptions\.length>0&&<p><strong>\{isFr\?'Plan actualisé':'Updated plan'\}/, 'the title only over a plan');
+});

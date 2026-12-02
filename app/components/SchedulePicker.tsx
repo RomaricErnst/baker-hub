@@ -7798,8 +7798,11 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
     return results.sort((a,b)=>Number(b.method===prefermentType)-Number(a.method===prefermentType)||Number(b.targetFit)-Number(a.targetFit));
   // Re-run only on inputs that affect a whole-plan solve, never on proposal selection.
   },[restartRevision,replanRequested,execution,isSourdough,eatTimeSet,bigaStorage,+pendingEatTime,JSON.stringify(repairBlocks),kitchenTemp,fridgeTemp,styleKey,mixerType,numItems,mixingBatches,flourStrength,preheatMin,exitLeadMin,preheatExtraMin,prefermentType,targetDoughTemp,prefermentFlourPct,doughMassG,hydrationPct,flourTempC,poolishPeakAtMix,planLadder]);
+  // Round 37 (8): after "Not yet · Update plan" with no plan at this bake there is one state: the sheet's sentence and
+  // its later bake. No "Updated plan" card saying no plan was found under it, and no stale Start Dough below.
+  const replanNoPlan=replanRequested&&!execution&&!isSourdough&&restartOptions.length===0;
   const restartCard=replanRequested&&!execution&&!isSourdough?<section className="bh-start-status" aria-label={isFr?'Nouveau plan':'Updated plan'}>
-    <p><strong>{isFr?'Plan actualisé':'Updated plan'} · {fmtCardDT(pendingEatTime,isFr)}</strong></p>
+    {restartOptions.length>0&&<p><strong>{isFr?'Plan actualisé':'Updated plan'} · {fmtCardDT(pendingEatTime,isFr)}</strong></p>}
     {restartOptions.length?<>
       <p>{restartOptions[0].method===prefermentType?(isFr?'Votre méthode reste possible. Voici les nouveaux horaires.':'Your method still works. Here are the updated times.'):(isFr?'Cette méthode convient mieux au temps disponible. La recette et les horaires seront actualisés.':'This method fits the time left better. Your recipe and times will update.')}</p>
       {restartOptions.map((option,index)=>{
@@ -9720,7 +9723,7 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
 
 
 
-      {restartCard}
+      {!(replanNoPlan&&simpleDecision)&&restartCard}
       {!onAcceptReplan && restoredPrepOverdue && <p role="status" style={{fontSize:14,color:'var(--terra)',lineHeight:1.5}}>{isFr
         ? 'L’heure prévue de préparation du préferment est passée. Si vous ne l’avez pas préparé, choisissez un nouveau planning.'
         : 'The planned preferment preparation time has passed. If you have not prepared it, choose a new schedule.'}</p>}
@@ -9871,7 +9874,7 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
 
       {/* Both modes use the full action list, including starter and preferment actions. */}
       <div>
-      {startComputed && coherentTimes && !chipsAlone && (() => {
+      {startComputed && coherentTimes && !chipsAlone && !replanNoPlan && (() => {
         const isLevainType = prefermentType === 'levain' || isSourdough;
         const cardPrefColor = isLevainType ? '#4A7FA5' : '#C4A030';
         // The pref/mix ZONE-TIER computation (green/gold/red bands and their
