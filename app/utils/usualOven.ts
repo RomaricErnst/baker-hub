@@ -34,7 +34,7 @@ const LINE_NAMES: Record<string, [string, string]> = {
   electric_pizza: ['electric pizza oven', 'four électrique'],
   griddle: ['pan', 'poêle'],
   wood_fired: ['wood-fired oven', 'four à bois'],
-  dutch_oven: ['Dutch oven', 'cocotte en fonte'],
+  dutch_oven: ['Dutch oven', 'cocotte'],
   home_oven_stone_bread: ['oven + stone', 'four + pierre'],
   steam_oven: ['steam oven', 'four vapeur'],
   standard_bread: ['home oven', 'four'],

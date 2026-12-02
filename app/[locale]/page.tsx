@@ -3692,12 +3692,6 @@ export default function Home() {
     if (steps.length) setPresetSteps(previous => [...new Set([...previous, ...steps])]);
     return steps.length > 0;
   }
-  // Round 35: Custom never takes a yeast type it did not ask: a commercial yeast already on the bake (Simple's instant)
-  // is preselected and the Yeast step is to check, as last time's would be.
-  function presetYeastForCustom() {
-    if (!yeastType || yeastType === 'sourdough' || isUnleavened || confirmed('yeast', yeastType)) return;
-    confirmSetting('yeast', yeastType); setPresetSteps(previous => previous.includes(7) ? previous : [...previous, 7]);
-  }
   function chooseMode(key: 'simple' | 'custom') {
     const profile = styleKey ? getBreadProtocol(styleKey) : undefined;
     const ordinaryOven = bakeType === 'bread' ? 'standard_bread' : 'home_oven_standard';
@@ -3708,9 +3702,7 @@ export default function Home() {
       const preferredMixer: MixerType = 'hand';
       setMixerType(profile && !profile.supportedMixers.includes(preferredMixer) ? profile.supportedMixers[0] : preferredMixer);
     }
-    const carriedYeast = key === 'custom' && !!lastCustomCarryRef.current?.yeast;
     const carried = key === 'custom' && applyLastCustomCarry();
-    if (key === 'custom' && !carriedYeast) presetYeastForCustom();
     if (key === 'custom' && simpleStarterAnswer) {
       // The Simple answer only implied a last feed; Custom's Starter step asks for the real one.
       // Where it is was a real answer, so Customize keeps it (16 Nov 2026 review: asked twice).
