@@ -96,5 +96,23 @@ for(const lang of ['en','fr']){
    await expect.poll(async()=>((await stored(page))?.blocks??[]).some(b=>/^Work · /.test(b.label))).toBe(true);
    await expect(page.locator('[data-weekday-line]')).toHaveCount(0);
   });
+
+  test('13: too late for a Neapolitan: one plain "Make it faster" option, pan pizza ready by the requested time',async({page})=>{
+   test.setTimeout(180000);
+   await start(page,SGT('2026-12-02T11:00'),lang);
+   await toBakeTime(page,fr);
+   const time=page.getByLabel(fr?'Date et heure de cuisson':'Bake date and time',{exact:true});
+   await time.fill('2026-12-02T15:00');await time.blur();
+   await page.getByRole('button',{name:fr?'Générer ma recette':'Generate my recipe',exact:true}).tap();
+   const faster=page.locator('[data-faster-style]:visible');
+   await expect(faster).toHaveAttribute('data-faster-style','pan');
+   await expect(faster).toContainText(L(/^Make it faster: .+, ready by 3:00pm$/,/^Plus rapide : .+, prête pour 15h00$/));
+   // One brown button at most on screen while the sheet is open, and the option is not it.
+   expect(await faster.evaluate(b=>getComputedStyle(b).backgroundColor)).not.toBe('rgb(107, 68, 35)');
+   await noOverflow(page);
+   await page.screenshot({path:test.info().outputPath(`r37-faster-${lang}.png`)});
+   await faster.tap();
+   await expect.poll(async()=>(await stored(page))?.styleKey).toBe('pan');
+  });
  });
 }

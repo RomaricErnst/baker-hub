@@ -114,6 +114,7 @@ import { yeastRowLabel, autoPctPlaceholder, roundShownPct } from '../utils/yeast
 import { choosePrefermentYeastTiming, prefermentYeastTiming, prefermentWindowMiss, normalizePrefYeastOverride, prefermentYeastStorages, prefermentMassG, prefermentYeastBounds, PREF_YEAST_MIN_PCT, PREF_YEAST_MAX_PCT, type FlourPreferment } from '../utils/prefermentYeast';
 import { buildMaestroContext } from '../utils/maestroContext';
 import { volumeText, type MeasureMode } from '../utils/kitchenMeasures';
+import { shortestHours } from '../utils/styleSpeed';
 import { yeastSpoonMeasure } from '../utils/yeastMeasure';
 import { isTraditionalOven, traditionalPreheatExtraMin } from '../utils/ovenPreheat';
 
@@ -1012,6 +1013,10 @@ function sugarGuidance(sugar: number, ovenType: string, tFn: (k: string, v?: any
 // ══════════════════════════════════════════════
 // PAGE
 // ══════════════════════════════════════════════
+/** Faster styles of the same family offered when the requested bake is too close (round 37, item 13). */
+const FASTER_PIZZA = ['pizza_romana', 'roman', 'pan'];
+const FASTER_BREAD = ['ciabatta', 'fougasse', 'focaccia'];
+
 export default function Home() {
   const t = useTranslations();
   const locale = useLocale();
@@ -5639,10 +5644,22 @@ export default function Home() {
   // Another live bake in the same oven: the planner's "Before your recipe" sheet says it with any clash, once.
   const ovenOthers = eatTime && styleKey ? otherOvenUses() : [];
   const otherBakeBusy = otherBakeBlocks();
+  // Round 37 (13): too late for this dough: the faster style of the same family whose shortest plan (the style speed
+  // table, the engine's own shortest windows) fits before the requested bake; the slowest of those, the closest dough.
+  const fasterStyleOption = (()=>{
+    if (!eatTime || !styleKey || yeastType === 'sourdough' || recipeGenerated) return null;
+    const pool = bakeType === 'pizza' && ['neapolitan','newyork','pizza_romana'].includes(styleKey) ? FASTER_PIZZA
+      : bakeType === 'bread' && ['pain_campagne','baguette','pain_complet','pain_au_seigle','ciabatta','fougasse'].includes(styleKey) ? FASTER_BREAD : [];
+    const awayH = (+eatTime - Date.now()) / 3600000, own = shortestHours(styleKey, kitchenTemp);
+    if (own === null || own <= awayH) return null;
+    const fits = pool.filter(k => k !== styleKey).map(k => ({k, h: shortestHours(k, kitchenTemp)})).filter((c): c is {k: string; h: number} => c.h !== null && c.h <= awayH && c.h < own);
+    const pick = fits.sort((a, b) => b.h - a.h)[0];
+    return pick ? {key: pick.k, name: styleDisplayName(pick.k as StyleKey)} : null;
+  })();
   const ovenShare = ovenOthers.length ? {others:ovenOthers, leadMin:preheatMin, busyMin:ovenBusyMinutes(bakeType,styleKey,numItems,ovenType), ovenType:ovenType ?? null} : undefined;
   const keepOvenAt = (bakeMs:number) => { ovenKept.current = bakeMs; };
   const renderSimpleScheduler = (extra?: {planInline?: {focus:'mix'|'pref';applyLabel:string;onClose:()=>void}}) => (
-              <SchedulePicker {...extra} bigaStorage={bigaStorage} inputsOnly={!extra?.planInline&&(collectingBakeTime||bakeTimeOnly)} simpleStarterAnswer={simpleStarterAnswer} yeastPctOverride={effectiveYeastOverride} prefYeastPctOverride={effectivePrefYeastOverride} entryNightNode={entryNightView('editor')} planEntry={planEntryFor} entryTimingFor={entryTimingFor} replanPending={planReplanPending} onReplanHandled={()=>setPlanReplanPending(false)} starterBulkFactor={levainBulkFactor} autoStarterPct={yeastType==='sourdough'&&starterPctOverride===undefined?autoStarterPct??null:null} onAutoStarterPctChange={handleAutoStarterPct} canRaiseStarterPct={canRaiseStarterPct} keptStarterPlan={starterFactsKept} holdStarterPct={starterFactsKept&&starterPctOverride===undefined&&autoStarterPct!=null}
+              <SchedulePicker {...extra} fasterStyle={tab==='simple'?fasterStyleOption:null} onFasterStyle={k=>selectStyle(k as StyleKey)} bigaStorage={bigaStorage} inputsOnly={!extra?.planInline&&(collectingBakeTime||bakeTimeOnly)} simpleStarterAnswer={simpleStarterAnswer} yeastPctOverride={effectiveYeastOverride} prefYeastPctOverride={effectivePrefYeastOverride} entryNightNode={entryNightView('editor')} planEntry={planEntryFor} entryTimingFor={entryTimingFor} replanPending={planReplanPending} onReplanHandled={()=>setPlanReplanPending(false)} starterBulkFactor={levainBulkFactor} autoStarterPct={yeastType==='sourdough'&&starterPctOverride===undefined?autoStarterPct??null:null} onAutoStarterPctChange={handleAutoStarterPct} canRaiseStarterPct={canRaiseStarterPct} keptStarterPlan={starterFactsKept} holdStarterPct={starterFactsKept&&starterPctOverride===undefined&&autoStarterPct!=null}
                 {...poolishInputs} poolishPeakAtMix={poolishPeakAtMix}
                 mixerCapacityG={mixerCapacityG} itemWeight={itemWeight} wastePct={totalFlourTarget===undefined?wasteAllowance:0}
                 onEditQuantity={() => {setBatchView('quantity'); openDestination('batch'); scrollToStepTop();}}

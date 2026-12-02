@@ -173,3 +173,15 @@ test('17: one line under the plan when the weekday question is unanswered and a 
   assert.match(page, /updateProfile\(\{weekdayAsked:true,blockers:\{\.\.\.previous,work:\{\.\.\.previous\.work,enabled:!free\}\}\}\);/);
   assert.equal((page.match(/onMore=\{editRecipeTiming\}\/>\}\{weekdayLineView\}/g) || []).length, 2);
 });
+
+// ── 13. Too late? A faster style of the same family ─────────────────────────────────────────────────────────────
+test('13: the too-late sheet offers the slowest faster style whose shortest plan fits, as a plain option', () => {
+  const page = fs.readFileSync(path.join(__dirname, '../app/[locale]/page.tsx'), 'utf8');
+  assert.match(page, /const FASTER_PIZZA = \['pizza_romana', 'roman', 'pan'\];/);
+  assert.match(page, /c\.h !== null && c\.h <= awayH && c\.h < own/);
+  const picker = fs.readFileSync(path.join(__dirname, '../app/components/SchedulePicker.tsx'), 'utf8');
+  assert.match(picker, /\{simpleConflicts\.length===0&&!isSourdough&&fasterStyle&&onFasterStyle&&<button type="button" className="bh-plan-option" data-faster-style/);
+  const { shortestHours } = require('../app/utils/styleSpeed.ts');
+  // 4 h away at 22 °C: Neapolitan (8.25 h) and Roman (4.25 h) do not fit, pan pizza (3.25 h) does.
+  assert.ok(shortestHours('pan', 22) <= 4 && shortestHours('roman', 22) > 4 && shortestHours('neapolitan', 22) > 4);
+});
