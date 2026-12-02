@@ -51,7 +51,7 @@ import { noteJournalNavigation, pendingJournalRemoval, subscribeJournalRemoval, 
 import SwitchBakeDialog, { switchSubject } from '../components/SwitchBakeDialog';
 import {commercialPrefermentWindow, commercialPrefermentPlanValid, commercialReadinessWindow, automaticCommercialPlan, earliestPrefermentBake, validateConfirmedBake, STYLE_FERM_DEFAULTS, type StarterEvent } from '../components/SchedulePicker';
 import { prefermentConditioningAction } from '../utils/scheduleEdit';
-import { busyHit, findAvailabilityConflicts, planActions, isTimeBlocked, normalizeCoveredActions, normalizeFridgeRemoval, selectedAvailabilityCount, personBlocksForBake, otherBakeBusyBlocks, starterBusyBlocks, nightHandsOn, blocksForLaterBake } from '../utils/scheduleAvailability';
+import { busyHit, findAvailabilityConflicts, planActions, isTimeBlocked, normalizeCoveredActions, normalizeFridgeRemoval, selectedAvailabilityCount, personBlocksForBake, otherBakeBusyBlocks, starterBusyBlocks, nightHandsOn, blocksForLaterBake, isOtherBakeBlock } from '../utils/scheduleAvailability';
 import { retainCurrentFridgeRemoval } from '../utils/fridgeRemovalSession';
 import { normalizeTimingOverrides, type TimingOverrides } from '../utils/timingOverrides';
 import ClimatePicker from '../components/ClimatePicker';
@@ -4588,10 +4588,20 @@ export default function Home() {
     if (snap.eatTime) setEatTime(shiftD(new Date(snap.eatTime)));
     if (snap.startTime) setStartTime(shiftD(new Date(snap.startTime)));
     {
-      setBlocks(((snap.blocks ?? []) as unknown[]).map((b) => {
+      const restored: AvailabilityBlock[] = ((snap.blocks ?? []) as unknown[]).map((b) => {
         const bl = b as { label: string; from: number; to: number; fridgeRemoval?: unknown; coveredActions?: unknown; bakeFromFridge?: unknown; shortWarmup?: unknown };
         return { label: bl.label, from: shiftD(new Date(bl.from)), to: shiftD(new Date(bl.to)), coveredActions:rb?undefined:normalizeCoveredActions(bl.coveredActions), fridgeRemoval: rb ? undefined : normalizeFridgeRemoval(bl.fridgeRemoval), ...(!rb&&typeof bl.bakeFromFridge==='number'&&Number.isFinite(bl.bakeFromFridge)?{bakeFromFridge:bl.bakeFromFridge}:{}), ...(!rb&&typeof bl.shortWarmup==='number'&&Number.isFinite(bl.shortWarmup)?{shortWarmup:bl.shortWarmup}:{}) };
-      }));
+      });
+      // Round 37 (7): another bake's hands-on time belongs to that bake, not to this one. Bake again carried last
+      // week's "Pizza night (other bake)" a week on, for a bake that was over. Its blocks are dropped and the bakes
+      // under way now (never one that is over or more than 2 h past its bake: liveJournalBakes) take their place.
+      if (rb && restored.some(isOtherBakeBlock)) {
+        const kept = restored.filter(block => !isOtherBakeBlock(block));
+        const bake = snap.eatTime ? shiftD(new Date(snap.eatTime)) : null;
+        const start = Math.max(Date.now(), bake ? +bake - 6 * 86400000 : Date.now());
+        const live = bake ? otherBakeBlocks().filter(block => +block.from <= +bake && +block.to > start) : [];
+        setBlocks([...kept, ...live].sort((a, b) => +a.from - +b.from));
+      } else setBlocks(restored);
     }
     setStarterEvents(restoreStarterEvents(snap.starterEvents).map(event => ({...event, time:shiftD(event.time), bellPeakTime:event.bellPeakTime ? shiftD(event.bellPeakTime) : undefined, bellStartTime:event.bellStartTime ? shiftD(event.bellStartTime) : undefined})));
     setRecipeGenerated(snap.recipeGenerated);

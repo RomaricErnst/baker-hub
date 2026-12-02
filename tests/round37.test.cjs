@@ -97,3 +97,14 @@ test('6: the first action of the plan (a starter take-out or first feed included
   assert.equal(isKeyPlanRow({ keys: ['start'], own: true }, { startIsKey: true }), true, 'Thu 9:15pm take-out stays');
   assert.equal(isKeyPlanRow({ keys: ['starter-refresh-0'], own: false }, { startIsKey: true }), false, 'a later feed stays under All steps');
 });
+
+// ── 7. A finished bake is never another bake's busy time ────────────────────────────────────────────────────────
+test('7: Bake again drops the saved "other bake" blocks and takes only the bakes under way now', () => {
+  const page = fs.readFileSync(path.join(__dirname, '../app/[locale]/page.tsx'), 'utf8');
+  assert.match(page, /if \(rb && restored\.some\(isOtherBakeBlock\)\) \{\n\s+const kept = restored\.filter\(block => !isOtherBakeBlock\(block\)\);/);
+  assert.match(page, /const live = bake \? otherBakeBlocks\(\)\.filter/);
+  // otherBakeBlocks reads liveJournalBakes, which never returns a bake that is over except as a Rate row, skipped.
+  assert.match(page, /function otherBakeBlocks\(\):AvailabilityBlock\[\]\{[\s\S]{0,200}if\(row\.rate\|\|other\.id===own\|\|other\.eatTime==null\)continue;/);
+  const journal = fs.readFileSync(path.join(__dirname, '../app/lib/localJournal.ts'), 'utf8');
+  assert.match(journal, /const over = !!entry\.session\.bakedDone \|\| entry\.eatTime \+ 2 \* 3600000 <= now/);
+});
