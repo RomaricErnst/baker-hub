@@ -51,7 +51,7 @@ import { noteJournalNavigation, pendingJournalRemoval, subscribeJournalRemoval, 
 import SwitchBakeDialog, { switchSubject } from '../components/SwitchBakeDialog';
 import {commercialPrefermentWindow, commercialPrefermentPlanValid, commercialReadinessWindow, automaticCommercialPlan, earliestPrefermentBake, validateConfirmedBake, STYLE_FERM_DEFAULTS, type StarterEvent } from '../components/SchedulePicker';
 import { prefermentConditioningAction } from '../utils/scheduleEdit';
-import { busyHit, findAvailabilityConflicts, planActions, isTimeBlocked, normalizeCoveredActions, normalizeFridgeRemoval, selectedAvailabilityCount, personBlocksForBake, otherBakeBusyBlocks, starterBusyBlocks, nightHandsOn, blocksForLaterBake, isOtherBakeBlock } from '../utils/scheduleAvailability';
+import { busyHit, findAvailabilityConflicts, planActions, isTimeBlocked, normalizeCoveredActions, normalizeFridgeRemoval, selectedAvailabilityCount, personBlocksForBake, otherBakeBusyBlocks, starterBusyBlocks, nightHandsOn, blocksForLaterBake, isOtherBakeBlock, recurringBlockEntries } from '../utils/scheduleAvailability';
 import { retainCurrentFridgeRemoval } from '../utils/fridgeRemovalSession';
 import { normalizeTimingOverrides, type TimingOverrides } from '../utils/timingOverrides';
 import ClimatePicker from '../components/ClimatePicker';
@@ -1156,6 +1156,7 @@ export default function Home() {
   // Kitchen scale or cups and spoons (round 31, design pass B (ii)): a setting apart from metric/imperial.
   // Round 37 (12): the Recipe's baker's % column in Simple, remembered per device.
   const [bakersPct, setBakersPct] = useState(false);
+  const [weekdayLineAnswered, setWeekdayLineAnswered] = useState(false);
   useEffect(() => { try { if (localStorage.getItem('bh_bakers_pct') === '1') setBakersPct(true); } catch {} }, []);
   const setBakersPctAndPersist = (on: boolean) => { setBakersPct(on); try { localStorage.setItem('bh_bakers_pct', on ? '1' : '0'); } catch {} };
   const [measure, setMeasure] = useState<MeasureMode>(() => {
@@ -5835,6 +5836,34 @@ export default function Home() {
   // Key stages (round 7): the plan's first action is one. Round 37 (6): a starter's first action (its take-out or
   // first feed) too, even days ahead: a beginner reading the key steps missed Thursday night's take-out and feed.
   const planStartIsKey = true;
+  // Round 37 (17): the weekday question left unanswered while the plan has hands-on steps on a weekday daytime:
+  // one line under the plan, answered as the question is (profile.weekdayAsked, the weekday daytimes on "No").
+  const weekdayLine = (()=>{
+    if(!recipeGenerated||weekdayLineAnswered||!schedule||!eatTime)return null;
+    const prof=loadProfile();
+    if(prof?.weekdayAsked||blocks.some(b=>b.label.startsWith('Work · ')))return null;
+    const work=(prof?.blockers??DEFAULT_BLOCKERS).work;
+    const now=Date.now();
+    const days=recurringBlockEntries('work',{...work,enabled:true},new Date(now),eatTime);
+    const steps=(schedule.availabilityActions??[]).filter(a=>a.id!=='bake'&&+a.at>now);
+    return days.some(d=>steps.some(a=>busyHit(a,+d.blockStart,+d.blockEnd)))?{days,work}:null;
+  })();
+  const answerWeekdayLine=(free:boolean)=>{
+    const previous=loadProfile()?.blockers??DEFAULT_BLOCKERS;
+    updateProfile({weekdayAsked:true,blockers:{...previous,work:{...previous.work,enabled:!free}}});
+    setWeekdayLineAnswered(true);
+    if(free||!weekdayLine)return;
+    // No: the weekday daytimes join this bake's busy times and the plan is made again where busy times are edited.
+    setBlocks([...blocks,...weekdayLine.days.map(d=>({from:d.blockStart,to:d.blockEnd,label:d.label}))].sort((a,b)=>+a.from-+b.from));
+    setPlanReplanPending(true);
+    if(tab==='simple'){setSetupOverview(false);setBakeTimeQuestion(true);simpleFlow.onJump(7);}else openSetupStep(9,true);
+  };
+  const weekdayLineView = weekdayLine ? <p data-weekday-line role="status" style={{margin:'8px 0 0',fontSize:15,lineHeight:1.5,color:'var(--ash)'}}>
+    {fr?'Ce planning a des étapes en journée de semaine. Êtes-vous disponible ?':'This plan has steps on a weekday daytime. Are you free then?'}
+    <span style={{display:'flex',gap:16}}>
+      <button type="button" data-weekday-free onClick={()=>answerWeekdayLine(true)} style={{minHeight:44,padding:'10px 0',border:0,background:'transparent',font:'inherit',color:'var(--terra)',textDecoration:'underline',textUnderlineOffset:3,cursor:'pointer'}}>{fr?'Oui':'Yes'}</button>
+      <button type="button" data-weekday-busy onClick={()=>answerWeekdayLine(false)} style={{minHeight:44,padding:'10px 0',border:0,background:'transparent',font:'inherit',color:'var(--terra)',textDecoration:'underline',textUnderlineOffset:3,cursor:'pointer'}}>{fr?'Non':'No'}</button>
+    </span></p> : null;
   // Custom sourdough: the starter readiness strip sits before Start Dough (it replaces the multi-day chart).
   // The feeds the bake shows: with one jar for two bakes, the jar's and the shared feed (round 8, S6); else its own.
   const planStrip = tab==='custom' && yeastType==='sourdough' && recipeGenerated && +startTime>Date.now() && starterStripModel(guideStarterEvents,startTime)
@@ -6569,7 +6598,7 @@ export default function Home() {
                           {entryNightView('recipe')}
                           {shortOutLine && <p data-short-out style={{margin:'0 0 8px',fontSize:15,color:'var(--char)'}}>{shortOutLine}</p>}
                           {startsSoonView}
-                          {eatTime && (schedule || planEdit) && !isUnleavened && <RecipePlanCard fr={fr} locale={locale} startAt={firstRecipeAction} startLabel={firstRecipeActionLabel} bakeAt={eatTime} bakeEnd={recipeBakeEnd} steps={recipePlanSteps} startKey={recipeStartKey} startBusy={recipeStartBusy} editable={planEditable} editing={preheatEdit?'preheat':planEdit==='pref'?'preferment':planEdit} onEditTime={key=>{if(key==='preheat'){setPlanEdit(null);setPreheatEdit(v=>!v);return;}setPreheatEdit(false);setPlanEdit(current=>{const next=key==='preferment'?'pref':'mix';return current===next?null:next;});}} editor={preheatEdit?preheatEditor:planEditor} notice={planNote?{key:planNote.key,node:planInlineNote}:null} notes={planRowNotes} beforeRow={planStrip} startIsKey={planStartIsKey} moreLabel={planMoreLabel} onMore={editRecipeTiming}/>}
+                          {eatTime && (schedule || planEdit) && !isUnleavened && <RecipePlanCard fr={fr} locale={locale} startAt={firstRecipeAction} startLabel={firstRecipeActionLabel} bakeAt={eatTime} bakeEnd={recipeBakeEnd} steps={recipePlanSteps} startKey={recipeStartKey} startBusy={recipeStartBusy} editable={planEditable} editing={preheatEdit?'preheat':planEdit==='pref'?'preferment':planEdit} onEditTime={key=>{if(key==='preheat'){setPlanEdit(null);setPreheatEdit(v=>!v);return;}setPreheatEdit(false);setPlanEdit(current=>{const next=key==='preferment'?'pref':'mix';return current===next?null:next;});}} editor={preheatEdit?preheatEditor:planEditor} notice={planNote?{key:planNote.key,node:planInlineNote}:null} notes={planRowNotes} beforeRow={planStrip} startIsKey={planStartIsKey} moreLabel={planMoreLabel} onMore={editRecipeTiming}/>}{weekdayLineView}
                         </div>
                       )}
                     </>
@@ -7408,7 +7437,7 @@ export default function Home() {
                           {entryNightView('recipe')}
                           {shortOutLine && <p data-short-out style={{margin:'0 0 8px',fontSize:15,color:'var(--char)'}}>{shortOutLine}</p>}
                           {startsSoonView}
-                          {eatTime && (schedule || planEdit) && !isUnleavened && <RecipePlanCard fr={fr} locale={locale} startAt={firstRecipeAction} startLabel={firstRecipeActionLabel} bakeAt={eatTime} bakeEnd={recipeBakeEnd} steps={recipePlanSteps} startKey={recipeStartKey} startBusy={recipeStartBusy} editable={planEditable} editing={preheatEdit?'preheat':planEdit==='pref'?'preferment':planEdit} onEditTime={key=>{if(key==='preheat'){setPlanEdit(null);setPreheatEdit(v=>!v);return;}setPreheatEdit(false);setPlanEdit(current=>{const next=key==='preferment'?'pref':'mix';return current===next?null:next;});}} editor={preheatEdit?preheatEditor:planEditor} notice={planNote?{key:planNote.key,node:planInlineNote}:null} notes={planRowNotes} beforeRow={planStrip} startIsKey={planStartIsKey} moreLabel={planMoreLabel} onMore={editRecipeTiming}/>}
+                          {eatTime && (schedule || planEdit) && !isUnleavened && <RecipePlanCard fr={fr} locale={locale} startAt={firstRecipeAction} startLabel={firstRecipeActionLabel} bakeAt={eatTime} bakeEnd={recipeBakeEnd} steps={recipePlanSteps} startKey={recipeStartKey} startBusy={recipeStartBusy} editable={planEditable} editing={preheatEdit?'preheat':planEdit==='pref'?'preferment':planEdit} onEditTime={key=>{if(key==='preheat'){setPlanEdit(null);setPreheatEdit(v=>!v);return;}setPreheatEdit(false);setPlanEdit(current=>{const next=key==='preferment'?'pref':'mix';return current===next?null:next;});}} editor={preheatEdit?preheatEditor:planEditor} notice={planNote?{key:planNote.key,node:planInlineNote}:null} notes={planRowNotes} beforeRow={planStrip} startIsKey={planStartIsKey} moreLabel={planMoreLabel} onMore={editRecipeTiming}/>}{weekdayLineView}
                         </div>
                       )}
                     </>

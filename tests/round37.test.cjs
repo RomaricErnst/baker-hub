@@ -164,3 +164,12 @@ test('12: Simple’s Recipe has a remembered Baker’s % toggle and an Adjust th
   assert.match(page, /onAdjustPct=\{tab==='simple'\?\(\)=>\{customizeFromSimple\(\);openSetupStep\(10,true\);\}:undefined\}/);
   assert.match(page, /modeChip=\{\{ value: 'simple', onClick: customizeFromSimple \}\}/, 'the same switch as Customize my bake');
 });
+
+// ── 17. The unanswered weekday question, under the plan ─────────────────────────────────────────────────────────
+test('17: one line under the plan when the weekday question is unanswered and a step sits in a weekday daytime', () => {
+  const page = fs.readFileSync(path.join(__dirname, '../app/[locale]/page.tsx'), 'utf8');
+  assert.match(page, /'Ce planning a des étapes en journée de semaine\. Êtes-vous disponible \?':'This plan has steps on a weekday daytime\. Are you free then\?'/);
+  assert.match(page, /if\(prof\?\.weekdayAsked\|\|blocks\.some\(b=>b\.label\.startsWith\('Work · '\)\)\)return null;/);
+  assert.match(page, /updateProfile\(\{weekdayAsked:true,blockers:\{\.\.\.previous,work:\{\.\.\.previous\.work,enabled:!free\}\}\}\);/);
+  assert.equal((page.match(/onMore=\{editRecipeTiming\}\/>\}\{weekdayLineView\}/g) || []).length, 2);
+});
