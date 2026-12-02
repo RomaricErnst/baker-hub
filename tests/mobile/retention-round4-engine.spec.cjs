@@ -61,7 +61,8 @@ test.describe('Thomas',()=>{
  test('a night exit and the baguettes\' oven: one statement, one decision',async({page})=>{
   const bag={...breadBase,savedAt:Z('2026-11-19T18:00'),styleKey:'baguette',numItems:3,itemWeight:250,ovenType:'home_oven_stone_bread',kitchenTemp:20,startTime:Z('2026-11-21T17:15'),eatTime:Z('2026-11-22T09:00'),blocks:[],ovenFrom:Z('2026-11-22T08:15'),ovenTo:Z('2026-11-22T09:45')};
   const entry={v:1,id:'bag-1',createdAt:bag.savedAt,updatedAt:bag.savedAt,bakeType:'bread',styleKey:'baguette',bakeName:'',numItems:3,itemWeight:250,kitchenTemp:20,eatTime:bag.eatTime,session:bag,rating:null,note:'',photoIds:[],accountEventId:null};
-  await install(page,{bh_profile_v1:JSON.stringify(busy),bh_journal_v1:JSON.stringify([entry]),bh_last_equipment_v1:JSON.stringify({ovenBread:'home_oven_stone_bread',mixer:'hand',kitchenTemp:20,fridgeTemp:6})},'2026-11-19T19:30:00Z');
+  // Round 34: Simple uses no oven from last time; Thomas's stone is his profile's (his kitchen, always), as it is the scenario.
+  await install(page,{bh_profile_v1:JSON.stringify({...busy,ovenTypeBread:'home_oven_stone_bread'}),bh_journal_v1:JSON.stringify([entry]),bh_last_equipment_v1:JSON.stringify({ovenBread:'home_oven_stone_bread',mixer:'hand',kitchenTemp:20,fridgeTemp:6})},'2026-11-19T19:30:00Z');
   await page.goto('/fr');
   await page.getByRole('button',{name:/^Pain & repas/}).tap();
   await page.getByRole('button',{name:/^Pain de campagne/}).first().tap();

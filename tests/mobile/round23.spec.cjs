@@ -130,7 +130,10 @@ for(const fr of [false,true]){
    await page.getByRole('button',{name:/^(?:Pain au levain|Sourdough loaf)/}).first().tap();
    const qty=page.getByRole('button',{name:L(/^Quantity →$/,/^Quantité →$/)});
    if(await qty.count())await qty.tap();
-   // The jar's state is known: no "Where is your starter now?", straight to the bake time.
+   // Round 34: the kitchen temperature is asked on every bake (last time's value preset), then, the jar's state being
+   // known, no "Where is your starter now?": straight to the bake time.
+   await forward(page).tap();
+   await expect(page.locator('[data-last-kitchen]')).toBeVisible();
    await expect(forward(page)).toHaveText(L('Bake time →','Heure de cuisson →'));
    await forward(page).tap();
    await expect(page.getByRole('heading',{name:L('Where is your starter now?','Où est votre levain en ce moment ?')})).toHaveCount(0);

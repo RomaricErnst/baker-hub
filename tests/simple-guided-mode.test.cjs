@@ -19,7 +19,7 @@ test('restored explicit unbranded flour survives bake-type initialization',()=>{
  }
 });
 function choose(overrides={},key='simple'){
- const writes={};const context={loadProfile:()=>null,MIXER_TYPES:data.MIXER_TYPES,customKitchenConfirmed:false,tab:'custom',styleKey:'pain_levain',yeastType:'sourdough',bakeType:'bread',ovenType:null,mixerType:null,flourBlend:{flour1:'bread'},manualHydration:70,manualOil:0,manualSugar:0,prefermentType:'none',prefermentFlourPct:20,customOnlyStateRef:{current:null},suppressNextScrollRef:{current:false},ALL_STYLES:data.ALL_STYLES,getBreadProtocol:()=>undefined,firstIncompleteStep:()=>7,simpleStarterAnswer:null,...overrides};
+ const writes={};const context={presetSteps:[],setPresetSteps:()=>{},lastCustomCarryRef:{current:null},setLastKitchenTemp:()=>{},applyLastCustomCarry:()=>false,loadProfile:()=>null,MIXER_TYPES:data.MIXER_TYPES,customKitchenConfirmed:false,tab:'custom',styleKey:'pain_levain',yeastType:'sourdough',bakeType:'bread',ovenType:null,mixerType:null,flourBlend:{flour1:'bread'},manualHydration:70,manualOil:0,manualSugar:0,prefermentType:'none',prefermentFlourPct:20,customOnlyStateRef:{current:null},suppressNextScrollRef:{current:false},ALL_STYLES:data.ALL_STYLES,getBreadProtocol:()=>undefined,firstIncompleteStep:()=>7,simpleStarterAnswer:null,...overrides};
  for(const name of [...modeFunction.matchAll(/\b(set\w+)\(/g)].map(m=>m[1]))context[name]=v=>{writes[name]=typeof v==='function'?v(3):v;};
  context.confirmSetting=(field,value)=>{writes['confirm:'+field]=value;};
  if(!('starterLocation' in context))context.starterLocation='fridge';

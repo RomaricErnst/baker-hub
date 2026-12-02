@@ -1,0 +1,35 @@
+// Round 34 (2 Dec 2026, owner, option C): the kitchen temperature is asked on every bake; Simple never uses last time's
+// oven, mixer or flour; Custom shows them preselected from last time, never skipped (CLAUDE.md, round 34).
+// Phone side: tests/mobile/round34.spec.cjs.
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs'), path = require('node:path');
+const page = fs.readFileSync(path.join(__dirname, '../app/[locale]/page.tsx'), 'utf8');
+
+test('the carry-over presets the kitchen and never confirms it; oven, mixer and flour wait for Custom', () => {
+  const start = page.indexOf('const last = loadLastEquipment();');
+  const end = page.indexOf('// ── Baker profile prefill', start);
+  const carry = page.slice(start, end);
+  assert.doesNotMatch(carry, /confirmSetting\('climate'/);
+  assert.doesNotMatch(carry, /setCustomKitchenConfirmed\(true\)/);
+  assert.doesNotMatch(carry, /setOvenType\(|setMixerType\(|setFlourChosen\(true\)/);
+  assert.match(carry, /setKitchenTemp\(last\.kitchenTemp\); setLastKitchenTemp\(last\.kitchenTemp\);/);
+  assert.match(carry, /lastCustomCarryRef\.current = keptOven \|\| keptMixer \|\| keptFlour/);
+  assert.match(carry, /if \(keptYeast\) \{ setYeastType\(keptYeast\);/, 'the yeast type carries as before');
+});
+
+test('Custom: last time is preselected and marked to check; a checked step is never answered', () => {
+  assert.match(page, /const carried = key === 'custom' && applyLastCustomCarry\(\);/);
+  assert.match(page, /function stepAnswered\(s: StepDef, highest: number, list\?: StepDef\[\]\): boolean \{\n  if \(s\.value == null \|\| s\.check\) return false;/);
+  assert.match(page, /check: presetSteps\.includes\(3\),/);
+  assert.match(page, /check: presetSteps\.includes\(6\),/);
+  assert.match(page, /if \(carry\.flour && !\(styleKey && STYLE_DEFAULT_BLENDS\[styleKey\]\)\)/, 'a style’s own blend keeps its flours');
+  assert.match(page, /!profileFields\.has\('oven'\)/, 'the profile’s oven keeps priority');
+});
+
+test('Bake again asks the temperature again; a Customized bake keeps its equipment and flour, then its bake time', () => {
+  assert.match(page, /setConfirmedSettings\(previous=>previous\.filter\(item=>!item\.startsWith\('climate='\)\)\);/);
+  assert.match(page, /openDestination\('batch'\); setBatchView\('kitchen'\); scrollToStepTop\(\); \}/);
+  assert.match(page, /if\(quickRebake&&tab==='custom'\)\{setAdvancedStep\(9\);setSetupOverview\(false\);setActiveTab\('setup'\);scrollToStepTop\(\);return;\}/);
+  assert.match(page, /`La dernière fois : \$\{displayTemp\(lastKitchenTemp,units,'fr'\)\}`:`Last time: \$\{displayTemp\(lastKitchenTemp,units,'en'\)\}`/);
+});

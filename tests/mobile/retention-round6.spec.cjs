@@ -97,6 +97,9 @@ test('A13: Bake again of a Customized bake opens on its bake time, then the reci
  await reopen(page,'2026-11-25T04:00:00Z');
  await page.getByRole('button',{name:'Bake again →',exact:true}).tap();
  await expect(page.getByText('How much dough?',{exact:true})).toHaveCount(0);
+ // Round 34 (owner): the kitchen temperature is asked again first, last week's 30 °C preset; then the bake time.
+ await expect(page.locator('[data-last-kitchen]')).toHaveText('Last time: 30°C');
+ await page.locator('.bh-batch-actions:visible [data-bh-forward]:visible').tap();
  const create=page.locator('[data-rebake-generate]');
  await expect(create).toBeVisible();
  await shot(page,'a13-bake-time');

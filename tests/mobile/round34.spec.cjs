@@ -1,0 +1,114 @@
+// @ts-check
+const {test,expect}=require('../../.ci-tools/node_modules/@playwright/test');
+
+// 2 Dec 2026 round 34 (owner, option C): the kitchen temperature is asked on every bake, preset to last time's value
+// ("Last time: 24°C"); Simple never uses last time's oven, mixer or flour; Custom shows Equipment and Flour preselected
+// from last time ("As last time — check it for this bake"), never skipped.
+test.use({serviceWorkers:'block'});
+const SGT=s=>Date.parse(s+'+08:00');
+const stored=page=>page.evaluate(()=>JSON.parse(localStorage.getItem('bh_session_v1')||'null'));
+const forward=page=>page.locator('.bh-step-actions:visible [data-bh-forward]:visible').first();
+async function start(page,at,lang,profile){
+ await page.clock.install({time:new Date(at)});
+ await page.route('http://127.0.0.1:54321/**',r=>r.fulfill({status:401,contentType:'application/json',body:'{}'}));
+ if(profile)await page.addInitScript(p=>{if(!localStorage.getItem('bh_profile_v1'))localStorage.setItem('bh_profile_v1',p);},JSON.stringify(profile));
+ await page.goto(lang==='fr'?'/fr':'/');
+}
+
+
+const LAST={ovenPizza:'pizza_oven',mixer:'stand',kitchenTemp:24,fridgeTemp:5,flourPizza:{flour1:'manitoba',flour2:null,ratio1:100}};
+async function toQuantity(page,fr){
+ await page.getByRole('button',{name:'Pizza',exact:true}).tap();
+ await page.getByRole('button',{name:fr?'Napolitaine classique':'Classic Neapolitan',exact:true}).tap();
+ await page.getByRole('button',{name:fr?/^Quantité →$/:/^Quantity →$/}).tap();
+}
+for(const lang of ['en','fr']){
+ const fr=lang==='fr',L=(en,f)=>fr?f:en;
+ test.describe(`round 34 (${lang})`,()=>{
+  test.use({timezoneId:'Asia/Singapore',locale:fr?'fr-FR':'en-GB'});
+  test.beforeEach(async({page})=>{
+   await page.addInitScript(last=>{if(!localStorage.getItem('bh_last_equipment_v1'))localStorage.setItem('bh_last_equipment_v1',last);},JSON.stringify(LAST));
+  });
+  test('Simple: the kitchen is asked, preset to last time; last time’s oven, mixer and flour are not used',async({page})=>{
+   test.setTimeout(180000);
+   const errors=[];page.on('pageerror',e=>errors.push(e.message));
+   await start(page,SGT('2026-12-02T11:00'),lang,{version:1,weekdayAsked:true});
+   await toQuantity(page,fr);
+   await page.locator('.bh-batch-actions:visible [data-bh-forward]:visible').first().tap();
+   // The Kitchen page, every bake: the slider at last time's 24 °C, said once under it.
+   await expect(page.locator('[data-kitchen-slider]:visible')).toHaveCount(1);
+   await expect(page.locator('[data-last-kitchen]')).toHaveText(fr?'La dernière fois : 24\u00a0°C':'Last time: 24°C');
+   await page.screenshot({path:test.info().outputPath(`r34-kitchen-${lang}.png`)});
+   await page.locator('.bh-batch-actions:visible [data-bh-forward]:visible').tap();
+   const time=page.getByLabel(fr?'Date et heure de cuisson':'Bake date and time',{exact:true});
+   await time.fill('2026-12-05T19:00');await time.blur();
+   await page.getByRole('button',{name:fr?'Générer ma recette':'Generate my recipe',exact:true}).tap();
+   const sheet=page.locator('[data-decision-sheet]');
+   if(await sheet.locator('[data-simple-keep-all], [data-simple-keep]').count())await sheet.locator('[data-simple-keep-all], [data-simple-keep]').first().tap();
+   await expect.poll(async()=>(await stored(page))?.recipeGenerated,{timeout:60000}).toBe(true);
+   const s=await stored(page);
+   expect(s.kitchenTemp).toBe(24);
+   expect(s.ovenType).toBe('home_oven_standard');
+   expect(s.mixerType).toBe('hand');
+   expect(s.flourChosen??false).toBe(false);
+   expect(errors).toEqual([]);
+  });
+  test('Custom: Equipment and Flour are shown, preselected from last time, never skipped',async({page})=>{
+   test.setTimeout(180000);
+   const errors=[];page.on('pageerror',e=>errors.push(e.message));
+   await start(page,SGT('2026-12-02T11:00'),lang,{version:1,weekdayAsked:true});
+   await toQuantity(page,fr);
+   await page.locator('.bh-batch-actions:visible [data-bh-forward]:visible').first().tap();
+   await page.locator('.bh-batch-actions:visible [data-bh-forward]:visible').tap();
+   const time=page.getByLabel(fr?'Date et heure de cuisson':'Bake date and time',{exact:true});
+   await time.fill('2026-12-05T19:00');await time.blur();
+   await page.evaluate(()=>window.dispatchEvent(new Event('touchmove')));
+   await page.locator('[data-customize-link]').evaluate(el=>el.scrollIntoView({block:'center'}));
+   await page.getByRole('button',{name:fr?/^Personnaliser ma fournée/:/^Customize my bake/}).tap();
+   // Equipment: last time's pizza oven chosen and named as last time's.
+   const step=page.locator('#step-3:visible');
+   await expect(step).toBeVisible();
+   await expect(step.locator('[data-equipment-profile]')).toHaveText(L('As last time — check it for this bake.','Comme la dernière fois — vérifiez-le pour cette fournée.'));
+   await expect(step.locator('[aria-pressed="true"]')).toHaveCount(1);
+   await page.screenshot({path:test.info().outputPath(`r34-equipment-${lang}.png`)});
+   // One tap per panel: the oven, then the kneading (last time's stand mixer chosen), then the Flour step, shown.
+   const forward=()=>page.locator('.bh-step-actions:visible [data-bh-forward]:visible').first();
+   await forward().tap();
+   await expect(step.locator('[aria-pressed="true"]')).toHaveCount(1);
+   await forward().tap();
+   await expect(page.locator('#step-6:visible')).toBeVisible();
+   // Last time's flour, chosen: one tap continues.
+   await expect.poll(async()=>(await stored(page))?.flourBlend?.flour1,{timeout:10000}).toBe('manitoba');
+   await expect(forward()).toBeEnabled();
+   expect(errors).toEqual([]);
+  });
+  test('Customize after a Simple recipe: Equipment and Flour show last time’s choices and are still to check',async({page})=>{
+   test.setTimeout(180000);
+   const errors=[];page.on('pageerror',e=>errors.push(e.message));
+   await start(page,SGT('2026-12-02T11:00'),lang,{version:1,weekdayAsked:true});
+   await toQuantity(page,fr);
+   await page.locator('.bh-batch-actions:visible [data-bh-forward]:visible').first().tap();
+   await page.locator('.bh-batch-actions:visible [data-bh-forward]:visible').tap();
+   const time=page.getByLabel(fr?'Date et heure de cuisson':'Bake date and time',{exact:true});
+   await time.fill('2026-12-05T19:00');await time.blur();
+   await page.getByRole('button',{name:fr?'Générer ma recette':'Generate my recipe',exact:true}).tap();
+   const sheet=page.locator('[data-decision-sheet]');
+   if(await sheet.locator('[data-simple-keep-all], [data-simple-keep]').count())await sheet.locator('[data-simple-keep-all], [data-simple-keep]').first().tap();
+   await expect.poll(async()=>(await stored(page))?.recipeGenerated,{timeout:60000}).toBe(true);
+   expect((await stored(page)).ovenType).toBe('home_oven_standard');
+   // My choices › Customize: last time's Custom oven and flour preselected, the two steps named as still to check.
+   await page.locator('[data-recipe-choices], .bh-step-actions:visible .bh-back-action').first().tap();
+   await page.getByRole('button',{name:fr?/^Personnaliser ma fournée/:/^Customize my bake/}).first().tap();
+   await expect.poll(async()=>(await stored(page))?.ovenType,{timeout:20000}).toBe('pizza_oven');
+   await expect.poll(async()=>(await stored(page))?.flourBlend?.flour1,{timeout:10000}).toBe('manitoba');
+   await expect(page.locator('[data-review-check]')).toHaveCount(2);
+   await expect(page.locator('[data-review-check]').first()).toHaveText(L('As last time — to check','Comme la dernière fois — à vérifier'));
+   await expect(page.getByText(L('Check your equipment for this bake.','Vérifiez votre équipement pour cette fournée.'))).toBeVisible();
+   // Its one way on opens the Equipment step, last time's oven chosen and named.
+   await page.getByRole('button',{name:L(/^Equipment →$/,/^Équipement →$/)}).tap();
+   await expect(page.locator('#step-3:visible [data-equipment-profile]')).toHaveText(L('As last time — check it for this bake.','Comme la dernière fois — vérifiez-le pour cette fournée.'));
+   await page.screenshot({path:test.info().outputPath(`r34-customize-${lang}.png`),fullPage:true});
+   expect(errors).toEqual([]);
+  });
+ });
+}
