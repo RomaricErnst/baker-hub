@@ -15,7 +15,9 @@ test('yeast: Simple never carries or asks it and plans in instant; Custom presel
   assert.doesNotMatch(carry, /setYeastType\(|confirmSetting\('yeast'/, 'nothing is set at the family tap');
   assert.match(carry, /yeast: keptYeast/);
   assert.match(page, /chooseYeast\(carry\.yeast\); confirmSetting\('yeast', carry\.yeast\); setLastYeastShown\(carry\.yeast\); steps\.push\(7\);/);
-  assert.match(page, /key === 'simple' && yeastType !== 'sourdough' && yeastType !== 'instant' && !isUnleavened\) \{\n[^\n]*\n      chooseYeast\('instant'\);/);
+  // Round 36 (owner): a yeast chosen for this bake in Custom stays when the bake goes back to Simple; only an
+  // unchecked preselection (or none) falls back to instant.
+  assert.match(page, /key === 'simple' && yeastType !== 'sourdough' && yeastType !== 'instant' && !isUnleavened && \(!confirmed\('yeast', yeastType\) \|\| presetSteps\.includes\(7\)\)\) \{\n(?:[^\n]*\n){3}      chooseYeast\('instant'\);/);
   assert.match(page, /check: presetSteps\.includes\(7\),/);
   assert.match(page, /if \(!isUnleavened && \(!yeastType \|\| presetSteps\.includes\(7\)\)\) return 7;/);
   assert.match(page, /<p data-yeast-last>/);

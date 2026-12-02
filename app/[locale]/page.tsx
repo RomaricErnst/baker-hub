@@ -3712,8 +3712,10 @@ export default function Home() {
     }
     if (key === 'simple' && !yeastType) {
       chooseYeast(isLevainStyle(styleKey)?'sourdough':'instant');
-    } else if (key === 'simple' && yeastType !== 'sourdough' && yeastType !== 'instant' && !isUnleavened) {
+    } else if (key === 'simple' && yeastType !== 'sourdough' && yeastType !== 'instant' && !isUnleavened && (!confirmed('yeast', yeastType) || presetSteps.includes(7))) {
       // Round 35 (owner): Simple never asks the yeast and always plans in instant ("≈ ⅓ tsp · or 3.1 g fresh yeast").
+      // Round 36 (owner): a yeast the baker chose for this bake in Custom stays when the bake goes back to Simple,
+      // as its oven and mixer do; only a preselection never checked falls back to instant.
       chooseYeast('instant');
     }
     setTab(key); setModeChosen(true); setActiveTab('setup');
