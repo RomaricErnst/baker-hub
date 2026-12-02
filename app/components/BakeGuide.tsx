@@ -468,10 +468,13 @@ function StepCard({
           : null}
         {/* Same shape as the section bars: back as text on the left, next filled on the right (14 Nov 2026 audit).
             A step open on the overview has none: the section's own bar is the one bar (round 31, item 8). */}
-        {!overview && <nav aria-label={fr ? 'Navigation entre les étapes' : 'Step navigation'} className="bh-guide-step-nav" style={{display:'grid',gridTemplateColumns:'minmax(0,1fr) minmax(0,2fr)',gap:12,alignItems:'center'}}>
-          {onPrevious?<button type="button" className="bh-back-action" onClick={onPrevious} style={{minHeight:44,justifySelf:'start'}}><BackLabel text={previousLabel ?? (fr ? 'Étape précédente' : 'Previous step')}/></button>:<span/>}
-          {/* Secondary: the bottom bar holds the screen's one primary button (16 Nov 2026 design review). */}
-          {!final && <button type="button" className="bh-guide-next" onClick={onNext} style={{...SECONDARY_CTA,minHeight:48,padding:'12px 16px',color:'var(--char)',fontWeight:600}}>{nextLabel ?? (fr ? 'Étape suivante' : 'Next step')} →</button>}
+        {!overview && <nav aria-label={fr ? 'Navigation entre les étapes' : 'Step navigation'} className="bh-guide-step-nav" style={{display:'flex',gap:12,alignItems:'center'}}>
+          {onPrevious?<button type="button" className="bh-back-action" onClick={onPrevious} style={{minHeight:44,flexShrink:0}}><BackLabel text={previousLabel ?? (fr ? 'Étape précédente' : 'Previous step')}/></button>:null}
+          {/* Round 37 (4): the step's forward button takes the free width on one line and is the screen's one brown
+              button (at 320–375 px the old grid put it in the narrow column, two lines high, outlined). A title too
+              long for one line at 320 px reads "Next step →"; the title stays its accessible name. */}
+          {!final && (() => { const full = nextLabel ?? (fr ? 'Étape suivante' : 'Next step'); const shown = barStepTitle(full); const cta = oneLineCta(shown.length <= NEXT_TITLE_FITS ? shown : (fr ? 'Étape suivante' : 'Next step')); const primary = !(batchCompletion && !done);
+            return <button type="button" className={`bh-guide-next ${cta.className}`} aria-label={`${full} →`} onClick={onNext} style={primary ? {...NEXT_CTA,flex:1,minWidth:0,width:'auto',minHeight:48,padding:'12px 16px'} : {...SECONDARY_CTA,flex:1,minWidth:0,width:'auto',minHeight:48,padding:'12px 16px',color:'var(--char)',fontWeight:600}}>{cta.children}</button>; })()}
         </nav>}
         </div>
         {after}
@@ -479,6 +482,9 @@ function StepCard({
     </section>
   );
 }
+
+/** The longest step title the step bar's forward button shows on one line at 320 px beside "‹ Previous" (round 37, item 4). */
+const NEXT_TITLE_FITS = 16;
 
 // ── Learn link ───────────────────────────────────────
 function LearnLink({ term, label, onOpen, showSparkle = false }: {
