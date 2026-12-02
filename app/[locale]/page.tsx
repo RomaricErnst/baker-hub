@@ -1154,6 +1154,10 @@ export default function Home() {
     return 'metric';
   });
   // Kitchen scale or cups and spoons (round 31, design pass B (ii)): a setting apart from metric/imperial.
+  // Round 37 (12): the Recipe's baker's % column in Simple, remembered per device.
+  const [bakersPct, setBakersPct] = useState(false);
+  useEffect(() => { try { if (localStorage.getItem('bh_bakers_pct') === '1') setBakersPct(true); } catch {} }, []);
+  const setBakersPctAndPersist = (on: boolean) => { setBakersPct(on); try { localStorage.setItem('bh_bakers_pct', on ? '1' : '0'); } catch {} };
   const [measure, setMeasure] = useState<MeasureMode>(() => {
     if (typeof window !== 'undefined') return localStorage.getItem('bh_measure') === 'noScale' ? 'noScale' : 'scale';
     return 'scale';
@@ -3914,6 +3918,15 @@ export default function Home() {
   }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(()=>{if(qtyUpdatePending&&!qtyDraft){setQtyUpdatePending(false);finishSetupEdit();}},[qtyUpdatePending,qtyDraft,recipeInputKey]);
+  // "Customize my bake" from My bake (Simple): the bake switches to Custom in place. Also the Recipe's baker's % "Adjust" (round 37, item 12).
+  function customizeFromSimple(){ const carry=lastCustomCarryRef.current; const carried=!!(carry?.oven||carry?.mixer||carry?.flour); chooseMode('custom'); if(recipeGenerated){
+                  // The recipe was made with this oven and kneading: the Equipment step shows them chosen,
+                  // as its row does (18 Nov 2026 retention: "Standard home oven" in the row, nothing selected on the step).
+                  // Round 34 (owner): last time's Custom oven, mixer and flour when there are some (applyLastCustomCarry),
+                  // else the recipe's; preselected, not answered: Equipment and Flour are to pass before the recipe updates.
+                  if(!carried){if(ovenType)confirmSetting('oven',ovenType);if(mixerType)confirmSetting('mixer',mixerType);}if(!flourChosen)confirmSetting('flour','recipe');adoptRecipeMethod(!!carry?.yeast);
+                  // Round 35: the yeast (last time's, else the recipe's) is to check too.
+                  setPresetSteps(previous=>[...new Set([...previous,3,6,...(yeastType&&yeastType!=='sourdough'&&!isUnleavened?[7]:[])])]);setAdvancedHighestStep(h=>Math.max(h,CUSTOM_LAST)); setSetupOverview(true);} else {setCustomBakeQuestion(true); setSetupOverview(false);} scrollToStepTop(); }
   function openLateFillings() {
     captureEditReturn();
     setBatchView('fillings');setActiveTab('batch');scrollToStepTop();
@@ -6355,14 +6368,7 @@ export default function Home() {
                 reviewValues={{ 3: simpleKitchenSummary, 7: reviewTiming }}
                 busyRow={reviewBusy?{value:reviewBusy,onClick:()=>{setSetupOverview(false);setBakeTimeQuestion(true);simpleFlow.onJump(7);}}:undefined}
                 suggestedRows={simpleSuggestedRows}
-                modeChip={{ value: 'simple', onClick: () => { const carry=lastCustomCarryRef.current; const carried=!!(carry?.oven||carry?.mixer||carry?.flour); chooseMode('custom'); if(recipeGenerated){
-                  // The recipe was made with this oven and kneading: the Equipment step shows them chosen,
-                  // as its row does (18 Nov 2026 retention: "Standard home oven" in the row, nothing selected on the step).
-                  // Round 34 (owner): last time's Custom oven, mixer and flour when there are some (applyLastCustomCarry),
-                  // else the recipe's; preselected, not answered: Equipment and Flour are to pass before the recipe updates.
-                  if(!carried){if(ovenType)confirmSetting('oven',ovenType);if(mixerType)confirmSetting('mixer',mixerType);}if(!flourChosen)confirmSetting('flour','recipe');adoptRecipeMethod(!!carry?.yeast);
-                  // Round 35: the yeast (last time's, else the recipe's) is to check too.
-                  setPresetSteps(previous=>[...new Set([...previous,3,6,...(yeastType&&yeastType!=='sourdough'&&!isUnleavened?[7]:[])])]);setAdvancedHighestStep(h=>Math.max(h,CUSTOM_LAST)); setSetupOverview(true);} else {setCustomBakeQuestion(true); setSetupOverview(false);} scrollToStepTop(); } }}
+                modeChip={{ value: 'simple', onClick: customizeFromSimple }}
                 hideSuggested
                 onJump={id => { setSetupOverview(false); if(id===7)setBakeTimeQuestion(true); simpleFlow.onJump(id); }}
                 returnLabel={recipeGenerated?setupReturnLabel:undefined}
@@ -6546,7 +6552,7 @@ export default function Home() {
                             fermEquivHours={schedule ? schedule.totalRTHours + schedule.totalColdHours * 0.18 : 0}
                             totalColdHours={schedule ? schedule.totalColdHours : 0}
                             mode={tab}
-                            measure={measure} onMeasureChange={tab==='simple'?setMeasureAndPersist:undefined}
+                            measure={measure} onMeasureChange={tab==='simple'?setMeasureAndPersist:undefined} bakersPct={bakersPct} onBakersPctChange={tab==='simple'?setBakersPctAndPersist:undefined} onAdjustPct={tab==='simple'?()=>{customizeFromSimple();openSetupStep(10,true);}:undefined}
                             bakeType={bakeType ?? 'pizza'}
                             flourBlend={flourBlend}
                             units={units}

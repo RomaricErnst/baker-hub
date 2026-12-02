@@ -469,7 +469,7 @@ function StepCard({
         {/* Same shape as the section bars: back as text on the left, next filled on the right (14 Nov 2026 audit).
             A step open on the overview has none: the section's own bar is the one bar (round 31, item 8). */}
         {!overview && <nav aria-label={fr ? 'Navigation entre les étapes' : 'Step navigation'} className="bh-guide-step-nav" style={{display:'flex',gap:12,alignItems:'center'}}>
-          {onPrevious?<button type="button" className="bh-back-action" onClick={onPrevious} style={{minHeight:44,flexShrink:0}}><BackLabel text={previousLabel ?? (fr ? 'Étape précédente' : 'Previous step')}/></button>:null}
+          {onPrevious?<button type="button" className="bh-back-action" onClick={onPrevious} style={{minHeight:44,flex:'0 1 auto',maxWidth:'42%'}}><BackLabel text={previousLabel ?? (fr ? 'Étape précédente' : 'Previous step')}/></button>:null}
           {/* Round 37 (4): the step's forward button takes the free width on one line and is the screen's one brown
               button (at 320–375 px the old grid put it in the narrow column, two lines high, outlined). A title too
               long for one line at 320 px reads "Next step →"; the title stays its accessible name. */}

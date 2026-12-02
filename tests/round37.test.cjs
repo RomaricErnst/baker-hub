@@ -152,3 +152,15 @@ test('15: the starter question has a "just received it" answer, planned as the f
   const picker = fs.readFileSync(path.join(__dirname, '../app/components/SchedulePicker.tsx'), 'utf8');
   assert.match(picker, /simpleStarterAnswer === 'unknown'\) && <div>/, 'not asked again in the starter card');
 });
+
+// ── 12. Baker's % one tap away ─────────────────────────────────────────────────────────────────────────────────────
+test('12: Simple’s Recipe has a remembered Baker’s % toggle and an Adjust that opens Fine-tune in Custom', () => {
+  const out = fs.readFileSync(path.join(__dirname, '../app/components/RecipeOutput.tsx'), 'utf8');
+  assert.match(out, /const pctView = mode === 'custom' \|\| \(bakersPct && !!onBakersPctChange\);/);
+  assert.doesNotMatch(out, /advancedPct=\{mode === 'custom'/, 'every % cell reads pctView');
+  assert.match(out, /'% du boulanger' : 'Baker’s %'/);
+  const page = fs.readFileSync(path.join(__dirname, '../app/[locale]/page.tsx'), 'utf8');
+  assert.match(page, /localStorage\.setItem\('bh_bakers_pct', on \? '1' : '0'\)/);
+  assert.match(page, /onAdjustPct=\{tab==='simple'\?\(\)=>\{customizeFromSimple\(\);openSetupStep\(10,true\);\}:undefined\}/);
+  assert.match(page, /modeChip=\{\{ value: 'simple', onClick: customizeFromSimple \}\}/, 'the same switch as Customize my bake');
+});

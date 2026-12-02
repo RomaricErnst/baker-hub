@@ -1,0 +1,84 @@
+// @ts-check
+const {test,expect}=require('../../.ci-tools/node_modules/@playwright/test');
+
+// 3 Dec 2026 round 37 (the big run before friends; CLAUDE.md, round 37). EN/FR, run at 320 and 390.
+test.use({serviceWorkers:'block'});
+const SGT=s=>Date.parse(s+'+08:00');
+const stored=page=>page.evaluate(()=>JSON.parse(localStorage.getItem('bh_session_v1')||'null'));
+async function start(page,at,lang,profile={version:1,weekdayAsked:true}){
+ await page.clock.install({time:new Date(at)});
+ await page.route('http://127.0.0.1:54321/**',r=>r.fulfill({status:401,contentType:'application/json',body:'{}'}));
+ await page.addInitScript(p=>{if(!localStorage.getItem('bh_profile_v1'))localStorage.setItem('bh_profile_v1',p);},JSON.stringify(profile));
+ await page.goto(lang==='fr'?'/fr':'/');
+}
+async function toBakeTime(page,fr){
+ await page.getByRole('button',{name:'Pizza',exact:true}).tap();
+ await page.getByRole('button',{name:fr?'Napolitaine classique':'Classic Neapolitan',exact:true}).tap();
+ await page.getByRole('button',{name:fr?/^Quantité →$/:/^Quantity →$/}).tap();
+ await page.locator('.bh-batch-actions:visible [data-bh-forward]:visible').first().tap();
+ await page.locator('.bh-batch-actions:visible [data-bh-forward]:visible').tap();
+}
+async function generate(page,fr,at='2026-12-05T19:00'){
+ const time=page.getByLabel(fr?'Date et heure de cuisson':'Bake date and time',{exact:true});
+ await time.fill(at);await time.blur();
+ await page.getByRole('button',{name:fr?'Générer ma recette':'Generate my recipe',exact:true}).tap();
+ const sheet=page.locator('[data-decision-sheet]');
+ if(await sheet.locator('[data-simple-keep-all], [data-simple-keep]').count())await sheet.locator('[data-simple-keep-all], [data-simple-keep]').first().tap();
+ await expect.poll(async()=>(await stored(page))?.recipeGenerated,{timeout:60000}).toBe(true);
+}
+/** Nothing wider than the screen. */
+async function noOverflow(page){
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1)).toBe(true);
+}
+
+for(const lang of ['en','fr']){
+ const fr=lang==='fr',L=(en,f)=>fr?f:en;
+ test.describe(`round 37 (${lang})`,()=>{
+  test.use({timezoneId:'Asia/Singapore',locale:fr?'fr-FR':'en-GB'});
+
+  test('12: Simple recipe: Baker’s % shows the column, remembered; Adjust opens Fine-tune in Custom',async({page})=>{
+   test.setTimeout(180000);
+   const errors=[];page.on('pageerror',e=>errors.push(e.message));
+   await start(page,SGT('2026-12-02T11:00'),lang);
+   await toBakeTime(page,fr);
+   await generate(page,fr);
+   await expect(page.locator('[data-pct-header]')).toHaveCount(0);
+   const toggle=page.locator('[data-bakers-pct-toggle]');
+   await expect(toggle).toHaveText(L(/^Baker’s %/,/^% du boulanger/));
+   await toggle.tap();
+   await expect(page.locator('[data-pct-header]:visible')).toHaveCount(1);
+   await expect(page.locator('[data-pct-header]')).toContainText(L('% of flour','% de farine'));
+   await noOverflow(page);
+   await page.screenshot({path:test.info().outputPath(`r37-bakers-pct-${lang}.png`),fullPage:true});
+   expect(await page.evaluate(()=>localStorage.getItem('bh_bakers_pct'))).toBe('1');
+   await page.reload();
+   const resume=page.getByRole('button',{name:/^Resume|^Reprendre/}).first();if(await resume.isVisible())await resume.tap();
+   await expect(page.locator('[data-pct-header]:visible')).toHaveCount(1);
+   await page.locator('[data-bakers-pct-adjust]').tap();
+   await expect.poll(async()=>(await stored(page))?.tab).toBe('custom');
+   await expect(page.getByRole('heading',{level:1}).filter({visible:true}).first()).toContainText(L('Fine-tune','Peaufine'));
+   expect(errors).toEqual([]);
+  });
+
+  test('4: an open Preparation step: the forward button is one line, filled brown, full width beside Previous',async({page})=>{
+   test.setTimeout(180000);
+   await start(page,SGT('2026-12-02T11:00'),lang);
+   await toBakeTime(page,fr);
+   await generate(page,fr);
+   await page.locator('[data-recipe-next]:visible').first().tap();
+   await page.locator('[data-shopping-next]:visible').first().tap();
+   // Open the first step from the overview, then read its bar.
+   await page.locator('section[data-guide-title] button').filter({visible:true}).first().tap();
+   const next=page.locator('section[data-guide-title]:visible .bh-guide-next');
+   await expect(next).toBeVisible();
+   const box=await next.boundingBox();
+   const vw=page.viewportSize().width;
+   expect(box.height).toBeLessThanOrEqual(56);
+   expect(box.width).toBeGreaterThan(vw*0.45);
+   expect(await next.evaluate(b=>getComputedStyle(b).backgroundColor)).toBe('rgb(107, 68, 35)');
+   expect(await next.evaluate(b=>b.querySelector('.bh-cta-text').scrollWidth<=b.querySelector('.bh-cta-text').clientWidth+1)).toBe(true);
+   await noOverflow(page);
+   await page.screenshot({path:test.info().outputPath(`r37-step-bar-${lang}.png`)});
+  });
+ });
+}

@@ -43,6 +43,10 @@ interface RecipeOutputProps extends WaterSettingsProps {
   /** Kitchen scale or cups and spoons (round 31, design pass B), and the quiet way to switch from the Recipe. */
   measure?: MeasureMode;
   onMeasureChange?: (m: MeasureMode) => void;
+  /** Round 37 (12): Simple's quiet "Baker's %" toggle shows the % column (read-only); "Adjust" opens Fine-tune. */
+  bakersPct?: boolean;
+  onBakersPctChange?: (on: boolean) => void;
+  onAdjustPct?: () => void;
   /** Preserve the selected flour identity independently of presentation mode. */
   explicitFlour?: boolean;
   bakeType?: 'pizza' | 'bread';
@@ -457,7 +461,7 @@ function StarterPrepCard({
 
 // ── Component ─────────────────────────────────
 export default function RecipeOutput({
-  result, numItems, itemWeight, styleName, styleKey, mixerType, kitchenTemp, fridgeTemp = 6, fermEquivHours, totalColdHours = 0, mode = 'simple', measure = 'scale', onMeasureChange, bakeType = 'pizza', ovenType = null, prefermentType,
+  result, numItems, itemWeight, styleName, styleKey, mixerType, kitchenTemp, fridgeTemp = 6, fermEquivHours, totalColdHours = 0, mode = 'simple', measure = 'scale', onMeasureChange, bakersPct = false, onBakersPctChange, onAdjustPct, bakeType = 'pizza', ovenType = null, prefermentType,
   saveStatus, onSave, wastePct, flourBlend, explicitFlour = false, units,
   starterEvents, sharedStarterFeed, mixingTime, feedTime, feed2Time, fridgeOutTime, starterPeakTime, planningMode, usingPeak2, feedRatio, starterLocation,
   afterIngredients, mixerConfirmed=false, onEditSetup, onShare, measuredWaterTemp, onMeasuredWaterTempChange, waterMethod, onWaterMethodChange, spiralIceConfirmed, onSpiralIceConfirmedChange, mixerCapacityG, mixingBatches, onMixingBatchesChange, waterSource, onWaterSourceChange,
@@ -465,6 +469,8 @@ export default function RecipeOutput({
   const t = useTranslations();
   const locale = useLocale();
   const u = units ?? 'metric';
+  // The % column: always in Custom, in Simple when the baker asks for it (round 37, item 12).
+  const pctView = mode === 'custom' || (bakersPct && !!onBakersPctChange);
   const wStr = (g: number) => displayWeight(g, u, locale);
   // Salt under an ounce stays in grams (round 27, H5).
   const sStr = (g: number) => displaySaltWeight(g, u, locale);
@@ -498,7 +504,7 @@ export default function RecipeOutput({
   // dough's main liquid): the eggs and milk go in cold, straight from the fridge, as the water line says for the water.
   const coldLiquids = !!enrichment && kitchenTemp >= 26 && typeof waterTemp === 'number' && waterTemp < kitchenTemp - 2;
   const coldNote = locale === 'fr' ? 'froids, sortis du réfrigérateur' : 'cold, straight from the fridge';
-  const enrichmentRows = enrichment ? (['milk','eggs','butter'] as const).filter(key => enrichment[key] > 0).map(key => <IngRow key={key} label={({milk:locale === 'fr' ? 'Lait' : 'Milk',eggs:locale === 'fr' ? 'Œufs sans coquille' : 'Eggs, without shells',butter:locale === 'fr' ? 'Beurre' : 'Butter'})[key]} grams={wStr(enrichment[key])} vol={key === 'milk' ? 'milk' : undefined} volG={enrichment[key]} sub={key === 'eggs' ? (coldLiquids ? `${eggCountLabel(enrichment[key], locale === 'fr')} · ${coldNote}` : eggCountLabel(enrichment[key], locale === 'fr')) : key === 'milk' && coldLiquids ? (locale === 'fr' ? 'froid, sorti du réfrigérateur' : coldNote) : undefined} advancedPct={mode === 'custom' ? pctStr(enrichment[key] / flour * 100) : undefined} />) : null;
+  const enrichmentRows = enrichment ? (['milk','eggs','butter'] as const).filter(key => enrichment[key] > 0).map(key => <IngRow key={key} label={({milk:locale === 'fr' ? 'Lait' : 'Milk',eggs:locale === 'fr' ? 'Œufs sans coquille' : 'Eggs, without shells',butter:locale === 'fr' ? 'Beurre' : 'Butter'})[key]} grams={wStr(enrichment[key])} vol={key === 'milk' ? 'milk' : undefined} volG={enrichment[key]} sub={key === 'eggs' ? (coldLiquids ? `${eggCountLabel(enrichment[key], locale === 'fr')} · ${coldNote}` : eggCountLabel(enrichment[key], locale === 'fr')) : key === 'milk' && coldLiquids ? (locale === 'fr' ? 'froid, sorti du réfrigérateur' : coldNote) : undefined} advancedPct={pctView ? pctStr(enrichment[key] / flour * 100) : undefined} />) : null;
   // Sourdough starter accounting: half the starter is flour, half water
   // (100% hydration). Subtract from the main-dough amounts so the card's
   // total actually tallies. Preferment mode has its own accounting already.
@@ -690,8 +696,8 @@ export default function RecipeOutput({
   const stages = staged ? recipeStages(result, sharedStarterFeed?.ratio ?? feedRatio ?? 1) : [];
   const yeastDoses = pf ? stageYeastDoses([pf.prefYeastGrams, pf.finalYeastGrams ?? 0], locale) : null;
   const custom = mode === 'custom';
-  const pctOf = (g: number) => custom ? pctStr(Math.round(g / flour * 1000) / 10) : undefined;
-  const pctOfExact = (g: number) => custom ? pctStr(g / flour * 100) : undefined;
+  const pctOf = (g: number) => pctView ? pctStr(Math.round(g / flour * 1000) / 10) : undefined;
+  const pctOfExact = (g: number) => pctView ? pctStr(g / flour * 100) : undefined;
   const parts = result.flourParts ?? [];
   const flourName = (index: number) => { const part = parts[index]; return part ? flourProductName(locale === 'fr' ? part.nameFr : part.name, locale) : t('recipeOutput.ingredientFlour'); };
   // One named flour reads by its name; the guided default reads "Flour".
@@ -708,14 +714,14 @@ export default function RecipeOutput({
         shares of the whole differ from the chosen blend (the poolish takes the first flour), so they are
         not given percentages that would read as a contradiction of 85/15. */}
     {parts.length > 1 && showSelectedFlour
-      ? <IngRow label={t('recipeOutput.ingredientFlour')} grams={wStr(flour)} advancedPct={custom ? formatPercent(100, locale) : undefined}
+      ? <IngRow label={t('recipeOutput.ingredientFlour')} grams={wStr(flour)} advancedPct={pctView ? formatPercent(100, locale) : undefined}
           sub={<span data-flour-parts style={{display:'flex',flexDirection:'column'}}>{parts.map((part, index) => <span key={`${part.key}-${index}`}>{flourName(index)} · {wStr(part.grams)}</span>)}</span>} />
-      : <IngRow label={singleFlourLabel} grams={wStr(flour)} advancedPct={custom ? formatPercent(100, locale) : undefined} sub={guidedFlourGuidance} vol="flour" volG={flour} />}
-    <IngRow label={t('recipeOutput.ingredientWater')} grams={wStr(water)} advancedPct={custom ? pctStr(waterPct) : undefined} vol="water" volG={water} />
-    <IngRow label={t('recipeOutput.ingredientSalt')} grams={sStr(salt)} advancedPct={custom ? pctStr(saltPct) : undefined} sub={saltNote} vol="salt" volG={salt} />
+      : <IngRow label={singleFlourLabel} grams={wStr(flour)} advancedPct={pctView ? formatPercent(100, locale) : undefined} sub={guidedFlourGuidance} vol="flour" volG={flour} />}
+    <IngRow label={t('recipeOutput.ingredientWater')} grams={wStr(water)} advancedPct={pctView ? pctStr(waterPct) : undefined} vol="water" volG={water} />
+    <IngRow label={t('recipeOutput.ingredientSalt')} grams={sStr(salt)} advancedPct={pctView ? pctStr(saltPct) : undefined} sub={saltNote} vol="salt" volG={salt} />
     {pf && yeastDoses && yeastDoses.shownTotal > 0 && <IngRow label={prefYeastLabel} grams={yeastDoses.total} advancedPct={pctOfExact(pf.prefYeastGrams + (pf.finalYeastGrams ?? 0))} />}
-    {oil > 0 && <IngRow label={t('recipeOutput.ingredientOil')} grams={wStr(oil)} advancedPct={custom ? pctStr(oilPct) : undefined} vol="oil" volG={oil} />}
-    {sugar > 0 && <IngRow label={t('recipeOutput.ingredientSugar')} grams={wStr(sugar)} advancedPct={custom ? pctStr(sugarPct) : undefined} vol="sugar" volG={sugar} />}
+    {oil > 0 && <IngRow label={t('recipeOutput.ingredientOil')} grams={wStr(oil)} advancedPct={pctView ? pctStr(oilPct) : undefined} vol="oil" volG={oil} />}
+    {sugar > 0 && <IngRow label={t('recipeOutput.ingredientSugar')} grams={wStr(sugar)} advancedPct={pctView ? pctStr(sugarPct) : undefined} vol="sugar" volG={sugar} />}
     <TotalRow label={t('recipeOutput.totalDough')} grams={totalDoughLabel} />
   </>;
 
@@ -732,9 +738,9 @@ export default function RecipeOutput({
         if (stage.key === 'preferment') return <IngRow key={key} label={t('recipeOutput.ingredientWater')} grams={wStr(row.grams)} advancedPct={pctOf(row.grams)} sub={t('recipeOutput.atRoomTemp')} />;
         if (stage.key === 'levain') return <IngRow key={key} label={t('recipeOutput.ingredientWater')} grams={wStr(row.grams)} vol="water" volG={row.grams} />;
         return <IngRow key={key} label={t('recipeOutput.ingredientWater')} grams={wStr(row.grams)} advancedPct={pctOf(row.grams)} sub={!enrichment ? waterSub(row.grams, stagedPref ? finalDoughWaterSubNode : waterSubNode) : undefined} vol="water" volG={row.grams} />;
-      case 'salt': return <IngRow key={key} label={t('recipeOutput.ingredientSalt')} grams={sStr(row.grams)} advancedPct={custom ? pctStr(saltPct) : undefined} vol="salt" volG={row.grams} />;
-      case 'oil': return <IngRow key={key} label={t('recipeOutput.ingredientOil')} grams={wStr(row.grams)} advancedPct={custom ? pctStr(oilPct) : undefined} vol="oil" volG={row.grams} />;
-      case 'sugar': return <IngRow key={key} label={t('recipeOutput.ingredientSugar')} grams={wStr(row.grams)} advancedPct={custom ? pctStr(sugarPct) : undefined} vol="sugar" volG={row.grams} />;
+      case 'salt': return <IngRow key={key} label={t('recipeOutput.ingredientSalt')} grams={sStr(row.grams)} advancedPct={pctView ? pctStr(saltPct) : undefined} vol="salt" volG={row.grams} />;
+      case 'oil': return <IngRow key={key} label={t('recipeOutput.ingredientOil')} grams={wStr(row.grams)} advancedPct={pctView ? pctStr(oilPct) : undefined} vol="oil" volG={row.grams} />;
+      case 'sugar': return <IngRow key={key} label={t('recipeOutput.ingredientSugar')} grams={wStr(row.grams)} advancedPct={pctView ? pctStr(sugarPct) : undefined} vol="sugar" volG={row.grams} />;
       case 'yeast': {
         const dose = yeastDoses?.parts[stage.key === 'preferment' ? 0 : 1] ?? formatYeastDose(row.grams, locale);
         if (stage.key === 'preferment' && pf) {
@@ -771,7 +777,7 @@ export default function RecipeOutput({
         }
         // The levain's % is the % it was sized from (round 9, S4): its grams are rounded to 5 g, so grams ÷ flour moved
         // with the flour's weight (15.9 % Manitoba, 16.5 % all-purpose) though no flour changes the starter.
-        return <IngRow key={key} highlight label={locale === 'fr' ? 'Levain' : 'Levain'} grams={wStr(row.grams)} advancedPct={custom && sourdough ? pctStr(levainPlannedPct(sourdough)) : pctOf(row.grams)} sub={jarRestLine(locale === 'fr', wStr(starterLeft), !!sharedStarterFeed)} vol="starter" volG={row.grams} />;
+        return <IngRow key={key} highlight label={locale === 'fr' ? 'Levain' : 'Levain'} grams={wStr(row.grams)} advancedPct={pctView && sourdough ? pctStr(levainPlannedPct(sourdough)) : pctOf(row.grams)} sub={jarRestLine(locale === 'fr', wStr(starterLeft), !!sharedStarterFeed)} vol="starter" volG={row.grams} />;
     }
   };
   const chillAt = stagedPref && mixingTime ? poolishCoolingAt(mixingTime, result) : null;
@@ -827,7 +833,7 @@ export default function RecipeOutput({
             ? (locale === 'fr' ? 'Cuisson à la poêle ou sur une plaque : gardez les pains cuits couverts pour qu’ils restent souples.' : 'Cook on a skillet or griddle; keep cooked breads covered to stay soft.')
             : null}</p>}
 
-      <PctColumn.Provider value={custom}>
+      <PctColumn.Provider value={pctView}>
       {simpleSourdough ? <>
         <section data-bowl-list aria-labelledby="bh-whole-dough-title">
           {stages.find(stage => stage.key === 'final')?.rows.map((row, index) => stageRow(stages.find(stage => stage.key === 'final')!, row, index))}
@@ -838,23 +844,23 @@ export default function RecipeOutput({
         </details>
       </> : staged ? <>
         <section data-whole-dough aria-labelledby="bh-whole-dough-title">
-          {custom && <PctHeader fr={locale === 'fr'} />}
+          {pctView && <PctHeader fr={locale === 'fr'} />}
           {wholeDoughRows}
         </section>
         {stagesSection}
       </> : <>
-        {custom && <PctHeader fr={locale === 'fr'} />}
+        {pctView && <PctHeader fr={locale === 'fr'} />}
         {/* Direct dough: the whole dough only. */}
         <div>
 
-          {result.flourParts?.length ? result.flourParts.map((part, index) => { const grams = part.grams - (sdActive && index === 0 ? sdHalf : 0); return <IngRow key={`${part.key}-${index}`} label={flourProductName(locale === 'fr' ? part.nameFr : part.name,locale)} grams={wStr(grams)} noPct={sdActive} pct={pctStr(grams / flour * 100)} highlight advancedPct={mode === 'custom' && !sdActive ? pctStr(grams / flour * 100) : undefined} />; }) : <IngRow
+          {result.flourParts?.length ? result.flourParts.map((part, index) => { const grams = part.grams - (sdActive && index === 0 ? sdHalf : 0); return <IngRow key={`${part.key}-${index}`} label={flourProductName(locale === 'fr' ? part.nameFr : part.name,locale)} grams={wStr(grams)} noPct={sdActive} pct={pctStr(grams / flour * 100)} highlight advancedPct={pctView && !sdActive ? pctStr(grams / flour * 100) : undefined} />; }) : <IngRow
             label={t('recipeOutput.ingredientFlour')}
             grams={wStr(flourMain)}
             vol="flour" volG={flourMain}
             noPct={sdActive}
             pct="100%"
             highlight
-            advancedPct={mode === 'custom' ? formatPercent(100, locale) : undefined}
+            advancedPct={pctView ? formatPercent(100, locale) : undefined}
             sub={showSelectedFlour && flourBlend ? (() => {
               const f1 = FLOUR_DATA[flourBlend.flour1];
               const f1DisplayName = (flourBlend.brandProduct ? flourProductName(flourBlend.brandProduct,locale) : undefined) ?? (locale === 'fr' ? f1.nameFr : f1.name);
@@ -887,7 +893,7 @@ export default function RecipeOutput({
             </>}
           />}
           {water > 0 && <IngRow label={t('recipeOutput.ingredientWater')} grams={wStr(sdActive ? waterMain : water)} vol="water" volG={sdActive ? waterMain : water} noPct={sdActive} pct={pctStr(waterPct)} sub={
-            !enrichment ? waterSub(waterMain, waterSubNode, sdActive ? <span style={{display:'block'}}>{locale === 'fr' ? `${wStr(sdHalf)} d’eau sont déjà dans le levain indiqué ci-dessous.` : `${wStr(sdHalf)} water is already in the starter shown below.`}</span> : undefined) : undefined} advancedPct={mode === 'custom' ? pctStr(waterPct) : undefined} />}
+            !enrichment ? waterSub(waterMain, waterSubNode, sdActive ? <span style={{display:'block'}}>{locale === 'fr' ? `${wStr(sdHalf)} d’eau sont déjà dans le levain indiqué ci-dessous.` : `${wStr(sdHalf)} water is already in the starter shown below.`}</span> : undefined) : undefined} advancedPct={pctView ? pctStr(waterPct) : undefined} />}
           {mode==='custom' && flourBlend?.flour2 && <p className="bh-key-detail">{[flourBlend.flour1,flourBlend.flour2,flourBlend.flour3].filter(Boolean).map((key,index)=>{
             const ratio=index===0?flourBlend.ratio1:index===1?(flourBlend.flour3?flourBlend.ratio2??0:100-flourBlend.ratio1):100-flourBlend.ratio1-(flourBlend.ratio2??0);
             const flourType=FLOUR_DATA[key as keyof typeof FLOUR_DATA];
@@ -895,7 +901,7 @@ export default function RecipeOutput({
           }).filter(Boolean).join(' · ')} ({locale==='fr'?'farine ajoutée au pétrissage':'flour added at mixing'})</p>}
           {enrichmentRows}
           {enrichment && (styleKey === 'brioche' || styleKey === 'pain_viennois') && <p data-egg-wash style={{margin:'8px 0 0',fontSize:14,color:'var(--smoke)'}}>{locale === 'fr' ? 'Pour la dorure (facultatif) : 1 œuf battu' : 'For the egg wash (optional): 1 beaten egg'}</p>}
-          <IngRow label={t('recipeOutput.ingredientSalt')}  grams={sStr(salt)}  pct={pctStr(saltPct)} noPct={sdActive} advancedPct={mode === 'custom' ? pctStr(saltPct) : undefined} sub={saltNote} vol="salt" volG={salt} />
+          <IngRow label={t('recipeOutput.ingredientSalt')}  grams={sStr(salt)}  pct={pctStr(saltPct)} noPct={sdActive} advancedPct={pctView ? pctStr(saltPct) : undefined} sub={saltNote} vol="salt" volG={salt} />
 
           {yeastInfo && (
             <IngRow
@@ -906,7 +912,7 @@ export default function RecipeOutput({
               wideSub={smallDoseShown}
               grams={yeastNoScale ? yeastSpoon! : formatYeastDose(yeastInfo.convertedGrams, locale)}
               pct={pctStr(yeastInfo.convertedPct)}
-              advancedPct={mode === 'custom' ? pctStr(yeastInfo.convertedPct) : undefined}
+              advancedPct={pctView ? pctStr(yeastInfo.convertedPct) : undefined}
             />
           )}
 
@@ -943,16 +949,16 @@ export default function RecipeOutput({
               // Same weight styling as every other ingredient; the % sits beside it in Custom.
               // The % of the weight shown, not the range it was chosen from.
               noPct={sdActive}
-              advancedPct={mode === 'custom' ? pctStr(Math.round(sdMid / flour * 1000) / 10) : undefined}
+              advancedPct={pctView ? pctStr(Math.round(sdMid / flour * 1000) / 10) : undefined}
             />
           )}
 
           {oil > 0 && (
-            <IngRow label={t('recipeOutput.ingredientOil')} grams={wStr(oil)} pct={pctStr(oilPct)} noPct={sdActive} advancedPct={mode === 'custom' ? pctStr(oilPct) : undefined} vol="oil" volG={oil} />
+            <IngRow label={t('recipeOutput.ingredientOil')} grams={wStr(oil)} pct={pctStr(oilPct)} noPct={sdActive} advancedPct={pctView ? pctStr(oilPct) : undefined} vol="oil" volG={oil} />
           )}
 
           {sugar > 0 && (
-            <IngRow label={t('recipeOutput.ingredientSugar')} grams={wStr(sugar)} pct={pctStr(sugarPct)} noPct={sdActive} advancedPct={mode === 'custom' ? pctStr(sugarPct) : undefined} vol="sugar" volG={sugar} />
+            <IngRow label={t('recipeOutput.ingredientSugar')} grams={wStr(sugar)} pct={pctStr(sugarPct)} noPct={sdActive} advancedPct={pctView ? pctStr(sugarPct) : undefined} vol="sugar" volG={sugar} />
           )}
 
           {/* TOTAL DOUGH row */}
@@ -968,6 +974,10 @@ export default function RecipeOutput({
         </div>
       </>}
       </PctColumn.Provider>
+      {onBakersPctChange && <p data-bakers-pct style={{margin:'4px 0 0',fontSize:14,color:'var(--ash)',display:'flex',flexWrap:'wrap',gap:'0 16px'}}>
+        <button type="button" data-bakers-pct-toggle aria-pressed={bakersPct} onClick={() => onBakersPctChange(!bakersPct)} style={{minHeight:44,padding:'10px 0',border:0,background:'transparent',font:'inherit',color:'var(--terra)',textDecoration:'underline',textUnderlineOffset:3,cursor:'pointer'}}>{locale === 'fr' ? '% du boulanger' : 'Baker’s %'}{bakersPct ? ' ▴' : ' ▾'}</button>
+        {bakersPct && onAdjustPct && <button type="button" data-bakers-pct-adjust onClick={onAdjustPct} aria-label={locale === 'fr' ? 'Ajuster les pourcentages dans Peaufiner la pâte' : 'Adjust the percentages in Fine-tune the dough'} style={{minHeight:44,padding:'10px 0',border:0,background:'transparent',font:'inherit',color:'var(--terra)',textDecoration:'underline',textUnderlineOffset:3,cursor:'pointer'}}>{locale === 'fr' ? 'Ajuster' : 'Adjust'}</button>}
+      </p>}
       {noScaleLink}
       {afterIngredients}
 
