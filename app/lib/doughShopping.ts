@@ -4,6 +4,8 @@
  */
 import { displayWeight, displaySaltWeight, type UnitSystem } from '../utils/units';
 import { formatYeastDose } from '../utils/prefermentDose';
+import { volumeText, type MeasureMode } from '../utils/kitchenMeasures';
+import { yeastSpoonMeasure } from '../utils/yeastMeasure';
 
 export interface DoughShoppingItem { name: string; amount: string; tickKey?: string; hint?: string; kind?: 'oil' }
 
@@ -80,8 +82,10 @@ export function doughShoppingItems(input: {
   feedsListed?: boolean;
   /** Simple (round 35): its yeast is always instant, and the list gives the fresh-yeast alternative as the Recipe does. */
   simple?: boolean;
+  /** Without a scale (round 37, item 5) each weighed line carries its cups or spoons beside the grams. */
+  measure?: MeasureMode;
 }): DoughShoppingItem[] {
-  const { recipe, yeastType, locale, units = 'metric', flourName, feedsListed = false, simple = false } = input;
+  const { recipe, yeastType, locale, units = 'metric', flourName, feedsListed = false, simple = false, measure = 'scale' } = input;
   const fr = locale === 'fr';
   // Whole grams on a shopping list; the selected unit system like the recipe.
   const weightIn = (grams: number, system: UnitSystem) => displayWeight(Math.round(grams), system, locale).replace(' ', ' ');
@@ -124,6 +128,11 @@ export function doughShoppingItems(input: {
     items.push(sachet
       ? { tickKey: 'dough_2', name: yeastShoppingName(type, locale), amount: sachet, hint: withFresh(fr ? `vous en utiliserez ${dose}` : `you’ll use ${dose}`) }
       : { tickKey: 'dough_2', name: yeastShoppingName(type, locale), amount: dose, ...(withFresh(buying) ? { hint: withFresh(buying) } : {}) });
+    if (measure === 'noScale' && !recipe.preferment) {
+      const spoon = yeastSpoonMeasure(yeastGrams, type, locale);
+      const last = items[items.length - 1];
+      if (spoon) items[items.length - 1] = { ...last, hint: [spoon, last.hint].filter(Boolean).join(' · ') };
+    }
   }
   if ((recipe.sugar ?? 0) > 0) {
     const sugar = recipe.sugar ?? 0;
@@ -139,5 +148,22 @@ export function doughShoppingItems(input: {
     if (enrichment.eggs > 0) items.push({ tickKey: 'dough_eggs', name: fr ? 'Œufs, pesés sans coquille' : 'Eggs, weighed without shells', amount: weight(enrichment.eggs) });
     if (enrichment.butter > 0) items.push({ tickKey: 'dough_butter', name: fr ? 'Beurre' : 'Butter', amount: weight(enrichment.butter) });
   }
-  return items;
+  if (measure !== 'noScale') return items;
+  // Without a scale: cups for the flour, spoons for salt (metric; imperial salt is already in teaspoons), sugar and
+  // oil, millilitres or cups for milk, beside the grams (round 37, item 5).
+  const kindOf = (item: DoughShoppingItem): ['flour' | 'salt' | 'sugar' | 'oil' | 'milk', number] | null => {
+    if (item.tickKey === 'dough_1') return units === 'imperial' ? null : ['salt', recipe.salt];
+    if (item.tickKey === 'dough_sugar') return ['sugar', recipe.sugar ?? 0];
+    if (item.kind === 'oil') return ['oil', recipe.oil ?? 0];
+    if (item.tickKey === 'dough_milk') return ['milk', enrichment?.milk ?? 0];
+    if (item.tickKey === 'dough_0') return ['flour', recipe.flour - less];
+    const part = recipe.flourParts?.findIndex(p => item.tickKey === `dough_flour_${p.key}`) ?? -1;
+    if (part >= 0) return ['flour', recipe.flourParts![part].grams - (part === 0 ? less : 0)];
+    return null;
+  };
+  return items.map(item => {
+    const k = kindOf(item);
+    const vol = k ? volumeText(k[0], k[1], units, locale) : null;
+    return vol ? { ...item, hint: [k![0] === 'flour' ? vol.charAt(0).toLowerCase() + vol.slice(1) : vol, item.hint].filter(Boolean).join(' · ') } : item;
+  });
 }

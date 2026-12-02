@@ -589,7 +589,8 @@ export default function RecipeOutput({
   function measureHint(spoon:string|null|undefined,tooSmall:boolean) {
     return [spoon, tooSmall ? t('recipeOutput.weighOrDilute') : ''].filter(Boolean).join(' · ');
   }
-  const smallDoseShown = !!yeastInfo && !hasPref && !!(yeastInfo.hitMinFloor || needsPrecision || dilutionTip);
+  // Round 37 (5): "how to weigh it" is a scale method; without a scale it is not offered.
+  const smallDoseShown = measure !== 'noScale' && !!yeastInfo && !hasPref && !!(yeastInfo.hitMinFloor || needsPrecision || dilutionTip);
   // Fresh yeast is weighed on a kitchen scale: whole grams from 10 g.
   const freshEquivalent = (grams:number) => grams >= 10 ? `${Math.round(grams)} g` : formatYeastDose(grams,locale);
   const yeastNoScale = mode === 'simple' && measure === 'noScale' && !!yeastSpoon && !hasPref;
@@ -646,7 +647,7 @@ export default function RecipeOutput({
   if (enrichment?.unsupportedMethod) return <section role="alert"><h2>{locale === 'fr' ? 'Méthode non prise en charge' : 'Unsupported method'}</h2><p>{locale === 'fr' ? 'Cette formule enrichie nécessite une levure commerciale, sans préferment. Modifiez le choix de levure dans les réglages puis recalculez.' : 'This enriched formula requires commercial yeast without preferment. Update the leavening choice in setup and recalculate.'}</p>{onEditSetup && <button type="button" onClick={onEditSetup}>{locale === 'fr' ? 'Modifier les réglages' : 'Edit setup'}</button>}</section>;
 
   // How to measure a small yeast dose: opens under the yeast row ("how to weigh it").
-  const prefDoseBody = pf && needsScaleHelp(pf.prefYeastGrams) ? (<div data-weigh-note style={{background:'var(--cream)',borderRadius:12,padding:'12px 14px',marginTop:6,fontSize:13,lineHeight:1.55,color:'var(--ash)'}}>
+  const prefDoseBody = pf && measure !== 'noScale' && needsScaleHelp(pf.prefYeastGrams) ? (<div data-weigh-note style={{background:'var(--cream)',borderRadius:12,padding:'12px 14px',marginTop:6,fontSize:13,lineHeight:1.55,color:'var(--ash)'}}>
             <strong style={{display:'block',color:'var(--char)',fontWeight:600}}>{t('recipeOutput.precisionScaleTitle')}</strong>
             {t('recipeOutput.precisionScaleBody', { amount: formatPrefermentDose(pf.prefYeastGrams,locale) })}
             {(() => {

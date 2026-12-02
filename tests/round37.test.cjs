@@ -65,3 +65,26 @@ test('2: the water line never calls 18–29 °C water lukewarm; every path check
   assert.match(line({ targetTemp: 32, kitchenTemp: 22, locale: 'en' }), /^lukewarm, about 32/);
   assert.match(line({ targetTemp: 22, kitchenTemp: 22, locale: 'en' }), /^room temperature, about 22/);
 });
+
+// ── 5. No-scale mode finished ─────────────────────────────────────────────────────────────────────────────────────
+test('5: without a scale the shopping list gives spoons and cups beside the grams; Preparation says Measure', () => {
+  const { doughShoppingItems } = require('../app/lib/doughShopping.ts');
+  const recipe = { flour: 600, salt: 17, oil: 20, yeast: { convertedGrams: 1.2, yeastType: 'instant' } };
+  const scale = doughShoppingItems({ recipe, yeastType: 'instant', locale: 'en', flourName: 'Flour', simple: true });
+  const none = doughShoppingItems({ recipe, yeastType: 'instant', locale: 'en', flourName: 'Flour', simple: true, measure: 'noScale' });
+  assert.deepEqual(scale.map(i => i.amount), none.map(i => i.amount), 'the grams stay');
+  assert.equal(scale.find(i => i.tickKey === 'dough_0').hint, undefined);
+  assert.match(none.find(i => i.tickKey === 'dough_0').hint, /^about 4 ¾\u00a0cups$/);
+  assert.match(none.find(i => i.tickKey === 'dough_1').hint, /tsp table salt$/);
+  assert.match(none.find(i => i.tickKey === 'dough_2').hint, /^a heaped ⅓.tsp · you’ll use 1\.2.g · or 3\.6.g fresh yeast$/);
+  assert.match(none.find(i => i.kind === 'oil').hint, /tbsp/);
+  const fr = doughShoppingItems({ recipe, yeastType: 'instant', locale: 'fr', flourName: 'Farine', simple: true, measure: 'noScale' });
+  assert.match(fr.find(i => i.tickKey === 'dough_0').hint, /^environ 4\u00a0tasses ¾$/);
+  const guide = fs.readFileSync(path.join(__dirname, '../app/components/BakeGuide.tsx'), 'utf8');
+  assert.match(guide, /measure==='noScale'\?\(l==='fr'\?'Mesurez les ingrédients ci-dessus\.':'Measure the ingredients above\.'\)/);
+  assert.match(guide, /const small = !hasPref && needsScaleHelp\(grams\) && measure !== 'noScale';/, 'no dilution help without a scale');
+  assert.match(guide, /yeastHelp\(row\.grams, !row\.sub && !noScale\)/, 'the yeast spoon once');
+  assert.match(guide, /vol\.replace\(\/\\D\/g, ''\) === weight\.replace\(\/\\D\/g, ''\)/, 'no ml line equal to the grams');
+  const out = fs.readFileSync(path.join(__dirname, '../app/components/RecipeOutput.tsx'), 'utf8');
+  assert.match(out, /const smallDoseShown = measure !== 'noScale' &&/);
+});

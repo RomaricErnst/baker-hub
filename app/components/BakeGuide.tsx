@@ -1124,10 +1124,12 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
             waterGrams={bgMainWater} targetTemp={recipe.waterTemp} kitchenTemp={kitchenTemp}
             fridgeTemp={fridgeTemp} locale={l} units={u} source={waterSource} onSourceChange={onWaterSourceChange} measuredWaterTemp={measuredWaterTemp} onMeasuredWaterTempChange={onMeasuredWaterTempChange} waterMethod={waterMethod} onWaterMethodChange={onWaterMethodChange} spiralIceConfirmed={spiralIceConfirmed} onSpiralIceConfirmedChange={onSpiralIceConfirmedChange} targetDoughTemp={recipe.thermal?.targetDoughTemp} achievedDoughTempC={recipe.thermal?.doughTempC} waterWasClamped={recipe.thermal?.waterWasClamped} idealWaterTemp={recipe.thermal?.idealWaterTemp} directIceSupported={mixerType === 'spiral' && recipe.oil === 0 && recipe.sugar === 0 && !['brioche','pain_mie','pain_viennois'].includes(styleKey)} /></div></details></div>;
   })();
-  const yeastHelp = (grams:number) => {
+  // Round 37 (5): the spoon once (a row that already shows it passes withSpoon false), and no "how to weigh it"
+  // without a scale: the dilution is a scale method.
+  const yeastHelp = (grams:number, withSpoon = true) => {
     const type = recipe?.yeast?.yeastType ?? 'instant';
-    const spoon = yeastSpoonMeasure(grams,type,l);
-    const small = !hasPref && needsScaleHelp(grams);
+    const spoon = withSpoon ? yeastSpoonMeasure(grams,type,l) : '';
+    const small = !hasPref && needsScaleHelp(grams) && measure !== 'noScale';
     if (!spoon && !small) return null;
     const tip = small && bgMainWater != null ? commercialDilution(grams,bgMainWater) : null;
     const kg = (g:number) => g >= 10 ? Math.round(g) : Math.round(g*10)/10;
@@ -1797,6 +1799,9 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
           };
           const lineOf = (key:string, grams:number, weight:string) => {
             const vol = volumeOf(key, grams);
+            // Round 37 (5): an ml line that says the grams again ("404 g" / "404 ml") is shown once.
+            const same = !!vol && key === 'water' && /ml$/.test(vol) && /g$/.test(weight) && vol.replace(/\D/g, '') === weight.replace(/\D/g, '');
+            if (same) return noScale ? { value: vol!, sub: null } : { value: weight, sub: null };
             return noScale && vol ? { value: vol, sub: weight } : { value: weight, sub: vol };
           };
           const rows: {key:string; label:string; values:string[]; grams:number; sub?:string|null}[] = [
@@ -1814,7 +1819,7 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
           return <Section icon="" title={title}>
           <div data-batch-amounts={table ? 'table' : 'list'} style={{overflowX:'auto'}}>
           {table && <div style={{display:'flex',justifyContent:'space-between',gap:12,fontSize:13,color:D.smoke}}><span>{l === 'fr' ? 'Pétrissée' : 'Batch'}</span><span style={{display:'flex',gap:8}}>{portions.map((_,i) => <span key={i} style={cell}>{i + 1}</span>)}</span></div>}
-          {rows.map(row => <Fragment key={row.key}><div style={{display:'flex',justifyContent:'space-between',gap:12}}><span>{row.label}</span>{table ? <span style={{display:'flex',gap:8}}>{row.values.map((v,i) => <strong key={i} style={cell}>{v}</strong>)}</span> : <span style={{textAlign:'right'}}><strong>{row.values[0]}</strong>{row.sub && <span data-use-now-vol style={{display:'block',fontSize:13,color:D.smoke}}>{row.sub}</span>}</span>}</div>{row.key==='water' && waterHelp}{row.key==='yeast' && yeastHelp(row.grams)}</Fragment>)}
+          {rows.map(row => <Fragment key={row.key}><div style={{display:'flex',justifyContent:'space-between',gap:12}}><span>{row.label}</span>{table ? <span style={{display:'flex',gap:8}}>{row.values.map((v,i) => <strong key={i} style={cell}>{v}</strong>)}</span> : <span style={{textAlign:'right'}}><strong>{row.values[0]}</strong>{row.sub && <span data-use-now-vol style={{display:'block',fontSize:13,color:D.smoke}}>{row.sub}</span>}</span>}</div>{row.key==='water' && waterHelp}{row.key==='yeast' && yeastHelp(row.grams, !row.sub && !noScale)}</Fragment>)}
           </div>
           {recipe && largeManualDough(recipe.totalDough, mixerType, batch.count, mixerCapacityG) && <p data-large-dough-note>{l === 'fr'
             ? 'Trop pour votre saladier ? Pétrissez-la en deux moitiés, l’une après l’autre.'
@@ -1826,11 +1831,11 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
 
         <Section icon="" title={t('sectionTitles.whatToDo')}>
           <Steps items={enriched ? [
-            {bold:l==='fr'?'Pesez tous les ingrédients indiqués.':'Weigh all the listed ingredients.',note:(recipe?.enrichment?.eggs ?? 0) > 0 ? (l==='fr'?'Pesez les œufs sans coquille.':'Weigh eggs without shells.') : ''},
+            {bold:measure==='noScale'?(l==='fr'?'Mesurez tous les ingrédients indiqués.':'Measure all the listed ingredients.'):(l==='fr'?'Pesez tous les ingrédients indiqués.':'Weigh all the listed ingredients.'),note:(recipe?.enrichment?.eggs ?? 0) > 0 ? (l==='fr'?'Pesez les œufs sans coquille.':'Weigh eggs without shells.') : ''},
             {bold:l==='fr'?'Réunissez la farine, les liquides, la levure, le sel et le sucre, sans le beurre.':'Combine flour, liquids, yeast, salt and sugar, without the butter.',note:l==='fr'?'Pétrissez jusqu’à ce que la pâte gagne en tenue.':'Knead until the dough begins to gain strength.'},
             {bold:l==='fr'?'Ajoutez le beurre souple progressivement ; laissez chaque ajout s’incorporer.':'Add softened butter gradually; let each addition incorporate.',note:l==='fr'?'Arrêtez quand la pâte est homogène et élastique. Si elle devient grasse ou trop chaude, faites une pause au frais.':'Stop when smooth and elastic. If the dough becomes greasy or too warm, pause and cool it.'},
           ] : [
-            {bold:batch&&batch.count>1?(l==='fr'?'Pesez les ingrédients de chaque pétrissée ci-dessus.':'Weigh each batch’s ingredients shown above.'):(l==='fr'?'Pesez les ingrédients ci-dessus.':'Weigh the ingredients above.'),note:recipe?.yeast?.yeastType==='active_dry'?(l==='fr'?'Réactivez la levure selon le sachet avec une partie de l’eau mesurée.':'Activate the yeast as directed on its packet using part of the measured water.'):''},
+            {bold:batch&&batch.count>1?(measure==='noScale'?(l==='fr'?'Mesurez les ingrédients de chaque pétrissée ci-dessus.':'Measure each batch’s ingredients shown above.'):(l==='fr'?'Pesez les ingrédients de chaque pétrissée ci-dessus.':'Weigh each batch’s ingredients shown above.')):measure==='noScale'?(l==='fr'?'Mesurez les ingrédients ci-dessus.':'Measure the ingredients above.'):(l==='fr'?'Pesez les ingrédients ci-dessus.':'Weigh the ingredients above.'),note:recipe?.yeast?.yeastType==='active_dry'?(l==='fr'?'Réactivez la levure selon le sachet avec une partie de l’eau mesurée.':'Activate the yeast as directed on its packet using part of the measured water.'):''},
             ...mixSequence,
             ...(hydration>70&&mixerType!=='no_knead'&&styleKey!=='pain_seigle'?[{bold:l==='fr'?'Quand la pâte se tient, ajoutez progressivement l’eau réservée ; laissez chaque ajout s’incorporer.':'Once the dough holds together, add the reserved water gradually; let each addition absorb.',note:''}]:[]),
             {bold:mixerType==='no_knead'?(l==='fr'?'Arrêtez une fois homogène. Couvrez ; les repos et rabats prévus développeront la pâte.':'Stop once combined. Cover; scheduled rests and folds develop the dough.'):styleKey==='pain_seigle'?(l==='fr'?'Mélangez jusqu’à homogénéité ; le seigle reste collant.':'Mix until evenly combined; rye dough remains sticky.'):mixerType==='hand'?(l==='fr'?'Pétrissez à la main jusqu’à une pâte lisse et souple.':'Knead by hand until smooth and stretchy.'):(l==='fr'?'Pétrissez jusqu’à une pâte lisse et souple, à une vitesse « pâte » de votre pétrin.':'Knead until smooth and stretchy, at a dough speed your mixer allows.'),note:''},
