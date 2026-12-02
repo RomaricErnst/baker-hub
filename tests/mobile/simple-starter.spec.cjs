@@ -115,8 +115,11 @@ test('simple sourdough: bake again opens on Quantity, asks the starter, then gen
  await page.getByRole('button',{name:'My bakes',exact:true}).tap();
  await page.locator(`#bakerhub-menu [data-journal-entry="${id}"]`).tap();
  await page.getByRole('dialog',{name:'Bake journal entry'}).getByRole('button',{name:/^Bake again next week/}).tap();
- // Bake again opens on Quantity; the kitchen carries over, the starter is asked again.
+ // Bake again opens on Quantity; the kitchen is asked again with last week's value preset (round 34), then the starter.
  await expect(page.locator('[data-kitchen-slider]:visible')).toHaveCount(0);
+ await forward(page).tap();
+ await expect(page.locator('[data-kitchen-slider]:visible')).toHaveCount(1);
+ await expect(page.locator('[data-last-kitchen]')).toHaveText('Last time: 22°C');
  await forward(page).tap();
  await expect(page.getByRole('heading',{name:c.question})).toBeVisible();
  await page.getByRole('button',{name:c.counter,exact:true}).tap();

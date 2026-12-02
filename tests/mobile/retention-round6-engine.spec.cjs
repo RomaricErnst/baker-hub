@@ -43,8 +43,15 @@ test.describe('Priya: Customize after a Simple levain recipe',()=>{
   await expect(page.getByText('Tell us when your starter was last fed.')).toBeVisible();
   await expect(page.locator('[data-simple-decision]')).toHaveCount(0);
   await page.getByRole('button',{name:/Back to my choices/}).tap();
-  await page.getByRole('button',{name:'Update recipe'}).first().tap();
-  await expect(page.getByRole('heading',{name:'Your starter'})).toBeVisible();
+  // Round 34 (owner): Customize after a Simple recipe shows Equipment and Flour preselected, still to check; passing
+  // them leads on to the Starter question.
+  await page.getByRole('button',{name:'Equipment →'}).tap();
+  const starterHeading=page.getByRole('heading',{name:'Your starter'});
+  for(let i=0;i<8&&!(await starterHeading.isVisible());i++){
+   const next=page.locator('.bh-step-actions:visible [data-bh-forward]:visible, .bh-step-actions:visible button:has-text("Update recipe"), .bh-step-actions:visible button:has-text("Flour →")').first();
+   await next.tap();await page.waitForTimeout(200);
+  }
+  await expect(starterHeading).toBeVisible();
   await expect(page.locator('[data-simple-decision]')).toHaveCount(0);
   expect((await stored(page)).lastFedTime??null).toBeNull();
   // Answered, the recipe is made from a complete plan, with its starter feeds.
@@ -61,7 +68,8 @@ test.describe('Thomas: pizza kneaded after work',()=>{
  test.use({timezoneId:'Europe/Paris',locale:'fr-FR'});
  test('one fridge trip: the dough stays whole until after work, shaped at 19h00, bake 21h00',async({page})=>{
   const busy={version:1,blockers:{sleep:{enabled:true,from:'23:00',to:'07:00'},work:{enabled:true,from:'09:00',to:'19:00'}}};
-  await install(page,{bh_profile_v1:JSON.stringify(busy),bh_last_equipment_v1:JSON.stringify({ovenPizza:'home_oven_steel',mixer:'hand',kitchenTemp:20,fridgeTemp:6,yeast:'fresh'})},'2026-12-03T19:00:00Z');
+  // Round 34: Simple uses no oven from last time; Thomas's steel is his profile's, as it is the scenario.
+  await install(page,{bh_profile_v1:JSON.stringify({...busy,ovenTypePizza:'home_oven_steel'}),bh_last_equipment_v1:JSON.stringify({ovenPizza:'home_oven_steel',mixer:'hand',kitchenTemp:20,fridgeTemp:6,yeast:'fresh'})},'2026-12-03T19:00:00Z');
   await page.goto('/fr');
   await page.getByRole('button',{name:/^Pizza/}).first().tap();
   await page.getByRole('button',{name:/^Napolitaine/}).first().tap();

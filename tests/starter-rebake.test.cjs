@@ -15,8 +15,8 @@ async function restore(yeastType,rebake,starterTimingValid,overrides={},acceptRe
  const state={};
  const storage={};
  const navigationHandler=source.slice(source.indexOf('  function restoreNavigation('),source.indexOf('  // Both advance functions'));
- const context={normalizeExitLead:require('../app/utils/exitLead.ts').normalizeExitLead,normalizeEntryNightIds:require('../app/utils/yeastEntry.ts').normalizeEntryNightIds,normalizeEntryNightKept:require('../app/utils/yeastEntry.ts').normalizeEntryNightKept,normalizeAcceptedPlan:require('../app/utils/bakeExecution.ts').normalizeAcceptedPlan,normalizeMixExecution:require('../app/utils/bakeExecution.ts').normalizeMixExecution,normalizeStarterFeedRecords:require('../app/utils/bakeExecution.ts').normalizeStarterFeedRecords,normalizeBakeExecution:require('../app/utils/bakeExecution.ts').normalizeBakeExecution,confirmLocalReplacement:()=>acceptReplacement,restoredWastePct:require('../app/utils/doughAllowance.ts').restoredWastePct,normalizePrefYeastOverride:require('../app/utils/prefermentYeast.ts').normalizePrefYeastOverride,Date,Math,Boolean,Object,JSON,isRestoringRef:{current:false},restoreStarterEvents,normalizeMixingBatches,normalizeFlourTarget,normalizeTimingOverrides,normalizeSandwichSnapshot,sandwichFamilyForStyle,restoredBakeRoute,endRestore(){},setTimeout(){},localStorage:{setItem(key,value){storage[key]=value;}}};
- for(const name of new Set((handler+navigationHandler).match(/\bset[A-Z]\w*/g))) context[name]=value=>{state[name]=typeof value==='function'?value(0):value;};
+ const context={presetSteps:[],setPresetSteps:()=>{},lastCustomCarryRef:{current:null},setLastKitchenTemp:()=>{},applyLastCustomCarry:()=>false,normalizeExitLead:require('../app/utils/exitLead.ts').normalizeExitLead,normalizeEntryNightIds:require('../app/utils/yeastEntry.ts').normalizeEntryNightIds,normalizeEntryNightKept:require('../app/utils/yeastEntry.ts').normalizeEntryNightKept,normalizeAcceptedPlan:require('../app/utils/bakeExecution.ts').normalizeAcceptedPlan,normalizeMixExecution:require('../app/utils/bakeExecution.ts').normalizeMixExecution,normalizeStarterFeedRecords:require('../app/utils/bakeExecution.ts').normalizeStarterFeedRecords,normalizeBakeExecution:require('../app/utils/bakeExecution.ts').normalizeBakeExecution,confirmLocalReplacement:()=>acceptReplacement,restoredWastePct:require('../app/utils/doughAllowance.ts').restoredWastePct,normalizePrefYeastOverride:require('../app/utils/prefermentYeast.ts').normalizePrefYeastOverride,Date,Math,Boolean,Object,JSON,isRestoringRef:{current:false},restoreStarterEvents,normalizeMixingBatches,normalizeFlourTarget,normalizeTimingOverrides,normalizeSandwichSnapshot,sandwichFamilyForStyle,restoredBakeRoute,endRestore(){},setTimeout(){},localStorage:{setItem(key,value){storage[key]=value;}}};
+ for(const name of new Set((handler+navigationHandler).match(/\bset[A-Z]\w*/g))) context[name]=value=>{state[name]=typeof value==='function'?value(Array.isArray(state[name])?state[name]:0):value;};
  const time=Date.now()-14*86400000;
  context.event={id:'saved-bake',dough_snapshot:{yeastType,tab:'custom',recipeGenerated:true,modeChosen:true,eatTime:time,startTime:time-86400000,timingOverrides:{mix:time-86400000,feed:time-90000000},starterEvents:[{kind:'pre_mix',time:time-90000000,isPast:false}],lastFedTime:time-100000000,knownPeakTime:time-86400000,feed2Time:time-90000000,fridgeOutTime:time-87000000,starterFridgeInTime:time-95000000,lastFedAge:'today',planningMode:'know_peak',ovenType:'dutch_oven',mixerType:'hand',itemWeight:800,containerCapacityLitres:5,pizzaParty:{qtys:{}},activeTab:'guide'}};
  Object.assign(context.event.dough_snapshot,{starterTimingValid,bakeType:'bread',styleKey:yeastType==='sourdough'?'pain_levain':'baguette'});
@@ -38,7 +38,9 @@ test('sourdough rebake retains recipe and future bake date but requires fresh st
  assert.deepEqual(JSON.parse(JSON.stringify(state.setTimingOverrides)),{});
  assert.equal(state.setStarterEvents.length,0);assert.equal(state.setRecipeGenerated,false);assert.equal(state.setSessionRestored,false);assert.equal(state.setShowResults,false);assert.equal(state.setAdvancedStep,9);
  // 20 Nov 2026 round 6 (Priya): a Customized bake opens on its bake time, then the recipe, not on Quantity.
- assert.equal(state.setActiveTab,'setup');assert.equal(state.setCustomBakeQuestion,true);assert.equal(state.setQuickRebake,true);assert.equal(state.openDestination,undefined);
+ // Round 34 (owner): the kitchen temperature first (asked again, last week's value as its preset), then that bake time.
+ assert.equal(state.setCustomBakeQuestion,true);assert.equal(state.setQuickRebake,true);assert.equal(state.openDestination,'batch');assert.equal(state.setBatchView,'kitchen');
+ assert.ok(!state.setConfirmedSettings.some(item=>item.startsWith('climate=')),'the temperature is not answered');assert.equal(state.setLastKitchenTemp??null,snap.kitchenTemp??null);
 });
 test('normal sourdough resume preserves saved actions and generated guide',async()=>{
  const {state,snap}=await restore('sourdough',false);
@@ -52,7 +54,7 @@ test('commercial yeast rebake retains settings and requires validation of its ne
  assert.deepEqual(JSON.parse(JSON.stringify(state.setTimingOverrides)),{});
  assert.equal(state.setRecipeGenerated,false);assert.equal(state.setShowResults,false);assert.equal(state.setAdvancedStep,9);assert.equal(state.setScheduleCandidateValid,false);
  // A Customized bake (round 6): its bake time first. A Simple bake still opens on how much.
- assert.equal(state.setCustomBakeQuestion,true);assert.equal(state.openDestination,undefined);
+ assert.equal(state.setCustomBakeQuestion,true);assert.equal(state.openDestination,'batch');assert.equal(state.setBatchView,'kitchen');
  const simple=(await restore('instant',true,undefined,{tab:'simple'})).state;
  assert.equal(simple.openDestination,'batch');assert.equal(simple.setBatchView,'quantity');assert.equal(simple.setQuickRebake,undefined);
 });

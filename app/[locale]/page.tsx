@@ -342,6 +342,9 @@ type StepDef = {
   // line. Only steps whose value is long need one; the rest fall back.
   short?: string | null;
   prefilled?: boolean;   // value is a code default, not a baker's decision
+  /** Round 34: preselected from last time (Custom's Equipment and Flour): shown and passed like any step, never answered
+   *  until the baker passes its page. */
+  check?: boolean;
   gap: string;           // sentence used by the missing-field CTA
   // Which of the review page's four questions this step answers. Display
   // only — the flow, the ids and their order are untouched by it.
@@ -423,7 +426,7 @@ function useStepSwipe(flow: StepFlow, enabled: boolean) {
 // passing through with Suivant counts as adopting it, which is exactly what
 // highestStep already records.
 function stepAnswered(s: StepDef, highest: number, list?: StepDef[]): boolean {
-  if (s.value == null) return false;
+  if (s.value == null || s.check) return false;
   if (!s.prefilled) return true;
   // A default counts as adopted once the baker has moved past its page — but
   // there is no past the last page. Without this the final step's own CTA read
@@ -490,7 +493,7 @@ function SetupReview({ flow, modeChip, onJump, onBackToRecipe, forward, busyRow,
     ...steps.flatMap(step => [
       ...(kitchenRow && step.group === 'plan' ? [{ key: 'kitchen-temperature', label: fr ? 'Température de la cuisine' : 'Kitchen temperature', value: kitchenRow.value, onClick: kitchenRow.onClick }] : []),
       ...(starterRow && step.group === 'plan' ? [{ key: 'starter', label: fr ? 'Votre levain' : 'Your starter', value: starterRow.value, onClick: starterRow.onClick }] : []),
-      { key: String(step.id), label: step.id===3 ? step.title : step.id===10 ? (fr ? 'Peaufiner la pâte' : 'Fine-tune the dough') : step.chip, value: reviewValues[step.id] ?? step.value ?? step.gap, onClick: () => onJump(step.id) },
+      { key: String(step.id), label: step.id===3 ? step.title : step.id===10 ? (fr ? 'Peaufiner la pâte' : 'Fine-tune the dough') : step.chip, value: reviewValues[step.id] ?? step.value ?? step.gap, check: !!step.check, onClick: () => onJump(step.id) },
       ...(busyRow && step.group === 'plan' ? [{ key: 'busy', label: fr ? 'Moments occupés' : 'Busy times', value: busyRow.value, onClick: busyRow.onClick }] : []),
     ]),
   // Only what the baker chose: assumed values are not listed in Simple.
@@ -505,6 +508,7 @@ function SetupReview({ flow, modeChip, onJump, onBackToRecipe, forward, busyRow,
             <div style={{ flex: 1, minWidth: 0 }}>
               <span style={{ display: 'block', fontSize: '12px', color: 'var(--smoke)', marginBottom: '5px' }}>{row.label}</span>
               <strong style={{ fontSize: '14px', lineHeight: 1.5, fontWeight: 600 }}>{row.value}</strong>
+              {'check' in row && row.check && <span data-review-check style={{ display: 'block', fontSize: '13px', color: 'var(--smoke)', marginTop: 2 }}>{fr ? 'Comme la dernière fois — à vérifier' : 'As last time — to check'}</span>}
             </div>
             <button onClick={row.onClick} aria-label={fr ? `Modifier : ${row.label}` : `Edit: ${row.label}`} style={{ minWidth:44, minHeight: '44px', border: 'none', background: 'none', color: 'var(--terra)', font: 'inherit', fontSize: '13px', cursor: 'pointer', padding: '8px 0 8px 8px' }}>{fr ? 'Modifier' : 'Edit'}</button>
           </div>
@@ -512,7 +516,7 @@ function SetupReview({ flow, modeChip, onJump, onBackToRecipe, forward, busyRow,
       </div>
       {/* Customizing is the optional next step, not a mode to review: one quiet link. */}
       {modeChip && <button type="button" data-mode-switch className="bh-back-action" style={{ minHeight: 44, marginTop: 12, paddingLeft: 0 }} onClick={modeChip.onClick}>{modeChip.value === 'simple' ? (fr ? 'Personnaliser ma fournée' : 'Customize my bake') : (fr ? 'Revenir aux réglages conseillés' : 'Use the recommended settings')}</button>}
-      <BottomActions>{forward && flow.recipeGenerated && !stale ? <>
+      <BottomActions>{flow.steps.some(step => step.check) ? <div style={{marginTop:22}}><SetupBlockerAction flow={flow} onJump={onJump} /></div> : forward && flow.recipeGenerated && !stale ? <>
         <button type="button" className="bh-back-action" onClick={onBackToRecipe}>{fr ? 'Retour à la recette' : 'Back to Recipe'}</button>
         <button type="button" data-review-forward style={NEXT_CTA} onClick={forward.onClick}>{forward.label}</button>
       </> : (flow.recipeGenerated || flow.showGenerate) ? (
@@ -1123,6 +1127,12 @@ export default function Home() {
   useEffect(() => { if (!isRestoringRef.current) setMixingBatches(undefined); }, [numItems, itemWeight, mixerType, styleKey]);
   const [kitchenTemp, setKitchenTemp] = useState(22);
   const [customKitchenConfirmed, setCustomKitchenConfirmed] = useState(false);
+  // Round 34 (owner, option C): last time's kitchen temperature presets the Kitchen page ("Last time: 24 °C"), never
+  // answers it; last time's oven, mixer and flour wait for Custom (Simple keeps its own defaults) and are preselected
+  // there, not answered (`presetSteps`: Custom step ids still to pass).
+  const [lastKitchenTemp, setLastKitchenTemp] = useState<number | null>(null);
+  const lastCustomCarryRef = useRef<{ oven: AnyOvenType | null; mixer: MixerType | null; flour: FlourBlend | null } | null>(null);
+  const [presetSteps, setPresetSteps] = useState<number[]>([]);
   const [humidity, setHumidity] = useState('normal');
   const [fridgeTemp, setFridgeTemp] = useState(6);
   const [units, setUnits] = useState<UnitSystem>(() => {
@@ -1728,6 +1738,8 @@ export default function Home() {
   function applySession(session: SessionData) {
     isRestoringRef.current = true;
     setPlanMoved(null); acceptedAmountsRef.current = null;
+    // A restored bake carries its own answers (round 34): no carry from the last bake, no preset steps to pass.
+    lastCustomCarryRef.current = null; setPresetSteps([]); setLastKitchenTemp(null);
     // The restored bake is what is shown (round 28: Reload › Back kept the home screen, and Resume then showed it bare).
     setShowProductHome(false);
     try { setJournalId(session.recipeGenerated ? currentJournalId() : null); } catch {}
@@ -3349,18 +3361,20 @@ export default function Home() {
     const keptOven = ovenChoice && ovenChoice in (bt === 'bread' ? BREAD_OVEN_TYPES : OVEN_TYPES) ? ovenChoice as AnyOvenType : null;
     const keptMixer = last.mixer && last.mixer in MIXER_TYPES ? last.mixer as MixerType : null;
     const keptYeast = last.yeast && last.yeast in YEAST_TYPES && last.yeast !== 'sourdough' ? last.yeast as YeastType : null;
-    if (keptOven) { setOvenType(keptOven); confirmSetting('oven',keptOven); markProfile('last'); }
-    if (keptMixer) { setMixerType(keptMixer); setWaterMethod(keptMixer==='spiral'?'direct':'premelt'); confirmSetting('mixer',keptMixer); markProfile('last'); }
-    if (keptYeast) { setYeastType(keptYeast); confirmSetting('yeast',keptYeast); markProfile('last'); }
-    // The kitchen and the flour of the last recipe carry over like the oven (18 Nov 2026 retention round 4:
-    // a new bake from scratch was back at 22 °C and the generic flour). The profile's fridge still wins below.
-    if (typeof last.kitchenTemp === 'number' && last.kitchenTemp >= 10 && last.kitchenTemp <= 40) {
-      setKitchenTemp(last.kitchenTemp); confirmSetting('climate',last.kitchenTemp); setCustomKitchenConfirmed(true);
-      if (typeof last.fridgeTemp === 'number' && last.fridgeTemp >= 0 && last.fridgeTemp <= 12) setFridgeTemp(last.fridgeTemp);
-    }
+    // Round 34 (owner): last time's oven, mixer and chosen flour are Custom's only, preselected when the baker
+    // customizes (applyLastCustomCarry); Simple uses its own defaults. The yeast type carries as before.
     const lastFlour = bt === 'bread' ? last.flourBread : last.flourPizza;
     const knownFlour = (key: unknown) => typeof key === 'string' && key in FLOUR_DATA;
-    if (lastFlour && knownFlour(lastFlour.flour1) && (!lastFlour.flour2 || knownFlour(lastFlour.flour2)) && (!lastFlour.flour3 || knownFlour(lastFlour.flour3)) && !archivedBlendSelections(lastFlour).length) { setFlourBlend({...lastFlour}); setFlourChosen(true); }
+    const keptFlour = lastFlour && knownFlour(lastFlour.flour1) && (!lastFlour.flour2 || knownFlour(lastFlour.flour2)) && (!lastFlour.flour3 || knownFlour(lastFlour.flour3)) && !archivedBlendSelections(lastFlour).length ? {...lastFlour} : null;
+    lastCustomCarryRef.current = keptOven || keptMixer || keptFlour ? { oven: keptOven, mixer: keptMixer, flour: keptFlour } : null;
+    setPresetSteps([]);
+    if (keptYeast) { setYeastType(keptYeast); confirmSetting('yeast',keptYeast); markProfile('last'); }
+    // The kitchen of the last recipe presets the Kitchen page (18 Nov 2026 retention round 4: a new bake from scratch
+    // was back at 22 °C); round 34: it is asked every time, so it is not confirmed here. The profile's fridge still wins below.
+    if (typeof last.kitchenTemp === 'number' && last.kitchenTemp >= 10 && last.kitchenTemp <= 40) {
+      setKitchenTemp(last.kitchenTemp); setLastKitchenTemp(last.kitchenTemp);
+      if (typeof last.fridgeTemp === 'number' && last.fridgeTemp >= 0 && last.fridgeTemp <= 12) setFridgeTemp(last.fridgeTemp);
+    } else setLastKitchenTemp(null);
     // ── Baker profile prefill — bakeType-compatible defaults, always overridable ──
     const prof = loadProfile();
     if (prof) {
@@ -3497,11 +3511,11 @@ export default function Home() {
 
   function firstIncompleteStep(isCustom: boolean): number {
     if (!styleKey) return 1;
-    if (isCustom && !customKitchenConfirmed) return 3;
+    if (isCustom && (!customKitchenConfirmed || presetSteps.includes(3))) return 3;
     // Oven and mixing share the equipment page (3) since A2.
     if (!ovenType || !mixerType) return 3;   // qty (2) + climate (4) have sane defaults
     if (isCustom) {
-      if (!flourAnswered || archivedFlourNames.length) return 6;
+      if (!flourAnswered || archivedFlourNames.length || presetSteps.includes(6)) return 6;
       if (showPrefermentChoice && !prefermentChosen) return 8;
       if (!isUnleavened && !yeastType) return 7;       // flour (6) has a default blend
       return 9;                       // preferment (8) defaults to Direct — scheduler is the goal
@@ -3642,6 +3656,26 @@ export default function Home() {
     if(jar.lastFedTime!=null){setLastFedTime(new Date(jar.lastFedTime));if(jar.lastFedAge)setLastFedAge(jar.lastFedAge as typeof lastFedAge);}
     if(jar.lastFeedRatio)setLastFeedRatio(jar.lastFeedRatio as typeof lastFeedRatio);
   }
+  // Round 34: last time's Custom oven, mixer and flour, preselected (confirmed so the pickers show them) and marked to
+  // check: the Equipment and Flour steps are shown and passed, never skipped. Once per bake (the ref is consumed); the
+  // profile's own equipment keeps priority; a style's own blend (campagne, rye, batbout) keeps its flours.
+  function applyLastCustomCarry(): boolean {
+    const carry = lastCustomCarryRef.current;
+    lastCustomCarryRef.current = null;
+    if (!carry) return false;
+    const steps: number[] = [];
+    const protocol = styleKey ? getBreadProtocol(styleKey) : undefined;
+    const ovenPool = bakeType === 'bread' ? BREAD_OVEN_TYPES : OVEN_TYPES;
+    if (carry.oven && carry.oven in ovenPool && !profileFields.has('oven') && (!protocol || protocol.equipment.includes(carry.oven))) {
+      setOvenType(carry.oven); confirmSetting('oven', carry.oven); markProfile('last'); steps.push(3);
+    }
+    if (carry.mixer && !profileFields.has('equip') && (!protocol || protocol.supportedMixers.includes(carry.mixer))) {
+      setMixerType(carry.mixer); setWaterMethod(carry.mixer === 'spiral' ? 'direct' : 'premelt'); confirmSetting('mixer', carry.mixer); markProfile('last'); steps.push(3);
+    }
+    if (carry.flour && !(styleKey && STYLE_DEFAULT_BLENDS[styleKey])) { setFlourBlend({ ...carry.flour }); setFlourChosen(true); steps.push(6); }
+    if (steps.length) setPresetSteps(previous => [...new Set([...previous, ...steps])]);
+    return steps.length > 0;
+  }
   function chooseMode(key: 'simple' | 'custom') {
     const profile = styleKey ? getBreadProtocol(styleKey) : undefined;
     const ordinaryOven = bakeType === 'bread' ? 'standard_bread' : 'home_oven_standard';
@@ -3653,6 +3687,7 @@ export default function Home() {
       const preferredMixer: MixerType = savedMixer && savedMixer in MIXER_TYPES ? savedMixer as MixerType : 'hand';
       setMixerType(profile && !profile.supportedMixers.includes(preferredMixer) ? profile.supportedMixers[0] : preferredMixer);
     }
+    const carried = key === 'custom' && applyLastCustomCarry();
     if (key === 'custom' && simpleStarterAnswer) {
       // The Simple answer only implied a last feed; Custom's Starter step asks for the real one.
       // Where it is was a real answer, so Customize keeps it (16 Nov 2026 review: asked twice).
@@ -3666,7 +3701,7 @@ export default function Home() {
     setTab(key); setModeChosen(true); setActiveTab('setup');
     // Land on the first step that actually needs input — completed
     // choices carry over, no re-clicking required.
-    const target = !styleKey ? 1 : key === 'simple' ? 7 : !customKitchenConfirmed ? 3 : firstIncompleteStep(true);
+    const target = !styleKey ? 1 : key === 'simple' ? 7 : !customKitchenConfirmed || carried ? 3 : firstIncompleteStep(true);
     if(target<=2){setBatchView(target===1?'style':'quantity');setActiveTab('batch');}
     if (key === 'custom') {
       setAdvancedStep(target);
@@ -4027,10 +4062,16 @@ export default function Home() {
     if(from>=6){const index=CUSTOM_STEPS.findIndex(step=>step.id===from);return CUSTOM_STEPS[index+1]?.id ?? 9;}
     return nextUnanswered(CUSTOM_STEPS.filter(step=>step.id>=3),from,advancedHighestStep);
   }
+  // Round 34: a preselected step counts as checked once its page has been on screen (walking, or an Edit from My choices).
+  useEffect(() => {
+    if (tab !== 'custom' || activeTab !== 'setup' || setupOverview || !presetSteps.includes(advancedStep)) return;
+    setPresetSteps(previous => previous.filter(step => step !== advancedStep));
+  }, [tab, activeTab, setupOverview, advancedStep, presetSteps]);
   function advanceAdv(from: number) {
     if (from === 1 && !styleKey) return;
     if (from === 8 && !prefermentChosen) return;
     if (from === 3) setCustomKitchenConfirmed(true);
+    if (from === 3 || from === 6) setPresetSteps(previous => previous.filter(step => step !== from));
     // Flour is settled only by choosing a product or entering a flour type.
     if (from === 6 && (!flourAnswered || archivedFlourNames.length)) return;
     markStepSettled(from);
@@ -4439,6 +4480,7 @@ export default function Home() {
     if (!event.dough_snapshot) return false;
     if (!await confirmLocalReplacement(!!opts?.rebake)) return false;
     isRestoringRef.current = true;
+    lastCustomCarryRef.current = null; setPresetSteps([]); setLastKitchenTemp(null);
     setPlanMoved(null); acceptedAmountsRef.current = null; switchFromRef.current = null;
     // The bake being opened owns the journal entry from this very update (see journalId).
     { const id = opts?.rebake ? null : opts?.journalId ?? null; try { setCurrentJournalId(id); } catch {} setJournalId(id); }
@@ -4657,7 +4699,13 @@ export default function Home() {
       setActiveStep(snap.tab==='simple'?7:1);setAdvancedStep(snap.tab==='custom'?9:1);
       // A Customized bake opens on its bake time, then the recipe: its choices stand, and Quantity → Bake time
       // switched it to Simple (20 Nov 2026 round 6, Priya). A Simple bake opens on how much, as before.
-      if (snap.styleKey && snap.tab==='custom') { setCustomBakeQuestion(true); setQuickRebake(true); setAdvancedHighestStep(value=>Math.max(value,snap.advancedHighestStep??10,10)); setSetupOverview(false); setActiveTab('setup'); scrollToStepTop(); }
+      // Round 34 (owner): the kitchen temperature is asked again (last week's presets it, "Last time: 24 °C"); the
+      // equipment and flour stay answered, it is the same bake again. A Customized bake opens on the temperature, then
+      // its bake time.
+      setConfirmedSettings(previous=>previous.filter(item=>!item.startsWith('climate=')));
+      setLastKitchenTemp(typeof snap.kitchenTemp==='number'?snap.kitchenTemp:null);
+      lastCustomCarryRef.current=null;setPresetSteps([]);
+      if (snap.styleKey && snap.tab==='custom') { setCustomBakeQuestion(true); setQuickRebake(true); setAdvancedHighestStep(value=>Math.max(value,snap.advancedHighestStep??10,10)); setSetupOverview(false); openDestination('batch'); setBatchView('kitchen'); scrollToStepTop(); }
       else if (snap.styleKey) { openDestination('batch'); setBatchView('quantity'); }
     }
     return true;
@@ -4876,12 +4924,14 @@ export default function Home() {
       // The oven alone identifies the step; the mixer rarely changes the read.
       short: (ovenType && mixerType) ? ovenDisplayName : null,
       prefilled: profileFields.has('equip'),
-      gap: fr ? 'L\u2019équipement n\u2019est pas renseigné' : 'Equipment not set' },
+      check: presetSteps.includes(3),
+      gap: presetSteps.includes(3) ? (fr ? 'Vérifiez votre équipement pour cette fournée.' : 'Check your equipment for this bake.') : fr ? 'L\u2019équipement n\u2019est pas renseigné' : 'Equipment not set' },
     // Fridge & water moved into Fine-tune (14 Nov 2026): one number with a good default and the water source.
     { id: 6, group: 'dough', chip: fr ? 'Farine' : 'Flour', title: t('steps.flour.title'),
       // Once a recipe exists, the flour it was made with is shown (switching to Custom after the recipe).
       value: (flourChosen || recipeGenerated) && !archivedFlourNames.length ? flourSummary() : null, prefilled: false,
-      gap: fr ? 'La farine n\u2019est pas confirmée' : 'Flour not confirmed' },
+      check: presetSteps.includes(6),
+      gap: presetSteps.includes(6) ? (fr ? 'Vérifiez votre farine pour cette fournée.' : 'Check your flour for this bake.') : fr ? 'La farine n\u2019est pas confirmée' : 'Flour not confirmed' },
     ...(levainCustom ? [{
       // Levain breads: the starter's own questions, answered before the bake time.
       id: 8, group: 'dough', chip: fr ? 'Levain' : 'Starter', title: fr ? 'Votre levain' : 'Your starter',
@@ -6126,9 +6176,14 @@ export default function Home() {
             </> : batchView==='kitchen' ? <>
               <h1 className="bh-page-title">{fr?'Quelle température là où la pâte repose ?':'How warm is it where the dough rests?'}</h1>
               <KitchenSlider value={kitchenTemp} units={units} fr={fr} onChange={c=>{setKitchenTemp(c);if(kitchenAnswered||recipeGenerated)confirmSetting('climate',c);}}/>
+              {/* Round 34: asked on every bake; last time's value presets the slider and is named. */}
+              {lastKitchenTemp!=null&&!recipeGenerated&&<p data-last-kitchen style={{margin:'8px 0 0',fontSize:14,color:'var(--smoke)'}}>{fr?`La dernière fois : ${displayTemp(lastKitchenTemp,units,'fr')}`:`Last time: ${displayTemp(lastKitchenTemp,units,'en')}`}</p>}
               <BottomActions className="bh-batch-actions bh-batch-actions-navigation">
                 <button type="button" className="bh-back-action" onClick={()=>{setBatchView('quantity');scrollToStepTop();}}><BackLabel text={fr?'Étape précédente':'Previous step'}/></button>
-                <button data-bh-forward type="button" style={NEXT_CTA} onClick={()=>{const changed=!kitchenAnswered||recipeGenerated;confirmSetting('climate',kitchenTemp);if(recipeGenerated){setPlanReplanPending(true);finishSetupEdit();}else{if(changed)setPlanReplanPending(true);if(simpleStarterScreen&&!jarStarter){setBatchView('starter');scrollToStepTop();}else{if(jarStarter)adoptJarStarter(jarStarter);openBakeTimeInputs();}}}}>{recipeGenerated?setupReturnLabel:simpleStarterScreen&&!jarStarter?(fr?'Votre levain →':'Your starter →'):(fr?'Heure de cuisson →':'Bake time →')}</button></BottomActions>
+                <button data-bh-forward type="button" style={NEXT_CTA} onClick={()=>{const changed=!kitchenAnswered||recipeGenerated;confirmSetting('climate',kitchenTemp);if(recipeGenerated){setPlanReplanPending(true);finishSetupEdit();}else{if(changed)setPlanReplanPending(true);
+                  // Bake again of a Customized bake (round 34): the temperature, then its bake time, still in Custom.
+                  if(quickRebake&&tab==='custom'){setAdvancedStep(9);setSetupOverview(false);setActiveTab('setup');scrollToStepTop();return;}
+                  if(simpleStarterScreen&&!jarStarter){setBatchView('starter');scrollToStepTop();}else{if(jarStarter)adoptJarStarter(jarStarter);openBakeTimeInputs();}}}}>{recipeGenerated?setupReturnLabel:simpleStarterScreen&&!jarStarter?(fr?'Votre levain →':'Your starter →'):(fr?'Heure de cuisson →':'Bake time →')}</button></BottomActions>
             </> : batchView==='starter' ? <>
               <h1 className="bh-page-title">{fr?'Où est votre levain en ce moment ?':'Where is your starter now?'}</h1>
               <div role="group" aria-label={fr?'Où est votre levain en ce moment ?':'Where is your starter now?'} data-simple-starter style={{display:'grid',gap:12,marginTop:8}}>
@@ -6214,10 +6269,13 @@ export default function Home() {
                 reviewValues={{ 3: simpleKitchenSummary, 7: reviewTiming }}
                 busyRow={reviewBusy?{value:reviewBusy,onClick:()=>{setSetupOverview(false);setBakeTimeQuestion(true);simpleFlow.onJump(7);}}:undefined}
                 suggestedRows={simpleSuggestedRows}
-                modeChip={{ value: 'simple', onClick: () => { chooseMode('custom'); if(recipeGenerated){
+                modeChip={{ value: 'simple', onClick: () => { const carried=!!lastCustomCarryRef.current; chooseMode('custom'); if(recipeGenerated){
                   // The recipe was made with this oven and kneading: the Equipment step shows them chosen,
                   // as its row does (18 Nov 2026 retention: "Standard home oven" in the row, nothing selected on the step).
-                  if(ovenType)confirmSetting('oven',ovenType);if(mixerType)confirmSetting('mixer',mixerType);if(!flourChosen)confirmSetting('flour','recipe');adoptRecipeMethod();setAdvancedHighestStep(h=>Math.max(h,CUSTOM_LAST)); setSetupOverview(true);} else {setCustomBakeQuestion(true); setSetupOverview(false);} scrollToStepTop(); } }}
+                  // Round 34 (owner): last time's Custom oven, mixer and flour when there are some (applyLastCustomCarry),
+                  // else the recipe's; preselected, not answered: Equipment and Flour are to pass before the recipe updates.
+                  if(!carried){if(ovenType)confirmSetting('oven',ovenType);if(mixerType)confirmSetting('mixer',mixerType);}if(!flourChosen)confirmSetting('flour','recipe');adoptRecipeMethod();
+                  setPresetSteps(previous=>[...new Set([...previous,3,6])]);setAdvancedHighestStep(h=>Math.max(h,CUSTOM_LAST)); setSetupOverview(true);} else {setCustomBakeQuestion(true); setSetupOverview(false);} scrollToStepTop(); } }}
                 hideSuggested
                 onJump={id => { setSetupOverview(false); if(id===7)setBakeTimeQuestion(true); simpleFlow.onJump(id); }}
                 returnLabel={recipeGenerated?setupReturnLabel:undefined}
