@@ -5796,9 +5796,9 @@ export default function Home() {
       : (fr?'à température ambiante jusqu’au pétrissage':'at room temperature until Start Dough');
     return {preferment:note};
   })();
-  // Key stages (round 7): the first action is one unless it is a starter feed before the levain build
-  // (a revival or refresh days ahead), which the full list keeps.
-  const planStartIsKey = !firstStarterAction || firstStarterAction.kind==='pre_mix';
+  // Key stages (round 7): the plan's first action is one. Round 37 (6): a starter's first action (its take-out or
+  // first feed) too, even days ahead: a beginner reading the key steps missed Thursday night's take-out and feed.
+  const planStartIsKey = true;
   // Custom sourdough: the starter readiness strip sits before Start Dough (it replaces the multi-day chart).
   // The feeds the bake shows: with one jar for two bakes, the jar's and the shared feed (round 8, S6); else its own.
   const planStrip = tab==='custom' && yeastType==='sourdough' && recipeGenerated && +startTime>Date.now() && starterStripModel(guideStarterEvents,startTime)

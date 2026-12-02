@@ -88,3 +88,12 @@ test('5: without a scale the shopping list gives spoons and cups beside the gram
   const out = fs.readFileSync(path.join(__dirname, '../app/components/RecipeOutput.tsx'), 'utf8');
   assert.match(out, /const smallDoseShown = measure !== 'noScale' &&/);
 });
+
+// ── 6. The plan's first starter action is a key row ─────────────────────────────────────────────────────────────
+test('6: the first action of the plan (a starter take-out or first feed included) stays in the key steps', () => {
+  const page = fs.readFileSync(path.join(__dirname, '../app/[locale]/page.tsx'), 'utf8');
+  assert.match(page, /const planStartIsKey = true;/);
+  const { isKeyPlanRow } = require('../app/utils/planKeySteps.ts');
+  assert.equal(isKeyPlanRow({ keys: ['start'], own: true }, { startIsKey: true }), true, 'Thu 9:15pm take-out stays');
+  assert.equal(isKeyPlanRow({ keys: ['starter-refresh-0'], own: false }, { startIsKey: true }), false, 'a later feed stays under All steps');
+});
