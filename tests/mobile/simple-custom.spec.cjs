@@ -50,6 +50,8 @@ for(const locale of ['fr','en']){
   await expect(page.locator('#step-3 [data-equipment-profile]')).toBeVisible();
   await expect.poll(async()=>(await stored(page))?.customKitchenConfirmed).toBe(false);
   await actions(page).locator('[data-bh-forward]:visible').tap();
+  // Round 35 (owner): kneading left the profile; Custom asks it (nothing from last time here).
+  await page.locator('#step-3').getByRole('button',{name:fr?/^Pétrissage à la main/:/^Hand knead/}).tap();
   await actions(page).locator('[data-bh-forward]:visible').tap();
   await expect.poll(async()=>(await stored(page))?.customKitchenConfirmed).toBe(true);
   const flour=page.locator('#step-6');
@@ -90,6 +92,8 @@ for(const locale of ['fr','en']){
   await page.locator('#step-8').getByRole('button',{name:/poolish/i}).first().tap();
   await next();
   await expect(page.locator('#step-7:visible')).toBeVisible();
+  // Round 35 (owner): the yeast type left the profile; Custom asks it (nothing from last time here).
+  await page.locator('#step-7').getByRole('button',{name:/^(Instant dry|Levure sèche instantanée)/i}).first().tap();
   await next();
   await expect(page.locator('#step-10:visible')).toBeVisible();
   await geometry(page);
@@ -196,6 +200,8 @@ for(const locale of ['fr','en'])test(`${locale}: mixer batches open without chan
   await page.evaluate(()=>{const el=document.querySelector('[data-customize-link]');if(el){document.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true}));el.scrollIntoView({block:'center'});}});
   await page.getByRole('button',{name:fr?/^Personnaliser ma fournée/:/^Customize my bake/}).tap();
  await actions(page).locator('[data-bh-forward]:visible').tap();
+ // Round 35 (owner): kneading left the profile (its stored spiral is not read); the baker picks the spiral here.
+ await page.locator('#step-3').getByRole('button',{name:fr?/^Pétrin spiral/:/^Spiral mixer/}).tap();
  const section=page.getByRole('region',{name:fr?'Nombre de pétrissées':'Mixing batches',exact:true});
  // The card shows only when the dough needs splitting, already open on the recommended count.
  const input=section.getByRole('textbox');await expect(input).toHaveValue('2');

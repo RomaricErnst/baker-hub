@@ -101,7 +101,8 @@ for(const lang of ['en','fr']){
    await page.getByRole('button',{name:fr?/^Personnaliser ma fournée/:/^Customize my bake/}).first().tap();
    await expect.poll(async()=>(await stored(page))?.ovenType,{timeout:20000}).toBe('pizza_oven');
    await expect.poll(async()=>(await stored(page))?.flourBlend?.flour1,{timeout:10000}).toBe('manitoba');
-   await expect(page.locator('[data-review-check]')).toHaveCount(2);
+   // Round 35: the recipe's yeast is to check too (Equipment, Flour, Yeast).
+   await expect(page.locator('[data-review-check]')).toHaveCount(3);
    await expect(page.locator('[data-review-check]').first()).toHaveText(L('As last time — to check','Comme la dernière fois — à vérifier'));
    await expect(page.getByText(L('Check your equipment for this bake.','Vérifiez votre équipement pour cette fournée.'))).toBeVisible();
    // Its one way on opens the Equipment step, last time's oven chosen and named.

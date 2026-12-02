@@ -2,7 +2,7 @@
 // Mon profil — baker preferences persisted locally (bh_profile_v1).
 // Every change saves instantly; new sessions prefill from here.
 import { useState, useRef } from 'react';
-import { OVEN_TYPES, BREAD_OVEN_TYPES, MIXER_TYPES, YEAST_TYPES, PIZZA_STYLES, BREAD_STYLES } from '../data';
+import { OVEN_TYPES, BREAD_OVEN_TYPES, PIZZA_STYLES, BREAD_STYLES } from '../data';
 import { loadProfile, updateProfile, deleteCustomPizza, DEFAULT_BLOCKERS, type BakerProfile } from '../lib/profile';
 import { createClient } from '../lib/supabase/client';
 import { useEffect } from 'react';
@@ -190,28 +190,19 @@ export default function ProfileSheet({ locale, onClose }: { locale: string; onCl
             </button>
           </div>
         ))}
-        <span style={S.label}>{fr ? 'Four — pizza' : 'Oven — pizza'}</span>
+        <span style={S.label}>{fr ? 'Four habituel — pizza' : 'Usual oven — pizza'}</span>
         {pillRow(
           Object.entries(OVEN_TYPES).map(([key, v]) => ({ key, label: fr ? v.nameFr : v.name })),
           profile.ovenTypePizza ?? profile.ovenType, key => patch({ ovenTypePizza: key }),
         )}
-        <span style={S.label}>{fr ? 'Four — pain' : 'Oven — bread'}</span>
+        <span style={S.label}>{fr ? 'Four habituel — pain' : 'Usual oven — bread'}</span>
         {pillRow(
           Object.entries(BREAD_OVEN_TYPES).map(([key, v]) => ({ key, label: fr ? v.nameFr : v.name })),
           profile.ovenTypeBread ?? profile.ovenType, key => patch({ ovenTypeBread: key }),
         )}
 
-        <span style={S.label}>{fr ? 'Pétrissage' : 'Kneading'}</span>
-        {pillRow(
-          Object.entries(MIXER_TYPES).map(([key, v]) => ({ key, label: fr ? v.nameFr : v.name })),
-          profile.mixerType, key => patch({ mixerType: key }),
-        )}
-
-        <span style={S.label}>{fr ? 'Levure' : 'Yeast'}</span>
-        {pillRow(
-          Object.entries(YEAST_TYPES).map(([key, v]) => ({ key, label: fr ? v.nameFr : v.name })),
-          profile.yeastType, key => patch({ yeastType: key }),
-        )}
+        {/* Round 35 (owner): kneading and the yeast type are not profile settings: Custom asks them each bake,
+            preselected from last time; Simple kneads by hand and plans in instant. */}
 
         <span style={S.label}>{fr ? 'Préferment quand je personnalise' : 'Preferment when I customize'}</span>
         {pillRow(

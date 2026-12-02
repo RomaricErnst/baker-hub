@@ -19,7 +19,7 @@ test('restored explicit unbranded flour survives bake-type initialization',()=>{
  }
 });
 function choose(overrides={},key='simple'){
- const writes={};const context={presetSteps:[],setPresetSteps:()=>{},lastCustomCarryRef:{current:null},setLastKitchenTemp:()=>{},applyLastCustomCarry:()=>false,loadProfile:()=>null,MIXER_TYPES:data.MIXER_TYPES,customKitchenConfirmed:false,tab:'custom',styleKey:'pain_levain',yeastType:'sourdough',bakeType:'bread',ovenType:null,mixerType:null,flourBlend:{flour1:'bread'},manualHydration:70,manualOil:0,manualSugar:0,prefermentType:'none',prefermentFlourPct:20,customOnlyStateRef:{current:null},suppressNextScrollRef:{current:false},ALL_STYLES:data.ALL_STYLES,getBreadProtocol:()=>undefined,firstIncompleteStep:()=>7,simpleStarterAnswer:null,...overrides};
+ const writes={};const context={presetSteps:[],setPresetSteps:()=>{},lastCustomCarryRef:{current:null},setLastKitchenTemp:()=>{},applyLastCustomCarry:()=>false,isLevainStyle:()=>false,isUnleavened:false,chooseYeast:v=>{writes.setYeastType=v;},loadProfile:()=>null,MIXER_TYPES:data.MIXER_TYPES,customKitchenConfirmed:false,tab:'custom',styleKey:'pain_levain',yeastType:'sourdough',bakeType:'bread',ovenType:null,mixerType:null,flourBlend:{flour1:'bread'},manualHydration:70,manualOil:0,manualSugar:0,prefermentType:'none',prefermentFlourPct:20,customOnlyStateRef:{current:null},suppressNextScrollRef:{current:false},ALL_STYLES:data.ALL_STYLES,getBreadProtocol:()=>undefined,firstIncompleteStep:()=>7,simpleStarterAnswer:null,...overrides};
  for(const name of [...modeFunction.matchAll(/\b(set\w+)\(/g)].map(m=>m[1]))context[name]=v=>{writes[name]=typeof v==='function'?v(3):v;};
  context.confirmSetting=(field,value)=>{writes['confirm:'+field]=value;};
  if(!('starterLocation' in context))context.starterLocation='fridge';
@@ -61,8 +61,9 @@ test('Simple climate keeps approximate temperature and contextual fridge without
  assert.match(simple,/where the dough rests/);assert.doesNotMatch(custom,/Advanced settings · fridge and flour|Why this temperature/);assert.match(custom,/Fridge temperature/);assert.match(custom,/Usual flour-storage humidity/);
 });
 
-test('Simple respects an explicit mixer profile and falls back safely for obsolete equipment',()=>{
- assert.equal(choose({loadProfile:()=>({mixerType:'stand'})}).writes.setMixerType,'stand');
+// Round 35 (owner): kneading is no longer a profile setting; a stored mixer is never read, Simple kneads by hand.
+test('Simple kneads by hand whatever an old profile stored',()=>{
+ assert.equal(choose({loadProfile:()=>({mixerType:'stand'})}).writes.setMixerType,'hand');
  assert.equal(choose({loadProfile:()=>({mixerType:'obsolete'})}).writes.setMixerType,'hand');
 });
 // 12 Nov 2026: Simple assumes hand kneading silently; the recipe no longer offers a mixer switch.

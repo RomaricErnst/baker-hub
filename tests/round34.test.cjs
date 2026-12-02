@@ -14,8 +14,9 @@ test('the carry-over presets the kitchen and never confirms it; oven, mixer and 
   assert.doesNotMatch(carry, /setCustomKitchenConfirmed\(true\)/);
   assert.doesNotMatch(carry, /setOvenType\(|setMixerType\(|setFlourChosen\(true\)/);
   assert.match(carry, /setKitchenTemp\(last\.kitchenTemp\); setLastKitchenTemp\(last\.kitchenTemp\);/);
-  assert.match(carry, /lastCustomCarryRef\.current = keptOven \|\| keptMixer \|\| keptFlour/);
-  assert.match(carry, /if \(keptYeast\) \{ setYeastType\(keptYeast\);/, 'the yeast type carries as before');
+  // Round 35: the yeast type waits for Custom too (Simple plans in instant), with last time's fridge.
+  assert.match(carry, /lastCustomCarryRef\.current = \{ oven: keptOven, mixer: keptMixer, flour: keptFlour, yeast: keptYeast, fridge: keptFridge/);
+  assert.doesNotMatch(carry, /setYeastType\(keptYeast\)/);
 });
 
 test('Custom: last time is preselected and marked to check; a checked step is never answered', () => {

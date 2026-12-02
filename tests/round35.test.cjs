@@ -1,0 +1,72 @@
+// Round 35 (2 Dec 2026, owner after a three-adviser review): yeast type, kneading and the usual oven (CLAUDE.md, round 35).
+// Phone side: tests/mobile/round35.spec.cjs. Sweep: tests/round35-carry-sweep.cjs.
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs'), path = require('node:path');
+require('./load-production.cjs');
+const page = fs.readFileSync(path.join(__dirname, '../app/[locale]/page.tsx'), 'utf8');
+const sheet = fs.readFileSync(path.join(__dirname, '../app/components/ProfileSheet.tsx'), 'utf8');
+const { usualOvenFor, simpleUsualOvenFor, usualOvenLine, isStandardOven } = require('../app/utils/usualOven.ts');
+const { doughShoppingItems } = require('../app/lib/doughShopping.ts');
+
+test('yeast: Simple never carries or asks it and plans in instant; Custom preselects last time’s, to check', () => {
+  const start = page.indexOf('const last = loadLastEquipment();');
+  const carry = page.slice(start, page.indexOf('// ── Baker profile prefill', start));
+  assert.doesNotMatch(carry, /setYeastType\(|confirmSetting\('yeast'/, 'nothing is set at the family tap');
+  assert.match(carry, /yeast: keptYeast/);
+  assert.match(page, /chooseYeast\(carry\.yeast\); confirmSetting\('yeast', carry\.yeast\); setLastYeastShown\(carry\.yeast\); steps\.push\(7\);/);
+  assert.match(page, /key === 'simple' && yeastType !== 'sourdough' && yeastType !== 'instant' && !isUnleavened\) \{\n[^\n]*\n      chooseYeast\('instant'\);/);
+  assert.match(page, /check: presetSteps\.includes\(7\),/);
+  assert.match(page, /if \(!isUnleavened && \(!yeastType \|\| presetSteps\.includes\(7\)\)\) return 7;/);
+  assert.match(page, /<p data-yeast-last>/);
+  // The profile's yeast is never read; a Simple bake again plans in instant.
+  assert.doesNotMatch(page, /prof\.yeastType/);
+  assert.match(page, /if \(snap\.tab==='simple' && snap\.yeastType && snap\.yeastType!=='instant' && snap\.yeastType!=='sourdough'/);
+});
+
+test('the shopping list names Simple’s instant yeast with the fresh alternative', () => {
+  const recipe = { flour: 600, salt: 17, yeast: { convertedGrams: 1.03, yeastType: 'instant' } };
+  const simpleEn = doughShoppingItems({ recipe, yeastType: 'instant', locale: 'en', flourName: 'Flour', simple: true }).find(i => i.tickKey === 'dough_2');
+  assert.equal(simpleEn.name, 'Instant dry yeast');
+  assert.match(simpleEn.hint, /or 3\.1 g fresh yeast$/);
+  const simpleFr = doughShoppingItems({ recipe, yeastType: 'instant', locale: 'fr', flourName: 'Farine', simple: true }).find(i => i.tickKey === 'dough_2');
+  assert.match(simpleFr.name, /sèche instantanée/);
+  assert.match(simpleFr.hint, /ou 3,1.g de levure fraîche$/);
+  const custom = doughShoppingItems({ recipe, yeastType: 'instant', locale: 'en', flourName: 'Flour' }).find(i => i.tickKey === 'dough_2');
+  assert.doesNotMatch(custom.hint ?? '', /fresh/);
+});
+
+test('kneading and yeast leave the profile; its oven is the Usual oven', () => {
+  assert.doesNotMatch(sheet, /patch\(\{ mixerType|patch\(\{ yeastType/);
+  assert.match(sheet, /\{fr \? 'Four habituel — pizza' : 'Usual oven — pizza'\}/);
+  assert.match(sheet, /\{fr \? 'Four habituel — pain' : 'Usual oven — bread'\}/);
+  assert.doesNotMatch(page, /prof\.mixerType|loadProfile\(\)\?\.mixerType/);
+  assert.match(page, /const preferredMixer: MixerType = 'hand';/);
+});
+
+test('usual oven: Custom preselects it, never answered; Simple only a non-standard one, with one line', () => {
+  assert.match(page, /if \(carry\.profileOven && ovenType && profileFields\.has\('oven'\)\) steps\.push\(3\);/);
+  assert.match(page, /'Your usual oven — check it for this bake\.'/);
+  assert.equal(usualOvenFor({ ovenTypePizza: 'pizza_oven' }, 'pizza'), 'pizza_oven');
+  assert.equal(usualOvenFor({ ovenType: 'dutch_oven' }, 'pizza'), null, 'another family’s oven is not this one');
+  assert.equal(simpleUsualOvenFor({ ovenTypePizza: 'home_oven_standard' }, 'pizza'), null);
+  assert.equal(simpleUsualOvenFor({ ovenTypeBread: 'standard_bread' }, 'bread'), null);
+  assert.equal(simpleUsualOvenFor({ ovenTypeBread: 'dutch_oven' }, 'bread'), 'dutch_oven');
+  assert.equal(simpleUsualOvenFor(null, 'pizza'), null, 'no profile, nothing (last time’s oven is not read)');
+  assert.ok(isStandardOven('home_oven_standard') && isStandardOven('standard_bread') && !isStandardOven('pizza_oven'));
+  assert.equal(usualOvenLine('pizza_oven', false), 'Baking in your pizza oven');
+  assert.equal(usualOvenLine('pizza_oven', true), 'Cuisson dans votre four à pizza');
+  assert.equal(usualOvenLine('dutch_oven', false), 'Baking in your Dutch oven');
+  assert.equal(usualOvenLine('griddle', true), 'Cuisson sur votre poêle');
+  assert.match(page, /\{simpleUsualOvenNode\}/);
+  assert.match(page, /data-usual-oven-change/);
+});
+
+test('fridge: Simple starts at 6 °C or the profile’s; last time’s is Custom’s only', () => {
+  const start = page.indexOf('const last = loadLastEquipment();');
+  const carry = page.slice(start, page.indexOf('// ── Baker profile prefill', start));
+  assert.doesNotMatch(carry, /setFridgeTemp\(last\.fridgeTemp\)/);
+  assert.match(carry, /setFridgeTemp\(6\);/);
+  assert.match(page, /if \(carry\.fridge != null && loadProfile\(\)\?\.fridgeTemp === undefined\) setFridgeTemp\(carry\.fridge\);/);
+  assert.match(page, /fridgeTemp:tab==='custom'\?fridgeTemp:null/);
+});
