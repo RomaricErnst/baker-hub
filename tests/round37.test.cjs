@@ -139,3 +139,16 @@ test('16: a gluten-free search gets one kind line and no high-gluten flours', ()
   assert.match(src, /'Baker Hub ne propose pas encore de pâtes sans gluten\.':'Baker Hub doesn’t make gluten-free doughs yet\.'/);
   assert.match(src, /const filtered=noGluten\?\[\]:/);
 });
+
+// ── 15. "I'm not sure (just received it)" ──────────────────────────────────────────────────────────────────────────
+test('15: the starter question has a "just received it" answer, planned as the fridge week', () => {
+  const page = fs.readFileSync(path.join(__dirname, '../app/[locale]/page.tsx'), 'utf8');
+  assert.match(page, /'Je ne sais pas \(je viens de le recevoir\)':'I’m not sure \(just received it\)'/);
+  // Same inputs as "In the fridge": a week (196 h), fridge, unfed; no new peak constant.
+  const fn = page.slice(page.indexOf('function applySimpleStarterAnswer('), page.indexOf('function jarStarterOfOtherBake('));
+  assert.match(fn, /answer==='counter'\?24:196/);
+  assert.match(fn, /setLastFedAge\(answer==='counter'\?'yesterday':'week'\);/);
+  assert.match(fn, /setStarterLocation\(answer==='counter'\?'rt':'fridge'\);setStarterState\(answer==='counter'\?'rt_fed':'fridge_unfed'\);/);
+  const picker = fs.readFileSync(path.join(__dirname, '../app/components/SchedulePicker.tsx'), 'utf8');
+  assert.match(picker, /simpleStarterAnswer === 'unknown'\) && <div>/, 'not asked again in the starter card');
+});

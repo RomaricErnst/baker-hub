@@ -1187,7 +1187,7 @@ export default function Home() {
   const [hasNotFedYet, setHasNotFedYet]     = useState<boolean | null>(null);
   const [lastFedAge, setLastFedAge]         = useState<'today'|'yesterday'|'days23'|'days45'|'week'|null>(null);
   // Simple sourdough asks one question on its own screen; the answer belongs to this bake.
-  const [simpleStarterAnswer, setSimpleStarterAnswer] = useState<'counter'|'fridge'|'ready'|null>(null);
+  const [simpleStarterAnswer, setSimpleStarterAnswer] = useState<'counter'|'fridge'|'ready'|'unknown'|null>(null);
   const [lastFeedRatio, setLastFeedRatio]   = useState<1 | 2 | 4 | 5 | 10>(1);
   const [nextFeedRatio, setNextFeedRatio]   = useState<1 | 2 | 4 | 5 | 10>(1);
   const [nextFeedRatioOverride, setNextFeedRatioOverride] = useState<1 | 2 | 4 | 5 | 10 | null>(null);
@@ -3640,7 +3640,7 @@ export default function Home() {
   //    (196 h), so the plan includes the revival refreshes the solver models.
   //  · bubbly now — an observed peak, exactly as Custom's "ready now" path; a far
   //    bake turns it into one more refresh inside the solver.
-  function applySimpleStarterAnswer(answer:'counter'|'fridge'|'ready'){
+  function applySimpleStarterAnswer(answer:'counter'|'fridge'|'ready'|'unknown'){
     const now=Date.now(), quarter=15*60000;
     setSimpleStarterAnswer(answer);
     setHasNotFedYet(false);setFridgeOutTime(null);setFeedTime(null);setFeed2Time(null);setUsingPeak2(false);
@@ -3649,6 +3649,8 @@ export default function Home() {
       setPlanningMode('know_peak');setKnownPeakTime(new Date(now));setStarterLocation('rt');
       setLastFedTime(null);setLastFedAge(null);setStarterState('rt_fed');
     }else{
+      // Round 37 (15): "I'm not sure (just received it)" is planned as the fridge week (no new peak constant): the
+      // revival's wake-up feeds are those a week-old fridge starter gets.
       const fedAt=new Date(Math.floor((now-(answer==='counter'?24:196)*3600000)/quarter)*quarter);
       setPlanningMode('last_fed');setKnownPeakTime(null);setLastFedTime(fedAt);
       setLastFedAge(answer==='counter'?'yesterday':'week');
@@ -4983,7 +4985,8 @@ export default function Home() {
         : lastFedAge ? `${starterLocation === 'fridge' ? (fr?'Frigo':'Fridge') : (fr?'Ambiante':'Room temperature')} · ${({today:['rafraîchi aujourd’hui','fed today'],yesterday:['rafraîchi hier','fed yesterday'],days23:['il y a 2–3 jours','fed 2–3 days ago'],days45:['il y a 4–5 jours','fed 4–5 days ago'],week:['une semaine+','fed a week+ ago']} as Record<string,[string,string]>)[lastFedAge][fr?0:1]}` : null;
   const simpleStarterLabel = simpleStarterAnswer === 'counter' ? (fr ? 'Sur le plan de travail' : 'On the counter')
     : simpleStarterAnswer === 'fridge' ? (fr ? 'Au réfrigérateur' : 'In the fridge')
-    : simpleStarterAnswer === 'ready' ? (fr ? 'Bien monté et bullé' : 'Bubbly and risen') : null;
+    : simpleStarterAnswer === 'ready' ? (fr ? 'Bien monté et bullé' : 'Bubbly and risen')
+    : simpleStarterAnswer === 'unknown' ? (fr ? 'Je ne sais pas (je viens de le recevoir)' : 'I’m not sure (just received it)') : null;
   const openSimpleStarter = () => { openDestination('batch'); setBatchView('starter'); scrollToStepTop(); };
   const CUSTOM_STEPS: StepDef[] = ([
     { id: 1, group: 'making', chip: fr ? 'Style' : 'Style', title: bakeType==='bread'?(fr?'Choisissez votre pain':'Choose your bread'):(fr?'Quel style de pizza ?':'Which pizza style?'),
@@ -6274,6 +6277,8 @@ export default function Home() {
                 ))}
                 <button type="button" className="bh-back-action" aria-pressed={simpleStarterAnswer==='ready'} onClick={()=>applySimpleStarterAnswer('ready')}
                   style={{justifySelf:'start',minHeight:44,fontWeight:simpleStarterAnswer==='ready'?700:undefined,textAlign:'left'}}>{fr?'Il est bien monté et bullé en ce moment':'It’s bubbly and risen right now'}</button>
+                <button type="button" data-starter-unknown className="bh-back-action" aria-pressed={simpleStarterAnswer==='unknown'} onClick={()=>applySimpleStarterAnswer('unknown')}
+                  style={{justifySelf:'start',minHeight:44,fontWeight:simpleStarterAnswer==='unknown'?700:undefined,textAlign:'left'}}>{fr?'Je ne sais pas (je viens de le recevoir)':'I’m not sure (just received it)'}</button>
               </div>
               {!simpleStarterAnswer&&<p id="bh-starter-choice-hint" className="bh-visually-hidden">{fr?'Choisissez une réponse pour continuer.':'Choose an answer to continue.'}</p>}
               <BottomActions className="bh-batch-actions bh-batch-actions-navigation">

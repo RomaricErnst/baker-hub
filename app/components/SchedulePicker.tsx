@@ -342,7 +342,7 @@ interface SchedulePickerProps extends WarmupInputs {
   /** Simple sourdough: the answer from the "Your starter" screen. The page turns it
    *  into starter state (location, last feed, ready now); the picker only hides the
    *  inferred last feed, which the baker never told us. */
-  simpleStarterAnswer?: 'counter' | 'fridge' | 'ready' | null;
+  simpleStarterAnswer?: 'counter' | 'fridge' | 'ready' | 'unknown' | null;
   onReplanHandled?: () => void;
   onFridgeOutTimeChange?: (t: Date | null) => void;
   onUsingPeak2Change?: (v: boolean) => void;
@@ -8823,7 +8823,7 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
           {<div style={{ display: 'grid', gap: '16px' }}>
           {/* ── Q1: Where has it been since last fed? ── Asked once (round 28): not again when the starter screen
               ("Where is your starter now?") already answered it. */}
-          {!(simpleStarterAnswer === 'counter' || simpleStarterAnswer === 'fridge') && <div>
+          {!(simpleStarterAnswer === 'counter' || simpleStarterAnswer === 'fridge' || simpleStarterAnswer === 'unknown') && <div>
             <div style={STARTER_LABEL_STYLE}>
               {isFr ? 'Où était-il depuis son dernier rafraîchi ?' : 'Where has it been since last fed?'}
             </div>
