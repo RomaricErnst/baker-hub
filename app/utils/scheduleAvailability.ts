@@ -132,6 +132,15 @@ export function suggestedBakeInNight(bake:Date|number,preheatMin:number,nights:A
   const h=at.getHours(),hh=heat.getHours();
   return h>=22||h<7||hh>=22||hh<7;
 }
+/** Round 33 (owner, 2 Dec 2026): which later bakes a suggestion may be, for a requested bake that cannot be met. A
+ * later bake on the requested day stays (9:00pm → 10:30pm); on a later day only the requested clock time or after
+ * (Thu 9:00pm → Fri 9:00pm, not Fri 7:45am; a lunch bake → the next lunch). The searches take these first and fall back
+ * to any bake only when none fits. */
+export function laterBakePreferred(bake:Date|number,requested:Date|number):boolean {
+  const b=new Date(+bake),r=new Date(+requested);
+  if(b.toDateString()===r.toDateString())return true;
+  return b.getHours()*60+b.getMinutes()>=r.getHours()*60+r.getMinutes();
+}
 /** How heavy a plan's night steps are for an entered amount's ranking (round 13): each step between 23:00 and 06:00
  * (a wake-up) outweighs any number of steps in the 22:00–23:00 and 06:00–07:00 shoulders; `newNightHandsOn` decides
  * which steps count (the preferment's start included when the caller passes it). */

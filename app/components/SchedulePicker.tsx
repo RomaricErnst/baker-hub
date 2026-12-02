@@ -26,7 +26,7 @@ import {assessScheduleDraft} from '../utils/scheduleDraft';
 import {recommendRipePoolish, ripenFixedPoolish, ripenPoolish, type PoolishPeakCheck} from '../utils/poolishRipeness';
 import { uncovered, type EntryPlan } from '../utils/yeastEntry';
 import {prefermentConditioningAction,withNightRule,proposeScheduleEdit, validateScheduleCandidate, findFixedBakeSchedule, recommendPreferment, laterBakeAlternative, scheduleEditSlots, type EditInput, type EditTimes} from '../utils/scheduleEdit';
-import { busyHit, suggestedBakeInNight, isDeepNight, isQuickAction, withMainEdges, isOvernightPreparation, newNightHandsOn, planActions, blockClock, chronologicalBlocks, personBlocksForBake, customBlocksForBake, repeatingBusyLabels, recurringBlockEntries, selectedAvailabilityCount, foldActionLabel, isTimeBlocked, starterBusyBlocks, isOtherBakeBlock, findAvailabilityConflicts, getFinalFridgeRemoval, isFridgeRemovalCovered, type AvailabilityAction } from '../utils/scheduleAvailability';
+import { busyHit, suggestedBakeInNight, laterBakePreferred, isDeepNight, isQuickAction, withMainEdges, isOvernightPreparation, newNightHandsOn, planActions, blockClock, chronologicalBlocks, personBlocksForBake, customBlocksForBake, repeatingBusyLabels, recurringBlockEntries, selectedAvailabilityCount, foldActionLabel, isTimeBlocked, starterBusyBlocks, isOtherBakeBlock, findAvailabilityConflicts, getFinalFridgeRemoval, isFridgeRemovalCovered, type AvailabilityAction } from '../utils/scheduleAvailability';
 import { kneadMinFor, bigaWindow, bigaCoolOffered, type BigaStorage, type MixerType } from '../data';
 import { prefermentYeastTiming, prefermentYeastStorages, prefermentMassG, type FlourPreferment } from '../utils/prefermentYeast';
 import type {BakeExecution} from '../utils/bakeExecution';
@@ -874,7 +874,9 @@ export function withoutNightSteps(input:EditInput):EditInput{
  * window from now, the storage's preferment window, its warm-up, busy times, the method check), storages in
  * order. 15-minute steps for 12 h, then hourly, up to `maxDays`, never 11pm–7am; null when none (or the time budget runs
  * out) — then no later bake is offered. A promise like "Keep the biga and bake Fri 10:30pm" must lead to a plan. */
-export function earliestPrefermentBake({type,storages,from,now=Date.now(),blocks:currentBlocks,blocksFor,allowNight=false,kitchenTemp,fridgeTemp,styleKey,flourStrength,preheatMin,exitLeadMin,mixerType,numItems,mixingBatches,maxDays=4,budgetMs=1500,...thermalInputs}:WarmupInputs & {
+export function earliestPrefermentBake({type,storages,from,now=Date.now(),blocks:currentBlocks,blocksFor,allowNight=false,kitchenTemp,fridgeTemp,styleKey,flourStrength,preheatMin,exitLeadMin,mixerType,numItems,mixingBatches,maxDays=4,budgetMs=1500,prefer,...thermalInputs}:WarmupInputs & {
+  /** Round 33: the requested bake; later days are searched from its clock time on (laterBakePreferred). */
+  prefer?:Date;
   type:'poolish'|'biga'; storages:boolean[]; from:Date; now?:number; blocks:AvailabilityBlock[]; kitchenTemp:number; fridgeTemp:number; styleKey:string; flourStrength:number;
   /** The baker's busy times for a later bake (their recurring nights and work carried to it); `blocks` without. */
   blocksFor?:(bake:Date)=>AvailabilityBlock[];
@@ -886,7 +888,8 @@ export function earliestPrefermentBake({type,storages,from,now=Date.now(),blocks
   const protocol=getBreadProtocol(styleKey);
   if(!defaults||(protocol&&!protocol.supportedPreferments.includes(type)))return null;
   const startedAt=Date.now(),step=900000,first=Math.ceil(+from/step)*step,last=+from+maxDays*24*3600000;
-  for(let bake=first;bake<=last;bake+=bake-first<12*3600000?step:4*step){
+  for(let bake=first;bake<=last;bake+=bake-first<12*3600000||prefer?step:4*step){
+    if(prefer&&!laterBakePreferred(bake,prefer))continue;
     if(Date.now()-startedAt>budgetMs)return null;
     // Never offer a bake in the night (the Nights preset's 11pm–7am).
     const hour=new Date(bake).getHours();if(hour>=23||hour<7)continue;
@@ -8289,6 +8292,15 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
         const bake=new Date(now);bake.setDate(bake.getDate()+day);bake.setHours(hour,30,0,0);bakeChoices.push(bake);
       }
     }
+    // Round 33 (owner): a later bake on the requested day, else the requested clock time on a later day (Thu 9pm → Fri
+    // 9pm, never Fri 7:45am first). Those come first, in time order, near and far alike; any other bake only when none
+    // of them fits, and never after one that does.
+    const preferredBake=(bake:Date)=>!eatTimeSet||laterBakePreferred(bake,pendingEatTime);
+    if(eatTimeSet){
+      const near=bakeChoices.slice(0,nearChoices),far=bakeChoices.slice(nearChoices);
+      const order=(list:Date[])=>[...list.filter(preferredBake),...list.filter(b=>!preferredBake(b))];
+      bakeChoices.splice(0,bakeChoices.length,...order(near),...order(far));
+    }
     // The first 4 days (3 days and the next weekend once a bake time is set) come first; later days only when they found nothing.
     if(!eatTimeSet){const limit=new Date(now);limit.setDate(limit.getDate()+4);limit.setHours(0,0,0,0);nearChoices=bakeChoices.filter(bake=>+bake<+limit).length;}
     // The busy times a bake at this time is planned with, or null when the bake itself cannot be offered.
@@ -8310,6 +8322,7 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
     for(const [index,bake] of bakeChoices.entries()) {
       yield;
       if(index>=nearChoices&&(found.length||assisted))break;
+      if(found.length&&!preferredBake(bake))break;
       if(+bake<=now||(eatTimeSet&&+bake===+pendingEatTime))continue;
       const candidateBlocks=blocksFor(bake);
       if(!candidateBlocks)continue;
@@ -8381,7 +8394,7 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
         const bakes=bakeChoices.slice(0,nearChoices).filter(bake=>{
           const day=dayOf(bake);
           return day>=requestedDay+offset*86400000-3*3600000&&day<=requestedDay+offset*86400000+3*3600000 // that calendar day (DST-safe)
-            &&+bake>now&&+bake>+pendingEatTime&&(!first||+bake<+first.bake);
+            &&+bake>now&&+bake>+pendingEatTime&&(!first||+bake<+first.bake)&&preferredBake(bake); // round 33: the next day from the requested time
         });
         // Every half hour, then the quarter before a half hour that plans (the nearest), to halve the searches.
         let lever:SuggestedTargets[number]|null=null;
@@ -8581,8 +8594,12 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
       : (()=>{
           // Say how long the dough needs and how far away the bake is, not just that it does not fit.
           const target=!searchingTargets?firstSuggestedTarget:undefined;
+          // Round 33: the dough's shortest plan (the cards' tag, styleSpeed), not the suggestion's own span: the next
+          // evening's plan takes the style's sweet spot ("needs about 26 h" for a dough that needs 8).
+          const shortest=!isSourdough&&styleKey?shortestHours(styleKey,kitchenTemp):null;
           const neededH=target?Math.round((+target.bake-+target.start)/900000)/4:0;
           const awayH=Math.round((+pendingEatTime-Date.now())/900000)/4;
+          const shownNeedH=shortest!==null&&shortest<neededH&&awayH<shortest?shortest:neededH;
           if(!target||neededH<=0||awayH<=0||awayH>=neededH){
             // Round 21 (P): name the step and its time, never a bare "doesn't leave the dough the time it needs": the
             // plan's first step (the preferment's start, else Start Dough) and why it does not work.
@@ -8597,8 +8614,8 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
           }
           const lang=isFr?'fr':'en';
           return isFr
-            ?`Cette pâte demande environ ${formatDuration(neededH,lang)} entre le pétrissage et la cuisson. ${fmtCardHM(pendingEatTime,true)}, c’est dans ${formatDuration(awayH,lang)}.`
-            :`This dough needs about ${formatDuration(neededH,lang)} from mixing to baking. ${fmtCardHM(pendingEatTime,false)} is ${formatDuration(awayH,lang)} away.`;
+            ?`Cette pâte demande environ ${formatDuration(shownNeedH,lang)} entre le pétrissage et la cuisson. ${fmtCardHM(pendingEatTime,true)}, c’est dans ${formatDuration(awayH,lang)}.`
+            :`This dough needs about ${formatDuration(shownNeedH,lang)} from mixing to baking. ${fmtCardHM(pendingEatTime,false)} is ${formatDuration(awayH,lang)} away.`;
         })())+(ovenClause&&!(simpleConflicts.length===1&&isFridgeExit(simpleConflicts[0].action.id))?` ${ovenClause}.`:'');
   // Every way out of a clash is an equal choice: same card, title and one line under it.
   const optionCard:React.CSSProperties={display:'block',width:'100%',minHeight:56,marginTop:8,padding:'12px 14px',border:'1.5px solid var(--border)',borderRadius:12,background:'var(--card, #fff)',color:'var(--char)',textAlign:'left',whiteSpace:'normal',fontSize:15,lineHeight:1.4,cursor:'pointer'};
@@ -8644,6 +8661,7 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
         isSourdough:false,before:simpleSuggestion?.bake})
     : null;
     // Round 32 (2): never a bake in the baker's sleep or the night.
+    if(option&&!laterBakePreferred(option.bake,pendingEatTime))return null; // round 33: not the next morning
     return option&&suggestedBakeInNight(option.bake,preheatMin,suggestionNights(Date.now(),option.bake,repairBlocks))?null:option;
   },
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -9634,6 +9652,16 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
                 style={{width:'100%',maxWidth:560,maxHeight:'85vh',overflowY:'auto',background:'var(--cream)',borderRadius:'18px 18px 0 0',padding:'18px 16px calc(18px + env(safe-area-inset-bottom, 0px))',boxShadow:'0 -4px 24px rgba(43,36,32,0.18)'}}>
                 <h2 id="bh-decision-sheet-title" style={{margin:'0 0 4px',fontSize:19,fontWeight:700,color:'var(--char)'}}>{isFr?'Avant votre recette':'Before your recipe'}</h2>
                 {simpleDecision}
+                {/* Round 33 (owner): one quiet way to another time: the bake time takes the suggestion and its picker opens
+                    there (the sheet's "Back to the bake time" path, backToBakeTime). */}
+                {sheetSuggestions[0]&&<button type="button" className="bh-back-action" data-choose-another-time style={{minHeight:44,display:'block'}} onClick={()=>{
+                  const at=new Date(sheetSuggestions[0].bake);
+                  const date=`${at.getFullYear()}-${String(at.getMonth()+1).padStart(2,'0')}-${String(at.getDate()).padStart(2,'0')}`;
+                  applyTimePick(date,at.getHours(),at.getMinutes());
+                  (onDecisionSheetBack??onDecisionSheetClose)?.();
+                  const input=dateInputRef.current;
+                  if(input?.isConnected){try{input.focus({preventScroll:false});input.showPicker?.();}catch{/* the field stays focused; a tap opens it */}}
+                }}>{isFr?'Choisir une autre heure':'Choose another time'}</button>}
                 <button type="button" className="bh-back-action" data-decision-sheet-close style={{minHeight:44}} onClick={()=>(onDecisionSheetBack??onDecisionSheetClose)?.()}>{isFr?'Revenir à l’heure de cuisson':'Back to the bake time'}</button>
               </div>
             </div>
