@@ -126,3 +126,16 @@ test('9: Update recipe on Quantity regenerates once the number is committed and 
   assert.match(page, /if\(recipeGenerated\)setQtyUpdatePending\(true\);else/);
   assert.match(page, /\(fr\?'Recette mise à jour':'Recipe updated'\)/);
 });
+
+// ── 16. Gluten-free honesty ────────────────────────────────────────────────────────────────────────────────────────
+test('16: a gluten-free search gets one kind line and no high-gluten flours', () => {
+  const src = fs.readFileSync(path.join(__dirname, '../app/components/FlourCatalogueBrowser.tsx'), 'utf8');
+  const fn = src.match(/export function glutenFreeQuery\(query:string\)\{[^\n]*\}/)[0];
+  const normal = src.match(/const normal=[^\n]*;/)[0];
+  const glutenFreeQuery = new Function(`${normal}\n${fn.replace('export ', '')}\nreturn glutenFreeQuery;`.replace(/:string/g, ''))();
+  for (const q of ['gluten free', 'Gluten-free', 'sans gluten', 'celiac', 'coeliac', 'cœliaque', 'Coeliaque', 'gluten', 'GF gluten'])
+    assert.equal(glutenFreeQuery(q), true, q);
+  for (const q of ['high gluten', 'Caputo', 'T65', 'manitoba', '']) assert.equal(glutenFreeQuery(q), false, q);
+  assert.match(src, /'Baker Hub ne propose pas encore de pâtes sans gluten\.':'Baker Hub doesn’t make gluten-free doughs yet\.'/);
+  assert.match(src, /const filtered=noGluten\?\[\]:/);
+});
