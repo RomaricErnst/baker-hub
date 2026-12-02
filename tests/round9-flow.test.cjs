@@ -57,8 +57,9 @@ test('A: Fine-tune reads the recipe\'s flour and the shared sum; the W note only
 });
 
 test('E: Customize in place adopts the recipe\'s preferment and yeast; Update recipe replans where the baker is',()=>{
- assert.match(page,/confirmSetting\('flour','recipe'\);adoptRecipeMethod\(\);/);
- assert.match(page,/function adoptRecipeMethod\(\) \{\n    if \(!recipeGenerated\) return;\n    if \(!prefermentChosen\) setPrefermentChosen\(true\);\n    if \(yeastType && yeastType !== 'sourdough'\) confirmSetting\('yeast', yeastType\);/);
+ // Round 35: last time's yeast, when preselected, is not replaced by the recipe's (adoptRecipeMethod(keepYeast)).
+ assert.match(page,/confirmSetting\('flour','recipe'\);adoptRecipeMethod\(!!carry\?\.yeast\);/);
+ assert.match(page,/function adoptRecipeMethod\(keepYeast = false\) \{\n    if \(!recipeGenerated\) return;\n    if \(!prefermentChosen\) setPrefermentChosen\(true\);\n[^\n]*\n    if \(!keepYeast && yeastType && yeastType !== 'sourdough'\) confirmSetting\('yeast', yeastType\);/);
  // The replan branch no longer opens the bake time.
  const finish=page.slice(page.indexOf('  function finishSetupEdit() {'),page.indexOf('  function openLateFillings()'));
  assert.match(finish,/setReplanReturn\(\{from:\+startTime,settled:false\}\);\n      return;/);

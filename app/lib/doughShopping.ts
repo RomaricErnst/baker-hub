@@ -78,8 +78,10 @@ export function doughShoppingItems(input: {
   /** The starter feeds' flour has its own line (page.tsx): the levain's flour comes from those feeds, so the dough's
    *  flour line leaves it out instead of counting it twice (round 20, item 4). */
   feedsListed?: boolean;
+  /** Simple (round 35): its yeast is always instant, and the list gives the fresh-yeast alternative as the Recipe does. */
+  simple?: boolean;
 }): DoughShoppingItem[] {
-  const { recipe, yeastType, locale, units = 'metric', flourName, feedsListed = false } = input;
+  const { recipe, yeastType, locale, units = 'metric', flourName, feedsListed = false, simple = false } = input;
   const fr = locale === 'fr';
   // Whole grams on a shopping list; the selected unit system like the recipe.
   const weightIn = (grams: number, system: UnitSystem) => displayWeight(Math.round(grams), system, locale).replace(' ', ' ');
@@ -111,9 +113,17 @@ export function doughShoppingItems(input: {
     // What is bought: one sachet when the dose fits in it; the dose itself stays beside it.
     const sachet = yeastSachet(yeastGrams, type, locale, units);
     const dose = formatYeastDose(yeastGrams, locale).replace(' ', ' ');
+    // Simple's instant, with the fresh yeast the Recipe offers beside it ("or 3.1 g fresh yeast"; whole grams from 10 g).
+    const freshG = yeastGrams * 3;
+    const freshDose = (freshG >= 10 ? `${Math.round(freshG)} g` : formatYeastDose(freshG, locale)).replace('\u202f', ' ');
+    const fresh = simple && type === 'instant' && !recipe.preferment
+      ? (fr ? `ou ${freshDose} de levure fraîche` : `or ${freshDose} fresh yeast`)
+      : undefined;
+    const withFresh = (hint: string | undefined) => [hint, fresh].filter(Boolean).join(' · ') || undefined;
+    const buying = yeastBuyingHint(yeastGrams, type, locale, units);
     items.push(sachet
-      ? { tickKey: 'dough_2', name: yeastShoppingName(type, locale), amount: sachet, hint: fr ? `vous en utiliserez ${dose}` : `you’ll use ${dose}` }
-      : { tickKey: 'dough_2', name: yeastShoppingName(type, locale), amount: dose, ...(yeastBuyingHint(yeastGrams, type, locale, units) ? { hint: yeastBuyingHint(yeastGrams, type, locale, units) } : {}) });
+      ? { tickKey: 'dough_2', name: yeastShoppingName(type, locale), amount: sachet, hint: withFresh(fr ? `vous en utiliserez ${dose}` : `you’ll use ${dose}`) }
+      : { tickKey: 'dough_2', name: yeastShoppingName(type, locale), amount: dose, ...(withFresh(buying) ? { hint: withFresh(buying) } : {}) });
   }
   if ((recipe.sugar ?? 0) > 0) {
     const sugar = recipe.sugar ?? 0;
