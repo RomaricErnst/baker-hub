@@ -63,7 +63,7 @@ for(const lang of ['en','fr']){
    await expect(page.locator('[data-vol]').first()).toBeVisible();
    await page.locator('[data-no-scale-toggle]').tap();
    await expect(page.locator('[data-no-scale]')).toContainText(L('Cups are approximate.','Les tasses sont approximatives.'));
-   await expect(page.getByText(fr?/^Environ \d+\u00a0tasses?/:/^About \d+[ ½¼¾]*\u00a0cups?$/).first()).toBeVisible();
+   await expect(page.getByText(fr?/^Environ \d+\u00a0tasses?/:/^About \d+[ ½¼¾⅛⅜⅝⅞]*\u00a0cups?(\s\+\s[\d ½]+\stbsp)?$/).first()).toBeVisible();
    expect(await page.evaluate(()=>localStorage.getItem('bh_measure'))).toBe('noScale');
    await page.locator('[data-no-scale-toggle]').tap();
    expect(await page.evaluate(()=>localStorage.getItem('bh_measure'))).toBe('scale');
