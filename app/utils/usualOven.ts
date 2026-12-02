@@ -1,0 +1,55 @@
+// Round 35 (owner): the profile's "Usual oven" / « Four habituel ».
+// Custom preselects it (before last time's oven) and never counts it as answered; Simple bakes in it only when it is
+// not a standard home oven, and says so in one quiet line on the bake-time screen ("Baking in your pizza oven · Change").
+// An oven known only from a past bake (bh_last_equipment_v1) never applies in Simple.
+import { OVEN_TYPES, BREAD_OVEN_TYPES } from '../data';
+
+export const STANDARD_OVENS = ['home_oven_standard', 'standard_bread'] as const;
+
+export function isStandardOven(oven: string | null | undefined): boolean {
+  return !!oven && (STANDARD_OVENS as readonly string[]).includes(oven);
+}
+
+type UsualOvenProfile = { ovenType?: string | null; ovenTypePizza?: string | null; ovenTypeBread?: string | null } | null | undefined;
+
+/** The profile's usual oven for this family, if it names one of the family's ovens. */
+export function usualOvenFor(profile: UsualOvenProfile, bakeType: string | null | undefined): string | null {
+  if (!profile || !bakeType) return null;
+  const oven = (bakeType === 'bread' ? profile.ovenTypeBread : profile.ovenTypePizza) ?? profile.ovenType;
+  const pool = bakeType === 'bread' ? BREAD_OVEN_TYPES : OVEN_TYPES;
+  return oven && oven in pool ? oven : null;
+}
+
+/** The usual oven Simple bakes in: only a non-standard one (a standard home oven is Simple's own default). */
+export function simpleUsualOvenFor(profile: UsualOvenProfile, bakeType: string | null | undefined): string | null {
+  const oven = usualOvenFor(profile, bakeType);
+  return oven && !isStandardOven(oven) ? oven : null;
+}
+
+// The oven's own name, in the running text of one line that fits 320 px in both languages.
+const LINE_NAMES: Record<string, [string, string]> = {
+  pizza_oven: ['pizza oven', 'four à pizza'],
+  home_oven_steel: ['oven + stone', 'four + pierre'],
+  home_oven_standard: ['home oven', 'four'],
+  electric_pizza: ['electric pizza oven', 'four électrique'],
+  griddle: ['pan', 'poêle'],
+  wood_fired: ['wood-fired oven', 'four à bois'],
+  dutch_oven: ['Dutch oven', 'cocotte en fonte'],
+  home_oven_stone_bread: ['oven + stone', 'four + pierre'],
+  steam_oven: ['steam oven', 'four vapeur'],
+  standard_bread: ['home oven', 'four'],
+};
+
+export function ovenLineName(oven: string, fr: boolean): string {
+  const names = LINE_NAMES[oven];
+  if (names) return names[fr ? 1 : 0];
+  const data = (OVEN_TYPES as Record<string, { name: string; nameFr: string }>)[oven] ?? (BREAD_OVEN_TYPES as Record<string, { name: string; nameFr: string }>)[oven];
+  return data ? (fr ? data.nameFr : data.name).toLowerCase() : oven;
+}
+
+/** "Baking in your pizza oven" / « Cuisson dans votre four à pizza »; a pan is cooked on. */
+export function usualOvenLine(oven: string, fr: boolean): string {
+  const name = ovenLineName(oven, fr);
+  if (oven === 'griddle') return fr ? `Cuisson sur votre ${name}` : `Cooking on your ${name}`;
+  return fr ? `Cuisson dans votre ${name}` : `Baking in your ${name}`;
+}

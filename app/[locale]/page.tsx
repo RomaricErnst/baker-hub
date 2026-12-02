@@ -105,6 +105,7 @@ import {
 import { exitLeadFor, normalizeExitLead, planExitLead, type ExitLead } from '../utils/exitLead';
 import { DEFAULT_WASTE_PCT, effectiveWastePct, restoredWastePct } from '../utils/doughAllowance';
 import { getBreadProtocol } from '../utils/breadProfiles';
+import { simpleUsualOvenFor, usualOvenLine } from '../utils/usualOven';
 import { breadNoun, bakeSubject } from '../utils/breadNames';
 import { twinBakeWhen, jarRowName } from '../utils/twinBakes';
 import { buildItems } from '@/app/components/Timeline';
@@ -1137,6 +1138,11 @@ export default function Home() {
   const [presetSteps, setPresetSteps] = useState<number[]>([]);
   // The yeast type Custom preselected from last time (its "As last time" line, while it stays chosen).
   const [lastYeastShown, setLastYeastShown] = useState<YeastType | null>(null);
+  // Round 35 (owner): the profile's "Usual oven" for this family when it is not a standard home oven: Simple bakes in it
+  // and says so on the bake-time screen ("Baking in your pizza oven · Change"); Change picks another for this bake only.
+  const [simpleUsualOven, setSimpleUsualOven] = useState<AnyOvenType | null>(null);
+  const [simpleOvenChanged, setSimpleOvenChanged] = useState(false);
+  const [simpleOvenChoiceOpen, setSimpleOvenChoiceOpen] = useState(false);
   const [humidity, setHumidity] = useState('normal');
   const [fridgeTemp, setFridgeTemp] = useState(6);
   const [units, setUnits] = useState<UnitSystem>(() => {
@@ -1471,6 +1477,7 @@ export default function Home() {
   // Bumped when a cloud profile pull settles — lets a late-arriving profile
   // prefill a bake type the baker already tapped (fresh-device login race).
   const [profilePullTick, setProfilePullTick] = useState(0);
+  useEffect(() => { setSimpleUsualOven(simpleUsualOvenFor(loadProfile(), bakeType) as AnyOvenType | null); }, [bakeType, profilePullTick]);
   // Latest cloud session offered as « Reprendre » on a device with no
   // localStorage session (fresh device / cleared storage). Freshness must be
   // captured AT MOUNT: the autosave effect recreates bh_session_v1 within
@@ -1546,6 +1553,8 @@ export default function Home() {
     const prefOven = (bakeType === 'bread' ? prof.ovenTypeBread : prof.ovenTypePizza) ?? prof.ovenType;
     if (!ovenType && prefOven && prefOven in ovenPool) {
       setOvenType(prefOven as AnyOvenType); confirmSetting('oven',prefOven); markProfile('oven'); applied = true;
+      // Round 35: in Custom the usual oven is preselected, never answered.
+      if (tab === 'custom') setPresetSteps(previous => previous.includes(3) ? previous : [...previous, 3]);
     }
     const stylePool = bakeType === 'bread' ? BREAD_STYLES : PIZZA_STYLES;
     const prefStyle = (bakeType === 'bread' ? prof.styleKeyBread : prof.styleKeyPizza) ?? prof.styleKey;
@@ -3369,7 +3378,7 @@ export default function Home() {
     const keptFlour = lastFlour && knownFlour(lastFlour.flour1) && (!lastFlour.flour2 || knownFlour(lastFlour.flour2)) && (!lastFlour.flour3 || knownFlour(lastFlour.flour3)) && !archivedBlendSelections(lastFlour).length ? {...lastFlour} : null;
     const keptFridge = typeof last.fridgeTemp === 'number' && last.fridgeTemp >= 0 && last.fridgeTemp <= 12 ? last.fridgeTemp : null;
     lastCustomCarryRef.current = { oven: keptOven, mixer: keptMixer, flour: keptFlour, yeast: keptYeast, fridge: keptFridge, profileOven: false };
-    setPresetSteps([]); setLastYeastShown(null);
+    setPresetSteps([]); setLastYeastShown(null); setSimpleOvenChanged(false); setSimpleOvenChoiceOpen(false);
     // The kitchen of the last recipe presets the Kitchen page (18 Nov 2026 retention round 4: a new bake from scratch
     // was back at 22 °C); round 34: it is asked every time, so it is not confirmed here. The profile's fridge still wins below.
     if (typeof last.kitchenTemp === 'number' && last.kitchenTemp >= 10 && last.kitchenTemp <= 40) {
@@ -3383,7 +3392,10 @@ export default function Home() {
       const ovenPool = bt === 'bread' ? BREAD_OVEN_TYPES : OVEN_TYPES;
       const prefOven = (bt === 'bread' ? prof.ovenTypeBread : prof.ovenTypePizza) ?? prof.ovenType;
       if (prefOven && prefOven in ovenPool) {
+        // Round 35: the usual oven. Custom preselects it (before last time's) and its Equipment step is to check;
+        // Simple bakes in it when it is not a standard home oven (a standard one is Simple's own default).
         setOvenType(prefOven as AnyOvenType); confirmSetting('oven',prefOven); markProfile('oven'); applied = true;
+        if (lastCustomCarryRef.current) lastCustomCarryRef.current.profileOven = true;
       }
       // Style is deliberately NOT prefilled. Oven, mixer and yeast describe the
       // baker's kitchen and are stable between bakes; the style is the one
@@ -3660,6 +3672,8 @@ export default function Home() {
     const steps: number[] = [];
     const protocol = styleKey ? getBreadProtocol(styleKey) : undefined;
     const ovenPool = bakeType === 'bread' ? BREAD_OVEN_TYPES : OVEN_TYPES;
+    // Round 35: the usual oven preselects the Equipment step but never answers it.
+    if (carry.profileOven && ovenType && profileFields.has('oven')) steps.push(3);
     if (carry.oven && carry.oven in ovenPool && !profileFields.has('oven') && (!protocol || protocol.equipment.includes(carry.oven))) {
       setOvenType(carry.oven); confirmSetting('oven', carry.oven); markProfile('last'); steps.push(3);
     }
@@ -4820,6 +4834,34 @@ export default function Home() {
     : ovenType === 'steam_oven'
       ? (ovenConstruction === 'micro' ? (fr ? 'Four de microboulangerie' : 'Microbakery oven') : (fr ? 'Four vapeur domestique' : 'Home steam oven'))
       : localName(ovenData);
+  // Round 35 (owner): Simple bakes in the profile's usual oven when it is not a standard home oven, and says so once,
+  // quietly, on the bake-time screen; Change picks another oven for this bake only (never the profile, never last time).
+  const simpleOvenOptions = (Object.keys(bakeType === 'bread' ? BREAD_OVEN_TYPES : OVEN_TYPES) as AnyOvenType[])
+    .filter(key => breadProtocol ? breadProtocol.equipment.includes(key) : key !== 'griddle');
+  const simpleUsualOvenNode = tab === 'simple' && !!styleKey && !!simpleUsualOven && !!ovenType && (ovenType === simpleUsualOven || simpleOvenChanged) && !planEdit
+    ? <div data-usual-oven style={{margin:'12px 0 0'}}>
+        <p style={{margin:0,fontSize:14,color:'var(--smoke)',whiteSpace:'nowrap',display:'flex',alignItems:'center',gap:4}}>
+          <span data-usual-oven-text>{usualOvenLine(ovenType, fr)}</span>
+          <span aria-hidden="true">·</span>
+          <button type="button" data-usual-oven-change aria-expanded={simpleOvenChoiceOpen} onClick={()=>setSimpleOvenChoiceOpen(open=>!open)}
+            style={{minHeight:44,padding:'0 4px',border:0,background:'transparent',color:'var(--terra)',textDecoration:'underline',textUnderlineOffset:2,font:'inherit',fontSize:14,cursor:'pointer'}}>{fr?'Modifier':'Change'}</button>
+        </p>
+        {simpleOvenChoiceOpen && <fieldset data-usual-oven-choice style={{border:0,padding:0,margin:'4px 0 0'}}>
+          <legend style={{fontSize:14,color:'var(--ash)',marginBottom:6}}>{fr?'Four pour cette fournée':'Oven for this bake'}</legend>
+          <div style={{display:'grid',gap:6}}>
+            {simpleOvenOptions.map(key => {
+              const data = (bakeType === 'bread' ? BREAD_OVEN_TYPES : OVEN_TYPES)[key as keyof typeof OVEN_TYPES & keyof typeof BREAD_OVEN_TYPES] as {name:string;nameFr:string} | undefined;
+              const active = ovenType === key;
+              return <button key={key} type="button" aria-pressed={active} data-usual-oven-option={key}
+                onClick={()=>{ if (key !== ovenType) { setOvenType(key); setSimpleOvenChanged(true); } setSimpleOvenChoiceOpen(false); }}
+                style={{minHeight:44,padding:'9px 12px',textAlign:'left',border:`1.5px solid ${active?'var(--terra)':'var(--border)'}`,borderRadius:9,background:active?'var(--cream)':'var(--paper)',color:'var(--char)',font:'inherit',fontSize:14,cursor:'pointer'}}>
+                {data ? (fr ? data.nameFr : data.name) : key}
+              </button>;
+            })}
+          </div>
+        </fieldset>}
+      </div>
+    : null;
   const SIMPLE_STEPS: StepDef[] = ([
     { id: 1, group: 'making', chip: fr ? 'Style' : 'Style', title: bakeType==='bread'?(fr?'Choisissez votre pain':'Choose your bread'):(fr?'Quel style de pizza ?':'Which pizza style?'),
       value: styleKey ? styleDisplayName(styleKey) : null,
@@ -5239,7 +5281,7 @@ export default function Home() {
       kitchenTemp:kitchenAnswered?kitchenTemp:null,fridgeTemp,flour:flourChosen&&!archivedFlourNames.length&&!(styleKey&&STYLE_DEFAULT_BLENDS[styleKey])?flourBlend:null});
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [recipeGenerated, bakeType, ovenType, mixerType, yeastType, confirmedSettings, kitchenTemp, fridgeTemp, flourChosen, flourBlend]);
-  const equipmentFromProfile = (profileFields.has('oven') && ovenPicked) || (profileFields.has('equip') && mixerPicked);
+  const equipmentFromProfile = profileFields.has('oven') && ovenPicked;
   const equipmentChoices = <>
     {!compactPiadina && equipmentPanel==='mixer' && ovenPicked && <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',gap:12,marginBottom:12,fontSize:14}}>
       <span>{ovenDisplayName}</span><button type="button" onClick={()=>{setEquipmentPanel('oven');scrollToStepTop();}} style={{minHeight:44,border:0,background:'transparent',color:'var(--terra)',textDecoration:'underline'}}>{fr?'Modifier le four':'Change oven'}</button>
@@ -6344,6 +6386,7 @@ export default function Home() {
               ) : (
               planEdit?null:renderSimpleScheduler()
               )}
+              {simpleUsualOvenNode}
               {/* The bake time is when it goes in the oven; a loaf then needs time to cool (16 Nov 2026:
                   a baker entered lunch time). Not for flatbreads or breads served warm. */}
               {showCoolingNote &&
@@ -6716,7 +6759,8 @@ export default function Home() {
             <StepPage flow={customOrganisationFlow} id={3} nextOverride={equipmentPanel==='oven' ? <div style={{width:'100%'}}>{!ovenPicked&&<p style={{fontSize:14,color:'var(--ash)',margin:'0 0 8px'}}>{fr?'Choisissez votre four.':'Choose your oven.'}</p>}<button type="button" disabled={!ovenPicked} style={{...NEXT_CTA,opacity:!ovenPicked?.5:1}} onClick={()=>{setEquipmentPanel('mixer');scrollToStepTop();}} data-bh-forward>{fr?'Pétrissage →':'Kneading →'}</button></div>
               : !mixerPicked ? <div style={{width:'100%'}}><p style={{fontSize:14,color:'var(--ash)',margin:'0 0 8px'}}>{fr?'Choisissez comment vous pétrissez.':'Choose how you knead.'}</p><button type="button" disabled style={{...NEXT_CTA,opacity:.5}} data-bh-forward>{recipeGenerated ? setupReturnLabel : `${CUSTOM_STEPS.find(step=>step.id===nextCustomStep(3))?.chip ?? (fr?'Suivant':'Next')} →`}</button></div> : undefined}>
               {/* Said only when the selection really comes from the baker's profile. */}
-              {equipmentFromProfile ? <p data-equipment-profile>{fr?'D’après votre profil — vérifiez-le pour cette fournée.':'From your profile — check it for this bake.'}</p>
+              {/* Round 35: the profile holds the usual oven only (kneading left it). */}
+              {equipmentPanel==='oven' && equipmentFromProfile ? <p data-equipment-profile>{fr?'Votre four habituel — vérifiez-le pour cette fournée.':'Your usual oven — check it for this bake.'}</p>
                 : profileFields.has('last') && (equipmentPanel==='oven' ? ovenPicked : mixerPicked) && <p data-equipment-profile>{fr?'Comme la dernière fois — vérifiez-le pour cette fournée.':'As last time — check it for this bake.'}</p>}
               {equipmentChoices}
             </StepPage>

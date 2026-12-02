@@ -190,12 +190,12 @@ export default function ProfileSheet({ locale, onClose }: { locale: string; onCl
             </button>
           </div>
         ))}
-        <span style={S.label}>{fr ? 'Four — pizza' : 'Oven — pizza'}</span>
+        <span style={S.label}>{fr ? 'Four habituel — pizza' : 'Usual oven — pizza'}</span>
         {pillRow(
           Object.entries(OVEN_TYPES).map(([key, v]) => ({ key, label: fr ? v.nameFr : v.name })),
           profile.ovenTypePizza ?? profile.ovenType, key => patch({ ovenTypePizza: key }),
         )}
-        <span style={S.label}>{fr ? 'Four — pain' : 'Oven — bread'}</span>
+        <span style={S.label}>{fr ? 'Four habituel — pain' : 'Usual oven — bread'}</span>
         {pillRow(
           Object.entries(BREAD_OVEN_TYPES).map(([key, v]) => ({ key, label: fr ? v.nameFr : v.name })),
           profile.ovenTypeBread ?? profile.ovenType, key => patch({ ovenTypeBread: key }),

@@ -28,7 +28,7 @@ test('Custom asks the equipment and the yeast instead of assuming them',async({p
  await toCustom(page);
  const step=page.locator('#step-3:visible');
  await expect(step).toBeVisible();
- await expect(page.getByText(/Your usual equipment|From your profile/)).toHaveCount(0);
+ await expect(page.getByText(/Your usual equipment|From your profile|Your usual oven/)).toHaveCount(0);
  // Oven: nothing selected, Mixing waits for a choice.
  await expect(step.locator('[aria-pressed="true"]')).toHaveCount(0);
  await expect(forward(page)).toBeDisabled();
@@ -59,7 +59,8 @@ test('equipment from the baker profile is preselected and named as such',async({
  await page.addInitScript(()=>{if(!sessionStorage.getItem('p')){localStorage.setItem('bh_profile_v1',JSON.stringify({version:1,ovenTypePizza:'pizza_oven',mixerType:'stand'}));sessionStorage.setItem('p','1');}});
  await toCustom(page);
  const step=page.locator('#step-3:visible');
- await expect(step.locator('[data-equipment-profile]')).toHaveText('From your profile — check it for this bake.');
+ // Round 35: the profile holds the usual oven (kneading left it): named as such, the Equipment step still to pass.
+ await expect(step.locator('[data-equipment-profile]')).toHaveText('Your usual oven — check it for this bake.');
  await expect(step.locator('[aria-pressed="true"]')).toHaveCount(1);
  await expect(forward(page)).toBeEnabled();
 });
