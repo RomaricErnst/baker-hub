@@ -117,3 +117,12 @@ test('8: with no plan at the bake, no "Updated plan / No complete plan" card und
   assert.match(picker, /startComputed && coherentTimes && !chipsAlone && !replanNoPlan &&/);
   assert.match(picker, /\{restartOptions\.length>0&&<p><strong>\{isFr\?'Plan actualisé':'Updated plan'\}/, 'the title only over a plan');
 });
+
+// ── 9. Quantity: Update recipe applies on the first tap, one quiet line ──────────────────────────────────────────
+test('9: Update recipe on Quantity regenerates once the number is committed and says it in one line', () => {
+  const page = fs.readFileSync(path.join(__dirname, '../app/[locale]/page.tsx'), 'utf8');
+  assert.match(page, /\(generatedRecipeInputKey\.current!==null&&generatedRecipeInputKey\.current!==recipeInputKey\)\)\{handleGenerate\(true\);return;\}/);
+  assert.match(page, /useEffect\(\(\)=>\{if\(qtyUpdatePending&&!qtyDraft\)\{setQtyUpdatePending\(false\);finishSetupEdit\(\);\}\}/);
+  assert.match(page, /if\(recipeGenerated\)setQtyUpdatePending\(true\);else/);
+  assert.match(page, /\(fr\?'Recette mise à jour':'Recipe updated'\)/);
+});

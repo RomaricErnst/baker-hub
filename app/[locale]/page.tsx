@@ -1274,9 +1274,9 @@ export default function Home() {
   const ovenSlotPending = useRef<number|null>(null);
   // A step moved from the Recipe's plan: Start Dough ('mix') or the preferment ('pref').
   const [planEdit, setPlanEdit] = useState<null|'mix'|'pref'>(null);
-  const [planMoved, setPlanMoved] = useState<{from:number;to:number;bakeFrom?:number;prepFrom?:number;prepTo?:number;yeastFrom?:number;yeastTo?:number;yeastTypeChanged?:boolean;flourFrom?:number;flourTo?:number}|null>(null);
+  const [planMoved, setPlanMoved] = useState<{from:number;to:number;bakeFrom?:number;prepFrom?:number;prepTo?:number;yeastFrom?:number;yeastTo?:number;yeastTypeChanged?:boolean;flourFrom?:number;flourTo?:number;qtyTo?:number}|null>(null);
   // The amounts of the last generated recipe, so an update can say what changed.
-  const acceptedAmountsRef = useRef<{yeast?:number;flour?:number;yeastType?:string|null}|null>(null);
+  const acceptedAmountsRef = useRef<{yeast?:number;flour?:number;yeastType?:string|null;numItems?:number}|null>(null);
   // "Update my recipe" from a section's stale card brings the baker back to that section.
   const stayAfterUpdateRef = useRef<BakeDestination|null>(null);
   const [journalRequest, setJournalRequest] = useState(0);
@@ -1441,6 +1441,9 @@ export default function Home() {
   // later, and the button read "Back to Recipe" meanwhile though tapping it updates).
   // A typed quantity not yet committed counts as a change (round 28, H2: the party's 12 → 10 read "Back to Baking & serving").
   const [qtyDraft,setQtyDraft]=useState(false);
+  // Round 37 (9): Update recipe on Quantity runs once the typed number is committed (the field's blur), with the
+  // render that holds it, so the first tap updates the recipe.
+  const [qtyUpdatePending,setQtyUpdatePending]=useState(false);
   const setupReturnLabel=protocolStale||planReplanPending||qtyDraft&&recipeGenerated?(locale==='fr'?'Mettre à jour la recette':'Update recipe'):fillingsReturn?fillingsDoneLabel:(locale==='fr'?'Retour à la recette':'Back to Recipe');
   const bottomNavCollapsed = false;
   const stickTop = stickyHeadH;
@@ -2570,7 +2573,7 @@ export default function Home() {
   // A restored, up-to-date recipe is the baseline the next update compares amounts with.
   useEffect(() => {
     if (!recipeGenerated || protocolStale || acceptedAmountsRef.current || !recipe) return;
-    acceptedAmountsRef.current = {yeast: recipeYeastTotal(recipe), flour: recipe.flour, yeastType};
+    acceptedAmountsRef.current = {yeast: recipeYeastTotal(recipe), flour: recipe.flour, yeastType, numItems};
   }, [recipeGenerated, protocolStale, recipe]);
 
 
@@ -3900,10 +3903,15 @@ export default function Home() {
       return;
     }
     if(recipeGenerated&&!canGenerate){setProtocolStale(true);handleGenerate(true);return;}
-    if(!recipeGenerated||protocolStale||previousRecipeInputKey.current!==recipeInputKey){handleGenerate(true);return;}
+    // Round 37 (9): judged against the key the recipe was made with. The change effect had already moved
+    // previousRecipeInputKey to the new quantity before the tap's render, so Update recipe opened the old Recipe with
+    // the stale card and the Regenerate bar: two prompts for one intent.
+    if(!recipeGenerated||protocolStale||previousRecipeInputKey.current!==recipeInputKey||(generatedRecipeInputKey.current!==null&&generatedRecipeInputKey.current!==recipeInputKey)){handleGenerate(true);return;}
     setSetupOverview(false);
     if(fillingsReturn)finishFillings();else openDestination('recipe');
   }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(()=>{if(qtyUpdatePending&&!qtyDraft){setQtyUpdatePending(false);finishSetupEdit();}},[qtyUpdatePending,qtyDraft,recipeInputKey]);
   function openLateFillings() {
     captureEditReturn();
     setBatchView('fillings');setActiveTab('batch');scrollToStepTop();
@@ -4383,7 +4391,7 @@ export default function Home() {
     // Regenerating after an edit says what moved since the plan the baker had.
     // Regenerating after an edit lists every key time that moved and the amounts that changed.
     {
-      const amounts = {yeast: recipeYeastTotal(recipe), flour: recipe?.flour, yeastType};
+      const amounts = {yeast: recipeYeastTotal(recipe), flour: recipe?.flour, yeastType, numItems};
       const before = acceptedAmountsRef.current;
       acceptedAmountsRef.current = amounts;
       if (recipeGenerated) {
@@ -4392,8 +4400,10 @@ export default function Home() {
         const yeastMoved = before?.yeast !== undefined && amounts.yeast !== undefined && Math.abs(before.yeast - amounts.yeast) >= 0.01 ? {yeastFrom: before.yeast, yeastTo: amounts.yeast, ...(before.yeastType && before.yeastType !== yeastType ? {yeastTypeChanged: true} : {})} : {};
         const flourMoved = before?.flour !== undefined && amounts.flour !== undefined && Math.round(before.flour) !== Math.round(amounts.flour) ? {flourFrom: before.flour, flourTo: amounts.flour} : {};
         const bakeFrom = acceptedPlan?.bakeAt !== undefined && eatTime && acceptedPlan.bakeAt !== +eatTime ? {bakeFrom: acceptedPlan.bakeAt} : {};
-        if (moved || Object.keys(prepMoved).length || Object.keys(yeastMoved).length || Object.keys(flourMoved).length || Object.keys(bakeFrom).length)
-          setPlanMoved({...(moved ?? {from: +startTime, to: +startTime}), ...bakeFrom, ...prepMoved, ...yeastMoved, ...flourMoved});
+        // Round 37 (9): a quantity change is said in the one quiet line ("Recipe updated · 3 brioches").
+        const qtyMoved = before?.numItems !== undefined && before.numItems !== numItems ? {qtyTo: numItems} : {};
+        if (moved || Object.keys(prepMoved).length || Object.keys(yeastMoved).length || Object.keys(flourMoved).length || Object.keys(bakeFrom).length || Object.keys(qtyMoved).length)
+          setPlanMoved({...(moved ?? {from: +startTime, to: +startTime}), ...bakeFrom, ...prepMoved, ...yeastMoved, ...flourMoved, ...qtyMoved});
       }
     }
     setAcceptedPlan(accepted);
@@ -6206,10 +6216,11 @@ export default function Home() {
   const flourRatio=planMoved.flourFrom&&planMoved.flourTo?planMoved.flourTo/planMoved.flourFrom:1;
   const yeast=planMoved.yeastFrom!==undefined&&planMoved.yeastTo!==undefined&&(planMoved.yeastTypeChanged||yeastChangeMatters(planMoved.yeastFrom*flourRatio,planMoved.yeastTo))?yeastChangeLine(planMoved.yeastFrom,planMoved.yeastTo,!!planMoved.yeastTypeChanged):null;
   const flour=null;
-  if(!parts.length&&!yeast&&!flour&&!calendarOutdated)return null;
+  const qty=planMoved.qtyTo!==undefined?bakeQuantityLabel(planMoved.qtyTo,bakeType,styleKey,fr):null;
+  if(!parts.length&&!yeast&&!flour&&!calendarOutdated&&!qty)return null;
   return <div data-plan-moved role="status" style={{margin:'12px 0 0',padding:'10px 14px',border:'1px solid var(--border)',borderRadius:14,fontSize:14,lineHeight:1.5,background:'var(--warm)',display:'flex',gap:12,alignItems:'flex-start'}}>
     <span style={{flex:1}}>
-      <strong>{fr?'Plan mis à jour':'Plan updated'}</strong>{parts.length>0&&<>{' · '}{parts.join(' · ')}</>}
+      <strong>{parts.length||!qty?(fr?'Plan mis à jour':'Plan updated'):(fr?'Recette mise à jour':'Recipe updated')}</strong>{qty&&<>{' · '}{qty}</>}{parts.length>0&&<>{' · '}{parts.join(' · ')}</>}
       {(yeast||flour)&&<span data-plan-amounts style={{display:'block'}}>{[yeast,flour].filter(Boolean).join(' ')}</span>}
       {calendarOutdated&&planCalendarLine}
     </span>
@@ -6275,7 +6286,7 @@ export default function Home() {
               {styleKey==='pain_levain'&&<div style={{marginTop:16}}><label className="bh-seed-toggle"><input type="checkbox" checked={addSeeds} onChange={event=>setAddSeeds(event.target.checked)} /> {fr?'Ajouter des graines':'Add seeds'}</label>{addSeeds && <p>{fr?'Les graines trempent à l’avance : 2 h minimum, idéalement la veille.':'Soak the seeds ahead: at least 2 hours, ideally overnight.'}</p>}</div>}
               <BottomActions className="bh-batch-actions bh-batch-actions-navigation">
                 <button type="button" className="bh-back-action" onClick={()=>{if(recipeGenerated)backToSetupChoices();else {setBatchView('style');scrollToStepTop();}}}>{recipeGenerated?(fr?'Retour à mes choix':'Back to my choices'):(fr?'Étape précédente':'Previous step')}</button>
-                <button data-bh-forward type="button" style={NEXT_CTA} onClick={()=>{setQtyChosen(true);setHighestStep(value=>Math.max(value,3));setAdvancedHighestStep(value=>Math.max(value,3));if(recipeGenerated)finishSetupEdit();else if(kitchenAnswered&&simpleStarterPending&&!jarStarter){setBatchView('starter');scrollToStepTop();}else if(isUnleavened||kitchenAnswered){if(jarStarter)adoptJarStarter(jarStarter);openBakeTimeInputs();}else{setBatchView('kitchen');scrollToStepTop();}}}>{recipeGenerated?setupReturnLabel:kitchenAnswered&&simpleStarterPending&&!jarStarter?(fr?'Votre levain →':'Your starter →'):isUnleavened||kitchenAnswered?(fr?'Heure de cuisson →':'Bake time →'):(fr?'Cuisine →':'Kitchen →')}</button></BottomActions>
+                <button data-bh-forward type="button" style={NEXT_CTA} onClick={()=>{setQtyChosen(true);setHighestStep(value=>Math.max(value,3));setAdvancedHighestStep(value=>Math.max(value,3));if(recipeGenerated)setQtyUpdatePending(true);else if(kitchenAnswered&&simpleStarterPending&&!jarStarter){setBatchView('starter');scrollToStepTop();}else if(isUnleavened||kitchenAnswered){if(jarStarter)adoptJarStarter(jarStarter);openBakeTimeInputs();}else{setBatchView('kitchen');scrollToStepTop();}}}>{recipeGenerated?setupReturnLabel:kitchenAnswered&&simpleStarterPending&&!jarStarter?(fr?'Votre levain →':'Your starter →'):isUnleavened||kitchenAnswered?(fr?'Heure de cuisson →':'Bake time →'):(fr?'Cuisine →':'Kitchen →')}</button></BottomActions>
             </>}
           </section>}
 
