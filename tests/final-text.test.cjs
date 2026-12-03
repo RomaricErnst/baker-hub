@@ -136,7 +136,7 @@ test('shopping: a sachet hint for a tiny dry yeast dose, and the finish and dust
  const items=doughShoppingItems({recipe:{flour:600,salt:17,yeast:{convertedGrams:0.75,yeastType:'instant'}},yeastType:'instant',locale:'en',flourName:'Flour'});
  assert.equal(items.find(i=>i.tickKey==='dough_2').amount,'1 sachet (7 g)');assert.equal(items.find(i=>i.tickKey==='dough_2').hint,'you’ll use 0.8 g');
  assert.deepEqual(breadFinishShopping('fougasse',2,'fr').map(r=>r.name),['Huile d’olive, pour badigeonner à la sortie du four','Fleur de sel (facultatif)']);
- assert.deepEqual(breadFinishShopping('pain_campagne',1,'en'),[{id:'finish_rice_flour',name:'Rice flour, for dusting the banneton',grams:20}]);
+ assert.deepEqual(breadFinishShopping('pain_campagne',1,'en'),[{id:'finish_rice_flour',name:'Rice flour, for dusting the banneton',grams:20,note:'No banneton? A bowl lined with a floured cloth works.'}]);
  assert.deepEqual(breadFinishShopping('baguette',3,'en'),[]);
  assert.deepEqual(breadFinishShopping('pain_seigle',1,'en'),[],'rye is shaped with water, not rice flour');
 });
