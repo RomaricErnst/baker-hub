@@ -32,7 +32,9 @@ test('the rye in pain de campagne applies the engine’s existing flour effects'
   const wheatOnly = recipe('pain_campagne', { mode: 'custom', blend: { flour1: 'bread', flour2: null, ratio1: 100 } });
   assert.ok(blended.hydration > wheatOnly.hydration, 'rye absorbs more water');
   // 21 Nov 2026: the flour reaches the yeast only through the plan's hours, so the same plan takes the same yeast.
-  assert.equal(blended.yeast.pct, wheatOnly.yeast.pct, 'same plan, same yeast');
+  // Round 39: with the campagne's own apprêt the loaf leaves the fridge later, and the rye's wetter dough (more mass,
+  // a slower warm-up) moves the fourth decimal (0.1509 vs 0.1510 %): the same yeast at the recipe's precision.
+  assert.ok(Math.abs(blended.yeast.pct - wheatOnly.yeast.pct) < 0.0005, `same plan, same yeast: ${blended.yeast.pct} vs ${wheatOnly.yeast.pct}`);
   assert.equal(blended.blendProfile.fermToleranceMultiplier, data.recipeFlourStrength('pain_campagne', 'simple'));
 });
 

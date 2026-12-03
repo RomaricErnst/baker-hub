@@ -23,8 +23,12 @@ test('bound: 1.5 h at 24 °C converted by the yeast model, minus the preheat, ne
   // The engine measures to the preheat start: a 45 min preheat leaves 1.25 h at 20 °C, at least 1 h.
   a.equal(utils.styleMaxFinalProofHours('baguette',+T,true,false,0.75),Math.max(1,h-0.75),`${T} °C, 45 min preheat`);
  }
- // Other styles and a levain baguette keep the generic bound (3.5 h after the fridge, 5 h without, at 20 °C).
- for(const style of ['pain_campagne','pain_complet','pain_au_seigle','neapolitan','newyork','fougasse','pain_viennois']){
+ // Round 39: the yeasted country loaves have their own apprêt (1.25 h at 24 °C: 1.75 h to the bake at 20 °C, so 1 h
+ // before a 45 min preheat; tests/round39.test.cjs). Other styles and a levain baguette keep the generic bound
+ // (3.5 h after the fridge, 5 h without, at 20 °C).
+ for(const style of ['pain_campagne','pain_complet','pain_au_seigle'])for(const cold of [true,false])
+  a.equal(utils.styleMaxFinalProofHours(style,20,cold,false,0.75),1,style);
+ for(const style of ['neapolitan','newyork','fougasse','pain_viennois']){
   a.equal(utils.styleMaxFinalProofHours(style,20,true,false,0.75),3.5,style);
   a.equal(utils.styleMaxFinalProofHours(style,20,false,false,0.75),5,style);
  }
@@ -84,10 +88,12 @@ test('every baguette plan proofs within the bound; the dose meets its target on 
  }
 });
 
-test('boules, bâtards and pizza keep their plans (main numbers)',()=>{
- // Pain de campagne 800 g at 20 °C, 21 h free window: out 4.75 h before the bake, as on main.
+test('pizza keeps its plan (main numbers); the yeasted boule takes its own apprêt (round 39)',()=>{
+ // Pain de campagne 800 g at 20 °C, 21 h free window: out 4.75 h before the bake on main (apprêt 4.25 h); since
+ // round 39 its own apprêt (1.75 h to the bake), out 2.5 h before it.
  const camp=utils.buildSchedule(new Date(+bake-21*H),bake,[],20,45,'hand','pain_campagne',1,1);
- a.equal(camp.finalProofHours,4.25);
+ a.equal(camp.finalProofHours,1.75);
+ a.equal(camp.finalProofBound,'style');
  const nea=utils.buildSchedule(new Date(+bake-26*H),bake,[],20,45,'hand','neapolitan',4,1);
  a.equal(nea.finalProofHours,4.25);
 });

@@ -802,10 +802,13 @@ const STYLE_FERM_DEFAULTS: Record<string, { coldH: number; rtH: number; coldHReq
   pan:           { coldH: 0,  rtH: 5, optionalColdH: 24 },       // RT only: sweet 5h
   sourdough:     { coldH: 24, rtH: 4 },                          // sweet: 28h
   // Bread
-  pain_campagne: { coldH: 18, rtH: 3 },                          // sweet: 21h
+  // Round 39 (owner decision A): the lean yeasted hearth loaves proof at most 1.25 h at 24 °C after shaping
+  // (about 1¾ h to the bake at 19–20 °C), as baguette's apprêt (styleMaxFinalProofHours; CLAUDE.md round 39).
+  pain_campagne: { coldH: 18, rtH: 3, shapedProofH24: 1.25 },    // sweet: 21h
   pain_levain:   { coldH: 16, rtH: 4 },                          // sweet: 20h
   baguette:      { coldH: 12, rtH: 2, shapedProofH24: 1.5 },     // sweet: 14h · apprêt ≤ 1.5 h at 24 °C (2 h at 20 °C)
-  pain_complet:  { coldH: 12, rtH: 3 },                          // sweet: 15h
+  pain_complet:  { coldH: 12, rtH: 3, shapedProofH24: 1.25 },    // sweet: 15h
+  pain_au_seigle: { ...BREAD_FERMENTATION_DEFAULTS.pain_au_seigle, shapedProofH24: 1.25 },
   pain_seigle:   { coldH: 0,  rtH: 5 },                          // RT only: sweet 5h
   fougasse:      { coldH: 8,  rtH: 2 },                          // sweet: 10h
   brioche:       { coldH: 8,  rtH: 2, coldHRequired: true },     // sweet: 10h
@@ -1678,10 +1681,31 @@ export function buildSchedule(
   }
   const chosen = styleBoundPlan(build, availabilityBlocks, styleKey, kitchenTemp);
   if (!ladder.length) return chosen.plan;
-  return simplerHotPlan(chosen.plan, hot => {
+  const styled = simplerHotPlan(chosen.plan, hot => {
     const plan = build(chosen.mode, hot);
     return chosen.mode === 'generic' ? plan : { ...plan, finalProofBound: 'style' };
   }, availabilityBlocks, kitchenTemp, ladder);
+  // Baguette keeps round 7's rule exactly (byte-identical): the final-plan guard below would re-time 44 of its 3,840
+  // swept Simple plans (two fridge trips where main's final plan has one), an owner question, not part of round 39.
+  if (chosen.mode === 'generic' || styleKey === 'baguette') return styled;
+  // Round 39: the owner limits hold against main's FINAL plan (generic bound, then the one-trip ladder), not only
+  // against main's plan before the ladder: the ladder can clear a clash or a night step for main's plan that it
+  // cannot clear for the style's (pain de campagne, Tuesday noon, work + nights, 15–17 h: one more clash).
+  const generic = build('generic');
+  const main = simplerHotPlan(generic, hot => build('generic', hot), availabilityBlocks, kitchenTemp, ladder);
+  return keepsMainPlan(styled, main, generic, availabilityBlocks) ? styled : main;
+}
+
+/** The style's plan keeps what main's plan promised (owner limits, round 7 and round 39): no newly invalid
+ * preparation, no more clashes, no hands-on step between 22:00 and 07:00 that main has by day (in its final plan
+ * and in its plan before the ladder, the round-7 test), and a room plan stays at room temperature. */
+function keepsMainPlan(plan: ScheduleResult, main: ScheduleResult, mainBeforeLadder: ScheduleResult, blocks: AvailabilityBlock[]): boolean {
+  const night = new Set([...nightActionIds(main, blocks), ...nightActionIds(mainBeforeLadder, blocks)]);
+  return (!plan.preparationInvalid || !!main.preparationInvalid)
+    && (plan.availabilityConflicts?.length ?? 0) <= (main.availabilityConflicts?.length ?? 0)
+    && [...nightActionIds(plan, blocks)].every(id => night.has(id))
+    && (main.totalColdHours > 0 || !(plan.totalColdHours > 0))
+    && fridgeSpellCount(plan) <= fridgeSpellCount(main);
 }
 
 /** The style's own apprêt (baguette), kept only where it keeps what the generic bound's plan promised. */
