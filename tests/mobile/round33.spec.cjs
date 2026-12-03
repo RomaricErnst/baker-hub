@@ -46,7 +46,8 @@ for(const lang of ['en','fr']){
    await page.screenshot({path:test.info().outputPath(`r33-sheet-${lang}.png`)});
    await other.tap();
    await expect(sheet).toHaveCount(0);
-   await expect(time).toHaveValue('2026-12-04T21:00');
+   // Round 37: the picker opens on the baker's own date; the suggestion is not applied.
+   await expect(time).toHaveValue('2026-12-03T21:00');
    await expect(time).toBeFocused();
    expect((await stored(page))?.recipeGenerated??false).toBe(false);
    expect(errors).toEqual([]);

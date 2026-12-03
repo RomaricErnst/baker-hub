@@ -5511,7 +5511,10 @@ export default function Home() {
   // The busy tag of a plan row, one rule (E1, `busyHit`) for every row (round 23, item 2: the plan's FIRST row, Priya's
   // starter take-out at 11:15pm inside her night, is drawn apart from the steps and had no tag).
   function planRowBusy(key:string,at:Date):boolean {
-    return blocks.some(block=>busyHit({id:key,at},+block.from,+block.to))&&!(entryNight&&coveredAt.has(+at)&&blocks.some(block=>isNightBlock(block)&&busyHit({id:key,at},+block.from,+block.to)));
+    // Round 37 (B.md 3.4): a starter step is never judged against another bake's hands-on time (round 28, B1), so it
+    // carries no busy tag for it ("Last feed before mixing · during a busy time" beside the pizza's folds).
+    const judged=key.startsWith('starter')?starterBusyBlocks(blocks):blocks;
+    return judged.some(block=>busyHit({id:key,at},+block.from,+block.to))&&!(entryNight&&coveredAt.has(+at)&&blocks.some(block=>isNightBlock(block)&&busyHit({id:key,at},+block.from,+block.to)));
   }
   // The first row's step: its own key (a starter step's, the preferment, the mix), as the calendar names it.
   const recipeStartBusyKey=(()=>{
@@ -6528,7 +6531,7 @@ export default function Home() {
                   {soon&&<p data-start-soon role="status" style={{margin:0,fontSize:15,fontWeight:600,color:'var(--char)'}}>{firstRecipeActionLabel} · {soon}</p>}
                   {/* A clash is asked here once, in a sheet, when the baker generates. Customizing
                       first defers it to the end of the customize steps, so it is never asked twice. */}
-                  <button type="button" data-generate-recipe style={{...NEXT_CTA,minHeight:56}} onClick={()=>{if(simpleDecisionPending){setDecisionSheet('generate');return;}setAwaitingRecipeChoice(false);if(canGenerate)handleGenerate();}}>{fr?'Générer ma recette':'Generate my recipe'} <span aria-hidden="true">→</span></button>
+                  <button type="button" data-generate-recipe style={decisionSheet?{...SECONDARY_CTA,minHeight:56,color:'var(--char)',fontWeight:600}:{...NEXT_CTA,minHeight:56}} onClick={()=>{if(simpleDecisionPending){setDecisionSheet('generate');return;}setAwaitingRecipeChoice(false);if(canGenerate)handleGenerate();}}>{fr?'Générer ma recette':'Generate my recipe'} <span aria-hidden="true">→</span></button>
                   <button type="button" data-customize-link style={outlined} onClick={()=>{setAwaitingRecipeChoice(false);setCustomBakeQuestion(true);chooseMode('custom');}}>
                     <span style={{fontWeight:700}}>{fr?'Personnaliser ma fournée':'Customize my bake'}</span>
                     <span style={{fontSize:13,fontWeight:400,color:'var(--ash)'}}>{customDesc}</span>

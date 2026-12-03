@@ -9706,12 +9706,11 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
                 style={{width:'100%',maxWidth:560,maxHeight:'85vh',overflowY:'auto',background:'var(--cream)',borderRadius:'18px 18px 0 0',padding:'18px 16px calc(18px + env(safe-area-inset-bottom, 0px))',boxShadow:'0 -4px 24px rgba(43,36,32,0.18)'}}>
                 <h2 id="bh-decision-sheet-title" style={{margin:'0 0 4px',fontSize:19,fontWeight:700,color:'var(--char)'}}>{isFr?'Avant votre recette':'Before your recipe'}</h2>
                 {simpleDecision}
-                {/* Round 33 (owner): one quiet way to another time: the bake time takes the suggestion and its picker opens
-                    there (the sheet's "Back to the bake time" path, backToBakeTime). */}
+                {/* Round 33 (owner): one quiet way to another time: the picker opens on the bake time (round 37: the
+                    baker's own date, the suggestion not applied; the sheet's "Back to the bake time" path, backToBakeTime). */}
                 {sheetSuggestions[0]&&<button type="button" className="bh-back-action" data-choose-another-time style={{minHeight:44,display:'block'}} onClick={()=>{
-                  const at=new Date(sheetSuggestions[0].bake);
-                  const date=`${at.getFullYear()}-${String(at.getMonth()+1).padStart(2,'0')}-${String(at.getDate()).padStart(2,'0')}`;
-                  applyTimePick(date,at.getHours(),at.getMinutes());
+                  // Round 37: the picker opens on the baker's own date; the suggestion is not applied (it was, and the
+                  // calendar then showed the requested day beside the suggested one).
                   (onDecisionSheetBack??onDecisionSheetClose)?.();
                   const input=dateInputRef.current;
                   if(input?.isConnected){try{input.focus({preventScroll:false});input.showPicker?.();}catch{/* the field stays focused; a tap opens it */}}

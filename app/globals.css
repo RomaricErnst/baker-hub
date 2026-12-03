@@ -824,3 +824,8 @@ summary.bh-chevron-inline::-webkit-details-marker { display:none; }
   .bh-cta-one-line > .bh-cta-text { overflow: visible; text-overflow: clip; overflow-wrap: anywhere; }
 }
 /* Busy times are native checkboxes since round 31 (design A2): the dashed "offer" chip is gone. */
+
+/* Round 37: one brown button while the "Before your recipe" sheet is open: its first option is the primary (the page's
+   Generate behind it turns plain). */
+.bh-decision-sheet [data-simple-decision] .bh-plan-option:first-of-type { background: var(--terra) !important; border-color: var(--terra) !important; color: #fff !important; }
+.bh-decision-sheet [data-simple-decision] .bh-plan-option:first-of-type small { color: rgba(255,255,255,.88); }
