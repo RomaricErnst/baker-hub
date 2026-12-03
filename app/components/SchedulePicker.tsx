@@ -2321,6 +2321,22 @@ function UnleavenedSchedulePicker(props: SchedulePickerProps) {
  *  quarter hour plus 15 minutes to get ready). */
 const START_NOW_MIN = 30;
 
+/** Round 37 (A.md): a French list of steps reads in nouns, never an infinitive beside a noun (« Sortir les pâtons à
+ *  17h00 et préchauffage à 18h45 tombent… » → « La sortie des pâtons du réfrigérateur à 17h00 et le préchauffage… »). */
+const FR_STEP_NOUNS: Record<string, string> = {
+  'Sortir les pâtons du réfrigérateur': 'la sortie des pâtons du réfrigérateur',
+  'Sortir les pâtons': 'la sortie des pâtons du réfrigérateur',
+  'Sortir le pâton du réfrigérateur': 'la sortie du pâton du réfrigérateur',
+  'Sortir la pâte du réfrigérateur': 'la sortie de la pâte du réfrigérateur',
+  'Pétrir la pâte': 'le pétrissage',
+  'Réfrigérer le poolish': 'la mise au frigo du poolish',
+};
+export function frStepNoun(name: string): string {
+  if (FR_STEP_NOUNS[name]) return FR_STEP_NOUNS[name];
+  if (/^préchauffage/i.test(name)) return 'le ' + name.charAt(0).toLowerCase() + name.slice(1);
+  return name;
+}
+
 export default function SchedulePicker(props: SchedulePickerProps) {
   return getBreadProtocol(props.styleKey)?.method === 'unleavened'
     ? <UnleavenedSchedulePicker {...props} /> : <FermentedSchedulePicker {...props} />;
@@ -8589,7 +8605,7 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
           const folds=simpleConflicts.filter(c=>/^fold-/.test(c.action.id)).length;
           for(const conflict of [...simpleConflicts].sort((a,b)=>+a.action.at-+b.action.at)){
             const id=conflict.action.id;
-            const name=/^fold-/.test(id)?(folds>1?(isFr?`${folds} rabats`:`${folds} folds`):(isFr?'un rabat':'a fold')):simpleConflictName(conflict.action);
+            const name=/^fold-/.test(id)?(folds>1?(isFr?`${folds} rabats`:`${folds} folds`):(isFr?'un rabat':'a fold')):isFr?frStepNoun(simpleConflictName(conflict.action)):simpleConflictName(conflict.action);
             if(seen.has(name))continue;seen.add(name);
             // Each step with its time (round 23, phrasing: "Starter out of the fridge at 11:15pm and pre-mix feed at
             // 12:15am fall during the night"); folds keep their count.

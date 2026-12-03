@@ -309,7 +309,7 @@ test('custom full blackout has no green slots; removing it preserves the precedi
 test('biga rapid overnight toggles keep the final blockers and fixed bake authoritative',async({page})=>{
  const {plan}=await seed(page,{preferment:'biga',extra:{startTime:Date.parse('2026-09-27T17:30:00+08:00'),eatTime:Date.parse('2026-09-28T19:30:00+08:00'),prefOffsetH:24}});
  const bake=(await stored(page)).eatTime;
- const nights=(await openAvailability(page)).getByRole('checkbox',{name:/^Je dors/});
+ const nights=(await openAvailability(page)).getByRole('checkbox',{name:/^Sommeil/});
  await nights.tap();await nights.tap();await nights.tap();
  await expect.poll(async()=>(await stored(page)).blocks.some(b=>b.label.endsWith(' night'))).toBe(true);
  await expect(plan.locator('.bh-key-window[aria-busy="true"]')).toHaveCount(0,{timeout:30000});
@@ -325,7 +325,7 @@ for(const storage of ['rt','fridge'])test(`levain ${storage}: blocker changes pr
  const {plan}=await seed(page,{preferment:'none',extra:{startTime:bake-26*3600000,eatTime:bake,yeastType:'sourdough',planningMode:'last_fed',lastFedTime:NOW-(storage==='rt'?3*3600000:8*86400000),lastFedAge:storage==='rt'?'today':'week',starterLocation:storage,lastFeedRatio:1,nextFeedRatio:1,ratioMode:'keep',starterTimingValid:true}});
  await expand(plan,'mix');await row(plan,'mix').getByRole('button',{name:'+ 30 min',exact:true}).tap();await expect(confirm(plan)).toBeEnabled();await confirm(plan).tap();
  const pinned=(await stored(page)).startTime;
- await (await openAvailability(page)).getByRole('checkbox',{name:/^Je dors/}).tap();
+ await (await openAvailability(page)).getByRole('checkbox',{name:/^Sommeil/}).tap();
  await expect.poll(async()=>(await stored(page)).blocks.length).toBeGreaterThan(0);
  expect((await stored(page)).startTime).toBe(pinned);expect((await stored(page)).eatTime).toBe(bake);
  await expect(reset(page)).toBeVisible();await page.reload();await expect(plan).toBeVisible();await expect(reset(page)).toBeVisible();
@@ -342,7 +342,7 @@ for(const ratioMode of ['recommend','keep'])for(const scenario of [
  test.setTimeout(90000);
  const bake=NOW+scenario.hours*3600000;
  const {plan}=await seed(page,{extra:{styleKey:scenario.style,bakeType:scenario.style==='pain_levain'?'bread':'pizza',ovenType:scenario.style==='pain_levain'?'standard_bread':'pizza_oven',mixerType:'hand',kitchenTemp:scenario.temp,fridgeTemp:6,startTime:NOW+22*3600000,eatTime:bake,yeastType:'sourdough',prefermentType:'levain',planningMode:'last_fed',lastFedTime:NOW-60*3600000,lastFedAge:'days23',starterLocation:'rt',lastFeedRatio:1,nextFeedRatio:1,ratioMode,starterTimingValid:true}});
- const nights=(await openAvailability(page)).getByRole('checkbox',{name:/^Je dors/});
+ const nights=(await openAvailability(page)).getByRole('checkbox',{name:/^Sommeil/});
  const settle=async()=>{
   let previous='',since=Date.now();
   await expect.poll(async()=>{
@@ -572,7 +572,7 @@ test('flexible balling keeps the selected bake while respecting unavailable nigh
  const bake=Date.parse('2026-09-27T11:30:00+08:00');
  const {plan}=await seed(page,{extra:{fridgeTemp:6,startTime:Date.parse('2026-09-26T23:30:00+08:00'),eatTime:bake}});
  await page.clock.setFixedTime(Date.parse('2026-09-26T12:00:00+08:00'));
- await (await openAvailability(page)).getByRole('checkbox',{name:/^Je dors/}).tap();
+ await (await openAvailability(page)).getByRole('checkbox',{name:/^Sommeil/}).tap();
  await expect(row(plan,'mix')).toHaveAttribute('data-candidate-valid','true');
  await expect(row(plan,'pref')).toHaveAttribute('data-candidate-valid','true');
  const state=await stored(page);
@@ -588,7 +588,7 @@ for(const mode of ['simple','custom'])test(mode+': blocked Friday finishing offe
  const {plan}=await seed(page,{mode,preferment:'none',extra:{kitchenTemp:24,fridgeTemp:5,mixerType:'hand',startTime:Date.parse('2026-10-29T18:00:00+08:00'),eatTime:bake}});
  await page.clock.setFixedTime(Date.parse('2026-10-25T12:00:00+08:00'));
  await (await openAvailability(page)).locator('[data-weekday-yes]:visible, [data-busy-row="weekday"] input:visible').first().tap();
- await (await openAvailability(page)).getByRole('checkbox',{name:/^Je dors/}).tap();
+ await (await openAvailability(page)).getByRole('checkbox',{name:/^Sommeil/}).tap();
  await expect(row(plan,'mix')).toHaveAttribute('data-candidate-valid','false');
  // Simple offers one verified time in its decision card; Custom keeps the list.
  const alternatives=mode==='simple'?page.locator('[data-simple-accept]'):page.locator('.bh-target-presets .bh-target-choices');

@@ -49,7 +49,7 @@ export function yeastSachet(grams: number, yeastType: string | undefined, locale
 /** What the bread steps ask for besides the dough: the fougasse's olive oil and
  * fleur de sel, the rice flour for a banneton, semolina for batbout, the egg of
  * a brioche's optional egg wash, a pain viennois's egg wash. Only styles whose steps use them. */
-export interface FinishShoppingRow { id: string; name: string; grams: number }
+export interface FinishShoppingRow { id: string; name: string; grams: number; note?: string }
 export function breadFinishShopping(styleKey: string, count: number, locale: string): FinishShoppingRow[] {
   const fr = locale === 'fr', n = Math.max(1, Math.round(count || 1));
   switch (styleKey) {
@@ -58,7 +58,9 @@ export function breadFinishShopping(styleKey: string, count: number, locale: str
       { id: 'finish_fleur_de_sel', name: fr ? 'Fleur de sel (facultatif)' : 'Flaky salt (optional)', grams: n },
     ];
     case 'pain_campagne': case 'pain_levain': case 'pain_complet': case 'pain_au_seigle':
-      return [{ id: 'finish_rice_flour', name: fr ? 'Farine de riz, pour fleurer le banneton' : 'Rice flour, for dusting the banneton', grams: Math.max(20, 15 * n) }];
+      // Round 37 (B.md 3.8): the beginner's way without a banneton.
+      return [{ id: 'finish_rice_flour', name: fr ? 'Farine de riz, pour fleurer le banneton' : 'Rice flour, for dusting the banneton', grams: Math.max(20, 15 * n),
+        note: fr ? 'Pas de banneton ? Un saladier tapissé d’un torchon fariné fait l’affaire.' : 'No banneton? A bowl lined with a floured cloth works.' }];
     case 'batbout':
       return [{ id: 'finish_semolina', name: fr ? 'Semoule fine, pour fleurer' : 'Fine semolina, for dusting', grams: 20 + 5 * n }];
     case 'brioche':

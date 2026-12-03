@@ -86,7 +86,7 @@ for(const locale of ['en','fr'])test(`${locale}: bug 5 — Thomas, 20 °C, Sat 1
  const summary=page.locator('summary:visible').filter({hasText:fr?/^Quand ne pouvez-vous pas/:/^When can’t you touch/});
  if(await summary.count()&&await summary.locator('..').getAttribute('open')===null)await summary.tap();
  await page.locator('[data-weekday-yes]:visible, [data-busy-row="weekday"] input:visible').first().tap();
- await page.getByRole('checkbox',{name:fr?/^Je dors/:/^Asleep/}).tap();
+ await page.getByRole('checkbox',{name:fr?/^Sommeil/:/^Asleep/}).tap();
  await expect.poll(async()=>(await stored(page)).blocks.length,{timeout:20000}).toBeGreaterThan(2);
  await expect.poll(async()=>(await stored(page)).prefGoesInFridge,{timeout:20000}).toBe(false);
  const s=await stored(page);

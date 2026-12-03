@@ -256,7 +256,7 @@ export default function ProfileSheet({ locale, onClose }: { locale: string; onCl
           {fr ? 'Le planning évitera ces créneaux dans chaque nouvelle session.' : 'New sessions plan around these windows.'}
         </div>
         {/* Round 31 (design A2): the same words as the bake-time question; never "work". */}
-        {blockerRow('sleep', fr ? 'Je dors' : 'Asleep')}
+        {blockerRow('sleep', fr ? 'Sommeil' : 'Asleep')}
         {blockerRow('work', fr ? 'En semaine' : 'Weekday daytimes')}
 
       </div>

@@ -48,7 +48,7 @@ for(const lang of ['en','fr']){
    // A: the busy question in words; Asleep ticked; the weekday row unticked (never pre-applied), no question for today.
    const busy=page.locator('details[data-busy-section]');
    await expect(busy.locator('summary')).toContainText(L('When can’t you touch the dough?','Quand ne pouvez-vous pas vous occuper de la pâte ?'));
-   await expect(busy.getByRole('checkbox',{name:fr?/^Je dors · 23h–7h$/:/^Asleep · 11pm–7am$/})).toBeChecked();
+   await expect(busy.getByRole('checkbox',{name:fr?/^Sommeil · 23h–7h$/:/^Asleep · 11pm–7am$/})).toBeChecked();
    await expect(busy.getByRole('checkbox',{name:fr?/^En semaine/:/^Weekday daytimes/})).not.toBeChecked();
    await expect(busy.locator('[data-weekday-ask]')).toHaveCount(0);
    expect(await busy.innerText()).not.toMatch(/\bwork\b|travail|Jours ouvrés/i);
