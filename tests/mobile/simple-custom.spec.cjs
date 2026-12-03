@@ -88,7 +88,8 @@ for(const locale of ['fr','en']){
   expect(after.brandProduct).toBe(before.brandProduct);expect(after.ratio1).toBe(before.ratio1);
   const next = () => actions(page).locator('[data-bh-forward]:visible').tap();
   await next();
-  await expect(page.locator('#step-8 [data-bh-forward]')).toBeDisabled();
+  // Round 37 (10): the Preferment step is preselected (as last time or the one that fits), to check.
+  await expect(page.locator('#step-8 [data-pref-preset]')).toBeVisible();
   await page.locator('#step-8').getByRole('button',{name:/poolish/i}).first().tap();
   await next();
   await expect(page.locator('#step-7:visible')).toBeVisible();

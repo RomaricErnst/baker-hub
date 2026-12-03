@@ -152,8 +152,9 @@ for(const lang of ['en','fr']){
    const t0=Date.now();
    await expect(chip).toContainText(L(/^Start now ?bake (at )?/,/^Commencer maintenant ?cuisson /));
    console.log('start-now chip after',Date.now()-t0,'ms');
-   // The same bake as Today: one chip (Start now says more).
-   await expect(page.locator('[data-today-chip]:visible')).toHaveCount(0);
+   // Beside the Today chip (owner), each on its own lines, never cut.
+   await expect(page.locator('[data-today-chip]:visible')).toHaveCount(1);
+   expect((await page.locator('[data-today-chip]:visible').boundingBox()).height).toBeLessThan(60);
    for(const line of await chip.locator('span, small').all())expect(await line.evaluate(e=>e.getClientRects().length)).toBe(1);
    await noOverflow(page);
    await page.screenshot({path:test.info().outputPath(`r37-start-now-${lang}.png`)});
