@@ -1,6 +1,6 @@
 const {test}=require('node:test'),a=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm'),ts=require('typescript');
 const React=require('react'),{renderToStaticMarkup}=require('react-dom/server');
-function load(file){const m={exports:{}};const code=ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020,jsx:ts.JsxEmit.ReactJSX}}).outputText;vm.runInNewContext(code,{module:m,exports:m.exports,require:p=>p==='../utils/units'?load('app/utils/units.ts'):require(p)});return m.exports;}
+function load(file){const m={exports:{}};const code=ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020,jsx:ts.JsxEmit.ReactJSX}}).outputText;vm.runInNewContext(code,{module:m,exports:m.exports,require:p=>p==='../utils/units'?load('app/utils/units.ts'):p==='../utils/waterFeel'?load('app/utils/waterFeel.ts'):require(p)});return m.exports;}
 test('recipe premelt details distinguish source from prepared water and expose no settings controls',()=>{
  const Water=load('app/components/WaterPreparation.tsx').default;
  for(const locale of ['en','fr']){

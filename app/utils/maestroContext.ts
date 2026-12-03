@@ -1,6 +1,7 @@
 // The bake's own numbers for Maestro (round 20): one builder for the guide's steps and Pizza Party's
 // question box, so both ask with the same facts. Only computed values, rounded the way the recipe shows
 // them: a raw float ("0.7451489999999998g") would be repeated back to the baker as fact.
+import { waterFeelWords } from './waterFeel';
 import type { RecipeResult, ScheduleResult } from '../utils';
 import { pieceWeightG } from './doughAllowance';
 import { kitchenMeasures, type KitchenMeasure, type MeasureMode } from './kitchenMeasures';
@@ -141,7 +142,7 @@ export function buildMaestroContext(input: MaestroContextInput): string | undefi
     if (coldH > 0) sched.push(`${coldH}h in the fridge in all`);
   }
   sched.push(`kitchen ${Math.round(kitchenTemp)}°C`);
-  if (recipe.waterTemp != null) sched.push(`target water temp ${Math.round(recipe.waterTemp)}°C`);
+  if (recipe.waterTemp != null) sched.push(`target water temp ${Math.round(recipe.waterTemp)}°C (${waterFeelWords(recipe.waterTemp, false)})`);
 
   const leaven: string[] = [];
   if (recipe.sourdough) {

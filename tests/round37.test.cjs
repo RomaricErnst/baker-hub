@@ -45,8 +45,8 @@ test('1: cups (water, milk, flour, starter) stay within 5 % of the true volume f
   assert.equal(k.cupAmount(1.745, 1 / 16).cups, 1.75);
 });
 
-// ── 2. "Lukewarm" only for a target of 30 °C or more ──────────────────────────────────────────────────────────────
-test('2: the water line never calls 18–29 °C water lukewarm; every path checked', () => {
+// ── 2. "Lukewarm" only for warm water (round 38 replaced "a little warmer than the room" by the feel words) ──────
+test('2: the water line never calls water under 34 °C lukewarm, nor names the room for warmer water; every path checked', () => {
   const { waterGuideLine } = require('../app/components/WaterPreparation.tsx');
   const line = (o) => waterGuideLine({ waterGrams: 400, fridgeTemp: 6, units: 'metric', ...o }).text;
   for (const locale of ['en', 'fr']) {
@@ -54,15 +54,16 @@ test('2: the water line never calls 18–29 °C water lukewarm; every path check
       for (let target = 4; target <= 40; target++) {
         for (const source of ['room', 'fridge', 'tap', 'measured']) {
           const t = line({ targetTemp: target, kitchenTemp: kitchen, locale, source, measuredWaterTemp: source === 'tap' || source === 'measured' ? 18 : undefined });
-          if (target < 30) assert.doesNotMatch(t, /lukewarm|tiède/i, `${locale} ${kitchen} °C kitchen, ${target} °C water (${source}): ${t}`);
-          else if (/lukewarm|tiède/i.test(t)) assert.ok(target > kitchen + 2);
+          if (target < 34) assert.doesNotMatch(t, /lukewarm|tiède/i, `${locale} ${kitchen} °C kitchen, ${target} °C water (${source}): ${t}`);
+          assert.doesNotMatch(t, /warmer than the room|plus chaude que la pièce/);
         }
       }
     }
   }
-  assert.equal(line({ targetTemp: 23, kitchenTemp: 19, locale: 'en' }), 'a little warmer than the room, about 23 °C'.replace(' ', line({ targetTemp: 23, kitchenTemp: 19, locale: 'en' }).includes('23 ') ? ' ' : ''));
-  assert.match(line({ targetTemp: 24, kitchenTemp: 20, locale: 'fr' }), /^un peu plus chaude que la pièce, environ 24/);
-  assert.match(line({ targetTemp: 32, kitchenTemp: 22, locale: 'en' }), /^lukewarm, about 32/);
+  assert.match(line({ targetTemp: 23, kitchenTemp: 19, locale: 'en' }), /^cool to the touch, about 23/);
+  assert.match(line({ targetTemp: 24, kitchenTemp: 20, locale: 'fr' }), /^fraîche au toucher, environ 24/);
+  assert.match(line({ targetTemp: 32, kitchenTemp: 22, locale: 'en' }), /^barely cool, about 32/);
+  assert.match(line({ targetTemp: 35, kitchenTemp: 22, locale: 'en' }), /^lukewarm, about 35/);
   assert.match(line({ targetTemp: 22, kitchenTemp: 22, locale: 'en' }), /^room temperature, about 22/);
 });
 
