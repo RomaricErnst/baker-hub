@@ -1365,8 +1365,9 @@ function ShoppingList({ qtys, locale, numItems, styleKey, recipeIngredients: rec
           </button>
         </div>}
         {linkError && (
-          <div style={{ fontSize: '11px', color: '#B5654A', marginTop: '8px', textAlign: 'center' }}>
-            {l === 'fr' ? 'Échec de la création du lien : ' : "Couldn't create the link: "}{linkError}
+          // Round 37 (D.md): a calm line, never the raw error ("TypeError: Failed to fetch") and never red.
+          <div data-link-error style={{ fontSize: '13px', color: 'var(--ash)', marginTop: '8px', textAlign: 'center' }}>
+            {l === 'fr' ? 'Pas de connexion. Réessayez, ou partagez en texte.' : 'No connection. Try again, or share as text.'}
           </div>
         )}
       </div>

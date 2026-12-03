@@ -19,7 +19,7 @@ import { pushProfile, pullAndMergeProfile } from '../lib/supabase/profileSync';
 import OpeningChoices from '../components/OpeningChoices';
 import StylePicker, { StylePhotoPreload } from '../components/StylePicker';
 import BakeNavigator, {type BakeStepLink} from '../components/BakeNavigator';
-import { bakeHeadline, recipeSummaryLine } from '../utils/bakeHeadline';
+import { bakeWhat, bakeHeadline, recipeSummaryLine } from '../utils/bakeHeadline';
 import BakeTypeChooser from '../components/BakeTypeChooser';
 import {getServingTimeEstimate, breadCoolingRange, SERVED_WARM_BREADS} from '../utils/servingTime';
 import {getPizzaById} from '../lib/toppingDatabase';
@@ -6071,7 +6071,8 @@ export default function Home() {
               <button type="button" data-live-more={row.entry.id} aria-label={fr ? `Options pour ${rowName}` : `Options for ${rowName}`} onClick={() => setJournalEntryRequest({ id: row.entry.id, n: Date.now() })}
                 style={{flex: '0 0 44px', minWidth: 44, minHeight: 48, padding: 0, border: 'none', background: 'transparent', color: 'var(--smoke)', font: 'inherit', fontSize: 20, lineHeight: 1, cursor: 'pointer'}}><span aria-hidden="true">⋯</span></button></div>];
           })}
-          {pendingOver && pendingSession?.styleKey && (() => { const cta = oneLineCta(`${pendingSession.bakeName || bakeTitleName(pendingSession.bakeType ?? null, pendingSession.styleKey ?? null, pendingSession.numItems, pendingSession.eatTime ? new Date(pendingSession.eatTime).getHours() : undefined, fr, styleDisplayName(pendingSession.styleKey as StyleKey))} · ${fr ? 'Refaire' : 'Bake again'}`); return <button type="button" data-live-again className={cta.className} aria-label={cta['aria-label']} style={{...SECONDARY_CTA, minHeight: 48, justifyContent: 'space-between', textAlign: 'left'}} onClick={bakePendingAgain}>{cta.children}</button>; })()}
+          {/* Round 37 (A.md): one row per bake: a bake already on home as "· Rate" keeps Bake again in its ⋯ sheet. */}
+          {pendingOver && pendingSession?.styleKey && !liveBakes.some(row => row.rate && row.entry.id === currentJournalId()) && (() => { const cta = oneLineCta(`${pendingSession.bakeName || bakeTitleName(pendingSession.bakeType ?? null, pendingSession.styleKey ?? null, pendingSession.numItems, pendingSession.eatTime ? new Date(pendingSession.eatTime).getHours() : undefined, fr, styleDisplayName(pendingSession.styleKey as StyleKey))} · ${fr ? 'Refaire' : 'Bake again'}`); return <button type="button" data-live-again className={cta.className} aria-label={cta['aria-label']} style={{...SECONDARY_CTA, minHeight: 48, justifyContent: 'space-between', textAlign: 'left'}} onClick={bakePendingAgain}>{cta.children}</button>; })()}
           {pendingSetupRow && (() => { const cta = oneLineCta(`${styleDisplayName(pendingSession!.styleKey as StyleKey)} · ${fr ? 'à compléter' : 'unfinished'}`); return <button type="button" data-live-setup className={cta.className} aria-label={cta['aria-label']} style={{...SECONDARY_CTA, minHeight: 48, justifyContent: 'space-between', textAlign: 'left'}}
             onClick={() => { const own = loadSession(); acceptCurrentSessionStorage(); answerWelcomeBack(); if (own) { applySession(own); scrollToStepTop(); } }}>{cta.children}</button>; })()}
           {journalRemoval && removedRowIndex >= liveBakes.length && <RemovedUndo entry={journalRemoval.entry} onUndo={undoRemovedBake}/>}
@@ -6136,6 +6137,8 @@ export default function Home() {
                 return (
                   <>
                     <span style={{ color: 'var(--char)', fontWeight: 600 }}>{head}</span>
+                    {/* Round 37 (D.md): the style and quantity beside the name, so this week's Pizza night is told from last week's. */}
+                    {shown?.styleKey && shown.numItems ? <span data-home-what style={{ color: 'var(--smoke)' }}>{` · ${bakeWhat(shown.bakeType ?? null, shown.styleKey, shown.numItems, fr)}`}</span> : null}
                     {dueText ? <span data-home-due style={{ color: 'var(--smoke)' }}>{` · ${dueText}`}</span> : when && (
                       <span style={{ color: 'var(--smoke)' }}>
                         {/* The day and time travel together: FR never leaves "19h30" alone on a line. */}
