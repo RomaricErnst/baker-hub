@@ -114,5 +114,34 @@ for(const lang of ['en','fr']){
    await faster.tap();
    await expect.poll(async()=>(await stored(page))?.styleKey).toBe('pan');
   });
+
+  for(const last of [null,'none']){
+   test(`10: Custom Preferment step preselected (${last?'as last time':'fits your timing'})`,async({page})=>{
+    test.setTimeout(180000);
+    const errors=[];page.on('pageerror',e=>errors.push(e.message));
+    if(last)await page.addInitScript(()=>{if(!localStorage.getItem('bh_last_equipment_v1'))localStorage.setItem('bh_last_equipment_v1',JSON.stringify({prefPizza:'none'}));});
+    await start(page,SGT('2026-12-02T11:00'),lang);
+    await toBakeTime(page,fr);
+    const time=page.getByLabel(fr?'Date et heure de cuisson':'Bake date and time',{exact:true});
+    await time.fill('2026-12-04T11:00');await time.blur();
+    await page.locator('[data-customize-link]').evaluate(b=>b.click());
+    await expect.poll(async()=>(await stored(page))?.prefermentChosen,{timeout:20000}).toBe(true);
+    expect((await stored(page)).prefermentType).toBe(last?'none':'biga');
+    const fwd=()=>page.locator('.bh-step-actions:visible [data-bh-forward], [data-bh-forward]:visible').first();
+    for(let i=0;i<10&&!(await page.locator('#step-8:visible').count());i++){
+     if(await fwd().isDisabled()){
+      const flour=page.getByText('Caputo Pizzeria',{exact:true}).filter({visible:true});
+      if(await flour.count())await flour.first().tap();
+      else await page.locator('[id^="step-"]:visible [role="button"][aria-pressed], [id^="step-"]:visible button[aria-pressed]').first().tap();
+     }
+     await fwd().tap();
+    }
+    const note=page.locator('#step-8:visible [data-pref-preset]');
+    await expect(note).toHaveText(last?L('As last time — check it for this bake.','Comme la dernière fois — vérifiez-le pour cette fournée.'):L('Fits your timing','Adapté à votre timing'));
+    await noOverflow(page);
+    await page.screenshot({path:test.info().outputPath(`r37-preferment-${last??'fits'}-${lang}.png`)});
+    expect(errors).toEqual([]);
+   });
+  }
  });
 }

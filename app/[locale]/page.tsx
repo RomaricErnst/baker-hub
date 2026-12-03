@@ -1140,7 +1140,9 @@ export default function Home() {
   const [lastKitchenTemp, setLastKitchenTemp] = useState<number | null>(null);
   // Round 35 (owner): last time's commercial yeast type waits for Custom too (Simple always plans in instant); the
   // Custom carry also holds last time's fridge °C (Simple keeps 6 °C unless the profile sets one).
-  const lastCustomCarryRef = useRef<{ oven: AnyOvenType | null; mixer: MixerType | null; flour: FlourBlend | null; yeast: YeastType | null; fridge: number | null; profileOven: boolean } | null>(null);
+  const lastCustomCarryRef = useRef<{ oven: AnyOvenType | null; mixer: MixerType | null; flour: FlourBlend | null; yeast: YeastType | null; fridge: number | null; profileOven: boolean; preferment?: PrefermentType | null } | null>(null);
+  // Round 37 (10): why the Preferment step is preselected: as last time, or the one that fits this bake's timing.
+  const [prefPresetWhy, setPrefPresetWhy] = useState<'last'|'fits'|null>(null);
   const [presetSteps, setPresetSteps] = useState<number[]>([]);
   // The yeast type Custom preselected from last time (its "As last time" line, while it stays chosen).
   const [lastYeastShown, setLastYeastShown] = useState<YeastType | null>(null);
@@ -1762,7 +1764,7 @@ export default function Home() {
     isRestoringRef.current = true;
     setPlanMoved(null); acceptedAmountsRef.current = null;
     // A restored bake carries its own answers (round 34): no carry from the last bake, no preset steps to pass.
-    lastCustomCarryRef.current = null; setPresetSteps([]); setLastKitchenTemp(null); setLastYeastShown(null);
+    lastCustomCarryRef.current = null; setPresetSteps([]); setLastKitchenTemp(null); setLastYeastShown(null);setPrefPresetWhy(null);
     // The restored bake is what is shown (round 28: Reload › Back kept the home screen, and Resume then showed it bare).
     setShowProductHome(false);
     try { setJournalId(session.recipeGenerated ? currentJournalId() : null); } catch {}
@@ -3399,8 +3401,10 @@ export default function Home() {
     const knownFlour = (key: unknown) => typeof key === 'string' && key in FLOUR_DATA;
     const keptFlour = lastFlour && knownFlour(lastFlour.flour1) && (!lastFlour.flour2 || knownFlour(lastFlour.flour2)) && (!lastFlour.flour3 || knownFlour(lastFlour.flour3)) && !archivedBlendSelections(lastFlour).length ? {...lastFlour} : null;
     const keptFridge = typeof last.fridgeTemp === 'number' && last.fridgeTemp >= 0 && last.fridgeTemp <= 12 ? last.fridgeTemp : null;
-    lastCustomCarryRef.current = { oven: keptOven, mixer: keptMixer, flour: keptFlour, yeast: keptYeast, fridge: keptFridge, profileOven: false };
-    setPresetSteps([]); setLastYeastShown(null); setSimpleOvenChanged(false); setSimpleOvenChoiceOpen(false);
+    const lastPref = bt === 'bread' ? last.prefBread : last.prefPizza;
+    const keptPref = lastPref === 'none' || lastPref === 'poolish' || lastPref === 'biga' ? lastPref as PrefermentType : null;
+    lastCustomCarryRef.current = { oven: keptOven, mixer: keptMixer, flour: keptFlour, yeast: keptYeast, fridge: keptFridge, profileOven: false, preferment: keptPref };
+    setPresetSteps([]); setLastYeastShown(null);setPrefPresetWhy(null); setSimpleOvenChanged(false); setSimpleOvenChoiceOpen(false);
     // The kitchen of the last recipe presets the Kitchen page (18 Nov 2026 retention round 4: a new bake from scratch
     // was back at 22 °C); round 34: it is asked every time, so it is not confirmed here. The profile's fridge still wins below.
     if (typeof last.kitchenTemp === 'number' && last.kitchenTemp >= 10 && last.kitchenTemp <= 40) {
@@ -3546,7 +3550,7 @@ export default function Home() {
     if (!ovenType || !mixerType) return 3;   // qty (2) + climate (4) have sane defaults
     if (isCustom) {
       if (!flourAnswered || archivedFlourNames.length || presetSteps.includes(6)) return 6;
-      if (showPrefermentChoice && !prefermentChosen) return 8;
+      if (showPrefermentChoice && (!prefermentChosen || presetSteps.includes(8))) return 8;
       if (!isUnleavened && (!yeastType || presetSteps.includes(7))) return 7;       // flour (6) has a default blend
       return 9;                       // preferment (8) defaults to Direct — scheduler is the goal
     }
@@ -3713,8 +3717,33 @@ export default function Home() {
     if (carry.yeast && yeastType !== 'sourdough' && !isLevainStyle(styleKey) && !isUnleavened) {
       chooseYeast(carry.yeast); confirmSetting('yeast', carry.yeast); setLastYeastShown(carry.yeast); steps.push(7);
     }
+    // Round 37 (10, owner): the Preferment step is always preselected in Custom, never skipped: last time's when the
+    // planner has a plan for it at this bake (or no bake time yet), else the one that fits (biga, else poolish, else
+    // direct), judged by the planner's own check at this bake (earliestPrefermentBake, maxDays 0), to check like the rest.
+    const pick = prefermentPreselection(carry.preferment ?? null);
+    if (pick) { choosePreferment(pick.type); confirmSetting('method', pick.type); setPrefPresetWhy(pick.why); steps.push(8); }
     if (steps.length) setPresetSteps(previous => [...new Set([...previous, ...steps])]);
     return steps.length > 0;
+  }
+  function prefermentPreselection(last: PrefermentType | null): {type: PrefermentType; why: 'last'|'fits'} | null {
+    // After a recipe the recipe's own method is adopted (round 9 E): nothing is preselected over it.
+    if (!styleKey || recipeGenerated || isLevainStyle(styleKey) || yeastType === 'sourdough' || isUnleavened || prefermentChosen) return null;
+    const protocol = getBreadProtocol(styleKey);
+    if (enrichedDirectOnly) return null;
+    const allowed = (t: PrefermentType) => !protocol || protocol.supportedPreferments.includes(t);
+    const fits = (t: PrefermentType) => t === 'none' || !eatTime || prefermentFitsAt(t as 'biga'|'poolish', eatTime);
+    if (last && allowed(last) && fits(last)) return {type: last, why: 'last'};
+    if (!eatTime) return null;
+    const first = (['biga','poolish','none'] as PrefermentType[]).find(t => allowed(t) && fits(t));
+    return first ? {type: first, why: first === last ? 'last' : 'fits'} : null;
+  }
+  function prefermentFitsAt(type: 'biga'|'poolish', bake: Date): boolean {
+    if (!styleKey) return false;
+    try {
+      const found = earliestPrefermentBake({...poolishInputs,now:Date.now(),blocks:[],kitchenTemp,fridgeTemp,styleKey,flourStrength,preheatMin:planPreheatMin,exitLeadMin,
+        mixerType:(mixerType??'hand') as MixerType,numItems,mixingBatches:selectedMixingBatches,allowNight:true,type,storages:prefStoragesFor(type),from:bake,maxDays:0});
+      return !!found && +found.bake === +bake;
+    } catch { return false; }
   }
   function chooseMode(key: 'simple' | 'custom') {
     const profile = styleKey ? getBreadProtocol(styleKey) : undefined;
@@ -4129,7 +4158,7 @@ export default function Home() {
     if (from === 1 && !styleKey) return;
     if (from === 8 && !prefermentChosen) return;
     if (from === 3) setCustomKitchenConfirmed(true);
-    if (from === 3 || from === 6 || from === 7) setPresetSteps(previous => previous.filter(step => step !== from));
+    if (from === 3 || from === 6 || from === 7 || from === 8) setPresetSteps(previous => previous.filter(step => step !== from));
     // Flour is settled only by choosing a product or entering a flour type.
     if (from === 6 && (!flourAnswered || archivedFlourNames.length)) return;
     markStepSettled(from);
@@ -4540,7 +4569,7 @@ export default function Home() {
     if (!event.dough_snapshot) return false;
     if (!await confirmLocalReplacement(!!opts?.rebake)) return false;
     isRestoringRef.current = true;
-    lastCustomCarryRef.current = null; setPresetSteps([]); setLastKitchenTemp(null); setLastYeastShown(null);
+    lastCustomCarryRef.current = null; setPresetSteps([]); setLastKitchenTemp(null); setLastYeastShown(null);setPrefPresetWhy(null);
     setPlanMoved(null); acceptedAmountsRef.current = null; switchFromRef.current = null;
     // The bake being opened owns the journal entry from this very update (see journalId).
     { const id = opts?.rebake ? null : opts?.journalId ?? null; try { setCurrentJournalId(id); } catch {} setJournalId(id); }
@@ -4774,7 +4803,7 @@ export default function Home() {
       // its bake time.
       setConfirmedSettings(previous=>previous.filter(item=>!item.startsWith('climate=')));
       setLastKitchenTemp(typeof snap.kitchenTemp==='number'?snap.kitchenTemp:null);
-      lastCustomCarryRef.current=null;setPresetSteps([]);setLastYeastShown(null);
+      lastCustomCarryRef.current=null;setPresetSteps([]);setLastYeastShown(null);setPrefPresetWhy(null);
       if (snap.styleKey && snap.tab==='custom') { setCustomBakeQuestion(true); setQuickRebake(true); setAdvancedHighestStep(value=>Math.max(value,snap.advancedHighestStep??10,10)); setSetupOverview(false); openDestination('batch'); setBatchView('kitchen'); scrollToStepTop(); }
       else if (snap.styleKey) { openDestination('batch'); setBatchView('quantity'); }
       // Round 35 (owner): a Simple bake again plans in instant, as every Simple bake (a bake saved before kept its type).
@@ -5048,7 +5077,8 @@ export default function Home() {
         ? (prefermentType !== 'none' ? localName(PREFERMENT_TYPES[prefermentType]) : t('preferment.direct'))
         : null,
       prefilled: profileFields.has('preferment'),
-      gap: fr ? 'Le préferment n\u2019est pas confirmé' : 'Preferment not confirmed',
+      check: !levainStyle && presetSteps.includes(8),
+      gap: !levainStyle && presetSteps.includes(8) ? (fr ? 'Vérifiez le préferment pour cette fournée.' : 'Check the preferment for this bake.') : fr ? 'Le préferment n\u2019est pas confirmé' : 'Preferment not confirmed',
     } as StepDef] : []),
     { id: 7, group: 'dough', chip: fr ? 'Levure' : 'Yeast', title: t('steps.7.title'),
       value: yeastType && !(enrichedDirectOnly && yeastType === 'sourdough') ? localName(YEAST_TYPES[yeastType]) : null,
@@ -5327,9 +5357,10 @@ export default function Home() {
     if (!recipeGenerated || !bakeType) return;
     rememberLastEquipment({bakeType,oven:ovenPicked&&confirmed('oven',ovenType)?ovenType:null,mixer:mixerPicked&&confirmed('mixer',mixerType)?mixerType:null,
       yeast:yeastType&&yeastType!=='sourdough'&&confirmed('yeast',yeastType)?yeastType:null,
-      kitchenTemp:kitchenAnswered?kitchenTemp:null,fridgeTemp:tab==='custom'?fridgeTemp:null,flour:flourChosen&&!archivedFlourNames.length&&!(styleKey&&STYLE_DEFAULT_BLENDS[styleKey])?flourBlend:null});
+      kitchenTemp:kitchenAnswered?kitchenTemp:null,fridgeTemp:tab==='custom'?fridgeTemp:null,flour:flourChosen&&!archivedFlourNames.length&&!(styleKey&&STYLE_DEFAULT_BLENDS[styleKey])?flourBlend:null,
+      preferment:tab==='custom'&&prefermentChosen&&yeastType!=='sourdough'?prefermentType:null});
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [recipeGenerated, bakeType, ovenType, mixerType, yeastType, confirmedSettings, kitchenTemp, fridgeTemp, flourChosen, flourBlend, tab]);
+  }, [recipeGenerated, bakeType, ovenType, mixerType, yeastType, confirmedSettings, kitchenTemp, fridgeTemp, flourChosen, flourBlend, tab, prefermentChosen, prefermentType]);
   const equipmentFromProfile = profileFields.has('oven') && ovenPicked;
   const equipmentChoices = <>
     {!compactPiadina && equipmentPanel==='mixer' && ovenPicked && <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',gap:12,marginBottom:12,fontSize:14}}>
@@ -6915,7 +6946,7 @@ export default function Home() {
                 <PrefermentPicker
                   selected={prefermentChosen ? prefermentType : null}
                   chooseMethod
-                  onSelect={method=>{choosePreferment(method);confirmSetting('method',method);if(method==='levain')chooseYeast('sourdough');else if(yeastType==='sourdough'||!yeastType)chooseYeast('instant');}}
+                  onSelect={method=>{setPrefPresetWhy(null);choosePreferment(method);confirmSetting('method',method);if(method==='levain')chooseYeast('sourdough');else if(yeastType==='sourdough'||!yeastType)chooseYeast('instant');}}
                   flourPct={prefermentFlourPct}
                   suggestedFlourPct={20}
                   totalFlourGrams={advancedRecipe?.flour ?? (styleKey ? numItems * itemWeight / (1 + (ALL_STYLES[styleKey].hydration + ALL_STYLES[styleKey].salt + ALL_STYLES[styleKey].oil + ALL_STYLES[styleKey].sugar) / 100) : undefined)}
@@ -6945,6 +6976,7 @@ export default function Home() {
                   {prefYeastClearedLine('biga')}
                 </fieldset>}}
                 />
+                {prefPresetWhy&&prefermentChosen&&<p data-pref-preset={prefPresetWhy}>{prefPresetWhy==='last'?(fr?'Comme la dernière fois — vérifiez-le pour cette fournée.':'As last time — check it for this bake.'):(fr?'Adapté à votre timing':'Fits your timing')}</p>}
                 {prefermentChosen&&(()=>{
                   // 14 Nov 2026: a preferment chosen for a bake that is too close (from My choices,
                   // or after the bake time) left the baker on a plan starting in the past. Say so

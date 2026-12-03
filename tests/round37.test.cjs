@@ -185,3 +185,17 @@ test('13: the too-late sheet offers the slowest faster style whose shortest plan
   // 4 h away at 22 °C: Neapolitan (8.25 h) and Roman (4.25 h) do not fit, pan pizza (3.25 h) does.
   assert.ok(shortestHours('pan', 22) <= 4 && shortestHours('roman', 22) > 4 && shortestHours('neapolitan', 22) > 4);
 });
+
+// ── 10. Preferment remembered as a pre-tick, never a skip ──────────────────────────────────────────────────────
+test('10: Custom preselects last time’s preferment when it fits this bake, else biga, poolish, direct; to check', () => {
+  const page = fs.readFileSync(path.join(__dirname, '../app/[locale]/page.tsx'), 'utf8');
+  assert.match(page, /if \(last && allowed\(last\) && fits\(last\)\) return \{type: last, why: 'last'\};/);
+  assert.match(page, /\(\['biga','poolish','none'\] as PrefermentType\[\]\)\.find\(t => allowed\(t\) && fits\(t\)\)/);
+  assert.match(page, /type,storages:prefStoragesFor\(type\),from:bake,maxDays:0\}\);/, 'the planner’s own check at this bake');
+  assert.match(page, /if \(showPrefermentChoice && \(!prefermentChosen \|\| presetSteps\.includes\(8\)\)\) return 8;/, 'never skipped');
+  assert.match(page, /'Adapté à votre timing':'Fits your timing'/);
+  assert.match(page, /preferment:tab==='custom'&&prefermentChosen&&yeastType!=='sourdough'\?prefermentType:null/, 'remembered from Custom bakes only');
+  assert.match(page, /if \(!styleKey \|\| recipeGenerated \|\|/, 'after a recipe the recipe’s method is adopted (round 9 E)');
+  const profile = fs.readFileSync(path.join(__dirname, '../app/lib/profile.ts'), 'utf8');
+  assert.match(profile, /next\[bakeType === 'bread' \? 'prefBread' : 'prefPizza'\] = preferment;/);
+});
