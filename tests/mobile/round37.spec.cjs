@@ -143,5 +143,22 @@ for(const lang of ['en','fr']){
     expect(errors).toEqual([]);
    });
   }
+
+  test('11: Start now beside Today: the earliest bake whose plan starts within 15 minutes; both chips fit',async({page})=>{
+   test.setTimeout(180000);
+   await start(page,SGT('2026-12-02T11:00'),lang);
+   await toBakeTime(page,fr);
+   const chip=page.locator('[data-start-now]:visible');
+   const t0=Date.now();
+   await expect(chip).toContainText(L(/^Start now ?bake (at )?/,/^Commencer maintenant ?cuisson /));
+   console.log('start-now chip after',Date.now()-t0,'ms');
+   // The same bake as Today: one chip (Start now says more).
+   await expect(page.locator('[data-today-chip]:visible')).toHaveCount(0);
+   for(const line of await chip.locator('span, small').all())expect(await line.evaluate(e=>e.getClientRects().length)).toBe(1);
+   await noOverflow(page);
+   await page.screenshot({path:test.info().outputPath(`r37-start-now-${lang}.png`)});
+   await chip.tap();
+   await expect.poll(async()=>{const s=await stored(page);return s?.startTime?s.startTime>=SGT('2026-12-02T11:00')&&s.startTime<=SGT('2026-12-02T11:30'):false;},{timeout:20000}).toBe(true);
+  });
  });
 }

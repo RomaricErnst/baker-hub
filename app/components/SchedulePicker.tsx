@@ -2317,6 +2317,10 @@ function UnleavenedSchedulePicker(props: SchedulePickerProps) {
   </section>;
 }
 
+/** Round 37 (11): a plan that starts within this many minutes starts "now" (the planner never starts before the next
+ *  quarter hour plus 15 minutes to get ready). */
+const START_NOW_MIN = 30;
+
 export default function SchedulePicker(props: SchedulePickerProps) {
   return getBreadProtocol(props.styleKey)?.method === 'unleavened'
     ? <UnleavenedSchedulePicker {...props} /> : <FermentedSchedulePicker {...props} />;
@@ -8801,9 +8805,48 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
     }catch{return null;}
   // eslint-disable-next-line react-hooks/exhaustive-deps
   },[eatTimeSet,isSourdough,styleKey,kitchenTemp,prefermentType,numItems,mixingBatches,preheatMin,planLadder,localBlocks]);
+  // Round 37 (11, the most requested): "Start now · bake at 7:15pm": the earliest bake whose automatic plan starts
+  // as soon as the planner can (within START_NOW_MIN: the next quarter hour and 15 minutes to get ready), with the busy times and the night rule (no undeclared night step, no bake or preheat in
+  // the night: when the first such bake is in the night, the first one after it, said in one line). Commercial yeast
+  // only, as the Today chip; a sourdough plan starts with the starter (said in one line instead).
+  const startNowTarget=useMemo(()=>{
+    if(eatTimeSet||!styleKey)return null;
+    if(isSourdough)return {candidate:null,skippedNight:false,sourdough:true};
+    try{
+      const now=Date.now();
+      const need=shortestHours(styleKey,kitchenTemp)??1;
+      const presets=loadProfile()?.blockers;
+      const blocksFor=(bake:Date):AvailabilityBlock[]=>localBlocks.length?localBlocks.map(({label,from,to})=>({label,from,to})):presets?personBlocksForBake(new Date(now),bake,presets,loadCustomBusy(),otherBakeBusy):[];
+      let skippedNight=false;
+      const first=Math.ceil((now+need*3600000)/900000)*900000;
+      for(let t=first;t<=now+(need+30)*3600000;t+=900000){
+        const bake=new Date(t),blocks=blocksFor(bake);
+        if(isTimeBlocked(bake,blocks)||isTimeBlocked(+bake-preheatMin*60000,blocks))continue;
+        const plan=automaticCommercialPlan({...planCtx(),now},blocks,bake,{});
+        if(!plan.times)continue;
+        const firstAction=+plan.times.start-plan.times.prefHours*3600000;
+        if(firstAction<now-60000)continue;
+        // The planner's own earliest start is the next quarter hour with 15 minutes to get ready (11:00 → 11:30 at the
+        // latest), so "now" is any start within START_NOW_MIN.
+        if(firstAction>now+START_NOW_MIN*60000)continue;
+        const s=buildSchedule(plan.times.start,bake,blocks,kitchenTemp,preheatMin,mixerType,styleKey,numItems,mixingBatches,false,1,exitLeadMin,planLadder);
+        const acts=[...(s.availabilityActions??[]),...(plan.times.prefHours>0?[{id:'preferment',at:new Date(firstAction)}]:[])].filter(a=>+a.at>=now);
+        if(findAvailabilityConflicts(acts,blocks,now).length)continue;
+        if(newNightHandsOn(acts,blocks).length||suggestedBakeInNight(bake,preheatMin,suggestionNights(now,bake,blocks))){skippedNight=true;continue;}
+        return {candidate:{start:plan.times.start,bake,prefHours:plan.times.prefHours,inFridge:plan.times.inFridge,blocks},skippedNight,sourdough:false};
+      }
+      return {candidate:null,skippedNight,sourdough:false};
+    }catch{return null;}
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  },[eatTimeSet,isSourdough,styleKey,kitchenTemp,prefermentType,numItems,mixingBatches,preheatMin,planLadder,localBlocks,Math.floor(Date.now()/900000)]);
+  const startNowChip=startNowTarget?.candidate?<button type="button" data-start-now key="start-now" onClick={()=>applySuggestedTarget(startNowTarget.candidate!)}>{(()=>{const bake=startNowTarget.candidate!.bake;const today=bake.toDateString()===new Date().toDateString();const when=today?fmtCardHM(bake,isFr):fmtCardDT(bake,isFr);
+    // Two lines, as the other chips' sublines: the label never wraps mid-phrase at 320 px (« Commencer maintenant » / « cuisson à 19h30 »).
+    return <><span style={{display:'block'}}>{isFr?'Commencer maintenant':'Start now'}</span><small style={{display:'block'}}>{isFr?`cuisson ${today?'à ':''}${when}`:`bake ${today?'at ':''}${when}`}</small></>;})()}</button>:null;
+  const startNowNote=startNowTarget?.sourdough&&mode==='simple'&&simpleStarterAnswer!=='ready'?<p data-start-now-note style={{fontSize:14,color:'var(--ash)',margin:'0 0 8px'}}>{isFr?'Commencer maintenant demande un levain bien monté : il faut d’abord le rafraîchir.':'Starting now needs a bubbly starter: it needs a feed first.'}</p>
+    :startNowTarget?.candidate&&startNowTarget.skippedNight?<p data-start-now-note style={{fontSize:14,color:'var(--ash)',margin:'0 0 8px'}}>{isFr?'En commençant maintenant, la première cuisson tomberait la nuit : voici la première après.':'Starting now, the first bake would fall in the night: this is the first one after it.'}</p>:null;
   const todayChip=todayTarget?.candidate?<button type="button" data-today-chip key="today" onClick={()=>applySuggestedTarget(todayTarget.candidate!)}>{isFr?'Aujourd’hui':'Today'} · {fmtCardHM(todayTarget.candidate.bake,isFr)}</button>:null;
   const tooLateToday=todayTarget?.tooLateH?<p data-too-late-today style={{fontSize:14,color:'var(--ash)',margin:'0 0 8px'}}>{isFr?`Trop tard pour aujourd’hui : cette pâte demande environ ${todayTarget.tooLateH} h.`:`Too late for today: this dough needs about ${todayTarget.tooLateH} h.`}</p>:null;
-  const targetChoices=<div className="bh-target-choices">{[...(!eatTimeSet&&todayChip?[todayChip]:[]),...shownTargets.filter(c=>eatTimeSet||!todayTarget?.candidate||c.bake.toDateString()!==todayTarget.candidate.bake.toDateString()).map(candidate=><button type="button" key={+candidate.bake} data-suggest-bake={+candidate.bake} onClick={()=>applySuggestedTarget(candidate)}>{candidate.bake.toDateString()===pendingEatTime.toDateString()&&suggestedTargets.every(other=>other.bake.toDateString()===pendingEatTime.toDateString())?fmtCardHM(candidate.bake,isFr):fmtCardDT(candidate.bake,isFr)}{candidate.assistance?<small style={{display:'block'}}>{isFr?`Vérifier ${candidate.assistance} interventions à assurer`:`Review ${candidate.assistance} steps needing cover`}</small>:null}{leverLine(candidate)&&<small style={{display:'block'}} data-suggest-levers>{leverLine(candidate)}</small>}{eatTimeSet&&candidate.clearedAction&&<small style={{display:'block'}}>{foldActionLabel(candidate.clearedAction.id,locale,mixingBatches)??conflictNames[candidate.clearedAction.id]?.[isFr?0:1]} · {fmtCardHM(candidate.clearedAction.at,isFr)}</small>}</button>)]}</div>;
+  const targetChoices=<div className="bh-target-choices">{[...(!eatTimeSet&&todayChip&&!(startNowTarget?.candidate&&todayTarget?.candidate&&+startNowTarget.candidate.bake===+todayTarget.candidate.bake)?[todayChip]:[]),...(!eatTimeSet&&startNowChip?[startNowChip]:[]),...shownTargets.filter(c=>eatTimeSet||!todayTarget?.candidate||c.bake.toDateString()!==todayTarget.candidate.bake.toDateString()).map(candidate=><button type="button" key={+candidate.bake} data-suggest-bake={+candidate.bake} onClick={()=>applySuggestedTarget(candidate)}>{candidate.bake.toDateString()===pendingEatTime.toDateString()&&suggestedTargets.every(other=>other.bake.toDateString()===pendingEatTime.toDateString())?fmtCardHM(candidate.bake,isFr):fmtCardDT(candidate.bake,isFr)}{candidate.assistance?<small style={{display:'block'}}>{isFr?`Vérifier ${candidate.assistance} interventions à assurer`:`Review ${candidate.assistance} steps needing cover`}</small>:null}{leverLine(candidate)&&<small style={{display:'block'}} data-suggest-levers>{leverLine(candidate)}</small>}{eatTimeSet&&candidate.clearedAction&&<small style={{display:'block'}}>{foldActionLabel(candidate.clearedAction.id,locale,mixingBatches)??conflictNames[candidate.clearedAction.id]?.[isFr?0:1]} · {fmtCardHM(candidate.clearedAction.at,isFr)}</small>}</button>)]}</div>;
 
   // The starter's own questions. Custom levain shows them on the Starter step
   // (schedulerSection 'starter') and leaves the bake-time step to the plan.
@@ -9399,7 +9442,7 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
             :(isFr?'Aucun planning entièrement en journée ne convient à cet enfournement.':'No daytime plan fits this bake time.')}</p>}
         {searchingTargets&&eatTimeSet&&!currentCandidateValid&&<p role="status" data-searching-bakes>{isFr?'Recherche du premier créneau compatible…':'Finding the first available baking time…'}</p>}
         {/* Custom's single list of alternatives; Simple uses its decision card. */}
-        {!eatTimeSet&&tooLateToday}{(!eatTimeSet||(!currentCandidateValid&&mode!=='simple'&&!inputsOnly))&&(shownTargets.length>0||(!eatTimeSet&&!!todayChip))&&<div className="bh-target-presets"><p>{eatTimeSet?(shownTargets[0]?.assistance?(isFr?'Ce créneau laisse le temps au levain. Certaines interventions nécessitent de l’aide.':'This bake gives the starter time to mature. Some steps need someone available.'):(isFr?'Ces enfournements conviennent à votre planning :':'These baking times fit your plan:')):(isFr?'Enfournements proposés':'Suggested baking times')}</p>{targetChoices}</div>}
+        {!eatTimeSet&&tooLateToday}{!eatTimeSet&&startNowNote}{(!eatTimeSet||(!currentCandidateValid&&mode!=='simple'&&!inputsOnly))&&(shownTargets.length>0||(!eatTimeSet&&(!!todayChip||!!startNowChip)))&&<div className="bh-target-presets"><p>{eatTimeSet?(shownTargets[0]?.assistance?(isFr?'Ce créneau laisse le temps au levain. Certaines interventions nécessitent de l’aide.':'This bake gives the starter time to mature. Some steps need someone available.'):(isFr?'Ces enfournements conviennent à votre planning :':'These baking times fit your plan:')):(isFr?'Enfournements proposés':'Suggested baking times')}</p>{targetChoices}</div>}
         {eatTimeSet&&!currentCandidateValid&&!recipeGenerated&&suggestedTargets.length===0&&!searchingTargets&&!readinessUnsupported&&(!isSourdough||lastFedAge||knownPeakTime)&&<p role="status">{repairBlocks.length
           ?<>{isFr?'Les durées de préparation et vos indisponibilités ne laissent aucun créneau vérifié.':'Preparation and your unavailable hours leave no verified baking time.'}{' '}<button type="button" className="bh-back-action" data-decision-availability style={{minHeight:44}} onClick={openAvailability}>{isFr?'Modifier ces moments':'Change these times'}</button></>
           :(isFr?'La préparation nécessite plus de temps. Choisissez un autre jour de cuisson.':'Preparation needs more time. Choose a later baking day.')}</p>}

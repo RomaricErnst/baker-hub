@@ -199,3 +199,14 @@ test('10: Custom preselects last time’s preferment when it fits this bake, els
   const profile = fs.readFileSync(path.join(__dirname, '../app/lib/profile.ts'), 'utf8');
   assert.match(profile, /next\[bakeType === 'bread' \? 'prefBread' : 'prefPizza'\] = preferment;/);
 });
+
+// ── 11. Start now ────────────────────────────────────────────────────────────────────────────────────────────────
+test('11: Start now: the earliest bake whose automatic plan starts now, with busy times and the night rule', () => {
+  const picker = fs.readFileSync(path.join(__dirname, '../app/components/SchedulePicker.tsx'), 'utf8');
+  assert.match(picker, /const START_NOW_MIN = 30;/);
+  assert.match(picker, /if\(firstAction>now\+START_NOW_MIN\*60000\)continue;/);
+  assert.match(picker, /if\(findAvailabilityConflicts\(acts,blocks,now\)\.length\)continue;/);
+  assert.match(picker, /if\(newNightHandsOn\(acts,blocks\)\.length\|\|suggestedBakeInNight\(bake,preheatMin,suggestionNights\(now,bake,blocks\)\)\)\{skippedNight=true;continue;\}/);
+  assert.match(picker, /'Starting now, the first bake would fall in the night: this is the first one after it\.'/);
+  assert.match(picker, /'Starting now needs a bubbly starter: it needs a feed first\.'/);
+});
