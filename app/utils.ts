@@ -1685,15 +1685,19 @@ export function buildSchedule(
     const plan = build(chosen.mode, hot);
     return chosen.mode === 'generic' ? plan : { ...plan, finalProofBound: 'style' };
   }, availabilityBlocks, kitchenTemp, ladder);
-  // Baguette keeps round 7's rule exactly (byte-identical): the final-plan guard below would re-time 44 of its 3,840
-  // swept Simple plans (two fridge trips where main's final plan has one), an owner question, not part of round 39.
-  if (chosen.mode === 'generic' || styleKey === 'baguette') return styled;
+  if (chosen.mode === 'generic') return styled;
   // Round 39: the owner limits hold against main's FINAL plan (generic bound, then the one-trip ladder), not only
   // against main's plan before the ladder: the ladder can clear a clash or a night step for main's plan that it
   // cannot clear for the style's (pain de campagne, Tuesday noon, work + nights, 15–17 h: one more clash).
+  // Round 40 (owner): baguette too; its style bound no longer sends a Simple plan into the fridge twice where the
+  // generic plan, after the ladder, goes in once. Its plan before round 40 is the style's, so the generic plan
+  // replaces it only where it adds no clash, no night step and no invalid preparation of its own (Tuesday noon,
+  // work + nights, 12–15 h: the one-trip plan would shape at night; the style's second trip avoids it).
   const generic = build('generic');
   const main = simplerHotPlan(generic, hot => build('generic', hot), availabilityBlocks, kitchenTemp, ladder);
-  return keepsMainPlan(styled, main, generic, availabilityBlocks) ? styled : main;
+  if (keepsMainPlan(styled, main, generic, availabilityBlocks)) return styled;
+  if (styleKey === 'baguette' && !noWorseThan(main, styled, availabilityBlocks)) return styled;
+  return main;
 }
 
 /** The style's plan keeps what main's plan promised (owner limits, round 7 and round 39): no newly invalid
@@ -1706,6 +1710,15 @@ function keepsMainPlan(plan: ScheduleResult, main: ScheduleResult, mainBeforeLad
     && [...nightActionIds(plan, blocks)].every(id => night.has(id))
     && (main.totalColdHours > 0 || !(plan.totalColdHours > 0))
     && fridgeSpellCount(plan) <= fridgeSpellCount(main);
+}
+
+/** `plan` adds nothing `than` avoids: no newly invalid preparation, no more clashes, no hands-on step between
+ * 22:00 and 07:00 that `than` does not have there (round 40, baguette's fallback to the generic plan). */
+function noWorseThan(plan: ScheduleResult, than: ScheduleResult, blocks: AvailabilityBlock[]): boolean {
+  const night = nightActionIds(than, blocks);
+  return (!plan.preparationInvalid || !!than.preparationInvalid)
+    && (plan.availabilityConflicts?.length ?? 0) <= (than.availabilityConflicts?.length ?? 0)
+    && [...nightActionIds(plan, blocks)].every(id => night.has(id));
 }
 
 /** The style's own apprêt (baguette), kept only where it keeps what the generic bound's plan promised. */
