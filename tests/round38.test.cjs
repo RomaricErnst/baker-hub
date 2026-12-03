@@ -65,7 +65,7 @@ test('2: a starter at its peak now can be mixed now: the solver\'s known-peak ba
 });
 
 // ── 3. The country loaf's rest out of the fridge: reported, engine unchanged ────────────────────────────────────
-test('3: at 19 °C a free plan takes a levain loaf out at the preheat and the yeasted country loaf 5 h before the bake', () => {
+test('3: at 19 °C a free plan takes a levain loaf out at the preheat and the yeasted country loaf 2.5 h before the bake (round 39)', () => {
   const { utils } = require('./load-production.cjs');
   const at = (s) => new Date(Date.parse(s + '+08:00'));
   const lead = (style, sourdough, ladder) => {
@@ -75,8 +75,9 @@ test('3: at 19 °C a free plan takes a levain loaf out at the preheat and the ye
   };
   // Levain (Forkish, The Perfect Loaf: straight from the fridge; King Arthur: at least 45 min): out with the preheat.
   assert.equal(lead('pain_levain', true, 'all'), 0.75);
-  // Pain de campagne is a commercial-yeast dough (0.15 % instant): 45 min warm-up + the generic 3.5 h final proof
-  // bound + 45 min preheat. Kept this round (see CLAUDE.md round 38, item 3): a change is an owner decision.
-  assert.equal(lead('pain_campagne', false, 'all'), 5);
-  assert.equal(lead('pain_campagne', false, 'hot'), 5);
+  // Pain de campagne is a commercial-yeast dough (0.15 % instant). Round 38 kept the generic bound (out 5 h: 45 min
+  // warm-up + 3.5 h + 45 min preheat); round 39 (owner decision A) gives it its own apprêt: out 2.5 h before the bake
+  // (45 min warm-up + 1 h + 45 min preheat; tests/round39.test.cjs).
+  assert.equal(lead('pain_campagne', false, 'all'), 2.5);
+  assert.equal(lead('pain_campagne', false, 'hot'), 2.5);
 });
