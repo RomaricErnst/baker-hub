@@ -9388,10 +9388,17 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
                 return fmtCardDT(dt,isFr);
               })() : (isFr?'Choisir la date et l’heure':'Choose date and time')}
             </div>
+            <span id="bh-bake-time-long" className="bh-visually-hidden">{pickerDate ? (() => {
+              const [y, m, d] = pickerDate.split('-').map(Number);
+              const dt = new Date(y, m - 1, d); dt.setHours(pickerHour ?? 18, pickerMinute);
+              return `${dt.toLocaleDateString(isFr?'fr-FR':'en-GB',{weekday:'long',day:'numeric',month:'long'})}, ${fmtCardHM(dt,isFr)}`;
+            })() : ''}</span>
             <input
               ref={dateInputRef}
               type="datetime-local"
               aria-label={isFr?'Date et heure de cuisson':'Bake date and time'}
+              // Round 37 (C.md 3.6): the long date for a screen reader ("Saturday 5 December, 7:00pm"), not the raw value.
+              aria-describedby="bh-bake-time-long"
               // The proposal is the input's value from the start: iOS opens its native wheel on the value it has
               // when the tap lands, and an empty input opens on today. (Round 31 tried an empty value until focus
               // for screen readers; WebKit kept it empty and the wheel would open on now, so it was dropped.)
@@ -9519,7 +9526,8 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
           <input type="time" aria-label={isFr?'Je me lève à':'Awake at'} value={presetHours('sleep').to} onChange={e=>setSleepHours(presetHours('sleep').from,e.target.value)} style={{minHeight:44,padding:'0 8px',border:'1px solid var(--border)',borderRadius:8,background:'#fff',font:'inherit'}}/>
         </div>}
         {/* No weekday in the plan (a weekend bake): the row would do nothing. */}
-        {(isWorkActive||workdays.length>0)&&!askWeekday&&<div data-busy-row="weekday" style={{display:'flex',alignItems:'center',gap:8,flexWrap:'wrap'}}>
+        {/* Round 37 (A.md): just answered No, the unticked row is not shown (it read as added); later bakes show it. */}
+        {(isWorkActive||workdays.length>0)&&!askWeekday&&!(weekdayAnswered&&!isWorkActive)&&<div data-busy-row="weekday" style={{display:'flex',alignItems:'center',gap:8,flexWrap:'wrap'}}>
           <label style={{display:'inline-flex',alignItems:'center',gap:10,minHeight:44,fontSize:15,color:'var(--char)',cursor:'pointer'}}>
             <input type="checkbox" checked={isWorkActive} onChange={toggleWork} style={{width:22,height:22,margin:0,accentColor:'var(--terra)'}}/>
             <span>{isFr?WEEKDAY_DAYTIMES.fr:WEEKDAY_DAYTIMES.en} · {hoursRange(presetHours('work').from,presetHours('work').to,isFr)}</span>

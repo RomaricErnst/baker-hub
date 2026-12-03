@@ -1165,6 +1165,8 @@ export default function Home() {
   // Round 37 (12): the Recipe's baker's % column in Simple, remembered per device.
   const [bakersPct, setBakersPct] = useState(false);
   const [weekdayLineAnswered, setWeekdayLineAnswered] = useState(false);
+  // Round 37 (B.md 2): Bake again of a sourdough bake preselects last time's starter answer on its screen.
+  const [lastStarterAnswer, setLastStarterAnswer] = useState<'counter'|'fridge'|'unknown'|null>(null);
   useEffect(() => { try { if (localStorage.getItem('bh_bakers_pct') === '1') setBakersPct(true); } catch {} }, []);
   const setBakersPctAndPersist = (on: boolean) => { setBakersPct(on); try { localStorage.setItem('bh_bakers_pct', on ? '1' : '0'); } catch {} };
   const [measure, setMeasure] = useState<MeasureMode>(() => {
@@ -1765,7 +1767,7 @@ export default function Home() {
     isRestoringRef.current = true;
     setPlanMoved(null); acceptedAmountsRef.current = null;
     // A restored bake carries its own answers (round 34): no carry from the last bake, no preset steps to pass.
-    lastCustomCarryRef.current = null; setPresetSteps([]); setLastKitchenTemp(null); setLastYeastShown(null);setPrefPresetWhy(null);
+    lastCustomCarryRef.current = null; setPresetSteps([]); setLastKitchenTemp(null); setLastYeastShown(null);setPrefPresetWhy(null);setLastStarterAnswer(null);
     // The restored bake is what is shown (round 28: Reload › Back kept the home screen, and Resume then showed it bare).
     setShowProductHome(false);
     try { setJournalId(session.recipeGenerated ? currentJournalId() : null); } catch {}
@@ -3405,7 +3407,7 @@ export default function Home() {
     const lastPref = bt === 'bread' ? last.prefBread : last.prefPizza;
     const keptPref = lastPref === 'none' || lastPref === 'poolish' || lastPref === 'biga' ? lastPref as PrefermentType : null;
     lastCustomCarryRef.current = { oven: keptOven, mixer: keptMixer, flour: keptFlour, yeast: keptYeast, fridge: keptFridge, profileOven: false, preferment: keptPref };
-    setPresetSteps([]); setLastYeastShown(null);setPrefPresetWhy(null); setSimpleOvenChanged(false); setSimpleOvenChoiceOpen(false);
+    setPresetSteps([]); setLastYeastShown(null);setPrefPresetWhy(null);setLastStarterAnswer(null); setSimpleOvenChanged(false); setSimpleOvenChoiceOpen(false);
     // The kitchen of the last recipe presets the Kitchen page (18 Nov 2026 retention round 4: a new bake from scratch
     // was back at 22 °C); round 34: it is asked every time, so it is not confirmed here. The profile's fridge still wins below.
     if (typeof last.kitchenTemp === 'number' && last.kitchenTemp >= 10 && last.kitchenTemp <= 40) {
@@ -3831,6 +3833,18 @@ export default function Home() {
       ? `organisation:${modeChosen}:${tab}:${setupOverview}:${tab === 'simple' ? activeStep : advancedStep}:${equipmentPanel}`
       : `${destination}:${destination === 'batch' ? batchView : destination === 'protocol' ? protocolView : destination === 'service' ? serviceView : ''}:${companionVisible ? companionPhase : ''}`;
   usePageTop(visiblePageKey);
+  // Round 37 (C.md 3.6, screen readers): the document title follows the screen, its visible page title first.
+  const baseTitleRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    if (baseTitleRef.current === null) baseTitleRef.current = document.title;
+    const timer = window.setTimeout(() => {
+      const heading = Array.from(document.querySelectorAll('h1')).find(h => (h as HTMLElement).offsetParent !== null && h.textContent?.trim());
+      const text = heading?.textContent?.trim();
+      document.title = text && visiblePageKey !== 'home' ? `${text} · Baker Hub` : baseTitleRef.current ?? document.title;
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [visiblePageKey, activeStep, advancedStep, locale]);
 
   function scrollToStepTop() {
 
@@ -3963,6 +3977,8 @@ export default function Home() {
                   if(!carried){if(ovenType)confirmSetting('oven',ovenType);if(mixerType)confirmSetting('mixer',mixerType);}if(!flourChosen)confirmSetting('flour','recipe');adoptRecipeMethod(!!carry?.yeast);
                   // Round 35: the yeast (last time's, else the recipe's) is to check too.
                   setPresetSteps(previous=>[...new Set([...previous,3,6,...(yeastType&&yeastType!=='sourdough'&&!isUnleavened?[7]:[])])]);setAdvancedHighestStep(h=>Math.max(h,CUSTOM_LAST)); setSetupOverview(true);} else {setCustomBakeQuestion(true); setSetupOverview(false);} scrollToStepTop(); }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(()=>{if(batchView==='starter'&&!simpleStarterAnswer&&lastStarterAnswer)applySimpleStarterAnswer(lastStarterAnswer);},[batchView,lastStarterAnswer]);
   function openLateFillings() {
     captureEditReturn();
     setBatchView('fillings');setActiveTab('batch');scrollToStepTop();
@@ -4570,7 +4586,7 @@ export default function Home() {
     if (!event.dough_snapshot) return false;
     if (!await confirmLocalReplacement(!!opts?.rebake)) return false;
     isRestoringRef.current = true;
-    lastCustomCarryRef.current = null; setPresetSteps([]); setLastKitchenTemp(null); setLastYeastShown(null);setPrefPresetWhy(null);
+    lastCustomCarryRef.current = null; setPresetSteps([]); setLastKitchenTemp(null); setLastYeastShown(null);setPrefPresetWhy(null);setLastStarterAnswer(null);
     setPlanMoved(null); acceptedAmountsRef.current = null; switchFromRef.current = null;
     // The bake being opened owns the journal entry from this very update (see journalId).
     { const id = opts?.rebake ? null : opts?.journalId ?? null; try { setCurrentJournalId(id); } catch {} setJournalId(id); }
@@ -4706,6 +4722,7 @@ export default function Home() {
       setHasNotFedYet(null);
       setLastFedAge(null);
       setSimpleStarterAnswer(null);
+      setLastStarterAnswer(rb && (snap.simpleStarterAnswer === 'counter' || snap.simpleStarterAnswer === 'fridge' || snap.simpleStarterAnswer === 'unknown') ? snap.simpleStarterAnswer : null);
       setFeedTime(null);
       setFeed2Time(null);
       setFridgeOutTime(null);
@@ -6374,6 +6391,7 @@ export default function Home() {
                 ))}
                 <button type="button" className="bh-back-action" aria-pressed={simpleStarterAnswer==='ready'} onClick={()=>applySimpleStarterAnswer('ready')}
                   style={{justifySelf:'start',minHeight:44,fontWeight:simpleStarterAnswer==='ready'?700:undefined,textAlign:'left'}}>{fr?'Il est bien monté et bullé en ce moment':'It’s bubbly and risen right now'}</button>
+                {lastStarterAnswer&&simpleStarterAnswer===lastStarterAnswer&&<p data-starter-last style={{margin:0,fontSize:14,color:'var(--ash)'}}>{fr?'Comme la dernière fois — vérifiez-le pour cette fournée.':'As last time — check it for this bake.'}</p>}
                 <button type="button" data-starter-unknown className="bh-back-action" aria-pressed={simpleStarterAnswer==='unknown'} onClick={()=>applySimpleStarterAnswer('unknown')}
                   style={{justifySelf:'start',minHeight:44,fontWeight:simpleStarterAnswer==='unknown'?700:undefined,textAlign:'left'}}>{fr?'Je ne sais pas (je viens de le recevoir)':'I’m not sure (just received it)'}</button>
               </div>
