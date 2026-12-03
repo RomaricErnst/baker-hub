@@ -1,5 +1,6 @@
 'use client';
 import {useId, type CSSProperties} from 'react';
+import { waterFeel, waterFeelWords } from '../utils/waterFeel';
 import { displayTemp, displayWeight, cToDisplay, inputTempToC, tempUnit, type UnitSystem } from '../utils/units';
 const waterText: CSSProperties = {marginTop: 8, fontFamily: 'var(--font-ui)', fontSize: 16, lineHeight: 1.55, color: 'var(--char)'};
 const disclosureStyle: CSSProperties = {minHeight: 44, padding: '10px 0', boxSizing: 'border-box', cursor: 'pointer', fontSize: 16, fontWeight: 600, lineHeight: 1.5};
@@ -40,8 +41,7 @@ export function waterPreparation(waterGrams: number, targetTemp: number, sourceT
  * it is not worth the step. The line then reads as one amount of cool water at
  * the target temperature; the ice method starts here. */
 export const ICE_METHOD_MIN_G = 50;
-/** "Lukewarm" / « tiède » only for a water target at or above this (round 37, item 2). */
-export const LUKEWARM_FROM_C = 30;
+export { WATER_FEEL_BANDS, waterFeel, waterFeelWords, type WaterFeel } from '../utils/waterFeel';
 /** The water/ice split shown on the water line; shared so other instructions
  * (the yeast dilution) count the same liquid water. `cool` marks a small ice
  * correction folded into the water: all of it is liquid, cooled to the target. */
@@ -78,7 +78,8 @@ export function waterGuideLine(args: Parameters<typeof waterSplit>[0] & { locale
     if (args.noScale) return { text: `${args.noScale.water(split.water)} ${liquid} + ${args.noScale.ice(split.ice)}`, help: true };
     return { text: fr ? `${w(split.water)} ${liquid} + ${w(split.ice)} de glace` : `${w(split.water)} ${liquid} + ${w(split.ice)} ice`, help: true };
   }
-  if (source !== 'room') return { text: fr ? `environ ${temp}` : `about ${temp}`, help: true };
+  const feel = waterFeelWords(targetTemp, fr);
+  if (source !== 'room') return { text: fr ? `${feel}, environ ${temp}` : `${feel}, about ${temp}`, help: true };
   if (targetTemp < kitchenTemp - 2 && kitchenTemp - fridgeTemp > 1) {
     const cold = Math.min(grams, Math.round(grams * (kitchenTemp - targetTemp) / (kitchenTemp - fridgeTemp) / 10) * 10);
     if (cold >= grams) return { text: fr ? `froide, sortie du réfrigérateur (environ ${temp})` : `cold, from the fridge (about ${temp})`, help: false };
@@ -86,17 +87,21 @@ export function waterGuideLine(args: Parameters<typeof waterSplit>[0] & { locale
       ? `environ ${temp} : ${w(cold)} sortis du réfrigérateur + ${w(grams - cold)} à température ambiante`
       : `about ${temp}: ${w(cold)} from the fridge + ${w(grams - cold)} at room temperature`, help: false };
   }
-  // Round 37 (2): "lukewarm" is about 35 °C to a baker without a thermometer, who then heats the water and runs the
-  // dough hot. It is kept for a target of 30 °C or more; below that the water is a little warmer than the room.
-  if (targetTemp > kitchenTemp + 2 && targetTemp >= LUKEWARM_FROM_C) return { text: fr ? `tiède, environ ${temp}` : `lukewarm, about ${temp}`, help: false };
-  if (targetTemp > kitchenTemp + 2) return { text: fr ? `un peu plus chaude que la pièce, environ ${temp}` : `a little warmer than the room, about ${temp}`, help: false };
+  // Round 38 (1): water warmer than the room is said by how it feels to the hand (`waterFeelWords`), never against
+  // the room, which the baker cannot judge without a thermometer.
+  if (targetTemp > kitchenTemp + 2) return { text: fr ? `${feel}, environ ${temp}` : `${feel}, about ${temp}`, help: false };
   return { text: fr ? `à température ambiante, environ ${temp}` : `room temperature, about ${temp}`, help: false };
 }
-/** "405 g of cool water, about 21°C" — one line for a small cooling correction. */
+/** "405 g of cool water, about 21°C" — one line for a small cooling correction; the feel word follows the water's
+ *  temperature (round 38: "barely cool" / « à peine fraîche » from 27 °C, as the water line says). */
 export function coolWaterLine(grams: number, targetTemp: number, units: UnitSystem, fr: boolean): string {
+  const f = waterFeel(targetTemp);
+  const adj = fr
+    ? { cold: 'froide', cool: 'fraîche', barelyCool: 'à peine fraîche', lukewarm: 'tiède', warm: 'chaude' }[f]
+    : { cold: 'cold', cool: 'cool', barelyCool: 'barely cool', lukewarm: 'lukewarm', warm: 'warm' }[f];
   return fr
-    ? `${displayWeight(grams,units,'fr')} d’eau fraîche, à environ ${displayTemp(targetTemp,units,'fr')}`
-    : `${displayWeight(grams,units)} of cool water, about ${displayTemp(targetTemp,units,fr?'fr':'en')}`;
+    ? `${displayWeight(grams,units,'fr')} d’eau ${adj}, à environ ${displayTemp(targetTemp,units,'fr')}`
+    : `${displayWeight(grams,units)} of ${adj} water, about ${displayTemp(targetTemp,units,fr?'fr':'en')}`;
 }
 export default function WaterPreparation({waterGrams,targetTemp,kitchenTemp,fridgeTemp,locale,units='metric',source='room',onSourceChange,
   measuredWaterTemp,onMeasuredWaterTempChange,waterMethod='premelt',onWaterMethodChange,

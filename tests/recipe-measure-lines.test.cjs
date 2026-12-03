@@ -5,7 +5,7 @@ const {needsScaleHelp,yeastSpoonMeasure,setPercent,DILUTION_BASE_YEAST_G}=requir
 const {prefermentDilution}=require('../app/utils/prefermentDose.ts');
 const {mixingBatchPlan}=require('../app/utils/mixingBatches.ts');
 const {utils}=require('./load-production.cjs');
-function load(file){const m={exports:{}};const code=ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020,jsx:ts.JsxEmit.ReactJSX}}).outputText;vm.runInNewContext(code,{module:m,exports:m.exports,require:p=>p==='../utils/units'?load('app/utils/units.ts'):require(p)});return m.exports;}
+function load(file){const m={exports:{}};const code=ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020,jsx:ts.JsxEmit.ReactJSX}}).outputText;vm.runInNewContext(code,{module:m,exports:m.exports,require:p=>p==='../utils/units'?load('app/utils/units.ts'):p==='../utils/waterFeel'?load('app/utils/waterFeel.ts'):require(p)});return m.exports;}
 const WaterModule=load('app/components/WaterPreparation.tsx'),Water=WaterModule.default;
 const water=(props)=>renderToStaticMarkup(React.createElement(Water,{fridgeTemp:4,readOnly:true,...props})).replace(/ /g,' ');
 
