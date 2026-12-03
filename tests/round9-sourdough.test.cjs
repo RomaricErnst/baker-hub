@@ -137,7 +137,7 @@ test('S4: the levain % reads the % it was sized from, the same for every flour',
   assert.ok(Math.abs(raw(strong)-levainPlannedPct(strong.sourdough))<=2.5/strong.flour*100+0.05,'within the 5 g rounding');
   // A single % (the baker's, or the planner's raised one) reads as itself.
   assert.equal(levainPlannedPct({starterPctMin:17.5,starterPctMax:17.5}),17.5);
-  assert.match(read('app/components/RecipeOutput.tsx'),/advancedPct=\{custom && sourdough \? pctStr\(levainPlannedPct\(sourdough\)\) : pctOf\(row\.grams\)\}/);
+  assert.match(read('app/components/RecipeOutput.tsx'),/advancedPct=\{pctView && sourdough \? pctStr\(levainPlannedPct\(sourdough\)\) : pctOf\(row\.grams\)\}/);
 });
 
 test('nit: the shaping step after a fridge spell starts with the take-out',()=>{

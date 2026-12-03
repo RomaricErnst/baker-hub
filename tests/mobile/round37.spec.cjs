@@ -1,0 +1,165 @@
+// @ts-check
+const {test,expect}=require('../../.ci-tools/node_modules/@playwright/test');
+
+// 3 Dec 2026 round 37 (the big run before friends; CLAUDE.md, round 37). EN/FR, run at 320 and 390.
+test.use({serviceWorkers:'block'});
+const SGT=s=>Date.parse(s+'+08:00');
+const stored=page=>page.evaluate(()=>JSON.parse(localStorage.getItem('bh_session_v1')||'null'));
+async function start(page,at,lang,profile={version:1,weekdayAsked:true}){
+ await page.clock.install({time:new Date(at)});
+ await page.route('http://127.0.0.1:54321/**',r=>r.fulfill({status:401,contentType:'application/json',body:'{}'}));
+ await page.addInitScript(p=>{if(!localStorage.getItem('bh_profile_v1'))localStorage.setItem('bh_profile_v1',p);},JSON.stringify(profile));
+ await page.goto(lang==='fr'?'/fr':'/');
+}
+async function toBakeTime(page,fr){
+ await page.getByRole('button',{name:'Pizza',exact:true}).tap();
+ await page.getByRole('button',{name:fr?'Napolitaine classique':'Classic Neapolitan',exact:true}).tap();
+ await page.getByRole('button',{name:fr?/^Quantité →$/:/^Quantity →$/}).tap();
+ await page.locator('.bh-batch-actions:visible [data-bh-forward]:visible').first().tap();
+ await page.locator('.bh-batch-actions:visible [data-bh-forward]:visible').tap();
+}
+async function generate(page,fr,at='2026-12-05T19:00'){
+ const time=page.getByLabel(fr?'Date et heure de cuisson':'Bake date and time',{exact:true});
+ await time.fill(at);await time.blur();
+ await page.getByRole('button',{name:fr?'Générer ma recette':'Generate my recipe',exact:true}).tap();
+ const sheet=page.locator('[data-decision-sheet]');
+ if(await sheet.locator('[data-simple-keep-all], [data-simple-keep]').count())await sheet.locator('[data-simple-keep-all], [data-simple-keep]').first().tap();
+ await expect.poll(async()=>(await stored(page))?.recipeGenerated,{timeout:60000}).toBe(true);
+}
+/** Nothing wider than the screen. */
+async function noOverflow(page){
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1)).toBe(true);
+}
+
+for(const lang of ['en','fr']){
+ const fr=lang==='fr',L=(en,f)=>fr?f:en;
+ test.describe(`round 37 (${lang})`,()=>{
+  test.use({timezoneId:'Asia/Singapore',locale:fr?'fr-FR':'en-GB'});
+
+  test('12: Simple recipe: Baker’s % shows the column, remembered; Adjust opens Fine-tune in Custom',async({page})=>{
+   test.setTimeout(180000);
+   const errors=[];page.on('pageerror',e=>errors.push(e.message));
+   await start(page,SGT('2026-12-02T11:00'),lang);
+   await toBakeTime(page,fr);
+   await generate(page,fr);
+   await expect(page.locator('[data-pct-header]')).toHaveCount(0);
+   const toggle=page.locator('[data-bakers-pct-toggle]');
+   await expect(toggle).toHaveText(L(/^Baker’s %/,/^% du boulanger/));
+   await toggle.tap();
+   await expect(page.locator('[data-pct-header]:visible')).toHaveCount(1);
+   await expect(page.locator('[data-pct-header]')).toContainText(L('% of flour','% de farine'));
+   await noOverflow(page);
+   await page.screenshot({path:test.info().outputPath(`r37-bakers-pct-${lang}.png`),fullPage:true});
+   expect(await page.evaluate(()=>localStorage.getItem('bh_bakers_pct'))).toBe('1');
+   await page.reload();
+   const resume=page.getByRole('button',{name:/^Resume|^Reprendre/}).first();if(await resume.isVisible())await resume.tap();
+   await expect(page.locator('[data-pct-header]:visible')).toHaveCount(1);
+   await page.locator('[data-bakers-pct-adjust]').tap();
+   await expect.poll(async()=>(await stored(page))?.tab).toBe('custom');
+   await expect(page.getByRole('heading',{level:1}).filter({visible:true}).first()).toContainText(L('Fine-tune','Peaufine'));
+   expect(errors).toEqual([]);
+  });
+
+  test('4: an open Preparation step: the forward button is one line, filled brown, full width beside Previous',async({page})=>{
+   test.setTimeout(180000);
+   await start(page,SGT('2026-12-02T11:00'),lang);
+   await toBakeTime(page,fr);
+   await generate(page,fr);
+   await page.locator('[data-recipe-next]:visible').first().tap();
+   await page.locator('[data-shopping-next]:visible').first().tap();
+   // Open the first step from the overview, then read its bar.
+   await page.locator('section[data-guide-title] button').filter({visible:true}).first().tap();
+   const next=page.locator('section[data-guide-title]:visible .bh-guide-next');
+   await expect(next).toBeVisible();
+   const box=await next.boundingBox();
+   const vw=page.viewportSize().width;
+   expect(box.height).toBeLessThanOrEqual(56);
+   expect(box.width).toBeGreaterThan(vw*0.45);
+   expect(await next.evaluate(b=>getComputedStyle(b).backgroundColor)).toBe('rgb(107, 68, 35)');
+   expect(await next.evaluate(b=>b.querySelector('.bh-cta-text').scrollWidth<=b.querySelector('.bh-cta-text').clientWidth+1)).toBe(true);
+   await noOverflow(page);
+   await page.screenshot({path:test.info().outputPath(`r37-step-bar-${lang}.png`)});
+  });
+ 
+  test('17: the weekday question left unanswered: one line under the plan; Yes saves it, No adds the weekday daytimes',async({page})=>{
+   test.setTimeout(180000);
+   await start(page,SGT('2026-12-01T11:00'),lang,{version:1});
+   await toBakeTime(page,fr);
+   await generate(page,fr,'2026-12-03T19:00');
+   const line=page.locator('[data-weekday-line]');
+   await expect(line).toContainText(L('This plan has steps on a weekday daytime. Are you free then?','Ce planning a des étapes en journée de semaine. Êtes-vous disponible ?'));
+   await noOverflow(page);
+   await line.scrollIntoViewIfNeeded();await page.screenshot({path:test.info().outputPath(`r37-weekday-line-${lang}.png`)});
+   await line.locator('[data-weekday-busy]').tap();
+   await expect.poll(async()=>page.evaluate(()=>JSON.parse(localStorage.getItem('bh_profile_v1')||'{}').weekdayAsked)).toBe(true);
+   expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('bh_profile_v1')||'{}').blockers?.work?.enabled)).toBe(true);
+   await expect.poll(async()=>((await stored(page))?.blocks??[]).some(b=>/^Work · /.test(b.label))).toBe(true);
+   await expect(page.locator('[data-weekday-line]')).toHaveCount(0);
+  });
+
+  test('13: too late for a Neapolitan: one plain "Make it faster" option, pan pizza ready by the requested time',async({page})=>{
+   test.setTimeout(180000);
+   await start(page,SGT('2026-12-02T11:00'),lang);
+   await toBakeTime(page,fr);
+   const time=page.getByLabel(fr?'Date et heure de cuisson':'Bake date and time',{exact:true});
+   await time.fill('2026-12-02T15:00');await time.blur();
+   await page.getByRole('button',{name:fr?'Générer ma recette':'Generate my recipe',exact:true}).tap();
+   const faster=page.locator('[data-faster-style]:visible');
+   await expect(faster).toHaveAttribute('data-faster-style','pan');
+   await expect(faster).toContainText(L(/^Make it faster: .+, ready by 3:00pm$/,/^Plus rapide : .+, prête pour 15h00$/));
+   // One brown button at most on screen while the sheet is open, and the option is not it.
+   expect(await faster.evaluate(b=>getComputedStyle(b).backgroundColor)).not.toBe('rgb(107, 68, 35)');
+   await noOverflow(page);
+   await page.screenshot({path:test.info().outputPath(`r37-faster-${lang}.png`)});
+   await faster.tap();
+   await expect.poll(async()=>(await stored(page))?.styleKey).toBe('pan');
+  });
+
+  for(const last of [null,'none']){
+   test(`10: Custom Preferment step preselected (${last?'as last time':'fits your timing'})`,async({page})=>{
+    test.setTimeout(180000);
+    const errors=[];page.on('pageerror',e=>errors.push(e.message));
+    if(last)await page.addInitScript(()=>{if(!localStorage.getItem('bh_last_equipment_v1'))localStorage.setItem('bh_last_equipment_v1',JSON.stringify({prefPizza:'none'}));});
+    await start(page,SGT('2026-12-02T11:00'),lang);
+    await toBakeTime(page,fr);
+    const time=page.getByLabel(fr?'Date et heure de cuisson':'Bake date and time',{exact:true});
+    await time.fill('2026-12-04T11:00');await time.blur();
+    await page.locator('[data-customize-link]').evaluate(b=>b.click());
+    await expect.poll(async()=>(await stored(page))?.prefermentChosen,{timeout:20000}).toBe(true);
+    expect((await stored(page)).prefermentType).toBe(last?'none':'biga');
+    const fwd=()=>page.locator('.bh-step-actions:visible [data-bh-forward], [data-bh-forward]:visible').first();
+    for(let i=0;i<10&&!(await page.locator('#step-8:visible').count());i++){
+     if(await fwd().isDisabled()){
+      const flour=page.getByText('Caputo Pizzeria',{exact:true}).filter({visible:true});
+      if(await flour.count())await flour.first().tap();
+      else await page.locator('[id^="step-"]:visible [role="button"][aria-pressed], [id^="step-"]:visible button[aria-pressed]').first().tap();
+     }
+     await fwd().tap();
+    }
+    const note=page.locator('#step-8:visible [data-pref-preset]');
+    await expect(note).toHaveText(last?L('As last time — check it for this bake.','Comme la dernière fois — vérifiez-le pour cette fournée.'):L('Fits your timing','Adapté à votre timing'));
+    await noOverflow(page);
+    await page.screenshot({path:test.info().outputPath(`r37-preferment-${last??'fits'}-${lang}.png`)});
+    expect(errors).toEqual([]);
+   });
+  }
+
+  test('11: Start now beside Today: the earliest bake whose plan starts within 15 minutes; both chips fit',async({page})=>{
+   test.setTimeout(180000);
+   await start(page,SGT('2026-12-02T11:00'),lang);
+   await toBakeTime(page,fr);
+   const chip=page.locator('[data-start-now]:visible');
+   const t0=Date.now();
+   await expect(chip).toContainText(L(/^Start now ?bake (at )?/,/^Commencer maintenant ?cuisson /));
+   console.log('start-now chip after',Date.now()-t0,'ms');
+   // Beside the Today chip (owner), each on its own lines, never cut.
+   await expect(page.locator('[data-today-chip]:visible')).toHaveCount(1);
+   expect((await page.locator('[data-today-chip]:visible').boundingBox()).height).toBeLessThan(60);
+   for(const line of await chip.locator('span, small').all())expect(await line.evaluate(e=>e.getClientRects().length)).toBe(1);
+   await noOverflow(page);
+   await page.screenshot({path:test.info().outputPath(`r37-start-now-${lang}.png`)});
+   await chip.tap();
+   await expect.poll(async()=>{const s=await stored(page);return s?.startTime?s.startTime>=SGT('2026-12-02T11:00')&&s.startTime<=SGT('2026-12-02T11:30'):false;},{timeout:20000}).toBe(true);
+  });
+ });
+}

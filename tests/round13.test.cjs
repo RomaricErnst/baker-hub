@@ -120,7 +120,7 @@ test('item 1: the time editor plans the requested bake (entryPlan) even when the
   assert.match(picker, /movedBakeRef\.current!==\+pendingEatTime&&\(\+pendingStart<=Date\.now\(\)/);
   // No plan at the requested bake: the bakes that fit alone (no card, no "past" line, no timeline).
   assert.match(picker, /const chipsAlone=eatTimeSet&&!currentCandidateValid&&mode!=='simple'&&!inputsOnly&&movedBakeRef\.current===\+pendingEatTime/);
-  assert.match(picker, /\{startComputed && coherentTimes && !chipsAlone && \(\(\) => \{/);
+  assert.match(picker, /\{startComputed && coherentTimes && !chipsAlone && !replanNoPlan && \(\(\) => \{/);
   assert.match(picker, /yeastTooSlow&&yeastTiming&&!chipsAlone&&<div className="bh-plan-notice" data-yeast-too-slow/);
 });
 
@@ -167,7 +167,7 @@ test('item 7: small texts and displays', () => {
   // Round 21 (rule E1): the busy tag reads the one edge rule (busyHit).
   // Round 23: one function for every row, the first included (planRowBusy).
   assert.match(page, /busy:planRowBusy\(e\.key\?\?'',e\.at\)/);
-  assert.match(page, /return blocks\.some\(block=>busyHit\(\{id:key,at\},\+block\.from,\+block\.to\)\)&&!\(entryNight&&coveredAt\.has\(\+at\)/);
+  assert.match(page, /return judged\.some\(block=>busyHit\(\{id:key,at\},\+block\.from,\+block\.to\)\)&&!\(entryNight&&coveredAt\.has\(\+at\)/);
   // The plan begins at the starter's take-out (Preparation header and the Recipe's steps); the header is on the quarter hour.
   // Round 20 (item 4): the guide's starter events (a shared jar's feed included), on the shown quarter hour.
   assert.match(page, /guideStarterEvents\.filter\(e=>!e\.isPast && e\.kind!=='last_fed' && e\.kind!=='known_peak'\)\.map\(e=>\+starterStepShownTime\(e\)\)/);

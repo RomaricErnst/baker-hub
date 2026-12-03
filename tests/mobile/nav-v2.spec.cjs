@@ -184,10 +184,13 @@ for(const bread of [false,true])test(`English generated ${bread?'bread':'pizza'}
 async function advanceGuideStep(page){
  const current=page.locator('section[data-guide-title]:visible');
  const forward=current.locator('.bh-guide-next');
- const label=(await forward.innerText()).trim();
+ // Round 37 (4): the button shows the step's short name, or "Next step" when it would not fit one line at 320 px;
+ // its accessible name is always the destination's full title.
+ const label=(await forward.getAttribute('aria-label')).trim();
  expect(label).toMatch(/ →$/);
  const destination=label.slice(0,-2).trim();
  expect(destination).not.toMatch(/^(Next step|Étape suivante)$/i);
+ expect(await forward.evaluate(b=>b.scrollHeight<=b.clientHeight+1&&getComputedStyle(b).backgroundColor!=='rgba(0, 0, 0, 0)')).toBe(true);
  await forward.tap();
  await expect(current).toHaveAttribute('data-guide-title',destination);
 }

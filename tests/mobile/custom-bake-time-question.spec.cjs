@@ -69,7 +69,7 @@ test('Simple: the bake time shows no clash card; Generate asks it once, in a she
  const target=await page.evaluate(()=>{const d=new Date();d.setDate(d.getDate()+2);while([0,6].includes(d.getDay()))d.setDate(d.getDate()+1);d.setHours(13,0,0,0);return new Date(+d-d.getTimezoneOffset()*60000).toISOString().slice(0,16);});
  const time=page.getByLabel('Date et heure de cuisson',{exact:true});
  await time.fill(target);await time.blur();
- {const yes=page.locator('[data-weekday-yes]:visible');if(await yes.count())await yes.tap();for(const name of [/^En semaine/,/^Je dors/]){const chip=page.getByRole('checkbox',{name}).filter({visible:true}).first();if(await chip.count()&&!(await chip.isChecked()))await chip.tap();}}
+ {const yes=page.locator('[data-weekday-yes]:visible');if(await yes.count())await yes.tap();for(const name of [/^En semaine/,/^Sommeil/]){const chip=page.getByRole('checkbox',{name}).filter({visible:true}).first();if(await chip.count()&&!(await chip.isChecked()))await chip.tap();}}
  await expect(page.locator('[data-simple-decision]:visible')).toHaveCount(0);
  await page.locator('[data-generate-recipe]').tap();
  const sheet=page.locator('[data-decision-sheet]');

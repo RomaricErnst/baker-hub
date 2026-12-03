@@ -29,6 +29,7 @@ import { starterStepShownTime } from '../utils/sharedStarter';
 import { toggleStepCompletion, guideStepSignatures, remapCompletedSteps, clockMark, type ClockStep } from '../utils/guideProgress';
 import { mixingBatchPlan, largeManualDough } from '../utils/mixingBatches';
 import PhaseSummary from './PhaseSummary';
+import { partyPacing, pacingLine } from '../utils/partyPacing';
 import WaterPreparation, { waterSplit, waterGuideLine, type WaterSource, type WaterSettingsProps } from './WaterPreparation';
 import { type UnitSystem, displayTemp, displayWeight, displaySaltWeight, formatPlanClock, clockRange, tempC, tempRange } from '../utils/units';
 import { getPrefPeakH_RT, getStarterFridgeWarmupH } from './FermentChart';
@@ -468,10 +469,13 @@ function StepCard({
           : null}
         {/* Same shape as the section bars: back as text on the left, next filled on the right (14 Nov 2026 audit).
             A step open on the overview has none: the section's own bar is the one bar (round 31, item 8). */}
-        {!overview && <nav aria-label={fr ? 'Navigation entre les étapes' : 'Step navigation'} className="bh-guide-step-nav" style={{display:'grid',gridTemplateColumns:'minmax(0,1fr) minmax(0,2fr)',gap:12,alignItems:'center'}}>
-          {onPrevious?<button type="button" className="bh-back-action" onClick={onPrevious} style={{minHeight:44,justifySelf:'start'}}><BackLabel text={previousLabel ?? (fr ? 'Étape précédente' : 'Previous step')}/></button>:<span/>}
-          {/* Secondary: the bottom bar holds the screen's one primary button (16 Nov 2026 design review). */}
-          {!final && <button type="button" className="bh-guide-next" onClick={onNext} style={{...SECONDARY_CTA,minHeight:48,padding:'12px 16px',color:'var(--char)',fontWeight:600}}>{nextLabel ?? (fr ? 'Étape suivante' : 'Next step')} →</button>}
+        {!overview && <nav aria-label={fr ? 'Navigation entre les étapes' : 'Step navigation'} className="bh-guide-step-nav" style={{display:'flex',gap:12,alignItems:'center'}}>
+          {onPrevious?<button type="button" className="bh-back-action" onClick={onPrevious} style={{minHeight:44,flex:'0 1 auto',maxWidth:'42%'}}><BackLabel text={previousLabel ?? (fr ? 'Étape précédente' : 'Previous step')}/></button>:null}
+          {/* Round 37 (4): the step's forward button takes the free width on one line and is the screen's one brown
+              button (at 320–375 px the old grid put it in the narrow column, two lines high, outlined). A title too
+              long for one line at 320 px reads "Next step →"; the title stays its accessible name. */}
+          {!final && (() => { const full = nextLabel ?? (fr ? 'Étape suivante' : 'Next step'); const shown = barStepTitle(full); const cta = oneLineCta(shown.length <= NEXT_TITLE_FITS ? shown : (fr ? 'Étape suivante' : 'Next step')); const primary = !(batchCompletion && !done);
+            return <button type="button" className={`bh-guide-next ${cta.className}`} aria-label={`${full} →`} onClick={onNext} style={primary ? {...NEXT_CTA,flex:1,minWidth:0,width:'auto',minHeight:48,padding:'12px 16px'} : {...SECONDARY_CTA,flex:1,minWidth:0,width:'auto',minHeight:48,padding:'12px 16px',color:'var(--char)',fontWeight:600}}>{cta.children}</button>; })()}
         </nav>}
         </div>
         {after}
@@ -479,6 +483,9 @@ function StepCard({
     </section>
   );
 }
+
+/** The longest step title the step bar's forward button shows on one line at 320 px beside "‹ Previous" (round 37, item 4). */
+const NEXT_TITLE_FITS = 16;
 
 // ── Learn link ───────────────────────────────────────
 function LearnLink({ term, label, onOpen, showSparkle = false }: {
@@ -1118,10 +1125,12 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
             waterGrams={bgMainWater} targetTemp={recipe.waterTemp} kitchenTemp={kitchenTemp}
             fridgeTemp={fridgeTemp} locale={l} units={u} source={waterSource} onSourceChange={onWaterSourceChange} measuredWaterTemp={measuredWaterTemp} onMeasuredWaterTempChange={onMeasuredWaterTempChange} waterMethod={waterMethod} onWaterMethodChange={onWaterMethodChange} spiralIceConfirmed={spiralIceConfirmed} onSpiralIceConfirmedChange={onSpiralIceConfirmedChange} targetDoughTemp={recipe.thermal?.targetDoughTemp} achievedDoughTempC={recipe.thermal?.doughTempC} waterWasClamped={recipe.thermal?.waterWasClamped} idealWaterTemp={recipe.thermal?.idealWaterTemp} directIceSupported={mixerType === 'spiral' && recipe.oil === 0 && recipe.sugar === 0 && !['brioche','pain_mie','pain_viennois'].includes(styleKey)} /></div></details></div>;
   })();
-  const yeastHelp = (grams:number) => {
+  // Round 37 (5): the spoon once (a row that already shows it passes withSpoon false), and no "how to weigh it"
+  // without a scale: the dilution is a scale method.
+  const yeastHelp = (grams:number, withSpoon = true) => {
     const type = recipe?.yeast?.yeastType ?? 'instant';
-    const spoon = yeastSpoonMeasure(grams,type,l);
-    const small = !hasPref && needsScaleHelp(grams);
+    const spoon = withSpoon ? yeastSpoonMeasure(grams,type,l) : '';
+    const small = !hasPref && needsScaleHelp(grams) && measure !== 'noScale';
     if (!spoon && !small) return null;
     const tip = small && bgMainWater != null ? commercialDilution(grams,bgMainWater) : null;
     const kg = (g:number) => g >= 10 ? Math.round(g) : Math.round(g*10)/10;
@@ -1791,6 +1800,9 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
           };
           const lineOf = (key:string, grams:number, weight:string) => {
             const vol = volumeOf(key, grams);
+            // Round 37 (5): an ml line that says the grams again ("404 g" / "404 ml") is shown once.
+            const same = !!vol && key === 'water' && /ml$/.test(vol) && /g$/.test(weight) && vol.replace(/\D/g, '') === weight.replace(/\D/g, '');
+            if (same) return noScale ? { value: vol!, sub: null } : { value: weight, sub: null };
             return noScale && vol ? { value: vol, sub: weight } : { value: weight, sub: vol };
           };
           const rows: {key:string; label:string; values:string[]; grams:number; sub?:string|null}[] = [
@@ -1808,7 +1820,7 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
           return <Section icon="" title={title}>
           <div data-batch-amounts={table ? 'table' : 'list'} style={{overflowX:'auto'}}>
           {table && <div style={{display:'flex',justifyContent:'space-between',gap:12,fontSize:13,color:D.smoke}}><span>{l === 'fr' ? 'Pétrissée' : 'Batch'}</span><span style={{display:'flex',gap:8}}>{portions.map((_,i) => <span key={i} style={cell}>{i + 1}</span>)}</span></div>}
-          {rows.map(row => <Fragment key={row.key}><div style={{display:'flex',justifyContent:'space-between',gap:12}}><span>{row.label}</span>{table ? <span style={{display:'flex',gap:8}}>{row.values.map((v,i) => <strong key={i} style={cell}>{v}</strong>)}</span> : <span style={{textAlign:'right'}}><strong>{row.values[0]}</strong>{row.sub && <span data-use-now-vol style={{display:'block',fontSize:13,color:D.smoke}}>{row.sub}</span>}</span>}</div>{row.key==='water' && waterHelp}{row.key==='yeast' && yeastHelp(row.grams)}</Fragment>)}
+          {rows.map(row => <Fragment key={row.key}><div style={{display:'flex',justifyContent:'space-between',gap:12}}><span>{row.label}</span>{table ? <span style={{display:'flex',gap:8}}>{row.values.map((v,i) => <strong key={i} style={cell}>{v}</strong>)}</span> : <span style={{textAlign:'right'}}><strong>{row.values[0]}</strong>{row.sub && <span data-use-now-vol style={{display:'block',fontSize:13,color:D.smoke}}>{row.sub}</span>}</span>}</div>{row.key==='water' && waterHelp}{row.key==='yeast' && yeastHelp(row.grams, !row.sub && !noScale)}</Fragment>)}
           </div>
           {recipe && largeManualDough(recipe.totalDough, mixerType, batch.count, mixerCapacityG) && <p data-large-dough-note>{l === 'fr'
             ? 'Trop pour votre saladier ? Pétrissez-la en deux moitiés, l’une après l’autre.'
@@ -1820,11 +1832,11 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
 
         <Section icon="" title={t('sectionTitles.whatToDo')}>
           <Steps items={enriched ? [
-            {bold:l==='fr'?'Pesez tous les ingrédients indiqués.':'Weigh all the listed ingredients.',note:(recipe?.enrichment?.eggs ?? 0) > 0 ? (l==='fr'?'Pesez les œufs sans coquille.':'Weigh eggs without shells.') : ''},
+            {bold:measure==='noScale'?(l==='fr'?'Mesurez tous les ingrédients indiqués.':'Measure all the listed ingredients.'):(l==='fr'?'Pesez tous les ingrédients indiqués.':'Weigh all the listed ingredients.'),note:(recipe?.enrichment?.eggs ?? 0) > 0 ? (l==='fr'?'Pesez les œufs sans coquille.':'Weigh eggs without shells.') : ''},
             {bold:l==='fr'?'Réunissez la farine, les liquides, la levure, le sel et le sucre, sans le beurre.':'Combine flour, liquids, yeast, salt and sugar, without the butter.',note:l==='fr'?'Pétrissez jusqu’à ce que la pâte gagne en tenue.':'Knead until the dough begins to gain strength.'},
             {bold:l==='fr'?'Ajoutez le beurre souple progressivement ; laissez chaque ajout s’incorporer.':'Add softened butter gradually; let each addition incorporate.',note:l==='fr'?'Arrêtez quand la pâte est homogène et élastique. Si elle devient grasse ou trop chaude, faites une pause au frais.':'Stop when smooth and elastic. If the dough becomes greasy or too warm, pause and cool it.'},
           ] : [
-            {bold:batch&&batch.count>1?(l==='fr'?'Pesez les ingrédients de chaque pétrissée ci-dessus.':'Weigh each batch’s ingredients shown above.'):(l==='fr'?'Pesez les ingrédients ci-dessus.':'Weigh the ingredients above.'),note:recipe?.yeast?.yeastType==='active_dry'?(l==='fr'?'Réactivez la levure selon le sachet avec une partie de l’eau mesurée.':'Activate the yeast as directed on its packet using part of the measured water.'):''},
+            {bold:batch&&batch.count>1?(measure==='noScale'?(l==='fr'?'Mesurez les ingrédients de chaque pétrissée ci-dessus.':'Measure each batch’s ingredients shown above.'):(l==='fr'?'Pesez les ingrédients de chaque pétrissée ci-dessus.':'Weigh each batch’s ingredients shown above.')):measure==='noScale'?(l==='fr'?'Mesurez les ingrédients ci-dessus.':'Measure the ingredients above.'):(l==='fr'?'Pesez les ingrédients ci-dessus.':'Weigh the ingredients above.'),note:recipe?.yeast?.yeastType==='active_dry'?(l==='fr'?'Réactivez la levure selon le sachet avec une partie de l’eau mesurée.':'Activate the yeast as directed on its packet using part of the measured water.'):''},
             ...mixSequence,
             ...(hydration>70&&mixerType!=='no_knead'&&styleKey!=='pain_seigle'?[{bold:l==='fr'?'Quand la pâte se tient, ajoutez progressivement l’eau réservée ; laissez chaque ajout s’incorporer.':'Once the dough holds together, add the reserved water gradually; let each addition absorb.',note:''}]:[]),
             {bold:mixerType==='no_knead'?(l==='fr'?'Arrêtez une fois homogène. Couvrez ; les repos et rabats prévus développeront la pâte.':'Stop once combined. Cover; scheduled rests and folds develop the dough.'):styleKey==='pain_seigle'?(l==='fr'?'Mélangez jusqu’à homogénéité ; le seigle reste collant.':'Mix until evenly combined; rye dough remains sticky.'):mixerType==='hand'?(l==='fr'?'Pétrissez à la main jusqu’à une pâte lisse et souple.':'Knead by hand until smooth and stretchy.'):(l==='fr'?'Pétrissez jusqu’à une pâte lisse et souple, à une vitesse « pâte » de votre pétrin.':'Knead until smooth and stretchy, at a dough speed your mixer allows.'),note:''},
@@ -2236,7 +2248,7 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
             ]} /> : <Steps items={[
               ...(isTwoPhase ? [isBread ? {bold:l==='fr'?'Sortez la pâte façonnée du réfrigérateur.':'Take the shaped dough out of the fridge.',note:''} : t.raw('finalProof.removeFridge') as { bold: string; note: string }] : []),
               { bold: l === 'fr' ? (isBread && numItems===1 ? 'Laissez le pâton se détendre, couvert' : 'Laissez les pâtons se détendre, couverts') : 'Let the shaped dough relax, covered',
-                note: l === 'fr' ? 'À température ambiante, jusqu’à ce que la pâte soit souple et aérée.' : 'At room temperature, until relaxed and airy.' },
+                note: l === 'fr' ? 'à température ambiante, jusqu’à ce que la pâte soit souple et aérée' : 'at room temperature, until relaxed and airy' },
               // "After warmup" only when this step really follows a fridge exit.
               finalRisePoke,
               finalRisePreheat,
@@ -2397,6 +2409,8 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
       {/* ── STEP: Bake & Eat ─────────────────────────── */}
       <StepCard final={!isBread || servedWarm} number={n()} {...sc(false, 'cooking')} icon={<IconBake />} title={breadProtocol?.cooking === 'boil-bake' ? (hasPoachStep ? (l === 'fr' ? 'Cuire les bagels au four' : 'Bake the bagels') : (l === 'fr' ? 'Pocher puis cuire au four' : 'Poach, then bake')) : breadProtocol?.cooking === 'griddle' ? (l === 'fr' ? 'Cuire à la poêle' : 'Cook on the griddle') : isBread ? (l === 'fr' ? `Cuire ${breadNoun}` : `Bake ${breadNoun}`) : (l === 'fr' ? 'Cuire les pizzas' : 'Bake the pizzas')} time={schedule.bakeStart} until={isBread ? undefined : bakeEnd} duration={schedule.activeCookMinutes ? schedule.activeCookMinutes / 60 : undefined} accent="#5A9A50">
         {lastTimeLine}
+        {/* Round 37 (D.md): a party's pace on the bake step itself, before any topping is picked ("Bake in waves of 6, about 12 min each"). */}
+        {!isBread && (() => { const p = partyPacing([], ovenType, new Set(), numItems); return p ? <p data-bake-pacing style={{margin:'0 0 8px',fontSize:15,color:D.ash}}>{pacingLine(p, l === 'fr')}</p> : null; })()}
         <Section icon="" title={t('sectionTitles.whatToDo')}>
           {/* Only genuinely smaller pieces: 4 × 200 g is the reference itself. */}
           {styleKey === 'pain_viennois' && recipe && recipe.totalDough / Math.max(1, numItems) < 180 && <p>{l === 'fr'

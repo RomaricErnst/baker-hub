@@ -166,7 +166,9 @@ test.describe('round 32 (en) volumes',()=>{
   await expect(list).toBeVisible({timeout:20000});
   const text=await list.innerText();
   // Without a scale the water's amount is its volume and the grams sit beneath; the salt reads in teaspoons.
-  expect(text).toMatch(/Water\s*\n?\s*\d+\s?ml\s*\n\s*\d+\s?g/);
+  // Round 37 (5): an ml line equal to the grams is shown once.
+  expect(text).toMatch(/Water\s*\n?\s*\d+\s?ml/);
+  expect(text).not.toMatch(/Water\s*\n?\s*(\d+)\s?ml\s*\n\s*\1\s?g/);
   expect(text).toMatch(/Salt\s*\n?\s*[\d ⅛¼⅜½⅝¾⅞]+\stsp table salt/);
   await page.screenshot({path:test.info().outputPath('r32-7-use-now.png'),fullPage:true});
   expect(errors).toEqual([]);

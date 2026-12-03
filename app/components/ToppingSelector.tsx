@@ -1365,8 +1365,9 @@ function ShoppingList({ qtys, locale, numItems, styleKey, recipeIngredients: rec
           </button>
         </div>}
         {linkError && (
-          <div style={{ fontSize: '11px', color: '#B5654A', marginTop: '8px', textAlign: 'center' }}>
-            {l === 'fr' ? 'Échec de la création du lien : ' : "Couldn't create the link: "}{linkError}
+          // Round 37 (D.md): a calm line, never the raw error ("TypeError: Failed to fetch") and never red.
+          <div data-link-error style={{ fontSize: '13px', color: 'var(--ash)', marginTop: '8px', textAlign: 'center' }}>
+            {l === 'fr' ? 'Pas de connexion. Réessayez, ou partagez en texte.' : 'No connection. Try again, or share as text.'}
           </div>
         )}
       </div>
@@ -1481,9 +1482,17 @@ export default function ToppingSelector({ locale, numItems, activePill, onPillCh
   // Removing the last optional topping must not trap an origin-aware edit.
   // Initial existing-base selection still requires a pizza before proceeding.
   const selectionActionDisabled = totalQty === 0 && (!onSelectionDone || (baseReady && !directSelectionReturn));
+  // Round 37 (C.md 3.6): a polite announcement for screen readers ("Margherita added, 1 of 4 chosen").
+  const [pickAnnounce, setPickAnnounce] = useState('');
   const changeQty = (id: string, delta: number) => {
     const next = { ...qtys, [id]: Math.max(0, (qtys[id] ?? 0) + delta) };
     if (!next[id]) delete next[id];
+    if (delta !== 0) {
+      const pizzaName = getPizzaById(id)?.name[locale === 'fr' ? 'fr' : 'en'] ?? '';
+      const total = Object.values(next).reduce((a, b) => a + b, 0);
+      const fr = locale === 'fr';
+      setPickAnnounce(fr ? `${pizzaName} ${delta > 0 ? 'ajoutée' : 'retirée'}, ${total} sur ${numItems} choisie${total > 1 ? 's' : ''}` : `${pizzaName} ${delta > 0 ? 'added' : 'removed'}, ${total} of ${numItems} chosen`);
+    }
     if (controlledQtys !== undefined) {
       onQtysChange?.(next);
     } else {
@@ -2493,6 +2502,7 @@ export default function ToppingSelector({ locale, numItems, activePill, onPillCh
               />
             )}
 
+            <p data-pick-announce aria-live="polite" className="bh-visually-hidden">{pickAnnounce}</p>
             {/* ── Sheet overlay ── */}
             {sheetPizza && (
               <PizzaSheet

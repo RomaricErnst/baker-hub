@@ -17,7 +17,7 @@ export function hoursRange(from: string, to: string, fr: boolean, compact = fals
 }
 
 /** The two preset rows' names. */
-export const ASLEEP = { en: 'Asleep', fr: 'Je dors' };
+export const ASLEEP = { en: 'Asleep', fr: 'Sommeil' };
 // French « En semaine · 9h–18h »: the hours say it is the daytime, and the row fits 320 px with « Modifier » (round 32, 11).
 export const WEEKDAY_DAYTIMES = { en: 'Weekday daytimes', fr: 'En semaine' };
 

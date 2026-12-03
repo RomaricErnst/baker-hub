@@ -25,6 +25,8 @@ export const FLOUR_G_PER_US_CUP = 120;
 export const STARTER_G_PER_US_CUP = 227;
 export const US_CUP_ML = 236.6;
 export const METRIC_CUP_ML = 250;
+export const US_TBSP_ML = 14.79;
+export const METRIC_TBSP_ML = 15;
 /** One tray ice cube holds about 25–30 ml; 25 g keeps the count on the generous side of "about". */
 export const ICE_CUBE_G = 25;
 
@@ -44,8 +46,8 @@ export function displayVolume(g: number, kind: 'water' | 'milk' = 'water', units
   const ml = g / (kind === 'milk' ? 1.03 : 1);
   if (units === 'imperial') {
     const cups = ml / US_CUP_ML;
-    if (cups >= 0.25) return `${spoonCount(cups, true)} ${fr(locale) ? 'tasse' : cups > 1.25 ? 'cups' : 'cup'}`;
-    return `${spoonCount(ml / 14.79, true)} ${fr(locale) ? 'c. à soupe' : 'tbsp'}`;
+    if (cups >= 0.25) return cupsWords(cups, locale, US_TBSP_ML / US_CUP_ML);
+    return tbspWords(ml / US_TBSP_ML, locale);
   }
   // Round 32 (8): whole millilitres, so the line beside the grams agrees with them (413 g read "415 ml").
   const r = Math.round(ml);
@@ -65,22 +67,56 @@ export function tbspFor(g: number, gPerTbsp: number, locale = 'en'): string {
 /** Flour in cups: 1 US cup in imperial, 250 ml in metric; always "about". */
 export function flourCups(g: number, units: UnitSystem, locale = 'en'): string {
   const perCup = FLOUR_G_PER_US_CUP * (units === 'imperial' ? 1 : METRIC_CUP_ML / US_CUP_ML);
-  return cupsWords(g / perCup, locale);
+  return cupsWords(g / perCup, locale, tbspPerCup(units));
 }
 /** Starter in cups, stirred down. */
 export function starterCups(g: number, units: UnitSystem, locale = 'en'): string {
   const perCup = STARTER_G_PER_US_CUP * (units === 'imperial' ? 1 : METRIC_CUP_ML / US_CUP_ML);
-  return cupsWords(g / perCup, locale);
+  return cupsWords(g / perCup, locale, tbspPerCup(units));
 }
-function cupsWords(cups: number, locale: string): string {
-  const n = spoonCount(cups, true);
-  if (fr(locale)) {
+const tbspPerCup = (units: UnitSystem) => units === 'imperial' ? US_TBSP_ML / US_CUP_ML : METRIC_TBSP_ML / METRIC_CUP_ML;
+/** A cup amount within 5 % of the true volume (round 37, item 1: 413 g of water read "1 ½ cups", 14 % short).
+ *  The nearest ¼ cup when it is within 5 %, else the nearest ⅛ cup when it is, else the cups on the ¼ grid below
+ *  plus whole tablespoons ("½ cup + 1 tbsp"), else tablespoons on the ½ grid. Never rounded down by rule. */
+export function cupAmount(cups: number, tbspCup: number): { cups: number; tbsp: number } {
+  const within = (v: number) => v > 0 && Math.abs(v - cups) / cups <= 0.05;
+  const q = Math.round(cups * 4) / 4; if (within(q)) return { cups: q, tbsp: 0 };
+  const e = Math.round(cups * 8) / 8; if (within(e)) return { cups: e, tbsp: 0 };
+  const base = Math.floor(cups * 4) / 4;
+  const t = Math.round((cups - base) / tbspCup);
+  if (base > 0 && t > 0 && within(base + t * tbspCup)) return { cups: base, tbsp: t };
+  return { cups: 0, tbsp: cups / tbspCup };
+}
+/** Tablespoons with teaspoons on the ½ grid beside them ("3 tbsp + 2 tsp"), so a small volume stays within 5 %. */
+function tbspWords(tbsp: number, locale: string): string {
+  const f = fr(locale);
+  const tsp = Math.round(tbsp * 3 * 2) / 2, whole = Math.floor(tsp / 3 + 1e-9), rest = tsp - whole * 3;
+  const tb = whole ? `${whole} ${f ? 'c. à soupe' : 'tbsp'}` : '';
+  const ts = rest ? `${rest % 1 ? (Math.floor(rest) ? `${Math.floor(rest)} ½` : '½') : rest} ${f ? 'c. à café' : 'tsp'}` : '';
+  return tb && ts ? `${tb} + ${ts}` : tb || ts || `½ ${f ? 'c. à café' : 'tsp'}`;
+}
+const EIGHTHS = ['', '⅛', '¼', '⅜', '½', '⅝', '¾', '⅞'];
+function cupNumber(n: number): string {
+  const q = Math.round(n * 8), whole = Math.floor(q / 8), glyph = EIGHTHS[q % 8];
+  return whole ? (glyph ? `${whole} ${glyph}` : String(whole)) : glyph;
+}
+function tbspNumber(n: number): string {
+  const whole = Math.floor(n), half = n - whole >= 0.5;
+  return whole ? (half ? `${whole} ½` : String(whole)) : '½';
+}
+function cupsWords(cups: number, locale: string, tbspCup: number): string {
+  const a = cupAmount(cups, tbspCup);
+  const f = fr(locale);
+  if (!a.cups) return tbspWords(a.tbsp, locale);
+  const spoons = a.tbsp ? `${tbspNumber(a.tbsp)} ${f ? 'c. à soupe' : 'tbsp'}` : '';
+  const n = cupNumber(a.cups);
+  let c: string;
+  if (f) {
     // « 9 tasses ½ », « ½ tasse », « 2 tasses »
     const [whole, glyph] = n.includes(' ') ? n.split(' ') : /^\d+$/.test(n) ? [n, ''] : ['', n];
-    if (!whole) return `${glyph} tasse`;
-    return `${whole} ${+whole > 1 ? 'tasses' : 'tasse'}${glyph ? ` ${glyph}` : ''}`;
-  }
-  return `${n} ${cups > 1.25 ? 'cups' : 'cup'}`;
+    c = !whole ? `${glyph} tasse` : `${whole} ${+whole > 1 ? 'tasses' : 'tasse'}${glyph ? ` ${glyph}` : ''}`;
+  } else c = `${n} ${a.cups > 1.25 ? 'cups' : 'cup'}`;
+  return spoons ? `${c} + ${spoons}` : c;
 }
 /** "about 4 ice cubes" / « environ 4 glaçons ». */
 export function iceCubes(g: number, locale = 'en'): string {

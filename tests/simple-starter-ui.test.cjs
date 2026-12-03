@@ -28,7 +28,7 @@ test('the Simple screen and its answer: one question, nothing pre-selected, safe
  const source=fs.readFileSync('app/[locale]/page.tsx','utf8');
  for(const text of ['Where is your starter now?','Où est votre levain en ce moment ?','On the counter','Sur le plan de travail','In the fridge','Au réfrigérateur','It’s bubbly and risen right now','Il est bien monté et bullé en ce moment','Your starter →','Votre levain →'])
   assert.ok(source.includes(text),text);
- assert.match(source,/useState<'counter'\|'fridge'\|'ready'\|null>\(null\)/,'no answer is pre-selected');
+ assert.match(source,/useState<'counter'\|'fridge'\|'ready'\|'unknown'\|null>\(null\)/,'no answer is pre-selected');
  const apply=source.match(/function applySimpleStarterAnswer[\s\S]*?\n  \}/)[0];
  assert.match(apply,/answer==='counter'\?24:196/,'counter is a day old, fridge about a week');
  assert.match(apply,/setLastFedAge\(answer==='counter'\?'yesterday':'week'\)/);

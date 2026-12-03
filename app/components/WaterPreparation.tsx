@@ -40,6 +40,8 @@ export function waterPreparation(waterGrams: number, targetTemp: number, sourceT
  * it is not worth the step. The line then reads as one amount of cool water at
  * the target temperature; the ice method starts here. */
 export const ICE_METHOD_MIN_G = 50;
+/** "Lukewarm" / « tiède » only for a water target at or above this (round 37, item 2). */
+export const LUKEWARM_FROM_C = 30;
 /** The water/ice split shown on the water line; shared so other instructions
  * (the yeast dilution) count the same liquid water. `cool` marks a small ice
  * correction folded into the water: all of it is liquid, cooled to the target. */
@@ -84,7 +86,10 @@ export function waterGuideLine(args: Parameters<typeof waterSplit>[0] & { locale
       ? `environ ${temp} : ${w(cold)} sortis du réfrigérateur + ${w(grams - cold)} à température ambiante`
       : `about ${temp}: ${w(cold)} from the fridge + ${w(grams - cold)} at room temperature`, help: false };
   }
-  if (targetTemp > kitchenTemp + 2) return { text: fr ? `tiède, environ ${temp}` : `lukewarm, about ${temp}`, help: false };
+  // Round 37 (2): "lukewarm" is about 35 °C to a baker without a thermometer, who then heats the water and runs the
+  // dough hot. It is kept for a target of 30 °C or more; below that the water is a little warmer than the room.
+  if (targetTemp > kitchenTemp + 2 && targetTemp >= LUKEWARM_FROM_C) return { text: fr ? `tiède, environ ${temp}` : `lukewarm, about ${temp}`, help: false };
+  if (targetTemp > kitchenTemp + 2) return { text: fr ? `un peu plus chaude que la pièce, environ ${temp}` : `a little warmer than the room, about ${temp}`, help: false };
   return { text: fr ? `à température ambiante, environ ${temp}` : `room temperature, about ${temp}`, help: false };
 }
 /** "405 g of cool water, about 21°C" — one line for a small cooling correction. */

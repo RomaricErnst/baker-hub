@@ -148,7 +148,7 @@ for(const locale of ['en','fr']){
   await update(page,fr);
   await page.getByRole('button',{name:fr?/Mes choix/:/My choices/}).last().tap();
   await page.getByRole('button',{name:fr?'Modifier : Heure de cuisson':'Edit: Bake time'}).tap();
-  await page.getByRole('checkbox',{name:fr?/^Je dors/:/^Asleep/}).first().tap();
+  await page.getByRole('checkbox',{name:fr?/^Sommeil/:/^Asleep/}).first().tap();
   await expect(page.locator('[data-simple-decision]')).toHaveCount(0);
   await shot(page,`picker-nights-${locale}`);
   await update(page,fr);

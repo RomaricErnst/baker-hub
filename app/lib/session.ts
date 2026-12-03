@@ -156,7 +156,7 @@ export interface SessionData {
   hasNotFedYet?: boolean;
   lastFedAge?: string | null;
   /** Simple sourdough: "Where is your starter now?" — part of this bake only. */
-  simpleStarterAnswer?: 'counter' | 'fridge' | 'ready' | null;
+  simpleStarterAnswer?: 'counter' | 'fridge' | 'ready' | 'unknown' | null;
   feedRatio?: number;
   lastFeedRatio?: number;
   nextFeedRatio?: number;

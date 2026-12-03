@@ -255,6 +255,7 @@
       "highTempNote": "For best results in a high-temp oven, keeping oil at 0% works beautifully — oil can cause burning at very high temps.",
       "home1": "Helps browning and tenderness at home oven temps. Classic choice for home baking.",
       "home2": "Pan pizza range — creates a crispy, almost-fried base. Right at home in Detroit and pan styles.",
+      "home2Bread": "Generous oil — a crisp, golden, almost-fried base, as focaccia wants.",
       "high": "For enriched dough; add oil after mixing has begun."
     },
     "sugar": {
@@ -1293,7 +1294,7 @@
             "note": "close to the top element — top heat drives leoparding"
           },
           {
-            "bold": "Set oven to maximum temperature with fan",
+            "bold": "Set oven to maximum temperature with fan (usually 250–275 °C / 480–525 °F)",
             "note": "full 60 min preheat"
           },
           {
@@ -1314,7 +1315,7 @@
       "homeStandard": {
         "steps": [
           {
-            "bold": "Set oven to maximum temperature",
+            "bold": "Set oven to maximum temperature (usually 250–275 °C / 480–525 °F)",
             "note": "as hot as it goes"
           },
           {

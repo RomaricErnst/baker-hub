@@ -164,6 +164,8 @@ export interface LastEquipment {
   ovenPizza?: string; ovenBread?: string; mixer?: string; yeast?: string;
   /** The kitchen and the flour of the last recipe (flour by family) carry over too (18 Nov 2026 retention round 4). */
   kitchenTemp?: number; fridgeTemp?: number; flourPizza?: FlourBlend; flourBread?: FlourBlend;
+  /** Round 37 (10): the commercial preferment of the last Custom bake, by family ('none' | 'poolish' | 'biga'). */
+  prefPizza?: string; prefBread?: string;
 }
 export function loadLastEquipment(): LastEquipment {
   if (typeof window === 'undefined') return {};
@@ -172,7 +174,7 @@ export function loadLastEquipment(): LastEquipment {
     return value && typeof value === 'object' ? value : {};
   } catch { return {}; }
 }
-export function rememberLastEquipment({bakeType, oven, mixer, yeast, kitchenTemp, fridgeTemp, flour}: {bakeType: string | null; oven: string | null; mixer: string | null; yeast: string | null; kitchenTemp?: number | null; fridgeTemp?: number | null; flour?: FlourBlend | null}): void {
+export function rememberLastEquipment({bakeType, oven, mixer, yeast, kitchenTemp, fridgeTemp, flour, preferment}: {bakeType: string | null; oven: string | null; mixer: string | null; yeast: string | null; kitchenTemp?: number | null; fridgeTemp?: number | null; flour?: FlourBlend | null; preferment?: string | null}): void {
   if (typeof window === 'undefined' || !bakeType) return;
   try {
     const next: LastEquipment = {...loadLastEquipment()};
@@ -182,6 +184,7 @@ export function rememberLastEquipment({bakeType, oven, mixer, yeast, kitchenTemp
     if (typeof kitchenTemp === 'number' && Number.isFinite(kitchenTemp)) next.kitchenTemp = kitchenTemp;
     if (typeof fridgeTemp === 'number' && Number.isFinite(fridgeTemp)) next.fridgeTemp = fridgeTemp;
     if (flour && typeof flour === 'object' && flour.flour1) next[bakeType === 'bread' ? 'flourBread' : 'flourPizza'] = flour;
+    if (preferment === 'none' || preferment === 'poolish' || preferment === 'biga') next[bakeType === 'bread' ? 'prefBread' : 'prefPizza'] = preferment;
     localStorage.setItem(LAST_EQUIPMENT_KEY, JSON.stringify(next));
   } catch {}
 }

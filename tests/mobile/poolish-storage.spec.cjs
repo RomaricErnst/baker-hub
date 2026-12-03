@@ -34,7 +34,7 @@ for(const locale of ['fr','en'])for(const kitchenTemp of [22,32])test(`${locale}
  await reset(page).tap();
  await expect.poll(async()=>Object.keys((await stored(page)).timingOverrides||{}).length).toBe(0);
  const baseline=await stored(page);
- const nights=page.getByRole('checkbox',{name:locale==='fr'?/^Je dors/:/^Asleep/});
+ const nights=page.getByRole('checkbox',{name:locale==='fr'?/^Sommeil/:/^Asleep/});
  await openAvailability(page,locale);
  await nights.tap();
  await expect.poll(async()=>(await stored(page)).blocks.length).toBeGreaterThan(0);
@@ -77,7 +77,7 @@ for(const locale of ['fr','en'])test(`${locale} 27C: Wednesday evening poolish f
  await expect.poll(async()=>{const s=await stored(page);return s.startTime-s.prefOffsetH*3600000;}).toBe(Date.parse('2026-10-28T22:30:00+08:00'));
  expect((await stored(page)).eatTime).toBe(bake);
  await openAvailability(page,locale);
- await page.getByRole('checkbox',{name:locale==='fr'?/^Je dors/:/^Asleep/}).tap();
+ await page.getByRole('checkbox',{name:locale==='fr'?/^Sommeil/:/^Asleep/}).tap();
  await page.locator('[data-weekday-yes]:visible, [data-busy-row="weekday"] input:visible').first().tap();
  const covered=page.getByRole('button',{name:locale==='fr'?/Oui, quelqu’un s’en charge/:/Yes, someone will/});
  if(await covered.isVisible())await covered.tap();

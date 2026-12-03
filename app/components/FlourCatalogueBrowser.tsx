@@ -21,6 +21,9 @@ export function flourEngineW(entry:FlourEntry){return entry.w??FLOUR_DATA[flourB
 const normal=(value:string)=>value.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[_-]/g,' ').replace(/[’‘]/g,"'");
 const brandOption=(brand:string)=>brand.replace(/[’‘]/g,"'");
 export const flourTypeOption=(type:string)=>normal(flourTypeLabel(type,false)).replace(/\s+/g,'_');
+/** Round 37 (16): a search for a gluten-free flour ("gluten free", "sans gluten", "celiac", "coeliac", « cœliaque »,
+ *  or "gluten" alone) is answered with one kind line, never with high-gluten flours. */
+export function glutenFreeQuery(query:string){const q=normal(query).replace(/[œ]/g,'oe').trim();return /\b(celiac|coeliac|coeliaque|celiaque|coeliaques|celiaques)\b/.test(q)||/\bgluten\b/.test(q)&&(/\b(free|sans|without|no|gf)\b/.test(q)||q==='gluten');}
 export function matchesFlour(entry:FlourEntry,query:string){const aliases:Record<string,string>={rye:'seigle',wholemeal:'whole wheat complete integrale',bread:'pain bread flour',all_purpose:'all purpose tout usage',spelt:'epeautre',semolina:'semoule semola'};const text=normal([entry.brand,entry.name,entry.type,aliases[entry.type]||''].join(' '));return normal(query).split(/\s+/).filter(Boolean).every(token=>text.includes(token));}
 export function flourNumbers(f:FlourEntry,fr:boolean){
  const p=f.proteinSpec;let protein:string;
@@ -57,7 +60,8 @@ export default function FlourCatalogueBrowser({onChoose,recommendedIds,onGeneric
  const fr=useLocale()==='fr',[query,setQuery]=useState(''),[brand,setBrand]=useState(''),[type,setType]=useState(''),[country,setCountry]=useState('');const firstLimit=Math.min(4,recommendedIds.filter(id=>FLOUR_DB.some(f=>f.id===id&&f.brand!=='Generic'&&f.bagImage)).length)||4;const [limit,setLimit]=useState(firstLimit);
  const catalog=FLOUR_DB.filter(f=>f.brand!=='Generic'&&!!f.bagImage),active=!!(query||brand||type||country);
  const ordered=orderFlourCatalogue(catalog,recommendedIds);
- const filtered=ordered.filter(f=>matchesFlour(f,query)&&(!brand||brandOption(f.brand)===brand)&&(!type||flourTypeOption(f.type)===type)&&(!country||f.country===country));
+ const noGluten=glutenFreeQuery(query);
+ const filtered=noGluten?[]:ordered.filter(f=>matchesFlour(f,query)&&(!brand||brandOption(f.brand)===brand)&&(!type||flourTypeOption(f.type)===type)&&(!country||f.country===country));
  const visible = blendMode && recommendedIds.length>0 && !active && limit<=4 ? filtered.filter(f=>recommendedIds.includes(f.id)) : filtered;
  const list=visible.slice(0,limit),style=ALL_STYLES[styleKey as keyof typeof ALL_STYLES],styleLabel=style?(fr?style.nameFr:style.name):'';
  const field={width:'100%',fontSize:16,minHeight:44,height:44,border:'1px solid var(--border)',borderRadius:8,background:'white',padding:8,color:'var(--char)'};
@@ -73,8 +77,8 @@ export default function FlourCatalogueBrowser({onChoose,recommendedIds,onGeneric
  <summary className="bh-chevron" style={{minHeight:44,padding:'10px 0',cursor:'pointer',color:'var(--terra)',overflowWrap:'anywhere'}}>{fr?'Filtres':'Filters'}{[brand,type?flourTypeLabel(type,fr):'',country?new Intl.DisplayNames([fr?'fr':'en'],{type:'region'}).of(country.toUpperCase()):''].filter(Boolean).map(value=>` · ${value}`).join('')}</summary>
  {controls}
  </details>
- <h3 style={{fontSize:16,fontWeight:600,margin:'20px 0 10px'}}>{active?`${filtered.length} ${fr?'résultats':'results'}`:(blendMode&&recommendedIds.length>0&&limit<=4?'Suggestions':limit>4?(fr?'Catalogue':'Catalogue'):(fr?`Choix courants${styleLabel?' · '+styleLabel:' pour ce style'}`:`Common choices${styleLabel?' · '+styleLabel:' for this style'}`))}</h3>
- {list.map(f=><div key={f.id}>{blendMode && !active && limit<=4 && recommendedIds.length>0 && <h4 style={{fontSize:14,fontWeight:600,margin:'16px 0 8px'}}>{/^0{1,2}$/.test(f.type)?`Type ${f.type}`:flourTypeLabel(f.type,fr)}</h4>}<FlourProductButton entry={f} onChoose={()=>onChoose(f)}/></div>)}{!list.length&&(!blendMode||active)&&<p>{fr?'Aucune farine trouvée. Essayez moins de mots ou retirez un filtre.':'No matching flour. Try fewer words or clear a filter.'}</p>}
+ <h3 style={{fontSize:16,fontWeight:600,margin:'20px 0 10px'}}>{noGluten?(fr?'Sans gluten':'Gluten-free'):active?`${filtered.length} ${fr?'résultats':'results'}`:(blendMode&&recommendedIds.length>0&&limit<=4?'Suggestions':limit>4?(fr?'Catalogue':'Catalogue'):(fr?`Choix courants${styleLabel?' · '+styleLabel:' pour ce style'}`:`Common choices${styleLabel?' · '+styleLabel:' for this style'}`))}</h3>
+ {list.map(f=><div key={f.id}>{blendMode && !active && limit<=4 && recommendedIds.length>0 && <h4 style={{fontSize:14,fontWeight:600,margin:'16px 0 8px'}}>{/^0{1,2}$/.test(f.type)?`Type ${f.type}`:flourTypeLabel(f.type,fr)}</h4>}<FlourProductButton entry={f} onChoose={()=>onChoose(f)}/></div>)}{noGluten?<p data-gluten-free>{fr?'Baker Hub ne propose pas encore de pâtes sans gluten.':'Baker Hub doesn’t make gluten-free doughs yet.'}</p>:!list.length&&(!blendMode||active)&&<p>{fr?'Aucune farine trouvée. Essayez moins de mots ou retirez un filtre.':'No matching flour. Try fewer words or clear a filter.'}</p>}
  {list.length<filtered.length&&<button type="button" onClick={()=>setLimit(limit+15)} style={{minHeight:44,width:'100%',border:'1px solid var(--border)',borderRadius:9}}>{fr?'Afficher plus de farines':'Show more flours'}</button>}
  <div style={{display:'flex',flexWrap:'wrap',gap:10,margin:'12px 0'}}><button type="button" onClick={onScan} style={{minHeight:44,padding:'10px 12px',border:'1px solid var(--border)',borderRadius:9,fontSize:14}}>{fr?'Scanner mon sac':'Scan my bag'}</button><button type="button" onClick={onGeneric} style={{minHeight:44,padding:'10px 12px',border:'1px solid var(--border)',borderRadius:9,fontSize:14}}>{fr?'Saisir ma farine':'Enter my flour'}</button></div>
  </div>;

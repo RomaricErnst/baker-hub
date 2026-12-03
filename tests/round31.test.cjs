@@ -263,7 +263,8 @@ test('B: volumes — Simple shows ml and spoons; without a scale flour and start
   assert.equal(k.volumeText('oil', 23, 'metric', 'en'), '1 ½ tbsp');
   assert.equal(k.volumeText('flour', 1137, 'imperial', 'en'), 'About 9 ½ cups');
   assert.equal(k.volumeText('flour', 1137, 'metric', 'fr'), 'Environ 9 tasses of'.replace(' of', '') || '');
-  assert.equal(k.volumeText('starter', 100, 'imperial', 'en'), 'About ½ cup, stirred down');
+  // Round 37 (1): ½ cup was 13 % over the true 0.44 cup; cups now stay within 5 %.
+  assert.equal(k.volumeText('starter', 100, 'imperial', 'en'), 'About ¼\u00a0cup + 3\u00a0tbsp, stirred down');
   assert.equal(k.iceCubes(100, 'en'), 'about 4 ice cubes');
   assert.equal(k.iceCubes(100, 'fr'), 'environ 4 glaçons');
   const simple = { simple: true, measure: 'scale', units: 'metric' }, custom = { simple: false, measure: 'scale', units: 'metric' };
