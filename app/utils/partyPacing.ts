@@ -30,7 +30,8 @@ const HEAT: Record<string, number> = { high: 0, mid: 1, low: 2 };
 export function partyPacing(entries: Array<{ pizza: Pizza; qty: number }>, ovenType: string | null | undefined, dessertIds: ReadonlySet<string> = new Set(), doughBalls?: number): PartyPacing | null {
   const picked = entries.reduce((sum, entry) => sum + Math.max(0, entry.qty), 0);
   // Only as many pizzas as there are dough balls are baked (round 28, H2).
-  const total = doughBalls != null && doughBalls > 0 ? Math.min(picked, doughBalls) : picked;
+  // Round 37 (D.md): with no pizza picked yet the dough balls are the service (10 pizzas read no pacing line).
+  const total = doughBalls != null && doughBalls > 0 ? (picked > 0 ? Math.min(picked, doughBalls) : doughBalls) : picked;
   if (total < PARTY_PACING_FROM) return null;
   const each = minutesPerPizza(ovenType);
   const wave = Math.max(1, Math.floor(WAVE_TARGET_MIN / each));

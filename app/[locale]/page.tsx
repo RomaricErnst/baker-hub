@@ -992,7 +992,8 @@ function oilGuidance(oil: number, ovenType: string, styleKey: string, tFn: (k: s
   if (oil === 0 && !isHighTemp) return tFn('dialIn.oil.traditionalHome', { style: styleName });
   if (oil > 0 && isHighTemp) return tFn('dialIn.oil.highTempNote');
   if (oil > 0 && oil <= 2) return tFn('dialIn.oil.home1');
-  if (oil > 2 && oil <= 5) return tFn('dialIn.oil.home2');
+  // Round 37 (D.md): a bread (focaccia) is not told about Detroit and pan pizza.
+  if (oil > 2 && oil <= 5) return tFn(['pan','roman','neapolitan','newyork','pizza_romana'].includes(styleKey) ? 'dialIn.oil.home2' : 'dialIn.oil.home2Bread');
   if (oil > 5) return tFn('dialIn.oil.high');
   return '';
 }

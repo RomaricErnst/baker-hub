@@ -255,6 +255,7 @@
       "highTempNote": "Pour un four à haute température, 0 % d’huile est idéal — l’huile peut brûler à très haute température.",
       "home1": "Aide le brunissement et la tendreté à basse température. Choix classique pour four domestique.",
       "home2": "Plage pizza pan — base croustillante, presque frite. Idéal pour Detroit et styles pan.",
+      "home2Bread": "Huile généreuse — dessous croustillant et doré, presque frit, comme une focaccia.",
       "high": "Pour une pâte enrichie ; incorporez l’huile après le début du pétrissage."
     },
     "sugar": {
@@ -1168,7 +1169,7 @@
             "note": "pour la vapeur — ajoutez des glaçons au chargement"
           },
           {
-            "bold": "Réglez le four au maximum avec ventilation",
+            "bold": "Réglez le four au maximum avec ventilation (souvent 250–275 °C)",
             "note": "aussi chaud que votre four le permet"
           },
           {
@@ -1224,7 +1225,7 @@
       "standardBread": {
         "steps": [
           {
-            "bold": "Réglez le four au maximum avec ventilation",
+            "bold": "Réglez le four au maximum avec ventilation (souvent 250–275 °C)",
             "note": "aussi chaud que votre four le permet"
           },
           {
@@ -1293,7 +1294,7 @@
             "note": "près de l’élément du haut — la chaleur du dessus crée le léopardage"
           },
           {
-            "bold": "Réglez le four au maximum avec ventilation",
+            "bold": "Réglez le four au maximum avec ventilation (souvent 250–275 °C)",
             "note": "préchauffage complet 60 min"
           },
           {
@@ -1314,7 +1315,7 @@
       "homeStandard": {
         "steps": [
           {
-            "bold": "Réglez le four au maximum",
+            "bold": "Réglez le four au maximum (souvent 250–275 °C)",
             "note": "aussi chaud que votre four le permet"
           },
           {
