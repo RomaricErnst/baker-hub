@@ -46,3 +46,20 @@ test('1: the small cooling line and Maestro use the same words', () => {
   const src = fs.readFileSync(require.resolve('../app/utils/maestroContext.ts'), 'utf8');
   assert.match(src, /target water temp \$\{Math\.round\(recipe\.waterTemp\)\}°C \(\$\{waterFeelWords\(recipe\.waterTemp, false\)\}\)/);
 });
+
+// ── 2. Sourdough Start now with a starter at its peak now ────────────────────────────────────────────────────────
+test('2: a starter at its peak now can be mixed now: the solver\'s known-peak band holds a mix up to 30 min + an autolyse later', () => {
+  const src = fs.readFileSync(require.resolve('../app/components/SchedulePicker.tsx'), 'utf8');
+  const m = src.match(/export function knownPeakMixUsable[\s\S]*?\n}\n/);
+  assert.ok(m, 'knownPeakMixUsable is exported');
+  const js = ts.transpileModule(m[0], { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 } }).outputText;
+  const mod = { exports: {} }; new Function('module', 'exports', js)(mod, mod.exports);
+  const usable = mod.exports.knownPeakMixUsable, peak = new Date('2026-12-02T10:00:00+08:00');
+  // Pain au levain at 22 °C (peak rise about 6 h): the band is 1 h either side (+0.5 h before), so 10:45 after a 10:10
+  // autolyse is a mix on the peak; 3 h later is not (the plan then refreshes the starter: no chip).
+  assert.equal(usable(new Date(+peak + 45 * 60000), peak, 6), true);
+  assert.equal(usable(new Date(+peak + 3 * 3600000), peak, 6), false);
+  // The chip: only a known peak; any other answer keeps the "needs a feed first" line, never beside a chip.
+  assert.match(src, /if\(planningMode!=='know_peak'\|\|!knownPeakTime\)return \{candidate:null,skippedNight:false,sourdough:true\};/);
+  assert.match(src, /startNowTarget\?\.sourdough&&mode==='simple'&&simpleStarterAnswer!=='ready'&&!startNowTarget\.candidate\?/);
+});

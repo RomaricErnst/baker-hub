@@ -8827,7 +8827,50 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
   // only, as the Today chip; a sourdough plan starts with the starter (said in one line instead).
   const startNowTarget=useMemo(()=>{
     if(eatTimeSet||!styleKey)return null;
-    if(isSourdough)return {candidate:null,skippedNight:false,sourdough:true};
+    if(isSourdough){
+      // Round 38 (2, owner): a starter at its peak now ('know_peak', Simple's "bubbly and risen right now") can be mixed
+      // now. The mix is pinned at the planner's earliest start (the next quarter hour with 15 minutes to get ready, within
+      // START_NOW_MIN) and the solver judges it as it judges any plan on a known peak (knownPeakMixUsable, no new
+      // constant); the bake is the earliest whose complete plan is valid, with no starter step before the mix, no
+      // undeclared night step and no bake or preheat in the night. Any other starter answer needs a feed first.
+      if(planningMode!=='know_peak'||!knownPeakTime)return {candidate:null,skippedNight:false,sourdough:true};
+      try{
+        const now=Date.now(),hour=3600000,quarter=900000;
+        const sf=STYLE_FERM_DEFAULTS[styleKey]??FERM_FALLBACK;
+        const factor=autoStarterPct!=null&&!holdStarterPct?1:starterBulkFactor;
+        const delta=sourdoughBulkH(styleKey,kitchenTemp)*(factor-1);
+        const presets=loadProfile()?.blockers;
+        const blocksFor=(bake:Date):AvailabilityBlock[]=>localBlocks.length?localBlocks.map(({label,from,to})=>({label,from,to})):presets?personBlocksForBake(new Date(now),bake,presets,loadCustomBusy(),otherBakeBusy):[];
+        let skippedNight=false,solved=0;
+        // The mix may follow an autolyse (Simple levain kneaded by hand): the plan's first hands-on step, not the mix
+        // itself, is what starts within START_NOW_MIN, as the commercial chip reads the plan's first action.
+        const firstStep=(actions:{at:Date}[])=>Math.min(...actions.map(a=>+a.at));
+        for(let mix=Math.ceil((now+15*60000)/quarter)*quarter;mix<=now+(START_NOW_MIN+60)*60000;mix+=quarter){
+          const shortest=Math.max(1,(sf.minTotalFermH??4)+delta),longest=(sf.preferredColdH??sf.coldH)+sf.rtH+delta;
+          for(let t=Math.ceil((mix+shortest*hour)/quarter)*quarter;t<=mix+longest*hour&&solved<8;t+=quarter){
+            const bake=new Date(t),blocks=blocksFor(bake);
+            if(isTimeBlocked(bake,blocks)||isTimeBlocked(+bake-preheatMin*60000,blocks))continue;
+            // A cheap test before the solver: the dough's own steps from this mix, clear of busy times and night steps.
+            const dough=assessScheduleDraft({planLadder,starterFactor:factor,isSourdough,start:new Date(mix),bake,from:new Date(+bake-longest*hour),to:new Date(+bake-shortest*hour),blocks,kitchenTemp,preheatMin,preheatExtraMin,mixerType,styleKey,numItems,mixingBatches,now,methodValid:true});
+            if(!dough.valid)continue;
+            const first=firstStep(dough.schedule?.availabilityActions??[]);
+            if(first<now||first>now+START_NOW_MIN*60000)continue;
+            const nightBake=suggestedBakeInNight(bake,preheatMin,suggestionNights(now,bake,blocks));
+            if(nightBake||newNightHandsOn((dough.schedule?.availabilityActions??[]).filter(a=>+a.at>=now),blocks).length){skippedNight=true;continue;}
+            solved++;
+            probeBulkFactorRef.current=factor;
+            let checked:ReturnType<typeof evaluateStarterCandidate>;
+            try{checked=evaluateStarterCandidate({mix,feed:null,refresh:null},blocks,undefined,false,undefined,bake);}finally{probeBulkFactorRef.current=null;}
+            if(!checked.valid||!checked.probe.result||+checked.probe.start!==mix)continue;
+            // Nothing to do for the starter before the mix: its peak is now.
+            if(starterHandsOnActions(checked.probe.result.starterEvents,now,starterTakeOut).some(a=>+a.at<mix))continue;
+            if(starterPlanNightSteps(checked,blocks).length){skippedNight=true;continue;}
+            return {candidate:{start:checked.probe.start,bake,prefHours:prefOffsetH,blocks:chronologicalBlocks(blocks),starter:checked} as SuggestedTargets[number],skippedNight,sourdough:true};
+          }
+        }
+        return {candidate:null,skippedNight,sourdough:true};
+      }catch{return {candidate:null,skippedNight:false,sourdough:true};}
+    }
     try{
       const now=Date.now();
       const need=shortestHours(styleKey,kitchenTemp)??1;
@@ -8854,11 +8897,11 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
       return {candidate:null,skippedNight,sourdough:false};
     }catch{return null;}
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  },[eatTimeSet,isSourdough,styleKey,kitchenTemp,prefermentType,numItems,mixingBatches,preheatMin,planLadder,localBlocks,Math.floor(Date.now()/900000)]);
+  },[eatTimeSet,isSourdough,styleKey,kitchenTemp,prefermentType,numItems,mixingBatches,preheatMin,planLadder,localBlocks,Math.floor(Date.now()/900000),planningMode,knownPeakTime&&+knownPeakTime,starterBulkFactor,autoStarterPct]);
   const startNowChip=startNowTarget?.candidate?<button type="button" data-start-now key="start-now" onClick={()=>applySuggestedTarget(startNowTarget.candidate!)}>{(()=>{const bake=startNowTarget.candidate!.bake;const today=bake.toDateString()===new Date().toDateString();const when=today?fmtCardHM(bake,isFr):fmtCardDT(bake,isFr);
     // Two lines, as the other chips' sublines: the label never wraps mid-phrase at 320 px (« Commencer maintenant » / « cuisson à 19h30 »).
     return <><span style={{display:'block'}}>{isFr?'Commencer maintenant':'Start now'}</span><small style={{display:'block'}}>{isFr?`cuisson ${today?'à ':''}${when}`:`bake ${today?'at ':''}${when}`}</small></>;})()}</button>:null;
-  const startNowNote=startNowTarget?.sourdough&&mode==='simple'&&simpleStarterAnswer!=='ready'?<p data-start-now-note style={{fontSize:14,color:'var(--ash)',margin:'0 0 8px'}}>{isFr?'Commencer maintenant demande un levain bien monté : il faut d’abord le rafraîchir.':'Starting now needs a bubbly starter: it needs a feed first.'}</p>
+  const startNowNote=startNowTarget?.sourdough&&mode==='simple'&&simpleStarterAnswer!=='ready'&&!startNowTarget.candidate?<p data-start-now-note style={{fontSize:14,color:'var(--ash)',margin:'0 0 8px'}}>{isFr?'Commencer maintenant demande un levain bien monté : il faut d’abord le rafraîchir.':'Starting now needs a bubbly starter: it needs a feed first.'}</p>
     :startNowTarget?.candidate&&startNowTarget.skippedNight?<p data-start-now-note style={{fontSize:14,color:'var(--ash)',margin:'0 0 8px'}}>{isFr?'En commençant maintenant, la première cuisson tomberait la nuit : voici la première après.':'Starting now, the first bake would fall in the night: this is the first one after it.'}</p>:null;
   const todayChip=todayTarget?.candidate?<button type="button" data-today-chip key="today" onClick={()=>applySuggestedTarget(todayTarget.candidate!)}>{isFr?'Aujourd’hui':'Today'} · {fmtCardHM(todayTarget.candidate.bake,isFr)}</button>:null;
   const tooLateToday=todayTarget?.tooLateH?<p data-too-late-today style={{fontSize:14,color:'var(--ash)',margin:'0 0 8px'}}>{isFr?`Trop tard pour aujourd’hui : cette pâte demande environ ${todayTarget.tooLateH} h.`:`Too late for today: this dough needs about ${todayTarget.tooLateH} h.`}</p>:null;
