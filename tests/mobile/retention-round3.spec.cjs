@@ -127,7 +127,7 @@ test.describe('Maya, zero ticks',()=>{
   await expect(fridge).toHaveAttribute('data-guide-done','true');
   for(const title of ['Start Dough','Let the dough rise','Divide and shape into balls'])
    await expect(page.locator(`section[data-guide-title="${title}"]`)).not.toHaveAttribute('data-guide-done','true');
-  await expect(bar(page)).toContainText('Next: Take the');
+  await expect(bar(page)).toContainText('Now: in the fridge · out at'); // round 43: where the dough is, then the take-out
   expect((await stored(page)).execution).toBeFalsy();
  });
 });

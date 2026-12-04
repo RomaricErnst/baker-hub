@@ -135,9 +135,9 @@ test('sourdough: a plain ready band on its own lane, its words on Start Dough, c
 test('Now on bake day: where the dough is and the next step, from the clock (EN and FR)',()=>{
  const {model}=lineFor(plan());
  const next={key:'cold-out-2',label:'Take the shaped dough out of the fridge',at:+at(5,15,30)};
- assert.equal(L.nowLine(model,+at(5,10),next,'en'),'Now: in the fridge · out at 3:30pm (in 5 h 30)');
- assert.equal(L.nowLine(model,+at(5,10),next,'fr'),'Maintenant : au frigo · sortie à 15h30 (dans 5 h 30)');
- assert.equal(L.nowLine(model,+at(5,17),{key:'preheat',label:'Preheat',at:+at(5,18,45)},'en'),'Now: out of the fridge · preheat at 6:45pm (in 1 h 45)');
+ assert.equal(L.nowLine(model,+at(5,10),next,'en'),'Now: in the fridge · out at 3:30pm (in\u00a05\u00a0h\u00a030)');
+ assert.equal(L.nowLine(model,+at(5,10),next,'fr'),'Maintenant : au frigo · sortie à 15h30 (dans\u00a05\u00a0h\u00a030)');
+ assert.equal(L.nowLine(model,+at(5,17),{key:'preheat',label:'Preheat',at:+at(5,18,45)},'en'),'Now: out of the fridge · preheat at 6:45pm (in\u00a01\u00a0h\u00a045)');
  assert.equal(L.nowLine(model,+at(4,12),{key:'mix',label:'Start Dough',at:+at(4,18)},'en'),null); // before the dough
 });
 

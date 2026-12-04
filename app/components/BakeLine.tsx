@@ -185,7 +185,7 @@ export function BakeLineBar({ model, now, done, onStep, locale, current }: {
         onClick={() => { setPicked(d.key); onStep?.(d.key); }}
         style={{ position: 'absolute', left: x(d.x) - 22, top: -8, width: 44, height: 44, padding: 0, border: 0, background: 'transparent', cursor: 'pointer' }} />)}
     </div>
-    <div style={{ position: 'relative', height: sel ? 22 : 0, marginTop: 6 }}>
+    <div style={{ position: 'relative', height: 20, marginTop: 4 }}>
       {sel && <span data-line-dot-label style={{ position: 'absolute', left: labelLeft, maxWidth: width, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', fontSize: 13, color: 'var(--ash)' }}>{labelText}</span>}
     </div>
   </div>;

@@ -389,8 +389,9 @@ export function nowLine(model: BakeLineModel, now: number, next: { key: string; 
   const fr = isFr(locale);
   const spell = model.spells.find(s => s.from <= now && now < s.to && !s.preferment) ?? null;
   if (!spell || !next || next.at <= now) return null;
-  const left = formatDuration((quarter(next.at) - now) / HOUR, locale);
+  // The parenthesis never breaks ("(in 5 h" / "30)" on two lines, the sourdough tester): no-break spaces inside it.
+  const left = formatDuration((quarter(next.at) - now) / HOUR, locale).replace(/ /g, '\u00a0');
   const when = formatClock(new Date(quarter(next.at)), locale);
-  return fr ? `Maintenant : ${PLACE[spell.kind][0]} · ${nextWords(next.key, next.label, fr)} ${when} (dans ${left})`
-    : `Now: ${PLACE[spell.kind][1]} · ${nextWords(next.key, next.label, fr)} ${when} (in ${left})`;
+  return fr ? `Maintenant : ${PLACE[spell.kind][0]} · ${nextWords(next.key, next.label, fr)} ${when} (dans\u00a0${left})`
+    : `Now: ${PLACE[spell.kind][1]} · ${nextWords(next.key, next.label, fr)} ${when} (in\u00a0${left})`;
 }

@@ -64,8 +64,8 @@ const BakeGuide = dynamic(() => import('../components/BakeGuide'), { ssr: false 
 import { getPrefPeakH_RT, getPrefOptH, getStarterFridgeWarmupH } from '../components/FermentChart';
 import { starterStripModel } from '../components/StarterStrip';
 import { peakClock } from '../utils/peakTime';
-import { buildBakeLine, type LineRow } from '../utils/bakeLine';
-import { BakeLineList } from '../components/BakeLine';
+import { buildBakeLine, nowLine, type LineRow } from '../utils/bakeLine';
+import { BakeLineList, BakeLineBar } from '../components/BakeLine';
 import YeastHelper from '../components/YeastHelper';
 const PizzaParty = dynamic(() => import('../components/PizzaParty'), { ssr: false });
 const SandwichParty = dynamic(() => import('../components/SandwichParty'), { ssr: false });
@@ -1376,7 +1376,8 @@ export default function Home() {
   ]);
   const [bakePhotoUrl, setBakePhotoUrl] = useState<string | null>(null);
   const [bakedDone, setBakedDone] = useState(false);
-  const [guideClock, setGuideClock] = useState<{kind:'now'|'next';title:string;at:number;cooking?:boolean}|null>(null);
+  const [guideClock, setGuideClock] = useState<{kind:'now'|'next';title:string;at:number;cooking?:boolean;done?:number[]}|null>(null);
+  const [lineStepRequest, setLineStepRequest] = useState<{at:number;n:number}|null>(null);
   // The journal entry the bake on screen belongs to, set in the same update as the bake's own state, so
   // its guide ticks and snapshot never land on another bake while switching (17 Nov 2026 retention round 2).
   const [journalId, setJournalId] = useState<string | null>(null);
@@ -5723,6 +5724,45 @@ export default function Home() {
   const journeySteps:BakeStepLink[] = [...bakeLinks.filter(link=>link.group!=='custom'),...bakeLinks.filter(link=>link.group==='custom')]
     .map(link=>({...link,current:showStepInBar&&link.label===currentSubsection}));
   // The bar after the recipe says what comes next in the plan, not the page's own title (16 Nov 2026 review).
+  // Round 43: the Bake Line beside Your plan reads the scheduler's actions (where the dough is), the busy times, the
+  // preferment and, for a levain, the starter's ready band (the solver's green band the strip showed; the strip is gone).
+  const planLine = {
+    actions: schedule?.availabilityActions ?? [],
+    blocks,
+    preferment: prefStartTime && yeastType!=='sourdough' && (prefermentType==='poolish'||prefermentType==='biga') ? {at:prefStartTime,name:prefermentType==='biga'?'Biga':'Poolish'} : null,
+    starterBand: yeastType==='sourdough' && recipeGenerated ? starterStripModel(guideStarterEvents,startTime)?.band ?? null : null,
+    startStarter: !!firstStarterAction,
+  };  // Round 43 (zoom 3): the bake-day bar's line once the plan has started: the whole plan (past steps included, so ticks
+  // show on their dots), drawn from the same events as Your plan's rows and the calendar.
+  const planStartedForBar = !!(recipeGenerated&&eatTime&&schedule) && Date.now() >= +firstRecipeAction;
+  const barLineModel = (()=>{
+    if(!planStartedForBar||!eatTime||!schedule)return null;
+    const startRowIsMix=!firstStarterAction&&!(prefStartTime&&+prefStartTime===+firstRecipeAction);
+    const steps=planCalendarEvents(+firstRecipeAction-60000).filter(e=>+e.at>+firstRecipeAction&&+e.at<+eatTime&&!(startRowIsMix&&e.key==='mix'))
+      .sort((a,b)=>+a.at-+b.at).map(e=>({key:e.key??String(+e.at),at:new Date(e.at),label:e.label,busy:planRowBusy(e.key??'',e.at)}));
+    return buildBakeLine({locale,start:firstRecipeAction,startKey:prefStartTime&&+prefStartTime===+firstRecipeAction?'preferment':+startTime===+firstRecipeAction?'mix':null,startLabel:firstRecipeActionLabel,startBusy:recipeStartBusy,steps,bakeAt:eatTime,bakeEnd:recipeBakeEnd,bakeLabel:fr?'Enfourner':'Bake',...planLine});
+  })();
+  const barLineDone = (()=>{
+    const done=new Set<string>();
+    if(!barLineModel||!guideClock?.done)return done;
+    const times=new Set(guideClock.done.map(t=>Math.round(t/900000)*900000));
+    for(const row of barLineModel.rows)if(times.has(+row.at))row.keys.forEach(k=>done.add(k));
+    return done;
+  })();
+  const barNowLine = (()=>{
+    if(!barLineModel||!guideClock||guideClock.kind!=='next'||bakedDone)return null;
+    const at=Math.round(guideClock.at/900000)*900000;
+    const row=barLineModel.rows.find(r=>+r.at===at);
+    return nowLine(barLineModel,Date.now(),{key:row?.keys[0]??'',label:guideClock.title,at:guideClock.at},locale);
+  })();
+  const barCurrentKey = barLineModel&&guideClock ? barLineModel.rows.find(r=>+r.at===Math.round(guideClock.at/900000)*900000)?.key ?? null : null;
+  function openLineStep(key:string){
+    const row=barLineModel?.rows.find(r=>r.key===key);if(!row)return;
+    const cooking=row.bake||row.keys.includes('preheat');
+    setLineStepRequest({at:+row.at,n:Date.now()});
+    if(cooking&&destination!=='service'){setServiceView('dough');openDestination('service');}
+    else if(!cooking&&destination!=='protocol'){setProtocolView('dough');openDestination('protocol');}
+  }
   const journeyNext = (()=>{
     if(!recipeGenerated||!eatTime||!schedule)return undefined;
     const now=Date.now();
@@ -5733,6 +5773,8 @@ export default function Home() {
     // Preparation's own step, as the guide marks it: a due step reads "Now" (16 Nov retention review).
     if(guideClock&&!bakedDone){
       if(guideClock.kind==='now'||guideClock.at<=now)return barNext(fr?'Maintenant : ':'Now: ',guideClock.title);
+      // Round 43: once the plan has started, where the dough is and the next step: "Now: in the fridge · out at 3:30pm (in 5 h 30)".
+      if(barNowLine)return {text:barNowLine,now:true};
       return barNext(fr?'Ensuite : ':'Next: ',guideClock.title,whenOf(new Date(guideClock.at)));
     }
     const next=[...planCalendarEvents(now),{key:'bake',at:eatTime,label:bakeCalendarLabel}].filter(e=>+e.at>now).sort((a,b)=>+a.at-+b.at)[0];
@@ -5751,7 +5793,8 @@ export default function Home() {
       setFillingsReturn(null);setBatchView('fillings');setActiveTab('batch');scrollToStepTop();}}:undefined}
     contextLabel={compactBakeContext?bakeQuantityLabel(numItems,bakeType,styleKey,fr):pizzaTally}
     stepLabel={showStepInBar?currentSubsection:undefined} steps={journeySteps} recipeReady={!!recipeGenerated} summary={journeySummary} nextStep={journeyNext}
-    headline={styleKey?(qtyChosen?bakeHeadline(bakeType,styleKey,numItems,eatTime,locale):styleDisplayName(styleKey)):undefined} bakeTimeSet={!!eatTime} /> : null;
+    headline={styleKey?(qtyChosen?bakeHeadline(bakeType,styleKey,numItems,eatTime,locale):styleDisplayName(styleKey)):undefined} bakeTimeSet={!!eatTime}
+    line={barLineModel?<BakeLineBar model={barLineModel} now={Date.now()} done={barLineDone} onStep={openLineStep} locale={locale} current={barCurrentKey}/>:undefined} /> : null;
 
   // Toppings are planned with the dough, before buying: Recipe → Toppings → Shopping list.
   // A plain loaf (tartine family) goes on to the Shopping list; its tartines stay optional in Your bake
@@ -6019,15 +6062,7 @@ export default function Home() {
       <button type="button" data-weekday-free onClick={()=>answerWeekdayLine(true)} style={{minHeight:44,padding:'10px 0',border:0,background:'transparent',font:'inherit',color:'var(--terra)',textDecoration:'underline',textUnderlineOffset:3,cursor:'pointer'}}>{fr?'Oui':'Yes'}</button>
       <button type="button" data-weekday-busy onClick={()=>answerWeekdayLine(false)} style={{minHeight:44,padding:'10px 0',border:0,background:'transparent',font:'inherit',color:'var(--terra)',textDecoration:'underline',textUnderlineOffset:3,cursor:'pointer'}}>{fr?'Non':'No'}</button>
     </span></p> : null;
-  // Round 43: the Bake Line beside Your plan reads the scheduler's actions (where the dough is), the busy times, the
-  // preferment and, for a levain, the starter's ready band (the solver's green band the strip showed; the strip is gone).
-  const planLine = {
-    actions: schedule?.availabilityActions ?? [],
-    blocks,
-    preferment: prefStartTime && yeastType!=='sourdough' && (prefermentType==='poolish'||prefermentType==='biga') ? {at:prefStartTime,name:prefermentType==='biga'?'Biga':'Poolish'} : null,
-    starterBand: yeastType==='sourdough' && recipeGenerated ? starterStripModel(guideStarterEvents,startTime)?.band ?? null : null,
-    startStarter: !!firstStarterAction,
-  };
+
   return (
     <div data-navigation-page={visiblePageKey} data-reading={bottomNavCollapsed || undefined} data-keyboard-open={keyboardOpen || undefined} data-mobile-setup={(destination==='organisation'||destination==='batch')&&!recipeGenerated?'true':undefined} style={{ minHeight: '100vh', background: 'var(--warm)' }}>
       {/* ── Sticky header + journey bar (autohide on scroll down) ── */}
@@ -6843,7 +6878,7 @@ export default function Home() {
                 {destination==='protocol'&&eatTime&&prepOverview&&<PreparationTimingSummary calendarOutdated={calendarOutdated} clash={executionClash||preparationBusy} clashText={planClashText} nightLine={entryNightView('preparation')} fr={fr} locale={locale} startAt={firstRecipeAction} startLabel={firstRecipeActionLabel} bakeAt={eatTime} helperAt={coveredFridgeRemovalAt} onAdjustTiming={editRecipeTiming} onAddToCalendar={addPlanToCalendar} afterMix={recordedMixAt!==undefined?{mixAt:recordedMixAt,onApply:moveBakeAfterMix}:undefined}/>}
                 <BakeGuide
                   pizzaDiameterCm={bakeType==='pizza'?pizzaDiameter:undefined} takeOutNote={shortOutLine??undefined} measure={measure}
-                  onStarterFed={event=>tickStarterFeed(event,true)} onStarterFedAt={(event,at)=>updateStarterAfterMissedFeed(at,event)} onMixDoneAt={recordMixAt} openMixRequest={openMixRequest} onStarterUnfed={event=>tickStarterFeed(event,false)} starterFedTimes={starterFedTimes}
+                  onStarterFed={event=>tickStarterFeed(event,true)} onStarterFedAt={(event,at)=>updateStarterAfterMissedFeed(at,event)} onMixDoneAt={recordMixAt} openMixRequest={openMixRequest} openAtRequest={lineStepRequest} onStarterUnfed={event=>tickStarterFeed(event,false)} starterFedTimes={starterFedTimes}
                   preparationMade={!!execution} mixingMade={!!mixExecution||execution?.method==='none'} onMixComplete={!isUnleavened?recordGuideMix:undefined} onPreparationComplete={!isUnleavened&&yeastType!=='sourdough'&&prefermentType!=='none'?done=>{if(done)markPreparationMade(plannedPreparationAt,true);else if(!mixExecution){setExecution(undefined);saveSession(buildSessionPayload({execution:undefined}));}}:undefined}
                   onBackToRecipe={()=>openDestination('recipe')}
                   backSection={destination==='service'?{label:fr?'Retour à la préparation':'Back to Preparation',onClick:()=>{setProtocolView('dough');openDestination('protocol');}}:{label:fr?'Retour aux courses':'Back to Shopping list',onClick:()=>openDestination('shopping')}}
@@ -7705,7 +7740,7 @@ export default function Home() {
                 {destination==='protocol'&&eatTime&&prepOverview&&<PreparationTimingSummary calendarOutdated={calendarOutdated} clash={executionClash||preparationBusy} clashText={planClashText} nightLine={entryNightView('preparation')} fr={fr} locale={locale} startAt={firstRecipeAction} startLabel={firstRecipeActionLabel} bakeAt={eatTime} helperAt={coveredFridgeRemovalAt} onAdjustTiming={editRecipeTiming} onAddToCalendar={addPlanToCalendar} afterMix={recordedMixAt!==undefined?{mixAt:recordedMixAt,onApply:moveBakeAfterMix}:undefined}/>}
                 <BakeGuide
                   pizzaDiameterCm={bakeType==='pizza'?pizzaDiameter:undefined} takeOutNote={shortOutLine??undefined} measure={measure}
-                  onStarterFed={event=>tickStarterFeed(event,true)} onStarterFedAt={(event,at)=>updateStarterAfterMissedFeed(at,event)} onMixDoneAt={recordMixAt} openMixRequest={openMixRequest} onStarterUnfed={event=>tickStarterFeed(event,false)} starterFedTimes={starterFedTimes}
+                  onStarterFed={event=>tickStarterFeed(event,true)} onStarterFedAt={(event,at)=>updateStarterAfterMissedFeed(at,event)} onMixDoneAt={recordMixAt} openMixRequest={openMixRequest} openAtRequest={lineStepRequest} onStarterUnfed={event=>tickStarterFeed(event,false)} starterFedTimes={starterFedTimes}
                   preparationMade={!!execution} mixingMade={!!mixExecution||execution?.method==='none'} onMixComplete={!isUnleavened?recordGuideMix:undefined} onPreparationComplete={!isUnleavened&&yeastType!=='sourdough'&&prefermentType!=='none'?done=>{if(done)markPreparationMade(plannedPreparationAt,true);else if(!mixExecution){setExecution(undefined);saveSession(buildSessionPayload({execution:undefined}));}}:undefined}
                   onBackToRecipe={()=>openDestination('recipe')}
                   backSection={destination==='service'?{label:fr?'Retour à la préparation':'Back to Preparation',onClick:()=>{setProtocolView('dough');openDestination('protocol');}}:{label:fr?'Retour aux courses':'Back to Shopping list',onClick:()=>openDestination('shopping')}}

@@ -59,6 +59,8 @@ interface BakeGuideProps extends WaterSettingsProps, CompletionActions {
   onMixDoneAt?:(at:number)=>void;
   /** Bumped by "Start now" on the Recipe: Preparation opens the Start Dough step. */
   openMixRequest?:number;
+  /** Round 43: a dot tapped on the bar's Bake Line opens the step planned at that time (as Go to does). */
+  openAtRequest?:{at:number;n:number}|null;
   /** Undoing a feed's tick (a tap recorded no time of its own). */
   onStarterUnfed?:(event:StarterEvent)=>void;
   /** Times of starter feeds already confirmed (planned and actual): their steps read as done. */
@@ -117,7 +119,7 @@ interface BakeGuideProps extends WaterSettingsProps, CompletionActions {
   phase?: 'preparation' | 'cooking';
   active?: boolean;
   /** Preparation reports the step the clock says the baker is on, or the next one, so the bar names the same step. */
-  onClockStep?: (step: { kind: 'now' | 'next'; title: string; at: number; cooking?: boolean } | null) => void;
+  onClockStep?: (step: { kind: 'now' | 'next'; title: string; at: number; cooking?: boolean; done?: number[] } | null) => void;
   onNavigateToCooking?: () => void;
   onNavigateToPreparation?: () => void;
   recipe?: import('../utils').RecipeResult | null;
@@ -811,7 +813,7 @@ const TERM_TO_STEPID: Record<string, string> = {
   stretch_bake:      'open',
 };
 
-export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterFeed,onStarterFed, onStarterFedAt, onMixDoneAt, openMixRequest, onStarterUnfed, starterFedTimes, mixingMade,onMixComplete,preparationMade, onPreparationComplete,
+export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterFeed,onStarterFed, onStarterFedAt, onMixDoneAt, openMixRequest, openAtRequest, onStarterUnfed, starterFedTimes, mixingMade,onMixComplete,preparationMade, onPreparationComplete,
   onSave,onShare,onRepeat,resultNotes,onResultNotesChange,sessionSaved,onBakedChange,completionEnabled=true,
   schedule, mixerType, styleKey, kitchenTemp, fridgeTemp = 4, measuredWaterTemp, onMeasuredWaterTempChange, waterMethod, onWaterMethodChange, spiralIceConfirmed, onSpiralIceConfirmedChange, mixingBatches, mixerCapacityG, onMixingBatchesChange, waterSource = 'room', onWaterSourceChange, numItems,
   prefermentType, oil, hydration, ovenType, ovenConstruction, prefStartTime, feedTime, starterEvents,
@@ -1265,10 +1267,12 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
     try { for (const key of [progressKey + ':plan', progressKey + ':plan:' + l]) if (localStorage.getItem(key) !== planSnapshot) localStorage.setItem(key, planSnapshot); } catch {}
   }, [planSnapshot, progressKey, l]);
   const markAt = guideMark ? stepTimesCtx?.times.get(guideMark.step) ?? 0 : 0;
+  const doneTimes = stepTimesCtx ? clockSteps().filter(step => step.done).map(step => step.at) : [];
   useEffect(() => {
     if (!phase) return;
-    onClockStep?.(guideMark ? { kind: guideMark.kind, title: guideMark.title, at: markAt, cooking: guideMark.cooking } : null);
-  }, [phase, guideMark?.kind, guideMark?.title, guideMark?.cooking, markAt]); // eslint-disable-line react-hooks/exhaustive-deps
+    // Round 43: the times of ticked steps, so the bar's line puts a check on their dots (a tick never moves Now).
+    onClockStep?.(guideMark ? { kind: guideMark.kind, title: guideMark.title, at: markAt, cooking: guideMark.cooking, done: doneTimes } : null);
+  }, [phase, guideMark?.kind, guideMark?.title, guideMark?.cooking, markAt, doneTimes.join()]); // eslint-disable-line react-hooks/exhaustive-deps
   // Coming back to the app (reopened, resumed, or switched from another bake): open the step the bar names,
   // not an old finished card. Only on return, never while the baker is reading (16 Nov review).
   const returning = useRef(true);
@@ -1312,6 +1316,17 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
     seenMixRequest.current = openMixRequest;
     returning.current = false;
     navigateGuideStep(mix);
+  });
+  // Round 43: a dot tapped on the bar's line opens the step of this phase planned nearest its time (within 20 min).
+  const seenAtRequest = useRef(openAtRequest?.n ?? 0);
+  useEffect(() => {
+    if (!openAtRequest || openAtRequest.n === seenAtRequest.current || !active || !phase || !stepTimesCtx) return;
+    const near = [...stepTimesCtx.times.entries()].filter(([n]) => !!stepRefs.current[n] && stepPhaseOf(n) === phase)
+      .map(([n, at]) => ({ n, d: Math.abs(at - openAtRequest.at) })).filter(x => x.d <= 20 * 60000).sort((a, b) => a.d - b.d)[0];
+    if (!near) return;
+    seenAtRequest.current = openAtRequest.n;
+    returning.current = false;
+    navigateGuideStep(near.n);
   });
   let firstPendingPreparation = 0;
   // The overview opens one step when it is due within 30 minutes: the marked Preparation step, else the first pending one.

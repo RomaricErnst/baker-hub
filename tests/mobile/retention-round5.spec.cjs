@@ -51,7 +51,8 @@ test('a long fridge rest names the step after it; the rest step is not opened wi
  await reopen(page,'2026-11-21T02:00:00Z');
  await resume(page);
  // Named by its action since round 6 (A5): "Let the shaped dough rise" hid the take-out.
- await expect(bar(page)).toContainText('Next: Take the dough out of the fridge');
+ // Round 43: the bar says where the dough is and when it comes out.
+ await expect(bar(page)).toContainText('Now: in the fridge · out at 5:15pm');
  await expect(page.locator('[data-held-step]')).toHaveCount(0);
  await expect(page.locator('section[data-guide-mark="now"]')).toHaveCount(0);
  // Nothing was ticked for her.

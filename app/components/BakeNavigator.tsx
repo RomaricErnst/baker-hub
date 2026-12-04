@@ -36,7 +36,9 @@ const SUBTITLES:Record<string,{en:string;fr:string}> = {
  * into The basics and Customize and only the group you are in is open. Replaces the step link
  * ("Where you are") and the Sections dropdown; Menu keeps the app.
  */
-export default function BakeNavigator({active,fr,onChange,top=0,recipeMeal,contextLabel,stepLabel,steps,recipeReady=true,summary,nextStep,headline,bakeTimeSet=false}:{
+export default function BakeNavigator({active,fr,onChange,top=0,recipeMeal,contextLabel,stepLabel,steps,recipeReady=true,summary,nextStep,headline,bakeTimeSet=false,line}:{
+  /** Round 43: once the plan has started, the bake-day Bake Line under the bar (Preparation and Baking & serving). */
+  line?:ReactNode;
   contextLabel?:string;active:BakeDestination;fr:boolean;onChange:(destination:BakeDestination)=>void;top?:number;
   recipeMeal?:{label:string;recipeLabel?:string;active:boolean;selected:boolean;chosen?:string;onChoose:()=>void};
   /** The setup step on screen, shown after the section name. */
@@ -48,7 +50,7 @@ export default function BakeNavigator({active,fr,onChange,top=0,recipeMeal,conte
   /** One line at the top of the sheet once there is a plan ("4 pizzas · Sat 7:30 pm"). */
   summary?:string;
   /** After the recipe: the plan's next step ("Next: Fold 1 · 4:00 pm"), shown in the bar instead of repeating the page title. */
-  nextStep?:string|{text:string;short?:string;when?:string};
+  nextStep?:string|{text:string;short?:string;when?:string;now?:boolean};
   /** My bake in one line while it is the current part: "4 Neapolitan pizzas · Sun 22 Nov, 7:00pm" (the what alone before a bake time). */
   headline?:string;
   /** The bake time is set: a Recipe still to come waits for "Create my recipe", not for the bake time. */
@@ -161,12 +163,13 @@ export default function BakeNavigator({active,fr,onChange,top=0,recipeMeal,conte
             into a second column that leaves "6:00pm" on its own (16 Nov 2026 design review). On a phone the
             plan's next step stands alone (the page title under the bar names the section) and its time never
             truncates (round 30). */}
-        <span className="bh-navigator-line"><span className="bh-navigator-name">{currentName}</span>{barDetail&&<> <span data-navigator-bake className="bh-navigator-bake"><span className="bh-navigator-sep">· </span>{barDetail}</span></>}</span>
+        <span className={`bh-navigator-line${next&&typeof next!=='string'&&next.now?' is-now':''}`}><span className="bh-navigator-name">{currentName}</span>{barDetail&&<> <span data-navigator-bake className="bh-navigator-bake"><span className="bh-navigator-sep">· </span>{barDetail}</span></>}</span>
         {next?.when&&<span data-navigator-when className="bh-navigator-when"> · {next.when}</span>}
         <svg aria-hidden="true" className="bh-navigator-chevron" width="12" height="12" viewBox="0 0 12 12" fill="none"><path d="M2.5 4.5 6 8l3.5-3.5" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"/></svg>
       </span>
       <span className="bh-visually-hidden">{fr?' · voir toute la fournée':' · see your whole bake'}</span>
     </button>
+    {next&&line&&<div data-navigator-line className="bh-navigator-bake-line">{line}</div>}
     {open&&createPortal(<>
       <div className="bh-journey-scrim" onClick={()=>setOpen(false)}/>
       <div ref={sheet} role="dialog" aria-modal="true" aria-label={fr?'Votre fournée':'Your bake'} tabIndex={-1} className="bh-journey-sheet"
