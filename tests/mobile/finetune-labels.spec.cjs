@@ -20,6 +20,8 @@ async function openFineTune(page,locale,width,extra={}){
  await page.locator('#step-9 .bh-step-actions').getByRole('button',{name:locale==='fr'?'Étape précédente':'Previous step',exact:true}).tap();
  const fineTune=page.locator('#step-10:visible');
  await expect(fineTune.locator('[data-finetune-group="ingredients"]')).toBeVisible();
+ // Round 42 (7): the rarer rows open from their chips.
+ for(let i=0;i<4&&await fineTune.locator('[data-finetune-chip]').count();i++)await fineTune.locator('[data-finetune-chip]').first().tap();
  // The optional measured temperatures are rows too.
  await fineTune.locator('summary',{hasText:locale==='fr'?'Températures mesurées':'Measured temperatures'}).click();
  return fineTune;

@@ -22,17 +22,23 @@ interface PrefermentPickerProps {
   chooseMethod?: boolean;
   /** Extra controls shown inside the selected option's panel (e.g. poolish storage). */
   selectedExtra?: Partial<Record<PrefermentType, React.ReactNode>>;
+  /** Where the preferment ferments, in words ("we choose for your timing"), shown with Change (round 42, 6). */
+  storageSummary?: Partial<Record<PrefermentType, string>>;
 }
 
 export default function PrefermentPicker({
   selected, onSelect, flourPct, onFlourPctChange, suggestedFlourPct = 20, directOnly = false,
-  styleKey, hideTypes = [], kitchenTemp, yeastType, chooseMethod = false, selectedExtra,
+  styleKey, hideTypes = [], kitchenTemp, yeastType, chooseMethod = false, selectedExtra, storageSummary,
 }: PrefermentPickerProps) {
   const t = useTranslations('preferment');
   const fr = useLocale() === 'fr';
   const committedPct = flourPct ?? suggestedFlourPct;
   const [pctDraft, setPctDraft] = useState(String(committedPct));
   useEffect(() => { setPctDraft(String(committedPct)); }, [committedPct, selected]);
+  // Round 42 (6): the computed values read quietly; Adjust opens the flour share, Change the storage.
+  const [pctOpen, setPctOpen] = useState(false);
+  const [storageOpen, setStorageOpen] = useState(false);
+  const quiet: React.CSSProperties = { minHeight: 44, padding: '10px 4px', border: 0, background: 'transparent', font: 'inherit', fontSize: 15, color: 'var(--terra)', textDecoration: 'underline', textUnderlineOffset: 3, cursor: 'pointer' };
   function commitPct() {
     const value = Number(pctDraft);
     if (pctDraft.trim() !== '' && Number.isFinite(value)) {
@@ -74,6 +80,11 @@ export default function PrefermentPicker({
               <DecisionList layout="lateral" options={[option]} disabledIds={directOnly && option.id !== 'none' ? [option.id] : []} selectedId={selected ?? ''} onSelect={id => onSelect(id as PrefermentType)} />
               {!directOnly && selected === option.id && selected !== 'none' && selected !== 'levain' && onFlourPctChange && (
                 <div style={{ padding: '12px 14px', border: '1px solid var(--border)', borderTop: 0, borderRadius: '0 0 12px 12px', background: 'var(--warm)' }}>
+                  <p data-pref-flour-line style={{ margin: 0, fontSize: 15, color: 'var(--char)' }}>
+                    {fr ? `Farine dans ${selected === 'biga' ? 'la biga' : 'le poolish'} ` : `Flour in the ${selected} `}<strong>{fr ? `${committedPct} %` : `${committedPct}%`}</strong>{' · '}
+                    <button type="button" data-pref-adjust aria-expanded={pctOpen} aria-label={fr ? `Régler la farine dans ${selected === 'biga' ? 'la biga' : 'le poolish'}` : `Adjust the flour in the ${selected}`} onClick={() => setPctOpen(v => !v)} style={quiet}>{fr ? 'Régler' : 'Adjust'}</button>
+                  </p>
+                  {<div data-pref-pct-panel hidden={!pctOpen}>
                   <label style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, fontSize: 13 }}>
                     {fr ? 'Farine du préferment' : 'Flour in the preferment'}
                     <span><input type="number" min={10} max={60} step={1} value={pctDraft} onChange={e => setPctDraft(e.target.value)} onBlur={commitPct} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); e.currentTarget.blur(); } }} style={{ width: 72, minHeight: 44, border: '1px solid var(--border)', borderRadius: 8, padding: 8 }} /> %</span>
@@ -93,7 +104,12 @@ export default function PrefermentPicker({
                     <p>{fr ? 'Augmentez progressivement ; plus n’est pas forcément mieux.' : 'Increase gradually; more is not always better.'}</p>
                   </details>
                   {flourPct !== undefined && flourPct !== suggestedFlourPct && <button type="button" onClick={() => onFlourPctChange(undefined)} style={{ minHeight: 44, background: 'transparent', border: 0, color: 'var(--terra)', textDecoration: 'underline', cursor: 'pointer' }}>{fr ? 'Revenir à la suggestion' : 'Reset to suggestion'}</button>}
-                  {selectedExtra?.[option.id as PrefermentType]}
+                  </div>}
+                  {storageSummary?.[option.id as PrefermentType] && <p data-pref-storage-line style={{ margin: '4px 0 0', fontSize: 15, color: 'var(--char)' }}>
+                    {fr ? `Où ${selected === 'biga' ? 'elle' : 'il'} fermente : ` : 'Where it ferments: '}<span style={{ whiteSpace: 'nowrap' }}><strong>{storageSummary[option.id as PrefermentType]}</strong>{' · '}
+                    <button type="button" data-pref-storage-change aria-expanded={storageOpen} aria-label={fr ? `Changer où ${selected === 'biga' ? 'la biga' : 'le poolish'} fermente` : `Change where the ${selected} ferments`} onClick={() => setStorageOpen(v => !v)} style={quiet}>{fr ? 'Changer' : 'Change'}</button></span>
+                  </p>}
+                  {selectedExtra?.[option.id as PrefermentType] && <div data-pref-storage-panel hidden={!storageOpen && !!storageSummary?.[option.id as PrefermentType]}>{selectedExtra[option.id as PrefermentType]}</div>}
                 </div>
               )}
             </div>)}

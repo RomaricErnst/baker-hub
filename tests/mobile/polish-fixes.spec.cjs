@@ -49,10 +49,11 @@ test('the weighing help opens under the yeast row, at full width',async({page})=
  await start(page,2);
  const time=page.getByLabel('Bake date and time',{exact:true});await time.focus();await time.blur();
  await page.locator('[data-generate-recipe]').tap();
- const help=page.locator('[data-yeast-help]:visible').first();
- await help.locator('summary').tap();
- await expect(help.locator('summary')).toHaveText(/▴$/);
- const note=help.locator('[data-weigh-note]');
+ // Round 42 (5): the yeast row's "?" (How to measure the yeast) opens the help under the row.
+ const help=page.getByRole('button',{name:'How to measure the yeast',exact:true}).filter({visible:true}).first();
+ await help.tap();
+ await expect(help).toHaveAttribute('aria-expanded','true');
+ const note=page.locator('[data-yeast-help-body]:visible [data-weigh-note]').first();
  await expect(note).toBeVisible();
  const box=await note.boundingBox(),vw=page.viewportSize().width;
  expect(box.width).toBeGreaterThan(vw*0.8);

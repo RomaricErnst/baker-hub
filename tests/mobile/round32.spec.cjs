@@ -114,7 +114,7 @@ test.describe('round 32 (en) busy exit',()=>{
   const k=page.locator('[data-kitchen-slider]:visible');if(await k.count())await page.locator('.bh-batch-actions:visible [data-bh-forward]:visible').tap();
   const time=page.getByLabel('Bake date and time',{exact:true});
   await time.fill('2026-12-03T19:30');await time.blur();
-  const yes=page.locator('[data-weekday-yes]:visible');if(await yes.count())await yes.tap();
+  const yes=page.locator('[data-busy-chip="weekday"][aria-pressed="false"]:visible');if(await yes.count())await yes.tap();
   await page.getByRole('button',{name:'Generate my recipe',exact:true}).tap();
   const sheet=page.locator('[data-decision-sheet]');
   if(await sheet.locator('[data-simple-keep-all], [data-simple-keep]').count())await sheet.locator('[data-simple-keep-all], [data-simple-keep]').first().tap();
@@ -153,7 +153,7 @@ test.describe('round 32 (en) volumes',()=>{
   await expect.poll(async()=>(await stored(page))?.recipeGenerated,{timeout:60000}).toBe(true);
   // No scale (round 41: the "+ Cups" chip): the yeast's spoon on its line, the grams the amount.
   await page.locator('[data-view-chip="cups"]:visible').tap();
-  await expect(page.getByText(/^(≈ |a scant |a heaped )?[⅛¼⅓⅜½⅝¾⅞\d][^ ]*\stsp( ·|$)/).filter({visible:true}).first()).toBeVisible();
+  await expect(page.getByText(/^(≈ |a scant |a heaped )?[⅛¼⅓⅜½⅝¾⅞\d][^ ]*\stsp( ·|\s*$)/).filter({visible:true}).first()).toBeVisible();
   // To Preparation's Start Dough: "Use now" reads the volumes too.
   const bar=page.locator('.bh-step-actions:visible, [data-companion-action]:visible').last();
   await bar.getByRole('button',{name:'Shopping & prep →',exact:true}).tap();
@@ -165,11 +165,10 @@ test.describe('round 32 (en) volumes',()=>{
   const list=page.locator('[data-batch-amounts]:visible').first();
   await expect(list).toBeVisible({timeout:20000});
   const text=await list.innerText();
-  // Without a scale the water's amount is its volume and the grams sit beneath; the salt reads in teaspoons.
-  // Round 37 (5): an ml line equal to the grams is shown once.
-  expect(text).toMatch(/Water\s*\n?\s*\d+\s?ml/);
-  expect(text).not.toMatch(/Water\s*\n?\s*(\d+)\s?ml\s*\n\s*\1\s?g/);
-  expect(text).toMatch(/Salt\s*\n?\s*[\d ⅛¼⅜½⅝¾⅞]+\stsp table salt/);
+  // Round 42 (9): weight first with Cups on, the volume beneath; an ml line equal to the grams is shown once (round 37).
+  expect(text).toMatch(/Water\s*\n?\s*\d+\s?g/);
+  expect(text).not.toMatch(/Water\s*\n?\s*(\d+)\s?g\s*\n\s*\1\s?ml/);
+  expect(text).toMatch(/Salt\s*\n?\s*\d+\s?g\s*\n\s*[\d ⅛¼⅜½⅝¾⅞]+\stsp table salt/);
   await page.screenshot({path:test.info().outputPath('r32-7-use-now.png'),fullPage:true});
   expect(errors).toEqual([]);
  });

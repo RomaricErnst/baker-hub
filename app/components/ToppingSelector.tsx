@@ -1180,14 +1180,88 @@ function ShoppingList({ qtys, locale, numItems, styleKey, recipeIngredients: rec
 
   const currentLocation = LOCATIONS.find(loc => loc.key === shoppingLocation);
   const currentLocationLabel = (l === 'fr' ? currentLocation?.labelFr : currentLocation?.label) ?? 'International';
+  const renderShopItem = (item: (typeof sections)[number]['items'][number]) => {
+              const name = item.name[l] ?? item.name.en;
+              const isTicked = ticked[item.id] ?? false;
+              const help = ingredientHelpData(item, shoppingLocation, l);
+
+              return (
+                <div key={item.id} style={{ borderBottom: '0.5px solid #F0EBE3', background: isTicked ? '#FAFAF8' : '#FDFBF7' }}>
+                  <div style={{ display: 'flex', alignItems: 'flex-start', padding: '8px 12px', gap: '12px' }}>
+                    <button
+                      onClick={() => toggleTick(item.id)}
+                      className="bh-shopping-check" role="checkbox" aria-checked={isTicked} aria-label={name}
+                      style={{
+                        width: '24px', height: '24px', borderRadius: '4px', flexShrink: 0,
+                        border: isTicked ? 'none' : '1.5px solid #C8C0B8',
+                        background: isTicked ? (item.isCommonPantry ? '#C8C0B8' : '#6B7A5A') : 'transparent',
+                        cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center',
+                        marginTop: '1px',
+                      }}
+                    >
+                      {isTicked && (
+                        <svg viewBox="0 0 12 12" width={10} height={10} fill="none" stroke="white" strokeWidth="2" strokeLinecap="round">
+                          <path d="M2 6l3 3 5-5"/>
+                        </svg>
+                      )}
+                    </button>
+
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                      <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: '8px' }}>
+                        <span
+                          style={{
+                            fontSize: '15px',
+                            color: isTicked ? '#B0A89E' : '#2B2420',
+                            textDecoration: 'none',
+                            fontFamily: 'var(--font-ui)',
+                          }}
+                        >
+                          {name}
+
+                        </span>
+                        <span style={{ fontSize: '16px', fontWeight: 700, color: isTicked ? '#B0A89E' : 'var(--char)', fontFamily: 'var(--font-ui)', flexShrink: 0 }}>
+                          {item.totalAmount && item.unit ? formatQty(item.totalAmount, item.unit, locale) : ''}
+                        </span>
+                      </div>
+
+                      {item.qtyNote && (
+                        <div style={{ fontSize: '14px', color: 'var(--smoke)', marginTop: '4px', lineHeight: 1.4 }}>{item.qtyNote}</div>
+                      )}
+
+                      {help.available && <button type="button" onClick={() => setHelpIngredientId(item.id)}
+                        aria-label={`${help.label} · ${name}`}
+                        style={{ background: 'none', border: 0, color:'var(--terra)',textDecoration:'underline',textUnderlineOffset:2, fontSize:13, minHeight:44, padding: '2px 0', marginTop: 0, cursor: 'pointer' }}>
+                        {help.label}
+                      </button>}
+                    </div>
+                  </div>
+                </div>
+              );
+  };
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
       {/* Same left edge as every other page title (14 Nov 2026 audit). */}
       <div style={{margin:'8px 0 0',display:'flex',alignItems:'center',justifyContent:'space-between',flexWrap:'wrap',gap:8}}>
         <h1 className="bh-page-title" style={{margin:0}}>{l === 'fr' ? 'Liste de courses' : 'Shopping list'}</h1>
-
+        {/* Round 42 (8): the ingredient names are a header control. */}
+        <button type="button" data-names-control aria-expanded={showLocationPicker} aria-label={l === 'fr' ? `Noms des ingrédients : ${currentLocationLabel}` : `Ingredient names: ${currentLocationLabel}`} onClick={() => setShowLocationPicker(v => !v)}
+          style={{ marginLeft: 'auto', fontSize: 14, minHeight: 44, color: 'var(--char)', background: showLocationPicker ? 'var(--cream)' : 'transparent', border: showLocationPicker ? '1.5px solid var(--terra)' : '1px solid var(--border)', borderRadius: 20, padding: '0 14px', cursor: 'pointer', whiteSpace: 'nowrap' }}>
+          {l === 'fr' ? `Noms : ${currentLocationLabel} ▾` : `Names: ${currentLocationLabel} ▾`}
+        </button>
       </div>
+      {showLocationPicker && (
+        <div data-names-options style={{ marginTop: '8px', display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
+          {LOCATIONS.map(loc => (
+            <button key={loc.key} type="button" aria-pressed={shoppingLocation === loc.key} onClick={() => setLocation(loc.key)}
+              style={{ fontSize: 14, minHeight: 44, padding: '0 14px', borderRadius: 20, cursor: 'pointer', whiteSpace: 'nowrap',
+                border: shoppingLocation === loc.key ? '1.5px solid var(--terra)' : '1px solid var(--border)',
+                background: shoppingLocation === loc.key ? 'var(--cream)' : 'transparent', color: 'var(--char)' }}>
+              {l === 'fr' ? loc.labelFr : loc.label}
+            </button>
+          ))}
+        </div>
+      )}
       <div>{baseReady && totalSelected===0
         ? <p style={{fontSize:14,color:'var(--ash)',margin:'4px 0 12px'}}>{l==='fr'?'Aucune garniture sélectionnée':'No toppings selected'}{onGoPizzas&&<> · <button type="button" data-choose-pizzas onClick={onGoPizzas} style={{font:'inherit',color:'var(--terra)',background:'none',border:0,padding:'12px 0',margin:'-12px 0',textDecoration:'underline',textUnderlineOffset:3,cursor:'pointer'}}>{l==='fr'?'Ajouter des garnitures':'Add toppings'}</button></>}</p>
         : <SelectionCoverage selected={totalSelected} planned={numItems} locale={locale} onChoose={onGoPizzas} />}</div>
@@ -1235,109 +1309,26 @@ function ShoppingList({ qtys, locale, numItems, styleKey, recipeIngredients: rec
           </div>
         )}
 
-        {sections.map(section => (
+        {sections.map(section => section.items.some(item => !item.isCommonPantry) && (
           <div key={section.label} style={{ marginBottom: '20px' }}>
             <div style={{ padding: '10px 12px 8px', background: '#F0EBE0', marginTop: '8px' }}>
               <span style={{ fontSize: '15px', fontWeight: 600, color: 'var(--char)', fontFamily: 'var(--font-ui)' }}>
                 {section.label}
               </span>
             </div>
-
-            {section.items.map(item => {
-              const name = item.name[l] ?? item.name.en;
-              const isTicked = ticked[item.id] ?? false;
-              const help = ingredientHelpData(item, shoppingLocation, l);
-
-              return (
-                <div key={item.id} style={{ borderBottom: '0.5px solid #F0EBE3', background: isTicked ? '#FAFAF8' : '#FDFBF7' }}>
-                  <div style={{ display: 'flex', alignItems: 'flex-start', padding: '8px 12px', gap: '12px' }}>
-                    <button
-                      onClick={() => toggleTick(item.id)}
-                      className="bh-shopping-check" role="checkbox" aria-checked={isTicked} aria-label={name}
-                      style={{
-                        width: '24px', height: '24px', borderRadius: '4px', flexShrink: 0,
-                        border: isTicked ? 'none' : '1.5px solid #C8C0B8',
-                        background: isTicked ? (item.isCommonPantry ? '#C8C0B8' : '#6B7A5A') : 'transparent',
-                        cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center',
-                        marginTop: '1px',
-                      }}
-                    >
-                      {isTicked && (
-                        <svg viewBox="0 0 12 12" width={10} height={10} fill="none" stroke="white" strokeWidth="2" strokeLinecap="round">
-                          <path d="M2 6l3 3 5-5"/>
-                        </svg>
-                      )}
-                    </button>
-
-                    <div style={{ flex: 1, minWidth: 0 }}>
-                      <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: '8px' }}>
-                        <span
-                          style={{
-                            fontSize: '15px',
-                            color: isTicked ? '#B0A89E' : '#2B2420',
-                            textDecoration: 'none',
-                            fontFamily: 'var(--font-ui)',
-                          }}
-                        >
-                          {name}
-                          {item.isCommonPantry && (
-                            <> <small style={{display:'inline-block',padding:'1px 6px',marginInlineStart:4,borderRadius:6,background:'var(--cream)',color:'var(--ash)'}}>{l === 'fr' ? 'vous l’avez peut-être' : 'you may have it'}</small></>
-                          )}
-
-                        </span>
-                        <span style={{ fontSize: '16px', fontWeight: 700, color: isTicked ? '#B0A89E' : 'var(--char)', fontFamily: 'var(--font-ui)', flexShrink: 0 }}>
-                          {item.totalAmount && item.unit ? formatQty(item.totalAmount, item.unit, locale) : ''}
-                        </span>
-                      </div>
-
-                      {item.qtyNote && (
-                        <div style={{ fontSize: '14px', color: 'var(--smoke)', marginTop: '4px', lineHeight: 1.4 }}>{item.qtyNote}</div>
-                      )}
-
-                      {help.available && <button type="button" onClick={() => setHelpIngredientId(item.id)}
-                        aria-label={`${help.label} · ${name}`}
-                        style={{ background: 'none', border: 0, color:'var(--terra)',textDecoration:'underline',textUnderlineOffset:2, fontSize:13, minHeight:44, padding: '2px 0', marginTop: 0, cursor: 'pointer' }}>
-                        {help.label}
-                      </button>}
-                    </div>
-                  </div>
-                </div>
-              );
-            })}
+            {section.items.filter(item => !item.isCommonPantry).map(renderShopItem)}
           </div>
         ))}
+        {/* Round 42 (8): what the baker may already have, one collapsed group under the buy list; the count stays in view. */}
+        {(() => { const pantry = sections.flatMap(section => section.items.filter(item => item.isCommonPantry)); return pantry.length > 0 && (
+          <details data-pantry-group style={{ marginBottom: '20px' }}>
+            <summary className="bh-chevron" style={{ minHeight: 44, padding: '10px 12px', background: '#F0EBE0', cursor: 'pointer', fontSize: 15, fontWeight: 600, color: 'var(--char)', display: 'flex', alignItems: 'center', gap: 4 }}>
+              {l === 'fr' ? `Vous les avez peut-être (${pantry.length})` : `You may have these (${pantry.length})`}
+            </summary>
+            {pantry.map(renderShopItem)}
+          </details>
+        ); })()}
 
-      </div>
-
-      {/* Ingredient names: a setting, at the foot of the list (also in Language & units). On the
-          list's edge, with no extra gap above (16 Nov 2026 design pass). */}
-      <div style={{ padding: '8px 0' }}>
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center', justifyContent: 'space-between' }}>
-          <button
-            onClick={() => setShowLocationPicker(v => !v)}
-            style={{ fontSize: '12px', minHeight:44, color: 'var(--smoke)', background: 'none', border: '1px solid #E0D8CF', borderRadius: '12px', padding: '4px 12px', cursor: 'pointer', whiteSpace: 'nowrap' }}
-          >
-            {l === 'fr' ? `Noms des ingrédients pour : ${currentLocationLabel} ▾` : `Ingredient names for: ${currentLocationLabel} ▾`}
-          </button>
-        </div>
-        {showLocationPicker && (
-          <div style={{ marginTop: '8px', display: 'flex', flexWrap: 'wrap', gap: '4px' }}>
-            {LOCATIONS.map(loc => (
-              <button
-                key={loc.key}
-                onClick={() => setLocation(loc.key)}
-                style={{
-                  fontSize: '12px', minHeight: 44, padding: '3px 12px', borderRadius: '12px', cursor: 'pointer',
-                  border: shoppingLocation === loc.key ? '1px solid #6B4423' : '1px solid #E0D8CF',
-                  background: shoppingLocation === loc.key ? '#6B4423' : '#FDFBF7',
-                  color: shoppingLocation === loc.key ? 'white' : '#3D3530',
-                }}
-              >
-                {l === 'fr' ? loc.labelFr : loc.label}
-              </button>
-            ))}
-          </div>
-        )}
       </div>
 
       {/* Footer: primary = onward journey (prep), share is secondary */}

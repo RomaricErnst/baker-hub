@@ -12,7 +12,7 @@ async function install(page,storage,at){
  await page.addInitScript(([storage])=>{if(sessionStorage.getItem('r4-seeded'))return;sessionStorage.setItem('r4-seeded','1');localStorage.clear();for(const k in storage)localStorage.setItem(k,storage[k]);},[storage]);
 }
 // Your plan opens on the key stages (round 7); the rows these tests read are under All steps.
-const allSteps=async page=>{await expect(page.locator('[data-recipe-plan]:visible').first()).toBeVisible();const t=page.locator('[data-plan-all-steps]:visible').first();if(await t.count()&&await t.getAttribute('aria-expanded')==='false')await t.tap();};
+const allSteps=async page=>{await expect(page.locator('[data-recipe-plan]:visible').first()).toBeVisible();const t=page.locator('[data-plan-all-steps]:visible').first();if(await t.count()&&await t.getAttribute('aria-pressed')==='false')await t.tap();};
 const planRow=(page,name)=>page.locator('li,div').filter({hasText:new RegExp('^\\s*\\S+\\s*'+name+'$')}).last();
 const busy={version:1,blockers:{sleep:{enabled:true,from:'23:00',to:'07:00'},work:{enabled:true,from:'09:00',to:'19:00'}}};
 const breadBase={version:1,tab:'custom',bakeType:'bread',bakeName:'',mixerType:'hand',yeastType:'fresh',humidity:'normal',fridgeTemp:6,flourBlend:{flour1:'bread',flour2:null,ratio1:100},flourChosen:true,prefermentType:'poolish',prefermentFlourPct:20,prefOffsetH:11,prefGoesInFridge:false,flourInFridge:false,recipeGenerated:true,modeChosen:true,qtyChosen:true,prefermentChosen:true,customKitchenConfirmed:true,activeStep:99,advancedStep:99,highestStep:99,advancedHighestStep:99,setupOverview:false,activeTab:'plan'};

@@ -178,6 +178,7 @@ for(const locale of ['en','fr']){
  test(`${locale}: B — a biga amount typed for one storage is cleared, visibly, when the storage changes; the recipe asks to update`,async({page})=>{
   const data=thomasBiga({bigaStorage:'auto',prefGoesInFridge:true,prefOffsetH:24,yeastType:'instant',startTime:T_MIX,acceptedPreparationAt:T_MIX-24*H,confirmedSettings:['oven=home_oven_standard','yeast=instant','climate=20','mixer=hand','method=biga'],prefYeastOverride:{type:'biga',pct:0.5}});
   const errors=await open(page,data,locale,T_NOW,8);
+  {/* Round 42 (6): the storage options open from "Change". */const c=page.locator('[data-pref-storage-change]:visible');await c.waitFor({timeout:30000});if(await c.getAttribute('aria-expanded')!=='true')await c.tap();}
   const box=page.locator('[data-biga-storage]:visible');
   await expect(box).toBeVisible({timeout:30000});
   await box.locator('[data-biga-storage-option="cool"]').tap();

@@ -51,6 +51,16 @@ test('small yeast precision and dilution instructions stay in one initially clos
   const html=render(r,pref,undefined,locale,true);
   // The help opens from the yeast row itself, in the stage for preferments (16 Nov 2026).
   const label=locale==='fr'?'comment la peser ▾':'how to weigh it ▾';
+  const messages0=require(`../messages/${locale}.json`);
+  if(pref==='none'){
+   // Round 42 (5): a direct dough's row reads the weight and its spoon with a small "?" (How to measure the yeast); the
+   // weighing help and the other yeasts open from it, hidden until then.
+   a.match(html,new RegExp('data-yeast-help="true" aria-expanded="false" aria-label="'+(locale==='fr'?'Comment mesurer la levure':'How to measure the yeast')+'"'),`${locale}/${pref}`);
+   const at=html.indexOf('data-yeast-help-body');a.ok(at>0);a.match(html.slice(at,at+40),/hidden=""/);
+   const body=html.slice(at);a.ok(body.includes(messages0.recipeOutput.precisionScaleTitle));a.ok(body.includes(messages0.recipeOutput.dilutionTitle));
+   a.ok(!html.slice(0,at).includes(messages0.recipeOutput.precisionScaleTitle));
+   continue;
+  }
   const match=html.match(new RegExp('<details([^>]*)><summary[^>]*>'+label+'([\\s\\S]*?)</details>'));
   a.ok(match,`${locale}/${pref}`);a.doesNotMatch(match[1],/\bopen\b/);
   const messages=require(`../messages/${locale}.json`);
@@ -112,7 +122,9 @@ test('yeast rows offer a practical measure when a spoon would miss the dose',()=
   const html=render(r,pref,undefined,locale,false,{mode:'simple'});
   if(dose===.8)a.match(html,locale==='fr'?/¼ c. à café/:/¼ tsp/);
   else {
-   a.match(html,locale==='fr'?/comment la peser ▾/:/how to weigh it ▾/);
+   // Round 42 (5): a direct dough's yeast help is the row's "?"; a preferment keeps its stage disclosure.
+   if(pref==='none')a.ok(html.includes(require(`../messages/${locale}.json`).recipeOutput.precisionScaleTitle),'the weighing help behind the row’s "?"');
+   else a.match(html,locale==='fr'?/comment la peser ▾/:/how to weigh it ▾/);
    if(pref!=='none')a.ok(html.includes(require(`../messages/${locale}.json`).recipeOutput.precisionScaleTitle));
   }
  }

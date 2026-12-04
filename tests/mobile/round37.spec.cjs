@@ -89,7 +89,8 @@ for(const lang of ['en','fr']){
    await toBakeTime(page,fr);
    await generate(page,fr,'2026-12-03T19:00');
    const line=page.locator('[data-weekday-line]');
-   await expect(line).toContainText(L('This plan has steps on a weekday daytime. Are you free then?','Ce planning a des étapes en journée de semaine. Êtes-vous disponible ?'));
+   // Round 42 (4): one short line.
+   await expect(line).toContainText(L('Weekday daytimes free?','Libre en journée en semaine ?'));
    await noOverflow(page);
    await line.scrollIntoViewIfNeeded();await page.screenshot({path:test.info().outputPath(`r37-weekday-line-${lang}.png`)});
    await line.locator('[data-weekday-busy]').tap();

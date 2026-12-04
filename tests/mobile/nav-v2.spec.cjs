@@ -596,6 +596,8 @@ test('Custom: editable weight and sequential equipment preserve choices when goi
   // The ice method sits in Fine-tune's Fridge & water group, with a spiral mixer only.
   await openCustomSection(page,'Peaufiner');
   const fine=page.locator('#step-10');
+  // Round 42 (7): the water rows open from "+ Water".
+  {const water=fine.locator('[data-finetune-chip="water"]:visible');if(await water.count())await water.tap();}
   const cooling=fine.getByRole('combobox',{name:/Si un refroidissement est nécessaire/});
   await expect(cooling).toHaveValue('direct');
   await expect(fine.getByText('Vérifiez que votre pétrin accepte la glace.',{exact:true})).toBeVisible();

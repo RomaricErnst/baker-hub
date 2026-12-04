@@ -40,8 +40,10 @@ for(const lang of ['en','fr']){
    // The sentence says what the dough needs (its shortest plan), not the next evening's own span.
    await expect(sheet).toContainText(fr?/Cette pâte demande environ 8 h 15 entre le pétrissage et la cuisson/:/This dough needs about 8 h 15 from mixing to baking/);
    // One quiet way to another time: not a filled button.
-   const other=sheet.locator('[data-choose-another-time]');
-   await expect(other).toHaveText(fr?'Choisir une autre heure':'Choose another time');
+   // Round 42 (2): one link, "Back to the bake time", which opens the picker there (round 33's "Choose another time").
+   await expect(sheet.locator('[data-choose-another-time]')).toHaveCount(0);
+   const other=sheet.locator('[data-decision-sheet-close]');
+   await expect(other).toHaveText(fr?'Retour à l’heure de cuisson':'Back to the bake time');
    await expect(other).toHaveClass(/bh-back-action/);
    await page.screenshot({path:test.info().outputPath(`r33-sheet-${lang}.png`)});
    await other.tap();

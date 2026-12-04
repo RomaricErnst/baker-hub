@@ -12,8 +12,8 @@ async function expand(plan,id){const r=row(plan,id);if(!await r.locator('.bh-key
 const reset=page=>page.getByRole('button',{name:/^(Revenir aux horaires recommandés|Return to recommended times)$/});
 const confirm=plan=>plan.getByRole('button',{name:/^(Appliquer|Apply)$/});
 async function openAvailability(page,locale){
- const summary=page.locator('summary:visible').filter({hasText:locale==='fr'?/^Quand ne pouvez-vous pas/:/^When can’t you touch/});
- if(await summary.locator('..').getAttribute('open')===null)await summary.tap();
+ // Round 42 (3): the busy times are one row of chips, nothing to unfold.
+ await page.locator('[data-busy-chips]:visible').waitFor();void locale;
 }
 async function seed(page,{locale='fr',mode='custom',preferment='poolish',extra={},now=NOW}={}){
  await page.clock.setFixedTime(now);
@@ -34,7 +34,7 @@ for(const locale of ['fr','en'])for(const kitchenTemp of [22,32])test(`${locale}
  await reset(page).tap();
  await expect.poll(async()=>Object.keys((await stored(page)).timingOverrides||{}).length).toBe(0);
  const baseline=await stored(page);
- const nights=page.getByRole('checkbox',{name:locale==='fr'?/^Sommeil/:/^Asleep/});
+ const nights=page.locator('[data-busy-chip="sleep"]:visible');
  await openAvailability(page,locale);
  await nights.tap();
  await expect.poll(async()=>(await stored(page)).blocks.length).toBeGreaterThan(0);
@@ -77,8 +77,8 @@ for(const locale of ['fr','en'])test(`${locale} 27C: Wednesday evening poolish f
  await expect.poll(async()=>{const s=await stored(page);return s.startTime-s.prefOffsetH*3600000;}).toBe(Date.parse('2026-10-28T22:30:00+08:00'));
  expect((await stored(page)).eatTime).toBe(bake);
  await openAvailability(page,locale);
- await page.getByRole('checkbox',{name:locale==='fr'?/^Sommeil/:/^Asleep/}).tap();
- await page.locator('[data-weekday-yes]:visible, [data-busy-row="weekday"] input:visible').first().tap();
+ await page.locator('[data-busy-chip="sleep"]:visible').tap();
+ await page.locator('[data-busy-chip="weekday"]:visible').first().tap();
  const covered=page.getByRole('button',{name:locale==='fr'?/Oui, quelqu’un s’en charge/:/Yes, someone will/});
  if(await covered.isVisible())await covered.tap();
  await expect(row(plan,'pref')).toHaveAttribute('data-candidate-valid','true');
@@ -100,9 +100,9 @@ for(const kitchenTemp of [22,28])test(`en ${kitchenTemp}C: Nights on-off-on-off 
  if(await reset(page).count())await reset(page).tap();
  const snap=s=>({start:s.startTime,offset:s.prefOffsetH,fridge:s.prefGoesInFridge,blocks:(s.blocks||[]).length});
  const settle=async()=>{let last='';for(let i=0;i<25;i++){await page.waitForTimeout(400);const s=JSON.stringify(snap(await stored(page)));if(s===last)return JSON.parse(s);last=s;}return JSON.parse(last);};
- const nights=page.getByRole('checkbox',{name:/^Asleep/});
+ const nights=page.locator('[data-busy-chip="sleep"]:visible');
  await openAvailability(page,'en');
- if(!(await nights.isChecked()))await nights.tap();
+ if(await nights.getAttribute('aria-pressed')!=='true')await nights.tap();
  const on1=await settle();await nights.tap();const off1=await settle();
  await nights.tap();const on2=await settle();await nights.tap();const off2=await settle();
  expect(on1.blocks).toBeGreaterThan(0);expect(off1.blocks).toBe(0);

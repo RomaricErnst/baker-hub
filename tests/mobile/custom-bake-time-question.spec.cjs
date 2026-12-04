@@ -20,7 +20,7 @@ test('Customize from the bake time: the clash is asked once, in a sheet, when th
  const time=page.getByLabel('Bake date and time',{exact:true});
  await time.fill(target);await time.blur();
  const busy=page;
- {const yes=busy.locator('[data-weekday-yes]:visible');if(await yes.count())await yes.tap();for(const name of [/^Weekday daytimes/,/^Asleep/]){const chip=busy.getByRole('checkbox',{name}).filter({visible:true}).first();if(await chip.count()&&!(await chip.isChecked()))await chip.tap();}}
+ {/* Round 42 (3): the busy times are toggle chips. */for(const kind of ['weekday','sleep']){const chip=busy.locator(`[data-busy-chip="${kind}"]:visible`).first();if(await chip.count()&&await chip.getAttribute('aria-pressed')!=='true')await chip.tap();}}
  // The clash is not asked here: customizing defers it to the moment the recipe is created.
  await expect(page.locator('[data-simple-decision]:visible')).toHaveCount(0);
  await page.getByRole('button',{name:/^Customize my bake/}).tap();
@@ -69,7 +69,7 @@ test('Simple: the bake time shows no clash card; Generate asks it once, in a she
  const target=await page.evaluate(()=>{const d=new Date();d.setDate(d.getDate()+2);while([0,6].includes(d.getDay()))d.setDate(d.getDate()+1);d.setHours(13,0,0,0);return new Date(+d-d.getTimezoneOffset()*60000).toISOString().slice(0,16);});
  const time=page.getByLabel('Date et heure de cuisson',{exact:true});
  await time.fill(target);await time.blur();
- {const yes=page.locator('[data-weekday-yes]:visible');if(await yes.count())await yes.tap();for(const name of [/^En semaine/,/^Sommeil/]){const chip=page.getByRole('checkbox',{name}).filter({visible:true}).first();if(await chip.count()&&!(await chip.isChecked()))await chip.tap();}}
+ {/* Round 42 (3): the busy times are toggle chips. */for(const kind of ['weekday','sleep']){const chip=page.locator(`[data-busy-chip="${kind}"]:visible`).first();if(await chip.count()&&await chip.getAttribute('aria-pressed')!=='true')await chip.tap();}}
  await expect(page.locator('[data-simple-decision]:visible')).toHaveCount(0);
  await page.locator('[data-generate-recipe]').tap();
  const sheet=page.locator('[data-decision-sheet]');

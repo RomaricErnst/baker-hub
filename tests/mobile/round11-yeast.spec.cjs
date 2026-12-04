@@ -148,7 +148,7 @@ for(const locale of ['en','fr']){
   await update(page,fr);
   await page.getByRole('button',{name:fr?/Mes choix/:/My choices/}).last().tap();
   await page.getByRole('button',{name:fr?'Modifier : Heure de cuisson':'Edit: Bake time'}).tap();
-  await page.getByRole('checkbox',{name:fr?/^Sommeil/:/^Asleep/}).first().tap();
+  await page.locator('[data-busy-chip="sleep"]:visible').first().tap();
   await expect(page.locator('[data-simple-decision]')).toHaveCount(0);
   await shot(page,`picker-nights-${locale}`);
   await update(page,fr);
@@ -306,6 +306,7 @@ for(const locale of ['en','fr']){
  test(`${locale}: 8 — the "back to the calculated yeast" line ends with the recipe it reported; a biga recipe names the chosen flour`,async({page})=>{
   const biga=b3({prefermentType:'biga',bigaStorage:'fridge',prefOffsetH:24,prefGoesInFridge:true,prefYeastOverride:{type:'biga',pct:0.5},flourBlend:{flour1:'pizza00',flour2:null,ratio1:100,brandProduct:'Le 5 Stagioni Oro'},eatTime:Z('2026-11-28T19:30:00+08:00'),acceptedEatTime:Z('2026-11-28T19:30:00+08:00'),startTime:Z('2026-11-27T19:30:00+08:00'),acceptedStartTime:Z('2026-11-27T19:30:00+08:00'),acceptedPreparationAt:Z('2026-11-26T19:45:00+08:00'),confirmedSettings:['oven=home_oven_standard','yeast=instant','climate=22','mixer=hand','method=biga'],advancedStep:8});
   const errors=await open(page,biga,locale,B3_NOW,{activeStep:7,advancedStep:8,setupOverview:false,activeTab:'setup'});
+  {/* Round 42 (6): the storage options open from "Change". */const c=page.locator('[data-pref-storage-change]:visible');await c.waitFor({timeout:30000});if(await c.getAttribute('aria-expanded')!=='true')await c.tap();}
   await page.locator('[data-biga-storage-option="auto"]').tap();
   await expect(page.locator('[data-pref-yeast-cleared]:visible')).toHaveCount(1);
   await update(page,fr);

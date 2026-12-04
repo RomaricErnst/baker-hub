@@ -78,6 +78,8 @@ for(const lang of ['en','fr']){
    await page.route('http://127.0.0.1:54321/**',r=>r.fulfill({status:401,contentType:'application/json',body:'{}'}));
    await page.goto(fr?'/fr':'/');
    await page.locator('#step-9 .bh-step-actions').getByRole('button',{name:fr?'Étape précédente':'Previous step',exact:true}).tap();
+   // Round 42 (7): the fridge time sits under "+ Fridge & temperatures".
+   await page.locator('#step-10:visible [data-finetune-chip="temps"]').tap();
    const row=page.locator('#step-10:visible [data-fridge-time]');
    await expect(row).toBeVisible();
    const select=row.getByRole('combobox',{name:fr?'Temps au frigo':'Fridge time',exact:true});
@@ -134,9 +136,7 @@ for(const lang of ['en','fr']){
    await neapolitan(page,fr,22);
    const date=page.getByLabel(fr?'Date et heure de cuisson':'Bake date and time',{exact:true});
    await date.fill('2026-12-01T19:30');await date.blur();
-   const summary=page.locator('summary[data-busy-question]:visible').first();
-   if(await summary.count()&&!(await summary.evaluate(s=>s.parentElement.open)))await summary.tap();
-   await page.getByRole('button',{name:fr?/Un autre moment/:/Another time/}).filter({visible:true}).first().tap();
+   await page.getByRole('button',{name:fr?/Ajouter un moment/:/Add a busy time/}).filter({visible:true}).first().tap();
    await page.getByRole('textbox',{name:fr?'Nom de cette indisponibilité':'Name of this busy time',exact:true}).fill(fr?'Sommeil':'Sleep');
    await page.locator('[data-busy-repeat]').selectOption('daily');
    await page.getByLabel(fr?'Occupé à partir de':'Busy from',{exact:true}).fill('09:00');

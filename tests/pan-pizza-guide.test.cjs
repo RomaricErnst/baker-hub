@@ -60,7 +60,8 @@ test('pan guide renders pan shaping and pan baking instead of round-ball steps',
   assert.match(en,/cheese right to the edges/,oven);
   assert.match(en,/Lift a corner with a spatula/,oven);
   assert.match(en,/Rest 2 min, then slide the pizza out of the pan/,oven);
-  const steps=en.replace(/<details[\s\S]*?<\/details>/g,'');
+  // Round 42 (1): the tips are the step's hidden "Tips" panel (to the next step), no longer a <details>.
+  const steps=en.replace(/<details[\s\S]*?<\/details>/g,'').replace(/<div data-step-panel="tips"[\s\S]*?(?=<section|$)/g,'');
   assert.doesNotMatch(steps,ROUND,oven);
   assert.doesNotMatch(en,/Pan pizza: press dough directly|no launching needed|Deep Dish/,oven);
  }

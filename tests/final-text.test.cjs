@@ -154,7 +154,8 @@ test('one name per style, the picker’s, and guide wording details',()=>{
  assert.doesNotMatch(bake,/What does Maestro think/);
  // Maestro reads no photos (round 18, M1): one question box, no camera, no "Photo optional".
  // Round 27 (H3): each step ends with the quiet "Ask about this step" line; the question box opens from it.
- assert.match(bake,/Ask about this step/);
+ // Round 42 (1): the line is the step footer's "Ask" chip, named "Ask about this step".
+ assert.match(guide('neapolitan','en',{numItems:4,weight:260}).html,/aria-label="Ask about this step"[^>]*>Ask</);
  assert.doesNotMatch(bake,/Photo optional|Attach a photo|Question, photo/);
  const poolish=guide('neapolitan','en',{numItems:4,weight:260,extra:{prefermentType:'poolish'}}).text;
  assert.doesNotMatch(poolish,/\bpoolish \d/);

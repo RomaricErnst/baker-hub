@@ -108,7 +108,7 @@ test('S5: Back to the bake time from the Fine-tune sheet opens the bake time',as
  const target=await page.evaluate(()=>{const d=new Date();d.setDate(d.getDate()+2);while([0,6].includes(d.getDay()))d.setDate(d.getDate()+1);d.setHours(13,0,0,0);return new Date(+d-d.getTimezoneOffset()*60000).toISOString().slice(0,16);});
  const time=page.getByLabel('Bake date and time',{exact:true});
  await time.fill(target);await time.blur();
- {const yes=page.locator('[data-weekday-yes]:visible');if(await yes.count())await yes.tap();for(const name of [/^Weekday daytimes/,/^Asleep/]){const chip=page.getByRole('checkbox',{name}).filter({visible:true}).first();if(await chip.count()&&!(await chip.isChecked()))await chip.tap();}}
+ {/* Round 42 (3): the busy times are toggle chips. */for(const kind of ['weekday','sleep']){const chip=page.locator(`[data-busy-chip="${kind}"]:visible`).first();if(await chip.count()&&await chip.getAttribute('aria-pressed')!=='true')await chip.tap();}}
  await page.getByRole('button',{name:/^Customize my bake/}).tap();
  const finish=page.locator('[data-finetune-generate]');
  for(let i=0;i<14&&!(await finish.isVisible());i++){

@@ -25,7 +25,8 @@ for(const fr of [false,true])test(`${fr?'fr':'en'}: the whole route, without det
  const time=page.getByLabel(L('Bake date and time','Date et heure de cuisson'),{exact:true});
  await time.fill(target);await time.blur();
  await expect(page.locator('[data-busy-question]')).toContainText(L('When can’t you touch the dough?','Quand ne pouvez-vous pas vous occuper de la pâte ?'));
- await expect(page.locator('[data-busy-question]')).toContainText(L('We keep every hands-on step out of these times.','Aucune étape à faire pendant ces moments.'));
+ // Round 42 (3): one row of chips under the question; the subline sits in the + Add form.
+ await expect(page.locator('[data-busy-chips] [data-busy-chip="sleep"]')).toHaveAttribute('aria-pressed','true');
 
  // Generate: the ingredients show first; the plan never shows above them.
  await page.evaluate(()=>{window.__planFirst=false;const f=()=>{const p=document.querySelector('[data-recipe-plan]');if(p&&p.offsetParent&&p.getBoundingClientRect().top<innerHeight*0.6)window.__planFirst=true;if(!document.querySelector('[data-recipe-plan-steps]')||performance.now()<window.__until)requestAnimationFrame(f);};window.__until=performance.now()+3000;requestAnimationFrame(f);});

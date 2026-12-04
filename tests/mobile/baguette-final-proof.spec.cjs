@@ -27,12 +27,14 @@ test('Thomas, baguettes at 20 °C: out of the fridge at 9h30, a short apprêt, t
  await page.getByRole('button',{name:/^(Reprendre|Voir les ingrédients)/}).first().tap();
  await page.screenshot({path:process.env.SHOT??'test-results/baguette-final-proof.png',fullPage:true});
  // Your plan opens on the key stages (round 7); the take-out, fridge and preheat rows are under All steps.
- {const t=page.locator('[data-plan-all-steps]:visible').first();await expect(t).toBeVisible();if(await t.getAttribute('aria-expanded')==='false')await t.tap();}
+ {const t=page.locator('[data-plan-all-steps]:visible').first();await expect(t).toBeVisible();if(await t.getAttribute('aria-pressed')==='false')await t.tap();}
  await expect(planRow(page,'Sortir la pâte du réfrigérateur · Diviser et façonner')).toContainText('9h30');
  await expect(planRow(page,'Mettre la pâte au réfrigérateur')).toContainText('23h15');
  await expect(planRow(page,'Préchauffer le four')).toContainText('11h30');
  // The yeast is re-solved for the shorter warm tail: 1,7 g → 1,8 g instant (5,2 → 5,3 g fresh) on main → here.
  // Round 7 Fine-tune: the 1.5 % bowl-loss margin adds dough, so 5,3 → 5,4 g fresh.
  // Round 8 (flour): the yeast is no longer divided again by the bread flour's tolerance (0.9) at a fixed plan: 5,4 → 4,8 g fresh.
- await expect(page.getByText('ou 4,8 g de levure fraîche',{exact:false}).first()).toBeVisible();
+ // Round 42 (5): the fresh-yeast amount sits behind the yeast row's "?".
+ await page.getByRole('button',{name:'Comment mesurer la levure',exact:true}).filter({visible:true}).first().tap();
+ await expect(page.locator('[data-yeast-conversion]:visible').first()).toContainText('4,8 g de levure fraîche');
 });

@@ -113,14 +113,15 @@ for(const fr of [false,true]){
   await expect(plan.locator('[data-plan-row-note]')).toHaveCount(1);
   await expect(plan.locator('[data-plan-edit]')).toHaveCount(2);
   const toggle=plan.locator('[data-plan-all-steps]');
-  await expect(toggle).toHaveAttribute('aria-expanded','false');
-  await expect(toggle).toHaveText(L(/^All steps \(\d+\)/,/^Toutes les étapes \(\d+\)/));
-  const total=Number((await toggle.innerText()).match(/\((\d+)\)/)[1]);
+  // Round 42 (4): a header chip, aria-pressed, the count in its accessible name.
+  await expect(toggle).toHaveAttribute('aria-pressed','false');
+  await expect(toggle).toHaveText(L('All steps','Toutes les étapes'));
+  const total=Number((await toggle.getAttribute('aria-label')).match(/\((\d+)\)/)[1]);
   expect(total).toBeGreaterThan(3);
   await toggle.tap();
   await expect(rows).toHaveCount(total);
   await expect(plan.locator('[data-recipe-plan-steps]')).toContainText(L(/fridge/,/réfrigérateur/));
-  await expect(toggle).toHaveText(L(/^Key steps only/,/^Étapes clés seulement/));
+  await expect(toggle).toHaveAttribute('aria-pressed','true');
   await toggle.tap();
   await expect(rows).toHaveCount(3);
   // The time stays editable from the short plan.

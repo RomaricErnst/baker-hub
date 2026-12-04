@@ -133,7 +133,8 @@ export function doughShoppingItems(input: {
     if (measure === 'noScale' && !recipe.preferment) {
       const spoon = yeastSpoonMeasure(yeastGrams, type, locale);
       const last = items[items.length - 1];
-      if (spoon) items[items.length - 1] = { ...last, hint: [spoon, last.hint].filter(Boolean).join(' · ') };
+      // Round 42 (9): weight first with Cups on ("you’ll use 1 g · ≈ ⅓ tsp"); the spoon follows the grams.
+      if (spoon) { const parts = (last.hint ?? '').split(' · ').filter(Boolean); const at = sachet ? 1 : 0; parts.splice(Math.min(at, parts.length), 0, spoon); items[items.length - 1] = { ...last, hint: parts.join(' · ') }; }
     }
   }
   if ((recipe.sugar ?? 0) > 0) {

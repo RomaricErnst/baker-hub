@@ -70,9 +70,9 @@ for(const horizon of [24,32,48])for(const work of [false,true])for(const starter
   });
   await settle();
   // Round 31 (design A2): the presets are checkboxes in the busy rows ("Asleep", "Weekday daytimes").
-  const box=kind=>doc.querySelector(`[data-busy-row="${kind}"] input[type="checkbox"]`);
-  assert.equal(box('sleep')?.checked,true,'Nights must remain selected');
-  assert.equal(box('weekday')?.checked??false,work,'Weekdays must match the test case');
+  const box=kind=>doc.querySelector(`[data-busy-row="${kind}"] [data-busy-chip]`);
+  assert.equal((box('sleep')?.getAttribute('aria-pressed')==='true'),true,'Nights must remain selected');
+  assert.equal((box('weekday')?.getAttribute('aria-pressed')==='true'),work,'Weekdays must match the test case');
   // Check source starter events against the user's actual periods. A card
   // that omits a feed from both its headline and its rows must still fail.
   const periods=(w.__h.rec.blocks||[]).map(value=>value.split('|').slice(-2).map(Number));
@@ -89,7 +89,8 @@ for(const horizon of [24,32,48])for(const work of [false,true])for(const starter
    const keepAll=card()?.querySelector('[data-simple-keep-all]');
    if(keepAll){
     // What the one Keep covers, as the card's statement names it.
-    const said=card().querySelector('p')?.textContent??'';
+    // Round 42 (2): the statement is a count; the steps are listed behind its "See which".
+    const said=(card().querySelector('p')?.textContent??'')+' '+[...card().querySelectorAll('[data-clash-steps] li')].map(li=>li.textContent).join('; ');
     if(/feed|rafraîchi/i.test(said))coveredKinds.add('starter-feed');
     if(/\bfolds?\b|rabats?/i.test(said))coveredKinds.add('fold-card');
     keepAll.click();await settle();covered++;assert.equal(card(),null,'Keep did not settle the plan');

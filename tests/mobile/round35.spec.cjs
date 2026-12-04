@@ -48,7 +48,10 @@ for(const lang of ['en','fr']){
    expect(s.ovenType).toBe('home_oven_standard');
    expect(s.mixerType).toBe('hand');
    await expect(page.locator('body')).toContainText(L('Instant dry yeast','Levure sèche instantanée'));
-   await expect(page.locator('body')).toContainText(L(/tsp[^·\n]* · or [\d.]+\s?g fresh yeast/,/c\. à café[^·\n]* · ou [\d,]+\s?g de levure fraîche/));
+   // Round 42 (5): the row reads the spoon; the fresh yeast is behind its "?".
+   await expect(page.locator('body')).toContainText(L(/≈ [^·\n]*tsp/,/≈ [^·\n]*c\. à café/));
+   await page.getByRole('button',{name:L('How to measure the yeast','Comment mesurer la levure'),exact:true}).filter({visible:true}).first().tap();
+   await expect(page.locator('[data-yeast-conversion]:visible').first()).toContainText(L(/[\d.]+\s?g fresh yeast/,/[\d,]+\s?g de levure fraîche/));
    await page.screenshot({path:test.info().outputPath(`r35-recipe-${lang}.png`)});
    await page.locator('[data-recipe-next]:visible').first().tap();
    await expect(page.locator('body')).toContainText(L(/Instant dry yeast[\s\S]*or [\d.]+\s?g fresh yeast/,/Levure de boulanger sèche instantanée[\s\S]*ou [\d,]+\s?g de levure fraîche/));

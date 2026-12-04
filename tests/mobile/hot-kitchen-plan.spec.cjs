@@ -40,7 +40,7 @@ for(const lang of ['en','fr'])for(const [name,b] of Object.entries(bakers)){
   await page.getByRole('button',{name:w.resume}).first().tap();
   const toggle=page.locator('[data-plan-all-steps]:visible').first();
   await expect(toggle).toBeVisible();
-  if(await toggle.getAttribute('aria-expanded')==='false')await toggle.tap();
+  if(await toggle.getAttribute('aria-pressed')==='false')await toggle.tap();
   const plan=toggle.locator('xpath=ancestor::*[.//li][1]');
   const rows=(await plan.locator('li').allInnerTexts()).map(t=>t.replace(/\s+/g,' ').trim());
   const into=rows.filter(t=>w.into.test(t)),out=rows.filter(t=>w.out.test(t));
@@ -67,7 +67,7 @@ test('en: Simple at 24 °C, a long plan moves the dough into the fridge once',as
  await page.getByRole('button',{name:words.en.resume}).first().tap();
  const toggle=page.locator('[data-plan-all-steps]:visible').first();
  await expect(toggle).toBeVisible();
- if(await toggle.getAttribute('aria-expanded')==='false')await toggle.tap();
+ if(await toggle.getAttribute('aria-pressed')==='false')await toggle.tap();
  const rows=(await toggle.locator('xpath=ancestor::*[.//li][1]').locator('li').allInnerTexts()).map(t=>t.replace(/\s+/g,' ').trim());
  expect(rows.filter(t=>words.en.into.test(t)),rows.join(' | ')).toHaveLength(1);
  expect(rows.filter(t=>words.en.out.test(t)),rows.join(' | ')).toHaveLength(1);

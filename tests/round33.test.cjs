@@ -31,8 +31,10 @@ test('every suggestion path prefers them, and the sheet has one quiet "Choose an
   assert.match(picker, /&&\(!first\|\|\+bake<\+first\.bake\)&&preferredBake\(bake\);/);
   assert.match(picker, /if\(option&&!laterBakePreferred\(option\.bake,pendingEatTime\)\)return null;/);
   assert.match(picker, /if\(prefer&&!laterBakePreferred\(bake,prefer\)\)continue;/);
-  assert.match(picker, /className="bh-back-action" data-choose-another-time/);
-  assert.match(picker, /\{isFr\?'Choisir une autre heure':'Choose another time'\}/);
+  // Round 42 (2): one link, "Back to the bake time", which opens the picker on the baker's own date (round 33/37's
+  // "Choose another time" folded into it).
+  assert.doesNotMatch(picker, /data-choose-another-time/);
+  assert.match(picker, /data-decision-sheet-close style=\{\{minHeight:44,display:'block'\}\} onClick=\{\(\)=>\{\n *\(onDecisionSheetBack\?\?onDecisionSheetClose\)\?\.\(\);\n *const input=dateInputRef\.current;\n *if\(input\?\.isConnected\)\{try\{input\.focus\(\{preventScroll:false\}\);input\.showPicker\?\.\(\);/);
   assert.match(read('app/[locale]/page.tsx'), /return \(eatTime\?earliestPrefermentBake\(\{\.\.\.args,prefer:eatTime\}\):null\)\?\?earliestPrefermentBake\(args\);/);
 });
 

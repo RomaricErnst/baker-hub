@@ -77,7 +77,7 @@ test('5: without a scale the shopping list gives spoons and cups beside the gram
   assert.equal(scale.find(i => i.tickKey === 'dough_0').hint, undefined);
   assert.match(none.find(i => i.tickKey === 'dough_0').hint, /^about 4 ¾\u00a0cups$/);
   assert.match(none.find(i => i.tickKey === 'dough_1').hint, /tsp table salt$/);
-  assert.match(none.find(i => i.tickKey === 'dough_2').hint, /^a heaped ⅓.tsp · you’ll use 1\.2.g · or 3\.6.g fresh yeast$/);
+  assert.match(none.find(i => i.tickKey === 'dough_2').hint, /^you’ll use 1\.2.g · a heaped ⅓.tsp · or 3\.6.g fresh yeast$/);
   assert.match(none.find(i => i.kind === 'oil').hint, /tbsp/);
   const fr = doughShoppingItems({ recipe, yeastType: 'instant', locale: 'fr', flourName: 'Farine', simple: true, measure: 'noScale' });
   assert.match(fr.find(i => i.tickKey === 'dough_0').hint, /^environ 4\u00a0tasses ¾$/);
@@ -170,7 +170,8 @@ test('12: Simple’s Recipe has a remembered Baker’s % toggle and an Adjust th
 // ── 17. The unanswered weekday question, under the plan ─────────────────────────────────────────────────────────
 test('17: one line under the plan when the weekday question is unanswered and a step sits in a weekday daytime', () => {
   const page = fs.readFileSync(path.join(__dirname, '../app/[locale]/page.tsx'), 'utf8');
-  assert.match(page, /'Ce planning a des étapes en journée de semaine\. Êtes-vous disponible \?':'This plan has steps on a weekday daytime\. Are you free then\?'/);
+  // Round 42 (4): one short line, "Weekday daytimes free? Yes / No".
+  assert.match(page, /\{fr\?'Libre en journée en semaine \?':'Weekday daytimes free\?'\}/);
   assert.match(page, /if\(prof\?\.weekdayAsked\|\|blocks\.some\(b=>b\.label\.startsWith\('Work · '\)\)\)return null;/);
   assert.match(page, /updateProfile\(\{weekdayAsked:true,blockers:\{\.\.\.previous,work:\{\.\.\.previous\.work,enabled:!free\}\}\}\);/);
   assert.equal((page.match(/onMore=\{editRecipeTiming\}\/>\}\{weekdayLineView\}/g) || []).length, 2);
