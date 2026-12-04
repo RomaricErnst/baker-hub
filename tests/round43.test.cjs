@@ -53,9 +53,10 @@ test('the summary leads: EN and FR',()=>{
 test('busy times: hatched, named, "Nothing to do until 3:30pm", never a step count',()=>{
  const {model}=lineFor(plan());
  assert.equal(model.busy.length,1);
- assert.equal(model.busy[0].label,'Asleep · until Sat 7:00am');
- assert.equal(model.busy[0].note,'Nothing to do until 3:30pm');
- assert.equal(lineFor(plan(),{locale:'fr'}).model.busy[0].note,'Rien à faire avant 15h30');
+ assert.equal(model.busy[0].label,'Asleep until 7:00am'); // round 44: one line, the next morning without its day
+ assert.equal(model.busy[0].note,'nothing to do until 3:30pm');
+ assert.equal(lineFor(plan(),{locale:'fr'}).model.busy[0].label,'Sommeil jusqu’à 7h00');
+ assert.equal(lineFor(plan(),{locale:'fr'}).model.busy[0].note,'rien à faire avant 15h30');
  for(const b of model.busy) assert.doesNotMatch(`${b.label} ${b.note??''}`,/\bsteps?\b|\d+ étape|Work|travail/i);
  // The busy part of the fridge gap carries the label; the fridge's own label stays in its first part.
  const fridgeGap=model.gaps.find(g=>g&&g.parts.some(p=>p.busy));
@@ -71,7 +72,7 @@ test('a step in busy time is its own dot with a gold ring (the rows\' busy tag),
  const folds=model.rows.find(r=>r.keys.includes('folds'));
  assert.equal(folds.busy,true);
  assert.equal(model.rows.filter(r=>r.busy).length,1);
- assert.equal(model.busy[0].label,'School run · until 8:00pm');
+ assert.equal(model.busy[0].label,'School run until 8:00pm');
  assert.match(model.summary,/1 step in your busy times\.$/);
 });
 
@@ -135,9 +136,12 @@ test('sourdough: a plain ready band on its own lane, its words on Start Dough, c
 test('Now on bake day: where the dough is and the next step, from the clock (EN and FR)',()=>{
  const {model}=lineFor(plan());
  const next={key:'cold-out-2',label:'Take the shaped dough out of the fridge',at:+at(5,15,30)};
- assert.equal(L.nowLine(model,+at(5,10),next,'en'),'Now: in the fridge · out at 3:30pm (in\u00a05\u00a0h\u00a030)');
- assert.equal(L.nowLine(model,+at(5,10),next,'fr'),'Maintenant : au frigo · sortie à 15h30 (dans\u00a05\u00a0h\u00a030)');
- assert.equal(L.nowLine(model,+at(5,17),{key:'preheat',label:'Preheat',at:+at(5,18,45)},'en'),'Now: out of the fridge · preheat at 6:45pm (in\u00a01\u00a0h\u00a045)');
+ assert.equal(L.nowLine(model,+at(5,10),next,'en'),'Now: in the fridge · out at 3:30pm, in 5 h 30');
+ assert.equal(L.nowLine(model,+at(5,10),next,'fr'),'Maintenant : au frigo · sortie à 15h30, dans 5 h 30');
+ // Round 44 (owner B): the bar's one line and the countdown on the line.
+ assert.deepEqual(L.nowState(model,+at(5,10),next,'en'),{text:'In the fridge · out',time:'3:30pm',left:'5 h 30',full:'Now: in the fridge · out at 3:30pm, in 5 h 30'});
+ assert.deepEqual(L.nowState(model,+at(5,10),next,'fr'),{text:'Au frigo · sortie',time:'15h30',left:'5 h 30',full:'Maintenant : au frigo · sortie à 15h30, dans 5 h 30'});
+ assert.equal(L.nowLine(model,+at(5,17),{key:'preheat',label:'Preheat',at:+at(5,18,45)},'en'),'Now: out of the fridge · preheat at 6:45pm, in 1 h 45');
  assert.equal(L.nowLine(model,+at(4,12),{key:'mix',label:'Start Dough',at:+at(4,18)},'en'),null); // before the dough
 });
 
@@ -165,21 +169,22 @@ test('render: the rows are the list, the rail is aria-hidden, a hidden summary l
  assert.equal((html.match(/<li data-line-gap/g)||[]).length,0);
  assert.ok((html.match(/<li aria-hidden="true" data-line-gap/g)||[]).length>0);
  assert.match(html,/data-line-spell-label="true"[^>]*>Fridge · 18 h 45</);
- assert.match(html,/Nothing to do until 3:30pm/);
+ assert.match(html,/Asleep until 7:00am<span data-line-busy-note="true"> · nothing to do until 3:30pm/);
  assert.doesNotMatch(html,/#?(?:red|C4522A|ff0000)|⚠|Work/i);
  // Every gutter and gap is aria-hidden.
  const mini=renderToStaticMarkup(React.createElement(BakeLineMini,{model}));
  assert.match(mini,/aria-hidden="true"/);
  const bar=renderToStaticMarkup(React.createElement(BakeLineBar,{model,now:+at(5,10),locale:'en'}));
  assert.match(bar,/data-line-now/);
- assert.equal((bar.match(/data-line-dot-button/g)||[]).length,model.rows.length);
+ // Round 44: markers closer than 44 px are one, so there are at most as many as rows.
+ const markers=(bar.match(/data-line-dot-button/g)||[]).length;assert.ok(markers>=1&&markers<=model.rows.length);
 });
 
 test('ticks add a check on a dot and never move Now',()=>{
  const {model}=lineFor(plan());
  const now=+at(5,10);
  const a=renderToStaticMarkup(React.createElement(BakeLineBar,{model,now,locale:'en'}));
- const b=renderToStaticMarkup(React.createElement(BakeLineBar,{model,now,locale:'en',done:new Set(['mix','folds'])}));
+ const b=renderToStaticMarkup(React.createElement(BakeLineBar,{model,now,locale:'en',done:new Set(model.rows.map(r=>r.key).slice(0,4))}));
  const nowX=h=>/data-line-now"?[^>]*><line x1="([\d.]+)"/.exec(h)?.[1];
  assert.equal(nowX(a),nowX(b));
  assert.ok(b.includes('var(--sage)'));
@@ -200,4 +205,68 @@ test('a busy time is named once, however many parts it spans',()=>{
  const parts=m.gaps.flatMap(g=>g?g.parts:[]);
  assert.ok(parts.filter(p=>p.busy).length>1,'the night spans several parts');
  assert.equal(parts.filter(p=>p.busyLabel).length,1);
+});
+
+test('round 44: each option says in words how many steps fall in the busy time, with its own words',()=>{
+ const {model}=lineFor(plan());
+ assert.equal(L.busyStepsLine(model,[night],'en'),'No steps while you sleep');
+ assert.equal(L.busyStepsLine(model,[night],'fr'),'Aucune étape pendant votre sommeil');
+ // Two night steps: a Keep plan kneaded at 10pm.
+ const late=utils.buildSchedule(at(4,21,30),new Date(+bake-150*60000),[night],22,45,'hand','neapolitan',4,1,undefined,1,undefined,'all');
+ const ev=keyPlanEvents(late.availabilityActions,false,{});const f=ev.find(e=>e.key==='mix');
+ const busy=(k,t)=>busyHit({id:k,at:t},+night.from,+night.to);
+ const keep=L.buildBakeLine({locale:'en',start:f.at,startKey:'mix',startLabel:f.label,steps:ev.filter(e=>e!==f).map(e=>({key:e.key,at:e.at,label:e.label,busy:busy(e.key,e.at)})),bakeAt:new Date(+bake-150*60000),actions:late.availabilityActions,blocks:[night]});
+ const n=keep.rows.filter(r=>r.busy).length;
+ assert.ok(n>=1);
+ assert.equal(L.busyStepsLine(keep,[night],'en'),`${n} step${n>1?'s':''} while you sleep`);
+ assert.equal(L.busyStepsLine(keep,[night],'fr'),`${n} étape${n>1?'s':''} pendant votre sommeil`);
+ const work={label:'Work · Fri, Dec 4',from:at(4,9),to:at(4,18)};
+ assert.equal(L.busyStepsLine(model,[work],'en',{from:+at(4,8),to:+bake}),'No steps in your weekday daytime');
+ assert.equal(L.busyStepsLine(model,[work],'fr',{from:+at(4,8),to:+bake}),'Aucune étape pendant vos journées en semaine');
+ assert.equal(L.busyStepsLine(model,[night,work],'en',{from:+at(4,8),to:+bake}),'No steps in your busy times');
+ assert.equal(L.busyStepsLine(model,[],'en'),null);
+ for(const s of [L.busyStepsLine(model,[work],'en',{from:+at(4,8),to:+bake})]) assert.doesNotMatch(s,/\bWork\b/);
+});
+
+test('round 44: bar markers closer than 44 px merge into one with a count; the caption opens its step',()=>{
+ const {clusterDots}=require(path.join(__dirname,'../app/components/BakeLine.tsx'));
+ const dots=[{key:'a',x:10,busy:false,at:1},{key:'b',x:30,busy:true,at:2},{key:'c',x:50,busy:false,at:3},{key:'d',x:120,busy:false,at:4}];
+ const c=clusterDots(dots,x=>x);
+ assert.deepEqual(c.map(k=>k.keys),[['a','b','c'],['d']]); // measured from the drawn marker
+ assert.equal(c[0].busy,true);
+ // On the real bar at 320 px no two drawn markers are closer than 44 px.
+ const {model}=lineFor(plan());
+ const h=L.horizontalLine(model,{width:280,compress:true,now:+at(5,10)});
+ const px=x=>9+x*(280-18)/280;
+ const drawn=clusterDots(h.dots,px).map(k=>px(k.x));
+ for(let i=1;i<drawn.length;i++) assert.ok(drawn[i]-drawn[i-1]>=44,`${drawn[i-1]} / ${drawn[i]}`);
+ const html=renderToStaticMarkup(React.createElement(BakeLineBar,{model,now:+at(5,10),locale:'en',caption:{text:'Next: Take the dough out of the fridge · 3:30pm',key:'cold-out-2'}}));
+ assert.match(html,/<button type="button" data-line-caption="true"[^>]*>Next: Take the dough out of the fridge · 3:30pm<\/button>/);
+ assert.match(html,/data-line-hit="true"/);
+});
+
+test('round 44 (owner B): the bar sentence fits one line at 320 px in EN and FR, the time never cut',()=>{
+ // About 245 px of text at 15 px Figtree (≈ 7 px a character; the phone spec measures the real line): every wait sentence of the plan fits.
+ const {model}=lineFor(plan());const fr=lineFor(plan(),{locale:'fr'}).model;
+ for(const [m,loc] of [[model,'en'],[fr,'fr']]) for(const r of m.rows.slice(1)){
+  const st=L.nowState(m,+r.at-60000,{key:r.keys[0],label:r.labels[0],at:+r.at},loc);
+  if(!st)continue;
+  assert.ok((st.text+' '+st.time).length<=36,`${loc}: ${st.text} ${st.time}`);
+ }
+});
+
+test('round 44 (owner A): a home line comes only from the saved plan snapshot, never from a session',()=>{
+ const steps=[{step:1,at:+at(4,18),title:'Start Dough',done:true,action:true},{step:2,at:+at(4,20,45),title:'Into the fridge',action:true},{step:5,at:+at(5,15,30),title:'Take out',action:true},{step:7,at:+at(5,19,30),title:'Bake',action:true}];
+ const snap=L.snapshotModel(steps,'en');
+ assert.deepEqual(snap.model.rows.map(r=>r.key),['s1','s2','s5','s7']);
+ assert.deepEqual([...snap.done],['s1']);
+ assert.equal(snap.model.spells.length,0);
+ assert.equal(L.snapshotModel([steps[0]],'en'),null);
+ const page=fs.readFileSync(path.join(__dirname,'../app/[locale]/page.tsx'),'utf8');
+ assert.match(page,/const snap = row\.rate \? null : \(\(\)=>\{const plan=guidePlanSnapshot\(row\.entry\.id,locale\);return plan\?snapshotModel\(plan\.steps,locale\):null;\}\)\(\);/);
+});
+
+test('round 44 (owner C): every option shows its dough steps and only the starter steps in a busy time',()=>{
+ const picker=fs.readFileSync(path.join(__dirname,'../app/components/SchedulePicker.tsx'),'utf8');
+ assert.match(picker,/const steps=\[\.\.\.starterSteps\.filter\(e=>hit\(e\.key,e\.at\)\),\.\.\.events\.filter\(e=>e!==first\)\]/);
 });

@@ -57,8 +57,8 @@ function Part({ part, fr }: { part: LinePart; fr: boolean }) {
     </span>
     {text && <span style={{ alignSelf: part.broken ? 'flex-start' : 'center', padding: part.broken ? '8px 0 16px 4px' : '6px 0 6px 4px', display: 'flex', flexDirection: 'column', gap: 2 }}>
       {part.spellLabel && <span data-line-spell-label style={{ fontSize: 15, fontWeight: 600, color: 'var(--char)', fontVariantNumeric: 'tabular-nums' }}>{part.spellLabel}</span>}
-      {part.busyLabel && <span data-line-busy-label style={{ fontSize: 14, color: 'var(--ash)' }}>{part.busyLabel}</span>}
-      {part.busyNote && <span data-line-busy-note style={{ fontSize: 15, color: 'var(--char)' }}>{part.busyNote}</span>}
+      {/* Round 44: one dark line, as readable as the spells ("Asleep until 7:00am · nothing to do until 3:30pm"). */}
+      {part.busyLabel && <span data-line-busy-label style={{ fontSize: 15, fontWeight: 500, color: 'var(--char)' }}>{part.busyLabel}{part.busyNote && <span data-line-busy-note> · {part.busyNote}</span>}</span>}
     </span>}
   </div>;
 }
@@ -135,6 +135,8 @@ function LineSvg({ line, height, ring, done, selected }: { line: ReturnType<type
     <defs><pattern id="bh-line-hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="2" height="6" fill="var(--border)" /></pattern></defs>
     {line.busy.map((b, i) => <rect key={`b${i}`} data-line-busy-span x={x(b.x0)} y={0} width={Math.max(1, x(b.x1) - x(b.x0))} height={height} fill="url(#bh-line-hatch)" />)}
     {line.band && <rect data-line-band x={x(line.band.x0)} y={height - 3} width={Math.max(2, x(line.band.x1) - x(line.band.x0))} height={3} rx={1.5} fill="var(--sage)" opacity={0.6} />}
+    {/* A plan known only by its steps (home's saved snapshot): one neutral line under them. */}
+    {!line.segments.length && line.dots.length > 1 && <line data-line-base x1={x(line.dots[0].x)} x2={x(line.dots[line.dots.length - 1].x)} y1={mid} y2={mid} stroke="var(--smoke)" strokeWidth={2} strokeLinecap="round" />}
     {line.segments.map((s, i) => { const st = SEG[s.kind]; return <rect key={`s${i}`} data-line-seg={s.kind} x={x(s.x0)} y={mid - 4} width={Math.max(1, x(s.x1) - x(s.x0))} height={8} rx={s.kind === 'oven' ? 4 : 2}
       fill={st.fill} stroke={st.stroke} strokeWidth={st.stroke ? 1 : 0} strokeDasharray={st.dash} />; })}
     {line.folds.map((f, i) => <line key={`f${i}`} x1={x(f)} x2={x(f)} y1={mid - 5} y2={mid + 5} stroke="var(--char)" strokeWidth={1.5} />)}
@@ -152,41 +154,101 @@ function LineSvg({ line, height, ring, done, selected }: { line: ReturnType<type
 }
 
 /** A 24 px line. `scale` puts several lines on one time scale (the clash sheet's options). */
-export function BakeLineMini({ model, scale, compress = false, now, label, blocks }: {
+export function BakeLineMini({ model, scale, compress = false, now, label, blocks, done, merge = false }: {
+  /** Ticked steps (a check on their dot). */
+  done?: ReadonlySet<string>;
+  /** Merge markers closer than 12 px (home rows). */
+  merge?: boolean;
   model: BakeLineModel; scale?: { from: number; to: number }; compress?: boolean; now?: number; label?: string;
   /** Busy times drawn across the whole (shared) scale. */
   blocks?: readonly { from: Date; to: Date; label?: string }[];
 }) {
   const [ref, width] = useWidth(240);
-  const line = horizontalLine(model, { width, from: scale?.from, to: scale?.to, compress, now, blocks });
+  const raw = horizontalLine(model, { width, from: scale?.from, to: scale?.to, compress, now, blocks });
+  const line = merge ? { ...raw, dots: clusterDots(raw.dots, v => v, 12).map(c => ({ ...c.first, x: c.x, busy: c.busy })) } : raw;
   return <div ref={ref} data-bake-line-mini aria-hidden={label ? undefined : true} role={label ? 'img' : undefined} aria-label={label} style={{ width: '100%', height: 24 }}>
-    <LineSvg line={line} height={24} ring={false} />
+    <LineSvg line={line} height={24} ring={false} done={done} />
   </div>;
 }
 
 /** The bake-day bar's line: Now, compressed spells, and dots with a visible ring that open their step. The label of
  *  the tapped dot shows under the line (one at a time, so labels never overlap). The rows and Go to stay the
  *  accessible way; the line is aria-hidden. */
-export function BakeLineBar({ model, now, done, onStep, locale, current }: {
+/** Markers closer than their 44 px target are one marker with a count (round 44: the first three crowded into
+ *  overlapping circles at 320 px). Exported for tests. */
+export function clusterDots<D extends { key: string; x: number; busy: boolean; at: number }>(dots: D[], px: (x: number) => number, gap = 44) {
+  const out: { keys: string[]; first: D; x: number; busy: boolean; at: number }[] = [];
+  for (const d of [...dots].sort((a, b) => a.x - b.x)) {
+    const last = out[out.length - 1];
+    if (last && px(d.x) - px(last.x) < gap) { last.keys.push(d.key); last.busy = last.busy || d.busy; }
+    else out.push({ keys: [d.key], first: d, x: d.x, busy: d.busy, at: d.at });
+  }
+  return out;
+}
+
+/** The bake-day bar's line: Now, compressed spells, markers (merged under 44 px, with a count) and one caption,
+ *  "Next: Take the dough out of the fridge · 3:30pm", that opens that step. A tap anywhere on the line opens the step
+ *  of the nearest marker (round 44: taps between the 44 px targets did nothing). The rows and Go to stay the
+ *  accessible way; the drawing is aria-hidden, the caption is a real button. */
+export function BakeLineBar({ model, now, done, onStep, locale, current, caption, countdown }: {
+  /** Round 44: the countdown to the next step ("5 h 30"), a small label at the Now mark, above the line (the dot
+   *  labels are the caption below it). */
+  countdown?: string | null;
   model: BakeLineModel; now: number; done?: ReadonlySet<string>; onStep?: (key: string) => void; locale: string; current?: string | null;
+  /** The bar's next step in words; tapping it opens that step. */
+  caption?: { text: string; key: string | null } | null;
 }) {
   const [ref, width] = useWidth(300);
   const [picked, setPicked] = useState<string | null>(null);
   const line = horizontalLine(model, { width, compress: true, now });
   const pad = 9, x = (v: number) => pad + v * (width - 2 * pad) / width;
-  const sel = line.dots.find(d => d.key === (picked ?? current ?? '')) ?? null;
-  const labelText = sel ? `${sel.label} · ${formatClock(new Date(sel.at), locale)}` : '';
-  const labelW = Math.min(width, labelText.length * 7.2 + 8);
-  const labelLeft = sel ? Math.min(Math.max(0, x(sel.x) - labelW / 2), Math.max(0, width - labelW)) : 0;
-  return <div ref={ref} data-bake-line-bar aria-hidden="true" style={{ position: 'relative', width: '100%', paddingTop: 6 }}>
-    <div style={{ position: 'relative', height: 28 }}>
-      <LineSvg line={line} height={28} ring done={done} selected={sel?.key ?? null} />
-      {line.dots.map(d => <button key={d.key} type="button" tabIndex={-1} data-line-dot-button={d.key}
-        onClick={() => { setPicked(d.key); onStep?.(d.key); }}
-        style={{ position: 'absolute', left: x(d.x) - 22, top: -8, width: 44, height: 44, padding: 0, border: 0, background: 'transparent', cursor: 'pointer' }} />)}
+  const clusters = clusterDots(line.dots, x);
+  // The drawing shows one marker per cluster (its first step), the count inside when it holds several.
+  const shown = { ...line, dots: clusters.map(c => ({ ...c.first, x: c.x, busy: c.busy })) };
+  const count = new Map(clusters.filter(c => c.keys.length > 1).map(c => [c.first.key, c.keys.length]));
+  const allDone = (c: typeof clusters[number]) => !!done && c.keys.every(k => done.has(k));
+  const doneShown = new Set(clusters.filter(allDone).map(c => c.first.key));
+  const cluster = clusters.find(c => c.keys.includes(picked ?? current ?? '')) ?? null;
+  // A cluster opens its first step not done yet (else its first).
+  const target = (c: typeof clusters[number]) => c.keys.find(k => !done?.has(k)) ?? c.keys[0];
+  const tapAt = (clientX: number, box: DOMRect) => {
+    if (!clusters.length) return;
+    const px = clientX - box.left;
+    const c = clusters.reduce((best, k) => Math.abs(x(k.x) - px) < Math.abs(x(best.x) - px) ? k : best, clusters[0]);
+    const key = target(c);
+    setPicked(key); onStep?.(key);
+  };
+  const pickedRow = picked ? line.dots.find(d => d.key === picked) : null;
+  const text = pickedRow && picked !== caption?.key ? `${pickedRow.label} · ${formatClock(new Date(pickedRow.at), locale)}` : caption?.text ?? '';
+  const textKey = pickedRow && picked !== caption?.key ? picked : caption?.key ?? null;
+  const nowPx = line.now !== null ? x(line.now) : null;
+  const cdW = countdown ? countdown.length * 6.6 + 4 : 0;
+  return <div ref={ref} data-bake-line-bar style={{ position: 'relative', width: '100%', paddingTop: countdown && nowPx !== null ? 18 : 6 }}>
+    {countdown && nowPx !== null && <span aria-hidden="true" data-line-countdown style={{ position: 'absolute', top: 0, left: Math.min(Math.max(0, nowPx - cdW / 2), Math.max(0, width - cdW)),
+      fontSize: 12, lineHeight: '14px', color: 'var(--ash)', whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>{countdown}</span>}
+    <div aria-hidden="true" data-line-hit style={{ position: 'relative', height: 28, cursor: 'pointer', touchAction: 'manipulation' }}
+      onClick={e => tapAt(e.clientX, e.currentTarget.getBoundingClientRect())}>
+      <LineSvgCounted line={shown} done={doneShown} selected={cluster?.first.key ?? null} count={count} />
+      {clusters.map(c => <span key={c.first.key} data-line-dot-button={c.first.key} data-line-dot-keys={c.keys.join(' ')}
+        style={{ position: 'absolute', left: x(c.x) - 22, top: -8, width: 44, height: 44 }} />)}
     </div>
-    <div style={{ position: 'relative', height: 20, marginTop: 4 }}>
-      {sel && <span data-line-dot-label style={{ position: 'absolute', left: labelLeft, maxWidth: width, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', fontSize: 13, color: 'var(--ash)' }}>{labelText}</span>}
-    </div>
+    {text && <button type="button" data-line-caption onClick={() => { if (textKey) { setPicked(textKey); onStep?.(textKey); } }}
+      style={{ display: 'block', width: '100%', minHeight: 32, margin: '2px 0 0', padding: '4px 0', border: 0, background: 'transparent', font: 'inherit',
+        fontSize: 14, color: 'var(--ash)', textAlign: 'left', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', cursor: textKey ? 'pointer' : 'default' }}>{text}</button>}
+  </div>;
+}
+
+function LineSvgCounted({ line, done, selected, count }: { line: ReturnType<typeof horizontalLine>; done: ReadonlySet<string>; selected: string | null; count: Map<string, number> }) {
+  const height = 28, pad = 9, W = line.width, mid = height / 2;
+  const x = (v: number) => pad + v * (W - 2 * pad) / W;
+  return <div style={{ position: 'relative' }}>
+    <LineSvg line={{ ...line, dots: line.dots.filter(d => !count.has(d.key)) }} height={height} ring done={done} selected={selected} />
+    <svg width={W} height={height} viewBox={`0 0 ${W} ${height}`} aria-hidden="true" style={{ position: 'absolute', inset: 0, overflow: 'visible', pointerEvents: 'none' }}>
+      {line.dots.filter(d => count.has(d.key)).map(d => <g key={d.key} data-line-dot={d.key} data-line-count={count.get(d.key)} data-line-busy={d.busy || undefined}>
+        {d.busy && <circle cx={x(d.x)} cy={mid} r={12} fill="none" stroke="var(--gold)" strokeWidth={2} />}
+        <circle cx={x(d.x)} cy={mid} r={9} fill={done.has(d.key) ? 'var(--sage)' : 'var(--char)'} stroke={selected === d.key ? 'var(--terra)' : 'var(--warm)'} strokeWidth={selected === d.key ? 2.5 : 1.5} />
+        <text x={x(d.x)} y={mid + 4} textAnchor="middle" fontSize={11} fontWeight={700} fill="#fff">{count.get(d.key)}</text>
+      </g>)}
+    </svg>
   </div>;
 }

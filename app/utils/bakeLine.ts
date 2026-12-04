@@ -8,7 +8,7 @@
 // is written in words; a busy band never carries a step count (a step in busy time is shown on its own dot);
 // the starter is a plain "ready" band, never a curve; no "Work" label.
 import { busyHit } from './scheduleAvailability';
-import { busyShadeLabel } from './busyWords';
+import { busyShadeLabel, busyKind } from './busyWords';
 import { formatDuration } from './duration';
 import { formatClock } from './units';
 import { readyHours, readyLabel } from './peakTime';
@@ -249,8 +249,11 @@ export function buildBakeLine(input: BakeLineInput): BakeLineModel {
       const inside = steps.some(t => t > b.from && t < b.to);
       const next = steps.find(t => t >= b.to);
       const note = !inside && b.to - b.from >= 2 * HOUR && next !== undefined
-        ? (fr ? `Rien à faire avant ${clockFrom(next, b.to, locale)}` : `Nothing to do until ${clockFrom(next, b.to, locale)}`) : undefined;
-      return { from: b.from, to: b.to, label: `${b.label} · ${fr ? 'jusqu’à' : 'until'} ${clockFrom(+b.raw.to, b.from, locale)}`, ...(note ? { note } : {}) };
+        ? (fr ? `rien à faire avant ${clockFrom(next, b.to, locale)}` : `nothing to do until ${clockFrom(next, b.to, locale)}`) : undefined;
+      // Round 44: one dark line, "Asleep until 7:00am · nothing to do until 3:30pm"; the end's day only when it is
+      // more than a day after the start (a night ends the next morning, the day header says which).
+      const end = +b.raw.to, until = end - b.from < 24 * HOUR ? formatClock(new Date(end), locale) : clockFrom(end, b.from, locale);
+      return { from: b.from, to: b.to, label: `${b.label} ${fr ? 'jusqu’à' : 'until'} ${until}`, ...(note ? { note } : {}) };
     });
   const strictlyBusy = (t: number) => busy.some(b => b.from < t && t < b.to);
   const folds = input.actions.filter(a => /^fold-\d+$/.test(base(a.id))).map(a => quarter(+a.at));
@@ -306,6 +309,29 @@ export function lineSummary(o: { spells: LineSpell[]; from: number; bake: number
   if (o.hasBusy) parts.push(o.busySteps === 0 ? (fr ? 'Aucune étape pendant vos indisponibilités.' : 'No steps in your busy times.')
     : fr ? `${o.busySteps} étape${o.busySteps > 1 ? 's' : ''} pendant vos indisponibilités.` : `${o.busySteps} step${o.busySteps > 1 ? 's' : ''} in your busy times.`);
   return parts.join(' ');
+}
+
+/** Round 44: the words under an option's mini line: "No steps while you sleep" / "2 steps while you sleep"
+ *  (« Aucune étape pendant votre sommeil » / « 2 étapes pendant votre sommeil »), with the busy time's own words when it
+ *  is not sleep ("No steps in your weekday daytime"); null without busy times on the line's scale. */
+/** `count`: the steps in busy times as the clash sheet counts them (each fold its own step); else the line's busy rows. */
+export function busyStepsLine(model: BakeLineModel, blocks: readonly LineBlock[], locale: string, scale?: { from: number; to: number }, count?: number): string | null {
+  const fr = isFr(locale);
+  const from = scale?.from ?? model.from, to = scale?.to ?? model.to;
+  const shown = blocks.filter(b => +b.to > from && +b.from < to);
+  if (!shown.length) return null;
+  const n = count ?? model.rows.filter(r => r.busy).length;
+  const kinds = new Set(shown.map(b => busyKind(b.label ?? '')));
+  const labels = [...new Set(shown.map(b => b.label ?? ''))];
+  const kind = kinds.size === 1 ? [...kinds][0] : 'mixed';
+  let where: string;
+  if (kind === 'sleep') where = fr ? 'pendant votre sommeil' : 'while you sleep';
+  else if (kind === 'weekday') where = fr ? 'pendant vos journées en semaine' : 'in your weekday daytime';
+  else if (kind === 'other-bake' && labels.length === 1) { const name = labels[0].replace(/ · (?:other bake|autre fournée)$/, ''); where = fr ? `pendant votre autre fournée, ${name}` : `during your other bake, ${name}`; }
+  else if (kind === 'named' && labels.length === 1) where = fr ? `pendant « ${labels[0]} »` : `during “${labels[0]}”`;
+  else where = fr ? 'pendant vos indisponibilités' : 'in your busy times';
+  const steps = n === 0 ? (fr ? 'Aucune étape' : 'No steps') : fr ? `${n} étape${n > 1 ? 's' : ''}` : `${n} step${n > 1 ? 's' : ''}`;
+  return `${steps} ${where}`;
 }
 
 // ── Horizontal zooms ──────────────────────────────────────────────────────────────────────────────────────
@@ -382,16 +408,45 @@ function nextWords(key: string, label: string, fr: boolean): string {
   return `${label.charAt(0).toLowerCase() + label.slice(1)} ${fr ? 'à' : 'at'}`;
 }
 
-/** The bar's first line once the plan has started: "Now: in the fridge · out at 3:30pm (in 5 h 30)" /
- *  « Maintenant : au frigo · sortie à 15h30 (dans 5 h 30) ». The next step is the caller's (the clock's mark,
- *  `clockMark`), so the line never moves on a tick. Null before the dough is made or after the bake. */
-export function nowLine(model: BakeLineModel, now: number, next: { key: string; label: string; at: number } | null, locale: string): string | null {
+/** The bar's sentence once the plan has started (round 44, owner B: one line at 320 px, EN and FR): where the dough
+ *  is and the next step's time, "In the fridge · out 3:30pm" / « Au frigo · sortie 15h30 » (`text` may shorten with an
+ *  ellipsis, `time` never does); the countdown "5 h 30" (`left`) is a small label at the line's Now mark; screen
+ *  readers get the whole sentence (`full`): "Now: in the fridge · out at 3:30pm, in 5 h 30" / « Maintenant : au frigo ·
+ *  sortie à 15h30, dans 5 h 30 ». The next step is the caller's (the clock's mark, `clockMark`), so it never moves on a
+ *  tick. Null before the dough is made or after the bake. */
+export function nowState(model: BakeLineModel, now: number, next: { key: string; label: string; at: number } | null, locale: string): { text: string; time: string; full: string; left: string } | null {
   const fr = isFr(locale);
   const spell = model.spells.find(s => s.from <= now && now < s.to && !s.preferment) ?? null;
   if (!spell || !next || next.at <= now) return null;
-  // The parenthesis never breaks ("(in 5 h" / "30)" on two lines, the sourdough tester): no-break spaces inside it.
-  const left = formatDuration((quarter(next.at) - now) / HOUR, locale).replace(/ /g, '\u00a0');
-  const when = formatClock(new Date(quarter(next.at)), locale);
-  return fr ? `Maintenant : ${PLACE[spell.kind][0]} · ${nextWords(next.key, next.label, fr)} ${when} (dans\u00a0${left})`
-    : `Now: ${PLACE[spell.kind][1]} · ${nextWords(next.key, next.label, fr)} ${when} (in\u00a0${left})`;
+  const left = formatDuration((quarter(next.at) - now) / HOUR, locale);
+  const time = formatClock(new Date(quarter(next.at)), locale);
+  const words = nextWords(next.key, next.label, fr);
+  const short = words.replace(/ (?:at|à)$/, '');
+  const place = PLACE_SHORT[spell.kind][fr ? 0 : 1];
+  return {
+    text: `${place} · ${short}`, time, left,
+    full: fr ? `Maintenant : ${PLACE[spell.kind][0]} · ${words} ${time}, dans ${left}` : `Now: ${PLACE[spell.kind][1]} · ${words} ${time}, in ${left}`,
+  };
+}
+/** The bar's place words, short enough for one line at 320 px. */
+const PLACE_SHORT: Record<LineSpellKind, [string, string]> = {
+  room: ['En pousse', 'Rising'], fridge: ['Au frigo', 'In the fridge'], out: ['Hors du frigo', 'Out of the fridge'], oven: ['Au four', 'In the oven'],
+};
+/** The full sentence alone (screen readers, tests). */
+export function nowLine(model: BakeLineModel, now: number, next: { key: string; label: string; at: number } | null, locale: string): string | null {
+  return nowState(model, now, next, locale)?.full ?? null;
+}
+
+/** Round 44 (owner A): home's mini line for a bake is drawn only from the plan already stored with it, the guide's
+ *  `:plan` snapshot (its steps' times, titles and ticks). Nothing is rebuilt from an old session: a bake without a
+ *  snapshot gets no line. The snapshot does not say where the dough is, so the line carries the steps only (no
+ *  spells); `done` lists the ticked steps' keys. */
+export function snapshotModel(steps: readonly { step: number; at: number; title: string; done?: boolean; action?: boolean }[], locale: string): { model: BakeLineModel; done: Set<string> } | null {
+  const sorted = steps.filter(s => Number.isFinite(s.at)).slice().sort((a, b) => a.at - b.at);
+  if (sorted.length < 2) return null;
+  const rows: LineRow[] = sorted.map(s => ({ key: `s${s.step}`, keys: [`s${s.step}`], at: new Date(quarter(s.at)), labels: [s.title], bake: false, own: false,
+    busy: false, inBusy: false, dot: s.action === false ? 'quick' : 'step', spell: null, starterLane: null, day: lineDay(new Date(s.at), locale) }));
+  const from = +rows[0].at, to = +rows[rows.length - 1].at;
+  return { model: { rows, gaps: rows.map(() => null), tail: null, spells: [], busy: [], starterBand: null, busySteps: 0, from, to: Math.max(to, from + QUARTER), summary: '' },
+    done: new Set(sorted.filter(s => s.done).map(s => `s${s.step}`)) };
 }

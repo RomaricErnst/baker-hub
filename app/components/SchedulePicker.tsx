@@ -22,7 +22,7 @@ import ScheduleTimeSlider from './ScheduleTimeSlider';
 import ScheduleClockInput from './ScheduleClockInput';
 import ScheduleKeyTimings, {type KeyTimingAnchor} from './ScheduleKeyTimings';
 import {assessScheduleDraft} from '../utils/scheduleDraft';
-import { buildBakeLine, sharedScale, type BakeLineModel } from '../utils/bakeLine';
+import { buildBakeLine, sharedScale, busyStepsLine, type BakeLineModel } from '../utils/bakeLine';
 import { BakeLineMini } from './BakeLine';
 import { keyPlanEvents } from '../utils/planCalendar';
 import {recommendRipePoolish, ripenFixedPoolish, ripenPoolish, type PoolishPeakCheck} from '../utils/poolishRipeness';
@@ -8689,7 +8689,7 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
   const sheetLineModels=useMemo(()=>{
     if(!eatTimeSet||!starterDescribed||currentCandidateValid)return null;
     const busy=uncovered(repairBlocks);
-    const build=(start:Date,bake:Date,blocks:AvailabilityBlock[],starterSteps:{key:string;at:Date;label:string}[]):BakeLineModel|null=>{
+    const build=(start:Date,bake:Date,blocks:AvailabilityBlock[],starterSteps:{key:string;at:Date;label:string}[]):(BakeLineModel&{busyCount:number})|null=>{
       try{
         const sched=buildSchedule(start,bake,blocks,kitchenTemp,preheatMin,mixerType,styleKey,numItems??4,mixingBatches,isSourdough,solverBulkFactor(),exitLeadMin,planLadder);
         const actions=sched.availabilityActions??[];
@@ -8697,17 +8697,22 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
         const first=events.find(e=>e.key==='mix');
         if(!first)return null;
         const hit=(key:string,at:Date,end?:Date)=>(key.startsWith('starter')?starterBusyBlocks(busy):busy).some(b=>busyHit({id:key,at,end},+b.from,+b.to));
-        const steps=[...starterSteps,...events.filter(e=>e!==first)].filter(e=>+e.at>Date.now()-60000).map(e=>({key:e.key??String(+e.at),at:e.at,label:e.label,busy:hit(e.key??'',e.at)}));
+        // Round 44 (owner C): every option shows all its dough steps and only the starter steps in a busy time (the options
+        // are compared on their clashes, so Keep and the suggestions follow one rule).
+        const steps=[...starterSteps.filter(e=>hit(e.key,e.at)),...events.filter(e=>e!==first)].filter(e=>+e.at>Date.now()-60000).map(e=>({key:e.key??String(+e.at),at:e.at,label:e.label,busy:hit(e.key??'',e.at)}));
         const lead=steps.filter(e=>+e.at<+first.at).sort((a,b)=>+a.at-+b.at)[0];
         const startRow=lead??{key:'mix',at:first.at,label:first.label,busy:hit('mix',first.at,first.end)};
-        return buildBakeLine({locale:isFr?'fr':'en',start:startRow.at,startKey:startRow.key,startLabel:startRow.label,startBusy:startRow.busy,startStarter:startRow.key.startsWith('starter'),
+        const model=buildBakeLine({locale:isFr?'fr':'en',start:startRow.at,startKey:startRow.key,startLabel:startRow.label,startBusy:startRow.busy,startStarter:startRow.key.startsWith('starter'),
           steps:lead?[{key:'mix',at:first.at,label:first.label,busy:hit('mix',first.at,first.end)},...steps.filter(e=>e!==lead)]:steps,
           bakeAt:bake,actions,blocks:busy});
+        // Round 44: steps in busy times counted as the sheet counts them (each hands-on action, each fold).
+        const count=actions.filter(a=>+a.at>Date.now()-60000&&hit(a.id,a.at,a.end)).length+starterSteps.filter(e=>hit(e.key,e.at)).length;
+        return Object.assign(model,{busyCount:count});
       }catch{return null;}
     };
     const starterOf=(events?:readonly {kind:string;time:Date}[])=>(events??[]).filter(e=>['refresh','intermediate_refresh','pre_mix','fridge_out','fridge_in'].includes(e.kind)&&+e.time>Date.now())
       .map((e,i)=>({key:`starter-${e.kind}-${i}`,at:new Date(e.time),label:e.kind}));
-    const lines=new Map<string,BakeLineModel>();
+    const lines=new Map<string,BakeLineModel&{busyCount:number}>();
     for(const c of sheetSuggestions){const m=build(c.start,c.bake,c.blocks??repairBlocks,starterOf(c.starter?.probe.result?.starterEvents));if(m)lines.set(`bake:${+c.bake}`,m);}
     if(shortWarmupChoice){const m=build(pendingStart,shortWarmupChoice.bake,shortWarmupChoice.blocks,[]);if(m)lines.set('short',m);}
     // Keep: the plan on screen, its starter steps in busy times included (they are the clash).
@@ -8719,7 +8724,11 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
   // eslint-disable-next-line react-hooks/exhaustive-deps
   [eatTimeSet,starterDescribed,currentCandidateValid,sheetSuggestions.map(c=>`${+c.start}:${+c.bake}`).join(),shortWarmupChoice?.bake.getTime(),+pendingStart,+pendingEatTime,simpleConflicts.map(c=>`${c.action.id}@${+c.action.at}`).join(),JSON.stringify(repairBlocks.map(b=>[+b.from,+b.to,b.label])),kitchenTemp,preheatMin,mixerType,styleKey,numItems,mixingBatches,isSourdough,planLadder,isFr]);
   // On the warm card ground (the first option is the brown one), so the line keeps its contrast.
-  const optionLine=(key:string)=>{const m=sheetLineModels?.lines.get(key);return m?<span data-option-line={key} style={{display:'block',marginTop:10,padding:'4px 6px',borderRadius:8,background:'var(--warm)'}}><BakeLineMini model={m} scale={sheetLineModels!.scale} blocks={sheetLineModels!.busy}/></span>:null;};
+  // Round 44: under the line, the same fact in words ("No steps while you sleep" / "2 steps while you sleep").
+  const optionLine=(key:string)=>{const m=sheetLineModels?.lines.get(key);if(!m)return null;// Keep counts the clash itself, so its words and the sheet's sentence say the same number.
+    const words=busyStepsLine(m,sheetLineModels!.busy,isFr?'fr':'en',sheetLineModels!.scale,key==='keep'?simpleConflicts.length:m.busyCount);
+    return <><span data-option-line={key} style={{display:'block',marginTop:10,padding:'4px 6px',borderRadius:8,background:'var(--warm)'}}><BakeLineMini model={m} scale={sheetLineModels!.scale} blocks={sheetLineModels!.busy}/></span>
+      {words&&<small data-option-busy style={{display:'block',marginTop:6,fontWeight:500}}>{words}</small>}</>;};
   // Custom: only for busy-time clashes; a fridge exit alone keeps its own arrangement card.
   const customDecision=mode==='custom'&&simpleConflicts.length>0&&!simpleOnlyFridgeClash;
   // The bake-time question (Simple, and Custom before the recipe or from My bake) asks one

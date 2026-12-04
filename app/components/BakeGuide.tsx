@@ -1317,12 +1317,12 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
     returning.current = false;
     navigateGuideStep(mix);
   });
-  // Round 43: a dot tapped on the bar's line opens the step of this phase planned nearest its time (within 20 min).
+  // Round 43: a dot tapped on the bar's line opens the step of this phase planned nearest its time (round 44: whatever the gap, so a tap is never lost).
   const seenAtRequest = useRef(openAtRequest?.n ?? 0);
   useEffect(() => {
     if (!openAtRequest || openAtRequest.n === seenAtRequest.current || !active || !phase || !stepTimesCtx) return;
     const near = [...stepTimesCtx.times.entries()].filter(([n]) => !!stepRefs.current[n] && stepPhaseOf(n) === phase)
-      .map(([n, at]) => ({ n, d: Math.abs(at - openAtRequest.at) })).filter(x => x.d <= 20 * 60000).sort((a, b) => a.d - b.d)[0];
+      .map(([n, at]) => ({ n, d: Math.abs(at - openAtRequest.at) })).sort((a, b) => a.d - b.d)[0]; // round 44: the nearest, whatever the gap
     if (!near) return;
     seenAtRequest.current = openAtRequest.n;
     returning.current = false;

@@ -98,7 +98,7 @@ for(const lang of ['en','fr']){
    await expect(which.locator('summary')).toHaveText(L('See which','Voir lesquelles'));
    const n=Number((await sheet.locator('[data-simple-decision] > p').first().textContent()).match(/\d+/)[0]);
    await which.locator('summary').tap();await expect(which.locator('li')).toHaveCount(n);
-   await expect(sheet.locator('[data-simple-keep-all] small')).toHaveText(L(`I’ll handle these ${n} steps`,`Je m’occupe de ces ${n} étapes`));
+   await expect(sheet.locator('[data-simple-keep-all] small:not([data-option-busy])')).toHaveText(L(`I’ll handle these ${n} steps`,`Je m’occupe de ces ${n} étapes`));
    await expect(sheet.locator('[data-choose-another-time]')).toHaveCount(0);
    await expect(sheet.locator('.bh-back-action')).toHaveCount(1);
    await expect(sheet.locator('[data-decision-sheet-close]')).toHaveText(L('Back to the bake time','Retour à l’heure de cuisson'));
