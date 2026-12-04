@@ -126,7 +126,7 @@ for(const lang of ['en','fr']){
    if(await done.count()){await done.dispatchEvent('click');await expect(line.locator('[data-line-dot="divide"] path')).toHaveCount(1);}
    expect(await nowX()).toBe(before);
    // The line stays in view while the step is read.
-   await page.mouse.wheel(0,800);
+   await page.evaluate(()=>window.scrollBy(0,800)); // mobile WebKit has no mouse wheel
    await expect(line).toBeInViewport();
   });
  });
