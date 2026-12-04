@@ -67,13 +67,15 @@ test('6–8: volumes without a scale, whole millilitres, and the yeast spoon as 
   assert.equal(k.displayVolume(413, 'water', 'metric', 'en'), '413\u00a0ml', 'the ml line agrees with the grams beside it');
   assert.equal(k.displayVolume(750, 'water', 'metric', 'en'), '750\u00a0ml');
   const out = read('app/components/RecipeOutput.tsx');
-  assert.match(out, /const jarAmount = \(g: number, lead = false\) => noScale \?/);
-  assert.match(out, /about \$\{cupsOf\('starter', seed\)\} starter \+ \$\{cupsOf\('flour', flour\)\} flour \+ \$\{displayVolume\(water, 'water', m\.units, locale\)\} water/);
+  // Round 42 (9): weight first with Cups on, the cups beside it.
+  assert.match(out, /const jarAmount = \(g: number\) => noScale \? `\$\{g\} g \(≈ /);
+  assert.match(out, /`≈ \$\{cupsOf\('starter', seed\)\} starter \+ \$\{cupsOf\('flour', flour\)\} flour \+ \$\{displayVolume\(water, 'water', m\.units, locale\)\} water`/);
   // Round 41 (1): weight is always the main figure; the yeast's spoon stays on its line.
   assert.doesNotMatch(out, /yeastNoScale/);
   assert.match(out, /grams=\{formatYeastDose\(yeastInfo\.convertedGrams, locale\)\}/);
   const guide = read('app/components/BakeGuide.tsx');
-  assert.match(guide, /return noScale && vol \? \{ value: vol, sub: weight \} : \{ value: weight, sub: vol \};/);
+  // Round 42 (9): weight first in "Use now" with Cups on too, the volume under it.
+  assert.match(guide, /return \{ value: weight, sub: vol \};/);
   assert.match(guide, /data-use-now-vol/);
 });
 

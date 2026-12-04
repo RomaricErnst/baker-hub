@@ -83,9 +83,10 @@ test('S3: Fine-tune boxes and the recipe\'s flour row use the locale\'s decimal'
 });
 
 test('S5: "Back to the bake time" opens it from another screen; on it, it only closes',()=>{
- assert.match(picker,/onClick=\{\(\)=>\(onDecisionSheetBack\?\?onDecisionSheetClose\)\?\.\(\)\}>\{isFr\?'Revenir à l’heure de cuisson':'Back to the bake time'\}/);
+ // Round 42 (2): « Retour à l’heure de cuisson », and the picker opens on the baker's date.
+ assert.match(picker,/\(onDecisionSheetBack\?\?onDecisionSheetClose\)\?\.\(\);[\s\S]{0,300}\}\}>\{isFr\?'Retour à l’heure de cuisson':'Back to the bake time'\}/);
  assert.equal((page.match(/onDecisionSheetBack=\{backToBakeTime\}/g)||[]).length,2);
- assert.match(page,/onClick=\{backToBakeTime\}>\{fr\?'Revenir à l’heure de cuisson':'Back to the bake time'\}/);
+ assert.match(page,/onClick=\{backToBakeTime\}>\{fr\?'Retour à l’heure de cuisson':'Back to the bake time'\}/);
  assert.match(page,/if\(onIt\)return;\n    if\(recipeGenerated\)captureEditReturn\(\);\n    setBakeTimeQuestion\(true\);openSetupStep\(planStep\);/);
 });
 

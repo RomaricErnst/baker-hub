@@ -12,7 +12,7 @@ import JourneyCompletion, { type CompletionActions } from './JourneyCompletion';
 import { SECONDARY_CTA } from '../lib/navButtons';
 import {createPortal} from 'react-dom';
 import type { StarterEvent } from './SchedulePicker';
-import { Fragment, useState, useReducer, useRef, useEffect, useLayoutEffect, createContext, useContext, type ReactNode } from 'react';
+import { Fragment, useState, useReducer, useRef, useEffect, useLayoutEffect, useCallback, useMemo, createContext, useContext, type ReactNode } from 'react';
 import { useTranslations, useLocale } from 'next-intl';
 import { poolishCoolingAt } from '../utils/poolishCoolingAt';
 import { foldActionLabel } from '../utils/scheduleAvailability';
@@ -218,6 +218,17 @@ const MaestroCtx = createContext<MaestroBase | null>(null);
 /** The step's own question id and title, set by its tips (StepExtras) when it has them. */
 type AskSpec = { id: string; title: string };
 const AskSlotCtx = createContext<((spec: AskSpec) => void) | null>(null);
+/** Round 42 (1): the open step's footer, one row of quiet chips (Why · Tips · Ask), one panel open at a time. The step's
+ *  "Why?" list (Steps) and its tips (StepExtras) stay where they are, hidden until their chip opens them; each registers
+ *  that it has content, so a chip shows only for a step that has some. Outside a step card they keep their disclosure. */
+type FooterKind = 'why' | 'tips';
+type StepFooter = { panel: FooterKind | 'ask' | null; reg: (kind: FooterKind) => () => void; setTipsName: (name: string) => void };
+const StepFooterCtx = createContext<StepFooter | null>(null);
+/** A quiet outlined chip, 44 px, aria-pressed; on: cream fill and a brown border (round 41's view chips). */
+export function QuietChip({ on, label, name, onTap, data }: { on: boolean; label: string; name?: string; onTap: () => void; data?: string }) {
+  return <button type="button" data-footer-chip={data} aria-pressed={on} aria-label={name} onClick={onTap}
+    style={{ minHeight: 44, minWidth: 44, padding: '0 14px', borderRadius: 20, border: on ? '1.5px solid var(--terra)' : '1px solid var(--border)', background: on ? 'var(--cream)' : 'transparent', color: 'var(--char)', font: 'inherit', fontSize: 15, fontWeight: on ? 600 : 500, whiteSpace: 'nowrap', cursor: 'pointer' }}>{label}</button>;
+}
 function useWeightText() {
   const units = useContext(UnitsCtx);
   const locale = useLocale();
@@ -247,6 +258,7 @@ function Steps({ items }: { items: { bold: string; note: string }[] }) {
   const weightText = useWeightText();
   const fr = useLocale() === 'fr';
   const lead = useContext(StepsLeadCtx);
+  const footer = useContext(StepFooterCtx);
   items = (lead ? [lead, ...items] : items).filter(it => it.bold !== '').map(it => ({ bold: weightText(it.bold), note: weightText(it.note) }));
   if (simple) {
     items = items.map(it => ({
@@ -257,6 +269,11 @@ function Steps({ items }: { items: { bold: string; note: string }[] }) {
   // The reasons go under one "Why?" so each line reads as what to do.
   const whys: { bold: string; why: string }[] = [];
   items = items.map(it => { const split = splitStepWhy(it.note); if (split.why) whys.push({ bold: it.bold, why: split.why }); return { bold: it.bold, note: split.note }; });
+  const hasWhy = whys.length > 0, reg = footer?.reg;
+  useEffect(() => { if (!reg || !hasWhy) return; return reg('why'); }, [reg, hasWhy]);
+  const whyList = <ul style={{ margin: '4px 0 0', paddingLeft: 18, display: 'grid', gap: 4, fontSize: 14, color: D.smoke }}>
+    {whys.map((w, k) => <li key={k}>{w.why.charAt(0).toUpperCase() + w.why.slice(1)}.</li>)}
+  </ul>;
   return (<>
     <ol style={{ margin: 0, padding: 0, listStyle: 'none', display: 'flex', flexDirection: 'column', gap: '8px' }}>
       {items.map((item, i) => (
@@ -271,12 +288,10 @@ function Steps({ items }: { items: { bold: string; note: string }[] }) {
         </li>
       ))}
     </ol>
-    {whys.length > 0 && <details data-step-why style={{ marginTop: 8 }}>
+    {hasWhy && (footer ? <div data-step-panel="why" hidden={footer.panel !== 'why'} style={{ marginTop: 8 }}>{whyList}</div> : <details data-step-why style={{ marginTop: 8 }}>
       <summary className="bh-chevron" style={{ cursor: 'pointer', minHeight: 44, display: 'flex', alignItems: 'center', gap: 4, color: D.terra, fontSize: 14 }}>{fr ? 'Pourquoi ?' : 'Why?'}</summary>
-      <ul style={{ margin: '4px 0 0', paddingLeft: 18, display: 'grid', gap: 4, fontSize: 14, color: D.smoke }}>
-        {whys.map((w, k) => <li key={k}>{w.why.charAt(0).toUpperCase() + w.why.slice(1)}.</li>)}
-      </ul>
-    </details>}
+      {whyList}
+    </details>)}
   </>);
 }
 
@@ -379,11 +394,13 @@ const OPEN_STEP_STALE_MS = 6 * 3600000;
 
 // ── Step card ────────────────────────────────────────
 function StepCard({
-  number, displayNumber = number, icon, title, time, duration, open, done, overview = false, onToggle, onDone, children, divRef, final = false, completeLabel, batchCompletion = false, preview = false, onReturnCurrent, onPrevious, onNext, hidden = false, stepPhase = 'preparation', after, previousLabel, nextLabel, passive = false, overviewNote, mark, anchor = false, action, held = false, finishLeadH, doneAt, doneStated = false, onDoneTimeChange, until, onDoneAt,
+  number, displayNumber = number, icon, title, time, duration, open, done, overview = false, onToggle, onDone, children, divRef, final = false, completeLabel, batchCompletion = false, preview = false, onReturnCurrent, onPrevious, onNext, hidden = false, stepPhase = 'preparation', after, previousLabel, nextLabel, passive = false, overviewNote, noteClosedOnly = false, mark, anchor = false, action, held = false, finishLeadH, doneAt, doneStated = false, onDoneTimeChange, until, onDoneAt,
 }: {
   number: number; displayNumber?: number; icon: React.ReactNode; title: string; overview?: boolean; totalSteps?: number;
   externalProgress?: boolean; hidden?: boolean; stepPhase?: 'preparation' | 'cooking'; previousLabel?: string; nextLabel?: string;
   time?: Date; duration?: number | null; accent?: string; passive?: boolean; overviewNote?: React.ReactNode;
+  /** The overview note repeats what the open step lists (the fold times): shown on the collapsed row only (round 42, 1). */
+  noteClosedOnly?: boolean;
   /** The step the clock says the baker is on (now) or comes to next, marked in the overview. */
   mark?: 'now' | 'next';
   /** Mixing or making the preferment. */
@@ -424,6 +441,19 @@ function StepCard({
   const [lateAsk, setLateAsk] = useState<number | null>(null);
   // The step's question line (round 27, H3): its tips name the subject; a step without tips asks about itself.
   const [askSpec, setAskSpec] = useState<AskSpec | null>(null);
+  // Round 42 (1): the footer's chips and panels; one panel open at a time.
+  const [panel, setPanel] = useState<'why' | 'tips' | 'ask' | null>(null);
+  const [counts, setCounts] = useState({ why: 0, tips: 0 });
+  const [tipsName, setTipsName] = useState('');
+  const reg = useCallback((kind: FooterKind) => { setCounts(c => ({ ...c, [kind]: c[kind] + 1 })); return () => setCounts(c => ({ ...c, [kind]: c[kind] - 1 })); }, []);
+  const footer = useMemo<StepFooter>(() => ({ panel, reg, setTipsName }), [panel, reg]);
+  const maestro = useContext(MaestroCtx);
+  const askRef = useRef<HTMLDivElement>(null);
+  const chips: { kind: 'why' | 'tips' | 'ask'; label: string; name: string }[] = [
+    ...(counts.why > 0 ? [{ kind: 'why' as const, label: fr ? 'Pourquoi' : 'Why', name: fr ? 'Pourquoi ces étapes' : 'Why these steps' }] : []),
+    ...(counts.tips > 0 ? [{ kind: 'tips' as const, label: fr ? 'Astuces' : 'Tips', name: tipsName ? (fr ? tipsName.replace(/^Conseils/, 'Astuces') : tipsName) : (fr ? 'Astuces pour cette étape' : 'Tips for this step') }] : []),
+    ...(!preview && maestro ? [{ kind: 'ask' as const, label: fr ? 'Demander' : 'Ask', name: fr ? 'Poser une question sur cette étape' : 'Ask about this step' }] : []),
+  ];
   const tap = () => {
     if (!done && onDoneAt && at !== undefined && Date.now() - at > RECORDED_ON_PLAN_MS) { setLateAsk(Date.now()); return; }
     setLateAsk(null); onDone();
@@ -444,7 +474,7 @@ function StepCard({
             {/* Inside a step its own time is the one to read at a glance. */}
             <strong style={overview ? { fontWeight: 400 } : { fontSize: 16, fontWeight: 700, color: 'var(--char)' }}>{until && +until > +time ? `${formatPlanTime(time, locale).replace(/\s*\S+$/, '')} ${clockRange(time, until, locale)}` : formatPlanTime(time, locale)}</strong>{duration && !(until && +until > +time) ? ` · ${overview ? (passive ? (fr ? 'repos ' : 'rest ') : (fr ? 'durée ' : 'duration ')) : ''}${formatPlanDuration(duration, fr ? 'fr' : 'en')}` : ''}
           </span>}
-          {overview && overviewNote && <span style={{display:'block',fontSize:14,lineHeight:1.5,color:D.terra,marginTop:4}}>{overviewNote}</span>}
+          {overview && overviewNote && !(open && noteClosedOnly) && <span style={{display:'block',fontSize:14,lineHeight:1.5,color:D.terra,marginTop:4}}>{overviewNote}</span>}
           {/* A tick never states a time the baker did not give (18 Nov 2026 retention round 4, owner's design). */}
           {done && <span style={{ fontSize: 14, color: D.sage }}>{fr ? 'Terminé' : 'Done'}{doneAt && doneStated ? ` · ${formatPlanClock(new Date(doneAt), locale)}` : ''}</span>}
         </span>
@@ -461,8 +491,15 @@ function StepCard({
               {fr ? 'Étape faite' : 'Step done'}
             </label>}
         {lateAsk !== null && !done && at !== undefined && onDoneAt && <LateDoneChoice fr={fr} plannedAt={at} tappedAt={lateAsk} finishLeadMs={finishLeadH !== undefined ? Math.round(finishLeadH * 3600000) : undefined} onPlanned={() => { setLateAsk(null); onDone(); }} onAt={t => { setLateAsk(null); onDoneAt(t); }}/>}
-        <AskSlotCtx.Provider value={setAskSpec}>{children}</AskSlotCtx.Provider>
-        {!preview && <StepAsk spec={askSpec ?? { id: 'step', title }} at={at} />}
+        <StepFooterCtx.Provider value={footer}><AskSlotCtx.Provider value={setAskSpec}>{children}</AskSlotCtx.Provider></StepFooterCtx.Provider>
+        {chips.length > 0 && <div data-step-footer role="group" aria-label={fr ? 'En savoir plus sur cette étape' : 'More about this step'} style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 16 }}>
+          {chips.map(c => <QuietChip key={c.kind} data={c.kind} on={panel === c.kind} label={c.label} name={c.name} onTap={() => setPanel(p => p === c.kind ? null : c.kind)} />)}
+        </div>}
+        {panel === 'ask' && maestro && !preview && <div ref={askRef} data-step-ask data-step-panel="ask" style={{ marginTop: 8 }}>
+          <AskMaestro stepId={(askSpec ?? { id: 'step', title }).id} stepTitle={(askSpec ?? { id: 'step', title }).title} styleKey={maestro.styleKey} kitchenTemp={maestro.kitchenTemp} prefermentType={maestro.prefermentType}
+            locale={maestro.locale} ovenType={maestro.ovenType} recipeContext={maestro.recipeContext} autoFocus stepAt={at}
+            stepFacts={() => stepFactsText(askRef.current?.closest('[data-guide-step]') ?? null)} />
+        </div>}
         <div className="bh-guide-actions" style={{position:'relative',borderTop:`1px solid ${D.border}`,marginTop:24,background:D.warm,paddingTop:12,paddingBottom:'max(8px, env(safe-area-inset-bottom))'}}>
         {preview ? <button type="button" onClick={onReturnCurrent} style={{minHeight:44}}>{fr ? 'Revenir à l’étape en cours' : 'Back to current step'}</button>
           : batchCompletion && !done ? <button type="button" onClick={onDone} style={{minHeight:44,padding:'8px 12px',marginBottom:8,border:`1px solid ${D.terra}`,borderRadius:10,background:D.terra,color:'white',cursor:'pointer'}}>{completeLabel}</button>
@@ -645,25 +682,8 @@ export function AskMaestro({ stepId, stepTitle, styleKey, kitchenTemp, prefermen
 export function stepFactsText(section: Element | null): string {
   if (!section) return '';
   const copy = section.cloneNode(true) as Element;
-  copy.querySelectorAll('details, [data-ask-maestro], [data-step-ask], .bh-guide-actions, button, input, label[data-step-done], [data-late-done]').forEach(node => node.remove());
+  copy.querySelectorAll('details, [data-ask-maestro], [data-step-ask], [data-step-footer], [data-step-panel], .bh-guide-actions, button, input, label[data-step-done], [data-late-done]').forEach(node => node.remove());
   return (copy.textContent ?? '').replace(/\s+/g, ' ').trim().slice(0, 1500);
-}
-
-/** A quiet line under each guide step: "Ask about this step" opens the question box; the tips stay folded. */
-function StepAsk({ spec, at }: { spec: AskSpec; at?: number }) {
-  const base = useContext(MaestroCtx);
-  const [open, setOpen] = useState(false);
-  const ref = useRef<HTMLDivElement>(null);
-  if (!base) return null;
-  const fr = base.locale === 'fr';
-  return <div ref={ref} data-step-ask style={{ marginTop: 16 }}>
-    {!open && <button type="button" data-step-ask-open aria-expanded={false} onClick={() => setOpen(true)} style={{ minHeight: 44, padding: '10px 0', border: 0, background: 'transparent', font: 'inherit', fontSize: 15, color: D.terra, textDecoration: 'underline', textUnderlineOffset: 3, cursor: 'pointer' }}>
-      {fr ? 'Poser une question sur cette étape' : 'Ask about this step'}
-    </button>}
-    {open && <AskMaestro stepId={spec.id} stepTitle={spec.title} styleKey={base.styleKey} kitchenTemp={base.kitchenTemp} prefermentType={base.prefermentType}
-      locale={base.locale} ovenType={base.ovenType} recipeContext={base.recipeContext} autoFocus stepAt={at}
-      stepFacts={() => stepFactsText(ref.current?.closest('[data-guide-step]') ?? null)} />}
-  </div>;
 }
 
 // ── Step extras — practical tips and optional questions ─────────────
@@ -724,10 +744,13 @@ function StepExtras({ tips, visuals, faqKey, faqOverride, coachStepId, coachTitl
   const setAsk = useContext(AskSlotCtx);
   const askId = coachStepId ?? faqKey ?? 'mix';
   useEffect(() => { setAsk?.({ id: askId, title: coachTitle }); }, [setAsk, askId, coachTitle]);
-  return (
-    <div>
-      <details style={{ marginTop:16, borderTop:`1px solid ${D.border}`, paddingTop:8 }}>
-        <summary className="bh-chevron" style={{minHeight:44,padding:'10px 0',cursor:'pointer',fontSize:16}}>{helpTitle}</summary>
+  // Round 42 (1): the tips open from the step's "Tips" chip.
+  const footer = useContext(StepFooterCtx);
+  const reg = footer?.reg, setTipsName = footer?.setTipsName;
+  const hasTips = !!tips || !!visuals || faq.length > 0;
+  useEffect(() => { if (!reg || !hasTips) return; return reg('tips'); }, [reg, hasTips]);
+  useEffect(() => { setTipsName?.(helpTitle); }, [setTipsName, helpTitle]);
+  const body = <>
         {visuals}
         <div style={{fontSize:15,lineHeight:1.55}}>{tips}</div>
         {faq.length > 0 && <div role="group" aria-label={l === 'fr' ? 'Questions fréquentes' : 'Common questions'} style={{marginTop:12}}>
@@ -736,6 +759,13 @@ function StepExtras({ tips, visuals, faqKey, faqOverride, coachStepId, coachTitl
             <p style={{fontSize:14,lineHeight:1.6,margin:0,color:D.ash}}>{guideUnitText(l === 'en' ? ovenTopWord(f.a[l]) : f.a[l], units, l)}</p>
           </div>)}
         </div>}
+  </>;
+  if (footer) return hasTips ? <div data-step-panel="tips" data-tips-title={helpTitle} hidden={footer.panel !== 'tips'} style={{ marginTop: 8 }}>{body}</div> : null;
+  return (
+    <div>
+      <details style={{ marginTop:16, borderTop:`1px solid ${D.border}`, paddingTop:8 }}>
+        <summary className="bh-chevron" style={{minHeight:44,padding:'10px 0',cursor:'pointer',fontSize:16}}>{helpTitle}</summary>
+        {body}
       </details>
     </div>
   );
@@ -1802,8 +1832,9 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
             const vol = volumeOf(key, grams);
             // Round 37 (5): an ml line that says the grams again ("404 g" / "404 ml") is shown once.
             const same = !!vol && key === 'water' && /ml$/.test(vol) && /g$/.test(weight) && vol.replace(/\D/g, '') === weight.replace(/\D/g, '');
-            if (same) return noScale ? { value: vol!, sub: null } : { value: weight, sub: null };
-            return noScale && vol ? { value: vol, sub: weight } : { value: weight, sub: vol };
+            // Round 42 (9): weight first with Cups on too; the volume is the sub-line.
+            if (same) return { value: weight, sub: null };
+            return { value: weight, sub: vol };
           };
           const rows: {key:string; label:string; values:string[]; grams:number; sub?:string|null}[] = [
             ...(recipe?.flourParts ?? []).map((part,index) => { const g = flourSplit(batch.portion.flour)[index]; const one = lineOf('flour', g, displayWeight(g,u,l));
@@ -1919,7 +1950,7 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
       {/* ── STEP: Bulk Fermentation ──────────────────── */}
       {/* Round 13 (item 7): a rise of a few minutes before dividing (a fast dough, B3's 0.5 %) is not its own step. */}
       {!briefBulk && <StepCard number={n()} {...sc()} icon={<IconBulk />} title={simpleMode ? (l==='fr'?'Pointage':'Let the dough rise') : t('stepTitles.bulkFerm')}
-        passive time={schedule.bulkFermStart} duration={schedule.bulkFermHours} overviewNote={schedule.availabilityActions?.filter(a=>a.id.startsWith('fold-')).slice().sort((a,b)=>+a.at-+b.at).map(a=><span key={a.id} style={{display:'block'}}>{foldActionLabel(a.id, l, schedule.mixingBatches)} · {formatPlanTime(a.at,_fmtLocale)}</span>)} accent={D.terra}>
+        passive time={schedule.bulkFermStart} duration={schedule.bulkFermHours} noteClosedOnly overviewNote={schedule.availabilityActions?.filter(a=>a.id.startsWith('fold-')).slice().sort((a,b)=>+a.at-+b.at).map(a=><span key={a.id} style={{display:'block'}}>{foldActionLabel(a.id, l, schedule.mixingBatches)} · {formatPlanTime(a.at,_fmtLocale)}</span>)} accent={D.terra}>
 
         <Section icon="" title={t('sectionTitles.whatToDo')}>
           {breadProtocol ? <Steps items={[

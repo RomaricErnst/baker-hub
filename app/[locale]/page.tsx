@@ -881,11 +881,7 @@ function RecipePlanCard({fr,locale,startAt,startLabel,startKey,startBusy=false,b
   const timeButton=(key:string,label:string,text:string)=><button type="button" data-plan-edit={key} aria-expanded={editing===key} aria-label={(fr?'Modifier l’heure : ':'Change time: ')+label}
     onClick={()=>onEditTime?.(key)} style={{font:'inherit',color:'var(--terra)',background:'none',border:0,padding:'12px 8px',margin:'-12px -8px',textDecoration:'underline',textUnderlineOffset:3,cursor:'pointer',whiteSpace:'nowrap'}}>{text}<svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{display:'inline-block',marginLeft:5,verticalAlign:'-1px'}}><path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/></svg></button>;
   const row={display:'flex',gap:12,padding:'7px 0',borderTop:'1px solid var(--border)',fontSize:15,lineHeight:1.4,color:'var(--char)'} as const;
-  return <section data-recipe-plan aria-labelledby="bh-recipe-plan-title" style={{margin:'0 0 4px'}}>
-    <h2 id="bh-recipe-plan-title" className="bh-section-title" style={{margin:'0 0 12px'}}>{fr?'Votre plan':'Your plan'}</h2>
-    {/* Grouped by day; steps at the same shown time share a row; times read to 15 min
-        (the calendar keeps the exact ones). */}
-    {(()=>{
+  const plan=(()=>{
       const round5=(d:Date)=>new Date(Math.round(+d/900000)*900000);
       // The first step is a row like the others, under its day; the baker's own times are the tappable ones.
       const all=[{key:startKey??'start',at:round5(startAt),label:startLabel ?? (fr?'Commencer':'Start'),bake:false,own:true,busy:startBusy},...steps.map(step=>({key:step.key,at:round5(step.at),label:step.label,bake:false,own:false,busy:!!step.busy})),{key:'bake',at:round5(bakeAt),label:fr?'Enfourner':'Bake',bake:true,own:false}].sort((a,b)=>+a.at-+b.at||(a.own?-1:b.own?1:0));
@@ -900,17 +896,25 @@ function RecipePlanCard({fr,locale,startAt,startLabel,startKey,startBusy=false,b
       for(const r of shown){const day=r.at.toLocaleDateString(fr?'fr-FR':'en-GB',{weekday:'long',day:'numeric',month:'short'});const last=days[days.length-1];if(last&&last.day===day)last.rows.push(r);else days.push({day,rows:[r]});}
       // Room for a pencil when a time is editable, so every label starts on the same line.
       const time={flex:'0 0 auto',minWidth:editable.length?'6em':'4.5em',color:'var(--ash)',fontVariantNumeric:'tabular-nums'} as const;
-      return <><div data-recipe-plan-steps data-plan-key-only={!allSteps&&hidden>0?'':undefined}>{days.map(d=><div key={d.day} style={{marginTop:10}}>
+      return {hidden,total:rows.length,node:<div data-recipe-plan-steps data-plan-key-only={!allSteps&&hidden>0?'':undefined}>{days.map(d=><div key={d.day} style={{marginTop:10}}>
         <p style={{margin:'0 0 2px',fontSize:14,fontWeight:700,color:'var(--char)'}}>{d.day.charAt(0).toUpperCase()+d.day.slice(1)}</p>
         <ol style={{listStyle:'none',margin:0,padding:0}}>{d.rows.map(r=><React.Fragment key={r.key}>{beforeRow&&r.keys.includes(beforeRow.key)&&<li data-plan-strip style={{listStyle:'none',borderTop:'1px solid var(--border)',padding:'6px 0 2px'}}>{beforeRow.node}</li>}<li data-plan-bake={r.bake||undefined} data-plan-start={r.own||undefined} style={{...row,fontWeight:r.bake?600:400,alignItems:'baseline'}}><span style={{...time,...(r.bake?{color:'var(--char)'}:{}),whiteSpace:'nowrap'}}>{editable.includes(r.key)?timeButton(r.key,r.labels[0],formatClock(r.at,locale)):r.bake&&bakeEnd?clockRange(r.at,bakeEnd,locale):formatClock(r.at,locale)}</span><span>{r.labels.join(' · ')}{notes?.[r.key]&&<span data-plan-row-note style={{color:'var(--smoke)'}}> · {notes[r.key]}</span>}{r.busy&&<span data-plan-busy style={{color:'var(--ash)'}}> · {fr?'pendant un moment occupé':'during a busy time'}</span>}{r.own&&(()=>{const soon=soonStartLabel(startAt,Date.now(),locale);return soon?<span data-plan-soon style={{color:'var(--ash)'}}> · {soon.split(' · ').pop()}</span>:null;})()}</span></li>{editing===r.key&&<li data-plan-editor style={{listStyle:'none'}}>{editor}</li>}{editing!==r.key&&notice?.key===r.key&&<li style={{listStyle:'none'}}>{notice.node}</li>}</React.Fragment>)}</ol>
-      </div>)}</div>
-      {hidden>0&&<button type="button" data-plan-all-steps aria-expanded={allSteps} onClick={()=>setAllSteps(v=>!v)} style={{display:'flex',alignItems:'center',minHeight:44,marginTop:4,padding:0,border:0,background:'none',font:'inherit',fontSize:15,color:'var(--terra)',cursor:'pointer'}}>
-        {allSteps?(fr?'Étapes clés seulement':'Key steps only'):(fr?`Toutes les étapes (${rows.length})`:`All steps (${rows.length})`)}<span aria-hidden="true" style={{marginLeft:6}}>{allSteps?'▴':'▾'}</span></button>}</>;
-    })()}
+      </div>)}</div>};
+  })();
+  // Round 42 (4): the plan's links are header chips: [All steps] [Change times].
+  const chipStyle=(on:boolean):React.CSSProperties=>({minHeight:44,minWidth:44,padding:'0 14px',borderRadius:20,border:on?'1.5px solid var(--terra)':'1px solid var(--border)',background:on?'var(--cream)':'transparent',color:'var(--char)',font:'inherit',fontSize:14,fontWeight:on?600:500,whiteSpace:'nowrap',cursor:'pointer'});
+  return <section data-recipe-plan aria-labelledby="bh-recipe-plan-title" style={{margin:'0 0 4px'}}>
+    <div data-plan-header style={{display:'flex',flexWrap:'wrap',alignItems:'center',justifyContent:'space-between',gap:'4px 8px',margin:'0 0 4px'}}>
+      <h2 id="bh-recipe-plan-title" className="bh-section-title" style={{margin:0}}>{fr?'Votre planning':'Your plan'}</h2>
+      {(plan.hidden>0||(moreLabel&&onMore))&&<div data-plan-chips style={{display:'flex',flexWrap:'wrap',gap:6,marginLeft:'auto'}}>
+        {plan.hidden>0&&<button type="button" data-plan-all-steps aria-pressed={allSteps} aria-label={fr?`Toutes les étapes (${plan.total})`:`All steps (${plan.total})`} onClick={()=>setAllSteps(v=>!v)} style={chipStyle(allSteps)}>{allSteps&&<span aria-hidden="true">{'✓ '}</span>}{fr?'Toutes les étapes':'All steps'}</button>}
+        {moreLabel&&onMore&&<button type="button" data-change-times onClick={onMore} style={chipStyle(false)}>{moreLabel}</button>}
+      </div>}
+    </div>
+    {plan.node}
     {/* No fermentation curve (20 Nov 2026 chart review, owner): a commercial dough's one fact only the
         curve carried, the preferment's storage, is a note on its row (notes); a sourdough plan shows the
         starter strip before Start Dough (beforeRow) and keeps the full editor (Change times). */}
-    {moreLabel&&onMore&&<button type="button" data-change-times className="bh-section-back" style={{minHeight:44,marginTop:8}} onClick={onMore}>{moreLabel}</button>}
   </section>;
 }
 
@@ -1319,6 +1323,8 @@ export default function Home() {
   const [measuredPrefermentTemp, setMeasuredPrefermentTemp] = useState<number | undefined>(undefined);
   const [flourInFridge, setFlourInFridge]     = useState<boolean>(false);
   const [wastePct, setWastePct]               = useState<number | undefined>(undefined);
+  // Round 42 (7): Fine-tune's rarer rows open from chips ([+ Oil] [+ Sugar] [+ Water] [+ Temperatures]).
+  const [ftOpen, setFtOpen] = useState<{oil?:boolean;sugar?:boolean;water?:boolean;temps?:boolean}>({});
   // Extra for bowl loss: the baker's value, else 1.5 % for every bake (20 Nov 2026 round 7).
   const wasteAllowance = effectiveWastePct(wastePct);
 
@@ -2862,11 +2868,15 @@ export default function Home() {
                   <strong style={{display:'block'}}>{fr?`Garder ${at(+eatTime)}`:`Keep ${at(+eatTime)}`}</strong>
                 </button>
               </div>
-              <button type="button" className="bh-back-action" style={{minHeight:44}} onClick={backToBakeTime}>{fr?'Revenir à l’heure de cuisson':'Back to the bake time'}</button>
+              <button type="button" className="bh-back-action" style={{minHeight:44}} onClick={backToBakeTime}>{fr?'Retour à l’heure de cuisson':'Back to the bake time'}</button>
             </div>
           </div>;
   }
   function buildSessionPayload(overrides?: Partial<Omit<SessionData, 'version' | 'savedAt'>>): Omit<SessionData, 'version' | 'savedAt'> {
+    // Round 42 (10): while Adjust is open and nothing is applied, the bake saved is the one before Adjust, so a reload
+    // restores the recipe as it was (an edit typed in Fine-tune survived a reload and changed the recipe).
+    const adjusting = adjustOpen ? adjustRef.current : null;
+    if (adjusting && !adjusting.finishing) { const { version: _v, savedAt: _s, ...before } = adjusting.snapshot; void _v; void _s; return { ...before, ...overrides }; }
     return {
       // Round 41 (2): an open Adjust is saved as the Simple bake it is (a reload never finds it in Custom's rules).
       tab: adjustOpen ? 'simple' : tab, bakeType, bakeName, styleKey, numItems, itemWeight, totalFlourTarget, pizzaDiameter,
@@ -5977,7 +5987,7 @@ export default function Home() {
   const planInline = planEdit ? {focus:planEdit, applyLabel:fr?'Mettre à jour la recette':'Update recipe', onClose:()=>setPlanEdit(null)} : undefined;
   const planEditor = planInline ? (tab==='custom' ? renderCustomScheduler(customStarterStepId !== null?'plan':'all',{planInline}) : renderSimpleScheduler({planInline})) : null;
   // Sourdough keeps the full planner (the starter has its own scheduling).
-  const planMoreLabel = yeastType==='sourdough' ? (fr?'Modifier les horaires':'Change times') : null;
+  const planMoreLabel = yeastType==='sourdough' ? (fr?'Changer les heures':'Change times') : null;
   // No fermentation curve (20 Nov 2026 chart review, owner): the one fact only it carried for a commercial
   // preferment, where the poolish/biga waits until Start Dough, is a note on its row. Its fridge steps
   // ("Preferment into the fridge", "Take the preferment out…") are rows already, so the note points at them.
@@ -6018,8 +6028,9 @@ export default function Home() {
     if(tab==='simple'){setSetupOverview(false);setBakeTimeQuestion(true);simpleFlow.onJump(7);}else openSetupStep(9,true);
   };
   const weekdayLineView = weekdayLine ? <p data-weekday-line role="status" style={{margin:'8px 0 0',fontSize:15,lineHeight:1.5,color:'var(--ash)'}}>
-    {fr?'Ce planning a des étapes en journée de semaine. Êtes-vous disponible ?':'This plan has steps on a weekday daytime. Are you free then?'}
-    <span style={{display:'flex',gap:16}}>
+    {/* Round 42 (4): one line, only while the weekday question is unanswered and the plan has weekday-daytime steps. */}
+    {fr?'Libre en journée en semaine ?':'Weekday daytimes free?'}{' '}
+    <span style={{display:'inline-flex',gap:16,verticalAlign:'middle'}}>
       <button type="button" data-weekday-free onClick={()=>answerWeekdayLine(true)} style={{minHeight:44,padding:'10px 0',border:0,background:'transparent',font:'inherit',color:'var(--terra)',textDecoration:'underline',textUnderlineOffset:3,cursor:'pointer'}}>{fr?'Oui':'Yes'}</button>
       <button type="button" data-weekday-busy onClick={()=>answerWeekdayLine(false)} style={{minHeight:44,padding:'10px 0',border:0,background:'transparent',font:'inherit',color:'var(--terra)',textDecoration:'underline',textUnderlineOffset:3,cursor:'pointer'}}>{fr?'Non':'No'}</button>
     </span></p> : null;
@@ -6164,9 +6175,9 @@ export default function Home() {
             const removedHere = journalRemoval && index === removedRowIndex ? [<RemovedUndo key="removed" entry={journalRemoval.entry} onUndo={undoRemovedBake}/>] : [];
             // A quiet "⋯" opens the bake's sheet (Resume / Bake again / Delete), round 18, H3.
             const rowName = jarEntries.length > 1 ? nameOf(row.entry) : name;
-            return [...removedHere, <div key={row.entry.id} style={{display:'flex',alignItems:'stretch',gap:4,minWidth:0}}><button type="button" data-live-bake={row.entry.id} data-live-jar={row.jarWith?.length ? row.jarWith.map(entry => entry.id).join(' ') : undefined} aria-label={`${text} ${when} →`}
+            return [...removedHere, <div key={row.entry.id} style={{display:'flex',alignItems:'stretch',gap:4,minWidth:0}}><button type="button" data-live-bake={row.entry.id} data-live-jar={row.jarWith?.length ? row.jarWith.map(entry => entry.id).join(' ') : undefined} aria-label={`${text} ${when}`.trim()}
               // The first row is the one filled button, at the other rows' type size and weight (round 18: 16/700 clipped "Start Do…").
-              style={{...(index === 0 ? {...NEXT_CTA, padding: SECONDARY_CTA.padding, fontSize: SECONDARY_CTA.fontSize, fontWeight: SECONDARY_CTA.fontWeight} : SECONDARY_CTA), flex: '1 1 auto', width: 'auto', minHeight: 48, display: 'flex', alignItems: 'center', gap: 6, whiteSpace: 'nowrap', minWidth: 0, textAlign: 'left'}}
+              style={{...(index === 0 ? {...NEXT_CTA, padding: SECONDARY_CTA.padding, fontSize: SECONDARY_CTA.fontSize, fontWeight: SECONDARY_CTA.fontWeight} : SECONDARY_CTA), flex: '1 1 auto', width: 'auto', minHeight: 48, display: 'flex', alignItems: 'center', gap: 6, whiteSpace: 'normal', minWidth: 0, textAlign: 'left', lineHeight: 1.3}}
               data-live-rate={row.rate ? true : undefined}
               onClick={() => {
                 if (row.rate) { setJournalEntryRequest({ id: row.entry.id, n: Date.now() }); return; }
@@ -6174,7 +6185,7 @@ export default function Home() {
                 // The bake already in this browser's draft resumes from it (it may be a second ahead of its entry).
                 if (row.entry.id === currentJournalId() && pendingSession?.recipeGenerated) { const own = loadSession(); acceptCurrentSessionStorage(); if (own) { applySession(own); return; } }
                 void openJournalEntry(row.entry, false);
-              }}><span style={{minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis'}}>{text}</span>{when && <>{' '}<span data-live-time style={{flexShrink: 0}}>{when}</span></>}<span aria-hidden="true" style={{flexShrink: 0, marginLeft: 'auto'}}>→</span></button>
+              }}>{/* Round 42: the name may wrap to a second line, never cut; the time beside it never shortens; one action (⋯), no →. */}<span data-live-text style={{minWidth: 0, flex: '1 1 auto', overflow: 'hidden', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical'}}>{text}</span>{when && <>{' '}<span data-live-time style={{flexShrink: 0, whiteSpace: 'nowrap'}}>{when}</span></>}</button>
               <button type="button" data-live-more={row.entry.id} aria-label={fr ? `Options pour ${rowName}` : `Options for ${rowName}`} onClick={() => setJournalEntryRequest({ id: row.entry.id, n: Date.now() })}
                 style={{flex: '0 0 44px', minWidth: 44, minHeight: 48, padding: 0, border: 'none', background: 'transparent', color: 'var(--smoke)', font: 'inherit', fontSize: 20, lineHeight: 1, cursor: 'pointer'}}><span aria-hidden="true">⋯</span></button></div>];
           })}
@@ -7072,6 +7083,8 @@ export default function Home() {
                   hideTypes={levainStyle ? (['none','poolish','biga'] as PrefermentType[]) : breadProtocol ? (['none','poolish','biga','levain'] as PrefermentType[]).filter(pt=>!breadProtocol.supportedPreferments.includes(pt)) : []}
                   directOnly={enrichedDirectOnly}
                   kitchenTemp={kitchenTemp}
+                  storageSummary={{poolish:poolishStorage==='fridge'?(fr?'au réfrigérateur':'in the fridge'):poolishStorage==='room'?(fr?'à température ambiante':'at room temperature'):(fr?'selon votre planning':'we choose for your timing'),
+                    biga:bigaStorage==='fridge'?(fr?'au réfrigérateur':'in the fridge'):bigaStorage==='cool'?(fr?'au frais, 16–18 °C':'in a cool spot, 16–18 °C'):(fr?'selon votre planning':'we choose for your timing')}}
                   selectedExtra={{poolish:<fieldset data-poolish-storage style={{border:0,padding:0,margin:'16px 0 0'}}>
                   <legend style={{fontSize:16,fontWeight:650,marginBottom:8}}>{fr?'Où le poolish fermente':'Where the poolish ferments'}</legend>
                   <div style={{display:'grid',gap:7}}>
@@ -7162,6 +7175,13 @@ export default function Home() {
                 const defaultTemp = styleKey ? ({neapolitan:23,newyork:24,roman:25,pan:25,sourdough:24,brioche:22,pain_viennois:23,fougasse:25} as Record<string,number>)[styleKey] ?? 24 : 24;
                 // Lean breads (no oil or sugar in the formula) don't offer them unless already set.
                 const leanBread = bakeType==='bread' && !!style && (style.oil ?? 0)===0 && (style.sugar ?? 0)===0;
+                // Round 42 (7): a style with oil or sugar by default, a value set, or the chip tapped shows the row; a style
+                // that allows it otherwise offers "+ Oil" / "+ Sugar".
+                const oilAllowed = !leanBread || manualOil!==undefined, sugarAllowed = !leanBread || manualSugar!==undefined;
+                const showOil = oilAllowed && ((style?.oil ?? 0)>0 || (manualOil!==undefined&&manualOil!==(style?.oil ?? 0)) || !!ftOpen.oil);
+                const showSugar = sugarAllowed && ((style?.sugar ?? 0)>0 || (manualSugar!==undefined&&manualSugar!==(style?.sugar ?? 0)) || !!ftOpen.sugar);
+                const showWater = !!ftOpen.water || waterSource!=='room' || measuredWaterTemp!==undefined;
+                const showTemps = !!ftOpen.temps || targetDoughTemp!==undefined || wastePct!==undefined || fridgeTemp!==6 || fridgeTimeH!==undefined || measuredFlourTemp!==undefined || measuredPrefermentTemp!==undefined;
                 const fields = [
                   ...(!enrichedDirectOnly ? [
                     {group:'ingredient',label:fr?'Hydratation':'Hydration',aria:fr?'Hydratation, % de farine':'Hydration, % of flour',unit:'%',value:manualHydration ?? recommendedHyd,rec:recommendedHyd,min:zone.min,max:zone.max,step:0.5,set:setManualHydration,
@@ -7172,10 +7192,10 @@ export default function Home() {
                         const list=why.length>1?`${why.slice(0,-1).join(', ')} ${fr?'et':'and'} ${why.at(-1)}`:why[0];
                         return fr?`Classique pour ce style : ${range} %.${outside&&list?` ${formatPercent(recommendedHyd,locale)} ici pour ${list}.`:''}`:`Classic for this style: ${range}%.${outside&&list?` ${formatPercent(recommendedHyd,locale)} here for ${list}.`:''}`;})()},
                     {group:'ingredient',label:fr?'Sel':'Salt',aria:fr?'Sel, % de farine':'Salt, % of flour',unit:'%',value:manualSalt ?? style?.salt ?? 2.5,rec:style?.salt ?? 2.5,min:1.5,max:3.5,step:0.1,set:setManualSalt},
-                    ...(leanBread && manualOil===undefined ? [] : [{group:'ingredient',label:fr?'Huile':'Oil',aria:fr?'Huile, % de farine':'Oil, % of flour',unit:'%',value:manualOil ?? style?.oil ?? 0,rec:style?.oil ?? 0,min:0,max:10,step:0.5,set:setManualOil,
+                    ...(!showOil ? [] : [{group:'ingredient',label:fr?'Huile':'Oil',aria:fr?'Huile, % de farine':'Oil, % of flour',unit:'%',value:manualOil ?? style?.oil ?? 0,rec:style?.oil ?? 0,min:0,max:10,step:0.5,set:setManualOil,
                       // Nothing to say about none; an amount gets what it does (and burning in a very hot oven).
                       hint:(manualOil ?? style?.oil ?? 0)>0?oilGuidance(manualOil ?? style?.oil ?? 0,ovenType ?? '',styleKey ?? '',t):undefined}]),
-                    ...(leanBread && manualSugar===undefined ? [] : [{group:'ingredient',label:fr?'Sucre':'Sugar',aria:fr?'Sucre, % de farine':'Sugar, % of flour',unit:'%',value:manualSugar ?? style?.sugar ?? 0,rec:style?.sugar ?? 0,min:0,max:10,step:0.5,set:setManualSugar,
+                    ...(!showSugar ? [] : [{group:'ingredient',label:fr?'Sucre':'Sugar',aria:fr?'Sucre, % de farine':'Sugar, % of flour',unit:'%',value:manualSugar ?? style?.sugar ?? 0,rec:style?.sugar ?? 0,min:0,max:10,step:0.5,set:setManualSugar,
                       hint:(manualSugar ?? style?.sugar ?? 0)>0?sugarGuidance(manualSugar ?? style?.sugar ?? 0,ovenType ?? '',t).note:undefined}]),
                   ] : []),
                   {group:'process',label:fr?'Pâte après pétrissage':'Dough after mixing',aria:fr?`Température de la pâte après pétrissage, ${tempUnit(units)}`:`Dough temperature after mixing, ${tempUnit(units)}`,unit:tempUnit(units),temp:true,value:targetDoughTemp ?? defaultTemp,rec:defaultTemp,min:18,max:28,step:1,set:setTargetDoughTemp},
@@ -7224,36 +7244,6 @@ export default function Home() {
                         ? (fr?'Augmenté pour que le pointage tienne dans votre temps libre.':'Raised so the rise fits your free time.')
                         : (fr?'Calculé pour votre cuisine. Modifiez-le, le pointage suit.':'Set for your kitchen. Change it and the rise follows.')}</p>
                       {starterPctOverride!==undefined&&<button type="button" onClick={()=>{setStarterPctOverride(undefined);setPlanReplanPending(true);}} style={{minHeight:44,marginTop:6,padding:'8px 12px',border:'1px solid var(--border)',borderRadius:9,background:'var(--paper)',color:'var(--char)',fontSize:16,cursor:'pointer'}}>{fr?'Revenir à la quantité calculée':'Use the calculated amount'}</button>}
-                    </div>;
-                  })()}
-                  {/* Round 27 (H2): Custom's fridge time. Auto is today's plan; a time sets the cold retard and the yeast follows
-                      the plan (the yeast model). An entered amount and a fridge time exclude each other, each saying so in one line. */}
-                  {tab==='custom' && yeastType && yeastType!=='sourdough' && (prefermentType ?? 'none')==='none' && fridgeTimeOffered(styleKey) && mixerType && (()=>{
-                    const timingIn = eatTime ? { bake: eatTime, blocks: [], kitchenTemp, preheatMin: planPreheatMin, exitLeadMin: exitLeadOnly, planLadder, mixerType: mixerType as MixerType, styleKey: styleKey!, numItems, itemWeight, mixingBatches: selectedMixingBatches, fridgeTemp, hydration: poolishInputs.hydrationPct ?? 65, doughTempC: targetDoughTemp, maxH: Math.max(0, (+eatTime - Date.now()) / 3600000) } : null;
-                    const holds = (h: number) => !timingIn || !!fridgeTimeTiming(h, timingIn);
-                    const longest = timingIn ? longestFittingFridgeTime(timingIn) : null;
-                    const choose = (h: number | undefined) => {
-                      setFridgeTimeH(h);
-                      if (h !== undefined && yeastPctOverride !== undefined) { setYeastPctOverride(undefined); setYeastEntryIssue(null); setFridgeTimeNote('yeastCleared'); }
-                      else setFridgeTimeNote(null);
-                      setPlanReplanPending(true);
-                    };
-                    const lineStyle = { margin: '6px 0 0', fontSize: 14, color: 'var(--smoke)', lineHeight: 1.45 } as const;
-                    return <div data-fridge-time style={{ marginBottom: 18 }}>
-                      <label data-finetune-row style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, fontSize: 16 }}><span data-finetune-label style={{ minWidth: 0 }}>{fr ? 'Temps au frigo' : 'Fridge time'}</span>
-                        <select aria-label={fr ? 'Temps au frigo' : 'Fridge time'} value={fridgeTimeH === undefined || yeastPctOverride !== undefined ? 'auto' : String(fridgeTimeH)} onChange={e => choose(e.target.value === 'auto' ? undefined : Number(e.target.value))}
-                          style={{ minHeight: 44, padding: '8px 10px', fontSize: 16, border: '1px solid var(--border)', borderRadius: 8, background: 'var(--paper, #fff)', color: 'var(--char)' }}>
-                          <option value="auto">Auto</option>
-                          {FRIDGE_TIME_CHOICES.map(h => <option key={h} value={h}>{`${h} h`}</option>)}
-                        </select>
-                      </label>
-                      {fridgeTimeH !== undefined && yeastPctOverride === undefined && !holds(fridgeTimeH) && <p data-fridge-time-nofit style={lineStyle}>
-                        {fr ? `${fridgeTimeH} h au frigo ne tiennent pas avant votre cuisson.` : `${fridgeTimeH} h in the fridge doesn’t fit before your bake.`}{' '}
-                        {longest !== null ? <button type="button" data-fridge-time-longest onClick={() => choose(longest)} style={{ minHeight: 44, padding: '8px 0', border: 0, background: 'transparent', font: 'inherit', color: 'var(--terra)', textDecoration: 'underline', textUnderlineOffset: 3, cursor: 'pointer' }}>{fr ? `Prendre ${longest} h, le plus long qui tient` : `Use ${longest} h, the longest that fits`}</button>
-                          : (fr ? 'Aucun ne tient : le planning reste en Auto.' : 'None fits: the plan stays on Auto.')}
-                      </p>}
-                      {fridgeTimeNote === 'yeastCleared' && <p data-fridge-time-note style={lineStyle}>{fr ? 'Votre quantité de levure est effacée : le temps au frigo la fixe.' : 'Your yeast amount is cleared: the fridge time sets it.'}</p>}
-                      {fridgeTimeNote === 'fridgeCleared' && <p data-fridge-time-note style={lineStyle}>{fr ? 'Temps au frigo revenu à Auto : votre quantité de levure fixe les horaires.' : 'Fridge time is back to Auto: your yeast amount sets the timing.'}</p>}
                     </div>;
                   })()}
                   {yeastType && yeastType!=='sourdough' && yeastEntryMethod && (()=>{
@@ -7458,16 +7448,63 @@ export default function Home() {
                       {yeastPctOverride!==undefined&&!entryIssue&&!doughIsCalc&&!nightUseIsCalc&&<button type="button" data-ft-use-calculated-yeast onClick={clearYeast} style={{...secondaryButton,marginTop:6}}>{pref?(fr?'Pâte finale : quantité calculée':'Final dough: use the calculated amount'):fr?'Revenir à la quantité calculée':'Use the calculated amount'}</button>}
                     </div></div>;
                   })()}
-                  <h3 data-finetune-group="process" style={{margin:'8px 0 12px',fontSize:13,fontWeight:650,letterSpacing:'.06em',textTransform:'uppercase' as const,color:'var(--smoke)'}}>{fr?'Pétrissage et pâte':'Mixing and dough'}</h3>
-                  {fields.filter(field=>field.group==='process').map(renderField)}
-                  {/* Fridge & water (a step of its own until 14 Nov 2026): the fridge as a number like the
-                      fields above, the water source in one line, the ice method only with a spiral mixer. */}
-                  <h3 data-finetune-group="kitchen" style={{margin:'8px 0 12px',fontSize:13,fontWeight:650,letterSpacing:'.06em',textTransform:'uppercase' as const,color:'var(--smoke)'}}>{fr?'Frigo et eau':'Fridge & water'}</h3>
+                  {/* Round 42 (7): rarer rows on demand. Temperatures holds the dough after mixing, the fridge, the fridge time,
+                      the bowl loss and the measured temperatures; Water the water source (and the ice method with a spiral). */}
+                  {(()=>{const chips=[
+                    ...(oilAllowed&&!showOil?[{k:'oil' as const,label:fr?'Huile':'Oil',name:fr?'Afficher l’huile':'Show oil'}]:[]),
+                    ...(sugarAllowed&&!showSugar?[{k:'sugar' as const,label:fr?'Sucre':'Sugar',name:fr?'Afficher le sucre':'Show sugar'}]:[]),
+                    ...(!showWater?[{k:'water' as const,label:fr?'Eau':'Water',name:fr?'Afficher l’eau':'Show water'}]:[]),
+                    ...(!showTemps?[{k:'temps' as const,label:fr?'Températures':'Temperatures',name:fr?'Afficher les températures':'Show temperatures'}]:[]),
+                  ];return chips.length>0&&<div data-finetune-chips role="group" aria-label={fr?'Autres réglages':'More settings'} style={{display:'flex',flexWrap:'wrap',gap:8,margin:'4px 0 16px'}}>
+                    {chips.map(c=><button key={c.k} type="button" data-finetune-chip={c.k} aria-pressed={false} aria-label={c.name} onClick={()=>setFtOpen(o=>({...o,[c.k]:true}))} style={{minHeight:44,minWidth:44,padding:'0 14px',borderRadius:20,border:'1px solid var(--border)',background:'transparent',color:'var(--char)',font:'inherit',fontSize:15,fontWeight:500,whiteSpace:'nowrap',cursor:'pointer'}}><span aria-hidden="true">+ </span>{c.label}</button>)}
+                  </div>;})()}
                   {!kitchenAnswered && <KitchenSlider value={kitchenTemp} units={units} fr={fr} onChange={c=>{setKitchenTemp(c);confirmSetting('climate',c);setPlanReplanPending(true);}}/>}
+                  {showTemps&&<>
+                  <h3 data-finetune-group="process" style={{margin:'8px 0 12px',fontSize:13,fontWeight:650,letterSpacing:'.06em',textTransform:'uppercase' as const,color:'var(--smoke)'}}>{fr?'Températures':'Temperatures'}</h3>
+                  {fields.filter(field=>field.group==='process').map(renderField)}
                   {/* "Inside the fridge" says where it is read (was a helper line, 20 Nov 2026 round 7). */}
                   <label data-finetune-row style={{display:'flex',alignItems:'center',justifyContent:'space-between',gap:12,fontSize:16,marginBottom:14}}><span data-finetune-label style={{minWidth:0}}>{fr?'Dans le frigo':'Inside the fridge'}</span>
                     <UnitInput data-fridge-temp suffix={tempUnit(units)} label={fr?`Température dans le frigo, près de la pâte, ${tempUnit(units)}`:`Temperature inside the fridge, near the dough, ${tempUnit(units)}`} key={`fridge:${units}`} decimal defaultValue={formatDecimal(Math.round(cToDisplay(fridgeTemp,units)*10)/10,fr)} onBlur={e=>{const n=parseDecimal(e.target.value);if(e.target.value===''||!Number.isFinite(n))return;const c=Math.min(15,Math.max(1,inputTempToC(n,units)));if(Math.abs(c-fridgeTemp)>0.01){setFridgeTemp(c);setPlanReplanPending(true);}}}/>
                   </label>
+                  {/* Round 27 (H2): Custom's fridge time. Auto is today's plan; a time sets the cold retard and the yeast follows
+                      the plan (the yeast model). An entered amount and a fridge time exclude each other, each saying so in one line. */}
+                  {tab==='custom' && yeastType && yeastType!=='sourdough' && (prefermentType ?? 'none')==='none' && fridgeTimeOffered(styleKey) && mixerType && (()=>{
+                    const timingIn = eatTime ? { bake: eatTime, blocks: [], kitchenTemp, preheatMin: planPreheatMin, exitLeadMin: exitLeadOnly, planLadder, mixerType: mixerType as MixerType, styleKey: styleKey!, numItems, itemWeight, mixingBatches: selectedMixingBatches, fridgeTemp, hydration: poolishInputs.hydrationPct ?? 65, doughTempC: targetDoughTemp, maxH: Math.max(0, (+eatTime - Date.now()) / 3600000) } : null;
+                    const holds = (h: number) => !timingIn || !!fridgeTimeTiming(h, timingIn);
+                    const longest = timingIn ? longestFittingFridgeTime(timingIn) : null;
+                    const choose = (h: number | undefined) => {
+                      setFridgeTimeH(h);
+                      if (h !== undefined && yeastPctOverride !== undefined) { setYeastPctOverride(undefined); setYeastEntryIssue(null); setFridgeTimeNote('yeastCleared'); }
+                      else setFridgeTimeNote(null);
+                      setPlanReplanPending(true);
+                    };
+                    const lineStyle = { margin: '6px 0 0', fontSize: 14, color: 'var(--smoke)', lineHeight: 1.45 } as const;
+                    return <div data-fridge-time style={{ marginBottom: 18 }}>
+                      <label data-finetune-row style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, fontSize: 16 }}><span data-finetune-label style={{ minWidth: 0 }}>{fr ? 'Temps au frigo' : 'Fridge time'}</span>
+                        <select aria-label={fr ? 'Temps au frigo' : 'Fridge time'} value={fridgeTimeH === undefined || yeastPctOverride !== undefined ? 'auto' : String(fridgeTimeH)} onChange={e => choose(e.target.value === 'auto' ? undefined : Number(e.target.value))}
+                          style={{ minHeight: 44, padding: '8px 10px', fontSize: 16, border: '1px solid var(--border)', borderRadius: 8, background: 'var(--paper, #fff)', color: 'var(--char)' }}>
+                          <option value="auto">Auto</option>
+                          {FRIDGE_TIME_CHOICES.map(h => <option key={h} value={h}>{`${h} h`}</option>)}
+                        </select>
+                      </label>
+                      {fridgeTimeH !== undefined && yeastPctOverride === undefined && !holds(fridgeTimeH) && <p data-fridge-time-nofit style={lineStyle}>
+                        {fr ? `${fridgeTimeH} h au frigo ne tiennent pas avant votre cuisson.` : `${fridgeTimeH} h in the fridge doesn’t fit before your bake.`}{' '}
+                        {longest !== null ? <button type="button" data-fridge-time-longest onClick={() => choose(longest)} style={{ minHeight: 44, padding: '8px 0', border: 0, background: 'transparent', font: 'inherit', color: 'var(--terra)', textDecoration: 'underline', textUnderlineOffset: 3, cursor: 'pointer' }}>{fr ? `Prendre ${longest} h, le plus long qui tient` : `Use ${longest} h, the longest that fits`}</button>
+                          : (fr ? 'Aucun ne tient : le planning reste en Auto.' : 'None fits: the plan stays on Auto.')}
+                      </p>}
+                      {fridgeTimeNote === 'yeastCleared' && <p data-fridge-time-note style={lineStyle}>{fr ? 'Votre quantité de levure est effacée : le temps au frigo la fixe.' : 'Your yeast amount is cleared: the fridge time sets it.'}</p>}
+                      {fridgeTimeNote === 'fridgeCleared' && <p data-fridge-time-note style={lineStyle}>{fr ? 'Temps au frigo revenu à Auto : votre quantité de levure fixe les horaires.' : 'Fridge time is back to Auto: your yeast amount sets the timing.'}</p>}
+                    </div>;
+                  })()}
+                  <details style={{margin:'12px 0'}}><summary className="bh-chevron" style={{minHeight:44,cursor:'pointer'}}>{fr?'Températures mesurées · facultatif':'Measured temperatures · optional'}</summary><p id="measured-temp-hint" style={{margin:'4px 0 0',fontSize:14,lineHeight:1.45,color:'var(--smoke)'}}>{fr?'Laissez vide pour une estimation automatique.':'Leave blank for an automatic estimate.'}</p>
+                    {[{label:fr?'Farine':'Flour',value:measuredFlourTemp,set:setMeasuredFlourTemp},...((prefermentType!=='none'||yeastType==='sourdough')?[{label:yeastType==='sourdough'||prefermentType==='levain'?(fr?'Levain':'Starter'):prefermentType==='biga'?'Biga':'Poolish',value:measuredPrefermentTemp,set:setMeasuredPrefermentTemp}]:[])].map(field=><label key={field.label} data-finetune-row style={{display:'flex',alignItems:'center',justifyContent:'space-between',gap:12,fontSize:16,margin:'12px 0'}}><span data-finetune-label style={{minWidth:0}}>{field.label}</span><UnitInput decimal suffix={tempUnit(units)} label={fr?`${field.label}, température mesurée, ${tempUnit(units)}`:`${field.label}, measured temperature, ${tempUnit(units)}`} key={`${field.label}:${units}`} defaultValue={field.value===undefined?'':formatDecimal(units==='imperial'?cToDisplay(field.value,units):Math.round(field.value*10)/10,fr)} placeholder="Auto" aria-describedby="measured-temp-hint" onBlur={e=>{if(e.target.value.trim()===''){field.set(undefined);return;}const n=parseDecimal(e.target.value);if(!Number.isFinite(n))return;
+                      // Round 27 (H5): shown and typed in the baker's unit, kept in °C (unrounded, so a typed °F reads back as typed).
+                      // Round 28: a decimal box, « 21,5 » in French as every Fine-tune number.
+                      field.set(units==='imperial'?(n-32)*5/9:n);}}/></label>)}
+                  </details>
+                  </>}
+                  {showWater&&<>
+                  <h3 data-finetune-group="kitchen" style={{margin:'8px 0 12px',fontSize:13,fontWeight:650,letterSpacing:'.06em',textTransform:'uppercase' as const,color:'var(--smoke)'}}>{fr?'Eau':'Water'}</h3>
                   <label style={{display:'block',fontSize:16,margin:'12px 0 6px'}}>{locale==='fr'?'Origine de l’eau':'Water source'}
                     <select value={waterSource==='tap'?'measured':waterSource} onChange={e=>{setWaterSource(e.target.value as 'room'|'fridge'|'measured');setMeasuredWaterTemp(undefined);}} style={{display:'block',width:'100%',fontSize:16,padding:12,minHeight:44,marginTop:6,border:'1px solid var(--border)',borderRadius:9,background:'white',color:'var(--char)'}}>
                       <option value="room">{locale==='fr'?'Eau à température ambiante':'Room-temperature water'}</option>
@@ -7485,12 +7522,7 @@ export default function Home() {
                     </select>
                     <small style={{display:'block',fontSize:14,lineHeight:1.5,marginTop:8}}>{locale==='fr'?'Vérifiez que votre pétrin accepte la glace.':'Check that your mixer allows ice.'}</small>
                   </label>}
-                  <details style={{margin:'12px 0'}}><summary className="bh-chevron" style={{minHeight:44,cursor:'pointer'}}>{fr?'Températures mesurées · facultatif':'Measured temperatures · optional'}</summary><p id="measured-temp-hint" style={{margin:'4px 0 0',fontSize:14,lineHeight:1.45,color:'var(--smoke)'}}>{fr?'Laissez vide pour une estimation automatique.':'Leave blank for an automatic estimate.'}</p>
-                    {[{label:fr?'Farine':'Flour',value:measuredFlourTemp,set:setMeasuredFlourTemp},...((prefermentType!=='none'||yeastType==='sourdough')?[{label:yeastType==='sourdough'||prefermentType==='levain'?(fr?'Levain':'Starter'):prefermentType==='biga'?'Biga':'Poolish',value:measuredPrefermentTemp,set:setMeasuredPrefermentTemp}]:[])].map(field=><label key={field.label} data-finetune-row style={{display:'flex',alignItems:'center',justifyContent:'space-between',gap:12,fontSize:16,margin:'12px 0'}}><span data-finetune-label style={{minWidth:0}}>{field.label}</span><UnitInput decimal suffix={tempUnit(units)} label={fr?`${field.label}, température mesurée, ${tempUnit(units)}`:`${field.label}, measured temperature, ${tempUnit(units)}`} key={`${field.label}:${units}`} defaultValue={field.value===undefined?'':formatDecimal(units==='imperial'?cToDisplay(field.value,units):Math.round(field.value*10)/10,fr)} placeholder="Auto" aria-describedby="measured-temp-hint" onBlur={e=>{if(e.target.value.trim()===''){field.set(undefined);return;}const n=parseDecimal(e.target.value);if(!Number.isFinite(n))return;
-                      // Round 27 (H5): shown and typed in the baker's unit, kept in °C (unrounded, so a typed °F reads back as typed).
-                      // Round 28: a decimal box, « 21,5 » in French as every Fine-tune number.
-                      field.set(units==='imperial'?(n-32)*5/9:n);}}/></label>)}
-                  </details>
+                  </>}
                   {/* Only a value that differs from its recommendation calls for a reset (a tap through a field changes nothing). */}
                   {(fields.some(field=>Math.abs(field.value-field.rec)>1e-6)||yeastPctOverride!=null||prefYeastOverride!=null||starterPctOverride!=null)&&<button type="button" data-reset-finetune style={{minHeight:44,padding:'10px 12px',border:'1px solid var(--border)',borderRadius:9}} onClick={()=>{setManualHydration(undefined);if(yeastPctOverride!==undefined){setYeastPctOverride(undefined);setPlanReplanPending(true);}if(prefYeastOverride!==undefined){setPrefYeastOverride(undefined);setPrefYeastIssue(null);setPlanReplanPending(true);}if(starterPctOverride!==undefined){setStarterPctOverride(undefined);setPlanReplanPending(true);}setManualSalt(undefined);setManualOil(undefined);setManualSugar(undefined);setTargetDoughTemp(undefined);setWastePct(undefined);}}>{fr?'Rétablir les valeurs conseillées':'Reset recommended values'}</button>}
                 </>;

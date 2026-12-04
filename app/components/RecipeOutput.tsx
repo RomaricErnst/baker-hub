@@ -314,15 +314,18 @@ function StarterPrepCard({
   const m = useContext(MeasureCtx);
   const noScale = m.measure === 'noScale';
   const cupsOf = (kind: 'starter' | 'flour', g: number) => kind === 'flour' ? flourCups(g, m.units, locale) : starterCups(g, m.units, locale);
-  const jarAmount = (g: number, lead = false) => noScale ? `${isFr ? (lead ? 'Environ' : 'environ') : (lead ? 'About' : 'about')} ${starterCups(g, m.units, locale)}` : `${g} g`;
+  // Round 42 (9): weight first with Cups on; the cups follow it.
+  const jarAmount = (g: number) => noScale ? `${g} g (≈ ${starterCups(g, m.units, locale)})` : `${g} g`;
   function describeFeed(ratio = feedRatio ?? 1) {
     const {seed, flour, water, total} = starterBuild(sourdough!.starterGramsMid, sourdough!.starterGramsMax, ratio);
     const how = ratio === 1 ? (isFr ? 'Même poids de levain, farine et eau' : 'Equal weights of starter, flour and water')
       : (isFr ? `${ratio} fois plus de farine et d’eau que de levain` : `${ratio} times as much flour and water as starter`);
     if (noScale) {
-      const parts = isFr ? `environ ${cupsOf('starter', seed)} de levain + ${cupsOf('flour', flour)} de farine + ${displayVolume(water, 'water', m.units, locale)} d’eau`
-        : `about ${cupsOf('starter', seed)} starter + ${cupsOf('flour', flour)} flour + ${displayVolume(water, 'water', m.units, locale)} water`;
-      return `${simple ? how : `1:${ratio}:${ratio}`} · ${parts}`;
+      const parts = isFr ? `≈ ${cupsOf('starter', seed)} de levain + ${cupsOf('flour', flour)} de farine + ${displayVolume(water, 'water', m.units, locale)} d’eau`
+        : `≈ ${cupsOf('starter', seed)} starter + ${cupsOf('flour', flour)} flour + ${displayVolume(water, 'water', m.units, locale)} water`;
+      const weights = isFr ? `${simple ? how : `1:${ratio}:${ratio}`} · ${seed} g de levain + ${flour} g de farine + ${water} g d’eau = ${total} g`
+        : `${simple ? how : `1:${ratio}:${ratio}`} · ${seed} g starter + ${flour} g flour + ${water} g water = ${total} g`;
+      return <>{weights}<span data-feed-cups style={{display:'block'}}>{parts}</span></>;
     }
     if (simple) {
       return isFr ? `${how} · ${seed} g de levain + ${flour} g de farine + ${water} g d’eau = ${total} g` : `${how} · ${seed} g starter + ${flour} g flour + ${water} g water = ${total} g`;
@@ -371,7 +374,7 @@ function StarterPrepCard({
       <div data-starter-amount style={{fontSize:16,fontWeight:600,color:'var(--char)'}}>
         {/* What is left in the jar after the dough takes its share (17 Nov review: "keep 22 g" of a 150 g build). */}
         {/* Round 15 (item 5): it says where the rest stays (a shared jar read "keep the rest" as the dough's). */}
-        {isFr ? `${jarAmount(sourdough.starterGramsMid, true)} de levain pour la pâte · ` : `${jarAmount(sourdough.starterGramsMid, true)} of starter for the dough · `}{/* With a shared feed, what stays after both bakes (round 23, item 3; the Levain row says it with jarRestLine). */}{sharedStarterFeed
+        {isFr ? `${jarAmount(sourdough.starterGramsMid)} de levain pour la pâte · ` : `${jarAmount(sourdough.starterGramsMid)} of starter for the dough · `}{/* With a shared feed, what stays after both bakes (round 23, item 3; the Levain row says it with jarRestLine). */}{sharedStarterFeed
           ? (isFr ? `après les deux fournées, il reste ${jarAmount(starterLeft)} dans le bocal` : `after both bakes, ${jarAmount(starterLeft)} stays in the jar`)
           : (isFr ? `gardez le reste dans le bocal (${jarAmount(starterLeft)}) pour la prochaine fois` : `keep the rest in the jar (${jarAmount(starterLeft)}) for next time`)}
       </div>
@@ -478,6 +481,9 @@ export default function RecipeOutput({
   const pctView = mode === 'custom' || (view.pct && !!onViewChange);
   const measure = measureOf(view);
   const [viewSaid, setViewSaid] = useState('');
+  // Round 42 (5): the Simple sourdough's whole formula is a third view chip; the yeast's "?" opens how to measure it.
+  const [formulaOn, setFormulaOn] = useState(false);
+  const [yeastHelpOpen, setYeastHelpOpen] = useState(false);
   const wStr = (g: number) => displayWeight(g, u, locale);
   // Salt under an ounce stays in grams (round 27, H5).
   const sStr = (g: number) => displaySaltWeight(g, u, locale);
@@ -489,7 +495,6 @@ export default function RecipeOutput({
     : formatPercent(n,locale);
 
   const [showDilution, setShowDilution] = useState(false);
-  const [weighOpen, setWeighOpen] = useState(false);
   const [prefWeighOpen, setPrefWeighOpen] = useState(false);
 
   // Batch splitting — auto-triggered when total dough exceeds mixer default capacity
@@ -606,19 +611,17 @@ export default function RecipeOutput({
   const smallDoseShown = measure !== 'noScale' && !!yeastInfo && !hasPref && !!(yeastInfo.hitMinFloor || needsPrecision || dilutionTip);
   // Fresh yeast is weighed on a kitchen scale: whole grams from 10 g.
   const freshEquivalent = (grams:number) => grams >= 10 ? `${Math.round(grams)} g` : formatYeastDose(grams,locale);
-  const yeastSub = yeastInfo
-    ? (() => {
-        const isInstant = yeastInfo.yeastType === 'instant';
-        const idyPart = !isInstant ? (locale==='fr' ? `= ${formatYeastDose(yeastInfo.grams, locale)} de levure sèche instantanée` : `= ${formatYeastDose(yeastInfo.grams, locale)} instant dry yeast`) : null;
-        const alternatives = mode==='simple' && isInstant ? (locale==='fr' ? `ou ${freshEquivalent(yeastInfo.grams*3)} de levure fraîche` : `or ${freshEquivalent(yeastInfo.grams*3)} fresh yeast`) : null;
-        // One rule (round 23, item 10): the spoon, then the fresh-yeast equivalent, on the yeast's own line on every
-        // bake ("≈ ⅓ tsp · or 3.1 g fresh yeast"); it was first, so the spoon read as the fresh yeast's, and it moved
-        // into the small-dose help on some bakes.
-        // Round 41: weight first, the spoon on this line, with or without the Cups chip.
-        const first = smallDoseShown ? yeastSpoon : measureHint(yeastSpoon,needsPrecision);
-        return [first, alternatives, idyPart].filter(Boolean).join(' · ') || undefined;
-      })()
-    : undefined;
+  // Round 42 (5): the row reads the weight and its spoon ("1 g · ≈ ⅓ tsp") and a small "?": the weighing help and
+  // the other yeasts' amounts open from it. Fresh yeast shows on the row only when it is the baker's yeast.
+  const yeastSub = yeastInfo ? (yeastSpoon || undefined) : undefined;
+  const yeastConversion = yeastInfo ? (() => {
+    const fr = locale === 'fr', g = yeastInfo.grams, type = yeastInfo.yeastType;
+    const parts: string[] = [];
+    if (type !== 'instant') parts.push(fr ? `${formatYeastDose(g, locale)} de levure sèche instantanée` : `${formatYeastDose(g, locale)} instant dry yeast`);
+    if (type !== 'active_dry') parts.push(fr ? `${formatYeastDose(g * 1.33, locale)} de levure sèche active` : `${formatYeastDose(g * 1.33, locale)} active dry yeast`);
+    if (type !== 'fresh') parts.push(fr ? `${freshEquivalent(g * 3)} de levure fraîche` : `${freshEquivalent(g * 3)} fresh yeast`);
+    return (fr ? 'Avec une autre levure : ' : 'With another yeast: ') + parts.join(' · ') + '.';
+  })() : null;
 
   const sachetDilutionNote = null;
   const kitchenGrams = (grams: number) => grams >= 10 ? Math.round(grams) : Math.round(grams * 10) / 10;
@@ -808,11 +811,13 @@ export default function RecipeOutput({
     style={{minHeight:44,minWidth:44,padding:'0 12px',borderRadius:20,border:on?'1.5px solid var(--terra)':'1px solid var(--border)',background:on?'var(--cream)':'transparent',color:'var(--char)',font:'inherit',fontSize:14,fontWeight:on?600:500,whiteSpace:'nowrap',cursor:'pointer',fontVariantNumeric:'tabular-nums'}}>
     <span aria-hidden="true">{on ? '✓ ' : '+ '}{label}</span>
   </button>;
-  const viewChips = onViewChange ? <div data-view-chips style={{display:'flex',gap:6,flex:'0 0 auto',alignItems:'center'}}>
+  const viewChips = onViewChange ? <div data-view-chips style={{display:'flex',gap:6,flex:'0 0 auto',alignItems:'center',marginLeft:'auto'}}>
     {mode === 'simple' && chip(view.pct, '%', fr ? 'Afficher les pourcentages du boulanger' : 'Show baker’s percentages',
       () => setView({...view, pct: !view.pct}, view.pct ? (fr ? 'Pourcentages masqués' : 'Percentages hidden') : (fr ? 'Pourcentages affichés' : 'Percentages shown')), 'pct')}
     {chip(view.cups, fr ? 'Tasses' : 'Cups', fr ? 'Afficher les tasses, approximatives' : 'Show cups, approximate',
       () => setView({...view, cups: !view.cups}, view.cups ? (fr ? 'Tasses masquées' : 'Cups hidden') : (fr ? 'Tasses affichées' : 'Cups shown')), 'cups')}
+    {simpleSourdough && chip(formulaOn, fr ? 'Formule' : 'Formula', fr ? 'Afficher la formule complète' : 'Show the whole formula',
+      () => { setFormulaOn(v => !v); setViewSaid(formulaOn ? (fr ? 'Formule masquée' : 'Formula hidden') : (fr ? 'Formule affichée' : 'Formula shown')); }, 'formula')}
     <span className="bh-visually-hidden" aria-live="polite" data-view-said>{viewSaid}</span>
   </div> : null;
   const quietLink: React.CSSProperties = {minHeight:44,padding:'10px 0',border:0,background:'transparent',font:'inherit',fontSize:14,color:'var(--terra)',textDecoration:'underline',textUnderlineOffset:3,cursor:'pointer'};
@@ -832,7 +837,7 @@ export default function RecipeOutput({
       {/* ── Compact header row ───────────────────── */}
       {/* The first ingredient row sits as close under this heading as the plan's under its own (16 Nov 2026). */}
       <div style={{
-        display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8,
+        display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8, flexWrap: simpleSourdough ? 'wrap' : undefined,
         padding: '0 .1rem', marginBottom: '-12px',
       }}>
         <div style={{ flex: '1 1 auto', minWidth: 0 }}>
@@ -864,10 +869,10 @@ export default function RecipeOutput({
         <section data-bowl-list aria-labelledby="bh-whole-dough-title">
           {stages.find(stage => stage.key === 'final')?.rows.map((row, index) => stageRow(stages.find(stage => stage.key === 'final')!, row, index))}
         </section>
-        <details data-whole-formula style={{marginTop:4}}><summary className="bh-chevron" style={{minHeight:44,cursor:'pointer',fontSize:15,color:'var(--terra)'}}>{locale === 'fr' ? 'Voir la formule complète' : 'See the whole formula'}</summary>
+        {<div data-whole-formula hidden={!formulaOn} style={{marginTop:4}}>
           <section data-whole-dough aria-label={locale === 'fr' ? 'Pâte complète' : 'Whole dough'}>{wholeDoughRows}</section>
           {stagesSection}
-        </details>
+        </div>}
       </> : staged ? <>
         <section data-whole-dough aria-labelledby="bh-whole-dough-title">
           {pctView && <PctHeader fr={locale === 'fr'} />}
@@ -934,8 +939,10 @@ export default function RecipeOutput({
               label={
                 yeastTypeName
               }
-              sub={smallDoseShown ? <>{yeastSub && <span>{yeastSub} · </span>}<details data-yeast-help style={{display:'inline'}} onToggle={e=>setWeighOpen(e.currentTarget.open)}><summary style={{display:'inline',padding:'13px 0',margin:'-13px 0',cursor:'pointer',color:'var(--terra)',listStyle:'none'}}>{weighOpen?t('recipeOutput.weighOrDilute').replace('▾','▴'):t('recipeOutput.weighOrDilute')}</summary>{smallDoseBody}</details></> : yeastSub}
-              wideSub={smallDoseShown}
+              sub={<>{yeastSub && <span>{yeastSub} </span>}<button type="button" data-yeast-help aria-expanded={yeastHelpOpen} aria-label={locale === 'fr' ? 'Comment mesurer la levure' : 'How to measure the yeast'} onClick={() => setYeastHelpOpen(v => !v)}
+                style={{display:'inline-flex',alignItems:'center',justifyContent:'center',minWidth:44,minHeight:44,padding:0,margin:'-12px -10px',border:0,background:'transparent',font:'inherit',cursor:'pointer',verticalAlign:'middle'}}><span aria-hidden="true" style={{display:'inline-flex',alignItems:'center',justifyContent:'center',width:22,height:22,borderRadius:11,border:yeastHelpOpen?'1.5px solid var(--terra)':'1px solid var(--border)',background:yeastHelpOpen?'var(--cream)':'transparent',color:'var(--terra)',fontSize:13,fontWeight:600}}>?</span></button>
+                {<span data-yeast-help-body hidden={!yeastHelpOpen} style={{display:yeastHelpOpen?'block':'none'}}>{smallDoseShown && smallDoseBody}<span data-yeast-conversion style={{display:'block',marginTop:6,fontSize:13,lineHeight:1.5,color:'var(--ash)'}}>{yeastConversion}</span></span>}</>}
+              wideSub={yeastHelpOpen}
               grams={formatYeastDose(yeastInfo.convertedGrams, locale)}
               pct={pctStr(yeastInfo.convertedPct)}
               advancedPct={pctView ? pctStr(yeastInfo.convertedPct) : undefined}

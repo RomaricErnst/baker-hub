@@ -60,9 +60,11 @@ test('spiral mixing groups both visual cues and keeps secondary guidance behind 
  assert.ok(html.includes('windowpane-v1.webp'));assert.ok(html.includes('spiral-pumpkin-wide-v1.webp'));
  let depth=0;
  for(const tag of html.match(/<\/?details\b[^>]*>/g)||[]){depth+=tag.startsWith('</')?-1:1;assert.ok(depth<=1,'help must never require opening a nested disclosure');}
- const help=html.indexOf('Kneading tips');
+ // Round 42 (1): the tips are the step's "Tips" panel (data-tips-title names them), hidden until its chip opens it.
+ const help=html.indexOf('data-tips-title="Kneading tips"');
+ assert.ok(help>0,'the tips panel is named');
  assert.ok(html.indexOf('windowpane-v1.webp',help)>help,'visual cue is inside the shared help');
- const helpEnd=html.indexOf('</details>',help);
+ const helpEnd=html.indexOf('data-guide-step=',help)>0?html.indexOf('data-guide-step=',help):html.length;
  assert.doesNotMatch(html,/More guidance · /,'the disclosure names its content once');
  assert.ok(html.indexOf('Common questions',help)>help && html.indexOf('Common questions',help)<helpEnd,'troubleshooting is inside optional guidance');
  const membrane=[...html.matchAll(/<button([^>]*)>([\s\S]*?)<\/button>/g)].find(([,attributes,content])=>content.includes('Windowpane test'));

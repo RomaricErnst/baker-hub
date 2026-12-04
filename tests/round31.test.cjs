@@ -87,7 +87,8 @@ test('1: today’s date and the step’s date go to Maestro, and the prompt forb
   assert.match(sys, /Do not compare the protein of flours, or say one has more or less protein than another, unless the context gives a protein value for each/);
   const guide = read('app/components/BakeGuide.tsx');
   assert.match(guide, /now: maestroWhen\(new Date\(\)\), stepAt: stepAt !== undefined \? maestroStepWhen\(new Date\(stepAt\), new Date\(\)\) : undefined/);
-  assert.match(guide, /<StepAsk spec=\{askSpec \?\? \{ id: 'step', title \}\} at=\{at\} \/>/);
+  // Round 42 (1): the question box opens from the step footer's Ask chip.
+  assert.match(guide, /<AskMaestro stepId=\{\(askSpec \?\? \{ id: 'step', title \}\)\.id\}[\s\S]{0,400}autoFocus stepAt=\{at\}/);
 });
 
 // ── 2. Shopping list amounts ───────────────────────────────────────────────────────────────────────────────────────
@@ -243,10 +244,11 @@ test('A: busy times in words, never "work"; the stored labels are kept', () => {
     assert.doesNotMatch(read(f).replace(/\/\/.*$|\/\*[\s\S]*?\*\//gm, ''), /'Work'|'Travail'|work hours|heures de travail|'travail'|\? *'work'|Jours ouvrés/, f);
   const picker = read('app/components/SchedulePicker.tsx');
   assert.match(picker, /label\.startsWith\('Work · '\)/, 'the stored label stays');
-  assert.match(picker, /<input type="checkbox" checked=\{nights\.length \? isAnyNightActive\(\) : !!presetHours\(.sleep.\)\.enabled\} onChange=\{nights\.length \? toggleAllNights :/);
-  assert.match(picker, /<input type="checkbox" checked=\{isWorkActive\} onChange=\{toggleWork\}/);
+  // Round 42 (3): one row of toggle chips (aria-pressed); the weekday chip is the question, asked once and saved.
+  assert.match(picker, /const sleepOn=nights\.length \? isAnyNightActive\(\) : !!presetHours\('sleep'\)\.enabled;/);
+  assert.match(picker, /chip\('weekday',isWorkActive,/);
+  assert.match(picker, /if\(!workAnswered&&!isWorkActive\)\{answerWeekday\(true\);return;\}/);
   assert.match(picker, /updateProfile\(\{weekdayAsked:true,blockers:/);
-  assert.match(picker, /\+pendingEatTime - Date\.now\(\) >= 12 \* 3600000 && workdays\.some\(d => \+d\.blockStart >= tomorrowMs/);
   assert.match(picker, /<option value="once">\{isFr \? 'Cette fois seulement' : 'Just this bake'\}<\/option>/);
   assert.doesNotMatch(read('app/globals.css'), /border-style:dashed !important/);
   const { DEFAULT_BLOCKERS } = require('../app/lib/profile.ts');
@@ -326,7 +328,8 @@ test('D: Simple sourdough reads "What goes in the bowl"; the whole formula is fo
   const out = read('app/components/RecipeOutput.tsx');
   assert.match(out, /const simpleSourdough = mode === 'simple' && !!sourdough && sdActive;/);
   assert.match(out, /'Ce qui va dans le saladier' : 'What goes in the bowl'/);
-  assert.match(out, /'Voir la formule complète' : 'See the whole formula'/);
+  // Round 42 (5): the whole formula is the "+ Formula" view chip.
+  assert.match(out, /'Afficher la formule complète' : 'Show the whole formula'/);
   assert.match(out, /'Levain, bien actif' : 'Starter, bubbly'/);
   assert.match(out, /`From the feed at \$\{formatPlanClock\(starterStepShownTime\(lastStarterFeed\), locale\)\}\. `/);
   assert.match(out, /`Keep the rest \(\$\{wStr\(starterLeft\)\}\) in the jar\.`/);

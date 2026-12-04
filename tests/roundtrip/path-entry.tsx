@@ -8,6 +8,7 @@ import StarterStrip from '../../app/components/StarterStrip';
 import {buildSchedule,starterBulkFactor,raisedLevainFits} from '../../app/utils';
 import {profileBlocksForBake} from '../../app/utils/scheduleAvailability';
 import {loadProfile,DEFAULT_BLOCKERS} from '../../app/lib/profile';
+import {starterFeedToMixHours} from '../../app/lib/starterTiming';
 
 type Ratio = 1 | 2 | 4 | 5 | 10;
 const w = window as any;
@@ -50,9 +51,12 @@ function Harness({ sc }: { sc: any }) {
   // starter events, timing overrides, validity and the confirmed-plan key back
   // into the picker. The 29 Aug harness (component-only) did not.
   const PAGE = !!sc.page;
+  // sc.feedToMixLive (round 42, item 11): canRaiseStarterPct reads the plan's own feed-to-mix hours, as the page's does
+  // (page.tsx feedToMixH), so a raised levain judged at the requested bake can be judged again after a suggestion.
   const [timingOverrides, setTimingOverrides] = useState<any>({});
   const [accepted, setAccepted] = useState<string | null>(null);
   const [starterEvents, setStarterEvents] = useState<any[]>([]);
+  const liveFeedToMixH = starterFeedToMixHours(starterEvents, startTime, lastFedTime);
   const [starterTimingValid, setStarterTimingValid] = useState(true);
   const key = (st: Date, bl: any[]) => JSON.stringify([+st, +eatTime, bl.map((x: any) => [+x.from, +x.to, x.label])]);
   const onChange = useCallback((s: Date, _e: Date, b: any[], opts?: any) => {
@@ -78,7 +82,7 @@ function Harness({ sc }: { sc: any }) {
       startTime={startTime} eatTime={eatTime} blocks={blocks} preheatMin={45}
       styleKey={sc.style} kitchenTemp={sc.temp} starterBulkFactor={factor}
       {...(AUTO?{autoStarterPct:sc.bakerPct===undefined?autoPct??null:null,onAutoStarterPctChange:(p:number|null)=>setAutoPct(p??undefined),
-        canRaiseStarterPct:sc.bakerPct===undefined?(pct:number,ratios:number[])=>sc.raiseFits!==false&&raisedLevainFits(sc.flour??500,sc.temp,undefined,pct,ratios):undefined}:{})}
+        canRaiseStarterPct:sc.bakerPct===undefined?(pct:number,ratios:number[])=>sc.raiseFits!==false&&raisedLevainFits(sc.flour??500,sc.temp,sc.feedToMixLive?liveFeedToMixH:undefined,pct,ratios):undefined}:{})}
       replanPending={replanPending} onReplanHandled={()=>setReplanPending(false)} bakeType={sc.commercial||sc.full&&sc.style==='sourdough'?'pizza':'bread'} isSourdough={!sc.commercial} prefermentType={sc.commercial?(sc.preferment??'poolish'):'levain'} mode={sc.mode??'custom'} planLadder={sc.planLadder}
       {...(sc.full?{schedule,mixerType:mixer,numItems:sc.numItems??4,mixingBatches:sc.batches??1}:{})}
       onChange={onChange}
