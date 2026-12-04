@@ -61,12 +61,14 @@ for(const lang of ['en','fr']){
    await expect(page.locator('[data-starts-soon]')).toContainText(L('Starts soon. Check you have flour, salt and yeast first:','Ça commence bientôt. Vérifiez farine, sel et levure :'));
    // B (i): Simple's water in ml under the grams; (ii) no scale: the volume is the amount.
    await expect(page.locator('[data-vol]').first()).toBeVisible();
-   await page.locator('[data-no-scale-toggle]').tap();
-   await expect(page.locator('[data-no-scale]')).toContainText(L('Cups are approximate.','Les tasses sont approximatives.'));
-   await expect(page.getByText(fr?/^Environ \d+\u00a0tasses?/:/^About \d+[ ½¼¾⅛⅜⅝⅞]*\u00a0cups?(\s\+\s[\d ½]+\stbsp)?$/).first()).toBeVisible();
-   expect(await page.evaluate(()=>localStorage.getItem('bh_measure'))).toBe('noScale');
-   await page.locator('[data-no-scale-toggle]').tap();
-   expect(await page.evaluate(()=>localStorage.getItem('bh_measure'))).toBe('scale');
+   // Round 41: "No kitchen scale?" is the "+ Cups" chip; the weight stays the amount, cups a grey line under it.
+   const cupsChip=page.locator('[data-view-chip="cups"]:visible');
+   await cupsChip.tap();
+   await expect(page.locator('[data-cups-note]:visible')).toContainText(L('A scale is more accurate.','La balance est plus précise.'));
+   await expect(page.getByText(fr?/^≈ \d+[ ½¼¾⅛⅜⅝⅞]*\u00a0tasses?/:/^≈ \d+[ ½¼¾⅛⅜⅝⅞]*\u00a0cups?(\s\+\s[\d ½]+\stbsp)?$/).first()).toBeVisible();
+   expect(JSON.parse(await page.evaluate(()=>localStorage.getItem('bh_recipe_view_v1'))).cups).toBe(true);
+   await cupsChip.tap();
+   expect(JSON.parse(await page.evaluate(()=>localStorage.getItem('bh_recipe_view_v1'))).cups).toBe(false);
    await page.screenshot({path:test.info().outputPath(`r31-recipe-${lang}.png`),fullPage:true});
    // 2: pick pizzas, then the shopping list rounds to what a shop sells; one olive oil line; tinned tomatoes first.
    await page.locator('[data-add-fillings]:visible').first().tap();

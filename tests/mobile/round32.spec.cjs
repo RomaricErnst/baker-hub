@@ -151,9 +151,9 @@ test.describe('round 32 (en) volumes',()=>{
   const sheet=page.locator('[data-decision-sheet]');
   if(await sheet.locator('[data-simple-keep-all], [data-simple-keep]').count())await sheet.locator('[data-simple-keep-all], [data-simple-keep]').first().tap();
   await expect.poll(async()=>(await stored(page))?.recipeGenerated,{timeout:60000}).toBe(true);
-  // No scale: the yeast row's amount is its spoon, the grams beneath.
-  await page.locator('[data-no-scale-toggle]').tap();
-  await expect(page.getByText(/^(≈ |a scant |a heaped )?[⅛¼⅓⅜½⅝¾⅞\d][^ ]*\stsp$/).filter({visible:true}).first()).toBeVisible();
+  // No scale (round 41: the "+ Cups" chip): the yeast's spoon on its line, the grams the amount.
+  await page.locator('[data-view-chip="cups"]:visible').tap();
+  await expect(page.getByText(/^(≈ |a scant |a heaped )?[⅛¼⅓⅜½⅝¾⅞\d][^ ]*\stsp( ·|$)/).filter({visible:true}).first()).toBeVisible();
   // To Preparation's Start Dough: "Use now" reads the volumes too.
   const bar=page.locator('.bh-step-actions:visible, [data-companion-action]:visible').last();
   await bar.getByRole('button',{name:'Shopping & prep →',exact:true}).tap();

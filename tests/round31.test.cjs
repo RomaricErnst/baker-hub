@@ -275,12 +275,14 @@ test('B: volumes — Simple shows ml and spoons; without a scale flour and start
   assert.equal(k.volumeShown('salt', { ...simple, units: 'imperial' }), false, 'imperial salt is already in teaspoons');
   assert.match(k.FLOUR_CUP_CAVEAT.en, /^Cups are approximate\. Spoon the flour into the cup and level it; don't scoop or pack\./);
   const out = read('app/components/RecipeOutput.tsx');
-  assert.match(out, /'Pas de balance \?' : 'No kitchen scale\?'/);
-  assert.match(out, /const swap = !!volLine && m\.simple && m\.measure === 'noScale';/);
+  // Round 41 (1): "No kitchen scale?" became the "+ Cups" chip in the list's header, and weight stays the amount.
+  assert.doesNotMatch(out, /No kitchen scale\?/);
+  assert.doesNotMatch(out, /const swap =/);
   const header = read('app/components/Header.tsx');
   assert.match(header, /'Tasses et cuillères \(sans balance\)' : 'Cups & spoons \(no scale\)'/);
   const page = read('app/[locale]/page.tsx');
-  assert.match(page, /localStorage\.getItem\('bh_measure'\) === 'noScale'/);
+  // Round 41 (1): the setting is the Cups chip's state (bh_recipe_view_v1), a stored bh_measure migrated.
+  assert.match(page, /readRecipeView\(key => localStorage\.getItem\(key\)\)/);
 });
 
 // ── Part 2 C: how long a bake takes, and Today ─────────────────────────────────────────────────────────────────────

@@ -8,7 +8,7 @@ import { recommendedFlourName, flourProductName } from '../lib/flourGuidance';
 import { prefersBroiler } from '../utils/ovenWords';
 import { mixingBatchPlan } from '../utils/mixingBatches';
 import { createContext, useContext, useState, type ReactNode } from 'react';
-import { FLOUR_CUP_CAVEAT, displayVolume, flourCups, iceCubes, starterCups, volumeShown, volumeText, type MeasureMode, type VolumeKind } from '../utils/kitchenMeasures';
+import { cupsLine, cupsNote, displayVolume, flourCups, iceCubes, isCupKind, measureOf, starterCups, volumeShown, volumeText, type MeasureMode, type RecipeView, type VolumeKind } from '../utils/kitchenMeasures';
 import { useTranslations, useLocale } from 'next-intl';
 import { commercialDilution, type RecipeResult, type YeastResult, type YeastWarningKey } from '../utils';
 import { YEAST_TYPES, PREFERMENT_TYPES, MIXER_TYPES, FLOUR_DATA, type PrefermentType, type FlourBlend } from '../data';
@@ -40,13 +40,14 @@ interface RecipeOutputProps extends WaterSettingsProps {
   fermEquivHours: number;
   totalColdHours?: number;
   mode?: 'simple' | 'custom';
-  /** Kitchen scale or cups and spoons (round 31, design pass B), and the quiet way to switch from the Recipe. */
-  measure?: MeasureMode;
-  onMeasureChange?: (m: MeasureMode) => void;
-  /** Round 37 (12): Simple's quiet "Baker's %" toggle shows the % column (read-only); "Adjust" opens Fine-tune. */
-  bakersPct?: boolean;
-  onBakersPctChange?: (on: boolean) => void;
+  /** Round 41 (1): what the list adds to the weights, the "+ %" and "+ Cups" chips in its header (remembered per
+   *  device). Weight is always the main figure. Without `onViewChange` no chips are shown. */
+  view?: RecipeView;
+  onViewChange?: (view: RecipeView) => void;
+  /** Round 41 (2): "Adjust %" under Total while % is on (Simple): Fine-tune for the recipe on screen. */
   onAdjustPct?: () => void;
+  /** Round 41 (2): after an adjustment, "Adjusted · Undo" under the list. */
+  onUndoAdjust?: (() => void) | null;
   /** Preserve the selected flour identity independently of presentation mode. */
   explicitFlour?: boolean;
   bakeType?: 'pizza' | 'bread';
@@ -104,7 +105,7 @@ const D = {
 // on every row of the whole dough and of each stage. Fixed px tracks (not em) so the smaller stage rows
 // line up with the whole dough. Simple has no % column at all.
 /** How the baker measures, for the volume lines (round 31, design pass B). */
-const MeasureCtx = createContext<{ simple: boolean; measure: MeasureMode; units: UnitSystem; locale: string }>({ simple: false, measure: 'scale', units: 'metric', locale: 'en' });
+const MeasureCtx = createContext<{ simple: boolean; measure: MeasureMode; cups: boolean; units: UnitSystem; locale: string }>({ simple: false, measure: 'scale', cups: false, units: 'metric', locale: 'en' });
 const PctColumn = createContext(false);
 /** The stage breakdown's rows: a size smaller than the whole dough's. */
 const CompactRows = createContext(false);
@@ -164,13 +165,17 @@ function IngRow({
   const pctCol = useContext(PctColumn);
   const compact = useContext(CompactRows);
   const m = useContext(MeasureCtx);
-  const volLine = vol && volG !== undefined && volumeShown(vol, m) ? volumeText(vol, volG, m.units, m.locale) : null;
-  // Without a scale, Simple reads the volume as the amount and the weight beside it (design pass B (ii)).
-  const swap = !!volLine && m.simple && m.measure === 'noScale';
+  // Round 41 (1): weight is always the main figure. With the Cups chip on, a bulk row (flour, water, milk, starter)
+  // carries "≈ 5 cups" (none under 15 g); without it, Simple's water keeps its ml line. Spoon items (salt, oil,
+  // sugar) keep their spoon line only.
+  const cupRow = !!vol && isCupKind(vol);
+  const cupLine = cupRow && m.cups && volG !== undefined ? cupsLine(vol, volG, m.units, m.locale) : null;
+  const volLine = cupRow
+    ? (m.cups ? cupLine : vol !== 'flour' && vol !== 'starter' && volG !== undefined && volumeShown(vol, m) ? volumeText(vol, volG, m.units, m.locale) : null)
+    : vol && volG !== undefined && volumeShown(vol, m) ? volumeText(vol, volG, m.units, m.locale) : null;
   if (volLine) {
-    const extra = swap ? grams : volLine;
-    sub = sub ? <><span data-vol style={{display:'block'}}>{extra}</span>{sub}</> : <span data-vol>{extra}</span>;
-    if (swap) grams = volLine;
+    const line = cupLine ? <span data-vol data-cups style={{display:'block'}}>{volLine}</span> : <span data-vol style={{display:'block'}}>{volLine}</span>;
+    sub = sub ? <>{line}{sub}</> : line;
   }
   const subEl = sub ? (
           <div style={{
@@ -461,7 +466,7 @@ function StarterPrepCard({
 
 // ── Component ─────────────────────────────────
 export default function RecipeOutput({
-  result, numItems, itemWeight, styleName, styleKey, mixerType, kitchenTemp, fridgeTemp = 6, fermEquivHours, totalColdHours = 0, mode = 'simple', measure = 'scale', onMeasureChange, bakersPct = false, onBakersPctChange, onAdjustPct, bakeType = 'pizza', ovenType = null, prefermentType,
+  result, numItems, itemWeight, styleName, styleKey, mixerType, kitchenTemp, fridgeTemp = 6, fermEquivHours, totalColdHours = 0, mode = 'simple', view = { pct: false, cups: false }, onViewChange, onAdjustPct, onUndoAdjust, bakeType = 'pizza', ovenType = null, prefermentType,
   saveStatus, onSave, wastePct, flourBlend, explicitFlour = false, units,
   starterEvents, sharedStarterFeed, mixingTime, feedTime, feed2Time, fridgeOutTime, starterPeakTime, planningMode, usingPeak2, feedRatio, starterLocation,
   afterIngredients, mixerConfirmed=false, onEditSetup, onShare, measuredWaterTemp, onMeasuredWaterTempChange, waterMethod, onWaterMethodChange, spiralIceConfirmed, onSpiralIceConfirmedChange, mixerCapacityG, mixingBatches, onMixingBatchesChange, waterSource, onWaterSourceChange,
@@ -469,8 +474,10 @@ export default function RecipeOutput({
   const t = useTranslations();
   const locale = useLocale();
   const u = units ?? 'metric';
-  // The % column: always in Custom, in Simple when the baker asks for it (round 37, item 12).
-  const pctView = mode === 'custom' || (bakersPct && !!onBakersPctChange);
+  // The % column: always in Custom, in Simple with the "+ %" chip (round 41, item 1; round 37's toggle before it).
+  const pctView = mode === 'custom' || (view.pct && !!onViewChange);
+  const measure = measureOf(view);
+  const [viewSaid, setViewSaid] = useState('');
   const wStr = (g: number) => displayWeight(g, u, locale);
   // Salt under an ounce stays in grams (round 27, H5).
   const sStr = (g: number) => displaySaltWeight(g, u, locale);
@@ -599,7 +606,6 @@ export default function RecipeOutput({
   const smallDoseShown = measure !== 'noScale' && !!yeastInfo && !hasPref && !!(yeastInfo.hitMinFloor || needsPrecision || dilutionTip);
   // Fresh yeast is weighed on a kitchen scale: whole grams from 10 g.
   const freshEquivalent = (grams:number) => grams >= 10 ? `${Math.round(grams)} g` : formatYeastDose(grams,locale);
-  const yeastNoScale = mode === 'simple' && measure === 'noScale' && !!yeastSpoon && !hasPref;
   const yeastSub = yeastInfo
     ? (() => {
         const isInstant = yeastInfo.yeastType === 'instant';
@@ -608,8 +614,8 @@ export default function RecipeOutput({
         // One rule (round 23, item 10): the spoon, then the fresh-yeast equivalent, on the yeast's own line on every
         // bake ("≈ ⅓ tsp · or 3.1 g fresh yeast"); it was first, so the spoon read as the fresh yeast's, and it moved
         // into the small-dose help on some bakes.
-        // Round 32 (8): without a scale the spoon is the amount (the row's headline) and the grams take its place here.
-        const first = yeastNoScale ? formatYeastDose(yeastInfo.convertedGrams, locale) : smallDoseShown ? yeastSpoon : measureHint(yeastSpoon,needsPrecision);
+        // Round 41: weight first, the spoon on this line, with or without the Cups chip.
+        const first = smallDoseShown ? yeastSpoon : measureHint(yeastSpoon,needsPrecision);
         return [first, alternatives, idyPart].filter(Boolean).join(' · ') || undefined;
       })()
     : undefined;
@@ -794,23 +800,42 @@ export default function RecipeOutput({
     </section>
   ) : null;
 
-  const noScaleLink = onMeasureChange ? <p data-no-scale style={{margin:'4px 0 0',fontSize:14,color:'var(--ash)'}}>
-    {measure === 'noScale' && <span style={{display:'block',marginBottom:4}}>{locale === 'fr' ? FLOUR_CUP_CAVEAT.fr : FLOUR_CUP_CAVEAT.en}</span>}
-    <button type="button" data-no-scale-toggle onClick={() => onMeasureChange(measure === 'noScale' ? 'scale' : 'noScale')} style={{minHeight:44,padding:'10px 0',border:0,background:'transparent',font:'inherit',color:'var(--terra)',textDecoration:'underline',textUnderlineOffset:3,cursor:'pointer'}}>
-      {measure === 'noScale' ? (locale === 'fr' ? 'J’ai une balance' : 'I have a scale') : (locale === 'fr' ? 'Pas de balance ?' : 'No kitchen scale?')}
-    </button>
-  </p> : null;
+  // Round 41 (1): one view control in the list's header. Two toggle chips, 44 px, aria-pressed; on, a cream fill and a
+  // brown border (never a filled brown button: one primary per screen). Custom always has its % column, so only Cups.
+  const fr = locale === 'fr';
+  const setView = (next: RecipeView, said: string) => { onViewChange?.(next); setViewSaid(said); };
+  const chip = (on: boolean, label: string, name: string, onTap: () => void, key: string) => <button key={key} type="button" data-view-chip={key} aria-pressed={on} aria-label={name} onClick={onTap}
+    style={{minHeight:44,minWidth:44,padding:'0 12px',borderRadius:20,border:on?'1.5px solid var(--terra)':'1px solid var(--border)',background:on?'var(--cream)':'transparent',color:'var(--char)',font:'inherit',fontSize:14,fontWeight:on?600:500,whiteSpace:'nowrap',cursor:'pointer',fontVariantNumeric:'tabular-nums'}}>
+    <span aria-hidden="true">{on ? '✓ ' : '+ '}{label}</span>
+  </button>;
+  const viewChips = onViewChange ? <div data-view-chips style={{display:'flex',gap:6,flex:'0 0 auto',alignItems:'center'}}>
+    {mode === 'simple' && chip(view.pct, '%', fr ? 'Afficher les pourcentages du boulanger' : 'Show baker’s percentages',
+      () => setView({...view, pct: !view.pct}, view.pct ? (fr ? 'Pourcentages masqués' : 'Percentages hidden') : (fr ? 'Pourcentages affichés' : 'Percentages shown')), 'pct')}
+    {chip(view.cups, fr ? 'Tasses' : 'Cups', fr ? 'Afficher les tasses, approximatives' : 'Show cups, approximate',
+      () => setView({...view, cups: !view.cups}, view.cups ? (fr ? 'Tasses masquées' : 'Cups hidden') : (fr ? 'Tasses affichées' : 'Cups shown')), 'cups')}
+    <span className="bh-visually-hidden" aria-live="polite" data-view-said>{viewSaid}</span>
+  </div> : null;
+  const quietLink: React.CSSProperties = {minHeight:44,padding:'10px 0',border:0,background:'transparent',font:'inherit',fontSize:14,color:'var(--terra)',textDecoration:'underline',textUnderlineOffset:3,cursor:'pointer'};
+  const afterList = <>
+    {pctView && mode === 'simple' && onAdjustPct && <div data-adjust-pct-row style={{display:'flex',justifyContent:'flex-end',margin:'-14px 0 0'}}>
+      <button type="button" data-adjust-pct onClick={onAdjustPct} style={quietLink}>{fr ? 'Ajuster les %' : 'Adjust %'}</button>
+    </div>}
+    {onUndoAdjust && <p data-adjusted style={{margin:'-8px 0 0',fontSize:14,color:'var(--ash)'}}>
+      {fr ? 'Ajusté' : 'Adjusted'}{' · '}<button type="button" data-adjust-undo onClick={onUndoAdjust} style={quietLink}>{fr ? 'Annuler' : 'Undo'}</button>
+    </p>}
+    {view.cups && onViewChange && <p data-cups-note style={{margin:'-8px 0 0',fontSize:13,lineHeight:1.5,color:'var(--smoke)'}}>{cupsNote(u, locale)}</p>}
+  </>;
   return (
-    <MeasureCtx.Provider value={{ simple: mode === 'simple', measure, units: u, locale }}>
+    <MeasureCtx.Provider value={{ simple: mode === 'simple', measure, cups: view.cups && !!onViewChange, units: u, locale }}>
     <div className="bh-recipe-output" style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
 
       {/* ── Compact header row ───────────────────── */}
       {/* The first ingredient row sits as close under this heading as the plan's under its own (16 Nov 2026). */}
       <div style={{
-        display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start',
+        display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8,
         padding: '0 .1rem', marginBottom: '-12px',
       }}>
-        <div>
+        <div style={{ flex: '1 1 auto', minWidth: 0 }}>
           {/* A section of the Recipe page: the site's section-title style, under the bake's title. */}
           <h2 id="bh-whole-dough-title" className="bh-section-title" style={{ margin: '0 0 .2rem' }}>
             {simpleSourdough ? (locale === 'fr' ? 'Ce qui va dans le saladier' : 'What goes in the bowl') : staged ? (locale === 'fr' ? 'Pâte complète' : 'Whole dough') : (locale === 'fr' ? 'Ingrédients de la pâte' : 'Dough ingredients')}
@@ -822,6 +847,7 @@ export default function RecipeOutput({
             </div>
           )}
         </div>
+        {viewChips}
       </div>
 
       {/* Round 31, item 10: an oven bread has no line here ("This bread's shaping and baking are in Preparation…" added nothing). */}
@@ -910,7 +936,7 @@ export default function RecipeOutput({
               }
               sub={smallDoseShown ? <>{yeastSub && <span>{yeastSub} · </span>}<details data-yeast-help style={{display:'inline'}} onToggle={e=>setWeighOpen(e.currentTarget.open)}><summary style={{display:'inline',padding:'13px 0',margin:'-13px 0',cursor:'pointer',color:'var(--terra)',listStyle:'none'}}>{weighOpen?t('recipeOutput.weighOrDilute').replace('▾','▴'):t('recipeOutput.weighOrDilute')}</summary>{smallDoseBody}</details></> : yeastSub}
               wideSub={smallDoseShown}
-              grams={yeastNoScale ? yeastSpoon! : formatYeastDose(yeastInfo.convertedGrams, locale)}
+              grams={formatYeastDose(yeastInfo.convertedGrams, locale)}
               pct={pctStr(yeastInfo.convertedPct)}
               advancedPct={pctView ? pctStr(yeastInfo.convertedPct) : undefined}
             />
@@ -974,11 +1000,7 @@ export default function RecipeOutput({
         </div>
       </>}
       </PctColumn.Provider>
-      {onBakersPctChange && <p data-bakers-pct style={{margin:'4px 0 0',fontSize:14,color:'var(--ash)',display:'flex',flexWrap:'wrap',gap:'0 16px'}}>
-        <button type="button" data-bakers-pct-toggle aria-pressed={bakersPct} onClick={() => onBakersPctChange(!bakersPct)} style={{minHeight:44,padding:'10px 0',border:0,background:'transparent',font:'inherit',color:'var(--terra)',textDecoration:'underline',textUnderlineOffset:3,cursor:'pointer'}}>{locale === 'fr' ? '% du boulanger' : 'Baker’s %'}{bakersPct ? ' ▴' : ' ▾'}</button>
-        {bakersPct && onAdjustPct && <button type="button" data-bakers-pct-adjust onClick={onAdjustPct} aria-label={locale === 'fr' ? 'Ajuster les pourcentages dans Peaufiner la pâte' : 'Adjust the percentages in Fine-tune the dough'} style={{minHeight:44,padding:'10px 0',border:0,background:'transparent',font:'inherit',color:'var(--terra)',textDecoration:'underline',textUnderlineOffset:3,cursor:'pointer'}}>{locale === 'fr' ? 'Ajuster' : 'Adjust'}</button>}
-      </p>}
-      {noScaleLink}
+      {afterList}
       {afterIngredients}
 
       {/* The fermentation container question is gone: nothing used its answer (14 Nov 2026). */}

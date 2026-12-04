@@ -43,19 +43,21 @@ for(const lang of ['en','fr']){
    await toBakeTime(page,fr);
    await generate(page,fr);
    await expect(page.locator('[data-pct-header]')).toHaveCount(0);
-   const toggle=page.locator('[data-bakers-pct-toggle]');
-   await expect(toggle).toHaveText(L(/^Baker’s %/,/^% du boulanger/));
+   // Round 41: the toggle is the "+ %" chip in the list's header.
+   const toggle=page.locator('[data-view-chip="pct"]:visible');
+   await expect(toggle).toHaveText('+ %');
    await toggle.tap();
    await expect(page.locator('[data-pct-header]:visible')).toHaveCount(1);
    await expect(page.locator('[data-pct-header]')).toContainText(L('% of flour','% de farine'));
    await noOverflow(page);
    await page.screenshot({path:test.info().outputPath(`r37-bakers-pct-${lang}.png`),fullPage:true});
-   expect(await page.evaluate(()=>localStorage.getItem('bh_bakers_pct'))).toBe('1');
+   expect(JSON.parse(await page.evaluate(()=>localStorage.getItem('bh_recipe_view_v1'))).pct).toBe(true);
    await page.reload();
    const resume=page.getByRole('button',{name:/^Resume|^Reprendre/}).first();if(await resume.isVisible())await resume.tap();
    await expect(page.locator('[data-pct-header]:visible')).toHaveCount(1);
-   await page.locator('[data-bakers-pct-adjust]').tap();
-   await expect.poll(async()=>(await stored(page))?.tab).toBe('custom');
+   // Round 41 (2): "Adjust %" opens Fine-tune for this recipe; the bake stays the Simple bake it is.
+   await page.locator('[data-adjust-pct]:visible').tap();
+   await expect.poll(async()=>(await stored(page))?.tab).toBe('simple');
    await expect(page.getByRole('heading',{level:1}).filter({visible:true}).first()).toContainText(L('Fine-tune','Peaufine'));
    expect(errors).toEqual([]);
   });
