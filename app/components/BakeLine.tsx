@@ -152,11 +152,13 @@ function LineSvg({ line, height, ring, done, selected }: { line: ReturnType<type
 }
 
 /** A 24 px line. `scale` puts several lines on one time scale (the clash sheet's options). */
-export function BakeLineMini({ model, scale, compress = false, now, label }: {
+export function BakeLineMini({ model, scale, compress = false, now, label, blocks }: {
   model: BakeLineModel; scale?: { from: number; to: number }; compress?: boolean; now?: number; label?: string;
+  /** Busy times drawn across the whole (shared) scale. */
+  blocks?: readonly { from: Date; to: Date; label?: string }[];
 }) {
-  const [ref, width] = useWidth(300);
-  const line = horizontalLine(model, { width, from: scale?.from, to: scale?.to, compress, now });
+  const [ref, width] = useWidth(240);
+  const line = horizontalLine(model, { width, from: scale?.from, to: scale?.to, compress, now, blocks });
   return <div ref={ref} data-bake-line-mini aria-hidden={label ? undefined : true} role={label ? 'img' : undefined} aria-label={label} style={{ width: '100%', height: 24 }}>
     <LineSvg line={line} height={24} ring={false} />
   </div>;

@@ -328,7 +328,7 @@ export function sharedScale(models: BakeLineModel[]): { from: number; to: number
 
 /** Positions on a horizontal line of `width` px. `compress`: spells over 3 h shrink (a break mark each), as the
  *  vertical line; off for the clash sheet, whose options compare on one true scale. */
-export function horizontalLine(model: BakeLineModel, opts: { width: number; from?: number; to?: number; compress?: boolean; now?: number }): HLine {
+export function horizontalLine(model: BakeLineModel, opts: { width: number; from?: number; to?: number; compress?: boolean; now?: number; blocks?: readonly LineBlock[] }): HLine {
   const from = opts.from ?? model.from, to = Math.max(opts.to ?? model.to, from + QUARTER);
   const W = opts.width;
   let x: (t: number) => number;
@@ -353,7 +353,9 @@ export function horizontalLine(model: BakeLineModel, opts: { width: number; from
   return {
     width: W,
     segments: model.spells.filter(s => s.to > from && s.from < to).map(s => ({ kind: s.kind, x0: round(x(s.from)), x1: round(x(s.to)) })),
-    busy: model.busy.map(b => ({ x0: round(x(b.from)), x1: round(x(b.to)), label: b.label })),
+    // On a shared scale the busy times are drawn across the whole scale (`blocks`), so every option shows the same night.
+    busy: (opts.blocks ? opts.blocks.map(b => ({ from: Math.max(+b.from, from), to: Math.min(+b.to, to), label: b.label ?? '' })).filter(b => b.to > b.from) : model.busy)
+      .map(b => ({ x0: round(x(b.from)), x1: round(x(b.to)), label: b.label })),
     dots: model.rows.map(r => ({ key: r.key, x: round(x(+r.at)), dot: r.dot, busy: r.busy, label: r.labels.join(' · '), at: +r.at })),
     folds: model.gaps.flatMap(g => g?.parts.flatMap(p => p.folds.map(f => round(x(p.from + f * (p.to - p.from))))) ?? []),
     breaks: breaks.map(round),
