@@ -143,7 +143,8 @@ for(const fr of [false,true]){
    await expect.poll(async()=>(await stored(page))?.recipeGenerated&&(await stored(page))?.styleKey,{timeout:30000}).toBe('pain_levain');
    expect((await stored(page)).simpleStarterAnswer).toBe('fridge');
    // Round 31 (design D): Simple folds the stages under "See the whole formula" and says a feed in plain words.
-   const whole=page.locator('[data-whole-formula]:visible');if(await whole.count())await whole.locator('summary').tap();
+   // Round 42 (5): the whole formula is the "+ Formula" chip.
+   const formulaChip=page.locator('[data-view-chip="formula"]:visible');if(await formulaChip.count())await formulaChip.tap();
    const stages=page.locator('[data-recipe-stages]:visible').first();
    // Round 27 (H4, owner): the pizza bake's hands-on times are busy for this bake, so the levain is planned around the
    // pizza night and no longer meets the pizzas' feed; the jar's build is still said with its ratio and grams. The shared

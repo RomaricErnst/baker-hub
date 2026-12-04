@@ -153,7 +153,7 @@ test.describe('round 32 (en) volumes',()=>{
   await expect.poll(async()=>(await stored(page))?.recipeGenerated,{timeout:60000}).toBe(true);
   // No scale (round 41: the "+ Cups" chip): the yeast's spoon on its line, the grams the amount.
   await page.locator('[data-view-chip="cups"]:visible').tap();
-  await expect(page.getByText(/^(≈ |a scant |a heaped )?[⅛¼⅓⅜½⅝¾⅞\d][^ ]*\stsp( ·|$)/).filter({visible:true}).first()).toBeVisible();
+  await expect(page.getByText(/^(≈ |a scant |a heaped )?[⅛¼⅓⅜½⅝¾⅞\d][^ ]*\stsp( ·|\s*$)/).filter({visible:true}).first()).toBeVisible();
   // To Preparation's Start Dough: "Use now" reads the volumes too.
   const bar=page.locator('.bh-step-actions:visible, [data-companion-action]:visible').last();
   await bar.getByRole('button',{name:'Shopping & prep →',exact:true}).tap();
