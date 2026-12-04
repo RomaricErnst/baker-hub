@@ -64,8 +64,8 @@ const BakeGuide = dynamic(() => import('../components/BakeGuide'), { ssr: false 
 import { getPrefPeakH_RT, getPrefOptH, getStarterFridgeWarmupH } from '../components/FermentChart';
 import { starterStripModel } from '../components/StarterStrip';
 import { peakClock } from '../utils/peakTime';
-import { buildBakeLine, nowLine, type LineRow } from '../utils/bakeLine';
-import { BakeLineList, BakeLineBar } from '../components/BakeLine';
+import { buildBakeLine, nowState, snapshotModel, type LineRow } from '../utils/bakeLine';
+import { BakeLineList, BakeLineBar, BakeLineMini } from '../components/BakeLine';
 import YeastHelper from '../components/YeastHelper';
 const PizzaParty = dynamic(() => import('../components/PizzaParty'), { ssr: false });
 const SandwichParty = dynamic(() => import('../components/SandwichParty'), { ssr: false });
@@ -5753,9 +5753,17 @@ export default function Home() {
     if(!barLineModel||!guideClock||guideClock.kind!=='next'||bakedDone)return null;
     const at=Math.round(guideClock.at/900000)*900000;
     const row=barLineModel.rows.find(r=>+r.at===at);
-    return nowLine(barLineModel,Date.now(),{key:row?.keys[0]??'',label:guideClock.title,at:guideClock.at},locale);
+    return nowState(barLineModel,Date.now(),{key:row?.keys[0]??'',label:guideClock.title,at:guideClock.at},locale);
   })();
   const barCurrentKey = barLineModel&&guideClock ? barLineModel.rows.find(r=>+r.at===Math.round(guideClock.at/900000)*900000)?.key ?? null : null;
+  // Round 44: the caption under the bar's line, "Next: Take the dough out of the fridge · 3:30pm" / « Ensuite : … · 15h30 »;
+  // a tap opens that step. The guide's own step and time (the bar's sentence reads the same clock).
+  const barLineCaption = barLineModel&&guideClock ? (()=>{
+    const at=new Date(Math.round(guideClock.at/900000)*900000);
+    const when=at.toDateString()===new Date().toDateString()?formatClock(at,locale):`${at.toLocaleDateString(fr?'fr-FR':'en-GB',{weekday:'short'})} ${formatClock(at,locale)}`;
+    const text=guideClock.kind==='now'||guideClock.at<=Date.now()?`${fr?'Maintenant : ':'Now: '}${guideClock.title}`:`${fr?'Ensuite : ':'Next: '}${guideClock.title} · ${when}`;
+    return {text,key:barCurrentKey};
+  })() : null;
   function openLineStep(key:string){
     const row=barLineModel?.rows.find(r=>r.key===key);if(!row)return;
     const cooking=row.bake||row.keys.includes('preheat');
@@ -5772,9 +5780,12 @@ export default function Home() {
     const whenOf=(exact:Date)=>{const at=roundToQuarter(exact);return at.toDateString()===new Date(now).toDateString()?formatClock(at,locale):`${at.toLocaleDateString(fr?'fr-FR':'en-GB',{weekday:'short'})} ${formatClock(at,locale)}`;};
     // Preparation's own step, as the guide marks it: a due step reads "Now" (16 Nov retention review).
     if(guideClock&&!bakedDone){
+      // Round 44 (owner B), once the plan has started: one line at 320 px. A hands-on step reads "<step> · now"; a wait reads
+      // where the dough is and the next step's time, "In the fridge · out 3:30pm" (the countdown sits on the line's Now
+      // mark); screen readers hear the whole sentence. The step name may shorten with an ellipsis, the time never.
+      if(barLineModel&&(guideClock.kind==='now'||guideClock.at<=now))return {text:barStepTitle(guideClock.title),tail:fr?' · maintenant':' · now',sr:`${fr?'Maintenant : ':'Now: '}${guideClock.title}`,now:true};
       if(guideClock.kind==='now'||guideClock.at<=now)return barNext(fr?'Maintenant : ':'Now: ',guideClock.title);
-      // Round 43: once the plan has started, where the dough is and the next step: "Now: in the fridge · out at 3:30pm (in 5 h 30)".
-      if(barNowLine)return {text:barNowLine,now:true};
+      if(barNowLine)return {text:barNowLine.text,tail:' '+barNowLine.time,sr:barNowLine.full,now:true};
       return barNext(fr?'Ensuite : ':'Next: ',guideClock.title,whenOf(new Date(guideClock.at)));
     }
     const next=[...planCalendarEvents(now),{key:'bake',at:eatTime,label:bakeCalendarLabel}].filter(e=>+e.at>now).sort((a,b)=>+a.at-+b.at)[0];
@@ -5794,7 +5805,7 @@ export default function Home() {
     contextLabel={compactBakeContext?bakeQuantityLabel(numItems,bakeType,styleKey,fr):pizzaTally}
     stepLabel={showStepInBar?currentSubsection:undefined} steps={journeySteps} recipeReady={!!recipeGenerated} summary={journeySummary} nextStep={journeyNext}
     headline={styleKey?(qtyChosen?bakeHeadline(bakeType,styleKey,numItems,eatTime,locale):styleDisplayName(styleKey)):undefined} bakeTimeSet={!!eatTime}
-    line={barLineModel?<BakeLineBar model={barLineModel} now={Date.now()} done={barLineDone} onStep={openLineStep} locale={locale} current={barCurrentKey}/>:undefined} /> : null;
+    line={barLineModel?<BakeLineBar model={barLineModel} now={Date.now()} done={barLineDone} onStep={openLineStep} locale={locale} current={barCurrentKey} caption={barLineCaption} countdown={barNowLine?.left}/>:undefined} /> : null;
 
   // Toppings are planned with the dough, before buying: Recipe → Toppings → Shopping list.
   // A plain loaf (tartine family) goes on to the Shopping list; its tartines stay optional in Your bake
@@ -6200,7 +6211,11 @@ export default function Home() {
             const removedHere = journalRemoval && index === removedRowIndex ? [<RemovedUndo key="removed" entry={journalRemoval.entry} onUndo={undoRemovedBake}/>] : [];
             // A quiet "⋯" opens the bake's sheet (Resume / Bake again / Delete), round 18, H3.
             const rowName = jarEntries.length > 1 ? nameOf(row.entry) : name;
-            return [...removedHere, <div key={row.entry.id} style={{display:'flex',alignItems:'stretch',gap:4,minWidth:0}}><button type="button" data-live-bake={row.entry.id} data-live-jar={row.jarWith?.length ? row.jarWith.map(entry => entry.id).join(' ') : undefined} aria-label={`${text} ${when}`.trim()}
+            // Round 44 (owner A): a mini line per bake, drawn only from the plan saved with it (the guide's :plan snapshot);
+            // a bake without one gets none, and nothing is rebuilt from its session. Rows show only with two bakes (rule B).
+            const snap = row.rate ? null : (()=>{const plan=guidePlanSnapshot(row.entry.id,locale);return plan?snapshotModel(plan.steps,locale):null;})();
+            const rowLine = snap ? <div aria-hidden="true" data-live-line={row.entry.id} style={{padding:'2px 48px 0 6px'}}><BakeLineMini model={snap.model} compress now={Date.now()} done={snap.done} merge/></div> : null;
+            return [...removedHere, <div key={row.entry.id} style={{display:'flex',flexDirection:'column',minWidth:0}}><div style={{display:'flex',alignItems:'stretch',gap:4,minWidth:0}}><button type="button" data-live-bake={row.entry.id} data-live-jar={row.jarWith?.length ? row.jarWith.map(entry => entry.id).join(' ') : undefined} aria-label={`${text} ${when}`.trim()}
               // The first row is the one filled button, at the other rows' type size and weight (round 18: 16/700 clipped "Start Do…").
               style={{...(index === 0 ? {...NEXT_CTA, padding: SECONDARY_CTA.padding, fontSize: SECONDARY_CTA.fontSize, fontWeight: SECONDARY_CTA.fontWeight} : SECONDARY_CTA), flex: '1 1 auto', width: 'auto', minHeight: 48, display: 'flex', alignItems: 'center', gap: 6, whiteSpace: 'normal', minWidth: 0, textAlign: 'left', lineHeight: 1.3}}
               data-live-rate={row.rate ? true : undefined}
@@ -6212,7 +6227,7 @@ export default function Home() {
                 void openJournalEntry(row.entry, false);
               }}>{/* Round 42: the name may wrap to a second line, never cut; the time beside it never shortens; one action (⋯), no →. */}<span data-live-text style={{minWidth: 0, flex: '1 1 auto', overflow: 'hidden', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical'}}>{text}</span>{when && <>{' '}<span data-live-time style={{flexShrink: 0, whiteSpace: 'nowrap'}}>{when}</span></>}</button>
               <button type="button" data-live-more={row.entry.id} aria-label={fr ? `Options pour ${rowName}` : `Options for ${rowName}`} onClick={() => setJournalEntryRequest({ id: row.entry.id, n: Date.now() })}
-                style={{flex: '0 0 44px', minWidth: 44, minHeight: 48, padding: 0, border: 'none', background: 'transparent', color: 'var(--smoke)', font: 'inherit', fontSize: 20, lineHeight: 1, cursor: 'pointer'}}><span aria-hidden="true">⋯</span></button></div>];
+                style={{flex: '0 0 44px', minWidth: 44, minHeight: 48, padding: 0, border: 'none', background: 'transparent', color: 'var(--smoke)', font: 'inherit', fontSize: 20, lineHeight: 1, cursor: 'pointer'}}><span aria-hidden="true">⋯</span></button></div>{rowLine}</div>];
           })}
           {/* Round 37 (A.md): one row per bake: a bake already on home as "· Rate" keeps Bake again in its ⋯ sheet. */}
           {pendingOver && pendingSession?.styleKey && !liveBakes.some(row => row.rate && row.entry.id === currentJournalId()) && (() => { const cta = oneLineCta(`${pendingSession.bakeName || bakeTitleName(pendingSession.bakeType ?? null, pendingSession.styleKey ?? null, pendingSession.numItems, pendingSession.eatTime ? new Date(pendingSession.eatTime).getHours() : undefined, fr, styleDisplayName(pendingSession.styleKey as StyleKey))} · ${fr ? 'Refaire' : 'Bake again'}`); return <button type="button" data-live-again className={cta.className} aria-label={cta['aria-label']} style={{...SECONDARY_CTA, minHeight: 48, justifyContent: 'space-between', textAlign: 'left'}} onClick={bakePendingAgain}>{cta.children}</button>; })()}

@@ -745,8 +745,6 @@ summary.bh-chevron-inline::-webkit-details-marker { display:none; }
 .bh-navigator-current { display:flex; align-items:center; gap:6px; min-width:0; font-size:16px; }
 .bh-navigator-line { min-width:0; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; line-height:1.3; }
 .bh-navigator-name { font-weight:700; }
-/* Round 43: the bake-day Now line may take two lines ("Now: in the fridge · out at 3:30pm (in 5 h 30)"); its time is never cut. */
-.bh-navigator-line.is-now { white-space:normal; overflow:visible; text-overflow:clip; }
 .bh-navigator-bake-line { padding:2px 8px 0; }
 .bh-navigator-bake { font-weight:400; color:var(--ash); }
 .bh-navigator-chevron { flex-shrink:0; margin-left:2px; color:var(--char); }
