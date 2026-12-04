@@ -46,10 +46,11 @@ for(const lang of ['en','fr']){
    // 4: 7:00pm is too soon: the earliest start, how late, and the bake that fits.
    await date.fill('2026-12-02T19:00');await date.blur();
    // A: the busy question in words; Asleep ticked; the weekday row unticked (never pre-applied), no question for today.
-   const busy=page.locator('details[data-busy-section]');
-   await expect(busy.locator('summary')).toContainText(L('When can’t you touch the dough?','Quand ne pouvez-vous pas vous occuper de la pâte ?'));
-   await expect(busy.getByRole('checkbox',{name:fr?/^Sommeil · 23h–7h$/:/^Asleep · 11pm–7am$/})).toBeChecked();
-   await expect(busy.getByRole('checkbox',{name:fr?/^En semaine/:/^Weekday daytimes/})).not.toBeChecked();
+   // Round 42 (3): toggle chips under the question.
+   const busy=page.locator('[data-busy-section]');
+   await expect(busy.locator('[data-busy-question]')).toContainText(L('When can’t you touch the dough?','Quand ne pouvez-vous pas vous occuper de la pâte ?'));
+   await expect(busy.getByRole('button',{name:fr?/^Sommeil 23h–7h$/:/^Asleep 11pm–7am$/})).toHaveAttribute('aria-pressed','true');
+   const weekdayChip=busy.locator('[data-busy-chip="weekday"]');if(await weekdayChip.count())await expect(weekdayChip).toHaveAttribute('aria-pressed','false');
    await expect(busy.locator('[data-weekday-ask]')).toHaveCount(0);
    expect(await busy.innerText()).not.toMatch(/\bwork\b|travail|Jours ouvrés/i);
    await page.getByRole('button',{name:L('Generate my recipe','Générer ma recette'),exact:true}).tap();
@@ -112,20 +113,20 @@ for(const lang of ['en','fr']){
    await pizzaToBakeTime(page,fr);
    const date=page.getByLabel(fr?'Date et heure de cuisson':'Bake date and time',{exact:true});
    await date.fill('2026-12-04T19:00');await date.blur();
-   const ask=page.locator('[data-weekday-ask]');
-   await expect(ask).toContainText(L('Are you usually tied up on weekday daytimes?','Êtes-vous souvent pris en semaine, en journée ?'));
-   await expect(ask.getByRole('button',{name:L('Yes · 9am–6pm','Oui · 9h–18h'),exact:true})).toBeVisible();
-   await ask.getByRole('button',{name:L('No','Non'),exact:true}).tap();
-   await expect(ask).toHaveCount(0);
+   // Round 42 (3): the weekday question is its chip: off until tapped, one tap answers yes and saves it.
+   const chip=page.locator('[data-busy-chip="weekday"]:visible');
+   await expect(chip).toHaveText(L('Weekday daytimes 9am–6pm','Journées en semaine 9h–18h'));
+   await expect(chip).toHaveAttribute('aria-pressed','false');
+   await chip.tap();await expect(chip).toHaveAttribute('aria-pressed','true');
    const profile=await page.evaluate(()=>JSON.parse(localStorage.getItem('bh_profile_v1')||'{}'));
    expect(profile.weekdayAsked).toBe(true);
-   expect(profile.blockers?.work?.enabled??false).toBe(false);
-   // A new bake: never asked again, and the section opens folded on its one line.
+   expect(profile.blockers?.work?.enabled).toBe(true);
+   // A new bake: never asked again; the chip carries the saved answer.
    await page.goto(fr?'/fr':'/');
    await pizzaToBakeTime(page,fr);
    // The proposal is already 4 Dec 7:00pm, so filling it sends no change: the blur confirms it, as a phone's Done does.
    {const again=page.getByLabel(fr?'Date et heure de cuisson':'Bake date and time',{exact:true});await again.fill('2026-12-04T19:00');await again.blur();}
-   await expect(page.locator('[data-busy-summary]')).toContainText(fr?/^Sommeil 23h–7h · Modifier$/:/^Asleep 11pm–7am · Change$/);
+   await expect(page.locator('[data-busy-chip="weekday"]:visible')).toHaveAttribute('aria-pressed','true');
    await expect(page.locator('[data-weekday-ask]')).toHaveCount(0);
   });
 
@@ -160,7 +161,8 @@ for(const lang of ['en','fr']){
    await expect(page.locator('#bh-whole-dough-title')).toHaveText(L('What goes in the bowl','Ce qui va dans le saladier'));
    await expect(page.locator('[data-bowl-list]')).toContainText(L('Starter, bubbly','Levain, bien actif'));
    await expect(page.locator('[data-bowl-list]')).toContainText(fr?/dans le pot\./:/in the jar\./);
-   await expect(page.locator('[data-whole-formula] > summary')).toHaveText(L('See the whole formula','Voir la formule complète'));
+   // Round 42 (5): the whole formula is the "+ Formula" view chip.
+   await expect(page.locator('[data-view-chip="formula"]:visible')).toHaveText(L('+ Formula','+ Formule'));
    await expect(page.locator('[data-recipe-stages]:visible')).toHaveCount(0);
    expect(await page.locator('body').innerText()).not.toMatch(/Liquid starter · 100% hydration|Levain liquide · 100 %/);
   });

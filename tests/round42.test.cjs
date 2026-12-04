@@ -1,0 +1,122 @@
+// 4 Dec 2026 round 42 (CLAUDE.md, round 42): eight UX simplifications, weight first with Cups, an unapplied Adjust edit
+// never survives a reload, and a suggested levain bake keeps the plan it was found with.
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+require('./load-production.cjs');
+const read = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
+const guide = read('app/components/BakeGuide.tsx');
+const picker = read('app/components/SchedulePicker.tsx');
+const page = read('app/[locale]/page.tsx');
+const out = read('app/components/RecipeOutput.tsx');
+const pref = read('app/components/PrefermentPicker.tsx');
+const shop = read('app/components/ToppingSelector.tsx');
+
+test('1: one row of quiet chips under the step (Why, Tips, Ask), one panel at a time, chips only with content', () => {
+  assert.match(guide, /label: fr \? 'Pourquoi' : 'Why', name: fr \? 'Pourquoi ces étapes' : 'Why these steps'/);
+  assert.match(guide, /label: fr \? 'Astuces' : 'Tips'/);
+  assert.match(guide, /label: fr \? 'Demander' : 'Ask', name: fr \? 'Poser une question sur cette étape' : 'Ask about this step'/);
+  assert.match(guide, /counts\.why > 0 \?/);
+  assert.match(guide, /counts\.tips > 0 \?/);
+  assert.match(guide, /onTap=\{\(\) => setPanel\(p => p === c\.kind \? null : c\.kind\)\}/);
+  assert.match(guide, /aria-pressed=\{on\}/);
+  assert.match(guide, /minHeight: 44, minWidth: 44/);
+  // The fold times stay on the collapsed row only.
+  assert.match(guide, /overview && overviewNote && !\(open && noteClosedOnly\)/);
+  assert.match(guide, /noteClosedOnly overviewNote=\{schedule\.availabilityActions\?\.filter\(a=>a\.id\.startsWith\('fold-'\)\)/);
+  // The step's own text for Maestro leaves the footer out.
+  assert.match(guide, /\[data-step-footer\], \[data-step-panel\]/);
+});
+
+test('2: the clash sheet counts the steps, lists them behind See which, and has one way back', () => {
+  assert.match(picker, /\? \(isFr\?`\$\{simpleConflicts\.length\} étapes tombent \$\{during\}\.`:`\$\{simpleConflicts\.length\} steps fall \$\{during\}\.`\)/);
+  assert.match(picker, /\{isFr\?'Voir lesquelles':'See which'\}/);
+  assert.doesNotMatch(picker, /data-choose-another-time|'Choisir une autre heure'/);
+  assert.match(picker, /\{isFr\?'Retour à l’heure de cuisson':'Back to the bake time'\}/);
+  assert.match(picker, /`\$\{later\} · start \$\{at\(simpleSuggestion\.start\)\}`/);
+  assert.match(picker, /`\$\{later\} · pétrissage \$\{at\(simpleSuggestion\.start\)\}`/);
+  const bw = require('../app/utils/busyWords.ts');
+  assert.equal(bw.busyWhen({ labels: ['Work · Fri'], fr: false, workHours: { from: '09:00', to: '18:00' } }), 'in your weekday daytime (9am–6pm)');
+  assert.equal(bw.busyWhen({ labels: ['Work · Fri'], fr: true, workHours: { from: '09:00', to: '18:00' } }), 'pendant vos journées en semaine (9h–18h)');
+});
+
+test('3: busy times are one row of toggle chips; the weekday chip is the question, asked once and saved', () => {
+  assert.match(picker, /'Quand ne pouvez-vous pas vous occuper de la pâte \?':'When can\\u2019t you touch the dough\?'/);
+  assert.match(picker, /\$\{isFr\?'Sommeil':ASLEEP\.en\} \$\{hoursRange/);
+  assert.match(picker, /\$\{isFr\?'Journées en semaine':WEEKDAY_DAYTIMES\.en\} \$\{hoursRange/);
+  assert.match(picker, /\{isFr\?'\+ Ajouter':'\+ Add'\}/);
+  assert.match(picker, /`Edit hours for \$\{kind==='sleep'\?'Asleep':'Weekday daytimes'\}`/);
+  assert.match(picker, /if\(!workAnswered&&!isWorkActive\)\{answerWeekday\(true\);return;\}/);
+  assert.match(picker, /We keep every hands-on step out of these times\. Repeating times are saved for next time\./);
+  // Another bake's chip only when it overlaps this bake's window.
+  assert.match(picker, /all\.some\(b => b\.label === block\.label && \+b\.to > \+blockerWindowStart && \+b\.from < \+pendingEatTime\)/);
+  // Stored labels unchanged.
+  assert.match(picker, /label\.startsWith\('Work · '\)/);
+  assert.match(picker, /label\.endsWith\(' night'\)/);
+  assert.doesNotMatch(picker, /data-weekday-ask|data-weekday-yes|data-weekday-no/);
+});
+
+test('4: Your plan carries its links as header chips; the weekday line is one short question', () => {
+  assert.match(page, /\{fr\?'Votre planning':'Your plan'\}/);
+  assert.match(page, /\{fr\?'Toutes les étapes':'All steps'\}/);
+  assert.match(page, /fr\?'Changer les heures':'Change times'/);
+  assert.match(page, /\{fr\?'Libre en journée en semaine \?':'Weekday daytimes free\?'\}/);
+  assert.match(page, /if\(prof\?\.weekdayAsked\|\|blocks\.some\(b=>b\.label\.startsWith\('Work · '\)\)\)return null;/);
+});
+
+test('5: + Formula chip for Simple sourdough; the yeast row reads weight · spoon with a "?"', () => {
+  assert.match(out, /simpleSourdough && chip\(formulaOn, fr \? 'Formule' : 'Formula', fr \? 'Afficher la formule complète' : 'Show the whole formula'/);
+  assert.match(out, /aria-label=\{locale === 'fr' \? 'Comment mesurer la levure' : 'How to measure the yeast'\}/);
+  assert.match(out, /const yeastSub = yeastInfo \? \(yeastSpoon \|\| undefined\) : undefined;/);
+  assert.match(out, /'Avec une autre levure : ' : 'With another yeast: '/);
+  // A preferment's stage keeps its own weighing disclosure; the direct dough's row has the "?".
+  assert.doesNotMatch(out, /setWeighOpen/);
+});
+
+test('6: the preferment reads its flour share and storage quietly, with Adjust and Change', () => {
+  assert.match(pref, /fr \? `Farine dans \$\{selected === 'biga' \? 'la biga' : 'le poolish'\} ` : `Flour in the \$\{selected\} `/);
+  assert.match(pref, /\{fr \? 'Régler' : 'Adjust'\}/);
+  assert.match(pref, /fr \? `Où \$\{selected === 'biga' \? 'elle' : 'il'\} fermente : ` : 'Where it ferments: '/);
+  assert.match(pref, /\{fr \? 'Changer' : 'Change'\}/);
+  assert.match(page, /fr\?'selon votre planning':'we choose for your timing'/);
+});
+
+test('7: Fine-tune opens on Hydration, Salt and Yeast; the rest from chips', () => {
+  for (const [en, fr] of [['Oil', 'Huile'], ['Sugar', 'Sucre'], ['Water', 'Eau'], ['Temperatures', 'Températures']])
+    assert.match(page, new RegExp(`label:fr\\?'${fr}':'${en}'`));
+  assert.match(page, /const showOil = oilAllowed && \(\(style\?\.oil \?\? 0\)>0/);
+  assert.match(page, /const showTemps = !!ftOpen\.temps \|\| targetDoughTemp!==undefined \|\| wastePct!==undefined \|\| fridgeTemp!==6 \|\| fridgeTimeH!==undefined/);
+});
+
+test('8: the pantry group under the buy list and the names control in the header', () => {
+  assert.match(shop, /`Vous les avez peut-être \(\$\{pantry\.length\}\)` : `You may have these \(\$\{pantry\.length\}\)`/);
+  assert.match(shop, /`Noms : \$\{currentLocationLabel\} ▾` : `Names: \$\{currentLocationLabel\} ▾`/);
+  assert.doesNotMatch(shop, /you may have it|vous l’avez peut-être'/);
+});
+
+test('9: weight first with Cups on: shopping yeast, Use now, the starter card', () => {
+  const { doughShoppingItems } = require('../app/lib/doughShopping.ts');
+  const recipe = { flour: 600, salt: 17, oil: 20, yeast: { convertedGrams: 1.2, yeastType: 'instant' } };
+  const none = doughShoppingItems({ recipe, yeastType: 'instant', locale: 'en', flourName: 'Flour', simple: true, measure: 'noScale' });
+  assert.match(none.find(i => i.tickKey === 'dough_2').hint, /^you’ll use 1\.2.g · a heaped ⅓.tsp/);
+  assert.match(guide, /return \{ value: weight, sub: vol \};/);
+  assert.match(out, /const jarAmount = \(g: number\) => noScale \? `\$\{g\} g \(≈ \$\{starterCups/);
+});
+
+test('10: an open, unapplied Adjust is saved as the bake before it', () => {
+  assert.match(page, /const adjusting = adjustOpen \? adjustRef\.current : null;\n    if \(adjusting && !adjusting\.finishing\) \{/);
+});
+
+test('11: a suggested bake found with a raised levain keeps that raise when chosen', () => {
+  assert.match(picker, /appliedLeverRef\.current=candidate\.levers\?\.pct!=null\?\{bake:\+candidate\.bake,pct:candidate\.levers\.pct\}:null;/);
+  assert.match(picker, /const mayRaise=\(pct:number,ratios:number\[\]\)=>pct===leverPct\|\|!!canRaiseStarterPct\?\.\(pct,ratios\);/);
+  assert.equal((picker.match(/if\(!mayRaise\(pct,ratios\)\)break;/g) || []).length, 2);
+  // The path harness can read the plan's own feed-to-mix hours, as the page's canRaiseStarterPct does.
+  assert.match(read('tests/roundtrip/path-entry.tsx'), /sc\.feedToMixLive\?liveFeedToMixH:undefined/);
+});
+
+test('home rows: the name may wrap to two lines beside its time; no arrow beside ⋯', () => {
+  assert.match(page, /data-live-text style=\{\{minWidth: 0, flex: '1 1 auto', overflow: 'hidden', display: '-webkit-box', WebkitLineClamp: 2/);
+  assert.doesNotMatch(page, /<span aria-hidden="true" style=\{\{flexShrink: 0, marginLeft: 'auto'\}\}>→<\/span><\/button>/);
+});

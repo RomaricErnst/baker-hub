@@ -67,9 +67,9 @@ test('storage auto: Generate keeps the room-temperature poolish, which now peaks
  // A draft keeps its saved times on reopening: Nights off and on again asks the planner afresh.
  const plan=page.getByRole('region',{name:'Your key times',exact:true});
  await expect(plan).toContainText('Room temperature');
- const nightsChip=page.getByRole('checkbox',{name:/^Asleep/});
- await nightsChip.tap();await expect(nightsChip).not.toBeChecked();
- await nightsChip.tap();await expect(nightsChip).toBeChecked();
+ const nightsChip=page.locator('[data-busy-chip="sleep"]:visible');
+ await nightsChip.tap();await expect(nightsChip).toHaveAttribute('aria-pressed','false');
+ await nightsChip.tap();await expect(nightsChip).toHaveAttribute('aria-pressed','true');
  // Round 21 (rule E1): asked afresh with the Nights, the room plan would knead 18:30 with its balls going in on the 23:00
  // edge, and the fridge poolish (made 7:00 when the night ends, kneaded 16:45, shaping done by 22:45) is the plan the
  // planner prefers between the two; 'auto' storage takes it. The poolish still starts when the night ends (below).

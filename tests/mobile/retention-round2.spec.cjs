@@ -52,7 +52,8 @@ test('EN: Step done moves the bar and Go to at once; the overview opens on the s
  const overview=page.locator('.bh-local-progress').getByRole('button',{name:'Overview',exact:true});
  if(await overview.count())await overview.tap();
  await page.locator('section[data-guide-title="Let the dough rise"]').getByRole('button').first().tap();
- await page.getByText('Rising tips').tap();
+ // Round 42 (1): the tips open from the step's "Tips" chip.
+ await page.getByRole('button',{name:'Rising tips',exact:true}).filter({visible:true}).first().tap();
  await expect(page.getByText(/Under-bulk/)).toHaveCount(0);
  await expect(page.getByText(/Over-bulk/)).toBeVisible();
 });

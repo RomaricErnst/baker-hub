@@ -32,6 +32,7 @@ for(const locale of ['en','fr'])test(`${locale}: the biga storage choice — a c
  const fr=locale==='fr';const errors=[];page.on('pageerror',e=>errors.push(e.message));
  const now=Date.parse('2026-11-23T09:00:00+08:00');
  await seed(page,{locale,now,step:8,extra:{}});
+ {/* Round 42 (6): the storage options open from "Change". */const c=page.locator('[data-pref-storage-change]:visible');await c.waitFor({timeout:30000});if(await c.getAttribute('aria-expanded')!=='true')await c.tap();}
  const box=page.locator('[data-biga-storage]:visible');
  await expect(box).toBeVisible({timeout:20000});
  await expect(box.locator('legend')).toHaveText(L(fr,'Where the biga ferments','Où la biga fermente'));
@@ -84,9 +85,9 @@ for(const locale of ['en','fr'])test(`${locale}: bug 5 — Thomas, 20 °C, Sat 1
  await seed(page,{locale,now,step:9,extra:{bakeType:'bread',styleKey:'baguette',numItems:2,itemWeight:350,ovenType:'home_oven_standard',kitchenTemp:20,eatTime:bake,startTime:Date.parse('2026-11-27T18:15:00+08:00'),prefOffsetH:30}});
  const plan=keyTimes(page,fr);await expect(plan).toBeVisible({timeout:20000});
  const summary=page.locator('summary:visible').filter({hasText:fr?/^Quand ne pouvez-vous pas/:/^When can’t you touch/});
- if(await summary.count()&&await summary.locator('..').getAttribute('open')===null)await summary.tap();
- await page.locator('[data-weekday-yes]:visible, [data-busy-row="weekday"] input:visible').first().tap();
- await page.getByRole('checkbox',{name:fr?/^Sommeil/:/^Asleep/}).tap();
+ if(await summary.count()&&await summary.locator('..').getAttribute('open')===null)await summary.tap(); // round 42: none
+ await page.locator('[data-busy-chip="weekday"]:visible').first().tap();
+ await page.locator('[data-busy-chip="sleep"]:visible').tap();
  await expect.poll(async()=>(await stored(page)).blocks.length,{timeout:20000}).toBeGreaterThan(2);
  await expect.poll(async()=>(await stored(page)).prefGoesInFridge,{timeout:20000}).toBe(false);
  const s=await stored(page);

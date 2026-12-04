@@ -36,8 +36,9 @@ test.describe('pinned mix (Singapore, counter starter)',()=>{
  }
  async function nights(page){
   const group=page.getByRole('group',{name:'When can’t you touch the dough?'});
-  if(await group.getAttribute('open')===null)await group.locator('summary').tap();
-  await group.getByRole('checkbox',{name:/^Asleep/}).tap();
+  // Round 42 (3): one row of chips; the Asleep chip is on by default for a new bake (tap only when off).
+  const chip=group.locator('[data-busy-chip="sleep"]:visible');
+  if(await chip.getAttribute('aria-pressed')!=='true')await chip.tap();
   await expect.poll(async()=>(await stored(page)).blocks.some(b=>b.label.endsWith(' night'))).toBe(true);
  }
 

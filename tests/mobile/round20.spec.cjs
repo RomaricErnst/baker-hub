@@ -256,7 +256,9 @@ for(const fr of [false,true]){
    const ratio=sharedLine.match(/1:(\d+(?:[.,]\d+)?):/)?.[1];
    expect(ratio).toBeTruthy();
    // Round 31 (design D): Simple folds the stages under "See the whole formula" and says a feed in plain words.
-   const whole=page.locator('[data-whole-formula]:visible');if(await whole.count())await whole.locator('summary').tap();
+   // Round 42 (5): the whole formula is the "+ Formula" chip.
+   const formulaChip=page.locator('[data-view-chip="formula"]:visible');if(await formulaChip.count())await formulaChip.tap();
+   const whole=page.locator('[data-whole-formula]:visible');
    await expect(page.locator('[data-recipe-stages]').first()).toContainText(await whole.count()?(ratio==='1'?L('equal weights of starter, flour and water','même poids de levain, farine et eau'):L(`${ratio} times as much flour and water as starter`,`${ratio} fois plus de farine et d’eau que de levain`)):`1:${ratio}:${ratio}`);
    // Shopping: the starter's flour once, no "Active starter —".
    await section(page,fr,L('Shopping list','Liste de courses'));

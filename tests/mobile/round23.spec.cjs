@@ -122,7 +122,7 @@ for(const fr of [false,true]){
    await expect(first).toContainText(L('Take starter out of the fridge','Sortir le levain du réfrigérateur'));
    await expect(first.locator('[data-plan-busy]')).toHaveCount(1);
    await shot(page,`r23-priya-first-row-${lang}`);
-   if(await all.count()&&await all.getAttribute('aria-expanded')==='false')await all.tap();
+   if(await all.count()&&await all.getAttribute('aria-pressed')==='false')await all.tap();
    // A second sourdough bake: Pain au levain on Sunday, the same jar.
    await page.getByRole('button',{name:'Menu',exact:true}).tap();
    await page.getByRole('button',{name:L(/^Start a new bake/,/^Commencer une nouvelle fournée/)}).first().tap();
@@ -230,7 +230,9 @@ for(const fr of [false,true]){
    await open(page,fr,SGT('2026-11-25T19:00'));
    await neapolitan(page,fr,'2026-11-26T19:30');
    // 10: the spoon, then the fresh yeast, on the yeast's own line.
-   await expect(page.locator('body')).toContainText(L(/tsp[^·\n]* · or [\d.]+\s?g fresh yeast/,/c\. à café[^·\n]* · ou [\d,]+\s?g de levure fraîche/));
+   // Round 42 (5): the row reads the spoon and a "?"; the fresh yeast is behind it.
+   await expect(page.getByRole('button',{name:L('How to measure the yeast','Comment mesurer la levure'),exact:true}).filter({visible:true}).first()).toBeVisible();
+   await expect(page.locator('[data-yeast-conversion]').first()).toContainText(L(/[\d.]+\s?g fresh yeast/,/[\d,]+\s?g de levure fraîche/));
    // 11: three pizzas picked.
    await page.locator('[data-add-fillings]:visible').tap();
    const card=page.getByRole('group',{name:/^Margherita(?: · \d+)?$/});

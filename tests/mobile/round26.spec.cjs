@@ -118,7 +118,7 @@ for(const lang of ['en','fr']){
    expect(at.slice(2)).toEqual([3,19,30]);
    await page.locator('[data-plan-all-steps]').first().tap();
    await shot(page,'b2-plan');
-   const plan=await page.locator('[data-plan-all-steps]').first().locator('xpath=..').innerText();
+   const plan=await page.locator('[data-recipe-plan]').first().innerText(); // round 42: the chip sits in the plan's header
    console.log('PLAN',lang,plan.replace(/\n+/g,' | '));
    // No step during work hours or the night (the plan rows carry no busy tag).
    await expect(page.getByText(fr?/pendant un moment occupé/:/during a busy time/).filter({visible:true})).toHaveCount(0);

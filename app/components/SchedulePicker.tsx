@@ -9543,13 +9543,13 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
           ticked and editable, weekday daytimes never pre-applied (asked once, from tomorrow on, never for a bake in the
           next 12 h), and on later bakes the section folds to one line. The stored labels (' night', 'Work · ') are
           what the engine reads; only the words change. */}
-      <section ref={availabilityControlsRef as unknown as React.Ref<HTMLElement>} data-busy-section tabIndex={-1} aria-labelledby="bh-busy-question" style={{marginBottom:16}}>
+      <section ref={availabilityControlsRef as unknown as React.Ref<HTMLElement>} data-busy-section role="group" tabIndex={-1} aria-labelledby="bh-busy-question" style={{marginBottom:16}}>
       {/* Round 42 (3): one row of toggle chips under the question: Asleep (ticked by default), Weekday daytimes (asked
           once and saved: an unanswered chip is off, one tap answers yes), "+ Add". A selected chip has ✓ and a separate
           pencil that opens its hours inline. Stored labels (' night', 'Work · ') unchanged: display only. */}
       <p id="bh-busy-question" data-busy-question style={{margin:'0 0 8px',fontWeight:600,fontSize:16,color:'var(--char)'}}>{isFr?'Quand ne pouvez-vous pas vous occuper de la pâte ?':'When can\u2019t you touch the dough?'}</p>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 4, marginBottom: 12 }}>
-        <div data-busy-chips role="group" aria-labelledby="bh-busy-question" style={{display:'flex',flexWrap:'wrap',gap:8}}>
+        <div data-busy-chips style={{display:'flex',flexWrap:'wrap',gap:8}}>
           {(()=>{
             const chip=(kind:'sleep'|'weekday',on:boolean,label:string,onTap:()=>void,editOpen:boolean,onEdit:()=>void,extra?:Record<string,string|number>)=>
               <span key={kind} data-busy-row={kind} {...extra} style={{display:'inline-flex',alignItems:'stretch',borderRadius:22,border:on?'1.5px solid var(--terra)':'1px solid var(--border)',background:on?'var(--cream)':'transparent',maxWidth:'100%'}}>
