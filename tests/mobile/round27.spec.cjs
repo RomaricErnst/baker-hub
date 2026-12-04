@@ -78,7 +78,7 @@ for(const lang of ['en','fr']){
    await page.route('http://127.0.0.1:54321/**',r=>r.fulfill({status:401,contentType:'application/json',body:'{}'}));
    await page.goto(fr?'/fr':'/');
    await page.locator('#step-9 .bh-step-actions').getByRole('button',{name:fr?'Étape précédente':'Previous step',exact:true}).tap();
-   // Round 42 (7): the fridge time sits under "+ Temperatures".
+   // Round 42 (7): the fridge time sits under "+ Fridge & temperatures".
    await page.locator('#step-10:visible [data-finetune-chip="temps"]').tap();
    const row=page.locator('#step-10:visible [data-fridge-time]');
    await expect(row).toBeVisible();

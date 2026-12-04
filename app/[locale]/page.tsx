@@ -7454,13 +7454,13 @@ export default function Home() {
                     ...(oilAllowed&&!showOil?[{k:'oil' as const,label:fr?'Huile':'Oil',name:fr?'Afficher l’huile':'Show oil'}]:[]),
                     ...(sugarAllowed&&!showSugar?[{k:'sugar' as const,label:fr?'Sucre':'Sugar',name:fr?'Afficher le sucre':'Show sugar'}]:[]),
                     ...(!showWater?[{k:'water' as const,label:fr?'Eau':'Water',name:fr?'Afficher l’eau':'Show water'}]:[]),
-                    ...(!showTemps?[{k:'temps' as const,label:fr?'Températures':'Temperatures',name:fr?'Afficher les températures':'Show temperatures'}]:[]),
+                    ...(!showTemps?[{k:'temps' as const,label:fr?'Frigo et températures':'Fridge & temperatures',name:fr?'Afficher le frigo et les températures':'Show fridge & temperatures'}]:[]),
                   ];return chips.length>0&&<div data-finetune-chips role="group" aria-label={fr?'Autres réglages':'More settings'} style={{display:'flex',flexWrap:'wrap',gap:8,margin:'4px 0 16px'}}>
                     {chips.map(c=><button key={c.k} type="button" data-finetune-chip={c.k} aria-pressed={false} aria-label={c.name} onClick={()=>setFtOpen(o=>({...o,[c.k]:true}))} style={{minHeight:44,minWidth:44,padding:'0 14px',borderRadius:20,border:'1px solid var(--border)',background:'transparent',color:'var(--char)',font:'inherit',fontSize:15,fontWeight:500,whiteSpace:'nowrap',cursor:'pointer'}}><span aria-hidden="true">+ </span>{c.label}</button>)}
                   </div>;})()}
                   {!kitchenAnswered && <KitchenSlider value={kitchenTemp} units={units} fr={fr} onChange={c=>{setKitchenTemp(c);confirmSetting('climate',c);setPlanReplanPending(true);}}/>}
                   {showTemps&&<>
-                  <h3 data-finetune-group="process" style={{margin:'8px 0 12px',fontSize:13,fontWeight:650,letterSpacing:'.06em',textTransform:'uppercase' as const,color:'var(--smoke)'}}>{fr?'Températures':'Temperatures'}</h3>
+                  <h3 data-finetune-group="process" style={{margin:'8px 0 12px',fontSize:13,fontWeight:650,letterSpacing:'.06em',textTransform:'uppercase' as const,color:'var(--smoke)'}}>{fr?'Frigo et températures':'Fridge & temperatures'}</h3>
                   {fields.filter(field=>field.group==='process').map(renderField)}
                   {/* "Inside the fridge" says where it is read (was a helper line, 20 Nov 2026 round 7). */}
                   <label data-finetune-row style={{display:'flex',alignItems:'center',justifyContent:'space-between',gap:12,fontSize:16,marginBottom:14}}><span data-finetune-label style={{minWidth:0}}>{fr?'Dans le frigo':'Inside the fridge'}</span>

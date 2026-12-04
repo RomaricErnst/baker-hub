@@ -229,11 +229,11 @@ for(const lang of ['en','fr']){
     await f().tap();await page.waitForTimeout(600);
    }
    const ftChips=page.locator('[data-finetune-chips]:visible button');
-   await expect(ftChips).toHaveText([L('+ Oil','+ Huile'),L('+ Sugar','+ Sucre'),L('+ Water','+ Eau'),L('+ Temperatures','+ Températures')]);
+   await expect(ftChips).toHaveText([L('+ Oil','+ Huile'),L('+ Sugar','+ Sucre'),L('+ Water','+ Eau'),L('+ Fridge & temperatures','+ Frigo et températures')]);
    await expect(page.getByLabel(L('Oil, % of flour','Huile, % de farine'),{exact:true})).toHaveCount(0);
    await oneLine(ftChips);
    await page.locator('[data-finetune-chip="temps"]').tap();
-   await expect(page.locator('[data-finetune-group="process"]:visible')).toHaveText(L('Temperatures','Températures'));
+   await expect(page.locator('[data-finetune-group="process"]:visible')).toHaveText(L('Fridge & temperatures','Frigo et températures'));
    await expect(page.locator('[data-finetune-chip="temps"]')).toHaveCount(0);
    await noOverflow(page);
    await page.screenshot({path:test.info().outputPath(`r42-finetune-${lang}.png`),fullPage:true});
