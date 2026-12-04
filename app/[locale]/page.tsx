@@ -113,7 +113,7 @@ import UnitInput from '@/app/components/UnitInput';
 import { yeastRowLabel, autoPctPlaceholder, roundShownPct } from '../utils/yeastRow';
 import { choosePrefermentYeastTiming, prefermentYeastTiming, prefermentWindowMiss, normalizePrefYeastOverride, prefermentYeastStorages, prefermentMassG, prefermentYeastBounds, PREF_YEAST_MIN_PCT, PREF_YEAST_MAX_PCT, type FlourPreferment } from '../utils/prefermentYeast';
 import { buildMaestroContext } from '../utils/maestroContext';
-import { volumeText, type MeasureMode } from '../utils/kitchenMeasures';
+import { volumeText, measureOf, readRecipeView, writeRecipeView, type MeasureMode, type RecipeView } from '../utils/kitchenMeasures';
 import { shortestHours } from '../utils/styleSpeed';
 import { yeastSpoonMeasure } from '../utils/yeastMeasure';
 import { isTraditionalOven, traditionalPreheatExtraMin } from '../utils/ovenPreheat';
@@ -464,7 +464,11 @@ function SetupBlockerAction({flow,onJump}: {flow:StepFlow;onJump?:(id:number)=>v
 }
 
 // ── Setup review ──────────────────────────────
-function SetupReview({ flow, modeChip, onJump, onBackToRecipe, forward, busyRow, nameField, stale = false, reviewValues = {}, returnLabel, kitchenRow, starterRow, suggestedRows = {}, hideSuggested = false }: {
+function SetupReview({ flow, modeChip, onJump, onBackToRecipe, forward, busyRow, nameField, stale = false, reviewValues = {}, returnLabel, kitchenRow, starterRow, suggestedRows = {}, hideSuggested = false, fineTuneRow, reviewLabels = {} }: {
+  /** Round 41 (3): a Simple bake fine-tuned through Adjust lists its dough values ("60% water · 2.8% salt"). */
+  fineTuneRow?: { value: string; onClick: () => void };
+  /** A row's label in place of its step's (Simple's equipment row reads "Oven"). */
+  reviewLabels?: Record<number, string>;
   /** Simple: rows the baker never chose stay out of the summary. */
   hideSuggested?: boolean;
   /** The busy times the plan avoids, under the bake time; only when there are some. */
@@ -496,9 +500,10 @@ function SetupReview({ flow, modeChip, onJump, onBackToRecipe, forward, busyRow,
     ...steps.flatMap(step => [
       ...(kitchenRow && step.group === 'plan' ? [{ key: 'kitchen-temperature', label: fr ? 'Température de la cuisine' : 'Kitchen temperature', value: kitchenRow.value, onClick: kitchenRow.onClick }] : []),
       ...(starterRow && step.group === 'plan' ? [{ key: 'starter', label: fr ? 'Votre levain' : 'Your starter', value: starterRow.value, onClick: starterRow.onClick }] : []),
-      { key: String(step.id), label: step.id===3 ? step.title : step.id===10 ? (fr ? 'Peaufiner la pâte' : 'Fine-tune the dough') : step.chip, value: reviewValues[step.id] ?? step.value ?? step.gap, check: !!step.check, onClick: () => onJump(step.id) },
+      { key: String(step.id), label: reviewLabels[step.id] ?? (step.id===3 ? step.title : step.id===10 ? (fr ? 'Peaufiner la pâte' : 'Fine-tune the dough') : step.chip), value: reviewValues[step.id] ?? step.value ?? step.gap, check: !!step.check, onClick: () => onJump(step.id) },
       ...(busyRow && step.group === 'plan' ? [{ key: 'busy', label: fr ? 'Moments occupés' : 'Busy times', value: busyRow.value, onClick: busyRow.onClick }] : []),
     ]),
+    ...(fineTuneRow ? [{ key: 'fine-tune', label: fr ? 'Peaufiner la pâte' : 'Fine-tune the dough', value: fineTuneRow.value, onClick: fineTuneRow.onClick }] : []),
   // Only what the baker chose: assumed values are not listed in Simple.
   ].filter(row => !(hideSuggested && flow.recipeGenerated && suggestedRows[row.key]));
   return (
@@ -1161,22 +1166,31 @@ export default function Home() {
     }
     return 'metric';
   });
-  // Kitchen scale or cups and spoons (round 31, design pass B (ii)): a setting apart from metric/imperial.
-  // Round 37 (12): the Recipe's baker's % column in Simple, remembered per device.
-  const [bakersPct, setBakersPct] = useState(false);
   const [weekdayLineAnswered, setWeekdayLineAnswered] = useState(false);
   // Round 37 (B.md 2): Bake again of a sourdough bake preselects last time's starter answer on its screen.
   const [lastStarterAnswer, setLastStarterAnswer] = useState<'counter'|'fridge'|'unknown'|null>(null);
-  useEffect(() => { try { if (localStorage.getItem('bh_bakers_pct') === '1') setBakersPct(true); } catch {} }, []);
-  const setBakersPctAndPersist = (on: boolean) => { setBakersPct(on); try { localStorage.setItem('bh_bakers_pct', on ? '1' : '0'); } catch {} };
-  const [measure, setMeasure] = useState<MeasureMode>(() => {
-    if (typeof window !== 'undefined') return localStorage.getItem('bh_measure') === 'noScale' ? 'noScale' : 'scale';
-    return 'scale';
+  // Round 41 (1): the Recipe's view chips, "+ %" and "+ Cups", remembered per device (bh_recipe_view_v1). The Cups
+  // chip is the no-scale setting of rounds 31–37 (Language & units' "Cups & spoons" sets it too): the shopping list and
+  // Preparation's "Use now" read it as `measure`. A stored "Baker's %" or no-scale value is migrated on first read.
+  const [recipeView, setRecipeView] = useState<RecipeView>(() => {
+    if (typeof window === 'undefined') return { pct: false, cups: false };
+    try { return readRecipeView(key => localStorage.getItem(key)); } catch { return { pct: false, cups: false }; }
   });
-  function setMeasureAndPersist(m: MeasureMode) {
-    setMeasure(m);
-    if (typeof window !== 'undefined') localStorage.setItem('bh_measure', m);
+  const measure: MeasureMode = measureOf(recipeView);
+  function setRecipeViewAndPersist(view: RecipeView) {
+    setRecipeView(view);
+    try { writeRecipeView((key, value) => localStorage.setItem(key, value), view); localStorage.removeItem('bh_bakers_pct'); localStorage.removeItem('bh_measure'); } catch {}
   }
+  // Round 41 (2): "Adjust %" opens Fine-tune for the recipe on screen. While it is open the bake is shown in Custom's
+  // Fine-tune step but planned by Simple's rules (planLadder 'all'); it never changes the recipe by itself.
+  const [adjustOpen, setAdjustOpen] = useState(false);
+  /** A Simple bake fine-tuned through Adjust: its entered amounts and fridge time apply as Custom's do. */
+  const [fineTunedSimple, setFineTunedSimple] = useState(false);
+  /** The bake before the last adjustment: "Adjusted · Undo" restores it. Not saved. */
+  const [adjustUndo, setAdjustUndo] = useState<SessionData | null>(null);
+  const adjustRef = useRef<{ snapshot: SessionData; key: string; confirmed: string[]; prefermentChosen: boolean; finishing: boolean } | null>(null);
+  useEffect(() => { if (!adjustOpen) adjustRef.current = null; }, [adjustOpen]);
+  function setMeasureAndPersist(m: MeasureMode) { setRecipeViewAndPersist({ ...recipeView, cups: m === 'noScale' }); }
   function setUnitsAndPersist(u: UnitSystem) {
     setUnits(u);
     if (typeof window !== 'undefined') localStorage.setItem('bh_units', u);
@@ -1768,6 +1782,8 @@ export default function Home() {
     setPlanMoved(null); acceptedAmountsRef.current = null;
     // A restored bake carries its own answers (round 34): no carry from the last bake, no preset steps to pass.
     lastCustomCarryRef.current = null; setPresetSteps([]); setLastKitchenTemp(null); setLastYeastShown(null);setPrefPresetWhy(null);setLastStarterAnswer(null);
+    // Round 41 (2): a restored bake has no Adjust open and no Undo; it says whether it was fine-tuned through Adjust.
+    setAdjustOpen(false); setAdjustUndo(null); setFineTunedSimple(session.tab === 'simple' && session.fineTunedSimple === true);
     // The restored bake is what is shown (round 28: Reload › Back kept the home screen, and Resume then showed it bare).
     setShowProductHome(false);
     try { setJournalId(session.recipeGenerated ? currentJournalId() : null); } catch {}
@@ -2184,7 +2200,9 @@ export default function Home() {
   const exitLeadOnly = exitLeadFor(exitLead, kitchenTemp, styleKey);
   // One trip to the fridge (buildSchedule planLadder): every kitchen in Simple, hot kitchens in Custom (owner,
   // 21 Nov 2026), none for a bake under way kept as it was made (hotPlanRules.ts). Every planner gets the same.
-  const planLadder: PlanLadder = tab === 'simple' ? 'all' : 'hot';
+  const planLadder: PlanLadder = tab === 'simple' || adjustOpen ? 'all' : 'hot';
+  /** Round 41 (2): Custom's entered amounts and fridge time, also in a Simple bake fine-tuned through Adjust. */
+  const customRules = tab === 'custom' || fineTunedSimple;
 
   const hasNightBlocker = blocks.some(b =>
     b.label.toLowerCase().includes('night') || b.from.getHours() >= 22 || b.to.getHours() <= 7
@@ -2355,7 +2373,7 @@ export default function Home() {
   // (`automaticCommercialPlan`, the one function the picker applies), never a reconstruction and never remembered;
   // when it finds no plan, the knead it falls back to. Busy times without an earlier plan's covers.
   const automaticAnchor = (busy: AvailabilityBlock[], bake: Date | null) => {
-    if (tab !== 'custom' || !yeastEntryRaw || !yeastType || yeastType === 'sourdough' || !bake || !styleKey || !mixerType) return null;
+    if (!customRules || !yeastEntryRaw || !yeastType || yeastType === 'sourdough' || !bake || !styleKey || !mixerType) return null;
     const now = Date.now(), planBlocks = uncovered(busy), eatTime = bake;
     try {
       const plan = automaticCommercialPlan({ now, styleKey, kitchenTemp, fridgeTemp, flourStrength, tang, preheatMin: planPreheatMin, preheatExtraMin: shownPreheatExtraMin, exitLeadMin: exitLeadOnly, planLadder,
@@ -2850,11 +2868,12 @@ export default function Home() {
   }
   function buildSessionPayload(overrides?: Partial<Omit<SessionData, 'version' | 'savedAt'>>): Omit<SessionData, 'version' | 'savedAt'> {
     return {
-      tab, bakeType, bakeName, styleKey, numItems, itemWeight, totalFlourTarget, pizzaDiameter,
+      // Round 41 (2): an open Adjust is saved as the Simple bake it is (a reload never finds it in Custom's rules).
+      tab: adjustOpen ? 'simple' : tab, bakeType, bakeName, styleKey, numItems, itemWeight, totalFlourTarget, pizzaDiameter,
       ovenType, ovenConstruction, mixerType, yeastType,
       kitchenTemp, waterSource, measuredWaterTemp, waterMethod, spiralIceConfirmed, mixingBatches, mixerCapacityG: customMixerCapacityG, resultNotes, previousNote, preheatExtraMin, exitLead, planExitLead: planExitLead(schedule, kitchenTemp, styleKey), containerCapacityLitres, humidity, fridgeTemp,
       flourBlend, prefermentType, prefermentFlourPct, prefOffsetH, timingOverrides, execution, mixExecution, starterFeedRecords, starterRecoveryPending,
-      qtyChosen, flourChosen, prefermentChosen, customKitchenConfirmed, confirmedSettings,
+      qtyChosen, flourChosen, prefermentChosen, customKitchenConfirmed, confirmedSettings: adjustOpen && adjustRef.current ? adjustRef.current.confirmed : confirmedSettings, ...(fineTunedSimple ? {fineTunedSimple: true} : {}),
       manualHydration, manualOil, manualSugar, manualSalt, yeastPctOverride, ...(fridgeTimeH!==undefined&&yeastPctOverride===undefined?{fridgeTimeH}:{}), prefYeastOverride, entryNightKept: yeastPctOverride !== undefined || prefYeastOverride ? entryNightKept : undefined, starterPctOverride, autoStarterPct,
       targetDoughTemp, flourInFridge, measuredFlourTemp, measuredPrefermentTemp, wastePct: wasteAllowance, addSeeds, priorityOverride,
       prefGoesInFridge, poolishStorage, bigaStorage,
@@ -3079,7 +3098,7 @@ export default function Home() {
     // Recorded within the plan's 15 minutes (round 11, Maya: mixed 1 min early): the dough in the bowl is the plan's,
     // so the remaining plan is judged on its times and busy periods only, never on the dose that minute would call for.
     const onPlan=recordedOnPlan(at,plannedPreparationAt);
-    const remainingValid=!!eatTime&&validateConfirmedBake({...poolishInputs,fridgeTimeH:tab==='custom'&&yeastPctOverride===undefined?fridgeTimeH:undefined,execution:actual,start:mix,bake:eatTime,blocks,kitchenTemp,fridgeTemp,styleKey:styleKey??'',flourStrength,preheatMin:planPreheatMin,exitLeadMin,planLadder,mixerType:mixerType??'hand',numItems,mixingBatches:selectedMixingBatches,formulaValid:onPlan?undefined:(candidate,times)=>madeFormulaMatches(actual,candidate,times)}).valid;
+    const remainingValid=!!eatTime&&validateConfirmedBake({...poolishInputs,fridgeTimeH:customRules&&yeastPctOverride===undefined?fridgeTimeH:undefined,execution:actual,start:mix,bake:eatTime,blocks,kitchenTemp,fridgeTemp,styleKey:styleKey??'',flourStrength,preheatMin:planPreheatMin,exitLeadMin,planLadder,mixerType:mixerType??'hand',numItems,mixingBatches:selectedMixingBatches,formulaValid:onPlan?undefined:(candidate,times)=>madeFormulaMatches(actual,candidate,times)}).valid;
     // A recorded fact is not a change of choices: no "You changed your choices" card and no trip to setup.
     // A remaining plan that no longer works is said in Preparation, by Adjust timing (17 Nov 2026 retention round 2).
     setExecution(actual);setReplanRequested(false);setStartTime(mix);setPrefOffsetH(nextOffset);setTimingOverrides({});setSessionRestored(true);setScheduleCandidateValid(remainingValid);setExecutionClash(!remainingValid);
@@ -3097,7 +3116,7 @@ export default function Home() {
     const mix=new Date(at),offset=prepared?(at-prepared.actualAt)/3600000:prefOffsetH;
     // Mixed within half an hour of the plan: the plan holds; a few minutes are not a new plan (17 Nov review).
     const onTime=Math.abs(at-+startTime)<=30*60_000&&!!scheduleCandidateValid;
-    const valid=onTime||(prepared?validateConfirmedBake({...poolishInputs,fridgeTimeH:tab==='custom'&&yeastPctOverride===undefined?fridgeTimeH:undefined,completedMixAt:at,execution:prepared,start:mix,bake:eatTime,blocks,kitchenTemp,fridgeTemp,styleKey:styleKey??'',flourStrength,preheatMin:planPreheatMin,exitLeadMin,planLadder,mixerType:mixerType??'hand',numItems,mixingBatches:selectedMixingBatches,formulaValid:(candidate,times)=>madeFormulaMatches(prepared,candidate,times,actual.recipe)}).valid:yeastType==='sourdough'?sourdoughDoughFitsFrom(mix):at===+startTime&&starterTimingValid&&scheduleCandidateValid);
+    const valid=onTime||(prepared?validateConfirmedBake({...poolishInputs,fridgeTimeH:customRules&&yeastPctOverride===undefined?fridgeTimeH:undefined,completedMixAt:at,execution:prepared,start:mix,bake:eatTime,blocks,kitchenTemp,fridgeTemp,styleKey:styleKey??'',flourStrength,preheatMin:planPreheatMin,exitLeadMin,planLadder,mixerType:mixerType??'hand',numItems,mixingBatches:selectedMixingBatches,formulaValid:(candidate,times)=>madeFormulaMatches(prepared,candidate,times,actual.recipe)}).valid:yeastType==='sourdough'?sourdoughDoughFitsFrom(mix):at===+startTime&&starterTimingValid&&scheduleCandidateValid);
     if(prepared)setExecution(prepared);
     // Recording the mix never routes into setup and never gates the guide: the dough exists, the steps that
     // follow are what the baker needs. A plan that no longer fits is said in Preparation (17 Nov 2026 retention round 2).
@@ -3115,7 +3134,7 @@ export default function Home() {
     const prepared=execution&&execution.method!=='none'?execution:undefined;
     const valid=yeastType==='sourdough'||!execution?(()=>{const plan=buildSchedule(mix,bake,blocks,kitchenTemp,planPreheatMin,mixerType??'hand',styleKey??'',numItems,selectedMixingBatches,yeastType==='sourdough',levainBulkFactor,exitLeadMin,planLadder);
         return +plan.bakeStart===+bake&&hasCoherentScheduleShape(plan,mix)&&!plan.bulkConflict&&!findAvailabilityConflicts(planActions(plan.availabilityActions??[],[],+mix),blocks,Date.now()).length;})()
-      :validateConfirmedBake({...poolishInputs,fridgeTimeH:tab==='custom'&&yeastPctOverride===undefined?fridgeTimeH:undefined,completedMixAt:prepared?recordedMixAt:undefined,execution:prepared??execution!,start:mix,bake,blocks,kitchenTemp,fridgeTemp,styleKey:styleKey??'',flourStrength,preheatMin:planPreheatMin,exitLeadMin,planLadder,mixerType:mixerType??'hand',numItems,mixingBatches:selectedMixingBatches,
+      :validateConfirmedBake({...poolishInputs,fridgeTimeH:customRules&&yeastPctOverride===undefined?fridgeTimeH:undefined,completedMixAt:prepared?recordedMixAt:undefined,execution:prepared??execution!,start:mix,bake,blocks,kitchenTemp,fridgeTemp,styleKey:styleKey??'',flourStrength,preheatMin:planPreheatMin,exitLeadMin,planLadder,mixerType:mixerType??'hand',numItems,mixingBatches:selectedMixingBatches,
         formulaValid:(candidate,times)=>prepared?madeFormulaMatches(prepared,candidate,times,mixExecution?.recipe):madeFormulaMatches(execution!,candidate,times)}).valid;
     setEatTime(bake);setStartTime(mix);setTimingOverrides({});setScheduleCandidateValid(valid);setExecutionClash(!valid);setReplanRequested(false);
     saveSession(buildSessionPayload({eatTime:+bake,startTime:recordedMixAt,timingOverrides:{},executionClash:!valid}));
@@ -3749,6 +3768,7 @@ export default function Home() {
     } catch { return false; }
   }
   function chooseMode(key: 'simple' | 'custom') {
+    setAdjustOpen(false); setAdjustUndo(null); setFineTunedSimple(false);
     const profile = styleKey ? getBreadProtocol(styleKey) : undefined;
     const ordinaryOven = bakeType === 'bread' ? 'standard_bread' : 'home_oven_standard';
     if (!ovenType || (profile && !profile.equipment.includes(ovenType))) {
@@ -3968,6 +3988,70 @@ export default function Home() {
   }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(()=>{if(qtyUpdatePending&&!qtyDraft){setQtyUpdatePending(false);finishSetupEdit();}},[qtyUpdatePending,qtyDraft,recipeInputKey]);
+  // Round 41 (2, owner option A): "Adjust %" is Fine-tune for the recipe on screen. The oven, kneading, flour, yeast and
+  // preferment the recipe was made with are adopted as answered (as adoptRecipeMethod does), with no last-time carry
+  // (applyLastCustomCarry) and no steps to check (presetSteps); Simple's plan rules hold while it is open (planLadder),
+  // so with no edit the recipe and plan are the ones on screen. "Update recipe" goes straight back to the Recipe.
+  function openAdjust() {
+    if (!recipeGenerated || adjustOpen) return;
+    adjustRef.current = { snapshot: {...buildSessionPayload(), version: 1, savedAt: Date.now()} as SessionData, key: recipeInputKey, confirmed: confirmedSettings, prefermentChosen, finishing: false };
+    const adopt: string[] = [];
+    if (ovenType) adopt.push('oven=' + ovenType);
+    if (mixerType) adopt.push('mixer=' + mixerType);
+    if (!flourChosen && !confirmedSettings.some(item => item.startsWith('flour='))) adopt.push('flour=recipe');
+    if (yeastType && yeastType !== 'sourdough') adopt.push('yeast=' + yeastType);
+    setConfirmedSettings(previous => [...previous.filter(item => !adopt.some(a => item.startsWith(a.split('=')[0] + '='))), ...adopt]);
+    if (!prefermentChosen) setPrefermentChosen(true);
+    setAdjustOpen(true); setTab('custom'); setModeChosen(true);
+    setAdvancedHighestStep(h => Math.max(h, CUSTOM_LAST));
+    openSetupStep(10, true);
+  }
+  /** Back to Simple and the Recipe; `changed`: the adjusted recipe stands, with Undo. */
+  function closeAdjust(changed: boolean) {
+    const a = adjustRef.current;
+    adjustRef.current = null;
+    setAdjustOpen(false);
+    if (!a) return;
+    setConfirmedSettings(a.confirmed);
+    setPrefermentChosen(a.prefermentChosen);
+    setTab('simple');
+    if (changed) { setFineTunedSimple(true); setAdjustUndo(a.snapshot); }
+    openDestination('recipe');
+  }
+  function finishAdjust() {
+    const a = adjustRef.current;
+    if (!a) return;
+    if (recipeInputKey === a.key && !protocolStale && !planReplanPending) { closeAdjust(false); return; }
+    a.finishing = true;
+    finishSetupEdit();
+  }
+  /** "‹ Recipe" from an open Adjust: nothing typed is kept. */
+  function cancelAdjust() {
+    const a = adjustRef.current;
+    if (!a) return;
+    if (recipeInputKey === a.key && !protocolStale && !planReplanPending) { closeAdjust(false); return; }
+    adjustRef.current = null; setAdjustOpen(false);
+    restoreBake(a.snapshot);
+  }
+  function undoAdjust() {
+    const before = adjustUndo;
+    setAdjustUndo(null);
+    if (before) restoreBake(before);
+  }
+  function restoreBake(before: SessionData) {
+    applySession({...before, activeTab: 'plan'});
+    saveSession(before);
+    setStarterPlanResetKey(k => k + 1);
+    setReplanReturn(null); setPlanReplanPending(false);
+    openDestination('recipe');
+  }
+  // The adjusted recipe is made (Update recipe re-plans where needed): back in Simple, on the Recipe, with Undo.
+  useEffect(() => {
+    const a = adjustRef.current;
+    if (!adjustOpen || !a?.finishing || activeTab === 'setup' || protocolStale || planReplanPending || replanReturn) return;
+    closeAdjust(recipeInputKey !== a.key);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [adjustOpen, activeTab, protocolStale, planReplanPending, replanReturn, recipeInputKey]);
   // "Customize my bake" from My bake (Simple): the bake switches to Custom in place. Also the Recipe's baker's % "Adjust" (round 37, item 12).
   function customizeFromSimple(){ const carry=lastCustomCarryRef.current; const carried=!!(carry?.oven||carry?.mixer||carry?.flour); chooseMode('custom'); if(recipeGenerated){
                   // The recipe was made with this oven and kneading: the Equipment step shows them chosen,
@@ -4304,6 +4388,7 @@ export default function Home() {
     rememberLastEquipment({bakeType,oven:confirmed('oven',ovenType)?ovenType:null,mixer:confirmed('mixer',mixerType)?mixerType:null,
       yeast:yeastType&&yeastType!=='sourdough'&&confirmed('yeast',yeastType)?yeastType:null});
     setAutoStarterPct(undefined);
+    setAdjustOpen(false); setAdjustUndo(null); setFineTunedSimple(false);
     setPendingSession(null);
     setScheduleCandidateValid(true);
     setBatchView('style');setProtocolView('dough');setServiceView('dough');setFillingsReturn(null);setPrepReturnToService(null);setShoppingReturnToFillings(false);
@@ -4615,6 +4700,7 @@ export default function Home() {
     setStarterPlanResetKey(value => value + 1);
     setConfirmedSettings((snap.confirmedSettings ?? []).filter(item=>typeof item==='string'));
     setTab(snap.tab as 'simple' | 'custom');
+    setAdjustOpen(false); setAdjustUndo(null); setFineTunedSimple(snap.tab === 'simple' && snap.fineTunedSimple === true);
     setBakeType(snap.bakeType as BakeType | null);
     setBakeName(snap.bakeName ?? '');
     setStyleKey(snap.styleKey as StyleKey | null);
@@ -5163,7 +5249,7 @@ export default function Home() {
   const screenNightSteps = useMemo(() => schedule ? nightHandsOn([...(schedule.availabilityActions ?? []),
     ...(prefStartTime && entryNightPref ? [{id:'preferment', at:prefStartTime}] : [])], blocks).filter(a => +a.at > Date.now()) : [],
   [schedule, prefStartTime, entryNightPref, blocks]);
-  const entryNightKey = entryInForce && tab === 'custom' && (recipeGenerated || customPlanSeen) && eatTime && yeastType && yeastType !== 'sourdough'
+  const entryNightKey = entryInForce && customRules && (recipeGenerated || customPlanSeen) && eatTime && yeastType && yeastType !== 'sourdough'
     ? JSON.stringify([effectiveYeastOverride, effectivePrefYeastOverride, prefermentType, +eatTime, blocks.map(b => [+b.from, +b.to]), kitchenTemp, styleKey, poolishStorage, bigaStorage,
       planReplanPending ? null : screenNightSteps.map(a => a.id + '@' + +a.at), entryNightKeptNow, Math.floor(Date.now() / 900000)]) : null;
   const entryNight = useMemo(() => {
@@ -5372,13 +5458,14 @@ export default function Home() {
   const yeastPicked = !!yeastType && (tab!=='custom' || confirmed('yeast',yeastType) || yeastType==='sourdough');
   // A generated recipe's equipment is the "last bake" the next one starts from (see rememberLastEquipment).
   useEffect(() => {
-    if (!recipeGenerated || !bakeType) return;
+    // Round 41 (2): what Adjust adopts from a Simple recipe is not a Custom choice to carry to the next bake.
+    if (!recipeGenerated || !bakeType || adjustOpen) return;
     rememberLastEquipment({bakeType,oven:ovenPicked&&confirmed('oven',ovenType)?ovenType:null,mixer:mixerPicked&&confirmed('mixer',mixerType)?mixerType:null,
       yeast:yeastType&&yeastType!=='sourdough'&&confirmed('yeast',yeastType)?yeastType:null,
       kitchenTemp:kitchenAnswered?kitchenTemp:null,fridgeTemp:tab==='custom'?fridgeTemp:null,flour:flourChosen&&!archivedFlourNames.length&&!(styleKey&&STYLE_DEFAULT_BLENDS[styleKey])?flourBlend:null,
       preferment:tab==='custom'&&prefermentChosen&&yeastType!=='sourdough'?prefermentType:null});
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [recipeGenerated, bakeType, ovenType, mixerType, yeastType, confirmedSettings, kitchenTemp, fridgeTemp, flourChosen, flourBlend, tab, prefermentChosen, prefermentType]);
+  }, [recipeGenerated, bakeType, ovenType, mixerType, yeastType, confirmedSettings, kitchenTemp, fridgeTemp, flourChosen, flourBlend, tab, prefermentChosen, prefermentType, adjustOpen]);
   const equipmentFromProfile = profileFields.has('oven') && ovenPicked;
   const equipmentChoices = <>
     {!compactPiadina && equipmentPanel==='mixer' && ovenPicked && <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',gap:12,marginBottom:12,fontSize:14}}>
@@ -5436,8 +5523,11 @@ export default function Home() {
     if (!entry) return generic;
     return {sentence: fr ? `Vous avez modifié ${entry.what(now[i])}.` : `You changed ${entry.what(now[i])}.`, undo: entry.keep && old !== null && old !== undefined ? entry.keep(old) : undefined};
   })();
-  const simpleSuggestedRows = { '3': equipmentOpen || yeastOpen };
-  const simpleKitchenSummary = [reviewEquipment,reviewAmbient,reviewLeavening].filter(Boolean).join(' · ');
+  // Round 41 (3, owner): My bake in Simple shows only what the baker decided. Kneading, flour, yeast, preferment and
+  // the fridge are Simple's assumptions and are never listed; the oven only when the baker chose it (their usual oven,
+  // or changed for this bake). Kitchen temperature, bake time, busy times, quantity and style are always theirs.
+  const simpleSuggestedRows = { '3': !(ovenType && confirmed('oven', ovenType)) };
+  const simpleOvenReview = ovenType ? sentenceCase(ovenDisplayName ?? '') : null;
   // Round 31, item 5 (blind review: "Start Dough · in 30 min" before the baker had shopped): when the dough (or its
   // preferment) starts within 3 h, one line above the plan points to the shopping list.
   const startsSoonAt=!mixExecution&&!execution?plannedPreparationAt:NaN;
@@ -5730,7 +5820,7 @@ export default function Home() {
                 confirmedPlan={confirmedSchedulePlan}
                 timingOverrides={timingOverrides}
                 startTime={startTime} eatTime={eatTime} blocks={blocks}
-                preheatMin={planPreheatMin} preheatExtraMin={shownPreheatExtraMin} exitLeadMin={exitLeadMin} planLadder={planLadder} ovenShare={ovenShare} onOvenKept={keepOvenAt} otherBakeBusy={otherBakeBusy} fridgeTimeH={tab==='custom'&&yeastPctOverride===undefined?fridgeTimeH??null:null}
+                preheatMin={planPreheatMin} preheatExtraMin={shownPreheatExtraMin} exitLeadMin={exitLeadMin} planLadder={planLadder} ovenShare={ovenShare} onOvenKept={keepOvenAt} otherBakeBusy={otherBakeBusy} fridgeTimeH={customRules&&yeastPctOverride===undefined?fridgeTimeH??null:null}
                 styleKey={styleKey ?? ''}
                 kitchenTemp={kitchenTemp}
                 fridgeTemp={fridgeTemp}
@@ -5814,7 +5904,7 @@ export default function Home() {
                 confirmedPlan={confirmedSchedulePlan}
                 timingOverrides={timingOverrides}
                 startTime={startTime} eatTime={eatTime} blocks={blocks}
-                preheatMin={planPreheatMin} preheatExtraMin={shownPreheatExtraMin} exitLeadMin={exitLeadMin} planLadder={planLadder} ovenShare={ovenShare} onOvenKept={keepOvenAt} otherBakeBusy={otherBakeBusy} fridgeTimeH={tab==='custom'&&yeastPctOverride===undefined?fridgeTimeH??null:null}
+                preheatMin={planPreheatMin} preheatExtraMin={shownPreheatExtraMin} exitLeadMin={exitLeadMin} planLadder={planLadder} ovenShare={ovenShare} onOvenKept={keepOvenAt} otherBakeBusy={otherBakeBusy} fridgeTimeH={customRules&&yeastPctOverride===undefined?fridgeTimeH??null:null}
                 styleKey={styleKey ?? ''}
                 kitchenTemp={kitchenTemp}
                 fridgeTemp={fridgeTemp}
@@ -6467,7 +6557,9 @@ export default function Home() {
                 starterRow={simpleStarterScreen&&simpleStarterLabel?{value:simpleStarterLabel,onClick:()=>{captureEditReturn();openSimpleStarter();}}:undefined}
                 stale={protocolStale||planReplanPending}
                 flow={simpleFlow}
-                reviewValues={{ 3: simpleKitchenSummary, 7: reviewTiming }}
+                reviewValues={{ 3: simpleOvenReview, 7: reviewTiming }}
+                reviewLabels={{ 3: fr ? 'Four' : 'Oven' }}
+                fineTuneRow={fineTunedSimple && recipeGenerated && reviewDough ? {value: reviewDough, onClick: () => { setSetupOverview(false); openAdjust(); }} : undefined}
                 busyRow={reviewBusy?{value:reviewBusy,onClick:()=>{setSetupOverview(false);setBakeTimeQuestion(true);simpleFlow.onJump(7);}}:undefined}
                 suggestedRows={simpleSuggestedRows}
                 modeChip={{ value: 'simple', onClick: customizeFromSimple }}
@@ -6654,7 +6746,7 @@ export default function Home() {
                             fermEquivHours={schedule ? schedule.totalRTHours + schedule.totalColdHours * 0.18 : 0}
                             totalColdHours={schedule ? schedule.totalColdHours : 0}
                             mode={tab}
-                            measure={measure} onMeasureChange={tab==='simple'?setMeasureAndPersist:undefined} bakersPct={bakersPct} onBakersPctChange={tab==='simple'?setBakersPctAndPersist:undefined} onAdjustPct={tab==='simple'?()=>{customizeFromSimple();openSetupStep(10,true);}:undefined}
+                            view={recipeView} onViewChange={setRecipeViewAndPersist} onAdjustPct={tab==='simple'?openAdjust:undefined} onUndoAdjust={tab==='simple'&&adjustUndo?undoAdjust:null}
                             bakeType={bakeType ?? 'pizza'}
                             flourBlend={flourBlend}
                             units={units}
@@ -7054,7 +7146,7 @@ export default function Home() {
             </StepPage>
 
             {/* Prototype: one clear field per dough setting. */}
-            <StepPage flow={customOrganisationFlow} id={10} nextOverride={yeastEntryBlocked ? <button data-bh-forward type="button" disabled aria-describedby="bh-yeast-entry-note" style={{...NEXT_CTA,opacity:0.55}}>{recipeGenerated ? setupReturnLabel : fineTuneFinishes ? customOrganisationFlow.generateLabel : `${CUSTOM_STEPS.find(step=>step.id===nextCustomStep(10))?.chip ?? (fr?'Suivant':'Next')} →`}</button>
+            <StepPage flow={customOrganisationFlow} id={10} backOverride={adjustOpen ? <button type="button" className="bh-back-action" data-adjust-back onClick={cancelAdjust}><BackLabel text={fr?'Retour à la recette':'Back to Recipe'}/></button> : undefined} nextOverride={adjustOpen && !yeastEntryBlocked ? <button data-bh-forward data-adjust-update type="button" style={NEXT_CTA} onClick={finishAdjust}>{setupReturnLabel}</button> : yeastEntryBlocked ? <button data-bh-forward type="button" disabled aria-describedby="bh-yeast-entry-note" style={{...NEXT_CTA,opacity:0.55}}>{recipeGenerated ? setupReturnLabel : fineTuneFinishes ? customOrganisationFlow.generateLabel : `${CUSTOM_STEPS.find(step=>step.id===nextCustomStep(10))?.chip ?? (fr?'Suivant':'Next')} →`}</button>
               : fineTuneFinishes ? <button data-bh-forward data-finetune-generate type="button" style={NEXT_CTA} onClick={finishFromFineTune}>{customOrganisationFlow.generateLabel}</button>
               : undefined}>
               {fineTuneFinishes && !planEdit && <div className="bh-plan-sheet-only">{renderCustomScheduler(customStarterStepId !== null?'plan':'all')}</div>}
@@ -7490,7 +7582,7 @@ export default function Home() {
                             fermEquivHours={schedule ? schedule.totalRTHours + schedule.totalColdHours * 0.18 : 0}
                             totalColdHours={schedule ? schedule.totalColdHours : 0}
                             mode={tab}
-                            measure={measure}
+                            view={recipeView} onViewChange={setRecipeViewAndPersist}
                             bakeType={bakeType ?? 'pizza'}
                             prefermentType={prefermentType}
                             priorityOverride={priorityOverride}

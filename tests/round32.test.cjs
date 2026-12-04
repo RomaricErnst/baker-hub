@@ -69,8 +69,9 @@ test('6–8: volumes without a scale, whole millilitres, and the yeast spoon as 
   const out = read('app/components/RecipeOutput.tsx');
   assert.match(out, /const jarAmount = \(g: number, lead = false\) => noScale \?/);
   assert.match(out, /about \$\{cupsOf\('starter', seed\)\} starter \+ \$\{cupsOf\('flour', flour\)\} flour \+ \$\{displayVolume\(water, 'water', m\.units, locale\)\} water/);
-  assert.match(out, /const yeastNoScale = mode === 'simple' && measure === 'noScale' && !!yeastSpoon && !hasPref;/);
-  assert.match(out, /grams=\{yeastNoScale \? yeastSpoon! : formatYeastDose\(yeastInfo\.convertedGrams, locale\)\}/);
+  // Round 41 (1): weight is always the main figure; the yeast's spoon stays on its line.
+  assert.doesNotMatch(out, /yeastNoScale/);
+  assert.match(out, /grams=\{formatYeastDose\(yeastInfo\.convertedGrams, locale\)\}/);
   const guide = read('app/components/BakeGuide.tsx');
   assert.match(guide, /return noScale && vol \? \{ value: vol, sub: weight \} : \{ value: weight, sub: vol \};/);
   assert.match(guide, /data-use-now-vol/);

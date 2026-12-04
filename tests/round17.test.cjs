@@ -47,7 +47,8 @@ test('O3: no saved-bake rule versions; old saved fields are ignored on restore',
   assert.match(page, /setEntryNightKept\(normalizeEntryNightKept\(session\.entryNightKept\)\)/);
   assert.match(page, /setWastePct\(restoredWastePct\(session\.wastePct\)\)/);
   // Every plan of a restored bake uses today's ladder.
-  assert.match(page, /const planLadder: PlanLadder = tab === 'simple' \? 'all' : 'hot';/);
+  // Round 41: an open Adjust (Fine-tune for a Simple recipe) keeps Simple's ladder.
+  assert.match(page, /const planLadder: PlanLadder = tab === 'simple' \|\| adjustOpen \? 'all' : 'hot';/);
 });
 
 test('finding 5: one night, the same with and without the Nights chip; edges exclusive', () => {

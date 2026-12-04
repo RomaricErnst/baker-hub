@@ -247,3 +247,47 @@ export function volumeShown(kind: VolumeKind, o: { simple: boolean; measure: Mea
   if (o.measure === 'noScale') return true;
   return o.simple && kind !== 'flour' && kind !== 'starter';
 }
+
+// ── Round 41 (1): the Recipe's view chips, "+ %" and "+ Cups" ───────────────────────────────────────────────────
+/** No cups line under this weight: a spoon or the scale is the measure there. */
+export const CUP_MIN_G = 15;
+/** The bulk ingredients that read in cups when the Cups chip is on. Salt, yeast, oil and sugar keep their spoons. */
+export type CupKind = 'flour' | 'water' | 'milk' | 'starter';
+export const isCupKind = (kind: VolumeKind): kind is CupKind => kind === 'flour' || kind === 'water' || kind === 'milk' || kind === 'starter';
+/** Grams of flour in one cup of the baker's system (120 g a US cup, the 250 ml cup in metric). */
+export function flourGramsPerCup(units: UnitSystem): number {
+  return Math.round(FLOUR_G_PER_US_CUP * (units === 'imperial' ? 1 : METRIC_CUP_ML / US_CUP_ML));
+}
+/** The grey sub-line under a bulk row: "≈ 5 cups" / « ≈ 5 tasses » (round 37's within-5 % cups), none under 15 g. */
+export function cupsLine(kind: CupKind, g: number, units: UnitSystem, locale: string): string | null {
+  if (!(g >= CUP_MIN_G)) return null;
+  const tbspCup = tbspPerCup(units), cupMl = units === 'imperial' ? US_CUP_ML : METRIC_CUP_ML;
+  const words = kind === 'flour' ? flourCups(g, units, locale)
+    : kind === 'starter' ? starterCups(g, units, locale)
+    : cupsWords(g / (kind === 'milk' ? 1.03 : 1) / cupMl, locale, tbspCup);
+  return `≈ ${words}`;
+}
+/** The one note under the list while Cups is on. */
+export function cupsNote(units: UnitSystem, locale: string): string {
+  const g = flourGramsPerCup(units);
+  return fr(locale)
+    ? `≈ Farine versée à la cuillère puis arasée, ${g} g la tasse. La balance est plus précise.`
+    : `≈ Flour spooned and levelled, ${g} g a cup. A scale is more accurate.`;
+}
+
+/** What the Recipe's ingredient list adds to the weights: the baker's % column and the cups line. Weight is always
+ *  the main figure; both default off in every locale (owner: weight first). Remembered per device. */
+export interface RecipeView { pct: boolean; cups: boolean }
+export const RECIPE_VIEW_KEY = 'bh_recipe_view_v1';
+/** The stored view; before round 41 the two were "Baker's %" (bh_bakers_pct '1') and the no-scale setting
+ *  (bh_measure 'noScale'), migrated once. */
+export function readRecipeView(get: (key: string) => string | null): RecipeView {
+  const raw = get(RECIPE_VIEW_KEY);
+  if (raw) { try { const v = JSON.parse(raw); return { pct: v?.pct === true, cups: v?.cups === true }; } catch { /* fall through */ } }
+  return { pct: get('bh_bakers_pct') === '1', cups: get('bh_measure') === 'noScale' };
+}
+export function writeRecipeView(set: (key: string, value: string) => void, view: RecipeView): void {
+  set(RECIPE_VIEW_KEY, JSON.stringify({ pct: view.pct, cups: view.cups }));
+}
+/** The Cups chip is the no-scale setting of rounds 31–37: the shopping list and Preparation's "Use now" read it. */
+export const measureOf = (view: RecipeView): MeasureMode => view.cups ? 'noScale' : 'scale';
