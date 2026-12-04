@@ -43,7 +43,7 @@ function Dot({ row, done }: { row: LineRow; done: boolean }) {
 
 function Part({ part, fr }: { part: LinePart; fr: boolean }) {
   void fr;
-  const text = part.spellLabel || part.busy;
+  const text = part.spellLabel || part.busyLabel;
   return <div data-line-part={part.spell ?? ''} data-line-busy-part={part.busy ? '' : undefined}
     style={{ position: 'relative', display: 'flex', minHeight: part.height, background: part.busy ? HATCH : undefined, borderRadius: part.busy ? 6 : undefined }}>
     <span style={{ position: 'relative', flex: `0 0 ${GUTTER}px` }}>
@@ -52,13 +52,13 @@ function Part({ part, fr }: { part: LinePart; fr: boolean }) {
         left: s.kind === 'ready' ? LANE_X - 1 : LANE_X + 1, width: s.kind === 'ready' ? 6 : 2, borderRadius: 3,
         background: s.kind === 'ready' ? 'rgba(107,122,90,0.45)' : 'var(--sage)' }} />)}
       {part.folds.map((f, i) => <span key={`f${i}`} style={{ position: 'absolute', left: RAIL_X - 3, width: RAIL_W + 6, height: 2, top: `${f * 100}%`, background: 'var(--char)' }} />)}
-      {part.broken && <span data-line-break style={{ position: 'absolute', left: RAIL_X - 5, width: RAIL_W + 10, top: '50%', height: 6, marginTop: -3,
+      {part.broken && <span data-line-break style={{ position: 'absolute', left: RAIL_X - 5, width: RAIL_W + 10, top: text ? 'calc(100% - 9px)' : '50%', height: 6, marginTop: -3,
         borderTop: '2px solid var(--smoke)', borderBottom: '2px solid var(--smoke)', background: 'var(--warm)', transform: 'skewY(-20deg)' }} />}
     </span>
-    {text && <span style={{ alignSelf: 'center', padding: '6px 0 6px 4px', display: 'flex', flexDirection: 'column', gap: 2 }}>
+    {text && <span style={{ alignSelf: part.broken ? 'flex-start' : 'center', padding: part.broken ? '8px 0 16px 4px' : '6px 0 6px 4px', display: 'flex', flexDirection: 'column', gap: 2 }}>
       {part.spellLabel && <span data-line-spell-label style={{ fontSize: 15, fontWeight: 600, color: 'var(--char)', fontVariantNumeric: 'tabular-nums' }}>{part.spellLabel}</span>}
-      {part.busy && <span data-line-busy-label style={{ fontSize: 14, color: 'var(--ash)' }}>{part.busy.label}</span>}
-      {part.busy?.note && <span data-line-busy-note style={{ fontSize: 15, color: 'var(--char)' }}>{part.busy.note}</span>}
+      {part.busyLabel && <span data-line-busy-label style={{ fontSize: 14, color: 'var(--ash)' }}>{part.busyLabel}</span>}
+      {part.busyNote && <span data-line-busy-note style={{ fontSize: 15, color: 'var(--char)' }}>{part.busyNote}</span>}
     </span>}
   </div>;
 }
@@ -93,17 +93,17 @@ export function BakeLineList({ model, fr, renderRow, after, before, done }: {
               <span aria-hidden="true" style={{ position: 'relative', flex: `0 0 ${GUTTER}px`, minHeight: 30 }}>
                 <Rail kind={kindBefore(i)} top={0} bottom="calc(100% - 15px)" />
                 <Rail kind={row.spell} top={15} bottom={0} />
-                {row.starterLane && <span data-line-starter={row.starterLane} style={{ position: 'absolute', top: 0, bottom: 0, left: row.starterLane === 'ready' ? LANE_X - 1 : LANE_X + 1, width: row.starterLane === 'ready' ? 6 : 2, borderRadius: 3, background: row.starterLane === 'ready' ? 'rgba(107,122,90,0.45)' : 'var(--sage)' }} />}
+                {row.starterLane && <span data-line-starter={row.starterLane} style={{ position: 'absolute', top: i > 0 && model.rows[i - 1].starterLane ? 0 : 15, bottom: 0, left: row.starterLane === 'ready' ? LANE_X - 1 : LANE_X + 1, width: row.starterLane === 'ready' ? 6 : 2, borderRadius: 3, background: row.starterLane === 'ready' ? 'rgba(107,122,90,0.45)' : 'var(--sage)' }} />}
                 <Dot row={row} done={!!done && row.keys.some(k => done.has(k))} />
               </span>
               <div style={{ flex: 1, minWidth: 0, padding: '5px 0' }}>
                 {renderRow(row)}
-                {row.starterReady && <p data-line-ready style={{ margin: '2px 0 0', fontSize: 14, color: 'var(--sage-text)', fontWeight: 600 }}>{row.starterReady}</p>}
+                {row.starterReady && <p data-line-ready data-band-from={model.starterBand?.from} data-band-to={model.starterBand?.to} data-mix-ms={+row.at} style={{ margin: '2px 0 0', fontSize: 14, color: 'var(--sage-text)', fontWeight: 600 }}>{row.starterReady}</p>}
               </div>
             </div>
-            {gap && gap.parts.length > 0 && <div aria-hidden="true" data-line-gap>{gap.parts.map((p, k) => <Part key={k} part={p} fr={fr} />)}</div>}
           </li>
           {after?.(row)}
+          {gap && gap.parts.length > 0 && <li aria-hidden="true" data-line-gap style={{ listStyle: 'none' }}>{gap.parts.map((p, k) => <Part key={k} part={p} fr={fr} />)}</li>}
         </React.Fragment>;
       })}</ol>
     </div>)}

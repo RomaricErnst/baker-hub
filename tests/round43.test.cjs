@@ -160,12 +160,14 @@ test('render: the rows are the list, the rail is aria-hidden, a hidden summary l
  const {model}=lineFor(plan());
  const html=renderToStaticMarkup(React.createElement(BakeLineList,{model,fr:false,renderRow:r=>React.createElement('span',null,r.labels.join(' · '))}));
  assert.match(html,/^<div data-bake-line="true"><p class="bh-visually-hidden" data-line-summary="true">Fri 6:00pm to Sat 7:30pm/);
- assert.equal((html.match(/<li /g)||[]).length,model.rows.length);
+ assert.equal((html.match(/<li data-line-row=/g)||[]).length,model.rows.length);
+ // The gaps are list items hidden from screen readers.
+ assert.equal((html.match(/<li data-line-gap/g)||[]).length,0);
+ assert.ok((html.match(/<li aria-hidden="true" data-line-gap/g)||[]).length>0);
  assert.match(html,/data-line-spell-label="true"[^>]*>Fridge · 18 h 45</);
  assert.match(html,/Nothing to do until 3:30pm/);
  assert.doesNotMatch(html,/#?(?:red|C4522A|ff0000)|⚠|Work/i);
  // Every gutter and gap is aria-hidden.
- assert.ok(!/data-line-gap(?![^>]*aria-hidden)/.test(html.replace(/aria-hidden="true" data-line-gap/g,'')));
  const mini=renderToStaticMarkup(React.createElement(BakeLineMini,{model}));
  assert.match(mini,/aria-hidden="true"/);
  const bar=renderToStaticMarkup(React.createElement(BakeLineBar,{model,now:+at(5,10),locale:'en'}));
@@ -181,4 +183,21 @@ test('ticks add a check on a dot and never move Now',()=>{
  const nowX=h=>/data-line-now"?[^>]*><line x1="([\d.]+)"/.exec(h)?.[1];
  assert.equal(nowX(a),nowX(b));
  assert.ok(b.includes('var(--sage)'));
+});
+
+test('the ready line sits under Start Dough in French too (a feed named "avant le pétrissage" is not the mix)',()=>{
+ const s=plan([night],'pain_au_levain',at(5,7),22);
+ const ev=keyPlanEvents(s.availabilityActions,true,{});const f=ev.find(e=>e.key==='mix');
+ const m=L.buildBakeLine({locale:'fr',start:at(5,4),startKey:'starter-pre_mix-1',startLabel:'Rafraîchir avant le pétrissage',startStarter:true,steps:[{key:'mix',at:f.at,label:'Pétrir la pâte'}],bakeAt:bake,actions:s.availabilityActions,blocks:[night],starterBand:{from:+at(5,5,40),to:+at(5,9,10)}});
+ assert.equal(m.rows.find(r=>r.starterReady).keys[0],'mix');
+ assert.equal(m.rows[0].dot,'starter');
+});
+
+test('a busy time is named once, however many parts it spans',()=>{
+ const s=plan([night],'pain_au_levain',at(4,23,30),22);
+ const ev=keyPlanEvents(s.availabilityActions,false,{});const f=ev.find(e=>e.key==='mix');
+ const m=L.buildBakeLine({locale:'en',start:f.at,startKey:'mix',startLabel:f.label,steps:ev.filter(e=>e!==f).map(e=>({key:e.key,at:e.at,label:e.label})),bakeAt:bake,actions:s.availabilityActions,blocks:[night]});
+ const parts=m.gaps.flatMap(g=>g?g.parts:[]);
+ assert.ok(parts.filter(p=>p.busy).length>1,'the night spans several parts');
+ assert.equal(parts.filter(p=>p.busyLabel).length,1);
 });

@@ -59,7 +59,8 @@ test('3: busy times are one row of toggle chips; the weekday chip is the questio
 
 test('4: Your plan carries its links as header chips; the weekday line is one short question', () => {
   assert.match(page, /\{fr\?'Votre planning':'Your plan'\}/);
-  assert.match(page, /\{fr\?'Toutes les étapes':'All steps'\}/);
+  // Round 43: the Bake Line shows every row, so the "All steps" chip is gone.
+  assert.doesNotMatch(page, /\{fr\?'Toutes les étapes':'All steps'\}/);
   assert.match(page, /fr\?'Changer les heures':'Change times'/);
   assert.match(page, /\{fr\?'Libre en journée en semaine \?':'Weekday daytimes free\?'\}/);
   assert.match(page, /if\(prof\?\.weekdayAsked\|\|blocks\.some\(b=>b\.label\.startsWith\('Work · '\)\)\)return null;/);

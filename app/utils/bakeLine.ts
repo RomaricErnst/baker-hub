@@ -28,6 +28,8 @@ export interface BakeLineInput {
   locale: string;
   /** The plan's first action (the rows' own first row), its key, label and busy tag as the rows have them. */
   start: Date; startKey?: string | null; startLabel?: string; startBusy?: boolean;
+  /** The first action is a starter step (a take-out or a feed): its dot sits on the starter lane. */
+  startStarter?: boolean;
   /** The rows' steps after the first one: the calendar's events (planCalendarEvents), each with the rows' busy tag. */
   steps: LineStepIn[];
   bakeAt: Date; bakeEnd?: Date | null; bakeLabel?: string;
@@ -65,6 +67,8 @@ export interface LinePart {
   from: number; to: number; height: number; broken: boolean;
   spell: LineSpellKind | null;
   busy: LineBusy | null;
+  /** The busy time's name and note, once per busy time (its first part); later parts are hatched only. */
+  busyLabel?: string; busyNote?: string;
   /** The spell's length in words, once per spell, in the first part of its first gap: "Fridge · 18 h 45". */
   spellLabel?: string;
   /** Fractions of the part (0 top, 1 bottom). */
@@ -156,8 +160,9 @@ function spellAt(spells: LineSpell[], t: number, edge: 'start' | 'mid' = 'mid'):
   return s?.kind ?? null;
 }
 
-function dotFor(keys: string[], bake: boolean): LineDot {
+function dotFor(keys: string[], bake: boolean, starter = false): LineDot {
   if (bake) return 'bake';
+  if (starter) return 'starter';
   if (keys.every(k => k.startsWith('starter-'))) return 'starter';
   if (keys.includes('preheat') && keys.length === 1) return 'preheat';
   if (keys.every(k => k === 'folds' || /^fold-\d+$/.test(k) || /^cold-(?:in|out)(?:-2)?$/.test(k))) return 'quick';
@@ -226,8 +231,9 @@ export function buildBakeLine(input: BakeLineInput): BakeLineModel {
   const tailEnd = input.bakeEnd && +input.bakeEnd > +input.bakeAt ? quarter(+input.bakeEnd) : null;
   const to = tailEnd ?? bake;
   // Starter lane: from the first starter row to the mix (or the band's end when the mix is not a row).
-  const mixRow = grouped.find(r => r.keys.includes('mix') || /start dough|pétri/i.test(r.labels.join(' ')));
-  const firstStarter = grouped.find(r => r.keys.some(k => k.startsWith('starter-')));
+  const mixRow = grouped.find(r => r.keys.includes('mix'));
+  const isStarterRow = (r: { keys: string[]; own: boolean }) => r.keys.some(k => k.startsWith('starter-')) || (r.own && !!input.startStarter);
+  const firstStarter = grouped.find(isStarterRow);
   const rawBand = input.starterBand && Number.isFinite(input.starterBand.from) ? input.starterBand : null;
   const laneEnd = mixRow ? +mixRow.at : rawBand ? rawBand.to : null;
   const lane = firstStarter && laneEnd !== null && +firstStarter.at < laneEnd ? { from: +firstStarter.at, to: laneEnd } : null;
@@ -249,6 +255,7 @@ export function buildBakeLine(input: BakeLineInput): BakeLineModel {
   const strictlyBusy = (t: number) => busy.some(b => b.from < t && t < b.to);
   const folds = input.actions.filter(a => /^fold-\d+$/.test(base(a.id))).map(a => quarter(+a.at));
   const labelled = new Set<LineSpell>();
+  const named = new Set<LineBusy>();
   const gapFor = (a: number, b: number): LineGap | null => {
     if (!(b > a)) return { from: a, to: b, parts: [] };
     // Cut the gap at busy edges, so a busy time is a part of its own with its label.
@@ -261,9 +268,12 @@ export function buildBakeLine(input: BakeLineInput): BakeLineModel {
       const spell = spells.find(s => s.from <= mid && mid < s.to && s.label) ?? null;
       const spellLabel = spell && spell.label && !labelled.has(spell) ? spell.label : undefined;
       if (spell && spellLabel) labelled.add(spell);
-      const { height, broken } = partHeight((p1 - p0) / HOUR, !!spellLabel || !!inBusy);
+      const busyText = inBusy && !named.has(inBusy) ? inBusy : null;
+      if (busyText) named.add(busyText);
+      const { height, broken } = partHeight((p1 - p0) / HOUR, !!spellLabel || !!busyText);
       parts.push({ from: p0, to: p1, height, broken, spell: spellAt(spells, mid), busy: inBusy, ...(spellLabel ? { spellLabel } : {}),
-        starter: starterSpans(p0, p1, lane, band), folds: folds.filter(t => t > p0 && t < p1).map(t => (t - p0) / (p1 - p0)) });
+        ...(busyText ? { busyLabel: busyText.label, ...(busyText.note ? { busyNote: busyText.note } : {}) } : {}),
+        starter: starterSpans(p0, p1, lane, band), folds: broken ? [] : folds.filter(t => t > p0 && t < p1).map(t => (t - p0) / (p1 - p0)) });
     }
     return { from: a, to: b, parts };
   };
@@ -273,7 +283,7 @@ export function buildBakeLine(input: BakeLineInput): BakeLineModel {
   const rows: LineRow[] = grouped.map(r => {
     const t = +r.at;
     const ready = band && mixRow && r.key === mixRow.key && band.label ? band.label : undefined;
-    return { ...r, inBusy: strictlyBusy(t), dot: dotFor(r.keys, r.bake), spell: r.bake ? 'oven' : spellAt(spells, t, 'start'),
+    return { ...r, inBusy: strictlyBusy(t), dot: dotFor(r.keys, r.bake, r.own && !!input.startStarter), spell: r.bake ? 'oven' : spellAt(spells, t, 'start'),
       starterLane: band && t >= band.from && t <= band.to && lane && t <= lane.to ? 'ready' : lane && t >= lane.from && t <= lane.to ? 'line' : null,
       ...(ready ? { starterReady: ready } : {}), day: lineDay(r.at, locale) };
   });

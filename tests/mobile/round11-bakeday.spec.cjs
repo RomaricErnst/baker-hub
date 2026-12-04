@@ -127,7 +127,8 @@ for(const lang of ['en','fr']){
    await jarRow.tap();
    await section(again,fr,fr?'Recette':'Recipe');
    const pizzaCard=await starterCard(again,fr);
-   await expect(pizzaCard.getByText(fr?'Sortir du frigo':'Remove from fridge',{exact:true})).toHaveCount(1);
+   // Round 43: the take-out is a row of Your plan's line (the card keeps the amounts).
+   await expect(again.locator('[data-recipe-plan-steps] li[data-line-row]').filter({hasText:fr?/Sortir le levain/:/(Take (the )?starter|Starter) out of the fridge/})).toHaveCount(1);
    await expect(pizzaCard.locator('[data-starter-feed-line]').filter({hasText:both})).toHaveCount(1);
    expect(await keepOf(pizzaCard)).toBe(loafKeep);
    await shot(again,`r11-pizza-shared-${lang}`);

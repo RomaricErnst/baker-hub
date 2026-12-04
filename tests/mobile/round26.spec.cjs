@@ -116,12 +116,13 @@ for(const lang of ['en','fr']){
    const at=await page.evaluate(([a,b])=>[new Date(a).getDay(),new Date(a).getHours(),new Date(b).getDay(),new Date(b).getHours(),new Date(b).getMinutes()],[s.startTime,s.eatTime]);
    expect(at[0]).toBe(2);expect(at[1]).toBeGreaterThanOrEqual(18);
    expect(at.slice(2)).toEqual([3,19,30]);
-   await page.locator('[data-plan-all-steps]').first().tap();
+   // Round 43: every row is on the Bake Line (no All steps chip).
    await shot(page,'b2-plan');
    const plan=await page.locator('[data-recipe-plan]').first().innerText(); // round 42: the chip sits in the plan's header
    console.log('PLAN',lang,plan.replace(/\n+/g,' | '));
    // No step during work hours or the night (the plan rows carry no busy tag).
-   await expect(page.getByText(fr?/pendant un moment occupé/:/during a busy time/).filter({visible:true})).toHaveCount(0);
+   await expect(page.locator('[data-plan-busy]')).toHaveCount(0);
+   await expect(page.locator('[data-recipe-plan] [data-line-dot][data-line-busy]')).toHaveCount(0); // round 43: no gold ring
   });
 
   test('B1: a late mix, the open step stays put, Adjust timing after the mix',async({context})=>{
