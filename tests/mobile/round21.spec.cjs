@@ -59,7 +59,9 @@ for(const fr of [false,true]){
    const text=(await plan.innerText()).replace(/\s+/g,' ');
    // The clock's own 23:00–07:00 preference already ends the evening before 11:00pm here: as on main (E1 moves only
    // what the baker's busy times allow; the take-out on a night's 7:00 edge is retention-round4-engine's).
-   await expect(plan.getByText(L(/busy time/,/indisponibilit/))).toHaveCount(0);
+   // Round 43: the busy tag is the screen-reader words and a gold ring (the line's summary says "No steps in your busy times").
+   await expect(plan.locator('[data-plan-busy]')).toHaveCount(0);
+   await expect(plan.locator('[data-line-dot][data-line-busy]')).toHaveCount(0);
    // No step inside the night: every shown time after 11:00pm on Thursday is 7:00am or later on Friday.
    const times=[...text.matchAll(fr?/\b(\d{1,2})h(\d{2})\b/g:/\b(\d{1,2}):(\d{2})(am|pm)\b/g)].map(m=>{let h=+m[1];if(!fr){if(m[3]==='pm'&&h<12)h+=12;if(m[3]==='am'&&h===12)h=0;}return h*60+ +m[2];});
    expect(times.filter(m=>m>23*60||m<7*60)).toEqual([]);

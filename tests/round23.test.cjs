@@ -32,7 +32,8 @@ test('2: the plan\'s first row is judged by the same busy rule as every other ro
   const page = read('app/[locale]/page.tsx');
   assert.match(page, /function planRowBusy\(key:string,at:Date\):boolean/);
   assert.match(page, /startBusy=\{recipeStartBusy\}/);
-  assert.match(page, /const all=\[\{key:startKey\?\?'start',at:round5\(startAt\),label:startLabel \?\? \(fr\?'Commencer':'Start'\),bake:false,own:true,busy:startBusy\}/);
+  // Round 43: the rows are grouped by the Bake Line (lineRows), the first row with its own busy tag.
+  assert.match(fs.readFileSync(path.join(__dirname, '../app/utils/bakeLine.ts'), 'utf8'), /\{ key: input\.startKey \?\? 'start', at: new Date\(quarter\(\+input\.start\)\), label: input\.startLabel \?\? \(fr \? 'Commencer' : 'Start'\), bake: false, own: true, busy: !!input\.startBusy \}/);
   // The starter's take-out at 11:15pm inside a 23:00–07:00 night is busy (a quick step, not on the edge).
   const av = require('../app/utils/scheduleAvailability.ts');
   const night = [+SG('2026-11-27T23:00:00'), +SG('2026-11-28T07:00:00')];

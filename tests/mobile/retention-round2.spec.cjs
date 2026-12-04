@@ -42,7 +42,8 @@ test('EN: Step done moves the bar and Go to at once; the overview opens on the s
  await divide.getByRole('checkbox',{name:'Step done',exact:true}).click();
  await expect(divide).toHaveAttribute('data-guide-done','true');
  // No reload, no minute tick: the bar and the overview's button follow the tick.
- await expect(bar(page)).toContainText('Next: ');
+ // Round 43: once the plan has started the bar says where the dough is and the next step ("Now: … at 7:30pm").
+ await expect(bar(page)).toContainText(/Now: .+ at \d/);
  await expect(bar(page)).not.toContainText('Divide and shape into balls');
  // "Go to: X", or X already open in the overview (Go to is hidden then: 16 Nov 2026 design review).
  const goTo=page.getByRole('button',{name:/^Go to: .+ →$/});

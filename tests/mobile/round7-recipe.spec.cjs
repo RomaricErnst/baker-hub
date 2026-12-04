@@ -97,34 +97,27 @@ for(const fr of [false,true]){
   await noOverflow(page);
   expect(errors).toEqual([]);
  });
- test(`${fr?'fr':'en'}: Your plan shows Poolish, Start Dough and Bake; All steps opens the rest`,async({page})=>{
+ test(`${fr?'fr':'en'}: Your plan shows every step on the Bake Line, Poolish, Start Dough and Bake included`,async({page})=>{
   const errors=[];page.on('pageerror',e=>errors.push(e.message));
   await open(page,seed('custom','poolish',GENERATED),fr);
   await toRecipe(page,fr);
   const plan=page.locator('[data-recipe-plan]:visible');
-  const rows=plan.locator('[data-recipe-plan-steps] li:not([data-plan-editor]):not([data-plan-strip])');
-  await expect(plan.locator('[data-plan-key-only]')).toHaveCount(1);
-  const keyText=await rows.allInnerTexts();
-  expect(keyText.length,keyText.join('|')).toBe(3);
-  expect(keyText[0]).toMatch(L(/Make Poolish/,/poolish/i));
-  expect(keyText[1]).toMatch(L(/Start Dough/,/Pétrir la pâte/));
-  expect(keyText[2]).toMatch(L(/Bake/,/Enfourner/));
+  // Round 43 (owner): the key-steps view and its All steps chip are gone; the line shows every row and the waits in words.
+  const rows=plan.locator('[data-recipe-plan-steps] li[data-line-row]');
+  await expect(plan.locator('[data-plan-key-only]')).toHaveCount(0);
+  await expect(plan.locator('[data-plan-all-steps]')).toHaveCount(0);
+  const text=await rows.allInnerTexts();
+  expect(text.length,text.join('|')).toBeGreaterThan(3);
+  expect(text[0]).toMatch(L(/Make Poolish/,/poolish/i));
+  expect(text.some(t=>L(/Start Dough/,/Pétrir la pâte/).test(t))).toBe(true);
+  expect(text.at(-1)).toMatch(L(/Bake/,/Enfourner/));
+  await expect(plan.locator('[data-recipe-plan-steps]')).toContainText(L(/fridge/,/réfrigérateur/));
   // The poolish's storage note stays on its row; both chosen times stay tappable.
   await expect(plan.locator('[data-plan-row-note]')).toHaveCount(1);
   await expect(plan.locator('[data-plan-edit]')).toHaveCount(2);
-  const toggle=plan.locator('[data-plan-all-steps]');
-  // Round 42 (4): a header chip, aria-pressed, the count in its accessible name.
-  await expect(toggle).toHaveAttribute('aria-pressed','false');
-  await expect(toggle).toHaveText(L('All steps','Toutes les étapes'));
-  const total=Number((await toggle.getAttribute('aria-label')).match(/\((\d+)\)/)[1]);
-  expect(total).toBeGreaterThan(3);
-  await toggle.tap();
-  await expect(rows).toHaveCount(total);
-  await expect(plan.locator('[data-recipe-plan-steps]')).toContainText(L(/fridge/,/réfrigérateur/));
-  await expect(toggle).toHaveAttribute('aria-pressed','true');
-  await toggle.tap();
-  await expect(rows).toHaveCount(3);
-  // The time stays editable from the short plan.
+  // The poolish's spell is named with its length in words.
+  await expect(plan.locator('[data-line-spell-label]').first()).toHaveText(/^Poolish · \d+ h( \d\d)?$/);
+  // The time stays editable from the plan.
   await plan.locator('[data-plan-edit="mix"]').tap();
   await expect(page.locator('[data-plan-editor]')).toBeVisible();
   await noOverflow(page);

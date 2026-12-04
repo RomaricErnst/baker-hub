@@ -1,0 +1,397 @@
+// The Bake Line (round 43, owner: "Vertical line + Dough route's big durations"). One drawing of the bake, seen
+// at several zooms: the Recipe's Your plan (vertical, beside the rows), the "Before your recipe" options
+// (a 24 px horizontal line on a shared time scale), the bake-day bar (a horizontal line with Now) and home.
+//
+// This file is the geometry only, pure and display-only: it reads the arrays the plan's rows, the guide and the
+// calendar already read (the rows' events, `schedule.availabilityActions`, the busy times, the starter's ready
+// band) and never changes a plan. Owner guardrails: no rise curve, no vertical axis, no dragging; every duration
+// is written in words; a busy band never carries a step count (a step in busy time is shown on its own dot);
+// the starter is a plain "ready" band, never a curve; no "Work" label.
+import { busyHit } from './scheduleAvailability';
+import { busyShadeLabel } from './busyWords';
+import { formatDuration } from './duration';
+import { formatClock } from './units';
+import { readyHours, readyLabel } from './peakTime';
+
+const HOUR = 3600000;
+const QUARTER = 900000;
+const quarter = (ms: number) => Math.round(ms / QUARTER) * QUARTER;
+
+export type LineSpellKind = 'room' | 'fridge' | 'out' | 'oven';
+export type LineDot = 'step' | 'quick' | 'preheat' | 'bake' | 'starter';
+
+export interface LineStepIn { key: string; at: Date; label: string; end?: Date; busy?: boolean }
+export interface LineBlock { from: Date; to: Date; label?: string }
+export interface LineAction { id: string; at: Date; end?: Date }
+
+export interface BakeLineInput {
+  locale: string;
+  /** The plan's first action (the rows' own first row), its key, label and busy tag as the rows have them. */
+  start: Date; startKey?: string | null; startLabel?: string; startBusy?: boolean;
+  /** The first action is a starter step (a take-out or a feed): its dot sits on the starter lane. */
+  startStarter?: boolean;
+  /** The rows' steps after the first one: the calendar's events (planCalendarEvents), each with the rows' busy tag. */
+  steps: LineStepIn[];
+  bakeAt: Date; bakeEnd?: Date | null; bakeLabel?: string;
+  /** Where the dough is: the scheduler's hands-on actions (schedule.availabilityActions). */
+  actions: LineAction[];
+  blocks?: LineBlock[];
+  /** Make Poolish / Make Biga, when the plan has one: its start and its name ("Poolish", "Biga"). */
+  preferment?: { at: Date; name: string } | null;
+  /** The starter's ready window (the solver's green band, `readyBand`), for a levain plan with a pre-mix feed. */
+  starterBand?: { from: number; to: number } | null;
+  /** Keys whose time the baker edits from the plan: such a row never shares its line (as the rows). */
+  editable?: string[];
+}
+
+export interface LineRow {
+  key: string; keys: string[]; at: Date; labels: string[];
+  bake: boolean; own: boolean;
+  /** The rows' own busy tag (rule E1, `busyHit`): drawn as a gold ring on the dot, never as a count on the band. */
+  busy: boolean;
+  /** The row's moment sits strictly inside a busy time (shading only). */
+  inBusy: boolean;
+  dot: LineDot;
+  /** Where the dough is at this row (the spell starting here, else the one it sits in). */
+  spell: LineSpellKind | null;
+  starterLane: 'line' | 'ready' | null;
+  /** "Starter ready 6–9am" under Start Dough, kept clear of the night shading (round 43, sourdough tester). */
+  starterReady?: string;
+  day: string;
+}
+
+export interface LineSpell { kind: LineSpellKind; from: number; to: number; label: string; words: string; preferment?: boolean }
+export interface LineBusy { from: number; to: number; label: string; note?: string }
+
+export interface LinePart {
+  from: number; to: number; height: number; broken: boolean;
+  spell: LineSpellKind | null;
+  busy: LineBusy | null;
+  /** The busy time's name and note, once per busy time (its first part); later parts are hatched only. */
+  busyLabel?: string; busyNote?: string;
+  /** The spell's length in words, once per spell, in the first part of its first gap: "Fridge · 18 h 45". */
+  spellLabel?: string;
+  /** Fractions of the part (0 top, 1 bottom). */
+  starter: { from: number; to: number; kind: 'line' | 'ready' }[];
+  folds: number[];
+}
+export interface LineGap { from: number; to: number; parts: LinePart[] }
+
+export interface BakeLineModel {
+  rows: LineRow[];
+  /** gaps[i]: the time from rows[i] to rows[i + 1] (null after the last row). */
+  gaps: (LineGap | null)[];
+  /** The oven, after the bake row, when the bake has an end. */
+  tail: LineGap | null;
+  spells: LineSpell[];
+  busy: LineBusy[];
+  starterBand: { from: number; to: number; label: string } | null;
+  /** Count of rows whose step is in a busy time (rule E1), for the summary. */
+  busySteps: number;
+  from: number; to: number;
+  /** The visually hidden sentence that leads the section. */
+  summary: string;
+}
+
+const isFr = (locale: string) => locale.startsWith('fr');
+const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+const base = (id: string) => id.replace(/-batch-\d+$/, '');
+
+const SPELL_NAME: Record<LineSpellKind, [string, string]> = {
+  room: ['Ambiante', 'Room temp'], fridge: ['Frigo', 'Fridge'], out: ['Hors du frigo', 'Out of the fridge'], oven: ['Four', 'Oven'],
+};
+function spellWords(kind: LineSpellKind, hours: string, fr: boolean, preferment?: string): string {
+  if (preferment) return fr ? `${hours} pour ${preferment === 'Biga' ? 'la biga' : 'le poolish'}` : `${hours} for the ${preferment.toLowerCase()}`;
+  if (kind === 'room') return fr ? `${hours} à température ambiante` : `${hours} at room temperature`;
+  if (kind === 'fridge') return fr ? `${hours} au frigo` : `${hours} in the fridge`;
+  if (kind === 'out') return fr ? `${hours} hors du frigo` : `${hours} out`;
+  return fr ? `${hours} au four` : `${hours} in the oven`;
+}
+
+/** Where the dough is between its actions: the bowl from the mix, the fridge between a cold-in and its cold-out,
+ *  the counter after the last exit, the oven from the bake. Times on the plan's quarter grid (as the rows). */
+export function lineSpells(input: Pick<BakeLineInput, 'actions' | 'bakeAt' | 'bakeEnd' | 'preferment' | 'locale'>): LineSpell[] {
+  const fr = isFr(input.locale);
+  const acts = input.actions.map(a => ({ id: base(a.id), at: quarter(+a.at) })).filter(a => Number.isFinite(a.at));
+  const bake = quarter(+input.bakeAt);
+  const spells: LineSpell[] = [];
+  const push = (kind: LineSpellKind, from: number, to: number, preferment?: string) => {
+    if (!(to > from)) return;
+    const hours = formatDuration((to - from) / HOUR, input.locale);
+    spells.push({ kind, from, to, preferment: !!preferment,
+      label: `${preferment ?? SPELL_NAME[kind][fr ? 0 : 1]} · ${hours}`, words: spellWords(kind, hours, fr, preferment) });
+  };
+  const mixes = acts.filter(a => a.id === 'mix' || a.id === 'autolyse').map(a => a.at);
+  const mix = mixes.length ? Math.min(...mixes) : null;
+  // The preferment, before the mix: one label for the whole of it, its fridge stretch drawn as the fridge.
+  if (input.preferment && mix !== null && quarter(+input.preferment.at) < mix) {
+    const p0 = quarter(+input.preferment.at);
+    const pin = acts.find(a => a.id === 'preferment-cold-in' && a.at >= p0 && a.at <= mix)?.at;
+    const pout = pin !== undefined ? acts.find(a => a.id === 'preferment-cold-out' && a.at >= pin && a.at <= mix)?.at ?? mix : undefined;
+    const name = input.preferment.name;
+    const total = formatDuration((mix - p0) / HOUR, input.locale);
+    const label = `${name} · ${total}`, words = spellWords('room', total, fr, name);
+    const parts: [LineSpellKind, number, number][] = pin === undefined ? [['room', p0, mix]]
+      : [['room', p0, pin], ['fridge', pin, pout!], ['room', pout!, mix]];
+    parts.filter(([, a, b]) => b > a).forEach(([kind, a, b], i) => spells.push({ kind, from: a, to: b, preferment: true, label: i === 0 ? label : '', words: i === 0 ? words : '' }));
+  }
+  if (mix !== null && mix < bake) {
+    const edges = acts.filter(a => /^cold-(?:in|out)(?:-2)?$/.test(a.id) && a.at >= mix && a.at <= bake).sort((a, b) => a.at - b.at);
+    let at = mix, inFridge = false, exited = false;
+    for (const e of edges) {
+      const into = e.id.startsWith('cold-in');
+      if (into === inFridge) continue;
+      push(inFridge ? 'fridge' : exited ? 'room' : 'room', at, e.at);
+      at = e.at; inFridge = into; if (!into) exited = true;
+    }
+    // After the last exit the dough is "out of the fridge" until the bake; a dough never chilled is at room temperature.
+    if (inFridge) push('fridge', at, bake);
+    else push(exited ? 'out' : 'room', at, bake);
+  }
+  const end = input.bakeEnd && +input.bakeEnd > +input.bakeAt ? quarter(+input.bakeEnd) : null;
+  if (end && end > bake) push('oven', bake, end);
+  return spells;
+}
+
+function spellAt(spells: LineSpell[], t: number, edge: 'start' | 'mid' = 'mid'): LineSpellKind | null {
+  // At a row the spell that starts there wins (the dough goes into the fridge AT this row).
+  const s = edge === 'start' ? spells.find(x => x.from <= t && t < x.to) ?? spells.find(x => x.to === t)
+    : spells.find(x => x.from <= t && t < x.to);
+  return s?.kind ?? null;
+}
+
+function dotFor(keys: string[], bake: boolean, starter = false): LineDot {
+  if (bake) return 'bake';
+  if (starter) return 'starter';
+  if (keys.every(k => k.startsWith('starter-'))) return 'starter';
+  if (keys.includes('preheat') && keys.length === 1) return 'preheat';
+  if (keys.every(k => k === 'folds' || /^fold-\d+$/.test(k) || /^cold-(?:in|out)(?:-2)?$/.test(k))) return 'quick';
+  return 'step';
+}
+
+/** The rows exactly as Your plan groups them: the first action, the steps, the bake, on the quarter grid; steps at
+ *  the same shown time share a row unless one of them is the first action, the bake or a time the baker edits. */
+export function lineRows(input: BakeLineInput): Omit<LineRow, 'inBusy' | 'spell' | 'starterLane' | 'starterReady' | 'dot' | 'day'>[] {
+  const fr = isFr(input.locale);
+  const editable = input.editable ?? [];
+  const all = [
+    { key: input.startKey ?? 'start', at: new Date(quarter(+input.start)), label: input.startLabel ?? (fr ? 'Commencer' : 'Start'), bake: false, own: true, busy: !!input.startBusy },
+    ...input.steps.map(s => ({ key: s.key, at: new Date(quarter(+s.at)), label: s.label, bake: false, own: false, busy: !!s.busy })),
+    { key: 'bake', at: new Date(quarter(+input.bakeAt)), label: input.bakeLabel ?? (fr ? 'Enfourner' : 'Bake'), bake: true, own: false, busy: false },
+  ].sort((a, b) => +a.at - +b.at || (a.own ? -1 : b.own ? 1 : 0));
+  const rows: { key: string; keys: string[]; at: Date; labels: string[]; bake: boolean; own: boolean; busy: boolean }[] = [];
+  for (const item of all) {
+    const last = rows[rows.length - 1];
+    if (last && +last.at === +item.at && !item.bake && !last.bake && !item.own && !last.own && !editable.includes(item.key) && !editable.includes(last.key)) {
+      last.labels.push(item.label); last.keys.push(item.key); last.busy = last.busy || item.busy;
+    } else rows.push({ key: item.key, keys: [item.key], at: item.at, labels: [item.label], bake: item.bake, own: item.own, busy: item.busy });
+  }
+  return rows;
+}
+
+/** The day header a row sits under ("Friday 4 Dec" / « vendredi 4 déc. »), as Your plan writes it. */
+export function lineDay(at: Date, locale: string): string {
+  const d = at.toLocaleDateString(isFr(locale) ? 'fr-FR' : 'en-GB', { weekday: 'long', day: 'numeric', month: 'short' });
+  return cap(d);
+}
+const shortDay = (ms: number, locale: string) => new Date(ms).toLocaleDateString(isFr(locale) ? 'fr-FR' : 'en-GB', { weekday: 'short' });
+const sameDay = (a: number, b: number) => new Date(a).toDateString() === new Date(b).toDateString();
+/** "7:00am", or "Sat 7:00am" / « sam. 7h00 » when the day differs from `ref`. */
+function clockFrom(ms: number, ref: number, locale: string): string {
+  const c = formatClock(new Date(ms), locale);
+  return sameDay(ms, ref) ? c : `${shortDay(ms, locale)} ${c}`;
+}
+
+/** A part's drawn height: short spells at their time (about 20 px an hour, nothing under 15 minutes), a spell over
+ *  3 h compressed to 72 px with a break mark, and room for its words. */
+export function partHeight(hours: number, text: boolean): { height: number; broken: boolean } {
+  const broken = hours > 3;
+  let height = hours <= 0.25 ? 0 : broken ? 72 : Math.round(hours * 20);
+  if (text) height = Math.max(height, 56);
+  return { height, broken };
+}
+
+/** Starter lane over [a, b]: the line from the first starter step to the mix, the ready band over it (fractions). */
+function starterSpans(a: number, b: number, lane: { from: number; to: number } | null, band: { from: number; to: number } | null) {
+  const out: { from: number; to: number; kind: 'line' | 'ready' }[] = [];
+  if (!(b > a)) return out;
+  const frac = (t: number) => Math.min(1, Math.max(0, (t - a) / (b - a)));
+  const clip = (from: number, to: number, kind: 'line' | 'ready') => { const f = Math.max(a, from), t = Math.min(b, to); if (t > f) out.push({ from: frac(f), to: frac(t), kind }); };
+  if (lane) clip(lane.from, lane.to, 'line');
+  if (band) clip(band.from, band.to, 'ready');
+  return out;
+}
+
+export function buildBakeLine(input: BakeLineInput): BakeLineModel {
+  const fr = isFr(input.locale), locale = input.locale;
+  const grouped = lineRows(input);
+  const spells = lineSpells(input);
+  const from = +grouped[0].at;
+  const bake = quarter(+input.bakeAt);
+  const tailEnd = input.bakeEnd && +input.bakeEnd > +input.bakeAt ? quarter(+input.bakeEnd) : null;
+  const to = tailEnd ?? bake;
+  // Starter lane: from the first starter row to the mix (or the band's end when the mix is not a row).
+  const mixRow = grouped.find(r => r.keys.includes('mix'));
+  const isStarterRow = (r: { keys: string[]; own: boolean }) => r.keys.some(k => k.startsWith('starter-')) || (r.own && !!input.startStarter);
+  const firstStarter = grouped.find(isStarterRow);
+  const rawBand = input.starterBand && Number.isFinite(input.starterBand.from) ? input.starterBand : null;
+  const laneEnd = mixRow ? +mixRow.at : rawBand ? rawBand.to : null;
+  const lane = firstStarter && laneEnd !== null && +firstStarter.at < laneEnd ? { from: +firstStarter.at, to: laneEnd } : null;
+  const hours = rawBand ? readyHours(rawBand) : null;
+  const band = rawBand && rawBand.to > from ? { from: rawBand.from, to: rawBand.to,
+    label: hours ? `${fr ? 'Levain' : 'Starter'} ${readyLabel(hours, fr)}` : '' } : null;
+  // Busy times inside the line, labelled with their own name (never "Work").
+  const steps = grouped.map(r => +r.at);
+  const busy: LineBusy[] = (input.blocks ?? []).map(b => ({ from: Math.max(+b.from, from), to: Math.min(+b.to, to), label: cap(busyShadeLabel(b.label ?? '', fr)), raw: b }))
+    .filter(b => b.to > b.from).sort((a, b) => a.from - b.from)
+    .map(b => {
+      // A long busy span with no step inside: "Nothing to do until 3:30pm" (the next step after its start).
+      const inside = steps.some(t => t > b.from && t < b.to);
+      const next = steps.find(t => t >= b.to);
+      const note = !inside && b.to - b.from >= 2 * HOUR && next !== undefined
+        ? (fr ? `Rien à faire avant ${clockFrom(next, b.to, locale)}` : `Nothing to do until ${clockFrom(next, b.to, locale)}`) : undefined;
+      return { from: b.from, to: b.to, label: `${b.label} · ${fr ? 'jusqu’à' : 'until'} ${clockFrom(+b.raw.to, b.from, locale)}`, ...(note ? { note } : {}) };
+    });
+  const strictlyBusy = (t: number) => busy.some(b => b.from < t && t < b.to);
+  const folds = input.actions.filter(a => /^fold-\d+$/.test(base(a.id))).map(a => quarter(+a.at));
+  const labelled = new Set<LineSpell>();
+  const named = new Set<LineBusy>();
+  const gapFor = (a: number, b: number): LineGap | null => {
+    if (!(b > a)) return { from: a, to: b, parts: [] };
+    // Cut the gap at busy edges, so a busy time is a part of its own with its label.
+    const cuts = [a, b, ...busy.flatMap(x => [x.from, x.to]).filter(t => t > a && t < b)].sort((x, y) => x - y);
+    const uniq = cuts.filter((t, i) => i === 0 || t !== cuts[i - 1]);
+    const parts: LinePart[] = [];
+    for (let i = 0; i < uniq.length - 1; i++) {
+      const p0 = uniq[i], p1 = uniq[i + 1], mid = (p0 + p1) / 2;
+      const inBusy = busy.find(x => x.from <= p0 && p1 <= x.to) ?? null;
+      const spell = spells.find(s => s.from <= mid && mid < s.to && s.label) ?? null;
+      const spellLabel = spell && spell.label && !labelled.has(spell) ? spell.label : undefined;
+      if (spell && spellLabel) labelled.add(spell);
+      const busyText = inBusy && !named.has(inBusy) ? inBusy : null;
+      if (busyText) named.add(busyText);
+      const { height, broken } = partHeight((p1 - p0) / HOUR, !!spellLabel || !!busyText);
+      parts.push({ from: p0, to: p1, height, broken, spell: spellAt(spells, mid), busy: inBusy, ...(spellLabel ? { spellLabel } : {}),
+        ...(busyText ? { busyLabel: busyText.label, ...(busyText.note ? { busyNote: busyText.note } : {}) } : {}),
+        starter: starterSpans(p0, p1, lane, band), folds: broken ? [] : folds.filter(t => t > p0 && t < p1).map(t => (t - p0) / (p1 - p0)) });
+    }
+    return { from: a, to: b, parts };
+  };
+  // A spell whose first part has no room (a quarter-hour gap) is labelled in its next gap: label pass in order.
+  const gaps = grouped.map((r, i) => i < grouped.length - 1 ? gapFor(+r.at, +grouped[i + 1].at) : null);
+  const tail = tailEnd && tailEnd > bake ? gapFor(bake, tailEnd) : null;
+  const rows: LineRow[] = grouped.map(r => {
+    const t = +r.at;
+    const ready = band && mixRow && r.key === mixRow.key && band.label ? band.label : undefined;
+    return { ...r, inBusy: strictlyBusy(t), dot: dotFor(r.keys, r.bake, r.own && !!input.startStarter), spell: r.bake ? 'oven' : spellAt(spells, t, 'start'),
+      starterLane: band && t >= band.from && t <= band.to && lane && t <= lane.to ? 'ready' : lane && t >= lane.from && t <= lane.to ? 'line' : null,
+      ...(ready ? { starterReady: ready } : {}), day: lineDay(r.at, locale) };
+  });
+  const busySteps = rows.filter(r => r.busy).length;
+  return { rows, gaps, tail, spells, busy, starterBand: band, busySteps, from, to,
+    summary: lineSummary({ spells, from, bake, busySteps, hasBusy: busy.length > 0, band, locale }) };
+}
+
+/** "Fri 6:00pm to Sat 7:30pm: 2 h 45 at room temperature, 18 h 45 in the fridge, 4 h out, then the bake.
+ *  No steps in your busy times." / « Du ven. 18h00 au sam. 19h30 : … puis la cuisson. Aucune étape pendant vos
+ *  indisponibilités. » */
+export function lineSummary(o: { spells: LineSpell[]; from: number; bake: number; busySteps: number; hasBusy: boolean; band: { label: string } | null; locale: string }): string {
+  const fr = isFr(o.locale);
+  const when = (ms: number) => `${shortDay(ms, o.locale)} ${formatClock(new Date(ms), o.locale)}`;
+  const pieces = o.spells.filter(s => s.kind !== 'oven' && s.words).map(s => s.words);
+  const head = fr ? `Du ${when(o.from)} au ${when(o.bake)} : ` : `${when(o.from)} to ${when(o.bake)}: `;
+  const body = pieces.length ? `${pieces.join(', ')}, ${fr ? 'puis la cuisson' : 'then the bake'}.` : (fr ? 'puis la cuisson.' : 'then the bake.');
+  const parts = [head + body];
+  if (o.band?.label) parts.push(`${o.band.label}.`);
+  if (o.hasBusy) parts.push(o.busySteps === 0 ? (fr ? 'Aucune étape pendant vos indisponibilités.' : 'No steps in your busy times.')
+    : fr ? `${o.busySteps} étape${o.busySteps > 1 ? 's' : ''} pendant vos indisponibilités.` : `${o.busySteps} step${o.busySteps > 1 ? 's' : ''} in your busy times.`);
+  return parts.join(' ');
+}
+
+// ── Horizontal zooms ──────────────────────────────────────────────────────────────────────────────────────
+
+export interface HLine {
+  width: number;
+  segments: { kind: LineSpellKind; x0: number; x1: number }[];
+  busy: { x0: number; x1: number; label: string }[];
+  dots: { key: string; x: number; dot: LineDot; busy: boolean; label: string; at: number }[];
+  folds: number[];
+  breaks: number[];
+  band: { x0: number; x1: number } | null;
+  now: number | null;
+}
+
+/** The time scale several lines share (the clash sheet's options): the earliest start to the latest end. */
+export function sharedScale(models: BakeLineModel[]): { from: number; to: number } {
+  return { from: Math.min(...models.map(m => m.from)), to: Math.max(...models.map(m => m.to)) };
+}
+
+/** Positions on a horizontal line of `width` px. `compress`: spells over 3 h shrink (a break mark each), as the
+ *  vertical line; off for the clash sheet, whose options compare on one true scale. */
+export function horizontalLine(model: BakeLineModel, opts: { width: number; from?: number; to?: number; compress?: boolean; now?: number; blocks?: readonly LineBlock[] }): HLine {
+  const from = opts.from ?? model.from, to = Math.max(opts.to ?? model.to, from + QUARTER);
+  const W = opts.width;
+  let x: (t: number) => number;
+  const breaks: number[] = [];
+  if (opts.compress) {
+    const anchors = [from, to, ...model.rows.map(r => +r.at), ...model.spells.flatMap(s => [s.from, s.to]), ...model.busy.flatMap(b => [b.from, b.to])]
+      .filter(t => t >= from && t <= to).sort((a, b) => a - b).filter((t, i, a) => i === 0 || t !== a[i - 1]);
+    const weight = (h: number) => h <= 3 ? h : 3 + (h - 3) * 0.15;
+    const cum: number[] = [0];
+    for (let i = 1; i < anchors.length; i++) cum.push(cum[i - 1] + weight((anchors[i] - anchors[i - 1]) / HOUR));
+    const total = cum[cum.length - 1] || 1;
+    x = (t: number) => {
+      const c = Math.min(to, Math.max(from, t));
+      let i = 0; while (i < anchors.length - 2 && anchors[i + 1] < c) i++;
+      const a = anchors[i], b = anchors[i + 1] ?? a;
+      const f = b > a ? (c - a) / (b - a) : 0;
+      return (cum[i] + f * ((cum[i + 1] ?? cum[i]) - cum[i])) / total * W;
+    };
+    for (let i = 1; i < anchors.length; i++) if (anchors[i] - anchors[i - 1] > 3 * HOUR) breaks.push(x((anchors[i] + anchors[i - 1]) / 2));
+  } else x = (t: number) => (Math.min(to, Math.max(from, t)) - from) / (to - from) * W;
+  const round = (n: number) => Math.round(n * 10) / 10;
+  return {
+    width: W,
+    segments: model.spells.filter(s => s.to > from && s.from < to).map(s => ({ kind: s.kind, x0: round(x(s.from)), x1: round(x(s.to)) })),
+    // On a shared scale the busy times are drawn across the whole scale (`blocks`), so every option shows the same night.
+    busy: (opts.blocks ? opts.blocks.map(b => ({ from: Math.max(+b.from, from), to: Math.min(+b.to, to), label: b.label ?? '' })).filter(b => b.to > b.from) : model.busy)
+      .map(b => ({ x0: round(x(b.from)), x1: round(x(b.to)), label: b.label })),
+    dots: model.rows.map(r => ({ key: r.key, x: round(x(+r.at)), dot: r.dot, busy: r.busy, label: r.labels.join(' · '), at: +r.at })),
+    folds: model.gaps.flatMap(g => g?.parts.flatMap(p => p.folds.map(f => round(x(p.from + f * (p.to - p.from))))) ?? []),
+    breaks: breaks.map(round),
+    band: model.starterBand ? { x0: round(x(model.starterBand.from)), x1: round(x(model.starterBand.to)) } : null,
+    now: opts.now !== undefined && opts.now >= from && opts.now <= to ? round(x(opts.now)) : null,
+  };
+}
+
+// ── Now (bake day) ────────────────────────────────────────────────────────────────────────────────────────
+
+const PLACE: Record<LineSpellKind, [string, string]> = {
+  room: ['à température ambiante', 'at room temperature'], fridge: ['au frigo', 'in the fridge'],
+  out: ['hors du frigo', 'out of the fridge'], oven: ['au four', 'in the oven'],
+};
+/** The next step in a few words: "out at 3:30pm" / « sortie à 15h30 ». */
+function nextWords(key: string, label: string, fr: boolean): string {
+  const k = base(key);
+  if (/^cold-out/.test(k)) return fr ? 'sortie à' : 'out at';
+  if (k === 'preheat') return fr ? 'préchauffage à' : 'preheat at';
+  if (k === 'bake') return fr ? 'cuisson à' : 'bake at';
+  if (/^cold-in/.test(k)) return fr ? 'au frigo à' : 'into the fridge at';
+  if (k === 'divide') return fr ? 'façonnage à' : 'shaping at';
+  if (k === 'folds' || /^fold-/.test(k)) return fr ? 'rabat à' : 'fold at';
+  return `${label.charAt(0).toLowerCase() + label.slice(1)} ${fr ? 'à' : 'at'}`;
+}
+
+/** The bar's first line once the plan has started: "Now: in the fridge · out at 3:30pm (in 5 h 30)" /
+ *  « Maintenant : au frigo · sortie à 15h30 (dans 5 h 30) ». The next step is the caller's (the clock's mark,
+ *  `clockMark`), so the line never moves on a tick. Null before the dough is made or after the bake. */
+export function nowLine(model: BakeLineModel, now: number, next: { key: string; label: string; at: number } | null, locale: string): string | null {
+  const fr = isFr(locale);
+  const spell = model.spells.find(s => s.from <= now && now < s.to && !s.preferment) ?? null;
+  if (!spell || !next || next.at <= now) return null;
+  // The parenthesis never breaks ("(in 5 h" / "30)" on two lines, the sourdough tester): no-break spaces inside it.
+  const left = formatDuration((quarter(next.at) - now) / HOUR, locale).replace(/ /g, '\u00a0');
+  const when = formatClock(new Date(quarter(next.at)), locale);
+  return fr ? `Maintenant : ${PLACE[spell.kind][0]} · ${nextWords(next.key, next.label, fr)} ${when} (dans\u00a0${left})`
+    : `Now: ${PLACE[spell.kind][1]} · ${nextWords(next.key, next.label, fr)} ${when} (in\u00a0${left})`;
+}

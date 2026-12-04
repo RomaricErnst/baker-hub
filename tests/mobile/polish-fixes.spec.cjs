@@ -58,6 +58,6 @@ test('the weighing help opens under the yeast row, at full width',async({page})=
  const box=await note.boundingBox(),vw=page.viewportSize().width;
  expect(box.width).toBeGreaterThan(vw*0.8);
  // Your plan: every time on the quarter hour.
- const times=await page.locator('[data-recipe-plan-steps] li span:first-child').allTextContents();
+ const times=await page.locator('[data-recipe-plan-steps] [data-plan-time]').allTextContents(); // round 43: the time cell of each row
  for(const t of times.filter(Boolean))expect(t).toMatch(/:(00|15|30|45)(am|pm)/);
 });

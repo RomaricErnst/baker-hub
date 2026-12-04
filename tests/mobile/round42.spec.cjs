@@ -118,9 +118,8 @@ for(const lang of ['en','fr']){
    await toBakeTime(page,fr);await generate(page,fr,'2026-12-03T19:00');
    const plan=page.locator('[data-recipe-plan]:visible');
    await expect(plan.locator('#bh-recipe-plan-title')).toHaveText(L('Your plan','Votre planning'));
-   const all=plan.locator('[data-plan-header] [data-plan-all-steps]');
-   await expect(all).toHaveText(L('All steps','Toutes les étapes'));await expect(all).toHaveAttribute('aria-pressed','false');
-   await all.tap();await expect(all).toHaveAttribute('aria-pressed','true');
+   // Round 43: the Bake Line shows every row, so the "All steps" chip is gone.
+   await expect(plan.locator('[data-plan-all-steps]')).toHaveCount(0);
    await oneLine(plan.locator('[data-plan-header] button'));
    const line=page.locator('[data-weekday-line]');
    await expect(line).toContainText(L('Weekday daytimes free?','Libre en journée en semaine ?'));

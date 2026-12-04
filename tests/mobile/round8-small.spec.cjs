@@ -80,19 +80,16 @@ for(const lang of ['en','fr']){
    const sum=page.getByText(fr?'Préparer le levain':'Prepare the starter',{exact:true});
    await sum.scrollIntoViewIfNeeded();await sum.tap();
    const card=page.locator('[data-starter-amount]').locator('xpath=..');
-   // The jar went into the fridge for the campagne (Thu 12 Nov 4:00pm), not at this bake's own answer (13 Nov 7:33am).
-   await expect(card).toContainText(fr?'jeu. 12 nov. · 16h00':'Thu 12 Nov · 4:00pm');
+   // Round 43: the starter's times are on Your plan's line (the card keeps the amounts). The jar's steps come first:
+   // out of the fridge on the quarter hour (7:02pm → 7:00pm), then the shared feed at the campagne's time (8:15, not 8:30).
+   const rows=page.locator('[data-recipe-plan-steps] li[data-line-row]');
+   await expect(rows.filter({hasText:fr?/^\s*19h00/:/^\s*7:00pm/}).first()).toBeAttached();
+   await expect(rows.filter({hasText:fr?'19h02':'7:02pm'})).toHaveCount(0);
+   await expect(rows.filter({hasText:fr?/^\s*8h15\s*Rafraîchir avant le pétrissage/:/^\s*8:15am\s*Last feed before mixing/})).toHaveCount(1);
+   await expect(rows.filter({hasText:fr?/^\s*8h30/:/^\s*8:30am/})).toHaveCount(0);
    await expect(card).not.toContainText(fr?'13 nov.':'13 Nov');
-   // Out of the fridge on the quarter hour (7:02pm → 7:00pm).
-   await expect(card).toContainText(fr?'jeu. 19 nov. · 19h00':'Thu 19 Nov · 7:00pm');
-   await expect(card).not.toContainText(fr?'19h02':'7:02pm');
-   // One feed, both amounts, at the campagne's time.
+   // One feed, both amounts.
    await expect(card.locator('[data-starter-feed-line]').filter({hasText:fr?/^Rafraîchir 1:1:1 pour les deux fournées · \d+\s*g\s*:\s*\d+\s*g pour Campagne, \d+\s*g pour .+$/:/^Feed 1:1:1 for both bakes · \d+ g: \d+ g for Campagne, \d+ g for .+$/})).toHaveCount(1);
-   await expect(card).toContainText(fr?'ven. 20 nov. · 8h15':'Fri 20 Nov · 8:15am');
-   // Your plan's starter strip shows the same shared feed (8:15), not the bake's own (8:30).
-   const strip=page.locator('[data-plan-strip] svg[role="img"]').first();
-   await expect(strip).toHaveAttribute('aria-label',fr?/8h15/:/8:15am/);
-   await expect(strip).not.toHaveAttribute('aria-label',fr?/8h30/:/8:30am/);
    await card.scrollIntoViewIfNeeded();
    await shot(page,`r8-follower-starter-card-${lang}`);
    // The levain build's flour (this dough's share of the shared feed) is what the list buys for the feeds:
@@ -131,7 +128,8 @@ for(const lang of ['en','fr']){
    const sum=page.getByText(fr?'Préparer le levain':'Prepare the starter',{exact:true});
    await sum.scrollIntoViewIfNeeded();await sum.tap();
    const card=page.locator('[data-starter-amount]').locator('xpath=..');
-   await expect(card).toContainText(fr?'ven. 13 nov. · 7h30':'Fri 13 Nov · 7:30am');
+   // Round 43: its own feed is on Your plan's line (8:30am), not the jar's shared one.
+   await expect(page.locator('[data-recipe-plan-steps] li[data-line-row]').filter({hasText:fr?/^\s*8h30\s*Rafraîchir avant le pétrissage/:/^\s*8:30am\s*Last feed before mixing/})).toHaveCount(1);
    await expect(card).not.toContainText(/both bakes|deux fournées/);
    await expect(card.locator('[data-starter-feed-line]').first()).toHaveText(/^1:1:1 · \d+ g /);
   });

@@ -83,7 +83,8 @@ for(const lang of ['en','fr']){
    await expect(page.locator('[data-navigator-when]:visible')).toHaveText(L(' · Tue 7:00am',' · mar. 7h00'));
    await noCut(page,'preparation');
    for(const at of ['2026-12-08T06:30','2026-12-08T18:00','2026-12-09T18:00']){await reopenAt(page,SGT(at));await noCut(page,'preparation @'+at);}
-   await expect(page.locator('[data-navigator-when]:visible')).toHaveText(L(' · 6:30pm',' · 18h30'));
+   // Round 43: under way, the bar's Now line carries the time (it may wrap; the time is never cut).
+   await expect(page.locator('.bh-navigator-current')).toContainText(L('6:30pm','18h30'));
    await page.screenshot({path:test.info().outputPath(`r30-loaf-prep-${lang}.png`)});
    expect(errors).toEqual([]);
   });

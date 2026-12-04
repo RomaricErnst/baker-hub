@@ -38,11 +38,10 @@ for(const lang of ['en','fr'])for(const [name,b] of Object.entries(bakers)){
   await install(page,{bh_session_v1:JSON.stringify(b.session)},Z(b.now));
   await page.goto(lang==='fr'?'/fr':'/');
   await page.getByRole('button',{name:w.resume}).first().tap();
-  const toggle=page.locator('[data-plan-all-steps]:visible').first();
-  await expect(toggle).toBeVisible();
-  if(await toggle.getAttribute('aria-pressed')==='false')await toggle.tap();
-  const plan=toggle.locator('xpath=ancestor::*[.//li][1]');
-  const rows=(await plan.locator('li').allInnerTexts()).map(t=>t.replace(/\s+/g,' ').trim());
+  // Round 43: Your plan shows every row on the Bake Line (no All steps chip).
+  const plan=page.locator('[data-recipe-plan-steps]:visible').first();
+  await expect(plan).toBeVisible();
+  const rows=(await plan.locator('li[data-line-row]').allInnerTexts()).map(t=>t.replace(/\s+/g,' ').trim());
   const into=rows.filter(t=>w.into.test(t)),out=rows.filter(t=>w.out.test(t));
   expect(into,rows.join(' | ')).toHaveLength(1);
   expect(out,rows.join(' | ')).toHaveLength(1);
@@ -65,10 +64,9 @@ test('en: Simple at 24 °C, a long plan moves the dough into the fridge once',as
  await install(page,{bh_session_v1:JSON.stringify(s)},Z('2026-11-26T04:00'));
  await page.goto('/');
  await page.getByRole('button',{name:words.en.resume}).first().tap();
- const toggle=page.locator('[data-plan-all-steps]:visible').first();
- await expect(toggle).toBeVisible();
- if(await toggle.getAttribute('aria-pressed')==='false')await toggle.tap();
- const rows=(await toggle.locator('xpath=ancestor::*[.//li][1]').locator('li').allInnerTexts()).map(t=>t.replace(/\s+/g,' ').trim());
+ const plan=page.locator('[data-recipe-plan-steps]:visible').first();
+ await expect(plan).toBeVisible();
+ const rows=(await plan.locator('li[data-line-row]').allInnerTexts()).map(t=>t.replace(/\s+/g,' ').trim());
  expect(rows.filter(t=>words.en.into.test(t)),rows.join(' | ')).toHaveLength(1);
  expect(rows.filter(t=>words.en.out.test(t)),rows.join(' | ')).toHaveLength(1);
  expect(rows.find(t=>words.en.shape.test(t)),rows.join(' | ')).toContain('1:15am');

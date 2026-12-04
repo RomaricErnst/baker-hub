@@ -22,6 +22,9 @@ import ScheduleTimeSlider from './ScheduleTimeSlider';
 import ScheduleClockInput from './ScheduleClockInput';
 import ScheduleKeyTimings, {type KeyTimingAnchor} from './ScheduleKeyTimings';
 import {assessScheduleDraft} from '../utils/scheduleDraft';
+import { buildBakeLine, sharedScale, type BakeLineModel } from '../utils/bakeLine';
+import { BakeLineMini } from './BakeLine';
+import { keyPlanEvents } from '../utils/planCalendar';
 import {recommendRipePoolish, ripenFixedPoolish, ripenPoolish, type PoolishPeakCheck} from '../utils/poolishRipeness';
 import { uncovered, type EntryPlan } from '../utils/yeastEntry';
 import {prefermentConditioningAction,withNightRule,proposeScheduleEdit, validateScheduleCandidate, findFixedBakeSchedule, recommendPreferment, laterBakeAlternative, scheduleEditSlots, type EditInput, type EditTimes} from '../utils/scheduleEdit';
@@ -8680,6 +8683,43 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
   },
   // eslint-disable-next-line react-hooks/exhaustive-deps
   [simpleOnlyFridgeClash,finalFridgeRemoval?.at.getTime(),isSourdough,yeastPctOverride,+pendingStart,+pendingEatTime,JSON.stringify(repairBlocks.map(b=>[+b.from,+b.to,b.label,b.shortWarmup])),kitchenTemp,preheatMin,mixerType,styleKey,numItems,mixingBatches,simpleSuggestion?.bake.getTime()]);
+  // Round 43 (Bake Line, zoom 2): each option of the "Before your recipe" sheet carries a 24 px line on one shared time
+  // scale (busy times hatched, steps in them ringed in gold), so the options compare at a glance. Each line is the
+  // option's own dough plan (the same builder as its validation) plus its starter steps; display only.
+  const sheetLineModels=useMemo(()=>{
+    if(!eatTimeSet||!starterDescribed||currentCandidateValid)return null;
+    const busy=uncovered(repairBlocks);
+    const build=(start:Date,bake:Date,blocks:AvailabilityBlock[],starterSteps:{key:string;at:Date;label:string}[]):BakeLineModel|null=>{
+      try{
+        const sched=buildSchedule(start,bake,blocks,kitchenTemp,preheatMin,mixerType,styleKey,numItems??4,mixingBatches,isSourdough,solverBulkFactor(),exitLeadMin,planLadder);
+        const actions=sched.availabilityActions??[];
+        const events=keyPlanEvents(actions,isFr,{});
+        const first=events.find(e=>e.key==='mix');
+        if(!first)return null;
+        const hit=(key:string,at:Date,end?:Date)=>(key.startsWith('starter')?starterBusyBlocks(busy):busy).some(b=>busyHit({id:key,at,end},+b.from,+b.to));
+        const steps=[...starterSteps,...events.filter(e=>e!==first)].filter(e=>+e.at>Date.now()-60000).map(e=>({key:e.key??String(+e.at),at:e.at,label:e.label,busy:hit(e.key??'',e.at)}));
+        const lead=steps.filter(e=>+e.at<+first.at).sort((a,b)=>+a.at-+b.at)[0];
+        const startRow=lead??{key:'mix',at:first.at,label:first.label,busy:hit('mix',first.at,first.end)};
+        return buildBakeLine({locale:isFr?'fr':'en',start:startRow.at,startKey:startRow.key,startLabel:startRow.label,startBusy:startRow.busy,startStarter:startRow.key.startsWith('starter'),
+          steps:lead?[{key:'mix',at:first.at,label:first.label,busy:hit('mix',first.at,first.end)},...steps.filter(e=>e!==lead)]:steps,
+          bakeAt:bake,actions,blocks:busy});
+      }catch{return null;}
+    };
+    const starterOf=(events?:readonly {kind:string;time:Date}[])=>(events??[]).filter(e=>['refresh','intermediate_refresh','pre_mix','fridge_out','fridge_in'].includes(e.kind)&&+e.time>Date.now())
+      .map((e,i)=>({key:`starter-${e.kind}-${i}`,at:new Date(e.time),label:e.kind}));
+    const lines=new Map<string,BakeLineModel>();
+    for(const c of sheetSuggestions){const m=build(c.start,c.bake,c.blocks??repairBlocks,starterOf(c.starter?.probe.result?.starterEvents));if(m)lines.set(`bake:${+c.bake}`,m);}
+    if(shortWarmupChoice){const m=build(pendingStart,shortWarmupChoice.bake,shortWarmupChoice.blocks,[]);if(m)lines.set('short',m);}
+    // Keep: the plan on screen, its starter steps in busy times included (they are the clash).
+    const keepStarter=simpleConflicts.filter(c=>c.action.id.startsWith('starter')).map((c,i)=>({key:`${c.action.id}-${i}`,at:c.action.at,label:c.action.id}));
+    const keep=build(pendingStart,pendingEatTime,repairBlocks,keepStarter);if(keep)lines.set('keep',keep);
+    if(!lines.size)return null;
+    return {lines,scale:sharedScale([...lines.values()]),busy};
+  },
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  [eatTimeSet,starterDescribed,currentCandidateValid,sheetSuggestions.map(c=>`${+c.start}:${+c.bake}`).join(),shortWarmupChoice?.bake.getTime(),+pendingStart,+pendingEatTime,simpleConflicts.map(c=>`${c.action.id}@${+c.action.at}`).join(),JSON.stringify(repairBlocks.map(b=>[+b.from,+b.to,b.label])),kitchenTemp,preheatMin,mixerType,styleKey,numItems,mixingBatches,isSourdough,planLadder,isFr]);
+  // On the warm card ground (the first option is the brown one), so the line keeps its contrast.
+  const optionLine=(key:string)=>{const m=sheetLineModels?.lines.get(key);return m?<span data-option-line={key} style={{display:'block',marginTop:10,padding:'4px 6px',borderRadius:8,background:'var(--warm)'}}><BakeLineMini model={m} scale={sheetLineModels!.scale} blocks={sheetLineModels!.busy}/></span>:null;};
   // Custom: only for busy-time clashes; a fridge exit alone keeps its own arrangement card.
   const customDecision=mode==='custom'&&simpleConflicts.length>0&&!simpleOnlyFridgeClash;
   // The bake-time question (Simple, and Custom before the recipe or from My bake) asks one
@@ -8734,6 +8774,7 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
               : <>{foldActionLabel(cleared.id,locale,mixingBatches)??conflictNames[cleared.id]?.[isFr?0:1]} · {at(cleared.at)}</>}</small>;
           })()}
           {simpleSuggestion.assistance?<small style={{display:'block',fontWeight:400}}>{isFr?`${simpleSuggestion.assistance} étapes demandent quelqu’un sur place`:`${simpleSuggestion.assistance} steps need someone at home`}</small>:null}
+          {optionLine(`bake:${+simpleSuggestion.bake}`)}
         </button>)}
         {/* A pinned mix the busy times no longer allow: the nearest mix that keeps this bake time (round 7, Task 2). */}
         {isSourdough&&unkeptPin?.nearest!=null&&+pendingStart===unkeptPin.mix&&sheetSuggestions.length<2&&<button type="button" className="bh-plan-option" data-nearest-mix style={optionCard} onClick={applyNearestKeptMix}>
@@ -8742,6 +8783,7 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
         {shortWarmupChoice&&!sheetSuggestions.some(c=>+c.bake===+shortWarmupChoice.bake)&&sheetSuggestions.length<2&&<button type="button" className="bh-plan-option" data-simple-short-warmup data-short-warmup-bake={+shortWarmupChoice.bake} style={optionCard} onClick={()=>{keepOven();setSimpleMoved({from:new Date(pendingEatTime),to:+shortWarmupChoice.bake});applySuggestedTarget({start:pendingStart,bake:shortWarmupChoice.bake,prefHours:prefOffsetH,blocks:shortWarmupChoice.blocks});}}>
           <strong style={{display:'block'}}>{isFr?`Enfourner à ${simpleTimeLabel(shortWarmupChoice.bake)}`:`Bake at ${simpleTimeLabel(shortWarmupChoice.bake)}`}</strong>{' '}<small style={{display:'block',fontWeight:400}}>{(()=>{const warm=formatDuration(shortWarmupChoice.warmMin/60,isFr?'fr':'en');
             return isFr?`Sortie du frigo à ${simpleTimeLabel(shortWarmupChoice.exitAt)}, quand vous êtes libre · ${warmWords(shortWarmupChoice.warmMin*60000,warm)}`:`Out of the fridge at ${simpleTimeLabel(shortWarmupChoice.exitAt)}, when you’re free · ${warmWords(shortWarmupChoice.warmMin*60000,warm)}`;})()}</small>
+          {optionLine('short')}
         </button>}
         {/* Round 37 (13): too little time for this dough: a faster style of the same family, from the style speed table,
             whose shortest plan fits before the requested bake. A plain option, never a second brown button. */}
@@ -8750,6 +8792,7 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
         </button>}
         {simpleOnlyFridgeClash&&finalFridgeRemoval&&<button type="button" className="bh-plan-option" data-simple-keep style={optionCard} onClick={()=>{keepOven();setFridgeRemovalCovered(true);}}>
           <strong style={{display:'block'}}>{isFr?`Garder ${fmtCardHM(pendingEatTime,isFr)}`:`Keep ${fmtCardHM(pendingEatTime,isFr)}`}</strong>{' '}<small style={{display:'block',fontWeight:400}}>{isFr?`Vous, ou quelqu’un d’autre, sortez la pâte à ${fmtCardHM(finalFridgeRemoval.at,isFr)}`:`You or someone else takes the dough out at ${fmtCardHM(finalFridgeRemoval.at,isFr)}`}</small>
+          {optionLine('keep')}
         </button>}
         {fromFridgeOption&&<button type="button" className="bh-plan-option" data-simple-from-fridge style={optionCard} onClick={()=>{keepOven();setBakeFromFridge(true,fromFridgeOption.blocks);}}>
           <strong style={{display:'block'}}>{isFr?'Cuire à la sortie du frigo':'Bake straight from the fridge'}</strong>{' '}<small style={{display:'block',fontWeight:400}}>{isFr?`Sortez les pâtons à ${fmtCardHM(fromFridgeOption.exitAt,isFr)}, pendant que le four chauffe`:`Take the loaves out at ${fmtCardHM(fromFridgeOption.exitAt,isFr)} while the oven heats`}</small>
@@ -8758,6 +8801,7 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
           <strong style={{display:'block'}}>{isFr?`Garder ${simpleTimeLabel(pendingEatTime)}`:`Keep ${simpleTimeLabel(pendingEatTime)}`}</strong>{' '}<small style={{display:'block',fontWeight:400}}>{simpleConflicts.length===1
             ?(isFr?'Je m’occupe de cette étape':'I’ll handle this step')
             :(isFr?`Je m’occupe de ces ${simpleConflicts.length} étapes`:`I’ll handle these ${simpleConflicts.length} steps`)}</small>
+          {optionLine('keep')}
         </button>}
         {mode==='custom'&&yeastPctOverride!==undefined&&!isSourdough&&onUseCalculatedYeast&&<button type="button" className="bh-plan-option" data-clash-use-calculated style={optionCard} onClick={onUseCalculatedYeast}>
           <strong style={{display:'block'}}>{isFr?'Utiliser la quantité de levure calculée':'Use the calculated yeast amount'}</strong>{' '}<small style={{display:'block',fontWeight:400}}>{isFr?'Le planning s’adapte à vos disponibilités':'The plan fits around your free time'}</small>

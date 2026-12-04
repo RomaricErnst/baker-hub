@@ -72,6 +72,9 @@ interface RecipeOutputProps extends WaterSettingsProps {
   usingPeak2?: boolean;
   feedRatio?: 1 | 2 | 4 | 5 | 10;
   starterLocation?: 'rt' | 'fridge';
+  /** Round 43: Your plan's Bake Line carries the starter's times and its ready band, so the starter card keeps
+   *  its grams, the feeds' amounts and its "Ready when" line only. */
+  starterTimesOnPlan?: boolean;
   onEditSetup?: () => void;
   onShare?: () => void;
 }
@@ -273,8 +276,10 @@ function jarRestLine(fr: boolean, grams: string, shared: boolean): string {
 function StarterPrepCard({
   sourdough, feedTime, feed2Time, fridgeOutTime, starterEvents = [], sharedStarterFeed, mixingTime,
   starterPeakTime, planningMode, usingPeak2,
-  feedRatio, starterLocation, locale, simple = false,
+  feedRatio, starterLocation, locale, simple = false, timesOnPlan = false,
 }: {
+  /** Round 43: the times are on Your plan's line; the card lists the feeds' amounts without them. */
+  timesOnPlan?: boolean;
   /** Simple says a feed in plain words (round 31, design D): "equal weights of starter, flour and water". */
   simple?: boolean;
   sourdough: { starterGramsMid: number; starterGramsMin: number; starterGramsMax: number } | null;
@@ -382,7 +387,11 @@ function StarterPrepCard({
       {/* Scheduled timeline */}
       {hasSchedule && (
         <div style={{ display:'flex', flexDirection:'column', gap: '8px' }}>
-          {events.length > 0 && events.map((event,index) => <div style={rowStyle} key={`${event.kind}:${index}`}>
+          {timesOnPlan && events.filter(event => ['refresh','intermediate_refresh','pre_mix'].includes(event.kind) && !event.isPast).map((event,index) => <div style={rowStyle} key={`${event.kind}:${index}`} data-starter-feed-row>
+            <div style={labelStyle}>{starterFeedLabelFor(event, events, isFr) ?? eventLabels[event.kind]}</div>
+            <div style={{...noteStyle,fontSize:14,color:'var(--char)'}} data-starter-feed-line>{sharedStarterFeed && +event.time === sharedStarterFeed.at ? sharedStarterFeed.line : describeFeed(event.feedingRatio)}</div>
+          </div>)}
+          {!timesOnPlan && events.length > 0 && events.map((event,index) => <div style={rowStyle} key={`${event.kind}:${index}`}>
             <div style={labelStyle}>{starterFeedLabelFor(event, events, isFr) ?? eventLabels[event.kind]}</div>
             {/* Fridge steps on the plan's quarter-hour grid (round 8, S8: "8:02am"). */}
             <div style={valueStyle}>{fmtFull(starterStepShownTime(event))}</div>
@@ -391,7 +400,7 @@ function StarterPrepCard({
             {event.bellPeakTime && event.kind !== 'known_peak' && <div style={noteStyle}>{isFr ? 'Pic de ce rafraîchi ' : 'This feed peaks '}{peakAround(event.bellPeakTime, isFr, { day: true })}</div>}
             {['fridge_in','fridge_out'].includes(event.kind) && event.cardNote && <div style={noteStyle}>{event.cardNote}</div>}
           </div>)}
-          {!events.length && feedTime && planningMode !== 'know_peak' && (
+          {!timesOnPlan && !events.length && feedTime && planningMode !== 'know_peak' && (
             <div style={rowStyle}>
               <div style={labelStyle}>
                 {usingPeak2
@@ -404,7 +413,7 @@ function StarterPrepCard({
               </div>
             </div>
           )}
-          {!events.length && fridgeOutTime && starterLocation === 'fridge' && (
+          {!timesOnPlan && !events.length && fridgeOutTime && starterLocation === 'fridge' && (
             <div style={rowStyle}>
               <div style={labelStyle}>
                 {isFr ? 'Sortir du frigo' : 'Remove from fridge'}
@@ -412,7 +421,7 @@ function StarterPrepCard({
               <div style={valueStyle}>{fmtFull(fridgeOutTime)}</div>
             </div>
           )}
-          {!events.length && usingPeak2 && feed2Time && (
+          {!timesOnPlan && !events.length && usingPeak2 && feed2Time && (
             <div style={rowStyle}>
               <div style={labelStyle}>
                 {isFr ? 'Deuxième rafraîchi' : 'Feed 2'}
@@ -425,7 +434,7 @@ function StarterPrepCard({
               </div>
             </div>
           )}
-          {!events.length && starterPeakTime && (
+          {!timesOnPlan && !events.length && starterPeakTime && (
             <div style={rowStyle}>
               <div style={labelStyle}>
                 {isFr ? 'Pic' : 'Peak'}
@@ -433,7 +442,7 @@ function StarterPrepCard({
               <div style={valueStyle}>{fmtFull(starterPeakTime)}</div>
             </div>
           )}
-          {mixingTime && <div style={rowStyle}><div style={labelStyle}>{isFr ? 'Incorporer au pétrissage' : 'Use when mixing'}</div><div style={valueStyle}>{fmtFull(mixingTime)}</div><div style={noteStyle}>{predictedPeak && peakGapMinutes !== null && (Math.abs(peakGapMinutes)<=30
+          {!timesOnPlan && mixingTime && <div style={rowStyle}><div style={labelStyle}>{isFr ? 'Incorporer au pétrissage' : 'Use when mixing'}</div><div style={valueStyle}>{fmtFull(mixingTime)}</div><div style={noteStyle}>{predictedPeak && peakGapMinutes !== null && (Math.abs(peakGapMinutes)<=30
             // "At" only when the times agree; a mix a few minutes off the peak is "near" it (18 Nov 2026 retention).
             ? (peakGapMinutes===0 ? (isFr ? `Au pic estimé (${fmtPeakFull(predictedPeak)}).` : `At its estimated peak (${fmtPeakFull(predictedPeak)}).`)
               : (isFr ? `Près du pic estimé (${fmtPeakFull(predictedPeak)}).` : `Near its estimated peak (${fmtPeakFull(predictedPeak)}).`))
@@ -471,7 +480,7 @@ function StarterPrepCard({
 export default function RecipeOutput({
   result, numItems, itemWeight, styleName, styleKey, mixerType, kitchenTemp, fridgeTemp = 6, fermEquivHours, totalColdHours = 0, mode = 'simple', view = { pct: false, cups: false }, onViewChange, onAdjustPct, onUndoAdjust, bakeType = 'pizza', ovenType = null, prefermentType,
   saveStatus, onSave, wastePct, flourBlend, explicitFlour = false, units,
-  starterEvents, sharedStarterFeed, mixingTime, feedTime, feed2Time, fridgeOutTime, starterPeakTime, planningMode, usingPeak2, feedRatio, starterLocation,
+  starterEvents, sharedStarterFeed, mixingTime, feedTime, feed2Time, fridgeOutTime, starterPeakTime, planningMode, usingPeak2, feedRatio, starterLocation, starterTimesOnPlan = false,
   afterIngredients, mixerConfirmed=false, onEditSetup, onShare, measuredWaterTemp, onMeasuredWaterTempChange, waterMethod, onWaterMethodChange, spiralIceConfirmed, onSpiralIceConfirmedChange, mixerCapacityG, mixingBatches, onMixingBatchesChange, waterSource, onWaterSourceChange,
 }: RecipeOutputProps) {
   const t = useTranslations();
@@ -1136,6 +1145,7 @@ export default function RecipeOutput({
             usingPeak2={usingPeak2}
             feedRatio={feedRatio}
             starterLocation={starterLocation}
+            timesOnPlan={starterTimesOnPlan}
             locale={locale}
           />
 
