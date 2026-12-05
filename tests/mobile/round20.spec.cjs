@@ -183,7 +183,7 @@ for(const fr of [false,true]){
    await expect(bar.locator('[data-recipe-next]')).toHaveAccessibleName(L('Shopping & prep →','Courses et prépa →'));
    expect(await fitsOneLine(bar.locator('[data-recipe-next]')),'Recipe button on one line').toBe(true);
    const add=page.locator('[data-add-fillings]:visible');
-   await expect(add).toHaveText(L('Add pizzas (optional)','Ajouter des pizzas (facultatif)'));
+   await expect(add).toHaveText(L('Choose toppings (optional)','Choisir les garnitures (facultatif)')); // round 45 (8)
    await add.tap();
    await expect(page.locator('[data-skip-fillings]')).toHaveCount(0);
    const companion=page.locator('[data-companion-action]:visible');

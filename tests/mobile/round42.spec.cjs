@@ -228,7 +228,7 @@ for(const lang of ['en','fr']){
     await f().tap();await page.waitForTimeout(600);
    }
    const ftChips=page.locator('[data-finetune-chips]:visible button');
-   await expect(ftChips).toHaveText([L('+ Oil','+ Huile'),L('+ Sugar','+ Sucre'),L('+ Water','+ Eau'),L('+ Fridge & temperatures','+ Frigo et températures')]);
+   await expect(ftChips).toHaveText([L('+ Oil','+ Huile'),L('+ Sugar','+ Sucre'),L('+ Water','+ Eau'),L('+ Fridge','+ Frigo')]); // round 45 (5)
    await expect(page.getByLabel(L('Oil, % of flour','Huile, % de farine'),{exact:true})).toHaveCount(0);
    await oneLine(ftChips);
    await page.locator('[data-finetune-chip="temps"]').tap();

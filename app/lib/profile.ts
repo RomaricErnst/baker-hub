@@ -166,6 +166,9 @@ export interface LastEquipment {
   kitchenTemp?: number; fridgeTemp?: number; flourPizza?: FlourBlend; flourBread?: FlourBlend;
   /** Round 37 (10): the commercial preferment of the last Custom bake, by family ('none' | 'poolish' | 'biga'). */
   prefPizza?: string; prefBread?: string;
+  /** Round 45 (4): the preferment the baker TAPPED on their last Custom bake, by family. The keys above also held a
+   *  preselection the baker only walked past, so they are no longer read (never shown as "As last time"). */
+  prefChosenPizza?: string; prefChosenBread?: string;
 }
 export function loadLastEquipment(): LastEquipment {
   if (typeof window === 'undefined') return {};
@@ -184,7 +187,7 @@ export function rememberLastEquipment({bakeType, oven, mixer, yeast, kitchenTemp
     if (typeof kitchenTemp === 'number' && Number.isFinite(kitchenTemp)) next.kitchenTemp = kitchenTemp;
     if (typeof fridgeTemp === 'number' && Number.isFinite(fridgeTemp)) next.fridgeTemp = fridgeTemp;
     if (flour && typeof flour === 'object' && flour.flour1) next[bakeType === 'bread' ? 'flourBread' : 'flourPizza'] = flour;
-    if (preferment === 'none' || preferment === 'poolish' || preferment === 'biga') next[bakeType === 'bread' ? 'prefBread' : 'prefPizza'] = preferment;
+    if (preferment === 'none' || preferment === 'poolish' || preferment === 'biga') next[bakeType === 'bread' ? 'prefChosenBread' : 'prefChosenPizza'] = preferment;
     localStorage.setItem(LAST_EQUIPMENT_KEY, JSON.stringify(next));
   } catch {}
 }

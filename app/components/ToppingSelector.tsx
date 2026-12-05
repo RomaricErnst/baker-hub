@@ -25,7 +25,7 @@ import { SHOPPING_NOTE_FR } from '../lib/shoppingNoteTranslations';
 import { shoppingAmount } from '../lib/doughShopping';
 import { pizzaQty, shopQty, toppingOilNote } from '../utils/shopAmount';
 import { filterPizzasByCourse, type Locale, type FlavorChip } from '../lib/toppingTypes';
-import SelectionCoverage from './pizzaParty/SelectionCoverage';
+import SelectionCoverage, { trimPicks } from './pizzaParty/SelectionCoverage';
 import BottomActions from './BottomActions';
 
 // ─── Ingredient chips ─────────────────────────────────────────
@@ -997,7 +997,9 @@ export function IngredientShoppingHelp({item,location,locale,onLocationChange,on
   </section>;
 }
 
-function ShoppingList({ qtys, locale, numItems, styleKey, recipeIngredients: recipeIngredientsIn, onGoPrep, onGoPizzas, onBackToRecipe, backLabel, active=true, storagePrefix="bh", baseReady=false }: {
+function ShoppingList({ qtys, locale, numItems, styleKey, recipeIngredients: recipeIngredientsIn, onGoPrep, onGoPizzas, onBackToRecipe, backLabel, active=true, storagePrefix="bh", baseReady=false, onTrimPicks }: {
+  /** Round 45 (10): more pizzas than balls: the list says so where the baker shops, with the one-tap fix. */
+  onTrimPicks?: () => void;
   qtys: Record<string, number>;
   locale: string;
   numItems: number;
@@ -1264,7 +1266,7 @@ function ShoppingList({ qtys, locale, numItems, styleKey, recipeIngredients: rec
       )}
       <div>{baseReady && totalSelected===0
         ? <p style={{fontSize:14,color:'var(--ash)',margin:'4px 0 12px'}}>{l==='fr'?'Aucune garniture sélectionnée':'No toppings selected'}{onGoPizzas&&<> · <button type="button" data-choose-pizzas onClick={onGoPizzas} style={{font:'inherit',color:'var(--terra)',background:'none',border:0,padding:'12px 0',margin:'-12px 0',textDecoration:'underline',textUnderlineOffset:3,cursor:'pointer'}}>{l==='fr'?'Ajouter des garnitures':'Add toppings'}</button></>}</p>
-        : <SelectionCoverage selected={totalSelected} planned={numItems} locale={locale} onChoose={onGoPizzas} />}</div>
+        : <SelectionCoverage selected={totalSelected} planned={numItems} locale={locale} onChoose={onGoPizzas} onRemoveExtra={onTrimPicks} />}</div>
       {/* List */}
       <div style={{ flex: 1, overflowY: 'auto', paddingBottom: '16px' }}>
         {/* Dough is the first thing to buy. Keeping it above the toppings
@@ -1490,6 +1492,8 @@ export default function ToppingSelector({ locale, numItems, activePill, onPillCh
       setInternalQtys(next);
     }
   };
+
+  const setAllQtys = (next: Qty) => { if (controlledQtys !== undefined) onQtysChange?.(next); else setInternalQtys(next); };
 
   // Summary open
   const [sumOpen, setSumOpen] = useState(false);
@@ -1785,7 +1789,10 @@ export default function ToppingSelector({ locale, numItems, activePill, onPillCh
                     const addText=l==='fr'?(extra===1?'ajoutez un pâton':`ajoutez ${extra} pâtons`):(extra===1?'add a ball':`add ${extra} balls`);
                     const removeText=l==='fr'?(extra===1?'retirez une pizza':`retirez ${extra} pizzas`):(extra===1?'remove a pizza':`remove ${extra} pizzas`);
                     const lead=l==='fr'?`${totalQty} pizzas pour ${numItems} pâton${numItems>1?'s':''} : `:`${totalQty} pizzas for ${numItems} ball${numItems>1?'s':''}: `;
-                    return <span data-over-pick>{lead}{onAddBalls?<button type="button" data-add-balls onClick={()=>onAddBalls(totalQty)} style={{minHeight:44,margin:'-12px 0',verticalAlign:'baseline',border:0,background:'none',color:'var(--terra)',textDecoration:'underline',textUnderlineOffset:2,padding:0,font:'inherit',fontWeight:'inherit',cursor:'pointer'}}>{addText}</button>:addText}{l==='fr'?` ou ${removeText}`:` or ${removeText}`}</span>;
+                    // Round 45 (10): both ways are one tap here; the bar keeps its usual way on (inform, never force).
+                    const link={minHeight:44,margin:'-12px 0',verticalAlign:'baseline',border:0,background:'none',color:'var(--terra)',textDecoration:'underline',textUnderlineOffset:2,padding:0,font:'inherit',fontWeight:'inherit',cursor:'pointer'} as const;
+                    const trim=()=>setAllQtys(trimPicks(qtys,numItems));
+                    return <span data-over-pick>{lead}{onAddBalls?<button type="button" data-add-balls onClick={()=>onAddBalls(totalQty)} style={link}>{addText}</button>:addText}{l==='fr'?' ou ':' or '}<button type="button" data-remove-extra onClick={trim} style={link}>{removeText}</button></span>;
                   })()
                 : l === 'fr' ? `${totalQty} sur ${numItems} choisie${totalQty > 1 ? 's' : ''}` : `${totalQty} of ${numItems} chosen`}</strong>{' · '}<button type="button" data-see-selection onClick={()=>setSummarySheetOpen(true)} style={{minHeight:44,margin:'-12px 0',verticalAlign:'baseline',border:0,background:'none',color:'var(--terra)',textDecoration:'underline',textUnderlineOffset:2,padding:0,font:'inherit',cursor:'pointer'}}>{l === 'fr' ? 'Voir ma sélection' : 'See my selection'}</button></>}
           </p>
@@ -2527,6 +2534,7 @@ export default function ToppingSelector({ locale, numItems, activePill, onPillCh
           onBackToRecipe={onBackToRecipe}
           backLabel={shoppingBackLabel}
           active={active}
+          onTrimPicks={() => setAllQtys(trimPicks(qtys, numItems))}
         />
 
         </>
@@ -2803,14 +2811,16 @@ export default function ToppingSelector({ locale, numItems, activePill, onPillCh
           {/* The bar goes back and forward only; the tally under the title opens the selection (14 Nov 2026 audit). */}
           {(!directSelectionReturn||selectionBackLabel)&&onSelectionBack&&<button type="button" className="bh-back-action" onClick={onSelectionBack}><BackLabel text={directSelectionReturn?selectionBackLabel:(l==='fr'?'Étape précédente':'Previous step')}/></button>}
           {/* Late toppings: the return is the back control, the shopping list the way on (16 Nov 2026 design review). */}
-          {selectionForward&&directSelectionReturn&&!selectionBackLabel&&onSelectionDone&&totalQty<=numItems&&<button type="button" className="bh-back-action" onClick={onSelectionDone}><BackLabel text={selectionDoneLabel}/></button>}
-          {selectionForward&&directSelectionReturn&&!selectionBackLabel&&totalQty<=numItems ? (()=>{
+          {/* Round 45 (10): more pizzas than balls no longer turns the bar into "Remove 2 pizzas": the line under the title
+              says it with both ways, the shopping list says it again, and the baker goes on (inform, don't force). */}
+          {selectionForward&&directSelectionReturn&&!selectionBackLabel&&onSelectionDone&&<button type="button" className="bh-back-action" onClick={onSelectionDone}><BackLabel text={selectionDoneLabel}/></button>}
+          {selectionForward&&directSelectionReturn&&!selectionBackLabel ? (()=>{
             const cta=oneLineCta(selectionForward.label);
             return <button type="button" className={cta.className} aria-label={cta['aria-label']} onClick={selectionForward.onClick} style={{...NEXT_CTA,width:'100%',minHeight:44}}>{cta.children}</button>;
           })() : (()=>{
-            const label=directSelectionReturn&&onSelectionDone ? (totalQty>numItems?(l==='fr'?`Retirer ${totalQty-numItems} pizza${totalQty-numItems>1?'s':''}`:`Remove ${totalQty-numItems} pizza${totalQty-numItems>1?'s':''}`):selectionDoneLabel) : totalQty === 0 ? (onSelectionDone&&!baseReady?(selectionDoneLabel??(l==='fr'?'Définir ma recette':'Set up my recipe')):(l === 'fr' ? 'Choisissez vos pizzas' : 'Choose your pizzas')) : (l === 'fr' ? `Voir ma sélection · ${totalQty} pizza${totalQty > 1 ? 's' : ''}` : `Review selection · ${totalQty} pizza${totalQty > 1 ? 's' : ''}`);
+            const label=directSelectionReturn&&onSelectionDone ? selectionDoneLabel : totalQty === 0 ? (onSelectionDone&&!baseReady?(selectionDoneLabel??(l==='fr'?'Définir ma recette':'Set up my recipe')):(l === 'fr' ? 'Choisissez vos pizzas' : 'Choose your pizzas')) : (l === 'fr' ? `Voir ma sélection · ${totalQty} pizza${totalQty > 1 ? 's' : ''}` : `Review selection · ${totalQty} pizza${totalQty > 1 ? 's' : ''}`);
             const oneLine=label&&/ →$/.test(label)?oneLineCta(label):null;
-            return <button type="button" disabled={selectionActionDisabled} className={oneLine?.className} aria-label={oneLine?.['aria-label']} onClick={() => (totalQty===0||(directSelectionReturn&&totalQty<=numItems))?onSelectionDone?.():setSummarySheetOpen(true)} style={{...NEXT_CTA,width:'100%',minHeight:44,opacity:selectionActionDisabled ? .65 : 1}}>
+            return <button type="button" disabled={selectionActionDisabled} className={oneLine?.className} aria-label={oneLine?.['aria-label']} onClick={() => (totalQty===0||directSelectionReturn)?onSelectionDone?.():setSummarySheetOpen(true)} style={{...NEXT_CTA,width:'100%',minHeight:44,opacity:selectionActionDisabled ? .65 : 1}}>
               {oneLine?oneLine.children:label}
             </button>;
           })()}

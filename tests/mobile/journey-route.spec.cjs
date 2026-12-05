@@ -43,7 +43,7 @@ for(const fr of [false,true])test(`${fr?'fr':'en'}: the whole route, without det
  // The Recipe goes on to shopping and preparation; pizzas are one optional row above the bar.
  const NEXT=L('Shopping & prep →','Courses et prépa →');
  await expect(bar(page).getByRole('button')).toHaveText([L('‹ My choices','‹ Mes choix'),NEXT]);
- await expect(page.locator('[data-add-fillings]:visible')).toHaveText(L('Add pizzas (optional)','Ajouter des pizzas (facultatif)'));
+ await expect(page.locator('[data-add-fillings]:visible')).toHaveText(L('Choose toppings (optional)','Choisir les garnitures (facultatif)')); // round 45 (8)
  await expect(page.locator('.bh-fillings-invitation')).toHaveCount(0);
  // Start Dough moves in place, on the Recipe: no trip to the timing screen.
  await expect(page.locator('[data-change-times]')).toHaveCount(0);

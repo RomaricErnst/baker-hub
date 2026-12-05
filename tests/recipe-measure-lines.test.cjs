@@ -19,10 +19,13 @@ test('a small cooling correction is one line of cool water; the ice method start
  a.doesNotMatch(fr,/glace|Après fonte/);
  // The split other instructions read agrees: no ice, all the water liquid.
  a.deepEqual({...WaterModule.waterSplit({waterGrams:405,targetTemp:21,kitchenTemp:22,fridgeTemp:4})},{water:405,ice:0,cool:true});
- // Just below and at the threshold.
- const at=grams=>WaterModule.waterSplit({waterGrams:grams,targetTemp:8,kitchenTemp:30,fridgeTemp:4});
- a.equal(at(245).ice,0);a.equal(at(245).cool,true);a.equal(at(245).water,245);
- a.equal(at(250).ice,50);a.equal(at(250).cool,false);
+ // Just below and at the threshold, for a small correction (the fridge would give under a third of the water).
+ const small=grams=>WaterModule.waterSplit({waterGrams:grams,targetTemp:25,kitchenTemp:30,fridgeTemp:4});
+ a.equal(small(1000).ice,0);a.equal(small(1000).cool,true);a.equal(small(1000).water,1000);
+ a.equal(small(1100).ice,50);a.equal(small(1100).cool,false);
+ // Round 45 (6): a large correction keeps its ice below 50 g (8 °C from a 30 °C room: the fridge would give 85 %).
+ const big=WaterModule.waterSplit({waterGrams:245,targetTemp:8,kitchenTemp:30,fridgeTemp:4});
+ a.equal(big.ice,49);a.equal(big.cool,false);
  const ice=water({waterGrams:300,targetTemp:8,kitchenTemp:30,locale:'fr'});
  a.match(ice,/60 g de glace/);a.match(ice,/Après fonte complète/);a.doesNotMatch(ice,/g glace/);
  a.match(water({waterGrams:300,targetTemp:8,kitchenTemp:30,locale:'en'}),/60 g ice/);

@@ -748,11 +748,16 @@ for(const bread of [false,true])test(`late ${bread?'bread':'pizza'} surplus keep
   for(let i=0;i<6;i++)await card.getByRole('button',{name:/^\+/}).tap();
  }
  await expect.poll(async()=>(await stored(page))?.numItems).toBe(4);
- // Pizzas say what to do about the surplus since round 6 (A8): "Retirer 2 pizzas".
- await page.getByRole('button',{name:bread?'Vérifier la quantité de pain':'Retirer 2 pizzas',exact:true}).tap();
- await expect(page.getByRole('dialog')).toBeVisible();
- await expect.poll(async()=>(await stored(page))?.numItems).toBe(4);
- await page.getByRole('dialog').getByRole('button',{name:/^Retour à la préparation/}).tap();
+ if(bread){
+  await page.getByRole('button',{name:'Vérifier la quantité de pain',exact:true}).tap();
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await expect.poll(async()=>(await stored(page))?.numItems).toBe(4);
+  await page.getByRole('dialog').getByRole('button',{name:/^Retour à la préparation/}).tap();
+ }else{
+  // Round 45 (10): the surplus is said under the title with both fixes; the bar goes back as usual (inform, don't force).
+  await expect(page.locator('[data-over-pick]')).toContainText('retirez 2 pizzas');
+  await page.getByRole('button',{name:/^Retour à la préparation/}).filter({visible:true}).last().tap();
+ }
  await expect(page.locator('.bh-navigator-current')).toContainText('Préparation');
  expect((await stored(page)).numItems).toBe(4);
 });

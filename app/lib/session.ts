@@ -112,6 +112,8 @@ export interface SessionData {
   flourChosen?: boolean;
   customKitchenConfirmed?: boolean;
   prefermentChosen?: boolean;
+  /** Round 45 (4): the preferment the baker tapped for this bake; only it becomes last time's preferment. */
+  prefermentTapped?: string;
   // How far the baker advanced, per flow. Optional: snapshots written before
   // this field existed restore fine, they just fall back.
   activeStep?: number;

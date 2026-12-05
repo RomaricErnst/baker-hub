@@ -41,6 +41,16 @@ export function waterPreparation(waterGrams: number, targetTemp: number, sourceT
  * it is not worth the step. The line then reads as one amount of cool water at
  * the target temperature; the ice method starts here. */
 export const ICE_METHOD_MIN_G = 50;
+/** Round 45 (6): below ICE_METHOD_MIN_G the ice was folded into "cool water", which the room-water line then gave as a
+ *  fridge/room split; at 28 °C with a spiral that read "about 11°C: 200 g from the fridge + 59 g at room temperature"
+ *  (41 g of ice). The split is exact only if the fridge water is at the fridge's own temperature: a jug put in hours
+ *  before, while fridges run about 3–8 °C and door bottles warmer. Its error grows with the fridge's share of the water
+ *  (each degree off in the fridge water is share × 1 °C in the mix), while ice is always at 0 °C and its cooling is
+ *  fixed by its latent heat. So ice is kept whenever the fridge would have to supply more than a third of the water
+ *  (a 3 °C error in the fridge water then stays within 1 °C), from ICE_SMALL_MIN_G (under half a cube is not weighed).
+ *  The energy is the same either way: only how the water reaches its temperature changes, never the target. */
+export const FRIDGE_SHARE_MAX = 1/3;
+export const ICE_SMALL_MIN_G = 10;
 export { WATER_FEEL_BANDS, waterFeel, waterFeelWords, type WaterFeel } from '../utils/waterFeel';
 /** The water/ice split shown on the water line; shared so other instructions
  * (the yeast dilution) count the same liquid water. `cool` marks a small ice
@@ -55,7 +65,10 @@ export function waterSplit({waterGrams,targetTemp,kitchenTemp,fridgeTemp,source=
   const target=direct?idealWaterTemp:targetTemp;
   const split=starting!=null&&target!=null ? direct ? directIcePreparation(waterGrams,target,starting) : waterPreparation(waterGrams,target,starting) : null;
   if(!split) return null;
-  return split.ice>0&&split.ice<ICE_METHOD_MIN_G ? {water:split.water+split.ice,ice:0,cool:true} : {...split,cool:false};
+  // The fridge's share of the water if the correction were made with fridge water instead (Infinity when it cannot).
+  const fridgeShare=starting!=null&&starting>fridgeTemp ? (starting-targetTemp)/(starting-fridgeTemp) : Infinity;
+  const iceWorthIt=split.ice>=ICE_METHOD_MIN_G||(split.ice>=ICE_SMALL_MIN_G&&fridgeShare>FRIDGE_SHARE_MAX);
+  return split.ice>0&&!iceWorthIt ? {water:split.water+split.ice,ice:0,cool:true} : {...split,cool:false};
 }
 /** The one water line on the recipe and on Start Dough: how to reach the temperature without
  *  a thermometer. help is true only when the preparation has steps worth a toggle (ice, or a

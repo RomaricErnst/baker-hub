@@ -60,7 +60,7 @@ test('equipment from the baker profile is preselected and named as such',async({
  await toCustom(page);
  const step=page.locator('#step-3:visible');
  // Round 35: the profile holds the usual oven (kneading left it): named as such, the Equipment step still to pass.
- await expect(step.locator('[data-equipment-profile]')).toHaveText('Your usual oven — check it for this bake.');
+ await expect(step.locator('[data-equipment-profile]')).toHaveText('Your usual oven'); // round 45 (2)
  await expect(step.locator('[aria-pressed="true"]')).toHaveCount(1);
  await expect(forward(page)).toBeEnabled();
 });

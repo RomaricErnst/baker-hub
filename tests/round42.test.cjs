@@ -84,7 +84,8 @@ test('6: the preferment reads its flour share and storage quietly, with Adjust a
 });
 
 test('7: Fine-tune opens on Hydration, Salt and Yeast; the rest from chips', () => {
-  for (const [en, fr] of [['Oil', 'Huile'], ['Sugar', 'Sucre'], ['Water', 'Eau'], ['Fridge & temperatures', 'Frigo et températures']])
+  // Round 45 (5): the fourth chip reads "Fridge" / « Frigo » so the row fits 320 px; its name keeps the full phrase.
+  for (const [en, fr] of [['Oil', 'Huile'], ['Sugar', 'Sucre'], ['Water', 'Eau'], ['Fridge', 'Frigo']])
     assert.match(page, new RegExp(`label:fr\\?'${fr}':'${en}'`));
   assert.match(page, /const showOil = oilAllowed && \(\(style\?\.oil \?\? 0\)>0/);
   assert.match(page, /const showTemps = !!ftOpen\.temps \|\| targetDoughTemp!==undefined \|\| wastePct!==undefined \|\| fridgeTemp!==6 \|\| fridgeTimeH!==undefined/);

@@ -122,7 +122,7 @@ for(const lang of ['en','fr']){
    test(`10: Custom Preferment step preselected (${last?'as last time':'fits your timing'})`,async({page})=>{
     test.setTimeout(180000);
     const errors=[];page.on('pageerror',e=>errors.push(e.message));
-    if(last)await page.addInitScript(()=>{if(!localStorage.getItem('bh_last_equipment_v1'))localStorage.setItem('bh_last_equipment_v1',JSON.stringify({prefPizza:'none'}));});
+    if(last)await page.addInitScript(()=>{if(!localStorage.getItem('bh_last_equipment_v1'))localStorage.setItem('bh_last_equipment_v1',JSON.stringify({prefChosenPizza:'none'}) /* round 45 (4): a tapped choice */);});
     await start(page,SGT('2026-12-02T11:00'),lang);
     await toBakeTime(page,fr);
     const time=page.getByLabel(fr?'Date et heure de cuisson':'Bake date and time',{exact:true});
@@ -140,7 +140,7 @@ for(const lang of ['en','fr']){
      await fwd().tap();
     }
     const note=page.locator('#step-8:visible [data-pref-preset]');
-    await expect(note).toHaveText(last?L('As last time — check it for this bake.','Comme la dernière fois — vérifiez-le pour cette fournée.'):L('Fits your timing','Adapté à votre timing'));
+    await expect(note).toHaveText(last?L('As last time','Comme la dernière fois'):L('Fits your timing','Adapté à votre timing'));
     await noOverflow(page);
     await page.screenshot({path:test.info().outputPath(`r37-preferment-${last??'fits'}-${lang}.png`)});
     expect(errors).toEqual([]);
