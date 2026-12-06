@@ -552,7 +552,9 @@ function singleFlour<T extends FlourBlend>(b: T): T {
     customFlour2Name: undefined, customFlour3Name: undefined, manualFlour2: undefined, manualFlour3: undefined};
 }
 
-export default function FlourPicker({ blend, onBlendChange, bakeType = 'pizza', mode = 'custom', styleKey, onManualEntryChange, recent = [], chosen = false }: FlourPickerProps) {
+export default function FlourPicker({ blend, onBlendChange, bakeType = 'pizza', mode = 'custom', styleKey, onManualEntryChange, recent = [], chosen = false, initialView = null, onViewChange }: FlourPickerProps & {
+  /** Round 47 (5): the page the baker was on (their flours, the catalogue, the blend), so Resume returns there. */
+  initialView?: 'list' | 'catalogue' | 'blend' | null; onViewChange?: (view: 'list' | 'catalogue' | 'blend' | null) => void }) {
   // Accordion
   const [openSection, setOpenSection] = useState<'search' | 'blend' | null>('search');
 
@@ -627,7 +629,8 @@ export default function FlourPicker({ blend, onBlendChange, bakeType = 'pizza', 
   const pickerOpen = pickerOverride ?? !blend.brandProduct;
   const setPickerOpen = (v: boolean) => { setPickerOverride(v ? true : null); setView(v ? 'catalogue' : 'list'); };
   // Round 46 (A): one page at a time: the baker's flours (list), another flour (catalogue), or the blend (blend).
-  const [view, setView] = useState<'list' | 'catalogue' | 'blend' | null>(null);
+  const [view, setView] = useState<'list' | 'catalogue' | 'blend' | null>(initialView);
+  useEffect(() => { onViewChange?.(view); }, [view]); // eslint-disable-line react-hooks/exhaustive-deps
   const listAvailable = recent.length > 0 || (chosen && !!blend.flour1) || !!blend.brandProduct;
   const shownView = view ?? (listAvailable ? 'list' : 'catalogue');
   const [blendFilterType, setBlendFilterType] = useState<string | null>(null);
@@ -942,7 +945,7 @@ export default function FlourPicker({ blend, onBlendChange, bakeType = 'pizza', 
           <button type="button" data-flour-back onClick={()=>{setView('list');setBlendShowFullSearch(false);setBlendRoad(null);window.scrollTo({top:0,behavior:'instant'});}} style={QUIET_BACK}>{isFr?'‹ Vos farines':'‹ Your flours'}</button>
           <h3 data-flour-page-title style={PAGE_TITLE}>{isFr?'Faire un mélange':'Make a blend'}</h3>
           <p style={{fontSize:15,margin:'0 0 12px',color:'var(--ash)'}}>{blend.flour2 ? (isFr?'Vos farines et leur part. Chaque changement s’applique à la recette.':'Your flours and their share. Each change applies to the recipe.') : (isFr?`Partez de ${blend.brandProduct}, puis ajoutez une deuxième farine.`:`Start from ${blend.brandProduct}, then add a second flour.`)}</p>
-          {!blend.flour2 && <div style={{marginBottom:12}}><FlourCard blend={blend} locale={locale} tag={isFr?'Votre farine':'Your flour'} sub={flourDetail(blend)} selected /></div>}
+          {/* Round 47 (Lyon): the base flour once (it was drawn twice). */}
           {!blend.flour2 && <div style={{marginBottom:12}}><FlourCard blend={blend} locale={locale} tag={isFr?'Votre farine':'Your flour'} sub={flourDetail(blend)} selected /></div>}
           {(
             <div style={{ scrollMarginTop: '80px' }}>

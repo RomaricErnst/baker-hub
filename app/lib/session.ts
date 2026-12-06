@@ -32,6 +32,10 @@ export interface SessionData {
   tab: string;
   bakeType: string | null;
   bakeName?: string;
+  /** Round 47 (3): the bake hour the automatic name was first shown with ("Pizza lunch" stays when the bake moves). */
+  nameHour?: number;
+  /** Round 47 (5): the flour step's page the baker was on. */
+  flourView?: 'list' | 'catalogue' | 'blend' | null;
   styleKey: string | null;
   numItems: number;
   itemWeight: number;

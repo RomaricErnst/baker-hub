@@ -22,7 +22,7 @@ export function journalTitle(entry: JournalEntry, locale: string): string {
   const name = entry.bakeName.trim();
   if (name) return name;
   if (!entry.bakeType) return locale === 'fr' ? 'Fournée' : 'Bake';
-  return bakeTitleName(entry.bakeType, entry.styleKey, entry.numItems, entry.eatTime != null ? new Date(entry.eatTime).getHours() : undefined, locale === 'fr', journalStyleName(entry, locale) ?? '');
+  return bakeTitleName(entry.bakeType, entry.styleKey, entry.numItems, typeof entry.session?.nameHour === 'number' ? entry.session.nameHour : entry.eatTime != null ? new Date(entry.eatTime).getHours() : undefined, locale === 'fr', journalStyleName(entry, locale) ?? '');
 }
 
 /** The style, as the subtitle when the title does not already say it. */
