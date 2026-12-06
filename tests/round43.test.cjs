@@ -223,7 +223,8 @@ test('round 44: each option says in words how many steps fall in the busy time, 
  const work={label:'Work · Fri, Dec 4',from:at(4,9),to:at(4,18)};
  assert.equal(L.busyStepsLine(model,[work],'en',{from:+at(4,8),to:+bake}),'No steps in your weekday daytime');
  assert.equal(L.busyStepsLine(model,[work],'fr',{from:+at(4,8),to:+bake}),'Aucune étape pendant vos journées en semaine');
- assert.equal(L.busyStepsLine(model,[night,work],'en',{from:+at(4,8),to:+bake}),'No steps in your busy times');
+ // Round 48 (8): sleep and work together are named.
+ assert.equal(L.busyStepsLine(model,[night,work],'en',{from:+at(4,8),to:+bake}),'No steps while you sleep or at work');
  assert.equal(L.busyStepsLine(model,[],'en'),null);
  for(const s of [L.busyStepsLine(model,[work],'en',{from:+at(4,8),to:+bake})]) assert.doesNotMatch(s,/\bWork\b/);
 });

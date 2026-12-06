@@ -67,7 +67,7 @@ for(const lang of ['en','fr']){
     if(await fwd(page).isDisabled()){const flour=page.getByText('Caputo Pizzeria',{exact:true}).filter({visible:true});if(await flour.count())await flour.first().tap();}
     await fwd(page).tap();await page.waitForTimeout(400);
    }
-   await expect(page.locator('#step-8:visible [data-pref-preset]')).toHaveText(L('Fits your timing','Adapté à votre timing'));
+   await expect(page.locator('#step-8:visible [data-pref-preset]')).toContainText(L('fits your timing','adapté à votre timing')); // round 48 (10): "Biga · fits your timing"
    await walkToFineTune(page,null);
    // 5: every chip on one row.
    const chips=page.locator('[data-finetune-chips]:visible button');

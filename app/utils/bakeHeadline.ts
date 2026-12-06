@@ -1,5 +1,5 @@
 import { breadNoun } from './breadNames';
-import { formatClock } from './units';
+import { dayMonth, formatClock } from './units';
 
 // The pizza style as a word in front of "pizzas" (EN) or after it (FR): "4 Neapolitan pizzas",
 // « 4 pizzas napolitaines ». FR agrees in number.
@@ -38,8 +38,7 @@ export function bakeWhat(bakeType: string | null | undefined, styleKey: string |
 /** "Sun 22 Nov, 7:00pm" / « dim. 22 nov. à 19h00 ». */
 export function bakeWhen(at: Date, locale: string): string {
   const fr = locale.startsWith('fr');
-  const lang = fr ? 'fr-FR' : 'en-GB';
-  const day = `${at.toLocaleDateString(lang, { weekday: 'short' })} ${at.getDate()} ${at.toLocaleDateString(lang, { month: 'short' })}`;
+  const day = dayMonth(at, locale);
   return fr ? `${day} à ${formatClock(at, locale)}` : `${day}, ${formatClock(at, locale)}`;
 }
 
@@ -54,9 +53,8 @@ export function bakeHeadline(bakeType: string | null | undefined, styleKey: stri
  *  "Sat 21 Nov · 9:00am · 2 baguettes". `each` is the weight of one pizza, already formatted. */
 export function recipeSummaryLine(bakeType: string | null | undefined, styleKey: string | null | undefined, count: number, bakeAt: Date | null | undefined, locale: string, each?: string | null): string {
   const fr = locale.startsWith('fr');
-  const lang = fr ? 'fr-FR' : 'en-GB';
   const when = bakeAt && Number.isFinite(+bakeAt)
-    ? [`${bakeAt.toLocaleDateString(lang, { weekday: 'short' })} ${bakeAt.getDate()} ${bakeAt.toLocaleDateString(lang, { month: 'short' })}`, formatClock(bakeAt, locale)]
+    ? [dayMonth(bakeAt, locale), formatClock(bakeAt, locale)]
     : [];
   let what: string;
   if (bakeType !== 'bread' && each) {

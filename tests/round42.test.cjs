@@ -62,14 +62,16 @@ test('4: Your plan carries its links as header chips; the weekday line is one sh
   // Round 43: the Bake Line shows every row, so the "All steps" chip is gone.
   assert.doesNotMatch(page, /\{fr\?'Toutes les étapes':'All steps'\}/);
   assert.match(page, /fr\?'Changer les heures':'Change times'/);
-  assert.match(page, /\{fr\?'Libre en journée en semaine \?':'Weekday daytimes free\?'\}/);
+  // Round 48 (9): the question names the steps that fall there.
+  assert.match(page, / on a weekday daytime \(\$\{range\}\)\. Free then\? /);
   assert.match(page, /if\(prof\?\.weekdayAsked\|\|blocks\.some\(b=>b\.label\.startsWith\('Work · '\)\)\)return null;/);
 });
 
 test('5: + Formula chip for Simple sourdough; the yeast row reads weight · spoon with a "?"', () => {
   assert.match(out, /simpleSourdough && chip\(formulaOn, fr \? 'Formule' : 'Formula', fr \? 'Afficher la formule complète' : 'Show the whole formula'/);
   assert.match(out, /aria-label=\{locale === 'fr' \? 'Comment mesurer la levure' : 'How to measure the yeast'\}/);
-  assert.match(out, /const yeastSub = yeastInfo \? \(yeastSpoon \|\| undefined\) : undefined;/);
+  // Round 48 (3): with Cups on, a dose no spoon reaches reads as a dilution in spoons.
+  assert.match(out, /const yeastSub = yeastInfo \? \(yeastSpoon \|\| spoonDilutionFor\(yeastInfo\.convertedGrams,yeastInfo\.yeastType\) \|\| undefined\) : undefined;/);
   assert.match(out, /'Avec une autre levure : ' : 'With another yeast: '/);
   // A preferment's stage keeps its own weighing disclosure; the direct dough's row has the "?".
   assert.doesNotMatch(out, /setWeighOpen/);

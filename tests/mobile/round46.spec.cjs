@@ -36,7 +36,11 @@ async function reopenAt(page,at,fr){
  // Away and back, as a baker comes back (the clock moves while the page is closed).
  const path=new URL(page.url()).pathname;
  await page.goto('about:blank');await page.clock.setSystemTime(new Date(at));await page.goto(path);
- const resume=page.getByRole('button',{name:fr?/^Reprendre/:/^Resume/}).first();if(await resume.isVisible().catch(()=>false))await resume.tap();
+ const resume=page.getByRole('button',{name:fr?/^Reprendre/:/^Resume/}).first();
+ // Round 48: wait for the page to settle on home's Resume or the bake (the bare isVisible check raced a slow load).
+ await expect(resume.or(page.locator('.bh-bake-navigator-trigger')).first()).toBeVisible({timeout:15000});
+ if(await resume.isVisible().catch(()=>false))await resume.tap();
+ await expect(page.locator('.bh-bake-navigator-trigger').first()).toBeVisible({timeout:15000});
  if(!(await page.locator('[data-prep-count-slot]').count()))await toPreparation(page,fr);
  await page.evaluate(()=>window.scrollTo(0,0));
 }
@@ -151,7 +155,7 @@ for(const lang of ['en','fr']){
    await reopenAt(page,SGT('2026-12-06T01:00'),fr);
    await expect(openStep(page)).toHaveCount(0);
    await expect(page.locator('[data-prep-now]')).toContainText(L(/^Now 1:00am · nothing to do until /,/^Maintenant 1h00 · rien à faire avant /));
-   await expect(line.locator('[data-strip-left]')).toContainText(L('left','encore'));
+   await expect(line.locator('[data-strip-left]')).toContainText(L(/^Now · .* until /,/^Maintenant · .* dans /)); // round 48 (7)
    const bar=page.locator('.bh-bake-navigator-trigger:visible').first();
    await expect(bar.locator('[data-navigator-sr]')).toContainText(L('Now: in the fridge','Maintenant : au frigo'));
    await page.screenshot({path:test.info().outputPath(`r46-prep-night-${lang}.png`)});

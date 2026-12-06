@@ -103,7 +103,8 @@ test('EN: mixing early with Step done records it and stays in Preparation (no se
  await resumeOne(page);
  await page.locator('.bh-bake-navigator-trigger').tap();
  await page.getByRole('navigation',{name:'Your bake',exact:true}).getByRole('button').filter({has:page.getByText('Preparation',{exact:true})}).tap();
- await page.locator('section[data-guide-title="Start Dough"]').getByRole('button').first().tap();
+ // Round 48 (2): entering Preparation opens the step the bar names when it is due within 2 h; a tap on an open row closes it.
+ { const sd=page.locator('section[data-guide-title="Start Dough"]'); if(!(await sd.getByRole('checkbox',{name:'Step done',exact:true}).isVisible()))await sd.getByRole('button').first().tap(); }
  await page.locator('section[data-guide-title="Start Dough"]').getByRole('checkbox',{name:'Step done',exact:true}).click();
  // A tick is the plan's time, never the minute of the tap (18 Nov 2026 retention round 4, owner's design).
  await expect.poll(async()=>(await stored(page)).execution?.actualAt??0).toBe(Date.parse('2026-11-20T12:00:00Z'));
@@ -149,7 +150,8 @@ test.describe('two bakes',()=>{
   // Round 46 (B): a wait (Pointage) has nothing to tick; the next action step is ticked instead.
   const nextAction=await page.locator('section[data-guide-phase="preparation"][data-guide-action="true"]:not([data-guide-done="true"])').first().getAttribute('data-guide-title');
   const bulk=page.locator(`section[data-guide-title="${nextAction}"]`);
-  await bulk.getByRole('button').first().tap();
+  await page.waitForTimeout(500);
+  if(!(await bulk.getByRole('checkbox',{name:'Étape faite',exact:true}).isVisible()))await bulk.getByRole('button').first().tap();
   await bulk.getByRole('checkbox',{name:'Étape faite',exact:true}).click();
   await expect(bulk).toHaveAttribute('data-guide-done','true');
   const openBake=async name=>{

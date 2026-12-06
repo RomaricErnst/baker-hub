@@ -10,7 +10,7 @@
 import { busyHit } from './scheduleAvailability';
 import { busyShadeLabel, busyKind } from './busyWords';
 import { formatCountdown, formatDuration } from './duration';
-import { formatClock } from './units';
+import { formatClock, enDateTag } from './units';
 import { readyHours, readyLabel } from './peakTime';
 
 const HOUR = 3600000;
@@ -61,7 +61,10 @@ export interface LineRow {
 }
 
 export interface LineSpell { kind: LineSpellKind; from: number; to: number; label: string; words: string; preferment?: boolean }
-export interface LineBusy { from: number; to: number; label: string; note?: string }
+/** Round 48 (8): sleep and work are hatched differently on every line; other busy times as work. */
+export type LineBusyKind = 'sleep' | 'work';
+export const lineBusyKind = (label: string | undefined): LineBusyKind => (label ?? '').endsWith(' night') ? 'sleep' : 'work';
+export interface LineBusy { from: number; to: number; label: string; note?: string; kind?: LineBusyKind }
 
 export interface LinePart {
   from: number; to: number; height: number; broken: boolean;
@@ -191,10 +194,10 @@ export function lineRows(input: BakeLineInput): Omit<LineRow, 'inBusy' | 'spell'
 
 /** The day header a row sits under ("Friday 4 Dec" / « vendredi 4 déc. »), as Your plan writes it. */
 export function lineDay(at: Date, locale: string): string {
-  const d = at.toLocaleDateString(isFr(locale) ? 'fr-FR' : 'en-GB', { weekday: 'long', day: 'numeric', month: 'short' });
+  const d = at.toLocaleDateString(isFr(locale) ? 'fr-FR' : enDateTag(), { weekday: 'long', day: 'numeric', month: 'short' });
   return cap(d);
 }
-const shortDay = (ms: number, locale: string) => new Date(ms).toLocaleDateString(isFr(locale) ? 'fr-FR' : 'en-GB', { weekday: 'short' });
+const shortDay = (ms: number, locale: string) => new Date(ms).toLocaleDateString(isFr(locale) ? 'fr-FR' : enDateTag(), { weekday: 'short' });
 const sameDay = (a: number, b: number) => new Date(a).toDateString() === new Date(b).toDateString();
 /** "7:00am", or "Sat 7:00am" / « sam. 7h00 » when the day differs from `ref`. */
 function clockFrom(ms: number, ref: number, locale: string): string {
@@ -202,6 +205,14 @@ function clockFrom(ms: number, ref: number, locale: string): string {
   return sameDay(ms, ref) ? c : `${shortDay(ms, locale)} ${c}`;
 }
 
+/** "Mon 7 – Thu 10 Dec" / « lun. 7 – jeu. 10 déc. » (round 48, 6); both months when they differ. */
+function dayRange(a: number, b: number, locale: string): string {
+  const fr = isFr(locale), lang = fr ? 'fr-FR' : 'en-GB';
+  const A = new Date(a), B = new Date(b);
+  const wd = (d: Date) => d.toLocaleDateString(lang, { weekday: 'short' }), mo = (d: Date) => d.toLocaleDateString(lang, { month: 'short' });
+  if (A.toDateString() === B.toDateString()) return `${wd(A)} ${A.getDate()} ${mo(A)}`;
+  return A.getMonth() === B.getMonth() ? `${wd(A)} ${A.getDate()} – ${wd(B)} ${B.getDate()} ${mo(B)}` : `${wd(A)} ${A.getDate()} ${mo(A)} – ${wd(B)} ${B.getDate()} ${mo(B)}`;
+}
 /** A part's drawn height: short spells at their time (about 20 px an hour, nothing under 15 minutes), a spell over
  *  3 h compressed to 72 px with a break mark, and room for its words. */
 export function partHeight(hours: number, text: boolean): { height: number; broken: boolean } {
@@ -248,12 +259,13 @@ export function buildBakeLine(input: BakeLineInput): BakeLineModel {
       // A long busy span with no step inside: "Nothing to do until 3:30pm" (the next step after its start).
       const inside = steps.some(t => t > b.from && t < b.to);
       const next = steps.find(t => t >= b.to);
-      const note = !inside && b.to - b.from >= 2 * HOUR && next !== undefined
+      // Round 48 (9): no "nothing to do until 7:00am" when the busy time itself ends at 7:00 (it said the same twice).
+      const note = !inside && b.to - b.from >= 2 * HOUR && next !== undefined && quarter(next) > quarter(+b.raw.to)
         ? (fr ? `rien à faire avant ${clockFrom(next, b.to, locale)}` : `nothing to do until ${clockFrom(next, b.to, locale)}`) : undefined;
       // Round 44: one dark line, "Asleep until 7:00am · nothing to do until 3:30pm"; the end's day only when it is
       // more than a day after the start (a night ends the next morning, the day header says which).
       const end = +b.raw.to, until = end - b.from < 24 * HOUR ? formatClock(new Date(end), locale) : clockFrom(end, b.from, locale);
-      return { from: b.from, to: b.to, label: `${b.label} ${fr ? 'jusqu’à' : 'until'} ${until}`, ...(note ? { note } : {}) };
+      return { from: b.from, to: b.to, label: `${b.label} ${fr ? 'jusqu’à' : 'until'} ${until}`, kind: lineBusyKind(b.raw.label), ...(note ? { note } : {}) };
     });
   const strictlyBusy = (t: number) => busy.some(b => b.from < t && t < b.to);
   const folds = input.actions.filter(a => /^fold-\d+$/.test(base(a.id))).map(a => quarter(+a.at));
@@ -277,6 +289,22 @@ export function buildBakeLine(input: BakeLineInput): BakeLineModel {
       parts.push({ from: p0, to: p1, height, broken, spell: spellAt(spells, mid), busy: inBusy, ...(spellLabel ? { spellLabel } : {}),
         ...(busyText ? { busyLabel: busyText.label, ...(busyText.note ? { busyNote: busyText.note } : {}) } : {}),
         starter: starterSpans(p0, p1, lane, band), folds: broken ? [] : folds.filter(t => t > p0 && t < p1).map(t => (t - p0) / (p1 - p0)) });
+    }
+    // Round 48 (6): several busy times in one long gap (a working week of nights and days while the starter rests)
+    // read as one row: "Mon 7 – Thu 10 Dec · starter rests in the fridge · nothing to do until Fri 9:15pm", hatched once.
+    const named3 = parts.filter(x => x.busyLabel);
+    if (named3.length >= 3 && b - a >= 48 * HOUR) {
+      const first = named3[0], last = [...parts].reverse().find(x => x.busy)!;
+      const before = grouped.find(r => +r.at === a), mid = (a + b) / 2;
+      const kind = spellAt(spells, mid);
+      const what = before && before.keys.some(k => /^starter-fridge_in/.test(k)) ? (fr ? 'le levain repose au frigo' : 'starter rests in the fridge')
+        : kind === 'fridge' ? (fr ? 'la pâte au frigo' : 'dough in the fridge') : kind === 'room' ? (fr ? 'la pâte lève' : 'dough rising') : '';
+      const range = dayRange(first.from, last.to - 1, locale);
+      const label = [range, what].filter(Boolean).join(' · ');
+      const note = fr ? `rien à faire avant ${clockFrom(b, a, locale)}` : `nothing to do until ${clockFrom(b, a, locale)}`;
+      const spellLabel = parts.find(x => x.spellLabel)?.spellLabel;
+      return { from: a, to: b, parts: [{ from: a, to: b, height: 72, broken: true, spell: spellAt(spells, mid), busy: first.busy,
+        busyLabel: cap(label), busyNote: note, ...(spellLabel ? { spellLabel } : {}), starter: starterSpans(a, b, lane, band), folds: [] }] };
     }
     return { from: a, to: b, parts };
   };
@@ -326,6 +354,8 @@ export function busyStepsLine(model: BakeLineModel, blocks: readonly LineBlock[]
   const kind = kinds.size === 1 ? [...kinds][0] : 'mixed';
   let where: string;
   if (kind === 'sleep') where = fr ? 'pendant votre sommeil' : 'while you sleep';
+  // Round 48 (8): the two presets together are named, not "busy times": "No steps while you sleep or at work".
+  else if (kinds.size === 2 && kinds.has('sleep') && kinds.has('weekday')) where = fr ? 'pendant votre sommeil ou au travail' : 'while you sleep or at work';
   else if (kind === 'weekday') where = fr ? 'pendant vos journées en semaine' : 'in your weekday daytime';
   else if (kind === 'other-bake' && labels.length === 1) { const name = labels[0].replace(/ · (?:other bake|autre fournée)$/, ''); where = fr ? `pendant votre autre fournée, ${name}` : `during your other bake, ${name}`; }
   else if (kind === 'named' && labels.length === 1) where = fr ? `pendant « ${labels[0]} »` : `during “${labels[0]}”`;
@@ -339,7 +369,7 @@ export function busyStepsLine(model: BakeLineModel, blocks: readonly LineBlock[]
 export interface HLine {
   width: number;
   segments: { kind: LineSpellKind; x0: number; x1: number }[];
-  busy: { x0: number; x1: number; label: string }[];
+  busy: { x0: number; x1: number; label: string; kind: LineBusyKind }[];
   dots: { key: string; x: number; dot: LineDot; busy: boolean; label: string; at: number }[];
   folds: number[];
   breaks: number[];
@@ -380,8 +410,8 @@ export function horizontalLine(model: BakeLineModel, opts: { width: number; from
     width: W,
     segments: model.spells.filter(s => s.to > from && s.from < to).map(s => ({ kind: s.kind, x0: round(x(s.from)), x1: round(x(s.to)) })),
     // On a shared scale the busy times are drawn across the whole scale (`blocks`), so every option shows the same night.
-    busy: (opts.blocks ? opts.blocks.map(b => ({ from: Math.max(+b.from, from), to: Math.min(+b.to, to), label: b.label ?? '' })).filter(b => b.to > b.from) : model.busy)
-      .map(b => ({ x0: round(x(b.from)), x1: round(x(b.to)), label: b.label })),
+    busy: (opts.blocks ? opts.blocks.map(b => ({ from: Math.max(+b.from, from), to: Math.min(+b.to, to), label: b.label ?? '', kind: lineBusyKind(b.label) })).filter(b => b.to > b.from) : model.busy)
+      .map(b => ({ x0: round(x(b.from)), x1: round(x(b.to)), label: b.label, kind: b.kind ?? 'work' })),
     dots: model.rows.map(r => ({ key: r.key, x: round(x(+r.at)), dot: r.dot, busy: r.busy, label: r.labels.join(' · '), at: +r.at })),
     folds: model.gaps.flatMap(g => g?.parts.flatMap(p => p.folds.map(f => round(x(p.from + f * (p.to - p.from))))) ?? []),
     breaks: breaks.map(round),

@@ -83,7 +83,9 @@ for(const fr of [false,true]){
    await neapolitan(page,fr,'2026-11-26T19:30');
    await section(page,fr,L('Preparation','Préparation'));
    const step=page.getByRole('button',{name:fr?/^Pétrir la pâte/:/^Start Dough/}).filter({visible:true}).first();
-   if(await step.count())await step.tap();
+   // Round 48 (2): entering Preparation opens the step the bar names when it is due within 2 h; a tap would close it.
+   await page.waitForTimeout(800);
+   if(await step.count()&&!(await page.locator('section[data-guide-phase="preparation"]:visible:has([id^="bake-step-"])').count()))await step.tap();
    const box=page.getByLabel(L('A question about this step?','Une question sur cette étape ?')).filter({visible:true}).first();
    // Round 27 (H3): the box opens from the step's own line, not from its tips.
    if(!(await box.count())){const line=page.getByRole('button',{name:L('Ask about this step','Poser une question sur cette étape'),exact:true}).filter({visible:true}).first();await line.scrollIntoViewIfNeeded();await line.tap();}

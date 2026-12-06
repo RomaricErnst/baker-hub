@@ -48,7 +48,9 @@ test('B1: a sourdough bake ignores the other bake’s short touches; the search 
   // Simple's card appears for any busy clash (no 12-row list of "I can cover this step").
   assert.match(picker, /simpleSuggestion\|\|simpleOnlyFridgeClash\|\|customDecision\|\|simpleConflicts\.length>0/);
   // "Bake at 2:30pm" has no second line "Bake · 2:30pm".
-  assert.match(picker, /cleared\.id==='bake'\)return null;/);
+  // Round 48 (8): a moved bake says by how much ("Bake 15 min later") instead of nothing.
+  assert.match(picker, /cleared\.id==='bake'\)\{/);
+  assert.match(picker, /data-suggest-diff/);
 });
 
 test('B1: replace or plan both, asked once; banners belong to their bake', () => {

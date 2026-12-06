@@ -1,4 +1,4 @@
-import { formatClock } from './utils/units';
+import { formatClock, usReader } from './utils/units';
 import { formatDuration } from './utils/duration';
 import { starterBuild } from './utils/starterBuild';
 import { BREAD_FERMENTATION_DEFAULTS, getBreadProtocol, breadActiveCookMinutes, breadPoachMinutes } from './utils/breadProfiles';
@@ -3001,6 +3001,8 @@ export function formatTime(d: Date, locale?: string): string {
     const months = fr
       ? ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.']
       : ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    // Round 48 (4): an American reader reads the month first ("Sun Dec 13").
+    if (!fr && usReader()) return `${days[d.getDay()]} ${months[d.getMonth()]} ${d.getDate()} ${formatClock(d, locale ?? 'en')}`;
     return `${days[d.getDay()]} ${d.getDate()} ${months[d.getMonth()]} ${formatClock(d, locale ?? 'en')}`;
   }
   return `${days[d.getDay()]} ${formatClock(d, locale ?? 'en')}`;

@@ -129,7 +129,8 @@ for(const lang of ['en','fr']){
    // Round 46 (C): the strip replaces the dots: the dough's places in words, a Now tick and the time left; no step
    // dots, no counts, no caption (steps live in Preparation). Screen readers hear the bar's sentence.
    await expect(line.locator('[data-strip-now]')).toHaveCount(1);
-   await expect(line.locator('[data-strip-left]')).toHaveText(L('5 h 30 left','encore 5 h 30'));
+   // Round 48 (7): "Now · 5 h 30 until <the next step>" above the bar.
+   await expect(line.locator('[data-strip-left]')).toHaveText(L(/^Now · 5 h 30 until \S/,/^Maintenant · \S.* dans 5 h 30$/));
    await expect(line.locator('[data-strip-seg="fridge"]')).toContainText(L('Fridge','Frigo'));
    await expect(line.locator('[data-line-dot], [data-line-caption], [data-line-count]')).toHaveCount(0);
    await expect(line.locator('[data-bake-strip]')).toHaveAttribute('aria-hidden','true');
@@ -141,11 +142,11 @@ for(const lang of ['en','fr']){
    const sheet=page.getByRole('dialog',{name:L('Your bake','Votre fournée'),exact:true});
    await expect(sheet).toBeVisible();
    await sheet.getByRole('button',{name:L('Done','Terminé'),exact:true}).tap();
-   // A hands-on step that is due: "<step> · now", still one line.
+   // A hands-on step that is due: "Now: <step>" (round 48, 2; it read "<step> · now"), still one line.
    await page.clock.setFixedTime(new Date(SGT('2026-12-05T19:31')));
    await page.reload();
    {const r=page.getByRole('button',{name:L(/^Resume/,/^Reprendre/)}).first();if(await r.count())await r.tap();}
-   await expect(page.locator('.bh-bake-navigator-trigger:visible [data-navigator-tail]').first()).toHaveText(L(' · now',' · maintenant'));
+   await expect(page.locator('.bh-bake-navigator-trigger:visible .bh-navigator-line').first()).toContainText(L('Now: ','Maintenant : '));
    await oneLineBar();
    // The line stays in view while the step is read.
    await page.evaluate(()=>window.scrollBy(0,800)); // mobile WebKit has no mouse wheel

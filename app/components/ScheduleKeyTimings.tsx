@@ -1,7 +1,7 @@
 'use client';
 import {useEffect,useId,useRef,useState,type ReactNode} from 'react';
 import type {AvailabilityBlock} from '../utils';
-import {formatPlanClock,formatLongDay} from '../utils/units';
+import {formatPlanClock,formatLongDay, enDateTag } from '../utils/units';
 import ScheduleClockInput from './ScheduleClockInput';
 import type {EditSlot} from '../utils/scheduleEdit';
 export type KeyTimingAnchor={id:string;name:string;at:number;from:number;to:number;editable:boolean;valid?:boolean;summary?:ReactNode;detail?:ReactNode;note?:ReactNode;control?:ReactNode;locked?:boolean;dayOnly?:boolean;
@@ -29,7 +29,7 @@ export function TimingWindows({slots,at,isFr,onSelect}:{slots:EditSlot[];at:numb
    if(!ranges.length)return null;
    const choose=(range:SlotWindow)=>onSelect(points.filter(p=>p.valid&&p.at>=range.from&&p.at<=range.to).reduce((best,p)=>Math.abs(p.at-at)<Math.abs(best.at-at)?p:best).at);
    return <div className="bh-window-day" key={key}>
-    <div className="bh-window-day-label">{new Date(points[0].at).toLocaleDateString(isFr?'fr-FR':'en-GB',{weekday:'short',day:'numeric',month:'short'})}</div>
+    <div className="bh-window-day-label">{new Date(points[0].at).toLocaleDateString(isFr?'fr-FR':enDateTag(),{weekday:'short',day:'numeric',month:'short'})}</div>
     <div className="bh-window-options">{ranges.map(range=><button type="button" key={range.from} aria-pressed={at>=range.from&&at<=range.to} onClick={()=>choose(range)}>{hm(range.from)}{range.to!==range.from?'–'+hm(range.to):''}</button>)}</div>
    </div>;
   })}
@@ -59,7 +59,7 @@ function TimingRow({anchor,isFr,onChange,check,cacheKey,open,onToggle,inline=fal
   };
   timer=setTimeout(batch,120);return()=>{cancelled=true;clearTimeout(timer);};
  },[id,from,to,canEdit,queryKey,open,result?.key]);
- const fmt=(value:number)=>`${new Date(value).toLocaleDateString(isFr?'fr-FR':'en-GB',{weekday:'short'})} ${formatPlanClock(new Date(value),isFr?'fr':'en')}`;
+ const fmt=(value:number)=>`${new Date(value).toLocaleDateString(isFr?'fr-FR':enDateTag(),{weekday:'short'})} ${formatPlanClock(new Date(value),isFr?'fr':'en')}`;
  const clock=formatPlanClock(new Date(at),isFr?'fr':'en');
  const windows=compatibleWindows(slots);
  const nearest=slots.filter(s=>s.valid).reduce<EditSlot|undefined>((best,s)=>!best||Math.abs(s.at-at)<Math.abs(best.at-at)?s:best,undefined);

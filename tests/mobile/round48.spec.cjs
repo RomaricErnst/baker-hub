@@ -1,0 +1,134 @@
+// @ts-check
+const {test,expect}=require('../../.ci-tools/node_modules/@playwright/test');
+
+// 6 Dec 2026 round 48 (CLAUDE.md, round 48): the fresh retest after round 47. Display and guidance only. EN/FR, en-US and
+// en-GB where an item is about them. Run at 320 and 390.
+test.use({serviceWorkers:'block'});
+const SGT=s=>Date.parse(s+'+08:00');
+const stored=page=>page.evaluate(()=>JSON.parse(localStorage.getItem('bh_session_v1')||'null'));
+async function start(page,at,lang,last){
+ await page.clock.install({time:new Date(at)});
+ await page.route('http://127.0.0.1:54321/**',r=>r.fulfill({status:401,contentType:'application/json',body:'{}'}));
+ await page.addInitScript(([p,l])=>{if(location.protocol==='about:')return;if(!localStorage.getItem('bh_profile_v1'))localStorage.setItem('bh_profile_v1',p);if(l&&!localStorage.getItem('bh_last_equipment_v1'))localStorage.setItem('bh_last_equipment_v1',l);},
+  [JSON.stringify({version:1,weekdayAsked:true}),JSON.stringify(last)]);
+ await page.goto(lang==='fr'?'/fr':'/');
+}
+const fwdB=page=>page.locator('.bh-batch-actions:visible [data-bh-forward]:visible');
+async function bakeTime(page,fr,bake){
+ const t=page.getByLabel(fr?'Date et heure de cuisson':'Bake date and time',{exact:true});
+ for(let i=0;i<4;i++){await page.waitForTimeout(300);await t.fill(bake);await t.blur();await page.waitForTimeout(300);if((await t.inputValue())===bake)break;}
+}
+async function neapolitan(page,fr,bake){
+ await page.getByRole('button',{name:'Pizza',exact:true}).tap();
+ await page.getByRole('button',{name:fr?'Napolitaine classique':'Classic Neapolitan',exact:true}).tap();
+ await page.getByRole('button',{name:fr?/^Quantité →$/:/^Quantity →$/}).tap();
+ await fwdB(page).first().tap();await fwdB(page).tap();
+ await bakeTime(page,fr,bake);
+ await page.getByRole('button',{name:fr?'Générer ma recette':'Generate my recipe',exact:true}).tap();
+ await keep(page);
+}
+async function keep(page){
+ const sheet=page.locator('[data-decision-sheet]');await page.waitForTimeout(1200);
+ if(await sheet.locator('[data-simple-keep-all], [data-simple-keep]').count())await sheet.locator('[data-simple-keep-all], [data-simple-keep]').first().tap();
+ await expect.poll(async()=>(await stored(page))?.recipeGenerated,{timeout:60000}).toBe(true);
+}
+async function toSection(page,re){
+ await page.locator('.bh-bake-navigator-trigger').first().tap();
+ await page.getByRole('dialog').getByRole('button',{name:re}).first().tap();
+}
+async function reopenAt(page,at,fr){
+ const path=new URL(page.url()).pathname;
+ await page.goto('about:blank');await page.clock.setSystemTime(new Date(at));await page.goto(path);
+ const resume=page.getByRole('button',{name:fr?/^Reprendre/:/^Resume/}).first();
+ await expect(resume.or(page.locator('.bh-bake-navigator-trigger')).first()).toBeVisible({timeout:15000});
+ if(await resume.isVisible().catch(()=>false))await resume.tap();
+ await expect(page.locator('.bh-bake-navigator-trigger').first()).toBeVisible({timeout:15000});
+ if(!(await page.locator('[data-prep-count-slot]').count()))await toSection(page,fr?/^Préparation/:/^Preparation/);
+ await page.evaluate(()=>window.scrollTo(0,0));
+}
+const openStep=page=>page.locator('section[data-guide-phase="preparation"]:visible:has([id^="bake-step-"])');
+async function noOverflow(page){expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1)).toBe(true);}
+
+
+async function focaccia(page,fr,bake){
+ await page.getByRole('button',{name:fr?'Pain & repas':'Bread & meals',exact:true}).tap();
+ await page.getByRole('button',{name:/^Focaccia/}).first().tap();
+ await page.getByRole('button',{name:fr?/^Quantité →$/:/^Quantity →$/}).tap();
+ await fwdB(page).first().tap();await fwdB(page).tap();
+ await bakeTime(page,fr,bake);
+ await page.getByRole('button',{name:fr?'Générer ma recette':'Generate my recipe',exact:true}).tap();
+ await keep(page);
+}
+for(const lang of ['en','fr']){
+ const fr=lang==='fr',L=(en,f)=>fr?f:en;
+ test.describe(`round 48 (${lang})`,()=>{
+  test.use({timezoneId:'Asia/Singapore',locale:fr?'fr-FR':'en-GB'});
+  test('2, 4, 5, 9, 11: the list opens on the bar\'s step; Next names the one after; shop by a day; the tray',async({page})=>{
+   test.setTimeout(240000);
+   const errors=[];page.on('pageerror',e=>errors.push(e.message));
+   await start(page,SGT('2026-12-09T19:00'),lang,{ovenBread:'standard_bread',mixer:'hand',kitchenTemp:18});
+   await focaccia(page,fr,'2026-12-12T12:00');
+   // 5: a day and a reason, never "Today: shopping" on a Wednesday.
+   await expect(page.locator('[data-plan-cue]')).toContainText(L(/^Shop before Thu evening: first step Fri /,/^Faites vos courses avant jeudi soir : première étape ven\. /));
+   await noOverflow(page);
+   await toSection(page,L(/^Preparation/,/^Préparation/));
+   const s=await stored(page);
+   // Open the last step early, then come back the next morning: the old card is not restored; the bar's next step opens.
+   await reopenAt(page,s.startTime+10*60000,fr);
+   await expect(page.locator('.bh-bake-navigator-trigger').first()).toContainText(L('Now: ','Maintenant : '));
+   await page.locator('section[data-guide-phase="preparation"][data-guide-title]:visible').last().getByRole('button').first().tap();
+   await reopenAt(page,SGT('2026-12-12T08:00'),fr);
+   await expect(openStep(page)).toHaveCount(1);
+   const opened=await openStep(page).getAttribute('data-guide-title');
+   expect(opened).toBe(L('Spread the dough in the tray','Étaler la pâte dans la plaque'));
+   const next=page.locator('[data-prep-next]:visible');
+   await expect(next).toHaveAccessibleName(new RegExp('^'+L('Next step: ','Étape suivante : ')));
+   expect(await next.getAttribute('aria-label')).not.toContain(opened);
+   // 11: the tray and its oil on the spread step. 4: "Not yet" on the quarter grid.
+   await expect(openStep(page).locator('[data-tray-size]')).toContainText(L(/^Tray about \d+ × \d+ cm \(\d+ × \d+ in\) · oil it with about \d tbsp olive oil/,/^Plaque d’environ \d+ × \d+ cm/));
+   await expect(openStep(page).locator('[data-not-yet]')).toContainText(/:(00|15|30|45)|h(00|15|30|45)/);
+   await noOverflow(page);
+   await page.screenshot({path:test.info().outputPath(`r48-prep-${lang}.png`)});
+   expect(errors).toEqual([]);
+  });
+  test('8: the sheet names sleep and work; each clashing step has its day and reason',async({page})=>{
+   test.setTimeout(200000);
+   await page.clock.install({time:new Date(SGT('2026-12-07T08:00'))});
+   await page.route('http://127.0.0.1:54321/**',r=>r.fulfill({status:401,contentType:'application/json',body:'{}'}));
+   await page.addInitScript(p=>{if(location.protocol==='about:')return;if(!localStorage.getItem('bh_profile_v1'))localStorage.setItem('bh_profile_v1',p);},
+    JSON.stringify({version:1,weekdayAsked:true,blockers:{sleep:{enabled:true,from:'23:00',to:'07:00'},work:{enabled:true,from:'09:00',to:'18:00'}}}));
+   await page.goto(fr?'/fr':'/');
+   await page.getByRole('button',{name:'Pizza',exact:true}).tap();
+   await page.getByRole('button',{name:fr?'Napolitaine classique':'Classic Neapolitan',exact:true}).tap();
+   await page.getByRole('button',{name:fr?/^Quantité →$/:/^Quantity →$/}).tap();
+   await fwdB(page).first().tap();await fwdB(page).tap();
+   await bakeTime(page,fr,'2026-12-09T12:30');
+   await page.getByRole('button',{name:fr?'Générer ma recette':'Generate my recipe',exact:true}).tap();
+   const sheet=page.locator('[data-simple-decision]').first();
+   await expect(sheet).toBeVisible({timeout:30000});
+   await expect(sheet.locator('[data-option-busy]').first()).toHaveText(L('No steps while you sleep or at work','Aucune étape pendant votre sommeil ou au travail'));
+   await sheet.locator('[data-clash-steps] summary').tap();
+   await expect(sheet.locator('[data-clash-steps] li').first()).toContainText(L(/Wed .*\(at work\)$/,/mer\. .*\(au travail\)$/));
+   await expect(sheet.locator('[data-suggest-diff]').first()).toContainText(L(/^Bake .* later/,/^Cuisson .* plus tard/));
+   await noOverflow(page);
+   await page.screenshot({path:test.info().outputPath(`r48-sheet-${lang}.png`)});
+  });
+ });
+}
+for(const [region,tz] of [['en-US','America/Los_Angeles'],['en-GB','Europe/London']]){
+ test.describe(`round 48 (${region})`,()=>{
+  test.use({timezoneId:tz,locale:region});
+  test('4: the reader\'s dates and oven temperatures',async({page})=>{
+   test.setTimeout(200000);
+   await start(page,Date.parse('2026-12-06T10:00:00-08:00'),'en',{ovenPizza:'home_oven_standard',mixer:'hand',kitchenTemp:22});
+   await neapolitan(page,false,'2026-12-13T18:30');
+   await expect(page.locator('body')).toContainText(region==='en-US'?'Sun Dec 13':'Sun 13 Dec');
+   await toSection(page,/^Baking/);
+   const go=page.locator('[data-guide-next]:visible');if(await go.count())await go.first().tap();
+   const body=page.locator('body');
+   if(region==='en-US')await expect(body).toContainText('480–525 °F / 250–275 °C');
+   else await expect(body).toContainText('250–275 °C / 480–525 °F');
+   await noOverflow(page);
+  });
+ });
+}

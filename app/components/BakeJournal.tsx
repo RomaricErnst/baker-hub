@@ -3,6 +3,7 @@
 // the entry sheet (rating, note, photos, resume, bake again, delete).
 // Same sheet shape as SessionViewer, without the account calls.
 import { useEffect, useRef, useState } from 'react';
+import { enDateTag } from '../utils/units';
 import { createPortal } from 'react-dom';
 import { SHEET_CLOSE, SHEET_TITLE } from '@/app/lib/navButtons';
 import { useLocale, useTranslations } from 'next-intl';
@@ -187,7 +188,7 @@ export function JournalEntrySheet({ entry: initial, units, signedIn, onClose, on
   const prefLead = current.session?.prefermentType && current.session.prefermentType !== 'none' && current.session.prefermentType !== 'levain' && typeof current.session.prefOffsetH === 'number' ? current.session.prefOffsetH * 3600000 : 0;
   const startAt = typeof current.session?.startTime === 'number' ? current.session.startTime - prefLead : null;
   const nextWeek = current.eatTime != null ? new Date(current.eatTime + 7 * 86400000) : null;
-  const nextWeekLabel = nextWeek ? nextWeek.toLocaleDateString(locale === 'fr' ? 'fr-FR' : 'en-GB', { weekday: 'short', day: 'numeric', month: 'short' }) : '';
+  const nextWeekLabel = nextWeek ? nextWeek.toLocaleDateString(locale === 'fr' ? 'fr-FR' : enDateTag(), { weekday: 'short', day: 'numeric', month: 'short' }) : '';
   const noteChanged = note !== current.note;
   // A bake still to come offers neither the rating nor Bake again (round 20, item 7): both belong after the bake.
   const future = current.eatTime != null && current.eatTime > openedAt;

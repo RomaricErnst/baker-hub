@@ -92,7 +92,8 @@ for(const lang of ['en','fr']){
    await generate(page,fr,'2026-12-03T19:00');
    const line=page.locator('[data-weekday-line]');
    // Round 42 (4): one short line.
-   await expect(line).toContainText(L('Weekday daytimes free?','Libre en journée en semaine ?'));
+   // Round 48 (9): the question names the step(s) that fall there.
+   await expect(line).toContainText(L(/on a weekday daytime \(.*\)\. Free then\?/,/en journée en semaine \(.*\)\. Êtes-vous libre \?/));
    await noOverflow(page);
    await line.scrollIntoViewIfNeeded();await page.screenshot({path:test.info().outputPath(`r37-weekday-line-${lang}.png`)});
    await line.locator('[data-weekday-busy]').tap();
@@ -142,7 +143,8 @@ for(const lang of ['en','fr']){
      await fwd().tap();
     }
     const note=page.locator('#step-8:visible [data-pref-preset]');
-    await expect(note).toHaveText(last?L('As last time','Comme la dernière fois'):L('Fits your timing','Adapté à votre timing'));
+    // Round 48 (10): the note names the method, above the cards ("Biga · fits your timing").
+    await expect(note).toContainText(last?L('As last time','Comme la dernière fois'):L('fits your timing','adapté à votre timing'));
     await noOverflow(page);
     await page.screenshot({path:test.info().outputPath(`r37-preferment-${last??'fits'}-${lang}.png`)});
     expect(errors).toEqual([]);

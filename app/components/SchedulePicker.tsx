@@ -1,12 +1,12 @@
 'use client';
 import {starterFeedLabelFor} from '../utils/starterBuild';
-import { ASLEEP, WEEKDAY_DAYTIMES, busyShadeLabel, busyWhen, hoursRange } from '../utils/busyWords';
+import { ASLEEP, WEEKDAY_DAYTIMES, busyShadeLabel, busyWhen, busyKind, hoursRange } from '../utils/busyWords';
 import { shortestHours } from '../utils/styleSpeed';
 import { BREAD_FERMENTATION_DEFAULTS, getBreadProtocol, breadActiveCookMinutes } from '../utils/breadProfiles';
 import { breadOvenQuestion, trayShapeTitle } from '../utils/breadNames';
 import { ovenClash, ovenBusyClause, ovenUseEnd, type OvenUse } from '../utils/ovenWindow';
 import { loadProfile, updateProfile, DEFAULT_BLOCKERS, loadCustomBusy, saveCustomBusy, type StandardBlocker, type CustomBusyTime } from '../lib/profile';
-import { formatClock, formatBakeDateTime } from '../utils/units';
+import { formatClock, formatBakeDateTime, enDateTag } from '../utils/units';
 import { useState, useMemo, useEffect, useRef, useId, useCallback } from 'react';
 import { useTranslations, useLocale } from 'next-intl';
 import { computePreMixStretchFactor, computeStarterPeakMs, mixNearPeak, planIntermediateFeeds, preMixRiseH, restStretchFactor } from '../utils/starterPeak';
@@ -428,7 +428,7 @@ export function otherBakeSpansText(spans: ReadonlyArray<{ from: Date; to: Date }
   const days: string[] = [];
   let lastDay = '';
   for (const span of spans) {
-    const day = span.from.toLocaleDateString(isFr ? 'fr-FR' : 'en-GB', { weekday: 'short' });
+    const day = span.from.toLocaleDateString(isFr ? 'fr-FR' : enDateTag(), { weekday: 'short' });
     const a = fmtCardHM(span.from, isFr), b = fmtCardHM(span.to, isFr);
     const range = !isFr && a.slice(-2) === b.slice(-2) ? `${a.slice(0, -2)}–${b}` : `${a}–${b}`;
     if (day === lastDay) days[days.length - 1] += `, ${range}`; else { days.push(`${day} ${range}`); lastDay = day; }
@@ -446,7 +446,7 @@ export function tooLateSentence(o: { start: Date; eat: Date; laterBake?: Date; s
   const { start, eat, laterBake, isFr } = o;
   const step = o.step ?? 'mix';
   const sameDay = (a: Date, b: Date) => a.toDateString() === b.toDateString();
-  const when = (d: Date, ref: Date) => sameDay(d, ref) ? fmtCardHM(d, isFr) : `${d.toLocaleDateString(isFr ? 'fr-FR' : 'en-GB', { weekday: 'short' })} ${fmtCardHM(d, isFr)}`;
+  const when = (d: Date, ref: Date) => sameDay(d, ref) ? fmtCardHM(d, isFr) : `${d.toLocaleDateString(isFr ? 'fr-FR' : enDateTag(), { weekday: 'short' })} ${fmtCardHM(d, isFr)}`;
   const now = new Date(o.now ?? Date.now());
   const startAt = when(start, now), eatAt = when(eat, start);
   const late = laterBake && +laterBake > +eat ? Math.round((+laterBake - +eat) / 900000) * 15 : 0;
@@ -8725,6 +8725,11 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
   [eatTimeSet,starterDescribed,currentCandidateValid,sheetSuggestions.map(c=>`${+c.start}:${+c.bake}`).join(),shortWarmupChoice?.bake.getTime(),+pendingStart,+pendingEatTime,simpleConflicts.map(c=>`${c.action.id}@${+c.action.at}`).join(),JSON.stringify(repairBlocks.map(b=>[+b.from,+b.to,b.label])),kitchenTemp,preheatMin,mixerType,styleKey,numItems,mixingBatches,isSourdough,planLadder,isFr]);
   // On the warm card ground (the first option is the brown one), so the line keeps its contrast.
   // Round 44: under the line, the same fact in words ("No steps while you sleep" / "2 steps while you sleep").
+  // Round 48 (8): each clashing step says its day and why: "Tue 2:15am (asleep)", "Tue 5:45pm (at work)".
+  const clashReason=(at:Date)=>{const b=repairBlocks.find(x=>+x.from<=+at&&+at<+x.to)??repairBlocks.find(x=>+x.from<=+at&&+at<=+x.to);if(!b)return '';
+    const k=busyKind(b.label??'');
+    const why=k==='sleep'?(isFr?'endormi':'asleep'):k==='weekday'?(isFr?'au travail':'at work'):k==='other-bake'?(isFr?'autre fournée':'other bake'):b.label?.trim()?b.label:(isFr?'indisponible':'busy');
+    return ` (${why})`;};
   const optionLine=(key:string)=>{const m=sheetLineModels?.lines.get(key);if(!m)return null;// Keep counts the clash itself, so its words and the sheet's sentence say the same number.
     const words=busyStepsLine(m,sheetLineModels!.busy,isFr?'fr':'en',sheetLineModels!.scale,key==='keep'?simpleConflicts.length:m.busyCount);
     return <><span data-option-line={key} style={{display:'block',marginTop:10,padding:'4px 6px',borderRadius:8,background:'var(--warm)'}}><BakeLineMini model={m} scale={sheetLineModels!.scale} blocks={sheetLineModels!.busy}/></span>
@@ -8739,7 +8744,7 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
         {simpleConflicts.length>1&&<details data-clash-steps style={{margin:'-6px 0 8px'}}>
           <summary className="bh-chevron" style={{minHeight:44,display:'flex',alignItems:'center',gap:4,cursor:'pointer',fontSize:15,color:'var(--terra)'}}>{isFr?'Voir lesquelles':'See which'}</summary>
           <ul style={{margin:'0 0 4px',paddingLeft:18,display:'grid',gap:4,fontSize:15,lineHeight:1.45,color:'var(--char)'}}>
-            {[...simpleConflicts].sort((a,b)=>+a.action.at-+b.action.at).map(conflict=><li key={conflict.action.id+':'+(+conflict.action.at)}>{simpleConflictName(conflict.action)} · {simpleTimeLabel(conflict.action.at)}</li>)}
+            {[...simpleConflicts].sort((a,b)=>+a.action.at-+b.action.at).map(conflict=><li key={conflict.action.id+':'+(+conflict.action.at)}>{simpleConflictName(conflict.action)} · {conflict.action.at.toLocaleDateString(isFr?'fr-FR':'en-GB',{weekday:'short'})} {simpleTimeLabel(conflict.action.at)}{clashReason(conflict.action.at)}</li>)}
           </ul>
         </details>}
         {/* Round 27 (S1, the commuter case): the plan shown is the one with the fewest steps in busy times; when even it
@@ -8774,9 +8779,16 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
               ?`${later} · pétrissage ${at(simpleSuggestion.start)}`
               :`${later} · start ${at(simpleSuggestion.start)}`}</small>;
             const cleared=simpleSuggestion.clearedAction;
-            // The bake itself moved: the title already says it ("Bake at 2:30pm"), no second line (round 28, B1).
-            if(!cleared||/^mix|start/.test(cleared.id)||cleared.id==='bake')return null;
-            return <small style={{display:'block',fontWeight:400}}>{/cold-out/.test(cleared.id)
+            // Round 48 (8): the bake itself moved: the card says how it differs from the time asked ("Bake 15 min later").
+            if(!cleared||/^mix|start/.test(cleared.id)||cleared.id==='bake'){
+              const minutes=Math.round((+simpleSuggestion.bake-+pendingEatTime)/900000)*15;
+              if(!minutes)return null;
+              const d=formatDuration(Math.abs(minutes)/60,isFr?'fr':'en');
+              return <small style={{display:'block',fontWeight:400}} data-suggest-diff>{isFr?`Cuisson ${d} plus ${minutes>0?'tard':'tôt'}`:`Bake ${d} ${minutes>0?'later':'earlier'}`}</small>;
+            }
+            const movedMin=Math.round((+simpleSuggestion.bake-+pendingEatTime)/900000)*15;
+            const movedBy=movedMin?`${isFr?'Cuisson ':'Bake '}${formatDuration(Math.abs(movedMin)/60,isFr?'fr':'en')} ${movedMin>0?(isFr?'plus tard':'later'):(isFr?'plus tôt':'earlier')} · `:'';
+            return <small style={{display:'block',fontWeight:400}}><span data-suggest-diff>{movedBy}</span>{/cold-out/.test(cleared.id)
               // Say why the exit moved: it now waits until you're free, so the warm-up is shorter.
               ? (()=>{const warm=formatDuration(Math.round((+simpleSuggestion.bake-+cleared.at)/900000)/4,isFr?'fr':'en');
                   return isFr?`Sortie du frigo à ${at(cleared.at)}, quand vous êtes libre · ${warmWords(+simpleSuggestion.bake-+cleared.at,warm)}`:`Out of the fridge at ${at(cleared.at)}, when you’re free · ${warmWords(+simpleSuggestion.bake-+cleared.at,warm)}`;})()
@@ -9481,7 +9493,7 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
             <span id="bh-bake-time-long" className="bh-visually-hidden">{pickerDate ? (() => {
               const [y, m, d] = pickerDate.split('-').map(Number);
               const dt = new Date(y, m - 1, d); dt.setHours(pickerHour ?? 18, pickerMinute);
-              return `${dt.toLocaleDateString(isFr?'fr-FR':'en-GB',{weekday:'long',day:'numeric',month:'long'})}, ${fmtCardHM(dt,isFr)}`;
+              return `${dt.toLocaleDateString(isFr?'fr-FR':enDateTag(),{weekday:'long',day:'numeric',month:'long'})}, ${fmtCardHM(dt,isFr)}`;
             })() : ''}</span>
             <input
               ref={dateInputRef}

@@ -10,10 +10,12 @@
 // Owner guardrails: no curve, no axis, no dragging, durations in words, no step count on a busy band, no red.
 import React, { useEffect, useRef, useState } from 'react';
 import { horizontalLine, type BakeLineModel, type LineRow, type LinePart, type LineSpellKind } from '../utils/bakeLine';
-import { formatClock } from '../utils/units';
+import { formatClock, enDateTag } from '../utils/units';
 
 export const RAIL_X = 10, RAIL_W = 12, LANE_X = 1, GUTTER = 30;
 export const HATCH = 'repeating-linear-gradient(135deg, rgba(224,216,204,0.9) 0 2px, transparent 2px 8px)';
+/** Round 48 (8): work (and other busy times) hatched upright and lighter, so sleep and work read apart on every line. */
+export const HATCH_WORK = 'repeating-linear-gradient(90deg, rgba(196,186,170,0.55) 0 1px, transparent 1px 7px)';
 
 function railStyle(kind: LineSpellKind | null): React.CSSProperties {
   switch (kind) {
@@ -45,7 +47,8 @@ export function Part({ part, fr }: { part: LinePart; fr: boolean }) {
   void fr;
   const text = part.spellLabel || part.busyLabel;
   return <div data-line-part={part.spell ?? ''} data-line-busy-part={part.busy ? '' : undefined}
-    style={{ position: 'relative', display: 'flex', minHeight: part.height, background: part.busy ? HATCH : undefined, borderRadius: part.busy ? 6 : undefined }}>
+    data-line-busy-kind={part.busy ? part.busy.kind ?? 'work' : undefined}
+    style={{ position: 'relative', display: 'flex', minHeight: part.height, background: part.busy ? (part.busy.kind === 'sleep' ? HATCH : HATCH_WORK) : undefined, borderRadius: part.busy ? 6 : undefined }}>
     <span style={{ position: 'relative', flex: `0 0 ${GUTTER}px` }}>
       <Rail kind={part.spell} />
       {part.starter.map((s, i) => <span key={i} data-line-starter={s.kind} style={{ position: 'absolute', top: `${s.from * 100}%`, bottom: `${(1 - s.to) * 100}%`,
@@ -132,8 +135,9 @@ function LineSvg({ line, height, ring, done, selected }: { line: ReturnType<type
   const pad = ring ? 9 : 5, W = line.width, mid = height / 2;
   const x = (v: number) => pad + v * (W - 2 * pad) / W;
   return <svg width={W} height={height} viewBox={`0 0 ${W} ${height}`} aria-hidden="true" style={{ display: 'block', overflow: 'visible' }}>
-    <defs><pattern id="bh-line-hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="2" height="6" fill="var(--border)" /></pattern></defs>
-    {line.busy.map((b, i) => <rect key={`b${i}`} data-line-busy-span x={x(b.x0)} y={0} width={Math.max(1, x(b.x1) - x(b.x0))} height={height} fill="url(#bh-line-hatch)" />)}
+    <defs><pattern id="bh-line-hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="2" height="6" fill="var(--border)" /></pattern>
+      <pattern id="bh-line-hatch-work" width="5" height="6" patternUnits="userSpaceOnUse"><rect width="1" height="6" fill="var(--smoke)" opacity="0.45" /></pattern></defs>
+    {line.busy.map((b, i) => <rect key={`b${i}`} data-line-busy-span={b.kind} x={x(b.x0)} y={0} width={Math.max(1, x(b.x1) - x(b.x0))} height={height} fill={b.kind === 'sleep' ? 'url(#bh-line-hatch)' : 'url(#bh-line-hatch-work)'} />)}
     {line.band && <rect data-line-band x={x(line.band.x0)} y={height - 3} width={Math.max(2, x(line.band.x1) - x(line.band.x0))} height={3} rx={1.5} fill="var(--sage)" opacity={0.6} />}
     {/* A plan known only by its steps (home's saved snapshot): one neutral line under them. */}
     {!line.segments.length && line.dots.length > 1 && <line data-line-base x1={x(line.dots[0].x)} x2={x(line.dots[line.dots.length - 1].x)} y1={mid} y2={mid} stroke="var(--smoke)" strokeWidth={2} strokeLinecap="round" />}
@@ -293,23 +297,28 @@ export function stripShown(model: BakeLineModel): boolean {
 }
 
 /** Widths: every labelled segment gets room for its words, the rest of the width goes by the square root of its length. */
-export function stripLayout(segs: StripSegment[], width: number, labelPx: (label: string) => number): { x0: number; x1: number; showLabel: boolean }[] {
+export function stripLayout(segs: StripSegment[], width: number, labelPx: (label: string) => number): { x0: number; x1: number; showLabel: boolean; short?: string }[] {
   const ovenW = 14;
-  const need = segs.map(s => s.kind === 'oven' ? ovenW : s.label ? labelPx(s.label) + 12 : 6);
-  const show = segs.map(s => !!s.label);
-  // Drop the labels of the shortest segments until the words fit.
+  // Round 48 (7): every segment keeps a word: its label, else its length alone ("2 h 45"), else nothing (the shortest
+  // segments give way first, to their length before their label).
+  // The preferment keeps its name ("Poolish"), the dough's places their length.
+  const dur = segs.map(s => s.place === 'pref' ? s.label.split(' ')[0] : s.label.replace(/^\D+\s/, ''));
+  const mode = segs.map(s => s.kind === 'oven' || !s.label ? 'none' : 'label') as ('label' | 'short' | 'none')[];
+  const need = (i: number) => segs[i].kind === 'oven' ? ovenW : mode[i] === 'label' ? labelPx(segs[i].label) + 12 : mode[i] === 'short' ? labelPx(dur[i]) + 10 : 6;
+  const total = () => segs.reduce((a, _, i) => a + need(i), 0);
   const order = segs.map((s, i) => i).filter(i => segs[i].label).sort((a, b) => (segs[a].to - segs[a].from) - (segs[b].to - segs[b].from));
-  const total = () => need.reduce((a, n, i) => a + (show[i] ? n : segs[i].kind === 'oven' ? ovenW : 6), 0);
-  for (const i of order) { if (total() <= width) break; show[i] = false; }
-  const base = need.map((n, i) => show[i] ? n : segs[i].kind === 'oven' ? ovenW : 6);
+  for (const i of order) { if (total() <= width) break; mode[i] = 'short'; }
+  for (const i of order) { if (total() <= width) break; mode[i] = 'none'; }
+  const base = segs.map((_, i) => need(i));
   const spare = Math.max(0, width - base.reduce((a, b) => a + b, 0));
   const weight = segs.map(s => s.kind === 'oven' ? 0 : Math.sqrt(Math.max(0, s.to - s.from) / 3600000));
   const wsum = weight.reduce((a, b) => a + b, 0) || 1;
   let x = 0;
-  return segs.map((s, i) => { const w = base[i] + spare * weight[i] / wsum; const r = { x0: x, x1: x + w, showLabel: show[i] }; x += w; return r; });
+  return segs.map((s, i) => { const w = base[i] + spare * weight[i] / wsum;
+    const r = { x0: x, x1: x + w, showLabel: mode[i] === 'label', ...(mode[i] === 'short' ? { short: dur[i] } : {}) }; x += w; return r; });
 }
 
-export function BakeLineStrip({ model, now, left, locale }: { model: BakeLineModel; now: number; left?: string | null; locale: string }) {
+export function BakeLineStrip({ model, now, left, until, locale }: { model: BakeLineModel; now: number; left?: string | null; until?: string | null; locale: string }) {
   const [ref, width] = useWidth(300);
   const fr = locale.startsWith('fr');
   const segs = stripSegments(model, locale);
@@ -322,10 +331,15 @@ export function BakeLineStrip({ model, now, left, locale }: { model: BakeLineMod
     return L.x0 + (L.x1 - L.x0) * (t - s.from) / (s.to - s.from);
   };
   const nowX = now >= model.from && now <= model.to ? at(now) : null;
-  const leftText = left ? (fr ? `encore ${left}` : `${left} left`) : null;
+  // Round 48 (7): "Now · 5 h 15 until shaping" above the bar, clear of the segments' words: what the countdown counts to.
+  const leftText = nowX !== null ? [fr ? 'Maintenant' : 'Now', left ? (until ? (fr ? `${until} dans ${left}` : `${left} until ${until}`) : (fr ? `encore ${left}` : `${left} left`)) : null].filter(Boolean).join(' · ') : null;
   const lw = leftText ? leftText.length * 6.6 : 0;
-  const day = (ms: number) => new Date(ms).toLocaleDateString(fr ? 'fr-FR' : 'en-GB', { weekday: 'short' });
-  const start = `${day(model.from)} ${formatClock(new Date(model.from), locale)}`;
+  const day = (ms: number) => new Date(ms).toLocaleDateString(fr ? 'fr-FR' : enDateTag(), { weekday: 'short' });
+  // Round 48 (7): the left end is the dough's own start ("Mixed Sat 7:00am", or the preferment's), never a starter feed
+  // days before it.
+  const first = segs[0];
+  const startWord = first.place === 'pref' ? first.label.split(' ')[0] : (fr ? 'Pétrie' : 'Mixed');
+  const start = `${startWord} ${day(first.from)} ${formatClock(new Date(first.from), locale)}`;
   const bakeRow = model.rows.find(r => r.bake);
   const bakeAt = bakeRow ? +bakeRow.at : model.to;
   const end = `${fr ? 'Cuisson' : 'Bake'} ${day(bakeAt)} ${formatClock(new Date(bakeAt), locale)}`;
@@ -336,7 +350,7 @@ export function BakeLineStrip({ model, now, left, locale }: { model: BakeLineMod
         return <span key={s.key} data-strip-seg={s.place} style={{ flex: `0 0 ${Math.max(0, L.x1 - L.x0)}px`, background: s.kind === 'oven' ? 'var(--terra)' : s.place === 'pref' ? 'var(--border)' : st.fill,
           backgroundImage: s.kind === 'out' ? 'repeating-linear-gradient(90deg, transparent 0 6px, rgba(156,130,72,0.35) 6px 7px)' : undefined,
           display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden', whiteSpace: 'nowrap', fontSize: 12, fontWeight: 600, color: 'var(--char)', fontVariantNumeric: 'tabular-nums',
-          borderLeft: i > 0 ? '1px solid var(--warm)' : undefined }}>{L.showLabel ? s.label : ''}</span>; })}
+          borderLeft: i > 0 ? '1px solid var(--warm)' : undefined }}>{L.showLabel ? s.label : L.short ?? ''}</span>; })}
     </div>
     {nowX !== null && <span data-strip-now style={{ position: 'absolute', left: nowX - 1, top: leftText ? 15 : 3, width: 2, height: 32, background: 'var(--char)', borderRadius: 1 }} />}
     <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, marginTop: 4, fontSize: 12, color: 'var(--ash)', whiteSpace: 'nowrap' }}>

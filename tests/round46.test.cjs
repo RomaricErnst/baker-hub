@@ -82,7 +82,7 @@ test('B: Preparation opens steps in place on the rail; "Next step: X ↓" never 
   assert.match(guide, /`Maintenant \$\{formatClock\(new Date\(now\), l\)\} · rien à faire avant \$\{until\}`/);
   // The bar's primary opens the next step; it calls no tick (onDone) on the way.
   // Round 47 (1): the label names the step and its time (two lines at most).
-  assert.match(guide, /<FitCta lines=\{2\} full=\{full\} short=\{short\} shorter=\{`\$\{lead\}\$\{colon\}\$\{barStepTitle\(title\)\} ↓`\} name=\{`\$\{lead\}\$\{colon\}\$\{title\}\$\{when \? ` · \$\{when\}` : ''\}`\} onClick=\{\(\) => navigateGuideStep\(target\)\}/);
+  assert.match(guide, /<FitCta lines=\{2\} full=\{full\} short=\{short\} shorter=\{`\$\{lead\}\$\{colon\}\$\{barStepTitle\(title\)\} ↓`\} bare=\{`\$\{lead\} ↓`\} name=\{`\$\{lead\}\$\{colon\}\$\{title\}\$\{when \? ` · \$\{when\}` : ''\}`\} onClick=\{\(\) => navigateGuideStep\(target\)\}/);
   assert.match(guide, /!held && !lateHere && \(action \?\? !passive\) && lateAsk === null && <label data-step-done/);
   assert.match(guide, /return fr \? `Pas encore : à \$\{when\}, dans \$\{left\}` : `Not yet: at \$\{when\}, in \$\{left\}`;/);
   // A wait is never the step that opens; the next thing to do opens when due within 30 minutes.
@@ -110,7 +110,8 @@ test('C: the strip is the dough\'s places in words, the preferment as one, then 
   assert.equal(stripSegments(poolishLine(), 'fr')[2].label.replace(/ /g, ' '), 'Frigo 10 h 15');
   const layout = stripLayout(segs, 328, l => l.length * 6.5);
   assert.ok(Math.abs(layout[layout.length - 1].x1 - 328) < 0.01, 'fills the width');
-  assert.ok(layout.filter(l => l.showLabel).length >= 3);
+  // Round 48 (7): every segment keeps a word, its label or its length.
+  assert.ok(layout.filter((l, i) => segs[i].kind !== 'oven' && (l.showLabel || l.short)).length === segs.length - 1);
 });
 test('C: hidden when the dough goes to fewer than 2 places besides the oven and the bake is 12 h or less', () => {
   assert.equal(stripShown(poolishLine()), true);
@@ -130,7 +131,7 @@ test('D1: "Have you mixed?" goes once a later hands-on step of the dough has beg
 test('D2/D5: no "Start preparation →" mid-bake in Preparation; the bar button fits one line or reads its short label', () => {
   assert.match(guide, /data=\{\{ 'data-guide-next': true, 'data-prep-next': true/);
   // Round 47 (1): one line, or two for Preparation's "Next step: <step> · <time> ↓".
-  assert.match(guide, /setShown\(fits\(full\) \? 'full' : !shorter \|\| fits\(short\) \? 'short' : 'shorter'\);/);
+  assert.match(guide, /const pick = fits\(full\) \? 'full' : !shorter \|\| fits\(short\) \? 'short' : !bare \|\| fits\(shorter\) \? 'shorter' : 'bare';/);
 });
 test('D3/D4: a wait is never "now" on the bar (where the dough is, then the next thing to do); a wait has no Step done', () => {
   assert.match(page, /const barWait = !!guideClock&&guideClock\.kind==='now'&&guideClock\.action===false&&!!guideClock\.nextAction;/);
