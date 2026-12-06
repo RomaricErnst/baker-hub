@@ -249,7 +249,10 @@ for(const fr of [false,true]){
    await page.locator('.bh-journey-scrim').first().tap({position:{x:10,y:10}});
    // 12: the cooking screen has the standard bar, its way back named.
    await section(page,fr,L('Baking & serving','Cuisson & service'));
-   await page.getByRole('button',{name:L(/^Bake the pizzas/,/^Cuire les pizzas/)}).filter({visible:true}).first().tap();
+   // Round 47 (6c): Baking & serving opens on the step the bar names (here the first, the preheat): go to the bake.
+   const bakeRow=page.getByRole('button',{name:L(/^Bake the pizzas/,/^Cuire les pizzas/)}).filter({visible:true});
+   if(!(await bakeRow.count()))await page.getByRole('button',{name:L(/Overview/,/Vue d’ensemble/)}).filter({visible:true}).first().tap();
+   await bakeRow.first().tap();
    const startCook=page.getByRole('button',{name:L(/^Start cooking the pizzas/,/^Commencer la cuisson des pizzas/)}).filter({visible:true}).first();
    await startCook.scrollIntoViewIfNeeded();await startCook.tap();
    await expect(page.getByRole('heading',{name:L(/Which pizza|Pizza/,/pizza/i)}).first()).toBeVisible();
@@ -266,10 +269,9 @@ for(const fr of [false,true]){
    await expect(resume).toBeVisible({timeout:20000});await resume.tap();
    await section(later,fr,L('Preparation','Préparation'));
    const startStep=later.getByRole('button',{name:fr?/^Pétrir la pâte/:/^Start Dough/});
-   if(!(await later.getByRole('checkbox',{name:L(/Step done/,/Étape faite/)}).filter({visible:true}).count())&&await startStep.count())await startStep.filter({visible:true}).first().tap();
-   const done=later.getByRole('checkbox',{name:L(/Step done/,/Étape faite/)}).filter({visible:true}).first();
-   await done.scrollIntoViewIfNeeded();await done.tap();
-   // Round 26 (owner B1.2): 27 minutes late the tap asks which it was; "Different time?" beside the two answers.
+   // Round 47 (6a): late, the open step asks at once ("Have you mixed the dough?"), in place of Step done.
+   if(!(await later.locator('[data-late-done]:visible').count())&&await startStep.count())await startStep.filter({visible:true}).first().tap();
+   // Round 26 (owner B1.2): 27 minutes late the step asks which it was; "Different time?" beside the two answers.
    const different=later.locator('[data-late-done]:visible').getByRole('button',{name:L('Different time?','À une autre heure ?')});
    await expect(different).toBeVisible();
    await different.tap();

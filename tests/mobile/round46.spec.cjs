@@ -128,7 +128,7 @@ for(const lang of ['en','fr']){
    expect(await page.locator('[data-line-gap]:visible').count()).toBeGreaterThan(1);
    const next=page.locator('[data-prep-next]:visible');
    await expect(next).toHaveAccessibleName(L(/^Next step: /,/^Étape suivante : /));
-   expect(await next.evaluate(b=>b.scrollWidth<=b.clientWidth+1&&b.getBoundingClientRect().height<=56)).toBe(true);
+   expect(await next.evaluate(b=>b.scrollWidth<=b.clientWidth+1&&b.getBoundingClientRect().height<=66)).toBe(true);
    await expect.poll(()=>next.evaluate(b=>getComputedStyle(b).backgroundColor)).toBe('rgb(107, 68, 35)');
    await next.tap();
    await expect(openStep(page)).toHaveCount(1);
@@ -183,7 +183,7 @@ for(const lang of ['en','fr']){
    await expect(rise.locator('[data-step-done]')).toHaveCount(0);
    // D5: the bar's button is one line, its full label or "Next step ↓", never cut.
    const next=page.locator('[data-prep-next]:visible, [data-to-oven]:visible').first();
-   expect(await next.evaluate(b=>b.scrollWidth<=b.clientWidth+1&&b.getBoundingClientRect().height<=56)).toBe(true);
+   expect(await next.evaluate(b=>b.scrollWidth<=b.clientWidth+1&&b.getBoundingClientRect().height<=66)).toBe(true);
    await noOverflow(page);
    await page.screenshot({path:test.info().outputPath(`r46-focaccia-${lang}.png`)});
   });

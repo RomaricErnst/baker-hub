@@ -119,7 +119,8 @@ test.describe('items 2 and 5 · a levain bake',()=>{
  test.use({timezoneId:'Europe/London',locale:'en-GB'});
  test('item 2: the unanswered pre-mix feed question fades at the mix; the unticked mix is Now, not the rise',async({page})=>{
   await openPriya(page,'2026-11-20T12:00:00Z');
-  await expect(page.getByRole('region',{name:'Starter feeding'})).toBeVisible();
+  // Round 47 (6a): in Preparation the question is on the feed's own step; elsewhere the card.
+  await expect(page.getByRole('region',{name:'Starter feeding'}).or(page.locator('[data-late-question]')).first()).toBeVisible();
   await page.goto('about:blank');await page.clock.setFixedTime(new Date('2026-11-20T17:35:00Z'));await page.goto('/');
   await page.getByRole('button',{name:'Resume →',exact:true}).tap();
   await preparation(page);
@@ -129,7 +130,8 @@ test.describe('items 2 and 5 · a levain bake',()=>{
  });
  test('item 2 FR: the feed prompt reads "Oui, à 8h30" the same day',async({page})=>{
   await openPriya(page,'2026-11-20T12:00:00Z','/fr');
-  const status=page.getByRole('region',{name:'Rafraîchi du levain'});
+  // Round 47 (6a): in Preparation the question is on the feed's own step; elsewhere the card.
+  const status=page.getByRole('region',{name:'Rafraîchi du levain'}).or(page.locator('[data-late-question]')).first();
   await shot(page,'fr-feed-prompt');
   // Round 26 (owner B1.2): hours late, the two answers, the plan's time first, with the same-day wording.
   await expect(status.getByRole('button',{name:'Fait à 8h30 (comme prévu)',exact:true})).toBeVisible();
@@ -139,12 +141,10 @@ test.describe('items 2 and 5 · a levain bake',()=>{
   await openPriya(page,'2026-11-20T09:10:00Z');
   await preparation(page);
   const feed=page.locator('section[data-guide-title="Last feed before mixing"]');
-  await feed.getByRole('checkbox',{name:'Step done',exact:true}).first().click({force:true}).catch(async()=>{
-   await page.locator('section[data-guide-title="Last feed before mixing"]').tap();
-   await feed.getByRole('checkbox',{name:'Step done',exact:true}).click();
-  });
-  // Round 26 (owner B1.2): 40 minutes late, the tap asks; "as planned" records the plan's time and states none.
-  await feed.locator('[data-late-done] [data-late-planned]').tap();
+  // Round 26 (owner B1.2): 40 minutes late, the step asks; "as planned" records the plan's time and states none.
+  // Round 47 (6a): the question is on the open step itself, in place of Step done.
+  if(!(await feed.locator('[data-late-question]').isVisible().catch(()=>false)))await feed.getByRole('button').first().tap();
+  await feed.locator('[data-late-question] [data-late-planned]').tap();
   await expect.poll(async()=>(await stored(page)).starterFeedRecords?.length??0).toBe(1);
   let s=await stored(page);
   expect(s.starterFeedRecords[0].actualAt).toBe(Date.parse('2026-11-20T08:30:00Z'));
@@ -155,12 +155,14 @@ test.describe('items 2 and 5 · a levain bake',()=>{
   await page.getByRole('button',{name:'Resume →',exact:true}).tap();
   await expect(bar(page)).toContainText('Now: Start Dough');
   const mix=page.locator('section[data-guide-title="Start Dough"]');
-  if(!(await mix.locator('[data-held-step]').isVisible()))await mix.locator('button').first().tap();
+  if(!(await mix.locator('[data-late-question]').isVisible()))await mix.locator('button').first().tap();
   await shot(page,'held-mix');
-  await expect(mix.locator('[data-held-step]')).toHaveText('Done? · Step done');
+  // Round 47 (6a): a held step more than 15 minutes late asks on itself ("Have you mixed the dough?"), one pair, no
+  // "Done? · Step done" line and no second Step done below.
+  await expect(mix.locator('[data-late-question]')).toContainText('Have you mixed the dough?');
+  await expect(mix.locator('[data-held-step]')).toHaveCount(0);
   await expect(mix.getByRole('checkbox',{name:'Step done',exact:true})).toHaveCount(0);
-  await mix.locator('[data-held-step]').getByRole('button',{name:'Step done',exact:true}).tap();
-  await mix.locator('[data-late-done] [data-late-planned]').tap();
+  await mix.locator('[data-late-question] [data-late-planned]').tap();
   await expect.poll(async()=>(await stored(page)).mixExecution?.actualAt??null).toBe(Date.parse('2026-11-20T17:30:00Z'));
   s=await stored(page);
   expect(s.mixExecution.stated).toBe(false);

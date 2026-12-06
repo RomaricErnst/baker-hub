@@ -175,7 +175,7 @@ test('17: one line under the plan when the weekday question is unanswered and a 
   assert.match(page, /\{fr\?'Libre en journée en semaine \?':'Weekday daytimes free\?'\}/);
   assert.match(page, /if\(prof\?\.weekdayAsked\|\|blocks\.some\(b=>b\.label\.startsWith\('Work · '\)\)\)return null;/);
   assert.match(page, /updateProfile\(\{weekdayAsked:true,blockers:\{\.\.\.previous,work:\{\.\.\.previous\.work,enabled:!free\}\}\}\);/);
-  assert.equal((page.match(/onMore=\{editRecipeTiming\}\/>\}\{weekdayLineView\}/g) || []).length, 2);
+  assert.equal((page.match(/onMore=\{editRecipeTiming\} cue=\{planCueView\}\/>\}\{weekdayLineView\}/g) || []).length, 2);
 });
 
 // ── 13. Too late? A faster style of the same family ─────────────────────────────────────────────────────────────

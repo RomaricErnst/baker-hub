@@ -1,0 +1,126 @@
+// 6 Dec 2026 round 47 (CLAUDE.md, round 47): guidance after the recipe and on bake day. Display only: plans unchanged.
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+require('./load-production.cjs');
+const read = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
+const page = read('app/[locale]/page.tsx');
+const guide = read('app/components/BakeGuide.tsx');
+const status = read('app/components/BakeStartStatus.tsx');
+const picker = read('app/components/FlourPicker.tsx');
+const { formatCountdown } = require('../app/utils/duration.ts');
+const { planChanges, PLAN_CHANGES_SHOWN } = require('../app/utils/planChanges.ts');
+const { bakeTitleName } = require('../app/utils/bakeTitle.ts');
+process.env.TZ = process.env.TZ || 'UTC';
+
+test('1: "Next step" follows the clock, names the step and its time, never ticks', () => {
+  assert.match(guide, /const clockTarget = guideMark && !guideMark\.cooking \? guideMark\.step/);
+  assert.match(guide, /const openBehind = openHere > 0 && clockTarget > 0 && openHere !== clockTarget && timeOf\(openHere\) < timeOf\(clockTarget\) && timeOf\(openHere\) <= Date\.now\(\);/);
+  assert.match(guide, /const target = openHere > 0 && !openBehind \? ordered\[ordered\.indexOf\(openHere\) \+ 1\] \?\? 0 : clockTarget;/);
+  // The label carries the step's name and time; short name only when two lines are too few, never a bare "Next step ↓".
+  assert.match(guide, /const full = `\$\{lead\}\$\{colon\}\$\{title\}\$\{when \? ` · \$\{when\}` : ''\} ↓`;/);
+  assert.match(guide, /const short = `\$\{lead\}\$\{colon\}\$\{barStepTitle\(title\)\}/);
+  assert.match(guide, /<FitCta lines=\{2\}/);
+  // It only opens the step (navigateGuideStep), never a completion.
+  const call = guide.slice(guide.indexOf('<FitCta lines={2}'), guide.indexOf('<FitCta lines={2}') + 400);
+  assert.match(call, /onClick=\{\(\) => navigateGuideStep\(target\)\}/);
+  assert.doesNotMatch(call, /onDone|toggleStepCompletion|setDoneSteps/);
+});
+
+test('2: countdowns beyond 48 h read in days', () => {
+  assert.equal(formatCountdown(136, 'en'), '5 days 16 h');
+  assert.equal(formatCountdown(136, 'fr'), '5 j 16 h');
+  assert.equal(formatCountdown(146.75, 'en'), '6 days 3 h');
+  assert.equal(formatCountdown(72, 'en'), '3 days');
+  assert.equal(formatCountdown(47.5, 'en'), '47 h 30');
+  assert.equal(formatCountdown(5.5, 'fr'), '5 h 30');
+  // Every "in …" countdown goes through it.
+  assert.match(guide, /const left = formatCountdown\(/);
+  assert.match(read('app/utils/bakeLine.ts'), /const left = formatCountdown\(/);
+  assert.match(read('app/components/SchedulePicker.tsx'), /is \$\{formatCountdown\(awayH,lang\)\} away/);
+  assert.doesNotMatch(page, /your (?:mix|bake) is in \$\{bakerHours\(/);
+});
+
+test('2: one line under Your plan: shop, then the first step; Starts soon folded in (one line, never two)', () => {
+  assert.match(page, /const planCueView=\(\(\)=>\{/);
+  assert.match(page, /'Today: '\}\{link\(fr\?'courses':'shopping'\)\}/);
+  assert.match(page, /` · première étape \$\{when\} \(\$\{what\}\)`/);
+  assert.match(page, /Starts soon: first step \$\{when\} \(\$\{what\}\), in \$\{left\}\. /);
+  assert.match(page, /Shop by \$\{day\}/);
+  assert.doesNotMatch(page, /startsSoonView/);
+  assert.equal((page.match(/cue=\{planCueView\}/g) || []).length, 2);
+});
+
+const SGT = s => Date.parse(s + '+08:00');
+const snap = (o = {}) => ({
+  steps: [
+    { key: 'mix', label: 'Start Dough', at: SGT('2026-12-12T10:30') },
+    { key: 'folds', label: 'Stretch & fold', at: SGT('2026-12-12T11:15') },
+    { key: 'fridge-in', label: 'Refrigerate the dough balls', at: SGT('2026-12-12T13:00') },
+    { key: 'take-out', label: 'Take the dough out of the fridge', at: SGT('2026-12-13T10:45') },
+  ], bake: SGT('2026-12-13T12:30'), yeastG: 1.2, fridgeH: 21.75, ...o,
+});
+
+test('3: changes are named, before → after: the moved steps, the fridge and the yeast', () => {
+  process.env.TZ = 'Asia/Singapore';
+  const before = snap();
+  const after = snap({ steps: before.steps.map(s => s.key === 'mix' ? { ...s, at: SGT('2026-12-12T08:15') } : s.key === 'folds' ? { ...s, at: SGT('2026-12-12T09:00') } : s), yeastG: 1.3, fridgeH: 19.75 });
+  const list = planChanges(before, after, 'en');
+  assert.deepEqual(list.map(c => c.kind), ['step', 'fridge', 'yeast', 'step']);
+  assert.match(list[0].text, /^Start Dough Sat 8:15am \(was 10:30am\)$/);
+  assert.equal(list[1].text, 'fridge 19 h 45 (was 21 h 45)');
+  assert.equal(list[2].text, 'yeast 1.3 g (was 1.2 g)');
+  assert.equal(PLAN_CHANGES_SHOWN, 3);
+  const fr = planChanges(before, after, 'fr');
+  assert.match(fr[0].text, /^Start Dough sam\. 8h15 \(au lieu de 10h30\)$/);
+  assert.equal(fr[1].text, 'frigo 19 h 45 (au lieu de 21 h 45)');
+  // Nothing moved: nothing said.
+  assert.deepEqual(planChanges(before, snap(), 'en'), []);
+  // A bake moved is named first.
+  const moved = planChanges(before, snap({ bake: SGT('2026-12-13T13:00') }), 'en');
+  assert.equal(moved[0].text, 'Bake Sun 1:00pm (was 12:30pm)');
+});
+
+test('3: the line shows three, then "and 2 more ▾"; one base, frozen when the change begins', () => {
+  assert.match(page, /fr\?`et \$\{more\} de plus ▾`:`and \$\{more\} more ▾`/);
+  assert.match(page, /setChangeBase\(acceptedSnapRef\.current\);\n        const moved = acceptedPlanMove\(/);
+  assert.match(page, /if\(!tap&&!onPlan&&recipeGenerated\)\{setChangeBase\(acceptedSnapRef\.current\);setPlanMoved/);
+  assert.match(page, /if\(planSettled&&!planRegenPending\.current&&currentPlanSnap\)acceptedSnapRef\.current=currentPlanSnap;/);
+  // Preparation shows no half-updated plan before Update recipe.
+  assert.match(page, /destination==='protocol'&&protocolView==='dough'&&!\(recipeGenerated&&protocolStale\)/);
+});
+
+test('3: the automatic name stays with the hour it was first shown with', () => {
+  assert.equal(bakeTitleName('pizza', 'neapolitan', 4, 12, false, 'Classic Neapolitan'), 'Pizza lunch');
+  assert.match(page, /if \(!recipeGenerated && eatTime && nameHour === undefined\) setNameHour\(eatTime\.getHours\(\)\);/);
+  assert.match(page, /nameHour \?\? \(eatTime \? eatTime\.getHours\(\) : undefined\)/);
+  assert.match(read('app/components/BakeJournal.tsx'), /entry\.session\?\.nameHour/);
+});
+
+test('4: no scale: feeds, Use now and the shopping list carry cups; no "Weigh" when Cups is on', () => {
+  assert.match(guide, /\+\(measure === 'noScale' \? feedCups\(eventSeed, eventPart\) : ''\)/);
+  assert.match(guide, /\['water','milk','salt','oil','sugar','flour','starter'\] as const/);
+  assert.match(page, /row\.id === 'starter_feed_flour' \? 'flour'/);
+  assert.match(page, /tickKey: 'dough_starter_feeds', name: starterFeedFlourName, amount: [^\n]*hint: vol/);
+  for (const re of [/'Measure the flour and water\.'/, /'Divide the dough' : 'Weigh dough and divide'/, /'Measure each flour according/, /measure === 'noScale' \? 'Measure' : 'Weigh'/])
+    assert.match(guide, re);
+  assert.match(read('app/utils/panPizza.ts'), /noScale \? 'Divide the dough'/);
+});
+
+test('5: folded rows, the flour page kept, saved at once; the base flour drawn once', () => {
+  assert.match(guide, /data-step-folded/);
+  assert.match(guide, /folded: phase === 'preparation' && stepPhase === 'preparation' && currentStep === 0 && \(actionDone \|\|/);
+  assert.match(page, /\}, \[activeStep, advancedStep, setupOverview, flourChosen, flourBlend, flourView, prefermentType, prefermentChosen, yeastType\]\);/);
+  assert.match(page, /initialView=\{flourView\} onViewChange=\{setFlourView\}/);
+  assert.equal((picker.match(/tag=\{isFr\?'Votre farine':'Your flour'\}/g) || []).length, 1);
+});
+
+test('6: the late question is on the step; Baking & serving opens on the bar\'s step', () => {
+  assert.match(guide, /const lateHere = overview && open && !done && !preview && !!onDoneAt && !!lateQuestion/);
+  // The late timed step is the one the list opens, so its question is in view.
+  assert.match(guide, /const step = lateTimedStep \|\| \(guideMark \?/);
+  assert.match(guide, /'Have you mixed the dough\?'/);
+  assert.match(status, /if\(preparing\)return null;/);
+  assert.match(guide, /phase === 'cooking' && marked\?\.cooking && candidates\.includes\(marked\.step\) \? marked\.step/);
+});

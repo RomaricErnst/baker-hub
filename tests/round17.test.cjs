@@ -120,7 +120,8 @@ test('finding 1: the page builds every schedule with the shape of the plan the p
 });
 
 test('finding 7: Preparation carries no "Plan updated" box (its heading gives the new times)', () => {
-  assert.match(page, /destination!=='protocol' && eatTime && \(\(\)=>\{\n  \/\/ Only what moved/);
+  // Round 47 (3, owner): except when changes are named before → after (a recorded late mix moves the plan there).
+  assert.match(page, /\(destination!=='protocol'\|\|planChangeList\.length>0\) && eatTime && \(\(\)=>\{\n  \/\/ Only what moved/);
 });
 
 test('finding 3: a preferment statement speaks of the storage the plan uses', () => {

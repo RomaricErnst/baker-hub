@@ -186,9 +186,10 @@ test('Guide Done records planned mixing immediately with optional time correctio
  // the mix is still there to tick.
  const step=page.locator('section[data-guide-title="Start Dough"]');
  await step.getByRole('button').first().tap();
- // Round 26 (owner B1.2): an hour late the tap asks which it was; "as planned" keeps the plan's time.
- await step.getByRole('checkbox',{name:'Step done',exact:true}).tap();
- await step.locator('[data-late-done] [data-late-planned]').tap();
+ // Round 26 (owner B1.2): late, the step asks which it was; "as planned" keeps the plan's time. Round 47 (6a): the
+ // question is on the open step at once ("Have you mixed the dough?"), in place of Step done.
+ await expect(step.locator('[data-late-question]')).toContainText('Have you mixed the dough?');
+ await step.locator('[data-late-question] [data-late-planned]').tap();
  await expect.poll(async()=>(await stored(page)).execution?.actualAt).toBe(original.startTime);
  await expect(page.locator('.bh-navigator-current')).toContainText('Preparation');
  await expect(step.getByRole('checkbox',{name:'Step done',exact:true})).toBeChecked();

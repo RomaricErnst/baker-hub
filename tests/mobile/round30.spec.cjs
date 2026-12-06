@@ -23,7 +23,8 @@ const cutLabels=page=>page.evaluate(()=>{
    if(e.closest('.bh-visually-hidden'))continue;const cs=getComputedStyle(e);if(cs.position==='absolute'&&cs.clip!=='auto')continue;
    if(e.clientWidth>0&&e.scrollWidth>e.clientWidth+1){out.push(`${(el.textContent||'').trim()} (${e.scrollWidth}/${e.clientWidth})`);break;}
   }
-  if(el.tagName==='BUTTON'&&!el.classList.contains('bh-navigator-band')&&r.height>60)out.push('wraps: '+(el.textContent||'').trim());
+  // Round 47 (1): Preparation's "Next step: <step> · <time> ↓" may take two lines by design.
+  if(el.tagName==='BUTTON'&&!el.classList.contains('bh-navigator-band')&&!el.hasAttribute('data-prep-next')&&r.height>60)out.push('wraps: '+(el.textContent||'').trim());
  }
  return [...new Set(out)];
 });

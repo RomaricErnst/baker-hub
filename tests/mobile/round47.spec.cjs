@@ -1,0 +1,161 @@
+// @ts-check
+const {test,expect}=require('../../.ci-tools/node_modules/@playwright/test');
+
+// 6 Dec 2026 round 47 (CLAUDE.md, round 47): guidance after the recipe and on bake day. Display only. EN/FR, and
+// en-US for the no-scale walk (item 4). Run at 320 and 390.
+test.use({serviceWorkers:'block'});
+const SGT=s=>Date.parse(s+'+08:00');
+const stored=page=>page.evaluate(()=>JSON.parse(localStorage.getItem('bh_session_v1')||'null'));
+async function start(page,at,lang,last){
+ await page.clock.install({time:new Date(at)});
+ await page.route('http://127.0.0.1:54321/**',r=>r.fulfill({status:401,contentType:'application/json',body:'{}'}));
+ await page.addInitScript(([p,l])=>{if(location.protocol==='about:')return;if(!localStorage.getItem('bh_profile_v1'))localStorage.setItem('bh_profile_v1',p);if(l&&!localStorage.getItem('bh_last_equipment_v1'))localStorage.setItem('bh_last_equipment_v1',l);},
+  [JSON.stringify({version:1,weekdayAsked:true}),JSON.stringify(last)]);
+ await page.goto(lang==='fr'?'/fr':'/');
+}
+const fwdB=page=>page.locator('.bh-batch-actions:visible [data-bh-forward]:visible');
+async function bakeTime(page,fr,bake){
+ const t=page.getByLabel(fr?'Date et heure de cuisson':'Bake date and time',{exact:true});
+ for(let i=0;i<4;i++){await page.waitForTimeout(300);await t.fill(bake);await t.blur();await page.waitForTimeout(300);if((await t.inputValue())===bake)break;}
+}
+async function neapolitan(page,fr,bake){
+ await page.getByRole('button',{name:'Pizza',exact:true}).tap();
+ await page.getByRole('button',{name:fr?'Napolitaine classique':'Classic Neapolitan',exact:true}).tap();
+ await page.getByRole('button',{name:fr?/^Quantité →$/:/^Quantity →$/}).tap();
+ await fwdB(page).first().tap();await fwdB(page).tap();
+ await bakeTime(page,fr,bake);
+ await page.getByRole('button',{name:fr?'Générer ma recette':'Generate my recipe',exact:true}).tap();
+ await keep(page);
+}
+async function keep(page){
+ const sheet=page.locator('[data-decision-sheet]');await page.waitForTimeout(1200);
+ if(await sheet.locator('[data-simple-keep-all], [data-simple-keep]').count())await sheet.locator('[data-simple-keep-all], [data-simple-keep]').first().tap();
+ await expect.poll(async()=>(await stored(page))?.recipeGenerated,{timeout:60000}).toBe(true);
+}
+async function toSection(page,re){
+ await page.locator('.bh-bake-navigator-trigger').first().tap();
+ await page.getByRole('dialog').getByRole('button',{name:re}).first().tap();
+}
+async function reopenAt(page,at,fr){
+ const path=new URL(page.url()).pathname;
+ await page.goto('about:blank');await page.clock.setSystemTime(new Date(at));await page.goto(path);
+ const resume=page.getByRole('button',{name:fr?/^Reprendre/:/^Resume/}).first();
+ await expect(resume.or(page.locator('.bh-bake-navigator-trigger')).first()).toBeVisible({timeout:15000});
+ if(await resume.isVisible().catch(()=>false))await resume.tap();
+ await expect(page.locator('.bh-bake-navigator-trigger').first()).toBeVisible({timeout:15000});
+ if(!(await page.locator('[data-prep-count-slot]').count()))await toSection(page,fr?/^Préparation/:/^Preparation/);
+ await page.evaluate(()=>window.scrollTo(0,0));
+}
+const openStep=page=>page.locator('section[data-guide-phase="preparation"]:visible:has([id^="bake-step-"])');
+async function noOverflow(page){expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1)).toBe(true);}
+
+for(const lang of ['en','fr']){
+ const fr=lang==='fr',L=(en,f)=>fr?f:en;
+ test.describe(`round 47 (${lang})`,()=>{
+  test.use({timezoneId:'Asia/Singapore',locale:fr?'fr-FR':'en-GB'});
+
+  test('1, 2, 5: shop first; Next step follows the clock with the step\'s name and time; old cards fold',async({page})=>{
+   test.setTimeout(200000);
+   const errors=[];page.on('pageerror',e=>errors.push(e.message));
+   await start(page,SGT('2026-12-10T10:00'),lang,{ovenPizza:'home_oven_steel',mixer:'hand',kitchenTemp:20});
+   await neapolitan(page,fr,'2026-12-12T19:30');
+   // 2: one line under Your plan's title, the Shopping list one tap away; no second "Starts soon" line.
+   const cue=page.locator('[data-recipe-plan] [data-plan-cue]');
+   await expect(cue).toHaveText(L(/^Today: shopping · first step Fri 5:30pm \(Start Dough\)$/,/^Aujourd’hui : courses · première étape ven\. 17h30 \(pétrir la pâte\)$/));
+   await expect(page.locator('[data-starts-soon]')).toHaveCount(0);
+   await noOverflow(page);
+   await toSection(page,L(/^Preparation/,/^Préparation/));
+   // 1: before the first step: the step's name and time.
+   const next=page.locator('[data-prep-next]:visible');
+   await expect(next).toHaveAccessibleName(L('Next step: Start Dough · Fri 5:30pm','Étape suivante : Pétrir la pâte · ven. 17h30'));
+   await expect(next).toContainText(L('Fri 5:30pm','ven. 17h30'));
+   const s=await stored(page);
+   // At the mix, tick it; it folds once the clock is past it.
+   await reopenAt(page,s.startTime+5*60000,fr);
+   await expect(openStep(page)).toHaveCount(1);
+   await page.locator('[data-guide-phase=preparation]:visible [data-step-done]').first().tap();
+   // Back the next morning (> 6 h): no old card is open; the button goes to the take-out, never back to a past step.
+   await reopenAt(page,SGT('2026-12-12T11:00'),fr);
+   await expect(openStep(page)).toHaveCount(0);
+   await expect(next).toHaveAccessibleName(L('Next step: Take the dough out of the fridge · 2:30pm','Étape suivante : Sortir les pâtons · 14h30'));
+   await expect(next).toContainText(L('2:30pm','14h30'));
+   expect(await next.evaluate(b=>b.getBoundingClientRect().height<=64)).toBe(true);
+   // 5: steps behind the clock read as one line each.
+   expect(await page.locator('[data-step-folded]:visible').count()).toBeGreaterThan(2);
+   await expect(page.locator('[data-step-folded]:visible').first()).toContainText(L('Done','Terminé'));
+   await next.tap();
+   await expect(openStep(page)).toHaveAttribute('data-guide-title',L('Take the dough out of the fridge','Sortir les pâtons'));
+   await noOverflow(page);
+   expect(errors).toEqual([]);
+  });
+
+  test('3, 6a: an update names every change before → after; a late mix asks on its own step',async({page})=>{
+   test.setTimeout(200000);
+   const errors=[];page.on('pageerror',e=>errors.push(e.message));
+   await start(page,SGT('2026-12-10T10:00'),lang,{ovenPizza:'home_oven_steel',mixer:'hand',kitchenTemp:20});
+   await neapolitan(page,fr,'2026-12-12T12:30');
+   const title=page.locator('[data-bake-title]').first();
+   await expect(title).toHaveText(L('Pizza lunch','Déjeuner pizza'));
+   const edit=page.locator('[data-plan-edit]').first();await edit.scrollIntoViewIfNeeded();await edit.tap();
+   const editor=page.locator('[data-plan-editor]');
+   for(let i=0;i<4;i++)await editor.getByRole('button',{name:'- 30 min'}).tap();
+   await editor.getByRole('button',{name:L('Update recipe','Mettre à jour la recette'),exact:true}).tap();
+   const note=page.locator('[data-plan-note]');
+   await expect(note).toContainText(L('Start Dough Fri 8:30am (was 10:30am)','Pétrir la pâte ven. 8h30 (au lieu de 10h30)'));
+   await expect(note.locator('[data-plan-change="fridge"]')).toContainText(L('fridge','frigo'));
+   const more=note.locator('[data-plan-changes-more]');
+   await expect(more).toHaveText(L(/^and \d more ▾$/,/^et \d de plus ▾$/));
+   await more.tap();
+   expect(await note.locator('[data-plan-change]').count()).toBeGreaterThan(3);
+   await expect(title).toHaveText(L('Pizza lunch','Déjeuner pizza'));
+   await noOverflow(page);
+   // 6a: 25 minutes after the mix, nothing recorded: the question is on the Start Dough step, no card above the list.
+   const s=await stored(page);
+   await toSection(page,L(/^Preparation/,/^Préparation/));
+   await reopenAt(page,s.startTime+25*60000,fr);
+   const q=page.locator('[data-late-question]');
+   await expect(q).toContainText(L('Have you mixed the dough?','Avez-vous pétri la pâte ?'));
+   await expect(q.locator('[data-late-planned]')).toBeVisible();
+   await expect(page.locator('.bh-start-status')).toHaveCount(0);
+   await expect(openStep(page).locator('[data-step-done]')).toHaveCount(0);
+   await noOverflow(page);
+   expect(errors).toEqual([]);
+  });
+ });
+}
+
+test.describe('round 47 (en-US, no scale)',()=>{
+ test.use({timezoneId:'America/Chicago',locale:'en-US'});
+ test('4: with Cups on, feeds, Use now and the shopping list carry cups beside the weight; no "Weigh"',async({page})=>{
+  test.setTimeout(200000);
+  const errors=[];page.on('pageerror',e=>errors.push(e.message));
+  await page.addInitScript(()=>{if(location.protocol!=='about:'&&!localStorage.getItem('bh_recipe_view_v1'))localStorage.setItem('bh_recipe_view_v1',JSON.stringify({pct:false,cups:true}));});
+  await start(page,Date.parse('2026-12-09T18:30-06:00'),'en',{ovenBread:'dutch_oven',mixer:'hand',kitchenTemp:24});
+  await page.getByRole('button',{name:'Bread & meals',exact:true}).tap();
+  await page.getByRole('button',{name:/^Sourdough loaf/}).first().tap();
+  await page.getByRole('button',{name:/^Quantity →$/}).tap();
+  for(let i=0;i<6;i++){
+   if(await page.getByLabel('Bake date and time',{exact:true}).count())break;
+   const fridge=page.getByRole('button',{name:'In the fridge'});if(await fridge.count()&&await fridge.first().isVisible())await fridge.first().tap();
+   const f=page.locator('[data-bh-forward]:visible').first();if(await f.count()&&!(await f.isDisabled()))await f.tap();await page.waitForTimeout(400);
+  }
+  await bakeTime(page,false,'2026-12-13T09:30');
+  await page.getByRole('button',{name:'Generate my recipe',exact:true}).tap();await keep(page);
+  await toSection(page,/^Shopping/);
+  await expect(page.getByRole('checkbox',{name:/^Flour for the starter feeds [\d.]+ (g|oz) about [\d¼½¾⅛⅜⅝⅞ ]+cups?$/})).toHaveCount(1);
+  await expect(page.getByRole('checkbox',{name:/^Salt [\d.]+ (g|oz) [\d¼½¾⅛⅜⅝⅞ ]+tsp table salt$/})).toHaveCount(1);
+  await toSection(page,/^Preparation/);
+  const feed=page.locator('section[data-guide-phase="preparation"][data-guide-title="Feed the starter"]').first();
+  await feed.getByRole('button').first().tap();
+  await expect(feed).toContainText(/1:2:2 · ≈ .+ starter, .+ flour, .+ water/);
+  const mix=page.locator('section[data-guide-phase="preparation"][data-guide-title^="Mix flour and water"]').first();
+  await mix.getByRole('button').first().tap();
+  await expect(mix).toContainText(/Starter\s*[\d.]+ oz\s*About [^,]+\scups?, stirred down/);
+  await expect(mix).toContainText('Measure the ingredients above.');
+  await expect(mix).not.toContainText('Weigh');
+  // A countdown beyond 48 h reads in days.
+  await expect(mix.locator('[data-not-yet]')).toContainText(/in \d days( \d+\s?h)?$/);
+  await noOverflow(page);
+  expect(errors).toEqual([]);
+ });
+});

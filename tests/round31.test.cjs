@@ -149,11 +149,12 @@ test('4: the too-little-time sheet gives the earliest start, how late, and the b
 // ── 5. Start Dough soon ────────────────────────────────────────────────────────────────────────────────────────────
 test('5: under 3 h before the dough (or its preferment) starts, one line above the plan points to the shopping list', () => {
   const page = read('app/[locale]/page.tsx');
-  assert.match(page, /const startsSoon=Number\.isFinite\(startsSoonAt\)&&startsSoonAt>executionClock&&startsSoonAt-executionClock<=3\*3600000;/);
-  assert.match(page, /'Starts soon\. Check you have flour, salt and yeast first: '/);
-  assert.match(page, /'Ça commence bientôt\. Vérifiez farine, sel et levure : '/);
-  assert.match(page, /\{fr\?'Liste de courses':'Shopping list'\}/);
-  assert.equal((page.match(/\{startsSoonView\}/g) || []).length, 2);
+  // Round 47 (2): folded into the one line under Your plan's title (the plan's first step and its countdown).
+  assert.match(page, /if\(aheadH<=3\)\{/);
+  assert.match(page, /'Check you have flour, salt and yeast: '/);
+  assert.match(page, /'Vérifiez farine, sel et levure : '/);
+  assert.match(page, /link\(fr\?'Liste de courses':'Shopping list'\)/);
+  assert.equal((page.match(/cue=\{planCueView\}/g) || []).length, 2);
 });
 
 // ── 6. Screen reader ───────────────────────────────────────────────────────────────────────────────────────────────
@@ -200,7 +201,8 @@ test('8: a step open on the overview has no bar of its own; the section bar goes
   const guide = read('app/components/BakeGuide.tsx');
   assert.match(guide, /\{!overview && <nav aria-label=\{fr \? 'Navigation entre les étapes' : 'Step navigation'\}/);
   // Round 46 (B): the open step's way on is the bar's "Next step: … ↓" (the step after it, opened in place).
-  assert.match(guide, /const target = openHere > 0 \? ordered\[ordered\.indexOf\(openHere\) \+ 1\] \?\? 0/);
+  // Round 47 (1): unless that step is behind the clock (then the clock's step).
+  assert.match(guide, /const target = openHere > 0 && !openBehind \? ordered\[ordered\.indexOf\(openHere\) \+ 1\] \?\? 0/);
 });
 
 // ── 10. Removals ───────────────────────────────────────────────────────────────────────────────────────────────────

@@ -138,20 +138,21 @@ for(const lang of ['en','fr']){
    await expect(resume).toBeVisible({timeout:20000});await resume.tap();
    await section(page,fr,fr?'Préparation':'Preparation');
    await shot(page,'b1-prep-late');
-   // The question sits at the top of Preparation, with both answers and Different time?.
-   await expect(page.locator('.bh-start-status [data-late-planned]')).toBeVisible();
-   await expect(page.locator('.bh-start-status [data-late-now]')).toBeVisible();
+   // Round 47 (6a, owner): the question is on the open Start Dough step, with both answers and Different time?
+   // (it was a card at the top of Preparation).
+   await expect(page.locator('.bh-start-status')).toHaveCount(0);
+   await expect(page.locator('[data-late-question] [data-late-planned]')).toBeVisible();
+   await expect(page.locator('[data-late-question] [data-late-now]')).toBeVisible();
    // The Start Dough step is open (due); 40 minutes on, the clock marks the rise but the panel stays Start Dough.
-   const open=page.locator('[data-guide-step]:visible:has([data-step-done])');
+   const open=page.locator('[data-guide-step]:visible:has([data-late-question])');
    await expect(open).toHaveCount(1);
    const title=await open.getAttribute('data-guide-title');
    await page.clock.fastForward('40:00');
    await page.waitForTimeout(1500);
    await shot(page,'b1-prep-later');
 
-   await expect(page.locator('[data-guide-step]:visible:has([data-step-done])')).toHaveAttribute('data-guide-title',title);
-   // Step done, late: the two answers; "Done just now" records the tap's clock on Start Dough.
-   await page.locator('[data-guide-step]:visible [data-step-done] input').tap();
+   await expect(page.locator('[data-guide-step]:visible:has([data-late-question])')).toHaveAttribute('data-guide-title',title);
+   // Late: the two answers on the step; "Done just now" records the tap's clock on Start Dough.
    await expect(page.locator('[data-guide-step]:visible [data-late-done] [data-late-planned]')).toBeVisible();
    await page.locator('[data-guide-step]:visible [data-late-done] [data-late-now]').tap();
    await expect.poll(async()=>{const s=await stored(page);return s?.execution?.stated||s?.mixExecution?.stated;},{timeout:10000}).toBe(true);

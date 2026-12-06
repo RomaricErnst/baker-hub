@@ -81,10 +81,9 @@ for(const fr of [false,true]){
    await section(page,fr,L('Preparation','Préparation'));
    // Preparation opens on the step the clock is on (Start Dough); from the overview, open it.
    const startStep=page.getByRole('button',{name:fr?/^Pétrir la pâte/:/^Start Dough/});
-   if(!(await page.getByRole('checkbox',{name:L(/Step done/,/Étape faite/)}).count())&&await startStep.count())await startStep.first().tap();
-   const done=page.getByRole('checkbox',{name:L(/Step done/,/Étape faite/)}).first();
-   // Round 26 (owner B1.2): 25 minutes late, the tap asks which it was; "Different time?" sits beside the two answers.
-   await done.scrollIntoViewIfNeeded();await done.tap();
+   // Round 26 (owner B1.2): 25 minutes late, the step asks which it was; "Different time?" sits beside the two answers.
+   // Round 47 (6a): on the open step at once ("Have you mixed the dough?"), in place of Step done.
+   if(!(await page.locator('[data-late-done]:visible').count())&&await startStep.count())await startStep.first().tap();
    await expect(page.locator('[data-late-done]:visible')).toBeVisible();
    await page.locator('[data-late-done]:visible').getByRole('button',{name:L('Different time?','À une autre heure ?')}).tap();
    // The box's local time in the page's time zone (Asia/Singapore), never the test runner's (CI runs in UTC).
@@ -140,8 +139,10 @@ for(const fr of [false,true]){
    expect(Math.abs(s.execution.actualAt-tapAt)).toBeLessThan(2*60000);
    expect(s.executionClash).toBe(false);
    await expect(page.locator('[data-plan-clash]:visible')).toHaveCount(0);
-   // At most one note above the steps (item 10): no clash line, no "Plan updated" box in Preparation.
-   await expect(page.locator('[data-plan-moved]:visible')).toHaveCount(0);
+   // At most one note above the steps (item 10): no clash line. Round 47 (3, owner): a time the baker gives that
+   // moves the plan is named before → after, in Preparation too.
+   await expect(page.locator('[data-plan-moved]:visible')).toHaveCount(1);
+   await expect(page.locator('[data-plan-moved]:visible')).toContainText(L(/Start Dough .+\(was /,/Pétrir la pâte .+\(au lieu de /));
   });
 
   test('7: home shows the soonest plan; a bake to come has no rating or Bake again; removal names the bake',async({page})=>{

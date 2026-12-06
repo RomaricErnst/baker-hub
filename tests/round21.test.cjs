@@ -125,8 +125,8 @@ test('P: the clash sentence names the step and its time; Preparation has no sepa
   // Preparation too.
   for (const plannedAt of [NOW + 20 * M, NOW - 10 * M, NOW - 60 * M]) for (const fr of [false, true]) {
     const html = renderToStaticMarkup(React.createElement(Status, { fr, method: 'none', plannedAt, now: NOW, preparing: true, onMade() {}, onNotYet() {}, onRecipe() {}, onNext() {}, onUndo() {} }));
-    if (plannedAt === NOW - 60 * M) assert.match(html, fr ? /Avez-vous pétri la pâte/ : /Have you mixed the dough/);
-    else assert.equal(html, '');
+    // Round 47 (6a, owner): the late question is on the step itself, never a card at the top of Preparation.
+    assert.equal(html, '');
   }
 });
 

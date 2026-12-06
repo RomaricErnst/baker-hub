@@ -109,7 +109,8 @@ for(const lang of ['en','fr']){
    await cover.tap();
    await expect(editor).toHaveCount(0);
    // After the update the line names what moved (and the total yeast when it changes by a tenth, with the poolish's storage).
-   await expect(page.locator('[data-plan-note]')).toHaveText(L(/^Recipe updated · Make Poolish \w{3} \d+:\d{2}(am|pm) · Start Dough Sun 2:00am\.( Total yeast now .+)?$/,/^Recette mise à jour · Préparer le poolish \S+ \d+h\d{2} · Pétrir la pâte dim\. 2h00\.( Levure au total .+)?$/));
+   // Round 47 (3): each change before → after.
+   await expect(page.locator('[data-plan-note]')).toContainText(L(/^Recipe updated: Make Poolish \w{3} \d+:\d{2}(am|pm) \(was [^)]+\) · Start Dough Sun 2:00am \(was [^)]+\)/,/^Recette mise à jour : Préparer le poolish \S+ \d+h\d{2} \(au lieu de [^)]+\) · Pétrir la pâte dim\. 2h00 \(au lieu de [^)]+\)/));
    await expect.poll(async()=>(await stored(page))?.startTime).toBe(SGT('2026-12-06T02:00'));
    expect((await stored(page)).blocks.some(b=>(b.coveredActions??[]).some(c=>c.id==='mix'))).toBe(true);
    // 8: the toppings row.
