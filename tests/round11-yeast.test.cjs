@@ -108,7 +108,7 @@ test('item 2: a biga is judged on whether a complete plan exists at this bake, i
 test('item 4: the time editor offers bakes that fit after a recipe too; "Change my busy times" only for busy times', () => {
   assert.match(picker, /if\(readinessUnsupported\|\|!!execution\|\|completedMixAt!==undefined\|\|\(eatTimeSet&&currentCandidateValid\)\)return \[\];/);
   assert.match(picker, /const busyCause=repairBlocks\.length>0&&/);
-  assert.match(picker, /simpleDecisionPending \|\| !noticeAction \|\| !busyCause \? null : editAvailability/);
+  assert.match(picker, /simpleDecisionPending \|\| !noticeAction \|\| !busyCause \|\| editorCover \|\| \(!!rangeExplanation/); // round 45 (7): not beside the editor's own cover
 });
 
 test('item 7: a yeast-type change re-derives the plan on the way back (Update recipe lands on the Recipe)', () => {

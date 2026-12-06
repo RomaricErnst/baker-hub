@@ -4,7 +4,9 @@ import type {AvailabilityBlock} from '../utils';
 import {formatPlanClock,formatLongDay} from '../utils/units';
 import ScheduleClockInput from './ScheduleClockInput';
 import type {EditSlot} from '../utils/scheduleEdit';
-export type KeyTimingAnchor={id:string;name:string;at:number;from:number;to:number;editable:boolean;valid?:boolean;summary?:ReactNode;detail?:ReactNode;note?:ReactNode;control?:ReactNode;locked?:boolean;dayOnly?:boolean};
+export type KeyTimingAnchor={id:string;name:string;at:number;from:number;to:number;editable:boolean;valid?:boolean;summary?:ReactNode;detail?:ReactNode;note?:ReactNode;control?:ReactNode;locked?:boolean;dayOnly?:boolean;
+ /** Round 45 (7): a step of this draft in a busy time can be taken on here (the cover the clash sheet's Keep uses). */
+ cover?:{label:string;onCover:()=>void}};
 const STEP=900000;
 type SlotWindow={from:number;to:number};
 export function compatibleWindows(slots:EditSlot[]):SlotWindow[]{
@@ -69,7 +71,7 @@ function TimingRow({anchor,isFr,onChange,check,cacheKey,open,onToggle,inline=fal
    <div className="bh-key-heading" style={inline?{justifyContent:'flex-end'}:undefined}>{!inline&&<h3 className="bh-section-title">{anchor.name} {open&&anchor.valid===true&&<span className="bh-key-valid-selection" role="img" aria-label={isFr?'Compatible avec le planning estimé':'Compatible with the estimated schedule'}>✓</span>}</h3>}
     {open&&<button type="button" className="bh-key-modify" aria-label={(isFr?'Fermer ':'Close ')+anchor.name} aria-expanded={open} aria-controls={editorId} onClick={onToggle}>{isFr?'Fermer':'Close'}</button>}
    </div>
-   {open&&canEdit?<label className="bh-key-exact"><span className="bh-visually-hidden">{isFr?'Date et heure de ':'Date and time for '}{anchor.name}</span><ScheduleClockInput isFr={isFr} type="datetime-local" step={900} value={local} onChange={e=>{const next=+new Date(e.target.value);if(Number.isFinite(next))onChange(id,next);}}/></label>:canEdit?<button type="button" className="bh-key-time" aria-label={`${isFr?'Modifier':'Edit'} ${anchor.name}, ${fmt(at)}`} aria-expanded={false} aria-controls={editorId} onClick={onToggle}>{clock}{anchor.valid===true&&<span className="bh-key-valid-selection" role="img" aria-label={isFr?'Compatible avec le planning estimé':'Compatible with the estimated schedule'}>✓</span>}<span className="bh-time-edit" aria-hidden="true">{isFr?'Modifier':'Edit'}</span></button>:!anchor.dayOnly?<strong className="bh-key-fixed">{clock}</strong>:null}
+   {open&&canEdit?<label className="bh-key-exact"><span className="bh-visually-hidden">{isFr?'Date et heure de ':'Date and time for '}{anchor.name}</span><ScheduleClockInput isFr={isFr} type="datetime-local" step={900} value={local} onChange={e=>{const next=+new Date(e.target.value);if(Number.isFinite(next))onChange(id,Math.round(next/STEP)*STEP);}}/></label>:canEdit?<button type="button" className="bh-key-time" aria-label={`${isFr?'Modifier':'Edit'} ${anchor.name}, ${fmt(at)}`} aria-expanded={false} aria-controls={editorId} onClick={onToggle}>{clock}{anchor.valid===true&&<span className="bh-key-valid-selection" role="img" aria-label={isFr?'Compatible avec le planning estimé':'Compatible with the estimated schedule'}>✓</span>}<span className="bh-time-edit" aria-hidden="true">{isFr?'Modifier':'Edit'}</span></button>:!anchor.dayOnly?<strong className="bh-key-fixed">{clock}</strong>:null}
    {anchor.summary&&<div className="bh-key-detail">{anchor.summary}</div>}
    {anchor.locked&&<span className="bh-kept-time">{isFr?'Heure conservée':'Time kept'}</span>}
    {open&&canEdit&&<div id={editorId} className="bh-key-editor">
@@ -81,6 +83,8 @@ function TimingRow({anchor,isFr,onChange,check,cacheKey,open,onToggle,inline=fal
    {!canEdit&&anchor.detail&&<div className="bh-key-detail">{anchor.detail}</div>}
    {anchor.note&&<div className="bh-key-note" aria-live="polite">{anchor.note}</div>}
    {open&&anchor.note&&typeof anchor.note==='string'&&!checking&&nearest&&<button type="button" className="bh-back-action" onClick={()=>onChange(id,nearest.at)}>{isFr?'Utiliser ':'Use '}{fmt(nearest.at)}</button>}
+   {/* Round 45 (7): beside the nearest free time, the baker may keep this time and do the step anyway. */}
+   {open&&anchor.cover&&<button type="button" className="bh-back-action" data-editor-cover onClick={()=>{anchor.cover!.onCover();onToggle();}}>{anchor.cover.label}</button>}
   </div>
  </li>;
 }

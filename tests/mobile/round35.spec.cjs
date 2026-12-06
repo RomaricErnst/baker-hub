@@ -124,7 +124,7 @@ for(const lang of ['en','fr']){
    await expect(page.locator('[data-review-check]')).toHaveCount(3);
    await page.getByRole('button',{name:L('Edit: Yeast','Modifier : Levure'),exact:true}).tap();
    const step=page.locator('#step-7:visible');
-   await expect(step.locator('[data-yeast-last]')).toHaveText(L('As last time — check it for this bake.','Comme la dernière fois — vérifiez-le pour cette fournée.'));
+   await expect(step.locator('[data-yeast-last]')).toHaveText(L('As last time','Comme la dernière fois') /* round 45 (2) */);
    await page.screenshot({path:test.info().outputPath(`r35-custom-yeast-${lang}.png`)});
    expect(errors).toEqual([]);
   });

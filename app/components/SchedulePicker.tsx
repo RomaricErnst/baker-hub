@@ -10199,12 +10199,13 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
           prefHours:editingRow==='mix'&&hasPrefActive&&!activeOverrides.prefLocked?prefTargetH(prefermentType,prefGoesInFridge):editBaseTimes?.prefHours??prefOffsetH,
           pins:{mix:activeOverrides.mix===undefined?undefined:new Date(activeOverrides.mix),preferment:execution&&execution.method!=='none'?new Date(execution.actualAt):activeOverrides.pref===undefined?undefined:new Date(activeOverrides.pref)},
         };
-        const proposeCommercialEdit=(input:EditInput)=>{
+        // Round 45 (7): `blocks` other than the busy times on screen = the same blocks with the draft's busy steps covered.
+        const proposeCommercialEdit=(input:EditInput,blocks:AvailabilityBlock[]=repairBlocks)=>{
           const modes=execution?[execution.inFridge]:prefermentType==='poolish'?(poolishStorage==='fridge'?[true]:poolishStorage==='room'?[false]:kitchenTemp>=26?[true,false]:[prefGoesInFridge,!prefGoesInFridge]):[prefGoesInFridge];
           let fallback:ReturnType<typeof proposeScheduleEdit>&{inFridge:boolean;input:EditInput}|undefined;
           for(const inFridge of modes){
-            const protocol=commercialCandidateInput(repairBlocks,inFridge,input.start,input.bake);
-            const candidate={...input,prefWindow:protocol.prefWindow,prefWarmupHours:protocol.prefWarmupHours,prefCooldownHours:protocol.prefCooldownHours,methodValid:protocol.methodValid};
+            const protocol=commercialCandidateInput(blocks,inFridge,input.start,input.bake);
+            const candidate={...input,...(blocks!==repairBlocks?{blocks}:{}),prefWindow:protocol.prefWindow,prefWarmupHours:protocol.prefWarmupHours,prefCooldownHours:protocol.prefCooldownHours,methodValid:protocol.methodValid};
             const choice={...proposeScheduleEdit(candidate),inFridge,input:candidate};
             if(choice.valid)return ripenEdit(choice);
             if(!fallback||inFridge===prefGoesInFridge)fallback=choice;
@@ -10253,8 +10254,12 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
         const remaining=(+draftBake-+draftMix)/3600000;
         const minNeeded=draftTo?(+draftBake-+draftTo)/3600000:null;
         const maxAllowed=draftFrom?(+draftBake-+draftFrom)/3600000:null;
+        // Round 45 (7): "Short by 0 min" came from a typed time off the quarter grid (iOS ignores step) a minute or two past
+        // the latest start, rounded to five minutes. Times typed are snapped to the grid (ScheduleKeyTimings), and the
+        // shortfall is said rounded up, never under 5 min, with the needed time rounded up and the time left rounded down.
+        const shortH=minNeeded!==null?Math.max(5,Math.ceil((minNeeded-remaining)*60/5)*5)/60:0;
         const rangeExplanation=preview&&!preview.valid&&minNeeded!==null&&remaining<minNeeded
-          ?(isFr?`Temps avant cuisson : ${duration(remaining)} ; ce protocole demande au moins ${duration(minNeeded)}. Il manque ${duration(minNeeded-remaining)}.`:`Time before baking: ${duration(remaining)}; this protocol needs at least ${duration(minNeeded)}. Short by ${duration(minNeeded-remaining)}.`)
+          ?(isFr?`Temps avant cuisson : ${duration(Math.floor(remaining*12)/12)} ; ce protocole demande au moins ${duration(Math.ceil(minNeeded*12)/12)}. Il manque ${duration(shortH)}.`:`Time before baking: ${duration(Math.floor(remaining*12)/12)}; this protocol needs at least ${duration(Math.ceil(minNeeded*12)/12)}. Short by ${duration(shortH)}.`)
           :preview&&!preview.valid&&maxAllowed!==null&&remaining>maxAllowed
           ?(isFr?`Fermentation trop longue : ${duration(remaining)} avant cuisson, au-delà de la limite conseillée de ${duration(maxAllowed)}.`:`Fermentation too long: ${duration(remaining)} before baking, beyond the recommended ${duration(maxAllowed)} limit.`):null;
         const draftConflict = preview?.issue === 'busy' ? findAvailabilityConflicts([
@@ -10265,7 +10270,16 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
         ], repairBlocks, Date.now()).find(c=>c.action.id===preview.conflict) : undefined;
         const blockedPeriod = draftConflict
           ? `${fmtCardHM(draftConflict.block.from,isFr)}–${fmtCardHM(draftConflict.block.to,isFr)}` : null;
-        const draftMessage=preview?.issue==='formula'?(isFr?'La levure déjà utilisée ne correspond pas à ces horaires. Conservez le plan actuel ou essayez une autre heure de cuisson.':'The yeast already used does not fit these times. Keep the current plan or try another bake time.'):preview?.issue==='busy'?(isFr?'Étape pendant une indisponibilité : ':'Step during unavailable hours: ')+(foldActionLabel(preview.conflict??'',locale,mixingBatches) ?? (conflictNames[preview.conflict??'']??['une étape','an action'])[isFr?0:1])+' · '+fmtCardDT(draftConflict?.action.at ?? (preview.conflict==='mix'?draftMix:preview.conflict==='preferment'?new Date(+draftMix-draftPrefOffset*3600000):preview.schedule?.availabilityActions?.find(a=>a.id===preview.conflict)?.at??draftMix),isFr)+'.'
+        // Round 45 (7, WebKit CI): 'preferment' is also what the method check returns when Start Dough or the preferment's
+        // start falls in a busy time (commercialPrefermentPlanValid), and the range check runs before the busy one, so a mix
+        // both too late and in the night read "Preferment maturation: 13 h; recommended window: 8 h–24 h. Move…" with 13 h
+        // inside the window. The maturation sentence is said only when the hours are outside it; else the step in the busy
+        // time is named (the same words as a busy draft), and the hours before baking come first when they are short.
+        const prefHoursFit=!validationWindow||(draftPrefOffset>=validationWindow.min&&draftPrefOffset<=validationWindow.max);
+        const prefMethodBusy=preview?.issue==='preferment'&&prefHoursFit&&draftPrefOffset>0
+          ?findAvailabilityConflicts([{id:'mix',at:draftMix},...(hasPrefActive?[{id:'preferment',at:new Date(+draftMix-draftPrefOffset*3600000)}]:[])],repairBlocks,Date.now())[0]?.action:undefined;
+        const draftMessage=prefMethodBusy?(isFr?'Étape pendant une indisponibilité : ':'Step during unavailable hours: ')+(conflictNames[prefMethodBusy.id]??['une étape','an action'])[isFr?0:1]+' · '+fmtCardDT(prefMethodBusy.at,isFr)+'.'
+          :preview?.issue==='formula'?(isFr?'La levure déjà utilisée ne correspond pas à ces horaires. Conservez le plan actuel ou essayez une autre heure de cuisson.':'The yeast already used does not fit these times. Keep the current plan or try another bake time.'):preview?.issue==='busy'?(isFr?'Étape pendant une indisponibilité : ':'Step during unavailable hours: ')+(foldActionLabel(preview.conflict??'',locale,mixingBatches) ?? (conflictNames[preview.conflict??'']??['une étape','an action'])[isFr?0:1])+' · '+fmtCardDT(draftConflict?.action.at ?? (preview.conflict==='mix'?draftMix:preview.conflict==='preferment'?new Date(+draftMix-draftPrefOffset*3600000):preview.schedule?.availabilityActions?.find(a=>a.id===preview.conflict)?.at??draftMix),isFr)+'.'
           :preview?.issue==='past'?(isFr?'Ce changement placerait une préparation dans le passé. Choisissez un départ plus tardif.':'This change would put preparation in the past. Choose a later start.')
           :preview?.issue==='unsupported'?(isFr?'Fenêtre non calculée pour cette méthode. Revoyez les réglages.':'Window not calculated for this method. Review its settings.')
           :preview?.issue==='date'?(isFr?'Indiquez une date et une heure complètes.':'Enter a complete date and time.')
@@ -10274,12 +10288,40 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
           :preview?.issue==='range'&&yeastPctOverride!==undefined&&!isSourdough?(isFr?'Cet horaire ne convient pas à cette quantité de levure.':'This timing doesn’t fit this yeast amount.')
           :preview?.issue==='preferment'&&mixingBatches>1?(isFr?'Le préferment doit rester dans sa fenêtre de maturité jusqu’à la dernière pétrissée. Ajustez ses horaires ou préparez moins de lots.':'The preferment must remain within its maturity window until the final mixer load. Adjust its timing or prepare fewer batches.')
           :preview?.issue==='preferment'&&draftPrefOffset<=0?(isFr?'Le préferment doit être préparé avant le pétrissage. Choisissez un créneau proposé.':'Prepare the preferment before mixing. Choose a suggested window.')
-          :preview?.issue==='preferment'&&validationWindow?(isFr?`Maturation du préferment : ${duration(draftPrefOffset)} ; fenêtre conseillée : ${duration(validationWindow.min)}–${duration(validationWindow.max)}. Déplacez le préferment ou le pétrissage.`:`Preferment maturation: ${duration(draftPrefOffset)}; recommended window: ${duration(validationWindow.min)}–${duration(validationWindow.max)}. Move the preferment or mixing.`)
+          :preview?.issue==='preferment'&&validationWindow&&!prefHoursFit?(isFr?`Maturation du préferment : ${duration(draftPrefOffset)} ; fenêtre conseillée : ${duration(validationWindow.min)}–${duration(validationWindow.max)}. Déplacez le préferment ou le pétrissage.`:`Preferment maturation: ${duration(draftPrefOffset)}; recommended window: ${duration(validationWindow.min)}–${duration(validationWindow.max)}. Move the preferment or mixing.`)
           :preview?.schedule?.coldTimingConflict?coldTimingMessage(preview.schedule.coldTimingConflict,isFr)
           :preview?.schedule?.batchTimingConflict?(isFr?`Le premier lot nécessite un rabat à ${fmtCardHM(preview.schedule.batchTimingConflict.firstFoldAt,isFr)}, avant la fin des pétrissées à ${fmtCardHM(preview.schedule.batchTimingConflict.mixingEnd,isFr)}. Réduisez la quantité de cette fournée en respectant la capacité du pétrin.`:`The first batch needs a fold at ${fmtCardHM(preview.schedule.batchTimingConflict.firstFoldAt,isFr)}, before mixing finishes at ${fmtCardHM(preview.schedule.batchTimingConflict.mixingEnd,isFr)}. Reduce this bake’s quantity within your mixer’s capacity.`)
           :preview?.schedule?.bulkConflict?(isFr?`Repos avant mise au froid trop court : il manque ${preview.schedule.bulkConflict.missingMin} min. Avancez le pétrissage.`:`Rest before refrigeration is short by ${preview.schedule.bulkConflict.missingMin} min. Start mixing earlier.`)
           :preview?.schedule?.coldExitConflict?(isFr?`La sortie du réfrigérateur tombe pendant ${preview.schedule.coldExitConflict.blockLabel}. Déplacez la cuisson ou cette indisponibilité.`:`Taking the dough out overlaps ${preview.schedule.coldExitConflict.blockLabel}. Move the bake or this unavailable period.`)
           :preview&&!preview.valid?(isFr?'Aucun horaire ne convient à toutes les étapes. Essayez une cuisson plus tardive.':'No time fits all steps. Try a later bake time.'):null;
+        // Round 45 (7): one place for what is wrong with the draft: the timing sentence ("Short by …") sits on the row being
+        // moved, like the busy-time sentence, never in a box above the editor; the preferment's row when it is the cause or
+        // the row on screen (inline on the Recipe the editor shows one row).
+        const sentenceOnPref=hasPrefActive&&(planInline?planInline.focus==='pref':(preview?.issue==='preferment'&&prefMethodBusy?.id!=='mix')||!!preview?.conflict?.startsWith('preferment'));
+        // A specific cause (unsupported method, preferment window, past, formula…) is said as itself; for a draft too short or
+        // too long the hours are the cause, said before a busy step (the nearest free time offered under it fixes both).
+        const rowSentence=draftMessage&&preview?.issue&&!['range','timing','busy'].includes(preview.issue)&&!prefMethodBusy?draftMessage:(rangeExplanation||draftMessage);
+        // Round 45 (7): a draft whose only fault is steps in busy times can be kept from the editor, the steps taken on
+        // with the cover the clash sheet's Keep uses (coverAllActions), so the baker is not sent back to the busy times.
+        const editorCover=(()=>{
+          if(isSourdough||!changed||!preview||preview.valid||preview.issue!=='busy'||execution)return undefined;
+          const actions:AvailabilityAction[]=[...(preview.schedule?.availabilityActions??[]),{id:'mix',at:draftMix},
+            ...(hasPrefActive?[{id:'preferment',at:new Date(+draftMix-draftPrefOffset*3600000)},...(conditioning?[conditioning]:[])]:[])];
+          const conflicts=findAvailabilityConflicts(actions,repairBlocks,Date.now())
+            .filter((c,i,all)=>all.findIndex(o=>o.action.id===c.action.id&&+o.action.at===+c.action.at)===i);
+          if(!conflicts.length)return undefined;
+          let covered=repairBlocks;
+          for(const {action} of conflicts){
+            const entry={id:action.id,at:+action.at,end:action.end?+action.end:undefined};
+            covered=covered.map(block=>findAvailabilityConflicts([action],[block]).length&&!block.coveredActions?.some(c=>c.id===entry.id&&c.at===entry.at)
+              ?{...block,coveredActions:[...(block.coveredActions??[]),entry]}:block);
+          }
+          const checked=proposeCommercialEdit(editInput,covered);
+          if(!checked.valid)return undefined;
+          const n=new Set(conflicts.map(c=>c.action.id==='mix-finish'?'mix':c.action.id)).size;
+          return {label:n===1?(isFr?'Je m’occupe de cette étape':'I’ll handle this step'):(isFr?`Je m’occupe de ces ${n} étapes`:`I’ll handle these ${n} steps`),
+            onCover:()=>{setUndoTimes({start:pendingStart,bake:pendingEatTime,offset:prefOffsetH,blocks:localBlocks});applyTimes(checked.times.start,checked.times.bake,checked.times.prefHours,covered);closeEdit();}};
+        })();
         const applyTimes=(start:Date,bake:Date,offset:number,appliedBlocks:AvailabilityBlock[]=repairBlocks)=>{
           acceptedBakeRef.current=+bake;
           hasManuallyDragged.current=true;setHasDragged(true);setRecommendedHBF(null);
@@ -10380,7 +10422,7 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
             locked:!!activeOverrides.prefLocked,
             // One line says where and how long (the summary); no second "Maturation" line (17 Nov 2026 retention).
             summary:(draftInFridge?(isFr?'Au réfrigérateur':'Refrigerated'):prefermentType==='biga'?(isFr?'Endroit frais':'Cool spot'):(isFr?'À température ambiante':'Room temperature'))+' · '+duration(draftPrefOffset),
-            note:preview?.issue==='preferment'||preview?.conflict?.startsWith('preferment')?draftMessage:null});
+            note:sentenceOnPref?rowSentence:null,cover:sentenceOnPref?editorCover:undefined});
         }
         const finalFeed=starterEvents.find(event=>event.kind==='pre_mix'&&+event.time>Date.now());
         const keptPreparation=isSourdough?!!activeOverrides.feedLocked:!!activeOverrides.prefLocked;
@@ -10413,7 +10455,7 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
           detail:(()=>{const autolyse=committedSchedule?.availabilityActions?.find(a=>a.id==='autolyse');
             const lead=autolyse&&+autolyse.at<+times.start&&+times.start-+autolyse.at<3*hour?(isFr?`Autolyse dès ${fmtCardHM(autolyse.at,isFr)} · `:`Autolyse from ${fmtCardHM(autolyse.at,isFr)} · `):'';
             return lead+duration((+times.bake-+times.start)/hour)+(isFr?' avant cuisson':' before baking');})(),
-          note:isSourdough?(editBoundaryMessage??starterPreview?.message):(preview?.issue==='preferment'||preview?.conflict?.startsWith('preferment'))?null:draftMessage});
+          note:isSourdough?(editBoundaryMessage??starterPreview?.message):sentenceOnPref?null:rowSentence,cover:isSourdough||sentenceOnPref?undefined:editorCover});
         const cacheKey=JSON.stringify([originalSignature,mixingBatches,activeOverrides,manualTimes,starterPins,editingRow,draftRowTime,editBaseTimes,kitchenTemp,fridgeTemp,flourStrength,lastFeedRatio,nextFeedRatio,ratioMode,starterLocation,planningMode,lastFedAge,knownPeakTime,prefermentType,repairBlocks,mixerType,targetDoughTemp,prefermentFlourPct,doughMassG,hydrationPct,flourTempC]);
         const check=(id:string,at:number)=>isSourdough?evaluateStarter(pinsFor(id,at)).valid:proposeCommercialEdit({...slotInput,id,at:new Date(at),...(id==='mix'&&hasPrefActive&&!activeOverrides.prefLocked?{prefHours:prefTargetH(prefermentType,prefGoesInFridge),pins:{...slotInput.pins,preferment:undefined}}:{})}).valid;
         const overrideChanged=JSON.stringify(activeOverrides)!==JSON.stringify(normalizeTimingOverrides(manualTimes));
@@ -10503,7 +10545,7 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
           {busyWithFridge&&otherConflicts.length>0&&<><strong>{isFr?'Autres étapes pendant votre indisponibilité :':'Other steps during your unavailable hours:'}</strong><ul>{otherConflicts.map(({action})=><li key={`${action.id}:${+action.at}`}>{foldActionLabel(action.id,locale,mixingBatches)??(conflictNames[action.id]??['Étape','Step'])[isFr?0:1]} · {fmtCardDT(action.at,isFr)}</li>)}</ul></>}
           {!busyWithFridge&&blockedPeriod&&['cold-out-2','preheat'].includes(preview?.conflict??'')&&<p>{isFr?`Cette intervention tombe dans votre indisponibilité de ${blockedPeriod}. Cette étape doit respecter la remise en température de la pâte ou le préchauffage du four. Choisissez une cuisson plus tardive, ou modifiez vos disponibilités si vous pouvez intervenir.`:`This hands-on step overlaps your unavailable period (${blockedPeriod}). The remaining step must fit the dough’s readiness window or oven preheating. Choose a later baking time, or change availability if you can do this step.`}</p>}
           {!dirty&&hasTimingOverrides&&<p>{isFr?'Vos horaires choisis sont conservés. Le retour à la recommandation les libère pour chercher un autre planning.':'Your chosen times are kept. Return to the recommendation to release them and find another plan.'}</p>}
-          {batchConflict ? <BatchRepairNotice isFr={isFr} numItems={numItems ?? 1} itemWeight={itemWeight} mixerCapacityG={mixerCapacityG} wastePct={wastePct} onEditQuantity={onEditQuantity} /> : simpleDecisionPending || !noticeAction || !busyCause ? null : editAvailability}
+          {batchConflict ? <BatchRepairNotice isFr={isFr} numItems={numItems ?? 1} itemWeight={itemWeight} mixerCapacityG={mixerCapacityG} wastePct={wastePct} onEditQuantity={onEditQuantity} /> : simpleDecisionPending || !noticeAction || !busyCause || editorCover || (!!rangeExplanation&&anchors.some(anchor=>anchor.note===rangeExplanation)) ? null : editAvailability}
         </div>:undefined;
         // A pinned mix the busy times no longer allow (round 7, Task 2): one statement, and the ways on: the nearest
         // mix that works, or Return to recommended times (the header). No step list, no per-row busy note beside it.

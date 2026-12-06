@@ -198,10 +198,10 @@ test('10: Custom preselects last time’s preferment when it fits this bake, els
   assert.match(page, /type,storages:prefStoragesFor\(type\),from:bake,maxDays:0\}\);/, 'the planner’s own check at this bake');
   assert.match(page, /if \(showPrefermentChoice && \(!prefermentChosen \|\| presetSteps\.includes\(8\)\)\) return 8;/, 'never skipped');
   assert.match(page, /'Adapté à votre timing':'Fits your timing'/);
-  assert.match(page, /preferment:tab==='custom'&&prefermentChosen&&yeastType!=='sourdough'\?prefermentType:null/, 'remembered from Custom bakes only');
+  assert.match(page, /preferment:tab==='custom'&&prefermentChosen&&prefTapped===prefermentType&&yeastType!=='sourdough'\?prefermentType:null/, 'remembered from Custom bakes only, and only a tapped one (round 45, 4)');
   assert.match(page, /if \(!styleKey \|\| recipeGenerated \|\|/, 'after a recipe the recipe’s method is adopted (round 9 E)');
   const profile = fs.readFileSync(path.join(__dirname, '../app/lib/profile.ts'), 'utf8');
-  assert.match(profile, /next\[bakeType === 'bread' \? 'prefBread' : 'prefPizza'\] = preferment;/);
+  assert.match(profile, /next\[bakeType === 'bread' \? 'prefChosenBread' : 'prefChosenPizza'\] = preferment;/); // round 45 (4)
 });
 
 // ── 11. Start now ────────────────────────────────────────────────────────────────────────────────────────────────

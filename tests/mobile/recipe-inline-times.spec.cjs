@@ -51,7 +51,8 @@ for(const fr of [false,true])test(`${fr?'fr':'en'}: Simple — title, summary, S
  // One short line under the row; no "Plan updated" box, and no yeast for a change of a few hundredths
  // of a gram; no calendar line for a plan never sent to the calendar.
  const note=page.locator('[data-plan-note]');
- await expect(note).toHaveText(L('Recipe updated.','Recette mise à jour.'));
+ // Round 45 (7): the line names what moved.
+ await expect(note).toHaveText(L(/^Recipe updated · Start Dough \w{3} \d+:\d{2}(am|pm)\.$/,/^Recette mise à jour · Pétrir la pâte \S+ \d+h\d{2}\.$/));
  await expect(page.locator('[data-plan-moved]')).toHaveCount(0);
  await expect(edit).not.toHaveText(before);
  // Close leaves the plan as it was.
@@ -63,7 +64,7 @@ for(const fr of [false,true])test(`${fr?'fr':'en'}: Simple — title, summary, S
  await edit.tap();
  for(let i=0;i<4;i++)await editor.getByRole('button',{name:'- 30 min'}).tap();
  await editor.getByRole('button',{name:L('Update recipe','Mettre à jour la recette'),exact:true}).tap();
- await expect(note).toHaveText(L('Recipe updated.','Recette mise à jour.'));
+ await expect(note).toHaveText(L(/^Recipe updated · Start Dough .+\.$/,/^Recette mise à jour · Pétrir la pâte .+\.$/));
  expect(errors).toEqual([]);
 });
 
@@ -95,7 +96,7 @@ test('Custom poolish: Make Poolish and Start Dough both move from the plan',asyn
  await expect(editor).toContainText('Make Poolish');
  await editor.getByRole('button',{name:'+ 30 min'}).tap();
  await editor.getByRole('button',{name:'Update recipe',exact:true}).tap();
- await expect(page.locator('[data-plan-note]')).toContainText('Recipe updated.');
+ await expect(page.locator('[data-plan-note]')).toContainText('Recipe updated · '); // round 45 (7)
  await expect(page.locator('[data-plan-moved]')).toHaveCount(0);
  await expect(edit.first()).not.toHaveText(before);
  expect(errors).toEqual([]);

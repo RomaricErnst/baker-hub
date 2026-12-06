@@ -107,6 +107,7 @@ import { exitLeadFor, normalizeExitLead, planExitLead, type ExitLead } from '../
 import { DEFAULT_WASTE_PCT, effectiveWastePct, restoredWastePct } from '../utils/doughAllowance';
 import { getBreadProtocol } from '../utils/breadProfiles';
 import { simpleUsualOvenFor, usualOvenLine } from '../utils/usualOven';
+import { customizeSubtitle, carryNote, chooseToppingsLabel } from '../utils/setupCopy';
 import { breadNoun, bakeSubject } from '../utils/breadNames';
 import { twinBakeWhen, jarRowName } from '../utils/twinBakes';
 import { buildItems } from '@/app/components/Timeline';
@@ -1139,6 +1140,9 @@ export default function Home() {
   const lastCustomCarryRef = useRef<{ oven: AnyOvenType | null; mixer: MixerType | null; flour: FlourBlend | null; yeast: YeastType | null; fridge: number | null; profileOven: boolean; preferment?: PrefermentType | null } | null>(null);
   // Round 37 (10): why the Preferment step is preselected: as last time, or the one that fits this bake's timing.
   const [prefPresetWhy, setPrefPresetWhy] = useState<'last'|'fits'|null>(null);
+  // Round 45 (4): the preferment the baker tapped for this bake (the step, or a sheet option). Only a tapped choice is
+  // remembered as "last time"; a preselection walked past ("Fits your timing", the recipe's own) never is.
+  const [prefTapped, setPrefTapped] = useState<PrefermentType|null>(null);
   const [presetSteps, setPresetSteps] = useState<number[]>([]);
   // The yeast type Custom preselected from last time (its "As last time" line, while it stays chosen).
   const [lastYeastShown, setLastYeastShown] = useState<YeastType | null>(null);
@@ -1775,6 +1779,7 @@ export default function Home() {
     setPlanMoved(null); acceptedAmountsRef.current = null;
     // A restored bake carries its own answers (round 34): no carry from the last bake, no preset steps to pass.
     lastCustomCarryRef.current = null; setPresetSteps([]); setLastKitchenTemp(null); setLastYeastShown(null);setPrefPresetWhy(null);setLastStarterAnswer(null);
+    setPrefTapped(session.prefermentTapped === 'none' || session.prefermentTapped === 'poolish' || session.prefermentTapped === 'biga' ? session.prefermentTapped : null);
     // Round 41 (2): a restored bake has no Adjust open and no Undo; it says whether it was fine-tuned through Adjust.
     setAdjustOpen(false); setAdjustUndo(null); setFineTunedSimple(session.tab === 'simple' && session.fineTunedSimple === true);
     // The restored bake is what is shown (round 28: Reload › Back kept the home screen, and Resume then showed it bare).
@@ -2870,7 +2875,7 @@ export default function Home() {
       ovenType, ovenConstruction, mixerType, yeastType,
       kitchenTemp, waterSource, measuredWaterTemp, waterMethod, spiralIceConfirmed, mixingBatches, mixerCapacityG: customMixerCapacityG, resultNotes, previousNote, preheatExtraMin, exitLead, planExitLead: planExitLead(schedule, kitchenTemp, styleKey), containerCapacityLitres, humidity, fridgeTemp,
       flourBlend, prefermentType, prefermentFlourPct, prefOffsetH, timingOverrides, execution, mixExecution, starterFeedRecords, starterRecoveryPending,
-      qtyChosen, flourChosen, prefermentChosen, customKitchenConfirmed, confirmedSettings: adjustOpen && adjustRef.current ? adjustRef.current.confirmed : confirmedSettings, ...(fineTunedSimple ? {fineTunedSimple: true} : {}),
+      qtyChosen, flourChosen, prefermentChosen, customKitchenConfirmed, confirmedSettings: adjustOpen && adjustRef.current ? adjustRef.current.confirmed : confirmedSettings, ...(fineTunedSimple ? {fineTunedSimple: true} : {}), ...(prefTapped ? {prefermentTapped: prefTapped} : {}),
       manualHydration, manualOil, manualSugar, manualSalt, yeastPctOverride, ...(fridgeTimeH!==undefined&&yeastPctOverride===undefined?{fridgeTimeH}:{}), prefYeastOverride, entryNightKept: yeastPctOverride !== undefined || prefYeastOverride ? entryNightKept : undefined, starterPctOverride, autoStarterPct,
       targetDoughTemp, flourInFridge, measuredFlourTemp, measuredPrefermentTemp, wastePct: wasteAllowance, addSeeds, priorityOverride,
       prefGoesInFridge, poolishStorage, bigaStorage,
@@ -3236,7 +3241,7 @@ export default function Home() {
   useEffect(()=>{if(!execution&&!mixExecution)return;if(destination==='organisation'){setActiveStep(7);setAdvancedStep(9);setSetupOverview(false);}else if(destination==='batch'&&batchView!=='fillings')openDestination('recipe');},[execution,mixExecution,destination,batchView,activeStep,advancedStep,setupOverview]);
   function acceptFreshPlan(method:'none'|'poolish'|'biga',mix:Date,bake:Date,hours:number,inFridge:boolean,newBlocks:AvailabilityBlock[]) {
     if(execution||mixExecution)return;
-    setPrefermentType(method);setPrefermentChosen(true);setPrefOffsetH(hours);setPrefGoesInFridgeState(inFridge);
+    setPrefermentType(method);setPrefermentChosen(true);setPrefTapped(method);setPrefOffsetH(hours);setPrefGoesInFridgeState(inFridge);
     // A preferment plan replaces a direct-dough yeast amount; the offer said so before this tap.
     const replacesYeast=method!=='none'&&yeastPctOverride!==undefined;
     if(replacesYeast)setYeastPctOverride(undefined);
@@ -3420,10 +3425,11 @@ export default function Home() {
     const knownFlour = (key: unknown) => typeof key === 'string' && key in FLOUR_DATA;
     const keptFlour = lastFlour && knownFlour(lastFlour.flour1) && (!lastFlour.flour2 || knownFlour(lastFlour.flour2)) && (!lastFlour.flour3 || knownFlour(lastFlour.flour3)) && !archivedBlendSelections(lastFlour).length ? {...lastFlour} : null;
     const keptFridge = typeof last.fridgeTemp === 'number' && last.fridgeTemp >= 0 && last.fridgeTemp <= 12 ? last.fridgeTemp : null;
-    const lastPref = bt === 'bread' ? last.prefBread : last.prefPizza;
+    // Round 45 (4): only a preferment the baker tapped (stored since round 45); the round-37 keys also held walked-past presets.
+    const lastPref = bt === 'bread' ? last.prefChosenBread : last.prefChosenPizza;
     const keptPref = lastPref === 'none' || lastPref === 'poolish' || lastPref === 'biga' ? lastPref as PrefermentType : null;
     lastCustomCarryRef.current = { oven: keptOven, mixer: keptMixer, flour: keptFlour, yeast: keptYeast, fridge: keptFridge, profileOven: false, preferment: keptPref };
-    setPresetSteps([]); setLastYeastShown(null);setPrefPresetWhy(null);setLastStarterAnswer(null); setSimpleOvenChanged(false); setSimpleOvenChoiceOpen(false);
+    setPresetSteps([]); setLastYeastShown(null);setPrefPresetWhy(null);setPrefTapped(null);setLastStarterAnswer(null); setSimpleOvenChanged(false); setSimpleOvenChoiceOpen(false);
     // The kitchen of the last recipe presets the Kitchen page (18 Nov 2026 retention round 4: a new bake from scratch
     // was back at 22 °C); round 34: it is asked every time, so it is not confirmed here. The profile's fridge still wins below.
     if (typeof last.kitchenTemp === 'number' && last.kitchenTemp >= 10 && last.kitchenTemp <= 40) {
@@ -3596,7 +3602,9 @@ export default function Home() {
   // The scheduler re-reports its validity after the inline editor closes; regenerate once it has.
   const planRegenPending = useRef(false);
   // After an inline edit, a short line under the moved row replaces the "Plan updated" note.
-  const [planNote, setPlanNote] = useState<{key:string;yeast:{from:number;to:number}|null}|null>(null);
+  const [planNote, setPlanNote] = useState<{key:string;yeast:{from:number;to:number}|null;moved?:{prep?:number;mix?:number}}|null>(null);
+  // Round 45 (7): the times the inline edit started from, so the line after Update recipe names what moved.
+  const planFromTimes = useRef<{mix:number;prep:number|null}|null>(null);
   const planNoteKey = useRef<string|null>(null);
   const planYeastFrom = useRef<number|undefined>(undefined);
   const planYeastAwait = useRef(false);
@@ -3607,7 +3615,10 @@ export default function Home() {
     // The line under the moved row replaces the "Plan updated" box handleGenerate would show.
     setPlanMoved(null);
     const from=planYeastFrom.current,to=doseOf(recipe);
-    setPlanNote({key:planNoteKey.current??'mix',yeast:from!==undefined&&to!==undefined&&Math.abs(from-to)>=0.001?{from,to}:null});
+    const was=planFromTimes.current,moved:{prep?:number;mix?:number}={};
+    if(was&&+startTime!==was.mix)moved.mix=+startTime;
+    if(was&&prefStartTime&&+prefStartTime!==was.prep)moved.prep=+prefStartTime;
+    setPlanNote({key:planNoteKey.current??'mix',yeast:from!==undefined&&to!==undefined&&Math.abs(from-to)>=0.001?{from,to}:null,moved});
   });
     useEffect(()=>{
     if(!planYeastAwait.current)return;
@@ -3620,7 +3631,7 @@ export default function Home() {
   },[recipe]);
   useEffect(()=>{
     const times=`${+startTime}|${prefStartTime?+prefStartTime:''}`;
-    if(planEdit){if(planEditFrom.current===null){planEditFrom.current=times;planYeastFrom.current=doseOf(recipe);planNoteKey.current=planEdit==='pref'?'preferment':'mix';setPlanNote(null);}return;}
+    if(planEdit){if(planEditFrom.current===null){planEditFrom.current=times;planFromTimes.current={mix:+startTime,prep:prefStartTime?+prefStartTime:null};planYeastFrom.current=doseOf(recipe);planNoteKey.current=planEdit==='pref'?'preferment':'mix';setPlanNote(null);}return;}
     if(planEditFrom.current===null)return;
     const moved=planEditFrom.current!==times;
     planEditFrom.current=null;
@@ -4384,7 +4395,7 @@ export default function Home() {
     // kitchen and fridge (17 Nov 2026 retention): applied by family when nothing in the profile says otherwise.
     rememberLastEquipment({bakeType,oven:confirmed('oven',ovenType)?ovenType:null,mixer:confirmed('mixer',mixerType)?mixerType:null,
       yeast:yeastType&&yeastType!=='sourdough'&&confirmed('yeast',yeastType)?yeastType:null});
-    setAutoStarterPct(undefined);
+    setAutoStarterPct(undefined);setPrefTapped(null);
     setAdjustOpen(false); setAdjustUndo(null); setFineTunedSimple(false);
     setPendingSession(null);
     setScheduleCandidateValid(true);
@@ -4719,6 +4730,7 @@ export default function Home() {
     setQtyChosen(snap.qtyChosen ?? false);
     setFlourChosen(snap.flourChosen ?? false);
     setPrefermentChosen(snap.prefermentChosen ?? false);
+    setPrefTapped(snap.prefermentTapped === 'none' || snap.prefermentTapped === 'poolish' || snap.prefermentTapped === 'biga' ? snap.prefermentTapped : null);
     setPrefermentFlourPct(snap.prefermentFlourPct);
     setPrefOffsetH(snap.prefOffsetH);
     setTimingOverrides(rb ? {} : normalizeTimingOverrides(snap.timingOverrides));
@@ -5460,9 +5472,9 @@ export default function Home() {
     rememberLastEquipment({bakeType,oven:ovenPicked&&confirmed('oven',ovenType)?ovenType:null,mixer:mixerPicked&&confirmed('mixer',mixerType)?mixerType:null,
       yeast:yeastType&&yeastType!=='sourdough'&&confirmed('yeast',yeastType)?yeastType:null,
       kitchenTemp:kitchenAnswered?kitchenTemp:null,fridgeTemp:tab==='custom'?fridgeTemp:null,flour:flourChosen&&!archivedFlourNames.length&&!(styleKey&&STYLE_DEFAULT_BLENDS[styleKey])?flourBlend:null,
-      preferment:tab==='custom'&&prefermentChosen&&yeastType!=='sourdough'?prefermentType:null});
+      preferment:tab==='custom'&&prefermentChosen&&prefTapped===prefermentType&&yeastType!=='sourdough'?prefermentType:null});
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [recipeGenerated, bakeType, ovenType, mixerType, yeastType, confirmedSettings, kitchenTemp, fridgeTemp, flourChosen, flourBlend, tab, prefermentChosen, prefermentType, adjustOpen]);
+  }, [recipeGenerated, bakeType, ovenType, mixerType, yeastType, confirmedSettings, kitchenTemp, fridgeTemp, flourChosen, flourBlend, tab, prefermentChosen, prefermentType, prefTapped, adjustOpen]);
   const equipmentFromProfile = profileFields.has('oven') && ovenPicked;
   const equipmentChoices = <>
     {!compactPiadina && equipmentPanel==='mixer' && ovenPicked && <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',gap:12,marginBottom:12,fontSize:14}}>
@@ -5668,7 +5680,13 @@ export default function Home() {
   // Only a plan already sent to the calendar needs sending again.
   const planCalendarLine=<span data-plan-calendar style={{display:'flex',flexWrap:'wrap',alignItems:'center',columnGap:12,color:'var(--ash)'}}>{fr?'Votre agenda a les anciens horaires.':'Your calendar has the old times.'}<button type="button" className="bh-back-action" style={{minHeight:44}} onClick={addPlanToCalendar}>{fr?'Mettre à jour l’agenda':'Update calendar'}</button></span>;
   const planInlineNote = planNote ? <span role="status" data-plan-note style={{display:'block',padding:'2px 0 8px',fontSize:14,lineHeight:1.5,color:'var(--ash)'}}>
-    <span style={{color:'var(--sage)',fontWeight:600}}>{fr?'Recette mise à jour.':'Recipe updated.'}</span>
+    <span style={{color:'var(--sage-text)',fontWeight:600}}>{fr?'Recette mise à jour':'Recipe updated'}</span>
+    {/* Round 45 (7): what moved, as the "Plan updated" box says it (`planMoved`): "· Make Poolish Sat 2:00pm · Start Dough Sat 10:00pm". */}
+    {(()=>{const m=planNote.moved??{},at=(t:number)=>`${new Date(t).toLocaleDateString(fr?'fr-FR':'en-GB',{weekday:'short'})} ${formatPlanClock(new Date(t),locale)}`,parts:string[]=[];
+      if(m.prep!==undefined)parts.push(`${prefermentType==='biga'?(fr?'Préparer la biga':'Make Biga'):(fr?'Préparer le poolish':'Make Poolish')} ${at(m.prep)}`);
+      if(m.mix!==undefined)parts.push(`${fr?'Pétrir la pâte':'Start Dough'} ${at(m.mix)}`);
+      return parts.length?<span data-plan-note-moved>{' · '}{parts.join(' · ')}</span>:null;})()}
+    {'.'}
     {planNote.yeast&&yeastChangeMatters(planNote.yeast.from,planNote.yeast.to)&&<>{' '}{yeastChangeLine(planNote.yeast.from,planNote.yeast.to)}</>}
     {calendarOutdated&&planCalendarLine}
   </span> : null;
@@ -5715,7 +5733,8 @@ export default function Home() {
     :(fr?'Garnitures choisies':'Fillings chosen');
   const fillingsRowLabel=hasFillings
     ?(bakeType==='pizza'?`Pizzas · ${mealChosenLabel}`:mealChosenLabel)
-    :bakeType==='pizza'?(fr?'Ajouter des pizzas (facultatif)':'Add pizzas (optional)'):(fr?'Ajouter des garnitures (facultatif)':'Add fillings (optional)');
+    // Round 45 (8): "Add pizzas" read as more dough balls; the row names toppings, as the Pizzas screen's "Skip toppings".
+    :chooseToppingsLabel(fr,bakeType==='pizza');
   const pizzaTally=browsingFillings&&bakeType==='pizza'&&pizzaTallyN>0&&(qtyChosen||!!recipeGenerated)
     ?(pizzaTallyN>numItems?(fr?`${pizzaTallyN} pour ${numItems} pâton${numItems>1?'s':''}`:`${pizzaTallyN} for ${numItems} ball${numItems>1?'s':''}`):fr?`${pizzaTallyN} sur ${numItems} choisie${pizzaTallyN>1?'s':''}`:`${pizzaTallyN} of ${numItems} chosen`):undefined;
   const compactBakeContext = recipeGenerated && !browsingFillings && ['shopping','protocol','service'].includes(destination);
@@ -6532,7 +6551,7 @@ export default function Home() {
                 ))}
                 <button type="button" className="bh-back-action" aria-pressed={simpleStarterAnswer==='ready'} onClick={()=>applySimpleStarterAnswer('ready')}
                   style={{justifySelf:'start',minHeight:44,fontWeight:simpleStarterAnswer==='ready'?700:undefined,textAlign:'left'}}>{fr?'Il est bien monté et bullé en ce moment':'It’s bubbly and risen right now'}</button>
-                {lastStarterAnswer&&simpleStarterAnswer===lastStarterAnswer&&<p data-starter-last style={{margin:0,fontSize:14,color:'var(--ash)'}}>{fr?'Comme la dernière fois — vérifiez-le pour cette fournée.':'As last time — check it for this bake.'}</p>}
+                {lastStarterAnswer&&simpleStarterAnswer===lastStarterAnswer&&<p data-starter-last style={{margin:0,fontSize:14,color:'var(--ash)'}}>{carryNote(fr,'last')}</p>}
                 <button type="button" data-starter-unknown className="bh-back-action" aria-pressed={simpleStarterAnswer==='unknown'} onClick={()=>applySimpleStarterAnswer('unknown')}
                   style={{justifySelf:'start',minHeight:44,fontWeight:simpleStarterAnswer==='unknown'?700:undefined,textAlign:'left'}}>{fr?'Je ne sais pas (je viens de le recevoir)':'I’m not sure (just received it)'}</button>
               </div>
@@ -6688,7 +6707,9 @@ export default function Home() {
                 // 14 Nov 2026 (Romaric): the one fork in setup reads as a choice. Generate is the filled
                 // button, Customize the outlined one with three words naming what a serious baker changes.
                 // Round 31 (design D): plain words, "flour, method, water" / « farine, méthode, eau ».
-                const customDesc=directMethodOnly?(fr?'farine, eau':'flour, water'):(fr?'farine, méthode, eau':'flour, method, water');
+                // Round 45 (1): the Custom steps in their order, the method by its name, and "…" for the rest:
+                // "oven, flour, preferment, water…" / « four, farine, préferment, eau… » (a levain: starter / levain).
+                const customDesc=customizeSubtitle({fr,direct:directMethodOnly,levain:yeastType==='sourdough'||isLevainStyle(styleKey)});
                 const outlined:React.CSSProperties={...NEXT_CTA,display:'grid',gap:2,placeItems:'center',background:'transparent',color:'var(--terra)',border:'1.5px solid var(--terra)',boxShadow:'none',minHeight:56,padding:'8px 16px'};
                 // A start within the next two hours is said on this screen, before the recipe exists.
                 const soon=!simpleDecisionPending&&scheduleCandidateValid&&!isUnleavened?soonStartLabel(firstRecipeAction,Date.now(),locale):null;
@@ -7045,8 +7066,9 @@ export default function Home() {
               : !mixerPicked ? <div style={{width:'100%'}}><p style={{fontSize:14,color:'var(--ash)',margin:'0 0 8px'}}>{fr?'Choisissez comment vous pétrissez.':'Choose how you knead.'}</p><button type="button" disabled style={{...NEXT_CTA,opacity:.5}} data-bh-forward>{recipeGenerated ? setupReturnLabel : `${CUSTOM_STEPS.find(step=>step.id===nextCustomStep(3))?.chip ?? (fr?'Suivant':'Next')} →`}</button></div> : undefined}>
               {/* Said only when the selection really comes from the baker's profile. */}
               {/* Round 35: the profile holds the usual oven only (kneading left it). */}
-              {equipmentPanel==='oven' && equipmentFromProfile ? <p data-equipment-profile>{fr?'Votre four habituel — vérifiez-le pour cette fournée.':'Your usual oven — check it for this bake.'}</p>
-                : profileFields.has('last') && (equipmentPanel==='oven' ? ovenPicked : mixerPicked) && <p data-equipment-profile>{fr?'Comme la dernière fois — vérifiez-le pour cette fournée.':'As last time — check it for this bake.'}</p>}
+              {/* Round 45 (2): why it is preselected, in two quiet words; the step on screen is the check, so no instruction. */}
+              {equipmentPanel==='oven' && equipmentFromProfile ? <p data-equipment-profile style={{margin:'0 0 8px',fontSize:14,color:'var(--smoke)'}}>{carryNote(fr,'usual')}</p>
+                : profileFields.has('last') && (equipmentPanel==='oven' ? ovenPicked : mixerPicked) && <p data-equipment-profile style={{margin:'0 0 8px',fontSize:14,color:'var(--smoke)'}}>{carryNote(fr,'last')}</p>}
               {equipmentChoices}
             </StepPage>
 
@@ -7084,7 +7106,7 @@ export default function Home() {
             {/* ─── ADV STEP 8: Yeast ───────────────── */}
             <StepPage flow={customOrganisationFlow} id={7} nextOverride={!yeastPicked ? <button data-bh-forward type="button" disabled style={{...NEXT_CTA,opacity:.5}}>{recipeGenerated ? setupReturnLabel : `${CUSTOM_STEPS.find(step=>step.id===nextCustomStep(7))?.chip ?? (fr?'Suivant':'Next')} →`}</button> : undefined}>
               {/* Round 35: last time's yeast type, preselected; said as the equipment's is. */}
-              {lastYeastShown && yeastPicked && yeastType === lastYeastShown && <p data-yeast-last>{fr?'Comme la dernière fois — vérifiez-le pour cette fournée.':'As last time — check it for this bake.'}</p>}
+              {lastYeastShown && yeastPicked && yeastType === lastYeastShown && <p data-yeast-last style={{margin:'0 0 8px',fontSize:14,color:'var(--smoke)'}}>{carryNote(fr,'last')}</p>}
               <YeastHelper
                 selected={yeastPicked ? yeastType : null}
                 onSelect={(yt) => {
@@ -7115,7 +7137,7 @@ export default function Home() {
                 <PrefermentPicker
                   selected={prefermentChosen ? prefermentType : null}
                   chooseMethod
-                  onSelect={method=>{setPrefPresetWhy(null);choosePreferment(method);confirmSetting('method',method);if(method==='levain')chooseYeast('sourdough');else if(yeastType==='sourdough'||!yeastType)chooseYeast('instant');}}
+                  onSelect={method=>{setPrefPresetWhy(null);if(method!=='levain')setPrefTapped(method);choosePreferment(method);confirmSetting('method',method);if(method==='levain')chooseYeast('sourdough');else if(yeastType==='sourdough'||!yeastType)chooseYeast('instant');}}
                   flourPct={prefermentFlourPct}
                   suggestedFlourPct={20}
                   totalFlourGrams={advancedRecipe?.flour ?? (styleKey ? numItems * itemWeight / (1 + (ALL_STYLES[styleKey].hydration + ALL_STYLES[styleKey].salt + ALL_STYLES[styleKey].oil + ALL_STYLES[styleKey].sugar) / 100) : undefined)}
@@ -7147,7 +7169,7 @@ export default function Home() {
                   {prefYeastClearedLine('biga')}
                 </fieldset>}}
                 />
-                {prefPresetWhy&&prefermentChosen&&<p data-pref-preset={prefPresetWhy}>{prefPresetWhy==='last'?(fr?'Comme la dernière fois — vérifiez-le pour cette fournée.':'As last time — check it for this bake.'):(fr?'Adapté à votre timing':'Fits your timing')}</p>}
+                {prefPresetWhy&&prefermentChosen&&<p data-pref-preset={prefPresetWhy} style={{margin:'0 0 8px',fontSize:14,color:'var(--smoke)'}}>{prefPresetWhy==='last'?carryNote(fr,'last'):(fr?'Adapté à votre timing':'Fits your timing')}</p>}
                 {prefermentChosen&&(()=>{
                   // 14 Nov 2026: a preferment chosen for a bake that is too close (from My choices,
                   // or after the bake time) left the baker on a plan starting in the past. Say so
@@ -7495,9 +7517,11 @@ export default function Home() {
                     ...(oilAllowed&&!showOil?[{k:'oil' as const,label:fr?'Huile':'Oil',name:fr?'Afficher l’huile':'Show oil'}]:[]),
                     ...(sugarAllowed&&!showSugar?[{k:'sugar' as const,label:fr?'Sucre':'Sugar',name:fr?'Afficher le sucre':'Show sugar'}]:[]),
                     ...(!showWater?[{k:'water' as const,label:fr?'Eau':'Water',name:fr?'Afficher l’eau':'Show water'}]:[]),
-                    ...(!showTemps?[{k:'temps' as const,label:fr?'Frigo et températures':'Fridge & temperatures',name:fr?'Afficher le frigo et les températures':'Show fridge & temperatures'}]:[]),
-                  ];return chips.length>0&&<div data-finetune-chips role="group" aria-label={fr?'Autres réglages':'More settings'} style={{display:'flex',flexWrap:'wrap',gap:8,margin:'4px 0 16px'}}>
-                    {chips.map(c=><button key={c.k} type="button" data-finetune-chip={c.k} aria-pressed={false} aria-label={c.name} onClick={()=>setFtOpen(o=>({...o,[c.k]:true}))} style={{minHeight:44,minWidth:44,padding:'0 14px',borderRadius:20,border:'1px solid var(--border)',background:'transparent',color:'var(--char)',font:'inherit',fontSize:15,fontWeight:500,whiteSpace:'nowrap',cursor:'pointer'}}><span aria-hidden="true">+ </span>{c.label}</button>)}
+                    // Round 45 (5): every chip on one row from 320 px (the owner missed "+ Fridge & temperatures" on a second row):
+                    // "Fridge" / « Frigo » on the chip, the full name read aloud and as the group's heading once open.
+                    ...(!showTemps?[{k:'temps' as const,label:fr?'Frigo':'Fridge',name:fr?'Afficher le frigo et les températures':'Show fridge & temperatures'}]:[]),
+                  ];return chips.length>0&&<div data-finetune-chips role="group" aria-label={fr?'Autres réglages':'More settings'} style={{display:'flex',flexWrap:'nowrap',gap:6,margin:'4px 0 16px'}}>
+                    {chips.map(c=><button key={c.k} type="button" data-finetune-chip={c.k} aria-pressed={false} aria-label={c.name} onClick={()=>setFtOpen(o=>({...o,[c.k]:true}))} style={{minHeight:44,minWidth:44,padding:'0 10px',borderRadius:20,border:'1px solid var(--border)',background:'transparent',color:'var(--char)',font:'inherit',fontSize:14,fontWeight:500,whiteSpace:'nowrap',cursor:'pointer',flexShrink:0}}><span aria-hidden="true">+ </span>{c.label}</button>)}
                   </div>;})()}
                   {!kitchenAnswered && <KitchenSlider value={kitchenTemp} units={units} fr={fr} onChange={c=>{setKitchenTemp(c);confirmSetting('climate',c);setPlanReplanPending(true);}}/>}
                   {showTemps&&<>
