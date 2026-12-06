@@ -71,6 +71,23 @@ export function breadFinishShopping(styleKey: string, count: number, locale: str
   }
 }
 
+/** Round 49 (3, owner: "add it, but don't treat it as certain"): the tray or pan oil the steps call for, on the one
+ *  olive-oil line: "Olive oil · 52 g (25 g for the dough + about 2 tbsp for the tray)". A tablespoon of olive oil is
+ *  about 13.5 g (14.8 ml at 0.91 g/ml). */
+export interface TrayOil { tbsp: number; vessel: 'tray' | 'pan'; count: number }
+export const OLIVE_OIL_G_PER_TBSP = 13.5;
+export function trayOilGrams(tray: TrayOil | undefined): number {
+  return tray && tray.tbsp > 0 ? Math.round(tray.tbsp * OLIVE_OIL_G_PER_TBSP) : 0;
+}
+export function trayOilHint(doughOilG: number, tray: TrayOil | undefined, locale: string, weight: (grams: number) => string): string | undefined {
+  if (!tray || !(tray.tbsp > 0)) return undefined;
+  const fr = locale === 'fr', many = tray.count > 1;
+  const where = fr ? (tray.vessel === 'pan' ? (many ? 'les moules' : 'le moule') : (many ? 'les plaques' : 'la plaque'))
+    : (tray.vessel === 'pan' ? (many ? 'the pans' : 'the pan') : (many ? 'the trays' : 'the tray'));
+  const spoon = fr ? `environ ${tray.tbsp} c. à soupe pour ${where}` : `about ${tray.tbsp} tbsp for ${where}`;
+  return doughOilG > 0 ? (fr ? `${weight(Math.round(doughOilG))} pour la pâte + ${spoon}` : `${weight(Math.round(doughOilG))} for the dough + ${spoon}`) : spoon;
+}
+
 /** One format for every quantity on the list: a space before the unit
  * ("616 g", never "616g"), and "1 pc" / "2 pcs". Leaves other text alone. */
 export function shoppingAmount(amount: string): string {
@@ -86,8 +103,10 @@ export function doughShoppingItems(input: {
   simple?: boolean;
   /** Without a scale (round 37, item 5) each weighed line carries its cups or spoons beside the grams. */
   measure?: MeasureMode;
+  /** Round 49 (3): the oil the steps put in the pans or trays (`trayOilTbsp` × their number), added to the olive-oil line. */
+  trayOil?: TrayOil;
 }): DoughShoppingItem[] {
-  const { recipe, yeastType, locale, units = 'metric', flourName, feedsListed = false, simple = false, measure = 'scale' } = input;
+  const { recipe, yeastType, locale, units = 'metric', flourName, feedsListed = false, simple = false, measure = 'scale', trayOil } = input;
   const fr = locale === 'fr';
   // Whole grams on a shopping list; the selected unit system like the recipe.
   const weightIn = (grams: number, system: UnitSystem) => displayWeight(Math.round(grams), system, locale).replace(' ', ' ');
@@ -141,8 +160,10 @@ export function doughShoppingItems(input: {
     const sugar = recipe.sugar ?? 0;
     items.push({ tickKey: 'dough_sugar', name: fr ? 'Sucre' : 'Sugar', amount: sugar < 10 ? displayWeight(sugar, units, locale).replace(' ', ' ') : weight(sugar) });
   }
-  if ((recipe.oil ?? 0) > 0) {
-    items.push({ tickKey: leavened ? 'dough_3' : 'dough_2', name: fr ? 'Huile d’olive' : 'Olive oil', amount: weight(recipe.oil ?? 0), kind: 'oil' });
+  const oilG = (recipe.oil ?? 0) + trayOilGrams(trayOil);
+  if (oilG > 0) {
+    const hint = trayOilHint(recipe.oil ?? 0, trayOil, locale, g => weight(g));
+    items.push({ tickKey: leavened ? 'dough_3' : 'dough_2', name: fr ? 'Huile d’olive' : 'Olive oil', amount: weight(oilG), kind: 'oil', ...(hint ? { hint } : {}) });
   }
   // Milk, eggs and butter of an enriched dough (brioche, pain de mie, pain viennois).
   const enrichment = recipe.enrichment;
@@ -157,7 +178,7 @@ export function doughShoppingItems(input: {
   const kindOf = (item: DoughShoppingItem): ['flour' | 'salt' | 'sugar' | 'oil' | 'milk', number] | null => {
     if (item.tickKey === 'dough_1') return units === 'imperial' ? null : ['salt', recipe.salt];
     if (item.tickKey === 'dough_sugar') return ['sugar', recipe.sugar ?? 0];
-    if (item.kind === 'oil') return ['oil', recipe.oil ?? 0];
+    if (item.kind === 'oil') return ['oil', oilG];
     if (item.tickKey === 'dough_milk') return ['milk', enrichment?.milk ?? 0];
     if (item.tickKey === 'dough_0') return ['flour', recipe.flour - less];
     const part = recipe.flourParts?.findIndex(p => item.tickKey === `dough_flour_${p.key}`) ?? -1;

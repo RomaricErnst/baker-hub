@@ -38,6 +38,22 @@ export function panSizeLabel(styleKey: string, pieceWeightG: number, units: Unit
     : `${size[0]} × ${size[1]} cm`;
 }
 
+/** Round 49 (3): the olive oil a tray or pan takes, in tablespoons, for one piece of dough. An estimate ("about"):
+ *  King Arthur's Weeknight Detroit Pizza oils a 9 × 13 in pan with 1 tbsp; Ooni's Roman-style pizza brushes a
+ *  9 × 13 in sheet pan with 2 tbsp; focaccia by its tray (round 48, `focacciaTray`: 1 tbsp to 20 × 30 cm, 2 to
+ *  25 × 38 cm, 3 above). Styles whose steps oil no tray or pan: null. */
+export function trayOilTbsp(styleKey: string, pieceWeightG: number): number | null {
+  if (!Number.isFinite(pieceWeightG) || pieceWeightG <= 0) return null;
+  if (styleKey === 'focaccia') return pieceWeightG <= 700 ? 1 : pieceWeightG <= 1400 ? 2 : 3;
+  const size = panSizeCm(styleKey, pieceWeightG);
+  if (!size) return null;
+  const area = size[0] * size[1];
+  // Detroit-type pans are oiled generously but small; a teglia is long and brushed all over.
+  return styleKey === 'pan' ? (area <= 800 ? 1 : 2) : (area <= 800 ? 2 : 3);
+}
+/** "1 tbsp" / « 1 c. à soupe ». */
+export const tbspText = (tbsp: number, fr: boolean) => fr ? `${tbsp} c. à soupe` : `${tbsp} tbsp`;
+
 /** The shaping step's name, shared by the guide card and the calendar event. */
 export function panShapingTitle(styleKey: string, count: number, lang: Lang): string {
   const detroit = styleKey === 'pan';
@@ -73,6 +89,7 @@ export function panPizzaGuide(input: {
   const known = Number.isFinite(pieceWeightG) && pieceWeightG > 0;
   const weight = (lang: Lang) => displayWeight(Math.round(pieceWeightG), units, lang);
   const size = panSizeLabel(styleKey, pieceWeightG, units);
+  const oilTbsp = trayOilTbsp(styleKey, pieceWeightG);
   // French names the two vessels differently: a deep "moule" for pan / Detroit,
   // a flat "plaque" for teglia. English says "pan" for both.
   const pan = (lang: Lang) => lang === 'fr' ? (detroit ? 'le moule' : 'la plaque') : 'the pan';
@@ -84,9 +101,10 @@ export function panPizzaGuide(input: {
     ...(many ? [lang === 'fr'
       ? s(`${noScale ? 'Divisez la pâte' : 'Pesez la pâte et divisez-la'} en ${count} pâtons de même poids${known ? ` (environ ${weight(lang)} chacun)` : ''}`, detroit ? 'un pâton par moule' : 'un pâton par plaque')
       : s(`${noScale ? 'Divide the dough' : 'Weigh the dough and divide it'} into ${count} equal pieces${known ? ` (about ${weight(lang)} each)` : ''}`, 'one piece per pan')] : []),
+    // Round 49 (3): the step says how much oil, as the shopping list buys it (`trayOilTbsp`).
     lang === 'fr'
-      ? s(`Huilez généreusement ${pan(lang)}, jusque dans les coins`, size ? `cette recette prévoit ${detroit ? 'un moule' : 'une plaque'} d’environ ${size} pour ${weight(lang)} de pâte` : '')
-      : s(`Oil ${pan(lang)} generously, corners included`, size ? `this recipe assumes a pan of about ${size} for ${weight(lang)} of dough` : ''),
+      ? s(`Huilez généreusement ${pan(lang)}, jusque dans les coins${oilTbsp ? ` : environ ${tbspText(oilTbsp, true)} d’huile d’olive` : ''}`, size ? `cette recette prévoit ${detroit ? 'un moule' : 'une plaque'} d’environ ${size} pour ${weight(lang)} de pâte` : '')
+      : s(`Oil ${pan(lang)} generously, corners included${oilTbsp ? `: about ${tbspText(oilTbsp, false)} olive oil` : ''}`, size ? `this recipe assumes a pan of about ${size} for ${weight(lang)} of dough` : ''),
     lang === 'fr'
       ? s(`Déposez la pâte ${inPan(lang)} et étalez-la vers les bords du bout des doigts huilés`, 'sans la forcer ni la déchirer')
       : s(`Place the dough ${inPan(lang)} and press it out towards the edges with oiled fingertips`, 'without forcing or tearing it'),
