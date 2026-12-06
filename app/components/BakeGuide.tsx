@@ -1531,13 +1531,26 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
     const p = pinnedOpen.current;
     return p > 0 && phase === 'preparation' && stepRefs.current[p]?.dataset.guidePhase === 'preparation' && !stepIsDone(p) ? p : 0;
   };
+  // Round 47 (6a): a timed action (mix, preferment, feed) more than 15 minutes late, unrecorded, with no later step begun,
+  // opens on the list, so its question ("Have you made the poolish?") is in view (the card above the list is gone).
+  const lateTimedStep = (() => {
+    if (phase !== 'preparation' || !stepTimesCtx) return 0;
+    const now = Date.now();
+    const begun = clockSteps().filter(st => st.phase === 'preparation' && st.at <= now).sort((a, b) => a.at - b.at || a.step - b.step);
+    if (!begun.length) return 0;
+    const latestAt = begun[begun.length - 1].at;
+    const first = begun.find(st => st.at === latestAt)!;
+    if (first.done || now - first.at <= RECORDED_ON_PLAN_MS) return 0;
+    const kind = stepKinds.current.get(first.step);
+    return kind && (kind.mixing || kind.firstAction || kind.feed !== undefined) ? first.step : 0;
+  })();
   const overviewOpens = (s: number) => {
     const pinned = pinnedStillOpen();
     if (pinned) return s === pinned;
     if (openRow < 0) return false;
     if (guideMark?.cooking) return false;
     // Round 46 (B): a wait is never the step that opens; the next thing to do opens when it is due within 30 minutes.
-    const step = guideMark ? (markAction ? guideMark.step : nextActionStep && !nextActionStep.cooking ? nextActionStep.step : 0) : firstPendingPreparation;
+    const step = lateTimedStep || (guideMark ? (markAction ? guideMark.step : nextActionStep && !nextActionStep.cooking ? nextActionStep.step : 0) : firstPendingPreparation);
     const at = stepTimesCtx?.times.get(s);
     const opens = step === s && at !== undefined && at - Date.now() <= 30 * 60000;
     if (opens && currentStep === 0 && active) pinnedOpen.current = s;
