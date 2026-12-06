@@ -86,7 +86,8 @@ test('B: Preparation opens steps in place on the rail; "Next step: X ↓" never 
   assert.match(guide, /!held && !lateHere && \(action \?\? !passive\) && lateAsk === null && <label data-step-done/);
   assert.match(guide, /return fr \? `Pas encore : à \$\{when\}, dans \$\{left\}` : `Not yet: at \$\{when\}, in \$\{left\}`;/);
   // A wait is never the step that opens; the next thing to do opens when due within 30 minutes.
-  assert.match(guide, /const step = guideMark \? \(markAction \? guideMark\.step : nextActionStep && !nextActionStep\.cooking \? nextActionStep\.step : 0\)/);
+  // Round 47 (6a): a late timed step (its question on it) comes first.
+  assert.match(guide, /const step = lateTimedStep \|\| \(guideMark \? \(markAction \? guideMark\.step : nextActionStep && !nextActionStep\.cooking \? nextActionStep\.step : 0\)/);
   assert.match(guide, /`All \$\{prepCount\} steps, in order · `/);
   assert.match(guide, /`Les \$\{prepCount\} étapes, dans l’ordre · `/);
   assert.match(page, /<span data-prep-count-slot\/>/);
