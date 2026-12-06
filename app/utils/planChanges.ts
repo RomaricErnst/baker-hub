@@ -16,10 +16,14 @@ export interface PlanSnapshot {
   yeastTotal?: boolean;
   /** Hours the dough spends in the fridge. */
   fridgeH?: number;
+  /** Round 50 (8): with a poolish or biga, each stage's yeast as the Recipe shows it ("2.95 g"), so a change of either
+   *  is named by itself ("yeast 2.95 g (was 2.9 g) · yeast in the biga 0.76 g (was 0.7 g)"). */
+  yeastStages?: { pref: string; final: string; name: 'poolish' | 'biga' };
 }
 export interface PlanChange { kind: 'step' | 'bake' | 'fridge' | 'yeast'; key: string; text: string }
 
 const KEY_FIRST = /^(preferment|pref|mix|start|autolyse)/;
+const STARTER = /starter|levain|feed|rafra/i;
 const QUARTER = 15 * 60000;
 const q = (ms: number) => Math.round(ms / QUARTER) * QUARTER;
 
@@ -50,8 +54,13 @@ export function planChanges(before: PlanSnapshot | null | undefined, after: Plan
   if (before.bake !== undefined && after.bake !== undefined && q(before.bake) !== q(after.bake))
     out.push({ kind: 'bake', key: 'bake', text: `${fr ? 'Enfourner' : 'Bake'} ${when(q(after.bake), null, locale)} (${was} ${when(q(before.bake), q(after.bake), locale)})` });
   const moved = matchSteps(before.steps, after.steps).filter(([b, a]) => q(b.at) !== q(a.at)).sort((x, y) => x[1].at - y[1].at);
+  // Round 50 (8): a small bake change that moves the starter by half a day says why, once, on the first starter step that
+  // moved (Chicago: 7:30 → 8:30pm moved the take-out from 6:30am to 6:15pm).
+  const bakeShift = before.bake !== undefined && after.bake !== undefined ? Math.abs(after.bake - before.bake) : 0;
+  const reasonFor = bakeShift <= 2 * 3600000 ? moved.find(([b, a]) => STARTER.test(a.key + ' ' + a.label) && Math.abs(a.at - b.at) >= 6 * 3600000)?.[1] : undefined;
+  const reasonText = fr ? ', pour que le levain soit prêt quand vous êtes libre' : ', so the starter is ready when you’re free';
   const stepText = ([b, a]: [PlanSnapshotStep, PlanSnapshotStep]): PlanChange =>
-    ({ kind: 'step', key: a.key, text: `${a.label} ${when(q(a.at), null, locale)} (${was} ${when(q(b.at), q(a.at), locale)})` });
+    ({ kind: 'step', key: a.key, text: `${a.label} ${when(q(a.at), null, locale)} (${was} ${when(q(b.at), q(a.at), locale)})${a === reasonFor ? reasonText : ''}` });
   const first = moved.filter(([, a]) => KEY_FIRST.test(a.key));
   out.push(...first.map(stepText));
   if (before.fridgeH !== undefined && after.fridgeH !== undefined && Math.abs(before.fridgeH - after.fridgeH) >= 0.25 && (before.fridgeH > 0 || after.fridgeH > 0)) {
@@ -62,7 +71,13 @@ export function planChanges(before: PlanSnapshot | null | undefined, after: Plan
       : `${fr ? 'frigo' : 'fridge'} ${h(after.fridgeH)} (${was} ${h(before.fridgeH)})`;
     out.push({ kind: 'fridge', key: 'fridge', text });
   }
-  if (before.yeastG !== undefined && after.yeastG !== undefined && before.yeastG > 0 && after.yeastG > 0) {
+  if (before.yeastStages && after.yeastStages && before.yeastStages.name === after.yeastStages.name) {
+    const name = after.yeastStages.name;
+    if (before.yeastStages.final !== after.yeastStages.final)
+      out.push({ kind: 'yeast', key: 'yeast', text: `${fr ? 'levure' : 'yeast'} ${after.yeastStages.final} (${was} ${before.yeastStages.final})` });
+    if (before.yeastStages.pref !== after.yeastStages.pref)
+      out.push({ kind: 'yeast', key: 'yeast-pref', text: `${fr ? (name === 'biga' ? 'levure de la biga' : 'levure du poolish') : `yeast in the ${name}`} ${after.yeastStages.pref} (${was} ${before.yeastStages.pref})` });
+  } else if (before.yeastG !== undefined && after.yeastG !== undefined && before.yeastG > 0 && after.yeastG > 0) {
     const from = formatYeastDose(before.yeastG, fr ? 'fr' : 'en'), to = formatYeastDose(after.yeastG, fr ? 'fr' : 'en');
     if (from !== to) out.push({ kind: 'yeast', key: 'yeast', text: `${after.yeastTotal ? (fr ? 'levure au total' : 'total yeast') : (fr ? 'levure' : 'yeast')} ${to} (${was} ${from})` });
   }

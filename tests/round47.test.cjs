@@ -16,16 +16,16 @@ process.env.TZ = process.env.TZ || 'UTC';
 
 test('1: "Next step" follows the clock, names the step and its time, never ticks', () => {
   // Round 48 (2): measured against the step the bar names (barStep); an over step is never named.
-  assert.match(guide, /const clockTarget = barStep \? barStep/);
-  assert.match(guide, /const openBehind = openHere > 0 && clockTarget > 0 && posOf\(openHere\) < posOf\(clockTarget\);/);
-  assert.match(guide, /let target = openHere > 0 && \(!openBehind \|\| stepIsDone\(openHere\)\) \? after\(openHere\) : clockTarget;/);
+  // Round 50 (3, owner): the clock's due action, never the open card; "Then" when the due step is the open card.
+  assert.match(guide, /const due: Due \| null = guideMark/);
+  assert.match(guide, /const then = openHere > 0 && openHere === due\.step;/);
   // The label carries the step's name and time; short name only when two lines are too few, never a bare "Next step ↓".
   assert.match(guide, /const full = `\$\{lead\}\$\{colon\}\$\{title\}\$\{when \? ` · \$\{when\}` : ''\} ↓`;/);
   assert.match(guide, /const short = `\$\{lead\}\$\{colon\}\$\{barStepTitle\(title\)\}/);
   assert.match(guide, /<FitCta lines=\{2\}/);
   // It only opens the step (navigateGuideStep), never a completion.
   const call = guide.slice(guide.indexOf('<FitCta lines={2}'), guide.indexOf('<FitCta lines={2}') + 400);
-  assert.match(call, /onClick=\{\(\) => navigateGuideStep\(target\)\}/);
+  assert.match(call, /onClick=\{\(\) => navigateGuideStep\(go\)\}/);
   assert.doesNotMatch(call, /onDone|toggleStepCompletion|setDoneSteps/);
 });
 
@@ -46,8 +46,9 @@ test('2: countdowns beyond 48 h read in days', () => {
 test('2: one line under Your plan: shop, then the first step; Starts soon folded in (one line, never two)', () => {
   assert.match(page, /const planCueView=\(\(\)=>\{/);
   // Round 48 (5): a day and a reason ("Shop before Thu evening: first step …").
-  assert.match(page, /Shop before \$\{evening\}/);
-  assert.match(page, /`première étape \$\{when\} \(\$\{what\}\)\.`/);
+  // Round 50 (6): "Shop by Monday evening (first step: Tuesday 7:45pm, kneading)".
+  assert.match(page, /Shop by \$\{evening\}/);
+  assert.match(page, /` \(première étape : \$\{stepWhen\}, \$\{stepWhat\}\)`/);
   assert.match(page, /Starts soon: first step \$\{when\} \(\$\{what\}\), in \$\{left\}\. /);
   assert.doesNotMatch(page, /startsSoonView/);
   assert.equal((page.match(/cue=\{planCueView\}/g) || []).length, 2);

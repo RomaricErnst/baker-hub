@@ -77,8 +77,8 @@ test.describe('Thomas',()=>{
   // proof before the 9h15 bake), so the night is no longer in the sentence; the baguettes' oven still is.
   await expect(sheet).toContainText('Les baguettes occupent le four de 9h15 à 10h45.');
   await expect(sheet).not.toContainText('pendant votre sommeil'); // round 31, A2
-  await expect(sheet.getByRole('button',{name:/^Enfourner à 11h30/})).toBeVisible();
-  await sheet.getByRole('button',{name:/^Garder 9h15/}).tap();
+  await expect(sheet.getByRole('button',{name:/^Enfourner \S+ 11h30/})).toBeVisible();
+  await sheet.getByRole('button',{name:/^Garder .*9h15/}).tap();
   await expect.poll(async()=>(await stored(page))?.recipeGenerated??false,{timeout:20000}).toBe(true);
   expect((await stored(page)).eatTime).toBe(Z('2026-11-22T08:15'));
   await expect(page.locator('[data-oven-sheet]')).toHaveCount(0);

@@ -77,6 +77,8 @@ export interface LinePart {
   /** Fractions of the part (0 top, 1 bottom). */
   starter: { from: number; to: number; kind: 'line' | 'ready' }[];
   folds: number[];
+  /** Round 50 (7): the busy times inside a merged long wait, as fractions of the part, each hatched by its kind. */
+  shades?: { from: number; to: number; kind: LineBusy['kind'] }[];
 }
 export interface LineGap { from: number; to: number; parts: LinePart[] }
 
@@ -293,6 +295,19 @@ export function buildBakeLine(input: BakeLineInput): BakeLineModel {
     // Round 48 (6): several busy times in one long gap (a working week of nights and days while the starter rests)
     // read as one row: "Mon 7 – Thu 10 Dec · starter rests in the fridge · nothing to do until Fri 9:15pm", hatched once.
     const named3 = parts.filter(x => x.busyLabel);
+    // Round 50 (7): a preferment's long wait (a biga's two days) is one block with its own words, the sleep and work
+    // shading inside it: "Biga · Wed 5:30pm → Fri 5:00pm · nothing to do" (a +30 min edit took the wait under 48 h
+    // and split it into four day-less blocks).
+    const prefSpell = spells.find(x => x.preferment && x.label && x.from <= a && b <= Math.max(x.to, ...spells.filter(y => y.preferment).map(y => y.to)));
+    const shadesOf = () => parts.filter(x => x.busy).map(x => ({ from: (x.from - a) / (b - a), to: (x.to - a) / (b - a), kind: x.busy!.kind }));
+    if (prefSpell && named3.length >= 2 && b - a >= 24 * HOUR && input.preferment) {
+      const mid = (a + b) / 2;
+      const label = `${input.preferment.name} · ${clockFrom(a, b + 2 * 86400000, locale)} → ${clockFrom(b, b + 2 * 86400000, locale)}`;
+      const spellLabel = parts.find(x => x.spellLabel)?.spellLabel;
+      return { from: a, to: b, parts: [{ from: a, to: b, height: 88, broken: true, spell: spellAt(spells, mid), busy: null,
+        busyLabel: label, busyNote: fr ? 'rien à faire' : 'nothing to do', ...(spellLabel ? { spellLabel } : {}), shades: shadesOf(),
+        starter: starterSpans(a, b, lane, band), folds: [] }] };
+    }
     if (named3.length >= 3 && b - a >= 48 * HOUR) {
       const first = named3[0], last = [...parts].reverse().find(x => x.busy)!;
       const before = grouped.find(r => +r.at === a), mid = (a + b) / 2;
@@ -304,7 +319,7 @@ export function buildBakeLine(input: BakeLineInput): BakeLineModel {
       const note = fr ? `rien à faire avant ${clockFrom(b, a, locale)}` : `nothing to do until ${clockFrom(b, a, locale)}`;
       const spellLabel = parts.find(x => x.spellLabel)?.spellLabel;
       return { from: a, to: b, parts: [{ from: a, to: b, height: 72, broken: true, spell: spellAt(spells, mid), busy: first.busy,
-        busyLabel: cap(label), busyNote: note, ...(spellLabel ? { spellLabel } : {}), starter: starterSpans(a, b, lane, band), folds: [] }] };
+        busyLabel: cap(label), busyNote: note, ...(spellLabel ? { spellLabel } : {}), shades: shadesOf(), starter: starterSpans(a, b, lane, band), folds: [] }] };
     }
     return { from: a, to: b, parts };
   };

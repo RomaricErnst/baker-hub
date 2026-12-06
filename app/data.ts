@@ -296,7 +296,7 @@ export const OVEN_TYPES = {
     preheatMin: 45,
   },
   home_oven_steel: {
-    name: 'Home oven + stone',
+    name: 'Home oven + stone or steel', // round 50 (10): the oven chosen was "stone or steel"
     nameFr: 'Four + pierre ou acier',
     emoji: '🪨',
     image: '/images/approved/equipment-v2/home-oven-steel.webp',

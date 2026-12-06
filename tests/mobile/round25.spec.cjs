@@ -39,7 +39,7 @@ for(const fr of [false,true]){
    const first=sheet.locator('[data-simple-accept]');
    await expect(first).toBeVisible({timeout:60000});
    // The same evening first, saying what changed; then Sunday; then Keep.
-   await expect(first).toContainText(L('Bake at 10:00pm','Enfourner à 22h00'));
+   await expect(first).toContainText(L(/Bake \w{3} 10:00pm/,/Enfourner \S+ 22h00/)) // round 50 (5): option cards carry their day;
    await expect(first.locator('[data-suggest-levers]')).toHaveText(L('Feed 1:2:2 the evening before, a little more levain','Rafraîchi 1:2:2 la veille au soir, un peu plus de levain'));
    await expect(sheet.locator('[data-simple-accept-next]')).toContainText(L(/Sun 29 Nov/,/dim\. 29 nov\./));
    await expect(sheet.locator('[data-simple-keep-all]')).toHaveCount(1);

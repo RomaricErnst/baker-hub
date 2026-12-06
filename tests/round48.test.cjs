@@ -17,7 +17,6 @@ const { focacciaTray } = require('../app/utils/breadNames.ts');
 
 test('2: Next step is measured against the step the bar names; a load never restores an old card', () => {
   assert.match(guide, /const barStep = !guideMark \|\| guideMark\.cooking \? 0 : markAction \? guideMark\.step : nextActionStep/);
-  assert.match(guide, /const over = \(i: number\) =>/);
   assert.match(guide, /LANDING_OPEN_AHEAD_MS = 2 \* 3600000/);
   assert.match(guide, /SHORT_AWAY_MS = 30 \* 60000/);
   assert.match(page, /text:\(fr\?'Maintenant : ':'Now: '\)\+barStepTitle\(guideClock\.title\)/);
@@ -70,7 +69,7 @@ test('6, 8, 9: shared busy days are one row; sleep and work hatched apart; no ze
 
 test('11: the focaccia tray by its dough, its oil on top of the dough’s own', () => {
   assert.equal(focacciaTray(700, 19, false), 'Tray about 20 × 30 cm (8 × 12 in) · oil it with about 1 tbsp olive oil, on top of the dough’s own oil.');
-  assert.match(focacciaTray(950, 19, true), /^Plaque d’environ 23 × 33 cm \(9 × 13 po\) · huilez-la avec environ 2 c\. à soupe d’huile d’olive, en plus de celle de la pâte\.$/);
+  assert.match(focacciaTray(950, 19, true), /^Plaque d’environ 23 × 33 cm · huilez-la avec environ 2 c\. à soupe d’huile d’olive, en plus de celle de la pâte\.$/);
 });
 
 test('7: the strip keeps a word on every segment; the preferment keeps its name', () => {

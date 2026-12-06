@@ -270,9 +270,10 @@ export function cupsLine(kind: CupKind, g: number, units: UnitSystem, locale: st
 /** The one note under the list while Cups is on. */
 export function cupsNote(units: UnitSystem, locale: string): string {
   const g = flourGramsPerCup(units);
+  // Round 50 (11, owner copy): a plain fact, never discouraging.
   return fr(locale)
-    ? `≈ Farine versée à la cuillère puis arasée, ${g} g la tasse. La balance est plus précise.`
-    : `≈ Flour spooned and levelled, ${g} g a cup. A scale is more accurate.`;
+    ? `Tasses approximatives, environ ${g} g de farine chacune.`
+    : `Cups are approximate, about ${g} g of flour each.`;
 }
 
 /** What the Recipe's ingredient list adds to the weights: the baker's % column and the cups line. Weight is always
