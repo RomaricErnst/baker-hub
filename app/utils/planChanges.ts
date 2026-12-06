@@ -1,0 +1,74 @@
+// Round 47 (3): changes are named, never silent. After Update recipe, a sheet option or a recorded late mix, the
+// update line lists what changed, each with before → after: the hands-on steps whose time moved, the yeast and the
+// fridge length ("Start Dough Sat 8:15am (was 10:30am) · fridge 19 h 45 (was 21 h 45) · yeast 1.3 g (was 1.2 g)").
+// Pure: the page passes the plan the baker had (frozen when the change began) and the plan on screen.
+import { formatClock } from './units';
+import { formatDuration } from './duration';
+import { formatYeastDose } from './prefermentDose';
+
+export interface PlanSnapshotStep { key: string; label: string; at: number }
+export interface PlanSnapshot {
+  steps: PlanSnapshotStep[];
+  bake?: number;
+  /** The yeast the baker weighs (all of it, with a preferment), in grams of the yeast shown. */
+  yeastG?: number;
+  /** With a preferment the yeast reads as the total. */
+  yeastTotal?: boolean;
+  /** Hours the dough spends in the fridge. */
+  fridgeH?: number;
+}
+export interface PlanChange { kind: 'step' | 'bake' | 'fridge' | 'yeast'; key: string; text: string }
+
+const KEY_FIRST = /^(preferment|pref|mix|start|autolyse)/;
+const QUARTER = 15 * 60000;
+const q = (ms: number) => Math.round(ms / QUARTER) * QUARTER;
+
+function when(at: number, ref: number | null, locale: string): string {
+  const d = new Date(at);
+  const day = d.toLocaleDateString(locale.startsWith('fr') ? 'fr-FR' : 'en-GB', { weekday: 'short' });
+  const same = ref !== null && new Date(ref).toDateString() === d.toDateString();
+  return same ? formatClock(d, locale) : `${day} ${formatClock(d, locale)}`;
+}
+
+/** The steps matched by key, else by label and occurrence (a plan rebuilt may number its folds anew). */
+function matchSteps(before: PlanSnapshotStep[], after: PlanSnapshotStep[]): [PlanSnapshotStep, PlanSnapshotStep][] {
+  const pairs: [PlanSnapshotStep, PlanSnapshotStep][] = [];
+  const used = new Set<PlanSnapshotStep>();
+  for (const b of before) {
+    const a = after.find(x => !used.has(x) && x.key === b.key && x.label === b.label)
+      ?? after.find(x => !used.has(x) && x.label === b.label);
+    if (a) { used.add(a); pairs.push([b, a]); }
+  }
+  return pairs;
+}
+
+export function planChanges(before: PlanSnapshot | null | undefined, after: PlanSnapshot | null | undefined, locale: string): PlanChange[] {
+  if (!before || !after) return [];
+  const fr = locale.startsWith('fr');
+  const was = fr ? 'au lieu de' : 'was';
+  const out: PlanChange[] = [];
+  if (before.bake !== undefined && after.bake !== undefined && q(before.bake) !== q(after.bake))
+    out.push({ kind: 'bake', key: 'bake', text: `${fr ? 'Enfourner' : 'Bake'} ${when(q(after.bake), null, locale)} (${was} ${when(q(before.bake), q(after.bake), locale)})` });
+  const moved = matchSteps(before.steps, after.steps).filter(([b, a]) => q(b.at) !== q(a.at)).sort((x, y) => x[1].at - y[1].at);
+  const stepText = ([b, a]: [PlanSnapshotStep, PlanSnapshotStep]): PlanChange =>
+    ({ kind: 'step', key: a.key, text: `${a.label} ${when(q(a.at), null, locale)} (${was} ${when(q(b.at), q(a.at), locale)})` });
+  const first = moved.filter(([, a]) => KEY_FIRST.test(a.key));
+  out.push(...first.map(stepText));
+  if (before.fridgeH !== undefined && after.fridgeH !== undefined && Math.abs(before.fridgeH - after.fridgeH) >= 0.25 && (before.fridgeH > 0 || after.fridgeH > 0)) {
+    const h = (x: number) => formatDuration(Math.round(x * 4) / 4, locale);
+    // A plan that drops (or gains) the fridge says so in words: "no fridge (was 17 h 30)", "fridge 17 h 30 (none before)".
+    const text = after.fridgeH <= 0 ? `${fr ? 'sans frigo' : 'no fridge'} (${was} ${h(before.fridgeH)})`
+      : before.fridgeH <= 0 ? `${fr ? 'frigo' : 'fridge'} ${h(after.fridgeH)} (${fr ? 'aucun avant' : 'none before'})`
+      : `${fr ? 'frigo' : 'fridge'} ${h(after.fridgeH)} (${was} ${h(before.fridgeH)})`;
+    out.push({ kind: 'fridge', key: 'fridge', text });
+  }
+  if (before.yeastG !== undefined && after.yeastG !== undefined && before.yeastG > 0 && after.yeastG > 0) {
+    const from = formatYeastDose(before.yeastG, fr ? 'fr' : 'en'), to = formatYeastDose(after.yeastG, fr ? 'fr' : 'en');
+    if (from !== to) out.push({ kind: 'yeast', key: 'yeast', text: `${after.yeastTotal ? (fr ? 'levure au total' : 'total yeast') : (fr ? 'levure' : 'yeast')} ${to} (${was} ${from})` });
+  }
+  out.push(...moved.filter(([, a]) => !KEY_FIRST.test(a.key)).map(stepText));
+  return out;
+}
+
+/** At most three changes shown; the rest behind "and 2 more ▾". */
+export const PLAN_CHANGES_SHOWN = 3;

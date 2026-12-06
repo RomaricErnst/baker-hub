@@ -96,7 +96,8 @@ test('a W changed after the recipe re-times the plan',async({page})=>{
  await page.getByRole('button',{name:'Update recipe',exact:true}).filter({visible:true}).last().tap();
  const moved=page.locator('[data-plan-moved]');
  await expect(moved).toBeVisible({timeout:20000});
- await expect(moved).toContainText(/Start Dough Sun 4 Oct · 9:30am/);
+ // Round 47 (3): before → after.
+ await expect(moved).toContainText(/Start Dough Sun 9:30am \(was 7:30pm\)/);
  await expect.poll(async()=>(await stored()).startTime-before.startTime,{timeout:15000}).toBe(-10*3600000);
  const after=await stored();
  expect(after.eatTime).toBe(BAKE+15*60000);

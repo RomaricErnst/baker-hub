@@ -59,7 +59,8 @@ for(const lang of ['en','fr']){
    await page.locator('.bh-plan-option, [data-suggest-bake]').filter({hasText:fr?/^(Cuire|Enfourner) à/:/^Bake at/}).first().tap();
    await expect.poll(async()=>(await stored(page))?.recipeGenerated,{timeout:60000}).toBe(true);
    // 5: Start Dough within 3 h: one line above the plan, its last words open the shopping list.
-   await expect(page.locator('[data-starts-soon]')).toContainText(L('Starts soon. Check you have flour, salt and yeast first:','Ça commence bientôt. Vérifiez farine, sel et levure :'));
+   // Round 47 (2): folded into the one line under Your plan's title.
+   await expect(page.locator('[data-recipe-plan] [data-starts-soon]')).toContainText(L(/^Starts soon: first step .+\. Check you have flour, salt and yeast:/,/^Ça commence bientôt : première étape .+\. Vérifiez farine, sel et levure :/));
    // B (i): Simple's water in ml under the grams; (ii) no scale: the volume is the amount.
    await expect(page.locator('[data-vol]').first()).toBeVisible();
    // Round 41: "No kitchen scale?" is the "+ Cups" chip; the weight stays the amount, cups a grey line under it.

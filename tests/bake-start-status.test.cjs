@@ -19,7 +19,9 @@ test('overdue preparation asks one question in both languages; within 15 minutes
   else assert.match(onTime,fr?/Je commence →/:/Start now →/);
   // 30 minutes late, outside Preparation: one "Yes, at …" no more (the two answers, below).
   if(!preparing)assert.doesNotMatch(render({fr,method,preparing,plannedAt:NOW-60*60000}),fr?/Oui, à/:/Yes, at/);
-  // An hour late (round 26, owner B1.2/B1.3): also at the top of Preparation, two plain answers, no primary.
+  // Round 47 (6a, owner): in Preparation the late question is on the step itself, never a card above the list.
+  if(preparing){assert.equal(render({fr,method,preparing}),'');continue;}
+  // An hour late (round 26, owner B1.2/B1.3): two plain answers, no primary.
   const html=render({fr,method,preparing});
   assert.match(html,fr?/Fait à 11h00 \(comme prévu\)/:/Done at 11:00am \(as planned\)/);
   // Round 28 (H1): for the dough, "just now" is the end of the mix.

@@ -65,7 +65,8 @@ test('B1: replace or plan both, asked once; banners belong to their bake', () =>
   assert.match(page, /if \(!switchAnswered && switchFromRef\.current && recipeGenerated && bakeType\) \{ setSwitchAsk/);
   assert.match(page, /if \(answer === 'replace' && old\) retireReplacedBake\(old\);/);
   // startOver and every restore clear the banner of the bake that was on screen.
-  assert.ok((page.match(/setPlanMoved\(null\); acceptedAmountsRef\.current = null;/g) || []).length >= 3);
+  // Round 47 (3): the change base goes with the banner.
+  assert.ok((page.match(/setPlanMoved\(null\); setChangeBase\(null\); acceptedSnapRef\.current = null; acceptedAmountsRef\.current = null;/g) || []).length >= 3);
 });
 
 test('H1: "Finished mixing just now" ends the mix at the tap', () => {

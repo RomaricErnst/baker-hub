@@ -63,8 +63,10 @@ const both = <T,>(build: (lang: Lang) => T): Both<T> => ({ en: build('en'), fr: 
 export function panPizzaGuide(input: {
   styleKey: string; pieceWeightG: number; count: number; ovenType?: string;
   units: UnitSystem; chilledAfterShaping?: boolean;
+  /** Round 47 (4): no scale: the dough is divided by eye, never "weighed". */
+  noScale?: boolean;
 }): PanPizzaGuide | null {
-  const { styleKey, pieceWeightG, count, ovenType, units, chilledAfterShaping = false } = input;
+  const { styleKey, pieceWeightG, count, ovenType, units, chilledAfterShaping = false, noScale = false } = input;
   if (!isPanPizzaStyle(styleKey)) return null;
   const detroit = styleKey === 'pan';
   const many = count > 1;
@@ -80,8 +82,8 @@ export function panPizzaGuide(input: {
 
   const shaping = both(lang => [
     ...(many ? [lang === 'fr'
-      ? s(`Pesez la pâte et divisez-la en ${count} pâtons de même poids${known ? ` (environ ${weight(lang)} chacun)` : ''}`, detroit ? 'un pâton par moule' : 'un pâton par plaque')
-      : s(`Weigh the dough and divide it into ${count} equal pieces${known ? ` (about ${weight(lang)} each)` : ''}`, 'one piece per pan')] : []),
+      ? s(`${noScale ? 'Divisez la pâte' : 'Pesez la pâte et divisez-la'} en ${count} pâtons de même poids${known ? ` (environ ${weight(lang)} chacun)` : ''}`, detroit ? 'un pâton par moule' : 'un pâton par plaque')
+      : s(`${noScale ? 'Divide the dough' : 'Weigh the dough and divide it'} into ${count} equal pieces${known ? ` (about ${weight(lang)} each)` : ''}`, 'one piece per pan')] : []),
     lang === 'fr'
       ? s(`Huilez généreusement ${pan(lang)}, jusque dans les coins`, size ? `cette recette prévoit ${detroit ? 'un moule' : 'une plaque'} d’environ ${size} pour ${weight(lang)} de pâte` : '')
       : s(`Oil ${pan(lang)} generously, corners included`, size ? `this recipe assumes a pan of about ${size} for ${weight(lang)} of dough` : ''),

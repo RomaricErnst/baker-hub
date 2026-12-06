@@ -225,7 +225,8 @@ for(const locale of ['en','fr']){
   if(await note.count()){
    await expect(note).not.toContainText(fr?'du préferment':'in the preferment');
    const text=await note.textContent();log(text);
-   if(/yeast|levure/i.test(text))expect(text).toMatch(fr?/Levure au total : /:/Total yeast now /);
+   // Round 47 (3): the named change reads "total yeast 1.7 g (was 1.2 g)".
+   if(/yeast|levure/i.test(text))expect(text).toMatch(fr?/Levure au total : |levure au total [\d,]+\s?g \(au lieu de /:/Total yeast now |total yeast [\d.]+\s?g \(was /);
    await shot(page,`c-note-${locale}`,note);
   }
   expect(errors).toEqual([]);

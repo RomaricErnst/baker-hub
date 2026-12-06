@@ -34,7 +34,8 @@ export default function BakeStartStatus({fr,method,plannedAt,now,execution,prepa
   // step is more than 15 minutes late and nothing is recorded (the step's own "Step done" covers the first 15 minutes,
   // and a recorded fact is said on its step). Like everywhere, it goes once the clock is on a later step (never a gate).
   const late=now-plannedAt>RECORDED_ON_PLAN_MS;
-  if(preparing&&(execution||!late||status!=='unconfirmed'||ovenDue))return null;
+  // Round 47 (6a, owner): in Preparation the question is on the late step itself (B1.2's pair there), not a card above.
+  if(preparing)return null;
   // At the planned minute the honest answer is "starting now": for the first 45 minutes it is a start,
   // not a question; in Preparation the step itself (marked Now) takes over (16 Nov retention review).
   const starting=!preparing&&!execution&&status==='unconfirmed'&&now-plannedAt<45*60_000;

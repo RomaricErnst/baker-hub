@@ -76,7 +76,8 @@ for(const lang of ['en','fr']){
    await expect(next).toBeVisible();
    const box=await next.boundingBox();
    const vw=page.viewportSize().width;
-   expect(box.height).toBeLessThanOrEqual(56);
+   // Round 47 (1): the step's name and time, on two lines at most.
+   expect(box.height).toBeLessThanOrEqual(66);
    expect(box.width).toBeGreaterThan(vw*0.45);
    await expect.poll(()=>next.evaluate(b=>getComputedStyle(b).backgroundColor)).toBe('rgb(107, 68, 35)');
    expect(await next.evaluate(b=>b.scrollWidth<=b.clientWidth+1)).toBe(true);
