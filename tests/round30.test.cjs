@@ -32,7 +32,8 @@ test('the next step’s time is its own run in the bar; the step opens from a la
   const guide = read('app/components/BakeGuide.tsx');
   assert.match(guide, /l==='fr'\?'Commencer':'Start preparation'/);
   assert.match(guide, /l==='fr'\?'Reprendre':'Resume preparation'/);
-  assert.match(guide, /`Go to: \$\{goToMarked\.title\} →`/);
+  // Round 46 (B): Preparation's button is "Next step: <step> ↓" (the "Go to:" button and the pager are gone there).
+  assert.match(guide, /const full = `\$\{lead\}\$\{l === 'fr' \? ' : ' : ': '\}\$\{barStepTitle\(title\)\} ↓`;/);
   assert.equal(shortBackLabel('Back to Shopping list'), '‹ Shopping');
   assert.equal(shortBackLabel('Retour aux courses'), '‹ Courses');
   assert.equal(shortBackLabel('Back to Recipe'), '‹ Recipe');

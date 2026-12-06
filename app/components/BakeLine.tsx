@@ -12,8 +12,8 @@ import React, { useEffect, useRef, useState } from 'react';
 import { horizontalLine, type BakeLineModel, type LineRow, type LinePart, type LineSpellKind } from '../utils/bakeLine';
 import { formatClock } from '../utils/units';
 
-const RAIL_X = 10, RAIL_W = 12, LANE_X = 1, GUTTER = 30;
-const HATCH = 'repeating-linear-gradient(135deg, rgba(224,216,204,0.9) 0 2px, transparent 2px 8px)';
+export const RAIL_X = 10, RAIL_W = 12, LANE_X = 1, GUTTER = 30;
+export const HATCH = 'repeating-linear-gradient(135deg, rgba(224,216,204,0.9) 0 2px, transparent 2px 8px)';
 
 function railStyle(kind: LineSpellKind | null): React.CSSProperties {
   switch (kind) {
@@ -24,12 +24,12 @@ function railStyle(kind: LineSpellKind | null): React.CSSProperties {
     default: return {};
   }
 }
-const Rail = ({ kind, top = 0, bottom = 0 }: { kind: LineSpellKind | null; top?: number | string; bottom?: number | string }) =>
+export const Rail = ({ kind, top = 0, bottom = 0 }: { kind: LineSpellKind | null; top?: number | string; bottom?: number | string }) =>
   kind ? <span data-line-rail={kind} style={{ position: 'absolute', left: RAIL_X, width: RAIL_W, top, bottom, boxSizing: 'border-box', ...railStyle(kind) }} /> : null;
 
 /** The dot of a row: a step, a quick tick, the preheat's ring, the bake; a gold ring when its step is in busy time;
  *  a check once ticked (ticks never move Now). Starter steps sit on the starter lane. */
-function Dot({ row, done }: { row: LineRow; done: boolean }) {
+export function Dot({ row, done }: { row: LineRow; done: boolean }) {
   const starter = row.dot === 'starter';
   const size = row.dot === 'quick' ? 8 : 12;
   const cx = starter ? LANE_X + 2 : RAIL_X + RAIL_W / 2;
@@ -41,7 +41,7 @@ function Dot({ row, done }: { row: LineRow; done: boolean }) {
     {done ? '✓' : null}</span>;
 }
 
-function Part({ part, fr }: { part: LinePart; fr: boolean }) {
+export function Part({ part, fr }: { part: LinePart; fr: boolean }) {
   void fr;
   const text = part.spellLabel || part.busyLabel;
   return <div data-line-part={part.spell ?? ''} data-line-busy-part={part.busy ? '' : undefined}

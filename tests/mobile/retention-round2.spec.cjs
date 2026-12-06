@@ -45,14 +45,13 @@ test('EN: Step done moves the bar and Go to at once; the overview opens on the s
  // Round 43: once the plan has started the bar says where the dough is and the next step ("Now: … at 7:30pm").
  await expect(bar(page)).toContainText(/Now: .+ at \d/);
  await expect(bar(page)).not.toContainText('Divide and shape into balls');
- // "Go to: X", or X already open in the overview (Go to is hidden then: 16 Nov 2026 design review).
- const goTo=page.getByRole('button',{name:/^Go to: .+ →$/});
- await expect(goTo.or(page.getByRole('button',{name:/^\S.* Next /})).first()).toBeVisible();
+ // Round 46 (B): the ticked step stays open where it is; the bar's one button goes on ("Next step: … ↓").
+ await expect(page.locator('[data-prep-next]:visible')).toHaveAccessibleName(/^Next step: .+/);
  await expect(page.getByText(/\bStep \d+ \/ \d+/)).toHaveCount(0);
  // A short bulk that goes straight to the fridge: no "less than 30% rise … dense".
  const overview=page.locator('.bh-local-progress').getByRole('button',{name:'Overview',exact:true});
  if(await overview.count())await overview.tap();
- await page.locator('section[data-guide-title="Let the dough rise"]').getByRole('button').first().tap();
+ await page.locator('section[data-guide-title="Let the dough rise"]').getByRole('button').first().tap(); // opens in place (round 46)
  // Round 42 (1): the tips open from the step's "Tips" chip.
  await page.getByRole('button',{name:'Rising tips',exact:true}).filter({visible:true}).first().tap();
  await expect(page.getByText(/Under-bulk/)).toHaveCount(0);
@@ -147,7 +146,9 @@ test.describe('two bakes',()=>{
   // Tick bulk in Preparation, then switch to the other bake and back.
   await page.locator('.bh-bake-navigator-trigger').tap();
   await page.getByRole('navigation',{name:'Votre fournée',exact:true}).getByRole('button').filter({has:page.getByText('Préparation',{exact:true})}).tap();
-  const bulk=page.locator('section[data-guide-title="Pointage"]');
+  // Round 46 (B): a wait (Pointage) has nothing to tick; the next action step is ticked instead.
+  const nextAction=await page.locator('section[data-guide-phase="preparation"][data-guide-action="true"]:not([data-guide-done="true"])').first().getAttribute('data-guide-title');
+  const bulk=page.locator(`section[data-guide-title="${nextAction}"]`);
   await bulk.getByRole('button').first().tap();
   await bulk.getByRole('checkbox',{name:'Étape faite',exact:true}).click();
   await expect(bulk).toHaveAttribute('data-guide-done','true');
@@ -164,7 +165,7 @@ test.describe('two bakes',()=>{
   await openBake('baguettes');
   await expect.poll(async()=>(await stored(page)).styleKey).toBe('baguette');
   expect((await stored(page)).mixExecution?.actualAt).toBe(P('2026-11-21T17:15:04Z'));
-  await expect(page.locator('section[data-guide-title="Pointage"]')).toHaveAttribute('data-guide-done','true');
+  await expect(page.locator(`section[data-guide-title="${nextAction}"]`)).toHaveAttribute('data-guide-done','true');
   await expect(page.locator('section[data-guide-title="Pétrir la pâte"]')).toHaveAttribute('data-guide-done','true');
  });
 });
