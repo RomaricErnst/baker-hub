@@ -173,7 +173,8 @@ export default function BakeNavigator({active,fr,onChange,top=0,recipeMeal,conte
       </span>
       <span className="bh-visually-hidden">{fr?' · voir toute la fournée':' · see your whole bake'}</span>
     </button>
-    {next&&line&&<div data-navigator-line className="bh-navigator-bake-line">{line}</div>}
+    {/* Round 46 (C): the strip is a glance; a tap opens "Your bake" as the bar does (the bar is the accessible control). */}
+    {next&&line&&<div data-navigator-line className="bh-navigator-bake-line" onClick={()=>trigger.current?.click()} style={{cursor:'pointer'}}>{line}</div>}
     {open&&createPortal(<>
       <div className="bh-journey-scrim" onClick={()=>setOpen(false)}/>
       <div ref={sheet} role="dialog" aria-modal="true" aria-label={fr?'Votre fournée':'Your bake'} tabIndex={-1} className="bh-journey-sheet"
