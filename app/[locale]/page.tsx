@@ -5922,7 +5922,7 @@ export default function Home() {
     stepLabel={showStepInBar?currentSubsection:undefined} steps={journeySteps} recipeReady={!!recipeGenerated} summary={journeySummary} nextStep={journeyNext}
     headline={styleKey?(qtyChosen?bakeHeadline(bakeType,styleKey,numItems,eatTime,locale):styleDisplayName(styleKey)):undefined} bakeTimeSet={!!eatTime}
     // Round 46 (C): the strip of the dough's places replaces the dots; hidden on a short bake with one place.
-    line={barLineModel&&stripShown(barLineModel)?<BakeLineStrip model={barLineModel} now={Date.now()} left={barNowLine?.left} locale={locale}/>:undefined} /> : null;
+    line={barLineModel&&stripShown(barLineModel)?<BakeLineStrip model={barLineModel} now={Date.now()} left={barNowLine?.left} until={barNext?(()=>{const t=barStepTitle(barNext.title);return t.charAt(0).toLowerCase()+t.slice(1);})():null} locale={locale}/>:undefined} /> : null;
 
   // Toppings are planned with the dough, before buying: Recipe → Toppings → Shopping list.
   // A plain loaf (tartine family) goes on to the Shopping list; its tartines stay optional in Your bake

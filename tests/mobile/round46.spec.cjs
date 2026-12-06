@@ -155,7 +155,7 @@ for(const lang of ['en','fr']){
    await reopenAt(page,SGT('2026-12-06T01:00'),fr);
    await expect(openStep(page)).toHaveCount(0);
    await expect(page.locator('[data-prep-now]')).toContainText(L(/^Now 1:00am · nothing to do until /,/^Maintenant 1h00 · rien à faire avant /));
-   await expect(line.locator('[data-strip-left]')).toContainText(L('left','encore'));
+   await expect(line.locator('[data-strip-left]')).toContainText(L(/^Now · .* until /,/^Maintenant · .* dans /)); // round 48 (7)
    const bar=page.locator('.bh-bake-navigator-trigger:visible').first();
    await expect(bar.locator('[data-navigator-sr]')).toContainText(L('Now: in the fridge','Maintenant : au frigo'));
    await page.screenshot({path:test.info().outputPath(`r46-prep-night-${lang}.png`)});

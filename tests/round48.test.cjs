@@ -4,6 +4,8 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 require('./load-production.cjs');
+const ts = require('typescript');
+require.extensions['.tsx'] = (module, filename) => module._compile(ts.transpileModule(fs.readFileSync(filename, 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020, jsx: ts.JsxEmit.ReactJSX, esModuleInterop: true }, fileName: filename }).outputText, filename);
 process.env.TZ = process.env.TZ || 'UTC';
 const read = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
 const guide = read('app/components/BakeGuide.tsx');
@@ -69,4 +71,16 @@ test('6, 8, 9: shared busy days are one row; sleep and work hatched apart; no ze
 test('11: the focaccia tray by its dough, its oil on top of the dough’s own', () => {
   assert.equal(focacciaTray(700, 19, false), 'Tray about 20 × 30 cm (8 × 12 in) · oil it with about 1 tbsp olive oil, on top of the dough’s own oil.');
   assert.match(focacciaTray(950, 19, true), /^Plaque d’environ 23 × 33 cm \(9 × 13 po\) · huilez-la avec environ 2 c\. à soupe d’huile d’olive, en plus de celle de la pâte\.$/);
+});
+
+test('7: the strip keeps a word on every segment; the preferment keeps its name', () => {
+  const { stripLayout } = require('../app/components/BakeLine.tsx');
+  const segs = [{ key: 'pref', kind: 'room', place: 'pref', from: 0, to: 9 * 3600000, label: 'Poolish 9 h' },
+    { key: 's0', kind: 'room', place: 'room', from: 9 * 3600000, to: 11.75 * 3600000, label: 'Room 2 h 45' },
+    { key: 's1', kind: 'fridge', place: 'fridge', from: 11.75 * 3600000, to: 30 * 3600000, label: 'Fridge 18 h 15' },
+    { key: 's2', kind: 'out', place: 'out', from: 30 * 3600000, to: 35 * 3600000, label: 'Out 5 h' },
+    { key: 'oven', kind: 'oven', place: 'oven', from: 35 * 3600000, to: 35 * 3600000 + 60000, label: '' }];
+  const layout = stripLayout(segs, 280, l => l.length * 6.5);
+  assert.ok(layout.slice(0, 4).every(l => l.showLabel || l.short), JSON.stringify(layout));
+  const pref = layout[0]; if (!pref.showLabel) assert.equal(pref.short, 'Poolish');
 });

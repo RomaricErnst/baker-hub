@@ -129,7 +129,8 @@ for(const lang of ['en','fr']){
    // Round 46 (C): the strip replaces the dots: the dough's places in words, a Now tick and the time left; no step
    // dots, no counts, no caption (steps live in Preparation). Screen readers hear the bar's sentence.
    await expect(line.locator('[data-strip-now]')).toHaveCount(1);
-   await expect(line.locator('[data-strip-left]')).toHaveText(L('5 h 30 left','encore 5 h 30'));
+   // Round 48 (7): "Now · 5 h 30 until <the next step>" above the bar.
+   await expect(line.locator('[data-strip-left]')).toHaveText(L(/^Now · 5 h 30 until \S/,/^Maintenant · \S.* dans 5 h 30$/));
    await expect(line.locator('[data-strip-seg="fridge"]')).toContainText(L('Fridge','Frigo'));
    await expect(line.locator('[data-line-dot], [data-line-caption], [data-line-count]')).toHaveCount(0);
    await expect(line.locator('[data-bake-strip]')).toHaveAttribute('aria-hidden','true');
