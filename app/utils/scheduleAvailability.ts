@@ -244,13 +244,24 @@ export function chronologicalBlocks<T extends AvailabilityPeriod>(blocks:T[]):T[
   return [...blocks].sort((a,b)=>+a.from-+b.from || +a.to-+b.to || (a.label??'').localeCompare(b.label??''));
 }
 
-/** Expand recurring local-clock rules over the same six-day scheduling window
- * for the initial bake, toggles and later-bake searches. The target is a
- * hands-on instant, so a block beginning exactly then must be included. */
+/** Where a bake's busy times begin (round 49, item 1): the whole plan window, from now to the bake. Until round 48
+ * the presets, the baker's own busy times and other bakes' blocks started six days before the bake
+ * (max(now, bake − 6 days), four copies), so a week-ahead sourdough feed was never checked against them. One helper
+ * for every reader; a plan of six days or less gets exactly the blocks it had. */
+export function busyWindowStart(now:Date|number,target:Date|number):number {
+  void target;
+  return +now;
+}
+
+/** Expand recurring local-clock rules over the plan window (now → bake, `busyWindowStart`) for the initial bake,
+ * toggles and later-bake searches. The target is a hands-on instant, so a block beginning exactly then must be
+ * included. Sleep labels are "Monday night"; when a window of more than six days holds the same weekday twice, every
+ * night carries its date, "Monday, Dec 7 night" (round 49), so labels stay unique and keep the ' night' suffix
+ * the engine reads (`isNightBlock`). */
 export function recurringBlockEntries(kind:PresetName,preset:RecurringPreset,now:Date,target:Date) {
   const entries:Array<{key:string;label:string;blockStart:Date;blockEnd:Date}>=[];
   if(!Number.isFinite(+now)||!Number.isFinite(+target)||+target<+now)return entries;
-  const start=new Date(Math.max(+now,+target-6*86400000));
+  const start=new Date(busyWindowStart(now,target));
   const cursor=new Date(start);cursor.setHours(0,0,0,0);
   cursor.setDate(cursor.getDate()-1);
   while(cursor<=target){
@@ -269,6 +280,9 @@ export function recurringBlockEntries(kind:PresetName,preset:RecurringPreset,now
     }
     cursor.setDate(cursor.getDate()+1);
   }
+  // Beyond six days only (a six-day window can hold one weekday twice, last night and the bake's: kept as before).
+  if(kind==='sleep'&&+target-+start>6*86400000&&new Set(entries.map(e=>e.label)).size<entries.length)
+    for(const entry of entries)entry.label=entry.blockStart.toLocaleDateString('en-US',{weekday:'long',month:'short',day:'numeric'})+' night';
   return entries;
 }
 
@@ -294,12 +308,12 @@ export function repeatingBusyLabels(custom: readonly PersonBusyTime[]): Set<stri
   return new Set(custom.filter(c => c.repeat !== 'once').map(c => c.label));
 }
 
-/** The baker's own busy times over a bake's window (the presets' six days): one-off ones that overlap it, and
+/** The baker's own busy times over a bake's window (now → bake, as the presets): one-off ones that overlap it, and
  *  repeating ones expanded day by day under their own name. */
 export function customBlocksForBake(now: Date, target: Date, custom: readonly PersonBusyTime[]): Array<{from: Date; to: Date; label: string}> {
   const out: Array<{from: Date; to: Date; label: string}> = [];
   if (!Number.isFinite(+now) || !Number.isFinite(+target) || +target < +now) return out;
-  const start = Math.max(+now, +target - 6 * 86400000);
+  const start = busyWindowStart(now, target);
   for (const c of custom) {
     if (c.repeat === 'once') {
       const from = new Date(c.from), to = new Date(c.to);
@@ -327,7 +341,7 @@ export function personBlocksForBake<T extends AvailabilityPeriod>(now: Date, tar
   custom: readonly PersonBusyTime[] = [], otherBakes: readonly T[] = []): Array<T | {from: Date; to: Date; label: string}> {
   const base = profileBlocksForBake(now, target, presets);
   if (!custom.length && !otherBakes.length) return base;
-  const start = Math.max(+now, +target - 6 * 86400000);
+  const start = busyWindowStart(now, target);
   const others = otherBakes.filter(b => +b.from <= +target && +b.to > start);
   return chronologicalBlocks([...base, ...customBlocksForBake(now, target, custom), ...others] as Array<{from: Date; to: Date; label: string}>) as Array<T | {from: Date; to: Date; label: string}>;
 }
