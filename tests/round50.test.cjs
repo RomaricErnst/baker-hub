@@ -130,3 +130,23 @@ test('10–11: flour, tray, cups, pacing, US names', () => {
   assert.match(guide, /styleKey === 'focaccia' \? \(l === 'fr' \? 'la focaccia' : 'the focaccia'\)/);
   assert.match(read('app/components/SandwichParty.tsx'), /\(familyId!=='tartine'\|\|total>0\)/);
 });
+
+test('owner A: a fridge starter comes out when the night ends; its first feed follows the warm-up', () => {
+  const { planIntermediateFeeds } = require('../app/utils/starterPeak.ts');
+  const start = Date.parse('2026-11-27T15:00:00Z'), next = Date.parse('2026-11-29T15:00:00Z'), now = Date.parse('2026-11-27T19:00:00Z');
+  const plain = planIntermediateFeeds(start, next, 12, 1, 6, now);
+  // The clock night: a first feed at 7:00 would need the starter out at 5:30.
+  const clock = { warmupH: 1.5, nightEnd: ms => { const d = new Date(ms); if (d.getHours() < 7) { d.setHours(7, 0, 0, 0); return +d; } return null; } };
+  const moved = planIntermediateFeeds(start, next, 12, 1, 6, now, 1, false, clock);
+  assert.equal(new Date(plain[0]).getHours(), 7);
+  assert.equal(new Date(moved[0]).getHours() * 60 + new Date(moved[0]).getMinutes(), 8 * 60 + 30);
+  // Out of the night nothing moves (Rule B); a later feed in the chain is never moved by it.
+  const never = { warmupH: 1.5, nightEnd: () => null };
+  assert.deepEqual(planIntermediateFeeds(start, next, 12, 1, 6, now, 1, false, never), plain);
+  assert.deepEqual(moved.slice(1), plain.slice(1).filter(ms => moved.includes(ms)));
+  // The baker's own night: out when it ends (6:00), fed after the warm-up (7:30).
+  const own = { warmupH: 1.5, nightEnd: ms => { const d = new Date(ms); if (d.getHours() < 6 || d.getHours() >= 22) { const e = new Date(ms); if (e.getHours() >= 22) e.setDate(e.getDate() + 1); e.setHours(6, 0, 0, 0); return +e; } return null; } };
+  const ownMoved = planIntermediateFeeds(start, next, 12, 1, 6, now, 1, false, own);
+  assert.equal(new Date(ownMoved[0]).getHours() * 60 + new Date(ownMoved[0]).getMinutes(), 7 * 60 + 30);
+  assert.match(read('app/components/SchedulePicker.tsx'), /function firstFeedTakeOut\(\): FirstFeedTakeOut \| undefined \{/);
+});

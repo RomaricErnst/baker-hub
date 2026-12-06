@@ -89,7 +89,12 @@ const QUARTER_MS = 15 * 60000;
 /** Intermediate refresh times between a revival start and the next major feed.
  * Shared by the solver's candidates (computeIntermediatesForCandidate) and the
  * mix-relative revival start (deriveStarterPeakTime), so both place the same feeds. */
-export function planIntermediateFeeds(startMs: number, nextMajorFeedMs: number, refreshSpacingH: number, minIntermediates: number, adjPeakHFor: number, nowMs: number, firstStretch = 1, fromRest = false): number[] {
+/** Round 50 (owner, option A): a fridge-kept starter's first feed comes after its take-out, and the take-out is never
+ *  in the night: `nightEnd(ms)` gives the end of the night `ms` falls in (the baker's own night busy time, else 07:00 for
+ *  the clock night), or null outside one. The starter then comes out when the night ends (a quick step on its edge,
+ *  rule E1) and the feed follows after its warm-up. */
+export interface FirstFeedTakeOut { warmupH: number; nightEnd: (ms: number) => number | null }
+export function planIntermediateFeeds(startMs: number, nextMajorFeedMs: number, refreshSpacingH: number, minIntermediates: number, adjPeakHFor: number, nowMs: number, firstStretch = 1, fromRest = false, takeOut?: FirstFeedTakeOut): number[] {
   const gapH = (nextMajorFeedMs - startMs) / 3600000;
   const MAX_INT = 2;
   const gapBased = Math.floor(gapH / refreshSpacingH);
@@ -102,10 +107,14 @@ export function planIntermediateFeeds(startMs: number, nextMajorFeedMs: number, 
   const out: number[] = [];
   let prevAcceptedMs = startMs;
   for (let i = 1; i < numIntermediate; i++) {
-    const ft = new Date(Math.ceil((startMs + i * refreshSpacingH * 3600000) / QUARTER_MS) * QUARTER_MS);
+    let ft = new Date(Math.ceil((startMs + i * refreshSpacingH * 3600000) / QUARTER_MS) * QUARTER_MS);
     const h = ft.getHours();
     if (h < 7) ft.setHours(7, 0, 0, 0);
     else if (h > 22) { ft.setHours(7, 0, 0, 0); ft.setDate(ft.getDate() + 1); }
+    if (takeOut && out.length === 0) {
+      const end = takeOut.nightEnd(ft.getTime() - takeOut.warmupH * 3600000);
+      if (end != null) ft = new Date(Math.ceil((end + takeOut.warmupH * 3600000) / QUARTER_MS) * QUARTER_MS);
+    }
     if (ft.getTime() <= nowMs) continue;
     if (ft.getTime() >= nextMajorFeedMs - minFeedGapH * 3600000) continue;
     // The next feed waits for this one's peak (the bell drawn for it). The first feed of a plan

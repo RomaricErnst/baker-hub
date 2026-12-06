@@ -9,7 +9,7 @@ import { loadProfile, updateProfile, DEFAULT_BLOCKERS, loadCustomBusy, saveCusto
 import { formatClock, formatBakeDateTime, enDateTag } from '../utils/units';
 import { useState, useMemo, useEffect, useRef, useId, useCallback } from 'react';
 import { useTranslations, useLocale } from 'next-intl';
-import { computePreMixStretchFactor, computeStarterPeakMs, mixNearPeak, planIntermediateFeeds, preMixRiseH, restStretchFactor } from '../utils/starterPeak';
+import { computePreMixStretchFactor, computeStarterPeakMs, mixNearPeak, planIntermediateFeeds, preMixRiseH, restStretchFactor, type FirstFeedTakeOut } from '../utils/starterPeak';
 import { peakAround, peakNote } from '../utils/peakTime';
 import { starterStepShownTime, inventedStarterHistory, withStarterTakeOut } from '../utils/sharedStarter';
 import { type AvailabilityBlock, type EnteredYeastTiming, type PlanLadder, type PlanShape, type ScheduleResult, enteredYeastTiming, starterBulkFactor as starterBulkFactorFor, raisedStarterPcts, fridgeTimeTiming, fridgeTimeOffered, hoursLabel, requiredPrefWarmupH, requiredPrefCooldownH, findScheduleRepair, buildSchedule, REQUIRED_COLD_MIN_HOURS, fermentationBudget, sourdoughBulkH, bakeFromFridgeOption, shortWarmupOption, BAKE_FROM_FRIDGE_STYLES, fridgeSpellCount } from '../utils';
@@ -6304,7 +6304,22 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
       // the feeds are placed back from the next major feed when forward placement would leave it after a
       // long rest (round 7 B3). A fridge-kept starter waits in the fridge after its chain (fridge_in at the
       // last feed's peak), and its run-up is the round-6 one (eveningRevival): unchanged.
-      return planIntermediateFeeds(startMs, nextMajorFeedMs, refreshSpacingH, MIN_INT, adjPeakH_for, Date.now(), firstIntermediateStretch(cand), restRules() && !_starterRefeedTime && starterLocation !== 'fridge');
+      return planIntermediateFeeds(startMs, nextMajorFeedMs, refreshSpacingH, MIN_INT, adjPeakH_for, Date.now(), firstIntermediateStretch(cand), restRules() && !_starterRefeedTime && starterLocation !== 'fridge',
+        firstFeedTakeOut());
+    }
+    // Round 50 (owner, option A): a fridge-kept starter with no refresh drawn is taken out before the chain's first feed
+    // (implicitTakeOutMs); that take-out never falls in the night: the starter comes out when the night ends (the
+    // baker's own night busy time, else 07:00), and the feed follows its warm-up. Plans whose take-out is not in the
+    // night are unchanged.
+    function firstFeedTakeOut(): FirstFeedTakeOut | undefined {
+      if (starterLocation !== 'fridge' || planningMode !== 'last_fed' || !lastFedTime || _starterRefeedTime) return undefined;
+      return { warmupH: getStarterFridgeWarmupH(kitchenTemp), nightEnd: (ms: number) => {
+        const own = effectiveBlocks.find(b => (b.label ?? '').endsWith(' night') && +b.from <= ms && ms < +b.to);
+        if (own) return +own.to;
+        const d = new Date(ms);
+        if (d.getHours() < 7) { d.setHours(7, 0, 0, 0); return +d; }
+        return null;
+      } };
     }
 
     // Round 30: feeds with no effect, not shown. A counter starter with no refresh drawn (the chain starts at the
