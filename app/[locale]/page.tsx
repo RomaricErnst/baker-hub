@@ -54,7 +54,7 @@ import { noteJournalNavigation, pendingJournalRemoval, subscribeJournalRemoval, 
 import SwitchBakeDialog, { switchSubject } from '../components/SwitchBakeDialog';
 import {commercialPrefermentWindow, commercialPrefermentPlanValid, commercialReadinessWindow, automaticCommercialPlan, earliestPrefermentBake, validateConfirmedBake, STYLE_FERM_DEFAULTS, type StarterEvent } from '../components/SchedulePicker';
 import { prefermentConditioningAction } from '../utils/scheduleEdit';
-import { busyHit, findAvailabilityConflicts, planActions, isTimeBlocked, normalizeCoveredActions, normalizeFridgeRemoval, selectedAvailabilityCount, personBlocksForBake, otherBakeBusyBlocks, starterBusyBlocks, nightHandsOn, blocksForLaterBake, isOtherBakeBlock, recurringBlockEntries } from '../utils/scheduleAvailability';
+import { busyHit, findAvailabilityConflicts, planActions, isTimeBlocked, normalizeCoveredActions, normalizeFridgeRemoval, selectedAvailabilityCount, personBlocksForBake, otherBakeBusyBlocks, starterBusyBlocks, nightHandsOn, blocksForLaterBake, isOtherBakeBlock, recurringBlockEntries, busyWindowStart } from '../utils/scheduleAvailability';
 import { retainCurrentFridgeRemoval } from '../utils/fridgeRemovalSession';
 import { normalizeTimingOverrides, type TimingOverrides } from '../utils/timingOverrides';
 import ClimatePicker from '../components/ClimatePicker';
@@ -4821,7 +4821,7 @@ export default function Home() {
       if (rb && restored.some(isOtherBakeBlock)) {
         const kept = restored.filter(block => !isOtherBakeBlock(block));
         const bake = snap.eatTime ? shiftD(new Date(snap.eatTime)) : null;
-        const start = Math.max(Date.now(), bake ? +bake - 6 * 86400000 : Date.now());
+        const start = busyWindowStart(Date.now(), bake ?? Date.now());
         const live = bake ? otherBakeBlocks().filter(block => +block.from <= +bake && +block.to > start) : [];
         setBlocks([...kept, ...live].sort((a, b) => +a.from - +b.from));
       } else setBlocks(restored);
