@@ -75,6 +75,10 @@ test('3: changes are named, before → after: the moved steps, the fridge and th
   const fr = planChanges(before, after, 'fr');
   assert.match(fr[0].text, /^Start Dough sam\. 8h15 \(au lieu de 10h30\)$/);
   assert.equal(fr[1].text, 'frigo 19 h 45 (au lieu de 21 h 45)');
+  // A plan that drops the fridge says it in words.
+  assert.equal(planChanges(before, snap({ fridgeH: 0 }), 'en').find(c => c.kind === 'fridge').text, 'no fridge (was 21 h 45)');
+  assert.equal(planChanges(before, snap({ fridgeH: 0 }), 'fr').find(c => c.kind === 'fridge').text, 'sans frigo (au lieu de 21 h 45)');
+  assert.equal(planChanges(snap({ fridgeH: 0 }), before, 'en').find(c => c.kind === 'fridge').text, 'fridge 21 h 45 (none before)');
   // Nothing moved: nothing said.
   assert.deepEqual(planChanges(before, snap(), 'en'), []);
   // A bake moved is named first.
@@ -123,4 +127,10 @@ test('6: the late question is on the step; Baking & serving opens on the bar\'s 
   assert.match(guide, /'Have you mixed the dough\?'/);
   assert.match(status, /if\(preparing\)return null;/);
   assert.match(guide, /phase === 'cooking' && marked\?\.cooking && candidates\.includes\(marked\.step\) \? marked\.step/);
+});
+
+test('round 47 CI: the too-close preferment sentence: whole hours, the total the sum of the parts', () => {
+  assert.match(page, /const left=\(h:number\)=>h>48\?formatCountdown\(Math\.round\(h\),locale\):hours\(h\);/);
+  assert.match(page, /const total=\(a:number,b:number\)=>formatDuration\(Math\.max\(1,Math\.round\(a\)\)\+Math\.max\(1,Math\.round\(b\)\),locale\);/);
+  assert.match(page, /about \$\{total\(split\.prefH,split\.doughH\)\} before baking; your bake is in \$\{left\(Math\.max\(0,leftH\)\)\}\./);
 });

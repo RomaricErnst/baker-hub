@@ -7250,13 +7250,17 @@ export default function Home() {
                   const {needH,leftH,poolishFits,later,laterNight,laterDay,coolFits,split}=close;
                   const name=prefermentType==='biga'?'biga':'poolish';
                   const hours=(h:number)=>formatDuration(Math.max(1,Math.round(h)),locale);
+                  // Round 47: whole hours, as the parts ("in 7 h", never "in 7 h 21"); beyond 48 h in days.
+                  const left=(h:number)=>h>48?formatCountdown(Math.round(h),locale):hours(h);
+                  // The total is the sum of the parts as shown (24 h + 16 h reads "about 40 h", never 41).
+                  const total=(a:number,b:number)=>formatDuration(Math.max(1,Math.round(a))+Math.max(1,Math.round(b)),locale);
                   const choose=(pt:PrefermentType)=>{choosePreferment(pt);confirmSetting('method',pt);setPlanReplanPending(true);};
                   const btn={minHeight:44,padding:'10px 14px',border:'1px solid var(--border)',borderRadius:10,background:'var(--warm)',color:'var(--char)',fontSize:15,cursor:'pointer',textAlign:'left'} as const;
                   return <div data-preferment-too-close role="status" style={{marginTop:16,padding:'14px 16px',borderRadius:12,background:'var(--cream)',display:'grid',gap:10}}>
                     <p style={{margin:0,fontSize:15,lineHeight:1.5}}>{split?(fr
-                      ?`${prefermentType==='biga'?'La biga':'Le poolish'} ${split.where==='cool'?'au frais':split.where==='fridge'?'au frigo':'à température ambiante'} (${hours(split.prefH)}), puis la pâte (${hours(split.doughH)}) : environ ${hours(split.prefH+split.doughH)} avant la cuisson ; il en reste ${formatCountdown(Math.max(0,leftH),locale)}.`
-                      :`The ${name} ${split.where==='cool'?'in a cool spot':split.where==='fridge'?'in the fridge':'at room temperature'} (${hours(split.prefH)}), then the dough (${hours(split.doughH)}): about ${hours(split.prefH+split.doughH)} before baking; your bake is in ${formatCountdown(Math.max(0,leftH),locale)}.`)
-                      :fr?`${prefermentType==='biga'?'Une biga':'Un poolish'}${coolFits?' au frigo':''} demande environ ${hours(needH(prefermentType))} avant la cuisson ; il en reste ${formatCountdown(Math.max(0,leftH),locale)}.`:`A ${name}${coolFits?' in the fridge':''} needs about ${hours(needH(prefermentType))} before baking; your bake is in ${formatCountdown(Math.max(0,leftH),locale)}.`}</p>
+                      ?`${prefermentType==='biga'?'La biga':'Le poolish'} ${split.where==='cool'?'au frais':split.where==='fridge'?'au frigo':'à température ambiante'} (${hours(split.prefH)}), puis la pâte (${hours(split.doughH)}) : environ ${total(split.prefH,split.doughH)} avant la cuisson ; il en reste ${left(Math.max(0,leftH))}.`
+                      :`The ${name} ${split.where==='cool'?'in a cool spot':split.where==='fridge'?'in the fridge':'at room temperature'} (${hours(split.prefH)}), then the dough (${hours(split.doughH)}): about ${total(split.prefH,split.doughH)} before baking; your bake is in ${left(Math.max(0,leftH))}.`)
+                      :fr?`${prefermentType==='biga'?'Une biga':'Un poolish'}${coolFits?' au frigo':''} demande environ ${hours(needH(prefermentType))} avant la cuisson ; il en reste ${left(Math.max(0,leftH))}.`:`A ${name}${coolFits?' in the fridge':''} needs about ${hours(needH(prefermentType))} before baking; your bake is in ${left(Math.max(0,leftH))}.`}</p>
                     {coolFits&&<button type="button" data-preferment-fallback="cool" style={btn} onClick={()=>{setBigaStorage('cool');setPrefGoesInFridgeState(false);confirmSetting('method','biga');setPlanReplanPending(true);}}>{fr?'Garder la biga, dans un endroit frais à 16–18 °C':'Keep the biga, in a cool spot at 16–18 °C'}</button>}
                     {poolishFits&&<button type="button" data-preferment-fallback="poolish" style={btn} onClick={()=>choose('poolish')}>{fr?'Faire un poolish':'Make a poolish instead'}</button>}
                     <button type="button" data-preferment-fallback="none" style={btn} onClick={()=>choose('none')}>{fr?'Pâte directe, sans préferment':'Direct dough, no preferment'}</button>

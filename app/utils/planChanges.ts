@@ -55,8 +55,12 @@ export function planChanges(before: PlanSnapshot | null | undefined, after: Plan
   const first = moved.filter(([, a]) => KEY_FIRST.test(a.key));
   out.push(...first.map(stepText));
   if (before.fridgeH !== undefined && after.fridgeH !== undefined && Math.abs(before.fridgeH - after.fridgeH) >= 0.25 && (before.fridgeH > 0 || after.fridgeH > 0)) {
-    const h = (x: number) => x > 0 ? formatDuration(Math.round(x * 4) / 4, locale) : (fr ? 'aucun' : 'none');
-    out.push({ kind: 'fridge', key: 'fridge', text: `${fr ? 'frigo' : 'fridge'} ${h(after.fridgeH)} (${was} ${h(before.fridgeH)})` });
+    const h = (x: number) => formatDuration(Math.round(x * 4) / 4, locale);
+    // A plan that drops (or gains) the fridge says so in words: "no fridge (was 17 h 30)", "fridge 17 h 30 (none before)".
+    const text = after.fridgeH <= 0 ? `${fr ? 'sans frigo' : 'no fridge'} (${was} ${h(before.fridgeH)})`
+      : before.fridgeH <= 0 ? `${fr ? 'frigo' : 'fridge'} ${h(after.fridgeH)} (${fr ? 'aucun avant' : 'none before'})`
+      : `${fr ? 'frigo' : 'fridge'} ${h(after.fridgeH)} (${was} ${h(before.fridgeH)})`;
+    out.push({ kind: 'fridge', key: 'fridge', text });
   }
   if (before.yeastG !== undefined && after.yeastG !== undefined && before.yeastG > 0 && after.yeastG > 0) {
     const from = formatYeastDose(before.yeastG, fr ? 'fr' : 'en'), to = formatYeastDose(after.yeastG, fr ? 'fr' : 'en');

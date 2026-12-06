@@ -39,7 +39,9 @@ test('editing the yeast after generation updates the plan and says what moved',a
  const moved=page.locator('[data-plan-moved]');
  await expect(moved).toBeVisible({timeout:20000});
  await expect(moved).toContainText('Plan updated');
- await expect(moved).toContainText(/Start Dough \w{3} \d+ \w{3} · /);
+ // Round 47 (3): before → after; a plan that drops the fridge says "no fridge (was …)".
+ await expect(moved).toContainText(/Start Dough \w{3} \d+:\d{2}(am|pm) \(was /);
+ await expect(moved).not.toContainText('fridge none');
  const after=await stored(page);
  expect(after.startTime-automatic).toBeGreaterThan(3*3600000);
  expect(after.eatTime).toBe(BAKE);
