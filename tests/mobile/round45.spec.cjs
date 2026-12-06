@@ -92,10 +92,14 @@ for(const lang of ['en','fr']){
    await expect(inp).toHaveValue('2026-12-06T04:00');
    const note=editor.locator('.bh-key-note');
    await expect(note).toHaveText(L('Time before baking: 7 h 30; this protocol needs at least 8 h. Short by 30 min.','Temps avant cuisson : 7 h 30 ; ce protocole demande au moins 8 h. Il manque 30 min.'));
+   // WebKit CI reached this draft through the method check ("Preferment maturation: 13 h; recommended window: 8 h–24 h",
+   // 13 h inside it); whichever check catches it, the hours are the cause and nothing sends the baker to the busy times.
    await expect(page.locator('.bh-plan-notice:visible')).toHaveCount(0);
+   await expect(editor.getByRole('button',{name:L('Change these times','Modifier ces moments')})).toHaveCount(0);
    // A time in the night: the busy sentence in the same place, the nearest free time and "I'll handle…", never "Change these times".
    await inp.fill('2026-12-06T02:00');await inp.blur();
-   await expect(note).toContainText(L('Step during unavailable hours: Start Dough','Étape pendant une indisponibilité : Pétrir la pâte'));
+   // The first step in the night: Start Dough, or the poolish's chill/take-out when the plan's storage puts it earlier.
+   await expect(note).toContainText(L('Step during unavailable hours: ','Étape pendant une indisponibilité : '));
    await expect(editor.getByRole('button',{name:L('Change these times','Modifier ces moments')})).toHaveCount(0);
    const cover=editor.locator('[data-editor-cover]');
    await expect(cover).toHaveText(L(/^I’ll handle (this step|these \d steps)$/,/^Je m’occupe de (cette étape|ces \d étapes)$/));
@@ -104,8 +108,8 @@ for(const lang of ['en','fr']){
    await page.screenshot({path:test.info().outputPath(`r45-editor-${lang}.png`)});
    await cover.tap();
    await expect(editor).toHaveCount(0);
-   // After the update the line names what moved.
-   await expect(page.locator('[data-plan-note]')).toHaveText(L(/^Recipe updated · Make Poolish \w{3} \d+:\d{2}(am|pm) · Start Dough Sun 2:00am\.$/,/^Recette mise à jour · Préparer le poolish \S+ \d+h\d{2} · Pétrir la pâte dim\. 2h00\.$/));
+   // After the update the line names what moved (and the total yeast when it changes by a tenth, with the poolish's storage).
+   await expect(page.locator('[data-plan-note]')).toHaveText(L(/^Recipe updated · Make Poolish \w{3} \d+:\d{2}(am|pm) · Start Dough Sun 2:00am\.( Total yeast now .+)?$/,/^Recette mise à jour · Préparer le poolish \S+ \d+h\d{2} · Pétrir la pâte dim\. 2h00\.( Levure au total .+)?$/));
    await expect.poll(async()=>(await stored(page))?.startTime).toBe(SGT('2026-12-06T02:00'));
    expect((await stored(page)).blocks.some(b=>(b.coveredActions??[]).some(c=>c.id==='mix'))).toBe(true);
    // 8: the toppings row.

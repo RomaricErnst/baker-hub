@@ -120,12 +120,16 @@ test('7: the editor says what is wrong once, on the row, never "Short by 0 min",
   assert.match(picker, /const shortH=minNeeded!==null\?Math\.max\(5,Math\.ceil\(\(minNeeded-remaining\)\*60\/5\)\*5\)\/60:0;/);
   assert.match(picker, /Short by \$\{duration\(shortH\)\}/);
   // The timing sentence sits on the row like the busy sentence (one place).
-  assert.match(picker, /const rowSentence=draftMessage&&preview\?\.issue&&!\['range','timing','busy'\]\.includes\(preview\.issue\)\?draftMessage:\(rangeExplanation\|\|draftMessage\);/);
+  assert.match(picker, /const rowSentence=draftMessage&&preview\?\.issue&&!\['range','timing','busy'\]\.includes\(preview\.issue\)&&!prefMethodBusy\?draftMessage:/);
   assert.match(picker, /note:isSourdough\?\(editBoundaryMessage\?\?starterPreview\?\.message\):sentenceOnPref\?null:rowSentence,cover:/);
   // "I'll handle this step": the clash sheet's cover, checked before it is offered; no "Change these times" beside it.
   assert.match(picker, /const checked=proposeCommercialEdit\(editInput,covered\);\s*if\(!checked\.valid\)return undefined;/);
   assert.match(picker, /isFr\?'Je m’occupe de cette étape':'I’ll handle this step'/);
-  assert.match(picker, /!busyCause \|\| editorCover \? null : editAvailability/);
+  assert.match(picker, /!busyCause \|\| editorCover \|\| \(!!rangeExplanation&&anchors\.some\(anchor=>anchor\.note===rangeExplanation\)\) \? null : editAvailability/);
+  // WebKit CI: the method check's 'preferment' for a busy mix never reads as a maturation problem when the hours fit.
+  assert.match(picker, /const prefHoursFit=!validationWindow\|\|\(draftPrefOffset>=validationWindow\.min&&draftPrefOffset<=validationWindow\.max\);/);
+  assert.match(picker, /:preview\?\.issue==='preferment'&&validationWindow&&!prefHoursFit\?\(isFr\?`Maturation/);
+  assert.match(picker, /!\['range','timing','busy'\]\.includes\(preview\.issue\)&&!prefMethodBusy\?draftMessage:\(rangeExplanation\|\|draftMessage\)/);
   assert.match(keyTimings, /data-editor-cover onClick=\{\(\)=>\{anchor\.cover!\.onCover\(\);onToggle\(\);\}\}/);
   // After Update recipe the line names what moved, as "Plan updated" does.
   assert.match(page, /data-plan-note-moved/);
