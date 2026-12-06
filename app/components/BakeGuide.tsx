@@ -1,5 +1,5 @@
 'use client';
-import { trayShapeTitle } from '../utils/breadNames';
+import { trayShapeTitle, focacciaTray } from '../utils/breadNames';
 import { barStepTitle } from '../utils/barStepTitle';
 import { BackLabel } from './BackLabel';
 import { NEXT_CTA, oneLineCta } from '../lib/navButtons';
@@ -605,45 +605,48 @@ function StepCard({
  *  one, never cut. The full label is always the accessible name. Round 47 (1): with `lines` 2 the label may wrap to two
  *  lines, so "Next step: Take the dough out of the fridge · 3:30pm ↓" keeps the step's name; the short label then
  *  carries the step's short name ("Next step: Dough out · 3:30pm ↓"), never a bare "Next step ↓". */
-export function FitCta({ full, short, shorter, name, onClick, style, data, lines = 1 }: { full: string; short: string; shorter?: string; name: string; onClick: () => void; style: React.CSSProperties; data?: Record<string, string | boolean | undefined>; lines?: 1 | 2 }) {
+export function FitCta({ full, short, shorter, bare, name, onClick, style, data, lines = 1 }: { full: string; short: string; shorter?: string; bare?: string; name: string; onClick: () => void; style: React.CSSProperties; data?: Record<string, string | boolean | undefined>; lines?: 1 | 2 }) {
   const button = useRef<HTMLButtonElement>(null);
-  const [shown, setShown] = useState<'full' | 'short' | 'shorter'>('full');
+  const [shown, setShown] = useState<'full' | 'short' | 'shorter' | 'bare'>('full');
   useLayoutEffect(() => {
     const b = button.current;
     if (!b) return;
     // Measured with the button's own font (no hidden copy inside it: that would read as cut text). Two lines: the words
     // are wrapped as the browser wraps them (greedy, by word), so a label that needs a third line is never shown.
     const check = () => {
-      const cs = getComputedStyle(b);
-      const ctx = (fitCanvas ??= document.createElement('canvas')).getContext('2d');
-      if (!ctx) return;
-      ctx.font = `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
-      // A margin for the canvas's measure against the laid-out text (round 48: « … · 11h15 ↓ » wrapped its arrow to a third line).
-      const room = (b.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight)) * 0.95 - 2;
+      // Round 48: measured on laid-out text (the canvas measure, without the web font's metrics, let « … · 11h15 ↓ » wrap
+      // its arrow to a third line): a hidden copy of the button, at its width, takes each candidate; its lines are counted.
+      const host = b.parentElement;
+      if (!host || !b.clientWidth) return;
+      const copy = b.cloneNode(true) as HTMLButtonElement;
+      copy.removeAttribute('data-prep-next'); copy.setAttribute('aria-hidden', 'true'); copy.tabIndex = -1;
+      Object.assign(copy.style, { position: 'absolute', visibility: 'hidden', pointerEvents: 'none', left: '0', top: '0', width: `${b.offsetWidth}px`, flex: 'none', minHeight: '0' });
+      host.appendChild(copy);
+      const span = copy.querySelector('span');
+      const lineH = span ? parseFloat(getComputedStyle(span).lineHeight) || parseFloat(getComputedStyle(copy).fontSize) * 1.25 : 0;
       const fits = (text: string) => {
-        if (lines === 1) return ctx.measureText(text).width <= room;
-        let count = 1, line = '';
-        for (const word of text.split(' ')) {
-          const next = line ? `${line} ${word}` : word;
-          if (ctx.measureText(next).width <= room) line = next;
-          else { count++; line = word; if (ctx.measureText(word).width > room) return false; }
-        }
-        return count <= lines;
+        if (!span) return true;
+        span.textContent = text;
+        if (copy.scrollWidth > copy.clientWidth + 1) return false;
+        void lineH;
+        return lines === 1 || span.getClientRects().length <= lines;
       };
-      setShown(fits(full) ? 'full' : !shorter || fits(short) ? 'short' : 'shorter');
+      const pick = fits(full) ? 'full' : !shorter || fits(short) ? 'short' : !bare || fits(shorter) ? 'shorter' : 'bare';
+      copy.remove();
+      setShown(pick);
     };
     check();
     void document.fonts?.ready.then(check);
     if (typeof ResizeObserver === 'undefined') return;
     const ro = new ResizeObserver(check); ro.observe(b);
     return () => ro.disconnect();
-  }, [full, short, shorter, lines]);
+  }, [full, short, shorter, bare, lines]);
   return <button ref={button} type="button" aria-label={name} onClick={onClick} {...data} data-cta-fits={shown}
     style={{ ...style, ...(lines === 1 ? { whiteSpace: 'nowrap' } : { whiteSpace: 'normal', lineHeight: 1.25, textAlign: 'center' }), overflow: 'hidden', flex: 1, minWidth: 0, width: 'auto' }}>
-    <span aria-hidden="true">{shown === 'full' ? full : shown === 'short' ? short : shorter}</span>
+    <span aria-hidden="true">{shown === 'full' ? full : shown === 'short' ? short : shown === 'shorter' ? shorter : bare}</span>
   </button>;
 }
-let fitCanvas: HTMLCanvasElement | undefined;
+
 
 /** The longest step title the step bar's forward button shows on one line at 320 px beside "‹ Previous" (round 37, item 4). */
 const NEXT_TITLE_FITS = 16;
@@ -1815,7 +1818,7 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
       const full = `${lead}${colon}${title}${when ? ` · ${when}` : ''} ↓`;
       const short = `${lead}${colon}${barStepTitle(title)}${when ? ` · ${when}` : ''} ↓`;
       const early = openHere <= 0 && guideMark?.kind === 'next' && !guideMark.started && markAt - Date.now() > 12 * 3600000;
-      return <FitCta lines={2} full={full} short={short} shorter={`${lead}${colon}${barStepTitle(title)} ↓`} name={`${lead}${colon}${title}${when ? ` · ${when}` : ''}`} onClick={() => navigateGuideStep(target)}
+      return <FitCta lines={2} full={full} short={short} shorter={`${lead}${colon}${barStepTitle(title)} ↓`} bare={`${lead} ↓`} name={`${lead}${colon}${title}${when ? ` · ${when}` : ''}`} onClick={() => navigateGuideStep(target)}
         data={{ 'data-guide-next': true, 'data-prep-next': true, 'data-prep-next-step': String(target), 'data-early-start': early || undefined }}
         style={early ? {...SECONDARY_CTA,minHeight:48,color:'var(--char)',fontWeight:600,display:'block',fontSize:15,padding:'10px 14px'} : {...NEXT_CTA,minHeight:48,fontSize:15,padding:'10px 14px'}} />;
     }
@@ -2482,6 +2485,8 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
         <StepCard number={n()} {...sc()} icon={<IconDivide />}
           title={panGuide ? panGuide.title[l] : trayShapeTitle(styleKey, numItems, l === 'fr') ?? (styleKey === 'greek_pita' ? (l === 'fr' ? 'Diviser et bouler' : 'Divide and round') : isBread ? (numItems===1 ? (l==='fr'?`Façonner ${breadNoun}`:(styleKey === 'brioche' ? 'Shape the brioche' : 'Shape the loaf')) : t('stepTitles.divideShape')) : t('stepTitles.divideBall'))}
           time={schedule.divideBallTime} duration={divideMin / 60} accent="#8A6A4A">
+          {styleKey === 'focaccia' && recipe?.totalDough ? (() => { const tray = focacciaTray(recipe.totalDough / Math.max(1, numItems), recipe.oil ?? 0, l === 'fr');
+            return <p data-tray-size style={{ margin: '0 0 8px', fontSize: 15, color: 'var(--char)' }}>{tray}</p>; })() : null}
 
           <StepsLeadCtx.Provider value={shapeAfterFridgeLead}>
           <Section icon="" title={t('sectionTitles.whatToDo')}>
@@ -2740,6 +2745,13 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
       <StepCard number={n()} {...sc(false, 'cooking')} icon={<IconPreheat />} title={breadProtocol?.cooking === 'griddle' ? (l === 'fr' ? 'Chauffer la poêle' : 'Heat the griddle') : ovenBack ? ovenBackTitle(l === 'fr', ovenBack.after, { celsius: leanBake?.tempStaticC, max: !isBread && (ovenType ?? '').startsWith('home_oven') }, u) : t('stepTitles.preheatOven')}
         time={ovenBack ? new Date(ovenBack.at) : schedule.preheatStart} duration={ovenBack ? (+schedule.bakeStart > ovenBack.at ? (+schedule.bakeStart - ovenBack.at) / 3600000 : undefined) : schedule.preheatStart && +schedule.bakeStart > +schedule.preheatStart ? (+schedule.bakeStart - +schedule.preheatStart) / 3600000 : undefined} accent={D.gold}>
         {lastTimeLine}
+        {/* Round 48 (9): a cold-proofed loaf comes out of the fridge with the preheat: the step says it first. */}
+        {(() => { const exit = schedule.coldRetard2End ?? schedule.coldRetardEnd; const pre = ovenBack ? new Date(ovenBack.at) : schedule.preheatStart;
+          if (!isBread || !exit || !pre || Math.abs(+exit - +pre) > 20 * 60000) return null;
+          const one = numItems === 1;
+          return <p data-preheat-take-out style={{ margin: '0 0 8px', fontSize: 16, fontWeight: 600, color: 'var(--char)' }}>{l === 'fr'
+            ? `Sortez ${one ? 'le pain' : 'les pains'} du réfrigérateur maintenant, puis préchauffez.`
+            : `Take the ${one ? 'loaf' : 'loaves'} out of the fridge now, then preheat.`}</p>; })()}
 
         <Section icon="" title={t('sectionTitles.whatToDo')}>
           {ovenBack ? <Steps items={l === 'fr' ? [

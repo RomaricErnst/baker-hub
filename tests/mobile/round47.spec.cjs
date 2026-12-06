@@ -61,7 +61,8 @@ for(const lang of ['en','fr']){
    await neapolitan(page,fr,'2026-12-12T19:30');
    // 2: one line under Your plan's title, the Shopping list one tap away; no second "Starts soon" line.
    const cue=page.locator('[data-recipe-plan] [data-plan-cue]');
-   await expect(cue).toHaveText(L(/^Today: shopping · first step Fri 5:30pm \(Start Dough\)$/,/^Aujourd’hui : courses · première étape ven\. 17h30 \(pétrir la pâte\)$/));
+   // Round 48 (5): a day to shop by (the evening before the first step's day).
+   await expect(cue).toHaveText(L(/^Shop today: first step Fri 5:30pm \(Start Dough\)\.$/,/^Faites vos courses aujourd’hui : première étape ven\. 17h30 \(pétrir la pâte\)\.$/));
    await expect(page.locator('[data-starts-soon]')).toHaveCount(0);
    await noOverflow(page);
    await toSection(page,L(/^Preparation/,/^Préparation/));

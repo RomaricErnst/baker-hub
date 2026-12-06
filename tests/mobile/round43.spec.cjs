@@ -141,11 +141,11 @@ for(const lang of ['en','fr']){
    const sheet=page.getByRole('dialog',{name:L('Your bake','Votre fournée'),exact:true});
    await expect(sheet).toBeVisible();
    await sheet.getByRole('button',{name:L('Done','Terminé'),exact:true}).tap();
-   // A hands-on step that is due: "<step> · now", still one line.
+   // A hands-on step that is due: "Now: <step>" (round 48, 2; it read "<step> · now"), still one line.
    await page.clock.setFixedTime(new Date(SGT('2026-12-05T19:31')));
    await page.reload();
    {const r=page.getByRole('button',{name:L(/^Resume/,/^Reprendre/)}).first();if(await r.count())await r.tap();}
-   await expect(page.locator('.bh-bake-navigator-trigger:visible [data-navigator-tail]').first()).toHaveText(L(' · now',' · maintenant'));
+   await expect(page.locator('.bh-bake-navigator-trigger:visible .bh-navigator-line').first()).toContainText(L('Now: ','Maintenant : '));
    await oneLineBar();
    // The line stays in view while the step is read.
    await page.evaluate(()=>window.scrollBy(0,800)); // mobile WebKit has no mouse wheel

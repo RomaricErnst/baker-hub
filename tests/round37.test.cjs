@@ -172,7 +172,8 @@ test('12: Simple’s Recipe has a remembered Baker’s % toggle and an Adjust th
 test('17: one line under the plan when the weekday question is unanswered and a step sits in a weekday daytime', () => {
   const page = fs.readFileSync(path.join(__dirname, '../app/[locale]/page.tsx'), 'utf8');
   // Round 42 (4): one short line, "Weekday daytimes free? Yes / No".
-  assert.match(page, /\{fr\?'Libre en journée en semaine \?':'Weekday daytimes free\?'\}/);
+  // Round 48 (9): the question names the steps that fall there.
+  assert.match(page, / on a weekday daytime \(\$\{range\}\)\. Free then\? /);
   assert.match(page, /if\(prof\?\.weekdayAsked\|\|blocks\.some\(b=>b\.label\.startsWith\('Work · '\)\)\)return null;/);
   assert.match(page, /updateProfile\(\{weekdayAsked:true,blockers:\{\.\.\.previous,work:\{\.\.\.previous\.work,enabled:!free\}\}\}\);/);
   assert.equal((page.match(/onMore=\{editRecipeTiming\} cue=\{planCueView\}\/>\}\{weekdayLineView\}/g) || []).length, 2);
@@ -197,7 +198,7 @@ test('10: Custom preselects last time’s preferment when it fits this bake, els
   assert.match(page, /\(\['biga','poolish','none'\] as PrefermentType\[\]\)\.find\(t => allowed\(t\) && fits\(t\)\)/);
   assert.match(page, /type,storages:prefStoragesFor\(type\),from:bake,maxDays:0\}\);/, 'the planner’s own check at this bake');
   assert.match(page, /if \(showPrefermentChoice && \(!prefermentChosen \|\| presetSteps\.includes\(8\)\)\) return 8;/, 'never skipped');
-  assert.match(page, /'Adapté à votre timing':'Fits your timing'/);
+  assert.match(page, /\$\{name\} · adapté à votre timing`:`\$\{name\} · fits your timing`/); // round 48 (10): names the method, above the cards
   assert.match(page, /preferment:tab==='custom'&&prefermentChosen&&prefTapped===prefermentType&&yeastType!=='sourdough'\?prefermentType:null/, 'remembered from Custom bakes only, and only a tapped one (round 45, 4)');
   assert.match(page, /if \(!styleKey \|\| recipeGenerated \|\|/, 'after a recipe the recipe’s method is adopted (round 9 E)');
   const profile = fs.readFileSync(path.join(__dirname, '../app/lib/profile.ts'), 'utf8');

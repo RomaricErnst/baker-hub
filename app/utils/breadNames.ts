@@ -76,3 +76,14 @@ export function trayShapeTitle(styleKey: string | null | undefined, count: numbe
   if (styleKey !== 'focaccia') return null;
   return fr ? (count > 1 ? 'Étaler la pâte dans les plaques' : 'Étaler la pâte dans la plaque') : (count > 1 ? 'Spread the dough in the trays' : 'Spread the dough in the tray');
 }
+
+/** Round 48 (11): the tray for one focaccia, by its dough (about 1–1.2 g a square centimetre, a thick focaccia), and the
+ *  oil for it (extra: the recipe's oil is the dough's own). */
+export function focacciaTray(doughG: number, recipeOilG: number, fr: boolean): string {
+  const trays: [number, string, string, number][] = [[450, '20 × 20 cm', '8 × 8 in', 1], [700, '20 × 30 cm', '8 × 12 in', 1], [1000, '23 × 33 cm', '9 × 13 in', 2], [1400, '25 × 38 cm', '10 × 15 in', 2], [Infinity, '33 × 46 cm', '13 × 18 in', 3]];
+  const [, cm, inch, tbsp] = trays.find(t => doughG <= t[0])!;
+  // The recipe's oil belongs to the dough (breadProfiles: pan oil is separate), so the tray's is extra, never taken from it.
+  void recipeOilG;
+  const oil = fr ? `${tbsp} c. à soupe d’huile d’olive, en plus de celle de la pâte` : `${tbsp} tbsp olive oil, on top of the dough’s own oil`;
+  return fr ? `Plaque d’environ ${cm} (${inch.replace(' in', ' po')}) · huilez-la avec environ ${oil}.` : `Tray about ${cm} (${inch}) · oil it with about ${oil}.`;
+}

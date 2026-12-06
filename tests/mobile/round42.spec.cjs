@@ -122,8 +122,9 @@ for(const lang of ['en','fr']){
    await expect(plan.locator('[data-plan-all-steps]')).toHaveCount(0);
    await oneLine(plan.locator('[data-plan-header] button'));
    const line=page.locator('[data-weekday-line]');
-   await expect(line).toContainText(L('Weekday daytimes free?','Libre en journée en semaine ?'));
-   expect((await line.boundingBox()).height).toBeLessThanOrEqual(50);
+   // Round 48 (9): the question names the step(s) that fall there.
+   await expect(line).toContainText(L(/on a weekday daytime \(.*\)\. Free then\?/,/en journée en semaine \(.*\)\. Êtes-vous libre \?/));
+   expect((await line.boundingBox()).height).toBeLessThanOrEqual(110); // round 48 (9): with its reason, up to four lines at 320
    await noOverflow(page);
    await page.screenshot({path:test.info().outputPath(`r42-plan-${lang}.png`)});
    await line.locator('[data-weekday-free]').tap();

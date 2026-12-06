@@ -746,7 +746,8 @@ export const FLOUR_DATA = {
     absorbency: 1.05,
   },
   bread: {
-    name: 'Bread flour / T65',
+    // Round 48 (10): English readers know "bread flour"; T65 is the French type (kept in French).
+    name: 'Bread flour',
     nameFr: 'Farine à pain / T65',
     w: 200,
     protein: 11.5,

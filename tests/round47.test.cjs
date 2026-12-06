@@ -45,10 +45,10 @@ test('2: countdowns beyond 48 h read in days', () => {
 
 test('2: one line under Your plan: shop, then the first step; Starts soon folded in (one line, never two)', () => {
   assert.match(page, /const planCueView=\(\(\)=>\{/);
-  assert.match(page, /'Today: '\}\{link\(fr\?'courses':'shopping'\)\}/);
-  assert.match(page, /` · première étape \$\{when\} \(\$\{what\}\)`/);
+  // Round 48 (5): a day and a reason ("Shop before Thu evening: first step …").
+  assert.match(page, /Shop before \$\{evening\}/);
+  assert.match(page, /`première étape \$\{when\} \(\$\{what\}\)\.`/);
   assert.match(page, /Starts soon: first step \$\{when\} \(\$\{what\}\), in \$\{left\}\. /);
-  assert.match(page, /Shop by \$\{day\}/);
   assert.doesNotMatch(page, /startsSoonView/);
   assert.equal((page.match(/cue=\{planCueView\}/g) || []).length, 2);
 });

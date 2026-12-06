@@ -8,7 +8,8 @@ import { blendSuggestions } from '../lib/blendSuggestions';
 import { archivedBlendSelections } from '../lib/flourRecovery';
 import { FLOUR_DB, type FlourEntry } from '@/lib/flourDatabase';
 import UnitInput from './UnitInput';
-import { formatPercent } from '../utils/units';
+import { formatPercent, usReader, ukReader } from '../utils/units';
+import { type RiseBand, riseChipLabel } from '../utils/riseBand';
 import { type RecentFlour, flourKey, blendParts, flourDay, flourDate, recentFloursTitle } from '../utils/recentFlours';
 
 // ── Crowd favourite IDs ───────────────────────────
@@ -217,6 +218,8 @@ interface FlourPickerProps {
   recent?: RecentFlour[];
   /** The flour on screen was chosen by the baker (never a default). */
   chosen?: boolean;
+  /** Round 48 (10): the hours this plan keeps the dough in the fridge, to mark the rise band it fits. */
+  planColdH?: number | null;
 }
 
 // ── Main component ────────────────────────────────
@@ -552,7 +555,7 @@ function singleFlour<T extends FlourBlend>(b: T): T {
     customFlour2Name: undefined, customFlour3Name: undefined, manualFlour2: undefined, manualFlour3: undefined};
 }
 
-export default function FlourPicker({ blend, onBlendChange, bakeType = 'pizza', mode = 'custom', styleKey, onManualEntryChange, recent = [], chosen = false, initialView = null, onViewChange }: FlourPickerProps & {
+export default function FlourPicker({ blend, onBlendChange, bakeType = 'pizza', mode = 'custom', styleKey, onManualEntryChange, recent = [], chosen = false, initialView = null, onViewChange, planColdH = null }: FlourPickerProps & {
   /** Round 47 (5): the page the baker was on (their flours, the catalogue, the blend), so Resume returns there. */
   initialView?: 'list' | 'catalogue' | 'blend' | null; onViewChange?: (view: 'list' | 'catalogue' | 'blend' | null) => void }) {
   // Accordion
@@ -873,14 +876,35 @@ export default function FlourPicker({ blend, onBlendChange, bakeType = 'pizza', 
       {recent.length > 0 && <p style={{fontSize:15,margin:'0 0 10px',color:'var(--ash)'}}>{isFr ? 'Touchez-en une, ou choisissez-en une autre.' : 'Tap one, or choose another.'}</p>}
       {/* Above the fold at 360 px (round 46: testers missed it under the cards). */}
       <button type="button" data-another-flour onClick={()=>{setView('catalogue');setRoad(null);window.scrollTo({top:0,behavior:'instant'});}} style={{...OUTLINE_BUTTON,marginBottom:12}}>{isFr ? 'Une autre farine ou un mélange' : 'Another flour or blend'}</button>
+      {!cards.length && nowLine}
       <div role="radiogroup" aria-labelledby="bh-flour-list-title" style={{display:'grid',gap:10}}>
         {cards.map(card => <FlourCard key={card.key} blend={card.blend} locale={locale} tag={card.tag} sub={card.sub} selected={card.selected}
           onPick={() => card.recent ? pickRecent(card.recent) : undefined}
           onChangeBlend={card.selected && card.blend.flour2 ? openBlendPage : undefined} />)}
       </div>
+      {risePicked}
     </section>;
   }
 
+  // Round 48 (10): the rise chips' choice outlives the catalogue: after a pick the list says what it did and keeps the
+  // chips ("For a night in the fridge: Caputo Pizzeria fits."). The plan's own fridge time marks the band it fits.
+  const [riseBandChosen, setRiseBandChosen] = useState<RiseBand | null>(null);
+  const planBand: RiseBand | null = planColdH == null ? null : planColdH < 6 ? 'day' : planColdH <= 30 ? 'overnight' : 'days';
+  // Round 48 (10): local flours first for a British or American reader (the catalogue led with Italian and French flours).
+  const localIds = ((): string[] => {
+    const us = usReader(), uk = ukReader();
+    if (us) return bakeType === 'bread' ? ['ka_bread', 'bobs_artisan_bread', 'gold_medal_bread'] : ['ka_00', 'ka_bread', 'central_00'];
+    if (uk) return bakeType === 'bread' ? ['marriages_strong', 'allinson_bread', 'waitrose_bread'] : [];
+    return [];
+  })();
+  const nowName = blend.brandProduct ?? (FLOUR_DATA[blend.flour1 as FlourKey] ? (isFr ? FLOUR_DATA[blend.flour1 as FlourKey].nameFr : FLOUR_DATA[blend.flour1 as FlourKey].name) : null);
+  const nowLine = nowName ? <p data-flour-now style={{fontSize:15,margin:'0 0 12px',color:'var(--ash)'}}>{isFr ? 'Votre farine pour l’instant : ' : 'Your flour now: '}<strong style={{color:'var(--char)'}}>{nowName}</strong>{!chosen && !blend.brandProduct ? (isFr ? ' (par défaut pour ce style)' : ' (the default for this style)') : ''}</p> : null;
+  const risePicked = riseBandChosen && blend.brandProduct ? <div data-rise-picked style={{margin:'12px 0'}}>
+    <p style={{fontSize:15,margin:'0 0 8px',color:'var(--char)'}}>{isFr ? `${({day:'Pour une pousse dans la journée',overnight:'Pour une nuit au frigo',days:'Pour 2–3 jours au frigo'} as Record<RiseBand,string>)[riseBandChosen]} : ${blend.brandProduct} convient.` : `${({day:'For a same-day rise',overnight:'For a night in the fridge',days:'For 2–3 days in the fridge'} as Record<RiseBand,string>)[riseBandChosen]}: ${blend.brandProduct} fits.`}</p>
+    <div role="group" aria-label={isFr ? 'Combien de temps va-t-elle pousser ?' : 'How long will it rise?'} style={{display:'flex',flexWrap:'wrap',gap:8}}>{(['day','overnight','days'] as RiseBand[]).map(b => <button key={b} type="button" data-rise-chip={b} aria-pressed={riseBandChosen === b}
+      onClick={() => { setRiseBandChosen(b); setView('catalogue'); setRoad(null); window.scrollTo({top:0,behavior:'instant'}); }}
+      style={{minHeight:44,padding:'10px 14px',borderRadius:20,border:riseBandChosen===b?'1.5px solid var(--terra)':'1px solid var(--border)',background:riseBandChosen===b?'var(--cream)':'var(--warm)',color:'var(--char)',fontSize:15,cursor:'pointer',fontFamily:'var(--font-ui)'}}>{riseChipLabel(b, locale)}{planBand===b&&<span data-rise-plan style={{display:'block',fontSize:13,color:'var(--sage-text)'}}>{isFr?'Votre planning':'Your plan'}</span>}</button>)}</div>
+  </div> : null;
   return (
     <div ref={selectionRef} data-flour-view={shownView}>
       {styleKey && STARTING_BLEND_TEXT[styleKey] && <p style={{fontSize:14,lineHeight:1.5,marginBottom:12}}>{STARTING_BLEND_TEXT[styleKey][isFr?'fr':'en']}</p>}
@@ -898,7 +922,8 @@ export default function FlourPicker({ blend, onBlendChange, bakeType = 'pizza', 
         <h3 data-flour-page-title style={PAGE_TITLE}>{isFr?'Une autre farine ou un mélange':'Another flour or blend'}</h3>
         {blend.brandProduct && road !== 'scan' && road !== 'type' && <button type="button" data-make-blend onClick={openBlendPage} style={{...OUTLINE_BUTTON,marginBottom:16}}>{isFr?'Faire un mélange avec ':'Make a blend with '}{blend.brandProduct}</button>}
         <div ref={flourSearchRef} hidden={road === 'scan' || road === 'type'}>
-        <FlourCatalogueBrowser riseChips styleKey={styleKey ?? undefined} onChoose={selectDBEntry} recommendedIds={bakeType === 'bread' ? (BREAD_FAV_BY_STYLE[styleKey ?? ''] ?? BREAD_FAV_BY_STYLE.pain_campagne) : (PIZZA_FAV_BY_STYLE[styleKey ?? ''] ?? CROWD_FAV_IDS)} onGeneric={openManualFlour} onScan={()=>setRoad(road==='scan'?null:'scan')}/>
+        {nowLine}
+        <FlourCatalogueBrowser riseChips band={riseBandChosen} onBandChange={setRiseBandChosen} planBand={planBand} styleKey={styleKey ?? undefined} onChoose={selectDBEntry} recommendedIds={[...localIds, ...(bakeType === 'bread' ? (BREAD_FAV_BY_STYLE[styleKey ?? ''] ?? BREAD_FAV_BY_STYLE.pain_campagne) : (PIZZA_FAV_BY_STYLE[styleKey ?? ''] ?? CROWD_FAV_IDS))].filter((id, i, all) => all.indexOf(id) === i)} onGeneric={openManualFlour} onScan={()=>setRoad(road==='scan'?null:'scan')}/>
         </div>
         {(road === 'scan' || road === 'type') && <div ref={flourRoadRef} tabIndex={-1} aria-label={road === 'scan' ? (isFr ? 'Scanner une farine' : 'Scan a flour') : (isFr ? 'Choisir un type de farine' : 'Choose a flour type')}>
           {road === 'type' && <button type="button" onClick={()=>{setRoad(null);setUnmatchedScan(null);}} style={{minHeight:44,padding:'8px 0',border:0,background:'transparent',fontSize:16,color:'var(--terra)',cursor:'pointer'}}>{isFr ? '← Retour à la recherche de farine' : '← Back to flour search'}</button>}

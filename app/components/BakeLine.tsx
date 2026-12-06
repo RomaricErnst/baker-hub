@@ -14,6 +14,8 @@ import { formatClock, enDateTag } from '../utils/units';
 
 export const RAIL_X = 10, RAIL_W = 12, LANE_X = 1, GUTTER = 30;
 export const HATCH = 'repeating-linear-gradient(135deg, rgba(224,216,204,0.9) 0 2px, transparent 2px 8px)';
+/** Round 48 (8): work (and other busy times) hatched upright and lighter, so sleep and work read apart on every line. */
+export const HATCH_WORK = 'repeating-linear-gradient(90deg, rgba(196,186,170,0.55) 0 1px, transparent 1px 7px)';
 
 function railStyle(kind: LineSpellKind | null): React.CSSProperties {
   switch (kind) {
@@ -45,7 +47,8 @@ export function Part({ part, fr }: { part: LinePart; fr: boolean }) {
   void fr;
   const text = part.spellLabel || part.busyLabel;
   return <div data-line-part={part.spell ?? ''} data-line-busy-part={part.busy ? '' : undefined}
-    style={{ position: 'relative', display: 'flex', minHeight: part.height, background: part.busy ? HATCH : undefined, borderRadius: part.busy ? 6 : undefined }}>
+    data-line-busy-kind={part.busy ? part.busy.kind ?? 'work' : undefined}
+    style={{ position: 'relative', display: 'flex', minHeight: part.height, background: part.busy ? (part.busy.kind === 'sleep' ? HATCH : HATCH_WORK) : undefined, borderRadius: part.busy ? 6 : undefined }}>
     <span style={{ position: 'relative', flex: `0 0 ${GUTTER}px` }}>
       <Rail kind={part.spell} />
       {part.starter.map((s, i) => <span key={i} data-line-starter={s.kind} style={{ position: 'absolute', top: `${s.from * 100}%`, bottom: `${(1 - s.to) * 100}%`,
@@ -132,8 +135,9 @@ function LineSvg({ line, height, ring, done, selected }: { line: ReturnType<type
   const pad = ring ? 9 : 5, W = line.width, mid = height / 2;
   const x = (v: number) => pad + v * (W - 2 * pad) / W;
   return <svg width={W} height={height} viewBox={`0 0 ${W} ${height}`} aria-hidden="true" style={{ display: 'block', overflow: 'visible' }}>
-    <defs><pattern id="bh-line-hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="2" height="6" fill="var(--border)" /></pattern></defs>
-    {line.busy.map((b, i) => <rect key={`b${i}`} data-line-busy-span x={x(b.x0)} y={0} width={Math.max(1, x(b.x1) - x(b.x0))} height={height} fill="url(#bh-line-hatch)" />)}
+    <defs><pattern id="bh-line-hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="2" height="6" fill="var(--border)" /></pattern>
+      <pattern id="bh-line-hatch-work" width="5" height="6" patternUnits="userSpaceOnUse"><rect width="1" height="6" fill="var(--smoke)" opacity="0.45" /></pattern></defs>
+    {line.busy.map((b, i) => <rect key={`b${i}`} data-line-busy-span={b.kind} x={x(b.x0)} y={0} width={Math.max(1, x(b.x1) - x(b.x0))} height={height} fill={b.kind === 'sleep' ? 'url(#bh-line-hatch)' : 'url(#bh-line-hatch-work)'} />)}
     {line.band && <rect data-line-band x={x(line.band.x0)} y={height - 3} width={Math.max(2, x(line.band.x1) - x(line.band.x0))} height={3} rx={1.5} fill="var(--sage)" opacity={0.6} />}
     {/* A plan known only by its steps (home's saved snapshot): one neutral line under them. */}
     {!line.segments.length && line.dots.length > 1 && <line data-line-base x1={x(line.dots[0].x)} x2={x(line.dots[line.dots.length - 1].x)} y1={mid} y2={mid} stroke="var(--smoke)" strokeWidth={2} strokeLinecap="round" />}
