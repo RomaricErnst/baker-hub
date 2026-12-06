@@ -56,7 +56,10 @@ for(const locale of ['fr','en']){
   await expect.poll(async()=>(await stored(page))?.customKitchenConfirmed).toBe(true);
   const flour=page.locator('#step-6');
   await flour.getByRole('button',{name:/^Caputo Pizzeria W/}).tap();
-  await flour.getByText(fr?'Ajouter une seconde farine':'Add a second flour',{exact:true}).tap();
+  // Round 46 (A): the chosen flour is a card; a blend is made on its own page from "Another flour or blend".
+  await expect(flour.locator('[data-flour-card][data-selected=true]')).toContainText('Caputo Pizzeria');
+  await flour.locator('[data-another-flour]').tap();
+  await flour.locator('[data-make-blend]').tap();
   await expect(flour.getByRole('searchbox',{name:fr?'Rechercher une farine':'Search flours',exact:true})).toBeVisible();
   await expect(flour.getByText(/Flour 1 retained|Farine 1 conservée/)).toHaveCount(0);
   await expect(flour.getByRole('heading',{name:'Suggestions',exact:true})).toBeVisible();
@@ -78,9 +81,11 @@ for(const locale of ['fr','en']){
   await flour.getByRole('button',{name:/^Caputo Manitoba/}).tap();
   await expect.poll(async()=>(await stored(page))?.flourBlend?.customFlour2Name).toMatch(/Manitoba/);
   const before=(await stored(page)).flourBlend;
-  await flour.getByRole('button',{name:fr?'Changer la farine 1':'Change flour 1',exact:true}).tap();
-  await flour.getByRole('button',{name:fr?'Annuler':'Cancel',exact:true}).tap();
+  // Round 46 (A): back on the baker's flours, the card shows both flours and their shares; nothing changed.
+  await flour.locator('[data-use-blend]').tap();
+  await expect(flour.locator('[data-flour-card][data-selected=true] [data-flour-part]')).toHaveCount(2);
   expect((await stored(page)).flourBlend).toEqual(before);
+  await flour.locator('[data-change-blend]').tap();
   await flour.getByRole('button',{name:fr?'Changer la farine 2':'Change flour 2',exact:true}).tap();
   await flour.getByRole('button',{name:/^Caputo Semola/}).tap();
   await expect.poll(async()=>(await stored(page))?.flourBlend?.flour2).toBe('semolina');

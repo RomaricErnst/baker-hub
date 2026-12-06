@@ -640,14 +640,13 @@ test('Custom: batch details are conditional and setup headings reset above the f
   await search.fill('Nuvola');
   // Leave search focused: one real tap must select, even after typing.
   await flour.getByRole('button',{name:/^Caputo Nuvola W/}).tap();
-  await expect(flour.getByRole('button',{name:/^Caputo Nuvola W/})).toHaveAttribute('aria-pressed','true');
-  await expect(flour.getByText('✓ Farine sélectionnée',{exact:true})).toBeVisible();
-  // A single flour reads "Changer la farine"; the number only appears with a blend.
-  await flour.getByRole('button',{name:'Changer la farine',exact:true}).tap();
+  // Round 46 (A): the chosen flour is a card on the baker's flours; "Une autre farine ou un mélange" opens the catalogue.
+  await expect(flour.locator('[data-flour-card][data-selected=true]')).toContainText('Caputo Nuvola');
+  await flour.locator('[data-another-flour]').tap();
   await expect(search).toBeVisible();
   await search.fill('Pizzeria');
   await flour.getByRole('button',{name:/^Caputo Pizzeria W/}).tap();
-  await expect(flour.getByRole('button',{name:/^Caputo Pizzeria W/})).toHaveAttribute('aria-pressed','true');
+  await expect(flour.locator('[data-flour-card][data-selected=true]')).toContainText('Caputo Pizzeria');
   await flour.locator('.bh-step-actions').locator('[data-bh-forward]:visible').tap();
   await expect(flour).toHaveCount(0);await expect.poll(()=>page.evaluate(()=>scrollY)).toBe(0);
 });

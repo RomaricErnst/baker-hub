@@ -25,10 +25,12 @@ test('blend suggestions have a purpose, vary by style and do not strengthen alre
  assert.deepEqual(blendSuggestions('unknown',base),[]);
  assert.ok(!blendSuggestions('pain_levain',{...base,flour1:'rye'}).some(s=>s.id==='celnat_seigle_t130'));
 });
+// Round 46 (A): flour 1 is no longer edited apart from its blend. The baker's flours are cards that show every
+// component; another flour is that flour alone (singleFlour) and a blend is made on its own page.
 test('flour editing identifies the target and cancellation does not commit a blend',()=>{
  const picker=fs.readFileSync('app/components/FlourPicker.tsx','utf8');
- for(const label of ['Change flour 1','Change flour 2','Choose flour 1','Flour 2 retained'])assert.ok(picker.includes(label),label);
+ for(const label of ['Change flour 2','Another flour or blend','Make a blend','Use this blend','Change the blend'])assert.ok(picker.includes(label),label);
  assert.ok(picker.includes('const additionRatio = (id: string) => blend.flour2 ? blend.ratio1'));
- assert.ok(picker.includes('setPickerOpen(false);setRoad(null);'));
+ assert.ok(picker.includes('onBlendChange(singleFlour({'));
  assert.ok(picker.includes('name !== blend.brandProduct && name !== blend.customFlour2Name'));
 });

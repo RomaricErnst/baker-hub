@@ -13,6 +13,7 @@ import { YEAST_DOSE_B } from '../utils/yeastModel';
 import Header from '../components/Header';
 import dynamic from 'next/dynamic';
 const ProfileSheet = dynamic(() => import('../components/ProfileSheet'), { ssr: false });
+import { recentFlours } from '../utils/recentFlours';
 import { DEFAULT_BLOCKERS, loadProfile, updateProfile, setProfileListener, loadLastEquipment, rememberLastEquipment, loadCustomBusy } from '../lib/profile';
 import { useBottomNavHeight } from '../hooks/useBottomNavHeight';
 import { pushProfile, pullAndMergeProfile } from '../lib/supabase/profileSync';
@@ -79,7 +80,7 @@ import { flourShoppingName } from '../lib/flourGuidance';
 import { prefersBroiler } from '../utils/ovenWords';
 import { clockMark } from '../utils/guideProgress';
 import { ovenBusyMinutes, bakeEndAt, ovenClash, nextFreeOvenShift, ovenBusyClause, ovenUseEnd, ovenFreeAt, ovenTakenAt, type OvenUse } from '../utils/ovenWindow';
-import { recordGeneratedBake, refreshCurrentJournalSnapshot, forgetCurrentJournalBake, setCurrentJournalId, currentJournalId, getJournalEntry, dueJournalEntry, liveJournalBakes, mergeSharedJarRows, homeJournalRows, guidePlanSnapshot, journalDueStep, type JournalEntry, type LiveJournalBake } from '../lib/localJournal';
+import { listJournal, recordGeneratedBake, refreshCurrentJournalSnapshot, forgetCurrentJournalBake, setCurrentJournalId, currentJournalId, getJournalEntry, dueJournalEntry, liveJournalBakes, mergeSharedJarRows, homeJournalRows, guidePlanSnapshot, journalDueStep, type JournalEntry, type LiveJournalBake } from '../lib/localJournal';
 import { deleteJournalPhotos } from '../lib/journalPhotos';
 import { archiveLocalBake, preservePreviousBake, acceptCurrentSessionStorage, clearSession, loadSession, saveSession, serializeStarterEvents, restoreStarterEvents, normalizeMixingBatches, normalizeFlourTarget, stashAuthIntent, readAuthIntent, clearAuthIntent, type SessionData } from '../lib/session';
 import { upsertBakeEvent } from '../lib/supabase/saveBakeEvent';
@@ -2271,6 +2272,10 @@ export default function Home() {
   // recipe keeps its numbers (18 Nov 2026 retention round 4: 77 % → 78 % water, starter
   // 110 → 100 g once a flour was asked for). Choosing a flour still changes them, by choice.
   const flourAnswered = flourChosen || confirmed('flour','recipe');
+  // Round 46 (A): the baker's own flours for this style (the bake on screen excluded), read when the Flour step shows.
+  const recentFlourList = useMemo(() => tab === 'custom' && advancedStep === 6 ? recentFlours(listJournal(), styleKey, journalId, b => archivedBlendSelections(b).length > 0) : [],
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [tab, advancedStep, styleKey, journalId]);
   const flourStrength = recipeFlourStrength(styleKey ?? '', 'custom', flourChosen ? flourBlend : undefined);
   const levainBulkFactor = starterBulkFactor(effectiveStarterOverride, kitchenTemp);
   const handleAutoStarterPct = React.useCallback((pct: number | null) => setAutoStarterPct(pct ?? undefined), []);
@@ -3421,9 +3426,9 @@ export default function Home() {
     const keptYeast = last.yeast && last.yeast in YEAST_TYPES && last.yeast !== 'sourdough' ? last.yeast as YeastType : null;
     // Round 34 (owner): last time's oven, mixer and chosen flour are Custom's only, preselected when the baker
     // customizes (applyLastCustomCarry); Simple uses its own defaults. Round 35: the yeast type too (Simple plans in instant).
-    const lastFlour = bt === 'bread' ? last.flourBread : last.flourPizza;
-    const knownFlour = (key: unknown) => typeof key === 'string' && key in FLOUR_DATA;
-    const keptFlour = lastFlour && knownFlour(lastFlour.flour1) && (!lastFlour.flour2 || knownFlour(lastFlour.flour2)) && (!lastFlour.flour3 || knownFlour(lastFlour.flour3)) && !archivedBlendSelections(lastFlour).length ? {...lastFlour} : null;
+    // Round 46 (A): the flour is remembered per STYLE, from the journal (recentFlours), read when the baker customizes;
+    // the per-family `flourPizza`/`flourBread` (a New York bake inherited the Neapolitan blend) is no longer read.
+    const keptFlour: FlourBlend | null = null;
     const keptFridge = typeof last.fridgeTemp === 'number' && last.fridgeTemp >= 0 && last.fridgeTemp <= 12 ? last.fridgeTemp : null;
     // Round 45 (4): only a preferment the baker tapped (stored since round 45); the round-37 keys also held walked-past presets.
     const lastPref = bt === 'bread' ? last.prefChosenBread : last.prefChosenPizza;
@@ -3741,7 +3746,9 @@ export default function Home() {
       setMixerType(carry.mixer); setWaterMethod(carry.mixer === 'spiral' ? 'direct' : 'premelt'); confirmSetting('mixer', carry.mixer); markProfile('last'); steps.push(3);
     }
     if (carry.fridge != null && loadProfile()?.fridgeTemp === undefined) setFridgeTemp(carry.fridge);
-    if (carry.flour && !(styleKey && STYLE_DEFAULT_BLENDS[styleKey])) { setFlourBlend({ ...carry.flour }); setFlourChosen(true); steps.push(6); }
+    // Round 46 (A): the most recent flour or blend the baker chose for THIS style (only chosen flours feed the list).
+    const lastOfStyle = recentFlours(listJournal(), styleKey, journalId, b => archivedBlendSelections(b).length > 0)[0]?.blend ?? carry.flour;
+    if (lastOfStyle) { setFlourBlend(JSON.parse(JSON.stringify(lastOfStyle))); setFlourChosen(true); steps.push(6); }
     // Round 35: last time's commercial yeast type, preselected and to check (never for a levain style or a flatbread
     // without yeast; a sourdough answer stays the baker's).
     if (carry.yeast && yeastType !== 'sourdough' && !isLevainStyle(styleKey) && !isUnleavened) {
@@ -7078,6 +7085,8 @@ export default function Home() {
             {/* ─── ADV STEP 7: Flour ───────────────── */}
             <StepPage flow={customOrganisationFlow} id={6} nextOverride={manualFlourEntry ? null : !flourAnswered || archivedFlourNames.length ? <><p data-flour-hint className={archivedFlourNames.length?undefined:'bh-visually-hidden'} style={{gridColumn:'1/-1',order:-1,margin:0,fontSize:14,color:'var(--smoke)',textAlign:'center'}}>{archivedFlourNames.length?(fr?'Remplacez la farine qui n’est plus proposée pour continuer.':'Replace the flour that is no longer listed to continue.'):(fr?'Choisissez une farine pour continuer.':'Choose a flour to continue.')}</p><button data-bh-forward type="button" disabled style={{...NEXT_CTA,opacity:0.55,cursor:'default'}}>{(CUSTOM_STEPS.find(step=>step.id===nextCustomStep(6))?.chip ?? (fr ? 'Suivant' : 'Next'))} →</button></> : undefined}>
               <FlourPicker
+                recent={recentFlourList}
+                chosen={flourChosen}
                 onManualEntryChange={setManualFlourEntry}
                 blend={flourBlend}
                 onBlendChange={b => {

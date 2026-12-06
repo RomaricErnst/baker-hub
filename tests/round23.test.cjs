@@ -97,5 +97,6 @@ test('12: the .ics preheat lasts until the bake; garlic and chilli are "Slice & 
   const prep = read('app/components/pizzaParty/PrepTab.tsx');
   assert.match(prep, /\{ id: 'chop',\s+en: 'Slice & chop',\s+fr: 'Émincer' \}/);
   assert.doesNotMatch(read('app/lib/toppingDatabase.ts'), /\dmm\b/);
-  assert.match(read('app/components/FlourPicker.tsx'), /W\{'\\u00a0'\}\{blend\.w1Source === 'typical' \? '~' : ''\}/);
+  // Round 46 (A): the W now sits on the flour card's line ("W 300", a no-break space).
+  assert.match(read('app/components/FlourPicker.tsx'), /bits\.push\(`W\$\{'\\u00a0'\}/);
 });
