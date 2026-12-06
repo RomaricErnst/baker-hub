@@ -108,7 +108,8 @@ test('H6: texts that agree, in English and French', () => {
 test('B1: late taps ask which; Step done sits at the top; early taps are kept', () => {
   const guide = read('app/components/BakeGuide.tsx');
   assert.match(guide, /Done at \$\{formatPlanClock\(new Date\(plannedAt\),locale\)\} \(as planned\)/);
-  assert.match(guide, /Done just now · \$\{formatPlanClock\(new Date\(tappedAt\),locale\)\}/);
+  // Round 48 (4): the tap's own clock is a stated time, shown as given (not on the quarter grid).
+  assert.match(guide, /Done just now · \$\{formatClock\(new Date\(tappedAt\),locale\)\}/);
   assert.match(guide, /Fait à l’instant · /);
   // The open step's own "Step done", near the top; none in the bottom bar.
   // Round 46 (B): a step opened early keeps a plain tick (data-step-done-plain), waits have none.

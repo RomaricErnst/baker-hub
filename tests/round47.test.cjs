@@ -15,9 +15,10 @@ const { bakeTitleName } = require('../app/utils/bakeTitle.ts');
 process.env.TZ = process.env.TZ || 'UTC';
 
 test('1: "Next step" follows the clock, names the step and its time, never ticks', () => {
-  assert.match(guide, /const clockTarget = guideMark && !guideMark\.cooking \? guideMark\.step/);
-  assert.match(guide, /const openBehind = openHere > 0 && clockTarget > 0 && openHere !== clockTarget && timeOf\(openHere\) < timeOf\(clockTarget\) && timeOf\(openHere\) <= Date\.now\(\);/);
-  assert.match(guide, /const target = openHere > 0 && !openBehind \? ordered\[ordered\.indexOf\(openHere\) \+ 1\] \?\? 0 : clockTarget;/);
+  // Round 48 (2): measured against the step the bar names (barStep); an over step is never named.
+  assert.match(guide, /const clockTarget = barStep \? barStep/);
+  assert.match(guide, /const openBehind = openHere > 0 && clockTarget > 0 && posOf\(openHere\) < posOf\(clockTarget\);/);
+  assert.match(guide, /let target = openHere > 0 && \(!openBehind \|\| stepIsDone\(openHere\)\) \? after\(openHere\) : clockTarget;/);
   // The label carries the step's name and time; short name only when two lines are too few, never a bare "Next step ↓".
   assert.match(guide, /const full = `\$\{lead\}\$\{colon\}\$\{title\}\$\{when \? ` · \$\{when\}` : ''\} ↓`;/);
   assert.match(guide, /const short = `\$\{lead\}\$\{colon\}\$\{barStepTitle\(title\)\}/);

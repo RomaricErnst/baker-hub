@@ -8,7 +8,7 @@ import { recommendedFlourName, flourProductName } from '../lib/flourGuidance';
 import { prefersBroiler } from '../utils/ovenWords';
 import { mixingBatchPlan } from '../utils/mixingBatches';
 import { createContext, useContext, useState, type ReactNode } from 'react';
-import { cupsLine, cupsNote, displayVolume, flourCups, iceCubes, isCupKind, measureOf, starterCups, volumeShown, volumeText, type MeasureMode, type RecipeView, type VolumeKind } from '../utils/kitchenMeasures';
+import { RECIPE_VIEW_KEY, freshYeastMeasure, yeastSpoonDilution, cupsLine, cupsNote, displayVolume, flourCups, iceCubes, isCupKind, measureOf, starterCups, volumeShown, volumeText, type MeasureMode, type RecipeView, type VolumeKind } from '../utils/kitchenMeasures';
 import { useTranslations, useLocale } from 'next-intl';
 import { commercialDilution, type RecipeResult, type YeastResult, type YeastWarningKey } from '../utils';
 import { YEAST_TYPES, PREFERMENT_TYPES, MIXER_TYPES, FLOUR_DATA, type PrefermentType, type FlourBlend } from '../data';
@@ -486,6 +486,7 @@ export default function RecipeOutput({
   const t = useTranslations();
   const locale = useLocale();
   const u = units ?? 'metric';
+  const [viewEverSet] = useState(() => { try { return typeof window === 'undefined' || !!localStorage.getItem(RECIPE_VIEW_KEY); } catch { return true; } });
   // The % column: always in Custom, in Simple with the "+ %" chip (round 41, item 1; round 37's toggle before it).
   const pctView = mode === 'custom' || (view.pct && !!onViewChange);
   const measure = measureOf(view);
@@ -602,14 +603,17 @@ export default function RecipeOutput({
 
   // One rule (utils/yeastMeasure): every dry dose in spoon range gets a spoon
   // measure, and every dose under 1 g gets the weighing help beside it.
-  const spoonFor = (dose:number,type:string) => yeastSpoonMeasure(dose,type,locale);
+  // Round 48 (3): with Cups on, fresh yeast has its spoon too ("≈ ¼ cube (42 g)"), and a dose no spoon reaches reads as
+  // a dilution in spoons (the scale's dilution is not offered without a scale).
+  const spoonFor = (dose:number,type:string) => measure === 'noScale' && type === 'fresh' ? freshYeastMeasure(dose,locale) : yeastSpoonMeasure(dose,type,locale);
+  const spoonDilutionFor = (dose:number,type:string) => measure === 'noScale' && !spoonFor(dose,type) ? yeastSpoonDilution(dose,type,u,locale) : null;
   const yeastSpoon = yeastInfo && spoonFor(yeastInfo.convertedGrams,yeastInfo.yeastType);
   const needsPrecision = !!yeastInfo && needsScaleHelp(yeastInfo.convertedGrams);
   const dilutionTip = yeastInfo && needsPrecision ? commercialDilution(yeastInfo.convertedGrams,waterMain,SCALE_HELP_BELOW_G) : yeastInfo?.dilutionTip;
   // The dilution water comes out of the LIQUID water; ice on the water line stays as it is.
   const mainIceG = waterSplit({waterGrams:waterMain,targetTemp:waterTemp,kitchenTemp,fridgeTemp,source:waterSource,measuredWaterTemp,waterMethod,idealWaterTemp:result.thermal?.idealWaterTemp,
     directIceSupported:mixerType === 'spiral' && oil === 0 && sugar === 0 && !!styleKey && !['brioche','pain_mie','pain_viennois'].includes(styleKey)})?.ice ?? 0;
-  const prefermentSpoon = pf && spoonFor(pf.prefYeastGrams,pf.prefYeastType ?? 'instant');
+  const prefermentSpoon = pf && (spoonFor(pf.prefYeastGrams,pf.prefYeastType ?? 'instant') || spoonDilutionFor(pf.prefYeastGrams,pf.prefYeastType ?? 'instant'));
   const prefermentDoseDilution = pf && needsScaleHelp(pf.prefYeastGrams) ? prefermentDilution(pf.prefYeastGrams,pf.prefWater,SCALE_HELP_BELOW_G) : null;
   // Everything is weighed; a dose too small to weigh says so on its own line
   // too (with the spoon size when there is one), so line and card agree.
@@ -622,7 +626,7 @@ export default function RecipeOutput({
   const freshEquivalent = (grams:number) => grams >= 10 ? `${Math.round(grams)} g` : formatYeastDose(grams,locale);
   // Round 42 (5): the row reads the weight and its spoon ("1 g · ≈ ⅓ tsp") and a small "?": the weighing help and
   // the other yeasts' amounts open from it. Fresh yeast shows on the row only when it is the baker's yeast.
-  const yeastSub = yeastInfo ? (yeastSpoon || undefined) : undefined;
+  const yeastSub = yeastInfo ? (yeastSpoon || spoonDilutionFor(yeastInfo.convertedGrams,yeastInfo.yeastType) || undefined) : undefined;
   const yeastConversion = yeastInfo ? (() => {
     const fr = locale === 'fr', g = yeastInfo.grams, type = yeastInfo.yeastType;
     const parts: string[] = [];
@@ -836,6 +840,11 @@ export default function RecipeOutput({
     </div>}
     {onUndoAdjust && <p data-adjusted style={{margin:'-8px 0 0',fontSize:14,color:'var(--ash)'}}>
       {fr ? 'Ajusté' : 'Adjusted'}{' · '}<button type="button" data-adjust-undo onClick={onUndoAdjust} style={quietLink}>{fr ? 'Annuler' : 'Undo'}</button>
+    </p>}
+    {/* Round 48 (3): one quiet hint for a reader who may have no scale (a US reader, imperial units) and has never
+        touched the view chips; it goes for good once either chip is used. Not shown in metric (scales are usual). */}
+    {!view.cups && onViewChange && u === 'imperial' && !viewEverSet && <p data-cups-hint style={{margin:'-8px 0 0',fontSize:14,color:'var(--ash)'}}>
+      {fr ? 'Pas de balance ? ' : 'No scale? '}<button type="button" onClick={() => setView({...view, cups: true}, fr ? 'Tasses affichées' : 'Cups shown')} style={quietLink}>{fr ? 'Afficher les tasses' : 'Show cups'}</button>
     </p>}
     {view.cups && onViewChange && <p data-cups-note style={{margin:'-8px 0 0',fontSize:13,lineHeight:1.5,color:'var(--smoke)'}}>{cupsNote(u, locale)}</p>}
   </>;

@@ -2,7 +2,7 @@
 // update line lists what changed, each with before → after: the hands-on steps whose time moved, the yeast and the
 // fridge length ("Start Dough Sat 8:15am (was 10:30am) · fridge 19 h 45 (was 21 h 45) · yeast 1.3 g (was 1.2 g)").
 // Pure: the page passes the plan the baker had (frozen when the change began) and the plan on screen.
-import { formatClock } from './units';
+import { formatClock, enDateTag } from './units';
 import { formatDuration } from './duration';
 import { formatYeastDose } from './prefermentDose';
 
@@ -25,7 +25,7 @@ const q = (ms: number) => Math.round(ms / QUARTER) * QUARTER;
 
 function when(at: number, ref: number | null, locale: string): string {
   const d = new Date(at);
-  const day = d.toLocaleDateString(locale.startsWith('fr') ? 'fr-FR' : 'en-GB', { weekday: 'short' });
+  const day = d.toLocaleDateString(locale.startsWith('fr') ? 'fr-FR' : enDateTag(), { weekday: 'short' });
   const same = ref !== null && new Date(ref).toDateString() === d.toDateString();
   return same ? formatClock(d, locale) : `${day} ${formatClock(d, locale)}`;
 }

@@ -202,7 +202,8 @@ test('8: a step open on the overview has no bar of its own; the section bar goes
   assert.match(guide, /\{!overview && <nav aria-label=\{fr \? 'Navigation entre les étapes' : 'Step navigation'\}/);
   // Round 46 (B): the open step's way on is the bar's "Next step: … ↓" (the step after it, opened in place).
   // Round 47 (1): unless that step is behind the clock (then the clock's step).
-  assert.match(guide, /const target = openHere > 0 && !openBehind \? ordered\[ordered\.indexOf\(openHere\) \+ 1\] \?\? 0/);
+  // Round 48 (2): the step after it that is not over (after()).
+  assert.match(guide, /let target = openHere > 0 && \(!openBehind \|\| stepIsDone\(openHere\)\) \? after\(openHere\) : clockTarget;/);
 });
 
 // ── 10. Removals ───────────────────────────────────────────────────────────────────────────────────────────────────

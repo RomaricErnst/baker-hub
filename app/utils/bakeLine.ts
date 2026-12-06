@@ -10,7 +10,7 @@
 import { busyHit } from './scheduleAvailability';
 import { busyShadeLabel, busyKind } from './busyWords';
 import { formatCountdown, formatDuration } from './duration';
-import { formatClock } from './units';
+import { formatClock, enDateTag } from './units';
 import { readyHours, readyLabel } from './peakTime';
 
 const HOUR = 3600000;
@@ -191,10 +191,10 @@ export function lineRows(input: BakeLineInput): Omit<LineRow, 'inBusy' | 'spell'
 
 /** The day header a row sits under ("Friday 4 Dec" / « vendredi 4 déc. »), as Your plan writes it. */
 export function lineDay(at: Date, locale: string): string {
-  const d = at.toLocaleDateString(isFr(locale) ? 'fr-FR' : 'en-GB', { weekday: 'long', day: 'numeric', month: 'short' });
+  const d = at.toLocaleDateString(isFr(locale) ? 'fr-FR' : enDateTag(), { weekday: 'long', day: 'numeric', month: 'short' });
   return cap(d);
 }
-const shortDay = (ms: number, locale: string) => new Date(ms).toLocaleDateString(isFr(locale) ? 'fr-FR' : 'en-GB', { weekday: 'short' });
+const shortDay = (ms: number, locale: string) => new Date(ms).toLocaleDateString(isFr(locale) ? 'fr-FR' : enDateTag(), { weekday: 'short' });
 const sameDay = (a: number, b: number) => new Date(a).toDateString() === new Date(b).toDateString();
 /** "7:00am", or "Sat 7:00am" / « sam. 7h00 » when the day differs from `ref`. */
 function clockFrom(ms: number, ref: number, locale: string): string {

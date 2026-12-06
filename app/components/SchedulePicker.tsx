@@ -6,7 +6,7 @@ import { BREAD_FERMENTATION_DEFAULTS, getBreadProtocol, breadActiveCookMinutes }
 import { breadOvenQuestion, trayShapeTitle } from '../utils/breadNames';
 import { ovenClash, ovenBusyClause, ovenUseEnd, type OvenUse } from '../utils/ovenWindow';
 import { loadProfile, updateProfile, DEFAULT_BLOCKERS, loadCustomBusy, saveCustomBusy, type StandardBlocker, type CustomBusyTime } from '../lib/profile';
-import { formatClock, formatBakeDateTime } from '../utils/units';
+import { formatClock, formatBakeDateTime, enDateTag } from '../utils/units';
 import { useState, useMemo, useEffect, useRef, useId, useCallback } from 'react';
 import { useTranslations, useLocale } from 'next-intl';
 import { computePreMixStretchFactor, computeStarterPeakMs, mixNearPeak, planIntermediateFeeds, preMixRiseH, restStretchFactor } from '../utils/starterPeak';
@@ -428,7 +428,7 @@ export function otherBakeSpansText(spans: ReadonlyArray<{ from: Date; to: Date }
   const days: string[] = [];
   let lastDay = '';
   for (const span of spans) {
-    const day = span.from.toLocaleDateString(isFr ? 'fr-FR' : 'en-GB', { weekday: 'short' });
+    const day = span.from.toLocaleDateString(isFr ? 'fr-FR' : enDateTag(), { weekday: 'short' });
     const a = fmtCardHM(span.from, isFr), b = fmtCardHM(span.to, isFr);
     const range = !isFr && a.slice(-2) === b.slice(-2) ? `${a.slice(0, -2)}–${b}` : `${a}–${b}`;
     if (day === lastDay) days[days.length - 1] += `, ${range}`; else { days.push(`${day} ${range}`); lastDay = day; }
@@ -446,7 +446,7 @@ export function tooLateSentence(o: { start: Date; eat: Date; laterBake?: Date; s
   const { start, eat, laterBake, isFr } = o;
   const step = o.step ?? 'mix';
   const sameDay = (a: Date, b: Date) => a.toDateString() === b.toDateString();
-  const when = (d: Date, ref: Date) => sameDay(d, ref) ? fmtCardHM(d, isFr) : `${d.toLocaleDateString(isFr ? 'fr-FR' : 'en-GB', { weekday: 'short' })} ${fmtCardHM(d, isFr)}`;
+  const when = (d: Date, ref: Date) => sameDay(d, ref) ? fmtCardHM(d, isFr) : `${d.toLocaleDateString(isFr ? 'fr-FR' : enDateTag(), { weekday: 'short' })} ${fmtCardHM(d, isFr)}`;
   const now = new Date(o.now ?? Date.now());
   const startAt = when(start, now), eatAt = when(eat, start);
   const late = laterBake && +laterBake > +eat ? Math.round((+laterBake - +eat) / 900000) * 15 : 0;
@@ -9481,7 +9481,7 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
             <span id="bh-bake-time-long" className="bh-visually-hidden">{pickerDate ? (() => {
               const [y, m, d] = pickerDate.split('-').map(Number);
               const dt = new Date(y, m - 1, d); dt.setHours(pickerHour ?? 18, pickerMinute);
-              return `${dt.toLocaleDateString(isFr?'fr-FR':'en-GB',{weekday:'long',day:'numeric',month:'long'})}, ${fmtCardHM(dt,isFr)}`;
+              return `${dt.toLocaleDateString(isFr?'fr-FR':enDateTag(),{weekday:'long',day:'numeric',month:'long'})}, ${fmtCardHM(dt,isFr)}`;
             })() : ''}</span>
             <input
               ref={dateInputRef}

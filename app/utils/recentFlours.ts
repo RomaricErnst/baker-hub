@@ -2,6 +2,7 @@
 // Only flours the baker chose (a Custom bake with `flourChosen`) feed the list; a default never does.
 // Memory is per style: a New York bake never inherits the Neapolitan blend.
 import { FLOUR_DATA, ALL_STYLES, type FlourBlend } from '../data';
+import { enDateTag } from './units';
 
 export interface RecentFlourSource {
   id: string;
@@ -76,11 +77,11 @@ export function recentFlours(entries: RecentFlourSource[], styleKey: string | nu
 
 /** "Sat 5 Dec" / « sam. 5 déc. » */
 export function flourDay(ms: number, locale: string): string {
-  return new Date(ms).toLocaleDateString(locale === 'fr' ? 'fr-FR' : 'en-GB', { weekday: 'short', day: 'numeric', month: 'short' }).replace(',', '');
+  return new Date(ms).toLocaleDateString(locale === 'fr' ? 'fr-FR' : enDateTag(), { weekday: 'short', day: 'numeric', month: 'short' }).replace(',', '');
 }
 /** "22 Nov" / « 22 nov. » */
 export function flourDate(ms: number, locale: string): string {
-  return new Date(ms).toLocaleDateString(locale === 'fr' ? 'fr-FR' : 'en-GB', { day: 'numeric', month: 'short' });
+  return new Date(ms).toLocaleDateString(locale === 'fr' ? 'fr-FR' : enDateTag(), { day: 'numeric', month: 'short' });
 }
 
 const EN_STYLE: Record<string, string> = {

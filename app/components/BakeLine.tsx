@@ -10,7 +10,7 @@
 // Owner guardrails: no curve, no axis, no dragging, durations in words, no step count on a busy band, no red.
 import React, { useEffect, useRef, useState } from 'react';
 import { horizontalLine, type BakeLineModel, type LineRow, type LinePart, type LineSpellKind } from '../utils/bakeLine';
-import { formatClock } from '../utils/units';
+import { formatClock, enDateTag } from '../utils/units';
 
 export const RAIL_X = 10, RAIL_W = 12, LANE_X = 1, GUTTER = 30;
 export const HATCH = 'repeating-linear-gradient(135deg, rgba(224,216,204,0.9) 0 2px, transparent 2px 8px)';
@@ -324,7 +324,7 @@ export function BakeLineStrip({ model, now, left, locale }: { model: BakeLineMod
   const nowX = now >= model.from && now <= model.to ? at(now) : null;
   const leftText = left ? (fr ? `encore ${left}` : `${left} left`) : null;
   const lw = leftText ? leftText.length * 6.6 : 0;
-  const day = (ms: number) => new Date(ms).toLocaleDateString(fr ? 'fr-FR' : 'en-GB', { weekday: 'short' });
+  const day = (ms: number) => new Date(ms).toLocaleDateString(fr ? 'fr-FR' : enDateTag(), { weekday: 'short' });
   const start = `${day(model.from)} ${formatClock(new Date(model.from), locale)}`;
   const bakeRow = model.rows.find(r => r.bake);
   const bakeAt = bakeRow ? +bakeRow.at : model.to;

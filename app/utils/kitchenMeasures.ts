@@ -291,3 +291,45 @@ export function writeRecipeView(set: (key: string, value: string) => void, view:
 }
 /** The Cups chip is the no-scale setting of rounds 31–37: the shopping list and Preparation's "Use now" read it. */
 export const measureOf = (view: RecipeView): MeasureMode => view.cups ? 'noScale' : 'scale';
+
+// ── Round 48 (3): no scale all the way, yeast included ───────────────────────────────────────────────────────────
+/** A cube of fresh yeast in France and most of Europe: 42 g. Cut on the eighth: a cube is marked or halves twice. */
+export const FRESH_CUBE_G = 42;
+/** Fresh yeast crumbled into a spoon: a 42 g cube is about 3 tablespoons crumbled, 14 g a tablespoon. */
+export const FRESH_YEAST_G_PER_TSP = 14 / 3;
+const CUBE_EIGHTHS = ['', '⅛', '¼', '⅜', '½', '⅝', '¾', '⅞'];
+/** Fresh yeast without a scale: a cube fraction from ⅛ cube (≈ 5 g, within 15 %): "≈ ¼ cube (42 g)" / « ≈ ¼ de cube
+ *  (42 g) »; between 2 and 5 g, crumbled teaspoons ("≈ ½ tsp crumbled"); less, nothing (the dilution says it). */
+export function freshYeastMeasure(g: number, locale = 'en'): string {
+  if (!(g > 0)) return '';
+  const f = fr(locale);
+  const eighths = Math.round(g / FRESH_CUBE_G * 8);
+  if (eighths >= 1 && Math.abs(eighths * FRESH_CUBE_G / 8 - g) / g <= 0.15) {
+    const whole = Math.floor(eighths / 8), glyph = CUBE_EIGHTHS[eighths % 8];
+    const n = whole ? (glyph ? `${whole} ${glyph}` : String(whole)) : glyph;
+    const cube = f ? (whole && !glyph ? (whole > 1 ? `${n} cubes` : '1 cube') : `${n} de cube`) : (whole > 1 || (whole && glyph) ? `${n} cubes` : `${n} cube`);
+    return `≈ ${cube} (${FRESH_CUBE_G} g)`;
+  }
+  if (g < 2 || g > 12) return '';
+  const tsp = Math.round(g / FRESH_YEAST_G_PER_TSP * 4) / 4;
+  const whole = Math.floor(tsp), rest = ['', '¼', '½', '¾'][Math.round((tsp - whole) * 4)];
+  const n = whole ? (rest ? `${whole} ${rest}` : String(whole)) : rest;
+  return f ? `≈ ${n} c. à café émiettée` : `≈ ${n} tsp crumbled`;
+}
+/** A yeast dose too small to spoon, in spoons (round 48, 3): a level teaspoon of dry yeast (or ⅛ of a fresh cube)
+ *  stirred into one cup of water, and the spoons of that water that carry the dose. The solution is part of the
+ *  recipe's water. Null when the dose is spooned directly. */
+export function yeastSpoonDilution(g: number, type: string, units: UnitSystem, locale = 'en'): string | null {
+  if (!(g > 0)) return null;
+  const f = fr(locale);
+  const fresh = type === 'fresh';
+  const baseG = fresh ? FRESH_CUBE_G / 8 : YEAST_G_PER_TSP;
+  const cupMl = units === 'imperial' ? US_CUP_ML : METRIC_CUP_ML;
+  const ml = g / (baseG / cupMl);
+  if (ml > cupMl / 2) return null;
+  const tbspMl = units === 'imperial' ? US_TBSP_ML : METRIC_TBSP_ML;
+  const take = tbspWords(ml / tbspMl, locale);
+  const base = fresh ? (f ? '⅛ de cube de levure fraîche' : '⅛ cube of fresh yeast') : (f ? '1 c. à café rase de levure' : '1 level tsp of yeast');
+  return f ? `Sans balance : délayez ${base} dans 1 tasse d’eau ; prélevez-en ${take} (cette eau compte dans celle de la recette).`
+    : `No scale: stir ${base} into 1 cup of water; use ${take} of it (count it in the recipe’s water).`;
+}

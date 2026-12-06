@@ -19,7 +19,7 @@ test('the peak is written on the 15-minute grid, the same in every place',()=>{
  assert.equal(peakAround(at(17,42),false),'around 5:45pm');
  assert.equal(peakAround(at(17,42),true),'vers 17h45');
  assert.equal(peakAround(at(17,37),false),'around 5:30pm'); // 7 min past the half hour rounds down
- assert.equal(peakAround(at(23,53),true),'vers 0h00'); // the next day's midnight quarter
+ assert.equal(peakAround(at(23,53),true),'vers minuit'); // the next day's midnight quarter (round 48, 4: « minuit », never « 0h00 »)
  assert.match(peakAround(at(17,42),false,{day:true}),/^around Fri 20 Nov · 5:45pm$/);
  assert.match(peakAround(at(17,42),true,{day:true}),/^vers ven\.? 20 nov\.? · 17h45$/);
 });

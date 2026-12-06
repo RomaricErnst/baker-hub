@@ -1,5 +1,6 @@
 'use client';
 import { useMemo, useState, useEffect, useRef } from 'react';
+import { enDateTag } from '../utils/units';
 import { createPortal } from 'react-dom';
 import { useLocale, useTranslations } from 'next-intl';
 import {
@@ -222,7 +223,7 @@ export default function SessionViewer({
     };
     const fmt = (d: Date) => {
       const s = snap15(d);
-      const day = s.toLocaleDateString('en-GB', { weekday: 'short' });
+      const day = s.toLocaleDateString(enDateTag(), { weekday: 'short' });
       const hh  = String(s.getHours()).padStart(2, '0');
       const mm  = String(s.getMinutes()).padStart(2, '0');
       return `${day} ${hh}:${mm}`;
@@ -824,7 +825,7 @@ export default function SessionViewer({
             yeastType={snap?.yeastType ?? null}
             yeastGrams={yeastRounded}
             bakeDate={snap?.eatTime
-              ? new Date(snap.eatTime).toLocaleDateString('en-GB', {
+              ? new Date(snap.eatTime).toLocaleDateString(enDateTag(), {
                   weekday: 'short', day: 'numeric', month: 'long', year: 'numeric',
                 })
               : null}

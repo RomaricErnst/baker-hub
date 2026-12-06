@@ -92,7 +92,7 @@ import { soonStartLabel } from '../utils/startNotice';
 import { nightStepsLine } from '../utils/nightSteps';
 import { checkYeastEntry, entryPlan, entryTiming, type EntryPlan, entryPlanShape, entryPlanSearch, isNightBlock, nearestFittingShownPct, bakerHours, bakerPct, parseDecimal, formatDecimal, normalizeEntryNightKept, nightFreeShownPct, uncovered, type YeastEntryCheck, type YeastEntryInput, type PrefermentPlanOption } from '../utils/yeastEntry';
 import { starterActionLabelFor, starterBuild } from '../utils/starterBuild';
-import { type UnitSystem, cToDisplay, displayTemp, inputTempToC, tempUnit, formatClock, formatPlanClock, browserLanguage, clockRange, roundToQuarter, formatBakeDateTime, displayWeight, formatPercent, defaultUnits } from '../utils/units';
+import { type UnitSystem, cToDisplay, displayTemp, inputTempToC, tempUnit, formatClock, formatPlanClock, browserLanguage, clockRange, roundToQuarter, formatBakeDateTime, displayWeight, formatPercent, defaultUnits, enDateTag } from '../utils/units';
 import { formatCountdown, formatDuration } from '../utils/duration';
 import {
   ALL_STYLES, OVEN_TYPES, BREAD_OVEN_TYPES, MIXER_TYPES, YEAST_TYPES, PREFERMENT_TYPES,
@@ -676,7 +676,7 @@ function bakeQuantityLabel(count: number, bakeType: string | null, styleKey: str
 function autoBakeTitle(bakeType: string | null, styleKey: string | null, count: number, bakeAt: Date | null, fr: boolean, styleName: string, bakeHour?: number): string {
   const what = bakeTitleName(bakeType, styleKey, count, bakeHour ?? (bakeAt ? bakeAt.getHours() : undefined), fr, styleName);
   if (!bakeAt || !Number.isFinite(+bakeAt)) return what;
-  const day = new Intl.DateTimeFormat(fr ? 'fr-FR' : 'en-GB', { weekday: 'short', day: 'numeric', month: 'short' }).format(bakeAt);
+  const day = new Intl.DateTimeFormat(fr ? 'fr-FR' : enDateTag(), { weekday: 'short', day: 'numeric', month: 'short' }).format(bakeAt);
   return `${what} · ${day}`;
 }
 
@@ -818,7 +818,7 @@ function StepPage({ flow, id, children, nextOverride, backOverride }: { flow: St
  *  never a preferment. */
 /** Round 46 (B): "Sat 9:45am → Sun 11:30am"; on one day "Sat 9:30am → 3:00pm" (FR « sam. 9h45 → dim. 11h30 »). */
 function prepRange(from:Date,to:Date,locale:string){
-  const fr=locale==='fr', day=(d:Date)=>d.toLocaleDateString(fr?'fr-FR':'en-GB',{weekday:'short'});
+  const fr=locale==='fr', day=(d:Date)=>d.toLocaleDateString(fr?'fr-FR':enDateTag(),{weekday:'short'});
   const a=`${day(from)} ${formatClock(from,locale)}`;
   return from.toDateString()===to.toDateString()?`${a} → ${formatClock(to,locale)}`:`${a} → ${day(to)} ${formatClock(to,locale)}`;
 }
@@ -5611,7 +5611,7 @@ export default function Home() {
     if(!Number.isFinite(first)||first<=now)return null;
     const aheadH=(first-now)/3600000;
     const at=roundToQuarter(new Date(first));
-    const when=at.toDateString()===new Date(now).toDateString()?formatClock(at,locale):`${at.toLocaleDateString(fr?'fr-FR':'en-GB',{weekday:'short'})} ${formatClock(at,locale)}`;
+    const when=at.toDateString()===new Date(now).toDateString()?formatClock(at,locale):`${at.toLocaleDateString(fr?'fr-FR':enDateTag(),{weekday:'short'})} ${formatClock(at,locale)}`;
     const raw=firstRecipeActionLabel??'';
     const what=!fr&&/^(Start Dough|Make (Poolish|Biga))$/.test(raw)?raw:raw.charAt(0).toLowerCase()+raw.slice(1);
     const link=(text:string)=><button type="button" data-plan-cue-shop onClick={()=>{setFillingsReturn(null);openDestination('shopping');}} style={{minHeight:44,padding:'10px 0',border:0,background:'transparent',font:'inherit',color:'var(--terra)',textDecoration:'underline',textUnderlineOffset:3,cursor:'pointer'}}>{text}</button>;
@@ -5622,7 +5622,7 @@ export default function Home() {
       return <p data-plan-cue data-starts-soon style={style}>{fr?`Ça commence bientôt : première étape ${when} (${what}), dans ${left}. `:`Starts soon: first step ${when} (${what}), in ${left}. `}{check}{link(fr?'Liste de courses':'Shopping list')}</p>;
     }
     if(aheadH<=48)return <p data-plan-cue style={style}>{fr?'Aujourd’hui : ':'Today: '}{link(fr?'courses':'shopping')}{fr?` · première étape ${when} (${what})`:` · first step ${when} (${what})`}</p>;
-    const day=at.toLocaleDateString(fr?'fr-FR':'en-GB',{weekday:'short'});
+    const day=at.toLocaleDateString(fr?'fr-FR':enDateTag(),{weekday:'short'});
     return <p data-plan-cue style={style}>{link(fr?`Courses d’ici ${day}`:`Shop by ${day}`)}{fr?` · première étape ${when} (${what}), dans ${formatCountdown(aheadH,locale)}`:` · first step ${when} (${what}), in ${formatCountdown(aheadH,locale)}`}</p>;
   })();
   // A fridge removal the baker arranged for someone at home, for the Preparation summary.
@@ -5757,7 +5757,7 @@ export default function Home() {
   const planInlineNote = planNote ? <span role="status" data-plan-note style={{display:'block',padding:'2px 0 8px',fontSize:14,lineHeight:1.5,color:'var(--ash)'}}>
     <span style={{color:'var(--sage-text)',fontWeight:600}}>{fr?'Recette mise à jour':'Recipe updated'}</span>
     {/* Round 45 (7): what moved, as the "Plan updated" box says it (`planMoved`): "· Make Poolish Sat 2:00pm · Start Dough Sat 10:00pm". */}
-    {planChangeList.length>0?<span data-plan-note-moved>{fr?' : ':': '}<PlanChangesText changes={planChangeList} fr={fr}/></span>:(()=>{const m=planNote.moved??{},at=(t:number)=>`${new Date(t).toLocaleDateString(fr?'fr-FR':'en-GB',{weekday:'short'})} ${formatPlanClock(new Date(t),locale)}`,parts:string[]=[];
+    {planChangeList.length>0?<span data-plan-note-moved>{fr?' : ':': '}<PlanChangesText changes={planChangeList} fr={fr}/></span>:(()=>{const m=planNote.moved??{},at=(t:number)=>`${new Date(t).toLocaleDateString(fr?'fr-FR':enDateTag(),{weekday:'short'})} ${formatPlanClock(new Date(t),locale)}`,parts:string[]=[];
       if(m.prep!==undefined)parts.push(`${prefermentType==='biga'?(fr?'Préparer la biga':'Make Biga'):(fr?'Préparer le poolish':'Make Poolish')} ${at(m.prep)}`);
       if(m.mix!==undefined)parts.push(`${fr?'Pétrir la pâte':'Start Dough'} ${at(m.mix)}`);
       return parts.length?<span data-plan-note-moved>{' · '}{parts.join(' · ')}</span>:null;})()}
@@ -5857,14 +5857,15 @@ export default function Home() {
     // Round 30: the full step name for screen readers and wide screens, its short name on a phone (barStepTitle).
     const barNext=(prefix:string,title:string,when?:string)=>({text:prefix+title,short:prefix+barStepTitle(title),when});
     // The same 15-minute grid as the step list (FR showed 18h40 here and 18h45 on the step).
-    const whenOf=(exact:Date)=>{const at=roundToQuarter(exact);return at.toDateString()===new Date(now).toDateString()?formatClock(at,locale):`${at.toLocaleDateString(fr?'fr-FR':'en-GB',{weekday:'short'})} ${formatClock(at,locale)}`;};
+    const whenOf=(exact:Date)=>{const at=roundToQuarter(exact);return at.toDateString()===new Date(now).toDateString()?formatClock(at,locale):`${at.toLocaleDateString(fr?'fr-FR':enDateTag(),{weekday:'short'})} ${formatClock(at,locale)}`;};
     // Preparation's own step, as the guide marks it: a due step reads "Now" (16 Nov retention review).
     if(guideClock&&!bakedDone){
       // Round 44 (owner B), once the plan has started: one line at 320 px. A hands-on step reads "<step> · now"; a wait reads
       // where the dough is and the next step's time, "In the fridge · out 3:30pm" (the countdown sits on the line's Now
       // mark); screen readers hear the whole sentence. The step name may shorten with an ellipsis, the time never.
       if(barLineModel&&barWait&&barNowLine)return {text:barNowLine.text,tail:' '+barNowLine.time,sr:barNowLine.full,now:true};
-      if(barLineModel&&(guideClock.kind==='now'||guideClock.at<=now))return {text:barStepTitle(guideClock.title),tail:fr?' · maintenant':' · now',sr:`${fr?'Maintenant : ':'Now: '}${guideClock.title}`,now:true};
+      // Round 48 (2): the current step reads "Now: Spread the dough in the tray" (it read "… · now", the word last).
+      if(barLineModel&&(guideClock.kind==='now'||guideClock.at<=now))return {text:(fr?'Maintenant : ':'Now: ')+barStepTitle(guideClock.title),tail:'',sr:`${fr?'Maintenant : ':'Now: '}${guideClock.title}`,now:true};
       if(guideClock.kind==='now'||guideClock.at<=now)return barNext(fr?'Maintenant : ':'Now: ',guideClock.title);
       if(barNowLine)return {text:barNowLine.text,tail:' '+barNowLine.time,sr:barNowLine.full,now:true};
       return barNext(fr?'Ensuite : ':'Next: ',guideClock.title,whenOf(new Date(guideClock.at)));
@@ -6181,7 +6182,7 @@ export default function Home() {
           sessionSummary={(() => {
             if (!styleKey || !eatTime) return '';
             const styleName = styleDisplayName(styleKey);
-            const dateStr = eatTime.toLocaleDateString(locale === 'fr' ? 'fr-FR' : 'en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
+            const dateStr = eatTime.toLocaleDateString(locale === 'fr' ? 'fr-FR' : enDateTag(), { weekday: 'short', day: 'numeric', month: 'short' });
             // Time only — formatTime() prefixes the weekday, and dateStr
             // already has it ("Sat 18 Jul, Sat 19:00" duplication)
             const timeStr = formatClock(eatTime, locale);
@@ -6286,7 +6287,7 @@ export default function Home() {
             const day = jarEntries.length > 1 ? '' : twinBakeWhen(row.entry.eatTime, homeEntries.filter(other => other.id !== row.entry.id && nameOf(other) === nameOf(row.entry)).map(other => other.eatTime), locale);
             const at = new Date(roundToQuarter(new Date(row.at)));
             // The step's own time beside its name (18 Nov 2026 retention round 3).
-            const when = row.rate ? '' : !row.label || +at - Date.now() > 6 * 86400000 ? formatTime(at, locale) : at.toDateString() === new Date().toDateString() ? formatClock(at, locale) : `${at.toLocaleDateString(fr ? 'fr-FR' : 'en-GB', { weekday: 'short' })} ${formatClock(at, locale)}`;
+            const when = row.rate ? '' : !row.label || +at - Date.now() > 6 * 86400000 ? formatTime(at, locale) : at.toDateString() === new Date().toDateString() ? formatClock(at, locale) : `${at.toLocaleDateString(fr ? 'fr-FR' : enDateTag(), { weekday: 'short' })} ${formatClock(at, locale)}`;
             // Baked and not rated: the row's action is the rating (20 Nov 2026 round 6, Thomas).
             const text = [day && day[0].toUpperCase() + day.slice(1), name, row.rate ? (fr ? 'Noter' : 'Rate') : row.label].filter(Boolean).join(' · ');
             // The name and step may shorten; the time never does (320–390 px, 18 Nov 2026 retention round 4).
@@ -6368,7 +6369,7 @@ export default function Home() {
                 })();
                 const dueText = due ? (() => {
                   const at = new Date(roundToQuarter(new Date(due.at)));
-                  const time = at.toDateString() === new Date().toDateString() ? formatClock(at, locale) : `${at.toLocaleDateString(fr ? 'fr-FR' : 'en-GB', { weekday: 'short' })} ${formatClock(at, locale)}`;
+                  const time = at.toDateString() === new Date().toDateString() ? formatClock(at, locale) : `${at.toLocaleDateString(fr ? 'fr-FR' : enDateTag(), { weekday: 'short' })} ${formatClock(at, locale)}`;
                   return due.kind === 'now' && due.at <= Date.now()
                     ? (fr ? `Maintenant : ${due.title} · depuis ${time}` : `Now: ${due.title} · since ${time}`)
                     : (fr ? `Ensuite : ${due.title} · ${time}` : `Next: ${due.title} · ${time}`);

@@ -60,6 +60,8 @@ export function ozToG(oz: number): number {
 export function formatClock(date: Date, locale: string): string {
   if (!Number.isFinite(+date)) return '—';
   const h = date.getHours(), m = String(date.getMinutes()).padStart(2,'0');
+  // Round 48 (4): "12:00am" reads as noon to many; 00:00 is "midnight" / « minuit ».
+  if (h === 0 && m === '00') return locale.startsWith('fr') ? 'minuit' : 'midnight';
   return locale.startsWith('fr') ? `${h}h${m}` : `${h % 12 || 12}:${m}${h < 12 ? 'am' : 'pm'}`;
 }
 
@@ -83,15 +85,20 @@ export function clockRange(from: Date, to: Date, locale: string): string {
 
 export function formatBakeDateTime(date: Date, locale: string): string {
   if (!Number.isFinite(+date)) return '—';
-  const lang = locale.startsWith('fr') ? 'fr-FR' : 'en-GB';
+  return `${dayMonth(date, locale)} · ${formatClock(date,locale)}`;
+}
+/** "Sun 13 Dec" / « dim. 13 déc. »; for an American reader "Sun Dec 13" (round 48, 4). */
+export function dayMonth(date: Date, locale: string): string {
+  const fr = locale.startsWith('fr');
+  const lang = fr ? 'fr-FR' : 'en-GB';
   const weekday = date.toLocaleDateString(lang, {weekday:'short'});
   const month = date.toLocaleDateString(lang, {month:'short'});
-  return `${weekday} ${date.getDate()} ${month} · ${formatClock(date,locale)}`;
+  return !fr && usReader() ? `${weekday} ${month} ${date.getDate()}` : `${weekday} ${date.getDate()} ${month}`;
 }
 
 export function formatLongDay(date: Date, locale: string): string {
   const fr=locale.startsWith('fr');
-  const formatter=new Intl.DateTimeFormat(fr?'fr-FR':'en-GB',{weekday:'long',day:'numeric',month:'long'});
+  const formatter=new Intl.DateTimeFormat(fr?'fr-FR':enDateTag(),{weekday:'long',day:'numeric',month:'long'});
   return formatter.formatToParts(date).map(part=>fr&&part.type==='day'&&part.value==='1'?'1er':part.value).join('');
 }
 
@@ -147,4 +154,30 @@ export function displayWeight(g: number, units: UnitSystem, locale='en'): string
   const value = oz ? gToOz(g) : g > 0 && g < 1 ? Math.max(0.1,g) : Math.max(0,g);
   const fr = locale.startsWith('fr');
   return value.toLocaleString(fr ? 'fr-FR' : 'en-US', {maximumFractionDigits:oz || g < 10 ? 1 : 0}) + (fr ? '\u202f' : ' ') + (oz ? 'oz' : 'g');
+}
+
+// ── Round 48 (4): the reader's own conventions ──────────────────────────────────────────────────────────────────
+/** True for an American reader (the browser's language en-US): month before day ("Sun, Dec 13"), °F first. */
+export function usReader(): boolean { return typeof window !== 'undefined' && /^en-US\b/i.test(browserLanguage() ?? ''); }
+/** True for a British reader (en-GB): fan and gas marks beside an oven's °C. */
+export function ukReader(): boolean { return typeof window !== 'undefined' && /^en-GB\b/i.test(browserLanguage() ?? ''); }
+/** The English date locale for this reader: en-US for an American reader, else en-GB ("Sun 13 Dec"). */
+export function enDateTag(): 'en-US' | 'en-GB' { return usReader() ? 'en-US' : 'en-GB'; }
+/** Gas mark for an oven temperature in °C (UK cookery tables: 140 °C mark 1 … 240 °C mark 9). */
+export function gasMark(c: number): number {
+  const marks: [number, number][] = [[140, 1], [150, 2], [170, 3], [180, 4], [190, 5], [200, 6], [220, 7], [230, 8], [240, 9]];
+  return marks.reduce((best, m) => Math.abs(m[0] - c) < Math.abs(best[0] - c) ? m : best)[1];
+}
+/** A single oven temperature written in a step ("230 °C"), for a British reader: "230 °C (210 °C fan, gas mark 8)";
+ *  ranges, values under 140 °C and temperatures already followed by a bracket or "fan" are left as written. */
+export function ukOvenText(text: string): string {
+  return text.replace(/(^|[^\d–-])(\d{3})([\s\u00a0\u202f]?)°C(?![\s\u00a0]*(?:\(|fan|\/|–))/g, (whole, pre: string, a: string, gap: string) => {
+    const c = Number(a);
+    if (c < 140 || c > 260) return whole;
+    return `${pre}${a}${gap}°C (${c - 20}${gap}°C fan, gas mark ${gasMark(c)})`;
+  });
+}
+/** "250–275 °C / 480–525 °F" for an American reader: °F first, "480–525 °F / 250–275 °C". */
+export function fahrenheitFirst(text: string): string {
+  return text.replace(/(\d+(?:–\d+)?)([\s\u00a0\u202f]?)°C[\s\u00a0]?\/[\s\u00a0]?(\d+(?:–\d+)?)([\s\u00a0\u202f]?)°F/g, '$3$4°F / $1$2°C');
 }

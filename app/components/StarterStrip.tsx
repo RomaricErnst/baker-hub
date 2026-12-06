@@ -5,7 +5,7 @@
 // busy times shaded and named. It replaces the multi-day fermentation chart: no curves, no legend, no
 // dragging; token colours only. A fridge spell is one line of text under it, not drawn.
 import React, { useEffect, useId, useRef, useState } from 'react';
-import { formatPlanClock } from '../utils/units';
+import { formatPlanClock, enDateTag } from '../utils/units';
 import { peakAround, readyBand, readyHours, readyLabel } from '../utils/peakTime';
 import { preMixRiseH } from '../utils/starterPeak';
 
@@ -57,7 +57,7 @@ export function busyName(label: string | undefined, fr: boolean): string {
   // Round 31 (design A2): "asleep" / "weekday daytime" / the time's own name; never "work".
   return busyShadeLabel(text, fr);
 }
-const weekday = (ms: number, fr: boolean) => new Date(ms).toLocaleDateString(fr ? 'fr-FR' : 'en-GB', { weekday: 'short' });
+const weekday = (ms: number, fr: boolean) => new Date(ms).toLocaleDateString(fr ? 'fr-FR' : enDateTag(), { weekday: 'short' });
 const textW = (text: string, size: number) => text.length * size * 0.52; // Figtree's average advance, a little generous
 
 export default function StarterStrip({ events, mixAt, blocks = [], fr, startLabel }: {
