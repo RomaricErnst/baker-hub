@@ -9,7 +9,7 @@
 // the starter is a plain "ready" band, never a curve; no "Work" label.
 import { busyHit } from './scheduleAvailability';
 import { busyShadeLabel, busyKind } from './busyWords';
-import { formatDuration } from './duration';
+import { formatCountdown, formatDuration } from './duration';
 import { formatClock } from './units';
 import { readyHours, readyLabel } from './peakTime';
 
@@ -418,7 +418,7 @@ export function nowState(model: BakeLineModel, now: number, next: { key: string;
   const fr = isFr(locale);
   const spell = model.spells.find(s => s.from <= now && now < s.to && !s.preferment) ?? null;
   if (!spell || !next || next.at <= now) return null;
-  const left = formatDuration((quarter(next.at) - now) / HOUR, locale);
+  const left = formatCountdown((quarter(next.at) - now) / HOUR, locale);
   const time = formatClock(new Date(quarter(next.at)), locale);
   const words = nextWords(next.key, next.label, fr);
   const short = words.replace(/ (?:at|à)$/, '');

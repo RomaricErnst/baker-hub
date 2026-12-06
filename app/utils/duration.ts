@@ -16,3 +16,14 @@ export function formatPlanDuration(hours: number, locale: string): string {
   const minutes = exact < 60 ? Math.max(exact > 0 ? 5 : 0, Math.round(exact / 5) * 5) : Math.round(exact / 15) * 15;
   return formatDuration(minutes / 60, locale);
 }
+
+/** Round 47 (2): how long until something, as a baker reads it. Up to 48 h as `formatDuration` ("5 h 30", "26 h");
+ *  beyond, in days and whole hours ("5 days 16 h" / « 5 j 16 h »; "136 h" was unreadable). */
+export function formatCountdown(hours: number, locale: string): string {
+  if (!(hours > 48)) return formatDuration(hours, locale);
+  const fr = locale.startsWith('fr');
+  const total = Math.round(hours);
+  const days = Math.floor(total / 24), rest = total % 24;
+  const d = fr ? `${days} j` : `${days} days`;
+  return rest ? `${d} ${rest} h` : d;
+}

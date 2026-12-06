@@ -13,7 +13,7 @@ import { computePreMixStretchFactor, computeStarterPeakMs, mixNearPeak, planInte
 import { peakAround, peakNote } from '../utils/peakTime';
 import { starterStepShownTime, inventedStarterHistory, withStarterTakeOut } from '../utils/sharedStarter';
 import { type AvailabilityBlock, type EnteredYeastTiming, type PlanLadder, type PlanShape, type ScheduleResult, enteredYeastTiming, starterBulkFactor as starterBulkFactorFor, raisedStarterPcts, fridgeTimeTiming, fridgeTimeOffered, hoursLabel, requiredPrefWarmupH, requiredPrefCooldownH, findScheduleRepair, buildSchedule, REQUIRED_COLD_MIN_HOURS, fermentationBudget, sourdoughBulkH, bakeFromFridgeOption, shortWarmupOption, BAKE_FROM_FRIDGE_STYLES, fridgeSpellCount } from '../utils';
-import { formatDuration } from '../utils/duration';
+import { formatCountdown, formatDuration } from '../utils/duration';
 import { earliestQuarterStart, quarterStartNoEarlier } from '../utils/startNotice';
 import { getPrefOptH, getPrefPeakH_RT, getStarterTroughH, getStarterFridgeWarmupH } from './FermentChart';
 import FermentationReadiness from './FermentationReadiness';
@@ -8631,8 +8631,8 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
           }
           const lang=isFr?'fr':'en';
           return isFr
-            ?`Cette pâte demande environ ${formatDuration(shownNeedH,lang)} entre le pétrissage et la cuisson. ${fmtCardHM(pendingEatTime,true)}, c’est dans ${formatDuration(awayH,lang)}.`
-            :`This dough needs about ${formatDuration(shownNeedH,lang)} from mixing to baking. ${fmtCardHM(pendingEatTime,false)} is ${formatDuration(awayH,lang)} away.`;
+            ?`Cette pâte demande environ ${formatDuration(shownNeedH,lang)} entre le pétrissage et la cuisson. ${fmtCardHM(pendingEatTime,true)}, c’est dans ${formatCountdown(awayH,lang)}.`
+            :`This dough needs about ${formatDuration(shownNeedH,lang)} from mixing to baking. ${fmtCardHM(pendingEatTime,false)} is ${formatCountdown(awayH,lang)} away.`;
         })())+(ovenClause&&!(simpleConflicts.length===1&&isFridgeExit(simpleConflicts[0].action.id))?` ${ovenClause}.`:'');
   // Every way out of a clash is an equal choice: same card, title and one line under it.
   const optionCard:React.CSSProperties={display:'block',width:'100%',minHeight:56,marginTop:8,padding:'12px 14px',border:'1.5px solid var(--border)',borderRadius:12,background:'var(--card, #fff)',color:'var(--char)',textAlign:'left',whiteSpace:'normal',fontSize:15,lineHeight:1.4,cursor:'pointer'};
