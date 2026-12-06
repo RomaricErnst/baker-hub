@@ -65,7 +65,8 @@ test('E: Customize in place adopts the recipe\'s preferment and yeast; Update re
  assert.match(finish,/setReplanReturn\(\{from:\+startTime,settled:false\}\);\n      return;/);
  assert.doesNotMatch(finish,/setAdvancedStep\(9\)/);
  // A hidden planner hosts the replan only when no step planner is mounted (one instance).
- assert.match(page,/const customReplanHost = tab==='custom' && !!replanReturn && !replanReturn\.settled && !planEdit && !customStepPlannerMounted;/);
+ // Round 49 (2): nor while the Recipe hosts the planner for the weekday "No" (weekdayHost).
+ assert.match(page,/const customReplanHost = tab==='custom' && !!replanReturn && !replanReturn\.settled && !planEdit && !weekdayHost && !customStepPlannerMounted;/);
  assert.match(page,/\{customReplanHost && <div className="bh-plan-sheet-only" data-replan-host>/);
 });
 
