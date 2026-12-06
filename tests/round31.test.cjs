@@ -199,8 +199,8 @@ test('7: a traditional oven fires 90 min before the bake, never into a busy time
 test('8: a step open on the overview has no bar of its own; the section bar goes on to the step after it', () => {
   const guide = read('app/components/BakeGuide.tsx');
   assert.match(guide, /\{!overview && <nav aria-label=\{fr \? 'Navigation entre les étapes' : 'Step navigation'\}/);
-  assert.match(guide, /if \(openHere > 0 && \(!goToMarked \|\| goToMarked\.step === openHere\)\) \{/);
-  assert.match(guide, /data-guide-after-open/);
+  // Round 46 (B): the open step's way on is the bar's "Next step: … ↓" (the step after it, opened in place).
+  assert.match(guide, /const target = openHere > 0 \? ordered\[ordered\.indexOf\(openHere\) \+ 1\] \?\? 0/);
 });
 
 // ── 10. Removals ───────────────────────────────────────────────────────────────────────────────────────────────────

@@ -111,7 +111,8 @@ test('B1: late taps ask which; Step done sits at the top; early taps are kept', 
   assert.match(guide, /Done just now · \$\{formatPlanClock\(new Date\(tappedAt\),locale\)\}/);
   assert.match(guide, /Fait à l’instant · /);
   // The open step's own "Step done", near the top; none in the bottom bar.
-  assert.match(guide, /<label data-step-done className="bh-step-done"/);
+  // Round 46 (B): a step opened early keeps a plain tick (data-step-done-plain), waits have none.
+  assert.match(guide, /<label data-step-done data-step-done-plain=\{early \|\| undefined\} className="bh-step-done"/);
   assert.equal((guide.match(/\{fr \? 'Étape faite' : 'Step done'\}/g) || []).length, 2, 'the held line and the top control');
   const layout = read('app/[locale]/layout.tsx');
   assert.match(layout, /data-early-family/);

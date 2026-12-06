@@ -171,5 +171,6 @@ test('item 7: small texts and displays', () => {
   // The plan begins at the starter's take-out (Preparation header and the Recipe's steps); the header is on the quarter hour.
   // Round 20 (item 4): the guide's starter events (a shared jar's feed included), on the shown quarter hour.
   assert.match(page, /guideStarterEvents\.filter\(e=>!e\.isPast && e\.kind!=='last_fed' && e\.kind!=='known_peak'\)\.map\(e=>\+starterStepShownTime\(e\)\)/);
-  assert.match(page, /formatBakeDateTime\(roundToQuarter\(firstRecipeAction\),locale\)/);
+  // Round 46 (B): the subline reads "All 8 steps, in order · Sat 9:45am → Sun 11:30am", its start still on the quarter hour.
+  assert.match(page, /prepRange\(roundToQuarter\(firstRecipeAction\),eatTime,locale\)/);
 });

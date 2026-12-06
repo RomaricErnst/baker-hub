@@ -17,6 +17,10 @@ async function start(page,at,lang,profile){
 
 
 const LAST={ovenPizza:'pizza_oven',mixer:'stand',kitchenTemp:24,fridgeTemp:5,flourPizza:{flour1:'manitoba',flour2:null,ratio1:100}};
+// Round 46 (A): the flour comes back per style, from the journal (a Neapolitan bake whose flour the baker chose).
+const T0=Date.parse('2026-11-28T09:00+08:00');
+const JOURNAL=[{v:1,id:'r34-last',createdAt:T0,updatedAt:T0,styleKey:'neapolitan',bakeType:'pizza',eatTime:T0+10*3600000,rating:5,note:'',photoIds:[],accountEventId:null,
+ session:{version:1,savedAt:T0,tab:'custom',flourChosen:true,styleKey:'neapolitan',bakeType:'pizza',recipeGenerated:true,flourBlend:{flour1:'manitoba',flour2:null,ratio1:100}}}];
 async function toQuantity(page,fr){
  await page.getByRole('button',{name:'Pizza',exact:true}).tap();
  await page.getByRole('button',{name:fr?'Napolitaine classique':'Classic Neapolitan',exact:true}).tap();
@@ -27,7 +31,7 @@ for(const lang of ['en','fr']){
  test.describe(`round 34 (${lang})`,()=>{
   test.use({timezoneId:'Asia/Singapore',locale:fr?'fr-FR':'en-GB'});
   test.beforeEach(async({page})=>{
-   await page.addInitScript(last=>{if(!localStorage.getItem('bh_last_equipment_v1'))localStorage.setItem('bh_last_equipment_v1',last);},JSON.stringify(LAST));
+   await page.addInitScript(([last,journal])=>{if(!localStorage.getItem('bh_last_equipment_v1'))localStorage.setItem('bh_last_equipment_v1',last);if(!localStorage.getItem('bh_journal_v1'))localStorage.setItem('bh_journal_v1',journal);},[JSON.stringify(LAST),JSON.stringify(JOURNAL)]);
   });
   test('Simple: the kitchen is asked, preset to last time; last time’s oven, mixer and flour are not used',async({page})=>{
    test.setTimeout(180000);

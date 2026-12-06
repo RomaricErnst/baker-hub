@@ -156,6 +156,8 @@ for(const lang of ['en','fr']){
    await page.locator('[data-guide-step]:visible [data-late-done] [data-late-now]').tap();
    await expect.poll(async()=>{const s=await stored(page);return s?.execution?.stated||s?.mixExecution?.stated;},{timeout:10000}).toBe(true);
    await shot(page,'b1-prep-done');
+   // Round 46 (B): the ticked step stays open where it is; the bar's "Next step" opens the next one.
+   await page.locator('[data-prep-next]:visible').tap();
    // H6: the short rise before the fridge (now the open step) is judged by what it looks like now.
    await expect(page.locator('[data-guide-step]:visible').getByText(fr?/elle est lisse et légèrement gonflée\./:/it looks smooth and a little puffy\./).first()).toBeVisible();
    await expect(page.getByText(fr?/elle lèvera au froid/:/it rises in the fridge/)).toHaveCount(0);

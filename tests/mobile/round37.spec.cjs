@@ -69,16 +69,17 @@ for(const lang of ['en','fr']){
    await generate(page,fr);
    await page.locator('[data-recipe-next]:visible').first().tap();
    await page.locator('[data-shopping-next]:visible').first().tap();
-   // Open the first step from the overview, then read its bar.
+   // Round 46 (B): open the first step in place; the bar's one button ("Next step: … ↓", or "Next step ↓" when the
+   // title would not fit) is one line, filled brown.
    await page.locator('section[data-guide-title] button').filter({visible:true}).first().tap();
-   const next=page.locator('section[data-guide-title]:visible .bh-guide-next');
+   const next=page.locator('[data-prep-next]:visible');
    await expect(next).toBeVisible();
    const box=await next.boundingBox();
    const vw=page.viewportSize().width;
    expect(box.height).toBeLessThanOrEqual(56);
    expect(box.width).toBeGreaterThan(vw*0.45);
-   expect(await next.evaluate(b=>getComputedStyle(b).backgroundColor)).toBe('rgb(107, 68, 35)');
-   expect(await next.evaluate(b=>b.querySelector('.bh-cta-text').scrollWidth<=b.querySelector('.bh-cta-text').clientWidth+1)).toBe(true);
+   await expect.poll(()=>next.evaluate(b=>getComputedStyle(b).backgroundColor)).toBe('rgb(107, 68, 35)');
+   expect(await next.evaluate(b=>b.scrollWidth<=b.clientWidth+1)).toBe(true);
    await noOverflow(page);
    await page.screenshot({path:test.info().outputPath(`r37-step-bar-${lang}.png`)});
   });

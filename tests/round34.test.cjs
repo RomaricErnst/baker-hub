@@ -24,7 +24,9 @@ test('Custom: last time is preselected and marked to check; a checked step is ne
   assert.match(page, /function stepAnswered\(s: StepDef, highest: number, list\?: StepDef\[\]\): boolean \{\n  if \(s\.value == null \|\| s\.check\) return false;/);
   assert.match(page, /check: presetSteps\.includes\(3\),/);
   assert.match(page, /check: presetSteps\.includes\(6\),/);
-  assert.match(page, /if \(carry\.flour && !\(styleKey && STYLE_DEFAULT_BLENDS\[styleKey\]\)\)/, 'a style’s own blend keeps its flours');
+  // Round 46 (A): the flour is remembered per style (recentFlours), so a style's own blend is never replaced by another
+  // style's flour; only a flour the baker chose for this style comes back.
+  assert.match(page, /const lastOfStyle = recentFlours\(listJournal\(\), styleKey, journalId, b => archivedBlendSelections\(b\)\.length > 0\)\[0\]\?\.blend/, 'the flour is remembered per style');
   assert.match(page, /!profileFields\.has\('oven'\)/, 'the profile’s oven keeps priority');
 });
 

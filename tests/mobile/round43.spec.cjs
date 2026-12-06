@@ -103,7 +103,7 @@ for(const lang of ['en','fr']){
    await sheet.first().screenshot({path:test.info().outputPath(`r43-sheet-${lang}-${test.info().project.name}.png`)});
   });
 
-  test('zoom 3: bake day — the bar says where the dough is, shows the line with Now; a dot opens its step; a tick never moves Now',async({page})=>{
+  test('zoom 3: bake day — the bar says where the dough is, shows the strip of its places with Now and the time left',async({page})=>{
    test.setTimeout(180000);
    await start(page,SGT('2026-12-04T17:00'),lang);
    await toBakeTime(page,fr);await setTime(page,fr,'2026-12-05T19:30');
@@ -126,32 +126,21 @@ for(const lang of ['en','fr']){
    await oneLineBar();
    const line=page.locator('[data-navigator-line]:visible');
    await expect(line).toHaveCount(1);
-   await expect(line.locator('[data-line-now]')).toHaveCount(1);
-   await expect(line.locator('[data-line-countdown]')).toHaveText('5 h 30');
-   {const c=await line.locator('[data-line-countdown]').boundingBox(),cap=await line.locator('[data-line-caption]').boundingBox();expect(c.y+c.height).toBeLessThanOrEqual(cap.y);}
-   await expect(line.locator('[data-line-hit]')).toHaveAttribute('aria-hidden','true');
-   // Round 44: no two markers closer than their 44 px target (merged ones carry a count).
-   const xs=[];for(const m of await line.locator('[data-line-dot-button]').all()){const b=await m.boundingBox();xs.push(b.x+b.width/2);}
-   for(let i=1;i<xs.length;i++)expect(xs[i]-xs[i-1]).toBeGreaterThanOrEqual(43.5);
-   // The caption names the next step with its time; a tap on it opens that step.
-   const caption=line.locator('[data-line-caption]');
-   await expect(caption).toHaveText(L(/^Next: Take the (shaped )?dough out of the fridge · 3:30pm$/,/^Ensuite : Sortir les pâtons.* · 15h30$/));
-   {const b=await caption.boundingBox();await page.touchscreen.tap(b.x+20,b.y+b.height/2);}
-   await expect(page.locator('section[data-guide-title]:visible').filter({hasText:L(/out of the fridge/,/Sortir/)}).first()).toBeVisible();
-   await inside(page,line.locator('svg'));
+   // Round 46 (C): the strip replaces the dots: the dough's places in words, a Now tick and the time left; no step
+   // dots, no counts, no caption (steps live in Preparation). Screen readers hear the bar's sentence.
+   await expect(line.locator('[data-strip-now]')).toHaveCount(1);
+   await expect(line.locator('[data-strip-left]')).toHaveText(L('5 h 30 left','encore 5 h 30'));
+   await expect(line.locator('[data-strip-seg="fridge"]')).toContainText(L('Fridge','Frigo'));
+   await expect(line.locator('[data-line-dot], [data-line-caption], [data-line-count]')).toHaveCount(0);
+   await expect(line.locator('[data-bake-strip]')).toHaveAttribute('aria-hidden','true');
+   await inside(page,line.locator('[data-bake-strip]'));
    await noOverflow(page);
    await page.screenshot({path:test.info().outputPath(`r43-bar-${lang}-${test.info().project.name}.png`)});
-   const nowX=async()=>Number(await line.locator('[data-line-now] line').getAttribute('x1'));
-   const before=await nowX();
-   // A real touch on the shaping marker (or the cluster holding it): its step opens and its label shows under the line.
-   const marker=line.locator('[data-line-dot-keys~="divide"]');
-   {const b=await marker.boundingBox();await page.touchscreen.tap(b.x+b.width/2,b.y+b.height/2);}
-   await expect(caption).not.toHaveText(L(/^Next:/,/^Ensuite/)); // the tapped step's own label and time
-   await expect(page.locator('[data-step-done]:visible').first()).toBeVisible(); // a step is open
-   // Tick it: the dot gets its check, Now stays where the clock is.
-   const done=page.locator('[data-step-done]:visible').first();
-   if(await done.count()){await done.dispatchEvent('click');}
-   expect(await nowX()).toBe(before);
+   // A tap on the strip opens "Your bake", as the bar does.
+   await line.tap();
+   const sheet=page.getByRole('dialog',{name:L('Your bake','Votre fournée'),exact:true});
+   await expect(sheet).toBeVisible();
+   await sheet.getByRole('button',{name:L('Done','Terminé'),exact:true}).tap();
    // A hands-on step that is due: "<step> · now", still one line.
    await page.clock.setFixedTime(new Date(SGT('2026-12-05T19:31')));
    await page.reload();

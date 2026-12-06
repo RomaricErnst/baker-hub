@@ -58,6 +58,8 @@ test('A2/A3/A1: the fold at its clock time with how to do it, one readiness cue,
  await reopen(page,'2026-11-20T10:50:00Z');
  await resume(page);
  const rise=page.locator('section[data-guide-title="Let the dough rise"]');
+ // Round 46 (B): a wait never opens by itself (the next thing to do does); the baker opens it in place.
+ if(!(await rise.locator('[id^="bake-step-"]').count()))await rise.getByRole('button').first().tap();
  await expect(rise).toContainText(/\d{1,2}:\d{2}[ap]m — one set of stretch & folds/);
  await expect(rise).toContainText('with a wet hand');
  await expect(rise).not.toContainText('After 15 min');
