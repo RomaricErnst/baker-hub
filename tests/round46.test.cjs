@@ -72,3 +72,64 @@ test('A: last time is per style from the journal; a catalogue flour is that flou
   assert.doesNotMatch(picker, /'Your blend'/);
   assert.match(picker, /data-another-flour/);
 });
+
+// ── B. Preparation: one progression on Your plan's rail ─────────────────────────────────────────────────────────
+const guide = read('app/components/BakeGuide.tsx');
+test('B: Preparation opens steps in place on the rail; "Next step: X ↓" never ticks; waits have no Step done', () => {
+  assert.match(guide, /if \(phase === 'preparation' && targetPhase === 'preparation'\) \{\n      pinnedOpen\.current = 0; scrollRowRef\.current = step;\n      setOpenRow\(step\); setCurrentStep\(0\);/);
+  assert.match(guide, /const model = buildBakeLine\(\{ locale: l, start: new Date\(prep\[0\]\.at\)/);
+  assert.match(guide, /`Now \$\{formatClock\(new Date\(now\), l\)\} · nothing to do until \$\{until\}`/);
+  assert.match(guide, /`Maintenant \$\{formatClock\(new Date\(now\), l\)\} · rien à faire avant \$\{until\}`/);
+  // The bar's primary opens the next step; it calls no tick (onDone) on the way.
+  assert.match(guide, /<FitCta full=\{full\} short=\{`\$\{lead\} ↓`\} name=\{`\$\{lead\}\$\{l === 'fr' \? ' : ' : ': '\}\$\{title\}`\} onClick=\{\(\) => navigateGuideStep\(target\)\}/);
+  assert.match(guide, /!held && \(action \?\? !passive\) && lateAsk === null && <label data-step-done/);
+  assert.match(guide, /return fr \? `Pas encore : à \$\{when\}, dans \$\{left\}` : `Not yet: at \$\{when\}, in \$\{left\}`;/);
+  // A wait is never the step that opens; the next thing to do opens when due within 30 minutes.
+  assert.match(guide, /const step = guideMark \? \(markAction \? guideMark\.step : nextActionStep && !nextActionStep\.cooking \? nextActionStep\.step : 0\)/);
+  assert.match(guide, /`All \$\{prepCount\} steps, in order · `/);
+  assert.match(guide, /`Les \$\{prepCount\} étapes, dans l’ordre · `/);
+  assert.match(page, /<span data-prep-count-slot\/>/);
+});
+
+// ── C. The bake-day strip ───────────────────────────────────────────────────────────────────────────────────────
+const { buildBakeLine } = require('../app/utils/bakeLine.ts');
+const { stripSegments, stripShown, stripLayout } = require('../app/components/BakeLine.tsx');
+const at = s => new Date(SGT(s));
+const poolishLine = () => buildBakeLine({ locale: 'en', start: at('2026-12-05T09:45'), startKey: 'preferment', steps: [
+  { key: 'mix', at: at('2026-12-05T21:30'), label: 'Start Dough' }, { key: 'cold-in', at: at('2026-12-05T23:00'), label: 'Into the fridge' },
+  { key: 'cold-out', at: at('2026-12-06T09:15'), label: 'Take out' }, { key: 'preheat', at: at('2026-12-06T10:45'), label: 'Preheat' } ],
+  bakeAt: at('2026-12-06T11:30'), bakeEnd: at('2026-12-06T12:00'), actions: [
+  { id: 'mix', at: at('2026-12-05T21:30') }, { id: 'cold-in', at: at('2026-12-05T23:00') }, { id: 'cold-out', at: at('2026-12-06T09:15') } ],
+  preferment: { at: at('2026-12-05T09:45'), name: 'Poolish' } });
+test('C: the strip is the dough\'s places in words, the preferment as one, then the oven; no steps', () => {
+  const segs = stripSegments(poolishLine(), 'en');
+  assert.deepEqual(segs.map(s => s.label.replace(/ /g, ' ')), ['Poolish 11 h 45', 'Room 1 h 30', 'Fridge 10 h 15', 'Out 2 h 15', '']);
+  assert.deepEqual(segs.map(s => s.kind), ['room', 'room', 'fridge', 'out', 'oven']);
+  assert.equal(stripSegments(poolishLine(), 'fr')[2].label.replace(/ /g, ' '), 'Frigo 10 h 15');
+  const layout = stripLayout(segs, 328, l => l.length * 6.5);
+  assert.ok(Math.abs(layout[layout.length - 1].x1 - 328) < 0.01, 'fills the width');
+  assert.ok(layout.filter(l => l.showLabel).length >= 3);
+});
+test('C: hidden when the dough goes to fewer than 2 places besides the oven and the bake is 12 h or less', () => {
+  assert.equal(stripShown(poolishLine()), true);
+  const focaccia = buildBakeLine({ locale: 'en', start: at('2026-12-05T09:30'), startKey: 'mix', steps: [{ key: 'divide', at: at('2026-12-05T11:45'), label: 'Spread' }],
+    bakeAt: at('2026-12-05T15:00'), actions: [{ id: 'mix', at: at('2026-12-05T09:30') }] });
+  assert.equal(stripShown(focaccia), false);
+  const longRoom = buildBakeLine({ locale: 'en', start: at('2026-12-05T06:00'), startKey: 'mix', steps: [], bakeAt: at('2026-12-05T19:00'), actions: [{ id: 'mix', at: at('2026-12-05T06:00') }] });
+  assert.equal(stripShown(longRoom), true);
+  assert.match(page, /line=\{barLineModel&&stripShown\(barLineModel\)\?<BakeLineStrip /);
+});
+
+// ── D. Live bugs ────────────────────────────────────────────────────────────────────────────────────────────────
+test('D1: "Have you mixed?" goes once a later hands-on step of the dough has begun, during a long rest too', () => {
+  assert.match(page, /const laterStepBegun=\(after:number\)=>\(schedule\?\.availabilityActions\?\?\[\]\)\.some\(a=>!\/\^\(mix\|preferment\|autolyse\)\/\.test\(a\.id\)&&\+a\.at>after\+60_000&&\+a\.at<=executionClock\);/);
+  assert.match(page, /\|\|laterStepBegun\(mixExecution\?mixExecution\.actualAt:promptedMixAt\)\}/);
+});
+test('D2/D5: no "Start preparation →" mid-bake in Preparation; the bar button fits one line or reads its short label', () => {
+  assert.match(guide, /data=\{\{ 'data-guide-next': true, 'data-prep-next': true/);
+  assert.match(guide, /setFits\(ctx\.measureText\(full\)\.width <= room - 2\);/);
+});
+test('D3/D4: a wait is never "now" on the bar (where the dough is, then the next thing to do); a wait has no Step done', () => {
+  assert.match(page, /const barWait = !!guideClock&&guideClock\.kind==='now'&&guideClock\.action===false&&!!guideClock\.nextAction;/);
+  assert.match(page, /if\(barLineModel&&barWait&&barNowLine\)return \{text:barNowLine\.text,tail:' '\+barNowLine\.time,sr:barNowLine\.full,now:true\};/);
+});

@@ -1387,8 +1387,8 @@ export default function Home() {
   ]);
   const [bakePhotoUrl, setBakePhotoUrl] = useState<string | null>(null);
   const [bakedDone, setBakedDone] = useState(false);
-  const [guideClock, setGuideClock] = useState<{kind:'now'|'next';title:string;at:number;cooking?:boolean;done?:number[]}|null>(null);
-  const [lineStepRequest, setLineStepRequest] = useState<{at:number;n:number}|null>(null);
+  const [guideClock, setGuideClock] = useState<{kind:'now'|'next';title:string;at:number;cooking?:boolean;done?:number[];action?:boolean;nextAction?:{title:string;at:number}|null}|null>(null);
+  const [lineStepRequest] = useState<{at:number;n:number}|null>(null);
   // The journal entry the bake on screen belongs to, set in the same update as the bake's own state, so
   // its guide ticks and snapshot never land on another bake while switching (17 Nov 2026 retention round 2).
   const [journalId, setJournalId] = useState<string | null>(null);
@@ -5774,35 +5774,21 @@ export default function Home() {
       .sort((a,b)=>+a.at-+b.at).map(e=>({key:e.key??String(+e.at),at:new Date(e.at),label:e.label,busy:planRowBusy(e.key??'',e.at)}));
     return buildBakeLine({locale,start:firstRecipeAction,startKey:prefStartTime&&+prefStartTime===+firstRecipeAction?'preferment':+startTime===+firstRecipeAction?'mix':null,startLabel:firstRecipeActionLabel,startBusy:recipeStartBusy,steps,bakeAt:eatTime,bakeEnd:recipeBakeEnd,bakeLabel:fr?'Enfourner':'Bake',...planLine});
   })();
-  const barLineDone = (()=>{
-    const done=new Set<string>();
-    if(!barLineModel||!guideClock?.done)return done;
-    const times=new Set(guideClock.done.map(t=>Math.round(t/900000)*900000));
-    for(const row of barLineModel.rows)if(times.has(+row.at))row.keys.forEach(k=>done.add(k));
-    return done;
-  })();
+  // Round 46 (D1): "Have you mixed?" goes once the clock is on a later step (round 26 B1.3), also during a long rest:
+  // a later hands-on step of the dough (a fold, into or out of the fridge, shaping) whose time has come. The mix and
+  // the preferment's own steps are not "later" here (the mix is the preferment's own next step, asked by the clock).
+  const laterStepBegun=(after:number)=>(schedule?.availabilityActions??[]).some(a=>!/^(mix|preferment|autolyse)/.test(a.id)&&+a.at>after+60_000&&+a.at<=executionClock);
+  // Round 46 (D3): during a wait the clock's step is the wait itself ("Let the dough rise"); the bar then names where the
+  // dough is and the next thing to do ("Rising · spread the dough 11:45am"), never "<wait> · now".
+  const barWait = !!guideClock&&guideClock.kind==='now'&&guideClock.action===false&&!!guideClock.nextAction;
+  const barNext = barWait&&guideClock?.nextAction ? guideClock.nextAction : guideClock&&guideClock.kind==='next' ? {title:guideClock.title,at:guideClock.at} : null;
   const barNowLine = (()=>{
-    if(!barLineModel||!guideClock||guideClock.kind!=='next'||bakedDone)return null;
-    const at=Math.round(guideClock.at/900000)*900000;
+    if(!barLineModel||!barNext||bakedDone)return null;
+    const at=Math.round(barNext.at/900000)*900000;
     const row=barLineModel.rows.find(r=>+r.at===at);
-    return nowState(barLineModel,Date.now(),{key:row?.keys[0]??'',label:guideClock.title,at:guideClock.at},locale);
+    return nowState(barLineModel,Date.now(),{key:row?.keys[0]??'',label:barNext.title,at:barNext.at},locale);
   })();
-  const barCurrentKey = barLineModel&&guideClock ? barLineModel.rows.find(r=>+r.at===Math.round(guideClock.at/900000)*900000)?.key ?? null : null;
-  // Round 44: the caption under the bar's line, "Next: Take the dough out of the fridge · 3:30pm" / « Ensuite : … · 15h30 »;
-  // a tap opens that step. The guide's own step and time (the bar's sentence reads the same clock).
-  const barLineCaption = barLineModel&&guideClock ? (()=>{
-    const at=new Date(Math.round(guideClock.at/900000)*900000);
-    const when=at.toDateString()===new Date().toDateString()?formatClock(at,locale):`${at.toLocaleDateString(fr?'fr-FR':'en-GB',{weekday:'short'})} ${formatClock(at,locale)}`;
-    const text=guideClock.kind==='now'||guideClock.at<=Date.now()?`${fr?'Maintenant : ':'Now: '}${guideClock.title}`:`${fr?'Ensuite : ':'Next: '}${guideClock.title} · ${when}`;
-    return {text,key:barCurrentKey};
-  })() : null;
-  function openLineStep(key:string){
-    const row=barLineModel?.rows.find(r=>r.key===key);if(!row)return;
-    const cooking=row.bake||row.keys.includes('preheat');
-    setLineStepRequest({at:+row.at,n:Date.now()});
-    if(cooking&&destination!=='service'){setServiceView('dough');openDestination('service');}
-    else if(!cooking&&destination!=='protocol'){setProtocolView('dough');openDestination('protocol');}
-  }
+  // Round 46 (C): the strip has no dots: the caption and the dots' tap targets went with them (steps live in Preparation).
   const journeyNext = (()=>{
     if(!recipeGenerated||!eatTime||!schedule)return undefined;
     const now=Date.now();
@@ -5815,6 +5801,7 @@ export default function Home() {
       // Round 44 (owner B), once the plan has started: one line at 320 px. A hands-on step reads "<step> · now"; a wait reads
       // where the dough is and the next step's time, "In the fridge · out 3:30pm" (the countdown sits on the line's Now
       // mark); screen readers hear the whole sentence. The step name may shorten with an ellipsis, the time never.
+      if(barLineModel&&barWait&&barNowLine)return {text:barNowLine.text,tail:' '+barNowLine.time,sr:barNowLine.full,now:true};
       if(barLineModel&&(guideClock.kind==='now'||guideClock.at<=now))return {text:barStepTitle(guideClock.title),tail:fr?' · maintenant':' · now',sr:`${fr?'Maintenant : ':'Now: '}${guideClock.title}`,now:true};
       if(guideClock.kind==='now'||guideClock.at<=now)return barNext(fr?'Maintenant : ':'Now: ',guideClock.title);
       if(barNowLine)return {text:barNowLine.text,tail:' '+barNowLine.time,sr:barNowLine.full,now:true};
@@ -6203,7 +6190,7 @@ export default function Home() {
         {missedStarterFeed&&!showProductHome&&!showWelcomeBack&&!bakedDone&&<StarterFeedStatus key={`${missedStarterFeed.kind}:${+missedStarterFeed.time}`} fr={fr} plannedAt={+missedStarterFeed.time} onFed={updateStarterAfterMissedFeed} onNotYet={()=>updateStarterAfterMissedFeed()}/>}
         {!bakedDone&&!bakeTimeIsPast&&!needsMixCheck&&recipeGenerated&&commercialMethod&&yeastType!=='sourdough'&&!showProductHome&&!showWelcomeBack&&!isUnleavened&&!replanRequested&&<BakeStartStatus
           fr={fr} method={commercialMethod} plannedAt={promptedPrepAt} now={executionClock} execution={execution} mixLeadMs={mixLeadMs}
-          superseded={!!guideClock&&guideClock.kind==='now'&&guideClock.at>(execution?execution.actualAt:promptedPrepAt+60_000)}
+          superseded={(!!guideClock&&guideClock.kind==='now'&&guideClock.at>(execution?execution.actualAt:promptedPrepAt+60_000))||laterStepBegun(execution?execution.actualAt:promptedPrepAt)}
           preparing={destination==='protocol'&&protocolView==='dough'} ovenDue={!!guideClock?.cooking} onMade={markPreparationMade} onNotYet={requestFreshPlan}
           onRecipe={()=>openDestination('recipe')} onNext={()=>{if(commercialMethod==='none')setOpenMixRequest(n=>n+1);setProtocolView('dough');openDestination('protocol');}}
           onUndo={()=>{setExecution(undefined);saveSession(buildSessionPayload({execution:undefined}));}}
@@ -6212,7 +6199,7 @@ export default function Home() {
         {!bakedDone&&!bakeTimeIsPast&&recipeGenerated&&needsMixCheck&&!starterRecoveryPending&&!showProductHome&&!showWelcomeBack&&!isUnleavened&&!replanRequested&&<BakeStartStatus
           key="mix" fr={fr} method="none" plannedAt={promptedMixAt} now={executionClock} mixLeadMs={mixLeadMs}
           execution={mixExecution?{...mixExecution,method:'none',inFridge:false,prefHours:0}:undefined}
-          superseded={!!guideClock&&guideClock.kind==='now'&&guideClock.at>(mixExecution?mixExecution.actualAt:promptedMixAt+60_000)}
+          superseded={(!!guideClock&&guideClock.kind==='now'&&guideClock.at>(mixExecution?mixExecution.actualAt:promptedMixAt+60_000))||laterStepBegun(mixExecution?mixExecution.actualAt:promptedMixAt)}
           preparing={destination==='protocol'&&protocolView==='dough'} ovenDue={!!guideClock?.cooking} onMade={at=>markMixMade(at)} onNotYet={requestRemainingMixPlan}
           onRecipe={()=>openDestination('recipe')} onNext={()=>{setOpenMixRequest(n=>n+1);setProtocolView('dough');openDestination('protocol');}}
           onUndo={()=>{setMixExecution(undefined);setExecutionClash(false);saveSession(buildSessionPayload({mixExecution:undefined,executionClash:false}));}}
