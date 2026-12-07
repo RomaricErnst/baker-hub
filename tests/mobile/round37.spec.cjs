@@ -85,22 +85,13 @@ for(const lang of ['en','fr']){
    await page.screenshot({path:test.info().outputPath(`r37-step-bar-${lang}.png`)});
   });
  
-  test('17: the weekday question left unanswered: one line under the plan; Yes saves it, No adds the weekday daytimes',async({page})=>{
+  test('17: (round 52, 4) no question about the weekday daytimes the baker did not switch on',async({page})=>{
    test.setTimeout(180000);
    await start(page,SGT('2026-12-01T11:00'),lang,{version:1});
    await toBakeTime(page,fr);
    await generate(page,fr,'2026-12-03T19:00');
-   const line=page.locator('[data-weekday-line]');
-   // Round 42 (4): one short line.
-   // Round 48 (9): the question names the step(s) that fall there.
-   await expect(line).toContainText(L(/on a weekday daytime \(.*\)\. Free then\?/,/en journée en semaine \(.*\)\. Êtes-vous libre \?/));
-   await noOverflow(page);
-   await line.scrollIntoViewIfNeeded();await page.screenshot({path:test.info().outputPath(`r37-weekday-line-${lang}.png`)});
-   await line.locator('[data-weekday-busy]').tap();
-   await expect.poll(async()=>page.evaluate(()=>JSON.parse(localStorage.getItem('bh_profile_v1')||'{}').weekdayAsked)).toBe(true);
-   expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('bh_profile_v1')||'{}').blockers?.work?.enabled)).toBe(true);
-   await expect.poll(async()=>((await stored(page))?.blocks??[]).some(b=>/^Work · /.test(b.label))).toBe(true);
    await expect(page.locator('[data-weekday-line]')).toHaveCount(0);
+   await noOverflow(page);
   });
 
   test('13: too late for a Neapolitan: one plain "Make it faster" option, pan pizza ready by the requested time',async({page})=>{
