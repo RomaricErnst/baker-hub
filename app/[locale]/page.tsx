@@ -105,7 +105,7 @@ import {
 import {
   buildSchedule, type PlanLadder, calculateRecipe, recommendedHydration, FRIDGE_TIME_CHOICES, fridgeTimeOffered, fridgeTimeTiming, longestFittingFridgeTime, formatTime, formatPlanTime, requiredPrefWarmupH, requiredPrefCooldownH,
   type AvailabilityBlock, type EnteredYeastTiming, type ScheduleResult,
-  starterBulkFactor, raisedLevainFits, referenceStarterPct, prefTempAfterWarmup, sourdoughBulkH, hasCoherentScheduleShape, withLongerPreheat,
+  starterBulkFactor, raisedLevainFits, referenceStarterPct, prefTempAfterWarmup, sourdoughBulkH, sameDayLevainWindowH, hasCoherentScheduleShape, withLongerPreheat,
 } from '../utils';
 import { exitLeadFor, normalizeExitLead, planExitLead, type ExitLead } from '../utils/exitLead';
 import { DEFAULT_WASTE_PCT, effectiveWastePct, restoredWastePct } from '../utils/doughAllowance';
@@ -3046,7 +3046,9 @@ export default function Home() {
   // Whether the dough still fits before the fixed bake when a late or early feed moves the mix.
   function sourdoughMixFits(mix:Date) {
     if(!eatTime||!styleKey||!mixerType||+mix<=Date.now()||+mix>=+eatTime)return false;
-    const minH=Math.max(1,(STYLE_FERM_DEFAULTS[styleKey]?.minTotalFermH??4)+sourdoughBulkH(styleKey,kitchenTemp)*(levainBulkFactor-1));
+    // Round 53: a same-day room plan keeps its own (shorter) window.
+    const sameDayW=schedule?.sameDayRoom?sameDayLevainWindowH(styleKey,kitchenTemp,levainBulkFactor,planPreheatMin,mixerType,numItems,selectedMixingBatches):null;
+    const minH=sameDayW?sameDayW.min:Math.max(1,(STYLE_FERM_DEFAULTS[styleKey]?.minTotalFermH??4)+sourdoughBulkH(styleKey,kitchenTemp)*(levainBulkFactor-1));
     if(+eatTime-+mix<minH*3600000)return false;
     const plan=buildSchedule(mix,eatTime,blocks,kitchenTemp,planPreheatMin,mixerType,styleKey,numItems,selectedMixingBatches,true,levainBulkFactor,exitLeadMin,planLadder);
     return +plan.bakeStart===+eatTime&&hasCoherentScheduleShape(plan,mix)&&!plan.preparationInvalid&&!plan.bulkConflict;
@@ -3076,7 +3078,9 @@ export default function Home() {
     }
     const observations=starterEvents.filter(event=>event.kind==='last_fed'||event.kind==='known_peak');
     const usedRatio=feedEvent.feedingRatio??nextFeedRatio;
-    const records=actualAt===undefined?starterFeedRecords:[...starterFeedRecords,{kind:feedEvent.kind as StarterFeedRecord['kind'],plannedAt:+feedEvent.time,actualAt,recordedAt:Date.now(),ratio:usedRatio,stated:actualAt!==+feedEvent.time,previousFedAt:lastFedTime?+lastFedTime:undefined,previousPeakAt:knownPeakTime?+knownPeakTime:undefined}];
+    // Round 53: the feed's amounts as done (the levain build at its ratio), shown on the done step as they were.
+    const doneBuild=recipe?.sourdough?starterBuild(recipe.sourdough.starterGramsMid,recipe.sourdough.starterGramsMax??recipe.sourdough.starterGramsMid,usedRatio):null;
+    let records=actualAt===undefined?starterFeedRecords:[...starterFeedRecords,{kind:feedEvent.kind as StarterFeedRecord['kind'],plannedAt:+feedEvent.time,actualAt,recordedAt:Date.now(),ratio:usedRatio,stated:actualAt!==+feedEvent.time,previousFedAt:lastFedTime?+lastFedTime:undefined,previousPeakAt:knownPeakTime?+knownPeakTime:undefined,...(doneBuild?{seed:doneBuild.seed,flour:doneBuild.flour}:{})}];
     // A generated plan keeps its times: a feed done records the fact and moves only the steps that
     // depend on it (shiftStarterPlanAfterFeed). The baker stays where she is; nothing is re-solved
     // unless the dough no longer fits before the bake (17 Nov 2026 retention review).
@@ -3086,6 +3090,9 @@ export default function Home() {
         now:Date.now(),busy:ms=>isTimeBlocked(ms,starterBusyBlocks(blocks)),
         mixFits:ms=>!sourdoughMixFits(new Date(ms))?false:sourdoughDoughFitsFrom(new Date(ms))?'free':'busy'});
       const nextStart=new Date(+startTime+shifted.mixShiftMs);
+      // Round 53: a feed done at another time that moves nothing else keeps the mix: its step says so once.
+      if(shifted.fits&&!shifted.mixShiftMs&&actualAt!==+feedEvent.time&&[...shifted.moved.keys()].every(at=>at===+feedEvent.time))
+        records=records.map((record,i)=>i===records.length-1?{...record,mixKept:+startTime}:record);
       if(shifted.fits){
         const remap=(d:Date|null)=>d&&shifted.moved.has(+d)?new Date(shifted.moved.get(+d)!):d;
         const overrides:TimingOverrides={...timingOverrides};
@@ -3228,6 +3235,10 @@ export default function Home() {
   // Round 28 (H3): a fridge exit pushed later by busy times leaves the dough less time out than the free plan: said in
   // one line on the Recipe ("Out of the fridge at 4:00pm, after your busy time: 2 h to warm up and rise (5 h without
   // it)."). The time out still meets the engine's warm-up and shortest final proof (rtWarmupH + 1 h).
+  // Round 53: a levain plan mixed and baked the same day at room temperature (hot kitchen, buildSchedule's same-day plan)
+  // says so in one line on the Recipe's plan.
+  const sameDayLine = schedule?.sameDayRoom
+    ? (locale === 'fr' ? 'Le jour même, sans frigo : votre cuisine chaude fait le travail.' : 'Same day, no fridge: your warm kitchen does the work.') : null;
   const shortOutLine = useMemo(() => {
     try {
       if (!schedule || !eatTime || !blocks.length || !schedule.wasAutoAdjusted || yeastType === 'sourdough' || !styleKey || !mixerType) return null;
@@ -7004,6 +7015,7 @@ export default function Home() {
                           {executionClash && <p data-plan-clash role="status" style={{margin:'0 0 8px',fontSize:15,color:'var(--char)'}}>{planClashText}</p>}
                           {entryNightView('recipe')}
                           {shortOutLine && <p data-short-out style={{margin:'0 0 8px',fontSize:15,color:'var(--char)'}}>{shortOutLine}</p>}
+                          {sameDayLine && <p data-same-day style={{margin:'0 0 8px',fontSize:15,color:'var(--char)'}}>{sameDayLine}</p>}
                                                     {eatTime && (schedule || planEdit) && !isUnleavened && <RecipePlanCard fr={fr} locale={locale} startAt={firstRecipeAction} startLabel={firstRecipeActionLabel} bakeAt={eatTime} bakeEnd={recipeBakeEnd} steps={recipePlanSteps} startKey={recipeStartKey} startBusy={recipeStartBusy} editable={planEditable} editing={preheatEdit?'preheat':planEdit==='pref'?'preferment':planEdit} onEditTime={key=>{if(key==='preheat'){setPlanEdit(null);setPreheatEdit(v=>!v);return;}setPreheatEdit(false);setPlanEdit(current=>{const next=key==='preferment'?'pref':'mix';return current===next?null:next;});}} editor={preheatEdit?preheatEditor:planEditor} notice={planNote?{key:planNote.key,node:planInlineNote}:null} notes={planRowNotes} {...planLine} moreLabel={planMoreLabel} onMore={editRecipeTiming} cue={planCueView}/>}{weekdaySheetHost}
                         </div>
                       )}
@@ -7084,7 +7096,7 @@ export default function Home() {
                 {destination==='protocol'&&eatTime&&prepOverview&&<PreparationTimingSummary calendarOutdated={calendarOutdated} clash={executionClash||preparationBusy} clashText={planClashText} nightLine={entryNightView('preparation')} fr={fr} locale={locale} startAt={firstRecipeAction} startLabel={firstRecipeActionLabel} bakeAt={eatTime} helperAt={coveredFridgeRemovalAt} onAdjustTiming={editRecipeTiming} onAddToCalendar={addPlanToCalendar} afterMix={recordedMixAt!==undefined?{mixAt:recordedMixAt,onApply:moveBakeAfterMix}:undefined}/>}
                 <BakeGuide
                   pizzaDiameterCm={bakeType==='pizza'?pizzaDiameter:undefined} takeOutNote={shortOutLine??undefined} measure={measure}
-                  onStarterFed={event=>tickStarterFeed(event,true)} onStarterFedAt={(event,at)=>updateStarterAfterMissedFeed(at,event)} onMixDoneAt={recordMixAt} openMixRequest={openMixRequest} openAtRequest={lineStepRequest} onStarterUnfed={event=>tickStarterFeed(event,false)} starterFedTimes={starterFedTimes}
+                  onStarterFed={event=>tickStarterFeed(event,true)} onStarterFedAt={(event,at)=>updateStarterAfterMissedFeed(at,event)} onMixDoneAt={recordMixAt} openMixRequest={openMixRequest} openAtRequest={lineStepRequest} onStarterUnfed={event=>tickStarterFeed(event,false)} starterFedTimes={starterFedTimes} starterFeedRecords={shownFeedRecords}
                   preparationMade={!!execution} mixingMade={!!mixExecution||execution?.method==='none'} onMixComplete={!isUnleavened?recordGuideMix:undefined} onPreparationComplete={!isUnleavened&&yeastType!=='sourdough'&&prefermentType!=='none'?done=>{if(done)markPreparationMade(plannedPreparationAt,true);else if(!mixExecution){setExecution(undefined);saveSession(buildSessionPayload({execution:undefined}));}}:undefined}
                   onBackToRecipe={()=>openDestination('recipe')}
                   backSection={destination==='service'?{label:fr?'Retour à la préparation':'Back to Preparation',onClick:()=>{setProtocolView('dough');openDestination('protocol');}}:{label:fr?'Retour aux courses':'Back to Shopping list',onClick:()=>openDestination('shopping')}}
@@ -7880,6 +7892,7 @@ export default function Home() {
                           {executionClash && <p data-plan-clash role="status" style={{margin:'0 0 8px',fontSize:15,color:'var(--char)'}}>{planClashText}</p>}
                           {entryNightView('recipe')}
                           {shortOutLine && <p data-short-out style={{margin:'0 0 8px',fontSize:15,color:'var(--char)'}}>{shortOutLine}</p>}
+                          {sameDayLine && <p data-same-day style={{margin:'0 0 8px',fontSize:15,color:'var(--char)'}}>{sameDayLine}</p>}
                                                     {eatTime && (schedule || planEdit) && !isUnleavened && <RecipePlanCard fr={fr} locale={locale} startAt={firstRecipeAction} startLabel={firstRecipeActionLabel} bakeAt={eatTime} bakeEnd={recipeBakeEnd} steps={recipePlanSteps} startKey={recipeStartKey} startBusy={recipeStartBusy} editable={planEditable} editing={preheatEdit?'preheat':planEdit==='pref'?'preferment':planEdit} onEditTime={key=>{if(key==='preheat'){setPlanEdit(null);setPreheatEdit(v=>!v);return;}setPreheatEdit(false);setPlanEdit(current=>{const next=key==='preferment'?'pref':'mix';return current===next?null:next;});}} editor={preheatEdit?preheatEditor:planEditor} notice={planNote?{key:planNote.key,node:planInlineNote}:null} notes={planRowNotes} {...planLine} moreLabel={planMoreLabel} onMore={editRecipeTiming} cue={planCueView}/>}{weekdaySheetHost}
                         </div>
                       )}
@@ -7958,7 +7971,7 @@ export default function Home() {
                 {destination==='protocol'&&eatTime&&prepOverview&&<PreparationTimingSummary calendarOutdated={calendarOutdated} clash={executionClash||preparationBusy} clashText={planClashText} nightLine={entryNightView('preparation')} fr={fr} locale={locale} startAt={firstRecipeAction} startLabel={firstRecipeActionLabel} bakeAt={eatTime} helperAt={coveredFridgeRemovalAt} onAdjustTiming={editRecipeTiming} onAddToCalendar={addPlanToCalendar} afterMix={recordedMixAt!==undefined?{mixAt:recordedMixAt,onApply:moveBakeAfterMix}:undefined}/>}
                 <BakeGuide
                   pizzaDiameterCm={bakeType==='pizza'?pizzaDiameter:undefined} takeOutNote={shortOutLine??undefined} measure={measure}
-                  onStarterFed={event=>tickStarterFeed(event,true)} onStarterFedAt={(event,at)=>updateStarterAfterMissedFeed(at,event)} onMixDoneAt={recordMixAt} openMixRequest={openMixRequest} openAtRequest={lineStepRequest} onStarterUnfed={event=>tickStarterFeed(event,false)} starterFedTimes={starterFedTimes}
+                  onStarterFed={event=>tickStarterFeed(event,true)} onStarterFedAt={(event,at)=>updateStarterAfterMissedFeed(at,event)} onMixDoneAt={recordMixAt} openMixRequest={openMixRequest} openAtRequest={lineStepRequest} onStarterUnfed={event=>tickStarterFeed(event,false)} starterFedTimes={starterFedTimes} starterFeedRecords={shownFeedRecords}
                   preparationMade={!!execution} mixingMade={!!mixExecution||execution?.method==='none'} onMixComplete={!isUnleavened?recordGuideMix:undefined} onPreparationComplete={!isUnleavened&&yeastType!=='sourdough'&&prefermentType!=='none'?done=>{if(done)markPreparationMade(plannedPreparationAt,true);else if(!mixExecution){setExecution(undefined);saveSession(buildSessionPayload({execution:undefined}));}}:undefined}
                   onBackToRecipe={()=>openDestination('recipe')}
                   backSection={destination==='service'?{label:fr?'Retour à la préparation':'Back to Preparation',onClick:()=>{setProtocolView('dough');openDestination('protocol');}}:{label:fr?'Retour aux courses':'Back to Shopping list',onClick:()=>openDestination('shopping')}}

@@ -12,7 +12,7 @@ import { useTranslations, useLocale } from 'next-intl';
 import { computePreMixStretchFactor, computeStarterPeakMs, mixNearPeak, planIntermediateFeeds, preMixRiseH, restStretchFactor, type FirstFeedTakeOut } from '../utils/starterPeak';
 import { peakAround, peakNote } from '../utils/peakTime';
 import { starterStepShownTime, inventedStarterHistory, withStarterTakeOut } from '../utils/sharedStarter';
-import { type AvailabilityBlock, type EnteredYeastTiming, type PlanLadder, type PlanShape, type ScheduleResult, enteredYeastTiming, starterBulkFactor as starterBulkFactorFor, raisedStarterPcts, fridgeTimeTiming, fridgeTimeOffered, hoursLabel, requiredPrefWarmupH, requiredPrefCooldownH, findScheduleRepair, buildSchedule, REQUIRED_COLD_MIN_HOURS, fermentationBudget, sourdoughBulkH, bakeFromFridgeOption, shortWarmupOption, BAKE_FROM_FRIDGE_STYLES, fridgeSpellCount } from '../utils';
+import { type AvailabilityBlock, type EnteredYeastTiming, type PlanLadder, type PlanShape, type ScheduleResult, enteredYeastTiming, starterBulkFactor as starterBulkFactorFor, raisedStarterPcts, fridgeTimeTiming, fridgeTimeOffered, hoursLabel, requiredPrefWarmupH, requiredPrefCooldownH, findScheduleRepair, buildSchedule, REQUIRED_COLD_MIN_HOURS, fermentationBudget, sourdoughBulkH, sameDayLevainWindowH, bakeFromFridgeOption, shortWarmupOption, BAKE_FROM_FRIDGE_STYLES, fridgeSpellCount } from '../utils';
 import { formatCountdown, formatDuration } from '../utils/duration';
 import { earliestQuarterStart, quarterStartNoEarlier } from '../utils/startNotice';
 import { getPrefOptH, getPrefPeakH_RT, getStarterTroughH, getStarterFridgeWarmupH } from './FermentChart';
@@ -2378,6 +2378,16 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
   // starter needs no fridge spell between them (eveningRevival, round 6 B3).
   const probeRevivalAtRef = useRef<number | null>(null);
   const solverBulkFactor = () => probeBulkFactorRef.current ?? starterBulkFactor;
+  // Round 53: the same-day room plan of a levain dough in a hot kitchen (sameDayLevainWindowH), searched only in the
+  // requested bake's last pass and the suggestions' last lever (sameDayRef). A plan already at a mix that close to the
+  // bake (a pinned or displayed mix within the same-day window) is judged on that window: cold plans start ≥ 10 h ahead.
+  const sameDayRef = useRef(false);
+  const sameDayWindow = (factor = solverBulkFactor()) => isSourdough && styleKey ? sameDayLevainWindowH(styleKey, kitchenTemp, factor, preheatMin, mixerType, numItems, mixingBatches) : null;
+  const sameDayAt = (mixMs: number | null | undefined, bakeMs: number) => {
+    const w = sameDayWindow();
+    if (!w) return null;
+    return sameDayRef.current || (mixMs != null && Number.isFinite(mixMs) && bakeMs - mixMs <= (w.max + 0.25) * 3600000 && bakeMs > mixMs) ? w : null;
+  };
   const solverBulkDeltaH = () => isSourdough && styleKey ? sourdoughBulkH(styleKey, kitchenTemp) * (solverBulkFactor() - 1) : 0;
   function thermalInputs(method:string,inFridge:boolean){
     return planThermal({styleKey, kitchenTemp, fridgeTemp, mixerType, targetDoughTemp, prefermentFlourPct, doughMassG, hydrationPct, flourTempC},method,inFridge);
@@ -3295,8 +3305,10 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
   const yeastTiming=useMemo(()=>yeastTimingFor(pendingEatTime,localBlocks),
   // eslint-disable-next-line react-hooks/exhaustive-deps
   [yeastPctOverride,fridgeTimeH,flourStrength,isSourdough,prefermentType,styleKey,+pendingEatTime,localBlocks,kitchenTemp,preheatMin,exitLeadMin,planLadder,preheatExtraMin,mixerType,numItems,itemWeight,mixingBatches,fridgeTemp,hydrationPct,targetDoughTemp]);
-  const renderSweetFrom = yeastTiming?.from ?? (_prefColdH + _rtH_render);
-  const renderSweetTo   = yeastTiming?.to ?? Math.max(1, (_sfDef.minTotalFermH ?? 4) + starterBulkDeltaH);
+  // Round 53: a plan whose mix sits within the same-day room window is judged on that window (sameDayAt).
+  const _sameDayRender = isSourdough && !yeastTiming ? sameDayAt(completedMixAt ?? +pendingStart, +pendingEatTime) : null;
+  const renderSweetFrom = yeastTiming?.from ?? (_sameDayRender ? _sameDayRender.max : _prefColdH + _rtH_render);
+  const renderSweetTo   = yeastTiming?.to ?? (_sameDayRender ? _sameDayRender.min : Math.max(1, (_sfDef.minTotalFermH ?? 4) + starterBulkDeltaH));
   // Yellow zone extends 2h past green right edge
   const renderYellowTo  = Math.max(0.5, renderSweetTo - 2);
   // A baker-chosen yeast amount sets the fermentation length: invert the dose
@@ -4868,8 +4880,10 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
     const _localPrefColdH = localSfDef.preferredColdH ?? localSfDef.coldH;
     // localSweetFrom = full quality plateau edge (preferredCold + rtH) — unbiased.
     // Tang effect comes from directional retardBonus (not band edge shift).
-    const localSweetFrom  = _localPrefColdH + localSfDef.rtH + starterBulkDeltaH;
-    const localSweetTo    = Math.max(1, (localSfDef.minTotalFermH ?? 4) + starterBulkDeltaH);
+    // Round 53: the same-day room plan's window when this solve searches it (sameDayAt); else the style's.
+    const _sameDayW = sameDayAt(manualMixOverride ? +manualMixOverride : null, et.getTime());
+    const localSweetFrom  = _sameDayW ? _sameDayW.max : _localPrefColdH + localSfDef.rtH + starterBulkDeltaH;
+    const localSweetTo    = _sameDayW ? _sameDayW.min : Math.max(1, (localSfDef.minTotalFermH ?? 4) + starterBulkDeltaH);
     _sourdoughSweetFrom = localSweetFrom;
     _sourdoughSweetTo   = localSweetTo;
 
@@ -4877,7 +4891,7 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
     const bakeMs    = et.getTime();
     const nowMs0    = Date.now();
     const windowHBF = (bakeMs - nowMs0) / 3600000;
-    const minFermH  = Math.max(1, (localSfDef.minTotalFermH ?? 4) + starterBulkDeltaH) + 1.0;
+    const minFermH  = (_sameDayW ? localSweetTo : Math.max(1, (localSfDef.minTotalFermH ?? 4) + starterBulkDeltaH)) + 1.0;
 
     // Compute starter peak params early — needed for suggestion if window too short
     const peakH   = getPrefPeakH_RT('sourdough', kitchenTemp, styleKey ?? 'neapolitan');
@@ -4907,7 +4921,8 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
       // still gets its extra refresh via MIN_INTERMEDIATES when the window
       // actually fits it.
       const cycles = revivalCycles(lastFedAge, starterMature, 'balanced');
-      return adjPeakH * 1.25 * cycles;
+      // Round 53: the same-day plan's floor counts each revival rise once (its feeds are the plan's own, scored on their peaks).
+      return adjPeakH * (_sameDayW ? 1 : 1.25) * cycles;
     })();
     // Starter-peak lead: if the last feed is already PAST its peak, the starter
     // must be refreshed and brought back to peak before it can leaven the dough,
@@ -8093,6 +8108,18 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
           }
         }finally{holdLaterRef.current=false;}
       }
+      // Round 53 (owner): no plan with the style's cold fits this bake, in a hot kitchen (sameDayLevainWindowH): the
+      // same-day room plan, mixed and baked the same day, at the default levain % (or the baker's), when the search finds
+      // one clear of the busy times and with no hands-on step 22:00–07:00 the baker did not declare free. Last, so every
+      // plan the earlier passes find is unchanged.
+      if(!foundValid&&overrides.mix==null&&completedMixAt===undefined&&!execution&&!keptStarterPlan&&sameDayWindow(baseFactor)){
+        sameDayRef.current=true;
+        try{
+          probeBulkFactorRef.current=baseFactor;
+          const same=sameDayOnGrid(replanStarter(candidateBlocks,overrides),candidateBlocks,pendingEatTime);
+          if(same&&!sameDayNightSteps(same,candidateBlocks,pendingEatTime).length){checked=same;raisedPct=null;foundValid=true;}
+        }finally{sameDayRef.current=false;}
+      }
       // Round 27 (S1, owner: "very important"): no plan clear of the busy times at this bake → the plan with the
       // fewest starter and dough steps inside them is the one shown (and kept with Keep), before every other
       // preference. Without busy times, or once a plan fits, nothing changes.
@@ -8273,7 +8300,7 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
   [ovenShareKey]);
   /** A suggested sourdough bake found with the requested bake's levers (round 25): `pct` the raised levain % it was
    * planned at (null: the default %), `ratio` its levain build's feed when that is not the baker's current one. */
-  type StarterLevers={pct:number|null;ratio:number|null;factor:number};
+  type StarterLevers={pct:number|null;ratio:number|null;factor:number;sameDay?:boolean};
   type SuggestedTargets=Array<{start:Date;bake:Date;prefHours:number;inFridge?:boolean;blocks:AvailabilityBlock[];assistance?:number;clearedAction?:AvailabilityAction;starter?:ReturnType<typeof evaluateStarterCandidate>;levers?:StarterLevers}>;
   /** Hands-on steps of a starter plan, its dough included, between 22:00 and 07:00 the baker did not declare free
    * (newNightHandsOn, rule E1 edges): a suggestion never has one (round 25). */
@@ -8281,6 +8308,26 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
     const now=Date.now();
     return newNightHandsOn([...(checked.validation?.schedule?.availabilityActions??[]),...starterHandsOnActions(checked.probe.result?.starterEvents??[],now,starterTakeOut)]
       .filter(action=>+action.at>=now),candidateBlocks);
+  }
+  /** Round 53: hands-on steps 22:00–07:00 of a same-day plan the baker did not declare free (newNightHandsOn). Their
+   * declared sleep counts as their own night even where it ended before now: a plan made on waking takes the starter out
+   * at the night's end, which is not a night step. */
+  function sameDayNightSteps(checked:ReturnType<typeof evaluateStarterCandidate>,candidateBlocks:AvailabilityBlock[],bake:Date) {
+    const declared=presetHours('sleep').enabled||candidateBlocks.some(b=>b.label.endsWith(' night'));
+    const nights=declared?getNightsInWindow(new Date(Date.now()-86400000),bake).map(e=>({from:e.blockStart,to:e.blockEnd,label:e.label})):[];
+    return starterPlanNightSteps(checked,[...candidateBlocks,...nights]);
+  }
+  /** Round 53: the same-day plan a search found, on the quarter-hour grid (a trough feed's peak can place the mix
+   * between quarters): the nearest quarter-hour mix that keeps a valid plan, else none. Called with sameDayRef set. */
+  function sameDayOnGrid(found:ReturnType<typeof searchStarterCandidate>,candidateBlocks:AvailabilityBlock[],bake:Date):ReturnType<typeof searchStarterCandidate> {
+    if(!found?.valid||!found.probe.result)return null;
+    if(+found.probe.start%900000===0)return found;
+    const q=Math.round(+found.probe.start/900000)*900000;
+    for(const at of [q,q-900000,q+900000]){
+      const pinned=searchStarterCandidate({mix:at,feed:null,refresh:null},candidateBlocks,false,bake);
+      if(pinned?.valid&&pinned.probe.result)return pinned;
+    }
+    return null;
   }
   /** Round 25 (owner: "the value of the app is to find tricks to match the schedule"): a later bake or another day is
    * searched with the levers the requested bake's search uses (replanCurrentSchedule), in the same order, so a plan the
@@ -8320,7 +8367,19 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
     };
     const atDefault=doughFits(baseFactor)?probe(baseFactor,false):null;
     if(atDefault){const found=levers(atDefault,null,baseFactor);if(found)return found;}
-    if(!canRaiseStarterPct||holdStarterPct||!styleKey||!candidateBlocks.length||planningMode!=='last_fed')return null;
+    // Round 53: the last lever, the same-day room plan of a hot kitchen (sameDayLevainWindowH), at the default levain %,
+    // with no hands-on step in the night the baker did not declare free.
+    const sameDay=():SuggestedTargets[number]|null=>{
+      if(!sameDayWindow(baseFactor)||planningMode!=='last_fed')return null;
+      sameDayRef.current=true;probeBulkFactorRef.current=baseFactor;
+      try{
+        const same=sameDayOnGrid(searchStarterCandidate(pins,candidateBlocks,false,bake,true,false),candidateBlocks,bake);
+        if(!same||sameDayNightSteps(same,candidateBlocks,bake).length)return null;
+        const found=levers(same,null,baseFactor);
+        return found?{...found,levers:{...found.levers!,sameDay:true}}:null;
+      }finally{sameDayRef.current=false;probeBulkFactorRef.current=null;}
+    };
+    if(!canRaiseStarterPct||holdStarterPct||!styleKey||!candidateBlocks.length||planningMode!=='last_fed'){yield;return sameDay();}
     for(const pct of raisedStarterPcts(kitchenTemp)){
       yield;
       const factor=starterBulkFactorFor(pct,kitchenTemp);
@@ -8333,7 +8392,8 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
       const found=levers(raised,pct,factor);
       if(found)return found;
     }
-    return null;
+    yield;
+    return sameDay();
   }
   const [repairRevision,setRepairRevision]=useState(0);
   // Round 32 (2): the baker's sleep around a suggested bake, or null when they declared none (the clock night then
@@ -8782,6 +8842,8 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
   /** What a suggestion found with the requested bake's levers changes, in one short line; null for none to say. */
   const leverLine=(candidate:SuggestedTargets[number]):string|null=>{
     const levers=candidate.levers;
+    // Round 53: a same-day room plan says so, one line.
+    if(levers?.sameDay)return isFr?'Le jour même, sans frigo':'Same day, no fridge';
     if(!levers||(levers.ratio===null&&levers.pct===null))return null;
     const parts:string[]=[];
     if(levers.ratio!==null){

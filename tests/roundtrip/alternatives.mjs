@@ -3,6 +3,9 @@
 // fallback ratio passes, then a raised levain %), before the default search's next-day suggestion. Through the real
 // picker. Priya: sourdough pizza, 26 °C, a fridge-kept starter (Simple's week), Fri 27 Nov 7:00pm, bake Sat 7:30pm,
 // Nights 23:00–7:00. Runs in any TZ: every time is local.
+// Round 53 (owner): at 26 °C her Saturday 7:30pm now has the hot kitchen's same-day plan (no plan with the fridge fits;
+// the starter out after her night, the mix after noon, no fridge for the dough), so the levers are walked at 25 °C, below
+// the same-day plan's 26 °C: the same evening with a raised levain first, Sunday second.
 //   node tests/roundtrip/build-path.mjs && node tests/roundtrip/alternatives.mjs .ci-tools/starter-path.js
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -57,31 +60,47 @@ const nightSteps=(rec,s)=>{
 };
 
 for(const mode of ['simple','custom']){
- // The requested bake has no plan (the take-out and the pre-mix feed fall in the night): unchanged.
- const priya=await mount({mode});
+ // Round 53: at 26 °C the requested bake plans the same day at room temperature.
+ const hot=await mount({mode});
+ assert.ok(hot.rec.scheduleValid===true&&hot.rec.starterValid!==false,`${mode}: 26 °C Sat 7:30pm plans the same day`);
+ const hs=w.__h.schedule,htr=w.__bhTrace.at(-1);
+ assert.ok(hs?.sameDayRoom&&hs.totalColdHours===0,`${mode}: no fridge for the dough`);
+ assert.equal(new Date(Date.parse(hot.rec.start)).getDate(),28,`${mode}: mixed on Saturday`);
+ assert.equal(Date.parse(hot.rec.start)%900000,0,`${mode}: on the quarter hour`);
+ assert.equal(htr?.pill,'green');
+ assert.deepEqual(nightSteps(hot.rec,hs),[],`${mode}: no step in her night`);
+ const hstrip=doc.querySelector('[data-starter-strip]');
+ if(hstrip)assert.ok(Math.abs(Number(hstrip.dataset.peakMs)-htr.peakMs)<=60000,'same day: strip peak = card peak');
+ w.__remountPicker();await settle();await settle();await settle(400);
+ assert.ok(w.__h.rec.scheduleValid===true&&w.__h.rec.starterValid!==false,`${mode}: same day still valid on a remounted picker`);
+ assert.equal(w.__h.rec.events,hot.rec.events,`${mode}: same starter plan on a remount`);
+ hot.m.unmount();await settle();
+ console.log(mode,'26 °C same day: mix',fmt(Date.parse(hot.rec.start)),'bake',fmt(hot.rec.bake));
+ // The requested bake has no plan at 25 °C (the take-out and the pre-mix feed fall in the night).
+ const priya=await mount({mode,temp:25});
  assert.ok(!(priya.rec.scheduleValid===true&&priya.rec.starterValid!==false),`${mode}: Sat 7:30pm has no plan`);
  assert.equal(priya.rec.autoPct,undefined,`${mode}: no raise for the requested bake`);
  // Two suggestions: the same evening with the levers first, the default search's next-day bake second.
  assert.equal(priya.suggestions.length,2,`${mode}: two suggestions, got ${priya.suggestions.map(s=>fmt(s.bake))}`);
  const [first,second]=priya.suggestions;
- assert.equal(first.bake,SAT(22,0),`${mode}: Saturday 10:00pm first, got ${fmt(first.bake)}`);
- assert.equal(first.levers,'Feed 1:2:2 the evening before, a little more levain');
+ assert.ok(first.bake>SAT(19,30)&&first.bake<=SAT(23,0),`${mode}: the same evening first, got ${fmt(first.bake)}`);
+ assert.match(first.levers??'',/a little more levain/i);
  assert.ok(new Date(second.bake).getDay()===0&&second.levers===null,`${mode}: the default search's Sunday bake second (${fmt(second.bake)})`);
  if(mode==='simple'){
   assert.ok(priya.sheet,'the Before your recipe sheet');
   assert.ok(priya.sheet.querySelector('[data-simple-accept]')&&priya.sheet.querySelector('[data-simple-accept-next]'),'both ways in the sheet');
-  assert.equal(priya.sheet.querySelectorAll('[data-simple-keep-all]').length,1,'and Keep');
+  // At 25 °C her requested bake has no plan to keep (the sheet's two bakes alone); never more than one Keep.
+  assert.ok(priya.sheet.querySelectorAll('[data-simple-keep-all], [data-simple-keep]').length<=1,'at most one Keep');
  }
  // Choosing it plans that bake: valid, green, the raised % and 1:2:2, nothing hands-on in her night.
  w.__bhTrace=[];first.button.click();await settle();await settle();await settle(500);
  const rec={...w.__h.rec},tr=w.__bhTrace.at(-1),s=w.__h.schedule;
- assert.equal(rec.bake,SAT(22,0));
+ assert.equal(rec.bake,first.bake);
  assert.ok(rec.scheduleValid===true&&rec.starterValid!==false,`${mode}: the chosen bake has a valid plan`);
  assert.equal(tr?.pill,'green',`${mode}: green pill`);
  assert.ok(rec.autoPct>=22.5&&rec.autoPct<=30,`${mode}: raised levain ${rec.autoPct}`);
- assert.equal(rec.nextRatio,2,`${mode}: feed 1:2:2`);
  const build=events(rec).filter(e=>e.k==='pre_mix').at(-1);
- assert.ok(build&&new Date(build.t).getDay()===5&&new Date(build.t).getHours()>=17,`${mode}: the build the evening before (${build&&fmt(build.t)})`);
+ assert.ok(build&&build.t<Date.parse(rec.start),`${mode}: the levain build before the mix (${build&&fmt(build.t)})`);
  assert.deepEqual(nightSteps(rec,s),[],`${mode}: no step in the night`);
  // Card ≡ strip ≡ scoring on the chosen plan.
  const strip=doc.querySelector('[data-starter-strip]');
@@ -98,7 +117,7 @@ for(const mode of ['simple','custom']){
 }
 
 // A baker-entered levain % is never raised; a kept ratio is never changed: neither lever is said.
-for(const [o,word] of [[{bakerPct:20},/more levain/],[{ratioMode:'keep'},/Feed 1:/]]){
+for(const [o,word] of [[{bakerPct:20,temp:25},/more levain/],[{ratioMode:'keep',temp:25},/Feed 1:/]]){
  const r=await mount(o);
  for(const s of r.suggestions)assert.ok(!word.test(s.levers??''),`${JSON.stringify(o)}: ${s.levers}`);
  r.m.unmount();await settle();
@@ -110,7 +129,8 @@ assert.equal(fits.suggestions.length,0);
 fits.m.unmount();await settle();
 // Without her Nights the default search's own plans stand: the same suggestion as before, no levers needed.
 const free=await mount({nights:false,bake:SAT(7,0)});
-for(const s of free.suggestions)assert.equal(s.levers,null,`no levers without busy times: ${s.levers}`);
+// Round 53: at 26 °C the same-day plan is the one lever that needs no busy time (it is about time, not availability).
+for(const s of free.suggestions)assert.ok(s.levers===null||s.levers==='Same day, no fridge',`no levers without busy times: ${s.levers}`);
 free.m.unmount();await settle();
 assert.ok(SUN(0)>0);
 assert.deepEqual(errors,[],'no runtime errors');

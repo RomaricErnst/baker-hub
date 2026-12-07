@@ -554,6 +554,8 @@ export interface ScheduleResult {
   coldExitConflict: null | { at: Date; blockLabel: string; suggestedBake: Date };
   /** Set only when the style's own apprêt bound planned it (baguette, buildSchedule); absent on every other plan. */
   finalProofBound?: 'style';
+  /** Round 53: a levain dough mixed and baked the same day at room temperature (sameDayLevainWindowH); absent otherwise. */
+  sameDayRoom?: boolean;
   scheduleNote: string | null;
 }
 
@@ -911,6 +913,37 @@ export function overnightColdH(styleKey: string, busy: boolean, windowH: number,
   return windowH > ferm.rtH + Math.round(ferm.rtH * .75) ? ferm.optionalColdH : 0;
 }
 
+/** Round 53 (owner): a levain dough mixed and baked the same day, all at room temperature, no fridge, as a FALLBACK in a
+ *  hot kitchen: only where no plan with the style's cold fits the requested bake (the picker's last pass), from
+ *  SAME_DAY_LEVAIN_MIN_C. Sources: The Perfect Loaf, same-day sourdough ("mix in the morning, and you bake in the late
+ *  afternoon", dough at 26 °C, bulk 3.5 h, proof 2–4 h on the counter) and dough temperature (28–32 °C: "fermentation
+ *  can move twice as fast"); Weekend Bakery (bulk 26 °C 3.5–4.5 h, 28 °C 3–3.5 h, 30 °C 2–3 h; room proof 26 °C 1–2 h,
+ *  28 °C+ 45 min–1.5 h: "works well when you want to bake the same day"); The Sourdough Journey (26–28 °C "warm bulk");
+ *  Hamelman's Vermont Sourdough (bulk 2.5 h, proof 2–2.5 h at room temperature, the retard optional). The bulk is the
+ *  engine's own (sourdoughBulkH × starterBulkFactor, within those ranges); the levain % stays referenceStarterPct(T). */
+export const SAME_DAY_LEVAIN_MIN_C = 26;
+/** Whether a levain style may take the same-day room plan in this kitchen: a levain style with a cold retard to drop. */
+export function sameDayLevainAllowed(styleKey: string | null | undefined, kitchenTemp: number): boolean {
+  return !!styleKey && isLevainStyle(styleKey) && (STYLE_FERM_DEFAULTS[styleKey]?.coldH ?? 0) > 0 && kitchenTemp >= SAME_DAY_LEVAIN_MIN_C;
+}
+/** The same-day plan's shaped proof, hours from the end of shaping to the bake (it goes on while the oven heats):
+ *  26–27 °C 1–2 h, from 28 °C 45 min–1.5 h (Weekend Bakery), planned at the middle. */
+export function sameDayProofBandH(kitchenTemp: number): { min: number; mid: number; max: number } {
+  return kitchenTemp >= 28 ? { min: 0.75, mid: 1.25, max: 1.5 } : { min: 1, mid: 1.5, max: 2 };
+}
+/** Hours from the mix to the bake of a same-day levain plan (the mix, the bulk, shaping, the proof band, never shorter
+ *  than the preheat), or null where the style or kitchen takes no such plan. */
+export function sameDayLevainWindowH(styleKey: string | null | undefined, kitchenTemp: number, starterFactor: number, preheatMin: number,
+  mixerType: MixerType = 'hand', numItems?: number, mixingBatches = 1): { min: number; mid: number; max: number } | null {
+  if (!styleKey || !sameDayLevainAllowed(styleKey, kitchenTemp)) return null;
+  const batches = Number.isFinite(mixingBatches) ? Math.max(1, Math.min(100, Math.floor(mixingBatches))) : 1;
+  const lead = (kneadMinFor(mixerType, styleKey) + autolyseMinFor(mixerType, styleKey)) * batches / 60
+    + sourdoughBulkH(styleKey, kitchenTemp) * starterFactor + divisionMinutesFor(numItems) / 60;
+  const band = sameDayProofBandH(kitchenTemp);
+  const lo = Math.max(band.min, preheatMin / 60), hi = Math.max(band.max, lo);
+  return { min: lead + lo, mid: lead + Math.min(hi, Math.max(lo, band.mid)), max: lead + hi };
+}
+
 function buildSchedulePhases(
   startTime: Date,
   eatTime: Date,
@@ -1124,6 +1157,47 @@ function buildSchedulePhases(
       scheduleNote: note,
     });
   };
+
+  // Round 53: the same-day levain plan (sameDayLevainWindowH): the engine's warm bulk, shaping at its end, the shaped
+  // dough proofs at room temperature to the bake; no fridge. A proof outside its band is not a valid plan.
+  if (hotPlan === 'sameDay' && isSourdough) {
+    const band = sameDayProofBandH(kitchenTemp);
+    const lo = Math.max(band.min, preheatH), hi = Math.max(band.max, lo);
+    const divideBallTime = new Date(Math.min(+bakeTime, Math.max(+fermStart, +r15(new Date(+fermStart + initialBulkH * 3600000)))));
+    const finalProofStart = new Date(Math.min(+bakeTime, +divideBallTime + divideH * 3600000));
+    const proofToBakeH = (+eatTime - +finalProofStart) / 3600000;
+    const sameDay = accountScheduleTime({
+      mixingDurationH,
+      bulkFermStart: fermStart,
+      bulkFermHours: 0,
+      coldRetardStart: null,
+      coldRetardEnd: null,
+      coldRetardHours: 0,
+      finalProofStart,
+      finalProofHours: 0,
+      restRtHours: 0,
+      preheatStart: new Date(bakeTime),
+      bakeStart: new Date(eatTime),
+      totalRTHours: 0,
+      totalColdHours: 0,
+      wasAutoAdjusted: false,
+      kitchenTemp,
+      coldRetard1Start: null,
+      coldRetard1End: null,
+      coldRetard2Start: null,
+      coldRetard2End: null,
+      divideBallTime,
+      rtWarmupStart: null,
+      rtWarmupEnd: null,
+      bulkConflict: null,
+      coldExitConflict: null,
+      scheduleNote: 'Same day, no fridge: your warm kitchen does the work.',
+    });
+    sameDay.sameDayRoom = true;
+    // The bulk is never cut short to fit (shaping at its end), nor the proof outside its band.
+    if (+divideBallTime < +fermStart + initialBulkH * 3600000 - 8 * 60000 || proofToBakeH < lo - 0.13 || proofToBakeH > hi + 0.13) sameDay.preparationInvalid = true;
+    return sameDay;
+  }
 
   // ── TWO-PHASE: Tropical AND cold retard AND window >= 16h ────
   if (isTwoPhase) {
@@ -1557,7 +1631,7 @@ function nightActionIds(schedule: ScheduleResult, blocks: AvailabilityBlock[]): 
 /** How a hot kitchen's plan uses the fridge (buildSchedule's hot ladder, 21 Nov 2026 round 8):
  * 'engine' the engine's own structure; 'room' no fridge; 'shapeFirst' shape at the end of the warm
  * bulk, the balls in the fridge until the warm-up; 'bulkCold' the bulk in the fridge, shaped after it. */
-type HotPlan = 'engine' | 'room' | 'shapeFirst' | 'bulkCold' | 'bulkRetard';
+type HotPlan = 'engine' | 'room' | 'shapeFirst' | 'bulkCold' | 'bulkRetard' | 'sameDay';
 
 /** Lowest instant-yeast dose (% of flour) a hot kitchen's room-temperature plan may call for: the
  * low end of Naples' room-temperature doses (0.10–0.20 %, Gemignani, Pizza Today), and weighable on a
@@ -1665,6 +1739,12 @@ export function buildSchedule(
   if (isRoomShape(exitLeadMin) && !isSourdough && roomPlanAllowed(styleKey)) {
     const room = build('style', 'room');
     return STYLE_FERM_DEFAULTS[styleKey]?.shapedProofH24 ? { ...room, finalProofBound: 'style' } : room;
+  }
+  // Round 53: a levain window no longer than the same-day room plan's (hot kitchen, sameDayLevainWindowH) is that plan.
+  // Cold-retard plans start at least 10 h before the bake (the solver's dough window), so no plan they make changes.
+  if (isSourdough && !breadPoachMinutes(styleKey, numItems)) {
+    const sameDayW = sameDayLevainWindowH(styleKey, kitchenTemp, starterFactor, preheatMin, mixerType, numItems, requestedMixingBatches);
+    if (sameDayW && (+eatTime - +startTime) / 3600000 <= sameDayW.max + 0.25) return build('style', 'sameDay');
   }
   const ladder = hotKitchenLadder(styleKey, kitchenTemp, isSourdough, planLadder).filter(step => !shapedSpellChosen || step === 'shapeFirst');
   // Round 17 (finding 4): an entered amount's one-trip candidate (yeastEntry entryPlan ranks it with the others): shaped at

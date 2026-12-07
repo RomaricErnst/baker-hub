@@ -189,8 +189,9 @@ test('About: one fridge trip for hot kitchens and when the bake is not customize
       a.ok(spells(eng)===0||p.totalColdHours>0,`${style} ${T} °C ${h} h never skips the fridge`);
       a.ok(spells(p)<=1||(spells(p)===spells(eng)&&+p.divideBallTime===+eng.divideBallTime),`${style} ${T} °C ${h} h: one trip or the engine's plan`);}
   }
-  a.ok(en.includes('A sourdough bake you do not customize takes the same one trip, with the same fallbacks, and never skips the fridge; a customized sourdough bake keeps its own plan.'));
-  a.ok(fr.includes('Une fournée au levain que vous ne personnalisez pas fait le même passage unique, avec les mêmes solutions de repli, et ne se passe jamais du frigo ; une fournée au levain personnalisée garde son propre planning.'));
+  // Round 53: the fridge stays, except the same-day plan of a warm kitchen (a fallback, tests/round53.test.cjs).
+  a.ok(en.includes('A sourdough bake you do not customize takes the same one trip, with the same fallbacks; a customized sourdough bake keeps its own plan. Neither skips the fridge, except for the same-day plan of a warm kitchen (see The sourdough engine).'));
+  a.ok(fr.includes('Une fournée au levain que vous ne personnalisez pas fait le même passage unique, avec les mêmes solutions de repli ; une fournée au levain personnalisée garde son propre planning. Aucune ne se passe du frigo, sauf le planning du jour même d’une cuisine chaude (voir Le moteur de levain).'));
 });
 
 test('About: the cold retard follows the flour tolerance, and a stated W moves the plan (round 9, J)',()=>{
