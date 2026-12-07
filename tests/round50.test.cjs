@@ -38,7 +38,11 @@ test('3: the button follows the clock: the due action (a fold included), "Then" 
   assert.match(guide, /const lead = then \? \(l === 'fr' \? 'Ensuite' : 'Then'\) : \(l === 'fr' \? 'Étape suivante' : 'Next step'\);/);
   assert.match(page, /const clockNext = guideClock \? \(guideClock\.action===false&&guideClock\.nextAction \? guideClock\.nextAction : \{title:guideClock\.title,at:guideClock\.at\}\) : null;/);
   // Landing scrolls to Now; finished days fold under their header.
-  assert.match(guide, /scrollRowRef\.current = target; setScrollNow\(n => n \+ 1\);/);
+  assert.match(guide, /scrollRowRef\.current = target; scrollOnlyRef\.current = true; setScrollNow\(n => n \+ 1\);/);
+  // The scroll keeps the arrival focus on the title; the early-tick question is Preparation's only, and the last
+  // Preparation step open leads on to the toppings or the oven.
+  assert.match(guide, /if \(!scrollOnly\) el\.focus\(\{ preventScroll: true \}\);/);
+  assert.match(guide, /stepPhase === 'preparation' && at !== undefined && at - clockNow\(\) > EARLY_TICK_ASK_MS/);
   assert.match(guide, /steps behind you/);
 });
 

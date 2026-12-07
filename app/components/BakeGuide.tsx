@@ -516,7 +516,9 @@ function StepCard({
   // anyway?" with Tick / Cancel (a blind tap at 8:25pm ticked the 10:00pm step). Never blocked: Tick ticks.
   const [earlyAsk, setEarlyAsk] = useState(false);
   const tap = () => {
-    if (!done && at !== undefined && at - clockNow() > EARLY_TICK_ASK_MS && !earlyAsk) { setEarlyAsk(true); return; }
+    // Preparation's planned steps only (Toulouse's 10pm fridge step at 8:25pm): Baking & serving follows the oven's own
+    // pace, and the due step or one within 30 minutes always ticks at once (never block on ticks).
+    if (!done && stepPhase === 'preparation' && at !== undefined && at - clockNow() > EARLY_TICK_ASK_MS && !earlyAsk) { setEarlyAsk(true); return; }
     setEarlyAsk(false);
     if (!done && onDoneAt && at !== undefined && Date.now() - at > RECORDED_ON_PLAN_MS) { setLateAsk(Date.now()); return; }
     setLateAsk(null); onDone();
@@ -1045,6 +1047,7 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
     setCurrentStep(step);
   }
   const [scrollNow, setScrollNow] = useState(0);
+  const scrollOnlyRef = useRef(false);
   const openRowSeen = useRef(false);
   useEffect(() => { if (!openRowSeen.current) { openRowSeen.current = true; return; } try { if (openRow) localStorage.setItem(progressKey + ':open:view', String(openRow)); else localStorage.removeItem(progressKey + ':open:view'); } catch {} }, [openRow]); // eslint-disable-line react-hooks/exhaustive-deps
   // Round 46 (B): the row opened in place comes into view under the bars.
@@ -1052,9 +1055,11 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
     const step = scrollRowRef.current;
     if (!step || !active) return;
     scrollRowRef.current = 0;
+    // Round 50 (3): landing on Now only scrolls; the arrival focus stays on the page's title (usePageTop).
+    const scrollOnly = scrollOnlyRef.current; scrollOnlyRef.current = false;
     const el = stepRefs.current[step];
     if (!el || el.hidden) return;
-    el.focus({ preventScroll: true });
+    if (!scrollOnly) el.focus({ preventScroll: true });
     const headerBottom = Math.max(0, document.querySelector('.bh-header-stack')?.getBoundingClientRect().bottom ?? 0,
       document.querySelector('.bh-bake-navigator')?.getBoundingClientRect().bottom ?? 0) + 12;
     const r = el.getBoundingClientRect();
@@ -1581,7 +1586,7 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
       // A next step more than LANDING_OPEN_AHEAD_MS away does not open: no card is open, the rail says "nothing to do
       // until …" and the button names that step (a card open eight hours early read as something to do now).
       // Round 50 (3): landing scrolls to Now (the next step's row, with the rail's "Now · nothing to do until" above it).
-      if (!target || (guideMark.kind === 'next' || !markAction) && targetAt - Date.now() > LANDING_OPEN_AHEAD_MS) { pinnedOpen.current = 0; if (openRow) setOpenRow(0); if (target) { scrollRowRef.current = target; setScrollNow(n => n + 1); } return; }
+      if (!target || (guideMark.kind === 'next' || !markAction) && targetAt - Date.now() > LANDING_OPEN_AHEAD_MS) { pinnedOpen.current = 0; if (openRow) setOpenRow(0); if (target) { scrollRowRef.current = target; scrollOnlyRef.current = true; setScrollNow(n => n + 1); } return; }
       if (openNow === target) return;
       navigateGuideStep(target);
       return;
@@ -1868,6 +1873,12 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
             return i ? { step: i, at: timeOf(i), title: stepRefs.current[i]?.dataset.guideTitle ?? '', fold: false, cooking: false } : null; })();
       if (!due || due.cooking) {
         if (!due && !guideMark && onPrepareFillings) { const fill = oneLineCta(l === 'fr' ? 'Préparer les garnitures' : 'Prepare toppings and fillings');
+          return <button type="button" data-prep-fillings className={fill.className} aria-label={fill['aria-label']} onClick={onPrepareFillings} style={{...NEXT_CTA,minHeight:48}}>{fill.children}</button>; }
+        return ovenButton();
+      }
+      // The last Preparation step open, at or after the due step: what follows Preparation (the toppings, else the oven).
+      if (openHere > 0 && openHere === ordered[ordered.length - 1] && ordered.indexOf(openHere) >= ordered.indexOf(due.step)) {
+        if (onPrepareFillings) { const fill = oneLineCta(l === 'fr' ? 'Préparer les garnitures' : 'Prepare toppings and fillings');
           return <button type="button" data-prep-fillings className={fill.className} aria-label={fill['aria-label']} onClick={onPrepareFillings} style={{...NEXT_CTA,minHeight:48}}>{fill.children}</button>; }
         return ovenButton();
       }

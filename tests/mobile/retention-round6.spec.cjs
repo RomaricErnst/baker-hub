@@ -48,6 +48,8 @@ test('D1: under way, the home card says what is due, as the bar does; before the
  await expect(bar(page)).toContainText('Now: in the fridge · out at 5:15pm');
  // The fridge step's alarm says when and what for.
  const balls=page.locator('section[data-guide-title="Refrigerate the dough balls"]');
+ // Round 50 (3): Friday is behind the baker and folds under its header; open it to read the fridge step.
+ { const day=page.locator('[data-day-fold][aria-expanded="false"]:visible'); while(await day.count())await day.first().tap(); }
  await balls.locator('button').first().tap();
  await expect(balls).toContainText(/Alarm: .*5:15pm — take the dough out of the fridge/);
  await shot(page,'a10-alarm');
@@ -59,6 +61,8 @@ test('A2/A3/A1: the fold at its clock time with how to do it, one readiness cue,
  await resume(page);
  const rise=page.locator('section[data-guide-title="Let the dough rise"]');
  // Round 46 (B): a wait never opens by itself (the next thing to do does); the baker opens it in place.
+ // Round 46 (B): a wait never opens by itself; the baker opens it in place (round 50: once the landing has settled).
+ await page.waitForTimeout(1500);
  if(!(await rise.locator('[id^="bake-step-"]').count()))await rise.getByRole('button').first().tap();
  await expect(rise).toContainText(/\d{1,2}:\d{2}[ap]m — one set of stretch & folds/);
  await expect(rise).toContainText('with a wet hand');

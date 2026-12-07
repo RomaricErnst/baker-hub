@@ -177,6 +177,8 @@ test.describe('items 2 and 5 · a levain bake',()=>{
   const shape=page.locator('section[data-guide-title="Shape the loaf"]');
   if(!(await shape.getByRole('checkbox',{name:'Step done',exact:true}).isVisible()))await shape.locator('button').first().tap();
   await shape.getByRole('checkbox',{name:'Step done',exact:true}).click();
+  // Round 50 (4): hours before its time, the tick asks once ("Not yet (…). Tick anyway?"); Tick ticks.
+  await shape.locator('[data-early-tick-yes]').click();
   await expect(shape).toHaveAttribute('data-guide-done','true');
   const overview=page.locator('.bh-step-trigger');if(await overview.isVisible())await overview.tap();
   const mix=page.locator('section[data-guide-title="Start Dough"]');
