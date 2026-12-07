@@ -1,0 +1,154 @@
+// @ts-check
+const {test,expect}=require('../../.ci-tools/node_modules/@playwright/test');
+
+// 7 Dec 2026 round 52 (CLAUDE.md, round 52): the fourth fresh retest (Edinburgh, Nantes, Singapore). The bake-day button
+// and bar follow the clock at every step, folds included (a direct pizza, a biga, a levain), EN/FR, at 320 and 390.
+test.use({serviceWorkers:'block'});
+const stored=page=>page.evaluate(()=>JSON.parse(localStorage.getItem('bh_session_v1')||'null'));
+async function start(page,at,lang,prof,last){
+ await page.clock.install({time:new Date(at)});
+ await page.route('http://127.0.0.1:54321/**',r=>r.fulfill({status:401,contentType:'application/json',body:'{}'}));
+ await page.addInitScript(([p,l])=>{if(location.protocol==='about:')return;if(!localStorage.getItem('bh_profile_v1'))localStorage.setItem('bh_profile_v1',p);if(l&&!localStorage.getItem('bh_last_equipment_v1'))localStorage.setItem('bh_last_equipment_v1',l);},
+  [JSON.stringify(prof),JSON.stringify(last??null)]);
+ await page.goto(lang==='fr'?'/fr':'/');
+}
+const fwdB=page=>page.locator('.bh-batch-actions:visible [data-bh-forward]:visible');
+async function bakeTime(page,fr,bake){
+ const t=page.getByLabel(fr?'Date et heure de cuisson':'Bake date and time',{exact:true});
+ for(let i=0;i<4;i++){await page.waitForTimeout(300);await t.fill(bake);await t.blur();await page.waitForTimeout(300);if((await t.inputValue())===bake)break;}
+}
+async function keep(page){
+ const sheet=page.locator('[data-decision-sheet]');await page.waitForTimeout(1200);
+ if(await sheet.locator('[data-simple-keep-all], [data-simple-keep]').count())await sheet.locator('[data-simple-keep-all], [data-simple-keep]').first().tap();
+ await expect.poll(async()=>(await stored(page))?.recipeGenerated,{timeout:90000}).toBe(true);
+}
+async function toSection(page,re){
+ await page.locator('.bh-bake-navigator-trigger').first().tap();
+ await page.getByRole('dialog').getByRole('button',{name:re}).first().tap();
+}
+async function reopenAt(page,at,fr){
+ const path=new URL(page.url()).pathname;
+ await page.goto('about:blank');await page.clock.setSystemTime(new Date(at));await page.goto(path);
+ const resume=page.getByRole('button',{name:fr?/^Reprendre/:/^Resume/}).first();
+ await expect(resume.or(page.locator('.bh-bake-navigator-trigger')).first()).toBeVisible({timeout:15000});
+ if(await resume.isVisible().catch(()=>false))await resume.tap();
+ await expect(page.locator('.bh-bake-navigator-trigger').first()).toBeVisible({timeout:15000});
+ if(!(await page.locator('[data-prep-count-slot]').count()))await toSection(page,fr?/^Préparation/:/^Preparation/);
+ await page.waitForTimeout(600);
+}
+const nextBtn=page=>page.locator('[data-prep-next]:visible');
+const bar=page=>page.locator('.bh-bake-navigator-trigger').first();
+async function noOverflow(page){expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1)).toBe(true);}
+const at=(s,ms)=>new Date(new Date(s).getTime()+ms);
+
+for(const lang of ['en','fr']){
+ const fr=lang==='fr',L=(en,f)=>fr?f:en;
+ test.describe(`round 52 (${lang})`,()=>{
+  test.use({timezoneId:'Europe/London',locale:fr?'fr-FR':'en-GB'});
+
+  test('1, 2: a direct pizza: the button and bar name the due step, each fold at its time and tickable; an early take-out moves the dough out',async({page})=>{
+   test.setTimeout(300000);
+   const errors=[];page.on('pageerror',e=>errors.push(e.message));
+   await start(page,Date.parse('2026-12-09T20:00Z'),lang,{version:1,weekdayAsked:true,blockers:{sleep:{enabled:true,from:'23:00',to:'07:00'},work:{enabled:true,from:'09:00',to:'18:00'}}},{ovenPizza:'home_oven',mixer:'hand',kitchenTemp:19});
+   await page.getByRole('button',{name:'Pizza',exact:true}).tap();
+   await page.getByRole('button',{name:L('Classic Neapolitan','Napolitaine classique'),exact:true}).tap();
+   await page.getByRole('button',{name:L(/^Quantity →$/,/^Quantité →$/)}).tap();
+   await fwdB(page).first().tap();await fwdB(page).tap();
+   await bakeTime(page,fr,'2026-12-12T18:30');
+   await page.getByRole('button',{name:L('Generate my recipe','Générer ma recette'),exact:true}).tap();
+   await keep(page);
+   // 4: no question about a busy time the baker did not switch on.
+   await expect(page.locator('[data-weekday-line]')).toHaveCount(0);
+   const s=await stored(page);
+   const mix=s.startTime;
+   // Before the mix (30 min): the mix is named, ahead.
+   await reopenAt(page,mix-30*60000,fr);
+   await expect(nextBtn(page)).toHaveAccessibleName(new RegExp('^'+L('Next step: Start Dough','Étape suivante : Pétrir la pâte')));
+   // At the mix, its card open: the button still names it (it named the step after it), "Now".
+   await reopenAt(page,mix+5*60000,fr);
+   await expect(nextBtn(page)).toHaveAccessibleName(new RegExp('^'+L('Now: Start Dough','Maintenant : Pétrir la pâte')));
+   await expect(page.locator('[data-strip-start]')).toHaveText(L(/^Mix /,/^Pétrissage /));
+   // Each fold at its time: the bar and the button name it; ticking it moves both on.
+   const folds=await page.evaluate(()=>[...document.querySelectorAll('[data-fold-tick]')].map(e=>e.getAttribute('data-fold-tick')));
+   void folds;
+   const fold1=s.startTime+75*60000; // the plan's fold 1 (7:15pm for a 6:00pm mix)
+   await reopenAt(page,fold1+60000,fr);
+   await expect(nextBtn(page)).toHaveAccessibleName(new RegExp('^'+L('Now: Fold 1','Maintenant : Rabat 1')));
+   await expect(bar(page)).toContainText(L(/fold 1 now/,/rabat 1 maintenant/));
+   await expect(bar(page)).not.toContainText(L(/in 0 min|0 min until/,/dans 0 min/));
+   await nextBtn(page).tap();
+   const tick1=page.locator('[data-fold-tick="fold-1"]');
+   await expect(tick1).toBeVisible();
+   await tick1.locator('input').tap();
+   await expect(tick1).toHaveAttribute('data-fold-done','true');
+   await expect(nextBtn(page)).toHaveAccessibleName(new RegExp('^'+L('Next step: Fold 2','Étape suivante : Rabat 2')));
+   // Fold 2, five minutes late: Now, never skipped.
+   await reopenAt(page,fold1+35*60000,fr);
+   await expect(nextBtn(page)).toHaveAccessibleName(new RegExp('^'+L('Now: Fold 2','Maintenant : Rabat 2')));
+   await expect(page.locator('[data-fold-tick="fold-1"]')).toHaveAttribute('data-fold-done','true');
+   await noOverflow(page);
+   await page.screenshot({path:test.info().outputPath(`r52-fold-${lang}.png`)});
+   // 2: the take-out ticked an hour early: the dough is out of the fridge, and one line says when to check.
+   const takeOut=Date.parse('2026-12-12T13:30Z');
+   await reopenAt(page,takeOut-60*60000,fr);
+   const step=page.locator('section[data-guide-phase="preparation"][data-guide-action="true"]:visible').last();
+   if(!(await step.locator('[data-step-done] input').count()))await step.getByRole('button').first().tap();
+   await step.locator('[data-step-done] input').tap();
+   if(await step.locator('[data-early-tick-yes]').count())await step.locator('[data-early-tick-yes]').tap();
+   await expect(step).toHaveAttribute('data-guide-done','true');
+   await expect(step.locator('[data-out-early]')).toHaveText(L(/^Out 1 h early: start checking from 4:30pm\.$/,/^Sortie 1 h plus tôt : vérifiez dès 16h30\.$/));
+   await expect(bar(page)).toContainText(L(/Out of the fridge/,/Hors du frigo/));
+   expect(errors).toEqual([]);
+  });
+ });
+}
+
+// A biga (Nantes, Paris) and a levain (Singapore): the testers' own saved bakes, opened at their due steps.
+const fixture=name=>require('./fixtures/'+name);
+async function openFixture(page,name,at,lang){
+ await page.clock.install({time:new Date(at)});
+ await page.route('http://127.0.0.1:54321/**',r=>r.fulfill({status:401,contentType:'application/json',body:'{}'}));
+ await page.addInitScript(store=>{if(location.protocol==='about:'||localStorage.getItem('bh_session_v1'))return;for(const [k,v] of Object.entries(store))localStorage.setItem(k,v);},fixture(name));
+ await page.goto(lang==='fr'?'/fr':'/');
+}
+for(const lang of ['en','fr']){
+ const fr=lang==='fr',L=(en,f)=>fr?f:en;
+ test.describe(`round 52 fixtures (${lang})`,()=>{
+  test.describe('biga',()=>{
+   test.use({timezoneId:'Europe/Paris',locale:fr?'fr-FR':'en-GB'});
+   test('1: a biga: the due step is named even with its card open, and each fold at its time',async({page})=>{
+    test.setTimeout(200000);
+    const errors=[];page.on('pageerror',e=>errors.push(e.message));
+    await openFixture(page,'r52-nantes-biga.json',Date.parse('2026-12-08T17:30:00+01:00'),lang);
+    await reopenAt(page,Date.parse('2026-12-08T17:30:00+01:00'),fr);
+    await expect(nextBtn(page)).toHaveAccessibleName(new RegExp('^'+L('Next step: Make (your )?Biga','Étape suivante : Préparer la biga')));
+    await reopenAt(page,Date.parse('2026-12-10T17:10:00+01:00'),fr);
+    await expect(nextBtn(page)).toHaveAccessibleName(new RegExp('^'+L('Next step: Start Dough','Étape suivante : Pétrir la pâte')));
+    // Fold 1 a few minutes late, then fold 2: each Now in turn, never skipped.
+    await reopenAt(page,Date.parse('2026-12-10T19:20:00+01:00'),fr);
+    await expect(nextBtn(page)).toHaveAccessibleName(new RegExp('^'+L('Now: Fold 1','Maintenant : Rabat 1')));
+    await reopenAt(page,Date.parse('2026-12-10T19:50:00+01:00'),fr);
+    await expect(nextBtn(page)).toHaveAccessibleName(new RegExp('^'+L('Now: Fold 2','Maintenant : Rabat 2')));
+    await expect(bar(page)).toContainText(L(/fold 2 now/,/rabat 2 maintenant/));
+    await noOverflow(page);
+    expect(errors).toEqual([]);
+   });
+  });
+  test.describe('levain',()=>{
+   test.use({timezoneId:'Asia/Singapore',locale:fr?'fr-FR':'en-GB'});
+   test('1: a levain: the strip starts at the mix (Now outside it before), a fold five minutes late is "now"',async({page})=>{
+    test.setTimeout(200000);
+    const errors=[];page.on('pageerror',e=>errors.push(e.message));
+    await openFixture(page,'r52-singapore-levain.json',Date.parse('2026-12-11T14:20:00+08:00'),lang);
+    await reopenAt(page,Date.parse('2026-12-11T14:20:00+08:00'),fr);
+    await expect(page.locator('[data-strip-start]')).toHaveText(L(/^Mix /,/^Pétrissage /));
+    await expect(page.locator('[data-strip-now-before]')).toHaveCount(1);
+    await reopenAt(page,Date.parse('2026-12-11T20:05:00+08:00'),fr);
+    await expect(nextBtn(page)).toHaveAccessibleName(new RegExp('^'+L('Now: Fold 1','Maintenant : Rabat 1')));
+    await expect(bar(page)).not.toContainText(L(/in 0 min|0 min until/,/dans 0 min/));
+    await noOverflow(page);
+    expect(errors).toEqual([]);
+   });
+  });
+ });
+}

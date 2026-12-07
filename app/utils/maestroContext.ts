@@ -142,7 +142,7 @@ export function buildMaestroContext(input: MaestroContextInput): string | undefi
     if (coldH > 0) sched.push(`${coldH}h in the fridge in all`);
   }
   sched.push(`kitchen ${Math.round(kitchenTemp)}°C`);
-  if (recipe.waterTemp != null) sched.push(`target water temp ${Math.round(recipe.waterTemp)}°C (${waterFeelWords(recipe.waterTemp, false)})`);
+  if (recipe.waterTemp != null) sched.push(`target water temp ${Math.round(recipe.waterTemp)}°C (${waterFeelWords(recipe.waterTemp, false, kitchenTemp)})`);
 
   const leaven: string[] = [];
   if (recipe.sourdough) {

@@ -44,6 +44,9 @@ export interface CustomBusyTime {
   repeat: 'once' | 'daily' | 'weekdays';
   from: string;
   to: string;
+  /** Round 52 (P2, Singapore: shifts Monday to Thursday): the days a repeating time falls on (0 Sunday … 6 Saturday);
+   *  absent: every day ('daily') or Monday to Friday ('weekdays'). */
+  days?: number[];
 }
 
 export interface BakerProfile {
@@ -169,6 +172,9 @@ export interface LastEquipment {
   /** Round 45 (4): the preferment the baker TAPPED on their last Custom bake, by family. The keys above also held a
    *  preselection the baker only walked past, so they are no longer read (never shown as "As last time"). */
   prefChosenPizza?: string; prefChosenBread?: string;
+  /** Round 52 (8): the preferment the last Custom recipe was made with, tapped or not, by family: only for the tag of a
+   *  method preselected because it fits ("As last time" when it is the same; Nantes read "Fits your timing"). */
+  prefUsedPizza?: string; prefUsedBread?: string;
 }
 export function loadLastEquipment(): LastEquipment {
   if (typeof window === 'undefined') return {};
@@ -177,7 +183,7 @@ export function loadLastEquipment(): LastEquipment {
     return value && typeof value === 'object' ? value : {};
   } catch { return {}; }
 }
-export function rememberLastEquipment({bakeType, oven, mixer, yeast, kitchenTemp, fridgeTemp, flour, preferment}: {bakeType: string | null; oven: string | null; mixer: string | null; yeast: string | null; kitchenTemp?: number | null; fridgeTemp?: number | null; flour?: FlourBlend | null; preferment?: string | null}): void {
+export function rememberLastEquipment({bakeType, oven, mixer, yeast, kitchenTemp, fridgeTemp, flour, preferment, prefermentUsed}: {bakeType: string | null; oven: string | null; mixer: string | null; yeast: string | null; kitchenTemp?: number | null; fridgeTemp?: number | null; flour?: FlourBlend | null; preferment?: string | null; prefermentUsed?: string | null}): void {
   if (typeof window === 'undefined' || !bakeType) return;
   try {
     const next: LastEquipment = {...loadLastEquipment()};
@@ -188,6 +194,7 @@ export function rememberLastEquipment({bakeType, oven, mixer, yeast, kitchenTemp
     if (typeof fridgeTemp === 'number' && Number.isFinite(fridgeTemp)) next.fridgeTemp = fridgeTemp;
     if (flour && typeof flour === 'object' && flour.flour1) next[bakeType === 'bread' ? 'flourBread' : 'flourPizza'] = flour;
     if (preferment === 'none' || preferment === 'poolish' || preferment === 'biga') next[bakeType === 'bread' ? 'prefChosenBread' : 'prefChosenPizza'] = preferment;
+    if (prefermentUsed === 'none' || prefermentUsed === 'poolish' || prefermentUsed === 'biga') next[bakeType === 'bread' ? 'prefUsedBread' : 'prefUsedPizza'] = prefermentUsed;
     localStorage.setItem(LAST_EQUIPMENT_KEY, JSON.stringify(next));
   } catch {}
 }

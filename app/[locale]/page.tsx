@@ -14,14 +14,13 @@ import Header from '../components/Header';
 import dynamic from 'next/dynamic';
 const ProfileSheet = dynamic(() => import('../components/ProfileSheet'), { ssr: false });
 import { recentFlours } from '../utils/recentFlours';
-import { DEFAULT_BLOCKERS, loadProfile, updateProfile, setProfileListener, loadLastEquipment, rememberLastEquipment, loadCustomBusy } from '../lib/profile';
+import { DEFAULT_BLOCKERS, loadProfile, setProfileListener, loadLastEquipment, rememberLastEquipment, loadCustomBusy } from '../lib/profile';
 import { useBottomNavHeight } from '../hooks/useBottomNavHeight';
 import { pushProfile, pullAndMergeProfile } from '../lib/supabase/profileSync';
 import OpeningChoices from '../components/OpeningChoices';
 import StylePicker, { StylePhotoPreload } from '../components/StylePicker';
 import BakeNavigator, {type BakeStepLink} from '../components/BakeNavigator';
 import { bakeWhat, bakeHeadline, recipeSummaryLine } from '../utils/bakeHeadline';
-import { hoursRange } from '../utils/busyWords';
 import BakeTypeChooser from '../components/BakeTypeChooser';
 import {getServingTimeEstimate, breadCoolingRange, SERVED_WARM_BREADS} from '../utils/servingTime';
 import {getPizzaById} from '../lib/toppingDatabase';
@@ -55,7 +54,7 @@ import { noteJournalNavigation, pendingJournalRemoval, subscribeJournalRemoval, 
 import SwitchBakeDialog, { switchSubject } from '../components/SwitchBakeDialog';
 import {commercialPrefermentWindow, commercialPrefermentPlanValid, commercialReadinessWindow, automaticCommercialPlan, earliestPrefermentBake, validateConfirmedBake, STYLE_FERM_DEFAULTS, type StarterEvent } from '../components/SchedulePicker';
 import { prefermentConditioningAction } from '../utils/scheduleEdit';
-import { busyHit, findAvailabilityConflicts, planActions, isTimeBlocked, normalizeCoveredActions, normalizeFridgeRemoval, selectedAvailabilityCount, personBlocksForBake, otherBakeBusyBlocks, starterBusyBlocks, nightHandsOn, blocksForLaterBake, isOtherBakeBlock, recurringBlockEntries, busyWindowStart } from '../utils/scheduleAvailability';
+import { busyHit, findAvailabilityConflicts, planActions, isTimeBlocked, normalizeCoveredActions, normalizeFridgeRemoval, selectedAvailabilityCount, personBlocksForBake, otherBakeBusyBlocks, starterBusyBlocks, nightHandsOn, blocksForLaterBake, isOtherBakeBlock, busyWindowStart } from '../utils/scheduleAvailability';
 import { retainCurrentFridgeRemoval } from '../utils/fridgeRemovalSession';
 import { normalizeTimingOverrides, type TimingOverrides } from '../utils/timingOverrides';
 import ClimatePicker from '../components/ClimatePicker';
@@ -1163,7 +1162,7 @@ export default function Home() {
   const [lastKitchenTemp, setLastKitchenTemp] = useState<number | null>(null);
   // Round 35 (owner): last time's commercial yeast type waits for Custom too (Simple always plans in instant); the
   // Custom carry also holds last time's fridge °C (Simple keeps 6 °C unless the profile sets one).
-  const lastCustomCarryRef = useRef<{ oven: AnyOvenType | null; mixer: MixerType | null; flour: FlourBlend | null; yeast: YeastType | null; fridge: number | null; profileOven: boolean; preferment?: PrefermentType | null } | null>(null);
+  const lastCustomCarryRef = useRef<{ oven: AnyOvenType | null; mixer: MixerType | null; flour: FlourBlend | null; yeast: YeastType | null; fridge: number | null; profileOven: boolean; preferment?: PrefermentType | null; prefermentUsed?: PrefermentType | null } | null>(null);
   // Round 37 (10): why the Preferment step is preselected: as last time, or the one that fits this bake's timing.
   const [prefPresetWhy, setPrefPresetWhy] = useState<'last'|'fits'|null>(null);
   // Round 45 (4): the preferment the baker tapped for this bake (the step, or a sheet option). Only a tapped choice is
@@ -1186,7 +1185,6 @@ export default function Home() {
     }
     return 'metric';
   });
-  const [weekdayLineAnswered, setWeekdayLineAnswered] = useState(false);
   // Round 37 (B.md 2): Bake again of a sourdough bake preselects last time's starter answer on its screen.
   const [lastStarterAnswer, setLastStarterAnswer] = useState<'counter'|'fridge'|'unknown'|null>(null);
   // Round 41 (1): the Recipe's view chips, "+ %" and "+ Cups", remembered per device (bh_recipe_view_v1). The Cups
@@ -3331,7 +3329,9 @@ export default function Home() {
       const home = homeJournalRows(rows, Date.now());
       setHiddenBakes(home.hidden);
       // Two bakes on one jar: one row for the jar's step (round 8, S6); with one bake the rows are unchanged.
-      setLiveBakes(rows.length === 1 && rows[0].entry.id === currentJournalId() && draftShown ? [] : mergeSharedJarRows(home.rows, Date.now(), locale));
+      // Round 52 (8, Edinburgh, Singapore): a bake that is over and unrated is its rate row even alone (A7), never the
+      // single card's "Now: Bake the pizzas · since 6:30pm" hours later.
+      setLiveBakes(rows.length === 1 && !rows[0].rate && rows[0].entry.id === currentJournalId() && draftShown ? [] : mergeSharedJarRows(home.rows, Date.now(), locale));
     } catch {}
   // journalRemoval: a removal or an Undo changes the rows (the sheet's delete left them stale).
   }, [homeShown, locale, pendingSession, bakeType, recipeGenerated, journalId, journalRemoval]);
@@ -3490,7 +3490,9 @@ export default function Home() {
     // Round 45 (4): only a preferment the baker tapped (stored since round 45); the round-37 keys also held walked-past presets.
     const lastPref = bt === 'bread' ? last.prefChosenBread : last.prefChosenPizza;
     const keptPref = lastPref === 'none' || lastPref === 'poolish' || lastPref === 'biga' ? lastPref as PrefermentType : null;
-    lastCustomCarryRef.current = { oven: keptOven, mixer: keptMixer, flour: keptFlour, yeast: keptYeast, fridge: keptFridge, profileOven: false, preferment: keptPref };
+    const usedPref = bt === 'bread' ? last.prefUsedBread : last.prefUsedPizza;
+    lastCustomCarryRef.current = { oven: keptOven, mixer: keptMixer, flour: keptFlour, yeast: keptYeast, fridge: keptFridge, profileOven: false, preferment: keptPref,
+      prefermentUsed: usedPref === 'none' || usedPref === 'poolish' || usedPref === 'biga' ? usedPref as PrefermentType : null };
     setPresetSteps([]); setLastYeastShown(null);setPrefPresetWhy(null);setPrefTapped(null);setLastStarterAnswer(null); setSimpleOvenChanged(false); setSimpleOvenChoiceOpen(false);
     // The kitchen of the last recipe presets the Kitchen page (18 Nov 2026 retention round 4: a new bake from scratch
     // was back at 22 °C); round 34: it is asked every time, so it is not confirmed here. The profile's fridge still wins below.
@@ -3659,6 +3661,21 @@ export default function Home() {
   useEffect(()=>{if(planDetail&&(destination!=='organisation'||setupOverview||recipeGenerated))setPlanDetail(false);},[planDetail,destination,setupOverview,recipeGenerated]);
   useEffect(()=>{if(decisionSheet&&destination!=='organisation'&&!(weekdayHost&&destination==='recipe'))setDecisionSheet(null);},[decisionSheet,destination,weekdayHost]);
   useEffect(()=>{if(weekdayHost&&destination!=='recipe'){setWeekdayHost(null);if(decisionSheet)setDecisionSheet(null);}},[weekdayHost,destination,decisionSheet]);
+  // Round 52 (7, Edinburgh): a bake-time change whose "Before your recipe" question was left unanswered is not the
+  // plan: on bake day (Preparation, Baking & serving) the plan stays the one the recipe was made with ("Next: Start
+  // Dough · Sun 4:00am" was the 9:00am bake never accepted). Only when the bake time is the one change.
+  const keepAcceptedBakeTime=()=>{
+    if(!acceptedPlan?.bakeAt)return;
+    setEatTime(new Date(acceptedPlan.bakeAt));setStartTime(new Date(acceptedPlan.startTime));
+    if(acceptedPlan.preparationAt!==acceptedPlan.startTime)setPrefOffsetH((acceptedPlan.startTime-acceptedPlan.preparationAt)/3600000);
+    setTimingOverrides({});setDecisionSheet(null);
+    // Still stale only when another choice changed too (that one keeps its "Update my recipe").
+    if(generatedRecipeInputKey.current===null||generatedRecipeInputKey.current===recipeInputKey)setProtocolStale(false);
+  };
+  // A reload clears the stale flag but keeps the unaccepted bake time: the accepted plan's own bake is the test.
+  const pendingBakeTime=recipeGenerated&&!!acceptedPlan?.bakeAt&&!!eatTime&&+eatTime!==acceptedPlan.bakeAt;
+  const pendingBakeTimeOnly=pendingBakeTime&&protocolStale&&generatedRecipeInputKey.current===recipeInputKey;
+  useEffect(()=>{if(pendingBakeTime&&!mixExecution&&!execution&&(destination==='protocol'||destination==='service'))keepAcceptedBakeTime();},[pendingBakeTime,destination]); // eslint-disable-line react-hooks/exhaustive-deps
   // The weekday "No" (round 49, 2): once the planner's replan has landed, a clash opens the sheet over the Recipe; a
   // plan that fits makes the recipe again where the baker is ("Plan updated" names what moved).
   useEffect(()=>{
@@ -3833,7 +3850,8 @@ export default function Home() {
     // planner has a plan for it at this bake (or no bake time yet), else the one that fits (biga, else poolish, else
     // direct), judged by the planner's own check at this bake (earliestPrefermentBake, maxDays 0), to check like the rest.
     const pick = prefermentPreselection(carry.preferment ?? null);
-    if (pick) { choosePreferment(pick.type); confirmSetting('method', pick.type); setPrefPresetWhy(pick.why); steps.push(8); }
+    // Round 52 (8): a method preselected because it fits reads "As last time" when the last Custom recipe used it.
+    if (pick) { choosePreferment(pick.type); confirmSetting('method', pick.type); setPrefPresetWhy(pick.why === 'fits' && carry.prefermentUsed === pick.type ? 'last' : pick.why); steps.push(8); }
     if (steps.length) setPresetSteps(previous => [...new Set([...previous, ...steps])]);
     return steps.length > 0;
   }
@@ -3923,7 +3941,11 @@ export default function Home() {
     setManualOil(oilDefault(sk));
     setManualSugar(sugarDefault(sk));
     // A pizza count the baker chose survives a change of pizza style; only the ball weight follows the style.
-    if (!(qtyChosen && bakeType === 'pizza')) setNumItems(getBreadProtocol(sk)?.portions.count ?? STYLE_BALL_DEFAULTS[sk] ?? (bakeType === 'bread' ? 1 : tab === 'custom' ? 8 : 4));
+    // Round 52 (8, Nantes: 8 pizzas last week, 4 on the new bake): a new bake of a style made before starts from that
+    // bake's count (its most recent one on this device); else the style's default.
+    const lastCount = (() => { try { return listJournal().filter(e => e.styleKey === sk && e.id !== journalId && e.session?.recipeGenerated && Number.isInteger(e.numItems) && e.numItems > 0)
+      .sort((x, y) => y.updatedAt - x.updatedAt)[0]?.numItems; } catch { return undefined; } })();
+    if (!(qtyChosen && bakeType === 'pizza')) setNumItems(lastCount ?? getBreadProtocol(sk)?.portions.count ?? STYLE_BALL_DEFAULTS[sk] ?? (bakeType === 'bread' ? 1 : tab === 'custom' ? 8 : 4));
     if (STYLE_HAS_DIAMETER.includes(sk)) {
       const defaultD = STYLE_DEFAULT_DIAMETER[sk] ?? 30;
       setPizzaDiameter(defaultD);
@@ -5558,7 +5580,8 @@ export default function Home() {
     rememberLastEquipment({bakeType,oven:ovenPicked&&confirmed('oven',ovenType)?ovenType:null,mixer:mixerPicked&&confirmed('mixer',mixerType)?mixerType:null,
       yeast:yeastType&&yeastType!=='sourdough'&&confirmed('yeast',yeastType)?yeastType:null,
       kitchenTemp:kitchenAnswered?kitchenTemp:null,fridgeTemp:tab==='custom'?fridgeTemp:null,flour:flourChosen&&!archivedFlourNames.length&&!(styleKey&&STYLE_DEFAULT_BLENDS[styleKey])?flourBlend:null,
-      preferment:tab==='custom'&&prefermentChosen&&prefTapped===prefermentType&&yeastType!=='sourdough'?prefermentType:null});
+      preferment:tab==='custom'&&prefermentChosen&&prefTapped===prefermentType&&yeastType!=='sourdough'?prefermentType:null,
+      prefermentUsed:tab==='custom'&&prefermentChosen&&yeastType!=='sourdough'?prefermentType:null});
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [recipeGenerated, bakeType, ovenType, mixerType, yeastType, confirmedSettings, kitchenTemp, fridgeTemp, flourChosen, flourBlend, tab, prefermentChosen, prefermentType, prefTapped, adjustOpen]);
   // Round 51 (1): why a card is preselected is a tag on that card while it is ticked (never a floating line); a tap on
@@ -5596,6 +5619,12 @@ export default function Home() {
     let before: unknown[], now: unknown[];
     try { before = JSON.parse(generatedRecipeInputKey.current); now = JSON.parse(recipeInputKey); } catch { return generic; }
     const changed = now.map((v,i)=>JSON.stringify(v)!==JSON.stringify(before[i])?i:-1).filter(i=>i>=0);
+    // Round 52 (7): the bake time alone: said, with a way to keep the bake the recipe was made for.
+    if (!changed.length && pendingBakeTimeOnly && eatTime && acceptedPlan?.bakeAt) {
+      const was = formatBakeDateTime(new Date(acceptedPlan.bakeAt), locale);
+      return {sentence: fr ? `Vous avez modifié l’heure de cuisson : ${formatBakeDateTime(eatTime, locale)}.` : `You changed the bake time to ${formatBakeDateTime(eatTime, locale)}.`,
+        undo: {label: fr ? `Garder ${was}` : `Keep ${was}`, run: keepAcceptedBakeTime}};
+    }
     if (changed.length !== 1) return generic;
     const i = changed[0], old = before[i];
     const temp = (c:number) => `${displayTemp(c,units,fr?'fr':'en')}`;
@@ -5759,6 +5788,8 @@ export default function Home() {
     const stepWhat=/^(Start Dough|Pétrir la pâte)$/i.test(raw)?(fr?'pétrir':'kneading'):raw.charAt(0).toLowerCase()+raw.slice(1);
     const tail=fr?` (première étape : ${stepWhen}, ${stepWhat})`:` (first step: ${stepWhen}, ${stepWhat})`;
     if(daysAhead<=0)return <p data-plan-cue style={style}>{link(fr?'Faites vos courses maintenant':'Shop now')}{tail}</p>;
+    // Round 52 (P2, Edinburgh: "Shop today" at 9:17pm on a Saturday): from 8pm the shops are for tomorrow morning.
+    if(daysAhead===1&&new Date(now).getHours()>=20)return <p data-plan-cue style={style}>{link(fr?'Faites vos courses demain matin':'Shop tomorrow morning')}{tail}</p>;
     if(daysAhead===1)return <p data-plan-cue style={style}>{link(fr?'Faites vos courses aujourd’hui':'Shop today')}{tail}</p>;
     const eve=new Date(+firstDay-86400000);
     const evening=fr?`${dayName(eve)} soir`:`${dayName(eve)} evening`;
@@ -5829,6 +5860,9 @@ export default function Home() {
     ...(recipe?.preferment&&(prefermentType==='poolish'||prefermentType==='biga')?(()=>{const d=stageYeastDoses([recipe.preferment.prefYeastGrams,recipe.preferment.finalYeastGrams??0],locale);return {yeastStages:{pref:d.parts[0],final:d.parts[1],name:prefermentType}};})():{})}:null;
   const planSettled=recipeGenerated&&!protocolStale&&!planEdit&&!replanReturn&&!weekdayHost&&!planReplanPending&&!decisionSheet&&['recipe','shopping','protocol','service'].includes(destination);
   useEffect(()=>{if(planSettled&&!planRegenPending.current&&currentPlanSnap)acceptedSnapRef.current=currentPlanSnap;});
+  // Round 52 (7, Edinburgh: after a reload a bake-time move said only "Plan updated · Bake Sun 11:00am" while the yeast
+  // went 1.2 → 1.8 g): the amounts the baker has are known again once the restored plan is settled.
+  useEffect(()=>{if(planSettled&&!acceptedAmountsRef.current&&recipe)acceptedAmountsRef.current={yeast:recipeYeastTotal(recipe),flour:recipe.flour,yeastType,numItems};});
   const planChangeList=changeBase?planChanges(changeBase,currentPlanSnap,locale):[];
   const planInlineNote = planNote ? <span role="status" data-plan-note style={{display:'block',padding:'2px 0 8px',fontSize:14,lineHeight:1.5,color:'var(--ash)'}}>
     <span style={{color:'var(--sage-text)',fontWeight:600}}>{fr?'Recette mise à jour':'Recipe updated'}</span>
@@ -5927,7 +5961,11 @@ export default function Home() {
     if(!barLineModel||!barNext||bakedDone)return null;
     const at=Math.round(barNext.at/900000)*900000;
     const row=barLineModel.rows.find(r=>+r.at===at);
-    return nowState(barLineModel,Date.now(),{key:row?.keys[0]??'',label:barNext.title,at:barNext.at},locale);
+    // Round 52 (2): the last take-out ticked before its time: the dough is out of the fridge.
+    const outs=barLineModel.rows.filter(r=>r.keys.some(k=>/^cold-out/.test(k)));
+    const lastOut=outs[outs.length-1];
+    const outEarly=!!lastOut&&+lastOut.at>Date.now()&&!!guideClock?.done?.some(t=>Math.abs(t-+lastOut.at)<=15*60000);
+    return nowState(barLineModel,Date.now(),{key:row?.keys[0]??'',label:barNext.title,at:barNext.at},locale,{outEarly});
   })();
   // Round 46 (C): the strip has no dots: the caption and the dots' tap targets went with them (steps live in Preparation).
   const journeyNext = (()=>{
@@ -5942,11 +5980,11 @@ export default function Home() {
       // Round 44 (owner B), once the plan has started: one line at 320 px. A hands-on step reads "<step> · now"; a wait reads
       // where the dough is and the next step's time, "In the fridge · out 3:30pm" (the countdown sits on the line's Now
       // mark); screen readers hear the whole sentence. The step name may shorten with an ellipsis, the time never.
-      if(barLineModel&&barWait&&barNowLine)return {text:barNowLine.text,tail:' '+barNowLine.time,sr:barNowLine.full,now:true};
+      if(barLineModel&&barWait&&barNowLine)return {text:barNowLine.text,tail:barNowLine.time?' '+barNowLine.time:'',sr:barNowLine.full,now:true};
       // Round 48 (2): the current step reads "Now: Spread the dough in the tray" (it read "… · now", the word last).
       if(barLineModel&&(guideClock.kind==='now'||guideClock.at<=now))return {text:(fr?'Maintenant : ':'Now: ')+barStepTitle(guideClock.title),tail:'',sr:`${fr?'Maintenant : ':'Now: '}${guideClock.title}`,now:true};
       if(guideClock.kind==='now'||guideClock.at<=now)return barNext(fr?'Maintenant : ':'Now: ',guideClock.title);
-      if(barNowLine)return {text:barNowLine.text,tail:' '+barNowLine.time,sr:barNowLine.full,now:true};
+      if(barNowLine)return {text:barNowLine.text,tail:barNowLine.time?' '+barNowLine.time:'',sr:barNowLine.full,now:true};
       return barNext(fr?'Ensuite : ':'Next: ',clockNext!.title,whenOf(new Date(clockNext!.at)));
     }
     const next=[...planCalendarEvents(now),{key:'bake',at:eatTime,label:bakeCalendarLabel}].filter(e=>+e.at>now).sort((a,b)=>+a.at-+b.at)[0];
@@ -5967,7 +6005,7 @@ export default function Home() {
     stepLabel={showStepInBar?currentSubsection:undefined} steps={journeySteps} recipeReady={!!recipeGenerated} summary={journeySummary} nextStep={journeyNext}
     headline={styleKey?(qtyChosen?bakeHeadline(bakeType,styleKey,numItems,eatTime,locale):styleDisplayName(styleKey)):undefined} bakeTimeSet={!!eatTime}
     // Round 46 (C): the strip of the dough's places replaces the dots; hidden on a short bake with one place.
-    line={barLineModel&&stripShown(barLineModel)?<BakeLineStrip model={barLineModel} now={Date.now()} left={barNowLine?.left} until={barNext?(()=>{const t=barStepTitle(barNext.title);return t.charAt(0).toLowerCase()+t.slice(1);})():null} locale={locale}/>:undefined} /> : null;
+    line={barLineModel&&stripShown(barLineModel)?<BakeLineStrip model={barLineModel} now={Date.now()} left={barNowLine?.left} due={!!barNowLine?.due} mixed={!!mixExecution||execution?.method==='none'} until={barNext?(()=>{const t=barStepTitle(barNext.title);return t.charAt(0).toLowerCase()+t.slice(1);})():null} locale={locale}/>:undefined} /> : null;
 
   // Toppings are planned with the dough, before buying: Recipe → Toppings → Shopping list.
   // A plain loaf (tartine family) goes on to the Shopping list; its tartines stay optional in Your bake
@@ -6208,41 +6246,9 @@ export default function Home() {
   // first feed) too, even days ahead: a beginner reading the key steps missed Thursday night's take-out and feed.
   // Round 37 (17): the weekday question left unanswered while the plan has hands-on steps on a weekday daytime:
   // one line under the plan, answered as the question is (profile.weekdayAsked, the weekday daytimes on "No").
-  const weekdayLine = (()=>{
-    if(!recipeGenerated||weekdayLineAnswered||!schedule||!eatTime)return null;
-    const prof=loadProfile();
-    if(prof?.weekdayAsked||blocks.some(b=>b.label.startsWith('Work · ')))return null;
-    const work=(prof?.blockers??DEFAULT_BLOCKERS).work;
-    const now=Date.now();
-    const days=recurringBlockEntries('work',{...work,enabled:true},new Date(now),eatTime);
-    const steps=(schedule.availabilityActions??[]).filter(a=>a.id!=='bake'&&+a.at>now);
-    // Round 48 (9): the steps that fall there are the reason for the question.
-    const hits=steps.filter(a=>days.some(d=>busyHit(a,+d.blockStart,+d.blockEnd))).sort((a,b)=>+a.at-+b.at);
-    return hits.length?{days,work,hits}:null;
-  })();
-  const answerWeekdayLine=(free:boolean)=>{
-    const previous=loadProfile()?.blockers??DEFAULT_BLOCKERS;
-    updateProfile({weekdayAsked:true,blockers:{...previous,work:{...previous.work,enabled:!free}}});
-    setWeekdayLineAnswered(true);
-    if(free||!weekdayLine)return;
-    // No: the weekday daytimes join this bake's busy times and the plan is made again in place, its clash asked once in
-    // the "Before your recipe" sheet over the Recipe (round 49, 2; round 48 had moved the baker to the bake time).
-    setBlocks([...blocks,...weekdayLine.days.map(d=>({from:d.blockStart,to:d.blockEnd,label:d.label}))].sort((a,b)=>+a.from-+b.from));
-    setPlanReplanPending(true);
-    // Round 49 (2, owner): the replan happens here, on the Recipe; a clash opens "Before your recipe" over it.
-    setPlanEdit(null);setPreheatEdit(false);
-    setWeekdayHost({from:+startTime,settled:false});
-  };
-  const weekdayLineView = weekdayLine ? <p data-weekday-line role="status" style={{margin:'8px 0 0',fontSize:15,lineHeight:1.5,color:'var(--ash)'}}>
-    {/* Round 42 (4): one line, only while the weekday question is unanswered and the plan has weekday-daytime steps. */}
-    {(()=>{const h=weekdayLine.hits,first=h[0];const name=(a:{id:string;at:Date})=>{const e=planCalendarEvents(+a.at-60000).find(x=>Math.abs(+x.at-+a.at)<60000);return e?.label??(fr?'Une étape':'A step');};
-      const more=h.length>1?(fr?` et ${h.length-1} autre${h.length>2?'s':''}`:` and ${h.length-1} more`):'';
-      const range=hoursRange(weekdayLine.work.from,weekdayLine.work.to,fr,true);
-      return fr?`${name(first)} ${formatPlanTime(first.at,locale)}${more} tombe${h.length>1?'nt':''} en journée en semaine (${range}). Êtes-vous libre ? `:`${name(first)} ${formatPlanTime(first.at,locale)}${more} ${h.length>1?'fall':'falls'} on a weekday daytime (${range}). Free then? `;})()}
-    <span style={{display:'inline-flex',gap:16,verticalAlign:'middle'}}>
-      <button type="button" data-weekday-free onClick={()=>answerWeekdayLine(true)} style={{minHeight:44,padding:'10px 0',border:0,background:'transparent',font:'inherit',color:'var(--terra)',textDecoration:'underline',textUnderlineOffset:3,cursor:'pointer'}}>{fr?'Oui':'Yes'}</button>
-      <button type="button" data-weekday-busy onClick={()=>answerWeekdayLine(false)} style={{minHeight:44,padding:'10px 0',border:0,background:'transparent',font:'inherit',color:'var(--terra)',textDecoration:'underline',textUnderlineOffset:3,cursor:'pointer'}}>{fr?'Non':'No'}</button>
-    </span></p> : null;
+  // Round 52 (4, owner): the Recipe never asks about a busy time the baker did not switch on (round 42's weekday line asked
+  // "… falls on a weekday daytime (9am–6pm). Free then?" with the preset off: Nantes read it against "No steps during
+  // your busy times"). Busy times switched on are asked once, in the "Before your recipe" sheet.
   // Round 49 (2): the one planner while the weekday "No" replans, unseen but for its "Before your recipe" sheet.
   const weekdaySheetHost = weekdayHost && destination==='recipe' ? <div className="bh-plan-sheet-only" data-weekday-host aria-busy={!weekdayHost.settled||undefined}>
     {tab==='custom'?renderCustomScheduler(customStarterStepId !== null?'plan':'all',{sheetHost:true}):renderSimpleScheduler({sheetHost:true})}</div> : null;
@@ -6300,6 +6306,7 @@ export default function Home() {
           // which is also the moment it becomes useful: it is how they switch
           // Pizza <-> Pain.
           onNewSession={bakeType ? requestNewSession : undefined}
+          onLogo={bakeType && !showProductHome ? () => { saveSession(buildSessionPayload()); try { sessionStorage.removeItem('bh_locale_resume'); } catch {} window.location.assign(fr ? '/fr' : '/'); } : undefined}
           onContinueBake={() => { setShowProductHome(false); setShowWelcomeBack(false); if(pendingSession) { applySession(pendingSession); setPendingSession(null); } }}
           hasCurrentBake={!!bakeType || !!pendingSession}
           onOpenLocalBake={openLocalBake}
@@ -6996,7 +7003,7 @@ export default function Home() {
                           {executionClash && <p data-plan-clash role="status" style={{margin:'0 0 8px',fontSize:15,color:'var(--char)'}}>{planClashText}</p>}
                           {entryNightView('recipe')}
                           {shortOutLine && <p data-short-out style={{margin:'0 0 8px',fontSize:15,color:'var(--char)'}}>{shortOutLine}</p>}
-                                                    {eatTime && (schedule || planEdit) && !isUnleavened && <RecipePlanCard fr={fr} locale={locale} startAt={firstRecipeAction} startLabel={firstRecipeActionLabel} bakeAt={eatTime} bakeEnd={recipeBakeEnd} steps={recipePlanSteps} startKey={recipeStartKey} startBusy={recipeStartBusy} editable={planEditable} editing={preheatEdit?'preheat':planEdit==='pref'?'preferment':planEdit} onEditTime={key=>{if(key==='preheat'){setPlanEdit(null);setPreheatEdit(v=>!v);return;}setPreheatEdit(false);setPlanEdit(current=>{const next=key==='preferment'?'pref':'mix';return current===next?null:next;});}} editor={preheatEdit?preheatEditor:planEditor} notice={planNote?{key:planNote.key,node:planInlineNote}:null} notes={planRowNotes} {...planLine} moreLabel={planMoreLabel} onMore={editRecipeTiming} cue={planCueView}/>}{weekdayLineView}{weekdaySheetHost}
+                                                    {eatTime && (schedule || planEdit) && !isUnleavened && <RecipePlanCard fr={fr} locale={locale} startAt={firstRecipeAction} startLabel={firstRecipeActionLabel} bakeAt={eatTime} bakeEnd={recipeBakeEnd} steps={recipePlanSteps} startKey={recipeStartKey} startBusy={recipeStartBusy} editable={planEditable} editing={preheatEdit?'preheat':planEdit==='pref'?'preferment':planEdit} onEditTime={key=>{if(key==='preheat'){setPlanEdit(null);setPreheatEdit(v=>!v);return;}setPreheatEdit(false);setPlanEdit(current=>{const next=key==='preferment'?'pref':'mix';return current===next?null:next;});}} editor={preheatEdit?preheatEditor:planEditor} notice={planNote?{key:planNote.key,node:planInlineNote}:null} notes={planRowNotes} {...planLine} moreLabel={planMoreLabel} onMore={editRecipeTiming} cue={planCueView}/>}{weekdaySheetHost}
                         </div>
                       )}
                     </>
@@ -7872,7 +7879,7 @@ export default function Home() {
                           {executionClash && <p data-plan-clash role="status" style={{margin:'0 0 8px',fontSize:15,color:'var(--char)'}}>{planClashText}</p>}
                           {entryNightView('recipe')}
                           {shortOutLine && <p data-short-out style={{margin:'0 0 8px',fontSize:15,color:'var(--char)'}}>{shortOutLine}</p>}
-                                                    {eatTime && (schedule || planEdit) && !isUnleavened && <RecipePlanCard fr={fr} locale={locale} startAt={firstRecipeAction} startLabel={firstRecipeActionLabel} bakeAt={eatTime} bakeEnd={recipeBakeEnd} steps={recipePlanSteps} startKey={recipeStartKey} startBusy={recipeStartBusy} editable={planEditable} editing={preheatEdit?'preheat':planEdit==='pref'?'preferment':planEdit} onEditTime={key=>{if(key==='preheat'){setPlanEdit(null);setPreheatEdit(v=>!v);return;}setPreheatEdit(false);setPlanEdit(current=>{const next=key==='preferment'?'pref':'mix';return current===next?null:next;});}} editor={preheatEdit?preheatEditor:planEditor} notice={planNote?{key:planNote.key,node:planInlineNote}:null} notes={planRowNotes} {...planLine} moreLabel={planMoreLabel} onMore={editRecipeTiming} cue={planCueView}/>}{weekdayLineView}{weekdaySheetHost}
+                                                    {eatTime && (schedule || planEdit) && !isUnleavened && <RecipePlanCard fr={fr} locale={locale} startAt={firstRecipeAction} startLabel={firstRecipeActionLabel} bakeAt={eatTime} bakeEnd={recipeBakeEnd} steps={recipePlanSteps} startKey={recipeStartKey} startBusy={recipeStartBusy} editable={planEditable} editing={preheatEdit?'preheat':planEdit==='pref'?'preferment':planEdit} onEditTime={key=>{if(key==='preheat'){setPlanEdit(null);setPreheatEdit(v=>!v);return;}setPreheatEdit(false);setPlanEdit(current=>{const next=key==='preferment'?'pref':'mix';return current===next?null:next;});}} editor={preheatEdit?preheatEditor:planEditor} notice={planNote?{key:planNote.key,node:planInlineNote}:null} notes={planRowNotes} {...planLine} moreLabel={planMoreLabel} onMore={editRecipeTiming} cue={planCueView}/>}{weekdaySheetHost}
                         </div>
                       )}
                     </>

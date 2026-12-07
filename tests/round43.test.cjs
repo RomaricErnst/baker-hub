@@ -53,9 +53,9 @@ test('the summary leads: EN and FR',()=>{
 test('busy times: hatched, named, "Nothing to do until 3:30pm", never a step count',()=>{
  const {model}=lineFor(plan());
  assert.equal(model.busy.length,1);
- assert.equal(model.busy[0].label,'Asleep until 7:00am'); // round 44: one line, the next morning without its day
+ assert.equal(model.busy[0].label,'Asleep 11pm–7am'); // round 52 (P2): the start too; round 44: one line, the next morning without its day
  assert.equal(model.busy[0].note,'nothing to do until 3:30pm');
- assert.equal(lineFor(plan(),{locale:'fr'}).model.busy[0].label,'Sommeil jusqu’à 7h00');
+ assert.equal(lineFor(plan(),{locale:'fr'}).model.busy[0].label,'Sommeil 23h–7h');
  assert.equal(lineFor(plan(),{locale:'fr'}).model.busy[0].note,'rien à faire avant 15h30');
  for(const b of model.busy) assert.doesNotMatch(`${b.label} ${b.note??''}`,/\bsteps?\b|\d+ étape|Work|travail/i);
  // The busy part of the fridge gap carries the label; the fridge's own label stays in its first part.
@@ -72,7 +72,7 @@ test('a step in busy time is its own dot with a gold ring (the rows\' busy tag),
  const folds=model.rows.find(r=>r.keys.includes('folds'));
  assert.equal(folds.busy,true);
  assert.equal(model.rows.filter(r=>r.busy).length,1);
- assert.equal(model.busy[0].label,'School run until 8:00pm');
+ assert.equal(model.busy[0].label,'School run 7pm–8pm'); // round 52 (P2)
  assert.match(model.summary,/1 step in your busy times\.$/);
 });
 
@@ -169,7 +169,7 @@ test('render: the rows are the list, the rail is aria-hidden, a hidden summary l
  assert.equal((html.match(/<li data-line-gap/g)||[]).length,0);
  assert.ok((html.match(/<li aria-hidden="true" data-line-gap/g)||[]).length>0);
  assert.match(html,/data-line-spell-label="true"[^>]*>Fridge · 18 h 45</);
- assert.match(html,/Asleep until 7:00am<span data-line-busy-note="true"> · nothing to do until 3:30pm/);
+ assert.match(html,/Asleep 11pm–7am<span data-line-busy-note="true"> · nothing to do until 3:30pm/);
  assert.doesNotMatch(html,/#?(?:red|C4522A|ff0000)|⚠|Work/i);
  // Every gutter and gap is aria-hidden.
  const mini=renderToStaticMarkup(React.createElement(BakeLineMini,{model}));

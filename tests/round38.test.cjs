@@ -24,7 +24,9 @@ test('1: every path of the water line; the same water reads the same in any kitc
   // The owner's case: 23 °C water is "cool to the touch" in a 19 °C and a 15 °C kitchen alike.
   assert.match(line({ targetTemp: 23, kitchenTemp: 19 }), /^cool to the touch, about 23\s?°C$/);
   assert.match(line({ targetTemp: 23, kitchenTemp: 15 }), /^cool to the touch, about 23\s?°C$/);
-  assert.match(line({ targetTemp: 29, kitchenTemp: 22, locale: 'fr' }), /^à peine fraîche, environ 29\s?°C$/);
+  // Round 52 (P2, Nantes): tepid water warmer than the kitchen is barely warm; in a warmer kitchen, barely cool.
+  assert.match(line({ targetTemp: 29, kitchenTemp: 22, locale: 'fr' }), /^à peine tiède, environ 29\s?°C$/);
+  assert.match(line({ targetTemp: 29, kitchenTemp: 30, source: 'tap', measuredWaterTemp: 18, locale: 'fr' }), /^à peine fraîche, environ 29\s?°C$/);
   assert.match(line({ targetTemp: 35, kitchenTemp: 22, locale: 'fr' }), /^tiède, environ 35\s?°C$/);
   assert.match(line({ targetTemp: 40, kitchenTemp: 22 }), /^warm, about 40\s?°C$/);
   // A measured or fridge source without ice says the feel too (was "about 23 °C").
@@ -44,7 +46,7 @@ test('1: the small cooling line and Maestro use the same words', () => {
   assert.match(coolWaterLine(405, 29, 'metric', false), /^405\s?g of barely cool water, about 29/);
   assert.match(coolWaterLine(405, 29, 'metric', true), /^405\s?g d’eau à peine fraîche, à environ 29/);
   const src = fs.readFileSync(require.resolve('../app/utils/maestroContext.ts'), 'utf8');
-  assert.match(src, /target water temp \$\{Math\.round\(recipe\.waterTemp\)\}°C \(\$\{waterFeelWords\(recipe\.waterTemp, false\)\}\)/);
+  assert.match(src, /target water temp \$\{Math\.round\(recipe\.waterTemp\)\}°C \(\$\{waterFeelWords\(recipe\.waterTemp, false, kitchenTemp\)\}\)/);
 });
 
 // ── 2. Sourdough Start now with a starter at its peak now ────────────────────────────────────────────────────────

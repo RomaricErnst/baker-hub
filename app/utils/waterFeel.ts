@@ -14,9 +14,13 @@ export function waterFeel(targetC: number): WaterFeel {
   const c = Math.round(targetC);
   return c <= WATER_FEEL_BANDS.coldTo ? 'cold' : c <= WATER_FEEL_BANDS.coolTo ? 'cool' : c <= WATER_FEEL_BANDS.barelyCoolTo ? 'barelyCool' : c <= WATER_FEEL_BANDS.lukewarmTo ? 'lukewarm' : 'warm';
 }
-/** "cool to the touch" / « fraîche au toucher » … the phrase before ", about 23 °C". */
-export function waterFeelWords(targetC: number, fr: boolean): string {
+/** "cool to the touch" / « fraîche au toucher » … the phrase before ", about 23 °C". Round 52 (P2, Nantes: « à peine
+ *  fraîche, environ 27 °C » in a 21 °C kitchen): water in the tepid band that is warmer than the kitchen is "barely
+ *  warm" / « à peine tiède » (the hand that has been in the room feels it warm); in a warmer kitchen it stays "barely
+ *  cool". */
+export function waterFeelWords(targetC: number, fr: boolean, kitchenC?: number): string {
   const f = waterFeel(targetC);
+  if (f === 'barelyCool' && kitchenC !== undefined && Math.round(targetC) > Math.round(kitchenC)) return fr ? 'à peine tiède' : 'barely warm';
   return fr
     ? { cold: 'froide', cool: 'fraîche au toucher', barelyCool: 'à peine fraîche', lukewarm: 'tiède', warm: 'chaude' }[f]
     : { cold: 'cold', cool: 'cool to the touch', barelyCool: 'barely cool', lukewarm: 'lukewarm', warm: 'warm' }[f];

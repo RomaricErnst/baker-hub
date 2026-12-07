@@ -390,7 +390,7 @@
       "mixing": "Frasage et pétrissage",
       "bulkFerm": "Pointage",
       "coldBulk": "Pousse au froid — pâton",
-      "divideBall": "Division et boulage",
+      "divideBall": "Diviser et façonner",
       "coldBalls": "Pâtons au réfrigérateur",
       "restRT": "Sortir du froid — détente",
       "rtWarmup": "Détente à température ambiante",
@@ -686,7 +686,7 @@
       "coldRetardWhole": "Pointage au froid",
       "coldRetard": "Pointage au froid",
       "divideShape": "Division et façonnage",
-      "divideBall": "Division et boulage",
+      "divideBall": "Diviser et façonner",
       "coldProof": "Apprêt froid",
       "coldRetardBalls": "Pâtons au réfrigérateur",
       "finalProof": "Apprêt",
@@ -1051,7 +1051,7 @@
         "steps": [
           {
             "bold": "Pesez et divisez en parts égales",
-            "note": "utilisez une balance — sans balance les boules seront inégales"
+            "note": "utilisez une balance — sans balance les pâtons seront inégaux"
           },
           {
             "bold": "Préfaçonnage : repliez les bords du pâton vers le centre",
@@ -1062,7 +1062,7 @@
             "note": "glissez-la vers vous sur surface non farinée — crée la tension"
           },
           {
-            "bold": "Placez dans des boîtes à pâtons ou bols",
+            "bold": "Placez dans une boîte couverte ou sur une plaque farinée",
             "note": "clé en bas, bien espacées"
           }
         ],
@@ -1087,8 +1087,8 @@
     "coldBalls": {
       "steps": [
         {
-          "bold": "Couvrez chaque boîte hermétiquement",
-          "note": "les boules ne doivent pas sécher au froid"
+          "bold": "Couvrez bien la boîte ou la plaque",
+          "note": "les pâtons ne doivent pas sécher au froid"
         },
         {
           "bold": "Empilez au frigo — étagère du fond",
@@ -1096,26 +1096,26 @@
         }
       ],
       "watchFor": [
-        "Les boules gonfleront légèrement au frigo — 20-40 % de pousse est normal",
-        "Les boules froides sont fermes et faciles à manipuler — c’est exactement ce qu’on veut",
-        "Après 24 h+ les boules auront un gluten détendu et seront très extensibles une fois réchauffées"
+        "Les pâtons gonfleront légèrement au frigo — 20-40 % de pousse est normal",
+        "Les pâtons froids sont fermes et faciles à manipuler — c’est exactement ce qu’on veut",
+        "Après 24 h+ les pâtons auront un gluten détendu et seront très extensibles une fois réchauffées"
       ],
       "pitfalls": [
-        "Sur-fermentation au froid : boules gonflées de plus de 100 % au frigo — enfournez immédiatement",
+        "Sur-fermentation au froid : pâtons gonflés de plus de 100 % au frigo — enfournez immédiatement",
         "Un pâton qui se déchire à l’étirage est encore trop froid — laissez-le plus longtemps, ou ouvrez-le plus doucement"
       ]
     },
     "finalProof": {
       "removeFridge": {
-        "bold": "Sortez les boules du frigo",
+        "bold": "Sortez les pâtons du frigo",
         "note": "gardez couvert — le repos détend le gluten ; une pâte longuement fermentée et souple peut toutefois s’étirer encore fraîche"
       },
       "alreadyShaped": {
-        "bold": "Les boules sont déjà façonnées",
+        "bold": "Les pâtons sont déjà façonnés",
         "note": "gardez couvert et surveillez juste l’apprêt"
       },
       "shapeBalls": {
-        "bold": "Façonnez les boules",
+        "bold": "Façonnez les pâtons",
         "note": "serrez et glissez — peau tendue, puis gardez couvert (pas besoin de source de chaleur)"
       },
       "keepCovered": {

@@ -18,14 +18,14 @@ test('1: "Next step" follows the clock, names the step and its time, never ticks
   // Round 48 (2): measured against the step the bar names (barStep); an over step is never named.
   // Round 50 (3, owner): the clock's due action, never the open card; "Then" when the due step is the open card.
   assert.match(guide, /const due: Due \| null = guideMark/);
-  assert.match(guide, /const then = openHere > 0 && openHere === due\.step;/);
+  assert.match(guide, /const dueNow = target\.at <= now \+ 60000;/); // round 52 (1): no "Then" on the due card
   // The label carries the step's name and time; short name only when two lines are too few, never a bare "Next step ↓".
   assert.match(guide, /const full = `\$\{lead\}\$\{colon\}\$\{title\}\$\{when \? ` · \$\{when\}` : ''\} ↓`;/);
   assert.match(guide, /const short = `\$\{lead\}\$\{colon\}\$\{barStepTitle\(title\)\}/);
   assert.match(guide, /<FitCta lines=\{2\}/);
   // It only opens the step (navigateGuideStep), never a completion.
   const call = guide.slice(guide.indexOf('<FitCta lines={2}'), guide.indexOf('<FitCta lines={2}') + 400);
-  assert.match(call, /onClick=\{\(\) => navigateGuideStep\(go\)\}/);
+  assert.match(call, /onClick=\{\(\) => \{ foldScrollRef\.current = foldId; navigateGuideStep\(go\); \}\}/);
   assert.doesNotMatch(call, /onDone|toggleStepCompletion|setDoneSteps/);
 });
 

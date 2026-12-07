@@ -6,8 +6,14 @@ export function riseBand(w: number | null | undefined): RiseBand | null {
   if (typeof w !== 'number' || !Number.isFinite(w)) return null;
   return w < 250 ? 'day' : w < 300 ? 'overnight' : 'days';
 }
-export function riseFitText(band: RiseBand, locale: string): string {
+export function riseFitText(band: RiseBand, locale: string, plan?: RiseBand | null): string {
   const fr = locale === 'fr';
+  // Round 52 (P2, Singapore: "A good fit for a same-day rise" on the flour of an overnight plan, nothing said about it):
+  // once a recipe exists the line says how the flour's range sits beside the plan, in the same words.
+  if (plan === band) return band === 'day' ? (fr ? 'Convient bien à votre planning (dans la journée)' : 'A good fit for your plan (same day)')
+    : band === 'overnight' ? (fr ? 'Convient bien à votre planning (une nuit au frigo)' : 'A good fit for your plan (a night in the fridge)')
+    : (fr ? 'Convient bien à votre planning (2–3 jours au frigo)' : 'A good fit for your plan (2–3 days in the fridge)');
+  if (plan) return `${riseFitText(band, locale)} · ${fr ? 'votre planning' : 'your plan'} : ${riseChipLabel(plan, locale).toLowerCase()}`.replace(' : ', fr ? ' : ' : ': ');
   return band === 'day' ? (fr ? 'Convient bien à une pousse dans la journée' : 'A good fit for a same-day rise')
     : band === 'overnight' ? (fr ? 'Convient bien à une nuit au frigo' : 'A good fit for a night in the fridge')
     : (fr ? 'Convient bien à 2–3 jours au frigo' : 'A good fit for 2–3 days in the fridge');

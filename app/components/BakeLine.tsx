@@ -56,9 +56,8 @@ export function Part({ part, fr }: { part: LinePart; fr: boolean }) {
       {part.starter.map((s, i) => <span key={i} data-line-starter={s.kind} style={{ position: 'absolute', top: `${s.from * 100}%`, bottom: `${(1 - s.to) * 100}%`,
         left: s.kind === 'ready' ? LANE_X - 1 : LANE_X + 1, width: s.kind === 'ready' ? 6 : 2, borderRadius: 3,
         background: s.kind === 'ready' ? 'rgba(107,122,90,0.45)' : 'var(--sage)' }} />)}
-      {part.folds.map((f, i) => <span key={`f${i}`} style={{ position: 'absolute', left: RAIL_X - 3, width: RAIL_W + 6, height: 2, top: `${f * 100}%`, background: 'var(--char)' }} />)}
-      {part.broken && <span data-line-break style={{ position: 'absolute', left: RAIL_X - 5, width: RAIL_W + 10, top: text ? 'calc(100% - 9px)' : '50%', height: 6, marginTop: -3,
-        borderTop: '2px solid var(--smoke)', borderBottom: '2px solid var(--smoke)', background: 'var(--warm)', transform: 'skewY(-20deg)' }} />}
+      {/* Round 52 (P2, Edinburgh): no unexplained marks on the rail: the folds' short ticks and the "//" of a shortened
+          spell are gone (the folds are a row, and a long spell says its length in words). */}
     </span>
     {text && <span style={{ position: 'relative', alignSelf: part.broken ? 'flex-start' : 'center', padding: part.broken ? '8px 0 16px 4px' : '6px 0 6px 4px', display: 'flex', flexDirection: 'column', gap: part.spellLabel && part.busyLabel ? 10 : 2 }}>
       {part.spellLabel && <span data-line-spell-label style={{ fontSize: 15, fontWeight: 600, color: 'var(--char)', fontVariantNumeric: 'tabular-nums' }}>{part.spellLabel}</span>}
@@ -305,42 +304,35 @@ export function stripLayout(segs: StripSegment[], width: number, labelPx: (label
   // segments give way first, to their length before their label).
   // The preferment keeps its name ("Poolish"), the dough's places their length.
   const dur = segs.map(s => s.place === 'pref' ? s.label.split(' ')[0] : s.label.replace(/^\D+\s/, ''));
-  // Round 50 (9): widths in proportion to time, each segment at least wide enough for its short word (its length, the
-  // preferment its name); a label shows where its proportional width holds it. Only when even the short words do not fit
-  // does the earlier layout (room for the words first) take over.
+  // Round 52 (P2, testers in Edinburgh, Nantes, Singapore): every segment says its place where it can ("Room 2 h 45",
+  // "Fridge 7 h 30"; a bare "2 h 45" or an unnamed fridge spell was unclear), and proportion is kept as order: a longer
+  // spell is never narrower than a shorter one (Nantes read "3 h" wider than "5 h"). Each segment starts with its full
+  // label; while the words do not fit, the shortest spell gives way first (to its length, then to nothing), fridge spells
+  // last; the room left is shared in proportion to time, which keeps the order.
   {
-    const minW = segs.map((s, i) => s.kind === 'oven' ? ovenW : !s.label ? 8 : labelPx(dur[i]) + 10);
-    if (minW.reduce((a, b) => a + b, 0) <= width) {
-      const len = segs.map(s => s.kind === 'oven' ? 0 : Math.max(0, s.to - s.from));
-      const fixed = new Set<number>(segs.map((s, i) => s.kind === 'oven' ? i : -1).filter(i => i >= 0));
-      let w = segs.map(() => 0);
-      for (let pass = 0; pass < segs.length; pass++) {
-        const free = width - [...fixed].reduce((a, i) => a + minW[i], 0);
-        const sum = segs.reduce((a, _, i) => a + (fixed.has(i) ? 0 : len[i]), 0) || 1;
-        w = segs.map((_, i) => fixed.has(i) ? minW[i] : free * len[i] / sum);
-        const under = segs.map((_, i) => i).filter(i => !fixed.has(i) && w[i] < minW[i]);
-        if (!under.length) break;
-        under.forEach(i => fixed.add(i));
+    const len = segs.map(s => s.kind === 'oven' ? 0 : Math.max(0, s.to - s.from));
+    const level: number[] = segs.map(s => s.kind === 'oven' || !s.label ? 0 : 2);
+    const need = (i: number) => segs[i].kind === 'oven' ? ovenW : level[i] === 2 ? labelPx(segs[i].label) + 12 : level[i] === 1 ? labelPx(dur[i]) + 10 : 8;
+    const ordered = (w: number[]) => {
+      const out = w.slice();
+      const idx = segs.map((_, i) => i).filter(i => segs[i].kind !== 'oven').sort((p, q) => len[p] - len[q]);
+      let max = 0;
+      for (const i of idx) { out[i] = Math.max(out[i], max); max = out[i]; }
+      return out;
+    };
+    for (let guard = 0; guard < segs.length * 2 + 1; guard++) {
+      const w = ordered(segs.map((_, i) => need(i)));
+      const total = w.reduce((x, y) => x + y, 0);
+      if (total <= width) {
+        const spare = width - total, sumLen = len.reduce((x, y) => x + y, 0) || 1;
+        const fin = w.map((v, i) => segs[i].kind === 'oven' ? v : v + spare * len[i] / sumLen);
+        let x = 0;
+        return segs.map((s, i) => { const r = { x0: x, x1: x + fin[i], showLabel: level[i] === 2, ...(level[i] === 1 ? { short: dur[i] } : {}) }; x += fin[i]; return r; });
       }
-      // A segment one place word short of its label (at 320 px "Fridge 10 h 15" read "10 h 15") borrows the width it
-      // needs from the others' spare room, longest segments first, so the place words stay where they can.
-      const full = segs.map((s, i) => !s.label || s.kind === 'oven' ? minW[i] : labelPx(s.label) + 12);
-      const showsLabel = segs.map((_, i) => w[i] >= full[i]);
-      for (const i of segs.map((_, k) => k).filter(k => !showsLabel[k] && segs[k].label && segs[k].kind !== 'oven').sort((p, q) => len[q] - len[p])) {
-        const need = full[i] - w[i];
-        const floor = (j: number) => showsLabel[j] ? full[j] : minW[j];
-        const spare = segs.map((_, j) => j === i ? 0 : Math.max(0, w[j] - floor(j)));
-        const total = spare.reduce((a, b) => a + b, 0);
-        if (total < need) continue;
-        const next = w.map((v, j) => j === i ? full[i] : v - need * spare[j] / total);
-        // Never at the cost of proportion's order: a longer spell stays at least as wide as a shorter one.
-        const ordered = segs.every((_, p) => segs.every((__, q) => segs[p].kind === 'oven' || segs[q].kind === 'oven' || !(len[p] > len[q]) || next[p] >= next[q] - 0.5));
-        if (!ordered) continue;
-        w = next; showsLabel[i] = true;
-      }
-      let x = 0;
-      return segs.map((s, i) => { const label = !!s.label && s.kind !== 'oven' && w[i] >= labelPx(s.label) + 11.99;
-        const r = { x0: x, x1: x + w[i], showLabel: label, ...(!label && s.label && s.kind !== 'oven' ? { short: dur[i] } : {}) }; x += w[i]; return r; });
+      const pick = segs.map((_, i) => i).filter(i => level[i] > 0)
+        .sort((p, q) => (segs[p].kind === 'fridge' ? 1 : 0) - (segs[q].kind === 'fridge' ? 1 : 0) || level[q] - level[p] || len[p] - len[q])[0];
+      if (pick === undefined) break;
+      level[pick]--;
     }
   }
   const mode = segs.map(s => s.kind === 'oven' || !s.label ? 'none' : 'label') as ('label' | 'short' | 'none')[];
@@ -358,7 +350,7 @@ export function stripLayout(segs: StripSegment[], width: number, labelPx: (label
     const r = { x0: x, x1: x + w, showLabel: mode[i] === 'label', ...(mode[i] === 'short' ? { short: dur[i] } : {}) }; x += w; return r; });
 }
 
-export function BakeLineStrip({ model, now, left, until, locale }: { model: BakeLineModel; now: number; left?: string | null; until?: string | null; locale: string }) {
+export function BakeLineStrip({ model, now, left, until, due, mixed, locale }: { model: BakeLineModel; now: number; left?: string | null; until?: string | null; due?: boolean; mixed?: boolean; locale: string }) {
   const [ref, width] = useWidth(300);
   const fr = locale.startsWith('fr');
   const segs = stripSegments(model, locale);
@@ -370,16 +362,22 @@ export function BakeLineStrip({ model, now, left, until, locale }: { model: Bake
     const s = segs[i], L = layout[i];
     return L.x0 + (L.x1 - L.x0) * (t - s.from) / (s.to - s.from);
   };
-  const nowX = now >= model.from && now <= model.to ? at(now) : null;
+  // Round 52 (P2, Singapore): before the dough's first place (the starter's run-up, the strip starts at the mix) the Now
+  // tick stands just outside the strip's left end, never on its first segment.
+  const before = now < segs[0].from && now >= model.from;
+  const nowX = before ? 0 : now >= model.from && now <= model.to ? at(now) : null;
   // Round 48 (7): "Now · 5 h 15 until shaping" above the bar, clear of the segments' words: what the countdown counts to.
   // Round 50 (9): "Now" is said once on screen (the bar and Preparation say it): the tick's label is the countdown alone.
-  const leftText = nowX !== null && left ? (until ? (fr ? `${until.charAt(0).toUpperCase()}${until.slice(1)} dans ${left}` : `${left} until ${until}`) : (fr ? `encore ${left}` : `${left} left`)) : null;
+  // Round 52 (1): a step due now reads "fold 1 now" / « Rabat 1 maintenant » (never "0 min until fold 1").
+  const leftText = nowX !== null && due && until ? (fr ? `${until.charAt(0).toUpperCase()}${until.slice(1)} maintenant` : `${until} now`)
+    : nowX !== null && left ? (until ? (fr ? `${until.charAt(0).toUpperCase()}${until.slice(1)} dans ${left}` : `${left} until ${until}`) : (fr ? `encore ${left}` : `${left} left`)) : null;
   const lw = leftText ? leftText.length * 6.6 : 0;
   const day = (ms: number) => new Date(ms).toLocaleDateString(fr ? 'fr-FR' : enDateTag(), { weekday: 'short' });
   // Round 48 (7): the left end is the dough's own start ("Mixed Sat 7:00am", or the preferment's), never a starter feed
   // days before it.
   const first = segs[0];
-  const startWord = first.place === 'pref' ? first.label.split(' ')[0] : (fr ? 'Pétrie' : 'Mixed');
+  // Round 52 (P2): "Mix Fri 6:00pm" / « Pétrissage ven. 18h00 » until the mix is recorded ("Mixed" read as a fact before it).
+  const startWord = first.place === 'pref' ? first.label.split(' ')[0] : mixed ? (fr ? 'Pétrie' : 'Mixed') : (fr ? 'Pétrissage' : 'Mix');
   const start = `${startWord} ${day(first.from)} ${formatClock(new Date(first.from), locale)}`;
   const bakeRow = model.rows.find(r => r.bake);
   const bakeAt = bakeRow ? +bakeRow.at : model.to;
@@ -408,7 +406,7 @@ export function BakeLineStrip({ model, now, left, until, locale }: { model: Bake
           display: 'flex', alignItems: 'center', justifyContent: justify, padding: justify === 'center' ? undefined : '0 4px', overflow: 'hidden', whiteSpace: 'nowrap', fontSize: 12, fontWeight: 600, color: 'var(--char)', fontVariantNumeric: 'tabular-nums',
           borderLeft: i > 0 ? '1px solid var(--warm)' : undefined }}>{shown}</span>; })}
     </div>
-    {nowX !== null && <span data-strip-now style={{ position: 'absolute', left: nowX - 1, top: leftText ? 15 : 3, width: 2, height: 32, background: 'var(--char)', borderRadius: 1 }} />}
+    {nowX !== null && <span data-strip-now data-strip-now-before={before || undefined} style={{ position: 'absolute', left: before ? -5 : nowX - 1, top: leftText ? 15 : 3, width: 2, height: 32, background: 'var(--char)', borderRadius: 1 }} />}
     <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, marginTop: 4, fontSize: 12, color: 'var(--ash)', whiteSpace: 'nowrap' }}>
       <span data-strip-start>{start}</span><span data-strip-end>{end}</span>
     </div>

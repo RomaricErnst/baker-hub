@@ -32,10 +32,8 @@ test('2: the requested day is searched first (default plans, then its levers); a
 });
 
 test('3: the button follows the clock: the due action (a fold included), "Then" when its card is open; the bar agrees', () => {
-  assert.match(guide, /const FOLD_CURRENT_MS = 10 \* 60000;/);
-  assert.match(guide, /if \(fold && \(!next \|\| fold\.at <= next\.at\)\) return \{ title: fold\.title, at: fold\.at, step: fold\.step, cooking: false, fold: true \};/);
-  assert.match(guide, /const then = openHere > 0 && openHere === due\.step;/);
-  assert.match(guide, /const lead = then \? \(l === 'fr' \? 'Ensuite' : 'Then'\) : \(l === 'fr' \? 'Étape suivante' : 'Next step'\);/);
+  // Round 52 (1): no "Then" on the due card, folds current until the next hands-on moment (tests/round52.test.cjs).
+  assert.match(guide, /if \(fold && \(!next \|\| fold\.at <= next\.at\)\) return \{ title: fold\.title, at: fold\.at, step: fold\.step, cooking: false, fold: true, id: fold\.id \};/);
   assert.match(page, /const clockNext = guideClock \? \(guideClock\.action===false&&guideClock\.nextAction \? guideClock\.nextAction : \{title:guideClock\.title,at:guideClock\.at\}\) : null;/);
   // Landing scrolls to Now; finished days fold under their header.
   assert.match(guide, /scrollRowRef\.current = target; scrollOnlyRef\.current = true; setScrollNow\(n => n \+ 1\);/);
@@ -56,7 +54,7 @@ test('4: a tick more than 30 minutes early asks once, inline', () => {
 test('5: option cards and See which carry their day; one name per step; Back to the recommended time', () => {
   assert.match(picker, /`Bake \$\{optionWhen\(simpleSuggestion\.bake\)\}`/);
   assert.match(picker, /`Keep \$\{fmtCardDT\(pendingEatTime,isFr\)\}`/);
-  assert.match(picker, /\{simpleConflictName\(conflict\.action\)\} · \{optionWhen\(conflict\.action\.at\)\}/);
+  assert.match(picker, /\{simpleConflictName\(conflict\.action\)\} · \{optionWhen\(new Date\(Math\.round\(\+conflict\.action\.at\/900000\)\*900000\)\)\}/);
   assert.match(picker, /preferment: prefermentType==='biga' \? \['Préparer la biga', 'Make Biga'\]/);
   assert.match(read('app/components/ScheduleKeyTimings.tsx'), /\(recommended\)`/);
   assert.match(guide, /`Now \$\{nowDay\}\$\{formatClock\(new Date\(now\), l\)\} · nothing to do until \$\{until\}`/);

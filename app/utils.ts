@@ -2871,6 +2871,25 @@ export function calculateRecipe(
       ...(hasSecond ? [{ key: flourBlend.flour2!, pct: hasThird ? flourBlend.ratio2! : 100 - flourBlend.ratio1, custom: flourBlend.customFlour2Name }] : []),
       ...(hasThird ? [{ key: flourBlend.flour3!, pct: 100 - flourBlend.ratio1 - flourBlend.ratio2!, custom: flourBlend.customFlour3Name }] : []),
     ];
+    if (preferment && preferment.prefFlour > 0 && components.length > 1) {
+      // Round 52 (3, owner): the blend is the baker's choice for the whole dough: each flour is its chosen share of the
+      // total flour; the poolish or biga is made from the first flour, and the final dough takes the rest of each flour
+      // (80/20 asked read 84/16 when the blend was applied to the final dough only). Only when the first flour's share
+      // cannot hold the preferment's flour does it take what it needs, the others giving way in proportion.
+      let remaining = flour;
+      const grams = components.map((part, index) => { const g = index === components.length - 1 ? remaining : Math.round(flour * part.pct / 100); remaining -= g; return g; });
+      const deficit = Math.round(preferment.prefFlour) - grams[0];
+      if (deficit > 0) {
+        const others = grams.slice(1).reduce((x, y) => x + y, 0);
+        let left = deficit;
+        for (let i = 1; i < grams.length; i++) { const take = i === grams.length - 1 ? left : Math.round(deficit * grams[i] / others); grams[i] -= take; left -= take; }
+        grams[0] += deficit;
+      }
+      flourParts = components.map((part, index) => {
+        const definition = FLOUR_DATA[part.key];
+        return { key: part.key, name: part.custom ?? definition.name, nameFr: part.custom ?? definition.nameFr, grams: grams[index], pct: deficit > 0 ? grams[index] / flour * 100 : part.pct };
+      });
+    } else {
     const primaryFlour = preferment?.prefFlour ?? (sourdough ? Math.round(sourdough.starterGramsMid / 2) : 0);
     const addedFlour = flour - primaryFlour;
     let remaining = addedFlour;
@@ -2880,6 +2899,7 @@ export function calculateRecipe(
       const definition = FLOUR_DATA[part.key];
       return { key: part.key, name: part.custom ?? definition.name, nameFr: part.custom ?? definition.nameFr, grams: grams + (index === 0 ? primaryFlour : 0), pct: primaryFlour ? (grams + (index === 0 ? primaryFlour : 0)) / flour * 100 : part.pct };
     });
+    }
   }
 
   return {

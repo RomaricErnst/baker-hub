@@ -54,7 +54,7 @@ test('2: the water line never calls water under 34 °C lukewarm, nor names the r
       for (let target = 4; target <= 40; target++) {
         for (const source of ['room', 'fridge', 'tap', 'measured']) {
           const t = line({ targetTemp: target, kitchenTemp: kitchen, locale, source, measuredWaterTemp: source === 'tap' || source === 'measured' ? 18 : undefined });
-          if (target < 34) assert.doesNotMatch(t, /lukewarm|tiède/i, `${locale} ${kitchen} °C kitchen, ${target} °C water (${source}): ${t}`);
+          if (target < 34) assert.doesNotMatch(t.replace(/à peine tiède/, ''), /lukewarm|tiède/i, `${locale} ${kitchen} °C kitchen, ${target} °C water (${source}): ${t}`);
           assert.doesNotMatch(t, /warmer than the room|plus chaude que la pièce/);
         }
       }
@@ -62,7 +62,7 @@ test('2: the water line never calls water under 34 °C lukewarm, nor names the r
   }
   assert.match(line({ targetTemp: 23, kitchenTemp: 19, locale: 'en' }), /^cool to the touch, about 23/);
   assert.match(line({ targetTemp: 24, kitchenTemp: 20, locale: 'fr' }), /^fraîche au toucher, environ 24/);
-  assert.match(line({ targetTemp: 32, kitchenTemp: 22, locale: 'en' }), /^barely cool, about 32/);
+  assert.match(line({ targetTemp: 32, kitchenTemp: 22, locale: 'en' }), /^barely warm, about 32/);
   assert.match(line({ targetTemp: 35, kitchenTemp: 22, locale: 'en' }), /^lukewarm, about 35/);
   assert.match(line({ targetTemp: 22, kitchenTemp: 22, locale: 'en' }), /^room temperature, about 22/);
 });
@@ -169,14 +169,9 @@ test('12: Simple’s Recipe has a remembered Baker’s % toggle and an Adjust th
 });
 
 // ── 17. The unanswered weekday question, under the plan ─────────────────────────────────────────────────────────
-test('17: one line under the plan when the weekday question is unanswered and a step sits in a weekday daytime', () => {
+test('17: (round 52, 4) no question about a busy time the baker did not switch on', () => {
   const page = fs.readFileSync(path.join(__dirname, '../app/[locale]/page.tsx'), 'utf8');
-  // Round 42 (4): one short line, "Weekday daytimes free? Yes / No".
-  // Round 48 (9): the question names the steps that fall there.
-  assert.match(page, / on a weekday daytime \(\$\{range\}\)\. Free then\? /);
-  assert.match(page, /if\(prof\?\.weekdayAsked\|\|blocks\.some\(b=>b\.label\.startsWith\('Work · '\)\)\)return null;/);
-  assert.match(page, /updateProfile\(\{weekdayAsked:true,blockers:\{\.\.\.previous,work:\{\.\.\.previous\.work,enabled:!free\}\}\}\);/);
-  assert.equal((page.match(/onMore=\{editRecipeTiming\} cue=\{planCueView\}\/>\}\{weekdayLineView\}/g) || []).length, 2);
+  assert.doesNotMatch(page, /data-weekday-line|Free then\? /);
 });
 
 // ── 13. Too late? A faster style of the same family ─────────────────────────────────────────────────────────────

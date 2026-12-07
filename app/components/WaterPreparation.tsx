@@ -91,7 +91,7 @@ export function waterGuideLine(args: Parameters<typeof waterSplit>[0] & { locale
     if (args.noScale) return { text: `${args.noScale.water(split.water)} ${liquid} + ${args.noScale.ice(split.ice)}`, help: true };
     return { text: fr ? `${w(split.water)} ${liquid} + ${w(split.ice)} de glace` : `${w(split.water)} ${liquid} + ${w(split.ice)} ice`, help: true };
   }
-  const feel = waterFeelWords(targetTemp, fr);
+  const feel = waterFeelWords(targetTemp, fr, kitchenTemp);
   if (source !== 'room') return { text: fr ? `${feel}, environ ${temp}` : `${feel}, about ${temp}`, help: true };
   if (targetTemp < kitchenTemp - 2 && kitchenTemp - fridgeTemp > 1) {
     const cold = Math.min(grams, Math.round(grams * (kitchenTemp - targetTemp) / (kitchenTemp - fridgeTemp) / 10) * 10);

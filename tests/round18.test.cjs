@@ -35,7 +35,7 @@ test('H1: three restarted plans → the newest and "2 more planned"; a started b
  // Rule B: one bake → the rows as they are.
  seed([entry('a',NOW-3*H)]);home=J.homeJournalRows(J.liveJournalBakes(NOW),NOW);
  assert.equal(home.rows.length,1);assert.equal(home.hidden,0);
- assert.match(fs.readFileSync('app/[locale]/page.tsx','utf8'),/rows\.length === 1 && rows\[0\]\.entry\.id === currentJournalId\(\) && draftShown \? \[\]/);
+ assert.match(fs.readFileSync('app/[locale]/page.tsx','utf8'),/rows\.length === 1 && !rows\[0\]\.rate && rows\[0\]\.entry\.id === currentJournalId\(\) && draftShown \? \[\]/);
 });
 
 test('H3: delete is immediate; Undo restores the entry, its guide keys and the draft; photos go only once Undo is gone',async()=>{

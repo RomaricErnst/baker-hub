@@ -301,7 +301,7 @@ export function blocksForLaterBake<T extends AvailabilityPeriod>(blocks:T[],now:
 }
 
 /** One of the baker's own busy times (profile.customBusy, round 27 H4/H7), structurally. */
-export interface PersonBusyTime { id: string; label: string; repeat: 'once' | 'daily' | 'weekdays'; from: string; to: string }
+export interface PersonBusyTime { id: string; label: string; repeat: 'once' | 'daily' | 'weekdays'; from: string; to: string; days?: number[] }
 
 /** The labels of the baker's repeating busy times: their blocks are re-made for each bake window, like the presets. */
 export function repeatingBusyLabels(custom: readonly PersonBusyTime[]): Set<string> {
@@ -324,7 +324,7 @@ export function customBlocksForBake(now: Date, target: Date, custom: readonly Pe
     const cursor = new Date(start); cursor.setHours(0, 0, 0, 0); cursor.setDate(cursor.getDate() - 1);
     while (+cursor <= +target) {
       const weekday = cursor.getDay();
-      if (c.repeat === 'daily' || (weekday >= 1 && weekday <= 5)) {
+      if (c.days?.length ? c.days.includes(weekday) : c.repeat === 'daily' || (weekday >= 1 && weekday <= 5)) {
         const from = blockClock(cursor, c.from), to = blockClock(cursor, c.to);
         if (+to <= +from) to.setDate(to.getDate() + 1);
         if (+from <= +target && +to > start) out.push({ from, to, label: c.label });

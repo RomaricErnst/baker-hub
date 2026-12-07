@@ -60,7 +60,7 @@ test('1: an answer with a spoon amount more than 30 % off is replaced by the app
   const fr = mc.buildMaestroContext({ recipe, schedule: null, styleKey: 'neapolitan', numItems: 6, hydration: 66, kitchenTemp: 22, locale: 'fr' });
   r = await ask({ stepId: 'mix', question: 'Sel ?', recipeContext: fr, locale: 'fr' });
   out = (await r.json()).feedback;
-  assert.match(out, /^Mesure de l’app : Sel : 4 ⅝ c\. à café de sel fin \(28 g\)\. Pétrissez 10 minutes\.$/);
+  assert.match(out, /^Mesure de l’app\s: Sel\s: 4 ⅝\sc\. à café de sel fin \(28\sg\)\. Pétrissez 10 minutes\.$/); // round 52: French no-break spaces
 });
 
 test('1: amounts are read in words, fractions and glyphs; the nearest ingredient decides', () => {
@@ -204,7 +204,7 @@ test('8: a step open on the overview has no bar of its own; the section bar goes
   // Round 47 (1): unless that step is behind the clock (then the clock's step).
   // Round 48 (2): the step after it that is not over (after()).
   // Round 50 (3): the clock's due action; "Then: …" when its card is the one open.
-  assert.match(guide, /const then = openHere > 0 && openHere === due\.step;/);
+  assert.match(guide, /const dueNow = target\.at <= now \+ 60000;/); // round 52 (1): no "Then" on the due card
 });
 
 // ── 10. Removals ───────────────────────────────────────────────────────────────────────────────────────────────────
