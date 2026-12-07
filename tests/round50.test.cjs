@@ -1,0 +1,156 @@
+// 7 Dec 2026 round 50 (CLAUDE.md, round 50): the third fresh retest (Toulouse, Chicago, Melbourne).
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+require('./load-production.cjs');
+const ts = require('typescript');
+require.extensions['.tsx'] = (module, filename) => module._compile(ts.transpileModule(fs.readFileSync(filename, 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020, jsx: ts.JsxEmit.ReactJSX, esModuleInterop: true }, fileName: filename }).outputText, filename);
+process.env.TZ = process.env.TZ || 'UTC';
+const read = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
+const guide = read('app/components/BakeGuide.tsx');
+const picker = read('app/components/SchedulePicker.tsx');
+const page = read('app/[locale]/page.tsx');
+const L = require('../app/utils/bakeLine.ts');
+const { planChanges } = require('../app/utils/planChanges.ts');
+const { pacingLine } = require('../app/utils/partyPacing.ts');
+const { focacciaTray } = require('../app/utils/breadNames.ts');
+const K = require('../app/utils/kitchenMeasures.ts');
+const flour = require('../app/lib/flourGuidance.ts');
+const { stripLayout } = require('../app/components/BakeLine.tsx');
+const H = 3600000;
+const at = s => new Date(Date.parse(s + 'Z'));
+
+test('2: the requested day is searched first (default plans, then its levers); a budget cut keeps a same-day lever', () => {
+  // The scan of the requested day runs before the rest of the near bakes, then that day's levers.
+  assert.match(picker, /yield\* scan\('day'\);\n      sameDayLever=yield\* leverOnDay\(0,found\[0\]\);/);
+  assert.match(picker, /if\(!found\.length\)yield\* scan\('rest'\);/);
+  // A cut search still offers the same-day lever first.
+  assert.match(picker, /targets:lever\?\[lever,\.\.\.plain\.filter\(c=>\+c\.bake!==\+lever\.bake\)\.slice\(0,1\)\]:plain/);
+  // A suggestion's line is drawn at the levain % it was found with.
+  assert.match(picker, /c\.starter\?\(c\.levers\?\.factor\?\?\(autoStarterPct!=null&&!holdStarterPct\?1:starterBulkFactor\)\):solverBulkFactor\(\)/);
+});
+
+test('3: the button follows the clock: the due action (a fold included), "Then" when its card is open; the bar agrees', () => {
+  assert.match(guide, /const FOLD_CURRENT_MS = 10 \* 60000;/);
+  assert.match(guide, /if \(fold && \(!next \|\| fold\.at <= next\.at\)\) return \{ title: fold\.title, at: fold\.at, step: fold\.step, cooking: false, fold: true \};/);
+  assert.match(guide, /const then = openHere > 0 && openHere === due\.step;/);
+  assert.match(guide, /const lead = then \? \(l === 'fr' \? 'Ensuite' : 'Then'\) : \(l === 'fr' \? 'Étape suivante' : 'Next step'\);/);
+  assert.match(page, /const clockNext = guideClock \? \(guideClock\.action===false&&guideClock\.nextAction \? guideClock\.nextAction : \{title:guideClock\.title,at:guideClock\.at\}\) : null;/);
+  // Landing scrolls to Now; finished days fold under their header.
+  assert.match(guide, /scrollRowRef\.current = target; scrollOnlyRef\.current = true; setScrollNow\(n => n \+ 1\);/);
+  // The scroll keeps the arrival focus on the title; the early-tick question is Preparation's only, and the last
+  // Preparation step open leads on to the toppings or the oven.
+  assert.match(guide, /if \(!scrollOnly\) el\.focus\(\{ preventScroll: true \}\);/);
+  assert.match(guide, /stepPhase === 'preparation' && at !== undefined && at - clockNow\(\) > EARLY_TICK_ASK_MS/);
+  assert.match(guide, /steps behind you/);
+});
+
+test('4: a tick more than 30 minutes early asks once, inline', () => {
+  assert.match(guide, /const EARLY_TICK_ASK_MS = 30 \* 60000;/);
+  assert.match(guide, /`Not yet \(\$\{when\}\)\. Tick anyway\?`/);
+  assert.match(guide, /`Pas encore \(\$\{when\}\)\. Cocher quand même \?`/);
+  assert.match(guide, /data-early-tick-yes/);
+});
+
+test('5: option cards and See which carry their day; one name per step; Back to the recommended time', () => {
+  assert.match(picker, /`Bake \$\{optionWhen\(simpleSuggestion\.bake\)\}`/);
+  assert.match(picker, /`Keep \$\{fmtCardDT\(pendingEatTime,isFr\)\}`/);
+  assert.match(picker, /\{simpleConflictName\(conflict\.action\)\} · \{optionWhen\(conflict\.action\.at\)\}/);
+  assert.match(picker, /preferment: prefermentType==='biga' \? \['Préparer la biga', 'Make Biga'\]/);
+  assert.match(read('app/components/ScheduleKeyTimings.tsx'), /\(recommended\)`/);
+  assert.match(guide, /`Now \$\{nowDay\}\$\{formatClock\(new Date\(now\), l\)\} · nothing to do until \$\{until\}`/);
+});
+
+test('6: the shopping line in words, the first step in brackets', () => {
+  assert.match(page, /`Shop by \$\{evening\}`/);
+  assert.match(page, /` \(first step: \$\{stepWhen\}, \$\{stepWhat\}\)`/);
+  assert.match(page, /` \(première étape : \$\{stepWhen\}, \$\{stepWhat\}\)`/);
+  assert.match(page, /\(fr\?'pétrir':'kneading'\)/);
+});
+
+test('7: a biga\'s long wait is one block with its days, the busy times shaded inside it', () => {
+  const blocks = [
+    { label: 'Wednesday night', from: at('2026-12-09T23:00'), to: at('2026-12-10T06:30') },
+    { label: 'Work · Thu, Dec 10', from: at('2026-12-10T08:30'), to: at('2026-12-10T17:00') },
+    { label: 'Thursday night', from: at('2026-12-10T23:00'), to: at('2026-12-11T06:30') },
+    { label: 'Work · Fri, Dec 11', from: at('2026-12-11T08:30'), to: at('2026-12-11T17:00') },
+  ];
+  const model = L.buildBakeLine({ locale: 'en', start: at('2026-12-09T17:30'), startKey: 'preferment', steps: [{ key: 'mix', at: at('2026-12-11T17:00'), label: 'Start Dough' }],
+    bakeAt: at('2026-12-12T19:00'), actions: [{ id: 'mix', at: at('2026-12-11T17:00') }], blocks, preferment: { at: at('2026-12-09T17:30'), name: 'Biga' } });
+  const parts = model.gaps[0].parts;
+  assert.equal(parts.length, 1, JSON.stringify(parts.map(p => p.busyLabel)));
+  assert.equal(parts[0].busyLabel, 'Biga · Wed 5:30pm → Fri 5:00pm');
+  assert.equal(parts[0].busyNote, 'nothing to do');
+  assert.equal(parts[0].shades.length, 4);
+  assert.deepEqual(parts[0].shades.map(x => x.kind), ['sleep', 'work', 'sleep', 'work']);
+});
+
+test('8: yeast stage changes are named; a starter moved by half a day for a small bake change says why', () => {
+  const base = { steps: [{ key: 'preferment', label: 'Make Biga', at: +at('2026-12-09T17:00') }], bake: +at('2026-12-12T19:00'), yeastG: 3.6, yeastTotal: true,
+    yeastStages: { pref: '0.7 g', final: '2.9 g', name: 'biga' } };
+  const after = { ...base, steps: [{ key: 'preferment', label: 'Make Biga', at: +at('2026-12-09T17:30') }], yeastG: 3.71, yeastStages: { pref: '0.76 g', final: '2.95 g', name: 'biga' } };
+  const texts = planChanges(base, after, 'en').map(c => c.text);
+  assert.ok(texts.includes('yeast 2.95 g (was 2.9 g)'), texts.join(' | '));
+  assert.ok(texts.includes('yeast in the biga 0.76 g (was 0.7 g)'), texts.join(' | '));
+  assert.ok(!texts.some(t => /total yeast/.test(t)));
+  const fr = planChanges(base, after, 'fr').map(c => c.text);
+  assert.ok(fr.includes('levure 2,95 g (au lieu de 2,9 g)') || fr.includes('levure 2.95 g (au lieu de 2.9 g)'), fr.join(' | '));
+  const s0 = { steps: [{ key: 'starter-out', label: 'Take starter out', at: +at('2026-12-14T06:30') }], bake: +at('2026-12-16T19:30') };
+  const s1 = { steps: [{ key: 'starter-out', label: 'Take starter out', at: +at('2026-12-14T18:15') }], bake: +at('2026-12-16T20:30') };
+  const moved = planChanges(s0, s1, 'en').map(c => c.text);
+  assert.ok(moved.some(t => /Take starter out .* \(was .*\), so the starter is ready when you’re free$/.test(t)), moved.join(' | '));
+  // The shopping list uses the Recipe's figure for a preferment's yeast.
+  assert.match(read('app/lib/doughShopping.ts'), /stageYeastDoses\(\[recipe\.preferment\.prefYeastGrams, recipe\.preferment\.finalYeastGrams \?\? 0\], locale\)\.total/);
+});
+
+test('9: strip segments in proportion to time, each wide enough for its short word; Now said once', () => {
+  const segs = [{ key: 'pref', kind: 'room', place: 'pref', from: 0, to: 48 * H, label: 'Biga 48 h' },
+    { key: 's0', kind: 'room', place: 'room', from: 48 * H, to: 50.75 * H, label: 'Room 2 h 45' },
+    { key: 's1', kind: 'fridge', place: 'fridge', from: 50.75 * H, to: 70.75 * H, label: 'Fridge 20 h' },
+    { key: 's2', kind: 'out', place: 'out', from: 70.75 * H, to: 74 * H, label: 'Out 3 h 15' },
+    { key: 'oven', kind: 'oven', place: 'oven', from: 74 * H, to: 74 * H + 60000, label: '' }];
+  const layout = stripLayout(segs, 330, l => l.length * 6.5);
+  const w = layout.map(l => l.x1 - l.x0);
+  assert.ok(Math.abs(layout[4].x1 - 330) < 0.01);
+  assert.ok(w[0] > w[2] && w[2] > w[1], JSON.stringify(w)); // longer is wider
+  assert.ok(layout.slice(0, 4).every(l => l.showLabel || l.short), JSON.stringify(layout));
+  const strip = read('app/components/BakeLine.tsx');
+  assert.match(strip, /the word moves to the side of the segment away from the tick/);
+  assert.doesNotMatch(strip, /\[fr \? 'Maintenant' : 'Now', left/);
+});
+
+test('10–11: flour, tray, cups, pacing, US names', () => {
+  assert.match(page, /data-flour-default-next/);
+  assert.match(read('app/components/FlourCatalogueBrowser.tsx'), /data-flour-none-manual/);
+  assert.match(read('app/data.ts'), /name: 'Home oven \+ stone or steel'/);
+  assert.match(focacciaTray(950, 19, true), /^Plaque d’environ 23 × 33 cm · huilez-la/);
+  assert.equal(K.cupsNote('metric', 'en'), 'Cups are approximate, about 127 g of flour each.');
+  assert.equal(K.cupsNote('metric', 'fr'), 'Tasses approximatives, environ 127 g de farine chacune.');
+  const p = { wave: 1, waveMin: 10, waves: 8, totalMin: 80, order: [] };
+  assert.equal(pacingLine(p, false, 'home_oven_steel'), 'One at a time, about 10 min each: 5–7 min in the oven, then a few minutes for it to heat back up');
+  assert.equal(flour.recommendedFlourName('pain_levain', 'en', true), 'Bread flour (12.5%+ protein)');
+  assert.doesNotMatch(flour.recommendedFlourName('pain_campagne', 'en', true), /French/);
+  assert.match(guide, /styleKey === 'focaccia' \? \(l === 'fr' \? 'la focaccia' : 'the focaccia'\)/);
+  assert.match(read('app/components/SandwichParty.tsx'), /\(familyId!=='tartine'\|\|total>0\)/);
+});
+
+test('owner A: a fridge starter comes out when the night ends; its first feed follows the warm-up', () => {
+  const { planIntermediateFeeds } = require('../app/utils/starterPeak.ts');
+  const start = Date.parse('2026-11-27T15:00:00Z'), next = Date.parse('2026-11-29T15:00:00Z'), now = Date.parse('2026-11-27T19:00:00Z');
+  const plain = planIntermediateFeeds(start, next, 12, 1, 6, now);
+  // The clock night: a first feed at 7:00 would need the starter out at 5:30.
+  const clock = { warmupH: 1.5, nightEnd: ms => { const d = new Date(ms); if (d.getHours() < 7) { d.setHours(7, 0, 0, 0); return +d; } return null; } };
+  const moved = planIntermediateFeeds(start, next, 12, 1, 6, now, 1, false, clock);
+  assert.equal(new Date(plain[0]).getHours(), 7);
+  assert.equal(new Date(moved[0]).getHours() * 60 + new Date(moved[0]).getMinutes(), 8 * 60 + 30);
+  // Out of the night nothing moves (Rule B); a later feed in the chain is never moved by it.
+  const never = { warmupH: 1.5, nightEnd: () => null };
+  assert.deepEqual(planIntermediateFeeds(start, next, 12, 1, 6, now, 1, false, never), plain);
+  assert.deepEqual(moved.slice(1), plain.slice(1).filter(ms => moved.includes(ms)));
+  // The baker's own night: out when it ends (6:00), fed after the warm-up (7:30).
+  const own = { warmupH: 1.5, nightEnd: ms => { const d = new Date(ms); if (d.getHours() < 6 || d.getHours() >= 22) { const e = new Date(ms); if (e.getHours() >= 22) e.setDate(e.getDate() + 1); e.setHours(6, 0, 0, 0); return +e; } return null; } };
+  const ownMoved = planIntermediateFeeds(start, next, 12, 1, 6, now, 1, false, own);
+  assert.equal(new Date(ownMoved[0]).getHours() * 60 + new Date(ownMoved[0]).getMinutes(), 7 * 60 + 30);
+  assert.match(read('app/components/SchedulePicker.tsx'), /function firstFeedTakeOut\(\): FirstFeedTakeOut \| undefined \{/);
+});

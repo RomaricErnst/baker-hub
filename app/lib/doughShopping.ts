@@ -4,6 +4,7 @@
  */
 import { displayWeight, displaySaltWeight, type UnitSystem } from '../utils/units';
 import { formatYeastDose } from '../utils/prefermentDose';
+import { stageYeastDoses } from '../utils/recipeStages';
 import { volumeText, type MeasureMode } from '../utils/kitchenMeasures';
 import { yeastSpoonMeasure } from '../utils/yeastMeasure';
 
@@ -137,7 +138,9 @@ export function doughShoppingItems(input: {
     const type = recipe.preferment?.prefYeastType ?? recipe.yeast?.yeastType ?? yeastType;
     // What is bought: one sachet when the dose fits in it; the dose itself stays beside it.
     const sachet = yeastSachet(yeastGrams, type, locale, units);
-    const dose = formatYeastDose(yeastGrams, locale).replace(' ', ' ');
+    // Round 50 (8): with a preferment, the whole dough's figure as the Recipe shows it (its stages add up to it), never a
+    // second rounding of the total (the list read "you'll use 2.9 g" beside the Recipe's 2.95 g).
+    const dose = (recipe.preferment != null ? stageYeastDoses([recipe.preferment.prefYeastGrams, recipe.preferment.finalYeastGrams ?? 0], locale).total : formatYeastDose(yeastGrams, locale)).replace(' ', ' ');
     // Simple's instant, with the fresh yeast the Recipe offers beside it ("or 3.1 g fresh yeast"; whole grams from 10 g).
     const freshG = yeastGrams * 3;
     const freshDose = (freshG >= 10 ? `${Math.round(freshG)} g` : formatYeastDose(freshG, locale)).replace('\u202f', ' ');

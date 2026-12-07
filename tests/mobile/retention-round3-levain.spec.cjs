@@ -90,7 +90,7 @@ test('a clash after an edit: one statement, one action, and Back to Recipe resto
  await expect(card).toBeVisible({timeout:30000});
  // One statement; the card's choices are a verified later bake (when one exists) or Keep, nothing else.
  await expect(card.locator('button:not([data-simple-accept]):not([data-simple-keep-all])')).toHaveCount(0);
- await expect(card.getByRole('button',{name:/^Keep 7:15am/})).toBeVisible();
+ await expect(card.getByRole('button',{name:/^Keep .*7:15am/})).toBeVisible();
  await expect(page.getByRole('button',{name:'I can cover this step'})).toHaveCount(0);
  await expect(page.getByRole('button',{name:'Find compatible times'})).toHaveCount(0);
  await expect(page.getByText('Choose one of the options above.')).toHaveCount(0);

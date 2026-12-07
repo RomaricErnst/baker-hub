@@ -130,8 +130,9 @@ for(const lang of ['en','fr']){
    // dots, no counts, no caption (steps live in Preparation). Screen readers hear the bar's sentence.
    await expect(line.locator('[data-strip-now]')).toHaveCount(1);
    // Round 48 (7): "Now · 5 h 30 until <the next step>" above the bar.
-   await expect(line.locator('[data-strip-left]')).toHaveText(L(/^Now · 5 h 30 until \S/,/^Maintenant · \S.* dans 5 h 30$/));
-   await expect(line.locator('[data-strip-seg="fridge"]')).toContainText(L('Fridge','Frigo'));
+   await expect(line.locator('[data-strip-left]')).toHaveText(L(/^5 h 30 until \S/,/^\S.* dans 5 h 30$/)) // round 50 (9): Now said once;
+   // Round 50 (9): widths in proportion to time; at 320 px the fridge may keep only its length ("18 h 15").
+   await expect(line.locator('[data-strip-seg="fridge"]')).toContainText(L(/Fridge|\d+\s?h/,/Frigo|\d+\s?h/));
    await expect(line.locator('[data-line-dot], [data-line-caption], [data-line-count]')).toHaveCount(0);
    await expect(line.locator('[data-bake-strip]')).toHaveAttribute('aria-hidden','true');
    await inside(page,line.locator('[data-bake-strip]'));

@@ -217,7 +217,7 @@ test.describe('two bakes on one device',()=>{
   await expect(sheet).toContainText('Pain de campagne occupe le four de 18h15 à 19h45.');
   await shot(page,'oven-sheet');
   // The oven's 45 min preheat (round 5, 20 Nov 2026) starts after the campagne leaves the oven at 19h45.
-  await sheet.getByRole('button',{name:/^Enfourner à 20h30/}).tap();
+  await sheet.getByRole('button',{name:/^Enfourner \S+ 20h30/}).tap();
   await expect.poll(async()=>(await stored(page))?.recipeGenerated??false,{timeout:20000}).toBe(true);
   expect((await stored(page)).eatTime).toBe(Date.parse('2026-11-20T19:30:00Z'));
   await expect(page.locator('[data-oven-sheet]')).toHaveCount(0);

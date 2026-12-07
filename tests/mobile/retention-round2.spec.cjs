@@ -46,7 +46,7 @@ test('EN: Step done moves the bar and Go to at once; the overview opens on the s
  await expect(bar(page)).toContainText(/Now: .+ at \d/);
  await expect(bar(page)).not.toContainText('Divide and shape into balls');
  // Round 46 (B): the ticked step stays open where it is; the bar's one button goes on ("Next step: … ↓").
- await expect(page.locator('[data-prep-next]:visible')).toHaveAccessibleName(/^Next step: .+/);
+ await expect(page.locator('[data-prep-next]:visible')).toHaveAccessibleName(/^(Next step|Then): .+/); // round 50 (3)
  await expect(page.getByText(/\bStep \d+ \/ \d+/)).toHaveCount(0);
  // A short bulk that goes straight to the fridge: no "less than 30% rise … dense".
  const overview=page.locator('.bh-local-progress').getByRole('button',{name:'Overview',exact:true});
@@ -106,6 +106,8 @@ test('EN: mixing early with Step done records it and stays in Preparation (no se
  // Round 48 (2): entering Preparation opens the step the bar names when it is due within 2 h; a tap on an open row closes it.
  { const sd=page.locator('section[data-guide-title="Start Dough"]'); if(!(await sd.getByRole('checkbox',{name:'Step done',exact:true}).isVisible()))await sd.getByRole('button').first().tap(); }
  await page.locator('section[data-guide-title="Start Dough"]').getByRole('checkbox',{name:'Step done',exact:true}).click();
+ // Round 50 (4): 1 h 30 early, the tick asks once ("Not yet (…). Tick anyway?"); Tick ticks.
+ await page.locator('section[data-guide-title="Start Dough"] [data-early-tick-yes]').click();
  // A tick is the plan's time, never the minute of the tap (18 Nov 2026 retention round 4, owner's design).
  await expect.poll(async()=>(await stored(page)).execution?.actualAt??0).toBe(Date.parse('2026-11-20T12:00:00Z'));
  expect((await stored(page)).execution.stated).toBe(false);
@@ -153,6 +155,8 @@ test.describe('two bakes',()=>{
   await page.waitForTimeout(500);
   if(!(await bulk.getByRole('checkbox',{name:'Étape faite',exact:true}).isVisible()))await bulk.getByRole('button').first().tap();
   await bulk.getByRole('checkbox',{name:'Étape faite',exact:true}).click();
+  // Round 50 (4): more than 30 minutes early the tick asks once.
+  { const yes=bulk.locator('[data-early-tick-yes]'); if(await yes.count())await yes.click(); }
   await expect(bulk).toHaveAttribute('data-guide-done','true');
   const openBake=async name=>{
    await page.getByRole('button',{name:'Menu',exact:true}).tap();

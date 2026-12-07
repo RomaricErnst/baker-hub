@@ -23,15 +23,16 @@ const recommendations: Record<string, {fr:string;en:string}> = {
 const usRecommendations: Record<string, string> = {
   newyork: 'Bread flour (12.5%+ protein)',
   sourdough: 'Bread flour (12.5%+ protein) or strong 00 flour',
-  pain_campagne: 'Bread flour, French T65 (85%), and rye flour, French T130 (15%)',
-  pain_levain: 'Bread flour (12.5%+ protein, French T65 or equivalent)',
-  pain_complet: 'Whole wheat flour (French T110 or T150)',
-  pain_seigle: 'Rye flour, French T130/T170 (70%), and bread flour, French T65 (30%)',
-  pain_au_seigle: 'Bread flour, French T65 (70%), and rye flour, French T130 (30%)',
+  // Round 50 (11): American names only (an American list read "French T65 or equivalent").
+  pain_campagne: 'Bread flour (85%) and rye flour (15%)',
+  pain_levain: 'Bread flour (12.5%+ protein)',
+  pain_complet: 'Whole wheat flour',
+  pain_seigle: 'Rye flour (70%) and bread flour (30%)',
+  pain_au_seigle: 'Bread flour (70%) and rye flour (30%)',
   brioche: 'Bread flour (12.5%+ protein), for brioche',
-  pain_viennois: 'All-purpose flour (French T45 or T55), not self-rising',
-  pain_mie: 'All-purpose flour (French T55), not self-rising',
-  piadina: 'All-purpose flour (French T55), not self-rising',
+  pain_viennois: 'All-purpose flour, not self-rising',
+  pain_mie: 'All-purpose flour, not self-rising',
+  piadina: 'All-purpose flour, not self-rising',
 };
 
 export function flourProductName(name:string, locale:string):string {
@@ -39,7 +40,7 @@ export function flourProductName(name:string, locale:string):string {
 }
 
 export function recommendedFlourName(styleKey: string, locale: string, us = false): string {
-  if (us && locale !== 'fr') return usRecommendations[styleKey] ?? recommendations[styleKey]?.en ?? 'Bread flour (French T65 or equivalent)';
+  if (us && locale !== 'fr') return usRecommendations[styleKey] ?? recommendations[styleKey]?.en ?? 'Bread flour';
   return (recommendations[styleKey] ?? {
     fr:'Farine de blé panifiable (T65 ou équivalent)',
     en:'White bread flour (French T65 or equivalent)',

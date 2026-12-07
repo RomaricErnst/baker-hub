@@ -69,7 +69,7 @@ for(const lang of ['en','fr']){
    await start(page,SGT('2026-12-09T19:00'),lang,{ovenBread:'standard_bread',mixer:'hand',kitchenTemp:18});
    await focaccia(page,fr,'2026-12-12T12:00');
    // 5: a day and a reason, never "Today: shopping" on a Wednesday.
-   await expect(page.locator('[data-plan-cue]')).toContainText(L(/^Shop before Thu evening: first step Fri /,/^Faites vos courses avant jeudi soir : première étape ven\. /));
+   await expect(page.locator('[data-plan-cue]')).toContainText(L(/^Shop by Thursday evening \(first step: Friday /,/^Faites vos courses d’ici jeudi soir \(première étape : vendredi /)) // round 50 (6);
    await noOverflow(page);
    await toSection(page,L(/^Preparation/,/^Préparation/));
    const s=await stored(page);
@@ -82,7 +82,8 @@ for(const lang of ['en','fr']){
    const opened=await openStep(page).getAttribute('data-guide-title');
    expect(opened).toBe(L('Spread the dough in the tray','Étaler la pâte dans la plaque'));
    const next=page.locator('[data-prep-next]:visible');
-   await expect(next).toHaveAccessibleName(new RegExp('^'+L('Next step: ','Étape suivante : ')));
+   // Round 50 (3): the open card is the due step: the button says what comes after it.
+   await expect(next).toHaveAccessibleName(new RegExp('^'+L('Then: ','Ensuite : ')));
    expect(await next.getAttribute('aria-label')).not.toContain(opened);
    // 11: the tray and its oil on the spread step. 4: "Not yet" on the quarter grid.
    await expect(openStep(page).locator('[data-tray-size]')).toContainText(L(/^Tray about \d+ × \d+ cm \(\d+ × \d+ in\) · oil it with about \d tbsp olive oil/,/^Plaque d’environ \d+ × \d+ cm/));

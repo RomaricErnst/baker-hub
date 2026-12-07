@@ -78,7 +78,7 @@ const LS_BAKER = 'bh_share_baker';
 const OVEN_LABEL: Record<string, string> = {
   // Pizza ovens — matches OVEN_TYPES keys in data.ts
   pizza_oven:         'Pizza oven',
-  home_oven_steel:    'Home oven + stone',
+  home_oven_steel:    'Home oven + stone or steel',
   home_oven_standard: 'Home oven',
   electric_pizza:     'Electric pizza oven',
   // Bread ovens — matches BREAD_OVEN_TYPES keys in data.ts

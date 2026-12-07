@@ -62,7 +62,7 @@ for(const lang of ['en','fr']){
    // 2: one line under Your plan's title, the Shopping list one tap away; no second "Starts soon" line.
    const cue=page.locator('[data-recipe-plan] [data-plan-cue]');
    // Round 48 (5): a day to shop by (the evening before the first step's day).
-   await expect(cue).toHaveText(L(/^Shop today: first step Fri 5:30pm \(Start Dough\)\.$/,/^Faites vos courses aujourd’hui : première étape ven\. 17h30 \(pétrir la pâte\)\.$/));
+   await expect(cue).toHaveText(L(/^Shop today \(first step: Friday 5:30pm, kneading\)$/,/^Faites vos courses aujourd’hui \(première étape : vendredi 17h30, pétrir\)$/)) // round 50 (6);
    await expect(page.locator('[data-starts-soon]')).toHaveCount(0);
    await noOverflow(page);
    await toSection(page,L(/^Preparation/,/^Préparation/));
@@ -82,6 +82,8 @@ for(const lang of ['en','fr']){
    await expect(next).toContainText(L('2:30pm','14h30'));
    expect(await next.evaluate(b=>b.getBoundingClientRect().height<=64)).toBe(true);
    // 5: steps behind the clock read as one line each.
+   // Round 50 (3): a finished day folds under its header; opened, its steps read as one line each.
+   const day=page.locator('[data-day-fold]:visible');if(await day.count())await day.first().tap();
    expect(await page.locator('[data-step-folded]:visible').count()).toBeGreaterThan(2);
    await expect(page.locator('[data-step-folded]:visible').first()).toContainText(L('Done','Terminé'));
    await next.tap();

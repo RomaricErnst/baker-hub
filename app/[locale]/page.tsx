@@ -90,6 +90,7 @@ import { upsertBakeEvent } from '../lib/supabase/saveBakeEvent';
 import { bakeEventTitle, type BakeEvent } from '../lib/supabase/fetchBakeEvents';
 import { useSessionSave, hasSessionWork } from '../hooks/useSessionSave';
 import { formatYeastDose, recipeYeastTotal } from '../utils/prefermentDose';
+import { stageYeastDoses } from '../utils/recipeStages';
 import { soonStartLabel } from '../utils/startNotice';
 import { nightStepsLine } from '../utils/nightSteps';
 import { checkYeastEntry, entryPlan, entryTiming, type EntryPlan, entryPlanShape, entryPlanSearch, isNightBlock, nearestFittingShownPct, bakerHours, bakerPct, parseDecimal, formatDecimal, normalizeEntryNightKept, nightFreeShownPct, uncovered, type YeastEntryCheck, type YeastEntryInput, type PrefermentPlanOption } from '../utils/yeastEntry';
@@ -4341,13 +4342,14 @@ export default function Home() {
     if (tab !== 'custom' || activeTab !== 'setup' || setupOverview || !presetSteps.includes(advancedStep)) return;
     setPresetSteps(previous => previous.filter(step => step !== advancedStep));
   }, [tab, activeTab, setupOverview, advancedStep, presetSteps]);
-  function advanceAdv(from: number) {
+  function advanceAdv(from: number, defaultFlourTaken = false) {
     if (from === 1 && !styleKey) return;
     if (from === 8 && !prefermentChosen) return;
     if (from === 3) setCustomKitchenConfirmed(true);
     if (from === 3 || from === 6 || from === 7 || from === 8) setPresetSteps(previous => previous.filter(step => step !== from));
     // Flour is settled only by choosing a product or entering a flour type.
-    if (from === 6 && (!flourAnswered || archivedFlourNames.length)) return;
+    // Round 50 (10): the default flour taken by the forward button is the answer, confirmed in the same tap.
+    if (from === 6 && ((!flourAnswered && !defaultFlourTaken) || archivedFlourNames.length)) return;
     markStepSettled(from);
     const next = nextCustomStep(from);
     setAdvancedStep(next);
@@ -5253,7 +5255,8 @@ export default function Home() {
     // Fridge & water moved into Fine-tune (14 Nov 2026): one number with a good default and the water source.
     { id: 6, group: 'dough', chip: fr ? 'Farine' : 'Flour', title: t('steps.flour.title'),
       // Once a recipe exists, the flour it was made with is shown (switching to Custom after the recipe).
-      value: (flourChosen || recipeGenerated) && !archivedFlourNames.length ? flourSummary() : null, prefilled: false,
+      // Round 50 (10): the default taken on the Flour step is an answer too (`confirmed('flour','recipe')`).
+      value: (flourChosen || recipeGenerated || confirmed('flour','recipe')) && !archivedFlourNames.length ? flourSummary() : null, prefilled: false,
       check: presetSteps.includes(6),
       gap: presetSteps.includes(6) ? (fr ? 'Vérifiez votre farine pour cette fournée.' : 'Check your flour for this bake.') : fr ? 'La farine n\u2019est pas confirmée' : 'Flour not confirmed' },
     ...(levainCustom ? [{
@@ -5739,18 +5742,23 @@ export default function Home() {
       return <><p data-plan-cue data-starts-soon style={style}>{fr?`Ça commence bientôt : première étape ${when} (${what}), dans ${left}. `:`Starts soon: first step ${when} (${what}), in ${left}. `}{check}{link(fr?'Liste de courses':'Shopping list')}</p>
         {why&&<p data-plan-cue-why style={{...style,color:'var(--ash)'}}>{why}</p>}</>;
     }
-    // Round 48 (5): a day and a reason. "Shop before Thu evening: first step Fri 5:45pm (Start Dough)." (the evening
-    // before the first step's day); "Shop today" when that evening is today; the first step later today: "Shop now".
+    // Round 48 (5): a day and a reason; round 50 (6, owner): in words, with the first step in brackets. "Shop by Monday
+    // evening (first step: Tuesday 7:45pm, kneading)" / « Faites vos courses d’ici lundi soir (première étape : mardi
+    // 19h45, pétrir) »; "Shop today" when that evening is today; the first step later today: "Shop now". More than a
+    // week away, the days carry their date ("Monday 14 Dec").
     const firstDay=new Date(at);firstDay.setHours(0,0,0,0);
     const today=new Date(now);today.setHours(0,0,0,0);
     const daysAhead=Math.round((+firstDay-+today)/86400000);
-    const dot=fr?' : ':': ';
-    const tail=fr?`première étape ${when} (${what}).`:`first step ${when} (${what}).`;
-    if(daysAhead<=0)return <p data-plan-cue style={style}>{link(fr?'Faites vos courses maintenant':'Shop now')}{dot}{tail}</p>;
-    if(daysAhead===1)return <p data-plan-cue style={style}>{link(fr?'Faites vos courses aujourd’hui':'Shop today')}{dot}{tail}</p>;
+    const dated=+at-now>7*86400000;
+    const dayName=(d:Date)=>d.toLocaleDateString(fr?'fr-FR':enDateTag(),dated?{weekday:'long',day:'numeric',month:'short'}:{weekday:'long'});
+    const stepWhen=daysAhead<=0?formatClock(at,locale):`${dayName(at)} ${formatClock(at,locale)}`;
+    const stepWhat=/^(Start Dough|Pétrir la pâte)$/i.test(raw)?(fr?'pétrir':'kneading'):raw.charAt(0).toLowerCase()+raw.slice(1);
+    const tail=fr?` (première étape : ${stepWhen}, ${stepWhat})`:` (first step: ${stepWhen}, ${stepWhat})`;
+    if(daysAhead<=0)return <p data-plan-cue style={style}>{link(fr?'Faites vos courses maintenant':'Shop now')}{tail}</p>;
+    if(daysAhead===1)return <p data-plan-cue style={style}>{link(fr?'Faites vos courses aujourd’hui':'Shop today')}{tail}</p>;
     const eve=new Date(+firstDay-86400000);
-    const evening=fr?`${eve.toLocaleDateString('fr-FR',{weekday:'long'})} soir`:`${eve.toLocaleDateString('en-GB',{weekday:'short'})} evening`;
-    return <p data-plan-cue style={style}>{link(fr?`Faites vos courses avant ${evening}`:`Shop before ${evening}`)}{dot}{tail}</p>;
+    const evening=fr?`${dayName(eve)} soir`:`${dayName(eve)} evening`;
+    return <p data-plan-cue style={style}>{link(fr?`Faites vos courses d’ici ${evening}`:`Shop by ${evening}`)}{tail}</p>;
   })();
   // The busy tag of a plan row, one rule (E1, `busyHit`) for every row (round 23, item 2: the plan's FIRST row, Priya's
   // starter take-out at 11:15pm inside her night, is drawn apart from the steps and had no tag).
@@ -5813,7 +5821,8 @@ export default function Home() {
   // the plan the baker has, kept in `acceptedSnapRef` until a change begins (then frozen in `changeBase`).
   const currentPlanSnap:PlanSnapshot|null=recipeGenerated&&eatTime&&schedule?{
     steps:[{key:(prefStartTime&&+prefStartTime===+firstRecipeAction?'preferment':+startTime===+firstRecipeAction?'mix':'start'),label:firstRecipeActionLabel??'',at:+firstRecipeAction},...recipePlanSteps.map(step=>({key:step.key,label:step.label,at:+step.at}))],
-    bake:+eatTime,yeastG:recipeYeastTotal(recipe),yeastTotal:prefermentType==='poolish'||prefermentType==='biga',fridgeH:schedule.totalColdHours}:null;
+    bake:+eatTime,yeastG:recipeYeastTotal(recipe),yeastTotal:prefermentType==='poolish'||prefermentType==='biga',fridgeH:schedule.totalColdHours,
+    ...(recipe?.preferment&&(prefermentType==='poolish'||prefermentType==='biga')?(()=>{const d=stageYeastDoses([recipe.preferment.prefYeastGrams,recipe.preferment.finalYeastGrams??0],locale);return {yeastStages:{pref:d.parts[0],final:d.parts[1],name:prefermentType}};})():{})}:null;
   const planSettled=recipeGenerated&&!protocolStale&&!planEdit&&!replanReturn&&!weekdayHost&&!planReplanPending&&!decisionSheet&&['recipe','shopping','protocol','service'].includes(destination);
   useEffect(()=>{if(planSettled&&!planRegenPending.current&&currentPlanSnap)acceptedSnapRef.current=currentPlanSnap;});
   const planChangeList=changeBase?planChanges(changeBase,currentPlanSnap,locale):[];
@@ -5906,7 +5915,10 @@ export default function Home() {
   // Round 46 (D3): during a wait the clock's step is the wait itself ("Let the dough rise"); the bar then names where the
   // dough is and the next thing to do ("Rising · spread the dough 11:45am"), never "<wait> · now".
   const barWait = !!guideClock&&guideClock.kind==='now'&&guideClock.action===false&&!!guideClock.nextAction;
-  const barNext = barWait&&guideClock?.nextAction ? guideClock.nextAction : guideClock&&guideClock.kind==='next' ? {title:guideClock.title,at:guideClock.at} : null;
+  // Round 50 (3): the bar and Preparation's button name the same next step: during a wait (now or next), the guide's next
+  // action (a fold inside the rise included), never the wait itself.
+  const clockNext = guideClock ? (guideClock.action===false&&guideClock.nextAction ? guideClock.nextAction : {title:guideClock.title,at:guideClock.at}) : null;
+  const barNext = barWait&&guideClock?.nextAction ? guideClock.nextAction : guideClock&&guideClock.kind==='next' ? clockNext : null;
   const barNowLine = (()=>{
     if(!barLineModel||!barNext||bakedDone)return null;
     const at=Math.round(barNext.at/900000)*900000;
@@ -5931,7 +5943,7 @@ export default function Home() {
       if(barLineModel&&(guideClock.kind==='now'||guideClock.at<=now))return {text:(fr?'Maintenant : ':'Now: ')+barStepTitle(guideClock.title),tail:'',sr:`${fr?'Maintenant : ':'Now: '}${guideClock.title}`,now:true};
       if(guideClock.kind==='now'||guideClock.at<=now)return barNext(fr?'Maintenant : ':'Now: ',guideClock.title);
       if(barNowLine)return {text:barNowLine.text,tail:' '+barNowLine.time,sr:barNowLine.full,now:true};
-      return barNext(fr?'Ensuite : ':'Next: ',guideClock.title,whenOf(new Date(guideClock.at)));
+      return barNext(fr?'Ensuite : ':'Next: ',clockNext!.title,whenOf(new Date(clockNext!.at)));
     }
     const next=[...planCalendarEvents(now),{key:'bake',at:eatTime,label:bakeCalendarLabel}].filter(e=>+e.at>now).sort((a,b)=>+a.at-+b.at)[0];
     if(!next)return undefined;
@@ -7220,11 +7232,14 @@ export default function Home() {
 
 
             {/* ─── ADV STEP 7: Flour ───────────────── */}
-            <StepPage flow={customOrganisationFlow} id={6} nextOverride={manualFlourEntry ? null : !flourAnswered || archivedFlourNames.length ? <><p data-flour-hint className={archivedFlourNames.length?undefined:'bh-visually-hidden'} style={{gridColumn:'1/-1',order:-1,margin:0,fontSize:14,color:'var(--smoke)',textAlign:'center'}}>{archivedFlourNames.length?(fr?'Remplacez la farine qui n’est plus proposée pour continuer.':'Replace the flour that is no longer listed to continue.'):(fr?'Choisissez une farine pour continuer.':'Choose a flour to continue.')}</p><button data-bh-forward type="button" disabled style={{...NEXT_CTA,opacity:0.55,cursor:'default'}}>{(CUSTOM_STEPS.find(step=>step.id===nextCustomStep(6))?.chip ?? (fr ? 'Suivant' : 'Next'))} →</button></> : undefined}>
+            {/* Round 50 (10): the default flour shown as "Your flour now: … (the default for this style)" is usable: the
+                forward button takes it as the answer (as Customize after a Simple recipe does), rather than a disabled
+                button and "Choose a flour to continue" beside it. A flour no longer listed must still be replaced. */}
+            <StepPage flow={customOrganisationFlow} id={6} nextOverride={manualFlourEntry ? null : !flourAnswered && !archivedFlourNames.length ? <button data-bh-forward data-flour-default-next type="button" onClick={()=>{confirmSetting('flour','recipe');advanceAdv(6,true);}} style={NEXT_CTA}>{(CUSTOM_STEPS.find(step=>step.id===nextCustomStep(6))?.chip ?? (fr ? 'Suivant' : 'Next'))} →</button> : archivedFlourNames.length ? <><p data-flour-hint className={archivedFlourNames.length?undefined:'bh-visually-hidden'} style={{gridColumn:'1/-1',order:-1,margin:0,fontSize:14,color:'var(--smoke)',textAlign:'center'}}>{archivedFlourNames.length?(fr?'Remplacez la farine qui n’est plus proposée pour continuer.':'Replace the flour that is no longer listed to continue.'):(fr?'Choisissez une farine pour continuer.':'Choose a flour to continue.')}</p><button data-bh-forward type="button" disabled style={{...NEXT_CTA,opacity:0.55,cursor:'default'}}>{(CUSTOM_STEPS.find(step=>step.id===nextCustomStep(6))?.chip ?? (fr ? 'Suivant' : 'Next'))} →</button></> : undefined}>
               <FlourPicker
                 recent={recentFlourList}
                 chosen={flourChosen}
-                planColdH={eatTime && schedule ? schedule.totalColdHours : null}
+                planColdH={eatTime && schedule ? schedule.totalColdHours + (prefGoesInFridge && (prefermentType==='biga'||prefermentType==='poolish') ? prefOffsetH : 0) : null}
                 initialView={flourView} onViewChange={setFlourView}
                 onManualEntryChange={setManualFlourEntry}
                 blend={flourBlend}
@@ -8043,7 +8058,7 @@ export default function Home() {
         <SandwichParty onRepeat={repeatCurrentRecipe} resultNotes={resultNotes} onResultNotesChange={setResultNotes} onSave={saveCurrentSession} onShare={shareCurrentSession} sessionSaved={sessionSaved && !!user} isFr={locale === 'fr'} styleKey={styleKey} snapshot={sandwichParty}
           onBackToRecipe={fillingsStep&&sandwichEnabled&&hasFillings?openToppingsStep:()=>openDestination('recipe')}
           backLabel={fillingsStep&&sandwichEnabled&&hasFillings?(fr?'Retour aux garnitures':'Back to Fillings'):undefined}
-          onChange={setSandwichParty} phase={companionPhase==='bake'?'serve':companionPhase} onPhaseChange={openCompanionPhase} onSelectionBack={backFromFillings} onSelectionDone={finishFillings} selectionDoneLabel={fillingsDoneLabel} skipLabel={fillingsSkipLabel} selectionForward={fillingsForward} selectionBackLabel={fillingsReturn?.forward?(fr?'Retour à la recette':'Back to Recipe'):undefined} directSelectionReturn={!!fillingsReturn} onPrepProgress={setFillingsProgress} prepContinueLabel={prepContinueLabel} active={companionVisible} hideNavigation doughConfigured={recipeGenerated} breadIngredients={recipeGenerated ? sandwichDoughIngredients : []}
+          onChange={setSandwichParty} phase={companionPhase==='bake'?'serve':companionPhase} onPhaseChange={openCompanionPhase} onSelectionBack={backFromFillings} onSelectionDone={finishFillings} selectionDoneLabel={fillingsDoneLabel} skipLabel={fillingsSkipLabel} selectionForward={fillingsForward} selectionBackLabel={fillingsReturn?.forward?(fr?'Retour à la recette':'Back to Recipe'):undefined} directSelectionReturn={!!fillingsReturn} onPrepProgress={setFillingsProgress} prepContinueLabel={prepContinueLabel} active={companionVisible} hideNavigation doughConfigured={recipeGenerated} breadIngredients={recipeGenerated ? sandwichDoughIngredients : []} units={units}
           onAdjustBread={openQuantityEdit} onMatchBreadCount={count=>{setNumItems(count);setQtyChosen(true);if(recipeGenerated)openQuantityEdit();}}
           availableDoughWeight={recipeGenerated ? ((tab === 'custom' ? advancedRecipe : recipe)?.totalDough ?? numItems * itemWeight) : undefined}
           numItems={numItems} />

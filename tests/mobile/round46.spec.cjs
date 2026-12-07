@@ -131,7 +131,7 @@ for(const lang of ['en','fr']){
    const first=await openStep(page).getAttribute('data-guide-title');
    expect(await page.locator('[data-line-gap]:visible').count()).toBeGreaterThan(1);
    const next=page.locator('[data-prep-next]:visible');
-   await expect(next).toHaveAccessibleName(L(/^Next step: /,/^Étape suivante : /));
+   await expect(next).toHaveAccessibleName(L(/^(Next step|Then): /,/^(Étape suivante|Ensuite) : /)); // round 50 (3): "Then" on the due card
    expect(await next.evaluate(b=>b.scrollWidth<=b.clientWidth+1&&b.getBoundingClientRect().height<=66)).toBe(true);
    await expect.poll(()=>next.evaluate(b=>getComputedStyle(b).backgroundColor)).toBe('rgb(107, 68, 35)');
    await next.tap();
@@ -145,7 +145,8 @@ for(const lang of ['en','fr']){
    // C: the strip: places in words, the preferment as one, Now and the time left; no dots, no counts.
    const line=page.locator('[data-navigator-line]:visible');
    await expect(line.locator('[data-strip-seg="pref"]')).toContainText('Poolish');
-   await expect(line.locator('[data-strip-seg="fridge"]')).toContainText(L('Fridge','Frigo'));
+   // Round 50 (9): widths in proportion to time; at 320 px the fridge keeps its length ("10 h 15"), its place word when it fits.
+   await expect(line.locator('[data-strip-seg="fridge"]')).toContainText(L(/Fridge|\d+\s?h/,/Frigo|\d+\s?h/));
    await expect(line.locator('[data-strip-now]')).toHaveCount(1);
    await expect(line.locator('[data-line-dot], [data-line-count]')).toHaveCount(0);
    await noOverflow(page);
@@ -155,7 +156,7 @@ for(const lang of ['en','fr']){
    await reopenAt(page,SGT('2026-12-06T01:00'),fr);
    await expect(openStep(page)).toHaveCount(0);
    await expect(page.locator('[data-prep-now]')).toContainText(L(/^Now 1:00am · nothing to do until /,/^Maintenant 1h00 · rien à faire avant /));
-   await expect(line.locator('[data-strip-left]')).toContainText(L(/^Now · .* until /,/^Maintenant · .* dans /)); // round 48 (7)
+   await expect(line.locator('[data-strip-left]')).toContainText(L(/ until /,/ dans /)); // round 48 (7); round 50 (9): Now said once
    const bar=page.locator('.bh-bake-navigator-trigger:visible').first();
    await expect(bar.locator('[data-navigator-sr]')).toContainText(L('Now: in the fridge','Maintenant : au frigo'));
    await page.screenshot({path:test.info().outputPath(`r46-prep-night-${lang}.png`)});

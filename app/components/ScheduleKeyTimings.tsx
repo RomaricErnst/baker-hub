@@ -4,7 +4,9 @@ import type {AvailabilityBlock} from '../utils';
 import {formatPlanClock,formatLongDay, enDateTag } from '../utils/units';
 import ScheduleClockInput from './ScheduleClockInput';
 import type {EditSlot} from '../utils/scheduleEdit';
-export type KeyTimingAnchor={id:string;name:string;at:number;from:number;to:number;editable:boolean;valid?:boolean;summary?:ReactNode;detail?:ReactNode;note?:ReactNode;control?:ReactNode;locked?:boolean;dayOnly?:boolean;
+export type KeyTimingAnchor={id:string;name:string;at:number;from:number;to:number;editable:boolean;valid?:boolean;
+ /** Round 50 (5): the step's time on the plan before this edit; the nearest free time equal to it reads "Back to … (recommended)". */
+ planned?:number;summary?:ReactNode;detail?:ReactNode;note?:ReactNode;control?:ReactNode;locked?:boolean;dayOnly?:boolean;
  /** Round 45 (7): a step of this draft in a busy time can be taken on here (the cover the clash sheet's Keep uses). */
  cover?:{label:string;onCover:()=>void}};
 const STEP=900000;
@@ -82,7 +84,9 @@ function TimingRow({anchor,isFr,onChange,check,cacheKey,open,onToggle,inline=fal
    </div>}
    {!canEdit&&anchor.detail&&<div className="bh-key-detail">{anchor.detail}</div>}
    {anchor.note&&<div className="bh-key-note" aria-live="polite">{anchor.note}</div>}
-   {open&&anchor.note&&typeof anchor.note==='string'&&!checking&&nearest&&<button type="button" className="bh-back-action" onClick={()=>onChange(id,nearest.at)}>{isFr?'Utiliser ':'Use '}{fmt(nearest.at)}</button>}
+   {open&&anchor.note&&typeof anchor.note==='string'&&!checking&&nearest&&<button type="button" className="bh-back-action" onClick={()=>onChange(id,nearest.at)}>{nearest.at===anchor.planned
+    ?(isFr?`Revenir à ${new Date(nearest.at).toDateString()===date.toDateString()?formatPlanClock(new Date(nearest.at),'fr'):fmt(nearest.at)} (recommandé)`:`Back to ${new Date(nearest.at).toDateString()===date.toDateString()?formatPlanClock(new Date(nearest.at),'en'):fmt(nearest.at)} (recommended)`)
+    :<>{isFr?'Utiliser ':'Use '}{new Date(nearest.at).toDateString()===date.toDateString()?formatPlanClock(new Date(nearest.at),isFr?'fr':'en'):fmt(nearest.at)}</>}</button>}
    {/* Round 45 (7): beside the nearest free time, the baker may keep this time and do the step anyway. */}
    {open&&anchor.cover&&<button type="button" className="bh-back-action" data-editor-cover onClick={()=>{anchor.cover!.onCover();onToggle();}}>{anchor.cover.label}</button>}
   </div>

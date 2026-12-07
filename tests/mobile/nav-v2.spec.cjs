@@ -342,7 +342,8 @@ for(const bread of [true,false])test(`late ${bread?'bread fillings':'pizza toppi
  for(let i=0;i<5;i++){
   await page.locator('[data-prep-next]').tap();
   const done=current.getByRole('checkbox',{name:'Étape faite',exact:true});
-  if(await done.count()){await done.check();break;}
+  // Round 50 (4): a step ticked more than 30 minutes ahead asks once; Tick ticks.
+  if(await done.count()){await done.click();const yes=current.locator('[data-early-tick-yes]');if(await yes.count())await yes.click();await expect(done).toBeChecked();break;}
  }
  await page.locator('[data-prep-next]').tap();
  await expect(current).toHaveCount(1);
@@ -423,10 +424,9 @@ for(const bread of [true,false])test(`late ${bread?'bread fillings':'pizza toppi
  await page.getByRole('button',{name:'Préparation →',exact:true}).tap();
  await expect(choices.getByRole('button',{name:'Pâte',exact:true})).toHaveAttribute('aria-pressed','true');
  // Round 46 (B): the steps open in place; "Étape suivante" walks them, the last one leads to the toppings.
- for(let step=0;step<25;step++){
-  if(await page.getByRole('button',{name:/^Préparer les garnitures(?: →)?$/}).isVisible())break;
-  await page.locator('[data-prep-next]:visible').tap();
- }
+ // Round 50 (3): "Étape suivante" follows the clock (never walks ahead of it); the baker opens the last step in place.
+ { const last=page.locator('section[data-guide-phase="preparation"][data-guide-title]:visible').last();
+   if(!(await last.locator('[id^="bake-step-"]').count()))await last.getByRole('button').first().tap(); }
  await page.getByRole('button',{name:/^Préparer les garnitures(?: →)?$/}).tap();
  await expect(choices.getByRole('button',{name:'Garnitures',exact:true})).toHaveAttribute('aria-pressed','true');
  // Pizza: the standard bar's forward action (round 20), back to Cuisson & service.
@@ -840,11 +840,15 @@ test.describe('guided piadina with cooking time set in planning',()=>{
   // Round 46 (B): the steps open in place; a wait (the rest) has no tick.
   await expect(page.locator('[data-prep-next]')).toBeVisible();
   await page.locator('[data-prep-next]').tap();
+  // Round 50 (3): the button names the next ACTION by the clock (the rest, a wait, is not one): once the mix is ticked
+  // it leads to Cuisson & service.
   for(let i=0;i<3;i++){
+   if(await page.locator('[data-to-oven]:visible, section[data-guide-phase="cooking"]:visible:has([id^="bake-step-"])').count())break;
    const step=openPrepStep(page);
    await expect(step).toHaveCount(1);
    const tick=step.getByRole('checkbox',{name:'Étape faite',exact:true});
-   if(await tick.count())await tick.check();
+   // Round 50 (4): a step ticked more than 30 minutes ahead asks once; Tick ticks.
+   if(await tick.count()){await tick.click();const yes=step.locator('[data-early-tick-yes]');if(await yes.count())await yes.click();await expect(tick).toBeChecked();}
    if(i<2)await page.locator('[data-prep-next], [data-to-oven]').filter({visible:true}).first().tap();
   }
   await navigate(page,'Cuisson & service');

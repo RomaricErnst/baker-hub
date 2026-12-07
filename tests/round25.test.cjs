@@ -36,11 +36,12 @@ test('the search: default plan first at every bake, levers only before its sugge
  // The established search at each bake is unchanged: the default levain %, no ratio passes.
  assert.match(search,/searchStarterCandidate\(\{mix:null,feed:null,refresh:null\},candidateBlocks,false,bake\);/);
  // The lever scan runs after it, only on bakes before its first suggestion, the requested day then the next.
- const lever=search.indexOf('starterLeversAt(bake,candidateBlocks)');
- assert.ok(lever>search.indexOf('const plain='),'levers after the default search');
+ // Round 50 (2): the requested day's default plans first, then its levers, then the rest of the scan; the next day's
+ // levers after it, only before the default search's first suggestion.
+ assert.ok(search.indexOf("sameDayLever=yield* leverOnDay(0,found[0])")>search.indexOf("yield* scan('day')"),'same-day levers after its default plans');
+ assert.ok(search.indexOf("yield* leverOnDay(1,first)")>search.indexOf('const plain='),'next-day levers after the default search');
  assert.match(search,/\(!first\|\|\+bake<\+first\.bake\)/);
- assert.match(search,/for\(const offset of \[0,1\]\)/);
- assert.match(search,/return first\?\[lever,first\]:\[lever\];/);
+ assert.match(search,/return first&&\+first\.bake!==\+lever\.bake\?\[lever,first\]:\[lever\];/);
  // Never a suggestion with an undeclared night step, the default search's included.
  assert.match(search,/checked\?\.valid&&!starterPlanNightSteps\(checked,candidateBlocks\)\.length/);
  // The "steps need someone" fallback too: never with a step in the night.

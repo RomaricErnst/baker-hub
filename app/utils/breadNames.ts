@@ -88,5 +88,6 @@ export function focacciaTray(doughG: number, recipeOilG: number, fr: boolean): s
   // The recipe's oil belongs to the dough (breadProfiles: pan oil is separate), so the tray's is extra, never taken from it.
   void recipeOilG;
   const oil = fr ? `${tbsp} c. à soupe d’huile d’olive, en plus de celle de la pâte` : `${tbsp} tbsp olive oil, on top of the dough’s own oil`;
-  return fr ? `Plaque d’environ ${cm} (${inch.replace(' in', ' po')}) · huilez-la avec environ ${oil}.` : `Tray about ${cm} (${inch}) · oil it with about ${oil}.`;
+  // Round 50 (11): French reads centimetres only.
+  return fr ? `Plaque d’environ ${cm} · huilez-la avec environ ${oil}.` : `Tray about ${cm} (${inch}) · oil it with about ${oil}.`;
 }

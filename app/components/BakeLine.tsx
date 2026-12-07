@@ -48,7 +48,9 @@ export function Part({ part, fr }: { part: LinePart; fr: boolean }) {
   const text = part.spellLabel || part.busyLabel;
   return <div data-line-part={part.spell ?? ''} data-line-busy-part={part.busy ? '' : undefined}
     data-line-busy-kind={part.busy ? part.busy.kind ?? 'work' : undefined}
-    style={{ position: 'relative', display: 'flex', minHeight: part.height, background: part.busy ? (part.busy.kind === 'sleep' ? HATCH : HATCH_WORK) : undefined, borderRadius: part.busy ? 6 : undefined }}>
+    style={{ position: 'relative', display: 'flex', minHeight: part.spellLabel && part.busyLabel ? Math.max(part.height, 92) : part.height, background: part.busy && !part.shades?.length ? (part.busy.kind === 'sleep' ? HATCH : HATCH_WORK) : undefined, borderRadius: part.busy ? 6 : undefined }}>
+    {/* Round 50 (7): a merged long wait keeps each busy time's shading inside it, by its kind (sleep, work). */}
+    {part.shades?.map((x, i) => <span key={`s${i}`} aria-hidden="true" data-line-shade={x.kind ?? 'work'} style={{ position: 'absolute', left: 0, right: 0, top: `${x.from * 100}%`, height: `${Math.max(0, x.to - x.from) * 100}%`, background: x.kind === 'sleep' ? HATCH : HATCH_WORK, borderRadius: 4, pointerEvents: 'none' }} />)}
     <span style={{ position: 'relative', flex: `0 0 ${GUTTER}px` }}>
       <Rail kind={part.spell} />
       {part.starter.map((s, i) => <span key={i} data-line-starter={s.kind} style={{ position: 'absolute', top: `${s.from * 100}%`, bottom: `${(1 - s.to) * 100}%`,
@@ -58,7 +60,7 @@ export function Part({ part, fr }: { part: LinePart; fr: boolean }) {
       {part.broken && <span data-line-break style={{ position: 'absolute', left: RAIL_X - 5, width: RAIL_W + 10, top: text ? 'calc(100% - 9px)' : '50%', height: 6, marginTop: -3,
         borderTop: '2px solid var(--smoke)', borderBottom: '2px solid var(--smoke)', background: 'var(--warm)', transform: 'skewY(-20deg)' }} />}
     </span>
-    {text && <span style={{ alignSelf: part.broken ? 'flex-start' : 'center', padding: part.broken ? '8px 0 16px 4px' : '6px 0 6px 4px', display: 'flex', flexDirection: 'column', gap: 2 }}>
+    {text && <span style={{ position: 'relative', alignSelf: part.broken ? 'flex-start' : 'center', padding: part.broken ? '8px 0 16px 4px' : '6px 0 6px 4px', display: 'flex', flexDirection: 'column', gap: part.spellLabel && part.busyLabel ? 10 : 2 }}>
       {part.spellLabel && <span data-line-spell-label style={{ fontSize: 15, fontWeight: 600, color: 'var(--char)', fontVariantNumeric: 'tabular-nums' }}>{part.spellLabel}</span>}
       {/* Round 44: one dark line, as readable as the spells ("Asleep until 7:00am · nothing to do until 3:30pm"). */}
       {part.busyLabel && <span data-line-busy-label style={{ fontSize: 15, fontWeight: 500, color: 'var(--char)' }}>{part.busyLabel}{part.busyNote && <span data-line-busy-note> · {part.busyNote}</span>}</span>}
@@ -303,6 +305,44 @@ export function stripLayout(segs: StripSegment[], width: number, labelPx: (label
   // segments give way first, to their length before their label).
   // The preferment keeps its name ("Poolish"), the dough's places their length.
   const dur = segs.map(s => s.place === 'pref' ? s.label.split(' ')[0] : s.label.replace(/^\D+\s/, ''));
+  // Round 50 (9): widths in proportion to time, each segment at least wide enough for its short word (its length, the
+  // preferment its name); a label shows where its proportional width holds it. Only when even the short words do not fit
+  // does the earlier layout (room for the words first) take over.
+  {
+    const minW = segs.map((s, i) => s.kind === 'oven' ? ovenW : !s.label ? 8 : labelPx(dur[i]) + 10);
+    if (minW.reduce((a, b) => a + b, 0) <= width) {
+      const len = segs.map(s => s.kind === 'oven' ? 0 : Math.max(0, s.to - s.from));
+      const fixed = new Set<number>(segs.map((s, i) => s.kind === 'oven' ? i : -1).filter(i => i >= 0));
+      let w = segs.map(() => 0);
+      for (let pass = 0; pass < segs.length; pass++) {
+        const free = width - [...fixed].reduce((a, i) => a + minW[i], 0);
+        const sum = segs.reduce((a, _, i) => a + (fixed.has(i) ? 0 : len[i]), 0) || 1;
+        w = segs.map((_, i) => fixed.has(i) ? minW[i] : free * len[i] / sum);
+        const under = segs.map((_, i) => i).filter(i => !fixed.has(i) && w[i] < minW[i]);
+        if (!under.length) break;
+        under.forEach(i => fixed.add(i));
+      }
+      // A segment one place word short of its label (at 320 px "Fridge 10 h 15" read "10 h 15") borrows the width it
+      // needs from the others' spare room, longest segments first, so the place words stay where they can.
+      const full = segs.map((s, i) => !s.label || s.kind === 'oven' ? minW[i] : labelPx(s.label) + 12);
+      const showsLabel = segs.map((_, i) => w[i] >= full[i]);
+      for (const i of segs.map((_, k) => k).filter(k => !showsLabel[k] && segs[k].label && segs[k].kind !== 'oven').sort((p, q) => len[q] - len[p])) {
+        const need = full[i] - w[i];
+        const floor = (j: number) => showsLabel[j] ? full[j] : minW[j];
+        const spare = segs.map((_, j) => j === i ? 0 : Math.max(0, w[j] - floor(j)));
+        const total = spare.reduce((a, b) => a + b, 0);
+        if (total < need) continue;
+        const next = w.map((v, j) => j === i ? full[i] : v - need * spare[j] / total);
+        // Never at the cost of proportion's order: a longer spell stays at least as wide as a shorter one.
+        const ordered = segs.every((_, p) => segs.every((__, q) => segs[p].kind === 'oven' || segs[q].kind === 'oven' || !(len[p] > len[q]) || next[p] >= next[q] - 0.5));
+        if (!ordered) continue;
+        w = next; showsLabel[i] = true;
+      }
+      let x = 0;
+      return segs.map((s, i) => { const label = !!s.label && s.kind !== 'oven' && w[i] >= labelPx(s.label) + 11.99;
+        const r = { x0: x, x1: x + w[i], showLabel: label, ...(!label && s.label && s.kind !== 'oven' ? { short: dur[i] } : {}) }; x += w[i]; return r; });
+    }
+  }
   const mode = segs.map(s => s.kind === 'oven' || !s.label ? 'none' : 'label') as ('label' | 'short' | 'none')[];
   const need = (i: number) => segs[i].kind === 'oven' ? ovenW : mode[i] === 'label' ? labelPx(segs[i].label) + 12 : mode[i] === 'short' ? labelPx(dur[i]) + 10 : 6;
   const total = () => segs.reduce((a, _, i) => a + need(i), 0);
@@ -332,7 +372,8 @@ export function BakeLineStrip({ model, now, left, until, locale }: { model: Bake
   };
   const nowX = now >= model.from && now <= model.to ? at(now) : null;
   // Round 48 (7): "Now · 5 h 15 until shaping" above the bar, clear of the segments' words: what the countdown counts to.
-  const leftText = nowX !== null ? [fr ? 'Maintenant' : 'Now', left ? (until ? (fr ? `${until} dans ${left}` : `${left} until ${until}`) : (fr ? `encore ${left}` : `${left} left`)) : null].filter(Boolean).join(' · ') : null;
+  // Round 50 (9): "Now" is said once on screen (the bar and Preparation say it): the tick's label is the countdown alone.
+  const leftText = nowX !== null && left ? (until ? (fr ? `${until.charAt(0).toUpperCase()}${until.slice(1)} dans ${left}` : `${left} until ${until}`) : (fr ? `encore ${left}` : `${left} left`)) : null;
   const lw = leftText ? leftText.length * 6.6 : 0;
   const day = (ms: number) => new Date(ms).toLocaleDateString(fr ? 'fr-FR' : enDateTag(), { weekday: 'short' });
   // Round 48 (7): the left end is the dough's own start ("Mixed Sat 7:00am", or the preferment's), never a starter feed
@@ -347,10 +388,25 @@ export function BakeLineStrip({ model, now, left, until, locale }: { model: Bake
     {leftText && nowX !== null && <span data-strip-left style={{ position: 'absolute', top: 0, left: Math.min(Math.max(0, nowX - lw / 2), Math.max(0, width - lw)), fontSize: 12, lineHeight: '14px', color: 'var(--ash)', whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>{leftText}</span>}
     <div style={{ position: 'relative', height: 26, display: 'flex', borderRadius: 6, overflow: 'hidden', border: '1px solid var(--border)', boxSizing: 'border-box' }}>
       {segs.map((s, i) => { const L = layout[i]; const st = SEG[s.kind];
+        // Round 50 (9): the Now tick never covers a word: the word moves to the side of the segment away from the tick,
+        // else its short form, else none.
+        const word = L.showLabel ? s.label : L.short ?? '';
+        let shown = word, justify: 'center' | 'flex-start' | 'flex-end' = 'center';
+        if (word && nowX !== null && nowX > L.x0 && nowX < L.x1) {
+          const lw = word.length * 6.5, c = (L.x0 + L.x1) / 2;
+          if (Math.abs(nowX - c) < lw / 2 + 4) {
+            const leftRoom = nowX - L.x0 - 6, rightRoom = L.x1 - nowX - 6;
+            const fit = (t: string) => t.length * 6.5;
+            const alt = L.short ?? (s.place === 'pref' ? s.label.split(' ')[0] : s.label.replace(/^\D+\s/, ''));
+            if (leftRoom >= lw) justify = 'flex-start'; else if (rightRoom >= lw) justify = 'flex-end';
+            else if (alt && leftRoom >= fit(alt)) { shown = alt; justify = 'flex-start'; } else if (alt && rightRoom >= fit(alt)) { shown = alt; justify = 'flex-end'; }
+            else shown = '';
+          }
+        }
         return <span key={s.key} data-strip-seg={s.place} style={{ flex: `0 0 ${Math.max(0, L.x1 - L.x0)}px`, background: s.kind === 'oven' ? 'var(--terra)' : s.place === 'pref' ? 'var(--border)' : st.fill,
           backgroundImage: s.kind === 'out' ? 'repeating-linear-gradient(90deg, transparent 0 6px, rgba(156,130,72,0.35) 6px 7px)' : undefined,
-          display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden', whiteSpace: 'nowrap', fontSize: 12, fontWeight: 600, color: 'var(--char)', fontVariantNumeric: 'tabular-nums',
-          borderLeft: i > 0 ? '1px solid var(--warm)' : undefined }}>{L.showLabel ? s.label : L.short ?? ''}</span>; })}
+          display: 'flex', alignItems: 'center', justifyContent: justify, padding: justify === 'center' ? undefined : '0 4px', overflow: 'hidden', whiteSpace: 'nowrap', fontSize: 12, fontWeight: 600, color: 'var(--char)', fontVariantNumeric: 'tabular-nums',
+          borderLeft: i > 0 ? '1px solid var(--warm)' : undefined }}>{shown}</span>; })}
     </div>
     {nowX !== null && <span data-strip-now style={{ position: 'absolute', left: nowX - 1, top: leftText ? 15 : 3, width: 2, height: 32, background: 'var(--char)', borderRadius: 1 }} />}
     <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, marginTop: 4, fontSize: 12, color: 'var(--ash)', whiteSpace: 'nowrap' }}>

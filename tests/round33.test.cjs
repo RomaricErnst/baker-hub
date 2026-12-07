@@ -28,7 +28,7 @@ test('every suggestion path prefers them, and the sheet has one quiet "Choose an
   const picker = read('app/components/SchedulePicker.tsx');
   assert.match(picker, /const preferredBake=\(bake:Date\)=>!eatTimeSet\|\|laterBakePreferred\(bake,pendingEatTime\);/);
   assert.match(picker, /if\(found\.length&&!preferredBake\(bake\)\)break;/);
-  assert.match(picker, /&&\(!first\|\|\+bake<\+first\.bake\)&&preferredBake\(bake\);/);
+  assert.match(picker, /&&\(!first\|\|\+bake<\+first\.bake\)&&preferredBake\(bake\)\)?;/); // round 50: one filter for both days
   assert.match(picker, /if\(option&&!laterBakePreferred\(option\.bake,pendingEatTime\)\)return null;/);
   assert.match(picker, /if\(prefer&&!laterBakePreferred\(bake,prefer\)\)continue;/);
   // Round 42 (2): one link, "Back to the bake time", which opens the picker on the baker's own date (round 33/37's

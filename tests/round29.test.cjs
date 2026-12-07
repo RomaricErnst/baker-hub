@@ -57,8 +57,8 @@ test('H1: US bakers read US flour names; everyone else is unchanged', () => {
   assert.equal(flour.recommendedFlourName('newyork', 'en', true), 'Bread flour (12.5%+ protein)');
   assert.equal(flour.recommendedFlourName('newyork', 'en'), 'Strong bread flour (13% protein or more)');
   assert.equal(flour.recommendedFlourName('newyork', 'fr', true), 'Farine de blé panifiable forte (13 % de protéines ou plus)');
-  assert.equal(flour.recommendedFlourName('pain_complet', 'en', true), 'Whole wheat flour (French T110 or T150)');
-  assert.equal(flour.recommendedFlourName('pain_mie', 'en', true), 'All-purpose flour (French T55), not self-rising');
+  assert.equal(flour.recommendedFlourName('pain_complet', 'en', true), 'Whole wheat flour');
+  assert.equal(flour.recommendedFlourName('pain_mie', 'en', true), 'All-purpose flour, not self-rising');
   for (const style of ['newyork', 'sourdough', 'pain_levain', 'brioche', 'pain_campagne', 'unknown'])
     assert.doesNotMatch(flour.recommendedFlourName(style, 'en', true), /Strong (white )?bread|self-raising|Wholemeal|Plain white/);
   assert.equal(flour.flourShoppingName('newyork', 'en', 'simple', undefined, true, true), 'Bread flour (12.5%+ protein)');
