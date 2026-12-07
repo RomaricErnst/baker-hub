@@ -12,6 +12,12 @@
  * order, its acceptance test and its source, then the sweeps.
  *
  * Pure: this module imports types only, so utils.ts, SchedulePicker.tsx and the tests can all read it.
+ *
+ * Entered yeast amounts (utils.ts `PlanShape`, buildSchedule's last argument) map onto the table as follows:
+ * `ROOM_PLAN` ({rtScale: 1, room: true}) → the 'enteredRoom' row (shape 'room'); `{oneTrip: true}` → the
+ * 'enteredOneTrip' row (shape 'shapeFirst'); `{rtScale}` and `{rtScale, proof: true}` are not shapes: they size the
+ * room-temperature phases of whatever shape the selection picks (buildSchedulePhases, BALL_PROOF_STYLES), and a
+ * number is Bake again's fridge-exit lead, which only limits the ladder to the rows that keep a shaped spell.
  */
 import type { ScheduleResult } from '../utils';
 
