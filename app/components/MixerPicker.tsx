@@ -14,6 +14,8 @@ interface MixerPickerProps {
       batch note at selection time instead of only on the recipe page. */
   totalDoughG?: number;
   locale?: string;
+  /** Round 51 (1): why the ticked method is preselected ("As last time"). */
+  selectedTag?: string | null;
 }
 
 const NO_KNEAD_WARNING: Partial<Record<string, string>> = {
@@ -21,7 +23,7 @@ const NO_KNEAD_WARNING: Partial<Record<string, string>> = {
   newyork: 'No-knead gives marginal structure for New York slices. Stand mixing recommended for a foldable crust.',
 };
 
-export default function MixerPicker({ selected, onSelect, styleKey, bakeType, kitchenTemp, totalDoughG, locale }: MixerPickerProps) {
+export default function MixerPicker({ selected, onSelect, styleKey, bakeType, kitchenTemp, totalDoughG, locale, selectedTag }: MixerPickerProps) {
   const t = useTranslations('mixer');
   const options = [
     { id: 'stand',    image: '/images/approved/equipment-v2/stand-mixer.webp',   title: t('stand.title'),    tagline: t('stand.tagline') },
@@ -31,7 +33,7 @@ export default function MixerPicker({ selected, onSelect, styleKey, bakeType, ki
   ].filter(option=>!styleKey || !getBreadProtocol(styleKey) || getBreadProtocol(styleKey)!.supportedMixers.includes(option.id as MixerType));
 
   return (<>
-      <DecisionList layout="illustrated" options={options} selectedId={selected ?? ''} onSelect={id => onSelect(id as MixerType)} />
+      <DecisionList layout="illustrated" options={options} selectedId={selected ?? ''} selectedTag={selectedTag} onSelect={id => onSelect(id as MixerType)} />
 
       {/* Contextual warnings — always visible after selection */}
       {selected === 'no_knead' && bakeType === 'pizza' && styleKey && NO_KNEAD_WARNING[styleKey] && (

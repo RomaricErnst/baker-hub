@@ -62,7 +62,7 @@ test('A: the catalogue says in words what each flour is a good fit for (millers\
   assert.equal(riseBand(240), 'day'); assert.equal(riseBand(250), 'overnight'); assert.equal(riseBand(299), 'overnight'); assert.equal(riseBand(300), 'days');
   assert.equal(riseBand(null), null);
   assert.equal(riseFitText('days', 'en'), 'A good fit for 2–3 days in the fridge');
-  assert.deepEqual(['day', 'overnight', 'days'].map(b => riseChipLabel(b, 'en')), ['Same day', 'Overnight in the fridge', '2–3 days in the fridge']);
+  assert.deepEqual(['day', 'overnight', 'days'].map(b => riseChipLabel(b, 'en')), ['Same day', 'Overnight', '2–3 days']); // round 51 (3): short chips; the fit line keeps the fridge
 });
 
 test('A: last time is per style from the journal; a catalogue flour is that flour alone; the blend never hides', () => {
@@ -70,7 +70,7 @@ test('A: last time is per style from the journal; a catalogue flour is that flou
   assert.match(page, /const keptFlour: FlourBlend \| null = null;/);
   assert.match(picker, /onBlendChange\(singleFlour\(\{/);
   assert.doesNotMatch(picker, /'Your blend'/);
-  assert.match(picker, /data-another-flour/);
+  assert.match(picker, /data-flour-search-title/); // round 51 (2): one page, "Or choose another" under the cards
 });
 
 // ── B. Preparation: one progression on Your plan's rail ─────────────────────────────────────────────────────────

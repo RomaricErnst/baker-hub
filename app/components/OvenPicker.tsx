@@ -24,9 +24,11 @@ interface OvenPickerProps {
   onPreselect?: (oven: AnyOvenType) => void;
   construction?: 'tabletop' | 'masonry' | 'home' | 'micro';
   onConstructionChange?: (kind: 'tabletop' | 'masonry' | 'home' | 'micro') => void;
+  /** Round 51 (1): why the ticked oven is preselected ("Your usual oven", "As last time"). */
+  selectedTag?: string | null;
 }
 
-export default function OvenPicker({ bakeType, styleKey, selected, onSelect, construction = 'tabletop', onConstructionChange }: OvenPickerProps) {
+export default function OvenPicker({ bakeType, styleKey, selected, onSelect, construction = 'tabletop', onConstructionChange, selectedTag }: OvenPickerProps) {
   const t = useTranslations('oven');
   const locale = useLocale();
   const pizzaOptions = [
@@ -57,7 +59,7 @@ export default function OvenPicker({ bakeType, styleKey, selected, onSelect, con
       });
 
   const selectedId = selected === 'pizza_oven' ? (construction === 'masonry' ? 'masonry' : 'tabletop') : selected === 'steam_oven' ? (construction === 'micro' ? 'micro' : 'home') : selected ?? '';
-  return <DecisionList layout="illustrated" options={options} selectedId={selectedId} onSelect={(id) => {
+  return <DecisionList layout="illustrated" options={options} selectedId={selectedId} selectedTag={selectedTag} onSelect={(id) => {
     if (id === 'tabletop' || id === 'masonry') {
       onConstructionChange?.(id);
       onSelect('pizza_oven');

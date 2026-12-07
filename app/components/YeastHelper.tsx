@@ -24,6 +24,8 @@ interface YeastHelperProps {
   disabledIds?: string[];
   disabledNote?: string;
   styleKey?: string | null;
+  /** Round 51 (1): why the ticked yeast is preselected ("As last time"). */
+  selectedTag?: string | null;
 }
 
 
@@ -159,7 +161,7 @@ function YeastInfoSheet({ id, onPick, onClose, fr }: {
 
 const fmtModel = (n: number, locale: string) => new Intl.NumberFormat(locale === 'fr' ? 'fr-FR' : 'en-US', { maximumFractionDigits: 2 }).format(n);
 
-export default function YeastHelper({ onSelect, onClose, selected, calcData, disabledIds, disabledNote, styleKey }: YeastHelperProps) {
+export default function YeastHelper({ onSelect, onClose, selected, calcData, disabledIds, disabledNote, styleKey, selectedTag }: YeastHelperProps) {
   const t = useTranslations('yeast');
   const locale = useLocale();
   const [showCalc, setShowCalc] = useState(false);
@@ -210,6 +212,7 @@ export default function YeastHelper({ onSelect, onClose, selected, calcData, dis
                 : opt.tagline,
             }))}
             selectedId={selected ?? ''}
+            selectedTag={selectedTag}
             onSelect={(id) => onSelect(id as YeastType)}
             disabledIds={disabledIds}
             onInfo={(id) => setIdentify(id as YeastType)}

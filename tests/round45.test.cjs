@@ -33,9 +33,9 @@ test('2: a preselection says where it comes from in two words, never an instruct
   assert.equal(carryNote(false, 'usual'), 'Your usual oven');
   assert.equal(carryNote(true, 'usual'), 'Votre four habituel');
   assert.doesNotMatch(page, /check it for this bake|vérifiez-le pour cette fournée/);
-  // Equipment, yeast, preferment and the Simple starter all read it.
-  assert.equal((page.match(/carryNote\(fr,'last'\)/g) || []).length, 4);
-  assert.match(page, /<p data-equipment-profile style=\{\{margin:'0 0 8px',fontSize:14,color:'var\(--smoke\)'\}\}>\{carryNote\(fr,'usual'\)\}<\/p>/);
+  // Equipment, yeast, preferment and the Simple starter all read it; round 51 (1): as a tag on the ticked card.
+  assert.equal((page.match(/carryNote\(fr,\s?'last'\)/g) || []).length, 4);
+  assert.doesNotMatch(page, /<p data-equipment-profile/);
 });
 
 test('4: only a preferment the baker tapped becomes last time’s; the round-37 keys are no longer read', () => {

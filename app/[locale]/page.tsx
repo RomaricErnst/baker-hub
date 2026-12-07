@@ -1537,6 +1537,9 @@ export default function Home() {
   function confirmed(field:string,value:string|number|null){return confirmedSettings.includes(field+'='+value);}
   const [profileFields, setProfileFields] = useState<Set<string>>(new Set());
   const markProfile = (k: string) => setProfileFields(p => p.has(k) ? p : new Set(p).add(k));
+  // Round 51 (1): the oven and kneading values preselected for this bake and why, so the tag sits on that card only
+  // while it is the one ticked ("Your usual oven", "As last time").
+  const [carriedEquip, setCarriedEquip] = useState<{oven?: string | null; ovenWhy?: 'usual' | 'last'; mixer?: string | null}>({});
   // Bumped when a cloud profile pull settles — lets a late-arriving profile
   // prefill a bake type the baker already tapped (fresh-device login race).
   const [profilePullTick, setProfilePullTick] = useState(0);
@@ -1615,7 +1618,7 @@ export default function Home() {
     const ovenPool = bakeType === 'bread' ? BREAD_OVEN_TYPES : OVEN_TYPES;
     const prefOven = (bakeType === 'bread' ? prof.ovenTypeBread : prof.ovenTypePizza) ?? prof.ovenType;
     if (!ovenType && prefOven && prefOven in ovenPool) {
-      setOvenType(prefOven as AnyOvenType); confirmSetting('oven',prefOven); markProfile('oven'); applied = true;
+      setOvenType(prefOven as AnyOvenType); confirmSetting('oven',prefOven); markProfile('oven'); setCarriedEquip(c => ({...c, oven: prefOven, ovenWhy: 'usual'})); applied = true;
       // Round 35: in Custom the usual oven is preselected, never answered.
       if (tab === 'custom') setPresetSteps(previous => previous.includes(3) ? previous : [...previous, 3]);
     }
@@ -3506,7 +3509,7 @@ export default function Home() {
       if (prefOven && prefOven in ovenPool) {
         // Round 35: the usual oven. Custom preselects it (before last time's) and its Equipment step is to check;
         // Simple bakes in it when it is not a standard home oven (a standard one is Simple's own default).
-        setOvenType(prefOven as AnyOvenType); confirmSetting('oven',prefOven); markProfile('oven'); applied = true;
+        setOvenType(prefOven as AnyOvenType); confirmSetting('oven',prefOven); markProfile('oven'); setCarriedEquip(c => ({...c, oven: prefOven, ovenWhy: 'usual'})); applied = true;
         if (lastCustomCarryRef.current) lastCustomCarryRef.current.profileOven = true;
       }
       // Style is deliberately NOT prefilled. Oven, mixer and yeast describe the
@@ -3812,10 +3815,10 @@ export default function Home() {
     // Round 35: the usual oven preselects the Equipment step but never answers it.
     if (carry.profileOven && ovenType && profileFields.has('oven')) steps.push(3);
     if (carry.oven && carry.oven in ovenPool && !profileFields.has('oven') && (!protocol || protocol.equipment.includes(carry.oven))) {
-      setOvenType(carry.oven); confirmSetting('oven', carry.oven); markProfile('last'); steps.push(3);
+      setOvenType(carry.oven); confirmSetting('oven', carry.oven); markProfile('last'); setCarriedEquip(c => ({...c, oven: carry.oven, ovenWhy: 'last'})); steps.push(3);
     }
     if (carry.mixer && !profileFields.has('equip') && (!protocol || protocol.supportedMixers.includes(carry.mixer))) {
-      setMixerType(carry.mixer); setWaterMethod(carry.mixer === 'spiral' ? 'direct' : 'premelt'); confirmSetting('mixer', carry.mixer); markProfile('last'); steps.push(3);
+      setMixerType(carry.mixer); setWaterMethod(carry.mixer === 'spiral' ? 'direct' : 'premelt'); confirmSetting('mixer', carry.mixer); markProfile('last'); setCarriedEquip(c => ({...c, mixer: carry.mixer})); steps.push(3);
     }
     if (carry.fridge != null && loadProfile()?.fridgeTemp === undefined) setFridgeTemp(carry.fridge);
     // Round 46 (A): the most recent flour or blend the baker chose for THIS style (only chosen flours feed the list).
@@ -4485,7 +4488,7 @@ export default function Home() {
     // this reset, only the first session per page load ever received them.
     profileBlockersAppliedRef.current = false;
     setEquipmentPanel('oven'); setMixingBatches(undefined); setContainerCapacityLitres(3);
-    setShowProductHome(false);setBakeType(null); setBakeName(''); setNameHour(undefined); setStyleKey(null); setProfileFields(new Set());setConfirmedSettings([]);
+    setShowProductHome(false);setBakeType(null); setBakeName(''); setNameHour(undefined); setStyleKey(null); setProfileFields(new Set());setCarriedEquip({});setConfirmedSettings([]);
     setNumItems(2); setItemWeight(270); setTotalFlourTarget(undefined);
     setOvenType(null); setOvenConstruction('tabletop'); setMixerType(null);
     const now = new Date(); now.setMinutes(0, 0, 0);
@@ -5558,16 +5561,17 @@ export default function Home() {
       preferment:tab==='custom'&&prefermentChosen&&prefTapped===prefermentType&&yeastType!=='sourdough'?prefermentType:null});
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [recipeGenerated, bakeType, ovenType, mixerType, yeastType, confirmedSettings, kitchenTemp, fridgeTemp, flourChosen, flourBlend, tab, prefermentChosen, prefermentType, prefTapped, adjustOpen]);
-  const equipmentFromProfile = profileFields.has('oven') && ovenPicked;
+  // Round 51 (1): why a card is preselected is a tag on that card while it is ticked (never a floating line); a tap on
+  // the step makes it the baker's own choice, so the tag goes (two oven cards share 'pizza_oven'). The Kneading panel
+  // no longer repeats the oven ("Previous" and the My bake bar reach it).
+  const ovenCarryTag = ovenPicked && carriedEquip.oven && carriedEquip.oven === ovenType ? carryNote(fr, carriedEquip.ovenWhy ?? 'last') : null;
+  const mixerCarryTag = mixerPicked && carriedEquip.mixer && carriedEquip.mixer === mixerType ? carryNote(fr, 'last') : null;
   const equipmentChoices = <>
-    {!compactPiadina && equipmentPanel==='mixer' && ovenPicked && <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',gap:12,marginBottom:12,fontSize:14}}>
-      <span>{ovenDisplayName}</span><button type="button" onClick={()=>{setEquipmentPanel('oven');scrollToStepTop();}} style={{minHeight:44,border:0,background:'transparent',color:'var(--terra)',textDecoration:'underline'}}>{fr?'Modifier le four':'Change oven'}</button>
-    </div>}
     <h3 className="bh-section-title">{compactPiadina?(fr?'Cuisson à la poêle':'Pan cooking'):equipmentPanel==='oven'?(fr?'Four':'Oven'):(fr?'Pétrissage':'Kneading')}</h3>
-    {(equipmentPanel==='oven'||compactPiadina) && <OvenPicker bakeType={bakeType ?? 'pizza'} styleKey={styleKey} selected={ovenPicked ? ovenType : null} construction={ovenConstruction} onConstructionChange={setOvenConstruction} onSelect={value=>{setOvenType(value);confirmSetting('oven',value);}} />}
+    {(equipmentPanel==='oven'||compactPiadina) && <OvenPicker bakeType={bakeType ?? 'pizza'} styleKey={styleKey} selected={ovenPicked ? ovenType : null} construction={ovenConstruction} onConstructionChange={setOvenConstruction} selectedTag={ovenCarryTag} onSelect={value=>{setCarriedEquip(c=>({...c,oven:null}));setOvenType(value);confirmSetting('oven',value);}} />}
     {(equipmentPanel==='mixer'||compactPiadina) && <>
       {compactPiadina&&<h3 className="bh-section-title">{fr?'Pétrissage':'Kneading'}</h3>}
-      {tab==='simple' ? <SimpleMixerPicker locale={locale} selected={mixerType} onSelect={value=>{if(value!==mixerType){setWaterMethod(value==='spiral'?'direct':'premelt');setSpiralIceConfirmed(false);}setCustomMixerCapacityG(undefined);setMixerType(value);confirmSetting('mixer',value);}} styleKey={styleKey ?? undefined} /> : <MixerPicker totalDoughG={numItems * itemWeight} locale={locale} selected={mixerPicked ? mixerType : null} onSelect={value=>{if(value!==mixerType){setWaterMethod(value==='spiral'?'direct':'premelt');setSpiralIceConfirmed(false);}setCustomMixerCapacityG(undefined);setMixerType(value);confirmSetting('mixer',value);}} styleKey={styleKey ?? undefined} bakeType={bakeType ?? undefined} kitchenTemp={kitchenTemp} />}
+      {tab==='simple' ? <SimpleMixerPicker locale={locale} selected={mixerType} onSelect={value=>{if(value!==mixerType){setWaterMethod(value==='spiral'?'direct':'premelt');setSpiralIceConfirmed(false);}setCustomMixerCapacityG(undefined);setCarriedEquip(c=>({...c,mixer:null}));setMixerType(value);confirmSetting('mixer',value);}} styleKey={styleKey ?? undefined} selectedTag={mixerCarryTag} /> : <MixerPicker totalDoughG={numItems * itemWeight} locale={locale} selected={mixerPicked ? mixerType : null} onSelect={value=>{if(value!==mixerType){setWaterMethod(value==='spiral'?'direct':'premelt');setSpiralIceConfirmed(false);}setCustomMixerCapacityG(undefined);setCarriedEquip(c=>({...c,mixer:null}));setMixerType(value);confirmSetting('mixer',value);}} styleKey={styleKey ?? undefined} bakeType={bakeType ?? undefined} kitchenTemp={kitchenTemp} selectedTag={mixerCarryTag} />}
       {mixingBatchControl}
     </>}
   </>;
@@ -6702,11 +6706,13 @@ export default function Home() {
               <div role="group" aria-label={fr?'Où est votre levain en ce moment ?':'Where is your starter now?'} data-simple-starter style={{display:'grid',gap:12,marginTop:8}}>
                 {([['counter',fr?'Sur le plan de travail':'On the counter'],['fridge',fr?'Au réfrigérateur':'In the fridge']] as const).map(([answer,label])=>(
                   <button key={answer} type="button" aria-pressed={simpleStarterAnswer===answer} onClick={()=>applySimpleStarterAnswer(answer)}
-                    style={{textAlign:'left',padding:'18px 20px',minHeight:64,border:`1.5px solid ${simpleStarterAnswer===answer?'var(--terra)':'var(--border)'}`,borderRadius:18,background:simpleStarterAnswer===answer?'var(--cream)':'var(--card)',color:'var(--char)',fontFamily:'var(--font-ui)',fontSize:17,fontWeight:700,cursor:'pointer',boxShadow:'0 2px 12px rgba(43,36,32,.06)'}}>{label}</button>
+                    style={{textAlign:'left',padding:'18px 20px',minHeight:64,border:`1.5px solid ${simpleStarterAnswer===answer?'var(--terra)':'var(--border)'}`,borderRadius:18,background:simpleStarterAnswer===answer?'var(--cream)':'var(--card)',color:'var(--char)',fontFamily:'var(--font-ui)',fontSize:17,fontWeight:700,cursor:'pointer',boxShadow:'0 2px 12px rgba(43,36,32,.06)'}}>
+                    {/* Round 51 (1): last time's answer is a tag on its own card while it is the one chosen (after the label,
+                        so the answer is named first). */}
+                    {label}{lastStarterAnswer===answer&&simpleStarterAnswer===answer&&<span data-starter-last data-carry-tag style={{display:'table',fontSize:13,fontWeight:600,color:'var(--terra)',background:'var(--warm)',borderRadius:20,padding:'3px 10px',marginTop:6}}>{carryNote(fr,'last')}</span>}</button>
                 ))}
                 <button type="button" className="bh-back-action" aria-pressed={simpleStarterAnswer==='ready'} onClick={()=>applySimpleStarterAnswer('ready')}
                   style={{justifySelf:'start',minHeight:44,fontWeight:simpleStarterAnswer==='ready'?700:undefined,textAlign:'left'}}>{fr?'Il est bien monté et bullé en ce moment':'It’s bubbly and risen right now'}</button>
-                {lastStarterAnswer&&simpleStarterAnswer===lastStarterAnswer&&<p data-starter-last style={{margin:0,fontSize:14,color:'var(--ash)'}}>{carryNote(fr,'last')}</p>}
                 <button type="button" data-starter-unknown className="bh-back-action" aria-pressed={simpleStarterAnswer==='unknown'} onClick={()=>applySimpleStarterAnswer('unknown')}
                   style={{justifySelf:'start',minHeight:44,fontWeight:simpleStarterAnswer==='unknown'?700:undefined,textAlign:'left'}}>{fr?'Je ne sais pas (je viens de le recevoir)':'I’m not sure (just received it)'}</button>
               </div>
@@ -7220,11 +7226,7 @@ export default function Home() {
             {/* ─── ADV STEP 4: Equipment (oven + mixing) ── */}
             <StepPage flow={customOrganisationFlow} id={3} nextOverride={equipmentPanel==='oven' ? <div style={{width:'100%'}}>{!ovenPicked&&<p style={{fontSize:14,color:'var(--ash)',margin:'0 0 8px'}}>{fr?'Choisissez votre four.':'Choose your oven.'}</p>}<button type="button" disabled={!ovenPicked} style={{...NEXT_CTA,opacity:!ovenPicked?.5:1}} onClick={()=>{setEquipmentPanel('mixer');scrollToStepTop();}} data-bh-forward>{fr?'Pétrissage →':'Kneading →'}</button></div>
               : !mixerPicked ? <div style={{width:'100%'}}><p style={{fontSize:14,color:'var(--ash)',margin:'0 0 8px'}}>{fr?'Choisissez comment vous pétrissez.':'Choose how you knead.'}</p><button type="button" disabled style={{...NEXT_CTA,opacity:.5}} data-bh-forward>{recipeGenerated ? setupReturnLabel : `${CUSTOM_STEPS.find(step=>step.id===nextCustomStep(3))?.chip ?? (fr?'Suivant':'Next')} →`}</button></div> : undefined}>
-              {/* Said only when the selection really comes from the baker's profile. */}
-              {/* Round 35: the profile holds the usual oven only (kneading left it). */}
-              {/* Round 45 (2): why it is preselected, in two quiet words; the step on screen is the check, so no instruction. */}
-              {equipmentPanel==='oven' && equipmentFromProfile ? <p data-equipment-profile style={{margin:'0 0 8px',fontSize:14,color:'var(--smoke)'}}>{carryNote(fr,'usual')}</p>
-                : profileFields.has('last') && (equipmentPanel==='oven' ? ovenPicked : mixerPicked) && <p data-equipment-profile style={{margin:'0 0 8px',fontSize:14,color:'var(--smoke)'}}>{carryNote(fr,'last')}</p>}
+              {/* Round 51 (1): why it is preselected is a tag on the ticked card (ovenCarryTag, mixerCarryTag). */}
               {equipmentChoices}
             </StepPage>
 
@@ -7239,7 +7241,8 @@ export default function Home() {
               <FlourPicker
                 recent={recentFlourList}
                 chosen={flourChosen}
-                planColdH={eatTime && schedule ? schedule.totalColdHours + (prefGoesInFridge && (prefermentType==='biga'||prefermentType==='poolish') ? prefOffsetH : 0) : null}
+                // Round 51 (3): "Your plan" on a rise chip only once a recipe exists (before it, no chip is marked).
+                planColdH={recipeGenerated && eatTime && schedule ? schedule.totalColdHours + (prefGoesInFridge && (prefermentType==='biga'||prefermentType==='poolish') ? prefOffsetH : 0) : null}
                 initialView={flourView} onViewChange={setFlourView}
                 onManualEntryChange={setManualFlourEntry}
                 blend={flourBlend}
@@ -7269,9 +7272,10 @@ export default function Home() {
             {/* ─── ADV STEP 8: Yeast ───────────────── */}
             <StepPage flow={customOrganisationFlow} id={7} nextOverride={!yeastPicked ? <button data-bh-forward type="button" disabled style={{...NEXT_CTA,opacity:.5}}>{recipeGenerated ? setupReturnLabel : `${CUSTOM_STEPS.find(step=>step.id===nextCustomStep(7))?.chip ?? (fr?'Suivant':'Next')} →`}</button> : undefined}>
               {/* Round 35: last time's yeast type, preselected; said as the equipment's is. */}
-              {lastYeastShown && yeastPicked && yeastType === lastYeastShown && <p data-yeast-last style={{margin:'0 0 8px',fontSize:14,color:'var(--smoke)'}}>{carryNote(fr,'last')}</p>}
+              {/* Round 51 (1): said as a tag on the ticked card. */}
               <YeastHelper
                 selected={yeastPicked ? yeastType : null}
+                selectedTag={lastYeastShown && yeastPicked && yeastType === lastYeastShown ? carryNote(fr,'last') : null}
                 onSelect={(yt) => {
                   chooseYeast(yt);confirmSetting('yeast',yt);
                   if (yt === 'sourdough') {
@@ -7297,11 +7301,10 @@ export default function Home() {
             {/* ─── ADV STEP 9: Preferment (hidden for sourdough) ── */}
             {showPrefermentChoice && (
               <StepPage flow={customOrganisationFlow} id={8} nextOverride={!prefermentChosen||(recipeGenerated&&prefermentTooClose()) ? <button data-bh-forward type="button" disabled style={{...NEXT_CTA,opacity:0.55}}>{(CUSTOM_STEPS.find(step=>step.id===nextCustomStep(8))?.chip ?? (fr?'Suivant':'Next'))} →</button> : undefined}>
-                {/* Round 48 (10): above the cards, so a preselected biga is never ticked without its reason in view. */}
-                {prefPresetWhy&&prefermentChosen&&(()=>{const name=prefermentType==='biga'?'Biga':prefermentType==='poolish'?'Poolish':(fr?'Pâte directe':'Direct dough');
-                  return <p data-pref-preset={prefPresetWhy} style={{margin:'0 0 10px',fontSize:15,color:'var(--ash)'}}>{prefPresetWhy==='last'?`${name} · ${carryNote(fr,'last')}`:(fr?`${name} · adapté à votre timing`:`${name} · fits your timing`)}</p>;})()}
+                {/* Round 48 (10) put the reason above the cards; round 51 (1) puts it on the ticked card itself, as a tag. */}
                 <PrefermentPicker
                   selected={prefermentChosen ? prefermentType : null}
+                  selectedTag={prefPresetWhy&&prefermentChosen?(prefPresetWhy==='last'?carryNote(fr,'last'):(fr?'Adapté à votre timing':'Fits your timing')):null}
                   chooseMethod
                   onSelect={method=>{setPrefPresetWhy(null);if(method!=='levain')setPrefTapped(method);choosePreferment(method);confirmSetting('method',method);if(method==='levain')chooseYeast('sourdough');else if(yeastType==='sourdough'||!yeastType)chooseYeast('instant');}}
                   flourPct={prefermentFlourPct}

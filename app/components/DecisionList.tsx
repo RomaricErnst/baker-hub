@@ -7,6 +7,9 @@ interface Option {
   title: string;
   tagline: string;
   badge?: string;
+  /** Round 51 (1): why this card is preselected ("As last time", "Your usual oven"), drawn as the flour card's tag
+   *  above the title; the pickers pass it for the ticked card only. */
+  tag?: string;
   thumbnailBg?: string;
 }
 
@@ -21,14 +24,17 @@ interface DecisionListProps {
   // sit 8px apart and one of them is destructive to the other.
   onInfo?: (id: string) => void;
   infoLabel?: string;
+  /** Round 51 (1): the tag of the ticked card only (why it is preselected); never drawn on an unticked card. */
+  selectedTag?: string | null;
 }
 
-export default function DecisionList({ options, selectedId, onSelect, disabledIds = [], onInfo, infoLabel, layout = 'compact' }: DecisionListProps) {
+export default function DecisionList({ options, selectedId, onSelect, disabledIds = [], onInfo, infoLabel, layout = 'compact', selectedTag }: DecisionListProps) {
   return (
     <div role="group" style={{ display: 'grid', gap: layout === 'compact' ? 0 : 10, border: layout === 'compact' ? '1px solid var(--border)' : undefined, borderRadius: '16px', overflow: 'hidden' }}>
       {options.map((option, idx) => {
         const isSelected = option.id === selectedId;
         const isDisabled = disabledIds.includes(option.id);
+        const tag = option.tag ?? (isSelected ? selectedTag ?? undefined : undefined);
         return (
           <div
             key={option.id}
@@ -37,7 +43,7 @@ export default function DecisionList({ options, selectedId, onSelect, disabledId
             onClick={() => !isDisabled && onSelect(option.id)}
             style={{
               display: 'flex',
-              flexWrap: layout === 'photo' ? 'wrap' : undefined,
+              flexWrap: layout === 'photo' || tag ? 'wrap' : undefined,
               // One way of drawing the border per layout: a shorthand next to longhands (even
               // undefined ones) makes React warn on every selection change.
               ...(layout === 'compact'
@@ -95,6 +101,9 @@ export default function DecisionList({ options, selectedId, onSelect, disabledId
                 {option.tagline}
               </div>
             </div>
+            {/* The tag runs across the top of the card, its own row, so it never squeezes into the text column; it comes
+                after the title in the reading order (the card is named by its option first), drawn first (order -1). */}
+            {tag && <div style={{ flex: '0 0 100%', order: -1 }}><span data-carry-tag style={{ display: 'inline-block', fontFamily: 'var(--font-ui)', fontSize: 13, fontWeight: 600, color: 'var(--terra)', background: 'var(--cream)', borderRadius: 20, padding: '3px 10px' }}>{tag}</span></div>}
             {isSelected && (
               <span style={{ fontFamily: 'var(--font-ui)', fontSize: '14px', color: 'var(--gold-text)', flexShrink: 0 }}>
                 ✓

@@ -654,9 +654,8 @@ test('Custom: batch details are conditional and setup headings reset above the f
   await search.fill('Nuvola');
   // Leave search focused: one real tap must select, even after typing.
   await flour.getByRole('button',{name:/^Caputo Nuvola W/}).tap();
-  // Round 46 (A): the chosen flour is a card on the baker's flours; "Une autre farine ou un mélange" opens the catalogue.
+  // Round 46 (A): the chosen flour is a card on the baker's flours; round 51 (2): the search stays on the same page.
   await expect(flour.locator('[data-flour-card][data-selected=true]')).toContainText('Caputo Nuvola');
-  await flour.locator('[data-another-flour]').tap();
   await expect(search).toBeVisible();
   await search.fill('Pizzeria');
   await flour.getByRole('button',{name:/^Caputo Pizzeria W/}).tap();
