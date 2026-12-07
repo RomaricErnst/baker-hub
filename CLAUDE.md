@@ -441,6 +441,7 @@ utils.ts STYLE_FERM_DEFAULTS · SchedulePicker.tsx STYLE_FERM_DEFAULTS · Fermen
   Not done: a late feed's "Done just now" shows the step at its quarter-hour time (3:15) and recomputes its grams; "Mix stays at 6:30pm" line (the done step's amounts are not frozen).
   (B, owner) Focaccia is the first card of "To share" (`breadNavigation.ts`: focaccia, brioche, pain viennois, fougasse), no longer under sandwich breads. Dropped by the owner: the biga flour choice UI and an evening-before focaccia suggestion.
   Held for the owner: a same-day levain loaf (no cold retard) at 30 °C.
+  Runs (branch da8b2f47): `npm test` TZ=UTC 1,244/1,244; starter harnesses (peak-consistency, fridge-starter, alternatives, closing-levain, levain-raise, feasible-fallback) exit 0; phone suite as CI (build, `next start`, curated list, Chromium in the sandbox): 390 px 624/624 (2 flaky on first try: scheduling-feedback starter nights round trip, simple-custom fr poolish), 320 px 624/624 (3 flaky: poolish-storage fr 27C, retention-round6 D1, retention-round7-starter pinned mix).
   Updated tests (reason: round 52): bake-headline, recipe-display-accounting, recipe-flour-location (blend on the whole flour); manual-flour-entry (no new import in the blend slider); retention-round6 (D1 before the first step); round18, round26, round31, round37, round38, round42, round43, round46, round47, round49, round50 (unit).
 
 ## Next session
