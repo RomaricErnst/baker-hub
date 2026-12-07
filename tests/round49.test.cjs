@@ -58,11 +58,8 @@ test('1: the baker’s own repeating busy times reach the whole window too', () 
 });
 
 test('2: "No" on the Recipe replans in place and hosts the sheet there', () => {
-  const answer = page.slice(page.indexOf('const answerWeekdayLine'), page.indexOf('const weekdayLineView'));
-  assert.match(answer, /setWeekdayHost\(\{from:\+startTime,settled:false\}\)/);
-  assert.doesNotMatch(answer, /openSetupStep|setBakeTimeQuestion\(true\)|onJump\(7\)/);
+  // Round 52 (4): the weekday line is gone; its host stays for the planner it shows.
   assert.match(page, /const weekdaySheetHost = weekdayHost && destination==='recipe' \? <div className="bh-plan-sheet-only" data-weekday-host/);
-  assert.match(page, /\{weekdayLineView\}\{weekdaySheetHost\}/);
   // One planner: the step's own is not mounted while the Recipe hosts it.
   assert.match(page, /planEdit\|\|weekdayHost\?null:renderSimpleScheduler\(\)/);
   assert.match(page, /if\(sheetDecisionPending\)\{setDecisionSheet\('generate'\);return;\}/);

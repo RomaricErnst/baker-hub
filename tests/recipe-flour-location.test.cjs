@@ -36,7 +36,8 @@ test('Simple retains explicit flour identities and stage weights without advance
   const plain=html.replace(/<[^>]+>/g,'');
   if(result.preferment){
    const pf=result.preferment;
-   const w1=Math.round(pf.finalFlour*.6),w2=Math.round(pf.finalFlour*.25),w3=pf.finalFlour-w1-w2;
+   // Round 52 (3): the whole flour holds the chosen blend; the final dough's first flour is its share less the preferment's.
+   const t1=Math.round(result.flour*.6),w2=Math.round(result.flour*.25),w3=result.flour-t1-w2,w1=t1-pf.prefFlour;
    assert.ok(plain.includes(`Selected wheat${w1} g`));
    assert.ok(plain.includes(`Selected rye${w2} g`));
    assert.ok(plain.includes(`Selected wholemeal${w3} g`));

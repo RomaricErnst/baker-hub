@@ -214,7 +214,7 @@ for(const locale of ['en','fr']){
   // The recipe shows the poolish yeast as a share of the poolish flour, as typed (S1).
   if(s.prefYeastOverride){
    const share=page.locator('[data-pref-own-share]:visible').first();
-   await expect(share).toHaveText(fr?/^0,1 % de la farine du poolish/:/^0\.1% of the poolish flour/);
+   await expect(share).toHaveText(fr?/^0,1[ \u202f]% de la farine du poolish/:/^0\.1% of the poolish flour/);
    await shot(page,`poolish-recipe-${locale}`,share);
   }
   log('poolish',JSON.stringify(s.prefYeastOverride),'final',s.yeastPctOverride,'mix',new Date(s.startTime).toISOString());

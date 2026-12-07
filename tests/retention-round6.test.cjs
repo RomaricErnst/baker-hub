@@ -86,7 +86,9 @@ test('D1 the home card names the step the bar names, from the first step until t
   {step:4,at:T+23.25*h,action:true,done:false,phase:'preparation',title:'Take the dough out of the fridge'},
   {step:5,at:T+24.75*h,action:true,done:false,phase:'cooking',title:'Preheat the oven'},
  ]);
- assert.equal(J.journalDueStep(e.id,'en',T+25.5*h,T-2*h),null,'before the first step: the dated line');
+ assert.equal(J.journalDueStep(e.id,'en',T+25.5*h,T-3*h),null,'before the first step: the dated line');
+ // Round 52 (P2): within two hours of the first step, the card names it.
+ assert.deepEqual(J.journalDueStep(e.id,'en',T+25.5*h,T-30*m),{kind:'next',title:'Start Dough',at:T});
  assert.deepEqual(J.journalDueStep(e.id,'en',T+25.5*h,T+20*m),{kind:'now',title:'Start Dough',at:T});
  assert.deepEqual(J.journalDueStep(e.id,'en',T+25.5*h,T+16*h),{kind:'next',title:'Take the dough out of the fridge',at:T+23.25*h});
  assert.equal(J.journalDueStep(e.id,'en',T+25.5*h,T+29*h),null,'after the bake: the dated line');

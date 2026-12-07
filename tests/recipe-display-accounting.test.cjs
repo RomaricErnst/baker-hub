@@ -98,7 +98,8 @@ test('blend recipe totals show separate named flour weights and conserve stage a
   a.equal(r.flourParts.reduce((sum,p)=>sum+p.grams,0),r.flour);
   const content=(pref==='none'?html:html.match(/<section (?:aria-label="(?:Total ingredients|Quantités totales)"|data-whole-dough[^>]*)>([\s\S]*?)<\/section>/)[1]).replace(/<[^>]+>/g,'').replace(/[\u00a0\u202f]/g,' ');
   for(const part of r.flourParts){a.ok(content.includes(part.name));a.ok(content.includes(part.grams+' g'));}
-  if(r.preferment)a.equal(r.flourParts[0].grams,Math.round(r.preferment.finalFlour*.6)+r.preferment.prefFlour);
+  // Round 52 (3): the blend is the chosen share of the whole flour; the preferment comes out of the first flour.
+  if(r.preferment)a.equal(r.flourParts[0].grams,Math.max(Math.round(r.flour*.6),r.preferment.prefFlour));
  }
 });
 

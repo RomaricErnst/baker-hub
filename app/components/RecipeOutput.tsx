@@ -732,9 +732,8 @@ export default function RecipeOutput({
   const starterLeft = sharedStarterFeed ? sharedStarterFeed.keep : sourdough && levainBuild ? Math.max(levainBuild.keep, levainBuild.total - sourdough.starterGramsMid) : 0;
 
   const wholeDoughRows = <>
-    {/* Several flours with a preferment: one Flour line at 100 %, each flour under it in grams. Their
-        shares of the whole differ from the chosen blend (the poolish takes the first flour), so they are
-        not given percentages that would read as a contradiction of 85/15. */}
+    {/* Several flours with a preferment: one Flour line at 100 %, each flour under it in grams (round 52: the grams are
+        the chosen blend of the whole flour; the poolish or biga takes the first flour, the final dough the rest). */}
     {parts.length > 1 && showSelectedFlour
       ? <IngRow label={t('recipeOutput.ingredientFlour')} grams={wStr(flour)} advancedPct={pctView ? formatPercent(100, locale) : undefined}
           sub={<span data-flour-parts style={{display:'flex',flexDirection:'column'}}>{parts.map((part, index) => <span key={`${part.key}-${index}`}>{flourName(index)} · {wStr(part.grams)}</span>)}</span>} />
@@ -771,7 +770,7 @@ export default function RecipeOutput({
           const ownShare = custom && pf.prefFlour > 0 ? (() => {
             const pct = row.grams / pf.prefFlour * 100;
             const shown = pct < 0.1 ? Math.round(pct * 1000) / 1000 : Math.round(pct * 100) / 100;
-            const value = locale === 'fr' ? `${String(shown).replace('.', ',')} %` : `${shown}%`;
+            const value = locale === 'fr' ? `${String(shown).replace('.', ',')}\u202f%` : `${shown}%`;
             return locale === 'fr' ? `${value} de la farine ${prefermentType === 'biga' ? 'de la biga' : 'du poolish'}` : `${value} of the ${prefName.toLowerCase()} flour`;
           })() : null;
           const hint = measureHint(prefermentSpoon,false);

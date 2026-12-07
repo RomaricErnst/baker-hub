@@ -13,6 +13,7 @@ export type RecipeStage = { key: 'preferment' | 'levain' | 'final'; rows: StageR
 type StageInput = {
   flour: number; water: number; salt: number; oil: number; sugar: number; totalDough: number;
   flourParts?: { grams: number }[];
+  prefFlourParts?: number[];
   preferment?: { prefFlour: number; prefWater: number; prefYeastGrams: number; finalFlour: number; finalWater: number; finalYeastGrams?: number } | null;
   sourdough?: { starterGramsMid: number; starterGramsMax: number } | null;
 };
@@ -21,6 +22,16 @@ type StageInput = {
 export function levainSplit(starterGrams: number): { flour: number; water: number } {
   const flour = Math.round(starterGrams / 2);
   return { flour, water: starterGrams - flour };
+}
+
+/** Round 52 (A): the grams of each flour of the blend that go into the poolish or biga: the recipe's own split (the
+ *  strongest flour first), else (a recipe saved before it) the first flour carries it. One source for the Recipe's
+ *  stages, the guide's preferment and mix steps, mixing batches and Maestro. */
+export function prefermentFlourByPart(result: { flourParts?: { grams: number }[]; prefFlourParts?: number[]; preferment?: { prefFlour: number } | null }): number[] {
+  const parts = result.flourParts ?? [];
+  const pf = result.preferment?.prefFlour ?? 0;
+  if (result.prefFlourParts && result.prefFlourParts.length === parts.length) return result.prefFlourParts;
+  return parts.map((_, i) => i === 0 ? pf : 0);
 }
 
 /** The stages of a dough made with a preferment or a levain; none for a direct dough (whole dough only). */
@@ -38,15 +49,16 @@ export function recipeStages(result: StageInput, feedRatio = 1): RecipeStage[] {
   ];
   if (pf) {
     const prefTotal = pf.prefFlour + pf.prefWater + pf.prefYeastGrams;
+    const byPart = parts ? prefermentFlourByPart(result) : null;
     return [
       { key: 'preferment', rows: [
-        { kind: 'flour', grams: pf.prefFlour, ...(parts ? { part: 0 } : {}) },
+        ...(byPart ? byPart.flatMap((grams, part) => grams > 0 ? [{ kind: 'flour' as const, grams, part }] : []).sort((x, y) => y.grams - x.grams) : [{ kind: 'flour' as const, grams: pf.prefFlour }]),
         { kind: 'water', grams: pf.prefWater },
         ...(pf.prefYeastGrams > 0 ? [{ kind: 'yeast' as const, grams: pf.prefYeastGrams }] : []),
       ] },
       { key: 'final', rows: [
         { kind: 'preferment', grams: prefTotal },
-        ...finalFlourRows(pf.prefFlour, result.flour),
+        ...(byPart ? parts!.map((p, part) => ({ kind: 'flour' as const, part, grams: p.grams - byPart[part] })) : finalFlourRows(pf.prefFlour, result.flour)),
         { kind: 'water', grams: pf.finalWater },
         ...tail.slice(0, 1),
         ...(pf.finalYeastGrams && pf.finalYeastGrams > 0 ? [{ kind: 'yeast' as const, grams: pf.finalYeastGrams }] : []),

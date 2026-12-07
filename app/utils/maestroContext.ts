@@ -6,6 +6,7 @@ import type { RecipeResult, ScheduleResult } from '../utils';
 import { pieceWeightG } from './doughAllowance';
 import { kitchenMeasures, type KitchenMeasure, type MeasureMode } from './kitchenMeasures';
 import { yeastSpoonMeasure } from './yeastMeasure';
+import { prefermentFlourByPart } from './recipeStages';
 import type { UnitSystem } from './units';
 
 /** A moment for Maestro, in the baker's local time and in English (round 31, item 1: Maestro said "tonight" for a feed
@@ -142,7 +143,7 @@ export function buildMaestroContext(input: MaestroContextInput): string | undefi
     if (coldH > 0) sched.push(`${coldH}h in the fridge in all`);
   }
   sched.push(`kitchen ${Math.round(kitchenTemp)}°C`);
-  if (recipe.waterTemp != null) sched.push(`target water temp ${Math.round(recipe.waterTemp)}°C (${waterFeelWords(recipe.waterTemp, false)})`);
+  if (recipe.waterTemp != null) sched.push(`target water temp ${Math.round(recipe.waterTemp)}°C (${waterFeelWords(recipe.waterTemp, false, kitchenTemp)})`);
 
   const leaven: string[] = [];
   if (recipe.sourdough) {
@@ -160,7 +161,10 @@ export function buildMaestroContext(input: MaestroContextInput): string | undefi
     // fridge, 16–18 °C) or the room. Same hours as the recipe's own line.
     const where = p.cold ? 'in the fridge' : prefermentType === 'biga' ? 'in a cool spot (about 16–18°C)' : 'at room temp';
     const hours = p.fermentHoursMin === p.fermentHoursMax ? maestroHours(p.fermentHoursMin) : `${maestroHours(p.fermentHoursMin)}–${maestroHours(p.fermentHoursMax)}`;
-    leaven.push(`${prefermentType}: ${pf}% of the flour (${Math.round(p.prefFlour)}g flour + ${Math.round(p.prefWater)}g water), ${maestroGrams(p.prefYeastGrams)}g yeast${p.finalYeastGrams ? ` (+ ${maestroGrams(p.finalYeastGrams)}g yeast in the final dough)` : ''}, ferments about ${hours}h ${where}`);
+    // Round 52 (A): with a blend, the flours in it by name (the strongest first), as the Recipe's stage lists them.
+    const parts = recipe.flourParts && recipe.flourParts.length > 1 ? prefermentFlourByPart(recipe).map((g, i) => ({ g, name: recipe.flourParts![i].name })).filter(x => x.g > 0).sort((x, y) => y.g - x.g) : null;
+    const flourWords = parts ? parts.map(x => `${Math.round(x.g)}g ${x.name}`).join(' + ') : `${Math.round(p.prefFlour)}g flour`;
+    leaven.push(`${prefermentType}: ${pf}% of the flour (${flourWords} + ${Math.round(p.prefWater)}g water), ${maestroGrams(p.prefYeastGrams)}g yeast${p.finalYeastGrams ? ` (+ ${maestroGrams(p.finalYeastGrams)}g yeast in the final dough)` : ''}, ferments about ${hours}h ${where}`);
   }
 
   // How the plan puts the pizza in the oven: a tray in a home oven is the baking-paper way, no peel.

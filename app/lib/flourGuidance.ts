@@ -1,4 +1,5 @@
 import { FLOUR_DATA, type FlourBlend } from '../data';
+import { ukReader } from '../utils/units';
 
 // Buying guidance for the existing style formulas, not a change to their hydration.
 const recommendations: Record<string, {fr:string;en:string}> = {
@@ -35,12 +36,29 @@ const usRecommendations: Record<string, string> = {
   piadina: 'All-purpose flour, not self-rising',
 };
 
+// Round 52 (P2, Edinburgh: "White bread flour (French T65 or equivalent)" is not on a UK shelf): British names for a
+// British reader (en-GB), as the shops label them.
+const ukRecommendations: Record<string, string> = {
+  newyork: 'Strong white bread flour (13% protein or more)',
+  sourdough: 'Strong white bread flour or strong 00 flour',
+  pain_campagne: 'Strong white bread flour (85%) and rye flour (15%)',
+  pain_levain: 'Strong white bread flour',
+  pain_complet: 'Strong wholemeal bread flour',
+  pain_seigle: 'Rye flour (70%) and strong white bread flour (30%)',
+  pain_au_seigle: 'Strong white bread flour (70%) and rye flour (30%)',
+  brioche: 'Strong white bread flour, for brioche',
+  pain_viennois: 'Plain flour, not self-raising',
+  pain_mie: 'Plain flour, not self-raising',
+  piadina: 'Plain flour, not self-raising',
+};
+
 export function flourProductName(name:string, locale:string):string {
   return locale==='fr' ? name.replace(/^King Arthur Bread Flour$/i, 'Farine à pain King Arthur') : name;
 }
 
 export function recommendedFlourName(styleKey: string, locale: string, us = false): string {
   if (us && locale !== 'fr') return usRecommendations[styleKey] ?? recommendations[styleKey]?.en ?? 'Bread flour';
+  if (locale !== 'fr' && ukReader()) return ukRecommendations[styleKey] ?? (recommendations[styleKey] ? recommendations[styleKey].en : 'Strong white bread flour');
   return (recommendations[styleKey] ?? {
     fr:'Farine de blé panifiable (T65 ou équivalent)',
     en:'White bread flour (French T65 or equivalent)',

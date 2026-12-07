@@ -127,14 +127,18 @@ for(const lang of ['en','fr']){
    const first=await openStep(page).getAttribute('data-guide-title');
    expect(await page.locator('[data-line-gap]:visible').count()).toBeGreaterThan(1);
    const next=page.locator('[data-prep-next]:visible');
-   await expect(next).toHaveAccessibleName(L(/^(Next step|Then): /,/^(Étape suivante|Ensuite) : /)); // round 50 (3): "Then" on the due card
+   // Round 52 (1): the due step is named, its card open or not ("Now: Make Poolish · …").
+   await expect(next).toHaveAccessibleName(L(/^Now: /,/^Maintenant : /));
    expect(await next.evaluate(b=>b.scrollWidth<=b.clientWidth+1&&b.getBoundingClientRect().height<=66)).toBe(true);
    await expect.poll(()=>next.evaluate(b=>getComputedStyle(b).backgroundColor)).toBe('rgb(107, 68, 35)');
    await next.tap();
    await expect(openStep(page)).toHaveCount(1);
-   await expect(openStep(page)).not.toHaveAttribute('data-guide-title',first);
+   await expect(openStep(page)).toHaveAttribute('data-guide-title',first);
    // Never a tick on the way: the poolish step is not done.
    await expect(page.locator(`section[data-guide-title="${first}"]`)).not.toHaveAttribute('data-guide-done','true');
+   // A later step opened in place (its row).
+   await page.locator('section[data-guide-phase="preparation"][data-guide-action="true"]:visible').nth(1).getByRole('button').first().tap();
+   await expect(openStep(page)).not.toHaveAttribute('data-guide-title',first);
    // A step opened early says so, and its tick is plain.
    await expect(openStep(page).locator('[data-not-yet]')).toContainText(L('Not yet: at','Pas encore : à'));
    await expect(openStep(page).locator('[data-step-done-plain]')).toHaveCount(1);

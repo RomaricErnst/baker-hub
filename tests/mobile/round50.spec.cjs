@@ -103,8 +103,9 @@ for(const lang of ['en','fr']){
    await reopenAt(page,s.startTime+5*60000,fr);
    await expect(openStep(page)).toHaveCount(1);
    const next=page.locator('[data-prep-next]:visible');
-   await expect(next).toHaveAttribute('data-prep-then','true');
-   await expect(next).toHaveAccessibleName(new RegExp('^'+L('Then: ','Ensuite : ')));
+   // Round 52 (1): the due card open, the button names it ("Now: Start Dough · …"; it said "Then: …").
+   await expect(next).not.toHaveAttribute('data-prep-then','true');
+   await expect(next).toHaveAccessibleName(new RegExp('^'+L('Now: ','Maintenant : ')));
    // A wait with nothing due for hours: no card open, the rail's Now in view, with its day when the next step is tomorrow.
    // (the fridge step at 10:45pm stays Now for 2 h, then Spread, Sat 9:15am, is next and nothing is due)
    await reopenAt(page,s.startTime+5*3600000,fr);

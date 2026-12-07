@@ -62,9 +62,8 @@ test('4: Your plan carries its links as header chips; the weekday line is one sh
   // Round 43: the Bake Line shows every row, so the "All steps" chip is gone.
   assert.doesNotMatch(page, /\{fr\?'Toutes les étapes':'All steps'\}/);
   assert.match(page, /fr\?'Changer les heures':'Change times'/);
-  // Round 48 (9): the question names the steps that fall there.
-  assert.match(page, / on a weekday daytime \(\$\{range\}\)\. Free then\? /);
-  assert.match(page, /if\(prof\?\.weekdayAsked\|\|blocks\.some\(b=>b\.label\.startsWith\('Work · '\)\)\)return null;/);
+  // Round 52 (4): the weekday question is gone (it asked about a busy time never switched on).
+  assert.doesNotMatch(page, /Free then\? /);
 });
 
 test('5: + Formula chip for Simple sourdough; the yeast row reads weight · spoon with a "?"', () => {

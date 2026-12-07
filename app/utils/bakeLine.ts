@@ -8,7 +8,7 @@
 // is written in words; a busy band never carries a step count (a step in busy time is shown on its own dot);
 // the starter is a plain "ready" band, never a curve; no "Work" label.
 import { busyHit } from './scheduleAvailability';
-import { busyShadeLabel, busyKind } from './busyWords';
+import { busyShadeLabel, busyKind, hoursRange } from './busyWords';
 import { formatCountdown, formatDuration } from './duration';
 import { formatClock, enDateTag } from './units';
 import { readyHours, readyLabel } from './peakTime';
@@ -267,7 +267,10 @@ export function buildBakeLine(input: BakeLineInput): BakeLineModel {
       // Round 44: one dark line, "Asleep until 7:00am · nothing to do until 3:30pm"; the end's day only when it is
       // more than a day after the start (a night ends the next morning, the day header says which).
       const end = +b.raw.to, until = end - b.from < 24 * HOUR ? formatClock(new Date(end), locale) : clockFrom(end, b.from, locale);
-      return { from: b.from, to: b.to, label: `${b.label} ${fr ? 'jusqu’à' : 'until'} ${until}`, kind: lineBusyKind(b.raw.label), ...(note ? { note } : {}) };
+      // Round 52 (P2, Edinburgh): a busy time under a day says when it starts too, "Asleep 11pm–7am" / « Sommeil 23h–7h ».
+      const hm = (t: number) => { const d = new Date(t); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
+      const label = end - +b.raw.from < 24 * HOUR ? `${b.label} ${hoursRange(hm(+b.raw.from), hm(end), fr)}` : `${b.label} ${fr ? 'jusqu’à' : 'until'} ${until}`;
+      return { from: b.from, to: b.to, label, kind: lineBusyKind(b.raw.label), ...(note ? { note } : {}) };
     });
   const strictlyBusy = (t: number) => busy.some(b => b.from < t && t < b.to);
   const folds = input.actions.filter(a => /^fold-\d+$/.test(base(a.id))).map(a => quarter(+a.at));
@@ -459,10 +462,20 @@ function nextWords(key: string, label: string, fr: boolean): string {
  *  readers get the whole sentence (`full`): "Now: in the fridge · out at 3:30pm, in 5 h 30" / « Maintenant : au frigo ·
  *  sortie à 15h30, dans 5 h 30 ». The next step is the caller's (the clock's mark, `clockMark`), so it never moves on a
  *  tick. Null before the dough is made or after the bake. */
-export function nowState(model: BakeLineModel, now: number, next: { key: string; label: string; at: number } | null, locale: string): { text: string; time: string; full: string; left: string } | null {
+export function nowState(model: BakeLineModel, now: number, next: { key: string; label: string; at: number } | null, locale: string, opts?: { outEarly?: boolean }): { text: string; time: string; full: string; left: string; due?: boolean } | null {
   const fr = isFr(locale);
-  const spell = model.spells.find(s => s.from <= now && now < s.to && !s.preferment) ?? null;
-  if (!spell || !next || next.at <= now) return null;
+  const found = model.spells.find(s => s.from <= now && now < s.to && !s.preferment) ?? null;
+  // Round 52 (2): the dough's place follows a take-out ticked early ("Out of the fridge · preheat 5:45pm").
+  const spell = found && opts?.outEarly && found.kind === 'fridge' ? { ...found, kind: 'out' as LineSpellKind } : found;
+  if (!spell || !next) return null;
+  // Round 52 (1): a next step whose time has come (a fold due now, a fold a few minutes late) reads "Rising · fold 1 now" /
+  // « En pousse · rabat 1 maintenant », never "in 0 min"; it read "Now: Let the dough rise" once the fold's time passed.
+  if (quarter(next.at) <= now || next.at <= now) {
+    const what = next.label.charAt(0).toLowerCase() + next.label.slice(1);
+    const place = PLACE_SHORT[spell.kind][fr ? 0 : 1];
+    return { text: `${place} · ${what} ${fr ? 'maintenant' : 'now'}`, time: '', left: '', due: true,
+      full: fr ? `Maintenant : ${PLACE[spell.kind][0]} · ${what} maintenant` : `Now: ${PLACE[spell.kind][1]} · ${what} now` };
+  }
   const left = formatCountdown((quarter(next.at) - now) / HOUR, locale);
   const time = formatClock(new Date(quarter(next.at)), locale);
   const words = nextWords(next.key, next.label, fr);

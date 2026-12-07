@@ -11,7 +11,7 @@ test('the headline says what and when, in bread words for bread',()=>{
  a.equal(nb(bakeHeadline('pizza','neapolitan',4,bake,'fr')),'4 pizzas napolitaines · dim. 22 nov. à 19h00');
  a.equal(bakeHeadline('pizza','newyork',1,bake,'en'),'1 New York pizza · Sun 22 Nov, 7:00pm');
  a.equal(bakeHeadline('bread','baguette',3,bake,'en'),'3 baguettes · Sun 22 Nov, 7:00pm');
- a.equal(bakeHeadline('bread','pain_campagne',1,bake,'en'),'1 pain de campagne · Sun 22 Nov, 7:00pm');
+ a.equal(bakeHeadline('bread','pain_campagne',1,bake,'en'),'1 country loaf · Sun 22 Nov, 7:00pm'); // round 52 (P2): English nouns in English
  a.equal(nb(bakeHeadline('bread','pain_complet',2,bake,'fr')),'2 pains complets · dim. 22 nov. à 19h00');
 });
 test('before a bake time is set, the what alone',()=>{

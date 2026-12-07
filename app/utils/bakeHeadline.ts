@@ -12,8 +12,16 @@ const PIZZA_STYLE_WORD: Record<string, { en: string; fr: [string, string] }> = {
   sourdough: { en: 'sourdough', fr: ['au levain', 'au levain'] },
 };
 
-// Breads whose noun is the generic "loaf" are named by the style, as bakers say them in both
-// languages: "1 pain de campagne", "2 pains au levain".
+// Breads whose noun is the generic "loaf" are named by the style: « 1 pain de campagne », « 2 pains au levain ».
+// Round 52 (P2, Singapore: "1 pain au levain" under "Sourdough loaf"): English says them in English, as the style
+// names do since round 31 ("1 sourdough loaf", "2 country loaves").
+const BREAD_STYLE_NOUN_EN: Record<string, [string, string]> = {
+  pain_campagne: ['country loaf', 'country loaves'],
+  pain_levain: ['sourdough loaf', 'sourdough loaves'],
+  pain_complet: ['wholemeal loaf', 'wholemeal loaves'],
+  pain_seigle: ['rye loaf', 'rye loaves'],
+  pain_au_seigle: ['light rye loaf', 'light rye loaves'],
+};
 const BREAD_STYLE_NOUN: Record<string, [string, string]> = {
   pain_campagne: ['pain de campagne', 'pains de campagne'],
   pain_levain: ['pain au levain', 'pains au levain'],
@@ -22,11 +30,11 @@ const BREAD_STYLE_NOUN: Record<string, [string, string]> = {
   pain_au_seigle: ['pain au seigle', 'pains au seigle'],
 };
 
-/** What is being made, with its style: "4 Neapolitan pizzas", "2 baguettes", "1 pain de campagne". */
+/** What is being made, with its style: "4 Neapolitan pizzas", "2 baguettes", "1 country loaf" / « 1 pain de campagne ». */
 export function bakeWhat(bakeType: string | null | undefined, styleKey: string | null | undefined, count: number, fr: boolean): string {
   const plural = count === 1 ? 0 : 1;
   if (bakeType === 'bread') {
-    const named = styleKey ? BREAD_STYLE_NOUN[styleKey] : undefined;
+    const named = styleKey ? (fr ? BREAD_STYLE_NOUN : BREAD_STYLE_NOUN_EN)[styleKey] : undefined;
     return `${count} ${named ? named[plural] : breadNoun(styleKey, count, fr)}`;
   }
   const noun = plural ? 'pizzas' : 'pizza';

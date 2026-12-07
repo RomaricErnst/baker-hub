@@ -83,7 +83,7 @@ export default function PrefermentPicker({
               {!directOnly && selected === option.id && selected !== 'none' && selected !== 'levain' && onFlourPctChange && (
                 <div style={{ padding: '12px 14px', border: '1px solid var(--border)', borderTop: 0, borderRadius: '0 0 12px 12px', background: 'var(--warm)' }}>
                   <p data-pref-flour-line style={{ margin: 0, fontSize: 15, color: 'var(--char)' }}>
-                    {fr ? `Farine dans ${selected === 'biga' ? 'la biga' : 'le poolish'} ` : `Flour in the ${selected} `}<strong>{fr ? `${committedPct} %` : `${committedPct}%`}</strong>{' · '}
+                    {fr ? `Farine dans ${selected === 'biga' ? 'la biga' : 'le poolish'} ` : `Flour in the ${selected} `}<strong>{fr ? `${committedPct}\u202f%` : `${committedPct}%`}</strong>{' · '}
                     <button type="button" data-pref-adjust aria-expanded={pctOpen} aria-label={fr ? `Régler la farine dans ${selected === 'biga' ? 'la biga' : 'le poolish'}` : `Adjust the flour in the ${selected}`} onClick={() => setPctOpen(v => !v)} style={quiet}>{fr ? 'Régler' : 'Adjust'}</button>
                   </p>
                   {<div data-pref-pct-panel hidden={!pctOpen}>

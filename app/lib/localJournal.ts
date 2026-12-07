@@ -335,7 +335,11 @@ export function liveJournalBakes(now = Date.now(), locale?: string): LiveJournal
 export function journalDueStep(id: string, locale: string, bakeAt: number | null, now = Date.now()): { kind: 'now' | 'next'; title: string; at: number } | null {
   const plan = guidePlanSnapshot(id, locale);
   if (!plan || (bakeAt != null && now > bakeAt + 3 * 3600000)) return null;
-  if (!plan.steps.some(step => step.at <= now || step.done)) return null;
+  if (!plan.steps.some(step => step.at <= now || step.done)) {
+    // Round 52 (P2, Edinburgh): within two hours of the first step, the card names it ("Next: Start Dough · 6:00pm").
+    const first = plan.steps.slice().sort((x, y) => x.at - y.at)[0];
+    return first && first.at - now <= 2 * 3600000 ? { kind: 'next', title: first.title, at: first.at } : null;
+  }
   const mark = clockMark(plan.steps, now);
   const step = mark ? plan.steps.find(s => s.step === mark.step) : undefined;
   return mark && step ? { kind: mark.kind, title: step.title, at: step.at } : null;

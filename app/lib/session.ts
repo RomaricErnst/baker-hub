@@ -183,6 +183,8 @@ export interface SessionData {
     enrichment?: RecipeEnrichment;
     flour: number;
     flourParts?: Array<{key:string;name:string;nameFr:string;grams:number;pct:number}>;
+    /** Round 52 (A): the grams of each flour that went into the poolish or biga. */
+    prefFlourParts?: number[];
     water: number;
     salt: number;
     oil: number;

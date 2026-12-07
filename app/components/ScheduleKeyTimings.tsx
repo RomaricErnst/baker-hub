@@ -4,6 +4,7 @@ import type {AvailabilityBlock} from '../utils';
 import {formatPlanClock,formatLongDay, enDateTag } from '../utils/units';
 import ScheduleClockInput from './ScheduleClockInput';
 import type {EditSlot} from '../utils/scheduleEdit';
+import {isTimeBlocked} from '../utils/scheduleAvailability';
 export type KeyTimingAnchor={id:string;name:string;at:number;from:number;to:number;editable:boolean;valid?:boolean;
  /** Round 50 (5): the step's time on the plan before this edit; the nearest free time equal to it reads "Back to … (recommended)". */
  planned?:number;summary?:ReactNode;detail?:ReactNode;note?:ReactNode;control?:ReactNode;locked?:boolean;dayOnly?:boolean;
@@ -38,7 +39,7 @@ export function TimingWindows({slots,at,isFr,onSelect}:{slots:EditSlot[];at:numb
  </div>;
 }
 
-function TimingRow({anchor,isFr,onChange,check,cacheKey,open,onToggle,inline=false}:{anchor:KeyTimingAnchor;isFr:boolean;onChange:(id:string,at:number)=>void;check:(id:string,at:number)=>boolean;cacheKey:string;open:boolean;onToggle:()=>void;inline?:boolean}){
+function TimingRow({anchor,isFr,onChange,check,cacheKey,open,onToggle,inline=false,blocks=[]}:{anchor:KeyTimingAnchor;isFr:boolean;onChange:(id:string,at:number)=>void;check:(id:string,at:number)=>boolean;cacheKey:string;open:boolean;onToggle:()=>void;inline?:boolean;blocks?:AvailabilityBlock[]}){
  const [result,setResult]=useState<{key:string;slots:EditSlot[]}|null>(null);
  const checkRef=useRef(check);checkRef.current=check;
  const editorId=useId();
@@ -64,7 +65,12 @@ function TimingRow({anchor,isFr,onChange,check,cacheKey,open,onToggle,inline=fal
  const fmt=(value:number)=>`${new Date(value).toLocaleDateString(isFr?'fr-FR':enDateTag(),{weekday:'short'})} ${formatPlanClock(new Date(value),isFr?'fr':'en')}`;
  const clock=formatPlanClock(new Date(at),isFr?'fr':'en');
  const windows=compatibleWindows(slots);
- const nearest=slots.filter(s=>s.valid).reduce<EditSlot|undefined>((best,s)=>!best||Math.abs(s.at-at)<Math.abs(best.at-at)?s:best,undefined);
+ // Round 52 (7, Edinburgh: "Back to 6:30am (recommended)" with her sleep to 7:00am): the time offered is the nearest valid
+ // one outside the busy times when there is one; "(recommended)" only for the plan's own time outside them.
+ const pick=(list:EditSlot[])=>list.reduce<EditSlot|undefined>((best,s)=>!best||Math.abs(s.at-at)<Math.abs(best.at-at)?s:best,undefined);
+ const free=(t:number)=>!isTimeBlocked(t,blocks);
+ const nearest=pick(slots.filter(s=>s.valid&&free(s.at)))??pick(slots.filter(s=>s.valid));
+ const recommended=!!nearest&&nearest.at===anchor.planned&&free(nearest.at);
  const date=new Date(at),local=new Date(at-date.getTimezoneOffset()*60000).toISOString().slice(0,16);
  return <li data-key-timing={id} data-at={at} data-selected={open||undefined} data-candidate-valid={anchor.valid===true?'true':'false'} className="bh-key-timing">
   <span className="bh-timeline-node" aria-hidden="true"/>
@@ -77,14 +83,16 @@ function TimingRow({anchor,isFr,onChange,check,cacheKey,open,onToggle,inline=fal
    {anchor.summary&&<div className="bh-key-detail">{anchor.summary}</div>}
    {anchor.locked&&<span className="bh-kept-time">{isFr?'Heure conservée':'Time kept'}</span>}
    {open&&canEdit&&<div id={editorId} className="bh-key-editor">
-    <div className="bh-time-steps"><button type="button" aria-label="- 30 min" disabled={at-2*STEP<from} onClick={()=>onChange(id,at-2*STEP)}>− 30 min</button><button type="button" aria-label="+ 30 min" disabled={at+2*STEP>to} onClick={()=>onChange(id,at+2*STEP)}>+ 30 min</button></div>
+    <div className="bh-time-steps"><button type="button" aria-label="- 30 min" disabled={at-2*STEP<from} onClick={()=>onChange(id,at-2*STEP)}>− 30 min</button><button type="button" aria-label="+ 30 min" aria-describedby={at+2*STEP>to?editorId+'-later':undefined} disabled={at+2*STEP>to} onClick={()=>onChange(id,at+2*STEP)}>+ 30 min</button></div>
+    {/* Round 52 (7, Edinburgh): a greyed "+ 30 min" says why, in one quiet line. */}
+    {at+2*STEP>to&&<p id={editorId+'-later'} data-later-why style={{margin:'4px 0 0',fontSize:14,color:'var(--ash)'}}>{/^mix|^start/.test(id)?(isFr?'Plus tard, la pâte n’aurait pas le temps de lever.':'Later leaves too little time to rise.'):(isFr?'Plus tard, le temps manquerait avant la cuisson.':'Later leaves too little time before the bake.')}</p>}
     <div className="bh-key-window" data-has-windows={windows.length>0} aria-busy={checking}>{checking?null:windows.length>0?<><span>{isFr?'Horaires possibles':'Available times'}</span><TimingWindows slots={slots} at={at} isFr={isFr} onSelect={value=>onChange(id,value)}/></>:(anchor.valid?(isFr?'Horaire actuel compatible.':'Current time is compatible.'):(isFr?'Aucun créneau compatible avec ces contraintes.':'No compatible window with these constraints.'))}</div>
     {anchor.control}
     {anchor.detail&&<div className="bh-key-detail">{anchor.detail}</div>}
    </div>}
    {!canEdit&&anchor.detail&&<div className="bh-key-detail">{anchor.detail}</div>}
    {anchor.note&&<div className="bh-key-note" aria-live="polite">{anchor.note}</div>}
-   {open&&anchor.note&&typeof anchor.note==='string'&&!checking&&nearest&&<button type="button" className="bh-back-action" onClick={()=>onChange(id,nearest.at)}>{nearest.at===anchor.planned
+   {open&&anchor.note&&typeof anchor.note==='string'&&!checking&&nearest&&<button type="button" className="bh-back-action" onClick={()=>onChange(id,nearest.at)}>{recommended
     ?(isFr?`Revenir à ${new Date(nearest.at).toDateString()===date.toDateString()?formatPlanClock(new Date(nearest.at),'fr'):fmt(nearest.at)} (recommandé)`:`Back to ${new Date(nearest.at).toDateString()===date.toDateString()?formatPlanClock(new Date(nearest.at),'en'):fmt(nearest.at)} (recommended)`)
     :<>{isFr?'Utiliser ':'Use '}{new Date(nearest.at).toDateString()===date.toDateString()?formatPlanClock(new Date(nearest.at),isFr?'fr':'en'):fmt(nearest.at)}</>}</button>}
    {/* Round 45 (7): beside the nearest free time, the baker may keep this time and do the step anyway. */}
@@ -114,7 +122,7 @@ export default function ScheduleKeyTimings({conflictRows,anchors,blocks,isFr,onC
   {notice}
   {!inline&&blocked.length>0&&<ul data-availability-conflicts>{blocked.map(anchor=><li key={anchor.id+anchor.at} data-conflict-action={anchor.id} data-conflict-at={anchor.at}>{anchor.name} · {formatPlanClock(new Date(anchor.at),isFr?'fr':'en')} <button type="button" className="bh-back-action" onClick={anchor.cover}>{isFr?'Je peux assurer cette étape':'I can cover this step'}</button></li>)}</ul>}
   <div className="bh-linked-editor">
-   <ol className={inline?'bh-schedule-timeline bh-timeline-inline':'bh-schedule-timeline'}>{events.map((anchor,index)=><TimelineEvent key={anchor.id} heading={inline?null:index===0||day(events[index-1].at)!==day(anchor.at)?day(anchor.at):null}><TimingRow {...{anchor,isFr,onChange,check,cacheKey,inline}} open={selectedId===anchor.id} onToggle={()=>select(selectedId===anchor.id?null:anchor.id)}/></TimelineEvent>)}</ol>
+   <ol className={inline?'bh-schedule-timeline bh-timeline-inline':'bh-schedule-timeline'}>{events.map((anchor,index)=><TimelineEvent key={anchor.id} heading={inline?null:index===0||day(events[index-1].at)!==day(anchor.at)?day(anchor.at):null}><TimingRow {...{anchor,isFr,onChange,check,cacheKey,inline,blocks}} open={selectedId===anchor.id} onToggle={()=>select(selectedId===anchor.id?null:anchor.id)}/></TimelineEvent>)}</ol>
    {open&&!hasDraft&&!inline&&<div className="bh-editor-exit"><button type="button" className="bh-apply-plan" onClick={()=>select(null)}>{isFr?'Terminé':'Done'}</button></div>}
    {hasDraft&&<div className="bh-linked-actions"><div className="bh-linked-feedback" role="status">{adjustment}</div><button type="button" className="bh-apply-plan" disabled={!canApply} onClick={()=>{onApply();select(null);}}>{applyLabel??(isFr?'Appliquer':'Apply')}</button><button type="button" className="bh-back-action" onClick={()=>{onCancel();select(null);}}>{isFr?'Annuler':'Cancel'}</button></div>}
   </div>

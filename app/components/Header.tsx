@@ -271,7 +271,10 @@ export default function Header({
   onResumeJournalEntry,
   onRebakeJournalEntry, openCurrentJournalRequest, openJournalEntryRequest, openLibraryRequest, onJournalEntryRemoved, onUndoJournalRemoval,
   currentBakeActive = false,
+  onLogo,
 }: {
+  /** Round 52 (P2, Edinburgh): the wordmark goes home (the bake is saved and waits behind Resume). */
+  onLogo?: () => void;
   units?: UnitSystem;
   /** Cups and spoons instead of a scale (round 31, design pass B (ii)). */
   measure?: 'scale' | 'noScale';
@@ -570,7 +573,9 @@ export default function Header({
         >‹</button>
       )}
       <div ref={menuRef} style={{ minWidth: 0, flex: '1 1 auto' }}>
-        <div className="bh-wordmark" style={{ fontFamily: 'Georgia, serif', fontSize: '28px', fontWeight: 700, letterSpacing: '-0.025em', whiteSpace: 'nowrap' }}>bakerhub.</div>
+        {onLogo
+          ? <a href={locale === 'fr' ? '/fr' : '/'} data-logo-home className="bh-wordmark" onClick={e => { e.preventDefault(); onLogo(); }} aria-label={locale === 'fr' ? 'Accueil Baker Hub' : 'Baker Hub home'} style={{ fontFamily: 'Georgia, serif', fontSize: '28px', fontWeight: 700, letterSpacing: '-0.025em', whiteSpace: 'nowrap', display: 'inline-flex', alignItems: 'center', minHeight: 44, color: 'var(--char)', textDecoration: 'none' }}>bakerhub.</a>
+          : <div className="bh-wordmark" style={{ fontFamily: 'Georgia, serif', fontSize: '28px', fontWeight: 700, letterSpacing: '-0.025em', whiteSpace: 'nowrap' }}>bakerhub.</div>}
       </div>
       <button className="bh-header-menu" onClick={() => setMenuOpen(v => !v)} aria-expanded={menuOpen} aria-controls="bakerhub-menu" aria-haspopup="dialog"
         style={{ order: 3, border: 'none', background: 'transparent', color: 'var(--char)', minHeight: '44px', minWidth: '44px', flexShrink: 0, padding: '8px', fontFamily: 'var(--font-ui)', fontSize: '16px', fontWeight: 500, cursor: 'pointer' }}>

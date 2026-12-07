@@ -26,6 +26,7 @@ const SHORT: [RegExp, string][] = [
   [/^Mettre la pâte au réfrigérateur$/, 'Pâte au frigo'],
   [/^Préchauffer le four$/, 'Préchauffer'],
   [/^Division et boulage$/, 'Boulage'],
+  [/^Diviser et façonner$/, 'Façonner'],
   [/^Division et façonnage$/, 'Façonnage'],
   [/^Préparer (le poolish|la biga)$/, 'Préparer $1'],
 ];

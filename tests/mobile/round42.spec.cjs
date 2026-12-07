@@ -112,7 +112,7 @@ for(const lang of ['en','fr']){
    await expect(page.getByLabel(fr?'Date et heure de cuisson':'Bake date and time',{exact:true})).toBeVisible();
   });
 
-  test('4: Your plan header chips; the weekday line while the question is unanswered',async({page})=>{
+  test('4: Your plan header chips; no weekday line (round 52)',async({page})=>{
    test.setTimeout(180000);
    await start(page,SGT('2026-12-01T11:00'),lang,{version:1});
    await toBakeTime(page,fr);await generate(page,fr,'2026-12-03T19:00');
@@ -121,15 +121,10 @@ for(const lang of ['en','fr']){
    // Round 43: the Bake Line shows every row, so the "All steps" chip is gone.
    await expect(plan.locator('[data-plan-all-steps]')).toHaveCount(0);
    await oneLine(plan.locator('[data-plan-header] button'));
-   const line=page.locator('[data-weekday-line]');
-   // Round 48 (9): the question names the step(s) that fall there.
-   await expect(line).toContainText(L(/on a weekday daytime \(.*\)\. Free then\?/,/en journée en semaine \(.*\)\. Êtes-vous libre \?/));
-   expect((await line.boundingBox()).height).toBeLessThanOrEqual(110); // round 48 (9): with its reason, up to four lines at 320
+   // Round 52 (4): no question about a busy time the baker did not switch on.
+   await expect(page.locator('[data-weekday-line]')).toHaveCount(0);
    await noOverflow(page);
    await page.screenshot({path:test.info().outputPath(`r42-plan-${lang}.png`)});
-   await line.locator('[data-weekday-free]').tap();
-   await expect(line).toHaveCount(0);
-   expect((await profile(page)).weekdayAsked).toBe(true);
   });
 
   test('5 + 9 + 10: the yeast "?"; Cups on keeps weight first; an unapplied Adjust edit does not survive a reload',async({page})=>{

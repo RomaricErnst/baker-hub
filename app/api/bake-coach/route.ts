@@ -139,6 +139,16 @@ export function plainCoachText(text: string): string {
     .trim();
 }
 
+/** Round 52 (P2, Nantes): French typography on an answer: curly apostrophes, and a no-break space before a unit, the
+ *  per cent sign and « : ; ! ? » so "22 °C" never breaks across lines. English keeps its own apostrophes. */
+export function frenchTypography(text: string): string {
+  return text
+    .replace(/(\p{L})'(?=\p{L})/gu, '$1’')
+    .replace(/(\d)[ \u00a0]?(°C|°F|%|g|kg|ml|h|min)(?![\p{L}\d])/gu, (m, d, u) => u === '%' ? `${d}\u202f%` : `${d}\u00a0${u}`)
+    .replace(/ ([:;!?»])/g, '\u00a0$1')
+    .replace(/« /g, '«\u00a0');
+}
+
 /** The page's ask token (round 20): fetched before a call, bound to the page's random id (round 23). */
 export async function GET(req: NextRequest) {
   const page = pageIdOf(req.headers);
@@ -177,7 +187,7 @@ ${STYLE}${unitsPrompt(units)}${locale === 'fr' ? ` Reply entirely in French.${FR
     // An answer that stopped early (token limit or our deadline) never shows a half sentence.
     const whole = complete ? plain : lastFullSentence(plain);
     if (!whole) throw new Error(`empty answer (${stop})`);
-    const answer = checkedAnswer(whole, recipeContext, locale);
+    const answer = locale === 'fr' ? frenchTypography(checkedAnswer(whole, recipeContext, locale)) : checkedAnswer(whole, recipeContext, locale);
     return NextResponse.json({ feedback: answer });
   } catch (err: unknown) {
     const msg = err instanceof Error ? err.message : String(err);

@@ -29,19 +29,22 @@ export function matchesFlour(entry:FlourEntry,query:string){const aliases:Record
 export function flourNumbers(f:FlourEntry,fr:boolean){
  const p=f.proteinSpec;let protein:string;
  const num=(v:number)=>fr?String(v).replace('.',','):String(v);
- const pc=(v:number)=>fr?`${num(v)} %`:`${v}%`;
- if(p?.operator==='range'&&p.min!=null&&p.max!=null)protein=fr?`${num(p.min)}–${num(p.max)} %`:`${p.min}–${p.max}%`;
+ const pc=(v:number)=>fr?`${num(v)}\u202f%`:`${v}%`;
+ if(p?.operator==='range'&&p.min!=null&&p.max!=null)protein=fr?`${num(p.min)}–${num(p.max)}\u202f%`:`${p.min}–${p.max}%`;
  else if(p?.value!=null)protein=`${p.operator==='min'?'≥ ':p.operator==='max'?'≤ ':''}${pc(p.value)}`;
- else if(f.proteinRange)protein=fr?`${num(f.proteinRange[0])}–${num(f.proteinRange[1])} %`:`${f.proteinRange[0]}–${f.proteinRange[1]}%`;
+ else if(f.proteinRange)protein=fr?`${num(f.proteinRange[0])}–${num(f.proteinRange[1])}\u202f%`:`${f.proteinRange[0]}–${f.proteinRange[1]}%`;
  else protein=f.protein==null?(fr?'non publiées':'not published'):`${f.proteinPublished?'':'~'}${pc(f.protein)}`;
  const strength=f.wRange?`W ${f.wRangePublished?'':'~'}${f.wRange[0]}–${f.wRange[1]}`:f.w==null?(fr?'Force non publiée':'Strength not published'):`W ${f.wPublished?'':'~'}${f.w}`;
  return `${strength} · ${fr?'Protéines':'Protein'} ${protein}`;
 }
 /** Round 46 (A): the W the catalogue reads for the rise bands (a published range's middle, else the W shown). */
 export function catalogueW(f:FlourEntry):number|null{return f.wRange?Math.round((f.wRange[0]+f.wRange[1])/2):f.w??null;}
-export function FlourProductButton({entry,onChoose,selected=false,onChange,changeLabel,fit}:{entry:FlourEntry;onChoose:()=>void;selected?:boolean;onChange?:()=>void;changeLabel?:string;fit?:string|null}){
+export function FlourProductButton({entry,onChoose,onChooseW,selected=false,onChange,changeLabel,fit}:{entry:FlourEntry;onChoose:()=>void;onChooseW?:(w:number)=>void;selected?:boolean;onChange?:()=>void;changeLabel?:string;fit?:string|null}){
  const provenance=(FLOUR_PHOTO_PROVENANCE as Record<string,{source?:string;credit?:{author:string;license:string;licenseUrl:string;sourceUrl:string};modifications?:string}>)[entry.id];
  const fr=useLocale()==='fr',dialog=useRef<HTMLDialogElement>(null),trigger=useRef<HTMLButtonElement>(null),[open,setOpen]=useState(false);
+ // Round 52 (P2, Nantes): a baker who knows this flour's W types it here; it is then the flour's stated W.
+ const [typedW,setTypedW]=useState('');
+ const exactW=/^\d{2,3}$/.test(typedW.trim())&&+typedW>=100&&+typedW<=450?+typedW:null;
  useEffect(()=>{if(open)dialog.current?.showModal();else if(dialog.current?.open)dialog.current.close();},[open]);
  return <><div style={{border:selected?'2px solid var(--terra)':'1px solid var(--border)',borderRadius:12,background:selected?'#f4ecdf':'var(--warm)',marginBottom:10,overflow:'hidden',display:'flex',flexWrap:'wrap',alignItems:'center'}}>
  <button type="button" aria-pressed={selected} onClick={onChoose} style={{flex:1,minWidth:0,display:'flex',alignItems:'center',gap:12,textAlign:'left',padding:12,minHeight:96,border:0,background:'transparent',color:'var(--char)',cursor:'pointer'}}>
@@ -55,11 +58,12 @@ export function FlourProductButton({entry,onChoose,selected=false,onChange,chang
  <p>{flourNumbers(entry,fr)}</p><p>{entry.manufacturerType||flourTypeLabel(entry.type,fr)} · {new Intl.DisplayNames([fr?'fr':'en'],{type:'region'}).of(entry.country.toUpperCase())}</p>{entry.specificationNote&&<p>{fr?entry.specificationNote.fr:entry.specificationNote.en}</p>}
  {entry.hydration&&<p>{fr?'Hydratation indicative':'Indicative hydration'} · {percentRange(entry.hydration[0], entry.hydration[1], fr ? 'fr' : 'en')}</p>}
  {entry.w==null&&<p>{fr?`Le calcul utilisera une estimation de type W ~${flourEngineW(entry)}, pas une mesure de cette farine.`:`The calculation will use a type estimate W ~${flourEngineW(entry)}, not a measurement of this flour.`}</p>}
- <button type="button" onClick={()=>{setOpen(false);onChoose();}} style={{width:'100%',minHeight:48,background:'var(--terra)',color:'white',border:0,borderRadius:10}}>{entry.w==null?(fr?'Utiliser avec l’estimation':'Use with type estimate'):(fr?'Utiliser cette farine':'Use this flour')}</button>
+ {onChooseW&&<label data-exact-w style={{display:'block',margin:'0 0 12px',fontSize:15}}>{fr?'W exact (si vous le connaissez)':'Exact W (if known)'}<input type="text" inputMode="numeric" value={typedW} onChange={e=>setTypedW(e.target.value)} placeholder={fr?'ex. 300':'e.g. 300'} aria-label={fr?'W exact de cette farine':'Exact W of this flour'} style={{display:'block',width:'100%',minHeight:44,marginTop:4,padding:'8px 10px',border:'1px solid var(--border)',borderRadius:8,background:'var(--card, #fff)',font:'inherit'}}/></label>}
+ <button type="button" onClick={()=>{setOpen(false);if(exactW&&onChooseW)onChooseW(exactW);else onChoose();}} style={{width:'100%',minHeight:48,background:'var(--terra)',color:'white',border:0,borderRadius:10}}>{exactW&&onChooseW?(fr?`Utiliser avec W ${exactW}`:`Use with W ${exactW}`):entry.w==null?(fr?'Utiliser avec l’estimation':'Use with type estimate'):(fr?'Utiliser cette farine':'Use this flour')}</button>
  {provenance?.credit&&<p style={{fontSize:11,marginTop:12,color:'var(--smoke)'}}><a href={provenance.credit.sourceUrl} target="_blank" rel="noreferrer">{provenance.credit.author}</a> · <a href={provenance.credit.licenseUrl} target="_blank" rel="noreferrer">{provenance.credit.license}</a><br/>{fr?'Image redimensionnée et convertie en WebP.':'Image resized and converted to WebP.'}</p>}
  </dialog></>;
 }
-export default function FlourCatalogueBrowser({onChoose,recommendedIds,onGeneric,onScan,styleKey,blendMode=false,riseChips=false,band:bandProp,onBandChange,planBand=null,planTotal}:{planTotal?:string;riseChips?:boolean;blendMode?:boolean;onChoose:(f:FlourEntry)=>void;recommendedIds:string[];onGeneric:()=>void;onScan:()=>void;styleKey?:string;band?:RiseBand|null;onBandChange?:(b:RiseBand|null)=>void;planBand?:RiseBand|null}){
+export default function FlourCatalogueBrowser({onChoose,onChooseW,recommendedIds,onGeneric,onScan,styleKey,blendMode=false,riseChips=false,band:bandProp,onBandChange,planBand=null,planTotal}:{planTotal?:string;riseChips?:boolean;blendMode?:boolean;onChoose:(f:FlourEntry)=>void;recommendedIds:string[];onGeneric:()=>void;onScan:()=>void;styleKey?:string;band?:RiseBand|null;onBandChange?:(b:RiseBand|null)=>void;planBand?:RiseBand|null;onChooseW?:(f:FlourEntry,w:number)=>void}){
  const fr=useLocale()==='fr',[query,setQuery]=useState(''),[brand,setBrand]=useState(''),[type,setType]=useState(''),[country,setCountry]=useState('');const firstLimit=Math.min(riseChips?6:4,recommendedIds.filter(id=>FLOUR_DB.some(f=>f.id===id&&f.brand!=='Generic'&&f.bagImage)).length)||4;const [limit,setLimit]=useState(firstLimit);const [bandState,setBandState]=useState<RiseBand|null>(bandProp??null);const band=bandProp!==undefined?bandProp:bandState;const setBand=(b:RiseBand|null)=>{setBandState(b);onBandChange?.(b);};const locale=fr?'fr':'en';
  const catalog=FLOUR_DB.filter(f=>f.brand!=='Generic'&&!!f.bagImage),active=!!(query||brand||type||country||band);
  const ordered=orderFlourCatalogue(catalog,recommendedIds);
@@ -89,7 +93,7 @@ export default function FlourCatalogueBrowser({onChoose,recommendedIds,onGeneric
  {controls}
  </details>
  <h3 style={{fontSize:16,fontWeight:600,margin:'20px 0 10px'}}>{noGluten?(fr?'Sans gluten':'Gluten-free'):active?`${filtered.length} ${fr?'résultats':'results'}`:(blendMode&&recommendedIds.length>0&&limit<=4?'Suggestions':limit>4?(fr?'Catalogue':'Catalogue'):(fr?`Choix courants${styleLabel?' · '+styleLabel:' pour ce style'}`:`Common choices${styleLabel?' · '+styleLabel:' for this style'}`))}</h3>
- {list.map(f=><div key={f.id}>{blendMode && !active && limit<=4 && recommendedIds.length>0 && <h4 style={{fontSize:14,fontWeight:600,margin:'16px 0 8px'}}>{/^0{1,2}$/.test(f.type)?`Type ${f.type}`:flourTypeLabel(f.type,fr)}</h4>}<FlourProductButton entry={f} onChoose={()=>onChoose(f)} fit={riseChips?(()=>{const b=riseBand(catalogueW(f));return b?riseFitText(b,locale):null;})():null}/></div>)}{noGluten?<p data-gluten-free>{fr?'Baker Hub ne propose pas encore de pâtes sans gluten.':'Baker Hub doesn’t make gluten-free doughs yet.'}</p>:!list.length&&(!blendMode||active)&&<div data-flour-none><p>{fr?'Aucune farine trouvée. Essayez moins de mots ou retirez un filtre.':'No matching flour. Try fewer words or clear a filter.'}</p>
+ {list.map(f=><div key={f.id}>{blendMode && !active && limit<=4 && recommendedIds.length>0 && <h4 style={{fontSize:14,fontWeight:600,margin:'16px 0 8px'}}>{/^0{1,2}$/.test(f.type)?`Type ${f.type}`:flourTypeLabel(f.type,fr)}</h4>}<FlourProductButton entry={f} onChoose={()=>onChoose(f)} onChooseW={onChooseW?w=>onChooseW(f,w):undefined} fit={riseChips?(()=>{const b=riseBand(catalogueW(f));return b?riseFitText(b,locale,planBand):null;})():null}/></div>)}{noGluten?<p data-gluten-free>{fr?'Baker Hub ne propose pas encore de pâtes sans gluten.':'Baker Hub doesn’t make gluten-free doughs yet.'}</p>:!list.length&&(!blendMode||active)&&<div data-flour-none><p>{fr?'Aucune farine trouvée. Essayez moins de mots ou retirez un filtre.':'No matching flour. Try fewer words or clear a filter.'}</p>
   {/* Round 50 (10): a flour the catalogue does not have can still be used: its bag's details, by hand. */}
   <button type="button" data-flour-none-manual onClick={onGeneric} style={{minHeight:44,padding:'10px 12px',border:'1.5px solid var(--terra)',borderRadius:9,fontSize:15,background:'var(--warm)',color:'var(--terra)',fontWeight:600,cursor:'pointer'}}>{fr?'Saisir ma farine à la main':'Enter my flour by hand'}</button></div>}
  {/* Round 51 (2): on the flour page a few suggestions, then every flour in one tap (the blend editor keeps its steps of 15). */}

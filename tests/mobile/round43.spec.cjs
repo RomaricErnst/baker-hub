@@ -54,17 +54,12 @@ for(const lang of ['en','fr']){
    await expect(line.locator('[data-line-busy-label]')).toHaveCount(1);
    // Round 44: one dark line, 15 px, weight 500.
    const busyLine=line.locator('[data-line-busy-label]');
-   await expect(busyLine).toHaveText(L('Asleep until 7:00am · nothing to do until 3:30pm','Sommeil jusqu’à 7h00 · rien à faire avant 15h30'));
+   await expect(busyLine).toHaveText(L(/^Asleep \d+(:\d\d)?(am|pm)–7am · nothing to do until 3:30pm$/,/^Sommeil \d+h(\d\d)?–7h · rien à faire avant 15h30$/)); // round 52: the start too
    const bs=await busyLine.evaluate(e=>{const c=getComputedStyle(e);return {size:parseFloat(c.fontSize),weight:Number(c.fontWeight),color:c.color};});
    expect(bs.size).toBeGreaterThanOrEqual(15);expect(bs.weight).toBeGreaterThanOrEqual(500);expect(bs.color).toBe('rgb(43, 36, 32)');
    await expect(line).not.toContainText(/\bWork\b|travail|\d+ steps?\b|\d+ étapes?/);
-   // The break mark never sits beside a label: it is below the label's box.
-   for(const part of await line.locator('[data-line-part]').filter({has:page.locator('[data-line-break]')}).all()){
-    const label=part.locator('[data-line-spell-label], [data-line-busy-label]').first();
-    if(!await label.count())continue;
-    const [lb,bb]=[await label.boundingBox(),await part.locator('[data-line-break]').boundingBox()];
-    expect(bb.y).toBeGreaterThanOrEqual(lb.y+lb.height-2);
-   }
+   // Round 52 (P2): no unexplained marks on the rail (fold ticks, "//" breaks).
+   await expect(line.locator('[data-line-break]')).toHaveCount(0);
    await inside(page,line.locator('[data-line-spell-label], [data-line-busy-label], [data-line-busy-note]'));
    await noOverflow(page);
    await page.screenshot({path:test.info().outputPath(`r43-plan-${lang}-${test.info().project.name}.png`),fullPage:true});

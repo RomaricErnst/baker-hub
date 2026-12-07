@@ -249,8 +249,10 @@ export default function PrototypeQuantityPicker({
         <label htmlFor="quantity-count" style={labelStyle}>
           {countLabel ?? (bakeType === 'bread' ? (fr ? 'Nombre de pains' : 'Number of loaves') : (fr ? 'Nombre de pizzas' : 'Number of pizzas'))}
         </label>
+        {/* Round 52 (P2, Edinburgh): its own accessible name (the label's htmlFor can point at a hidden twin of this picker). */}
         <DraftNumberInput onDraft={onDraftChange}
           id="quantity-count"
+          aria-label={countLabel ?? (bakeType === 'bread' ? (fr ? 'Nombre de pains' : 'Number of loaves') : (fr ? 'Nombre de pizzas' : 'Number of pizzas'))}
           type="number"
           inputMode="numeric"
           min={countMin}
