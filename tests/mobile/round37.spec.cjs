@@ -142,9 +142,9 @@ for(const lang of ['en','fr']){
      }
      await fwd().tap();
     }
-    const note=page.locator('#step-8:visible [data-pref-preset]');
+    const note=page.locator('#step-8:visible [aria-pressed="true"] [data-carry-tag]');
     // Round 48 (10): the note names the method, above the cards ("Biga · fits your timing").
-    await expect(note).toContainText(last?L('As last time','Comme la dernière fois'):L('fits your timing','adapté à votre timing'));
+    await expect(note).toContainText(last?L('As last time','Comme la dernière fois'):L('Fits your timing','Adapté à votre timing'));
     await noOverflow(page);
     await page.screenshot({path:test.info().outputPath(`r37-preferment-${last??'fits'}-${lang}.png`)});
     expect(errors).toEqual([]);

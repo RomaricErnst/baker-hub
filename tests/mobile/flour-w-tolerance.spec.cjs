@@ -91,7 +91,7 @@ test('a W changed after the recipe re-times the plan',async({page})=>{
  // My choices → Flour → a W 380 flour → Update recipe.
  await page.getByRole('button',{name:'My choices',exact:true}).first().tap();
  await page.getByRole('button',{name:/^Edit: Flour/}).first().tap();
- await page.locator('[data-another-flour]').filter({visible:true}).first().tap(); // round 46 (A)
+ // Round 51 (2): one flour page: "Enter my flour" is under the baker's flours, no page to open first.
  await enterW('380');
  await page.getByRole('button',{name:'Update recipe',exact:true}).filter({visible:true}).last().tap();
  const moved=page.locator('[data-plan-moved]');

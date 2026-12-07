@@ -23,7 +23,7 @@ const at = s => new Date(Date.parse(s + 'Z'));
 
 test('2: the requested day is searched first (default plans, then its levers); a budget cut keeps a same-day lever', () => {
   // The scan of the requested day runs before the rest of the near bakes, then that day's levers.
-  assert.match(picker, /yield\* scan\('day'\);\n      sameDayLever=yield\* leverOnDay\(0,found\[0\]\);/);
+  assert.match(picker, /yield\* scan\('day'\);\n(?:[^\n]*\n){3}      sameDayLever=yield\* leverOnDay\(0,found\[0\]\);/); // round 51 (4): the lever phase is timed apart
   assert.match(picker, /if\(!found\.length\)yield\* scan\('rest'\);/);
   // A cut search still offers the same-day lever first.
   assert.match(picker, /targets:lever\?\[lever,\.\.\.plain\.filter\(c=>\+c\.bake!==\+lever\.bake\)\.slice\(0,1\)\]:plain/);

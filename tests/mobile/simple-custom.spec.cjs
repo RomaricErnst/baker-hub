@@ -47,7 +47,7 @@ for(const locale of ['fr','en']){
   // Custom opens on equipment (oven, then mixing), preselected from the profile and said so;
   // leaving it settles the kitchen, then flour (Fridge & water is in Fine-tune since 14 Nov 2026).
   await expect(page.locator('#step-3')).toBeVisible();
-  await expect(page.locator('#step-3 [data-equipment-profile]')).toBeVisible();
+  await expect(page.locator('#step-3 [aria-pressed="true"] [data-carry-tag]')).toBeVisible();
   await expect.poll(async()=>(await stored(page))?.customKitchenConfirmed).toBe(false);
   await actions(page).locator('[data-bh-forward]:visible').tap();
   // Round 35 (owner): kneading left the profile; Custom asks it (nothing from last time here).
@@ -56,10 +56,9 @@ for(const locale of ['fr','en']){
   await expect.poll(async()=>(await stored(page))?.customKitchenConfirmed).toBe(true);
   const flour=page.locator('#step-6');
   await flour.getByRole('button',{name:/^Caputo Pizzeria W/}).tap();
-  // Round 46 (A): the chosen flour is a card; a blend is made on its own page from "Another flour or blend".
+  // Round 46 (A): the chosen flour is a card; round 51 (2): the ticked card opens the blend editor ("Blend with another flour").
   await expect(flour.locator('[data-flour-card][data-selected=true]')).toContainText('Caputo Pizzeria');
-  await flour.locator('[data-another-flour]').tap();
-  await flour.locator('[data-make-blend]').tap();
+  await flour.locator('[data-change-blend="start"]').tap();
   await expect(flour.getByRole('searchbox',{name:fr?'Rechercher une farine':'Search flours',exact:true})).toBeVisible();
   await expect(flour.getByText(/Flour 1 retained|Farine 1 conservée/)).toHaveCount(0);
   await expect(flour.getByRole('heading',{name:'Suggestions',exact:true})).toBeVisible();
@@ -94,7 +93,7 @@ for(const locale of ['fr','en']){
   const next = () => actions(page).locator('[data-bh-forward]:visible').tap();
   await next();
   // Round 37 (10): the Preferment step is preselected (as last time or the one that fits), to check.
-  await expect(page.locator('#step-8 [data-pref-preset]')).toBeVisible();
+  await expect(page.locator('#step-8 [aria-pressed="true"] [data-carry-tag]')).toBeVisible();
   await page.locator('#step-8').getByRole('button',{name:/poolish/i}).first().tap();
   await next();
   await expect(page.locator('#step-7:visible')).toBeVisible();

@@ -124,7 +124,7 @@ for(const lang of ['en','fr']){
    await expect(page.locator('[data-review-check]')).toHaveCount(3);
    await page.getByRole('button',{name:L('Edit: Yeast','Modifier : Levure'),exact:true}).tap();
    const step=page.locator('#step-7:visible');
-   await expect(step.locator('[data-yeast-last]')).toHaveText(L('As last time','Comme la dernière fois') /* round 45 (2) */);
+   await expect(step.locator('[aria-pressed="true"] [data-carry-tag]')).toHaveText(L('As last time','Comme la dernière fois') /* round 45 (2); round 51 (1): a tag on the ticked card */);
    await page.screenshot({path:test.info().outputPath(`r35-custom-yeast-${lang}.png`)});
    expect(errors).toEqual([]);
   });

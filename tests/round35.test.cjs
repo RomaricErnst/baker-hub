@@ -20,7 +20,7 @@ test('yeast: Simple never carries or asks it and plans in instant; Custom presel
   assert.match(page, /key === 'simple' && yeastType !== 'sourdough' && yeastType !== 'instant' && !isUnleavened && \(!confirmed\('yeast', yeastType\) \|\| presetSteps\.includes\(7\)\)\) \{\n(?:[^\n]*\n){3}      chooseYeast\('instant'\);/);
   assert.match(page, /check: presetSteps\.includes\(7\),/);
   assert.match(page, /if \(!isUnleavened && \(!yeastType \|\| presetSteps\.includes\(7\)\)\) return 7;/);
-  assert.match(page, /<p data-yeast-last style=/); // round 45 (2)
+  assert.match(page, /selectedTag=\{lastYeastShown && yeastPicked && yeastType === lastYeastShown \? carryNote\(fr,'last'\) : null\}/); // round 51 (1): a tag on the ticked card
   // The profile's yeast is never read; a Simple bake again plans in instant.
   assert.doesNotMatch(page, /prof\.yeastType/);
   assert.match(page, /if \(snap\.tab==='simple' && snap\.yeastType && snap\.yeastType!=='instant' && snap\.yeastType!=='sourdough'/);
@@ -48,7 +48,8 @@ test('kneading and yeast leave the profile; its oven is the Usual oven', () => {
 
 test('usual oven: Custom preselects it, never answered; Simple only a non-standard one, with one line', () => {
   assert.match(page, /if \(carry\.profileOven && ovenType && profileFields\.has\('oven'\)\) steps\.push\(3\);/);
-  assert.match(page, /\{carryNote\(fr,'usual'\)\}/); // round 45 (2): "Your usual oven", app/utils/setupCopy.ts
+  assert.match(page, /carryNote\(fr, carriedEquip\.ovenWhy \?\? 'last'\)/); // round 51 (1): "Your usual oven" as a tag on the ticked oven (setOvenType … ovenWhy: 'usual')
+  assert.match(page, /setCarriedEquip\(c => \(\{\.\.\.c, oven: prefOven, ovenWhy: 'usual'\}\)\)/);
   assert.equal(usualOvenFor({ ovenTypePizza: 'pizza_oven' }, 'pizza'), 'pizza_oven');
   assert.equal(usualOvenFor({ ovenType: 'dutch_oven' }, 'pizza'), null, 'another family’s oven is not this one');
   assert.equal(simpleUsualOvenFor({ ovenTypePizza: 'home_oven_standard' }, 'pizza'), null);

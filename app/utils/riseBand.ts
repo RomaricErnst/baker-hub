@@ -14,7 +14,9 @@ export function riseFitText(band: RiseBand, locale: string): string {
 }
 export function riseChipLabel(band: RiseBand, locale: string): string {
   const fr = locale === 'fr';
-  return band === 'day' ? (fr ? 'Dans la journée' : 'Same day') : band === 'overnight' ? (fr ? 'Une nuit au frigo' : 'Overnight in the fridge') : (fr ? '2–3 jours au frigo' : '2–3 days in the fridge');
+  // Round 51 (3): short enough for the three chips to sit on one line at 320 px in EN and FR; the heading, the note and
+  // each flour's fit line keep the fridge ("A good fit for a night in the fridge").
+  return band === 'day' ? (fr ? 'Dans la journée' : 'Same day') : band === 'overnight' ? (fr ? 'Une nuit' : 'Overnight') : (fr ? '2–3 jours' : '2–3 days');
 }
 export function riseNote(band: RiseBand, locale: string): string {
   const fr = locale === 'fr';

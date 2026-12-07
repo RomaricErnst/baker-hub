@@ -29,7 +29,8 @@ test('blend suggestions have a purpose, vary by style and do not strengthen alre
 // component; another flour is that flour alone (singleFlour) and a blend is made on its own page.
 test('flour editing identifies the target and cancellation does not commit a blend',()=>{
  const picker=fs.readFileSync('app/components/FlourPicker.tsx','utf8');
- for(const label of ['Change flour 2','Another flour or blend','Make a blend','Use this blend','Change the blend'])assert.ok(picker.includes(label),label);
+ // Round 51 (2): the separate "Another flour or blend" page is gone; the ticked card offers "Blend with another flour".
+ for(const label of ['Change flour 2','Blend with another flour','Make a blend','Use this blend','Change the blend'])assert.ok(picker.includes(label),label);
  assert.ok(picker.includes('const additionRatio = (id: string) => blend.flour2 ? blend.ratio1'));
  assert.ok(picker.includes('onBlendChange(singleFlour({'));
  assert.ok(picker.includes('name !== blend.brandProduct && name !== blend.customFlour2Name'));

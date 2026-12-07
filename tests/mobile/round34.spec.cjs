@@ -72,7 +72,7 @@ for(const lang of ['en','fr']){
    // Equipment: last time's pizza oven chosen and named as last time's.
    const step=page.locator('#step-3:visible');
    await expect(step).toBeVisible();
-   await expect(step.locator('[data-equipment-profile]')).toHaveText(L('As last time','Comme la dernière fois') /* round 45 (2) */);
+   await expect(step.locator('[aria-pressed="true"] [data-carry-tag]')).toHaveText(L('As last time','Comme la dernière fois') /* round 45 (2); round 51 (1): a tag on the ticked card */);
    await expect(step.locator('[aria-pressed="true"]')).toHaveCount(1);
    await page.screenshot({path:test.info().outputPath(`r34-equipment-${lang}.png`)});
    // One tap per panel: the oven, then the kneading (last time's stand mixer chosen), then the Flour step, shown.
@@ -111,7 +111,7 @@ for(const lang of ['en','fr']){
    await expect(page.getByText(L('Check your equipment for this bake.','Vérifiez votre équipement pour cette fournée.'))).toBeVisible();
    // Its one way on opens the Equipment step, last time's oven chosen and named.
    await page.getByRole('button',{name:L(/^Equipment →$/,/^Équipement →$/)}).tap();
-   await expect(page.locator('#step-3:visible [data-equipment-profile]')).toHaveText(L('As last time','Comme la dernière fois') /* round 45 (2) */);
+   await expect(page.locator('#step-3:visible [aria-pressed="true"] [data-carry-tag]')).toHaveText(L('As last time','Comme la dernière fois') /* round 45 (2); round 51 (1): a tag on the ticked card */);
    await page.screenshot({path:test.info().outputPath(`r34-customize-${lang}.png`),fullPage:true});
    expect(errors).toEqual([]);
   });

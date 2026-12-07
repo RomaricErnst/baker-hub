@@ -3548,6 +3548,21 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
               // Rule E1: the removal is quick (free on a busy time's edge); the feeds are not.
               const clear = (at: number) => !revivalBlocks?.length || !isTimeBlocked(at - warmupH * 3600000, revivalBlocks, true)
                 && [at, ...Array.from({length: cycles}, (_, k) => at + (k + 1) * cycleH * 3600000)].every(ms => !isTimeBlocked(ms, revivalBlocks));
+              // Round 51 (5, the owner's night rule of round 50): with no night of their own declared, the starter is
+              // never taken out of the fridge in the clock night (after 22:00, before 07:00): it comes out at 07:00 and
+              // the refresh follows its warm-up, when that start is clear of the busy times; else the nearest earlier
+              // start whose take-out is out of the night, before the established search. A declared night is the
+              // baker's own (D4) and read as a busy time above, as before.
+              const ownNight = !!revivalBlocks?.some(b => (b.label ?? '').endsWith(' night'));
+              const takeOutInNight = (at: number) => { const d = new Date(at - warmupH * 3600000), m = d.getHours() * 60 + d.getMinutes(); return m > 22 * 60 || m < 7 * 60; }; // edges exclusive (nightHandsOn)
+              if (!ownNight && takeOutInNight(ideal)) {
+                const out = new Date(ideal - warmupH * 3600000);
+                if (out.getHours() >= 22) out.setDate(out.getDate() + 1);
+                out.setHours(7, 0, 0, 0);
+                const morning = Math.ceil((+out + warmupH * 3600000) / 900000) * 900000;
+                if (morning <= ideal + 12 * 3600000 && clear(morning)) return new Date(morning);
+                for (let at = ideal - 900000, i = 0; i < 48 && at > earliestRefeed + 24 * 3600000; i++, at -= 900000) if (!takeOutInNight(at) && clear(at)) return new Date(at);
+              }
               for (let at = ideal, i = 0; i < 192 && at > earliestRefeed + 24 * 3600000; i++, at -= 900000) if (clear(at)) return new Date(at);
               // Busy all of that day: start later instead, inside the 12 h margin, before falling back to now.
               for (let at = ideal + 900000; at <= ideal + 12 * 3600000; at += 900000) if (clear(at)) return new Date(at);
@@ -7620,6 +7635,12 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
     const troughBase=getStarterTroughH(kitchenTemp,starterMature,styleKey??'neapolitan')*ryeF;
     const warmupH=getStarterFridgeWarmupH(kitchenTemp);
     const busy=(ms:number)=>isTimeBlocked(ms,starterBusyBlocks(candidateBlocks));
+    // Round 51 (5, the owner's night rule): with no night of their own declared, the starter is never taken out, nor
+    // fed, in the clock night (after 22:00, before 07:00); the run-up then tries earlier starts in the evening, else
+    // the found plan stands (a declared night is a busy time above, D4).
+    const ownNight=candidateBlocks.some(b=>(b.label??'').endsWith(' night'));
+    const inClockNight=(ms:number)=>{const d=new Date(ms),m=d.getHours()*60+d.getMinutes();return m>22*60||m<7*60;}; // edges exclusive (nightHandsOn)
+    const clockNight=(t:number)=>!ownNight&&(inClockNight(t)||inClockNight(t-warmupH*hour));
     // The ratio the found plan was solved at (a fallback pass may have used another).
     const ratioNow=probeRatioRef.current??events.find(e=>e.kind==='pre_mix')?.feedingRatio??nextFeedRatio;
     const ratios=[ratioNow,...(ratioMode==='recommend'&&nextFeedRatioOverride===null&&!holdRatio
@@ -7638,7 +7659,7 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
         const ideal=Math.floor(at/900000)*900000;
         const tries:number[]=[];
         for(let t=ideal;t>=ideal-(warmupH+3)*hour&&tries.length<3;t-=900000)
-          if(t-warmupH*hour>now&&t<preMix-6*hour&&!busy(t)&&!isTimeBlocked(t-warmupH*hour,starterBusyBlocks(candidateBlocks),true))tries.push(t);
+          if(t-warmupH*hour>now&&t<preMix-6*hour&&!busy(t)&&!isTimeBlocked(t-warmupH*hour,starterBusyBlocks(candidateBlocks),true)&&!clockNight(t))tries.push(t);
         for(const t of tries){
           probeRatioRef.current=r;probeRevivalAtRef.current=t;
           const checked=evaluateStarterCandidateOnce({mix,feed:null,refresh:null},candidateBlocks,undefined,preserveStorage,undefined,candidateBake);
@@ -8307,7 +8328,7 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
     if(!declared)return null;
     return [...own,...getNightsInWindow(new Date(now),new Date(+bake+86400000)).map(e=>({from:e.blockStart,to:e.blockEnd,label:e.label}))];
   };
-  const targetSearch=useMemo(()=>function* (sink?:{found?:SuggestedTargets;assisted?:SuggestedTargets[number];lever?:SuggestedTargets[number]}):Generator<void,SuggestedTargets>{
+  const targetSearch=useMemo(()=>function* (sink?:{found?:SuggestedTargets;assisted?:SuggestedTargets[number];lever?:SuggestedTargets[number];phase?:'levers';stopLevers?:boolean}):Generator<void,SuggestedTargets>{
     // Round 11 (item 4): a bake-time edit after the recipe gets the nearest bakes that fit too; a bake under way none.
     if(readinessUnsupported||!!execution||completedMixAt!==undefined||(eatTimeSet&&currentCandidateValid))return [];
     if(isSourdough && (planningMode==='last_fed'&&!lastFedTime || planningMode==='know_peak'&&!knownPeakTime))return [];
@@ -8394,7 +8415,7 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
         &&+bake>now&&+bake>+pendingEatTime&&(!first||+bake<+first.bake)&&preferredBake(bake));
       // Every half hour, then the quarter before a half hour that plans (the nearest), to halve the searches.
       let lever:SuggestedTargets[number]|null=null;
-      for(let i=Math.min(1,bakes.length-1);i>=0&&i<bakes.length&&!lever;i=i===bakes.length-1?bakes.length:Math.min(i+2,bakes.length-1)){
+      for(let i=Math.min(1,bakes.length-1);i>=0&&i<bakes.length&&!lever&&!sink?.stopLevers;i=i===bakes.length-1?bakes.length:Math.min(i+2,bakes.length-1)){
         const found=yield* leverAt(bakes[i]);
         if(found)lever=(i>0?yield* leverAt(bakes[i-1]):null)??found;
       }
@@ -8461,7 +8482,11 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
     if(sameDayFirst){
       // The requested day: its default plans, then (before the first of them) its levers.
       yield* scan('day');
+      // Round 51 (4): the same day's levers are timed apart (sink.phase): when they find nothing, their work does not
+      // count against the budget of the default search that follows, so it gets the budget it had before round 50.
+      if(sink)sink.phase='levers';
       sameDayLever=yield* leverOnDay(0,found[0]);
+      if(sink){sink.phase=undefined;sink.stopLevers=false;}
       if(sameDayLever&&sink)sink.lever=sameDayLever;
       // The default search's own suggestion after the requested day, as before (shown second beside a lever).
       if(!found.length)yield* scan('rest');
@@ -8487,19 +8512,27 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
     // Round 28 (B1): the search always ends. Past TARGET_SEARCH_BUDGET_MS of work it stops with what it has found
     // (possibly nothing: the sheet then offers Keep and the busy times), so "Finding the first available baking
     // time…" never stays on screen (a second sourdough bake beside another bake searched for minutes).
-    const sink:{found?:SuggestedTargets;assisted?:SuggestedTargets[number];lever?:SuggestedTargets[number]}={};
+    const sink:{found?:SuggestedTargets;assisted?:SuggestedTargets[number];lever?:SuggestedTargets[number];phase?:'levers';stopLevers?:boolean}={};
     const search=targetSearch(sink);
     let timer:ReturnType<typeof setTimeout>;
-    let worked=0;
+    let worked=0,leverWork=0;
     const advance=()=>{
       const started=performance.now(),deadline=started+12;
+      const inLevers=sink.phase==='levers';
       do{
         const next=search.next();
         if(next.done){setCompletedSearch({source:targetSearch,targets:next.value});return;}
       }while(performance.now()<deadline);
       worked+=performance.now()-started;
+      if(inLevers)leverWork+=performance.now()-started;
       // Harnesses (jsdom, several times slower) may lift the budget: window.__bhSearchBudgetMs.
-      if(worked>((typeof window!=='undefined'&&(window as unknown as {__bhSearchBudgetMs?:number}).__bhSearchBudgetMs)||TARGET_SEARCH_BUDGET_MS)){
+      const budget=(typeof window!=='undefined'&&(window as unknown as {__bhSearchBudgetMs?:number}).__bhSearchBudgetMs)||TARGET_SEARCH_BUDGET_MS;
+      // Round 51 (4): never fewer suggestions than before round 50: the same day's levers (searched first since round
+      // 50) do not use up the budget of the default search that follows them, which gets the budget it had before; the
+      // levers stop where round 50's budget ended the search, and the whole search ends within twice the budget.
+      if(inLevers&&worked>budget)sink.stopLevers=true;
+      const counted=worked-leverWork;
+      if(counted>budget||worked>2*budget){
         const found=sink.found??[];
         const plain=found.length?found.slice(0,3):sink.assisted?[sink.assisted]:[];
         // Round 50 (2): a same-day lever found before the budget ran out is still offered first.

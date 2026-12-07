@@ -76,22 +76,18 @@ for(const lang of ['en','fr']){
    await expect(cards.first().locator('[data-flour-part]')).toHaveCount(2);
    await expect(cards.first()).toContainText(fr?'88 %':'88%');
    await expect.poll(async()=>(await stored(page))?.flourBlend?.customFlour2Name).toBe('Caputo Manitoba Oro');
-   // "Another flour or blend" above the fold.
-   await page.evaluate(()=>window.scrollTo(0,0));
-   const another=flour.locator('[data-another-flour]');
-   const box=await another.boundingBox();const bar=await page.locator('.bh-step-actions:visible').first().boundingBox();
-   expect(box.y+box.height).toBeLessThanOrEqual(bar.y);
+   // Round 51 (2): one page; "Or choose another" and the search follow the cards (the separate page is gone).
+   await expect(flour.locator('[data-flour-search-title]')).toHaveText(L('Or choose another','Ou choisissez-en une autre'));
    await noOverflow(page);
    // One tap: another of the baker's flours, alone.
    await cards.nth(1).locator('[role="radio"]').tap();
    await expect(cards.nth(1)).toHaveAttribute('data-selected','true');
    await expect.poll(async()=>{const b=(await stored(page))?.flourBlend;return [b?.brandProduct,b?.flour2];}).toEqual(['Caputo Pizzeria',null]);
    // The catalogue: "How long will it rise?" in words.
-   await another.tap();
    await flour.locator('[data-rise-chip="days"]').tap();
    await expect(flour.locator('[data-rise-chip="days"]')).toHaveAttribute('aria-pressed','true');
    await expect(flour.locator('[data-flour-fit]').first()).toHaveText(L('A good fit for 2–3 days in the fridge','Convient bien à 2–3 jours au frigo'));
-   await flour.locator('[data-make-blend]').tap();
+   await flour.locator('[data-flour-card][data-selected=true] [data-change-blend]').tap();
    await expect(flour.locator('[data-blend-page]')).toBeVisible();
    await noOverflow(page);
    expect(errors).toEqual([]);

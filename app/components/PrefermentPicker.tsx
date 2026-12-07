@@ -24,11 +24,13 @@ interface PrefermentPickerProps {
   selectedExtra?: Partial<Record<PrefermentType, React.ReactNode>>;
   /** Where the preferment ferments, in words ("we choose for your timing"), shown with Change (round 42, 6). */
   storageSummary?: Partial<Record<PrefermentType, string>>;
+  /** Round 51 (1): why the ticked method is preselected ("As last time", "Fits your timing"). */
+  selectedTag?: string | null;
 }
 
 export default function PrefermentPicker({
   selected, onSelect, flourPct, onFlourPctChange, suggestedFlourPct = 20, directOnly = false,
-  styleKey, hideTypes = [], kitchenTemp, yeastType, chooseMethod = false, selectedExtra, storageSummary,
+  styleKey, hideTypes = [], kitchenTemp, yeastType, chooseMethod = false, selectedExtra, storageSummary, selectedTag,
 }: PrefermentPickerProps) {
   const t = useTranslations('preferment');
   const fr = useLocale() === 'fr';
@@ -77,7 +79,7 @@ export default function PrefermentPicker({
           {directOnly && <p style={{ fontSize: 13, color: 'var(--smoke)' }}>{fr ? 'Cette recette enrichie est actuellement prévue sans préferment.' : 'This enriched recipe currently supports the direct method only.'}</p>}
           <div style={{ display: 'grid', gap: 12 }}>
             {options.map(option => <div key={option.id}>
-              <DecisionList layout="lateral" options={[option]} disabledIds={directOnly && option.id !== 'none' ? [option.id] : []} selectedId={selected ?? ''} onSelect={id => onSelect(id as PrefermentType)} />
+              <DecisionList layout="lateral" options={[option]} disabledIds={directOnly && option.id !== 'none' ? [option.id] : []} selectedId={selected ?? ''} selectedTag={selectedTag} onSelect={id => onSelect(id as PrefermentType)} />
               {!directOnly && selected === option.id && selected !== 'none' && selected !== 'levain' && onFlourPctChange && (
                 <div style={{ padding: '12px 14px', border: '1px solid var(--border)', borderTop: 0, borderRadius: '0 0 12px 12px', background: 'var(--warm)' }}>
                   <p data-pref-flour-line style={{ margin: 0, fontSize: 15, color: 'var(--char)' }}>

@@ -61,13 +61,13 @@ for(const lang of ['en','fr']){
    expect(await lines(sub)).toBe(1);
    await page.locator('[data-customize-link]').evaluate(b=>b.click());
    // 2: why the oven is preselected, in two words.
-   await expect(page.locator('#step-3:visible [data-equipment-profile]')).toHaveText(L('As last time','Comme la dernière fois'));
+   await expect(page.locator('#step-3:visible [aria-pressed="true"] [data-carry-tag]')).toHaveText(L('As last time','Comme la dernière fois'));
    // 4: the old key is not read: the step says it fits the timing, never "As last time".
    for(let i=0;i<8&&!(await page.locator('#step-8:visible').count());i++){
     if(await fwd(page).isDisabled()){const flour=page.getByText('Caputo Pizzeria',{exact:true}).filter({visible:true});if(await flour.count())await flour.first().tap();}
     await fwd(page).tap();await page.waitForTimeout(400);
    }
-   await expect(page.locator('#step-8:visible [data-pref-preset]')).toContainText(L('fits your timing','adapté à votre timing')); // round 48 (10): "Biga · fits your timing"
+   await expect(page.locator('#step-8:visible [aria-pressed="true"] [data-carry-tag]')).toContainText(L('Fits your timing','Adapté à votre timing')); // round 48 (10): "Biga · fits your timing"
    await walkToFineTune(page,null);
    // 5: every chip on one row.
    const chips=page.locator('[data-finetune-chips]:visible button');
