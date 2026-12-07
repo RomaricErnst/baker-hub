@@ -2801,6 +2801,7 @@ export default function Home() {
     return {
       flour: cr.flour,
       flourParts: cr.flourParts,
+      ...(cr.prefFlourParts ? { prefFlourParts: cr.prefFlourParts } : {}),
       water: cr.water,
       salt: cr.salt,
       oil: cr.oil ?? 0,

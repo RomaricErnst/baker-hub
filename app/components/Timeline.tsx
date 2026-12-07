@@ -1,5 +1,6 @@
 'use client';
 import { trayShapeTitle } from '../utils/breadNames';
+import { prefermentFlourByPart } from '../utils/recipeStages';
 import { useState, useMemo } from 'react';
 import { useTranslations, useLocale } from 'next-intl';
 import {
@@ -688,7 +689,10 @@ export default function Timeline({
                 {item.id === 'make_preferment' && recipe?.preferment && (() => {
                   const { prefFlour, prefWater, prefYeastGrams } = recipe.preferment!;
                   const parts = [
-                    `${Math.round(prefFlour)}g flour`,
+                    // Round 52 (A): with a blend, the flours it takes (the strongest first).
+                    recipe.flourParts && recipe.flourParts.length > 1
+                      ? prefermentFlourByPart(recipe).map((g, i) => ({ g, name: recipe.flourParts![i].name })).filter(x => x.g > 0).sort((x, y) => y.g - x.g).map(x => `${Math.round(x.g)}g ${x.name}`).join(' + ')
+                      : `${Math.round(prefFlour)}g flour`,
                     `${Math.round(prefWater)}g water`,
                     prefYeastGrams > 0 ? `${formatPrefermentDose(prefYeastGrams)} yeast` : null,
                   ].filter(Boolean).join(' · ');

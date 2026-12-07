@@ -5,6 +5,7 @@ import { BackLabel } from './BackLabel';
 import { NEXT_CTA, oneLineCta } from '../lib/navButtons';
 import { splitStepWhy, splitLineWhy } from '../utils/stepWhy';
 import { flourProductName } from '../lib/flourGuidance';
+import { prefermentFlourByPart } from '../utils/recipeStages';
 import { formatCountdown, formatDuration, formatPlanDuration } from '../utils/duration';
 import { starterBuild, starterFeedLabelFor } from '../utils/starterBuild';
 import BottomActions from './BottomActions';
@@ -2041,8 +2042,10 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
             const prefSpoon = measure === 'noScale' && prefYeastGrams > 0 ? noScaleYeastSpoon(prefYeastGrams, recipe.preferment!.prefYeastType ?? 'instant') : '';
             const parts = [
               // Round 52 (3, Nantes): with a blend, the preferment's flour is named (the first flour: "258 g Caputo Pizzeria").
+              // Round 52 (A): the strongest flour first, topped up from the next ("200 g Caputo Manitoba Oro + 58 g Caputo Pizzeria").
               recipe.flourParts && recipe.flourParts.length > 1
-                ? `${withCups(Math.round(prefFlour),'flour')} ${flourProductName(l === 'fr' ? recipe.flourParts[0].nameFr : recipe.flourParts[0].name, l)}`
+                ? prefermentFlourByPart(recipe).map((g, i) => ({ g, part: recipe.flourParts![i] })).filter(x => x.g > 0).sort((x, y) => y.g - x.g)
+                    .map(x => `${withCups(Math.round(x.g),'flour')} ${flourProductName(l === 'fr' ? x.part.nameFr : x.part.name, l)}`).join(' + ')
                 : `${withCups(Math.round(prefFlour),'flour')} ${l === 'fr' ? 'de farine' : 'flour'}`,
               `${withCups(Math.round(prefWater),'water')} ${l === 'fr' ? 'd’eau' : 'water'}`,
               prefYeastGrams > 0 ? `${formatPrefermentDose(prefYeastGrams,l)}${prefSpoon ? ` (${prefSpoon})` : ''} ${l === 'fr' ? 'de levure' : 'yeast'}` : null,
@@ -2304,8 +2307,10 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
             if (!recipe?.flourParts?.length) return [];
             const addedFlour = recipe.flour - fermentedFlour;
             let remainder = flour;
+            // Round 52 (A): each flour less what went into the poolish or biga (the strongest first).
+            const inPref = recipe.preferment ? prefermentFlourByPart(recipe) : recipe.flourParts.map((_, i) => i === 0 ? fermentedFlour : 0);
             return recipe.flourParts.map((part,index) => {
-              const partAdded = part.grams - (index === 0 ? fermentedFlour : 0);
+              const partAdded = part.grams - inPref[index];
               const grams = index === recipe.flourParts!.length - 1 ? remainder : Math.round(flour * partAdded / addedFlour);
               remainder -= grams;
               return grams;

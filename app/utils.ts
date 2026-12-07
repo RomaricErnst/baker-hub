@@ -2076,6 +2076,8 @@ export interface RecipeResult {
   saltPct?: number;
   protocolIssue?: 'method' | 'equipment' | 'timing';
   flourParts?: { key: string; name: string; nameFr: string; grams: number; pct: number }[];
+  /** Round 52 (A): grams of each flourParts entry that go into the poolish or biga (the strongest flour first); absent: the first flour carries it. */
+  prefFlourParts?: number[];
   enrichment?: RecipeEnrichment;
   flour: number;
   water: number;
@@ -2862,6 +2864,7 @@ export function calculateRecipe(
   if (yeast) yeast = {...yeast, dilutionTip: commercialDilution(yeast.convertedGrams, water)};
 
   let flourParts: RecipeResult['flourParts'];
+  let prefFlourParts: number[] | undefined;
   if (flourBlend) {
     const hasSecond = !!flourBlend.flour2 && flourBlend.ratio1 < 100;
     const hasThird = hasSecond && !!flourBlend.flour3 && flourBlend.ratio2 !== undefined
@@ -2873,21 +2876,21 @@ export function calculateRecipe(
     ];
     if (preferment && preferment.prefFlour > 0 && components.length > 1) {
       // Round 52 (3, owner): the blend is the baker's choice for the whole dough: each flour is its chosen share of the
-      // total flour; the poolish or biga is made from the first flour, and the final dough takes the rest of each flour
-      // (80/20 asked read 84/16 when the blend was applied to the final dough only). Only when the first flour's share
-      // cannot hold the preferment's flour does it take what it needs, the others giving way in proportion.
+      // total flour (80/20 asked read 84/16 when the blend was applied to the final dough only).
+      // Round 52 (A, owner): the poolish or biga takes the STRONGEST flour of the blend (highest W, stated or estimated;
+      // else the type's tolerance, then protein) up to that flour's share, the rest from the next strongest, and so on
+      // (a biga wants W > 300: Giorilli; Zaghini). The final dough takes the rest of each flour.
       let remaining = flour;
       const grams = components.map((part, index) => { const g = index === components.length - 1 ? remaining : Math.round(flour * part.pct / 100); remaining -= g; return g; });
-      const deficit = Math.round(preferment.prefFlour) - grams[0];
-      if (deficit > 0) {
-        const others = grams.slice(1).reduce((x, y) => x + y, 0);
-        let left = deficit;
-        for (let i = 1; i < grams.length; i++) { const take = i === grams.length - 1 ? left : Math.round(deficit * grams[i] / others); grams[i] -= take; left -= take; }
-        grams[0] += deficit;
-      }
+      const wOf = [flourBlend.w1 ?? flourBlend.wOverride, flourBlend.w2, flourBlend.w3];
+      const strength = (index: number) => { const d = FLOUR_DATA[components[index].key]; return [wOf[index] ?? d.w ?? 0, d.fermTolerance ?? 1, d.protein ?? 0]; };
+      const order = components.map((_, i) => i).sort((p, q) => { const a = strength(p), b = strength(q); return b[0] - a[0] || b[1] - a[1] || b[2] - a[2] || p - q; });
+      prefFlourParts = components.map(() => 0);
+      let need = Math.round(preferment.prefFlour);
+      for (const i of order) { const take = Math.min(need, grams[i]); prefFlourParts[i] = take; need -= take; if (need <= 0) break; }
       flourParts = components.map((part, index) => {
         const definition = FLOUR_DATA[part.key];
-        return { key: part.key, name: part.custom ?? definition.name, nameFr: part.custom ?? definition.nameFr, grams: grams[index], pct: deficit > 0 ? grams[index] / flour * 100 : part.pct };
+        return { key: part.key, name: part.custom ?? definition.name, nameFr: part.custom ?? definition.nameFr, grams: grams[index], pct: part.pct };
       });
     } else {
     const primaryFlour = preferment?.prefFlour ?? (sourdough ? Math.round(sourdough.starterGramsMid / 2) : 0);
@@ -2903,7 +2906,7 @@ export function calculateRecipe(
   }
 
   return {
-    flour, water, salt, saltPct, yeast, sourdough, enrichment, protocolIssue, flourParts,
+    flour, water, salt, saltPct, yeast, sourdough, enrichment, protocolIssue, flourParts, ...(prefFlourParts ? { prefFlourParts } : {}),
     oil: oilG, sugar: sugarG,
     waterTemp, thermal: enrichment ? undefined : {
       idealWaterTemp: thermal.idealWaterTemp,

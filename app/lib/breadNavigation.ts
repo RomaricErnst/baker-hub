@@ -1,9 +1,9 @@
 /** Each bread appears once; grouping describes its shape/use, not a required meal. */
 export const BREAD_GROUPS = [
  {id:'loaves',fr:'Pains à trancher',en:'Loaves',keys:['pain_campagne','pain_levain','pain_complet','pain_seigle','pain_au_seigle','pain_mie']},
- {id:'sandwich',fr:'Pains à garnir',en:'Sandwich breads',keys:['baguette','focaccia','ciabatta','bagel','pan_bagnat','panuozzo']},
+ {id:'sandwich',fr:'Pains à garnir',en:'Sandwich breads',keys:['baguette','ciabatta','bagel','pan_bagnat','panuozzo']},
  {id:'flat',fr:'Pitas & wraps',en:'Pitas & wraps',keys:['pita','greek_pita','kebab_bread','batbout','laffa','piadina']},
- {id:'sharing',fr:'Brioches & partage',en:'Brioches & sharing',keys:['brioche','pain_viennois','fougasse']},
+ {id:'sharing',fr:'Brioches & partage',en:'Brioches & sharing',keys:['focaccia','brioche','pain_viennois','fougasse']},
 ] as const;
 
 /** Meal ideas illustrate possible uses; selecting a bread does not select its filling. */

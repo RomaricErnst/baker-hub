@@ -99,3 +99,58 @@ test('P2: copy, days, typography, strip', () => {
   }
   assert.ok(stripLayout(segs, 330, l => l.length * 6.5).slice(0, 4).every(l => l.showLabel));
 });
+
+test('A: the preferment takes the strongest flour, topped up from the next; the whole dough keeps the blend; every place agrees', () => {
+  const React = require('react'), { renderToStaticMarkup } = require('react-dom/server'), { NextIntlClientProvider } = require('next-intl');
+  const Recipe = require('../app/components/RecipeOutput.tsx').default;
+  const { recipeStages, prefermentFlourByPart } = require('../app/utils/recipeStages.ts');
+  const mc = require('../app/utils/maestroContext.ts');
+  const schedule = utils.buildSchedule(new Date('2026-09-21T08:00Z'), new Date('2026-09-24T18:00Z'), [], 21, 60, 'hand', 'neapolitan');
+  // Hervé (Nantes): Caputo Pizzeria (W ~270) 80 % + Caputo Manitoba Oro (W ~370) 20 %, 8 pizzas, a biga.
+  const herve = { flour1: 'pizza00', flour2: 'pizza00', ratio1: 80, w1: 270, w1Source: 'typical', brandProduct: 'Caputo Pizzeria', w2: 370, w2Source: 'typical', customFlour2Name: 'Caputo Manitoba Oro' };
+  const make = (blend, pct, pref = 'biga') => utils.calculateRecipe('neapolitan', 'home_oven_standard', 8, 260, 21, 'normal', schedule, 4, 'fresh', 'custom', 'hand', undefined, undefined, undefined, blend, pref, null, pct, undefined, undefined, false, 1.5, false, undefined, 48);
+  for (const [blend, pct, label] of [[herve, 20, 'Hervé 80/20 with his 20 % biga: all Manitoba'], [herve, 30, 'a 30 % biga: Manitoba, topped up from the Pizzeria'], [{ ...herve, ratio1: 50 }, 20, 'a 50/50 blend']]) {
+    const r = make(blend, pct);
+    const pf = r.preferment.prefFlour;
+    // The whole dough is the chosen blend, the totals exact.
+    assert.equal(r.flourParts.reduce((s, p) => s + p.grams, 0), r.flour, label);
+    assert.ok(Math.abs(r.flourParts[0].grams / r.flour * 100 - blend.ratio1) < 0.2, label);
+    const byPart = prefermentFlourByPart(r);
+    assert.equal(byPart[0] + byPart[1], pf, label);
+    assert.equal(byPart[1], Math.min(pf, r.flourParts[1].grams), `${label}: the strong flour first`);
+    // Recipe stages: the preferment's flours and the final dough's rest of each.
+    const st = recipeStages(r);
+    const prefRows = st[0].rows.filter(x => x.kind === 'flour');
+    assert.deepEqual(prefRows.map(x => [x.part, x.grams]).sort(), byPart.map((g, i) => [i, g]).filter(x => x[1] > 0).sort(), label);
+    const finalRows = st[1].rows.filter(x => x.kind === 'flour');
+    finalRows.forEach(x => assert.equal(x.grams + byPart[x.part], r.flourParts[x.part].grams, label));
+    // Maestro: the same flours and grams.
+    const ctx = mc.buildMaestroContext({ recipe: r, schedule: null, styleKey: 'neapolitan', numItems: 8, hydration: 60, kitchenTemp: 21, prefermentType: 'biga', locale: 'fr', units: 'metric' });
+    for (const [i, g] of byPart.entries()) if (g > 0) assert.match(ctx, new RegExp(`${g}g ${r.flourParts[i].name}`), label);
+    // The Recipe as rendered: the biga's stage names each flour with its grams (FR and EN).
+    for (const locale of ['fr', 'en']) {
+      const html = renderToStaticMarkup(React.createElement(NextIntlClientProvider, { locale, messages: require(`../messages/${locale}.json`), timeZone: 'UTC' },
+        React.createElement(Recipe, { result: r, numItems: 8, itemWeight: 260, styleName: 'Neapolitan', styleKey: 'neapolitan', mixerType: 'hand', kitchenTemp: 21, fermEquivHours: 60, mode: 'custom', prefermentType: 'biga', flourBlend: blend, explicitFlour: true }))).replace(/[  ]/g, ' ');
+      const stage = html.slice(html.indexOf('data-stage="preferment"'), html.indexOf('data-stage="final"')).replace(/<[^>]+>/g, '|');
+      for (const [i, g] of byPart.entries()) if (g > 0) { assert.ok(stage.includes(r.flourParts[i].name), `${label} ${locale}`); assert.ok(stage.includes(`${g} g`), `${label} ${locale}: ${g} g`); }
+    }
+  }
+  // Hervé's 20 % biga is the Manitoba's whole 20 % share (it was all Pizzeria); a 30 % biga is topped up from the Pizzeria.
+  const h = make(herve, 20), hb = prefermentFlourByPart(h);
+  assert.deepEqual(hb, [0, h.flourParts[1].grams]);
+  const t = make(herve, 30), tb = prefermentFlourByPart(t);
+  assert.ok(tb[0] > 0 && tb[1] === t.flourParts[1].grams);
+  // The guide's preferment line, its batches and Timeline read the same helper.
+  assert.match(guide, /prefermentFlourByPart\(recipe\)\.map\(\(g, i\) => \(\{ g, part: recipe\.flourParts!\[i\] \}\)\)/);
+  assert.match(guide, /const inPref = recipe\.preferment \? prefermentFlourByPart\(recipe\)/);
+  assert.match(read('app/components/Timeline.tsx'), /prefermentFlourByPart\(recipe\)/);
+  // A levain keeps its starter flour on the first flour, as before.
+  const lv = make(herve, 20, 'levain');
+  assert.equal(lv.prefFlourParts, undefined);
+});
+
+test('B: focaccia sits first in Brioches & sharing', () => {
+  const nav = read('app/lib/breadNavigation.ts');
+  assert.match(nav, /id:'sharing'[^\n]*keys:\['focaccia','brioche','pain_viennois','fougasse'\]/);
+  assert.doesNotMatch(nav, /id:'sandwich'[^\n]*'focaccia'/);
+});
