@@ -78,6 +78,11 @@ export interface StarterFeedRecord {
   previousPeakAt?:number;
   /** The baker gave this time ("Different time?"); a tick is recorded as planned. */
   stated?:boolean;
+  /** Round 53: the feed's amounts when it was done (starterBuild at its ratio), shown on the done step as they were. */
+  seed?:number;
+  flour?:number;
+  /** Round 53: a feed done at another time that moved nothing else: the mix it kept, said once on the step. */
+  mixKept?:number;
 }
 export function normalizeStarterFeedRecords(value:unknown):StarterFeedRecord[] {
   if(!Array.isArray(value))return [];

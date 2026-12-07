@@ -109,7 +109,8 @@ test('B1: late taps ask which; Step done sits at the top; early taps are kept', 
   const guide = read('app/components/BakeGuide.tsx');
   assert.match(guide, /Done at \$\{formatPlanClock\(new Date\(plannedAt\),locale\)\} \(as planned\)/);
   // Round 48 (4): the tap's own clock is a stated time, shown as given (not on the quarter grid).
-  assert.match(guide, /Done just now · \$\{formatClock\(new Date\(tappedAt\),locale\)\}/);
+  // Round 53: a feed's or preferment's "Done just now" reads (and records) the tap on the 5-minute grid.
+  assert.match(guide, /Done just now · \$\{formatClock\(new Date\(shownNow\),locale\)\}/);
   assert.match(guide, /Fait à l’instant · /);
   // The open step's own "Step done", near the top; none in the bottom bar.
   // Round 46 (B): a step opened early keeps a plain tick (data-step-done-plain), waits have none.

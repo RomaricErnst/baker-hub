@@ -62,6 +62,8 @@ interface BakeGuideProps extends WaterSettingsProps, CompletionActions {
   onStarterFed?:(event:StarterEvent)=>void;
   /** A feed done at a time the baker gives (a late tap's "Done just now", or "Different time?"). */
   onStarterFedAt?:(event:StarterEvent,at:number)=>void;
+  /** Round 53: the recorded feeds (amounts as done, the time given, the mix a late feed kept). */
+  starterFeedRecords?:{plannedAt:number;actualAt:number;stated?:boolean;seed?:number;flour?:number;mixKept?:number}[];
   /** The mix done at a time the baker gives (round 26: a late tap's "Done just now"). */
   onMixDoneAt?:(at:number)=>void;
   /** Bumped by "Start now" on the Recipe: Preparation opens the Start Dough step. */
@@ -418,11 +420,15 @@ export function LateDoneChoice({fr,plannedAt,tappedAt,onPlanned,onAt,finishLeadM
   const plain={...SECONDARY_CTA,width:'auto',minHeight:44,padding:'10px 14px',fontSize:15,color:'var(--char)'} as const;
   const link={minHeight:44,padding:'10px 0',border:0,background:'transparent',font:'inherit',fontSize:15,color:D.terra,textDecoration:'underline',textUnderlineOffset:3,cursor:'pointer'} as const;
   const parsed=value?+new Date(value):NaN,valid=!!value&&Number.isFinite(parsed);
+  // Round 53: a feed or preferment done "just now" is recorded on the 5-minute grid the label shows (as "Different
+  // time?" opens), so the step reads the time the button said.
+  const five=(ms:number)=>Math.floor(ms/300000)*300000;
+  const shownNow=finishLeadMs!==undefined?tappedAt:five(tappedAt);
   return <div data-late-done style={{display:'flex',flexWrap:'wrap',gap:8,alignItems:'center',margin:'-4px 0 12px'}}>
     <button type="button" data-late-planned style={plain} onClick={onPlanned}>{fr?`Fait à ${formatPlanClock(new Date(plannedAt),locale)} (comme prévu)`:`Done at ${formatPlanClock(new Date(plannedAt),locale)} (as planned)`}</button>
-    <button type="button" data-late-now style={plain} onClick={()=>onAt(Date.now()-(finishLeadMs??0))}>{finishLeadMs!==undefined
+    <button type="button" data-late-now style={plain} onClick={()=>{const now=clockNow(),grid=Math.floor(now/300000)*300000;onAt(finishLeadMs!==undefined?now-finishLeadMs:grid-shownNow<=300000?shownNow:grid);}}>{finishLeadMs!==undefined
       ?(fr?`Pétrissage terminé à l’instant · ${formatClock(new Date(tappedAt),locale)}`:`Finished mixing just now · ${formatClock(new Date(tappedAt),locale)}`)
-      :(fr?`Fait à l’instant · ${formatClock(new Date(tappedAt),locale)}`:`Done just now · ${formatClock(new Date(tappedAt),locale)}`)}</button>
+      :(fr?`Fait à l’instant · ${formatClock(new Date(shownNow),locale)}`:`Done just now · ${formatClock(new Date(shownNow),locale)}`)}</button>
     {value===null
       ?<button type="button" style={link} onClick={()=>setValue(local(Math.floor(Date.now()/300000)*300000))}>{fr?'À une autre heure ?':'Different time?'}</button>
       :<><input type="datetime-local" aria-label={fr?'Heure réelle':'Actual time'} value={value} onChange={e=>setValue(e.target.value)} style={{minHeight:44}}/>
@@ -440,7 +446,7 @@ const LANDING_OPEN_AHEAD_MS = 2 * 3600000;
 
 // ── Step card ────────────────────────────────────────
 function StepCard({
-  number, displayNumber = number, icon, title, time, duration, open, done, overview = false, onToggle, onDone, children, divRef, final = false, completeLabel, batchCompletion = false, preview = false, onReturnCurrent, onPrevious, onNext, hidden = false, stepPhase = 'preparation', after, previousLabel, nextLabel, passive = false, overviewNote, noteClosedOnly = false, mark, anchor = false, action, held = false, finishLeadH, doneAt, doneStated = false, onDoneTimeChange, until, onDoneAt, folded = false, lateQuestion,
+  number, displayNumber = number, icon, title, time, duration, open, done, overview = false, onToggle, onDone, children, divRef, final = false, completeLabel, batchCompletion = false, preview = false, onReturnCurrent, onPrevious, onNext, hidden = false, stepPhase = 'preparation', after, previousLabel, nextLabel, passive = false, overviewNote, noteClosedOnly = false, mark, anchor = false, action, held = false, finishLeadH, doneAt, doneStated = false, doneReplacesTime = false, onDoneTimeChange, until, onDoneAt, folded = false, lateQuestion,
 }: {
   number: number; displayNumber?: number; icon: React.ReactNode; title: string; overview?: boolean; totalSteps?: number;
   externalProgress?: boolean; hidden?: boolean; stepPhase?: 'preparation' | 'cooking'; previousLabel?: string; nextLabel?: string;
@@ -461,6 +467,8 @@ function StepCard({
   held?: boolean;
   /** A recorded mix or preferment: its time, said on the step, with Change time inside it. */
   doneAt?: number;
+  /** Round 53: a feed done at a time the baker gave: its row says that time once ("Done 3:20pm"), not the plan's. */
+  doneReplacesTime?: boolean;
   /** The baker gave that time; otherwise the step reads "Done" with no time. */
   doneStated?: boolean;
   onDoneTimeChange?: (at: number) => void;
@@ -546,7 +554,7 @@ function StepCard({
          style={{ width: '100%', display: 'flex', gap: 8, alignItems: 'center', minHeight: 44, padding: '8px 0', border: 0, background: 'transparent', textAlign: 'left', cursor: 'pointer', color: D.char }}>
         <span style={{ flex: 1, minWidth: 0, display: 'flex', gap: 6, alignItems: 'baseline', fontSize: 15 }}>
           <strong style={{ fontWeight: done ? 500 : 600, color: done ? D.ash : D.char, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', minWidth: 0 }}>{title}</strong>
-          <span style={{ flex: '0 0 auto', fontSize: 14, color: D.smoke, whiteSpace: 'nowrap' }}>{time ? `· ${formatPlanClock(time, locale)}` : ''}{done ? <span style={{ color: D.sage }}>{` · ${fr ? 'Terminé' : 'Done'}`}{doneAt && doneStated ? ` ${formatClock(new Date(doneAt), locale)}` : ''}</span> : null}</span>
+          <span style={{ flex: '0 0 auto', fontSize: 14, color: D.smoke, whiteSpace: 'nowrap' }}>{time && !(done && doneReplacesTime && doneAt) ? `· ${formatPlanClock(time, locale)}` : ''}{done ? <span style={{ color: D.sage }}>{` · ${fr ? 'Terminé' : 'Done'}`}{doneAt && doneStated ? ` ${formatClock(new Date(doneAt), locale)}` : ''}</span> : null}</span>
         </span>
         <span aria-hidden="true">{'›'}</span>
       </TitleContainer> :
@@ -972,7 +980,7 @@ const TERM_TO_STEPID: Record<string, string> = {
   stretch_bake:      'open',
 };
 
-export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterFeed,onStarterFed, onStarterFedAt, onMixDoneAt, openMixRequest, openAtRequest, onStarterUnfed, starterFedTimes, mixingMade,onMixComplete,preparationMade, onPreparationComplete,
+export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterFeed,onStarterFed, onStarterFedAt, onMixDoneAt, openMixRequest, openAtRequest, onStarterUnfed, starterFedTimes, starterFeedRecords, mixingMade,onMixComplete,preparationMade, onPreparationComplete,
   onSave,onShare,onRepeat,resultNotes,onResultNotesChange,sessionSaved,onBakedChange,completionEnabled=true,
   schedule, mixerType, styleKey, kitchenTemp, fridgeTemp = 4, measuredWaterTemp, onMeasuredWaterTempChange, waterMethod, onWaterMethodChange, spiralIceConfirmed, onSpiralIceConfirmedChange, mixingBatches, mixerCapacityG, onMixingBatchesChange, waterSource = 'room', onWaterSourceChange, numItems,
   prefermentType, oil, hydration, ovenType, ovenConstruction, prefStartTime, feedTime, starterEvents,
@@ -1698,6 +1706,8 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
   let cookingStepNumber = 0;
   const cookingStepTotal = breadProtocol?.method === 'unleavened' ? 2 : isBread ? 3 + (hasPoachStep ? 1 : 0) : 2;
   const n = () => { stepNum++; lastStep = stepNum; return stepNum; };
+  // Round 53: a feed's own record (its time, or the planned time a tick records).
+  const feedRecordOf = (event?: StarterEvent) => event ? starterFeedRecords?.find(r => r.actualAt === +event.time || r.plannedAt === +event.time) : undefined;
   const sc = (mixing = false, stepPhase: 'preparation' | 'cooking' = 'preparation', preferment=false,starterFeed?:StarterEvent) => {
     const firstAction=!!onPreparationComplete&&preferment;
     const s = lastStep;
@@ -1714,8 +1724,9 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
       nextLabel: phase && stepRefs.current[s + 1]?.dataset.guidePhase === 'cooking' && stepPhase === 'preparation' ? (onPrepareFillings?(l === 'fr' ? 'Préparer les garnitures' : 'Prepare toppings and fillings'):(l === 'fr' ? 'Cuisson & service' : 'Baking & serving')) : stepRefs.current[s+1]?.dataset.guideTitle ? stepRefs.current[s+1]?.dataset.guideTitle : undefined,
       mark: guideMark?.step === s ? guideMark.kind : undefined,
       held: guideMark?.step === s && guideMark.held,
-      doneAt: (mixing && onMixComplete ? mixDoneAt : firstAction ? prefDoneAt : undefined) ?? undefined,
-      doneStated: mixing && onMixComplete ? !!mixDoneStated : firstAction ? !!prefDoneStated : false,
+      doneAt: (mixing && onMixComplete ? mixDoneAt : firstAction ? prefDoneAt : feedRecordOf(starterFeed)?.actualAt) ?? undefined,
+      doneStated: mixing && onMixComplete ? !!mixDoneStated : firstAction ? !!prefDoneStated : !!feedRecordOf(starterFeed)?.stated,
+      doneReplacesTime: !mixing && !firstAction && !!feedRecordOf(starterFeed)?.stated,
       finishLeadH: mixing && onMixComplete ? schedule.mixingDurationH ?? undefined : undefined,
       onDoneTimeChange: mixing && onMixComplete ? onMixTimeChange : firstAction ? onPrefTimeChange : undefined,
       anchor: mixing || preferment,
@@ -2100,9 +2111,13 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
         const shared = feeding && sharedStarterFeed && +event.time === sharedStarterFeed.at ? sharedStarterFeed : null;
         const eventRatio=shared?.ratio??event.feedingRatio??feedR;
         const own = starterBuild(bgSdMid, feedMaximum, eventRatio);
-        const eventSeed = shared?.seed ?? own.seed, eventPart = shared?.flour ?? own.flour;
+        // Round 53: a done feed keeps the amounts it was done with (the recipe's levain may move after it).
+        const record = feeding ? feedRecordOf(event) : undefined;
+        const eventSeed = shared?.seed ?? record?.seed ?? own.seed, eventPart = shared?.flour ?? record?.flour ?? own.flour;
         const title = feeding ? starterFeedLabelFor(event, starterEvents ?? [], l === 'fr')! : event.kind === 'fridge_in' ? (l === 'fr' ? 'Réfrigérer le levain' : 'Refrigerate your starter') : (l === 'fr' ? 'Sortir le levain du réfrigérateur' : 'Take starter out of the fridge');
         return <StepCard key={`${event.kind}-${index}`} number={n()} {...sc(false,'preparation',false,feeding?event:undefined)} icon={<IconStarter />} title={title} time={starterStepShownTime(event)} accent="#6A7FA8">
+          {/* Round 53: a feed done at another time that moved nothing else says once that the mix stays. */}
+          {record?.mixKept !== undefined && <p data-mix-stays style={{ margin: '0 0 8px', fontSize: 15, color: D.char }}>{l === 'fr' ? `Pétrissage toujours à ${formatPlanClock(new Date(record.mixKept), _fmtLocale)}` : `Mix stays at ${formatPlanClock(new Date(record.mixKept), _fmtLocale)}`}</p>}
           <Section icon="" title={t('sectionTitles.whatToDo')}>
             <Steps items={feeding ? [
               ...(shared ? [{bold: shared.line, note: ''}] : []),

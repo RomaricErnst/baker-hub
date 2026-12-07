@@ -13,7 +13,8 @@ function recover(actual,guide=false,extra={}){
  const events=[{kind:'last_fed',time:last},{kind:'known_peak',time:peak},{kind:'refresh',time:planned,feedingRatio:4},{kind:'pre_mix',time:new Date(now+3600000)}];
  const state={},context={Date,Number,starterEvents:events,starterFeedRecords:[],missedStarterFeed:events[2],nextFeedRatio:1,recipeGenerated:false,starterRecoveryPending:false,shiftStarterPlanAfterFeed,formatClock,locale:'en',lastFedTime:last,knownPeakTime:peak,serializeStarterEvents,saveSession:snapshot=>state.snapshot=snapshot,buildSessionPayload:overrides=>overrides,openDestination:value=>state.destination=value};
  for(const name of new Set(handlers.match(/\bset[A-Z]\w*/g)))context[name]=value=>state[name]=typeof value==='function'?value(0):value;
- Object.assign(context,extra);
+ // Round 53: the handler freezes a feed's amounts from the recipe (none here).
+ Object.assign(context,{recipe:null},extra);
  if(guide){context.feedEvent=events[3];context.feedEvent.feedingRatio=5;context.missedStarterFeed=undefined;}
  const code=ts.transpileModule(handlers+'\nupdateStarterAfterMissedFeed('+ (actual?'Date.now()-1800000':'') +(guide?',feedEvent':'')+');',{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText;
  vm.runInNewContext(code,context);return {state,events,last,peak};

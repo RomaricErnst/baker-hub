@@ -59,8 +59,11 @@ async function priya(page,fr){
  await bakeTime(page,fr,'2026-11-28T19:30');
  const go=page.getByRole('button',{name:fr?'Générer ma recette':'Generate my recipe',exact:true});
  await expect(go).toBeEnabled({timeout:20000});await go.tap();
+ // Round 53: at 26 °C her Saturday 7:30pm plans the same day at room temperature, so the recipe is made at once (no
+ // sheet, no Keep); a sheet, where one comes, is answered with Keep as before.
  const keep=page.locator('[data-decision-sheet] [data-simple-keep-all]:visible, [data-simple-keep-all]:visible').first();
- await expect(keep).toBeVisible({timeout:30000});await keep.tap();
+ await expect.poll(async()=>(await stored(page))?.recipeGenerated||await keep.isVisible(),{timeout:60000}).toBe(true);
+ if(!(await stored(page))?.recipeGenerated&&await keep.isVisible())await keep.tap();
  const create=page.getByRole('button',{name:fr?/^Créer ma recette/:/^Create my recipe/}).filter({visible:true});
  await page.waitForTimeout(800);
  if(!(await stored(page))?.recipeGenerated&&await create.count()&&await create.first().isEnabled())await create.first().tap();
@@ -113,16 +116,19 @@ for(const fr of [false,true]){
    expect(errors).toEqual([]);
   });
 
-  test('2, 3: the take-out row inside the night is tagged; a second bake on the jar skips the starter question and says the shared feed',async({page})=>{
+  test('2, 3: the plan’s first row is the take-out, tagged only in a busy time; a second bake on the jar skips the starter question and says the shared feed',async({page})=>{
    test.setTimeout(180000);
    const errors=[];page.on('pageerror',e=>errors.push(e.message));
    await open(page,fr,SGT('2026-11-27T19:00'));
    await priya(page,fr);
    const all=page.locator('[data-plan-all-steps]:visible').first();
-   // The plan's first row (the starter's take-out at 11:15pm, inside the 11pm–7am night) shows among the key steps, tagged.
+   // The plan's first row, the starter's take-out, shows among the key steps. Round 53: it is the same-day plan's, after
+   // her night (it was the Keep plan's 11:15pm take-out, inside the 11pm–7am night, tagged), so it carries no busy tag;
+   // the tag itself is the one rule of every row (planRowBusy, tests/round23.test.cjs).
    const first=page.locator('[data-recipe-plan] li[data-plan-start]').first();
    await expect(first).toContainText(L('Take starter out of the fridge','Sortir le levain du réfrigérateur'));
-   await expect(first.locator('[data-plan-busy]')).toHaveCount(1);
+   await expect(first.locator('[data-plan-busy]')).toHaveCount(0);
+   await expect(page.locator('[data-same-day]:visible')).toHaveCount(1);
    await shot(page,`r23-priya-first-row-${lang}`);
    if(await all.count()&&await all.getAttribute('aria-pressed')==='false')await all.tap();
    // A second sourdough bake: Pain au levain on Sunday, the same jar.

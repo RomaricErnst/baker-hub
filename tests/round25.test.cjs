@@ -50,7 +50,8 @@ test('the search: default plan first at every bake, levers only before its sugge
  // only with canRaiseStarterPct (no baker-entered %), never while the % is held, stopped where the starter runs out.
  const fn=source.slice(source.indexOf('function* starterLeversAt('),source.indexOf('const [repairRevision,setRepairRevision]'));
  assert.ok(fn.indexOf('probe(baseFactor,false)')<fn.indexOf('for(const pct of raisedStarterPcts(kitchenTemp))'));
- assert.match(fn,/if\(!canRaiseStarterPct\|\|holdStarterPct\|\|!styleKey\|\|!candidateBlocks\.length\|\|planningMode!=='last_fed'\)return null;/);
+ // Round 53: past the raised levain (or where it does not apply) the last lever is the hot kitchen's same-day plan.
+ assert.match(fn,/if\(!canRaiseStarterPct\|\|holdStarterPct\|\|!styleKey\|\|!candidateBlocks\.length\|\|planningMode!=='last_fed'\)\{yield;return sameDay\(\);\}/);
  assert.match(fn,/if\(!canRaiseStarterPct\(pct,ratios\)\)break;/);
  assert.match(fn,/searchStarterCandidate\(pins,candidateBlocks,false,bake,true,holdRatio\)/);
 });
