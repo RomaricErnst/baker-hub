@@ -199,7 +199,10 @@ async function advanceGuideStep(page){
  // its accessible name is always the destination's full title.
  const label=(await forward.getAttribute('aria-label')).trim();
  expect(label).toMatch(/ →$/);
- const destination=label.slice(0,-2).trim();
+ // Round 55 (WCAG 2.5.3): the name starts with the words shown ("Final rise: Let the shaped dough rise →").
+ const seen=(await forward.innerText()).replace(/\s*→\s*$/,'').trim();
+ const full=label.slice(0,-2).trim();
+ const destination=full.startsWith(seen+': ')||full.startsWith(seen+' : ')?full.slice(full.indexOf(':',seen.length)+1).trim():full;
  expect(destination).not.toMatch(/^(Next step|Étape suivante)$/i);
  expect(await forward.evaluate(b=>b.scrollHeight<=b.clientHeight+1&&getComputedStyle(b).backgroundColor!=='rgba(0, 0, 0, 0)')).toBe(true);
  await forward.tap();
@@ -604,7 +607,7 @@ test('Custom: editable weight and sequential equipment preserve choices when goi
  await noOverflow(page);
  await testInfo.attach('climate-back-and-continue',{body:await page.screenshot(),contentType:'image/png'});
  await climate.getByRole('button',{name:'Étape précédente',exact:true}).tap();
- await step.locator('[data-bh-forward]:visible').tap();
+ // Round 55 (owner): back from Flour lands on Kneading, the Equipment page the baker left.
  await expect(step.getByRole('heading',{name:'Pétrissage',exact:true})).toBeVisible();
  await expect.poll(async()=>(await stored(page))?.mixerType).toBe('stand');
  await expect.poll(async()=>(await stored(page))?.ovenType).toBe('pizza_oven');

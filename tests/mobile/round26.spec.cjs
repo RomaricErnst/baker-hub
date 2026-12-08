@@ -133,8 +133,7 @@ for(const lang of ['en','fr']){
    await expect.poll(async()=>(await stored(plan))?.recipeGenerated,{timeout:20000}).toBe(true);
    const mixAt=(await stored(plan)).startTime;
    await plan.close();
-   // Round 55 (Bangkok): the late question waits until the mix should be over (40 min here).
-   const page=await visit(context,mixAt+45*60000,lang);
+   const page=await visit(context,mixAt+20*60000,lang);
    const resume=page.getByRole('button',{name:fr?/Reprendre/:/Resume/}).first();
    await expect(resume).toBeVisible({timeout:20000});await resume.tap();
    await section(page,fr,fr?'Préparation':'Preparation');

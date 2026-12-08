@@ -67,11 +67,12 @@ for(const locale of ['fr','en']){
   await expect.poll(()=>filters.evaluate(el=>el.getBoundingClientRect().bottom<=el.nextElementSibling.getBoundingClientRect().top)).toBe(true);
   await summary.tap();
   await filters.getByRole('combobox',{name:'Type',exact:true}).selectOption('bread_flour');
-  await expect(flour.getByRole('heading',{name:/résultats|results/})).toBeVisible();
+  await expect(flour.getByRole('heading',{name:/résultats?|results?/})).toBeVisible();
   await summary.tap();
   await expect(summary).toContainText(fr?'Farine de pain':'Bread flour');
   await summary.tap();
-  await filters.getByRole('button',{name:fr?'Effacer la recherche et les filtres':'Clear search and filters'}).tap();
+  // Round 55 (owner): "Clear filters", inside Filters, while a filter is set.
+  await filters.getByRole('button',{name:fr?'Effacer les filtres':'Clear filters'}).tap();
   await summary.tap();
   await expect(summary).toHaveText(fr?'Filtres':'Filters');
   await expect(flour.getByRole('button',{name:fr?'Scanner mon sac':'Scan my bag'})).toBeVisible();

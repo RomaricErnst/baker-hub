@@ -115,8 +115,7 @@ for(const lang of ['en','fr']){
    // 6a: 25 minutes after the mix, nothing recorded: the question is on the Start Dough step, no card above the list.
    const s=await stored(page);
    await toSection(page,L(/^Preparation/,/^Préparation/));
-   // Round 55 (Bangkok): the question waits until the mix should be over (40 min here).
-   await reopenAt(page,s.startTime+55*60000,fr);
+   await reopenAt(page,s.startTime+25*60000,fr);
    const q=page.locator('[data-late-question]');
    await expect(q).toContainText(L('Have you mixed the dough?','Avez-vous pétri la pâte ?'));
    await expect(q.locator('[data-late-planned]')).toBeVisible();

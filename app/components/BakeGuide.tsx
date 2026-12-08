@@ -449,7 +449,7 @@ const LANDING_OPEN_AHEAD_MS = 2 * 3600000;
 
 // ── Step card ────────────────────────────────────────
 function StepCard({
-  number, displayNumber = number, icon, title, time, duration, open, done, overview = false, onToggle, onDone, children, divRef, final = false, completeLabel, batchCompletion = false, preview = false, onReturnCurrent, onPrevious, onNext, hidden = false, stepPhase = 'preparation', after, previousLabel, nextLabel, passive = false, overviewNote, noteClosedOnly = false, mark, anchor = false, action, held = false, finishLeadH, doneAt, doneStated = false, doneReplacesTime = false, onDoneTimeChange, until, onDoneAt, folded = false, lateQuestion,
+  number, displayNumber = number, icon, title, time, duration, open, done, overview = false, onToggle, onDone, children, divRef, final = false, completeLabel, batchCompletion = false, preview = false, onReturnCurrent, onPrevious, onNext, hidden = false, stepPhase = 'preparation', after, previousLabel, nextLabel, passive = false, overviewNote, noteClosedOnly = false, mark, anchor = false, action, held = false, finishLeadH, lateMixAfterH, doneAt, doneStated = false, doneReplacesTime = false, onDoneTimeChange, until, onDoneAt, folded = false, lateQuestion,
 }: {
   number: number; displayNumber?: number; icon: React.ReactNode; title: string; overview?: boolean; totalSteps?: number;
   externalProgress?: boolean; hidden?: boolean; stepPhase?: 'preparation' | 'cooking'; previousLabel?: string; nextLabel?: string;
@@ -480,6 +480,8 @@ function StepCard({
   onDoneAt?: (at: number) => void;
   /** The mix's own length (hours): a late "Done just now" ends the mix at the tap (round 28, H1). */
   finishLeadH?: number;
+  /** Round 55: a mix that starts with an autolyse is asked about this many hours after its start. */
+  lateMixAfterH?: number;
   /** When the step ends, shown as a range ("Sat 7:30–9:00pm"). */
   until?: Date | null;
   /** Shown under the step's own actions (the end-of-bake block follows "Step done"). */
@@ -506,8 +508,9 @@ function StepCard({
   const [lateAsk, setLateAsk] = useState<number | null>(null);
   // Round 47 (6a, owner): a timed action more than 15 minutes late and unrecorded asks on its own step, open on the list
   // ("Have you mixed the dough?" with the B1.2 pair), not in a card above the list. Never a gate: the clock moves on.
-  // Round 55 (Bangkok, 12:05 in a mix that ends at 12:45): the mix is asked about once it should be over, never mid-mix.
-  const lateAfterMs = finishLeadH !== undefined ? Math.max(RECORDED_ON_PLAN_MS, Math.round(finishLeadH * 3600000)) : RECORDED_ON_PLAN_MS;
+  // Round 55 (Bangkok, 12:05 just after the starter and salt went in): a mix that starts with an autolyse is asked about
+  // 15 minutes after the starter (or yeast) and salt go in, never mid-autolyse (`lateMixAfterH`).
+  const lateAfterMs = finishLeadH !== undefined && lateMixAfterH !== undefined ? Math.max(RECORDED_ON_PLAN_MS, Math.round(lateMixAfterH * 3600000)) : RECORDED_ON_PLAN_MS;
   const lateHere = overview && open && !done && !preview && !!onDoneAt && !!lateQuestion && at !== undefined && clockNow() - at > lateAfterMs;
   // The step's question line (round 27, H3): its tips name the subject; a step without tips asks about itself.
   const [askSpec, setAskSpec] = useState<AskSpec | null>(null);
@@ -1016,6 +1019,9 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
   };
   const preMixAutolyse=preMixAutolyseMinFor(mixerType,styleKey);
   const autolyseAction=schedule.availabilityActions?.find(action=>action.id==='autolyse');
+  // Round 55: hours from the mixing step's start (the autolyse) to 15 minutes after the starter/yeast and salt go in.
+  const lateMixAfterGuideH = (() => { const mixAct = schedule.availabilityActions?.find(a => a.id === 'mix');
+    return autolyseAction && mixAct && +mixAct.at > +autolyseAction.at ? (+mixAct.at - +autolyseAction.at) / 3600000 + 0.25 : undefined; })();
   const [learnTerm, setLearnTerm] = useState<string | null>(null);
   const [currentStep, setCurrentStep] = useState(phase === 'preparation' ? 0 : 1);
   // Round 46 (B): Preparation opens its steps in place, one at a time. 0: the clock's rule (the step due within 30
@@ -1710,7 +1716,7 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
     const latestAt = begun[begun.length - 1].at;
     const first = begun.find(st => st.at === latestAt)!;
     const kind = stepKinds.current.get(first.step);
-    if (first.done || now - first.at <= (kind?.mixing ? Math.max(RECORDED_ON_PLAN_MS, (schedule.mixingDurationH ?? 0) * 3600000) : RECORDED_ON_PLAN_MS)) return 0;
+    if (first.done || now - first.at <= (kind?.mixing && lateMixAfterGuideH !== undefined ? Math.max(RECORDED_ON_PLAN_MS, lateMixAfterGuideH * 3600000) : RECORDED_ON_PLAN_MS)) return 0;
     return kind && (kind.mixing || kind.firstAction || kind.feed !== undefined) ? first.step : 0;
   })();
   const overviewOpens = (s: number) => {
@@ -1752,6 +1758,7 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
       doneStated: mixing && onMixComplete ? !!mixDoneStated : firstAction ? !!prefDoneStated : !!feedRecordOf(starterFeed)?.stated,
       doneReplacesTime: !mixing && !firstAction && !!feedRecordOf(starterFeed)?.stated,
       finishLeadH: mixing && onMixComplete ? schedule.mixingDurationH ?? undefined : undefined,
+      lateMixAfterH: mixing && onMixComplete ? lateMixAfterGuideH : undefined,
       onDoneTimeChange: mixing && onMixComplete ? onMixTimeChange : firstAction ? onPrefTimeChange : undefined,
       anchor: mixing || preferment,
       overview: currentStep === 0, totalSteps: phase === 'cooking' ? cookingStepTotal : phase === 'preparation' ? Math.max(0,totalSteps-cookingStepTotal) : totalSteps,
