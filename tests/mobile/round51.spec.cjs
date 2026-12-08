@@ -35,6 +35,9 @@ async function toCustom(page,fr){
 }
 async function noOverflow(page){expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1)).toBe(true);}
 async function chipsOneLine(page){
+ // Round 55 (owner): the rise chips are the first filter inside the folded Filters.
+ const filters=page.locator('#step-6 details').filter({has:page.locator('summary').filter({hasText:/^(Filters|Filtres)/})}).first();
+ if(!(await filters.evaluate(d=>d.open)))await filters.locator('summary').tap();
  const chips=page.locator('#step-6 [data-rise-chip]');
  await expect(chips).toHaveCount(3);
  const boxes=await chips.evaluateAll(bs=>bs.map(b=>{const r=b.getBoundingClientRect();return {top:Math.round(r.top),right:r.right,height:r.height,fits:b.scrollWidth<=b.clientWidth+1};}));

@@ -68,7 +68,7 @@ for(const lang of ['en','fr']){
    await toSection(page,L(/^Preparation/,/^Préparation/));
    // 1: before the first step: the step's name and time.
    const next=page.locator('[data-prep-next]:visible');
-   await expect(next).toHaveAccessibleName(L('Next step: Start Dough · Fri 5:30pm','Étape suivante : Pétrir la pâte · ven. 17h30'));
+   await expect(next).toHaveAccessibleName(new RegExp(L('Next step: Start Dough · Fri 5:30pm','Étape suivante : Pétrir la pâte · ven. 17h30').replace(/[.*+?^${}()|[\]\\]/g,'\\$&'))); // round 55: the name starts with the words shown, then the full step
    await expect(next).toContainText(L('Fri 5:30pm','ven. 17h30'));
    const s=await stored(page);
    // At the mix, tick it; it folds once the clock is past it.
@@ -78,7 +78,7 @@ for(const lang of ['en','fr']){
    // Back the next morning (> 6 h): no old card is open; the button goes to the take-out, never back to a past step.
    await reopenAt(page,SGT('2026-12-12T11:00'),fr);
    await expect(openStep(page)).toHaveCount(0);
-   await expect(next).toHaveAccessibleName(L('Next step: Take the dough out of the fridge · 2:30pm','Étape suivante : Sortir les pâtons · 14h30'));
+   await expect(next).toHaveAccessibleName(new RegExp(L('Next step: Take the dough out of the fridge · 2:30pm','Étape suivante : Sortir les pâtons · 14h30').replace(/[.*+?^${}()|[\]\\]/g,'\\$&'))); // round 55: the name starts with the words shown, then the full step
    await expect(next).toContainText(L('2:30pm','14h30'));
    expect(await next.evaluate(b=>b.getBoundingClientRect().height<=64)).toBe(true);
    // 5: steps behind the clock read as one line each.

@@ -617,7 +617,9 @@ test('Custom: editable weight and sequential equipment preserve choices when goi
   await openCustomSection(page,'Peaufiner');
   const fine=page.locator('#step-10');
   // Round 42 (7): the water rows open from "+ Water".
-  {const water=fine.locator('[data-finetune-chip="water"]:visible');if(await water.count())await water.tap();}
+  // The page holds a new step at its top until the reader scrolls (usePageTop): mark a finger scroll (Chromium snapped the chip back under the bar).
+  await page.evaluate(()=>window.dispatchEvent(new Event('touchmove')));
+  {const water=fine.locator('[data-finetune-chip="water"]:visible');if(await water.count()){await water.evaluate(el=>el.scrollIntoView({block:'center'}));await water.tap();}}
   const cooling=fine.getByRole('combobox',{name:/Si un refroidissement est nécessaire/});
   await expect(cooling).toHaveValue('direct');
   await expect(fine.getByText('Vérifiez que votre pétrin accepte la glace.',{exact:true})).toBeVisible();

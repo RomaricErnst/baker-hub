@@ -830,6 +830,8 @@ html.bh-large-text .bh-cta-one-line, html.bh-large-text .bh-step-actions .bh-cta
 html.bh-large-text .bh-cta-one-line > .bh-cta-text { overflow: visible; text-overflow: clip; overflow-wrap: anywhere; }
 html.bh-large-text .bh-navigator-line { white-space: normal; overflow-wrap: anywhere; }
 html.bh-large-text .bh-wordmark { overflow: hidden; display: block; font-size: 20px !important; }
+html.bh-large-text [data-rise-row] { flex-wrap: wrap !important; }
+html.bh-large-text [data-rise-row] button { white-space: normal !important; }
 html.bh-large-text .bh-fit-cta { white-space: normal !important; line-height: 1.25; text-align: center; }
 html.bh-large-text .bh-bar-full { position: static !important; width: auto !important; height: auto !important; clip: auto !important; clip-path: none !important; white-space: normal !important; }
 html.bh-large-text .bh-bar-short { display: none !important; }
