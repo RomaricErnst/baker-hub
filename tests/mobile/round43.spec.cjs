@@ -41,10 +41,9 @@ for(const lang of ['en','fr']){
    const line=plan.locator('[data-bake-line]');
    await expect(line).toHaveCount(1);
    await expect(plan.locator('[data-plan-all-steps]')).toHaveCount(0);
-   // The summary leads, for screen readers; the rail and the gaps are hidden from them.
-   await expect(line.locator('[data-line-summary]')).toHaveText(L(/^Fri 7:15pm to Sat 7:30pm: .* at room temperature, .* in the fridge, .* out, then the bake\. No steps in your busy times\.$/,
-     /^Du ven\. 19h15 au sam\. 19h30 : .* à température ambiante, .* au frigo, .* hors du frigo, puis la cuisson\. Aucune étape pendant vos indisponibilités\.$/));
-   for(const gap of await line.locator('[data-line-gap]').all())await expect(gap).toHaveAttribute('aria-hidden','true');
+   // Round 56 (owner): no summary sentence before the rows; the gaps' words are read between them, their rail hidden.
+   await expect(line.locator('[data-line-summary]')).toHaveCount(0);
+   for(const gap of await line.locator('[data-line-gap]').all())if(await gap.locator('[data-line-spell-label],[data-line-busy-label]').count())await expect(gap).not.toHaveAttribute('aria-hidden','true');
    // Durations in words, in readable type (never pale italics).
    const fridge=line.locator('[data-line-spell-label]').filter({hasText:L(/^Fridge · \d+ h/,/^Frigo · \d+ h/)});
    await expect(fridge).toHaveCount(1);
