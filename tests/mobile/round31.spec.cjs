@@ -102,7 +102,7 @@ for(const lang of ['en','fr']){
    await page.getByRole('button',{name:L('Bread & meals','Pain & repas'),exact:true}).tap();
    const pita=page.locator('.bh-bread-style-card').filter({hasText:/pita/i}).first();
    await expect(pita.locator('[data-speed-tag]')).toContainText(L('From 3 h','Dès 3 h'));
-   await expect(page.locator('.bh-bread-style-card').filter({hasText:/levain|Sourdough loaf/}).first().locator('[data-speed-tag]')).toContainText(L('Overnight · needs a starter','Sur une nuit · avec levain'));
+   await expect(page.locator('.bh-bread-style-card').filter({hasText:/levain|Sourdough loaf/}).first().locator('[data-speed-tag]')).toContainText(L('Needs a starter','Avec levain'));
    await pita.tap();
    for(let i=0;i<6&&!(await page.getByLabel(fr?'Date et heure de cuisson':'Bake date and time',{exact:true}).count());i++){await page.locator('[data-bh-forward]:visible').first().tap();await page.waitForTimeout(300);}
    await expect(page.locator('[data-today-chip]')).toHaveText(fr?/^Aujourd’hui · (12h30|19h00)$/:/^Today · (12:30pm|7:00pm)$/);

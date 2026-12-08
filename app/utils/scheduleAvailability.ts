@@ -219,7 +219,7 @@ export function foldActionLabel(id: string, locale: string, mixingBatches = 1): 
   if (!match) return null;
   const fr = locale === 'fr';
   const fold = `${fr ? 'Rabat' : 'Fold'} ${match[1]}`;
-  return mixingBatches > 1 ? `${fr ? 'Lot' : 'Batch'} ${match[2] ?? '1'} · ${fold}` : fold;
+  return mixingBatches > 1 ? `${fr ? 'Pétrissée' : 'Batch'} ${match[2] ?? '1'} · ${fold}` : fold;
 }
 
 

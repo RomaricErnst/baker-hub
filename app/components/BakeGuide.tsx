@@ -1363,7 +1363,7 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
   const laterAutolysedBatch = preMixAutolyse > 0 && currentStep !== 0 && (batch?.active ?? 0) > 0;
   const showAutolyseStart = preMixAutolyse > 0 && !laterAutolysedBatch;
   const mixingOverviewNote = batch && batch.count > 1 ? (l === 'fr' ? `${batch.count} pétrissées à la suite` : `${batch.count} consecutive batches`) : undefined;
-  const serialMixNote = batch && batch.count > 1 ? <p>{l === 'fr' ? 'Pétrissez les lots l’un après l’autre. Le premier commence à lever pendant que vous pétrissez le suivant ; les horaires comptent à partir du premier.' : 'Mix the batches one after the other. The first starts rising while you mix the next; the times count from the first.'}</p> : null;
+  const serialMixNote = batch && batch.count > 1 ? <p>{l === 'fr' ? 'Faites les pétrissées l’une après l’autre. La première commence à lever pendant que vous pétrissez la suivante ; les horaires comptent à partir de la première.' : 'Mix the batches one after the other. The first starts rising while you mix the next; the times count from the first.'}</p> : null;
   const bgPoolishG = batch?.portion.preferment || null;
   // The bake's own numbers for Maestro (one builder with Pizza Party's box, `buildMaestroContext`).
   const maestroRecipeContext = buildMaestroContext({ recipe, schedule, styleKey, numItems, hydration, kitchenTemp, prefermentType, ovenType, locale: l, units: u, measure, starterSteps: starterEvents });
@@ -1474,7 +1474,7 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
   const mixSequence: { bold: string; note: string }[] = preMixAutolyse > 0 ? [
     // Wheat sourdough: autolyse before the mix, then starter and salt, then the planned rest.
     laterAutolysedBatch
-      ? {bold:l==='fr'?'Reprenez le mélange farine-eau de ce lot, préparé avant la première pétrissée : son autolyse est faite.':'Take this batch’s flour-water mixture, prepared before the first mix: it has already autolysed.',note:''}
+      ? {bold:l==='fr'?'Reprenez le mélange farine-eau de cette pétrissée, préparé avant la première pétrissée : son autolyse est faite.':'Take this batch’s flour-water mixture, prepared before the first mix: it has already autolysed.',note:''}
       : {bold:`${flourWaterLine('')} ${l === 'fr' ? `Couvrez et laissez reposer jusqu’à ${clockFor(displayedMixTime, mixCardStart)}.` : `Cover and rest until ${clockFor(displayedMixTime, mixCardStart)}.`}`,note:l==='fr'?AUTOLYSE_NOTE.fr:AUTOLYSE_NOTE.en},
     {bold:l==='fr'?`À ${clockFor(displayedMixTime, mixCardStart)}, ajoutez ${leavenLine}${mixFirstMin ? ` et pétrissez ${mixFirstMin} min pour les incorporer` : ''}.`:`At ${clockFor(displayedMixTime, mixCardStart)}, add ${leavenLine}${mixFirstMin ? ` and mix ${mixFirstMin} min to combine` : ''}.`,note:''},
     ...(mixRestMin > 0 && kneadResumes ? [{bold:l==='fr'?`Couvrez et laissez reposer ${mixRestMin} min ; reprenez le pétrissage à ${kneadResumes}.`:`Cover and rest ${mixRestMin} min; resume kneading at ${kneadResumes}.`,note:''}] : mixRestMin > 0 && mixOpenedLate && mixFinishAction ? [{bold:l==='fr'?`Couvrez et laissez reposer ${mixRestMin} min, puis reprenez le pétrissage.`:`Cover and rest ${mixRestMin} min, then resume kneading.`,note:''}] : []),
@@ -2357,7 +2357,7 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
         time={showAutolyseStart?(autolyseAction?.at??new Date(+displayedMixTime-(preMixAutolyse+2*(schedule.mixingBatches??1))*60000)):displayedMixTime} duration={showAutolyseStart?(displayedMixDuration??0)+(preMixAutolyse+2*(schedule.mixingBatches??1))/60:displayedMixDuration} overviewNote={preMixAutolyse?<span>{recipe?.sourdough?(l==='fr'?'Levain et sel à ':'Starter and salt at '):(l==='fr'?'Levure et sel à ':'Yeast and salt at ')}{formatPlanTime(displayedMixTime,_fmtLocale)}</span>:mixingOverviewNote} accent={D.ash}>
 
         {serialMixNote}
-        {preMixAutolyse>0&&(schedule.mixingBatches??1)>1&&<p>{l==='fr'?'Avant la première pétrissée, préparez la farine et l’eau de chaque lot dans un récipient séparé : comptez 2 min par lot, puis couvrez au moins 30 min. Les lots suivants restent couverts en attendant leur pétrissage. N’ajoutez leur levure ou levain et leur sel qu’à leur tour.':'Before the first mix, combine each batch’s flour and water in a separate container: allow 2 minutes per batch, then cover for at least 30 minutes. Later batches stay covered until their mixing turn. Add their yeast or starter and salt only at that turn.'}</p>}
+        {preMixAutolyse>0&&(schedule.mixingBatches??1)>1&&<p>{l==='fr'?'Avant la première pétrissée, préparez la farine et l’eau de chaque pétrissée dans un récipient séparé : comptez 2 min par pétrissée, puis couvrez au moins 30 min. Les pétrissées suivantes restent couvertes en attendant leur pétrissage. N’ajoutez leur levure ou levain et leur sel qu’à leur tour.':'Before the first mix, combine each batch’s flour and water in a separate container: allow 2 minutes per batch, then cover for at least 30 minutes. Later batches stay covered until their mixing turn. Add their yeast or starter and salt only at that turn.'}</p>}
         {batch && (() => {
           const portions = batchPortions ?? [batch.portion];
           const fermentedFlour = recipe?.preferment?.prefFlour ?? bgSdHalf;
@@ -2540,7 +2540,7 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
             ...(t.raw('bulk.stepsBase') as { bold: string; note: string }[]).map((step, index) => index === 1 && shortColdBulk ? { ...step, note: '' } : isSourdough && /50[-–]75/.test(step.note) ? { ...step, note: l === 'fr' ? 'pour suivre la pousse' : 'to follow the rise' } : step),
             // Several batches: the first fold waits until the last batch is mixed.
             ...(batchFirstFoldShown
-              ? [{ bold: l === 'fr' ? `Premier rabat ${firstBatchFoldMinutes(schedule)[0]} min après la fin du premier lot` : `First fold ${firstBatchFoldMinutes(schedule)[0]} min after the first batch is mixed`, note: l === 'fr' ? 'une fois tous les lots pétris ; suivez les horaires du planning' : 'once every batch is mixed; follow the times in the plan' }]
+              ? [{ bold: l === 'fr' ? `Premier rabat ${firstBatchFoldMinutes(schedule)[0]} min après la fin de la première pétrissée` : `First fold ${firstBatchFoldMinutes(schedule)[0]} min after the first batch is mixed`, note: l === 'fr' ? 'une fois toutes les pétrissées faites ; suivez les horaires du planning' : 'once every batch is mixed; follow the times in the plan' }]
               : []),
             // With the batch line above, its first fold replaces the generic first set.
             ...(scheduledFoldMinutes(schedule.bulkFermHours, styleKey).length
@@ -2668,7 +2668,7 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
       {/* ── STEP: Divide & Shape (bread) / Divide & Ball (pizza) ── */}
       {schedule.divideBallTime && (
         <StepCard number={n()} {...sc()} icon={<IconDivide />}
-          title={panGuide ? panGuide.title[l] : trayShapeTitle(styleKey, numItems, l === 'fr') ?? (styleKey === 'greek_pita' ? (l === 'fr' ? 'Diviser et bouler' : 'Divide and round') : isBread ? (numItems===1 ? (l==='fr'?`Façonner ${breadNoun}`:(styleKey === 'brioche' ? 'Shape the brioche' : 'Shape the loaf')) : t('stepTitles.divideShape')) : t('stepTitles.divideBall'))}
+          title={panGuide ? panGuide.title[l] : trayShapeTitle(styleKey, numItems, l === 'fr') ?? (styleKey === 'greek_pita' ? (l === 'fr' ? 'Diviser et bouler' : 'Divide and round') : isBread ? (numItems===1 ? (l==='fr'?`Façonner ${breadNoun}`:(styleKey === 'brioche' ? 'Shape the brioche' : 'Shape the loaf')) : t('stepTitles.divideShape')) : bulkExit && +schedule.divideBallTime - +bulkExit <= 5 * 60000 ? (l === 'fr' ? 'Sortir la pâte et façonner les pâtons' : 'Take the dough out and shape the balls') /* round 55 (Bangkok): named by its take-out (A5) */ : t('stepTitles.divideBall'))}
           time={schedule.divideBallTime} duration={divideMin / 60} accent="#8A6A4A">
           {styleKey === 'focaccia' && recipe?.totalDough ? (() => { const tray = focacciaTray(recipe.totalDough / Math.max(1, numItems), recipe.oil ?? 0, l === 'fr');
             return <p data-tray-size style={{ margin: '0 0 8px', fontSize: 15, color: 'var(--char)' }}>{tray}</p>; })() : null}

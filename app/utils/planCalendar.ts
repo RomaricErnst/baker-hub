@@ -46,7 +46,7 @@ type LabelOpts = { singleLoaf?: boolean; panStyle?: boolean; tray?: boolean };
 export function planActionLabel(id: string, fr: boolean, opts: LabelOpts = {}): string | null {
   const batch = /-batch-(\d+)$/.exec(id);
   const base = batch ? id.slice(0, batch.index) : id;
-  const lot = batch ? (fr ? ` (lot ${batch[1]})` : ` (batch ${batch[1]})`) : '';
+  const lot = batch ? (fr ? ` (pétrissée ${batch[1]})` : ` (batch ${batch[1]})`) : '';
   const fold = /^fold-(\d+)$/.exec(base);
   if (fold) return (fr ? `Rabat ${fold[1]}` : `Fold ${fold[1]}`) + lot;
   const names: Record<string, [string, string]> = {
@@ -104,7 +104,7 @@ export function keyPlanEvents(actions: PlanAction[], fr: boolean, opts: LabelOpt
     const gaps = spaced.slice(1).map((a, i) => Math.round((+a.at - +spaced[i].at) / 60000)).filter(m => m > 0);
     const batched = firstBatch.length > 0 && firstBatch.length < futureFolds.length;
     const every = gaps.length ? Math.min(...gaps) : 0;
-    const count = batched ? (fr ? `Rabats (${sets} par fournée)` : `Stretch and folds (${sets} per batch)`) : fr ? (sets === 1 ? 'Rabat' : `Rabats (${sets})`) : (sets === 1 ? 'Stretch and fold' : `Stretch and folds (${sets})`);
+    const count = batched ? (fr ? `Rabats (${sets} par pétrissée)` : `Stretch and folds (${sets} per batch)`) : fr ? (sets === 1 ? 'Rabat' : `Rabats (${sets})`) : (sets === 1 ? 'Stretch and fold' : `Stretch and folds (${sets})`);
     const spacing = every && sets > 1 ? (fr ? `, toutes les ${every} min` : `, every ${every} min`) : '';
     events.push({ key: 'folds', at: futureFolds[0].at, end: new Date(+futureFolds[futureFolds.length - 1].at + 5 * 60000), label: count + spacing });
   }

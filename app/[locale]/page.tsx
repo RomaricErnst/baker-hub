@@ -47,6 +47,7 @@ import { sharedOvenFor, ovenBackTitle } from '../utils/sharedOven';
 import { sharedStarterFeedFor, sharedFeedLine, starterEventsWithSharedFeed, savedStarterUse, carriedJarRecords, starterStepShownTime, withStarterTakeOut, type StarterUse } from '../utils/sharedStarter';
 import { scalePicks, allPicksBaked } from '../utils/pizzaPicks';
 import { bakeTitleName } from '../utils/bakeTitle';
+import { setPercent } from '../utils/yeastMeasure';
 import { planChanges, PLAN_CHANGES_SHOWN, type PlanChange, type PlanSnapshot } from '../utils/planChanges';
 import { journalTitle, RemovedUndo } from '../components/BakeJournal';
 import { useReloadOnNewDeployment } from '../hooks/useReloadOnNewDeployment';
@@ -470,7 +471,9 @@ function SetupBlockerAction({flow,onJump}: {flow:StepFlow;onJump?:(id:number)=>v
 }
 
 // ── Setup review ──────────────────────────────
-function SetupReview({ flow, modeChip, onJump, onBackToRecipe, forward, busyRow, nameField, stale = false, reviewValues = {}, returnLabel, kitchenRow, starterRow, suggestedRows = {}, hideSuggested = false, fineTuneRow, reviewLabels = {} }: {
+function SetupReview({ flow, modeChip, onJump, onBackToRecipe, forward, busyRow, nameField, stale = false, reviewValues = {}, returnLabel, kitchenRow, starterRow, suggestedRows = {}, hideSuggested = false, fineTuneRow, reviewLabels = {}, checkIsLast = true }: {
+  /** Round 55 (Bangkok: "As last time" on a first-ever bake): the steps to check came from last time, else defaults. */
+  checkIsLast?: boolean;
   /** Round 41 (3): a Simple bake fine-tuned through Adjust lists its dough values ("60% water · 2.8% salt"). */
   fineTuneRow?: { value: string; onClick: () => void };
   /** A row's label in place of its step's (Simple's equipment row reads "Oven"). */
@@ -522,7 +525,7 @@ function SetupReview({ flow, modeChip, onJump, onBackToRecipe, forward, busyRow,
             <div style={{ flex: 1, minWidth: 0 }}>
               <span style={{ display: 'block', fontSize: '12px', color: 'var(--smoke)', marginBottom: '5px' }}>{row.label}</span>
               <strong style={{ fontSize: '14px', lineHeight: 1.5, fontWeight: 600 }}>{row.value}</strong>
-              {'check' in row && row.check && <span data-review-check style={{ display: 'block', fontSize: '13px', color: 'var(--smoke)', marginTop: 2 }}>{fr ? 'Comme la dernière fois — à vérifier' : 'As last time — to check'}</span>}
+              {'check' in row && row.check && <span data-review-check style={{ display: 'block', fontSize: '13px', color: 'var(--smoke)', marginTop: 2 }}>{checkIsLast ? (fr ? 'Comme la dernière fois — à vérifier' : 'As last time — to check') : (fr ? 'Par défaut — à vérifier' : 'Default — to check')}</span>}
             </div>
             <button onClick={row.onClick} aria-label={fr ? `Modifier : ${row.label}` : `Edit: ${row.label}`} style={{ minWidth:44, minHeight: '44px', border: 'none', background: 'none', color: 'var(--terra)', font: 'inherit', fontSize: '13px', cursor: 'pointer', padding: '8px 0 8px 8px' }}>{fr ? 'Modifier' : 'Edit'}</button>
           </div>
@@ -1169,6 +1172,8 @@ export default function Home() {
   // remembered as "last time"; a preselection walked past ("Fits your timing", the recipe's own) never is.
   const [prefTapped, setPrefTapped] = useState<PrefermentType|null>(null);
   const [presetSteps, setPresetSteps] = useState<number[]>([]);
+  // Round 55: whether the steps to check were preselected from last time (else the recipe's defaults).
+  const [presetFromLast, setPresetFromLast] = useState(true);
   // The yeast type Custom preselected from last time (its "As last time" line, while it stays chosen).
   const [lastYeastShown, setLastYeastShown] = useState<YeastType | null>(null);
   // Round 35 (owner): the profile's "Usual oven" for this family when it is not a standard home oven: Simple bakes in it
@@ -4196,7 +4201,7 @@ export default function Home() {
                   // else the recipe's; preselected, not answered: Equipment and Flour are to pass before the recipe updates.
                   if(!carried){if(ovenType)confirmSetting('oven',ovenType);if(mixerType)confirmSetting('mixer',mixerType);}if(!flourChosen)confirmSetting('flour','recipe');adoptRecipeMethod(!!carry?.yeast);
                   // Round 35: the yeast (last time's, else the recipe's) is to check too.
-                  setPresetSteps(previous=>[...new Set([...previous,3,6,...(yeastType&&yeastType!=='sourdough'&&!isUnleavened?[7]:[])])]);setAdvancedHighestStep(h=>Math.max(h,CUSTOM_LAST)); setSetupOverview(true);} else {setCustomBakeQuestion(true); setSetupOverview(false);} scrollToStepTop(); }
+                  setPresetFromLast(carried||!!carry?.yeast);setPresetSteps(previous=>[...new Set([...previous,3,6,...(yeastType&&yeastType!=='sourdough'&&!isUnleavened?[7]:[])])]);setAdvancedHighestStep(h=>Math.max(h,CUSTOM_LAST)); setSetupOverview(true);} else {setCustomBakeQuestion(true); setSetupOverview(false);} scrollToStepTop(); }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(()=>{if(batchView==='starter'&&!simpleStarterAnswer&&lastStarterAnswer)applySimpleStarterAnswer(lastStarterAnswer);},[batchView,lastStarterAnswer]);
   function openLateFillings() {
@@ -5346,7 +5351,8 @@ export default function Home() {
         // printing the base, so the rail read 62% while the slider beside it
         // read 60% and the recipe was built at 60%. One fact, three places,
         // and the chip was showing the one number nothing used.
-        : advancedRecipe ? `${formatPercent(Math.round(advancedRecipe.hydration * 2) / 2, locale)} ${t('dialIn.hydrationSuffix')}`
+        // Round 55 (Montréal: 65,3 % here, 65,2 % on the Recipe): the Recipe's own figure, from its grams.
+        : advancedRecipe ? `${formatPercent(setPercent(advancedRecipe.water, advancedRecipe.flour, 0) || Math.round(advancedRecipe.water / advancedRecipe.flour * 1000) / 10, locale)} ${t('dialIn.hydrationSuffix')}`
         : styleKey ? `${formatPercent(ALL_STYLES[styleKey].hydration, locale)} ${t('dialIn.hydrationSuffix')}` : null,
       prefilled: true,
       gap: fr ? 'La pâte n\u2019est pas confirmée' : 'Dough not confirmed' },
@@ -6037,7 +6043,9 @@ export default function Home() {
   })();
   const journeySummary = recipeGenerated&&eatTime ? `${bakeQuantityLabel(numItems,bakeType,styleKey,fr)} · ${formatBakeDateTime(eatTime,locale)}` : undefined;
   const bakeNavigator = bakeType && !showProductHome ? <BakeNavigator active={browsingFillings?'recipe':destination} fr={fr} onChange={next=>{if(next==='batch'){if(recipeGenerated)openSetupReview();else if(styleKey&&qtyChosen)openDestination('organisation');else openDestination('batch');}else openDestination(next);}} top={stickTop}
-    recipeMeal={pizzaPartyEnabled||(styleKey&&sandwichEnabled)?{label:mealNoun,selected:hasFillings,chosen:mealChosenLabel,active:browsingFillings,onChoose:()=>{
+    // Round 55 (Bangkok): a plain loaf's navigator has no "Fillings · Optional" (the Recipe's optional row stays); it
+    // appears once tartines are picked.
+    recipeMeal={pizzaPartyEnabled||(styleKey&&sandwichEnabled&&(sandwichFamilyForStyle(styleKey)!=='tartine'||hasFillings))?{label:mealNoun,selected:hasFillings,chosen:mealChosenLabel,active:browsingFillings,onChoose:()=>{
       // From Preparation or Baking & serving, late toppings return to the exact step the baker was on.
       // Elsewhere one Pizzas bar however you arrive (16 Nov 2026 review): after the recipe it is the
       // journey step (‹ Recipe · Shopping list →); before it, back to My bake and on to the recipe.
@@ -7260,6 +7268,7 @@ export default function Home() {
               <SetupReview
                 kitchenRow={!isUnleavened&&kitchenAnswered?{value:`${displayTemp(kitchenTemp,units,fr?'fr':'en')}`,onClick:()=>{captureEditReturn();openDestination('batch');setBatchView('kitchen');scrollToStepTop();}}:undefined}
                 stale={protocolStale||planReplanPending}
+                checkIsLast={presetFromLast}
                 flow={customFlow}
                 reviewValues={{3:reviewEquipment, 4:reviewAmbient, 7:reviewLeavening, ...(levainCustom ? (starterStepValue===null&&starterLocationAnswered?{8:starterLocation==='fridge'?(fr?'Frigo':'Fridge'):(fr?'Ambiante':'Room temperature')}:{}) : {8: prefermentType==='none'?t('preferment.direct'):localName(PREFERMENT_TYPES[prefermentType])}), 10:reviewDough, 9:reviewTiming}}
                 busyRow={reviewBusy?{value:reviewBusy,onClick:()=>{setSetupOverview(false);setBakeTimeQuestion(true);customFlow.onJump(9);}}:undefined}

@@ -312,8 +312,8 @@ test('C: the speed table is the engine’s shortest accepted plan (checked at 16
   assert.deepEqual(speed.styleSpeedTag('pita', { kitchenTemp: 22, fr: true }), { text: 'Dès 3 h', label: 'Prêt au plus tôt 3 heures après le début' });
   assert.equal(speed.styleSpeedTag('neapolitan', { fr: false }).text, 'From 8 h · best overnight');
   assert.equal(speed.styleSpeedTag('neapolitan', { fr: true }).text, 'Dès 8 h · idéal sur une nuit');
-  assert.equal(speed.styleSpeedTag('pain_levain', { fr: false }).text, 'Overnight · needs a starter');
-  assert.equal(speed.styleSpeedTag('sourdough', { fr: true }).text, 'Sur une nuit · avec levain');
+  assert.equal(speed.styleSpeedTag('pain_levain', { fr: false }).text, 'Needs a starter') // round 55;
+  assert.equal(speed.styleSpeedTag('sourdough', { fr: true }).text, 'Avec levain');
   const picker = read('app/components/StylePicker.tsx');
   assert.match(picker, /aria-describedby=\{speed\?`bh-speed-\$\{key\}`:undefined\}/);
 });

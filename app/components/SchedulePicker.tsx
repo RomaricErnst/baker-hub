@@ -38,8 +38,8 @@ import { OVERNIGHT_FROM_H, eveningBeforeReachH, shapeAllowed } from '../utils/pl
 export function BatchRepairNotice({isFr, numItems, itemWeight, mixerCapacityG, wastePct = 0, onEditQuantity}: {isFr:boolean;numItems:number;itemWeight?:number;mixerCapacityG?:number;wastePct?:number;onEditQuantity?:()=>void}) {
   const oneLoad = itemWeight && mixerCapacityG ? Math.min(numItems, Math.floor(mixerCapacityG / (itemWeight * (1 + Math.max(0,wastePct) / 100)))) : 0;
   return <div>
-    <p>{isFr ? 'Ce planning ne gère pas les pétrissées qui se chevauchent avec les gestes des premiers lots. Augmenter artificiellement la capacité du pétrin ne résout pas cette limite.' : 'This planner does not support mixer loads overlapping the handling of earlier batches. Increasing the stated mixer capacity does not resolve this limit.'}</p>
-    {oneLoad > 0 && oneLoad < numItems && <p>{isFr ? `Essayez une fournée de ${oneLoad} pièces de ${itemWeight} g : un seul lot, marge de perte comprise, tient dans votre capacité de ${mixerCapacityG} g. Le planning sera recalculé avec vos horaires.` : `Try a bake of ${oneLoad} pieces at ${itemWeight} g: one load, including any mixing-loss allowance, fits your ${mixerCapacityG} g capacity. The planner will recheck your timings.`}</p>}
+    <p>{isFr ? 'Ce planning ne gère pas les pétrissées qui se chevauchent avec les gestes des premières. Augmenter artificiellement la capacité du pétrin ne résout pas cette limite.' : 'This planner does not support mixer loads overlapping the handling of earlier batches. Increasing the stated mixer capacity does not resolve this limit.'}</p>
+    {oneLoad > 0 && oneLoad < numItems && <p>{isFr ? `Essayez une fournée de ${oneLoad} pièces de ${itemWeight} g : une seule pétrissée, marge de perte comprise, tient dans votre capacité de ${mixerCapacityG} g. Le planning sera recalculé avec vos horaires.` : `Try a bake of ${oneLoad} pieces at ${itemWeight} g: one load, including any mixing-loss allowance, fits your ${mixerCapacityG} g capacity. The planner will recheck your timings.`}</p>}
     {onEditQuantity && <button type="button" className="bh-back-action" onClick={onEditQuantity}>{isFr ? 'Réduire ma quantité' : 'Reduce my quantity'}</button>}
   </div>;
 }
@@ -2555,9 +2555,11 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
   const [fridgeOutTime, setFridgeOutTime]       = useState<Date | null>(null);
   const [solverResult, setSolverResult]         = useState<SourdoughSolverResult | null>(null);
   const [lastFeedRatio, setLastFeedRatio]         = useState<1 | 2 | 4 | 5 | 10>(lastFeedRatioProp ?? 1);
+  // Round 55 (Bangkok: "Move the refresh or adjust its ratio" offered nothing to tap): plain words; the times that fit
+  // are listed under it.
   const starterPeakGuidance=isFr
-    ?'Le levain risque de ne pas être à son pic au pétrissage. Décalez le rafraîchi ou ajustez les proportions.'
-    :'The starter may be outside its peak window at mixing time. Move the refresh or adjust its ratio.';
+    ?`Votre levain ne sera pas à point pour ${fmtCardHM(pendingEatTime,true)}.`
+    :`Your starter won’t be at its best by ${fmtCardHM(pendingEatTime,false)}.`;
   const simpleKnownPeakConflict = mode === 'simple' && isSourdough && planningMode === 'know_peak'
     && !!knownPeakTime && !knownPeakMixUsable(pendingStart, knownPeakTime,
       getPrefPeakH_RT('sourdough', kitchenTemp, styleKey) * (starterHasRye ? 0.8 : 1) * (starterMature ? 1 : 1.2) * (1 + 0.5 * Math.log(lastFeedRatio)));
@@ -7368,7 +7370,7 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
       // No plan at all is not "a past preparation moved" (its empty events only fail the history check; round 7 Task 4).
       :result&&(!historyKept||!noNewPastActions)||validation.reason==='date'
       ?(isFr?'Ce changement déplacerait une préparation passée. Choisissez un autre horaire.':'This change would move a past preparation. Choose another time.')
-      :validation.schedule?.batchTimingConflict?(isFr?'Le premier lot nécessite un rabat avant la fin des pétrissées. Réduisez la quantité de cette fournée.':'The first batch needs a fold before all mixing finishes. Reduce the quantity of this bake.')
+      :validation.schedule?.batchTimingConflict?(isFr?'La première pétrissée nécessite un rabat avant la fin des suivantes. Réduisez la quantité de cette fournée.':'The first batch needs a fold before all mixing finishes. Reduce the quantity of this bake.')
       :validation.reason==='busy'?(isFr?'Étape pendant une indisponibilité : ':'Step during unavailable hours: ')+(foldActionLabel(validation.conflict?.id??'',locale,mixingBatches) ?? (conflictNames[validation.conflict?.id??'']??['une étape','an action'])[isFr?0:1])+'.'
       :!pinKept?(isFr?'Ce rafraîchi ne conserve pas les horaires choisis. Revenez aux horaires recommandés pour les libérer.':'This feed cannot keep your chosen times. Return to recommended times to release them.')
       :!storageKept?(isFr?'Ce changement nécessite un autre passage au froid. Conservez le protocole ou choisissez un autre horaire.':'This change requires a different fridge step. Keep the protocol or choose another time.')
@@ -7781,7 +7783,7 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
   const conflictNames: Record<string, [string, string]> = {
     ...Object.fromEntries(Array.from({length:Math.max(0,mixingBatches-1)},(_,i)=>[
       [`mix-batch-${i+2}`, [`Pétrissée ${i+2}`,`Mix batch ${i+2}`]],
-      [`mix-finish-batch-${i+2}`, [`Fin du pétrissage du lot ${i+2}`,`Finish mixing batch ${i+2}`]],
+      [`mix-finish-batch-${i+2}`, [`Fin de la pétrissée ${i+2}`,`Finish mixing batch ${i+2}`]],
     ]).flat()) as Record<string,[string,string]>,
     autolyse: ['Autolyse · farine et eau', 'Autolyse · combine flour and water'],
     mix: ['Pétrir la pâte', 'Start Dough'], 'mix-finish': ['Fin du pétrissage', 'Finish mixing'],
@@ -9021,7 +9023,8 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
               // Say why the exit moved: it now waits until you're free, so the warm-up is shorter.
               ? (()=>{const warm=formatDuration(Math.round((+simpleSuggestion.bake-+cleared.at)/900000)/4,isFr?'fr':'en');
                   return isFr?`Sortie du frigo à ${at(cleared.at)}, quand vous êtes libre · ${warmWords(+simpleSuggestion.bake-+cleared.at,warm)}`:`Out of the fridge at ${at(cleared.at)}, when you’re free · ${warmWords(+simpleSuggestion.bake-+cleared.at,warm)}`;})()
-              : <>{foldActionLabel(cleared.id,locale,mixingBatches)??conflictNames[cleared.id]?.[isFr?0:1]} · {at(cleared.at)}</>}</small>;
+              // Round 55 (Montréal: "Lot 1 · Rabat 1 · jeu. 10 déc. · 17h56"): the option says when to knead, on the quarter hour.
+              : <>{isFr?'Pétrir':'Knead'} {at(new Date(Math.round(+simpleSuggestion.start/900000)*900000))}</>}</small>;
           })()}
           {simpleSuggestion.assistance?<small style={{display:'block',fontWeight:400}}>{isFr?`${simpleSuggestion.assistance} étapes demandent quelqu’un sur place`:`${simpleSuggestion.assistance} steps need someone at home`}</small>:null}
           {optionLine(`bake:${+simpleSuggestion.bake}`)}
@@ -10538,7 +10541,7 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
           :preview?.issue==='preferment'&&draftPrefOffset<=0?(isFr?'Le préferment doit être préparé avant le pétrissage. Choisissez un créneau proposé.':'Prepare the preferment before mixing. Choose a suggested window.')
           :preview?.issue==='preferment'&&validationWindow&&!prefHoursFit?(isFr?`Maturation du préferment : ${duration(draftPrefOffset)} ; fenêtre conseillée : ${duration(validationWindow.min)}–${duration(validationWindow.max)}. Déplacez le préferment ou le pétrissage.`:`Preferment maturation: ${duration(draftPrefOffset)}; recommended window: ${duration(validationWindow.min)}–${duration(validationWindow.max)}. Move the preferment or mixing.`)
           :preview?.schedule?.coldTimingConflict?coldTimingMessage(preview.schedule.coldTimingConflict,isFr)
-          :preview?.schedule?.batchTimingConflict?(isFr?`Le premier lot nécessite un rabat à ${fmtCardHM(preview.schedule.batchTimingConflict.firstFoldAt,isFr)}, avant la fin des pétrissées à ${fmtCardHM(preview.schedule.batchTimingConflict.mixingEnd,isFr)}. Réduisez la quantité de cette fournée en respectant la capacité du pétrin.`:`The first batch needs a fold at ${fmtCardHM(preview.schedule.batchTimingConflict.firstFoldAt,isFr)}, before mixing finishes at ${fmtCardHM(preview.schedule.batchTimingConflict.mixingEnd,isFr)}. Reduce this bake’s quantity within your mixer’s capacity.`)
+          :preview?.schedule?.batchTimingConflict?(isFr?`La première pétrissée nécessite un rabat à ${fmtCardHM(preview.schedule.batchTimingConflict.firstFoldAt,isFr)}, avant la fin des pétrissées à ${fmtCardHM(preview.schedule.batchTimingConflict.mixingEnd,isFr)}. Réduisez la quantité de cette fournée en respectant la capacité du pétrin.`:`The first batch needs a fold at ${fmtCardHM(preview.schedule.batchTimingConflict.firstFoldAt,isFr)}, before mixing finishes at ${fmtCardHM(preview.schedule.batchTimingConflict.mixingEnd,isFr)}. Reduce this bake’s quantity within your mixer’s capacity.`)
           :preview?.schedule?.bulkConflict?(isFr?`Repos avant mise au froid trop court : il manque ${preview.schedule.bulkConflict.missingMin} min. Avancez le pétrissage.`:`Rest before refrigeration is short by ${preview.schedule.bulkConflict.missingMin} min. Start mixing earlier.`)
           :preview?.schedule?.coldExitConflict?(isFr?`La sortie du réfrigérateur tombe pendant ${preview.schedule.coldExitConflict.blockLabel}. Déplacez la cuisson ou cette indisponibilité.`:`Taking the dough out overlaps ${preview.schedule.coldExitConflict.blockLabel}. Move the bake or this unavailable period.`)
           :preview&&!preview.valid?(isFr?'Aucun horaire ne convient à toutes les étapes. Essayez une cuisson plus tardive.':'No time fits all steps. Try a later bake time.'):null;
