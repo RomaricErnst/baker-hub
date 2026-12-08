@@ -4371,7 +4371,9 @@ export default function Home() {
   }
 
   function nextCustomStep(from:number) {
-    if(from>=6){const index=CUSTOM_STEPS.findIndex(step=>step.id===from);return CUSTOM_STEPS[index+1]?.id ?? 9;}
+    // From Equipment on, forward is the next page in order (owner, round 55: Kneading → Flour every time, never a jump
+    // past a flour the baker has not confirmed because its page was once on screen).
+    if(from>=3){const index=CUSTOM_STEPS.findIndex(step=>step.id===from);return CUSTOM_STEPS[index+1]?.id ?? 9;}
     return nextUnanswered(CUSTOM_STEPS.filter(step=>step.id>=3),from,advancedHighestStep);
   }
   // Round 34: a preselected step counts as checked once its page has been on screen (walking, or an Edit from My choices).
