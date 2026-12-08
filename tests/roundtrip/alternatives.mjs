@@ -14,6 +14,7 @@ import {MessageChannel} from 'node:worker_threads';
 const require = createRequire(new URL('../../.ci-tools/package.json', import.meta.url));
 const {JSDOM} = require('jsdom');
 const dom = new JSDOM('<div id="root"></div>', {url:'https://www.bakerhub.app/',runScripts:'outside-only',pretendToBeVisual:true});
+dom.window.__bhSearchBudgetMs=1e9; // Round 55: harnesses judge the full search (the app's replan budget is wall-clock)
 const w=dom.window, doc=w.document;
 const clock=+new Date(2026,10,27,19,0), hour=3600000;
 w.Date=class extends w.Date{constructor(...a){super(...(a.length?a:[clock]));} static now(){return clock;}};

@@ -16,6 +16,7 @@ window.mountGuide=(style='neapolitan')=>{
  render();return {render,unmount:()=>r.unmount()};
 };`,resolveDir:root,loader:'tsx'},bundle:true,write:false,platform:'browser',format:'iife',jsx:'automatic',alias:{'next-intl':path.join(root,'tests/roundtrip/stub-next-intl.js')},define:{'process.env.NODE_ENV':'"development"'},nodePaths:[path.join(root,'node_modules')]});
 const dom=new JSDOM('<div id="progress"></div><div id="root"></div>',{url:'https://bakerhub.app',runScripts:'outside-only',pretendToBeVisual:true});
+dom.window.__bhSearchBudgetMs=1e9; // Round 55: harnesses judge the full search (the app's replan budget is wall-clock)
 const w=dom.window;w.scrollTo=()=>{};w.HTMLElement.prototype.scrollIntoView=()=>{};w.eval(bundle.outputFiles[0].text);
 const settle=()=>new Promise(r=>setTimeout(r,200));
 // Concurrent suites can delay React commits; wait for observable state, never weaken it.
