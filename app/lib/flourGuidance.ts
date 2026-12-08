@@ -57,13 +57,13 @@ const ukRecommendations: Record<string, string> = {
 // flour, Five Roses 13.3 %), and the Canadian French terms where they differ from France's (« farine tout usage »,
 // « farine à pain », « blé entier »).
 const caRecommendations: Record<string, {fr:string;en:string}> = {
-  newyork: {fr:'Farine à pain (13\u00a0% de protéines ou plus, p. ex. Robin Hood)',en:'Bread flour (13% protein or more, e.g. Robin Hood Best for Bread)'},
+  newyork: {fr:'Farine à pain (13 % de protéines ou plus, p. ex. Robin Hood)',en:'Bread flour (13% protein or more, e.g. Robin Hood Best for Bread)'},
   sourdough: {fr:'Farine à pain ou farine 00 forte',en:'Bread flour or strong 00 flour'},
-  pain_campagne: {fr:'Farine à pain (85\u00a0%) et farine de seigle (15\u00a0%)',en:'Bread flour (85%) and rye flour (15%)'},
+  pain_campagne: {fr:'Farine à pain (85 %) et farine de seigle (15 %)',en:'Bread flour (85%) and rye flour (15%)'},
   pain_levain: {fr:'Farine à pain (p. ex. Robin Hood)',en:'Bread flour (e.g. Robin Hood Best for Bread)'},
   pain_complet: {fr:'Farine de blé entier',en:'Whole wheat flour'},
-  pain_seigle: {fr:'Farine de seigle (70\u00a0%) et farine à pain (30\u00a0%)',en:'Rye flour (70%) and bread flour (30%)'},
-  pain_au_seigle: {fr:'Farine à pain (70\u00a0%) et farine de seigle (30\u00a0%)',en:'Bread flour (70%) and rye flour (30%)'},
+  pain_seigle: {fr:'Farine de seigle (70 %) et farine à pain (30 %)',en:'Rye flour (70%) and bread flour (30%)'},
+  pain_au_seigle: {fr:'Farine à pain (70 %) et farine de seigle (30 %)',en:'Bread flour (70%) and rye flour (30%)'},
   brioche: {fr:'Farine à pain, pour brioche',en:'Bread flour, for brioche'},
   pain_viennois: {fr:'Farine tout usage (p. ex. Five Roses), sans levure incorporée',en:'All-purpose flour (e.g. Five Roses), not self-rising'},
   pain_mie: {fr:'Farine tout usage (p. ex. Five Roses), sans levure incorporée',en:'All-purpose flour (e.g. Five Roses), not self-rising'},

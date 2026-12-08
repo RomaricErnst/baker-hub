@@ -51,7 +51,7 @@ test('B3: the rest stretch applies to counter starters too (one model for every 
 });
 
 test('Task 2: a pinned mix the busy times no longer allow stays on screen with the nearest mix that works',()=>{
- assert.ok(/function nearestKeptMix\(/.test(picker));
+ assert.ok(/function\* nearestKeptMixG\(/.test(picker)); // round 56: a generator (the search runs in slices)
  assert.ok(/if\(!foundValid&&overrides\.mix!=null&&\+pendingStart===overrides\.mix&&completedMixAt===undefined&&!execution&&displayStarterEvents\.length\)/.test(picker),'only for a pinned, unstarted plan on screen');
  assert.ok(/const pinWithoutPlan=isSourdough&&completedMixAt===undefined&&!execution&&manualTimes\.mix!=null/.test(picker),'a pin with no plan reaching it keeps the editor');
  assert.ok(/data-unkept-pin/.test(picker)&&(picker.match(/data-nearest-mix/g)||[]).length===2,'in the clash card, else in the editor');
