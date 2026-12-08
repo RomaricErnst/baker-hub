@@ -61,7 +61,7 @@ test('A: a card names every component and its share; the key rounds shares to 5 
 test('A: the catalogue says in words what each flour is a good fit for (millers\' W bands, never a rule)', () => {
   assert.equal(riseBand(240), 'day'); assert.equal(riseBand(250), 'overnight'); assert.equal(riseBand(299), 'overnight'); assert.equal(riseBand(300), 'days');
   assert.equal(riseBand(null), null);
-  assert.equal(riseFitText('days', 'en'), 'A good fit for 2–3 days in the fridge');
+  assert.equal(riseFitText('days', 'en'), 'Holds 2–3 days in the fridge'); // round 55 (owner): the plain tag before a recipe
   assert.deepEqual(['day', 'overnight', 'days'].map(b => riseChipLabel(b, 'en')), ['Same day', 'Overnight', '2–3 days']); // round 51 (3): short chips; the fit line keeps the fridge
 });
 
@@ -106,7 +106,7 @@ const poolishLine = () => buildBakeLine({ locale: 'en', start: at('2026-12-05T09
   preferment: { at: at('2026-12-05T09:45'), name: 'Poolish' } });
 test('C: the strip is the dough\'s places in words, the preferment as one, then the oven; no steps', () => {
   const segs = stripSegments(poolishLine(), 'en');
-  assert.deepEqual(segs.map(s => s.label.replace(/ /g, ' ')), ['Poolish 11 h 45', 'Room 1 h 30', 'Fridge 10 h 15', 'Out 2 h 15', '']);
+  assert.deepEqual(segs.map(s => s.label.replace(/ /g, ' ')), ['Poolish 11 h 45', 'Bulk 1 h 30', 'Fridge 10 h 15', 'Out 2 h 15', ''] /* round 55: the first room spell is the bulk */);
   assert.deepEqual(segs.map(s => s.kind), ['room', 'room', 'fridge', 'out', 'oven']);
   assert.equal(stripSegments(poolishLine(), 'fr')[2].label.replace(/ /g, ' '), 'Frigo 10 h 15');
   const layout = stripLayout(segs, 328, l => l.length * 6.5);
@@ -118,7 +118,7 @@ test('C: hidden when the dough goes to fewer than 2 places besides the oven and 
   assert.equal(stripShown(poolishLine()), true);
   const focaccia = buildBakeLine({ locale: 'en', start: at('2026-12-05T09:30'), startKey: 'mix', steps: [{ key: 'divide', at: at('2026-12-05T11:45'), label: 'Spread' }],
     bakeAt: at('2026-12-05T15:00'), actions: [{ id: 'mix', at: at('2026-12-05T09:30') }] });
-  assert.equal(stripShown(focaccia), false);
+  assert.equal(stripShown(focaccia), true); // round 55 (Bangkok): every plan with a place for the dough shows its strip
   const longRoom = buildBakeLine({ locale: 'en', start: at('2026-12-05T06:00'), startKey: 'mix', steps: [], bakeAt: at('2026-12-05T19:00'), actions: [{ id: 'mix', at: at('2026-12-05T06:00') }] });
   assert.equal(stripShown(longRoom), true);
   assert.match(page, /line=\{barLineModel&&stripShown\(barLineModel\)\?<BakeLineStrip /);
@@ -132,7 +132,7 @@ test('D1: "Have you mixed?" goes once a later hands-on step of the dough has beg
 test('D2/D5: no "Start preparation →" mid-bake in Preparation; the bar button fits one line or reads its short label', () => {
   assert.match(guide, /data=\{\{ 'data-guide-next': true, 'data-prep-next': true/);
   // Round 47 (1): one line, or two for Preparation's "Next step: <step> · <time> ↓".
-  assert.match(guide, /const pick = fits\(full\) \? 'full' : !shorter \|\| fits\(short\) \? 'short' : !bare \|\| fits\(shorter\) \? 'shorter' : 'bare';/);
+  assert.match(guide, /const pick = fits\(full\) \? 'full' : !shorter \|\| fits\(short\) \? 'short' : !bare \|\| large \|\| fits\(shorter\) \? 'shorter' : 'bare';/); // round 55: larger text never reads the bare label
 });
 test('D3/D4: a wait is never "now" on the bar (where the dough is, then the next thing to do); a wait has no Step done', () => {
   assert.match(page, /const barWait = !!guideClock&&guideClock\.kind==='now'&&guideClock\.action===false&&!!guideClock\.nextAction;/);

@@ -10,7 +10,7 @@ const source=fs.readFileSync('app/components/SchedulePicker.tsx','utf8');
 const tree=ts.createSourceFile('SchedulePicker.tsx',source,ts.ScriptTarget.Latest,true,ts.ScriptKind.TSX);
 // Round 8 (D1): the biga's storage order and the chosen-storage note live beside them.
 // Round 15: the recommendation itself is the module's (commercialPlanRecommendation, read with the picker's planCtx).
-const names=['applyAndUpdate','replanCurrentSchedule','commercialRecommendation','poolishLadder','noteChosenStorage','recommendBiga','bigaModes',
+const names=['applyAndUpdate','replanCurrentSchedule','replanCurrentScheduleNow','commercialRecommendation','poolishLadder','noteChosenStorage','recommendBiga','bigaModes',
  'commercialPlanRecommendation','poolishLadderFor','bigaPlanModes'],declarations=[];
 function visit(n){if(ts.isFunctionDeclaration(n)&&names.includes(n.name?.text))declarations.push(n.getText(tree).replace(/^export /,''));ts.forEachChild(n,visit);}visit(tree);
 function harness(overrides={}){
@@ -25,6 +25,8 @@ function harness(overrides={}){
   // Round 7: the preferment window seeds through prefTargetH (the planner's optimum without a baker yeast) and prefYeastModes (null without one).
   prefTargetH:()=>8,prefYeastModes:()=>null,prefYeastTimingFor:()=>null,prefYeastPctOverride:undefined,onChange:(start,bake,blocks,options)=>writes.push({start,bake,blocks,options})};
  // Round 9 (owner): no entered amount here, so the picker's entry night preference is off.
+ // Round 55: one replan's searches share a wall-clock budget (searchDeadlineRef, REPLAN_SEARCH_BUDGET_MS).
+ c.searchDeadlineRef={current:null};c.REPLAN_SEARCH_BUDGET_MS=700;c.performance=performance;
  c.entryNightRuleOn=()=>false;c.entryNightOnRef={current:false};
  c.setAlgoChoseFridge=()=>{};c.setBigaChoseCool=()=>{};c.bigaStorage='auto';c.bigaCoolAllowed=false;
  for(const name of ['MovedNote','BlockerNote','StarterPins','EditingRow','EditingEnabled','EditBaseTimes','LocalBlocks','SearchFailed','StartComputed','PrefAlgoRed','WindowTooShort'])c['set'+name]=()=>{};

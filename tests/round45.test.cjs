@@ -52,7 +52,8 @@ test('4: only a preferment the baker tapped becomes last time’s; the round-37 
   assert.match(page, /const lastPref = bt === 'bread' \? last\.prefChosenBread : last\.prefChosenPizza;/);
   assert.doesNotMatch(page, /last\.prefPizza|last\.prefBread/);
   // Round 37's first-timer preselection ("Fits your timing") is unchanged.
-  assert.match(page, /return first \? \{type: first, why: first === last \? 'last' : 'fits'\} : null;/);
+  // Round 55: only a preferment chosen before is preselected.
+  assert.doesNotMatch(page, /return first \? \{type: first, why: first === last \? 'last' : 'fits'\} : null;/);
 });
 
 test('5: Fine-tune chips on one row: "Fridge" / « Frigo », 14 px, no wrap; the full name read aloud', () => {

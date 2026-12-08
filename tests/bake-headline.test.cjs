@@ -1,6 +1,6 @@
 const {test}=require('node:test'),a=require('node:assert/strict');
 const fs=require('node:fs'),ts=require('typescript');
-require.extensions['.ts']=(m,f)=>m._compile(ts.transpileModule(fs.readFileSync(f,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020,esModuleInterop:true}}).outputText,f);
+require.extensions['.ts']=(m,f)=>m._compile(ts.transpileModule(fs.readFileSync(f,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText,f);
 const {bakeHeadline,recipeSummaryLine}=require('../app/utils/bakeHeadline.ts');
 const bake=new Date(2026,10,22,19,0);
 const nb=s=>s.replace(/[  ]/g,' ');

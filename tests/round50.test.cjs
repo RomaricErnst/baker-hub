@@ -89,11 +89,12 @@ test('8: yeast stage changes are named; a starter moved by half a day for a smal
     yeastStages: { pref: '0.7 g', final: '2.9 g', name: 'biga' } };
   const after = { ...base, steps: [{ key: 'preferment', label: 'Make Biga', at: +at('2026-12-09T17:30') }], yeastG: 3.71, yeastStages: { pref: '0.76 g', final: '2.95 g', name: 'biga' } };
   const texts = planChanges(base, after, 'en').map(c => c.text);
-  assert.ok(texts.includes('yeast 2.95 g (was 2.9 g)'), texts.join(' | '));
+  // Round 55 (Montréal): with a preferment the line names the total (the whole dough's row), then the preferment's own.
+  assert.ok(texts.includes('total yeast 3.7 g (was 3.6 g)'), texts.join(' | '));
   assert.ok(texts.includes('yeast in the biga 0.76 g (was 0.7 g)'), texts.join(' | '));
-  assert.ok(!texts.some(t => /total yeast/.test(t)));
+  assert.ok(!texts.some(t => /^yeast 2\.95/.test(t)));
   const fr = planChanges(base, after, 'fr').map(c => c.text);
-  assert.ok(fr.includes('levure 2,95 g (au lieu de 2,9 g)') || fr.includes('levure 2.95 g (au lieu de 2.9 g)'), fr.join(' | '));
+  assert.ok(fr.some(t => /^levure au total 3,7 g \(au lieu de 3,6 g\)$/.test(t)), fr.join(' | '));
   const s0 = { steps: [{ key: 'starter-out', label: 'Take starter out', at: +at('2026-12-14T06:30') }], bake: +at('2026-12-16T19:30') };
   const s1 = { steps: [{ key: 'starter-out', label: 'Take starter out', at: +at('2026-12-14T18:15') }], bake: +at('2026-12-16T20:30') };
   const moved = planChanges(s0, s1, 'en').map(c => c.text);

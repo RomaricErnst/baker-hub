@@ -32,7 +32,8 @@ test('blend suggestions have a purpose, vary by style and do not strengthen alre
 test('flour editing identifies the target and cancellation does not commit a blend',()=>{
  const picker=fs.readFileSync('app/components/FlourPicker.tsx','utf8');
  // Round 51 (2): the separate "Another flour or blend" page is gone; the ticked card offers "Blend with another flour".
- for(const label of ['Change flour 2','Blend with another flour','Make a blend','Use this blend','Change the blend'])assert.ok(picker.includes(label),label);
+ // Round 55 (owner): every row of the blend editor has Change and Remove ("Change flour 2" is gone).
+ for(const label of ['removeBlendFlour','Blend with another flour','Make a blend','Use this blend','Change the blend'])assert.ok(picker.includes(label),label);
  assert.ok(picker.includes('const additionRatio = (id: string) => blend.flour2 ? blend.ratio1'));
  assert.ok(picker.includes('onBlendChange(singleFlour({'));
  assert.ok(picker.includes('name !== blend.brandProduct && name !== blend.customFlour2Name'));

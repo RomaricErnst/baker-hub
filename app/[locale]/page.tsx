@@ -5824,13 +5824,18 @@ export default function Home() {
     const stepWhen=daysAhead<=0?formatClock(at,locale):`${dayName(at)} ${formatClock(at,locale)}`;
     const stepWhat=/^(Start Dough|Pétrir la pâte)$/i.test(raw)?(fr?'pétrir':'kneading'):raw.charAt(0).toLowerCase()+raw.slice(1);
     const tail=fr?` (première étape : ${stepWhen}, ${stepWhat})`:` (first step: ${stepWhen}, ${stepWhat})`;
-    if(daysAhead<=0)return <p data-plan-cue style={style}>{link(fr?'Faites vos courses maintenant':'Shop now')}{tail}</p>;
+    // Round 55 (Bangkok: a counter starter from Saturday to a Wednesday feed, nothing said): when the first step is more
+    // than a day and a half away, one line on keeping the starter until then.
+    const keep=yeastType==='sourdough'&&starterLocation==='rt'&&aheadH>36
+      ?<p data-starter-until style={{...style,color:'var(--ash)'}}>{fr?`D’ici ${at.toLocaleDateString('fr-FR',{weekday:'long'})} : rafraîchissez votre levain chaque jour, ou gardez-le au frigo.`:`Until ${at.toLocaleDateString(enDateTag(),{weekday:'long'})}: feed your starter daily, or keep it in the fridge.`}</p>:null;
+    const cue=(el:React.ReactNode)=>keep?<>{el}{keep}</>:el;
+    if(daysAhead<=0)return cue(<p data-plan-cue style={style}>{link(fr?'Faites vos courses maintenant':'Shop now')}{tail}</p>);
     // Round 52 (P2, Edinburgh: "Shop today" at 9:17pm on a Saturday): from 8pm the shops are for tomorrow morning.
-    if(daysAhead===1&&new Date(now).getHours()>=20)return <p data-plan-cue style={style}>{link(fr?'Faites vos courses demain matin':'Shop tomorrow morning')}{tail}</p>;
-    if(daysAhead===1)return <p data-plan-cue style={style}>{link(fr?'Faites vos courses aujourd’hui':'Shop today')}{tail}</p>;
+    if(daysAhead===1&&new Date(now).getHours()>=20)return cue(<p data-plan-cue style={style}>{link(fr?'Faites vos courses demain matin':'Shop tomorrow morning')}{tail}</p>);
+    if(daysAhead===1)return cue(<p data-plan-cue style={style}>{link(fr?'Faites vos courses aujourd’hui':'Shop today')}{tail}</p>);
     const eve=new Date(+firstDay-86400000);
     const evening=fr?`${dayName(eve)} soir`:`${dayName(eve)} evening`;
-    return <p data-plan-cue style={style}>{link(fr?`Faites vos courses d’ici ${evening}`:`Shop by ${evening}`)}{tail}</p>;
+    return cue(<p data-plan-cue style={style}>{link(fr?`Faites vos courses d’ici ${evening}`:`Shop by ${evening}`)}{tail}</p>);
   })();
   // The busy tag of a plan row, one rule (E1, `busyHit`) for every row (round 23, item 2: the plan's FIRST row, Priya's
   // starter take-out at 11:15pm inside her night, is drawn apart from the steps and had no tag).

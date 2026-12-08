@@ -204,7 +204,7 @@ test('8: a step open on the overview has no bar of its own; the section bar goes
   // Round 47 (1): unless that step is behind the clock (then the clock's step).
   // Round 48 (2): the step after it that is not over (after()).
   // Round 50 (3): the clock's due action; "Then: …" when its card is the one open.
-  assert.match(guide, /const dueNow = target\.at <= now \+ 60000;/); // round 52 (1): no "Then" on the due card
+  assert.match(guide, /const dueNow = target\.at <= now \+ 60000 \|\| Math\.round\(target\.at \/ 900000\) \* 900000 <= now;/); // round 55: Now when the bar says it // round 52 (1): no "Then" on the due card
 });
 
 // ── 10. Removals ───────────────────────────────────────────────────────────────────────────────────────────────────

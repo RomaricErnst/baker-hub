@@ -35,7 +35,7 @@ test('1: the button names the due step, else the next (no "Then" on the due card
   assert.equal(due.due, true);
   assert.equal(L.nowState(model, Date.parse('2026-12-11T19:20Z'), { key: 'fold-1', label: 'Rabat 1', at: Date.parse('2026-12-11T19:15Z') }, 'fr').text, 'En pousse · rabat 1 maintenant');
   const ahead = L.nowState(model, Date.parse('2026-12-11T18:42Z'), { key: 'fold-1', label: 'Fold 1', at: Date.parse('2026-12-11T19:15Z') }, 'en');
-  assert.match(ahead.full, /in 33 min$/);
+  assert.match(ahead.full, /in 35 min$/); // round 55: the step's count, by 5 min
 });
 
 test('2: a take-out ticked early: the dough is out of the fridge, and the card says when to check', () => {
@@ -78,8 +78,10 @@ test('P2: copy, days, typography, strip', () => {
   assert.equal(waterFeelWords(27, true, 21), 'à peine tiède');
   assert.equal(waterFeelWords(27, false, 21), 'barely warm');
   assert.equal(waterFeelWords(27, false, 30), 'barely cool');
-  assert.equal(riseFitText('day', 'en', 'overnight'), 'A good fit for a same-day rise · your plan: overnight');
-  assert.equal(riseFitText('overnight', 'fr', 'overnight'), 'Convient bien à votre planning (une nuit au frigo)');
+  // Round 55 (owner): against the plan, a weaker flour holds less, a stronger or equal one fits.
+  assert.equal(riseFitText('day', 'en', 'overnight'), 'Holds less than your plan');
+  assert.equal(riseFitText('overnight', 'fr', 'overnight'), 'Convient à votre planning d’une nuit');
+  assert.equal(riseFitText('days', 'en', 'day'), 'Fits your same-day plan');
   assert.equal(frenchTypography("L'eau à 22 °C, 65 % : prêt ?"), 'L’eau à 22 °C, 65 % : prêt ?');
   // Monday to Thursday shifts: four days a week.
   const blocks = customBlocksForBake(new Date('2026-12-07T08:00Z'), new Date('2026-12-14T08:00Z'), [{ id: 's', label: 'Shift', repeat: 'weekdays', from: '07:00', to: '19:00', days: [1, 2, 3, 4] }]);

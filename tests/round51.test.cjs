@@ -95,9 +95,10 @@ test('3: short rise chips; "Your plan" only with a recipe\'s plan, said under th
   for (const locale of ['en', 'fr']) {
     const none = flourPage(locale, { blend, chosen: true, recent, planColdH: null });
     assert.ok(!none.includes('data-rise-plan'));
+    // Round 55 (owner): no "Your plan" line and no rise preselected: each card's tag reads against the plan.
     const plan = flourPage(locale, { blend, chosen: true, recent, planColdH: 20 });
-    assert.equal((plan.match(/data-rise-plan/g) || []).length, 1);
-    assert.ok(text(plan).includes(locale === 'fr' ? 'Votre planning · Une nuit · environ 20 h' : 'Your plan · Overnight · about 20 h'));
+    assert.equal((plan.match(/data-rise-plan/g) || []).length, 0);
+    assert.ok(text(plan).includes(locale === 'fr' ? 'Convient à votre planning d’une nuit' : 'Fits your overnight plan'));
   }
   assert.match(page, /planColdH=\{recipeGenerated && eatTime && schedule \?/);
 });

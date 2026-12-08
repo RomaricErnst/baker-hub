@@ -190,7 +190,8 @@ test('13: the too-late sheet offers the slowest faster style whose shortest plan
 test('10: Custom preselects last time’s preferment when it fits this bake, else biga, poolish, direct; to check', () => {
   const page = fs.readFileSync(path.join(__dirname, '../app/[locale]/page.tsx'), 'utf8');
   assert.match(page, /if \(last && allowed\(last\) && fits\(last\)\) return \{type: last, why: 'last'\};/);
-  assert.match(page, /\(\['biga','poolish','none'\] as PrefermentType\[\]\)\.find\(t => allowed\(t\) && fits\(t\)\)/);
+  // Round 55 (owner rule): no preselection the baker never chose ("Fits your timing" on a first Custom bake is gone).
+  assert.doesNotMatch(page, /\(\['biga','poolish','none'\] as PrefermentType\[\]\)\.find\(t => allowed\(t\) && fits\(t\)\)/);
   assert.match(page, /type,storages:prefStoragesFor\(type\),from:bake,maxDays:0\}\);/, 'the planner’s own check at this bake');
   assert.match(page, /if \(showPrefermentChoice && \(!prefermentChosen \|\| presetSteps\.includes\(8\)\)\) return 8;/, 'never skipped');
   assert.match(page, /selectedTag=\{prefPresetWhy&&prefermentChosen\?\(prefPresetWhy==='last'\?carryNote\(fr,'last'\):\(fr\?'Adapté à votre timing':'Fits your timing'\)\):null\}/); // round 51 (1): a tag on the ticked card (the card names the method)

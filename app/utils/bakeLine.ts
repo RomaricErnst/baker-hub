@@ -311,7 +311,8 @@ export function buildBakeLine(input: BakeLineInput): BakeLineModel {
         busyLabel: label, busyNote: fr ? 'rien à faire' : 'nothing to do', ...(spellLabel ? { spellLabel } : {}), shades: shadesOf(),
         starter: starterSpans(a, b, lane, band), folds: [] }] };
     }
-    if (named3.length >= 3 && b - a >= 48 * HOUR) {
+    // Round 55 (Bangkok: a 43 h fridge spell read four busy labels in a row, no Thursday): from 20 h and two busy times.
+    if (named3.length >= 2 && b - a >= 20 * HOUR) {
       const first = named3[0], last = [...parts].reverse().find(x => x.busy)!;
       const before = grouped.find(r => +r.at === a), mid = (a + b) / 2;
       const kind = spellAt(spells, mid);

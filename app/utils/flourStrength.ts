@@ -3,11 +3,14 @@
 // estimator from its protein (the catalogue's "~W" values are type guesses that did not compare: Robin Hood Best for
 // Bread, 13.3 % protein, read W ~260 beside Caputo Pizzeria, 12.5 %, W ~270, so the 00 went into the poolish).
 // Rye, wholemeal and semolina keep their type's W: protein does not say their strength.
-import { FLOUR_DB } from '../../lib/flourDatabase';
+import * as catalogueModule from '../../lib/flourCatalogue.json';
+import type { FlourEntry } from '../../lib/flourDatabase';
 import { FLOUR_DATA, W_TOLERANCE_FLOURS, wIsStated, type FlourKey, type WSource } from '../data';
 
 /** The Italian millers' table pairing W with protein (W 90–160 ≈ 9–10.5 %, W 160–250 ≈ 10.5–12 %, W 250–310 ≈ 12–13 %,
  *  W 310–370 ≈ 13–15.5 %), read as straight lines between its bounds: a direction, not a measurement. */
+// The catalogue itself, read the same way with or without default-import interop (the engine also runs in plain Node tests).
+const CATALOGUE: FlourEntry[] = (((catalogueModule as unknown as { default?: unknown }).default ?? catalogueModule) as unknown as FlourEntry[]);
 const PROTEIN_W: [number, number][] = [[9, 90], [10.5, 160], [12, 250], [13, 310], [15.5, 370]];
 export function wFromProtein(protein: number): number {
   const pts = PROTEIN_W;
@@ -23,7 +26,7 @@ export function wFromProtein(protein: number): number {
 export function catalogueProtein(name: string | undefined): number | null {
   if (!name) return null;
   const n = name.trim();
-  const entry = FLOUR_DB.find(f => `${f.brand} ${f.name}`.trim() === n);
+  const entry = CATALOGUE.find(f => `${f.brand} ${f.name}`.trim() === n);
   if (!entry) return null;
   if (typeof entry.protein === 'number' && Number.isFinite(entry.protein)) return entry.protein;
   if (entry.proteinRange) return (entry.proteinRange[0] + entry.proteinRange[1]) / 2;
