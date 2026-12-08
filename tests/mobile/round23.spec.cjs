@@ -269,7 +269,8 @@ for(const fr of [false,true]){
    // 8: 25 minutes after the planned mix, Step done then "Different time?" opens on now (to 5 minutes).
    const mixAt=(await stored(page)).startTime;
    const later=await context.newPage();
-   const lateAt=mixAt+27*60000;
+   // Round 55 (Bangkok): the late question waits until the mix should be over (40 min here).
+   const lateAt=mixAt+57*60000;
    await later.clock.install({time:new Date(lateAt)});
    await later.route('http://127.0.0.1:54321/**',r=>r.fulfill({status:401,contentType:'application/json',body:'{}'}));
    await later.goto(fr?'/fr':'/');

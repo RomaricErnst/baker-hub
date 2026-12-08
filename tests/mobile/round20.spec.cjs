@@ -75,7 +75,8 @@ for(const fr of [false,true]){
    await generateNeapolitan(plan,fr,'2026-11-26T19:30');
    const mixAt=(await stored(plan)).startTime;
    await plan.close();
-   const page=await visit(context,mixAt+25*60000,fr);
+   // Round 55 (Bangkok): the late question waits until the mix should be over (40 min here), so the visit is 55 min late.
+   const page=await visit(context,mixAt+55*60000,fr);
    const errors=[];page.on('pageerror',e=>errors.push(e.message));
    await resume(page,fr);
    await section(page,fr,L('Preparation','Préparation'));

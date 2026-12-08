@@ -86,7 +86,7 @@ test('P1.1: the starter search builds each dough draft once and skips a mix insi
   assert.equal(JSON.stringify(b), JSON.stringify(c));
   assert.equal(cache.size, 1);
   assert.match(picker, /if\(!covers&&findAvailabilityConflicts\(\[\{id:'mix',at:new Date\(mix\),end:new Date\(mix\+1\)\}\],candidateBlocks,now\)\.length\)continue;/);
-  assert.match(picker, /const REPLAN_SEARCH_BUDGET_MS = 700;/);
+  assert.match(picker, /const REPLAN_SEARCH_BUDGET_MS = 4000;/);
   assert.match(picker, /if\(searchDeadlineRef\.current!=null&&performance\.now\(\)>searchDeadlineRef\.current\)return null;/);
 });
 
