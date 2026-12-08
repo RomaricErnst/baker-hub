@@ -21,7 +21,7 @@ import ScheduleTimeline from './ScheduleTimeline';
 import ScheduleTimeSlider from './ScheduleTimeSlider';
 import ScheduleClockInput from './ScheduleClockInput';
 import ScheduleKeyTimings, {type KeyTimingAnchor} from './ScheduleKeyTimings';
-import {assessScheduleDraft} from '../utils/scheduleDraft';
+import {assessScheduleDraft, type DraftBuildCache} from '../utils/scheduleDraft';
 import { buildBakeLine, sharedScale, busyStepsLine, type BakeLineModel } from '../utils/bakeLine';
 import { BakeLineMini } from './BakeLine';
 import { keyPlanEvents } from '../utils/planCalendar';
@@ -2350,6 +2350,7 @@ export default function SchedulePicker(props: SchedulePickerProps) {
 
 /** Most work the later-bake search may do before it shows what it found (round 28, B1). */
 const TARGET_SEARCH_BUDGET_MS = 8000;
+const REPLAN_SEARCH_BUDGET_MS = 700;
 function FermentedSchedulePicker({ starterLocationAnswered = true, starterMatureAnswered = true, afterBakeInput, onUseCalculatedYeast,fasterStyle,onFasterStyle, enteredYeastShownPct, schedulerSection = 'all', simpleStarterAnswer = null, starterBulkFactor = 1, autoStarterPct = null, onAutoStarterPctChange, keptStarterPlan = false, holdStarterPct = false, canRaiseStarterPct, otherBakeBusy = NO_BLOCKS, fridgeTimeH = null, replanPending = false, onReplanHandled, yeastPctOverride, prefYeastPctOverride, entryNightNode, planEntry, entryTimingFor, poolishStorage = 'auto', bigaStorage = 'auto', poolishPeakAtMix, onSimpleDecisionChange, prefermentFlourPct,doughMassG,hydrationPct,flourTempC,targetDoughTemp, inputsOnly=false, planInline, decisionSheet=false, onDecisionSheetClose, onDecisionSheetBack, completedMixAt, execution, validateMadeFormula, replanRequested=false, onAcceptReplan, onCancelReplan, startTime, eatTime, blocks, preheatMin, exitLeadMin, preheatExtraMin = 0, ovenShare, onOvenKept, mixerType = 'hand', numItems, mixingBatches = 1, mixerCapacityG, itemWeight, wastePct = 0, onEditQuantity, confirmedPlan = false, timingOverrides = {}, styleKey, kitchenTemp, schedule, onChange, bakeType = 'pizza', isSourdough = false, onFeedTimeChange, onStarterEventsChange, savedStarterEvents = [], prefermentType = 'none', onPrefermentValidityChange, onScheduleValidityChange, onPrefOffsetChange, onPrefGoesInFridgeChange, onFridgeOutTimeChange, onUsingPeak2Change, onFeed2TimeChange, onStarterFridgeInTimeChange, onStarterStateChange, starterLocation: starterLocationProp, planningMode: planningModeProp, lastFedTime: lastFedTimeProp, knownPeakTime: knownPeakTimeProp, onStarterLocationChange, onPlanningModeChange, onLastFedTimeChange, onKnownPeakTimeChange, hasNotFedYet: hasNotFedYetProp = null, onHasNotFedYetChange, lastFedAge: lastFedAgeProp, starterMature: starterMatureProp, starterHasRye: starterHasRyeProp, onStarterMatureChange, onStarterHasRyeChange, onLastFedAgeChange, lastFeedRatio: lastFeedRatioProp, onLastFeedRatioChange, nextFeedRatio: nextFeedRatioProp, onNextFeedRatioChange, nextFeedRatioOverride: nextFeedRatioOverrideProp, onNextFeedRatioOverrideChange, ratioMode: ratioModeProp, onRatioModeChange, onStarterPeakTimeChange, starterTimingValid: starterTimingValidProp = true, onStarterTimingValidityChange, mode = 'custom', readyTimeOffsetMinutes, readyTimeLabel, readyTimeNote, onReady, onEditingChange, fridgeTemp = 6, sessionRestored = false, savedPrefOffsetHours, savedPrefGoesInFridge, recipeGenerated = false, flourStrength = 1.0, startTimeInPast = false, tang = 'balanced', onTangChange ,planLadder}: SchedulePickerProps) {
   // A baker-chosen starter % lengthens or shortens the levain room-temperature
   // bulk (starterBulkFactor). The solver windows add the same hours the
@@ -2361,6 +2362,9 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
   const probeBulkFactorRef = useRef<number | null>(null);
   const appliedLeverRef=useRef<{bake:number;pct:number}|null>(null);
   const probeRatioRef = useRef<1 | 2 | 4 | 5 | 10 | null>(null);
+  // Round 55: dough drafts built by the starter search, by their full inputs (see DraftBuildCache).
+  const draftCacheRef = useRef<DraftBuildCache>(new Map());
+  const searchDeadlineRef = useRef<number | null>(null);
   // A fixed-mix probe whose plan fails with the bake-relative revival start retries with
   // the revival started from that mix (deriveStarterPeakTime, evaluateStarterCandidate),
   // only inside the requested bake's fallback passes (revivalRetryRef, searchStarterCandidate).
@@ -7701,6 +7705,8 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
   }
 
   function searchStarterCandidateAtRatio(pins:StarterPins,candidateBlocks:AvailabilityBlock[],preserveStorage=true,candidateBake:Date=pendingEatTime) {
+    // Round 55: past the replan's budget a further search finds nothing (the plan found first stands).
+    if(searchDeadlineRef.current!=null&&performance.now()>searchDeadlineRef.current)return null;
     const initial=evaluateStarterCandidate(pins,candidateBlocks,undefined,preserveStorage,undefined,candidateBake);
     // Explicit time edits retain their protocol. An automatic recommendation
     // may adapt future fridge stages to availability; retaining the previous
@@ -7728,12 +7734,17 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
     const candidates:number[]=[];
     for(let at=Math.ceil(from/step)*step;at<=to&&candidates.length<384;at+=step)candidates.push(at);
     candidates.sort((a,b)=>Math.abs(a-+initial.probe.start)-Math.abs(b-+initial.probe.start));
+    // Round 55 (Bangkok: 45–70 s with work and sleep): a mix that starts inside a busy time is never a plan (the mix is a
+    // long step, rule E1), so it is set aside before its dough is built; the drafts built are kept for the next pass.
+    const covers=candidateBlocks.some(b=>(b.coveredActions?.length??0)>0);
     for(const mix of candidates){
+      if(searchDeadlineRef.current!=null&&performance.now()>searchDeadlineRef.current)break;
       if(candidateBlocks.length){
+        if(!covers&&findAvailabilityConflicts([{id:'mix',at:new Date(mix),end:new Date(mix+1)}],candidateBlocks,now).length)continue;
         // Starter planning is much more expensive than constructing the dough
         // agenda. A feed cannot rescue a blocked preheat, fold or dough exit.
         const dough=assessScheduleDraft({planLadder,starterFactor:solverBulkFactor(),isSourdough:true,start:new Date(mix),bake:candidateBake,
-          from:new Date(from),to:new Date(to),blocks:candidateBlocks,kitchenTemp,preheatMin,preheatExtraMin,mixerType,styleKey,numItems,mixingBatches,now,methodValid:true});
+          from:new Date(from),to:new Date(to),blocks:candidateBlocks,kitchenTemp,preheatMin,preheatExtraMin,mixerType,styleKey,numItems,mixingBatches,now,methodValid:true},draftCacheRef.current);
         if(!dough.valid)continue;
       }
       const checked=evaluateStarterCandidate({...pins,mix},candidateBlocks,undefined,preserveStorage,undefined,candidateBake);
@@ -8016,7 +8027,15 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
     const window=commercialPrefermentWindow(prefermentType,inFridge,kitchenTemp,styleKey,fridgeTemp);
     return Math.max(0,Math.min(hours,window?.max??hours,Math.floor((+start-earliestQuarterStart(Date.now()))/900000)/4));
   }
+  // Round 55 (Bangkok: a sourdough pizza with work and sleep blocked the page 45–70 s): one replan's mix searches share a
+  // wall-clock budget; past it each scan stops with what it found (the later-bake search goes on in slices, round 28).
+  // Harnesses lift it with window.__bhSearchBudgetMs, as for that search.
   function replanCurrentSchedule(candidateBlocks:AvailabilityBlock[],overrides:TimingOverrides,resetRecommendation=false,removingOnly=false) {
+    const outer=searchDeadlineRef.current==null;
+    if(outer){const lifted=typeof window!=='undefined'&&(window as unknown as {__bhSearchBudgetMs?:number}).__bhSearchBudgetMs;searchDeadlineRef.current=performance.now()+(lifted||REPLAN_SEARCH_BUDGET_MS);}
+    try{return replanCurrentScheduleNow(candidateBlocks,overrides,resetRecommendation,removingOnly);}finally{if(outer)searchDeadlineRef.current=null;}
+  }
+  function replanCurrentScheduleNow(candidateBlocks:AvailabilityBlock[],overrides:TimingOverrides,resetRecommendation=false,removingOnly=false) {
     // Round 42 (11): a suggested bake found with a raised levain (starterLeversAt) was judged then with the jar's
     // amounts at the requested bake's feed-to-mix hours; once chosen, the plan's own hours change what
     // canRaiseStarterPct reads, and the raise was refused, so the fewest-busy fallback (S1) replaced the suggestion's

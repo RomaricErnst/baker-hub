@@ -16,11 +16,23 @@ export interface ScheduleDraftInput {
   preheatExtraMin?:number;
   extraActions?:AvailabilityAction[]; methodValid:boolean; now?:number;
 }
+/** Round 55 (Bangkok, 70 s freeze): a cache of built drafts for one search. `buildSchedule` depends only on its
+ *  arguments (never the clock), so a search that asks the same mix twice (each ratio pass, the raised levain) builds it
+ *  once. The cached schedule is read, never handed on: pass a cache only where the result's `valid` is all that is used. */
+export type DraftBuildCache = Map<string, ScheduleResult>;
+const blocksKeys = new WeakMap<AvailabilityBlock[], string>();
+function blocksKey(blocks:AvailabilityBlock[]){let k=blocksKeys.get(blocks);if(k===undefined){k=JSON.stringify(blocks.map(b=>[+b.from,+b.to,b.label,b.coveredActions??null]));blocksKeys.set(blocks,k);}return k;}
 /** Read-only preview using the production schedule builder and action-duration checks. */
-export function assessScheduleDraft(input:ScheduleDraftInput):{schedule:ScheduleResult|null; valid:boolean; reason:'date'|'range'|'method'|'busy'|'timing'|null; conflict?:AvailabilityAction} {
+export function assessScheduleDraft(input:ScheduleDraftInput,cache?:DraftBuildCache):{schedule:ScheduleResult|null; valid:boolean; reason:'date'|'range'|'method'|'busy'|'timing'|null; conflict?:AvailabilityAction} {
   const {start,bake,from,to,extraActions=[],now=Date.now()}=input;
   if(![+start,+bake].every(Number.isFinite)||(input.completedMixAt===undefined&&+start<=now)||+bake<=+start)return {schedule:null,valid:false,reason:'date'};
-  const schedule=withLongerPreheat(buildSchedule(start,bake,input.blocks,input.kitchenTemp,input.preheatMin,input.mixerType,input.styleKey,input.numItems,input.mixingBatches,input.isSourdough,input.starterFactor??1,input.exitLeadMin,input.planLadder),bake,input.preheatExtraMin??0,input.blocks);
+  const build=()=>withLongerPreheat(buildSchedule(start,bake,input.blocks,input.kitchenTemp,input.preheatMin,input.mixerType,input.styleKey,input.numItems,input.mixingBatches,input.isSourdough,input.starterFactor??1,input.exitLeadMin,input.planLadder),bake,input.preheatExtraMin??0,input.blocks);
+  let schedule:ScheduleResult;
+  if(cache){
+    const key=JSON.stringify([+start,+bake,input.kitchenTemp,input.preheatMin,input.mixerType,input.styleKey,input.numItems??null,input.mixingBatches??null,!!input.isSourdough,input.starterFactor??1,input.exitLeadMin??null,input.planLadder??null,input.preheatExtraMin??0])+blocksKey(input.blocks);
+    const hit=cache.get(key);
+    if(hit)schedule=hit;else{schedule=build();if(cache.size>4000)cache.clear();cache.set(key,schedule);}
+  }else schedule=build();
   // The builder historically rounds bake anchors. Never approve a candidate
   // whose rendered agenda silently differs from the requested fixed time.
   if(+schedule.bakeStart!==+bake)return {schedule,valid:false,reason:'timing'};

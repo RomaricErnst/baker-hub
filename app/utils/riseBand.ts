@@ -6,17 +6,20 @@ export function riseBand(w: number | null | undefined): RiseBand | null {
   if (typeof w !== 'number' || !Number.isFinite(w)) return null;
   return w < 250 ? 'day' : w < 300 ? 'overnight' : 'days';
 }
+export const RISE_ORDER: RiseBand[] = ['day', 'overnight', 'days'];
 export function riseFitText(band: RiseBand, locale: string, plan?: RiseBand | null): string {
   const fr = locale === 'fr';
-  // Round 52 (P2, Singapore: "A good fit for a same-day rise" on the flour of an overnight plan, nothing said about it):
-  // once a recipe exists the line says how the flour's range sits beside the plan, in the same words.
-  if (plan === band) return band === 'day' ? (fr ? 'Convient bien à votre planning (dans la journée)' : 'A good fit for your plan (same day)')
-    : band === 'overnight' ? (fr ? 'Convient bien à votre planning (une nuit au frigo)' : 'A good fit for your plan (a night in the fridge)')
-    : (fr ? 'Convient bien à votre planning (2–3 jours au frigo)' : 'A good fit for your plan (2–3 days in the fridge)');
-  if (plan) return `${riseFitText(band, locale)} · ${fr ? 'votre planning' : 'your plan'} : ${riseChipLabel(plan, locale).toLowerCase()}`.replace(' : ', fr ? ' : ' : ': ');
-  return band === 'day' ? (fr ? 'Convient bien à une pousse dans la journée' : 'A good fit for a same-day rise')
-    : band === 'overnight' ? (fr ? 'Convient bien à une nuit au frigo' : 'A good fit for a night in the fridge')
-    : (fr ? 'Convient bien à 2–3 jours au frigo' : 'A good fit for 2–3 days in the fridge');
+  // Round 55 (owner): before a recipe the plain tag says what the flour holds; once a recipe exists it reads against the
+  // plan: a flour that holds at least the plan's rise fits it, a weaker one "holds less than your plan".
+  if (plan) {
+    if (RISE_ORDER.indexOf(band) < RISE_ORDER.indexOf(plan)) return fr ? 'Tient moins que votre planning' : 'Holds less than your plan';
+    return plan === 'day' ? (fr ? 'Convient à votre planning dans la journée' : 'Fits your same-day plan')
+      : plan === 'overnight' ? (fr ? 'Convient à votre planning d’une nuit' : 'Fits your overnight plan')
+      : (fr ? 'Convient à votre planning de 2–3 jours' : 'Fits your 2–3 day plan');
+  }
+  return band === 'day' ? (fr ? 'Tient une pousse dans la journée' : 'Holds a same-day rise')
+    : band === 'overnight' ? (fr ? 'Tient une nuit au frigo' : 'Holds a night in the fridge')
+    : (fr ? 'Tient 2–3 jours au frigo' : 'Holds 2–3 days in the fridge');
 }
 export function riseChipLabel(band: RiseBand, locale: string): string {
   const fr = locale === 'fr';
@@ -26,7 +29,7 @@ export function riseChipLabel(band: RiseBand, locale: string): string {
 }
 export function riseNote(band: RiseBand, locale: string): string {
   const fr = locale === 'fr';
-  return band === 'day' ? (fr ? 'Les farines plus douces (W sous 250) conviennent bien à une pousse courte. Les meuniers donnent ces fourchettes ; votre planning fixe les heures exactes.' : 'Softer flours (W under 250) are a good fit for a short rise. The millers give these ranges; your plan sets the exact times.')
-    : band === 'overnight' ? (fr ? 'Les farines moyennes (W 250–300) conviennent bien à une nuit au frigo. Les meuniers donnent ces fourchettes ; votre planning fixe les heures exactes.' : 'Medium flours (W 250–300) are a good fit for a night in the fridge. The millers give these ranges; your plan sets the exact times.')
-    : (fr ? 'Les farines plus fortes (W 300 et plus) tiennent une longue pousse au froid. Les meuniers donnent ces fourchettes ; votre planning fixe les heures exactes.' : 'Stronger flours (W 300 and more) hold a long cold rise. The millers give these ranges; your plan sets the exact times.');
+  return band === 'day' ? (fr ? 'Les farines plus douces (W sous 250) conviennent bien à une pousse courte.' : 'Softer flours (W under 250) are a good fit for a short rise.')
+    : band === 'overnight' ? (fr ? 'Les farines moyennes (W 250–300) conviennent bien à une nuit au frigo.' : 'Medium flours (W 250–300) are a good fit for a night in the fridge.')
+    : (fr ? 'Les farines plus fortes (W 300 et plus) tiennent une longue pousse au froid.' : 'Stronger flours (W 300 and more) hold a long cold rise.');
 }
