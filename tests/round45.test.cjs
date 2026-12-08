@@ -140,7 +140,7 @@ test('7: the editor says what is wrong once, on the row, never "Short by 0 min",
 test('8: the Recipe’s row names toppings, never a count', () => {
   assert.equal(chooseToppingsLabel(false, true), 'Choose toppings (optional)');
   assert.equal(chooseToppingsLabel(true, true), 'Choisir les garnitures (facultatif)');
-  assert.equal(chooseToppingsLabel(false, false), 'Add fillings (optional)');
+  assert.equal(chooseToppingsLabel(false, false), 'Choose fillings (optional)'); // round 56 (owner)
   assert.match(page, /:chooseToppingsLabel\(fr,bakeType==='pizza'\);/);
 });
 
