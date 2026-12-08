@@ -1,5 +1,6 @@
 import { formatClock, usReader } from './utils/units';
 import { formatDuration } from './utils/duration';
+import { comparableW } from './utils/flourStrength';
 import { starterBuild } from './utils/starterBuild';
 import { BREAD_FERMENTATION_DEFAULTS, getBreadProtocol, breadActiveCookMinutes, breadPoachMinutes } from './utils/breadProfiles';
 import { scheduledFoldMinutes } from './utils/scheduleFolds';
@@ -2838,8 +2839,13 @@ export function calculateRecipe(
       // (a biga wants W > 300: Giorilli; Zaghini). The final dough takes the rest of each flour.
       let remaining = flour;
       const grams = components.map((part, index) => { const g = index === components.length - 1 ? remaining : Math.round(flour * part.pct / 100); remaining -= g; return g; });
+      // Round 55 (Montréal): one comparable strength per flour (`comparableW`: a stated W, else the W its protein reads
+      // on one estimator, else the type's), so a 13.3 % bread flour with no W ranks above a 12.5 % pizza 00.
       const wOf = [flourBlend.w1 ?? flourBlend.wOverride, flourBlend.w2, flourBlend.w3];
-      const strength = (index: number) => { const d = FLOUR_DATA[components[index].key]; return [wOf[index] ?? d.w ?? 0, d.fermTolerance ?? 1, d.protein ?? 0]; };
+      const sourceOf = [flourBlend.w1Source, flourBlend.w2Source, flourBlend.w3Source];
+      const manual = flourBlend as FlourBlend & { manualFlour1?: { protein?: number }; manualFlour2?: { protein?: number }; manualFlour3?: { protein?: number } };
+      const proteinOf = [manual.manualFlour1?.protein, manual.manualFlour2?.protein, manual.manualFlour3?.protein];
+      const strength = (index: number) => { const d = FLOUR_DATA[components[index].key]; return [comparableW({ key: components[index].key, w: wOf[index], source: sourceOf[index], name: components[index].custom, protein: proteinOf[index] }), d.fermTolerance ?? 1, d.protein ?? 0]; };
       const order = components.map((_, i) => i).sort((p, q) => { const a = strength(p), b = strength(q); return b[0] - a[0] || b[1] - a[1] || b[2] - a[2] || p - q; });
       prefFlourParts = components.map(() => 0);
       let need = Math.round(preferment.prefFlour);
