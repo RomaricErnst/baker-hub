@@ -12,8 +12,10 @@ test('new Custom bake confirms kitchen even when profile supplies all equipment'
 });
 test('equipment leads on to the next Custom step and settles the kitchen (Fridge & water is in Fine-tune since 14 Nov 2026)',()=>{
  let next,confirmed=false;
- const context={presetSteps:[],setPresetSteps:()=>{},lastCustomCarryRef:{current:null},setLastKitchenTemp:()=>{},applyLastCustomCarry:()=>false,styleKey:'neapolitan',customKitchenConfirmed:false,advancedHighestStep:10,CUSTOM_STEPS:[],flourChosen:false,flourAnswered:false,archivedFlourNames:[],markStepSettled:()=>{},nextUnanswered:()=>6,setAdvancedStep:v=>next=v,setAdvancedHighestStep:()=>{},setCustomKitchenConfirmed:v=>confirmed=v,suppressNextScrollRef:{current:false},scrollToStepTop:()=>{}};
+ const context={presetSteps:[],setPresetSteps:()=>{},lastCustomCarryRef:{current:null},setLastKitchenTemp:()=>{},applyLastCustomCarry:()=>false,styleKey:'neapolitan',customKitchenConfirmed:false,advancedHighestStep:10,CUSTOM_STEPS:[1,2,3,6,7,8,9].map(id=>({id})),flourChosen:false,flourAnswered:false,archivedFlourNames:[],markStepSettled:()=>{},nextUnanswered:()=>6,setAdvancedStep:v=>next=v,setAdvancedHighestStep:()=>{},setCustomKitchenConfirmed:v=>confirmed=v,suppressNextScrollRef:{current:false},scrollToStepTop:()=>{}};
  vm.runInNewContext(fn('nextCustomStep')+fn('advanceAdv')+'advanceAdv(3)',context);assert.equal(next,6);assert.equal(confirmed,true);
+ // Round 55 (owner): from Equipment on, forward is the next page in order, never a jump past a page once seen.
+ next=undefined;vm.runInNewContext(fn('nextCustomStep')+'globalThis.r=[nextCustomStep(6),nextCustomStep(7),nextCustomStep(8)]',context);assert.equal(JSON.stringify(context.r),'[7,8,9]');
 });
 test('blend suggestions have a purpose, vary by style and do not strengthen already strong flour',()=>{
  const base={flour1:'pizza00',flour2:null,ratio1:100,w1:260};
