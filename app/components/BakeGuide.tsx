@@ -1973,7 +1973,7 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
     // Baking & serving (the pager's phase) and the whole guide without a phase.
     // Round 55 (Bangkok: "Bake the bread →" while the bar said "preheat 4:30pm"): the button names the cooking step the
     // clock is on, else the next one, as Preparation's does ("Next step: Preheat the oven · 4:30pm ↓").
-    if (phase === 'cooking') {
+    if (phase === 'cooking' && guideMark?.started) {
       const now = Date.now();
       const pending = clockSteps().filter(st => st.phase === 'cooking' && !st.done).sort((a, b) => a.at - b.at || a.step - b.step);
       const target = guideMark?.cooking && !stepIsDone(guideMark.step) ? pending.find(st => st.step === guideMark.step) ?? pending[0] : pending[0];
