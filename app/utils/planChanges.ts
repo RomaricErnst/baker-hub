@@ -73,7 +73,12 @@ export function planChanges(before: PlanSnapshot | null | undefined, after: Plan
   }
   if (before.yeastStages && after.yeastStages && before.yeastStages.name === after.yeastStages.name) {
     const name = after.yeastStages.name;
-    if (before.yeastStages.final !== after.yeastStages.final)
+    // Round 55 (Montréal: "levure 1,55 g" beside the whole dough's 1,8 g): with a preferment the line names the total,
+    // the figure on the Recipe's whole-dough row (round 9 C), then the preferment's own when it changed.
+    const total = (b: PlanSnapshot) => b.yeastG !== undefined && b.yeastG > 0 ? formatYeastDose(b.yeastG, fr ? 'fr' : 'en') : null;
+    const tFrom = total(before), tTo = total(after);
+    if (tFrom && tTo && tFrom !== tTo) out.push({ kind: 'yeast', key: 'yeast', text: `${fr ? 'levure au total' : 'total yeast'} ${tTo} (${was} ${tFrom})` });
+    else if ((!tFrom || !tTo) && before.yeastStages.final !== after.yeastStages.final)
       out.push({ kind: 'yeast', key: 'yeast', text: `${fr ? 'levure' : 'yeast'} ${after.yeastStages.final} (${was} ${before.yeastStages.final})` });
     if (before.yeastStages.pref !== after.yeastStages.pref)
       out.push({ kind: 'yeast', key: 'yeast-pref', text: `${fr ? (name === 'biga' ? 'levure de la biga' : 'levure du poolish') : `yeast in the ${name}`} ${after.yeastStages.pref} (${was} ${before.yeastStages.pref})` });

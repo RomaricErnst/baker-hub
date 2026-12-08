@@ -3824,6 +3824,18 @@ export default function Home() {
       if(!answer)continue;
       return {answer,lastFedTime:ses.lastFedTime??undefined,lastFedAge:ses.lastFedAge,lastFeedRatio:ses.lastFeedRatio};
     }}catch{}
+    // Round 55 (Bangkok: fed in the app that morning for the loaf, then asked again for the pizza): a feed recorded in
+    // another bake in the last 24 hours is the jar's last feed, on the counter.
+    try{
+      const now=Date.now();let best:{at:number;ratio:number}|null=null;
+      for(const entry of listJournal()){
+        if(entry.id===own)continue;
+        for(const record of normalizeStarterFeedRecords(entry.session.starterFeedRecords)){
+          if(record.actualAt<=now&&now-record.actualAt<=24*3600000&&(!best||record.actualAt>best.at))best={at:record.actualAt,ratio:record.ratio};
+        }
+      }
+      if(best)return {answer:'counter',lastFedTime:best.at,lastFedAge:now-best.at<20*3600000?'today':'yesterday',lastFeedRatio:best.ratio};
+    }catch{}
     return null;
   }
   function adoptJarStarter(jar:NonNullable<ReturnType<typeof jarStarterOfOtherBake>>){
@@ -3874,10 +3886,10 @@ export default function Home() {
     if (enrichedDirectOnly) return null;
     const allowed = (t: PrefermentType) => !protocol || protocol.supportedPreferments.includes(t);
     const fits = (t: PrefermentType) => t === 'none' || !eatTime || prefermentFitsAt(t as 'biga'|'poolish', eatTime);
+    // Round 55 (owner rule; Montréal's first Custom bake opened on Biga "Fits your timing"): a preferment is preselected
+    // only when the baker chose it before; never one the baker did not choose.
     if (last && allowed(last) && fits(last)) return {type: last, why: 'last'};
-    if (!eatTime) return null;
-    const first = (['biga','poolish','none'] as PrefermentType[]).find(t => allowed(t) && fits(t));
-    return first ? {type: first, why: first === last ? 'last' : 'fits'} : null;
+    return null;
   }
   function prefermentFitsAt(type: 'biga'|'poolish', bake: Date): boolean {
     if (!styleKey) return false;
@@ -4661,7 +4673,9 @@ export default function Home() {
     setReviewMode(false);
     // Creating a recipe always opens the Recipe; a pending resume-to-Now is for a bake already generated.
     resumeToNow.current = false;
-    if (!recipeGenerated && eatTime && nameHour === undefined) setNameHour(eatTime.getHours());
+    // Round 55 (Montréal: "Soirée pizza" stayed after the bake moved to 12:30): the automatic title follows the bake's
+    // hour each time the recipe is made, unless the baker named the bake.
+    if (eatTime && !bakeName.trim() && (nameHour === undefined || recipeGenerated)) setNameHour(eatTime.getHours());
     setRecipeGenerated(true);
     styleSwitchAnswered.current = false; switchFromRef.current = null;
     setProtocolStale(false);setExecutionClash(false);
@@ -5877,6 +5891,10 @@ export default function Home() {
     ...(recipe?.preferment&&(prefermentType==='poolish'||prefermentType==='biga')?(()=>{const d=stageYeastDoses([recipe.preferment.prefYeastGrams,recipe.preferment.finalYeastGrams??0],locale);return {yeastStages:{pref:d.parts[0],final:d.parts[1],name:prefermentType}};})():{})}:null;
   const planSettled=recipeGenerated&&!protocolStale&&!planEdit&&!replanReturn&&!weekdayHost&&!planReplanPending&&!decisionSheet&&['recipe','shopping','protocol','service'].includes(destination);
   useEffect(()=>{if(planSettled&&!planRegenPending.current&&currentPlanSnap)acceptedSnapRef.current=currentPlanSnap;});
+  // Round 55 (Bangkok: a reload opened on My bake › Bake time, and the move read only "Plan updated · Bake Fri 18 Dec ·
+  // 8:00pm" while the take-out and the preheat moved too): the restored plan, while it is still the plan the recipe was
+  // made with, is the plan the baker has, wherever the page opened.
+  useEffect(()=>{if(!acceptedSnapRef.current&&recipeGenerated&&!protocolStale&&!planRegenPending.current&&currentPlanSnap&&acceptedPlan&&eatTime&&acceptedPlan.bakeAt===+eatTime&&acceptedPlan.startTime===+startTime)acceptedSnapRef.current=currentPlanSnap;});
   // Round 52 (7, Edinburgh: after a reload a bake-time move said only "Plan updated · Bake Sun 11:00am" while the yeast
   // went 1.2 → 1.8 g): the amounts the baker has are known again once the restored plan is settled.
   useEffect(()=>{if(planSettled&&!acceptedAmountsRef.current&&recipe)acceptedAmountsRef.current={yeast:recipeYeastTotal(recipe),flour:recipe.flour,yeastType,numItems};});
