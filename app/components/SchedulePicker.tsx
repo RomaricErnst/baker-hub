@@ -10830,7 +10830,12 @@ function FermentedSchedulePicker({ onPlanSearchingChange, starterLocationAnswere
           ? <>{+draftMix-draftPrefOffset*hour===+pendingStart-prefOffsetH*hour
               // The preferment by its name (round 20: « Préferment recalé à » read as jargon).
               ? (isFr?(prefermentType==='biga'?'Biga inchangée à ':'Poolish inchangé à '):(prefermentType==='biga'?'Biga unchanged at ':'Poolish unchanged at '))
-              : (isFr?(prefermentType==='biga'?'Biga déplacée à ':'Poolish déplacé à '):(prefermentType==='biga'?'Biga moved to ':'Poolish moved to '))}{fmtCardDT(new Date(+draftMix-draftPrefOffset*hour),isFr)}{+draftMix-draftPrefOffset*hour===+pendingStart-prefOffsetH*hour?(isFr?' — compatible avec ce pétrissage.':' — compatible with this mixing time.'):'.'}</>
+              : (isFr?(prefermentType==='biga'?'Biga déplacée à ':'Poolish déplacé à '):(prefermentType==='biga'?'Biga moved to ':'Poolish moved to '))}{fmtCardDT(new Date(+draftMix-draftPrefOffset*hour),isFr)}{+draftMix-draftPrefOffset*hour===+pendingStart-prefOffsetH*hour?(isFr?' — compatible avec ce pétrissage.':' — compatible with this mixing time.'):'.'}
+              {/* Round 56 (owner, Montréal: kneading 30 min later started the poolish 30 min earlier, at her wake-up, with no
+                  word why): one reason line, only when a later knead moves the preferment earlier. */}
+              {+draftMix>+pendingStart&&+draftMix-draftPrefOffset*hour<+pendingStart-prefOffsetH*hour&&<span data-pref-earlier-why style={{display:'block'}}>{prefermentType==='biga'
+                ?(isFr?'La biga commence plus tôt pour être mûre au nouveau pétrissage.':'The biga starts earlier so it is ripe at the new knead.')
+                :(isFr?'Le poolish commence plus tôt pour être mûr au nouveau pétrissage.':'The poolish starts earlier so it is ripe at the new knead.')}</span>}</>
           :dirty&&editingRow!=='mix'&&+times.start!==+pendingStart?<>{isFr?'Pétrissage recalé à ':'Mixing moved to '}{fmtCardDT(times.start,isFr)}.</>:null;
         const batchConflict=(isSourdough?starterPreview?.validation.schedule:preview?.schedule)?.batchTimingConflict;
         // Simple resolves clashes in its one decision card above the plan.

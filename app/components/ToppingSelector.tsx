@@ -945,6 +945,7 @@ const LOCATIONS = [
   { key: 'uk',           label: 'UK', labelFr: 'Royaume-Uni' },
   { key: 'us',           label: 'US', labelFr: 'États-Unis' },
   { key: 'australia',    label: 'Australia', labelFr: 'Australie' },
+  { key: 'canada',       label: 'Canada', labelFr: 'Canada' },
   { key: 'international',label: 'International', labelFr: 'International' },
 ];
 

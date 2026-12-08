@@ -8,7 +8,7 @@ import { blendSuggestions } from '../lib/blendSuggestions';
 import { archivedBlendSelections } from '../lib/flourRecovery';
 import { FLOUR_DB, type FlourEntry } from '@/lib/flourDatabase';
 import UnitInput from './UnitInput';
-import { formatPercent, usReader, ukReader } from '../utils/units';
+import { formatPercent, usReader, ukReader, canadaReader } from '../utils/units';
 import { type RiseBand } from '../utils/riseBand';
 import { type RecentFlour, flourKey, blendParts, flourDay, flourDate, recentFloursTitle } from '../utils/recentFlours';
 
@@ -916,6 +916,8 @@ export default function FlourPicker({ blend, onBlendChange, bakeType = 'pizza', 
   // Round 48 (10): local flours first for a British or American reader (the catalogue led with Italian and French flours).
   const localIds = ((): string[] => {
     const us = usReader(), uk = ukReader();
+    // Round 56: Canadian mills first for a Canadian reader.
+    if (canadaReader()) return bakeType === 'bread' ? ['robin_hood_bread', 'rogers_bread', 'five_roses_ap'] : ['robin_hood_bread'];
     if (us) return bakeType === 'bread' ? ['ka_bread', 'bobs_artisan_bread', 'gold_medal_bread'] : ['ka_00', 'ka_bread', 'central_00'];
     if (uk) return bakeType === 'bread' ? ['marriages_strong', 'allinson_bread', 'waitrose_bread'] : [];
     return [];

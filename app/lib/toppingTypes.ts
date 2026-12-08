@@ -74,7 +74,7 @@ export type StyleKey =
 
 export type ShoppingContext =
   | 'singapore' | 'france' | 'uk'
-  | 'us' | 'australia' | 'international'
+  | 'us' | 'australia' | 'canada' | 'international'
 
 export type ShopEntry = {
   shops: string[]
