@@ -462,28 +462,33 @@ function nextWords(key: string, label: string, fr: boolean): string {
  *  readers get the whole sentence (`full`): "Now: in the fridge · out at 3:30pm, in 5 h 30" / « Maintenant : au frigo ·
  *  sortie à 15h30, dans 5 h 30 ». The next step is the caller's (the clock's mark, `clockMark`), so it never moves on a
  *  tick. Null before the dough is made or after the bake. */
-export function nowState(model: BakeLineModel, now: number, next: { key: string; label: string; at: number } | null, locale: string, opts?: { outEarly?: boolean }): { text: string; time: string; full: string; left: string; due?: boolean } | null {
+export function nowState(model: BakeLineModel, now: number, next: { key: string; label: string; at: number } | null, locale: string, opts?: { outEarly?: boolean; early?: { at: number; since?: number } }): { text: string; time: string; full: string; left: string; due?: boolean } | null {
   const fr = isFr(locale);
   const found = model.spells.find(s => s.from <= now && now < s.to && !s.preferment) ?? null;
   // Round 52 (2): the dough's place follows a take-out ticked early ("Out of the fridge · preheat 5:45pm").
-  const spell = found && opts?.outEarly && found.kind === 'fridge' ? { ...found, kind: 'out' as LineSpellKind } : found;
+  // Round 55: any fridge step ticked early (the balls into the fridge too), by the place of the spell it starts.
+  const earlySpell = opts?.early ? model.spells.find(s => !s.preferment && Math.abs(s.from - opts.early!.at) <= 15 * 60000) ?? null : null;
+  const spell = earlySpell && found ? { ...found, kind: earlySpell.kind } : found && opts?.outEarly && found.kind === 'fridge' ? { ...found, kind: 'out' as LineSpellKind } : found;
   if (!spell || !next) return null;
+  const since = earlySpell && opts?.early?.since !== undefined && (spell.kind === 'out' || spell.kind === 'fridge')
+    ? ` ${fr ? 'depuis' : 'since'} ${formatClock(new Date(opts.early.since), locale)}` : '';
   // Round 52 (1): a next step whose time has come (a fold due now, a fold a few minutes late) reads "Rising · fold 1 now" /
   // « En pousse · rabat 1 maintenant », never "in 0 min"; it read "Now: Let the dough rise" once the fold's time passed.
   if (quarter(next.at) <= now || next.at <= now) {
     const what = next.label.charAt(0).toLowerCase() + next.label.slice(1);
-    const place = PLACE_SHORT[spell.kind][fr ? 0 : 1];
+    const place = PLACE_SHORT[spell.kind][fr ? 0 : 1] + since;
     return { text: `${place} · ${what} ${fr ? 'maintenant' : 'now'}`, time: '', left: '', due: true,
-      full: fr ? `Maintenant : ${PLACE[spell.kind][0]} · ${what} maintenant` : `Now: ${PLACE[spell.kind][1]} · ${what} now` };
+      full: fr ? `Maintenant : ${PLACE[spell.kind][0]}${since} · ${what} maintenant` : `Now: ${PLACE[spell.kind][1]}${since} · ${what} now` };
   }
-  const left = formatCountdown((quarter(next.at) - now) / HOUR, locale);
+  // Round 55: the same count as the step's own line (to the quarter-hour time, by 5 min).
+  const left = formatCountdown(Math.max(300000, Math.round((quarter(next.at) - now) / 300000) * 300000) / HOUR, locale);
   const time = formatClock(new Date(quarter(next.at)), locale);
   const words = nextWords(next.key, next.label, fr);
   const short = words.replace(/ (?:at|à)$/, '');
-  const place = PLACE_SHORT[spell.kind][fr ? 0 : 1];
+  const place = PLACE_SHORT[spell.kind][fr ? 0 : 1] + since;
   return {
     text: `${place} · ${short}`, time, left,
-    full: fr ? `Maintenant : ${PLACE[spell.kind][0]} · ${words} ${time}, dans ${left}` : `Now: ${PLACE[spell.kind][1]} · ${words} ${time}, in ${left}`,
+    full: fr ? `Maintenant : ${PLACE[spell.kind][0]}${since} · ${words} ${time}, dans ${left}` : `Now: ${PLACE[spell.kind][1]}${since} · ${words} ${time}, in ${left}`,
   };
 }
 /** The bar's place words, short enough for one line at 320 px. */

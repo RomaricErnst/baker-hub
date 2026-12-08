@@ -114,6 +114,11 @@ export function BakeLineList({ model, fr, renderRow, after, before, done }: {
   </div>;
 }
 
+/** Round 55: the text size on screen against the strip's 12 px (1.4 at text 140 %), read from the element itself. */
+function fontScale(el: HTMLElement | null): number {
+  if (!el || typeof getComputedStyle === 'undefined') return 1;
+  return Math.max(1, (parseFloat(getComputedStyle(el).fontSize) || 16) / 16);
+}
 function useWidth(initial: number) {
   const ref = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(initial);
@@ -276,10 +281,13 @@ export function stripSegments(model: BakeLineModel, locale: string): StripSegmen
     const name = (pref.find(s => s.label)?.label ?? '').split(' · ')[0] || (fr ? 'Préferment' : 'Preferment');
     segs.push({ key: 'pref', kind: 'room', place: 'pref', from, to, label: `${name} ${durationWords(to - from, locale)}` });
   }
+  // Round 55 (Montréal: an unnamed "2 h 30"): the first room spell after the mix is the bulk, « Pointage ».
+  const word = (kind: LineSpellKind, first: boolean) => kind === 'room' && first ? (fr ? 'Pointage' : 'Bulk') : STRIP_WORD[kind][fr ? 0 : 1];
   model.spells.filter(s => !s.preferment).forEach((s, i) => {
     const last = segs[segs.length - 1];
-    if (last && last.place === s.kind && last.to === s.from) { last.to = s.to; last.label = `${STRIP_WORD[s.kind][fr ? 0 : 1]} ${durationWords(last.to - last.from, locale)}`; return; }
-    segs.push({ key: `s${i}`, kind: s.kind, place: s.kind, from: s.from, to: s.to, label: s.kind === 'oven' ? '' : `${STRIP_WORD[s.kind][fr ? 0 : 1]} ${durationWords(s.to - s.from, locale)}` });
+    const firstRoom = s.kind === 'room' && !segs.some(x => x.place !== 'pref');
+    if (last && last.place === s.kind && last.to === s.from) { last.to = s.to; last.label = `${last.label.replace(/\s\d.*$/, '')} ${durationWords(last.to - last.from, locale)}`; return; }
+    segs.push({ key: `s${i}`, kind: s.kind, place: s.kind, from: s.from, to: s.to, label: s.kind === 'oven' ? '' : `${word(s.kind, firstRoom)} ${durationWords(s.to - s.from, locale)}` });
   });
   // The oven closes the strip even when the bake's length is not known.
   if (!segs.some(s => s.kind === 'oven')) { const bake = model.rows.find(r => r.bake); if (bake) segs.push({ key: 'oven', kind: 'oven', place: 'oven', from: +bake.at, to: +bake.at + 60000, label: '' }); }
@@ -293,8 +301,8 @@ function durationWords(ms: number, locale: string): string {
 }
 /** Round 46 (C): hide the strip when the dough goes to fewer than two places besides the oven and the bake is 12 h or less. */
 export function stripShown(model: BakeLineModel): boolean {
-  const places = new Set(stripSegments(model, 'en').filter(s => s.kind !== 'oven').map(s => s.place));
-  return places.size >= 2 || model.to - model.from > 12 * 3600000;
+  // Round 55 (Bangkok: the same-day loaf had no strip): every plan with a place for the dough shows it.
+  return stripSegments(model, 'en').some(s => s.kind !== 'oven');
 }
 
 /** Widths: every labelled segment gets room for its words, the rest of the width goes by the square root of its length. */
@@ -303,7 +311,9 @@ export function stripLayout(segs: StripSegment[], width: number, labelPx: (label
   // Round 48 (7): every segment keeps a word: its label, else its length alone ("2 h 45"), else nothing (the shortest
   // segments give way first, to their length before their label).
   // The preferment keeps its name ("Poolish"), the dough's places their length.
-  const dur = segs.map(s => s.place === 'pref' ? s.label.split(' ')[0] : s.label.replace(/^\D+\s/, ''));
+  // Round 55 (Montréal, Sydney): a segment too narrow for its words keeps its place word ("Bulk", "Out"), never a bare
+  // length ("2 h" read as a time to wait, "oom" was a clipped "Room").
+  const dur = segs.map(s => s.place === 'pref' ? s.label.split(' ')[0] : s.label.replace(/\s\d.*$/, ''));
   // Round 52 (P2, testers in Edinburgh, Nantes, Singapore): every segment says its place where it can ("Room 2 h 45",
   // "Fridge 7 h 30"; a bare "2 h 45" or an unnamed fridge spell was unclear), and proportion is kept as order: a longer
   // spell is never narrower than a shorter one (Nantes read "3 h" wider than "5 h"). Each segment starts with its full
@@ -355,7 +365,10 @@ export function BakeLineStrip({ model, now, left, until, due, mixed, locale }: {
   const fr = locale.startsWith('fr');
   const segs = stripSegments(model, locale);
   if (!segs.length) return null;
-  const layout = stripLayout(segs, width, label => label.length * 6.5);
+  // Round 55 (Sydney, text at 140 %): words are measured at the text size on screen, so a label that does not fit drops
+  // instead of being clipped, and the countdown keeps its own line.
+  const scale = fontScale(ref.current);
+  const layout = stripLayout(segs, width, label => label.length * 6.5 * scale);
   const at = (t: number) => {
     const i = segs.findIndex(s => s.from <= t && t < s.to);
     if (i < 0) return t < segs[0].from ? 0 : width;
@@ -371,7 +384,7 @@ export function BakeLineStrip({ model, now, left, until, due, mixed, locale }: {
   // Round 52 (1): a step due now reads "fold 1 now" / « Rabat 1 maintenant » (never "0 min until fold 1").
   const leftText = nowX !== null && due && until ? (fr ? `${until.charAt(0).toUpperCase()}${until.slice(1)} maintenant` : `${until} now`)
     : nowX !== null && left ? (until ? (fr ? `${until.charAt(0).toUpperCase()}${until.slice(1)} dans ${left}` : `${left} until ${until}`) : (fr ? `encore ${left}` : `${left} left`)) : null;
-  const lw = leftText ? leftText.length * 6.6 : 0;
+  const lw = leftText ? leftText.length * 6.6 * scale : 0;
   const day = (ms: number) => new Date(ms).toLocaleDateString(fr ? 'fr-FR' : enDateTag(), { weekday: 'short' });
   // Round 48 (7): the left end is the dough's own start ("Mixed Sat 7:00am", or the preferment's), never a starter feed
   // days before it.
@@ -382,20 +395,20 @@ export function BakeLineStrip({ model, now, left, until, due, mixed, locale }: {
   const bakeRow = model.rows.find(r => r.bake);
   const bakeAt = bakeRow ? +bakeRow.at : model.to;
   const end = `${fr ? 'Cuisson' : 'Bake'} ${day(bakeAt)} ${formatClock(new Date(bakeAt), locale)}`;
-  return <div ref={ref} data-bake-strip aria-hidden="true" style={{ position: 'relative', width: '100%', paddingTop: leftText && nowX !== null ? 18 : 6 }}>
-    {leftText && nowX !== null && <span data-strip-left style={{ position: 'absolute', top: 0, left: Math.min(Math.max(0, nowX - lw / 2), Math.max(0, width - lw)), fontSize: 12, lineHeight: '14px', color: 'var(--ash)', whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>{leftText}</span>}
-    <div style={{ position: 'relative', height: 26, display: 'flex', borderRadius: 6, overflow: 'hidden', border: '1px solid var(--border)', boxSizing: 'border-box' }}>
+  return <div ref={ref} data-bake-strip aria-hidden="true" style={{ position: 'relative', width: '100%', paddingTop: leftText && nowX !== null ? Math.ceil(18 * scale) : 6 }}>
+    {leftText && nowX !== null && <span data-strip-left style={{ position: 'absolute', top: 0, maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis', left: Math.min(Math.max(0, nowX - lw / 2), Math.max(0, width - lw)), fontSize: 12, lineHeight: '14px', color: 'var(--ash)', whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>{leftText}</span>}
+    <div style={{ position: 'relative', height: Math.max(26, Math.ceil(18 * scale) + 8), display: 'flex', borderRadius: 6, overflow: 'hidden', border: '1px solid var(--border)', boxSizing: 'border-box' }}>
       {segs.map((s, i) => { const L = layout[i]; const st = SEG[s.kind];
         // Round 50 (9): the Now tick never covers a word: the word moves to the side of the segment away from the tick,
         // else its short form, else none.
         const word = L.showLabel ? s.label : L.short ?? '';
         let shown = word, justify: 'center' | 'flex-start' | 'flex-end' = 'center';
         if (word && nowX !== null && nowX > L.x0 && nowX < L.x1) {
-          const lw = word.length * 6.5, c = (L.x0 + L.x1) / 2;
+          const lw = word.length * 6.5 * scale, c = (L.x0 + L.x1) / 2;
           if (Math.abs(nowX - c) < lw / 2 + 4) {
             const leftRoom = nowX - L.x0 - 6, rightRoom = L.x1 - nowX - 6;
-            const fit = (t: string) => t.length * 6.5;
-            const alt = L.short ?? (s.place === 'pref' ? s.label.split(' ')[0] : s.label.replace(/^\D+\s/, ''));
+            const fit = (t: string) => t.length * 6.5 * scale;
+            const alt = L.short ?? (s.place === 'pref' ? s.label.split(' ')[0] : s.label.replace(/\s\d.*$/, ''));
             if (leftRoom >= lw) justify = 'flex-start'; else if (rightRoom >= lw) justify = 'flex-end';
             else if (alt && leftRoom >= fit(alt)) { shown = alt; justify = 'flex-start'; } else if (alt && rightRoom >= fit(alt)) { shown = alt; justify = 'flex-end'; }
             else shown = '';
@@ -406,7 +419,7 @@ export function BakeLineStrip({ model, now, left, until, due, mixed, locale }: {
           display: 'flex', alignItems: 'center', justifyContent: justify, padding: justify === 'center' ? undefined : '0 4px', overflow: 'hidden', whiteSpace: 'nowrap', fontSize: 12, fontWeight: 600, color: 'var(--char)', fontVariantNumeric: 'tabular-nums',
           borderLeft: i > 0 ? '1px solid var(--warm)' : undefined }}>{shown}</span>; })}
     </div>
-    {nowX !== null && <span data-strip-now data-strip-now-before={before || undefined} style={{ position: 'absolute', left: before ? -5 : nowX - 1, top: leftText ? 15 : 3, width: 2, height: 32, background: 'var(--char)', borderRadius: 1 }} />}
+    {nowX !== null && <span data-strip-now data-strip-now-before={before || undefined} style={{ position: 'absolute', left: before ? -5 : nowX - 1, top: leftText ? Math.ceil(15 * scale) : 3, width: 2, height: 32, background: 'var(--char)', borderRadius: 1 }} />}
     <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, marginTop: 4, fontSize: 12, color: 'var(--ash)', whiteSpace: 'nowrap' }}>
       <span data-strip-start>{start}</span><span data-strip-end>{end}</span>
     </div>

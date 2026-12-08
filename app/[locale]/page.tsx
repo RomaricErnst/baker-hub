@@ -1411,7 +1411,7 @@ export default function Home() {
   ]);
   const [bakePhotoUrl, setBakePhotoUrl] = useState<string | null>(null);
   const [bakedDone, setBakedDone] = useState(false);
-  const [guideClock, setGuideClock] = useState<{kind:'now'|'next';title:string;at:number;cooking?:boolean;done?:number[];action?:boolean;nextAction?:{title:string;at:number}|null}|null>(null);
+  const [guideClock, setGuideClock] = useState<{kind:'now'|'next';title:string;at:number;cooking?:boolean;done?:number[];action?:boolean;nextAction?:{title:string;at:number}|null;tickedAt?:Record<string,number>}|null>(null);
   const [lineStepRequest] = useState<{at:number;n:number}|null>(null);
   // The journal entry the bake on screen belongs to, set in the same update as the bake's own state, so
   // its guide ticks and snapshot never land on another bake while switching (17 Nov 2026 retention round 2).
@@ -5974,15 +5974,23 @@ export default function Home() {
   // action (a fold inside the rise included), never the wait itself.
   const clockNext = guideClock ? (guideClock.action===false&&guideClock.nextAction ? guideClock.nextAction : {title:guideClock.title,at:guideClock.at}) : null;
   const barNext = barWait&&guideClock?.nextAction ? guideClock.nextAction : guideClock&&guideClock.kind==='next' ? clockNext : null;
+  // Round 55 (Montréal, Bangkok): the next fridge step (balls in, take-out) ticked before its time moves the dough there:
+  // the bar's place, the strip's Now tick at the start of that spell, and "since" the tick's own time.
+  const barEarly = (()=>{
+    if(!barLineModel)return null;
+    const now=Date.now();
+    const row=barLineModel.rows.find(r=>+r.at>now&&r.keys.some(k=>/^cold-(in|out)/.test(k)));
+    if(!row||!guideClock?.done?.some(t=>Math.abs(t-+row.at)<=15*60000))return null;
+    const planned=Object.keys(guideClock.tickedAt??{}).map(Number).find(t=>Math.abs(t-+row.at)<=15*60000);
+    const since=planned!==undefined?guideClock.tickedAt![String(planned)]:undefined;
+    return {at:+row.at,since:since!==undefined&&since<=now?since:undefined};
+  })();
   const barNowLine = (()=>{
     if(!barLineModel||!barNext||bakedDone)return null;
     const at=Math.round(barNext.at/900000)*900000;
     const row=barLineModel.rows.find(r=>+r.at===at);
-    // Round 52 (2): the last take-out ticked before its time: the dough is out of the fridge.
-    const outs=barLineModel.rows.filter(r=>r.keys.some(k=>/^cold-out/.test(k)));
-    const lastOut=outs[outs.length-1];
-    const outEarly=!!lastOut&&+lastOut.at>Date.now()&&!!guideClock?.done?.some(t=>Math.abs(t-+lastOut.at)<=15*60000);
-    return nowState(barLineModel,Date.now(),{key:row?.keys[0]??'',label:barNext.title,at:barNext.at},locale,{outEarly});
+    // Round 52 (2) / round 55: a fridge step (into or out of) ticked before its time: the dough is where the tick put it.
+    return nowState(barLineModel,Date.now(),{key:row?.keys[0]??'',label:barNext.title,at:barNext.at},locale,{early:barEarly??undefined});
   })();
   // Round 46 (C): the strip has no dots: the caption and the dots' tap targets went with them (steps live in Preparation).
   const journeyNext = (()=>{
@@ -6022,7 +6030,7 @@ export default function Home() {
     stepLabel={showStepInBar?currentSubsection:undefined} steps={journeySteps} recipeReady={!!recipeGenerated} summary={journeySummary} nextStep={journeyNext}
     headline={styleKey?(qtyChosen?bakeHeadline(bakeType,styleKey,numItems,eatTime,locale):styleDisplayName(styleKey)):undefined} bakeTimeSet={!!eatTime}
     // Round 46 (C): the strip of the dough's places replaces the dots; hidden on a short bake with one place.
-    line={barLineModel&&stripShown(barLineModel)?<BakeLineStrip model={barLineModel} now={Date.now()} left={barNowLine?.left} due={!!barNowLine?.due} mixed={!!mixExecution||execution?.method==='none'} until={barNext?(()=>{const t=barStepTitle(barNext.title);return t.charAt(0).toLowerCase()+t.slice(1);})():null} locale={locale}/>:undefined} /> : null;
+    line={barLineModel&&stripShown(barLineModel)?<BakeLineStrip model={barLineModel} now={barEarly?Math.max(Date.now(),barEarly.at):Date.now()} left={barNowLine?.left} due={!!barNowLine?.due} mixed={!!mixExecution||execution?.method==='none'} until={barNext?(()=>{const t=barStepTitle(barNext.title);return t.charAt(0).toLowerCase()+t.slice(1);})():null} locale={locale}/>:undefined} /> : null;
 
   // Toppings are planned with the dough, before buying: Recipe → Toppings → Shopping list.
   // A plain loaf (tartine family) goes on to the Shopping list; its tartines stay optional in Your bake
