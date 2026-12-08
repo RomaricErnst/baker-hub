@@ -75,7 +75,10 @@ for(const lang of ['en','fr']){
    if(await page.locator('#step-3 [role="button"][aria-pressed="true"]').count()===0)await page.locator('#step-3 [role="button"][aria-pressed="false"]').first().tap();
    await expect(page.locator('#step-3:visible').getByRole('heading',{name:L('Kneading','Pétrissage'),exact:true})).toBeVisible();
    const order=[6,8,7];
-   for(const id of order){await fwd(page).tap();await expect(page.locator(`#step-${id}:visible`)).toBeVisible({timeout:15000});}
+   for(const id of order){
+    // Round 55 (owner rule): nothing is preselected on Preferment for a first Custom bake: the baker taps one.
+    if(await page.locator('#step-8:visible').count()&&await fwd(page).isDisabled())await page.locator('#step-8:visible').getByRole('button',{name:/^(Poolish)/}).first().tap();
+    await fwd(page).tap();await expect(page.locator(`#step-${id}:visible`)).toBeVisible({timeout:15000});}
    // Back again, one page at a time, to Kneading.
    for(const id of [8,6]){await page.locator('.bh-back-action:visible').first().tap();await expect(page.locator(`#step-${id}:visible`)).toBeVisible();}
    await page.locator('.bh-back-action:visible').first().tap();

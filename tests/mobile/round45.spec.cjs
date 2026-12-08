@@ -67,8 +67,10 @@ for(const lang of ['en','fr']){
     if(await fwd(page).isDisabled()){const flour=page.getByText('Caputo Pizzeria',{exact:true}).filter({visible:true});if(await flour.count())await flour.first().tap();}
     await fwd(page).tap();await page.waitForTimeout(400);
    }
-   await expect(page.locator('#step-8:visible [aria-pressed="true"] [data-carry-tag]')).toContainText(L('Fits your timing','Adapté à votre timing')); // round 48 (10): "Biga · fits your timing"
-   await walkToFineTune(page,null);
+   // Round 55 (owner rule): nothing preselected without a choice (the old key is not read either); the baker taps Biga.
+   await expect(page.locator('#step-8:visible [aria-pressed="true"]')).toHaveCount(0);
+   await expect(page.locator('#step-8:visible [data-carry-tag]')).toHaveCount(0);
+   await walkToFineTune(page,'Biga');
    // 5: every chip on one row.
    const chips=page.locator('[data-finetune-chips]:visible button');
    await expect(chips).toHaveText([L('+ Oil','+ Huile'),L('+ Sugar','+ Sucre'),L('+ Water','+ Eau'),L('+ Fridge','+ Frigo')]);
@@ -77,8 +79,8 @@ for(const lang of ['en','fr']){
    await expect(page.locator('[data-finetune-chip="temps"]')).toHaveAttribute('aria-label',L('Show fridge & temperatures','Afficher le frigo et les températures'));
    await noOverflow(page);
    await create(page);
-   // 4: a preselection walked past is not remembered as the baker's choice.
-   expect((await lastStore(page)).prefChosenPizza).toBeUndefined();
+   // 4: only a tapped preferment is remembered as the baker's choice.
+   expect((await lastStore(page)).prefChosenPizza).toBe('biga');
    // 6: 28 °C with a spiral: ice, not most of the water from the fridge.
    await expect(page.getByText(L(/^\d+ g room-temperature water \+ \d+ g ice/,/^\d+\s?g d’eau à température ambiante \+ \d+\s?g de glace/)).first()).toBeVisible();
    await expect(page.getByText(L(/from the fridge \+/,/sortis du réfrigérateur \+/))).toHaveCount(0);

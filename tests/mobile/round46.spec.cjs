@@ -84,9 +84,11 @@ for(const lang of ['en','fr']){
    await expect(cards.nth(1)).toHaveAttribute('data-selected','true');
    await expect.poll(async()=>{const b=(await stored(page))?.flourBlend;return [b?.brandProduct,b?.flour2];}).toEqual(['Caputo Pizzeria',null]);
    // The catalogue: "How long will it rise?" in words.
+   // Round 55 (owner): the rise is the first filter, inside the folded Filters.
+   await flour.locator('summary').filter({hasText:L('Filters','Filtres')}).first().tap();
    await flour.locator('[data-rise-chip="days"]').tap();
    await expect(flour.locator('[data-rise-chip="days"]')).toHaveAttribute('aria-pressed','true');
-   await expect(flour.locator('[data-flour-fit]').first()).toHaveText(L('A good fit for 2–3 days in the fridge','Convient bien à 2–3 jours au frigo'));
+   await expect(flour.locator('[data-flour-fit]').first()).toHaveText(L('Holds 2–3 days in the fridge','Tient 2–3 jours au frigo')); // round 55: the plain tag
    await flour.locator('[data-flour-card][data-selected=true] [data-change-blend]').tap();
    await expect(flour.locator('[data-blend-page]')).toBeVisible();
    await noOverflow(page);
@@ -165,7 +167,7 @@ for(const lang of ['en','fr']){
    expect(errors).toEqual([]);
   });
 
-  test('D: a same-day focaccia: no strip; during the rise the bar says where the dough is; a wait has no Step done',async({page})=>{
+  test('D: a same-day focaccia: its strip (round 55); during the rise the bar says where the dough is; a wait has no Step done',async({page})=>{
    test.setTimeout(180000);
    await start(page,SGT('2026-12-05T08:30'),lang,{last:{ovenBread:'standard_bread',mixer:'hand',kitchenTemp:24}});
    await page.getByRole('button',{name:L('Bread & meals','Pain & repas'),exact:true}).tap();
@@ -181,7 +183,8 @@ for(const lang of ['en','fr']){
    const bar=page.locator('.bh-bake-navigator-trigger:visible').first();
    await expect(bar).toContainText(L('Rising · ','En pousse · '));
    await expect(bar).not.toContainText(L(' · now',' · maintenant'));
-   await expect(page.locator('[data-navigator-line]')).toHaveCount(0);
+   // Round 55 (Bangkok): a same-day plan shows its strip too.
+   await expect(page.locator('[data-bake-strip]')).toHaveCount(1);
    // The rise (a wait) has no tick.
    const rise=page.locator('section[data-guide-phase="preparation"][data-guide-action="false"], section[data-guide-phase="preparation"]:not([data-guide-action])').first();
    await rise.getByRole('button').first().tap();
