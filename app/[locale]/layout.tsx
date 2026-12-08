@@ -7,6 +7,7 @@ import { notFound } from 'next/navigation';
 import { routing } from '@/i18n/routing';
 import { SITE_URL, pageMetadata } from '../lib/siteMeta';
 import ServiceWorkerRegistration from '../components/ServiceWorkerRegistration';
+import LargeTextFlag from '../components/LargeTextFlag';
 
 // Figtree for interface text is declared in globals.css from /fonts/figtree-latin.woff2 and
 // preloaded in the head below: next/font announced it only in the streamed page data, so the
@@ -73,6 +74,7 @@ export default async function LocaleLayout({
           {children}
         </NextIntlClientProvider>
         <ServiceWorkerRegistration />
+        <LargeTextFlag />
       </body>
     </html>
   );

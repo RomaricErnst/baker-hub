@@ -9846,8 +9846,8 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
         <div data-busy-chips style={{display:'flex',flexWrap:'wrap',gap:8}}>
           {(()=>{
             const chip=(kind:'sleep'|'weekday',on:boolean,label:string,onTap:()=>void,editOpen:boolean,onEdit:()=>void,extra?:Record<string,string|number>)=>
-              <span key={kind} data-busy-row={kind} {...extra} style={{display:'inline-flex',alignItems:'stretch',borderRadius:22,border:on?'1.5px solid var(--terra)':'1px solid var(--border)',background:on?'var(--cream)':'transparent',maxWidth:'100%'}}>
-                <button type="button" data-busy-chip={kind} aria-pressed={on} onClick={onTap} style={{minHeight:44,padding:on?'0 4px 0 14px':'0 14px',border:0,background:'transparent',font:'inherit',fontSize:15,fontWeight:on?600:500,color:'var(--char)',whiteSpace:'nowrap',cursor:'pointer'}}>
+              <span key={kind} data-busy-row={kind} {...extra} style={{display:'inline-flex',alignItems:'stretch',minWidth:0,borderRadius:22,border:on?'1.5px solid var(--terra)':'1px solid var(--border)',background:on?'var(--cream)':'transparent',maxWidth:'100%'}}>
+                <button type="button" data-busy-chip={kind} aria-pressed={on} onClick={onTap} style={{minHeight:44,minWidth:0,padding:on?'6px 4px 6px 14px':'6px 14px',border:0,background:'transparent',font:'inherit',fontSize:15,fontWeight:on?600:500,color:'var(--char)',whiteSpace:'normal',overflowWrap:'anywhere',textAlign:'left',cursor:'pointer'}}>
                   {on&&<span aria-hidden="true">{'✓ '}</span>}{label}
                 </button>
                 {on&&<button type="button" data-busy-edit={kind} aria-expanded={editOpen} aria-label={isFr?`Modifier les heures de ${kind==='sleep'?'Sommeil':'Journées en semaine'}`:`Edit hours for ${kind==='sleep'?'Asleep':'Weekday daytimes'}`} onClick={onEdit}

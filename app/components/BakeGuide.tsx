@@ -623,7 +623,9 @@ function StepCard({
               button (at 320–375 px the old grid put it in the narrow column, two lines high, outlined). A title too
               long for one line at 320 px reads "Next step →"; the title stays its accessible name. */}
           {!final && (() => { const full = nextLabel ?? (fr ? 'Étape suivante' : 'Next step'); const shown = barStepTitle(full); const cta = oneLineCta(shown.length <= NEXT_TITLE_FITS ? shown : (fr ? 'Étape suivante' : 'Next step')); const primary = !(batchCompletion && !done);
-            return <button type="button" className={`bh-guide-next ${cta.className}`} aria-label={`${full} →`} onClick={onNext} style={primary ? {...NEXT_CTA,flex:1,minWidth:0,width:'auto',minHeight:48,padding:'12px 16px'} : {...SECONDARY_CTA,flex:1,minWidth:0,width:'auto',minHeight:48,padding:'12px 16px',color:'var(--char)',fontWeight:600}}>{cta.children}</button>; })()}
+            // Round 55 (Sydney, WCAG 2.5.3): the accessible name starts with the words on the button.
+            const seen = shown.length <= NEXT_TITLE_FITS ? shown : (fr ? 'Étape suivante' : 'Next step');
+            return <button type="button" className={`bh-guide-next ${cta.className}`} aria-label={seen === full ? `${full} →` : `${seen}${fr ? ' : ' : ': '}${full} →`} onClick={onNext} style={primary ? {...NEXT_CTA,flex:1,minWidth:0,width:'auto',minHeight:48,padding:'12px 16px'} : {...SECONDARY_CTA,flex:1,minWidth:0,width:'auto',minHeight:48,padding:'12px 16px',color:'var(--char)',fontWeight:600}}>{cta.children}</button>; })()}
         </nav>}
         </div>
         {after}
@@ -657,6 +659,7 @@ export function FitCta({ full, short, shorter, bare, name, onClick, style, data,
     // Measured with the button's own font (no hidden copy inside it: that would read as cut text). Two lines: the words
     // are wrapped as the browser wraps them (greedy, by word), so a label that needs a third line is never shown.
     const check = () => {
+      const large = document.documentElement.classList.contains('bh-large-text');
       // Round 48: measured on laid-out text (the canvas measure, without the web font's metrics, let « … · 11h15 ↓ » wrap
       // its arrow to a third line): a hidden copy of the button, at its width, takes each candidate; its lines are counted.
       const host = b.parentElement;
@@ -672,9 +675,10 @@ export function FitCta({ full, short, shorter, bare, name, onClick, style, data,
         span.textContent = text;
         if (copy.scrollWidth > copy.clientWidth + 1) return false;
         void lineH;
-        return lines === 1 || span.getClientRects().length <= lines;
+        // Round 55 (Sydney): with larger text one more line, never the bare "Now ↓".
+        return span.getClientRects().length <= lines + (large ? 1 : 0) && (lines > 1 || large || span.getClientRects().length <= 1);
       };
-      const pick = fits(full) ? 'full' : !shorter || fits(short) ? 'short' : !bare || fits(shorter) ? 'shorter' : 'bare';
+      const pick = fits(full) ? 'full' : !shorter || fits(short) ? 'short' : !bare || large || fits(shorter) ? 'shorter' : 'bare';
       copy.remove();
       setShown(pick);
     };
@@ -684,8 +688,11 @@ export function FitCta({ full, short, shorter, bare, name, onClick, style, data,
     const ro = new ResizeObserver(check); ro.observe(b);
     return () => ro.disconnect();
   }, [full, short, shorter, bare, lines]);
-  return <button ref={button} type="button" aria-label={name} onClick={onClick} {...data} data-cta-fits={shown}
-    style={{ ...style, ...(lines === 1 ? { whiteSpace: 'nowrap' } : { whiteSpace: 'normal', lineHeight: 1.25, textAlign: 'center' }), overflow: 'hidden', flex: 1, minWidth: 0, width: 'auto' }}>
+  // Round 55 (WCAG 2.5.3): the accessible name starts with the words shown, then the full step when they differ.
+  const visible = (shown === 'full' ? full : shown === 'short' ? short : shown === 'shorter' ? shorter ?? short : bare ?? short).replace(/\s*↓$/, '');
+  const ariaName = name.startsWith(visible) ? name : `${visible} (${name})`;
+  return <button ref={button} type="button" aria-label={ariaName} onClick={onClick} {...data} data-cta-fits={shown}
+    className="bh-fit-cta" style={{ ...style, ...(lines === 1 ? { whiteSpace: 'nowrap' } : { whiteSpace: 'normal', lineHeight: 1.25, textAlign: 'center' }), overflow: 'hidden', flex: 1, minWidth: 0, width: 'auto' }}>
     <span aria-hidden="true">{shown === 'full' ? full : shown === 'short' ? short : shown === 'shorter' ? shorter : bare}</span>
   </button>;
 }
@@ -2778,16 +2785,19 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
 
           <Section icon="" title={t('sectionTitles.whatToDo')}>
             <Steps items={[
-              ...(isBread ? [{bold:l === 'fr' ? 'Couvrez la pâte façonnée sans l’écraser et placez-la au réfrigérateur sur son support.' : 'Cover the shaped dough without pressing it down and refrigerate on its support.',note:''}] : t.raw('coldBalls.steps') as { bold: string; note: string }[]),
+              // Round 55 (Sydney): a focaccia is a tray, never a loaf "on its support".
+              ...(styleKey === 'focaccia' ? [{bold:l === 'fr' ? 'Couvrez la plaque et placez-la au réfrigérateur.' : 'Cover the tray and put it in the fridge.',note:''}]
+                : isBread ? [{bold:l === 'fr' ? 'Couvrez la pâte façonnée sans l’écraser et placez-la au réfrigérateur sur son support.' : 'Cover the shaped dough without pressing it down and refrigerate on its support.',note:''}] : t.raw('coldBalls.steps') as { bold: string; note: string }[]),
               // The alarm with its time and what it is for, in one line (20 Nov 2026 round 6, Priya: "Set your alarm
               // for warmup time — see schedule"). A take-out at the preheat says both.
               ...(() => {
                 const outAt = schedule.rtWarmupStart ?? schedule.coldRetard2End;
                 if (!outAt) return [];
                 const withPreheat = !!schedule.preheatStart && +outAt >= +schedule.preheatStart - 60000;
+                const thing = styleKey === 'focaccia' ? (_isFr ? 'la plaque' : 'the tray') : _isFr ? (isBread && numItems === 1 ? 'le pâton' : 'les pâtons') : (isBread && numItems === 1 ? 'the loaf' : 'the dough');
                 const what = _isFr
-                  ? (withPreheat ? `sortez ${isBread && numItems === 1 ? 'le pâton' : 'les pâtons'} et préchauffez le four` : `sortez ${isBread && numItems === 1 ? 'le pâton' : 'les pâtons'} du réfrigérateur`)
-                  : (withPreheat ? 'take out and preheat' : `take ${isBread && numItems === 1 ? 'the loaf' : 'the dough'} out of the fridge`);
+                  ? (withPreheat ? `sortez ${thing} et préchauffez le four` : `sortez ${thing} du réfrigérateur`)
+                  : (withPreheat ? `take out ${thing} and preheat` : `take ${thing} out of the fridge`);
                 return [{ bold: `${_isFr ? 'Alarme : ' : 'Alarm: '}${formatPlanTime(outAt, _fmtLocale)} — ${what}`, note: '' }];
               })(),
             ]} />
@@ -2812,7 +2822,7 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
 
       {/* ── STEP: Final Proof (merged warmup + proof for cold-retard styles) */}
       {(schedule.finalProofHours > 0 || schedule.restRtHours > 0 || schedule.rtWarmupStart) && (
-        <StepCard number={n()} {...sc()} icon={<IconProof />} title={styleKey === 'greek_pita' ? (l === 'fr' ? 'Détendre les pâtons, couverts' : 'Relax the portions, covered') : shapedOutAtPreheat || (isBread && isTwoPhase && !breadProtocol) ? (numItems === 1 ? (l === 'fr' ? 'Sortir le pâton du réfrigérateur' : 'Take the shaped loaf out of the fridge') : (l === 'fr' ? 'Sortir les pâtons du réfrigérateur' : 'Take the shaped dough out of the fridge'))
+        <StepCard number={n()} {...sc()} icon={<IconProof />} title={styleKey === 'greek_pita' ? (l === 'fr' ? 'Détendre les pâtons, couverts' : 'Relax the portions, covered') : styleKey === 'focaccia' && hasCold && isTwoPhase ? (l === 'fr' ? 'Sortir la plaque du réfrigérateur' : 'Take the tray out of the fridge') : shapedOutAtPreheat || (isBread && isTwoPhase && !breadProtocol) ? (numItems === 1 ? (l === 'fr' ? 'Sortir le pâton du réfrigérateur' : 'Take the shaped loaf out of the fridge') : (l === 'fr' ? 'Sortir les pâtons du réfrigérateur' : 'Take the shaped dough out of the fridge'))
             // A step that starts with a fridge exit is named by that action, in the bar, the list and the home rows
             // (20 Nov 2026 round 6, Maya and Thomas: "Next: Let the shaped dough rise" / "Apprêt 7h00" hid the take-out).
             : !isBread && isTwoPhase && !panGuide ? (l === 'fr' ? 'Sortir les pâtons' : 'Take the dough out of the fridge') : t('stepTitles.finalProof')}
@@ -2830,7 +2840,7 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
           {schedule.fridgeRemovalArranged && schedule.coldRetard2End && <p style={{fontSize:14,color:D.smoke}}>{formatPlanTime(schedule.coldRetard2End, _fmtLocale)} · {l === 'fr' ? 'Sortie du réfrigérateur prévue' : 'Fridge removal arranged'}</p>}
 
           <Section icon="" title={t('sectionTitles.whatToDo')}>
-            {breadProtocol ? <Steps items={profileSteps(breadProtocol.proof[l])} /> : isRye ? <Steps items={[
+            {breadProtocol ? <Steps items={[...(styleKey === 'focaccia' && hasCold && isTwoPhase ? [{ bold: l === 'fr' ? 'Sortez la plaque du réfrigérateur.' : 'Take the tray out of the fridge.', note: '' }] : []), ...profileSteps(breadProtocol.proof[l])]} /> : isRye ? <Steps items={[
               l === 'fr'
                 ? { bold: 'Laissez le pain dans son moule, couvert, à température ambiante', note: 'prêt quand la surface se couvre de fines fissures et que la pâte approche du bord du moule' }
                 : { bold: 'Leave the loaf in its tin, covered, at room temperature', note: 'ready when fine cracks cover the surface and the dough nears the rim of the tin' },

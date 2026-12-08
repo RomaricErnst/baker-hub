@@ -57,8 +57,8 @@ export function planActionLabel(id: string, fr: boolean, opts: LabelOpts = {}): 
     'cold-out': ['Sortir la pâte du réfrigérateur', 'Take the dough out of the fridge'],
     divide: opts.tray ? ['Étaler la pâte dans la plaque', 'Spread the dough in the tray'] : opts.panStyle ? ['Diviser et presser dans les moules', 'Divide and press into the pans']
       : opts.singleLoaf ? ['Façonner le pain', 'Shape the loaf'] : ['Diviser et façonner', 'Divide and shape'],
-    'cold-in-2': opts.singleLoaf ? ['Mettre le pâton au réfrigérateur', 'Shaped loaf into the fridge'] : ['Mettre les pâtons au réfrigérateur', 'Shaped dough into the fridge'],
-    'cold-out-2': opts.singleLoaf ? ['Sortir le pâton du réfrigérateur', 'Take the shaped loaf out of the fridge'] : ['Sortir les pâtons du réfrigérateur', 'Take the shaped dough out of the fridge'],
+    'cold-in-2': opts.tray ? ['Mettre la plaque au réfrigérateur', 'Tray into the fridge'] : opts.singleLoaf ? ['Mettre le pâton au réfrigérateur', 'Shaped loaf into the fridge'] : ['Mettre les pâtons au réfrigérateur', 'Shaped dough into the fridge'],
+    'cold-out-2': opts.tray ? ['Sortir la plaque du réfrigérateur', 'Take the tray out of the fridge'] : opts.singleLoaf ? ['Sortir le pâton du réfrigérateur', 'Take the shaped loaf out of the fridge'] : ['Sortir les pâtons du réfrigérateur', 'Take the shaped dough out of the fridge'],
     preheat: ['Préchauffer le four', 'Preheat the oven'],
     poach: ['Pocher', 'Poach'],
     roll: ['Abaisser', 'Roll out'],

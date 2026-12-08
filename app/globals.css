@@ -824,6 +824,14 @@ summary.bh-chevron-inline::-webkit-details-marker { display:none; }
   .bh-cta-one-line, .bh-step-actions .bh-cta-one-line { white-space: normal; text-align: center; line-height: 1.25; }
   .bh-cta-one-line > .bh-cta-text { overflow: visible; text-overflow: clip; overflow-wrap: anywhere; }
 }
+/* Round 55 (Sydney): with larger text (LargeTextFlag), one-line labels take a second line rather than an ellipsis, the bar
+   wraps, and chips and pills wrap inside the screen. */
+html.bh-large-text .bh-cta-one-line, html.bh-large-text .bh-step-actions .bh-cta-one-line { white-space: normal; text-align: center; line-height: 1.25; }
+html.bh-large-text .bh-cta-one-line > .bh-cta-text { overflow: visible; text-overflow: clip; overflow-wrap: anywhere; }
+html.bh-large-text .bh-navigator-line { white-space: normal; overflow-wrap: anywhere; }
+html.bh-large-text .bh-fit-cta { white-space: normal !important; line-height: 1.25; text-align: center; }
+html.bh-large-text .bh-bar-full { position: static !important; width: auto !important; height: auto !important; clip: auto !important; clip-path: none !important; white-space: normal !important; }
+html.bh-large-text .bh-bar-short { display: none !important; }
 /* Busy times are native checkboxes since round 31 (design A2): the dashed "offer" chip is gone. */
 
 /* Round 37: one brown button while the "Before your recipe" sheet is open: its first option is the primary (the page's
