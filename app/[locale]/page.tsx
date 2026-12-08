@@ -5451,7 +5451,10 @@ export default function Home() {
       // to the bake time chosen before the Simple/Custom decision.
       if(id===3){if(equipmentPanel==='mixer')setEquipmentPanel('oven');else if(!recipeGenerated){openBakeTimeInputs();return;}else setSetupOverview(true);scrollToStepTop();return;}
       const i = CUSTOM_STEPS.findIndex(x => x.id === id);
-      openSetupStep(CUSTOM_STEPS[Math.max(0, i - 1)].id,true);
+      const prevId = CUSTOM_STEPS[Math.max(0, i - 1)].id;
+      openSetupStep(prevId,true);
+      // Back into Equipment lands on its last panel (Kneading), the page the baker left, not on the oven.
+      if(prevId===3)setEquipmentPanel('mixer');
     },
     onNext: (id) => {if(fillingsReturn&&recipeGenerated){setSetupOverview(true);scrollToStepTop();}else advanceAdv(id);},
     nextIdFor: nextCustomStep,
