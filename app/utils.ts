@@ -6,6 +6,9 @@ import { scheduledFoldMinutes } from './utils/scheduleFolds';
 import { actionConflicts, busyHit, findAvailabilityConflicts, isTimeBlocked, mainEdgesActive, isFridgeRemovalCovered, newNightHandsOn, nightScore, type AvailabilityAction, type AvailabilityConflict } from './utils/scheduleAvailability';
 import { ENRICHED_FORMULAS, ENRICHMENT_WATER_FRACTIONS, type RecipeEnrichment } from './utils/enrichedFormulas';
 import { yeastActivity, pathHeq, riseTarget, doseForHeq, yeastBudget, thermalTauH, type PathResult, type ThermalPhase } from './utils/yeastModel';
+import { BULK_RETARD_MIN_SHARE, HOT_ROOM_MIN_IDY_PCT, SAME_DAY_LEVAIN_MIN_C, SHAPE_TRAITS, TRAY_PROOF_AFTER_COLD_H, optionalColdHours, selectPlanShape, shapeAllowed, trayProofAfterColdMs,
+  type DoughShape, type FinalProofMode, type PlanLadder, type ShapeJudge } from './utils/planShapes';
+export { BULK_RETARD_MIN_SHARE, HOT_ROOM_MIN_IDY_PCT, SAME_DAY_LEVAIN_MIN_C, TRAY_PROOF_AFTER_COLD_H, type PlanLadder };
 // ══════════════════════════════════════════
 // BAKER HUB — Utils & Engine
 // ══════════════════════════════════════════
@@ -908,9 +911,8 @@ const isRoomShape = (shape: PlanShape | undefined): boolean => typeof shape === 
  *  when the baker has busy times and the mix-to-bake window is longer than the style's room plan (rtH + its plateau,
  *  the readiness window's own limit), else 0. */
 export function overnightColdH(styleKey: string, busy: boolean, windowH: number, isSourdough = false): number {
-  const ferm = STYLE_FERM_DEFAULTS[styleKey];
-  if (isSourdough || !busy || !ferm || ferm.coldH > 0 || !ferm.optionalColdH) return 0;
-  return windowH > ferm.rtH + Math.round(ferm.rtH * .75) ? ferm.optionalColdH : 0;
+  // Round 54: the plan-shape table's 'optionalCold' row (app/utils/planShapes.ts).
+  return optionalColdHours({ styleKey, ferm: STYLE_FERM_DEFAULTS[styleKey], kitchenTemp: 0, isSourdough, busy, windowH });
 }
 
 /** Round 53 (owner): a levain dough mixed and baked the same day, all at room temperature, no fridge, as a FALLBACK in a
@@ -920,11 +922,11 @@ export function overnightColdH(styleKey: string, busy: boolean, windowH: number,
  *  can move twice as fast"); Weekend Bakery (bulk 26 °C 3.5–4.5 h, 28 °C 3–3.5 h, 30 °C 2–3 h; room proof 26 °C 1–2 h,
  *  28 °C+ 45 min–1.5 h: "works well when you want to bake the same day"); The Sourdough Journey (26–28 °C "warm bulk");
  *  Hamelman's Vermont Sourdough (bulk 2.5 h, proof 2–2.5 h at room temperature, the retard optional). The bulk is the
- *  engine's own (sourdoughBulkH × starterBulkFactor, within those ranges); the levain % stays referenceStarterPct(T). */
-export const SAME_DAY_LEVAIN_MIN_C = 26;
+ *  engine's own (sourdoughBulkH × starterBulkFactor, within those ranges); the levain % stays referenceStarterPct(T).
+ *  The threshold and the condition are the plan-shape table's 'sameDayLevain' row (app/utils/planShapes.ts). */
 /** Whether a levain style may take the same-day room plan in this kitchen: a levain style with a cold retard to drop. */
 export function sameDayLevainAllowed(styleKey: string | null | undefined, kitchenTemp: number): boolean {
-  return !!styleKey && isLevainStyle(styleKey) && (STYLE_FERM_DEFAULTS[styleKey]?.coldH ?? 0) > 0 && kitchenTemp >= SAME_DAY_LEVAIN_MIN_C;
+  return !!styleKey && shapeAllowed('sameDayLevain', { styleKey, ferm: STYLE_FERM_DEFAULTS[styleKey], kitchenTemp, isSourdough: true, levainStyle: isLevainStyle(styleKey) });
 }
 /** The same-day plan's shaped proof, hours from the end of shaping to the bake (it goes on while the oven heats):
  *  26–27 °C 1–2 h, from 28 °C 45 min–1.5 h (Weekend Bakery), planned at the middle. */
@@ -1036,7 +1038,7 @@ function buildSchedulePhases(
   // (Alexandra Stafford, overnight refrigerator focaccia: "Don't touch the dough again for 2 to 4 hours" after the
   // fridge; King Arthur's big and bubbly focaccia likewise rises in the pan after its cold rest). Other styles: none.
   // A tropical kitchen (≥ 28 °C) proofs faster: its plans keep the engine's warm-up and shortest proof.
-  const minOutAfterColdMs = isTropical ? 0 : (TRAY_PROOF_AFTER_COLD_H[styleKey] ?? 0) * 3600000;
+  const minOutAfterColdMs = trayProofAfterColdMs({ styleKey, ferm: STYLE_FERM_DEFAULTS[styleKey], kitchenTemp, isSourdough });
 
   // CT maximization model
   let coldH: number;
@@ -1100,7 +1102,7 @@ function buildSchedulePhases(
   // warm bulk and the balls take the whole cold; 'bulkCold' keeps the cold before shaping.
   const shapeFirst = hotPlan === 'shapeFirst';
   const isTwoPhase = hasColdRetard && totalWindowH >= minTwoPhaseWindow
-    && proofMode !== 'styleRoom' && proofMode !== 'styleBulk' && hotPlan !== 'bulkCold' && hotPlan !== 'bulkRetard' && hotPlan !== 'room';
+    && proofMode !== 'styleRoom' && proofMode !== 'styleBulk' && !SHAPE_TRAITS[hotPlan].noShapedSpell;
 
   // Filter blocks overlapping the fermentation window [fermStart, bakeTime)
   const relevantBlocks = availabilityBlocks
@@ -1609,11 +1611,6 @@ export function divisionMinutesFor(numItems = 4): number {
   return 15 + 2 * Math.max(0, (Number.isFinite(numItems) ? Math.floor(numItems) : 4) - 4);
 }
 
-/** How buildSchedulePhases bounds the final proof: 'generic' is the bound every style had before
- * 20 Nov 2026 (maxFinalProofHours); 'style' the style's own apprêt (styleMaxFinalProofHours); 'styleRoom'
- * the style's apprêt in a room-temperature plan; 'styleBulk' the style's apprêt with the whole cold
- * before shaping (no shaped cold spell). */
-type FinalProofMode = 'generic' | 'style' | 'styleRoom' | 'styleBulk';
 
 /** Local hour-of-day test for hands-on steps the plan must not newly put at night (22:00–07:00).
  * A step the baker declared that time free for is not counted: they entered their own night (a ' night'
@@ -1628,15 +1625,8 @@ function nightActionIds(schedule: ScheduleResult, blocks: AvailabilityBlock[]): 
     .map(action => action.id));
 }
 
-/** How a hot kitchen's plan uses the fridge (buildSchedule's hot ladder, 21 Nov 2026 round 8):
- * 'engine' the engine's own structure; 'room' no fridge; 'shapeFirst' shape at the end of the warm
- * bulk, the balls in the fridge until the warm-up; 'bulkCold' the bulk in the fridge, shaped after it. */
-type HotPlan = 'engine' | 'room' | 'shapeFirst' | 'bulkCold' | 'bulkRetard' | 'sameDay';
-
-/** Lowest instant-yeast dose (% of flour) a hot kitchen's room-temperature plan may call for: the
- * low end of Naples' room-temperature doses (0.10–0.20 %, Gemignani, Pizza Today), and weighable on a
- * kitchen scale for a usual batch (0.6 g for 600 g of flour). */
-export const HOT_ROOM_MIN_IDY_PCT = 0.1;
+/** How a plan uses the fridge: the plan-shape table's shapes (app/utils/planShapes.ts, DoughShape). */
+type HotPlan = DoughShape;
 
 /** Fridge spells in a plan: the bulk's and the shaped dough's (accountScheduleTime drops a spell under 1 h). */
 export function fridgeSpellCount(schedule: ScheduleResult): number {
@@ -1644,77 +1634,21 @@ export function fridgeSpellCount(schedule: ScheduleResult): number {
     || (schedule.coldRetardStart && schedule.totalColdHours > 0 ? 1 : 0);
 }
 
-/** Which plans the one-trip ladder may use: 'hot' only in a kitchen at 28 °C or more (both modes); 'all' in
- * every kitchen (Simple, owner 21 Nov 2026: one trip to the fridge whatever the temperature); 'off' none (a
- * saved bake under way keeps the plan shape it was made with, app/utils/hotPlanRules.ts). */
-export type PlanLadder = 'hot' | 'all' | 'off';
-
-/** The ladder's plans for a dough with a cold retard. No fridge ('room') only for a commercial dough in a hot
- * kitchen; below 28 °C (Simple) the one-trip plans only. An enriched dough that requires the fridge keeps it and
- * is shaped cold (brioche practice): only the bulk-cold plan. Levain (22 Nov 2026 round 9, owner decision 4):
- * Simple ('all') gives it the one-trip plans, as a yeast dough, never the room plan (a levain dough's bulk is
- * its own, the dose test is commercial yeast's); Custom ('hot') keeps the engine's plan for levain. */
-function hotKitchenLadder(styleKey: string, kitchenTemp: number, isSourdough: boolean, scope: PlanLadder = 'hot'): HotPlan[] {
-  const ferm = STYLE_FERM_DEFAULTS[styleKey];
-  const hot = kitchenTemp >= 28;
-  if (scope === 'off' || !ferm || !(ferm.coldH > 0)) return [];
-  if (isSourdough) return scope === 'all' ? ['shapeFirst', 'bulkCold', 'bulkRetard'] : [];
-  if (!hot && scope !== 'all') return [];
-  return ferm.coldHRequired ? ['bulkCold'] : hot ? ['room', 'shapeFirst', 'bulkCold'] : ['shapeFirst', 'bulkCold'];
-}
-
-/** Hot kitchen, short or same-day plans (21 Nov 2026 round 8, owner: "simplify for hot kitchen on short plan,
- * especially for the Simple protocol"). The engine's two-phase plan moved the dough in and out of the fridge
- * twice (into the fridge 2 h, out to shape, back in). In order, the first plan that keeps what the engine's
- * plan promised (no new clash, no newly invalid preparation, no hands-on step newly between 22:00 and 07:00):
- * (a) no fridge, when the room-temperature plan still calls for at least HOT_ROOM_MIN_IDY_PCT of instant yeast
- *     on the kitchen-temperature path (the recipe's own path, starting cooler with ice, calls for more);
- * (b) one fridge spell: shape at the end of the warm bulk and the balls take the whole cold (Modernist Pizza,
- *     Kitchen Manual pp. 17, 24, 41: balling before the cold proof; Gemignani: cool the balls), else the bulk
- *     in the fridge and shaping after it;
- * (c) else the engine's plan. A plan with at most one fridge spell that (a) does not reach is returned as is. */
-function simplerHotPlan(plan: ScheduleResult, build: (hot: HotPlan) => ScheduleResult, blocks: AvailabilityBlock[], kitchenTemp: number, ladder: HotPlan[]): ScheduleResult {
-  const night = nightActionIds(plan, blocks);
-  const keeps = (other: ScheduleResult) => (!other.preparationInvalid || !!plan.preparationInvalid)
-    && (other.availabilityConflicts?.length ?? 0) <= (plan.availabilityConflicts?.length ?? 0)
-    && [...nightActionIds(other, blocks)].every(id => night.has(id));
-  const spells = fridgeSpellCount(plan);
-  if (spells > 0 && ladder.includes('room')) {
-    const room = build('room');
-    const dose = doseForHeq(simpleYeastPath(room.totalRTHours, kitchenTemp, 0, 6).heq, 'dough', riseTarget(kitchenTemp));
-    if (room.totalColdHours === 0 && dose >= HOT_ROOM_MIN_IDY_PCT && keeps(room)) return room;
-  }
-  if (spells <= 1) return plan;
-  // The bulk-cold plan keeps the fridge's share: no more room-temperature time than the engine's plan (with
-  // only the style's cold hours it left an enriched dough 13 h at 27 °C on the yeast floor). Shaping first
-  // moves the bulk's cold to the balls and keeps the warm time.
-  // The first rung that keeps those promises, unless a later rung clears a clash the first one keeps (round 21: under
-  // rule E1 a shaped-first plan whose balls go in at the night's edge kept the engine's one clash, a take-out in work
-  // hours, while the bulk-cold plan had none; the ladder took the first and lost the fit).
-  let chosen: ScheduleResult | null = null;
-  for (const hot of ladder.filter(step => step !== 'room')) {
-    const one = build(hot);
-    if (!(fridgeSpellCount(one) === 1 && keeps(one) && ((hot !== 'bulkCold' && hot !== 'bulkRetard') || one.totalRTHours <= plan.totalRTHours + 0.25))) continue;
-    // Round 28 (B2): the bedtime bulk retard only where the plan it replaces has a hands-on step in the night or a clash,
-    // and only with fewer of them (a valid plan keeps its shape).
-    if (hot === 'bulkRetard' && !(nightActionIds(one, blocks).size + (one.availabilityConflicts?.length ?? 0) < night.size + (plan.availabilityConflicts?.length ?? 0))) continue;
-    if (!chosen) chosen = one;
-    else if (!mainEdgesActive() && (one.availabilityConflicts?.length ?? 0) < (chosen.availabilityConflicts?.length ?? 0)
-      && nightActionIds(one, blocks).size <= nightActionIds(chosen, blocks).size) chosen = one;
-    if (!(chosen.availabilityConflicts?.length)) break;
-  }
-  return chosen ?? plan;
+/** The measures the plan-shape selection judges a candidate with (planShapes.ts ShapeJudge). */
+function shapeJudge(blocks: AvailabilityBlock[], kitchenTemp: number): ShapeJudge {
+  return {
+    night: plan => nightActionIds(plan, blocks),
+    conflicts: plan => plan.availabilityConflicts?.length ?? 0,
+    spells: fridgeSpellCount,
+    roomDoseOk: room => doseForHeq(simpleYeastPath(room.totalRTHours, kitchenTemp, 0, 6).heq, 'dough', riseTarget(kitchenTemp)) >= HOT_ROOM_MIN_IDY_PCT,
+    mainEdges: mainEdgesActive,
+  };
 }
 
 /** Build canonical phases, then describe only work with an existing time budget.
- * A style with its own apprêt bound (`shapedProofH24`, baguette) is planned with it only where that keeps
- * what the generic bound's plan already promised (20 Nov 2026 round 7, owner): a room-temperature plan stays
- * at room temperature (the time goes to the bulk), no hands-on step newly falls between 22:00 and 07:00,
- * no new clash, no newly invalid preparation; else the cold stays before shaping, else the generic plan. */
-/** A levain bulk finished in the fridge runs at least this share of its room-temperature time first (round 28, B2). */
-export const BULK_RETARD_MIN_SHARE = 0.5;
-/** Least time a shaped dough spends out of the fridge before the bake, by style (round 28, H3; see buildSchedule). */
-export const TRAY_PROOF_AFTER_COLD_H: Record<string, number> = { focaccia: 2 };
+ * Which shape the plan takes (no fridge, one trip, two trips, the same-day levain plan, a style's own apprêt, an
+ * entered amount's room or one-trip plan) is chosen by the plan-shape table's one selection path (round 54,
+ * `selectPlanShape` in app/utils/planShapes.ts); the rules and their sources are the table's rows. */
 export function buildSchedule(
   startTime: Date, eatTime: Date, availabilityBlocks: AvailabilityBlock[],
   kitchenTemp: number, preheatMin: number, mixerType: MixerType = 'hand',
@@ -1735,77 +1669,19 @@ export function buildSchedule(
   // arranged take-out, Bake again's exit lead) is kept: only the plan that keeps the shaped spell may replace it.
   const shapedSpellChosen = (typeof exitLeadMin === 'number' && Number.isFinite(exitLeadMin) && exitLeadMin > 0)
     || availabilityBlocks.some(block => block.bakeFromFridge === +eatTime || block.shortWarmup === +eatTime || block.fridgeRemoval?.bake === +eatTime);
-  // An entered amount timed at room temperature (ROOM_PLAN): the plan without its fridge, nothing else.
-  if (isRoomShape(exitLeadMin) && !isSourdough && roomPlanAllowed(styleKey)) {
-    const room = build('style', 'room');
-    return STYLE_FERM_DEFAULTS[styleKey]?.shapedProofH24 ? { ...room, finalProofBound: 'style' } : room;
-  }
-  // Round 53: a levain window no longer than the same-day room plan's (hot kitchen, sameDayLevainWindowH) is that plan.
-  // Cold-retard plans start at least 10 h before the bake (the solver's dough window), so no plan they make changes.
-  if (isSourdough && !breadPoachMinutes(styleKey, numItems)) {
-    const sameDayW = sameDayLevainWindowH(styleKey, kitchenTemp, starterFactor, preheatMin, mixerType, numItems, requestedMixingBatches);
-    if (sameDayW && (+eatTime - +startTime) / 3600000 <= sameDayW.max + 0.25) return build('style', 'sameDay');
-  }
-  const ladder = hotKitchenLadder(styleKey, kitchenTemp, isSourdough, planLadder).filter(step => !shapedSpellChosen || step === 'shapeFirst');
-  // Round 17 (finding 4): an entered amount's one-trip candidate (yeastEntry entryPlan ranks it with the others): shaped at
-  // the end of the warm bulk, the balls take the whole cold; a dough that requires the fridge keeps its own plan.
-  const ferm = STYLE_FERM_DEFAULTS[styleKey];
-  if (typeof exitLeadMin === 'object' && exitLeadMin?.oneTrip && !isSourdough && ferm && ferm.coldH > 0 && !ferm.coldHRequired) {
-    const mode: FinalProofMode = ferm.shapedProofH24 ? styleBoundPlan(build, availabilityBlocks, styleKey, kitchenTemp).mode : 'style';
-    const one = build(mode, 'shapeFirst');
-    if (fridgeSpellCount(one) === 1) return mode === 'generic' || !ferm.shapedProofH24 ? one : { ...one, finalProofBound: 'style' };
-  }
-  if (isSourdough || !STYLE_FERM_DEFAULTS[styleKey]?.shapedProofH24) {
-    const plan = build('style');
-    return ladder.length ? simplerHotPlan(plan, hot => build('style', hot), availabilityBlocks, kitchenTemp, ladder) : plan;
-  }
-  const chosen = styleBoundPlan(build, availabilityBlocks, styleKey, kitchenTemp);
-  if (!ladder.length) return chosen.plan;
-  const styled = simplerHotPlan(chosen.plan, hot => {
-    const plan = build(chosen.mode, hot);
-    return chosen.mode === 'generic' ? plan : { ...plan, finalProofBound: 'style' };
-  }, availabilityBlocks, kitchenTemp, ladder);
-  // Baguette keeps round 7's rule exactly (byte-identical): the final-plan guard below would re-time 44 of its 3,840
-  // swept Simple plans (two fridge trips where main's final plan has one), an owner question, not part of round 39.
-  if (chosen.mode === 'generic' || styleKey === 'baguette') return styled;
-  // Round 39: the owner limits hold against main's FINAL plan (generic bound, then the one-trip ladder), not only
-  // against main's plan before the ladder: the ladder can clear a clash or a night step for main's plan that it
-  // cannot clear for the style's (pain de campagne, Tuesday noon, work + nights, 15–17 h: one more clash).
-  const generic = build('generic');
-  const main = simplerHotPlan(generic, hot => build('generic', hot), availabilityBlocks, kitchenTemp, ladder);
-  return keepsMainPlan(styled, main, generic, availabilityBlocks) ? styled : main;
-}
-
-/** The style's plan keeps what main's plan promised (owner limits, round 7 and round 39): no newly invalid
- * preparation, no more clashes, no hands-on step between 22:00 and 07:00 that main has by day (in its final plan
- * and in its plan before the ladder, the round-7 test), and a room plan stays at room temperature. */
-function keepsMainPlan(plan: ScheduleResult, main: ScheduleResult, mainBeforeLadder: ScheduleResult, blocks: AvailabilityBlock[]): boolean {
-  const night = new Set([...nightActionIds(main, blocks), ...nightActionIds(mainBeforeLadder, blocks)]);
-  return (!plan.preparationInvalid || !!main.preparationInvalid)
-    && (plan.availabilityConflicts?.length ?? 0) <= (main.availabilityConflicts?.length ?? 0)
-    && [...nightActionIds(plan, blocks)].every(id => night.has(id))
-    && (main.totalColdHours > 0 || !(plan.totalColdHours > 0))
-    && fridgeSpellCount(plan) <= fridgeSpellCount(main);
-}
-
-/** The style's own apprêt (baguette), kept only where it keeps what the generic bound's plan promised. */
-function styleBoundPlan(build: (mode: FinalProofMode) => ScheduleResult, availabilityBlocks: AvailabilityBlock[], styleKey: string, kitchenTemp: number): { plan: ScheduleResult; mode: FinalProofMode } {
-  const generic = build('generic');
-  const night = nightActionIds(generic, availabilityBlocks);
-  const keeps = (plan: ScheduleResult) => (!plan.preparationInvalid || generic.preparationInvalid)
-    && (plan.availabilityConflicts?.length ?? 0) <= (generic.availabilityConflicts?.length ?? 0)
-    && [...nightActionIds(plan, availabilityBlocks)].every(id => night.has(id));
-  if (!(generic.totalColdHours > 0)) {
-    const room = build('styleRoom');
-    if (room.totalColdHours > 0 || !keeps(room)) return { plan: generic, mode: 'generic' };
-    return { plan: { ...room, scheduleNote: generic.scheduleNote, finalProofBound: 'style' }, mode: 'styleRoom' };
-  }
-  const styled = build('style');
-  if (styled.totalColdHours > 0 && keeps(styled)) return { plan: { ...styled, finalProofBound: 'style' }, mode: 'style' };
-  const bulk = build('styleBulk');
-  const boundH = styleMaxFinalProofHours(styleKey, kitchenTemp, true, false, 0);
-  if (bulk.totalColdHours > 0 && keeps(bulk) && (+bulk.bakeStart - +bulk.finalProofStart) / 3600000 <= boundH + 1e-9) return { plan: { ...bulk, finalProofBound: 'style' }, mode: 'styleBulk' };
-  return { plan: generic, mode: 'generic' };
+  return selectPlanShape({
+    styleKey, ferm: STYLE_FERM_DEFAULTS[styleKey], kitchenTemp, isSourdough, scope: planLadder, shapedSpellChosen,
+    roomAllowed: roomPlanAllowed(styleKey),
+    enteredRoom: isRoomShape(exitLeadMin),
+    enteredOneTrip: typeof exitLeadMin === 'object' && !!exitLeadMin?.oneTrip,
+    // Round 53: a levain window no longer than the same-day room plan's (hot kitchen, sameDayLevainWindowH) is that plan.
+    sameDayFits: () => {
+      if (breadPoachMinutes(styleKey, numItems)) return false;
+      const sameDayW = sameDayLevainWindowH(styleKey, kitchenTemp, starterFactor, preheatMin, mixerType, numItems, requestedMixingBatches);
+      return !!sameDayW && (+eatTime - +startTime) / 3600000 <= sameDayW.max + 0.25;
+    },
+    styleBoundH: () => styleMaxFinalProofHours(styleKey, kitchenTemp, true, false, 0),
+  }, build, shapeJudge(availabilityBlocks, kitchenTemp));
 }
 
 function buildScheduleOnce(

@@ -33,6 +33,7 @@ import { kneadMinFor, bigaWindow, bigaCoolOffered, type BigaStorage, type MixerT
 import { prefermentYeastTiming, prefermentYeastStorages, prefermentMassG, type FlourPreferment } from '../utils/prefermentYeast';
 import type {BakeExecution} from '../utils/bakeExecution';
 import { normalizeTimingOverrides, type TimingOverrides } from '../utils/timingOverrides';
+import { OVERNIGHT_FROM_H, eveningBeforeReachH, shapeAllowed } from '../utils/planShapes';
 
 export function BatchRepairNotice({isFr, numItems, itemWeight, mixerCapacityG, wastePct = 0, onEditQuantity}: {isFr:boolean;numItems:number;itemWeight?:number;mixerCapacityG?:number;wastePct?:number;onEditQuantity?:()=>void}) {
   const oneLoad = itemWeight && mixerCapacityG ? Math.min(numItems, Math.floor(mixerCapacityG / (itemWeight * (1 + Math.max(0,wastePct) / 100)))) : 0;
@@ -92,14 +93,10 @@ export const ENRICHED_OVERNIGHT_MAX_H = 16;
  *  fermentation). Direct doughs only: a poolish or biga keeps its own windows (round 26 CI: a baguette poolish moved
  *  from 7:00 to the night before). Sources: King Arthur's focaccia, refrigerated 12–72 h; Bouabsa's baguette, about 21 h in the fridge
  *  between a short bulk and the shaping. */
-export const OVERNIGHT_FROM_H = 27;
-const OVERNIGHT_EXCLUDED = new Set(['pain_au_seigle', 'pain_seigle']);
-export function overnightReachH(styleKey: string | undefined, d: { coldH: number; rtH: number; coldHRequired?: boolean; optionalColdH?: number }): number | null {
-  // Round 27 (T1): a room-temperature style with an optional overnight cold reaches back as a cold-retarded one does.
-  const coldH = d.coldH > 0 ? d.coldH : d.optionalColdH ?? 0;
-  if (!styleKey || OVERNIGHT_EXCLUDED.has(styleKey) || d.coldHRequired || !(coldH > 0)) return null;
-  return Math.min(OVERNIGHT_FROM_H, 2 * coldH + d.rtH);
-}
+export { OVERNIGHT_FROM_H };
+/** Round 27 (T1): a room-temperature style with an optional overnight cold reaches back as a cold-retarded one does.
+ *  Round 54: the plan-shape table's 'eveningBefore' row (app/utils/planShapes.ts). */
+export const overnightReachH = eveningBeforeReachH;
 export function commercialReadinessWindow({ coldH, preferredColdH, rtH, minTotalFermH, coldHRequired, optionalColdH,
   flourStrength, kitchenTemp, preheatMin, totalWindowH, styleKey, busy = false,
 }: { coldH: number; preferredColdH?: number; rtH: number; minTotalFermH?: number; coldHRequired?: boolean; optionalColdH?: number;
@@ -7616,7 +7613,7 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
    * plan stands. Plans with one trip are untouched. */
   function oneTripLevain(found:ReturnType<typeof evaluateStarterCandidate>,pins:StarterPins,candidateBlocks:AvailabilityBlock[],preserveStorage:boolean,candidateBake:Date) {
     const sched=found.validation?.schedule;
-    if(planLadder!=='all'||!found.valid||!sched||fridgeSpellCount(sched)<2||pins.mix!==null||pins.feed!==null||pins.refresh!==null
+    if(!shapeAllowed('levainOneTripMix',{styleKey:styleKey??'',ferm:undefined,kitchenTemp,isSourdough:true,scope:planLadder})||!found.valid||!sched||fridgeSpellCount(sched)<2||pins.mix!==null||pins.feed!==null||pins.refresh!==null
       ||completedMixAt!==undefined||keptStarterPlan)return null;
     const now=Date.now(),quarter=900000,mix=+found.probe.start;
     const STEPS=['refresh','intermediate_refresh','pre_mix','fridge_in','fridge_out'];
