@@ -22,8 +22,9 @@ test('manual addition retains explicit type, W provenance and protein through sa
 });
 test('first and additional flour routes use identical catalogue and selected product cards',()=>{
  assert.equal((source.match(/<FlourCatalogueBrowser\b/g)||[]).length,2);
- assert.match(source,/<FlourProductButton entry=\{blendSelectedF2\} selected/);
- assert.match(source,/<FlourProductButton entry=\{blendSelectedF3\} selected/);
+ // Round 55 (owner): one row per flour of the blend, the same for flour 1, 2 and 3.
+ assert.match(source,/const rows: \{ slot: 1 \| 2 \| 3; entry: FlourEntry \}\[\] = \[\{ slot: 1, entry: first \}, \{ slot: 2, entry: blendSelectedF2! \}/);
+ assert.match(source,/<FlourProductButton entry=\{entry\} onChoose=\{\(\)=>\{\}\} swatch=\{PART_COLORS\[slot - 1\]\}/);
  assert.ok(!source.includes('Popular with {styleKey'));
 });
 

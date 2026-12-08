@@ -13,7 +13,7 @@ test('selection does not require opening details',()=>{
  const entry={id:'test',brand:'Test',name:'T65',country:'fr',type:'T65',w:220,protein:11};let selected=0;
  const tree=FlourProductButton;
  const html=renderToStaticMarkup(React.createElement(tree,{entry,onChoose:()=>selected++,selected:true,onChange:()=>{},changeLabel:'Changer la farine 1'}));
- a.match(html,/aria-pressed="true"/);a.match(html,/Farine sélectionnée/);a.match(html,/Photo et détails/);a.match(html,/Changer la farine 1<\/button><\/div><\/div>/);
+ a.match(html,/aria-pressed="true"/);a.doesNotMatch(html,/Farine sélectionnée/); /* round 55 (owner): the border says it */a.match(html,/Photo et détails/);a.match(html,/Changer la farine 1<\/button><\/div><\/div>/);
  const source=fs.readFileSync('app/components/FlourCatalogueBrowser.tsx','utf8');a.match(source,/aria-pressed=\{selected\} onClick=\{onChoose\}/);
 });
 test('initial catalogue has filters above results and separate alternative entry actions',()=>{

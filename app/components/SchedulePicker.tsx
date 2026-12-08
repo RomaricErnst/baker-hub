@@ -21,7 +21,7 @@ import ScheduleTimeline from './ScheduleTimeline';
 import ScheduleTimeSlider from './ScheduleTimeSlider';
 import ScheduleClockInput from './ScheduleClockInput';
 import ScheduleKeyTimings, {type KeyTimingAnchor} from './ScheduleKeyTimings';
-import {assessScheduleDraft} from '../utils/scheduleDraft';
+import {assessScheduleDraft, type DraftBuildCache} from '../utils/scheduleDraft';
 import { buildBakeLine, sharedScale, busyStepsLine, type BakeLineModel } from '../utils/bakeLine';
 import { BakeLineMini } from './BakeLine';
 import { keyPlanEvents } from '../utils/planCalendar';
@@ -38,8 +38,8 @@ import { OVERNIGHT_FROM_H, eveningBeforeReachH, shapeAllowed } from '../utils/pl
 export function BatchRepairNotice({isFr, numItems, itemWeight, mixerCapacityG, wastePct = 0, onEditQuantity}: {isFr:boolean;numItems:number;itemWeight?:number;mixerCapacityG?:number;wastePct?:number;onEditQuantity?:()=>void}) {
   const oneLoad = itemWeight && mixerCapacityG ? Math.min(numItems, Math.floor(mixerCapacityG / (itemWeight * (1 + Math.max(0,wastePct) / 100)))) : 0;
   return <div>
-    <p>{isFr ? 'Ce planning ne gère pas les pétrissées qui se chevauchent avec les gestes des premiers lots. Augmenter artificiellement la capacité du pétrin ne résout pas cette limite.' : 'This planner does not support mixer loads overlapping the handling of earlier batches. Increasing the stated mixer capacity does not resolve this limit.'}</p>
-    {oneLoad > 0 && oneLoad < numItems && <p>{isFr ? `Essayez une fournée de ${oneLoad} pièces de ${itemWeight} g : un seul lot, marge de perte comprise, tient dans votre capacité de ${mixerCapacityG} g. Le planning sera recalculé avec vos horaires.` : `Try a bake of ${oneLoad} pieces at ${itemWeight} g: one load, including any mixing-loss allowance, fits your ${mixerCapacityG} g capacity. The planner will recheck your timings.`}</p>}
+    <p>{isFr ? 'Ce planning ne gère pas les pétrissées qui se chevauchent avec les gestes des premières. Augmenter artificiellement la capacité du pétrin ne résout pas cette limite.' : 'This planner does not support mixer loads overlapping the handling of earlier batches. Increasing the stated mixer capacity does not resolve this limit.'}</p>
+    {oneLoad > 0 && oneLoad < numItems && <p>{isFr ? `Essayez une fournée de ${oneLoad} pièces de ${itemWeight} g : une seule pétrissée, marge de perte comprise, tient dans votre capacité de ${mixerCapacityG} g. Le planning sera recalculé avec vos horaires.` : `Try a bake of ${oneLoad} pieces at ${itemWeight} g: one load, including any mixing-loss allowance, fits your ${mixerCapacityG} g capacity. The planner will recheck your timings.`}</p>}
     {onEditQuantity && <button type="button" className="bh-back-action" onClick={onEditQuantity}>{isFr ? 'Réduire ma quantité' : 'Reduce my quantity'}</button>}
   </div>;
 }
@@ -2350,6 +2350,7 @@ export default function SchedulePicker(props: SchedulePickerProps) {
 
 /** Most work the later-bake search may do before it shows what it found (round 28, B1). */
 const TARGET_SEARCH_BUDGET_MS = 8000;
+const REPLAN_SEARCH_BUDGET_MS = 4000;
 function FermentedSchedulePicker({ starterLocationAnswered = true, starterMatureAnswered = true, afterBakeInput, onUseCalculatedYeast,fasterStyle,onFasterStyle, enteredYeastShownPct, schedulerSection = 'all', simpleStarterAnswer = null, starterBulkFactor = 1, autoStarterPct = null, onAutoStarterPctChange, keptStarterPlan = false, holdStarterPct = false, canRaiseStarterPct, otherBakeBusy = NO_BLOCKS, fridgeTimeH = null, replanPending = false, onReplanHandled, yeastPctOverride, prefYeastPctOverride, entryNightNode, planEntry, entryTimingFor, poolishStorage = 'auto', bigaStorage = 'auto', poolishPeakAtMix, onSimpleDecisionChange, prefermentFlourPct,doughMassG,hydrationPct,flourTempC,targetDoughTemp, inputsOnly=false, planInline, decisionSheet=false, onDecisionSheetClose, onDecisionSheetBack, completedMixAt, execution, validateMadeFormula, replanRequested=false, onAcceptReplan, onCancelReplan, startTime, eatTime, blocks, preheatMin, exitLeadMin, preheatExtraMin = 0, ovenShare, onOvenKept, mixerType = 'hand', numItems, mixingBatches = 1, mixerCapacityG, itemWeight, wastePct = 0, onEditQuantity, confirmedPlan = false, timingOverrides = {}, styleKey, kitchenTemp, schedule, onChange, bakeType = 'pizza', isSourdough = false, onFeedTimeChange, onStarterEventsChange, savedStarterEvents = [], prefermentType = 'none', onPrefermentValidityChange, onScheduleValidityChange, onPrefOffsetChange, onPrefGoesInFridgeChange, onFridgeOutTimeChange, onUsingPeak2Change, onFeed2TimeChange, onStarterFridgeInTimeChange, onStarterStateChange, starterLocation: starterLocationProp, planningMode: planningModeProp, lastFedTime: lastFedTimeProp, knownPeakTime: knownPeakTimeProp, onStarterLocationChange, onPlanningModeChange, onLastFedTimeChange, onKnownPeakTimeChange, hasNotFedYet: hasNotFedYetProp = null, onHasNotFedYetChange, lastFedAge: lastFedAgeProp, starterMature: starterMatureProp, starterHasRye: starterHasRyeProp, onStarterMatureChange, onStarterHasRyeChange, onLastFedAgeChange, lastFeedRatio: lastFeedRatioProp, onLastFeedRatioChange, nextFeedRatio: nextFeedRatioProp, onNextFeedRatioChange, nextFeedRatioOverride: nextFeedRatioOverrideProp, onNextFeedRatioOverrideChange, ratioMode: ratioModeProp, onRatioModeChange, onStarterPeakTimeChange, starterTimingValid: starterTimingValidProp = true, onStarterTimingValidityChange, mode = 'custom', readyTimeOffsetMinutes, readyTimeLabel, readyTimeNote, onReady, onEditingChange, fridgeTemp = 6, sessionRestored = false, savedPrefOffsetHours, savedPrefGoesInFridge, recipeGenerated = false, flourStrength = 1.0, startTimeInPast = false, tang = 'balanced', onTangChange ,planLadder}: SchedulePickerProps) {
   // A baker-chosen starter % lengthens or shortens the levain room-temperature
   // bulk (starterBulkFactor). The solver windows add the same hours the
@@ -2361,6 +2362,9 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
   const probeBulkFactorRef = useRef<number | null>(null);
   const appliedLeverRef=useRef<{bake:number;pct:number}|null>(null);
   const probeRatioRef = useRef<1 | 2 | 4 | 5 | 10 | null>(null);
+  // Round 55: dough drafts built by the starter search, by their full inputs (see DraftBuildCache).
+  const draftCacheRef = useRef<DraftBuildCache>(new Map());
+  const searchDeadlineRef = useRef<number | null>(null);
   // A fixed-mix probe whose plan fails with the bake-relative revival start retries with
   // the revival started from that mix (deriveStarterPeakTime, evaluateStarterCandidate),
   // only inside the requested bake's fallback passes (revivalRetryRef, searchStarterCandidate).
@@ -2551,9 +2555,11 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
   const [fridgeOutTime, setFridgeOutTime]       = useState<Date | null>(null);
   const [solverResult, setSolverResult]         = useState<SourdoughSolverResult | null>(null);
   const [lastFeedRatio, setLastFeedRatio]         = useState<1 | 2 | 4 | 5 | 10>(lastFeedRatioProp ?? 1);
+  // Round 55 (Bangkok: "Move the refresh or adjust its ratio" offered nothing to tap): plain words; the times that fit
+  // are listed under it.
   const starterPeakGuidance=isFr
-    ?'Le levain risque de ne pas être à son pic au pétrissage. Décalez le rafraîchi ou ajustez les proportions.'
-    :'The starter may be outside its peak window at mixing time. Move the refresh or adjust its ratio.';
+    ?`Votre levain ne sera pas à point pour ${fmtCardHM(pendingEatTime,true)}.`
+    :`Your starter won’t be at its best by ${fmtCardHM(pendingEatTime,false)}.`;
   const simpleKnownPeakConflict = mode === 'simple' && isSourdough && planningMode === 'know_peak'
     && !!knownPeakTime && !knownPeakMixUsable(pendingStart, knownPeakTime,
       getPrefPeakH_RT('sourdough', kitchenTemp, styleKey) * (starterHasRye ? 0.8 : 1) * (starterMature ? 1 : 1.2) * (1 + 0.5 * Math.log(lastFeedRatio)));
@@ -7364,7 +7370,7 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
       // No plan at all is not "a past preparation moved" (its empty events only fail the history check; round 7 Task 4).
       :result&&(!historyKept||!noNewPastActions)||validation.reason==='date'
       ?(isFr?'Ce changement déplacerait une préparation passée. Choisissez un autre horaire.':'This change would move a past preparation. Choose another time.')
-      :validation.schedule?.batchTimingConflict?(isFr?'Le premier lot nécessite un rabat avant la fin des pétrissées. Réduisez la quantité de cette fournée.':'The first batch needs a fold before all mixing finishes. Reduce the quantity of this bake.')
+      :validation.schedule?.batchTimingConflict?(isFr?'La première pétrissée nécessite un rabat avant la fin des suivantes. Réduisez la quantité de cette fournée.':'The first batch needs a fold before all mixing finishes. Reduce the quantity of this bake.')
       :validation.reason==='busy'?(isFr?'Étape pendant une indisponibilité : ':'Step during unavailable hours: ')+(foldActionLabel(validation.conflict?.id??'',locale,mixingBatches) ?? (conflictNames[validation.conflict?.id??'']??['une étape','an action'])[isFr?0:1])+'.'
       :!pinKept?(isFr?'Ce rafraîchi ne conserve pas les horaires choisis. Revenez aux horaires recommandés pour les libérer.':'This feed cannot keep your chosen times. Return to recommended times to release them.')
       :!storageKept?(isFr?'Ce changement nécessite un autre passage au froid. Conservez le protocole ou choisissez un autre horaire.':'This change requires a different fridge step. Keep the protocol or choose another time.')
@@ -7701,6 +7707,8 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
   }
 
   function searchStarterCandidateAtRatio(pins:StarterPins,candidateBlocks:AvailabilityBlock[],preserveStorage=true,candidateBake:Date=pendingEatTime) {
+    // Round 55: past the replan's budget a further search finds nothing (the plan found first stands).
+    if(searchDeadlineRef.current!=null&&performance.now()>searchDeadlineRef.current)return null;
     const initial=evaluateStarterCandidate(pins,candidateBlocks,undefined,preserveStorage,undefined,candidateBake);
     // Explicit time edits retain their protocol. An automatic recommendation
     // may adapt future fridge stages to availability; retaining the previous
@@ -7728,12 +7736,17 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
     const candidates:number[]=[];
     for(let at=Math.ceil(from/step)*step;at<=to&&candidates.length<384;at+=step)candidates.push(at);
     candidates.sort((a,b)=>Math.abs(a-+initial.probe.start)-Math.abs(b-+initial.probe.start));
+    // Round 55 (Bangkok: 45–70 s with work and sleep): a mix that starts inside a busy time is never a plan (the mix is a
+    // long step, rule E1), so it is set aside before its dough is built; the drafts built are kept for the next pass.
+    const covers=candidateBlocks.some(b=>(b.coveredActions?.length??0)>0);
     for(const mix of candidates){
+      if(searchDeadlineRef.current!=null&&performance.now()>searchDeadlineRef.current)break;
       if(candidateBlocks.length){
+        if(!covers&&findAvailabilityConflicts([{id:'mix',at:new Date(mix),end:new Date(mix+1)}],candidateBlocks,now).length)continue;
         // Starter planning is much more expensive than constructing the dough
         // agenda. A feed cannot rescue a blocked preheat, fold or dough exit.
         const dough=assessScheduleDraft({planLadder,starterFactor:solverBulkFactor(),isSourdough:true,start:new Date(mix),bake:candidateBake,
-          from:new Date(from),to:new Date(to),blocks:candidateBlocks,kitchenTemp,preheatMin,preheatExtraMin,mixerType,styleKey,numItems,mixingBatches,now,methodValid:true});
+          from:new Date(from),to:new Date(to),blocks:candidateBlocks,kitchenTemp,preheatMin,preheatExtraMin,mixerType,styleKey,numItems,mixingBatches,now,methodValid:true},draftCacheRef.current);
         if(!dough.valid)continue;
       }
       const checked=evaluateStarterCandidate({...pins,mix},candidateBlocks,undefined,preserveStorage,undefined,candidateBake);
@@ -7770,7 +7783,7 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
   const conflictNames: Record<string, [string, string]> = {
     ...Object.fromEntries(Array.from({length:Math.max(0,mixingBatches-1)},(_,i)=>[
       [`mix-batch-${i+2}`, [`Pétrissée ${i+2}`,`Mix batch ${i+2}`]],
-      [`mix-finish-batch-${i+2}`, [`Fin du pétrissage du lot ${i+2}`,`Finish mixing batch ${i+2}`]],
+      [`mix-finish-batch-${i+2}`, [`Fin de la pétrissée ${i+2}`,`Finish mixing batch ${i+2}`]],
     ]).flat()) as Record<string,[string,string]>,
     autolyse: ['Autolyse · farine et eau', 'Autolyse · combine flour and water'],
     mix: ['Pétrir la pâte', 'Start Dough'], 'mix-finish': ['Fin du pétrissage', 'Finish mixing'],
@@ -8016,7 +8029,15 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
     const window=commercialPrefermentWindow(prefermentType,inFridge,kitchenTemp,styleKey,fridgeTemp);
     return Math.max(0,Math.min(hours,window?.max??hours,Math.floor((+start-earliestQuarterStart(Date.now()))/900000)/4));
   }
+  // Round 55 (Bangkok: a sourdough pizza with work and sleep blocked the page 45–70 s): one replan's mix searches share a
+  // wall-clock budget; past it each scan stops with what it found (the later-bake search goes on in slices, round 28).
+  // Harnesses lift it with window.__bhSearchBudgetMs, as for that search.
   function replanCurrentSchedule(candidateBlocks:AvailabilityBlock[],overrides:TimingOverrides,resetRecommendation=false,removingOnly=false) {
+    const outer=searchDeadlineRef.current==null;
+    if(outer){const lifted=typeof window!=='undefined'&&(window as unknown as {__bhSearchBudgetMs?:number}).__bhSearchBudgetMs;searchDeadlineRef.current=performance.now()+(lifted||REPLAN_SEARCH_BUDGET_MS);}
+    try{return replanCurrentScheduleNow(candidateBlocks,overrides,resetRecommendation,removingOnly);}finally{if(outer)searchDeadlineRef.current=null;}
+  }
+  function replanCurrentScheduleNow(candidateBlocks:AvailabilityBlock[],overrides:TimingOverrides,resetRecommendation=false,removingOnly=false) {
     // Round 42 (11): a suggested bake found with a raised levain (starterLeversAt) was judged then with the jar's
     // amounts at the requested bake's feed-to-mix hours; once chosen, the plan's own hours change what
     // canRaiseStarterPct reads, and the raise was refused, so the fewest-busy fallback (S1) replaced the suggestion's
@@ -9002,7 +9023,8 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
               // Say why the exit moved: it now waits until you're free, so the warm-up is shorter.
               ? (()=>{const warm=formatDuration(Math.round((+simpleSuggestion.bake-+cleared.at)/900000)/4,isFr?'fr':'en');
                   return isFr?`Sortie du frigo à ${at(cleared.at)}, quand vous êtes libre · ${warmWords(+simpleSuggestion.bake-+cleared.at,warm)}`:`Out of the fridge at ${at(cleared.at)}, when you’re free · ${warmWords(+simpleSuggestion.bake-+cleared.at,warm)}`;})()
-              : <>{foldActionLabel(cleared.id,locale,mixingBatches)??conflictNames[cleared.id]?.[isFr?0:1]} · {at(cleared.at)}</>}</small>;
+              // Round 55 (Montréal: "Lot 1 · Rabat 1 · jeu. 10 déc. · 17h56"): the option says when to knead, on the quarter hour.
+              : <>{isFr?'Pétrir':'Knead'} {at(new Date(Math.round(+simpleSuggestion.start/900000)*900000))}</>}</small>;
           })()}
           {simpleSuggestion.assistance?<small style={{display:'block',fontWeight:400}}>{isFr?`${simpleSuggestion.assistance} étapes demandent quelqu’un sur place`:`${simpleSuggestion.assistance} steps need someone at home`}</small>:null}
           {optionLine(`bake:${+simpleSuggestion.bake}`)}
@@ -9827,8 +9849,8 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
         <div data-busy-chips style={{display:'flex',flexWrap:'wrap',gap:8}}>
           {(()=>{
             const chip=(kind:'sleep'|'weekday',on:boolean,label:string,onTap:()=>void,editOpen:boolean,onEdit:()=>void,extra?:Record<string,string|number>)=>
-              <span key={kind} data-busy-row={kind} {...extra} style={{display:'inline-flex',alignItems:'stretch',borderRadius:22,border:on?'1.5px solid var(--terra)':'1px solid var(--border)',background:on?'var(--cream)':'transparent',maxWidth:'100%'}}>
-                <button type="button" data-busy-chip={kind} aria-pressed={on} onClick={onTap} style={{minHeight:44,padding:on?'0 4px 0 14px':'0 14px',border:0,background:'transparent',font:'inherit',fontSize:15,fontWeight:on?600:500,color:'var(--char)',whiteSpace:'nowrap',cursor:'pointer'}}>
+              <span key={kind} data-busy-row={kind} {...extra} style={{display:'inline-flex',alignItems:'stretch',minWidth:0,borderRadius:22,border:on?'1.5px solid var(--terra)':'1px solid var(--border)',background:on?'var(--cream)':'transparent',maxWidth:'100%'}}>
+                <button type="button" data-busy-chip={kind} aria-pressed={on} onClick={onTap} style={{minHeight:44,minWidth:0,padding:on?'6px 4px 6px 14px':'6px 14px',border:0,background:'transparent',font:'inherit',fontSize:15,fontWeight:on?600:500,color:'var(--char)',whiteSpace:'normal',overflowWrap:'anywhere',textAlign:'left',cursor:'pointer'}}>
                   {on&&<span aria-hidden="true">{'✓ '}</span>}{label}
                 </button>
                 {on&&<button type="button" data-busy-edit={kind} aria-expanded={editOpen} aria-label={isFr?`Modifier les heures de ${kind==='sleep'?'Sommeil':'Journées en semaine'}`:`Edit hours for ${kind==='sleep'?'Asleep':'Weekday daytimes'}`} onClick={onEdit}
@@ -10519,7 +10541,7 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
           :preview?.issue==='preferment'&&draftPrefOffset<=0?(isFr?'Le préferment doit être préparé avant le pétrissage. Choisissez un créneau proposé.':'Prepare the preferment before mixing. Choose a suggested window.')
           :preview?.issue==='preferment'&&validationWindow&&!prefHoursFit?(isFr?`Maturation du préferment : ${duration(draftPrefOffset)} ; fenêtre conseillée : ${duration(validationWindow.min)}–${duration(validationWindow.max)}. Déplacez le préferment ou le pétrissage.`:`Preferment maturation: ${duration(draftPrefOffset)}; recommended window: ${duration(validationWindow.min)}–${duration(validationWindow.max)}. Move the preferment or mixing.`)
           :preview?.schedule?.coldTimingConflict?coldTimingMessage(preview.schedule.coldTimingConflict,isFr)
-          :preview?.schedule?.batchTimingConflict?(isFr?`Le premier lot nécessite un rabat à ${fmtCardHM(preview.schedule.batchTimingConflict.firstFoldAt,isFr)}, avant la fin des pétrissées à ${fmtCardHM(preview.schedule.batchTimingConflict.mixingEnd,isFr)}. Réduisez la quantité de cette fournée en respectant la capacité du pétrin.`:`The first batch needs a fold at ${fmtCardHM(preview.schedule.batchTimingConflict.firstFoldAt,isFr)}, before mixing finishes at ${fmtCardHM(preview.schedule.batchTimingConflict.mixingEnd,isFr)}. Reduce this bake’s quantity within your mixer’s capacity.`)
+          :preview?.schedule?.batchTimingConflict?(isFr?`La première pétrissée nécessite un rabat à ${fmtCardHM(preview.schedule.batchTimingConflict.firstFoldAt,isFr)}, avant la fin des pétrissées à ${fmtCardHM(preview.schedule.batchTimingConflict.mixingEnd,isFr)}. Réduisez la quantité de cette fournée en respectant la capacité du pétrin.`:`The first batch needs a fold at ${fmtCardHM(preview.schedule.batchTimingConflict.firstFoldAt,isFr)}, before mixing finishes at ${fmtCardHM(preview.schedule.batchTimingConflict.mixingEnd,isFr)}. Reduce this bake’s quantity within your mixer’s capacity.`)
           :preview?.schedule?.bulkConflict?(isFr?`Repos avant mise au froid trop court : il manque ${preview.schedule.bulkConflict.missingMin} min. Avancez le pétrissage.`:`Rest before refrigeration is short by ${preview.schedule.bulkConflict.missingMin} min. Start mixing earlier.`)
           :preview?.schedule?.coldExitConflict?(isFr?`La sortie du réfrigérateur tombe pendant ${preview.schedule.coldExitConflict.blockLabel}. Déplacez la cuisson ou cette indisponibilité.`:`Taking the dough out overlaps ${preview.schedule.coldExitConflict.blockLabel}. Move the bake or this unavailable period.`)
           :preview&&!preview.valid?(isFr?'Aucun horaire ne convient à toutes les étapes. Essayez une cuisson plus tardive.':'No time fits all steps. Try a later bake time.'):null;

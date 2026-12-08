@@ -60,7 +60,7 @@ test.describe('Maya, zero ticks',()=>{
    ['2026-11-20T10:50:00Z','Preparation','Rising · '], // round 46 (D3): a wait is never "now"; where the dough is
    // Round 8 (hot kitchen, one fridge spell): shaped at 7:15pm after the warm rise, into the fridge at 7:34pm.
    ['2026-11-20T11:20:00Z','Preparation','Now: Divide and shape into balls'],
-   ['2026-11-20T11:40:00Z','Preparation','Now: Refrigerate the dough balls'],
+   ['2026-11-20T11:40:00Z','Preparation','Now: Shaped dough into the fridge'],
    ['2026-11-21T09:40:00Z','Preparation','Now: Take the dough out of the fridge'],// named by its action since round 6 (A5)
    ['2026-11-21T11:05:00Z','Baking & serving','Now: Preheat the oven'],
    ['2026-11-21T11:35:00Z','Baking & serving','Now: Bake the pizzas'],
@@ -120,8 +120,8 @@ test.describe('Maya, zero ticks',()=>{
   await install(page,storageFor('maya-1',session()),'2026-11-20T13:20:00Z');
   await reopen(page,'2026-11-20T13:20:00Z');
   await resumeFromHome(page);
-  await expect(bar(page)).toContainText('Now: Refrigerate the dough balls');
-  const fridge=page.locator('section[data-guide-title="Refrigerate the dough balls"]');
+  await expect(bar(page)).toContainText('Now: Shaped dough into the fridge');
+  const fridge=page.locator('section[data-guide-title="Shaped dough into the fridge"]');
   await fridge.getByRole('checkbox',{name:'Step done',exact:true}).click();
   // 20 Nov 2026 round 6 (owner's decision D2): ticking a later step no longer ticks the mix, the rise and the
   // shaping ("says I folded when I didn't"); nothing is recorded for them.

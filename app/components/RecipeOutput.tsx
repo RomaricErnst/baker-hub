@@ -19,6 +19,7 @@ import { formatPrefermentDose, formatYeastDose, prefermentDilution } from '../ut
 import { needsScaleHelp, yeastSpoonMeasure, setPercent, DILUTION_BASE_YEAST_G, SCALE_HELP_BELOW_G } from '../utils/yeastMeasure';
 import { getBreadProtocol } from '../utils/breadProfiles';
 import { eggCountLabel } from '../utils/breadNames';
+import { prefermentFlourByPart } from '../utils/recipeStages';
 import { recipeStages, stageYeastDoses, levainSplit, levainPlannedPct, type RecipeStage, type StageRow } from '../utils/recipeStages';
 
 interface RecipeOutputProps extends WaterSettingsProps {
@@ -1055,7 +1056,8 @@ export default function RecipeOutput({
           {effectiveBatches > 1 && <label data-batch-picker style={{display:'inline-flex',alignItems:'center',gap:8,minHeight:44}}>{locale === 'fr' ? 'Afficher la pétrissée' : 'Show batch'} <select value={batchPlan.active} onChange={e=>setBatchIndex(Number(e.target.value))} style={{minHeight:44,minWidth:64,padding:'8px 10px',fontSize:16,border:'1px solid var(--border)',borderRadius:8,background:'var(--paper, #fff)',color:'var(--char)'}}>{Array.from({length:effectiveBatches},(_,i)=><option key={i} value={i}>{i+1} / {effectiveBatches}</option>)}</select></label>}
           {/* Per-batch breakdown */}
           <div style={{ background: 'white', borderRadius: '16px', padding: '12px 16px', border: '1px solid #E8D890', marginBottom: '12px' }}>
-            <div style={{ fontSize: '11px', fontWeight: 600, color: 'var(--smoke)', textTransform: 'uppercase', letterSpacing: '.07em', fontFamily: 'var(--font-ui)', marginBottom: '8px' }}>
+            {/* Round 55 (Montréal: "(2 × ~792 G)"): no capitals, so a unit stays a unit. */}
+            <div style={{ fontSize: '13px', fontWeight: 600, color: 'var(--smoke)', fontFamily: 'var(--font-ui)', marginBottom: '8px' }}>
               {hasPref ? t('recipeOutput.batchHeader', { n: effectiveBatches, weight: wStr(Math.round(batchDoughG / effectiveBatches)) }) : t('recipeOutput.batchHeaderSimple', { n: effectiveBatches, weight: wStr(Math.round(totalDoughG / effectiveBatches)) })}
             </div>
             {[
@@ -1065,7 +1067,17 @@ export default function RecipeOutput({
                 highlight: false,
                 isTotal: false,
               }] : []),
-              { label: hasPref ? t('recipeOutput.flourFinalDough') : t('recipe.flour'), value: wStr(Math.round(flourPerBatch)), highlight: false, isTotal: false },
+              // Round 55 (Montréal): a blend's flours each on their own row, as the guide's batch table has them.
+              ...(() => {
+                const parts = result.flourParts && result.flourParts.length > 1 ? result.flourParts : null;
+                if (!parts) return [{ label: hasPref ? t('recipeOutput.flourFinalDough') : t('recipe.flour'), value: wStr(Math.round(flourPerBatch)), highlight: false, isTotal: false }];
+                const pref = hasPref ? prefermentFlourByPart(result) : parts.map(() => 0);
+                const finals = parts.map((p, i) => Math.max(0, p.grams - (pref[i] ?? 0)));
+                const sum = finals.reduce((a, b) => a + b, 0) || 1;
+                let left = Math.round(flourPerBatch);
+                return parts.map((p, i) => { const g = i === parts.length - 1 ? left : Math.round(flourPerBatch * finals[i] / sum); left -= g;
+                  return { label: `${locale === 'fr' ? p.nameFr : p.name}${hasPref ? (locale === 'fr' ? ' (pâte finale)' : ' (final dough)') : ''}`, value: wStr(g), highlight: false, isTotal: false }; }).filter(row => row.value !== wStr(0));
+              })(),
               { label: hasPref ? t('recipeOutput.waterFinalDough') : t('recipe.water'), value: wStr(Math.round(waterPerBatch)), highlight: false, isTotal: false },
               { label: t('recipe.salt'), value: sStr(Math.round(saltPerBatch)), highlight: false, isTotal: false },
               ...(yeastPerBatch !== null ? [{

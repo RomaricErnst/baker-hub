@@ -75,11 +75,12 @@ export function shortestHours(styleKey: string, kitchenTemp?: number | null): nu
   return row[best] ?? null;
 }
 
-/** The card's tag: "From 3 h", "From 8 h · best overnight", "Overnight · needs a starter"; its accessible name says it
+/** The card's tag: "From 3 h", "From 8 h · best overnight", "Needs a starter"; its accessible name says it
  *  in words. `sweetH` is the style's cold + room hours (STYLE_FERM_DEFAULTS). */
 export function styleSpeedTag(styleKey: string, o: { kitchenTemp?: number | null; sweetH?: number; fr: boolean }): { text: string; label: string } | null {
   const { fr } = o;
-  if (LEVAIN_STYLES.has(styleKey as never)) return fr ? { text: 'Sur une nuit · avec levain', label: 'Sur une nuit, avec un levain' } : { text: 'Overnight · needs a starter', label: 'Overnight, needs a sourdough starter' };
+  // Round 55 (Bangkok: "Overnight" made a same-day loaf in a warm kitchen look impossible): the starter alone.
+  if (LEVAIN_STYLES.has(styleKey as never)) return fr ? { text: 'Avec levain', label: 'Avec un levain' } : { text: 'Needs a starter', label: 'Needs a sourdough starter' };
   // Round 32 (9): an unleavened bake the planner does not time (piadina: mix, 30 min covered rest, roll; the picker's
   // 45 min before cooking) says its minutes.
   const quick = UNLEAVENED_MINUTES[styleKey];

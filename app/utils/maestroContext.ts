@@ -165,6 +165,15 @@ export function buildMaestroContext(input: MaestroContextInput): string | undefi
     const parts = recipe.flourParts && recipe.flourParts.length > 1 ? prefermentFlourByPart(recipe).map((g, i) => ({ g, name: recipe.flourParts![i].name })).filter(x => x.g > 0).sort((x, y) => y.g - x.g) : null;
     const flourWords = parts ? parts.map(x => `${Math.round(x.g)}g ${x.name}`).join(' + ') : `${Math.round(p.prefFlour)}g flour`;
     leaven.push(`${prefermentType}: ${pf}% of the flour (${flourWords} + ${Math.round(p.prefWater)}g water), ${maestroGrams(p.prefYeastGrams)}g yeast${p.finalYeastGrams ? ` (+ ${maestroGrams(p.finalYeastGrams)}g yeast in the final dough)` : ''}, ferments about ${hours}h ${where}`);
+    // Round 55 (Montréal: Maestro said putting the bread flour in the poolish would break the 70/30 blend): each stage's
+    // flours, and the rule that keeps the blend whichever flour the preferment takes.
+    if (parts && recipe.flourParts) {
+      const byPart = prefermentFlourByPart(recipe);
+      const whole = recipe.flourParts.map(f => `${Math.round(f.grams)}g ${f.name} (${Math.round(f.pct)}%)`).join(' + ');
+      const pref = recipe.flourParts.map((f, i) => ({ g: byPart[i] ?? 0, name: f.name })).filter(x => x.g > 0).sort((x, y) => y.g - x.g).map(x => `${Math.round(x.g)}g ${x.name}`).join(' + ');
+      const fin = recipe.flourParts.map((f, i) => ({ g: f.grams - (byPart[i] ?? 0), name: f.name })).filter(x => x.g > 0).map(x => `${Math.round(x.g)}g ${x.name}`).join(' + ');
+      leaven.push(`FLOUR BY STAGE: whole dough ${whole}; ${prefermentType} ${pref}; final dough ${fin}. Rule: the whole dough keeps the baker's chosen blend; the ${prefermentType} takes the strongest flour first and the final dough takes the rest of each flour, so the blend of the whole dough is the same whichever flour goes into the ${prefermentType}`);
+    }
   }
 
   // How the plan puts the pizza in the oven: a tray in a home oven is the baking-paper way, no peel.

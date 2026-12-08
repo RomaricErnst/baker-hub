@@ -113,7 +113,7 @@ for(const lang of ['en','fr']){
   });
 
   for(const last of [null,'none']){
-   test(`10: Custom Preferment step preselected (${last?'as last time':'fits your timing'})`,async({page})=>{
+   test(`10: Custom Preferment step preselected (${last?'as last time':'never without a choice'})`,async({page})=>{
     test.setTimeout(180000);
     const errors=[];page.on('pageerror',e=>errors.push(e.message));
     if(last)await page.addInitScript(()=>{if(!localStorage.getItem('bh_last_equipment_v1'))localStorage.setItem('bh_last_equipment_v1',JSON.stringify({prefChosenPizza:'none'}) /* round 45 (4): a tapped choice */);});
@@ -122,8 +122,10 @@ for(const lang of ['en','fr']){
     const time=page.getByLabel(fr?'Date et heure de cuisson':'Bake date and time',{exact:true});
     await time.fill('2026-12-04T11:00');await time.blur();
     await page.locator('[data-customize-link]').evaluate(b=>b.click());
-    await expect.poll(async()=>(await stored(page))?.prefermentChosen,{timeout:20000}).toBe(true);
-    expect((await stored(page)).prefermentType).toBe(last?'none':'biga');
+    // Round 55 (owner rule): only a preferment the baker chose before is preselected; a first Custom bake has none.
+    if(last){await expect.poll(async()=>(await stored(page))?.prefermentChosen,{timeout:20000}).toBe(true);
+     expect((await stored(page)).prefermentType).toBe('none');}
+    else{await page.waitForTimeout(1500);expect((await stored(page))?.prefermentChosen??false).toBe(false);}
     const fwd=()=>page.locator('.bh-step-actions:visible [data-bh-forward], [data-bh-forward]:visible').first();
     for(let i=0;i<10&&!(await page.locator('#step-8:visible').count());i++){
      if(await fwd().isDisabled()){
@@ -134,8 +136,9 @@ for(const lang of ['en','fr']){
      await fwd().tap();
     }
     const note=page.locator('#step-8:visible [aria-pressed="true"] [data-carry-tag]');
-    // Round 48 (10): the note names the method, above the cards ("Biga · fits your timing").
-    await expect(note).toContainText(last?L('As last time','Comme la dernière fois'):L('Fits your timing','Adapté à votre timing'));
+    // Round 48 (10): the note names the method, above the cards. Round 55: never "Fits your timing".
+    if(last)await expect(note).toContainText(L('As last time','Comme la dernière fois'));
+    else await expect(page.locator('#step-8:visible [data-carry-tag]')).toHaveCount(0);
     await noOverflow(page);
     await page.screenshot({path:test.info().outputPath(`r37-preferment-${last??'fits'}-${lang}.png`)});
     expect(errors).toEqual([]);

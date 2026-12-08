@@ -18,7 +18,7 @@ test('1: "Next step" follows the clock, names the step and its time, never ticks
   // Round 48 (2): measured against the step the bar names (barStep); an over step is never named.
   // Round 50 (3, owner): the clock's due action, never the open card; "Then" when the due step is the open card.
   assert.match(guide, /const due: Due \| null = guideMark/);
-  assert.match(guide, /const dueNow = target\.at <= now \+ 60000;/); // round 52 (1): no "Then" on the due card
+  assert.match(guide, /const dueNow = target\.at <= now \+ 60000 \|\| Math\.round\(target\.at \/ 900000\) \* 900000 <= now;/); // round 55: Now when the bar says it // round 52 (1): no "Then" on the due card
   // The label carries the step's name and time; short name only when two lines are too few, never a bare "Next step ↓".
   assert.match(guide, /const full = `\$\{lead\}\$\{colon\}\$\{title\}\$\{when \? ` · \$\{when\}` : ''\} ↓`;/);
   assert.match(guide, /const short = `\$\{lead\}\$\{colon\}\$\{barStepTitle\(title\)\}/);
@@ -97,9 +97,10 @@ test('3: the line shows three, then "and 2 more ▾"; one base, frozen when the 
   assert.match(page, /destination==='protocol'&&protocolView==='dough'&&!\(recipeGenerated&&protocolStale\)/);
 });
 
-test('3: the automatic name stays with the hour it was first shown with', () => {
+test('3: the automatic name takes the bake hour (round 55: it follows a moved bake unless named)', () => {
   assert.equal(bakeTitleName('pizza', 'neapolitan', 4, 12, false, 'Classic Neapolitan'), 'Pizza lunch');
-  assert.match(page, /if \(!recipeGenerated && eatTime && nameHour === undefined\) setNameHour\(eatTime\.getHours\(\)\);/);
+  // Round 55 (Montréal): the automatic name follows the bake's hour each time the recipe is made, unless named.
+  assert.match(page, /if \(eatTime && !bakeName\.trim\(\) && \(nameHour === undefined \|\| recipeGenerated\)\) setNameHour\(eatTime\.getHours\(\)\);/);
   assert.match(page, /nameHour \?\? \(eatTime \? eatTime\.getHours\(\) : undefined\)/);
   assert.match(read('app/components/BakeJournal.tsx'), /entry\.session\?\.nameHour/);
 });

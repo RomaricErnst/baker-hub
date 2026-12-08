@@ -46,7 +46,7 @@ type LabelOpts = { singleLoaf?: boolean; panStyle?: boolean; tray?: boolean };
 export function planActionLabel(id: string, fr: boolean, opts: LabelOpts = {}): string | null {
   const batch = /-batch-(\d+)$/.exec(id);
   const base = batch ? id.slice(0, batch.index) : id;
-  const lot = batch ? (fr ? ` (lot ${batch[1]})` : ` (batch ${batch[1]})`) : '';
+  const lot = batch ? (fr ? ` (pétrissée ${batch[1]})` : ` (batch ${batch[1]})`) : '';
   const fold = /^fold-(\d+)$/.exec(base);
   if (fold) return (fr ? `Rabat ${fold[1]}` : `Fold ${fold[1]}`) + lot;
   const names: Record<string, [string, string]> = {
@@ -57,8 +57,8 @@ export function planActionLabel(id: string, fr: boolean, opts: LabelOpts = {}): 
     'cold-out': ['Sortir la pâte du réfrigérateur', 'Take the dough out of the fridge'],
     divide: opts.tray ? ['Étaler la pâte dans la plaque', 'Spread the dough in the tray'] : opts.panStyle ? ['Diviser et presser dans les moules', 'Divide and press into the pans']
       : opts.singleLoaf ? ['Façonner le pain', 'Shape the loaf'] : ['Diviser et façonner', 'Divide and shape'],
-    'cold-in-2': opts.singleLoaf ? ['Mettre le pâton au réfrigérateur', 'Shaped loaf into the fridge'] : ['Mettre les pâtons au réfrigérateur', 'Shaped dough into the fridge'],
-    'cold-out-2': opts.singleLoaf ? ['Sortir le pâton du réfrigérateur', 'Take the shaped loaf out of the fridge'] : ['Sortir les pâtons du réfrigérateur', 'Take the shaped dough out of the fridge'],
+    'cold-in-2': opts.tray ? ['Mettre la plaque au réfrigérateur', 'Tray into the fridge'] : opts.singleLoaf ? ['Mettre le pâton au réfrigérateur', 'Shaped loaf into the fridge'] : ['Mettre les pâtons au réfrigérateur', 'Shaped dough into the fridge'],
+    'cold-out-2': opts.tray ? ['Sortir la plaque du réfrigérateur', 'Take the tray out of the fridge'] : opts.singleLoaf ? ['Sortir le pâton du réfrigérateur', 'Take the shaped loaf out of the fridge'] : ['Sortir les pâtons du réfrigérateur', 'Take the shaped dough out of the fridge'],
     preheat: ['Préchauffer le four', 'Preheat the oven'],
     poach: ['Pocher', 'Poach'],
     roll: ['Abaisser', 'Roll out'],
@@ -104,7 +104,7 @@ export function keyPlanEvents(actions: PlanAction[], fr: boolean, opts: LabelOpt
     const gaps = spaced.slice(1).map((a, i) => Math.round((+a.at - +spaced[i].at) / 60000)).filter(m => m > 0);
     const batched = firstBatch.length > 0 && firstBatch.length < futureFolds.length;
     const every = gaps.length ? Math.min(...gaps) : 0;
-    const count = batched ? (fr ? `Rabats (${sets} par fournée)` : `Stretch and folds (${sets} per batch)`) : fr ? (sets === 1 ? 'Rabat' : `Rabats (${sets})`) : (sets === 1 ? 'Stretch and fold' : `Stretch and folds (${sets})`);
+    const count = batched ? (fr ? `Rabats (${sets} par pétrissée)` : `Stretch and folds (${sets} per batch)`) : fr ? (sets === 1 ? 'Rabat' : `Rabats (${sets})`) : (sets === 1 ? 'Stretch and fold' : `Stretch and folds (${sets})`);
     const spacing = every && sets > 1 ? (fr ? `, toutes les ${every} min` : `, every ${every} min`) : '';
     events.push({ key: 'folds', at: futureFolds[0].at, end: new Date(+futureFolds[futureFolds.length - 1].at + 5 * 60000), label: count + spacing });
   }

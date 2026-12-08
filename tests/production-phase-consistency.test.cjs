@@ -60,7 +60,7 @@ test('seven-batch rejection and intervention list identify the same first-lot fo
  const first=s.availabilityActions.find(a=>a.id==='fold-1');
  assert.equal(+first.at,+s.batchTimingConflict.firstFoldAt);
  assert.ok(s.availabilityActions.some(a=>a.id==='fold-1-batch-7'));
- assert.equal(foldActionLabel(first.id,'fr',7),'Lot 1 · Rabat 1');
+ assert.equal(foldActionLabel(first.id,'fr',7),'Pétrissée 1 · Rabat 1');
  assert.equal(foldActionLabel('fold-1-batch-7','en',7),'Batch 7 · Fold 1');
 });
 test('piadina displayed covered rest reaches rolling instead of using a fixed 30 minutes',()=>{

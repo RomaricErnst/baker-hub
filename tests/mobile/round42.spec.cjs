@@ -196,7 +196,8 @@ for(const lang of ['en','fr']){
    await start(page,SGT('2026-12-02T11:00'),lang);
    await toBakeTime(page,fr);await setTime(page,fr,'2026-12-05T19:00');
    await page.locator('[data-customize-link]').evaluate(b=>b.click());
-   await expect.poll(async()=>(await stored(page))?.prefermentChosen,{timeout:20000}).toBe(true);
+   // Round 55 (owner rule): no preferment preselected on a first Custom bake (the step is answered by a tap below).
+   await expect(page.locator('#step-3:visible')).toBeVisible({timeout:20000});
    const f=()=>page.locator('.bh-step-actions:visible [data-bh-forward], [data-bh-forward]:visible').first();
    for(let i=0;i<10&&!(await page.locator('#step-8:visible').count());i++){
     if(await f().isDisabled()){

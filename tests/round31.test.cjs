@@ -204,7 +204,7 @@ test('8: a step open on the overview has no bar of its own; the section bar goes
   // Round 47 (1): unless that step is behind the clock (then the clock's step).
   // Round 48 (2): the step after it that is not over (after()).
   // Round 50 (3): the clock's due action; "Then: …" when its card is the one open.
-  assert.match(guide, /const dueNow = target\.at <= now \+ 60000;/); // round 52 (1): no "Then" on the due card
+  assert.match(guide, /const dueNow = target\.at <= now \+ 60000 \|\| Math\.round\(target\.at \/ 900000\) \* 900000 <= now;/); // round 55: Now when the bar says it // round 52 (1): no "Then" on the due card
 });
 
 // ── 10. Removals ───────────────────────────────────────────────────────────────────────────────────────────────────
@@ -312,8 +312,8 @@ test('C: the speed table is the engine’s shortest accepted plan (checked at 16
   assert.deepEqual(speed.styleSpeedTag('pita', { kitchenTemp: 22, fr: true }), { text: 'Dès 3 h', label: 'Prêt au plus tôt 3 heures après le début' });
   assert.equal(speed.styleSpeedTag('neapolitan', { fr: false }).text, 'From 8 h · best overnight');
   assert.equal(speed.styleSpeedTag('neapolitan', { fr: true }).text, 'Dès 8 h · idéal sur une nuit');
-  assert.equal(speed.styleSpeedTag('pain_levain', { fr: false }).text, 'Overnight · needs a starter');
-  assert.equal(speed.styleSpeedTag('sourdough', { fr: true }).text, 'Sur une nuit · avec levain');
+  assert.equal(speed.styleSpeedTag('pain_levain', { fr: false }).text, 'Needs a starter') // round 55;
+  assert.equal(speed.styleSpeedTag('sourdough', { fr: true }).text, 'Avec levain');
   const picker = read('app/components/StylePicker.tsx');
   assert.match(picker, /aria-describedby=\{speed\?`bh-speed-\$\{key\}`:undefined\}/);
 });

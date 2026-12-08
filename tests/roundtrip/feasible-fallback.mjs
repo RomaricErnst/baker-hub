@@ -18,6 +18,7 @@ const FROZEN = process.env.FREEZE === '0' ? Math.ceil(Date.now()/3600000)*360000
 
 const dom = new JSDOM('<!doctype html><html><body><div id="root"></div></body></html>',
   { pretendToBeVisual: true, runScripts: 'outside-only', url: 'https://www.bakerhub.app/' });
+dom.window.__bhSearchBudgetMs=1e9; // Round 55: harnesses judge the full search (the app's replan budget is wall-clock)
 const { window } = dom;
 window.MessageChannel ??= MessageChannel;
 
