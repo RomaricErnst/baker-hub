@@ -986,7 +986,8 @@ export default function FlourPicker({ blend, onBlendChange, bakeType = 'pizza', 
         <div ref={blendRef} data-blend-page>
           <button type="button" data-flour-back onClick={()=>{setView('list');setBlendShowFullSearch(false);setBlendRoad(null);window.scrollTo({top:0,behavior:'instant'});}} style={QUIET_BACK}>{isFr?'‹ Vos farines':'‹ Your flours'}</button>
           <h3 data-flour-page-title style={PAGE_TITLE}>{isFr?'Faire un mélange':'Make a blend'}</h3>
-          <p style={{fontSize:15,margin:'0 0 12px',color:'var(--ash)'}}>{blend.flour2 ? (isFr?'Vos farines et leur part. Chaque changement s’applique à la recette.':'Your flours and their share. Each change applies to the recipe.') : (isFr?`Partez de ${blend.brandProduct}, puis ajoutez une deuxième farine.`:`Start from ${blend.brandProduct}, then add a second flour.`)}</p>
+          {/* Round 55 (simplification): the rows and their shares say it; one line only before a second flour. */}
+          {!blend.flour2 && <p style={{fontSize:15,margin:'0 0 12px',color:'var(--ash)'}}>{isFr?`Partez de ${blend.brandProduct}, puis ajoutez une deuxième farine.`:`Start from ${blend.brandProduct}, then add a second flour.`}</p>}
           {/* Round 47 (Lyon): the base flour once (it was drawn twice). */}
           {!blend.flour2 && <div style={{marginBottom:12}}><FlourCard blend={blend} locale={locale} tag={isFr?'Votre farine':'Your flour'} sub={flourDetail(blend)} selected /></div>}
           {(

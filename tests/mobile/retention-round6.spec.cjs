@@ -47,7 +47,7 @@ test('D1: under way, the home card says what is due, as the bar does; before the
  // Round 43: the bar says where the dough is and when it comes out; the home card keeps naming the step.
  await expect(bar(page)).toContainText('Now: in the fridge · out at 5:15pm');
  // The fridge step's alarm says when and what for.
- const balls=page.locator('section[data-guide-title="Refrigerate the dough balls"]');
+ const balls=page.locator('section[data-guide-title="Shaped dough into the fridge"]');
  // Round 50 (3): Friday is behind the baker and folds under its header; open it to read the fridge step.
  { const day=page.locator('[data-day-fold][aria-expanded="false"]:visible'); while(await day.count())await day.first().tap(); }
  await balls.locator('button').first().tap();

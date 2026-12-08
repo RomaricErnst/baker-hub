@@ -829,6 +829,7 @@ summary.bh-chevron-inline::-webkit-details-marker { display:none; }
 html.bh-large-text .bh-cta-one-line, html.bh-large-text .bh-step-actions .bh-cta-one-line { white-space: normal; text-align: center; line-height: 1.25; }
 html.bh-large-text .bh-cta-one-line > .bh-cta-text { overflow: visible; text-overflow: clip; overflow-wrap: anywhere; }
 html.bh-large-text .bh-navigator-line { white-space: normal; overflow-wrap: anywhere; }
+html.bh-large-text .bh-wordmark { overflow: hidden; display: block; font-size: 20px !important; }
 html.bh-large-text .bh-fit-cta { white-space: normal !important; line-height: 1.25; text-align: center; }
 html.bh-large-text .bh-bar-full { position: static !important; width: auto !important; height: auto !important; clip: auto !important; clip-path: none !important; white-space: normal !important; }
 html.bh-large-text .bh-bar-short { display: none !important; }

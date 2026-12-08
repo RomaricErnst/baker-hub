@@ -28,6 +28,7 @@ const PAIRS: ReadonlyArray<readonly [string, string]> = [
   ['Divide and shape into balls', 'Diviser et façonner'],
   ['Refrigerate the shaped dough', 'Apprêt froid'],
   ['Refrigerate the dough balls', 'Pâtons au réfrigérateur'],
+  ['Shaped dough into the fridge', 'Mettre les pâtons au réfrigérateur'],
   ['Let the shaped dough rise', 'Apprêt'],
   ['Take the shaped loaf out of the fridge', 'Sortir le pâton du réfrigérateur'],
   ['Take the shaped dough out of the fridge', 'Sortir les pâtons du réfrigérateur'],
