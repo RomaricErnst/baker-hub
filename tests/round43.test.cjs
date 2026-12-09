@@ -1,4 +1,5 @@
 // Round 43: the Bake Line (owner: Vertical line + Dough route's big durations). The geometry is pure and
+globalThis.__bhSearchSync=true; // round 56: a replan's plan is read at once here (in the app it runs in slices)
 // display-only: it reads the arrays the plan's rows and the .ics calendar read, and never changes a plan.
 const {test}=require('node:test'),assert=require('node:assert/strict');
 const fs=require('node:fs'),path=require('node:path'),ts=require('typescript');

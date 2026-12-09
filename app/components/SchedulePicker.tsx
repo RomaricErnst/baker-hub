@@ -2437,8 +2437,10 @@ function FermentedSchedulePicker({ onPlanSearchingChange, starterLocationAnswere
     activeReplanJob = job;
     const settled = () => { if (activeReplanJob === job) activeReplanJob = null; setPlanSearching(false); onPlanSearchingChange?.(false); };
     const finish = () => { settled(); onDone?.(); };
+    // Unit harnesses that read the plan at once may ask for the whole search in one slice (globalThis.__bhSearchSync).
+    const sync = !!(globalThis as unknown as { __bhSearchSync?: boolean }).__bhSearchSync;
     let first: boolean;
-    try { first = slice().done; } catch (error) { settled(); throw error; }
+    try { first = slice(sync ? Infinity : SEARCH_SLICE_MS).done; } catch (error) { settled(); throw error; }
     if (first) { finish(); return; }
     job.drain = () => {
       cancelled = true;

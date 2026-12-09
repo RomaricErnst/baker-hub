@@ -1,4 +1,5 @@
 // Round 21 (25 Nov 2026): owner rule E1 (one busy-time edge rule), Bake again from today's inputs, polish (P).
+globalThis.__bhSearchSync=true; // round 56: a replan's plan is read at once here (in the app it runs in slices)
 // Singapore bakes; the night (22:00–07:00) is read in local time: pin the zone before any Date.
 process.env.TZ = 'Asia/Singapore';
 const { test } = require('node:test');

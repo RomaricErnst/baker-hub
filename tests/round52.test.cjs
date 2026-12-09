@@ -1,4 +1,5 @@
 // 7 Dec 2026 round 52 (CLAUDE.md, round 52): the fourth fresh retest (Edinburgh, Nantes, Singapore).
+globalThis.__bhSearchSync=true; // round 56: a replan's plan is read at once here (in the app it runs in slices)
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
