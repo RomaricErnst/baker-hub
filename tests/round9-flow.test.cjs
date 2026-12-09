@@ -42,8 +42,9 @@ test('A: the sum is the recipe\'s hydration across styles, ovens, kitchens and f
   const p=utils.buildSchedule(new Date(2026,10,26,12),new Date(2026,10,27,12),[],22,30,'hand',st,4,1);
   for(const ov of ovens)for(const T of [16,22,30])for(const b of blends){
    let r;try{r=utils.calculateRecipe(st,ov,4,250,T,'normal',p,6,'instant','custom','hand',undefined,undefined,undefined,b);}catch{continue;}
-   if(r.hydration===data.ALL_STYLES[st].hydration&&data.ALL_STYLES[st].hydration!==utils.recommendedHydration(st,ov,T,'normal',data.recipeFlourBlend(st,'custom',b)).total)continue; // unleavened: the style's own
-   assert.equal(r.hydration,utils.recommendedHydration(st,ov,T,'normal',data.recipeFlourBlend(st,'custom',b)).total,`${st} ${ov} ${T} ${JSON.stringify(b)}`);n++;
+   // Round 57 (1): the sum takes the kneading (a dough with a water reserve keeps its full water).
+   if(r.hydration===data.ALL_STYLES[st].hydration&&data.ALL_STYLES[st].hydration!==utils.recommendedHydration(st,ov,T,'normal',data.recipeFlourBlend(st,'custom',b),'hand').total)continue; // unleavened: the style's own
+   assert.equal(r.hydration,utils.recommendedHydration(st,ov,T,'normal',data.recipeFlourBlend(st,'custom',b),'hand').total,`${st} ${ov} ${T} ${JSON.stringify(b)}`);n++;
   }
  }
  assert.ok(n>1000,`${n} cases`);
@@ -51,7 +52,7 @@ test('A: the sum is the recipe\'s hydration across styles, ovens, kitchens and f
 
 test('A: Fine-tune reads the recipe\'s flour and the shared sum; the W note only with a chosen flour',()=>{
  assert.match(page,/'custom', mixerType as MixerType, undefined, manualOil, manualSugar, flourChosen \? flourBlend : undefined, prefermentType,/);
- assert.match(page,/const hydSum = recommendedHydration\(styleKey\?\?'',ovenType as OvenType,kitchenTemp,humidity,recipeFlourBlend\(styleKey\?\?'','custom',flourChosen\?flourBlend:undefined\)\)/);
+ assert.match(page,/const hydSum = recommendedHydration\(styleKey\?\?'',ovenType as OvenType,kitchenTemp,humidity,recipeFlourBlend\(styleKey\?\?'','custom',flourChosen\?flourBlend:undefined\),mixerType as MixerType\)/);
  assert.match(page,/\{flourChosen&&<p data-hydration-w-note/);
  assert.doesNotMatch(page,/votre four, votre cuisine et votre farine/);
 });
