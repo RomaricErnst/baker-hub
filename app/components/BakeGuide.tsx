@@ -1392,7 +1392,10 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
   const mixRestMin = autolyseMinFor(mixerType, styleKey);
   const mixFirstMin = mixAction?.end ? Math.round((+mixAction.end - +mixAction.at) / 60000) : 0;
   const clockFor = (date: Date, sameDayAs: Date) => date.toDateString() === sameDayAs.toDateString() ? formatPlanClock(date, _fmtLocale) : formatPlanTime(date, _fmtLocale);
-  const reserveWater = hydration > 70 && mixerType !== 'no_knead' && styleKey !== 'pain_seigle';
+  // Round 57 (1): one water reserve, the recipe's (bassinage: Water 2, only if the dough holds). It replaced the guide's
+  // own 10 % kept back above 70 % hydration, which was always added back and the recipe never showed.
+  const recipeMixingWater = recipe ? (recipe.preferment ? recipe.preferment.finalWater : recipe.sourdough ? recipe.water - (recipe.sourdough.starterGramsMid - Math.round(recipe.sourdough.starterGramsMid / 2)) : recipe.water) : 0;
+  const reserveWater = !enriched && (recipe?.waterReserve ?? 0) > 0 && mixerType !== 'no_knead' && styleKey !== 'pain_seigle';
   const directIceMix = waterMethod === 'direct' && mixerType === 'spiral' && recipe?.oil === 0 && recipe?.sugar === 0 && !['brioche','pain_mie','pain_viennois'].includes(styleKey);
   // Liquid water actually poured: with ice in the mixer, the ice is not part of it.
   const liquidWater = (() => {
@@ -1442,7 +1445,9 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
     note: l === 'fr' ? 'étape suivante : Cuisson & service' : 'next: Baking & serving'};
   // Bake again: last time's note where it is acted on, at the oven (17 Nov 2026 retention round 2).
   const lastTimeLine = previousNote?.trim() ? <p data-previous-note style={{margin:'0 0 8px',fontSize:15,color:D.ash}}><strong>{l === 'fr' ? 'La dernière fois : ' : 'Last time: '}</strong>{previousNote.trim()}</p> : null;
-  const firstWater = liquidWater != null ? Math.round(liquidWater * 0.9) : null;
+  // This batch's share of the reserve (the whole reserve with one batch), never more than the liquid water poured.
+  const batchReserve = reserveWater && bgMainWater != null && recipeMixingWater > 0 ? Math.round((recipe?.waterReserve ?? 0) * bgMainWater / recipeMixingWater) : 0;
+  const firstWater = liquidWater != null ? liquidWater - Math.min(batchReserve, liquidWater) : null;
   // Round 48 (3): with Cups on, every gram amount in a step carries its volume: "271 g (≈ 1 cup + 2 tbsp)".
   const withCups = (g: number, kind: 'water' | 'flour' | 'starter') => {
     const w = displayWeight(g, u, l);
@@ -1457,10 +1462,10 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
   const flourWaterLine = (rest: string) => {
     const flourFr = withSugar ? 'la farine et le sucre' : 'la farine', flourEn = withSugar ? 'the flour and sugar' : 'the flour';
     if (!reserveWater) return l === 'fr' ? `Mélangez ${withSugar ? 'la farine, le sucre' : 'la farine'} et l’eau${rest}.` : `Mix ${withSugar ? 'the flour, sugar' : 'the flour'} and water${rest}.`;
-    if (firstWater == null || keptWater == null) return l === 'fr' ? `Mélangez ${flourFr} avec 90 % de l’eau${directIceMix ? ' liquide' : ' préparée'} et réservez le reste${rest}.` : `Mix ${flourEn} with 90% of the ${directIceMix ? 'liquid' : 'prepared'} water and keep the rest back${rest}.`;
+    if (firstWater == null || keptWater == null || keptWater <= 0) return l === 'fr' ? `Mélangez ${flourFr} avec l’eau 1${rest} ; gardez l’eau 2 de côté.` : `Mix ${flourEn} with Water 1${rest}; keep Water 2 aside.`;
     return l === 'fr'
-      ? `Mélangez ${flourFr} avec ${waterAmount(firstWater)} de l’eau${directIceMix ? ' liquide' : ' préparée'} ; réservez les ${waterAmount(keptWater)} restants${rest}.`
-      : `Mix ${flourEn} with ${waterAmount(firstWater)} of the ${directIceMix ? 'liquid' : 'prepared'} water; keep the other ${waterAmount(keptWater)} back${rest}.`;
+      ? `Mélangez ${flourFr} avec ${waterAmount(firstWater)} de l’eau${directIceMix ? ' liquide' : ' préparée'} (eau 1) ; gardez les ${waterAmount(keptWater)} restants de côté (eau 2)${rest}.`
+      : `Mix ${flourEn} with ${waterAmount(firstWater)} of the ${directIceMix ? 'liquid' : 'prepared'} water (Water 1); keep the other ${waterAmount(keptWater)} aside (Water 2)${rest}.`;
   };
   const mixCardStart = showAutolyseStart ? (autolyseAction?.at ?? displayedMixTime) : displayedMixTime;
   const finalDoughYeast = (recipe?.yeast?.convertedGrams ?? 0) > 0;
@@ -2439,8 +2444,10 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
           ] : [
             {bold:batch&&batch.count>1?(measure==='noScale'?(l==='fr'?'Mesurez les ingrédients de chaque pétrissée ci-dessus.':'Measure each batch’s ingredients shown above.'):(l==='fr'?'Pesez les ingrédients de chaque pétrissée ci-dessus.':'Weigh each batch’s ingredients shown above.')):measure==='noScale'?(l==='fr'?'Mesurez les ingrédients ci-dessus.':'Measure the ingredients above.'):(l==='fr'?'Pesez les ingrédients ci-dessus.':'Weigh the ingredients above.'),note:recipe?.yeast?.yeastType==='active_dry'?(l==='fr'?'Réactivez la levure selon le sachet avec une partie de l’eau mesurée.':'Activate the yeast as directed on its packet using part of the measured water.'):''},
             ...mixSequence,
-            ...(hydration>70&&mixerType!=='no_knead'&&styleKey!=='pain_seigle'?[{bold:l==='fr'?'Quand la pâte se tient, ajoutez progressivement l’eau réservée ; laissez chaque ajout s’incorporer.':'Once the dough holds together, add the reserved water gradually; let each addition absorb.',note:''}]:[]),
             {bold:mixerType==='no_knead'?(l==='fr'?'Arrêtez une fois homogène. Couvrez ; les repos et rabats prévus développeront la pâte.':'Stop once combined. Cover; scheduled rests and folds develop the dough.'):styleKey==='pain_seigle'?(l==='fr'?'Mélangez jusqu’à homogénéité ; le seigle reste collant.':'Mix until evenly combined; rye dough remains sticky.'):mixerType==='hand'?(l==='fr'?'Pétrissez à la main jusqu’à une pâte lisse et souple.':'Knead by hand until smooth and stretchy.'):(l==='fr'?'Pétrissez jusqu’à une pâte lisse et souple, à une vitesse « pâte » de votre pétrin.':'Knead until smooth and stretchy, at a dough speed your mixer allows.'),note:''},
+            // Round 57 (1): Water 2 once the dough has some strength (The Perfect Loaf: after the gluten has begun to
+            // develop, slowly; leave it out if the dough is wet, slack and sloppy).
+            ...(reserveWater&&keptWater!=null&&keptWater>0?[{bold:l==='fr'?`Eau 2 (${waterAmount(keptWater)}) : quand la pâte est lisse et se tient, ajoutez-la petit à petit en pétrissant, chaque ajout absorbé avant le suivant.`:`Water 2 (${waterAmount(keptWater)}): once the dough is smooth and holds its shape, add it a little at a time as you knead, each addition absorbed before the next.`,note:l==='fr'?'Si la pâte est déjà molle et colle aux doigts, ne l’ajoutez pas : elle a assez d’eau pour cette farine et cette cuisine.':'If the dough is already slack and sticks to your fingers, leave it out: it has enough water for this flour and this kitchen.'}]:[]),
             ...(oil>0?[{bold:l==='fr'?'Ajoutez l’huile mesurée en dernier et pétrissez jusqu’à absorption.':'Add the measured oil last and mix until absorbed.',note:''}]:[]),
           ]}/>
         </Section>

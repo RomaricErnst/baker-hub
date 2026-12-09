@@ -33,3 +33,42 @@ test('(3) the note sits on the Preferment step and under the Recipe\'s biga stag
   a.match(out,/data-biga-flour-note/);a.match(out,/data-biga-see-poolish/);
   a.match(page,/bigaNote=\{bigaFlourLine\}/);a.match(page,/openSetupStep\(7,true\)/);
 });
+
+const {utils,data}=require('./load-production.cjs');
+const start=new Date('2026-12-09T08:00Z');
+const plan=style=>utils.buildSchedule(start,new Date(+start+24*3600000),[],22,45,'hand',style,4,1,false);
+const recipe=(style,oven,T,mixer,hum='normal',extra={})=>utils.calculateRecipe(style,oven,4,style in data.PIZZA_STYLES?260:450,T,hum,plan(style),6,'instant','simple',mixer);
+
+test('(1) bassinage: 65 %+ by hand or in a 26 °C+ kitchen keeps the full water and holds 8 % back as Water 2',()=>{
+  // Hot kitchen, by hand: no −2, the reserve is the margin.
+  const hot=utils.recommendedHydration('neapolitan','home_oven_standard',30,'normal',null,'hand');
+  a.equal(hot.reserve,true);a.equal(hot.kitchen,0);a.equal(hot.total,utils.recommendedHydration('neapolitan','home_oven_standard',30,'normal',null).total+2);
+  const r=recipe('neapolitan','home_oven_standard',30,'hand');
+  a.equal(r.hydration,hot.total);a.equal(r.waterReserve,Math.round(r.water*0.08/5)*5);
+  a.ok(r.waterReserve/r.water>=0.05&&r.waterReserve/r.water<=0.10);
+  // A stand mixer in a cool kitchen: no reserve, today's sum. A hot kitchen with a mixer: the reserve.
+  a.equal(recipe('neapolitan','home_oven_standard',22,'stand').waterReserve,undefined);
+  a.ok(recipe('neapolitan','home_oven_standard',30,'stand').waterReserve>0);
+  // Under 65 %: no reserve, and the hot −2 stays (pizza oven Neapolitan, 30 °C).
+  const low=recipe('neapolitan','pizza_oven',30,'hand');a.equal(low.waterReserve,undefined);
+  a.equal(low.hydration,utils.recommendedHydration('neapolitan','pizza_oven',30,'normal',null).total);
+  // Very humid counts as the hot −2 does.
+  a.equal(utils.recommendedHydration('neapolitan','home_oven_standard',22,'very-humid',null,'hand').reserve,true);
+});
+
+test('(1) Water 1 never goes under the style floor; enriched doughs never get a reserve; the DDT counts both waters',()=>{
+  const b=recipe('baguette','standard_bread',30,'hand');
+  a.ok(b.waterReserve>0);a.ok((b.water-b.waterReserve)/b.flour*100>=65-0.5,'baguette floor 65');
+  for(const st of ['brioche','pain_mie','pain_viennois'])a.equal(recipe(st,'standard_bread',30,'hand').waterReserve,undefined,st);
+  // The water temperature is solved for all the water (both waters at the line's temperature).
+  const r=recipe('neapolitan','home_oven_standard',30,'hand');
+  a.ok(r.thermal&&Math.abs(r.thermal.doughTempC-r.thermal.targetDoughTemp)<1.5);
+});
+
+test('(1) the Recipe and the guide say Water 1 / Water 2, only if the dough holds',()=>{
+  const out=read('app/components/RecipeOutput.tsx'),guide=read('app/components/BakeGuide.tsx');
+  a.match(out,/only if the dough holds/);a.match(out,/seulement si la pâte tient/);a.match(out,/data-water-reserve/);
+  a.match(guide,/Water 2 \(\$\{waterAmount\(keptWater\)\}\): once the dough is smooth and holds its shape/);
+  a.match(guide,/leave it out: it has enough water/);a.match(guide,/ne l’ajoutez pas/);
+  a.doesNotMatch(guide,/hydration>70&&mixerType/);
+});
