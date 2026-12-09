@@ -9417,24 +9417,15 @@
       "source": "https://www.molinopasini.com/upload/catalogo/446/00-VERDE_2025-03-24_14-52-17.pdf"
     },
     "bagImageSource": "https://www.molinopasini.com/it/farine/446-446-00-verde",
-    "absorptionPct": 56,
     "sourcing": {
-      "absorptionPct": {
-        "tier": "mill",
-        "sources": [
-          "https://cdn.shopify.com/s/files/1/0562/9427/7317/files/Verde.pdf"
-        ],
-        "checked": "2026-12-09",
-        "quote": "Brabender data \"A: 56\"",
-        "note": "Farinograph water absorption; sheet MOD 8.2.4/12 Ed. 04, 11/02/2022."
-      },
       "usesPublished": {
         "tier": "mill",
         "sources": [
           "https://cdn.shopify.com/s/files/1/0562/9427/7317/files/Verde.pdf"
         ],
         "checked": "2026-12-09",
-        "quote": "Product for pizza"
+        "quote": "Product for pizza",
+        "note": "Older sheet edition (hosted on a reseller CDN) reads Brabender \"A: 56\"; the 2025 mill sheet on record is the reference for absorption, so no absorption value is set here."
       },
       "w": {
         "tier": "provisional",
@@ -9508,24 +9499,15 @@
       "source": "https://www.molinopasini.com/upload/catalogo/447/00-MARRONE_2025-03-24_14-52-49.pdf"
     },
     "bagImageSource": "https://www.molinopasini.com/it/farine/447-447-00-marrone",
-    "absorptionPct": 58,
     "sourcing": {
-      "absorptionPct": {
-        "tier": "mill",
-        "sources": [
-          "https://cdn.shopify.com/s/files/1/0562/9427/7317/files/Marrone_7053d6a0-82e6-4b16-8af5-a0bcace73e54.pdf"
-        ],
-        "checked": "2026-12-09",
-        "quote": "Brabender data \"A: 58\"; stability \"B: 7’ – 8’\"",
-        "note": "Farinograph water absorption; sheet Ed. 03, 02/09/2019."
-      },
       "usesPublished": {
         "tier": "mill",
         "sources": [
           "https://cdn.shopify.com/s/files/1/0562/9427/7317/files/Marrone_7053d6a0-82e6-4b16-8af5-a0bcace73e54.pdf"
         ],
         "checked": "2026-12-09",
-        "quote": "Product for pizza."
+        "quote": "Product for pizza.",
+        "note": "Older sheet edition (hosted on a reseller CDN) reads Brabender \"A: 58\"; the 2025 mill sheet on record is the reference for absorption, so no absorption value is set here."
       },
       "w": {
         "tier": "provisional",
