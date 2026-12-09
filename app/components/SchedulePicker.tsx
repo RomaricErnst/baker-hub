@@ -8753,7 +8753,9 @@ function FermentedSchedulePicker({ onPlanSearchingChange, starterLocationAnswere
     const advance=()=>{
       const started=performance.now();
       const inLevers=sink.phase==='levers';
-      const next=slice(12);
+      // Round 56: slices of SEARCH_SLICE_MS (was 12 ms): the searches yield between probes now, and shorter slices only
+      // added gaps (a quarter of the time in jsdom's heaviest case).
+      const next=slice();
       if(next.done){setCompletedSearch({source:targetSearch,targets:next.value});return;}
       worked+=performance.now()-started;
       if(inLevers)leverWork+=performance.now()-started;
