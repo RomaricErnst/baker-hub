@@ -4435,7 +4435,7 @@
       12.8,
       13.8
     ],
-    "proteinPublished": false,
+    "proteinPublished": true,
     "verification": {
       "checked": "2026-09-19",
       "status": "partially-verified",
@@ -4454,12 +4454,18 @@
         "tier": "provisional"
       },
       "protein": {
-        "tier": "provisional"
+        "tier": "mill",
+        "sources": [
+          "https://www.primaflour.com/product-description/bread-flourprima-clover-brand/"
+        ],
+        "checked": "2026-09-19",
+        "note": "The brand publishes a protein range; the stored value is its midpoint."
       },
       "hydration": {
         "tier": "provisional"
       }
-    }
+    },
+    "proteinRangePublished": true
   },
   {
     "id": "prima_artisan",
@@ -4530,7 +4536,7 @@
       12.4,
       13.1
     ],
-    "proteinPublished": false,
+    "proteinPublished": true,
     "verification": {
       "checked": "2026-09-19",
       "status": "partially-verified",
@@ -4549,12 +4555,18 @@
         "tier": "provisional"
       },
       "protein": {
-        "tier": "provisional"
+        "tier": "mill",
+        "sources": [
+          "https://bakeking.com.sg/product/bake-king-bread-flour-1kg-5kg/"
+        ],
+        "checked": "2026-09-19",
+        "note": "The brand publishes a protein range; the stored value is its midpoint."
       },
       "hydration": {
         "tier": "provisional"
       }
-    }
+    },
+    "proteinRangePublished": true
   },
   {
     "id": "bake_king_plain",
@@ -4578,7 +4590,7 @@
       9.3,
       10.3
     ],
-    "proteinPublished": false,
+    "proteinPublished": true,
     "verification": {
       "checked": "2026-09-19",
       "status": "partially-verified",
@@ -4597,12 +4609,18 @@
         "tier": "provisional"
       },
       "protein": {
-        "tier": "provisional"
+        "tier": "mill",
+        "sources": [
+          "https://bakeking.com.sg/product/bake-king-plain-flour-1kg-5kg/"
+        ],
+        "checked": "2026-09-19",
+        "note": "The brand publishes a protein range; the stored value is its midpoint."
       },
       "hydration": {
         "tier": "provisional"
       }
-    }
+    },
+    "proteinRangePublished": true
   },
   {
     "id": "nisshin_camellia",
@@ -4611,7 +4629,7 @@
     "type": "bread",
     "country": "jp",
     "w": 260,
-    "wPublished": true,
+    "wPublished": false,
     "protein": 11.8,
     "hydration": [
       62,
@@ -5173,7 +5191,7 @@
     "type": "0",
     "country": "it",
     "w": 330,
-    "wPublished": true,
+    "wPublished": false,
     "protein": 12,
     "hydration": [
       58,
@@ -11960,7 +11978,7 @@
   },
   {
     "id": "bobs_organic_ap",
-    "brand": "Bob’s Red Mill",
+    "brand": "Bob's Red Mill",
     "name": "Organic Unbleached White All-Purpose Flour",
     "type": "All Purpose",
     "country": "us",
@@ -11991,7 +12009,7 @@
   },
   {
     "id": "bobs_organic_spelt",
-    "brand": "Bob’s Red Mill",
+    "brand": "Bob's Red Mill",
     "name": "Organic Whole Grain Spelt Flour",
     "type": "Whole Spelt",
     "country": "us",
@@ -12022,7 +12040,7 @@
   },
   {
     "id": "bobs_spelt",
-    "brand": "Bob’s Red Mill",
+    "brand": "Bob's Red Mill",
     "name": "Whole Grain Spelt Flour",
     "type": "Whole Spelt",
     "country": "us",
