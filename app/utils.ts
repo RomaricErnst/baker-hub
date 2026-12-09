@@ -2600,7 +2600,9 @@ export function calculateRecipe(
   // Published direct-dough formula, explicitly marked if a legacy method is incompatible.
   if (enrichedFormula) { prefermentType = 'none'; if (yeastType === 'sourdough') yeastType = 'instant'; }
   // Hydration: the baker's exact value in Custom, else the suggested sum (recommendedHydration).
-  const hydrationSum = recommendedHydration(styleKey, ovenType, kitchenTemp, humidity, blendProfile, mixerType);
+  // Round 57: no kneading given (Simple's null) is kneading by hand, as Simple assumes; every caller then agrees.
+  const kneading: MixerType = mixerType ?? 'hand';
+  const hydrationSum = recommendedHydration(styleKey, ovenType, kitchenTemp, humidity, blendProfile, kneading);
   const hydration0 = hydrationSum.total;
   let hydration: number = mode === 'custom' && manualHydration !== undefined ? manualHydration : hydration0;
 
@@ -2904,7 +2906,7 @@ export function calculateRecipe(
   // dough's with a preferment, less the levain's water with a starter). The DDT balance above counts all the water at
   // one temperature: both waters are prepared together at the water line's temperature.
   const mixingWater = preferment ? preferment.finalWater : sourdough ? water - (sourdough.starterGramsMid - Math.round(sourdough.starterGramsMid / 2)) : water; // recipeStages levainSplit
-  const waterReserve = !enrichment && !unleavened && waterReserveApplies(hydration, mixerType, kitchenTemp)
+  const waterReserve = !enrichment && !unleavened && waterReserveApplies(hydration, kneading, kitchenTemp)
     ? waterReserveGrams(water, mixingWater, flour, hydrationSum.floor) : 0;
   return {
     ...(waterReserve > 0 ? { waterReserve } : {}),

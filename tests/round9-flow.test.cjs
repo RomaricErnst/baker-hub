@@ -52,7 +52,7 @@ test('A: the sum is the recipe\'s hydration across styles, ovens, kitchens and f
 
 test('A: Fine-tune reads the recipe\'s flour and the shared sum; the W note only with a chosen flour',()=>{
  assert.match(page,/'custom', mixerType as MixerType, undefined, manualOil, manualSugar, flourChosen \? flourBlend : undefined, prefermentType,/);
- assert.match(page,/const hydSum = recommendedHydration\(styleKey\?\?'',ovenType as OvenType,kitchenTemp,humidity,recipeFlourBlend\(styleKey\?\?'','custom',flourChosen\?flourBlend:undefined\),mixerType as MixerType\)/);
+ assert.match(page,/const hydSum = recommendedHydration\(styleKey\?\?'',ovenType as OvenType,kitchenTemp,humidity,recipeFlourBlend\(styleKey\?\?'','custom',flourChosen\?flourBlend:undefined\),mixerType \?\? 'hand'\)/);
  assert.match(page,/\{flourChosen&&<p data-hydration-w-note/);
  assert.doesNotMatch(page,/votre four, votre cuisine et votre farine/);
 });

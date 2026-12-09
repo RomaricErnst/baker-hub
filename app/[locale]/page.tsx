@@ -3154,7 +3154,12 @@ export default function Home() {
     const used=mixedRecipe??mixExecution?.recipe??fact.recipe;
     // The dough is mixed: its yeast is in the bowl. A plan fits when that yeast is within the readiness band of
     // what the plan would call for (round 20, `recordedYeastFits`); the weighed ingredients stay exact.
-    return ['flour','water','salt','oil','sugar'].every(key=>same(calculated[key as 'flour'],used[key as 'flour']))
+    // Round 57: weighed to the gram, as a kitchen scale reads them. The dough's total is fixed and the flour settles with
+    // the yeast (calculateRecipe), so a plan whose yeast differs by a few hundredths of a gram can round the flour,
+    // water or salt 1 g apart (a 66 % Neapolitan at 31 °C mixed 20 min early: 624 g vs 625 g of flour), never a change
+    // of formula.
+    const weighed=(a:number|undefined,b:number|undefined)=>a!==undefined&&b!==undefined&&Math.abs(a-b)<=1+1e-9;
+    return ['flour','water','salt','oil','sugar'].every(key=>weighed(calculated[key as 'flour'],used[key as 'flour']))
       &&(mixExecution||fact.method==='none'||mixedRecipe
         ?recordedYeastFits(used.yeast?.convertedGrams,calculated.yeast?.convertedGrams,YEAST_DOSE_B)
         :same(calculated.yeast?.convertedGrams,used.yeast?.convertedGrams));
@@ -7480,7 +7485,7 @@ export default function Home() {
                 const recommendation = styleKey && schedule && ovenType && yeastType ? calculateRecipe(styleKey, ovenType as OvenType, numItems, itemWeight, kitchenTemp, humidity, schedule, fridgeTemp, yeastType, 'custom', mixerType as MixerType, undefined, manualOil, manualSugar, flourChosen ? flourBlend : undefined, prefermentType, priorityOverride, prefermentFlourPct ?? 20, manualSalt, targetDoughTemp, flourInFridge, wasteAllowance, prefGoesInFridge, feedToMixH, prefOffsetH || undefined, measuredFlourTemp, prefTempForBalance) : null;
                 const recommendedHyd = recommendation?.hydration ?? style?.hydration ?? 64;
                 // The suggested sum, with the flour the recipe uses (round 9 A): the hint and "Why this value?" read it.
-                const hydSum = recommendedHydration(styleKey??'',ovenType as OvenType,kitchenTemp,humidity,recipeFlourBlend(styleKey??'','custom',flourChosen?flourBlend:undefined),mixerType as MixerType);
+                const hydSum = recommendedHydration(styleKey??'',ovenType as OvenType,kitchenTemp,humidity,recipeFlourBlend(styleKey??'','custom',flourChosen?flourBlend:undefined),mixerType ?? 'hand');
                 const defaultTemp = styleKey ? ({neapolitan:23,newyork:24,roman:25,pan:25,sourdough:24,brioche:22,pain_viennois:23,fougasse:25} as Record<string,number>)[styleKey] ?? 24 : 24;
                 // Lean breads (no oil or sugar in the formula) don't offer them unless already set.
                 const leanBread = bakeType==='bread' && !!style && (style.oil ?? 0)===0 && (style.sugar ?? 0)===0;
