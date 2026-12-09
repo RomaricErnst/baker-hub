@@ -76,6 +76,7 @@ const SandwichParty = dynamic(() => import('../components/SandwichParty'), { ssr
 import { createSandwichSnapshot, normalizeSandwichSnapshot, switchSandwichFamily, sandwichFamilyForStyle, type SandwichSnapshot } from '../lib/sandwich';
 import FlourPicker from '../components/FlourPicker';
 import { withCatalogueRules } from '../components/FlourCatalogueBrowser';
+import { bigaLightFlour, bigaLightFlourLine } from '../utils/bigaFlour';
 import PrefermentPicker from '../components/PrefermentPicker';
 import { createClient } from '../lib/supabase/client';
 import type { SavedRecipe } from '../lib/supabase/fetchRecipes';
@@ -4105,6 +4106,10 @@ export default function Home() {
     captureEditReturn();
     openSetupStep(tab==='custom'?9:7);
   }
+  // Round 57 (3): the biga note's way to the poolish, from the Recipe: the Preferment step, as from My choices.
+  function openPrefermentEdit() {
+    rememberGoodPlan();captureEditReturn();openSetupStep(7,true);
+  }
   function openQuantityEdit() {
     captureEditReturn();setBatchView('quantity');setActiveTab('batch');scrollToStepTop();
   }
@@ -5156,6 +5161,9 @@ export default function Home() {
     return (locale === 'fr' ? r.nameFr : undefined) ?? r.name ?? null;
   };
   const fr = locale === 'fr';
+  // Round 57 (3): a biga whose strongest flour has a known W under 300 gets one quiet line (Preferment step, Recipe).
+  const bigaLight = flourChosen ? bigaLightFlour(flourBlend) : null;
+  const bigaFlourLine = bigaLight ? bigaLightFlourLine(bigaLight, fr) : null;
   // With the day for the calendar and saved bakes; on screen the title is the name alone and the
   // day leads the summary line, so the title fits one line on a phone.
   const bakeAutoTitle = autoBakeTitle(bakeType, styleKey, numItems, eatTime ?? null, fr, styleKey ? styleDisplayName(styleKey) : '', nameHour);
@@ -7026,6 +7034,7 @@ export default function Home() {
                             waterSource={waterSource} onWaterSourceChange={value=>{setWaterSource(value);setMeasuredWaterTemp(undefined);}} measuredWaterTemp={measuredWaterTemp} onMeasuredWaterTempChange={setMeasuredWaterTemp} waterMethod={waterMethod} onWaterMethodChange={setWaterMethod} spiralIceConfirmed={spiralIceConfirmed} onSpiralIceConfirmedChange={setSpiralIceConfirmed} mixerCapacityG={customMixerCapacityG} mixingBatches={mixingBatches} onMixingBatchesChange={setMixingBatches}
                             ovenType={ovenType}
                             onEditSetup={openSetupReview}
+                            bigaFlourNote={prefermentType==='biga'?bigaFlourLine:null} onSeePoolish={openPrefermentEdit}
                             
                             onShare={shareCurrentSession}
                             result={displayRecipe ?? recipe}
@@ -7367,6 +7376,7 @@ export default function Home() {
               <StepPage flow={customOrganisationFlow} id={8} nextOverride={!prefermentChosen||(recipeGenerated&&prefermentTooClose()) ? <button data-bh-forward type="button" disabled style={{...NEXT_CTA,opacity:0.55}}>{(CUSTOM_STEPS.find(step=>step.id===nextCustomStep(8))?.chip ?? (fr?'Suivant':'Next'))} →</button> : undefined}>
                 {/* Round 48 (10) put the reason above the cards; round 51 (1) puts it on the ticked card itself, as a tag. */}
                 <PrefermentPicker
+                  bigaNote={bigaFlourLine}
                   selected={prefermentChosen ? prefermentType : null}
                   selectedTag={prefPresetWhy&&prefermentChosen?(prefPresetWhy==='last'?carryNote(fr,'last'):(fr?'Adapté à votre timing':'Fits your timing')):null}
                   chooseMethod
@@ -7903,6 +7913,7 @@ export default function Home() {
                             waterSource={waterSource} onWaterSourceChange={value=>{setWaterSource(value);setMeasuredWaterTemp(undefined);}} measuredWaterTemp={measuredWaterTemp} onMeasuredWaterTempChange={setMeasuredWaterTemp} waterMethod={waterMethod} onWaterMethodChange={setWaterMethod} spiralIceConfirmed={spiralIceConfirmed} onSpiralIceConfirmedChange={setSpiralIceConfirmed} mixerCapacityG={customMixerCapacityG} mixingBatches={mixingBatches} onMixingBatchesChange={setMixingBatches}
                             ovenType={ovenType}
                             onEditSetup={openSetupReview}
+                            bigaFlourNote={prefermentType==='biga'?bigaFlourLine:null} onSeePoolish={openPrefermentEdit}
                             
                             onShare={shareCurrentSession}
                             result={advancedDisplayRecipe ?? advancedRecipe}

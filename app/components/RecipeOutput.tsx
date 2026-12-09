@@ -77,6 +77,9 @@ interface RecipeOutputProps extends WaterSettingsProps {
    *  its grams, the feeds' amounts and its "Ready when" line only. */
   starterTimesOnPlan?: boolean;
   onEditSetup?: () => void;
+  /** Round 57 (3): a biga flour under W 300, said once under the biga stage, with the way to the poolish (no primary). */
+  bigaFlourNote?: string | null;
+  onSeePoolish?: () => void;
   onShare?: () => void;
 }
 
@@ -482,7 +485,7 @@ export default function RecipeOutput({
   result, numItems, itemWeight, styleName, styleKey, mixerType, kitchenTemp, fridgeTemp = 6, fermEquivHours, totalColdHours = 0, mode = 'simple', view = { pct: false, cups: false }, onViewChange, onAdjustPct, onUndoAdjust, bakeType = 'pizza', ovenType = null, prefermentType,
   saveStatus, onSave, wastePct, flourBlend, explicitFlour = false, units,
   starterEvents, sharedStarterFeed, mixingTime, feedTime, feed2Time, fridgeOutTime, starterPeakTime, planningMode, usingPeak2, feedRatio, starterLocation, starterTimesOnPlan = false,
-  afterIngredients, mixerConfirmed=false, onEditSetup, onShare, measuredWaterTemp, onMeasuredWaterTempChange, waterMethod, onWaterMethodChange, spiralIceConfirmed, onSpiralIceConfirmedChange, mixerCapacityG, mixingBatches, onMixingBatchesChange, waterSource, onWaterSourceChange,
+  afterIngredients, mixerConfirmed=false, onEditSetup, bigaFlourNote, onSeePoolish, onShare, measuredWaterTemp, onMeasuredWaterTempChange, waterMethod, onWaterMethodChange, spiralIceConfirmed, onSpiralIceConfirmedChange, mixerCapacityG, mixingBatches, onMixingBatchesChange, waterSource, onWaterSourceChange,
 }: RecipeOutputProps) {
   const t = useTranslations();
   const locale = useLocale();
@@ -811,6 +814,7 @@ export default function RecipeOutput({
         <CompactRows.Provider value>
           {stage.rows.map((row, index) => stageRow(stage, row, index))}
         </CompactRows.Provider>
+        {stage.key === 'preferment' && prefermentType === 'biga' && bigaFlourNote && <p data-biga-flour-note style={{margin:'8px 0 0',fontSize:14,color:'var(--ash)'}}>{bigaFlourNote}{onSeePoolish && <>{' '}<button type="button" data-biga-see-poolish onClick={onSeePoolish} style={{minHeight:44,padding:'10px 4px',border:0,background:'transparent',font:'inherit',fontSize:14,color:'var(--terra)',textDecoration:'underline',textUnderlineOffset:3,cursor:'pointer'}}>{locale === 'fr' ? 'Voir le poolish' : 'See the poolish'}</button></>}</p>}
         {stage.key === 'preferment' && chillAt && <p style={{margin:'8px 0 0',fontSize:14,color:'var(--ash)'}}>{t('recipeOutput.chillPoolishAt',{time:formatTimeLabel(chillAt)})}</p>}
       </div>)}
     </section>
