@@ -17,8 +17,12 @@ test('1: the starter search yields between probes and a sourdough replan runs in
   const slice = Number(picker.match(/const SEARCH_SLICE_MS = (\d+);/)[1]);
   assert.ok(slice > 0 && slice <= 50, 'slices of at most ~50 ms of work');
   // A newer replan cancels a stale one; the first slice runs at once; "Finding a time…" while it runs.
-  assert.match(picker, /activeReplanJob\?\.cancel\(\);/);
-  assert.match(picker, /if \(slice\(\)\.done\) \{ finish\(\); return; \}/);
+  // A replan asked for in the same task finishes the one before it first (as when replans ran at once); one already
+  // running between frames is cancelled.
+  assert.match(picker, /if \(activeReplanJob\) \{ if \(activeReplanJob\.async\) activeReplanJob\.cancel\(\); else activeReplanJob\.drain\(\); \}/);
+  assert.match(picker, /if \(first\) \{ finish\(\); return; \}/);
+  // The feed ratio a plan recommends is applied once that plan is (never the one it replaces).
+  assert.match(picker, /if \(planSearching\) \{ ratioDeferredRef\.current = true; return; \}/);
   assert.match(picker, /data-searching-plan>\{isFr\?'Recherche d’un créneau…':'Finding a time…'\}/);
   // The probe settings are the search's own between its slices (renders and the later-bake search see them at rest).
   assert.match(picker, /const searchProbeRefs = \[probeBulkFactorRef, probeRatioRef, probeRevivalFromMixRef, revivalRetryRef, holdLaterRef, probeRevivalAtRef, sameDayRef, searchDeadlineRef, feedFreeSeenRef\]/);
