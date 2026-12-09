@@ -4108,7 +4108,7 @@ export default function Home() {
   }
   // Round 57 (3): the biga note's way to the poolish, from the Recipe: the Preferment step, as from My choices.
   function openPrefermentEdit() {
-    rememberGoodPlan();captureEditReturn();openSetupStep(7,true);
+    rememberGoodPlan();captureEditReturn();openSetupStep(8,true);
   }
   function openQuantityEdit() {
     captureEditReturn();setBatchView('quantity');setActiveTab('batch');scrollToStepTop();

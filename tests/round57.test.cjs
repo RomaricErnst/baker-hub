@@ -31,7 +31,7 @@ test('(3) the note sits on the Preferment step and under the Recipe\'s biga stag
   const picker=read('app/components/PrefermentPicker.tsx'),out=read('app/components/RecipeOutput.tsx'),page=read('app/[locale]/page.tsx');
   a.match(picker,/data-biga-flour-note/);a.match(picker,/data-biga-use-poolish[^>]*onClick=\{\(\) => onSelect\('poolish'\)\}/);
   a.match(out,/data-biga-flour-note/);a.match(out,/data-biga-see-poolish/);
-  a.match(page,/bigaNote=\{bigaFlourLine\}/);a.match(page,/openSetupStep\(7,true\)/);
+  a.match(page,/bigaNote=\{bigaFlourLine\}/);a.match(page,/openSetupStep\(8,true\)/);
 });
 
 const {utils,data}=require('./load-production.cjs');
