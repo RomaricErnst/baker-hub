@@ -7480,7 +7480,7 @@ export default function Home() {
                 const recommendation = styleKey && schedule && ovenType && yeastType ? calculateRecipe(styleKey, ovenType as OvenType, numItems, itemWeight, kitchenTemp, humidity, schedule, fridgeTemp, yeastType, 'custom', mixerType as MixerType, undefined, manualOil, manualSugar, flourChosen ? flourBlend : undefined, prefermentType, priorityOverride, prefermentFlourPct ?? 20, manualSalt, targetDoughTemp, flourInFridge, wasteAllowance, prefGoesInFridge, feedToMixH, prefOffsetH || undefined, measuredFlourTemp, prefTempForBalance) : null;
                 const recommendedHyd = recommendation?.hydration ?? style?.hydration ?? 64;
                 // The suggested sum, with the flour the recipe uses (round 9 A): the hint and "Why this value?" read it.
-                const hydSum = recommendedHydration(styleKey??'',ovenType as OvenType,kitchenTemp,humidity,recipeFlourBlend(styleKey??'','custom',flourChosen?flourBlend:undefined));
+                const hydSum = recommendedHydration(styleKey??'',ovenType as OvenType,kitchenTemp,humidity,recipeFlourBlend(styleKey??'','custom',flourChosen?flourBlend:undefined),mixerType as MixerType);
                 const defaultTemp = styleKey ? ({neapolitan:23,newyork:24,roman:25,pan:25,sourdough:24,brioche:22,pain_viennois:23,fougasse:25} as Record<string,number>)[styleKey] ?? 24 : 24;
                 // Lean breads (no oil or sugar in the formula) don't offer them unless already set.
                 const leanBread = bakeType==='bread' && !!style && (style.oil ?? 0)===0 && (style.sugar ?? 0)===0;

@@ -2033,6 +2033,8 @@ export interface RecipeResult {
   saltPct?: number;
   protocolIssue?: 'method' | 'equipment' | 'timing';
   flourParts?: { key: string; name: string; nameFr: string; grams: number; pct: number }[];
+  /** Round 57 (1): grams of the mixing water held back as Water 2, added only if the dough holds (absent: none). */
+  waterReserve?: number;
   /** Round 52 (A): grams of each flourParts entry that go into the poolish or biga (the strongest flour first); absent: the first flour carries it. */
   prefFlourParts?: number[];
   enrichment?: RecipeEnrichment;
@@ -2469,13 +2471,31 @@ export function shortWarmupOption(o: {
  * the style's workable minimum. One source for the recipe (calculateRecipe) and the Fine-tune "Why this
  * value?" line (22 Nov 2026 round 9 A: the line added a flour the recipe was not made with, 72 % vs 71 %).
  * Pass the blend the recipe uses (recipeFlourBlend), or its profile. W does not enter it (#151). */
+/** Round 57 (1, owner): bassinage, a reserve of the water ("Water 2") added at the end of mixing only if the dough
+ *  holds. The Perfect Loaf (dough hydration): hold back "somewhere between 5-10% (usually 10%)", more with an unknown
+ *  flour; add it once the gluten has begun to develop; if the dough is "incredibly wet, slack, and sloppy", leave it
+ *  out. King Arthur (winter to summer yeast baking): in hot, humid weather "reduce the liquid … by up to 10%". 8 % of
+ *  the water sits inside both: at 65 % hydration, Water 1 alone is about 60 %, the 2–3 points a summer cut takes
+ *  (the miller's advice in the beginner thread the owner saw: "−2 to −3 % in summer"). Given to a dough of 65 % or
+ *  more (what a beginner's hands find hard) that is kneaded by hand (Simple always) or mixed in a kitchen at 26 °C
+ *  or more; for those doughs it replaces the automatic −2 of a hot or very humid kitchen: the recipe keeps the full
+ *  water and the reserve is the margin. Every other dough keeps the −2. */
+export const WATER_RESERVE_SHARE = 0.08;
+export const WATER_RESERVE_MIN_HYDRATION = 65;
+export const WATER_RESERVE_HOT_C = 26;
+export function waterReserveApplies(hydration: number, mixerType: MixerType | undefined, kitchenTemp: number): boolean {
+  return hydration >= WATER_RESERVE_MIN_HYDRATION - 1e-9 && (mixerType === 'hand' || kitchenTemp >= WATER_RESERVE_HOT_C);
+}
+
 export function recommendedHydration(
   styleKey: string,
   ovenType: AnyOvenType,
   kitchenTemp: number,
   humidity: string,
   blend?: FlourBlend | BlendProfile | null,
-): { style: number; oven: number; kitchen: number; flour: number; floor: number; total: number } {
+  /** Round 57: with the kneading, a dough that takes a water reserve keeps the full water (no hot −2). */
+  mixerType?: MixerType,
+): { style: number; oven: number; kitchen: number; flour: number; floor: number; total: number; reserve: boolean } {
   const s = ALL_STYLES[styleKey as StyleKey];
   const ovenData = (ovenType in OVEN_TYPES)
     ? OVEN_TYPES[ovenType as OvenType]
@@ -2498,15 +2518,27 @@ export function recommendedHydration(
   const oven = ENRICHED_STYLES.has(styleKey) || ['focaccia', 'piadina', 'pan_bagnat', 'laffa'].includes(styleKey)
     ? Math.round(ovenDelta / 2) : ovenDelta;
   // Climate is a physical reality, not a UI mode concept.
-  const kitchen = kitchenTemp >= 28 || humidity === 'very-humid' ? -2 : kitchenTemp <= 18 ? 2 : 0;
+  const climate = kitchenTemp >= 28 || humidity === 'very-humid' ? -2 : kitchenTemp <= 18 ? 2 : 0;
   const profile = !blend ? null : 'flour1' in blend ? computeBlendProfile(blend) : blend;
   const flour = profile ? Math.max(-5, Math.min(8, profile.hydrationDelta)) : 0;
-  let total = style + oven + kitchen;
-  if (profile) total = Math.round((total + flour) * 10) / 10;
   // Never go below the style's minimum workable hydration.
   const floor = HYDRATION_FLOOR[styleKey] ?? 55;
-  total = Math.max(floor, total);
-  return { style, oven, kitchen, flour, floor, total };
+  const sum = (kitchen: number) => { let t = style + oven + kitchen; if (profile) t = Math.round((t + flour) * 10) / 10; return Math.max(floor, t); };
+  // Round 57 (1): a dough that takes the water reserve keeps the full water; the reserve is its margin.
+  const full = sum(Math.max(0, climate));
+  if (mixerType !== undefined && waterReserveApplies(full, mixerType, kitchenTemp) && !ENRICHED_FORMULAS[styleKey as keyof typeof ENRICHED_FORMULAS]) {
+    return { style, oven, kitchen: Math.max(0, climate), flour, floor, total: full, reserve: true };
+  }
+  return { style, oven, kitchen: climate, flour, floor, total: sum(climate), reserve: false };
+}
+
+/** Round 57 (1): the grams of the mixing water held back as Water 2 (0 when none): 8 % of the dough's water, to the
+ *  5 g, never taking Water 1 below the style's workable minimum, never more than the mixing water, at least 10 g. */
+export function waterReserveGrams(waterG: number, mixingWaterG: number, flourG: number, floorPct: number): number {
+  const byShare = Math.round(waterG * WATER_RESERVE_SHARE / 5) * 5;
+  const aboveFloor = Math.floor(Math.max(0, waterG - flourG * floorPct / 100) / 5) * 5;
+  const g = Math.min(byShare, aboveFloor, Math.floor(mixingWaterG * 0.5 / 5) * 5);
+  return g >= 10 ? g : 0;
 }
 
 export function calculateRecipe(
@@ -2568,7 +2600,8 @@ export function calculateRecipe(
   // Published direct-dough formula, explicitly marked if a legacy method is incompatible.
   if (enrichedFormula) { prefermentType = 'none'; if (yeastType === 'sourdough') yeastType = 'instant'; }
   // Hydration: the baker's exact value in Custom, else the suggested sum (recommendedHydration).
-  const hydration0 = recommendedHydration(styleKey, ovenType, kitchenTemp, humidity, blendProfile).total;
+  const hydrationSum = recommendedHydration(styleKey, ovenType, kitchenTemp, humidity, blendProfile, mixerType);
+  const hydration0 = hydrationSum.total;
   let hydration: number = mode === 'custom' && manualHydration !== undefined ? manualHydration : hydration0;
 
   if (unleavened && !(mode === 'custom' && manualHydration !== undefined)) hydration = s.hydration;
@@ -2867,7 +2900,14 @@ export function calculateRecipe(
     }
   }
 
+  // Round 57 (1): the water reserve (Water 2) for a dough that takes one, from the water mixed in the bowl (the final
+  // dough's with a preferment, less the levain's water with a starter). The DDT balance above counts all the water at
+  // one temperature: both waters are prepared together at the water line's temperature.
+  const mixingWater = preferment ? preferment.finalWater : sourdough ? water - (sourdough.starterGramsMid - Math.round(sourdough.starterGramsMid / 2)) : water; // recipeStages levainSplit
+  const waterReserve = !enrichment && !unleavened && waterReserveApplies(hydration, mixerType, kitchenTemp)
+    ? waterReserveGrams(water, mixingWater, flour, hydrationSum.floor) : 0;
   return {
+    ...(waterReserve > 0 ? { waterReserve } : {}),
     flour, water, salt, saltPct, yeast, sourdough, enrichment, protocolIssue, flourParts, ...(prefFlourParts ? { prefFlourParts } : {}),
     oil: oilG, sugar: sugarG,
     waterTemp, thermal: enrichment ? undefined : {
