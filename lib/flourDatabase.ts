@@ -44,6 +44,16 @@ export type FlourValueSource = {
   other?: {field?: string; value: unknown; tier: 'mill' | 'specialist'; source: string; quote?: string; note?: string}[];
 };
 export const FLOUR_DB = catalogue as unknown as FlourEntry[];
+/** Round 57 (2): the W a product's mill (or a named specialist source) publishes, read as the flour's stated W:
+ *  a published range reads as its middle (Caputo, Petra, Pasini…), else a published single value. A catalogue
+ *  estimate (tier 'provisional') is no stated W: null. One rule for every product; it sets fermentation only
+ *  (flourTolerance), never hydration (that follows the flour type). */
+export function publishedW(entry: Pick<FlourEntry, 'w' | 'wRange' | 'sourcing'>): number | null {
+  const sourced = (field: string) => { const t = entry.sourcing?.[field]?.tier; return t === 'mill' || t === 'specialist'; };
+  if (entry.wRange && sourced('wRange')) return Math.round((entry.wRange[0] + entry.wRange[1]) / 2);
+  if (typeof entry.w === 'number' && entry.w > 0 && sourced('w')) return entry.w;
+  return null;
+}
 export const FLOUR_ARCHIVE = archived as unknown as FlourEntry[];
 export const FLOUR_PHOTO_PROVENANCE = provenance;
 const current = new Map(FLOUR_DB.map(flour => [flour.id, flour]));

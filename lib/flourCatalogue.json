@@ -136,7 +136,7 @@
     "type": "00",
     "country": "it",
     "w": 270,
-    "wPublished": false,
+    "wPublished": true,
     "protein": 12.5,
     "hydration": [
       60,
@@ -234,7 +234,7 @@
     "type": "00",
     "country": "it",
     "w": 310.0,
-    "wPublished": false,
+    "wPublished": true,
     "protein": 13,
     "hydration": [
       62,
@@ -313,7 +313,7 @@
     "type": "00",
     "country": "it",
     "w": 310.0,
-    "wPublished": false,
+    "wPublished": true,
     "protein": 13,
     "hydration": [
       62,
@@ -375,7 +375,7 @@
     "type": "0",
     "country": "it",
     "w": 280.0,
-    "wPublished": false,
+    "wPublished": true,
     "protein": 12.5,
     "hydration": [
       62,
@@ -529,7 +529,7 @@
     "type": "0",
     "country": "it",
     "w": 330.0,
-    "wPublished": false,
+    "wPublished": true,
     "protein": 13.5,
     "hydration": [
       64,
@@ -633,7 +633,7 @@
     "type": "00",
     "country": "it",
     "w": 230.0,
-    "wPublished": false,
+    "wPublished": true,
     "protein": 12,
     "hydration": [
       57,
@@ -721,7 +721,7 @@
     "type": "00",
     "country": "it",
     "w": 370.0,
-    "wPublished": false,
+    "wPublished": true,
     "protein": 14.25,
     "hydration": [
       62,
@@ -784,7 +784,7 @@
     "type": "00",
     "country": "it",
     "w": 390.0,
-    "wPublished": false,
+    "wPublished": true,
     "protein": 15.25,
     "hydration": [
       64,
@@ -870,7 +870,7 @@
     "type": "0",
     "country": "it",
     "w": 370.0,
-    "wPublished": false,
+    "wPublished": true,
     "protein": 14,
     "hydration": [
       65,
@@ -1289,7 +1289,7 @@
     "type": "0",
     "country": "it",
     "w": 270.0,
-    "wPublished": false,
+    "wPublished": true,
     "protein": 12.7,
     "hydration": [
       60,
@@ -1352,7 +1352,7 @@
     "type": "0",
     "country": "it",
     "w": 320.0,
-    "wPublished": false,
+    "wPublished": true,
     "protein": 13.5,
     "hydration": [
       62,
@@ -1415,7 +1415,7 @@
     "type": "1",
     "country": "it",
     "w": 330.0,
-    "wPublished": false,
+    "wPublished": true,
     "protein": 14,
     "hydration": [
       62,
@@ -3807,7 +3807,7 @@
     "type": "00",
     "country": "us",
     "w": 290.0,
-    "wPublished": false,
+    "wPublished": true,
     "protein": 11.5,
     "hydration": [
       59,
@@ -8734,7 +8734,7 @@
     "type": "1",
     "country": "it",
     "w": 260,
-    "wPublished": false,
+    "wPublished": true,
     "protein": null,
     "hydration": [
       62,
@@ -9056,7 +9056,7 @@
     "type": "wholemeal",
     "country": "it",
     "w": 180,
-    "wPublished": false,
+    "wPublished": true,
     "protein": 13,
     "proteinPublished": true,
     "hydration": [
@@ -9116,7 +9116,7 @@
     "type": "00",
     "country": "it",
     "w": 270,
-    "wPublished": false,
+    "wPublished": true,
     "protein": 12.75,
     "proteinPublished": true,
     "hydration": [

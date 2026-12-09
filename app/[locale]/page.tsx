@@ -75,6 +75,7 @@ const PizzaParty = dynamic(() => import('../components/PizzaParty'), { ssr: fals
 const SandwichParty = dynamic(() => import('../components/SandwichParty'), { ssr: false });
 import { createSandwichSnapshot, normalizeSandwichSnapshot, switchSandwichFamily, sandwichFamilyForStyle, type SandwichSnapshot } from '../lib/sandwich';
 import FlourPicker from '../components/FlourPicker';
+import { withCatalogueRules } from '../components/FlourCatalogueBrowser';
 import PrefermentPicker from '../components/PrefermentPicker';
 import { createClient } from '../lib/supabase/client';
 import type { SavedRecipe } from '../lib/supabase/fetchRecipes';
@@ -1860,7 +1861,7 @@ export default function Home() {
     setCustomKitchenConfirmed(session.customKitchenConfirmed ?? true);
     setHumidity(session.humidity);
     setFridgeTemp(session.fridgeTemp); setWaterSource(['room','fridge','tap','measured'].includes(session.waterSource ?? '') ? session.waterSource! : 'room'); setMeasuredWaterTemp(session.measuredWaterTemp); setWaterMethod(session.waterMethod ?? (session.mixerType==='spiral'?'direct':'premelt')); setSpiralIceConfirmed(session.spiralIceConfirmed ?? false); setMixingBatches(normalizeMixingBatches(session.mixingBatches)); setCustomMixerCapacityG(session.mixerCapacityG); setResultNotes((session.resultNotes ?? '')); setPreviousNote(session.previousNote ?? ''); setPreheatExtraMin(Math.max(0, Math.min(120, session.preheatExtraMin ?? 0))); setExitLead(normalizeExitLead(session.exitLead)); setContainerCapacityLitres(session.containerCapacityLitres);
-    if (session.flourBlend) setFlourBlend(session.flourBlend as FlourBlend);
+    if (session.flourBlend) setFlourBlend(withCatalogueRules(session.flourBlend as FlourBlend));
     setPrefermentType(session.prefermentType as PrefermentType);
     // Absent means UNSETTLED, not settled. The `?? true` this replaces was
     // written for sessions saved before these flags existed. A session is only
@@ -3869,7 +3870,7 @@ export default function Home() {
     if (carry.fridge != null && loadProfile()?.fridgeTemp === undefined) setFridgeTemp(carry.fridge);
     // Round 46 (A): the most recent flour or blend the baker chose for THIS style (only chosen flours feed the list).
     const lastOfStyle = recentFlours(listJournal(), styleKey, journalId, b => archivedBlendSelections(b).length > 0)[0]?.blend ?? carry.flour;
-    if (lastOfStyle) { setFlourBlend(JSON.parse(JSON.stringify(lastOfStyle))); setFlourChosen(true); steps.push(6); }
+    if (lastOfStyle) { setFlourBlend(withCatalogueRules(JSON.parse(JSON.stringify(lastOfStyle)))); setFlourChosen(true); steps.push(6); }
     // Round 35: last time's commercial yeast type, preselected and to check (never for a levain style or a flatbread
     // without yeast; a sourdough answer stays the baker's).
     if (carry.yeast && yeastType !== 'sourdough' && !isLevainStyle(styleKey) && !isUnleavened) {
@@ -4783,7 +4784,7 @@ export default function Home() {
       setTargetDoughTemp(r.target_dough_temp ?? undefined);
       setWastePct(r.waste_pct ?? undefined);
       if (r.flour_blend) {
-        try { setFlourBlend(JSON.parse(r.flour_blend)); } catch { /* keep default */ }
+        try { setFlourBlend(withCatalogueRules(JSON.parse(r.flour_blend))); } catch { /* keep default */ }
       }
 
     // Set mode and advance to scheduler step
@@ -4865,7 +4866,7 @@ export default function Home() {
     setCustomKitchenConfirmed(snap.customKitchenConfirmed ?? true);
     setHumidity(snap.humidity);
     setFridgeTemp(snap.fridgeTemp); setWaterSource(['room','fridge','tap','measured'].includes(snap.waterSource ?? '') ? snap.waterSource! : 'room'); setMeasuredWaterTemp(snap.measuredWaterTemp); setWaterMethod(snap.waterMethod ?? (snap.mixerType==='spiral'?'direct':'premelt')); setSpiralIceConfirmed(snap.spiralIceConfirmed ?? false); setMixingBatches(normalizeMixingBatches(snap.mixingBatches)); setCustomMixerCapacityG(snap.mixerCapacityG); setResultNotes(snap.resultNotes ?? ''); setContainerCapacityLitres(snap.containerCapacityLitres);
-    if (snap.flourBlend) setFlourBlend(snap.flourBlend as FlourBlend);
+    if (snap.flourBlend) setFlourBlend(withCatalogueRules(snap.flourBlend as FlourBlend));
     setPrefermentType(snap.prefermentType as PrefermentType);
     setQtyChosen(snap.qtyChosen ?? false);
     setFlourChosen(snap.flourChosen ?? false);

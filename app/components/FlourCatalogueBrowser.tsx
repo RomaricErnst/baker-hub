@@ -1,8 +1,8 @@
 'use client';
 import {useEffect,useRef,useState} from 'react';
 import {useLocale} from 'next-intl';
-import {FLOUR_DB,FLOUR_PHOTO_PROVENANCE,type FlourEntry} from '@/lib/flourDatabase';
-import {FLOUR_DATA,ALL_STYLES,type FlourKey} from '../data';
+import {FLOUR_DB,FLOUR_PHOTO_PROVENANCE,publishedW,type FlourEntry} from '@/lib/flourDatabase';
+import {FLOUR_DATA,ALL_STYLES,type FlourKey,type FlourBlend,type WSource} from '../data';
 import {percentRange} from '../utils/units';
 import {type RiseBand,RISE_ORDER,riseBand,riseFitText,riseChipLabel,riseNote} from '../utils/riseBand';
 
@@ -13,12 +13,33 @@ export function flourTypeLabel(type:string,fr:boolean){
 export function flourBehaviour(entry:FlourEntry):FlourKey {
  const key=entry.type.toLowerCase().replace(/\s+/g,'_');
  const types:Record<string,FlourKey>={bread:'bread',t65:'bread',t55:'allpurpose',t45:'allpurpose',t45_blend:'allpurpose',t80:'bread',t110:'wholemeal',t150:'wholemeal',high_gluten:'manitoba',all_purpose:'allpurpose',allpurpose:'allpurpose',wholemeal:'wholemeal',whole_wheat:'wholemeal',whole_spelt:'wholemeal',rye:'rye',semolina:'semolina',manitoba:'manitoba',pastry:'allpurpose'};
- // Italian 00/0/1 and other unmapped types: an estimated or missing W says no more
- // than the type (pizza 00); only a published W of 270+ reads as strong 00, and
- // that W then sets the tolerance itself (flourTolerance in data.ts).
- return types[key]||(entry.wPublished&&(entry.w??0)>=270?'strong00':'pizza00');
+ // Italian 00/0/1 and other unmapped types are pizza 00 (Round 57, owner: W never changes hydration, so a
+ // published W of 270+ no longer switches the tile to strong 00, whose type adds 2 points of water). A published W
+ // sets the fermentation tolerance itself (publishedW → flourTolerance in data.ts).
+ return types[key]||'pizza00';
 }
-export function flourEngineW(entry:FlourEntry){return entry.w??FLOUR_DATA[flourBehaviour(entry)].w;}
+/** The W the engine reads for a catalogue product: its published W (a range's middle), else the catalogue's figure,
+ *  else its type's. */
+export function flourEngineW(entry:FlourEntry){return publishedW(entry)??entry.w??FLOUR_DATA[flourBehaviour(entry)].w;}
+/** A catalogue product's W source: 'exact' when its mill (or a named specialist) publishes it, else 'typical'. */
+export function catalogueWSource(entry:FlourEntry):'exact'|'typical'{return publishedW(entry)!=null?'exact':'typical';}
+/** Round 57 (O3): a saved blend re-reads each catalogue product it names with today's rules (tile by the flour's type,
+ *  the mill's published W as stated), so a bake reopened after the rule changed plans as a new one would. A W the baker
+ *  typed or the scanner read ('manual', 'photo') and a manual flour are the baker's and stay. */
+export function withCatalogueRules<B extends FlourBlend>(blend:B):B{
+ const plain=(t:string)=>t.replace(/[’‘]/g,"'").trim();
+ const find=(name?:string)=>name?FLOUR_DB.find(f=>plain(`${f.brand} ${f.name}`)===plain(name)):undefined;
+ const manual=blend as B&{manualFlour1?:unknown;manualFlour2?:unknown;manualFlour3?:unknown};
+ const kept=(src?:WSource)=>src==='manual'||src==='photo';
+ let next:B=blend;
+ const e1=!manual.manualFlour1&&!kept(blend.w1Source)?find(blend.brandProduct):undefined;
+ if(e1){const w=flourEngineW(e1);next={...next,flour1:flourBehaviour(e1),w1:w,wOverride:w,w1Source:catalogueWSource(e1)};}
+ const e2=blend.flour2&&!manual.manualFlour2&&!kept(blend.w2Source)?find(blend.customFlour2Name):undefined;
+ if(e2)next={...next,flour2:flourBehaviour(e2),w2:flourEngineW(e2),w2Source:catalogueWSource(e2)};
+ const e3=blend.flour3&&!manual.manualFlour3&&!kept(blend.w3Source)?find(blend.customFlour3Name):undefined;
+ if(e3)next={...next,flour3:flourBehaviour(e3),w3:flourEngineW(e3),w3Source:catalogueWSource(e3)};
+ return next;
+}
 const normal=(value:string)=>value.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[_-]/g,' ').replace(/[’‘]/g,"'");
 const brandOption=(brand:string)=>brand.replace(/[’‘]/g,"'");
 export const flourTypeOption=(type:string)=>normal(flourTypeLabel(type,false)).replace(/\s+/g,'_');
