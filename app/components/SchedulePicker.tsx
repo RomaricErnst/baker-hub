@@ -2367,7 +2367,7 @@ function nextTask(fn: () => void) {
   channel.port2.postMessage(null);
 }
 /** The sourdough replan in progress (one at a time across pickers: a newer one supersedes it). */
-let activeReplanJob: { cancel: () => void } | null = null;
+let activeReplanJob: { async: boolean; cancel: () => void; drain: () => void } | null = null;
 function FermentedSchedulePicker({ onPlanSearchingChange, starterLocationAnswered = true, starterMatureAnswered = true, afterBakeInput, onUseCalculatedYeast,fasterStyle,onFasterStyle, enteredYeastShownPct, schedulerSection = 'all', simpleStarterAnswer = null, starterBulkFactor = 1, autoStarterPct = null, onAutoStarterPctChange, keptStarterPlan = false, holdStarterPct = false, canRaiseStarterPct, otherBakeBusy = NO_BLOCKS, fridgeTimeH = null, replanPending = false, onReplanHandled, yeastPctOverride, prefYeastPctOverride, entryNightNode, planEntry, entryTimingFor, poolishStorage = 'auto', bigaStorage = 'auto', poolishPeakAtMix, onSimpleDecisionChange, prefermentFlourPct,doughMassG,hydrationPct,flourTempC,targetDoughTemp, inputsOnly=false, planInline, decisionSheet=false, onDecisionSheetClose, onDecisionSheetBack, completedMixAt, execution, validateMadeFormula, replanRequested=false, onAcceptReplan, onCancelReplan, startTime, eatTime, blocks, preheatMin, exitLeadMin, preheatExtraMin = 0, ovenShare, onOvenKept, mixerType = 'hand', numItems, mixingBatches = 1, mixerCapacityG, itemWeight, wastePct = 0, onEditQuantity, confirmedPlan = false, timingOverrides = {}, styleKey, kitchenTemp, schedule, onChange, bakeType = 'pizza', isSourdough = false, onFeedTimeChange, onStarterEventsChange, savedStarterEvents = [], prefermentType = 'none', onPrefermentValidityChange, onScheduleValidityChange, onPrefOffsetChange, onPrefGoesInFridgeChange, onFridgeOutTimeChange, onUsingPeak2Change, onFeed2TimeChange, onStarterFridgeInTimeChange, onStarterStateChange, starterLocation: starterLocationProp, planningMode: planningModeProp, lastFedTime: lastFedTimeProp, knownPeakTime: knownPeakTimeProp, onStarterLocationChange, onPlanningModeChange, onLastFedTimeChange, onKnownPeakTimeChange, hasNotFedYet: hasNotFedYetProp = null, onHasNotFedYetChange, lastFedAge: lastFedAgeProp, starterMature: starterMatureProp, starterHasRye: starterHasRyeProp, onStarterMatureChange, onStarterHasRyeChange, onLastFedAgeChange, lastFeedRatio: lastFeedRatioProp, onLastFeedRatioChange, nextFeedRatio: nextFeedRatioProp, onNextFeedRatioChange, nextFeedRatioOverride: nextFeedRatioOverrideProp, onNextFeedRatioOverrideChange, ratioMode: ratioModeProp, onRatioModeChange, onStarterPeakTimeChange, starterTimingValid: starterTimingValidProp = true, onStarterTimingValidityChange, mode = 'custom', readyTimeOffsetMinutes, readyTimeLabel, readyTimeNote, onReady, onEditingChange, fridgeTemp = 6, sessionRestored = false, savedPrefOffsetHours, savedPrefGoesInFridge, recipeGenerated = false, flourStrength = 1.0, startTimeInPast = false, tang = 'balanced', onTangChange ,planLadder}: SchedulePickerProps) {
   // A baker-chosen starter % lengthens or shortens the levain room-temperature
   // bulk (starterBulkFactor). The solver windows add the same hours the
@@ -2427,18 +2427,30 @@ function FermentedSchedulePicker({ onPlanSearchingChange, starterLocationAnswere
   /** A sourdough replan: its first slice now (most finish in it, as before), the rest between frames, "Finding a
    * time…" meanwhile; a newer replan cancels it. Its plan is applied by its last slice; `onDone` runs after. */
   function startReplanJob(work: SearchWork<void>, onDone?: () => void) {
-    activeReplanJob?.cancel();
+    // A replan asked for in the same task as the one before it (the effects of one commit) runs after that one's plan is
+    // applied, as when every replan ran at once: the one before is finished first (`drain`). A replan already running
+    // between frames is stale once a newer one is asked for: it is cancelled.
+    if (activeReplanJob) { if (activeReplanJob.async) activeReplanJob.cancel(); else activeReplanJob.drain(); }
     let cancelled = false;
-    const job = { cancel: () => { cancelled = true; } };
-    activeReplanJob = job;
     const slice = searchSlicer(work, true);
+    const job = { async: false, cancel: () => { cancelled = true; }, drain: () => {} };
+    activeReplanJob = job;
     const settled = () => { if (activeReplanJob === job) activeReplanJob = null; setPlanSearching(false); onPlanSearchingChange?.(false); };
     const finish = () => { settled(); onDone?.(); };
-    if (slice().done) { finish(); return; }
+    let first: boolean;
+    try { first = slice().done; } catch (error) { settled(); throw error; }
+    if (first) { finish(); return; }
+    job.drain = () => {
+      cancelled = true;
+      let done = false;
+      try { while (!done) done = slice(Infinity).done; } catch (error) { settled(); throw error; }
+      finish();
+    };
     setPlanSearching(true); onPlanSearchingChange?.(true);
     // A picker that unmounts lets its replan finish: the page still gets the plan (a newer replan cancels it).
     const resume = () => {
       if (cancelled) return;
+      job.async = true;
       let done: boolean;
       try { done = slice().done; } catch (error) { settled(); throw error; }
       if (done) finish(); else nextTask(resume);
@@ -2757,7 +2769,19 @@ function FermentedSchedulePicker({ onPlanSearchingChange, starterLocationAnswere
   // blocks prop — the prop can lag pill toggles (observed live: a feed at
   // 11am flagged as blocked by a Work block the baker had just switched off).
   const lastSolvedBlocksRef = useRef<AvailabilityBlock[] | null>(null);
+  // Round 56: while a replan runs in slices its plan is not applied yet; the ratio it recommends is read once it is (as
+  // when the replan ran at once), never the recommendation of the plan it replaces.
+  const ratioDeferredRef = useRef(false);
   useEffect(() => {
+    if (planSearching) { ratioDeferredRef.current = true; return; }
+    applyRecommendedRatio();
+  }, [solverResult?.recommendedNextFeedRatio, nextFeedRatioOverride, ratioMode]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (planSearching || !ratioDeferredRef.current) return;
+    ratioDeferredRef.current = false;
+    applyRecommendedRatio();
+  }, [planSearching]); // eslint-disable-line react-hooks/exhaustive-deps
+  function applyRecommendedRatio() {
     if (ratioMode === 'keep') return;
     if (nextFeedRatioOverride !== null) return;
     const rec = solverResult?.recommendedNextFeedRatio;
@@ -2774,7 +2798,7 @@ function FermentedSchedulePicker({ onPlanSearchingChange, starterLocationAnswere
     if (hist.length > 4) hist.shift();
     setNextFeedRatio(rec);
     onNextFeedRatioChange?.(rec);
-  }, [solverResult?.recommendedNextFeedRatio, nextFeedRatioOverride, ratioMode]); // eslint-disable-line react-hooks/exhaustive-deps
+  }
 
   // StarterState kept for BakeGuide compat — derived from new vars
   const starterState: StarterState = starterLocation === 'fridge'
