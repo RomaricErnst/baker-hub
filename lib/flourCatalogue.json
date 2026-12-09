@@ -38,6 +38,15 @@
     "specificationNote": {
       "fr": "Farine de seigle. Force W et hydratation non publiées ; le calcul utilise les hypothèses du type seigle, pas des mesures de ce produit.",
       "en": "Rye flour. W strength and hydration are unpublished; calculations use rye-type assumptions, not measurements of this product."
+    },
+    "sourcing": {
+      "protein": {
+        "tier": "mill",
+        "sources": [
+          "https://www.celnat.fr/ref/farine-de-seigle-t130-2"
+        ],
+        "checked": "2026-09-27"
+      }
     }
   },
   {
@@ -157,7 +166,66 @@
       260,
       280
     ],
-    "bagImageSource": "https://www.mulinocaputo.it/prodotti/pizzeria/"
+    "bagImageSource": "https://www.mulinocaputo.it/prodotti/pizzeria/",
+    "plRange": [
+      0.5,
+      0.6
+    ],
+    "sourcing": {
+      "plRange": {
+        "tier": "mill",
+        "sources": [
+          "https://www.mulinocaputo.it/en/prodotti/pizzeria/"
+        ],
+        "checked": "2026-12-09",
+        "quote": "P/L 0,50 / 0,60"
+      },
+      "usesPublished": {
+        "tier": "mill",
+        "sources": [
+          "https://www.mulinocaputo.it/en/prodotti/pizzeria/"
+        ],
+        "checked": "2026-12-09",
+        "quote": "Recommended for classic Neapolitan pizza."
+      },
+      "riseTotalH": {
+        "tier": "mill",
+        "sources": [
+          "https://www.mulinocaputo.it/en/product-category/pizza-flour/"
+        ],
+        "checked": "2026-12-09",
+        "quote": "Perfect for medium-duration leavening (8-12 hours)",
+        "note": "Room or cold not stated."
+      },
+      "w": {
+        "tier": "provisional"
+      },
+      "wRange": {
+        "tier": "mill",
+        "sources": [
+          "https://www.mulinocaputo.it/prodotti/pizzeria/"
+        ],
+        "checked": "2026-09-19"
+      },
+      "protein": {
+        "tier": "mill",
+        "sources": [
+          "https://www.mulinocaputo.it/prodotti/pizzeria/"
+        ],
+        "checked": "2026-09-19"
+      },
+      "hydration": {
+        "tier": "provisional"
+      }
+    },
+    "usesPublished": [
+      "neapolitan"
+    ],
+    "riseTotalH": [
+      8,
+      12
+    ],
+    "wRangePublished": true
   },
   {
     "id": "caputo_cuoco",
@@ -199,7 +267,44 @@
       300,
       320
     ],
-    "wRangePublished": true
+    "wRangePublished": true,
+    "usesPublished": [
+      "pizza",
+      "bread",
+      "long_ferment",
+      "home_oven"
+    ],
+    "sourcing": {
+      "usesPublished": {
+        "tier": "mill",
+        "sources": [
+          "https://caputoflour.com/products/caputo-00-chefs-flour"
+        ],
+        "checked": "2026-12-09",
+        "quote": "\"Best for pizza, bread, pasta and pastries, including long-leavened doughs, in high-performance home ovens.\"",
+        "sourceKind": "brand US site"
+      },
+      "w": {
+        "tier": "provisional"
+      },
+      "wRange": {
+        "tier": "mill",
+        "sources": [
+          "https://caputoflour.com/products/caputo-00-chefs-flour"
+        ],
+        "checked": "2026-09-20"
+      },
+      "protein": {
+        "tier": "mill",
+        "sources": [
+          "https://caputoflour.com/products/caputo-00-chefs-flour"
+        ],
+        "checked": "2026-09-20"
+      },
+      "hydration": {
+        "tier": "provisional"
+      }
+    }
   },
   {
     "id": "caputo_saccorosso",
@@ -238,7 +343,30 @@
       "note": "Only listed fields verified. Other values are provisional."
     },
     "hydrationPublished": false,
-    "bagImageSource": "https://www.mulinocaputo.it/prodotti/saccorosso/"
+    "bagImageSource": "https://www.mulinocaputo.it/prodotti/saccorosso/",
+    "wRangePublished": true,
+    "sourcing": {
+      "w": {
+        "tier": "provisional"
+      },
+      "wRange": {
+        "tier": "mill",
+        "sources": [
+          "https://www.mulinocaputo.it/de/prodotti/saccorosso/"
+        ],
+        "checked": "2026-09-19"
+      },
+      "protein": {
+        "tier": "mill",
+        "sources": [
+          "https://www.mulinocaputo.it/de/prodotti/saccorosso/"
+        ],
+        "checked": "2026-09-19"
+      },
+      "hydration": {
+        "tier": "provisional"
+      }
+    }
   },
   {
     "id": "caputo_nuvola",
@@ -279,7 +407,120 @@
       "note": "Only listed fields verified. Other values are provisional."
     },
     "hydrationPublished": false,
-    "bagImageSource": "https://www.mulinocaputo.it/prodotti/nuvola-professional/"
+    "bagImageSource": "https://www.mulinocaputo.it/prodotti/nuvola-professional/",
+    "plRange": [
+      0.5,
+      0.6
+    ],
+    "sourcing": {
+      "plRange": {
+        "tier": "mill",
+        "sources": [
+          "https://www.mulinocaputo.it/en/products/nuvola/"
+        ],
+        "checked": "2026-12-09",
+        "quote": "P/L 0,50/0,60"
+      },
+      "usesPublished": {
+        "tier": "mill",
+        "sources": [
+          "https://www.mulinocaputo.it/en/products/nuvola/",
+          "https://www.mulinocaputo.it/en/product-category/pizza-flour/"
+        ],
+        "checked": "2026-12-09",
+        "quote": "focaccia, pan pizza, and contemporary pizza; \"the ideal choice for highly hydrated doughs and leavening of 24 hours or more\""
+      },
+      "riseTotalH": {
+        "tier": "mill",
+        "sources": [
+          "https://www.mulinocaputo.it/en/product-category/pizza-flour/",
+          "https://www.mulinocaputo.it/en/products/nuvola/"
+        ],
+        "checked": "2026-12-09",
+        "quote": "\"leavening of 24 hours or more\"; classic Neapolitan dough about 72 hours: 48 h refrigerated + 24 h at about 22 °C",
+        "note": "Lower bound from the pizza-flour category page, upper from the product page's classic Neapolitan example (48 h cold + 24 h room).",
+        "other": [
+          {
+            "value": [
+              0,
+              24
+            ],
+            "tier": "specialist",
+            "source": "https://d23qcdj3t76mte.cloudfront.net/ts1654212374/attachments/Product/5518/CAP30.tag.0.pdf",
+            "quote": "\"used for leavening within 24 hours\" (Basile Imports, Caputo importer, Australia)",
+            "note": "Disagrees with the mill; mill kept."
+          },
+          {
+            "field": "wRange",
+            "value": [
+              260,
+              280
+            ],
+            "tier": "mill",
+            "source": "https://www.mulinocaputo.it/en/product-category/pizza-flour/",
+            "quote": "With a W value of 260-280 (category page)",
+            "note": "Category blurb disagrees with the product page W 270/290; product page kept."
+          }
+        ]
+      },
+      "riseColdH": {
+        "tier": "mill",
+        "sources": [
+          "https://www.mulinocaputo.it/en/products/nuvola/"
+        ],
+        "checked": "2026-12-09",
+        "quote": "classic Neapolitan dough: 48 hours refrigerated",
+        "note": "One worked example, not a range."
+      },
+      "riseRoomH": {
+        "tier": "mill",
+        "sources": [
+          "https://www.mulinocaputo.it/en/products/nuvola/"
+        ],
+        "checked": "2026-12-09",
+        "quote": "then 24 hours at room temperature (about 22 degrees)",
+        "note": "One worked example, not a range."
+      },
+      "w": {
+        "tier": "provisional"
+      },
+      "wRange": {
+        "tier": "mill",
+        "sources": [
+          "https://www.mulinocaputo.it/de/produzieren/Wolke-5kg/"
+        ],
+        "checked": "2026-09-19"
+      },
+      "protein": {
+        "tier": "mill",
+        "sources": [
+          "https://www.mulinocaputo.it/de/produzieren/Wolke-5kg/"
+        ],
+        "checked": "2026-09-19"
+      },
+      "hydration": {
+        "tier": "provisional"
+      }
+    },
+    "usesPublished": [
+      "focaccia",
+      "pan",
+      "contemporary",
+      "high_hydration"
+    ],
+    "riseTotalH": [
+      24,
+      72
+    ],
+    "riseColdH": [
+      48,
+      48
+    ],
+    "riseRoomH": [
+      24,
+      24
+    ],
+    "wRangePublished": true
   },
   {
     "id": "caputo_nuvola_super",
@@ -318,7 +559,72 @@
       "note": "Only listed fields verified. Other values are provisional."
     },
     "hydrationPublished": false,
-    "bagImageSource": "https://www.mulinocaputo.it/prodotti/nuvola-super/"
+    "bagImageSource": "https://www.mulinocaputo.it/prodotti/nuvola-super/",
+    "usesPublished": [
+      "biga",
+      "poolish",
+      "sourdough",
+      "long_ferment"
+    ],
+    "sourcing": {
+      "usesPublished": {
+        "tier": "specialist",
+        "sources": [
+          "https://d23qcdj3t76mte.cloudfront.net/ts1654212374/attachments/Product/5518/CAP30.tag.0.pdf"
+        ],
+        "checked": "2026-12-09",
+        "quote": "Biga, Poolish and Sourdough; \"even longer leavening times of 36-48 hours\"",
+        "sourceKind": "official importer sheet (Basile Imports, AU)",
+        "note": "No mill page reachable this round; importer sheet also gives W 320÷340 and 13.5 % protein, matching the mill values on record."
+      },
+      "riseTotalH": {
+        "tier": "specialist",
+        "sources": [
+          "https://d23qcdj3t76mte.cloudfront.net/ts1654212374/attachments/Product/5518/CAP30.tag.0.pdf"
+        ],
+        "checked": "2026-12-09",
+        "quote": "\"even longer leavening times of 36-48 hours\"",
+        "sourceKind": "official importer sheet (Basile Imports, AU)"
+      },
+      "preferments": {
+        "tier": "specialist",
+        "sources": [
+          "https://d23qcdj3t76mte.cloudfront.net/ts1654212374/attachments/Product/5518/CAP30.tag.0.pdf"
+        ],
+        "checked": "2026-12-09",
+        "quote": "Biga, Poolish and Sourdough",
+        "sourceKind": "official importer sheet (Basile Imports, AU)"
+      },
+      "w": {
+        "tier": "provisional"
+      },
+      "wRange": {
+        "tier": "mill",
+        "sources": [
+          "https://www.mulinocaputo.it/prodotti/nuvola-super-5kg/"
+        ],
+        "checked": "2026-09-19"
+      },
+      "protein": {
+        "tier": "mill",
+        "sources": [
+          "https://www.mulinocaputo.it/prodotti/nuvola-super-5kg/"
+        ],
+        "checked": "2026-09-19"
+      },
+      "hydration": {
+        "tier": "provisional"
+      }
+    },
+    "riseTotalH": [
+      36,
+      48
+    ],
+    "preferments": {
+      "biga": true,
+      "poolish": true
+    },
+    "wRangePublished": true
   },
   {
     "id": "caputo_classica",
@@ -357,7 +663,56 @@
       "note": "Only listed fields verified. Other values are provisional."
     },
     "hydrationPublished": false,
-    "bagImageSource": "https://www.mulinocaputo.it/prodotti/classica/"
+    "bagImageSource": "https://www.mulinocaputo.it/prodotti/classica/",
+    "plRange": [
+      0.5,
+      0.6
+    ],
+    "sourcing": {
+      "plRange": {
+        "tier": "mill",
+        "sources": [
+          "https://www.mulinocaputo.it/en/prodotti/classica/"
+        ],
+        "checked": "2026-12-09",
+        "quote": "P/L 0,50/0,60",
+        "note": "Read on the 25 kg Classica page (same W 220/240, 12 %)."
+      },
+      "usesPublished": {
+        "tier": "mill",
+        "sources": [
+          "https://www.mulinocaputo.it/en/prodotti/classica/",
+          "https://www.mulinocaputo.it/en/product-category/pizza-flour/"
+        ],
+        "checked": "2026-12-09",
+        "quote": "\"SHORT LEAVING\"; \"Excellent for light bread with a soft, white crumb\"; category: \"ideal for short leavening ... maturation in a few hours\""
+      },
+      "w": {
+        "tier": "provisional"
+      },
+      "wRange": {
+        "tier": "mill",
+        "sources": [
+          "https://www.mulinocaputo.it/prodotti/classica-5kg/"
+        ],
+        "checked": "2026-09-19"
+      },
+      "protein": {
+        "tier": "mill",
+        "sources": [
+          "https://www.mulinocaputo.it/prodotti/classica-5kg/"
+        ],
+        "checked": "2026-09-19"
+      },
+      "hydration": {
+        "tier": "provisional"
+      }
+    },
+    "usesPublished": [
+      "short_ferment",
+      "bread"
+    ],
+    "wRangePublished": true
   },
   {
     "id": "caputo_americana",
@@ -398,7 +753,29 @@
       360,
       380
     ],
-    "wRangePublished": true
+    "wRangePublished": true,
+    "sourcing": {
+      "w": {
+        "tier": "provisional"
+      },
+      "wRange": {
+        "tier": "mill",
+        "sources": [
+          "https://www.mulinocaputo.it/en/products/00-american/"
+        ],
+        "checked": "2026-09-20"
+      },
+      "protein": {
+        "tier": "mill",
+        "sources": [
+          "https://www.mulinocaputo.it/en/products/00-american/"
+        ],
+        "checked": "2026-09-20"
+      },
+      "hydration": {
+        "tier": "provisional"
+      }
+    }
   },
   {
     "id": "caputo_americana_super",
@@ -437,7 +814,29 @@
       380,
       400
     ],
-    "wRangePublished": true
+    "wRangePublished": true,
+    "sourcing": {
+      "w": {
+        "tier": "provisional"
+      },
+      "wRange": {
+        "tier": "mill",
+        "sources": [
+          "https://www.mulinocaputo.it/prodotti/00-americana-super/"
+        ],
+        "checked": "2026-09-20"
+      },
+      "protein": {
+        "tier": "mill",
+        "sources": [
+          "https://www.mulinocaputo.it/prodotti/00-americana-super/"
+        ],
+        "checked": "2026-09-20"
+      },
+      "hydration": {
+        "tier": "provisional"
+      }
+    }
   },
   {
     "id": "caputo_manitoba",
@@ -477,7 +876,57 @@
       "note": "Only listed fields verified. Other values are provisional."
     },
     "hydrationPublished": false,
-    "bagImageSource": "https://www.mulinocaputo.it/fr/produire/manitoba-oro-5%C2%A0kg/"
+    "bagImageSource": "https://www.mulinocaputo.it/fr/produire/manitoba-oro-5%C2%A0kg/",
+    "plRange": [
+      0.45,
+      0.55
+    ],
+    "sourcing": {
+      "plRange": {
+        "tier": "mill",
+        "sources": [
+          "https://www.mulinocaputo.it/en/prodotti/manitoba-oro/",
+          "https://www.mulinocaputo.it/en/Our-type-0-flours--the-excellence-of-the-Caputo-tradition/"
+        ],
+        "checked": "2026-12-09",
+        "quote": "P/L 0,45 / 0,55"
+      },
+      "usesPublished": {
+        "tier": "mill",
+        "sources": [
+          "https://www.mulinocaputo.it/en/Our-type-0-flours--the-excellence-of-the-Caputo-tradition/"
+        ],
+        "checked": "2026-12-09",
+        "quote": "\"W 360/380 to support long leavening times\"; \"Ideal for cakes, creams and all structured leavened products\""
+      },
+      "w": {
+        "tier": "provisional"
+      },
+      "wRange": {
+        "tier": "mill",
+        "sources": [
+          "https://www.mulinocaputo.it/prodotti/manitoba/",
+          "https://www.mulinocaputo.it/en/products/manitoba-oro-5kg/"
+        ],
+        "checked": "2026-09-19"
+      },
+      "protein": {
+        "tier": "mill",
+        "sources": [
+          "https://www.mulinocaputo.it/prodotti/manitoba/",
+          "https://www.mulinocaputo.it/en/products/manitoba-oro-5kg/"
+        ],
+        "checked": "2026-09-19"
+      },
+      "hydration": {
+        "tier": "provisional"
+      }
+    },
+    "usesPublished": [
+      "long_ferment",
+      "enriched"
+    ],
+    "wRangePublished": true
   },
   {
     "id": "caputo_semola",
@@ -511,7 +960,26 @@
       "checked": "2026-09-20",
       "note": "Current primary product specifications. Any W scalar behind a published range is its calculation midpoint, not an exact published W. Hydration remains recipe estimate."
     },
-    "bagImageSource": "https://www.mulinocaputo.it/prodotti/semola-di-grano-duro/"
+    "bagImageSource": "https://www.mulinocaputo.it/prodotti/semola-di-grano-duro/",
+    "sourcing": {
+      "w": {
+        "tier": "mill",
+        "sources": [
+          "https://www.mulinocaputo.it/prodotti/semola/"
+        ],
+        "checked": "2026-09-20"
+      },
+      "protein": {
+        "tier": "mill",
+        "sources": [
+          "https://www.mulinocaputo.it/prodotti/semola/"
+        ],
+        "checked": "2026-09-20"
+      },
+      "hydration": {
+        "tier": "provisional"
+      }
+    }
   },
   {
     "id": "stagioni_gold",
@@ -549,7 +1017,36 @@
     },
     "proteinPublished": false,
     "hydrationPublished": false,
-    "bagImageSource": "https://le5stagioni.com/prodotto/oro/"
+    "bagImageSource": "https://le5stagioni.com/prodotto/oro/",
+    "usesPublished": [
+      "indirect",
+      "long_ferment",
+      "sourdough"
+    ],
+    "sourcing": {
+      "usesPublished": {
+        "tier": "mill",
+        "sources": [
+          "https://d2x8t3l62uwvtb.cloudfront.net/7231/CATALOGUE-5-STAGIONI-2025.pdf"
+        ],
+        "checked": "2026-12-09",
+        "quote": "Long indirect rises at controlled temperature; mother yeast refresh",
+        "note": "Catalogue layout is scrambled in text extraction; descriptions quoted under each product name."
+      },
+      "w": {
+        "tier": "mill",
+        "sources": [
+          "https://le5stagioni.com/wp-content/uploads/2025/03/CATALOGO_COMPLETO-20231220-IT-EN-NEW_compressed.pdf"
+        ],
+        "checked": "2026-09-19"
+      },
+      "protein": {
+        "tier": "provisional"
+      },
+      "hydration": {
+        "tier": "provisional"
+      }
+    }
   },
   {
     "id": "stagioni_rossa",
@@ -587,7 +1084,35 @@
     },
     "proteinPublished": false,
     "hydrationPublished": false,
-    "bagImageSource": "https://le5stagioni.com/prodotto/pizza-napoletana-rossa/"
+    "bagImageSource": "https://le5stagioni.com/prodotto/pizza-napoletana-rossa/",
+    "usesPublished": [
+      "neapolitan",
+      "long_ferment"
+    ],
+    "sourcing": {
+      "usesPublished": {
+        "tier": "mill",
+        "sources": [
+          "https://d2x8t3l62uwvtb.cloudfront.net/7231/CATALOGUE-5-STAGIONI-2025.pdf"
+        ],
+        "checked": "2026-12-09",
+        "quote": "« Farine de type « 00 » capable de maintenir longtemps la structure glutinique »",
+        "note": "Catalogue layout is scrambled in text extraction; descriptions quoted under each product name."
+      },
+      "w": {
+        "tier": "mill",
+        "sources": [
+          "https://le5stagioni.com/wp-content/uploads/2025/03/CATALOGO_COMPLETO-20231220-IT-EN-NEW_compressed.pdf"
+        ],
+        "checked": "2026-09-19"
+      },
+      "protein": {
+        "tier": "provisional"
+      },
+      "hydration": {
+        "tier": "provisional"
+      }
+    }
   },
   {
     "id": "stagioni_manitoba",
@@ -620,7 +1145,46 @@
     },
     "proteinPublished": false,
     "hydrationPublished": false,
-    "bagImageSource": "https://le5stagioni.com/prodotto/tipozero-manitoba/"
+    "bagImageSource": "https://le5stagioni.com/prodotto/tipozero-manitoba/",
+    "usesPublished": [
+      "biga",
+      "poolish",
+      "long_ferment",
+      "high_hydration"
+    ],
+    "sourcing": {
+      "usesPublished": {
+        "tier": "mill",
+        "sources": [
+          "https://d2x8t3l62uwvtb.cloudfront.net/7231/CATALOGUE-5-STAGIONI-2025.pdf"
+        ],
+        "checked": "2026-12-09",
+        "quote": "Biga, poolish, long high-hydration doughs",
+        "note": "Catalogue layout is scrambled in text extraction; descriptions quoted under each product name."
+      },
+      "preferments": {
+        "tier": "mill",
+        "sources": [
+          "https://d2x8t3l62uwvtb.cloudfront.net/7231/CATALOGUE-5-STAGIONI-2025.pdf"
+        ],
+        "checked": "2026-12-09",
+        "quote": "Biga, poolish",
+        "note": "Catalogue layout is scrambled in text extraction; descriptions quoted under each product name."
+      },
+      "w": {
+        "tier": "provisional"
+      },
+      "protein": {
+        "tier": "provisional"
+      },
+      "hydration": {
+        "tier": "provisional"
+      }
+    },
+    "preferments": {
+      "biga": true,
+      "poolish": true
+    }
   },
   {
     "id": "stagioni_superiore",
@@ -661,7 +1225,37 @@
     },
     "proteinPublished": false,
     "hydrationPublished": false,
-    "bagImageSource": "https://le5stagioni.com/prodotto/superiore/"
+    "bagImageSource": "https://le5stagioni.com/prodotto/superiore/",
+    "usesPublished": [
+      "direct",
+      "indirect",
+      "long_ferment",
+      "cold"
+    ],
+    "sourcing": {
+      "usesPublished": {
+        "tier": "mill",
+        "sources": [
+          "https://d2x8t3l62uwvtb.cloudfront.net/7231/CATALOGUE-5-STAGIONI-2025.pdf"
+        ],
+        "checked": "2026-12-09",
+        "quote": "« adaptée à toutes les pâtes directes et indirectes à levage longue durée »; cold-maturated doughs",
+        "note": "Catalogue layout is scrambled in text extraction; descriptions quoted under each product name."
+      },
+      "w": {
+        "tier": "mill",
+        "sources": [
+          "https://le5stagioni.com/wp-content/uploads/2025/03/CATALOGO_COMPLETO-20231220-IT-EN-NEW_compressed.pdf"
+        ],
+        "checked": "2026-09-19"
+      },
+      "protein": {
+        "tier": "provisional"
+      },
+      "hydration": {
+        "tier": "provisional"
+      }
+    }
   },
   {
     "id": "petra_5063",
@@ -701,7 +1295,30 @@
       "note": "Only listed fields verified. Other values are provisional."
     },
     "hydrationPublished": false,
-    "bagImageSource": "https://shop.farinaearte.it/macinazione-a-rulli-pizzeria/27-petra-5063-special.html"
+    "bagImageSource": "https://shop.farinaearte.it/macinazione-a-rulli-pizzeria/27-petra-5063-special.html",
+    "wRangePublished": true,
+    "sourcing": {
+      "w": {
+        "tier": "provisional"
+      },
+      "wRange": {
+        "tier": "mill",
+        "sources": [
+          "https://www.farinapetra.it/pg23/?bn=farinapetra&codice=10555&ct=card&dfbg=catalogopetra&mt=no&nmm=1&nosh=1&permalink=petra-5063&urlplk=catalogo-metro"
+        ],
+        "checked": "2026-09-19"
+      },
+      "protein": {
+        "tier": "mill",
+        "sources": [
+          "https://www.farinapetra.it/pg23/?bn=farinapetra&codice=10555&ct=card&dfbg=catalogopetra&mt=no&nmm=1&nosh=1&permalink=petra-5063&urlplk=catalogo-metro"
+        ],
+        "checked": "2026-09-19"
+      },
+      "hydration": {
+        "tier": "provisional"
+      }
+    }
   },
   {
     "id": "petra_5037",
@@ -741,7 +1358,30 @@
       "note": "Only listed fields verified. Other values are provisional."
     },
     "hydrationPublished": false,
-    "bagImageSource": "https://shop.farinaearte.it/macinazione-a-rulli-pizzeria/29-petra-5037-unica.html"
+    "bagImageSource": "https://shop.farinaearte.it/macinazione-a-rulli-pizzeria/29-petra-5037-unica.html",
+    "wRangePublished": true,
+    "sourcing": {
+      "w": {
+        "tier": "provisional"
+      },
+      "wRange": {
+        "tier": "mill",
+        "sources": [
+          "https://www.farinapetra.it/pg23/?bn=farinapetra&codice=10555&ct=card&dfbg=catalogopetra&mt=no&nmm=1&nosh=1&permalink=petra-5037&urlplk=farine-pizzeria"
+        ],
+        "checked": "2026-09-19"
+      },
+      "protein": {
+        "tier": "mill",
+        "sources": [
+          "https://www.farinapetra.it/pg23/?bn=farinapetra&codice=10555&ct=card&dfbg=catalogopetra&mt=no&nmm=1&nosh=1&permalink=petra-5037&urlplk=farine-pizzeria"
+        ],
+        "checked": "2026-09-19"
+      },
+      "hydration": {
+        "tier": "provisional"
+      }
+    }
   },
   {
     "id": "petra_0102",
@@ -780,7 +1420,30 @@
       "note": "Only listed fields verified. Other values are provisional."
     },
     "hydrationPublished": false,
-    "bagImageSource": "https://shop.farinaearte.it/hp-con-cereali-germogliati/250-petra-0102-hp-8027815112706.html"
+    "bagImageSource": "https://shop.farinaearte.it/hp-con-cereali-germogliati/250-petra-0102-hp-8027815112706.html",
+    "wRangePublished": true,
+    "sourcing": {
+      "w": {
+        "tier": "provisional"
+      },
+      "wRange": {
+        "tier": "mill",
+        "sources": [
+          "https://sdhspa.it/wp-content/uploads/2020/12/Petra_0102.pdf"
+        ],
+        "checked": "2026-09-19"
+      },
+      "protein": {
+        "tier": "mill",
+        "sources": [
+          "https://sdhspa.it/wp-content/uploads/2020/12/Petra_0102.pdf"
+        ],
+        "checked": "2026-09-19"
+      },
+      "hydration": {
+        "tier": "provisional"
+      }
+    }
   },
   {
     "id": "petra_3",
@@ -816,7 +1479,22 @@
       "note": "Only listed fields verified. Other values are provisional."
     },
     "hydrationPublished": false,
-    "bagImageSource": "https://shop.farinaearte.it/macinazione-a-pietra/3-petra-3.html"
+    "bagImageSource": "https://shop.farinaearte.it/macinazione-a-pietra/3-petra-3.html",
+    "sourcing": {
+      "w": {
+        "tier": "provisional"
+      },
+      "protein": {
+        "tier": "mill",
+        "sources": [
+          "https://www.farinapetra.it/pg23/?bn=farinapetra&codice=10555&ct=card&dfbg=catalogopetra&mt=no&nmm=1&nosh=1&permalink=petra-3&urlplk=catalogo-pizza"
+        ],
+        "checked": "2026-09-19"
+      },
+      "hydration": {
+        "tier": "provisional"
+      }
+    }
   },
   {
     "id": "petra_9",
@@ -851,7 +1529,22 @@
       "note": "Only listed fields verified. Other values are provisional."
     },
     "hydrationPublished": false,
-    "bagImageSource": "https://shop.farinaearte.it/macinazione-a-pietra/7-petra-9.html"
+    "bagImageSource": "https://shop.farinaearte.it/macinazione-a-pietra/7-petra-9.html",
+    "sourcing": {
+      "w": {
+        "tier": "provisional"
+      },
+      "protein": {
+        "tier": "mill",
+        "sources": [
+          "https://sdhspa.it/wp-content/uploads/2020/12/Petra_9.pdf"
+        ],
+        "checked": "2026-09-19"
+      },
+      "hydration": {
+        "tier": "provisional"
+      }
+    }
   },
   {
     "id": "petra_5078",
@@ -877,7 +1570,18 @@
       "status": "not-yet-verified",
       "fields": []
     },
-    "bagImageSource": "https://shop.farinaearte.it/macinazione-a-rulli-pizzeria/32-petra-5078-farina-piu-snella.html"
+    "bagImageSource": "https://shop.farinaearte.it/macinazione-a-rulli-pizzeria/32-petra-5078-farina-piu-snella.html",
+    "sourcing": {
+      "w": {
+        "tier": "provisional"
+      },
+      "protein": {
+        "tier": "provisional"
+      },
+      "hydration": {
+        "tier": "provisional"
+      }
+    }
   },
   {
     "id": "molino_grassi_organic",
@@ -903,7 +1607,18 @@
       "status": "not-yet-verified",
       "fields": []
     },
-    "bagImageSource": "https://world.openfoodfacts.org/product/8013971063976"
+    "bagImageSource": "https://world.openfoodfacts.org/product/8013971063976",
+    "sourcing": {
+      "w": {
+        "tier": "provisional"
+      },
+      "protein": {
+        "tier": "provisional"
+      },
+      "hydration": {
+        "tier": "provisional"
+      }
+    }
   },
   {
     "id": "polselli_classica",
@@ -940,7 +1655,37 @@
     },
     "proteinPublished": false,
     "hydrationPublished": false,
-    "bagImageSource": "https://www.polselli.it/it/farina/nome/Classica/linea/convenzionale"
+    "bagImageSource": "https://www.polselli.it/it/farina/nome/Classica/linea/convenzionale",
+    "usesPublished": [
+      "neapolitan",
+      "direct",
+      "medium_ferment"
+    ],
+    "sourcing": {
+      "usesPublished": {
+        "tier": "specialist",
+        "sources": [
+          "https://www.pizzanapoletana.org/en/fornitori/23-polselli"
+        ],
+        "checked": "2026-12-09",
+        "quote": "\"recommended for working using the direct method with medium leavening times\"; suitable for traditional Neapolitan pizza",
+        "sourceKind": "AVPN supplier listing",
+        "note": "AVPN lists approved suppliers; text describes the product, no hours given."
+      },
+      "w": {
+        "tier": "mill",
+        "sources": [
+          "https://www.polselli.it/it/farina/nome/Classica/linea/convenzionale"
+        ],
+        "checked": "2026-09-19"
+      },
+      "protein": {
+        "tier": "provisional"
+      },
+      "hydration": {
+        "tier": "provisional"
+      }
+    }
   },
   {
     "id": "polselli_super",
@@ -975,7 +1720,22 @@
     },
     "proteinPublished": false,
     "hydrationPublished": false,
-    "bagImageSource": "https://www.polselli.it/it/farina/nome/Super/linea/convenzionale"
+    "bagImageSource": "https://www.polselli.it/it/farina/nome/Super/linea/convenzionale",
+    "sourcing": {
+      "w": {
+        "tier": "mill",
+        "sources": [
+          "https://www.polselli.it/it/farina/nome/Super/linea/convenzionale"
+        ],
+        "checked": "2026-09-19"
+      },
+      "protein": {
+        "tier": "provisional"
+      },
+      "hydration": {
+        "tier": "provisional"
+      }
+    }
   },
   {
     "id": "polselli_vivace",
@@ -1010,7 +1770,22 @@
     },
     "proteinPublished": false,
     "hydrationPublished": false,
-    "bagImageSource": "https://www.polselli.it/it/farina/nome/Vivace/linea/convenzionale"
+    "bagImageSource": "https://www.polselli.it/it/farina/nome/Vivace/linea/convenzionale",
+    "sourcing": {
+      "w": {
+        "tier": "mill",
+        "sources": [
+          "https://www.polselli.it/it/farina/nome/Vivace/linea/convenzionale"
+        ],
+        "checked": "2026-09-19"
+      },
+      "protein": {
+        "tier": "provisional"
+      },
+      "hydration": {
+        "tier": "provisional"
+      }
+    }
   },
   {
     "id": "polselli_manitoba",
@@ -1039,7 +1814,18 @@
       "status": "not-yet-verified",
       "fields": []
     },
-    "bagImageSource": "https://www.polselli.it/it/farina/nome/Manitoba/linea/retail"
+    "bagImageSource": "https://www.polselli.it/it/farina/nome/Manitoba/linea/retail",
+    "sourcing": {
+      "w": {
+        "tier": "provisional"
+      },
+      "protein": {
+        "tier": "provisional"
+      },
+      "hydration": {
+        "tier": "provisional"
+      }
+    }
   },
   {
     "id": "molino_grassi_manitoba",
@@ -1073,7 +1859,21 @@
       "source": "https://shop.molinograssi.it/products/farina-00-manitoba"
     },
     "source": "https://shop.molinograssi.it/products/farina-00-manitoba",
-    "bagImageSource": "https://shop.molinograssi.it/products/farina-00-manitoba"
+    "bagImageSource": "https://shop.molinograssi.it/products/farina-00-manitoba",
+    "sourcing": {
+      "w": {
+        "tier": "mill",
+        "sources": [
+          "https://shop.molinograssi.it/products/farina-00-manitoba"
+        ]
+      },
+      "protein": {
+        "tier": "provisional"
+      },
+      "hydration": {
+        "tier": "provisional"
+      }
+    }
   },
   {
     "id": "pivetti_00",
@@ -1099,7 +1899,18 @@
       "status": "not-yet-verified",
       "fields": []
     },
-    "bagImageSource": "https://seedsofitaly.com/pivetti-00-flour-all-purpose-baking-breads-pizze-pasta/"
+    "bagImageSource": "https://seedsofitaly.com/pivetti-00-flour-all-purpose-baking-breads-pizze-pasta/",
+    "sourcing": {
+      "w": {
+        "tier": "provisional"
+      },
+      "protein": {
+        "tier": "provisional"
+      },
+      "hydration": {
+        "tier": "provisional"
+      }
+    }
   },
   {
     "id": "molino_marino_rossa",
@@ -1137,7 +1948,22 @@
     },
     "proteinPublished": false,
     "hydrationPublished": false,
-    "bagImageSource": "https://www.dallagiovanna.it/uniqua"
+    "bagImageSource": "https://www.dallagiovanna.it/uniqua",
+    "sourcing": {
+      "w": {
+        "tier": "mill",
+        "sources": [
+          "https://www.dallagiovanna.it/uniqua"
+        ],
+        "checked": "2026-09-19"
+      },
+      "protein": {
+        "tier": "provisional"
+      },
+      "hydration": {
+        "tier": "provisional"
+      }
+    }
   },
   {
     "id": "barilla_00",
@@ -1163,7 +1989,18 @@
       "status": "not-yet-verified",
       "fields": []
     },
-    "bagImageSource": "https://lavalledeisaporishop.it/shop/farina-00-barilla-1-kg/"
+    "bagImageSource": "https://lavalledeisaporishop.it/shop/farina-00-barilla-1-kg/",
+    "sourcing": {
+      "w": {
+        "tier": "provisional"
+      },
+      "protein": {
+        "tier": "provisional"
+      },
+      "hydration": {
+        "tier": "provisional"
+      }
+    }
   },
   {
     "id": "de_cecco_semolina",
@@ -1190,7 +2027,18 @@
       "fields": []
     },
     "source": "https://www.dececco.com/it_it/product/semola-di-grano-duro-rimacinata/",
-    "bagImageSource": "https://www.dececco.com/it_it/product/semola-di-grano-duro-rimacinata/"
+    "bagImageSource": "https://www.dececco.com/it_it/product/semola-di-grano-duro-rimacinata/",
+    "sourcing": {
+      "w": {
+        "tier": "provisional"
+      },
+      "protein": {
+        "tier": "provisional"
+      },
+      "hydration": {
+        "tier": "provisional"
+      }
+    }
   },
   {
     "id": "mulino_casillo_00",
@@ -1216,7 +2064,18 @@
       "status": "not-yet-verified",
       "fields": []
     },
-    "bagImageSource": "https://world.openfoodfacts.org/product/8033971741001"
+    "bagImageSource": "https://world.openfoodfacts.org/product/8033971741001",
+    "sourcing": {
+      "w": {
+        "tier": "provisional"
+      },
+      "protein": {
+        "tier": "provisional"
+      },
+      "hydration": {
+        "tier": "provisional"
+      }
+    }
   },
   {
     "id": "gmp_t45_gruau",
@@ -1253,7 +2112,34 @@
     },
     "bagImageSource": "https://www.meatup.shop/products/grands-moulins-gruau-rouge-flour-t45-25kg",
     "manufacturerCode": "01349",
-    "ingredients": "Wheat flour, wheat gluten"
+    "ingredients": "Wheat flour, wheat gluten",
+    "usesPublished": [
+      "viennoiserie",
+      "enriched"
+    ],
+    "sourcing": {
+      "usesPublished": {
+        "tier": "mill",
+        "sources": [
+          "https://www.grandsmoulinsdeparis.com/media/fiche_technique/01349.pdf"
+        ],
+        "checked": "2026-12-09",
+        "quote": "\"pour la fabrication de viennoiseries en méthode traditionnelle\"; \"Permet une forte hydratation et une grande tolérance\""
+      },
+      "w": {
+        "tier": "provisional"
+      },
+      "protein": {
+        "tier": "mill",
+        "sources": [
+          "https://www.grandsmoulinsdeparis.com/media/fiche_technique/01349.pdf"
+        ],
+        "checked": "2026-09-20"
+      },
+      "hydration": {
+        "tier": "provisional"
+      }
+    }
   },
   {
     "id": "gmp_t45_violette",
@@ -1290,7 +2176,34 @@
     },
     "bagImageSource": "https://www.meatup.shop/products/moul-bie-patissiere-violette-flour-t45-25kg",
     "manufacturerCode": "01149",
-    "ingredients": "Wheat flour"
+    "ingredients": "Wheat flour",
+    "usesPublished": [
+      "pastry",
+      "laminated"
+    ],
+    "sourcing": {
+      "usesPublished": {
+        "tier": "mill",
+        "sources": [
+          "https://www.grandsmoulinsdeparis.com/media/fiche_technique/01149.pdf"
+        ],
+        "checked": "2026-12-09",
+        "quote": "\"Convient pour de nombreux produits à base de pâtes levées et pâtes feuilletées.\""
+      },
+      "w": {
+        "tier": "provisional"
+      },
+      "protein": {
+        "tier": "mill",
+        "sources": [
+          "https://www.grandsmoulinsdeparis.com/media/fiche_technique/01149.pdf"
+        ],
+        "checked": "2026-09-20"
+      },
+      "hydration": {
+        "tier": "provisional"
+      }
+    }
   },
   {
     "id": "gmp_t65",
@@ -1316,7 +2229,18 @@
       "status": "not-yet-verified",
       "fields": []
     },
-    "bagImageSource": "https://shop.bakeplus.com/tradition-t65-25-kg.html"
+    "bagImageSource": "https://shop.bakeplus.com/tradition-t65-25-kg.html",
+    "sourcing": {
+      "w": {
+        "tier": "provisional"
+      },
+      "protein": {
+        "tier": "provisional"
+      },
+      "hydration": {
+        "tier": "provisional"
+      }
+    }
   },
   {
     "id": "francine_t45",
@@ -1349,7 +2273,22 @@
       "note": "Only listed fields verified. Other values are provisional."
     },
     "hydrationPublished": false,
-    "bagImageSource": "https://www.bellefrance.shop/shop/162602-francine-ble-t45-1-kg-45769"
+    "bagImageSource": "https://www.bellefrance.shop/shop/162602-francine-ble-t45-1-kg-45769",
+    "sourcing": {
+      "w": {
+        "tier": "provisional"
+      },
+      "protein": {
+        "tier": "mill",
+        "sources": [
+          "https://www.francine.com/les-bons-produits/les-farines/farine-de-ble-francine"
+        ],
+        "checked": "2026-09-19"
+      },
+      "hydration": {
+        "tier": "provisional"
+      }
+    }
   },
   {
     "id": "francine_pizza_00",
@@ -1385,7 +2324,22 @@
       "note": "Only listed fields verified. Other values are provisional."
     },
     "hydrationPublished": false,
-    "bagImageSource": "https://www.masecori-shop.de/essen-trinken/koch-backzutaten/mehl/francine-pizzamehl-tipo-00-ideale-elastizitaet-fuer-pizza-focaccia-1kg_7006738_10868/"
+    "bagImageSource": "https://www.masecori-shop.de/essen-trinken/koch-backzutaten/mehl/francine-pizzamehl-tipo-00-ideale-elastizitaet-fuer-pizza-focaccia-1kg_7006738_10868/",
+    "sourcing": {
+      "w": {
+        "tier": "provisional"
+      },
+      "protein": {
+        "tier": "mill",
+        "sources": [
+          "https://www.francine.com/les-bons-produits/les-farines/farine-a-pizza-francine"
+        ],
+        "checked": "2026-09-19"
+      },
+      "hydration": {
+        "tier": "provisional"
+      }
+    }
   },
   {
     "id": "francine_t65",
@@ -1419,7 +2373,22 @@
       "note": "Only listed fields verified. Other values are provisional."
     },
     "hydrationPublished": false,
-    "bagImageSource": "https://www.bellefrance.shop/shop/162784-red-label-wheat-flour-t65-1kg-59307"
+    "bagImageSource": "https://www.bellefrance.shop/shop/162784-red-label-wheat-flour-t65-1kg-59307",
+    "sourcing": {
+      "w": {
+        "tier": "provisional"
+      },
+      "protein": {
+        "tier": "mill",
+        "sources": [
+          "https://www.francine.com/les-bons-produits/les-farines/farine-de-ble-label-rouge-francine"
+        ],
+        "checked": "2026-09-19"
+      },
+      "hydration": {
+        "tier": "provisional"
+      }
+    }
   },
   {
     "id": "foricher_t45",
@@ -1445,7 +2414,18 @@
       "status": "not-yet-verified",
       "fields": []
     },
-    "bagImageSource": "https://www.eshop-lachapelloise.be/produit/1875/"
+    "bagImageSource": "https://www.eshop-lachapelloise.be/produit/1875/",
+    "sourcing": {
+      "w": {
+        "tier": "provisional"
+      },
+      "protein": {
+        "tier": "provisional"
+      },
+      "hydration": {
+        "tier": "provisional"
+      }
+    }
   },
   {
     "id": "foricher_t65",
@@ -1479,7 +2459,18 @@
     },
     "proteinPublished": false,
     "hydrationPublished": false,
-    "bagImageSource": "https://www.deliverdeli.com/t65-flour-bagatelle-red-label/"
+    "bagImageSource": "https://www.deliverdeli.com/t65-flour-bagatelle-red-label/",
+    "sourcing": {
+      "w": {
+        "tier": "provisional"
+      },
+      "protein": {
+        "tier": "provisional"
+      },
+      "hydration": {
+        "tier": "provisional"
+      }
+    }
   },
   {
     "id": "viron_retrodor",
@@ -1514,7 +2505,18 @@
       ],
       "note": "Only named fields verified; hydration and unpublished strength remain recipe estimates."
     },
-    "bagImageSource": "https://www.farinex.ca/product?category=-1&kosher=-1&search=Retrodor"
+    "bagImageSource": "https://www.farinex.ca/product?category=-1&kosher=-1&search=Retrodor",
+    "sourcing": {
+      "w": {
+        "tier": "provisional"
+      },
+      "protein": {
+        "tier": "provisional"
+      },
+      "hydration": {
+        "tier": "provisional"
+      }
+    }
   },
   {
     "id": "carrefour_t45",
@@ -1540,7 +2542,18 @@
       "status": "not-yet-verified",
       "fields": []
     },
-    "bagImageSource": "https://forkin.io/products/3270190117308"
+    "bagImageSource": "https://forkin.io/products/3270190117308",
+    "sourcing": {
+      "w": {
+        "tier": "provisional"
+      },
+      "protein": {
+        "tier": "provisional"
+      },
+      "hydration": {
+        "tier": "provisional"
+      }
+    }
   },
   {
     "id": "carrefour_t55",
@@ -1573,7 +2586,22 @@
       ],
       "checked": "2026-09-20"
     },
-    "bagImageSource": "https://world.openfoodfacts.org/product/3245414662926"
+    "bagImageSource": "https://world.openfoodfacts.org/product/3245414662926",
+    "sourcing": {
+      "w": {
+        "tier": "provisional"
+      },
+      "protein": {
+        "tier": "mill",
+        "sources": [
+          "https://www.carrefour.fr/p/farine-de-ble-t55-simpl-3245414662926"
+        ],
+        "checked": "2026-09-20"
+      },
+      "hydration": {
+        "tier": "provisional"
+      }
+    }
   },
   {
     "id": "shipton_t55",
@@ -1609,7 +2637,26 @@
       "note": "Only listed fields verified. Other values are provisional."
     },
     "hydrationPublished": false,
-    "bagImageSource": "https://infusions4chefs.co.uk/shipton-mill-french-type-55-white-flour-25kg/"
+    "bagImageSource": "https://infusions4chefs.co.uk/shipton-mill-french-type-55-white-flour-25kg/",
+    "sourcing": {
+      "w": {
+        "tier": "mill",
+        "sources": [
+          "https://www.shipton-mill.com/products/french-type-55-white-flour"
+        ],
+        "checked": "2026-09-19"
+      },
+      "protein": {
+        "tier": "mill",
+        "sources": [
+          "https://www.shipton-mill.com/products/french-type-55-white-flour"
+        ],
+        "checked": "2026-09-19"
+      },
+      "hydration": {
+        "tier": "provisional"
+      }
+    }
   },
   {
     "id": "shipton_strong",
@@ -1645,7 +2692,26 @@
       "note": "Only listed fields verified. Other values are provisional."
     },
     "hydrationPublished": false,
-    "bagImageSource": "https://www.albionfinefoods.com/white-no1-flour-shipton-mill/p/2964"
+    "bagImageSource": "https://www.albionfinefoods.com/white-no1-flour-shipton-mill/p/2964",
+    "sourcing": {
+      "w": {
+        "tier": "mill",
+        "sources": [
+          "https://www.shipton-mill.com/products/finest-bakers-white-bread-flour-no-1"
+        ],
+        "checked": "2026-09-19"
+      },
+      "protein": {
+        "tier": "mill",
+        "sources": [
+          "https://www.shipton-mill.com/products/finest-bakers-white-bread-flour-no-1"
+        ],
+        "checked": "2026-09-19"
+      },
+      "hydration": {
+        "tier": "provisional"
+      }
+    }
   },
   {
     "id": "shipton_t45",
@@ -1681,7 +2747,26 @@
       "note": "Only listed fields verified. Other values are provisional."
     },
     "hydrationPublished": false,
-    "bagImageSource": "https://www.henderson-foodservice.com/370092-shipton-mill-white-wheat-flour-type-t45-1x25kg.html"
+    "bagImageSource": "https://www.henderson-foodservice.com/370092-shipton-mill-white-wheat-flour-type-t45-1x25kg.html",
+    "sourcing": {
+      "w": {
+        "tier": "mill",
+        "sources": [
+          "https://www.shipton-mill.com/products/french-type-45-white-flour"
+        ],
+        "checked": "2026-09-19"
+      },
+      "protein": {
+        "tier": "mill",
+        "sources": [
+          "https://www.shipton-mill.com/products/french-type-45-white-flour"
+        ],
+        "checked": "2026-09-19"
+      },
+      "hydration": {
+        "tier": "provisional"
+      }
+    }
   },
   {
     "id": "marriages_strong",
@@ -1715,7 +2800,22 @@
       "note": "Only listed fields verified. Other values are provisional."
     },
     "hydrationPublished": false,
-    "bagImageSource": "https://infusions4chefs.co.uk/marriages-finest-strong-white-bread-flour-1-5kg/"
+    "bagImageSource": "https://infusions4chefs.co.uk/marriages-finest-strong-white-bread-flour-1-5kg/",
+    "sourcing": {
+      "w": {
+        "tier": "provisional"
+      },
+      "protein": {
+        "tier": "mill",
+        "sources": [
+          "https://flour.co.uk/product/finest-strong-white-bread-flour-3/"
+        ],
+        "checked": "2026-09-19"
+      },
+      "hydration": {
+        "tier": "provisional"
+      }
+    }
   },
   {
     "id": "doves_organic_strong",
@@ -1741,7 +2841,18 @@
       "status": "not-yet-verified",
       "fields": []
     },
-    "bagImageSource": "https://falmouthfood.coop/product/et-f629p-strong-white-flour-org"
+    "bagImageSource": "https://falmouthfood.coop/product/et-f629p-strong-white-flour-org",
+    "sourcing": {
+      "w": {
+        "tier": "provisional"
+      },
+      "protein": {
+        "tier": "provisional"
+      },
+      "hydration": {
+        "tier": "provisional"
+      }
+    }
   },
   {
     "id": "allinson_bread",
@@ -1767,7 +2878,18 @@
       "status": "not-yet-verified",
       "fields": []
     },
-    "bagImageSource": "https://britishcornerstore.com/products/allinson-strong-white-bread-flour"
+    "bagImageSource": "https://britishcornerstore.com/products/allinson-strong-white-bread-flour",
+    "sourcing": {
+      "w": {
+        "tier": "provisional"
+      },
+      "protein": {
+        "tier": "provisional"
+      },
+      "hydration": {
+        "tier": "provisional"
+      }
+    }
   },
   {
     "id": "waitrose_bread",
@@ -1793,7 +2915,18 @@
       "status": "not-yet-verified",
       "fields": []
     },
-    "bagImageSource": "https://maxmartonline.com/waitrose-strong-white-bread-flour-15kg"
+    "bagImageSource": "https://maxmartonline.com/waitrose-strong-white-bread-flour-15kg",
+    "sourcing": {
+      "w": {
+        "tier": "provisional"
+      },
+      "protein": {
+        "tier": "provisional"
+      },
+      "hydration": {
+        "tier": "provisional"
+      }
+    }
   },
   {
     "id": "marriages_organic_strong",
@@ -1826,7 +2959,22 @@
       "note": "Only listed fields verified. Other values are provisional."
     },
     "hydrationPublished": false,
-    "bagImageSource": "https://world.openfoodfacts.org/product/5011259055708"
+    "bagImageSource": "https://world.openfoodfacts.org/product/5011259055708",
+    "sourcing": {
+      "w": {
+        "tier": "provisional"
+      },
+      "protein": {
+        "tier": "mill",
+        "sources": [
+          "https://flour.co.uk/product/organic-strong-white-bread-flour-3/"
+        ],
+        "checked": "2026-09-19"
+      },
+      "hydration": {
+        "tier": "provisional"
+      }
+    }
   },
   {
     "id": "wessex_strong",
@@ -1852,7 +3000,18 @@
       "status": "not-yet-verified",
       "fields": []
     },
-    "bagImageSource": "https://www.agrifresh.com.hk/products/wessex-mill-strong-white-bread-flour/"
+    "bagImageSource": "https://www.agrifresh.com.hk/products/wessex-mill-strong-white-bread-flour/",
+    "sourcing": {
+      "w": {
+        "tier": "provisional"
+      },
+      "protein": {
+        "tier": "provisional"
+      },
+      "hydration": {
+        "tier": "provisional"
+      }
+    }
   },
   {
     "id": "matthews_strong_white",
@@ -1878,7 +3037,18 @@
       "status": "not-yet-verified",
       "fields": []
     },
-    "bagImageSource": "https://cranleybarnfarms.co.uk/blog/f/fortified-flour-what-is-it?blogcategory=Christmas"
+    "bagImageSource": "https://cranleybarnfarms.co.uk/blog/f/fortified-flour-what-is-it?blogcategory=Christmas",
+    "sourcing": {
+      "w": {
+        "tier": "provisional"
+      },
+      "protein": {
+        "tier": "provisional"
+      },
+      "hydration": {
+        "tier": "provisional"
+      }
+    }
   },
   {
     "id": "ka_ap",
@@ -1909,7 +3079,22 @@
     "proteinPublished": true,
     "hydrationPublished": false,
     "source": "https://shop.kingarthurbaking.com/items/unbleached-all-purpose-flour",
-    "bagImageSource": "https://commons.wikimedia.org/wiki/File:Sack_of_King_Arthur_all_purpose_flour.jpg"
+    "bagImageSource": "https://commons.wikimedia.org/wiki/File:Sack_of_King_Arthur_all_purpose_flour.jpg",
+    "sourcing": {
+      "w": {
+        "tier": "provisional"
+      },
+      "protein": {
+        "tier": "mill",
+        "sources": [
+          "https://shop.kingarthurbaking.com/items/unbleached-all-purpose-flour"
+        ],
+        "checked": "2026-09-19"
+      },
+      "hydration": {
+        "tier": "provisional"
+      }
+    }
   },
   {
     "id": "ka_bread",
@@ -1942,7 +3127,22 @@
     "proteinPublished": true,
     "hydrationPublished": false,
     "source": "https://shop.kingarthurbaking.com/items/bread-flour",
-    "bagImageSource": "https://sohomarketpanama.com/products/162"
+    "bagImageSource": "https://sohomarketpanama.com/products/162",
+    "sourcing": {
+      "w": {
+        "tier": "provisional"
+      },
+      "protein": {
+        "tier": "mill",
+        "sources": [
+          "https://shop.kingarthurbaking.com/items/bread-flour"
+        ],
+        "checked": "2026-09-19"
+      },
+      "hydration": {
+        "tier": "provisional"
+      }
+    }
   },
   {
     "id": "ka_00",
@@ -1973,7 +3173,18 @@
     },
     "proteinPublished": false,
     "hydrationPublished": false,
-    "bagImageSource": "https://world.openfoodfacts.org/product/071012060078"
+    "bagImageSource": "https://world.openfoodfacts.org/product/071012060078",
+    "sourcing": {
+      "w": {
+        "tier": "provisional"
+      },
+      "protein": {
+        "tier": "provisional"
+      },
+      "hydration": {
+        "tier": "provisional"
+      }
+    }
   },
   {
     "id": "ka_sir_galahad",
@@ -2007,7 +3218,45 @@
       "note": "Only listed fields verified. Other values are provisional."
     },
     "hydrationPublished": false,
-    "bagImageSource": "https://www.megansdesserts.com/store/king-arthur-sir-galahad-artisan-flour-50lbs-details.html"
+    "bagImageSource": "https://www.megansdesserts.com/store/king-arthur-sir-galahad-artisan-flour-50lbs-details.html",
+    "absorptionPct": 59,
+    "sourcing": {
+      "absorptionPct": {
+        "tier": "mill",
+        "sources": [
+          "https://cdn.shopify.com/s/files/1/1115/1664/files/sir-galahad-artisan-flour-spec-sheet.pdf"
+        ],
+        "checked": "2026-12-09",
+        "quote": "Absorption % 59% +/- 2%",
+        "note": "2017 King Arthur spec sheet; the 2024 product info sheet no longer lists absorption."
+      },
+      "usesPublished": {
+        "tier": "mill",
+        "sources": [
+          "https://www.kingarthurbaking.com/sites/default/files/2025-11/Product%20info%20sheet_King%20Arthur%20Sir%20Galahad%20Flour%20%2312050_061424.pdf"
+        ],
+        "checked": "2026-12-09",
+        "quote": "\"Ideal for artisan breads, laminated dough, and Neapolitan pizza as well as cookies, scones, and quick breads.\""
+      },
+      "w": {
+        "tier": "provisional"
+      },
+      "protein": {
+        "tier": "mill",
+        "sources": [
+          "https://www.kingarthurbaking.com/pro/products"
+        ],
+        "checked": "2026-09-19"
+      },
+      "hydration": {
+        "tier": "provisional"
+      }
+    },
+    "usesPublished": [
+      "bread",
+      "laminated",
+      "neapolitan"
+    ]
   },
   {
     "id": "ka_sir_lancelot",
@@ -2043,7 +3292,45 @@
       "note": "Only listed fields verified. Other values are provisional."
     },
     "hydrationPublished": false,
-    "bagImageSource": "https://world.openfoodfacts.org/product/071012130504"
+    "bagImageSource": "https://world.openfoodfacts.org/product/071012130504",
+    "absorptionPct": 63,
+    "sourcing": {
+      "absorptionPct": {
+        "tier": "mill",
+        "sources": [
+          "https://cdn.shopify.com/s/files/1/1115/1664/files/sir-lancelot-high-gluten-flour-13050.pdf"
+        ],
+        "checked": "2026-12-09",
+        "quote": "Absorption % 63% +/- 2%",
+        "note": "King Arthur spec sheet #13050 (hosted on a reseller CDN, issued by The King Arthur Flour Company)."
+      },
+      "usesPublished": {
+        "tier": "mill",
+        "sources": [
+          "https://www.kingarthurbaking.com/pro/products/sir-lancelot"
+        ],
+        "checked": "2026-12-09",
+        "quote": "\"Perfect for authentic NY-style pizza and bagels as well as adding strength to formulas high in whole grains.\""
+      },
+      "w": {
+        "tier": "provisional"
+      },
+      "protein": {
+        "tier": "mill",
+        "sources": [
+          "https://www.kingarthurbaking.com/pro/products"
+        ],
+        "checked": "2026-09-19"
+      },
+      "hydration": {
+        "tier": "provisional"
+      }
+    },
+    "usesPublished": [
+      "newyork",
+      "bagels",
+      "whole_grain_strength"
+    ]
   },
   {
     "id": "ka_organic_ap",
@@ -2069,7 +3356,18 @@
       "status": "not-yet-verified",
       "fields": []
     },
-    "bagImageSource": "https://online.citysuper.com.hk/products/king-arthur-organic-unbleached-all-purpose-flour-301455015"
+    "bagImageSource": "https://online.citysuper.com.hk/products/king-arthur-organic-unbleached-all-purpose-flour-301455015",
+    "sourcing": {
+      "w": {
+        "tier": "provisional"
+      },
+      "protein": {
+        "tier": "provisional"
+      },
+      "hydration": {
+        "tier": "provisional"
+      }
+    }
   },
   {
     "id": "gold_medal_ap",
@@ -2095,7 +3393,18 @@
       "status": "not-yet-verified",
       "fields": []
     },
-    "bagImageSource": "https://seabrafoods.com/products/gold-medal-all-purpose-flour-5lb"
+    "bagImageSource": "https://seabrafoods.com/products/gold-medal-all-purpose-flour-5lb",
+    "sourcing": {
+      "w": {
+        "tier": "provisional"
+      },
+      "protein": {
+        "tier": "provisional"
+      },
+      "hydration": {
+        "tier": "provisional"
+      }
+    }
   },
   {
     "id": "gold_medal_bread",
@@ -2121,7 +3430,18 @@
       "status": "not-yet-verified",
       "fields": []
     },
-    "bagImageSource": "https://world.openfoodfacts.org/product/016000106406"
+    "bagImageSource": "https://world.openfoodfacts.org/product/016000106406",
+    "sourcing": {
+      "w": {
+        "tier": "provisional"
+      },
+      "protein": {
+        "tier": "provisional"
+      },
+      "hydration": {
+        "tier": "provisional"
+      }
+    }
   },
   {
     "id": "gold_medal_harvest",
@@ -2157,7 +3477,23 @@
       ],
       "note": "Harvest King is verified 50lb foodservice product at 12%. Retail Bread Flour is separate product page; no authoritative evidence of equivalence to Better for Bread. Remove slash alias and home-baker note."
     },
-    "bagImageSource": "https://www.dutchvalleyfoods.com/harvest-king-enriched-unbleached-flour-50lb/"
+    "bagImageSource": "https://www.dutchvalleyfoods.com/harvest-king-enriched-unbleached-flour-50lb/",
+    "sourcing": {
+      "w": {
+        "tier": "provisional"
+      },
+      "protein": {
+        "tier": "mill",
+        "sources": [
+          "https://www.generalmillsfoodservice.com/products/category/flour/hard-winter-wheat/harvest-king-enriched-unbleached-50lb",
+          "https://www.goldmedalflour.com/products/bread-flour"
+        ],
+        "checked": "2026-09-20"
+      },
+      "hydration": {
+        "tier": "provisional"
+      }
+    }
   },
   {
     "id": "gold_medal_full_strength",
@@ -2194,7 +3530,23 @@
     "proteinPublished": true,
     "hydrationPublished": false,
     "manufacturerSku": "53395000",
-    "bagImageSource": "https://www.opentip.com/Gold-Medal-Full-Strength-Bakers-Enriched-Unbleached-Unbromated-Flour-50-Pounds-Per-Pack-1-Per-Case-p-9492956.html"
+    "bagImageSource": "https://www.opentip.com/Gold-Medal-Full-Strength-Bakers-Enriched-Unbleached-Unbromated-Flour-50-Pounds-Per-Pack-1-Per-Case-p-9492956.html",
+    "sourcing": {
+      "w": {
+        "tier": "provisional"
+      },
+      "protein": {
+        "tier": "mill",
+        "sources": [
+          "https://cd1.generalmillsfoodservice.com/-/media/files/industry-resources/pizzeria/pizzeria-products/general-mills-full-pizza-product-guide.ashx",
+          "https://www.generalmillsfoodservice.com/industries/pizzeria/support-tool-categories/exploring-products/general-mills-untreated-flours"
+        ],
+        "checked": "2026-09-20"
+      },
+      "hydration": {
+        "tier": "provisional"
+      }
+    }
   },
   {
     "id": "bobs_artisan_bread",
@@ -2235,7 +3587,18 @@
       "note": "Only listed fields verified. Other values are provisional."
     },
     "hydrationPublished": false,
-    "bagImageSource": "https://sohomarketpanama.com/products/1034-1"
+    "bagImageSource": "https://sohomarketpanama.com/products/1034-1",
+    "sourcing": {
+      "w": {
+        "tier": "provisional"
+      },
+      "protein": {
+        "tier": "provisional"
+      },
+      "hydration": {
+        "tier": "provisional"
+      }
+    }
   },
   {
     "id": "bobs_ap",
@@ -2275,7 +3638,18 @@
       "note": "Only listed fields verified. Other values are provisional."
     },
     "hydrationPublished": false,
-    "bagImageSource": "https://world.openfoodfacts.org/product/039978533012"
+    "bagImageSource": "https://world.openfoodfacts.org/product/039978533012",
+    "sourcing": {
+      "w": {
+        "tier": "provisional"
+      },
+      "protein": {
+        "tier": "provisional"
+      },
+      "hydration": {
+        "tier": "provisional"
+      }
+    }
   },
   {
     "id": "pillsbury_ap",
@@ -2301,7 +3675,18 @@
       "status": "not-yet-verified",
       "fields": []
     },
-    "bagImageSource": "https://seabrafoods.com/products/pillsbury-all-purpose-flour-2lb"
+    "bagImageSource": "https://seabrafoods.com/products/pillsbury-all-purpose-flour-2lb",
+    "sourcing": {
+      "w": {
+        "tier": "provisional"
+      },
+      "protein": {
+        "tier": "provisional"
+      },
+      "hydration": {
+        "tier": "provisional"
+      }
+    }
   },
   {
     "id": "pillsbury_bread",
@@ -2327,7 +3712,18 @@
       "status": "not-yet-verified",
       "fields": []
     },
-    "bagImageSource": "https://world.openfoodfacts.org/product/051500200315"
+    "bagImageSource": "https://world.openfoodfacts.org/product/051500200315",
+    "sourcing": {
+      "w": {
+        "tier": "provisional"
+      },
+      "protein": {
+        "tier": "provisional"
+      },
+      "hydration": {
+        "tier": "provisional"
+      }
+    }
   },
   {
     "id": "central_high_mountain",
@@ -2362,7 +3758,22 @@
       "note": "Only listed fields verified. Other values are provisional."
     },
     "hydrationPublished": false,
-    "bagImageSource": "https://www.foodrelated.com/prod/GG-2840/high-mountain-organic-high-gluten-flour-by-central-milling.html"
+    "bagImageSource": "https://www.foodrelated.com/prod/GG-2840/high-mountain-organic-high-gluten-flour-by-central-milling.html",
+    "sourcing": {
+      "w": {
+        "tier": "provisional"
+      },
+      "protein": {
+        "tier": "mill",
+        "sources": [
+          "https://centralmilling.com/product/high-protein-bread-flour-organic-high-mountain/"
+        ],
+        "checked": "2026-09-19"
+      },
+      "hydration": {
+        "tier": "provisional"
+      }
+    }
   },
   {
     "id": "central_00",
@@ -2404,7 +3815,30 @@
       "note": "Only listed fields verified. Other values are provisional."
     },
     "hydrationPublished": false,
-    "bagImageSource": "https://oakbarrel.com/central-milling-organic-pizza-flour-00-normal-5-lb/"
+    "bagImageSource": "https://oakbarrel.com/central-milling-organic-pizza-flour-00-normal-5-lb/",
+    "wRangePublished": true,
+    "sourcing": {
+      "w": {
+        "tier": "provisional"
+      },
+      "wRange": {
+        "tier": "mill",
+        "sources": [
+          "https://centralmilling.com/product/type-00-pizza-flour-organic-type-00-normal/"
+        ],
+        "checked": "2026-09-19"
+      },
+      "protein": {
+        "tier": "mill",
+        "sources": [
+          "https://centralmilling.com/product/type-00-pizza-flour-organic-type-00-normal/"
+        ],
+        "checked": "2026-09-19"
+      },
+      "hydration": {
+        "tier": "provisional"
+      }
+    }
   },
   {
     "id": "giustos_high_perf",
@@ -2439,7 +3873,22 @@
       ],
       "note": "Official conventional catalogue item 102300 gives 13.5%, contradicting existing 14.5 estimate."
     },
-    "bagImageSource": "https://lettieriandco.com/product/giustos-high-perf-high-pro-flour/"
+    "bagImageSource": "https://lettieriandco.com/product/giustos-high-perf-high-pro-flour/",
+    "sourcing": {
+      "w": {
+        "tier": "provisional"
+      },
+      "protein": {
+        "tier": "mill",
+        "sources": [
+          "https://www.giustos.com/menu?location=Main&menu=flours-conventional"
+        ],
+        "checked": "2026-09-20"
+      },
+      "hydration": {
+        "tier": "provisional"
+      }
+    }
   },
   {
     "id": "white_lily_ap",
@@ -2465,7 +3914,18 @@
       "status": "not-yet-verified",
       "fields": []
     },
-    "bagImageSource": "https://www.christinasspice.org/flour/p/06van4dhcfm2cibs2n3mqijxi11ic0"
+    "bagImageSource": "https://www.christinasspice.org/flour/p/06van4dhcfm2cibs2n3mqijxi11ic0",
+    "sourcing": {
+      "w": {
+        "tier": "provisional"
+      },
+      "protein": {
+        "tier": "provisional"
+      },
+      "hydration": {
+        "tier": "provisional"
+      }
+    }
   },
   {
     "id": "white_lily_bread",
@@ -2491,7 +3951,18 @@
       "status": "not-yet-verified",
       "fields": []
     },
-    "bagImageSource": "https://www.hghillfoodstores.com/shop/pantry/cooking_baking_needs/flour_meals/white_lily_bread_flour_unbleached_5_lb/p/565386"
+    "bagImageSource": "https://www.hghillfoodstores.com/shop/pantry/cooking_baking_needs/flour_meals/white_lily_bread_flour_unbleached_5_lb/p/565386",
+    "sourcing": {
+      "w": {
+        "tier": "provisional"
+      },
+      "protein": {
+        "tier": "provisional"
+      },
+      "hydration": {
+        "tier": "provisional"
+      }
+    }
   },
   {
     "id": "robin_hood_ap",
@@ -2525,7 +3996,18 @@
     },
     "proteinPublished": false,
     "hydrationPublished": false,
-    "bagImageSource": "https://canadagrocerystore.com/products/robin-hood-original-all-purpose-flour-2-5kg"
+    "bagImageSource": "https://canadagrocerystore.com/products/robin-hood-original-all-purpose-flour-2-5kg",
+    "sourcing": {
+      "w": {
+        "tier": "provisional"
+      },
+      "protein": {
+        "tier": "provisional"
+      },
+      "hydration": {
+        "tier": "provisional"
+      }
+    }
   },
   {
     "id": "robin_hood_bread",
@@ -2551,7 +4033,18 @@
       "status": "not-yet-verified",
       "fields": []
     },
-    "bagImageSource": "https://canadagrocerystore.com/products/robin-hood-best-for-bread-homestyle-white-flour-2-5kg"
+    "bagImageSource": "https://canadagrocerystore.com/products/robin-hood-best-for-bread-homestyle-white-flour-2-5kg",
+    "sourcing": {
+      "w": {
+        "tier": "provisional"
+      },
+      "protein": {
+        "tier": "provisional"
+      },
+      "hydration": {
+        "tier": "provisional"
+      }
+    }
   },
   {
     "id": "five_roses_ap",
@@ -2585,7 +4078,18 @@
     },
     "proteinPublished": false,
     "hydrationPublished": false,
-    "bagImageSource": "https://bonanzalalumiere.com/en/products/0005150041040"
+    "bagImageSource": "https://bonanzalalumiere.com/en/products/0005150041040",
+    "sourcing": {
+      "w": {
+        "tier": "provisional"
+      },
+      "protein": {
+        "tier": "provisional"
+      },
+      "hydration": {
+        "tier": "provisional"
+      }
+    }
   },
   {
     "id": "anitas_ap",
@@ -2619,7 +4123,18 @@
       ],
       "note": "Manufacturer markets one flour under combined All Purpose White Bread name, in 1/2/5kg packs. Archive duplicate bread row rather than show two conflicting proteins. Preserve 12.5 only as estimate until actual technical specification; label 4g/30g does not establish exact protein."
     },
-    "bagImageSource": "https://world.openfoodfacts.org/product/623636400008"
+    "bagImageSource": "https://world.openfoodfacts.org/product/623636400008",
+    "sourcing": {
+      "w": {
+        "tier": "provisional"
+      },
+      "protein": {
+        "tier": "provisional"
+      },
+      "hydration": {
+        "tier": "provisional"
+      }
+    }
   },
   {
     "id": "wholegrain_milling",
@@ -2645,7 +4160,18 @@
       "status": "not-yet-verified",
       "fields": []
     },
-    "bagImageSource": "https://www.wholegrain.com.au/products/sustainable/"
+    "bagImageSource": "https://www.wholegrain.com.au/products/sustainable/",
+    "sourcing": {
+      "w": {
+        "tier": "provisional"
+      },
+      "protein": {
+        "tier": "provisional"
+      },
+      "hydration": {
+        "tier": "provisional"
+      }
+    }
   },
   {
     "id": "coles_plain",
@@ -2671,7 +4197,18 @@
       "status": "not-yet-verified",
       "fields": []
     },
-    "bagImageSource": "https://world.openfoodfacts.org/product/9300601287048"
+    "bagImageSource": "https://world.openfoodfacts.org/product/9300601287048",
+    "sourcing": {
+      "w": {
+        "tier": "provisional"
+      },
+      "protein": {
+        "tier": "provisional"
+      },
+      "hydration": {
+        "tier": "provisional"
+      }
+    }
   },
   {
     "id": "defiance_bread",
@@ -2697,7 +4234,18 @@
       "status": "not-yet-verified",
       "fields": []
     },
-    "bagImageSource": "https://www.foodfactor.net/produits/9310138212024/whitevbackers%2Bflour.php"
+    "bagImageSource": "https://www.foodfactor.net/produits/9310138212024/whitevbackers%2Bflour.php",
+    "sourcing": {
+      "w": {
+        "tier": "provisional"
+      },
+      "protein": {
+        "tier": "provisional"
+      },
+      "hydration": {
+        "tier": "provisional"
+      }
+    }
   },
   {
     "id": "prima_bread",
@@ -2729,7 +4277,22 @@
       "note": "Other numeric fields remain unverified prototype estimates."
     },
     "hydrationPublished": false,
-    "bagImageSource": "https://www.senghong.com/Products/Retail-Pack-160/Prima-Bread-Flour"
+    "bagImageSource": "https://www.senghong.com/Products/Retail-Pack-160/Prima-Bread-Flour",
+    "sourcing": {
+      "w": {
+        "tier": "provisional"
+      },
+      "protein": {
+        "tier": "mill",
+        "sources": [
+          "https://www.primaflour.com/product-description/primaflour-bread-flour/"
+        ],
+        "checked": "2026-09-19"
+      },
+      "hydration": {
+        "tier": "provisional"
+      }
+    }
   },
   {
     "id": "prima_plain",
@@ -2761,7 +4324,22 @@
       "note": "Other numeric fields remain unverified prototype estimates."
     },
     "hydrationPublished": false,
-    "bagImageSource": "https://world.openfoodfacts.org/product/8886350000011"
+    "bagImageSource": "https://world.openfoodfacts.org/product/8886350000011",
+    "sourcing": {
+      "w": {
+        "tier": "provisional"
+      },
+      "protein": {
+        "tier": "mill",
+        "sources": [
+          "https://www.primaflour.com/product-description/primaflourplain-flour/"
+        ],
+        "checked": "2026-09-19"
+      },
+      "hydration": {
+        "tier": "provisional"
+      }
+    }
   },
   {
     "id": "prima_superior",
@@ -2793,7 +4371,22 @@
       "note": "Other numeric fields remain unverified prototype estimates."
     },
     "hydrationPublished": false,
-    "bagImageSource": "https://www.senghong.com/Products/Retail-Pack-160/Prima-Superior-Bread-Flour"
+    "bagImageSource": "https://www.senghong.com/Products/Retail-Pack-160/Prima-Superior-Bread-Flour",
+    "sourcing": {
+      "w": {
+        "tier": "provisional"
+      },
+      "protein": {
+        "tier": "mill",
+        "sources": [
+          "https://www.primaflour.com/product-description/superior-bread-flour/"
+        ],
+        "checked": "2026-09-19"
+      },
+      "hydration": {
+        "tier": "provisional"
+      }
+    }
   },
   {
     "id": "prima_clover",
@@ -2830,7 +4423,18 @@
       "note": "Published protein range; stored scalar is midpoint, not an exact manufacturer value."
     },
     "hydrationPublished": false,
-    "bagImageSource": "https://pohhocksg.com/shop/flour/bread-flour/prima-clover-brand/"
+    "bagImageSource": "https://pohhocksg.com/shop/flour/bread-flour/prima-clover-brand/",
+    "sourcing": {
+      "w": {
+        "tier": "provisional"
+      },
+      "protein": {
+        "tier": "provisional"
+      },
+      "hydration": {
+        "tier": "provisional"
+      }
+    }
   },
   {
     "id": "prima_artisan",
@@ -2862,7 +4466,22 @@
       "note": "Other numeric fields remain unverified prototype estimates."
     },
     "hydrationPublished": false,
-    "bagImageSource": "https://www.senghong.com/Products/Retail-Pack-160/Prima-Artisan-Bread-Flour"
+    "bagImageSource": "https://www.senghong.com/Products/Retail-Pack-160/Prima-Artisan-Bread-Flour",
+    "sourcing": {
+      "w": {
+        "tier": "provisional"
+      },
+      "protein": {
+        "tier": "mill",
+        "sources": [
+          "https://www.primaflour.com/product-description/artisan-bread-flour/"
+        ],
+        "checked": "2026-09-19"
+      },
+      "hydration": {
+        "tier": "provisional"
+      }
+    }
   },
   {
     "id": "bake_king_bread",
@@ -2899,7 +4518,18 @@
       "note": "Published range; scalar is midpoint. W and hydration are unverified estimates."
     },
     "hydrationPublished": false,
-    "bagImageSource": "https://bakeking.com.sg/product/bake-king-bread-flour-1kg-5kg/"
+    "bagImageSource": "https://bakeking.com.sg/product/bake-king-bread-flour-1kg-5kg/",
+    "sourcing": {
+      "w": {
+        "tier": "provisional"
+      },
+      "protein": {
+        "tier": "provisional"
+      },
+      "hydration": {
+        "tier": "provisional"
+      }
+    }
   },
   {
     "id": "bake_king_plain",
@@ -2936,7 +4566,18 @@
       "note": "Published range; scalar is midpoint. W and hydration are unverified estimates."
     },
     "hydrationPublished": false,
-    "bagImageSource": "https://bakeking.com.sg/product/bake-king-plain-flour-1kg-5kg/"
+    "bagImageSource": "https://bakeking.com.sg/product/bake-king-plain-flour-1kg-5kg/",
+    "sourcing": {
+      "w": {
+        "tier": "provisional"
+      },
+      "protein": {
+        "tier": "provisional"
+      },
+      "hydration": {
+        "tier": "provisional"
+      }
+    }
   },
   {
     "id": "nisshin_camellia",
@@ -2969,7 +4610,23 @@
       "note": "Other numeric fields remain unverified prototype estimates."
     },
     "hydrationPublished": false,
-    "bagImageSource": "https://www.kameyaweb.co.jp/aec/user/shohin_detail?item_cd=5405"
+    "bagImageSource": "https://www.kameyaweb.co.jp/aec/user/shohin_detail?item_cd=5405",
+    "sourcing": {
+      "w": {
+        "tier": "provisional",
+        "note": "wPublished is true but no verified source on record for this W (audit R57a)."
+      },
+      "protein": {
+        "tier": "mill",
+        "sources": [
+          "https://www.nisshin-seifun.com/products/bread/camellia_01.html"
+        ],
+        "checked": "2026-09-19"
+      },
+      "hydration": {
+        "tier": "provisional"
+      }
+    }
   },
   {
     "id": "nisshin_violet",
@@ -3003,7 +4660,22 @@
       "note": "Other numeric fields remain unverified prototype estimates."
     },
     "hydrationPublished": false,
-    "bagImageSource": "https://hinoya-fine-foods.com/product/10507/"
+    "bagImageSource": "https://hinoya-fine-foods.com/product/10507/",
+    "sourcing": {
+      "w": {
+        "tier": "provisional"
+      },
+      "protein": {
+        "tier": "mill",
+        "sources": [
+          "https://www.nisshin-seifun.com/products/general/violet_02.html"
+        ],
+        "checked": "2026-09-19"
+      },
+      "hydration": {
+        "tier": "provisional"
+      }
+    }
   },
   {
     "id": "generic_00",
@@ -3028,6 +4700,17 @@
     "verification": {
       "status": "not-yet-verified",
       "fields": []
+    },
+    "sourcing": {
+      "w": {
+        "tier": "provisional"
+      },
+      "protein": {
+        "tier": "provisional"
+      },
+      "hydration": {
+        "tier": "provisional"
+      }
     }
   },
   {
@@ -3053,6 +4736,17 @@
     "verification": {
       "status": "not-yet-verified",
       "fields": []
+    },
+    "sourcing": {
+      "w": {
+        "tier": "provisional"
+      },
+      "protein": {
+        "tier": "provisional"
+      },
+      "hydration": {
+        "tier": "provisional"
+      }
     }
   },
   {
@@ -3078,6 +4772,17 @@
     "verification": {
       "status": "not-yet-verified",
       "fields": []
+    },
+    "sourcing": {
+      "w": {
+        "tier": "provisional"
+      },
+      "protein": {
+        "tier": "provisional"
+      },
+      "hydration": {
+        "tier": "provisional"
+      }
     }
   },
   {
@@ -3103,6 +4808,17 @@
     "verification": {
       "status": "not-yet-verified",
       "fields": []
+    },
+    "sourcing": {
+      "w": {
+        "tier": "provisional"
+      },
+      "protein": {
+        "tier": "provisional"
+      },
+      "hydration": {
+        "tier": "provisional"
+      }
     }
   },
   {
@@ -3128,6 +4844,17 @@
     "verification": {
       "status": "not-yet-verified",
       "fields": []
+    },
+    "sourcing": {
+      "w": {
+        "tier": "provisional"
+      },
+      "protein": {
+        "tier": "provisional"
+      },
+      "hydration": {
+        "tier": "provisional"
+      }
     }
   },
   {
@@ -3153,6 +4880,17 @@
     "verification": {
       "status": "not-yet-verified",
       "fields": []
+    },
+    "sourcing": {
+      "w": {
+        "tier": "provisional"
+      },
+      "protein": {
+        "tier": "provisional"
+      },
+      "hydration": {
+        "tier": "provisional"
+      }
     }
   },
   {
@@ -3178,6 +4916,17 @@
     "verification": {
       "status": "not-yet-verified",
       "fields": []
+    },
+    "sourcing": {
+      "w": {
+        "tier": "provisional"
+      },
+      "protein": {
+        "tier": "provisional"
+      },
+      "hydration": {
+        "tier": "provisional"
+      }
     }
   },
   {
@@ -3203,6 +4952,17 @@
     "verification": {
       "status": "not-yet-verified",
       "fields": []
+    },
+    "sourcing": {
+      "w": {
+        "tier": "provisional"
+      },
+      "protein": {
+        "tier": "provisional"
+      },
+      "hydration": {
+        "tier": "provisional"
+      }
     }
   },
   {
@@ -3241,7 +5001,22 @@
     },
     "proteinPublished": false,
     "hydrationPublished": false,
-    "bagImageSource": "https://www.dallagiovanna.it/uniqua"
+    "bagImageSource": "https://www.dallagiovanna.it/uniqua",
+    "sourcing": {
+      "w": {
+        "tier": "mill",
+        "sources": [
+          "https://www.dallagiovanna.it/uniqua"
+        ],
+        "checked": "2026-09-19"
+      },
+      "protein": {
+        "tier": "provisional"
+      },
+      "hydration": {
+        "tier": "provisional"
+      }
+    }
   },
   {
     "id": "dalla_giovanna_uniqua_gialla",
@@ -3279,7 +5054,22 @@
     },
     "proteinPublished": false,
     "hydrationPublished": false,
-    "bagImageSource": "https://www.dallagiovanna.it/uniqua"
+    "bagImageSource": "https://www.dallagiovanna.it/uniqua",
+    "sourcing": {
+      "w": {
+        "tier": "mill",
+        "sources": [
+          "https://www.dallagiovanna.it/uniqua"
+        ],
+        "checked": "2026-09-19"
+      },
+      "protein": {
+        "tier": "provisional"
+      },
+      "hydration": {
+        "tier": "provisional"
+      }
+    }
   },
   {
     "id": "pasini_ideale_pizza",
@@ -3321,7 +5111,35 @@
     ],
     "wDerivation": "Midpoint of published range for recipe estimates",
     "source": "https://www.molinopasini.com/it/farine/498-498-farina-ideale-per-pizza",
-    "bagImageSource": "https://www.molinopasini.com/it/farine/498-498-farina-ideale-per-pizza"
+    "bagImageSource": "https://www.molinopasini.com/it/farine/498-498-farina-ideale-per-pizza",
+    "wRangePublished": true,
+    "sourcing": {
+      "w": {
+        "tier": "provisional",
+        "note": "wPublished is true but the mill publishes a range; this W is its midpoint."
+      },
+      "wRange": {
+        "tier": "mill",
+        "sources": [
+          "https://www.molinopasini.com/upload/catalogo/498/ideale-per-pizza-1.pdf"
+        ]
+      },
+      "plRange": {
+        "tier": "mill",
+        "sources": [
+          "https://www.molinopasini.com/upload/catalogo/498/ideale-per-pizza-1.pdf"
+        ]
+      },
+      "protein": {
+        "tier": "mill",
+        "sources": [
+          "https://www.molinopasini.com/upload/catalogo/498/ideale-per-pizza-1.pdf"
+        ]
+      },
+      "hydration": {
+        "tier": "provisional"
+      }
+    }
   },
   {
     "id": "5stagioni_tipozero_superiore",
@@ -3356,7 +5174,46 @@
     },
     "proteinPublished": false,
     "hydrationPublished": false,
-    "bagImageSource": "https://le5stagioni.com/prodotto/tipozero-superiore/"
+    "bagImageSource": "https://le5stagioni.com/prodotto/tipozero-superiore/",
+    "usesPublished": [
+      "pizza",
+      "pala",
+      "biga",
+      "direct"
+    ],
+    "sourcing": {
+      "usesPublished": {
+        "tier": "mill",
+        "sources": [
+          "https://d2x8t3l62uwvtb.cloudfront.net/7231/CATALOGUE-5-STAGIONI-2025.pdf"
+        ],
+        "checked": "2026-12-09",
+        "quote": "Round and in-pala pizza, biga, direct doughs",
+        "note": "Catalogue layout is scrambled in text extraction; descriptions quoted under each product name."
+      },
+      "preferments": {
+        "tier": "mill",
+        "sources": [
+          "https://d2x8t3l62uwvtb.cloudfront.net/7231/CATALOGUE-5-STAGIONI-2025.pdf"
+        ],
+        "checked": "2026-12-09",
+        "quote": "biga",
+        "note": "Catalogue layout is scrambled in text extraction; descriptions quoted under each product name."
+      },
+      "w": {
+        "tier": "provisional",
+        "note": "wPublished is true but no verified source on record for this W (audit R57a)."
+      },
+      "protein": {
+        "tier": "provisional"
+      },
+      "hydration": {
+        "tier": "provisional"
+      }
+    },
+    "preferments": {
+      "biga": true
+    }
   },
   {
     "id": "italmill_blu",
@@ -3382,7 +5239,18 @@
       "status": "not-yet-verified",
       "fields": []
     },
-    "bagImageSource": "https://www.cibimarket.co.uk/products/italmill-flours-premium-quality-farine-del-gusto-blu-type-00-25-kg-1-in-a-box"
+    "bagImageSource": "https://www.cibimarket.co.uk/products/italmill-flours-premium-quality-farine-del-gusto-blu-type-00-25-kg-1-in-a-box",
+    "sourcing": {
+      "w": {
+        "tier": "provisional"
+      },
+      "protein": {
+        "tier": "provisional"
+      },
+      "hydration": {
+        "tier": "provisional"
+      }
+    }
   },
   {
     "id": "rossetto_00",
@@ -3414,7 +5282,21 @@
         "https://www.molinorossetto.com/it/le-classiche/2368-farina-00-grano-italiano-vpack.html"
       ]
     },
-    "bagImageSource": "https://www.molinorossetto.com/it/le-classiche/2368-farina-00-grano-italiano-vpack.html"
+    "bagImageSource": "https://www.molinorossetto.com/it/le-classiche/2368-farina-00-grano-italiano-vpack.html",
+    "sourcing": {
+      "w": {
+        "tier": "provisional"
+      },
+      "protein": {
+        "tier": "mill",
+        "sources": [
+          "https://www.molinorossetto.com/it/le-classiche/2368-farina-00-grano-italiano-vpack.html"
+        ]
+      },
+      "hydration": {
+        "tier": "provisional"
+      }
+    }
   },
   {
     "id": "molino_agostini_00",
@@ -3440,7 +5322,18 @@
       "status": "not-yet-verified",
       "fields": []
     },
-    "bagImageSource": "https://www.alpassofood.com/prodotto/farina-di-grano-tenero-tipo-00-bio/"
+    "bagImageSource": "https://www.alpassofood.com/prodotto/farina-di-grano-tenero-tipo-00-bio/",
+    "sourcing": {
+      "w": {
+        "tier": "provisional"
+      },
+      "protein": {
+        "tier": "provisional"
+      },
+      "hydration": {
+        "tier": "provisional"
+      }
+    }
   },
   {
     "id": "caputo_bio",
@@ -3466,7 +5359,18 @@
       "status": "not-yet-verified",
       "fields": []
     },
-    "bagImageSource": "https://grupocampania.com.mx/producto/harina-caputo-biologica/"
+    "bagImageSource": "https://grupocampania.com.mx/producto/harina-caputo-biologica/",
+    "sourcing": {
+      "w": {
+        "tier": "provisional"
+      },
+      "protein": {
+        "tier": "provisional"
+      },
+      "hydration": {
+        "tier": "provisional"
+      }
+    }
   },
   {
     "id": "divella_00",
@@ -3492,7 +5396,18 @@
       "status": "not-yet-verified",
       "fields": []
     },
-    "bagImageSource": "https://www.divella.it/it/prodotti/farina-00-1kg-5kg/"
+    "bagImageSource": "https://www.divella.it/it/prodotti/farina-00-1kg-5kg/",
+    "sourcing": {
+      "w": {
+        "tier": "provisional"
+      },
+      "protein": {
+        "tier": "provisional"
+      },
+      "hydration": {
+        "tier": "provisional"
+      }
+    }
   },
   {
     "id": "barilla_semolina",
@@ -3518,7 +5433,18 @@
       "status": "not-yet-verified",
       "fields": []
     },
-    "bagImageSource": "https://www.barilla.com/it-it/prodotti/farine-e-cereali/farine"
+    "bagImageSource": "https://www.barilla.com/it-it/prodotti/farine-e-cereali/farine",
+    "sourcing": {
+      "w": {
+        "tier": "provisional"
+      },
+      "protein": {
+        "tier": "provisional"
+      },
+      "hydration": {
+        "tier": "provisional"
+      }
+    }
   },
   {
     "id": "casillo_semola",
@@ -3553,7 +5479,18 @@
       "note": "Deliberately resolved generic Semola record to retail1kg Rimacinata. Coarse professional pasta semola is distinct; numerical properties remain unverified."
     },
     "ean": "8033971741087",
-    "bagImageSource": "https://world.openfoodfacts.org/product/8033971741087"
+    "bagImageSource": "https://world.openfoodfacts.org/product/8033971741087",
+    "sourcing": {
+      "w": {
+        "tier": "provisional"
+      },
+      "protein": {
+        "tier": "provisional"
+      },
+      "hydration": {
+        "tier": "provisional"
+      }
+    }
   },
   {
     "id": "mulino_marino_integrale",
@@ -3579,7 +5516,18 @@
       "status": "not-yet-verified",
       "fields": []
     },
-    "bagImageSource": "https://www.mulinomarino.it/SHOP/farine-grano-tenero-e-duro/17-farina-bio-tipo-setaccio.html"
+    "bagImageSource": "https://www.mulinomarino.it/SHOP/farine-grano-tenero-e-duro/17-farina-bio-tipo-setaccio.html",
+    "sourcing": {
+      "w": {
+        "tier": "provisional"
+      },
+      "protein": {
+        "tier": "provisional"
+      },
+      "hydration": {
+        "tier": "provisional"
+      }
+    }
   },
   {
     "id": "molino_grassi_type1",
@@ -3605,7 +5553,18 @@
       "status": "not-yet-verified",
       "fields": []
     },
-    "bagImageSource": "https://www.molinograssi.it/product/tipo-1-macinata-a-pietra/"
+    "bagImageSource": "https://www.molinograssi.it/product/tipo-1-macinata-a-pietra/",
+    "sourcing": {
+      "w": {
+        "tier": "provisional"
+      },
+      "protein": {
+        "tier": "provisional"
+      },
+      "hydration": {
+        "tier": "provisional"
+      }
+    }
   },
   {
     "id": "petra_1",
@@ -3631,7 +5590,18 @@
       "status": "not-yet-verified",
       "fields": []
     },
-    "bagImageSource": "https://shop.farinaearte.it/macinazione-a-pietra/1-petra-1.html"
+    "bagImageSource": "https://shop.farinaearte.it/macinazione-a-pietra/1-petra-1.html",
+    "sourcing": {
+      "w": {
+        "tier": "provisional"
+      },
+      "protein": {
+        "tier": "provisional"
+      },
+      "hydration": {
+        "tier": "provisional"
+      }
+    }
   },
   {
     "id": "celnat_t65_bio",
@@ -3662,7 +5632,21 @@
       ],
       "source": "https://www.celnat.fr/ref/farine-de-ble-blanche-t65"
     },
-    "bagImageSource": "https://www.foodnutrifacts.com/products/celnat-farine-de-bl-blanche-t65-3273120011516"
+    "bagImageSource": "https://www.foodnutrifacts.com/products/celnat-farine-de-bl-blanche-t65-3273120011516",
+    "sourcing": {
+      "w": {
+        "tier": "provisional"
+      },
+      "protein": {
+        "tier": "mill",
+        "sources": [
+          "https://www.celnat.fr/ref/farine-de-ble-blanche-t65"
+        ]
+      },
+      "hydration": {
+        "tier": "provisional"
+      }
+    }
   },
   {
     "id": "celnat_t80_bio",
@@ -3696,7 +5680,22 @@
       "ean": "3273120011479",
       "note": "Regular wheat T80, not distinct ancient-wheat T80. Manufacturer nutrition protein12.5g/100g; W/hydration remain estimates."
     },
-    "bagImageSource": "https://world.openfoodfacts.org/product/3273120011479"
+    "bagImageSource": "https://world.openfoodfacts.org/product/3273120011479",
+    "sourcing": {
+      "w": {
+        "tier": "provisional"
+      },
+      "protein": {
+        "tier": "mill",
+        "sources": [
+          "https://www.celnat.fr/ref/farine-de-ble-bise-t80"
+        ],
+        "checked": "2026-09-20"
+      },
+      "hydration": {
+        "tier": "provisional"
+      }
+    }
   },
   {
     "id": "foricher_t80",
@@ -3722,7 +5721,18 @@
       "status": "not-yet-verified",
       "fields": []
     },
-    "bagImageSource": "https://www.eshop-lachapelloise.be/produit/1771/"
+    "bagImageSource": "https://www.eshop-lachapelloise.be/produit/1771/",
+    "sourcing": {
+      "w": {
+        "tier": "provisional"
+      },
+      "protein": {
+        "tier": "provisional"
+      },
+      "hydration": {
+        "tier": "provisional"
+      }
+    }
   },
   {
     "id": "auchan_t55",
@@ -3748,7 +5758,18 @@
       "status": "not-yet-verified",
       "fields": []
     },
-    "bagImageSource": "https://www.auchan.sn/farines/98827353-farine-menagere-t55-pouce1kg-3596710390168.html"
+    "bagImageSource": "https://www.auchan.sn/farines/98827353-farine-menagere-t55-pouce1kg-3596710390168.html",
+    "sourcing": {
+      "w": {
+        "tier": "provisional"
+      },
+      "protein": {
+        "tier": "provisional"
+      },
+      "hydration": {
+        "tier": "provisional"
+      }
+    }
   },
   {
     "id": "monoprix_t55",
@@ -3774,7 +5795,18 @@
       "status": "not-yet-verified",
       "fields": []
     },
-    "bagImageSource": "https://world.openfoodfacts.org/product/3350033716698"
+    "bagImageSource": "https://world.openfoodfacts.org/product/3350033716698",
+    "sourcing": {
+      "w": {
+        "tier": "provisional"
+      },
+      "protein": {
+        "tier": "provisional"
+      },
+      "hydration": {
+        "tier": "provisional"
+      }
+    }
   },
   {
     "id": "cotswold_strong",
@@ -3805,7 +5837,18 @@
       "source": "https://cotswoldflour.com/products/matthews-100-canadian-great-white-flour",
       "proteinSourceType": "manufacturer-published"
     },
-    "bagImageSource": "https://www.souschef.co.uk/products/matthews-cotswold-canadian-high-protein-strong-bread-flour"
+    "bagImageSource": "https://www.souschef.co.uk/products/matthews-cotswold-canadian-high-protein-strong-bread-flour",
+    "sourcing": {
+      "protein": {
+        "tier": "mill",
+        "sources": [
+          "https://cotswoldflour.com/products/matthews-100-canadian-great-white-flour"
+        ]
+      },
+      "hydration": {
+        "tier": "provisional"
+      }
+    }
   },
   {
     "id": "bacheldre_strong",
@@ -3831,7 +5874,18 @@
       "status": "not-yet-verified",
       "fields": []
     },
-    "bagImageSource": "https://www.souschef.co.uk/products/bacheldre-organic-stoneground-unbleached-strong-white-flour"
+    "bagImageSource": "https://www.souschef.co.uk/products/bacheldre-organic-stoneground-unbleached-strong-white-flour",
+    "sourcing": {
+      "w": {
+        "tier": "provisional"
+      },
+      "protein": {
+        "tier": "provisional"
+      },
+      "hydration": {
+        "tier": "provisional"
+      }
+    }
   },
   {
     "id": "marriages_heritage",
@@ -3865,7 +5919,22 @@
       "note": "Only listed fields verified. Other values are provisional."
     },
     "hydrationPublished": false,
-    "bagImageSource": "https://infusions4chefs.co.uk/marriages-very-strong-white-100-canadian-bread-flour-1-5kg/"
+    "bagImageSource": "https://infusions4chefs.co.uk/marriages-very-strong-white-100-canadian-bread-flour-1-5kg/",
+    "sourcing": {
+      "w": {
+        "tier": "provisional"
+      },
+      "protein": {
+        "tier": "mill",
+        "sources": [
+          "https://flour.co.uk/product/very-strong-white-100-canadian-bread-flour-3/"
+        ],
+        "checked": "2026-09-19"
+      },
+      "hydration": {
+        "tier": "provisional"
+      }
+    }
   },
   {
     "id": "shipton_wholemeal",
@@ -3891,7 +5960,18 @@
       "status": "not-yet-verified",
       "fields": []
     },
-    "bagImageSource": "https://www.earthfare.co.uk/products/shipton-mill-organic-100-wholewheat-flour-1kg"
+    "bagImageSource": "https://www.earthfare.co.uk/products/shipton-mill-organic-100-wholewheat-flour-1kg",
+    "sourcing": {
+      "w": {
+        "tier": "provisional"
+      },
+      "protein": {
+        "tier": "provisional"
+      },
+      "hydration": {
+        "tier": "provisional"
+      }
+    }
   },
   {
     "id": "shipton_rye",
@@ -3931,7 +6011,22 @@
     "packSizesKg": [
       1,
       25
-    ]
+    ],
+    "sourcing": {
+      "w": {
+        "tier": "provisional"
+      },
+      "protein": {
+        "tier": "mill",
+        "sources": [
+          "https://www.shipton-mill.com/products/organic-dark-rye-flour-type-1350-603"
+        ],
+        "checked": "2026-09-20"
+      },
+      "hydration": {
+        "tier": "provisional"
+      }
+    }
   },
   {
     "id": "doves_wholemeal",
@@ -3957,7 +6052,18 @@
       "status": "not-yet-verified",
       "fields": []
     },
-    "bagImageSource": "https://www.earthfare.co.uk/products/doves-farm-organic-wholemeal-strong-bread-flour-1-5kg"
+    "bagImageSource": "https://www.earthfare.co.uk/products/doves-farm-organic-wholemeal-strong-bread-flour-1-5kg",
+    "sourcing": {
+      "w": {
+        "tier": "provisional"
+      },
+      "protein": {
+        "tier": "provisional"
+      },
+      "hydration": {
+        "tier": "provisional"
+      }
+    }
   },
   {
     "id": "tesco_strong",
@@ -3983,7 +6089,18 @@
       "status": "not-yet-verified",
       "fields": []
     },
-    "bagImageSource": "https://world.openfoodfacts.org/product/5000119004024"
+    "bagImageSource": "https://world.openfoodfacts.org/product/5000119004024",
+    "sourcing": {
+      "w": {
+        "tier": "provisional"
+      },
+      "protein": {
+        "tier": "provisional"
+      },
+      "hydration": {
+        "tier": "provisional"
+      }
+    }
   },
   {
     "id": "sainsburys_strong",
@@ -4009,7 +6126,18 @@
       "status": "not-yet-verified",
       "fields": []
     },
-    "bagImageSource": "https://world.openfoodfacts.org/product/0000000061575"
+    "bagImageSource": "https://world.openfoodfacts.org/product/0000000061575",
+    "sourcing": {
+      "w": {
+        "tier": "provisional"
+      },
+      "protein": {
+        "tier": "provisional"
+      },
+      "hydration": {
+        "tier": "provisional"
+      }
+    }
   },
   {
     "id": "asda_strong",
@@ -4035,7 +6163,18 @@
       "status": "not-yet-verified",
       "fields": []
     },
-    "bagImageSource": "https://www.thefood.app/uk/products/90612/bake-by-asda-bake-by-asda-strong-white-bread-flour-15kg"
+    "bagImageSource": "https://www.thefood.app/uk/products/90612/bake-by-asda-bake-by-asda-strong-white-bread-flour-15kg",
+    "sourcing": {
+      "w": {
+        "tier": "provisional"
+      },
+      "protein": {
+        "tier": "provisional"
+      },
+      "hydration": {
+        "tier": "provisional"
+      }
+    }
   },
   {
     "id": "doves_spelt",
@@ -4068,7 +6207,22 @@
         "https://www.dovesfarm.co.uk/products/organic-stoneground-wholemeal-spelt-flour-1kg"
       ]
     },
-    "bagImageSource": "https://www.balancewholefoods.co.uk/products/food-cupboard/flour/doves-farm-organic-wholemeal-spelt-flour-1kg"
+    "bagImageSource": "https://www.balancewholefoods.co.uk/products/food-cupboard/flour/doves-farm-organic-wholemeal-spelt-flour-1kg",
+    "sourcing": {
+      "w": {
+        "tier": "provisional"
+      },
+      "protein": {
+        "tier": "mill",
+        "sources": [
+          "https://www.dovesfarm.co.uk/products/organic-stoneground-wholemeal-spelt-flour-1kg"
+        ],
+        "checked": "2026-09-20"
+      },
+      "hydration": {
+        "tier": "provisional"
+      }
+    }
   },
   {
     "id": "marriages_strong_wholemeal",
@@ -4094,7 +6248,18 @@
       "status": "not-yet-verified",
       "fields": []
     },
-    "bagImageSource": "https://infusions4chefs.co.uk/marriages-stoneground-strong-wholemeal-flour-1-5kg/"
+    "bagImageSource": "https://infusions4chefs.co.uk/marriages-stoneground-strong-wholemeal-flour-1-5kg/",
+    "sourcing": {
+      "w": {
+        "tier": "provisional"
+      },
+      "protein": {
+        "tier": "provisional"
+      },
+      "hydration": {
+        "tier": "provisional"
+      }
+    }
   },
   {
     "id": "bacheldre_wholemeal",
@@ -4120,7 +6285,18 @@
       "status": "not-yet-verified",
       "fields": []
     },
-    "bagImageSource": "https://www.souschef.co.uk/products/bacheldre-organic-stoneground-strong-wholemeal-flour"
+    "bagImageSource": "https://www.souschef.co.uk/products/bacheldre-organic-stoneground-strong-wholemeal-flour",
+    "sourcing": {
+      "w": {
+        "tier": "provisional"
+      },
+      "protein": {
+        "tier": "provisional"
+      },
+      "hydration": {
+        "tier": "provisional"
+      }
+    }
   },
   {
     "id": "tesco_plain",
@@ -4146,7 +6322,18 @@
       "status": "not-yet-verified",
       "fields": []
     },
-    "bagImageSource": "https://world.openfoodfacts.org/product/5000119004000"
+    "bagImageSource": "https://world.openfoodfacts.org/product/5000119004000",
+    "sourcing": {
+      "w": {
+        "tier": "provisional"
+      },
+      "protein": {
+        "tier": "provisional"
+      },
+      "hydration": {
+        "tier": "provisional"
+      }
+    }
   },
   {
     "id": "allinson_strong_wholemeal",
@@ -4181,7 +6368,23 @@
       ],
       "note": "Name confirmed by manufacturer; numerical protein from retailer label. W and hydration remain unpublished estimates."
     },
-    "bagImageSource": "https://thecoconutcambridge.com/products/allinsons-bread-flour-very-strong-wholemeal-1-5kg"
+    "bagImageSource": "https://thecoconutcambridge.com/products/allinsons-bread-flour-very-strong-wholemeal-1-5kg",
+    "sourcing": {
+      "w": {
+        "tier": "provisional"
+      },
+      "protein": {
+        "tier": "mill",
+        "sources": [
+          "https://www.allinsonflour.co.uk/our-products",
+          "https://groceries.morrisons.com/products/allinson-s-very-strong-wholemeal-bread-flour/113047690"
+        ],
+        "checked": "2026-09-20"
+      },
+      "hydration": {
+        "tier": "provisional"
+      }
+    }
   },
   {
     "id": "rosenmehl_type550",
@@ -4207,7 +6410,18 @@
       "status": "not-yet-verified",
       "fields": []
     },
-    "bagImageSource": "https://www.rosenmehl.de/produkte/unsere-rosenmehle?cHash=dcd37e66c7b283e599d83ac77d3a0d55&tx_product_flourlist%5Baction%5D=show&tx_product_flourlist%5Bcontroller%5D=Product&tx_product_flourlist%5Bproduct%5D=70"
+    "bagImageSource": "https://www.rosenmehl.de/produkte/unsere-rosenmehle?cHash=dcd37e66c7b283e599d83ac77d3a0d55&tx_product_flourlist%5Baction%5D=show&tx_product_flourlist%5Bcontroller%5D=Product&tx_product_flourlist%5Bproduct%5D=70",
+    "sourcing": {
+      "w": {
+        "tier": "provisional"
+      },
+      "protein": {
+        "tier": "provisional"
+      },
+      "hydration": {
+        "tier": "provisional"
+      }
+    }
   },
   {
     "id": "aurora_type405",
@@ -4233,7 +6447,18 @@
       "status": "not-yet-verified",
       "fields": []
     },
-    "bagImageSource": "https://www.aurora-mehl.de/produkte/alle-mehle"
+    "bagImageSource": "https://www.aurora-mehl.de/produkte/alle-mehle",
+    "sourcing": {
+      "w": {
+        "tier": "provisional"
+      },
+      "protein": {
+        "tier": "provisional"
+      },
+      "hydration": {
+        "tier": "provisional"
+      }
+    }
   },
   {
     "id": "aurora_type550",
@@ -4268,7 +6493,22 @@
       "note": "Only listed fields verified. Other values are provisional."
     },
     "hydrationPublished": false,
-    "bagImageSource": "https://www.aurora-mehl.de/produkte/alle-mehle"
+    "bagImageSource": "https://www.aurora-mehl.de/produkte/alle-mehle",
+    "sourcing": {
+      "w": {
+        "tier": "provisional"
+      },
+      "protein": {
+        "tier": "mill",
+        "sources": [
+          "https://www.aurora-mehl.de/produkte/alle-mehle?cHash=1d9a1d40dd1fa561b5813ef0219b75de&tx_product_flourlist%5Baction%5D=show&tx_product_flourlist%5Bcontroller%5D=Product&tx_product_flourlist%5Bproduct%5D=6"
+        ],
+        "checked": "2026-09-19"
+      },
+      "hydration": {
+        "tier": "provisional"
+      }
+    }
   },
   {
     "id": "diamant_type405",
@@ -4294,7 +6534,18 @@
       "status": "not-yet-verified",
       "fields": []
     },
-    "bagImageSource": "https://www.diamant-mehl.de/produkte/unsere-mehle?cHash=032054b8a00b15d737c6cb9a9f396609&tx_product_flourlist%5Baction%5D=show&tx_product_flourlist%5Bcontroller%5D=Product&tx_product_flourlist%5Bproduct%5D=22"
+    "bagImageSource": "https://www.diamant-mehl.de/produkte/unsere-mehle?cHash=032054b8a00b15d737c6cb9a9f396609&tx_product_flourlist%5Baction%5D=show&tx_product_flourlist%5Bcontroller%5D=Product&tx_product_flourlist%5Bproduct%5D=22",
+    "sourcing": {
+      "w": {
+        "tier": "provisional"
+      },
+      "protein": {
+        "tier": "provisional"
+      },
+      "hydration": {
+        "tier": "provisional"
+      }
+    }
   },
   {
     "id": "edeka_type550",
@@ -4320,7 +6571,18 @@
       "status": "not-yet-verified",
       "fields": []
     },
-    "bagImageSource": "https://world.openfoodfacts.org/product/4311501768242"
+    "bagImageSource": "https://world.openfoodfacts.org/product/4311501768242",
+    "sourcing": {
+      "w": {
+        "tier": "provisional"
+      },
+      "protein": {
+        "tier": "provisional"
+      },
+      "hydration": {
+        "tier": "provisional"
+      }
+    }
   },
   {
     "id": "rewe_bio_type1050",
@@ -4354,7 +6616,22 @@
       ],
       "note": "Current official protein9.8; bag photo is older packaging. Other estimates not published."
     },
-    "bagImageSource": "https://world.openfoodfacts.org/product/4337256752848"
+    "bagImageSource": "https://world.openfoodfacts.org/product/4337256752848",
+    "sourcing": {
+      "w": {
+        "tier": "provisional"
+      },
+      "protein": {
+        "tier": "mill",
+        "sources": [
+          "https://www.rewe.de/shop/p/rewe-bio-weizenmehl-type-1050-1kg/7621838"
+        ],
+        "checked": "2026-09-20"
+      },
+      "hydration": {
+        "tier": "provisional"
+      }
+    }
   },
   {
     "id": "schapfenmuehle_type550",
@@ -4380,7 +6657,18 @@
       "status": "not-yet-verified",
       "fields": []
     },
-    "bagImageSource": "https://shop.schapfenmuehle.de/Weizenmehl-Type-550-10-kg"
+    "bagImageSource": "https://shop.schapfenmuehle.de/Weizenmehl-Type-550-10-kg",
+    "sourcing": {
+      "w": {
+        "tier": "provisional"
+      },
+      "protein": {
+        "tier": "provisional"
+      },
+      "hydration": {
+        "tier": "provisional"
+      }
+    }
   },
   {
     "id": "fazer_bread_fi",
@@ -4413,7 +6701,18 @@
         "https://condite.fi/fazer-vehn%C3%A4jauho-puolikarkea-v600-25kg-1200002"
       ]
     },
-    "bagImageSource": "https://condite.fi/fazer-vehn%C3%A4jauho-puolikarkea-v600-25kg-1200002"
+    "bagImageSource": "https://condite.fi/fazer-vehn%C3%A4jauho-puolikarkea-v600-25kg-1200002",
+    "sourcing": {
+      "w": {
+        "tier": "provisional"
+      },
+      "protein": {
+        "tier": "provisional"
+      },
+      "hydration": {
+        "tier": "provisional"
+      }
+    }
   },
   {
     "id": "coop_vetemjol_se",
@@ -4439,7 +6738,18 @@
       "status": "not-yet-verified",
       "fields": []
     },
-    "bagImageSource": "https://world.openfoodfacts.org/product/7340191153462"
+    "bagImageSource": "https://world.openfoodfacts.org/product/7340191153462",
+    "sourcing": {
+      "w": {
+        "tier": "provisional"
+      },
+      "protein": {
+        "tier": "provisional"
+      },
+      "hydration": {
+        "tier": "provisional"
+      }
+    }
   },
   {
     "id": "ardent_mills_occident",
@@ -4477,7 +6787,18 @@
       12.5
     ],
     "proteinRangePublished": true,
-    "bagImageSource": "https://www.icbakers.com/item/20832/OCCIDENT-BAKERS-PATENT-FLOUR/"
+    "bagImageSource": "https://www.icbakers.com/item/20832/OCCIDENT-BAKERS-PATENT-FLOUR/",
+    "sourcing": {
+      "w": {
+        "tier": "provisional"
+      },
+      "protein": {
+        "tier": "provisional"
+      },
+      "hydration": {
+        "tier": "provisional"
+      }
+    }
   },
   {
     "id": "wheat_montana_natural",
@@ -4503,7 +6824,18 @@
       "status": "not-yet-verified",
       "fields": []
     },
-    "bagImageSource": "https://world.openfoodfacts.org/product/725963004352"
+    "bagImageSource": "https://world.openfoodfacts.org/product/725963004352",
+    "sourcing": {
+      "w": {
+        "tier": "provisional"
+      },
+      "protein": {
+        "tier": "provisional"
+      },
+      "hydration": {
+        "tier": "provisional"
+      }
+    }
   },
   {
     "id": "wheat_montana_bread",
@@ -4529,7 +6861,18 @@
       "status": "not-yet-verified",
       "fields": []
     },
-    "bagImageSource": "https://mymobilepantry.com/bronze-chief-whole-wheat-flour/"
+    "bagImageSource": "https://mymobilepantry.com/bronze-chief-whole-wheat-flour/",
+    "sourcing": {
+      "w": {
+        "tier": "provisional"
+      },
+      "protein": {
+        "tier": "provisional"
+      },
+      "hydration": {
+        "tier": "provisional"
+      }
+    }
   },
   {
     "id": "ceresota_ap",
@@ -4555,7 +6898,18 @@
       "status": "not-yet-verified",
       "fields": []
     },
-    "bagImageSource": "https://harvestimefoods.com/ceresota-unbleached-flour-040300033056-4081/"
+    "bagImageSource": "https://harvestimefoods.com/ceresota-unbleached-flour-040300033056-4081/",
+    "sourcing": {
+      "w": {
+        "tier": "provisional"
+      },
+      "protein": {
+        "tier": "provisional"
+      },
+      "hydration": {
+        "tier": "provisional"
+      }
+    }
   },
   {
     "id": "lehi_bread",
@@ -4594,7 +6948,18 @@
       11.5,
       12.75
     ],
-    "proteinRangePublished": true
+    "proteinRangePublished": true,
+    "sourcing": {
+      "w": {
+        "tier": "provisional"
+      },
+      "protein": {
+        "tier": "provisional"
+      },
+      "hydration": {
+        "tier": "provisional"
+      }
+    }
   },
   {
     "id": "arrowhead_ap",
@@ -4620,7 +6985,18 @@
       "status": "not-yet-verified",
       "fields": []
     },
-    "bagImageSource": "https://tpss.provisions.coop/products/og2-arrowhead-mills-white-unbleached-8-5-lb-00125"
+    "bagImageSource": "https://tpss.provisions.coop/products/og2-arrowhead-mills-white-unbleached-8-5-lb-00125",
+    "sourcing": {
+      "w": {
+        "tier": "provisional"
+      },
+      "protein": {
+        "tier": "provisional"
+      },
+      "hydration": {
+        "tier": "provisional"
+      }
+    }
   },
   {
     "id": "great_river_bread",
@@ -4684,7 +7060,18 @@
       "checked": "2026-09-20"
     },
     "bagImageSource": "https://nelsongrassfarm.com/heritage-blend-bread-flour-5lb/",
-    "ingredients": "Organic Turkey Red and White Sonora wheat"
+    "ingredients": "Organic Turkey Red and White Sonora wheat",
+    "sourcing": {
+      "w": {
+        "tier": "provisional"
+      },
+      "protein": {
+        "tier": "provisional"
+      },
+      "hydration": {
+        "tier": "provisional"
+      }
+    }
   },
   {
     "id": "pendleton_power",
@@ -4730,6 +7117,17 @@
         "https://www.graincraft.com/wp-content/uploads/2022/10/GC_Pizza_WithProteinChart2.pdf",
         "https://www.graincraft.com/wp-content/uploads/2021/07/GrainCraft_Trifold_Overview_lowres.pdf"
       ]
+    },
+    "sourcing": {
+      "w": {
+        "tier": "provisional"
+      },
+      "protein": {
+        "tier": "provisional"
+      },
+      "hydration": {
+        "tier": "provisional"
+      }
     }
   },
   {
@@ -4756,7 +7154,18 @@
       "status": "not-yet-verified",
       "fields": []
     },
-    "bagImageSource": "https://world.openfoodfacts.org/product/099482494391"
+    "bagImageSource": "https://world.openfoodfacts.org/product/099482494391",
+    "sourcing": {
+      "w": {
+        "tier": "provisional"
+      },
+      "protein": {
+        "tier": "provisional"
+      },
+      "hydration": {
+        "tier": "provisional"
+      }
+    }
   },
   {
     "id": "bobs_whole_wheat",
@@ -4796,7 +7205,18 @@
       "note": "Only listed fields verified. Other values are provisional."
     },
     "hydrationPublished": false,
-    "bagImageSource": "https://sbnf.net/products/whole-wheat-flour-organic-bobs-red-mill-1"
+    "bagImageSource": "https://sbnf.net/products/whole-wheat-flour-organic-bobs-red-mill-1",
+    "sourcing": {
+      "w": {
+        "tier": "provisional"
+      },
+      "protein": {
+        "tier": "provisional"
+      },
+      "hydration": {
+        "tier": "provisional"
+      }
+    }
   },
   {
     "id": "ka_white_whole_wheat",
@@ -4823,7 +7243,18 @@
       "status": "not-yet-verified",
       "fields": []
     },
-    "bagImageSource": "https://world.openfoodfacts.org/product/071012055555"
+    "bagImageSource": "https://world.openfoodfacts.org/product/071012055555",
+    "sourcing": {
+      "w": {
+        "tier": "provisional"
+      },
+      "protein": {
+        "tier": "provisional"
+      },
+      "hydration": {
+        "tier": "provisional"
+      }
+    }
   },
   {
     "id": "hayden_mills_ap",
@@ -4857,7 +7288,22 @@
       ],
       "checked": "2026-09-20"
     },
-    "bagImageSource": "https://www.searedliving.com/products/hayden-flour-mill-all-purpose-flour"
+    "bagImageSource": "https://www.searedliving.com/products/hayden-flour-mill-all-purpose-flour",
+    "sourcing": {
+      "w": {
+        "tier": "provisional"
+      },
+      "protein": {
+        "tier": "mill",
+        "sources": [
+          "https://haydenflourmills.com/products/white-sonora-all-purpose-flour"
+        ],
+        "checked": "2026-09-20"
+      },
+      "hydration": {
+        "tier": "provisional"
+      }
+    }
   },
   {
     "id": "rogers_bread",
@@ -4892,7 +7338,18 @@
       "source": "https://rogersfoods.com/shop/retail-products/white-bread-flour/"
     },
     "hydrationPublished": false,
-    "bagImageSource": "https://rogersfoods.com/shop/retail-products/white-bread-flour/"
+    "bagImageSource": "https://rogersfoods.com/shop/retail-products/white-bread-flour/",
+    "sourcing": {
+      "w": {
+        "tier": "provisional"
+      },
+      "protein": {
+        "tier": "provisional"
+      },
+      "hydration": {
+        "tier": "provisional"
+      }
+    }
   },
   {
     "id": "nunweilers_wholegrain",
@@ -4922,7 +7379,18 @@
       ],
       "source": "https://nunweilersflour.com/products/whole-wheat-flour/"
     },
-    "bagImageSource": "https://nunweilersflour.com/products/whole-wheat-flour/"
+    "bagImageSource": "https://nunweilersflour.com/products/whole-wheat-flour/",
+    "sourcing": {
+      "w": {
+        "tier": "provisional"
+      },
+      "protein": {
+        "tier": "provisional"
+      },
+      "hydration": {
+        "tier": "provisional"
+      }
+    }
   },
   {
     "id": "laucke_wallaby",
@@ -4955,7 +7423,18 @@
     },
     "proteinPublished": false,
     "hydrationPublished": false,
-    "bagImageSource": "https://adelaidesfinest.com.au/product/223883/laucke-wallaby-bakers-flour-5kg"
+    "bagImageSource": "https://adelaidesfinest.com.au/product/223883/laucke-wallaby-bakers-flour-5kg",
+    "sourcing": {
+      "w": {
+        "tier": "provisional"
+      },
+      "protein": {
+        "tier": "provisional"
+      },
+      "hydration": {
+        "tier": "provisional"
+      }
+    }
   },
   {
     "id": "manildra_bakers",
@@ -4986,7 +7465,21 @@
       ],
       "source": "https://www.kayteringsupplies.com.au/Documents/BF12.5.pdf"
     },
-    "bagImageSource": "https://blayneywholesalefoods.com/manage_shop/product_details/5110"
+    "bagImageSource": "https://blayneywholesalefoods.com/manage_shop/product_details/5110",
+    "sourcing": {
+      "w": {
+        "tier": "provisional"
+      },
+      "protein": {
+        "tier": "mill",
+        "sources": [
+          "https://www.kayteringsupplies.com.au/Documents/BF12.5.pdf"
+        ]
+      },
+      "hydration": {
+        "tier": "provisional"
+      }
+    }
   },
   {
     "id": "lighthouse_bread",
@@ -5017,7 +7510,22 @@
       "checked": "2026-09-19"
     },
     "source": "https://www.lighthousebaking.com.au/products/lighthouse-bread-%26-pizza",
-    "bagImageSource": "https://www.lighthousebaking.com.au/products/lighthouse-bread-%26-pizza"
+    "bagImageSource": "https://www.lighthousebaking.com.au/products/lighthouse-bread-%26-pizza",
+    "sourcing": {
+      "w": {
+        "tier": "provisional"
+      },
+      "protein": {
+        "tier": "mill",
+        "sources": [
+          "https://www.lighthousebaking.com.au/products/lighthouse-bread-%26-pizza"
+        ],
+        "checked": "2026-09-19"
+      },
+      "hydration": {
+        "tier": "provisional"
+      }
+    }
   },
   {
     "id": "nippn_lysdor",
@@ -5051,7 +7559,22 @@
       "note": "Incorrectly attributed to Nippn. Historical ID retained for saved recipes."
     },
     "hydrationPublished": false,
-    "bagImageSource": "https://kotobukibuss.buyshop.jp/items/86780525"
+    "bagImageSource": "https://kotobukibuss.buyshop.jp/items/86780525",
+    "sourcing": {
+      "w": {
+        "tier": "provisional"
+      },
+      "protein": {
+        "tier": "mill",
+        "sources": [
+          "https://www.nisshin-seifun.com/products/lysdor"
+        ],
+        "checked": "2026-09-19"
+      },
+      "hydration": {
+        "tier": "provisional"
+      }
+    }
   },
   {
     "id": "nippn_super_king",
@@ -5084,7 +7607,22 @@
       "note": "Incorrectly attributed to Nippn; ID retained."
     },
     "hydrationPublished": false,
-    "bagImageSource": "https://www.profoods.co.jp/i/0500279"
+    "bagImageSource": "https://www.profoods.co.jp/i/0500279",
+    "sourcing": {
+      "w": {
+        "tier": "provisional"
+      },
+      "protein": {
+        "tier": "mill",
+        "sources": [
+          "https://www.nisshin-seifun.com/products/bread/superking.html"
+        ],
+        "checked": "2026-09-19"
+      },
+      "hydration": {
+        "tier": "provisional"
+      }
+    }
   },
   {
     "id": "showa_dolce",
@@ -5119,7 +7657,22 @@
       "note": "Incorrect brand; official current standard protein, may vary with harvest."
     },
     "hydrationPublished": false,
-    "bagImageSource": "https://www.profoods.co.jp/i/1010332"
+    "bagImageSource": "https://www.profoods.co.jp/i/1010332",
+    "sourcing": {
+      "w": {
+        "tier": "provisional"
+      },
+      "protein": {
+        "tier": "mill",
+        "sources": [
+          "https://haruyutaka.com/product"
+        ],
+        "checked": "2026-09-19"
+      },
+      "hydration": {
+        "tier": "provisional"
+      }
+    }
   },
   {
     "id": "beksul_ap",
@@ -5145,7 +7698,18 @@
       "status": "not-yet-verified",
       "fields": []
     },
-    "bagImageSource": "https://world.openfoodfacts.org/product/8801007039442"
+    "bagImageSource": "https://world.openfoodfacts.org/product/8801007039442",
+    "sourcing": {
+      "w": {
+        "tier": "provisional"
+      },
+      "protein": {
+        "tier": "provisional"
+      },
+      "hydration": {
+        "tier": "provisional"
+      }
+    }
   },
   {
     "id": "beksul_strong",
@@ -5171,7 +7735,18 @@
       "status": "not-yet-verified",
       "fields": []
     },
-    "bagImageSource": "https://seelamart.in/products/beksul-strong-flour-1-kg"
+    "bagImageSource": "https://seelamart.in/products/beksul-strong-flour-1-kg",
+    "sourcing": {
+      "w": {
+        "tier": "provisional"
+      },
+      "protein": {
+        "tier": "provisional"
+      },
+      "hydration": {
+        "tier": "provisional"
+      }
+    }
   },
   {
     "id": "daehan_ap",
@@ -5197,7 +7772,18 @@
       "status": "not-yet-verified",
       "fields": []
     },
-    "bagImageSource": "https://catalog.dhflour.co.kr/17-gompyo-wheat-flour(all-purpose)"
+    "bagImageSource": "https://catalog.dhflour.co.kr/17-gompyo-wheat-flour(all-purpose)",
+    "sourcing": {
+      "w": {
+        "tier": "provisional"
+      },
+      "protein": {
+        "tier": "provisional"
+      },
+      "hydration": {
+        "tier": "provisional"
+      }
+    }
   },
   {
     "id": "bogasari_cakra",
@@ -5223,7 +7809,18 @@
       "status": "not-yet-verified",
       "fields": []
     },
-    "bagImageSource": "https://world.openfoodfacts.org/product/8993296101112"
+    "bagImageSource": "https://world.openfoodfacts.org/product/8993296101112",
+    "sourcing": {
+      "w": {
+        "tier": "provisional"
+      },
+      "protein": {
+        "tier": "provisional"
+      },
+      "hydration": {
+        "tier": "provisional"
+      }
+    }
   },
   {
     "id": "bogasari_segitiga",
@@ -5249,7 +7846,18 @@
       "status": "not-yet-verified",
       "fields": []
     },
-    "bagImageSource": "https://sedapfoodgroup.com/shop/segitiga-biru-flour-1kg/"
+    "bagImageSource": "https://sedapfoodgroup.com/shop/segitiga-biru-flour-1kg/",
+    "sourcing": {
+      "w": {
+        "tier": "provisional"
+      },
+      "protein": {
+        "tier": "provisional"
+      },
+      "hydration": {
+        "tier": "provisional"
+      }
+    }
   },
   {
     "id": "maya_ap_ph",
@@ -5275,7 +7883,18 @@
       "status": "not-yet-verified",
       "fields": []
     },
-    "bagImageSource": "https://www.citimartdelivery.com.ph/products/1104741"
+    "bagImageSource": "https://www.citimartdelivery.com.ph/products/1104741",
+    "sourcing": {
+      "w": {
+        "tier": "provisional"
+      },
+      "protein": {
+        "tier": "provisional"
+      },
+      "hydration": {
+        "tier": "provisional"
+      }
+    }
   },
   {
     "id": "generic_spelt",
@@ -5300,6 +7919,17 @@
     "verification": {
       "status": "not-yet-verified",
       "fields": []
+    },
+    "sourcing": {
+      "w": {
+        "tier": "provisional"
+      },
+      "protein": {
+        "tier": "provisional"
+      },
+      "hydration": {
+        "tier": "provisional"
+      }
     }
   },
   {
@@ -5325,6 +7955,17 @@
     "verification": {
       "status": "not-yet-verified",
       "fields": []
+    },
+    "sourcing": {
+      "w": {
+        "tier": "provisional"
+      },
+      "protein": {
+        "tier": "provisional"
+      },
+      "hydration": {
+        "tier": "provisional"
+      }
     }
   },
   {
@@ -5350,6 +7991,17 @@
     "verification": {
       "status": "not-yet-verified",
       "fields": []
+    },
+    "sourcing": {
+      "w": {
+        "tier": "provisional"
+      },
+      "protein": {
+        "tier": "provisional"
+      },
+      "hydration": {
+        "tier": "provisional"
+      }
     }
   },
   {
@@ -5375,6 +8027,17 @@
     "verification": {
       "status": "not-yet-verified",
       "fields": []
+    },
+    "sourcing": {
+      "w": {
+        "tier": "provisional"
+      },
+      "protein": {
+        "tier": "provisional"
+      },
+      "hydration": {
+        "tier": "provisional"
+      }
     }
   },
   {
@@ -5401,7 +8064,18 @@
       "status": "not-yet-verified",
       "fields": []
     },
-    "bagImageSource": "https://theedenmarket.com/products/einkhorn-flour"
+    "bagImageSource": "https://theedenmarket.com/products/einkhorn-flour",
+    "sourcing": {
+      "w": {
+        "tier": "provisional"
+      },
+      "protein": {
+        "tier": "provisional"
+      },
+      "hydration": {
+        "tier": "provisional"
+      }
+    }
   },
   {
     "id": "doves_farm_rye",
@@ -5427,7 +8101,18 @@
       "status": "not-yet-verified",
       "fields": []
     },
-    "bagImageSource": "https://falmouthfood.coop/product/et-f825p-wholemeal-stoneground-rye-flour-org-promo-20-off?search="
+    "bagImageSource": "https://falmouthfood.coop/product/et-f825p-wholemeal-stoneground-rye-flour-org-promo-20-off?search=",
+    "sourcing": {
+      "w": {
+        "tier": "provisional"
+      },
+      "protein": {
+        "tier": "provisional"
+      },
+      "hydration": {
+        "tier": "provisional"
+      }
+    }
   },
   {
     "id": "shipton_spelt",
@@ -5453,7 +8138,18 @@
       "status": "not-yet-verified",
       "fields": []
     },
-    "bagImageSource": "https://falmouthfood.coop/product/et-f852p-white-spelt-flour-org"
+    "bagImageSource": "https://falmouthfood.coop/product/et-f852p-white-spelt-flour-org",
+    "sourcing": {
+      "w": {
+        "tier": "provisional"
+      },
+      "protein": {
+        "tier": "provisional"
+      },
+      "hydration": {
+        "tier": "provisional"
+      }
+    }
   },
   {
     "id": "pillsbury_india_atta",
@@ -5479,7 +8175,18 @@
       "status": "not-yet-verified",
       "fields": []
     },
-    "bagImageSource": "https://www.pillsbury.in/products/chakki-fresh-atta/"
+    "bagImageSource": "https://www.pillsbury.in/products/chakki-fresh-atta/",
+    "sourcing": {
+      "w": {
+        "tier": "provisional"
+      },
+      "protein": {
+        "tier": "provisional"
+      },
+      "hydration": {
+        "tier": "provisional"
+      }
+    }
   },
   {
     "id": "aashirvaad_atta",
@@ -5505,7 +8212,18 @@
       "status": "not-yet-verified",
       "fields": []
     },
-    "bagImageSource": "https://shop.aashirvaad.com/select/the_king_of_wheat_ec/index_en.html"
+    "bagImageSource": "https://shop.aashirvaad.com/select/the_king_of_wheat_ec/index_en.html",
+    "sourcing": {
+      "w": {
+        "tier": "provisional"
+      },
+      "protein": {
+        "tier": "provisional"
+      },
+      "hydration": {
+        "tier": "provisional"
+      }
+    }
   },
   {
     "id": "annapurna_maida_in",
@@ -5537,7 +8255,18 @@
       "source": "https://annapurnaworld.com/annapurna.php",
       "note": "Earthcare & Agritech flour manufacturer; not similarly named other producers."
     },
-    "bagImageSource": "https://annapurnaworld.com/annapurna.php"
+    "bagImageSource": "https://annapurnaworld.com/annapurna.php",
+    "sourcing": {
+      "w": {
+        "tier": "provisional"
+      },
+      "protein": {
+        "tier": "provisional"
+      },
+      "hydration": {
+        "tier": "provisional"
+      }
+    }
   },
   {
     "id": "lubella_type500",
@@ -5572,7 +8301,22 @@
       ],
       "note": "Resolved generic type500 to exact Poznańska variant; other type500 products remain distinct. W and hydration are not manufacturer-published."
     },
-    "bagImageSource": "https://lubella.pl/produkt/poznanska/"
+    "bagImageSource": "https://lubella.pl/produkt/poznanska/",
+    "sourcing": {
+      "w": {
+        "tier": "provisional"
+      },
+      "protein": {
+        "tier": "mill",
+        "sources": [
+          "https://lubella.pl/produkt/poznanska/"
+        ],
+        "checked": "2026-09-20"
+      },
+      "hydration": {
+        "tier": "provisional"
+      }
+    }
   },
   {
     "id": "szymanowski_type550",
@@ -5603,7 +8347,18 @@
       "status": "manufacturer-verified",
       "source": "https://polskiemlyny.pl/katalog-produktow/maki-pszenne/szymanowska-maka-pszenna-luksusowa-typ-550/"
     },
-    "bagImageSource": "https://polskiemlyny.pl/katalog-produktow/maki-pszenne/szymanowska-maka-pszenna-luksusowa-typ-550/"
+    "bagImageSource": "https://polskiemlyny.pl/katalog-produktow/maki-pszenne/szymanowska-maka-pszenna-luksusowa-typ-550/",
+    "sourcing": {
+      "w": {
+        "tier": "provisional"
+      },
+      "protein": {
+        "tier": "provisional"
+      },
+      "hydration": {
+        "tier": "provisional"
+      }
+    }
   },
   {
     "id": "polskie_mlynarstwo_rye",
@@ -5634,7 +8389,18 @@
       ],
       "source": "https://dodomku.pl/Polskie_Mlyny_Maka_Szymanowska_zytnia_typ_720/50310.html"
     },
-    "bagImageSource": "https://dodomku.pl/Polskie_Mlyny_Maka_Szymanowska_zytnia_typ_720/50310.html"
+    "bagImageSource": "https://dodomku.pl/Polskie_Mlyny_Maka_Szymanowska_zytnia_typ_720/50310.html",
+    "sourcing": {
+      "w": {
+        "tier": "provisional"
+      },
+      "protein": {
+        "tier": "provisional"
+      },
+      "hydration": {
+        "tier": "provisional"
+      }
+    }
   },
   {
     "id": "renata_bread_br",
@@ -5660,7 +8426,18 @@
       "status": "not-yet-verified",
       "fields": []
     },
-    "bagImageSource": "https://www.distribuidorahideal.com.br/mercearia/graos-e-farinhas/farinha-de-trigo-renata-dia-a-dia-1kg"
+    "bagImageSource": "https://www.distribuidorahideal.com.br/mercearia/graos-e-farinhas/farinha-de-trigo-renata-dia-a-dia-1kg",
+    "sourcing": {
+      "w": {
+        "tier": "provisional"
+      },
+      "protein": {
+        "tier": "provisional"
+      },
+      "hydration": {
+        "tier": "provisional"
+      }
+    }
   },
   {
     "id": "molino_spadoni_00",
@@ -5686,7 +8463,18 @@
       "status": "not-yet-verified",
       "fields": []
     },
-    "bagImageSource": "https://www.molinospadoni.it/prodotti/farina-tipo-00-per-pizza-gran-mugnaio/"
+    "bagImageSource": "https://www.molinospadoni.it/prodotti/farina-tipo-00-per-pizza-gran-mugnaio/",
+    "sourcing": {
+      "w": {
+        "tier": "provisional"
+      },
+      "protein": {
+        "tier": "provisional"
+      },
+      "hydration": {
+        "tier": "provisional"
+      }
+    }
   },
   {
     "id": "mulino_marino_farro",
@@ -5712,7 +8500,18 @@
       "status": "not-yet-verified",
       "fields": []
     },
-    "bagImageSource": "https://www.mulinomarino.it/SHOP/farine-speciali/26-farina-farro-bianco-bio.html"
+    "bagImageSource": "https://www.mulinomarino.it/SHOP/farine-speciali/26-farina-farro-bianco-bio.html",
+    "sourcing": {
+      "w": {
+        "tier": "provisional"
+      },
+      "protein": {
+        "tier": "provisional"
+      },
+      "hydration": {
+        "tier": "provisional"
+      }
+    }
   },
   {
     "id": "gmp_t150",
@@ -5738,7 +8537,18 @@
       "status": "not-yet-verified",
       "fields": []
     },
-    "bagImageSource": "https://www.meatup.shop/products/moul-bie-ruban-brun-wholemeal-flour-t150-25kg"
+    "bagImageSource": "https://www.meatup.shop/products/moul-bie-ruban-brun-wholemeal-flour-t150-25kg",
+    "sourcing": {
+      "w": {
+        "tier": "provisional"
+      },
+      "protein": {
+        "tier": "provisional"
+      },
+      "hydration": {
+        "tier": "provisional"
+      }
+    }
   },
   {
     "id": "francine_complete",
@@ -5771,7 +8581,22 @@
       "checked": "2026-09-20",
       "note": "Protein from current linked official product/nutrition sheet. GMP Violette fresh PDF read by root gives10.3g and wheat flour only; stale search cache2016 gave11.1g and gluten and is superseded. W and hydration remain unpublished recipe estimates, not verified manufacturer facts."
     },
-    "bagImageSource": "https://www.bellefrance.shop/shop/162925-francine-complete-boite-1kg-45775"
+    "bagImageSource": "https://www.bellefrance.shop/shop/162925-francine-complete-boite-1kg-45775",
+    "sourcing": {
+      "w": {
+        "tier": "provisional"
+      },
+      "protein": {
+        "tier": "mill",
+        "sources": [
+          "https://www.francine.com/les-bons-produits/les-farines/farine-complete-francine-en-boite"
+        ],
+        "checked": "2026-09-20"
+      },
+      "hydration": {
+        "tier": "provisional"
+      }
+    }
   },
   {
     "id": "bobs_dark_rye",
@@ -5805,7 +8630,22 @@
       "note": "Only listed fields verified. Other values are provisional."
     },
     "hydrationPublished": false,
-    "bagImageSource": "https://sbnf.net/products/dark-rye-flour-organic-bobs-red-mill"
+    "bagImageSource": "https://sbnf.net/products/dark-rye-flour-organic-bobs-red-mill",
+    "sourcing": {
+      "w": {
+        "tier": "provisional"
+      },
+      "protein": {
+        "tier": "mill",
+        "sources": [
+          "https://support.bobsredmill.com/hc/en-us/articles/26292220612115-What-is-the-protein-content-of-your-flour"
+        ],
+        "checked": "2026-09-19"
+      },
+      "hydration": {
+        "tier": "provisional"
+      }
+    }
   },
   {
     "id": "gold_medal_whole_wheat",
@@ -5831,7 +8671,18 @@
       "status": "not-yet-verified",
       "fields": []
     },
-    "bagImageSource": "https://seabrafoods.com/products/gold-medal-whole-wheat-flour-5lb"
+    "bagImageSource": "https://seabrafoods.com/products/gold-medal-whole-wheat-flour-5lb",
+    "sourcing": {
+      "w": {
+        "tier": "provisional"
+      },
+      "protein": {
+        "tier": "provisional"
+      },
+      "hydration": {
+        "tier": "provisional"
+      }
+    }
   },
   {
     "id": "caputo_tipo1",
@@ -5874,6 +8725,21 @@
     "specificationNote": {
       "en": "Caputo’s 1 kg product page lists 13% protein in its description and 14% in its technical table. Check your bag; protein is unconfirmed here.",
       "fr": "La fiche Caputo 1 kg indique 13 % de protéines dans le texte et 14 % dans le tableau technique. Vérifiez votre sac ; la teneur reste à confirmer ici."
+    },
+    "sourcing": {
+      "w": {
+        "tier": "provisional"
+      },
+      "wRange": {
+        "tier": "mill",
+        "sources": [
+          "https://www.mulinocaputo.it/prodotti/tipo-1/"
+        ],
+        "checked": "2026-09-20"
+      },
+      "hydration": {
+        "tier": "provisional"
+      }
     }
   },
   {
@@ -5901,7 +8767,18 @@
       "status": "not-yet-verified",
       "fields": []
     },
-    "bagImageSource": "https://online.citysuper.com.hk/products/king-arthur-organic-bread-flour-301455013"
+    "bagImageSource": "https://online.citysuper.com.hk/products/king-arthur-organic-bread-flour-301455013",
+    "sourcing": {
+      "w": {
+        "tier": "provisional"
+      },
+      "protein": {
+        "tier": "provisional"
+      },
+      "hydration": {
+        "tier": "provisional"
+      }
+    }
   },
   {
     "id": "dalla_giovanna_uniqua_bianca",
@@ -5938,7 +8815,22 @@
       "note": "Only listed fields verified. Other values are provisional."
     },
     "proteinPublished": false,
-    "bagImageSource": "https://www.dallagiovanna.it/uniqua"
+    "bagImageSource": "https://www.dallagiovanna.it/uniqua",
+    "sourcing": {
+      "w": {
+        "tier": "mill",
+        "sources": [
+          "https://www.dallagiovanna.it/uniqua"
+        ],
+        "checked": "2026-09-19"
+      },
+      "protein": {
+        "tier": "provisional"
+      },
+      "hydration": {
+        "tier": "provisional"
+      }
+    }
   },
   {
     "id": "stagioni_classica",
@@ -5972,7 +8864,35 @@
       "checked": "2026-09-19"
     },
     "proteinDryBasisMinimum": 10,
-    "bagImageSource": "https://le5stagioni.com/prodotto/classica/"
+    "bagImageSource": "https://le5stagioni.com/prodotto/classica/",
+    "usesPublished": [
+      "direct",
+      "short_ferment"
+    ],
+    "sourcing": {
+      "usesPublished": {
+        "tier": "mill",
+        "sources": [
+          "https://d2x8t3l62uwvtb.cloudfront.net/7231/CATALOGUE-5-STAGIONI-2025.pdf"
+        ],
+        "checked": "2026-12-09",
+        "quote": "« Farine de type « 00 » à basse teneur protéique, facile d'utilisation »; direct doughs with quick rising",
+        "note": "Catalogue layout is scrambled in text extraction; descriptions quoted under each product name."
+      },
+      "w": {
+        "tier": "mill",
+        "sources": [
+          "https://le5stagioni.com/wp-content/uploads/2025/03/CATALOGO_COMPLETO-20231220-IT-EN-NEW_compressed.pdf"
+        ],
+        "checked": "2026-09-19"
+      },
+      "protein": {
+        "tier": "provisional"
+      },
+      "hydration": {
+        "tier": "provisional"
+      }
+    }
   },
   {
     "id": "stagioni_rinforzata",
@@ -6006,7 +8926,22 @@
       "checked": "2026-09-19"
     },
     "proteinDryBasisMinimum": 11,
-    "bagImageSource": "https://le5stagioni.com/prodotto/rinforzata/"
+    "bagImageSource": "https://le5stagioni.com/prodotto/rinforzata/",
+    "sourcing": {
+      "w": {
+        "tier": "mill",
+        "sources": [
+          "https://le5stagioni.com/wp-content/uploads/2025/03/CATALOGO_COMPLETO-20231220-IT-EN-NEW_compressed.pdf"
+        ],
+        "checked": "2026-09-19"
+      },
+      "protein": {
+        "tier": "provisional"
+      },
+      "hydration": {
+        "tier": "provisional"
+      }
+    }
   },
   {
     "id": "stagioni_napoletana_verde",
@@ -6040,7 +8975,36 @@
       "checked": "2026-09-19"
     },
     "proteinDryBasisMinimum": 11.5,
-    "bagImageSource": "https://le5stagioni.com/prodotto/pizza-napoletana-verde/"
+    "bagImageSource": "https://le5stagioni.com/prodotto/pizza-napoletana-verde/",
+    "usesPublished": [
+      "neapolitan",
+      "direct",
+      "short_ferment"
+    ],
+    "sourcing": {
+      "usesPublished": {
+        "tier": "mill",
+        "sources": [
+          "https://d2x8t3l62uwvtb.cloudfront.net/7231/CATALOGUE-5-STAGIONI-2025.pdf"
+        ],
+        "checked": "2026-12-09",
+        "quote": "« Farine de type « 00 » destinées aux pâtes simples et directes à la napolitaine »; same-day pizza",
+        "note": "Catalogue layout is scrambled in text extraction; descriptions quoted under each product name."
+      },
+      "w": {
+        "tier": "mill",
+        "sources": [
+          "https://le5stagioni.com/wp-content/uploads/2025/03/CATALOGO_COMPLETO-20231220-IT-EN-NEW_compressed.pdf"
+        ],
+        "checked": "2026-09-19"
+      },
+      "protein": {
+        "tier": "provisional"
+      },
+      "hydration": {
+        "tier": "provisional"
+      }
+    }
   },
   {
     "id": "caputo_integrale",
@@ -6077,7 +9041,30 @@
       170,
       190
     ],
-    "bagImageSource": "https://www.mulinocaputo.it/prodotti/integrale-professional/"
+    "bagImageSource": "https://www.mulinocaputo.it/prodotti/integrale-professional/",
+    "wRangePublished": true,
+    "sourcing": {
+      "w": {
+        "tier": "provisional"
+      },
+      "wRange": {
+        "tier": "mill",
+        "sources": [
+          "https://www.mulinocaputo.it/prodotti/integrale/"
+        ],
+        "checked": "2026-09-19"
+      },
+      "protein": {
+        "tier": "mill",
+        "sources": [
+          "https://www.mulinocaputo.it/prodotti/integrale/"
+        ],
+        "checked": "2026-09-19"
+      },
+      "hydration": {
+        "tier": "provisional"
+      }
+    }
   },
   {
     "id": "caputo_alba",
@@ -6114,7 +9101,30 @@
       260,
       280
     ],
-    "bagImageSource": "https://www.mulinocaputo.it/prodotti/farina-alba-25kg/"
+    "bagImageSource": "https://www.mulinocaputo.it/prodotti/farina-alba-25kg/",
+    "wRangePublished": true,
+    "sourcing": {
+      "w": {
+        "tier": "provisional"
+      },
+      "wRange": {
+        "tier": "mill",
+        "sources": [
+          "https://www.mulinocaputo.it/prodotti/farina-alba-1kg/"
+        ],
+        "checked": "2026-09-19"
+      },
+      "protein": {
+        "tier": "mill",
+        "sources": [
+          "https://www.mulinocaputo.it/prodotti/farina-alba-1kg/"
+        ],
+        "checked": "2026-09-19"
+      },
+      "hydration": {
+        "tier": "provisional"
+      }
+    }
   },
   {
     "id": "shipton_organic_no4",
@@ -6147,7 +9157,26 @@
       "source": "https://www.shipton-mill.com/products/organic-white-flour-no-4",
       "checked": "2026-09-19"
     },
-    "bagImageSource": "https://infusions4chefs.co.uk/shipton-mill-organic-white-flour-no-4-25kg/"
+    "bagImageSource": "https://infusions4chefs.co.uk/shipton-mill-organic-white-flour-no-4-25kg/",
+    "sourcing": {
+      "w": {
+        "tier": "mill",
+        "sources": [
+          "https://www.shipton-mill.com/products/organic-white-flour-no-4"
+        ],
+        "checked": "2026-09-19"
+      },
+      "protein": {
+        "tier": "mill",
+        "sources": [
+          "https://www.shipton-mill.com/products/organic-white-flour-no-4"
+        ],
+        "checked": "2026-09-19"
+      },
+      "hydration": {
+        "tier": "provisional"
+      }
+    }
   },
   {
     "id": "gmp_campaillette_grand_siecle",
@@ -6179,7 +9208,70 @@
       "source": "https://www.grandsmoulinsdeparis.com/media/fiche_technique/00232.pdf",
       "checked": "2026-09-19"
     },
-    "bagImageSource": "https://parspore.com/product/campaillette-grand-siecle/"
+    "bagImageSource": "https://parspore.com/product/campaillette-grand-siecle/",
+    "millRecipeHydration": [
+      68,
+      72
+    ],
+    "sourcing": {
+      "millRecipeHydration": {
+        "tier": "mill",
+        "sources": [
+          "https://www.grandsmoulinsdeparis.com/media/fiche_technique/00232.pdf"
+        ],
+        "checked": "2026-12-09",
+        "quote": "\"Eau avec bassinage 700 g (+ / - 20 g)\" per 1000 g flour",
+        "note": "The mill's own test recipe; includes the bassinage water."
+      },
+      "riseRoomH": {
+        "tier": "mill",
+        "sources": [
+          "https://www.grandsmoulinsdeparis.com/media/fiche_technique/00232.pdf"
+        ],
+        "checked": "2026-12-09",
+        "quote": "Pointage \"En masse, 2 h avec 1 rabat\""
+      },
+      "riseColdH": {
+        "tier": "mill",
+        "sources": [
+          "https://www.grandsmoulinsdeparis.com/media/fiche_technique/00232.pdf"
+        ],
+        "checked": "2026-12-09",
+        "quote": "Blocage \"12 à 14 h à 4°C\""
+      },
+      "usesPublished": {
+        "tier": "mill",
+        "sources": [
+          "https://www.grandsmoulinsdeparis.com/media/fiche_technique/00232.pdf"
+        ],
+        "checked": "2026-12-09",
+        "quote": "\"Farine de blé pour pain de tradition française\""
+      },
+      "w": {
+        "tier": "provisional"
+      },
+      "protein": {
+        "tier": "mill",
+        "sources": [
+          "https://www.grandsmoulinsdeparis.com/media/fiche_technique/00232.pdf"
+        ],
+        "checked": "2026-09-19"
+      },
+      "hydration": {
+        "tier": "provisional"
+      }
+    },
+    "riseRoomH": [
+      2,
+      2
+    ],
+    "riseColdH": [
+      12,
+      14
+    ],
+    "usesPublished": [
+      "baguette_tradition"
+    ]
   },
   {
     "id": "ka_special_patent",
@@ -6210,7 +9302,33 @@
       "source": "https://www.kingarthurbaking.com/pro/products",
       "checked": "2026-09-19"
     },
-    "bagImageSource": "https://world.openfoodfacts.org/product/071012110506"
+    "bagImageSource": "https://world.openfoodfacts.org/product/071012110506",
+    "usesPublished": [
+      "bread"
+    ],
+    "sourcing": {
+      "usesPublished": {
+        "tier": "mill",
+        "sources": [
+          "https://www.kingarthurbaking.com/sites/default/files/2025-11/Product%20info%20sheet_King%20Arthur%20Special%20Patent%20Flour%20%2311050_061424.pdf"
+        ],
+        "checked": "2026-12-09",
+        "quote": "\"ideal for hearth breads, pan breads, and buns. Also works well for yeasted breakfast pastries.\""
+      },
+      "w": {
+        "tier": "provisional"
+      },
+      "protein": {
+        "tier": "mill",
+        "sources": [
+          "https://www.kingarthurbaking.com/pro/products"
+        ],
+        "checked": "2026-09-19"
+      },
+      "hydration": {
+        "tier": "provisional"
+      }
+    }
   },
   {
     "id": "bobs_00",
@@ -6245,7 +9363,18 @@
       12,
       13
     ],
-    "bagImageSource": "https://world.openfoodfacts.org/product/039978004147"
+    "bagImageSource": "https://world.openfoodfacts.org/product/039978004147",
+    "sourcing": {
+      "w": {
+        "tier": "provisional"
+      },
+      "protein": {
+        "tier": "provisional"
+      },
+      "hydration": {
+        "tier": "provisional"
+      }
+    }
   },
   {
     "id": "pasini_verde",
@@ -6287,7 +9416,56 @@
       ],
       "source": "https://www.molinopasini.com/upload/catalogo/446/00-VERDE_2025-03-24_14-52-17.pdf"
     },
-    "bagImageSource": "https://www.molinopasini.com/it/farine/446-446-00-verde"
+    "bagImageSource": "https://www.molinopasini.com/it/farine/446-446-00-verde",
+    "absorptionPct": 56,
+    "sourcing": {
+      "absorptionPct": {
+        "tier": "mill",
+        "sources": [
+          "https://cdn.shopify.com/s/files/1/0562/9427/7317/files/Verde.pdf"
+        ],
+        "checked": "2026-12-09",
+        "quote": "Brabender data \"A: 56\"",
+        "note": "Farinograph water absorption; sheet MOD 8.2.4/12 Ed. 04, 11/02/2022."
+      },
+      "usesPublished": {
+        "tier": "mill",
+        "sources": [
+          "https://cdn.shopify.com/s/files/1/0562/9427/7317/files/Verde.pdf"
+        ],
+        "checked": "2026-12-09",
+        "quote": "Product for pizza"
+      },
+      "w": {
+        "tier": "provisional",
+        "note": "wPublished is true but the mill publishes a range; this W is its midpoint."
+      },
+      "wRange": {
+        "tier": "mill",
+        "sources": [
+          "https://www.molinopasini.com/upload/catalogo/446/00-VERDE_2025-03-24_14-52-17.pdf"
+        ]
+      },
+      "plRange": {
+        "tier": "mill",
+        "sources": [
+          "https://www.molinopasini.com/upload/catalogo/446/00-VERDE_2025-03-24_14-52-17.pdf"
+        ]
+      },
+      "protein": {
+        "tier": "mill",
+        "sources": [
+          "https://www.molinopasini.com/upload/catalogo/446/00-VERDE_2025-03-24_14-52-17.pdf"
+        ]
+      },
+      "hydration": {
+        "tier": "provisional"
+      }
+    },
+    "usesPublished": [
+      "pizza"
+    ],
+    "wRangePublished": true
   },
   {
     "id": "pasini_marrone",
@@ -6329,7 +9507,56 @@
       ],
       "source": "https://www.molinopasini.com/upload/catalogo/447/00-MARRONE_2025-03-24_14-52-49.pdf"
     },
-    "bagImageSource": "https://www.molinopasini.com/it/farine/447-447-00-marrone"
+    "bagImageSource": "https://www.molinopasini.com/it/farine/447-447-00-marrone",
+    "absorptionPct": 58,
+    "sourcing": {
+      "absorptionPct": {
+        "tier": "mill",
+        "sources": [
+          "https://cdn.shopify.com/s/files/1/0562/9427/7317/files/Marrone_7053d6a0-82e6-4b16-8af5-a0bcace73e54.pdf"
+        ],
+        "checked": "2026-12-09",
+        "quote": "Brabender data \"A: 58\"; stability \"B: 7’ – 8’\"",
+        "note": "Farinograph water absorption; sheet Ed. 03, 02/09/2019."
+      },
+      "usesPublished": {
+        "tier": "mill",
+        "sources": [
+          "https://cdn.shopify.com/s/files/1/0562/9427/7317/files/Marrone_7053d6a0-82e6-4b16-8af5-a0bcace73e54.pdf"
+        ],
+        "checked": "2026-12-09",
+        "quote": "Product for pizza."
+      },
+      "w": {
+        "tier": "provisional",
+        "note": "wPublished is true but the mill publishes a range; this W is its midpoint."
+      },
+      "wRange": {
+        "tier": "mill",
+        "sources": [
+          "https://www.molinopasini.com/upload/catalogo/447/00-MARRONE_2025-03-24_14-52-49.pdf"
+        ]
+      },
+      "plRange": {
+        "tier": "mill",
+        "sources": [
+          "https://www.molinopasini.com/upload/catalogo/447/00-MARRONE_2025-03-24_14-52-49.pdf"
+        ]
+      },
+      "protein": {
+        "tier": "mill",
+        "sources": [
+          "https://www.molinopasini.com/upload/catalogo/447/00-MARRONE_2025-03-24_14-52-49.pdf"
+        ]
+      },
+      "hydration": {
+        "tier": "provisional"
+      }
+    },
+    "usesPublished": [
+      "pizza"
+    ],
+    "wRangePublished": true
   },
   {
     "id": "pivetti_maggica",
@@ -6361,7 +9588,24 @@
       ],
       "source": "https://www.molinipivetti.it/wp-content/uploads/2024/12/ST-MAGGICA-TIPO-0-101137-Rev02-052024-1.pdf"
     },
-    "bagImageSource": "https://www.molinipivetti.it/en/product/maggica/"
+    "bagImageSource": "https://www.molinipivetti.it/en/product/maggica/",
+    "sourcing": {
+      "w": {
+        "tier": "mill",
+        "sources": [
+          "https://www.molinipivetti.it/wp-content/uploads/2024/12/ST-MAGGICA-TIPO-0-101137-Rev02-052024-1.pdf"
+        ]
+      },
+      "protein": {
+        "tier": "mill",
+        "sources": [
+          "https://www.molinipivetti.it/wp-content/uploads/2024/12/ST-MAGGICA-TIPO-0-101137-Rev02-052024-1.pdf"
+        ]
+      },
+      "hydration": {
+        "tier": "provisional"
+      }
+    }
   },
   {
     "id": "anaconda_pao_rustico_br",
@@ -6392,7 +9636,21 @@
       ],
       "source": "https://anaconda.com.br/produto/farinha-anaconda-pao-rustico-rlu/"
     },
-    "bagImageSource": "https://anaconda.com.br/produto/farinha-anaconda-pao-rustico-rlu/"
+    "bagImageSource": "https://anaconda.com.br/produto/farinha-anaconda-pao-rustico-rlu/",
+    "sourcing": {
+      "w": {
+        "tier": "provisional"
+      },
+      "protein": {
+        "tier": "mill",
+        "sources": [
+          "https://anaconda.com.br/produto/farinha-anaconda-pao-rustico-rlu/"
+        ]
+      },
+      "hydration": {
+        "tier": "provisional"
+      }
+    }
   },
   {
     "id": "colagne_meule_bio_t65",
@@ -6423,7 +9681,21 @@
       ],
       "source": "https://moulindecolagne.fr/farines/meule-bio-t65/"
     },
-    "bagImageSource": "https://moulindecolagne.fr/farines/meule-bio-t65/"
+    "bagImageSource": "https://moulindecolagne.fr/farines/meule-bio-t65/",
+    "sourcing": {
+      "w": {
+        "tier": "provisional"
+      },
+      "protein": {
+        "tier": "mill",
+        "sources": [
+          "https://moulindecolagne.fr/farines/meule-bio-t65/"
+        ]
+      },
+      "hydration": {
+        "tier": "provisional"
+      }
+    }
   },
   {
     "id": "bourgeois_la_sauvage_t65",
@@ -6470,7 +9742,22 @@
       11,
       12
     ],
-    "bagImageSource": "https://www.vandif.com/product/moulin-bourgeois-la-sauvage-t65-label-rouge-tradition-55-bag/"
+    "bagImageSource": "https://www.vandif.com/product/moulin-bourgeois-la-sauvage-t65-label-rouge-tradition-55-bag/",
+    "sourcing": {
+      "w": {
+        "tier": "provisional"
+      },
+      "protein": {
+        "tier": "mill",
+        "sources": [
+          "https://www.moulins-bourgeois.com/wp-content/uploads/2024/10/Catalogue-EN-EU-1.pdf",
+          "https://www.bruyerre.be/en/shop/03080057-traditional-french-flour-la-sauvage-baguette-25kg-70295/document/26335"
+        ]
+      },
+      "hydration": {
+        "tier": "provisional"
+      }
+    }
   },
   {
     "id": "lo_conte_manitoba_100",
@@ -6511,6 +9798,23 @@
     "specificationNote": {
       "en": "Check your bag: the manufacturer lists 15.5% protein; the photographed pack lists 16.6%. We use the manufacturer’s value.",
       "fr": "Vérifiez votre sac : le fabricant indique 15,5 % de protéines ; le sac photographié indique 16,6 %. Nous utilisons la valeur du fabricant."
+    },
+    "sourcing": {
+      "w": {
+        "tier": "mill",
+        "sources": [
+          "https://clienti.loconteshop.com/prodotto/farina-manitoba/"
+        ]
+      },
+      "protein": {
+        "tier": "mill",
+        "sources": [
+          "https://clienti.loconteshop.com/prodotto/farina-manitoba/"
+        ]
+      },
+      "hydration": {
+        "tier": "provisional"
+      }
     }
   },
   {
@@ -6548,7 +9852,19 @@
         "https://www.francine.com/les-bons-produits/les-farines/farine-de-ble-bio-francine"
       ]
     },
-    "bagImageSource": "https://world.openfoodfacts.org/product/3068110703249"
+    "bagImageSource": "https://world.openfoodfacts.org/product/3068110703249",
+    "sourcing": {
+      "protein": {
+        "tier": "mill",
+        "sources": [
+          "https://www.francine.com/les-bons-produits/les-farines/farine-de-ble-bio-francine"
+        ],
+        "checked": "2026-09-20"
+      },
+      "hydration": {
+        "tier": "provisional"
+      }
+    }
   },
   {
     "id": "koopmans_professional_kristal",
@@ -6585,7 +9901,19 @@
         "https://psinfoodservice.com/en/product/55634-koopmans-professioneel-kristal-patentbloem-10x1kg/"
       ]
     },
-    "bagImageSource": "https://www.oetker-professional.nl/beeldbank/packshots/koopmans-professioneel?page=2"
+    "bagImageSource": "https://www.oetker-professional.nl/beeldbank/packshots/koopmans-professioneel?page=2",
+    "sourcing": {
+      "protein": {
+        "tier": "mill",
+        "sources": [
+          "https://psinfoodservice.com/en/product/55634-koopmans-professioneel-kristal-patentbloem-10x1kg/"
+        ],
+        "checked": "2026-09-20"
+      },
+      "hydration": {
+        "tier": "provisional"
+      }
+    }
   },
   {
     "id": "giustos_artisan_bread",
@@ -6622,7 +9950,23 @@
       ]
     },
     "productCode": "102500 (50lb); 702506C56 (6x5lb)",
-    "bagImageSource": "https://www.giustos.com/product-page/giusto-s-artisan-malted-unbleached-bread-flour-1"
+    "bagImageSource": "https://www.giustos.com/product-page/giusto-s-artisan-malted-unbleached-bread-flour-1",
+    "sourcing": {
+      "w": {
+        "tier": "provisional"
+      },
+      "protein": {
+        "tier": "mill",
+        "sources": [
+          "https://www.giustos.com/product-page/giusto-s-artisan-malted-unbleached-bread-flour-1",
+          "https://www.giustos.com/menu?location=Main&menu=flours-conventional"
+        ],
+        "checked": "2026-09-20"
+      },
+      "hydration": {
+        "tier": "provisional"
+      }
+    }
   },
   {
     "id": "decollogne_bio_t65",
@@ -6663,7 +10007,20 @@
       ],
       "note": "Manufacturer verifies identity/ingredients/EAN; retailer gives nutrition12g."
     },
-    "bagImageSource": "https://world.openfoodfacts.org/product/3358050301163"
+    "bagImageSource": "https://world.openfoodfacts.org/product/3358050301163",
+    "sourcing": {
+      "protein": {
+        "tier": "mill",
+        "sources": [
+          "https://decollogne.fr/wp-content/uploads/2021/02/1807_DECOLLOGNE_FICHE_DETAILLANTS_A4-08022021.pdf",
+          "https://www.lagrandeepicerie.com/farine-de-ble-bio-t65/200029202001.html"
+        ],
+        "checked": "2026-09-20"
+      },
+      "hydration": {
+        "tier": "provisional"
+      }
+    }
   },
   {
     "id": "soufflet_bio_t65",
@@ -6719,7 +10076,23 @@
       ],
       "checked": "2026-09-20"
     },
-    "bagImageSource": "https://world.openfoodfacts.org/product/3263380008883"
+    "bagImageSource": "https://world.openfoodfacts.org/product/3263380008883",
+    "sourcing": {
+      "w": {
+        "tier": "provisional"
+      },
+      "protein": {
+        "tier": "mill",
+        "sources": [
+          "https://dl.gedal.fr/docsgedal/FP/3263382332528.pdf",
+          "https://www.gedal.fr/produit/moulin-soufflet/66368-farine-du-terroir-t65-bio-fa10"
+        ],
+        "checked": "2026-09-20"
+      },
+      "hydration": {
+        "tier": "provisional"
+      }
+    }
   },
   {
     "id": "aurora_roggen1150",
@@ -6749,7 +10122,15 @@
       "proteinSourceType": "retailer-published",
       "ean": "4000406073147"
     },
-    "bagImageSource": "https://world.openfoodfacts.org/product/4000406073147"
+    "bagImageSource": "https://world.openfoodfacts.org/product/4000406073147",
+    "sourcing": {
+      "protein": {
+        "tier": "mill",
+        "sources": [
+          "https://www.mega-einkaufsparadies.de/lebensmittel/koch-backzutaten/aurora-roggenmehl-t1150_207852_80844"
+        ]
+      }
+    }
   },
   {
     "id": "meneba_orchidee",
@@ -6787,7 +10168,18 @@
       ],
       "checked": "2026-09-20"
     },
-    "bagImageSource": "https://dhoreca.nl/product/meneba-tarwebloem-orchidee-25-kg-2/"
+    "bagImageSource": "https://dhoreca.nl/product/meneba-tarwebloem-orchidee-25-kg-2/",
+    "sourcing": {
+      "w": {
+        "tier": "provisional"
+      },
+      "protein": {
+        "tier": "provisional"
+      },
+      "hydration": {
+        "tier": "provisional"
+      }
+    }
   },
   {
     "id": "gilchesters_organic_strong_white",
@@ -6828,7 +10220,18 @@
       "checked": "2026-09-20"
     },
     "organic": true,
-    "bagImageSource": "https://www.shropshireorganics.co.uk/c/flour/gilchesters-organics-strong-white-wheat-flour"
+    "bagImageSource": "https://www.shropshireorganics.co.uk/c/flour/gilchesters-organics-strong-white-wheat-flour",
+    "sourcing": {
+      "w": {
+        "tier": "provisional"
+      },
+      "protein": {
+        "tier": "provisional"
+      },
+      "hydration": {
+        "tier": "provisional"
+      }
+    }
   },
   {
     "id": "ka_organic_medium_rye",
@@ -6867,7 +10270,18 @@
     "packSizesKg": [
       1.36
     ],
-    "bagImageSource": "https://world.openfoodfacts.org/product/071012060061"
+    "bagImageSource": "https://world.openfoodfacts.org/product/071012060061",
+    "sourcing": {
+      "w": {
+        "tier": "provisional"
+      },
+      "protein": {
+        "tier": "provisional"
+      },
+      "hydration": {
+        "tier": "provisional"
+      }
+    }
   },
   {
     "id": "sriboga_tali_emas_special",
@@ -6904,7 +10318,15 @@
       "source": "https://www.sriboga-flourmill.com/produk/produk-kami/tali-emas-special-mAPp",
       "proteinValueIsEstimate": true
     },
-    "bagImageSource": "https://www.sriboga-flourmill.com/produk/produk-kami/tali-emas-special-mAPp"
+    "bagImageSource": "https://www.sriboga-flourmill.com/produk/produk-kami/tali-emas-special-mAPp",
+    "sourcing": {
+      "protein": {
+        "tier": "provisional"
+      },
+      "hydration": {
+        "tier": "provisional"
+      }
+    }
   },
   {
     "id": "sajo_mcsun_strong_grade1",
@@ -6942,7 +10364,15 @@
       "source": "https://do.sajo.co.kr/inc/file/%EC%82%AC%EC%A1%B0%EB%8F%99%EC%95%84%EC%9B%90_%EC%A0%9C%EB%B6%84%20%EC%A0%9C%ED%92%88%EC%86%8C%EA%B0%9C%EC%84%9C.pdf",
       "proteinValueIsEstimate": true
     },
-    "bagImageSource": "https://do.sajo.co.kr/flour/flour_gangruk.asp"
+    "bagImageSource": "https://do.sajo.co.kr/flour/flour_gangruk.asp",
+    "sourcing": {
+      "protein": {
+        "tier": "provisional"
+      },
+      "hydration": {
+        "tier": "provisional"
+      }
+    }
   },
   {
     "id": "arawana_high_gluten_snowflake",
@@ -6973,7 +10403,15 @@
       "source": "https://www.bwfhmall.cn/product/11491.html",
       "proteinValueIsEstimate": true
     },
-    "bagImageSource": "https://www.bwfhmall.cn/product/11491.html"
+    "bagImageSource": "https://www.bwfhmall.cn/product/11491.html",
+    "sourcing": {
+      "protein": {
+        "tier": "provisional"
+      },
+      "hydration": {
+        "tier": "provisional"
+      }
+    }
   },
   {
     "id": "pilmico_sun_moon_star",
@@ -7010,7 +10448,15 @@
       "source": "https://www.pilmico.com/products/products-flour/products-flour-hard-wheat-flour/",
       "proteinValueIsEstimate": true
     },
-    "bagImageSource": "https://jeannegerbread.weebly.com/blog/tinapay-natin-bread-baking-competition"
+    "bagImageSource": "https://jeannegerbread.weebly.com/blog/tinapay-natin-bread-baking-competition",
+    "sourcing": {
+      "protein": {
+        "tier": "provisional"
+      },
+      "hydration": {
+        "tier": "provisional"
+      }
+    }
   },
   {
     "id": "wudeli_five_star_fine",
@@ -7047,7 +10493,12 @@
         "w"
       ]
     },
-    "bagImageSource": "https://www.dinomartmy.com/products/五得利-特精小麦粉-wudeli-fine-wheat-flour-5kg"
+    "bagImageSource": "https://www.dinomartmy.com/products/五得利-特精小麦粉-wudeli-fine-wheat-flour-5kg",
+    "sourcing": {
+      "hydration": {
+        "tier": "provisional"
+      }
+    }
   },
   {
     "id": "carrefour_bio_t65",
@@ -7141,7 +10592,16 @@
       "checked": "2026-09-20"
     },
     "ingredients": "Wheat flour",
-    "bagImageSource": "https://world.openfoodfacts.org/product/3250391781836"
+    "bagImageSource": "https://world.openfoodfacts.org/product/3250391781836",
+    "sourcing": {
+      "protein": {
+        "tier": "mill",
+        "sources": [
+          "https://www.intermarche.com/produit/farine-blanche-t65-bio/3250391781836"
+        ],
+        "checked": "2026-09-20"
+      }
+    }
   },
   {
     "id": "u_bio_t65",
@@ -7173,7 +10633,16 @@
       "checked": "2026-09-20"
     },
     "ingredients": "Organic wheat flour",
-    "bagImageSource": "https://world.openfoodfacts.org/product/3256227732805"
+    "bagImageSource": "https://world.openfoodfacts.org/product/3256227732805",
+    "sourcing": {
+      "protein": {
+        "tier": "mill",
+        "sources": [
+          "https://reservation.coursesu.com/p/farine-de-ble-t65---1kg/3853952.html"
+        ],
+        "checked": "2026-09-20"
+      }
+    }
   },
   {
     "id": "auchan_bio_t65",
@@ -7205,7 +10674,16 @@
       "checked": "2026-09-20"
     },
     "ingredients": "Organic wheat flour",
-    "bagImageSource": "https://world.openfoodfacts.org/product/3596710474417"
+    "bagImageSource": "https://world.openfoodfacts.org/product/3596710474417",
+    "sourcing": {
+      "protein": {
+        "tier": "mill",
+        "sources": [
+          "https://www.auchan.fr/auchan-bio-farine-de-ble-t65/pr-C1273123"
+        ],
+        "checked": "2026-09-20"
+      }
+    }
   },
   {
     "id": "monoprix_bio_t65",
@@ -7268,7 +10746,16 @@
       "checked": "2026-09-20"
     },
     "ingredients": "Wheat flour",
-    "bagImageSource": "https://world.openfoodfacts.org/product/3450970120302"
+    "bagImageSource": "https://world.openfoodfacts.org/product/3450970120302",
+    "sourcing": {
+      "protein": {
+        "tier": "mill",
+        "sources": [
+          "https://www.e.leclerc/fp/farine-de-ble-type-55-1-kg-eco-3450970120302"
+        ],
+        "checked": "2026-09-20"
+      }
+    }
   },
   {
     "id": "chabrior_bio_t110",
@@ -7300,7 +10787,16 @@
       "checked": "2026-09-20"
     },
     "ingredients": "Wheat flour",
-    "bagImageSource": "https://world.openfoodfacts.org/product/3250391781867"
+    "bagImageSource": "https://world.openfoodfacts.org/product/3250391781867",
+    "sourcing": {
+      "protein": {
+        "tier": "mill",
+        "sources": [
+          "https://www.intermarche.com/produit/farine-semi-complete-t110-bio/3250391781867"
+        ],
+        "checked": "2026-09-20"
+      }
+    }
   },
   {
     "id": "bio_village_t110",
@@ -7368,6 +10864,22 @@
     "specificationNote": {
       "en": "The manufacturer gives an approximate flour strength of W 270.",
       "fr": "Le fabricant indique une force approximative de W 270."
+    },
+    "sourcing": {
+      "w": {
+        "tier": "mill",
+        "sources": [
+          "https://www.monfournil.fr/produits/farine-speciale-pizza-type-00/"
+        ],
+        "checked": "2026-09-20"
+      },
+      "protein": {
+        "tier": "mill",
+        "sources": [
+          "https://www.monfournil.fr/produits/farine-speciale-pizza-type-00/"
+        ],
+        "checked": "2026-09-20"
+      }
     }
   },
   {
@@ -7400,7 +10912,23 @@
       "source": "https://www.monfournil.fr/produits/farine-a-pizza-w360/",
       "checked": "2026-09-20"
     },
-    "bagImageSource": "https://world.openfoodfacts.org/product/3760130561761"
+    "bagImageSource": "https://world.openfoodfacts.org/product/3760130561761",
+    "sourcing": {
+      "w": {
+        "tier": "mill",
+        "sources": [
+          "https://www.monfournil.fr/produits/farine-a-pizza-w360/"
+        ],
+        "checked": "2026-09-20"
+      },
+      "protein": {
+        "tier": "mill",
+        "sources": [
+          "https://www.monfournil.fr/produits/farine-a-pizza-w360/"
+        ],
+        "checked": "2026-09-20"
+      }
+    }
   },
   {
     "id": "lemaire_bio_t65",
@@ -7431,7 +10959,16 @@
       "source": "https://www.compagniedesfarines.com/marque/lemaire/produit/farine-de-ble-bio-t65",
       "checked": "2026-09-20"
     },
-    "bagImageSource": "https://world.openfoodfacts.org/product/3483050001727"
+    "bagImageSource": "https://world.openfoodfacts.org/product/3483050001727",
+    "sourcing": {
+      "protein": {
+        "tier": "mill",
+        "sources": [
+          "https://www.compagniedesfarines.com/marque/lemaire/produit/farine-de-ble-bio-t65"
+        ],
+        "checked": "2026-09-20"
+      }
+    }
   },
   {
     "id": "coeur_de_ble_pizza",
@@ -7466,7 +11003,16 @@
       "en": "Current manufacturer formula: wheat flour and durum semolina, 13.7% protein. Some retailer listings show an older 10% formula; check your bag.",
       "fr": "Formule actuelle du fabricant : farine de blé et semoule de blé dur, 13,7 % de protéines. Certaines fiches marchandes indiquent une ancienne formule à 10 % ; vérifiez votre sachet."
     },
-    "bagImageSource": "https://world.openfoodfacts.org/product/3307350019032"
+    "bagImageSource": "https://world.openfoodfacts.org/product/3307350019032",
+    "sourcing": {
+      "protein": {
+        "tier": "mill",
+        "sources": [
+          "https://www.compagniedesfarines.com/marque/coeur-de-ble/produit/farine-pizza"
+        ],
+        "checked": "2026-09-20"
+      }
+    }
   },
   {
     "id": "gruau_dor_gruau_t45",
@@ -7529,7 +11075,16 @@
       "source": "https://www.leanature.com/fr_fr/farine-t65-blanche.html",
       "checked": "2026-09-20"
     },
-    "bagImageSource": "https://world.openfoodfacts.org/product/3478820047845"
+    "bagImageSource": "https://world.openfoodfacts.org/product/3478820047845",
+    "sourcing": {
+      "protein": {
+        "tier": "mill",
+        "sources": [
+          "https://www.leanature.com/fr_fr/farine-t65-blanche.html"
+        ],
+        "checked": "2026-09-20"
+      }
+    }
   },
   {
     "id": "belle_france_fluide",
@@ -7623,7 +11178,16 @@
       "source": "https://www.carrefour.be/fr/bio-farine-de-ble-semi-complete-type-110-1-kg/05470380.html",
       "checked": "2026-09-20"
     },
-    "bagImageSource": "https://world.openfoodfacts.org/product/3560071192259"
+    "bagImageSource": "https://world.openfoodfacts.org/product/3560071192259",
+    "sourcing": {
+      "protein": {
+        "tier": "mill",
+        "sources": [
+          "https://www.carrefour.be/fr/bio-farine-de-ble-semi-complete-type-110-1-kg/05470380.html"
+        ],
+        "checked": "2026-09-20"
+      }
+    }
   },
   {
     "id": "redman_bread",
@@ -7688,7 +11252,16 @@
       "unit": "%",
       "published": true
     },
-    "bagImageSource": "https://ichi-baking.com/list/details/id/4932503125132"
+    "bagImageSource": "https://ichi-baking.com/list/details/id/4932503125132",
+    "sourcing": {
+      "protein": {
+        "tier": "mill",
+        "sources": [
+          "https://www.tomiz.com/item/01344201"
+        ],
+        "checked": "2026-09-20"
+      }
+    }
   },
   {
     "id": "prima_building",
@@ -7724,7 +11297,16 @@
       "unit": "%",
       "published": true
     },
-    "bagImageSource": "https://www.primaflour.com/product-description/bread-flourprima-building-brand/"
+    "bagImageSource": "https://www.primaflour.com/product-description/bread-flourprima-building-brand/",
+    "sourcing": {
+      "protein": {
+        "tier": "mill",
+        "sources": [
+          "https://www.primaflour.com/product-description/bread-flourprima-building-brand/"
+        ],
+        "checked": "2026-09-20"
+      }
+    }
   },
   {
     "id": "prima_five_star",
@@ -7760,7 +11342,16 @@
       "unit": "%",
       "published": true
     },
-    "bagImageSource": "https://www.primaflour.com/product-description/allpurpose-flourprima-five-star-brand/"
+    "bagImageSource": "https://www.primaflour.com/product-description/allpurpose-flourprima-five-star-brand/",
+    "sourcing": {
+      "protein": {
+        "tier": "mill",
+        "sources": [
+          "https://www.primaflour.com/product-description/allpurpose-flourprima-five-star-brand/"
+        ],
+        "checked": "2026-09-20"
+      }
+    }
   },
   {
     "id": "prima_farm_rf",
@@ -7789,7 +11380,16 @@
       "source": "https://www.primaflour.com/product-description/wholegrain-flourprima-farm-brand-fine-wholegrain-flour/",
       "checked": "2026-09-20"
     },
-    "bagImageSource": "https://www.primaflour.com/product-description/wholegrain-flourprima-farm-brand-fine-wholegrain-flour/"
+    "bagImageSource": "https://www.primaflour.com/product-description/wholegrain-flourprima-farm-brand-fine-wholegrain-flour/",
+    "sourcing": {
+      "protein": {
+        "tier": "mill",
+        "sources": [
+          "https://www.primaflour.com/product-description/wholegrain-flourprima-farm-brand-fine-wholegrain-flour/"
+        ],
+        "checked": "2026-09-20"
+      }
+    }
   },
   {
     "id": "prima_tower",
@@ -7825,7 +11425,16 @@
       "unit": "%",
       "published": true
     },
-    "bagImageSource": "https://www.primaflour.com/product-description/french-flourprima-tower-brand/"
+    "bagImageSource": "https://www.primaflour.com/product-description/french-flourprima-tower-brand/",
+    "sourcing": {
+      "protein": {
+        "tier": "mill",
+        "sources": [
+          "https://www.primaflour.com/product-description/french-flourprima-tower-brand/"
+        ],
+        "checked": "2026-09-20"
+      }
+    }
   },
   {
     "id": "prima_super",
@@ -7861,7 +11470,16 @@
       "unit": "%",
       "published": true
     },
-    "bagImageSource": "https://www.primaflour.com/product-description/bread-flourprima-super-brand/"
+    "bagImageSource": "https://www.primaflour.com/product-description/bread-flourprima-super-brand/",
+    "sourcing": {
+      "protein": {
+        "tier": "mill",
+        "sources": [
+          "https://www.primaflour.com/product-description/bread-flourprima-super-brand/"
+        ],
+        "checked": "2026-09-20"
+      }
+    }
   },
   {
     "id": "prima_little_shepherd",
@@ -7897,7 +11515,16 @@
       "unit": "%",
       "published": true
     },
-    "bagImageSource": "https://www.primaflour.com/product-description/bread-flourlittle-shepherd-brand/"
+    "bagImageSource": "https://www.primaflour.com/product-description/bread-flourlittle-shepherd-brand/",
+    "sourcing": {
+      "protein": {
+        "tier": "mill",
+        "sources": [
+          "https://www.primaflour.com/product-description/bread-flourlittle-shepherd-brand/"
+        ],
+        "checked": "2026-09-20"
+      }
+    }
   },
   {
     "id": "prima_farm_sf",
@@ -7933,7 +11560,16 @@
       "unit": "%",
       "published": true
     },
-    "bagImageSource": "https://www.primaflour.com/product-description/wholegrain-flourprima-farm-brand-superfine-wholegrain-flour/"
+    "bagImageSource": "https://www.primaflour.com/product-description/wholegrain-flourprima-farm-brand-superfine-wholegrain-flour/",
+    "sourcing": {
+      "protein": {
+        "tier": "mill",
+        "sources": [
+          "https://www.primaflour.com/product-description/wholegrain-flourprima-farm-brand-superfine-wholegrain-flour/"
+        ],
+        "checked": "2026-09-20"
+      }
+    }
   },
   {
     "id": "prima_fir_tree",
@@ -7969,7 +11605,16 @@
       "unit": "%",
       "published": true
     },
-    "bagImageSource": "https://www.primaflour.com/product-description/bread-flourprima-fir-tree-brand/"
+    "bagImageSource": "https://www.primaflour.com/product-description/bread-flourprima-fir-tree-brand/",
+    "sourcing": {
+      "protein": {
+        "tier": "mill",
+        "sources": [
+          "https://www.primaflour.com/product-description/bread-flourprima-fir-tree-brand/"
+        ],
+        "checked": "2026-09-20"
+      }
+    }
   },
   {
     "id": "prima_motorcycle",
@@ -8005,7 +11650,16 @@
       "unit": "%",
       "published": true
     },
-    "bagImageSource": "https://www.primaflour.com/product-description/allpurpose-flourprima-motorcycle-brand/"
+    "bagImageSource": "https://www.primaflour.com/product-description/allpurpose-flourprima-motorcycle-brand/",
+    "sourcing": {
+      "protein": {
+        "tier": "mill",
+        "sources": [
+          "https://www.primaflour.com/product-description/allpurpose-flourprima-motorcycle-brand/"
+        ],
+        "checked": "2026-09-20"
+      }
+    }
   },
   {
     "id": "tomiz_haruyokoi",
@@ -8041,7 +11695,16 @@
       "unit": "%",
       "published": true
     },
-    "bagImageSource": "https://world.openfoodfacts.org/product/4932503106544"
+    "bagImageSource": "https://world.openfoodfacts.org/product/4932503106544",
+    "sourcing": {
+      "protein": {
+        "tier": "mill",
+        "sources": [
+          "https://tomiz.com/item/00008703"
+        ],
+        "checked": "2026-09-20"
+      }
+    }
   },
   {
     "id": "tomiz_haruyutaka100",
@@ -8077,7 +11740,16 @@
       "unit": "%",
       "published": true
     },
-    "bagImageSource": "https://online.citysuper.com.hk/products/haruyutaka-bread-flour"
+    "bagImageSource": "https://online.citysuper.com.hk/products/haruyutaka-bread-flour",
+    "sourcing": {
+      "protein": {
+        "tier": "mill",
+        "sources": [
+          "https://tomiz.com/item/00008802"
+        ],
+        "checked": "2026-09-20"
+      }
+    }
   },
   {
     "id": "tomiz_kitanokaori",
@@ -8113,7 +11785,16 @@
       "unit": "%",
       "published": true
     },
-    "bagImageSource": "https://online.citysuper.com.hk/products/tomizawa-kitanokaori-bread-flour-1kg"
+    "bagImageSource": "https://online.citysuper.com.hk/products/tomizawa-kitanokaori-bread-flour-1kg",
+    "sourcing": {
+      "protein": {
+        "tier": "mill",
+        "sources": [
+          "https://tomiz.com/item/00220502"
+        ],
+        "checked": "2026-09-20"
+      }
+    }
   },
   {
     "id": "tomiz_monami",
@@ -8150,7 +11831,16 @@
       "unit": "%",
       "published": true
     },
-    "bagImageSource": "https://online.citysuper.com.hk/products/mon-amie-bread-flour"
+    "bagImageSource": "https://online.citysuper.com.hk/products/mon-amie-bread-flour",
+    "sourcing": {
+      "protein": {
+        "tier": "mill",
+        "sources": [
+          "https://tomiz.com/item/00243203"
+        ],
+        "checked": "2026-09-20"
+      }
+    }
   },
   {
     "id": "ebetsu_type_er",
@@ -8189,7 +11879,16 @@
       "unit": "%",
       "published": true
     },
-    "bagImageSource": "https://www.e-rich.tw/portal_c2_cnt.php?button_num=c2&folder_id=6657&owner_num=c2_23618"
+    "bagImageSource": "https://www.e-rich.tw/portal_c2_cnt.php?button_num=c2&folder_id=6657&owner_num=c2_23618",
+    "sourcing": {
+      "protein": {
+        "tier": "mill",
+        "sources": [
+          "https://tomiz.com/item/00310502"
+        ],
+        "checked": "2026-09-20"
+      }
+    }
   },
   {
     "id": "foricher_bagatelle_t55",
