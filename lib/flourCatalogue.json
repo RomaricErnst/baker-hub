@@ -835,8 +835,33 @@
       },
       "hydration": {
         "tier": "provisional"
+      },
+      "plRange": {
+        "tier": "mill",
+        "sources": [
+          "https://www.mulinocaputo.it/en/products/00-American-super/"
+        ],
+        "checked": "2026-12-09",
+        "quote": "P/L 0,50/0,60"
+      },
+      "usesPublished": {
+        "tier": "mill",
+        "sources": [
+          "https://www.mulinocaputo.it/en/products/00-American-super/"
+        ],
+        "checked": "2026-12-09",
+        "quote": "\"classic American Style pizza, for any type of oven\"; \"specifically designated by Caputo for artisanal American pizza\"",
+        "note": "The page names no style beyond \"American\"; newyork is the app's nearest style."
       }
-    }
+    },
+    "plRange": [
+      0.5,
+      0.6
+    ],
+    "usesPublished": [
+      "newyork",
+      "american_pizza"
+    ]
   },
   {
     "id": "caputo_manitoba",
