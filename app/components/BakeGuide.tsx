@@ -3061,7 +3061,8 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
           ) : panGuide ? <Steps items={ovenSteps(panGuide.bake[l])} /> : (
             <Steps items={roundPizzaBake(ovenType === 'pizza_oven'
               ? ovenSteps(t.raw('bake.pizzaOven.steps') as { bold: string; note: string }[])
-              : t.raw(ovenType === 'electric_pizza' ? 'bake.electricPizza.steps' : ovenType === 'home_oven_steel' ? 'bake.homeSteel.steps' : ovenType === 'home_oven_standard' ? 'bake.homeStandard.steps' : 'bake.default.steps') as { bold: string; note: string }[])} />
+              // Round 57 (6): the grill/broiler named for the reader (ovenTopWord), as in the FAQ.
+              : (t.raw(ovenType === 'electric_pizza' ? 'bake.electricPizza.steps' : ovenType === 'home_oven_steel' ? 'bake.homeSteel.steps' : ovenType === 'home_oven_standard' ? 'bake.homeStandard.steps' : 'bake.default.steps') as { bold: string; note: string }[]).map(item => l === 'en' ? { bold: ovenTopWord(item.bold), note: ovenTopWord(item.note) } : item))} />
           )}
         </Section>
 

@@ -1559,7 +1559,7 @@
         "steps": [
           {
             "bold": "Étalez sur une pelle avec semoule fine",
-            "note": "la semoule roule sous la pâte — l’enfournement glisse au lieu de coller"
+            "note": "appuyez du centre vers l’extérieur pour pousser l’air vers le bord, sans toucher un bord de 1 à 2 cm ; la semoule fait glisser l’enfournement au lieu de coller"
           },
           {
             "bold": "Garnissez vite et enfournez sur la pierre",
@@ -1586,14 +1586,14 @@
         "pitfalls": [
           "Sauter la phase grill : la chaleur du dessus crée le léopardage — sans ça la pizza paraît pâle",
           "Pierre trop basse : doit être sur l’étagère haute",
-          "Préchauffage écourté : l’acier a besoin de 45–60 min"
+          "Préchauffage écourté : four à son maximum, et 45 à 60 min pour que l’acier ou la pierre se charge en chaleur"
         ]
       },
       "homeStandard": {
         "steps": [
           {
             "bold": "Étalez sur une surface farinée, puis posez la pâte sur du papier cuisson",
-            "note": "gardez la forme et l’épaisseur du style de pizza choisi"
+            "note": "appuyez du bout des doigts du centre vers l’extérieur pour pousser l’air vers le bord, sans toucher un bord de 1 à 2 cm : c’est lui qui fera la croûte aérée"
           },
           {
             "bold": "Répartissez les garnitures sans surcharger la pâte",
@@ -1601,7 +1601,7 @@
           },
           {
             "bold": "Glissez-la sur la plaque chaude avec son papier — cuisez au maximum",
-            "note": "grille médiane-haute ; contrôlez dès 8 min, puis poursuivez jusqu’à ce que le dessous soit cuit et coloré"
+            "note": "grille médiane-haute, four à son maximum après un préchauffage complet (45 min ou plus) ; contrôlez dès 8 min"
           },
           {
             "bold": "Tournez à mi-cuisson",
@@ -1609,7 +1609,7 @@
           },
           {
             "bold": "Vérifiez la base : soulevez le bord avec une spatule",
-            "note": "la base doit être dorée et ferme, pas blanche"
+            "note": "dorée et ferme dessous ; si le bord reste pâle, 1 à 2 min sous le gril, sans quitter des yeux"
           }
         ],
         "watchFor": [
@@ -1618,9 +1618,8 @@
           "Croûte : dorée et gonflée sur le rebord — croûte pâle = plus de temps ou température plus haute"
         ],
         "pitfalls": [
-          "Tôle froide : doit être préchauffée sinon la base sera pâle",
-          "Trop de garnitures : empêche la base de cuire",
-          "Température basse : utilisez toujours la température maximale"
+          "Une plaque fine stocke peu de chaleur : la base et le bord colorent moins vite que sur une pierre ou un acier. Le progrès le plus simple : une plaque épaisse retournée, ou un acier à pizza, chauffés 45 à 60 min en haut du four",
+          "Trop de garnitures : empêche la base de cuire"
         ]
       },
       "default": {
