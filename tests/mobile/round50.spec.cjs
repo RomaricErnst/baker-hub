@@ -70,7 +70,7 @@ for(const lang of ['en','fr']){
    await expect(page.locator('body')).toContainText(L('Weekday daytimes','Journées en semaine'));
    // The plan never says "no steps in your busy times" while a row sits in one.
    const busyRows=await page.locator('[data-plan-busy]').count();
-   if(busyRows)await expect(page.locator('[data-line-summary]').first()).not.toContainText(L('No steps in your busy times','Aucune étape pendant vos indisponibilités'));
+   if(busyRows)await expect(page.locator('[data-recipe-plan]').first()).not.toContainText(L('No steps in your busy times','Aucune étape pendant vos indisponibilités'));
    // A returning baker whose profile already has the weekday daytimes: the chip is ticked and the bake has them.
    await page.evaluate(()=>{localStorage.removeItem('bh_session_v1');});
    await page.goto(fr?'/fr':'/');

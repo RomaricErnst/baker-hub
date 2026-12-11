@@ -73,7 +73,7 @@ import { BakeLineList, BakeLineMini, BakeLineStrip, stripShown } from '../compon
 import YeastHelper from '../components/YeastHelper';
 const PizzaParty = dynamic(() => import('../components/PizzaParty'), { ssr: false });
 const SandwichParty = dynamic(() => import('../components/SandwichParty'), { ssr: false });
-import { createSandwichSnapshot, normalizeSandwichSnapshot, switchSandwichFamily, sandwichFamilyForStyle, type SandwichSnapshot } from '../lib/sandwich';
+import { createSandwichSnapshot, normalizeSandwichSnapshot, switchSandwichFamily, bakeSandwichFamily, type SandwichSnapshot } from '../lib/sandwich';
 import FlourPicker from '../components/FlourPicker';
 import PrefermentPicker from '../components/PrefermentPicker';
 import { createClient } from '../lib/supabase/client';
@@ -1248,6 +1248,12 @@ export default function Home() {
   const [starterTimingValid, setStarterTimingValid] = useState(true);
   const [scheduleEditing, setScheduleEditing] = useState(false);
   const [scheduleCandidateValid, setScheduleCandidateValid] = useState(true);
+  // Round 56: a sourdough plan search running in slices (the page stays responsive meanwhile). A recipe asked for during
+  // it is made once its plan is applied (generateQueued), never from the plan it replaces.
+  const [planSearching, setPlanSearching] = useState(false);
+  const planSearchingRef = useRef(false);
+  planSearchingRef.current = planSearching;
+  const generateQueued = useRef<boolean | null>(null);
   // Simple's timing step: a single decision card is waiting for the baker.
   const [simpleDecisionPending, setSimpleDecisionPending] = useState(false);
   // Custom: the clash card is waiting for a choice (same card as Simple's).
@@ -1481,7 +1487,7 @@ export default function Home() {
   const destination=destinationForRoute(activeTab,pizzaPartyTab,sandwichParty.tab);
   const browsingFillings=destination==='batch'&&(batchView==='fillings'||activeTab==='pizzaparty'||activeTab==='sandwiches');
   const hasPizzaFillings=Object.values(pizzaPartyQtys).some(q=>q>0);
-  const hasBreadFillings=!!styleKey&&!!sandwichFamilyForStyle(styleKey)&&(sandwichParty.familyId===sandwichFamilyForStyle(styleKey)||(styleKey==='pain_mie'&&sandwichParty.familyId==='tartine'))&&Object.values(sandwichParty.qtys).some(q=>q>0);
+  const hasBreadFillings=!!styleKey&&!!bakeSandwichFamily(styleKey)&&(sandwichParty.familyId===bakeSandwichFamily(styleKey)||(styleKey==='pain_mie'&&sandwichParty.familyId==='tartine'))&&Object.values(sandwichParty.qtys).some(q=>q>0);
   const hasFillings=bakeType==='pizza'?hasPizzaFillings:hasBreadFillings;
   const firstSelectedPizza=Object.entries(pizzaPartyQtys).find(([,qty])=>qty>0)?.[0];
   const readyTimeEstimate=getServingTimeEstimate({bakeType:bakeType??'pizza',styleKey:styleKey??'',numItems,itemWeight,ovenType:ovenType??'',hasFillings,pizzaOvenTemp:firstSelectedPizza?getPizzaById(firstSelectedPizza)?.ovenTemp:undefined});
@@ -1510,7 +1516,7 @@ export default function Home() {
   const bottomNavCollapsed = false;
   const stickTop = stickyHeadH;
   const pizzaPartyEnabled = bakeType === 'pizza';
-  const sandwichEnabled = bakeType === 'bread' && !!styleKey && !!sandwichFamilyForStyle(styleKey);
+  const sandwichEnabled = bakeType === 'bread' && !!styleKey && !!bakeSandwichFamily(styleKey);
   useEffect(() => { if (activeTab === 'sandwiches' && !sandwichEnabled) setActiveTab('setup'); }, [activeTab, sandwichEnabled]);
   const [pizzasConfirmed, setPizzasConfirmed] = useState(false);
 
@@ -1940,7 +1946,7 @@ export default function Home() {
       setShowResults(true);
     } else {
       const companionTab = session.bakeType === 'pizza' ? 'pizzaparty' : 'sandwiches';
-      setActiveTab(session.activeTab === companionTab && (session.bakeType === 'pizza' || !!session.styleKey && !!sandwichFamilyForStyle(session.styleKey)) ? companionTab : 'setup');
+      setActiveTab(session.activeTab === companionTab && (session.bakeType === 'pizza' || !!session.styleKey && !!bakeSandwichFamily(session.styleKey)) ? companionTab : 'setup');
       if (session.tab === 'custom') {
         setAdvancedStep(session.styleKey ? (session.ovenType ? 3 : 2) : 1);
       } else {
@@ -2013,7 +2019,7 @@ export default function Home() {
         setActiveStep(resume.activeStep);
         setAdvancedStep(resume.advancedStep);
         setSetupOverview(!!resume.setupOverview);
-        if (resume.activeTab) {const route=restoredBakeRoute({...session,...resume},session.bakeType==='pizza'||!!session.styleKey&&!!sandwichFamilyForStyle(session.styleKey));setActiveTab(route.route);setBatchView(route.memory.batchView??'style');setProtocolView(route.memory.protocolView??'dough');setServiceView(route.memory.serviceView??'dough');setFillingsReturn(route.memory.returnTo??null);setPrepReturnToService(route.memory.prepReturnToService??null);setShoppingReturnToFillings(route.memory.shoppingReturnToFillings??false);}
+        if (resume.activeTab) {const route=restoredBakeRoute({...session,...resume},session.bakeType==='pizza'||!!session.styleKey&&!!bakeSandwichFamily(session.styleKey));setActiveTab(route.route);setBatchView(route.memory.batchView??'style');setProtocolView(route.memory.protocolView??'dough');setServiceView(route.memory.serviceView??'dough');setFillingsReturn(route.memory.returnTo??null);setPrepReturnToService(route.memory.prepReturnToService??null);setShoppingReturnToFillings(route.memory.shoppingReturnToFillings??false);}
         if (resume.pizzaPartyTab) setPizzaPartyTab(resume.pizzaPartyTab);
         setReviewMode(!!resume.reviewMode);
         sessionStorage.removeItem('bh_locale_resume');
@@ -3948,12 +3954,12 @@ export default function Home() {
 
   function selectStyle(sk: StyleKey, switchAnswered = false) {
     if (!switchAnswered && recipeGenerated && sk !== styleKey && !styleSwitchAnswered.current && (journalId ?? currentJournalId())) { setSwitchAsk({kind:'style',sk}); return; }
-    const nextFamily = sandwichFamilyForStyle(sk);
+    const nextFamily = bakeSandwichFamily(sk);
     if (bakeType === 'bread' && sandwichParty.familyId !== nextFamily && Object.values(sandwichParty.qtys).some(q=>q>0)
       && !window.confirm(fr ? 'Changer de pain remplace vos garnitures sélectionnées. Continuer ?' : 'Changing bread replaces your selected fillings. Continue?')) return;
     setStyleKey(sk);
     if (sk !== styleKey) setConfirmedSettings(previous => previous.filter(item => item !== 'flour=recipe'));
-    setSandwichParty(previous => switchSandwichFamily(previous, sandwichFamilyForStyle(sk)));
+    setSandwichParty(previous => switchSandwichFamily(previous, bakeSandwichFamily(sk)));
     // A blend style starts on its own flours; leaving one drops its untouched blend.
     const styleBlend = STYLE_DEFAULT_BLENDS[sk];
     if (styleBlend) { setFlourBlend({...styleBlend}); setFlourChosen(false); }
@@ -4220,7 +4226,7 @@ export default function Home() {
     }else if(!styleKey){setBatchView('style');setActiveTab('batch');scrollToStepTop();}else openDestination('organisation');
   }
   function restoreNavigation(source:SessionData) {
-    const restored=restoredBakeRoute(source,source.bakeType==='pizza'||!!source.styleKey&&!!sandwichFamilyForStyle(source.styleKey));
+    const restored=restoredBakeRoute(source,source.bakeType==='pizza'||!!source.styleKey&&!!bakeSandwichFamily(source.styleKey));
     setActiveTab(restored.route);setBatchView(restored.memory.batchView??'style');setProtocolView(restored.memory.protocolView??'dough');setServiceView(restored.memory.serviceView??'dough');setFillingsReturn(restored.memory.returnTo??null);setPrepReturnToService(restored.memory.prepReturnToService??null);setShoppingReturnToFillings(restored.memory.shoppingReturnToFillings??false);
   }
 
@@ -4619,6 +4625,7 @@ export default function Home() {
   }
 
   function handleGenerate(acceptedUpdate = false) {
+    if (planSearchingRef.current) { generateQueued.current = acceptedUpdate; return; }
     if (!styleKey) {
       setActiveTab('batch');setBatchView('style'); setSetupOverview(false);
       if (tab === 'custom') setAdvancedStep(1); else setActiveStep(1);
@@ -4729,6 +4736,19 @@ export default function Home() {
     }
   }
 
+  // Round 56: a recipe asked for while the plan search ran is made once its plan has reached the page (the picker's
+  // validity effects run in the renders after it, hence the short wait).
+  const handleGenerateRef = useRef(handleGenerate);
+  handleGenerateRef.current = handleGenerate;
+  useEffect(()=>{
+    if(planSearching||generateQueued.current===null)return;
+    const timer=setTimeout(()=>{
+      if(planSearchingRef.current||generateQueued.current===null)return;
+      const accepted=generateQueued.current;generateQueued.current=null;
+      handleGenerateRef.current(accepted);
+    },120);
+    return()=>clearTimeout(timer);
+  },[planSearching]);
   // Wait for the scheduler's replan to land in page state before regenerating.
   useEffect(()=>{
     if(!replanReturn||replanReturn.settled||planReplanPending)return;
@@ -4754,7 +4774,7 @@ export default function Home() {
     // Core setup
     setBakeType(r.bake_type as BakeType);
     setStyleKey(r.style_key as StyleKey);
-    setSandwichParty(createSandwichSnapshot(sandwichFamilyForStyle(r.style_key)));
+    setSandwichParty(createSandwichSnapshot(bakeSandwichFamily(r.style_key)));
     setNumItems(r.num_items);
     setItemWeight(r.item_weight);
     setTotalFlourTarget(undefined);
@@ -4998,7 +5018,7 @@ export default function Home() {
       else setActiveTab(savedTab);
       setTimeout(endRestore, 200);
     } else {
-      const earlyCompanion = !rb && ((snap.activeTab === 'pizzaparty' && snap.bakeType === 'pizza') || (snap.activeTab === 'sandwiches' && snap.bakeType === 'bread' && !!snap.styleKey && !!sandwichFamilyForStyle(snap.styleKey)));
+      const earlyCompanion = !rb && ((snap.activeTab === 'pizzaparty' && snap.bakeType === 'pizza') || (snap.activeTab === 'sandwiches' && snap.bakeType === 'bread' && !!snap.styleKey && !!bakeSandwichFamily(snap.styleKey)));
       setActiveTab(earlyCompanion ? snap.activeTab as 'pizzaparty'|'sandwiches' : 'setup');
       setActiveStep(snap.styleKey ? snap.activeStep ?? snap.highestStep ?? 1 : 1); setHighestStep(snap.highestStep ?? 1);
       setAdvancedStep(snap.styleKey ? snap.advancedStep ?? snap.advancedHighestStep ?? 1 : 1); setAdvancedHighestStep(snap.advancedHighestStep ?? 1);
@@ -6048,7 +6068,7 @@ export default function Home() {
   })();
   const journeySummary = recipeGenerated&&eatTime ? `${bakeQuantityLabel(numItems,bakeType,styleKey,fr)} · ${formatBakeDateTime(eatTime,locale)}` : undefined;
   const bakeNavigator = bakeType && !showProductHome ? <BakeNavigator active={browsingFillings?'recipe':destination} fr={fr} onChange={next=>{if(next==='batch'){if(recipeGenerated)openSetupReview();else if(styleKey&&qtyChosen)openDestination('organisation');else openDestination('batch');}else openDestination(next);}} top={stickTop}
-    recipeMeal={pizzaPartyEnabled||(styleKey&&sandwichEnabled)?{label:mealNoun,selected:hasFillings,chosen:mealChosenLabel,active:browsingFillings,onChoose:()=>{
+    recipeMeal={pizzaPartyEnabled||(styleKey&&sandwichEnabled)?{label:mealNoun,pizza:bakeType==='pizza',selected:hasFillings,chosen:mealChosenLabel,active:browsingFillings,onChoose:()=>{
       // From Preparation or Baking & serving, late toppings return to the exact step the baker was on.
       // Elsewhere one Pizzas bar however you arrive (16 Nov 2026 review): after the recipe it is the
       // journey step (‹ Recipe · Shopping list →); before it, back to My bake and on to the recipe.
@@ -6062,9 +6082,9 @@ export default function Home() {
     line={barLineModel&&stripShown(barLineModel)?<BakeLineStrip model={barLineModel} now={barEarly?Math.max(Date.now(),barEarly.at):Date.now()} left={barNowLine?.left} due={!!barNowLine?.due} mixed={!!mixExecution||execution?.method==='none'} until={barNext?(()=>{const t=barStepTitle(barNext.title);return t.charAt(0).toLowerCase()+t.slice(1);})():null} locale={locale}/>:undefined} /> : null;
 
   // Toppings are planned with the dough, before buying: Recipe → Toppings → Shopping list.
-  // A plain loaf (tartine family) goes on to the Shopping list; its tartines stay optional in Your bake
-  // (17 Nov 2026 retention: "Fillings →" on a pain de campagne read as a step every loaf needs).
-  const fillingsStep = !!recipeGenerated && (pizzaPartyEnabled||sandwichEnabled&&sandwichFamilyForStyle(styleKey??'')!=='tartine');
+  // Round 56 (owner): a bread offers its fillings only when it is one of FILLINGS_BREADS (sandwichEnabled); a loaf to
+  // slice has none at all (no row, no navigator entry), so the row is the pizzas' or those breads'.
+  const fillingsStep = !!recipeGenerated && (pizzaPartyEnabled||sandwichEnabled);
   function openToppingsStep(){setFillingsReturn({destination:'shopping',view:'dough',forward:true});setBatchView('fillings');setActiveTab('batch');scrollToStepTop();}
 
   // A clash on a generated plan's times: the choice is in the card above; the bar is the way back to the
@@ -6105,7 +6125,7 @@ export default function Home() {
   const ovenShare = ovenOthers.length ? {others:ovenOthers, leadMin:preheatMin, busyMin:ovenBusyMinutes(bakeType,styleKey,numItems,ovenType), ovenType:ovenType ?? null} : undefined;
   const keepOvenAt = (bakeMs:number) => { ovenKept.current = bakeMs; };
   const renderSimpleScheduler = (extra?: {planInline?: {focus:'mix'|'pref';applyLabel:string;onClose:()=>void};sheetHost?:boolean}) => (
-              <SchedulePicker planInline={extra?.planInline} fasterStyle={tab==='simple'?fasterStyleOption:null} onFasterStyle={k=>selectStyle(k as StyleKey)} bigaStorage={bigaStorage} inputsOnly={!!extra?.sheetHost||!extra?.planInline&&(collectingBakeTime||bakeTimeOnly)} simpleStarterAnswer={simpleStarterAnswer} yeastPctOverride={effectiveYeastOverride} prefYeastPctOverride={effectivePrefYeastOverride} entryNightNode={entryNightView('editor')} planEntry={planEntryFor} entryTimingFor={entryTimingFor} replanPending={planReplanPending} onReplanHandled={()=>setPlanReplanPending(false)} starterBulkFactor={levainBulkFactor} autoStarterPct={yeastType==='sourdough'&&starterPctOverride===undefined?autoStarterPct??null:null} onAutoStarterPctChange={handleAutoStarterPct} canRaiseStarterPct={canRaiseStarterPct} keptStarterPlan={starterFactsKept} holdStarterPct={starterFactsKept&&starterPctOverride===undefined&&autoStarterPct!=null}
+              <SchedulePicker planInline={extra?.planInline} fasterStyle={tab==='simple'?fasterStyleOption:null} onFasterStyle={k=>selectStyle(k as StyleKey)} bigaStorage={bigaStorage} inputsOnly={!!extra?.sheetHost||!extra?.planInline&&(collectingBakeTime||bakeTimeOnly)} simpleStarterAnswer={simpleStarterAnswer} yeastPctOverride={effectiveYeastOverride} prefYeastPctOverride={effectivePrefYeastOverride} entryNightNode={entryNightView('editor')} planEntry={planEntryFor} entryTimingFor={entryTimingFor} replanPending={planReplanPending} onReplanHandled={()=>setPlanReplanPending(false)} onPlanSearchingChange={setPlanSearching} starterBulkFactor={levainBulkFactor} autoStarterPct={yeastType==='sourdough'&&starterPctOverride===undefined?autoStarterPct??null:null} onAutoStarterPctChange={handleAutoStarterPct} canRaiseStarterPct={canRaiseStarterPct} keptStarterPlan={starterFactsKept} holdStarterPct={starterFactsKept&&starterPctOverride===undefined&&autoStarterPct!=null}
                 {...poolishInputs} poolishPeakAtMix={poolishPeakAtMix}
                 mixerCapacityG={mixerCapacityG} itemWeight={itemWeight} wastePct={totalFlourTarget===undefined?wasteAllowance:0}
                 onEditQuantity={() => {setBatchView('quantity'); openDestination('batch'); scrollToStepTop();}}
@@ -6193,7 +6213,7 @@ export default function Home() {
                 enteredYeastShownPct={effectiveYeastOverride!==undefined&&yeastType?Math.round(effectiveYeastOverride*(YEAST_TYPES[yeastType]?.conversion??1)*1000)/1000:undefined}
                 poolishStorage={prefermentType==='poolish'?poolishStorage:'auto'} bigaStorage={bigaStorage}
                 yeastPctOverride={effectiveYeastOverride} prefYeastPctOverride={effectivePrefYeastOverride} entryNightNode={entryNightView('editor')} planEntry={planEntryFor} entryTimingFor={entryTimingFor}
-                replanPending={planReplanPending} onReplanHandled={()=>setPlanReplanPending(false)} starterBulkFactor={levainBulkFactor} autoStarterPct={yeastType==='sourdough'&&starterPctOverride===undefined?autoStarterPct??null:null} onAutoStarterPctChange={handleAutoStarterPct} canRaiseStarterPct={canRaiseStarterPct} keptStarterPlan={starterFactsKept} holdStarterPct={starterFactsKept&&starterPctOverride===undefined&&autoStarterPct!=null}
+                replanPending={planReplanPending} onReplanHandled={()=>setPlanReplanPending(false)} onPlanSearchingChange={setPlanSearching} starterBulkFactor={levainBulkFactor} autoStarterPct={yeastType==='sourdough'&&starterPctOverride===undefined?autoStarterPct??null:null} onAutoStarterPctChange={handleAutoStarterPct} canRaiseStarterPct={canRaiseStarterPct} keptStarterPlan={starterFactsKept} holdStarterPct={starterFactsKept&&starterPctOverride===undefined&&autoStarterPct!=null}
                 mixerCapacityG={mixerCapacityG} itemWeight={itemWeight} wastePct={totalFlourTarget===undefined?wasteAllowance:0}
                 onEditQuantity={() => {setBatchView('quantity'); openDestination('batch'); scrollToStepTop();}}
                 mixingBatches={selectedMixingBatches}
@@ -7178,7 +7198,7 @@ export default function Home() {
                   units={units}
                   locale={locale}
                   onNavigateToFillings={hasBreadFillings?()=>{setServiceView('fillings');openDestination('service');}:undefined}
-                  fillingsActionLabel={sandwichFamilyForStyle(styleKey??'')==='tartine'?(fr?'Assembler mes tartines':'Assemble my toasts'):(fr?'Assembler mes sandwichs':'Assemble my sandwiches')}
+                  fillingsActionLabel={bakeSandwichFamily(styleKey??'')==='tartine'?(fr?'Assembler mes tartines':'Assemble my toasts'):(fr?'Assembler mes sandwichs':'Assemble my sandwiches')}
                   pizzaActionLabel={hasFillings?(fr?'Commencer la cuisson des pizzas':'Start cooking the pizzas'):(fr?'Choisir mes pizzas':'Choose my pizzas')}
                   pizzasChosen={hasFillings}
                   onNavigateToPizzaParty={pizzaPartyEnabled ? ()=>{if(hasFillings){setServiceView('fillings');openDestination('service');}else openLateFillings();} : undefined}
@@ -8054,7 +8074,7 @@ export default function Home() {
                   units={units}
                   locale={locale}
                   onNavigateToFillings={hasBreadFillings?()=>{setServiceView('fillings');openDestination('service');}:undefined}
-                  fillingsActionLabel={sandwichFamilyForStyle(styleKey??'')==='tartine'?(fr?'Assembler mes tartines':'Assemble my toasts'):(fr?'Assembler mes sandwichs':'Assemble my sandwiches')}
+                  fillingsActionLabel={bakeSandwichFamily(styleKey??'')==='tartine'?(fr?'Assembler mes tartines':'Assemble my toasts'):(fr?'Assembler mes sandwichs':'Assemble my sandwiches')}
                   pizzaActionLabel={hasFillings?(fr?'Commencer la cuisson des pizzas':'Start cooking the pizzas'):(fr?'Choisir mes pizzas':'Choose my pizzas')}
                   pizzasChosen={hasFillings}
                   onNavigateToPizzaParty={pizzaPartyEnabled ? ()=>{if(hasFillings){setServiceView('fillings');openDestination('service');}else openLateFillings();} : undefined}
@@ -8122,7 +8142,7 @@ export default function Home() {
         )}
 
       {bakeType==='bread' && (sandwichEnabled||destination==='shopping') && <div style={{display:companionVisible?'block':'none',paddingBottom:24}}>
-        <SandwichParty onRepeat={repeatCurrentRecipe} resultNotes={resultNotes} onResultNotesChange={setResultNotes} onSave={saveCurrentSession} onShare={shareCurrentSession} sessionSaved={sessionSaved && !!user} isFr={locale === 'fr'} styleKey={styleKey} snapshot={sandwichParty}
+        <SandwichParty bakeFillingsOnly onRepeat={repeatCurrentRecipe} resultNotes={resultNotes} onResultNotesChange={setResultNotes} onSave={saveCurrentSession} onShare={shareCurrentSession} sessionSaved={sessionSaved && !!user} isFr={locale === 'fr'} styleKey={styleKey} snapshot={sandwichParty}
           onBackToRecipe={fillingsStep&&sandwichEnabled&&hasFillings?openToppingsStep:()=>openDestination('recipe')}
           backLabel={fillingsStep&&sandwichEnabled&&hasFillings?(fr?'Retour aux garnitures':'Back to Fillings'):undefined}
           onChange={setSandwichParty} phase={companionPhase==='bake'?'serve':companionPhase} onPhaseChange={openCompanionPhase} onSelectionBack={backFromFillings} onSelectionDone={finishFillings} selectionDoneLabel={fillingsDoneLabel} skipLabel={fillingsSkipLabel} selectionForward={fillingsForward} selectionBackLabel={fillingsReturn?.forward?(fr?'Retour à la recette':'Back to Recipe'):undefined} directSelectionReturn={!!fillingsReturn} onPrepProgress={setFillingsProgress} prepContinueLabel={prepContinueLabel} active={companionVisible} hideNavigation doughConfigured={recipeGenerated} breadIngredients={recipeGenerated ? sandwichDoughIngredients : []} units={units}

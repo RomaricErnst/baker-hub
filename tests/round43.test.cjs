@@ -1,4 +1,5 @@
 // Round 43: the Bake Line (owner: Vertical line + Dough route's big durations). The geometry is pure and
+globalThis.__bhSearchSync=true; // round 56: a replan's plan is read at once here (in the app it runs in slices)
 // display-only: it reads the arrays the plan's rows and the .ics calendar read, and never changes a plan.
 const {test}=require('node:test'),assert=require('node:assert/strict');
 const fs=require('node:fs'),path=require('node:path'),ts=require('typescript');
@@ -160,14 +161,16 @@ test('horizontal zooms: a shared scale for options, compression with breaks for 
  const xs=bar.dots.map(d=>d.x);assert.deepEqual([...xs].sort((p,q)=>p-q),xs);
 });
 
-test('render: the rows are the list, the rail is aria-hidden, a hidden summary leads; no red, no "Work"',()=>{
+test('render: the rows are the list, the rail is aria-hidden, no summary sentence (round 56); no red, no "Work"',()=>{
  const {model}=lineFor(plan());
  const html=renderToStaticMarkup(React.createElement(BakeLineList,{model,fr:false,renderRow:r=>React.createElement('span',null,r.labels.join(' · '))}));
- assert.match(html,/^<div data-bake-line="true"><p class="bh-visually-hidden" data-line-summary="true">Fri 6:00pm to Sat 7:30pm/);
+ // Round 56 (owner): the summary sentence said the rows again; the gaps' words are read between the rows instead.
+ assert.doesNotMatch(html,/data-line-summary/);
+ assert.match(html,/^<div data-bake-line="true"><div>/);
  assert.equal((html.match(/<li data-line-row=/g)||[]).length,model.rows.length);
- // The gaps are list items hidden from screen readers.
- assert.equal((html.match(/<li data-line-gap/g)||[]).length,0);
- assert.ok((html.match(/<li aria-hidden="true" data-line-gap/g)||[]).length>0);
+ // The gaps with words are read (their rail is hidden); a gap without words stays hidden.
+ assert.ok((html.match(/<li data-line-gap/g)||[]).length>0);
+ assert.match(html,/<li data-line-gap[^>]*><div[^>]*><span aria-hidden="true"/);
  assert.match(html,/data-line-spell-label="true"[^>]*>Fridge · 18 h 45</);
  assert.match(html,/Asleep 11pm–7am<span data-line-busy-note="true"> · nothing to do until 3:30pm/);
  assert.doesNotMatch(html,/#?(?:red|C4522A|ff0000)|⚠|Work/i);

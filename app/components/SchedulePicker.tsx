@@ -241,6 +241,8 @@ interface DerivedStarterState {
 interface WarmupInputs {targetDoughTemp?:number; prefermentFlourPct?:number; doughMassG?:number; hydrationPct?:number; flourTempC?:number}
 interface SchedulePickerProps extends WarmupInputs {
   inputsOnly?: boolean;
+  /** Round 56: a sourdough plan search is running in slices (true) or has applied its plan (false). */
+  onPlanSearchingChange?: (searching: boolean) => void;
   startTime: Date;
   eatTime: Date | null;
   blocks: AvailabilityBlock[];
@@ -2351,7 +2353,22 @@ export default function SchedulePicker(props: SchedulePickerProps) {
 /** Most work the later-bake search may do before it shows what it found (round 28, B1). */
 const TARGET_SEARCH_BUDGET_MS = 8000;
 const REPLAN_SEARCH_BUDGET_MS = 4000;
-function FermentedSchedulePicker({ starterLocationAnswered = true, starterMatureAnswered = true, afterBakeInput, onUseCalculatedYeast,fasterStyle,onFasterStyle, enteredYeastShownPct, schedulerSection = 'all', simpleStarterAnswer = null, starterBulkFactor = 1, autoStarterPct = null, onAutoStarterPctChange, keptStarterPlan = false, holdStarterPct = false, canRaiseStarterPct, otherBakeBusy = NO_BLOCKS, fridgeTimeH = null, replanPending = false, onReplanHandled, yeastPctOverride, prefYeastPctOverride, entryNightNode, planEntry, entryTimingFor, poolishStorage = 'auto', bigaStorage = 'auto', poolishPeakAtMix, onSimpleDecisionChange, prefermentFlourPct,doughMassG,hydrationPct,flourTempC,targetDoughTemp, inputsOnly=false, planInline, decisionSheet=false, onDecisionSheetClose, onDecisionSheetBack, completedMixAt, execution, validateMadeFormula, replanRequested=false, onAcceptReplan, onCancelReplan, startTime, eatTime, blocks, preheatMin, exitLeadMin, preheatExtraMin = 0, ovenShare, onOvenKept, mixerType = 'hand', numItems, mixingBatches = 1, mixerCapacityG, itemWeight, wastePct = 0, onEditQuantity, confirmedPlan = false, timingOverrides = {}, styleKey, kitchenTemp, schedule, onChange, bakeType = 'pizza', isSourdough = false, onFeedTimeChange, onStarterEventsChange, savedStarterEvents = [], prefermentType = 'none', onPrefermentValidityChange, onScheduleValidityChange, onPrefOffsetChange, onPrefGoesInFridgeChange, onFridgeOutTimeChange, onUsingPeak2Change, onFeed2TimeChange, onStarterFridgeInTimeChange, onStarterStateChange, starterLocation: starterLocationProp, planningMode: planningModeProp, lastFedTime: lastFedTimeProp, knownPeakTime: knownPeakTimeProp, onStarterLocationChange, onPlanningModeChange, onLastFedTimeChange, onKnownPeakTimeChange, hasNotFedYet: hasNotFedYetProp = null, onHasNotFedYetChange, lastFedAge: lastFedAgeProp, starterMature: starterMatureProp, starterHasRye: starterHasRyeProp, onStarterMatureChange, onStarterHasRyeChange, onLastFedAgeChange, lastFeedRatio: lastFeedRatioProp, onLastFeedRatioChange, nextFeedRatio: nextFeedRatioProp, onNextFeedRatioChange, nextFeedRatioOverride: nextFeedRatioOverrideProp, onNextFeedRatioOverrideChange, ratioMode: ratioModeProp, onRatioModeChange, onStarterPeakTimeChange, starterTimingValid: starterTimingValidProp = true, onStarterTimingValidityChange, mode = 'custom', readyTimeOffsetMinutes, readyTimeLabel, readyTimeNote, onReady, onEditingChange, fridgeTemp = 6, sessionRestored = false, savedPrefOffsetHours, savedPrefGoesInFridge, recipeGenerated = false, flourStrength = 1.0, startTimeInPast = false, tang = 'balanced', onTangChange ,planLadder}: SchedulePickerProps) {
+/** Round 56 (owner: the search never freezes the page): a search that yields between its probes (one starter plan or
+ * one dough draft each), so it can run in slices (`startReplanJob`, the later-bake search) or at once (`runSync`). */
+type SearchWork<T> = Generator<void, T, void>;
+function runSync<T>(work: SearchWork<T>): T { let step = work.next(); while (!step.done) step = work.next(); return step.value; }
+/** Most work one slice of a search does before the page has the thread back. */
+const SEARCH_SLICE_MS = 40;
+/** The next task, after the browser has had its turn (input, paint): a message, else a timeout. */
+function nextTask(fn: () => void) {
+  if (typeof MessageChannel === 'undefined') { setTimeout(fn, 0); return; }
+  const channel = new MessageChannel();
+  channel.port1.onmessage = () => { channel.port1.close(); fn(); };
+  channel.port2.postMessage(null);
+}
+/** The sourdough replan in progress (one at a time across pickers: a newer one supersedes it). */
+let activeReplanJob: { async: boolean; cancel: () => void; drain: () => void } | null = null;
+function FermentedSchedulePicker({ onPlanSearchingChange, starterLocationAnswered = true, starterMatureAnswered = true, afterBakeInput, onUseCalculatedYeast,fasterStyle,onFasterStyle, enteredYeastShownPct, schedulerSection = 'all', simpleStarterAnswer = null, starterBulkFactor = 1, autoStarterPct = null, onAutoStarterPctChange, keptStarterPlan = false, holdStarterPct = false, canRaiseStarterPct, otherBakeBusy = NO_BLOCKS, fridgeTimeH = null, replanPending = false, onReplanHandled, yeastPctOverride, prefYeastPctOverride, entryNightNode, planEntry, entryTimingFor, poolishStorage = 'auto', bigaStorage = 'auto', poolishPeakAtMix, onSimpleDecisionChange, prefermentFlourPct,doughMassG,hydrationPct,flourTempC,targetDoughTemp, inputsOnly=false, planInline, decisionSheet=false, onDecisionSheetClose, onDecisionSheetBack, completedMixAt, execution, validateMadeFormula, replanRequested=false, onAcceptReplan, onCancelReplan, startTime, eatTime, blocks, preheatMin, exitLeadMin, preheatExtraMin = 0, ovenShare, onOvenKept, mixerType = 'hand', numItems, mixingBatches = 1, mixerCapacityG, itemWeight, wastePct = 0, onEditQuantity, confirmedPlan = false, timingOverrides = {}, styleKey, kitchenTemp, schedule, onChange, bakeType = 'pizza', isSourdough = false, onFeedTimeChange, onStarterEventsChange, savedStarterEvents = [], prefermentType = 'none', onPrefermentValidityChange, onScheduleValidityChange, onPrefOffsetChange, onPrefGoesInFridgeChange, onFridgeOutTimeChange, onUsingPeak2Change, onFeed2TimeChange, onStarterFridgeInTimeChange, onStarterStateChange, starterLocation: starterLocationProp, planningMode: planningModeProp, lastFedTime: lastFedTimeProp, knownPeakTime: knownPeakTimeProp, onStarterLocationChange, onPlanningModeChange, onLastFedTimeChange, onKnownPeakTimeChange, hasNotFedYet: hasNotFedYetProp = null, onHasNotFedYetChange, lastFedAge: lastFedAgeProp, starterMature: starterMatureProp, starterHasRye: starterHasRyeProp, onStarterMatureChange, onStarterHasRyeChange, onLastFedAgeChange, lastFeedRatio: lastFeedRatioProp, onLastFeedRatioChange, nextFeedRatio: nextFeedRatioProp, onNextFeedRatioChange, nextFeedRatioOverride: nextFeedRatioOverrideProp, onNextFeedRatioOverrideChange, ratioMode: ratioModeProp, onRatioModeChange, onStarterPeakTimeChange, starterTimingValid: starterTimingValidProp = true, onStarterTimingValidityChange, mode = 'custom', readyTimeOffsetMinutes, readyTimeLabel, readyTimeNote, onReady, onEditingChange, fridgeTemp = 6, sessionRestored = false, savedPrefOffsetHours, savedPrefGoesInFridge, recipeGenerated = false, flourStrength = 1.0, startTimeInPast = false, tang = 'balanced', onTangChange ,planLadder}: SchedulePickerProps) {
   // A baker-chosen starter % lengthens or shortens the levain room-temperature
   // bulk (starterBulkFactor). The solver windows add the same hours the
   // schedule builder does, so scoring, card and chart stay on one bulk.
@@ -2383,6 +2400,65 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
   // requested bake's last pass and the suggestions' last lever (sameDayRef). A plan already at a mix that close to the
   // bake (a pinned or displayed mix within the same-day window) is judged on that window: cold plans start ≥ 10 h ahead.
   const sameDayRef = useRef(false);
+  // Round 56: the probe settings a search sets for its own probes. A search in slices keeps its own values between its
+  // slices; everything else (renders, the other search) sees them at rest.
+  const searchProbeRefs = [probeBulkFactorRef, probeRatioRef, probeRevivalFromMixRef, revivalRetryRef, holdLaterRef, probeRevivalAtRef, sameDayRef, searchDeadlineRef, feedFreeSeenRef] as Array<{ current: unknown }>;
+  const [planSearching, setPlanSearching] = useState(false);
+  /** One slice of a search: its probe settings in, work up to SEARCH_SLICE_MS, its settings out (kept when it ends). */
+  function searchSlicer<T>(work: SearchWork<T>, budgetShift: boolean) {
+    let state = searchProbeRefs.map(ref => ref.current);
+    let pausedAt: number | null = null;
+    return (sliceMs = SEARCH_SLICE_MS): { done: true; value: T } | { done: false } => {
+      const outside = searchProbeRefs.map(ref => ref.current);
+      searchProbeRefs.forEach((ref, i) => { ref.current = state[i]; });
+      const started = performance.now();
+      // The replan's budget counts its work, not the time the page had between slices.
+      if (budgetShift && pausedAt != null && searchDeadlineRef.current != null) searchDeadlineRef.current += started - pausedAt;
+      let step: IteratorResult<void, T>;
+      try { do step = work.next(); while (!step.done && performance.now() - started < sliceMs); }
+      catch (error) { searchProbeRefs.forEach((ref, i) => { ref.current = outside[i]; }); throw error; }
+      if (step.done) return { done: true, value: step.value };
+      state = searchProbeRefs.map(ref => ref.current);
+      searchProbeRefs.forEach((ref, i) => { ref.current = outside[i]; });
+      pausedAt = performance.now();
+      return { done: false };
+    };
+  }
+  /** A sourdough replan: its first slice now (most finish in it, as before), the rest between frames, "Finding a
+   * time…" meanwhile; a newer replan cancels it. Its plan is applied by its last slice; `onDone` runs after. */
+  function startReplanJob(work: SearchWork<void>, onDone?: () => void) {
+    // A replan asked for in the same task as the one before it (the effects of one commit) runs after that one's plan is
+    // applied, as when every replan ran at once: the one before is finished first (`drain`). A replan already running
+    // between frames is stale once a newer one is asked for: it is cancelled.
+    if (activeReplanJob) { if (activeReplanJob.async) activeReplanJob.cancel(); else activeReplanJob.drain(); }
+    let cancelled = false;
+    const slice = searchSlicer(work, true);
+    const job = { async: false, cancel: () => { cancelled = true; }, drain: () => {} };
+    activeReplanJob = job;
+    const settled = () => { if (activeReplanJob === job) activeReplanJob = null; setPlanSearching(false); onPlanSearchingChange?.(false); };
+    const finish = () => { settled(); onDone?.(); };
+    // Unit harnesses that read the plan at once may ask for the whole search in one slice (globalThis.__bhSearchSync).
+    const sync = !!(globalThis as unknown as { __bhSearchSync?: boolean }).__bhSearchSync;
+    let first: boolean;
+    try { first = slice(sync ? Infinity : SEARCH_SLICE_MS).done; } catch (error) { settled(); throw error; }
+    if (first) { finish(); return; }
+    job.drain = () => {
+      cancelled = true;
+      let done = false;
+      try { while (!done) done = slice(Infinity).done; } catch (error) { settled(); throw error; }
+      finish();
+    };
+    setPlanSearching(true); onPlanSearchingChange?.(true);
+    // A picker that unmounts lets its replan finish: the page still gets the plan (a newer replan cancels it).
+    const resume = () => {
+      if (cancelled) return;
+      job.async = true;
+      let done: boolean;
+      try { done = slice().done; } catch (error) { settled(); throw error; }
+      if (done) finish(); else nextTask(resume);
+    };
+    nextTask(resume);
+  }
   const sameDayWindow = (factor = solverBulkFactor()) => isSourdough && styleKey ? sameDayLevainWindowH(styleKey, kitchenTemp, factor, preheatMin, mixerType, numItems, mixingBatches) : null;
   const sameDayAt = (mixMs: number | null | undefined, bakeMs: number) => {
     const w = sameDayWindow();
@@ -2695,7 +2771,19 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
   // blocks prop — the prop can lag pill toggles (observed live: a feed at
   // 11am flagged as blocked by a Work block the baker had just switched off).
   const lastSolvedBlocksRef = useRef<AvailabilityBlock[] | null>(null);
+  // Round 56: while a replan runs in slices its plan is not applied yet; the ratio it recommends is read once it is (as
+  // when the replan ran at once), never the recommendation of the plan it replaces.
+  const ratioDeferredRef = useRef(false);
   useEffect(() => {
+    if (planSearching) { ratioDeferredRef.current = true; return; }
+    applyRecommendedRatio();
+  }, [solverResult?.recommendedNextFeedRatio, nextFeedRatioOverride, ratioMode]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (planSearching || !ratioDeferredRef.current) return;
+    ratioDeferredRef.current = false;
+    applyRecommendedRatio();
+  }, [planSearching]); // eslint-disable-line react-hooks/exhaustive-deps
+  function applyRecommendedRatio() {
     if (ratioMode === 'keep') return;
     if (nextFeedRatioOverride !== null) return;
     const rec = solverResult?.recommendedNextFeedRatio;
@@ -2712,7 +2800,7 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
     if (hist.length > 4) hist.shift();
     setNextFeedRatio(rec);
     onNextFeedRatioChange?.(rec);
-  }, [solverResult?.recommendedNextFeedRatio, nextFeedRatioOverride, ratioMode]); // eslint-disable-line react-hooks/exhaustive-deps
+  }
 
   // StarterState kept for BakeGuide compat — derived from new vars
   const starterState: StarterState = starterLocation === 'fridge'
@@ -3174,7 +3262,8 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
     // Sourdough replans through the full starter search (it owns its pins).
     const t = setTimeout(() => {
       const starterIncomplete = planningMode==='last_fed'&&(!lastFedTime||lastFedAge===null) || planningMode==='know_peak'&&!knownPeakTime;
-      if (isSourdough) { if (!startTimeInPast && !starterIncomplete) replanCurrentSchedule(solverBlocksRef.current, manualTimesRef.current, true); }
+      // Round 56: a sourdough replan may finish in later slices; the page hears it is handled once its plan is applied.
+      if (isSourdough) { if (!startTimeInPast && !starterIncomplete) { replanCurrentSchedule(solverBlocksRef.current, manualTimesRef.current, true, false, () => onReplanHandled?.()); return; } }
       else computeAndApplyRecommendation(solverBlocksRef.current, pendingEatTime);
       onReplanHandled?.();
     }, 0);
@@ -3238,12 +3327,13 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
     // localBlocks and the prop lags a render. The old comment here asserted
     // the opposite, and that is what let the mount-time solve run without the
     // default night blockers.
-    replanCurrentSchedule(solverBlocksRef.current,manualTimesRef.current,true);
     // Restore startComputed so the plan panel is visible after session restore
-    // or bake-time change — the solver ran, so we have a result to show.
-    if (lastFedAge !== null || (planningMode === 'know_peak' && knownPeakTime)) {
-      setStartComputed(!sourdoughPlanBlockedRef.current);
-    }
+    // or bake-time change — the solver ran, so we have a result to show (round 56: once its plan is applied).
+    replanCurrentSchedule(solverBlocksRef.current,manualTimesRef.current,true,false,()=>{
+      if (lastFedAge !== null || (planningMode === 'know_peak' && knownPeakTime)) {
+        setStartComputed(!sourdoughPlanBlockedRef.current);
+      }
+    });
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lastFedTime, knownPeakTime, starterLocation, planningMode,
       starterMature, starterHasRye, lastFeedRatio, tang, eatTimeSet, pendingEatTime,
@@ -7440,10 +7530,10 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
   }
 
   /** Bounded fixed-bake search; the caller alone commits a validated result. */
-  function replanStarter(candidateBlocks:AvailabilityBlock[],overrides:TimingOverrides,holdRatio=false) {
+  function* replanStarterG(candidateBlocks:AvailabilityBlock[],overrides:TimingOverrides,holdRatio=false):SearchWork<ReturnType<typeof evaluateStarterCandidate>|null> {
     if(startTimeInPast||resumeFrozenRef.current||+pendingEatTime<=Date.now()||isTimeBlocked(pendingEatTime,candidateBlocks))return null;
     const pins:StarterPins={mix:overrides.mix??null,feed:overrides.feed??null,refresh:overrides.refresh??null};
-    let checked=searchStarterCandidate(pins,candidateBlocks,Object.keys(overrides).length>0,pendingEatTime,true,holdRatio);
+    let checked=yield* searchStarterCandidateG(pins,candidateBlocks,Object.keys(overrides).length>0,pendingEatTime,true,holdRatio);
     if(replanRequested&&checked){
       const missed=checked.probe.result?.starterEvents.find(event=>['refresh','intermediate_refresh','pre_mix'].includes(event.kind)&&+event.time<=Date.now());
       if(missed){
@@ -7453,7 +7543,7 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
         const first=(Math.floor(Date.now()/900000)+1)*900000;
         checked=null;
         for(let at=first;at<=first+3*900000&&!checked;at+=900000){
-          const candidate=searchStarterCandidate({...pins,[key]:at},candidateBlocks,false);
+          const candidate=yield* searchStarterCandidateG({...pins,[key]:at},candidateBlocks,false);
           if(candidate&&candidate.probe.result?.starterEvents.every(event=>!['refresh','intermediate_refresh','pre_mix'].includes(event.kind)||+event.time>Date.now()))checked=candidate;
         }
       }
@@ -7461,24 +7551,28 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
     return checked;
   }
 
+  /** Round 56: the sync form, for callers that need the answer now (the search's slices: searchStarterCandidateG). */
   function searchStarterCandidate(pins:StarterPins,candidateBlocks:AvailabilityBlock[],preserveStorage=true,candidateBake:Date=pendingEatTime,ratios=false,holdRatio=false) {
+    return runSync(searchStarterCandidateG(pins,candidateBlocks,preserveStorage,candidateBake,ratios,holdRatio));
+  }
+  function* searchStarterCandidateG(pins:StarterPins,candidateBlocks:AvailabilityBlock[],preserveStorage=true,candidateBake:Date=pendingEatTime,ratios=false,holdRatio=false):SearchWork<ReturnType<typeof evaluateStarterCandidate>|null> {
     // Pass A is the established search, unchanged: whatever it finds is the plan.
     // holdRatio: a plan found at the current ratio keeps it (it recommends that
     // ratio), so a raised-levain plan is not re-timed by the ratio-apply effect.
-    const atRatio=(ratio:typeof nextFeedRatio|null)=>{
+    const atRatio=function*(ratio:typeof nextFeedRatio|null):SearchWork<ReturnType<typeof evaluateStarterCandidate>|null>{
       const previous=probeRatioRef.current;
       if(ratio!==null)probeRatioRef.current=ratio;
-      try{return searchStarterCandidateAtRatio(pins,candidateBlocks,preserveStorage,candidateBake);}finally{probeRatioRef.current=previous;}
+      try{return yield* searchStarterCandidateAtRatioG(pins,candidateBlocks,preserveStorage,candidateBake);}finally{probeRatioRef.current=previous;}
     };
-    const found=atRatio(holdRatio&&probeRatioRef.current===null?nextFeedRatio:null);
+    const found=yield* atRatio(holdRatio&&probeRatioRef.current===null?nextFeedRatio:null);
     // Whichever pass found the requested bake's plan, a lighter run-up is preferred when it fits, and in Simple a
     // mix whose dough goes into the fridge once (oneTripLevain).
-    const lighter=(plan:ReturnType<typeof searchStarterCandidateAtRatio>)=>{
+    const lighter=function*(plan:ReturnType<typeof evaluateStarterCandidate>|null):SearchWork<ReturnType<typeof evaluateStarterCandidate>|null>{
       if(!plan||!ratios||probeRatioRef.current!==null||revivalRetryRef.current)return plan;
-      const one=oneTripLevain(plan,pins,candidateBlocks,preserveStorage,candidateBake)??plan;
-      return eveningRevival(one,pins,candidateBlocks,preserveStorage,candidateBake,holdRatio)??one;
+      const one=(yield* oneTripLevainG(plan,pins,candidateBlocks,preserveStorage,candidateBake))??plan;
+      return (yield* eveningRevivalG(one,pins,candidateBlocks,preserveStorage,candidateBake,holdRatio))??one;
     };
-    if(found&&ratios&&probeRatioRef.current===null&&!revivalRetryRef.current)return lighter(found);
+    if(found&&ratios&&probeRatioRef.current===null&&!revivalRetryRef.current)return yield* lighter(found);
     if(found||!ratios||probeRatioRef.current!==null||revivalRetryRef.current)return found;
     // Fallback passes, for the requested bake only (replanStarter), when pass A
     // finds nothing (17 Nov 2026 cool-kitchen review: an evening mix after work
@@ -7488,17 +7582,17 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
     //     never in 'keep' or with a chosen ratio.
     // Every fallback probe recommends the ratio it was solved at, so the plan and
     // the applied ratio agree.
-    let fallback:ReturnType<typeof searchStarterCandidateAtRatio>=null;
+    let fallback:ReturnType<typeof evaluateStarterCandidate>|null=null;
     revivalRetryRef.current=true;
     try{
-      fallback=atRatio(nextFeedRatio);
+      fallback=yield* atRatio(nextFeedRatio);
       if(!fallback&&ratioMode==='recommend'&&nextFeedRatioOverride===null&&planningMode==='last_fed'){
         const order=([1,2,4,5,10] as const).filter(r=>r!==nextFeedRatio)
           .sort((a,b)=>Math.abs(Math.log(a/lastFeedRatio))-Math.abs(Math.log(b/lastFeedRatio))||a-b);
-        for(const r of order){const checked=atRatio(r);if(checked){fallback=checked;break;}}
+        for(const r of order){const checked=yield* atRatio(r);if(checked){fallback=checked;break;}}
       }
     }finally{revivalRetryRef.current=false;}
-    return lighter(fallback);
+    return yield* lighter(fallback);
   }
 
   /** The starter and dough steps of a plan inside the baker's busy times (rule E1, as the sheet counts them). */
@@ -7521,7 +7615,7 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
    *  first (a feed cannot clear a fold); each with the bake-relative revival and, for a fridge starter that needs one,
    *  the revival started from that mix; then the other feed ratios for the best mixes (recommend mode, no chosen ratio).
    *  Returns null when nothing has fewer busy steps than the plan given. */
-  function fewestBusyPlan(current:ReturnType<typeof evaluateStarterCandidate>|null,candidateBlocks:AvailabilityBlock[]){
+  function* fewestBusyPlanG(current:ReturnType<typeof evaluateStarterCandidate>|null,candidateBlocks:AvailabilityBlock[]):SearchWork<ReturnType<typeof evaluateStarterCandidate>|null>{
     const hour=3600000,now=Date.now(),step=1800000;
     const base=current?.probe.result?null:evaluateStarterCandidate({mix:null,feed:null,refresh:null},candidateBlocks,undefined,false);
     const ref=current?.probe.result?current:base;
@@ -7565,6 +7659,7 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
     const from=Math.max(now+1,+pendingEatTime-result.sourdoughSweetFrom*hour),to=+pendingEatTime-result.sourdoughSweetTo*hour;
     const mixes:{at:number;dough:number}[]=[];
     for(let at=Math.ceil(from/step)*step;at<=to&&mixes.length<64;at+=step){
+      yield;
       const dough=assessScheduleDraft({planLadder,starterFactor:solverBulkFactor(),isSourdough:true,start:new Date(at),bake:pendingEatTime,from:new Date(from),to:new Date(to),
         blocks:candidateBlocks,kitchenTemp,preheatMin,preheatExtraMin,mixerType,styleKey,numItems,mixingBatches,now,methodValid:true});
       if(!dough.schedule)continue;
@@ -7572,21 +7667,22 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
     }
     mixes.sort((a,b)=>a.dough-b.dough||Math.abs(a.at-anchor)-Math.abs(b.at-anchor));
     const revival=planningMode==='last_fed'&&starterLocation==='fridge'&&lastFedAge!==null&&revivalCycles(lastFedAge,starterMature,tang)>=1;
-    const tryAt=(at:number)=>{
+    const tryAt=function*(at:number):SearchWork<void>{
+      yield;
       const tries=[evaluateStarterCandidateOnce({mix:at,feed:null,refresh:null},candidateBlocks,undefined,false,undefined,pendingEatTime)];
-      if(revival){probeRevivalFromMixRef.current=true;try{tries.push(evaluateStarterCandidateOnce({mix:at,feed:null,refresh:null},candidateBlocks,undefined,false,undefined,pendingEatTime));}finally{probeRevivalFromMixRef.current=false;}}
+      if(revival){yield;probeRevivalFromMixRef.current=true;try{tries.push(evaluateStarterCandidateOnce({mix:at,feed:null,refresh:null},candidateBlocks,undefined,false,undefined,pendingEatTime));}finally{probeRevivalFromMixRef.current=false;}}
       for(const c of tries){if(!usable(c)||+c.probe.start!==at)continue;if(falseGreen(c))continue;const f=wrap(c);if(start&&(f.busy.starter>start.busy.starter||start.green&&!f.green))continue;if(!best||better(f,best)<0)best=f;}
     };
     const top:number[]=[];
     // At most 24 mixes are solved (each solve is the whole starter plan).
     for(const m of mixes.slice(0,24)){
       if(best&&m.dough>best.busy.total)break; // a mix's dough clashes alone already exceed the best plan
-      tryAt(m.at);if(top.length<4)top.push(m.at);
+      yield* tryAt(m.at);if(top.length<4)top.push(m.at);
     }
     const ratioOf=(f:Found)=>f.c.probe.result?.starterEvents.filter(e=>e.kind==='pre_mix').at(-1)?.feedingRatio??probeRatioRef.current??nextFeedRatio;
     if(ratioMode==='recommend'&&nextFeedRatioOverride===null&&planningMode==='last_fed'&&best&&best.busy.starter>0){
       const previous=probeRatioRef.current;
-      try{for(const r of [1,2,4,5,10] as const){if(r===nextFeedRatio)continue;probeRatioRef.current=r;for(const at of top)tryAt(at);}}
+      try{for(const r of [1,2,4,5,10] as const){if(r===nextFeedRatio)continue;probeRatioRef.current=r;for(const at of top)yield* tryAt(at);}}
       finally{probeRatioRef.current=previous;}
     }
     // A fridge starter's revival, shortest run-up first: later starts at the best plan's mix and ratio, the removal and
@@ -7601,7 +7697,7 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
         for(let t=Math.floor((mix-6*hour)/step)*step;t>=Math.max(now+warm,mix-72*hour)&&n<16;t-=step){
           if(isTimeBlocked(t,starterBusyBlocks(candidateBlocks))||isTimeBlocked(t-warm,starterBusyBlocks(candidateBlocks),true))continue;
           if(best.busy.runUp<=mix-t)break; // no shorter than the best plan's own run-up
-          n++;probeRevivalAtRef.current=t;
+          n++;yield;probeRevivalAtRef.current=t;
           const c=evaluateStarterCandidateOnce({mix,feed:null,refresh:null},candidateBlocks,undefined,false,undefined,pendingEatTime);
           if(usable(c)&&+c.probe.start===mix&&!falseGreen(c)){const f=wrap(c);if(!(start&&(f.busy.starter>start.busy.starter||start.green&&!f.green))&&better(f,best)<0)best=f;}
         }
@@ -7617,7 +7713,7 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
    * to 8 h, earlier first) whose complete plan is valid, puts it in once, keeps the starter pill, adds no starter
    * step (feed, fridge in/out) and no hands-on step in the night beyond the found plan's replaces it; else the found
    * plan stands. Plans with one trip are untouched. */
-  function oneTripLevain(found:ReturnType<typeof evaluateStarterCandidate>,pins:StarterPins,candidateBlocks:AvailabilityBlock[],preserveStorage:boolean,candidateBake:Date) {
+  function* oneTripLevainG(found:ReturnType<typeof evaluateStarterCandidate>,pins:StarterPins,candidateBlocks:AvailabilityBlock[],preserveStorage:boolean,candidateBake:Date):SearchWork<ReturnType<typeof evaluateStarterCandidate>|null> {
     const sched=found.validation?.schedule;
     if(!shapeAllowed('levainOneTripMix',{styleKey:styleKey??'',ferm:undefined,kitchenTemp,isSourdough:true,scope:planLadder})||!found.valid||!sched||fridgeSpellCount(sched)<2||pins.mix!==null||pins.feed!==null||pins.refresh!==null
       ||completedMixAt!==undefined||keptStarterPlan)return null;
@@ -7630,6 +7726,7 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
     for(let step=quarter;step<=8*3600000;step+=quarter)for(const sign of [-1,1]){
       const at=mix+sign*step;
       if(at<=now||at>=+candidateBake)continue;
+      yield;
       const checked=evaluateStarterCandidate({mix:at,feed:null,refresh:null},candidateBlocks,undefined,preserveStorage,undefined,candidateBake);
       const dough=checked.validation?.schedule;
       if(!checked.valid||+checked.probe.start!==at||!dough||fridgeSpellCount(dough)!==1)continue;
@@ -7650,7 +7747,7 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
    * when the removal and that feed are in free time and the result is a complete valid plan with no
    * fridge spell, no more feeds and fewer starter steps; else the found plan stands. Ratios: the plan's, then (recommend
    * mode, no chosen ratio) the others nearest it, each probe recommending the ratio it was solved at. */
-  function eveningRevival(found:ReturnType<typeof evaluateStarterCandidate>,pins:StarterPins,candidateBlocks:AvailabilityBlock[],preserveStorage:boolean,candidateBake:Date,holdRatio:boolean) {
+  function* eveningRevivalG(found:ReturnType<typeof evaluateStarterCandidate>,pins:StarterPins,candidateBlocks:AvailabilityBlock[],preserveStorage:boolean,candidateBake:Date,holdRatio:boolean):SearchWork<ReturnType<typeof evaluateStarterCandidate>|null> {
     const hour=3600000,now=Date.now();
     if(planningMode!=='last_fed'||starterLocation!=='fridge'||!lastFedTime||lastFedAge===null||completedMixAt!==undefined||keptStarterPlan
       ||pins.mix!==null||pins.feed!==null||pins.refresh!==null||revivalCycles(lastFedAge,starterMature,tang)<1)return null;
@@ -7695,6 +7792,7 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
         for(let t=ideal;t>=ideal-(warmupH+3)*hour&&tries.length<3;t-=900000)
           if(t-warmupH*hour>now&&t<preMix-6*hour&&!busy(t)&&!isTimeBlocked(t-warmupH*hour,starterBusyBlocks(candidateBlocks),true)&&!clockNight(t))tries.push(t);
         for(const t of tries){
+          yield;
           probeRatioRef.current=r;probeRevivalAtRef.current=t;
           const checked=evaluateStarterCandidateOnce({mix,feed:null,refresh:null},candidateBlocks,undefined,preserveStorage,undefined,candidateBake);
           const planned=(checked.probe.result?.starterEvents??[]).filter(e=>+e.time>=now&&!e.historicalStorage);
@@ -7706,7 +7804,7 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
     }finally{probeRatioRef.current=previousRatio;probeRevivalAtRef.current=null;}
   }
 
-  function searchStarterCandidateAtRatio(pins:StarterPins,candidateBlocks:AvailabilityBlock[],preserveStorage=true,candidateBake:Date=pendingEatTime) {
+  function* searchStarterCandidateAtRatioG(pins:StarterPins,candidateBlocks:AvailabilityBlock[],preserveStorage=true,candidateBake:Date=pendingEatTime):SearchWork<ReturnType<typeof evaluateStarterCandidate>|null> {
     // Round 55: past the replan's budget a further search finds nothing (the plan found first stands).
     if(searchDeadlineRef.current!=null&&performance.now()>searchDeadlineRef.current)return null;
     const initial=evaluateStarterCandidate(pins,candidateBlocks,undefined,preserveStorage,undefined,candidateBake);
@@ -7740,6 +7838,7 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
     // long step, rule E1), so it is set aside before its dough is built; the drafts built are kept for the next pass.
     const covers=candidateBlocks.some(b=>(b.coveredActions?.length??0)>0);
     for(const mix of candidates){
+      yield;
       if(searchDeadlineRef.current!=null&&performance.now()>searchDeadlineRef.current)break;
       if(candidateBlocks.length){
         if(!covers&&findAvailabilityConflicts([{id:'mix',at:new Date(mix),end:new Date(mix+1)}],candidateBlocks,now).length)continue;
@@ -7748,6 +7847,7 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
         const dough=assessScheduleDraft({planLadder,starterFactor:solverBulkFactor(),isSourdough:true,start:new Date(mix),bake:candidateBake,
           from:new Date(from),to:new Date(to),blocks:candidateBlocks,kitchenTemp,preheatMin,preheatExtraMin,mixerType,styleKey,numItems,mixingBatches,now,methodValid:true},draftCacheRef.current);
         if(!dough.valid)continue;
+        yield;
       }
       const checked=evaluateStarterCandidate({...pins,mix},candidateBlocks,undefined,preserveStorage,undefined,candidateBake);
       if(checked.valid&&retainsStorage(checked)){if(!onEdgeWithNight(checked))return checked;edgeFallback??=checked;}
@@ -8014,12 +8114,12 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
   }
   /** The mix nearest a pinned one that keeps a complete plan with these busy times (30 min steps, up to
    * 8 h either way, earlier first at equal distance); null when none (round 7, Task 2). */
-  function nearestKeptMix(mixMs:number,candidateBlocks:AvailabilityBlock[]):number|null{
+  function* nearestKeptMixG(mixMs:number,candidateBlocks:AvailabilityBlock[]):SearchWork<number|null>{
     const step=1800000,now=Date.now();
     for(let k=1;k<=16;k++)for(const at of [mixMs-k*step,mixMs+k*step]){
       if(at<=now||at>=+pendingEatTime)continue;
       // As replanStarter will search it (searchStarterCandidate keeps the storage of a pinned plan).
-      if(searchStarterCandidate({mix:at,feed:null,refresh:null},candidateBlocks,true)?.valid)return at;
+      if((yield* searchStarterCandidateG({mix:at,feed:null,refresh:null},candidateBlocks,true))?.valid)return at;
     }
     return null;
   }
@@ -8032,12 +8132,18 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
   // Round 55 (Bangkok: a sourdough pizza with work and sleep blocked the page 45–70 s): one replan's mix searches share a
   // wall-clock budget; past it each scan stops with what it found (the later-bake search goes on in slices, round 28).
   // Harnesses lift it with window.__bhSearchBudgetMs, as for that search.
-  function replanCurrentSchedule(candidateBlocks:AvailabilityBlock[],overrides:TimingOverrides,resetRecommendation=false,removingOnly=false) {
-    const outer=searchDeadlineRef.current==null;
-    if(outer){const lifted=typeof window!=='undefined'&&(window as unknown as {__bhSearchBudgetMs?:number}).__bhSearchBudgetMs;searchDeadlineRef.current=performance.now()+(lifted||REPLAN_SEARCH_BUDGET_MS);}
-    try{return replanCurrentScheduleNow(candidateBlocks,overrides,resetRecommendation,removingOnly);}finally{if(outer)searchDeadlineRef.current=null;}
+  // Round 56 (owner: the search never freezes the page): a sourdough replan runs in slices (runSearchJob): its first slice
+  // at once, the rest between frames, a newer replan cancelling it; `onDone` runs once its plan is applied.
+  function replanCurrentSchedule(candidateBlocks:AvailabilityBlock[],overrides:TimingOverrides,resetRecommendation=false,removingOnly=false,onDone?:()=>void) {
+    const work=(function*():SearchWork<void>{
+      const outer=searchDeadlineRef.current==null;
+      if(outer){const lifted=typeof window!=='undefined'&&(window as unknown as {__bhSearchBudgetMs?:number}).__bhSearchBudgetMs;searchDeadlineRef.current=performance.now()+(lifted||REPLAN_SEARCH_BUDGET_MS);}
+      try{yield* replanCurrentScheduleNowG(candidateBlocks,overrides,resetRecommendation,removingOnly);}finally{if(outer)searchDeadlineRef.current=null;}
+    })();
+    if(!isSourdough){runSync(work);onDone?.();return;}
+    startReplanJob(work,onDone);
   }
-  function replanCurrentScheduleNow(candidateBlocks:AvailabilityBlock[],overrides:TimingOverrides,resetRecommendation=false,removingOnly=false) {
+  function* replanCurrentScheduleNowG(candidateBlocks:AvailabilityBlock[],overrides:TimingOverrides,resetRecommendation=false,removingOnly=false):SearchWork<void> {
     // Round 42 (11): a suggested bake found with a raised levain (starterLeversAt) was judged then with the jar's
     // amounts at the requested bake's feed-to-mix hours; once chosen, the plan's own hours change what
     // canRaiseStarterPct reads, and the raise was refused, so the fewest-busy fallback (S1) replaced the suggestion's
@@ -8059,7 +8165,7 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
       let foundValid=false;
       let unkept:{mix:number;nearest:number|null}|null=null;
       try{
-      checked=replanStarter(candidateBlocks,overrides);
+      checked=yield* replanStarterG(candidateBlocks,overrides);
       // Relaxing constraints must never discard an agenda still feasible at its
       // exact original times. Recheck method, maturity, folds and every action.
       if(removingOnly && !checked && solverResult && currentCandidateValid){
@@ -8079,7 +8185,7 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
         if(!fresh.valid && fresh.validation.reason!=='busy' && candidateBlocks.length){
           // Find a biologically feasible plan at the requested bake time. Keep
           // its conflicts visible so the baker can explicitly arrange each action.
-          const open=searchStarterCandidate({mix:null,feed:null,refresh:null},[],false);
+          const open=yield* searchStarterCandidateG({mix:null,feed:null,refresh:null},[],false);
           if(open?.valid&&open.probe.result){
             const covered=evaluateStarterCandidate({mix:+open.probe.start,feed:null,refresh:null},
               candidateBlocks,undefined,false,open.probe.result);
@@ -8095,7 +8201,7 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
       if(!foundValid&&canRaiseStarterPct&&styleKey&&candidateBlocks.length&&planningMode==='last_fed'){
         for(const pct of raisedStarterPcts(kitchenTemp)){
           probeBulkFactorRef.current=starterBulkFactorFor(pct,kitchenTemp);
-          const raised=replanStarter(candidateBlocks,overrides,true);
+          const raised=yield* replanStarterG(candidateBlocks,overrides,true);
           if(!raised?.valid||!raised.probe.result)continue;
           const now=Date.now();
           const ratios=raised.probe.result.starterEvents.filter(e=>['refresh','intermediate_refresh','pre_mix'].includes(e.kind)&&+e.time>=now)
@@ -8111,12 +8217,12 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
         holdLaterRef.current=true;
         try{
           probeBulkFactorRef.current=baseFactor;
-          const later=replanStarter(candidateBlocks,overrides);
+          const later=yield* replanStarterG(candidateBlocks,overrides);
           if(later?.valid&&later.probe.result){checked=later;raisedPct=null;foundValid=true;}
           // Then the raised levain, as above (smallest first, only where the jar holds enough starter).
           if(!foundValid&&canRaiseStarterPct&&styleKey)for(const pct of raisedStarterPcts(kitchenTemp)){
             probeBulkFactorRef.current=starterBulkFactorFor(pct,kitchenTemp);
-            const raised=replanStarter(candidateBlocks,overrides,true);
+            const raised=yield* replanStarterG(candidateBlocks,overrides,true);
             if(!raised?.valid||!raised.probe.result)continue;
             const now=Date.now();
             const ratios=raised.probe.result.starterEvents.filter(e=>['refresh','intermediate_refresh','pre_mix'].includes(e.kind)&&+e.time>=now)
@@ -8134,7 +8240,8 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
         sameDayRef.current=true;
         try{
           probeBulkFactorRef.current=baseFactor;
-          const same=sameDayOnGrid(replanStarter(candidateBlocks,overrides),candidateBlocks,pendingEatTime);
+          const sameFound=yield* replanStarterG(candidateBlocks,overrides);
+          const same=yield* sameDayOnGridG(sameFound,candidateBlocks,pendingEatTime);
           if(same&&!sameDayNightSteps(same,candidateBlocks,pendingEatTime).length){checked=same;raisedPct=null;foundValid=true;}
         }finally{sameDayRef.current=false;}
       }
@@ -8143,7 +8250,7 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
       // preference. Without busy times, or once a plan fits, nothing changes.
       if(!foundValid&&candidateBlocks.length&&Object.keys(overrides).length===0&&completedMixAt===undefined&&!execution&&!keptStarterPlan){
         probeBulkFactorRef.current=baseFactor;
-        const fewer=fewestBusyPlan(checked,candidateBlocks);
+        const fewer=yield* fewestBusyPlanG(checked,candidateBlocks);
         if(fewer)checked=fewer;
       }
       // A pinned mix that can no longer be kept (round 7, Task 2: a confirmed mix, then Nights) keeps the plan
@@ -8155,7 +8262,7 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
         const kept=validateCurrentStarterCandidate(candidateBlocks);
         if(!kept.valid&&kept.probe.result&&+kept.probe.start===overrides.mix&&kept.probe.result.starterEvents.length){
           checked=kept;
-          unkept={mix:overrides.mix,nearest:nearestKeptMix(overrides.mix,candidateBlocks)};
+          unkept={mix:overrides.mix,nearest:yield* nearestKeptMixG(overrides.mix,candidateBlocks)};
         }
       }
       }finally{probeBulkFactorRef.current=null;}
@@ -8187,7 +8294,7 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
         // remain (round 7, Task 2); otherwise the next quarter, as before.
         const pinStays=overrides.mix!=null&&overrides.mix>Date.now()&&overrides.mix<+pendingEatTime&&completedMixAt===undefined&&!execution;
         const unresolvedStart=pinStays?new Date(overrides.mix!):new Date((Math.floor(Date.now()/900000)+1)*900000);
-        if(pinStays)setUnkeptPin({mix:overrides.mix!,nearest:nearestKeptMix(overrides.mix!,candidateBlocks)});
+        if(pinStays){const nearest=yield* nearestKeptMixG(overrides.mix!,candidateBlocks);setUnkeptPin({mix:overrides.mix!,nearest});}
         setPendingStart(unresolvedStart);
         setSolverResult(null);
         onFeedTimeChange?.(null);onFeed2TimeChange?.(null);
@@ -8337,12 +8444,12 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
   }
   /** Round 53: the same-day plan a search found, on the quarter-hour grid (a trough feed's peak can place the mix
    * between quarters): the nearest quarter-hour mix that keeps a valid plan, else none. Called with sameDayRef set. */
-  function sameDayOnGrid(found:ReturnType<typeof searchStarterCandidate>,candidateBlocks:AvailabilityBlock[],bake:Date):ReturnType<typeof searchStarterCandidate> {
+  function* sameDayOnGridG(found:ReturnType<typeof searchStarterCandidate>,candidateBlocks:AvailabilityBlock[],bake:Date):SearchWork<ReturnType<typeof searchStarterCandidate>> {
     if(!found?.valid||!found.probe.result)return null;
     if(+found.probe.start%900000===0)return found;
     const q=Math.round(+found.probe.start/900000)*900000;
     for(const at of [q,q-900000,q+900000]){
-      const pinned=searchStarterCandidate({mix:at,feed:null,refresh:null},candidateBlocks,false,bake);
+      const pinned=yield* searchStarterCandidateG({mix:at,feed:null,refresh:null},candidateBlocks,false,bake);
       if(pinned?.valid&&pinned.probe.result)return pinned;
     }
     return null;
@@ -8363,9 +8470,9 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
       const ratio=build?.feedingRatio!=null&&build.feedingRatio!==nextFeedRatio?build.feedingRatio:null;
       return {start:checked.probe.start,bake,prefHours:prefOffsetH,blocks:chronologicalBlocks(candidateBlocks),starter:checked,levers:{pct,ratio,factor}};
     };
-    const probe=(factor:number,holdRatio:boolean)=>{
+    const probe=function*(factor:number,holdRatio:boolean):SearchWork<ReturnType<typeof evaluateStarterCandidate>|null>{
       probeBulkFactorRef.current=factor;
-      try{return searchStarterCandidate(pins,candidateBlocks,false,bake,true,holdRatio);}finally{probeBulkFactorRef.current=null;}
+      try{return yield* searchStarterCandidateG(pins,candidateBlocks,false,bake,true,holdRatio);}finally{probeBulkFactorRef.current=null;}
     };
     // A cheap necessary test before each search: some mix in the dough's window (the solver's sweet window at this
     // levain %, as the plan is validated with) gives dough steps clear of the busy times and of undeclared night
@@ -8383,26 +8490,27 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
       }
       return false;
     };
-    const atDefault=doughFits(baseFactor)?probe(baseFactor,false):null;
+    const atDefault=doughFits(baseFactor)?yield* probe(baseFactor,false):null;
     if(atDefault){const found=levers(atDefault,null,baseFactor);if(found)return found;}
     // Round 53: the last lever, the same-day room plan of a hot kitchen (sameDayLevainWindowH), at the default levain %,
     // with no hands-on step in the night the baker did not declare free.
-    const sameDay=():SuggestedTargets[number]|null=>{
+    const sameDay=function*():SearchWork<SuggestedTargets[number]|null>{
       if(!sameDayWindow(baseFactor)||planningMode!=='last_fed')return null;
       sameDayRef.current=true;probeBulkFactorRef.current=baseFactor;
       try{
-        const same=sameDayOnGrid(searchStarterCandidate(pins,candidateBlocks,false,bake,true,false),candidateBlocks,bake);
+        const sameFound=yield* searchStarterCandidateG(pins,candidateBlocks,false,bake,true,false);
+        const same=yield* sameDayOnGridG(sameFound,candidateBlocks,bake);
         if(!same||sameDayNightSteps(same,candidateBlocks,bake).length)return null;
         const found=levers(same,null,baseFactor);
         return found?{...found,levers:{...found.levers!,sameDay:true}}:null;
       }finally{sameDayRef.current=false;probeBulkFactorRef.current=null;}
     };
-    if(!canRaiseStarterPct||holdStarterPct||!styleKey||!candidateBlocks.length||planningMode!=='last_fed'){yield;return sameDay();}
+    if(!canRaiseStarterPct||holdStarterPct||!styleKey||!candidateBlocks.length||planningMode!=='last_fed'){yield;return yield* sameDay();}
     for(const pct of raisedStarterPcts(kitchenTemp)){
       yield;
       const factor=starterBulkFactorFor(pct,kitchenTemp);
       if(!doughFits(factor))continue;
-      const raised=probe(factor,true);
+      const raised=yield* probe(factor,true);
       if(!raised?.valid||!raised.probe.result)continue;
       const ratios=raised.probe.result.starterEvents.filter(e=>['refresh','intermediate_refresh','pre_mix'].includes(e.kind)&&+e.time>=now)
         .sort((a,b)=>+a.time-+b.time).map(e=>e.feedingRatio??nextFeedRatio);
@@ -8411,7 +8519,7 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
       if(found)return found;
     }
     yield;
-    return sameDay();
+    return yield* sameDay();
   }
   const [repairRevision,setRepairRevision]=useState(0);
   // Round 32 (2): the baker's sleep around a suggested bake, or null when they declared none (the clock night then
@@ -8553,7 +8661,7 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
         // The default levain % and the established search first: whatever it finds at a bake is that bake's plan.
         probeBulkFactorRef.current=autoStarterPct!=null&&!holdStarterPct?1:starterBulkFactor;
         try{
-        const checked=searchStarterCandidate({mix:null,feed:null,refresh:null},candidateBlocks,false,bake);
+        const checked=yield* searchStarterCandidateG({mix:null,feed:null,refresh:null},candidateBlocks,false,bake);
         // Never a suggestion with a hands-on step in the night the baker did not declare free (round 25).
         if(checked?.valid&&!starterPlanNightSteps(checked,candidateBlocks).length){
           found.push({start:checked.probe.start,bake,prefHours:prefOffsetH,blocks:chronologicalBlocks(candidateBlocks),starter:checked});
@@ -8563,7 +8671,7 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
         if(!assisted&&!checked?.valid&&candidateBlocks.length&&+bake<=+pendingEatTime+72*3600000){
           // Preserve every unavailable period. A later plan can sometimes
           // work only with help; present those commitments for individual review.
-          const open=searchStarterCandidate({mix:null,feed:null,refresh:null},[],false,bake);
+          const open=yield* searchStarterCandidateG({mix:null,feed:null,refresh:null},[],false,bake);
           if(open?.probe.result){
             const withRules=evaluateStarterCandidate({mix:+open.probe.start,feed:null,refresh:null},candidateBlocks,undefined,false,open.probe.result,bake);
             if(withRules.valid||withRules.validation.reason==='busy'){
@@ -8637,16 +8745,20 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
     // (possibly nothing: the sheet then offers Keep and the busy times), so "Finding the first available baking
     // time…" never stays on screen (a second sourdough bake beside another bake searched for minutes).
     const sink:{found?:SuggestedTargets;assisted?:SuggestedTargets[number];lever?:SuggestedTargets[number];phase?:'levers';stopLevers?:boolean}={};
+    // Round 56: it waits for the plan's own search (planSearching), whose result it depends on, and runs in slices that
+    // keep its probe settings to itself (searchSlicer: its searches yield between probes).
+    if(planSearching)return;
     const search=targetSearch(sink);
+    const slice=searchSlicer(search,false);
     let timer:ReturnType<typeof setTimeout>;
     let worked=0,leverWork=0;
     const advance=()=>{
-      const started=performance.now(),deadline=started+12;
+      const started=performance.now();
       const inLevers=sink.phase==='levers';
-      do{
-        const next=search.next();
-        if(next.done){setCompletedSearch({source:targetSearch,targets:next.value});return;}
-      }while(performance.now()<deadline);
+      // Round 56: slices of SEARCH_SLICE_MS (was 12 ms): the searches yield between probes now, and shorter slices only
+      // added gaps (a quarter of the time in jsdom's heaviest case).
+      const next=slice();
+      if(next.done){setCompletedSearch({source:targetSearch,targets:next.value});return;}
       worked+=performance.now()-started;
       if(inLevers)leverWork+=performance.now()-started;
       // Harnesses (jsdom, several times slower) may lift the budget: window.__bhSearchBudgetMs.
@@ -8668,7 +8780,8 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
     };
     timer=setTimeout(advance,0);
     return ()=>clearTimeout(timer);
-  },[targetSearch]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  },[targetSearch,planSearching]);
   const searchingTargets=completedSearch?.source!==targetSearch;
   const suggestedTargets:SuggestedTargets=searchingTargets?[]:completedSearch!.targets;
   // An empty bake time opens the picker where the dough is at its best, at a meal time:
@@ -9797,7 +9910,8 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
           <p className="bh-key-detail" data-overnight-preparation>{Object.keys(manualTimes).length||isSourdough
             ?(isFr?'Un geste de préparation est prévu entre 23 h et 7 h.':'A preparation step falls between 11pm and 7am.')
             :(isFr?'Aucun planning entièrement en journée ne convient à cet enfournement.':'No daytime plan fits this bake time.')}</p>}
-        {searchingTargets&&eatTimeSet&&!currentCandidateValid&&<p role="status" data-searching-bakes>{isFr?'Recherche du premier créneau compatible…':'Finding the first available baking time…'}</p>}
+        {planSearching&&eatTimeSet&&<p role="status" data-searching-plan>{isFr?'Recherche d’un créneau…':'Finding a time…'}</p>}
+        {searchingTargets&&!planSearching&&eatTimeSet&&!currentCandidateValid&&<p role="status" data-searching-bakes>{isFr?'Recherche du premier créneau compatible…':'Finding the first available baking time…'}</p>}
         {/* Custom's single list of alternatives; Simple uses its decision card. */}
         {!eatTimeSet&&tooLateToday}{!eatTimeSet&&startNowNote}{(!eatTimeSet||(!currentCandidateValid&&mode!=='simple'&&!inputsOnly))&&(shownTargets.length>0||(!eatTimeSet&&(!!todayChip||!!startNowChip)))&&<div className="bh-target-presets"><p>{eatTimeSet?(shownTargets[0]?.assistance?(isFr?'Ce créneau laisse le temps au levain. Certaines interventions nécessitent de l’aide.':'This bake gives the starter time to mature. Some steps need someone available.'):(isFr?'Ces enfournements conviennent à votre planning :':'These baking times fit your plan:')):(isFr?'Enfournements proposés':'Suggested baking times')}</p>{targetChoices}</div>}
         {eatTimeSet&&!currentCandidateValid&&!recipeGenerated&&suggestedTargets.length===0&&!searchingTargets&&!readinessUnsupported&&(!isSourdough||lastFedAge||knownPeakTime)&&<p role="status">{repairBlocks.length
@@ -10744,7 +10858,12 @@ function FermentedSchedulePicker({ starterLocationAnswered = true, starterMature
           ? <>{+draftMix-draftPrefOffset*hour===+pendingStart-prefOffsetH*hour
               // The preferment by its name (round 20: « Préferment recalé à » read as jargon).
               ? (isFr?(prefermentType==='biga'?'Biga inchangée à ':'Poolish inchangé à '):(prefermentType==='biga'?'Biga unchanged at ':'Poolish unchanged at '))
-              : (isFr?(prefermentType==='biga'?'Biga déplacée à ':'Poolish déplacé à '):(prefermentType==='biga'?'Biga moved to ':'Poolish moved to '))}{fmtCardDT(new Date(+draftMix-draftPrefOffset*hour),isFr)}{+draftMix-draftPrefOffset*hour===+pendingStart-prefOffsetH*hour?(isFr?' — compatible avec ce pétrissage.':' — compatible with this mixing time.'):'.'}</>
+              : (isFr?(prefermentType==='biga'?'Biga déplacée à ':'Poolish déplacé à '):(prefermentType==='biga'?'Biga moved to ':'Poolish moved to '))}{fmtCardDT(new Date(+draftMix-draftPrefOffset*hour),isFr)}{+draftMix-draftPrefOffset*hour===+pendingStart-prefOffsetH*hour?(isFr?' — compatible avec ce pétrissage.':' — compatible with this mixing time.'):'.'}
+              {/* Round 56 (owner, Montréal: kneading 30 min later started the poolish 30 min earlier, at her wake-up, with no
+                  word why): one reason line, only when a later knead moves the preferment earlier. */}
+              {+draftMix>+pendingStart&&+draftMix-draftPrefOffset*hour<+pendingStart-prefOffsetH*hour&&<span data-pref-earlier-why style={{display:'block'}}>{prefermentType==='biga'
+                ?(isFr?'La biga commence plus tôt pour être mûre au nouveau pétrissage.':'The biga starts earlier so it is ripe at the new knead.')
+                :(isFr?'Le poolish commence plus tôt pour être mûr au nouveau pétrissage.':'The poolish starts earlier so it is ripe at the new knead.')}</span>}</>
           :dirty&&editingRow!=='mix'&&+times.start!==+pendingStart?<>{isFr?'Pétrissage recalé à ':'Mixing moved to '}{fmtCardDT(times.start,isFr)}.</>:null;
         const batchConflict=(isSourdough?starterPreview?.validation.schedule:preview?.schedule)?.batchTimingConflict;
         // Simple resolves clashes in its one decision card above the plan.

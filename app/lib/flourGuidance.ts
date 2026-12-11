@@ -1,5 +1,5 @@
 import { FLOUR_DATA, type FlourBlend } from '../data';
-import { ukReader } from '../utils/units';
+import { ukReader, canadaReader } from '../utils/units';
 
 // Buying guidance for the existing style formulas, not a change to their hydration.
 const recommendations: Record<string, {fr:string;en:string}> = {
@@ -52,11 +52,31 @@ const ukRecommendations: Record<string, string> = {
   piadina: 'Plain flour, not self-raising',
 };
 
+// Round 56 (owner, Montréal: "French T65 or equivalent" on a Canadian shelf): Canadian names, with the mills' own
+// products as examples (Robin Hood Best for Bread 13.3 %, Rogers bread flour 13.5 %; Canadian all-purpose is a hard-wheat
+// flour, Five Roses 13.3 %), and the Canadian French terms where they differ from France's (« farine tout usage »,
+// « farine à pain », « blé entier »).
+const caRecommendations: Record<string, {fr:string;en:string}> = {
+  newyork: {fr:'Farine à pain (13 % de protéines ou plus, p. ex. Robin Hood)',en:'Bread flour (13% protein or more, e.g. Robin Hood Best for Bread)'},
+  sourdough: {fr:'Farine à pain ou farine 00 forte',en:'Bread flour or strong 00 flour'},
+  pain_campagne: {fr:'Farine à pain (85 %) et farine de seigle (15 %)',en:'Bread flour (85%) and rye flour (15%)'},
+  pain_levain: {fr:'Farine à pain (p. ex. Robin Hood)',en:'Bread flour (e.g. Robin Hood Best for Bread)'},
+  pain_complet: {fr:'Farine de blé entier',en:'Whole wheat flour'},
+  pain_seigle: {fr:'Farine de seigle (70 %) et farine à pain (30 %)',en:'Rye flour (70%) and bread flour (30%)'},
+  pain_au_seigle: {fr:'Farine à pain (70 %) et farine de seigle (30 %)',en:'Bread flour (70%) and rye flour (30%)'},
+  brioche: {fr:'Farine à pain, pour brioche',en:'Bread flour, for brioche'},
+  pain_viennois: {fr:'Farine tout usage (p. ex. Five Roses), sans levure incorporée',en:'All-purpose flour (e.g. Five Roses), not self-rising'},
+  pain_mie: {fr:'Farine tout usage (p. ex. Five Roses), sans levure incorporée',en:'All-purpose flour (e.g. Five Roses), not self-rising'},
+  piadina: {fr:'Farine tout usage (p. ex. Five Roses), sans levure incorporée',en:'All-purpose flour (e.g. Five Roses), not self-rising'},
+};
+
 export function flourProductName(name:string, locale:string):string {
   return locale==='fr' ? name.replace(/^King Arthur Bread Flour$/i, 'Farine à pain King Arthur') : name;
 }
 
 export function recommendedFlourName(styleKey: string, locale: string, us = false): string {
+  const ca = canadaReader() ? caRecommendations[styleKey] : undefined;
+  if (ca) return ca[locale === 'fr' ? 'fr' : 'en'];
   if (us && locale !== 'fr') return usRecommendations[styleKey] ?? recommendations[styleKey]?.en ?? 'Bread flour';
   if (locale !== 'fr' && ukReader()) return ukRecommendations[styleKey] ?? (recommendations[styleKey] ? recommendations[styleKey].en : 'Strong white bread flour');
   return (recommendations[styleKey] ?? {

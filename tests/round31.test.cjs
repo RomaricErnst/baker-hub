@@ -274,7 +274,8 @@ test('B: volumes — Simple shows ml and spoons; without a scale flour and start
   assert.equal(k.iceCubes(100, 'en'), 'about 4 ice cubes');
   assert.equal(k.iceCubes(100, 'fr'), 'environ 4 glaçons');
   const simple = { simple: true, measure: 'scale', units: 'metric' }, custom = { simple: false, measure: 'scale', units: 'metric' };
-  assert.equal(k.volumeShown('water', simple), true);
+  assert.equal(k.volumeShown('water', simple), false, 'round 56 (owner): water in grams only, no ml line beside the grams');
+  assert.equal(k.volumeShown('water', { ...simple, measure: 'noScale' }), true, 'without a scale the volume is the measure');
   assert.equal(k.volumeShown('flour', simple), false, 'flour in cups is never the default');
   assert.equal(k.volumeShown('water', custom), false, 'Custom keeps grams and %');
   assert.equal(k.volumeShown('flour', { ...custom, measure: 'noScale' }), true, 'without a scale Custom adds cups as a sub-line');

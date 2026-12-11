@@ -321,8 +321,21 @@ test('plain bread has useful shopping without requiring any filling selection',a
  await testInfo.attach('plain-bread-shopping',{body:await page.screenshot(),contentType:'image/png'});
 });
 
-test('generated country bread offers optional tartines and preserves the recipe on return',async({page},testInfo)=>{
+test('generated country bread offers no fillings (round 56, owner: a loaf to slice has none)',async({page},testInfo)=>{
  await seed(page,{bread:true,style:'pain_campagne'});
+ const before=await stored(page);
+ await expect(page.locator('[data-add-fillings]:visible')).toHaveCount(0);
+ await noOverflow(page);
+ await testInfo.attach('country-bread-recipe',{body:await page.screenshot(),contentType:'image/png'});
+ await navigator(page).tap();
+ const nav=page.getByRole('navigation',{name:'Votre fournée',exact:true});
+ await expect(nav.locator('.bh-navigator-recipe')).toHaveCount(0);
+ await expect(nav.getByRole('button',{name:'Garnitures',exact:true})).toHaveCount(0);
+ await nav.getByRole('button',{name:'Recette',exact:true}).tap();
+ await expect(page.locator('.bh-navigator-current')).toContainText('Recette');
+ expect((await stored(page)).numItems).toBe(before.numItems);
+ await expect.poll(async()=>(await stored(page))?.styleKey).toBe('pain_campagne');
+});
  const before=await stored(page);
  // A plain loaf's Recipe leads on to the Shopping list (17 Nov 2026 retention); its tartines stay
  // optional, one tap away in Your bake.

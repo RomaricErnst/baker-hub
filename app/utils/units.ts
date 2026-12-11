@@ -138,8 +138,17 @@ export function defaultShoppingLocation(language?: string): string {
   if (/^en-au\b/.test(tag)) return 'australia';
   if (/^(en|zh|ms)-sg\b/.test(tag)) return 'singapore';
   if (/^fr-fr\b/.test(tag)) return 'france';
+  // Round 56 (owner, Montréal): Canadian names for en-CA and fr-CA.
+  if (/^(en|fr)-ca\b/.test(tag)) return 'canada';
   return 'international';
 }
+/** The ingredient names the baker reads: the place chosen in the menu, else the browser's region (round 56). */
+export function shoppingPlace(): string {
+  try { const place = typeof localStorage !== 'undefined' ? localStorage.getItem('bh_shopping_location') : null; if (place) return place; } catch {}
+  return defaultShoppingLocation(browserLanguage());
+}
+/** True when the baker reads Canadian names (round 56: « farine tout usage », « farine à pain », Robin Hood, Five Roses). */
+export function canadaReader(): boolean { return typeof window !== 'undefined' && shoppingPlace() === 'canada'; }
 /** The browser's language, read safely. */
 export function browserLanguage(): string | undefined {
   try { return typeof navigator !== 'undefined' ? navigator.languages?.[0] ?? navigator.language : undefined; } catch { return undefined; }

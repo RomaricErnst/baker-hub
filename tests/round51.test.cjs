@@ -1,4 +1,5 @@
 // 7 Dec 2026 round 51 (CLAUDE.md, round 51): the owner's review of the equipment, flour and rise chips, and two engine
+globalThis.__bhSearchSync=true; // round 56: a replan's plan is read at once here (in the app it runs in slices)
 // items carried from round 50 (the suggestion search's budget, the revival take-out in the clock night).
 const { test } = require('node:test');
 const assert = require('node:assert/strict');

@@ -1,4 +1,5 @@
 // Round 30 (1 Dec 2026): short names in the bars. The solver part (no feed a week early) is walked in
+globalThis.__bhSearchSync=true; // round 56: a replan's plan is read at once here (in the app it runs in slices)
 // tests/mobile/round30.spec.cjs and swept through the real picker (CLAUDE.md, round 30).
 const { test } = require('node:test');
 const assert = require('node:assert/strict');

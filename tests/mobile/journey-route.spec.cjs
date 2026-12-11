@@ -101,3 +101,48 @@ for(const fr of [false,true])test(`${fr?'fr':'en'}: the whole route, without det
  await expect(page.locator('[data-mode-switch]')).toHaveText(L('Use the recommended settings','Revenir aux réglages conseillés'));
  expect(errors).toEqual([]);
 });
+
+// Round 56 (owner, 9 Dec): fillings by type of bread, one list (breadNavigation's FILLINGS_BREADS). A bread to fill gets
+// "Choose fillings (optional)" on the Recipe and in Your bake; a loaf to slice, an enriched or sharing bread has none,
+// even a saved bake that had tartines picked (kept in its data, readable, simply not offered).
+async function seedBread(page,{style,fr,picks}){
+ await page.route('http://127.0.0.1:54321/**',r=>r.fulfill({status:401,contentType:'application/json',body:'{}'}));
+ const bake=new Date();bake.setDate(bake.getDate()+4);bake.setHours(18,0,0,0);
+ const data={version:1,savedAt:Date.now(),tab:'simple',bakeType:'bread',bakeName:'Route audit',styleKey:style,numItems:2,itemWeight:500,pizzaDiameter:30,ovenType:'standard_bread',mixerType:'hand',yeastType:'instant',kitchenTemp:22,humidity:'medium',fridgeTemp:5,flourBlend:{flour1:'bread',flour2:null,ratio1:100},prefermentType:'none',prefermentFlourPct:20,prefOffsetH:0,prefGoesInFridge:false,flourInFridge:false,startTime:+bake-24*3600000,eatTime:+bake,blocks:[],recipeGenerated:true,modeChosen:true,qtyChosen:true,flourChosen:true,prefermentChosen:true,activeStep:99,advancedStep:99,highestStep:99,advancedHighestStep:99,setupOverview:false,activeTab:'plan',navigation:{batchView:'style',protocolView:'dough',serviceView:'dough',returnTo:null},
+  sandwichParty:{familyId:picks?'tartine':(style==='pain_mie'?'pain_mie':style),qtys:picks??{},completed:{},shopTicks:{},prepTicks:{},tab:'pick',ingredientOverrides:{}}};
+ await page.addInitScript(data=>{
+  if(sessionStorage.getItem('route-seeded'))return;
+  sessionStorage.setItem('route-seeded','1');
+  localStorage.setItem('bh_session_v1',JSON.stringify(data));
+  sessionStorage.setItem('bh_locale_resume',JSON.stringify({activeStep:99,advancedStep:99,setupOverview:false,activeTab:'plan',reviewMode:true}));
+ },data);
+ await page.goto(fr?'/fr':'/');
+ await expect(page.locator('.bh-bake-navigator-trigger:visible').first()).toBeVisible();
+}
+for(const fr of [false,true])test(`${fr?'fr':'en'}: fillings by type of bread (round 56)`,async({page})=>{
+ const errors=[];page.on('pageerror',e=>errors.push(e.message));
+ const L=(en,f)=>fr?f:en;
+ const openNav=async()=>{const t=page.locator('.bh-bake-navigator-trigger:visible').first();if(await t.getAttribute('aria-expanded')!=='true')await t.tap();return page.getByRole('navigation',{name:L('Your bake','Votre fournée'),exact:true});};
+ // A bread to fill: the row and the navigator entry.
+ await seedBread(page,{style:'baguette',fr});
+ await expect(page.locator('[data-add-fillings]:visible')).toHaveText(L('Choose fillings (optional)','Choisir les garnitures (facultatif)'));
+ let nav=await openNav();
+ await expect(nav.locator('.bh-navigator-recipe')).toHaveCount(1);
+ await expect(nav).toContainText(L('Optional · choose fillings','Facultatif · choisir les garnitures'));
+ // A loaf to slice with tartines saved: no row, no entry, no fillings on the shopping list or in Preparation.
+ await page.evaluate(()=>sessionStorage.removeItem('route-seeded'));
+ const page2=await page.context().newPage();page2.on('pageerror',e=>errors.push(e.message));
+ await seedBread(page2,{style:'pain_campagne',fr,picks:{'tartine-avocat-oeuf':2}});
+ await expect(page2.locator('[data-add-fillings]')).toHaveCount(0);
+ const t2=page2.locator('.bh-bake-navigator-trigger:visible').first();await t2.tap();
+ nav=page2.getByRole('navigation',{name:L('Your bake','Votre fournée'),exact:true});
+ await expect(nav.locator('.bh-navigator-recipe')).toHaveCount(0);
+ await nav.getByRole('button',{name:L(/^Shopping/,/^Liste de courses/)}).first().tap();
+ await expect(page2.locator('.bh-navigator-current')).toContainText(L('Shopping list','Liste de courses'));
+ await expect(page2.getByRole('button',{name:L(/fillings/i,/garnitures/i)}).filter({visible:true})).toHaveCount(0);
+ await expect(page2.getByText(L(/avocado/i,/avocat/i)).filter({visible:true})).toHaveCount(0);
+ await bar(page2).getByRole('button').last().tap();
+ await expect(page2.locator('.bh-navigator-current')).toContainText(L('Preparation','Préparation'));
+ await expect(page2.locator('.bh-preparation-tabs')).toHaveCount(0);
+ expect(errors).toEqual([]);
+});

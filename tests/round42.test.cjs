@@ -24,7 +24,7 @@ test('1: one row of quiet chips under the step (Why, Tips, Ask), one panel at a 
   assert.match(guide, /minHeight: 44, minWidth: 44/);
   // The fold times stay on the collapsed row only.
   assert.match(guide, /overview && overviewNote && !\(open && noteClosedOnly\)/);
-  assert.match(guide, /noteClosedOnly overviewNote=\{schedule\.availabilityActions\?\.filter\(a=>a\.id\.startsWith\('fold-'\)\)/);
+  assert.match(guide, /noteClosedOnly overviewNote=\{<>\{schedule\.availabilityActions\?\.filter\(a=>a\.id\.startsWith\('fold-'\)\)/); // round 56: and the readiness cue while rising
   // The step's own text for Maestro leaves the footer out.
   assert.match(guide, /\[data-step-footer\], \[data-step-panel\]/);
 });

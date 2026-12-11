@@ -6,7 +6,7 @@ import { drainedWeightShoppingNote } from '../lib/ingredientWeights';
 
 import { useEffect, useId, useRef, useState, type CSSProperties } from 'react';
 import { SANDWICH_FAMILIES, SANDWICH_RECIPES, SANDWICH_INGREDIENTS, estimateRawChickenPurchase, partitionSandwichSteps } from '../lib/sandwichCatalog';
-import { type SandwichSnapshot, sandwichFamilyForStyle, effectiveIngredients, estimatedSandwichKcal, aggregateSandwichShopping, sandwichPrepKey, updateSandwichRecipe, effectiveSandwichSteps, isLighterSandwich } from '../lib/sandwich';
+import { type SandwichSnapshot, sandwichFamilyForStyle, bakeSandwichFamily, effectiveIngredients, estimatedSandwichKcal, aggregateSandwichShopping, sandwichPrepKey, updateSandwichRecipe, effectiveSandwichSteps, isLighterSandwich } from '../lib/sandwich';
 import styles from './sandwichParty/SandwichParty.module.css';
 import JourneyCompletion, { type CompletionActions } from './JourneyCompletion';
 import CompanionSteps from './CompanionSteps';
@@ -21,6 +21,8 @@ type Filter = 'all' | 'classic' | 'light' | 'vegetarian';
 export interface SandwichPartyProps extends CompletionActions {
   isFr: boolean;
   styleKey: string | null;
+  /** Round 56: a bake of a bread with no fillings (breadNavigation's FILLINGS_BREADS) offers none here. */
+  bakeFillingsOnly?: boolean;
   snapshot: SandwichSnapshot;
   onChange: (snapshot: SandwichSnapshot) => void;
   /** Whole bread recipe, already calculated by the dough engine. */
@@ -66,7 +68,7 @@ function imperialAmount(grams:number, fr:boolean):string {
   const lb = Math.floor(oz / 16), rest = Math.round(oz - lb * 16);
   return rest === 16 ? `${lb + 1} lb` : rest > 0 ? `${lb} lb ${rest} oz` : `${lb} lb`;
 }
-export default function SandwichParty({units='metric',onSave,onShare,sessionSaved,saveKind,onRepeat,resultNotes,onResultNotesChange,isFr,styleKey,snapshot,onChange,breadIngredients=[],availableDoughWeight,numItems,onAdjustBread,onMatchBreadCount,hideNavigation=false,doughConfigured=true,onRevealNavigation,phase,onPhaseChange,onSelectionBack,onBackToRecipe,backLabel,onSelectionDone,selectionDoneLabel,selectionBackLabel,selectionForward,skipLabel,directSelectionReturn=false,prepContinueLabel,onPrepProgress,active=true,baseReady=false,deferBreadSteps=!baseReady}:SandwichPartyProps) {
+export default function SandwichParty({units='metric',onSave,onShare,sessionSaved,saveKind,onRepeat,resultNotes,onResultNotesChange,isFr,styleKey,snapshot,onChange,breadIngredients=[],availableDoughWeight,numItems,onAdjustBread,onMatchBreadCount,hideNavigation=false,doughConfigured=true,onRevealNavigation,phase,onPhaseChange,onSelectionBack,onBackToRecipe,backLabel,onSelectionDone,selectionDoneLabel,selectionBackLabel,selectionForward,skipLabel,directSelectionReturn=false,prepContinueLabel,onPrepProgress,active=true,baseReady=false,deferBreadSteps=!baseReady,bakeFillingsOnly=false}:SandwichPartyProps) {
   const tr = (value:Translation) => value[isFr ? 'fr' : 'en'];
   const t = (fr:string,en:string) => isFr ? fr : en;
   const [search,setSearch] = useState('');
@@ -77,7 +79,7 @@ export default function SandwichParty({units='metric',onSave,onShare,sessionSave
   const closeRef = useRef<HTMLButtonElement>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
-  const configuredFamilyId = styleKey ? sandwichFamilyForStyle(styleKey) : null;
+  const configuredFamilyId = styleKey ? (bakeFillingsOnly ? bakeSandwichFamily(styleKey) : sandwichFamilyForStyle(styleKey)) : null;
   const legacyMieTartines = styleKey === 'pain_mie' && snapshot.familyId === 'tartine' && Object.values(snapshot.qtys).some(q=>q>0);
   const familyId = legacyMieTartines ? 'tartine' : configuredFamilyId;
   const family = SANDWICH_FAMILIES.find(item => item.id === familyId);
@@ -190,8 +192,9 @@ export default function SandwichParty({units='metric',onSave,onShare,sessionSave
       <div><h2 className={tab==='prep'||tab==='serve'?'bh-section-title':styles.pageTitle} ref={headingRef} tabIndex={-1}>{tab==='shop'&&total===0&&breadIngredients.length>0?(()=>{const n=breadIngredients.filter(item=>item.id!=='water').length;return `${t('Liste de courses','Shopping list')} · ${n} ${n===1?t('article','item'):t('articles','items')}`;})():heading}</h2>
         {/* The bread is named in the section bar and the portion line; no subtitle (14 Nov 2026 audit). */}
       </div>
-      {/* Round 50 (11): a plain loaf (tartine family) offers no fillings on its shopping list (the Recipe has no such row). */}
-      {tab==='shop' ? (!backLabel&&(familyId!=='tartine'||total>0)&&<button type="button" className={styles.button} onClick={()=>go('pick')}>{total>0?t('Modifier les garnitures','Edit fillings'):t('Ajouter des garnitures — facultatif','Add fillings — optional')}</button>) : family && <img src={breadImage} alt={breadName}/>}
+      {/* Round 50 (11): a plain loaf (tartine family) offers no fillings on its shopping list (the Recipe has no such row);
+          round 56: nor does a bread without fillings (no family). */}
+      {tab==='shop' ? (!backLabel&&!!familyId&&(familyId!=='tartine'||total>0)&&<button type="button" className={styles.button} onClick={()=>go('pick')}>{total>0?t('Modifier les garnitures','Edit fillings'):t('Ajouter des garnitures — facultatif','Add fillings — optional')}</button>) : family && <img src={breadImage} alt={breadName}/>}
     </div>
     {/* Under the title row, full width, as on Pizzas. */}
     {tab==='pick'&&skipLabel&&total===0&&onSelectionDone&&<button type="button" data-skip-fillings onClick={onSelectionDone} className="bh-skip-row">{skipLabel}<span aria-hidden="true">{'\u00a0→'}</span></button>}

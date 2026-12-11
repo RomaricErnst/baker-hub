@@ -1,4 +1,5 @@
 // Round 28 (30 Nov 2026): findings of the second fresh-eyes retest. Pure parts; the engine parts are swept through the
+globalThis.__bhSearchSync=true; // round 56: a replan's plan is read at once here (in the app it runs in slices)
 // real picker (tests/roundtrip, round 28 report). Singapore clock.
 process.env.TZ = 'Asia/Singapore';
 const { test } = require('node:test');
