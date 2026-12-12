@@ -127,7 +127,7 @@ for(const fr of [false,true])test(`${fr?'fr':'en'}: fillings by type of bread (r
  await seedBread(page,{style:'baguette',fr});
  await expect(page.locator('[data-add-fillings]:visible')).toHaveText(L('Choose fillings (optional)','Choisir les garnitures (facultatif)'));
  let nav=await openNav();
- await expect(nav.locator('.bh-navigator-recipe')).toHaveCount(1);
+ await expect(nav.getByText(L('Fillings','Garnitures'),{exact:true})).toHaveCount(1);
  await expect(nav).toContainText(L('Optional · choose fillings','Facultatif · choisir les garnitures'));
  // A loaf to slice with tartines saved: no row, no entry, no fillings on the shopping list or in Preparation.
  await page.evaluate(()=>sessionStorage.removeItem('route-seeded'));
@@ -136,7 +136,7 @@ for(const fr of [false,true])test(`${fr?'fr':'en'}: fillings by type of bread (r
  await expect(page2.locator('[data-add-fillings]')).toHaveCount(0);
  const t2=page2.locator('.bh-bake-navigator-trigger:visible').first();await t2.tap();
  nav=page2.getByRole('navigation',{name:L('Your bake','Votre fournée'),exact:true});
- await expect(nav.locator('.bh-navigator-recipe')).toHaveCount(0);
+ await expect(nav.getByText(L('Fillings','Garnitures'),{exact:true})).toHaveCount(0);
  await nav.getByRole('button',{name:L(/^Shopping/,/^Liste de courses/)}).first().tap();
  await expect(page2.locator('.bh-navigator-current')).toContainText(L('Shopping list','Liste de courses'));
  await expect(page2.getByRole('button',{name:L(/fillings/i,/garnitures/i)}).filter({visible:true})).toHaveCount(0);

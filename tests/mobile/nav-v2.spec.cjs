@@ -167,7 +167,7 @@ for(const bread of [false,true])test(`English generated ${bread?'bread':'pizza'}
    await expect(page.locator('.bh-navigator-name')).toHaveText('Recipe');
    // Toppings are one optional row above the Recipe's bar (round 20), never a button inside the recipe card.
    await expect(page.locator('.bh-fillings-invitation')).toHaveCount(0);
-   await expect(page.locator('[data-add-fillings]:visible')).toHaveText(/^(Choose toppings|Add fillings) \(optional\)$/); // round 45 (8)
+   await expect(page.locator('[data-add-fillings]:visible')).toHaveText(/^Choose (toppings|fillings) \(optional\)$/); // round 45 (8); round 56: "Choose fillings"
    await expect(page.locator('.bh-step-actions:visible')).toHaveCount(1);
    await expect(page.locator('.bh-step-actions:visible')).toHaveClass(/bh-recipe-next/);
    await expect(page.locator('.bh-step-actions:visible')).toHaveCSS('position','fixed');
@@ -329,8 +329,7 @@ test('generated country bread offers no fillings (round 56, owner: a loaf to sli
  await testInfo.attach('country-bread-recipe',{body:await page.screenshot(),contentType:'image/png'});
  await navigator(page).tap();
  const nav=page.getByRole('navigation',{name:'Votre fournée',exact:true});
- await expect(nav.locator('.bh-navigator-recipe')).toHaveCount(0);
- await expect(nav.getByRole('button',{name:'Garnitures',exact:true})).toHaveCount(0);
+ await expect(nav.getByText('Garnitures',{exact:true})).toHaveCount(0);
  await nav.getByRole('button',{name:'Recette',exact:true}).tap();
  await expect(page.locator('.bh-navigator-current')).toContainText('Recette');
  expect((await stored(page)).numItems).toBe(before.numItems);
@@ -528,7 +527,8 @@ test('landing photos stay above text and bread meal examples are readable',async
  const chosen=loaves.first();await chosen.tap();
  await expect(chosen.locator('.bh-bread-photo')).toHaveCount(1);
  await expect(chosen.locator('.bh-bread-photo-caption')).toHaveCount(0);
- expect(new Set(sources).size).toBe(6);await noOverflow(page);
+ // Round 56 (owner): a meal idea only for a bread that offers fillings; of the loaves, the pain de mie alone.
+ expect(sources.filter(Boolean).length).toBe(1);await noOverflow(page);
  await page.getByRole('button',{name:'Pain à wrap · Laffa',exact:true}).tap();
  await page.locator('.bh-batch-actions').getByRole('button',{name:/^Quantité →$/}).tap();
  await expect(page.getByLabel('Nombre de pièces',{exact:true})).toBeVisible();
