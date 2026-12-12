@@ -9910,7 +9910,8 @@ function FermentedSchedulePicker({ onPlanSearchingChange, starterLocationAnswere
           <p className="bh-key-detail" data-overnight-preparation>{Object.keys(manualTimes).length||isSourdough
             ?(isFr?'Un geste de préparation est prévu entre 23 h et 7 h.':'A preparation step falls between 11pm and 7am.')
             :(isFr?'Aucun planning entièrement en journée ne convient à cet enfournement.':'No daytime plan fits this bake time.')}</p>}
-        {planSearching&&eatTimeSet&&<p role="status" data-searching-plan>{isFr?'Recherche d’un créneau…':'Finding a time…'}</p>}
+        {/* The suggestions wait for the plan's search too: until it ends nothing is final (data-searching-bakes, read by the harnesses). */}
+        {planSearching&&eatTimeSet&&<p role="status" data-searching-plan data-searching-bakes>{isFr?'Recherche d’un créneau…':'Finding a time…'}</p>}
         {searchingTargets&&!planSearching&&eatTimeSet&&!currentCandidateValid&&<p role="status" data-searching-bakes>{isFr?'Recherche du premier créneau compatible…':'Finding the first available baking time…'}</p>}
         {/* Custom's single list of alternatives; Simple uses its decision card. */}
         {!eatTimeSet&&tooLateToday}{!eatTimeSet&&startNowNote}{(!eatTimeSet||(!currentCandidateValid&&mode!=='simple'&&!inputsOnly))&&(shownTargets.length>0||(!eatTimeSet&&(!!todayChip||!!startNowChip)))&&<div className="bh-target-presets"><p>{eatTimeSet?(shownTargets[0]?.assistance?(isFr?'Ce créneau laisse le temps au levain. Certaines interventions nécessitent de l’aide.':'This bake gives the starter time to mature. Some steps need someone available.'):(isFr?'Ces enfournements conviennent à votre planning :':'These baking times fit your plan:')):(isFr?'Enfournements proposés':'Suggested baking times')}</p>{targetChoices}</div>}
