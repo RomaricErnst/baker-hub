@@ -336,19 +336,6 @@ test('generated country bread offers no fillings (round 56, owner: a loaf to sli
  expect((await stored(page)).numItems).toBe(before.numItems);
  await expect.poll(async()=>(await stored(page))?.styleKey).toBe('pain_campagne');
 });
- const before=await stored(page);
- // A plain loaf's Recipe leads on to the Shopping list (17 Nov 2026 retention); its tartines stay
- // optional, one tap away in Your bake.
- await expect(page.locator('[data-add-fillings]:visible')).toHaveCount(0);
- await noOverflow(page);
- await testInfo.attach('tartine-invitation',{body:await page.screenshot(),contentType:'image/png'});
- await navigate(page,'Garnitures');
- await expect(page.getByRole('article').first()).toBeVisible();
- await page.locator('[data-companion-action]').getByRole('button',{name:'Retour à la recette',exact:true}).tap();
- await expect(page.locator('.bh-navigator-current')).toContainText('Recette');
- expect((await stored(page)).numItems).toBe(before.numItems);
- await expect.poll(async()=>(await stored(page))?.styleKey).toBe('pain_campagne');
-});
 
 for(const bread of [true,false])test(`late ${bread?'bread fillings':'pizza toppings'} return to the exact dough step and keep completion and quantities`,async({page},testInfo)=>{
  await seed(page,{activeTab:'guide',bread});
