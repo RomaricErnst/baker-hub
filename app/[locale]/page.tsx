@@ -56,7 +56,7 @@ import { noteJournalNavigation, pendingJournalRemoval, subscribeJournalRemoval, 
 import SwitchBakeDialog, { switchSubject } from '../components/SwitchBakeDialog';
 import {commercialPrefermentWindow, commercialPrefermentPlanValid, commercialReadinessWindow, automaticCommercialPlan, earliestPrefermentBake, validateConfirmedBake, STYLE_FERM_DEFAULTS, type StarterEvent } from '../components/SchedulePicker';
 import { prefermentConditioningAction } from '../utils/scheduleEdit';
-import { busyHit, findAvailabilityConflicts, planActions, isTimeBlocked, normalizeCoveredActions, normalizeFridgeRemoval, selectedAvailabilityCount, personBlocksForBake, otherBakeBusyBlocks, starterBusyBlocks, nightHandsOn, blocksForLaterBake, isOtherBakeBlock, busyWindowStart } from '../utils/scheduleAvailability';
+import { busyHit, findAvailabilityConflicts, stepCovered, planActions, isTimeBlocked, normalizeCoveredActions, normalizeFridgeRemoval, selectedAvailabilityCount, personBlocksForBake, otherBakeBusyBlocks, starterBusyBlocks, nightHandsOn, blocksForLaterBake, isOtherBakeBlock, busyWindowStart } from '../utils/scheduleAvailability';
 import { retainCurrentFridgeRemoval } from '../utils/fridgeRemovalSession';
 import { normalizeTimingOverrides, type TimingOverrides } from '../utils/timingOverrides';
 import ClimatePicker from '../components/ClimatePicker';
@@ -5825,6 +5825,9 @@ export default function Home() {
   // Several pizzas one at a time keep the oven busy: the plan's last line says until when (18 Nov 2026 retention round 3).
   const recipeBakeEnd = (()=>{if(!eatTime||bakeType!=='pizza')return null;const end=bakeEndAt(+eatTime,ovenBusyMinutes(bakeType,styleKey,numItems,ovenType));return end?new Date(end):null;})();
   const coveredAt=new Set(blocks.flatMap(block=>[...(block.coveredActions??[]).map(action=>action.at),...(block.fridgeRemoval?[block.fridgeRemoval.at]:[])]));
+  // Round 61e (item 3): a covered step stays covered when its time moves within the same busy time (stepCovered, the
+  // rule findAvailabilityConflicts applies); a starter row's key names the step its cover carries ('starter-cold'/'-feed').
+  const coveredRow=(key:string,at:Date)=>coveredAt.has(+at)||stepCovered(blocks,{id:key.startsWith('starter-')?(/^starter-fridge/.test(key)?'starter-cold':'starter-feed'):key,at});
   const recipePlanSteps = (()=>{
     if(!recipeGenerated||!eatTime||!schedule)return [];
     // A feed whose time has come stays on the plan until the next step, as the starter card keeps it
@@ -5909,7 +5912,7 @@ export default function Home() {
     // Round 37 (B.md 3.4): a starter step is never judged against another bake's hands-on time (round 28, B1), so it
     // carries no busy tag for it ("Last feed before mixing · during a busy time" beside the pizza's folds).
     const judged=key.startsWith('starter')?starterBusyBlocks(blocks):blocks;
-    return judged.some(block=>busyHit({id:key,at},+block.from,+block.to))&&!(entryNight&&coveredAt.has(+at)&&blocks.some(block=>isNightBlock(block)&&busyHit({id:key,at},+block.from,+block.to)));
+    return judged.some(block=>busyHit({id:key,at},+block.from,+block.to))&&!(entryNight&&coveredRow(key,at)&&blocks.some(block=>isNightBlock(block)&&busyHit({id:key,at},+block.from,+block.to)));
   }
   // The first row's step: its own key (a starter step's, the preferment, the mix), as the calendar names it.
   const recipeStartBusyKey=(()=>{
@@ -5922,12 +5925,12 @@ export default function Home() {
   // Preparation runs the Recipe's busy check (recipePlanSteps' "during a busy time") once a recorded fact
   // (a feed, the preferment, the mix) has moved the plan without the clash sheet: a step still to come in a
   // busy period the baker has not agreed to cover is the one clash line (18 Nov 2026 retention).
-  const preparationBusy=(starterFeedRecords.length>0||!!execution||!!mixExecution)&&(recipePlanSteps.some(step=>step.busy&&+step.at>Date.now()&&!coveredAt.has(+step.at))||(recipeStartBusy&&+firstRecipeAction>Date.now()&&!coveredAt.has(+firstRecipeAction)));
+  const preparationBusy=(starterFeedRecords.length>0||!!execution||!!mixExecution)&&(recipePlanSteps.some(step=>step.busy&&+step.at>Date.now()&&!coveredRow(step.key,step.at))||(recipeStartBusy&&+firstRecipeAction>Date.now()&&!coveredRow(recipeStartBusyKey??'',firstRecipeAction)));
   // The clash line names the step and why (round 20): "Dough into the fridge at 11:15pm now falls in your night."
   // The generic sentence is left for a remaining plan the dough's yeast no longer fits.
   const planClashText=(()=>{
-    const startRow=recipeStartBusy&&+firstRecipeAction>Date.now()&&!coveredAt.has(+firstRecipeAction)?{key:recipeStartBusyKey??'',at:firstRecipeAction,label:firstRecipeActionLabel}:undefined;
-    const step=startRow??recipePlanSteps.find(row=>row.busy&&+row.at>Date.now()&&!coveredAt.has(+row.at));
+    const startRow=recipeStartBusy&&+firstRecipeAction>Date.now()&&!coveredRow(recipeStartBusyKey??'',firstRecipeAction)?{key:recipeStartBusyKey??'',at:firstRecipeAction,label:firstRecipeActionLabel}:undefined;
+    const step=startRow??recipePlanSteps.find(row=>row.busy&&+row.at>Date.now()&&!coveredRow(row.key,row.at));
     if(!step)return fr?'La suite du plan ne correspond plus à la levure de la pâte.':'The rest of the plan no longer suits the yeast in the dough.';
     const night=blocks.some(block=>isNightBlock(block)&&busyHit({id:step.key,at:step.at},+block.from,+block.to));
     const when=formatClock(step.at,locale);

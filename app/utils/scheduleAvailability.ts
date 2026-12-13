@@ -189,19 +189,60 @@ export function starterBusyBlocks<T extends { label?: string }>(blocks: T[]): T[
   return blocks.some(isOtherBakeBlock) ? blocks.filter(block => !isOtherBakeBlock(block)) : blocks;
 }
 
+/** Round 61e (item 3): the steps a busy time's covers ("I'll handle these steps", Keep) cover. A cover names one step of
+ *  the plan it was given for (its id and time). It follows its step when that step's time moves and the step stays in
+ *  the same busy time (Sam: after Keep, Start Dough +30 min moved every covered step 30 min and uncovered them all): a
+ *  step with the cover's exact time is covered as before; then each cover not used so by its own step covers one step
+ *  with the same id inside that busy time (ids such as 'starter-feed' are shared by several steps, so a busy time never
+ *  covers more steps of an id than the baker kept there). A step moved into another busy time is not covered (that busy
+ *  time's covers do not name it), nor a step that was free when the baker chose Keep. Returns the (action, block)
+ *  pairs covered, by index; none without covers. */
+function coveredPairs(actions: AvailabilityAction[], blocks: AvailabilityPeriod[]): Set<string> | null {
+  let pairs: Set<string> | null = null;
+  blocks.forEach((block, b) => {
+    const covers = block.coveredActions;
+    if (!covers?.length) return;
+    pairs ??= new Set<string>();
+    const left = covers.map(() => true);
+    const exact = (action: AvailabilityAction, c: CoveredAction) => c.id === action.id && c.at === +action.at
+      && c.end === (action.end ? +action.end : undefined);
+    const free: number[] = [];
+    actions.forEach((action, a) => {
+      const i = covers.findIndex((c, k) => left[k] && exact(action, c));
+      if (i >= 0) { left[i] = false; pairs!.add(`${a}:${b}`); } else free.push(a);
+    });
+    for (const a of free) {
+      const action = actions[a];
+      if (!Number.isFinite(+action.at)) continue;
+      if (!busyHit(action, +block.from, +block.to)) continue;
+      const i = covers.findIndex((c, k) => left[k] && c.id === action.id);
+      if (i >= 0) { left[i] = false; pairs!.add(`${a}:${b}`); }
+    }
+  });
+  return pairs;
+}
+
+/** Whether a busy time's covers cover this step where it now stands (coveredPairs: its exact time, else a cover of its id
+ *  left in that busy time). Callers that judge one step at a time (the page's plan rows) use it. */
+export function stepCovered(blocks: AvailabilityPeriod[], action: AvailabilityAction): boolean {
+  return blocks.some(block => !!block.coveredActions?.length && busyHit(action, +block.from, +block.to)
+    && !!coveredPairs([action], [block])?.size);
+}
+
 export function findAvailabilityConflicts(
   actions: AvailabilityAction[], blocks: AvailabilityPeriod[], now = -Infinity,
 ): AvailabilityConflict[] {
   const result: AvailabilityConflict[] = [];
-  for (const action of actions) {
+  const covered = coveredPairs(actions, blocks);
+  for (const [a, action] of actions.entries()) {
     if (!Number.isFinite(+action.at)) continue;
     const hasSpan = action.end != null && Number.isFinite(+action.end) && +action.end > +action.at;
     if (hasSpan ? +action.end! <= now : +action.at < now) continue;
-    for (const block of blocks) {
+    for (const [b, block] of blocks.entries()) {
       if (!(+block.from < +block.to)) continue;
       if (isFridgeRemovalCovered(action, block)) continue;
       if (action.id.startsWith('starter-') && isOtherBakeBlock(block)) continue;
-      if (block.coveredActions?.some(item=>item.id===action.id&&item.at===+action.at&&item.end===(action.end?+action.end:undefined))) continue;
+      if (covered?.has(`${a}:${b}`)) continue;
       // Rule E1 (busyHit): a span overlaps (its end exclusive, the part already past ignored); a quick point step may
       // sit on either edge; a long point step at the start is inside.
       const hit = hasSpan

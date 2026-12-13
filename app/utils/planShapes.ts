@@ -94,6 +94,14 @@ export interface ShapeContext {
   shapedSpellChosen?: boolean;
   /** An entered amount may be planned without its fridge (utils.ts roomPlanAllowed). */
   roomAllowed?: boolean;
+  /** A bedtime busy time (bedtimeBlock) starts between the mix and the bake (round 61e: Custom's bulk retard). */
+  bedtime?: boolean;
+}
+
+/** A busy time that is a bedtime: the Nights preset, a baker's own night, or any busy time starting 21:00–24:00 (the
+ *  bulk retard's bed, round 28 B2). */
+export function bedtimeBlock(b: { from: Date; label?: string }): boolean {
+  return / night$/.test(b.label ?? '') || b.from.getHours() >= 21;
 }
 
 /** How the selection judges a ladder shape against the plan it would replace (every test also requires no new
@@ -134,9 +142,15 @@ export const PLAN_SHAPES: readonly ShapeRow[] = [
   { id: 'bulkCold', stage: 'ladder', shape: 'bulkCold', accept: 'oneSpellNoMoreRoom',
     when: c => c.isSourdough ? c.scope === 'all' : hot(c) || c.scope === 'all',
     source: 'One trip: the bulk in the fridge, shaped after it, with no more room time than the engine\'s plan; the one shape of an enriched dough that requires the fridge (brioche practice: shaped cold).' },
+  // Round 61e (owner, 14 Dec 2026): Custom ('hot') too, only when a bedtime busy time starts inside the bake's window (without
+  // that gate, 120 plans with no busy times took the bulk-cold shape the retard falls back to without a bed).
   { id: 'bulkRetard', stage: 'ladder', shape: 'bulkRetard', accept: 'oneSpellFewerNight',
-    when: c => c.isSourdough && c.scope === 'all',
+    when: c => c.isSourdough && (c.scope === 'all' || (c.scope === 'hot' && !!c.bedtime)),
     source: 'Levain bulk ended in the fridge at bedtime (The Perfect Loaf, "Bulk fermentation retard"; Hamelman, Bread, retarding during bulk).' },
+  // ── A levain plan's short fridge spell (round 61e, item 4) ──
+  { id: 'levainShortCold', stage: 'cold', shape: 'room',
+    when: c => c.isSourdough && !hot(c) && !c.ferm?.coldHRequired,
+    source: 'A fridge spell under about 4 h barely cools a dough and adds two trips: a yeast dough near its minimum window is planned at room temperature (the engine\'s rule since 20 Nov 2026); a levain dough likewise, where its bulk is not cut short, gains no more warm time than the plan held, and nothing the plan promised is lost.' },
   // ── Fallbacks ──
   { id: 'sameDayLevain', stage: 'fallback', shape: 'sameDay',
     when: c => !!c.levainStyle && hasCold(c) && c.kitchenTemp >= SAME_DAY_LEVAIN_MIN_C,
@@ -300,6 +314,31 @@ export interface ShapeRequest extends ShapeContext {
  *  (4) The engine's plan, with the style's own apprêt where the style has one, then the one-trip ladder; a style
  *  apprêt plan is kept only where it keeps what main's final plan promised (round 39), except ROUND7_APPRET_STYLES. */
 export function selectPlanShape(c: ShapeRequest, build: (mode: FinalProofMode, shape?: DoughShape) => ScheduleResult, j: ShapeJudge): ScheduleResult {
+  const plan = selectPlanShapeCore(c, build, j);
+  if (!plan.shortColdSpell) return plan;
+  const { shortColdSpell, ...marked } = plan; void shortColdSpell;
+  return shapeAllowed('levainShortCold', c) ? levainShortColdPlan(marked, () => build('style', 'room'), j) : marked;
+}
+
+/** Round 61e (item 4, owner 14 Dec 2026): a levain plan's short fridge spell (ScheduleResult.shortColdSpell: under
+ *  SHORT_COLD_SPELL_MAX_H + 15 min, set by the window, bridging no busy time; Dana's "Fridge 1 h 15, then out 5 h" for a
+ *  6:45pm bake, 30 % levain) is dropped as a yeast dough's is: the room plan (no fridge, shaped at the end of the bulk,
+ *  the room proof) replaces it when (1) the levain bulk is not cut short (at least the plan's warm bulk, 8 min of
+ *  rounding), (2) the bulk gains no more warm time than the plan held, its fridge time included (a spell that short
+ *  barely cools the dough, accountScheduleTime), and (3) it keeps what the plan promised: no new clash, no newly
+ *  invalid preparation, no hands-on step newly between 22:00 and 07:00. Else the plan with its spell stands. */
+export function levainShortColdPlan(plan: ScheduleResult, buildRoom: () => ScheduleResult, j: ShapeJudge): ScheduleResult {
+  const room = buildRoom();
+  const night = j.night(plan);
+  const bulkFits = room.bulkFermHours >= plan.bulkFermHours - 8 / 60
+    && room.bulkFermHours <= plan.bulkFermHours + plan.totalColdHours + 0.25;
+  const keeps = (!room.preparationInvalid || !!plan.preparationInvalid)
+    && j.conflicts(room) <= j.conflicts(plan)
+    && [...j.night(room)].every(id => night.has(id));
+  return room.totalColdHours === 0 && bulkFits && keeps ? room : plan;
+}
+
+function selectPlanShapeCore(c: ShapeRequest, build: (mode: FinalProofMode, shape?: DoughShape) => ScheduleResult, j: ShapeJudge): ScheduleResult {
   const ferm = c.ferm;
   if (c.enteredRoom && shapeAllowed('enteredRoom', c)) {
     const room = build('style', 'room');
