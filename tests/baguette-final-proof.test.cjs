@@ -95,7 +95,8 @@ test('pizza keeps its plan (main numbers); the yeasted boule takes its own apprÃ
  a.equal(camp.finalProofHours,1.75);
  a.equal(camp.finalProofBound,'style');
  const nea=utils.buildSchedule(new Date(+bake-26*H),bake,[],20,45,'hand','neapolitan',4,1);
- a.equal(nea.finalProofHours,4.25);
+ // Round 59: Neapolitan balls come out 2 h 15 before the bake at 20 Â°C (ballTimeOut), 1 h 15 of it to warm: proof 1 h (was 4.25).
+ a.equal(nea.finalProofHours,1);
 });
 
 // Owner adjustments (20 Nov 2026): a plan main runs at room temperature stays there, and no hands-on step
