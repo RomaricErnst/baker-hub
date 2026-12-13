@@ -1078,6 +1078,7 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
   function goToCookingStep(step: number) {
     onNavigateToCooking?.();
     pinnedOpen.current = 0; scrollRowRef.current = step;
+    openRowByPhase.current.preparation = openRow; openRowFor.current = 'cooking';
     setOpenRow(step); setCurrentStep(0); setScrollNow(n => n + 1);
   }
   function navigateGuideStep(step: number) {
@@ -1098,6 +1099,22 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
     pinnedOpen.current = 0;
     setCurrentStep(step);
   }
+  // Batch CI (round 60 follow-up): each section keeps the row the baker opened there. Both lists share `openRow`, so
+  // opening the Bake row in Baking & serving closed Preparation's open step (a late toppings detour no longer returned
+  // to its dough step). Leaving a section remembers its row; arriving restores that section's (0: the clock's rule).
+  const openRowByPhase = useRef<Partial<Record<'preparation' | 'cooking', number>>>({});
+  const openRowPhase = useRef(phase);
+  /** The section a row was opened for while the section changes (goToCookingStep): kept, not replaced. */
+  const openRowFor = useRef<'preparation' | 'cooking' | null>(null);
+  useEffect(() => {
+    const prev = openRowPhase.current;
+    openRowPhase.current = phase;
+    if (!prev || !phase || prev === phase) return;
+    if (openRowFor.current === phase) { openRowFor.current = null; return; }
+    openRowByPhase.current[prev] = openRow;
+    const back = openRowByPhase.current[phase] ?? 0;
+    if (back !== openRow) setOpenRow(back);
+  }, [phase]); // eslint-disable-line react-hooks/exhaustive-deps
   const [scrollNow, setScrollNow] = useState(0);
   const scrollOnlyRef = useRef(false);
   const openRowSeen = useRef(false);
