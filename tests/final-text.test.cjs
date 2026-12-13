@@ -64,17 +64,21 @@ test('lean breads preheat 30 min with a tray and 45 min with a stone, steel or p
 });
 
 test('sourdough mixing reads as one sequence with each rest at its clock time and water in grams',()=>{
- const {text,schedule}=guide('pain_levain','fr',{mixer:'stand',oven:'dutch_oven',numItems:1,weight:800,yeast:'sourdough',hours:30});
+ // Round 57 (1): the water kept back is the recipe's reserve (by hand, or a kitchen at 26 °C+): Water 1 / Water 2.
+ const {text,schedule}=guide('pain_levain','fr',{mixer:'hand',oven:'dutch_oven',numItems:1,weight:800,yeast:'sourdough',hours:30});
  const finish=schedule.availabilityActions.find(a=>a.id==='mix-finish');
  assert.ok(finish,'the schedule reserves a rest after the first mix');
  const mix=text.slice(text.indexOf('Que faire'),text.indexOf('Prêt quand'));
- assert.match(mix,/Mélangez la farine avec \d+ g de l’eau préparée ; réservez les \d+ g restants\. Couvrez et laissez reposer jusqu’à \d+h\d{2}\./);
+ assert.match(mix,/Mélangez la farine avec \d+ g de l’eau préparée \(eau 1\) ; gardez les \d+ g restants de côté \(eau 2\)\. Couvrez et laissez reposer jusqu’à \d+h\d{2}\./);
+ assert.match(mix,/Eau 2 \(\d+ g\) : quand la pâte est lisse et se tient/);
  assert.match(mix,/À \d+h\d{2}, ajoutez le levain mûr et le sel/);
  assert.match(mix,new RegExp(`Couvrez et laissez reposer 30 min ; reprenez le pétrissage à ${utils.formatPlanTime(finish.at,'fr').split(' ').pop()}`));
  assert.equal((mix.match(/levain mûr et le sel/g)||[]).length,1,'starter and salt are added once');
  assert.doesNotMatch(mix,/90 ?%|Puis ajoutez/);
- const en=guide('pain_levain','en',{mixer:'stand',oven:'dutch_oven',numItems:1,weight:800,yeast:'sourdough',hours:30}).text;
- assert.match(en,/Mix the flour with \d+ g of the prepared water; keep the other \d+ g back\. Cover and rest until/);
+ const en=guide('pain_levain','en',{mixer:'hand',oven:'dutch_oven',numItems:1,weight:800,yeast:'sourdough',hours:30}).text;
+ assert.match(en,/Mix the flour with \d+ g of the prepared water \(Water 1\); keep the other \d+ g aside \(Water 2\)\. Cover and rest until/);
+ // A stand mixer in a 22 °C kitchen keeps all the water in.
+ assert.match(guide('pain_levain','en',{mixer:'stand',oven:'dutch_oven',numItems:1,weight:800,yeast:'sourdough',hours:30}).text,/Mix the flour and water\. Cover and rest until/);
  assert.match(en,/Cover and rest 30 min; resume kneading at \d/);
  // A yeasted autolyse states its end time too.
  const yeasted=guide('pain_campagne','en',{mixer:'hand',oven:'dutch_oven',numItems:1,weight:800,hours:20}).text;
@@ -84,7 +88,7 @@ test('sourdough mixing reads as one sequence with each rest at its clock time an
 
 test('round pizza bake: target diameter for the style, one pizza at a time in a home oven',()=>{
  const en=guide('neapolitan','en',{numItems:4,weight:260,extra:{pizzaDiameterCm:30}}).text;
- assert.match(en,/about 30 cm across for a classic Neapolitan; keep the shape/);
+ assert.match(en,/about 30 cm across for a classic Neapolitan; press from the centre outwards/); // Round 57 (6): the rim note replaced "keep the shape"
  assert.match(en,/Bake one pizza at a time, about 8–12 min each/);
  const fr=guide('newyork','fr',{numItems:3,weight:320,oven:'home_oven_steel',extra:{pizzaDiameterCm:40}}).text;
  assert.match(fr,/environ 40 cm de diamètre pour une pizza new-yorkaise/);

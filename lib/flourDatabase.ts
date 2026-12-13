@@ -16,9 +16,44 @@ export type FlourEntry = {
   manufacturerType?: string; catalogStatus?: string; bagImageSource?: string;
   verification?: {status?: string; fields?: string[]; source?: string; checked?: string};
   specificationNote?: {en: string; fr: string};
+  // Round 57a (data only; no engine reads these yet). Each value below carries its evidence in `sourcing[field]`.
+  /** Alveograph P/L range as published. */
+  plRange?: [number, number];
+  /** Farinograph water absorption, % (the mill's lab figure, not a recipe hydration). */
+  absorptionPct?: number;
+  /** Water of the mill's own test recipe, % of flour (e.g. a fiche technique's 700 g ± 20 g per kg). */
+  millRecipeHydration?: [number, number];
+  /** Published fermentation hours: room temperature, cold (about 4 °C), or total when the sheet does not split them. */
+  riseRoomH?: [number, number]; riseColdH?: [number, number]; riseTotalH?: [number, number];
+  /** Uses the miller (or a specialist source) names: neapolitan, contemporary, pan, focaccia, newyork, bread,
+   *  baguette_tradition, viennoiserie, biga, poolish, sourdough, direct, indirect, short_ferment, medium_ferment,
+   *  long_ferment, high_hydration, … */
+  usesPublished?: string[];
+  /** Preferment suitability, only where a source names it. */
+  preferments?: {biga?: boolean; poolish?: boolean};
+  /** Evidence per value. tier: 'mill' (the mill's own page or technical sheet), 'specialist' (a named, credible
+   *  specialist source: official importer sheet, AVPN, regulatory specification, book with page), 'provisional'
+   *  (no source: a catalogue estimate). Only 'mill' and 'specialist' values may drive the engine. When a specialist
+   *  source disagrees with the mill, the mill's value is kept and the other is recorded in `other`. */
+  sourcing?: Record<string, FlourValueSource>;
   [key: string]: unknown;
 };
+export type FlourValueSource = {
+  tier: 'mill' | 'specialist' | 'provisional';
+  sources?: string[]; checked?: string; quote?: string; sourceKind?: string; note?: string;
+  other?: {field?: string; value: unknown; tier: 'mill' | 'specialist'; source: string; quote?: string; note?: string}[];
+};
 export const FLOUR_DB = catalogue as unknown as FlourEntry[];
+/** Round 57 (2): the W a product's mill (or a named specialist source) publishes, read as the flour's stated W:
+ *  a published range reads as its middle (Caputo, Petra, Pasini…), else a published single value. A catalogue
+ *  estimate (tier 'provisional') is no stated W: null. One rule for every product; it sets fermentation only
+ *  (flourTolerance), never hydration (that follows the flour type). */
+export function publishedW(entry: Pick<FlourEntry, 'w' | 'wRange' | 'sourcing'>): number | null {
+  const sourced = (field: string) => { const t = entry.sourcing?.[field]?.tier; return t === 'mill' || t === 'specialist'; };
+  if (entry.wRange && sourced('wRange')) return Math.round((entry.wRange[0] + entry.wRange[1]) / 2);
+  if (typeof entry.w === 'number' && entry.w > 0 && sourced('w')) return entry.w;
+  return null;
+}
 export const FLOUR_ARCHIVE = archived as unknown as FlourEntry[];
 export const FLOUR_PHOTO_PROVENANCE = provenance;
 const current = new Map(FLOUR_DB.map(flour => [flour.id, flour]));

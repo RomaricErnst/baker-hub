@@ -8,7 +8,7 @@ Module._resolveFilename=function(request,...args){return resolve.call(this,reque
 Module._load=function(id,parent,main){if(id==='next-intl')return {useLocale:()=>'en',useTranslations:()=>()=>''};return original.call(this,id,parent,main);};
 const compile=(m,f)=>m._compile(ts.transpileModule(fs.readFileSync(f,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020,jsx:ts.JsxEmit.ReactJSX,esModuleInterop:true,resolveJsonModule:true},fileName:f}).outputText,f);
 require.extensions['.tsx']=compile;require.extensions['.ts']=compile;
-const {flourBehaviour,flourEngineW}=require('../app/components/FlourCatalogueBrowser.tsx');
+const {flourBehaviour,flourEngineW,catalogueWSource}=require('../app/components/FlourCatalogueBrowser.tsx');
 const {manualFlourSelection}=require('../app/components/FlourPicker.tsx');
 Module._load=original;
 const DB=require('../lib/flourCatalogue.json');
@@ -96,12 +96,14 @@ test('an entered yeast amount is shown exactly as typed, whatever the flour',()=
 });
 
 test('reference flours: tolerance and hydration correction by source',()=>{
-  const fromDb=id=>{const f=DB.find(x=>x.id===id);a.ok(f,id);return {flour1:flourBehaviour(f),flour2:null,ratio1:100,w1:flourEngineW(f),wOverride:flourEngineW(f),w1Source:f.wPublished?'exact':'typical'};};
+  const fromDb=id=>{const f=DB.find(x=>x.id===id);a.ok(f,id);return {flour1:flourBehaviour(f),flour2:null,ratio1:100,w1:flourEngineW(f),wOverride:flourEngineW(f),w1Source:catalogueWSource(f)};};
   const rows=[
     // id, type tile, tolerance, hydration delta
-    ['caputo_pizzeria','pizza00',1.0,0],   // W ~270 estimated: the type, no cliff
-    ['caputo_nuvola','pizza00',1.0,0],     // W ~280 estimated
-    ['stagioni_gold','strong00',1.35,2],   // 5 Stagioni Oro, W 390 published
+    // Round 57: a mill-published W range reads as stated (its middle); W never changes the tile or the water.
+    ['caputo_pizzeria','pizza00',1.08,0],  // W 260–280 published: 270
+    ['caputo_nuvola','pizza00',1.12,0],    // W 270–290 published: 280
+    ['stagioni_gold','pizza00',1.35,0],    // 5 Stagioni Oro, W 390 published (was the strong 00 tile, +2 water)
+    ['caputo_bio','pizza00',1.0,0],        // W ~250 estimated: the type
     ['polselli_manitoba','manitoba',1.35,3],
     ['francine_t65','bread',0.9,1],
     ['ka_bread','bread',0.9,1],            // US bread flour, W estimated
@@ -115,9 +117,29 @@ test('reference flours: tolerance and hydration correction by source',()=>{
   a.equal(noW.w1Source,'typical');a.equal(tol(noW),0.9);
 });
 
-test('catalogue: an estimated W never picks the strong 00 tile; a published W of 270+ keeps it',()=>{
+test('catalogue (Round 57): no product reads as the strong 00 tile; hydration follows the type, W only the tolerance',()=>{
+  for(const f of DB)a.notEqual(flourBehaviour(f),'strong00',f.id);
+});
+
+test('catalogue (Round 57): a W is stated exactly when its mill or a specialist publishes it, and the flag agrees',()=>{
+  const {publishedW}=require('../lib/flourDatabase.ts');
   for(const f of DB){
-    const tile=flourBehaviour(f);
-    if(tile==='strong00')a.ok(f.wPublished&&f.w>=270,f.id);
+    const w=publishedW(f);
+    a.equal(!!f.wPublished,w!=null,f.id);
+    a.equal(catalogueWSource(f),w!=null?'exact':'typical',f.id);
+    if(w!=null&&f.wRange)a.equal(w,Math.round((f.wRange[0]+f.wRange[1])/2),f.id);
   }
+  a.equal(publishedW(DB.find(f=>f.id==='5stagioni_tipozero_superiore')),null);
+  a.equal(publishedW(DB.find(f=>f.id==='nisshin_camellia')),null);
+});
+
+test('a saved blend re-reads its catalogue product with today\'s rules; typed W and manual flours stay',()=>{
+  const {withCatalogueRules}=require('../app/components/FlourCatalogueBrowser.tsx');
+  const old={flour1:'strong00',flour2:null,ratio1:100,w1:390,wOverride:390,w1Source:'exact',brandProduct:'Le 5 Stagioni Oro'};
+  const gold=DB.find(f=>f.id==='stagioni_gold');old.brandProduct=`${gold.brand} ${gold.name}`;
+  a.equal(withCatalogueRules(old).flour1,'pizza00');
+  const nuv=DB.find(f=>f.id==='caputo_nuvola');
+  const saved={flour1:'pizza00',flour2:null,ratio1:100,w1:280,w1Source:'typical',brandProduct:`${nuv.brand} ${nuv.name}`};
+  a.equal(withCatalogueRules(saved).w1Source,'exact');a.equal(tol(withCatalogueRules(saved)),1.12);
+  const typed={...saved,w1:330,w1Source:'manual'};a.deepEqual(withCatalogueRules(typed),typed);
 });

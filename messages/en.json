@@ -1559,7 +1559,7 @@
         "steps": [
           {
             "bold": "Stretch on a peel dusted with fine semolina",
-            "note": "semolina rolls under the dough — the launch slides instead of sticking"
+            "note": "press from the centre outwards, pushing the air to the edge and leaving a 1–2 cm rim untouched; the semolina lets the launch slide instead of sticking"
           },
           {
             "bold": "Top quickly and launch onto hot stone",
@@ -1586,14 +1586,14 @@
         "pitfalls": [
           "Skipping the grill/broil phase: top heat is what drives leoparding — without it the pizza looks pale",
           "Stone too low: must be on the top rack to get close to the top element",
-          "Cutting preheat short: steel needs 45–60 min to absorb enough thermal mass"
+          "Cutting preheat short: the oven at its highest setting, and the steel or stone 45–60 min to soak up the heat"
         ]
       },
       "homeStandard": {
         "steps": [
           {
             "bold": "Stretch dough on a floured surface, then lay it on baking paper",
-            "note": "keep the shape and thickness of your chosen pizza style"
+            "note": "press from the centre outwards with your fingertips, pushing the air to the edge, and leave a 1–2 cm rim untouched: that rim is the airy crust"
           },
           {
             "bold": "Spread toppings lightly without overloading the dough",
@@ -1601,7 +1601,7 @@
           },
           {
             "bold": "Slide it onto the hot tray, paper and all — bake at max temperature",
-            "note": "upper-middle rack; check from 8 min, then continue until the underside is cooked and golden"
+            "note": "upper-middle rack, the oven at its highest setting after a full preheat (45 min or more); check from 8 min"
           },
           {
             "bold": "Rotate halfway through",
@@ -1609,7 +1609,7 @@
           },
           {
             "bold": "Check base: lift edge with a spatula",
-            "note": "base should be golden and set, not white or soft"
+            "note": "golden and set underneath; if the rim is still pale, 1–2 min under the broiler/grill, watching all the time"
           }
         ],
         "watchFor": [
@@ -1618,9 +1618,8 @@
           "Crust: golden and puffed at the rim — pale crust means more time or higher heat needed"
         ],
         "pitfalls": [
-          "Cold tray: must be preheated or the base will be pale and soft",
-          "Over-topping: too many wet toppings prevent the base from cooking through",
-          "Low temperature: always use the highest temperature your oven reaches"
+          "A thin tray stores little heat: base and rim colour more slowly than on a stone or steel. The nearest step up is a heavy tray turned upside down, or a baking steel, heated 45–60 min near the top of the oven",
+          "Over-topping: too many wet toppings prevent the base from cooking through"
         ]
       },
       "default": {

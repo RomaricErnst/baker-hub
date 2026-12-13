@@ -3,7 +3,7 @@ import { useState, useEffect, useRef } from 'react';
 import { useLocale } from 'next-intl';
 import { FLOUR_DATA, type FlourKey, type FlourBlend, type WSource, blendWIsApproximate, wIsStated as wIsStatedSource } from '../data';
 import FlourScan, {matchScannedFlour} from './FlourScan';
-import FlourCatalogueBrowser, {FlourProductButton, flourBehaviour, flourEngineW, flourNumbers} from './FlourCatalogueBrowser';
+import FlourCatalogueBrowser, {FlourProductButton, catalogueWSource, flourBehaviour, flourEngineW, flourNumbers} from './FlourCatalogueBrowser';
 import { blendSuggestions } from '../lib/blendSuggestions';
 import { archivedBlendSelections } from '../lib/flourRecovery';
 import { FLOUR_DB, type FlourEntry } from '@/lib/flourDatabase';
@@ -730,7 +730,7 @@ export default function FlourPicker({ blend, onBlendChange, bakeType = 'pizza', 
   function assignBlendFlour(entry: FlourEntry, key: FlourKey, label: string, r1ForSlot2 = 85, source?: WSource) {
     setUnmatchedScan(null);
     // Same rule for additions: default to what the database says it knows.
-    source = source ?? (entry.wPublished ? 'exact' : 'typical');
+    source = source ?? catalogueWSource(entry);
     const manualMetadata = entry.id.startsWith('manual-') ? {type:key, ...(entry.protein == null ? {} : {protein:entry.protein,proteinSource:'manual' as const})} : undefined;
     if (blendSlot === 1) {
       // Round 55 (owner): flour 1 changes like the others; the shares stay.
@@ -759,11 +759,10 @@ export default function FlourPicker({ blend, onBlendChange, bakeType = 'pizza', 
       ratio1: blend.ratio1,
       wOverride: statedW ?? flourEngineW(f),
       w1: statedW ?? flourEngineW(f),
-      // 254 of the 291 entries carry an estimated W — the database flags it
-      // with wPublished, and the list already prints ~W for those. Stamping
-      // 'exact' regardless would have let an estimate print without its tilde
-      // the moment it reached the card. Round 52: a W the baker typed in Details is theirs ('manual').
-      w1Source: statedW ? 'manual' : f.wPublished ? 'exact' : 'typical',
+      // Most entries carry an estimated W; only a W the mill (or a named specialist) publishes is
+      // 'exact' (Round 57: publishedW, a range's middle), so an estimate never prints without its
+      // tilde nor sets the tolerance. Round 52: a W the baker typed in Details is theirs ('manual').
+      w1Source: statedW ? 'manual' : catalogueWSource(f),
       brandKey: undefined,
       brandProduct: `${f.brand} ${f.name}`,
       ...{manualFlour1: undefined},

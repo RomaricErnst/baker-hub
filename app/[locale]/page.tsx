@@ -75,6 +75,8 @@ const PizzaParty = dynamic(() => import('../components/PizzaParty'), { ssr: fals
 const SandwichParty = dynamic(() => import('../components/SandwichParty'), { ssr: false });
 import { createSandwichSnapshot, normalizeSandwichSnapshot, switchSandwichFamily, bakeSandwichFamily, type SandwichSnapshot } from '../lib/sandwich';
 import FlourPicker from '../components/FlourPicker';
+import { withCatalogueRules } from '../components/FlourCatalogueBrowser';
+import { bigaLightFlour, bigaLightFlourLine } from '../utils/bigaFlour';
 import PrefermentPicker from '../components/PrefermentPicker';
 import { createClient } from '../lib/supabase/client';
 import type { SavedRecipe } from '../lib/supabase/fetchRecipes';
@@ -1866,7 +1868,7 @@ export default function Home() {
     setCustomKitchenConfirmed(session.customKitchenConfirmed ?? true);
     setHumidity(session.humidity);
     setFridgeTemp(session.fridgeTemp); setWaterSource(['room','fridge','tap','measured'].includes(session.waterSource ?? '') ? session.waterSource! : 'room'); setMeasuredWaterTemp(session.measuredWaterTemp); setWaterMethod(session.waterMethod ?? (session.mixerType==='spiral'?'direct':'premelt')); setSpiralIceConfirmed(session.spiralIceConfirmed ?? false); setMixingBatches(normalizeMixingBatches(session.mixingBatches)); setCustomMixerCapacityG(session.mixerCapacityG); setResultNotes((session.resultNotes ?? '')); setPreviousNote(session.previousNote ?? ''); setPreheatExtraMin(Math.max(0, Math.min(120, session.preheatExtraMin ?? 0))); setExitLead(normalizeExitLead(session.exitLead)); setContainerCapacityLitres(session.containerCapacityLitres);
-    if (session.flourBlend) setFlourBlend(session.flourBlend as FlourBlend);
+    if (session.flourBlend) setFlourBlend(withCatalogueRules(session.flourBlend as FlourBlend));
     setPrefermentType(session.prefermentType as PrefermentType);
     // Absent means UNSETTLED, not settled. The `?? true` this replaces was
     // written for sessions saved before these flags existed. A session is only
@@ -3158,7 +3160,12 @@ export default function Home() {
     const used=mixedRecipe??mixExecution?.recipe??fact.recipe;
     // The dough is mixed: its yeast is in the bowl. A plan fits when that yeast is within the readiness band of
     // what the plan would call for (round 20, `recordedYeastFits`); the weighed ingredients stay exact.
-    return ['flour','water','salt','oil','sugar'].every(key=>same(calculated[key as 'flour'],used[key as 'flour']))
+    // Round 57: weighed to the gram, as a kitchen scale reads them. The dough's total is fixed and the flour settles with
+    // the yeast (calculateRecipe), so a plan whose yeast differs by a few hundredths of a gram can round the flour,
+    // water or salt 1 g apart (a 66 % Neapolitan at 31 °C mixed 20 min early: 624 g vs 625 g of flour), never a change
+    // of formula.
+    const weighed=(a:number|undefined,b:number|undefined)=>a!==undefined&&b!==undefined&&Math.abs(a-b)<=1+1e-9;
+    return ['flour','water','salt','oil','sugar'].every(key=>weighed(calculated[key as 'flour'],used[key as 'flour']))
       &&(mixExecution||fact.method==='none'||mixedRecipe
         ?recordedYeastFits(used.yeast?.convertedGrams,calculated.yeast?.convertedGrams,YEAST_DOSE_B)
         :same(calculated.yeast?.convertedGrams,used.yeast?.convertedGrams));
@@ -3875,7 +3882,7 @@ export default function Home() {
     if (carry.fridge != null && loadProfile()?.fridgeTemp === undefined) setFridgeTemp(carry.fridge);
     // Round 46 (A): the most recent flour or blend the baker chose for THIS style (only chosen flours feed the list).
     const lastOfStyle = recentFlours(listJournal(), styleKey, journalId, b => archivedBlendSelections(b).length > 0)[0]?.blend ?? carry.flour;
-    if (lastOfStyle) { setFlourBlend(JSON.parse(JSON.stringify(lastOfStyle))); setFlourChosen(true); steps.push(6); }
+    if (lastOfStyle) { setFlourBlend(withCatalogueRules(JSON.parse(JSON.stringify(lastOfStyle)))); setFlourChosen(true); steps.push(6); }
     // Round 35: last time's commercial yeast type, preselected and to check (never for a levain style or a flatbread
     // without yeast; a sourdough answer stays the baker's).
     if (carry.yeast && yeastType !== 'sourdough' && !isLevainStyle(styleKey) && !isUnleavened) {
@@ -4109,6 +4116,10 @@ export default function Home() {
     rememberGoodPlan();
     captureEditReturn();
     openSetupStep(tab==='custom'?9:7);
+  }
+  // Round 57 (3): the biga note's way to the poolish, from the Recipe: the Preferment step, as from My choices.
+  function openPrefermentEdit() {
+    rememberGoodPlan();captureEditReturn();openSetupStep(8,true);
   }
   function openQuantityEdit() {
     captureEditReturn();setBatchView('quantity');setActiveTab('batch');scrollToStepTop();
@@ -4803,7 +4814,7 @@ export default function Home() {
       setTargetDoughTemp(r.target_dough_temp ?? undefined);
       setWastePct(r.waste_pct ?? undefined);
       if (r.flour_blend) {
-        try { setFlourBlend(JSON.parse(r.flour_blend)); } catch { /* keep default */ }
+        try { setFlourBlend(withCatalogueRules(JSON.parse(r.flour_blend))); } catch { /* keep default */ }
       }
 
     // Set mode and advance to scheduler step
@@ -4885,7 +4896,7 @@ export default function Home() {
     setCustomKitchenConfirmed(snap.customKitchenConfirmed ?? true);
     setHumidity(snap.humidity);
     setFridgeTemp(snap.fridgeTemp); setWaterSource(['room','fridge','tap','measured'].includes(snap.waterSource ?? '') ? snap.waterSource! : 'room'); setMeasuredWaterTemp(snap.measuredWaterTemp); setWaterMethod(snap.waterMethod ?? (snap.mixerType==='spiral'?'direct':'premelt')); setSpiralIceConfirmed(snap.spiralIceConfirmed ?? false); setMixingBatches(normalizeMixingBatches(snap.mixingBatches)); setCustomMixerCapacityG(snap.mixerCapacityG); setResultNotes(snap.resultNotes ?? ''); setContainerCapacityLitres(snap.containerCapacityLitres);
-    if (snap.flourBlend) setFlourBlend(snap.flourBlend as FlourBlend);
+    if (snap.flourBlend) setFlourBlend(withCatalogueRules(snap.flourBlend as FlourBlend));
     setPrefermentType(snap.prefermentType as PrefermentType);
     setQtyChosen(snap.qtyChosen ?? false);
     setFlourChosen(snap.flourChosen ?? false);
@@ -5175,6 +5186,9 @@ export default function Home() {
     return (locale === 'fr' ? r.nameFr : undefined) ?? r.name ?? null;
   };
   const fr = locale === 'fr';
+  // Round 57 (3): a biga whose strongest flour has a known W under 300 gets one quiet line (Preferment step, Recipe).
+  const bigaLight = flourChosen ? bigaLightFlour(flourBlend) : null;
+  const bigaFlourLine = bigaLight ? bigaLightFlourLine(bigaLight, fr) : null;
   // With the day for the calendar and saved bakes; on screen the title is the name alone and the
   // day leads the summary line, so the title fits one line on a phone.
   const bakeAutoTitle = autoBakeTitle(bakeType, styleKey, numItems, eatTime ?? null, fr, styleKey ? styleDisplayName(styleKey) : '', nameHour);
@@ -7045,6 +7059,7 @@ export default function Home() {
                             waterSource={waterSource} onWaterSourceChange={value=>{setWaterSource(value);setMeasuredWaterTemp(undefined);}} measuredWaterTemp={measuredWaterTemp} onMeasuredWaterTempChange={setMeasuredWaterTemp} waterMethod={waterMethod} onWaterMethodChange={setWaterMethod} spiralIceConfirmed={spiralIceConfirmed} onSpiralIceConfirmedChange={setSpiralIceConfirmed} mixerCapacityG={customMixerCapacityG} mixingBatches={mixingBatches} onMixingBatchesChange={setMixingBatches}
                             ovenType={ovenType}
                             onEditSetup={openSetupReview}
+                            bigaFlourNote={prefermentType==='biga'?bigaFlourLine:null} onSeePoolish={openPrefermentEdit}
                             
                             onShare={shareCurrentSession}
                             result={displayRecipe ?? recipe}
@@ -7386,6 +7401,7 @@ export default function Home() {
               <StepPage flow={customOrganisationFlow} id={8} nextOverride={!prefermentChosen||(recipeGenerated&&prefermentTooClose()) ? <button data-bh-forward type="button" disabled style={{...NEXT_CTA,opacity:0.55}}>{(CUSTOM_STEPS.find(step=>step.id===nextCustomStep(8))?.chip ?? (fr?'Suivant':'Next'))} →</button> : undefined}>
                 {/* Round 48 (10) put the reason above the cards; round 51 (1) puts it on the ticked card itself, as a tag. */}
                 <PrefermentPicker
+                  bigaNote={bigaFlourLine}
                   selected={prefermentChosen ? prefermentType : null}
                   selectedTag={prefPresetWhy&&prefermentChosen?(prefPresetWhy==='last'?carryNote(fr,'last'):(fr?'Adapté à votre timing':'Fits your timing')):null}
                   chooseMethod
@@ -7489,7 +7505,7 @@ export default function Home() {
                 const recommendation = styleKey && schedule && ovenType && yeastType ? calculateRecipe(styleKey, ovenType as OvenType, numItems, itemWeight, kitchenTemp, humidity, schedule, fridgeTemp, yeastType, 'custom', mixerType as MixerType, undefined, manualOil, manualSugar, flourChosen ? flourBlend : undefined, prefermentType, priorityOverride, prefermentFlourPct ?? 20, manualSalt, targetDoughTemp, flourInFridge, wasteAllowance, prefGoesInFridge, feedToMixH, prefOffsetH || undefined, measuredFlourTemp, prefTempForBalance) : null;
                 const recommendedHyd = recommendation?.hydration ?? style?.hydration ?? 64;
                 // The suggested sum, with the flour the recipe uses (round 9 A): the hint and "Why this value?" read it.
-                const hydSum = recommendedHydration(styleKey??'',ovenType as OvenType,kitchenTemp,humidity,recipeFlourBlend(styleKey??'','custom',flourChosen?flourBlend:undefined));
+                const hydSum = recommendedHydration(styleKey??'',ovenType as OvenType,kitchenTemp,humidity,recipeFlourBlend(styleKey??'','custom',flourChosen?flourBlend:undefined),mixerType ?? 'hand');
                 const defaultTemp = styleKey ? ({neapolitan:23,newyork:24,roman:25,pan:25,sourdough:24,brioche:22,pain_viennois:23,fougasse:25} as Record<string,number>)[styleKey] ?? 24 : 24;
                 // Lean breads (no oil or sugar in the formula) don't offer them unless already set.
                 const leanBread = bakeType==='bread' && !!style && (style.oil ?? 0)===0 && (style.sugar ?? 0)===0;
@@ -7922,6 +7938,7 @@ export default function Home() {
                             waterSource={waterSource} onWaterSourceChange={value=>{setWaterSource(value);setMeasuredWaterTemp(undefined);}} measuredWaterTemp={measuredWaterTemp} onMeasuredWaterTempChange={setMeasuredWaterTemp} waterMethod={waterMethod} onWaterMethodChange={setWaterMethod} spiralIceConfirmed={spiralIceConfirmed} onSpiralIceConfirmedChange={setSpiralIceConfirmed} mixerCapacityG={customMixerCapacityG} mixingBatches={mixingBatches} onMixingBatchesChange={setMixingBatches}
                             ovenType={ovenType}
                             onEditSetup={openSetupReview}
+                            bigaFlourNote={prefermentType==='biga'?bigaFlourLine:null} onSeePoolish={openPrefermentEdit}
                             
                             onShare={shareCurrentSession}
                             result={advancedDisplayRecipe ?? advancedRecipe}

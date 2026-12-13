@@ -26,11 +26,13 @@ interface PrefermentPickerProps {
   storageSummary?: Partial<Record<PrefermentType, string>>;
   /** Round 51 (1): why the ticked method is preselected ("As last time", "Fits your timing"). */
   selectedTag?: string | null;
+  /** Round 57 (3): one quiet line under a biga whose flour is light for it, with the poolish as the way. */
+  bigaNote?: string | null;
 }
 
 export default function PrefermentPicker({
   selected, onSelect, flourPct, onFlourPctChange, suggestedFlourPct = 20, directOnly = false,
-  styleKey, hideTypes = [], kitchenTemp, yeastType, chooseMethod = false, selectedExtra, storageSummary, selectedTag,
+  styleKey, hideTypes = [], kitchenTemp, yeastType, chooseMethod = false, selectedExtra, storageSummary, selectedTag, bigaNote,
 }: PrefermentPickerProps) {
   const t = useTranslations('preferment');
   const fr = useLocale() === 'fr';
@@ -107,6 +109,9 @@ export default function PrefermentPicker({
                   </details>
                   {flourPct !== undefined && flourPct !== suggestedFlourPct && <button type="button" onClick={() => onFlourPctChange(undefined)} style={{ minHeight: 44, background: 'transparent', border: 0, color: 'var(--terra)', textDecoration: 'underline', cursor: 'pointer' }}>{fr ? 'Revenir à la suggestion' : 'Reset to suggestion'}</button>}
                   </div>}
+                  {selected === 'biga' && bigaNote && <p data-biga-flour-note style={{ margin: '0 0 4px', fontSize: 15, color: 'var(--ash)' }}>
+                    {bigaNote}{' '}<button type="button" data-biga-use-poolish onClick={() => onSelect('poolish')} style={quiet}>{fr ? 'Choisir le poolish' : 'Use a poolish'}</button>
+                  </p>}
                   {storageSummary?.[option.id as PrefermentType] && <p data-pref-storage-line style={{ margin: '4px 0 0', fontSize: 15, color: 'var(--char)' }}>
                     {fr ? `Où ${selected === 'biga' ? 'elle' : 'il'} fermente : ` : 'Where it ferments: '}<span style={{ whiteSpace: 'nowrap' }}><strong>{storageSummary[option.id as PrefermentType]}</strong>{' · '}
                     <button type="button" data-pref-storage-change aria-expanded={storageOpen} aria-label={fr ? `Changer où ${selected === 'biga' ? 'la biga' : 'le poolish'} fermente` : `Change where the ${selected} ferments`} onClick={() => setStorageOpen(v => !v)} style={quiet}>{fr ? 'Changer' : 'Change'}</button></span>
