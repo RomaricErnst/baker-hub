@@ -99,7 +99,7 @@ export const PIZZA_STYLES = {
     name: 'Sourdough pizza',
     nameFr: 'Pizza au levain',
     emoji: '🌾',
-    image: '/images/approved/pizza-style/margherita-fresh-basil-v2.webp',
+    image: '/images/approved/pizza-style/sourdough-margherita.webp',
     desc: 'Complex, tangy, naturally leavened.',
     descFr: 'Complexe, acidulée, au levain naturel.',
     hydration: 72, salt: 2.5, yeast: 0,
