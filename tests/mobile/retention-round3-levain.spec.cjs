@@ -35,7 +35,7 @@ async function recordLateFeed(page){
  await expect.poll(async()=>(await stored(page)).starterFeedRecords?.length).toBe(1);
 }
 // Round 60 (b): each row's label is a button; WebKit's innerText leaves a space before its line break.
-const planText=async page=>(await page.locator('[data-recipe-plan-steps]:visible').first().innerText()).replace(/[^\S\n]*·?[^\S\n]*\n/g,'\n'); // WebKit keeps the row's "·" separator at the line end
+const planText=async page=>(await page.locator('[data-recipe-plan-steps]:visible').first().innerText()).replace(/[^\S\n]+\n/g,'\n').replace(/((?:am|pm|h\d\d))[^\n\p{L}\p{N}]+\n/gu,'$1\n'); // WebKit keeps the row's separator (and invisible characters) after the time
 
 test('a refresh fed 2 h late keeps the plan: the pre-mix feed before work, the mix at 5:30pm, nothing busy',async({page})=>{
  await recordLateFeed(page);
