@@ -24,7 +24,7 @@ import PizzaPlaceholder from './PizzaPlaceholder';
 import { SHOPPING_NOTE_FR } from '../lib/shoppingNoteTranslations';
 import { shoppingAmount } from '../lib/doughShopping';
 import { pizzaQty, shopQty, toppingOilNote } from '../utils/shopAmount';
-import { filterPizzasByCourse, type Locale, type FlavorChip } from '../lib/toppingTypes';
+import { filterPizzasByCourse, stylePrepNote, type Locale, type FlavorChip } from '../lib/toppingTypes';
 import SelectionCoverage, { trimPicks } from './pizzaParty/SelectionCoverage';
 import BottomActions from './BottomActions';
 
@@ -158,6 +158,7 @@ const INGREDIENT_CHIPS: {
 
 const STYLE_NAMES: Record<string, string> = {
   neapolitan:   'Neapolitan',
+  contemporary: 'Contemporary',
   sourdough:    'Sourdough',
   // The names setup uses (14 Nov 2026 audit), short enough for a chip.
   pizza_romana: 'Thin Roman',
@@ -167,6 +168,7 @@ const STYLE_NAMES: Record<string, string> = {
 };
 const STYLE_NAMES_FR: Record<string, string> = {
   neapolitan:   'Napolitaine',
+  contemporary: 'Contemporaine',
   sourdough:    'Au levain',
   pizza_romana: 'Romaine fine',
   roman:        'Romaine sur plaque',
@@ -423,7 +425,7 @@ function PizzaCard({ pizza, qty, locale, onQtyChange, onTap, styleKey }: {
               : <PizzaPlaceholder name={name} size="thumb" />
           ) : (
           <img
-            src={approvedPizzaImage(pizza.id)}
+            src={approvedPizzaImage(pizza.id, styleKey)}
             alt={name}
             loading="lazy" decoding="async" width={640} height={320}
             style={{ width: '100%', height: '100%', objectFit: 'cover' }}
@@ -482,7 +484,7 @@ export function PizzaIngredientDetails({pizza,locale,styleKey}: {pizza: Pizza; l
       return <section key={order}>
         <h3 style={{fontSize:16,fontWeight:600,margin:'16px 0 8px'}}>{order === 'before' ? (l === 'fr' ? 'Avant cuisson' : 'Before baking') : (l === 'fr' ? 'Après cuisson' : 'After baking')}</h3>
         {ingredients.map(ingredient => {
-          const note = (style && ingredient.prepNoteByStyle?.[style]) || ingredient.prepNote;
+          const note = stylePrepNote(ingredient, style) || ingredient.prepNote;
           const quantity = ingredient.qtyPerPizza;
           const multiplier = style ? ingredient.qtyMultiplierByStyle?.[style] ?? (style === 'newyork' ? NY_TOPPING_AREA : 1) : 1;
           return <div key={ingredient.id} style={{padding:'8px 0',borderBottom:'1px solid var(--border)'}}>
@@ -517,7 +519,7 @@ export function PizzaSheet({ pizza, qty, locale, styleKey, onQtyChange, onClose 
   }, []);
 
   const hasCustomPhoto = pizza.id.startsWith('custom_') && !!pizza.photoUrl;
-  const imgSrc = hasCustomPhoto ? pizza.photoUrl! : approvedPizzaImage(pizza.id);
+  const imgSrc = hasCustomPhoto ? pizza.photoUrl! : approvedPizzaImage(pizza.id, styleKey);
 
   // Drag-to-dismiss. A sheet that only closes via the ✕ reads as a page on a
   // phone; following the thumb and falling away past a threshold is what makes
@@ -1660,7 +1662,7 @@ export default function ToppingSelector({ locale, numItems, activePill, onPillCh
       [...customPizzas.slice(0, 4), ...filtered.slice(0, 14)].forEach(pz => {
         if (pz.id.startsWith('custom_')) return;
         const img = new Image();
-        img.src = approvedPizzaImage(pz.id);
+        img.src = approvedPizzaImage(pz.id, styleKey);
       });
     };
     if (w.requestIdleCallback) idleId = w.requestIdleCallback(warm);
@@ -2698,6 +2700,7 @@ export default function ToppingSelector({ locale, numItems, activePill, onPillCh
             <div style={{ overflowY: 'auto', flex: 1, paddingBottom: 'calc(24px + env(safe-area-inset-bottom, 0px))' }}>
               {[
                 { key: 'neapolitan' },
+                { key: 'contemporary' },
                 { key: 'sourdough'  },
                 { key: 'pizza_romana' },
                 { key: 'roman'      },

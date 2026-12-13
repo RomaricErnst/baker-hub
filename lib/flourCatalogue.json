@@ -4477,6 +4477,7 @@
   },
   {
     "id": "ka_sir_galahad",
+    "absorptionBasis": "14% mb",
     "brand": "King Arthur",
     "name": "Sir Galahad",
     "type": "all_purpose",
@@ -4562,6 +4563,7 @@
   },
   {
     "id": "ka_sir_lancelot",
+    "absorptionBasis": "14% mb",
     "brand": "King Arthur",
     "name": "Sir Lancelot",
     "type": "bread",
@@ -11696,6 +11698,7 @@
   },
   {
     "id": "ka_special_patent",
+    "absorptionBasis": "14% mb",
     "brand": "King Arthur",
     "name": "Special Patent",
     "type": "bread",

@@ -47,7 +47,8 @@ const current = o => { const c = calc(o); return { ...o, anchorH: c?.anchorH, ni
 const same = (a, b) => JSON.stringify(a && [a.times, a.shape, a.nightSteps.map(s => s.id + +s.at)]) === JSON.stringify(b && [b.times, b.shape, b.nightSteps.map(s => s.id + +s.at)]);
 
 test('O2: the calculated plan is derived from the current inputs (Thu 20:00 for Fri 11:30, Thu 20:30 for Fri 19:30)', () => {
-  assert.equal(hhmm(calc(b3('2026-11-27T11:30:00')).times.start), 'Thu 20:00');
+  // Round 59: the balls' shorter time out (2 h 15 at 22 °C) lets the lunch plan knead at 20:30 (was 20:00).
+  assert.equal(hhmm(calc(b3('2026-11-27T11:30:00')).times.start), 'Thu 20:30');
   assert.equal(calc(b3('2026-11-27T19:30:00')).anchorH, 23);
   // Round 15b: the page's anchor is the picker's plan (one function, as the phone probe shows it): B3 with no amount,
   // default flour, the Thursday night the picker carries to the bake, bake Fri 7:30pm → Thu 8:30pm (the page's

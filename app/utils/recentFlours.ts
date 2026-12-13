@@ -85,13 +85,13 @@ export function flourDate(ms: number, locale: string): string {
 }
 
 const EN_STYLE: Record<string, string> = {
-  neapolitan: 'Neapolitan', newyork: 'New York', pizza_romana: 'thin Roman', roman: 'Roman tray', pan: 'pan pizza',
+  neapolitan: 'Neapolitan', contemporary: 'contemporary Neapolitan', newyork: 'New York', pizza_romana: 'thin Roman', roman: 'Roman tray', pan: 'pan pizza',
   sourdough: 'sourdough pizza', pain_campagne: 'country bread', pain_levain: 'sourdough loaf', baguette: 'baguette',
   pain_complet: 'wholemeal bread', pain_seigle: 'rye bread', pain_au_seigle: 'light rye', fougasse: 'fougasse',
   brioche: 'brioche', pain_mie: 'pain de mie', pain_viennois: 'pain viennois',
 };
 const FR_STYLE: Record<string, string> = {
-  neapolitan: 'Vos farines napolitaines', newyork: 'Vos farines pour la pizza new-yorkaise', pizza_romana: 'Vos farines pour la romaine fine',
+  neapolitan: 'Vos farines napolitaines', contemporary: 'Vos farines pour la napolitaine contemporaine', newyork: 'Vos farines pour la pizza new-yorkaise', pizza_romana: 'Vos farines pour la romaine fine',
   roman: 'Vos farines pour la romaine sur plaque', pan: 'Vos farines pour la pizza en moule', sourdough: 'Vos farines pour la pizza au levain',
   pain_campagne: 'Vos farines pour le pain de campagne', pain_levain: 'Vos farines pour le pain au levain', baguette: 'Vos farines pour la baguette',
   pain_complet: 'Vos farines pour le pain complet', pain_seigle: 'Vos farines pour le pain de seigle', pain_au_seigle: 'Vos farines pour le pain bis au seigle',

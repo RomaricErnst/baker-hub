@@ -556,6 +556,9 @@ export const STYLE_FERM_DEFAULTS: Record<string, {
   // minColdH = minimum cold retard for acceptable results
   // minTotalFermH = absolute minimum total fermentation
   neapolitan:    { coldH: 24, rtH: 2, preferredColdH: 48, minColdH: 12, minTotalFermH: 8  },
+  // Round 59: contemporary Neapolitan (utils.ts STYLE_FERM_DEFAULTS, FermentChart, in step): cold balls 12–36 h (5 Stagioni,
+  // Pascarella 12–14 h), up to 48 h (Capuano 36–46 h; GMI "fino a 2 giorni"); no contemporary schedule found under 15 h.
+  contemporary:  { coldH: 24, rtH: 3, preferredColdH: 48, minColdH: 12, minTotalFermH: 12 },
   newyork:       { coldH: 24, rtH: 2, preferredColdH: 48, minColdH: 12, minTotalFermH: 8  },
   pizza_romana:  { coldH: 24, rtH: 2, preferredColdH: 48, minColdH: 12, minTotalFermH: 6  },
   // Round 27 (T1): optional overnight cold, only with busy times (utils.ts STYLE_FERM_DEFAULTS, FermentChart, in step).

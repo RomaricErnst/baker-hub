@@ -181,7 +181,14 @@ test('inversion: every rising crossing of a non-monotone budget, the one nearest
  const w=utils.fermentationWindowForYeast(0.15,o);
  a.equal(w.center,cold);a.ok(w.from>=w.center&&w.to<=w.center);
  // More yeast is never slower within the same time left.
- let prev=Infinity;for(const dose of [0.14,0.16,0.2,0.3,0.5,1]){const h=utils.fermentationHoursForYeast(dose,{...o,maxH:30});if(h!==null){a.ok(h<=prev+1e-9);prev=h;}}
+ // Round 59: within one kind of plan. The balls' time out adds a second step where the plan switches from the bulk
+ // chilled before shaping (to 14 h at 22 °C) to shaped balls in the fridge (2 h 15 out instead of about 4 h of room time):
+ // the budget drops there (1.00 → 0.90 for 0.2 %), so a dose can cross again beyond it, nearer the style's 26 h.
+ // So the check is that each window is a true crossing (the dose on target there), and more yeast is never slower
+ // among the room-temperature windows.
+ for(const dose of [0.14,0.16,0.18,0.2]){const h=utils.fermentationHoursForYeast(dose,{...o,maxH:30});if(h!==null)a.ok(Math.abs(budgetAt(dose,h).b-1)<0.1,`${dose} at ${h} h`);}
+ let prev=Infinity;for(const dose of [0.14,0.16,0.25,0.3,0.5,1]){const h=utils.fermentationHoursForYeast(dose,{...o,maxH:10.5});if(h!==null){a.ok(h<=prev+1e-9);prev=h;}}
+ a.ok(budgetAt(0.2,14).b>budgetAt(0.2,14.5).b&&budgetAt(0.2,14.5).cold>0);
 });
 
 test('About page, comparing the sources: chart data and every quoted number come from the fit (20 Nov 2026)',()=>{

@@ -1,7 +1,7 @@
 'use client';
 import { useState, useEffect } from 'react';
 import { PIZZAS, DESSERT_PIZZAS, getCustomPizzaList, NY_TOPPING_AREA } from '../../lib/toppingDatabase';
-import type { Ingredient, IngredientUnit } from '../../lib/toppingTypes';
+import { stylePrepNote, type Ingredient, type IngredientUnit } from '../../lib/toppingTypes';
 import BottomActions from '../BottomActions';
 import { BackLabel } from '../BackLabel';
 import { NEXT_CTA, oneLineCta } from '../../lib/navButtons';
@@ -116,7 +116,7 @@ export default function PrepTab({ locale, selectedPizzas, onGoToBake, onGoToShop
     if (!pizza) return;
     pizza.ingredients.forEach((picked: Ingredient) => {
       const ing: Ingredient = oneTomato && picked.id === 'marinara_sauce' ? { ...sanMarzano!, qtyPerPizza: picked.qtyPerPizza ?? sanMarzano!.qtyPerPizza } : picked;
-      const styleNote = styleKey ? (ing as any).prepNoteByStyle?.[styleKey] : undefined;
+      const styleNote = stylePrepNote(ing, styleKey);
       // Every topping the shopping list has (round 20, item 8: salami, garlic, chilli and oregano were missing because
       // they carry no preparation note): one without a note is simply kept ready to top.
       const note = styleNote ?? ing.prepNote ?? { en: 'Keep it ready to top.', fr: 'À garder prêt pour garnir.', timing: 0 };

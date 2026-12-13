@@ -17,12 +17,14 @@ test('proof and fermentation account for actual event intervals across schedule 
 });
 test('32C live regression includes warmup, proof during preheat and handling between cold phases',()=>{
  const s=utils.buildSchedule(new Date('2026-09-12T16:00Z'),new Date('2026-09-13T18:00Z'),[],32,60,'hand','neapolitan');
- assert.equal(s.finalProofHours,2);
- assert.equal(hours(s.rtWarmupStart,s.bakeStart),2.5);
+ // Round 59: Neapolitan balls come out for the fermentation of 2 h at 24 °C: 1 h 30 at 32 °C (was 2 h 30); their
+ // warm-up runs to the preheat (17:00), the proof through it.
+ assert.equal(s.finalProofHours,1);
+ assert.equal(hours(s.rtWarmupStart,s.bakeStart),1.5);
  // Exact ten-minute hand mixing ends at16:10, not the rounded16:15.
- assert.ok(Math.abs(s.totalRTHours - (3 + 20/60)) < 1e-9);
+ assert.ok(Math.abs(s.totalRTHours - (2 + 20/60)) < 1e-9);
  assert.equal(s.preheatStart.toISOString(),'2026-09-13T17:00:00.000Z');
- assert.equal(s.rtWarmupStart.toISOString(),'2026-09-13T15:30:00.000Z');
+ assert.equal(s.rtWarmupStart.toISOString(),'2026-09-13T16:30:00.000Z');
 });
 test('blockers and rounding do not erase elapsed RT exposure',()=>{
  const s=utils.buildSchedule(new Date('2026-09-12T16:07Z'),new Date('2026-09-13T18:07Z'),[

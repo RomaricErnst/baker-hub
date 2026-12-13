@@ -1625,7 +1625,7 @@ export const PIZZAS: Pizza[] = [
     flavour: { richness: 2, boldness: 1, creative: 1, refined: 2 },
     ingredients: [ING.sanMarzano, ING.fiordilatte, ING.freshBasil, ING.evoOil],
     wineNote: { en: 'Falanghina · crisp white or sparkling', fr: 'Falanghina · blanc frais ou pétillant' },
-    compatibleStyles: ['neapolitan', 'sourdough', 'pizza_romana', 'newyork', 'pan'],
+    compatibleStyles: ['neapolitan', 'contemporary', 'sourdough', 'pizza_romana', 'newyork', 'pan'],
   },
 
   {
@@ -1641,7 +1641,7 @@ export const PIZZAS: Pizza[] = [
     flavour: { richness: 1, boldness: 2, creative: 1, refined: 2 },
     ingredients: [ING.sanMarzano, ING.garlic, ING.oregano, ING.evoOil],
     wineNote: { en: 'Vermentino or crisp Pinot Grigio', fr: 'Vermentino ou Pinot Gris frais' },
-    compatibleStyles: ['neapolitan', 'sourdough'],
+    compatibleStyles: ['neapolitan', 'contemporary', 'sourdough'],
   },
 
   {
@@ -1657,7 +1657,7 @@ export const PIZZAS: Pizza[] = [
     flavour: { richness: 3, boldness: 5, creative: 1, refined: 2 },
     ingredients: [ING.sanMarzano, ING.fiordilatte, ING.spicySalami, ING.chilli, ING.evoOil],
     wineNote: { en: 'Primitivo or bold red', fr: 'Primitivo ou rouge puissant' },
-    compatibleStyles: ['neapolitan', 'sourdough', 'pizza_romana', 'newyork', 'pan'],
+    compatibleStyles: ['neapolitan', 'contemporary', 'sourdough', 'pizza_romana', 'newyork', 'pan'],
   },
 
   {
@@ -1673,7 +1673,7 @@ export const PIZZAS: Pizza[] = [
     flavour: { richness: 5, boldness: 3, creative: 1, refined: 4 },
     ingredients: [ING.olioBase, ING.mozzarellaLM, ING.gorgonzola, ING.parmigiano, ING.taleggio, ING.blackPepper],
     wineNote: { en: 'Barolo or aged Chianti', fr: 'Barolo ou Chianti vieilli' },
-    compatibleStyles: ['neapolitan', 'sourdough', 'pizza_romana', 'newyork', 'pan'],
+    compatibleStyles: ['neapolitan', 'contemporary', 'sourdough', 'pizza_romana', 'newyork', 'pan'],
   },
 
   {
@@ -1689,7 +1689,7 @@ export const PIZZAS: Pizza[] = [
     flavour: { richness: 3, boldness: 2, creative: 1, refined: 2 },
     ingredients: [ING.marinaraSauce, ING.fiordilatte, ING.mushrooms, { ...ING.ham, qtyPerPizza: { amount: 60, unit: 'g', noteEN: '2–3 slices · torn', noteFR: '2–3 tranches · déchirées' } }, ING.blackOlives, ING.artichoke, ING.evoOil],
     wineNote: { en: 'Chianti Classico · light red', fr: 'Chianti Classico · rouge léger' },
-    compatibleStyles: ['neapolitan', 'sourdough', 'pizza_romana', 'newyork', 'pan'],
+    compatibleStyles: ['neapolitan', 'contemporary', 'sourdough', 'pizza_romana', 'newyork', 'pan'],
   },
 
   {
@@ -1705,7 +1705,7 @@ export const PIZZAS: Pizza[] = [
     flavour: { richness: 2, boldness: 4, creative: 1, refined: 3 },
     ingredients: [ING.sanMarzano, ING.fiordilatte, ING.anchovies, ING.capers, ING.blackOlives, ING.evoOil],
     wineNote: { en: 'Verdicchio or Fiano · crisp white', fr: 'Verdicchio ou Fiano · blanc frais' },
-    compatibleStyles: ['neapolitan', 'sourdough', 'pizza_romana'],
+    compatibleStyles: ['neapolitan', 'contemporary', 'sourdough', 'pizza_romana'],
   },
 
   // ── MEAT ─────────────────────────────────────────────────
@@ -1723,7 +1723,7 @@ export const PIZZAS: Pizza[] = [
     flavour: { richness: 3, boldness: 3, creative: 1, refined: 1 },
     ingredients: [ING.marinaraSauce, ING.mozzarellaLM, ING.pepperoni],
     wineNote: { en: 'Zinfandel or light red', fr: 'Zinfandel ou rouge léger' },
-    compatibleStyles: ['neapolitan', 'sourdough', 'pizza_romana', 'newyork', 'pan'],
+    compatibleStyles: ['neapolitan', 'contemporary', 'sourdough', 'pizza_romana', 'newyork', 'pan'],
   },
 
   {
@@ -1739,7 +1739,7 @@ export const PIZZAS: Pizza[] = [
     flavour: { richness: 4, boldness: 5, creative: 2, refined: 3 },
     ingredients: [ING.sanMarzano, ING.nduja, ING.fiordilatte, ING.freshBasil, ING.evoOil],
     wineNote: { en: 'Aglianico or bold Calabrian red', fr: 'Aglianico ou rouge calabrais puissant' },
-    compatibleStyles: ['neapolitan', 'sourdough', 'pizza_romana'],
+    compatibleStyles: ['neapolitan', 'contemporary', 'sourdough', 'pizza_romana'],
   },
 
   // ── SEAFOOD ──────────────────────────────────────────────
@@ -1757,7 +1757,7 @@ export const PIZZAS: Pizza[] = [
     flavour: { richness: 2, boldness: 3, creative: 1, refined: 2 },
     ingredients: [ING.marinaraSauce, ING.mozzarellaLM, ING.tuna, ING.redOnion, ING.evoOil],
     wineNote: { en: 'Grillo or Sicilian white · crisp white', fr: 'Grillo ou blanc sicilien · blanc frais' },
-    compatibleStyles: ['neapolitan', 'sourdough', 'pizza_romana'],
+    compatibleStyles: ['neapolitan', 'contemporary', 'sourdough', 'pizza_romana'],
   },
 
   {
@@ -1773,7 +1773,7 @@ export const PIZZAS: Pizza[] = [
     flavour: { richness: 4, boldness: 2, creative: 3, refined: 5 },
     ingredients: [ING.cremeFraiche, ING.fiordilatte, ING.smSalmon, ING.capers, ING.dill, ING.lemonWedge],
     wineNote: { en: 'Champagne or Chablis', fr: 'Champagne ou Chablis' },
-    compatibleStyles: ['neapolitan', 'sourdough', 'pizza_romana', 'newyork'],
+    compatibleStyles: ['neapolitan', 'contemporary', 'sourdough', 'pizza_romana', 'newyork'],
   },
 
   // ── VEGETABLE ────────────────────────────────────────────
@@ -1791,7 +1791,7 @@ export const PIZZAS: Pizza[] = [
     flavour: { richness: 2, boldness: 2, creative: 1, refined: 2 },
     ingredients: [ING.marinaraSauce, ING.fiordilatte, ING.aubergine, ING.courgette, ING.roastedPepper, ING.freshBasil, ING.evoOil],
     wineNote: { en: 'Bardolino or light red', fr: 'Bardolino ou rouge léger' },
-    compatibleStyles: ['neapolitan', 'sourdough', 'pizza_romana', 'newyork', 'pan'],
+    compatibleStyles: ['neapolitan', 'contemporary', 'sourdough', 'pizza_romana', 'newyork', 'pan'],
   },
 
   {
@@ -1807,7 +1807,7 @@ export const PIZZAS: Pizza[] = [
     flavour: { richness: 4, boldness: 3, creative: 2, refined: 5 },
     ingredients: [ING.olioBase, ING.fiordilatte, ING.porcini, ING.mushrooms, ING.truffleOil, ING.evoOil],
     wineNote: { en: 'Burgundy or earthy full red', fr: 'Bourgogne rouge ou rouge terreux' },
-    compatibleStyles: ['neapolitan', 'sourdough', 'pizza_romana', 'newyork', 'pan'],
+    compatibleStyles: ['neapolitan', 'contemporary', 'sourdough', 'pizza_romana', 'newyork', 'pan'],
   },
 
   // ── WHITE ────────────────────────────────────────────────
@@ -1825,7 +1825,7 @@ export const PIZZAS: Pizza[] = [
     flavour: { richness: 3, boldness: 1, creative: 1, refined: 2 },
     ingredients: [ING.olioBase, ING.fiordilatte, ING.thinPotato, ING.rosemary, ING.seaSalt, ING.evoOil],
     wineNote: { en: 'Frascati or Soave · crisp white', fr: 'Frascati ou Soave · blanc frais' },
-    compatibleStyles: ['neapolitan', 'sourdough', 'pizza_romana', 'roman'],
+    compatibleStyles: ['neapolitan', 'contemporary', 'sourdough', 'pizza_romana', 'roman'],
   },
 
   {
@@ -1841,7 +1841,7 @@ export const PIZZAS: Pizza[] = [
     flavour: { richness: 3, boldness: 2, creative: 2, refined: 4 },
     ingredients: [ING.ricotta, ING.fiordilatte, ING.spinach, ING.evoOil],
     wineNote: { en: 'Pinot Grigio or Soave · crisp white', fr: 'Pinot Gris ou Soave · blanc frais' },
-    compatibleStyles: ['neapolitan', 'sourdough', 'pizza_romana', 'newyork', 'pan'],
+    compatibleStyles: ['neapolitan', 'contemporary', 'sourdough', 'pizza_romana', 'newyork', 'pan'],
   },
 
   {
@@ -1857,7 +1857,7 @@ export const PIZZAS: Pizza[] = [
     flavour: { richness: 5, boldness: 3, creative: 3, refined: 5 },
     ingredients: [ING.cream35, ING.fiordilatte, ING.parmigianoShavings, ING.truffleOil],
     wineNote: { en: 'White Burgundy or aged Barolo', fr: 'Bourgogne blanc ou Barolo vieilli' },
-    compatibleStyles: ['neapolitan', 'sourdough', 'pizza_romana', 'newyork', 'pan'],
+    compatibleStyles: ['neapolitan', 'contemporary', 'sourdough', 'pizza_romana', 'newyork', 'pan'],
   },
 
   // ── MODERN ───────────────────────────────────────────────
@@ -1875,7 +1875,7 @@ export const PIZZAS: Pizza[] = [
     flavour: { richness: 2, boldness: 2, creative: 2, refined: 4 },
     ingredients: [ING.sanMarzano, ING.fiordilatte, ING.prosciutto, ING.rocket, ING.parmigianoShavings, ING.evoOil],
     wineNote: { en: 'Prosecco or light Pinot Noir', fr: 'Prosecco ou Pinot Noir léger' },
-    compatibleStyles: ['neapolitan', 'sourdough', 'pizza_romana', 'newyork', 'pan'],
+    compatibleStyles: ['neapolitan', 'contemporary', 'sourdough', 'pizza_romana', 'newyork', 'pan'],
   },
 
   {
@@ -1891,7 +1891,7 @@ export const PIZZAS: Pizza[] = [
     flavour: { richness: 4, boldness: 2, creative: 3, refined: 5 },
     ingredients: [ING.sanMarzano, ING.fiordilatte, ING.burrata, ING.prosciutto, ING.rocket, ING.evoOil],
     wineNote: { en: 'Champagne or Franciacorta', fr: 'Champagne ou Franciacorta' },
-    compatibleStyles: ['neapolitan', 'sourdough', 'pizza_romana'],
+    compatibleStyles: ['neapolitan', 'contemporary', 'sourdough', 'pizza_romana'],
   },
 
   {
@@ -1907,7 +1907,7 @@ export const PIZZAS: Pizza[] = [
     flavour: { richness: 4, boldness: 4, creative: 4, refined: 4 },
     ingredients: [ING.olioBase, ING.fiordilatte, ING.gorgonzola, ING.fig, ING.honey, ING.rocket, ING.evoOil],
     wineNote: { en: 'Sauternes or late-harvest Riesling', fr: 'Sauternes ou Riesling vendanges tardives' },
-    compatibleStyles: ['neapolitan', 'sourdough', 'pizza_romana'],
+    compatibleStyles: ['neapolitan', 'contemporary', 'sourdough', 'pizza_romana'],
   },
 
   {
@@ -1923,7 +1923,7 @@ export const PIZZAS: Pizza[] = [
     flavour: { richness: 4, boldness: 3, creative: 4, refined: 4 },
     ingredients: [ING.olioBase, ING.fiordilatte, ING.gorgonzola, ING.pear, ING.walnuts, ING.honey, ING.evoOil],
     wineNote: { en: 'Monbazillac or rich white', fr: 'Monbazillac ou blanc riche' },
-    compatibleStyles: ['neapolitan', 'sourdough', 'pizza_romana'],
+    compatibleStyles: ['neapolitan', 'contemporary', 'sourdough', 'pizza_romana'],
   },
 
   // ── FUSION ───────────────────────────────────────────────
@@ -1941,7 +1941,7 @@ export const PIZZAS: Pizza[] = [
     flavour: { richness: 3, boldness: 3, creative: 3, refined: 1 },
     ingredients: [ING.bbqSauce, ING.mozzarellaLM, ING.grilledChicken, ING.redOnion, ING.sweetcorn, ING.freshCoriander],
     wineNote: { en: 'Off-dry Riesling or light red', fr: 'Riesling demi-sec ou rouge léger' },
-    compatibleStyles: ['neapolitan', 'sourdough', 'newyork', 'pan'],
+    compatibleStyles: ['neapolitan', 'contemporary', 'sourdough', 'newyork', 'pan'],
   },
 
   // ── GOURMET ──────────────────────────────────────────────
@@ -1959,7 +1959,7 @@ export const PIZZAS: Pizza[] = [
     flavour: { richness: 5, boldness: 3, creative: 4, refined: 5 },
     ingredients: [ING.olioBase, ING.fiordilatte, ING.brie, ING.speck, ING.honey, ING.walnuts, ING.evoOil],
     wineNote: { en: 'Alsatian Pinot Gris or light Beaujolais', fr: 'Pinot Gris d\'Alsace ou Beaujolais léger' },
-    compatibleStyles: ['neapolitan', 'sourdough', 'pizza_romana'],
+    compatibleStyles: ['neapolitan', 'contemporary', 'sourdough', 'pizza_romana'],
   },
 
   // ── FRENCH REGIONAL ──────────────────────────────────────
@@ -1977,7 +1977,7 @@ export const PIZZAS: Pizza[] = [
     flavour: { richness: 3, boldness: 2, creative: 2, refined: 4 },
     ingredients: [ING.fromageBlancBase, ING.cremeFraiche, ING.smokedLardons, ING.redOnion],
     wineNote: { en: 'Alsatian Riesling or Pinot Gris · rich white', fr: 'Riesling alsacien ou Pinot Gris · blanc riche' },
-    compatibleStyles: ['neapolitan', 'pizza_romana'],
+    compatibleStyles: ['neapolitan', 'contemporary', 'pizza_romana'],
   },
 
   {
@@ -1993,7 +1993,7 @@ export const PIZZAS: Pizza[] = [
     flavour: { richness: 4, boldness: 2, creative: 2, refined: 3 },
     ingredients: [ING.cremeFraiche, ING.raclette, ING.thinPotato, ING.smokedLardons, ING.cornichons, ING.freshChives],
     wineNote: { en: 'Chignin or Apremont · crisp Savoie white', fr: 'Chignin ou Apremont · blanc de Savoie frais' },
-    compatibleStyles: ['neapolitan', 'sourdough', 'pizza_romana'],
+    compatibleStyles: ['neapolitan', 'contemporary', 'sourdough', 'pizza_romana'],
   },
 
   {
@@ -2009,7 +2009,7 @@ export const PIZZAS: Pizza[] = [
     flavour: { richness: 3, boldness: 2, creative: 3, refined: 4 },
     ingredients: [ING.olioBase, ING.chevreFrais, ING.fiordilatte, ING.freshThyme, ING.walnuts, ING.honey, ING.evoOil],
     wineNote: { en: 'Sancerre or Provence rosé', fr: 'Sancerre ou rosé de Provence' },
-    compatibleStyles: ['neapolitan', 'sourdough', 'pizza_romana'],
+    compatibleStyles: ['neapolitan', 'contemporary', 'sourdough', 'pizza_romana'],
   },
 
   {
@@ -2025,7 +2025,7 @@ export const PIZZAS: Pizza[] = [
     flavour: { richness: 4, boldness: 4, creative: 3, refined: 3 },
     ingredients: [ING.dijonMustard, ING.emmental, ING.andouille, ING.redOnion, ING.evoOil],
     wineNote: { en: 'Muscadet or light red', fr: 'Muscadet ou rouge léger' },
-    compatibleStyles: ['neapolitan', 'sourdough', 'pizza_romana'],
+    compatibleStyles: ['neapolitan', 'contemporary', 'sourdough', 'pizza_romana'],
   },
 
   {
@@ -2041,7 +2041,7 @@ export const PIZZAS: Pizza[] = [
     flavour: { richness: 5, boldness: 4, creative: 3, refined: 3 },
     ingredients: [ING.olioBase, ING.maroilles, ING.caramelisedOnion, ING.freshThyme, ING.blackPepper],
     wineNote: { en: 'Côtes du Rhône or rich white', fr: 'Côtes du Rhône ou blanc riche' },
-    compatibleStyles: ['neapolitan', 'sourdough', 'pizza_romana'],
+    compatibleStyles: ['neapolitan', 'contemporary', 'sourdough', 'pizza_romana'],
   },
 
   {
@@ -2057,7 +2057,7 @@ export const PIZZAS: Pizza[] = [
     flavour: { richness: 3, boldness: 3, creative: 3, refined: 4 },
     ingredients: [ING.sanMarzano, ING.fiordilatte, ING.bayonneHam, ING.espelettePepper, ING.evoOil],
     wineNote: { en: 'Irouléguy or Basque rosé', fr: 'Irouléguy ou rosé basque' },
-    compatibleStyles: ['neapolitan', 'sourdough', 'pizza_romana'],
+    compatibleStyles: ['neapolitan', 'contemporary', 'sourdough', 'pizza_romana'],
   },
 
   {
@@ -2073,7 +2073,7 @@ export const PIZZAS: Pizza[] = [
     flavour: { richness: 4, boldness: 3, creative: 4, refined: 4 },
     ingredients: [ING.olioBase, ING.camembert, ING.caramelisedApple, ING.walnuts, ING.honey, ING.ciderReduction],
     wineNote: { en: 'Normandy cider or sparkling', fr: 'Cidre de Normandie ou pétillant' },
-    compatibleStyles: ['neapolitan', 'sourdough', 'pizza_romana'],
+    compatibleStyles: ['neapolitan', 'contemporary', 'sourdough', 'pizza_romana'],
   },
 
   {
@@ -2089,7 +2089,7 @@ export const PIZZAS: Pizza[] = [
     flavour: { richness: 5, boldness: 3, creative: 3, refined: 3 },
     ingredients: [ING.cremeFraiche, ING.reblochon, ING.thinPotato, ING.smokedLardons, ING.redOnion, ING.blackPepper],
     wineNote: { en: 'Roussette de Savoie · crisp alpine white', fr: 'Roussette de Savoie · blanc alpin frais' },
-    compatibleStyles: ['neapolitan', 'sourdough', 'pizza_romana'],
+    compatibleStyles: ['neapolitan', 'contemporary', 'sourdough', 'pizza_romana'],
   },
 
   {
@@ -2105,7 +2105,7 @@ export const PIZZAS: Pizza[] = [
     flavour: { richness: 2, boldness: 2, creative: 1, refined: 2 },
     ingredients: [ING.sanMarzano, ING.fiordilatte, ING.ham, ING.mushrooms, ING.blackOlives, ING.evoOil],
     wineNote: { en: 'Côtes du Rhône or rosé', fr: 'Côtes du Rhône ou rosé' },
-    compatibleStyles: ['neapolitan', 'sourdough', 'pizza_romana'],
+    compatibleStyles: ['neapolitan', 'contemporary', 'sourdough', 'pizza_romana'],
   },
 
   {
@@ -2121,7 +2121,7 @@ export const PIZZAS: Pizza[] = [
     flavour: { richness: 3, boldness: 3, creative: 1, refined: 2 },
     ingredients: [ING.sanMarzano, ING.fiordilatte, { ...ING.ham, qtyPerPizza: { amount: 60, unit: 'g', noteEN: '2–3 slices · torn', noteFR: '2–3 tranches · déchirées' } }, ING.spicySalami, ING.mixedPeppers, ING.blackOlives, ING.evoOil],
     wineNote: { en: 'Côtes du Rhône or Languedoc red', fr: 'Côtes du Rhône ou rouge du Languedoc' },
-    compatibleStyles: ['neapolitan', 'sourdough', 'pizza_romana'],
+    compatibleStyles: ['neapolitan', 'contemporary', 'sourdough', 'pizza_romana'],
   },
 
   {
@@ -2137,7 +2137,7 @@ export const PIZZAS: Pizza[] = [
     flavour: { richness: 4, boldness: 2, creative: 2, refined: 2 },
     ingredients: [ING.cremeFraiche, ING.fiordilatte, ING.smokedLardons, ING.thinPotato, ING.redOnion, ING.freshChives],
     wineNote: { en: 'Mâcon white or light Burgundy red', fr: 'Mâcon blanc ou Bourgogne rouge léger' },
-    compatibleStyles: ['neapolitan', 'sourdough', 'pizza_romana'],
+    compatibleStyles: ['neapolitan', 'contemporary', 'sourdough', 'pizza_romana'],
   },
 
   {
@@ -2153,7 +2153,7 @@ export const PIZZAS: Pizza[] = [
     flavour: { richness: 3, boldness: 2, creative: 3, refined: 3 },
     ingredients: [ING.sanMarzano, ING.fiordilatte, { ...ING.ham, qtyPerPizza: { amount: 60, unit: 'g', noteEN: '2–3 slices · torn', noteFR: '2–3 tranches · déchirées' } }, ING.mushrooms, ING.artichoke, ING.blackOlives, ING.evoOil],
     wineNote: { en: 'Côtes de Provence rosé or light red', fr: 'Rosé Côtes de Provence ou rouge léger' },
-    compatibleStyles: ['neapolitan', 'sourdough', 'pizza_romana', 'newyork', 'pan'],
+    compatibleStyles: ['neapolitan', 'contemporary', 'sourdough', 'pizza_romana', 'newyork', 'pan'],
   },
 
   {
@@ -2167,7 +2167,7 @@ export const PIZZAS: Pizza[] = [
     wine: ['cw', 'sp'],
     flavour: { richness: 2, boldness: 2, creative: 3, refined: 4 },
     ingredients: [ING.fiordilatte, ING.sanMarzano, ING.freshBasil, ING.evoOil],
-    compatibleStyles: ['neapolitan', 'sourdough'],
+    compatibleStyles: ['neapolitan', 'contemporary', 'sourdough'],
   },
 
   {
@@ -2181,7 +2181,7 @@ export const PIZZAS: Pizza[] = [
     wine: ['cw', 'lr'],
     flavour: { richness: 1, boldness: 2, creative: 1, refined: 3 },
     ingredients: [ING.sanMarzano, ING.pecorinoRomano, ING.freshBasil, ING.evoOil],
-    compatibleStyles: ['neapolitan', 'sourdough', 'pizza_romana'],
+    compatibleStyles: ['neapolitan', 'contemporary', 'sourdough', 'pizza_romana'],
   },
 
   {
@@ -2195,7 +2195,7 @@ export const PIZZAS: Pizza[] = [
     wine: ['lr', 'rw'],
     flavour: { richness: 3, boldness: 3, creative: 2, refined: 3 },
     ingredients: [ING.fiordilatte, ING.salsiccia, ING.friarielli, ING.evoOil],
-    compatibleStyles: ['neapolitan', 'sourdough'],
+    compatibleStyles: ['neapolitan', 'contemporary', 'sourdough'],
   },
 
   {
@@ -2209,7 +2209,7 @@ export const PIZZAS: Pizza[] = [
     wine: ['cw', 'rw'],
     flavour: { richness: 3, boldness: 2, creative: 2, refined: 3 },
     ingredients: [ING.smokedProvola, ING.blackPepper, ING.evoOil],
-    compatibleStyles: ['neapolitan', 'sourdough'],
+    compatibleStyles: ['neapolitan', 'contemporary', 'sourdough'],
   },
 
   {
@@ -2223,7 +2223,7 @@ export const PIZZAS: Pizza[] = [
     wine: ['cw', 'sp'],
     flavour: { richness: 2, boldness: 3, creative: 2, refined: 3 },
     ingredients: [ING.sanMarzano, ING.fiordilatte, ING.anchovies, ING.capers, ING.evoOil],
-    compatibleStyles: ['neapolitan', 'sourdough', 'pizza_romana'],
+    compatibleStyles: ['neapolitan', 'contemporary', 'sourdough', 'pizza_romana'],
   },
 
   {
@@ -2237,7 +2237,7 @@ export const PIZZAS: Pizza[] = [
     wine: ['lr', 'rw'],
     flavour: { richness: 3, boldness: 2, creative: 2, refined: 3 },
     ingredients: [ING.marinaraSauce, ING.aubergine, ING.fiordilatte, ING.parmigianoShavings, ING.freshBasil],
-    compatibleStyles: ['neapolitan', 'sourdough', 'pizza_romana'],
+    compatibleStyles: ['neapolitan', 'contemporary', 'sourdough', 'pizza_romana'],
   },
 
   {
@@ -2251,7 +2251,7 @@ export const PIZZAS: Pizza[] = [
     wine: ['cw', 'rw'],
     flavour: { richness: 3, boldness: 2, creative: 3, refined: 3 },
     ingredients: [ING.cremeFraiche, ING.smokedProvola, ING.roastedPepper, ING.rosemary, ING.evoOil],
-    compatibleStyles: ['neapolitan', 'sourdough'],
+    compatibleStyles: ['neapolitan', 'contemporary', 'sourdough'],
   },
 
   {
@@ -2265,7 +2265,7 @@ export const PIZZAS: Pizza[] = [
     wine: ['lr', 'rw'],
     flavour: { richness: 3, boldness: 3, creative: 2, refined: 2 },
     ingredients: [ING.marinaraSauce, ING.mozzarellaLM, ING.mushrooms, ING.salsiccia, ING.freshThyme],
-    compatibleStyles: ['neapolitan', 'sourdough', 'pizza_romana'],
+    compatibleStyles: ['neapolitan', 'contemporary', 'sourdough', 'pizza_romana'],
   },
 
   {
@@ -2279,7 +2279,7 @@ export const PIZZAS: Pizza[] = [
     wine: ['cw', 'lr'],
     flavour: { richness: 3, boldness: 2, creative: 2, refined: 3 },
     ingredients: [ING.marinaraSauce, ING.mozzarellaLM, ING.ham, ING.egg],
-    compatibleStyles: ['neapolitan', 'sourdough', 'pizza_romana'],
+    compatibleStyles: ['neapolitan', 'contemporary', 'sourdough', 'pizza_romana'],
   },
 
   {
@@ -2293,7 +2293,7 @@ export const PIZZAS: Pizza[] = [
     wine: ['cw', 'lr'],
     flavour: { richness: 2, boldness: 3, creative: 1, refined: 2 },
     ingredients: [ING.sanMarzano, ING.mozzarellaLM, ING.redOnion, ING.blackOlives, ING.capers, ING.oregano],
-    compatibleStyles: ['neapolitan', 'sourdough', 'pizza_romana'],
+    compatibleStyles: ['neapolitan', 'contemporary', 'sourdough', 'pizza_romana'],
   },
 
   {
@@ -2307,7 +2307,7 @@ export const PIZZAS: Pizza[] = [
     wine: ['lr', 'cw'],
     flavour: { richness: 2, boldness: 2, creative: 1, refined: 2 },
     ingredients: [ING.marinaraSauce, ING.mozzarellaLM, ING.ham, ING.mushrooms],
-    compatibleStyles: ['neapolitan', 'sourdough', 'pizza_romana'],
+    compatibleStyles: ['neapolitan', 'contemporary', 'sourdough', 'pizza_romana'],
   },
 
   {
@@ -2321,7 +2321,7 @@ export const PIZZAS: Pizza[] = [
     wine: ['cw', 'sp'],
     flavour: { richness: 2, boldness: 2, creative: 1, refined: 2 },
     ingredients: [ING.marinaraSauce, ING.mozzarellaLM, ING.tuna, ING.redOnion, ING.capers],
-    compatibleStyles: ['neapolitan', 'sourdough', 'pizza_romana'],
+    compatibleStyles: ['neapolitan', 'contemporary', 'sourdough', 'pizza_romana'],
   },
 
   {
@@ -2335,7 +2335,7 @@ export const PIZZAS: Pizza[] = [
     wine: ['cw', 'sp'],
     flavour: { richness: 1, boldness: 2, creative: 2, refined: 4 },
     ingredients: [ING.sanMarzano, ING.garlic, ING.oregano, ING.evoOil],
-    compatibleStyles: ['neapolitan', 'sourdough'],
+    compatibleStyles: ['neapolitan', 'contemporary', 'sourdough'],
   },
 
   {
@@ -2349,7 +2349,7 @@ export const PIZZAS: Pizza[] = [
     wine: ['lr', 'rw'],
     flavour: { richness: 3, boldness: 3, creative: 2, refined: 2 },
     ingredients: [ING.marinaraSauce, ING.mozzarellaLM, ING.mushrooms, ING.salsiccia],
-    compatibleStyles: ['neapolitan', 'sourdough', 'pizza_romana'],
+    compatibleStyles: ['neapolitan', 'contemporary', 'sourdough', 'pizza_romana'],
   },
 
   {
@@ -2363,7 +2363,7 @@ export const PIZZAS: Pizza[] = [
     wine: ['cw', 'sp'],
     flavour: { richness: 3, boldness: 2, creative: 2, refined: 4 },
     ingredients: [ING.cremeFraiche, ING.mozzarellaLM, ING.smSalmon, ING.rocket, ING.dill, ING.lemonWedge],
-    compatibleStyles: ['neapolitan', 'sourdough', 'pizza_romana'],
+    compatibleStyles: ['neapolitan', 'contemporary', 'sourdough', 'pizza_romana'],
   },
 
   {
@@ -2377,7 +2377,7 @@ export const PIZZAS: Pizza[] = [
     wine: ['cw', 'sp'],
     flavour: { richness: 3, boldness: 3, creative: 2, refined: 4 },
     ingredients: [ING.fiordilatte, ING.anchovies, ING.capers, ING.evoOil],
-    compatibleStyles: ['neapolitan', 'sourdough', 'pizza_romana'],
+    compatibleStyles: ['neapolitan', 'contemporary', 'sourdough', 'pizza_romana'],
   },
 
   {
@@ -2391,7 +2391,7 @@ export const PIZZAS: Pizza[] = [
     wine: ['cw', 'lr'],
     flavour: { richness: 2, boldness: 2, creative: 2, refined: 2 },
     ingredients: [ING.pesto, ING.mozzarellaLM, ING.grilledChicken, ING.rocket, ING.parmigianoShavings],
-    compatibleStyles: ['neapolitan', 'sourdough', 'pizza_romana', 'newyork'],
+    compatibleStyles: ['neapolitan', 'contemporary', 'sourdough', 'pizza_romana', 'newyork'],
   },
 
   {
@@ -2405,7 +2405,7 @@ export const PIZZAS: Pizza[] = [
     wine: ['cw', 'sp'],
     flavour: { richness: 2, boldness: 2, creative: 2, refined: 4 },
     ingredients: [ING.pesto, ING.mozzarellaLM, ING.thinPotato, ING.spinach, ING.parmigianoShavings],
-    compatibleStyles: ['neapolitan', 'sourdough', 'pizza_romana'],
+    compatibleStyles: ['neapolitan', 'contemporary', 'sourdough', 'pizza_romana'],
   },
 
   {
@@ -2419,7 +2419,7 @@ export const PIZZAS: Pizza[] = [
     wine: ['lr', 'rw'],
     flavour: { richness: 3, boldness: 3, creative: 2, refined: 2 },
     ingredients: [ING.marinaraSauce, ING.mozzarellaLM, ING.salsiccia, ING.freshBasil],
-    compatibleStyles: ['neapolitan', 'sourdough', 'newyork'],
+    compatibleStyles: ['neapolitan', 'contemporary', 'sourdough', 'newyork'],
   },
 
   {
@@ -2433,7 +2433,7 @@ export const PIZZAS: Pizza[] = [
     wine: ['lr', 'rw'],
     flavour: { richness: 4, boldness: 4, creative: 3, refined: 4 },
     ingredients: [ING.sanMarzano, ING.fiordilatte, ING.spicySalami, ING.burrata, ING.freshBasil],
-    compatibleStyles: ['neapolitan', 'sourdough'],
+    compatibleStyles: ['neapolitan', 'contemporary', 'sourdough'],
   },
 
 
@@ -2450,7 +2450,7 @@ export const PIZZAS: Pizza[] = [
     wine: ['cw', 'sp'],
     flavour: { richness: 4, boldness: 3, creative: 5, refined: 5 },
     ingredients: [ING.fiordilatte, ING.mortadella, ING.pistachiosPesto, ING.pistachiosTopped, ING.evoOil],
-    compatibleStyles: ['neapolitan', 'sourdough'],
+    compatibleStyles: ['neapolitan', 'contemporary', 'sourdough'],
   },
 
   {
@@ -2464,7 +2464,7 @@ export const PIZZAS: Pizza[] = [
     wine: ['cw', 'sp'],
     flavour: { richness: 3, boldness: 2, creative: 4, refined: 5 },
     ingredients: [ING.sanMarzano, ING.stracciatella, ING.freshBasil, ING.evoOil],
-    compatibleStyles: ['neapolitan', 'sourdough', 'pizza_romana'],
+    compatibleStyles: ['neapolitan', 'contemporary', 'sourdough', 'pizza_romana'],
   },
 
   {
@@ -2478,7 +2478,7 @@ export const PIZZAS: Pizza[] = [
     wine: ['lr', 'rw'],
     flavour: { richness: 4, boldness: 5, creative: 4, refined: 4 },
     ingredients: [ING.nduja, ING.fiordilatte, ING.burrata, ING.freshBasil],
-    compatibleStyles: ['neapolitan', 'sourdough', 'pan'],
+    compatibleStyles: ['neapolitan', 'contemporary', 'sourdough', 'pan'],
   },
 
   {
@@ -2492,7 +2492,7 @@ export const PIZZAS: Pizza[] = [
     wine: ['cw', 'rw'],
     flavour: { richness: 4, boldness: 2, creative: 3, refined: 5 },
     ingredients: [ING.fiordilatte, ING.truffleOil, ING.parmigianoShavings, ING.evoOil],
-    compatibleStyles: ['neapolitan', 'sourdough', 'pizza_romana'],
+    compatibleStyles: ['neapolitan', 'contemporary', 'sourdough', 'pizza_romana'],
   },
 
   {
@@ -2506,7 +2506,7 @@ export const PIZZAS: Pizza[] = [
     wine: ['cw', 'rw'],
     flavour: { richness: 4, boldness: 2, creative: 3, refined: 5 },
     ingredients: [ING.fiordilatte, ING.lardo, ING.rosemary, ING.seaSalt, ING.evoOil],
-    compatibleStyles: ['neapolitan', 'sourdough', 'pizza_romana'],
+    compatibleStyles: ['neapolitan', 'contemporary', 'sourdough', 'pizza_romana'],
   },
 
   {
@@ -2520,7 +2520,7 @@ export const PIZZAS: Pizza[] = [
     wine: ['cw', 'sp'],
     flavour: { richness: 4, boldness: 3, creative: 5, refined: 5 },
     ingredients: [ING.burrata, ING.parmigianoShavings, ING.sanMarzano, ING.pesto, ING.evoOil],
-    compatibleStyles: ['neapolitan', 'sourdough'],
+    compatibleStyles: ['neapolitan', 'contemporary', 'sourdough'],
   },
 
   {
@@ -2534,7 +2534,7 @@ export const PIZZAS: Pizza[] = [
     wine: ['cw', 'lr'],
     flavour: { richness: 3, boldness: 3, creative: 4, refined: 4 },
     ingredients: [ING.aubergine, ING.blackOlives, ING.capers, ING.ricotta, ING.evoOil],
-    compatibleStyles: ['neapolitan', 'sourdough', 'pizza_romana'],
+    compatibleStyles: ['neapolitan', 'contemporary', 'sourdough', 'pizza_romana'],
   },
 
   {
@@ -2548,7 +2548,7 @@ export const PIZZAS: Pizza[] = [
     wine: ['rw', 'lr'],
     flavour: { richness: 3, boldness: 3, creative: 4, refined: 4 },
     ingredients: [ING.cremeFraiche, ING.mozzarellaLM, ING.spicySalami, ING.fig, ING.honey, ING.walnuts],
-    compatibleStyles: ['neapolitan', 'sourdough', 'pizza_romana'],
+    compatibleStyles: ['neapolitan', 'contemporary', 'sourdough', 'pizza_romana'],
   },
 
   {
@@ -2562,7 +2562,7 @@ export const PIZZAS: Pizza[] = [
     wine: ['lr', 'rw'],
     flavour: { richness: 3, boldness: 3, creative: 3, refined: 4 },
     ingredients: [ING.marinaraSauce, ING.fiordilatte, ING.guanciale, ING.pecorinoRomano, ING.blackPepper],
-    compatibleStyles: ['neapolitan', 'sourdough', 'pizza_romana'],
+    compatibleStyles: ['neapolitan', 'contemporary', 'sourdough', 'pizza_romana'],
   },
 
   {
@@ -2576,7 +2576,7 @@ export const PIZZAS: Pizza[] = [
     wine: ['cw', 'sp'],
     flavour: { richness: 3, boldness: 3, creative: 3, refined: 5 },
     ingredients: [ING.fiordilatte, ING.pecorinoRomano, ING.honey, ING.walnuts, ING.rocket],
-    compatibleStyles: ['neapolitan', 'sourdough', 'pizza_romana'],
+    compatibleStyles: ['neapolitan', 'contemporary', 'sourdough', 'pizza_romana'],
   },
 
   {
@@ -2590,7 +2590,7 @@ export const PIZZAS: Pizza[] = [
     wine: ['cw', 'sp'],
     flavour: { richness: 4, boldness: 2, creative: 3, refined: 5 },
     ingredients: [ING.sanMarzano, ING.fiordilatte, ING.prosciutto, ING.burrata, ING.freshBasil, ING.evoOil],
-    compatibleStyles: ['neapolitan', 'sourdough'],
+    compatibleStyles: ['neapolitan', 'contemporary', 'sourdough'],
   },
 
   {
@@ -2604,7 +2604,7 @@ export const PIZZAS: Pizza[] = [
     wine: ['rw', 'cw'],
     flavour: { richness: 4, boldness: 3, creative: 4, refined: 5 },
     ingredients: [ING.fiordilatte, ING.porcini, ING.stracciatella, ING.truffleOil, ING.evoOil],
-    compatibleStyles: ['neapolitan', 'sourdough', 'pizza_romana'],
+    compatibleStyles: ['neapolitan', 'contemporary', 'sourdough', 'pizza_romana'],
   },
 
   {
@@ -2618,7 +2618,7 @@ export const PIZZAS: Pizza[] = [
     wine: ['rw', 'lr'],
     flavour: { richness: 5, boldness: 3, creative: 5, refined: 5 },
     ingredients: [ING.cremeFraiche, ING.fiordilatte, ING.bulgogi, ING.caramelisedOnion, ING.rocket],
-    compatibleStyles: ['neapolitan', 'sourdough'],
+    compatibleStyles: ['neapolitan', 'contemporary', 'sourdough'],
   },
 
   {
@@ -2632,7 +2632,7 @@ export const PIZZAS: Pizza[] = [
     wine: ['cw', 'sp'],
     flavour: { richness: 4, boldness: 2, creative: 3, refined: 5 },
     ingredients: [ING.fiordilatte, ING.prosciutto, ING.stracciatella, ING.rocket, ING.parmigianoShavings],
-    compatibleStyles: ['neapolitan', 'sourdough', 'pizza_romana'],
+    compatibleStyles: ['neapolitan', 'contemporary', 'sourdough', 'pizza_romana'],
   },
 
   {
@@ -2646,7 +2646,7 @@ export const PIZZAS: Pizza[] = [
     wine: ['lr', 'cw'],
     flavour: { richness: 3, boldness: 3, creative: 3, refined: 4 },
     ingredients: [ING.marinaraSauce, ING.aubergine, ING.ricotta, ING.parmigianoShavings, ING.freshBasil],
-    compatibleStyles: ['neapolitan', 'sourdough', 'pizza_romana'],
+    compatibleStyles: ['neapolitan', 'contemporary', 'sourdough', 'pizza_romana'],
   },
 
 
@@ -2663,7 +2663,7 @@ export const PIZZAS: Pizza[] = [
     wine: ['cw', 'sp'],
     flavour: { richness: 2, boldness: 2, creative: 2, refined: 4 },
     ingredients: [ING.mozzarellaLM, ING.artichoke, ING.pecorinoRomano, ING.garlic, ING.evoOil],
-    compatibleStyles: ['neapolitan', 'sourdough', 'pizza_romana'],
+    compatibleStyles: ['neapolitan', 'contemporary', 'sourdough', 'pizza_romana'],
   },
 
   {
@@ -2677,7 +2677,7 @@ export const PIZZAS: Pizza[] = [
     wine: ['cw', 'sp'],
     flavour: { richness: 2, boldness: 2, creative: 3, refined: 5 },
     ingredients: [ING.mozzarellaLM, ING.courgFlower, ING.anchovies, ING.evoOil],
-    compatibleStyles: ['pizza_romana', 'neapolitan'],
+    compatibleStyles: ['pizza_romana', 'neapolitan', 'contemporary'],
   },
 
   {
@@ -2747,7 +2747,7 @@ export const PIZZAS: Pizza[] = [
     wine: ['cw', 'sp'],
     flavour: { richness: 1, boldness: 1, creative: 1, refined: 3 },
     ingredients: [ING.rosemary, ING.seaSalt, ING.evoOil],
-    compatibleStyles: ['neapolitan', 'sourdough', 'pizza_romana'],
+    compatibleStyles: ['neapolitan', 'contemporary', 'sourdough', 'pizza_romana'],
   },
 
   {
@@ -2761,7 +2761,7 @@ export const PIZZAS: Pizza[] = [
     wine: ['cw', 'sp'],
     flavour: { richness: 2, boldness: 2, creative: 2, refined: 4 },
     ingredients: [ING.mozzarellaLM, ING.bresaola, ING.rocket, ING.parmigianoShavings, ING.lemonWedge],
-    compatibleStyles: ['neapolitan', 'sourdough', 'pizza_romana'],
+    compatibleStyles: ['neapolitan', 'contemporary', 'sourdough', 'pizza_romana'],
   },
 
   {
@@ -2775,7 +2775,7 @@ export const PIZZAS: Pizza[] = [
     wine: ['cw', 'rw'],
     flavour: { richness: 3, boldness: 2, creative: 3, refined: 4 },
     ingredients: [ING.stracchino, ING.speck, ING.freshThyme, ING.evoOil],
-    compatibleStyles: ['pizza_romana', 'neapolitan'],
+    compatibleStyles: ['pizza_romana', 'neapolitan', 'contemporary'],
   },
 
   {
@@ -2789,7 +2789,7 @@ export const PIZZAS: Pizza[] = [
     wine: ['cw', 'rw'],
     flavour: { richness: 3, boldness: 3, creative: 3, refined: 4 },
     ingredients: [ING.mozzarellaLM, ING.gorgonzola, ING.walnuts, ING.honey, ING.evoOil],
-    compatibleStyles: ['neapolitan', 'sourdough', 'pizza_romana'],
+    compatibleStyles: ['neapolitan', 'contemporary', 'sourdough', 'pizza_romana'],
   },
 
   {
@@ -2803,7 +2803,7 @@ export const PIZZAS: Pizza[] = [
     wine: ['cw', 'sp'],
     flavour: { richness: 3, boldness: 2, creative: 3, refined: 4 },
     ingredients: [ING.mozzarellaLM, ING.courgette, ING.roastedPepper, ING.aubergine, ING.burrata, ING.evoOil],
-    compatibleStyles: ['neapolitan', 'sourdough', 'pizza_romana'],
+    compatibleStyles: ['neapolitan', 'contemporary', 'sourdough', 'pizza_romana'],
   },
 
   {
@@ -2817,7 +2817,7 @@ export const PIZZAS: Pizza[] = [
     wine: ['cw', 'sp'],
     flavour: { richness: 2, boldness: 3, creative: 2, refined: 4 },
     ingredients: [ING.sanMarzano, ING.mozzarellaLM, ING.anchovies, ING.capers, ING.oregano],
-    compatibleStyles: ['neapolitan', 'sourdough', 'pizza_romana'],
+    compatibleStyles: ['neapolitan', 'contemporary', 'sourdough', 'pizza_romana'],
   },
 
   {
@@ -2831,7 +2831,7 @@ export const PIZZAS: Pizza[] = [
     wine: ['rw', 'cw'],
     flavour: { richness: 3, boldness: 3, creative: 2, refined: 4 },
     ingredients: [ING.mozzarellaLM, ING.porcini, ING.pecorinoRomano, ING.freshThyme, ING.evoOil],
-    compatibleStyles: ['neapolitan', 'sourdough', 'pizza_romana'],
+    compatibleStyles: ['neapolitan', 'contemporary', 'sourdough', 'pizza_romana'],
   },
 
 
@@ -3219,7 +3219,7 @@ export const PIZZAS: Pizza[] = [
     wine: ['lr', 'rw'],
     flavour: { richness: 4, boldness: 3, creative: 4, refined: 5 },
     ingredients: [ING.mozzarellaLM, ING.jamon, ING.rocket, ING.evoOil],
-    compatibleStyles: ['neapolitan', 'sourdough', 'pizza_romana'],
+    compatibleStyles: ['neapolitan', 'contemporary', 'sourdough', 'pizza_romana'],
   },
 
   {
@@ -3233,7 +3233,7 @@ export const PIZZAS: Pizza[] = [
     wine: ['rw', 'lr'],
     flavour: { richness: 3, boldness: 4, creative: 4, refined: 4 },
     ingredients: [ING.mozzarellaLM, ING.sobrasada, ING.honey, ING.freshThyme],
-    compatibleStyles: ['neapolitan', 'sourdough', 'pizza_romana'],
+    compatibleStyles: ['neapolitan', 'contemporary', 'sourdough', 'pizza_romana'],
   },
 
   {
@@ -3247,7 +3247,7 @@ export const PIZZAS: Pizza[] = [
     wine: ['cw', 'lr'],
     flavour: { richness: 2, boldness: 3, creative: 4, refined: 4 },
     ingredients: [ING.aubergine, ING.roastedPepper, ING.redOnion, ING.blackOlives, ING.evoOil],
-    compatibleStyles: ['neapolitan', 'sourdough', 'pizza_romana'],
+    compatibleStyles: ['neapolitan', 'contemporary', 'sourdough', 'pizza_romana'],
   },
 
   {
@@ -3261,7 +3261,7 @@ export const PIZZAS: Pizza[] = [
     wine: ['lr', 'rw'],
     flavour: { richness: 3, boldness: 4, creative: 3, refined: 3 },
     ingredients: [ING.marinaraSauce, ING.mozzarellaLM, ING.chorizo, ING.roastedPepper, ING.smokedPaprika],
-    compatibleStyles: ['neapolitan', 'sourdough', 'pizza_romana'],
+    compatibleStyles: ['neapolitan', 'contemporary', 'sourdough', 'pizza_romana'],
   },
 
   {
@@ -3275,7 +3275,7 @@ export const PIZZAS: Pizza[] = [
     wine: ['cw', 'sp'],
     flavour: { richness: 3, boldness: 3, creative: 5, refined: 5 },
     ingredients: [ING.octopus, ING.thinPotato, ING.smokedPaprika, ING.evoOil, ING.seaSalt],
-    compatibleStyles: ['neapolitan', 'sourdough'],
+    compatibleStyles: ['neapolitan', 'contemporary', 'sourdough'],
   },
 
   {
@@ -3289,7 +3289,7 @@ export const PIZZAS: Pizza[] = [
     wine: ['cw', 'sp'],
     flavour: { richness: 2, boldness: 2, creative: 4, refined: 3 },
     ingredients: [ING.mozzarellaLM, ING.raclette, ING.zaatarMix, ING.evoOil],
-    compatibleStyles: ['neapolitan', 'sourdough', 'pizza_romana'],
+    compatibleStyles: ['neapolitan', 'contemporary', 'sourdough', 'pizza_romana'],
   },
 
   {
@@ -3303,7 +3303,7 @@ export const PIZZAS: Pizza[] = [
     wine: ['cw', 'sp'],
     flavour: { richness: 2, boldness: 2, creative: 5, refined: 4 },
     ingredients: [ING.zaatarMix, ING.labneh, ING.redOnion, ING.freshThyme, ING.evoOil],
-    compatibleStyles: ['neapolitan', 'sourdough', 'pizza_romana'],
+    compatibleStyles: ['neapolitan', 'contemporary', 'sourdough', 'pizza_romana'],
   },
 
   {
@@ -3317,7 +3317,7 @@ export const PIZZAS: Pizza[] = [
     wine: ['lr', 'rw'],
     flavour: { richness: 3, boldness: 5, creative: 5, refined: 3 },
     ingredients: [ING.harissaBase, ING.mozzarellaLM, ING.merguez, ING.egg, ING.freshCoriander],
-    compatibleStyles: ['neapolitan', 'sourdough', 'pizza_romana'],
+    compatibleStyles: ['neapolitan', 'contemporary', 'sourdough', 'pizza_romana'],
   },
 
 
@@ -3334,7 +3334,7 @@ export const PIZZAS: Pizza[] = [
     wine: ['cw', 'sp'],
     flavour: { richness: 3, boldness: 3, creative: 5, refined: 5 },
     ingredients: [ING.misoPaste, ING.mozzarellaLM, ING.mushrooms, ING.porcini, ING.sesameOil, ING.springOnion],
-    compatibleStyles: ['neapolitan', 'sourdough'],
+    compatibleStyles: ['neapolitan', 'contemporary', 'sourdough'],
   },
 
   {
@@ -3348,7 +3348,7 @@ export const PIZZAS: Pizza[] = [
     wine: ['cw', 'sp'],
     flavour: { richness: 4, boldness: 4, creative: 5, refined: 5 },
     ingredients: [ING.mentaiko, ING.mozzarellaLM, ING.springOnion, ING.sesameOil, ING.nori],
-    compatibleStyles: ['neapolitan', 'sourdough'],
+    compatibleStyles: ['neapolitan', 'contemporary', 'sourdough'],
   },
 
   {
@@ -3362,7 +3362,7 @@ export const PIZZAS: Pizza[] = [
     wine: ['cw', 'lr'],
     flavour: { richness: 3, boldness: 3, creative: 3, refined: 3 },
     ingredients: [ING.teriyakiSauce, ING.mozzarellaLM, ING.grilledChicken, ING.springOnion, ING.sesameOil],
-    compatibleStyles: ['neapolitan', 'sourdough', 'pizza_romana'],
+    compatibleStyles: ['neapolitan', 'contemporary', 'sourdough', 'pizza_romana'],
   },
 
   {
@@ -3376,7 +3376,7 @@ export const PIZZAS: Pizza[] = [
     wine: ['cw', 'sp'],
     flavour: { richness: 3, boldness: 4, creative: 5, refined: 5 },
     ingredients: [ING.wasabiCream, ING.mozzarellaLM, ING.smSalmon, ING.nori, ING.sesameOil, ING.springOnion],
-    compatibleStyles: ['neapolitan', 'sourdough'],
+    compatibleStyles: ['neapolitan', 'contemporary', 'sourdough'],
   },
 
   {
@@ -3390,7 +3390,7 @@ export const PIZZAS: Pizza[] = [
     wine: ['lr', 'rw'],
     flavour: { richness: 3, boldness: 4, creative: 5, refined: 4 },
     ingredients: [ING.teriyakiSauce, ING.mozzarellaLM, ING.bulgogi, ING.kimchi, ING.springOnion, ING.sesameOil],
-    compatibleStyles: ['neapolitan', 'sourdough', 'newyork', 'pan'],
+    compatibleStyles: ['neapolitan', 'contemporary', 'sourdough', 'newyork', 'pan'],
   },
 
   {
@@ -3404,7 +3404,7 @@ export const PIZZAS: Pizza[] = [
     wine: ['cw', 'sp'],
     flavour: { richness: 2, boldness: 2, creative: 5, refined: 4 },
     ingredients: [ING.mozzarellaLM, ING.nori, ING.sesameOil, ING.springOnion],
-    compatibleStyles: ['neapolitan', 'sourdough'],
+    compatibleStyles: ['neapolitan', 'contemporary', 'sourdough'],
   },
 
 
@@ -3421,7 +3421,7 @@ export const PIZZAS: Pizza[] = [
     wine: ['rw', 'cw'],
     flavour: { richness: 2, boldness: 3, creative: 2, refined: 3 },
     ingredients: [ING.marinaraSauce, ING.mozzarellaLM, ING.anchovies, ING.blackOlives, ING.capers, ING.freshThyme],
-    compatibleStyles: ['neapolitan', 'sourdough', 'pizza_romana'],
+    compatibleStyles: ['neapolitan', 'contemporary', 'sourdough', 'pizza_romana'],
   },
 
   {
@@ -3435,7 +3435,7 @@ export const PIZZAS: Pizza[] = [
     wine: ['cw', 'rw'],
     flavour: { richness: 3, boldness: 2, creative: 2, refined: 3 },
     ingredients: [ING.cremeFraiche, ING.mozzarellaLM, ING.smokedLardons, ING.emmental, ING.redOnion],
-    compatibleStyles: ['neapolitan', 'sourdough', 'pizza_romana'],
+    compatibleStyles: ['neapolitan', 'contemporary', 'sourdough', 'pizza_romana'],
   },
 
   {
@@ -3449,7 +3449,7 @@ export const PIZZAS: Pizza[] = [
     wine: ['rw', 'lr'],
     flavour: { richness: 5, boldness: 3, creative: 5, refined: 5 },
     ingredients: [ING.cremeFraiche, ING.mozzarellaLM, ING.duckConfit, ING.walnuts, ING.foieGras, ING.honey],
-    compatibleStyles: ['neapolitan', 'sourdough'],
+    compatibleStyles: ['neapolitan', 'contemporary', 'sourdough'],
   },
 
   {
@@ -3463,7 +3463,7 @@ export const PIZZAS: Pizza[] = [
     wine: ['cw', 'sp'],
     flavour: { richness: 2, boldness: 2, creative: 3, refined: 4 },
     ingredients: [ING.pesto, ING.mozzarellaLM, ING.courgette, ING.chevreFrais, ING.freshThyme],
-    compatibleStyles: ['neapolitan', 'sourdough', 'pizza_romana'],
+    compatibleStyles: ['neapolitan', 'contemporary', 'sourdough', 'pizza_romana'],
   },
 
   {
@@ -3477,7 +3477,7 @@ export const PIZZAS: Pizza[] = [
     wine: ['cw', 'rw'],
     flavour: { richness: 3, boldness: 3, creative: 4, refined: 3 },
     ingredients: [ING.cremeFraiche, ING.mozzarellaLM, ING.smokedLardons, ING.maroilles, ING.caramelisedOnion],
-    compatibleStyles: ['neapolitan', 'sourdough', 'pizza_romana'],
+    compatibleStyles: ['neapolitan', 'contemporary', 'sourdough', 'pizza_romana'],
   },
 
   {
@@ -3491,7 +3491,7 @@ export const PIZZAS: Pizza[] = [
     wine: ['cw', 'rw'],
     flavour: { richness: 3, boldness: 3, creative: 3, refined: 4 },
     ingredients: [ING.marinaraSauce, ING.mozzarellaLM, ING.bayonneHam, ING.roastedPepper, ING.espelettePepper, ING.ossauIraty],
-    compatibleStyles: ['neapolitan', 'sourdough', 'pizza_romana'],
+    compatibleStyles: ['neapolitan', 'contemporary', 'sourdough', 'pizza_romana'],
   },
 
   {
@@ -3505,7 +3505,7 @@ export const PIZZAS: Pizza[] = [
     wine: ['cw', 'rw'],
     flavour: { richness: 3, boldness: 2, creative: 3, refined: 4 },
     ingredients: [ING.fromageBlancBase, ING.mozzarellaLM, ING.smokedLardons, ING.caramelisedOnion, ING.freshChives],
-    compatibleStyles: ['neapolitan', 'sourdough', 'pizza_romana'],
+    compatibleStyles: ['neapolitan', 'contemporary', 'sourdough', 'pizza_romana'],
   },
 
   {
@@ -3519,7 +3519,7 @@ export const PIZZAS: Pizza[] = [
     wine: ['cw', 'rw'],
     flavour: { richness: 4, boldness: 3, creative: 3, refined: 4 },
     ingredients: [ING.cremeFraiche, ING.mozzarellaLM, ING.camembert, ING.smokedLardons, ING.ciderReduction, ING.freshThyme],
-    compatibleStyles: ['neapolitan', 'sourdough', 'pizza_romana'],
+    compatibleStyles: ['neapolitan', 'contemporary', 'sourdough', 'pizza_romana'],
   },
 
   {
@@ -3536,7 +3536,7 @@ export const PIZZAS: Pizza[] = [
     flavour: { richness: 2, boldness: 3, creative: 4, refined: 3 },
     ingredients: [ING.sanMarzano, ING.evoOil, ING.freshBasil],
     wineNote: { en: 'Crisp white · Sauvignon Blanc or dry rosé', fr: 'Blanc vif · Sauvignon Blanc ou rosé sec' },
-    compatibleStyles: ['neapolitan', 'sourdough', 'pizza_romana'],
+    compatibleStyles: ['neapolitan', 'contemporary', 'sourdough', 'pizza_romana'],
   },
 
   {
@@ -3553,7 +3553,7 @@ export const PIZZAS: Pizza[] = [
     flavour: { richness: 2, boldness: 4, creative: 4, refined: 2 },
     ingredients: [ING.sanMarzano, ING.evoOil, ING.freshBasil],
     wineNote: { en: 'Dry rosé · or crisp white with citrus notes', fr: 'Rosé sec · ou blanc vif aux notes d\'agrumes' },
-    compatibleStyles: ['neapolitan', 'sourdough', 'pizza_romana'],
+    compatibleStyles: ['neapolitan', 'contemporary', 'sourdough', 'pizza_romana'],
   },
 
   {
@@ -3567,7 +3567,7 @@ export const PIZZAS: Pizza[] = [
     budget: 1, complexity: 1, prepMinutes: 5, ovenTemp: 'mid',
     wine: ['sp', 'ro'],
     flavour: { richness: 2, boldness: 2, creative: 3, refined: 1 },
-    compatibleStyles: ['neapolitan', 'newyork', 'pan', 'sourdough'],
+    compatibleStyles: ['neapolitan', 'contemporary', 'newyork', 'pan', 'sourdough'],
     ingredients: [ING.marinaraSauce, ING.mozzarellaLM, ING.ham, ING.pineapple],
     wineNote: { en: 'Sparkling or off-dry rosé — match the sweetness', fr: 'Pétillant ou rosé demi-sec — pour équilibrer le sucré' },
     funNote: {
@@ -3593,7 +3593,7 @@ export const PIZZAS: Pizza[] = [
     budget: 2, complexity: 3, prepMinutes: 25, ovenTemp: 'high',
     wine: ['rw'],
     flavour: { richness: 4, boldness: 4, creative: 5, refined: 2 },
-    compatibleStyles: ['neapolitan', 'pan'],
+    compatibleStyles: ['neapolitan', 'contemporary', 'pan'],
     wineNote: { en: 'Off-dry Riesling · cuts through coconut richness', fr: 'Riesling demi-sec · coupe la richesse du coco' },
     ingredients: [
       {
@@ -3731,7 +3731,7 @@ export const PIZZAS: Pizza[] = [
     budget: 2, complexity: 2, prepMinutes: 20, ovenTemp: 'high',
     wine: ['rw'],
     flavour: { richness: 3, boldness: 3, creative: 4, refined: 2 },
-    compatibleStyles: ['neapolitan', 'pan'],
+    compatibleStyles: ['neapolitan', 'contemporary', 'pan'],
     wineNote: { en: 'Gewürztraminer · aromatic white pairs with peanut and spice', fr: 'Gewürztraminer · blanc aromatique qui s\'associe bien aux cacahuètes et aux épices' },
     ingredients: [
       {
@@ -3818,7 +3818,7 @@ export const PIZZAS: Pizza[] = [
     budget: 3, complexity: 3, prepMinutes: 30, ovenTemp: 'high',
     wine: ['rw'],
     flavour: { richness: 5, boldness: 5, creative: 4, refined: 3 },
-    compatibleStyles: ['neapolitan', 'pan'],
+    compatibleStyles: ['neapolitan', 'contemporary', 'pan'],
     wineNote: { en: 'GSM blend · earthy red matches the spice depth', fr: 'Assemblage GSM · rouge terreux s\'accorde avec la profondeur épicée' },
     ingredients: [
       {
@@ -3897,7 +3897,7 @@ export const PIZZAS: Pizza[] = [
     budget: 2, complexity: 3, prepMinutes: 20, ovenTemp: 'high',
     wine: ['rw'],
     flavour: { richness: 3, boldness: 5, creative: 5, refined: 2 },
-    compatibleStyles: ['neapolitan', 'pizza_romana'],
+    compatibleStyles: ['neapolitan', 'contemporary', 'pizza_romana'],
     wineNote: { en: 'Dry Riesling · handles the sour-spicy profile', fr: 'Riesling sec · supporte le profil aigre-épicé' },
     ingredients: [
       {
@@ -3976,7 +3976,7 @@ export const PIZZAS: Pizza[] = [
     budget: 2, complexity: 3, prepMinutes: 25, ovenTemp: 'high',
     wine: ['rw', 'sp'],
     flavour: { richness: 3, boldness: 4, creative: 5, refined: 3 },
-    compatibleStyles: ['neapolitan', 'pizza_romana', 'newyork'],
+    compatibleStyles: ['neapolitan', 'contemporary', 'pizza_romana', 'newyork'],
     wineNote: { en: 'Crémant d\'Alsace · bubbles cut through the richness', fr: 'Crémant d\'Alsace · les bulles coupent la richesse' },
     ingredients: [
       {
@@ -4078,7 +4078,7 @@ export const PIZZAS: Pizza[] = [
     budget: 3, complexity: 3, prepMinutes: 15, ovenTemp: 'high',
     wine: ['rw', 'sp'],
     flavour: { richness: 4, boldness: 3, creative: 4, refined: 4 },
-    compatibleStyles: ['neapolitan', 'pizza_romana', 'newyork'],
+    compatibleStyles: ['neapolitan', 'contemporary', 'pizza_romana', 'newyork'],
     wineNote: { en: 'Pinot Noir · classic pairing with duck', fr: 'Pinot Noir · accord classique avec le canard' },
     ingredients: [
       {
@@ -4227,7 +4227,7 @@ export const PIZZAS: Pizza[] = [
     budget: 2, complexity: 1, prepMinutes: 10, ovenTemp: 'high',
     wine: ['rw'],
     flavour: { richness: 5, boldness: 4, creative: 1, refined: 1 },
-    compatibleStyles: ['neapolitan', 'newyork', 'pan'],
+    compatibleStyles: ['neapolitan', 'contemporary', 'newyork', 'pan'],
     wineNote: { en: 'Montepulciano d\'Abruzzo · rustic red for meat-heavy pizza', fr: 'Montepulciano d\'Abruzzo · rouge rustique pour pizza chargée en viande' },
     ingredients: [
       {
@@ -4324,7 +4324,7 @@ export const PIZZAS: Pizza[] = [
     budget: 3, complexity: 1, prepMinutes: 5, ovenTemp: 'high',
     wine: ['cw', 'sp'],
     flavour: { richness: 2, boldness: 1, creative: 2, refined: 5 },
-    compatibleStyles: ['neapolitan', 'sourdough', 'pizza_romana'],
+    compatibleStyles: ['neapolitan', 'contemporary', 'sourdough', 'pizza_romana'],
     wineNote: { en: 'Fiano di Avellino · delicate white matches the fresh cheese', fr: 'Fiano di Avellino · blanc délicat s\'accorde avec le fromage frais' },
     ingredients: [
       {
@@ -4388,7 +4388,7 @@ export const PIZZAS: Pizza[] = [
     budget: 3, complexity: 2, prepMinutes: 10, ovenTemp: 'high',
     wine: ['cw', 'sp'],
     flavour: { richness: 4, boldness: 2, creative: 4, refined: 5 },
-    compatibleStyles: ['neapolitan', 'sourdough', 'pizza_romana'],
+    compatibleStyles: ['neapolitan', 'contemporary', 'sourdough', 'pizza_romana'],
     wineNote: { en: 'Franciacorta · Italian sparkling perfect with mortadella', fr: 'Franciacorta · pétillant italien parfait avec la mortadelle' },
     ingredients: [
       {
@@ -4482,7 +4482,7 @@ export const PIZZAS: Pizza[] = [
     budget: 3, complexity: 2, prepMinutes: 5, ovenTemp: 'high',
     wine: ['cw', 'rw'],
     flavour: { richness: 5, boldness: 3, creative: 4, refined: 5 },
-    compatibleStyles: ['neapolitan', 'sourdough', 'pizza_romana'],
+    compatibleStyles: ['neapolitan', 'contemporary', 'sourdough', 'pizza_romana'],
     wineNote: { en: 'White Burgundy · Chardonnay and truffle is a timeless match', fr: 'Bourgogne Blanc · Chardonnay et truffe, un accord intemporel' },
     ingredients: [
       {
@@ -4654,7 +4654,7 @@ export const DESSERT_PIZZAS: Pizza[] = [
       { ...ING.strawberries, bakeOrder: 'after' },
       ING.icingSugar,
     ],
-    compatibleStyles: ['neapolitan', 'pizza_romana', 'sourdough'],
+    compatibleStyles: ['neapolitan', 'contemporary', 'pizza_romana', 'sourdough'],
   },
 
   {
@@ -4669,7 +4669,7 @@ export const DESSERT_PIZZAS: Pizza[] = [
     flavour: { richness: 4, boldness: 2, creative: 4, refined: 4 },
     ingredients: [ING.cremeFraiche, ING.caramelisedApple, ING.cinnamon, ING.icingSugar],
     wineNote: { en: 'Crémant or sparkling', fr: 'Crémant ou pétillant' },
-    compatibleStyles: ['neapolitan', 'pizza_romana', 'sourdough'],
+    compatibleStyles: ['neapolitan', 'contemporary', 'pizza_romana', 'sourdough'],
   },
 
   {
@@ -4682,7 +4682,7 @@ export const DESSERT_PIZZAS: Pizza[] = [
     wine: [],
     flavour: { richness: 4, boldness: 3, creative: 4, refined: 4 },
     ingredients: [ING.darkChocCream, ING.pearSlices, ING.almondFlakes, ING.icingSugar],
-    compatibleStyles: ['neapolitan', 'pizza_romana', 'sourdough'],
+    compatibleStyles: ['neapolitan', 'contemporary', 'pizza_romana', 'sourdough'],
   },
 
   {
@@ -4701,7 +4701,7 @@ export const DESSERT_PIZZAS: Pizza[] = [
       ING.walnuts,
     ],
     wineNote: { en: 'Moscato d\'Asti or rosé sparkling', fr: 'Moscato d\'Asti ou rosé pétillant' },
-    compatibleStyles: ['neapolitan', 'pizza_romana', 'sourdough'],
+    compatibleStyles: ['neapolitan', 'contemporary', 'pizza_romana', 'sourdough'],
   },
 
   {
@@ -4719,7 +4719,7 @@ export const DESSERT_PIZZAS: Pizza[] = [
       { id: 'caramel_drizzle', category: 'finish', bakeOrder: 'after', name: { en: 'Caramel drizzle', fr: 'Filet de caramel' }, qtyPerPizza: { amount: 1, unit: 'drizzle' } },
       ING.icingSugar,
     ],
-    compatibleStyles: ['neapolitan', 'pizza_romana', 'sourdough'],
+    compatibleStyles: ['neapolitan', 'contemporary', 'pizza_romana', 'sourdough'],
   },
 
   {
@@ -4737,7 +4737,7 @@ export const DESSERT_PIZZAS: Pizza[] = [
       { id: 'mixed_berries', category: 'finish', bakeOrder: 'after', name: { en: 'Mixed berries', fr: 'Fruits rouges mélangés' }, qtyPerPizza: { amount: 60, unit: 'g' } },
     ],
     wineNote: { en: 'Champagne brut or Crémant', fr: 'Champagne brut ou Crémant' },
-    compatibleStyles: ['neapolitan', 'pizza_romana', 'sourdough'],
+    compatibleStyles: ['neapolitan', 'contemporary', 'pizza_romana', 'sourdough'],
   },
 
   {
@@ -4751,7 +4751,7 @@ export const DESSERT_PIZZAS: Pizza[] = [
     wine: ['sp'],
     flavour: { richness: 3, boldness: 2, creative: 5, refined: 5 },
     ingredients: [ING.ricotta, ING.caramelisedApple, ING.honey, ING.evoOil],
-    compatibleStyles: ['neapolitan', 'pizza_romana', 'sourdough'],
+    compatibleStyles: ['neapolitan', 'contemporary', 'pizza_romana', 'sourdough'],
   },
 
   {
@@ -4765,7 +4765,7 @@ export const DESSERT_PIZZAS: Pizza[] = [
     wine: ['sp'],
     flavour: { richness: 3, boldness: 2, creative: 3, refined: 5 },
     ingredients: [ING.ricotta, ING.honey, ING.almondFlakes, ING.cinnamon],
-    compatibleStyles: ['neapolitan', 'pizza_romana', 'sourdough'],
+    compatibleStyles: ['neapolitan', 'contemporary', 'pizza_romana', 'sourdough'],
   },
 
   {
@@ -4779,7 +4779,7 @@ export const DESSERT_PIZZAS: Pizza[] = [
     wine: ['sp'],
     flavour: { richness: 3, boldness: 2, creative: 4, refined: 4 },
     ingredients: [ING.ricotta, ING.strawberries, ING.freshBasil, ING.honey, ING.evoOil],
-    compatibleStyles: ['neapolitan', 'pizza_romana', 'sourdough'],
+    compatibleStyles: ['neapolitan', 'contemporary', 'pizza_romana', 'sourdough'],
   },
 
   {
@@ -4793,7 +4793,7 @@ export const DESSERT_PIZZAS: Pizza[] = [
     wine: ['sp'],
     flavour: { richness: 4, boldness: 4, creative: 5, refined: 4 },
     ingredients: [ING.darkChocCream, ING.chilli, ING.seaSalt, ING.almondFlakes],
-    compatibleStyles: ['neapolitan', 'pizza_romana', 'sourdough'],
+    compatibleStyles: ['neapolitan', 'contemporary', 'pizza_romana', 'sourdough'],
   },
 
   {
@@ -4807,7 +4807,7 @@ export const DESSERT_PIZZAS: Pizza[] = [
     wine: ['sp'],
     flavour: { richness: 3, boldness: 2, creative: 3, refined: 3 },
     ingredients: [ING.cremeFraiche, ING.caramelisedApple, ING.cinnamon, ING.almondFlakes, ING.honey],
-    compatibleStyles: ['neapolitan', 'pizza_romana', 'sourdough'],
+    compatibleStyles: ['neapolitan', 'contemporary', 'pizza_romana', 'sourdough'],
   },
 
   {
@@ -4821,7 +4821,7 @@ export const DESSERT_PIZZAS: Pizza[] = [
     wine: ['sp'],
     flavour: { richness: 5, boldness: 2, creative: 4, refined: 5 },
     ingredients: [ING.cremeFraiche, { id: 'caramel_drizzle', category: 'finish', bakeOrder: 'after', name: { en: 'Caramel drizzle', fr: 'Filet de caramel' }, qtyPerPizza: { amount: 1, unit: 'drizzle' } }, ING.almondFlakes, ING.seaSalt, ING.walnuts],
-    compatibleStyles: ['neapolitan', 'pizza_romana', 'sourdough'],
+    compatibleStyles: ['neapolitan', 'contemporary', 'pizza_romana', 'sourdough'],
   },
 
 ]

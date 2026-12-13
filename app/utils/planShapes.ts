@@ -240,7 +240,7 @@ export function selectLadderShape(plan: ScheduleResult, build: (shape: DoughShap
   for (const row of ladder) {
     if (row.accept === 'roomDose') continue;
     const one = build(row.shape!);
-    if (!(j.spells(one) === 1 && keeps(one) && (row.accept === 'oneSpell' || one.totalRTHours <= plan.totalRTHours + 0.25))) continue;
+    if (!(j.spells(one) === 1 && keeps(one) && (row.accept === 'oneSpell' || one.totalRTHours <= (plan.genericRTHours ?? plan.totalRTHours) + 0.25))) continue;
     if (row.accept === 'oneSpellFewerNight' && !(j.night(one).size + j.conflicts(one) < night.size + j.conflicts(plan))) continue;
     if (!chosen) chosen = one;
     else if (!j.mainEdges() && j.conflicts(one) < j.conflicts(chosen)

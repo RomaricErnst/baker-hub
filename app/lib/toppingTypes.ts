@@ -69,7 +69,7 @@ export type ComplexityTier = 1 | 2 | 3
 export type OvenTempTag    = 'high' | 'mid' | 'low'
 
 export type StyleKey =
-  | 'neapolitan' | 'sourdough' | 'pizza_romana'
+  | 'neapolitan' | 'contemporary' | 'sourdough' | 'pizza_romana'
   | 'roman'      | 'newyork'   | 'pan'
 
 export type ShoppingContext =
@@ -358,13 +358,21 @@ export function getCurrentSeason(): Season {
   return 'winter'
 }
 
+/** A topping's preparation note for a style: the style's own, else (round 59) a contemporary Neapolitan reads the
+ *  classic's (the same 430–480 °C bake of 60–90 s). */
+export function stylePrepNote(ingredient: Pick<Ingredient, 'prepNoteByStyle'>, styleKey?: string): { en: string; fr: string; timing?: number } | undefined {
+  if (!styleKey) return undefined;
+  const map = ingredient.prepNoteByStyle as Partial<Record<string, { en: string; fr: string; timing?: number }>> | undefined;
+  return map?.[styleKey] ?? (styleKey === 'contemporary' ? map?.neapolitan : undefined);
+}
+
 // Quick concerns topping preparation, not dough fermentation or oven heating.
 export function pizzaHasQuickToppings(p: Pizza, styleKey?: StyleKey): boolean {
   if (!p.occasion.includes('quick') || !Number.isFinite(p.prepMinutes) || p.prepMinutes > 10) return false;
   const advance = new Set(['marinara_sauce', 'tomato_sauce_cooked', 'grilled_chicken', 'roasted_pepper', 'aubergine', 'halloumi', 'poached_egg', 'ground_beef']);
   return !p.ingredients.some(ingredient => {
     if (advance.has(ingredient.id)) return true;
-    const note = (styleKey && ingredient.prepNoteByStyle?.[styleKey]) || ingredient.prepNote;
+    const note = stylePrepNote(ingredient, styleKey) || ingredient.prepNote;
     if ((note?.timing ?? 0) > 10) return true;
     return [...(note?.en ?? '').matchAll(/(\d+)\s*(?:–|-|to)?\s*(\d+)?\s*min/gi)]
       .some(match => Math.max(Number(match[1]), Number(match[2] || 0)) > 10);

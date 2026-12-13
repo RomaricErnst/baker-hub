@@ -102,7 +102,7 @@ import { type UnitSystem, cToDisplay, displayTemp, inputTempToC, tempUnit, forma
 import { formatCountdown, formatDuration } from '../utils/duration';
 import {
   ALL_STYLES, OVEN_TYPES, BREAD_OVEN_TYPES, MIXER_TYPES, YEAST_TYPES, PREFERMENT_TYPES,
-  PIZZA_STYLES, BREAD_STYLES, FLOUR_DATA,
+  PIZZA_STYLES, BREAD_STYLES, FLOUR_DATA, prefermentFlourPctFor,
   isLevainStyle, STYLE_DEFAULT_BLENDS, isStyleDefaultBlend, recipeFlourStrength, recipeFlourBlend, bigaCoolOffered, BIGA_WINDOWS, type BigaStorage,
   type BakeType, type StyleKey, type OvenType, type BreadOvenType, type AnyOvenType, type MixerType, type YeastType, type FlourBlend, type PrefermentType,
 } from '../data';
@@ -137,6 +137,12 @@ const PIZZA_WEIGHT_TABLE: Record<string, [number, number, number, number][]> = {
     [28, 235, 245, 255], [30, 250, 260, 270], [32, 260, 268, 276],
     [33, 264, 272, 280], [35, 270, 278, 280],
   ],
+  // Round 59: contemporary Neapolitan, 250–270 g at 30–32 cm (Campionato Mondiale 2019 contemporanea; canotto
+  // manifesto 260–270 g, ≤ 31 cm); the same table as the classic up to 32 cm.
+  contemporary: [
+    [24, 205, 215, 225], [26, 220, 230, 240], [28, 235, 245, 255],
+    [30, 250, 260, 270], [32, 260, 270, 280],
+  ],
   newyork: [
     [30, 240, 260, 280], [33, 275, 295, 315], [35, 300, 320, 340],
     [38, 335, 355, 375], [40, 360, 385, 405],
@@ -155,13 +161,13 @@ const PIZZA_WEIGHT_TABLE: Record<string, [number, number, number, number][]> = {
     [35, 225, 233, 240],
   ],
 };
-const STYLE_HAS_DIAMETER = ['neapolitan', 'newyork', 'sourdough', 'pizza_romana'];
-const STYLE_DEFAULT_DIAMETER: Record<string, number> = { neapolitan: 30, newyork: 35, sourdough: 30, pizza_romana: 30 };
+const STYLE_HAS_DIAMETER = ['neapolitan', 'contemporary', 'newyork', 'sourdough', 'pizza_romana'];
+const STYLE_DEFAULT_DIAMETER: Record<string, number> = { neapolitan: 30, contemporary: 30, newyork: 35, sourdough: 30, pizza_romana: 30 };
 // Size choices under Adjust on Quantity.
 // Pizza (cm): AVPN allows 22–35 cm for Neapolitan, with 280 g balls at 28–35 cm; home
 // Neapolitan is usually 30–33 cm, so Large is 33. New York is 14–16 in at home (35–40 cm).
 const PIZZA_SIZE_CHOICES: Record<string, number[]> = {
-  neapolitan: [26, 30, 33], sourdough: [26, 30, 33], pizza_romana: [26, 30, 33], newyork: [30, 35, 40],
+  neapolitan: [26, 30, 33], contemporary: [26, 30, 32], sourdough: [26, 30, 33], pizza_romana: [26, 30, 33], newyork: [30, 35, 40],
 };
 // Bread (dough per piece). The middle choice is the style's default weight. A baguette
 // bakes to about 250 g (France.fr), from about 320 g of dough; a ficelle is about half.
@@ -179,7 +185,7 @@ const BREAD_SIZE_CHOICES: Record<string, { grams: number; en: string; fr: string
   fougasse: [{grams:250,en:'Small',fr:'Petite'},{grams:400,en:'Classic',fr:'Classique'},{grams:600,en:'Large',fr:'Grande'}],
 };
 const STYLE_BALL_DEFAULTS: Record<string, number> = {
-  neapolitan: 4, newyork: 4, pizza_romana: 4, roman: 2, pan: 2, sourdough: 4,
+  neapolitan: 4, contemporary: 4, newyork: 4, pizza_romana: 4, roman: 2, pan: 2, sourdough: 4,
   pain_campagne: 1, pain_levain: 1, baguette: 4, pain_complet: 1,
   pain_seigle: 1, pain_au_seigle: 1, fougasse: 2, brioche: 6, pain_mie: 1, pain_viennois: 4,
 };
@@ -323,6 +329,8 @@ const STYLE_HYDRATION_ZONES: Record<string, {
   min: number; classicMin: number; classicMax: number; advancedMax: number; max: number; name: string;
 }> = {
   neapolitan:    { min: 55, classicMin: 60, classicMax: 65, advancedMax: 70, max: 80, name: 'Neapolitan' },
+  // Round 59: the canotto manifesto's 65–78 %, the central band of the recipes 65–73 % (median 70).
+  contemporary:  { min: 60, classicMin: 65, classicMax: 73, advancedMax: 78, max: 85, name: 'Contemporary Neapolitan' },
   newyork:       { min: 57, classicMin: 62, classicMax: 67, advancedMax: 72, max: 82, name: 'New York' },
   roman:         { min: 65, classicMin: 72, classicMax: 80, advancedMax: 85, max: 90, name: 'Roman Teglia' },
   pan:           { min: 60, classicMin: 65, classicMax: 72, advancedMax: 78, max: 85, name: 'Pan/Detroit' },
@@ -1023,13 +1031,13 @@ function sugarDefault(sk: string): number {
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 function oilGuidance(oil: number, ovenType: string, styleKey: string, tFn: (k: string, v?: any) => string): string {
   const isHighTemp = ovenType === 'pizza_oven' || ovenType === 'electric_pizza';
-  const styleName = styleKey === 'neapolitan' ? 'Neapolitan' : 'style';
+  const styleName = styleKey === 'neapolitan' || styleKey === 'contemporary' ? 'Neapolitan' : 'style';
   if (oil === 0 && isHighTemp) return tFn('dialIn.oil.traditionalHighTemp');
   if (oil === 0 && !isHighTemp) return tFn('dialIn.oil.traditionalHome', { style: styleName });
   if (oil > 0 && isHighTemp) return tFn('dialIn.oil.highTempNote');
   if (oil > 0 && oil <= 2) return tFn('dialIn.oil.home1');
   // Round 37 (D.md): a bread (focaccia) is not told about Detroit and pan pizza.
-  if (oil > 2 && oil <= 5) return tFn(['pan','roman','neapolitan','newyork','pizza_romana'].includes(styleKey) ? 'dialIn.oil.home2' : 'dialIn.oil.home2Bread');
+  if (oil > 2 && oil <= 5) return tFn(['pan','roman','neapolitan','contemporary','newyork','pizza_romana'].includes(styleKey) ? 'dialIn.oil.home2' : 'dialIn.oil.home2Bread');
   if (oil > 5) return tFn('dialIn.oil.high');
   return '';
 }
@@ -1293,6 +1301,8 @@ export default function Home() {
     || (prefermentValidity.type === prefermentType && prefermentValidity.valid);
 
   const [prefermentFlourPct, setPrefermentFlourPct] = useState<number | undefined>(undefined);
+  // Round 59: the style's own default share (the contemporary Neapolitan's poolish 30 %, else 20 %).
+  const prefPctRange = prefermentFlourPctFor(styleKey, prefermentType), prefPctDefault = prefPctRange.suggested;
   const [prefOffsetH, setPrefOffsetH] = useState<number>(0);
   // Driven by SchedulePicker algo result — single source of truth for fridge/RT decision
   const [prefGoesInFridgeState, setPrefGoesInFridgeState] = useState<boolean>(true);
@@ -2090,7 +2100,7 @@ export default function Home() {
   // Starter choices below come from user controls. Do not include solver outputs
   // (nextFeedRatio, events, peak or validity): planner initialization can refresh
   // those without changing a restored, already validated recipe.
-  const recipeInputKey = JSON.stringify([bakeType,styleKey,numItems,itemWeight,totalFlourTarget,ovenType,ovenConstruction,mixerType,customMixerCapacityG,mixingBatches,yeastType,kitchenTemp,humidity,fridgeTemp,manualHydration,manualOil,manualSugar,manualSalt,flourChosen?flourBlend:null,prefermentType,prefermentType!=='none'?(prefermentFlourPct??20):prefermentFlourPct,targetDoughTemp,flourInFridge,measuredFlourTemp,measuredPrefermentTemp,wasteAllowance,addSeeds,priorityOverride,yeastPctOverride,fridgeTimeH,prefYeastOverride,starterPctOverride,autoStarterPct,starterState,starterLocation,planningMode,lastFedTime?.getTime()??null,knownPeakTime?.getTime()??null,hasNotFedYet,lastFedAge,lastFeedRatio,nextFeedRatioOverride,ratioMode,tang,
+  const recipeInputKey = JSON.stringify([bakeType,styleKey,numItems,itemWeight,totalFlourTarget,ovenType,ovenConstruction,mixerType,customMixerCapacityG,mixingBatches,yeastType,kitchenTemp,humidity,fridgeTemp,manualHydration,manualOil,manualSugar,manualSalt,flourChosen?flourBlend:null,prefermentType,prefermentType!=='none'?(prefermentFlourPct??prefPctDefault):prefermentFlourPct,targetDoughTemp,flourInFridge,measuredFlourTemp,measuredPrefermentTemp,wasteAllowance,addSeeds,priorityOverride,yeastPctOverride,fridgeTimeH,prefYeastOverride,starterPctOverride,autoStarterPct,starterState,starterLocation,planningMode,lastFedTime?.getTime()??null,knownPeakTime?.getTime()??null,hasNotFedYet,lastFedAge,lastFeedRatio,nextFeedRatioOverride,ratioMode,tang,
     // Round 9 (bug B): where the poolish or biga ripens changes the recipe; appended so the stale card's indices hold.
     prefermentType==='poolish'?poolishStorage:null,prefermentType==='biga'?bigaStorage:null]);
   const previousRecipeInputKey = useRef(recipeInputKey);
@@ -2306,7 +2316,7 @@ export default function Home() {
   // window holds it (prefermentYeast.ts), so no plan is ever timed for another amount than the one shown.
   const prefYeastCtx = (type: FlourPreferment, inFridge: boolean) => {
     const thermal = { prefermentType: type, prefInFridge: inFridge, styleKey: styleKey ?? 'neapolitan', kitchenTemp, fridgeTemp, mixerType: (mixerType ?? 'hand') as MixerType, targetDoughTemp,
-      prefermentFlourPct: prefermentFlourPct ?? 20, doughMassG: numItems * itemWeight, hydrationPct: manualHydration ?? (styleKey ? ALL_STYLES[styleKey].hydration : undefined),
+      prefermentFlourPct: prefermentFlourPct ?? prefPctDefault, doughMassG: numItems * itemWeight, hydrationPct: manualHydration ?? (styleKey ? ALL_STYLES[styleKey].hydration : undefined),
       flourTempC: measuredFlourTemp ?? (flourInFridge ? fridgeTemp : kitchenTemp) };
     return { kitchenTemp, fridgeTemp, massG: prefermentMassG(type, thermal.doughMassG, thermal.hydrationPct, thermal.prefermentFlourPct),
       warmupH: requiredPrefWarmupH(thermal), cooldownH: requiredPrefCooldownH(thermal) };
@@ -2361,7 +2371,7 @@ export default function Home() {
             // the poolish/biga timing-based schedule below doesn't apply to
             // it and was pushing short-window plans up to 45% starter.
             ? undefined
-            : 20
+            : prefPctDefault
         ),
         manualSalt,
         targetDoughTemp,
@@ -2380,7 +2390,7 @@ export default function Home() {
       try {
         const r = calculateRecipe(styleKey, ovenType as OvenType, numItems, itemWeight, kitchenTemp, humidity, plan, fridgeTemp, yeastType, 'custom',
           mixerType as MixerType, manualHydration, manualOil, manualSugar, flourChosen ? flourBlend : undefined, 'poolish', priorityOverride,
-          prefermentFlourPct ?? 20, manualSalt, targetDoughTemp, flourInFridge, wasteAllowance, inFridge, feedToMixH, prefHours > 0 ? prefHours : undefined,
+          prefermentFlourPct ?? prefPctDefault, manualSalt, targetDoughTemp, flourInFridge, wasteAllowance, inFridge, feedToMixH, prefHours > 0 ? prefHours : undefined,
           measuredFlourTemp, prefTempForBalance, totalFlourTarget);
         return !r.preferment?.pastPeak;
       } catch { return true; }
@@ -2398,7 +2408,7 @@ export default function Home() {
   const selectedMixingBatches = mixingBatches ?? suggestedMixingBatches;
 
   const poolishInputs = {
-    prefermentFlourPct: prefermentFlourPct ?? 20,
+    prefermentFlourPct: prefermentFlourPct ?? prefPctDefault,
     doughMassG: numItems * itemWeight,
     hydrationPct: manualHydration ?? (styleKey ? ALL_STYLES[styleKey].hydration : undefined),
     flourTempC: measuredFlourTemp ?? (flourInFridge ? fridgeTemp : kitchenTemp),
@@ -2568,7 +2578,7 @@ export default function Home() {
     const rtWarmupH = requiredPrefWarmupH({
       prefermentType: prefermentType ?? 'none',
       prefInFridge: prefGoesInFridge,
-      prefermentFlourPct: prefermentFlourPct ?? 20, doughMassG:numItems*itemWeight,
+      prefermentFlourPct: prefermentFlourPct ?? prefPctDefault, doughMassG:numItems*itemWeight,
       hydrationPct:manualHydration ?? (styleKey ? ALL_STYLES[styleKey].hydration : undefined),
       flourTempC:measuredFlourTemp ?? (flourInFridge ? fridgeTemp : kitchenTemp),
       styleKey: styleKey ?? '',
@@ -2601,7 +2611,7 @@ export default function Home() {
             // the poolish/biga timing-based schedule below doesn't apply to
             // it and was pushing short-window plans up to 45% starter.
             ? undefined
-            : 20
+            : prefPctDefault
         ),
         manualSalt,
         targetDoughTemp,
@@ -3172,7 +3182,7 @@ export default function Home() {
   const promptedMixAt=promptedPreparationAt(+startTime,execution?undefined:acceptedPlan?.startTime,protocolStale);
   function madeFormulaMatches(fact:BakeExecution,candidateSchedule:ScheduleResult,times:{prefHours:number},mixedRecipe?:NonNullable<typeof recipe>) {
     if(!styleKey||!ovenType||!yeastType)return false;
-    const calculated=calculateRecipe(styleKey,ovenType as OvenType,numItems,itemWeight,kitchenTemp,humidity,candidateSchedule,fridgeTemp,yeastType,'custom',mixerType??'hand',manualHydration,manualOil,manualSugar,flourChosen?flourBlend:undefined,fact.method,priorityOverride,prefermentFlourPct??20,manualSalt,targetDoughTemp,flourInFridge,wasteAllowance,fact.inFridge,feedToMixH,fact.method!=='none'?times.prefHours:undefined,measuredFlourTemp,prefTempForBalance,totalFlourTarget);
+    const calculated=calculateRecipe(styleKey,ovenType as OvenType,numItems,itemWeight,kitchenTemp,humidity,candidateSchedule,fridgeTemp,yeastType,'custom',mixerType??'hand',manualHydration,manualOil,manualSugar,flourChosen?flourBlend:undefined,fact.method,priorityOverride,prefermentFlourPct??prefermentFlourPctFor(styleKey,fact.method).suggested,manualSalt,targetDoughTemp,flourInFridge,wasteAllowance,fact.inFridge,feedToMixH,fact.method!=='none'?times.prefHours:undefined,measuredFlourTemp,prefTempForBalance,totalFlourTarget);
     if(calculated.protocolIssue)return false;
     const same=(a:number|undefined,b:number|undefined)=>a!==undefined&&b!==undefined&&Math.abs(a-b)<0.0005;
     if(fact.method!=='none'&&!mixExecution&&!mixedRecipe)return !!calculated.preferment&&!!fact.recipe.preferment
@@ -4712,7 +4722,7 @@ export default function Home() {
     setSessionSaved(false);
     setSetupOverview(false);
     if (prefermentType !== 'none' && prefermentFlourPct === undefined) {
-      const timeDefault = 20;
+      const timeDefault = prefPctDefault;
       setPrefermentFlourPct(timeDefault);
     }
     previousRecipeInputKey.current = recipeInputKey;
@@ -6184,7 +6194,7 @@ export default function Home() {
   // table, the engine's own shortest windows) fits before the requested bake; the slowest of those, the closest dough.
   const fasterStyleOption = (()=>{
     if (!eatTime || !styleKey || yeastType === 'sourdough' || recipeGenerated) return null;
-    const pool = bakeType === 'pizza' && ['neapolitan','newyork','pizza_romana'].includes(styleKey) ? FASTER_PIZZA
+    const pool = bakeType === 'pizza' && ['neapolitan','contemporary','newyork','pizza_romana'].includes(styleKey) ? FASTER_PIZZA
       : bakeType === 'bread' && ['pain_campagne','baguette','pain_complet','pain_au_seigle','ciabatta','fougasse'].includes(styleKey) ? FASTER_BREAD : [];
     const awayH = (+eatTime - Date.now()) / 3600000, own = shortestHours(styleKey, kitchenTemp);
     if (own === null || own <= awayH) return null;
@@ -7475,7 +7485,10 @@ export default function Home() {
                   chooseMethod
                   onSelect={method=>{setPrefPresetWhy(null);if(method!=='levain')setPrefTapped(method);choosePreferment(method);confirmSetting('method',method);if(method==='levain')chooseYeast('sourdough');else if(yeastType==='sourdough'||!yeastType)chooseYeast('instant');}}
                   flourPct={prefermentFlourPct}
-                  suggestedFlourPct={20}
+                  suggestedFlourPct={prefPctDefault}
+                  flourPctMin={prefPctRange.min}
+                  flourPctMax={prefPctRange.max}
+                  flourPctGuide={styleKey==='contemporary'&&prefermentType==='poolish'?(fr?'Moins de poolish : goût plus doux, pâte plus tolérante. Plus : plus d’arômes et d’extensibilité, mais une pâte plus relâchée qui lève plus vite ensuite.':'Less poolish: milder, more forgiving. More: more aroma and stretch, but a slacker dough that rises faster after mixing.'):undefined}
                   totalFlourGrams={advancedRecipe?.flour ?? (styleKey ? numItems * itemWeight / (1 + (ALL_STYLES[styleKey].hydration + ALL_STYLES[styleKey].salt + ALL_STYLES[styleKey].oil + ALL_STYLES[styleKey].sugar) / 100) : undefined)}
                   onFlourPctChange={setPrefermentFlourPct}
                   styleKey={styleKey ?? undefined}
@@ -7570,11 +7583,11 @@ export default function Home() {
               {(() => {
                 const style = styleKey ? ALL_STYLES[styleKey] : null;
                 const zone = STYLE_HYDRATION_ZONES[styleKey!] ?? (breadProtocol ? {...FALLBACK_ZONE,classicMin:ALL_STYLES[styleKey!].hydration,classicMax:ALL_STYLES[styleKey!].hydration,name:ALL_STYLES[styleKey!].name} : FALLBACK_ZONE);
-                const recommendation = styleKey && schedule && ovenType && yeastType ? calculateRecipe(styleKey, ovenType as OvenType, numItems, itemWeight, kitchenTemp, humidity, schedule, fridgeTemp, yeastType, 'custom', mixerType as MixerType, undefined, manualOil, manualSugar, flourChosen ? flourBlend : undefined, prefermentType, priorityOverride, prefermentFlourPct ?? 20, manualSalt, targetDoughTemp, flourInFridge, wasteAllowance, prefGoesInFridge, feedToMixH, prefOffsetH || undefined, measuredFlourTemp, prefTempForBalance) : null;
+                const recommendation = styleKey && schedule && ovenType && yeastType ? calculateRecipe(styleKey, ovenType as OvenType, numItems, itemWeight, kitchenTemp, humidity, schedule, fridgeTemp, yeastType, 'custom', mixerType as MixerType, undefined, manualOil, manualSugar, flourChosen ? flourBlend : undefined, prefermentType, priorityOverride, prefermentFlourPct ?? prefPctDefault, manualSalt, targetDoughTemp, flourInFridge, wasteAllowance, prefGoesInFridge, feedToMixH, prefOffsetH || undefined, measuredFlourTemp, prefTempForBalance) : null;
                 const recommendedHyd = recommendation?.hydration ?? style?.hydration ?? 64;
                 // The suggested sum, with the flour the recipe uses (round 9 A): the hint and "Why this value?" read it.
                 const hydSum = recommendedHydration(styleKey??'',ovenType as OvenType,kitchenTemp,humidity,recipeFlourBlend(styleKey??'','custom',flourChosen?flourBlend:undefined),mixerType ?? 'hand');
-                const defaultTemp = styleKey ? ({neapolitan:23,newyork:24,roman:25,pan:25,sourdough:24,brioche:22,pain_viennois:23,fougasse:25} as Record<string,number>)[styleKey] ?? 24 : 24;
+                const defaultTemp = styleKey ? ({neapolitan:23,contemporary:23,newyork:24,roman:25,pan:25,sourdough:24,brioche:22,pain_viennois:23,fougasse:25} as Record<string,number>)[styleKey] ?? 24 : 24;
                 // Lean breads (no oil or sugar in the formula) don't offer them unless already set.
                 const leanBread = bakeType==='bread' && !!style && (style.oil ?? 0)===0 && (style.sugar ?? 0)===0;
                 // Round 42 (7): a style with oil or sugar by default, a value set, or the chip tapped shows the row; a style
@@ -7622,6 +7635,8 @@ export default function Home() {
                     const basis=flourChosen?flourWaterBasis(flourBlend,locale):null;
                     const parts=[`Style ${formatPercent(sum.style,locale)}`,...(oven?[`${fr?'four':'oven'} ${sign(oven)}`]:[]),...(kitchen?[`${fr?'cuisine':'kitchen'} ${sign(kitchen)}`]:[]),...(flour?[`${basis?.measured?(fr?'farine':'flour'):(fr?'type de farine':'flour type')} ${sign(flour)}`]:[])];
                     // One line replaces the W note (21 Nov 2026): it still says W sets the rise when the type sets the water.
+                    // Round 59: the contemporary Neapolitan's home-oven ceiling, when it lowered the sum.
+                    if(sum.cap!==undefined)parts.push(fr?`au plus ${formatPercent(sum.cap,locale)} au four domestique`:`at most ${formatPercent(sum.cap,locale)} in a home oven`);
                     return <><p style={{margin:'4px 0 0'}}>{parts.join(' · ')} → {formatPercent(recommendedHyd,locale)}</p>
                       {basis&&<p data-hydration-w-note data-flour-water={basis.measured?'measured':'type'} style={{margin:'4px 0 0',color:'var(--smoke)'}}>{basis.line}</p>}</>;
                   })()}</details></div>}

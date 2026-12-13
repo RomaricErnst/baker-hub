@@ -45,18 +45,36 @@ export type FlourWater = {
   pct: number; range?: [number, number];
   /** Read against: the type's reference, or the same laboratory's measure of Caputo Pizzeria. */
   referencePct: number;
+  /** Round 59 (owner): false when the figure is not on the reference's moisture basis (or its basis is unknown): the
+   *  absorption is said, the water stays the type's (points 0). */
+  comparable: boolean;
   tier: 'mill' | 'specialist';
 };
 
 /** The absorption step for one named flour of a type (null: no measured absorption, the type alone sets the water). */
+/** Round 59 (owner, 13 Dec 2026): two farinograph absorptions are compared only on the same moisture basis (an
+ *  absorption read at 14 % moisture and one read "as is" can differ by a point or more for the same flour). The same
+ *  basis holds when both figures state it alike (King Arthur's sheets: 14 % moisture basis, `absorptionBasis`), when
+ *  they come from one mill's own sheets (a mill reports its whole range one way: Caputo against Caputo Pizzeria), or
+ *  from one laboratory's own tests (`absorptionReference`: an importer against its own measure of Caputo Pizzeria).
+ *  Otherwise, or where a basis is unknown, there is no adjustment: the type sets the water. */
+export function sameAbsorptionBasis(entry: FlourEntry, refEntry: FlourEntry | undefined): boolean {
+  if (typeof (entry as { absorptionReference?: { pct?: number } }).absorptionReference?.pct === 'number') return true;
+  if (!refEntry) return false;
+  if (entry.id === refEntry.id || entry.brand === refEntry.brand) return true;
+  const basis = (e: FlourEntry) => (e as { absorptionBasis?: string }).absorptionBasis;
+  return !!basis(entry) && basis(entry) === basis(refEntry);
+}
+
 export function flourWaterTerm(name: string | undefined | null, tile: string): FlourWater | null {
   const entry = catalogueEntryByName(name);
   const ref = ABSORPTION_REFERENCE[tile];
   if (!entry || !ref || typeof entry.absorptionPct !== 'number' || !sourced(entry, 'absorptionPct')) return null;
   const sameLab = (entry as { absorptionReference?: { pct?: number } }).absorptionReference?.pct;
   const referencePct = typeof sameLab === 'number' ? sameLab : ref.pct;
+  const comparable = sameAbsorptionBasis(entry, CATALOGUE.find(f => f.id === ref.id));
   const raw = entry.absorptionPct - referencePct;
-  const points = Math.round(Math.max(-ABSORPTION_CAP, Math.min(ABSORPTION_CAP, raw))) || 0;
+  const points = comparable ? Math.round(Math.max(-ABSORPTION_CAP, Math.min(ABSORPTION_CAP, raw))) || 0 : 0;
   const range = (entry as { absorptionRange?: [number, number] }).absorptionRange;
-  return { points, entry, pct: entry.absorptionPct, range, referencePct, tier: entry.sourcing!.absorptionPct!.tier as 'mill' | 'specialist' };
+  return { points, entry, pct: entry.absorptionPct, range, referencePct, comparable, tier: entry.sourcing!.absorptionPct!.tier as 'mill' | 'specialist' };
 }

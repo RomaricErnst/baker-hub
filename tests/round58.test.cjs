@@ -45,21 +45,25 @@ test('water: a measured absorption moves the type\'s water by its distance to th
   // The references are the mills' own sheets in the catalogue.
   for(const [tile,ref] of Object.entries(W.ABSORPTION_REFERENCE)){const e=by(ref.id);a.equal(e.absorptionPct,ref.pct,tile);a.equal(e.sourcing.absorptionPct.tier,'mill',tile);}
   const pts=id=>{const e=by(id);return data.computeBlendProfile(blendOf(e)).hydrationDelta-data.FLOUR_DATA[B.flourBehaviour(e)].hydrationDelta;};
-  a.equal(pts('caputo_pizzeria'),0);a.equal(pts('pasini_verde'),-3);a.equal(pts('pasini_marrone'),-1);a.equal(pts('caputo_tipo1'),2);
-  a.equal(pts('caputo_americana_super'),3);a.equal(pts('shipton_t55'),-2);a.equal(pts('ka_sir_lancelot'),1);
+  a.equal(pts('caputo_pizzeria'),0);a.equal(pts('caputo_tipo1'),2);
+  a.equal(pts('caputo_americana_super'),3);a.equal(pts('ka_sir_lancelot'),1);
+  // Round 59 (owner): only on the same moisture basis (one mill's sheets, one laboratory, or a stated basis alike); Pasini,
+  // Shipton (importer), Casillo and Manildra state none comparable with their reference: the type alone (Shipton was −2).
+  for(const id of ['pasini_verde','pasini_marrone','shipton_t55','casillo_pizza_superiore','manildra_bakers'])a.equal(pts(id),0,id);
+  a.equal(by('ka_special_patent').absorptionBasis,'14% mb');
   // An importer's own farinograph is read against its own measure of Caputo 00 (61.6): Nuvola Super 63.9 → +2.
   a.equal(pts('caputo_nuvola_super'),2);
   // No absorption → the type alone: Nuvola, Manitoba Oro, Cuoco.
   for(const id of ['caputo_nuvola','caputo_manitoba','caputo_cuoco','ka_bread'])a.equal(pts(id),0,id);
   // A minimum is not a value; an unconfirmed identity is recorded only.
   for(const id of ['stagioni_gold','pasini_ideale_pizza','sriboga_tali_emas_special','pivetti_pizza_red','beksul_strong'])a.equal(by(id).absorptionPct,undefined,id);
-  // The engine reads it: Neapolitan, standard home oven, 22 °C, Pasini Verde 3 points under Caputo Pizzeria.
+  // The engine reads it: Neapolitan, standard home oven, 22 °C, Caputo Americana Super 3 points over Caputo Pizzeria.
   const h=b=>utils.recommendedHydration('neapolitan','home_oven_standard',22,'normal',b,'hand').total;
-  a.equal(h(blendOf(by('caputo_pizzeria')))-h(blendOf(by('pasini_verde'))),3);
+  a.equal(h(blendOf(by('caputo_americana_super')))-h(blendOf(by('caputo_pizzeria'))),3);
   // A flour entered by hand never borrows a catalogue figure.
-  a.equal(data.computeBlendProfile({...blendOf(by('pasini_verde')),manualFlour1:{name:'x'}}).hydrationDelta,0);
+  a.equal(data.computeBlendProfile({...blendOf(by('caputo_americana_super')),manualFlour1:{name:'x'}}).hydrationDelta,0);
   // Blends weigh each flour's own water.
-  a.equal(data.computeBlendProfile({flour1:'pizza00',flour2:'pizza00',ratio1:50,brandProduct:'Molino Pasini Verde',customFlour2Name:'Caputo Pizzeria'}).hydrationDelta,-1.5);
+  a.equal(data.computeBlendProfile({flour1:'pizza00',flour2:'pizza00',ratio1:50,brandProduct:'Caputo Americana Super',customFlour2Name:'Caputo Pizzeria'}).hydrationDelta,1.5);
 });
 
 test('"Why this value?" says how sure the flour\'s water is',()=>{
@@ -68,7 +72,10 @@ test('"Why this value?" says how sure the flour\'s water is',()=>{
   a.equal(L.flourWaterBasis(blendOf(by('caputo_nuvola_super')),'en').line,'Caputo Nuvola Super absorbs 63.9% water (importer’s test).');
   a.equal(L.flourWaterBasis(blendOf(by('caputo_nuvola')),'en').line,'Caputo Nuvola: no absorption published, so its type sets the water; W sets the rise.');
   a.equal(L.flourWaterBasis(blendOf(by('caputo_nuvola')),'fr').line,'Caputo Nuvola : pas d’absorption publiée, son type fixe l’eau ; le W fixe la pousse.');
-  a.equal(L.flourWaterBasis(blendOf(by('caputo_nuvola')),'en').measured,false);a.equal(L.flourWaterBasis(blendOf(by('pasini_verde')),'en').measured,true);
+  a.equal(L.flourWaterBasis(blendOf(by('caputo_nuvola')),'en').measured,false);a.equal(L.flourWaterBasis(blendOf(by('caputo_americana_super')),'en').measured,true);
+  // Round 59: a figure on a basis not comparable with the reference is said, and the type sets the water.
+  a.equal(L.flourWaterBasis(blendOf(by('shipton_t55')),'en').measured,false);
+  a.match(L.flourWaterBasis(blendOf(by('shipton_t55')),'en').line,/absorbs 56–58% water \(importer’s test\), on a moisture basis not comparable with the reference, so its type sets the water\.$/);
 });
 
 test('Details: no estimated water range; a published one, or one line when the recipe sits outside it',()=>{
@@ -98,7 +105,8 @@ test('search: French and English names of a kind of flour find it',()=>{
 
 test('About states the absorption rule with the code\'s numbers',()=>{
   const about=fs.readFileSync(path.join(ROOT,'app/[locale]/about/AboutClient.tsx'),'utf8');
-  a.ok(about.includes('Caputo Pizzeria 59 % for a pizza 00, King Arthur&rsquo;s bread flour 62 %, its all-purpose 59 % — at most 3 points either way: Molino Pasini Verde, 56 %, takes 3 points less'));
+  a.ok(about.includes('Caputo Pizzeria 59 % for a pizza 00, King Arthur&rsquo;s bread flour 62 %, its all-purpose 59 % — at most 3 points either way, and only when both figures are on the same moisture basis'));
+  a.ok(about.includes('Caputo Americana Super, 61–63 %, takes 3 points more than a pizza 00'));
   a.ok(about.includes('Caputo Pizzeria 59 % pour une 00 à pizza, la farine à pain de King Arthur 62 %, sa tout usage 59 % — au plus 3 points'));
-  a.equal(by('pasini_verde').absorptionPct,56);
+  a.equal(by('caputo_americana_super').absorptionPct,62);
 });

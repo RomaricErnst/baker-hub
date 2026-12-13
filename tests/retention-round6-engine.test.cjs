@@ -45,14 +45,17 @@ const start=d('2026-12-03T19:30'),bake=d('2026-12-04T19:30');
 const opts=extra=>({start,bake,blocks,kitchenTemp:20,preheatMin:60,mixerType:'hand',styleKey:'neapolitan',numItems:4,mixingBatches:1,isSourdough:false,...extra});
 
 test('B4: out of the fridge at 19:00 after work, bake after the shortest warm-up (20:45)',()=>{
- const base=utils.buildSchedule(start,bake,blocks,20,60,'hand','neapolitan',4,1,false,1);
+ // Round 59: on New York (its warm-up and proof bounds unchanged). Thomas's Neapolitan balls now leave the fridge at
+ // 19:00 local for the 20:30 bake (1 h 30, above their 1 h 15 minimum at 20 °C): no clash, no option needed (below).
+ const STYLE='newyork';
+ const base=utils.buildSchedule(start,bake,blocks,20,60,'hand',STYLE,4,1,false,1);
  assert.equal(+base.coldRetard2End,+d('2026-12-04T16:45'),'the 20:30 bake needs the dough out at 17:45, at work');
- const o=utils.shortWarmupOption(opts({before:d('2026-12-04T20:45')}));
+ const o=utils.shortWarmupOption({...opts({before:d('2026-12-04T20:45')}),styleKey:STYLE});
  assert.ok(o,'the option exists between 20:30 and the later bake offered (21:45)');
  assert.equal(+o.exitAt,+d('2026-12-04T18:00'),'out at 19:00, when free');
  assert.equal(+o.bake,+d('2026-12-04T19:45'),'bake at 20:45');
  assert.equal(o.warmMin,105,'1 h 45 out of the fridge');
- const plan=utils.buildSchedule(start,o.bake,o.blocks,20,60,'hand','neapolitan',4,1,false,1);
+ const plan=utils.buildSchedule(start,o.bake,o.blocks,20,60,'hand',STYLE,4,1,false,1);
  assert.equal(+plan.coldRetard2End,+o.exitAt);
  assert.equal(plan.finalProofHours,1,'the shortest final proof (minFinalRT)');
  assert.equal(+plan.rtWarmupEnd,+plan.preheatStart,'the warm-up ends as the oven is switched on');
@@ -60,11 +63,19 @@ test('B4: out of the fridge at 19:00 after work, bake after the shortest warm-up
  assert.ok(!plan.preparationInvalid);
  assert.equal(+plan.bulkFermStart,+base.bulkFermStart,'the mix and the rest of the dough stay');
  // Only for the bake it was chosen for: the flag on another bake changes nothing.
- const other=utils.buildSchedule(start,d('2026-12-04T20:30'),o.blocks,20,60,'hand','neapolitan',4,1,false,1);
- assert.deepEqual(other.coldRetard2End,utils.buildSchedule(start,d('2026-12-04T20:30'),blocks,20,60,'hand','neapolitan',4,1,false,1).coldRetard2End);
+ const other=utils.buildSchedule(start,d('2026-12-04T20:30'),o.blocks,20,60,'hand',STYLE,4,1,false,1);
+ assert.deepEqual(other.coldRetard2End,utils.buildSchedule(start,d('2026-12-04T20:30'),blocks,20,60,'hand',STYLE,4,1,false,1).coldRetard2End);
+});
+
+test('B4, round 59: Thomas\'s Neapolitan balls come out at 19:00 after work for the 20:30 bake; nothing to choose',()=>{
+ const base=utils.buildSchedule(start,bake,blocks,20,60,'hand','neapolitan',4,1,false,1);
+ assert.equal(+base.coldRetard2End,+d('2026-12-04T18:00'));
+ assert.equal(base.availabilityConflicts.length,0);
+ assert.equal(utils.shortWarmupOption(opts({before:d('2026-12-04T20:45')})),null);
 });
 
 test('B4: no option when it would not bake earlier, or when the exit is free anyway',()=>{
+ const opts=extra=>({start,bake,blocks,kitchenTemp:20,preheatMin:60,mixerType:'hand',styleKey:'newyork',numItems:4,mixingBatches:1,isSourdough:false,...extra}); // round 59: on New York
  assert.equal(utils.shortWarmupOption(opts({before:d('2026-12-04T19:45')})),null,'not earlier than the later bake offered');
  assert.equal(utils.shortWarmupOption(opts({blocks:[blocks[0]]})),null,'the exit is not in busy time');
  assert.equal(utils.shortWarmupOption(opts({blocks:[]})),null);

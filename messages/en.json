@@ -1714,6 +1714,10 @@
       "title": "Classic Neapolitan",
       "tagline": "Thin, soft centre with a puffy, airy rim."
     },
+    "contemporary": {
+      "title": "Contemporary Neapolitan",
+      "tagline": "Tall, airy, open-crumb rim (canotto)."
+    },
     "newyork": {
       "title": "New York pizza",
       "tagline": "Large pizza with thin, foldable slices and a crisp base."

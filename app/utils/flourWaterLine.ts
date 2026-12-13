@@ -20,7 +20,9 @@ export function flourWaterBasis(blend: FlourBlend | undefined | null, locale: st
     const value = t.range ? percentRange(t.range[0], t.range[1], locale) : formatPercent(t.pct, locale);
     const by = t.tier === 'mill' ? (fr ? `fiche ${e.brand}` : `${e.brand}’s sheet`) : (fr ? 'test d’importateur' : 'importer’s test');
     const rest = several ? (fr ? ' ; les autres selon leur type' : '; the others by type') : '';
-    return { measured: true, line: fr ? `${e.brand} ${e.name} absorbe ${value} d’eau (${by})${rest}.` : `${e.brand} ${e.name} absorbs ${value} water (${by})${rest}.` };
+    // Round 59: a figure on another (or an unknown) moisture basis is said, and the type sets the water.
+    const basis = t.comparable ? '' : (fr ? ', sur une base d’humidité non comparable à la référence : son type fixe l’eau' : ', on a moisture basis not comparable with the reference, so its type sets the water');
+    return { measured: t.comparable, line: fr ? `${e.brand} ${e.name} absorbe ${value} d’eau (${by})${basis}${rest}.` : `${e.brand} ${e.name} absorbs ${value} water (${by})${basis}${rest}.` };
   }
   const entry = catalogueEntryByName(names[0]);
   const who = several ? (fr ? 'Ces farines' : 'These flours') : entry ? `${entry.brand} ${entry.name}` : (fr ? 'Votre farine' : 'Your flour');

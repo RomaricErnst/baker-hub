@@ -20,7 +20,8 @@ test('pizza detail gives one-pizza quantities and style-specific before/after in
 });
 test('preferment range retains exact one-point adjustment',()=>{
  const source=fs.readFileSync('app/components/PrefermentPicker.tsx','utf8');
- assert.match(source,/<input type="range"[^>]*min=\{10\} max=\{60\} step=\{1\}/);
+ // Round 59: the style's own range (prefermentFlourPctFor: 10–60, the contemporary poolish 10–50), still one point a step.
+ assert.match(source,/<input type="range"[^>]*min=\{flourPctMin\} max=\{flourPctMax\} step=\{1\}/);
 });
 test('pizza detail keeps close and quantity controls outside its bounded scrolling body',()=>{
  const {PizzaSheet}=require('../app/components/ToppingSelector.tsx');

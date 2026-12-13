@@ -20,6 +20,8 @@ import { type RecentFlour, flourKey, blendParts, flourDay, flourDate, recentFlou
 const PIZZA_FAV_BY_STYLE: Record<string, string[]> = {
   // Strong 00, the Naples standard.
   neapolitan:   ['caputo_pizzeria', 'caputo_nuvola', 'stagioni_napoletana', 'caputo_cuoco'],
+  // Contemporary (round 59): type 0 of medium–high strength, Caputo Nuvola first (Caputo: "contemporary pizza").
+  contemporary: ['caputo_nuvola', 'caputo_pizzeria', 'caputo_nuvola_super', 'stagioni_napoletana'],
   // Sourdough pizza needs more tolerance for the longer bulk.
   sourdough:    ['caputo_cuoco', 'stagioni_napoletana', 'caputo_saccorosso', 'caputo_nuvola'],
   // New York is a bread-flour dough: high protein, long cold ferment.
