@@ -16,7 +16,9 @@ const at=(d,h,m=0)=>new Date(2026,11,d,h,m);
 // The prototypes' plan: Neapolitan, Fri 4 Dec 6:00pm → Sat 7:30pm, asleep Fri 11pm–Sat 7am.
 const bake=at(5,19,30),bakeEnd=at(5,20,30);
 const night={label:'Friday night',from:at(4,23),to:at(5,7)};
-function plan(blocks=[night],style='neapolitan',start=at(4,18),temp=22){
+// Round 59: the line is read on New York, whose take-out is still 4 h before the bake at 22 °C (Neapolitan balls now come
+// out 2 h 15 before it: round59.test.cjs).
+function plan(blocks=[night],style='newyork',start=at(4,18),temp=22){
  return utils.buildSchedule(start,bake,blocks,temp,45,'hand',style,4,1,undefined,1,undefined,'all');
 }
 /** Builds the line as the page will: rows = the calendar's events with the rows' busy tag (busyHit). */

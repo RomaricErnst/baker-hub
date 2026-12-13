@@ -105,7 +105,8 @@ test('H2: a fridge time sets the cold retard; the window must fit; an entered am
     assert.ok(t.center - previous <= 12 || previous === 0, `${ady}: from ${previous} to ${t.center}`);
     previous = t.center; centres.push(t.center);
   }
-  assert.ok(centres[2] < 40, `0.12 % reaches a window under 40 h: ${centres}`);
+  // Round 59: the balls' shorter time out leaves less room time at each knead, so each amount needs about 3 h more (43 h).
+  assert.ok(centres[2] <= 43, `0.12 % reaches a window by 43 h: ${centres}`);
 });
 
 test('H3: Maestro gets the step\'s own facts, and they win', () => {
