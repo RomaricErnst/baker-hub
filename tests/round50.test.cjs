@@ -51,10 +51,11 @@ test('4: a tick more than 30 minutes early asks once, inline', () => {
   assert.match(guide, /data-early-tick-yes/);
 });
 
+// Round 61 (item 14): clash times floored to the quarter (a step inside a night never reads as its end).
 test('5: option cards and See which carry their day; one name per step; Back to the recommended time', () => {
   assert.match(picker, /`Bake \$\{optionWhen\(simpleSuggestion\.bake\)\}`/);
   assert.match(picker, /`Keep \$\{fmtCardDT\(pendingEatTime,isFr\)\}`/);
-  assert.match(picker, /\{simpleConflictName\(conflict\.action\)\} · \{optionWhen\(new Date\(Math\.round\(\+conflict\.action\.at\/900000\)\*900000\)\)\}/);
+  assert.match(picker, /\{simpleConflictName\(conflict\.action\)\} · \{optionWhen\(new Date\(Math\.floor\(\+conflict\.action\.at\/900000\)\*900000\)\)\}/);
   assert.match(picker, /preferment: prefermentType==='biga' \? \['Préparer la biga', 'Make Biga'\]/);
   assert.match(read('app/components/ScheduleKeyTimings.tsx'), /\(recommended\)`/);
   assert.match(guide, /`Now \$\{nowDay\}\$\{formatClock\(new Date\(now\), l\)\} · nothing to do until \$\{until\}`/);
