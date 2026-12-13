@@ -140,6 +140,10 @@ const BUSY_FILL   = '#8A7F78';
 // utils.ts and SchedulePicker.tsx STYLE_FERM_DEFAULTS (`optionalColdH`). With it a plan has a cold retard, so the
 // chart's cold-retard shape (hasColdRetard) applies; the sweet centre is passed in as for any cold style.
 export const OPTIONAL_OVERNIGHT_COLD_H: Readonly<Record<string, number>> = { roman: 24, pan: 24 };
+// Round 59 (multi-engine rule): the dough sweet centre (cold + room hours) of the pizza styles with their own cold
+// balls, in step with utils.ts and SchedulePicker.tsx STYLE_FERM_DEFAULTS (coldH + rtH): the classic 24 + 2, the
+// contemporary Neapolitan 24 + 3. The picker passes the centre in as `sweetCenterH`; the fallback below stays 26.
+export const BALL_STYLE_SWEET_CENTER_H: Readonly<Record<string, number>> = { neapolitan: 26, contemporary: 27 };
 
 // ── Sigma / optimal-hours functions ──────────────────────────
 // ── Poolish RT peak time (hours from start to peak at room temp) ─────

@@ -341,7 +341,7 @@ export default function BakeTab({ onBack, backLabel, maestroContext, selectedPiz
     return ing.bakeOrder;
   }
 
-  const getImageSrc = approvedPizzaImage;
+  const getImageSrc = (pizzaId: string) => approvedPizzaImage(pizzaId, styleKey);
 
   function handleImageError(e: React.SyntheticEvent<HTMLImageElement>, _pizzaId: string) {
     e.currentTarget.style.display = 'none';

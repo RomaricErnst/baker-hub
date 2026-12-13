@@ -7,6 +7,7 @@ import { LEVAIN_STYLES } from '../data';
 export const SPEED_TEMPS = [16, 18, 20, 22, 24, 26, 28, 30, 32] as const;
 export const STYLE_SHORTEST_H: Record<string, readonly number[]> = {
   neapolitan: [8.25, 8.25, 8.25, 8.25, 8.25, 8.25, 8.25, 8.25, 8.25],
+  contemporary: [12.25, 12.25, 12.25, 12.25, 12.25, 12.25, 12.25, 12.25, 12.25],
   newyork: [8.25, 8.25, 8.25, 8.25, 8.25, 8.25, 8.25, 8.25, 8.25],
   pizza_romana: [6.25, 6.25, 6.25, 6.25, 6.25, 6.25, 6.25, 6.25, 6.25],
   roman: [4.25, 4.25, 4.25, 4.25, 4.25, 4.25, 4.25, 4.25, 4.25],
@@ -34,6 +35,7 @@ export const STYLE_SHORTEST_H: Record<string, readonly number[]> = {
 /** Each style's sweet spot, cold + room hours (SchedulePicker STYLE_FERM_DEFAULTS; the test checks them). */
 export const STYLE_SWEET_H: Record<string, number> = {
   neapolitan: 26,
+  contemporary: 27,
   newyork: 26,
   pizza_romana: 26,
   roman: 6,

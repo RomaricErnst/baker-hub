@@ -1249,7 +1249,7 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
   const profileSteps = (lines: readonly string[]) => lines.map(line => splitLineWhy(guideUnitText(singlePiece(line).replaceAll('{count}', String(numItems)).replaceAll('{weight}', String(Math.round((recipe?.totalDough ?? numItems * (breadProtocol?.portions.weight ?? 100)) / Math.max(1,numItems)))), u, l)));
   const fillingsAction = onNavigateToFillings && <button type="button" onClick={onNavigateToFillings} style={{width:'100%',minHeight:48,margin:'14px 0',border:0,borderRadius:10,background:D.terra,color:'white'}}>{fillingsActionLabel ?? (l === 'fr' ? 'Sandwichs et garnitures' : 'Sandwiches & fillings')} →</button>;
   const isBread       = !!breadProtocol || ['pain_campagne','pain_levain','baguette','pain_complet','pain_seigle','pain_au_seigle','fougasse','brioche','pain_mie','pain_viennois'].includes(styleKey);
-  const isNeapolitan  = styleKey === 'neapolitan';
+  const isNeapolitan  = styleKey === 'neapolitan' || styleKey === 'contemporary';
   const isFougasse    = styleKey === 'fougasse';
   // Pitas are eaten warm (round 31, item 10): no cooling step; the bake is the last step.
   const servedWarm = isBread && SERVED_WARM_BREADS.includes(styleKey);

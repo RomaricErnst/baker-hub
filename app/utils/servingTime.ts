@@ -57,7 +57,7 @@ export function getServingTimeEstimate(input: ServingTimeInput): ServingTimeEsti
   const {bakeType,styleKey,numItems,itemWeight,ovenType,hasFillings=false,pizzaOvenTemp}=input;
   if (!Number.isInteger(numItems) || numItems < 1 || numItems > 99 || !Number.isFinite(itemWeight) || itemWeight <= 0) return null;
   if (bakeType === 'pizza') {
-    if (!['neapolitan','newyork','pizza_romana','sourdough'].includes(styleKey) || !pizzaOvenTemp) return null;
+    if (!['neapolitan','contemporary','newyork','pizza_romana','sourdough'].includes(styleKey) || !pizzaOvenTemp) return null;
     const minutes=PIZZA_COOK[ovenType]?.[{high:0,mid:1,low:2}[pizzaOvenTemp]];
     if (!minutes) return null;
     return {minutes,labelFr:'Première pizza prête (estimation)',labelEn:'First pizza ready (estimate)',

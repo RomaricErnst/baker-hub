@@ -5,6 +5,7 @@ import { dayMonth, formatClock } from './units';
 // « 4 pizzas napolitaines ». FR agrees in number.
 const PIZZA_STYLE_WORD: Record<string, { en: string; fr: [string, string] }> = {
   neapolitan: { en: 'Neapolitan', fr: ['napolitaine', 'napolitaines'] },
+  contemporary: { en: 'contemporary Neapolitan', fr: ['napolitaine contemporaine', 'napolitaines contemporaines'] },
   newyork: { en: 'New York', fr: ['new-yorkaise', 'new-yorkaises'] },
   pizza_romana: { en: 'thin Roman', fr: ['romaine fine', 'romaines fines'] },
   roman: { en: 'Roman tray', fr: ['romaine sur plaque', 'romaines sur plaque'] },

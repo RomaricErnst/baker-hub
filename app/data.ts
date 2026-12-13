@@ -21,6 +21,23 @@ export const PIZZA_STYLES = {
     ovenNote: 'No oil or sugar — these burn at 450°C+.',
     flourNote: 'Caputo 00 Pizzeria or equivalent.',
   },
+  // Round 59 (owner, 13 Dec 2026): the contemporary Neapolitan (canotto): a tall, open rim from a wetter, longer-fermented
+  // dough. Values from the round's research (claude/contemporary-neapolitan-research-2026-12-09.md): hydration median 70
+  // of 12 professional and mill recipes (canotto manifesto 65–78, Scatti di Gusto 2019); salt median 2.5 (2.0–3.0); no oil
+  // or sugar at high heat; ball 260 g (championship 250–270); direct in Simple (most recipes, the manifesto allows both).
+  contemporary: {
+    name: 'Contemporary Neapolitan',
+    nameFr: 'Napolitaine contemporaine',
+    emoji: '🔥',
+    image: '/images/approved/pizza-style/contemporary-margherita.webp',
+    desc: 'Tall, airy, open-crumb rim (canotto).',
+    descFr: 'Cornicione haut et alvéolé (canotto).',
+    hydration: 70, salt: 2.5, yeast: 0.08,
+    oil: 0, sugar: 0,
+    pref: 'none', bulkH: 2, ballW: 260,
+    ovenNote: 'A slightly cooler, longer bake than the classic: about 430–450°C for 60–90 s in a pizza oven.',
+    flourNote: 'Type 0 or 00 of medium–high strength (W 250–340, e.g. Caputo Nuvola).',
+  },
   newyork: {
     name: 'New York pizza',
     nameFr: 'Pizza new-yorkaise',
@@ -873,7 +890,7 @@ export const PREFERMENT_TYPES = {
     yeastReduction: 0.30,
     flavourNote: 'Extensible, open crumb, mild tang.',
     flavourNoteFr: 'Pâte extensible, mie ouverte, légèrement acidulé.',
-    bestFor: ['baguette', 'newyork', 'roman'] as string[],
+    bestFor: ['baguette', 'newyork', 'roman', 'contemporary'] as string[],
     flourPctMin: 30, flourPctMax: 70, flourPctStep: 10,
   },
   biga: {
@@ -919,6 +936,14 @@ export const PREFERMENT_TYPES = {
 } as const;
 
 export type PrefermentType = keyof typeof PREFERMENT_TYPES;
+
+/** The share of the flour a poolish or biga takes by default, and the range the baker may set (Custom). Round 59
+ *  (owner): the contemporary Neapolitan's poolish starts at 30 % within 10–50 % (Dissapore citing Giorilli: about a
+ *  third of the flour; Forkish via Ooni: 30–50 %; Gozney's canotto 10 %); every other dough 20 % within 10–60 %. */
+export function prefermentFlourPctFor(styleKey: string | null | undefined, type: PrefermentType): { suggested: number; min: number; max: number } {
+  if (styleKey === 'contemporary' && type === 'poolish') return { suggested: 30, min: 10, max: 50 };
+  return { suggested: 20, min: 10, max: 60 };
+}
 
 // ── Preferment yeast (the engine's one yeast model, app/utils/yeastModel.ts) ─────
 const YEAST_MIN_PCT_PREF = 0.05;

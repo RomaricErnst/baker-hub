@@ -181,6 +181,14 @@ export function buildMaestroContext(input: MaestroContextInput): string | undefi
     ? '\nOVEN METHOD: the plan tops each pizza on baking paper and slides it onto the hot tray, paper and all; there is no peel or stone. Advise with that method.'
     : '';
 
+  // Round 59: the contemporary Neapolitan's own handling, and the balls' time out of the fridge (ballTimeOut in utils.ts).
+  const ballN = styleKey === 'contemporary' ? 3 : styleKey === 'neapolitan' ? 2 : 0;
+  const styleLine = (styleKey === 'contemporary'
+    ? '\nSTYLE: contemporary Neapolitan (canotto): a tall, airy, open rim from a wetter dough and a long cold rise; open the ball from the centre outwards and leave the rim untouched so its air stays; a slightly cooler, longer bake than the classic (about 430–450°C, 60–90 s in a pizza oven).'
+    : '') + (ballN && schedule?.coldRetard2Start
+    ? `\nBALLS OUT OF THE FRIDGE: the plan's last room-temperature spell above, set to the fermentation of ${ballN} h out of the fridge in a 24°C kitchen (longer in a cooler kitchen, shorter in a warmer one); the balls stretch once their core has warmed to about 13°C.`
+    : '');
+
   const starterWords: Record<string, string> = { refresh: 'feed', intermediate_refresh: 'feed', pre_mix: 'last feed before mixing', fridge_in: 'starter into the fridge', fridge_out: 'starter out of the fridge' };
   const now = input.now ?? new Date();
   const steps = (input.starterSteps ?? []).filter(e => starterWords[e.kind] && Number.isFinite(+new Date(e.time)))
@@ -191,6 +199,6 @@ export function buildMaestroContext(input: MaestroContextInput): string | undefi
   return `Computed recipe estimates and settings, not measurements or proof of correctness.
 DOUGH: ${dough.join('; ')}.
 SCHEDULE: ${sched.join('; ')}.
-LEAVENING: ${leaven.join('; ')}.${starterLine}${method}${measuresLine(maestroMeasures({ recipe, prefermentType, locale, units, measure }))}
+LEAVENING: ${leaven.join('; ')}.${starterLine}${method}${styleLine}${measuresLine(maestroMeasures({ recipe, prefermentType, locale, units, measure }))}
 Actual dough condition and equipment may differ from these estimates.`;
 }

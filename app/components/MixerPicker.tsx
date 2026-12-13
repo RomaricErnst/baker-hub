@@ -20,6 +20,7 @@ interface MixerPickerProps {
 
 const NO_KNEAD_WARNING: Partial<Record<string, string>> = {
   neapolitan: 'No-knead produces too slack a dough for Neapolitan. Hand or stand mixing gives better cornicione structure.',
+  contemporary: 'No-knead produces too slack a dough for a tall, airy rim. Hand or stand mixing builds the structure it needs.',
   newyork: 'No-knead gives marginal structure for New York slices. Stand mixing recommended for a foldable crust.',
 };
 

@@ -118,6 +118,10 @@ export default function FlourCatalogueBrowser({onChoose,onChooseW,recommendedIds
   const stated=publishedW(f),w=stated??catalogueW(f),v=planFit(f,w,stated!=null,planColdH);
   if(v==='less')return {text:locale==='fr'?'Tient moins que votre planning':'Holds less than your plan',less:true};
   if(v==='longer')return {text:locale==='fr'?'Faite pour une pousse plus longue que votre planning':'Made for a longer rise than your plan',less:true};
+  // Round 59 (owner): for the contemporary Neapolitan, a flour its mill names for it (Caputo Nuvola: "contemporary
+  // pizza"; GMI Pizza Moderna; Grassi H16…) or an Italian type 0 reads "Fits this style" (the same tag, never over a
+  // plan it holds less than).
+  if(styleKey==='contemporary'&&(((f.usesPublished as string[]|undefined)??[]).includes('contemporary')||f.type==='0'))return {text:locale==='fr'?'Adaptée à ce style':'Fits this style'};
   if(v==='fits'&&planBand)return {text:riseFitText(planBand,locale,planBand)};
   const b=riseBand(catalogueW(f));return b?{text:riseFitText(b,locale,null)}:null;
  };
