@@ -298,6 +298,10 @@ export default function BakeTab({ onBack, backLabel, maestroContext, selectedPiz
   const allSelectedDone = selectedEntries.length > 0 && selectedEntries.every(({pizza, qty}) => (doneCounts[pizza.id] ?? 0) >= qty);
   // The dough balls bound the service (round 28, H2: 12 picks for 10 balls read "12 pizzas, about 3h").
   const pacing = partyPacing(selectedEntries, ovenType, DESSERT_IDS, plannedPizzaCount);
+  // Round 61 (item 11): the tiles follow the bake order; the next pizza is the first in that order not all baked.
+  const bakeOrderIds = pacing ? pacing.order.map(entry => entry.pizza.id) : [];
+  const orderedEntries = pacing ? [...selectedEntries].sort((a, b) => bakeOrderIds.indexOf(a.pizza.id) - bakeOrderIds.indexOf(b.pizza.id)) : selectedEntries;
+  const nextToBake = pacing ? (() => { const e = orderedEntries.find(({ pizza, qty }) => (doneCounts[pizza.id] ?? 0) < qty); return e ? { pizza: e.pizza, qty: e.qty, n: (doneCounts[e.pizza.id] ?? 0) + 1 } : null; })() : null;
 
   function changeDoneCount(pizzaId: string, delta: number) {
     setDoneCounts(prev => {
@@ -401,9 +405,9 @@ export default function BakeTab({ onBack, backLabel, maestroContext, selectedPiz
           <p style={{ margin: '0 0 6px', fontSize: 15, fontWeight: 700, color: 'var(--char)' }}>{l === 'fr' ? 'Ordre de cuisson' : 'Bake order'}</p>
           <p data-party-pace style={{ margin: '0 0 8px', fontSize: 14, color: 'var(--ash)' }}>{pacingLine(pacing, l === 'fr', ovenType)} · {l === 'fr' ? `${pacing.waves} ${pacing.wave > 1 ? 'vagues' : 'pizzas'}, environ ${formatDuration(pacingHours(pacing.totalMin), 'fr')} en tout` : `${pacing.waves} ${pacing.wave > 1 ? 'waves' : 'pizzas'}, about ${formatDuration(pacingHours(pacing.totalMin), 'en')} in all`}</p>
           {longServiceTip(pacing, l === 'fr') && <p data-party-tip style={{ margin: '0 0 8px', fontSize: 14, color: 'var(--ash)' }}>{longServiceTip(pacing, l === 'fr')}</p>}
-          <ol style={{ margin: 0, paddingLeft: 20, fontSize: 14, lineHeight: 1.6, color: 'var(--char)' }}>
-            {pacing.order.map(({ pizza, qty }) => <li key={pizza.id}>{pizza.name[l]}{qty > 1 ? ` ×${qty}` : ''}</li>)}
-          </ol>
+          {/* Round 61 (item 11, Sam: the list and the tiles below were in two orders): the tiles are the bake order; this
+              block names the next pizza, "Next: Margherita (2 of 3)". */}
+          {nextToBake && <p data-party-next style={{ margin: 0, fontSize: 15, fontWeight: 600, color: 'var(--char)' }}>{l === 'fr' ? `Ensuite : ${nextToBake.pizza.name.fr} (${nextToBake.n} sur ${nextToBake.qty})` : `Next: ${nextToBake.pizza.name.en} (${nextToBake.n} of ${nextToBake.qty})`}</p>}
         </section>}
         {totalDone > 0 && (
           <div style={{ marginBottom: '16px' }}>
@@ -437,7 +441,7 @@ export default function BakeTab({ onBack, backLabel, maestroContext, selectedPiz
         </div>
       ) : (
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '12px', padding: '16px' }}>
-          {selectedEntries.map(({ pizza, qty }) => {
+          {orderedEntries.map(({ pizza, qty }) => {
             const bakedCount = doneCounts[pizza.id] ?? 0;
             // Lightly muted when done — still clearly visible, since real
             // parties rebake favourites beyond the plan.
