@@ -9,6 +9,8 @@
  *  say cold (13–18 °C) and very cold: "cold" / « froide » (a measured source whose target is that low). Judged on the
  *  whole degree. */
 export const WATER_FEEL_BANDS = { coldTo: 17, coolTo: 26, barelyCoolTo: 33, lukewarmTo: 37 } as const;
+/** Round 60 (h): how far above the kitchen a cool or tepid water target reads as lukewarm. */
+export const WATER_LUKEWARM_ABOVE_KITCHEN_C = 9;
 export type WaterFeel = 'cold' | 'cool' | 'barelyCool' | 'lukewarm' | 'warm';
 export function waterFeel(targetC: number): WaterFeel {
   const c = Math.round(targetC);
@@ -20,6 +22,11 @@ export function waterFeel(targetC: number): WaterFeel {
  *  cool". */
 export function waterFeelWords(targetC: number, fr: boolean, kitchenC?: number): string {
   const f = waterFeel(targetC);
+  // Round 60 (h, FB C9: "cool to the touch, about 79 °F" in a 63 °F house): water far warmer than a cold kitchen
+  // (9 °C or more: the round 38 case, 23 °C water in a 15 °C kitchen, stays "cool to the touch") feels warm to the hand that has been in that room.
+  // Said as round 52 says tepid water warmer than the kitchen ("barely warm"), so 26 °C in a 17 °C house never reads
+  // warmer than 32 °C in a 22 °C one.
+  if (f === 'cool' && kitchenC !== undefined && Math.round(targetC) - Math.round(kitchenC) >= WATER_LUKEWARM_ABOVE_KITCHEN_C) return fr ? 'à peine tiède' : 'barely warm';
   if (f === 'barelyCool' && kitchenC !== undefined && Math.round(targetC) > Math.round(kitchenC)) return fr ? 'à peine tiède' : 'barely warm';
   return fr
     ? { cold: 'froide', cool: 'fraîche au toucher', barelyCool: 'à peine fraîche', lukewarm: 'tiède', warm: 'chaude' }[f]

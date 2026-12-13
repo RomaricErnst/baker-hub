@@ -114,8 +114,11 @@ test('cooking phase shows local step numbers while pizza advice leads into one q
  assert.ok(globalStep>2,'persisted global step identity is retained');
  const useState=React.useState;
  try {
-   React.useState=(value)=>useState(value===1?globalStep:value);
-   const html=render();
+   // Round 60 (a): Baking & serving is a list (its steps start at 0, open in place); the pager is still the step's own
+   // view when one is current, so the first useState(0) (currentStep) opens it.
+   let z=0;React.useState=(value)=>{if(value===0&&++z===1)return useState(globalStep);return useState(value);};
+   const renderOpen=()=>{z=0;return render();};
+   const html=renderOpen();
    const pizza=html.split('data-guide-title="Bake the pizzas"')[1].split('</section>')[0];
    // Baking & serving carries no step numbers (16 Nov 2026 design review).
    assert.doesNotMatch(pizza,/Step 2 \/ 2/);
@@ -124,12 +127,12 @@ test('cooking phase shows local step numbers while pizza advice leads into one q
    assert.doesNotMatch(pizza,/Your dough is ready|bh-guide-next/);
    assert.equal((pizza.match(/Start baking the pizzas/g)||[]).length,1);
    props.pizzaActionLabel='Choose my pizzas';props.pizzasChosen=true;
-   assert.ok(render().includes('Choose my pizzas'),'the handoff label is preserved');
+   assert.ok(renderOpen().includes('Choose my pizzas'),'the handoff label is preserved');
    // Nothing chosen yet: a quiet link instead of the full-width action.
    props.pizzasChosen=false;
-   assert.ok(render().includes('No toppings planned? Pick pizzas'));
+   assert.ok(renderOpen().includes('No toppings planned? Pick pizzas'));
    const ahead=props.schedule;props.schedule=utils.buildSchedule(new Date('2026-09-24T08:00Z'),new Date('2026-09-24T18:00Z'),[],22,60,'hand','neapolitan');
-   assert.ok(!render().includes('No toppings planned? Pick pizzas'),'not after the bake time');props.schedule=ahead;
+   assert.ok(!renderOpen().includes('No toppings planned? Pick pizzas'),'not after the bake time');props.schedule=ahead;
    props.phase='preparation';
    let zeroState=0;
    React.useState=(value)=>{ if(value===0){zeroState++;if(zeroState===1)return useState(1);if(zeroState===2)return useState(globalStep);} return useState(value); };
@@ -251,7 +254,8 @@ test('Simple gives the selected kneading method and one loaf needs no division',
   const schedule=utils.buildSchedule(new Date('2026-09-24T08:00Z'),new Date('2026-09-25T18:00Z'),[],22,45,'stand','pain_campagne');
   const recipe=utils.calculateRecipe('pain_campagne','dutch_oven',1,800,22,'normal',schedule,6,'instant','simple','stand');
   const html=renderToStaticMarkup(React.createElement(NextIntlClientProvider,{locale,messages:require('../messages/'+locale+'.json'),timeZone:'UTC'},React.createElement(Guide,{schedule,recipe,mixerType:'stand',styleKey:'pain_campagne',kitchenTemp:22,numItems:1,oil:0,hydration:70,locale,simpleMode:true})));
-  assert.ok(html.includes(locale==='fr'?'à une vitesse « pâte » de votre pétrin':'at a dough speed your mixer allows'));
+  // Round 60 (g): a stand mixer's speed and time are named ("speed 2, 8–10 min").
+  assert.ok(html.includes(locale==='fr'?'vitesse 2 sur un KitchenAid) 8 à 10 min':'speed 2 on a KitchenAid) for 8–10 min'));
   assert.doesNotMatch(html,/Divide into 1 equal pieces|Divisez en 1 pâtons|Remove balls|Sortez les boules du frigo/);
  }
 });

@@ -160,10 +160,11 @@ test('Party: from 6 pizzas a bake order and a pace', () => {
   assert.equal(pacing.partyPacing(few, 'pizza_oven'), null);
   const many = [{ pizza: pizza('nutella', 'mid', 2), qty: 2 }, { pizza: pizza('diavola', 'mid', 4), qty: 4 }, { pizza: pizza('marinara', 'high', 3), qty: 6 }];
   const p = pacing.partyPacing(many, 'pizza_oven', new Set(['nutella']));
-  assert.equal(p.wave, 6); assert.equal(p.waveMin, 12); assert.equal(p.waves, 2);
+  // Round 60 (f, FB C11): a pizza oven takes one pizza at a time: about 2 min each, 12 pizzas, about 24 min.
+  assert.equal(p.wave, 1); assert.equal(p.waveMin, 2); assert.equal(p.waves, 12); assert.equal(p.totalMin, 24);
   assert.deepEqual(p.order.map(e => e.pizza.id), ['marinara', 'diavola', 'nutella']);
-  assert.equal(pacing.pacingLine(p, false), 'Bake in waves of 6, about 12 min each');
-  assert.equal(pacing.pacingLine(p, true), 'Cuisez par vagues de 6, environ 12 min chacune');
+  assert.equal(pacing.pacingLine(p, false), 'One at a time, about 2 min each');
+  assert.equal(pacing.pacingLine(p, true), 'Une à la fois, environ 2 min chacune');
   const home = pacing.partyPacing(many, 'home_oven_steel', new Set(['nutella']));
   assert.equal(home.wave, 1);
   assert.equal(pacing.pacingLine(home, false), 'One at a time, about 10 min each');

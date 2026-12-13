@@ -23,6 +23,10 @@ import { prefermentFlourByPart } from '../utils/recipeStages';
 import { recipeStages, stageYeastDoses, levainSplit, levainPlannedPct, type RecipeStage, type StageRow } from '../utils/recipeStages';
 
 interface RecipeOutputProps extends WaterSettingsProps {
+  /** Round 60 (d): Fine-tune's verdict on a typed yeast amount the recipe does not use, kept as one line of the note. */
+  entryNote?: string | null;
+  /** Round 60 (i, audit): the units, one tap where the weights first appear (the Menu keeps the setting). */
+  onUnitsChange?: (units: UnitSystem) => void;
   afterIngredients?: ReactNode;
   mixerConfirmed?: boolean;
   mixingBatches?: number;
@@ -470,11 +474,12 @@ function StarterPrepCard({
         lineHeight: 1.5,
       }}>
         {/* Round 32 (5): a counter starter stays on the counter; only a fridge-kept one goes back. */}
+        {/* Round 60 (g, FB C8 "bake once a week, feed every day?"): the jar between bakes, in the same line. */}
         {starterLocation === 'rt'
-          ? (isFr ? 'Après avoir prélevé votre levain, rafraîchissez le reste.' : 'After taking your starter, feed what remains.')
+          ? (isFr ? 'Après avoir prélevé votre levain, rafraîchissez le reste. Entre deux fournées, gardez-le au frigo et rafraîchissez-le chaque semaine.' : 'After taking your starter, feed what remains. Between bakes, keep it in the fridge and feed it weekly.')
           : isFr
-          ? 'Après avoir prélevé votre levain, rafraîchissez le reste et remettez-le au frigo.'
-          : 'After taking your starter, feed what remains and return it to the fridge.'}
+          ? 'Après avoir prélevé votre levain, rafraîchissez le reste et remettez-le au frigo ; entre deux fournées, rafraîchissez-le chaque semaine.'
+          : 'After taking your starter, feed what remains and return it to the fridge; between bakes, feed it weekly.'}
       </div>}
     </div>
   );
@@ -485,9 +490,10 @@ export default function RecipeOutput({
   result, numItems, itemWeight, styleName, styleKey, mixerType, kitchenTemp, fridgeTemp = 6, fermEquivHours, totalColdHours = 0, mode = 'simple', view = { pct: false, cups: false }, onViewChange, onAdjustPct, onUndoAdjust, bakeType = 'pizza', ovenType = null, prefermentType,
   saveStatus, onSave, wastePct, flourBlend, explicitFlour = false, units,
   starterEvents, sharedStarterFeed, mixingTime, feedTime, feed2Time, fridgeOutTime, starterPeakTime, planningMode, usingPeak2, feedRatio, starterLocation, starterTimesOnPlan = false,
-  afterIngredients, mixerConfirmed=false, onEditSetup, bigaFlourNote, onSeePoolish, onShare, measuredWaterTemp, onMeasuredWaterTempChange, waterMethod, onWaterMethodChange, spiralIceConfirmed, onSpiralIceConfirmedChange, mixerCapacityG, mixingBatches, onMixingBatchesChange, waterSource, onWaterSourceChange,
+  entryNote = null, onUnitsChange, afterIngredients, mixerConfirmed=false, onEditSetup, bigaFlourNote, onSeePoolish, onShare, measuredWaterTemp, onMeasuredWaterTempChange, waterMethod, onWaterMethodChange, spiralIceConfirmed, onSpiralIceConfirmedChange, mixerCapacityG, mixingBatches, onMixingBatchesChange, waterSource, onWaterSourceChange,
 }: RecipeOutputProps) {
   const t = useTranslations();
+  const [unitsTapped, setUnitsTapped] = useState(false);
   const locale = useLocale();
   const u = units ?? 'metric';
   const [viewEverSet] = useState(() => { try { return typeof window === 'undefined' || !!localStorage.getItem(RECIPE_VIEW_KEY); } catch { return true; } });
@@ -877,6 +883,11 @@ export default function RecipeOutput({
           <h2 id="bh-whole-dough-title" className="bh-section-title" style={{ margin: '0 0 .2rem' }}>
             {simpleSourdough ? (locale === 'fr' ? 'Ce qui va dans le saladier' : 'What goes in the bowl') : staged ? (locale === 'fr' ? 'Pâte complète' : 'Whole dough') : (locale === 'fr' ? 'Ingrédients de la pâte' : 'Dough ingredients')}
           </h2>
+          {/* Round 60 (i, audit: an en-US reader started in ounces and °F and did not know where to change it): one quiet
+              tap to grams where the weights first appear; after it, the way back for the rest of the visit. */}
+          {onUnitsChange && (u === 'imperial' || unitsTapped) && <button type="button" data-units-toggle onClick={() => { setUnitsTapped(true); onUnitsChange(u === 'imperial' ? 'metric' : 'imperial'); }}
+            style={{minHeight:44,padding:'10px 0',border:0,background:'transparent',font:'inherit',fontSize:14,color:'var(--terra)',textDecoration:'underline',textUnderlineOffset:3,cursor:'pointer'}}>
+            {u === 'imperial' ? (fr ? 'Afficher en grammes et °C' : 'Show grams and °C') : (fr ? 'Afficher en onces et °F' : 'Show ounces and °F')}</button>}
           {/* The recipe is the recipe: timing lives in Preparation. */}
           {wastePct !== undefined && wastePct > 0 && (
             <div style={{ fontSize: '12px', color: 'var(--smoke)', fontFamily: 'var(--font-ui)', marginTop: '.2rem' }}>
@@ -1151,12 +1162,13 @@ export default function RecipeOutput({
 
           {/* Filtered warnings */}
           {/* One note, however many observations (round 20, item 10: two "Note" boxes stacked above the plan). */}
-          {filteredWarnings.length > 0 && (
+          {(filteredWarnings.length > 0 || entryNote) && (
             <InfoCard icon="" level="warn" title={t('recipeOutput.watchOut')}
-              body={filteredWarnings.map(w => t(`yeastWarnings.${w.key}`, w.params)).join(' ')} />
+              body={[...filteredWarnings.map(w => t(`yeastWarnings.${w.key}`, w.params)), ...(entryNote ? [entryNote] : [])].join(' ')} />
           )}
         </div>
       )}
+      {entryNote && !(yeastInfo && !hasPref) && <div data-entry-verdict><InfoCard icon="" level="warn" title={t('recipeOutput.watchOut')} body={entryNote} /></div>}
 
       {/* ── Sourdough guidance ────────────────────── */}
       {sourdough && (

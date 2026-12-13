@@ -2487,6 +2487,13 @@ export function waterReserveApplies(hydration: number, mixerType: MixerType | un
   return hydration >= WATER_RESERVE_MIN_HYDRATION - 1e-9 && (mixerType === 'hand' || kitchenTemp >= WATER_RESERVE_HOT_C);
 }
 
+/** Round 60 (g, FB C13: a KitchenAid at 68 % with no water held back): a mixer-kneaded dough above 65 % keeps a
+ *  Water 2 too (The Perfect Loaf: hold back 5–10 %, add it once the gluten has begun to develop). Recipe only: the
+ *  hydration sum (`recommendedHydration`) keeps its rule for mixers, so the total water is unchanged. */
+export function mixerReserveApplies(hydration: number, mixerType: MixerType | undefined): boolean {
+  return hydration > WATER_RESERVE_MIN_HYDRATION + 1e-9 && (mixerType === 'stand' || mixerType === 'spiral');
+}
+
 export function recommendedHydration(
   styleKey: string,
   ovenType: AnyOvenType,
@@ -2910,7 +2917,7 @@ export function calculateRecipe(
   // dough's with a preferment, less the levain's water with a starter). The DDT balance above counts all the water at
   // one temperature: both waters are prepared together at the water line's temperature.
   const mixingWater = preferment ? preferment.finalWater : sourdough ? water - (sourdough.starterGramsMid - Math.round(sourdough.starterGramsMid / 2)) : water; // recipeStages levainSplit
-  const waterReserve = !enrichment && !unleavened && waterReserveApplies(hydration, kneading, kitchenTemp)
+  const waterReserve = !enrichment && !unleavened && (waterReserveApplies(hydration, kneading, kitchenTemp) || mixerReserveApplies(hydration, kneading))
     ? waterReserveGrams(water, mixingWater, flour, hydrationSum.floor) : 0;
   return {
     ...(waterReserve > 0 ? { waterReserve } : {}),

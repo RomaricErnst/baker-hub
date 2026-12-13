@@ -4,8 +4,6 @@ import type { Pizza } from '../lib/toppingTypes';
 
 /** Party quantities start here: below it the order is obvious and pacing needs no plan. */
 export const PARTY_PACING_FROM = 6;
-/** A round at the table: pizzas that come out within about this long are served together. */
-const WAVE_TARGET_MIN = 12;
 
 /** Minutes per pizza, the oven's surface reheating included (ovenBusyMinutes: a pizza oven about 2, a home oven
  *  with a steel 7 + 3, another home oven 12 + 3). */
@@ -34,7 +32,9 @@ export function partyPacing(entries: Array<{ pizza: Pizza; qty: number }>, ovenT
   const total = doughBalls != null && doughBalls > 0 ? (picked > 0 ? Math.min(picked, doughBalls) : doughBalls) : picked;
   if (total < PARTY_PACING_FROM) return null;
   const each = minutesPerPizza(ovenType);
-  const wave = Math.max(1, Math.floor(WAVE_TARGET_MIN / each));
+  // Round 60 (f, FB C11): every oven here takes one pizza at a time; "waves of 6, about 12 min" for a one-pizza oven was
+  // wrong, and its sum did not add up (2 waves × 12 min read beside "about 20 min"). One at a time, about 2 min each.
+  const wave = 1;
   const order = [...entries].filter(entry => entry.qty > 0).sort((a, b) =>
     Number(dessertIds.has(a.pizza.id)) - Number(dessertIds.has(b.pizza.id))
     || (HEAT[a.pizza.ovenTemp] ?? 1) - (HEAT[b.pizza.ovenTemp] ?? 1)

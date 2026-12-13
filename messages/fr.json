@@ -1507,7 +1507,7 @@
           },
           {
             "bold": "Enfournez d’un geste assuré ; tournez une fois la base prise",
-            "note": "l’hésitation colle — un mouvement fluide ; ensuite le feu à bois a un côté chaud, rotation constante à la pelle"
+            "note": "l’hésitation colle — un mouvement fluide ; le côté de la flamme cuit plus vite : tournez régulièrement à la pelle"
           },
           {
             "bold": "Cuisson totale : 60–90 sec",
@@ -1758,7 +1758,7 @@
       "tagline": "Pierre ou acier préchauffé sous la pizza."
     },
     "homeStandard": {
-      "title": "Four domestique standard",
+      "title": "Four de cuisine",
       "tagline": "Plaque ou moule, sans pierre ni acier."
     },
     "electricPizza": {
@@ -1774,7 +1774,7 @@
       "tagline": "Pain posé sur une pierre ou un acier préchauffé."
     },
     "standardB": {
-      "title": "Four domestique standard",
+      "title": "Four de cuisine",
       "tagline": "Pain cuit sur plaque ou dans un moule."
     },
     "woodFired": {

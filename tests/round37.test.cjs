@@ -64,6 +64,7 @@ test('2: the water line never calls water under 34 °C lukewarm, nor names the r
   assert.match(line({ targetTemp: 24, kitchenTemp: 20, locale: 'fr' }), /^fraîche au toucher, environ 24/);
   assert.match(line({ targetTemp: 32, kitchenTemp: 22, locale: 'en' }), /^barely warm, about 32/);
   assert.match(line({ targetTemp: 35, kitchenTemp: 22, locale: 'en' }), /^lukewarm, about 35/);
+  assert.match(line({ targetTemp: 26, kitchenTemp: 17, locale: 'en' }), /^barely warm, about 26/); // round 60 (h): 79 °F in a 63 °F house
   assert.match(line({ targetTemp: 22, kitchenTemp: 22, locale: 'en' }), /^room temperature, about 22/);
 });
 

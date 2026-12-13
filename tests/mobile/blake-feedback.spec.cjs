@@ -60,12 +60,12 @@ test('compact navigation reaches every section above the footer and Custom keeps
  await expect(last).toBeInViewport();
  await summary.getByRole('button',{name:'Terminé',exact:true}).tap();
  // Custom opens on its equipment page.
- await page.getByRole('button',{name:/^Four à pizza traditionnel/}).tap();
+ await page.getByRole('button',{name:/^Four à bois \/ en briques/}).tap();
  await actions.locator('[data-bh-forward]:visible').tap();
  // Round 51 (1): the Kneading panel no longer names the oven; Previous reaches it, the traditional oven still chosen.
- await expect(page.locator('#step-3:visible')).not.toContainText('Four à pizza traditionnel');
+ await expect(page.locator('#step-3:visible')).not.toContainText('Four à bois / en briques');
  await actions.getByRole('button',{name:'Étape précédente',exact:true}).tap();
- await expect(page.locator('#step-3:visible [aria-pressed="true"]')).toContainText('Four à pizza traditionnel');
+ await expect(page.locator('#step-3:visible [aria-pressed="true"]')).toContainText('Four à bois / en briques');
  await expect(page.getByText('Four maçonné',{exact:true})).toHaveCount(0);
 });
 

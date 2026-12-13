@@ -77,8 +77,10 @@ test('sourdough mixing reads as one sequence with each rest at its clock time an
  assert.doesNotMatch(mix,/90 ?%|Puis ajoutez/);
  const en=guide('pain_levain','en',{mixer:'hand',oven:'dutch_oven',numItems:1,weight:800,yeast:'sourdough',hours:30}).text;
  assert.match(en,/Mix the flour with \d+ g of the prepared water \(Water 1\); keep the other \d+ g aside \(Water 2\)\. Cover and rest until/);
- // A stand mixer in a 22 °C kitchen keeps all the water in.
- assert.match(guide('pain_levain','en',{mixer:'stand',oven:'dutch_oven',numItems:1,weight:800,yeast:'sourdough',hours:30}).text,/Mix the flour and water\. Cover and rest until/);
+ // Round 60 (g): a stand mixer above 65 % keeps a Water 2 too (it kept all the water in before), with its speed and time.
+ const stand=guide('pain_levain','en',{mixer:'stand',oven:'dutch_oven',numItems:1,weight:800,yeast:'sourdough',hours:30}).text;
+ assert.match(stand,/Mix the flour with \d+ g of the prepared water \(Water 1\); keep the other \d+ g aside \(Water 2\)/);
+ assert.match(stand,/speed 2 on a KitchenAid\) for 8–10 min/);
  assert.match(en,/Cover and rest 30 min; resume kneading at \d/);
  // A yeasted autolyse states its end time too.
  const yeasted=guide('pain_campagne','en',{mixer:'hand',oven:'dutch_oven',numItems:1,weight:800,hours:20}).text;

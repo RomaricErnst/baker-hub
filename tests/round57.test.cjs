@@ -47,7 +47,11 @@ test('(1) bassinage: 65 %+ by hand or in a 26 °C+ kitchen keeps the full water 
   a.equal(r.hydration,hot.total);a.equal(r.waterReserve,Math.round(r.water*0.08/5)*5);
   a.ok(r.waterReserve/r.water>=0.05&&r.waterReserve/r.water<=0.10);
   // A stand mixer in a cool kitchen: no reserve, today's sum. A hot kitchen with a mixer: the reserve.
-  a.equal(recipe('neapolitan','home_oven_standard',22,'stand').waterReserve,undefined);
+  // Round 60 (g, FB C13): a mixer above 65 % keeps a Water 2 too (the hydration sum is unchanged); at 65 % or less, none.
+  const standCool=recipe('neapolitan','home_oven_standard',22,'stand');
+  a.ok(standCool.hydration>65&&standCool.waterReserve>0);
+  a.equal(standCool.hydration,utils.recommendedHydration('neapolitan','home_oven_standard',22,'normal',null,'stand').total);
+  a.equal(recipe('neapolitan','pizza_oven',22,'stand').waterReserve,undefined);
   a.ok(recipe('neapolitan','home_oven_standard',30,'stand').waterReserve>0);
   // Under 65 %: no reserve, and the hot −2 stays (pizza oven Neapolitan, 30 °C).
   const low=recipe('neapolitan','pizza_oven',30,'hand');a.equal(low.waterReserve,undefined);
