@@ -64,6 +64,9 @@ for(const mode of ['simple','custom'])test(`${mode}: screenshot clock; adding wo
 
 // The baker is working until shortly before an evening party, but can arrange
 // the one final fridge removal. These are software fixtures, not bake trials.
+// Round 59: a Neapolitan's balls now come out at the end of work (their time out of the fridge), so the party's busy
+// take-out is read on a New York pizza, as round 59's fridge-removal unit tests do.
+const PARTY_STYLE='newyork';
 const PARTY_NOW=Date.parse('2026-10-25T12:00:00+08:00');
 const PARTY_MIX=Date.parse('2026-10-29T18:00:00+08:00');
 const PARTY_BAKE=Date.parse('2026-10-30T19:00:00+08:00');
@@ -71,7 +74,7 @@ const partyBlock=end=>({label:'Work',from:Date.parse('2026-10-30T09:00:00+08:00'
 const plainBlocks=blocks=>blocks.map(({fridgeRemoval,...block})=>block);
 const arrangeButton=(card,locale)=>card.getByRole('button',{name:locale==='fr'?'Oui, quelqu’un s’en charge':'Yes, someone will',exact:true});
 async function seedParty(page,locale,mode,end='18:00'){
- return seed(page,{locale,mode,preferment:'none',now:PARTY_NOW,extra:{savedAt:PARTY_NOW,kitchenTemp:24,fridgeTemp:5,mixerType:'hand',startTime:PARTY_MIX,eatTime:PARTY_BAKE,blocks:[partyBlock(end)]}});
+ return seed(page,{locale,mode,preferment:'none',now:PARTY_NOW,extra:{styleKey:PARTY_STYLE,savedAt:PARTY_NOW,kitchenTemp:24,fridgeTemp:5,mixerType:'hand',startTime:PARTY_MIX,eatTime:PARTY_BAKE,blocks:[partyBlock(end)]}});
 }
 for(const locale of ['fr','en'])for(const mode of ['custom'])test(`${locale} ${mode}: arranged fridge removal keeps evening party, survives reload, undoes and reconfirms changed time`,async({page},info)=>{
  const {plan}=await seedParty(page,locale,mode);
@@ -128,7 +131,7 @@ for(const locale of ['fr','en'])for(const mode of ['custom'])test(`${locale} ${m
 for(const mode of ['custom'])test(`fr ${mode}: arranged fridge removal from a stale saved plan cannot reactivate`,async({page})=>{
  const oldBake=PARTY_BAKE-15*60000;
  const block={...partyBlock('18:00'),fridgeRemoval:{at:Date.parse('2026-10-30T14:45:00+08:00'),bake:oldBake}};
- const {plan}=await seed(page,{locale:'fr',mode,preferment:'none',now:PARTY_NOW,extra:{savedAt:PARTY_NOW,kitchenTemp:24,fridgeTemp:5,mixerType:'hand',startTime:PARTY_MIX,eatTime:PARTY_BAKE,blocks:[block]}});
+ const {plan}=await seed(page,{locale:'fr',mode,preferment:'none',now:PARTY_NOW,extra:{styleKey:PARTY_STYLE,savedAt:PARTY_NOW,kitchenTemp:24,fridgeTemp:5,mixerType:'hand',startTime:PARTY_MIX,eatTime:PARTY_BAKE,blocks:[block]}});
  const card=plan.locator('.bh-fridge-arrangement');
  await expect(card).toHaveAttribute('data-fridge-removal','pending');
  await expect(row(plan,'fridge-removal')).toHaveAttribute('data-candidate-valid','false');
@@ -661,7 +664,7 @@ for(const locale of ['fr','en'])test(`${locale} custom: the clash card moves the
 // baker's bake); resolving returns to the recipe, and "Plan updated" says what moved.
 for(const locale of ['fr','en'])for(const way of ['keep','availability'])test(`${locale} custom: resolving a clash on an existing recipe (${way}) returns to an updated recipe`,async({page})=>{
  const fr=locale==='fr';
- await seed(page,{locale,mode:'custom',preferment:'none',now:PARTY_NOW,extra:{savedAt:PARTY_NOW,kitchenTemp:24,fridgeTemp:5,mixerType:'hand',startTime:PARTY_MIX,eatTime:PARTY_BAKE,blocks:[partyBlock('18:45')],recipeGenerated:true,acceptedStartTime:PARTY_MIX,acceptedPreparationAt:PARTY_MIX,acceptedEatTime:PARTY_BAKE}});
+ await seed(page,{locale,mode:'custom',preferment:'none',now:PARTY_NOW,extra:{styleKey:PARTY_STYLE,savedAt:PARTY_NOW,kitchenTemp:24,fridgeTemp:5,mixerType:'hand',startTime:PARTY_MIX,eatTime:PARTY_BAKE,blocks:[partyBlock('18:45')],recipeGenerated:true,acceptedStartTime:PARTY_MIX,acceptedPreparationAt:PARTY_MIX,acceptedEatTime:PARTY_BAKE}});
  const decision=page.locator('#step-9 [data-simple-decision]');
  await expect(decision).toBeVisible();
  if(way==='keep')await decision.locator('[data-simple-keep-all]').tap();
