@@ -107,7 +107,7 @@ const poolishLine = () => buildBakeLine({ locale: 'en', start: at('2026-12-05T09
   preferment: { at: at('2026-12-05T09:45'), name: 'Poolish' } });
 test('C: the strip is the dough\'s places in words, the preferment as one, then the oven; no steps', () => {
   const segs = stripSegments(poolishLine(), 'en');
-  assert.deepEqual(segs.map(s => s.label.replace(/ /g, ' ')), ['Poolish 11 h 45', 'Bulk 1 h 30', 'Fridge 10 h 15', 'Out 2 h 15', ''] /* round 55: the first room spell is the bulk */);
+  assert.deepEqual(segs.map(s => s.label.replace(/ /g, ' ')), ['Poolish 11 h 45', 'Bulk 1 h 30', 'Fridge 10 h 15', 'Out 2 h 15', 'Oven'] /* round 55: the first room spell is the bulk; round 61 (item 9): the oven has its word */);
   assert.deepEqual(segs.map(s => s.kind), ['room', 'room', 'fridge', 'out', 'oven']);
   assert.equal(stripSegments(poolishLine(), 'fr')[2].label.replace(/ /g, ' '), 'Frigo 10 h 15');
   const layout = stripLayout(segs, 328, l => l.length * 6.5);

@@ -291,6 +291,19 @@ export function stripSegments(model: BakeLineModel, locale: string): StripSegmen
   });
   // The oven closes the strip even when the bake's length is not known.
   if (!segs.some(s => s.kind === 'oven')) { const bake = model.rows.find(r => r.bake); if (bake) segs.push({ key: 'oven', kind: 'oven', place: 'oven', from: +bake.at, to: +bake.at + 60000, label: '' }); }
+  // Round 61 (item 9, Dana: "Bulk 11 h 15" over a day whose row says "rest 5 h" after shaping): a room spell that holds
+  // the shaping is two segments, the bulk before it and the shaped dough after it (« Pointage », « Apprêt »).
+  const shapeRow = model.rows.find(r => r.keys.some(k => /^divide/.test(k)));
+  const shapeAt = shapeRow ? +shapeRow.at : NaN;
+  const i = Number.isFinite(shapeAt) ? segs.findIndex(s => s.kind === 'room' && s.place !== 'pref' && shapeAt - s.from >= 15 * 60000 && s.to - shapeAt >= 15 * 60000) : -1;
+  if (i >= 0) {
+    const s = segs[i];
+    const bulk = { ...s, to: shapeAt, label: `${s.label.replace(/\s\d.*$/, '')} ${durationWords(shapeAt - s.from, locale)}` };
+    const shaped: StripSegment = { key: `${s.key}-shaped`, kind: 'room', place: 'shaped', from: shapeAt, to: s.to, label: `${fr ? 'Apprêt' : 'Shaped'} ${durationWords(s.to - shapeAt, locale)}` };
+    segs.splice(i, 1, bulk, shaped);
+  }
+  // The oven has its word too ("Oven" / « Four »), the first to give way when the strip is narrow.
+  for (const s of segs) if (s.kind === 'oven' && !s.label) s.label = fr ? 'Four' : 'Oven';
   return segs.filter(s => s.to > s.from);
 }
 function durationWords(ms: number, locale: string): string {
@@ -306,7 +319,9 @@ export function stripShown(model: BakeLineModel): boolean {
 }
 
 /** Widths: every labelled segment gets room for its words, the rest of the width goes by the square root of its length. */
-export function stripLayout(segs: StripSegment[], width: number, labelPx: (label: string) => number): { x0: number; x1: number; showLabel: boolean; short?: string }[] {
+/** Round 61 (item 9): `keep` is the segment the Now tick is in: it keeps its words longest (Julien saw "Out" vanish while the
+ *  dough was out of the fridge). */
+export function stripLayout(segs: StripSegment[], width: number, labelPx: (label: string) => number, keep = -1): { x0: number; x1: number; showLabel: boolean; short?: string }[] {
   const ovenW = 14;
   // Round 48 (7): every segment keeps a word: its label, else its length alone ("2 h 45"), else nothing (the shortest
   // segments give way first, to their length before their label).
@@ -321,8 +336,8 @@ export function stripLayout(segs: StripSegment[], width: number, labelPx: (label
   // last; the room left is shared in proportion to time, which keeps the order.
   {
     const len = segs.map(s => s.kind === 'oven' ? 0 : Math.max(0, s.to - s.from));
-    const level: number[] = segs.map(s => s.kind === 'oven' || !s.label ? 0 : 2);
-    const need = (i: number) => segs[i].kind === 'oven' ? ovenW : level[i] === 2 ? labelPx(segs[i].label) + 12 : level[i] === 1 ? labelPx(dur[i]) + 10 : 8;
+    const level: number[] = segs.map(s => !s.label ? 0 : 2);
+    const need = (i: number) => segs[i].kind === 'oven' ? (level[i] === 2 ? Math.max(ovenW, labelPx(segs[i].label) + 10) : ovenW) : level[i] === 2 ? labelPx(segs[i].label) + 12 : level[i] === 1 ? labelPx(dur[i]) + 10 : 8;
     const ordered = (w: number[]) => {
       const out = w.slice();
       const idx = segs.map((_, i) => i).filter(i => segs[i].kind !== 'oven').sort((p, q) => len[p] - len[q]);
@@ -339,13 +354,14 @@ export function stripLayout(segs: StripSegment[], width: number, labelPx: (label
         let x = 0;
         return segs.map((s, i) => { const r = { x0: x, x1: x + fin[i], showLabel: level[i] === 2, ...(level[i] === 1 ? { short: dur[i] } : {}) }; x += fin[i]; return r; });
       }
+      const rank = (i: number) => segs[i].kind === 'oven' ? 0 : i === keep ? 3 : segs[i].kind === 'fridge' ? 2 : 1;
       const pick = segs.map((_, i) => i).filter(i => level[i] > 0)
-        .sort((p, q) => (segs[p].kind === 'fridge' ? 1 : 0) - (segs[q].kind === 'fridge' ? 1 : 0) || level[q] - level[p] || len[p] - len[q])[0];
+        .sort((p, q) => rank(p) - rank(q) || level[q] - level[p] || len[p] - len[q])[0];
       if (pick === undefined) break;
-      level[pick]--;
+      level[pick] = segs[pick].kind === 'oven' ? 0 : level[pick] - 1;
     }
   }
-  const mode = segs.map(s => s.kind === 'oven' || !s.label ? 'none' : 'label') as ('label' | 'short' | 'none')[];
+  const mode = segs.map(s => s.kind === 'oven' || !s.label ? 'none' : 'label') as ('label' | 'short' | 'none')[]; // the oven's word only in the first pass
   const need = (i: number) => segs[i].kind === 'oven' ? ovenW : mode[i] === 'label' ? labelPx(segs[i].label) + 12 : mode[i] === 'short' ? labelPx(dur[i]) + 10 : 6;
   const total = () => segs.reduce((a, _, i) => a + need(i), 0);
   const order = segs.map((s, i) => i).filter(i => segs[i].label).sort((a, b) => (segs[a].to - segs[a].from) - (segs[b].to - segs[b].from));
@@ -360,7 +376,7 @@ export function stripLayout(segs: StripSegment[], width: number, labelPx: (label
     const r = { x0: x, x1: x + w, showLabel: mode[i] === 'label', ...(mode[i] === 'short' ? { short: dur[i] } : {}) }; x += w; return r; });
 }
 
-export function BakeLineStrip({ model, now, left, until, due, mixed, locale }: { model: BakeLineModel; now: number; left?: string | null; until?: string | null; due?: boolean; mixed?: boolean; locale: string }) {
+export function BakeLineStrip({ model, now, left, until, due, mixed, mixedAt, locale }: { model: BakeLineModel; now: number; left?: string | null; until?: string | null; due?: boolean; mixed?: boolean; /** Round 61 (item 8): a mix recorded with its time: when it finished. */ mixedAt?: number | null; locale: string }) {
   const [ref, width] = useWidth(300);
   const fr = locale.startsWith('fr');
   const segs = stripSegments(model, locale);
@@ -368,7 +384,7 @@ export function BakeLineStrip({ model, now, left, until, due, mixed, locale }: {
   // Round 55 (Sydney, text at 140 %): words are measured at the text size on screen, so a label that does not fit drops
   // instead of being clipped, and the countdown keeps its own line.
   const scale = fontScale(ref.current);
-  const layout = stripLayout(segs, width, label => label.length * 6.5 * scale);
+  const layout = stripLayout(segs, width, label => label.length * 6.5 * scale, segs.findIndex(s => s.kind !== 'oven' && s.from <= now && now < s.to));
   const at = (t: number) => {
     const i = segs.findIndex(s => s.from <= t && t < s.to);
     if (i < 0) return t < segs[0].from ? 0 : width;
@@ -391,7 +407,8 @@ export function BakeLineStrip({ model, now, left, until, due, mixed, locale }: {
   const first = segs[0];
   // Round 52 (P2): "Mix Fri 6:00pm" / « Pétrissage ven. 18h00 » until the mix is recorded ("Mixed" read as a fact before it).
   const startWord = first.place === 'pref' ? first.label.split(' ')[0] : mixed ? (fr ? 'Pétrie' : 'Mixed') : (fr ? 'Pétrissage' : 'Mix');
-  const start = `${startWord} ${day(first.from)} ${formatClock(new Date(first.from), locale)}`;
+  const startAt = first.place !== 'pref' && mixed && mixedAt ? mixedAt : first.from;
+  const start = `${startWord} ${day(startAt)} ${formatClock(new Date(startAt), locale)}`;
   const bakeRow = model.rows.find(r => r.bake);
   const bakeAt = bakeRow ? +bakeRow.at : model.to;
   const end = `${fr ? 'Cuisson' : 'Bake'} ${day(bakeAt)} ${formatClock(new Date(bakeAt), locale)}`;
