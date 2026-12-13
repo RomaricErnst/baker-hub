@@ -1748,13 +1748,13 @@ export function buildSchedule(
    *  'all' every kitchen (Simple), 'off' the engine's plan shape (a bake under way when it shipped). */
   planLadder: PlanLadder = 'hot',
 ): ScheduleResult {
-  const build = (mode: FinalProofMode, hot: HotPlan = 'engine') => buildScheduleOnce(startTime, eatTime, availabilityBlocks, kitchenTemp, preheatMin,
-    mixerType, styleKey, numItems, requestedMixingBatches, isSourdough, starterFactor, exitLeadMin, mode, hot);
+  const buildWith = (ball: boolean) => (mode: FinalProofMode, hot: HotPlan = 'engine') => buildScheduleOnce(startTime, eatTime, availabilityBlocks, kitchenTemp, preheatMin,
+    mixerType, styleKey, numItems, requestedMixingBatches, isSourdough, starterFactor, exitLeadMin, mode, hot, ball);
   // A shaped fridge spell the baker chose for this bake (bake from the fridge, the shortest warm-up, an
   // arranged take-out, Bake again's exit lead) is kept: only the plan that keeps the shaped spell may replace it.
   const shapedSpellChosen = (typeof exitLeadMin === 'number' && Number.isFinite(exitLeadMin) && exitLeadMin > 0)
     || availabilityBlocks.some(block => block.bakeFromFridge === +eatTime || block.shortWarmup === +eatTime || block.fridgeRemoval?.bake === +eatTime);
-  return selectPlanShape({
+  const select = (ball: boolean) => selectPlanShape({
     styleKey, ferm: STYLE_FERM_DEFAULTS[styleKey], kitchenTemp, isSourdough, scope: planLadder, shapedSpellChosen,
     roomAllowed: roomPlanAllowed(styleKey),
     enteredRoom: isRoomShape(exitLeadMin),
@@ -1766,7 +1766,15 @@ export function buildSchedule(
       return !!sameDayW && (+eatTime - +startTime) / 3600000 <= sameDayW.max + 0.25;
     },
     styleBoundH: () => styleMaxFinalProofHours(styleKey, kitchenTemp, true, false, 0),
-  }, build, shapeJudge(availabilityBlocks, kitchenTemp));
+  }, buildWith(ball), shapeJudge(availabilityBlocks, kitchenTemp));
+  const plan = select(true);
+  // Round 59 (owner, night rule D4): the balls' time out never adds a hands-on step between 22:00 and 07:00 the baker did
+  // not declare free (`newNightHandsOn`): where its plan has more than the plan with the generic bounds (main's), that
+  // plan stands (the guard of rule E1 and of the one-trip ladder: a candidate is taken only without more night steps).
+  if (!ballTimeOut(styleKey, kitchenTemp, isSourdough)) return plan;
+  const main = select(false);
+  const night = (p: ScheduleResult) => newNightHandsOn(p.availabilityActions ?? [], availabilityBlocks).length;
+  return night(plan) > night(main) ? main : plan;
 }
 
 function buildScheduleOnce(
@@ -1780,6 +1788,8 @@ function buildScheduleOnce(
   exitLeadMin?: PlanShape,
   proofMode: FinalProofMode = 'style',
   hotPlan: HotPlan = 'engine',
+  /** Round 59: read the balls' time out (ballTimeOut); false builds the plan with the generic bounds. */
+  ballRule = true,
 ): ScheduleResult {
   const mixingBatches = Number.isFinite(requestedMixingBatches) ? Math.max(1, Math.min(100, Math.floor(requestedMixingBatches))) : 1;
   const poachMinutes = breadPoachMinutes(styleKey, numItems);
@@ -1791,7 +1801,7 @@ function buildScheduleOnce(
   // take it only as a repair around busy times.
   const fromFridge = !poachMinutes && BAKE_FROM_FRIDGE_STYLES.has(styleKey)
     && (isSourdough || availabilityBlocks.some(block => block.bakeFromFridge === +eatTime));
-  const schedule = buildSchedulePhases(startTime, fermentationEnd, availabilityBlocks, kitchenTemp, poachMinutes ? 0 : preheatMin, mixerType, styleKey, mixingBatches, numItems, isSourdough, isSourdough ? starterFactor : 1, fromFridge, poachMinutes ? undefined : exitLeadMin, proofMode, hotPlan);
+  const schedule = buildSchedulePhases(startTime, fermentationEnd, availabilityBlocks, kitchenTemp, poachMinutes ? 0 : preheatMin, mixerType, styleKey, mixingBatches, numItems, isSourdough, isSourdough ? starterFactor : 1, fromFridge, poachMinutes ? undefined : exitLeadMin, proofMode, hotPlan, ballRule);
   schedule.divisionMinutes = divisionMinutesFor(numItems);
   const requiredCold = REQUIRED_COLD_MIN_HOURS[styleKey] ?? 0;
   if (requiredCold) {

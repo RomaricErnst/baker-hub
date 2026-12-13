@@ -64,7 +64,8 @@ test('the rows behind the exported helpers keep their answers', () => {
 
 test('buildSchedule chooses its shape through the one selection path; the old special cases are gone', () => {
   const src = read('app/utils.ts');
-  assert.match(src, /return selectPlanShape\(/);
+  // Round 59: one selection path, run once more with the generic bounds only to guard the balls' time out (night rule).
+  assert.match(src, /const select = \(ball: boolean\) => selectPlanShape\(/);
   for (const gone of ['function hotKitchenLadder', 'function simplerHotPlan', 'function styleBoundPlan', 'function keepsMainPlan', "styleKey === 'baguette'"])
     assert.ok(!src.includes(gone), gone);
   assert.match(read('app/components/SchedulePicker.tsx'), /shapeAllowed\('levainOneTripMix'/);
