@@ -9077,15 +9077,16 @@ function FermentedSchedulePicker({ onPlanSearchingChange, starterLocationAnswere
         {simpleConflicts.length>1&&<details data-clash-steps style={{margin:'-6px 0 8px'}}>
           <summary className="bh-chevron" style={{minHeight:44,display:'flex',alignItems:'center',gap:4,cursor:'pointer',fontSize:15,color:'var(--terra)'}}>{isFr?'Voir lesquelles':'See which'}</summary>
           <ul style={{margin:'0 0 4px',paddingLeft:18,display:'grid',gap:4,fontSize:15,lineHeight:1.45,color:'var(--char)'}}>
-            {/* Round 52 (P2): times on the plan's quarter-hour grid ("10:56pm" read as a typo). */}
-            {[...simpleConflicts].sort((a,b)=>+a.action.at-+b.action.at).map(conflict=><li key={conflict.action.id+':'+(+conflict.action.at)}>{simpleConflictName(conflict.action)} · {optionWhen(new Date(Math.round(+conflict.action.at/900000)*900000))}{clashReason(conflict.action.at)}</li>)}
+            {/* Round 52 (P2): times on the plan's quarter-hour grid ("10:56pm" read as a typo). Round 61 (item 14): floored, so a step
+                inside a night never reads as the minute the night ends ("7:00am (asleep)" for 6:55). */}
+            {[...simpleConflicts].sort((a,b)=>+a.action.at-+b.action.at).map(conflict=><li key={conflict.action.id+':'+(+conflict.action.at)}>{simpleConflictName(conflict.action)} · {optionWhen(new Date(Math.floor(+conflict.action.at/900000)*900000))}{clashReason(conflict.action.at)}</li>)}
           </ul>
         </details>}
         {/* Round 27 (S1, the commuter case): the plan shown is the one with the fewest steps in busy times; when even it
             feeds the starter in them, say so once (the options below are bakes whose feeds all fit). */}
         {isSourdough&&!feedFreeSeenRef.current&&simpleConflicts.some(conflict=>conflict.action.id==='starter-feed')&&<p data-no-home-cadence style={{margin:'0 0 12px',fontSize:15,lineHeight:1.5,color:'var(--char)'}}>{isFr
-          ?'Pour cette cuisson, chaque plan prévoit un rafraîchi pendant vos indisponibilités.'
-          :'For this bake, every feeding plan has a feed during your busy times.'}</p>}
+          ?`À ${fmtCardHM(pendingEatTime,true)}, chaque plan prévoit un rafraîchi pendant vos indisponibilités.`
+          :`At ${fmtCardHM(pendingEatTime,false)}, every plan puts a feed in your busy times.`}</p>/* round 61 (item 14): the bake it is about, so the free options below it never read as a contradiction */}
         {sheetSuggestions.map((simpleSuggestion,place)=><button type="button" key={+simpleSuggestion.bake} className="bh-plan-option" {...(place===0?{'data-simple-accept':''}:{'data-simple-accept-next':''})} data-suggest-bake={+simpleSuggestion.bake} style={optionCard} onClick={()=>{setSimpleMoved({from:new Date(pendingEatTime),to:+simpleSuggestion.bake});applySuggestedTarget(simpleSuggestion);}}>
           {(()=>{
             // Every option names its bake time; a moved mix is said with it, once (round 26, B2):
@@ -9144,7 +9145,7 @@ function FermentedSchedulePicker({ onPlanSearchingChange, starterLocationAnswere
               // Round 55 (Montréal: "Lot 1 · Rabat 1 · jeu. 10 déc. · 17h56"): the option says when to knead, on the quarter hour.
               : <>{isFr?'Pétrir':'Knead'} {at(new Date(Math.round(+simpleSuggestion.start/900000)*900000))}</>}</small>;
           })()}
-          {simpleSuggestion.assistance?<small style={{display:'block',fontWeight:400}}>{isFr?`${simpleSuggestion.assistance} étapes demandent quelqu’un sur place`:`${simpleSuggestion.assistance} steps need someone at home`}</small>:null}
+          {simpleSuggestion.assistance?<small style={{display:'block',fontWeight:400}}>{isFr?`${simpleSuggestion.assistance} étape${simpleSuggestion.assistance>1?'s demandent':' demande'} quelqu’un sur place`:`${simpleSuggestion.assistance} step${simpleSuggestion.assistance>1?'s need':' needs'} someone at home`}</small>:null}
           {optionLine(`bake:${+simpleSuggestion.bake}`)}
         </button>)}
         {/* A pinned mix the busy times no longer allow: the nearest mix that keeps this bake time (round 7, Task 2). */}
@@ -9314,7 +9315,7 @@ function FermentedSchedulePicker({ onPlanSearchingChange, starterLocationAnswere
     :startNowTarget?.candidate&&startNowTarget.skippedNight?<p data-start-now-note style={{fontSize:14,color:'var(--ash)',margin:'0 0 8px'}}>{isFr?'En commençant maintenant, la première cuisson tomberait la nuit : voici la première après.':'Starting now, the first bake would fall in the night: this is the first one after it.'}</p>:null;
   const todayChip=todayTarget?.candidate?<button type="button" data-today-chip key="today" onClick={()=>applySuggestedTarget(todayTarget.candidate!)}>{isFr?'Aujourd’hui':'Today'} · {fmtCardHM(todayTarget.candidate.bake,isFr)}</button>:null;
   const tooLateToday=todayTarget?.tooLateH?<p data-too-late-today style={{fontSize:14,color:'var(--ash)',margin:'0 0 8px'}}>{isFr?`Trop tard pour aujourd’hui : cette pâte demande environ ${todayTarget.tooLateH} h.`:`Too late for today: this dough needs about ${todayTarget.tooLateH} h.`}</p>:null;
-  const targetChoices=<div className="bh-target-choices">{[...(!eatTimeSet&&todayChip?[todayChip]:[]),...(!eatTimeSet&&startNowChip?[startNowChip]:[]),...shownTargets.filter(c=>eatTimeSet||!todayTarget?.candidate||c.bake.toDateString()!==todayTarget.candidate.bake.toDateString()).map(candidate=><button type="button" key={+candidate.bake} data-suggest-bake={+candidate.bake} onClick={()=>applySuggestedTarget(candidate)}>{candidate.bake.toDateString()===pendingEatTime.toDateString()&&suggestedTargets.every(other=>other.bake.toDateString()===pendingEatTime.toDateString())?fmtCardHM(candidate.bake,isFr):fmtCardDT(candidate.bake,isFr)}{candidate.assistance?<small style={{display:'block'}}>{isFr?`Vérifier ${candidate.assistance} interventions à assurer`:`Review ${candidate.assistance} steps needing cover`}</small>:null}{leverLine(candidate)&&<small style={{display:'block'}} data-suggest-levers>{leverLine(candidate)}</small>}{/* Round 61 (item 12): no second line naming the step that cleared ("Fold 2 · 7:59pm" read as the chip's title, off the quarter grid). */}</button>)]}</div>;
+  const targetChoices=<div className="bh-target-choices">{[...(!eatTimeSet&&todayChip?[todayChip]:[]),...(!eatTimeSet&&startNowChip?[startNowChip]:[]),...shownTargets.filter(c=>eatTimeSet||!todayTarget?.candidate||c.bake.toDateString()!==todayTarget.candidate.bake.toDateString()).map(candidate=><button type="button" key={+candidate.bake} data-suggest-bake={+candidate.bake} onClick={()=>applySuggestedTarget(candidate)}>{candidate.bake.toDateString()===pendingEatTime.toDateString()&&suggestedTargets.every(other=>other.bake.toDateString()===pendingEatTime.toDateString())?fmtCardHM(candidate.bake,isFr):fmtCardDT(candidate.bake,isFr)}{candidate.assistance?<small style={{display:'block'}}>{isFr?`Vérifier ${candidate.assistance} intervention${candidate.assistance>1?'s':''} à assurer`:`Review ${candidate.assistance} step${candidate.assistance>1?'s':''} needing cover`}</small>:null}{leverLine(candidate)&&<small style={{display:'block'}} data-suggest-levers>{leverLine(candidate)}</small>}{/* Round 61 (item 12): no second line naming the step that cleared ("Fold 2 · 7:59pm" read as the chip's title, off the quarter grid). */}</button>)]}</div>;
 
   // The starter's own questions. Custom levain shows them on the Starter step
   // (schedulerSection 'starter') and leaves the bake-time step to the plan.

@@ -124,6 +124,7 @@ import { yeastRowLabel, autoPctPlaceholder, roundShownPct } from '../utils/yeast
 import { choosePrefermentYeastTiming, prefermentYeastTiming, prefermentWindowMiss, normalizePrefYeastOverride, prefermentYeastStorages, prefermentMassG, prefermentYeastBounds, PREF_YEAST_MIN_PCT, PREF_YEAST_MAX_PCT, type FlourPreferment } from '../utils/prefermentYeast';
 import { buildMaestroContext, maestroBakerFacts, maestroPhases } from '../utils/maestroContext';
 import { STYLE_HYDRATION_ZONES, FALLBACK_ZONE } from '../utils/hydrationZones';
+import { hydrationWhySentence } from '../utils/hydrationWhy';
 import { volumeText, measureOf, readRecipeView, writeRecipeView, type MeasureMode, type RecipeView } from '../utils/kitchenMeasures';
 import { shortestHours } from '../utils/styleSpeed';
 import { yeastSpoonMeasure } from '../utils/yeastMeasure';
@@ -7613,18 +7614,14 @@ export default function Home() {
                     <UnitInput decimal suffix={field.unit} label={field.aria} key={`${field.aria}:${field.value}:${units}`} defaultValue={formatDecimal(shown(field.value),fr)} onBlur={e=>{const n=parseDecimal(e.target.value);const next=Math.min(field.max,Math.max(field.min,stored(n)));if(e.target.value!==''&&Number.isFinite(n)&&Math.abs(shown(next)-shown(field.value))>1e-9)field.set(temp?Math.round(next*10)/10:next);else e.target.value=formatDecimal(shown(field.value),fr);}} onKeyDown={e=>{if(e.key==='Enter'){e.preventDefault();e.currentTarget.blur();}}}/>
                   </label>
                   {'hint' in field&&field.hint&&<p data-field-hint style={{margin:'0 0 16px',fontSize:14,lineHeight:1.45,color:'var(--smoke)'}}>{field.hint}</p>}
-                  {field.set===setManualHydration&&<div style={{marginBottom:16,fontSize:14}}>{manualHydration!==undefined&&Math.abs(manualHydration-recommendedHyd)>0.005&&<button type="button" onClick={()=>setManualHydration(undefined)} style={{minHeight:44}}>{fr?'Rétablir l’hydratation conseillée':'Reset suggested hydration'}</button>}<details><summary className="bh-chevron" style={{minHeight:44,cursor:'pointer'}}>{fr?'Pourquoi cette valeur ?':'Why this value?'}</summary>{(()=>{
+                  {field.set===setManualHydration&&<div style={{marginBottom:16,fontSize:14}}>{manualHydration!==undefined&&Math.abs(manualHydration-recommendedHyd)>0.005&&<button type="button" data-hydration-reset onClick={()=>setManualHydration(undefined)} style={{minHeight:44}}>{/* Round 61 (item 13): the reset names the suggestion, so a typed 72 % reads as above the 70 % suggested, with no new line. */}{fr?`Revenir aux ${formatPercent(recommendedHyd,locale)} conseillés`:`Back to the suggested ${formatPercent(recommendedHyd,locale)}`}</button>}<details><summary className="bh-chevron" style={{minHeight:44,cursor:'pointer'}}>{fr?'Pourquoi cette valeur ?':'Why this value?'}</summary>{(()=>{
                     // One line, as a sum: "Style 62% · oven +3 · flour +2 = 67%" (14 Nov 2026 audit), from the sum the recipe
                     // uses, with the flour the recipe uses (round 9 A: an unchosen flour added "+1" the recipe did not).
-                    const sum=hydSum;const {oven,kitchen,flour}=sum;
-                    const sign=(n:number)=>`${n>0?'+':'−'}${String(Math.abs(n)).replace('.',fr?',':'.')}`;
                     // Round 58 (2): how sure the flour's share is: a measured absorption (and whose sheet) or the type alone.
                     const basis=flourChosen?flourWaterBasis(flourBlend,locale):null;
-                    const parts=[`Style ${formatPercent(sum.style,locale)}`,...(oven?[`${fr?'four':'oven'} ${sign(oven)}`]:[]),...(kitchen?[`${fr?'cuisine':'kitchen'} ${sign(kitchen)}`]:[]),...(flour?[`${basis?.measured?(fr?'farine':'flour'):(fr?'type de farine':'flour type')} ${sign(flour)}`]:[])];
-                    // One line replaces the W note (21 Nov 2026): it still says W sets the rise when the type sets the water.
-                    // Round 59: the contemporary Neapolitan's home-oven ceiling, when it lowered the sum.
-                    if(sum.cap!==undefined)parts.push(fr?`au plus ${formatPercent(sum.cap,locale)} au four domestique`:`at most ${formatPercent(sum.cap,locale)} in a home oven`);
-                    return <><p style={{margin:'4px 0 0'}}>{parts.join(' · ')} → {formatPercent(recommendedHyd,locale)}</p>
+                    // Round 61 (item 13): the sum in words, the home-oven ceiling said as a ceiling ("Your oven would add 4
+                    // points, but in a home oven this dough stays at 70% at most."), never "+4 … → 70 %".
+                    return <><p data-hydration-why style={{margin:'4px 0 0'}}>{hydrationWhySentence(hydSum,recommendedHyd,locale,!!basis?.measured)}</p>
                       {basis&&<p data-hydration-w-note data-flour-water={basis.measured?'measured':'type'} style={{margin:'4px 0 0',color:'var(--smoke)'}}>{basis.line}</p>}</>;
                   })()}</details></div>}
                   </div>;};
