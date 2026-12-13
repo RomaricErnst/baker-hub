@@ -136,7 +136,10 @@ for(const fr of [false,true])test(`${fr?'fr':'en'}: fillings by type of bread (r
  await expect(nav).toContainText(L('Optional · choose fillings','Facultatif · choisir les garnitures'));
  // A loaf to slice with tartines saved: no row, no entry, no fillings on the shopping list or in Preparation.
  await page.evaluate(()=>sessionStorage.removeItem('route-seeded'));
- const page2=await page.context().newPage();page2.on('pageerror',e=>errors.push(e.message));
+ // Batch CI: the first tab is closed first, so its own saves (the two tabs share storage) cannot reach the second
+ // (WebKit 320 FR once showed the tartine's avocado on the loaf's list; not reproduced).
+ const ctx=page.context();await page.close();
+ const page2=await ctx.newPage();page2.on('pageerror',e=>errors.push(e.message));
  await seedBread(page2,{style:'pain_campagne',fr,picks:{'tartine-avocat-oeuf':2}});
  await expect(page2.locator('[data-add-fillings]')).toHaveCount(0);
  const t2=page2.locator('.bh-bake-navigator-trigger:visible').first();await t2.tap();
