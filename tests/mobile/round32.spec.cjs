@@ -101,6 +101,8 @@ for(const lang of ['en','fr']){
 
 // (3) Weekday daytimes 9am–6pm, a Neapolitan for Thu 7:30pm, Keep: the Recipe said "Take the dough out at 5:00pm, when
 //     you're free" while the plan row read "during a busy time". The line now follows the row's rule.
+//     Round 59: a Neapolitan's balls now leave the fridge after work (their time out), so the busy take-out is read on a
+//     New York pizza, as the round 59 unit tests do.
 test.describe('round 32 (en) busy exit',()=>{
  test.use({timezoneId:'Asia/Singapore',locale:'en-GB'});
  test('3: no "when you’re free" for a take-out inside a busy time',async({page})=>{
@@ -108,7 +110,7 @@ test.describe('round 32 (en) busy exit',()=>{
   const errors=[];page.on('pageerror',e=>errors.push(e.message));
   await start(page,SGT('2026-12-02T11:00'),'en');
   await page.getByRole('button',{name:'Pizza',exact:true}).tap();
-  await page.getByRole('button',{name:'Classic Neapolitan',exact:true}).tap();
+  await page.getByRole('button',{name:/^New York/}).tap();
   await page.getByRole('button',{name:/^Quantity →$/}).tap();
   await page.locator('.bh-step-actions:visible [data-bh-forward]:visible, .bh-batch-actions:visible [data-bh-forward]:visible').first().tap();
   const k=page.locator('[data-kitchen-slider]:visible');if(await k.count())await page.locator('.bh-batch-actions:visible [data-bh-forward]:visible').tap();

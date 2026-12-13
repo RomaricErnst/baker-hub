@@ -47,8 +47,9 @@ for(const locale of ['en','fr']){
   // anything is kept (item 1).
   await bake.fill('2026-11-27T11:30');
   // Round 21 (rule E1): the plan kneads at the calculated 8:00pm (a proof fit, the balls in before the night); main kneaded
-  // 7:45pm for a one-trip plan whose 11:00pm fridge step sat in the baker's night.
-  await expect.poll(settledHour(page),{timeout:30000,intervals:[250]}).toBe('Thu 20:00');
+  // 7:45pm for a one-trip plan whose 11:00pm fridge step sat in the baker's night. Round 59 (the balls' time out of the
+  // fridge re-derives the calculated plan and its amount): 8:30pm.
+  await expect.poll(settledHour(page),{timeout:30000,intervals:[250]}).toBe('Thu 20:30');
   const editor=page.locator('[data-entry-night-where="editor"]:visible');
   await expect(editor).toHaveCount(1,{timeout:30000});
   await expect(editor).toContainText(fr?/Ce planning a/:/This plan has/);

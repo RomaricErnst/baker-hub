@@ -49,11 +49,12 @@ for(const lang of ['en','fr']){
    await expect(fridge).toHaveCount(1);
    const style=await fridge.evaluate(e=>{const c=getComputedStyle(e);return {size:parseFloat(c.fontSize),italic:c.fontStyle,color:c.color};});
    expect(style.size).toBeGreaterThanOrEqual(13);expect(style.italic).toBe('normal');
-   // The night: hatched, named once, "Nothing to do until 3:30pm"; no step count, no "Work".
+   // The night: hatched, named once, "Nothing to do until 5:15pm" (round 59: the balls' time out of the fridge, 2 h 15 at
+   // 20 °C; was 3:30pm); no step count, no "Work".
    await expect(line.locator('[data-line-busy-label]')).toHaveCount(1);
    // Round 44: one dark line, 15 px, weight 500.
    const busyLine=line.locator('[data-line-busy-label]');
-   await expect(busyLine).toHaveText(L(/^Asleep \d+(:\d\d)?(am|pm)–7am · nothing to do until 3:30pm$/,/^Sommeil \d+h(\d\d)?–7h · rien à faire avant 15h30$/)); // round 52: the start too
+   await expect(busyLine).toHaveText(L(/^Asleep \d+(:\d\d)?(am|pm)–7am · nothing to do until 5:15pm$/,/^Sommeil \d+h(\d\d)?–7h · rien à faire avant 17h15$/)); // round 52: the start too
    const bs=await busyLine.evaluate(e=>{const c=getComputedStyle(e);return {size:parseFloat(c.fontSize),weight:Number(c.fontWeight),color:c.color};});
    expect(bs.size).toBeGreaterThanOrEqual(15);expect(bs.weight).toBeGreaterThanOrEqual(500);expect(bs.color).toBe('rgb(43, 36, 32)');
    await expect(line).not.toContainText(/\bWork\b|travail|\d+ steps?\b|\d+ étapes?/);
@@ -114,8 +115,9 @@ for(const lang of ['en','fr']){
    const bar=page.locator('.bh-bake-navigator-trigger:visible').first();
    // Round 44 (owner B): one line at 320 px, the countdown on the line, the whole sentence for screen readers.
    await expect(bar.locator('[aria-hidden="true"]').filter({hasText:L('In the fridge · out','Au frigo · sortie')}).first()).toBeVisible();
-   await expect(bar.locator('[data-navigator-tail]')).toHaveText(L(' 3:30pm',' 15h30'));
-   await expect(bar.locator('[data-navigator-sr]')).toHaveText(L('Now: in the fridge · out at 3:30pm, in 5 h 30','Maintenant : au frigo · sortie à 15h30, dans 5 h 30'));
+   // Round 59: the take-out is 5:15pm (the balls' time out of the fridge; was 3:30pm).
+   await expect(bar.locator('[data-navigator-tail]')).toHaveText(L(' 5:15pm',' 17h15'));
+   await expect(bar.locator('[data-navigator-sr]')).toHaveText(L('Now: in the fridge · out at 5:15pm, in 7 h 15','Maintenant : au frigo · sortie à 17h15, dans 7 h 15'));
    const oneLineBar=async()=>{const r=await page.locator('.bh-navigator-current:visible').first().evaluate(e=>{const l=e.querySelector('.bh-navigator-line');const t=e.querySelector('[data-navigator-tail]');const a=l.getBoundingClientRect(),b=t?t.getBoundingClientRect():a;return {top:Math.abs(a.top-b.top),lines:Math.round(a.height/parseFloat(getComputedStyle(l).lineHeight))};});expect(r.top).toBeLessThan(4);expect(r.lines).toBeLessThanOrEqual(1);};
    await oneLineBar();
    const line=page.locator('[data-navigator-line]:visible');
@@ -123,8 +125,8 @@ for(const lang of ['en','fr']){
    // Round 46 (C): the strip replaces the dots: the dough's places in words, a Now tick and the time left; no step
    // dots, no counts, no caption (steps live in Preparation). Screen readers hear the bar's sentence.
    await expect(line.locator('[data-strip-now]')).toHaveCount(1);
-   // Round 48 (7): "Now · 5 h 30 until <the next step>" above the bar.
-   await expect(line.locator('[data-strip-left]')).toHaveText(L(/^5 h 30 until \S/,/^\S.* dans 5 h 30$/)) // round 50 (9): Now said once;
+   // Round 48 (7): "Now · 7 h 15 until <the next step>" above the bar (round 59: the take-out at 5:15pm; was 5 h 30).
+   await expect(line.locator('[data-strip-left]')).toHaveText(L(/^7 h 15 until \S/,/^\S.* dans 7 h 15$/)) // round 50 (9): Now said once;
    // Round 50 (9): widths in proportion to time; at 320 px the fridge may keep only its length ("18 h 15").
    await expect(line.locator('[data-strip-seg="fridge"]')).toContainText(L(/Fridge|\d+\s?h/,/Frigo|\d+\s?h/));
    await expect(line.locator('[data-line-dot], [data-line-caption], [data-line-count]')).toHaveCount(0);
