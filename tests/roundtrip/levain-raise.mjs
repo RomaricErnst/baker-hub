@@ -63,9 +63,24 @@ async function run(o){
  return out;
 }
 
-// Her bake: raised, kept, nothing hands-on in busy time, green, levain build before work.
-const her=await run({busy:'weekdays+nights',remount:true});
-assert.ok(her.kept&&her.valid,'Saturday 10:00 kept with a valid plan');
+// Round 61e (item 1, owner 14 Dec 2026): Custom takes the bedtime bulk retard too, so her Saturday 10:00 now plans at the
+// default levain: mixed Friday evening, the bulk into the fridge at 23:00, shaped on waking, no raise (Simple already
+// did, round 28 B2). The raise is exercised at Saturday 8:00, where shaping on waking is too late for the bake.
+{
+ const ten=await run({busy:'weekdays+nights',remount:true});
+ assert.ok(ten.kept&&ten.valid,'Saturday 10:00 kept with a valid plan');
+ assert.equal(ten.rec.autoPct,undefined,'no raise: the bulk retard plans it at the default levain');
+ assert.deepEqual(ten.busyFeeds,[],'no starter step in busy time');
+ assert.equal(ten.tr?.pill,'green');
+ assert.equal(+ten.s.coldRetardStart,+new Date(2026,10,20,23,0),'the bulk into the fridge at bedtime');
+ assert.ok(!ten.s.coldRetard2Start,'one fridge spell');
+ assert.ok(ten.remount.valid&&ten.remount.start===ten.rec.start&&ten.remount.events===ten.rec.events,'remount keeps it');
+ console.log('Sat 10:00, Custom',fmt(+new Date(ten.rec.start)),'retard',fmt(+ten.s.coldRetardStart));
+}
+const SAT8=+new Date(2026,10,21,8,0);
+// Her bake at 8:00: raised, kept, nothing hands-on in busy time, green, levain build before work.
+const her=await run({busy:'weekdays+nights',remount:true,bake:SAT8});
+assert.ok(her.kept&&her.valid,'Saturday 8:00 kept with a valid plan');
 assert.equal(her.conflicts,0,'no listed clash');
 assert.deepEqual(her.busyFeeds,[],'no starter step in busy time');
 assert.ok(her.rec.autoPct>22.5&&her.rec.autoPct<=30,`raised levain ${her.rec.autoPct}`);
@@ -85,8 +100,8 @@ console.log('her bake',her.rec.autoPct+'%',fmt(mix),'build',fmt(build.t),'shape'
 // raise no longer follow flour strength, so the planner tries the same ladder and keeps the
 // bake with a raised levain in the same range; the starter's ready band is the same too.
 for(const ftm of [0.75,1.35]){
- const f=await run({busy:'weekdays+nights',ftm});
- assert.ok(f.kept&&f.valid,`ftm ${ftm}: Saturday 10:00 kept`);
+ const f=await run({busy:'weekdays+nights',ftm,bake:SAT8});
+ assert.ok(f.kept&&f.valid,`ftm ${ftm}: Saturday 8:00 kept`);
  assert.deepEqual(f.busyFeeds,[],`ftm ${ftm}: no starter step in busy time`);
  assert.ok(f.rec.autoPct>22.5&&f.rec.autoPct<=30,`ftm ${ftm}: raised levain ${f.rec.autoPct}`);
  const fmix=+new Date(f.rec.start);
@@ -97,13 +112,13 @@ for(const ftm of [0.75,1.35]){
 }
 
 // A baker-entered 20 % is never raised: the requested bake does not fit, another day is offered.
-const typed=await run({busy:'weekdays+nights',bakerPct:20});
+const typed=await run({busy:'weekdays+nights',bakerPct:20,bake:SAT8});
 assert.equal(typed.rec.autoPct,undefined,'a baker-entered % is not raised');
-assert.ok(!typed.valid,'no valid plan for Saturday 10:00 at 20 %');
+assert.ok(!typed.valid,'no valid plan for Saturday 8:00 at 20 %');
 assert.ok(typed.choices>0,'another bake time is offered');
 
 // Not enough starter for the raise: the default % stays and the bake is not kept.
-const short=await run({busy:'weekdays+nights',raiseFits:false});
+const short=await run({busy:'weekdays+nights',raiseFits:false,bake:SAT8});
 assert.equal(short.rec.autoPct,undefined,'no raise without enough starter');
 assert.ok(!short.valid);
 
