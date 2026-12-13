@@ -131,7 +131,8 @@ test('photos: one per pizza for the style, listed by the generated manifest, nev
   const listed=fs.readdirSync(path.join(ROOT,'public/pizzas')).filter(f=>/--[a-z_]+\.webp$/.test(f));
   a.equal(listed.length,Object.values(PIZZA_STYLE_PHOTOS).flat().length,'every style photo is in the manifest');
   a.equal(img.approvedPizzaImage('margherita','contemporary'),'/pizzas/margherita--contemporary.webp');
-  a.equal(img.approvedPizzaImage('margherita','newyork'),'/pizzas/margherita.webp');
+  a.equal(img.approvedPizzaImage('margherita','newyork'),'/pizzas/margherita--newyork.webp');
+  a.equal(img.approvedPizzaImage('ny_pepperoni_slice','newyork'),'/pizzas/ny_pepperoni_slice.webp'); // its home style: the pizza's own photo
   a.equal(img.approvedPizzaImage('margherita'),'/pizzas/margherita.webp');
   for(const f of ['app/components/ToppingSelector.tsx'])a.match(read(f),/approvedPizzaImage\(pizza\.id, styleKey\)/);
   a.match(read('app/components/pizzaParty/BakeTab.tsx'),/approvedPizzaImage\(pizzaId, styleKey\)/);
