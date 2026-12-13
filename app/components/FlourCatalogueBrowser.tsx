@@ -3,7 +3,7 @@ import {useEffect,useRef,useState} from 'react';
 import {useLocale} from 'next-intl';
 import {FLOUR_DB,FLOUR_PHOTO_PROVENANCE,publishedW,type FlourEntry} from '@/lib/flourDatabase';
 import {FLOUR_DATA,ALL_STYLES,type FlourKey,type FlourBlend,type WSource} from '../data';
-import {percentRange,formatPercent} from '../utils/units';
+import {percentRange,formatPercent,shoppingPlace} from '../utils/units';
 import {type RiseBand,riseBand,riseFitText,riseChipLabel,riseNote} from '../utils/riseBand';
 import {planFit} from '../utils/flourFit';
 
@@ -129,7 +129,7 @@ export default function FlourCatalogueBrowser({onChoose,onChooseW,recommendedIds
  };
  const fr=useLocale()==='fr',[query,setQuery]=useState(''),[brand,setBrand]=useState(''),[type,setType]=useState(''),[country,setCountry]=useState('');const firstLimit=Math.min(riseChips?6:4,recommendedIds.filter(id=>FLOUR_DB.some(f=>f.id===id&&f.brand!=='Generic'&&f.bagImage)).length)||4;const [limit,setLimit]=useState(firstLimit);const [bandState,setBandState]=useState<RiseBand|null>(bandProp??null);const band=bandProp!==undefined?bandProp:bandState;const setBand=(b:RiseBand|null)=>{setBandState(b);onBandChange?.(b);};const locale=fr?'fr':'en';
  const catalog=FLOUR_DB.filter(f=>f.brand!=='Generic'&&(!!f.bagImage||f.addedRound===58)) /* round 58: research additions have no photo yet */,filtersActive=!!(brand||type||country||band),active=!!query||filtersActive;
- const ordered=orderFlourCatalogue(catalog,recommendedIds);
+ const ordered=orderFlourCatalogue(catalog,recommendedIds,readerFlourCountry());
  const noGluten=glutenFreeQuery(query);
  const filtered=noGluten?[]:ordered.filter(f=>matchesFlour(f,query)&&(!brand||brandOption(f.brand)===brand)&&(!type||flourTypeOption(f.type)===type)&&(!country||f.country===country)&&(!band||!!query.trim()||riseBand(catalogueW(f))===band)); // round 50 (10): a typed name is found whatever the rise chip
  const visible = blendMode && recommendedIds.length>0 && !active && limit<=4 ? filtered.filter(f=>recommendedIds.includes(f.id)) : filtered;
@@ -162,7 +162,14 @@ export default function FlourCatalogueBrowser({onChoose,onChooseW,recommendedIds
  <div style={{display:'flex',flexWrap:'wrap',gap:10,margin:'12px 0'}}><button type="button" onClick={onScan} style={{minHeight:44,padding:'10px 12px',border:'1px solid var(--border)',borderRadius:9,fontSize:14}}>{fr?'Scanner mon sac':'Scan my bag'}</button><button type="button" onClick={onGeneric} style={{minHeight:44,padding:'10px 12px',border:'1px solid var(--border)',borderRadius:9,fontSize:14}}>{fr?'Saisir ma farine':'Enter my flour'}</button></div>
  </div>;
 }
-export function orderFlourCatalogue(catalog:FlourEntry[],recommendedIds:string[]){
+/** Round 61 (item 19: French flours for a Chicago reader, US brands first for a Melbourne one): with the reader's country,
+ *  the suggestions keep their place, and within the suggestions and within the rest the reader's own flours come first,
+ *  then Italian ones (pizza flours sold everywhere), then the others, each group in the catalogue's order. */
+export function orderFlourCatalogue(catalog:FlourEntry[],recommendedIds:string[],readerCountry?:string|null){
  const rank=new Map(recommendedIds.map((id,index)=>[id,index]));
- return [...catalog].sort((a,b)=>(rank.get(a.id)??Infinity)-(rank.get(b.id)??Infinity));
+ const home=(f:FlourEntry)=>!readerCountry?0:f.country===readerCountry?0:f.country==='it'?1:2;
+ return [...catalog].sort((a,b)=>Number(!rank.has(a.id))-Number(!rank.has(b.id))||home(a)-home(b)||(rank.get(a.id)??Infinity)-(rank.get(b.id)??Infinity));
 }
+const READER_COUNTRY:Record<string,string>={us:'us',uk:'uk',australia:'au',france:'fr',canada:'ca',singapore:'sg'};
+/** The flour catalogue's country code for the reader's place (menu choice, else the browser's region); null when none. */
+export function readerFlourCountry():string|null{try{return READER_COUNTRY[shoppingPlace()]??null;}catch{return null;}}

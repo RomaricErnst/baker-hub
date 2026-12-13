@@ -74,10 +74,12 @@ const STONE_GUIDE: OvenGuide = {
   },
 };
 
+// Round 61 (owner decision A, 14 Dec): Simple asks no oven, so the standard oven's words suit any home oven: a baking
+// sheet works just fine, a stone or steel is a light invitation, never a correction.
 const STANDARD_GUIDE: OvenGuide = {
   high: {
-    en: ['≈ 8–10 min, upper-middle rack. If pale, finish briefly under the broiler, watching continuously.', 'An upside-down baking sheet, well preheated, gets close to a stone.'],
-    fr: ['≈ 8–10 min, grille médiane-haute. Si elle reste pâle, finir brièvement sous le gril en surveillant sans interruption.', "Une plaque retournée et bien préchauffée s'approche de l'effet pierre."],
+    en: ['≈ 8–10 min, upper-middle rack. If pale, finish briefly under the broiler, watching continuously.', 'A well-preheated baking sheet works just fine; a stone or steel, if you have one, browns the base a little faster.'],
+    fr: ['≈ 8–10 min, grille médiane-haute. Si elle reste pâle, finir brièvement sous le gril en surveillant sans interruption.', "Une plaque bien préchauffée convient très bien ; une pierre ou un acier, si vous en avez un, dore le dessous un peu plus vite."],
   },
   mid: {
     en: ['≈ 9–11 min, upper-middle rack.', 'A short broil at the very end brings back colour if needed.'],
