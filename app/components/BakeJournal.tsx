@@ -268,7 +268,7 @@ export function JournalEntrySheet({ entry: initial, units, signedIn, onClose, on
             {asking
               ? <AskMaestro stepId="after-bake" stepTitle={locale === 'fr' ? 'Après la cuisson' : 'After the bake'} label={locale === 'fr' ? 'Une question sur cette fournée ?' : 'A question about this bake?'}
                   styleKey={current.styleKey ?? ''} kitchenTemp={current.kitchenTemp ?? 20} prefermentType={current.session?.prefermentType} locale={locale}
-                  ovenType={current.session?.ovenType ?? undefined} recipeContext={journalMaestroContext(current)} autoFocus />
+                  ovenType={current.session?.ovenType ?? undefined} recipeContext={journalMaestroContext(current, locale, units)} units={units} autoFocus />
               : <button type="button" data-journal-ask-open onClick={() => setAsking(true)} style={{ minHeight: 44, padding: '10px 0', border: 'none', background: 'transparent', color: 'var(--terra)', font: 'inherit', fontSize: 15, textDecoration: 'underline', textUnderlineOffset: 3, cursor: 'pointer' }}>{locale === 'fr' ? 'Poser une question sur cette fournée' : 'Ask about this bake'}</button>}
           </div>
 

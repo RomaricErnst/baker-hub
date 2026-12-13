@@ -756,7 +756,9 @@ export function askPlaceholder(stepId: string, fr: boolean): string {
 
 // ── Ask Maestro — a question about this step, in words (24 Nov 2026 round 18: photo verdicts were wrong
 // too often to keep, so Maestro reads no photos). ─────────
-export function AskMaestro({ stepId, stepTitle, styleKey, kitchenTemp, prefermentType, locale, ovenType, recipeContext, stepFacts, stepAt, autoFocus = false, label }: {
+export function AskMaestro({ stepId, stepTitle, styleKey, kitchenTemp, prefermentType, locale, ovenType, recipeContext, stepFacts, stepAt, autoFocus = false, label, units: unitsProp }: {
+  /** Round 61 (item 1): the reader's units where the box sits outside the guide (the rating sheet). */
+  units?: UnitSystem;
   /** Round 60 (d): the box's own question line (the rating sheet asks about the bake, not a step). */
   label?: string;
   stepId: string; stepTitle: string; styleKey: string; kitchenTemp: number;
@@ -767,7 +769,8 @@ export function AskMaestro({ stepId, stepTitle, styleKey, kitchenTemp, prefermen
   stepAt?: number;
 }) {
   // The baker's units go with the question (round 28, H4: an imperial baker got °C in the answer).
-  const units = useContext(UnitsCtx);
+  const unitsCtx = useContext(UnitsCtx);
+  const units = unitsProp ?? unitsCtx;
   const [q, setQ] = useState('');
   const [answer, setAnswer] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -784,7 +787,7 @@ export function AskMaestro({ stepId, stepTitle, styleKey, kitchenTemp, prefermen
     setLoading(true); setError(null); setAnswer(null);
     try {
       const body = JSON.stringify({ question, stepId, stepTitle, styleKey, kitchenTemp, prefermentType, locale, ovenType, recipeContext, stepFacts: stepFacts?.() || undefined, units,
-        now: maestroWhen(new Date()), stepAt: stepAt !== undefined ? maestroStepWhen(new Date(stepAt), new Date()) : undefined });
+        now: maestroWhen(new Date(), l), stepAt: stepAt !== undefined ? maestroStepWhen(new Date(stepAt), new Date(), l) : undefined });
       // A token from before a deployment or past its time: one fresh try, silently (askPost).
       const res = await askPost('bake-coach', body);
       const data = await res.json().catch(() => ({}));

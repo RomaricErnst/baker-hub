@@ -9,20 +9,49 @@ import { yeastSpoonMeasure } from './yeastMeasure';
 import { prefermentFlourByPart } from './recipeStages';
 import type { UnitSystem } from './units';
 import * as flourCatalogueModule from '../../lib/flourCatalogue.json';
+import { STYLE_HYDRATION_ZONES } from './hydrationZones';
 
 /** A moment for Maestro, in the baker's local time and in English (round 31, item 1: Maestro said "tonight" for a feed
- *  nine days away): "Thursday 10 December 2026, 7:00pm". */
-export function maestroWhen(d: Date): string {
+ *  nine days away): "Thursday 10 December 2026, 7:00pm". Round 61 (item 1): the clock the baker reads, "19h00" in French. */
+export function maestroWhen(d: Date, locale = 'en'): string {
   const day = d.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).replace(',', '');
-  const time = d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }).replace(/\s/g, '').toLowerCase();
-  return `${day}, ${time}`;
+  return `${day}, ${maestroClock(d, locale)}`;
+}
+/** A clock time as the baker reads it: "7:00pm" in English, "19h00" in French (round 61, item 1: Sam read "07:15", a UTC
+ *  24-hour time, for his 6:15pm preheat). Always the device's local time. */
+export function maestroClock(d: Date, locale = 'en'): string {
+  if (locale.startsWith('fr')) return `${d.getHours()}h${String(d.getMinutes()).padStart(2, '0')}`;
+  return d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }).replace(/\s/g, '').toLowerCase();
 }
 /** The step's planned moment with how far it is, by calendar day: "… (today)", "(tomorrow)", "(in 9 days)", "(2 days ago)". */
-export function maestroStepWhen(at: Date, now: Date): string {
+export function maestroStepWhen(at: Date, now: Date, locale = 'en'): string {
   const day = (d: Date) => Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86400000;
   const n = day(at) - day(now);
   const rel = n === 0 ? 'today' : n === 1 ? 'tomorrow' : n === -1 ? 'yesterday' : n > 1 ? `in ${n} days` : `${-n} days ago`;
-  return `${maestroWhen(at)} (${rel})`;
+  return `${maestroWhen(at, locale)} (${rel})`;
+}
+
+/** Who reads the answer (round 61, item 1: Dana, en-US imperial, got "21°C", "14:40" and "900g"): the language, the clock
+ *  and the units, one line the route reads as well as the model. */
+export function readerLine(locale = 'en', units: UnitSystem = 'metric'): string {
+  const fr = locale.startsWith('fr');
+  return `READER: ${fr ? 'French' : 'English'}; clock times as ${fr ? '19h00 (24-hour, French)' : '7:00pm (12-hour)'}; units ${units === 'imperial' ? 'imperial (°F, ounces)' : 'metric (°C, grams)'}. Every time in this context is the baker's local time.`;
+}
+/** The reader's units back out of a context (the route's side of `readerLine`). */
+export function contextUnits(context: unknown): UnitSystem | undefined {
+  if (typeof context !== 'string') return undefined;
+  const m = context.match(/^READER: .*units (imperial|metric)/m);
+  return m ? m[1] as UnitSystem : undefined;
+}
+
+/** The app's own hydration range for the style and the recipe's water (round 61, item 1: Maestro judged Julien's 72 %
+ *  Nuvola dough against a catalogue estimate of 62–68 %, while Fine-tune showed the style's 65–73 %). */
+export function hydrationLine(styleKey: string | null | undefined, hydration: number | null | undefined): string {
+  const zone = styleKey ? STYLE_HYDRATION_ZONES[styleKey] : undefined;
+  if (!zone || hydration == null || !Number.isFinite(hydration)) return '';
+  const h = Math.round(hydration * 10) / 10;
+  const where = h > zone.classicMax + 0.05 ? `above it (the app accepts up to ${zone.advancedMax}% for experienced bakers)` : h < zone.classicMin - 0.05 ? 'below it' : 'within it';
+  return `\nHYDRATION: the app's classic range for this style is ${zone.classicMin}–${zone.classicMax}%; this recipe uses ${h}%, ${where}. Judge the water against this range, not a general figure.`;
 }
 
 /** The MEASURES line of the context: the app's own spoon and cup values, each tagged with its ingredient so the route
@@ -58,7 +87,7 @@ function maestroHours(h: number): string {
 }
 
 type ScheduleTimes = Pick<ScheduleResult, 'totalColdHours' | 'totalRTHours'> & Partial<Pick<ScheduleResult,
-  'bulkFermStart' | 'bakeStart' | 'coldRetardStart' | 'coldRetardEnd' | 'coldRetard1Start' | 'coldRetard1End' | 'coldRetard2Start' | 'coldRetard2End'>>;
+  'bulkFermStart' | 'bakeStart' | 'coldRetardStart' | 'coldRetardEnd' | 'coldRetard1Start' | 'coldRetard1End' | 'coldRetard2Start' | 'coldRetard2End' | 'divideBallTime'>>;
 
 /** "2 h 45 min", "16 h 30 min", "4 h": a span to the quarter hour. */
 function span(ms: number): string {
@@ -68,7 +97,9 @@ function span(ms: number): string {
 
 /** The dough's phases from the mix to the bake, in the order they happen, with their real lengths (round 23,
  *  item 6: "17h cold; 6h room-temp" was read back as "17 hours cold first, then 6 hours at room temperature",
- *  for a plan of 2 h 45 at room temperature, 16 h 30 in the fridge, then 4 h out before the bake). */
+ *  for a plan of 2 h 45 at room temperature, 16 h 30 in the fridge, then 4 h out before the bake).
+ *  Round 61 (item 1: Maestro called Dana's shaped proof the rise "before shaping"): with the shaping time, each phase
+ *  says whether it is the bulk (before shaping) or the shaped dough, and the shaping is named between them. */
 export function maestroPhases(schedule: ScheduleTimes | null | undefined): string | null {
   const start = schedule?.bulkFermStart ? +schedule.bulkFermStart : NaN, end = schedule?.bakeStart ? +schedule.bakeStart : NaN;
   if (!Number.isFinite(start) || !Number.isFinite(end) || !(end > start)) return null;
@@ -76,15 +107,30 @@ export function maestroPhases(schedule: ScheduleTimes | null | undefined): strin
   if (!pairs.some(([a, b]) => a && b)) pairs.push([schedule!.coldRetardStart, schedule!.coldRetardEnd]);
   const spells = pairs.filter((p): p is [Date, Date] => !!p[0] && !!p[1] && +p[1] > +p[0]).map(([a, b]) => [Math.max(start, +a), Math.min(end, +b)] as const)
     .filter(([a, b]) => b > a).sort((x, y) => x[0] - y[0]);
-  const parts: string[] = [];
+  const segs: { cold: boolean; a: number; b: number }[] = [];
   let at = start;
   for (const [a, b] of spells) {
-    if (a > at) parts.push(`room temperature ${span(a - at)}`);
-    parts.push(`fridge ${span(b - Math.max(a, at))}`);
+    if (a > at) segs.push({ cold: false, a: at, b: a });
+    segs.push({ cold: true, a: Math.max(a, at), b });
     at = Math.max(at, b);
   }
-  if (end > at) parts.push(spells.length ? `room temperature ${span(end - at)} before the bake` : `room temperature ${span(end - at)}`);
-  return `from mixing to baking, in this order: ${parts.join(', then ')}`;
+  if (end > at) segs.push({ cold: false, a: at, b: end });
+  const shape = schedule?.divideBallTime ? +schedule.divideBallTime : NaN;
+  if (!Number.isFinite(shape) || shape <= start || shape >= end) {
+    const parts = segs.map((g, i) => g.cold ? `fridge ${span(g.b - g.a)}` : `room temperature ${span(g.b - g.a)}${i === segs.length - 1 && spells.length ? ' before the bake' : ''}`);
+    return `from mixing to baking, in this order: ${parts.join(', then ')}`;
+  }
+  // Split at the shaping: the bulk before it, the shaped dough after it (a segment under 15 min is dropped).
+  const parts: string[] = [];
+  for (const g of segs) {
+    for (const [a, b, shaped] of [[g.a, Math.min(g.b, shape), false], [Math.max(g.a, shape), g.b, true]] as const) {
+      if (b - a < 15 * 60000) continue;
+      if (shaped && !parts.some(p => p === 'shaping')) parts.push('shaping');
+      parts.push(`${shaped ? 'shaped dough' : 'bulk rise (before shaping)'} ${g.cold ? 'in the fridge' : 'at room temperature'} ${span(b - a)}`);
+    }
+  }
+  if (!parts.includes('shaping')) parts.push('shaping');
+  return `from mixing to baking, in this order: ${parts.join(', then ')}, then the bake`;
 }
 
 export interface MaestroContextInput {
@@ -194,27 +240,30 @@ export function buildMaestroContext(input: MaestroContextInput): string | undefi
   const now = input.now ?? new Date();
   const steps = (input.starterSteps ?? []).filter(e => starterWords[e.kind] && Number.isFinite(+new Date(e.time)))
     .sort((a, b) => +new Date(a.time) - +new Date(b.time))
-    .map(e => `${starterWords[e.kind]}${e.feedingRatio && e.kind !== 'fridge_in' && e.kind !== 'fridge_out' ? ` 1:${e.feedingRatio}:${e.feedingRatio}` : ''} ${maestroStepWhen(new Date(e.time), now)}${+new Date(e.time) < +now ? ' (done or past)' : ''}`);
+    .map(e => `${starterWords[e.kind]}${e.feedingRatio && e.kind !== 'fridge_in' && e.kind !== 'fridge_out' ? ` 1:${e.feedingRatio}:${e.feedingRatio}` : ''} ${maestroStepWhen(new Date(e.time), now, locale)}${+new Date(e.time) < +now ? ' (done or past)' : ''}`);
   const starterLine = recipe.sourdough && steps.length ? `\nSTARTER STEPS (the plan's own, in order; the next feed is the first one not past): ${steps.join('; ')}.` : '';
 
   return `Computed recipe estimates and settings, not measurements or proof of correctness.
 DOUGH: ${dough.join('; ')}.
 SCHEDULE: ${sched.join('; ')}.
-LEAVENING: ${leaven.join('; ')}.${starterLine}${method}${styleLine}${measuresLine(maestroMeasures({ recipe, prefermentType, locale, units, measure }))}
+LEAVENING: ${leaven.join('; ')}.${starterLine}${method}${styleLine}${hydrationLine(styleKey, hydration)}${measuresLine(maestroMeasures({ recipe, prefermentType, locale, units, measure }))}
+${readerLine(locale, units)}
 Actual dough condition and equipment may differ from these estimates.`;
 }
 
 // ── Round 60 (d, FB gap 1: "my bake went wrong, why?") ──────────────────────────────────────────────
-type CatalogueRow = { brand: string; name: string; hydration?: [number, number] | null };
+type CatalogueRow = { brand: string; name: string; hydration?: [number, number] | null; hydrationPublished?: boolean; sourcing?: Record<string, { tier?: string } | undefined> };
 const FLOUR_ROWS: CatalogueRow[] = (((flourCatalogueModule as unknown as { default?: unknown }).default ?? flourCatalogueModule) as unknown as CatalogueRow[]);
 
-/** The indicative water range a named catalogue flour carries ("Caputo Nuvola" → [62, 68]), else null. */
+/** The water range a named catalogue flour's mill publishes, else null. Round 61 (item 1): only a published range, as
+ *  the flour's Details card (`flourWaterDetail`); Nuvola's 62–68 % is the catalogue's estimate and is not given. */
 export function catalogueWaterRange(name: string | null | undefined): [number, number] | null {
   if (!name) return null;
   const plain = (s: string) => s.replace(/[’‘]/g, "'").trim().toLowerCase();
   const n = plain(name);
   const row = FLOUR_ROWS.find(f => plain(`${f.brand} ${f.name}`) === n);
-  return row?.hydration && row.hydration.length === 2 ? row.hydration : null;
+  const tier = row?.sourcing?.hydration?.tier;
+  return row?.hydration && row.hydration.length === 2 && row.hydrationPublished && (tier === 'mill' || tier === 'specialist') ? row.hydration : null;
 }
 
 /** Facts Maestro needs to explain a result: the flour's own water range against the recipe's water, and a yeast amount
@@ -225,18 +274,20 @@ export function maestroBakerFacts(input: {
 }): string {
   const lines: string[] = [];
   const range = catalogueWaterRange(input.flourName);
-  if (range && input.hydrationPct != null) lines.push(`FLOUR WATER: ${input.flourName} is listed at ${range[0]}–${range[1]}% water (indicative, not a mill measurement); this recipe uses ${Math.round(input.hydrationPct)}%.`);
+  if (range && input.hydrationPct != null) lines.push(`FLOUR WATER: ${input.flourName}'s mill suggests ${range[0]}–${range[1]}% water; this recipe uses ${Math.round(input.hydrationPct)}%.`);
   const y = input.yeast;
   if (y) lines.push(`YEAST THE BAKER TYPED: ${y.typedPct}% ${y.name}${y.calculatedPct != null ? `; calculated for this plan: ${Math.round(y.calculatedPct * 1000) / 1000}%` : ''}; ${y.applied ? 'the plan was re-timed for the typed amount' : 'no plan held the typed amount, so the recipe uses the calculated amount'}.`);
   return lines.join('\n');
 }
 
-/** One finished bake, for the question box on its rating sheet: what was made, how, and how the baker rated it. */
+/** One finished bake, for the question box on its rating sheet: what was made, how, and how the baker rated it.
+ *  Round 61 (item 1): the steps in the baker's local time and clock (Sam read "07:15" for his 6:15pm preheat: the UTC
+ *  ISO time), the phases with their stage names, the app's hydration range and the reader's units. */
 export function journalMaestroContext(entry: {
   styleKey?: string | null; numItems?: number; itemWeight?: number; kitchenTemp?: number | null; eatTime?: number | null; rating?: number | null; note?: string;
   session?: { prefermentType?: string; fridgeTemp?: number; ovenType?: string | null; mixerType?: string | null; yeastType?: string | null; startTime?: number | null; flourBlend?: unknown; yeastPctOverride?: number;
-    computedRecipe?: { flour: number; water: number; salt: number; hydration: number; yeastGrams: number | null; coldH: number; rtH: number; timelineSteps?: Array<{ time: number; label: string }> } | null } | null;
-}): string {
+    computedRecipe?: { flour: number; water: number; salt: number; hydration: number; yeastGrams: number | null; coldH: number; rtH: number; phases?: string; timelineSteps?: Array<{ time: number; label: string }> } | null } | null;
+}, locale = 'en', units: UnitSystem = 'metric'): string {
   const s = entry.session ?? {};
   const r = s.computedRecipe;
   const brand = (s.flourBlend as { brandProduct?: string } | null | undefined)?.brandProduct;
@@ -248,17 +299,20 @@ export function journalMaestroContext(entry: {
   }
   if (brand) dough.push(`flour: ${brand}`);
   const plan: string[] = [];
-  if (r) plan.push(`about ${Math.round(r.rtH)}h at room temperature and ${Math.round(r.coldH)}h in the fridge`);
+  if (r?.phases) plan.push(r.phases);
+  else if (r) plan.push(`about ${Math.round(r.rtH)}h at room temperature and ${Math.round(r.coldH)}h in the fridge`);
   if (entry.kitchenTemp != null) plan.push(`kitchen ${Math.round(entry.kitchenTemp)}°C`);
   if (s.fridgeTemp != null) plan.push(`fridge ${s.fridgeTemp}°C`);
   if (s.prefermentType && s.prefermentType !== 'none') plan.push(`preferment ${s.prefermentType}`);
   if (s.ovenType) plan.push(`oven ${s.ovenType}`);
   if (s.mixerType) plan.push(`kneading ${s.mixerType}`);
-  const steps = (r?.timelineSteps ?? []).slice(0, 12).map(st => `${st.label} ${new Date(st.time).toISOString().slice(0, 16).replace('T', ' ')}`);
+  const dayWord = (d: Date) => d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
+  const steps = (r?.timelineSteps ?? []).slice(0, 12).map(st => { const d = new Date(st.time); return `${st.label} ${dayWord(d)} ${maestroClock(d, locale)}`; });
   const facts = maestroBakerFacts({ flourName: brand, hydrationPct: r?.hydration ?? null });
   return `THIS BAKE IS FINISHED; the baker asks about the result. Planned settings, not measurements.
 DOUGH: ${dough.join('; ')}.
-PLAN: ${plan.join('; ')}.${steps.length ? `\nSTEPS (planned): ${steps.join('; ')}.` : ''}${facts ? `\n${facts}` : ''}
+PLAN: ${plan.join('; ')}.${steps.length ? `\nSTEPS (planned, in order): ${steps.join('; ')}.` : ''}${facts ? `\n${facts}` : ''}${hydrationLine(entry.styleKey, r?.hydration)}
+${readerLine(locale, units)}
 BAKER'S RATING: ${entry.rating != null ? `${entry.rating}/5` : 'not rated'}.${entry.note ? `\nBAKER'S NOTE: ${entry.note.slice(0, 600)}` : ''}
-Answer what most likely went wrong given these facts, and the one change to try next time.`;
+Answer what most likely went wrong given these facts and the baker's note, and the one change to try next time.`;
 }

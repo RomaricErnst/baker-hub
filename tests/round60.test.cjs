@@ -34,17 +34,19 @@ test('(c) Customize after Simple walks the Custom pages; Update recipe on Fine-t
 });
 
 test('(d) Maestro: the flour\'s water range and the typed yeast; a finished bake\'s context',()=>{
-  a.deepEqual(M.catalogueWaterRange('Caputo Nuvola'),[62,68]);
+  // Round 61 (item 1): only a mill-published range (Nuvola's 62–68 % is the catalogue's estimate).
+  a.equal(M.catalogueWaterRange('Caputo Nuvola'),null);
+  a.deepEqual(M.catalogueWaterRange('Petra 5063'),[55,70]);
   a.equal(M.catalogueWaterRange('Unknown flour'),null);
-  const facts=M.maestroBakerFacts({flourName:'Caputo Nuvola',hydrationPct:60,yeast:{typedPct:0.17,calculatedPct:0.45,applied:false,name:'instant'}});
-  a.match(facts,/FLOUR WATER: Caputo Nuvola is listed at 62–68% water .*this recipe uses 60%\./);
+  const facts=M.maestroBakerFacts({flourName:'Petra 5063',hydrationPct:60,yeast:{typedPct:0.17,calculatedPct:0.45,applied:false,name:'instant'}});
+  a.match(facts,/FLOUR WATER: Petra 5063's mill suggests 55–70% water; this recipe uses 60%\./);
   a.match(facts,/YEAST THE BAKER TYPED: 0\.17% instant; calculated for this plan: 0\.45%; no plan held the typed amount/);
   a.equal(M.maestroBakerFacts({flourName:null,hydrationPct:60}),'');
   const ctx=M.journalMaestroContext({styleKey:'neapolitan',numItems:4,itemWeight:260,kitchenTemp:19,rating:2,note:'balls flattened',
-    session:{prefermentType:'none',fridgeTemp:6,ovenType:'home_oven_standard',mixerType:'hand',yeastType:'instant',flourBlend:{brandProduct:'Caputo Nuvola'},
+    session:{prefermentType:'none',fridgeTemp:6,ovenType:'home_oven_standard',mixerType:'hand',yeastType:'instant',flourBlend:{brandProduct:'Petra 5063'},
       computedRecipe:{flour:600,water:390,salt:17,hydration:65,yeastGrams:0.9,coldH:24,rtH:3,timelineSteps:[{time:Date.parse('2026-12-10T10:00Z'),label:'Start Dough'}]}}});
   a.match(ctx,/THIS BAKE IS FINISHED/);a.match(ctx,/hydration 65%/);a.match(ctx,/BAKER'S RATING: 2\/5/);a.match(ctx,/BAKER'S NOTE: balls flattened/);
-  a.match(ctx,/FLOUR WATER: Caputo Nuvola is listed at 62–68%/);
+  a.match(ctx,/FLOUR WATER: Petra 5063's mill suggests 55–70%/);
   // The Recipe keeps Fine-tune's verdict as one line of its note.
   a.match(page,/This recipe uses the calculated \$\{bakerPct\(used,fr\)\}\./);
   a.match(read('app/components/BakeJournal.tsx'),/data-journal-ask-open/);
