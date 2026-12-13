@@ -52,6 +52,8 @@ import { Rail, Dot, Part, GUTTER } from './BakeLine';
 import { formatClock, roundToQuarter, usReader, ukReader, fahrenheitFirst, ukOvenText } from '../utils/units';
 
 interface BakeGuideProps extends WaterSettingsProps, CompletionActions {
+  /** Round 61 (item 4): every Baking & serving step done, the button opens this bake's rating sheet. */
+  onRate?: () => void;
   /** Round 46 (B): what Your plan's line reads besides the steps: the busy times and the preferment. */
   lineBlocks?: { from: Date; to: Date; label?: string }[];
   linePreferment?: { at: Date; name: string } | null;
@@ -1021,7 +1023,7 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
   afterSteps, onBackToRecipe, backSection, onOverviewChange, onNavigateToPizzaParty, pizzaActionLabel, pizzasChosen, onNavigateToFillings, fillingsActionLabel, onPrepareFillings, recipe, simpleMode, addSeeds,
   phase, active = true, onClockStep, onNavigateToCooking, onStepCount, maestroFacts, onNavigateToPreparation, progressTarget, pizzaDiameterCm,
   progressScope, previousNote, mixDoneAt, prefDoneAt, mixDoneStated, prefDoneStated, bakeEnd, onMixTimeChange, onPrefTimeChange,
-  lineBlocks, linePreferment,
+  lineBlocks, linePreferment, onRate,
 }: BakeGuideProps) {
   const u = units ?? 'metric';
   const l = locale === 'fr' ? 'fr' : 'en';
@@ -2064,6 +2066,15 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
       }
     }
     const early = false;
+    // Round 61 (item 4: "Resume cooking →" with every step ticked): once every Baking & serving step is done, the
+    // button is the rating ("Rate this bake →"), the bake's last thing to do; its sheet holds Bake again.
+    if (phase === 'cooking' && onRate) {
+      const cooking = clockSteps().filter(st => st.phase === 'cooking');
+      if (cooking.length && cooking.every(st => st.done || stepIsDone(st.step))) {
+        const rate = oneLineCta(l === 'fr' ? 'Noter cette fournée' : 'Rate this bake');
+        return <button type="button" data-guide-next data-guide-rate className={rate.className} aria-label={rate['aria-label']} onClick={onRate} style={{...NEXT_CTA,minHeight:48}}>{rate.children}</button>;
+      }
+    }
     // Round 30: one line at 320 px beside "‹ Courses" (« Commencer la prép… » was cut). French says the verb
     // (the page is Préparation / Cuisson & service); Go to shows the step it opens, its name says "Go to".
     const label = phase==='cooking' ? (Array.from(doneSteps).some(index=>stepRefs.current[index]?.dataset.guidePhase==='cooking') ? (l==='fr'?'Reprendre la cuisson':breadGuide?'Resume baking':'Resume cooking') : (l==='fr'?(breadGuide?`Cuire ${breadNoun}`:'Commencer la cuisson'):breadGuide?`Bake ${breadNoun}`:'Start cooking')) : phasePositions.current.preparation ? (l==='fr'?'Reprendre':'Resume preparation') : (l==='fr'?'Commencer':'Start preparation');

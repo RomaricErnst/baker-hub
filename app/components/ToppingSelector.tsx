@@ -1,5 +1,5 @@
 'use client';
-import { NY_TOPPING_AREA } from '../lib/toppingDatabase';
+import { toppingMultiplier } from '../lib/toppingDatabase';
 import { defaultShoppingLocation, browserLanguage } from '../utils/units';
 import { BackLabel } from './BackLabel';
 import { pizzaShoppingWeightNote } from '../lib/ingredientWeights';
@@ -484,7 +484,7 @@ export function PizzaIngredientDetails({pizza,locale,styleKey}: {pizza: Pizza; l
         {ingredients.map(ingredient => {
           const note = stylePrepNote(ingredient, style) || ingredient.prepNote;
           const quantity = ingredient.qtyPerPizza;
-          const multiplier = style ? ingredient.qtyMultiplierByStyle?.[style] ?? (style === 'newyork' ? NY_TOPPING_AREA : 1) : 1;
+          const multiplier = toppingMultiplier(ingredient, style);
           return <div key={ingredient.id} style={{padding:'8px 0',borderBottom:'1px solid var(--border)'}}>
             <div style={{display:'flex',justifyContent:'space-between',gap:12,fontSize:14}}><strong>{ingredient.name[l]}</strong><span style={{whiteSpace:'nowrap',flexShrink:0}}>{quantity ? pizzaQty(quantity.amount * multiplier,quantity.unit,locale) : ''}</span></div>
             {note && <p style={{fontSize:13,lineHeight:1.5,margin:'4px 0'}}>{note[l]}</p>}
@@ -878,9 +878,7 @@ export function buildShoppingList(
       }
       const item = ingredientMap[ing.id];
       if (ing.qtyPerPizza) {
-        const multiplier = styleKey
-          ? ((ing as import('../lib/toppingTypes').Ingredient).qtyMultiplierByStyle?.[styleKey as import('../lib/toppingTypes').StyleKey] ?? (styleKey === 'newyork' ? NY_TOPPING_AREA : 1))
-          : 1;
+        const multiplier = toppingMultiplier(ing as import('../lib/toppingTypes').Ingredient, styleKey);
         const prev = item.totalAmount ?? 0;
         item.totalAmount = prev + ing.qtyPerPizza.amount * qty * multiplier;
         // A counted piece with its own noun reads as one amount: "2 cloves", not "2 pcs" over "cloves".

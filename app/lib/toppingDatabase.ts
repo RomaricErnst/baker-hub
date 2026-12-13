@@ -4891,3 +4891,10 @@ export function getPizzaById(id: string): Pizza | undefined {
 /** A New York pie is 35 cm across, the toppings' amounts are for about 30 cm (round 28: 100 g of mozzarella on a 35 cm
  *  pie, 133 g on a 30 cm Neapolitan): the amounts scale with the area, (35/30)², rounded to the twentieth. */
 export const NY_TOPPING_AREA = Math.round((35 / 30) ** 2 * 20) / 20;
+
+/** One topping's amount factor for the style (round 61, item 3: the oven sheet read the 30 cm amounts while Shopping bought
+ *  the New York ×1.35): the ingredient's own style multiplier, else the New York area, else 1. Every list reads it. */
+export function toppingMultiplier(ing: { qtyMultiplierByStyle?: Partial<Record<string, number>> }, styleKey: string | null | undefined): number {
+  if (!styleKey) return 1;
+  return ing.qtyMultiplierByStyle?.[styleKey] ?? (styleKey === 'newyork' ? NY_TOPPING_AREA : 1);
+}

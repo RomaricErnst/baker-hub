@@ -227,7 +227,7 @@ export function journalBakeInProgress(entry: Pick<JournalEntry, 'eatTime'>, now 
 export function dueJournalEntry(now = Date.now()): JournalEntry | null {
   let best: { entry: JournalEntry; wait: number } | null = null;
   for (const entry of listJournal()) {
-    if (entry.eatTime == null || !journalBakeInProgress(entry, now) || entry.session?.bakedDone) continue;
+    if (entry.eatTime == null || !journalBakeInProgress(entry, now) || journalBakeFinished(entry)) continue;
     const s = entry.session as { startTime?: unknown; prefOffsetH?: unknown; prefermentType?: unknown };
     const start = finite(s.startTime);
     const pref = start != null && s.prefermentType !== 'none' && s.prefermentType !== 'levain' && finite(s.prefOffsetH) ? start - (s.prefOffsetH as number) * 3600000 : null;
@@ -287,6 +287,14 @@ export function guidePlanSnapshot(id: string, locale?: string): { locale: string
   }) };
 }
 
+/** A bake that is finished for home (round 61, item 4: Julien rated his pizzas at 22:30 and home still read "Now: Bake
+ *  the pizzas · since 20:00"): marked baked, rated, or every guide step ticked. The time rules stay where they are. */
+export function journalBakeFinished(entry: JournalEntry): boolean {
+  if (entry.session?.bakedDone || entry.rating != null) return true;
+  const plan = guidePlanSnapshot(entry.id);
+  return !!plan && plan.steps.length > 0 && plan.steps.every(step => step.done);
+}
+
 export function liveJournalBakes(now = Date.now(), locale?: string): LiveJournalBake[] {
   const rows: LiveJournalBake[] = [];
   for (const entry of listJournal()) {
@@ -295,7 +303,7 @@ export function liveJournalBakes(now = Date.now(), locale?: string): LiveJournal
     const pick = plan ? rowStep(plan.steps, now) : null;
     // Over: marked baked, every guide step ticked, or two hours past the bake time. Unrated, it stays as "Rate"
     // (never a stale step such as "Cuisson et dégustation" at 9h15 at 10:00).
-    const over = !!entry.session.bakedDone || entry.eatTime + 2 * 3600000 <= now || (!!plan && !pick && entry.eatTime <= now);
+    const over = journalBakeFinished(entry) || entry.eatTime + 2 * 3600000 <= now || (!!plan && !pick && entry.eatTime <= now);
     if (over) {
       if (entry.rating == null && entry.eatTime <= now && now - entry.eatTime < RATE_ROW_MS) rows.push({ entry, at: entry.eatTime, label: null, current: false, rate: true });
       continue;

@@ -1,6 +1,6 @@
 'use client';
 import { useState, useEffect } from 'react';
-import { PIZZAS, DESSERT_PIZZAS, getCustomPizzaList, NY_TOPPING_AREA } from '../../lib/toppingDatabase';
+import { PIZZAS, DESSERT_PIZZAS, getCustomPizzaList, toppingMultiplier } from '../../lib/toppingDatabase';
 import { stylePrepNote, type Ingredient, type IngredientUnit } from '../../lib/toppingTypes';
 import BottomActions from '../BottomActions';
 import { BackLabel } from '../BackLabel';
@@ -141,7 +141,7 @@ export default function PrepTab({ locale, selectedPizzas, onGoToBake, onGoToShop
         };
       }
       if (ing.qtyPerPizza) {
-        const multiplier = styleKey ? ((ing as any).qtyMultiplierByStyle?.[styleKey] ?? (styleKey === 'newyork' ? NY_TOPPING_AREA : 1)) : 1;
+        const multiplier = toppingMultiplier(ing, styleKey);
         taskMap[taskKey].totalAmount = (taskMap[taskKey].totalAmount ?? 0) + ing.qtyPerPizza.amount * qty * multiplier;
         taskMap[taskKey].unit = ing.qtyPerPizza.unit;
       }

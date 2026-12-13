@@ -86,7 +86,7 @@ import { flourShoppingName } from '../lib/flourGuidance';
 import { prefersBroiler } from '../utils/ovenWords';
 import { clockMark } from '../utils/guideProgress';
 import { ovenBusyMinutes, bakeEndAt, ovenClash, nextFreeOvenShift, ovenBusyClause, ovenUseEnd, ovenFreeAt, ovenTakenAt, type OvenUse } from '../utils/ovenWindow';
-import { listJournal, recordGeneratedBake, refreshCurrentJournalSnapshot, forgetCurrentJournalBake, setCurrentJournalId, currentJournalId, getJournalEntry, dueJournalEntry, liveJournalBakes, mergeSharedJarRows, homeJournalRows, guidePlanSnapshot, journalDueStep, type JournalEntry, type LiveJournalBake } from '../lib/localJournal';
+import { listJournal, recordGeneratedBake, refreshCurrentJournalSnapshot, forgetCurrentJournalBake, setCurrentJournalId, currentJournalId, getJournalEntry, dueJournalEntry, liveJournalBakes, mergeSharedJarRows, homeJournalRows, guidePlanSnapshot, journalDueStep, journalBakeFinished, type JournalEntry, type LiveJournalBake } from '../lib/localJournal';
 import { deleteJournalPhotos } from '../lib/journalPhotos';
 import { archiveLocalBake, preservePreviousBake, acceptCurrentSessionStorage, clearSession, loadSession, saveSession, serializeStarterEvents, restoreStarterEvents, normalizeMixingBatches, normalizeFlourTarget, stashAuthIntent, readAuthIntent, clearAuthIntent, type SessionData } from '../lib/session';
 import { upsertBakeEvent } from '../lib/supabase/saveBakeEvent';
@@ -1715,7 +1715,10 @@ export default function Home() {
   // A setup not finished yet sits under the bakes under way, so it is not lost behind them.
   const pendingSetupRow = showLiveRows && !!pendingSession && !pendingSession.recipeGenerated && !!pendingSession.styleKey;
   // A bake that is over (baked, or three hours past its time) is offered again, not resumed.
-  const pendingOver = !!pendingSession?.recipeGenerated && (!!pendingSession.bakedDone || (!!pendingSession.eatTime && +new Date(pendingSession.eatTime) + 3 * 3600000 < Date.now()));
+  // Round 61 (item 4): the bake's journal entry rated, or every step ticked, is over too (home read "Now: Bake the pizzas"
+  // after the rating); its rating shows on the card.
+  const pendingJournal = (() => { if (!pendingSession?.recipeGenerated) return null; try { const id = currentJournalId(); return id ? getJournalEntry(id) : null; } catch { return null; } })();
+  const pendingOver = !!pendingSession?.recipeGenerated && (!!pendingSession.bakedDone || (!!pendingSession.eatTime && +new Date(pendingSession.eatTime) + 3 * 3600000 < Date.now()) || (!!pendingJournal && journalBakeFinished(pendingJournal)));
   const pendingFinished = !dueEntry && pendingOver;
   const [localSaveConflict, setLocalSaveConflict] = useState(false);
   useEffect(() => {
@@ -6623,6 +6626,7 @@ export default function Home() {
                       <span style={{ color: 'var(--smoke)' }}>
                         {/* The day and time travel together: FR never leaves "19h30" alone on a line. */}
                         {locale === 'fr' ? ` · ${pendingFinished ? 'cuisson du' : 'cuisson'}\u00a0${when.replace(/ /g, '\u00a0')}` : ` · ${pendingFinished ? 'baked' : 'bake'}\u00a0${when.replace(/ /g, '\u00a0')}`}
+                        {pendingFinished && pendingJournal?.rating != null && <span data-home-rated>{fr ? ` · notée\u00a0${pendingJournal.rating}/5` : ` · rated\u00a0${pendingJournal.rating}/5`}</span>}
                       </span>
                     )}
                   </>
@@ -7236,7 +7240,7 @@ export default function Home() {
                   progressScope={journalId} mixDoneAt={mixExecution?.actualAt??(execution?.method==='none'?execution.actualAt:null)} prefDoneAt={execution&&execution.method!=='none'?execution.actualAt:null} mixDoneStated={!!(mixExecution?.stated??(execution?.method==='none'&&execution.stated))} prefDoneStated={!!(execution&&execution.method!=='none'&&execution.stated)} bakeEnd={recipeBakeEnd}
                   onMixTimeChange={at=>{if(mixExecution||execution?.method!=='none')markMixMade(at);else markPreparationMade(at);}} onPrefTimeChange={markPreparationMade} previousNote={previousNote}
                   progressTarget={(destination==='protocol'&&protocolView==='dough'||destination==='service'&&serviceView==='dough')?guideProgressTarget:null} onClockStep={setGuideClock} lineBlocks={blocks} linePreferment={planLine.preferment}
-                  phase={destination==='service'?'cooking':'preparation'}
+                  phase={destination==='service'?'cooking':'preparation'} onRate={()=>setJournalRequest(v=>v+1)}
                   active={destination==='protocol'&&protocolView==='dough'||destination==='service'&&serviceView==='dough'}
                   onNavigateToCooking={()=>{setServiceView('dough');openDestination('service');}}
                   onPrepareFillings={hasFillings?()=>{setProtocolView('fillings');openDestination('protocol');}:undefined}
@@ -8126,7 +8130,7 @@ export default function Home() {
                   progressScope={journalId} mixDoneAt={mixExecution?.actualAt??(execution?.method==='none'?execution.actualAt:null)} prefDoneAt={execution&&execution.method!=='none'?execution.actualAt:null} mixDoneStated={!!(mixExecution?.stated??(execution?.method==='none'&&execution.stated))} prefDoneStated={!!(execution&&execution.method!=='none'&&execution.stated)} bakeEnd={recipeBakeEnd}
                   onMixTimeChange={at=>{if(mixExecution||execution?.method!=='none')markMixMade(at);else markPreparationMade(at);}} onPrefTimeChange={markPreparationMade} previousNote={previousNote}
                   progressTarget={(destination==='protocol'&&protocolView==='dough'||destination==='service'&&serviceView==='dough')?guideProgressTarget:null} onClockStep={setGuideClock} lineBlocks={blocks} linePreferment={planLine.preferment}
-                  phase={destination==='service'?'cooking':'preparation'}
+                  phase={destination==='service'?'cooking':'preparation'} onRate={()=>setJournalRequest(v=>v+1)}
                   active={destination==='protocol'&&protocolView==='dough'||destination==='service'&&serviceView==='dough'}
                   onNavigateToCooking={()=>{setServiceView('dough');openDestination('service');}}
                   onPrepareFillings={hasFillings?()=>{setProtocolView('fillings');openDestination('protocol');}:undefined}

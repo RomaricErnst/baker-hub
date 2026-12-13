@@ -4,7 +4,8 @@ import JourneyCompletion, { type CompletionActions } from '../JourneyCompletion'
 import { approvedPizzaImage } from '../../lib/approvedPizzaImage';
 import { useState, useEffect } from 'react';
 import { useTranslations } from 'next-intl';
-import { PIZZAS, DESSERT_PIZZAS, getCustomPizzaList, type Pizza } from '../../lib/toppingDatabase';
+import { PIZZAS, DESSERT_PIZZAS, getCustomPizzaList, toppingMultiplier, type Pizza } from '../../lib/toppingDatabase';
+import { spoonTotalNote } from '../ToppingSelector';
 import type { StyleKey, IngredientCategory, Ingredient } from '../../lib/toppingTypes';
 import { createClient } from '@/app/lib/supabase/client';
 import { uploadPhoto, ALLOWED_MIME_TYPES } from '@/app/lib/photoUpload';
@@ -342,6 +343,17 @@ export default function BakeTab({ onBack, backLabel, maestroContext, selectedPiz
   }
 
   const getImageSrc = (pizzaId: string) => approvedPizzaImage(pizzaId, styleKey);
+  // Round 61 (item 3): one pizza's amounts at the style's size, as Shopping bought them (a New York pie is ×1.35 of the
+  // 30 cm amounts: 135 g of mozzarella, not 100 g); a spoon or slice note follows the grams.
+  const sheetQty = (ing: Ingredient) => {
+    const q = ing.qtyPerPizza!;
+    const m = toppingMultiplier(ing, styleKey);
+    const raw = l === 'fr' ? q.noteFR : q.noteEN;
+    if (m === 1) return { amount: fmtQtyUnit(q.amount, q.unit, l === 'fr'), note: raw };
+    const scaled = q.amount * m;
+    const amount = q.unit === 'g' || q.unit === 'ml' ? fmtQtyUnit(Math.round(scaled), q.unit, l === 'fr') : fmtQtyUnit(Math.round(scaled * 2) / 2, q.unit, l === 'fr');
+    return { amount, note: spoonTotalNote(raw, q.amount, scaled, q.unit, l === 'fr') ?? raw };
+  };
 
   function handleImageError(e: React.SyntheticEvent<HTMLImageElement>, _pizzaId: string) {
     e.currentTarget.style.display = 'none';
@@ -699,19 +711,15 @@ export default function BakeTab({ onBack, backLabel, maestroContext, selectedPiz
                             fontFamily: 'var(--font-ui)',
                             fontSize: '12px', color: 'var(--smoke)',
                           }}>
-                            {fmtQtyUnit(ing.qtyPerPizza.amount, ing.qtyPerPizza.unit, l === 'fr')} {t('perPizza')}
+                            {sheetQty(ing).amount} {t('perPizza')}
                           </span>
-                          {(l === 'fr'
-                            ? ing.qtyPerPizza.noteFR
-                            : ing.qtyPerPizza.noteEN) && (
+                          {sheetQty(ing).note && (
                             <span style={{
                               fontFamily: 'var(--font-ui)',
                               fontSize: '11px', color: 'var(--smoke)',
                               opacity: 0.70, fontStyle: 'italic',
                             }}>
-                              {l === 'fr'
-                                ? ing.qtyPerPizza.noteFR
-                                : ing.qtyPerPizza.noteEN}
+                              {sheetQty(ing).note}
                             </span>
                           )}
                         </div>
@@ -781,19 +789,15 @@ export default function BakeTab({ onBack, backLabel, maestroContext, selectedPiz
                             fontFamily: 'var(--font-ui)',
                             fontSize: '12px', color: 'var(--smoke)',
                           }}>
-                            {fmtQtyUnit(ing.qtyPerPizza.amount, ing.qtyPerPizza.unit, l === 'fr')} {t('perPizza')}
+                            {sheetQty(ing).amount} {t('perPizza')}
                           </span>
-                          {(l === 'fr'
-                            ? ing.qtyPerPizza.noteFR
-                            : ing.qtyPerPizza.noteEN) && (
+                          {sheetQty(ing).note && (
                             <span style={{
                               fontFamily: 'var(--font-ui)',
                               fontSize: '11px', color: 'var(--smoke)',
                               opacity: 0.70, fontStyle: 'italic',
                             }}>
-                              {l === 'fr'
-                                ? ing.qtyPerPizza.noteFR
-                                : ing.qtyPerPizza.noteEN}
+                              {sheetQty(ing).note}
                             </span>
                           )}
                         </div>
