@@ -58,7 +58,8 @@ test('4: the context lists the plan’s starter steps with their days, the next 
 // ── 5. A counter starter is not sent back to the fridge ────────────────────────────────────────────────────────────
 test('5: "return it to the fridge" only for a fridge-kept starter', () => {
   const out = read('app/components/RecipeOutput.tsx');
-  assert.match(out, /\{starterLocation === 'rt'\n\s+\? \(isFr \? 'Après avoir prélevé votre levain, rafraîchissez le reste\.' : 'After taking your starter, feed what remains\.'\)/);
+  // Round 60 (g): the counter line adds the jar between bakes (fridge, weekly).
+  assert.match(out, /\{starterLocation === 'rt'\n\s+\? \(isFr \? 'Après avoir prélevé votre levain, rafraîchissez le reste\. Entre deux fournées[^']*' : 'After taking your starter, feed what remains\. Between bakes, keep it in the fridge and feed it weekly\.'\)/);
 });
 
 // ── 6–8. No scale: cups for the starter card, the recipe's volume lines in Preparation, the yeast's spoon first ─────

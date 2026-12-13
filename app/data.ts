@@ -309,7 +309,7 @@ export const OVEN_TYPES = {
   },
   home_oven_standard: {
     name: 'Home oven (standard)',
-    nameFr: 'Four domestique standard',
+    nameFr: 'Four de cuisine', // round 60 (f): « domestique standard » read as any home oven, the pizza oven's « traditionnel » as this one
     emoji: '🏠',
     image: '/images/approved/equipment-v2/home-oven-standard.webp',
     desc: 'Best for thicker styles.',
@@ -394,7 +394,7 @@ export const BREAD_OVEN_TYPES = {
   },
   standard_bread: {
     name: 'Standard home oven',
-    nameFr: 'Four domestique standard',
+    nameFr: 'Four de cuisine', // round 60 (f): « domestique standard » read as any home oven, the pizza oven's « traditionnel » as this one
     emoji: '🏠',
     desc: 'Best for enriched breads.',
     descFr: 'Idéal pour pains enrichis.',

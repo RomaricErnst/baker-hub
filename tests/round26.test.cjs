@@ -60,8 +60,9 @@ test('B2: with no busy times the plan is exactly the style\'s own', () => {
 
 test('B2: options name their bake time and two options giving one plan are one', () => {
   const picker = read('app/components/SchedulePicker.tsx');
-  assert.match(picker, /`Mix at \$\{at\(new Date\(mixAt\)\)\}, bake at/); // round 52 (P2)
-  assert.match(picker, /`Pétrir à \$\{at\(new Date\(mixAt\)\)\}, cuire à/); // round 52 (P2)
+  // Round 60 (h): the mix shown on the quarter hour (mixShown).
+  assert.match(picker, /`Mix at \$\{at\(mixShown\)\}, bake at/); // round 52 (P2)
+  assert.match(picker, /`Pétrir à \$\{at\(mixShown\)\}, cuire à/); // round 52 (P2)
   assert.doesNotMatch(picker, /`Start mixing \$\{at\(cleared\.at\)\}`/);
   assert.match(picker, /\.filter\(\(c,i,all\)=>all\.findIndex\(o=>\+o\.bake===\+c\.bake&&\+o\.start===\+c\.start&&o\.prefHours===c\.prefHours\)===i\)/);
   assert.doesNotMatch(picker, /final mixer loads|dernières pétrissées sortent/);

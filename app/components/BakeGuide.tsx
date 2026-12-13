@@ -41,7 +41,8 @@ import { getBreadProtocol } from '../utils/breadProfiles';
 import { firstBatchFoldMinutes, scheduledFoldMinutes } from '../utils/scheduleFolds';
 import { leanBreadBake, guideUnitText, guideWeightText, type RoundsTakeOut } from '../utils/leanBreadBake';
 import { panPizzaGuide, isPanPizzaStyle } from '../utils/panPizza';
-import { needsScaleHelp, yeastSpoonMeasure, DILUTION_BASE_YEAST_G } from '../utils/yeastMeasure';
+import { needsScaleHelp, yeastSpoonMeasure, DILUTION_BASE_YEAST_G, SCALE_HELP_BELOW_G } from '../utils/yeastMeasure';
+import { prefermentDilution } from '../utils/prefermentDose';
 import { cupsLine, volumeShown, volumeText, CUP_MIN_G, freshYeastMeasure, yeastSpoonDilution } from '../utils/kitchenMeasures';
 import { commercialDilution } from '../utils';
 import { RECORDED_ON_PLAN_MS } from '../utils/bakeExecution';
@@ -2170,7 +2171,10 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
                 // Round 48 (3): with Cups on, measured: the spoon, else the dilution in spoons.
                 if(measure==='noScale'){const sp=noScaleYeastSpoon(pf.prefYeastGrams,pf.prefYeastType ?? 'instant');const dil=sp?null:yeastSpoonDilution(pf.prefYeastGrams,pf.prefYeastType ?? 'instant',u,l);
                   return l==='fr'?`Mesurez la farine, l’eau et ${dose} de ${yeast.toLowerCase()}${sp?` (${sp})`:''}.${dil?` ${dil}`:''}`:`Measure the flour, water and ${dose} ${yeast.toLowerCase()}${sp?` (${sp})`:''}.${dil?` ${dil}`:''}`;}
-                return needsScaleHelp(pf.prefYeastGrams)?(l==='fr'?`Pesez la farine et l’eau. ${dose} de ${yeast.toLowerCase()} : utilisez la dilution de la recette.`:`Weigh flour and water. ${dose} ${yeast.toLowerCase()}: use the dilution in the Recipe.`):(l==='fr'?`Pesez la farine, l’eau et ${dose} de ${yeast.toLowerCase()}.`:`Weigh the flour, water and ${dose} ${yeast.toLowerCase()}.`);})(),note:''},
+                // Round 60 (i, audit): the dilution here, in the step that uses it (it pointed back to the Recipe).
+                const dil=needsScaleHelp(pf.prefYeastGrams)?prefermentDilution(pf.prefYeastGrams,pf.prefWater,SCALE_HELP_BELOW_G):null;const g1=(g:number)=>formatPrefermentDose(g,l);
+                if(dil)return l==='fr'?`Pesez la farine. Mélangez ${DILUTION_BASE_YEAST_G} g de ${yeast.toLowerCase()} dans ${DILUTION_BASE_YEAST_G*99} g d’eau, remuez, prélevez ${g1(dil.solutionGrams)} de ce mélange (${dose} de levure), puis ajoutez ${g1(dil.remainingWaterGrams)} d’eau.`:`Weigh the flour. Stir ${DILUTION_BASE_YEAST_G} g ${yeast.toLowerCase()} into ${DILUTION_BASE_YEAST_G*99} g water, take ${g1(dil.solutionGrams)} of this mix (${dose} yeast), then add ${g1(dil.remainingWaterGrams)} water.`;
+                return needsScaleHelp(pf.prefYeastGrams)?(l==='fr'?`Pesez la farine et l’eau. ${dose} de ${yeast.toLowerCase()} : pesez-la sur une balance au 0,01 g.`:`Weigh flour and water. ${dose} ${yeast.toLowerCase()}: weigh it on a 0.01 g scale.`):(l==='fr'?`Pesez la farine, l’eau et ${dose} de ${yeast.toLowerCase()}.`:`Weigh the flour, water and ${dose} ${yeast.toLowerCase()}.`);})(),note:''},
               {bold:isPoolish ? (l === 'fr' ? 'Mélangez jusqu’à disparition de la farine sèche.' : 'Stir until no dry flour remains.') : (l === 'fr' ? 'Mélangez pour humidifier toute la farine ; gardez une texture grumeleuse.' : 'Mix to moisten all the flour; keep a rough, lumpy texture.'),note:''},
               {bold:l === 'fr' ? 'Couvrez le récipient et laissez de la place pour la levée.' : 'Cover the container and leave room for expansion.',note:''},
               {bold:recipe?.preferment?.cold ? (l === 'fr' ? `Placez au réfrigérateur jusqu’à ${formatPlanTime(bgMixStart, _fmtLocale)}.` : `Refrigerate until ${formatPlanTime(bgMixStart, _fmtLocale)}.`) : chillPoolishAt ? (l==='fr'?`Laissez mûrir à température ambiante jusqu’à ${formatPlanTime(chillPoolishAt,l)}, puis placez le poolish au réfrigérateur.`:`Let the poolish ripen at room temperature until ${formatPlanTime(chillPoolishAt,l)}, then refrigerate it.`) : !isPoolish ? (l === 'fr' ? `Laissez mûrir dans un endroit frais (16–18 °C) jusqu’à ${formatPlanTime(bgMixStart, _fmtLocale)}.` : `Let it ripen in a cool spot (16–18 °C) until ${formatPlanTime(bgMixStart, _fmtLocale)}.`) : (l === 'fr' ? 'Laissez à température ambiante selon ce planning.' : 'Leave at room temperature according to this plan.'),
@@ -2217,9 +2221,9 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
             <Steps items={feeding ? [
               ...(shared ? [{bold: shared.line, note: ''}] : []),
               {bold: l === 'fr' ? `Délayez ${displayWeight(eventSeed,u,l)} de levain dans ${displayWeight(eventPart,u,l)} d’eau, puis incorporez ${displayWeight(eventPart,u,l)} de farine.` : `Mix ${displayWeight(eventSeed,u,l)} starter, ${displayWeight(eventPart,u,l)} flour and ${displayWeight(eventPart,u,l)} water.`, note: `1:${eventRatio}:${eventRatio}`+(measure === 'noScale' ? feedCups(eventSeed, eventPart) : '')},
-              {bold: l === 'fr' ? 'Couvrez le récipient et marquez le niveau.' : 'Cover the container and mark the level.', note: l === 'fr' ? `Laissez à ${displayTemp(kitchenTemp, u)}.` : `Keep at ${displayTemp(kitchenTemp, u)}.`},
+              {bold: l === 'fr' ? 'Couvrez le récipient et marquez le niveau.' : 'Cover the container and mark the level.', note: l === 'fr' ? `Laissez à ${displayTemp(kitchenTemp, u, l)}.` : `Keep at ${displayTemp(kitchenTemp, u, l)}.`},
               {bold: l === 'fr' ? 'Attendez une nette montée, des bulles et un dessus encore bombé avant utilisation.' : 'Wait for a clear rise, bubbles and a still-domed top before use.', note: l === 'fr' ? 'Le créneau suivant reste indicatif : vérifiez le levain.' : 'The next time is a guide: check the starter.'},
-            ] : [{bold: event.kind === 'fridge_in' ? (l === 'fr' ? 'Couvrez le récipient et placez le levain au réfrigérateur.' : 'Cover the container and put the starter in the fridge.') : (l === 'fr' ? 'Sortez le récipient et laissez-le couvert à température ambiante.' : 'Take the container out and leave covered at room temperature.'), note: event.kind === 'fridge_in' ? displayTemp(fridgeTemp, u) : displayTemp(kitchenTemp, u)}]} />
+            ] : [{bold: event.kind === 'fridge_in' ? (l === 'fr' ? 'Couvrez le récipient et placez le levain au réfrigérateur.' : 'Cover the container and put the starter in the fridge.') : (l === 'fr' ? 'Sortez le récipient et laissez-le couvert à température ambiante.' : 'Take the container out and leave covered at room temperature.'), note: event.kind === 'fridge_in' ? displayTemp(fridgeTemp, u, l) : displayTemp(kitchenTemp, u, l)}]} />
           </Section>
 
           <StepExtras visuals={feeding ? <StepVisual kind="starter" locale={l} /> : undefined} tips={<p>{l === 'fr' ? 'S’il s’est affaissé, rafraîchissez à nouveau et ajustez le planning.' : 'If it has collapsed, feed again and adjust the schedule.'}</p>} faqKey="starter" coachStepId="starter" coachTitle={title} recipeContext={maestroRecipeContext} styleKey={styleKey} kitchenTemp={kitchenTemp} prefermentType={prefermentType} locale={locale ?? 'en'} ovenType={ovenType} />
@@ -2256,7 +2260,7 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
               tips={<>
                 <Section icon={null} title={t('sectionTitles.readyWhen')}>
                   <Bullets items={[
-                    `${l==='fr'?'À':'At'} ${displayTemp(kitchenTemp, u)} · ${l==='fr'?'pic estimé dans':'estimated peak in'} ${(() => {
+                    `${l==='fr'?'À':'At'} ${displayTemp(kitchenTemp, u, l)} · ${l==='fr'?'pic estimé dans':'estimated peak in'} ${(() => {
                       const peakH = getPrefPeakH_RT(
                         'sourdough', kitchenTemp, styleKey ?? 'neapolitan'
                       );
@@ -2323,8 +2327,8 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
                 <Steps items={[
                   { bold: (l === 'fr' ? 'Sortez du frigo et laissez à température ambiante' : 'Take out of fridge and leave at room temperature'),
                     note: l === 'fr'
-                      ? `à ${displayTemp(kitchenTemp, u)}, comptez environ ${Math.round(getStarterFridgeWarmupH(kitchenTemp) * 60)} min pour retrouver son activité maximale`
-                      : `at ${displayTemp(kitchenTemp, u)} allow around ${Math.round(getStarterFridgeWarmupH(kitchenTemp) * 60)} min to reach peak activity` },
+                      ? `à ${displayTemp(kitchenTemp, u, l)}, comptez environ ${Math.round(getStarterFridgeWarmupH(kitchenTemp) * 60)} min pour retrouver son activité maximale`
+                      : `at ${displayTemp(kitchenTemp, u, l)} allow around ${Math.round(getStarterFridgeWarmupH(kitchenTemp) * 60)} min to reach peak activity` },
                   { bold: (l === 'fr' ? 'Cherchez le dôme et des bulles actives sur les côtés' : 'Look for dome and active bubbles at the sides'),
                     note: (l === 'fr' ? 'pétrissez quand le levain est à son point le plus haut' : 'mix when the starter is at its highest point') },
                 ]} />
@@ -2484,7 +2488,7 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
           ] : [
             {bold:batch&&batch.count>1?(measure==='noScale'?(l==='fr'?'Mesurez les ingrédients de chaque pétrissée ci-dessus.':'Measure each batch’s ingredients shown above.'):(l==='fr'?'Pesez les ingrédients de chaque pétrissée ci-dessus.':'Weigh each batch’s ingredients shown above.')):measure==='noScale'?(l==='fr'?'Mesurez les ingrédients ci-dessus.':'Measure the ingredients above.'):(l==='fr'?'Pesez les ingrédients ci-dessus.':'Weigh the ingredients above.'),note:recipe?.yeast?.yeastType==='active_dry'?(l==='fr'?'Réactivez la levure selon le sachet avec une partie de l’eau mesurée.':'Activate the yeast as directed on its packet using part of the measured water.'):''},
             ...mixSequence,
-            {bold:mixerType==='no_knead'?(l==='fr'?'Arrêtez une fois homogène. Couvrez ; les repos et rabats prévus développeront la pâte.':'Stop once combined. Cover; scheduled rests and folds develop the dough.'):styleKey==='pain_seigle'?(l==='fr'?'Mélangez jusqu’à homogénéité ; le seigle reste collant.':'Mix until evenly combined; rye dough remains sticky.'):mixerType==='hand'?(l==='fr'?'Pétrissez à la main jusqu’à une pâte lisse et souple.':'Knead by hand until smooth and stretchy.'):(l==='fr'?'Pétrissez jusqu’à une pâte lisse et souple, à une vitesse « pâte » de votre pétrin.':'Knead until smooth and stretchy, at a dough speed your mixer allows.'),note:''},
+            {bold:mixerType==='no_knead'?(l==='fr'?'Arrêtez une fois homogène. Couvrez ; les repos et rabats prévus développeront la pâte.':'Stop once combined. Cover; scheduled rests and folds develop the dough.'):styleKey==='pain_seigle'?(l==='fr'?'Mélangez jusqu’à homogénéité ; le seigle reste collant.':'Mix until evenly combined; rye dough remains sticky.'):mixerType==='hand'?(l==='fr'?'Pétrissez à la main jusqu’à une pâte lisse et souple.':'Knead by hand until smooth and stretchy.'):mixerType==='stand'?(l==='fr'?'Pétrissez à vitesse lente (vitesse 2 sur un KitchenAid) 8 à 10 min, jusqu’à une pâte lisse et souple.':'Knead on a low speed (speed 2 on a KitchenAid) for 8–10 min, until smooth and stretchy.'):(l==='fr'?'Pétrissez jusqu’à une pâte lisse et souple, à une vitesse « pâte » de votre pétrin.':'Knead until smooth and stretchy, at a dough speed your mixer allows.'),note:''},
             // Round 57 (1): Water 2 once the dough has some strength (The Perfect Loaf: after the gluten has begun to
             // develop, slowly; leave it out if the dough is wet, slack and sloppy).
             ...(reserveWater&&keptWater!=null&&keptWater>0?[{bold:l==='fr'?`Eau 2 (${waterAmount(keptWater)}) : quand la pâte est lisse et se tient, ajoutez-la petit à petit en pétrissant, chaque ajout absorbé avant le suivant.`:`Water 2 (${waterAmount(keptWater)}): once the dough is smooth and holds its shape, add it a little at a time as you knead, each addition absorbed before the next.`,note:l==='fr'?'Si la pâte est déjà molle et colle aux doigts, ne l’ajoutez pas : elle a assez d’eau pour cette farine et cette cuisine.':'If the dough is already slack and sticks to your fingers, leave it out: it has enough water for this flour and this kitchen.'}]:[]),
@@ -2519,7 +2523,7 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
               <Bullets items={[
                 ...(t.raw('mix.waterTempBullets') as string[]),
                 recipe?.thermal?.targetDoughTemp != null
-                  ? (l === 'fr' ? `Vérifiez la température de pâte en fin de pétrissage avec un thermomètre : cette recette vise ${displayTemp(recipe.thermal.targetDoughTemp, u)}` : `Check the final dough temperature with a thermometer right after mixing: this recipe aims for ${displayTemp(recipe.thermal.targetDoughTemp, u)}`)
+                  ? (l === 'fr' ? `Vérifiez la température de pâte en fin de pétrissage avec un thermomètre : cette recette vise ${displayTemp(recipe.thermal.targetDoughTemp, u, l)}` : `Check the final dough temperature with a thermometer right after mixing: this recipe aims for ${displayTemp(recipe.thermal.targetDoughTemp, u, l)}`)
                   : (l === 'fr' ? 'Vérifiez la température de pâte en fin de pétrissage avec un thermomètre' : 'Check the final dough temperature with a thermometer right after mixing'),
                 (l === 'fr' ? 'Comparez la température mesurée à la cible de cette recette et réévaluez le planning si la pâte est plus chaude ; un bref passage au froid ne refroidit pas immédiatement son centre.' : 'Compare measured dough temperature with this recipe’s target and reassess timing if warmer; a brief chill does not immediately cool its centre.'),
               ]} />
@@ -2787,8 +2791,8 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
                   : [
                     ...(t.raw('divide.pizza.watchFor') as string[]),
                     ...(kitchenTemp >= 26 ? [l === 'fr'
-                      ? `À ${displayTemp(kitchenTemp, u)}, façonnez sans attendre : la pâte continue de lever pendant que vous travaillez`
-                      : `At ${displayTemp(kitchenTemp, u)}, shape without pausing: the dough keeps rising while you work`] : []),
+                      ? `À ${displayTemp(kitchenTemp, u, l)}, façonnez sans attendre : la pâte continue de lever pendant que vous travaillez`
+                      : `At ${displayTemp(kitchenTemp, u, l)}, shape without pausing: the dough keeps rising while you work`] : []),
                   ]
                 } />
               </Section>
@@ -2813,8 +2817,8 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
                   ] : [
                     ...(t.raw('divide.pizza.pitfalls') as string[]),
                     ...(kitchenTemp >= 30 ? [l === 'fr'
-                      ? `Dans une cuisine à ${displayTemp(kitchenTemp, u)}, mettez vite les pâtons en bac : ils lèvent très rapidement`
-                      : `In a kitchen at ${displayTemp(kitchenTemp, u)}, get the balls into their boxes quickly: they rise very fast`] : []),
+                      ? `Dans une cuisine à ${displayTemp(kitchenTemp, u, l)}, mettez vite les pâtons en bac : ils lèvent très rapidement`
+                      : `In a kitchen at ${displayTemp(kitchenTemp, u, l)}, get the balls into their boxes quickly: they rise very fast`] : []),
                   ]
                 } />
               </Section>
@@ -2942,8 +2946,8 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
                 <Bullets items={[
                   l === 'fr' ? 'Le test du doigt trompe sur une pâte de seigle : elle ne revient pas, même à point. Regardez la surface.' : 'The poke test misleads on rye dough: it does not spring back, even when ready. Watch the surface.',
                   ...(kitchenTemp >= 26 ? [l === 'fr'
-                    ? `Dans une cuisine à ${displayTemp(kitchenTemp, u)}, l’apprêt avance vite : vérifiez la pâte avant la fin de la durée prévue`
-                    : `In a kitchen at ${displayTemp(kitchenTemp, u)}, the proof moves quickly: check the dough before the planned time is up`] : []),
+                    ? `Dans une cuisine à ${displayTemp(kitchenTemp, u, l)}, l’apprêt avance vite : vérifiez la pâte avant la fin de la durée prévue`
+                    : `In a kitchen at ${displayTemp(kitchenTemp, u, l)}, the proof moves quickly: check the dough before the planned time is up`] : []),
                   (t.raw('finalProof.pitfalls') as string[])[2],
                 ]} />
               </Section>
@@ -2969,8 +2973,8 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
                   (t.raw('finalProof.pitfalls') as string[])[1],
                   // No minute figures here: the only proof duration shown is the planned one.
                   ...(kitchenTemp >= 26 ? [l === 'fr'
-                    ? `Dans une cuisine à ${displayTemp(kitchenTemp, u)}, l’apprêt avance vite : vérifiez la pâte avant la fin de la durée prévue`
-                    : `In a kitchen at ${displayTemp(kitchenTemp, u)}, the proof moves quickly: check the dough before the planned time is up`] : []),
+                    ? `Dans une cuisine à ${displayTemp(kitchenTemp, u, l)}, l’apprêt avance vite : vérifiez la pâte avant la fin de la durée prévue`
+                    : `In a kitchen at ${displayTemp(kitchenTemp, u, l)}, the proof moves quickly: check the dough before the planned time is up`] : []),
                   (t.raw('finalProof.pitfalls') as string[])[2],
                 ]} />
               </Section>
@@ -3027,12 +3031,12 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
               { bold: 'Allumez le four à fond', note: 'gaz ou bois : flamme haute, sole visée 400–450 °C' },
               { bold: 'Comptez 30–45 min de chauffe', note: 'la pierre doit chauffer à cœur, pas seulement en surface' },
               { bold: 'Contrôlez la sole au thermomètre infrarouge', note: 'enfournez seulement quand elle est à température' },
-              { bold: 'Baissez la flamme juste avant d’enfourner', note: 'sinon le dessus brûle avant que le dessous soit cuit' },
+              { bold: 'Baissez la flamme seulement si le dessus colore trop vite', note: '10 à 20 s en fin de cuisson, puis remontez-la pour la pizza suivante' },
             ] : [
               { bold: 'Light the oven on full', note: 'gas or wood: high flame, floor target 400–450°C' },
               { bold: 'Allow 30–45 min to preheat', note: 'the stone must heat through, not just its surface' },
               { bold: 'Check the floor with an infrared thermometer', note: 'launch only when it is at temperature' },
-              { bold: 'Turn the flame down just before launching', note: 'otherwise the top burns before the base is cooked' },
+              { bold: 'Lower the flame only if the top browns too fast', note: '10–20 s at the end of the bake, then turn it back up for the next pizza' },
             ]) : ovenSteps(t.raw('preheat.pizzaOven.steps') as { bold: string; note: string }[])} />
           ) : ovenType === 'electric_pizza' ? (
             <Steps items={ovenSteps(t.raw('preheat.electricPizza.steps') as { bold: string; note: string }[])} />

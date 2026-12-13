@@ -331,7 +331,7 @@ const CONTENT: Record<string, LocaleContent> = {
             <Table headers={['Last fed', 'Refreshes (mature)', 'Refreshes (young)']} rows={[
               ['Today', '0', '0'], ['Yesterday', '0', '1'], ['2–3 days ago', '1', '1'], ['4–5 days ago', '1', '2'], ['A week or more', '2', '2'],
             ]} />
-            <P>Out of the fridge, a starter gets 1½ hours to warm in a kitchen below 26 °C, 1 hour up to 28 °C, 45 minutes up to 30 °C and 30 minutes above. For a bake several days away the revival is placed in the run-up, with the refreshes for the age the starter will have then: it keeps ageing in the fridge. Treat the count as a starting plan and follow the starter&rsquo;s actual activity.</P>
+            <P>Out of the fridge, a starter gets 1½ hours to warm in a kitchen below 26 °C, 1 hour up to 28 °C, 45 minutes up to 30 °C and 30 minutes above. For a bake several days away the revival is placed in the run-up, with the refreshes for the age the starter will have then: it keeps ageing in the fridge. These are the most the plan uses: when one feed at a longer ratio reaches the same point, it plans that single feed instead. Follow the starter&rsquo;s actual activity.</P>
 
             <Sub>When it counts as ready</Sub>
             <P>The planner counts the starter as ready inside a window around its estimated peak: 15 % of its time to peak on either side (between 1 and 3 hours), and half an hour more before the peak. Start Dough is placed inside that window.</P>
@@ -637,7 +637,7 @@ const CONTENT: Record<string, LocaleContent> = {
             <Table headers={['Dernier rafraîchi', 'Rafraîchis (mature)', 'Rafraîchis (jeune)']} rows={[
               ['Aujourd’hui', '0', '0'], ['Hier', '0', '1'], ['Il y a 2–3 jours', '1', '1'], ['Il y a 4–5 jours', '1', '2'], ['Une semaine ou plus', '2', '2'],
             ]} />
-            <P>Sorti du frigo, le levain a 1 h 30 pour se réchauffer dans une cuisine sous 26 °C, 1 heure jusqu’à 28 °C, 45 minutes jusqu’à 30 °C et 30 minutes au-delà. Pour une cuisson dans plusieurs jours, le réveil se place juste avant, avec les rafraîchis de l’âge qu’aura alors le levain : il continue de vieillir au frigo. Prenez ce nombre comme point de départ et suivez l’activité réelle du levain.</P>
+            <P>Sorti du frigo, le levain a 1 h 30 pour se réchauffer dans une cuisine sous 26 °C, 1 heure jusqu’à 28 °C, 45 minutes jusqu’à 30 °C et 30 minutes au-delà. Pour une cuisson dans plusieurs jours, le réveil se place juste avant, avec les rafraîchis de l’âge qu’aura alors le levain : il continue de vieillir au frigo. C’est le plus que le planning prévoit : quand un seul rafraîchi à un ratio plus long atteint le même point, il prévoit ce seul rafraîchi. Suivez l’activité réelle du levain.</P>
 
             <Sub>Quand il compte comme prêt</Sub>
             <P>Le planificateur compte le levain comme prêt dans une fenêtre autour de son pic estimé : 15 % de son temps de montée de part et d’autre (entre 1 et 3 heures), plus une demi-heure avant le pic. Le pétrissage est placé dans cette fenêtre.</P>

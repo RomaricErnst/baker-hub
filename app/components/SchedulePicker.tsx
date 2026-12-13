@@ -9094,7 +9094,9 @@ function FermentedSchedulePicker({ onPlanSearchingChange, starterLocationAnswere
             const mixAt=cleared&&/^mix|start/.test(cleared.id)?cleared.at:(!cleared||/^(autolyse|fold|divide)/.test(cleared.id))&&+simpleSuggestion.start!==+pendingStart&&simpleSuggestion.start.toDateString()===simpleSuggestion.bake.toDateString()?simpleSuggestion.start:null;
             if(sameDay&&!leverLine(simpleSuggestion)&&mixAt){
               const at=(d:Date)=>d.toDateString()===simpleSuggestion.bake.toDateString()?fmtCardHM(d,isFr):fmtCardDT(d,isFr);
-              return <strong style={{display:'block'}} data-suggest-mix>{isFr?`Pétrir à ${at(new Date(mixAt))}, cuire à ${simpleTimeLabel(simpleSuggestion.bake)}`:`Mix at ${at(new Date(mixAt))}, bake at ${simpleTimeLabel(simpleSuggestion.bake)}`}</strong>;
+              // Round 60 (h, FB C10 "Mix at 11:02am"): the mix as every shown time is, on the quarter hour (display only).
+              const mixShown=new Date(Math.round(+mixAt/900000)*900000);
+              return <strong style={{display:'block'}} data-suggest-mix>{isFr?`Pétrir à ${at(mixShown)}, cuire à ${simpleTimeLabel(simpleSuggestion.bake)}`:`Mix at ${at(mixShown)}, bake at ${simpleTimeLabel(simpleSuggestion.bake)}`}</strong>;
             }
             return <strong style={{display:'block'}}>{isFr?`Enfourner ${optionWhen(simpleSuggestion.bake)}`:`Bake ${optionWhen(simpleSuggestion.bake)}`}</strong>;
           })()}{' '}
