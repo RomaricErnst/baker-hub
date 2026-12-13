@@ -65,16 +65,18 @@ for(const lang of ['en','fr']){
    expect(errors).toEqual([]);
   });
 
-  test('2: Molino Pasini Verde (absorption 56 % on its sheet) takes 3 points less water',async({page},info)=>{
+  // Round 59 (owner): absorptions are compared only on the same moisture basis; Pasini's sheet and the reference flour's
+  // are not, so Verde's 56 % is said and its type sets the water (it took 3 points less in round 58).
+  test('2: Molino Pasini Verde (absorption 56 % on its sheet, another moisture basis) keeps its type\'s water',async({page},info)=>{
    test.setTimeout(180000);
    const errors=[];page.on('pageerror',e=>errors.push(e.message));
    await open(page,fr);
    await pick(page,'Pasini Verde','Pasini Verde');
    const note=await toWhy(page,fr);
-   await expect(note).toHaveAttribute('data-flour-water','measured');
-   await expect(note).toHaveText(L('Molino Pasini Verde absorbs 56% water (Molino Pasini’s sheet).','Molino Pasini Verde absorbe 56 % d’eau (fiche Molino Pasini).'));
-   await expect(page.locator('#step-10:visible details[open]').first()).toContainText(L('flour −3','farine −3'));
-   await expect(page.locator('#step-10:visible').getByRole('textbox',{name:L(/^Hydration/,/^Hydratation/)})).toHaveValue('63');
+   await expect(note).toHaveAttribute('data-flour-water','type');
+   await expect(note).toHaveText(L('Molino Pasini Verde absorbs 56% water (Molino Pasini’s sheet), on a moisture basis not comparable with the reference, so its type sets the water.','Molino Pasini Verde absorbe 56 % d’eau (fiche Molino Pasini), sur une base d’humidité non comparable à la référence : son type fixe l’eau.'));
+   await expect(page.locator('#step-10:visible details[open]').first()).not.toContainText(L('flour −3','farine −3'));
+   await expect(page.locator('#step-10:visible').getByRole('textbox',{name:L(/^Hydration/,/^Hydratation/)})).toHaveValue('66');
    await page.screenshot({path:info.outputPath(`verde-why-${lang}.png`)});
    expect(await overflow(page)).toBeLessThanOrEqual(1);
    expect(errors).toEqual([]);

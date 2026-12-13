@@ -75,7 +75,9 @@ test.describe('Thomas: pizza kneaded after work',()=>{
   await install(page,{bh_profile_v1:JSON.stringify({...busy,ovenTypePizza:'home_oven_steel'}),bh_last_equipment_v1:JSON.stringify({ovenPizza:'home_oven_steel',mixer:'hand',kitchenTemp:20,fridgeTemp:6,yeast:'fresh'})},'2026-12-03T19:00:00Z');
   await page.goto('/fr');
   await page.getByRole('button',{name:/^Pizza/}).first().tap();
-  await page.getByRole('button',{name:/^Napolitaine/}).first().tap();
+  // Round 59: a Neapolitan's balls now come out at 19h00 after work with nothing to choose (their time out of the
+  // fridge); the clash this story exercises is read on a New York pizza, as round 59's unit test (B4) does.
+  await page.getByRole('button',{name:/^Pizza new-yorkaise/}).first().tap();
   await walkTo(page,/plan/i);
   const bakeDate=page.getByLabel('Date et heure de cuisson',{exact:true});
   await bakeDate.fill('2026-12-04T20:30');await bakeDate.blur();
@@ -98,7 +100,7 @@ test.describe('Thomas: pizza kneaded after work',()=>{
   await expect.poll(async()=>(await stored(page))?.recipeGenerated??false,{timeout:20000}).toBe(true);
   const s=await stored(page);
   expect(s.eatTime).toBe(Date.parse('2026-12-04T20:00:00Z'));
-  const row=name=>page.locator('li,div').filter({hasText:new RegExp('^\\s*\\S+\\s*'+name+'$')}).last();
+  const row=name=>page.locator('li,div').filter({hasText:new RegExp('^\\s*\\S+\\s*'+name+'\\s*›?$')}).last(); // round 60 (b): the row's ›
   // Round 43: Your plan shows every row on the Bake Line.
   await expect(page.locator('[data-recipe-plan-steps]:visible').first()).toBeVisible();
   await expect(row('Sortir la pâte du réfrigérateur · Diviser et façonner')).toContainText('19h00');
