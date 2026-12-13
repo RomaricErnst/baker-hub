@@ -5543,7 +5543,8 @@ export default function Home() {
       // Back into Equipment lands on its last panel (Kneading), the page the baker left, not on the oven.
       if(prevId===3)setEquipmentPanel('mixer');
     },
-    onNext: (id) => {if(fillingsReturn&&recipeGenerated){setSetupOverview(true);scrollToStepTop();}else advanceAdv(id);},
+    // Round 60 (c): the Customize walk goes on page by page (a toppings return waits for the walk's end on Fine-tune).
+    onNext: (id) => {if(fillingsReturn&&recipeGenerated&&!customizeWalk){setSetupOverview(true);scrollToStepTop();}else advanceAdv(id);},
     nextIdFor: nextCustomStep,
     onGenerate: handleGenerate,
     onReview: () => { setSetupOverview(true); scrollToStepTop(); },

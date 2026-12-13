@@ -1,0 +1,123 @@
+// @ts-check
+const {test,expect}=require('../../.ci-tools/node_modules/@playwright/test');
+
+// 13 Dec 2026 round 60 (CLAUDE.md, round 60): simpler bake day. Preparation's button is the section's forward until a
+// step is within the hour; the oven's rows open in place; Baking & serving is the same list; Your plan's rows open their
+// step in Preparation; Customize after a Simple recipe walks every Custom page; the one-time pointers. EN/FR, 320 and 390.
+test.use({serviceWorkers:'block'});
+const SGT=s=>Date.parse(s+'+08:00');
+const stored=page=>page.evaluate(()=>JSON.parse(localStorage.getItem('bh_session_v1')||'null'));
+const fwdB=page=>page.locator('.bh-batch-actions:visible [data-bh-forward]:visible');
+async function start(page,at,lang){
+ await page.clock.install({time:new Date(at)});
+ await page.route('http://127.0.0.1:54321/**',r=>r.fulfill({status:401,contentType:'application/json',body:'{}'}));
+ await page.addInitScript(([p,l])=>{if(location.protocol==='about:')return;if(!localStorage.getItem('bh_profile_v1'))localStorage.setItem('bh_profile_v1',p);if(!localStorage.getItem('bh_last_equipment_v1'))localStorage.setItem('bh_last_equipment_v1',l);},
+  [JSON.stringify({version:1,weekdayAsked:true}),JSON.stringify({ovenPizza:'home_oven_steel',mixer:'hand',kitchenTemp:24})]);
+ await page.goto(lang==='fr'?'/fr':'/');
+}
+async function bakeTime(page,fr,bake){
+ const t=page.getByLabel(fr?'Date et heure de cuisson':'Bake date and time',{exact:true});
+ for(let i=0;i<4;i++){await page.waitForTimeout(300);await t.fill(bake);await t.blur();await page.waitForTimeout(300);if((await t.inputValue())===bake)break;}
+}
+async function neapolitan(page,fr,bake){
+ await page.getByRole('button',{name:'Pizza',exact:true}).tap();
+ await page.getByRole('button',{name:fr?'Napolitaine classique':'Classic Neapolitan',exact:true}).tap();
+ await page.getByRole('button',{name:fr?/^Quantité →$/:/^Quantity →$/}).tap();
+ await fwdB(page).first().tap();await fwdB(page).tap();
+ await bakeTime(page,fr,bake);
+ await page.getByRole('button',{name:fr?'Générer ma recette':'Generate my recipe',exact:true}).tap();
+ const sheet=page.locator('[data-decision-sheet]');await page.waitForTimeout(1200);
+ if(await sheet.locator('[data-simple-keep-all], [data-simple-keep]').count())await sheet.locator('[data-simple-keep-all], [data-simple-keep]').first().tap();
+ await expect.poll(async()=>(await stored(page))?.recipeGenerated,{timeout:60000}).toBe(true);
+}
+async function toSection(page,re){
+ await page.locator('.bh-bake-navigator-trigger').first().tap();
+ await page.getByRole('dialog').getByRole('button',{name:re}).first().tap();
+ await page.waitForTimeout(500);
+}
+async function reopenAt(page,at,fr){
+ const path=new URL(page.url()).pathname;
+ await page.goto('about:blank');await page.clock.setSystemTime(new Date(at));await page.goto(path);
+ const resume=page.getByRole('button',{name:fr?/^Reprendre/:/^Resume/}).first();
+ await expect(resume.or(page.locator('.bh-bake-navigator-trigger')).first()).toBeVisible({timeout:15000});
+ if(await resume.isVisible().catch(()=>false))await resume.tap();
+ await expect(page.locator('.bh-bake-navigator-trigger').first()).toBeVisible({timeout:15000});
+}
+async function noOverflow(page){expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1)).toBe(true);}
+
+for(const lang of ['en','fr']){
+ const fr=lang==='fr',L=(en,f)=>fr?f:en;
+ test.describe(`round 60 (${lang})`,()=>{
+  test.use({timezoneId:'Asia/Singapore',locale:fr?'fr-FR':'en-GB'});
+
+  test('a, b, j: forward until the hour; oven rows open in place; Baking & serving is a list; Your plan opens its step; the pointers once',async({page})=>{
+   test.setTimeout(240000);
+   const errors=[];page.on('pageerror',e=>errors.push(e.message));
+   await start(page,SGT('2026-12-10T10:00'),lang);
+   await neapolitan(page,fr,'2026-12-11T19:30');
+   // (j) The pointers, once, after the first recipe.
+   const hint=page.locator('[data-controls-hint]');
+   await expect(hint).toBeVisible();
+   await expect(hint).toContainText(L('Tap to move around your bake','Touchez pour naviguer dans votre fournée'));
+   await expect(hint).toContainText(L('New bake, your bakes, sharing and settings','Nouvelle fournée, vos fournées, partage et réglages'));
+   await hint.locator('[data-controls-hint-ok]').tap();
+   await expect(hint).toHaveCount(0);
+   // (b) Your plan: a last row to the whole list; a row opens its step in Preparation.
+   const all=page.locator('[data-plan-all-prep]');
+   await expect(all).toHaveText(fr?/^Les \d+ étapes · Préparation →$/:/^All \d+ steps · Preparation →$/);
+   await page.locator('[data-plan-open]').first().tap();
+   await expect(page.locator('[data-prep-count-slot]')).toHaveCount(1);
+   await expect(page.locator('section[data-guide-phase="preparation"]:visible [id^="bake-step-"]').first()).toBeVisible();
+   // (a) Seven hours before Start Dough the one brown button goes on to Baking & serving; the bar names the step.
+   await page.evaluate(()=>window.scrollTo(0,0));
+   await expect(page.locator('[data-to-oven]:visible')).toBeVisible();
+   await expect(page.locator('[data-prep-next]:visible')).toHaveCount(0);
+   // The oven's rows are their own cards, opening in place (no "· in Baking & serving").
+   await expect(page.getByText(L('in Baking & serving','dans Cuisson & service'))).toHaveCount(0);
+   const preheat=page.locator('section[data-guide-phase="cooking"]:visible').first();
+   await preheat.locator('button').first().tap();
+   await expect(preheat.locator('[id^="bake-step-"]')).toBeVisible();
+   await expect(page.locator('[data-prep-count-slot]')).toHaveCount(1); // still Preparation
+   // No empty step bar under the open row (the blank gap).
+   await expect(preheat.locator('.bh-guide-actions')).toHaveCount(0);
+   await noOverflow(page);
+   // Baking & serving: the same list, Preheat then Bake, no "Overview" pager.
+   await toSection(page,fr?/^Cuisson/:/^Baking/);
+   await expect(page.locator('section[data-guide-phase="cooking"]:visible')).toHaveCount(2);
+   await expect(page.getByRole('button',{name:L('Overview','Vue d’ensemble'),exact:true})).toHaveCount(0);
+   await noOverflow(page);
+   // Within the hour: "Go to: Start Dough · …"; the pointers never come back.
+   await reopenAt(page,SGT('2026-12-10T17:00'),fr);
+   if(!(await page.locator('[data-prep-count-slot]').count()))await toSection(page,fr?/^Préparation/:/^Preparation/);
+   await expect(page.locator('[data-prep-next]:visible').first()).toHaveAccessibleName(fr?/^Aller à : /:/^Go to: /);
+   await expect(page.locator('[data-controls-hint]')).toHaveCount(0);
+   expect(errors).toEqual([]);
+  });
+
+  test('c: Customize after a Simple recipe walks Equipment → … → Fine-tune, each page "From your recipe — to check"',async({page})=>{
+   test.setTimeout(240000);
+   const errors=[];page.on('pageerror',e=>errors.push(e.message));
+   await start(page,SGT('2026-12-10T10:00'),lang);
+   await neapolitan(page,fr,'2026-12-11T19:30');
+   await toSection(page,fr?/^Ma fournée|^Mes choix/:/^My bake|^My choices/);
+   await page.getByRole('button',{name:fr?/Personnaliser/:/Customize/}).first().tap();
+   const tag=page.locator('[data-walk-tag]:visible');
+   await expect(tag).toHaveText(L('From your recipe — to check','De votre recette — à vérifier'));
+   const seen=[];
+   for(let i=0;i<8;i++){
+    const title=(await page.locator('.bh-page-title:visible').first().innerText()).trim();seen.push(title);
+    const fwd=page.locator('.bh-step-actions:visible button:visible').last();
+    const label=(await fwd.innerText()).trim();
+    if(/Update recipe|Back to Recipe|Mettre à jour la recette|Retour à la recette/.test(label)){
+     await expect(tag).toBeVisible(); // Fine-tune, the last page of the walk
+     break;
+    }
+    expect(label).not.toMatch(/Update recipe|Mettre à jour/);
+    await fwd.tap();await page.waitForTimeout(600);
+   }
+   expect(seen.length).toBeGreaterThanOrEqual(4);
+   await noOverflow(page);
+   expect(errors).toEqual([]);
+  });
+ });
+}
