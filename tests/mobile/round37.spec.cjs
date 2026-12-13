@@ -67,9 +67,17 @@ for(const lang of ['en','fr']){
    await start(page,SGT('2026-12-02T11:00'),lang);
    await toBakeTime(page,fr);
    await generate(page,fr);
-   await page.locator('[data-recipe-next]:visible').first().tap();
-   await page.locator('[data-shopping-next]:visible').first().tap();
-   // Round 46 (B): open the first step in place; the bar's one button ("Next step: … ↓", or "Next step ↓" when the
+   // Round 60 (a): the button names a step ("Go to: … ↓") within the hour before it: open Preparation then.
+   const mixAt=(await stored(page)).startTime;
+   await page.goto('about:blank');await page.clock.setSystemTime(new Date(mixAt-30*60000));await page.goto(fr?'/fr':'/');
+   const resume=page.getByRole('button',{name:fr?/^Reprendre/:/^Resume/}).first();
+   await expect(resume.or(page.locator('.bh-bake-navigator-trigger')).first()).toBeVisible({timeout:15000});
+   if(await resume.isVisible().catch(()=>false))await resume.tap();
+   if(!(await page.locator('[data-prep-count-slot]').count())){
+    await page.locator('.bh-bake-navigator-trigger').first().tap();
+    await page.getByRole('dialog').getByRole('button',{name:fr?/^Préparation/:/^Preparation/}).first().tap();
+   }
+   // Round 46 (B): open the first step in place; the bar's one button ("Go to: … ↓", or "Go to ↓" when the
    // title would not fit) is one line, filled brown.
    await page.locator('section[data-guide-title] button').filter({visible:true}).first().tap();
    const next=page.locator('[data-prep-next]:visible');

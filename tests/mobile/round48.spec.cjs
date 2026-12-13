@@ -82,12 +82,17 @@ for(const lang of ['en','fr']){
    const opened=await openStep(page).getAttribute('data-guide-title');
    expect(opened).toBe(L('Spread the dough in the tray','Étaler la pâte dans la plaque'));
    const next=page.locator('[data-prep-next]:visible');
-   // Round 52 (1): the open card is the next step: the button names it (it said what came after it).
-   await expect(next).toHaveAccessibleName(new RegExp('^'+L('Next step: ','Étape suivante : ')));
-   expect(await next.getAttribute('aria-label')).toContain(opened);
+   // Round 60 (a): Spread (9:15am) is more than an hour away: the one brown button is the section's way on.
+   await expect(next).toHaveCount(0);
+   await expect(page.locator('[data-to-oven]:visible, [data-prep-forward]:visible').first()).toBeVisible();
    // 11: the tray and its oil on the spread step. 4: "Not yet" on the quarter grid.
    await expect(openStep(page).locator('[data-tray-size]')).toContainText(L(/^Tray about \d+ × \d+ cm \(\d+ × \d+ in\) · oil it with about \d tbsp olive oil/,/^Plaque d’environ \d+ × \d+ cm/));
    await expect(openStep(page).locator('[data-not-yet]')).toContainText(/:(00|15|30|45)|h(00|15|30|45)/);
+   // Round 52 (1): the open card is the next step: within the hour the button names it ("Go to: …", round 60 (a)).
+   await reopenAt(page,SGT('2026-12-12T08:45'),fr);
+   await expect(openStep(page)).toHaveAttribute('data-guide-title',opened);
+   await expect(next).toHaveAccessibleName(new RegExp('^'+L('Go to: ','Aller à : ')));
+   expect(await next.getAttribute('aria-label')).toContain(opened);
    await noOverflow(page);
    await page.screenshot({path:test.info().outputPath(`r48-prep-${lang}.png`)});
    expect(errors).toEqual([]);
