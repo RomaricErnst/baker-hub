@@ -1,5 +1,6 @@
 import { BREAD_STYLE_DEFINITIONS, getBreadProtocol } from './utils/breadProfiles';
 import { pathHeq, thermalTauH, doseForHeq, heqForDose, type PathResult } from './utils/yeastModel';
+import { flourWaterTerm } from './utils/flourWater';
 // ══════════════════════════════════════════
 // BAKER HUB — Master Data File
 // Single source of truth for all recipe data
@@ -1261,8 +1262,20 @@ export interface BlendProfile {
   displayNameFr: string;
 }
 
+/** Round 58 (2): the catalogue product each flour of a blend names (a flour entered by hand names none). */
+export function blendFlourNames(blend: FlourBlend): [string | undefined, string | undefined, string | undefined] {
+  const m = blend as FlourBlend & { manualFlour1?: unknown; manualFlour2?: unknown; manualFlour3?: unknown };
+  return [m.manualFlour1 ? undefined : blend.brandProduct, m.manualFlour2 ? undefined : blend.customFlour2Name, m.manualFlour3 ? undefined : blend.customFlour3Name];
+}
+/** Round 58 (2): one flour's water, in points over the style's: its type's value, refined by its measured absorption
+ *  against the reference flour of that type when its mill or a named laboratory publishes one (flourWaterTerm). */
+export function flourWaterDelta(key: FlourKey, name?: string): number {
+  return FLOUR_DATA[key].hydrationDelta + (flourWaterTerm(name, key)?.points ?? 0);
+}
+
 export function computeBlendProfile(blend: FlourBlend): BlendProfile {
   const f1 = FLOUR_DATA[blend.flour1];
+  const [n1, n2, n3] = blendFlourNames(blend);
   // Per-component W when the picker stored it (w1); wOverride is the legacy
   // slot which — for saved 2-flour blends — already holds the BLENDED W, so
   // using it as flour1's W double-counted flour2. w1 fixes that; legacy
@@ -1274,7 +1287,7 @@ export function computeBlendProfile(blend: FlourBlend): BlendProfile {
   if (!blend.flour2 || blend.ratio1 === 100) {
     return {
       blendedW: w1,
-      hydrationDelta: f1.hydrationDelta,
+      hydrationDelta: flourWaterDelta(blend.flour1, n1),
       fermToleranceMultiplier: t1,
       displayName: f1.name,
       displayNameFr: f1.nameFr,
@@ -1297,7 +1310,7 @@ export function computeBlendProfile(blend: FlourBlend): BlendProfile {
   if (hasF3 && f3) { parts.push(`${p3}% ${nameOf(f3, blend.customFlour3Name)}`); partsFr.push(`${p3}\u202f% ${nameFrOf(f3, blend.customFlour3Name)}`); }
   return {
     blendedW: Math.round(w1 * r1 + w2 * r2 + w3 * r3),
-    hydrationDelta: Math.round((f1.hydrationDelta * r1 + f2.hydrationDelta * r2 + (f3 ? f3.hydrationDelta : 0) * r3) * 10) / 10,
+    hydrationDelta: Math.round((flourWaterDelta(blend.flour1, n1) * r1 + flourWaterDelta(blend.flour2, n2) * r2 + (f3 ? flourWaterDelta(blend.flour3!, n3) : 0) * r3) * 10) / 10,
     // Each component weighs in with its own tolerance (its stated W where it has one).
     fermToleranceMultiplier: two(t1 * r1 + flourTolerance(blend.flour2, blend.w2, blend.w2Source) * r2
       + (f3 ? flourTolerance(blend.flour3!, blend.w3, blend.w3Source) : 1) * r3),

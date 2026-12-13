@@ -1,4 +1,5 @@
 'use client';
+import { flourWaterBasis } from '../utils/flourWaterLine';
 import { barStepTitle } from '../utils/barStepTitle';
 import { useState, useMemo, useEffect, useLayoutEffect, useRef, useSyncExternalStore } from 'react';
 import {usePageTop} from '../hooks/usePageTop';
@@ -7341,6 +7342,11 @@ export default function Home() {
                 chosen={flourChosen}
                 // Round 51 (3): "Your plan" on a rise chip only once a recipe exists (before it, no chip is marked).
                 planColdH={recipeGenerated && eatTime && schedule ? schedule.totalColdHours + (prefGoesInFridge && (prefermentType==='biga'||prefermentType==='poolish') ? prefOffsetH : 0) : null}
+                // Round 58: the recipe's water (Details says once when it sits outside a mill's published range) and the
+                // strong-flour line's way to 48 h in the fridge, where Fine-tune offers a fridge time.
+                recipeHydration={recipeGenerated && recipe ? recipe.hydration : null}
+                fridgeTimeH={yeastPctOverride === undefined ? fridgeTimeH : undefined}
+                onFridgeTime={yeastType && yeastType !== 'sourdough' && (prefermentType ?? 'none') === 'none' && fridgeTimeOffered(styleKey) ? (h => { setFridgeTimeH(h); if (yeastPctOverride !== undefined) { setYeastPctOverride(undefined); setYeastEntryIssue(null); setFridgeTimeNote('yeastCleared'); } else setFridgeTimeNote(null); setPlanReplanPending(true); }) : undefined}
                 initialView={flourView} onViewChange={setFlourView}
                 onManualEntryChange={setManualFlourEntry}
                 blend={flourBlend}
@@ -7550,10 +7556,12 @@ export default function Home() {
                     // uses, with the flour the recipe uses (round 9 A: an unchosen flour added "+1" the recipe did not).
                     const sum=hydSum;const {oven,kitchen,flour}=sum;
                     const sign=(n:number)=>`${n>0?'+':'−'}${String(Math.abs(n)).replace('.',fr?',':'.')}`;
-                    const parts=[`Style ${formatPercent(sum.style,locale)}`,...(oven?[`${fr?'four':'oven'} ${sign(oven)}`]:[]),...(kitchen?[`${fr?'cuisine':'kitchen'} ${sign(kitchen)}`]:[]),...(flour?[`${fr?'type de farine':'flour type'} ${sign(flour)}`]:[])];
-                    // W sets fermentation time, not water (21 Nov 2026): say so where the sum is read.
+                    // Round 58 (2): how sure the flour's share is: a measured absorption (and whose sheet) or the type alone.
+                    const basis=flourChosen?flourWaterBasis(flourBlend,locale):null;
+                    const parts=[`Style ${formatPercent(sum.style,locale)}`,...(oven?[`${fr?'four':'oven'} ${sign(oven)}`]:[]),...(kitchen?[`${fr?'cuisine':'kitchen'} ${sign(kitchen)}`]:[]),...(flour?[`${basis?.measured?(fr?'farine':'flour'):(fr?'type de farine':'flour type')} ${sign(flour)}`]:[])];
+                    // One line replaces the W note (21 Nov 2026): it still says W sets the rise when the type sets the water.
                     return <><p style={{margin:'4px 0 0'}}>{parts.join(' · ')} → {formatPercent(recommendedHyd,locale)}</p>
-                      {flourChosen&&<p data-hydration-w-note style={{margin:'4px 0 0',color:'var(--smoke)'}}>{fr?'Le W de la farine fixe la durée de fermentation, pas l’eau.':'The flour’s W sets how long it can ferment, not the water.'}</p>}</>;
+                      {basis&&<p data-hydration-w-note data-flour-water={basis.measured?'measured':'type'} style={{margin:'4px 0 0',color:'var(--smoke)'}}>{basis.line}</p>}</>;
                   })()}</details></div>}
                   </div>;};
                 return <>

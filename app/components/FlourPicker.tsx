@@ -7,6 +7,7 @@ import FlourCatalogueBrowser, {FlourProductButton, catalogueWSource, flourBehavi
 import { blendSuggestions } from '../lib/blendSuggestions';
 import { archivedBlendSelections } from '../lib/flourRecovery';
 import { FLOUR_DB, type FlourEntry } from '@/lib/flourDatabase';
+import { strengthVsStyle, LONG_COLD_H } from '../utils/flourFit';
 import UnitInput from './UnitInput';
 import { formatPercent, usReader, ukReader, canadaReader } from '../utils/units';
 import { type RiseBand } from '../utils/riseBand';
@@ -220,6 +221,11 @@ interface FlourPickerProps {
   chosen?: boolean;
   /** Round 48 (10): the hours this plan keeps the dough in the fridge, to mark the rise band it fits. */
   planColdH?: number | null;
+  /** Round 58: the recipe's water (a published range it falls outside of is said once in Details). */
+  recipeHydration?: number | null;
+  /** Round 58: sets the plan's fridge time (the strong-flour line's way to 48 h); absent where fridge time is not offered. */
+  onFridgeTime?: (h: number) => void;
+  fridgeTimeH?: number;
 }
 
 // ── Main component ────────────────────────────────
@@ -557,7 +563,7 @@ function singleFlour<T extends FlourBlend>(b: T): T {
     customFlour2Name: undefined, customFlour3Name: undefined, manualFlour2: undefined, manualFlour3: undefined};
 }
 
-export default function FlourPicker({ blend, onBlendChange, bakeType = 'pizza', mode = 'custom', styleKey, onManualEntryChange, recent = [], chosen = false, initialView = null, onViewChange, planColdH = null }: FlourPickerProps & {
+export default function FlourPicker({ blend, onBlendChange, bakeType = 'pizza', mode = 'custom', styleKey, onManualEntryChange, recent = [], chosen = false, initialView = null, onViewChange, planColdH = null, recipeHydration = null, onFridgeTime, fridgeTimeH }: FlourPickerProps & {
   /** Round 47 (5): the page the baker was on (their flours, the catalogue, the blend), so Resume returns there. */
   initialView?: 'list' | 'catalogue' | 'blend' | null; onViewChange?: (view: 'list' | 'catalogue' | 'blend' | null) => void }) {
   // Accordion
@@ -905,7 +911,27 @@ export default function FlourPicker({ blend, onBlendChange, bakeType = 'pizza', 
           onPick={() => card.recent ? pickRecent(card.recent) : undefined}
           onChangeBlend={card.selected && !!blend.brandProduct ? openBlendPage : undefined} />)}
       </div>
+      {strengthNote()}
     </section>;
+  }
+  // Round 58 (4, FB gap 2: "Manitoba Oro gave the Pizzeria recipe"): a chosen pizza flour much stronger or weaker than
+  // the style's usual 00 says so in one line, with the rise it is made for; a strong one offers the 48 h fridge time
+  // where Fine-tune offers it. Stated W only (published, typed or read off the bag); never for a blend.
+  function strengthNote() {
+    if (blend.flour2 || !(chosen || blend.brandProduct)) return null;
+    const stated = wIsStatedSource(blend.w1Source), w = blend.w1 ?? null;
+    const kind = strengthVsStyle(w, stated, bakeType === 'pizza');
+    if (!kind || w == null) return null;
+    const entry = (blend as ManualFlourBlend).manualFlour1 ? undefined : FLOUR_DB.find(f => `${f.brand} ${f.name}` === blend.brandProduct);
+    const name = blend.brandProduct ?? (isFr ? 'Cette farine' : 'This flour');
+    const wText = entry?.wRange && blend.w1Source === 'exact' ? `W${'\u00a0'}${entry.wRange[0]}–${entry.wRange[1]}` : `W${'\u00a0'}${w}`;
+    const offer = kind === 'strong' && onFridgeTime && fridgeTimeH !== LONG_COLD_H;
+    return <p data-flour-strength={kind} style={{ margin: '10px 2px 0', fontSize: 14, lineHeight: 1.45, color: 'var(--ash)' }}>
+      {kind === 'strong'
+        ? (isFr ? `${name} (${wText}) est bien plus forte que la farine habituelle de ce style : elle est faite pour une longue pousse, ${LONG_COLD_H}${'\u00a0'}h ou plus au frigo.` : `${name} (${wText}) is much stronger than this style’s usual flour: it is made for a long rise, ${LONG_COLD_H} h or more in the fridge.`)
+        : (isFr ? `${name} (${wText}) est bien plus faible que la farine habituelle de ce style : gardez une pousse courte, une nuit au frigo au plus.` : `${name} (${wText}) is much weaker than this style’s usual flour: keep the rise short, a night in the fridge at most.`)}
+      {offer && <>{' '}<button type="button" data-flour-strength-fridge onClick={() => onFridgeTime!(LONG_COLD_H)} style={{ minHeight: 44, padding: '8px 0', border: 0, background: 'transparent', color: 'var(--terra)', fontSize: 14, fontWeight: 600, textDecoration: 'underline', textUnderlineOffset: 3, cursor: 'pointer' }}>{isFr ? `Mettre ${LONG_COLD_H}${'\u00a0'}h au frigo` : `Use ${LONG_COLD_H} h in the fridge`}</button></>}
+    </p>;
   }
 
   // Round 48 (10): the rise chips' choice outlives the catalogue: after a pick the list says what it did and keeps the
@@ -941,7 +967,7 @@ export default function FlourPicker({ blend, onBlendChange, bakeType = 'pizza', 
         {/* The step's own title asks the question; the second part has its heading only beside the baker's flours. */}
         {listShown && <h3 id="bh-flour-search-title" data-flour-search-title style={PAGE_TITLE}>{isFr ? 'Ou choisissez-en une autre' : 'Or choose another'}</h3>}
         {defaultName && <p data-flour-default style={{fontSize:15,margin:'0 0 12px',color:'var(--ash)'}}>{isFr ? 'Par défaut pour ce style : ' : 'The default for this style: '}<strong style={{color:'var(--char)'}}>{defaultName}</strong></p>}
-        <FlourCatalogueBrowser riseChips band={riseBandChosen} onBandChange={setRiseBandChosen} planBand={planBand} styleKey={styleKey ?? undefined} onChoose={f=>selectDBEntry(f)} onChooseW={(f,w)=>selectDBEntry(f,w)} recommendedIds={[...localIds, ...(bakeType === 'bread' ? (BREAD_FAV_BY_STYLE[styleKey ?? ''] ?? BREAD_FAV_BY_STYLE.pain_campagne) : (PIZZA_FAV_BY_STYLE[styleKey ?? ''] ?? CROWD_FAV_IDS))].filter((id, i, all) => all.indexOf(id) === i)} onGeneric={openManualFlour} onScan={()=>setRoad(road==='scan'?null:'scan')}/>
+        <FlourCatalogueBrowser riseChips band={riseBandChosen} onBandChange={setRiseBandChosen} planBand={planBand} planColdH={planColdH} selectedName={blend.flour2?undefined:blend.brandProduct} recipeHydration={recipeHydration} styleKey={styleKey ?? undefined} onChoose={f=>selectDBEntry(f)} onChooseW={(f,w)=>selectDBEntry(f,w)} recommendedIds={[...localIds, ...(bakeType === 'bread' ? (BREAD_FAV_BY_STYLE[styleKey ?? ''] ?? BREAD_FAV_BY_STYLE.pain_campagne) : (PIZZA_FAV_BY_STYLE[styleKey ?? ''] ?? CROWD_FAV_IDS))].filter((id, i, all) => all.indexOf(id) === i)} onGeneric={openManualFlour} onScan={()=>setRoad(road==='scan'?null:'scan')}/>
         </section>
         {(road === 'scan' || road === 'type') && <div ref={flourRoadRef} tabIndex={-1} aria-label={road === 'scan' ? (isFr ? 'Scanner une farine' : 'Scan a flour') : (isFr ? 'Choisir un type de farine' : 'Choose a flour type')}>
           {road === 'type' && <button type="button" onClick={()=>{setRoad(null);setUnmatchedScan(null);}} style={{minHeight:44,padding:'8px 0',border:0,background:'transparent',fontSize:16,color:'var(--terra)',cursor:'pointer'}}>{isFr ? '← Retour à la recherche de farine' : '← Back to flour search'}</button>}
