@@ -13,7 +13,9 @@ export function flourTypeLabel(type:string,fr:boolean){
 }
 export function flourBehaviour(entry:FlourEntry):FlourKey {
  const key=entry.type.toLowerCase().replace(/\s+/g,'_');
- const types:Record<string,FlourKey>={bread:'bread',t65:'bread',t55:'allpurpose',t45:'allpurpose',t45_blend:'allpurpose',t80:'bread',t85:'bread',t110:'wholemeal',t150:'wholemeal',high_gluten:'manitoba',all_purpose:'allpurpose',allpurpose:'allpurpose',wholemeal:'wholemeal',whole_wheat:'wholemeal',whole_spelt:'wholemeal',rye:'rye',semolina:'semolina',manitoba:'manitoba',pastry:'allpurpose'};
+ const types:Record<string,FlourKey>={bread:'bread',t65:'bread',t55:'allpurpose',t45:'allpurpose',t45_blend:'allpurpose',t80:'bread',t85:'wholemeal',t110:'wholemeal',t150:'wholemeal',high_gluten:'manitoba',all_purpose:'allpurpose',allpurpose:'allpurpose',wholemeal:'wholemeal',whole_wheat:'wholemeal',whole_spelt:'wholemeal',rye:'rye',semolina:'semolina',manitoba:'manitoba',pastry:'allpurpose'};
+ // Round 59 (owner): T85 (Cairnspring Trailblazer, a high-extraction flour with bran and germ) reads as the engine's
+ // high-extraction class, wholemeal (as T110), not bread flour: the engine has no lighter wholemeal type.
  // Italian 00/0/1 and other unmapped types are pizza 00 (Round 57, owner: W never changes hydration, so a
  // published W of 270+ no longer switches the tile to strong 00, whose type adds 2 points of water). A published W
  // sets the fermentation tolerance itself (publishedW → flourTolerance in data.ts).
