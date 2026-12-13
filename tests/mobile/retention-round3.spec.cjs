@@ -61,7 +61,8 @@ test.describe('Maya, zero ticks',()=>{
    // Round 8 (hot kitchen, one fridge spell): shaped at 7:15pm after the warm rise, into the fridge at 7:34pm.
    ['2026-11-20T11:20:00Z','Preparation','Now: Divide and shape into balls'],
    ['2026-11-20T11:40:00Z','Preparation','Now: Shaped dough into the fridge'],
-   ['2026-11-21T09:40:00Z','Preparation','Now: Take the dough out of the fridge'],// named by its action since round 6 (A5)
+   // Round 59: the balls' time out of the fridge at 30 °C puts the take-out at 5:45pm (09:45Z; was 5:15pm).
+   ['2026-11-21T09:50:00Z','Preparation','Now: Take the dough out of the fridge'],// named by its action since round 6 (A5)
    ['2026-11-21T11:05:00Z','Baking & serving','Now: Preheat the oven'],
    ['2026-11-21T11:35:00Z','Baking & serving','Now: Bake the pizzas'],
   ];
@@ -71,8 +72,10 @@ test.describe('Maya, zero ticks',()=>{
   await page.locator('.bh-bake-navigator-trigger').tap();
   await page.getByRole('navigation',{name:'Your bake',exact:true}).getByRole('button').filter({has:page.getByText('Preparation',{exact:true})}).tap();
   await expect(bar(page)).toContainText('Next: Start Dough');
-  // Round 46 (B): Preparation's one button is "Next step: … ↓", plain while nothing is due for half a day.
-  await expect(page.locator('[data-prep-next]')).toHaveAttribute('data-early-start','true');
+  // Round 60 (a): more than an hour before the next step, Preparation's one button is the way on (Baking & serving);
+  // the bar names the step (it was a plain "Next step: … ↓" while nothing was due for half a day).
+  await expect(page.locator('[data-prep-next]')).toHaveCount(0);
+  await expect(page.locator('[data-to-oven]:visible')).toBeVisible();
   await expect(page.getByRole('button',{name:'Back to Shopping list',exact:true})).toBeVisible();
   await shot(page,'maya-thu-preparation');
   for(const [at,section,text] of moments){
@@ -85,7 +88,8 @@ test.describe('Maya, zero ticks',()=>{
    await shot(page,'maya-'+at.slice(5,16).replace(/[:T]/g,''));
   }
   // At the bake: Baking & serving is open on the bake (not on the unticked preheat), with no after-bake block.
-  await expect(page.locator('section[data-guide-title="Bake the pizzas"]').getByRole('heading',{name:'Bake the pizzas'})).toBeVisible();
+  // Round 60 (a): Baking & serving is a list; the bake's row is the one open in place.
+  await expect(page.locator('section[data-guide-title="Bake the pizzas"] [id^="bake-step-"]')).toBeVisible();
   await expect(page.locator('[data-bake-closing]')).toHaveCount(0);
   await expect(page.getByText('How did it turn out?')).toHaveCount(0);
   // Preparation's forward action leads to the oven without a single tick.

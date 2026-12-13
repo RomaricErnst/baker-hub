@@ -1,3 +1,4 @@
+globalThis.__bhSearchSync=true; // round 56: a replan's plan is read at once here (in the app it runs in slices)
 const {test} = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -102,7 +103,7 @@ const assessHours = ({from, to}, mixHours) => {
 };
 
 test('all actual commercial style windows remain finite across climate, flour and cold availability', () => {
-  assert.equal(Object.keys(STYLE_FERM_DEFAULTS).length, 27);
+  assert.equal(Object.keys(STYLE_FERM_DEFAULTS).length, 28); // round 59: the contemporary Neapolitan
   let valid = 0, unavailable = 0;
   for (const [style, defaults] of Object.entries(STYLE_FERM_DEFAULTS)) {
     if (getBreadProtocol(style)?.method === 'unleavened') continue;

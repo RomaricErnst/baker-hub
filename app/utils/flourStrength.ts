@@ -25,8 +25,10 @@ export function wFromProtein(protein: number): number {
 /** The protein a named flour publishes or carries in the catalogue (null when unknown). */
 export function catalogueProtein(name: string | undefined): number | null {
   if (!name) return null;
-  const n = name.trim();
-  const entry = CATALOGUE.find(f => `${f.brand} ${f.name}`.trim() === n);
+  // Round 57: one spelling of a brand (Bob's); a name saved with a curly apostrophe still finds its flour.
+  const plain = (s: string) => s.replace(/[’‘]/g, "'").trim();
+  const n = plain(name);
+  const entry = CATALOGUE.find(f => plain(`${f.brand} ${f.name}`) === n);
   if (!entry) return null;
   if (typeof entry.protein === 'number' && Number.isFinite(entry.protein)) return entry.protein;
   if (entry.proteinRange) return (entry.proteinRange[0] + entry.proteinRange[1]) / 2;

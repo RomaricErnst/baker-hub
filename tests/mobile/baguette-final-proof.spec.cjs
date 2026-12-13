@@ -12,7 +12,8 @@ async function install(page,storage,at){
  await page.route('http://127.0.0.1:54321/**',r=>r.fulfill({status:401,contentType:'application/json',body:'{}'}));
  await page.addInitScript(([storage])=>{if(sessionStorage.getItem('r7-seeded'))return;sessionStorage.setItem('r7-seeded','1');localStorage.clear();for(const k in storage)localStorage.setItem(k,storage[k]);},[storage]);
 }
-const planRow=(page,name)=>page.locator('li,div').filter({hasText:new RegExp('^\\s*\\S+\\s*'+name+'$')}).last();
+// Round 60 (b): a plan row ends with the "›" that opens its step in Preparation.
+const planRow=(page,name)=>page.locator('li,div').filter({hasText:new RegExp('^\\s*\\S+\\s*'+name+'\\s*›?$')}).last();
 const session={version:1,tab:'simple',bakeType:'bread',bakeName:'',styleKey:'baguette',numItems:4,itemWeight:320,ovenType:'home_oven_standard',
  mixerType:'hand',yeastType:'instant',humidity:'normal',fridgeTemp:6,kitchenTemp:20,flourBlend:{flour1:'bread',flour2:null,ratio1:100},flourChosen:true,
  prefermentType:'none',prefOffsetH:0,prefGoesInFridge:false,flourInFridge:false,recipeGenerated:true,modeChosen:true,qtyChosen:true,

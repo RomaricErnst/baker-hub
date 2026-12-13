@@ -105,13 +105,14 @@ for(const lang of ['en','fr']){
    await page.getByRole('button',{name:fr?/^Personnaliser ma fournée/:/^Customize my bake/}).first().tap();
    await expect.poll(async()=>(await stored(page))?.ovenType,{timeout:20000}).toBe('pizza_oven');
    await expect.poll(async()=>(await stored(page))?.flourBlend?.flour1,{timeout:10000}).toBe('manitoba');
-   // Round 35: the recipe's yeast is to check too (Equipment, Flour, Yeast).
-   await expect(page.locator('[data-review-check]')).toHaveCount(3);
-   await expect(page.locator('[data-review-check]').first()).toHaveText(L('As last time — to check','Comme la dernière fois — à vérifier'));
-   await expect(page.getByText(L('Check your equipment for this bake.','Vérifiez votre équipement pour cette fournée.'))).toBeVisible();
-   // Its one way on opens the Equipment step, last time's oven chosen and named.
-   await page.getByRole('button',{name:L(/^Equipment →$/,/^Équipement →$/)}).tap();
+   // Round 60 (c): Customize opens the Equipment step itself (the walk; My choices' "Equipment →" is gone), last time's
+   // oven chosen and named.
    await expect(page.locator('#step-3:visible [aria-pressed="true"] [data-carry-tag]')).toHaveText(L('As last time','Comme la dernière fois') /* round 45 (2); round 51 (1): a tag on the ticked card */);
+   await expect(page.locator('[data-walk-tag]:visible')).toHaveText(L('From your recipe — to check','De votre recette — à vérifier'));
+   // Back on My choices, round 35: the recipe's yeast is to check too; Equipment, now seen, is no longer (Flour, Yeast).
+   await page.locator('.bh-step-actions:visible').getByRole('button',{name:L('Previous step','Étape précédente'),exact:true}).tap();
+   await expect(page.locator('[data-review-check]')).toHaveCount(2);
+   await expect(page.locator('[data-review-check]').first()).toHaveText(L('As last time — to check','Comme la dernière fois — à vérifier'));
    await page.screenshot({path:test.info().outputPath(`r34-customize-${lang}.png`),fullPage:true});
    expect(errors).toEqual([]);
   });

@@ -33,12 +33,15 @@ const b3 = (bake, anchorH, calc, extra = {}) => ({ bake: SG(bake), blocks: night
   defaultWindow: b => sp.commercialReadinessWindow({ ...sp.STYLE_FERM_DEFAULTS.neapolitan, flourStrength: 1.2, kitchenTemp: 22, preheatMin: 45, totalWindowH: (+b - now) / H }), ...extra });
 const hhmm = d => new Date(d).toLocaleTimeString('en-GB', { timeZone: 'Asia/Singapore', weekday: 'short', hour: '2-digit', minute: '2-digit' });
 
-test('item 3 (D2): 0.11–0.15 % at 22 °C: the proof fit keeps the calculated knead (Thu 20:30); the plan has no night step', () => {
-  // The calculated plan: 0.15 % kneaded Thu 20:30 for Fri 19:30 (23 h).
-  const o = b3('2026-11-27T19:30:00', 23, 0.146);
-  for (const pct of [0.11, 0.12, 0.13, 0.14, 0.15]) {
-    // Round 17 (findings 2, 5): the fridge plan at Thu 20:30 puts the dough in the fridge after 22:00 (a night step, the
-    // same with or without the Nights chip); the room plan on Friday has none and ranks first (O2).
+test('item 3 (D2), round 59: at 22 °C the amounts the fridge absorbs keep the calculated knead (Thu 20:30); the balls never stay out beyond their maximum', () => {
+  // Round 59: the balls' time out (ballTimeOut) replaces the 6 h TSG cap of the proof fit: at 22 °C they stay out at
+  // most 3 h 15 (twice the fermentation of their 2 h 15). With less room time at the knead the calculated amount is
+  // higher (0.185 % at 23 h, was 0.156 %), so the amounts the fridge absorbs at the knead are 0.15 % and up (were 0.11 % and up); each plan is still the room plan
+  // on Friday, with no night step (round 17, O2).
+  const o = b3('2026-11-27T19:30:00', 23, 0.185);
+  const maxOut = utils.ballTimeOut('neapolitan', 22).maxH;
+  assert.equal(maxOut, 3.25);
+  for (const pct of [0.15, 0.16, 0.17]) {
     const plan = Y.entryPlan(pct, o);
     assert.ok(plan, `${pct}: a plan`);
     assert.equal(plan.nightSteps.length, 0, `${pct}: no night step`);
@@ -46,26 +49,23 @@ test('item 3 (D2): 0.11–0.15 % at 22 °C: the proof fit keeps the calculated k
     assert.equal(t.center, 23, `${pct}: the timing keeps the knead`);
     const s = utils.buildSchedule(new Date(+o.bake - 23 * H), o.bake, nights, 22, 45, 'hand', 'neapolitan', 4, 1, false, 1, t.shape, 'hot');
     assert.ok(s.totalColdHours > 0, `${pct}: a fridge plan`);
-    // The balls' room time after the fridge stays within the published 4–6 h second rising (EU TSG 97/2010).
     const exit = s.coldRetard2End ?? s.coldRetardEnd;
-    assert.ok((+o.bake - +exit) / H <= utils.BALL_PROOF_MAX_H + 1e-9, `${pct}: ${(+o.bake - +exit) / H} h out of the fridge`);
+    assert.ok((+o.bake - +exit) / H <= maxOut + 1e-9, `${pct}: ${(+o.bake - +exit) / H} h out of the fridge`);
   }
-  // Less yeast lengthens the final proof only (proof fit): the bulk and its folds stay the calculated plan's.
-  const t1 = Y.entryTiming(0.11, o, 23.75);
-  const p1 = { times: { start: new Date(+o.bake - 23 * H) }, shape: t1.shape };
-  assert.equal(p1.shape.proof, true);
-  const calc = utils.buildSchedule(p1.times.start, o.bake, nights, 22, 45, 'hand', 'neapolitan', 4, 1, false, 1, undefined, 'hot');
-  const kept = utils.buildSchedule(p1.times.start, o.bake, nights, 22, 45, 'hand', 'neapolitan', 4, 1, false, 1, p1.shape, 'hot');
+  // A proof fit lengthens the time out only, up to the balls' maximum: the bulk and its fridge entry stay.
+  const start = new Date(+o.bake - 23 * H);
+  const calc = utils.buildSchedule(start, o.bake, nights, 22, 45, 'hand', 'neapolitan', 4, 1, false, 1, undefined, 'hot');
+  const kept = utils.buildSchedule(start, o.bake, nights, 22, 45, 'hand', 'neapolitan', 4, 1, false, 1, { rtScale: 1.4, proof: true }, 'hot');
   assert.equal(+kept.coldRetard1Start || +kept.coldRetardStart, +calc.coldRetard1Start || +calc.coldRetardStart, 'same fridge entry');
-  assert.ok(+kept.finalProofStart < +calc.finalProofStart, 'out of the fridge earlier');
-  const path_ = utils.doughThermalPath(kept, 4, 260, 65, 22, 6, 24);
-  const budget = utils.fermentationBudget(0.11, path_.warmHours, 22, path_.coldHours, 6, path_);
-  assert.ok(Math.abs(budget - 1) <= 0.1, String(budget));
-  // 0.1 % would need about 8 h out of the fridge: beyond the cap, it is the established timing (a room plan, no night step).
+  assert.ok(+kept.coldRetard2End < +calc.coldRetard2End, 'out of the fridge earlier');
+  assert.ok((+o.bake - +kept.coldRetard2End) / H <= maxOut + 1e-9);
+  const far = utils.buildSchedule(start, o.bake, nights, 22, 45, 'hand', 'neapolitan', 4, 1, false, 1, { rtScale: 3, proof: true }, 'hot');
+  assert.equal((+o.bake - +far.coldRetard2End) / H, maxOut, 'never beyond the maximum');
+  // 0.1 % is beyond what the balls can take: the established timing (a room plan), not a proof fit.
   const p0 = Y.entryPlan(0.1, o);
-  assert.ok(p0 && !p0.shape?.proof && p0.nightSteps.length === 0, JSON.stringify(p0 && p0.shape));
-  // Only Neapolitan has a published ball rise: no proof fit for a baguette.
-  assert.ok(utils.BALL_PROOF_STYLES.has('neapolitan') && !utils.BALL_PROOF_STYLES.has('baguette'));
+  assert.ok(p0 && !p0.shape?.proof, JSON.stringify(p0 && p0.shape));
+  // Only the Neapolitan styles have a ball time out: no proof fit for a baguette.
+  assert.ok(utils.BALL_PROOF_STYLES.has('neapolitan') && utils.BALL_PROOF_STYLES.has('contemporary') && !utils.BALL_PROOF_STYLES.has('baguette'));
 });
 
 

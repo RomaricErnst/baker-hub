@@ -107,7 +107,10 @@ for(const locale of ['en','fr']){
   await expect(ft.locator('[data-yeast-entry-issue]')).toHaveCount(0);
   const night=ft.locator('[data-entry-night]');
   await expect(night.locator('p')).toHaveText(fr?/^Ce planning a .*\d{1,2}h\d\d/:/^This plan has .*\d(am|pm)/);
-  await expect(night.locator('[data-entry-night-avoid]')).toHaveText(fr?/^Utiliser 0,\d+ % \(sans étape de nuit\)$/:/^Use 0\.\d+% \(no night steps\)$/);
+  // Round 59 (the calculated amount re-derived, 0.156 → 0.185 %): the nearest amount without night steps is the calculated
+  // one, so the pair's way out is "Use the calculated amount" (round 13 (4): no "Use x %" that weighs what it weighs).
+  await expect(night.locator('[data-entry-night-avoid]')).toHaveCount(0);
+  await expect(ft.getByRole('button',{name:fr?'Revenir à la quantité calculée':'Use the calculated amount',exact:true})).toBeVisible();
   await expect(night.locator('[data-entry-night-keep]')).toHaveText(fr?'Garder 0,14 %':'Keep 0.14%');
   await expect(night.locator('.bh-apply-plan')).toHaveCount(0);
   const text=await night.locator('p').textContent();

@@ -3,9 +3,10 @@
 export function prefersBroiler(): boolean {
   try {
     const place = localStorage.getItem('bh_shopping_location');
-    if (place) return place === 'us';
+    if (place) return place === 'us' || place === 'canada';
   } catch {}
-  try { return typeof navigator !== 'undefined' && /^en-US\b/i.test(navigator.language); } catch { return false; }
+  // Round 56: Canadian English says "broil" too.
+  try { return typeof navigator !== 'undefined' && /^en-(US|CA)\b/i.test(navigator.language); } catch { return false; }
 }
 /** English text with the oven's top element named for the reader: "broiler/grill" and "broiler" become "grill"
  *  outside the US, "broiler" in the US. French text is returned as is. */

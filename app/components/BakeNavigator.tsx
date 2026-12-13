@@ -22,6 +22,7 @@ const SUBTITLES:Record<string,{en:string;fr:string}> = {
   batch:{en:'Your choices',fr:'Vos choix'},
   recipe:{en:'Dough and timings',fr:'Pâte et horaires'},
   meal:{en:'Optional · choose toppings',fr:'Facultatif · choisir les garnitures'},
+  fillings:{en:'Optional · choose fillings',fr:'Facultatif · choisir les garnitures'},
   shopping:{en:'What to buy',fr:'Ce qu’il faut acheter'},
   protocol:{en:'Get the dough ready',fr:'Préparer la pâte'},
   service:{en:'On the day',fr:'Le jour J'},
@@ -40,7 +41,7 @@ export default function BakeNavigator({active,fr,onChange,top=0,recipeMeal,conte
   /** Round 43: once the plan has started, the bake-day Bake Line under the bar (Preparation and Baking & serving). */
   line?:ReactNode;
   contextLabel?:string;active:BakeDestination;fr:boolean;onChange:(destination:BakeDestination)=>void;top?:number;
-  recipeMeal?:{label:string;recipeLabel?:string;active:boolean;selected:boolean;chosen?:string;onChoose:()=>void};
+  recipeMeal?:{label:string;recipeLabel?:string;pizza?:boolean;active:boolean;selected:boolean;chosen?:string;onChoose:()=>void};
   /** The setup step on screen, shown after the section name. */
   stepLabel?:string;
   /** My bake's answers, listed under it in the sheet while it is the current part. */
@@ -110,7 +111,7 @@ export default function BakeNavigator({active,fr,onChange,top=0,recipeMeal,conte
     {key:'batch',label:name('batch'),sub:fr?SUBTITLES.batch.fr:SUBTITLES.batch.en,current:section==='batch'&&!recipeMeal?.active,locked:false,done:recipeReady,go:()=>onChange('batch')},
     {key:'recipe',label:recipeMeal?.recipeLabel??name('recipe'),sub:fr?SUBTITLES.recipe.fr:SUBTITLES.recipe.en,current:section==='recipe'&&!recipeMeal?.active,locked:!recipeReady,done:recipeReady,go:()=>onChange('recipe')},
     // "Optional" only while nothing is picked (round 23, item 11); then what is picked ("3 of 4 chosen").
-    ...(recipeMeal?[{key:'meal',label:recipeMeal.label,sub:recipeMeal.selected&&recipeMeal.chosen?recipeMeal.chosen:fr?SUBTITLES.meal.fr:SUBTITLES.meal.en,current:recipeMeal.active,locked:false,optional:!recipeMeal.selected,done:recipeMeal.selected,go:recipeMeal.onChoose}]:[]),
+    ...(recipeMeal?[{key:'meal',label:recipeMeal.label,sub:recipeMeal.selected&&recipeMeal.chosen?recipeMeal.chosen:(recipeMeal.pizza===false?SUBTITLES.fillings:SUBTITLES.meal)[fr?'fr':'en'],current:recipeMeal.active,locked:false,optional:!recipeMeal.selected,done:recipeMeal.selected,go:recipeMeal.onChoose}]:[]),
     {key:'shopping',label:name('shopping'),sub:fr?SUBTITLES.shopping.fr:SUBTITLES.shopping.en,current:section==='shopping',locked:!recipeReady,go:()=>onChange('shopping')},
     {key:'protocol',label:name('protocol'),sub:fr?SUBTITLES.protocol.fr:SUBTITLES.protocol.en,current:section==='protocol',locked:!recipeReady,go:()=>onChange('protocol')},
     {key:'service',label:name('service'),sub:fr?SUBTITLES.service.fr:SUBTITLES.service.en,current:section==='service',locked:!recipeReady,go:()=>onChange('service')},

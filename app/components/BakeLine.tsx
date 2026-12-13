@@ -4,7 +4,8 @@
 //  - BakeLineList: Your plan. The rows stay the real list; a 12 px rail beside them (aria-hidden) says where the
 //    dough is (room bread-l, fridge cream with a smoke edge, out of the fridge bread-l with a dashed gold edge,
 //    oven terra), long spells compressed with a break mark and their length in words, busy times hatched and named,
-//    the starter's ready band on a thin second lane. A visually hidden sentence leads.
+//    the starter's ready band on a thin second lane. Round 56 (owner): no summary sentence before the rows (it said
+//    the rows again); a screen reader reads the rows and the spells' and busy times' words between them, the rail hidden.
 //  - BakeLineMini: a 24 px horizontal line (the clash sheet's options, on one shared scale; home rows).
 //  - BakeLineBar: the bake-day bar's line, with Now and tappable dots that open their step.
 // Owner guardrails: no curve, no axis, no dragging, durations in words, no step count on a busy band, no red.
@@ -51,7 +52,7 @@ export function Part({ part, fr }: { part: LinePart; fr: boolean }) {
     style={{ position: 'relative', display: 'flex', minHeight: part.spellLabel && part.busyLabel ? Math.max(part.height, 92) : part.height, background: part.busy && !part.shades?.length ? (part.busy.kind === 'sleep' ? HATCH : HATCH_WORK) : undefined, borderRadius: part.busy ? 6 : undefined }}>
     {/* Round 50 (7): a merged long wait keeps each busy time's shading inside it, by its kind (sleep, work). */}
     {part.shades?.map((x, i) => <span key={`s${i}`} aria-hidden="true" data-line-shade={x.kind ?? 'work'} style={{ position: 'absolute', left: 0, right: 0, top: `${x.from * 100}%`, height: `${Math.max(0, x.to - x.from) * 100}%`, background: x.kind === 'sleep' ? HATCH : HATCH_WORK, borderRadius: 4, pointerEvents: 'none' }} />)}
-    <span style={{ position: 'relative', flex: `0 0 ${GUTTER}px` }}>
+    <span aria-hidden="true" style={{ position: 'relative', flex: `0 0 ${GUTTER}px` }}>
       <Rail kind={part.spell} />
       {part.starter.map((s, i) => <span key={i} data-line-starter={s.kind} style={{ position: 'absolute', top: `${s.from * 100}%`, bottom: `${(1 - s.to) * 100}%`,
         left: s.kind === 'ready' ? LANE_X - 1 : LANE_X + 1, width: s.kind === 'ready' ? 6 : 2, borderRadius: 3,
@@ -82,7 +83,6 @@ export function BakeLineList({ model, fr, renderRow, after, before, done }: {
     return gap?.parts.length ? gap.parts[gap.parts.length - 1].spell : null;
   };
   return <div data-bake-line>
-    <p className="bh-visually-hidden" data-line-summary>{model.summary}</p>
     {days.map(d => <div key={d.day}>
       <div style={{ display: 'flex', alignItems: 'stretch' }}>
         <span aria-hidden="true" style={{ position: 'relative', flex: `0 0 ${GUTTER}px` }}><Rail kind={kindBefore(d.rows[0].i)} /></span>
@@ -107,7 +107,7 @@ export function BakeLineList({ model, fr, renderRow, after, before, done }: {
             </div>
           </li>
           {after?.(row)}
-          {gap && gap.parts.length > 0 && <li aria-hidden="true" data-line-gap style={{ listStyle: 'none' }}>{gap.parts.map((p, k) => <Part key={k} part={p} fr={fr} />)}</li>}
+          {gap && gap.parts.length > 0 && <li aria-hidden={gap.parts.some(p => p.spellLabel || p.busyLabel) ? undefined : true} data-line-gap style={{ listStyle: 'none' }}>{gap.parts.map((p, k) => <Part key={k} part={p} fr={fr} />)}</li>}
         </React.Fragment>;
       })}</ol>
     </div>)}

@@ -6,8 +6,11 @@ const flours=require('../lib/flourCatalogue.json');
 const recipes=require('../app/lib/auditedPizzaRecipes.json');
 test('selectable branded flour catalogue has unique IDs and local photos',()=>{
  a.equal(new Set(flours.map(f=>f.id)).size,flours.length);
- const branded=flours.filter(f=>f.brand!=='Generic');a.equal(branded.length,247);
- for(const f of branded){a.notEqual(f.catalogStatus,'retired');a.ok(f.bagImage.startsWith('/images/flours/'),f.id);a.ok(fs.statSync(path.join(root,'public',f.bagImage)).size>1000,f.id);}
+ // Round 58: 53 products added from the deep research carry no photo yet (bagImage ''), each with its sources.
+ const branded=flours.filter(f=>f.brand!=='Generic'),pictured=branded.filter(f=>f.addedRound!==58),added=branded.filter(f=>f.addedRound===58);
+ a.equal(pictured.length,247);a.equal(added.length,53);
+ for(const f of pictured){a.notEqual(f.catalogStatus,'retired');a.ok(f.bagImage.startsWith('/images/flours/'),f.id);a.ok(fs.statSync(path.join(root,'public',f.bagImage)).size>1000,f.id);}
+ for(const f of added){a.equal(f.bagImage,'',f.id);a.ok(f.verification.sources.length,f.id);}
 });
 test('audited recipe ingredients retain bilingual names and valid amounts',()=>{
  a.equal(Object.keys(recipes).length,156);

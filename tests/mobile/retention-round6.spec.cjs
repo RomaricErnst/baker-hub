@@ -40,18 +40,19 @@ test('D1: under way, the home card says what is due, as the bar does; before the
  await resume(page);
  await expect(bar(page)).toContainText('Now: Start Dough');
  // Saturday 10:00am, the balls in the fridge: the take-out is next, named by its action, on the card and the bar.
+ // Round 59: the balls' time out of the fridge at 30 °C (1 h 45) puts the take-out at 5:45pm (was 5:15pm).
  await reopen(page,'2026-11-21T02:00:00Z');
- await expect(page.locator('[data-home-due]')).toContainText(/Next: Take the dough out of the fridge · 5:15pm/);
+ await expect(page.locator('[data-home-due]')).toContainText(/Next: Take the dough out of the fridge · 5:45pm/);
  await shot(page,'d1-home-next');
  await resume(page);
  // Round 43: the bar says where the dough is and when it comes out; the home card keeps naming the step.
- await expect(bar(page)).toContainText('Now: in the fridge · out at 5:15pm');
+ await expect(bar(page)).toContainText('Now: in the fridge · out at 5:45pm');
  // The fridge step's alarm says when and what for.
  const balls=page.locator('section[data-guide-title="Shaped dough into the fridge"]');
  // Round 50 (3): Friday is behind the baker and folds under its header; open it to read the fridge step.
  { const day=page.locator('[data-day-fold][aria-expanded="false"]:visible'); while(await day.count())await day.first().tap(); }
  await balls.locator('button').first().tap();
- await expect(balls).toContainText(/Alarm: .*5:15pm — take the dough out of the fridge/);
+ await expect(balls).toContainText(/Alarm: .*5:45pm — take the dough out of the fridge/);
  await shot(page,'a10-alarm');
 });
 

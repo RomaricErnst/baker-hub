@@ -6,7 +6,7 @@ import { BREAD_FERMENTATION_DEFAULTS, getBreadProtocol, breadActiveCookMinutes, 
 import { scheduledFoldMinutes } from './utils/scheduleFolds';
 import { actionConflicts, busyHit, findAvailabilityConflicts, isTimeBlocked, mainEdgesActive, isFridgeRemovalCovered, newNightHandsOn, nightScore, type AvailabilityAction, type AvailabilityConflict } from './utils/scheduleAvailability';
 import { ENRICHED_FORMULAS, ENRICHMENT_WATER_FRACTIONS, type RecipeEnrichment } from './utils/enrichedFormulas';
-import { yeastActivity, pathHeq, riseTarget, doseForHeq, yeastBudget, thermalTauH, type PathResult, type ThermalPhase } from './utils/yeastModel';
+import { yeastActivity, pathHeq, hoursToHeq, riseTarget, doseForHeq, yeastBudget, thermalTauH, type PathResult, type ThermalPhase } from './utils/yeastModel';
 import { BULK_RETARD_MIN_SHARE, HOT_ROOM_MIN_IDY_PCT, SAME_DAY_LEVAIN_MIN_C, SHAPE_TRAITS, TRAY_PROOF_AFTER_COLD_H, optionalColdHours, selectPlanShape, shapeAllowed, trayProofAfterColdMs,
   type DoughShape, type FinalProofMode, type PlanLadder, type ShapeJudge } from './utils/planShapes';
 export { BULK_RETARD_MIN_SHARE, HOT_ROOM_MIN_IDY_PCT, SAME_DAY_LEVAIN_MIN_C, TRAY_PROOF_AFTER_COLD_H, type PlanLadder };
@@ -25,6 +25,7 @@ export { BULK_RETARD_MIN_SHARE, HOT_ROOM_MIN_IDY_PCT, SAME_DAY_LEVAIN_MIN_C, TRA
 import {
   ALL_STYLES,
   BREAD_STYLES,
+  PIZZA_STYLES,
   FLOUR_DATA,
   OVEN_TYPES,
   BREAD_OVEN_TYPES,
@@ -560,6 +561,8 @@ export interface ScheduleResult {
   finalProofBound?: 'style';
   /** Round 53: a levain dough mixed and baked the same day at room temperature (sameDayLevainWindowH); absent otherwise. */
   sameDayRoom?: boolean;
+  /** Round 59: on a plan whose balls take the time out (ballTimeOut), the room hours the generic bounds would have given. */
+  genericRTHours?: number;
   scheduleNote: string | null;
 }
 
@@ -607,6 +610,46 @@ export function styleMaxFinalProofHours(styleKey: string, kitchenTemp: number, h
   return Math.min(generic, Math.max(1, toBakeH - Math.max(0, preheatH)));
 }
 
+/** Round 59 (owner, 13 Dec 2026): time out of the fridge for cold-proofed pizza balls (`ballOutH24` in
+ * STYLE_FERM_DEFAULTS: classic Neapolitan 2 h, contemporary 3 h). The balls leave the fridge at its temperature and
+ * warm towards the kitchen on Newton's law (the engine's piece τ, `thermalTauH` of the style's ball); the time out is
+ * the one whose fermentation (the yeast model's r(T) integrated along that warming path, `pathHeq`) equals N hours
+ * out of the fridge in a 24 °C kitchen on the same path, so 2 h (3 h) at 24 °C, longer in a cool kitchen, shorter in a
+ * hot one. Minimum: the core reaches 13 °C (Modernist Cuisine, cold-proofing pizza dough: tempered "2 hours", to
+ * "13°C / 55°F"; Lehmann, PMQ: at least 10 °C), never under 1 h (Forkish 60–90 min, Brick Oven Baker about 1 h); below
+ * 16 °C, where 13 °C is not reached in a reasonable time, the minimum is the time out itself. Maximum: twice that
+ * fermentation, never more than BALL_PROOF_MAX_H. N: Modernist's 2 h temper (classic), Gozney's canotto "around 3
+ * hours" (contemporary). Measured from the take-out to the bake (the balls wait through the preheat). Quarter hours:
+ * the time out to the nearest, the minimum up, the maximum down. Uses the engine's default fridge (6 °C): the time out
+ * does not move with the fridge to the quarter hour between 3 and 8 °C (the reference rides the same path), and one
+ * value keeps every planner of a bake in agreement. */
+export const BALL_OUT_REF_C = 24;
+export const BALL_STRETCH_C = 13;
+export const BALL_WARM_MIN_KITCHEN_C = 16;
+export const BALL_OUT_FRIDGE_C = 6;
+export interface BallTimeOut { minH: number; targetH: number; maxH: number; warmH: number }
+const ballOutCache = new Map<string, BallTimeOut | null>();
+export function ballTimeOut(styleKey: string, kitchenTemp: number, isSourdough = false): BallTimeOut | null {
+  const n = isSourdough ? undefined : STYLE_FERM_DEFAULTS[styleKey]?.ballOutH24;
+  if (!n || !Number.isFinite(kitchenTemp)) return null;
+  const key = `${styleKey}|${kitchenTemp}`;
+  if (ballOutCache.has(key)) return ballOutCache.get(key)!;
+  const style = PIZZA_STYLES[styleKey as keyof typeof PIZZA_STYLES];
+  const tau = thermalTauH(style?.ballW ?? 260, style?.hydration ?? 62), tf = BALL_OUT_FRIDGE_C;
+  const ref = pathHeq(tf, [{ hours: n, envC: BALL_OUT_REF_C, tauH: tau }]).heq;
+  const solve = (heq: number) => hoursToHeq(heq, tf, kitchenTemp, tau, 48);
+  const targetH = Math.max(1, Math.round(solve(ref) * 4) / 4);
+  const warmRaw = kitchenTemp > BALL_STRETCH_C ? tau * Math.log((kitchenTemp - tf) / (kitchenTemp - BALL_STRETCH_C)) : Infinity;
+  const minH = kitchenTemp < BALL_WARM_MIN_KITCHEN_C ? targetH : Math.min(targetH, Math.max(1, Math.ceil(warmRaw * 4 - 1e-9) / 4));
+  const maxH = Math.max(targetH, Math.min(BALL_PROOF_MAX_H, Math.floor(solve(2 * ref) * 4 + 1e-9) / 4));
+  // The warm-up shown before the final proof: the core's way to 13 °C (in a cool kitchen, to 3 °C below the room).
+  const warmTo = kitchenTemp < BALL_WARM_MIN_KITCHEN_C ? kitchenTemp - 3 : BALL_STRETCH_C;
+  const warmH = kitchenTemp - tf > 0.5 && kitchenTemp > warmTo ? Math.min(targetH, Math.max(0.25, Math.ceil(tau * Math.log((kitchenTemp - tf) / (kitchenTemp - warmTo)) * 4 - 1e-9) / 4)) : 0.25;
+  const out = { minH, targetH, maxH, warmH };
+  ballOutCache.set(key, out);
+  return out;
+}
+
 function restRtMinutes(kitchenTemp: number): number {
   if (kitchenTemp >= 28) return 30;
   if (kitchenTemp >= 24) return 45;
@@ -641,7 +684,7 @@ const CP_FLOUR = 1800;   // J/kg·K (dry solids)
 export const TARGET_FDT: Record<string, number> = {
   focaccia: 24, bagel: 24, pita: 24, greek_pita: 24, kebab_bread: 24,
   batbout: 24, laffa: 24, piadina: 24, pan_bagnat: 24, ciabatta: 24, panuozzo: 23,
-  neapolitan: 23, newyork: 24, roman: 25, pan: 25,
+  neapolitan: 23, contemporary: 23, newyork: 24, roman: 25, pan: 25,
   sourdough: 24, pain_campagne: 24, pain_levain: 24,
   baguette: 24, pain_complet: 24, pain_seigle: 24, pain_au_seigle: 24,
   fougasse: 25, brioche: 22, pain_mie: 24, pain_viennois: 23,
@@ -792,13 +835,22 @@ const STYLE_FERM_DEFAULTS: Record<string, { coldH: number; rtH: number; coldHReq
   /** Longest final proof of the shaped pieces, hours at 24 °C (styleMaxFinalProofHours). Used only by
    * buildSchedule's exit and proof bounds; coldH and rtH (and so the three-engine sweet spot) are unchanged. */
   shapedProofH24?: number;
+  /** Round 59 (owner): the time out of the fridge of cold-proofed balls, as hours out of the fridge in a 24 °C kitchen
+   *  (ballTimeOut: converted along the balls' warming path by the yeast model's r(T)). Used only by buildSchedule's
+   *  exit bounds; coldH and rtH (and the three-engine sweet spot) are unchanged by it. */
+  ballOutH24?: number;
   /** Round 27 (T1, owner): an OPTIONAL overnight cold retard (hours, at most) for a room-temperature style, used only
    *  when the baker has busy times and the window is longer than the style's room plan (no same-day plan fits there).
    *  coldH stays 0, so every other plan is unchanged. Kept in step with SchedulePicker.tsx and FermentChart.tsx. */
   optionalColdH?: number }> = {
   ...BREAD_FERMENTATION_DEFAULTS,
   // Pizza — sweet spot = coldH + rtH (where dough peaks at bake)
-  neapolitan:    { coldH: 24, rtH: 2 },                          // sweet: 26h
+  // Round 59: balls out of the fridge for the fermentation of 2 h in a 24 °C kitchen (ballTimeOut; Modernist's temper).
+  neapolitan:    { coldH: 24, rtH: 2, ballOutH24: 2 },           // sweet: 26h
+  // Round 59 (owner): the contemporary Neapolitan (canotto): cold balls 24 h (Bosco, 5 Stagioni 12–36 h at 4 °C), room
+  // time 3 h beside it (sources 2–7 h), out of the fridge for the fermentation of 3 h at 24 °C (Gozney's canotto:
+  // "around 3 hours"). Kept in step with SchedulePicker.tsx and FermentChart.tsx.
+  contemporary:  { coldH: 24, rtH: 3, ballOutH24: 3 },           // sweet: 27h
   newyork:       { coldH: 24, rtH: 2 },                          // sweet: 26h
   pizza_romana:  { coldH: 24, rtH: 2 },                          // sweet: 26h — same window as neapolitan
   // Round 27 (T1): optional overnight cold up to 24 h, only with busy times (Bonci's teglia, Katie Parla's Rome: "budget
@@ -885,15 +937,17 @@ function accountScheduleTime(schedule: ScheduleResult): ScheduleResult {
 export type PlanShape = number | { rtScale: number; room?: boolean; proof?: boolean; oneTrip?: boolean };
 /** Bounds of an entered yeast's fit: half to twice the engine's room-temperature phases. */
 export const RT_SCALE_MIN = 0.5, RT_SCALE_MAX = 2;
-/** A proof fit (round 13) lengthens the final proof alone, up to three times the style's bound and within
- * BALL_PROOF_MAX_H of room time after the fridge. */
+/** A proof fit (round 13) lengthens the time out of the fridge alone, up to three times the style's and within the
+ * balls' maximum (ballTimeOut: twice the fermentation of their time out, never more than BALL_PROOF_MAX_H). */
 export const PROOF_SCALE_MAX = 3;
-/** The longest published room-temperature rise of shaped balls: the Pizza Napoletana TSG specification (Regulation
- * (EU) No 97/2010, annex: "a second rising phase lasting four to six hours", at room temperature). Modernist Pizza tempers
- * cold-proofed balls about 2 h; the AVPN disciplinare (2022, 2024) leaves the ball rise "di durata variabile". */
+/** The absolute ceiling of balls' time out of the fridge (round 59): the Pizza Napoletana TSG specification (Regulation
+ * (EU) No 97/2010, annex: "a second rising phase lasting four to six hours", balls never chilled, at 25 °C) is the
+ * longest published rise of shaped balls; a chilled ball's own maximum (ballTimeOut) is usually shorter. Modernist
+ * Pizza tempers cold-proofed balls about 2 h; the AVPN disciplinare (2022, 2024) leaves the ball rise "di durata
+ * variabile". */
 export const BALL_PROOF_MAX_H = 6;
-/** Styles whose ball rise those sources describe: the proof fit is offered only for them. */
-export const BALL_PROOF_STYLES = new Set(['neapolitan']);
+/** Styles with a ball time out (`ballOutH24`): the proof fit is offered only for them. */
+export const BALL_PROOF_STYLES = new Set(['neapolitan', 'contemporary']);
 /** A baker-entered yeast amount timed on a room-temperature plan (round 9, bug I): no fridge, the bulk takes
  * the window (`enteredYeastTiming` with `roomPlans`, when the fridge cannot absorb the amount). */
 export const ROOM_PLAN = { rtScale: 1, room: true } as const;
@@ -963,7 +1017,22 @@ function buildSchedulePhases(
   planShape?: PlanShape,
   proofMode: FinalProofMode = 'style',
   hotPlan: HotPlan = 'engine',
+  /** Round 59: read the balls' time out (ballTimeOut); false builds the plan with the generic bounds. */
+  ballRule: boolean | 'apply' = true,
 ): ScheduleResult {
+  // Round 59: the balls' time out acts only on a plan whose shaped balls take a fridge spell. A plan the generic bounds
+  // build without one (room temperature, the bulk chilled before shaping, a short spell rewritten) stays exactly that.
+  // The ball plan carries the generic plan's room time (`genericRTHours`): the one-trip ladder's 'bulkCold' rung is
+  // judged against it, since the shorter time out of the balls is not room time the bulk-chilled plan should beat.
+  if (ballRule === true && ballTimeOut(styleKey, kitchenTemp, isSourdough)) {
+    const args = [startTime, eatTime, availabilityBlocks, kitchenTemp, preheatMin, mixerType, styleKey,
+      mixingBatches, numItems, isSourdough, starterFactor, fromFridge, planShape, proofMode, hotPlan] as const;
+    const generic = buildSchedulePhases(...args, false);
+    if (!generic.coldRetard2Start) return generic;
+    const ball = buildSchedulePhases(...args, 'apply');
+    ball.genericRTHours = generic.totalRTHours;
+    return ball;
+  }
   // A number is Bake again's fridge-exit lead; an object is a baker-entered yeast's fit, which sizes the
   // room-temperature phases of a commercial dough (rtScale) so the fridge absorbs the difference.
   const exitLeadMin = typeof planShape === 'number' ? planShape : undefined;
@@ -1083,6 +1152,15 @@ function buildSchedulePhases(
 
   // Warm-up and final proof durations (temp-aware)
   const rtWarmupH = isVeryHot ? 0.5 : 0.75; // 30min at ≥30°C, 45min at 28-29°C
+  // Round 59 (owner): cold-proofed balls of a style with a ball time out (ballTimeOut) leave the fridge that long before
+  // the bake (an entered amount's fit scales it within the balls' minimum and maximum; a proof fit only lengthens it), and
+  // may come out as late as the minimum where busy times push the exit; their warm-up is the core's way to 13 °C. Only
+  // the shaped spell's exit reads it (the bulk chilled before shaping keeps the generic bounds).
+  const ballOut = ballRule ? ballTimeOut(styleKey, kitchenTemp, isSourdough) : null;
+  const ballMinH = ballOut ? Math.max(ballOut.minH, preheatH) : 0;
+  const ballOutH = !ballOut ? null : Math.max(ballMinH, rtScale === 1 ? ballOut.targetH
+    : proofFit ? Math.max(ballOut.targetH, Math.min(ballOut.maxH, Math.round(ballOut.targetH * rtScale * 4) / 4))
+    : Math.max(ballOut.minH, Math.min(ballOut.maxH, Math.round(ballOut.targetH * rtScale * 4) / 4)));
 
   // Initial bulk at RT (temp-aware)
   // Native levain styles carry a five-hour reference bulk at 22 °C. Keep
@@ -1222,18 +1300,18 @@ function buildSchedulePhases(
     // Modernist Pizza Kitchen Manual pp.17,24,41 supports balling before cold
     // proof. Keep the existing bulk/folds and total cold budget. The 15-minute
     // floor separates the two fridge actions; it is not a maturation minimum.
-    const flexibleColdSplit = ['neapolitan', 'newyork', 'pizza_romana'].includes(styleKey);
+    const flexibleColdSplit = ['neapolitan', 'contemporary', 'newyork', 'pizza_romana'].includes(styleKey);
     const searchDivideFrom = !shapeFirst && relevantBlocks.length && flexibleColdSplit && divideIsBlocked(r15(earliestDivide))
       ? new Date(+coldRetard1Start + 15 * 60000) : earliestDivide;
     let divideBallTime: Date = earliestDivide;
     let availableDivide: Date | null = null;
     let constrainedExit: Date | null = null;
-    const naturalExit = r15(new Date(+bakeTime - (rtWarmupH + maxFinalH) * 3600000));
+    const naturalExit = ballOutH !== null ? r15(new Date(+eatTime - ballOutH * 3600000)) : r15(new Date(+bakeTime - (rtWarmupH + maxFinalH) * 3600000));
     // The shortest warm-up (shortWarmupOption, a bake the baker chose so): the final proof
     // may run while the oven heats, so the exit is bounded by the warm-up before preheat and
     // the shortest final proof before the bake (round 6, Thomas: out at 19:00 after work).
     const shortWarmup = availabilityBlocks.some(block => block.shortWarmup === +eatTime);
-    const maxExit = shortWarmup
+    const maxExit = ballOutH !== null ? +eatTime - ballMinH * 3600000 : shortWarmup
       ? Math.min(+bakeTime - rtWarmupH * 3600000, +eatTime - (rtWarmupH + minFinalRT) * 3600000)
       : +bakeTime - (rtWarmupH + minFinalRT) * 3600000;
     // The first free exit from minExit: within a focaccia's tray proof when one is free (round 28, H3), else, as
@@ -1300,7 +1378,7 @@ function buildSchedulePhases(
 
     // Passive cold can overlap unavailable time. Only the joint action scan
     // above may move this exit; it preserves both cold phases and final proof.
-    let coldRetard2End = constrainedExit ?? new Date(bakeTime.getTime() - rtWarmupH * 3600000 - maxFinalH * 3600000);
+    let coldRetard2End = constrainedExit ?? (ballOutH !== null ? new Date(naturalExit) : new Date(bakeTime.getTime() - rtWarmupH * 3600000 - maxFinalH * 3600000));
     const plannedExit = +coldRetard2End;
     // Where the exit may sit: after the shortest second cold spell, no later than the
     // shortest warm-up and final proof before the oven (maxExit), never earlier than the
@@ -1314,7 +1392,11 @@ function buildSchedulePhases(
     if (exitLeadMin !== undefined && Number.isFinite(exitLeadMin) && exitLeadMin > 0
       && (constrainedExit || !relevantBlocks.length) && !fromFridge) {
       const kept = Math.round((+eatTime - exitLeadMin * 60000) / 900000) * 900000;
-      if (exitFits(kept) && !isTimeBlocked(kept, relevantBlocks, true)) coldRetard2End = new Date(kept);
+      // Round 59: balls with a time out keep last time's lead anywhere within their minimum and maximum time out.
+      const leadFits = (ms: number) => ballOut
+        ? ms % 900000 === 0 && ms >= +eatTime - ballOut.maxH * 3600000 && ms <= maxExit && ms >= +coldRetard2Start + minCold2H * 3600000
+        : exitFits(ms);
+      if (leadFits(kept) && !isTimeBlocked(kept, relevantBlocks, true)) coldRetard2End = new Date(kept);
     }
     // The exit still falls in busy time (no free quarter between the longest and the
     // shortest final proof). An exit the baker already arranged for this very bake is kept
@@ -1349,7 +1431,9 @@ function buildSchedulePhases(
     if (straightFromFridge) coldRetard2End = new Date(bakeTime);
 
     const rtWarmupStart = straightFromFridge ? null : coldRetard2End;
-    const rtWarmupEnd = straightFromFridge ? null : new Date(coldRetard2End.getTime() + rtWarmupH * 3600000);
+    const rtWarmupEnd = straightFromFridge ? null : ballOut
+      ? new Date(Math.max(+coldRetard2End, Math.min(+coldRetard2End + ballOut.warmH * 3600000, +bakeTime)))
+      : new Date(coldRetard2End.getTime() + rtWarmupH * 3600000);
 
     if (rtWarmupEnd && rtWarmupEnd.getTime() > bakeTime.getTime()) {
       return pureRoomTemperatureFallback(
@@ -1664,13 +1748,13 @@ export function buildSchedule(
    *  'all' every kitchen (Simple), 'off' the engine's plan shape (a bake under way when it shipped). */
   planLadder: PlanLadder = 'hot',
 ): ScheduleResult {
-  const build = (mode: FinalProofMode, hot: HotPlan = 'engine') => buildScheduleOnce(startTime, eatTime, availabilityBlocks, kitchenTemp, preheatMin,
-    mixerType, styleKey, numItems, requestedMixingBatches, isSourdough, starterFactor, exitLeadMin, mode, hot);
+  const buildWith = (ball: boolean) => (mode: FinalProofMode, hot: HotPlan = 'engine') => buildScheduleOnce(startTime, eatTime, availabilityBlocks, kitchenTemp, preheatMin,
+    mixerType, styleKey, numItems, requestedMixingBatches, isSourdough, starterFactor, exitLeadMin, mode, hot, ball);
   // A shaped fridge spell the baker chose for this bake (bake from the fridge, the shortest warm-up, an
   // arranged take-out, Bake again's exit lead) is kept: only the plan that keeps the shaped spell may replace it.
   const shapedSpellChosen = (typeof exitLeadMin === 'number' && Number.isFinite(exitLeadMin) && exitLeadMin > 0)
     || availabilityBlocks.some(block => block.bakeFromFridge === +eatTime || block.shortWarmup === +eatTime || block.fridgeRemoval?.bake === +eatTime);
-  return selectPlanShape({
+  const select = (ball: boolean) => selectPlanShape({
     styleKey, ferm: STYLE_FERM_DEFAULTS[styleKey], kitchenTemp, isSourdough, scope: planLadder, shapedSpellChosen,
     roomAllowed: roomPlanAllowed(styleKey),
     enteredRoom: isRoomShape(exitLeadMin),
@@ -1682,7 +1766,15 @@ export function buildSchedule(
       return !!sameDayW && (+eatTime - +startTime) / 3600000 <= sameDayW.max + 0.25;
     },
     styleBoundH: () => styleMaxFinalProofHours(styleKey, kitchenTemp, true, false, 0),
-  }, build, shapeJudge(availabilityBlocks, kitchenTemp));
+  }, buildWith(ball), shapeJudge(availabilityBlocks, kitchenTemp));
+  const plan = select(true);
+  // Round 59 (owner, night rule D4): the balls' time out never adds a hands-on step between 22:00 and 07:00 the baker did
+  // not declare free (`newNightHandsOn`): where its plan has more than the plan with the generic bounds (main's), that
+  // plan stands (the guard of rule E1 and of the one-trip ladder: a candidate is taken only without more night steps).
+  if (!ballTimeOut(styleKey, kitchenTemp, isSourdough)) return plan;
+  const main = select(false);
+  const night = (p: ScheduleResult) => newNightHandsOn(p.availabilityActions ?? [], availabilityBlocks).length;
+  return night(plan) > night(main) ? main : plan;
 }
 
 function buildScheduleOnce(
@@ -1696,6 +1788,8 @@ function buildScheduleOnce(
   exitLeadMin?: PlanShape,
   proofMode: FinalProofMode = 'style',
   hotPlan: HotPlan = 'engine',
+  /** Round 59: read the balls' time out (ballTimeOut); false builds the plan with the generic bounds. */
+  ballRule = true,
 ): ScheduleResult {
   const mixingBatches = Number.isFinite(requestedMixingBatches) ? Math.max(1, Math.min(100, Math.floor(requestedMixingBatches))) : 1;
   const poachMinutes = breadPoachMinutes(styleKey, numItems);
@@ -1707,7 +1801,7 @@ function buildScheduleOnce(
   // take it only as a repair around busy times.
   const fromFridge = !poachMinutes && BAKE_FROM_FRIDGE_STYLES.has(styleKey)
     && (isSourdough || availabilityBlocks.some(block => block.bakeFromFridge === +eatTime));
-  const schedule = buildSchedulePhases(startTime, fermentationEnd, availabilityBlocks, kitchenTemp, poachMinutes ? 0 : preheatMin, mixerType, styleKey, mixingBatches, numItems, isSourdough, isSourdough ? starterFactor : 1, fromFridge, poachMinutes ? undefined : exitLeadMin, proofMode, hotPlan);
+  const schedule = buildSchedulePhases(startTime, fermentationEnd, availabilityBlocks, kitchenTemp, poachMinutes ? 0 : preheatMin, mixerType, styleKey, mixingBatches, numItems, isSourdough, isSourdough ? starterFactor : 1, fromFridge, poachMinutes ? undefined : exitLeadMin, proofMode, hotPlan, ballRule);
   schedule.divisionMinutes = divisionMinutesFor(numItems);
   const requiredCold = REQUIRED_COLD_MIN_HOURS[styleKey] ?? 0;
   if (requiredCold) {
@@ -2033,6 +2127,8 @@ export interface RecipeResult {
   saltPct?: number;
   protocolIssue?: 'method' | 'equipment' | 'timing';
   flourParts?: { key: string; name: string; nameFr: string; grams: number; pct: number }[];
+  /** Round 57 (1): grams of the mixing water held back as Water 2, added only if the dough holds (absent: none). */
+  waterReserve?: number;
   /** Round 52 (A): grams of each flourParts entry that go into the poolish or biga (the strongest flour first); absent: the first flour carries it. */
   prefFlourParts?: number[];
   enrichment?: RecipeEnrichment;
@@ -2455,7 +2551,10 @@ export function shortWarmupOption(o: {
   let exit = Math.ceil(+plain[holder].to / 900000) * 900000;
   for (let guard = 0; guard < 96 && isTimeBlocked(exit, plain, true); guard++) exit += 900000;
   const warmH = o.kitchenTemp >= 30 ? 0.5 : 0.75;
-  const bakeMs = Math.ceil(Math.max(exit + (warmH + 1) * 3600000, exit + warmH * 3600000 + o.preheatMin * 60000) / 900000) * 900000;
+  // Round 59: balls with a time out come out at least their minimum before the bake (ballTimeOut), the oven heating meanwhile.
+  const ball = ballTimeOut(o.styleKey, o.kitchenTemp, sourdough);
+  const bakeMs = Math.ceil((ball ? exit + Math.max(ball.minH * 3600000, o.preheatMin * 60000)
+    : Math.max(exit + (warmH + 1) * 3600000, exit + warmH * 3600000 + o.preheatMin * 60000)) / 900000) * 900000;
   if (bakeMs <= +o.bake || (o.before && bakeMs >= +o.before)) return null;
   const bake = new Date(bakeMs);
   const marked = plain.map((block, index) => index === holder ? { ...block, shortWarmup: bakeMs } : block);
@@ -2469,13 +2568,41 @@ export function shortWarmupOption(o: {
  * the style's workable minimum. One source for the recipe (calculateRecipe) and the Fine-tune "Why this
  * value?" line (22 Nov 2026 round 9 A: the line added a flour the recipe was not made with, 72 % vs 71 %).
  * Pass the blend the recipe uses (recipeFlourBlend), or its profile. W does not enter it (#151). */
+/** Round 57 (1, owner): bassinage, a reserve of the water ("Water 2") added at the end of mixing only if the dough
+ *  holds. The Perfect Loaf (dough hydration): hold back "somewhere between 5-10% (usually 10%)", more with an unknown
+ *  flour; add it once the gluten has begun to develop; if the dough is "incredibly wet, slack, and sloppy", leave it
+ *  out. King Arthur (winter to summer yeast baking): in hot, humid weather "reduce the liquid … by up to 10%". 8 % of
+ *  the water sits inside both: at 65 % hydration, Water 1 alone is about 60 %, the 2–3 points a summer cut takes
+ *  (the miller's advice in the beginner thread the owner saw: "−2 to −3 % in summer"). Given to a dough of 65 % or
+ *  more (what a beginner's hands find hard) that is kneaded by hand (Simple always) or mixed in a kitchen at 26 °C
+ *  or more; for those doughs it replaces the automatic −2 of a hot or very humid kitchen: the recipe keeps the full
+ *  water and the reserve is the margin. Every other dough keeps the −2. */
+export const WATER_RESERVE_SHARE = 0.08;
+export const WATER_RESERVE_MIN_HYDRATION = 65;
+export const WATER_RESERVE_HOT_C = 26;
+export function waterReserveApplies(hydration: number, mixerType: MixerType | undefined, kitchenTemp: number): boolean {
+  return hydration >= WATER_RESERVE_MIN_HYDRATION - 1e-9 && (mixerType === 'hand' || kitchenTemp >= WATER_RESERVE_HOT_C);
+}
+
+/** Round 60 (g, FB C13: a KitchenAid at 68 % with no water held back): a mixer-kneaded dough above 65 % keeps a
+ *  Water 2 too (The Perfect Loaf: hold back 5–10 %, add it once the gluten has begun to develop). Recipe only: the
+ *  hydration sum (`recommendedHydration`) keeps its rule for mixers, so the total water is unchanged. */
+export function mixerReserveApplies(hydration: number, mixerType: MixerType | undefined): boolean {
+  return hydration > WATER_RESERVE_MIN_HYDRATION + 1e-9 && (mixerType === 'stand' || mixerType === 'spiral');
+}
+
+/** Round 59: the highest suggested hydration of a style in a home oven (standard, stone or steel), % of flour. */
+export const HOME_OVEN_MAX_HYDRATION: Readonly<Record<string, number>> = { contemporary: 70 };
+
 export function recommendedHydration(
   styleKey: string,
   ovenType: AnyOvenType,
   kitchenTemp: number,
   humidity: string,
   blend?: FlourBlend | BlendProfile | null,
-): { style: number; oven: number; kitchen: number; flour: number; floor: number; total: number } {
+  /** Round 57: with the kneading, a dough that takes a water reserve keeps the full water (no hot −2). */
+  mixerType?: MixerType,
+): { style: number; oven: number; kitchen: number; flour: number; floor: number; total: number; reserve: boolean; cap?: number } {
   const s = ALL_STYLES[styleKey as StyleKey];
   const ovenData = (ovenType in OVEN_TYPES)
     ? OVEN_TYPES[ovenType as OvenType]
@@ -2484,7 +2611,7 @@ export function recommendedHydration(
   const HYDRATION_FLOOR: Record<string, number> = {
     focaccia: 70, bagel: 55, pita: 58, greek_pita: 62, kebab_bread: 60,
     batbout: 60, laffa: 62, piadina: 48, pan_bagnat: 58, ciabatta: 72, panuozzo: 60,
-    neapolitan: 56, newyork: 58, roman: 70, pan: 68,
+    neapolitan: 56, contemporary: 65, newyork: 58, roman: 70, pan: 68,
     sourdough: 58, pain_campagne: 68, pain_levain: 70,
     baguette: 65, pain_complet: 68, pain_seigle: 70, pain_au_seigle: 64,
     fougasse: 68, brioche: 52, pain_mie: 55, pain_viennois: 52,
@@ -2498,15 +2625,36 @@ export function recommendedHydration(
   const oven = ENRICHED_STYLES.has(styleKey) || ['focaccia', 'piadina', 'pan_bagnat', 'laffa'].includes(styleKey)
     ? Math.round(ovenDelta / 2) : ovenDelta;
   // Climate is a physical reality, not a UI mode concept.
-  const kitchen = kitchenTemp >= 28 || humidity === 'very-humid' ? -2 : kitchenTemp <= 18 ? 2 : 0;
+  const climate = kitchenTemp >= 28 || humidity === 'very-humid' ? -2 : kitchenTemp <= 18 ? 2 : 0;
   const profile = !blend ? null : 'flour1' in blend ? computeBlendProfile(blend) : blend;
   const flour = profile ? Math.max(-5, Math.min(8, profile.hydrationDelta)) : 0;
-  let total = style + oven + kitchen;
-  if (profile) total = Math.round((total + flour) * 10) / 10;
   // Never go below the style's minimum workable hydration.
   const floor = HYDRATION_FLOOR[styleKey] ?? 55;
-  total = Math.max(floor, total);
-  return { style, oven, kitchen, flour, floor, total };
+  // Round 59 (owner): the contemporary Neapolitan in a home oven (standard, stone or steel) stays at 70 % at most: the
+  // home recipes found are at 65–71 % (Sammarco 65, Rossopomodoro LAB 67–71, Forkish 70), and by hand the water reserve
+  // keeps Water 1 near 65 %. `cap` says when it acted.
+  const homeCap = ovenType === 'home_oven_standard' || ovenType === 'home_oven_steel' ? HOME_OVEN_MAX_HYDRATION[styleKey] : undefined;
+  const sum = (kitchen: number) => { let t = style + oven + kitchen; if (profile) t = Math.round((t + flour) * 10) / 10; t = Math.max(floor, t); return homeCap !== undefined ? Math.min(homeCap, t) : t; };
+  const capped = (kitchen: number) => homeCap !== undefined && sum(kitchen) < Math.max(floor, profile ? Math.round((style + oven + kitchen + flour) * 10) / 10 : style + oven + kitchen) - 1e-9 ? { cap: homeCap } : {};
+  // Round 57 (1): a dough that takes the water reserve keeps the full water; the reserve is its margin.
+  const full = sum(Math.max(0, climate));
+  // Batch merge: in a hot or very humid kitchen the reserve replaces the −2 only where the full sum sits those 2 points
+  // above the floor; else Water 1 could not leave room for a reserve (`waterReserveGrams` → 0: pan at 69 % over its
+  // 68 % floor) and the dough would lose the −2 with no reserve in its place. Such doughs keep today's rule.
+  const reserveRoom = climate >= 0 || full - floor >= -climate;
+  if (mixerType !== undefined && reserveRoom && waterReserveApplies(full, mixerType, kitchenTemp) && !ENRICHED_FORMULAS[styleKey as keyof typeof ENRICHED_FORMULAS]) {
+    return { style, oven, kitchen: Math.max(0, climate), flour, floor, total: full, reserve: true, ...capped(Math.max(0, climate)) };
+  }
+  return { style, oven, kitchen: climate, flour, floor, total: sum(climate), reserve: false, ...capped(climate) };
+}
+
+/** Round 57 (1): the grams of the mixing water held back as Water 2 (0 when none): 8 % of the dough's water, to the
+ *  5 g, never taking Water 1 below the style's workable minimum, never more than the mixing water, at least 10 g. */
+export function waterReserveGrams(waterG: number, mixingWaterG: number, flourG: number, floorPct: number): number {
+  const byShare = Math.round(waterG * WATER_RESERVE_SHARE / 5) * 5;
+  const aboveFloor = Math.floor(Math.max(0, waterG - flourG * floorPct / 100) / 5) * 5;
+  const g = Math.min(byShare, aboveFloor, Math.floor(mixingWaterG * 0.5 / 5) * 5);
+  return g >= 10 ? g : 0;
 }
 
 export function calculateRecipe(
@@ -2568,7 +2716,10 @@ export function calculateRecipe(
   // Published direct-dough formula, explicitly marked if a legacy method is incompatible.
   if (enrichedFormula) { prefermentType = 'none'; if (yeastType === 'sourdough') yeastType = 'instant'; }
   // Hydration: the baker's exact value in Custom, else the suggested sum (recommendedHydration).
-  const hydration0 = recommendedHydration(styleKey, ovenType, kitchenTemp, humidity, blendProfile).total;
+  // Round 57: no kneading given (Simple's null) is kneading by hand, as Simple assumes; every caller then agrees.
+  const kneading: MixerType = mixerType ?? 'hand';
+  const hydrationSum = recommendedHydration(styleKey, ovenType, kitchenTemp, humidity, blendProfile, kneading);
+  const hydration0 = hydrationSum.total;
   let hydration: number = mode === 'custom' && manualHydration !== undefined ? manualHydration : hydration0;
 
   if (unleavened && !(mode === 'custom' && manualHydration !== undefined)) hydration = s.hydration;
@@ -2867,7 +3018,14 @@ export function calculateRecipe(
     }
   }
 
+  // Round 57 (1): the water reserve (Water 2) for a dough that takes one, from the water mixed in the bowl (the final
+  // dough's with a preferment, less the levain's water with a starter). The DDT balance above counts all the water at
+  // one temperature: both waters are prepared together at the water line's temperature.
+  const mixingWater = preferment ? preferment.finalWater : sourdough ? water - (sourdough.starterGramsMid - Math.round(sourdough.starterGramsMid / 2)) : water; // recipeStages levainSplit
+  const waterReserve = !enrichment && !unleavened && (waterReserveApplies(hydration, kneading, kitchenTemp) || mixerReserveApplies(hydration, kneading))
+    ? waterReserveGrams(water, mixingWater, flour, hydrationSum.floor) : 0;
   return {
+    ...(waterReserve > 0 ? { waterReserve } : {}),
     flour, water, salt, saltPct, yeast, sourdough, enrichment, protocolIssue, flourParts, ...(prefFlourParts ? { prefFlourParts } : {}),
     oil: oilG, sugar: sugarG,
     waterTemp, thermal: enrichment ? undefined : {

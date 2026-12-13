@@ -112,8 +112,10 @@ for(const lang of ['en','fr']){
    // On a phone a long step reads by its short name; the full one stays the accessible text.
    if(fr)await expect(page.locator('.bh-bar-short:visible')).toHaveText('Ensuite : Pétrir');
    await expect(page.locator('[data-navigator-when]:visible')).toHaveText(L(' · 5:00pm',' · 17h00'));
-   // Round 46 (B): Preparation's one button opens the next step in place ("Next step: … ↓").
-   await expect(page.locator('[data-prep-next]:visible')).toHaveAccessibleName(L(/^(Next step|Then): /,/^(Étape suivante|Ensuite) : /)); // round 50 (3)
+   // Round 60 (a): seven hours before Start Dough, Preparation's one button goes on to Baking & serving (the bar names
+   // the step); within the hour it names it ("Go to: … ↓").
+   await expect(page.locator('[data-prep-next]:visible')).toHaveCount(0);
+   await expect(page.locator('[data-to-oven]:visible, [data-prep-forward]:visible').first()).toBeVisible();
    await noCut(page,'preparation');
    await page.screenshot({path:test.info().outputPath(`r30-pizza-prep-${lang}.png`)});
    for(const at of ['2026-12-01T17:20','2026-12-02T06:00','2026-12-02T16:00','2026-12-02T18:20']){await reopenAt(page,SGT(at));await noCut(page,'preparation @'+at);}

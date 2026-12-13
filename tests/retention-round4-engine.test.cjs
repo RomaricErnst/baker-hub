@@ -81,8 +81,11 @@ test('a longer preheat moves the Preheat step only (item 4)',()=>{
  assert.equal(longer.finalProofHours,base.finalProofHours);
  assert.equal(+longer.availabilityActions.find(a=>a.id==='preheat').at,+d('2026-11-21T18:30'));
  // The old way (total preheat into the planner) moved the take-out: the bug.
+ // Round 59: Neapolitan balls' time out is measured to the bake, so a longer planned preheat no longer moves it;
+ // New York keeps the old behaviour.
  const old=utils.buildSchedule(mix,eat,[],30,60,'hand','neapolitan',6);
- assert.ok(+old.coldRetard2End<+base.coldRetard2End);
+ assert.equal(+old.coldRetard2End,+base.coldRetard2End);
+ assert.ok(+utils.buildSchedule(mix,eat,[],30,60,'hand','newyork',6).coldRetard2End<+utils.buildSchedule(mix,eat,[],30,30,'hand','newyork',6).coldRetard2End);
  // A preheat clash is still reported.
  const busy=[{label:'x',from:d('2026-11-21T18:15'),to:d('2026-11-21T18:45')}];
  assert.ok(utils.withLongerPreheat(base,eat,30,busy).availabilityConflicts.some(c=>c.action.id==='preheat'));

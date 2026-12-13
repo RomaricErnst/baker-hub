@@ -1,3 +1,4 @@
+globalThis.__bhSearchSync=true; // round 56: a replan's plan is read at once here (in the app it runs in slices)
 require('node:test').mock.timers.enable({apis:['Date'],now:Date.parse('2026-10-25T08:00Z')});
 const {test}=require('node:test');
 const assert=require('node:assert/strict');

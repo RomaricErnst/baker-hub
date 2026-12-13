@@ -38,14 +38,17 @@ test.describe('Priya: Customize after a Simple levain recipe',()=>{
   await expect.poll(async()=>(await stored(page))?.recipeGenerated??false,{timeout:30000}).toBe(true);
   await page.getByRole('button',{name:/My choices/}).last().tap();
   await page.getByRole('button',{name:'Customize my bake'}).tap();
+  // Round 60 (c): Customize opens the walk on Equipment; My choices is its way back.
+  await expect(page.locator('[data-walk-tag]:visible')).toBeVisible();
+  await page.locator('.bh-step-actions:visible').getByRole('button',{name:'Previous step',exact:true}).tap();
   // Priya's path: the bake time first (the plan now hangs off a provisional mix), then Update recipe.
   await page.getByRole('button',{name:'Edit: Bake time'}).tap();
   await expect(page.getByText('Tell us when your starter was last fed.')).toBeVisible();
   await expect(page.locator('[data-simple-decision]')).toHaveCount(0);
   await page.getByRole('button',{name:/Back to my choices/}).tap();
   // Round 34 (owner): Customize after a Simple recipe shows Equipment and Flour preselected, still to check; passing
-  // them leads on to the Starter question.
-  await page.getByRole('button',{name:'Equipment →'}).tap();
+  // them leads on to the Starter question (round 60 (c): My choices' "Equipment →" is gone; its row opens the step).
+  await page.getByRole('button',{name:'Edit: Your equipment',exact:true}).tap();
   const starterHeading=page.getByRole('heading',{name:'Your starter'});
   for(let i=0;i<8&&!(await starterHeading.isVisible());i++){
    const next=page.locator('.bh-step-actions:visible [data-bh-forward]:visible, .bh-step-actions:visible button:has-text("Update recipe"), .bh-step-actions:visible button:has-text("Flour →")').first();
@@ -72,7 +75,9 @@ test.describe('Thomas: pizza kneaded after work',()=>{
   await install(page,{bh_profile_v1:JSON.stringify({...busy,ovenTypePizza:'home_oven_steel'}),bh_last_equipment_v1:JSON.stringify({ovenPizza:'home_oven_steel',mixer:'hand',kitchenTemp:20,fridgeTemp:6,yeast:'fresh'})},'2026-12-03T19:00:00Z');
   await page.goto('/fr');
   await page.getByRole('button',{name:/^Pizza/}).first().tap();
-  await page.getByRole('button',{name:/^Napolitaine/}).first().tap();
+  // Round 59: a Neapolitan's balls now come out at 19h00 after work with nothing to choose (their time out of the
+  // fridge); the clash this story exercises is read on a New York pizza, as round 59's unit test (B4) does.
+  await page.getByRole('button',{name:/^Pizza new-yorkaise/}).first().tap();
   await walkTo(page,/plan/i);
   const bakeDate=page.getByLabel('Date et heure de cuisson',{exact:true});
   await bakeDate.fill('2026-12-04T20:30');await bakeDate.blur();
@@ -95,7 +100,7 @@ test.describe('Thomas: pizza kneaded after work',()=>{
   await expect.poll(async()=>(await stored(page))?.recipeGenerated??false,{timeout:20000}).toBe(true);
   const s=await stored(page);
   expect(s.eatTime).toBe(Date.parse('2026-12-04T20:00:00Z'));
-  const row=name=>page.locator('li,div').filter({hasText:new RegExp('^\\s*\\S+\\s*'+name+'$')}).last();
+  const row=name=>page.locator('li,div').filter({hasText:new RegExp('^\\s*\\S+\\s*'+name+'\\s*›?$')}).last(); // round 60 (b): the row's ›
   // Round 43: Your plan shows every row on the Bake Line.
   await expect(page.locator('[data-recipe-plan-steps]:visible').first()).toBeVisible();
   await expect(row('Sortir la pâte du réfrigérateur · Diviser et façonner')).toContainText('19h00');

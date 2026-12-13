@@ -105,7 +105,9 @@ test('findings 1, 2, 4: one plan from the current inputs, ranked by night weight
   // Finding 4: the one-trip shape is a candidate (entered amounts only): 0.16 % at dinner shapes at the end of the warm bulk.
   // Round 21 (E1): lunch 0.15 % (the example before) now has a proof fit with shaping ending at 23:00, the balls in at 23:00,
   // kneaded at the calculated 20:15, which ranks first; the one-trip shape still wins elsewhere.
-  const trip = Y.entryPlan(0.16, input('2026-11-27T19:30:00'));
+  // Round 59: with the balls' shorter time out the calculated amount is higher; 0.19 % is the dinner amount that shapes
+  // at the end of the warm bulk (0.16 % now takes the room plan on Friday, no night step).
+  const trip = Y.entryPlan(0.19, input('2026-11-27T19:30:00'));
   assert.equal(trip.shape.oneTrip, true);
   const s = utils.buildSchedule(trip.times.start, trip.times.bake, nights, 22, 45, 'hand', 'neapolitan', 4, 1, false, 1, trip.shape, 'hot');
   assert.equal(utils.fridgeSpellCount(s), 1);

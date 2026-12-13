@@ -14,6 +14,10 @@ interface PrefermentPickerProps {
   flourPct?: number;
   onFlourPctChange?: (pct: number | undefined) => void;
   suggestedFlourPct?: number;
+  /** Round 59: the style's range for the share (prefermentFlourPctFor), and its one guidance line (else the steps). */
+  flourPctMin?: number;
+  flourPctMax?: number;
+  flourPctGuide?: string;
   totalFlourGrams?: number;
   styleKey?: string;
   hideTypes?: PrefermentType[];
@@ -26,11 +30,13 @@ interface PrefermentPickerProps {
   storageSummary?: Partial<Record<PrefermentType, string>>;
   /** Round 51 (1): why the ticked method is preselected ("As last time", "Fits your timing"). */
   selectedTag?: string | null;
+  /** Round 57 (3): one quiet line under a biga whose flour is light for it, with the poolish as the way. */
+  bigaNote?: string | null;
 }
 
 export default function PrefermentPicker({
-  selected, onSelect, flourPct, onFlourPctChange, suggestedFlourPct = 20, directOnly = false,
-  styleKey, hideTypes = [], kitchenTemp, yeastType, chooseMethod = false, selectedExtra, storageSummary, selectedTag,
+  selected, onSelect, flourPct, onFlourPctChange, suggestedFlourPct = 20, flourPctMin = 10, flourPctMax = 60, flourPctGuide, directOnly = false,
+  styleKey, hideTypes = [], kitchenTemp, yeastType, chooseMethod = false, selectedExtra, storageSummary, selectedTag, bigaNote,
 }: PrefermentPickerProps) {
   const t = useTranslations('preferment');
   const fr = useLocale() === 'fr';
@@ -44,7 +50,7 @@ export default function PrefermentPicker({
   function commitPct() {
     const value = Number(pctDraft);
     if (pctDraft.trim() !== '' && Number.isFinite(value)) {
-      const bounded = Math.max(10, Math.min(60, Math.round(value)));
+      const bounded = Math.max(flourPctMin, Math.min(flourPctMax, Math.round(value)));
       setPctDraft(String(bounded));
       if (bounded !== committedPct) onFlourPctChange?.(bounded);
     } else setPctDraft(String(committedPct));
@@ -89,12 +95,13 @@ export default function PrefermentPicker({
                   {<div data-pref-pct-panel hidden={!pctOpen}>
                   <label style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, fontSize: 13 }}>
                     {fr ? 'Farine du préferment' : 'Flour in the preferment'}
-                    <span><input type="number" min={10} max={60} step={1} value={pctDraft} onChange={e => setPctDraft(e.target.value)} onBlur={commitPct} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); e.currentTarget.blur(); } }} style={{ width: 72, minHeight: 44, border: '1px solid var(--border)', borderRadius: 8, padding: 8 }} /> %</span>
+                    <span><input type="number" min={flourPctMin} max={flourPctMax} step={1} value={pctDraft} onChange={e => setPctDraft(e.target.value)} onBlur={commitPct} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); e.currentTarget.blur(); } }} style={{ width: 72, minHeight: 44, border: '1px solid var(--border)', borderRadius: 8, padding: 8 }} /> %</span>
                   </label>
-                  <input type="range" aria-label={fr ? 'Part de farine en préferment' : 'Prefermented flour share'} min={10} max={60} step={1} value={flourPct ?? suggestedFlourPct} onChange={e => { setPctDraft(e.target.value); onFlourPctChange(Number(e.target.value)); }} style={{ width: '100%', minHeight: 44, accentColor: 'var(--terra)' }} />
+                  <input type="range" aria-label={fr ? 'Part de farine en préferment' : 'Prefermented flour share'} min={flourPctMin} max={flourPctMax} step={1} value={flourPct ?? suggestedFlourPct} onChange={e => { setPctDraft(e.target.value); onFlourPctChange(Number(e.target.value)); }} style={{ width: '100%', minHeight: 44, accentColor: 'var(--terra)' }} />
                   <details style={{ marginTop: 8, fontSize: 13 }}>
                     <summary style={{ minHeight: 44, cursor: 'pointer' }}>{fr ? 'M’aider à choisir' : 'Help me choose'}</summary>
-                    <ul>
+                    {/* Round 59: a style with its own guidance (the contemporary poolish) says it in one line. */}
+                    {flourPctGuide ? <p data-pref-pct-guide>{flourPctGuide}</p> : <ul>
                       <li>{fr ? `${suggestedFlourPct} % : commencez ici pour un premier essai.` : `${suggestedFlourPct}%: start here for your first attempt.`}</li>
                       <li>{selected === 'biga'
                         ? (fr ? '10 % : moins de biga ferme à incorporer, pour vous familiariser avec cette méthode.' : '10%: less stiff biga to incorporate while you get familiar with the method.')
@@ -102,11 +109,14 @@ export default function PrefermentPicker({
                       <li>{selected === 'biga'
                         ? (fr ? '30 % : essayez lorsque vous maîtrisez la maturité de la biga et son incorporation homogène.' : '30%: try once you can recognise ripe biga and incorporate it evenly.')
                         : (fr ? '30 % : davantage de farine mûrit à l’avance ; essayez lorsque vous reconnaissez un poolish prêt.' : '30%: more flour matures ahead; try once you can recognise a ripe poolish.')}</li>
-                    </ul>
+                    </ul>}
                     <p>{fr ? 'Augmentez progressivement ; plus n’est pas forcément mieux.' : 'Increase gradually; more is not always better.'}</p>
                   </details>
                   {flourPct !== undefined && flourPct !== suggestedFlourPct && <button type="button" onClick={() => onFlourPctChange(undefined)} style={{ minHeight: 44, background: 'transparent', border: 0, color: 'var(--terra)', textDecoration: 'underline', cursor: 'pointer' }}>{fr ? 'Revenir à la suggestion' : 'Reset to suggestion'}</button>}
                   </div>}
+                  {selected === 'biga' && bigaNote && <p data-biga-flour-note style={{ margin: '0 0 4px', fontSize: 15, color: 'var(--ash)' }}>
+                    {bigaNote}{' '}<button type="button" data-biga-use-poolish onClick={() => onSelect('poolish')} style={quiet}>{fr ? 'Choisir le poolish' : 'Use a poolish'}</button>
+                  </p>}
                   {storageSummary?.[option.id as PrefermentType] && <p data-pref-storage-line style={{ margin: '4px 0 0', fontSize: 15, color: 'var(--char)' }}>
                     {fr ? `Où ${selected === 'biga' ? 'elle' : 'il'} fermente : ` : 'Where it ferments: '}<span style={{ whiteSpace: 'nowrap' }}><strong>{storageSummary[option.id as PrefermentType]}</strong>{' · '}
                     <button type="button" data-pref-storage-change aria-expanded={storageOpen} aria-label={fr ? `Changer où ${selected === 'biga' ? 'la biga' : 'le poolish'} fermente` : `Change where the ${selected} ferments`} onClick={() => setStorageOpen(v => !v)} style={quiet}>{fr ? 'Changer' : 'Change'}</button></span>

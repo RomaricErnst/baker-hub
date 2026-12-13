@@ -1,4 +1,5 @@
 // Round 21 (25 Nov 2026): owner rule E1 (one busy-time edge rule), Bake again from today's inputs, polish (P).
+globalThis.__bhSearchSync=true; // round 56: a replan's plan is read at once here (in the app it runs in slices)
 // Singapore bakes; the night (22:00–07:00) is read in local time: pin the zone before any Date.
 process.env.TZ = 'Asia/Singapore';
 const { test } = require('node:test');
@@ -76,7 +77,8 @@ test('E1 in the engine: shaping may end at 23:00 and the balls go in at 23:00 un
   // fridge step as overnight (E1 changes only what the baker's busy times allow).
   const ctx = { now: +SG('2026-11-26T19:30:00'), styleKey: 'neapolitan', kitchenTemp: 22, fridgeTemp: 6, flourStrength: 1.2, tang: 'balanced', preheatMin: 45, preheatExtraMin: 0,
     planLadder: 'hot', mixerType: 'hand', numItems: 4, mixingBatches: 1, prefermentType: 'none', poolishStorage: 'auto', bigaStorage: 'auto', prefOffsetH: 0, prefInFridge: false, targetDoughTemp: 24 };
-  assert.equal(hhmm(sp.automaticCommercialPlan(ctx, nights, SG('2026-11-27T11:30:00'), {}).times.start), 'Thu 20:00');
+  // Round 59: 20:30 (the balls' shorter time out; was main's 20:00).
+  assert.equal(hhmm(sp.automaticCommercialPlan(ctx, nights, SG('2026-11-27T11:30:00'), {}).times.start), 'Thu 20:30');
 });
 
 test('round-19 finding 5: Bake again plans from today\'s inputs; the 11:00pm fridge step is no clash', () => {

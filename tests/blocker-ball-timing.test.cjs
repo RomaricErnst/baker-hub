@@ -32,7 +32,9 @@ test('Thursday balling is repaired independently of genuinely blocked Friday fin
  assert.equal(+s.bakeStart,+i.bake);
  // Round 4 (18 Nov 2026, owner): the final exit that must fall in busy time is the latest workable
  // one (15:30Z: warm-up and shortest final proof before the 17:15Z preheat), not the free plan's.
- assert.equal(+s.coldRetard2End,+date('2026-10-30T15:30Z'));
+ // Round 59: Neapolitan balls may come out as late as their minimum time out (the core at 13 °C, never under 1 h):
+ // 17:00Z for the 18:00Z bake (was 15:30Z, warm-up and shortest final proof before the preheat).
+ assert.equal(+s.coldRetard2End,+date('2026-10-30T17:00Z'));
  assert.ok(+s.coldRetard2End>+baseline.coldRetard2End);
  // A sub-hour first fridge leg is now kept warm; the exposure must move
  // between phase totals rather than disappear.

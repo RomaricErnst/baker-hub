@@ -1,10 +1,11 @@
 'use client';
 import {useEffect,useRef,useState} from 'react';
 import {useLocale} from 'next-intl';
-import {FLOUR_DB,FLOUR_PHOTO_PROVENANCE,type FlourEntry} from '@/lib/flourDatabase';
-import {FLOUR_DATA,ALL_STYLES,type FlourKey} from '../data';
-import {percentRange} from '../utils/units';
-import {type RiseBand,RISE_ORDER,riseBand,riseFitText,riseChipLabel,riseNote} from '../utils/riseBand';
+import {FLOUR_DB,FLOUR_PHOTO_PROVENANCE,publishedW,type FlourEntry} from '@/lib/flourDatabase';
+import {FLOUR_DATA,ALL_STYLES,type FlourKey,type FlourBlend,type WSource} from '../data';
+import {percentRange,formatPercent} from '../utils/units';
+import {type RiseBand,riseBand,riseFitText,riseChipLabel,riseNote} from '../utils/riseBand';
+import {planFit} from '../utils/flourFit';
 
 export function flourTypeLabel(type:string,fr:boolean){
  const labels:Record<string,[string,string]>={all_purpose:['All-purpose','Tout usage'],bread:['Bread flour','Farine de pain'],bread_flour:['Bread flour','Farine de pain'],french:['French wheat flour','Farine de blé française'],french_wheat_flour:['French wheat flour','Farine de blé française'],wheat:['Wheat','Blé'],whole_spelt:['Whole spelt','Épeautre complet'],whole_wheat:['Whole wheat','Blé complet'],wholemeal:['Whole wheat','Blé complet'],high_gluten:['High-gluten','Farine de force'],pastry:['Pastry','Pâtisserie'],rye:['Rye','Seigle'],semolina:['Semolina','Semoule'],spelt:['Spelt','Épeautre'],'t45_blend':['T45 blend','Mélange T45']};
@@ -12,20 +13,49 @@ export function flourTypeLabel(type:string,fr:boolean){
 }
 export function flourBehaviour(entry:FlourEntry):FlourKey {
  const key=entry.type.toLowerCase().replace(/\s+/g,'_');
- const types:Record<string,FlourKey>={bread:'bread',t65:'bread',t55:'allpurpose',t45:'allpurpose',t45_blend:'allpurpose',t80:'bread',t110:'wholemeal',t150:'wholemeal',high_gluten:'manitoba',all_purpose:'allpurpose',allpurpose:'allpurpose',wholemeal:'wholemeal',whole_wheat:'wholemeal',whole_spelt:'wholemeal',rye:'rye',semolina:'semolina',manitoba:'manitoba',pastry:'allpurpose'};
- // Italian 00/0/1 and other unmapped types: an estimated or missing W says no more
- // than the type (pizza 00); only a published W of 270+ reads as strong 00, and
- // that W then sets the tolerance itself (flourTolerance in data.ts).
- return types[key]||(entry.wPublished&&(entry.w??0)>=270?'strong00':'pizza00');
+ const types:Record<string,FlourKey>={bread:'bread',t65:'bread',t55:'allpurpose',t45:'allpurpose',t45_blend:'allpurpose',t80:'bread',t85:'wholemeal',t110:'wholemeal',t150:'wholemeal',high_gluten:'manitoba',all_purpose:'allpurpose',allpurpose:'allpurpose',wholemeal:'wholemeal',whole_wheat:'wholemeal',whole_spelt:'wholemeal',rye:'rye',semolina:'semolina',manitoba:'manitoba',pastry:'allpurpose'};
+ // Round 59 (owner): T85 (Cairnspring Trailblazer, a high-extraction flour with bran and germ) reads as the engine's
+ // high-extraction class, wholemeal (as T110), not bread flour: the engine has no lighter wholemeal type.
+ // Italian 00/0/1 and other unmapped types are pizza 00 (Round 57, owner: W never changes hydration, so a
+ // published W of 270+ no longer switches the tile to strong 00, whose type adds 2 points of water). A published W
+ // sets the fermentation tolerance itself (publishedW → flourTolerance in data.ts).
+ return types[key]||'pizza00';
 }
-export function flourEngineW(entry:FlourEntry){return entry.w??FLOUR_DATA[flourBehaviour(entry)].w;}
+/** The W the engine reads for a catalogue product: its published W (a range's middle), else the catalogue's figure,
+ *  else its type's. */
+export function flourEngineW(entry:FlourEntry){return publishedW(entry)??entry.w??FLOUR_DATA[flourBehaviour(entry)].w;}
+/** A catalogue product's W source: 'exact' when its mill (or a named specialist) publishes it, else 'typical'. */
+export function catalogueWSource(entry:FlourEntry):'exact'|'typical'{return publishedW(entry)!=null?'exact':'typical';}
+/** Round 57 (O3): a saved blend re-reads each catalogue product it names with today's rules (tile by the flour's type,
+ *  the mill's published W as stated), so a bake reopened after the rule changed plans as a new one would. A W the baker
+ *  typed or the scanner read ('manual', 'photo') and a manual flour are the baker's and stay. */
+export function withCatalogueRules<B extends FlourBlend>(blend:B):B{
+ const plain=(t:string)=>t.replace(/[’‘]/g,"'").trim();
+ const find=(name?:string)=>name?FLOUR_DB.find(f=>plain(`${f.brand} ${f.name}`)===plain(name)):undefined;
+ const manual=blend as B&{manualFlour1?:unknown;manualFlour2?:unknown;manualFlour3?:unknown};
+ const kept=(src?:WSource)=>src==='manual'||src==='photo';
+ let next:B=blend;
+ const e1=!manual.manualFlour1&&!kept(blend.w1Source)?find(blend.brandProduct):undefined;
+ if(e1){const w=flourEngineW(e1);next={...next,flour1:flourBehaviour(e1),w1:w,wOverride:w,w1Source:catalogueWSource(e1)};}
+ const e2=blend.flour2&&!manual.manualFlour2&&!kept(blend.w2Source)?find(blend.customFlour2Name):undefined;
+ if(e2)next={...next,flour2:flourBehaviour(e2),w2:flourEngineW(e2),w2Source:catalogueWSource(e2)};
+ const e3=blend.flour3&&!manual.manualFlour3&&!kept(blend.w3Source)?find(blend.customFlour3Name):undefined;
+ if(e3)next={...next,flour3:flourBehaviour(e3),w3:flourEngineW(e3),w3Source:catalogueWSource(e3)};
+ return next;
+}
 const normal=(value:string)=>value.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[_-]/g,' ').replace(/[’‘]/g,"'");
 const brandOption=(brand:string)=>brand.replace(/[’‘]/g,"'");
 export const flourTypeOption=(type:string)=>normal(flourTypeLabel(type,false)).replace(/\s+/g,'_');
 /** Round 37 (16): a search for a gluten-free flour ("gluten free", "sans gluten", "celiac", "coeliac", « cœliaque »,
  *  or "gluten" alone) is answered with one kind line, never with high-gluten flours. */
 export function glutenFreeQuery(query:string){const q=normal(query).replace(/[œ]/g,'oe').trim();return /\b(celiac|coeliac|coeliaque|celiaque|coeliaques|celiaques)\b/.test(q)||/\bgluten\b/.test(q)&&(/\b(free|sans|without|no|gf)\b/.test(q)||q==='gluten');}
-export function matchesFlour(entry:FlourEntry,query:string){const aliases:Record<string,string>={rye:'seigle',wholemeal:'whole wheat complete integrale',bread:'pain bread flour',all_purpose:'all purpose tout usage',spelt:'epeautre',semolina:'semoule semola'};const text=normal([entry.brand,entry.name,entry.type,aliases[entry.type]||''].join(' '));return normal(query).split(/\s+/).filter(Boolean).every(token=>text.includes(token));}
+/** Round 58 (FB gap 2): a search in the baker's own words. French and English names of a kind of flour ("farine à pain",
+ *  "farine de force", "gruau", "complète", "bise", "tout usage") find the flours of that kind; "farine", "flour" and small
+ *  words are not needed to match. */
+const SEARCH_STOP=new Set(['farine','farines','flour','flours','de','du','des','d','a','au','la','le','l','les','type','pour','for','the','of']);
+const KIND_WORDS:Record<string,string>={pizza00:'pizza 00 italienne italian',bread:'pain bread boulangere boulanger strong',allpurpose:'tout usage menage all purpose plain patisserie',wholemeal:'complete complet integrale whole wheat wholemeal bise',rye:'seigle rye',semolina:'semoule semola ble dur durum',manitoba:'force forte manitoba strong gruau high gluten'};
+const STRONG_NAME=/\b(strong|very strong|gruau|forte?|manitoba|high gluten|high protein|power|all trumps|kyrol|lancelot)\b/;
+export function matchesFlour(entry:FlourEntry,query:string){const aliases:Record<string,string>={rye:'seigle',wholemeal:'whole wheat complete integrale',bread:'pain bread flour',all_purpose:'all purpose tout usage',spelt:'epeautre',semolina:'semoule semola'};const name=normal([entry.brand,entry.name,entry.manufacturerType||''].join(' '));const kind=flourBehaviour(entry);const text=normal([entry.brand,entry.name,entry.type,entry.manufacturerType||'',aliases[entry.type]||'',KIND_WORDS[kind]||'',STRONG_NAME.test(name)?'force forte strong':'',/^t\d+$/i.test(entry.type)&&+entry.type.slice(1)>=80&&+entry.type.slice(1)<110?'bise':''].join(' '));const tokens=normal(query).replace(/[œ]/g,'oe').split(/\s+/).filter(Boolean);const kept=tokens.filter(t=>!SEARCH_STOP.has(t));return (kept.length?kept:tokens).every(token=>text.includes(token));}
 export function flourNumbers(f:FlourEntry,fr:boolean){
  const p=f.proteinSpec;let protein:string;
  const num=(v:number)=>fr?String(v).replace('.',','):String(v);
@@ -37,9 +67,28 @@ export function flourNumbers(f:FlourEntry,fr:boolean){
  const strength=f.wRange?`W ${f.wRangePublished?'':'~'}${f.wRange[0]}–${f.wRange[1]}`:f.w==null?(fr?'Force non publiée':'Strength not published'):`W ${f.wPublished?'':'~'}${f.w}`;
  return `${strength} · ${fr?'Protéines':'Protein'} ${protein}`;
 }
+/** Round 58 (FB gap 2): the water a mill gives for its flour, only when the mill (or a specialist) publishes it: its
+ *  suggested range, else the water of its own recipe, else its measured absorption. A catalogue estimate is never
+ *  shown (it read "62–68 %" beside a 60 % recipe for Nuvola). When the recipe's water sits outside a published range,
+ *  one line says both, in place of the range. */
+export function flourWaterDetail(f:FlourEntry,fr:boolean,recipeHydration?:number|null):{text:string;outside?:boolean}|null{
+ const tier=(k:string)=>{const t=f.sourcing?.[k]?.tier;return t==='mill'||t==='specialist';};
+ const loc=fr?'fr':'en',pc=(v:number)=>formatPercent(v,loc);
+ const range=(r:[number,number])=>r[0]===r[1]?pc(r[0]):percentRange(r[0],r[1],loc);
+ const pub=f.hydration&&f.hydrationPublished&&tier('hydration')?f.hydration:null;
+ const recipe=f.millRecipeHydration&&tier('millRecipeHydration')?f.millRecipeHydration as [number,number]:null;
+ const ref=pub??recipe;
+ if(ref){
+  if(typeof recipeHydration==='number'&&(recipeHydration<ref[0]-0.5||recipeHydration>ref[1]+0.5))
+   return {outside:true,text:fr?`Votre recette : ${pc(recipeHydration)} d’eau (style, four, cuisine) ; ${pub?'le moulin conseille':'la recette du moulin'} ${range(ref)}.`:`Your recipe: ${pc(recipeHydration)} water (style, oven, kitchen); ${pub?'the mill suggests':'the mill’s recipe'} ${range(ref)}.`};
+  return {text:pub?(fr?`Eau conseillée · ${range(pub)}`:`Suggested water · ${range(pub)}`):(fr?`Recette du moulin · ${range(recipe!)} d’eau`:`Mill’s recipe · ${range(recipe!)} water`)};
+ }
+ if(typeof f.absorptionPct==='number'&&tier('absorptionPct')){const r=f.absorptionRange as [number,number]|undefined;return {text:fr?`Absorption · ${r?range(r):pc(f.absorptionPct)}`:`Absorption · ${r?range(r):pc(f.absorptionPct)}`};}
+ return null;
+}
 /** Round 46 (A): the W the catalogue reads for the rise bands (a published range's middle, else the W shown). */
 export function catalogueW(f:FlourEntry):number|null{return f.wRange?Math.round((f.wRange[0]+f.wRange[1])/2):f.w??null;}
-export function FlourProductButton({entry,onChoose,onChooseW,selected=false,onChange,changeLabel,fit,fitLess=false,swatch,onRemove,removeLabel}:{entry:FlourEntry;onChoose:()=>void;onChooseW?:(w:number)=>void;selected?:boolean;onChange?:()=>void;changeLabel?:string;fit?:string|null;fitLess?:boolean;swatch?:string;onRemove?:()=>void;removeLabel?:string}){
+export function FlourProductButton({entry,onChoose,onChooseW,selected=false,onChange,changeLabel,fit,fitLess=false,swatch,onRemove,removeLabel,recipeHydration}:{entry:FlourEntry;onChoose:()=>void;onChooseW?:(w:number)=>void;selected?:boolean;onChange?:()=>void;changeLabel?:string;fit?:string|null;fitLess?:boolean;swatch?:string;onRemove?:()=>void;removeLabel?:string;recipeHydration?:number|null}){
  const provenance=(FLOUR_PHOTO_PROVENANCE as Record<string,{source?:string;credit?:{author:string;license:string;licenseUrl:string;sourceUrl:string};modifications?:string}>)[entry.id];
  const fr=useLocale()==='fr',dialog=useRef<HTMLDialogElement>(null),trigger=useRef<HTMLButtonElement>(null),[open,setOpen]=useState(false);
  // Round 52 (P2, Nantes): a baker who knows this flour's W types it here; it is then the flour's stated W.
@@ -56,16 +105,30 @@ export function FlourProductButton({entry,onChoose,onChooseW,selected=false,onCh
  <button type="button" onClick={()=>setOpen(false)} style={{float:'right',minHeight:44}}>{fr?'Fermer':'Close'}</button><h2>{entry.brand} {entry.name}</h2>
  {entry.bagImage&&<img src={entry.bagImage} alt={`${entry.brand} ${entry.name}`} width={240} height={280} loading="lazy" decoding="async" style={{objectFit:'contain',display:'block',margin:'12px auto',maxWidth:'100%'}}/>}
  <p>{flourNumbers(entry,fr)}</p><p>{entry.manufacturerType||flourTypeLabel(entry.type,fr)} · {new Intl.DisplayNames([fr?'fr':'en'],{type:'region'}).of(entry.country.toUpperCase())}</p>{entry.specificationNote&&<p>{fr?entry.specificationNote.fr:entry.specificationNote.en}</p>}
- {entry.hydration&&<p>{fr?'Hydratation indicative':'Indicative hydration'} · {percentRange(entry.hydration[0], entry.hydration[1], fr ? 'fr' : 'en')}</p>}
+ {(()=>{const line=flourWaterDetail(entry,fr,recipeHydration);return line&&<p data-flour-water-detail={line.outside?'outside':'range'}>{line.text}</p>;})()}
  {entry.w==null&&<p>{fr?`Le calcul utilisera une estimation de type W ~${flourEngineW(entry)}, pas une mesure de cette farine.`:`The calculation will use a type estimate W ~${flourEngineW(entry)}, not a measurement of this flour.`}</p>}
  {onChooseW&&<label data-exact-w style={{display:'block',margin:'0 0 12px',fontSize:15}}>{fr?'W exact (si vous le connaissez)':'Exact W (if known)'}<input type="text" inputMode="numeric" value={typedW} onChange={e=>setTypedW(e.target.value)} placeholder={fr?'ex. 300':'e.g. 300'} aria-label={fr?'W exact de cette farine':'Exact W of this flour'} style={{display:'block',width:'100%',minHeight:44,marginTop:4,padding:'8px 10px',border:'1px solid var(--border)',borderRadius:8,background:'var(--card, #fff)',font:'inherit'}}/></label>}
  <button type="button" onClick={()=>{setOpen(false);if(exactW&&onChooseW)onChooseW(exactW);else onChoose();}} style={{width:'100%',minHeight:48,background:'var(--terra)',color:'white',border:0,borderRadius:10}}>{exactW&&onChooseW?(fr?`Utiliser avec W ${exactW}`:`Use with W ${exactW}`):entry.w==null?(fr?'Utiliser avec l’estimation':'Use with type estimate'):(fr?'Utiliser cette farine':'Use this flour')}</button>
  {provenance?.credit&&<p style={{fontSize:11,marginTop:12,color:'var(--smoke)'}}><a href={provenance.credit.sourceUrl} target="_blank" rel="noreferrer">{provenance.credit.author}</a> · <a href={provenance.credit.licenseUrl} target="_blank" rel="noreferrer">{provenance.credit.license}</a><br/>{fr?'Image redimensionnée et convertie en WebP.':'Image resized and converted to WebP.'}</p>}
  </dialog></>;
 }
-export default function FlourCatalogueBrowser({onChoose,onChooseW,recommendedIds,onGeneric,onScan,styleKey,blendMode=false,riseChips=false,band:bandProp,onBandChange,planBand=null}:{riseChips?:boolean;blendMode?:boolean;onChoose:(f:FlourEntry)=>void;recommendedIds:string[];onGeneric:()=>void;onScan:()=>void;styleKey?:string;band?:RiseBand|null;onBandChange?:(b:RiseBand|null)=>void;planBand?:RiseBand|null;onChooseW?:(f:FlourEntry,w:number)=>void}){
+export default function FlourCatalogueBrowser({onChoose,onChooseW,recommendedIds,onGeneric,onScan,styleKey,blendMode=false,riseChips=false,band:bandProp,onBandChange,planBand=null,planColdH=null,selectedName,recipeHydration}:{riseChips?:boolean;blendMode?:boolean;onChoose:(f:FlourEntry)=>void;recommendedIds:string[];onGeneric:()=>void;onScan:()=>void;styleKey?:string;band?:RiseBand|null;onBandChange?:(b:RiseBand|null)=>void;planBand?:RiseBand|null;planColdH?:number|null;selectedName?:string;recipeHydration?:number|null;onChooseW?:(f:FlourEntry,w:number)=>void}){
+ // Round 58 (3): the card's tag reads the plan's fridge hours against the mills' own tables (Molini Lario by W, or the
+ // product's own published cold hours); the flour already chosen above has no tag here (said once, on its card).
+ const fitOf=(f:FlourEntry):{text:string;less?:boolean}|null=>{
+  if(!riseChips||(selectedName&&`${f.brand} ${f.name}`===selectedName))return null;
+  const stated=publishedW(f),w=stated??catalogueW(f),v=planFit(f,w,stated!=null,planColdH);
+  if(v==='less')return {text:locale==='fr'?'Tient moins que votre planning':'Holds less than your plan',less:true};
+  if(v==='longer')return {text:locale==='fr'?'Faite pour une pousse plus longue que votre planning':'Made for a longer rise than your plan',less:true};
+  // Round 59 (owner): for the contemporary Neapolitan, a flour its mill names for it (Caputo Nuvola: "contemporary
+  // pizza"; GMI Pizza Moderna; Grassi H16…) or an Italian type 0 reads "Fits this style" (the same tag, never over a
+  // plan it holds less than).
+  if(styleKey==='contemporary'&&(((f.usesPublished as string[]|undefined)??[]).includes('contemporary')||f.type==='0'))return {text:locale==='fr'?'Adaptée à ce style':'Fits this style'};
+  if(v==='fits'&&planBand)return {text:riseFitText(planBand,locale,planBand)};
+  const b=riseBand(catalogueW(f));return b?{text:riseFitText(b,locale,null)}:null;
+ };
  const fr=useLocale()==='fr',[query,setQuery]=useState(''),[brand,setBrand]=useState(''),[type,setType]=useState(''),[country,setCountry]=useState('');const firstLimit=Math.min(riseChips?6:4,recommendedIds.filter(id=>FLOUR_DB.some(f=>f.id===id&&f.brand!=='Generic'&&f.bagImage)).length)||4;const [limit,setLimit]=useState(firstLimit);const [bandState,setBandState]=useState<RiseBand|null>(bandProp??null);const band=bandProp!==undefined?bandProp:bandState;const setBand=(b:RiseBand|null)=>{setBandState(b);onBandChange?.(b);};const locale=fr?'fr':'en';
- const catalog=FLOUR_DB.filter(f=>f.brand!=='Generic'&&!!f.bagImage),filtersActive=!!(brand||type||country||band),active=!!query||filtersActive;
+ const catalog=FLOUR_DB.filter(f=>f.brand!=='Generic'&&(!!f.bagImage||f.addedRound===58)) /* round 58: research additions have no photo yet */,filtersActive=!!(brand||type||country||band),active=!!query||filtersActive;
  const ordered=orderFlourCatalogue(catalog,recommendedIds);
  const noGluten=glutenFreeQuery(query);
  const filtered=noGluten?[]:ordered.filter(f=>matchesFlour(f,query)&&(!brand||brandOption(f.brand)===brand)&&(!type||flourTypeOption(f.type)===type)&&(!country||f.country===country)&&(!band||!!query.trim()||riseBand(catalogueW(f))===band)); // round 50 (10): a typed name is found whatever the rise chip
@@ -91,7 +154,7 @@ export default function FlourCatalogueBrowser({onChoose,onChooseW,recommendedIds
  {controls}
  </details>
  <h3 style={{fontSize:16,fontWeight:600,margin:'20px 0 10px'}}>{noGluten?(fr?'Sans gluten':'Gluten-free'):active?`${filtered.length} ${filtered.length===1?(fr?'résultat':'result'):(fr?'résultats':'results')}`:(blendMode&&recommendedIds.length>0&&limit<=4?'Suggestions':limit>4?(fr?'Catalogue':'Catalogue'):(fr?`Choix courants${styleLabel?' · '+styleLabel:' pour ce style'}`:`Common choices${styleLabel?' · '+styleLabel:' for this style'}`))}</h3>
- {list.map(f=><div key={f.id}>{blendMode && !active && limit<=4 && recommendedIds.length>0 && <h4 style={{fontSize:14,fontWeight:600,margin:'16px 0 8px'}}>{/^0{1,2}$/.test(f.type)?`Type ${f.type}`:flourTypeLabel(f.type,fr)}</h4>}<FlourProductButton entry={f} onChoose={()=>onChoose(f)} onChooseW={onChooseW?w=>onChooseW(f,w):undefined} fit={riseChips?(()=>{const b=riseBand(catalogueW(f));return b?riseFitText(b,locale,planBand):null;})():null} fitLess={riseChips&&!!planBand&&(()=>{const b=riseBand(catalogueW(f));return !!b&&RISE_ORDER.indexOf(b)<RISE_ORDER.indexOf(planBand);})()}/></div>)}{noGluten?<p data-gluten-free>{fr?'Baker Hub ne propose pas encore de pâtes sans gluten.':'Baker Hub doesn’t make gluten-free doughs yet.'}</p>:!list.length&&(!blendMode||active)&&<div data-flour-none><p>{fr?'Aucune farine trouvée. Essayez moins de mots ou retirez un filtre.':'No matching flour. Try fewer words or clear a filter.'}</p>
+ {list.map(f=><div key={f.id}>{blendMode && !active && limit<=4 && recommendedIds.length>0 && <h4 style={{fontSize:14,fontWeight:600,margin:'16px 0 8px'}}>{/^0{1,2}$/.test(f.type)?`Type ${f.type}`:flourTypeLabel(f.type,fr)}</h4>}<FlourProductButton entry={f} onChoose={()=>onChoose(f)} onChooseW={onChooseW?w=>onChooseW(f,w):undefined} fit={fitOf(f)?.text??null} fitLess={!!fitOf(f)?.less} recipeHydration={recipeHydration}/></div>)}{noGluten?<p data-gluten-free>{fr?'Baker Hub ne propose pas encore de pâtes sans gluten.':'Baker Hub doesn’t make gluten-free doughs yet.'}</p>:!list.length&&(!blendMode||active)&&<div data-flour-none><p>{fr?'Aucune farine trouvée. Essayez moins de mots ou retirez un filtre.':'No matching flour. Try fewer words or clear a filter.'}</p>
   {/* Round 50 (10): a flour the catalogue does not have can still be used: its bag's details, by hand. */}
   <button type="button" data-flour-none-manual onClick={onGeneric} style={{minHeight:44,padding:'10px 12px',border:'1.5px solid var(--terra)',borderRadius:9,fontSize:15,background:'var(--warm)',color:'var(--terra)',fontWeight:600,cursor:'pointer'}}>{fr?'Saisir ma farine à la main':'Enter my flour by hand'}</button></div>}
  {/* Round 51 (2): on the flour page a few suggestions, then every flour in one tap (the blend editor keeps its steps of 15). */}

@@ -13,27 +13,29 @@ async function install(page,storage,at){
 }
 // Your plan opens on the key stages (round 7); the rows these tests read are under All steps.
 const allSteps=async page=>{await expect(page.locator('[data-recipe-plan]:visible').first()).toBeVisible();const t=page.locator('[data-plan-all-steps]:visible').first();if(await t.count()&&await t.getAttribute('aria-pressed')==='false')await t.tap();};
-const planRow=(page,name)=>page.locator('li,div').filter({hasText:new RegExp('^\\s*\\S+\\s*'+name+'$')}).last();
+// Round 60 (b): a plan row ends with the "›" that opens its step in Preparation.
+const planRow=(page,name)=>page.locator('li,div').filter({hasText:new RegExp('^\\s*\\S+\\s*'+name+'\\s*›?$')}).last();
 const busy={version:1,blockers:{sleep:{enabled:true,from:'23:00',to:'07:00'},work:{enabled:true,from:'09:00',to:'19:00'}}};
 const breadBase={version:1,tab:'custom',bakeType:'bread',bakeName:'',mixerType:'hand',yeastType:'fresh',humidity:'normal',fridgeTemp:6,flourBlend:{flour1:'bread',flour2:null,ratio1:100},flourChosen:true,prefermentType:'poolish',prefermentFlourPct:20,prefOffsetH:11,prefGoesInFridge:false,flourInFridge:false,recipeGenerated:true,modeChosen:true,qtyChosen:true,prefermentChosen:true,customKitchenConfirmed:true,activeStep:99,advancedStep:99,highestStep:99,advancedHighestStep:99,setupOverview:false,activeTab:'plan'};
 
 test.describe('Maya: a longer preheat',()=>{
  test.use({timezoneId:'Asia/Singapore',locale:'en-SG'});
- // The standard home oven preheats 45 min since 20 Nov 2026 (round 5): Preheat 6:45pm, take-out 5:15pm.
- test('moves the Preheat step only; the take-out stays at 5:15pm',async({page})=>{
+ // The standard home oven preheats 45 min since 20 Nov 2026 (round 5): Preheat 6:45pm, take-out 5:45pm (round 59: the
+ // balls' time out of the fridge at 30 °C; was 5:15pm).
+ test('moves the Preheat step only; the take-out stays at 5:45pm',async({page})=>{
   const start=Z('2026-11-20T10:00'),eat=Z('2026-11-21T11:30');
   const s={...breadBase,tab:'simple',savedAt:start-48*H,bakeType:'pizza',styleKey:'neapolitan',numItems:6,itemWeight:250,pizzaDiameter:30,ovenType:'home_oven_standard',yeastType:'instant',kitchenTemp:30,humidity:'humid',prefermentType:'none',prefOffsetH:0,startTime:start,eatTime:eat,blocks:[],previousNote:'Bases a bit pale — preheat longer.'};
   await install(page,{bh_session_v1:JSON.stringify(s)},'2026-11-19T02:00:00Z');
   await page.goto('/');
   await page.getByRole('button',{name:/^(Resume|View ingredients) →$/}).first().tap();
   await allSteps(page);
-  await expect(planRow(page,'Take the shaped dough out of the fridge')).toContainText('5:15pm');
+  await expect(planRow(page,'Take the shaped dough out of the fridge')).toContainText('5:45pm');
   await page.getByRole('button',{name:/Preheat/}).first().tap();
   await page.getByLabel('Preheat the oven',{exact:true}).fill('18:30');
   await page.getByRole('button',{name:'Update recipe',exact:true}).first().tap();
   await expect.poll(async()=>(await stored(page)).preheatExtraMin).toBe(15);
   await expect(planRow(page,'Preheat the oven')).toContainText('6:30pm');
-  await expect(planRow(page,'Take the shaped dough out of the fridge')).toContainText('5:15pm');
+  await expect(planRow(page,'Take the shaped dough out of the fridge')).toContainText('5:45pm');
  });
 });
 

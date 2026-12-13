@@ -730,7 +730,7 @@ Current prototype reference is archived at `docs/continuation-reference/option-a
 ### Flour and recipe data
 - Flour catalogue was expanded/cleaned, premixes excluded, photographed products integrated locally. Historical migration checkpoint reported 244 pictured branded entries plus 12 generic types; re-count live data before making a new completeness claim.
 - Preserve Caputo Cuoco and corrected product identities, French supermarket and Singapore purchasing relevance. Do not silently swap product photos or specifications. Inspect provenance and source records for edits.
-- Main files: `lib/flourCatalogue.json`, `lib/flourDatabase.ts`, `lib/flourPhotoProvenance.json`, `lib/flourArchive.json`, `public/flour-database.json`.
+- Main files: `lib/flourCatalogue.json`, `lib/flourDatabase.ts`, `lib/flourPhotoProvenance.json`, `lib/flourArchive.json` (the old `public/flour-database.json` was read by nothing and was removed in Round 57).
 - Direct card selection does not require zoom. Details/photo are optional. Visible filters, inline catalogue expansion; first/second/third flour selection stays consistent.
 - Manual flour entry has visible 48px white/bordered controls, optional name/W/protein, one “Utiliser cette farine” action. Hide unrelated Continue while editing. Scan cancellation preserves search; uncertain matches require confirmation/type selection.
 - Total-formula baker percentages beside grams; stage additions remain unambiguous. Preferment instructions use computed quantities/storage; final-mix water is not repeated in preferment preparation.

@@ -244,6 +244,9 @@ export function volumeText(kind: VolumeKind, g: number, units: UnitSystem, local
  *  too, in every mode. Flour in cups is never the default ("Must not get worse" 4). */
 export function volumeShown(kind: VolumeKind, o: { simple: boolean; measure: MeasureMode; units: UnitSystem }): boolean {
   if (kind === 'salt' && o.units === 'imperial') return false; // already in teaspoons (round 29, H1)
+  // Round 56 (owner): water and milk in grams only where the scale is the measure: "404 ml" under "404 g" said the same
+  // amount twice. Without a scale the volume stays (it is then the measure).
+  if ((kind === 'water' || kind === 'milk') && o.units === 'metric' && o.measure !== 'noScale') return false;
   if (o.measure === 'noScale') return true;
   return o.simple && kind !== 'flour' && kind !== 'starter';
 }

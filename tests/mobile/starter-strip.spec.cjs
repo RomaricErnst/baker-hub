@@ -38,8 +38,8 @@ async function checkLane(page,ready,fr){
  await expect(line.locator('svg path')).toHaveCount(0);
  await expect(line.getByRole('slider')).toHaveCount(0);
  await expect(page.locator('[data-starter-strip]')).toHaveCount(0);
- // The summary sentence leads and names the window.
- await expect(line.locator('[data-line-summary]')).toContainText(fr?/Levain prêt \d+h–\d+h\./:/Starter ready \d+(am|pm)?–\d+(am|pm)\./);
+ // The window is named under Start Dough (round 56: no summary sentence before the rows).
+ await expect(line.locator('[data-line-ready]')).toContainText(fr?/Levain prêt \d+h–\d+h/:/Starter ready \d+(am|pm)?–\d+(am|pm)/);
  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(page.viewportSize().width);
 }
 

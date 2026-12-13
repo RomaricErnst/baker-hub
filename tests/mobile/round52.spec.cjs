@@ -36,6 +36,7 @@ async function reopenAt(page,at,fr){
  if(!(await page.locator('[data-prep-count-slot]').count()))await toSection(page,fr?/^Préparation/:/^Preparation/);
  await page.waitForTimeout(600);
 }
+// Round 60 (a): within the hour of a step the button reads "Go to: …" / « Aller à : … » (was "Next step").
 const nextBtn=page=>page.locator('[data-prep-next]:visible');
 const bar=page=>page.locator('.bh-bake-navigator-trigger').first();
 async function noOverflow(page){expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1)).toBe(true);}
@@ -63,7 +64,7 @@ for(const lang of ['en','fr']){
    const mix=s.startTime;
    // Before the mix (30 min): the mix is named, ahead.
    await reopenAt(page,mix-30*60000,fr);
-   await expect(nextBtn(page)).toHaveAccessibleName(new RegExp('^'+L('Next step: Start Dough','Étape suivante : Pétrir la pâte')));
+   await expect(nextBtn(page)).toHaveAccessibleName(new RegExp('^'+L('Go to: Start Dough','Aller à : Pétrir la pâte')));
    // At the mix, its card open: the button still names it (it named the step after it), "Now".
    await reopenAt(page,mix+5*60000,fr);
    await expect(nextBtn(page)).toHaveAccessibleName(new RegExp('^'+L('Now: Start Dough','Maintenant : Pétrir la pâte')));
@@ -81,7 +82,7 @@ for(const lang of ['en','fr']){
    await expect(tick1).toBeVisible();
    await tick1.locator('input').tap();
    await expect(tick1).toHaveAttribute('data-fold-done','true');
-   await expect(nextBtn(page)).toHaveAccessibleName(new RegExp('^'+L('Next step: Fold 2','Étape suivante : Rabat 2')));
+   await expect(nextBtn(page)).toHaveAccessibleName(new RegExp('^'+L('Go to: Fold 2','Aller à : Rabat 2')));
    // Fold 2, five minutes late: Now, never skipped.
    await reopenAt(page,fold1+35*60000,fr);
    await expect(nextBtn(page)).toHaveAccessibleName(new RegExp('^'+L('Now: Fold 2','Maintenant : Rabat 2')));
@@ -89,7 +90,7 @@ for(const lang of ['en','fr']){
    await noOverflow(page);
    await page.screenshot({path:test.info().outputPath(`r52-fold-${lang}.png`)});
    // 2: the take-out ticked an hour early: the dough is out of the fridge, and one line says when to check.
-   const takeOut=Date.parse('2026-12-12T13:30Z');
+   const takeOut=Date.parse('2026-12-12T16:00Z'); // round 59: the balls' time out at 19 °C (was 13:30, 5 h before the bake)
    await reopenAt(page,takeOut-60*60000,fr);
    const step=page.locator('section[data-guide-phase="preparation"][data-guide-action="true"]:visible').last();
    if(!(await step.locator('[data-step-done] input').count()))await step.getByRole('button').first().tap();
@@ -121,9 +122,9 @@ for(const lang of ['en','fr']){
     const errors=[];page.on('pageerror',e=>errors.push(e.message));
     await openFixture(page,'r52-nantes-biga.json',Date.parse('2026-12-08T17:30:00+01:00'),lang);
     await reopenAt(page,Date.parse('2026-12-08T17:30:00+01:00'),fr);
-    await expect(nextBtn(page)).toHaveAccessibleName(new RegExp('^'+L('Next step: Make (your )?Biga','Étape suivante : Préparer la biga')));
+    await expect(nextBtn(page)).toHaveAccessibleName(new RegExp('^'+L('Go to: Make (your )?Biga','Aller à : Préparer la biga')));
     await reopenAt(page,Date.parse('2026-12-10T17:10:00+01:00'),fr);
-    await expect(nextBtn(page)).toHaveAccessibleName(new RegExp('^'+L('Next step: Start Dough','Étape suivante : Pétrir la pâte')));
+    await expect(nextBtn(page)).toHaveAccessibleName(new RegExp('^'+L('Go to: Start Dough','Aller à : Pétrir la pâte')));
     // Fold 1 a few minutes late, then fold 2: each Now in turn, never skipped.
     await reopenAt(page,Date.parse('2026-12-10T19:20:00+01:00'),fr);
     await expect(nextBtn(page)).toHaveAccessibleName(new RegExp('^'+L('Now: Fold 1','Maintenant : Rabat 1')));

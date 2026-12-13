@@ -23,14 +23,17 @@ const base={version:1,tab:'simple',bakeType:'pizza',bakeName:'',styleKey:'neapol
 // Singapore is UTC+8.
 const bakers={
  weiling:{now:'2026-11-27T02:00',session:{...base,kitchenTemp:31,startTime:Z('2026-11-28T02:30'),eatTime:Z('2026-11-28T11:00'),savedAt:Z('2026-11-27T01:55'),blocks:[]},
-  en:{shape:'11:45am',inFridge:'12:00pm',out:'4:45pm'},fr:{shape:'11h45',inFridge:'12h00',out:'16h45'}},
+  // Round 59: the balls' time out of the fridge at 31 °C (Neapolitan, ballTimeOut) brings the take-out to 5:15pm.
+  en:{shape:'11:45am',inFridge:'12:00pm',out:'5:15pm'},fr:{shape:'11h45',inFridge:'12h00',out:'17h15'}},
  maya:{now:'2026-11-26T04:00',session:{...base,kitchenTemp:30,startTime:Z('2026-11-27T10:00'),eatTime:Z('2026-11-28T11:30'),savedAt:Z('2026-11-26T03:55'),
   blocks:[{label:'Work · Weekdays',from:Z('2026-11-27T01:00'),to:Z('2026-11-27T10:00')},{label:'Sleep night',from:Z('2026-11-27T15:00'),to:Z('2026-11-27T23:00')}]},
-  en:{shape:'7:15pm',inFridge:'7:30pm',out:'5:15pm'},fr:{shape:'19h15',inFridge:'19h30',out:'17h15'}},
+  // Round 59: the balls' time out of the fridge at 30 °C brings the take-out to 5:45pm.
+  en:{shape:'7:15pm',inFridge:'7:30pm',out:'5:45pm'},fr:{shape:'19h15',inFridge:'19h30',out:'17h45'}},
 };
 const words={
  en:{resume:/^(Resume|View ingredients)/,into:/into the fridge/i,out:/out of the fridge/i,shape:/Divide and shape/,ice:/\d\s*g ice/},
- fr:{resume:/^(Reprendre|Voir les ingrédients)/,into:/au réfrigérateur$|au frigo$/i,out:/Sortir/i,shape:/Diviser et (façonner|bouler)/,ice:/\d\s*g de glace/},
+ // Round 60 (b): a row ends with the "›" that opens its step in Preparation.
+ fr:{resume:/^(Reprendre|Voir les ingrédients)/,into:/(au réfrigérateur|au frigo)\s*›?$/i,out:/Sortir/i,shape:/Diviser et (façonner|bouler)/,ice:/\d\s*g de glace/},
 };
 for(const lang of ['en','fr'])for(const [name,b] of Object.entries(bakers)){
  test(`${lang}: ${name}'s hot-kitchen plan moves the dough into the fridge once`,async({page},info)=>{

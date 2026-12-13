@@ -37,8 +37,10 @@ test('bug I: a room-temperature plan is one of the timing\'s plans; without the 
   assert.equal(utils.roomPlanAllowed('pain_levain'), false);
   assert.equal(utils.roomPlanAllowed('brioche'), false);
   assert.equal(utils.roomPlanAllowed('neapolitan'), true);
-  // Round 11 (D2): 0.1 % keeps the 23 h knead, the fridge absorbing it within the readiness band (±10 %).
-  const kept = utils.enteredYeastTiming(0.1, { ...b3, anchorH: 23, maxH: 23.75 });
+  // Round 11 (D2): an amount the fridge absorbs keeps the 23 h knead within the readiness band (±10 %). Round 59: the
+  // balls' shorter time out leaves less room time at the knead (calculated 0.156 → 0.185 %), so that amount is 0.13 %
+  // (0.1 % now takes the room plan kneaded in the day, 12 h 45 before the bake).
+  const kept = utils.enteredYeastTiming(0.13, { ...b3, anchorH: 23, maxH: 23.75 });
   assert.equal(kept.center, 23); assert.equal(kept.shape.room, undefined);
   // 0.08 %: the fridge cannot absorb it at 23 h; the room plan is the window nearest the knead within the day.
   const t = utils.enteredYeastTiming(0.08, { ...b3, anchorH: 23, maxH: 23.75 });
@@ -64,7 +66,7 @@ test('bug I: the statement and the re-timing read one path (0.1 % at 22 °C fits
   assert.equal(s.totalColdHours, 0, 'a room plan');
   // 0.1 %: its timing keeps the 20:30 knead, the fridge absorbing it; the plan the page applies is the one with the
   // fewest night steps (round 17, O2): the room plan kneaded Fri 7:00am, none.
-  assert.equal(Y.entryTiming(0.1, o, 23.75).center, 23);
+  assert.equal(Y.entryTiming(0.13, o, 23.75).center, 23); // round 59: 0.13 % (0.1 % now times a room plan, 12 h 45)
   const kept = Y.entryPlan(0.1, o);
   assert.equal(kept.nightSteps.length, 0);
 });

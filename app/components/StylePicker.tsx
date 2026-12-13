@@ -3,7 +3,7 @@ import Image from 'next/image';
 import {useLocale,useTranslations} from 'next-intl';
 import {PIZZA_STYLES,BREAD_STYLES,type StyleKey,type BakeType} from '../data';
 import {BREAD_GROUPS,BREAD_MEAL_EXAMPLES} from '../lib/breadNavigation';
-import {sandwichFamilyForStyle} from '../lib/sandwich';
+import {bakeSandwichFamily} from '../lib/sandwich';
 import {useState} from 'react';
 import {styleSpeedTag} from '../utils/styleSpeed';
 interface StylePickerProps{bakeType:BakeType;selected:StyleKey|null;onSelect:(key:StyleKey)=>void;disabledIds?:string[];disabledNote?:string;}
@@ -18,7 +18,7 @@ export default function StylePicker({bakeType,selected,onSelect,disabledIds=[],d
   const disabled=disabledIds.includes(key),active=selected===key;
   const title=key==='laffa'?(fr?'Pain à wrap · Laffa':'Wrap bread · Laffa'):key==='piadina'?(fr?'Galette à garnir · Piadina':'Flatbread · Piadina'):!bread?t(`${key}.title`):(fr&&'nameFr' in s?s.nameFr:s.name);
   const description=key==='laffa'?(fr?'Grand pain souple à rouler autour de votre garniture.':'Large, soft bread to roll around your filling.'):key==='piadina'?(fr?'Galette italienne à garnir et plier comme un wrap.':'Italian flatbread to fill and fold like a wrap.'):!bread?t(`${key}.tagline`):(fr&&'descFr' in s?s.descFr:s.desc);
-  const family=sandwichFamilyForStyle(key);
+  const family=bakeSandwichFamily(key);
   const meal=bread?BREAD_MEAL_EXAMPLES[key]:undefined;
   const speed=styleSpeedTag(key,{kitchenTemp:lastKitchen,fr});
   // Round 32 (9): a bread with no meal to go with it says nothing here ("Bread on its own" alone was a stray line).

@@ -46,7 +46,7 @@ test('EN: Step done moves the bar and Go to at once; the overview opens on the s
  await expect(bar(page)).toContainText(/Now: .+ at \d/);
  await expect(bar(page)).not.toContainText('Divide and shape into balls');
  // Round 46 (B): the ticked step stays open where it is; the bar's one button goes on ("Next step: … ↓").
- await expect(page.locator('[data-prep-next]:visible')).toHaveAccessibleName(/^(Next step|Then): .+/); // round 50 (3)
+ await expect(page.locator('[data-prep-next]:visible')).toHaveAccessibleName(/^(Go to|Now): .+/); // round 50 (3); round 60 (a): "Go to" within the hour
  await expect(page.getByText(/\bStep \d+ \/ \d+/)).toHaveCount(0);
  // A short bulk that goes straight to the fridge: no "less than 30% rise … dense".
  const overview=page.locator('.bh-local-progress').getByRole('button',{name:'Overview',exact:true});
@@ -73,7 +73,8 @@ test('EN: preheat is its own Now moment and Preparation leads to Baking & servin
  await testInfo.attach('preparation-at-preheat',{body:await page.screenshot(),contentType:'image/png'});
  await forward.tap();
  await expect(page.locator('.bh-navigator-current')).toContainText('Baking & serving');
- await expect(page.locator('section[data-guide-title="Preheat the oven"]').getByRole('heading',{name:'Preheat the oven'})).toBeVisible();
+ // Round 60 (a): Baking & serving is a list; the step the bar names is the row open in place.
+ await expect(page.locator('section[data-guide-title="Preheat the oven"] [id^="bake-step-"]')).toBeVisible();
 });
 
 test('EN: after the bake the app opens on the rating; its Bake again carries the note',async({page})=>{

@@ -1,3 +1,5 @@
+// Round 56: these checks read a replan's plan at once; the search runs in one slice here (in the app it runs in slices).
+globalThis.__bhSearchSync=true;
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');

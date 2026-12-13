@@ -6,13 +6,16 @@ export const BREAD_GROUPS = [
  {id:'sharing',fr:'Brioches & partage',en:'Brioches & sharing',keys:['focaccia','brioche','pain_viennois','fougasse']},
 ] as const;
 
-/** Meal ideas illustrate possible uses; selecting a bread does not select its filling. */
+/** Round 56 (owner, 9 Dec): the breads that offer fillings, the one list every fillings door reads (the Recipe's
+ * "Choose fillings (optional)", the navigator, the meal idea, shopping, preparation and serving, through
+ * `sandwichFamilyForStyle`). Every other bread has none: the loaves to slice (campagne, levain, complet, seigle, au
+ * seigle), brioche, pain viennois and fougasse. A saved bake of those with fillings picked keeps them in its data; they
+ * are simply not offered. */
+export const FILLINGS_BREADS: ReadonlySet<string> = new Set(['pain_mie','baguette','ciabatta','bagel','pan_bagnat','panuozzo','pita','greek_pita','kebab_bread','batbout','laffa','piadina','focaccia']);
+export function breadOffersFillings(styleKey: string | null | undefined): boolean { return !!styleKey && FILLINGS_BREADS.has(styleKey === 'bagels' ? 'bagel' : styleKey); }
+
+/** Meal ideas illustrate possible uses; selecting a bread does not select its filling (breads with fillings only). */
 export const BREAD_MEAL_EXAMPLES: Record<string, {recipeId:string; kind:'tartine'|'sandwich'|'wrap'; image?:string}> = {
-  pain_campagne:{recipeId:'tartine-avocat-oeuf',kind:'tartine'},
-  pain_levain:{recipeId:'tartine-champignons-ricotta',kind:'tartine'},
-  pain_complet:{recipeId:'tartine-thon-yaourt',kind:'tartine'},
-  pain_seigle:{recipeId:'tartine-chevre-miel-noix',kind:'tartine',image:'/images/approved/sandwich/tartine-seigle-chevre-v2.webp'},
-  pain_au_seigle:{recipeId:'tartine-jambon-emmental',kind:'tartine'},
   pain_mie:{recipeId:'pain_mie-club-sandwich',kind:'sandwich'},
   baguette:{recipeId:'baguette-jambon-beurre',kind:'sandwich'},
   focaccia:{recipeId:'focaccia-caprese',kind:'sandwich'},

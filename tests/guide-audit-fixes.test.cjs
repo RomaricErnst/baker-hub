@@ -119,7 +119,7 @@ test('egg weighing note needs eggs; final dough temperature is spelled out with 
  const thermal={recipe:{totalDough:1080,flour:650,water:420,salt:16,oil:0,sugar:0,hydration:65,yeast:null,waterTemp:null,thermal:{targetDoughTemp:24}}};
  const en=render('neapolitan','en',thermal),fr=render('neapolitan','fr',thermal);
  assert.match(en,/Check the final dough temperature with a thermometer right after mixing: this recipe aims for 24°C/);
- assert.match(fr,/Vérifiez la température de pâte en fin de pétrissage avec un thermomètre : cette recette vise 24°C/);
+ assert.match(fr,/Vérifiez la température de pâte en fin de pétrissage avec un thermomètre : cette recette vise 24\u00a0°C/); // round 60 (h): French spacing
  assert.doesNotMatch(en+fr,/\bFDT\b|\bTFP\b|\bDDT\b/);
  assert.match(render('neapolitan','en',{...thermal,units:'imperial'}),/aims for 75°F/);
 });

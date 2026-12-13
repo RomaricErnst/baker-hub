@@ -16,9 +16,9 @@ export function carryNote(fr: boolean, source: 'last' | 'usual'): string {
 }
 
 /** The Recipe's optional detour to the pizza catalogue, before any pick: it names toppings, never a count, so it
- *  cannot read as more dough balls (round 45, 8). Breads keep "Add fillings (optional)". */
+ *  cannot read as more dough balls (round 45, 8). Breads: "Choose fillings (optional)" (round 56, owner). */
 export function chooseToppingsLabel(fr: boolean, pizza: boolean): string {
   return pizza
     ? (fr ? 'Choisir les garnitures (facultatif)' : 'Choose toppings (optional)')
-    : (fr ? 'Ajouter des garnitures (facultatif)' : 'Add fillings (optional)');
+    : (fr ? 'Choisir les garnitures (facultatif)' : 'Choose fillings (optional)');
 }

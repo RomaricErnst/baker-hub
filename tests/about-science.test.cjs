@@ -171,11 +171,13 @@ test('About: one fridge trip for hot kitchens and when the bake is not customize
   a.equal(utils.HOT_ROOM_MIN_IDY_PCT,0.1);
   const room=plan(31,6,'hot');a.equal(room.totalColdHours,0);
   // Shaped pieces out of the fridge: 45 min, 30 min from 30 °C.
-  for(const [T,m] of [[24,45],[28,45],[30,30]]){const two=plan(T,30,'off');a.ok(two.rtWarmupStart,`${T}`);a.equal((+two.rtWarmupEnd-+two.rtWarmupStart)/60000,m,`${T} °C warm-up`);}
+  // (Round 59: on New York; Neapolitan balls warm until their core reaches 13 °C, About's own bullet, round59.test.)
+  for(const [T,m] of [[24,45],[28,45],[30,30]]){const two=plan(T,30,'off','newyork');a.ok(two.rtWarmupStart,`${T}`);a.equal((+two.rtWarmupEnd-+two.rtWarmupStart)/60000,m,`${T} °C warm-up`);}
+  for(const T of [24,28,30]){const two=plan(T,30,'off');a.equal((+two.rtWarmupEnd-+two.rtWarmupStart)/3600000,Math.min(utils.ballTimeOut('neapolitan',T).warmH,(+two.preheatStart-+two.rtWarmupStart)/3600000),`Neapolitan ${T} °C warm-up`);}
   a.ok(en.includes('One trip to the fridge for a yeast dough in a kitchen at 28 °C or more, and in every kitchen when you do not customize your bake'));
-  a.ok(en.includes('at least 0.1 % instant yeast')&&en.includes('Shaped pieces take 45 minutes out of the fridge before the final proof (30 minutes from 30 °C)'));
+  a.ok(en.includes('at least 0.1 % instant yeast')&&en.includes('Shaped pieces take 45 minutes out of the fridge before the final proof (30 minutes from 30 °C; Neapolitan balls: see below)'));
   a.ok(fr.includes('Un seul passage au frigo pour une pâte à la levure dans une cuisine à 28 °C ou plus, et dans toutes les cuisines quand vous ne personnalisez pas votre fournée'));
-  a.ok(fr.includes('au moins 0,1 % de levure instantanée')&&fr.includes('Les pâtons sortent du frigo 45 minutes avant l’apprêt (30 minutes dès 30 °C)'));
+  a.ok(fr.includes('au moins 0,1 % de levure instantanée')&&fr.includes('Les pâtons sortent du frigo 45 minutes avant l’apprêt (30 minutes dès 30 °C ; pâtons napolitains : voir plus bas)'));
   a.doesNotMatch(about,/two cold spells|deux passages au froid/);
   // Sourdough (round 9, K): not customized ('all') one trip, shaped before the cold; customized ('hot') keeps the engine's plan.
   // Priya, 20 °C, Fri 7:00 → Sat 8:30pm: shape 1:30pm, in 1:45pm (Custom: two spells).

@@ -1,3 +1,4 @@
+import { breadOffersFillings } from './breadNavigation';
 import { SANDWICH_FAMILIES, SANDWICH_INGREDIENTS, SANDWICH_RECIPES, buildSandwichSteps, type SandwichFamily, type SandwichRecipe, type SandwichPortion } from './sandwichCatalog';
 export type SandwichTab = 'pick' | 'shop' | 'prep' | 'serve';
 export interface SandwichSnapshot {
@@ -20,6 +21,11 @@ export function sandwichFamilyForStyle(styleKey: string): SandwichFamily | null 
   return own(aliases,styleKey) ? aliases[styleKey] : null;
 }
 export const getSandwichFamily = sandwichFamilyForStyle;
+/** Round 56: the fillings a bake of this bread offers (breadNavigation's FILLINGS_BREADS), or null. The meal journey
+ * on a bread already made (with-my-base) keeps every family: it reads `sandwichFamilyForStyle`. */
+export function bakeSandwichFamily(styleKey: string): SandwichFamily | null {
+  return breadOffersFillings(styleKey) ? sandwichFamilyForStyle(styleKey) : null;
+}
 export function getSandwichRecipe(id: string): SandwichRecipe | undefined { return SANDWICH_RECIPES.find(recipe => recipe.id === id); }
 export function reconcileSandwichSelection(familyId: SandwichFamily | null, qtys: Record<string,number>): Record<string,number> {
   const valid: Record<string,number> = {};

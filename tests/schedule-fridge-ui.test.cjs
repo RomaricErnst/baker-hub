@@ -1,3 +1,4 @@
+globalThis.__bhSearchSync=true; // round 56: a replan's plan is read at once here (in the app it runs in slices)
 require('node:test').mock.timers.enable({apis:['Date'],now:Date.parse('2026-10-25T08:00Z')});
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
@@ -17,7 +18,7 @@ const H=3600000,date=s=>new Date(s);
 function render(extra={}){
  choices=[];controls=null;simple={};const effects=[];
  const start=date('2026-10-29T18:00Z'),bake=date('2026-10-30T19:00Z');
- const props={mode:'custom',startTime:start,eatTime:bake,blocks:[],preheatMin:45,styleKey:'neapolitan',kitchenTemp:24,fridgeTemp:5,numItems:4,bakeType:'pizza',sessionRestored:true,onChange:(...args)=>effects.push(args),...extra};
+ const props={mode:'custom',startTime:start,eatTime:bake,blocks:[],preheatMin:45,styleKey:'newyork'/* round 59: Neapolitan balls now leave at 18:00 for a 19:00 bake (1 h minimum at 24 °C): no clash to arrange */,kitchenTemp:24,fridgeTemp:5,numItems:4,bakeType:'pizza',sessionRestored:true,onChange:(...args)=>effects.push(args),...extra};
  renderToStaticMarkup(React.createElement(NextIntlClientProvider,{locale:extra.locale??'en',messages:require(`../messages/${extra.locale??'en'}.json`),timeZone:'UTC'},React.createElement(Picker,props)));
  return {props,choices,controls,effects,simple};
 }

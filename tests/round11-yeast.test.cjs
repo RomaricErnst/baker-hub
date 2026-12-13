@@ -88,8 +88,11 @@ test('I/D2: the timing keeps the knead near the calculated one; the plan ranks n
   // B3 dinner: bake Fri 19:30, calculated knead Thu 20:30 (23 h); 0.1 %'s timing keeps it, the fridge absorbing it (±10 % band).
   const dinner = SG('2026-11-27T19:30:00');
   const o = { ...b3([], { bake: dinner, anchorH: 23, calculatedIdyPct: 0.16 }) };
+  // Round 59: with the balls' shorter time out the fridge no longer absorbs 0.1 % at 23 h (calculated 0.185 %): its
+  // timing is the room plan itself (12 h 45 before the bake); 0.13 % keeps the 23 h knead.
   const t = Y.entryTiming(0.1, o, (+dinner - now) / H);
-  assert.equal(t.center, 23); assert.equal(t.shape.room, undefined);
+  assert.equal(t.center, 12.75); assert.equal(t.shape.room, true);
+  assert.equal(Y.entryTiming(0.13, o, (+dinner - now) / H).center, 23);
   // That plan has night steps (its fridge at 10:30pm); the room plan kneaded Fri 7:00am has none, so it ranks first.
   const plan = Y.entryPlan(0.1, o);
   assert.equal(plan.nightSteps.length, 0);

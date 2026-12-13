@@ -10,10 +10,11 @@ const {IngredientShoppingHelp}=require('../app/components/ToppingSelector.tsx');
 const React=require('react'),{renderToStaticMarkup}=require('react-dom/server');
 test('shopping location options localize labels while retaining saved country identifiers',()=>{
  const item={id:'tomato',name:{en:'Tomato',fr:'Tomate'},category:'veg',forPizzas:[]};
- for(const [locale,labels] of [['en',['Singapore','France','UK','US','Australia','International']],['fr',['Singapour','France','Royaume-Uni','États-Unis','Australie','International']]]) {
+ // Round 56: Canada.
+ for(const [locale,labels] of [['en',['Singapore','France','UK','US','Australia','Canada','International']],['fr',['Singapour','France','Royaume-Uni','États-Unis','Australie','Canada','International']]]) {
   const html=renderToStaticMarkup(React.createElement(IngredientShoppingHelp,{item,location:'uk',locale,onLocationChange(){},onBack(){}}));
   const options=[...html.matchAll(/<option value="([^"]+)"[^>]*>([^<]+)<\/option>/g)];
-  assert.deepEqual(options.map(option=>option[1]),['singapore','france','uk','us','australia','international']);
+  assert.deepEqual(options.map(option=>option[1]),['singapore','france','uk','us','australia','canada','international']);
   assert.deepEqual(options.map(option=>option[2]),labels);
   assert.match(html,/<option value="uk" selected=""/);
  }

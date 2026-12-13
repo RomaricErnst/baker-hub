@@ -48,6 +48,8 @@ for(const locale of ['en','fr']){
  const l=L[locale];
  test(`${locale}: Customize in place — one hydration, French commas, Update recipe straight to the recipe, the choices selected`,async({page})=>{
   const errors=await simpleThomas(page,locale);
+  // Round 60 (c): Customize opens the walk on Equipment; My choices (its way back) still edits any page directly.
+  await page.locator('.bh-step-actions:visible').getByRole('button',{name:locale==='fr'?'Étape précédente':'Previous step',exact:true}).tap();
   await page.getByRole('button',{name:l.dough}).tap();
   const fineTune=page.locator('#step-10:visible');
   await expect(fineTune.getByLabel(/^(Hydration|Hydratation), % /)).toHaveValue('71');

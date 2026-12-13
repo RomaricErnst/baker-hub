@@ -35,9 +35,8 @@ for(const locale of ['en','fr'])test(`${locale}: the bake ends with the journal 
  await generate(page,fr);
  const [entry]=await journal(page);
  await go(page,fr?'Cuisson & service':'Baking & serving');
- const overview=page.locator('button.bh-step-trigger:visible',{hasText:fr?'Vue d’ensemble':'Overview'});
- if(await overview.count())await overview.first().tap();
- await page.locator('[data-guide-step]:visible').last().locator(':scope > button').first().tap();
+ // Round 60 (a): Baking & serving is a list (no Overview pager); the last row opens in place.
+ await page.locator('[data-guide-step]:visible').last().getByRole('button').first().tap();
  await expect(page.locator('[data-guide-step]:visible').last().getByRole('checkbox')).toBeVisible();
  await expect(page.locator('[data-bake-closing]')).toHaveCount(0);
  await expect(page.getByText(fr?'Cette fournée reste dans Mes fournées.':'This bake stays in My bakes.',{exact:true})).toHaveCount(0);

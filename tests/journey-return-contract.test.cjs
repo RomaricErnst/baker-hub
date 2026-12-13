@@ -24,7 +24,7 @@ test('quantity backward action returns generated edits to choices, but first cre
 test('finishing changed setup delegates validation without returning early; unchanged setup restores its origin',()=>{
  for(const recipeGenerated of [false,true])for(const protocolStale of [false,true])for(const keyChanged of [false,true])for(const destination of [null,'recipe','shopping','protocol','service']){
   const calls=[];
-  evaluate(fn('finishSetupEdit')+';finishSetupEdit();',{planReplanPending:false,replanReturn:null,tab:'simple',recipeGenerated,protocolStale,canGenerate:true,generatedRecipeInputKey:{current:null},previousRecipeInputKey:{current:'saved'},recipeInputKey:keyChanged?'edited':'saved',fillingsReturn:destination?{destination}:null,handleGenerate(accepted){assert.equal(accepted,true,'Returning from the edit accepts this update once');calls.push('validate');},setSetupOverview(value){calls.push(['overview',value]);},finishFillings(){calls.push(destination);},openDestination(value){calls.push(value);}});
+  evaluate(fn('finishSetupEdit')+';finishSetupEdit();',{planReplanPending:false,replanReturn:null,tab:'simple',recipeGenerated,protocolStale,planSearchingRef:{current:false},canGenerate:true,generatedRecipeInputKey:{current:null},previousRecipeInputKey:{current:'saved'},recipeInputKey:keyChanged?'edited':'saved',fillingsReturn:destination?{destination}:null,handleGenerate(accepted){assert.equal(accepted,true,'Returning from the edit accepts this update once');calls.push('validate');},setSetupOverview(value){calls.push(['overview',value]);},finishFillings(){calls.push(destination);},openDestination(value){calls.push(value);}});
   assert.deepEqual(calls,!recipeGenerated||protocolStale||keyChanged?['validate']:[['overview',false],destination||'recipe']);
  }
 });
@@ -120,14 +120,14 @@ test('stale generated output is dimmed and inactive consistently across recipe, 
 
 test('failed schedule validation cannot clear stale state or return to executable preparation',()=>{
  const calls=[];
- evaluate(fn('handleGenerate')+';handleGenerate();',{canGenerate:true,styleKey:'neapolitan',scheduleCandidateValid:false,tab:'simple',setActiveTab(value){calls.push(['route',value]);},setSetupOverview(value){calls.push(['overview',value]);},setActiveStep(value){calls.push(['step',value]);},scrollToStepTop(){calls.push(['top']);},setProtocolStale(){throw Error('Invalid schedule must remain stale');},finishFillings(){throw Error('Invalid schedule must not return');}});
+ evaluate(fn('handleGenerate')+';handleGenerate();',{planSearchingRef:{current:false},canGenerate:true,styleKey:'neapolitan',scheduleCandidateValid:false,tab:'simple',setActiveTab(value){calls.push(['route',value]);},setSetupOverview(value){calls.push(['overview',value]);},setActiveStep(value){calls.push(['step',value]);},scrollToStepTop(){calls.push(['top']);},setProtocolStale(){throw Error('Invalid schedule must remain stale');},finishFillings(){throw Error('Invalid schedule must not return');}});
  assert.deepEqual(calls,[['route','setup'],['overview',false],['step',7],['top']]);
 });
 
 test('successful validation clears stale status and restores the captured edit origin',()=>{
  for(const destination of [null,'recipe','shopping','protocol','service']){
   const calls=[];
-  const context={numItems:4,recipeYeastTotal:()=>undefined,flourChosen:false,canGenerate:true,styleKey:'neapolitan',scheduleCandidateValid:true,scheduleEditing:false,schedule:{},commercialPrefermentPlanReady:true,tab:'simple',recipe:{},yeastType:'instant',unsupportedEnrichedMethod:false,recipeGenerated:true,user:null,prefermentType:'none',generatedRecipeInputKey:{current:null},previousRecipeInputKey:{current:'old'},recipeInputKey:'updated',fillingsReturn:destination?{destination,view:'dough'}:null,
+  const context={numItems:4,recipeYeastTotal:()=>undefined,flourChosen:false,planSearchingRef:{current:false},canGenerate:true,styleKey:'neapolitan',scheduleCandidateValid:true,scheduleEditing:false,schedule:{},commercialPrefermentPlanReady:true,tab:'simple',recipe:{},yeastType:'instant',unsupportedEnrichedMethod:false,recipeGenerated:true,user:null,prefermentType:'none',generatedRecipeInputKey:{current:null},previousRecipeInputKey:{current:'old'},recipeInputKey:'updated',fillingsReturn:destination?{destination,view:'dough'}:null,
    startTime:new Date(0),plannedPreparationAt:0,eatTime:null,acceptedPlan:undefined,acceptedPlanMove:()=>null,setPlanMoved(){},setStarterRecoveryPending(){},acceptedAmountsRef:{current:null},setChangeBase(){},acceptedSnapRef:{current:null},nameHour:0,setNameHour(){},styleSwitchAnswered:{current:false},switchFromRef:{current:null},stayAfterUpdateRef:{current:null},resumeToNow:{current:false},openDestination(){},setAcceptedPlan(){},setSessionSaved(){},setSetupOverview(){},setReviewMode(){},setShowResults(){},setRecipeGenerated(value){calls.push(['generated',value]);},setProtocolStale(value){calls.push(['stale',value]);},setExecutionClash(){},finishFillings(){calls.push(['return',destination]);},setActiveTab(value){calls.push(['route',value]);},scrollToStepTop(){}};
   evaluate(fn('handleGenerate')+';handleGenerate();',context);
   assert.deepEqual(calls,[['generated',true],['stale',false],destination?['return',destination]:['route','plan']]);
@@ -138,7 +138,7 @@ test('successful validation clears stale status and restores the captured edit o
 test('the shared generation gate sends blocked edits to the exact correction without publishing results',()=>{
  for(const tab of ['simple','custom'])for(const stepId of [undefined,2,3,6,7,9]){
   const calls=[];
-  evaluate(fn('handleGenerate')+';handleGenerate();',{customStarterStepId:null,starterStateDescribed:true,styleKey:'neapolitan',canGenerate:false,tab,generationBlocker:stepId===undefined?undefined:{stepId},openSetupStep(value){calls.push(value);},setProtocolStale(){throw Error('Blocked edits must remain stale');},setRecipeGenerated(){throw Error('Blocked edits must not publish');},finishFillings(){throw Error('Blocked edits must not return');}});
+  evaluate(fn('handleGenerate')+';handleGenerate();',{planSearchingRef:{current:false},customStarterStepId:null,starterStateDescribed:true,styleKey:'neapolitan',canGenerate:false,tab,generationBlocker:stepId===undefined?undefined:{stepId},openSetupStep(value){calls.push(value);},setProtocolStale(){throw Error('Blocked edits must remain stale');},setRecipeGenerated(){throw Error('Blocked edits must not publish');},finishFillings(){throw Error('Blocked edits must not return');}});
   assert.deepEqual(calls,[stepId??(tab==='custom'?9:7)]);
  }
 });
@@ -169,7 +169,7 @@ test('separating blend flours cannot move existing salt or yeast shopping checks
 // Update recipe no longer opens the plan step.
 test('a pending plan edit in Custom replans in place before the recipe returns, without opening the plan step',()=>{
  const calls=[];
- evaluate(fn('finishSetupEdit')+';finishSetupEdit();',{customStarterStepId:null,starterStateDescribed:true,planReplanPending:true,replanReturn:null,tab:'custom',startTime:new Date(1000),recipeGenerated:true,protocolStale:false,canGenerate:true,previousRecipeInputKey:{current:'saved'},recipeInputKey:'edited',fillingsReturn:null,
+ evaluate(fn('finishSetupEdit')+';finishSetupEdit();',{customStarterStepId:null,starterStateDescribed:true,planReplanPending:true,replanReturn:null,tab:'custom',startTime:new Date(1000),recipeGenerated:true,protocolStale:false,planSearchingRef:{current:false},canGenerate:true,previousRecipeInputKey:{current:'saved'},recipeInputKey:'edited',fillingsReturn:null,
   setReplanReturn(value){calls.push(['replan',value.from,value.settled]);},setActiveTab(tab){calls.push(['tab',tab]);},setSetupOverview(value){calls.push(['overview',value]);},setAdvancedStep(step){calls.push(['step',step]);},scrollToStepTop(){},
   handleGenerate(){throw Error('The stale schedule must not be regenerated before the replan');},setProtocolStale(){throw Error('unexpected');},openDestination(){throw Error('unexpected');}});
  assert.deepEqual(calls,[['replan',1000,false]]);

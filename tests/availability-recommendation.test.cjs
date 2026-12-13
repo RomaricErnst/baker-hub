@@ -10,7 +10,8 @@ const source=fs.readFileSync('app/components/SchedulePicker.tsx','utf8');
 const tree=ts.createSourceFile('SchedulePicker.tsx',source,ts.ScriptTarget.Latest,true,ts.ScriptKind.TSX);
 // Round 8 (D1): the biga's storage order and the chosen-storage note live beside them.
 // Round 15: the recommendation itself is the module's (commercialPlanRecommendation, read with the picker's planCtx).
-const names=['applyAndUpdate','replanCurrentSchedule','replanCurrentScheduleNow','commercialRecommendation','poolishLadder','noteChosenStorage','recommendBiga','bigaModes',
+// Round 56: the replan is a generator run to its end for a commercial dough (runSync).
+const names=['runSync','applyAndUpdate','replanCurrentSchedule','replanCurrentScheduleNowG','commercialRecommendation','poolishLadder','noteChosenStorage','recommendBiga','bigaModes',
  'commercialPlanRecommendation','poolishLadderFor','bigaPlanModes'],declarations=[];
 function visit(n){if(ts.isFunctionDeclaration(n)&&names.includes(n.name?.text))declarations.push(n.getText(tree).replace(/^export /,''));ts.forEachChild(n,visit);}visit(tree);
 function harness(overrides={}){

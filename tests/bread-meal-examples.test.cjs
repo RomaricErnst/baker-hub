@@ -4,11 +4,12 @@ const fs=require('node:fs');
 const path=require('node:path');
 require('./load-production.cjs');
 const {BREAD_GROUPS,BREAD_MEAL_EXAMPLES}=require('../app/lib/breadNavigation.ts');
-const {sandwichFamilyForStyle,getSandwichRecipe}=require('../app/lib/sandwich.ts');
+const {bakeSandwichFamily,getSandwichRecipe}=require('../app/lib/sandwich.ts');
 
+// Round 56 (owner): a meal idea only for the breads that offer fillings (bakeSandwichFamily, FILLINGS_BREADS).
 test('bread meal examples cover exactly supported families and use a matching existing dish',()=>{
   for(const style of BREAD_GROUPS.flatMap(group=>group.keys)){
-    const family=sandwichFamilyForStyle(style);
+    const family=bakeSandwichFamily(style);
     const example=BREAD_MEAL_EXAMPLES[style];
     a.equal(!!example,!!family,style);
     if(!example)continue;

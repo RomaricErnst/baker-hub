@@ -130,7 +130,8 @@ for(const lang of ['en','fr']){
    const card=page.locator('[data-starter-amount]').locator('xpath=..');
    // Round 43: its own feed is on Your plan's line (8:30am), not the jar's shared one.
    await expect(page.locator('[data-recipe-plan-steps] li[data-line-row]').filter({hasText:fr?/^\s*8h30\s*Rafraîchir avant le pétrissage/:/^\s*8:30am\s*Last feed before mixing/})).toHaveCount(1);
-   await expect(card).not.toContainText(/both bakes|deux fournées/);
+   // Round 60 (g): the jar line's « entre deux fournées » (between bakes) is not the shared feed's « les deux fournées ».
+   await expect(card).not.toContainText(/both bakes|les deux fournées/);
    await expect(card.locator('[data-starter-feed-line]').first()).toHaveText(/^1:1:1 · \d+ g /);
   });
  });

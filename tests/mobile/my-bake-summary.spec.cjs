@@ -28,7 +28,7 @@ test('fr Simple: My bake holds the choices only; assumed values and the mode are
  await expect(page.locator('[data-suggested-tag]')).toHaveCount(0);
  await expect(page.getByRole('button',{name:'Modifier : Mode',exact:true})).toHaveCount(0);
  await expect(page.locator('[data-mode-switch]')).toHaveText('Personnaliser ma fournée');
- await expect(main).not.toContainText('Four domestique standard · À la main');
+ await expect(main).not.toContainText('Four de cuisine · À la main');
  await expect(main).toContainText('2 × 260 g');
 });
 

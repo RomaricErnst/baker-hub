@@ -70,7 +70,7 @@ for(const lang of ['en','fr']){
    await expect(page.locator('body')).toContainText(L('Weekday daytimes','Journées en semaine'));
    // The plan never says "no steps in your busy times" while a row sits in one.
    const busyRows=await page.locator('[data-plan-busy]').count();
-   if(busyRows)await expect(page.locator('[data-line-summary]').first()).not.toContainText(L('No steps in your busy times','Aucune étape pendant vos indisponibilités'));
+   if(busyRows)await expect(page.locator('[data-recipe-plan]').first()).not.toContainText(L('No steps in your busy times','Aucune étape pendant vos indisponibilités'));
    // A returning baker whose profile already has the weekday daytimes: the chip is ticked and the bake has them.
    await page.evaluate(()=>{localStorage.removeItem('bh_session_v1');});
    await page.goto(fr?'/fr':'/');
@@ -116,8 +116,9 @@ for(const lang of ['en','fr']){
     if(/nothing to do until \w{3} |rien à faire avant \S+\. /.test(txt))expect(txt).toMatch(L(/^Now \w{3} /,/^Maintenant \S+\. /));
    }
    await expect(openStep(page)).toHaveCount(0);
-   const nextWait=page.locator('[data-prep-next]:visible');
-   await expect(nextWait).toHaveAccessibleName(new RegExp('^'+L('Next step: ','Étape suivante : ')));
+   // Round 60 (a): the next step hours away, the one brown button is the section's way on (the bar names the step).
+   await expect(page.locator('[data-prep-next]:visible')).toHaveCount(0);
+   await expect(page.locator('[data-to-oven]:visible, [data-prep-forward]:visible').first()).toBeVisible();
    // 4: a later step ticked more than 30 minutes early asks first; Cancel leaves it unticked, Tick ticks.
    // (the bar's step during the wait is still ahead: open the last action early)
    const last=page.locator('section[data-guide-phase="preparation"][data-guide-action="true"]:visible').last();

@@ -129,7 +129,8 @@ test('6: the late question is on the step; Baking & serving opens on the bar\'s 
   assert.match(guide, /const step = lateTimedStep \|\| \(guideMark \?/);
   assert.match(guide, /'Have you mixed the dough\?'/);
   assert.match(status, /if\(preparing\)return null;/);
-  assert.match(guide, /phase === 'cooking' && marked\?\.cooking && candidates\.includes\(marked\.step\) \? marked\.step/);
+  // Round 60 (a): Baking & serving is a list; the bar's oven step is the one it opens (overviewOpens).
+  assert.match(guide, /const step = guideMark\?\.cooking && !stepIsDone\(guideMark\.step\) \? guideMark\.step : firstPendingCooking;/);
 });
 
 test('round 47 CI: the too-close preferment sentence: whole hours, the total the sum of the parts', () => {

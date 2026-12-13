@@ -76,7 +76,8 @@ test('A: last time is per style from the journal; a catalogue flour is that flou
 // ── B. Preparation: one progression on Your plan's rail ─────────────────────────────────────────────────────────
 const guide = read('app/components/BakeGuide.tsx');
 test('B: Preparation opens steps in place on the rail; "Next step: X ↓" never ticks; waits have no Step done', () => {
-  assert.match(guide, /if \(phase === 'preparation' && targetPhase === 'preparation'\) \{\n      pinnedOpen\.current = 0; scrollRowRef\.current = step;\n      setOpenRow\(step\); setCurrentStep\(0\);/);
+  // Round 60 (a): both sections are lists; the oven's rows on Preparation's list open in place too.
+  assert.match(guide, /if \(phase && \(targetPhase === phase \|\| ovenRowHere\)\) \{\n      pinnedOpen\.current = 0; scrollRowRef\.current = step;\n      setOpenRow\(step\); setCurrentStep\(0\);/);
   assert.match(guide, /const model = buildBakeLine\(\{ locale: l, start: new Date\(prep\[0\]\.at\)/);
   // Round 50 (5): the day beside Now when the next step is another day.
   assert.match(guide, /`Now \$\{nowDay\}\$\{formatClock\(new Date\(now\), l\)\} · nothing to do until \$\{until\}`/);

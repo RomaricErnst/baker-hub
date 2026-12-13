@@ -8,6 +8,7 @@ import { kitchenMeasures, type KitchenMeasure, type MeasureMode } from './kitche
 import { yeastSpoonMeasure } from './yeastMeasure';
 import { prefermentFlourByPart } from './recipeStages';
 import type { UnitSystem } from './units';
+import * as flourCatalogueModule from '../../lib/flourCatalogue.json';
 
 /** A moment for Maestro, in the baker's local time and in English (round 31, item 1: Maestro said "tonight" for a feed
  *  nine days away): "Thursday 10 December 2026, 7:00pm". */
@@ -181,6 +182,14 @@ export function buildMaestroContext(input: MaestroContextInput): string | undefi
     ? '\nOVEN METHOD: the plan tops each pizza on baking paper and slides it onto the hot tray, paper and all; there is no peel or stone. Advise with that method.'
     : '';
 
+  // Round 59: the contemporary Neapolitan's own handling, and the balls' time out of the fridge (ballTimeOut in utils.ts).
+  const ballN = styleKey === 'contemporary' ? 3 : styleKey === 'neapolitan' ? 2 : 0;
+  const styleLine = (styleKey === 'contemporary'
+    ? '\nSTYLE: contemporary Neapolitan (canotto): a tall, airy, open rim from a wetter dough and a long cold rise; open the ball from the centre outwards and leave the rim untouched so its air stays; a slightly cooler, longer bake than the classic (about 430–450°C, 60–90 s in a pizza oven).'
+    : '') + (ballN && schedule?.coldRetard2Start
+    ? `\nBALLS OUT OF THE FRIDGE: the plan's last room-temperature spell above, set to the fermentation of ${ballN} h out of the fridge in a 24°C kitchen (longer in a cooler kitchen, shorter in a warmer one); the balls stretch once their core has warmed to about 13°C.`
+    : '');
+
   const starterWords: Record<string, string> = { refresh: 'feed', intermediate_refresh: 'feed', pre_mix: 'last feed before mixing', fridge_in: 'starter into the fridge', fridge_out: 'starter out of the fridge' };
   const now = input.now ?? new Date();
   const steps = (input.starterSteps ?? []).filter(e => starterWords[e.kind] && Number.isFinite(+new Date(e.time)))
@@ -191,6 +200,65 @@ export function buildMaestroContext(input: MaestroContextInput): string | undefi
   return `Computed recipe estimates and settings, not measurements or proof of correctness.
 DOUGH: ${dough.join('; ')}.
 SCHEDULE: ${sched.join('; ')}.
-LEAVENING: ${leaven.join('; ')}.${starterLine}${method}${measuresLine(maestroMeasures({ recipe, prefermentType, locale, units, measure }))}
+LEAVENING: ${leaven.join('; ')}.${starterLine}${method}${styleLine}${measuresLine(maestroMeasures({ recipe, prefermentType, locale, units, measure }))}
 Actual dough condition and equipment may differ from these estimates.`;
+}
+
+// ── Round 60 (d, FB gap 1: "my bake went wrong, why?") ──────────────────────────────────────────────
+type CatalogueRow = { brand: string; name: string; hydration?: [number, number] | null };
+const FLOUR_ROWS: CatalogueRow[] = (((flourCatalogueModule as unknown as { default?: unknown }).default ?? flourCatalogueModule) as unknown as CatalogueRow[]);
+
+/** The indicative water range a named catalogue flour carries ("Caputo Nuvola" → [62, 68]), else null. */
+export function catalogueWaterRange(name: string | null | undefined): [number, number] | null {
+  if (!name) return null;
+  const plain = (s: string) => s.replace(/[’‘]/g, "'").trim().toLowerCase();
+  const n = plain(name);
+  const row = FLOUR_ROWS.find(f => plain(`${f.brand} ${f.name}`) === n);
+  return row?.hydration && row.hydration.length === 2 ? row.hydration : null;
+}
+
+/** Facts Maestro needs to explain a result: the flour's own water range against the recipe's water, and a yeast amount
+ *  the baker typed against the one calculated for the plan (applied, or not applied because no plan holds it). */
+export function maestroBakerFacts(input: {
+  flourName?: string | null; hydrationPct?: number | null;
+  yeast?: { typedPct: number; calculatedPct: number | null; applied: boolean; name: string } | null;
+}): string {
+  const lines: string[] = [];
+  const range = catalogueWaterRange(input.flourName);
+  if (range && input.hydrationPct != null) lines.push(`FLOUR WATER: ${input.flourName} is listed at ${range[0]}–${range[1]}% water (indicative, not a mill measurement); this recipe uses ${Math.round(input.hydrationPct)}%.`);
+  const y = input.yeast;
+  if (y) lines.push(`YEAST THE BAKER TYPED: ${y.typedPct}% ${y.name}${y.calculatedPct != null ? `; calculated for this plan: ${Math.round(y.calculatedPct * 1000) / 1000}%` : ''}; ${y.applied ? 'the plan was re-timed for the typed amount' : 'no plan held the typed amount, so the recipe uses the calculated amount'}.`);
+  return lines.join('\n');
+}
+
+/** One finished bake, for the question box on its rating sheet: what was made, how, and how the baker rated it. */
+export function journalMaestroContext(entry: {
+  styleKey?: string | null; numItems?: number; itemWeight?: number; kitchenTemp?: number | null; eatTime?: number | null; rating?: number | null; note?: string;
+  session?: { prefermentType?: string; fridgeTemp?: number; ovenType?: string | null; mixerType?: string | null; yeastType?: string | null; startTime?: number | null; flourBlend?: unknown; yeastPctOverride?: number;
+    computedRecipe?: { flour: number; water: number; salt: number; hydration: number; yeastGrams: number | null; coldH: number; rtH: number; timelineSteps?: Array<{ time: number; label: string }> } | null } | null;
+}): string {
+  const s = entry.session ?? {};
+  const r = s.computedRecipe;
+  const brand = (s.flourBlend as { brandProduct?: string } | null | undefined)?.brandProduct;
+  const dough: string[] = [`style ${entry.styleKey ?? 'unknown'}`];
+  if (entry.numItems && entry.itemWeight) dough.push(`${entry.numItems} × ${Math.round(entry.itemWeight)}g pieces`);
+  if (r) {
+    dough.push(`flour ${Math.round(r.flour)}g`, `water ${Math.round(r.water)}g (hydration ${Math.round(r.hydration)}%)`, `salt ${Math.round(r.salt)}g`);
+    if (r.yeastGrams) dough.push(`yeast ${Math.round(r.yeastGrams * 100) / 100}g ${s.yeastType ?? 'instant'} (${(r.yeastGrams / Math.max(1, r.flour) * 100).toFixed(2)}% of flour)`);
+  }
+  if (brand) dough.push(`flour: ${brand}`);
+  const plan: string[] = [];
+  if (r) plan.push(`about ${Math.round(r.rtH)}h at room temperature and ${Math.round(r.coldH)}h in the fridge`);
+  if (entry.kitchenTemp != null) plan.push(`kitchen ${Math.round(entry.kitchenTemp)}°C`);
+  if (s.fridgeTemp != null) plan.push(`fridge ${s.fridgeTemp}°C`);
+  if (s.prefermentType && s.prefermentType !== 'none') plan.push(`preferment ${s.prefermentType}`);
+  if (s.ovenType) plan.push(`oven ${s.ovenType}`);
+  if (s.mixerType) plan.push(`kneading ${s.mixerType}`);
+  const steps = (r?.timelineSteps ?? []).slice(0, 12).map(st => `${st.label} ${new Date(st.time).toISOString().slice(0, 16).replace('T', ' ')}`);
+  const facts = maestroBakerFacts({ flourName: brand, hydrationPct: r?.hydration ?? null });
+  return `THIS BAKE IS FINISHED; the baker asks about the result. Planned settings, not measurements.
+DOUGH: ${dough.join('; ')}.
+PLAN: ${plan.join('; ')}.${steps.length ? `\nSTEPS (planned): ${steps.join('; ')}.` : ''}${facts ? `\n${facts}` : ''}
+BAKER'S RATING: ${entry.rating != null ? `${entry.rating}/5` : 'not rated'}.${entry.note ? `\nBAKER'S NOTE: ${entry.note.slice(0, 600)}` : ''}
+Answer what most likely went wrong given these facts, and the one change to try next time.`;
 }

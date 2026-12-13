@@ -1,5 +1,6 @@
 import { BREAD_STYLE_DEFINITIONS, getBreadProtocol } from './utils/breadProfiles';
 import { pathHeq, thermalTauH, doseForHeq, heqForDose, type PathResult } from './utils/yeastModel';
+import { flourWaterTerm } from './utils/flourWater';
 // ══════════════════════════════════════════
 // BAKER HUB — Master Data File
 // Single source of truth for all recipe data
@@ -19,6 +20,23 @@ export const PIZZA_STYLES = {
     pref: 'none', bulkH: 3, ballW: 270,
     ovenNote: 'No oil or sugar — these burn at 450°C+.',
     flourNote: 'Caputo 00 Pizzeria or equivalent.',
+  },
+  // Round 59 (owner, 13 Dec 2026): the contemporary Neapolitan (canotto): a tall, open rim from a wetter, longer-fermented
+  // dough. Values from the round's research (claude/contemporary-neapolitan-research-2026-12-09.md): hydration median 70
+  // of 12 professional and mill recipes (canotto manifesto 65–78, Scatti di Gusto 2019); salt median 2.5 (2.0–3.0); no oil
+  // or sugar at high heat; ball 260 g (championship 250–270); direct in Simple (most recipes, the manifesto allows both).
+  contemporary: {
+    name: 'Contemporary Neapolitan',
+    nameFr: 'Napolitaine contemporaine',
+    emoji: '🔥',
+    image: '/images/approved/pizza-style/contemporary-margherita.webp',
+    desc: 'Tall, airy, open-crumb rim (canotto).',
+    descFr: 'Cornicione haut et alvéolé (canotto).',
+    hydration: 70, salt: 2.5, yeast: 0.08,
+    oil: 0, sugar: 0,
+    pref: 'none', bulkH: 2, ballW: 260,
+    ovenNote: 'A slightly cooler, longer bake than the classic: about 430–450°C for 60–90 s in a pizza oven.',
+    flourNote: 'Type 0 or 00 of medium–high strength (W 250–340, e.g. Caputo Nuvola).',
   },
   newyork: {
     name: 'New York pizza',
@@ -81,7 +99,7 @@ export const PIZZA_STYLES = {
     name: 'Sourdough pizza',
     nameFr: 'Pizza au levain',
     emoji: '🌾',
-    image: '/images/approved/pizza-style/margherita-fresh-basil-v2.webp',
+    image: '/images/approved/pizza-style/sourdough-margherita.webp',
     desc: 'Complex, tangy, naturally leavened.',
     descFr: 'Complexe, acidulée, au levain naturel.',
     hydration: 72, salt: 2.5, yeast: 0,
@@ -309,7 +327,7 @@ export const OVEN_TYPES = {
   },
   home_oven_standard: {
     name: 'Home oven (standard)',
-    nameFr: 'Four domestique standard',
+    nameFr: 'Four de cuisine', // round 60 (f): « domestique standard » read as any home oven, the pizza oven's « traditionnel » as this one
     emoji: '🏠',
     image: '/images/approved/equipment-v2/home-oven-standard.webp',
     desc: 'Best for thicker styles.',
@@ -394,7 +412,7 @@ export const BREAD_OVEN_TYPES = {
   },
   standard_bread: {
     name: 'Standard home oven',
-    nameFr: 'Four domestique standard',
+    nameFr: 'Four de cuisine', // round 60 (f): « domestique standard » read as any home oven, the pizza oven's « traditionnel » as this one
     emoji: '🏠',
     desc: 'Best for enriched breads.',
     descFr: 'Idéal pour pains enrichis.',
@@ -872,7 +890,7 @@ export const PREFERMENT_TYPES = {
     yeastReduction: 0.30,
     flavourNote: 'Extensible, open crumb, mild tang.',
     flavourNoteFr: 'Pâte extensible, mie ouverte, légèrement acidulé.',
-    bestFor: ['baguette', 'newyork', 'roman'] as string[],
+    bestFor: ['baguette', 'newyork', 'roman', 'contemporary'] as string[],
     flourPctMin: 30, flourPctMax: 70, flourPctStep: 10,
   },
   biga: {
@@ -918,6 +936,14 @@ export const PREFERMENT_TYPES = {
 } as const;
 
 export type PrefermentType = keyof typeof PREFERMENT_TYPES;
+
+/** The share of the flour a poolish or biga takes by default, and the range the baker may set (Custom). Round 59
+ *  (owner): the contemporary Neapolitan's poolish starts at 30 % within 10–50 % (Dissapore citing Giorilli: about a
+ *  third of the flour; Forkish via Ooni: 30–50 %; Gozney's canotto 10 %); every other dough 20 % within 10–60 %. */
+export function prefermentFlourPctFor(styleKey: string | null | undefined, type: PrefermentType): { suggested: number; min: number; max: number } {
+  if (styleKey === 'contemporary' && type === 'poolish') return { suggested: 30, min: 10, max: 50 };
+  return { suggested: 20, min: 10, max: 60 };
+}
 
 // ── Preferment yeast (the engine's one yeast model, app/utils/yeastModel.ts) ─────
 const YEAST_MIN_PCT_PREF = 0.05;
@@ -1261,8 +1287,20 @@ export interface BlendProfile {
   displayNameFr: string;
 }
 
+/** Round 58 (2): the catalogue product each flour of a blend names (a flour entered by hand names none). */
+export function blendFlourNames(blend: FlourBlend): [string | undefined, string | undefined, string | undefined] {
+  const m = blend as FlourBlend & { manualFlour1?: unknown; manualFlour2?: unknown; manualFlour3?: unknown };
+  return [m.manualFlour1 ? undefined : blend.brandProduct, m.manualFlour2 ? undefined : blend.customFlour2Name, m.manualFlour3 ? undefined : blend.customFlour3Name];
+}
+/** Round 58 (2): one flour's water, in points over the style's: its type's value, refined by its measured absorption
+ *  against the reference flour of that type when its mill or a named laboratory publishes one (flourWaterTerm). */
+export function flourWaterDelta(key: FlourKey, name?: string): number {
+  return FLOUR_DATA[key].hydrationDelta + (flourWaterTerm(name, key)?.points ?? 0);
+}
+
 export function computeBlendProfile(blend: FlourBlend): BlendProfile {
   const f1 = FLOUR_DATA[blend.flour1];
+  const [n1, n2, n3] = blendFlourNames(blend);
   // Per-component W when the picker stored it (w1); wOverride is the legacy
   // slot which — for saved 2-flour blends — already holds the BLENDED W, so
   // using it as flour1's W double-counted flour2. w1 fixes that; legacy
@@ -1274,7 +1312,7 @@ export function computeBlendProfile(blend: FlourBlend): BlendProfile {
   if (!blend.flour2 || blend.ratio1 === 100) {
     return {
       blendedW: w1,
-      hydrationDelta: f1.hydrationDelta,
+      hydrationDelta: flourWaterDelta(blend.flour1, n1),
       fermToleranceMultiplier: t1,
       displayName: f1.name,
       displayNameFr: f1.nameFr,
@@ -1297,7 +1335,7 @@ export function computeBlendProfile(blend: FlourBlend): BlendProfile {
   if (hasF3 && f3) { parts.push(`${p3}% ${nameOf(f3, blend.customFlour3Name)}`); partsFr.push(`${p3}\u202f% ${nameFrOf(f3, blend.customFlour3Name)}`); }
   return {
     blendedW: Math.round(w1 * r1 + w2 * r2 + w3 * r3),
-    hydrationDelta: Math.round((f1.hydrationDelta * r1 + f2.hydrationDelta * r2 + (f3 ? f3.hydrationDelta : 0) * r3) * 10) / 10,
+    hydrationDelta: Math.round((flourWaterDelta(blend.flour1, n1) * r1 + flourWaterDelta(blend.flour2, n2) * r2 + (f3 ? flourWaterDelta(blend.flour3!, n3) : 0) * r3) * 10) / 10,
     // Each component weighs in with its own tolerance (its stated W where it has one).
     fermToleranceMultiplier: two(t1 * r1 + flourTolerance(blend.flour2, blend.w2, blend.w2Source) * r2
       + (f3 ? flourTolerance(blend.flour3!, blend.w3, blend.w3Source) : 1) * r3),

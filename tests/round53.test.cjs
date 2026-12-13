@@ -68,10 +68,10 @@ test('same-day levain: a fallback pass after every cold pass, a last lever for s
   const hold = picker.indexOf('// Round 29 (B1): a counter starter with still no plan'), same = picker.indexOf('// Round 53 (owner): no plan with the style\'s cold fits'),
     s1 = picker.indexOf('// Round 27 (S1, owner: "very important"): no plan clear of the busy times at this bake');
   a.ok(hold > 0 && same > hold && s1 > same, 'same-day pass between the hold and S1');
-  a.match(picker, /sameDayRef\.current=true;\s*try\{\s*probeBulkFactorRef\.current=baseFactor;\s*const same=sameDayOnGrid\(replanStarter/);
+  a.match(picker, /sameDayRef\.current=true;\s*try\{\s*probeBulkFactorRef\.current=baseFactor;\s*const sameFound=yield\* replanStarterG\(candidateBlocks,overrides\);\s*const same=yield\* sameDayOnGridG\(sameFound/); // round 56: in slices
   a.match(picker, /if\(same&&!sameDayNightSteps\(same,candidateBlocks,pendingEatTime\)\.length\)/);
   // The lever comes after the raised levain, and the sheet says it.
-  a.ok(picker.indexOf('return sameDay();\n  }') > picker.indexOf('for(const pct of raisedStarterPcts(kitchenTemp)){\n      yield;'));
+  a.ok(picker.indexOf('return yield* sameDay();\n  }') > picker.indexOf('for(const pct of raisedStarterPcts(kitchenTemp)){\n      yield;'));
   a.ok(picker.includes("if(levers?.sameDay)return isFr?'Le jour même, sans frigo':'Same day, no fridge';"));
   a.ok(page.includes("'Le jour même, sans frigo : votre cuisine chaude fait le travail.' : 'Same day, no fridge: your warm kitchen does the work.'"));
   a.match(page, /\{sameDayLine && <p data-same-day/);

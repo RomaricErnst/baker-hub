@@ -46,8 +46,8 @@ test('shopping has at most one toppings action, a soft link in the line under it
   assert.equal((shopping.match(/onGoPizzas/g)||[]).filter(Boolean).length>=1,true);
   assert.doesNotMatch(shopping,/onClick=\{\(\) => onGoPizzas\?\.\(\)\}/);
   const bread=fs.readFileSync('app/components/SandwichParty.tsx','utf8');
-  // Round 50 (11): a plain loaf (tartine) offers no fillings on its list.
-  assert.match(bread,/tab==='shop' \? \(!backLabel&&\(familyId!=='tartine'\|\|total>0\)&&<button[^\n]+onClick=\{\(\)=>go\('pick'\)\}/);
+  // Round 50 (11): a plain loaf (tartine) offers no fillings on its list; round 56: nor a bread without a family.
+  assert.match(bread,/tab==='shop' \? \(!backLabel&&!!familyId&&\(familyId!=='tartine'\|\|total>0\)&&<button[^\n]+onClick=\{\(\)=>go\('pick'\)\}/);
   // 14 Nov 2026 (Romaric): "2 still to choose" is a soft link to Pizzas, also in the journey.
   assert.match(shopping,/onChoose=\{onGoPizzas\}/);
 });

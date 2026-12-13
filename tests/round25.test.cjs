@@ -34,7 +34,7 @@ test('the raise is offered only with enough starter: a 1:2:2 build seeds 30 % fr
 test('the search: default plan first at every bake, levers only before its suggestion, at most two, never a night step',()=>{
  const search=source.slice(source.indexOf('const targetSearch=useMemo('),source.indexOf('// Each cover action updates validation immediately.'));
  // The established search at each bake is unchanged: the default levain %, no ratio passes.
- assert.match(search,/searchStarterCandidate\(\{mix:null,feed:null,refresh:null\},candidateBlocks,false,bake\);/);
+ assert.match(search,/yield\* searchStarterCandidateG\(\{mix:null,feed:null,refresh:null\},candidateBlocks,false,bake\);/); // round 56: in slices
  // The lever scan runs after it, only on bakes before its first suggestion, the requested day then the next.
  // Round 50 (2): the requested day's default plans first, then its levers, then the rest of the scan; the next day's
  // levers after it, only before the default search's first suggestion.
@@ -51,9 +51,9 @@ test('the search: default plan first at every bake, levers only before its sugge
  const fn=source.slice(source.indexOf('function* starterLeversAt('),source.indexOf('const [repairRevision,setRepairRevision]'));
  assert.ok(fn.indexOf('probe(baseFactor,false)')<fn.indexOf('for(const pct of raisedStarterPcts(kitchenTemp))'));
  // Round 53: past the raised levain (or where it does not apply) the last lever is the hot kitchen's same-day plan.
- assert.match(fn,/if\(!canRaiseStarterPct\|\|holdStarterPct\|\|!styleKey\|\|!candidateBlocks\.length\|\|planningMode!=='last_fed'\)\{yield;return sameDay\(\);\}/);
+ assert.match(fn,/if\(!canRaiseStarterPct\|\|holdStarterPct\|\|!styleKey\|\|!candidateBlocks\.length\|\|planningMode!=='last_fed'\)\{yield;return yield\* sameDay\(\);\}/); // round 56: in slices
  assert.match(fn,/if\(!canRaiseStarterPct\(pct,ratios\)\)break;/);
- assert.match(fn,/searchStarterCandidate\(pins,candidateBlocks,false,bake,true,holdRatio\)/);
+ assert.match(fn,/yield\* searchStarterCandidateG\(pins,candidateBlocks,false,bake,true,holdRatio\)/); // round 56: in slices
 });
 
 test('one short line says what changed, in English and French',()=>{
