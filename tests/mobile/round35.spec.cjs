@@ -120,8 +120,10 @@ for(const lang of ['en','fr']){
    await page.getByRole('button',{name:fr?/^Personnaliser ma fournée/:/^Customize my bake/}).first().tap();
    await expect.poll(async()=>(await stored(page))?.yeastType,{timeout:20000}).toBe('fresh');
    await expect.poll(async()=>(await stored(page))?.fridgeTemp,{timeout:10000}).toBe(4);
-   // Equipment, Flour and Yeast are named as still to check.
-   await expect(page.locator('[data-review-check]')).toHaveCount(3);
+   // Flour and Yeast are named as still to check (round 60 (c): Customize opens the walk on Equipment, its first page,
+   // which is then seen; My choices is one step back).
+   await page.locator('.bh-step-actions:visible').getByRole('button',{name:L('Previous step','Étape précédente'),exact:true}).tap();
+   await expect(page.locator('[data-review-check]')).toHaveCount(2);
    await page.getByRole('button',{name:L('Edit: Yeast','Modifier : Levure'),exact:true}).tap();
    const step=page.locator('#step-7:visible');
    await expect(step.locator('[aria-pressed="true"] [data-carry-tag]')).toHaveText(L('As last time','Comme la dernière fois') /* round 45 (2); round 51 (1): a tag on the ticked card */);

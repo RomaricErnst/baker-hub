@@ -537,7 +537,7 @@ test('landing photos stay above text and bread meal examples are readable',async
 test('Custom: editable weight and sequential equipment preserve choices when going back',async({page},testInfo)=>{
  await anonymous(page);await page.goto('/fr');
  await page.getByRole('button',{name:'Pizza',exact:true}).tap();
- await page.locator('.bh-batch-content').getByRole('button',{name:/Napolitaine/i}).tap();
+ await page.locator('.bh-batch-content').getByRole('button',{name:'Napolitaine classique',exact:true}).tap(); // round 59: the contemporary card sits beside it
  await page.locator('.bh-batch-actions').getByRole('button',{name:/^Quantité →$/}).tap();
  // Size, crust and weight sit behind Adjust on Quantity, in every path.
  const weight=page.getByLabel('Pâte par pizza (g)',{exact:true});
@@ -635,7 +635,7 @@ test('Custom: editable weight and sequential equipment preserve choices when goi
 test('Custom: batch details are conditional and setup headings reset above the fold',async({page})=>{
  await anonymous(page);await page.goto('/fr');
  await page.getByRole('button',{name:'Pizza',exact:true}).tap();
- await page.locator('.bh-batch-content').getByRole('button',{name:/Napolitaine/i}).tap();
+ await page.locator('.bh-batch-content').getByRole('button',{name:'Napolitaine classique',exact:true}).tap(); // round 59: the contemporary card sits beside it
  await page.locator('.bh-batch-actions').getByRole('button',{name:/^Quantité →$/}).tap();
  const count=page.getByLabel('Nombre de pizzas',{exact:true});
  await count.fill('7');await count.blur();
@@ -676,7 +676,7 @@ test('Custom: batch details are conditional and setup headings reset above the f
 test('page landing survives delayed Safari viewport changes and history restore without pulling back user scrolling',async({page},info)=>{
  await anonymous(page);await page.goto('/fr');
  await page.getByRole('button',{name:'Pizza',exact:true}).tap();
- await page.locator('.bh-batch-content').getByRole('button',{name:/Napolitaine/i}).tap();
+ await page.locator('.bh-batch-content').getByRole('button',{name:'Napolitaine classique',exact:true}).tap(); // round 59: the contemporary card sits beside it
  await page.locator('.bh-batch-actions').getByRole('button',{name:/^Quantité →$/}).tap();
  // Reproduce the recording: scroll the long quantity page, let the browser
  // viewport expand, then enter the short mode page via its bottom action.

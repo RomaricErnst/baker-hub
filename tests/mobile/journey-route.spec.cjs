@@ -95,8 +95,13 @@ for(const fr of [false,true])test(`${fr?'fr':'en'}: the whole route, without det
  // Customizing continues in place: more rows, same page.
  await sections(L(/^My bake/,/^Ma fournée/));
  await page.locator('[data-mode-switch]').tap();
- await expect(page.getByRole('heading',{level:1,name:L('Review my choices','Revoir mes choix'),exact:true})).toBeVisible();
+ // Round 60 (c): Customize after a Simple recipe walks the Custom pages, Equipment first, each "From your recipe — to check".
+ await expect(page.getByRole('heading',{level:1,name:L('Your equipment','Votre équipement'),exact:true})).toBeVisible();
+ await expect(page.locator('[data-walk-tag]:visible')).toHaveText(L('From your recipe — to check','De votre recette — à vérifier'));
  await expect(page.getByRole('heading',{name:L('How would you like to set up your recipe?','Comment définir votre recette ?')})).toHaveCount(0);
+ // Its way back is My choices, now with the Custom rows.
+ await page.locator('.bh-step-actions:visible').getByRole('button',{name:L('Previous step','Étape précédente'),exact:true}).tap();
+ await expect(page.getByRole('heading',{level:1,name:L('Review my choices','Revoir mes choix'),exact:true})).toBeVisible();
  await expect(page.getByRole('button',{name:L('Edit: Flour','Modifier : Farine'),exact:true})).toBeVisible();
  await expect(page.locator('[data-mode-switch]')).toHaveText(L('Use the recommended settings','Revenir aux réglages conseillés'));
  expect(errors).toEqual([]);

@@ -38,14 +38,17 @@ test.describe('Priya: Customize after a Simple levain recipe',()=>{
   await expect.poll(async()=>(await stored(page))?.recipeGenerated??false,{timeout:30000}).toBe(true);
   await page.getByRole('button',{name:/My choices/}).last().tap();
   await page.getByRole('button',{name:'Customize my bake'}).tap();
+  // Round 60 (c): Customize opens the walk on Equipment; My choices is its way back.
+  await expect(page.locator('[data-walk-tag]:visible')).toBeVisible();
+  await page.locator('.bh-step-actions:visible').getByRole('button',{name:'Previous step',exact:true}).tap();
   // Priya's path: the bake time first (the plan now hangs off a provisional mix), then Update recipe.
   await page.getByRole('button',{name:'Edit: Bake time'}).tap();
   await expect(page.getByText('Tell us when your starter was last fed.')).toBeVisible();
   await expect(page.locator('[data-simple-decision]')).toHaveCount(0);
   await page.getByRole('button',{name:/Back to my choices/}).tap();
   // Round 34 (owner): Customize after a Simple recipe shows Equipment and Flour preselected, still to check; passing
-  // them leads on to the Starter question.
-  await page.getByRole('button',{name:'Equipment →'}).tap();
+  // them leads on to the Starter question (round 60 (c): My choices' "Equipment →" is gone; its row opens the step).
+  await page.getByRole('button',{name:'Edit: Your equipment',exact:true}).tap();
   const starterHeading=page.getByRole('heading',{name:'Your starter'});
   for(let i=0;i<8&&!(await starterHeading.isVisible());i++){
    const next=page.locator('.bh-step-actions:visible [data-bh-forward]:visible, .bh-step-actions:visible button:has-text("Update recipe"), .bh-step-actions:visible button:has-text("Flour →")').first();

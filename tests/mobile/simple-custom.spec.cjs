@@ -185,7 +185,9 @@ for(const locale of ['fr','en']){
   await expect(stages.getByText(/Poolish/).first()).toBeVisible();
   await page.getByRole('button',{name:fr?'Mes choix':'My choices',exact:true}).tap();
   await page.locator('[data-mode-switch]').tap();
-  await expect(page.getByRole('heading',{level:1,name:fr?'Revoir mes choix':'Review my choices',exact:true})).toBeVisible();
+  // Round 60 (c): after a recipe, Customize walks the Custom pages from Equipment ("From your recipe — to check").
+  await expect(page.getByRole('heading',{level:1,name:fr?'Votre équipement':'Your equipment',exact:true})).toBeVisible();
+  await expect(page.locator('[data-walk-tag]:visible')).toBeVisible();
   await expect.poll(formula).toEqual({tab:'custom',preferment:'poolish',hydration:64,salt:2.7,flour:data.flourBlend});
   expect(errors).toEqual([]);
  });
