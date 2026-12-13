@@ -429,9 +429,7 @@ function PizzaCard({ pizza, qty, locale, onQtyChange, onTap, styleKey }: {
             style={{ width: '100%', height: '100%', objectFit: 'cover' }}
             onError={e => {
               const img = e.target as HTMLImageElement;
-              if (img.src.endsWith(`${pizza.id}_pan.webp`)) { img.style.display = 'none'; return; }
-              if (img.src.endsWith(`${pizza.id}.webp`)) { img.src = `/pizzas/${pizza.id}_pan.webp`; return; }
-              img.src = `/pizzas/${pizza.id}.webp`;
+              img.style.display = 'none';
             }}
           />
           )}
