@@ -844,6 +844,12 @@ const CHEAPER_DEFAULT: Record<string, { name: Locale; was: Locale }> = {
   san_marzano: { name: { en: 'Tinned tomatoes (whole or crushed)', fr: 'Tomates pelées en boîte' }, was: { en: 'The classic for Neapolitan pizza: sweeter, less acidic', fr: 'La classique de la napolitaine : plus douce, moins acide' } },
 };
 
+/** A topping's name as the shopping list buys it (round 61, item 20: Shopping bought "Tinned tomatoes" and the oven sheet
+ *  and Fillings asked for "San Marzano DOP tomatoes"): the cheaper default's name where there is one; American words. */
+export function toppingBuyName(ing: { id: string; name: Locale }, l: 'en' | 'fr'): string {
+  return usEnglish(CHEAPER_DEFAULT[ing.id]?.name[l] ?? ing.name[l] ?? ing.name.en, l);
+}
+
 export function buildShoppingList(
   qtys: Record<string, number>,
   locale: string,

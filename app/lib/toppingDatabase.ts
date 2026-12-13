@@ -1764,7 +1764,7 @@ export const PIZZAS: Pizza[] = [
   {
     id: 'smoked_salmon_creme',
     name: { en: 'Smoked Salmon & Crème Fraîche', fr: 'Saumon fumé & Crème fraîche' },
-    story: { en: 'Parisian bistro energy — cool salmon on a warm pizza', fr: 'Énergie bistrot parisien — saumon frais sur pizza chaude' },
+    story: { en: 'Parisian bistro energy — cool salmon on a warm pizza', fr: 'Énergie bistrot parisien — saumon fumé bien froid sur pizza chaude' },
     category: 'seafood', region: 'normandie',
     base: 'bianca_cream', season: ['all'],
     occasion: ['impress'],

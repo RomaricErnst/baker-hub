@@ -22,7 +22,7 @@ import { breadCoolingRange, SERVED_WARM_BREADS } from '../utils/servingTime';
 import { buildMaestroContext, maestroStepWhen, maestroWhen } from '../utils/maestroContext';
 import { pieceWeightG } from '../utils/doughAllowance';
 import { askPost } from '../lib/askToken';
-import { MIXER_TYPES, isLevainStyle, AUTOLYSE_MIN, autolyseMinFor, preMixAutolyseMinFor, type MixerType } from '../data';
+import { PIZZA_STYLES, MIXER_TYPES, isLevainStyle, AUTOLYSE_MIN, autolyseMinFor, preMixAutolyseMinFor, type MixerType } from '../data';
 import LearnModal from './LearnModal';
 import { IconPreferment, IconStarter, IconMix, IconBulk, IconCold, IconDivide, IconProof, IconPreheat, IconBake } from './StepIcons';
 import { ovenBackTitle } from '../utils/sharedOven';
@@ -746,7 +746,7 @@ function LearnLink({ term, label, onOpen, showSparkle = false }: {
 
 /** The question box's example, for the step it is on (round 23: "My dough is sticky…" sat on the preheat and the
  *  pizza card too). */
-export function askPlaceholder(stepId: string, fr: boolean): string {
+export function askPlaceholder(stepId: string, fr: boolean, bread = false): string {
   const id = stepId.toLowerCase();
   const pick = (en: string, f: string) => fr ? f : en;
   if (id === 'preheat' || id === 'pizza_maestro') return pick('Is my oven hot enough?', 'Mon four est-il assez chaud ?');
@@ -759,7 +759,8 @@ export function askPlaceholder(stepId: string, fr: boolean): string {
   if (id === 'poolish') return pick('Is my poolish ready?', 'Mon poolish est-il prêt ?');
   if (id === 'biga') return pick('Is my biga ready?', 'Ma biga est-elle prête ?');
   if (id === 'step') return pick('What should I check now?', 'Que dois-je vérifier maintenant ?');
-  if (id === 'after-bake') return pick('Why did my balls flatten?', 'Pourquoi mes pâtons se sont-ils affaissés ?');
+  // Round 61 (item 20, Dana: "Why did my balls flatten?" under a loaf): a loaf's own question.
+  if (id === 'after-bake') return bread ? pick('Why is the crumb dense?', 'Pourquoi la mie est-elle serrée ?') : pick('Why did my balls flatten?', 'Pourquoi mes pâtons se sont-ils affaissés ?');
   return pick('My dough is sticky…', 'Ma pâte colle…');
 }
 
@@ -820,7 +821,7 @@ export function AskMaestro({ stepId, stepTitle, styleKey, kitchenTemp, prefermen
           value={q}
           onChange={e => setQ(e.target.value)}
           onKeyDown={e => { if (e.key === 'Enter') ask(); }}
-          placeholder={askPlaceholder(stepId, l === 'fr')}
+          placeholder={askPlaceholder(stepId, l === 'fr', !!styleKey && !(styleKey in PIZZA_STYLES))}
           autoFocus={autoFocus}
           style={{
             flex: 1, border: `1px solid ${D.border}`, borderRadius: '8px', minHeight: 44, boxSizing: 'border-box',

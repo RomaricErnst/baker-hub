@@ -41,7 +41,7 @@ function journalFacts(entry: JournalEntry, locale: string, units: UnitSystem, t:
   return [
     style && style !== journalTitle(entry, locale) ? style : null,
     entry.numItems && entry.itemWeight ? `${entry.numItems} × ${displayWeight(entry.itemWeight, units, locale)}` : null,
-    entry.kitchenTemp != null ? t('kitchen', { temp: displayTemp(entry.kitchenTemp, units) }) : null,
+    entry.kitchenTemp != null ? t('kitchen', { temp: displayTemp(entry.kitchenTemp, units, locale) }) : null, // round 61 (20): « 22 °C »
   ].filter(Boolean).join(' · ');
 }
 

@@ -6,7 +6,7 @@ import { useState, useEffect } from 'react';
 import { useTranslations } from 'next-intl';
 import { PIZZAS, DESSERT_PIZZAS, getCustomPizzaList, toppingMultiplier, pizzaStory, type Pizza } from '../../lib/toppingDatabase';
 import { usEnglish } from '../../utils/units';
-import { spoonTotalNote } from '../ToppingSelector';
+import { spoonTotalNote, toppingBuyName } from '../ToppingSelector';
 import type { StyleKey, IngredientCategory, Ingredient } from '../../lib/toppingTypes';
 import { createClient } from '@/app/lib/supabase/client';
 import { uploadPhoto, ALLOWED_MIME_TYPES } from '@/app/lib/photoUpload';
@@ -706,7 +706,7 @@ export default function BakeTab({ onBack, backLabel, maestroContext, selectedPiz
                         fontSize: '15px', fontWeight: 600,
                         color: 'var(--char)',
                       }}>
-                        {usEnglish(ing.name[l], l)}
+                        {toppingBuyName(ing, l)}
                       </span>
                       {/* Qty + hint — right-aligned below name */}
                       {ing.qtyPerPizza && (
@@ -784,7 +784,7 @@ export default function BakeTab({ onBack, backLabel, maestroContext, selectedPiz
                         fontSize: '15px', fontWeight: 600,
                         color: 'var(--char)',
                       }}>
-                        {usEnglish(ing.name[l], l)}
+                        {toppingBuyName(ing, l)}
                       </span>
                       {/* Qty + hint — right-aligned below name */}
                       {ing.qtyPerPizza && (

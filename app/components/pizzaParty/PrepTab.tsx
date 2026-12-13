@@ -2,6 +2,7 @@
 import { useState, useEffect } from 'react';
 import { PIZZAS, DESSERT_PIZZAS, getCustomPizzaList, toppingMultiplier } from '../../lib/toppingDatabase';
 import { usEnglish } from '../../utils/units';
+import { toppingBuyName } from '../ToppingSelector';
 import { stylePrepNote, type Ingredient, type IngredientUnit } from '../../lib/toppingTypes';
 import BottomActions from '../BottomActions';
 import { BackLabel } from '../BackLabel';
@@ -131,7 +132,7 @@ export default function PrepTab({ locale, selectedPizzas, onGoToBake, onGoToShop
         const mustCool = timing >= 15 && (ing.category === 'meat' || ing.category === 'sauce');
         taskMap[taskKey] = {
           id: `ing_${ing.id}_${signature >>> 0}`,
-          ingredientName: ing.name[l] ?? ing.name.en,
+          ingredientName: toppingBuyName(ing, l),
           text: note.en,
           textFr: note.fr,
           timing,
