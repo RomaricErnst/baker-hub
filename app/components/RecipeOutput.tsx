@@ -23,6 +23,8 @@ import { prefermentFlourByPart } from '../utils/recipeStages';
 import { recipeStages, stageYeastDoses, levainSplit, levainPlannedPct, type RecipeStage, type StageRow } from '../utils/recipeStages';
 
 interface RecipeOutputProps extends WaterSettingsProps {
+  /** Round 60 (d): Fine-tune's verdict on a typed yeast amount the recipe does not use, kept as one line of the note. */
+  entryNote?: string | null;
   afterIngredients?: ReactNode;
   mixerConfirmed?: boolean;
   mixingBatches?: number;
@@ -485,7 +487,7 @@ export default function RecipeOutput({
   result, numItems, itemWeight, styleName, styleKey, mixerType, kitchenTemp, fridgeTemp = 6, fermEquivHours, totalColdHours = 0, mode = 'simple', view = { pct: false, cups: false }, onViewChange, onAdjustPct, onUndoAdjust, bakeType = 'pizza', ovenType = null, prefermentType,
   saveStatus, onSave, wastePct, flourBlend, explicitFlour = false, units,
   starterEvents, sharedStarterFeed, mixingTime, feedTime, feed2Time, fridgeOutTime, starterPeakTime, planningMode, usingPeak2, feedRatio, starterLocation, starterTimesOnPlan = false,
-  afterIngredients, mixerConfirmed=false, onEditSetup, bigaFlourNote, onSeePoolish, onShare, measuredWaterTemp, onMeasuredWaterTempChange, waterMethod, onWaterMethodChange, spiralIceConfirmed, onSpiralIceConfirmedChange, mixerCapacityG, mixingBatches, onMixingBatchesChange, waterSource, onWaterSourceChange,
+  entryNote = null, afterIngredients, mixerConfirmed=false, onEditSetup, bigaFlourNote, onSeePoolish, onShare, measuredWaterTemp, onMeasuredWaterTempChange, waterMethod, onWaterMethodChange, spiralIceConfirmed, onSpiralIceConfirmedChange, mixerCapacityG, mixingBatches, onMixingBatchesChange, waterSource, onWaterSourceChange,
 }: RecipeOutputProps) {
   const t = useTranslations();
   const locale = useLocale();
@@ -1151,12 +1153,13 @@ export default function RecipeOutput({
 
           {/* Filtered warnings */}
           {/* One note, however many observations (round 20, item 10: two "Note" boxes stacked above the plan). */}
-          {filteredWarnings.length > 0 && (
+          {(filteredWarnings.length > 0 || entryNote) && (
             <InfoCard icon="" level="warn" title={t('recipeOutput.watchOut')}
-              body={filteredWarnings.map(w => t(`yeastWarnings.${w.key}`, w.params)).join(' ')} />
+              body={[...filteredWarnings.map(w => t(`yeastWarnings.${w.key}`, w.params)), ...(entryNote ? [entryNote] : [])].join(' ')} />
           )}
         </div>
       )}
+      {entryNote && !(yeastInfo && !hasPref) && <div data-entry-verdict><InfoCard icon="" level="warn" title={t('recipeOutput.watchOut')} body={entryNote} /></div>}
 
       {/* ── Sourdough guidance ────────────────────── */}
       {sourdough && (

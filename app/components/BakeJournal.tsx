@@ -5,6 +5,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { enDateTag } from '../utils/units';
 import { createPortal } from 'react-dom';
+import dynamic from 'next/dynamic';
+import { journalMaestroContext } from '@/app/utils/maestroContext';
+// Round 60 (d): the guide's question box, loaded only when a baker opens it on a finished bake.
+const AskMaestro = dynamic(() => import('./BakeGuide').then(m => m.AskMaestro), { ssr: false });
 import { SHEET_CLOSE, SHEET_TITLE } from '@/app/lib/navButtons';
 import { useLocale, useTranslations } from 'next-intl';
 import { ALL_STYLES } from '@/app/data';
@@ -105,6 +109,7 @@ export function JournalEntrySheet({ entry: initial, units, signedIn, onClose, on
   const [photos, setPhotos] = useState<Array<{ id: string; url: string; blob: Blob }>>([]);
   const [adding, setAdding] = useState(false);
   const [rateNow, setRateNow] = useState(false);
+  const [asking, setAsking] = useState(false);
   // The moment the sheet opened: whether the bake is still to come (round 20, item 7).
   const [openedAt] = useState(() => Date.now());
   const [savingAccount, setSavingAccount] = useState(false);
@@ -254,6 +259,17 @@ export function JournalEntrySheet({ entry: initial, units, signedIn, onClose, on
                 style={{ ...secondary, width: 'auto', ...(noteChanged ? { background: 'var(--warm)', borderColor: 'var(--terra)', color: 'var(--terra)', fontWeight: 600 } : { opacity: 0.5, cursor: 'default' }) }}>{t('saveNote')}</button>
               {status === 'noteSaved' && <span role="status" style={{ fontSize: 13, color: 'var(--sage)' }}>{t('noteSaved')}</span>}
             </div>
+          </div>
+
+          {/* Round 60 (d, FB gap 1 "why did it fail?"): the question box on the bake itself, with its own details
+              (what was made, the plan, the rating and the note), where a result is judged. */}
+          <div style={divider} />
+          <div data-journal-ask style={{ padding: '4px 20px 0' }}>
+            {asking
+              ? <AskMaestro stepId="after-bake" stepTitle={locale === 'fr' ? 'Après la cuisson' : 'After the bake'} label={locale === 'fr' ? 'Une question sur cette fournée ?' : 'A question about this bake?'}
+                  styleKey={current.styleKey ?? ''} kitchenTemp={current.kitchenTemp ?? 20} prefermentType={current.session?.prefermentType} locale={locale}
+                  ovenType={current.session?.ovenType ?? undefined} recipeContext={journalMaestroContext(current)} autoFocus />
+              : <button type="button" data-journal-ask-open onClick={() => setAsking(true)} style={{ minHeight: 44, padding: '10px 0', border: 'none', background: 'transparent', color: 'var(--terra)', font: 'inherit', fontSize: 15, textDecoration: 'underline', textUnderlineOffset: 3, cursor: 'pointer' }}>{locale === 'fr' ? 'Poser une question sur cette fournée' : 'Ask about this bake'}</button>}
           </div>
 
           <div style={divider} />
