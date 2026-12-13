@@ -15,7 +15,7 @@ const L={
   dough:'Edit: Fine-tune the dough',pref:'Edit: Preferment',yeast:'Edit: Yeast',why:'Why this value?',update:'Update recipe',back:'Back to Recipe',sum:'This style starts at 68%. Your oven adds 3 points: 71%.' /* round 61 (13): the sum in words */,salt:'2.2',
   water:'71%',plan:/^Your plan$/,direct:/^Direct dough/,instant:/^Instant dry yeast/},
  fr:{root:'/fr',bread:/^Pain/,kitchen:/^Température/,bakeLabel:'Date et heure de cuisson',generate:/^Générer ma recette/,choices:/Mes choix/,customize:'Personnaliser ma fournée',
-  dough:'Modifier : Peaufiner la pâte',pref:'Modifier : Préferment',yeast:'Modifier : Levure',why:'Pourquoi cette valeur ?',update:'Mettre à jour la recette',back:'Retour à la recette',sum:'Style 68 % · four +3 → 71 %',salt:'2,2',
+  dough:'Modifier : Peaufiner la pâte',pref:'Modifier : Préferment',yeast:'Modifier : Levure',why:'Pourquoi cette valeur ?',update:'Mettre à jour la recette',back:'Retour à la recette',sum:'Ce style part de 68\u202f%. Votre four ajoute 3 points\u00a0: 71\u202f%.',salt:'2,2',
   water:'71 %',plan:/^Votre plan$/,direct:/^Pâte directe/,instant:/^Levure sèche instantanée/},
 };
 
