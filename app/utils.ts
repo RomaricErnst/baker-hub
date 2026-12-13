@@ -561,6 +561,8 @@ export interface ScheduleResult {
   finalProofBound?: 'style';
   /** Round 53: a levain dough mixed and baked the same day at room temperature (sameDayLevainWindowH); absent otherwise. */
   sameDayRoom?: boolean;
+  /** Round 59: on a plan whose balls take the time out (ballTimeOut), the room hours the generic bounds would have given. */
+  genericRTHours?: number;
   scheduleNote: string | null;
 }
 
@@ -1015,7 +1017,22 @@ function buildSchedulePhases(
   planShape?: PlanShape,
   proofMode: FinalProofMode = 'style',
   hotPlan: HotPlan = 'engine',
+  /** Round 59: read the balls' time out (ballTimeOut); false builds the plan with the generic bounds. */
+  ballRule: boolean | 'apply' = true,
 ): ScheduleResult {
+  // Round 59: the balls' time out acts only on a plan whose shaped balls take a fridge spell. A plan the generic bounds
+  // build without one (room temperature, the bulk chilled before shaping, a short spell rewritten) stays exactly that.
+  // The ball plan carries the generic plan's room time (`genericRTHours`): the one-trip ladder's 'bulkCold' rung is
+  // judged against it, since the shorter time out of the balls is not room time the bulk-chilled plan should beat.
+  if (ballRule === true && ballTimeOut(styleKey, kitchenTemp, isSourdough)) {
+    const args = [startTime, eatTime, availabilityBlocks, kitchenTemp, preheatMin, mixerType, styleKey,
+      mixingBatches, numItems, isSourdough, starterFactor, fromFridge, planShape, proofMode, hotPlan] as const;
+    const generic = buildSchedulePhases(...args, false);
+    if (!generic.coldRetard2Start) return generic;
+    const ball = buildSchedulePhases(...args, 'apply');
+    ball.genericRTHours = generic.totalRTHours;
+    return ball;
+  }
   // A number is Bake again's fridge-exit lead; an object is a baker-entered yeast's fit, which sizes the
   // room-temperature phases of a commercial dough (rtScale) so the fridge absorbs the difference.
   const exitLeadMin = typeof planShape === 'number' ? planShape : undefined;
@@ -1139,7 +1156,7 @@ function buildSchedulePhases(
   // the bake (an entered amount's fit scales it within the balls' minimum and maximum; a proof fit only lengthens it), and
   // may come out as late as the minimum where busy times push the exit; their warm-up is the core's way to 13 °C. Only
   // the shaped spell's exit reads it (the bulk chilled before shaping keeps the generic bounds).
-  const ballOut = ballTimeOut(styleKey, kitchenTemp, isSourdough);
+  const ballOut = ballRule ? ballTimeOut(styleKey, kitchenTemp, isSourdough) : null;
   const ballMinH = ballOut ? Math.max(ballOut.minH, preheatH) : 0;
   const ballOutH = !ballOut ? null : Math.max(ballMinH, rtScale === 1 ? ballOut.targetH
     : proofFit ? Math.max(ballOut.targetH, Math.min(ballOut.maxH, Math.round(ballOut.targetH * rtScale * 4) / 4))
@@ -1375,7 +1392,11 @@ function buildSchedulePhases(
     if (exitLeadMin !== undefined && Number.isFinite(exitLeadMin) && exitLeadMin > 0
       && (constrainedExit || !relevantBlocks.length) && !fromFridge) {
       const kept = Math.round((+eatTime - exitLeadMin * 60000) / 900000) * 900000;
-      if (exitFits(kept) && !isTimeBlocked(kept, relevantBlocks, true)) coldRetard2End = new Date(kept);
+      // Round 59: balls with a time out keep last time's lead anywhere within their minimum and maximum time out.
+      const leadFits = (ms: number) => ballOut
+        ? ms % 900000 === 0 && ms >= +eatTime - ballOut.maxH * 3600000 && ms <= maxExit && ms >= +coldRetard2Start + minCold2H * 3600000
+        : exitFits(ms);
+      if (leadFits(kept) && !isTimeBlocked(kept, relevantBlocks, true)) coldRetard2End = new Date(kept);
     }
     // The exit still falls in busy time (no free quarter between the longest and the
     // shortest final proof). An exit the baker already arranged for this very bake is kept

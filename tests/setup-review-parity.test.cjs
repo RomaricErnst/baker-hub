@@ -32,7 +32,7 @@ test('both review actions regenerate stale recipes and expose explicit edits; gu
   assert.deepEqual(calls,[expected]);
  }
  assert.match(source,/Mettre à jour ma recette/);assert.match(source,/aria-label=\{fr \? `Modifier : \$\{row\.label\}` : `Edit: \$\{row\.label\}`\}/);
- assert.match(source,/prefermentFlourPct \?\? 20/);
+ assert.match(source,/prefermentFlourPct \?\? prefPctDefault/); // round 59: the style's own default share (20 %, the contemporary poolish 30 %)
  assert.doesNotMatch(source,/Share \+ party — end of the journey|← Recette|Voir ma recette/);
 });
 

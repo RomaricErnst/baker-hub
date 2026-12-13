@@ -52,7 +52,8 @@ test('split cold keeps both phases, scans shaping span, and only repairs affecte
  assert.ok(repaired.coldRetard1Start&&repaired.coldRetard2Start);
  assert.ok(+repaired.coldRetard2End>+exit);
  assert.equal(repaired.availabilityConflicts.length,0);
- assert.ok(+repaired.preheatStart-+repaired.finalProofStart>=3600000);
+ // Round 59: Neapolitan balls keep at least their minimum time out of the fridge (to the bake), not 1 h of proof before the preheat.
+ assert.ok(+repaired.bakeStart-+repaired.coldRetard2End>=utils.ballTimeOut('neapolitan',22).minH*3600000);
 });
 
 test('impossible same-bake cold exit stays a conflict; explicit repair is rebuilt and verified',()=>{
@@ -86,7 +87,8 @@ test('overlapping periods and rounded timestamps never make a repair falsely cle
  const i=input([block('28T13:40','28T14:07'),block('28T14:00','28T14:31')]);
  const s=build(i);
  assert.equal(s.availabilityConflicts.length,0);
- assert.equal(s.coldRetard2End.toISOString(),'2026-09-28T14:45:00.000Z');
+ // Round 59: the balls come out their time out before the bake (2 h 15 at 22 °C; was 14:45, 3 h 15 with a 1 h preheat).
+ assert.equal(s.coldRetard2End.toISOString(),'2026-09-28T15:45:00.000Z');
  assert.equal(findAvailabilityConflicts(s.availabilityActions,i.availabilityBlocks).length,0);
 });
 
@@ -97,7 +99,7 @@ test('blocked late shaping moves earlier without sacrificing the second cold',()
  assert.ok(+s.coldRetard2Start<+date('27T22:00'));
  assert.ok(+s.divideBallTime>=+s.coldRetard1Start);
  assert.ok(+s.coldRetard2End-+s.coldRetard2Start>=2*3600000);
- assert.ok(+s.preheatStart-+s.finalProofStart>=3600000);
+ assert.ok(+s.bakeStart-+s.coldRetard2End>=utils.ballTimeOut('neapolitan',22).minH*3600000); // round 59: the balls' minimum time out
  assert.equal(+s.bakeStart,+i.eatTime);
  const impossible=build(input([block('27T18:00','28T15:00')]));
  assert.ok(impossible.coldRetard1Start&&impossible.coldRetard2Start);
@@ -142,7 +144,8 @@ test('the same validator accepts shaped dough storage without a bulk fridge stag
  // Round 8 (hot kitchen, one fridge spell): the balls are shaped after the warm bulk and take the whole
  // cold (3 h) instead of a 2 h bulk spell and a 1 h shaped one; still a shaped stage without a bulk stage.
  assert.equal(short.coldRetard1Start,null);
- assert.equal(+short.coldRetard2End-+short.coldRetard2Start,3*3600000);
+ // Round 59: out 1 h 30 before the bake at 32 °C (was 2 h 15), so the balls' spell is 3 h 45 (was 3 h).
+ assert.equal(+short.coldRetard2End-+short.coldRetard2Start,3.75*3600000);
  assert.ok(utils.hasCoherentScheduleShape(short,start));
  assert.equal(utils.hasCoherentScheduleShape({...short,coldRetard2End:new Date(+short.coldRetard2Start+15*60000)},start),false);
 });

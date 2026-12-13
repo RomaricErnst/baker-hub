@@ -20,8 +20,9 @@ test('Wei Ling (31 °C, same-day, 10:30 → 7pm): one fridge spell, shaped after
   const at=Object.fromEntries(s.availabilityActions.map(a=>[a.id,clock(a.at)]));
   assert.equal(at.divide,'11:45');        // was: into the fridge 11:45, out to shape 1:45pm, back in 2:00pm
   assert.equal(at['cold-in-2'],'12:00');
-  assert.equal(at['cold-out-2'],'16:45');  // the take-out is unchanged
-  assert.equal(s.totalColdHours,4.75);     // same cold time
+  // Round 59: the balls come out for the fermentation of 2 h at 24 °C: 1 h 45 at 31 °C (was 16:45, 2 h 15).
+  assert.equal(at['cold-out-2'],'17:15');
+  assert.equal(s.totalColdHours,5.25);
   const y=yeast(s,31);
   assert.ok(y>=0.2&&y<=0.4,`IDY ${y}`);
 });
@@ -33,7 +34,7 @@ test('Maya (30 °C, Fri 6pm → Sat 7:30pm, work and nights): balls into the fri
   const at=Object.fromEntries(s.availabilityActions.map(a=>[a.id,clock(a.at)]));
   assert.equal(at.divide,'19:15');
   assert.equal(at['cold-in-2'],'19:30');
-  assert.equal(at['cold-out-2'],'17:15');
+  assert.equal(at['cold-out-2'],'17:45'); // round 59: 1 h 45 before the bake at 30 °C (was 17:15)
   assert.equal(ids(s).includes('cold-out'),false);
   assert.equal((s.availabilityConflicts??[]).length,0);
   const y=yeast(s,30);
@@ -60,11 +61,11 @@ test('hot kitchens: at most one fridge spell for pizza and lean commercial dough
     }
 });
 
-test('below 28 °C plans are unchanged (two spells stay where the engine planned them)',()=>{
+test('below 28 °C plans are unchanged (two spells stay where the engine planned them; round 59: the balls\' time out)',()=>{
   const bake=new Date(2026,10,28,19,0);
   const s=plan(new Date(+bake-20*H),bake,[],24);
   assert.deepEqual(s.availabilityActions.map(a=>[a.id,clock(a.at)]),
-    [['mix','23:00'],['mix-finish','23:32'],['fold-1','0:10'],['fold-2','0:40'],['cold-in','1:15'],['cold-out','5:15'],['divide','5:15'],['cold-in-2','5:30'],['cold-out-2','15:00'],['preheat','18:15'],['bake','19:00']]);
+    [['mix','23:00'],['mix-finish','23:32'],['fold-1','0:10'],['fold-2','0:40'],['cold-in','1:15'],['cold-out','5:15'],['divide','5:15'],['cold-in-2','5:30'],['cold-out-2','17:00'],['preheat','18:15'],['bake','19:00']]);
   assert.equal(utils.fridgeSpellCount(plan(new Date(+bake-16*H),bake,[],26)),2);
 });
 
@@ -101,7 +102,7 @@ test('Simple, every kitchen (owner): a mild long plan shapes after the warm rise
   assert.equal(utils.fridgeSpellCount(simple),1);
   assert.equal(at(simple).divide,'1:15');          // was: into the fridge 1:15, out to shape 5:15, back in 5:30
   assert.equal(at(simple)['cold-in-2'],'1:30');
-  assert.equal(at(simple)['cold-out-2'],'15:00'); // the take-out is unchanged
+  assert.equal(at(simple)['cold-out-2'],'17:00'); // round 59: 2 h before the bake at 24 °C (the ball time out)
   assert.equal(utils.fridgeSpellCount(custom),2);
   const y=s=>utils.calculateRecipe('neapolitan','home_oven_standard',4,260,24,'normal',s,6,'instant','simple','hand').yeast.pct;
   assert.ok(y(simple)/y(custom)>0.95&&y(simple)/y(custom)<1.2,`${y(simple)} vs ${y(custom)}`);
