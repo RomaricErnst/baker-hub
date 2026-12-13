@@ -32,7 +32,7 @@ import { mixingBatchPlan, largeManualDough } from '../utils/mixingBatches';
 import PhaseSummary from './PhaseSummary';
 import { partyPacing, pacingLine } from '../utils/partyPacing';
 import WaterPreparation, { waterSplit, waterGuideLine, type WaterSource, type WaterSettingsProps } from './WaterPreparation';
-import { type UnitSystem, displayTemp, displayWeight, displaySaltWeight, formatPlanClock, clockRange, tempC, tempRange, enDateTag } from '../utils/units';
+import { type UnitSystem, displayTemp, displayWeight, displaySaltWeight, formatPlanClock, clockRange, tempC, tempRange, enDateTag, imperialRunningText, usEnglish } from '../utils/units';
 import { getPrefPeakH_RT, getStarterFridgeWarmupH } from './FermentChart';
 import { GUIDE_FAQ } from '../lib/guideFaq';
 import { WOOD_OVEN_FAQ } from '../lib/woodOvenFaq';
@@ -257,6 +257,9 @@ function useWeightText() {
   // Round 48 (4): °F first for an American reader; fan and gas mark beside an oven's °C for a British one.
   return (text: string) => {
     let out = guideWeightText(text, units, locale);
+    // Round 61 (item 17): an imperial reader's lone °C and centimetres, an American reader's words ("center").
+    if (locale !== 'fr' && units === 'imperial') out = imperialRunningText(out);
+    out = usEnglish(out, locale);
     if (locale !== 'fr' && (units === 'imperial' || usReader())) out = fahrenheitFirst(out);
     if (locale !== 'fr' && units === 'metric' && ukReader()) out = ukOvenText(out);
     return out;

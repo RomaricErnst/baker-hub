@@ -1,6 +1,7 @@
 'use client';
 import { useState, useEffect } from 'react';
 import { PIZZAS, DESSERT_PIZZAS, getCustomPizzaList, toppingMultiplier } from '../../lib/toppingDatabase';
+import { usEnglish } from '../../utils/units';
 import { stylePrepNote, type Ingredient, type IngredientUnit } from '../../lib/toppingTypes';
 import BottomActions from '../BottomActions';
 import { BackLabel } from '../BackLabel';
@@ -266,7 +267,7 @@ export default function PrepTab({ locale, selectedPizzas, onGoToBake, onGoToShop
   return (
     <div style={{ padding: '0 16px 24px' }}>
       {allPizzas.filter(p => (selectedPizzas[p.id] ?? 0) > 0 && p.preparationSequence).map(p => <details key={p.id} style={{ marginBottom: 12 }}>
-        <summary>{p.name[l]} · {l === 'fr' ? 'Ordre de préparation' : 'Preparation order'}</summary>
+        <summary>{usEnglish(p.name[l], l)} · {l === 'fr' ? 'Ordre de préparation' : 'Preparation order'}</summary>
         <p style={{ fontSize: 13, lineHeight: 1.5 }}>{p.preparationSequence?.[l]}</p>
       </details>)}
 

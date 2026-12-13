@@ -4,7 +4,8 @@ import JourneyCompletion, { type CompletionActions } from '../JourneyCompletion'
 import { approvedPizzaImage } from '../../lib/approvedPizzaImage';
 import { useState, useEffect } from 'react';
 import { useTranslations } from 'next-intl';
-import { PIZZAS, DESSERT_PIZZAS, getCustomPizzaList, toppingMultiplier, type Pizza } from '../../lib/toppingDatabase';
+import { PIZZAS, DESSERT_PIZZAS, getCustomPizzaList, toppingMultiplier, pizzaStory, type Pizza } from '../../lib/toppingDatabase';
+import { usEnglish } from '../../utils/units';
 import { spoonTotalNote } from '../ToppingSelector';
 import type { StyleKey, IngredientCategory, Ingredient } from '../../lib/toppingTypes';
 import { createClient } from '@/app/lib/supabase/client';
@@ -465,7 +466,7 @@ export default function BakeTab({ onBack, backLabel, maestroContext, selectedPiz
                   {pizza.id.startsWith('custom_') ? (
                     pizza.photoUrl
                       ? <img src={pizza.photoUrl} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
-                      : <PizzaPlaceholder name={pizza.name[l]} size="card" />
+                      : <PizzaPlaceholder name={usEnglish(pizza.name[l], l)} size="card" />
                   ) : (
                   <img
                     src={getImageSrc(pizza.id)}
@@ -509,7 +510,7 @@ export default function BakeTab({ onBack, backLabel, maestroContext, selectedPiz
                 <div style={{ padding: '12px' }}>
                   <div style={{ display: 'flex', alignItems: 'baseline' }}>
                     <span style={{ fontFamily: 'var(--font-ui)', fontSize: '15px', fontWeight: 700, color: 'var(--char)' }}>
-                      {pizza.name[l]}
+                      {usEnglish(pizza.name[l], l)}
                     </span>
                     {qty > 1 && (
                       <span style={{ fontFamily: 'var(--font-ui)', fontSize: '13px', color: 'var(--smoke)', marginLeft: '6px' }}>
@@ -522,7 +523,7 @@ export default function BakeTab({ onBack, backLabel, maestroContext, selectedPiz
                       fontFamily: 'var(--font-ui)', fontSize: '12px', color: 'var(--smoke)',
                       marginTop: '2px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
                     }}>
-                      {pizza.story[l]}
+                      {pizzaStory(pizza, l, styleKey)}
                     </div>
                   )}
                 </div>
@@ -618,7 +619,7 @@ export default function BakeTab({ onBack, backLabel, maestroContext, selectedPiz
                     fontSize: '17px', fontWeight: 700,
                     color: 'var(--char)',
                   }}>
-                    {pizza.name[l]}
+                    {usEnglish(pizza.name[l], l)}
                   </span>
                   {qty > 1 && (
                     <span style={{ fontFamily: 'var(--font-ui)', fontSize: '13px', color: 'var(--smoke)', marginLeft: '6px' }}>
@@ -650,7 +651,7 @@ export default function BakeTab({ onBack, backLabel, maestroContext, selectedPiz
                 {pizza.id.startsWith('custom_') ? (
                   pizza.photoUrl
                     ? <img src={pizza.photoUrl} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
-                    : <PizzaPlaceholder name={pizza.name[l]} size="hero" />
+                    : <PizzaPlaceholder name={usEnglish(pizza.name[l], l)} size="hero" />
                 ) : (
                 <img
                   src={getImageSrc(pizza.id)}
@@ -703,7 +704,7 @@ export default function BakeTab({ onBack, backLabel, maestroContext, selectedPiz
                         fontSize: '15px', fontWeight: 600,
                         color: 'var(--char)',
                       }}>
-                        {ing.name[l]}
+                        {usEnglish(ing.name[l], l)}
                       </span>
                       {/* Qty + hint — right-aligned below name */}
                       {ing.qtyPerPizza && (
@@ -781,7 +782,7 @@ export default function BakeTab({ onBack, backLabel, maestroContext, selectedPiz
                         fontSize: '15px', fontWeight: 600,
                         color: 'var(--char)',
                       }}>
-                        {ing.name[l]}
+                        {usEnglish(ing.name[l], l)}
                       </span>
                       {/* Qty + hint — right-aligned below name */}
                       {ing.qtyPerPizza && (

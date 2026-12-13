@@ -1,3 +1,4 @@
+import { usEnglish } from '../utils/units';
 // Data only — types imported from toppingTypes.ts
 // RULE: ALL user-facing strings use Locale { en: string; fr: string }
 // Even identical names (Burrata, Nduja) must have both en and fr fields
@@ -4891,6 +4892,18 @@ export function getPizzaById(id: string): Pizza | undefined {
 /** A New York pie is 35 cm across, the toppings' amounts are for about 30 cm (round 28: 100 g of mozzarella on a 35 cm
  *  pie, 133 g on a 30 cm Neapolitan): the amounts scale with the area, (35/30)², rounded to the twentieth. */
 export const NY_TOPPING_AREA = Math.round((35 / 30) ** 2 * 20) / 20;
+
+/** A pizza's one-line story for the style on screen (round 61, item 20: "Naples' most iconic pizza, born 1889" under a
+ *  New York Margherita): outside the Neapolitan styles a clause about Naples after the dash is left out. American
+ *  spelling for a US reader. */
+export function pizzaStory(pizza: { story?: { en: string; fr: string } }, l: 'en' | 'fr', styleKey?: string | null): string {
+  const raw = pizza.story ? (pizza.story[l] ?? pizza.story.en) : '';
+  const naples = /Naples|Napoli|napolitain|Neapolitan/i;
+  const neapolitanStyle = !styleKey || styleKey === 'neapolitan' || styleKey === 'contemporary';
+  const parts = raw.split(' — ');
+  const text = !neapolitanStyle && parts.length > 1 && naples.test(parts.slice(1).join(' — ')) && !naples.test(parts[0]) ? parts[0] : raw;
+  return usEnglish(text, l);
+}
 
 /** One topping's amount factor for the style (round 61, item 3: the oven sheet read the 30 cm amounts while Shopping bought
  *  the New York ×1.35): the ingredient's own style multiplier, else the New York area, else 1. Every list reads it. */
