@@ -73,7 +73,8 @@ test('EN: preheat is its own Now moment and Preparation leads to Baking & servin
  await testInfo.attach('preparation-at-preheat',{body:await page.screenshot(),contentType:'image/png'});
  await forward.tap();
  await expect(page.locator('.bh-navigator-current')).toContainText('Baking & serving');
- await expect(page.locator('section[data-guide-title="Preheat the oven"]').getByRole('heading',{name:'Preheat the oven'})).toBeVisible();
+ // Round 60 (a): Baking & serving is a list; the step the bar names is the row open in place.
+ await expect(page.locator('section[data-guide-title="Preheat the oven"] [id^="bake-step-"]')).toBeVisible();
 });
 
 test('EN: after the bake the app opens on the rating; its Bake again carries the note',async({page})=>{
