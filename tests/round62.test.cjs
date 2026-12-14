@@ -24,16 +24,23 @@ const chain = (lastFed, build, r, count = 2, isFree = free) =>
   peak.planFeedChainBack(lastFed, build, rise(r) * 1.25, count, rise(r), now, { free: isFree, troughH: rise(r) * 1.8 });
 const clock = ms => new Date(ms).toString().slice(0, 21);
 
-test('the depletion is deferred when the dough\'s mix is more than two and a half days away', () => {
-  assert.equal(peak.DEFER_DEPLETION_FROM_H, 60);
-  // The solver reads the one constant, to the middle of the dough's mixing window, for a counter starter only, and never
-  // with a pinned refresh.
-  assert.match(picker, /function starterDepletionDeferred\(bakeTime: Date\): boolean \{\s+if \(planningMode !== 'last_fed' \|\| !lastFedTime \|\| starterLocation !== 'rt' \|\| manualRefreshRef\.current != null\) return false;/);
-  assert.match(picker, /return \(bakeTime\.getTime\(\) - Date\.now\(\)\) \/ 3600000 - mixCentreH > DEFER_DEPLETION_FROM_H;/);
+test('refresh by rest: deferred when the counter starter will have rested longer than its trough by its build; never at 28 °C and above', () => {
+  assert.equal(peak.DEFER_DEPLETION_FROM_H, undefined, 'no distance constant');
+  assert.match(picker, /function starterDepletionDeferred\(bakeTime: Date\): boolean \{\s+if \(planningMode !== 'last_fed' \|\| !lastFedTime \|\| starterLocation !== 'rt' \|\| kitchenTemp >= 28 \|\| deferModeRef\.current === 'off'\) return false;/);
+  assert.match(picker, /const troughH = getStarterTroughH\(kitchenTemp, starterMature, styleKey \?\? 'neapolitan'\) \* ryeF \* ratioMult;/);
+  assert.match(picker, /return buildMs > Date\.now\(\) && \(buildMs - lastFedTime\.getTime\(\)\) \/ 3600000 > troughH;/);
   assert.match(picker, /if \(starterDepletionDeferred\(bakeTime\)\) \{/);
-  // S1: with the depletion deferred the other ratios are tried when a lighter dough exists.
-  assert.match(picker, /const lighterDough=starterDepletionDeferred\(pendingEatTime\)&&!!best&&mixes\.length>0&&mixes\[0\]\.dough<best\.busy\.total;/);
   assert.match(picker, /depletionDeferred: true/);
+  assert.match(picker, /const lighterDough=starterDepletionDeferred\(pendingEatTime\)&&!!best&&mixes\.length>0&&mixes\[0\]\.dough<best\.busy\.total;/);
+  // The trough the rule reads is the shared model's (FermentChart getStarterTroughH: 1.8 × the rise).
+  assert.ok(Math.abs(rise(1) * 1.8 - 5.5 * Math.pow(2.8, 0.3) * 1.8) < 1e-9);
+});
+
+test('night rule (binding): a deferred plan with more undeclared night steps than main\'s gives way', () => {
+  assert.match(picker, /function planNightSteps\(c:ReturnType<typeof evaluateStarterCandidate>,candidateBlocks:AvailabilityBlock\[\]\):number\{/);
+  assert.match(picker, /if\(deferredNight>mainNight\)\{/);
+  assert.match(picker, /if \(_deferred && nightCapRef\.current != null && candidateNightSteps\(cand\) > nightCapRef\.current\) return false;/);
+  assert.match(picker, /if \(winnerNight > mainNight\) \{/);
 });
 
 test('Dana, 1:2:2: two refreshes Thursday in her free time, a cadence apart, before the Friday 8:15am build', () => {
@@ -138,7 +145,6 @@ test('no diagnostics left in the picker', () => {
 });
 
 test('About states the rule in both languages', () => {
-  assert.match(about, /When Start Dough is more than two and a half days away, a starter kept on the counter is not fed right away/);
-  assert.match(about, /Quand le pétrissage est à plus de deux jours et demi, un levain gardé sur le plan de travail n’est pas rafraîchi tout de suite/);
-  assert.equal(peak.DEFER_DEPLETION_FROM_H, 2.5 * 24);
+  assert.match(about, /Below 28 °C, a starter kept on the counter that will have passed its depletion point by the feed for the dough is not fed right away/);
+  assert.match(about, /Sous 28 °C, un levain gardé sur le plan de travail qui aura dépassé son épuisement au rafraîchi pour la pâte n’est pas rafraîchi tout de suite/);
 });
