@@ -3612,6 +3612,18 @@ function FermentedSchedulePicker({ onPlanSearchingChange, starterLocationAnswere
     return STARTER_AGE_ORDER.indexOf(byClock) > STARTER_AGE_ORDER.indexOf(lastFedAge) ? byClock : lastFedAge;
   }
 
+  // Round 62 (owner): a counter starter is not judged at the moment of planning when the dough's mix is days away:
+  // more than DEFER_DEPLETION_FROM_H from now to the middle of the dough's mixing window (the style's own, without a
+  // probe's levain %, so one bake has one reading). A pinned refresh (a remounted picker re-deriving a plan that has
+  // one) keeps the established reading.
+  function starterDepletionDeferred(bakeTime: Date): boolean {
+    if (planningMode !== 'last_fed' || !lastFedTime || starterLocation !== 'rt' || manualRefreshRef.current != null) return false;
+    const dough = STYLE_FERM_DEFAULTS[styleKey ?? ''] ?? FERM_FALLBACK;
+    const mixCentreH = ((dough.preferredColdH ?? dough.coldH ?? 0) + climateRtH(dough.rtH, kitchenTemp, isSourdough)
+      + Math.max(1, dough.minTotalFermH ?? 12)) / 2;
+    return (bakeTime.getTime() - Date.now()) / 3600000 - mixCentreH > DEFER_DEPLETION_FROM_H;
+  }
+
   // ── Sourdough: derive peak time from inputs (returns values, no setState) ──
   function deriveStarterPeakTime(bakeTime: Date, targetMixTime?: Date | null, revivalBlocksIn?: AvailabilityBlock[]): DerivedStarterState {
     const revivalBlocks = revivalBlocksIn && starterBusyBlocks(revivalBlocksIn);
@@ -3776,20 +3788,13 @@ function FermentedSchedulePicker({ onPlanSearchingChange, starterLocationAnswere
         return { ...NULL_RESULT, peakTime: null, feedTime: lastFedTime, adjPeakH };
       }
 
-      // Round 62 (owner): a counter starter is not judged at the moment of planning when the dough's mix is days away:
-      // more than DEFER_DEPLETION_FROM_H from now to the middle of the dough's mixing window (the style's own, without
-      // a probe's levain %, so one bake has one reading). Whatever the starter is now (rising, declining, depleted), it
-      // will have rested by the time the plan needs it, so no feed is planned "now": the solver places the feed chain
-      // back from the mix, in the baker's free time (planFeedChainBack), and the first of those feeds rises with the
-      // rest stretch. So a starter fed this morning and one fed yesterday get the same plan for a bake days away.
-      // A pinned refresh (a remounted picker re-deriving a plan that has one) keeps the established reading.
-      if (starterLocation === 'rt' && manualRefreshRef.current == null) {
-        const dough = STYLE_FERM_DEFAULTS[styleKey ?? ''] ?? FERM_FALLBACK;
-        const mixCentreH = ((dough.preferredColdH ?? dough.coldH ?? 0) + climateRtH(dough.rtH, kitchenTemp, isSourdough)
-          + Math.max(1, dough.minTotalFermH ?? 12)) / 2;
-        if ((bakeTime.getTime() - now.getTime()) / 3600000 - mixCentreH > DEFER_DEPLETION_FROM_H) {
-          return { ...NULL_RESULT, peakTime: new Date(lastFedTime.getTime() + adjPeakH * 3600000), feedTime: lastFedTime, adjPeakH, depletionDeferred: true };
-        }
+      // Round 62 (owner): days before the mix (starterDepletionDeferred), whatever the counter starter is now (rising,
+      // declining, depleted), it will have rested by the time the plan needs it, so no feed is planned "now": the solver
+      // places the feed chain back from the mix, in the baker's free time (planFeedChainBack), and the first of those
+      // feeds rises with the rest stretch. So a starter fed this morning and one fed yesterday get the same plan for a
+      // bake days away.
+      if (starterDepletionDeferred(bakeTime)) {
+        return { ...NULL_RESULT, peakTime: new Date(lastFedTime.getTime() + adjPeakH * 3600000), feedTime: lastFedTime, adjPeakH, depletionDeferred: true };
       }
 
       // RT starter — still rising or just past peak (1h tolerance for fridge suggestion)
@@ -7892,7 +7897,11 @@ function FermentedSchedulePicker({ onPlanSearchingChange, starterLocationAnswere
       yield* tryAt(m.at);if(top.length<4)top.push(m.at);
     }
     const ratioOf=(f:Found)=>f.c.probe.result?.starterEvents.filter(e=>e.kind==='pre_mix').at(-1)?.feedingRatio??probeRatioRef.current??nextFeedRatio;
-    if(ratioMode==='recommend'&&nextFeedRatioOverride===null&&planningMode==='last_fed'&&best&&best.busy.starter>0){
+    // Round 62: with the depletion deferred the feeds follow the mix, so a plan's starter steps are easily all free
+    // while another ratio reaches a mix whose dough clashes less (a 1:2:2 build before work for the evening mix): the
+    // ratios are tried too when the lightest dough found has fewer clashes than the best plan has steps in busy times.
+    const lighterDough=starterDepletionDeferred(pendingEatTime)&&!!best&&mixes.length>0&&mixes[0].dough<best.busy.total;
+    if(ratioMode==='recommend'&&nextFeedRatioOverride===null&&planningMode==='last_fed'&&best&&(best.busy.starter>0||lighterDough)){
       const previous=probeRatioRef.current;
       try{for(const r of [1,2,4,5,10] as const){if(r===nextFeedRatio)continue;probeRatioRef.current=r;for(const at of top)yield* tryAt(at);}}
       finally{probeRatioRef.current=previous;}

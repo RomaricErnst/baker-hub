@@ -28,8 +28,11 @@ test('the depletion is deferred when the dough\'s mix is more than two and a hal
   assert.equal(peak.DEFER_DEPLETION_FROM_H, 60);
   // The solver reads the one constant, to the middle of the dough's mixing window, for a counter starter only, and never
   // with a pinned refresh.
-  assert.match(picker, /if \(starterLocation === 'rt' && manualRefreshRef\.current == null\) \{\s+const dough = STYLE_FERM_DEFAULTS\[styleKey \?\? ''\] \?\? FERM_FALLBACK;/);
-  assert.match(picker, /if \(\(bakeTime\.getTime\(\) - now\.getTime\(\)\) \/ 3600000 - mixCentreH > DEFER_DEPLETION_FROM_H\) \{/);
+  assert.match(picker, /function starterDepletionDeferred\(bakeTime: Date\): boolean \{\s+if \(planningMode !== 'last_fed' \|\| !lastFedTime \|\| starterLocation !== 'rt' \|\| manualRefreshRef\.current != null\) return false;/);
+  assert.match(picker, /return \(bakeTime\.getTime\(\) - Date\.now\(\)\) \/ 3600000 - mixCentreH > DEFER_DEPLETION_FROM_H;/);
+  assert.match(picker, /if \(starterDepletionDeferred\(bakeTime\)\) \{/);
+  // S1: with the depletion deferred the other ratios are tried when a lighter dough exists.
+  assert.match(picker, /const lighterDough=starterDepletionDeferred\(pendingEatTime\)&&!!best&&mixes\.length>0&&mixes\[0\]\.dough<best\.busy\.total;/);
   assert.match(picker, /depletionDeferred: true/);
 });
 
