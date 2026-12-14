@@ -100,7 +100,7 @@ for(const lang of ['en','fr']){
    await page.getByRole('button',{name:fr?/^Quantité →$/:/^Quantity →$/}).tap();
    const tray=page.locator('[data-tray-size]:visible');
    await expect(tray).toBeVisible();
-   await expect(page.locator('label[for="quantity-count"]:visible')).toHaveText(fr?/^(Nombre de plaques|Plaques) · (environ 2 pour 4 personnes|env\. 2 pour 4)$/:/^(Number of trays|Trays) · about 2 for 4( people)?$/);
+   await expect(page.locator('label[for="quantity-count"]:visible')).toHaveText(fr?/^(Nombre de plaques|Plaques) · (environ 1 pour 4 personnes|env\. 1 pour 4)$/:/^(Number of trays|Trays) · about 1 for 4( people)?$/);
    await oneLine(page.locator('label[for="quantity-count"]:visible'));
    await expect(tray.locator('legend')).toHaveText(L('Tray, inside (cm)','Plaque, intérieur (cm)'));
    const short=tray.locator('[data-tray-side="short"]'),long=tray.locator('[data-tray-side="long"]');
@@ -111,7 +111,7 @@ for(const lang of ['en','fr']){
    expect((await tray.locator('[data-each-pizza]').boundingBox()).height).toBeLessThanOrEqual(48);
    await short.fill('25');await short.blur();await long.fill('30');await long.blur();
    await expect(tray.locator('[data-each-pizza]')).toContainText(fr?/438\s?g de pâte par plaque/:/438 g of dough per tray/);
-   await expect(page.locator('[data-tray-people]:visible')).toHaveText(fr?/ · (environ 3 pour 4 personnes|env\. 3 pour 4)$/:/ · about 3 for 4( people)?$/);
+   await expect(page.locator('[data-tray-people]:visible')).toHaveText(fr?/ · (environ 2 pour 4 personnes|env\. 2 pour 4)$/:/ · about 2 for 4( people)?$/);
    await expect(tray.locator('[data-tray-bake-note]')).toHaveText(L('Another size can change the bake time.','Autre taille : la cuisson peut changer.'));
    await oneLine(tray.locator('[data-tray-bake-note]'));
    // Full precision is kept: 700 g × (25 × 30) / (30 × 40).

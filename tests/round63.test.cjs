@@ -120,7 +120,8 @@ test('5 · tray size by area: the style\'s reference, full precision, own weight
   a.deepEqual([...P.traySizeInUse('roman',437.5,[25,30])],[25,30]);
   a.deepEqual([...P.traySizeInUse('roman',700,null)],[30,40]); // the reference tray at the reference weight
   a.equal(P.traySizeInUse('roman',650,[25,30]),null); // the baker's own weight
-  a.equal(P.traysForFour(700),2);a.equal(P.traysForFour(437.5),3);a.equal(P.traysForFour(1400),1);
+  // 200 g of dough a person (owner, 15 Dec 2026; sources in panPizza.ts): the 700 g reference tray feeds about 4.
+  a.equal(P.TRAY_DOUGH_PER_PERSON_G,200);a.equal(P.traysForFour(700),1);a.equal(P.traysForFour(437.5),2);a.equal(P.traysForFour(600),1);a.equal(P.traysForFour(1400),1);
   a.equal(P.traySizeText([25,30],'metric'),'25 × 30 cm');
   a.equal(P.traySizeText([25.4,30.48],'imperial'),'10 × 12 in');
   const w=P.trayWords('roman',false),wf=P.trayWords('pan',true);

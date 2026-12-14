@@ -61,8 +61,12 @@ export function traySizeInUse(styleKey: string, pieceWeightG: number, cm?: reado
   if (cm) { const g = trayDoughG(styleKey, cm); if (g !== null && Math.abs(g - pieceWeightG) < 0.51) return cm; }
   return Math.abs(pieceWeightG - ref.grams) < 0.51 ? ref.cm : null;
 }
-/** Dough per person for a tray or pan pizza served as the meal: the reference trays feed two each (2 × 700 g for 4). */
-const TRAY_DOUGH_PER_PERSON_G = 350;
+/** Dough per person for a tray or pan pizza served as the meal (owner, 15 Dec 2026): 200 g, the middle of the published
+ *  range of about 130–250 g. Italian pizza-in-teglia guides put a 30 × 40 cm tray at about 600 g of dough (0.5 g/cm²)
+ *  and a full tray as about 4 people (Alice Pizza via areasosta); GialloZafferano: two 30 × 40 trays for 6 people;
+ *  a 40 × 30 pinsa tray feeds 2–3 (Nom Nom Malta); a Detroit 10 × 14 in pan (about 525 g of dough) serves 4 (America's
+ *  Test Kitchen; Food Network: 4–6). The app's 700 g 30 × 40 reference is thus about 3–4 people. */
+export const TRAY_DOUGH_PER_PERSON_G = 200;
 /** "about 2 for 4 people": how many trays of this weight feed four. */
 export function traysForFour(pieceWeightG: number): number {
   return Number.isFinite(pieceWeightG) && pieceWeightG > 0 ? Math.max(1, Math.round(4 * TRAY_DOUGH_PER_PERSON_G / pieceWeightG)) : 2;
