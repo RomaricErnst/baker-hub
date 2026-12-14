@@ -38,6 +38,60 @@ export function panSizeLabel(styleKey: string, pieceWeightG: number, units: Unit
     : `${size[0]} × ${size[1]} cm`;
 }
 
+// ── Round 63 (item 5): dough from the tray's own size ────────────────────────────────────────────────────────────────
+/** The style's reference tray (inside, cm) and its dough: the area rule's one figure per style. Roman tray 700 g in
+ *  30 × 40 cm; pan / Detroit 600 g in 25 × 35 cm (the sizes `LOADING` rounds to). */
+export const TRAY_REFERENCE: Readonly<Record<string, { grams: number; cm: readonly [number, number] }>> = {
+  roman: { grams: 700, cm: [30, 40] },
+  pan: { grams: 600, cm: [25, 35] },
+};
+export const TRAY_SIDE_CM = { min: 10, max: 100 } as const;
+/** Dough for one tray of the given inside size, by area from the style's reference, at full precision
+ *  (700 g for 30 × 40 cm → 25 × 30 cm = 437.5 g); the caller rounds per tray only where it shows the weight. */
+export function trayDoughG(styleKey: string, cm: readonly [number, number]): number | null {
+  const ref = TRAY_REFERENCE[styleKey];
+  if (!ref || !(cm[0] > 0) || !(cm[1] > 0)) return null;
+  return ref.grams * (cm[0] * cm[1]) / (ref.cm[0] * ref.cm[1]);
+}
+/** The tray size a piece of dough was sized from: the given size while the weight is still its own (to the gram),
+ *  else the reference size at the reference weight, else null (the baker's own weight). */
+export function traySizeInUse(styleKey: string, pieceWeightG: number, cm?: readonly [number, number] | null): readonly [number, number] | null {
+  const ref = TRAY_REFERENCE[styleKey];
+  if (!ref) return null;
+  if (cm) { const g = trayDoughG(styleKey, cm); if (g !== null && Math.abs(g - pieceWeightG) < 0.51) return cm; }
+  return Math.abs(pieceWeightG - ref.grams) < 0.51 ? ref.cm : null;
+}
+/** Dough per person for a tray or pan pizza served as the meal: the reference trays feed two each (2 × 700 g for 4). */
+const TRAY_DOUGH_PER_PERSON_G = 350;
+/** "about 2 for 4 people": how many trays of this weight feed four. */
+export function traysForFour(pieceWeightG: number): number {
+  return Number.isFinite(pieceWeightG) && pieceWeightG > 0 ? Math.max(1, Math.round(4 * TRAY_DOUGH_PER_PERSON_G / pieceWeightG)) : 2;
+}
+/** One side in the reader's unit: whole centimetres, or inches to the half ("12", "15.5"). */
+export function traySide(cm: number, units: UnitSystem): number {
+  return units === 'imperial' ? Math.round(cm / 2.54 * 2) / 2 : Math.round(cm * 10) / 10;
+}
+/** "25 × 30 cm" / "10 × 12 in" for a size the baker gave. */
+export function traySizeText(cm: readonly [number, number], units: UnitSystem, locale = 'en'): string {
+  const n = (v: number) => traySide(v, units).toLocaleString(locale.startsWith('fr') ? 'fr-FR' : 'en-US', { maximumFractionDigits: 1 });
+  return `${n(cm[0])} × ${n(cm[1])}${locale.startsWith('fr') ? '\u00a0' : ' '}${units === 'imperial' ? 'in' : 'cm'}`;
+}
+/** The quantity step's words for a tray style (one place, so the unit test reads what the page shows). */
+export function trayWords(styleKey: string, fr: boolean) {
+  const detroit = styleKey === 'pan';
+  return {
+    count: fr ? (detroit ? 'Nombre de moules' : 'Nombre de plaques') : (detroit ? 'Number of pans' : 'Number of trays'),
+    people: (n: number) => fr ? `environ ${n} pour 4 personnes` : `about ${n} for 4 people`,
+    size: (unit: string) => fr ? `${detroit ? 'Moule' : 'Plaque'}, intérieur (${unit})` : `${detroit ? 'Pan' : 'Tray'}, inside (${unit})`,
+    short: fr ? 'Petit côté' : 'Short side', long: fr ? 'Grand côté' : 'Long side',
+    perTray: (weight: string) => fr ? `${weight} de pâte par ${detroit ? 'moule' : 'plaque'}` : `${weight} of dough per ${detroit ? 'pan' : 'tray'}`,
+    ownWeight: fr ? 'Indiquer mon poids' : 'Use my own weight',
+    weightLabel: fr ? `Pâte par ${detroit ? 'moule' : 'plaque'}` : `Dough per ${detroit ? 'pan' : 'tray'}`,
+    backToSize: fr ? 'Revenir aux dimensions' : 'Use the size instead',
+    bakeTime: fr ? 'Autre taille ou épaisseur : la cuisson peut changer.' : 'Another size or thickness can change the bake time.',
+  };
+}
+
 /** Round 49 (3): the olive oil a tray or pan takes, in tablespoons, for one piece of dough. An estimate ("about"):
  *  King Arthur's Weeknight Detroit Pizza oils a 9 × 13 in pan with 1 tbsp; Ooni's Roman-style pizza brushes a
  *  9 × 13 in sheet pan with 2 tbsp; focaccia by its tray (round 48, `focacciaTray`: 1 tbsp to 20 × 30 cm, 2 to
@@ -79,16 +133,19 @@ const both = <T,>(build: (lang: Lang) => T): Both<T> => ({ en: build('en'), fr: 
 export function panPizzaGuide(input: {
   styleKey: string; pieceWeightG: number; count: number; ovenType?: string;
   units: UnitSystem; chilledAfterShaping?: boolean;
+  /** Round 63 (item 5): the tray's inside size the dough was sized from (cm), named instead of the estimate. */
+  trayCm?: readonly [number, number] | null;
   /** Round 47 (4): no scale: the dough is divided by eye, never "weighed". */
   noScale?: boolean;
 }): PanPizzaGuide | null {
-  const { styleKey, pieceWeightG, count, ovenType, units, chilledAfterShaping = false, noScale = false } = input;
+  const { styleKey, pieceWeightG, count, ovenType, units, chilledAfterShaping = false, noScale = false, trayCm } = input;
   if (!isPanPizzaStyle(styleKey)) return null;
   const detroit = styleKey === 'pan';
   const many = count > 1;
   const known = Number.isFinite(pieceWeightG) && pieceWeightG > 0;
   const weight = (lang: Lang) => displayWeight(Math.round(pieceWeightG), units, lang);
-  const size = panSizeLabel(styleKey, pieceWeightG, units);
+  // The caller passes a size only while the dough is still sized from it (`traySizeInUse` on the baker's own weight).
+  const size = trayCm ? traySizeText(trayCm, units) : panSizeLabel(styleKey, pieceWeightG, units);
   const oilTbsp = trayOilTbsp(styleKey, pieceWeightG);
   // French names the two vessels differently: a deep "moule" for pan / Detroit,
   // a flat "plaque" for teglia. English says "pan" for both.

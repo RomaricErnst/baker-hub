@@ -145,6 +145,8 @@ interface BakeGuideProps extends WaterSettingsProps, CompletionActions {
   recipe?: import('../utils').RecipeResult | null;
   /** Round pizzas: the diameter the baker chose with the quantity, in cm. */
   pizzaDiameterCm?: number;
+  /** Round 63 (item 5): the tray size the dough was sized from (cm). */
+  trayCm?: readonly [number, number] | null;
   /** The bake these ticks belong to (its journal id): ticks follow the bake, not a schedule snapshot,
    *  so a shifted plan or a switch to another bake and back keeps them (17 Nov 2026 retention round 2). */
   progressScope?: string | null;
@@ -1029,7 +1031,7 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
   feedRatio = 1, starterLocation = 'rt',
   units, locale,
   afterSteps, onBackToRecipe, backSection, onOverviewChange, onNavigateToPizzaParty, pizzaActionLabel, pizzasChosen, onNavigateToFillings, fillingsActionLabel, onPrepareFillings, recipe, simpleMode, addSeeds,
-  phase, active = true, onClockStep, onNavigateToCooking, onStepCount, maestroFacts, onNavigateToPreparation, progressTarget, pizzaDiameterCm,
+  phase, active = true, onClockStep, onNavigateToCooking, onStepCount, maestroFacts, onNavigateToPreparation, progressTarget, pizzaDiameterCm, trayCm,
   progressScope, previousNote, mixDoneAt, prefDoneAt, mixDoneStated, prefDoneStated, bakeEnd, onMixTimeChange, onPrefTimeChange,
   lineBlocks, linePreferment, onRate,
 }: BakeGuideProps) {
@@ -1386,7 +1388,7 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
   const ovenBack = sharedOven && breadProtocol?.cooking !== 'griddle' && +sharedOven.at <= +schedule.bakeStart && (!schedule.preheatStart || +sharedOven.at > +schedule.preheatStart) ? sharedOven : null;
   // Pan / Detroit and Roman teglia bake in their pan: own shaping, preheat and
   // bake cards on every oven, and no round-ball instructions.
-  const panGuide      = isBread ? null : panPizzaGuide({ noScale: measure === 'noScale', styleKey, pieceWeightG: recipe?.totalDough ? recipe.totalDough / Math.max(1, numItems) : NaN, count: numItems, ovenType, units: u, chilledAfterShaping: isTwoPhase });
+  const panGuide      = isBread ? null : panPizzaGuide({ noScale: measure === 'noScale', styleKey, pieceWeightG: recipe?.totalDough ? recipe.totalDough / Math.max(1, numItems) : NaN, count: numItems, ovenType, units: u, chilledAfterShaping: isTwoPhase, trayCm });
   const extraBalls    = Math.max(0, numItems - 4);
   const divideMin     = schedule.divisionMinutes ?? 15 + 2 * extraBalls;
 

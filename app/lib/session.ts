@@ -41,6 +41,8 @@ export interface SessionData {
   itemWeight: number;
   totalFlourTarget?: number;
   pizzaDiameter: number;
+  /** Round 63 (item 5): a tray or pan pizza's inside tray size (cm) the dough was sized from; absent = the style's reference or the baker's own weight. */
+  trayCm?: [number, number] | null;
   ovenType: string | null;
   ovenConstruction?: 'tabletop' | 'masonry' | 'home' | 'micro';
   mixerType: string | null;
