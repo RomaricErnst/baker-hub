@@ -1,3 +1,4 @@
+// Round 61h: a context of its own takes the config's storage (the one-time pointers seen).
 const {test,expect}=require('../../.ci-tools/node_modules/@playwright/test');
 
 // 30 Nov 2026 round 27, EN and FR.
@@ -101,7 +102,7 @@ for(const lang of ['en','fr']){
 
   test('H3: each step asks about itself, with the step\'s own words',async({browser})=>{
    test.setTimeout(150000);
-   const context=await browser.newContext({serviceWorkers:'block',locale:fr?'fr-FR':'en-GB',timezoneId:'Asia/Singapore',viewport:{width:390,height:664},hasTouch:true,isMobile:true});
+   const context=await browser.newContext({storageState:test.info().project.use.storageState,serviceWorkers:'block',locale:fr?'fr-FR':'en-GB',timezoneId:'Asia/Singapore',viewport:{width:390,height:664},hasTouch:true,isMobile:true});
    const bodies=[];
    await context.route('**/api/bake-coach',async r=>{if(r.request().method()==='GET')return r.fulfill({status:200,contentType:'application/json',body:JSON.stringify({token:'t'})});
     bodies.push(JSON.parse(r.request().postData()||'{}'));return r.fulfill({status:200,contentType:'application/json',body:JSON.stringify({feedback:fr?'Gardez la position indiquée.':'Keep the rack shown.'})});});

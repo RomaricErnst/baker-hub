@@ -1,3 +1,4 @@
+// Round 61h: storage cleared → the one-time pointers seeded as seen again (bh_pointers_v1), as the config does.
 // @ts-check
 const {test,expect}=require('../../.ci-tools/node_modules/@playwright/test');
 
@@ -175,7 +176,7 @@ for(const lang of ['en','fr']){
    const storage={bh_session_v1:JSON.stringify(loaf),bh_journal_v1:JSON.stringify([entryFor('loaf',loaf),entryFor('pizza',pizza)]),bh_journal_current_v1:'loaf',[planKey('loaf')]:loafPlan};
    await page.clock.install({time:new Date('2026-11-21T08:00:00Z')});
    await page.route('http://127.0.0.1:54321/**',r=>r.fulfill({status:401,contentType:'application/json',body:'{}'}));
-   await page.addInitScript(([s])=>{if(sessionStorage.getItem('r44-seeded'))return;sessionStorage.setItem('r44-seeded','1');localStorage.clear();for(const k in s)localStorage.setItem(k,s[k]);},[storage]);
+   await page.addInitScript(([s])=>{if(sessionStorage.getItem('r44-seeded'))return;sessionStorage.setItem('r44-seeded','1');localStorage.clear();localStorage.setItem('bh_pointers_v1','all');for(const k in s)localStorage.setItem(k,s[k]);},[storage]);
    await page.goto('/');
    await expect(page.locator('[data-live-bake]')).toHaveCount(2);
    const line=page.locator('[data-live-line="loaf"]');

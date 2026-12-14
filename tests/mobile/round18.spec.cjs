@@ -1,3 +1,4 @@
+// Round 61h: storage cleared → the one-time pointers seeded as seen again (bh_pointers_v1), as the config does.
 const {test,expect}=require('../../.ci-tools/node_modules/@playwright/test');
 
 // Round 18 (24 Nov 2026, owner): home shows the bakes under way and the newest plan, older plans behind
@@ -26,7 +27,7 @@ const oneBake=()=>{const s=session({startTime:NOW-2*H,eatTime:NOW+6*H,kitchenTem
 async function open(page,storage,path){
  await page.clock.install({time:new Date(NOW)});
  await page.route('http://127.0.0.1:54321/**',r=>r.fulfill({status:401,contentType:'application/json',body:'{}'}));
- await page.addInitScript(([storage])=>{if(sessionStorage.getItem('r18-seeded'))return;sessionStorage.setItem('r18-seeded','1');localStorage.clear();for(const k in storage)localStorage.setItem(k,storage[k]);},[storage]);
+ await page.addInitScript(([storage])=>{if(sessionStorage.getItem('r18-seeded'))return;sessionStorage.setItem('r18-seeded','1');localStorage.clear();localStorage.setItem('bh_pointers_v1','all');for(const k in storage)localStorage.setItem(k,storage[k]);},[storage]);
  await page.goto(path);
 }
 const journalIds=page=>page.evaluate(()=>JSON.parse(localStorage.getItem('bh_journal_v1')).map(e=>e.id).sort());

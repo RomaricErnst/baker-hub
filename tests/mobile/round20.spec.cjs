@@ -1,3 +1,4 @@
+// Round 61h: storage cleared → the one-time pointers seeded as seen again (bh_pointers_v1), as the config does.
 const {test,expect}=require('../../.ci-tools/node_modules/@playwright/test');
 
 // Round 20 (25 Nov 2026), EN and FR:
@@ -24,7 +25,7 @@ const entryFor=(id,s,updatedAt)=>({v:1,id,createdAt:updatedAt,updatedAt,bakeType
 async function seeded(page,storage,path,now=NOW){
  await page.clock.install({time:new Date(now)});
  await page.route('http://127.0.0.1:54321/**',r=>r.fulfill({status:401,contentType:'application/json',body:'{}'}));
- await page.addInitScript(([storage])=>{if(sessionStorage.getItem('r20-seeded'))return;sessionStorage.setItem('r20-seeded','1');localStorage.clear();for(const k in storage)localStorage.setItem(k,storage[k]);},[storage]);
+ await page.addInitScript(([storage])=>{if(sessionStorage.getItem('r20-seeded'))return;sessionStorage.setItem('r20-seeded','1');localStorage.clear();localStorage.setItem('bh_pointers_v1','all');for(const k in storage)localStorage.setItem(k,storage[k]);},[storage]);
  await page.goto(path);
 }
 async function visit(context,at,fr){

@@ -83,8 +83,10 @@ test('(h) small defects: barely warm far above a cold kitchen; French spacing; �
 });
 
 test('(j) the pointers: once, after the first recipe',()=>{
-  a.match(page,/const CONTROLS_HINT_KEY = 'bh_controls_hint_v1';/);
-  a.match(page,/'Tap to move around your bake'/);
-  a.match(page,/'New bake, your bakes, sharing and settings'/);
-  a.match(page,/'Nouvelle fournée, vos fournées, partage et réglages'/);
+  // Round 61h (owner, option B): the card became anchored pointers (tests/round61h.test.cjs); its strings moved there.
+  const pointers=read('app/utils/pointers.ts');
+  a.match(pointers,/LEGACY_CONTROLS_HINT_KEY = 'bh_controls_hint_v1'/);
+  a.match(pointers,/'Tap to move around your bake'/);
+  a.match(pointers,/'New bake, your bakes, sharing and settings'/);
+  a.match(pointers,/'Nouvelle fournée, vos fournées, partage et réglages'/);
 });

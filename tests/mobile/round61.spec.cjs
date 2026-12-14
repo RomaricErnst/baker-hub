@@ -30,7 +30,7 @@ async function neapolitan(page,fr,bake){
  const sheet=page.locator('[data-decision-sheet]');await page.waitForTimeout(1200);
  if(await sheet.locator('[data-simple-keep-all], [data-simple-keep]').count())await sheet.locator('[data-simple-keep-all], [data-simple-keep]').first().tap();
  await expect.poll(async()=>(await stored(page))?.recipeGenerated,{timeout:60000}).toBe(true);
- const hint=page.locator('[data-controls-hint-ok]');if(await hint.count())await hint.tap();
+ // Round 61h: no hint card to dismiss (the pointers start seen in the phone suite).
 }
 async function toSection(page,re){
  await page.locator('.bh-bake-navigator-trigger').first().tap();

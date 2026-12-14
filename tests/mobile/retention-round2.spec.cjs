@@ -1,3 +1,4 @@
+// Round 61h: storage cleared → the one-time pointers seeded as seen again (bh_pointers_v1), as the config does.
 const {test,expect}=require('../../.ci-tools/node_modules/@playwright/test');
 
 // 17 Nov 2026 retention round 2: the bake-day guide follows the clock and the baker's ticks.
@@ -18,7 +19,7 @@ const entryFor=(id,session,more={})=>({v:1,id,createdAt:session.savedAt,updatedA
 async function open(page,{at,tz='Asia/Singapore',locale='en-SG',path='/',storage}){
  await page.clock.install({time:at});
  await page.route('http://127.0.0.1:54321/**',r=>r.fulfill({status:401,contentType:'application/json',body:'{}'}));
- await page.addInitScript(([storage])=>{if(sessionStorage.getItem('r2-seeded'))return;sessionStorage.setItem('r2-seeded','1');localStorage.clear();for(const k in storage)localStorage.setItem(k,storage[k]);},[storage]);
+ await page.addInitScript(([storage])=>{if(sessionStorage.getItem('r2-seeded'))return;sessionStorage.setItem('r2-seeded','1');localStorage.clear();localStorage.setItem('bh_pointers_v1','all');for(const k in storage)localStorage.setItem(k,storage[k]);},[storage]);
  await page.goto(path);
 }
 const mayaStorage=(session=pizzaSession(),more={})=>({bh_session_v1:JSON.stringify(session),bh_journal_v1:JSON.stringify([entryFor('maya-1',session,more)]),bh_journal_current_v1:'maya-1'});

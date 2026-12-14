@@ -1,3 +1,4 @@
+// Round 61h: storage cleared → the one-time pointers seeded as seen again (bh_pointers_v1), as the config does.
 const {test,expect}=require('../../.ci-tools/node_modules/@playwright/test');
 
 // Round 13 (22 Nov 2026): the time editor plans the requested bake first, D2 continuity, a method change replans, texts.
@@ -18,7 +19,7 @@ async function open(page,data,locale,resume={activeStep:7,advancedStep:10,setupO
  const errors=[];page.on('pageerror',error=>errors.push(error.message));
  await page.clock.setFixedTime(NOW);
  await page.addInitScript(([data,resume])=>{
-  if(!sessionStorage.getItem('r13-seeded')){localStorage.clear();localStorage.setItem('bh_session_v1',JSON.stringify(data));sessionStorage.setItem('r13-seeded','1');
+  if(!sessionStorage.getItem('r13-seeded')){localStorage.clear();localStorage.setItem('bh_pointers_v1','all');localStorage.setItem('bh_session_v1',JSON.stringify(data));sessionStorage.setItem('r13-seeded','1');
    if(resume)sessionStorage.setItem('bh_locale_resume',JSON.stringify(resume));}
  },[data,resume]);
  await page.route('http://127.0.0.1:54321/**',r=>r.fulfill({status:401,contentType:'application/json',body:'{}'}));
