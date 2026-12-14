@@ -31,6 +31,9 @@ test('1 · hands-on line: read from the plan, one sentence, nothing while the se
   a.equal(en.start,'Start Fri 7:00pm');a.equal(en.moments,'7 hands-on moments');a.equal(en.minutes,`${sum.minutes} min`);a.equal(en.night,'none at night');
   const fr=H.handsOnLine(sum,{first:sum.first,now,locale:'fr',nightFree:false});
   a.equal(fr.start,'Début ven. 19h00');a.equal(fr.moments,'7 gestes');a.equal(fr.night,null);
+  // One line at every width: the fullest wording first; the minutes give way, then "hands-on" (English).
+  a.deepEqual(en.variants,[`Start Fri 7:00pm · 7 hands-on moments, ${sum.minutes} min · none at night`,'Start Fri 7:00pm · 7 hands-on moments · none at night','Start Fri 7:00pm · 7 moments · none at night']);
+  a.deepEqual(fr.variants,[`Début ven. 19h00 · 7 gestes, ${sum.minutes} min`,'Début ven. 19h00 · 7 gestes']);
   a.equal(H.handsOnLine(sum,{first:sum.first,now,locale:'en',nightFree:true,showStart:false}).start,null); // the "starts soon" line already says it
   a.equal(H.handsOnLine(sum,{first:sum.first,now:+new Date(2026,11,18,9,0),locale:'en',nightFree:true}).start,'Start 7:00pm'); // today: no day
   // Steps close together are one moment; a quick step has a rough length, a long one its own.
