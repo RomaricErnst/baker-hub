@@ -23,7 +23,8 @@ import StylePicker, { StylePhotoPreload } from '../components/StylePicker';
 import BakeNavigator, {type BakeStepLink} from '../components/BakeNavigator';
 import { bakeWhat, bakeHeadline, recipeSummaryLine } from '../utils/bakeHeadline';
 import BakeTypeChooser from '../components/BakeTypeChooser';
-import {getServingTimeEstimate, breadCoolingRange, SERVED_WARM_BREADS} from '../utils/servingTime';
+import {getServingTimeEstimate, breadCoolingRange, SERVED_WARM_BREADS, breadSliceMinutes, breadReadyLine} from '../utils/servingTime';
+import { handsOnSummary, handsOnLine } from '../utils/handsOn';
 import {getPizzaById} from '../lib/toppingDatabase';
 import { BackLabel } from '../components/BackLabel';
 import BottomActions from '../components/BottomActions';
@@ -115,8 +116,8 @@ import {
 import { exitLeadFor, normalizeExitLead, planExitLead, type ExitLead } from '../utils/exitLead';
 import { DEFAULT_WASTE_PCT, effectiveWastePct, restoredWastePct } from '../utils/doughAllowance';
 import { getBreadProtocol } from '../utils/breadProfiles';
-import { simpleUsualOvenFor, usualOvenLine } from '../utils/usualOven';
-import { customizeSubtitle, carryNote, chooseToppingsLabel } from '../utils/setupCopy';
+import { simpleUsualOvenFor, usualOvenLine, isStandardOven } from '../utils/usualOven';
+import { customizeSubtitle, carryNote, chooseToppingsLabel, simpleAssumptions } from '../utils/setupCopy';
 import { breadNoun, bakeSubject } from '../utils/breadNames';
 import { twinBakeWhen, jarRowName } from '../utils/twinBakes';
 import { buildItems } from '@/app/components/Timeline';
@@ -5777,6 +5778,29 @@ export default function Home() {
     ? (prefermentType==='biga'?(fr?'Préparer la biga':'Make Biga'):(fr?'Préparer le poolish':'Make Poolish'))
     : (schedule?.availabilityActions ?? []).some(action=>action.id==='autolyse'&&+action.at===+firstRecipeAction) ? (tab==='simple'?(fr?'Mélangez farine et eau, repos 30 min':'Mix flour and water, rest 30 min'):(fr?'Autolyse puis pétrissage':'Autolyse, then mixing'))
     : +firstRecipeAction < +startTime ? (yeastType==='sourdough'?(fr?'Préparer le levain':'Build the levain'):(fr?'Préparer le préferment':'Make the preferment')) : (fr?'Pétrir la pâte':'Start Dough'));
+  // Round 63 (item 1): one line under the bake time, once picked, says what the plan asks: when it starts, how many
+  // times the baker is at the dough and for about how long, and that none falls at night when that is so. It READS the
+  // plan the recipe will be made with (the schedule on screen, valid, nothing pending), never while the search runs or a
+  // clash waits for an answer: then nothing shows.
+  const handsOnPreview = (()=>{
+    if(!collectingBakeTime||!eatTime||!schedule||isUnleavened||!scheduleCandidateValid||simpleDecisionPending||planSearching||planReplanPending||kitchenPending||simpleStarterPending||!starterPlanReady||!(+eatTime>Date.now()))return null;
+    const steps:{id:string;at:Date;end?:Date}[]=[...(schedule.availabilityActions??[]).map(a=>({id:a.id,at:a.at,end:a.end})),
+      ...(prefStartTime&&yeastType!=='sourdough'?[{id:'preferment',at:prefStartTime}]:[]),
+      ...(yeastType==='sourdough'?guideStarterEvents.filter(e=>!e.isPast&&e.kind!=='last_fed'&&e.kind!=='known_peak').map(e=>({id:/fridge/.test(e.kind)?'starter-cold':'starter-feed',at:starterStepShownTime(e)})):[])];
+    const summary=handsOnSummary(steps);
+    if(!summary.first||!summary.moments)return null;
+    const nightFree=nightHandsOn(steps as Parameters<typeof nightHandsOn>[0],blocks).length===0;
+    return {summary,nightFree};
+  })();
+  // Round 63 (item 8): a bread's bake time is when it goes into the oven; one line says when it can be sliced.
+  const breadReady = (()=>{
+    if(!collectingBakeTime||!eatTime||bakeType!=='bread'||!styleKey||isUnleavened||['focaccia','fougasse'].includes(styleKey))return null;
+    const minutes=breadSliceMinutes(styleKey,itemWeight);
+    if(minutes===null)return null;
+    const ready=roundToQuarter(new Date(+eatTime+minutes*60000));
+    const sameDay=ready.toDateString()===eatTime.toDateString();
+    return breadReadyLine(formatClock(eatTime,locale),sameDay?formatClock(ready,locale):`${ready.toLocaleDateString(fr?'fr-FR':enDateTag(),{weekday:'short'})} ${formatClock(ready,locale)}`,fr);
+  })();
   // Round 47 (2): one line under Your plan's title says what to do first: shop, and when the plan's first hands-on step
   // is ("Today: shopping · first step Fri 6:00pm (feed the starter)"); within 3 h it is round 31's "Starts soon" line,
   // so there is one line, never two. Beyond 48 h the countdown reads in days. Gone once the plan has started.
@@ -7037,17 +7061,26 @@ export default function Home() {
                 // Round 45 (1): the Custom steps in their order, the method by its name, and "…" for the rest:
                 // "oven, flour, preferment, water…" / « four, farine, préferment, eau… » (a levain: starter / levain).
                 const customDesc=customizeSubtitle({fr,direct:directMethodOnly,levain:yeastType==='sourdough'||isLevainStyle(styleKey)});
+                const assumed=ovenType&&yeastType&&styleKey?simpleAssumptions({fr,oven:simpleUsualOvenNode?null:{standard:isStandardOven(ovenType),name:sentenceCase(ovenDisplayName??'')??''},mixer:mixerType??'hand',yeast:yeastType,
+                  flour:flourShoppingName(styleKey,locale,flourChosen?'custom':'simple',flourBlend,false,prefersBroiler())}):null;
                 const outlined:React.CSSProperties={...NEXT_CTA,display:'grid',gap:2,placeItems:'center',background:'transparent',color:'var(--terra)',border:'1.5px solid var(--terra)',boxShadow:'none',minHeight:56,padding:'8px 16px'};
                 // A start within the next two hours is said on this screen, before the recipe exists.
                 const soon=!simpleDecisionPending&&scheduleCandidateValid&&!isUnleavened?soonStartLabel(firstRecipeAction,Date.now(),locale):null;
                 return <div data-recipe-choice style={{display:'grid',gap:12,marginTop:16}}>
                   {soon&&<p data-start-soon role="status" style={{margin:0,fontSize:15,fontWeight:600,color:'var(--char)'}}>{firstRecipeActionLabel} · {soon}</p>}
+                  {/* Round 63 (items 1, 8): what the plan asks, read from the plan; a bread's oven and slicing times. */}
+                  {handsOnPreview&&(()=>{const line=handsOnLine(handsOnPreview.summary,{first:firstRecipeAction,now:Date.now(),locale,nightFree:handsOnPreview.nightFree,showStart:!soon});
+                    return <p data-hands-on className="bh-one-line" style={{margin:0,fontSize:14,color:'var(--ash)'}}>
+                      <span className="bh-visually-hidden">{line.spoken}</span><span aria-hidden="true">{line.start&&<>{line.start}{' · '}</>}{line.moments}<span className="bh-wide-only">, {line.minutes}</span>{line.night&&<>{' · '}{line.night}</>}</span></p>;})()}
+                  {breadReady&&!simpleDecisionPending&&<p data-bread-ready className="bh-one-line" style={{margin:0,fontSize:14,color:'var(--ash)'}}>{breadReady}</p>}
                   {/* A clash is asked here once, in a sheet, when the baker generates. Customizing
                       first defers it to the end of the customize steps, so it is never asked twice. */}
                   <button type="button" data-generate-recipe style={decisionSheet?{...SECONDARY_CTA,minHeight:56,color:'var(--char)',fontWeight:600}:{...NEXT_CTA,minHeight:56}} onClick={()=>{if(simpleDecisionPending){setDecisionSheet('generate');return;}setAwaitingRecipeChoice(false);if(canGenerate)handleGenerate();}}>{fr?'Générer ma recette':'Generate my recipe'} <span aria-hidden="true">→</span></button>
                   <button type="button" data-customize-link style={outlined} onClick={()=>{setAwaitingRecipeChoice(false);setCustomBakeQuestion(true);chooseMode('custom');}}>
                     <span style={{fontWeight:700}}>{fr?'Personnaliser ma fournée':'Customize my bake'}</span>
-                    <span style={{fontSize:13,fontWeight:400,color:'var(--ash)'}}>{customDesc}</span>
+                    {/* Round 63 (item 2): the second line says what the recipe is made with (oven, kneading, yeast, flour):
+                        the button is its "Change". One line where it fits, two balanced lines on a narrow phone. */}
+                    <span data-simple-assumptions={assumed?'':undefined} style={{fontSize:13,fontWeight:400,color:'var(--ash)',textWrap:'balance'}}>{assumed?assumed.join(' · '):customDesc}</span>
                   </button>
                 </div>;
               })()}

@@ -561,6 +561,9 @@ html[data-preview="true"] vercel-live-feedback { display:none !important; }
 .bh-time-steps button { min-height:44px; flex:1; padding:8px; border:1px solid var(--border); border-radius:8px; background:var(--warm); font:inherit; color:var(--terra); font-size:14px; }
 .bh-time-steps button:disabled { opacity:.45; }
 .bh-kept-time { display:inline-block; color:var(--ash); font-size:12px; padding:2px 0; }
+/* Round 63: a quiet fact line that stays on one line; its least important part (.bh-wide-only) leaves first on a 320 px phone. */
+.bh-one-line { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; position:relative; }
+@media (max-width:359px) { .bh-wide-only { display:none; } }
 .bh-visually-hidden { position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap; border:0; }
 .bh-schedule-timeline button:focus-visible { outline:2px solid var(--terra); outline-offset:3px; }
 
