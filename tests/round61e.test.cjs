@@ -120,14 +120,18 @@ test('item 3: a cover follows its step within the same busy time, never into ano
 });
 
 test('item 2: starter times from a peak sit on the quarter hour and are judged there (Path B mix, fridge-in)', () => {
-  assert.match(picker, /const roundQuarterMs = \(ms: number\) => Math\.round\(ms \/ STARTER_QUARTER_MS\) \* STARTER_QUARTER_MS;/);
-  // Path B: the mix on the quarter nearest the pre-mix peak, the peak (scoring, bell) unchanged; the fridge-in rounded.
-  assert.match(picker, /const pHBF {2}= \(bakeMs - peakT\.getTime\(\)\) \/ 3600000;\n {10}const mHBF {2}= \(bakeMs - roundQuarterMs\(peakT\.getTime\(\)\)\) \/ 3600000;/);
-  assert.match(picker, /const fridgeInMs {2}= roundQuarterMs\(refreshPeakMs\);/);
+  assert.match(picker, /function quarterStarterStepMs\(ms: number\): number \{/);
+  assert.match(picker, /function quarterMixNearPeakMs\(peakMs: number\): number \{/);
+  // Path B: the mix on a quarter beside the pre-mix peak, the peak (scoring, bell) unchanged; the fridge-in on a quarter.
+  assert.match(picker, /const pHBF {2}= \(bakeMs - peakT\.getTime\(\)\) \/ 3600000;\n {10}const mHBF {2}= \(bakeMs - quarterMixNearPeakMs\(peakT\.getTime\(\)\)\) \/ 3600000;/);
+  assert.match(picker, /const fridgeInMs {2}= quarterStarterStepMs\(refreshPeakMs\);/);
   assert.match(picker, /mixHBF: mHBF, peakHBF: pHBF, feedMs: t,/);
   // The refresh after work (round 29 B1) and the fridge starter's refresh peak likewise.
-  assert.match(picker, /const fridgeInMs = roundQuarterMs\(r \+ adjPeakH \* stretch \* 3600000\);/);
-  assert.match(picker, /\? roundQuarterMs\(Math\.max\(\.\.\.refreshPeaks\)\)/);
+  assert.match(picker, /const fridgeInMs = quarterStarterStepMs\(r \+ adjPeakH \* stretch \* 3600000\);/);
+  assert.match(picker, /\? quarterStarterStepMs\(Math\.max\(\.\.\.refreshPeaks\)\)/);
+  // Rounding never moves a step into a busy time or the night when the other quarter beside the peak stays out.
+  assert.match(picker, /return bad\(near\) && !bad\(other\) \? other : near;/);
+  assert.match(picker, /const chosen = weight\(other\) < weight\(near\) \? other : near;/);
   // The shown time is the same nearest quarter (starterStepShownTime → roundToQuarter).
   const units = require('../app/utils/units.ts');
   assert.equal(+units.roundToQuarter(d(15, 6, 59)), +d(15, 7));
