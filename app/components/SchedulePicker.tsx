@@ -3776,15 +3776,20 @@ function FermentedSchedulePicker({ onPlanSearchingChange, starterLocationAnswere
         return { ...NULL_RESULT, peakTime: null, feedTime: lastFedTime, adjPeakH };
       }
 
-      // Round 62 (owner): a counter starter more than DEFER_DEPLETION_FROM_H before the bake is not judged at the
-      // moment of planning. Whatever it is now (rising, declining, depleted), it will have rested by the time the
-      // plan needs it, so no feed is planned "now": the solver places the feed chain back from the mix, in the
-      // baker's free time (planFeedChainBack), and the first of those feeds rises with the rest stretch. So a
-      // starter fed this morning and one fed yesterday get the same plan for a bake days away. A pinned refresh
-      // (a remounted picker re-deriving a plan that has one) keeps the established reading.
-      if (starterLocation === 'rt' && manualRefreshRef.current == null
-          && (bakeTime.getTime() - now.getTime()) / 3600000 > DEFER_DEPLETION_FROM_H) {
-        return { ...NULL_RESULT, peakTime: new Date(lastFedTime.getTime() + adjPeakH * 3600000), feedTime: lastFedTime, adjPeakH, depletionDeferred: true };
+      // Round 62 (owner): a counter starter is not judged at the moment of planning when the dough's mix is days away:
+      // more than DEFER_DEPLETION_FROM_H from now to the middle of the dough's mixing window (the style's own, without
+      // a probe's levain %, so one bake has one reading). Whatever the starter is now (rising, declining, depleted), it
+      // will have rested by the time the plan needs it, so no feed is planned "now": the solver places the feed chain
+      // back from the mix, in the baker's free time (planFeedChainBack), and the first of those feeds rises with the
+      // rest stretch. So a starter fed this morning and one fed yesterday get the same plan for a bake days away.
+      // A pinned refresh (a remounted picker re-deriving a plan that has one) keeps the established reading.
+      if (starterLocation === 'rt' && manualRefreshRef.current == null) {
+        const dough = STYLE_FERM_DEFAULTS[styleKey ?? ''] ?? FERM_FALLBACK;
+        const mixCentreH = ((dough.preferredColdH ?? dough.coldH ?? 0) + climateRtH(dough.rtH, kitchenTemp, isSourdough)
+          + Math.max(1, dough.minTotalFermH ?? 12)) / 2;
+        if ((bakeTime.getTime() - now.getTime()) / 3600000 - mixCentreH > DEFER_DEPLETION_FROM_H) {
+          return { ...NULL_RESULT, peakTime: new Date(lastFedTime.getTime() + adjPeakH * 3600000), feedTime: lastFedTime, adjPeakH, depletionDeferred: true };
+        }
       }
 
       // RT starter — still rising or just past peak (1h tolerance for fridge suggestion)
@@ -5301,26 +5306,38 @@ function FermentedSchedulePicker({ onPlanSearchingChange, starterLocationAnswere
     // and scored at the peak as before, so the search picks the plans it picked; only the winner's time moves (≤ 15 min).
     // A pinned mix is on the grid already.
     // Round 62 (b): every other family likewise (peak 1 and the trough feeds scan the mix from a window edge that is not
-    // on the grid, a future feed's mix is its peak: "Start Dough 6:02am", about one plan in ten). The same rule, and the
-    // starter's pill is kept: a candidate moves only to a quarter where it scores as it was scored (a green one stays
-    // inside its ready band, the room-temperature band where that applies: roomBand), the other quarter beside the mix
-    // when the first does not, else it stays where it was scored. The peak (bell, card, scoring) is unchanged.
+    // on the grid, a future feed's mix is its peak: "Start Dough 6:02am", about one plan in ten). The starter's pill is
+    // kept and no busy time is entered: a candidate moves only to a quarter beside its mix that is clear of the busy
+    // times and where it scores as it was scored (a green one stays inside its ready band, the room-temperature band
+    // where that applies: roomBand); with no such quarter it stays where it was scored. The nearest quarter is the one
+    // judged (candidateValid: a cheap test, run on every candidate); the winner takes the other when both qualify and
+    // its dough has fewer steps in busy times or in the night (winnerMixHBF, the 61e measure, two dough builds per
+    // solve). The peak (bell, card, scoring) is unchanged.
+    function mixQuarters(cand: Candidate): number[] {
+      const mixMs = bakeMs - cand.mixHBF * 3600000;
+      const lo = floorQuarterMs(mixMs), hi = ceilQuarterMs(mixMs);
+      if (lo === hi) return [];
+      const near = mixMs - lo <= hi - mixMs ? lo : hi, other = near === lo ? hi : lo;
+      const now = Date.now();
+      return [near, other].filter(q => {
+        const hbf = (bakeMs - q) / 3600000;
+        if (q <= now || q >= bakeMs || (cand.feed2Ms != null && cand.feed2Ms >= q) || (cand.fridgeOutMs != null && cand.fridgeOutMs >= q)) return false;
+        if (inBlocker(hbf) || starterScore(hbf, cand.peakHBF) < cand.sscore) return false;
+        return roomBand({ ...cand, mixHBF: hbf }, adjPeakH).sscore >= cand.sscore;
+      });
+    }
     function shownMixHBF(cand: Candidate): number {
       if (targetMixTime) return cand.mixHBF;
-      const mixMs = bakeMs - cand.mixHBF * 3600000;
-      if (cand.isFridgeHoldPath) return (bakeMs - quarterMixNearPeakMs(mixMs)) / 3600000;
-      const lo = floorQuarterMs(mixMs), hi = ceilQuarterMs(mixMs);
-      if (lo === hi) return cand.mixHBF;
-      const first = quarterMixNearPeakMs(mixMs);
-      const keeps = (q: number) => {
-        const hbf = (bakeMs - q) / 3600000;
-        if (q <= Date.now() || (cand.feed2Ms != null && cand.feed2Ms >= q)) return false;
-        if (cand.fridgeOutMs != null && cand.fridgeOutMs >= q) return false;
-        if (starterScore(hbf, cand.peakHBF) < cand.sscore) return false;
-        return roomBand({ ...cand, mixHBF: hbf }, adjPeakH).sscore >= cand.sscore;
-      };
-      const q = keeps(first) ? first : [lo, hi].find(other => other !== first && keeps(other));
-      return q == null ? cand.mixHBF : (bakeMs - q) / 3600000;
+      if (cand.isFridgeHoldPath) return (bakeMs - quarterMixNearPeakMs(bakeMs - cand.mixHBF * 3600000)) / 3600000;
+      const quarters = mixQuarters(cand);
+      return quarters.length ? (bakeMs - quarters[0]) / 3600000 : cand.mixHBF;
+    }
+    function winnerMixHBF(cand: Candidate): number {
+      if (targetMixTime || cand.isFridgeHoldPath) return shownMixHBF(cand);
+      const quarters = mixQuarters(cand);
+      if (!quarters.length) return cand.mixHBF;
+      const q = quarters.length === 2 && quarterMixWeight(quarters[1]) < quarterMixWeight(quarters[0]) ? quarters[1] : quarters[0];
+      return (bakeMs - q) / 3600000;
     }
 
     function combinedScore(mixHBF: number, peakHBF: number, feedMs: number, usesMixForComfort = false): number {
@@ -6641,6 +6658,23 @@ function FermentedSchedulePicker({ onPlanSearchingChange, starterLocationAnswere
         break;
       }
     }
+    // Round 62 (night rule, D4): with the depletion deferred the feeds follow the mix, so the mix decides which dough
+    // steps fall in the night. Among the clear candidates that score like the winner (the same starter pill, within
+    // DEFERRED_NIGHT_SCORE_BAND points, at most 12 other mixes), the one whose dough has the fewest steps in the night
+    // the baker did not declare free or in busy times (quarterMixWeight, the 61e measure); equal weights keep the winner.
+    if (foundValid && _deferred && !targetMixTime) {
+      const DEFERRED_NIGHT_SCORE_BAND = 40;
+      const mixOf = (cand: Candidate) => bakeMs - shownMixHBF(cand) * 3600000;
+      let weight = quarterMixWeight(mixOf(best));
+      const top = best, seen = new Set<number>([mixOf(best)]);
+      if (weight > 0) for (const cand of candidates) {
+        if (cand.score < top.score - DEFERRED_NIGHT_SCORE_BAND || seen.size > 12) break;
+        if (cand.sscore !== top.sscore || seen.has(mixOf(cand)) || !candidateValid(cand)) continue;
+        seen.add(mixOf(cand));
+        const w = quarterMixWeight(mixOf(cand));
+        if (w < weight) { weight = w; best = cand; }
+      }
+    }
     // Round 27 (S1, owner: "very important"): with no candidate clear of the baker's busy times, the one with the
     // fewest starter steps (and mix) inside them, before every other preference; equal counts keep the score order.
     // Without busy times nothing changes.
@@ -6681,7 +6715,7 @@ function FermentedSchedulePicker({ onPlanSearchingChange, starterLocationAnswere
 
     // Round 61e (item 2): the fridge-hold winner's mix on its quarter hour (shownMixHBF), the time shown and judged.
     // Round 62 (b): every winner likewise (a no-op for a mix already on the grid).
-    { const shown = shownMixHBF(best); if (shown !== best.mixHBF) best = { ...best, mixHBF: shown }; }
+    { const shown = winnerMixHBF(best); if (shown !== best.mixHBF) best = { ...best, mixHBF: shown }; }
     // If baker manually dragged, always use their chosen mix time.
     // Never snap back — it is the baker's decision.
     // Solver still found best starter protocol for this position.

@@ -24,10 +24,12 @@ const chain = (lastFed, build, r, count = 2, isFree = free) =>
   peak.planFeedChainBack(lastFed, build, rise(r) * 1.25, count, rise(r), now, { free: isFree, troughH: rise(r) * 1.8 });
 const clock = ms => new Date(ms).toString().slice(0, 21);
 
-test('the depletion is deferred for a bake more than three days away', () => {
-  assert.equal(peak.DEFER_DEPLETION_FROM_H, 72);
-  // The solver reads the one constant, for a counter starter only, and never with a pinned refresh.
-  assert.match(picker, /starterLocation === 'rt' && manualRefreshRef\.current == null\s+&& \(bakeTime\.getTime\(\) - now\.getTime\(\)\) \/ 3600000 > DEFER_DEPLETION_FROM_H/);
+test('the depletion is deferred when the dough\'s mix is more than two and a half days away', () => {
+  assert.equal(peak.DEFER_DEPLETION_FROM_H, 60);
+  // The solver reads the one constant, to the middle of the dough's mixing window, for a counter starter only, and never
+  // with a pinned refresh.
+  assert.match(picker, /if \(starterLocation === 'rt' && manualRefreshRef\.current == null\) \{\s+const dough = STYLE_FERM_DEFAULTS\[styleKey \?\? ''\] \?\? FERM_FALLBACK;/);
+  assert.match(picker, /if \(\(bakeTime\.getTime\(\) - now\.getTime\(\)\) \/ 3600000 - mixCentreH > DEFER_DEPLETION_FROM_H\) \{/);
   assert.match(picker, /depletionDeferred: true/);
 });
 
@@ -97,10 +99,29 @@ test('the solver: a deferred starter gets no feed "now", keeps a refresh before 
   assert.match(picker, /const _pinBandFeeds_r = _deferred && !!targetMixTime && manualFeed2Ref\.current == null;/);
 });
 
-test('(b) every winner\'s mix goes on a quarter hour that keeps its pill', () => {
+test('night rule: the deferred chain never feeds in an undeclared night, and the build only when no daytime build has the starter ready', () => {
+  assert.match(picker, /function deferredNightFeed\(ms: number\): boolean \{\s+return newNightHandsOn\(\[\{ id: 'starter-feed', at: new Date\(ms\) \}\], effectiveBlocks\)\.length > 0;/);
+  assert.match(picker, /free: \(ms: number\) => !inBlockerMs\(ms\) && !deferredNightFeed\(ms\)/);
+  assert.match(picker, /if \(_nightBuilds && candidates\.some\(c => c\.sscore === 2 && candidateValid\(c\)\)\) break;/);
+  assert.match(picker, /if \(_nightBuilds_r && candidates_r\.some\(c => c\.sscore === 2 && candidateValid\(c\)\)\) break;/);
+  // The rule itself: 22:00–07:00 is the night unless the baker declared their own (then free time outside it is theirs).
+  const at = (h, m = 0) => ({ id: 'starter-feed', at: new Date(2026, 11, 17, h, m) });
+  assert.equal(av.newNightHandsOn([at(21, 45), at(7)], []).length, 0);
+  assert.equal(av.newNightHandsOn([at(22), at(22, 45), at(6, 45)], []).length, 3);
+  assert.equal(av.newNightHandsOn([at(22, 45)], blocks).length, 0, 'before her own 23:00 night');
+});
+
+test('night rule: among equal clear winners of a deferred plan, the mix whose dough has the fewest night or busy steps', () => {
+  assert.match(picker, /if \(foundValid && _deferred && !targetMixTime\) \{\s+const DEFERRED_NIGHT_SCORE_BAND = 40;/);
+  assert.match(picker, /if \(w < weight\) \{ weight = w; best = cand; \}/);
+});
+
+test('(b) every winner\'s mix goes on a quarter hour that keeps its pill and stays out of busy times', () => {
+  assert.match(picker, /function mixQuarters\(cand: Candidate\): number\[\] \{/);
+  assert.match(picker, /if \(inBlocker\(hbf\) \|\| starterScore\(hbf, cand\.peakHBF\) < cand\.sscore\) return false;\s+return roomBand\(\{ \.\.\.cand, mixHBF: hbf \}, adjPeakH\)\.sscore >= cand\.sscore;/);
+  // Judged on the nearest qualifying quarter (cheap, every candidate); the winner may take the other for its dough.
   assert.match(picker, /function shownMixHBF\(cand: Candidate\): number \{\s+if \(targetMixTime\) return cand\.mixHBF;/);
-  assert.match(picker, /if \(starterScore\(hbf, cand\.peakHBF\) < cand\.sscore\) return false;\s+return roomBand\(\{ \.\.\.cand, mixHBF: hbf \}, adjPeakH\)\.sscore >= cand\.sscore;/);
-  assert.match(picker, /const shown = shownMixHBF\(best\); if \(shown !== best\.mixHBF\) best = \{ \.\.\.best, mixHBF: shown \};/);
+  assert.match(picker, /const shown = winnerMixHBF\(best\); if \(shown !== best\.mixHBF\) best = \{ \.\.\.best, mixHBF: shown \};/);
 });
 
 test('(c) the time editor walks a fitting run from a plan that fits, and from one that does not takes the fitting time nearest the request', () => {
@@ -113,6 +134,7 @@ test('no diagnostics left in the picker', () => {
 });
 
 test('About states the rule in both languages', () => {
-  assert.match(about, /For a bake more than three days away, a starter kept on the counter is not fed right away/);
-  assert.match(about, /Pour une cuisson à plus de trois jours, un levain gardé sur le plan de travail n’est pas rafraîchi tout de suite/);
+  assert.match(about, /When Start Dough is more than two and a half days away, a starter kept on the counter is not fed right away/);
+  assert.match(about, /Quand le pétrissage est à plus de deux jours et demi, un levain gardé sur le plan de travail n’est pas rafraîchi tout de suite/);
+  assert.equal(peak.DEFER_DEPLETION_FROM_H, 2.5 * 24);
 });

@@ -87,8 +87,9 @@ export function mixNearPeak(mixMs: number, peakMs: number, adjPeakH: number): bo
 const QUARTER_MS = 15 * 60000;
 
 /** Round 62: a counter starter's depletion is judged at its first planned feed, not at the moment of planning, once
- *  the bake is more than this many hours away (the feed chain is then placed back from the mix: planFeedChainBack). */
-export const DEFER_DEPLETION_FROM_H = 72;
+ *  the dough's mix (the middle of its mixing window) is more than this many hours away: two and a half days, so the
+ *  run-up's first feed is still at least a day ahead (the feed chain is then placed back from the mix: planFeedChainBack). */
+export const DEFER_DEPLETION_FROM_H = 60;
 
 /** Round 62: the busy-time test and the starter's trough for a feed chain placed back from the levain build. */
 export interface FeedChainBack { free: (ms: number) => boolean; troughH: number }
