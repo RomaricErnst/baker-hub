@@ -51,6 +51,8 @@ export interface HandsOnLine {
   night: string | null;
   /** The whole sentence, for a screen reader. */
   spoken: string;
+  /** The line from its fullest wording to its shortest; the screen shows the first that fits one line. */
+  variants: string[];
 }
 
 /** The line's parts. `first` is the plan's first action; the day is said unless it is today. `nightFree`: no hands-on
@@ -69,5 +71,7 @@ export function handsOnLine(summary: HandsOnSummary, o: { first: Date; now: numb
   const spoken = fr
     ? `${start ? `${start}. ` : ''}${n} geste${n > 1 ? 's' : ''} à faire, environ ${summary.minutes} minutes en tout${night ? ', rien la nuit' : ''}.`
     : `${start ? `${start}. ` : ''}${n} hands-on moment${n > 1 ? 's' : ''}, about ${summary.minutes} minutes in all${night ? ', none at night' : ''}.`;
-  return { start, moments, minutes, night, spoken };
+  const line = (count: string) => [start, count, night].filter(Boolean).join(' · ');
+  const variants = [line(`${moments}, ${minutes}`), line(moments), ...(fr ? [] : [line(`${n} moment${n > 1 ? 's' : ''}`)])];
+  return { start, moments, minutes, night, spoken, variants };
 }

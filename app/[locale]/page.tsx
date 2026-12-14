@@ -23,7 +23,8 @@ import StylePicker, { StylePhotoPreload } from '../components/StylePicker';
 import BakeNavigator, {type BakeStepLink} from '../components/BakeNavigator';
 import { bakeWhat, bakeHeadline, recipeSummaryLine } from '../utils/bakeHeadline';
 import BakeTypeChooser from '../components/BakeTypeChooser';
-import {getServingTimeEstimate, breadCoolingRange, SERVED_WARM_BREADS, breadSliceMinutes, breadReadyLine} from '../utils/servingTime';
+import {getServingTimeEstimate, breadCoolingRange, SERVED_WARM_BREADS, breadSliceMinutes, breadReadyLine, breadReadyShort} from '../utils/servingTime';
+import FitLine from '../components/FitLine';
 import { handsOnSummary, handsOnLine } from '../utils/handsOn';
 import { bakeOutcome, bakeAgainOffer, lastTimeParts, repeatExactly, offerWhy } from '../utils/bakeAgain';
 import {getPizzaById} from '../lib/toppingDatabase';
@@ -5805,7 +5806,8 @@ export default function Home() {
     if(minutes===null)return null;
     const ready=roundToQuarter(new Date(+eatTime+minutes*60000));
     const sameDay=ready.toDateString()===eatTime.toDateString();
-    return breadReadyLine(formatClock(eatTime,locale),sameDay?formatClock(ready,locale):`${ready.toLocaleDateString(fr?'fr-FR':enDateTag(),{weekday:'short'})} ${formatClock(ready,locale)}`,fr);
+    const at=formatClock(eatTime,locale),when=sameDay?formatClock(ready,locale):`${ready.toLocaleDateString(fr?'fr-FR':enDateTag(),{weekday:'short'})} ${formatClock(ready,locale)}`;
+    return [breadReadyLine(at,when,fr),breadReadyShort(at,when,fr)];
   })();
   // Round 47 (2): one line under Your plan's title says what to do first: shop, and when the plan's first hands-on step
   // is ("Today: shopping · first step Fri 6:00pm (feed the starter)"); within 3 h it is round 31's "Starts soon" line,
@@ -7111,9 +7113,8 @@ export default function Home() {
                   {soon&&<p data-start-soon role="status" style={{margin:0,fontSize:15,fontWeight:600,color:'var(--char)'}}>{firstRecipeActionLabel} · {soon}</p>}
                   {/* Round 63 (items 1, 8): what the plan asks, read from the plan; a bread's oven and slicing times. */}
                   {handsOnPreview&&(()=>{const line=handsOnLine(handsOnPreview.summary,{first:firstRecipeAction,now:Date.now(),locale,nightFree:handsOnPreview.nightFree,showStart:!soon});
-                    return <p data-hands-on className="bh-one-line" style={{margin:0,fontSize:14,color:'var(--ash)'}}>
-                      <span className="bh-visually-hidden">{line.spoken}</span><span aria-hidden="true">{line.start&&<>{line.start}{' · '}</>}{line.moments}<span className="bh-wide-only">, {line.minutes}</span>{line.night&&<>{' · '}{line.night}</>}</span></p>;})()}
-                  {breadReady&&!simpleDecisionPending&&<p data-bread-ready className="bh-one-line" style={{margin:0,fontSize:14,color:'var(--ash)'}}>{breadReady}</p>}
+                    return <FitLine data-hands-on variants={line.variants} spoken={line.spoken} style={{margin:0,fontSize:13,color:'var(--ash)'}}/>;})()}
+                  {breadReady&&!simpleDecisionPending&&<FitLine data-bread-ready variants={breadReady} style={{margin:0,fontSize:13,color:'var(--ash)'}}/>}
                   {/* A clash is asked here once, in a sheet, when the baker generates. Customizing
                       first defers it to the end of the customize steps, so it is never asked twice. */}
                   <button type="button" data-generate-recipe style={decisionSheet?{...SECONDARY_CTA,minHeight:56,color:'var(--char)',fontWeight:600}:{...NEXT_CTA,minHeight:56}} onClick={()=>{if(simpleDecisionPending){setDecisionSheet('generate');return;}setAwaitingRecipeChoice(false);if(canGenerate)handleGenerate();}}>{fr?'Générer ma recette':'Generate my recipe'} <span aria-hidden="true">→</span></button>

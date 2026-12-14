@@ -3,6 +3,7 @@
 import { useState, type CSSProperties, type InputHTMLAttributes } from 'react';
 
 import { displayWeight, gToOz, ozToG, weightUnits, type UnitSystem } from '../utils/units';
+import FitLine from './FitLine';
 import { isPanPizzaStyle, panSizeLabel, TRAY_REFERENCE, TRAY_SIDE_CM, trayDoughG, traySizeInUse, traysForFour, traySide, trayWords } from '../utils/panPizza';
 
 /** One line saying what a single pizza is: dough weight and the pan or diameter it assumes.
@@ -288,13 +289,13 @@ export default function PrototypeQuantityPicker({
         <DraftNumberInput onDraft={onDraftChange} id="quantity-tray-weight" data-tray-weight type="number" inputMode="decimal" min={shownWeight(100)} max={shownWeight(3000)} step={ounces ? 0.1 : 5}
           value={shownWeight(Math.round(itemWeight))} onCommit={value => { onTrayChange?.(null); onItemWeightChange(clamp(storedWeight(value), 100, 3000, 1)); }} style={{ ...inputStyle, maxWidth: 160, boxSizing: 'border-box' }} />
       </div>}
-      <p data-each-pizza style={{ margin: '6px 0 0', fontSize: 14, lineHeight: 1.45, color: 'var(--ash)' }}>
+      <p data-each-pizza style={{ margin: '6px 0 0', fontSize: 14, lineHeight: 1.45, color: 'var(--ash)', whiteSpace: 'nowrap' }}>
         {!own && <>{tw.perTray(grams(Math.round(itemWeight)))}{' · '}</>}
         {own
           ? <button type="button" data-tray-use-size onClick={() => { const cm: [number, number] = [ref.cm[0], ref.cm[1]]; setOwnWeightOpen(false); onTrayChange?.(cm); onItemWeightChange(ref.grams); }} style={quietLink}>{tw.backToSize}</button>
           : <button type="button" data-tray-own-weight onClick={() => setOwnWeightOpen(true)} style={quietLink}>{tw.ownWeight}</button>}
       </p>
-      {offReference && <p data-tray-bake-note style={{ margin: 0, fontSize: 14, lineHeight: 1.45, color: 'var(--smoke)' }}>{tw.bakeTime}</p>}
+      {offReference && <p data-tray-bake-note style={{ margin: 0, fontSize: 13, lineHeight: 1.45, color: 'var(--smoke)' }}>{tw.bakeTime(own)}</p>}
     </div>;
   })() : null;
   return (
@@ -304,9 +305,10 @@ export default function PrototypeQuantityPicker({
       </div>}
       {roundView !== 'size' && <div style={{ marginBottom: '16px' }}>
         <label htmlFor="quantity-count" style={labelStyle}>
-          {tw ? tw.count : countLabel ?? (bakeType === 'bread' ? (fr ? 'Nombre de pains' : 'Number of loaves') : (fr ? 'Nombre de pizzas' : 'Number of pizzas'))}
-          {/* Round 63 (item 5): how many trays a table of four takes, beside the question (no line of its own). */}
-          {tw && <span data-tray-people style={{ fontWeight: 400, fontSize: 14, color: 'var(--smoke)' }}>{' · '}{tw.people(traysForFour(itemWeight))}</span>}
+          {/* Round 63 (item 5): how many trays a table of four takes, beside the question (no line of its own); the
+              shorter wordings are for a narrow phone. */}
+          {tw ? <FitLine as="span" variants={[tw.count, tw.countShort, tw.countShort].map((name, i) => <span key={i}>{name}<span data-tray-people style={{ fontWeight: 400, fontSize: 14, color: 'var(--smoke)' }}>{' · '}{(i === 2 ? tw.peopleShort : tw.people)(traysForFour(itemWeight))}</span></span>)} />
+            : countLabel ?? (bakeType === 'bread' ? (fr ? 'Nombre de pains' : 'Number of loaves') : (fr ? 'Nombre de pizzas' : 'Number of pizzas'))}
         </label>
         {/* Round 52 (P2, Edinburgh): its own accessible name (the label's htmlFor can point at a hidden twin of this picker). */}
         <DraftNumberInput onDraft={onDraftChange}

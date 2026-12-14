@@ -81,14 +81,19 @@ export function trayWords(styleKey: string, fr: boolean) {
   const detroit = styleKey === 'pan';
   return {
     count: fr ? (detroit ? 'Nombre de moules' : 'Nombre de plaques') : (detroit ? 'Number of pans' : 'Number of trays'),
+    countShort: fr ? (detroit ? 'Moules' : 'Plaques') : (detroit ? 'Pans' : 'Trays'),
     people: (n: number) => fr ? `environ ${n} pour 4 personnes` : `about ${n} for 4 people`,
+    peopleShort: (n: number) => fr ? `env. ${n} pour 4` : `about ${n} for 4`,
     size: (unit: string) => fr ? `${detroit ? 'Moule' : 'Plaque'}, intérieur (${unit})` : `${detroit ? 'Pan' : 'Tray'}, inside (${unit})`,
     short: fr ? 'Petit côté' : 'Short side', long: fr ? 'Grand côté' : 'Long side',
     perTray: (weight: string) => fr ? `${weight} de pâte par ${detroit ? 'moule' : 'plaque'}` : `${weight} of dough per ${detroit ? 'pan' : 'tray'}`,
-    ownWeight: fr ? 'Indiquer mon poids' : 'Use my own weight',
+    ownWeight: fr ? 'Mon propre poids' : 'Use my own weight',
     weightLabel: fr ? `Pâte par ${detroit ? 'moule' : 'plaque'}` : `Dough per ${detroit ? 'pan' : 'tray'}`,
     backToSize: fr ? 'Revenir aux dimensions' : 'Use the size instead',
-    bakeTime: fr ? 'Autre taille ou épaisseur : la cuisson peut changer.' : 'Another size or thickness can change the bake time.',
+    /** One line at 320 px: the size the baker gave, or (their own weight) the thickness. */
+    bakeTime: (ownWeight: boolean) => ownWeight
+      ? (fr ? 'Autre épaisseur : la cuisson peut changer.' : 'Another thickness can change the bake time.')
+      : (fr ? 'Autre taille : la cuisson peut changer.' : 'Another size can change the bake time.'),
   };
 }
 

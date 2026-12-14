@@ -117,3 +117,7 @@ export function breadSliceMinutes(styleKey: string, itemWeight: number): number 
 export function breadReadyLine(oven: string, ready: string, fr: boolean): string {
   return fr ? `Au four à ${oven} · prêt à trancher vers ${ready}` : `Into the oven ${oven} · ready to slice about ${ready}`;
 }
+/** The same fact, shorter, for a screen too narrow for the full line. */
+export function breadReadyShort(oven: string, ready: string, fr: boolean): string {
+  return fr ? `Au four ${oven} · à trancher vers ${ready}` : `In the oven ${oven} · slice from about ${ready}`;
+}
