@@ -4,7 +4,9 @@ import JourneyCompletion, { type CompletionActions } from '../JourneyCompletion'
 import { approvedPizzaImage } from '../../lib/approvedPizzaImage';
 import { useState, useEffect } from 'react';
 import { useTranslations } from 'next-intl';
-import { PIZZAS, DESSERT_PIZZAS, getCustomPizzaList, type Pizza } from '../../lib/toppingDatabase';
+import { PIZZAS, DESSERT_PIZZAS, getCustomPizzaList, toppingMultiplier, pizzaStory, type Pizza } from '../../lib/toppingDatabase';
+import { usEnglish } from '../../utils/units';
+import { spoonTotalNote, toppingBuyName } from '../ToppingSelector';
 import type { StyleKey, IngredientCategory, Ingredient } from '../../lib/toppingTypes';
 import { createClient } from '@/app/lib/supabase/client';
 import { uploadPhoto, ALLOWED_MIME_TYPES } from '@/app/lib/photoUpload';
@@ -72,10 +74,12 @@ const STONE_GUIDE: OvenGuide = {
   },
 };
 
+// Round 61 (owner decision A, 14 Dec): Simple asks no oven, so the standard oven's words suit any home oven: a baking
+// sheet works just fine, a stone or steel is a light invitation, never a correction.
 const STANDARD_GUIDE: OvenGuide = {
   high: {
-    en: ['≈ 8–10 min, upper-middle rack. If pale, finish briefly under the broiler, watching continuously.', 'An upside-down baking sheet, well preheated, gets close to a stone.'],
-    fr: ['≈ 8–10 min, grille médiane-haute. Si elle reste pâle, finir brièvement sous le gril en surveillant sans interruption.', "Une plaque retournée et bien préchauffée s'approche de l'effet pierre."],
+    en: ['≈ 8–10 min, upper-middle rack. If pale, finish briefly under the broiler, watching continuously.', 'A well-preheated baking sheet works just fine; a stone or steel, if you have one, browns the base a little faster.'],
+    fr: ['≈ 8–10 min, grille médiane-haute. Si elle reste pâle, finir brièvement sous le gril en surveillant sans interruption.', "Une plaque bien préchauffée convient très bien ; une pierre ou un acier, si vous en avez un, dore le dessous un peu plus vite."],
   },
   mid: {
     en: ['≈ 9–11 min, upper-middle rack.', 'A short broil at the very end brings back colour if needed.'],
@@ -297,6 +301,10 @@ export default function BakeTab({ onBack, backLabel, maestroContext, selectedPiz
   const allSelectedDone = selectedEntries.length > 0 && selectedEntries.every(({pizza, qty}) => (doneCounts[pizza.id] ?? 0) >= qty);
   // The dough balls bound the service (round 28, H2: 12 picks for 10 balls read "12 pizzas, about 3h").
   const pacing = partyPacing(selectedEntries, ovenType, DESSERT_IDS, plannedPizzaCount);
+  // Round 61 (item 11): the tiles follow the bake order; the next pizza is the first in that order not all baked.
+  const bakeOrderIds = pacing ? pacing.order.map(entry => entry.pizza.id) : [];
+  const orderedEntries = pacing ? [...selectedEntries].sort((a, b) => bakeOrderIds.indexOf(a.pizza.id) - bakeOrderIds.indexOf(b.pizza.id)) : selectedEntries;
+  const nextToBake = pacing ? (() => { const e = orderedEntries.find(({ pizza, qty }) => (doneCounts[pizza.id] ?? 0) < qty); return e ? { pizza: e.pizza, qty: e.qty, n: (doneCounts[e.pizza.id] ?? 0) + 1 } : null; })() : null;
 
   function changeDoneCount(pizzaId: string, delta: number) {
     setDoneCounts(prev => {
@@ -342,6 +350,17 @@ export default function BakeTab({ onBack, backLabel, maestroContext, selectedPiz
   }
 
   const getImageSrc = (pizzaId: string) => approvedPizzaImage(pizzaId, styleKey);
+  // Round 61 (item 3): one pizza's amounts at the style's size, as Shopping bought them (a New York pie is ×1.35 of the
+  // 30 cm amounts: 135 g of mozzarella, not 100 g); a spoon or slice note follows the grams.
+  const sheetQty = (ing: Ingredient) => {
+    const q = ing.qtyPerPizza!;
+    const m = toppingMultiplier(ing, styleKey);
+    const raw = l === 'fr' ? q.noteFR : q.noteEN;
+    if (m === 1) return { amount: fmtQtyUnit(q.amount, q.unit, l === 'fr'), note: raw };
+    const scaled = q.amount * m;
+    const amount = q.unit === 'g' || q.unit === 'ml' ? fmtQtyUnit(Math.round(scaled), q.unit, l === 'fr') : fmtQtyUnit(Math.round(scaled * 2) / 2, q.unit, l === 'fr');
+    return { amount, note: spoonTotalNote(raw, q.amount, scaled, q.unit, l === 'fr') ?? raw };
+  };
 
   function handleImageError(e: React.SyntheticEvent<HTMLImageElement>, _pizzaId: string) {
     e.currentTarget.style.display = 'none';
@@ -389,9 +408,9 @@ export default function BakeTab({ onBack, backLabel, maestroContext, selectedPiz
           <p style={{ margin: '0 0 6px', fontSize: 15, fontWeight: 700, color: 'var(--char)' }}>{l === 'fr' ? 'Ordre de cuisson' : 'Bake order'}</p>
           <p data-party-pace style={{ margin: '0 0 8px', fontSize: 14, color: 'var(--ash)' }}>{pacingLine(pacing, l === 'fr', ovenType)} · {l === 'fr' ? `${pacing.waves} ${pacing.wave > 1 ? 'vagues' : 'pizzas'}, environ ${formatDuration(pacingHours(pacing.totalMin), 'fr')} en tout` : `${pacing.waves} ${pacing.wave > 1 ? 'waves' : 'pizzas'}, about ${formatDuration(pacingHours(pacing.totalMin), 'en')} in all`}</p>
           {longServiceTip(pacing, l === 'fr') && <p data-party-tip style={{ margin: '0 0 8px', fontSize: 14, color: 'var(--ash)' }}>{longServiceTip(pacing, l === 'fr')}</p>}
-          <ol style={{ margin: 0, paddingLeft: 20, fontSize: 14, lineHeight: 1.6, color: 'var(--char)' }}>
-            {pacing.order.map(({ pizza, qty }) => <li key={pizza.id}>{pizza.name[l]}{qty > 1 ? ` ×${qty}` : ''}</li>)}
-          </ol>
+          {/* Round 61 (item 11, Sam: the list and the tiles below were in two orders): the tiles are the bake order; this
+              block names the next pizza, "Next: Margherita (2 of 3)". */}
+          {nextToBake && <p data-party-next style={{ margin: 0, fontSize: 15, fontWeight: 600, color: 'var(--char)' }}>{l === 'fr' ? `Ensuite : ${nextToBake.pizza.name.fr} (${nextToBake.n} sur ${nextToBake.qty})` : `Next: ${nextToBake.pizza.name.en} (${nextToBake.n} of ${nextToBake.qty})`}</p>}
         </section>}
         {totalDone > 0 && (
           <div style={{ marginBottom: '16px' }}>
@@ -425,7 +444,7 @@ export default function BakeTab({ onBack, backLabel, maestroContext, selectedPiz
         </div>
       ) : (
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '12px', padding: '16px' }}>
-          {selectedEntries.map(({ pizza, qty }) => {
+          {orderedEntries.map(({ pizza, qty }) => {
             const bakedCount = doneCounts[pizza.id] ?? 0;
             // Lightly muted when done — still clearly visible, since real
             // parties rebake favourites beyond the plan.
@@ -449,7 +468,7 @@ export default function BakeTab({ onBack, backLabel, maestroContext, selectedPiz
                   {pizza.id.startsWith('custom_') ? (
                     pizza.photoUrl
                       ? <img src={pizza.photoUrl} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
-                      : <PizzaPlaceholder name={pizza.name[l]} size="card" />
+                      : <PizzaPlaceholder name={usEnglish(pizza.name[l], l)} size="card" />
                   ) : (
                   <img
                     src={getImageSrc(pizza.id)}
@@ -493,7 +512,7 @@ export default function BakeTab({ onBack, backLabel, maestroContext, selectedPiz
                 <div style={{ padding: '12px' }}>
                   <div style={{ display: 'flex', alignItems: 'baseline' }}>
                     <span style={{ fontFamily: 'var(--font-ui)', fontSize: '15px', fontWeight: 700, color: 'var(--char)' }}>
-                      {pizza.name[l]}
+                      {usEnglish(pizza.name[l], l)}
                     </span>
                     {qty > 1 && (
                       <span style={{ fontFamily: 'var(--font-ui)', fontSize: '13px', color: 'var(--smoke)', marginLeft: '6px' }}>
@@ -506,7 +525,7 @@ export default function BakeTab({ onBack, backLabel, maestroContext, selectedPiz
                       fontFamily: 'var(--font-ui)', fontSize: '12px', color: 'var(--smoke)',
                       marginTop: '2px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
                     }}>
-                      {pizza.story[l]}
+                      {pizzaStory(pizza, l, styleKey)}
                     </div>
                   )}
                 </div>
@@ -602,7 +621,7 @@ export default function BakeTab({ onBack, backLabel, maestroContext, selectedPiz
                     fontSize: '17px', fontWeight: 700,
                     color: 'var(--char)',
                   }}>
-                    {pizza.name[l]}
+                    {usEnglish(pizza.name[l], l)}
                   </span>
                   {qty > 1 && (
                     <span style={{ fontFamily: 'var(--font-ui)', fontSize: '13px', color: 'var(--smoke)', marginLeft: '6px' }}>
@@ -634,7 +653,7 @@ export default function BakeTab({ onBack, backLabel, maestroContext, selectedPiz
                 {pizza.id.startsWith('custom_') ? (
                   pizza.photoUrl
                     ? <img src={pizza.photoUrl} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
-                    : <PizzaPlaceholder name={pizza.name[l]} size="hero" />
+                    : <PizzaPlaceholder name={usEnglish(pizza.name[l], l)} size="hero" />
                 ) : (
                 <img
                   src={getImageSrc(pizza.id)}
@@ -687,7 +706,7 @@ export default function BakeTab({ onBack, backLabel, maestroContext, selectedPiz
                         fontSize: '15px', fontWeight: 600,
                         color: 'var(--char)',
                       }}>
-                        {ing.name[l]}
+                        {toppingBuyName(ing, l)}
                       </span>
                       {/* Qty + hint — right-aligned below name */}
                       {ing.qtyPerPizza && (
@@ -699,19 +718,15 @@ export default function BakeTab({ onBack, backLabel, maestroContext, selectedPiz
                             fontFamily: 'var(--font-ui)',
                             fontSize: '12px', color: 'var(--smoke)',
                           }}>
-                            {fmtQtyUnit(ing.qtyPerPizza.amount, ing.qtyPerPizza.unit, l === 'fr')} {t('perPizza')}
+                            {sheetQty(ing).amount} {t('perPizza')}
                           </span>
-                          {(l === 'fr'
-                            ? ing.qtyPerPizza.noteFR
-                            : ing.qtyPerPizza.noteEN) && (
+                          {sheetQty(ing).note && (
                             <span style={{
                               fontFamily: 'var(--font-ui)',
                               fontSize: '11px', color: 'var(--smoke)',
                               opacity: 0.70, fontStyle: 'italic',
                             }}>
-                              {l === 'fr'
-                                ? ing.qtyPerPizza.noteFR
-                                : ing.qtyPerPizza.noteEN}
+                              {sheetQty(ing).note}
                             </span>
                           )}
                         </div>
@@ -769,7 +784,7 @@ export default function BakeTab({ onBack, backLabel, maestroContext, selectedPiz
                         fontSize: '15px', fontWeight: 600,
                         color: 'var(--char)',
                       }}>
-                        {ing.name[l]}
+                        {toppingBuyName(ing, l)}
                       </span>
                       {/* Qty + hint — right-aligned below name */}
                       {ing.qtyPerPizza && (
@@ -781,19 +796,15 @@ export default function BakeTab({ onBack, backLabel, maestroContext, selectedPiz
                             fontFamily: 'var(--font-ui)',
                             fontSize: '12px', color: 'var(--smoke)',
                           }}>
-                            {fmtQtyUnit(ing.qtyPerPizza.amount, ing.qtyPerPizza.unit, l === 'fr')} {t('perPizza')}
+                            {sheetQty(ing).amount} {t('perPizza')}
                           </span>
-                          {(l === 'fr'
-                            ? ing.qtyPerPizza.noteFR
-                            : ing.qtyPerPizza.noteEN) && (
+                          {sheetQty(ing).note && (
                             <span style={{
                               fontFamily: 'var(--font-ui)',
                               fontSize: '11px', color: 'var(--smoke)',
                               opacity: 0.70, fontStyle: 'italic',
                             }}>
-                              {l === 'fr'
-                                ? ing.qtyPerPizza.noteFR
-                                : ing.qtyPerPizza.noteEN}
+                              {sheetQty(ing).note}
                             </span>
                           )}
                         </div>

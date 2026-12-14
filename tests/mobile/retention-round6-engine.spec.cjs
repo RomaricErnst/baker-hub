@@ -1,3 +1,4 @@
+// Round 61h: storage cleared → the one-time pointers seeded as seen again (bh_pointers_v1), as the config does.
 const {test,expect}=require('../../.ci-tools/node_modules/@playwright/test');
 
 // 20 Nov 2026 retention round 6 (engine track), owner-approved batch.
@@ -9,7 +10,7 @@ test.use({actionTimeout:20000});
 async function install(page,storage,at){
  await page.clock.install({time:new Date(at)});
  await page.route('http://127.0.0.1:54321/**',r=>r.fulfill({status:401,contentType:'application/json',body:'{}'}));
- await page.addInitScript(([storage])=>{if(sessionStorage.getItem('r6-seeded'))return;sessionStorage.setItem('r6-seeded','1');localStorage.clear();for(const k in storage)localStorage.setItem(k,storage[k]);},[storage]);
+ await page.addInitScript(([storage])=>{if(sessionStorage.getItem('r6-seeded'))return;sessionStorage.setItem('r6-seeded','1');localStorage.clear();localStorage.setItem('bh_pointers_v1','all');for(const k in storage)localStorage.setItem(k,storage[k]);},[storage]);
 }
 async function walkTo(page,title,fill){
  for(let i=0;i<8;i++){

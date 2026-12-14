@@ -1,3 +1,4 @@
+// Round 61h: storage cleared → the one-time pointers seeded as seen again (bh_pointers_v1), as the config does.
 const {test,expect}=require('../../.ci-tools/node_modules/@playwright/test');
 
 // 20 Nov 2026 round 7 (D4, Thomas, Lyon, 20 °C): baguettes kneaded Friday 21:00, asleep 23:30–7:00, baked
@@ -10,7 +11,7 @@ test.use({actionTimeout:20000,timezoneId:'Europe/Paris',locale:'fr-FR'});
 async function install(page,storage,at){
  await page.clock.install({time:new Date(at)});
  await page.route('http://127.0.0.1:54321/**',r=>r.fulfill({status:401,contentType:'application/json',body:'{}'}));
- await page.addInitScript(([storage])=>{if(sessionStorage.getItem('r7-seeded'))return;sessionStorage.setItem('r7-seeded','1');localStorage.clear();for(const k in storage)localStorage.setItem(k,storage[k]);},[storage]);
+ await page.addInitScript(([storage])=>{if(sessionStorage.getItem('r7-seeded'))return;sessionStorage.setItem('r7-seeded','1');localStorage.clear();localStorage.setItem('bh_pointers_v1','all');for(const k in storage)localStorage.setItem(k,storage[k]);},[storage]);
 }
 // Round 60 (b): a plan row ends with the "›" that opens its step in Preparation.
 const planRow=(page,name)=>page.locator('li,div').filter({hasText:new RegExp('^\\s*\\S+\\s*'+name+'\\s*›?$')}).last();

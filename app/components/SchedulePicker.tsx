@@ -28,7 +28,7 @@ import { keyPlanEvents } from '../utils/planCalendar';
 import {recommendRipePoolish, ripenFixedPoolish, ripenPoolish, type PoolishPeakCheck} from '../utils/poolishRipeness';
 import { uncovered, type EntryPlan } from '../utils/yeastEntry';
 import {prefermentConditioningAction,withNightRule,proposeScheduleEdit, validateScheduleCandidate, findFixedBakeSchedule, recommendPreferment, laterBakeAlternative, scheduleEditSlots, type EditInput, type EditTimes} from '../utils/scheduleEdit';
-import { busyHit, suggestedBakeInNight, laterBakePreferred, isDeepNight, isQuickAction, withMainEdges, isOvernightPreparation, newNightHandsOn, planActions, blockClock, chronologicalBlocks, personBlocksForBake, customBlocksForBake, repeatingBusyLabels, recurringBlockEntries, selectedAvailabilityCount, foldActionLabel, isTimeBlocked, starterBusyBlocks, isOtherBakeBlock, findAvailabilityConflicts, getFinalFridgeRemoval, isFridgeRemovalCovered, type AvailabilityAction } from '../utils/scheduleAvailability';
+import { busyHit, stepCovered, suggestedBakeInNight, laterBakePreferred, isDeepNight, isQuickAction, withMainEdges, isOvernightPreparation, newNightHandsOn, planActions, blockClock, chronologicalBlocks, personBlocksForBake, customBlocksForBake, repeatingBusyLabels, recurringBlockEntries, selectedAvailabilityCount, foldActionLabel, isTimeBlocked, starterBusyBlocks, isOtherBakeBlock, findAvailabilityConflicts, getFinalFridgeRemoval, isFridgeRemovalCovered, type AvailabilityAction } from '../utils/scheduleAvailability';
 import { kneadMinFor, bigaWindow, bigaCoolOffered, type BigaStorage, type MixerType } from '../data';
 import { prefermentYeastTiming, prefermentYeastStorages, prefermentMassG, type FlourPreferment } from '../utils/prefermentYeast';
 import type {BakeExecution} from '../utils/bakeExecution';
@@ -209,8 +209,9 @@ export function commercialPrefermentPlanValid({type, inFridge, mixTime, bakeTime
   if (!alreadyStarted && prep < +now - 60000) return false;
   if(mixCompleted)return true;
   return !blocks.some(block=>{
+    // Round 61e (item 3): a cover follows its step within the busy time (stepCovered).
     const busy=(id:string,at:number)=>at>=+block.from&&at<+block.to&&
-      !block.coveredActions?.some(action=>action.id===id&&action.at===at);
+      !block.coveredActions?.some(action=>action.id===id&&action.at===at)&&!stepCovered([block],{id,at:new Date(at)});
     return busy('mix',mix)||(!alreadyStarted&&busy('preferment',prep));
   });
 }
@@ -475,6 +476,20 @@ export function fmtCardDT(d: Date, isFr = false): string {
 const STARTER_QUARTER_MS = 15 * 60000;
 const ceilQuarterMs = (ms: number) => Math.ceil(ms / STARTER_QUARTER_MS) * STARTER_QUARTER_MS;
 const floorQuarterMs = (ms: number) => Math.floor(ms / STARTER_QUARTER_MS) * STARTER_QUARTER_MS;
+// Round 61e (item 2): the dough weights of a Path B mix's two quarters, kept across solves (the searches solve the same
+// bake many times); busy times by identity.
+const QUARTER_MIX_WEIGHTS = new Map<string, number>();
+const BLOCK_IDS = new WeakMap<object, number>();
+let blockIdSeq = 0;
+function blocksCacheId(blocks: object): number {
+  let id = BLOCK_IDS.get(blocks);
+  if (id == null) { id = ++blockIdSeq; BLOCK_IDS.set(blocks, id); }
+  return id;
+}
+// Round 61e (item 2): a starter time derived from a peak (Path B's mix at the pre-mix peak, a fridge-in at a refresh peak)
+// sits on the quarter hour, the time the plan shows (starterStepShownTime, peakAround), and is judged there: Dana's mix read
+// "7:14am" and her fridge-in at 6:59 was shown 7:00 and marked "(asleep)". The peak itself (bell, card, scoring) is
+// unchanged, so card ≡ strip ≡ scoring holds. See quarterStarterStepMs / quarterMixNearPeakMs in the solver.
 
 /** Latest 15-minute feed whose peak (shared peak model) is not after mixMs. */
 export function latestFeedPeakingByMs(mixMs: number, refPeakMs: number | null, adjPeakHEff: number): number {
@@ -5179,6 +5194,48 @@ function FermentedSchedulePicker({ onPlanSearchingChange, starterLocationAnswere
     function inBlockerQuickMs(timeMs: number): boolean {
       return isTimeBlocked(timeMs, starterBlocks, true);
     }
+    // Round 61e (item 2): a starter time derived from a peak goes on the quarter hour, the time shown and judged. The
+    // nearest quarter, unless it lands in a busy time or in the night (22:00–07:00 not declared free) and the other
+    // quarter beside the peak does not: rounding never adds a step there (the 31 °C fridge-in at 21:56 kept off 22:00).
+    function quarterStarterStepMs(ms: number): number {
+      const lo = floorQuarterMs(ms), hi = ceilQuarterMs(ms);
+      if (lo === hi) return lo;
+      const near = ms - lo <= hi - ms ? lo : hi, other = near === lo ? hi : lo;
+      const bad = (t: number) => inBlockerQuickMs(t) || newNightHandsOn([{ id: 'starter-cold', at: new Date(t) }], effectiveBlocks).length > 0;
+      return bad(near) && !bad(other) ? other : near;
+    }
+    // The mix at a pre-mix peak (Path B) likewise: a quarter beside the peak inside the dough's window (the nearest when
+    // both are), and of two in the window the one whose dough has fewer steps in busy times or in the night (Start Dough
+    // 7:42 → 7:30 put the autolyse at 6:55; 6:48 → 7:00 passed the latest start by 15 minutes).
+    const quarterMixCache = new Map<number, number>();
+    function quarterMixNearPeakMs(peakMs: number): number {
+      const lo = floorQuarterMs(peakMs), hi = ceilQuarterMs(peakMs);
+      if (lo === hi) return lo;
+      const cached = quarterMixCache.get(peakMs);
+      if (cached != null) return cached;
+      const near = peakMs - lo <= hi - peakMs ? lo : hi, other = near === lo ? hi : lo;
+      const inWindow = (mix: number) => { const h = (bakeMs - mix) / 3600000; return h >= sweetToHBF - 1e-9 && h <= sweetFromHBF + 1e-9; };
+      const chosen = !inWindow(near) && inWindow(other) ? other
+        : !inWindow(near) || !inWindow(other) ? near
+        : quarterMixWeight(other) < quarterMixWeight(near) ? other : near;
+      quarterMixCache.set(peakMs, chosen);
+      return chosen;
+    }
+    function quarterMixWeight(mix: number): number {
+      if (mix >= bakeMs) return Infinity;
+      const key = [mix, bakeMs, blocksCacheId(effectiveBlocks), kitchenTemp, preheatMin, mixerType, styleKey, numItems ?? 4, mixingBatches, solverBulkFactor(), planLadder].join('|');
+      const hit = QUARTER_MIX_WEIGHTS.get(key);
+      if (hit != null) return hit;
+      let weight = Infinity;
+      try {
+        const acts = buildSchedule(new Date(mix), new Date(bakeMs), effectiveBlocks, kitchenTemp, preheatMin, mixerType, styleKey, numItems ?? 4,
+          mixingBatches, true, solverBulkFactor(), undefined, planLadder).availabilityActions ?? [];
+        weight = newNightHandsOn(acts, effectiveBlocks).length + findAvailabilityConflicts(acts, effectiveBlocks).length;
+      } catch { /* no plan at this mix */ }
+      if (QUARTER_MIX_WEIGHTS.size > 4000) QUARTER_MIX_WEIGHTS.clear();
+      QUARTER_MIX_WEIGHTS.set(key, weight);
+      return weight;
+    }
     // POLICY (Jul 2026): blockers bind the present too. Planning from inside
     // a blocked window (e.g. lunch break at the office) does not mean the
     // baker can act right now, so a refresh pinned to "now" during a blocker
@@ -5212,11 +5269,20 @@ function FermentedSchedulePicker({ onPlanSearchingChange, starterLocationAnswere
         // and exempt; present and future actions must clear blockers.
         if (ms != null && isBlockedActionMs(ms, count(quick, ms) >= count(times, ms))) return false;
       }
-      const mixMs=bakeMs-cand.mixHBF*3600000;
+      // The candidate's own times (its mix at the peak among them) read as before; the mix shown is judged below.
+      const mixMs=bakeMs-cand.mixHBF*3600000, shownMs=bakeMs-shownMixHBF(cand)*3600000;
       if (candidateActionTimes(cand).some(ms=>!Number.isFinite(ms)||ms>mixMs)) return false;
-      if (cand.feed2Ms!=null && cand.feed2Ms>=mixMs) return false;
-      if (inBlocker(cand.mixHBF)) return false;
+      if (cand.feed2Ms!=null && cand.feed2Ms>=Math.min(mixMs,shownMs)) return false;
+      if (inBlocker(shownMixHBF(cand))) return false;
       return true;
+    }
+    // Round 61e (item 2): a fridge-hold plan's mix is its pre-mix peak, off the quarter grid ("Start Dough 7:14am"): the
+    // plan shows, and is judged at, a quarter beside it (quarterMixNearPeakMs). The candidates are generated, filtered
+    // and scored at the peak as before, so the search picks the plans it picked; only the winner's time moves (≤ 15 min).
+    // A pinned mix is on the grid already.
+    function shownMixHBF(cand: Pick<Candidate, 'isFridgeHoldPath' | 'mixHBF'>): number {
+      if (!cand.isFridgeHoldPath || targetMixTime) return cand.mixHBF;
+      return (bakeMs - quarterMixNearPeakMs(bakeMs - cand.mixHBF * 3600000)) / 3600000;
     }
 
     function combinedScore(mixHBF: number, peakHBF: number, feedMs: number, usesMixForComfort = false): number {
@@ -5452,14 +5518,17 @@ function FermentedSchedulePicker({ onPlanSearchingChange, starterLocationAnswere
         const firstStretch = firstIntermediateStretch(c);
         intermediates.forEach((t, i) => refreshPeaks.push(t + adjPeakH_for * (i === 0 ? firstStretch : 1) * 3600000));
       }
-      const fridgeInMs = refreshPeaks.length > 0
+      // Round 61e (item 2): into the fridge on a quarter hour beside the refresh peak, the time shown and judged; the
+      // plan's own tests (the next warm action, the hold) read the peak, as before.
+      const fridgeInPeakMs = refreshPeaks.length > 0
         ? Math.max(...refreshPeaks)
         : (lastFedTime?.getTime() ?? candMixMs);
+      const fridgeInMs = refreshPeaks.length > 0 ? quarterStarterStepMs(fridgeInPeakMs) : fridgeInPeakMs;
       // The starter must be OUT (and warmed) before its next warm-side action.
       // With a future pre-mix feed that action is the FEED, not the mix —
       // anchoring removal on mix placed fridge_out AFTER the pre-mix feed on
       // the card (chronologically incoherent: feed at 8am, "remove" at 9:18am).
-      const _nextWarmMs = (c.feed2Ms != null && c.feed2Ms > fridgeInMs)
+      const _nextWarmMs = (c.feed2Ms != null && c.feed2Ms > fridgeInPeakMs)
         ? Math.min(c.feed2Ms, candMixMs)
         : candMixMs;
       const fridgeOutMs = c.fridgeOutMs
@@ -5471,7 +5540,7 @@ function FermentedSchedulePicker({ onPlanSearchingChange, starterLocationAnswere
       // for 15 min, "peak" again). Below MIN_FRIDGE_HOLD_H the starter simply
       // peaks near mix and is used straight — no fridge transition.
       const MIN_FRIDGE_HOLD_H = 3;
-      if (fridgeOutMs - fridgeInMs < MIN_FRIDGE_HOLD_H * 3600000) return null;
+      if (fridgeOutMs - fridgeInPeakMs < MIN_FRIDGE_HOLD_H * 3600000) return null;
       return { fridgeInMs, fridgeOutMs };
     }
 
@@ -6153,27 +6222,28 @@ function FermentedSchedulePicker({ onPlanSearchingChange, starterLocationAnswere
       if (!inBlockerMs(refreshMs_pathB)) {
         for (let t = ceilQuarterMs(searchStart_pathB.getTime()); t <= searchEnd_pathB.getTime(); t += 15 * 60000) {
           if (t <= nowMs_pathB) continue;
-          // Pre-mix peak = mix
+          // Pre-mix peak = mix (the winner's mix goes on a quarter hour beside it: shownMixHBF, round 61e item 2).
           const peakT = new Date(t + adjPeakH * 3600000);
-          const mHBF  = (bakeMs - peakT.getTime()) / 3600000;
+          const pHBF  = (bakeMs - peakT.getTime()) / 3600000;
+          const mHBF  = pHBF;
           if (mHBF < sweetToHBF - 4 || mHBF > sweetFromHBF + 4) continue;
           if (bakeMs - mHBF * 3600000 <= nowMs_pathB) continue;
           if (inBlocker(mHBF)) continue;
           if (inBlockerMs(t)) continue;
 
-          // Fridge timing: in at refresh peak, out at pre-mix - warmupH
-          const fridgeInMs  = refreshPeakMs;
+          // Fridge timing: in at refresh peak (its quarter hour), out at pre-mix - warmupH
+          const fridgeInMs  = quarterStarterStepMs(refreshPeakMs);
           const fridgeOutMs = t - warmupH_pathB * 3600000;
-          if (fridgeOutMs <= fridgeInMs) continue; // negative hold
-          const holdH = (fridgeOutMs - fridgeInMs) / 3600000;
+          if (fridgeOutMs <= fridgeInMs || fridgeOutMs <= refreshPeakMs) continue; // negative hold
+          const holdH = (fridgeOutMs - refreshPeakMs) / 3600000; // the hold read at the peak, as before (round 61e)
           if (holdH < minHoldH || holdH > maxHoldH) continue;
           if (fridgeOutMs <= refreshPeakMs) continue;  // pre-mix must come at or after refresh peak
           if ((fridgeOutMs - refreshPeakMs) / 3600000 < minGapFromRefreshPeakH - 1) continue;
           if (inBlockerQuickMs(fridgeInMs)) continue;
           if (inBlockerQuickMs(fridgeOutMs)) continue;
 
-          const sc = combinedScore(mHBF, mHBF, t, true);
-          const ss = starterScore(mHBF, mHBF);
+          const sc = combinedScore(pHBF, pHBF, t, true);
+          const ss = starterScore(pHBF, pHBF);
           if (ss === 0) continue;
 
           // Bonus: cleaner than multi-refresh-at-RT for far bakes.
@@ -6235,7 +6305,7 @@ function FermentedSchedulePicker({ onPlanSearchingChange, starterLocationAnswere
           // truth; pre-mix / feed reporting handled inside the isFridgeHoldPath
           // branch downstream.
           pushCand({
-            mixHBF: mHBF, peakHBF: mHBF, feedMs: t,
+            mixHBF: mHBF, peakHBF: pHBF, feedMs: t,
             usingPeak2: false, feed2Ms: t,
             score: sc + pathBBonus, sscore: ss,
             isFridgeHoldPath: true,
@@ -6281,24 +6351,26 @@ function FermentedSchedulePicker({ onPlanSearchingChange, starterLocationAnswere
       for (let r = rFrom; r <= rTo; r += 15 * 60000) {
         if (inBlockerMs(r) || !nightFree('starter-feed', r)) continue;
         const stretch = restStretchFactor((r - lastFedMs) / 3600000, adjPeakH, troughH);
-        const fridgeInMs = r + adjPeakH * stretch * 3600000;
+        const fridgeInPeakMs = r + adjPeakH * stretch * 3600000;
+        const fridgeInMs = quarterStarterStepMs(fridgeInPeakMs);
         if (inBlockerQuickMs(fridgeInMs) || !nightFree('starter-cold', fridgeInMs)) continue;
-        for (let t = manualFeed2Ref.current ?? ceilQuarterMs(Math.max(tFrom, fridgeInMs)); t <= tTo; t += 15 * 60000) {
+        for (let t = manualFeed2Ref.current ?? ceilQuarterMs(Math.max(tFrom, fridgeInPeakMs)); t <= tTo; t += 15 * 60000) {
           if (t <= nowD) continue;
-          const mHBF = (bakeMs - (t + adjPeakH * 3600000)) / 3600000;
+          const pHBF = (bakeMs - (t + adjPeakH * 3600000)) / 3600000;
+          const mHBF = pHBF;
           if (mHBF < sweetToHBF - 4 || mHBF > sweetFromHBF + 4) continue;
           if (bakeMs - mHBF * 3600000 <= nowD || inBlocker(mHBF) || inBlockerMs(t)) continue;
           if (!nightFree('starter-feed', t) || !nightFree('mix', bakeMs - mHBF * 3600000)) continue;
           const fridgeOutMs = t - warmD;
-          const holdH = (fridgeOutMs - fridgeInMs) / 3600000;
-          if (holdH < 6 || holdH > 120 || (fridgeOutMs - fridgeInMs) / 3600000 < minGapD - 1) continue;
+          const holdH = (fridgeOutMs - fridgeInPeakMs) / 3600000;
+          if (holdH < 6 || holdH > 120 || holdH < minGapD - 1) continue;
           if (inBlockerQuickMs(fridgeOutMs) || !nightFree('starter-cold', fridgeOutMs) || !(r < fridgeInMs && fridgeInMs < fridgeOutMs && fridgeOutMs < t)) continue;
-          const ss = starterScore(mHBF, mHBF);
+          const ss = starterScore(pHBF, pHBF);
           if (ss === 0) continue;
           pushCand({
-            mixHBF: mHBF, peakHBF: mHBF, feedMs: t,
+            mixHBF: mHBF, peakHBF: pHBF, feedMs: t,
             usingPeak2: false, feed2Ms: t,
-            score: combinedScore(mHBF, mHBF, t, true) + 8, sscore: ss,
+            score: combinedScore(pHBF, pHBF, t, true) + 8, sscore: ss,
             isFridgeHoldPath: true,
             fridgeHoldRefreshMs: r,
             fridgeHoldInMs: fridgeInMs,
@@ -6500,7 +6572,7 @@ function FermentedSchedulePicker({ onPlanSearchingChange, starterLocationAnswere
       const busySteps = (cand: Candidate) => {
         const times = candidateActionTimes(cand), quick = candidateQuickTimes(cand);
         const count = (list: number[], ms: number) => list.filter(other => other === ms).length;
-        return times.filter(ms => ms != null && isBlockedActionMs(ms, count(quick, ms) >= count(times, ms))).length * 2 + (inBlocker(cand.mixHBF) ? 1 : 0);
+        return times.filter(ms => ms != null && isBlockedActionMs(ms, count(quick, ms) >= count(times, ms))).length * 2 + (inBlocker(shownMixHBF(cand)) ? 1 : 0);
       };
       let fewest = busySteps(best);
       for (const cand of candidates) { const n = busySteps(cand); if (n < fewest) { fewest = n; best = cand; } }
@@ -6530,6 +6602,8 @@ function FermentedSchedulePicker({ onPlanSearchingChange, starterLocationAnswere
       _planConstrained = true;
     }
 
+    // Round 61e (item 2): the fridge-hold winner's mix on its quarter hour (shownMixHBF), the time shown and judged.
+    if (best.isFridgeHoldPath) best = { ...best, mixHBF: shownMixHBF(best) };
     // If baker manually dragged, always use their chosen mix time.
     // Never snap back — it is the baker's decision.
     // Solver still found best starter protocol for this position.
@@ -9077,15 +9151,16 @@ function FermentedSchedulePicker({ onPlanSearchingChange, starterLocationAnswere
         {simpleConflicts.length>1&&<details data-clash-steps style={{margin:'-6px 0 8px'}}>
           <summary className="bh-chevron" style={{minHeight:44,display:'flex',alignItems:'center',gap:4,cursor:'pointer',fontSize:15,color:'var(--terra)'}}>{isFr?'Voir lesquelles':'See which'}</summary>
           <ul style={{margin:'0 0 4px',paddingLeft:18,display:'grid',gap:4,fontSize:15,lineHeight:1.45,color:'var(--char)'}}>
-            {/* Round 52 (P2): times on the plan's quarter-hour grid ("10:56pm" read as a typo). */}
-            {[...simpleConflicts].sort((a,b)=>+a.action.at-+b.action.at).map(conflict=><li key={conflict.action.id+':'+(+conflict.action.at)}>{simpleConflictName(conflict.action)} · {optionWhen(new Date(Math.round(+conflict.action.at/900000)*900000))}{clashReason(conflict.action.at)}</li>)}
+            {/* Round 52 (P2): times on the plan's quarter-hour grid ("10:56pm" read as a typo). Round 61 (item 14): floored, so a step
+                inside a night never reads as the minute the night ends ("7:00am (asleep)" for 6:55). */}
+            {[...simpleConflicts].sort((a,b)=>+a.action.at-+b.action.at).map(conflict=><li key={conflict.action.id+':'+(+conflict.action.at)}>{simpleConflictName(conflict.action)} · {optionWhen(new Date(Math.floor(+conflict.action.at/900000)*900000))}{clashReason(conflict.action.at)}</li>)}
           </ul>
         </details>}
         {/* Round 27 (S1, the commuter case): the plan shown is the one with the fewest steps in busy times; when even it
             feeds the starter in them, say so once (the options below are bakes whose feeds all fit). */}
         {isSourdough&&!feedFreeSeenRef.current&&simpleConflicts.some(conflict=>conflict.action.id==='starter-feed')&&<p data-no-home-cadence style={{margin:'0 0 12px',fontSize:15,lineHeight:1.5,color:'var(--char)'}}>{isFr
-          ?'Pour cette cuisson, chaque plan prévoit un rafraîchi pendant vos indisponibilités.'
-          :'For this bake, every feeding plan has a feed during your busy times.'}</p>}
+          ?`À ${fmtCardHM(pendingEatTime,true)}, chaque plan prévoit un rafraîchi pendant vos indisponibilités.`
+          :`At ${fmtCardHM(pendingEatTime,false)}, every plan puts a feed in your busy times.`}</p>/* round 61 (item 14): the bake it is about, so the free options below it never read as a contradiction */}
         {sheetSuggestions.map((simpleSuggestion,place)=><button type="button" key={+simpleSuggestion.bake} className="bh-plan-option" {...(place===0?{'data-simple-accept':''}:{'data-simple-accept-next':''})} data-suggest-bake={+simpleSuggestion.bake} style={optionCard} onClick={()=>{setSimpleMoved({from:new Date(pendingEatTime),to:+simpleSuggestion.bake});applySuggestedTarget(simpleSuggestion);}}>
           {(()=>{
             // Every option names its bake time; a moved mix is said with it, once (round 26, B2):
@@ -9144,7 +9219,7 @@ function FermentedSchedulePicker({ onPlanSearchingChange, starterLocationAnswere
               // Round 55 (Montréal: "Lot 1 · Rabat 1 · jeu. 10 déc. · 17h56"): the option says when to knead, on the quarter hour.
               : <>{isFr?'Pétrir':'Knead'} {at(new Date(Math.round(+simpleSuggestion.start/900000)*900000))}</>}</small>;
           })()}
-          {simpleSuggestion.assistance?<small style={{display:'block',fontWeight:400}}>{isFr?`${simpleSuggestion.assistance} étapes demandent quelqu’un sur place`:`${simpleSuggestion.assistance} steps need someone at home`}</small>:null}
+          {simpleSuggestion.assistance?<small style={{display:'block',fontWeight:400}}>{isFr?`${simpleSuggestion.assistance} étape${simpleSuggestion.assistance>1?'s demandent':' demande'} quelqu’un sur place`:`${simpleSuggestion.assistance} step${simpleSuggestion.assistance>1?'s need':' needs'} someone at home`}</small>:null}
           {optionLine(`bake:${+simpleSuggestion.bake}`)}
         </button>)}
         {/* A pinned mix the busy times no longer allow: the nearest mix that keeps this bake time (round 7, Task 2). */}
@@ -9314,7 +9389,7 @@ function FermentedSchedulePicker({ onPlanSearchingChange, starterLocationAnswere
     :startNowTarget?.candidate&&startNowTarget.skippedNight?<p data-start-now-note style={{fontSize:14,color:'var(--ash)',margin:'0 0 8px'}}>{isFr?'En commençant maintenant, la première cuisson tomberait la nuit : voici la première après.':'Starting now, the first bake would fall in the night: this is the first one after it.'}</p>:null;
   const todayChip=todayTarget?.candidate?<button type="button" data-today-chip key="today" onClick={()=>applySuggestedTarget(todayTarget.candidate!)}>{isFr?'Aujourd’hui':'Today'} · {fmtCardHM(todayTarget.candidate.bake,isFr)}</button>:null;
   const tooLateToday=todayTarget?.tooLateH?<p data-too-late-today style={{fontSize:14,color:'var(--ash)',margin:'0 0 8px'}}>{isFr?`Trop tard pour aujourd’hui : cette pâte demande environ ${todayTarget.tooLateH} h.`:`Too late for today: this dough needs about ${todayTarget.tooLateH} h.`}</p>:null;
-  const targetChoices=<div className="bh-target-choices">{[...(!eatTimeSet&&todayChip?[todayChip]:[]),...(!eatTimeSet&&startNowChip?[startNowChip]:[]),...shownTargets.filter(c=>eatTimeSet||!todayTarget?.candidate||c.bake.toDateString()!==todayTarget.candidate.bake.toDateString()).map(candidate=><button type="button" key={+candidate.bake} data-suggest-bake={+candidate.bake} onClick={()=>applySuggestedTarget(candidate)}>{candidate.bake.toDateString()===pendingEatTime.toDateString()&&suggestedTargets.every(other=>other.bake.toDateString()===pendingEatTime.toDateString())?fmtCardHM(candidate.bake,isFr):fmtCardDT(candidate.bake,isFr)}{candidate.assistance?<small style={{display:'block'}}>{isFr?`Vérifier ${candidate.assistance} interventions à assurer`:`Review ${candidate.assistance} steps needing cover`}</small>:null}{leverLine(candidate)&&<small style={{display:'block'}} data-suggest-levers>{leverLine(candidate)}</small>}{eatTimeSet&&candidate.clearedAction&&<small style={{display:'block'}}>{foldActionLabel(candidate.clearedAction.id,locale,mixingBatches)??conflictNames[candidate.clearedAction.id]?.[isFr?0:1]} · {fmtCardHM(candidate.clearedAction.at,isFr)}</small>}</button>)]}</div>;
+  const targetChoices=<div className="bh-target-choices">{[...(!eatTimeSet&&todayChip?[todayChip]:[]),...(!eatTimeSet&&startNowChip?[startNowChip]:[]),...shownTargets.filter(c=>eatTimeSet||!todayTarget?.candidate||c.bake.toDateString()!==todayTarget.candidate.bake.toDateString()).map(candidate=><button type="button" key={+candidate.bake} data-suggest-bake={+candidate.bake} onClick={()=>applySuggestedTarget(candidate)}>{candidate.bake.toDateString()===pendingEatTime.toDateString()&&suggestedTargets.every(other=>other.bake.toDateString()===pendingEatTime.toDateString())?fmtCardHM(candidate.bake,isFr):fmtCardDT(candidate.bake,isFr)}{candidate.assistance?<small style={{display:'block'}}>{isFr?`Vérifier ${candidate.assistance} intervention${candidate.assistance>1?'s':''} à assurer`:`Review ${candidate.assistance} step${candidate.assistance>1?'s':''} needing cover`}</small>:null}{leverLine(candidate)&&<small style={{display:'block'}} data-suggest-levers>{leverLine(candidate)}</small>}{/* Round 61 (item 12): no second line naming the step that cleared ("Fold 2 · 7:59pm" read as the chip's title, off the quarter grid). */}</button>)]}</div>;
 
   // The starter's own questions. Custom levain shows them on the Starter step
   // (schedulerSection 'starter') and leaves the bake-time step to the plan.
@@ -10650,7 +10725,7 @@ function FermentedSchedulePicker({ onPlanSearchingChange, starterLocationAnswere
         const prefMethodBusy=preview?.issue==='preferment'&&prefHoursFit&&draftPrefOffset>0
           ?findAvailabilityConflicts([{id:'mix',at:draftMix},...(hasPrefActive?[{id:'preferment',at:new Date(+draftMix-draftPrefOffset*3600000)}]:[])],repairBlocks,Date.now())[0]?.action:undefined;
         const draftMessage=prefMethodBusy?(isFr?'Étape pendant une indisponibilité : ':'Step during unavailable hours: ')+(conflictNames[prefMethodBusy.id]??['une étape','an action'])[isFr?0:1]+' · '+fmtCardDT(prefMethodBusy.at,isFr)+'.'
-          :preview?.issue==='formula'?(isFr?'La levure déjà utilisée ne correspond pas à ces horaires. Conservez le plan actuel ou essayez une autre heure de cuisson.':'The yeast already used does not fit these times. Keep the current plan or try another bake time.'):preview?.issue==='busy'?(isFr?'Étape pendant une indisponibilité : ':'Step during unavailable hours: ')+(foldActionLabel(preview.conflict??'',locale,mixingBatches) ?? (conflictNames[preview.conflict??'']??['une étape','an action'])[isFr?0:1])+' · '+fmtCardDT(draftConflict?.action.at ?? (preview.conflict==='mix'?draftMix:preview.conflict==='preferment'?new Date(+draftMix-draftPrefOffset*3600000):preview.schedule?.availabilityActions?.find(a=>a.id===preview.conflict)?.at??draftMix),isFr)+'.'
+          :preview?.issue==='formula'?(isFr?'La levure déjà utilisée ne correspond pas à ces horaires. Conservez le plan actuel ou essayez une autre heure de cuisson.':'The yeast already used does not fit these times. Keep the current plan or try another bake time.'):preview?.issue==='busy'?(isFr?'Étape pendant une indisponibilité : ':'Step during unavailable hours: ')+(foldActionLabel(preview.conflict??'',locale,mixingBatches) ?? (conflictNames[preview.conflict??'']??['une étape','an action'])[isFr?0:1])+' · '+fmtCardDT(new Date(Math.round(+(draftConflict?.action.at ?? (preview.conflict==='mix'?draftMix:preview.conflict==='preferment'?new Date(+draftMix-draftPrefOffset*3600000):preview.schedule?.availabilityActions?.find(a=>a.id===preview.conflict)?.at??draftMix))/900000)*900000),isFr)+'.' /* round 61 (12): on the quarter grid, as every shown time */
           :preview?.issue==='past'?(isFr?'Ce changement placerait une préparation dans le passé. Choisissez un départ plus tardif.':'This change would put preparation in the past. Choose a later start.')
           :preview?.issue==='unsupported'?(isFr?'Fenêtre non calculée pour cette méthode. Revoyez les réglages.':'Window not calculated for this method. Review its settings.')
           :preview?.issue==='date'?(isFr?'Indiquez une date et une heure complètes.':'Enter a complete date and time.')

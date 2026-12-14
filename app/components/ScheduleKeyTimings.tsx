@@ -30,7 +30,9 @@ export function TimingWindows({slots,at,isFr,onSelect}:{slots:EditSlot[];at:numb
   {[...days.entries()].map(([key,points])=>{
    const ranges=compatibleWindows(points);
    if(!ranges.length)return null;
-   const choose=(range:SlotWindow)=>onSelect(points.filter(p=>p.valid&&p.at>=range.from&&p.at<=range.to).reduce((best,p)=>Math.abs(p.at-at)<Math.abs(best.at-at)?p:best).at);
+   // Round 61 (item 16, Julien tapped « 18h30–22h45 » and got 22h45, the end nearest his old time): a range starts where it
+   // reads, its first time; a range already holding the time keeps it.
+   const choose=(range:SlotWindow)=>onSelect(at>=range.from&&at<=range.to?at:range.from);
    return <div className="bh-window-day" key={key}>
     <div className="bh-window-day-label">{new Date(points[0].at).toLocaleDateString(isFr?'fr-FR':enDateTag(),{weekday:'short',day:'numeric',month:'short'})}</div>
     <div className="bh-window-options">{ranges.map(range=><button type="button" key={range.from} aria-pressed={at>=range.from&&at<=range.to} onClick={()=>choose(range)}>{hm(range.from)}{range.to!==range.from?'–'+hm(range.to):''}</button>)}</div>

@@ -1,3 +1,4 @@
+// Round 61h: storage cleared → the one-time pointers seeded as seen again (bh_pointers_v1), as the config does.
 const {test,expect}=require('../../.ci-tools/node_modules/@playwright/test');
 const fs=require('node:fs'),path=require('node:path');
 
@@ -114,7 +115,7 @@ test.describe('one jar, two bakes (London)',()=>{
  async function open(page,storage){
   await page.clock.install({time:new Date(Z('2026-11-19T12:00'))});
   await page.route('http://127.0.0.1:54321/**',r=>r.fulfill({status:401,contentType:'application/json',body:'{}'}));
-  await page.addInitScript(([s])=>{if(sessionStorage.getItem('r7-seeded'))return;sessionStorage.setItem('r7-seeded','1');localStorage.clear();for(const k in s)localStorage.setItem(k,s[k]);},[storage]);
+  await page.addInitScript(([s])=>{if(sessionStorage.getItem('r7-seeded'))return;sessionStorage.setItem('r7-seeded','1');localStorage.clear();localStorage.setItem('bh_pointers_v1','all');for(const k in s)localStorage.setItem(k,s[k]);},[storage]);
   await page.goto('/');
  }
  async function preparation(page){
@@ -183,7 +184,7 @@ test.describe('Task 4: a saved levain plan opened before its first feed',()=>{
  test('Change times on Thursday noon keeps the plan, compatible, with no past-preparation note',async({page})=>{
   await page.clock.install({time:new Date('2026-11-19T12:00:00Z')});
   await page.route('http://127.0.0.1:54321/**',r=>r.fulfill({status:401,contentType:'application/json',body:'{}'}));
-  await page.addInitScript(([s])=>{if(sessionStorage.getItem('r7-t4'))return;sessionStorage.setItem('r7-t4','1');localStorage.clear();for(const k in s)localStorage.setItem(k,s[k]);},[priya]);
+  await page.addInitScript(([s])=>{if(sessionStorage.getItem('r7-t4'))return;sessionStorage.setItem('r7-t4','1');localStorage.clear();localStorage.setItem('bh_pointers_v1','all');for(const k in s)localStorage.setItem(k,s[k]);},[priya]);
   await page.goto('/');
   await page.getByRole('button',{name:'Resume →',exact:true}).tap();
   await page.locator('.bh-bake-navigator-trigger').tap();

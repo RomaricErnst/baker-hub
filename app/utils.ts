@@ -7,7 +7,7 @@ import { scheduledFoldMinutes } from './utils/scheduleFolds';
 import { actionConflicts, busyHit, findAvailabilityConflicts, isTimeBlocked, mainEdgesActive, isFridgeRemovalCovered, newNightHandsOn, nightScore, type AvailabilityAction, type AvailabilityConflict } from './utils/scheduleAvailability';
 import { ENRICHED_FORMULAS, ENRICHMENT_WATER_FRACTIONS, type RecipeEnrichment } from './utils/enrichedFormulas';
 import { yeastActivity, pathHeq, hoursToHeq, riseTarget, doseForHeq, yeastBudget, thermalTauH, type PathResult, type ThermalPhase } from './utils/yeastModel';
-import { BULK_RETARD_MIN_SHARE, HOT_ROOM_MIN_IDY_PCT, SAME_DAY_LEVAIN_MIN_C, SHAPE_TRAITS, TRAY_PROOF_AFTER_COLD_H, optionalColdHours, selectPlanShape, shapeAllowed, trayProofAfterColdMs,
+import { bedtimeBlock, BULK_RETARD_MIN_SHARE, HOT_ROOM_MIN_IDY_PCT, SAME_DAY_LEVAIN_MIN_C, SHAPE_TRAITS, TRAY_PROOF_AFTER_COLD_H, optionalColdHours, selectPlanShape, shapeAllowed, trayProofAfterColdMs,
   type DoughShape, type FinalProofMode, type PlanLadder, type ShapeJudge } from './utils/planShapes';
 export { BULK_RETARD_MIN_SHARE, HOT_ROOM_MIN_IDY_PCT, SAME_DAY_LEVAIN_MIN_C, TRAY_PROOF_AFTER_COLD_H, type PlanLadder };
 // ══════════════════════════════════════════
@@ -563,6 +563,9 @@ export interface ScheduleResult {
   sameDayRoom?: boolean;
   /** Round 59: on a plan whose balls take the time out (ballTimeOut), the room hours the generic bounds would have given. */
   genericRTHours?: number;
+  /** Round 61e (item 4): a levain plan whose fridge time is a short spell a yeast dough would plan at room temperature
+   *  (the window, not the style, set it; it bridges no busy time). Read and removed by the plan-shape selection. */
+  shortColdSpell?: boolean;
   scheduleNote: string | null;
 }
 
@@ -1455,7 +1458,7 @@ function buildSchedulePhases(
     );
     const totalColdHours = coldRetard1Hours + coldRetard2Hours;
     // Same rule as the single fridge spell below: two short spells near the
-    // minimum window add handling, not cold.
+    // minimum window add handling, not cold. (A levain plan's two spells: see the single spell's mark below.)
     if (!coldHRequired && !isTropical && !isSourdough && coldH < preferredColdH
       && !bridgesUnavailable(coldRetard1Start, coldRetard2End) && totalColdHours < SHORT_COLD_SPELL_MAX_H + 0.25) {
       return pureRoomTemperatureFallback('Working within your window — pure room temperature fermentation.');
@@ -1555,7 +1558,7 @@ function buildSchedulePhases(
   const retardBulkH = hotPlan === 'bulkRetard' && isSourdough ? (() => {
     const earliest = +fermStart + INITIAL_BULK_H * BULK_RETARD_MIN_SHARE * 3600000, natural = +fermStart + INITIAL_BULK_H * 3600000;
     // Bedtime: a night busy time (the Nights preset, a baker's own night, or any busy time starting 21:00–24:00).
-    const bed = relevantBlocks.filter(b => / night$/.test(b.label ?? '') || b.from.getHours() >= 21).map(b => +b.from)
+    const bed = relevantBlocks.filter(bedtimeBlock).map(b => +b.from)
       .filter(from => from >= earliest && from < natural).sort((a, b) => a - b)[0];
     return bed === undefined ? null : (bed - +fermStart) / 3600000;
   })() : null;
@@ -1602,8 +1605,11 @@ function buildSchedulePhases(
   // temperature instead. Kept for tropical kitchens (cold keeps the dough
   // within limits there), required-cold doughs, sourdough (its own solver) and
   // a fridge spell that bridges unavailable time; long windows keep their full cold.
-  if (!coldHRequired && !isTropical && !isSourdough && coldH < preferredColdH && !bridgesUnavailable(coldRetardStart, coldRetardEnd)
-    && (coldRetardEnd.getTime() - coldRetardStart.getTime()) / 3600000 < SHORT_COLD_SPELL_MAX_H + 0.25) {
+  // A levain plan is marked instead (round 61e, item 4): the plan-shape selection takes its room plan only where the
+  // levain bulk and proof still fit and nothing the plan promised is lost (selectPlanShape, 'levainShortCold').
+  const shortOneSpell = !coldHRequired && !isTropical && coldH < preferredColdH && !bridgesUnavailable(coldRetardStart, coldRetardEnd)
+    && (coldRetardEnd.getTime() - coldRetardStart.getTime()) / 3600000 < SHORT_COLD_SPELL_MAX_H + 0.25;
+  if (shortOneSpell && !isSourdough) {
     return pureRoomTemperatureFallback('Working within your window — pure room temperature fermentation.');
   }
 
@@ -1672,6 +1678,7 @@ function buildSchedulePhases(
     bulkConflict,
     coldExitConflict,
     scheduleNote,
+    ...(shortOneSpell && isSourdough ? { shortColdSpell: true } : {}),
   });
 }
 
@@ -1757,6 +1764,7 @@ export function buildSchedule(
   const select = (ball: boolean) => selectPlanShape({
     styleKey, ferm: STYLE_FERM_DEFAULTS[styleKey], kitchenTemp, isSourdough, scope: planLadder, shapedSpellChosen,
     roomAllowed: roomPlanAllowed(styleKey),
+    bedtime: isSourdough && availabilityBlocks.some(b => bedtimeBlock(b) && +b.from >= +startTime && +b.from < +eatTime),
     enteredRoom: isRoomShape(exitLeadMin),
     enteredOneTrip: typeof exitLeadMin === 'object' && !!exitLeadMin?.oneTrip,
     // Round 53: a levain window no longer than the same-day room plan's (hot kitchen, sameDayLevainWindowH) is that plan.

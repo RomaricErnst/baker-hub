@@ -1,3 +1,4 @@
+// Round 61h: storage cleared → the one-time pointers seeded as seen again (bh_pointers_v1), as the config does.
 const {test,expect}=require('../../.ci-tools/node_modules/@playwright/test');
 
 // 18 Nov 2026 retention round 3 (flow). Owner: "need to make sure the bake can proceed if baker don't care to tick
@@ -21,7 +22,7 @@ const storageFor=(id,s,others=[])=>({bh_session_v1:JSON.stringify(s),bh_journal_
 async function install(page,storage,at){
  await page.clock.install({time:new Date(at)});
  await page.route('http://127.0.0.1:54321/**',r=>r.fulfill({status:401,contentType:'application/json',body:'{}'}));
- await page.addInitScript(([storage])=>{if(sessionStorage.getItem('r3-seeded'))return;sessionStorage.setItem('r3-seeded','1');localStorage.clear();for(const k in storage)localStorage.setItem(k,storage[k]);},[storage]);
+ await page.addInitScript(([storage])=>{if(sessionStorage.getItem('r3-seeded'))return;sessionStorage.setItem('r3-seeded','1');localStorage.clear();localStorage.setItem('bh_pointers_v1','all');for(const k in storage)localStorage.setItem(k,storage[k]);},[storage]);
 }
 // Coming back to the app at a given moment, from home, as a baker does.
 async function reopen(page,at,path='/'){
@@ -74,8 +75,9 @@ test.describe('Maya, zero ticks',()=>{
   await expect(bar(page)).toContainText('Next: Start Dough');
   // Round 60 (a): more than an hour before the next step, Preparation's one button is the way on (Baking & serving);
   // the bar names the step (it was a plain "Next step: … ↓" while nothing was due for half a day).
-  await expect(page.locator('[data-prep-next]')).toHaveCount(0);
-  await expect(page.locator('[data-to-oven]:visible')).toBeVisible();
+  // Round 61 (7): Start Dough is on a later day (Friday), so the button names it with its day instead of the way on.
+  await expect(page.locator('[data-prep-next]:visible').first()).toHaveAccessibleName('Next: Start Dough · Fri 6:00pm');
+  await expect(page.locator('[data-to-oven]:visible')).toHaveCount(0);
   await expect(page.getByRole('button',{name:'Back to Shopping list',exact:true})).toBeVisible();
   await shot(page,'maya-thu-preparation');
   for(const [at,section,text] of moments){

@@ -1,6 +1,8 @@
 'use client';
 import { useState, useEffect } from 'react';
-import { PIZZAS, DESSERT_PIZZAS, getCustomPizzaList, NY_TOPPING_AREA } from '../../lib/toppingDatabase';
+import { PIZZAS, DESSERT_PIZZAS, getCustomPizzaList, toppingMultiplier } from '../../lib/toppingDatabase';
+import { usEnglish } from '../../utils/units';
+import { toppingBuyName } from '../ToppingSelector';
 import { stylePrepNote, type Ingredient, type IngredientUnit } from '../../lib/toppingTypes';
 import BottomActions from '../BottomActions';
 import { BackLabel } from '../BackLabel';
@@ -130,7 +132,7 @@ export default function PrepTab({ locale, selectedPizzas, onGoToBake, onGoToShop
         const mustCool = timing >= 15 && (ing.category === 'meat' || ing.category === 'sauce');
         taskMap[taskKey] = {
           id: `ing_${ing.id}_${signature >>> 0}`,
-          ingredientName: ing.name[l] ?? ing.name.en,
+          ingredientName: toppingBuyName(ing, l),
           text: note.en,
           textFr: note.fr,
           timing,
@@ -141,7 +143,7 @@ export default function PrepTab({ locale, selectedPizzas, onGoToBake, onGoToShop
         };
       }
       if (ing.qtyPerPizza) {
-        const multiplier = styleKey ? ((ing as any).qtyMultiplierByStyle?.[styleKey] ?? (styleKey === 'newyork' ? NY_TOPPING_AREA : 1)) : 1;
+        const multiplier = toppingMultiplier(ing, styleKey);
         taskMap[taskKey].totalAmount = (taskMap[taskKey].totalAmount ?? 0) + ing.qtyPerPizza.amount * qty * multiplier;
         taskMap[taskKey].unit = ing.qtyPerPizza.unit;
       }
@@ -266,7 +268,7 @@ export default function PrepTab({ locale, selectedPizzas, onGoToBake, onGoToShop
   return (
     <div style={{ padding: '0 16px 24px' }}>
       {allPizzas.filter(p => (selectedPizzas[p.id] ?? 0) > 0 && p.preparationSequence).map(p => <details key={p.id} style={{ marginBottom: 12 }}>
-        <summary>{p.name[l]} · {l === 'fr' ? 'Ordre de préparation' : 'Preparation order'}</summary>
+        <summary>{usEnglish(p.name[l], l)} · {l === 'fr' ? 'Ordre de préparation' : 'Preparation order'}</summary>
         <p style={{ fontSize: 13, lineHeight: 1.5 }}>{p.preparationSequence?.[l]}</p>
       </details>)}
 

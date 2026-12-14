@@ -3,7 +3,7 @@
 // One source for every volume the app shows: the Recipe's sub-lines, the no-scale mode, the shopping list, the guide's
 // text and Maestro's context and answer check.
 import type { UnitSystem } from './units';
-import { TABLE_SALT_G_PER_TSP, eighthSpoons } from './units';
+import { TABLE_SALT_G_PER_TSP, eighthSpoons, usReader } from './units';
 import { YEAST_G_PER_TSP } from './yeastMeasure';
 
 /** How the baker measures: with a scale (default) or with cups and spoons (design pass B (ii), a setting apart from
@@ -65,16 +65,19 @@ export function tbspFor(g: number, gPerTbsp: number, locale = 'en'): string {
   return `${spoonCount(tbsp)} ${fr(locale) ? 'c. à soupe' : 'tbsp'}`;
 }
 /** Flour in cups: 1 US cup in imperial, 250 ml in metric; always "about". */
+/** The cup a reader measures with (round 61, item 17, Dana: water read "≈ 1 ¼ cup" in ounces and "≈ 1 ⅛ cup" after "Show
+ *  grams"): the US cup for imperial units or an American reader, whatever weight unit is on screen; else the 250 ml cup. */
+export function usCups(units: UnitSystem): boolean { return units === 'imperial' || usReader(); }
 export function flourCups(g: number, units: UnitSystem, locale = 'en'): string {
-  const perCup = FLOUR_G_PER_US_CUP * (units === 'imperial' ? 1 : METRIC_CUP_ML / US_CUP_ML);
+  const perCup = FLOUR_G_PER_US_CUP * (usCups(units) ? 1 : METRIC_CUP_ML / US_CUP_ML);
   return cupsWords(g / perCup, locale, tbspPerCup(units));
 }
 /** Starter in cups, stirred down. */
 export function starterCups(g: number, units: UnitSystem, locale = 'en'): string {
-  const perCup = STARTER_G_PER_US_CUP * (units === 'imperial' ? 1 : METRIC_CUP_ML / US_CUP_ML);
+  const perCup = STARTER_G_PER_US_CUP * (usCups(units) ? 1 : METRIC_CUP_ML / US_CUP_ML);
   return cupsWords(g / perCup, locale, tbspPerCup(units));
 }
-const tbspPerCup = (units: UnitSystem) => units === 'imperial' ? US_TBSP_ML / US_CUP_ML : METRIC_TBSP_ML / METRIC_CUP_ML;
+const tbspPerCup = (units: UnitSystem) => usCups(units) ? US_TBSP_ML / US_CUP_ML : METRIC_TBSP_ML / METRIC_CUP_ML;
 /** A cup amount within 5 % of the true volume (round 37, item 1: 413 g of water read "1 ½ cups", 14 % short).
  *  The nearest ¼ cup when it is within 5 %, else the nearest ⅛ cup when it is, else the cups on the ¼ grid below
  *  plus whole tablespoons ("½ cup + 1 tbsp"), else tablespoons on the ½ grid. Never rounded down by rule. */
@@ -259,12 +262,12 @@ export type CupKind = 'flour' | 'water' | 'milk' | 'starter';
 export const isCupKind = (kind: VolumeKind): kind is CupKind => kind === 'flour' || kind === 'water' || kind === 'milk' || kind === 'starter';
 /** Grams of flour in one cup of the baker's system (120 g a US cup, the 250 ml cup in metric). */
 export function flourGramsPerCup(units: UnitSystem): number {
-  return Math.round(FLOUR_G_PER_US_CUP * (units === 'imperial' ? 1 : METRIC_CUP_ML / US_CUP_ML));
+  return Math.round(FLOUR_G_PER_US_CUP * (usCups(units) ? 1 : METRIC_CUP_ML / US_CUP_ML));
 }
 /** The grey sub-line under a bulk row: "≈ 5 cups" / « ≈ 5 tasses » (round 37's within-5 % cups), none under 15 g. */
 export function cupsLine(kind: CupKind, g: number, units: UnitSystem, locale: string): string | null {
   if (!(g >= CUP_MIN_G)) return null;
-  const tbspCup = tbspPerCup(units), cupMl = units === 'imperial' ? US_CUP_ML : METRIC_CUP_ML;
+  const tbspCup = tbspPerCup(units), cupMl = usCups(units) ? US_CUP_ML : METRIC_CUP_ML;
   const words = kind === 'flour' ? flourCups(g, units, locale)
     : kind === 'starter' ? starterCups(g, units, locale)
     : cupsWords(g / (kind === 'milk' ? 1.03 : 1) / cupMl, locale, tbspCup);

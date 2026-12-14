@@ -69,13 +69,16 @@ for(const lang of ['en','fr']){
    // 1: before the first step: the step's name and time. Round 60 (a): more than an hour ahead the bar names them and the
    // one brown button goes on to Baking & serving; within the hour the button names them ("Go to: …").
    const next=page.locator('[data-prep-next]:visible');
-   await expect(next).toHaveCount(0);
-   await expect(page.locator('[data-to-oven]:visible')).toBeVisible();
+   // Round 61 (7): Start Dough is on a later day (Friday), so the button names it with its day, not the way on.
+   await expect(next).toHaveAccessibleName(L('Next: Start Dough · Fri 5:30pm','Ensuite : Pétrir la pâte · ven. 17h30'));
+   await expect(page.locator('[data-to-oven]:visible')).toHaveCount(0);
    await expect(page.locator('.bh-bake-navigator').first()).toContainText(L(/Start Dough · Fri 5:30pm/,/Pétrir[^·]* · ven\. 17h30/)); // FR: the short name on a phone
    const s=await stored(page);
    await reopenAt(page,s.startTime-30*60000,fr);
-   await expect(next).toHaveAccessibleName(new RegExp(L('Go to: Start Dough · 5:30pm','Aller à : Pétrir la pâte · 17h30').replace(/[.*+?^${}()|[\]\\]/g,'\\$&'))); // round 55: the name starts with the words shown, then the full step
-   await expect(next).toContainText(L('5:30pm','17h30'));
+   // Round 61 (5): Start Dough's card opens here, not yet due: the button is the section's way on (no "Go to" the open card).
+   await expect(openStep(page)).toHaveCount(1);
+   await expect(next).toHaveCount(0);
+   await expect(page.locator('[data-to-oven]:visible')).toBeVisible();
    // At the mix, tick it; it folds once the clock is past it.
    await reopenAt(page,s.startTime+5*60000,fr);
    await expect(openStep(page)).toHaveCount(1);
@@ -86,15 +89,14 @@ for(const lang of ['en','fr']){
    await reopenAt(page,SGT('2026-12-12T16:45'),fr);
    // The only card open is the take-out itself, due within 30 minutes (no old card).
    await expect(openStep(page)).toHaveAttribute('data-guide-title',L('Take the dough out of the fridge','Sortir les pâtons'));
-   await expect(next).toHaveAccessibleName(new RegExp(L('Go to: Take the dough out of the fridge · 5:15pm','Aller à : Sortir les pâtons · 17h15').replace(/[.*+?^${}()|[\]\\]/g,'\\$&'))); // round 55: the name starts with the words shown, then the full step
-   await expect(next).toContainText(L('5:15pm','17h15'));
-   expect(await next.evaluate(b=>b.getBoundingClientRect().height<=64)).toBe(true);
+   // Round 61 (5): its card open and not yet due, the button is the way on (no "Go to" the open card).
+   await expect(next).toHaveCount(0);
+   await expect(page.locator('[data-to-oven]:visible')).toBeVisible();
    // 5: steps behind the clock read as one line each.
    // Round 50 (3): a finished day folds under its header; opened, its steps read as one line each.
    const day=page.locator('[data-day-fold]:visible');if(await day.count())await day.first().tap();
    expect(await page.locator('[data-step-folded]:visible').count()).toBeGreaterThan(2);
    await expect(page.locator('[data-step-folded]:visible').first()).toContainText(L('Done','Terminé'));
-   await next.tap();
    await expect(openStep(page)).toHaveAttribute('data-guide-title',L('Take the dough out of the fridge','Sortir les pâtons'));
    await noOverflow(page);
    expect(errors).toEqual([]);

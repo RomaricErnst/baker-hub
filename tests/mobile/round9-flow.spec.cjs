@@ -1,3 +1,4 @@
+// Round 61h: storage cleared → the one-time pointers seeded as seen again (bh_pointers_v1), as the config does.
 const {test,expect}=require('../../.ci-tools/node_modules/@playwright/test');
 
 // Round 9 (22 Nov 2026, flow and display track; FINDINGS round 8 A, E, S3, S5).
@@ -12,10 +13,10 @@ test.use({timezoneId:'Europe/Paris',actionTimeout:20000});
 
 const L={
  en:{root:'/',bread:/^Bread/,kitchen:/^Temperature where the dough rests/,bakeLabel:'Bake date and time',generate:/^Generate my recipe/,choices:/My choices/,customize:'Customize my bake',
-  dough:'Edit: Fine-tune the dough',pref:'Edit: Preferment',yeast:'Edit: Yeast',why:'Why this value?',update:'Update recipe',back:'Back to Recipe',sum:'Style 68% · oven +3 → 71%',salt:'2.2',
+  dough:'Edit: Fine-tune the dough',pref:'Edit: Preferment',yeast:'Edit: Yeast',why:'Why this value?',update:'Update recipe',back:'Back to Recipe',sum:'This style starts at 68%. Your oven adds 3 points: 71%.' /* round 61 (13): the sum in words */,salt:'2.2',
   water:'71%',plan:/^Your plan$/,direct:/^Direct dough/,instant:/^Instant dry yeast/},
  fr:{root:'/fr',bread:/^Pain/,kitchen:/^Température/,bakeLabel:'Date et heure de cuisson',generate:/^Générer ma recette/,choices:/Mes choix/,customize:'Personnaliser ma fournée',
-  dough:'Modifier : Peaufiner la pâte',pref:'Modifier : Préferment',yeast:'Modifier : Levure',why:'Pourquoi cette valeur ?',update:'Mettre à jour la recette',back:'Retour à la recette',sum:'Style 68 % · four +3 → 71 %',salt:'2,2',
+  dough:'Modifier : Peaufiner la pâte',pref:'Modifier : Préferment',yeast:'Modifier : Levure',why:'Pourquoi cette valeur ?',update:'Mettre à jour la recette',back:'Retour à la recette',sum:'Ce style part de 68\u202f%. Votre four ajoute 3 points\u00a0: 71\u202f%.',salt:'2,2',
   water:'71 %',plan:/^Votre plan$/,direct:/^Pâte directe/,instant:/^Levure sèche instantanée/},
 };
 
@@ -25,7 +26,7 @@ async function simpleThomas(page,locale){
  const busy={version:1,blockers:{sleep:{enabled:true,from:'23:00',to:'07:00'},work:{enabled:false,from:'09:00',to:'18:00'}}};
  await page.clock.install({time:new Date('2026-11-26T18:30:00Z')});
  await page.route('http://127.0.0.1:54321/**',r=>r.fulfill({status:401,contentType:'application/json',body:'{}'}));
- await page.addInitScript(([b])=>{if(sessionStorage.getItem('r9-seeded'))return;sessionStorage.setItem('r9-seeded','1');localStorage.clear();localStorage.setItem('bh_profile_v1',b);},[JSON.stringify(busy)]);
+ await page.addInitScript(([b])=>{if(sessionStorage.getItem('r9-seeded'))return;sessionStorage.setItem('r9-seeded','1');localStorage.clear();localStorage.setItem('bh_pointers_v1','all');localStorage.setItem('bh_profile_v1',b);},[JSON.stringify(busy)]);
  await page.goto(l.root);
  await page.getByRole('button',{name:l.bread}).first().tap();
  await page.getByRole('button',{name:/^Baguette/}).first().tap();

@@ -368,8 +368,12 @@ export function busyStepsLine(model: BakeLineModel, blocks: readonly LineBlock[]
   const shown = blocks.filter(b => +b.to > from && +b.from < to);
   if (!shown.length) return null;
   const n = count ?? model.rows.filter(r => r.busy).length;
-  const kinds = new Set(shown.map(b => busyKind(b.label ?? '')));
-  const labels = [...new Set(shown.map(b => b.label ?? ''))];
+  // Round 61 (item 14, Julien: "3 steps while you sleep or at work" for three steps all at work): with steps in busy
+  // times, the words name the busy times those steps fall in (the line's busy rows); with none, every busy time shown.
+  const hitBlocks = n > 0 ? shown.filter(b => model.rows.some(r => r.busy && +r.at >= +b.from && +r.at < +b.to)) : [];
+  const named = hitBlocks.length ? hitBlocks : shown;
+  const kinds = new Set(named.map(b => busyKind(b.label ?? '')));
+  const labels = [...new Set(named.map(b => b.label ?? ''))];
   const kind = kinds.size === 1 ? [...kinds][0] : 'mixed';
   let where: string;
   if (kind === 'sleep') where = fr ? 'pendant votre sommeil' : 'while you sleep';

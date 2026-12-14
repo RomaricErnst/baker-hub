@@ -14,7 +14,7 @@ const guide=read('app/components/BakeGuide.tsx'),page=read('app/[locale]/page.ts
 
 test('(a) bake day: the forward until the hour, the oven rows in place, Baking & serving a list, no empty step bar',()=>{
   a.match(guide,/export const PREP_JUMP_AHEAD_MS = 60 \* 60000;/);
-  a.match(guide,/if \(!dueNow && target\.at - now > PREP_JUMP_AHEAD_MS\) \{/);
+  a.match(guide,/if \(!dueNow && \(\(target\.at - now > PREP_JUMP_AHEAD_MS && !farDay\)/ /* round 61 (items 5, 7): a later day is named; an open card is the way on */);
   a.match(guide,/useState\(phase \? 0 : 1\)/);
   a.doesNotMatch(guide,/'in Baking & serving'|'dans Cuisson & service'/);
   a.match(guide,/\{\(!overview \|\| preview \|\| \(batchCompletion && !done\)\) && <div className="bh-guide-actions"/);
@@ -34,17 +34,19 @@ test('(c) Customize after Simple walks the Custom pages; Update recipe on Fine-t
 });
 
 test('(d) Maestro: the flour\'s water range and the typed yeast; a finished bake\'s context',()=>{
-  a.deepEqual(M.catalogueWaterRange('Caputo Nuvola'),[62,68]);
+  // Round 61 (item 1): only a mill-published range (Nuvola's 62–68 % is the catalogue's estimate).
+  a.equal(M.catalogueWaterRange('Caputo Nuvola'),null);
+  a.deepEqual(M.catalogueWaterRange('Petra 5063'),[55,70]);
   a.equal(M.catalogueWaterRange('Unknown flour'),null);
-  const facts=M.maestroBakerFacts({flourName:'Caputo Nuvola',hydrationPct:60,yeast:{typedPct:0.17,calculatedPct:0.45,applied:false,name:'instant'}});
-  a.match(facts,/FLOUR WATER: Caputo Nuvola is listed at 62–68% water .*this recipe uses 60%\./);
+  const facts=M.maestroBakerFacts({flourName:'Petra 5063',hydrationPct:60,yeast:{typedPct:0.17,calculatedPct:0.45,applied:false,name:'instant'}});
+  a.match(facts,/FLOUR WATER: Petra 5063's mill suggests 55–70% water; this recipe uses 60%\./);
   a.match(facts,/YEAST THE BAKER TYPED: 0\.17% instant; calculated for this plan: 0\.45%; no plan held the typed amount/);
   a.equal(M.maestroBakerFacts({flourName:null,hydrationPct:60}),'');
   const ctx=M.journalMaestroContext({styleKey:'neapolitan',numItems:4,itemWeight:260,kitchenTemp:19,rating:2,note:'balls flattened',
-    session:{prefermentType:'none',fridgeTemp:6,ovenType:'home_oven_standard',mixerType:'hand',yeastType:'instant',flourBlend:{brandProduct:'Caputo Nuvola'},
+    session:{prefermentType:'none',fridgeTemp:6,ovenType:'home_oven_standard',mixerType:'hand',yeastType:'instant',flourBlend:{brandProduct:'Petra 5063'},
       computedRecipe:{flour:600,water:390,salt:17,hydration:65,yeastGrams:0.9,coldH:24,rtH:3,timelineSteps:[{time:Date.parse('2026-12-10T10:00Z'),label:'Start Dough'}]}}});
   a.match(ctx,/THIS BAKE IS FINISHED/);a.match(ctx,/hydration 65%/);a.match(ctx,/BAKER'S RATING: 2\/5/);a.match(ctx,/BAKER'S NOTE: balls flattened/);
-  a.match(ctx,/FLOUR WATER: Caputo Nuvola is listed at 62–68%/);
+  a.match(ctx,/FLOUR WATER: Petra 5063's mill suggests 55–70%/);
   // The Recipe keeps Fine-tune's verdict as one line of its note.
   a.match(page,/This recipe uses the calculated \$\{bakerPct\(used,fr\)\}\./);
   a.match(read('app/components/BakeJournal.tsx'),/data-journal-ask-open/);
@@ -81,8 +83,10 @@ test('(h) small defects: barely warm far above a cold kitchen; French spacing; �
 });
 
 test('(j) the pointers: once, after the first recipe',()=>{
-  a.match(page,/const CONTROLS_HINT_KEY = 'bh_controls_hint_v1';/);
-  a.match(page,/'Tap to move around your bake'/);
-  a.match(page,/'New bake, your bakes, sharing and settings'/);
-  a.match(page,/'Nouvelle fournée, vos fournées, partage et réglages'/);
+  // Round 61h (owner, option B): the card became anchored pointers (tests/round61h.test.cjs); its strings moved there.
+  const pointers=read('app/utils/pointers.ts');
+  a.match(pointers,/LEGACY_CONTROLS_HINT_KEY = 'bh_controls_hint_v1'/);
+  a.match(pointers,/'Tap to move around your bake'/);
+  a.match(pointers,/'New bake, your bakes, sharing and settings'/);
+  a.match(pointers,/'Nouvelle fournée, vos fournées, partage et réglages'/);
 });

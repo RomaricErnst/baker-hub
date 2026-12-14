@@ -31,14 +31,20 @@ test('evening mix, bulk ends before the night: shape at the end of bulk and cold
  }
 });
 
-test('her 19 °C kitchen: the modelled bulk (20 % levain) runs past 23:00 from an after-work mix, and the clash stays visible',()=>{
+test('her 19 °C kitchen: the modelled bulk (20 % levain) would run past 23:00 from an after-work mix; the bulk retard ends it in the fridge at bedtime',()=>{
  const mix=new Date(2026,10,20,18,0);
- const s=build(19,mix);
- assert.ok(s.bulkFermHours>6.5,'pain au levain bulk at 19 °C with 20 % levain');
- const bulkEnd=+s.bulkFermStart+s.bulkFermHours*H;
- assert.ok(bulkEnd>+new Date(2026,10,20,23,0));
- // No slot is invented: the night-time step is reported, not hidden.
- assert.ok(findAvailabilityConflicts(s.availabilityActions,blocks).length>0);
+ // Without busy times the modelled bulk runs its full length (it would end after 23:00).
+ const free=utils.buildSchedule(mix,bake,[],19,45,'no_knead','pain_levain',1,1,true,utils.starterBulkFactor(20,19));
+ assert.ok(free.bulkFermHours>6.5,'pain au levain bulk at 19 °C with 20 % levain');
+ // Round 61e (item 1, owner 14 Dec 2026): Custom ('hot', this call's default) takes the bedtime bulk retard too when a night
+ // busy time starts inside the window (it was Simple's only, round 28 B2): the bulk ends in the fridge at 23:00 (at least
+ // half of it has run), the dough is shaped on waking, and the night clash is gone instead of reported.
+ for(const ladder of ['hot','all']){
+  const s=utils.buildSchedule(mix,bake,blocks,19,45,'no_knead','pain_levain',1,1,true,utils.starterBulkFactor(20,19),undefined,ladder);
+  assert.equal(+s.coldRetardStart,+new Date(2026,10,20,23,0),ladder);
+  assert.equal(s.coldRetard2Start,null,ladder+': one fridge spell');
+  assert.deepEqual(findAvailabilityConflicts(s.availabilityActions,blocks).map(c=>c.action.id),[],ladder);
+ }
 });
 
 test('a free shaping slot after the bulk cold keeps the two fridge spells',()=>{

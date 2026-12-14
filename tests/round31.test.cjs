@@ -86,7 +86,8 @@ test('1: today’s date and the step’s date go to Maestro, and the prompt forb
   assert.match(sys, /Never convert grams into spoons, cups or millilitres yourself/);
   assert.match(sys, /Do not compare the protein of flours, or say one has more or less protein than another, unless the context gives a protein value for each/);
   const guide = read('app/components/BakeGuide.tsx');
-  assert.match(guide, /now: maestroWhen\(new Date\(\)\), stepAt: stepAt !== undefined \? maestroStepWhen\(new Date\(stepAt\), new Date\(\)\) : undefined/);
+  // Round 61 (item 1): the baker's clock (locale) goes with the times.
+  assert.match(guide, /now: maestroWhen\(new Date\(\), l\), stepAt: stepAt !== undefined \? maestroStepWhen\(new Date\(stepAt\), new Date\(\), l\) : undefined/);
   // Round 42 (1): the question box opens from the step footer's Ask chip.
   assert.match(guide, /<AskMaestro stepId=\{\(askSpec \?\? \{ id: 'step', title \}\)\.id\}[\s\S]{0,400}autoFocus stepAt=\{at\}/);
 });

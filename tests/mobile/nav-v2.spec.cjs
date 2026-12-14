@@ -179,14 +179,11 @@ for(const bread of [false,true])test(`English generated ${bread?'bread':'pizza'}
    // Round 46 (B): one list; a step opens in place (no tick). Round 52 (1): the button names the due step, else the next
    // one, also once its card is open: a second tap keeps that step (it walked ahead with "Then: …").
    const open=openPrepStep(page);
-   const named=await page.locator('[data-prep-next]').getAttribute('data-prep-next-step');
-   await page.locator('[data-prep-next]').tap();
+   // Round 61 (5): the next step's card opens here before it is due, so the one button is the section's way on
+   // ("Go to: <the open card>" did nothing); nothing is ticked.
    await expect(open).toHaveCount(1);
-   const first=await open.getAttribute('data-guide-title');
-   await expect(page.locator('[data-prep-next]')).toHaveAttribute('data-prep-next-step',named);
-   await page.locator('[data-prep-next]').tap();
-   await expect(open).toHaveCount(1);
-   await expect(open).toHaveAttribute('data-guide-title',first);
+   await expect(page.locator('[data-prep-next]')).toHaveCount(0);
+   await expect(page.locator('[data-to-oven]:visible, [data-prep-fillings]:visible')).toHaveCount(1);
    await expect(open.locator('[data-guide-done="true"]')).toHaveCount(0);
   }
  }
@@ -729,14 +726,12 @@ for(const bread of [false,true])test(`clean preparation ${bread?'bread':'pizza'}
  // Round 46 (B): one progression, no pager: no step numbers, no "Vue d’ensemble"; a step opens in place.
  await expect(page.locator('.bh-local-progress')).toBeEmpty();
  const current=openPrepStep(page);
- await page.locator('[data-prep-next]').tap();
+ // Round 61 (5): 30 min before the start its card is open here, not yet due: the button is the section's way on.
  await expect(current).toHaveCount(1);
+ await expect(page.locator('[data-prep-next]')).toHaveCount(0);
+ await expect(page.locator('[data-to-oven]:visible, [data-prep-fillings]:visible')).toHaveCount(1);
  await expect(page.locator('.bh-local-progress')).not.toContainText(/Étape \d/);
  expect(await page.locator('[data-guide-phase="preparation"]:visible').count()).toBeGreaterThan(1);
- const firstTitle=await current.getAttribute('data-guide-title');
- // Round 52 (1): the button keeps naming the due (or next) step while its card is open.
- await page.locator('[data-prep-next]').tap();
- await expect(current).toHaveAttribute('data-guide-title',firstTitle);
  // Tapping the open row closes it.
  await current.getByRole('button').first().tap();
  await expect(current).toHaveCount(0);

@@ -88,10 +88,15 @@ for(const lang of ['en','fr']){
    // 11: the tray and its oil on the spread step. 4: "Not yet" on the quarter grid.
    await expect(openStep(page).locator('[data-tray-size]')).toContainText(L(/^Tray about \d+ × \d+ cm \(\d+ × \d+ in\) · oil it with about \d tbsp olive oil/,/^Plaque d’environ \d+ × \d+ cm/));
    await expect(openStep(page).locator('[data-not-yet]')).toContainText(/:(00|15|30|45)|h(00|15|30|45)/);
-   // Round 52 (1): the open card is the next step: within the hour the button names it ("Go to: …", round 60 (a)).
+   // Round 61 (5): the open card is the next step: within the hour, not yet due, the button stays the way on (a "Go to"
+   // the open card did nothing); once due it is that card's own "Step done".
    await reopenAt(page,SGT('2026-12-12T08:45'),fr);
    await expect(openStep(page)).toHaveAttribute('data-guide-title',opened);
-   await expect(next).toHaveAccessibleName(new RegExp('^'+L('Go to: ','Aller à : ')));
+   await expect(next).toHaveCount(0);
+   await expect(page.locator('[data-to-oven]:visible, [data-prep-forward]:visible').first()).toBeVisible();
+   await reopenAt(page,SGT('2026-12-12T09:16'),fr);
+   await expect(openStep(page)).toHaveAttribute('data-guide-title',opened);
+   await expect(next).toHaveAccessibleName(new RegExp('^'+L('Step done: ','Étape faite : ')));
    expect(await next.getAttribute('aria-label')).toContain(opened);
    await noOverflow(page);
    await page.screenshot({path:test.info().outputPath(`r48-prep-${lang}.png`)});

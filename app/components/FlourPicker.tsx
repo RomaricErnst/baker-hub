@@ -9,6 +9,8 @@ import { archivedBlendSelections } from '../lib/flourRecovery';
 import { FLOUR_DB, type FlourEntry } from '@/lib/flourDatabase';
 import { strengthVsStyle, LONG_COLD_H } from '../utils/flourFit';
 import UnitInput from './UnitInput';
+import { recommendedFlourName } from '../lib/flourGuidance';
+import { prefersBroiler } from '../utils/ovenWords';
 import { formatPercent, usReader, ukReader, canadaReader } from '../utils/units';
 import { type RiseBand } from '../utils/riseBand';
 import { type RecentFlour, flourKey, blendParts, flourDay, flourDate, recentFloursTitle } from '../utils/recentFlours';
@@ -953,8 +955,10 @@ export default function FlourPicker({ blend, onBlendChange, bakeType = 'pizza', 
   // A first-timer who has picked nothing reads the style's default once, by its full name, above the search; a
   // style's starting blend says so in its own sentence (STARTING_BLEND_TEXT).
   const listShown = listAvailable && (recent.length > 0 || chosen || !!blend.brandProduct);
+  // Round 61 (item 19, Sam: Simple's New York recipe read "Strong bread flour" and Custom's flour page "Pizza flour 00"): the
+  // default named here is the one the recipe and the shopping list name for the style.
   const defaultName = !listShown && !chosen && !blend.brandProduct && !(styleKey && STARTING_BLEND_TEXT[styleKey])
-    ? blendParts(blend, locale).map(p => p.name).join(' + ') : '';
+    ? (styleKey ? recommendedFlourName(styleKey, locale, prefersBroiler()) : blendParts(blend, locale).map(p => p.name).join(' + ')) : '';
   return (
     <div ref={selectionRef} data-flour-view={shownView}>
       {styleKey && STARTING_BLEND_TEXT[styleKey] && <p style={{fontSize:14,lineHeight:1.5,marginBottom:12}}>{STARTING_BLEND_TEXT[styleKey][isFr?'fr':'en']}</p>}

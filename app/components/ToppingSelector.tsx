@@ -1,6 +1,7 @@
 'use client';
-import { NY_TOPPING_AREA } from '../lib/toppingDatabase';
-import { defaultShoppingLocation, browserLanguage } from '../utils/units';
+import { toppingMultiplier } from '../lib/toppingDatabase';
+import { defaultShoppingLocation, browserLanguage, usEnglish } from '../utils/units';
+import { pizzaStory } from '../lib/toppingDatabase';
 import { BackLabel } from './BackLabel';
 import { pizzaShoppingWeightNote } from '../lib/ingredientWeights';
 import { useState, useMemo, useEffect, useRef } from 'react';
@@ -404,7 +405,7 @@ function PizzaCard({ pizza, qty, locale, onQtyChange, onTap, styleKey }: {
   onTap: () => void;
 }) {
   const l = locale as 'en' | 'fr';
-  const name = pizza.name[l] ?? pizza.name.en;
+  const name = usEnglish(pizza.name[l] ?? pizza.name.en, l);
 
   return (
     // Round 31, item 6 (screen reader: the card was a button holding the "+ Margherita" button): the card is a plain
@@ -448,7 +449,7 @@ function PizzaCard({ pizza, qty, locale, onQtyChange, onTap, styleKey }: {
           {/* Row 2: story tagline — 2 line max */}
           {pizza.story && (
             <div style={{ fontSize: '14px', color: '#6b6058', lineHeight: 1.45, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical' as const, overflow: 'hidden' }}>
-              {pizza.story[l] ?? pizza.story.en}
+              {pizzaStory(pizza, l, styleKey)}
             </div>
           )}
           {/* Row 3: occasion tags · wine pairing · time · qty controls */}
@@ -484,9 +485,9 @@ export function PizzaIngredientDetails({pizza,locale,styleKey}: {pizza: Pizza; l
         {ingredients.map(ingredient => {
           const note = stylePrepNote(ingredient, style) || ingredient.prepNote;
           const quantity = ingredient.qtyPerPizza;
-          const multiplier = style ? ingredient.qtyMultiplierByStyle?.[style] ?? (style === 'newyork' ? NY_TOPPING_AREA : 1) : 1;
+          const multiplier = toppingMultiplier(ingredient, style);
           return <div key={ingredient.id} style={{padding:'8px 0',borderBottom:'1px solid var(--border)'}}>
-            <div style={{display:'flex',justifyContent:'space-between',gap:12,fontSize:14}}><strong>{ingredient.name[l]}</strong><span style={{whiteSpace:'nowrap',flexShrink:0}}>{quantity ? pizzaQty(quantity.amount * multiplier,quantity.unit,locale) : ''}</span></div>
+            <div style={{display:'flex',justifyContent:'space-between',gap:12,fontSize:14}}><strong>{usEnglish(ingredient.name[l], l)}</strong><span style={{whiteSpace:'nowrap',flexShrink:0}}>{quantity ? pizzaQty(quantity.amount * multiplier,quantity.unit,locale) : ''}</span></div>
             {note && <p style={{fontSize:13,lineHeight:1.5,margin:'4px 0'}}>{note[l]}</p>}
           </div>;
         })}
@@ -590,7 +591,7 @@ export function PizzaSheet({ pizza, qty, locale, styleKey, onQtyChange, onClose 
         >
           {/* The visible handle says the header drags down to close, as on Bake's sheet. */}
           <span data-sheet-handle aria-hidden="true" style={{position:'absolute',top:6,left:'50%',transform:'translateX(-50%)',width:38,height:4,borderRadius:2,background:'#E0D8CC'}} />
-          <strong style={{...SHEET_TITLE,flex:1,minWidth:0}}>{pizza.name[l] ?? pizza.name.en}</strong>
+          <strong style={{...SHEET_TITLE,flex:1,minWidth:0}}>{usEnglish(pizza.name[l] ?? pizza.name.en, l)}</strong>
           <button
             type="button"
             onPointerDown={e => e.stopPropagation()}
@@ -843,6 +844,12 @@ const CHEAPER_DEFAULT: Record<string, { name: Locale; was: Locale }> = {
   san_marzano: { name: { en: 'Tinned tomatoes (whole or crushed)', fr: 'Tomates pelées en boîte' }, was: { en: 'The classic for Neapolitan pizza: sweeter, less acidic', fr: 'La classique de la napolitaine : plus douce, moins acide' } },
 };
 
+/** A topping's name as the shopping list buys it (round 61, item 20: Shopping bought "Tinned tomatoes" and the oven sheet
+ *  and Fillings asked for "San Marzano DOP tomatoes"): the cheaper default's name where there is one; American words. */
+export function toppingBuyName(ing: { id: string; name: Locale }, l: 'en' | 'fr'): string {
+  return usEnglish(CHEAPER_DEFAULT[ing.id]?.name[l] ?? ing.name[l] ?? ing.name.en, l);
+}
+
 export function buildShoppingList(
   qtys: Record<string, number>,
   locale: string,
@@ -878,9 +885,7 @@ export function buildShoppingList(
       }
       const item = ingredientMap[ing.id];
       if (ing.qtyPerPizza) {
-        const multiplier = styleKey
-          ? ((ing as import('../lib/toppingTypes').Ingredient).qtyMultiplierByStyle?.[styleKey as import('../lib/toppingTypes').StyleKey] ?? (styleKey === 'newyork' ? NY_TOPPING_AREA : 1))
-          : 1;
+        const multiplier = toppingMultiplier(ing as import('../lib/toppingTypes').Ingredient, styleKey);
         const prev = item.totalAmount ?? 0;
         item.totalAmount = prev + ing.qtyPerPizza.amount * qty * multiplier;
         // A counted piece with its own noun reads as one amount: "2 cloves", not "2 pcs" over "cloves".
@@ -889,7 +894,7 @@ export function buildShoppingList(
         item.qtyNote = counted ? undefined : spoonTotalNote(l === 'fr' ? ing.qtyPerPizza.noteFR : ing.qtyPerPizza.noteEN, ing.qtyPerPizza.amount, item.totalAmount, ing.qtyPerPizza.unit, l === 'fr')
           ?? shoppingSpoonNote(l === 'fr' ? ing.qtyPerPizza.noteFR : ing.qtyPerPizza.noteEN, l === 'fr');
       }
-      const pizzaName = pizza.name[l] ?? pizza.name.en;
+      const pizzaName = usEnglish(pizza.name[l] ?? pizza.name.en, l);
       if (!item.pizzaCount[pizzaName]) item.pizzaCount[pizzaName] = 0;
       item.pizzaCount[pizzaName] += qty;
     });
@@ -1084,7 +1089,7 @@ function ShoppingList({ qtys, locale, numItems, styleKey, recipeIngredients: rec
       text += `${section.label.toUpperCase()}\n`;
       section.items.forEach(item => {
         const tick = ticked[item.id] ? '✓' : '';
-        const name = item.name[l] ?? item.name.en;
+        const name = usEnglish(item.name[l] ?? item.name.en, l);
         const qty = item.totalAmount && item.unit ? formatQty(item.totalAmount, item.unit, locale) : '';
         text += `${tick} ${name}${qty ? '  —  ' + qty : ''}${item.qtyNote?' · '+item.qtyNote:''}\n`;
       });
@@ -1184,7 +1189,7 @@ function ShoppingList({ qtys, locale, numItems, styleKey, recipeIngredients: rec
   const currentLocation = LOCATIONS.find(loc => loc.key === shoppingLocation);
   const currentLocationLabel = (l === 'fr' ? currentLocation?.labelFr : currentLocation?.label) ?? 'International';
   const renderShopItem = (item: (typeof sections)[number]['items'][number]) => {
-              const name = item.name[l] ?? item.name.en;
+              const name = usEnglish(item.name[l] ?? item.name.en, l);
               const isTicked = ticked[item.id] ?? false;
               const help = ingredientHelpData(item, shoppingLocation, l);
 
@@ -2595,7 +2600,7 @@ export default function ToppingSelector({ locale, numItems, activePill, onPillCh
                     return (
                       <div key={pizzaId} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '12px 16px', borderBottom: '0.5px solid #F0EAE3' }}>
                         <span style={{ fontSize: '15px', color: 'var(--char)', fontFamily: 'var(--font-ui)', flex: 1 }}>
-                          {pizza.name[l] ?? pizza.name.en}
+                          {usEnglish(pizza.name[l] ?? pizza.name.en, l)}
                         </span>
                         <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
                           <button aria-label={`− ${pizza.name[l] ?? pizza.name.en}`} onClick={() => changeQty(pizzaId, -1)} style={{ width: '44px', height: '44px', flexShrink: 0, borderRadius: '50%', border: '1px solid #E0D8CF', background: '#FDFBF7', cursor: 'pointer', fontSize: '15px', display: 'flex', alignItems: 'center', justifyContent: 'center', lineHeight: 1 }}>−</button>

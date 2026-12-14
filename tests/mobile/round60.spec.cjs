@@ -55,13 +55,7 @@ for(const lang of ['en','fr']){
    const errors=[];page.on('pageerror',e=>errors.push(e.message));
    await start(page,SGT('2026-12-10T10:00'),lang);
    await neapolitan(page,fr,'2026-12-11T19:30');
-   // (j) The pointers, once, after the first recipe.
-   const hint=page.locator('[data-controls-hint]');
-   await expect(hint).toBeVisible();
-   await expect(hint).toContainText(L('Tap to move around your bake','Touchez pour naviguer dans votre fournée'));
-   await expect(hint).toContainText(L('New bake, your bakes, sharing and settings','Nouvelle fournée, vos fournées, partage et réglages'));
-   await hint.locator('[data-controls-hint-ok]').tap();
-   await expect(hint).toHaveCount(0);
+   // (j) Round 61h: the card became one-time pointers, seen from the start in the phone suite (round61h.spec shows them).
    // (b) Your plan: a last row to the whole list; a row opens its step in Preparation.
    const all=page.locator('[data-plan-all-prep]');
    await expect(all).toHaveText(fr?/^Les \d+ étapes · Préparation →$/:/^All \d+ steps · Preparation →$/);
@@ -89,8 +83,14 @@ for(const lang of ['en','fr']){
    // Within the hour: "Go to: Start Dough · …"; the pointers never come back.
    await reopenAt(page,SGT('2026-12-10T17:00'),fr);
    if(!(await page.locator('[data-prep-count-slot]').count()))await toSection(page,fr?/^Préparation/:/^Preparation/);
-   await expect(page.locator('[data-prep-next]:visible').first()).toHaveAccessibleName(fr?/^Aller à : /:/^Go to: /);
-   await expect(page.locator('[data-controls-hint]')).toHaveCount(0);
+   // Round 61 (5): Start Dough's card opens here, so within the hour (not yet due) the button stays the way on; once due
+   // it is that card's own "Step done" ("Go to: Start Dough ↓" with the card on screen did nothing).
+   await expect(page.locator('section[data-guide-phase="preparation"]:visible [id^="bake-step-"]').first()).toBeVisible();
+   await expect(page.locator('[data-to-oven]:visible')).toBeVisible();
+   await reopenAt(page,SGT('2026-12-10T17:31'),fr);
+   if(!(await page.locator('[data-prep-count-slot]').count()))await toSection(page,fr?/^Préparation/:/^Preparation/);
+   await expect(page.locator('[data-prep-next]:visible').first()).toHaveAccessibleName(fr?/^Étape faite : /:/^Step done: Start Dough$/);
+   await expect(page.locator('[data-pointer]')).toHaveCount(0); // round 61h: no pointer in a suite that starts with them seen
    expect(errors).toEqual([]);
   });
 

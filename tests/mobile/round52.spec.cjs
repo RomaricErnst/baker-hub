@@ -62,12 +62,13 @@ for(const lang of ['en','fr']){
    await expect(page.locator('[data-weekday-line]')).toHaveCount(0);
    const s=await stored(page);
    const mix=s.startTime;
-   // Before the mix (30 min): the mix is named, ahead.
+   // Round 61 (5): before the mix (30 min) its card is open here, not yet due: the button is the way on (no "Go to" the
+   // open card); at the mix, the card's own "Step done: Start Dough".
    await reopenAt(page,mix-30*60000,fr);
-   await expect(nextBtn(page)).toHaveAccessibleName(new RegExp('^'+L('Go to: Start Dough','Aller à : Pétrir la pâte')));
-   // At the mix, its card open: the button still names it (it named the step after it), "Now".
+   await expect(nextBtn(page)).toHaveCount(0);
+   await expect(page.locator('[data-to-oven]:visible, [data-prep-forward]:visible, [data-prep-fillings]:visible').first()).toBeVisible();
    await reopenAt(page,mix+5*60000,fr);
-   await expect(nextBtn(page)).toHaveAccessibleName(new RegExp('^'+L('Now: Start Dough','Maintenant : Pétrir la pâte')));
+   await expect(nextBtn(page)).toHaveAccessibleName(new RegExp('^'+L('Step done: Start Dough','Étape faite : Pétrir la pâte')));
    await expect(page.locator('[data-strip-start]')).toHaveText(L(/^Mix /,/^Pétrissage /));
    // Each fold at its time: the bar and the button name it; ticking it moves both on.
    const folds=await page.evaluate(()=>[...document.querySelectorAll('[data-fold-tick]')].map(e=>e.getAttribute('data-fold-tick')));
@@ -121,10 +122,13 @@ for(const lang of ['en','fr']){
     test.setTimeout(200000);
     const errors=[];page.on('pageerror',e=>errors.push(e.message));
     await openFixture(page,'r52-nantes-biga.json',Date.parse('2026-12-08T17:30:00+01:00'),lang);
+    // Round 61 (5): within the hour, the step's card open and not yet due: the button is the way on (no "Go to" the open card).
     await reopenAt(page,Date.parse('2026-12-08T17:30:00+01:00'),fr);
-    await expect(nextBtn(page)).toHaveAccessibleName(new RegExp('^'+L('Go to: Make (your )?Biga','Aller à : Préparer la biga')));
+    await expect(nextBtn(page)).toHaveCount(0);
+    await expect(page.locator('[data-to-oven]:visible, [data-prep-forward]:visible, [data-prep-fillings]:visible').first()).toBeVisible();
     await reopenAt(page,Date.parse('2026-12-10T17:10:00+01:00'),fr);
-    await expect(nextBtn(page)).toHaveAccessibleName(new RegExp('^'+L('Go to: Start Dough','Aller à : Pétrir la pâte')));
+    await expect(nextBtn(page)).toHaveCount(0);
+    await expect(page.locator('[data-to-oven]:visible, [data-prep-forward]:visible, [data-prep-fillings]:visible').first()).toBeVisible();
     // Fold 1 a few minutes late, then fold 2: each Now in turn, never skipped.
     await reopenAt(page,Date.parse('2026-12-10T19:20:00+01:00'),fr);
     await expect(nextBtn(page)).toHaveAccessibleName(new RegExp('^'+L('Now: Fold 1','Maintenant : Rabat 1')));

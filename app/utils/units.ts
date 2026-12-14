@@ -190,3 +190,39 @@ export function ukOvenText(text: string): string {
 export function fahrenheitFirst(text: string): string {
   return text.replace(/(\d+(?:–\d+)?)([\s\u00a0\u202f]?)°C[\s\u00a0]?\/[\s\u00a0]?(\d+(?:–\d+)?)([\s\u00a0\u202f]?)°F/g, '$3$4°F / $1$2°C');
 }
+
+// ── Round 61 (item 17): an American reader's words and an imperial reader's measures in running text ───────────────
+/** True when the baker reads US ingredient names (the menu's choice, else the browser's en-US). */
+export function usNamesReader(): boolean { return typeof window !== 'undefined' && shoppingPlace() === 'us'; }
+const US_SPELLING: [RegExp, string][] = [
+  [/\bcourgettes\b/g, 'zucchini'], [/\bCourgettes\b/g, 'Zucchini'], [/\bcourgette\b/g, 'zucchini'], [/\bCourgette\b/g, 'Zucchini'],
+  [/\baubergines\b/g, 'eggplants'], [/\bAubergines\b/g, 'Eggplants'], [/\baubergine\b/g, 'eggplant'], [/\bAubergine\b/g, 'Eggplant'],
+  [/\bchillies\b/g, 'chiles'], [/\bChillies\b/g, 'Chiles'], [/\bchilli\b/g, 'chili'], [/\bChilli\b/g, 'Chili'],
+  [/\bcentre\b/g, 'center'], [/\bCentre\b/g, 'Center'], [/\bcentres\b/g, 'centers'],
+  [/\bfavourite\b/g, 'favorite'], [/\bFavourite\b/g, 'Favorite'], [/\bflavour/g, 'flavor'], [/\bFlavour/g, 'Flavor'], [/\bcolour/g, 'color'],
+];
+/** English text in American spelling and names (Dana, Chicago: "courgette, aubergine", "chilli", "centre",
+ *  "America's favourite"). French text and other readers' English are returned as is. */
+export function usEnglish(text: string, locale = 'en', us = usNamesReader()): string {
+  if (!us || locale.startsWith('fr') || !text) return text;
+  let out = text;
+  for (const [re, to] of US_SPELLING) out = out.replace(re, to);
+  return out;
+}
+const EIGHTHS = ['', '⅛', '¼', '⅜', '½', '⅝', '¾', '⅞'];
+function inches(cm: number): string {
+  const e = Math.max(1, Math.round(cm / 2.54 * 8));
+  const whole = Math.floor(e / 8), frac = EIGHTHS[e % 8];
+  return whole ? `${whole}${frac ? ` ${frac}` : ''}` : frac;
+}
+/** Running text for an imperial reader (round 61, item 17: the Bake step read "about 1 cm deep", "reaches 96–98°C"): a
+ *  lone °C value or range becomes °F (a "°F / °C" pair is left as it is), centimetres become inches on the ⅛ grid. */
+export function imperialRunningText(text: string): string {
+  const f = (c: string) => String(Math.round(Number(c) * 9 / 5 + 32));
+  return text
+    .replace(/(?<![\/\d][\s  ]?)(?<!\/)(\d+)(?:–(\d+))?[\s  ]?°C(?![\s ]?\/)/g, (_m, a: string, b?: string) => b ? `${f(a)}–${f(b)}°F` : `${f(a)}°F`)
+    .replace(/(\d+(?:[.,]\d+)?)(?:–(\d+(?:[.,]\d+)?))?[\s  ]?cm\b/g, (_m, a: string, b?: string) => {
+      const n = (v: string) => Number(v.replace(',', '.'));
+      return b ? `${inches(n(a))}–${inches(n(b))} in` : `${inches(n(a))} in`;
+    });
+}

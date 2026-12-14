@@ -842,3 +842,7 @@ html.bh-large-text .bh-bar-short { display: none !important; }
    Generate behind it turns plain). */
 .bh-decision-sheet [data-simple-decision] .bh-plan-option:first-of-type { background: var(--terra) !important; border-color: var(--terra) !important; color: #fff !important; }
 .bh-decision-sheet [data-simple-decision] .bh-plan-option:first-of-type small { color: rgba(255,255,255,.88); }
+
+/* Round 61h: the one-time pointers fade in, except with reduced motion. */
+@keyframes bh-pointer-in { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: no-preference) { .bh-pointer { animation: bh-pointer-in .2s ease-out; } }

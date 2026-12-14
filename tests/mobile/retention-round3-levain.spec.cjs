@@ -1,3 +1,4 @@
+// Round 61h: storage cleared → the one-time pointers seeded as seen again (bh_pointers_v1), as the config does.
 const {test,expect}=require('../../.ci-tools/node_modules/@playwright/test');
 const fs=require('node:fs'),path=require('node:path');
 
@@ -17,7 +18,7 @@ test.use({timezoneId:'Europe/London',locale:'en-GB'});
 async function open(page,at){
  await page.clock.install({time:new Date(at)});
  await page.route('http://127.0.0.1:54321/**',r=>r.fulfill({status:401,contentType:'application/json',body:'{}'}));
- await page.addInitScript(([s])=>{if(sessionStorage.getItem('r3-seeded'))return;sessionStorage.setItem('r3-seeded','1');localStorage.clear();for(const k in s)localStorage.setItem(k,s[k]);},[storage]);
+ await page.addInitScript(([s])=>{if(sessionStorage.getItem('r3-seeded'))return;sessionStorage.setItem('r3-seeded','1');localStorage.clear();localStorage.setItem('bh_pointers_v1','all');for(const k in s)localStorage.setItem(k,s[k]);},[storage]);
  await page.goto('/');
  // One bake under way: home keeps the single Resume card.
  await page.getByRole('button',{name:'Resume →',exact:true}).tap();
@@ -34,8 +35,8 @@ async function recordLateFeed(page){
  await status.getByRole('button',{name:'Set time'}).tap();
  await expect.poll(async()=>(await stored(page)).starterFeedRecords?.length).toBe(1);
 }
-// Round 60 (b): each row's label is a button; WebKit's innerText leaves a space before its line break.
-const planText=async page=>(await page.locator('[data-recipe-plan-steps]:visible').first().innerText()).replace(/[^\S\n]+\n/g,'\n').replace(/((?:am|pm|h\d\d))[^\n\p{L}\p{N}]+\n/gu,'$1\n'); // WebKit keeps the row's separator (and invisible characters) after the time
+// Read from the rows, not innerText: WebKit's innerText kept a "·" after each time that no replace removed (main 39623cd3 failed all three tests on CI).
+const planText=page=>page.locator('[data-recipe-plan-steps]:visible').first().evaluate(el=>[...el.querySelectorAll('[data-line-row]')].map(r=>{const t=r.querySelector('[data-plan-time]');const time=(t?.textContent??'').trim();const row=t?.parentElement?.textContent??'';return time+'\n'+row.slice((t?.textContent??'').length).trim();}).join('\n')+'\n'+el.textContent);
 
 test('a refresh fed 2 h late keeps the plan: the pre-mix feed before work, the mix at 5:30pm, nothing busy',async({page})=>{
  await recordLateFeed(page);

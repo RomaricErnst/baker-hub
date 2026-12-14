@@ -86,7 +86,8 @@ for(const lang of ['en','fr']){
    await bar(page).getByRole('button').last().tap();
    await expect(page.locator('.bh-navigator-current')).toContainText(L('Preparation','Préparation'));
    await expect(page.locator('.bh-step-actions:visible, .bh-guide-step-nav:visible')).toHaveCount(1);
-   await expect(page.locator('[data-prep-next]:visible, [data-to-oven]:visible')).toHaveCount(1); // round 46 (B): the bar's one button
+   // Round 61 (5): the next step's card is open and not yet due, so the one button is the way on (toppings, as pizzas are picked).
+   await expect(page.locator('[data-prep-next]:visible, [data-to-oven]:visible, [data-prep-fillings]:visible')).toHaveCount(1); // round 46 (B): the bar's one button
    expect(await unnamedButtons(page)).toEqual([]);
    expect(errors).toEqual([]);
   });

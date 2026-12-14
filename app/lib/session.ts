@@ -196,6 +196,8 @@ export interface SessionData {
     hasPreferment?: boolean;
     totalIngredients?: { yeast?: number };
     timelineSteps?: Array<{ id: string; time: number; label: string }>;
+    /** Round 61 (item 1): the dough's phases with their stage names, for Maestro on the finished bake (`maestroPhases`). */
+    phases?: string;
   } | null;
 }
 

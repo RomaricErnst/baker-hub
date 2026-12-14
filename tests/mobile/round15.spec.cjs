@@ -1,3 +1,4 @@
+// Round 61h: storage cleared → the one-time pointers seeded as seen again (bh_pointers_v1), as the config does.
 const {test,expect}=require('../../.ci-tools/node_modules/@playwright/test');
 
 // Round 15 (23 Nov 2026, owner decision O2): an entered amount's plan is built from scratch from the current inputs, the same
@@ -20,7 +21,7 @@ async function open(page,data,locale){
  const errors=[];page.on('pageerror',error=>errors.push(error.message));
  await page.clock.setFixedTime(NOW);
  await page.addInitScript(data=>{
-  if(!sessionStorage.getItem('r15-seeded')){localStorage.clear();localStorage.setItem('bh_session_v1',JSON.stringify(data));sessionStorage.setItem('r15-seeded','1');}
+  if(!sessionStorage.getItem('r15-seeded')){localStorage.clear();localStorage.setItem('bh_pointers_v1','all');localStorage.setItem('bh_session_v1',JSON.stringify(data));sessionStorage.setItem('r15-seeded','1');}
  },data);
  await page.route('http://127.0.0.1:54321/**',r=>r.fulfill({status:401,contentType:'application/json',body:'{}'}));
  await page.goto(locale==='fr'?'/fr':'/');

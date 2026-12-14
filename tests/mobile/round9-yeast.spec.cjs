@@ -1,3 +1,4 @@
+// Round 61h: storage cleared → the one-time pointers seeded as seen again (bh_pointers_v1), as the config does.
 const {test,expect}=require('../../.ci-tools/node_modules/@playwright/test');
 
 // Round 9 (22 Nov 2026): baker-set yeast and preferments (FINDINGS B, C, D, F, G, H, I, S2).
@@ -27,7 +28,7 @@ async function open(page,data,locale,now,step=10){
  const errors=[];page.on('pageerror',error=>errors.push(error.message));
  await page.clock.setFixedTime(now);
  await page.addInitScript(([data,step])=>{
-  if(!sessionStorage.getItem('r9-seeded')){localStorage.clear();localStorage.setItem('bh_session_v1',JSON.stringify(data));sessionStorage.setItem('r9-seeded','1');}
+  if(!sessionStorage.getItem('r9-seeded')){localStorage.clear();localStorage.setItem('bh_pointers_v1','all');localStorage.setItem('bh_session_v1',JSON.stringify(data));sessionStorage.setItem('r9-seeded','1');}
   sessionStorage.setItem('bh_locale_resume',JSON.stringify({activeStep:7,advancedStep:step,setupOverview:false,activeTab:'setup'}));
  },[data,step]);
  await page.route('http://127.0.0.1:54321/**',r=>r.fulfill({status:401,contentType:'application/json',body:'{}'}));
