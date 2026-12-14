@@ -70,6 +70,7 @@ import { getPrefPeakH_RT, getPrefOptH, getStarterFridgeWarmupH } from '../compon
 import { starterStripModel } from '../components/StarterStrip';
 import { peakClock } from '../utils/peakTime';
 import { buildBakeLine, nowState, snapshotModel, type LineRow } from '../utils/bakeLine';
+import OnboardingPointers from '../components/OnboardingPointers';
 import { BakeLineList, BakeLineMini, BakeLineStrip, stripShown, GUTTER } from '../components/BakeLine';
 import YeastHelper from '../components/YeastHelper';
 const PizzaParty = dynamic(() => import('../components/PizzaParty'), { ssr: false });
@@ -892,8 +893,6 @@ function PlanChangesText({changes,fr}:{changes:PlanChange[];fr:boolean}){
 // their times only. How to do each step lives in Preparation.
 /** Round 60 (c): the Custom pages the Customize walk passes through after a Simple recipe, in order. */
 const CUSTOM_WALK = [3, 6, 8, 7, 10];
-/** Round 60 (j): the bar and Menu pointers were shown once on this device. */
-const CONTROLS_HINT_KEY = 'bh_controls_hint_v1';
 
 function RecipePlanCard({fr,locale,startAt,startLabel,startKey,startBusy=false,bakeAt,bakeEnd,steps,editable=[],editing=null,onEditTime,editor,notice,notes,moreLabel,onMore,actions=[],blocks=[],preferment=null,starterBand=null,startStarter=false,cue=null,onOpenStep,allSteps=null}:{cue?:React.ReactNode;
   /** Round 60 (b): each row opens that step in Preparation; the last row leads to the whole list there. */
@@ -1441,7 +1440,6 @@ export default function Home() {
   // Round 60 (b): how many steps Preparation's list shows (the guide counts them), for Your plan's last row.
   const [prepStepCount, setPrepStepCount] = useState(0);
   // Round 60 (j): the one-time pointers to the bar and the Menu ('wait' until read; 'show' this visit; 'done').
-  const [controlsHint, setControlsHint] = useState<'wait'|'show'|'done'>('wait');
   // The journal entry the bake on screen belongs to, set in the same update as the bake's own state, so
   // its guide ticks and snapshot never land on another bake while switching (17 Nov 2026 retention round 2).
   const [journalId, setJournalId] = useState<string | null>(null);
@@ -5517,11 +5515,6 @@ export default function Home() {
     </div>;
   };
 
-  useEffect(() => {
-    if (controlsHint !== 'wait' || !recipeGenerated || destination !== 'recipe' || showProductHome) return;
-    let seen = false; try { seen = localStorage.getItem(CONTROLS_HINT_KEY) === '1'; localStorage.setItem(CONTROLS_HINT_KEY, '1'); } catch {}
-    setControlsHint(seen ? 'done' : 'show');
-  }, [controlsHint, recipeGenerated, destination, showProductHome]);
   useEffect(() => { if (customizeWalk && (setupOverview || activeTab !== 'setup' || tab !== 'custom')) setCustomizeWalk(false); }, [customizeWalk, setupOverview, activeTab, tab]);
   const customFlow: StepFlow = {
     // Round 60 (c): during the Customize walk the pages before Fine-tune go on to the next page, never back to the recipe.
@@ -6486,13 +6479,10 @@ export default function Home() {
       <div style={{ maxWidth: '680px', margin: '0 auto', padding: `${bakeType ? '0' : 'clamp(1rem, 3vw, 1.5rem)'} clamp(1rem, 3vw, 1.5rem) ${bakeType ? 'calc(80px + env(safe-area-inset-bottom, 0px))' : 'clamp(1rem, 3vw, 1.5rem)'}` }}>
 
         {bakeNavigator}
-        {/* Round 60 (j, owner 9 Dec 15:05): after the first recipe, once, two pointers: the bar and the Menu. Dismissible;
-            seen once shown (never again on this device). */}
-        {controlsHint==='show'&&recipeGenerated&&destination==='recipe'&&!showProductHome&&<div data-controls-hint role="note" style={{margin:'8px 0 4px',padding:'10px 14px',borderRadius:12,background:'var(--cream)',fontSize:15,lineHeight:1.45,color:'var(--char)'}}>
-          <p style={{margin:0}}><span aria-hidden="true">↑ </span><strong style={{fontWeight:600}}>{fr?'Votre fournée':'Your bake'}</strong> · {fr?'Touchez pour naviguer dans votre fournée':'Tap to move around your bake'}</p>
-          <p style={{margin:'4px 0 0'}}><span aria-hidden="true">↗ </span><strong style={{fontWeight:600}}>Menu</strong> · {fr?'Nouvelle fournée, vos fournées, partage et réglages':'New bake, your bakes, sharing and settings'}</p>
-          <button type="button" data-controls-hint-ok onClick={()=>setControlsHint('done')} style={{minHeight:44,padding:'10px 0 0',border:0,background:'transparent',font:'inherit',fontSize:15,fontWeight:600,color:'var(--terra)',cursor:'pointer'}}>{fr?'Compris':'Got it'}</button>
-        </div>}
+        {/* Round 61h (owner, 14 Dec, option B): round 60's one-time card is three one-time pointers on the real controls:
+            after the first recipe the bar then the Menu, Preparation's bottom button on the first visit, the strip's Now
+            tick on the first bake day. One at a time (a queue), once per device (`bh_pointers_v1`). */}
+        <OnboardingPointers fr={fr} keyboardOpen={keyboardOpen} wanted={{bar:recipeGenerated&&destination==='recipe'&&!showProductHome,menu:recipeGenerated&&destination==='recipe'&&!showProductHome,button:recipeGenerated&&destination==='protocol'&&!showProductHome,strip:recipeGenerated&&!showProductHome}} />
         {renderOvenOfferSheet()}
         {switchAsk && <SwitchBakeDialog fr={fr} subject={switchSubjectNow()} onAnswer={answer => { void answerSwitch(answer); }} />}
         {starterRecoveryPending&&yeastType==='sourdough'&&!showProductHome&&!showWelcomeBack&&!bakedDone&&destination!=='organisation'&&<section className="bh-start-status" role="status">

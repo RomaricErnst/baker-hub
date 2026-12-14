@@ -1,3 +1,4 @@
+// Round 61h: storage cleared → the one-time pointers seeded as seen again (bh_pointers_v1), as the config does.
 const {test,expect}=require('../../.ci-tools/node_modules/@playwright/test');
 
 // 18 Nov 2026, owner's decision (round-4 retest, Thomas, Lyon 20 °C): a poolish is never past its peak at
@@ -17,7 +18,7 @@ const thomas={version:1,tab:'custom',bakeType:'bread',bakeName:'',mixerType:'han
 async function open(page,session){
  await page.clock.install({time:new Date(Z('2026-11-20T18:00'))});
  await page.route('http://127.0.0.1:54321/**',r=>r.fulfill({status:401,contentType:'application/json',body:'{}'}));
- await page.addInitScript(s=>{if(sessionStorage.getItem('pp-seeded'))return;sessionStorage.setItem('pp-seeded','1');localStorage.clear();localStorage.setItem('bh_session_v1',JSON.stringify(s));},session);
+ await page.addInitScript(s=>{if(sessionStorage.getItem('pp-seeded'))return;sessionStorage.setItem('pp-seeded','1');localStorage.clear();localStorage.setItem('bh_pointers_v1','all');localStorage.setItem('bh_session_v1',JSON.stringify(s));},session);
 }
 async function goRecipe(page){
  if(await page.locator('[data-recipe-stages]').isVisible())return;

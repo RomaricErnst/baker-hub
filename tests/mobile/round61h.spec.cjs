@@ -1,0 +1,113 @@
+// @ts-check
+const {test,expect}=require('../../.ci-tools/node_modules/@playwright/test');
+
+// 14 Dec 2026 round 61h (CLAUDE.md, Round 61h; owner option B): round 60's one-time card is three one-time pointers on
+// the real controls: after the first recipe the bar, then the Menu; Preparation's bottom button on the first visit; the
+// strip's Now tick on the first bake day. One at a time, never a tap or the focus taken, waiting while a sheet is open,
+// once per device. EN/FR, 320 and 390. This spec starts with nothing seen (the rest of the suite starts with all seen).
+test.use({serviceWorkers:'block'});
+const SGT=s=>Date.parse(s+'+08:00');
+const stored=page=>page.evaluate(()=>JSON.parse(localStorage.getItem('bh_session_v1')||'null'));
+const fwdB=page=>page.locator('.bh-batch-actions:visible [data-bh-forward]:visible');
+async function start(page,at,lang){
+ await page.clock.install({time:new Date(at)});
+ await page.route('http://127.0.0.1:54321/**',r=>r.fulfill({status:401,contentType:'application/json',body:'{}'}));
+ await page.addInitScript(([p,l])=>{if(location.protocol==='about:')return;if(!localStorage.getItem('bh_profile_v1'))localStorage.setItem('bh_profile_v1',p);if(!localStorage.getItem('bh_last_equipment_v1'))localStorage.setItem('bh_last_equipment_v1',l);},
+  [JSON.stringify({version:1,weekdayAsked:true}),JSON.stringify({ovenPizza:'home_oven_steel',mixer:'hand',kitchenTemp:24})]);
+ await page.goto(lang==='fr'?'/fr':'/');
+}
+async function bakeTime(page,fr,bake){
+ const t=page.getByLabel(fr?'Date et heure de cuisson':'Bake date and time',{exact:true});
+ for(let i=0;i<4;i++){await page.waitForTimeout(300);await t.fill(bake);await t.blur();await page.waitForTimeout(300);if((await t.inputValue())===bake)break;}
+}
+async function neapolitan(page,fr,bake){
+ await page.getByRole('button',{name:'Pizza',exact:true}).tap();
+ await page.getByRole('button',{name:fr?'Napolitaine classique':'Classic Neapolitan',exact:true}).tap();
+ await page.getByRole('button',{name:fr?/^Quantité →$/:/^Quantity →$/}).tap();
+ await fwdB(page).first().tap();await fwdB(page).tap();
+ await bakeTime(page,fr,bake);
+ await page.getByRole('button',{name:fr?'Générer ma recette':'Generate my recipe',exact:true}).tap();
+ const sheet=page.locator('[data-decision-sheet]');await page.waitForTimeout(1200);
+ if(await sheet.locator('[data-simple-keep-all], [data-simple-keep]').count())await sheet.locator('[data-simple-keep-all], [data-simple-keep]').first().tap();
+ await expect.poll(async()=>(await stored(page))?.recipeGenerated,{timeout:60000}).toBe(true);
+}
+async function toSection(page,re){
+ await page.locator('.bh-bake-navigator-trigger').first().tap();
+ await page.getByRole('dialog').getByRole('button',{name:re}).first().tap();
+ await page.waitForTimeout(500);
+}
+async function reopenAt(page,at,fr){
+ const path=new URL(page.url()).pathname;
+ await page.goto('about:blank');await page.clock.setSystemTime(new Date(at));await page.goto(path);
+ const resume=page.getByRole('button',{name:fr?/^Reprendre/:/^Resume/}).first();
+ await expect(resume.or(page.locator('.bh-bake-navigator-trigger')).first()).toBeVisible({timeout:15000});
+ if(await resume.isVisible().catch(()=>false))await resume.tap();
+ await expect(page.locator('.bh-bake-navigator-trigger').first()).toBeVisible({timeout:15000});
+}
+test.use({storageState:{cookies:[],origins:[]}});
+const SHOTS=process.env.POINTER_SHOTS;
+async function shot(page,name){if(SHOTS)await page.screenshot({path:`${SHOTS}/${name}.png`});}
+/** The pointer on screen: one at a time, inside the screen, never the focus, taps pass through its text. */
+async function pointerShown(page,id,text,name){
+ const p=page.locator('[data-pointer]');
+ await expect(p).toHaveCount(1,{timeout:15000});
+ await expect(p).toHaveAttribute('data-pointer',id);
+ await expect(p).toHaveRole('note');
+ await expect(p).toHaveAccessibleName(new RegExp(text.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'$'));
+ await expect(p).toContainText(text);
+ const g=await p.evaluate(el=>{const r=el.getBoundingClientRect(),t=el.querySelector('p').getBoundingClientRect();
+  const under=document.elementFromPoint(t.left+8,t.top+t.height/2);
+  return {left:r.left,right:r.right,top:r.top,bottom:r.bottom,vw:innerWidth,vh:innerHeight,through:!el.contains(under),focus:el.contains(document.activeElement),lines:Math.round(t.height/parseFloat(getComputedStyle(el).lineHeight))};});
+ expect(g.left).toBeGreaterThanOrEqual(0);expect(g.right).toBeLessThanOrEqual(g.vw);expect(g.top).toBeGreaterThanOrEqual(0);expect(g.bottom).toBeLessThanOrEqual(g.vh);
+ expect(g.through).toBe(true);expect(g.focus).toBe(false);expect(g.lines).toBeLessThanOrEqual(2);
+ await shot(page,name);
+ return p;
+}
+
+for(const lang of ['en','fr']){
+ const fr=lang==='fr',L=(en,f)=>fr?f:en;
+ test.describe(`round 61h (${lang})`,()=>{
+  test.use({timezoneId:'Asia/Singapore',locale:fr?'fr-FR':'en-GB'});
+
+  test('the bar, then the Menu after the first recipe; the button on the first Preparation; the tick on bake day; once',async({page},info)=>{
+   test.setTimeout(240000);
+   const w=info.project.use.viewport?.width;
+   const errors=[];page.on('pageerror',e=>errors.push(e.message));
+   await start(page,SGT('2026-12-10T10:00'),lang);
+   await expect(page.locator('[data-pointer-live]')).toHaveCount(1);
+   await expect(page.locator('[data-pointer]')).toHaveCount(0); // nothing before a recipe
+   await neapolitan(page,fr,'2026-12-11T19:30');
+   // 1. The bar.
+   let p=await pointerShown(page,'bar',L('Tap to move around your bake','Touchez pour naviguer dans votre fournée'),`bar-${lang}-${w}`);
+   // It waits while a sheet is open (the bar's own sheet, opened through the pointer's text: taps pass through).
+   await page.locator('.bh-bake-navigator-trigger').first().tap();
+   await expect(page.getByRole('dialog')).toBeVisible();
+   await expect(page.locator('[data-pointer]')).toHaveCount(0);
+   await page.getByRole('dialog').getByRole('button',{name:L('Done','Terminé'),exact:true}).tap();
+   p=await pointerShown(page,'bar',L('Tap to move around your bake','Touchez pour naviguer dans votre fournée'),`bar-${lang}-${w}`);
+   await p.getByRole('button',{name:L('Got it','Compris'),exact:true}).tap();
+   // 2. Then the Menu, pointing at it.
+   p=await pointerShown(page,'menu',L('New bake, your bakes, sharing and settings','Nouvelle fournée, vos fournées, partage et réglages'),`menu-${lang}-${w}`);
+   const aim=await page.evaluate(()=>{const m=document.querySelector('.bh-header-menu').getBoundingClientRect(),a=document.querySelector('[data-pointer] > span').getBoundingClientRect();return Math.abs((a.left+a.width/2)-(m.left+m.width/2));});
+   expect(aim).toBeLessThan(4);
+   await p.getByRole('button',{name:L('Got it','Compris'),exact:true}).tap();
+   await expect(page.locator('[data-pointer]')).toHaveCount(0);
+   // 3. The first Preparation: the bottom button (the strip's tick, if shown, waits its turn).
+   await toSection(page,fr?/^Préparation/:/^Preparation/);
+   p=await pointerShown(page,'button',L('This button follows your bake: it takes you to what’s due','Ce bouton suit votre fournée : il vous mène à l’étape du moment'),`button-${lang}-${w}`);
+   await p.getByRole('button',{name:L('Got it','Compris'),exact:true}).tap();
+   await expect.poll(async()=>(await page.evaluate(()=>localStorage.getItem('bh_pointers_v1')))).toMatch(/button/);
+   // 4. Bake day: the strip's Now tick, once.
+   await reopenAt(page,SGT('2026-12-11T15:00'),fr);
+   await expect(page.locator('[data-navigator-line] [data-strip-now]').first()).toBeVisible();
+   p=await pointerShown(page,'strip',L('Where your dough is now — the tick is now','Où en est votre pâte — le trait, c’est maintenant'),`strip-${lang}-${w}`);
+   await p.getByRole('button',{name:L('Got it','Compris'),exact:true}).tap();
+   await expect(page.evaluate(()=>localStorage.getItem('bh_pointers_v1'))).resolves.toBe('all');
+   // Never again on this device.
+   await reopenAt(page,SGT('2026-12-11T16:00'),fr);
+   await page.waitForTimeout(1500);
+   await expect(page.locator('[data-pointer]')).toHaveCount(0);
+   expect(errors).toEqual([]);
+  });
+ });
+}

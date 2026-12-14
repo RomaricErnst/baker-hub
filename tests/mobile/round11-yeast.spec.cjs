@@ -1,3 +1,4 @@
+// Round 61h: storage cleared → the one-time pointers seeded as seen again (bh_pointers_v1), as the config does.
 const {test,expect}=require('../../.ci-tools/node_modules/@playwright/test');
 
 // Round 11 (22 Nov 2026): entered yeast and nights, biga in edit mode, the time editor's ways on, Update recipe, smalls.
@@ -30,7 +31,7 @@ async function open(page,data,locale,now,resume={activeStep:7,advancedStep:10,se
  const errors=[];page.on('pageerror',error=>errors.push(error.message));
  await page.clock.setFixedTime(now);
  await page.addInitScript(([data,resume])=>{
-  if(!sessionStorage.getItem('r11-seeded')){localStorage.clear();localStorage.setItem('bh_session_v1',JSON.stringify(data));sessionStorage.setItem('r11-seeded','1');
+  if(!sessionStorage.getItem('r11-seeded')){localStorage.clear();localStorage.setItem('bh_pointers_v1','all');localStorage.setItem('bh_session_v1',JSON.stringify(data));sessionStorage.setItem('r11-seeded','1');
    if(resume)sessionStorage.setItem('bh_locale_resume',JSON.stringify(resume));}
  },[data,resume]);
  await page.route('http://127.0.0.1:54321/**',r=>r.fulfill({status:401,contentType:'application/json',body:'{}'}));

@@ -1,3 +1,4 @@
+// Round 61h: a context of its own takes the config's storage (the one-time pointers seen).
 const {test,expect}=require('../../.ci-tools/node_modules/@playwright/test');
 
 // 29 Nov 2026 round 26 (final fresh-eyes test), EN and FR.
@@ -45,7 +46,7 @@ for(const lang of ['en','fr']){
 
   test('H1: a tap on a family card before the page is ready is kept and done',async({browser,browserName})=>{
    test.setTimeout(120000);
-   const context=await browser.newContext({serviceWorkers:'block',locale:fr?'fr-FR':'en-GB',timezoneId:'Asia/Singapore',viewport:{width:390,height:664},hasTouch:true,isMobile:true});
+   const context=await browser.newContext({storageState:test.info().project.use.storageState,serviceWorkers:'block',locale:fr?'fr-FR':'en-GB',timezoneId:'Asia/Singapore',viewport:{width:390,height:664},hasTouch:true,isMobile:true});
    const page=await context.newPage();
    await page.route('http://127.0.0.1:54321/**',r=>r.fulfill({status:401,contentType:'application/json',body:'{}'}));
    // R26_CPU=6 (Chromium only) also slows the CPU, as a phone.

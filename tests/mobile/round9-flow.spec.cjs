@@ -1,3 +1,4 @@
+// Round 61h: storage cleared → the one-time pointers seeded as seen again (bh_pointers_v1), as the config does.
 const {test,expect}=require('../../.ci-tools/node_modules/@playwright/test');
 
 // Round 9 (22 Nov 2026, flow and display track; FINDINGS round 8 A, E, S3, S5).
@@ -25,7 +26,7 @@ async function simpleThomas(page,locale){
  const busy={version:1,blockers:{sleep:{enabled:true,from:'23:00',to:'07:00'},work:{enabled:false,from:'09:00',to:'18:00'}}};
  await page.clock.install({time:new Date('2026-11-26T18:30:00Z')});
  await page.route('http://127.0.0.1:54321/**',r=>r.fulfill({status:401,contentType:'application/json',body:'{}'}));
- await page.addInitScript(([b])=>{if(sessionStorage.getItem('r9-seeded'))return;sessionStorage.setItem('r9-seeded','1');localStorage.clear();localStorage.setItem('bh_profile_v1',b);},[JSON.stringify(busy)]);
+ await page.addInitScript(([b])=>{if(sessionStorage.getItem('r9-seeded'))return;sessionStorage.setItem('r9-seeded','1');localStorage.clear();localStorage.setItem('bh_pointers_v1','all');localStorage.setItem('bh_profile_v1',b);},[JSON.stringify(busy)]);
  await page.goto(l.root);
  await page.getByRole('button',{name:l.bread}).first().tap();
  await page.getByRole('button',{name:/^Baguette/}).first().tap();

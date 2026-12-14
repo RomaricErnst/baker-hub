@@ -1,3 +1,4 @@
+// Round 61h: storage cleared → the one-time pointers seeded as seen again (bh_pointers_v1), as the config does.
 const {test,expect}=require('../../.ci-tools/node_modules/@playwright/test');
 
 // Round 8 (21 Nov 2026, owner: "simplify for hot kitchen on short plan, especially for the Simple protocol";
@@ -13,7 +14,7 @@ test.slow();
 async function install(page,storage,at){
  await page.clock.install({time:new Date(at)});
  await page.route('http://127.0.0.1:54321/**',r=>r.fulfill({status:401,contentType:'application/json',body:'{}'}));
- await page.addInitScript(([storage])=>{if(sessionStorage.getItem('r8h-seeded'))return;sessionStorage.setItem('r8h-seeded','1');localStorage.clear();for(const k in storage)localStorage.setItem(k,storage[k]);},[storage]);
+ await page.addInitScript(([storage])=>{if(sessionStorage.getItem('r8h-seeded'))return;sessionStorage.setItem('r8h-seeded','1');localStorage.clear();localStorage.setItem('bh_pointers_v1','all');for(const k in storage)localStorage.setItem(k,storage[k]);},[storage]);
 }
 const base={version:1,tab:'simple',bakeType:'pizza',bakeName:'',styleKey:'neapolitan',numItems:4,itemWeight:260,pizzaDiameter:30,
  ovenType:'home_oven_standard',mixerType:'hand',yeastType:'instant',humidity:'humid',fridgeTemp:6,flourBlend:{flour1:'pizza00',flour2:null,ratio1:100},

@@ -1,3 +1,4 @@
+// Round 61h: storage cleared → the one-time pointers seeded as seen again (bh_pointers_v1), as the config does.
 const {test,expect}=require('../../.ci-tools/node_modules/@playwright/test');
 
 // Flour strength (21 Nov 2026, owner): a W typed from the bag sets how long a white wheat flour can
@@ -51,7 +52,7 @@ for(const fr of [false,true])test(`${fr?'fr':'en'}: a typed W 200/320/380 moves 
   await expect.poll(readStart,{timeout:15000}).toMatch(want);
   const start=await readStart();
   seen.push({W,hydration,start});
-  await page.evaluate(()=>{localStorage.clear();sessionStorage.clear();});
+  await page.evaluate(()=>{localStorage.clear();localStorage.setItem('bh_pointers_v1','all');sessionStorage.clear();});
  }
  // Same hydration whatever the W; a stronger flour starts earlier (longer cold retard).
  expect(new Set(seen.map(s=>s.hydration)).size,JSON.stringify(seen)).toBe(1);
