@@ -56,6 +56,10 @@ export const HOT_KITCHEN_C = 28;
  * low end of Naples' room-temperature doses (0.10–0.20 %, Gemignani, Pizza Today), and weighable on a
  * kitchen scale for a usual batch (0.6 g for 600 g of flour). */
 export const HOT_ROOM_MIN_IDY_PCT = 0.1;
+/** A levain room plan that drops a short fridge spell (round 61e, item 4) lengthens the modelled levain bulk by at most
+ *  this share: the starter % is not re-dosed to the longer warm time (a yeast dough's dose is), and beyond it the fridge,
+ *  which slows the dough, stays. The bulk is a planning estimate the guide reads with rise cues. */
+export const LEVAIN_BULK_STRETCH_MAX = 0.25;
 /** A levain bulk finished in the fridge runs at least this share of its room-temperature time first (round 28, B2). */
 export const BULK_RETARD_MIN_SHARE = 0.5;
 /** From this kitchen temperature (°C) a levain dough may take the same-day room plan (round 53). */
@@ -324,14 +328,14 @@ export function selectPlanShape(c: ShapeRequest, build: (mode: FinalProofMode, s
  *  SHORT_COLD_SPELL_MAX_H + 15 min, set by the window, bridging no busy time; Dana's "Fridge 1 h 15, then out 5 h" for a
  *  6:45pm bake, 30 % levain) is dropped as a yeast dough's is: the room plan (no fridge, shaped at the end of the bulk,
  *  the room proof) replaces it when (1) the levain bulk is not cut short (at least the plan's warm bulk, 8 min of
- *  rounding), (2) the bulk gains no more warm time than the plan held, its fridge time included (a spell that short
- *  barely cools the dough, accountScheduleTime), and (3) it keeps what the plan promised: no new clash, no newly
+ *  rounding), (2) the bulk gains no more warm time than the plan held, its fridge time included, and at most
+ *  LEVAIN_BULK_STRETCH_MAX of its modelled length (the starter % is not re-dosed to it), and (3) it keeps what the plan promised: no new clash, no newly
  *  invalid preparation, no hands-on step newly between 22:00 and 07:00. Else the plan with its spell stands. */
 export function levainShortColdPlan(plan: ScheduleResult, buildRoom: () => ScheduleResult, j: ShapeJudge): ScheduleResult {
   const room = buildRoom();
   const night = j.night(plan);
   const bulkFits = room.bulkFermHours >= plan.bulkFermHours - 8 / 60
-    && room.bulkFermHours <= plan.bulkFermHours + plan.totalColdHours + 0.25;
+    && room.bulkFermHours <= plan.bulkFermHours + Math.min(plan.totalColdHours + 0.25, plan.bulkFermHours * LEVAIN_BULK_STRETCH_MAX);
   const keeps = (!room.preparationInvalid || !!plan.preparationInvalid)
     && j.conflicts(room) <= j.conflicts(plan)
     && [...j.night(room)].every(id => night.has(id));
