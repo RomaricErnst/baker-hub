@@ -5460,6 +5460,14 @@ function FermentedSchedulePicker({ onPlanSearchingChange, starterLocationAnswere
       return (c.feed2Ms - lastFedTime.getTime()) / 3600000 > troughFor;
     }
 
+    // Round 62 (night rule, D4): a feed the deferred chain plans is never placed in the night the baker did not declare
+    // free (22:00–07:00, newNightHandsOn: their own night busy time, and free time outside it, are theirs). The
+    // refreshes never (planFeedChainBack's free test); the levain build only when no plan with a daytime build has the
+    // starter ready at the mix (the future-feed scan's second pass).
+    function deferredNightFeed(ms: number): boolean {
+      return newNightHandsOn([{ id: 'starter-feed', at: new Date(ms) }], effectiveBlocks).length > 0;
+    }
+
     // The rest-stretch rules below apply to every starter planned from its last feed, kept in the fridge
     // (round 6 B3) or on the counter (round 7 B3). From a rest, the intermediate feeds are placed back
     // from the pre-mix feed (planIntermediateFeeds `fromRest`), so a multi-day plan's pre-mix follows a
@@ -5998,8 +6006,13 @@ function FermentedSchedulePicker({ onPlanSearchingChange, starterLocationAnswere
         ? _starterRefeedTime.getTime() + _adjPeakH_refresh * 3600000
         : null;
 
+      // Round 62: with the depletion deferred, builds out of the undeclared night first; night builds (second pass)
+      // only when no candidate so far is clear of the busy times with the starter ready at the mix.
+      for (const _nightBuilds of (_deferred && manualFeed2Ref.current == null ? [false, true] : [null])) {
+      if (_nightBuilds && candidates.some(c => c.sscore === 2 && candidateValid(c))) break;
       for (let t2 = ceilQuarterMs(searchStart2.getTime()); t2 <= searchEnd2.getTime(); t2 += 15 * 60000) {
         if (t2 <= nowMs2) continue;
+        if (_nightBuilds != null && deferredNightFeed(t2) !== _nightBuilds) continue;
         // Unified peak: score against the SAME helper + reference the pre_mix
         // bell uses (_refPeakForPreMix, bare adjPeakH) so scoring ≡ bell. Was
         // stretched against refreshPeakMsForStretch (_adjPeakH_refresh) → the
@@ -6065,6 +6078,7 @@ function FermentedSchedulePicker({ onPlanSearchingChange, starterLocationAnswere
             isFutureFeedPath: true,
           });
         }
+      }
       }
     }
 
@@ -6577,7 +6591,7 @@ function FermentedSchedulePicker({ onPlanSearchingChange, starterLocationAnswere
       // baker's free time (planFeedChainBack).
       return planIntermediateFeeds(startMs, nextMajorFeedMs, refreshSpacingH, MIN_INT, adjPeakH_for, Date.now(), firstIntermediateStretch(cand), restRules() && !_starterRefeedTime && starterLocation !== 'fridge',
         firstFeedTakeOut(), _deferred && !cand.isFridgeHoldPath
-          ? { free: (ms: number) => !inBlockerMs(ms), troughH: getStarterTroughH(kitchenTemp, starterMature, styleKey ?? 'neapolitan') * ryeF * ratioMult_for } : undefined);
+          ? { free: (ms: number) => !inBlockerMs(ms) && !deferredNightFeed(ms), troughH: getStarterTroughH(kitchenTemp, starterMature, styleKey ?? 'neapolitan') * ryeF * ratioMult_for } : undefined);
     }
     // Round 50 (owner, option A): a fridge-kept starter with no refresh drawn is taken out before the chain's first feed
     // (implicitTakeOutMs); that take-out never falls in the night: the starter comes out when the night ends (the
@@ -7078,8 +7092,12 @@ function FermentedSchedulePicker({ onPlanSearchingChange, starterLocationAnswere
           const refreshPeakMsForStretch_r = _starterRefeedTime
             ? _starterRefeedTime.getTime() + _adjPeakH_refresh_r * 3600000
             : null;
+          // Round 62: mirrors Stage 1 (daytime builds first, night builds only when none has the starter ready).
+          for (const _nightBuilds_r of (_deferred && manualFeed2Ref.current == null ? [false, true] : [null])) {
+          if (_nightBuilds_r && candidates_r.some(c => c.sscore === 2 && candidateValid(c))) break;
           for (let t2 = ceilQuarterMs(searchStart2.getTime()); t2 <= searchEnd2.getTime(); t2 += 15 * 60000) {
             if (t2 <= nowMs_r) continue;
+            if (_nightBuilds_r != null && deferredNightFeed(t2) !== _nightBuilds_r) continue;
             const peakT2 = new Date(_starterRefeedTime ? computeStarterPeakMs(t2, _refPeakForPreMix_r, adjPeakH_r) : futureFeedPeakMs(t2, _refPeakForPreMix_r, adjPeakH_r, troughH_r, ratioMult_r));
             const mHBF2  = (bakeMs - peakT2.getTime()) / 3600000;
             if (mHBF2 < sweetToHBF - 4 || mHBF2 > sweetFromHBF + 4) continue;
@@ -7109,6 +7127,7 @@ function FermentedSchedulePicker({ onPlanSearchingChange, starterLocationAnswere
                 isFutureFeedPath: true,
               });
             }
+          }
           }
         }
 
