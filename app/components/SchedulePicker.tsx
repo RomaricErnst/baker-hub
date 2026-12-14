@@ -5300,9 +5300,27 @@ function FermentedSchedulePicker({ onPlanSearchingChange, starterLocationAnswere
     // plan shows, and is judged at, a quarter beside it (quarterMixNearPeakMs). The candidates are generated, filtered
     // and scored at the peak as before, so the search picks the plans it picked; only the winner's time moves (≤ 15 min).
     // A pinned mix is on the grid already.
-    function shownMixHBF(cand: Pick<Candidate, 'isFridgeHoldPath' | 'mixHBF'>): number {
-      if (!cand.isFridgeHoldPath || targetMixTime) return cand.mixHBF;
-      return (bakeMs - quarterMixNearPeakMs(bakeMs - cand.mixHBF * 3600000)) / 3600000;
+    // Round 62 (b): every other family likewise (peak 1 and the trough feeds scan the mix from a window edge that is not
+    // on the grid, a future feed's mix is its peak: "Start Dough 6:02am", about one plan in ten). The same rule, and the
+    // starter's pill is kept: a candidate moves only to a quarter where it scores as it was scored (a green one stays
+    // inside its ready band, the room-temperature band where that applies: roomBand), the other quarter beside the mix
+    // when the first does not, else it stays where it was scored. The peak (bell, card, scoring) is unchanged.
+    function shownMixHBF(cand: Candidate): number {
+      if (targetMixTime) return cand.mixHBF;
+      const mixMs = bakeMs - cand.mixHBF * 3600000;
+      if (cand.isFridgeHoldPath) return (bakeMs - quarterMixNearPeakMs(mixMs)) / 3600000;
+      const lo = floorQuarterMs(mixMs), hi = ceilQuarterMs(mixMs);
+      if (lo === hi) return cand.mixHBF;
+      const first = quarterMixNearPeakMs(mixMs);
+      const keeps = (q: number) => {
+        const hbf = (bakeMs - q) / 3600000;
+        if (q <= Date.now() || (cand.feed2Ms != null && cand.feed2Ms >= q)) return false;
+        if (cand.fridgeOutMs != null && cand.fridgeOutMs >= q) return false;
+        if (starterScore(hbf, cand.peakHBF) < cand.sscore) return false;
+        return roomBand({ ...cand, mixHBF: hbf }, adjPeakH).sscore >= cand.sscore;
+      };
+      const q = keeps(first) ? first : [lo, hi].find(other => other !== first && keeps(other));
+      return q == null ? cand.mixHBF : (bakeMs - q) / 3600000;
     }
 
     function combinedScore(mixHBF: number, peakHBF: number, feedMs: number, usesMixForComfort = false): number {
@@ -6648,7 +6666,8 @@ function FermentedSchedulePicker({ onPlanSearchingChange, starterLocationAnswere
     }
 
     // Round 61e (item 2): the fridge-hold winner's mix on its quarter hour (shownMixHBF), the time shown and judged.
-    if (best.isFridgeHoldPath) best = { ...best, mixHBF: shownMixHBF(best) };
+    // Round 62 (b): every winner likewise (a no-op for a mix already on the grid).
+    { const shown = shownMixHBF(best); if (shown !== best.mixHBF) best = { ...best, mixHBF: shown }; }
     // If baker manually dragged, always use their chosen mix time.
     // Never snap back — it is the baker's decision.
     // Solver still found best starter protocol for this position.
@@ -7582,7 +7601,6 @@ function FermentedSchedulePicker({ onPlanSearchingChange, starterLocationAnswere
       methodValid:!!result&&!result.windowTooShort&&pinKept&&peakOK&&historyKept&&noNewPastActions&&orderedActions&&storageKept&&displayedPlanKept});
     const allBatchPeaksUsable=planningMode!=='know_peak'||!validation.schedule?.batchMixWindows||!!result?.peakTime&&validation.schedule.batchMixWindows.every(batch=>knownPeakMixUsable(batch.start,result.peakTime!,result.adjPeakHValue??getPrefPeakH_RT('sourdough',kitchenTemp,styleKey)));
     const valid=validation.valid&&allBatchPeaksUsable;
-    /*DBG62*/if(typeof window!=='undefined'&&(window as unknown as {__dbg?:unknown[]}).__dbg)(window as unknown as {__dbg:unknown[]}).__dbg.push({bake:+candidateBake,pin:pins.mix,start:+probe.start,valid,reason:validation.reason,conflict:validation.conflict?.id,pill:result?.starterPillState,constrained:result?.planConstrained,pinKept,peakOK,storageKept,ratio:probeRatioRef.current,bf:probeBulkFactorRef.current,retry:revivalRetryRef.current,hold:holdLaterRef.current,ev:events.map(e=>e.kind+'@'+(+e.time)).join(',')});
     const message=valid?null:isTimeBlocked(candidateBake,candidateBlocks)
       ?(isFr?'La cuisson tombe pendant une indisponibilité. Décalez la cuisson ou ajustez vos disponibilités.':'Your bake falls during an unavailable period. Change your baking time or availability.')
       // No plan at all is not "a past preparation moved" (its empty events only fail the history check; round 7 Task 4).
@@ -10874,9 +10892,14 @@ function FermentedSchedulePicker({ onPlanSearchingChange, starterLocationAnswere
           if(!evaluateStarter(pinsFor(id,at)).valid){
             const direction=Math.sign(at-current);
             let bounded=current;
+            // Round 62 (c): from a plan that fits, the move stops at the first time that does not (as before). From a
+            // plan that does not fit (a step in a busy time, no Keep yet) there is no fitting run to walk: the walk
+            // stopped at once and the row could not be moved at all. It then goes on to the requested time and takes
+            // the fitting time nearest to it.
+            const fromFit=!!starterPreview?.valid;
             for(let probeAt=current+direction*step;direction!==0&&(direction>0?probeAt<=at:probeAt>=at);probeAt+=direction*step){
-              if(!evaluateStarter(pinsFor(id,probeAt)).valid)break;
-              bounded=probeAt;
+              if(evaluateStarter(pinsFor(id,probeAt)).valid)bounded=probeAt;
+              else if(fromFit)break;
             }
             at=bounded;
             setEditBoundaryMessage(isFr

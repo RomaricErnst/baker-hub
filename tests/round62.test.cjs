@@ -1,0 +1,110 @@
+// Round 62 (14 Dec 2026, sourdough engine; owner-approved direction): a counter starter's depletion is judged at its
+// first planned feed, not at the moment of planning, once the bake is more than three days away. The feed chain is
+// placed back from the levain build in the baker's free time (planFeedChainBack); (b) the remaining off-grid Start Dough
+// times of a counter starter go on the quarter hour. Pure parts here; the solver is swept through the real picker
+// (tests/roundtrip, Round 62 in CLAUDE.md) and walked in tests/mobile/round62.spec.cjs.
+process.env.TZ = 'Asia/Singapore';
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs'), path = require('node:path');
+const peak = require('../app/utils/starterPeak.ts');
+const av = require('../app/utils/scheduleAvailability.ts');
+const picker = fs.readFileSync(path.join(__dirname, '../app/components/SchedulePicker.tsx'), 'utf8');
+const about = fs.readFileSync(path.join(__dirname, '../app/[locale]/about/AboutClient.tsx'), 'utf8');
+const H = 3600000;
+const d = (day, h, m = 0) => +new Date(2026, 11, day, h, m);
+// Dana: work 8:30–18:30 on weekdays, nights 23:00–7:00; planned Monday 14 Dec 7:30pm for Saturday 19 Dec 10:00.
+const presets = { sleep: { enabled: true, from: '23:00', to: '07:00' }, work: { enabled: true, from: '08:30', to: '18:30' } };
+const now = d(14, 19, 30);
+const blocks = av.profileBlocksForBake(new Date(now), new Date(d(19, 10)), presets);
+const free = ms => !av.isTimeBlocked(ms, blocks);
+// 21 °C: 5.5 × 2.8^0.3 h from a 1:1:1 feed to its peak; a 1:r:r feed × (1 + 0.5 ln r); depleted after 1.8 × that.
+const rise = r => 5.5 * Math.pow(2.8, 0.3) * (1 + 0.5 * Math.log(r));
+const chain = (lastFed, build, r, count = 2, isFree = free) =>
+  peak.planFeedChainBack(lastFed, build, rise(r) * 1.25, count, rise(r), now, { free: isFree, troughH: rise(r) * 1.8 });
+const clock = ms => new Date(ms).toString().slice(0, 21);
+
+test('the depletion is deferred for a bake more than three days away', () => {
+  assert.equal(peak.DEFER_DEPLETION_FROM_H, 72);
+  // The solver reads the one constant, for a counter starter only, and never with a pinned refresh.
+  assert.match(picker, /starterLocation === 'rt' && manualRefreshRef\.current == null\s+&& \(bakeTime\.getTime\(\) - now\.getTime\(\)\) \/ 3600000 > DEFER_DEPLETION_FROM_H/);
+  assert.match(picker, /depletionDeferred: true/);
+});
+
+test('Dana, 1:2:2: two refreshes Thursday in her free time, a cadence apart, before the Friday 8:15am build', () => {
+  const feeds = chain(d(13, 19, 30), d(18, 8, 15), 2);
+  assert.deepEqual(feeds.map(clock), [d(17, 7, 15), d(17, 19, 45)].map(clock));
+  for (const t of feeds) assert.ok(free(t), clock(t));
+  // Each one full rise to 1.5 rises before the feed after it.
+  const all = [...feeds, d(18, 8, 15)];
+  for (let i = 0; i < feeds.length; i++) {
+    const gap = (all[i + 1] - all[i]) / H;
+    assert.ok(gap >= rise(2) - 0.01 && gap <= rise(2) * 1.5 + 0.01, String(gap));
+  }
+  // The same chain whenever the starter was last fed (Sunday evening or Monday 8:00): the state now does not matter.
+  assert.deepEqual(chain(d(14, 8), d(18, 8, 15), 2), feeds);
+});
+
+test('with no busy times the refreshes sit exactly one cadence apart, in the waking day', () => {
+  const feeds = chain(d(13, 19, 30), d(18, 8, 15), 2, 2, () => true);
+  const q = 900000, floorQ = ms => Math.floor(ms / q) * q;
+  assert.equal(feeds.length, 2);
+  assert.ok(Math.abs(feeds[1] - (d(18, 8, 15) - rise(2) * 1.25 * H)) <= q);
+  for (const t of feeds) { const h = new Date(t).getHours(); assert.ok(h >= 7 && h <= 22); assert.equal(t, floorQ(t)); }
+});
+
+test('a single refresh is the first feed after the rest: it must peak by the build, else there is no chain', () => {
+  // 1:2:2 with room for one refresh only (count 1): after a four-day rest it rises 1.5 × as long (about 15 h), so it
+  // would have to be fed Thursday afternoon, at work: no chain, and the solver then has no plan from this build.
+  assert.deepEqual(chain(d(13, 19, 30), d(18, 8, 15), 2, 1), []);
+  // With the afternoon free it is moved back so that it peaks by the build.
+  const one = chain(d(13, 19, 30), d(18, 8, 15), 2, 1, () => true);
+  assert.equal(one.length, 1);
+  const stretch = peak.restStretchFactor((one[0] - d(13, 19, 30)) / H, rise(2), rise(2) * 1.8);
+  assert.equal(stretch, 1.5);
+  assert.ok(one[0] + rise(2) * stretch * H <= d(18, 8, 15) + 900000);
+});
+
+test('a chain never places a feed before now, in a busy time or in the night', () => {
+  // The build tomorrow morning: only refreshes still ahead.
+  const soon = chain(d(13, 19, 30), d(15, 8, 15), 2);
+  for (const t of soon) { assert.ok(t > now); assert.ok(free(t)); }
+  // Every hour busy: none.
+  assert.deepEqual(chain(d(13, 19, 30), d(18, 8, 15), 2, 2, () => false), []);
+});
+
+test('the forward placement is untouched without a chain (rule B: fridge starters, near bakes)', () => {
+  const a = peak.planIntermediateFeeds(d(14, 19, 45), d(18, 8, 15), rise(1) * 1.25, 0, rise(1), now, 1.35, false, undefined);
+  const b = peak.planIntermediateFeeds(d(14, 19, 45), d(18, 8, 15), rise(1) * 1.25, 0, rise(1), now, 1.35, false, undefined, undefined);
+  assert.deepEqual(a, b);
+  assert.equal(a.length, 2);
+  assert.ok(a.every(t => t > d(14, 19, 45) && t < d(16, 12)), 'placed forward from the start');
+});
+
+test('the solver: a deferred starter gets no feed "now", keeps a refresh before a build after a long rest, and judges a pinned mix on its ready band', () => {
+  assert.match(picker, /&& !_deferred \/\/ round 62: no refresh "now" days before the bake/);
+  assert.match(picker, /function deferredNeedsRefresh\(/);
+  assert.equal((picker.match(/if \(deferredNeedsRefresh\(enriched, troughH(?:_r)?\)\) return;/g) ?? []).length, 2);
+  assert.match(picker, /const _pinBandFeeds = _deferred && !!targetMixTime && manualFeed2Ref\.current == null;/);
+  assert.match(picker, /const _pinBandFeeds_r = _deferred && !!targetMixTime && manualFeed2Ref\.current == null;/);
+});
+
+test('(b) every winner\'s mix goes on a quarter hour that keeps its pill', () => {
+  assert.match(picker, /function shownMixHBF\(cand: Candidate\): number \{\s+if \(targetMixTime\) return cand\.mixHBF;/);
+  assert.match(picker, /if \(starterScore\(hbf, cand\.peakHBF\) < cand\.sscore\) return false;\s+return roomBand\(\{ \.\.\.cand, mixHBF: hbf \}, adjPeakH\)\.sscore >= cand\.sscore;/);
+  assert.match(picker, /const shown = shownMixHBF\(best\); if \(shown !== best\.mixHBF\) best = \{ \.\.\.best, mixHBF: shown \};/);
+});
+
+test('(c) the time editor walks a fitting run from a plan that fits, and from one that does not takes the fitting time nearest the request', () => {
+  assert.match(picker, /const fromFit=!!starterPreview\?\.valid;/);
+  assert.match(picker, /if\(evaluateStarter\(pinsFor\(id,probeAt\)\)\.valid\)bounded=probeAt;\s+else if\(fromFit\)break;/);
+});
+
+test('no diagnostics left in the picker', () => {
+  assert.doesNotMatch(picker, /DBG62|__dbg\b|__s1\b/);
+});
+
+test('About states the rule in both languages', () => {
+  assert.match(about, /For a bake more than three days away, a starter kept on the counter is not fed right away/);
+  assert.match(about, /Pour une cuisson à plus de trois jours, un levain gardé sur le plan de travail n’est pas rafraîchi tout de suite/);
+});

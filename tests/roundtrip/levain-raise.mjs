@@ -152,6 +152,31 @@ for(const [o,mixAt,buildAt,ratio] of [
  assert.equal(last?.t,+buildAt,`${label}: levain build ${last&&fmt(last.t)}`);
  assert.equal(r.rec.nextRatio,ratio,`${label}: ratio`);
 }
+// Round 62 (owner): a counter starter fed the day before, planned Tuesday evening for Saturday 10:00 (more than three days
+// away), 21 °C, kneaded by hand, work and nights. Its depletion is judged at its first planned feed: nothing is fed "now"
+// (no refresh this evening, no fridge hold), one or two refreshes sit in her free time before the levain build, the build
+// before work on Friday, the mix after work, the bulk retarded at bedtime. The same plan whether the starter was fed
+// yesterday evening or this morning, and a remounted picker keeps it.
+{
+ const o={busy:'weekdays+nights',loc:'rt',age:'yesterday',fedH:-24,temp:21,mixer:'hand',remount:true};
+ const far=await run(o);
+ assert.ok(far.kept&&far.valid,'round 62: Saturday 10:00 kept with a valid plan');
+ assert.equal(far.tr?.pill,'green');
+ assert.deepEqual(far.busyFeeds,[],'round 62: no starter step in busy time');
+ assert.ok(far.feeds.every(e=>e.t>clock+36*hour),`round 62: no feed in the first 36 h: ${far.feeds.map(e=>e.k+' '+fmt(e.t))}`);
+ assert.ok(!far.events.some(e=>e.t>clock&&['refresh','fridge_in','fridge_out'].includes(e.k)),'round 62: no refresh now, no fridge hold');
+ const refreshes=far.feeds.filter(e=>e.k==='intermediate_refresh'),farBuild=far.feeds.filter(e=>e.k==='pre_mix').at(-1);
+ assert.ok(refreshes.length>=1&&refreshes.length<=2&&farBuild,`round 62: one or two refreshes before the build: ${far.feeds.map(e=>e.k+' '+fmt(e.t))}`);
+ assert.ok(refreshes.every(e=>e.t<farBuild.t)&&farBuild.t-refreshes.at(-1).t<=24*hour,'round 62: the last refresh within a day of the build');
+ const farMix=+new Date(far.rec.start);
+ assert.equal(farMix%900000,0,`round 62: Start Dough on the quarter hour ${fmt(farMix)}`);
+ assert.ok(new Date(farMix).getDay()===5&&new Date(farMix).getHours()>=17,`round 62: evening mix ${fmt(farMix)}`);
+ assert.ok(far.remount.valid&&far.remount.start===far.rec.start&&far.remount.events===far.rec.events,`round 62: remount keeps it: ${far.remount.message}`);
+ const morning=await run({...o,age:'today',fedH:-11.5,remount:false});
+ assert.equal(morning.rec.start,far.rec.start,'round 62: fed this morning, the same mix');
+ assert.deepEqual(morning.feeds,far.feeds,'round 62: fed this morning, the same feeds');
+ console.log('round 62',fmt(farMix),far.feeds.map(e=>e.k+' '+fmt(e.t)).join(', '),'ratio 1:'+far.rec.nextRatio);
+}
 assert.deepEqual(errors,[],'no runtime errors');
 console.log('levain-raise: ok');
 process.exit(0);

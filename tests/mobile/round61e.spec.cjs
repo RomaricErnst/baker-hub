@@ -4,8 +4,8 @@ const {test,expect}=require('../../.ci-tools/node_modules/@playwright/test');
 // (Simple's "On the counter"), work 8:30–18:30 on weekdays and nights 23:00–7:00. EN/FR, 320 and 390.
 // (4) Planned Thursday for Saturday 6:45pm: the plan has no one-hour fridge spell ("Fridge 1 h 15, then out 5 h"): the dough
 //     is shaped at the end of its bulk and proofs at room temperature.
-// (2) Planned Monday for Saturday 10:00: no plan is clear of her busy times; the sheet lists the steps that fall in them,
-//     every time on the quarter hour (the mix read "7:14am", the starter's fridge step was judged at 6:59 and shown 7:00).
+// (2) Planned Monday for Saturday 10:00: round 62 gives it a plan (the depletion judged at the first planned feed): see
+//     round62.spec.cjs. The quarter-hour times of item 2 are checked there on the plan itself.
 test.use({serviceWorkers:'block',timezoneId:'Asia/Singapore'});
 const SGT=s=>Date.parse(s+'+08:00');
 const stored=page=>page.evaluate(()=>JSON.parse(localStorage.getItem('bh_session_v1')||'null'));
@@ -67,33 +67,6 @@ for(const fr of [false,true]){
    expect(errors).toEqual([]);
   });
 
-  test('2: Saturday 10:00 planned Monday: the sheet names the steps in her busy times on the quarter hour',async({page})=>{
-   test.setTimeout(300000);
-   const errors=[];page.on('pageerror',e=>errors.push(e.message));
-   await open(page,fr,SGT('2026-12-14T19:30'));
-   await dana(page,fr,'2026-12-19T10:00');
-   const list=page.locator('[data-decision-sheet] details li:visible, [data-simple-decision] details li:visible');
-   const sheet=page.locator('[data-decision-sheet]:visible, [data-simple-decision]:visible').first();
-   await expect(sheet).toBeVisible({timeout:180000});
-   const see=sheet.locator('summary').filter({hasText:L('See which','Voir lesquelles')});
-   if(await see.count())await see.first().tap();
-   await expect(list.first()).toBeVisible({timeout:30000});
-   const items=await list.allInnerTexts();
-   expect(items.length).toBeGreaterThan(0);
-   expect(offGrid(items.join('\n'),fr)).toEqual([]);
-   await shot(page,`r61e-monday-sheet-${lang}`);
-   // Keep: the plan saved has its mix and every starter step on the quarter hour (the shown times are the plan's).
-   await sheet.locator('[data-simple-keep-all], [data-simple-keep]').first().tap();
-   const create=page.getByRole('button',{name:fr?/^Créer ma recette/:/^Create my recipe/}).filter({visible:true});
-   await page.waitForTimeout(800);
-   if(!(await stored(page))?.recipeGenerated&&await create.count()&&await create.first().isEnabled())await create.first().tap();
-   await expect.poll(async()=>(await stored(page))?.recipeGenerated,{timeout:60000}).toBe(true);
-   const saved=await stored(page);
-   expect(saved.startTime%900000).toBe(0);
-   const steps=(saved.starterEvents??[]).filter(e=>e.kind!=='last_fed'&&!e.historicalStorage).map(e=>+(e.time??e.t));
-   expect(steps.length).toBeGreaterThan(0);
-   expect(steps.filter(t=>t%900000!==0)).toEqual([]);
-   expect(errors).toEqual([]);
-  });
+  // (2) moved: since round 62 her Saturday 10:00 planned Monday has a plan clear of her busy times (round62.spec.cjs).
  });
 }
