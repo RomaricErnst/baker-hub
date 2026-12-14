@@ -75,8 +75,9 @@ test.describe('Maya, zero ticks',()=>{
   await expect(bar(page)).toContainText('Next: Start Dough');
   // Round 60 (a): more than an hour before the next step, Preparation's one button is the way on (Baking & serving);
   // the bar names the step (it was a plain "Next step: … ↓" while nothing was due for half a day).
-  await expect(page.locator('[data-prep-next]')).toHaveCount(0);
-  await expect(page.locator('[data-to-oven]:visible')).toBeVisible();
+  // Round 61 (7): Start Dough is on a later day (Friday), so the button names it with its day instead of the way on.
+  await expect(page.locator('[data-prep-next]:visible').first()).toHaveAccessibleName('Next: Start Dough · Fri 6:00pm');
+  await expect(page.locator('[data-to-oven]:visible')).toHaveCount(0);
   await expect(page.getByRole('button',{name:'Back to Shopping list',exact:true})).toBeVisible();
   await shot(page,'maya-thu-preparation');
   for(const [at,section,text] of moments){

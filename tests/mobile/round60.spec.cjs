@@ -83,7 +83,13 @@ for(const lang of ['en','fr']){
    // Within the hour: "Go to: Start Dough · …"; the pointers never come back.
    await reopenAt(page,SGT('2026-12-10T17:00'),fr);
    if(!(await page.locator('[data-prep-count-slot]').count()))await toSection(page,fr?/^Préparation/:/^Preparation/);
-   await expect(page.locator('[data-prep-next]:visible').first()).toHaveAccessibleName(fr?/^Aller à : /:/^Go to: /);
+   // Round 61 (5): Start Dough's card opens here, so within the hour (not yet due) the button stays the way on; once due
+   // it is that card's own "Step done" ("Go to: Start Dough ↓" with the card on screen did nothing).
+   await expect(page.locator('section[data-guide-phase="preparation"]:visible [id^="bake-step-"]').first()).toBeVisible();
+   await expect(page.locator('[data-to-oven]:visible')).toBeVisible();
+   await reopenAt(page,SGT('2026-12-10T17:31'),fr);
+   if(!(await page.locator('[data-prep-count-slot]').count()))await toSection(page,fr?/^Préparation/:/^Preparation/);
+   await expect(page.locator('[data-prep-next]:visible').first()).toHaveAccessibleName(fr?/^Étape faite : /:/^Step done: Start Dough$/);
    await expect(page.locator('[data-pointer]')).toHaveCount(0); // round 61h: no pointer in a suite that starts with them seen
    expect(errors).toEqual([]);
   });

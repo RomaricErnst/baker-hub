@@ -107,8 +107,9 @@ for(const lang of ['en','fr']){
    await expect.poll(async()=>(await stored(page))?.recipeGenerated,{timeout:60000}).toBe(true);
    await page.locator('[data-recipe-next]:visible').first().tap();
    await page.locator('[data-shopping-next]:visible').first().tap();
-   // Before the plan starts the bar is unchanged.
-   await expect(page.locator('[data-navigator-line]')).toHaveCount(0);
+   // Round 61 (9): the strip shows from 12 h before the plan's first step (Start Dough Fri 7:15pm; it is 5pm), with no Now tick yet.
+   await expect(page.locator('[data-navigator-line]:visible')).toHaveCount(1);
+   await expect(page.locator('[data-navigator-line] [data-strip-now]')).toHaveCount(0);
    await page.clock.setFixedTime(new Date(SGT('2026-12-05T10:00')));
    await page.reload();
    const resume=page.getByRole('button',{name:L(/^Resume/,/^Reprendre/)}).first();

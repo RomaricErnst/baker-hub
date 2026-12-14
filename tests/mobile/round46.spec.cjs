@@ -129,11 +129,12 @@ for(const lang of ['en','fr']){
    const first=await openStep(page).getAttribute('data-guide-title');
    expect(await page.locator('[data-line-gap]:visible').count()).toBeGreaterThan(1);
    const next=page.locator('[data-prep-next]:visible');
-   // Round 52 (1): the due step is named, its card open or not ("Now: Make Poolish · …").
-   await expect(next).toHaveAccessibleName(L(/^Now: /,/^Maintenant : /));
+   // Round 61 (5): the due step's card is open, so the button is that card's own "Step done" (named with the step; not
+   // tapped here: it ticks).
+   await expect(next).toHaveAccessibleName(L(/^Step done: /,/^Étape faite : /));
+   expect(await next.getAttribute('aria-label')).toContain(first);
    expect(await next.evaluate(b=>b.scrollWidth<=b.clientWidth+1&&b.getBoundingClientRect().height<=66)).toBe(true);
    await expect.poll(()=>next.evaluate(b=>getComputedStyle(b).backgroundColor)).toBe('rgb(107, 68, 35)');
-   await next.tap();
    await expect(openStep(page)).toHaveCount(1);
    await expect(openStep(page)).toHaveAttribute('data-guide-title',first);
    // Never a tick on the way: the poolish step is not done.

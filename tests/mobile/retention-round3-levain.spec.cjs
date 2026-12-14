@@ -35,8 +35,8 @@ async function recordLateFeed(page){
  await status.getByRole('button',{name:'Set time'}).tap();
  await expect.poll(async()=>(await stored(page)).starterFeedRecords?.length).toBe(1);
 }
-// Round 60 (b): each row's label is a button; WebKit's innerText leaves a space before its line break.
-const planText=async page=>(await page.locator('[data-recipe-plan-steps]:visible').first().innerText()).replace(/[^\S\n]+\n/g,'\n').replace(/((?:am|pm|h\d\d))[^\n\p{L}\p{N}]+\n/gu,'$1\n'); // WebKit keeps the row's separator (and invisible characters) after the time
+// Read from the rows, not innerText: WebKit's innerText kept a "·" after each time that no replace removed (main 39623cd3 failed all three tests on CI).
+const planText=page=>page.locator('[data-recipe-plan-steps]:visible').first().evaluate(el=>[...el.querySelectorAll('[data-line-row]')].map(r=>{const t=r.querySelector('[data-plan-time]');const time=(t?.textContent??'').trim();const row=t?.parentElement?.textContent??'';return time+'\n'+row.slice((t?.textContent??'').length).trim();}).join('\n')+'\n'+el.textContent);
 
 test('a refresh fed 2 h late keeps the plan: the pre-mix feed before work, the mix at 5:30pm, nothing busy',async({page})=>{
  await recordLateFeed(page);
