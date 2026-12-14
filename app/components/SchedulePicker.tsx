@@ -5269,11 +5269,19 @@ function FermentedSchedulePicker({ onPlanSearchingChange, starterLocationAnswere
         // and exempt; present and future actions must clear blockers.
         if (ms != null && isBlockedActionMs(ms, count(quick, ms) >= count(times, ms))) return false;
       }
-      const mixMs=bakeMs-cand.mixHBF*3600000;
+      const mixMs=bakeMs-shownMixHBF(cand)*3600000;
       if (candidateActionTimes(cand).some(ms=>!Number.isFinite(ms)||ms>mixMs)) return false;
       if (cand.feed2Ms!=null && cand.feed2Ms>=mixMs) return false;
-      if (inBlocker(cand.mixHBF)) return false;
+      if (inBlocker(shownMixHBF(cand))) return false;
       return true;
+    }
+    // Round 61e (item 2): a fridge-hold plan's mix is its pre-mix peak, off the quarter grid ("Start Dough 7:14am"): the
+    // plan shows, and is judged at, a quarter beside it (quarterMixNearPeakMs). The candidates are generated, filtered
+    // and scored at the peak as before, so the search picks the plans it picked; only the winner's time moves (≤ 15 min).
+    // A pinned mix is on the grid already.
+    function shownMixHBF(cand: Pick<Candidate, 'isFridgeHoldPath' | 'mixHBF'>): number {
+      if (!cand.isFridgeHoldPath || targetMixTime) return cand.mixHBF;
+      return (bakeMs - quarterMixNearPeakMs(bakeMs - cand.mixHBF * 3600000)) / 3600000;
     }
 
     function combinedScore(mixHBF: number, peakHBF: number, feedMs: number, usesMixForComfort = false): number {
@@ -5509,15 +5517,17 @@ function FermentedSchedulePicker({ onPlanSearchingChange, starterLocationAnswere
         const firstStretch = firstIntermediateStretch(c);
         intermediates.forEach((t, i) => refreshPeaks.push(t + adjPeakH_for * (i === 0 ? firstStretch : 1) * 3600000));
       }
-      // Round 61e (item 2): into the fridge on the quarter hour nearest the refresh peak, the time shown and judged.
-      const fridgeInMs = refreshPeaks.length > 0
-        ? quarterStarterStepMs(Math.max(...refreshPeaks))
+      // Round 61e (item 2): into the fridge on a quarter hour beside the refresh peak, the time shown and judged; the
+      // plan's own tests (the next warm action, the hold) read the peak, as before.
+      const fridgeInPeakMs = refreshPeaks.length > 0
+        ? Math.max(...refreshPeaks)
         : (lastFedTime?.getTime() ?? candMixMs);
+      const fridgeInMs = refreshPeaks.length > 0 ? quarterStarterStepMs(fridgeInPeakMs) : fridgeInPeakMs;
       // The starter must be OUT (and warmed) before its next warm-side action.
       // With a future pre-mix feed that action is the FEED, not the mix —
       // anchoring removal on mix placed fridge_out AFTER the pre-mix feed on
       // the card (chronologically incoherent: feed at 8am, "remove" at 9:18am).
-      const _nextWarmMs = (c.feed2Ms != null && c.feed2Ms > fridgeInMs)
+      const _nextWarmMs = (c.feed2Ms != null && c.feed2Ms > fridgeInPeakMs)
         ? Math.min(c.feed2Ms, candMixMs)
         : candMixMs;
       const fridgeOutMs = c.fridgeOutMs
@@ -5529,7 +5539,7 @@ function FermentedSchedulePicker({ onPlanSearchingChange, starterLocationAnswere
       // for 15 min, "peak" again). Below MIN_FRIDGE_HOLD_H the starter simply
       // peaks near mix and is used straight — no fridge transition.
       const MIN_FRIDGE_HOLD_H = 3;
-      if (fridgeOutMs - fridgeInMs < MIN_FRIDGE_HOLD_H * 3600000) return null;
+      if (fridgeOutMs - fridgeInPeakMs < MIN_FRIDGE_HOLD_H * 3600000) return null;
       return { fridgeInMs, fridgeOutMs };
     }
 
@@ -6211,10 +6221,10 @@ function FermentedSchedulePicker({ onPlanSearchingChange, starterLocationAnswere
       if (!inBlockerMs(refreshMs_pathB)) {
         for (let t = ceilQuarterMs(searchStart_pathB.getTime()); t <= searchEnd_pathB.getTime(); t += 15 * 60000) {
           if (t <= nowMs_pathB) continue;
-          // Pre-mix peak = mix, the mix on the quarter hour nearest the peak (round 61e, item 2).
+          // Pre-mix peak = mix (the winner's mix goes on a quarter hour beside it: shownMixHBF, round 61e item 2).
           const peakT = new Date(t + adjPeakH * 3600000);
           const pHBF  = (bakeMs - peakT.getTime()) / 3600000;
-          const mHBF  = (bakeMs - quarterMixNearPeakMs(peakT.getTime())) / 3600000;
+          const mHBF  = pHBF;
           if (mHBF < sweetToHBF - 4 || mHBF > sweetFromHBF + 4) continue;
           if (bakeMs - mHBF * 3600000 <= nowMs_pathB) continue;
           if (inBlocker(mHBF)) continue;
@@ -6223,15 +6233,14 @@ function FermentedSchedulePicker({ onPlanSearchingChange, starterLocationAnswere
           // Fridge timing: in at refresh peak (its quarter hour), out at pre-mix - warmupH
           const fridgeInMs  = quarterStarterStepMs(refreshPeakMs);
           const fridgeOutMs = t - warmupH_pathB * 3600000;
-          if (fridgeOutMs <= fridgeInMs) continue; // negative hold
-          const holdH = (fridgeOutMs - fridgeInMs) / 3600000;
+          if (fridgeOutMs <= fridgeInMs || fridgeOutMs <= refreshPeakMs) continue; // negative hold
+          const holdH = (fridgeOutMs - refreshPeakMs) / 3600000; // the hold read at the peak, as before (round 61e)
           if (holdH < minHoldH || holdH > maxHoldH) continue;
           if (fridgeOutMs <= refreshPeakMs) continue;  // pre-mix must come at or after refresh peak
           if ((fridgeOutMs - refreshPeakMs) / 3600000 < minGapFromRefreshPeakH - 1) continue;
           if (inBlockerQuickMs(fridgeInMs)) continue;
           if (inBlockerQuickMs(fridgeOutMs)) continue;
 
-          // Scored at the peak, as before (the quarter beside it moves only the time the plan shows and is judged at).
           const sc = combinedScore(pHBF, pHBF, t, true);
           const ss = starterScore(pHBF, pHBF);
           if (ss === 0) continue;
@@ -6341,18 +6350,19 @@ function FermentedSchedulePicker({ onPlanSearchingChange, starterLocationAnswere
       for (let r = rFrom; r <= rTo; r += 15 * 60000) {
         if (inBlockerMs(r) || !nightFree('starter-feed', r)) continue;
         const stretch = restStretchFactor((r - lastFedMs) / 3600000, adjPeakH, troughH);
-        const fridgeInMs = quarterStarterStepMs(r + adjPeakH * stretch * 3600000);
+        const fridgeInPeakMs = r + adjPeakH * stretch * 3600000;
+        const fridgeInMs = quarterStarterStepMs(fridgeInPeakMs);
         if (inBlockerQuickMs(fridgeInMs) || !nightFree('starter-cold', fridgeInMs)) continue;
-        for (let t = manualFeed2Ref.current ?? ceilQuarterMs(Math.max(tFrom, fridgeInMs)); t <= tTo; t += 15 * 60000) {
+        for (let t = manualFeed2Ref.current ?? ceilQuarterMs(Math.max(tFrom, fridgeInPeakMs)); t <= tTo; t += 15 * 60000) {
           if (t <= nowD) continue;
           const pHBF = (bakeMs - (t + adjPeakH * 3600000)) / 3600000;
-          const mHBF = (bakeMs - quarterMixNearPeakMs(t + adjPeakH * 3600000)) / 3600000;
+          const mHBF = pHBF;
           if (mHBF < sweetToHBF - 4 || mHBF > sweetFromHBF + 4) continue;
           if (bakeMs - mHBF * 3600000 <= nowD || inBlocker(mHBF) || inBlockerMs(t)) continue;
           if (!nightFree('starter-feed', t) || !nightFree('mix', bakeMs - mHBF * 3600000)) continue;
           const fridgeOutMs = t - warmD;
-          const holdH = (fridgeOutMs - fridgeInMs) / 3600000;
-          if (holdH < 6 || holdH > 120 || (fridgeOutMs - fridgeInMs) / 3600000 < minGapD - 1) continue;
+          const holdH = (fridgeOutMs - fridgeInPeakMs) / 3600000;
+          if (holdH < 6 || holdH > 120 || holdH < minGapD - 1) continue;
           if (inBlockerQuickMs(fridgeOutMs) || !nightFree('starter-cold', fridgeOutMs) || !(r < fridgeInMs && fridgeInMs < fridgeOutMs && fridgeOutMs < t)) continue;
           const ss = starterScore(pHBF, pHBF);
           if (ss === 0) continue;
@@ -6561,7 +6571,7 @@ function FermentedSchedulePicker({ onPlanSearchingChange, starterLocationAnswere
       const busySteps = (cand: Candidate) => {
         const times = candidateActionTimes(cand), quick = candidateQuickTimes(cand);
         const count = (list: number[], ms: number) => list.filter(other => other === ms).length;
-        return times.filter(ms => ms != null && isBlockedActionMs(ms, count(quick, ms) >= count(times, ms))).length * 2 + (inBlocker(cand.mixHBF) ? 1 : 0);
+        return times.filter(ms => ms != null && isBlockedActionMs(ms, count(quick, ms) >= count(times, ms))).length * 2 + (inBlocker(shownMixHBF(cand)) ? 1 : 0);
       };
       let fewest = busySteps(best);
       for (const cand of candidates) { const n = busySteps(cand); if (n < fewest) { fewest = n; best = cand; } }
@@ -6591,6 +6601,8 @@ function FermentedSchedulePicker({ onPlanSearchingChange, starterLocationAnswere
       _planConstrained = true;
     }
 
+    // Round 61e (item 2): the fridge-hold winner's mix on its quarter hour (shownMixHBF), the time shown and judged.
+    if (best.isFridgeHoldPath) best = { ...best, mixHBF: shownMixHBF(best) };
     // If baker manually dragged, always use their chosen mix time.
     // Never snap back — it is the baker's decision.
     // Solver still found best starter protocol for this position.

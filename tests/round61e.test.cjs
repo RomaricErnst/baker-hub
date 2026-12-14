@@ -122,13 +122,18 @@ test('item 3: a cover follows its step within the same busy time, never into ano
 test('item 2: starter times from a peak sit on the quarter hour and are judged there (Path B mix, fridge-in)', () => {
   assert.match(picker, /function quarterStarterStepMs\(ms: number\): number \{/);
   assert.match(picker, /function quarterMixNearPeakMs\(peakMs: number\): number \{/);
-  // Path B: the mix on a quarter beside the pre-mix peak, the peak (scoring, bell) unchanged; the fridge-in on a quarter.
-  assert.match(picker, /const pHBF {2}= \(bakeMs - peakT\.getTime\(\)\) \/ 3600000;\n {10}const mHBF {2}= \(bakeMs - quarterMixNearPeakMs\(peakT\.getTime\(\)\)\) \/ 3600000;/);
+  // Path B: generated, filtered and scored at the pre-mix peak as before; the winner's mix on a quarter beside it.
+  assert.match(picker, /const pHBF {2}= \(bakeMs - peakT\.getTime\(\)\) \/ 3600000;\n {10}const mHBF {2}= pHBF;/);
+  assert.match(picker, /function shownMixHBF\(cand: Pick<Candidate, 'isFridgeHoldPath' \| 'mixHBF'>\): number \{/);
+  assert.match(picker, /if \(best\.isFridgeHoldPath\) best = \{ \.\.\.best, mixHBF: shownMixHBF\(best\) \};/);
+  assert.match(picker, /if \(inBlocker\(shownMixHBF\(cand\)\)\) return false;/);
   assert.match(picker, /const fridgeInMs {2}= quarterStarterStepMs\(refreshPeakMs\);/);
-  assert.match(picker, /mixHBF: mHBF, peakHBF: pHBF, feedMs: t,/);
+  // The fridge-in's hold is read at the peak, as before; only the step's time is on the grid.
+  assert.match(picker, /const holdH = \(fridgeOutMs - refreshPeakMs\) \/ 3600000;/);
+  assert.match(picker, /const holdH = \(fridgeOutMs - fridgeInPeakMs\) \/ 3600000;/);
   // The refresh after work (round 29 B1) and the fridge starter's refresh peak likewise.
-  assert.match(picker, /const fridgeInMs = quarterStarterStepMs\(r \+ adjPeakH \* stretch \* 3600000\);/);
-  assert.match(picker, /\? quarterStarterStepMs\(Math\.max\(\.\.\.refreshPeaks\)\)/);
+  assert.match(picker, /const fridgeInPeakMs = r \+ adjPeakH \* stretch \* 3600000;\n\s+const fridgeInMs = quarterStarterStepMs\(fridgeInPeakMs\);/);
+  assert.match(picker, /const fridgeInMs = refreshPeaks\.length > 0 \? quarterStarterStepMs\(fridgeInPeakMs\) : fridgeInPeakMs;/);
   // Rounding never moves a step into a busy time or the night when the other quarter beside the peak stays out.
   assert.match(picker, /return bad\(near\) && !bad\(other\) \? other : near;/);
   assert.match(picker, /: quarterMixWeight\(other\) < quarterMixWeight\(near\) \? other : near;/);
