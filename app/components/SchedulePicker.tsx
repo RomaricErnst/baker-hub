@@ -4077,6 +4077,9 @@ function FermentedSchedulePicker({ onPlanSearchingChange, starterLocationAnswere
     const _starterIsDepletedAt = derived.starterIsDepletedAt;
     // Round 62: the counter starter's depletion is judged at its first planned feed (deriveStarterPeakTime).
     const _deferred = !!derived.depletionDeferred;
+    // The deferred chain of each levain build of this solve (computeIntermediatesForCandidate), declared here: the
+    // candidates are generated long before that function's own lines run.
+    const deferredChains = new Map<string, number[]>();
     const _starterStateNote = derived.starterStateNote;
     const _suggestedFridgeOut = derived.suggestedFridgeOut;
     const _suggestedFridgePeak = derived.suggestedFridgePeak;
@@ -6605,10 +6608,20 @@ function FermentedSchedulePicker({ onPlanSearchingChange, starterLocationAnswere
       // long rest (round 7 B3). A fridge-kept starter waits in the fridge after its chain (fridge_in at the
       // last feed's peak), and its run-up is the round-6 one (eveningRevival): unchanged.
       // Round 62: with the depletion judged at the first planned feed, the chain is placed back from that feed in the
-      // baker's free time (planFeedChainBack).
+      // baker's free time (planFeedChainBack). It depends only on that feed and the ratio, and every candidate asks for
+      // it several times (its peak, its rest, its action times): placed once per solve (deferredChains).
+      if (_deferred && !cand.isFridgeHoldPath) {
+        const key = nextMajorFeedMs + '|' + ratioMult_for;
+        let chain = deferredChains.get(key);
+        if (!chain) {
+          chain = planIntermediateFeeds(startMs, nextMajorFeedMs, refreshSpacingH, MIN_INT, adjPeakH_for, Date.now(), 1, false, undefined,
+            { free: (ms: number) => !inBlockerMs(ms) && !deferredNightFeed(ms), troughH: getStarterTroughH(kitchenTemp, starterMature, styleKey ?? 'neapolitan') * ryeF * ratioMult_for });
+          deferredChains.set(key, chain);
+        }
+        return [...chain];
+      }
       return planIntermediateFeeds(startMs, nextMajorFeedMs, refreshSpacingH, MIN_INT, adjPeakH_for, Date.now(), firstIntermediateStretch(cand), restRules() && !_starterRefeedTime && starterLocation !== 'fridge',
-        firstFeedTakeOut(), _deferred && !cand.isFridgeHoldPath
-          ? { free: (ms: number) => !inBlockerMs(ms) && !deferredNightFeed(ms), troughH: getStarterTroughH(kitchenTemp, starterMature, styleKey ?? 'neapolitan') * ryeF * ratioMult_for } : undefined);
+        firstFeedTakeOut());
     }
     // Round 50 (owner, option A): a fridge-kept starter with no refresh drawn is taken out before the chain's first feed
     // (implicitTakeOutMs); that take-out never falls in the night: the starter comes out when the night ends (the

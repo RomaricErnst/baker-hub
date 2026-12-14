@@ -108,14 +108,19 @@ export function planFeedChainBack(lastFedMs: number, nextMajorFeedMs: number, re
   const hour = 3600000;
   const minFeedGapH = Math.max(6, adjPeakHFor * 0.75);
   const waking = (ms: number) => { const h = new Date(ms).getHours(); return h >= 7 && h <= 22; };
+  // The quarter hour of [lo, hi] nearest the nominal time that qualifies (the earlier of two equally near), scanned
+  // outward from it so the busy-time test runs on a few times only.
   const pick = (loMs: number, hiMs: number, nominalMs: number): number | null => {
     const lo = Math.ceil(loMs / QUARTER_MS) * QUARTER_MS, hi = Math.floor(hiMs / QUARTER_MS) * QUARTER_MS;
-    let best: number | null = null;
-    for (let t = lo; t <= hi; t += QUARTER_MS) {
-      if (t <= nowMs || t - lastFedMs < minFeedGapH * hour || !waking(t) || !chain.free(t)) continue;
-      if (best == null || Math.abs(t - nominalMs) < Math.abs(best - nominalMs)) best = t;
+    if (lo > hi) return null;
+    const ok = (t: number) => t >= lo && t <= hi && t > nowMs && t - lastFedMs >= minFeedGapH * hour && waking(t) && chain.free(t);
+    const below = Math.floor(nominalMs / QUARTER_MS) * QUARTER_MS, above = below + QUARTER_MS;
+    for (let k = 0; below - k * QUARTER_MS >= lo || above + k * QUARTER_MS <= hi; k++) {
+      const down = below - k * QUARTER_MS, up = above + k * QUARTER_MS;
+      const nearDown = Math.abs(down - nominalMs) <= Math.abs(up - nominalMs);
+      for (const t of nearDown ? [down, up] : [up, down]) if (ok(t)) return t;
     }
-    return best;
+    return null;
   };
   const back: number[] = [];
   let nextMs = nextMajorFeedMs;

@@ -102,6 +102,7 @@ test('the solver: a deferred starter gets no feed "now", keeps a refresh before 
 test('night rule: the deferred chain never feeds in an undeclared night, and the build only when no daytime build has the starter ready', () => {
   assert.match(picker, /function deferredNightFeed\(ms: number\): boolean \{\s+return newNightHandsOn\(\[\{ id: 'starter-feed', at: new Date\(ms\) \}\], effectiveBlocks\)\.length > 0;/);
   assert.match(picker, /free: \(ms: number\) => !inBlockerMs\(ms\) && !deferredNightFeed\(ms\)/);
+  assert.match(picker, /if \(_deferred && !cand\.isFridgeHoldPath\) \{\s+const key = nextMajorFeedMs \+ '\|' \+ ratioMult_for;/);
   assert.match(picker, /if \(_nightBuilds && candidates\.some\(c => c\.sscore === 2 && candidateValid\(c\)\)\) break;/);
   assert.match(picker, /if \(_nightBuilds_r && candidates_r\.some\(c => c\.sscore === 2 && candidateValid\(c\)\)\) break;/);
   // The rule itself: 22:00–07:00 is the night unless the baker declared their own (then free time outside it is theirs).
