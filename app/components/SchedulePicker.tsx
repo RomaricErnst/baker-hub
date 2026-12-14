@@ -8610,8 +8610,9 @@ function FermentedSchedulePicker({ onPlanSearchingChange, starterLocationAnswere
             nightCapRef.current=mainNight;
             try{capped=yield* searchAll();}finally{nightCapRef.current=null;}
           }
-          const cappedOk=!!capped?.checked?.probe.result&&planNightSteps(capped.checked,candidateBlocks)<=mainNight
-            &&(capped.foundValid||!main.foundValid);
+          // A capped plan is taken only when it fits: a fallback that does not fit would be re-solved at the ratio it
+          // recommends (the ratio-apply effect), away from the count it was capped at; main's fallback is the base one.
+          const cappedOk=!!capped?.checked?.probe.result&&planNightSteps(capped.checked,candidateBlocks)<=mainNight&&capped.foundValid;
           ({checked,raisedPct,foundValid,unkept}=cappedOk?capped!:main);
         }
       }
