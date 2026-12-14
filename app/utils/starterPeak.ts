@@ -86,6 +86,53 @@ export function mixNearPeak(mixMs: number, peakMs: number, adjPeakH: number): bo
 // Every hands-on starter action sits on a 15-minute mark (as SchedulePicker's ceilQuarterMs/floorQuarterMs).
 const QUARTER_MS = 15 * 60000;
 
+/** Round 62: a counter starter's depletion is judged at its first planned feed, not at the moment of planning, once
+ *  the bake is more than this many hours away (the feed chain is then placed back from the mix: planFeedChainBack). */
+export const DEFER_DEPLETION_FROM_H = 72;
+
+/** Round 62: the busy-time test and the starter's trough for a feed chain placed back from the levain build. */
+export interface FeedChainBack { free: (ms: number) => boolean; troughH: number }
+
+/** Round 62 (owner: a depleted counter starter days before the bake is fed when needed, not now). The refreshes before
+ *  the levain build (the next major feed), placed back from it at the regular cadence, each in the baker's free time:
+ *  the free quarter hour of the waking day (7am–11pm, as the forward placement keeps) nearest one cadence
+ *  (`refreshSpacingH`, 1.25 × the rise) before the feed after it, no closer than a full rise (and the minimum feed gap)
+ *  and no further than 1.5 × the rise (the rest ladder's regular step). Up to `count` refreshes (two: King Arthur, one
+ *  or two feedings before baking after a missed one, more after several; The Perfect Loaf, at least two regular
+ *  feedings before the levain). A single refresh is the first feed after the rest: it rises with the rest stretch and
+ *  must peak by the build, moved earlier (no further than its trough) when the cadence slot is too late, else no chain.
+ *  With two, the second follows the first at the regular cadence (twice-daily feeding), as the forward chain does. */
+export function planFeedChainBack(lastFedMs: number, nextMajorFeedMs: number, refreshSpacingH: number, count: number, adjPeakHFor: number, nowMs: number, chain: FeedChainBack): number[] {
+  const hour = 3600000;
+  const minFeedGapH = Math.max(6, adjPeakHFor * 0.75);
+  const waking = (ms: number) => { const h = new Date(ms).getHours(); return h >= 7 && h <= 22; };
+  const pick = (loMs: number, hiMs: number, nominalMs: number): number | null => {
+    const lo = Math.ceil(loMs / QUARTER_MS) * QUARTER_MS, hi = Math.floor(hiMs / QUARTER_MS) * QUARTER_MS;
+    let best: number | null = null;
+    for (let t = lo; t <= hi; t += QUARTER_MS) {
+      if (t <= nowMs || t - lastFedMs < minFeedGapH * hour || !waking(t) || !chain.free(t)) continue;
+      if (best == null || Math.abs(t - nominalMs) < Math.abs(best - nominalMs)) best = t;
+    }
+    return best;
+  };
+  const back: number[] = [];
+  let nextMs = nextMajorFeedMs;
+  for (let i = 0; i < Math.max(0, count); i++) {
+    const hi = nextMs - Math.max(adjPeakHFor, minFeedGapH) * hour;
+    const lo = Math.min(nextMs - adjPeakHFor * 1.5 * hour, hi - hour);
+    const t = pick(lo, hi, nextMs - refreshSpacingH * hour);
+    if (t == null) break;
+    back.unshift(t);
+    nextMs = t;
+  }
+  if (back.length !== 1) return back;
+  const stretch = restStretchFactor((back[0] - lastFedMs) / hour, adjPeakHFor, chain.troughH);
+  if (back[0] + adjPeakHFor * stretch * hour <= nextMajorFeedMs + QUARTER_MS) return back;
+  const hi = nextMajorFeedMs - adjPeakHFor * stretch * hour;
+  const earlier = pick(nextMajorFeedMs - Math.max(chain.troughH, adjPeakHFor * stretch) * hour, hi, hi);
+  return earlier == null ? [] : [earlier];
+}
+
 /** Intermediate refresh times between a revival start and the next major feed.
  * Shared by the solver's candidates (computeIntermediatesForCandidate) and the
  * mix-relative revival start (deriveStarterPeakTime), so both place the same feeds. */
@@ -94,11 +141,12 @@ const QUARTER_MS = 15 * 60000;
  *  the clock night), or null outside one. The starter then comes out when the night ends (a quick step on its edge,
  *  rule E1) and the feed follows after its warm-up. */
 export interface FirstFeedTakeOut { warmupH: number; nightEnd: (ms: number) => number | null }
-export function planIntermediateFeeds(startMs: number, nextMajorFeedMs: number, refreshSpacingH: number, minIntermediates: number, adjPeakHFor: number, nowMs: number, firstStretch = 1, fromRest = false, takeOut?: FirstFeedTakeOut): number[] {
+export function planIntermediateFeeds(startMs: number, nextMajorFeedMs: number, refreshSpacingH: number, minIntermediates: number, adjPeakHFor: number, nowMs: number, firstStretch = 1, fromRest = false, takeOut?: FirstFeedTakeOut, chain?: FeedChainBack): number[] {
   const gapH = (nextMajorFeedMs - startMs) / 3600000;
   const MAX_INT = 2;
   const gapBased = Math.floor(gapH / refreshSpacingH);
   const numIntermediate = Math.min(MAX_INT + 1, Math.max(minIntermediates + 1, gapBased));
+  if (chain) return planFeedChainBack(startMs, nextMajorFeedMs, refreshSpacingH, numIntermediate - 1, adjPeakHFor, nowMs, chain);
   // Minimum spacing between consecutive feeds — max(6, adjPeakH × 0.75)
   // so tropical kitchens never cram feeds at <6h. The check is applied at
   // BOTH the intermediate→nextMajor segment AND between successive

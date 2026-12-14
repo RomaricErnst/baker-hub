@@ -9,7 +9,7 @@ import { loadProfile, updateProfile, DEFAULT_BLOCKERS, loadCustomBusy, saveCusto
 import { formatClock, formatBakeDateTime, enDateTag } from '../utils/units';
 import { useState, useMemo, useEffect, useRef, useId, useCallback } from 'react';
 import { useTranslations, useLocale } from 'next-intl';
-import { computePreMixStretchFactor, computeStarterPeakMs, mixNearPeak, planIntermediateFeeds, preMixRiseH, restStretchFactor, type FirstFeedTakeOut } from '../utils/starterPeak';
+import { computePreMixStretchFactor, computeStarterPeakMs, DEFER_DEPLETION_FROM_H, mixNearPeak, planIntermediateFeeds, preMixRiseH, restStretchFactor, type FirstFeedTakeOut } from '../utils/starterPeak';
 import { peakAround, peakNote } from '../utils/peakTime';
 import { starterStepShownTime, inventedStarterHistory, withStarterTakeOut } from '../utils/sharedStarter';
 import { type AvailabilityBlock, type EnteredYeastTiming, type PlanLadder, type PlanShape, type ScheduleResult, enteredYeastTiming, starterBulkFactor as starterBulkFactorFor, raisedStarterPcts, fridgeTimeTiming, fridgeTimeOffered, hoursLabel, requiredPrefWarmupH, requiredPrefCooldownH, findScheduleRepair, buildSchedule, REQUIRED_COLD_MIN_HOURS, fermentationBudget, sourdoughBulkH, sameDayLevainWindowH, bakeFromFridgeOption, shortWarmupOption, BAKE_FROM_FRIDGE_STYLES, fridgeSpellCount } from '../utils';
@@ -237,6 +237,8 @@ interface DerivedStarterState {
   starterRefeedTime: Date | null;
   starterStateNote: string | null;
   adjPeakH: number;
+  /** Round 62: a counter starter days before the bake, its depletion judged at its first planned feed (no feed now). */
+  depletionDeferred?: boolean;
 }
 
 interface WarmupInputs {targetDoughTemp?:number; prefermentFlourPct?:number; doughMassG?:number; hydrationPct?:number; flourTempC?:number}
@@ -3774,6 +3776,17 @@ function FermentedSchedulePicker({ onPlanSearchingChange, starterLocationAnswere
         return { ...NULL_RESULT, peakTime: null, feedTime: lastFedTime, adjPeakH };
       }
 
+      // Round 62 (owner): a counter starter more than DEFER_DEPLETION_FROM_H before the bake is not judged at the
+      // moment of planning. Whatever it is now (rising, declining, depleted), it will have rested by the time the
+      // plan needs it, so no feed is planned "now": the solver places the feed chain back from the mix, in the
+      // baker's free time (planFeedChainBack), and the first of those feeds rises with the rest stretch. So a
+      // starter fed this morning and one fed yesterday get the same plan for a bake days away. A pinned refresh
+      // (a remounted picker re-deriving a plan that has one) keeps the established reading.
+      if (starterLocation === 'rt' && manualRefreshRef.current == null
+          && (bakeTime.getTime() - now.getTime()) / 3600000 > DEFER_DEPLETION_FROM_H) {
+        return { ...NULL_RESULT, peakTime: new Date(lastFedTime.getTime() + adjPeakH * 3600000), feedTime: lastFedTime, adjPeakH, depletionDeferred: true };
+      }
+
       // RT starter — still rising or just past peak (1h tolerance for fridge suggestion)
       // 0.5h hysteresis prevents oscillation; extended to 1h so a starter up to 1h
       // past peak still gets evaluated for fridge hold suggestion.
@@ -4057,6 +4070,8 @@ function FermentedSchedulePicker({ onPlanSearchingChange, starterLocationAnswere
       _starterRefeedTime = new Date(manualRefreshRef.current);
     }
     const _starterIsDepletedAt = derived.starterIsDepletedAt;
+    // Round 62: the counter starter's depletion is judged at its first planned feed (deriveStarterPeakTime).
+    const _deferred = !!derived.depletionDeferred;
     const _starterStateNote = derived.starterStateNote;
     const _suggestedFridgeOut = derived.suggestedFridgeOut;
     const _suggestedFridgePeak = derived.suggestedFridgePeak;
@@ -4658,7 +4673,12 @@ function FermentedSchedulePicker({ onPlanSearchingChange, starterLocationAnswere
         for (let i = 0; i < _intermediateRefreshFeeds.length; i++) {
           const ft = _intermediateRefreshFeeds[i];
           if (_starterRefeedTime && Math.abs(ft.getTime() - _starterRefeedTime.getTime()) < 30 * 60 * 1000) continue;
-          const intStretch = i === 0 && !refreshDrawn && !_bridgeRefreshMs && planningMode === 'last_fed' ? refreshStretch : 1;
+          // Round 62: a chain placed back from the mix (deferred depletion) measures that rest at the feed itself.
+          const intStretch = i === 0 && !refreshDrawn && !_bridgeRefreshMs && planningMode === 'last_fed'
+            ? (_deferred && lastFedTime ? restStretchFactor((ft.getTime() - lastFedTime.getTime()) / 3600000, adjPeakH_next_eff,
+                getStarterTroughH(kitchenTemp, starterMature, styleKey ?? 'neapolitan') * (starterHasRye ? 0.8 : 1.0) * (1 + 0.5 * Math.log(nextFeedRatio)))
+              : refreshStretch)
+            : 1;
           const intPeakAt = new Date(ft.getTime() + adjPeakH_next_eff * intStretch * 3600000);
           const refreshCount = events.filter(e => e.kind === 'refresh' || e.kind === 'intermediate_refresh').length + 1;
           events.push({
@@ -5411,6 +5431,17 @@ function FermentedSchedulePicker({ onPlanSearchingChange, starterLocationAnswere
       };
     }
 
+    // Round 62: with the depletion judged at the first planned feed, a levain build that would follow a rest longer
+    // than the starter's trough (it would be depleted at that feed) is never the only feed: at least one refresh comes
+    // before it (King Arthur: one or two feedings before baking after a missed feeding, several after more; The
+    // Perfect Loaf: at least two regular feedings before the levain). A candidate whose chain found no free time for
+    // one is not a plan.
+    function deferredNeedsRefresh(c: Pick<Candidate, 'feed2Ms' | 'isFridgeHoldPath' | 'bridgeRefreshMs' | 'renderIntermediatesMs'>, troughFor: number): boolean {
+      if (!_deferred || !lastFedTime || c.feed2Ms == null || c.isFridgeHoldPath || c.bridgeRefreshMs?.length) return false;
+      if (c.renderIntermediatesMs?.length) return false;
+      return (c.feed2Ms - lastFedTime.getTime()) / 3600000 > troughFor;
+    }
+
     // The rest-stretch rules below apply to every starter planned from its last feed, kept in the fridge
     // (round 6 B3) or on the counter (round 7 B3). From a rest, the intermediate feeds are placed back
     // from the pre-mix feed (planIntermediateFeeds `fromRest`), so a multi-day plan's pre-mix follows a
@@ -5692,6 +5723,7 @@ function FermentedSchedulePicker({ onPlanSearchingChange, starterLocationAnswere
         renderFridgeOutMs: fridgeTimes?.fridgeOutMs,
         renderIntermediatesMs: c.bridgeRefreshMs || c.isFridgeHoldPath ? undefined : computeIntermediatesForCandidate(c as Candidate, adjPeakH, ratioMultiplier),
       };
+      if (deferredNeedsRefresh(enriched, troughH)) return;
       const _extraFeeds = Math.max(0, plannedFutureFeedCount(enriched, adjPeakH, ratioMultiplier) - 1);
       const times = computeActionTimes(enriched, adjPeakH, ratioMultiplier);
       const takeOutMs = implicitTakeOutMs(enriched, times);
@@ -5931,11 +5963,15 @@ function FermentedSchedulePicker({ onPlanSearchingChange, starterLocationAnswere
         for (let i = 0; i < 6; i++) t += idealMixTime2.getTime() - futureFeedPeakMs(t, _refPeakForPreMix, adjPeakH, troughH, ratioMultiplier);
         return new Date(Math.round(t / 900000) * 900000);
       })();
+      // Round 62: with the depletion judged at the first planned feed, a pinned mix (each fixed mix of the search)
+      // takes any feed whose peak keeps that mix in the starter's ready band (not only the feed peaking on it, which
+      // can fall in a busy time: Dana's 8:40am build for a 7:15pm mix, at work; 8:15am peaks 25 min before the mix).
+      const _pinBandFeeds = _deferred && !!targetMixTime && manualFeed2Ref.current == null;
       const searchStart2 = manualFeed2Ref.current!=null ? new Date(manualFeed2Ref.current) : targetMixTime
-        ? new Date(baseFeed2.getTime() - 15 * 60000)
+        ? new Date(baseFeed2.getTime() - (_pinBandFeeds ? rtTOL * 3600000 : 15 * 60000))
         : new Date(baseFeed2.getTime() - 36 * 3600000);
       const searchEnd2 = manualFeed2Ref.current!=null ? new Date(manualFeed2Ref.current) : targetMixTime
-        ? new Date(baseFeed2.getTime() + 15 * 60000)
+        ? new Date(baseFeed2.getTime() + (_pinBandFeeds ? (rtTOL + 0.5) * 3600000 : 15 * 60000))
         : new Date(baseFeed2.getTime() + 2 * 3600000);
 
       // refreshPeakMsForStretch: reference peak used ONLY by the biological
@@ -5968,7 +6004,8 @@ function FermentedSchedulePicker({ onPlanSearchingChange, starterLocationAnswere
         // starts). Offsets are explored only when the peak slot is unusable so
         // the pool stays lean; −2/h keeps true at-peak plans preferred.
         const _peakSlotBad2 = inBlocker(mHBF2) || bakeMs - mHBF2 * 3600000 <= nowMs2;
-        const _mixOffsets2 = _peakSlotBad2 ? [-1.5, -1, -0.5, 0.5, 1, 1.5, 2, 2.5, 3] : [0];
+        const _mixOffsets2 = _pinBandFeeds ? [(targetMixTime!.getTime() - peakT2.getTime()) / 3600000]
+          : _peakSlotBad2 ? [-1.5, -1, -0.5, 0.5, 1, 1.5, 2, 2.5, 3] : [0];
         const _depletionPenalty = (() => {
           if (!lastFedTime) return 0;
           const gapH = (t2 - lastFedTime.getTime()) / 3600000;
@@ -6039,6 +6076,7 @@ function FermentedSchedulePicker({ onPlanSearchingChange, starterLocationAnswere
       planningMode === 'last_fed' && lastFedTime &&
       (starterLocation === 'rt' || _fridgeRevivalBridgeEligible) &&
       (Date.now() - lastFedTime.getTime()) / 3600000 > adjPeakH
+      && !_deferred // round 62: no refresh "now" days before the bake
     ) {
       const nowMs3 = Date.now();
       // Refresh spacing: peak-shoulder timing (adjPeakH × 1.25) with a 6h
@@ -6184,7 +6222,10 @@ function FermentedSchedulePicker({ onPlanSearchingChange, starterLocationAnswere
       !_starterRefeedTime
       && kitchenTemp >= 28
       && lastFedTime
-      && (bakeMs - Date.now()) / 3600000 >= 24;
+      && (bakeMs - Date.now()) / 3600000 >= 24
+      // Round 62: days before the bake, only while the last feed's peak is still ahead (or just past, as the
+      // rising reading allows): a starter past it is not chilled at a peak already gone.
+      && !(_deferred && Date.now() > lastFedTime.getTime() + (adjPeakH_derived + 1) * 3600000);
     if (
       (_starterRefeedTime || _pathBHotEligible) &&
       planningMode === 'last_fed' && lastFedTime &&
@@ -6514,8 +6555,11 @@ function FermentedSchedulePicker({ onPlanSearchingChange, starterLocationAnswere
       // the feeds are placed back from the next major feed when forward placement would leave it after a
       // long rest (round 7 B3). A fridge-kept starter waits in the fridge after its chain (fridge_in at the
       // last feed's peak), and its run-up is the round-6 one (eveningRevival): unchanged.
+      // Round 62: with the depletion judged at the first planned feed, the chain is placed back from that feed in the
+      // baker's free time (planFeedChainBack).
       return planIntermediateFeeds(startMs, nextMajorFeedMs, refreshSpacingH, MIN_INT, adjPeakH_for, Date.now(), firstIntermediateStretch(cand), restRules() && !_starterRefeedTime && starterLocation !== 'fridge',
-        firstFeedTakeOut());
+        firstFeedTakeOut(), _deferred && !cand.isFridgeHoldPath
+          ? { free: (ms: number) => !inBlockerMs(ms), troughH: getStarterTroughH(kitchenTemp, starterMature, styleKey ?? 'neapolitan') * ryeF * ratioMult_for } : undefined);
     }
     // Round 50 (owner, option A): a fridge-kept starter with no refresh drawn is taken out before the chain's first feed
     // (implicitTakeOutMs); that take-out never falls in the night: the starter comes out when the night ends (the
@@ -6544,6 +6588,7 @@ function FermentedSchedulePicker({ onPlanSearchingChange, starterLocationAnswere
     // the counter wants maintenance feeds is the owner's call, not this rule's.
     function feedsWithoutEffect(cand: Pick<Candidate, 'usingPeak2' | 'isFridgeHoldPath' | 'bridgeRefreshMs' | 'mixHBF' | 'feed2Ms' | 'isFutureFeedPath'>, feeds: number[] | undefined, adjPeakH_for: number, ratioMult_for: number): boolean {
       if (!feeds?.length || !restRules() || !lastFedTime || starterLocation === 'fridge' || cand.isFridgeHoldPath || cand.bridgeRefreshMs?.length) return false;
+      if (_deferred) return false; // round 62: a chain placed back from the mix is the plan's own feeding
       if (_starterRefeedTime && !cand.usingPeak2) return false;
       const nextMajorFeedMs = (cand.isFutureFeedPath || cand.usingPeak2) && cand.feed2Ms
         ? cand.feed2Ms
@@ -6896,6 +6941,7 @@ function FermentedSchedulePicker({ onPlanSearchingChange, starterLocationAnswere
             renderFridgeOutMs: fridgeTimes?.fridgeOutMs,
             renderIntermediatesMs: c.bridgeRefreshMs || c.isFridgeHoldPath ? undefined : computeIntermediatesForCandidate(c as Candidate, adjPeakH_r, ratioMult_r),
           };
+          if (deferredNeedsRefresh(enriched, troughH_r)) return;
           const _extraFeeds_r = Math.max(0, plannedFutureFeedCount(enriched, adjPeakH_r, ratioMult_r) - 1);
           const times_r = computeActionTimes(enriched, adjPeakH_r, ratioMult_r);
           const takeOutMs_r = implicitTakeOutMs(enriched, times_r);
@@ -7002,11 +7048,13 @@ function FermentedSchedulePicker({ onPlanSearchingChange, starterLocationAnswere
             for (let i = 0; i < 6; i++) t += idealMixTime2.getTime() - futureFeedPeakMs(t, _refPeakForPreMix_r, adjPeakH_r, troughH_r, ratioMult_r);
             return new Date(Math.round(t / 900000) * 900000);
           })();
+          // Round 62: mirrors Stage 1 (a pinned mix takes any feed that keeps it in the ready band).
+          const _pinBandFeeds_r = _deferred && !!targetMixTime && manualFeed2Ref.current == null;
           const searchStart2 = targetMixTime
-            ? new Date(baseFeed2.getTime() - 15 * 60000)
+            ? new Date(baseFeed2.getTime() - (_pinBandFeeds_r ? rtTOL_r * 3600000 : 15 * 60000))
             : new Date(baseFeed2.getTime() - 36 * 3600000);
           const searchEnd2 = targetMixTime
-            ? new Date(baseFeed2.getTime() + 15 * 60000)
+            ? new Date(baseFeed2.getTime() + (_pinBandFeeds_r ? (rtTOL_r + 0.5) * 3600000 : 15 * 60000))
             : new Date(baseFeed2.getTime() + 2 * 3600000);
           const refreshPeakMsForStretch_r = _starterRefeedTime
             ? _starterRefeedTime.getTime() + _adjPeakH_refresh_r * 3600000
@@ -7024,7 +7072,8 @@ function FermentedSchedulePicker({ onPlanSearchingChange, starterLocationAnswere
             }
             // Near-peak mix offsets — mirrors the Stage-1 t2 scan.
             const _peakSlotBad2r = inBlocker(mHBF2) || bakeMs - mHBF2 * 3600000 <= nowMs_r;
-            const _mixOffsets2r = _peakSlotBad2r ? [-1.5, -1, -0.5, 0.5, 1, 1.5, 2, 2.5, 3] : [0];
+            const _mixOffsets2r = _pinBandFeeds_r ? [(targetMixTime!.getTime() - peakT2.getTime()) / 3600000]
+              : _peakSlotBad2r ? [-1.5, -1, -0.5, 0.5, 1, 1.5, 2, 2.5, 3] : [0];
             for (const _offH2r of _mixOffsets2r) {
               const _mixMsC2r  = peakT2.getTime() + _offH2r * 3600000;
               const _mixHBFC2r = (bakeMs - _mixMsC2r) / 3600000;
@@ -7052,6 +7101,7 @@ function FermentedSchedulePicker({ onPlanSearchingChange, starterLocationAnswere
           (starterLocation === 'rt'
             || (starterLocation === 'fridge' && _starterRefeedTime !== null)) &&
           (Date.now() - lastFedTime.getTime()) / 3600000 > adjPeakH_r
+          && !_deferred
         ) {
           const nowMs3 = Date.now();
           const refreshSpacingH_bridge_r = Math.max(6, adjPeakH_r * 1.25);
@@ -7532,6 +7582,7 @@ function FermentedSchedulePicker({ onPlanSearchingChange, starterLocationAnswere
       methodValid:!!result&&!result.windowTooShort&&pinKept&&peakOK&&historyKept&&noNewPastActions&&orderedActions&&storageKept&&displayedPlanKept});
     const allBatchPeaksUsable=planningMode!=='know_peak'||!validation.schedule?.batchMixWindows||!!result?.peakTime&&validation.schedule.batchMixWindows.every(batch=>knownPeakMixUsable(batch.start,result.peakTime!,result.adjPeakHValue??getPrefPeakH_RT('sourdough',kitchenTemp,styleKey)));
     const valid=validation.valid&&allBatchPeaksUsable;
+    /*DBG62*/if(typeof window!=='undefined'&&(window as unknown as {__dbg?:unknown[]}).__dbg)(window as unknown as {__dbg:unknown[]}).__dbg.push({bake:+candidateBake,pin:pins.mix,start:+probe.start,valid,reason:validation.reason,conflict:validation.conflict?.id,pill:result?.starterPillState,constrained:result?.planConstrained,pinKept,peakOK,storageKept,ratio:probeRatioRef.current,bf:probeBulkFactorRef.current,retry:revivalRetryRef.current,hold:holdLaterRef.current,ev:events.map(e=>e.kind+'@'+(+e.time)).join(',')});
     const message=valid?null:isTimeBlocked(candidateBake,candidateBlocks)
       ?(isFr?'La cuisson tombe pendant une indisponibilité. Décalez la cuisson ou ajustez vos disponibilités.':'Your bake falls during an unavailable period. Change your baking time or availability.')
       // No plan at all is not "a past preparation moved" (its empty events only fail the history check; round 7 Task 4).
