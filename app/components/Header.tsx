@@ -25,7 +25,7 @@ export function pageBackClick(e: { preventDefault(): void }) {
     }
   } catch { /* fall through to the link */ }
 }
-import { type UnitSystem, displayWeight, formatBakeDateTime, defaultShoppingLocation, browserLanguage } from '../utils/units';
+import { type UnitSystem, displayWeight, formatBakeDateTime, defaultShoppingLocation, browserLanguage, readerUnits } from '../utils/units';
 import { ALL_STYLES } from '@/app/data';
 import SessionViewer from './SessionViewer';
 import {listedLocalBakes, type LocalBake, type SessionData, readAuthIntent, type AuthIntent} from '../lib/session';
@@ -279,7 +279,8 @@ export default function Header({
   /** Cups and spoons instead of a scale (round 31, design pass B (ii)). */
   measure?: 'scale' | 'noScale';
   onMeasureChange?: (m: 'scale' | 'noScale') => void;
-  onUnitsChange?: (u: UnitSystem) => void;
+  /** `grams` (round 63, item 4): an imperial reader's weights in grams. */
+  onUnitsChange?: (u: UnitSystem, grams?: boolean) => void;
   onBeforeLocaleChange?: () => void;
   onLoadRecipe?: (r: SavedRecipe) => void;
   recipeGenerated?: boolean;
@@ -671,7 +672,7 @@ export default function Header({
 
           {menuPage === 'settings' && <div style={{display:'grid',gap:18}}>
             <label>{locale === 'fr' ? 'Langue' : 'Language'}<select value={locale} onChange={e=>{onBeforeLocaleChange?.();router.replace(pathname,{locale:e.target.value});setMenuOpen(false);}} style={{...menuButton,width:'100%',marginTop:6}}><option value="en">English</option><option value="fr">Français</option></select></label>
-            <label>{locale === 'fr' ? 'Unités' : 'Units'}<select value={units} onChange={e=>onUnitsChange?.(e.target.value as 'metric'|'imperial')} style={{...menuButton,width:'100%',marginTop:6}}><option value="metric">{locale === 'fr' ? 'Métriques · g, °C' : 'Metric · g, °C'}</option><option value="imperial">{locale === 'fr' ? 'Impériales · oz, °F' : 'Imperial · oz, °F'}</option></select></label>
+            <label>{locale === 'fr' ? 'Unités' : 'Units'}<select data-units-setting value={readerUnits(units)} onChange={e=>{const v=e.target.value;onUnitsChange?.(v==='metric'?'metric':'imperial',v==='imperial-g');}} style={{...menuButton,width:'100%',marginTop:6}}><option value="metric">{locale === 'fr' ? 'Métriques · g, °C' : 'Metric · g, °C'}</option><option value="imperial">{locale === 'fr' ? 'Impériales · oz, °F' : 'Imperial · oz, °F'}</option>{/* Round 63 (item 4): weights apart from temperatures. */}<option value="imperial-g">{locale === 'fr' ? 'Grammes et °F · g, °F' : 'Grams and °F · g, °F'}</option></select></label>
             {onMeasureChange && <label data-measure-setting style={{display:'flex',alignItems:'center',gap:10,minHeight:44}}><input type="checkbox" checked={measure === 'noScale'} onChange={e=>onMeasureChange(e.target.checked ? 'noScale' : 'scale')} style={{width:22,height:22,margin:0,accentColor:'var(--terra)'}}/>{locale === 'fr' ? 'Tasses et cuillères (sans balance)' : 'Cups & spoons (no scale)'}</label>}
             <label>{locale === 'fr' ? 'Noms des ingrédients pour :' : 'Ingredient names for:'}<select value={shoppingLocation} onChange={e=>{const location=e.target.value;setShoppingLocation(location);try{localStorage.setItem('bh_shopping_location',location);}catch{}window.dispatchEvent(new CustomEvent('bh-shopping-location',{detail:location}));}} style={{...menuButton,width:'100%',marginTop:6}}>
               {[['singapore',locale==='fr'?'Singapour':'Singapore'],['france','France'],['uk',locale==='fr'?'Royaume-Uni':'UK'],['us',locale==='fr'?'États-Unis':'US'],['canada','Canada'],['australia',locale==='fr'?'Australie':'Australia'],['international','International']].map(([value,label])=><option key={value} value={value}>{label}</option>)}

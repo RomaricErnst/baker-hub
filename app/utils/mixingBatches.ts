@@ -52,7 +52,10 @@ export function mixingBatchPlan(recipe: RecipeResult, mixer: string, requested?:
   const starter = !pref ? recipe.sourdough?.starterGramsMid ?? 0 : 0;
   const totals = {
     flour: pref?.finalFlour ?? recipe.flour - Math.round(starter / 2),
-    water: pref?.finalWater ?? recipe.water - Math.round(starter / 2),
+    // Round 63 (item 4): the levain's water is the rest of the starter after its flour (`levainSplit`: 165 g = 83 g flour
+    // + 82 g water), as the Recipe's final dough and the guide's reserve read it; half rounded here gave the mix step
+    // 1 g less water than the Recipe (382 g beside 383 g).
+    water: pref?.finalWater ?? recipe.water - (starter - Math.round(starter / 2)),
     salt: recipe.salt, oil: recipe.oil, sugar: recipe.sugar,
     milk: recipe.enrichment?.milk ?? 0, eggs: recipe.enrichment?.eggs ?? 0, butter: recipe.enrichment?.butter ?? 0,
     preferment: pref ? pref.prefFlour + pref.prefWater + pref.prefYeastGrams : 0,

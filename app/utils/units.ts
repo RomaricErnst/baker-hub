@@ -123,7 +123,7 @@ export function eighthSpoons(tsp: number): string {
  *  ounces. King Arthur gives volume beside weight and does not recommend weighing salt on a home scale (±5 g); Wild
  *  Yeast: measure salt and yeast by volume unless the scale reads 0.1 g. Metric is unchanged. */
 export function displaySaltWeight(g: number, units: UnitSystem, locale='en'): string {
-  if (units !== 'imperial' || !(g > 0)) return displayWeight(g, 'metric', locale);
+  if (weightUnits(units) !== 'imperial' || !(g > 0)) return displayWeight(g, 'metric', locale);
   const fr = locale.startsWith('fr');
   const spoons = eighthSpoons(g / TABLE_SALT_G_PER_TSP);
   return fr ? `${spoons}\u00a0c. à café de sel fin · ${displayWeight(Math.round(g), 'metric', locale)}`
@@ -158,8 +158,27 @@ export function defaultUnits(language?: string): UnitSystem {
   return /^en-US\b/i.test(language ?? '') ? 'imperial' : 'metric';
 }
 
+// ── Round 63 (item 4): weights apart from temperatures ───────────────────────────────────────────────────────────
+// The units setting (`UnitSystem`) is the reader's temperatures and lengths (°F and inches for imperial). An imperial
+// reader who weighs in grams (Denver: "°F and grams") turns the weights alone to grams: `bh_weights` = 'g', read here
+// so every weight written through this file follows without a second prop on every component.
+let gramsView: boolean | null = null;
+/** True when an imperial reader asked for weights in grams. */
+export function gramsShown(): boolean {
+  if (gramsView === null) {
+    try { gramsView = typeof localStorage !== 'undefined' && localStorage.getItem('bh_weights') === 'g'; } catch { gramsView = false; }
+  }
+  return gramsView;
+}
+/** Sets the weights view for this page (the page calls it while rendering, so every child reads the same value). */
+export function setGramsShown(on: boolean): void { gramsView = on; }
+/** The system the WEIGHTS are written in: the setting's, or metric for an imperial reader who asked for grams. */
+export function weightUnits(units: UnitSystem): UnitSystem { return units === 'imperial' && gramsShown() ? 'metric' : units; }
+/** The units as one word for Maestro: 'imperial-g' is °F with grams. */
+export function readerUnits(units: UnitSystem): 'metric' | 'imperial' | 'imperial-g' { return units === 'imperial' && gramsShown() ? 'imperial-g' : units; }
+
 export function displayWeight(g: number, units: UnitSystem, locale='en'): string {
-  const oz = units === 'imperial' && (g <= 0 || g >= 10); // under 10 g an ounce reads too coarsely (0.3 oz salt) — 14 Nov 2026
+  const oz = weightUnits(units) === 'imperial' && (g <= 0 || g >= 10); // under 10 g an ounce reads too coarsely (0.3 oz salt) — 14 Nov 2026
   const value = oz ? gToOz(g) : g > 0 && g < 1 ? Math.max(0.1,g) : Math.max(0,g);
   const fr = locale.startsWith('fr');
   return value.toLocaleString(fr ? 'fr-FR' : 'en-US', {maximumFractionDigits:oz || g < 10 ? 1 : 0}) + (fr ? '\u202f' : ' ') + (oz ? 'oz' : 'g');
@@ -218,11 +237,29 @@ function inches(cm: number): string {
 /** Running text for an imperial reader (round 61, item 17: the Bake step read "about 1 cm deep", "reaches 96–98°C"): a
  *  lone °C value or range becomes °F (a "°F / °C" pair is left as it is), centimetres become inches on the ⅛ grid. */
 export function imperialRunningText(text: string): string {
-  const f = (c: string) => String(Math.round(Number(c) * 9 / 5 + 32));
+  // Round 63 (item 4): an oven's setting (120 °C and above) reads on the 5 °F grid ("below 535°F", not 536), as the
+  // guide's own oven temperatures do (leanBreadBake `ovenTempF`); core and water temperatures keep the degree.
+  const f = (c: string) => { const v = Number(c) * 9 / 5 + 32; return String(Number(c) >= 120 ? Math.round(v / 5) * 5 : Math.round(v)); };
+  // A difference, not a reading ("every opening loses 20–30°C", "+3°C from the mixer"): nine fifths, no 32.
+  const d = (c: string) => String(Math.max(1, Math.round(Number(c) * 9 / 5)));
   return text
+    .replace(/((?:\bloses?|\blose|\bperd(?:re)?|\bdrops?(?: by)?)\s|\+)(\d+)(?:–(\d+))?[\s\u00a0\u202f]?°C/g, (_m, pre: string, a: string, b?: string) => b ? `${pre}${d(a)}–${d(b)}°F` : `${pre}${d(a)}°F`)
     .replace(/(?<![\/\d][\s  ]?)(?<!\/)(\d+)(?:–(\d+))?[\s  ]?°C(?![\s ]?\/)/g, (_m, a: string, b?: string) => b ? `${f(a)}–${f(b)}°F` : `${f(a)}°F`)
     .replace(/(\d+(?:[.,]\d+)?)(?:–(\d+(?:[.,]\d+)?))?[\s  ]?cm\b/g, (_m, a: string, b?: string) => {
       const n = (v: string) => Number(v.replace(',', '.'));
       return b ? `${inches(n(a))}–${inches(n(b))} in` : `${inches(n(a))} in`;
     });
+}
+
+/** A note written in °C and centimetres, for the reader's units (round 63, item 4: Fine-tune's sugar note read "below
+ *  280°C" and the fridge line "6 °C" to an imperial reader). Metric readers get the text as written. */
+export function unitText(text: string, units: UnitSystem): string {
+  return units === 'imperial' && text ? imperialRunningText(text) : text;
+}
+
+/** The units setting as stored on this device (`bh_units`, else the browser's default), for the few components that
+ *  carry no `units` prop (round 63, item 4: the profile's fridge pills and the calculation panel read °C in imperial). */
+export function storedUnits(): UnitSystem {
+  try { const v = typeof localStorage !== 'undefined' ? localStorage.getItem('bh_units') : null; if (v === 'metric' || v === 'imperial') return v; } catch {}
+  return typeof window !== 'undefined' ? defaultUnits(browserLanguage()) : 'metric';
 }

@@ -6,6 +6,7 @@ import { useTranslations, useLocale } from 'next-intl';
 import { isLevainStyle, type YeastType } from '../data';
 import DecisionList from './DecisionList';
 import DecisionSummary from './DecisionSummary';
+import { displayTemp, storedUnits } from '../utils/units';
 
 interface CalcData {
   rtHours: number;
@@ -269,8 +270,8 @@ export default function YeastHelper({ onSelect, onClose, selected, calcData, dis
                 <span style={{ fontFamily: 'var(--font-dm-mono)' }}>
                   RT hours: {calcData.rtHours}h
                   {' · '}Cold hours: {calcData.coldHours}h
-                  {' · '}Kitchen: {calcData.kitchenTemp}°C
-                  {' · '}Fridge: {calcData.fridgeTemp}°C
+                  {' · '}Kitchen: {displayTemp(calcData.kitchenTemp, storedUnits(), locale)}
+                  {' · '}Fridge: {displayTemp(calcData.fridgeTemp, storedUnits(), locale)}
                 </span>
               </div>
               <div>

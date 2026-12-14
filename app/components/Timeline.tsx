@@ -16,6 +16,7 @@ import { formatPrefermentDose } from '../utils/prefermentDose';
 import LearnModal from './LearnModal';
 import { poolishCoolingAt } from '../utils/poolishCoolingAt';
 import { getBreadProtocol } from '../utils/breadProfiles';
+import { displayTemp, storedUnits } from '../utils/units';
 
 interface TimelineProps {
   schedule: ScheduleResult;
@@ -170,7 +171,7 @@ export function buildItems(
         tip: prefermentType === 'biga'
           ? t('timeline.prefSteps.tipRemoveBiga')
           : t('timeline.prefSteps.tipRemovePoolish', {
-              dur: hoursLabel(warmupH, locale), temp: locale === 'fr' ? `${temp}\u00a0°C` : `${temp}°C`,
+              dur: hoursLabel(warmupH, locale), temp: displayTemp(temp, storedUnits(), locale),
             }),
         durationH: warmupH > 0 ? warmupH : null,
       });
@@ -181,9 +182,9 @@ export function buildItems(
   if (feedTime && isSourdough) {
     const temp = kitchenTemp ?? 20;
     const tip = temp >= 28
-      ? t('timeline.prefSteps.tipFeedHot', { temp: locale === 'fr' ? `${temp}\u00a0°C` : `${temp}°C` })
+      ? t('timeline.prefSteps.tipFeedHot', { temp: displayTemp(temp, storedUnits(), locale) })
       : temp >= 24
-      ? t('timeline.prefSteps.tipFeedWarm', { temp: locale === 'fr' ? `${temp}\u00a0°C` : `${temp}°C` })
+      ? t('timeline.prefSteps.tipFeedWarm', { temp: displayTemp(temp, storedUnits(), locale) })
       : t('timeline.prefSteps.tipFeedRT');
     items.push({
       kind: 'step', id: 'feed_starter', stepKind: 'feed_starter',

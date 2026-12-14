@@ -2,7 +2,7 @@
 
 import { useState, type CSSProperties, type InputHTMLAttributes } from 'react';
 
-import { displayWeight, gToOz, ozToG, type UnitSystem } from '../utils/units';
+import { displayWeight, gToOz, ozToG, weightUnits, type UnitSystem } from '../utils/units';
 import { isPanPizzaStyle, panSizeLabel } from '../utils/panPizza';
 
 /** One line saying what a single pizza is: dough weight and the pan or diameter it assumes.
@@ -166,9 +166,11 @@ export default function PrototypeQuantityPicker({
 }: PrototypeQuantityPickerProps) {
   const fr = locale === 'fr';
   const grams = (g: number) => displayWeight(g, units);
-  const shownWeight = (g: number) => units === 'imperial' ? gToOz(g) : g;
-  const storedWeight = (w: number) => units === 'imperial' ? ozToG(w) : w;
-  const weightUnit = units === 'imperial' ? 'oz' : 'g';
+  // Round 63 (item 4): the weight fields follow the weights shown (grams for an imperial reader who asked for them).
+  const ounces = weightUnits(units) === 'imperial';
+  const shownWeight = (g: number) => ounces ? gToOz(g) : g;
+  const storedWeight = (w: number) => ounces ? ozToG(w) : w;
+  const weightUnit = ounces ? 'oz' : 'g';
   const [manualEditing, setManualEditing] = useState(false);
   const [adjustOpen, setAdjustOpen] = useState(false);
   const [gramsOpen, setGramsOpen] = useState(false);
@@ -233,7 +235,7 @@ export default function PrototypeQuantityPicker({
           <label htmlFor="quantity-count-weight" style={{ ...labelStyle, fontSize: 15 }}>{weightLabel ?? (bakeType === 'bread' ? (fr ? 'Poids de pâte par pièce' : 'Dough per piece') : (fr ? 'Pâte par pizza' : 'Dough per pizza'))} ({weightUnit})</label>
           <DraftNumberInput onDraft={onDraftChange} id="quantity-count-weight" type="number" inputMode="decimal"
             min={shownWeight(weightBounds.min)} max={shownWeight(weightBounds.max)}
-            step={units === 'imperial' ? 0.1 : weightBounds.step} value={shownWeight(itemWeight)}
+            step={ounces ? 0.1 : weightBounds.step} value={shownWeight(itemWeight)}
             onCommit={value => { if (roundPizza) { setManualEditing(true); onWeightModeChange?.(true); } onItemWeightChange(clamp(storedWeight(value), weightBounds.min, weightBounds.max, weightBounds.step)); }}
             style={{ ...inputStyle, maxWidth: 160, boxSizing: 'border-box' }} />
           {usesManualWeight && hasCalculatedWeight && <button type="button" onClick={() => { setManualEditing(false); onWeightModeChange?.(false); onUseCalculatedWeight?.(); }} style={{ display: 'block', minHeight: 44, padding: '8px 0', border: 0, background: 'transparent', color: 'var(--terra)', textDecoration: 'underline', font: 'inherit', cursor: 'pointer' }}>
@@ -291,7 +293,7 @@ export default function PrototypeQuantityPicker({
             </div>
             {/* The weight is read on the "Each pizza" line above, which follows every change. */}
             {!gramsOpen && !usesManualWeight && <button type="button" data-adjust-grams onClick={() => setGramsOpen(true)} style={{ minHeight: 44, padding: 0, border: 0, background: 'transparent', color: 'var(--terra)', textDecoration: 'underline', font: 'inherit', fontSize: 14, cursor: 'pointer' }}>
-              {fr ? 'Indiquer le poids en grammes' : 'Enter the weight in grams'}
+              {ounces ? (fr ? 'Indiquer le poids en onces' : 'Enter the weight in ounces') : (fr ? 'Indiquer le poids en grammes' : 'Enter the weight in grams')}
             </button>}
             {(gramsOpen || usesManualWeight) && gramsField}
           </div>
@@ -311,7 +313,7 @@ export default function PrototypeQuantityPicker({
               </div>
             </div>
             {!gramsOpen && breadSizes.some(choice => Math.round(itemWeight) === choice.grams) && <button type="button" data-adjust-grams onClick={() => setGramsOpen(true)} style={{ minHeight: 44, marginTop: 6, padding: 0, border: 0, background: 'transparent', color: 'var(--terra)', textDecoration: 'underline', font: 'inherit', fontSize: 14, cursor: 'pointer' }}>
-              {fr ? 'Indiquer le poids en grammes' : 'Enter the weight in grams'}
+              {ounces ? (fr ? 'Indiquer le poids en onces' : 'Enter the weight in ounces') : (fr ? 'Indiquer le poids en grammes' : 'Enter the weight in grams')}
             </button>}
             {(gramsOpen || !breadSizes.some(choice => Math.round(itemWeight) === choice.grams)) && gramsField}
           </div>
@@ -324,7 +326,7 @@ export default function PrototypeQuantityPicker({
             </button>
           : <div data-flour-basis-field style={{ marginTop: 8, padding: '14px', border: '1px solid var(--border)', borderRadius: 14, background: 'var(--warm)' }}>
               <label htmlFor="quantity-total-flour" style={labelStyle}>{fr ? 'Farine totale' : 'Total flour'} ({weightUnit})</label>
-              <DraftNumberInput onDraft={onDraftChange} id="quantity-total-flour" type="number" inputMode="decimal" min={shownWeight(50)} max={shownWeight(25000)} step={units === 'imperial' ? 0.1 : 1} value={shownWeight(totalFlourTarget)} onCommit={value => onFlourTargetChange(clamp(storedWeight(value), 50, 25000, 1))} style={{ ...inputStyle, maxWidth: 160, boxSizing: 'border-box' }} />
+              <DraftNumberInput onDraft={onDraftChange} id="quantity-total-flour" type="number" inputMode="decimal" min={shownWeight(50)} max={shownWeight(25000)} step={ounces ? 0.1 : 1} value={shownWeight(totalFlourTarget)} onCommit={value => onFlourTargetChange(clamp(storedWeight(value), 50, 25000, 1))} style={{ ...inputStyle, maxWidth: 160, boxSizing: 'border-box' }} />
               <p style={{ fontSize: 14, lineHeight: 1.5, margin: '8px 0 0', color: 'var(--ash)' }}>{fr ? `Farine du levain ou du préferment comprise. La pâte est répartie en ${count} pièces.` : `Including any starter or preferment flour. The dough is divided into ${count} pieces.`}</p>
               <button type="button" data-flour-basis="off" onClick={() => onFlourTargetChange(undefined)} style={{ display: 'block', minHeight: 44, padding: 0, border: 0, background: 'transparent', color: 'var(--terra)', textDecoration: 'underline', font: 'inherit', fontSize: 14, cursor: 'pointer' }}>
                 {fr ? 'Revenir au poids par pièce' : 'Set by piece weight instead'}
@@ -382,7 +384,7 @@ export default function PrototypeQuantityPicker({
             <label htmlFor="quantity-custom-weight" style={labelStyle}>{fr ? 'Pâte par pizza' : 'Dough per pizza'} ({weightUnit})</label>
             <DraftNumberInput onDraft={onDraftChange} id="quantity-custom-weight" type="number" inputMode="decimal"
               min={shownWeight(weightBounds.min)} max={shownWeight(weightBounds.max)}
-              step={units === 'imperial' ? 0.1 : weightBounds.step} value={shownWeight(itemWeight)}
+              step={ounces ? 0.1 : weightBounds.step} value={shownWeight(itemWeight)}
               onCommit={value => { setManualEditing(true); onWeightModeChange?.(true); onItemWeightChange(clamp(storedWeight(value), weightBounds.min, weightBounds.max, weightBounds.step)); }}
               style={{...inputStyle,maxWidth:160,boxSizing:'border-box'}} />
             {usesManualWeight && <button type="button" onClick={() => { setManualEditing(false); onWeightModeChange?.(false); onUseCalculatedWeight?.(); }} style={{display:'block',minHeight:44,padding:'8px 0',border:0,background:'transparent',color:'var(--terra)',textDecoration:'underline',cursor:'pointer',fontFamily:'var(--font-ui)'}}>
@@ -392,7 +394,7 @@ export default function PrototypeQuantityPicker({
         </section>
       ) : totalFlourTarget!==undefined&&onFlourTargetChange ? <section style={cardStyle}>
         <label htmlFor="quantity-total-flour" style={labelStyle}>{fr?'Farine totale':'Total flour'} ({weightUnit})</label>
-        <DraftNumberInput onDraft={onDraftChange} id="quantity-total-flour" type="number" inputMode="decimal" min={shownWeight(50)} max={shownWeight(25000)} step={units==='imperial'?0.1:1} value={shownWeight(totalFlourTarget)} onCommit={value=>onFlourTargetChange(clamp(storedWeight(value),50,25000,1))} style={inputStyle}/>
+        <DraftNumberInput onDraft={onDraftChange} id="quantity-total-flour" type="number" inputMode="decimal" min={shownWeight(50)} max={shownWeight(25000)} step={ounces?0.1:1} value={shownWeight(totalFlourTarget)} onCommit={value=>onFlourTargetChange(clamp(storedWeight(value),50,25000,1))} style={inputStyle}/>
         <p style={{fontSize:14,lineHeight:1.5}}>{fr?'Inclut la farine du levain ou du préferment. Cette quantité reste fixe quand les réglages changent ; aucune farine supplémentaire n’est ajoutée pour les pertes.':'Includes flour in the starter or preferment. This amount stays fixed when settings change; no extra flour is added for losses.'}</p>
         <p style={{fontSize:14}}>{fr?`Le poids de pâte sera calculé avec vos réglages, puis réparti en ${count} pièces.`:`Dough weight will be calculated from your settings, then divided into ${count} pieces.`}</p>
       </section> : (
@@ -408,7 +410,7 @@ export default function PrototypeQuantityPicker({
             type="number"
             min={shownWeight(weightBounds.min)}
             max={shownWeight(weightBounds.max)}
-            step={units === 'imperial' ? 0.1 : weightBounds.step}
+            step={ounces ? 0.1 : weightBounds.step}
             value={shownWeight(itemWeight)}
             onCommit={value => onItemWeightChange(clamp(storedWeight(value), weightBounds.min, weightBounds.max, weightBounds.step))}
             style={inputStyle}

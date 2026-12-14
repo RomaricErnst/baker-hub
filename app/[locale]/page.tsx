@@ -99,7 +99,7 @@ import { soonStartLabel } from '../utils/startNotice';
 import { nightStepsLine } from '../utils/nightSteps';
 import { checkYeastEntry, entryPlan, entryTiming, type EntryPlan, entryPlanShape, entryPlanSearch, isNightBlock, nearestFittingShownPct, bakerHours, bakerPct, parseDecimal, formatDecimal, normalizeEntryNightKept, nightFreeShownPct, uncovered, type YeastEntryCheck, type YeastEntryInput, type PrefermentPlanOption } from '../utils/yeastEntry';
 import { starterActionLabelFor, starterBuild } from '../utils/starterBuild';
-import { type UnitSystem, cToDisplay, displayTemp, inputTempToC, tempUnit, formatClock, formatPlanClock, browserLanguage, clockRange, roundToQuarter, formatBakeDateTime, displayWeight, formatPercent, defaultUnits, enDateTag } from '../utils/units';
+import { type UnitSystem, cToDisplay, displayTemp, inputTempToC, tempUnit, formatClock, formatPlanClock, browserLanguage, clockRange, roundToQuarter, formatBakeDateTime, displayWeight, formatPercent, defaultUnits, enDateTag, gramsShown, setGramsShown, unitText } from '../utils/units';
 import { formatCountdown, formatDuration } from '../utils/duration';
 import {
   ALL_STYLES, OVEN_TYPES, BREAD_OVEN_TYPES, MIXER_TYPES, YEAST_TYPES, PREFERMENT_TYPES,
@@ -1222,9 +1222,18 @@ export default function Home() {
   const adjustRef = useRef<{ snapshot: SessionData; key: string; confirmed: string[]; prefermentChosen: boolean; finishing: boolean } | null>(null);
   useEffect(() => { if (!adjustOpen) adjustRef.current = null; }, [adjustOpen]);
   function setMeasureAndPersist(m: MeasureMode) { setRecipeViewAndPersist({ ...recipeView, cups: m === 'noScale' }); }
-  function setUnitsAndPersist(u: UnitSystem) {
+  // Round 63 (item 4): the setting is the reader's temperatures and lengths; an imperial reader's weights alone can be
+  // grams (`bh_weights` = 'g': the Recipe's "Show grams", the Menu's "Grams and °F"). The Menu's choice sets both.
+  const [gramsWeights, setGramsWeights] = useState<boolean>(() => typeof window !== 'undefined' && gramsShown());
+  setGramsShown(units === 'imperial' && gramsWeights);
+  function setGramsAndPersist(on: boolean) {
+    setGramsWeights(on);
+    try { if (on) localStorage.setItem('bh_weights', 'g'); else localStorage.removeItem('bh_weights'); } catch {}
+  }
+  function setUnitsAndPersist(u: UnitSystem, grams = false) {
     setUnits(u);
     if (typeof window !== 'undefined') localStorage.setItem('bh_units', u);
+    setGramsAndPersist(u === 'imperial' && grams);
   }
   const [priorityOverride, setPriorityOverride] = useState<string | null | undefined>(undefined);
 
@@ -6378,7 +6387,7 @@ export default function Home() {
     const coldOut=recipePlanSteps.some(step=>step.key==='preferment-cold-out');
     const note=prefGoesInFridge
       ? (coldOut?(fr?'directement au réfrigérateur':'straight into the fridge'):(fr?'au réfrigérateur jusqu’au pétrissage':'keep it in the fridge until Start Dough'))
-      : prefermentType==='biga'?(fr?'dans un endroit frais (16–18 °C) jusqu’au pétrissage':'in a cool spot (16–18 °C) until Start Dough')
+      : prefermentType==='biga'?unitText(fr?'dans un endroit frais (16–18 °C) jusqu’au pétrissage':'in a cool spot (16–18 °C) until Start Dough',units)
       : coldIn?(fr?`à température ambiante jusqu’à ${formatPlanClock(coldIn.at,locale)}`:`at room temperature until ${formatPlanClock(coldIn.at,locale)}`)
       : (fr?'à température ambiante jusqu’au pétrissage':'at room temperature until Start Dough');
     return {preferment:note};
@@ -7117,7 +7126,7 @@ export default function Home() {
                             waterSource={waterSource} onWaterSourceChange={value=>{setWaterSource(value);setMeasuredWaterTemp(undefined);}} measuredWaterTemp={measuredWaterTemp} onMeasuredWaterTempChange={setMeasuredWaterTemp} waterMethod={waterMethod} onWaterMethodChange={setWaterMethod} spiralIceConfirmed={spiralIceConfirmed} onSpiralIceConfirmedChange={setSpiralIceConfirmed} mixerCapacityG={customMixerCapacityG} mixingBatches={mixingBatches} onMixingBatchesChange={setMixingBatches}
                             ovenType={ovenType}
                             onEditSetup={openSetupReview}
-                            bigaFlourNote={prefermentType==='biga'?bigaFlourLine:null} onSeePoolish={openPrefermentEdit} entryNote={entryVerdictNote} onUnitsChange={setUnitsAndPersist}
+                            bigaFlourNote={prefermentType==='biga'?bigaFlourLine:null} onSeePoolish={openPrefermentEdit} entryNote={entryVerdictNote} onGramsChange={setGramsAndPersist}
                             
                             onShare={shareCurrentSession}
                             result={displayRecipe ?? recipe}
@@ -7481,7 +7490,7 @@ export default function Home() {
                   directOnly={enrichedDirectOnly}
                   kitchenTemp={kitchenTemp}
                   storageSummary={{poolish:poolishStorage==='fridge'?(fr?'au réfrigérateur':'in the fridge'):poolishStorage==='room'?(fr?'à température ambiante':'at room temperature'):(fr?'selon votre planning':'we choose for your timing'),
-                    biga:bigaStorage==='fridge'?(fr?'au réfrigérateur':'in the fridge'):bigaStorage==='cool'?(fr?'au frais, 16–18 °C':'in a cool spot, 16–18 °C'):(fr?'selon votre planning':'we choose for your timing')}}
+                    biga:bigaStorage==='fridge'?(fr?'au réfrigérateur':'in the fridge'):bigaStorage==='cool'?unitText(fr?'au frais, 16–18 °C':'in a cool spot, 16–18 °C',units):(fr?'selon votre planning':'we choose for your timing')}}
                   selectedExtra={{poolish:<fieldset data-poolish-storage style={{border:0,padding:0,margin:'16px 0 0'}}>
                   <legend style={{fontSize:16,fontWeight:650,marginBottom:8}}>{fr?'Où le poolish fermente':'Where the poolish ferments'}</legend>
                   <div style={{display:'grid',gap:7}}>
@@ -7495,7 +7504,7 @@ export default function Home() {
                   <legend style={{fontSize:16,fontWeight:650,marginBottom:8}}>{fr?'Où la biga fermente':'Where the biga ferments'}</legend>
                   <div style={{display:'grid',gap:7}}>
                     {/* D1 (21 Nov 2026): the fridge biga, or Giorilli's classic biga in a cool spot. One window per storage (data.ts BIGA_WINDOWS). */}
-                    {([['auto',fr?'Au mieux pour mon planning':'Best for my timing',''],['fridge',fr?'Au réfrigérateur':'In the fridge',fr?`Plus longue, ${BIGA_WINDOWS.fridge.min} à ${BIGA_WINDOWS.fridge.max} h.`:`Longer, ${BIGA_WINDOWS.fridge.min} to ${BIGA_WINDOWS.fridge.max} h.`],['cool',fr?'Dans un endroit frais, 16–18 °C':'In a cool spot, 16–18 °C',fr?`La biga italienne classique, ${BIGA_WINDOWS.cool.min} à ${BIGA_WINDOWS.cool.max} h.`:`The classic Italian biga, ${BIGA_WINDOWS.cool.min} to ${BIGA_WINDOWS.cool.max} h.`]] as const).map(([value,label,note])=>{
+                    {([['auto',fr?'Au mieux pour mon planning':'Best for my timing',''],['fridge',fr?'Au réfrigérateur':'In the fridge',fr?`Plus longue, ${BIGA_WINDOWS.fridge.min} à ${BIGA_WINDOWS.fridge.max} h.`:`Longer, ${BIGA_WINDOWS.fridge.min} to ${BIGA_WINDOWS.fridge.max} h.`],['cool',unitText(fr?'Dans un endroit frais, 16–18 °C':'In a cool spot, 16–18 °C',units),fr?`La biga italienne classique, ${BIGA_WINDOWS.cool.min} à ${BIGA_WINDOWS.cool.max} h.`:`The classic Italian biga, ${BIGA_WINDOWS.cool.min} to ${BIGA_WINDOWS.cool.max} h.`]] as const).map(([value,label,note])=>{
                       const active=bigaStorage===value;
                       return <button key={value} type="button" data-biga-storage-option={value} aria-pressed={active} onClick={()=>{if(value!==bigaStorage){clearPrefYeastForStorage('biga');setBigaStorage(value);setPrefGoesInFridgeState(value!=='cool');setPlanReplanPending(true);}}} style={{minHeight:44,padding:'9px 12px',display:'flex',flexDirection:'column',alignItems:'flex-start',gap:2,textAlign:'left',border:`1.5px solid ${active?'var(--terra)':'var(--border)'}`,borderRadius:9,background:active?'var(--warm)':'var(--paper)',color:'var(--char)',fontFamily:'var(--font-ui)',fontSize:16,cursor:'pointer'}}><span>{label}</span>{note&&<span style={{fontSize:14,color:'var(--smoke)'}}>{note}</span>}</button>;
                     })}
@@ -7594,9 +7603,9 @@ export default function Home() {
                     {group:'ingredient',label:fr?'Sel':'Salt',aria:fr?'Sel, % de farine':'Salt, % of flour',unit:'%',value:manualSalt ?? style?.salt ?? 2.5,rec:style?.salt ?? 2.5,min:1.5,max:3.5,step:0.1,set:setManualSalt},
                     ...(!showOil ? [] : [{group:'ingredient',label:fr?'Huile':'Oil',aria:fr?'Huile, % de farine':'Oil, % of flour',unit:'%',value:manualOil ?? style?.oil ?? 0,rec:style?.oil ?? 0,min:0,max:10,step:0.5,set:setManualOil,
                       // Nothing to say about none; an amount gets what it does (and burning in a very hot oven).
-                      hint:(manualOil ?? style?.oil ?? 0)>0?oilGuidance(manualOil ?? style?.oil ?? 0,ovenType ?? '',styleKey ?? '',t):undefined}]),
+                      hint:(manualOil ?? style?.oil ?? 0)>0?unitText(oilGuidance(manualOil ?? style?.oil ?? 0,ovenType ?? '',styleKey ?? '',t),units):undefined}]),
                     ...(!showSugar ? [] : [{group:'ingredient',label:fr?'Sucre':'Sugar',aria:fr?'Sucre, % de farine':'Sugar, % of flour',unit:'%',value:manualSugar ?? style?.sugar ?? 0,rec:style?.sugar ?? 0,min:0,max:10,step:0.5,set:setManualSugar,
-                      hint:(manualSugar ?? style?.sugar ?? 0)>0?sugarGuidance(manualSugar ?? style?.sugar ?? 0,ovenType ?? '',t).note:undefined}]),
+                      hint:(manualSugar ?? style?.sugar ?? 0)>0?unitText(sugarGuidance(manualSugar ?? style?.sugar ?? 0,ovenType ?? '',t).note,units):undefined}]),
                   ] : []),
                   {group:'process',label:fr?'Pâte après pétrissage':'Dough after mixing',aria:fr?`Température de la pâte après pétrissage, ${tempUnit(units)}`:`Dough temperature after mixing, ${tempUnit(units)}`,unit:tempUnit(units),temp:true,value:targetDoughTemp ?? defaultTemp,rec:defaultTemp,min:18,max:28,step:1,set:setTargetDoughTemp},
                   ...(totalFlourTarget===undefined?[{group:'process',label:fr?'Marge pour les pertes':'Extra for bowl loss',aria:fr?'Marge pour les pertes au pétrissage, % de la pâte':'Extra dough for bowl loss, % of the dough',unit:'%',value:wasteAllowance,rec:DEFAULT_WASTE_PCT,min:0,max:5,step:0.5,set:setWastePct}]:[]),
@@ -8004,7 +8013,7 @@ export default function Home() {
                             waterSource={waterSource} onWaterSourceChange={value=>{setWaterSource(value);setMeasuredWaterTemp(undefined);}} measuredWaterTemp={measuredWaterTemp} onMeasuredWaterTempChange={setMeasuredWaterTemp} waterMethod={waterMethod} onWaterMethodChange={setWaterMethod} spiralIceConfirmed={spiralIceConfirmed} onSpiralIceConfirmedChange={setSpiralIceConfirmed} mixerCapacityG={customMixerCapacityG} mixingBatches={mixingBatches} onMixingBatchesChange={setMixingBatches}
                             ovenType={ovenType}
                             onEditSetup={openSetupReview}
-                            bigaFlourNote={prefermentType==='biga'?bigaFlourLine:null} onSeePoolish={openPrefermentEdit} entryNote={entryVerdictNote} onUnitsChange={setUnitsAndPersist}
+                            bigaFlourNote={prefermentType==='biga'?bigaFlourLine:null} onSeePoolish={openPrefermentEdit} entryNote={entryVerdictNote} onGramsChange={setGramsAndPersist}
                             
                             onShare={shareCurrentSession}
                             result={advancedDisplayRecipe ?? advancedRecipe}

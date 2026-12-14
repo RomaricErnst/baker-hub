@@ -7,7 +7,7 @@ import { pieceWeightG } from './doughAllowance';
 import { kitchenMeasures, type KitchenMeasure, type MeasureMode } from './kitchenMeasures';
 import { yeastSpoonMeasure } from './yeastMeasure';
 import { prefermentFlourByPart } from './recipeStages';
-import type { UnitSystem } from './units';
+import { gramsShown, type UnitSystem } from './units';
 import * as flourCatalogueModule from '../../lib/flourCatalogue.json';
 import { STYLE_HYDRATION_ZONES } from './hydrationZones';
 
@@ -35,7 +35,7 @@ export function maestroStepWhen(at: Date, now: Date, locale = 'en'): string {
  *  and the units, one line the route reads as well as the model. */
 export function readerLine(locale = 'en', units: UnitSystem = 'metric'): string {
   const fr = locale.startsWith('fr');
-  return `READER: ${fr ? 'French' : 'English'}; clock times as ${fr ? '19h00 (24-hour, French)' : '7:00pm (12-hour)'}; units ${units === 'imperial' ? 'imperial (°F, ounces)' : 'metric (°C, grams)'}. Every time in this context is the baker's local time.`;
+  return `READER: ${fr ? 'French' : 'English'}; clock times as ${fr ? '19h00 (24-hour, French)' : '7:00pm (12-hour)'}; units ${units === 'imperial' ? (gramsShown() ? 'imperial (°F, grams)' : 'imperial (°F, ounces)') : 'metric (°C, grams)'}. Every time in this context is the baker's local time.`;
 }
 /** The reader's units back out of a context (the route's side of `readerLine`). */
 export function contextUnits(context: unknown): UnitSystem | undefined {
