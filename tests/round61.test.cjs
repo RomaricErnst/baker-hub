@@ -45,7 +45,7 @@ test('1: Maestro gets the app\'s hydration range, the baker\'s clock and units, 
   a.match(ctx,/READER: English; .*units imperial/);
   // The route: the plan rules, the 12-hour clock, the units read from the context when the body has none.
   a.match(route,/never call the plan itself too long, too short or over-fermented/);
-  a.match(route,/\$\{clockPrompt\(locale\)\}\$\{unitsPrompt\(units \?\? contextUnits\(recipeContext\)\)\}/);
+  a.match(route,/\$\{clockPrompt\(locale\)\}\$\{unitsPrompt\(units \?\? contextUnits\(recipeContext\), recipeContext\)\}/); // round 63 (item 4): the context also says grams with °F
   a.match(read('app/components/BakeJournal.tsx'),/journalMaestroContext\(current, locale, units\)\} units=\{units\}/);
   a.match(page,/phases\?\{phases\}:\{\}/);
 });

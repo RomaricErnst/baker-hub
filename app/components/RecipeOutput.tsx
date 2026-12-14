@@ -25,8 +25,8 @@ import { recipeStages, stageYeastDoses, levainSplit, levainPlannedPct, type Reci
 interface RecipeOutputProps extends WaterSettingsProps {
   /** Round 60 (d): Fine-tune's verdict on a typed yeast amount the recipe does not use, kept as one line of the note. */
   entryNote?: string | null;
-  /** Round 60 (i, audit): the units, one tap where the weights first appear (the Menu keeps the setting). */
-  /** Round 63 (item 4): an imperial reader's weights alone, grams or ounces (temperatures stay the setting's). */
+  /** Round 60 (i, audit): one tap where the weights first appear (the Menu keeps the setting).
+   *  Round 63 (item 4): an imperial reader's weights alone, grams or ounces (temperatures stay the setting's). */
   onGramsChange?: (grams: boolean) => void;
   afterIngredients?: ReactNode;
   mixerConfirmed?: boolean;
@@ -887,7 +887,7 @@ export default function RecipeOutput({
           {/* Round 60 (i, audit: an en-US reader started in ounces and °F and did not know where to change it): one quiet
               tap to grams where the weights first appear; after it, the way back for the rest of the visit. */}
           {/* Round 63 (item 4): the switch turns the WEIGHTS only ("Show grams" / "Show ounces"); temperatures and inches
-              stay the reader's setting, so grams with °F is one tap (it read "Show grams and °C"). */}
+              stay the reader's setting, so grams with °F is one tap (the switch used to turn °C on too). */}
           {onGramsChange && u === 'imperial' && <button type="button" data-units-toggle onClick={() => onGramsChange(inOz)}
             style={{minHeight:44,padding:'10px 0',border:0,background:'transparent',font:'inherit',fontSize:14,color:'var(--terra)',textDecoration:'underline',textUnderlineOffset:3,cursor:'pointer'}}>
             {inOz ? (fr ? 'Afficher en grammes' : 'Show grams') : (fr ? 'Afficher en onces' : 'Show ounces')}</button>}
