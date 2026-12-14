@@ -131,7 +131,8 @@ test('item 2: starter times from a peak sit on the quarter hour and are judged t
   assert.match(picker, /\? quarterStarterStepMs\(Math\.max\(\.\.\.refreshPeaks\)\)/);
   // Rounding never moves a step into a busy time or the night when the other quarter beside the peak stays out.
   assert.match(picker, /return bad\(near\) && !bad\(other\) \? other : near;/);
-  assert.match(picker, /const chosen = weight\(other\) < weight\(near\) \? other : near;/);
+  assert.match(picker, /: quarterMixWeight\(other\) < quarterMixWeight\(near\) \? other : near;/);
+  assert.match(picker, /const inWindow = \(mix: number\) =>/);
   // The shown time is the same nearest quarter (starterStepShownTime → roundToQuarter).
   const units = require('../app/utils/units.ts');
   assert.equal(+units.roundToQuarter(d(15, 6, 59)), +d(15, 7));

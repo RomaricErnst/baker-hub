@@ -476,6 +476,16 @@ export function fmtCardDT(d: Date, isFr = false): string {
 const STARTER_QUARTER_MS = 15 * 60000;
 const ceilQuarterMs = (ms: number) => Math.ceil(ms / STARTER_QUARTER_MS) * STARTER_QUARTER_MS;
 const floorQuarterMs = (ms: number) => Math.floor(ms / STARTER_QUARTER_MS) * STARTER_QUARTER_MS;
+// Round 61e (item 2): the dough weights of a Path B mix's two quarters, kept across solves (the searches solve the same
+// bake many times); busy times by identity.
+const QUARTER_MIX_WEIGHTS = new Map<string, number>();
+const BLOCK_IDS = new WeakMap<object, number>();
+let blockIdSeq = 0;
+function blocksCacheId(blocks: object): number {
+  let id = BLOCK_IDS.get(blocks);
+  if (id == null) { id = ++blockIdSeq; BLOCK_IDS.set(blocks, id); }
+  return id;
+}
 // Round 61e (item 2): a starter time derived from a peak (Path B's mix at the pre-mix peak, a fridge-in at a refresh peak)
 // sits on the quarter hour, the time the plan shows (starterStepShownTime, peakAround), and is judged there: Dana's mix read
 // "7:14am" and her fridge-in at 6:59 was shown 7:00 and marked "(asleep)". The peak itself (bell, card, scoring) is
@@ -5194,8 +5204,9 @@ function FermentedSchedulePicker({ onPlanSearchingChange, starterLocationAnswere
       const bad = (t: number) => inBlockerQuickMs(t) || newNightHandsOn([{ id: 'starter-cold', at: new Date(t) }], effectiveBlocks).length > 0;
       return bad(near) && !bad(other) ? other : near;
     }
-    // The mix at a pre-mix peak (Path B) likewise: the nearest quarter, unless the dough planned from the other one has
-    // fewer steps in busy times or in the night (Start Dough 7:42 → 7:30 put the autolyse at 6:55).
+    // The mix at a pre-mix peak (Path B) likewise: a quarter beside the peak inside the dough's window (the nearest when
+    // both are), and of two in the window the one whose dough has fewer steps in busy times or in the night (Start Dough
+    // 7:42 → 7:30 put the autolyse at 6:55; 6:48 → 7:00 passed the latest start by 15 minutes).
     const quarterMixCache = new Map<number, number>();
     function quarterMixNearPeakMs(peakMs: number): number {
       const lo = floorQuarterMs(peakMs), hi = ceilQuarterMs(peakMs);
@@ -5203,17 +5214,27 @@ function FermentedSchedulePicker({ onPlanSearchingChange, starterLocationAnswere
       const cached = quarterMixCache.get(peakMs);
       if (cached != null) return cached;
       const near = peakMs - lo <= hi - peakMs ? lo : hi, other = near === lo ? hi : lo;
-      const weight = (mix: number) => {
-        if (mix >= bakeMs) return Infinity;
-        try {
-          const acts = buildSchedule(new Date(mix), new Date(bakeMs), effectiveBlocks, kitchenTemp, preheatMin, mixerType, styleKey, numItems ?? 4,
-            mixingBatches, true, solverBulkFactor(), undefined, planLadder).availabilityActions ?? [];
-          return newNightHandsOn(acts, effectiveBlocks).length + findAvailabilityConflicts(acts, effectiveBlocks).length;
-        } catch { return Infinity; }
-      };
-      const chosen = weight(other) < weight(near) ? other : near;
+      const inWindow = (mix: number) => { const h = (bakeMs - mix) / 3600000; return h >= sweetToHBF - 1e-9 && h <= sweetFromHBF + 1e-9; };
+      const chosen = !inWindow(near) && inWindow(other) ? other
+        : !inWindow(near) || !inWindow(other) ? near
+        : quarterMixWeight(other) < quarterMixWeight(near) ? other : near;
       quarterMixCache.set(peakMs, chosen);
       return chosen;
+    }
+    function quarterMixWeight(mix: number): number {
+      if (mix >= bakeMs) return Infinity;
+      const key = [mix, bakeMs, blocksCacheId(effectiveBlocks), kitchenTemp, preheatMin, mixerType, styleKey, numItems ?? 4, mixingBatches, solverBulkFactor(), planLadder].join('|');
+      const hit = QUARTER_MIX_WEIGHTS.get(key);
+      if (hit != null) return hit;
+      let weight = Infinity;
+      try {
+        const acts = buildSchedule(new Date(mix), new Date(bakeMs), effectiveBlocks, kitchenTemp, preheatMin, mixerType, styleKey, numItems ?? 4,
+          mixingBatches, true, solverBulkFactor(), undefined, planLadder).availabilityActions ?? [];
+        weight = newNightHandsOn(acts, effectiveBlocks).length + findAvailabilityConflicts(acts, effectiveBlocks).length;
+      } catch { /* no plan at this mix */ }
+      if (QUARTER_MIX_WEIGHTS.size > 4000) QUARTER_MIX_WEIGHTS.clear();
+      QUARTER_MIX_WEIGHTS.set(key, weight);
+      return weight;
     }
     // POLICY (Jul 2026): blockers bind the present too. Planning from inside
     // a blocked window (e.g. lunch break at the office) does not mean the
@@ -6210,8 +6231,9 @@ function FermentedSchedulePicker({ onPlanSearchingChange, starterLocationAnswere
           if (inBlockerQuickMs(fridgeInMs)) continue;
           if (inBlockerQuickMs(fridgeOutMs)) continue;
 
-          const sc = combinedScore(mHBF, pHBF, t, true);
-          const ss = starterScore(mHBF, pHBF);
+          // Scored at the peak, as before (the quarter beside it moves only the time the plan shows and is judged at).
+          const sc = combinedScore(pHBF, pHBF, t, true);
+          const ss = starterScore(pHBF, pHBF);
           if (ss === 0) continue;
 
           // Bonus: cleaner than multi-refresh-at-RT for far bakes.
@@ -6332,12 +6354,12 @@ function FermentedSchedulePicker({ onPlanSearchingChange, starterLocationAnswere
           const holdH = (fridgeOutMs - fridgeInMs) / 3600000;
           if (holdH < 6 || holdH > 120 || (fridgeOutMs - fridgeInMs) / 3600000 < minGapD - 1) continue;
           if (inBlockerQuickMs(fridgeOutMs) || !nightFree('starter-cold', fridgeOutMs) || !(r < fridgeInMs && fridgeInMs < fridgeOutMs && fridgeOutMs < t)) continue;
-          const ss = starterScore(mHBF, pHBF);
+          const ss = starterScore(pHBF, pHBF);
           if (ss === 0) continue;
           pushCand({
             mixHBF: mHBF, peakHBF: pHBF, feedMs: t,
             usingPeak2: false, feed2Ms: t,
-            score: combinedScore(mHBF, pHBF, t, true) + 8, sscore: ss,
+            score: combinedScore(pHBF, pHBF, t, true) + 8, sscore: ss,
             isFridgeHoldPath: true,
             fridgeHoldRefreshMs: r,
             fridgeHoldInMs: fridgeInMs,
