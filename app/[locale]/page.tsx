@@ -25,6 +25,7 @@ import { bakeWhat, bakeHeadline, recipeSummaryLine } from '../utils/bakeHeadline
 import BakeTypeChooser from '../components/BakeTypeChooser';
 import {getServingTimeEstimate, breadCoolingRange, SERVED_WARM_BREADS, breadSliceMinutes, breadReadyLine} from '../utils/servingTime';
 import { handsOnSummary, handsOnLine } from '../utils/handsOn';
+import { bakeOutcome, bakeAgainOffer, lastTimeParts, repeatExactly, offerWhy } from '../utils/bakeAgain';
 import {getPizzaById} from '../lib/toppingDatabase';
 import { BackLabel } from '../components/BackLabel';
 import BottomActions from '../components/BottomActions';
@@ -1461,6 +1462,10 @@ export default function Home() {
   const resumeToNow = useRef(false);
   // Bake again: what the baker wrote last time, shown once on the new recipe (16 Nov retention review).
   const [previousNote, setPreviousNote] = useState('');
+  // Round 63 (item 3): last time's rating beside its note, and the one change applied from it (with what it replaced).
+  const [previousRating, setPreviousRating] = useState<number | null>(null);
+  const [rebakeApplied, setRebakeApplied] = useState<{ kitchenTemp?: number; hydration?: number | null } | null>(null);
+  const pendingPreviousRating = useRef<number | null>(null);
   const [preheatExtraMin, setPreheatExtraMin] = useState(0);
   // Bake again keeps the time the dough spent out of the fridge last time (exitLead.ts).
   const [exitLead, setExitLead] = useState<ExitLead | undefined>(undefined);
@@ -2082,7 +2087,7 @@ export default function Home() {
     acceptCurrentSessionStorage();
     answerWelcomeBack();
     if (!s) return;
-    try { const id = currentJournalId(); pendingPreviousNote.current = (id && getJournalEntry(id)?.note.trim()) || ''; } catch {}
+    try { const id = currentJournalId(); pendingPreviousNote.current = (id && getJournalEntry(id)?.note.trim()) || ''; pendingPreviousRating.current = (id && getJournalEntry(id)?.rating) || null; } catch {}
     void restoreFromBakeEvent({ id: '', dough_snapshot: s, pizza_party_id: null }, { rebake: true }).then(ok => { if (ok) { try { forgetCurrentJournalBake(); } catch {} } });
   }
   // Resume closes the offer and silences account suggestions for this visit.
@@ -2966,7 +2971,7 @@ export default function Home() {
       // Round 41 (2): an open Adjust is saved as the Simple bake it is (a reload never finds it in Custom's rules).
       tab: adjustOpen ? 'simple' : tab, bakeType, bakeName, nameHour, flourView, styleKey, numItems, itemWeight, totalFlourTarget, pizzaDiameter, ...(trayGiven ? { trayCm: trayGiven } : {}),
       ovenType, ovenConstruction, mixerType, yeastType,
-      kitchenTemp, waterSource, measuredWaterTemp, waterMethod, spiralIceConfirmed, mixingBatches, mixerCapacityG: customMixerCapacityG, resultNotes, previousNote, preheatExtraMin, exitLead, planExitLead: planExitLead(schedule, kitchenTemp, styleKey), containerCapacityLitres, humidity, fridgeTemp,
+      kitchenTemp, waterSource, measuredWaterTemp, waterMethod, spiralIceConfirmed, mixingBatches, mixerCapacityG: customMixerCapacityG, resultNotes, previousNote, previousRating, rebakeApplied, preheatExtraMin, exitLead, planExitLead: planExitLead(schedule, kitchenTemp, styleKey), containerCapacityLitres, humidity, fridgeTemp,
       flourBlend, prefermentType, prefermentFlourPct, prefOffsetH, timingOverrides, execution, mixExecution, starterFeedRecords, starterRecoveryPending,
       qtyChosen, flourChosen, prefermentChosen, customKitchenConfirmed, confirmedSettings: adjustOpen && adjustRef.current ? adjustRef.current.confirmed : confirmedSettings, ...(fineTunedSimple ? {fineTunedSimple: true} : {}), ...(prefTapped ? {prefermentTapped: prefTapped} : {}),
       manualHydration, manualOil, manualSugar, manualSalt, yeastPctOverride, ...(fridgeTimeH!==undefined&&yeastPctOverride===undefined?{fridgeTimeH}:{}), prefYeastOverride, entryNightKept: yeastPctOverride !== undefined || prefYeastOverride ? entryNightKept : undefined, starterPctOverride, autoStarterPct,
@@ -4470,7 +4475,7 @@ export default function Home() {
   // recipe stays in Menu → My bakes, and an unfinished setup is quick to redo.
   const [restartFailed, setRestartFailed] = useState(false);
   function startRecoverableBake(): boolean {
-    setPreviousNote('');setPreheatExtraMin(0);setExitLead(undefined);
+    setPreviousNote('');setPreviousRating(null);setRebakeApplied(null);setPreheatExtraMin(0);setExitLead(undefined);
     // Flush live edits before snapshotting; never accept a conflicting tab's draft.
     try { if (bakeType) refreshCurrentJournalSnapshot(buildSessionPayload()); } catch {}
     if ((bakeType && !saveSession(buildSessionPayload())) || !preservePreviousBake()) {
@@ -4897,7 +4902,8 @@ export default function Home() {
     // Unit tests run this function alone; the note is a nicety, never a reason to fail a restore.
     // The note travels in the session (previousNote): Bake again, close the app, Resume, Generate
     // still shows "Last time: …" (16 Nov 2026 design review: it was React state only and was lost).
-    try{const snapNote=(event.dough_snapshot as {resultNotes?:string}|null)?.resultNotes?.trim()??'';setPreviousNote(rb?(pendingPreviousNote.current||snapNote):(snap.previousNote??''));pendingPreviousNote.current='';}catch{}
+    try{const snapNote=(event.dough_snapshot as {resultNotes?:string}|null)?.resultNotes?.trim()??'';setPreviousNote(rb?(pendingPreviousNote.current||snapNote):(snap.previousNote??''));pendingPreviousNote.current='';
+      setPreviousRating(rb?pendingPreviousRating.current:(typeof snap.previousRating==='number'?snap.previousRating:null));pendingPreviousRating.current=null;setRebakeApplied(rb?null:(snap.rebakeApplied??null));}catch{}
     const freshStarterPlan = rb && snap.yeastType === 'sourdough';
     let deltaMs = 0;
     if (rb && snap.eatTime) {
@@ -5136,7 +5142,7 @@ export default function Home() {
   // its entry), bake again is the existing rebake path with a new entry.
   async function openJournalEntry(entry: JournalEntry, rebake: boolean) {
     if (!rebake && bakeType && currentJournalId() === entry.id) { setShowProductHome(false); setShowWelcomeBack(false); return; }
-    if (rebake) pendingPreviousNote.current = entry.note.trim();
+    if (rebake) { pendingPreviousNote.current = entry.note.trim(); pendingPreviousRating.current = entry.rating; }
     // Switching to a bake under way opens it at its due step, as resuming does.
     const resumeBefore = resumeToNow.current;
     if (!rebake) resumeToNow.current = true;
@@ -5150,7 +5156,7 @@ export default function Home() {
     if (user && !await saveCurrentSession()) return;
     const snapshot = {...buildSessionPayload(),version:1 as const,savedAt:Date.now()};
     try { refreshCurrentJournalSnapshot(buildSessionPayload()); } catch {}
-    try { const id=currentJournalId(); pendingPreviousNote.current=(id&&getJournalEntry(id)?.note.trim())||''; } catch {}
+    try { const id=currentJournalId(); pendingPreviousNote.current=(id&&getJournalEntry(id)?.note.trim())||''; pendingPreviousRating.current=(id&&getJournalEntry(id)?.rating)||null; } catch {}
     if (await restoreFromBakeEvent({id:bakeEventId ?? '',dough_snapshot:snapshot,pizza_party_id:null},{rebake:true})) { try { forgetCurrentJournalBake(); } catch {} }
   }
 
@@ -6055,6 +6061,40 @@ export default function Home() {
     ...(collectingBakeTime ? [{label:fr?'Heure de cuisson':'Bake time',value:eatTime?formatTime(eatTime,locale):null,disabled:!styleKey||!qtyChosen,onChoose:openBakeTimeInputs}] : modeChosen?setupSteps.filter(step=>step.id>2).map(step=>({...stepLink(step),group:tab==='custom'&&step.group!=='plan'?'custom' as const:'basics' as const})):[]),
   ];
   const currentSubsection = destination==='batch' ? (batchView==='quantity'?(fr?'Quantité':'Quantity'):batchView==='kitchen'?(fr?'Cuisine':'Kitchen'):batchView==='starter'?(fr?'Levain':'Starter'):'Style') : !modeChosen ? 'Mode' : (tab==='simple'&&activeStep===7 ? (fr?'Heure de cuisson':'Bake time') : setupSteps.find(step=>step.id===(tab==='custom'?advancedStep:activeStep))?.chip ?? (fr?'Ma fournée':'My bake'));
+  // Round 63 (item 3): where a Bake again starts (Quantity; a Customized bake's Kitchen), last time's rating and note,
+  // and for a note that says under-proofed, over-proofed or too sticky one sourced change as two plain choices,
+  // "Repeat exactly" (the default) and "Apply: …". Nothing changes until Apply is tapped; Repeat puts it back.
+  const rebakeIntro = (()=>{
+    if(recipeGenerated||!styleKey||isUnleavened)return null;
+    const last=lastTimeParts(previousRating,previousNote,fr);
+    if(!last)return null;
+    const baseTemp=rebakeApplied?.kitchenTemp??kitchenTemp;
+    const baseHyd=rebakeApplied&&'hydration' in rebakeApplied?(rebakeApplied.hydration??null):(manualHydration??null);
+    const hyd=baseHyd??(ovenType?recommendedHydration(styleKey,ovenType as OvenType,baseTemp,humidity,recipeFlourBlend(styleKey,'custom',flourChosen?flourBlend:undefined),mixerType??'hand').total:null);
+    const offer=bakeAgainOffer(bakeOutcome(previousNote),{fr,kitchenTemp:baseTemp,hydration:hyd,hydrationMin:(STYLE_HYDRATION_ZONES[styleKey]??FALLBACK_ZONE).classicMin,temp:c=>displayTemp(c,units,locale),pct:v=>formatPercent(v,locale)});
+    const applied=!!rebakeApplied;
+    const choose=(apply:boolean)=>{
+      if(!offer||apply===applied)return;
+      if(apply){
+        if(offer.kitchenTemp!==undefined){setRebakeApplied({kitchenTemp});setKitchenTemp(offer.kitchenTemp);}
+        else if(offer.hydration!==undefined){setRebakeApplied({hydration:manualHydration??null});setManualHydration(offer.hydration);}
+      }else{
+        if(rebakeApplied?.kitchenTemp!==undefined)setKitchenTemp(rebakeApplied.kitchenTemp);
+        else if(rebakeApplied&&'hydration' in rebakeApplied)setManualHydration(rebakeApplied.hydration??undefined);
+        setRebakeApplied(null);
+      }
+      setPlanReplanPending(true);
+    };
+    const chip=(on:boolean):React.CSSProperties=>({minHeight:44,padding:'9px 12px',textAlign:'left',border:`1.5px solid ${on?'var(--terra)':'var(--border)'}`,borderRadius:12,background:on?'var(--cream)':'var(--paper)',color:'var(--char)',font:'inherit',fontSize:15,fontWeight:on?600:400,cursor:'pointer'});
+    return <div data-rebake-intro style={{margin:'0 0 16px'}}>
+      <p data-previous-note style={{margin:0,fontSize:15,color:'var(--ash)'}}><strong>{last.lead}</strong>{last.text}</p>
+      {offer&&<div role="group" aria-label={fr?'Pour cette fournée':'For this bake'} data-rebake-choice style={{display:'grid',gap:8,marginTop:8}}>
+        <button type="button" data-rebake-repeat aria-pressed={!applied} style={chip(!applied)} onClick={()=>choose(false)}>{repeatExactly(fr)}</button>
+        <button type="button" data-rebake-apply aria-pressed={applied} style={chip(applied)} onClick={()=>choose(true)}>{offer.apply}</button>
+        <p style={{margin:0,fontSize:13,color:'var(--smoke)'}}>{offerWhy(offer.outcome,fr)}</p>
+      </div>}
+    </div>;
+  })();
   const renderQuantity = (roundView:'count'|'size') => (<PrototypeQuantityPicker onDraftChange={setQtyDraft} roundView={roundView} bakeType={bakeType ?? 'pizza'} locale={locale} units={units} styleKey={styleKey ?? undefined}
                 totalFlourTarget={bakeType==='bread'?totalFlourTarget:undefined}
                 onFlourTargetChange={value=>{setTotalFlourTarget(value);setQtyChosen(true);if(value!==undefined){setWastePct(undefined);setItemWeight(value*1.8/Math.max(1,numItems));}else setItemWeight(Math.max(weightBounds.min,Math.min(weightBounds.max,Math.round(itemWeight))));}}
@@ -6822,7 +6862,7 @@ export default function Home() {
   const each=bakeType==='pizza'&&styleKey?displayWeight(Math.round(itemWeight),units,locale):null;
   return recipeSummaryLine(bakeType,styleKey,numItems,eatTime,locale,each);
 })()}</p>
-{previousNote&&<p data-previous-note style={{margin:'8px 0 0',fontSize:15,color:'var(--ash)'}}><strong>{fr?'La dernière fois : ':'Last time: '}</strong>{previousNote}</p>}
+{(()=>{const last=lastTimeParts(previousRating,previousNote,fr);return last&&<p data-previous-note style={{margin:'8px 0 0',fontSize:15,color:'var(--ash)'}}><strong>{last.lead}</strong>{last.text}</p>;})()}
 </div>}
 {/* Round 17 (finding 7): not in Preparation, whose heading already gives the plan's new times (one note at most
     above its steps besides the night line). */}
@@ -6882,7 +6922,8 @@ export default function Home() {
               </BottomActions>
             </> : batchView==='kitchen' ? <>
               <h1 className="bh-page-title">{fr?'Quelle température là où la pâte repose ?':'How warm is it where the dough rests?'}</h1>
-              <KitchenSlider value={kitchenTemp} units={units} fr={fr} onChange={c=>{setKitchenTemp(c);if(kitchenAnswered||recipeGenerated)confirmSetting('climate',c);}}/>
+              {quickRebake&&tab==='custom'&&rebakeIntro}
+              <KitchenSlider value={kitchenTemp} units={units} fr={fr} onChange={c=>{setKitchenTemp(c);if(rebakeApplied?.kitchenTemp!==undefined)setRebakeApplied(null);if(kitchenAnswered||recipeGenerated)confirmSetting('climate',c);}}/>
               {/* Round 34: asked on every bake; last time's value presets the slider and is named. */}
               {lastKitchenTemp!=null&&!recipeGenerated&&<p data-last-kitchen style={{margin:'8px 0 0',fontSize:14,color:'var(--smoke)'}}>{fr?`La dernière fois : ${displayTemp(lastKitchenTemp,units,'fr')}`:`Last time: ${displayTemp(lastKitchenTemp,units,'en')}`}</p>}
               <BottomActions className="bh-batch-actions bh-batch-actions-navigation">
@@ -6912,7 +6953,7 @@ export default function Home() {
                 <button data-bh-forward type="button" disabled={!simpleStarterAnswer} aria-describedby={!simpleStarterAnswer?'bh-starter-choice-hint':undefined} style={{...NEXT_CTA,opacity:simpleStarterAnswer?1:0.5,cursor:simpleStarterAnswer?'pointer':'not-allowed'}} onClick={()=>{if(!simpleStarterAnswer)return;if(recipeGenerated){setPlanReplanPending(true);finishSetupEdit();}else{setPlanReplanPending(true);openBakeTimeInputs();}}}>{recipeGenerated?setupReturnLabel:(fr?'Heure de cuisson →':'Bake time →')}</button></BottomActions>
             </> : <>
               <h1 className="bh-page-title">{fr?'Quelle quantité de pâte ?':'How much dough?'}</h1>
-
+              {!(quickRebake&&tab==='custom')&&rebakeIntro}
                             {renderQuantity('count')}
               {styleKey==='pain_levain'&&<div style={{marginTop:16}}><label className="bh-seed-toggle"><input type="checkbox" checked={addSeeds} onChange={event=>setAddSeeds(event.target.checked)} /> {fr?'Ajouter des graines':'Add seeds'}</label>{addSeeds && <p>{fr?'Les graines trempent à l’avance : 2 h minimum, idéalement la veille.':'Soak the seeds ahead: at least 2 hours, ideally overnight.'}</p>}</div>}
               <BottomActions className="bh-batch-actions bh-batch-actions-navigation">
