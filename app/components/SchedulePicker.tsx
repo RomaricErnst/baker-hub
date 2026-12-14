@@ -10969,9 +10969,9 @@ function FermentedSchedulePicker({ onPlanSearchingChange, starterLocationAnswere
             let bounded=current;
             // Round 62 (c): from a plan that fits, the move stops at the first time that does not (as before). From a
             // plan that does not fit (a step in a busy time, no Keep yet) there is no fitting run to walk: the walk
-            // stopped at once and the row could not be moved at all. It then goes on to the requested time and takes
-            // the fitting time nearest to it.
-            const fromFit=!!starterPreview?.valid;
+            // stopped at once and Start Dough could not be moved at all. It then goes on to the requested time and takes
+            // the fitting time nearest to it. Start Dough only: each probe of a feed row is a whole search.
+            const fromFit=!!starterPreview?.valid||id!=='mix';
             for(let probeAt=current+direction*step;direction!==0&&(direction>0?probeAt<=at:probeAt>=at);probeAt+=direction*step){
               if(evaluateStarter(pinsFor(id,probeAt)).valid)bounded=probeAt;
               else if(fromFit)break;

@@ -129,7 +129,7 @@ test('(b) every winner\'s mix goes on a quarter hour that keeps its pill and sta
 });
 
 test('(c) the time editor walks a fitting run from a plan that fits, and from one that does not takes the fitting time nearest the request', () => {
-  assert.match(picker, /const fromFit=!!starterPreview\?\.valid;/);
+  assert.match(picker, /const fromFit=!!starterPreview\?\.valid\|\|id!=='mix';/);
   assert.match(picker, /if\(evaluateStarter\(pinsFor\(id,probeAt\)\)\.valid\)bounded=probeAt;\s+else if\(fromFit\)break;/);
 });
 
