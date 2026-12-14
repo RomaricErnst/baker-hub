@@ -5269,9 +5269,10 @@ function FermentedSchedulePicker({ onPlanSearchingChange, starterLocationAnswere
         // and exempt; present and future actions must clear blockers.
         if (ms != null && isBlockedActionMs(ms, count(quick, ms) >= count(times, ms))) return false;
       }
-      const mixMs=bakeMs-shownMixHBF(cand)*3600000;
+      // The candidate's own times (its mix at the peak among them) read as before; the mix shown is judged below.
+      const mixMs=bakeMs-cand.mixHBF*3600000, shownMs=bakeMs-shownMixHBF(cand)*3600000;
       if (candidateActionTimes(cand).some(ms=>!Number.isFinite(ms)||ms>mixMs)) return false;
-      if (cand.feed2Ms!=null && cand.feed2Ms>=mixMs) return false;
+      if (cand.feed2Ms!=null && cand.feed2Ms>=Math.min(mixMs,shownMs)) return false;
       if (inBlocker(shownMixHBF(cand))) return false;
       return true;
     }
