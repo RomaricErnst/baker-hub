@@ -143,7 +143,10 @@ for(const [o,mixAt,buildAt,ratio] of [
  [{busy:'nights',temp:25,bake:+new Date(2026,10,21,8,0),mixer:'hand'},new Date(2026,10,20,13,0),new Date(2026,10,20,7,30),1],
  // Round 7 (B3): a counter starter's first feed after its rest (fed 11.5 h before) rises with the rest stretch,
  // so the build that peaks at the same 7:45 mix is an hour earlier and lighter (was 22:45 at 1:4:4; now 21:45 at 1:2:2).
- [{busy:'nights',temp:25,bake:+new Date(2026,10,21,8,0),mixer:'hand',loc:'rt',age:'today',fedH:-11.5},new Date(2026,10,20,7,45),new Date(2026,10,19,21,45),2],
+ // Round 62: this bake is more than three days away, so the counter starter's depletion is judged at its first planned
+ // feed: the build no longer follows a 2½-day rest alone (it would be depleted by then). One refresh Thursday morning
+ // (9:15), then the build at 22:00 at 1:4:4, peaking at the same 7:45 mix.
+ [{busy:'nights',temp:25,bake:+new Date(2026,10,21,8,0),mixer:'hand',loc:'rt',age:'today',fedH:-11.5},new Date(2026,10,20,7,45),new Date(2026,10,19,22,0),4],
 ]){
  const r=await run(o),label=JSON.stringify(o);
  assert.ok(r.kept&&r.valid,`${label}: kept`);
@@ -163,7 +166,7 @@ for(const [o,mixAt,buildAt,ratio] of [
  assert.ok(far.kept&&far.valid,'round 62: Saturday 10:00 kept with a valid plan');
  assert.equal(far.tr?.pill,'green');
  assert.deepEqual(far.busyFeeds,[],'round 62: no starter step in busy time');
- assert.ok(far.feeds.every(e=>e.t>clock+36*hour),`round 62: no feed in the first 36 h: ${far.feeds.map(e=>e.k+' '+fmt(e.t))}`);
+ assert.ok(far.feeds.every(e=>e.t>clock+24*hour),`round 62: no feed in the first 24 h: ${far.feeds.map(e=>e.k+' '+fmt(e.t))}`);
  assert.ok(!far.events.some(e=>e.t>clock&&['refresh','fridge_in','fridge_out'].includes(e.k)),'round 62: no refresh now, no fridge hold');
  const refreshes=far.feeds.filter(e=>e.k==='intermediate_refresh'),farBuild=far.feeds.filter(e=>e.k==='pre_mix').at(-1);
  assert.ok(refreshes.length>=1&&refreshes.length<=2&&farBuild,`round 62: one or two refreshes before the build: ${far.feeds.map(e=>e.k+' '+fmt(e.t))}`);

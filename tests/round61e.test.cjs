@@ -124,8 +124,10 @@ test('item 2: starter times from a peak sit on the quarter hour and are judged t
   assert.match(picker, /function quarterMixNearPeakMs\(peakMs: number\): number \{/);
   // Path B: generated, filtered and scored at the pre-mix peak as before; the winner's mix on a quarter beside it.
   assert.match(picker, /const pHBF {2}= \(bakeMs - peakT\.getTime\(\)\) \/ 3600000;\n {10}const mHBF {2}= pHBF;/);
-  assert.match(picker, /function shownMixHBF\(cand: Pick<Candidate, 'isFridgeHoldPath' \| 'mixHBF'>\): number \{/);
-  assert.match(picker, /if \(best\.isFridgeHoldPath\) best = \{ \.\.\.best, mixHBF: shownMixHBF\(best\) \};/);
+  // Round 62 (b): every family's winner goes through shownMixHBF; Path B keeps its own line.
+  assert.match(picker, /function shownMixHBF\(cand: Candidate\): number \{/);
+  assert.match(picker, /if \(cand\.isFridgeHoldPath\) return \(bakeMs - quarterMixNearPeakMs\(mixMs\)\) \/ 3600000;/);
+  assert.match(picker, /const shown = shownMixHBF\(best\); if \(shown !== best\.mixHBF\) best = \{ \.\.\.best, mixHBF: shown \};/);
   assert.match(picker, /if \(inBlocker\(shownMixHBF\(cand\)\)\) return false;/);
   assert.match(picker, /const fridgeInMs {2}= quarterStarterStepMs\(refreshPeakMs\);/);
   // The fridge-in's hold is read at the peak, as before; only the step's time is on the grid.

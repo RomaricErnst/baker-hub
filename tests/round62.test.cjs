@@ -53,6 +53,14 @@ test('with no busy times the refreshes sit exactly one cadence apart, in the wak
   for (const t of feeds) { const h = new Date(t).getHours(); assert.ok(h >= 7 && h <= 22); assert.equal(t, floorQ(t)); }
 });
 
+test('no free time at the regular cadence (the night before a mid-morning build): the latest free time before it, within the trough or 12 h', () => {
+  // 1:1:1 at 21 °C rises in about 7 h 30: one to 1.5 rises before a 10:15 build is 23:00–2:45, the night.
+  const build = d(18, 10, 15);
+  const feeds = chain(d(13, 19, 30), build, 1, 2, () => true);
+  assert.equal(clock(feeds.at(-1)), clock(d(17, 22, 45)));
+  assert.ok((build - feeds.at(-1)) / H <= Math.max(rise(1) * 1.8, 12));
+});
+
 test('a single refresh is the first feed after the rest: it must peak by the build, else there is no chain', () => {
   // 1:2:2 with room for one refresh only (count 1): after a four-day rest it rises 1.5 × as long (about 15 h), so it
   // would have to be fed Thursday afternoon, at work: no chain, and the solver then has no plan from this build.

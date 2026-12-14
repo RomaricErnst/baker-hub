@@ -97,7 +97,8 @@ export interface FeedChainBack { free: (ms: number) => boolean; troughH: number 
  *  the levain build (the next major feed), placed back from it at the regular cadence, each in the baker's free time:
  *  the free quarter hour of the waking day (7am–11pm, as the forward placement keeps) nearest one cadence
  *  (`refreshSpacingH`, 1.25 × the rise) before the feed after it, no closer than a full rise (and the minimum feed gap)
- *  and no further than 1.5 × the rise (the rest ladder's regular step). Up to `count` refreshes (two: King Arthur, one
+ *  and no further than 1.5 × the rise (the rest ladder's regular step); with no free time there, the latest free time
+ *  before it, back to the starter's trough or twelve hours. Up to `count` refreshes (two: King Arthur, one
  *  or two feedings before baking after a missed one, more after several; The Perfect Loaf, at least two regular
  *  feedings before the levain). A single refresh is the first feed after the rest: it rises with the rest stretch and
  *  must peak by the build, moved earlier (no further than its trough) when the cadence slot is too late, else no chain.
@@ -120,7 +121,11 @@ export function planFeedChainBack(lastFedMs: number, nextMajorFeedMs: number, re
   for (let i = 0; i < Math.max(0, count); i++) {
     const hi = nextMs - Math.max(adjPeakHFor, minFeedGapH) * hour;
     const lo = Math.min(nextMs - adjPeakHFor * 1.5 * hour, hi - hour);
-    const t = pick(lo, hi, nextMs - refreshSpacingH * hour);
+    // No free time at the regular cadence (the night between an evening feed and a 9am build): the latest free time
+    // before it, no further back than the starter's trough or twelve hours (twice-daily feeding); the feed after it
+    // then rises with the rest the ladder reads for that gap.
+    const t = pick(lo, hi, nextMs - refreshSpacingH * hour)
+      ?? pick(nextMs - Math.max(chain.troughH, 12) * hour, lo - QUARTER_MS, lo);
     if (t == null) break;
     back.unshift(t);
     nextMs = t;
