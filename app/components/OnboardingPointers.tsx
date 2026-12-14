@@ -83,17 +83,19 @@ export default function OnboardingPointers({ fr, keyboardOpen, wanted }: { fr: b
   const shown = current && place;
   const text = current ? POINTER_TEXT[current][fr ? 'fr' : 'en'] : '';
   const textId = current ? `bh-pointer-text-${current}` : undefined;
-  const edge = '1px solid var(--border)';
+  // Owner, 14 Dec: dark so it is not missed: char ground and arrow, cream text (12.8:1), the button in --terra-on-dark
+  // (5.2:1 on --char; dark surfaces only), a text button.
+  const edge = '1px solid var(--char)';
   return <div data-pointer-live aria-live="polite">
     {shown && <div data-pointer={current} role="note" aria-labelledby={textId} aria-roledescription={fr ? 'astuce' : 'tip'} className="bh-pointer"
       style={{ position: 'fixed', zIndex: 900, left: place.left, width: place.width, ...(place.side === 'below' ? { top: place.top } : { bottom: place.bottom }), boxSizing: 'border-box',
-        pointerEvents: 'none', display: 'flex', alignItems: 'center', gap: 8, padding: '4px 4px 4px 12px', background: 'var(--card, #fff)', border: edge, borderRadius: 12, boxShadow: '0 4px 16px rgba(43,36,32,0.14)',
-        fontSize: 14, lineHeight: 1.35, color: 'var(--char)' }}>
-      <span aria-hidden="true" style={{ position: 'absolute', left: place.arrowX - 6, width: 12, height: 12, background: 'var(--card, #fff)', transform: 'rotate(45deg)',
+        pointerEvents: 'none', display: 'flex', alignItems: 'center', gap: 8, padding: '4px 4px 4px 12px', background: 'var(--char)', border: edge, borderRadius: 12, boxShadow: '0 4px 16px rgba(43,36,32,0.24)',
+        fontSize: 14, lineHeight: 1.35, color: 'var(--cream)' }}>
+      <span aria-hidden="true" style={{ position: 'absolute', left: place.arrowX - 6, width: 12, height: 12, background: 'var(--char)', transform: 'rotate(45deg)',
         ...(place.side === 'below' ? { top: -7, borderTop: edge, borderLeft: edge } : { bottom: -7, borderBottom: edge, borderRight: edge }) }} />
       <p id={textId} style={{ margin: 0, flex: '1 1 auto', minWidth: 0 }}><span className="bh-visually-hidden">{POINTER_SUBJECT[current][fr ? 'fr' : 'en']}: </span>{text}</p>
       <button type="button" data-pointer-ok onClick={dismiss}
-        style={{ pointerEvents: 'auto', flex: '0 0 auto', minHeight: 44, minWidth: 44, padding: '0 10px', border: 0, background: 'transparent', font: 'inherit', fontSize: 14, fontWeight: 600, color: 'var(--terra)', cursor: 'pointer', whiteSpace: 'nowrap' }}>{fr ? 'Compris' : 'Got it'}</button>
+        style={{ pointerEvents: 'auto', flex: '0 0 auto', minHeight: 44, minWidth: 44, padding: '0 10px', border: 0, background: 'transparent', font: 'inherit', fontSize: 14, fontWeight: 600, color: 'var(--terra-on-dark)', cursor: 'pointer', whiteSpace: 'nowrap' }}>{fr ? 'Compris' : 'Got it'}</button>
     </div>}
   </div>;
 }

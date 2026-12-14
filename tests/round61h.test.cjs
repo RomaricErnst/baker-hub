@@ -52,6 +52,11 @@ test('page and component: the card is gone; never a tap or focus taken; waits fo
   a.match(comp,/pointerEvents: 'none'/);a.match(comp,/pointerEvents: 'auto'/);
   a.doesNotMatch(comp,/\.focus\(/);
   a.match(comp,/\[role="dialog"\], \[role="alertdialog"\], \[aria-modal="true"\]/);
+  a.match(comp,/background: 'var\(--char\)', border/);a.match(comp,/color: 'var\(--cream\)'/);a.match(comp,/color: 'var\(--terra-on-dark\)'/);
+  // Contrast on #2B2420: cream #F0EBE0 and --terra-on-dark #C88A52 both ≥ 4.5:1.
+  const lum=h=>{const c=[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)/255).map(v=>v<=0.03928?v/12.92:((v+0.055)/1.055)**2.4);return 0.2126*c[0]+0.7152*c[1]+0.0722*c[2];};
+  const ratio=(x,y)=>(Math.max(lum(x),lum(y))+0.05)/(Math.min(lum(x),lum(y))+0.05);
+  a.ok(ratio('#F0EBE0','#2B2420')>=4.5);a.ok(ratio('#C88A52','#2B2420')>=4.5);
   a.match(comp,/aria-live="polite"/);a.match(comp,/role="note"/);
   a.match(read('app/globals.css'),/prefers-reduced-motion: no-preference\) \{ \.bh-pointer/);
   a.match(config,/bh_pointers_v1/,'the phone suite starts with the pointers seen');
