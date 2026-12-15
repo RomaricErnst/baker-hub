@@ -127,7 +127,7 @@ export function keyRowLabelVariants(keys: string[], labels: string[], fr: boolea
     if (key === 'preferment-cold-out') return fr ? 'Sortie du préferment' : 'Preferment out';
     if (base === 'starter-fridge_out') return fr ? 'Sortir le levain' : 'Starter out';
     if (base === 'starter-fridge_in') return fr ? 'Levain au frigo' : 'Starter in the fridge';
-    if (base === 'starter-pre_mix') return fr ? 'Dernier rafraîchi' : 'Last feed';
+    if (base === 'starter-pre_mix') return fr ? 'Rafraîchi final' : 'Final feed';
     if (key.startsWith('starter-')) return fr ? 'Rafraîchir le levain' : 'Feed the starter';
     return label;
   };
