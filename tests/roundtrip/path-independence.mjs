@@ -119,7 +119,7 @@ async function settled(){
   const now=signature().data;if(now===previous)break;previous=now;
  }
 }
-async function solve(sc,path=[]){
+async function solve(sc,path=[],nightsToggles=0){
  window.localStorage.clear();
  if(sc.commercial)window.localStorage.setItem('bh_profile_v1',JSON.stringify({version:1,blockers:{sleep:{enabled:false,from:'23:00',to:'07:00'},work:{enabled:false,from:'09:00',to:'18:00'}}}));
  const el=doc.getElementById('root');el.innerHTML='';
@@ -133,10 +133,13 @@ async function solve(sc,path=[]){
  input.dispatchEvent(new window.FocusEvent('focusout',{bubbles:true}));
  await wait(SETTLE*2+50);
  if(window.__h.rec.bake!==+target) throw Error('Date edit failed to commit '+target.toISOString());
- // Round 62: each step of the path is a settled plan (the night rule's comparison with main's plan can keep a replan
- // running past SETTLE); the next edit comes after it, as a baker's does.
- await settled();
+ // Edits come SETTLE×2 apart, faster than a replan with the night rule's second search: a replan running at the next edit
+ // is cancelled, and must leave nothing behind (round 62: its probe settings did, so the end plan differed). RAPID=0
+ // settles each step instead.
+ if(process.env.RAPID==='0')await settled();
 }
+ // Round 62: Nights off and on again, SETTLE×2 apart, while the replan of the last edit may still run.
+ for(let t=0;t<nightsToggles;t++){if(!clickBusy('sleep'))throw Error('Nights control not found');await wait(SETTLE*2+50);}
  await settled();
  const result=signature();
  root.unmount();await wait(10);return result;
@@ -154,6 +157,14 @@ if(shard===0){
  const sc={temp:22,style:'neapolitan',loc:'rt',age:'today',ageHours:4,ratioMode:'keep',commercial:true,eat:at(midnight+45)};
  const moved=await solve(sc,[midnight]),fresh=await solve({...sc,eat:at(midnight)});
  if(!moved.valid || JSON.parse(moved.data).start>=tuesday.toISOString() || moved.data!==fresh.data) throw Error('Backward poolish edit '+moved.data+' fresh '+fresh.data+' '+moved.text.slice(-2400));
+}
+// Round 62: a counter-starter levain whose plan runs the night rule's second search (Dana: 21 °C, fed the day before,
+// bake four days away), its bake changed twice SETTLE×2 apart and Nights turned off and on: the same plan as fresh.
+if(shard===0){
+ const sc={temp:21,style:'pain_levain',loc:'rt',age:'yesterday',ageHours:24,ratioMode:'recommend',eat:at(98)};
+ const fresh=await solve(sc),via=await solve({...sc,eat:at(48)},[62,98],2);
+ cases++;
+ if(fresh.data!==via.data||fresh.blocks!==via.blocks){failures++;origErr('RAPID EDITS',firstDiff(fresh.data,via.data),firstDiff(fresh.blocks,via.blocks));}
 }
 for(let index=0;index<count;index++){
  const horizon=24+random(145)/4;

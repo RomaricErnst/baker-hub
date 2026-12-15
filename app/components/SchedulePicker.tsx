@@ -2403,6 +2403,7 @@ function FermentedSchedulePicker({ onPlanSearchingChange, starterLocationAnswere
   // many times); one per picker (round 62: a module-wide map made a bake's plan depend on the bakes planned before it).
   const quarterMixWeightsRef = useRef(new Map<string, number>());
   // Round 62: the counter starter's deferred depletion, forced on or off by a search (night rule) or a remount's re-derivation.
+  // A probe setting of the search (searchProbeRefs): a sliced or cancelled replan never leaves it set for anything else.
   const deferModeRef = useRef<'auto' | 'on' | 'off'>('auto');
   // Round 62: with the depletion deferred, candidates with more undeclared night steps than this are not valid (night rule).
   const nightCapRef = useRef<number | null>(null);
@@ -2419,7 +2420,7 @@ function FermentedSchedulePicker({ onPlanSearchingChange, starterLocationAnswere
   const sameDayRef = useRef(false);
   // Round 56: the probe settings a search sets for its own probes. A search in slices keeps its own values between its
   // slices; everything else (renders, the other search) sees them at rest.
-  const searchProbeRefs = [probeBulkFactorRef, probeRatioRef, probeRevivalFromMixRef, revivalRetryRef, holdLaterRef, probeRevivalAtRef, sameDayRef, searchDeadlineRef, feedFreeSeenRef] as Array<{ current: unknown }>;
+  const searchProbeRefs = [probeBulkFactorRef, probeRatioRef, probeRevivalFromMixRef, revivalRetryRef, holdLaterRef, probeRevivalAtRef, sameDayRef, searchDeadlineRef, feedFreeSeenRef, deferModeRef, nightCapRef] as Array<{ current: unknown }>;
   const [planSearching, setPlanSearching] = useState(false);
   /** One slice of a search: its probe settings in, work up to SEARCH_SLICE_MS, its settings out (kept when it ends). */
   function searchSlicer<T>(work: SearchWork<T>, budgetShift: boolean) {
