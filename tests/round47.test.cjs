@@ -48,7 +48,8 @@ test('2: one line under Your plan: shop, then the first step; Starts soon folded
   // Round 48 (5): a day and a reason ("Shop before Thu evening: first step …").
   // Round 50 (6): "Shop by Monday evening (first step: Tuesday 7:45pm, kneading)".
   assert.match(page, /Shop by \$\{evening\}/);
-  assert.match(page, /` \(première étape : \$\{stepWhen\}, \$\{stepWhat\}\)`/);
+  // Round 64 (owner): the "(first step: …)" part is gone; the first key time says it.
+  assert.doesNotMatch(page, /première étape : \$\{stepWhen\}/);
   assert.match(page, /Starts soon: first step \$\{when\} \(\$\{what\}\), in \$\{left\}\. /);
   assert.doesNotMatch(page, /startsSoonView/);
   assert.equal((page.match(/cue=\{planCueView\}/g) || []).length, 2);

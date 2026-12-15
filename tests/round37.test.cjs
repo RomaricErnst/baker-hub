@@ -94,11 +94,12 @@ test('5: without a scale the shopping list gives spoons and cups beside the gram
 // ── 6. The plan's first starter action is a key row ─────────────────────────────────────────────────────────────
 test('6: the first action of the plan (a starter take-out or first feed included) stays in the key steps', () => {
   const page = fs.readFileSync(path.join(__dirname, '../app/[locale]/page.tsx'), 'utf8');
-  // Round 43: Your plan shows every row on the Bake Line (no key-steps view), so the first action is always shown.
-  assert.doesNotMatch(page, /isKeyPlanRow|planStartIsKey/);
-  const { isKeyPlanRow } = require('../app/utils/planKeySteps.ts');
-  assert.equal(isKeyPlanRow({ keys: ['start'], own: true }, { startIsKey: true }), true, 'Thu 9:15pm take-out stays');
-  assert.equal(isKeyPlanRow({ keys: ['starter-refresh-0'], own: false }, { startIsKey: true }), false, 'a later feed stays under All steps');
+  // Round 64 (owner): Key times (`keyTimeRows`) always keep the plan's own first row, a starter take-out included.
+  assert.match(page, /keyTimeRows\(rows,/);
+  const { keyTimeRows } = require('../app/utils/planKeySteps.ts');
+  const r = (key, h, own = false) => ({ key, keys: [key], at: new Date(Date.UTC(2026, 11, 10, h)), labels: [key], bake: key === 'bake', own });
+  const kept = keyTimeRows([r('starter-fridge_out-1', 9, true), r('starter-refresh-1', 10), r('starter-pre_mix-1', 20), r('mix', 30), r('bake', 40)]).map(x => x.key);
+  assert.deepEqual(kept, ['starter-fridge_out-1', 'starter-pre_mix-1', 'mix', 'bake'], 'Thu 9:15pm take-out stays; a later feed is in its workload line');
 });
 
 // ── 7. A finished bake is never another bake's busy time ────────────────────────────────────────────────────────

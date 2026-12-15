@@ -20,11 +20,12 @@ test('(a) bake day: the forward until the hour, the oven rows in place, Baking &
   a.match(guide,/\{\(!overview \|\| preview \|\| \(batchCompletion && !done\)\) && <div className="bh-guide-actions"/);
 });
 
-test('(b) Your plan: rows open their step in Preparation; the last row is the whole list',()=>{
-  a.match(page,/data-plan-open=\{r\.key\}/);
-  a.match(page,/`All \$\{allSteps\.count\} steps · Preparation →`/);
-  a.match(page,/`Les \$\{allSteps\.count\} étapes · Préparation →`/);
-  a.match(page,/const \[lineStepRequest, setLineStepRequest\]/);
+test('(b) Key times link to Preparation, the whole list (round 64: rows no longer open their step)',()=>{
+  // Round 64 (owner): the Recipe's rows are not taps; one link with the step count leads to Preparation.
+  a.doesNotMatch(page,/data-plan-open=/);
+  a.match(page,/`Preparation · \$\{allSteps\.count\} steps →`/);
+  a.match(page,/`Préparation · \$\{allSteps\.count\} étapes →`/);
+  a.doesNotMatch(page,/setLineStepRequest/);
 });
 
 test('(c) Customize after Simple walks the Custom pages; Update recipe on Fine-tune only',()=>{

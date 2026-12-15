@@ -161,7 +161,7 @@ test('reopening during starter recovery preserves history and never revives the 
  const review=page.getByRole('button',{name:/^(Review|Adjust) timing$/}).filter({visible:true}).first();
  const heading=page.getByRole('heading',{name:'Your baking plan',exact:true}).filter({visible:true});
  // A reload mid-bake reopens the recipe directly (its plan card); older builds offered Resume first.
- const planCard=page.getByRole('region',{name:'Your plan',exact:true}).filter({visible:true});
+ const planCard=page.getByRole('region',{name:'Key times',exact:true}).filter({visible:true});
  await expect(resume.or(review).or(heading).or(planCard).first()).toBeVisible();
  if(await resume.isVisible())await resume.tap();
  await expect(feed).toHaveCount(0);

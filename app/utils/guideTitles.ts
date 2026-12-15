@@ -6,6 +6,9 @@ import { starterActionLabel } from './starterBuild';
  * shown in; this table only covers a bake not yet seen in the page's language. A title it does not know stays.
  */
 const PAIRS: ReadonlyArray<readonly [string, string]> = [
+  ['Make Poolish', 'Préparer le poolish'],
+  ['Make Biga', 'Préparer la biga'],
+  // Saved before round 64 ("Make Poolish" everywhere).
   ['Make your Poolish', 'Préparer le poolish'],
   ['Make your Biga', 'Préparer la biga'],
   ['Chill the poolish', 'Réfrigérer le poolish'],
