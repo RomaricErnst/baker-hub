@@ -1,4 +1,5 @@
 'use client';
+import { busyRowTag, busyKind } from '../utils/busyWords';
 import { flourWaterBasis } from '../utils/flourWaterLine';
 import { barStepTitle } from '../utils/barStepTitle';
 import { useState, useMemo, useEffect, useLayoutEffect, useRef, useCallback, useSyncExternalStore } from 'react';
@@ -904,7 +905,7 @@ const CUSTOM_WALK = [3, 6, 8, 7, 10];
 
 /** The first row's "in 2 h" (round 31), read against the clock at render. */
 function soonNow(startAt:Date,locale:string){return soonStartLabel(startAt,Date.now(),locale);}
-function RecipePlanCard({fr,locale,startAt,startLabel,startKey,startBusy=false,bakeAt,bakeEnd,steps,editable=[],editing=null,onEditTime,editor,notice,notes,moreLabel,onMore,cue=null,allSteps=null,readyAt=null,starterReady=null,takeOutWarm=null}:{cue?:React.ReactNode;
+function RecipePlanCard({fr,locale,startAt,startLabel,startKey,startBusy=false,bakeAt,bakeEnd,steps,editable=[],editing=null,onEditTime,editor,notice,notes,moreLabel,onMore,cue=null,allSteps=null,readyAt=null,starterReady=null,takeOutWarm=null,busyLabelOf}:{cue?:React.ReactNode;
   /** The one link to Preparation, the full timeline: "Preparation · 8 steps →". */
   allSteps?:{count:number;onOpen:()=>void}|null;fr:boolean;locale:string;startAt:Date;startLabel?:string;startKey?:string|null;startBusy?:boolean;bakeAt:Date;bakeEnd?:Date|null;steps:{key:string;at:Date;label:string;busy?:boolean}[];editable?:string[];editing?:string|null;onEditTime?:(key:string)=>void;editor?:React.ReactNode;notice?:{key:string;node:React.ReactNode}|null;notes?:Record<string,string>;
   moreLabel?:string|null;onMore?:()=>void;
@@ -913,7 +914,9 @@ function RecipePlanCard({fr,locale,startAt,startLabel,startKey,startBusy=false,b
   /** Round 64 (owner, 15 Dec): sourdough's "Starter ready 4–7pm", under Start Dough. */
   starterReady?:string|null;
   /** Round 65 (R02): the take-out's warm-up ("4 h 30 to warm up before baking"), under the last fridge take-out. */
-  takeOutWarm?:string|null}){
+  takeOutWarm?:string|null;
+  /** Round 65: the busy time a row's step falls in, named on the row ("· during work"). */
+  busyLabelOf?:(key:string,at:Date)=>string|null}){
   // The times the baker chooses (Start Dough; the preferment in Custom; a Preheat after a preheat note) are changed
   // here, in place: the time is a button, its editor opens under the row, and applying it updates the recipe.
   // (the button's 44px reach overflows the row by negative margins, so the row keeps its height)
@@ -948,7 +951,7 @@ function RecipePlanCard({fr,locale,startAt,startLabel,startKey,startBusy=false,b
       return <React.Fragment key={r.key}>
         <li data-key-time={r.key} data-plan-bake={r.bake||undefined} data-plan-start={r.own||undefined} style={{listStyle:'none',padding:'6px 0',gridColumn:'1 / -1',display:'grid',gridTemplateColumns:'subgrid',alignItems:'baseline',fontSize:15,lineHeight:1.4,color:'var(--char)',fontWeight:r.bake?600:400}}>
             <span data-plan-time style={{...time,...(r.bake?{color:'var(--char)'}:{})}}>{editable.includes(r.key)?timeButton(r.key,r.labels[0],at(r.at)):r.bake&&bakeEnd?at(r.at,clockRange(r.at,bakeEnd,locale)):at(r.at)}</span>
-            <span style={{gridColumn:2,minWidth:0}}>{r.labels.join(' · ')}{notes?.[r.key]&&<span data-plan-row-note style={{color:'var(--smoke)'}}> · {notes[r.key]}</span>}{r.busy&&<span data-plan-busy className="bh-visually-hidden"> · {fr?'pendant un moment occupé':'during a busy time'}</span>}{soon&&<span data-plan-soon style={{color:'var(--ash)'}}> · {soon.split(' · ').pop()}</span>}</span>
+            <span style={{gridColumn:2,minWidth:0}}>{r.labels.join(' · ')}{notes?.[r.key]&&<span data-plan-row-note style={{color:'var(--smoke)'}}> · {notes[r.key]}</span>}{r.busy&&<span data-plan-busy style={{color:'var(--gold-text)'}}> · {busyRowTag(r.keys.map(k=>busyLabelOf?.(k,r.at)).find(x=>x!=null)??'',fr)}</span>}{soon&&<span data-plan-soon style={{color:'var(--ash)'}}> · {soon.split(' · ').pop()}</span>}</span>
           {starterReady&&r.keys.includes('mix')&&<p data-starter-ready style={{gridColumn:2,margin:'2px 0 0',fontSize:14,fontWeight:400,color:'var(--ash)'}}>{starterReady}</p>}
           {takeOutWarm&&r===lastOut&&<p data-take-out-warm style={{gridColumn:2,margin:'2px 0 0',fontSize:14,fontWeight:400,color:'var(--ash)'}}>{takeOutWarm}</p>}
           {r.bake&&readyText&&<p data-bread-ready style={{gridColumn:2,margin:'2px 0 0',fontSize:14,fontWeight:400,color:'var(--ash)'}}>{readyText}</p>}
@@ -6013,7 +6016,8 @@ export default function Home() {
     const keep=yeastType==='sourdough'&&starterLocation==='rt'&&aheadH>36
       ?<p data-starter-until style={{...style,color:'var(--ash)'}}>{fr?`D’ici ${at.toLocaleDateString('fr-FR',{weekday:'long'})} : rafraîchissez votre levain chaque jour, ou gardez-le au frigo.`:`Until ${at.toLocaleDateString(enDateTag(),{weekday:'long'})}: feed your starter daily, or keep it in the fridge.`}</p>:null;
     const cue=(el:React.ReactNode)=>keep?<>{el}{keep}</>:el;
-    if(daysAhead<=0)return cue(<p data-plan-cue style={style}>{link(fr?'Faites vos courses maintenant':'Shop now')}</p>);
+    // Round 65 (P9): the first step later today gives the shops a time ("Shop by 2:30pm" / « Faites vos courses d’ici 14h30 »).
+    if(daysAhead<=0){const by=formatClock(at,locale);return cue(<p data-plan-cue style={style}>{link(fr?`Faites vos courses d’ici ${by}`:`Shop by ${by}`)}</p>);}
     // Round 52 (P2, Edinburgh: "Shop today" at 9:17pm on a Saturday): from 8pm the shops are for tomorrow morning.
     if(daysAhead===1&&new Date(now).getHours()>=20)return cue(<p data-plan-cue style={style}>{link(fr?'Faites vos courses demain matin':'Shop tomorrow morning')}</p>);
     if(daysAhead===1)return cue(<p data-plan-cue style={style}>{link(fr?'Faites vos courses aujourd’hui':'Shop today')}</p>);
@@ -6023,11 +6027,15 @@ export default function Home() {
   })();
   // The busy tag of a plan row, one rule (E1, `busyHit`) for every row (round 23, item 2: the plan's FIRST row, Priya's
   // starter take-out at 11:15pm inside her night, is drawn apart from the steps and had no tag).
-  function planRowBusy(key:string,at:Date):boolean {
+  function planRowBusy(key:string,at:Date):boolean {return planRowBusyLabel(key,at)!==null;}
+  /** The busy time a plan row's step falls in (its label), or null; the Recipe's Key times name it (round 65). */
+  function planRowBusyLabel(key:string,at:Date):string|null {
     // Round 37 (B.md 3.4): a starter step is never judged against another bake's hands-on time (round 28, B1), so it
     // carries no busy tag for it ("Last feed before mixing · during a busy time" beside the pizza's folds).
     const judged=key.startsWith('starter')?starterBusyBlocks(blocks):blocks;
-    return judged.some(block=>busyHit({id:key,at},+block.from,+block.to))&&!(entryNight&&coveredRow(key,at)&&blocks.some(block=>isNightBlock(block)&&busyHit({id:key,at},+block.from,+block.to)));
+    const hit=judged.find(block=>busyHit({id:key,at},+block.from,+block.to));
+    if(!hit||(entryNight&&coveredRow(key,at)&&blocks.some(block=>isNightBlock(block)&&busyHit({id:key,at},+block.from,+block.to))))return null;
+    return hit.label??'';
   }
   // The first row's step: its own key (a starter step's, the preferment, the mix), as the calendar names it.
   const recipeStartBusyKey=(()=>{
@@ -6037,6 +6045,23 @@ export default function Home() {
     return keys.find(key=>planRowBusy(key,firstRecipeAction))??null;
   })();
   const recipeStartBusy=recipeStartBusyKey!==null;
+  // Round 65 (testers: "no oven anywhere on the Recipe", "no line saying sleep and work are kept free"): one quiet line
+  // under the summary, only what is true: the oven, and the busy times the plan keeps clear when none of its steps falls
+  // in them ("Home oven · nothing during your sleep or work" / « Four de cuisine · rien pendant votre sommeil ni au travail »).
+  const recipeGuardLine=(()=>{
+    if(!recipeGenerated||!eatTime||!schedule||!ovenType||isUnleavened)return null;
+    const oven=isStandardOven(ovenType)?(fr?'Four de cuisine':'Home oven'):sentenceCase(ovenDisplayName??'');
+    if(!oven)return null;
+    const future=blocks.filter(block=>+block.to>Date.now());
+    const anyBusy=recipeStartBusy||recipePlanSteps.some(step=>step.busy);
+    if(anyBusy||!future.length)return oven;
+    const sleep=future.some(block=>busyKind(block.label??'')==='sleep'),work=future.some(block=>busyKind(block.label??'')==='weekday');
+    const other=future.some(block=>!['sleep','weekday'].includes(busyKind(block.label??'')));
+    const guard=other?(fr?'rien pendant vos indisponibilités':'nothing during your busy times')
+      :sleep&&work?(fr?'rien pendant votre sommeil ni au travail':'nothing during your sleep or work')
+      :sleep?(fr?'rien pendant votre sommeil':'nothing during your sleep'):(fr?'rien au travail':'nothing during work');
+    return `${oven} · ${guard}`;
+  })();
   // Preparation runs the Recipe's busy check (recipePlanSteps' "during a busy time") once a recorded fact
   // (a feed, the preferment, the mix) has moved the plan without the clash sheet: a step still to come in a
   // busy period the baker has not agreed to cover is the one clash line (18 Nov 2026 retention).
@@ -6941,6 +6966,7 @@ export default function Home() {
   const each=bakeType==='pizza'&&styleKey?displayWeight(Math.round(itemWeight),units,locale):null;
   return recipeSummaryLine(bakeType,styleKey,numItems,eatTime,locale,each);
 })()}</p>
+{recipeGuardLine&&<p data-recipe-guard style={{margin:'2px 0 0',fontSize:14,color:'var(--ash)'}}>{recipeGuardLine}</p>}
 {(()=>{const last=lastTimeParts(previousRating,previousNote,fr);return last&&<p data-previous-note style={{margin:'8px 0 0',fontSize:15,color:'var(--ash)'}}><strong>{last.lead}</strong>{last.text}</p>;})()}
 </div>}
 {/* Round 17 (finding 7): not in Preparation, whose heading already gives the plan's new times (one note at most
@@ -7315,7 +7341,7 @@ export default function Home() {
                           {executionClash && <p data-plan-clash role="status" style={{margin:'0 0 8px',fontSize:15,color:'var(--char)'}}>{planClashText}</p>}
                           {entryNightView('recipe')}
                           {sameDayLine && <p data-same-day style={{margin:'0 0 8px',fontSize:15,color:'var(--char)'}}>{sameDayLine}</p>}
-                                                    {eatTime && (schedule || planEdit) && !isUnleavened && <RecipePlanCard fr={fr} locale={locale} startAt={firstRecipeAction} startLabel={firstRecipeActionLabel} bakeAt={eatTime} bakeEnd={recipeBakeEnd} steps={recipePlanSteps} startKey={recipeStartKey} startBusy={recipeStartBusy} editable={planEditable} editing={preheatEdit?'preheat':planEdit==='pref'?'preferment':planEdit} onEditTime={key=>{if(key==='preheat'){setPlanEdit(null);setPreheatEdit(v=>!v);return;}setPreheatEdit(false);setPlanEdit(current=>{const next=key==='preferment'?'pref':'mix';return current===next?null:next;});}} editor={preheatEdit?preheatEditor:planEditor} notice={planNote?{key:planNote.key,node:planInlineNote}:null} notes={planRowNotes} readyAt={breadReadyAt} starterReady={starterReadyLine} takeOutWarm={takeOutWarm} moreLabel={planMoreLabel} onMore={editRecipeTiming} cue={planCueView} allSteps={planEdit||preheatEdit?null:{count:prepStepCount,onOpen:()=>{recipeScrollRef.current=window.scrollY;setPrepFromRecipe(true);setProtocolView('dough');openDestination('protocol');}}}/>}{weekdaySheetHost}
+                                                    {eatTime && (schedule || planEdit) && !isUnleavened && <RecipePlanCard fr={fr} locale={locale} startAt={firstRecipeAction} startLabel={firstRecipeActionLabel} bakeAt={eatTime} bakeEnd={recipeBakeEnd} steps={recipePlanSteps} startKey={recipeStartKey} startBusy={recipeStartBusy} editable={planEditable} editing={preheatEdit?'preheat':planEdit==='pref'?'preferment':planEdit} onEditTime={key=>{if(key==='preheat'){setPlanEdit(null);setPreheatEdit(v=>!v);return;}setPreheatEdit(false);setPlanEdit(current=>{const next=key==='preferment'?'pref':'mix';return current===next?null:next;});}} editor={preheatEdit?preheatEditor:planEditor} notice={planNote?{key:planNote.key,node:planInlineNote}:null} notes={planRowNotes} readyAt={breadReadyAt} starterReady={starterReadyLine} takeOutWarm={takeOutWarm} busyLabelOf={planRowBusyLabel} moreLabel={planMoreLabel} onMore={editRecipeTiming} cue={planCueView} allSteps={planEdit||preheatEdit?null:{count:prepStepCount,onOpen:()=>{recipeScrollRef.current=window.scrollY;setPrepFromRecipe(true);setProtocolView('dough');openDestination('protocol');}}}/>}{weekdaySheetHost}
                         </div>
                       )}
                     </>
@@ -8202,7 +8228,7 @@ export default function Home() {
                           {executionClash && <p data-plan-clash role="status" style={{margin:'0 0 8px',fontSize:15,color:'var(--char)'}}>{planClashText}</p>}
                           {entryNightView('recipe')}
                           {sameDayLine && <p data-same-day style={{margin:'0 0 8px',fontSize:15,color:'var(--char)'}}>{sameDayLine}</p>}
-                                                    {eatTime && (schedule || planEdit) && !isUnleavened && <RecipePlanCard fr={fr} locale={locale} startAt={firstRecipeAction} startLabel={firstRecipeActionLabel} bakeAt={eatTime} bakeEnd={recipeBakeEnd} steps={recipePlanSteps} startKey={recipeStartKey} startBusy={recipeStartBusy} editable={planEditable} editing={preheatEdit?'preheat':planEdit==='pref'?'preferment':planEdit} onEditTime={key=>{if(key==='preheat'){setPlanEdit(null);setPreheatEdit(v=>!v);return;}setPreheatEdit(false);setPlanEdit(current=>{const next=key==='preferment'?'pref':'mix';return current===next?null:next;});}} editor={preheatEdit?preheatEditor:planEditor} notice={planNote?{key:planNote.key,node:planInlineNote}:null} notes={planRowNotes} readyAt={breadReadyAt} starterReady={starterReadyLine} takeOutWarm={takeOutWarm} moreLabel={planMoreLabel} onMore={editRecipeTiming} cue={planCueView} allSteps={planEdit||preheatEdit?null:{count:prepStepCount,onOpen:()=>{recipeScrollRef.current=window.scrollY;setPrepFromRecipe(true);setProtocolView('dough');openDestination('protocol');}}}/>}{weekdaySheetHost}
+                                                    {eatTime && (schedule || planEdit) && !isUnleavened && <RecipePlanCard fr={fr} locale={locale} startAt={firstRecipeAction} startLabel={firstRecipeActionLabel} bakeAt={eatTime} bakeEnd={recipeBakeEnd} steps={recipePlanSteps} startKey={recipeStartKey} startBusy={recipeStartBusy} editable={planEditable} editing={preheatEdit?'preheat':planEdit==='pref'?'preferment':planEdit} onEditTime={key=>{if(key==='preheat'){setPlanEdit(null);setPreheatEdit(v=>!v);return;}setPreheatEdit(false);setPlanEdit(current=>{const next=key==='preferment'?'pref':'mix';return current===next?null:next;});}} editor={preheatEdit?preheatEditor:planEditor} notice={planNote?{key:planNote.key,node:planInlineNote}:null} notes={planRowNotes} readyAt={breadReadyAt} starterReady={starterReadyLine} takeOutWarm={takeOutWarm} busyLabelOf={planRowBusyLabel} moreLabel={planMoreLabel} onMore={editRecipeTiming} cue={planCueView} allSteps={planEdit||preheatEdit?null:{count:prepStepCount,onOpen:()=>{recipeScrollRef.current=window.scrollY;setPrepFromRecipe(true);setProtocolView('dough');openDestination('protocol');}}}/>}{weekdaySheetHost}
                         </div>
                       )}
                     </>

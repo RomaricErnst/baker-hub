@@ -298,8 +298,11 @@ export function stripSegments(model: BakeLineModel, locale: string): StripSegmen
   const i = Number.isFinite(shapeAt) ? segs.findIndex(s => s.kind === 'room' && s.place !== 'pref' && shapeAt - s.from >= 15 * 60000 && s.to - shapeAt >= 15 * 60000) : -1;
   if (i >= 0) {
     const s = segs[i];
-    const bulk = { ...s, to: shapeAt, label: `${s.label.replace(/\s\d.*$/, '')} ${durationWords(shapeAt - s.from, locale)}` };
-    const shaped: StripSegment = { key: `${s.key}-shaped`, kind: 'room', place: 'shaped', from: shapeAt, to: s.to, label: `${fr ? 'Apprêt' : 'Shaped'} ${durationWords(s.to - shapeAt, locale)}` };
+    // Round 65 (P4): the words give the rows' lengths, from the end of mixing and from the end of shaping.
+    const bulkFrom = model.mixEnd && model.mixEnd > s.from && model.mixEnd < shapeAt ? model.mixEnd : s.from;
+    const shapedFrom = model.shapeEnd && model.shapeEnd > shapeAt && model.shapeEnd < s.to ? model.shapeEnd : shapeAt;
+    const bulk = { ...s, to: shapeAt, label: `${s.label.replace(/\s\d.*$/, '')} ${durationWords(shapeAt - bulkFrom, locale)}` };
+    const shaped: StripSegment = { key: `${s.key}-shaped`, kind: 'room', place: 'shaped', from: shapeAt, to: s.to, label: `${fr ? 'Apprêt' : 'Shaped'} ${durationWords(s.to - shapedFrom, locale)}` };
     segs.splice(i, 1, bulk, shaped);
   }
   // The oven has its word too ("Oven" / « Four »), the first to give way when the strip is narrow.

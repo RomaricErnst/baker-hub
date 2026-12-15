@@ -13,7 +13,7 @@ import CompanionSteps from './CompanionSteps';
 import BottomActions from './BottomActions';
 import { breadCompanionLabel } from '../lib/companionLabels';
 import { BREAD_STYLES } from '../data';
-import { displayWeight, weightUnits, type UnitSystem } from '../utils/units';
+import { displayWeight, displaySaltWeight, weightUnits, type UnitSystem } from '../utils/units';
 
 type Recipe = typeof SANDWICH_RECIPES[number];
 type Translation = {fr:string; en:string};
@@ -65,7 +65,8 @@ function imperialAmount(grams:number, fr:boolean):string {
   if (!(grams >= 10)) return displayWeight(grams,'imperial',fr?'fr':'en');
   const oz = grams / 28.3495;
   if (oz < 16) return displayWeight(grams,'imperial',fr?'fr':'en');
-  const lb = Math.floor(oz / 16), rest = Math.round(oz - lb * 16);
+  // Round 65: a purchase never rounds below the need (17.9 oz read "1 lb"): the ounces round up.
+  const lb = Math.floor(oz / 16), rest = Math.ceil(oz - lb * 16 - 0.05);
   return rest === 16 ? `${lb + 1} lb` : rest > 0 ? `${lb} lb ${rest} oz` : `${lb} lb`;
 }
 export default function SandwichParty({units='metric',onSave,onShare,sessionSaved,saveKind,onRepeat,resultNotes,onResultNotesChange,isFr,styleKey,snapshot,onChange,breadIngredients=[],availableDoughWeight,numItems,onAdjustBread,onMatchBreadCount,hideNavigation=false,doughConfigured=true,onRevealNavigation,phase,onPhaseChange,onSelectionBack,onBackToRecipe,backLabel,onSelectionDone,selectionDoneLabel,selectionBackLabel,selectionForward,skipLabel,directSelectionReturn=false,prepContinueLabel,onPrepProgress,active=true,baseReady=false,deferBreadSteps=!baseReady,bakeFillingsOnly=false}:SandwichPartyProps) {
@@ -175,7 +176,7 @@ export default function SandwichParty({units='metric',onSave,onShare,sessionSave
   }).sort((a,b)=>Number(!!b.next)-Number(!!a.next)||Number(b.needsCooking)-Number(a.needsCooking));
   const preparationRef=useRef<Record<string,HTMLElement|null>>({});
   useEffect(()=>{onPrepProgress?.({done:readySteps,total:prepTotal});},[readySteps,prepTotal,onPrepProgress]);
-  const amountText = (grams:number, id?:string) => weightUnits(units)==='imperial' && id!=='salt' ? imperialAmount(grams,isFr) : grams>=1000 ? `${(Math.round(grams/10)/100).toLocaleString(isFr?'fr-FR':'en-GB')} kg` : `${(grams<10?Math.round(grams*10)/10:Math.round(grams)).toLocaleString(isFr?'fr-FR':'en-GB')} g`;
+  const amountText = (grams:number, id?:string) => id==='salt' && weightUnits(units)==='imperial' ? displaySaltWeight(Math.round(grams),units,isFr?'fr':'en') : weightUnits(units)==='imperial' ? imperialAmount(grams,isFr) : grams>=1000 ? `${(Math.round(grams/10)/100).toLocaleString(isFr?'fr-FR':'en-GB')} kg` : `${(grams<10?Math.round(grams*10)/10:Math.round(grams)).toLocaleString(isFr?'fr-FR':'en-GB')} g`;
   const button = `${styles.button} ${styles.primary}`;
   // Bottom-bar labels stay on one line; the full label is the accessible name (16 Nov 2026 design review).
   const barButton = (label:string|undefined, onClick:()=>void, style?:CSSProperties) => {

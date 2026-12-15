@@ -134,11 +134,13 @@ function PctHeader({ fr }: { fr: boolean }) {
   </div>;
 }
 
-function TotalRow({ label, grams }: { label: string; grams: string }) {
+function TotalRow({ label, grams, bowl }: { label: string; grams: string; bowl?: string | null }) {
   const pctCol = useContext(PctColumn);
   return <div data-total-dough style={{ display: 'grid', gridTemplateColumns: rowColumns(pctCol), gap: '0 12px', alignItems: 'center', padding: '12px .1rem 0' }}>
     <div style={{ gridColumn: pctCol ? '1 / 3' : undefined, fontSize: '12px', color: D.muted, textTransform: 'uppercase', letterSpacing: '.06em', fontFamily: 'var(--font-ui)' }}>{label}</div>
     <div style={{ fontFamily: 'var(--font-ui)', fontSize: '15px', fontWeight: 700, color: 'var(--gold-text)', textAlign: 'right', whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>{grams}</div>
+    {/* Round 65 (review 15): the bowl allowance on the total itself ("including 13 g for the bowl"), not a line above. */}
+    {bowl && <div data-total-bowl style={{ gridColumn: '1 / -1', fontSize: 13, color: D.muted, textAlign: 'right' }}>{bowl}</div>}
   </div>;
 }
 
@@ -744,6 +746,8 @@ export default function RecipeOutput({
   const prefName = prefermentType ? PREFERMENT_TYPES[prefermentType]?.name ?? '' : '';
   const prefYeastLabel = pf ? t(`recipe.yeastNames.${pf.prefYeastType ?? 'instant'}`) : '';
   const totalDoughLabel = inOz ? wStr(totalDough) : `${totalDough.toLocaleString(locale === 'fr' ? 'fr-FR' : 'en-US')} g`;
+  const bowlG = wastePct !== undefined && wastePct > 0 ? Math.round(totalDough * wastePct / (100 + wastePct)) : 0;
+  const bowlLine = bowlG > 0 ? (locale === 'fr' ? `dont ${wStr(bowlG)} pour le bol` : `including ${wStr(bowlG)} for the bowl`) : null;
   const levainBuild = sourdough ? starterBuild(sourdough.starterGramsMid, sourdough.starterGramsMax, sharedStarterFeed?.ratio ?? feedRatio ?? 1) : null;
   // One jar, two bakes: the jar's rest after both doughs, the amount the starter card gives (round 9, N: 61 g here, 122 g there).
   const starterLeft = sharedStarterFeed ? sharedStarterFeed.keep : sourdough && levainBuild ? Math.max(levainBuild.keep, levainBuild.total - sourdough.starterGramsMid) : 0;
@@ -760,7 +764,7 @@ export default function RecipeOutput({
     {pf && yeastDoses && yeastDoses.shownTotal > 0 && <IngRow label={prefYeastLabel} grams={yeastDoses.total} advancedPct={pctOfExact(pf.prefYeastGrams + (pf.finalYeastGrams ?? 0))} />}
     {oil > 0 && <IngRow label={t('recipeOutput.ingredientOil')} grams={wStr(oil)} advancedPct={pctView ? pctStr(oilPct) : undefined} vol="oil" volG={oil} />}
     {sugar > 0 && <IngRow label={t('recipeOutput.ingredientSugar')} grams={wStr(sugar)} advancedPct={pctView ? pctStr(sugarPct) : undefined} vol="sugar" volG={sugar} />}
-    <TotalRow label={t('recipeOutput.totalDough')} grams={totalDoughLabel} />
+    <TotalRow label={t('recipeOutput.totalDough')} grams={totalDoughLabel} bowl={bowlLine} />
   </>;
 
   // Simple sourdough reads one list, what goes in the bowl (round 31, design D1); the stages stay in Custom.
@@ -892,11 +896,6 @@ export default function RecipeOutput({
             style={{minHeight:44,padding:'10px 0',border:0,background:'transparent',font:'inherit',fontSize:14,color:'var(--terra)',textDecoration:'underline',textUnderlineOffset:3,cursor:'pointer'}}>
             {inOz ? (fr ? 'Afficher en grammes' : 'Show grams') : (fr ? 'Afficher en onces' : 'Show ounces')}</button>}
           {/* The recipe is the recipe: timing lives in Preparation. */}
-          {wastePct !== undefined && wastePct > 0 && (
-            <div style={{ fontSize: '12px', color: 'var(--smoke)', fontFamily: 'var(--font-ui)', marginTop: '.2rem' }}>
-              {t('recipeOutput.mixingBuffer', { pct: locale === 'fr' ? String(wastePct).replace('.', ',') : String(wastePct) })}
-            </div>
-          )}
         </div>
         {viewChips}
       </div>
@@ -1048,6 +1047,7 @@ export default function RecipeOutput({
             <div style={{ fontFamily: 'var(--font-ui)', fontSize: '15px', fontWeight: 700, color: 'var(--gold-text)', textAlign: 'right', whiteSpace: 'nowrap' }}>
               {inOz ? wStr(totalDough) : `${totalDough.toLocaleString(locale === 'fr' ? 'fr-FR' : 'en-US')} g`}
             </div>
+            {bowlLine && <div data-total-bowl style={{ gridColumn: '1 / -1', fontSize: 13, color: 'var(--smoke)', textAlign: 'right' }}>{bowlLine}</div>}
 
           </div>
         </div>

@@ -206,7 +206,10 @@ export function JournalEntrySheet({ entry: initial, units, signedIn, onClose, on
   const beforeBake = !rateNow && current.eatTime != null && current.eatTime > Date.now() && current.rating == null && !current.note && current.photoIds.length === 0;
   // The first thing to do: a poolish or biga starts before the dough (17 Nov retention review).
   const prefLead = current.session?.prefermentType && current.session.prefermentType !== 'none' && current.session.prefermentType !== 'levain' && typeof current.session.prefOffsetH === 'number' ? current.session.prefOffsetH * 3600000 : 0;
-  const startAt = typeof current.session?.startTime === 'number' ? current.session.startTime - prefLead : null;
+  // Round 65 (Dana: "Start Fri 7:15pm" for a loaf whose first step is Wednesday's feed): a levain's starter steps count.
+  const starterFirst = (current.session?.starterEvents ?? []).filter(e => e && !e.isPast && e.kind !== 'last_fed' && e.kind !== 'known_peak' && !e.historicalStorage)
+    .map(e => +new Date(e.time as unknown as number)).filter(Number.isFinite);
+  const startAt = typeof current.session?.startTime === 'number' ? Math.min(current.session.startTime - prefLead, ...starterFirst) : null;
   const nextWeek = current.eatTime != null ? new Date(current.eatTime + 7 * 86400000) : null;
   const nextWeekLabel = nextWeek ? nextWeek.toLocaleDateString(locale === 'fr' ? 'fr-FR' : enDateTag(), { weekday: 'short', day: 'numeric', month: 'short' }) : '';
   const noteChanged = note !== current.note;

@@ -32,7 +32,8 @@ export type KeyTimeRow = PlanRowIn & {
  */
 export function keyTimeRows(rows: PlanRowIn[], opts: { editable?: string[]; pinned?: (string | null | undefined)[] } = {}): KeyTimeRow[] {
   const lastTakeOut = [...rows].reverse().find(r => r.keys.some(k => TAKE_OUT.has(k)));
-  const isKey = (r: PlanRowIn) => r.own || r.bake || r === lastTakeOut || r.keys.some(isKeyStageKey)
+  // Round 65: a step in a busy time (kept with Keep) is a key time too, tagged with that busy time.
+  const isKey = (r: PlanRowIn) => r.own || r.bake || r === lastTakeOut || !!r.busy || r.keys.some(isKeyStageKey)
     || !!opts.editable?.some(k => r.keys.includes(k)) || !!opts.pinned?.some(k => !!k && r.keys.includes(k));
   const out: KeyTimeRow[] = [];
   for (const r of rows) {

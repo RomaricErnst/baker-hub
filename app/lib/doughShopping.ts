@@ -6,7 +6,7 @@ import { displayWeight, displaySaltWeight, weightUnits, type UnitSystem } from '
 import { formatYeastDose } from '../utils/prefermentDose';
 import { stageYeastDoses } from '../utils/recipeStages';
 import { volumeText, type MeasureMode } from '../utils/kitchenMeasures';
-import { yeastSpoonMeasure } from '../utils/yeastMeasure';
+import { yeastSpoonMeasure, needsScaleHelp, DILUTION_BASE_YEAST_G } from '../utils/yeastMeasure';
 
 export interface DoughShoppingItem { name: string; amount: string; tickKey?: string; hint?: string; kind?: 'oil' }
 
@@ -137,7 +137,11 @@ export function doughShoppingItems(input: {
     // The amount is the one for this yeast type, so the name must say which.
     const type = recipe.preferment?.prefYeastType ?? recipe.yeast?.yeastType ?? yeastType;
     // What is bought: one sachet when the dose fits in it; the dose itself stays beside it.
-    const sachet = yeastSachet(yeastGrams, type, locale, units);
+    // Round 65 (Claire: the list said 5.7 g; the poolish's dilution takes 5 g and the final dough 5.2 g): a preferment dose
+    // too small to weigh is diluted from a 5 g base (RecipeOutput, the guide), so the list buys that base and the rest.
+    const diluted = recipe.preferment != null && measure !== 'noScale' && needsScaleHelp(recipe.preferment.prefYeastGrams);
+    const buyGrams = diluted ? DILUTION_BASE_YEAST_G + (recipe.preferment!.finalYeastGrams ?? 0) : yeastGrams;
+    const sachet = yeastSachet(buyGrams, type, locale, units);
     // Round 50 (8): with a preferment, the whole dough's figure as the Recipe shows it (its stages add up to it), never a
     // second rounding of the total (the list read "you'll use 2.9 g" beside the Recipe's 2.95 g).
     const dose = (recipe.preferment != null ? stageYeastDoses([recipe.preferment.prefYeastGrams, recipe.preferment.finalYeastGrams ?? 0], locale).total : formatYeastDose(yeastGrams, locale)).replace(' ', ' ');
@@ -148,10 +152,12 @@ export function doughShoppingItems(input: {
       ? (fr ? `ou ${freshDose} de levure fraîche` : `or ${freshDose} fresh yeast`)
       : undefined;
     const withFresh = (hint: string | undefined) => [hint, fresh].filter(Boolean).join(' · ') || undefined;
-    const buying = yeastBuyingHint(yeastGrams, type, locale, units);
+    const buying = yeastBuyingHint(buyGrams, type, locale, units);
+    const dilutionNote = diluted ? (fr ? `dont ${DILUTION_BASE_YEAST_G} g à diluer pour le préferment` : `includes ${DILUTION_BASE_YEAST_G} g to dilute for the preferment`) : undefined;
+    const buyDose = diluted ? formatYeastDose(buyGrams, locale).replace(' ', ' ') : dose;
     items.push(sachet
-      ? { tickKey: 'dough_2', name: yeastShoppingName(type, locale), amount: sachet, hint: withFresh(fr ? `vous en utiliserez ${dose}` : `you’ll use ${dose}`) }
-      : { tickKey: 'dough_2', name: yeastShoppingName(type, locale), amount: dose, ...(withFresh(buying) ? { hint: withFresh(buying) } : {}) });
+      ? { tickKey: 'dough_2', name: yeastShoppingName(type, locale), amount: sachet, hint: withFresh(diluted ? `${fr ? `vous en utiliserez ${buyDose}` : `you’ll use ${buyDose}`} · ${dilutionNote}` : (fr ? `vous en utiliserez ${dose}` : `you’ll use ${dose}`)) }
+      : { tickKey: 'dough_2', name: yeastShoppingName(type, locale), amount: buyDose, ...(withFresh([buying, dilutionNote].filter(Boolean).join(' · ') || undefined) ? { hint: withFresh([buying, dilutionNote].filter(Boolean).join(' · ') || undefined) } : {}) });
     if (measure === 'noScale' && !recipe.preferment) {
       const spoon = yeastSpoonMeasure(yeastGrams, type, locale);
       const last = items[items.length - 1];

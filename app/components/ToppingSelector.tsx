@@ -806,7 +806,8 @@ export function mergeShoppingProducts(map: Record<string, MapItem>, l: 'en' | 'f
     const cooked = tomatoes.some(item => item.id !== 'san_marzano');
     mergeInto(map, TOMATO_PRODUCTS, primary);
     primary.totalAmount = grams; primary.unit = 'g';
-    if (cooked && primary.id === 'san_marzano') primary.qtyNote = l === 'fr' ? 'dont la sauce cuite : faites-la mijoter avec une partie' : 'includes the cooked sauce: simmer part of it';
+    // Round 65 (P10): Fillings makes one sauce the San Marzano's way (round 28), so the list no longer says to simmer part.
+    if (cooked && primary.id === 'san_marzano') primary.qtyNote = l === 'fr' ? 'pour toutes les pizzas à la tomate' : 'for every pizza with tomato';
   }
   const oils = OLIVE_OILS.map(id => map[id]).filter(Boolean);
   if (oils.length > 1) {
@@ -2477,7 +2478,8 @@ export default function ToppingSelector({ locale, numItems, activePill, onPillCh
                       {l === 'fr' ? '← Précédent' : '← Previous'}
                     </button>
                     <span style={{ minWidth: '76px', textAlign: 'center', fontSize: '12px', color: 'var(--smoke)' }}>
-                      {pizzaPage + 1} / {pizzaPageCount}
+                      {/* Round 65 (P6): "1 / 10" read as "1 of 10 pizzas". */}
+                      {l === 'fr' ? `Page ${pizzaPage + 1} sur ${pizzaPageCount}` : `Page ${pizzaPage + 1} of ${pizzaPageCount}`}
                     </span>
                     <button
                       type="button"

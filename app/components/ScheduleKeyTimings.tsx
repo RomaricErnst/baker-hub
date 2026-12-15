@@ -94,7 +94,7 @@ function TimingRow({anchor,isFr,onChange,check,cacheKey,open,onToggle,inline=fal
    </div>}
    {!canEdit&&anchor.detail&&<div className="bh-key-detail">{anchor.detail}</div>}
    {anchor.note&&<div className="bh-key-note" aria-live="polite">{anchor.note}</div>}
-   {open&&anchor.note&&typeof anchor.note==='string'&&!checking&&nearest&&<button type="button" className="bh-back-action" onClick={()=>onChange(id,nearest.at)}>{recommended
+   {open&&anchor.note&&typeof anchor.note==='string'&&!checking&&nearest&&nearest.at!==at&&<button type="button" className="bh-back-action" onClick={()=>onChange(id,nearest.at)}>{recommended
     ?(isFr?`Revenir à ${new Date(nearest.at).toDateString()===date.toDateString()?formatPlanClock(new Date(nearest.at),'fr'):fmt(nearest.at)} (recommandé)`:`Back to ${new Date(nearest.at).toDateString()===date.toDateString()?formatPlanClock(new Date(nearest.at),'en'):fmt(nearest.at)} (recommended)`)
     :<>{isFr?'Utiliser ':'Use '}{new Date(nearest.at).toDateString()===date.toDateString()?formatPlanClock(new Date(nearest.at),isFr?'fr':'en'):fmt(nearest.at)}</>}</button>}
    {/* Round 45 (7): beside the nearest free time, the baker may keep this time and do the step anyway. */}
