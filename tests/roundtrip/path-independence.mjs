@@ -126,6 +126,13 @@ async function solve(sc,path=[]){
  const timeout=Date.now()+60000;
  while(doc.querySelector('[data-searching-bakes]') && Date.now()<timeout) await wait(50);
  if(doc.querySelector('[data-searching-bakes]'))throw Error('Repair search failed to settle');
+ // Round 62: a solve can take longer than SETTLE before its replan starts (the night rule's comparison with main's
+ // plan), so the plan is read once it is the same over two reads SETTLE×2 apart with no search running.
+ for(let previous=signature().data;Date.now()<timeout;){
+  await wait(SETTLE*2);
+  while(doc.querySelector('[data-searching-bakes]') && Date.now()<timeout) await wait(50);
+  const now=signature().data;if(now===previous)break;previous=now;
+ }
  const result=signature();
  root.unmount();await wait(10);return result;
 }

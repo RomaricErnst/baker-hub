@@ -479,15 +479,8 @@ const STARTER_QUARTER_MS = 15 * 60000;
 const ceilQuarterMs = (ms: number) => Math.ceil(ms / STARTER_QUARTER_MS) * STARTER_QUARTER_MS;
 const floorQuarterMs = (ms: number) => Math.floor(ms / STARTER_QUARTER_MS) * STARTER_QUARTER_MS;
 // Round 61e (item 2): the dough weights of a Path B mix's two quarters, kept across solves (the searches solve the same
-// bake many times); busy times by identity.
+// bake many times); busy times by content (round 62: blocksKey).
 const QUARTER_MIX_WEIGHTS = new Map<string, number>();
-const BLOCK_IDS = new WeakMap<object, number>();
-let blockIdSeq = 0;
-function blocksCacheId(blocks: object): number {
-  let id = BLOCK_IDS.get(blocks);
-  if (id == null) { id = ++blockIdSeq; BLOCK_IDS.set(blocks, id); }
-  return id;
-}
 // Round 61e (item 2): a starter time derived from a peak (Path B's mix at the pre-mix peak, a fridge-in at a refresh peak)
 // sits on the quarter hour, the time the plan shows (starterStepShownTime, peakAround), and is judged there: Dana's mix read
 // "7:14am" and her fridge-in at 6:59 was shown 7:00 and marked "(asleep)". The peak itself (bell, card, scoring) is
@@ -5244,6 +5237,9 @@ function FermentedSchedulePicker({ onPlanSearchingChange, starterLocationAnswere
     }
     // Starter steps (feeds, fridge moves) are judged without another bake's hands-on time (round 28, B1).
     const starterBlocks = starterBusyBlocks(effectiveBlocks);
+    // Round 62: the dough-weight caches are keyed by the busy times' content (a blocks array can be the same object with
+    // other times, which left a weight from another bake: path-independence harness), and the clock.
+    const blocksKey = effectiveBlocks.map(b => `${+b.from}-${+b.to}-${b.label ?? ''}-${(b.coveredActions ?? []).map(c => c.id + c.at).join('+')}-${b.fridgeRemoval ? b.fridgeRemoval.at : ''}`).join(';');
     function inBlockerMs(timeMs: number): boolean {
       return isTimeBlocked(timeMs, starterBlocks);
     }
@@ -5280,7 +5276,7 @@ function FermentedSchedulePicker({ onPlanSearchingChange, starterLocationAnswere
     }
     function doughNightSteps(mix: number): number {
       if (mix >= bakeMs) return Infinity;
-      const key = ['n', mix, bakeMs, blocksCacheId(effectiveBlocks), kitchenTemp, preheatMin, mixerType, styleKey, numItems ?? 4, mixingBatches, solverBulkFactor(), planLadder].join('|');
+      const key = ['n', mix, bakeMs, blocksKey, Math.floor(Date.now() / 60000), kitchenTemp, preheatMin, mixerType, styleKey, numItems ?? 4, mixingBatches, solverBulkFactor(), planLadder].join('|');
       const hit = QUARTER_MIX_WEIGHTS.get(key);
       if (hit != null) return hit;
       let n = Infinity;
@@ -5295,7 +5291,7 @@ function FermentedSchedulePicker({ onPlanSearchingChange, starterLocationAnswere
     }
     function quarterMixWeight(mix: number): number {
       if (mix >= bakeMs) return Infinity;
-      const key = [mix, bakeMs, blocksCacheId(effectiveBlocks), kitchenTemp, preheatMin, mixerType, styleKey, numItems ?? 4, mixingBatches, solverBulkFactor(), planLadder].join('|');
+      const key = [mix, bakeMs, blocksKey, kitchenTemp, preheatMin, mixerType, styleKey, numItems ?? 4, mixingBatches, solverBulkFactor(), planLadder].join('|');
       const hit = QUARTER_MIX_WEIGHTS.get(key);
       if (hit != null) return hit;
       let weight = Infinity;
