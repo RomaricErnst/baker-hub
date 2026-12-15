@@ -30,10 +30,19 @@ export type KeyTimeRow = PlanRowIn & {
  * row is always a key time (for a levain, the starter's first planned step; else the preferment or the mix).
  * `editable`: keys the baker changes from the plan. `pinned`: keys with an editor or a note open under them.
  */
-export function keyTimeRows(rows: PlanRowIn[], opts: { editable?: string[]; pinned?: (string | null | undefined)[] } = {}): KeyTimeRow[] {
+export function keyTimeRows(rows: PlanRowIn[], opts: { editable?: string[]; pinned?: (string | null | undefined)[]; nightStarts?: number[] } = {}): KeyTimeRow[] {
   const lastTakeOut = [...rows].reverse().find(r => r.keys.some(k => TAKE_OUT.has(k)));
+  // Round 65 (review 05): the last hands-on step before a night busy time, after the mix, is its own key time
+  // ("11:00pm Dough into the fridge"): the bedtime boundary reads as a scheduled action, not a word in a line.
+  const mixAt = rows.find(r => r.keys.includes('mix'))?.at;
+  const beforeNight = new Set<PlanRowIn>();
+  if (mixAt) for (const start of opts.nightStarts ?? []) {
+    const i = rows.findIndex(r => +r.at > start);
+    const last = i > 0 ? rows[i - 1] : null;
+    if (last && !last.bake && +last.at > +mixAt && start - +last.at < 6 * 3600000) beforeNight.add(last);
+  }
   // Round 65: a step in a busy time (kept with Keep) is a key time too, tagged with that busy time.
-  const isKey = (r: PlanRowIn) => r.own || r.bake || r === lastTakeOut || !!r.busy || r.keys.some(isKeyStageKey)
+  const isKey = (r: PlanRowIn) => r.own || r.bake || r === lastTakeOut || !!r.busy || beforeNight.has(r) || r.keys.some(isKeyStageKey)
     || !!opts.editable?.some(k => r.keys.includes(k)) || !!opts.pinned?.some(k => !!k && r.keys.includes(k));
   const out: KeyTimeRow[] = [];
   for (const r of rows) {

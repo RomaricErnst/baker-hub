@@ -30,7 +30,7 @@ import { starterStepShownTime } from '../utils/sharedStarter';
 import { toggleStepCompletion, guideStepSignatures, remapCompletedSteps, clockMark, type ClockStep } from '../utils/guideProgress';
 import { mixingBatchPlan, largeManualDough } from '../utils/mixingBatches';
 import PhaseSummary from './PhaseSummary';
-import { partyPacing, pacingLine } from '../utils/partyPacing';
+import { partyPacing, pacingLine, lastPizzaOut } from '../utils/partyPacing';
 import WaterPreparation, { waterSplit, waterGuideLine, type WaterSource, type WaterSettingsProps } from './WaterPreparation';
 import { type UnitSystem, displayTemp, displayWeight, displaySaltWeight, formatPlanClock, clockRange, tempC, tempRange, enDateTag, imperialRunningText, usEnglish } from '../utils/units';
 import { getPrefPeakH_RT, getStarterFridgeWarmupH } from './FermentChart';
@@ -2085,9 +2085,8 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
       // Round 65 (T1, P2; three testers: "Baking & serving →" on the eve of a Saturday bake, "Toppings →" half an hour
       // before Start Dough, under the pointer "it takes you to what's due"): while a Preparation step is ahead the button
       // names it, "Next: Take the dough out · 5:45pm ↓" / « Ensuite : … »; the section's way on ("Baking & serving →")
-      // only once the oven's time has come or every Preparation step is done (`toOven` above). Its card open here and
-      // within the hour: that card's own "Step done" (with its early question).
-      if (!dueNow && openHereTarget && target.at - now <= PREP_JUMP_AHEAD_MS) return stepDoneButton(target.step, title, { 'data-prep-next': true });
+      // only once the oven's time has come or every Preparation step is done (`toOven` above). Its card already open
+      // here: the button brings that card into view (never a tick before its time).
       // Round 61 (item 5: "Go to: Start Dough ↓" with Start Dough open on screen did nothing): when the step the button
       // names is the card open here, the button is that card's own "Step done" (the same control, ticked from the bar);
       // a late or held card brings its question into view instead. Folds keep their scroll to the fold's tick. Open but
@@ -3190,7 +3189,9 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
       <StepCard final={!isBread || servedWarm} number={n()} {...sc(false, 'cooking')} icon={<IconBake />} title={breadProtocol?.cooking === 'boil-bake' ? (hasPoachStep ? (l === 'fr' ? 'Cuire les bagels au four' : 'Bake the bagels') : (l === 'fr' ? 'Pocher puis cuire au four' : 'Poach, then bake')) : breadProtocol?.cooking === 'griddle' ? (l === 'fr' ? 'Cuire à la poêle' : 'Cook on the griddle') : isBread ? (l === 'fr' ? `Cuire ${breadNoun}` : `Bake ${breadNoun}`) : (l === 'fr' ? 'Cuire les pizzas' : 'Bake the pizzas')} time={schedule.bakeStart} until={isBread ? undefined : bakeEnd} duration={schedule.activeCookMinutes ? schedule.activeCookMinutes / 60 : undefined} accent="#5A9A50">
         {lastTimeLine}
         {/* Round 37 (D.md): a party's pace on the bake step itself, before any topping is picked ("Bake in waves of 6, about 12 min each"). */}
-        {!isBread && (() => { const p = partyPacing([], ovenType, new Set(), numItems); return p ? <p data-bake-pacing style={{margin:'0 0 8px',fontSize:15,color:D.ash}}>{pacingLine(p, l === 'fr', ovenType)}</p> : null; })()}
+        {/* Round 65 (review 12): the pace line ends on when the last pizza comes out (from the bake time, or now once begun). */}
+        {!isBread && (() => { const p = partyPacing([], ovenType, new Set(), numItems); if (!p) return null; const bakeAt = schedule?.bakeStart; const last = bakeAt ? formatClock(lastPizzaOut(p, bakeAt, Date.now()), l) : null;
+          return <p data-bake-pacing style={{margin:'0 0 8px',fontSize:15,color:D.ash}}>{pacingLine(p, l === 'fr', ovenType)}{last ? <span data-bake-last-out>{l === 'fr' ? ` · dernière pizza vers ${last}` : ` · last pizza out about ${last}`}</span> : null}</p>; })()}
         <Section icon="" title={t('sectionTitles.whatToDo')}>
           {/* Only genuinely smaller pieces: 4 × 200 g is the reference itself. */}
           {styleKey === 'pain_viennois' && recipe && recipe.totalDough / Math.max(1, numItems) < 180 && <p>{l === 'fr'
