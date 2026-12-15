@@ -2,6 +2,7 @@
 const {test}=require('node:test'),a=require('node:assert/strict');
 const fs=require('node:fs'),path=require('node:path'),ts=require('typescript');
 require.extensions['.ts']=(m,f)=>m._compile(ts.transpileModule(fs.readFileSync(f,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText,f);
+require.extensions['.tsx']=(m,f)=>m._compile(ts.transpileModule(fs.readFileSync(f,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020,jsx:ts.JsxEmit.ReactJSX}}).outputText,f);
 process.env.TZ='UTC';
 const K=require('../app/utils/planKeySteps.ts');
 const {lineRows}=require('../app/utils/bakeLine.ts');
@@ -113,4 +114,23 @@ test('review items: guard line, bowl on the total, assumptions above Generate, s
   a.match(ro,/`including \$\{wStr\(bowlG\)\} for the bowl`/);a.doesNotMatch(ro,/recipeOutput\.mixingBuffer/);
   a.match(ro,/`\$\{jarAmount\(starterLeft\)\} stays in the jar`/);
   a.match(page,/\{assumed&&<p data-simple-assumptions=""/);
+});
+
+test('owner (15 Dec): a Key times row name has a short wording that fits 320 px', () => {
+  a.deepEqual(K.keyRowLabelVariants(['cold-out-2','divide'],['Take the shaped loaf out of the fridge','Shape the loaf'],false).slice(0,2),['Take the shaped loaf out of the fridge · Shape the loaf','Out of the fridge · shape']);
+  a.equal(K.keyRowLabelVariants(['cold-out-2','divide'],['Sortir le pâton du réfrigérateur','Façonner le pain'],true)[1],'Sortie du frigo · façonnage');
+  const mix=K.keyRowLabelVariants(['mix'],['Autolyse puis pétrissage'],true);
+  a.ok(mix.includes('Autolyse, pétrir'));
+  a.match(page,/data-key-folds aria-expanded=/);
+  a.match(page,/const dayNew=spans&&r\.at\.toDateString\(\)!==prevDay;/);
+});
+
+test('owner (15 Dec): water as one total and its one step', () => {
+  const WP=require('../app/components/WaterPreparation.tsx');
+  const ice=WP.waterSteps({waterGrams:490,targetTemp:19,kitchenTemp:31,fridgeTemp:6,source:'room',locale:'en',units:'metric'});
+  a.equal(ice.total,'490 g at 19°C');
+  a.match(ice.step,/^Mix \d+ g water at 31°C \+ \d+ g ice — let it melt$/);
+  const fr=WP.waterSteps({waterGrams:490,targetTemp:19,kitchenTemp:31,fridgeTemp:6,source:'room',locale:'fr',units:'metric'});
+  a.match(fr.step,/^Mélangez \d+\s?g d’eau à 31\s?°C et \d+\s?g de glace, laissez fondre$/);
+  a.equal(WP.waterSteps({waterGrams:400,targetTemp:22,kitchenTemp:22,fridgeTemp:6,source:'room',locale:'en',units:'metric'}).step,null);
 });

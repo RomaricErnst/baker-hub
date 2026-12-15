@@ -135,5 +135,7 @@ export function keyRowLabelVariants(keys: string[], labels: string[], fr: boolea
   const full = labels.join(' · ');
   const s = join(keys.map((k, i) => short(k, labels[i] ?? labels[0] ?? '')));
   const shorter = join(keys.map((k, i) => { const x = short(k, labels[i] ?? labels[0] ?? ''); return x.replace(/^(Feed the starter|Rafraîchir le levain)$/, fr ? 'Rafraîchi' : 'Feed'); }));
-  return [...new Set([full, s, shorter])];
+  // The narrowest wordings: the autolyse as two words, then the first thing alone.
+  const tightest = join(keys.map((k, i) => { const x = short(k, labels[i] ?? labels[0] ?? ''); return k === 'mix' && /autolyse/i.test(x) ? (fr ? 'Autolyse, pétrir' : 'Autolyse, mix') : x.replace(/^(Feed the starter|Rafraîchir le levain)$/, fr ? 'Rafraîchi' : 'Feed'); }));
+  return [...new Set([full, s, shorter, tightest, tightest.split(' · ')[0]])];
 }

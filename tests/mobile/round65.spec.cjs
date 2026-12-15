@@ -34,7 +34,29 @@ for(const lang of ['en','fr']){
   expect(keys).toContain('mix');
   await expect(plan(page).locator('[data-key-time="mix"]')).toContainText(fr?'Autolyse puis pétrissage':'Autolyse, then Start Dough');
   await expect(plan(page).locator('[data-plan-answer]')).toHaveText(fr?/^Prêt à trancher vers/:/^Ready to slice about/);
+
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1)).toBe(true);
+ });
+ test(`${lang}: Key times, one row per hands-on step on one line; folds open in place; water total`,async({page})=>{
+  await openStore(page,fixture('r65-dana-loaf.json'),'2026-12-23T20:00:00-07:00',lang);
+  if(!(await plan(page).count()))await toSection(page,fr?/^Recette/:/^Recipe/);
+  await expect(plan(page)).toBeVisible({timeout:30000});
+  // Owner (15 Dec): one row per hands-on thing, each on one line; the folds are one row with their span that opens in place.
+  for(const name of await plan(page).locator('li[data-key-time] [data-key-name], li[data-key-time] [data-key-folds]').all()){
+   const h=await name.evaluate(e=>{const r=document.createRange();r.selectNodeContents(e.querySelector('[data-fit-level]')??e);return new Set([...r.getClientRects()].filter(x=>x.width>0).map(x=>Math.round(x.top/8))).size;});
+   expect(h,await name.innerText()).toBeLessThanOrEqual(1);
+  }
+  const folds=plan(page).locator('[data-key-folds]');
+  await expect(folds).toHaveText(fr?/^4 rabats/:/^4 folds/);
+  await expect(plan(page).locator('li[data-key-time="folds"] [data-plan-time]')).toHaveText(/–/);
+  await folds.tap();
+  await expect(plan(page).locator('[data-key-workload-list] li')).toHaveCount(4);
+  await expect(folds).toHaveAttribute('aria-expanded','true');
+  // The day only where it changes: the bedtime fridge row reads its clock alone under the Friday rows.
+  await expect(plan(page).locator('li[data-key-time="cold-in"] [data-plan-time], li[data-key-time="cold-in-2"] [data-plan-time]').first()).toHaveText(fr?/^23h00$/:/^11:00pm$/);
+  // Water: one total, then its steps; no fold-out repeating the amounts.
+  await expect(page.locator('[data-water-total]:visible').first()).toHaveText(fr?/^(\d+\s?g à|À) \d+\s?°C$/:/^(\d+ g at|At) \d+°C$/) /* Custom's Water 1 row gives the temperature alone */;
+  await expect(page.locator('[data-water-help]:visible')).toHaveCount(0);
  });
  test(`${lang}: before bake day, Preparation's button names the next step`,async({page})=>{
   await openStore(page,fixture('r65-dana-loaf.json'),'2026-12-23T20:00:00-07:00',lang);
