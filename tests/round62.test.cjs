@@ -31,7 +31,6 @@ test('refresh by rest: deferred when the counter starter will have rested longer
   assert.match(picker, /return buildMs > Date\.now\(\) && \(buildMs - lastFedTime\.getTime\(\)\) \/ 3600000 > troughH;/);
   assert.match(picker, /if \(starterDepletionDeferred\(bakeTime\)\) \{/);
   assert.match(picker, /depletionDeferred: true/);
-  assert.match(picker, /const lighterDough=starterDepletionDeferred\(pendingEatTime\)&&!!best&&mixes\.length>0&&mixes\[0\]\.dough<best\.busy\.total;/);
   // The trough the rule reads is the shared model's (FermentChart getStarterTroughH: 1.8 × the rise).
   assert.ok(Math.abs(rise(1) * 1.8 - 5.5 * Math.pow(2.8, 0.3) * 1.8) < 1e-9);
 });

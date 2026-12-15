@@ -4107,6 +4107,8 @@ function FermentedSchedulePicker({ onPlanSearchingChange, starterLocationAnswere
     // The deferred chain of each levain build of this solve (computeIntermediatesForCandidate), declared here: the
     // candidates are generated long before that function's own lines run.
     const deferredChains = new Map<string, number[]>();
+    // Round 62 (night rule): main's recommended ratio when the night guard replaced this solve's winner.
+    let _guardRatio: 1 | 2 | 4 | 5 | 10 | null = null;
     const _starterStateNote = derived.starterStateNote;
     const _suggestedFridgeOut = derived.suggestedFridgeOut;
     const _suggestedFridgePeak = derived.suggestedFridgePeak;
@@ -6803,6 +6805,9 @@ function FermentedSchedulePicker({ onPlanSearchingChange, starterLocationAnswere
           ? newNightHandsOn(mainEvents.map(e => ({ id: e.kind.startsWith('fridge') ? 'starter-cold' : 'starter-feed', at: e.time })), effectiveBlocks).length + doughNightSteps(+mainProbe.start)
           : Infinity;
         if (winnerNight > mainNight) {
+          // Whatever plan this solve keeps, it recommends main's ratio: a ratio this deferred solve would recommend is
+          // applied and re-solved (the ratio-apply effect), where main's own plan may then have the night steps.
+          _guardRatio = mainProbe.result?.recommendedNextFeedRatio ?? null;
           const within = candidates.find(c => (!foundValid || candidateValid(c)) && c.sscore >= (foundValid ? best.sscore : 0) && candidateNightSteps(c) <= mainNight);
           if (within) best = within;
           else {
@@ -7407,6 +7412,8 @@ function FermentedSchedulePicker({ onPlanSearchingChange, starterLocationAnswere
     // A probe solved at a chosen last-feed ratio recommends that ratio, so the
     // committed plan and the applied ratio agree (searchStarterCandidate).
     if (probeRatioRef.current != null) _recommendedNextFeedRatio = probeRatioRef.current;
+    // Round 62 (night rule): a solve whose winner the night guard replaced recommends main's ratio.
+    else if (_guardRatio != null && ratioMode === 'recommend') _recommendedNextFeedRatio = _guardRatio;
 
     buildAndSetResult();
   }
@@ -7995,11 +8002,7 @@ function FermentedSchedulePicker({ onPlanSearchingChange, starterLocationAnswere
       yield* tryAt(m.at);if(top.length<4)top.push(m.at);
     }
     const ratioOf=(f:Found)=>f.c.probe.result?.starterEvents.filter(e=>e.kind==='pre_mix').at(-1)?.feedingRatio??probeRatioRef.current??nextFeedRatio;
-    // Round 62: with the depletion deferred the feeds follow the mix, so a plan's starter steps are easily all free
-    // while another ratio reaches a mix whose dough clashes less (a 1:2:2 build before work for the evening mix): the
-    // ratios are tried too when the lightest dough found has fewer clashes than the best plan has steps in busy times.
-    const lighterDough=starterDepletionDeferred(pendingEatTime)&&!!best&&mixes.length>0&&mixes[0].dough<best.busy.total;
-    if(ratioMode==='recommend'&&nextFeedRatioOverride===null&&planningMode==='last_fed'&&best&&(best.busy.starter>0||lighterDough)){
+    if(ratioMode==='recommend'&&nextFeedRatioOverride===null&&planningMode==='last_fed'&&best&&best.busy.starter>0){
       const previous=probeRatioRef.current;
       try{for(const r of [1,2,4,5,10] as const){if(r===nextFeedRatio)continue;probeRatioRef.current=r;for(const at of top)yield* tryAt(at);}}
       finally{probeRatioRef.current=previous;}
@@ -8597,7 +8600,13 @@ function FermentedSchedulePicker({ onPlanSearchingChange, starterLocationAnswere
       // for the same inputs (the deferral off: deferModeRef). Else the search runs again deferred, with candidates capped
       // at main's count (nightCapRef, candidateValid); else main's plan is the plan. Only when the deferred plan has such
       // steps, so every other plan is searched once, as before.
-      if(starterDepletionDeferred(pendingEatTime)&&checked?.probe.result&&completedMixAt===undefined&&!execution&&!keptStarterPlan
+      // A deferred search that finds no plan clear of the busy times gives way to main's search: its fallback (S1) is
+      // re-solved at the ratio it recommends and could drift from main's night steps; main's fallback is the base one.
+      if(starterDepletionDeferred(pendingEatTime)&&!foundValid&&completedMixAt===undefined&&!execution&&!keptStarterPlan){
+        deferModeRef.current='off';
+        try{({checked,raisedPct,foundValid,unkept}=yield* searchAll());}finally{deferModeRef.current='auto';}
+      }
+      else if(starterDepletionDeferred(pendingEatTime)&&checked?.probe.result&&completedMixAt===undefined&&!execution&&!keptStarterPlan
         &&planNightSteps(checked,candidateBlocks)>0){
         const deferredNight=planNightSteps(checked,candidateBlocks);
         let main:SearchOutcome;
@@ -8612,7 +8621,8 @@ function FermentedSchedulePicker({ onPlanSearchingChange, starterLocationAnswere
           }
           // A capped plan is taken only when it fits: a fallback that does not fit would be re-solved at the ratio it
           // recommends (the ratio-apply effect), away from the count it was capped at; main's fallback is the base one.
-          const cappedOk=!!capped?.checked?.probe.result&&planNightSteps(capped.checked,candidateBlocks)<=mainNight&&capped.foundValid;
+          const cappedOk=!!capped?.checked?.probe.result&&planNightSteps(capped.checked,candidateBlocks)<=mainNight&&capped.foundValid
+            &&(capped.checked.probe.result.recommendedNextFeedRatio??null)===(main.checked?.probe.result?.recommendedNextFeedRatio??null);
           ({checked,raisedPct,foundValid,unkept}=cappedOk?capped!:main);
         }
       }
