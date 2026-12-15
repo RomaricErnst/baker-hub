@@ -66,22 +66,23 @@ for(const lang of ['en','fr']){
    await generate(page,fr,'2026-12-09T20:30',180000);
    const s=await stored(page);
    expect(s.starterTimingValid).not.toBe(false);
-   expect(s.startTime).toBe(SGT('2026-12-08T19:30')); // autolyse at 7:00pm, then the mix
-   // The feeds: the last feed before mixing Tue 8 Dec 7:00am, and none a week early.
+   expect(s.startTime).toBe(SGT('2026-12-08T19:15')); // autolyse after work, then the mix
+   // Round 62 (refresh by rest): the starter, last fed 8 days before the last feed, gets two refreshes in free time the
+   // two days before it (Sun 10:45pm, under the baker's own 23:00 night; Mon 6:30pm after work), then the last feed
+   // before mixing Tue 8 Dec 7:30am; none a week early.
    const feeds=(s.starterEvents||[]).filter(e=>['refresh','intermediate_refresh','pre_mix'].includes(e.kind??e.type)).map(e=>+new Date(e.time));
-   expect(feeds).toEqual([SGT('2026-12-08T07:00')]);
+   expect(feeds).toEqual([SGT('2026-12-06T22:45'),SGT('2026-12-07T18:30'),SGT('2026-12-08T07:30')]);
    const all=page.locator('[data-plan-all-steps]:visible');
    if(await all.count())await all.first().tap();
    const plan=await page.locator('[data-recipe-plan]').first().innerText();
    expect(plan).not.toMatch(L(/Wednesday 2 Dec|Tuesday 1 Dec/,/mercredi 2 déc|mardi 1 déc/));
-   expect(plan).not.toMatch(L(/Intermediate feed/,/Rafraîchi intermédiaire/));
    await noCut(page,'recipe');
    await page.screenshot({path:test.info().outputPath(`r30-loaf-plan-${lang}.png`),fullPage:true});
    // On to Preparation; the bar names the next step with its time, whatever the clock.
    await bar(page).getByRole('button').last().tap();await noCut(page,'shopping');
    await bar(page).getByRole('button').last().tap();
    await expect(page.locator('.bh-navigator-current')).toContainText(L('Preparation','Préparation'));
-   await expect(page.locator('[data-navigator-when]:visible')).toHaveText(L(' · Tue 7:00am',' · mar. 7h00'));
+   await expect(page.locator('[data-navigator-when]:visible')).toHaveText(L(' · Sun 10:45pm',' · dim. 22h45')); // round 62: the first refresh
    await noCut(page,'preparation');
    for(const at of ['2026-12-08T06:30','2026-12-08T18:00','2026-12-09T18:00']){await reopenAt(page,SGT(at));await noCut(page,'preparation @'+at);}
    // Round 43: under way, the bar's Now line carries the time (it may wrap; the time is never cut).

@@ -7823,9 +7823,15 @@ function FermentedSchedulePicker({ onPlanSearchingChange, starterLocationAnswere
       derived=evaluateStarterCandidate({mix:completedMixAt??+pendingStart,feed:feed?+feed.time:null,refresh:refresh?+refresh.time:null},candidateBlocks,displayStarterEvents);
       // Round 62: a counter starter's plan made with the deferral the other way (main's plan kept by the night rule, or
       // a deferred plan reopened once its mix is nearer) re-derives that way.
+      // A re-derivation that cannot keep the shown mix (no candidate at it in that reading: the solver's far-horizon
+      // fallback moves it) gives way to one that keeps it, valid or not, so a reload shows the plan it saved.
       if(!derived.valid&&planningMode==='last_fed'&&starterLocation==='rt'&&completedMixAt===undefined)for(const mode of ['off','on'] as const){
         const previousMode=deferModeRef.current;deferModeRef.current=mode;
-        try{const retry=evaluateStarterCandidate({mix:+pendingStart,feed:feed?+feed.time:null,refresh:refresh?+refresh.time:null},candidateBlocks,displayStarterEvents);if(retry.valid){derived=retry;break;}}
+        try{
+          const retry=evaluateStarterCandidate({mix:+pendingStart,feed:feed?+feed.time:null,refresh:refresh?+refresh.time:null},candidateBlocks,displayStarterEvents);
+          if(retry.valid){derived=retry;break;}
+          if(+derived.probe.start!==+pendingStart&&+retry.probe.start===+pendingStart)derived=retry;
+        }
         finally{deferModeRef.current=previousMode;}
       }
     }

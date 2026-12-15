@@ -5,6 +5,7 @@
 const SHORT: [RegExp, string][] = [
   // English
   [/^Last feed before mixing$/, 'Last feed'],
+  [/^Feed the starter$/, 'Feed starter'], // round 62: a counter starter's refresh after a rest is often the first step
   [/^Autolyse, then (?:mixing|Start Dough)$/, 'Autolyse'],
   [/^Mix flour and water, rest 30 min$/, 'Flour and water'],
   [/^Take the (?:shaped )?(?:dough|loaf|loaves|dough balls) out of the fridge(?: · .*)?$/, 'Dough out'],

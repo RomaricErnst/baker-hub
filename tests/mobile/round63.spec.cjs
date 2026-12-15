@@ -67,7 +67,10 @@ for(const lang of ['en','fr']){
    await expect(page.locator('[data-recipe-plan]')).toContainText(said);
    // Bake again: the bake is behind, rated 3 with a note that names the outcome.
    const [first]=await journal(page);
-   await page.evaluate(([id,note])=>{const all=JSON.parse(localStorage.getItem('bh_journal_v1'));for(const e of all)if(e.id===id){e.eatTime=Date.now()-20*3600000;e.rating=3;e.note=note;}localStorage.setItem('bh_journal_v1',JSON.stringify(all));},[first.id,L('Dough too sticky to shape','Pâte trop collante au façonnage')]);
+   // The edit runs in the next page (an init script), as bake-journal does: edited under the open page, the page's own
+   // journal save could write the bake back before the menu reads it (WebKit CI: no "Bake again" for a bake still ahead).
+   await page.addInitScript(([id,note])=>{const all=JSON.parse(localStorage.getItem('bh_journal_v1')||'[]');for(const e of all)if(e.id===id){e.eatTime=Date.now()-20*3600000;e.rating=3;e.note=note;}localStorage.setItem('bh_journal_v1',JSON.stringify(all));},[first.id,L('Dough too sticky to shape','Pâte trop collante au façonnage')]);
+   await page.reload();await expect(page.getByRole('button',{name:'Menu',exact:true})).toBeVisible();
    await page.getByRole('button',{name:'Menu',exact:true}).tap();
    await page.getByRole('button',{name:L('My bakes','Mes fournées'),exact:true}).tap();
    await page.locator(`#bakerhub-menu [data-journal-entry="${first.id}"]`).tap();

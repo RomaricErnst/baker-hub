@@ -52,20 +52,22 @@ for(const lang of ['en','fr']){
    const s=await stored(page);
    expect(s.eatTime).toBe(SGT('2026-12-05T19:00'));
    expect(s.starterTimingValid).not.toBe(false);
-   // Fed after work on Monday, into the fridge before work on Tuesday, out for the last feed after work on Friday.
-   const refresh=starterTimes(s,'refresh')[0],into=starterTimes(s,'fridge_in')[0],out=starterTimes(s,'fridge_out')[0],last=starterTimes(s,'pre_mix').at(-1);
-   expect(refresh).toBeGreaterThanOrEqual(SGT('2026-11-30T18:30'));
-   expect(refresh).toBeLessThan(SGT('2026-11-30T23:00'));
-   expect(into).toBeGreaterThanOrEqual(SGT('2026-12-01T07:00'));
-   expect(into).toBeLessThanOrEqual(SGT('2026-12-01T08:30'));
-   expect(out).toBeGreaterThanOrEqual(SGT('2026-12-04T18:30'));
+   // Round 62 (refresh by rest): the starter, last fed on Sunday, is not fed now and held in the fridge (round 29's
+   // Path B); one or two refreshes go in the free time of the day before the last feed, then the last feed after work
+   // on Friday for a Saturday-morning mix. No feed at work (weekdays 8:30–18:30) or in the night (23:00–07:00).
+   expect(starterTimes(s,'refresh')).toEqual([]);
+   expect(starterTimes(s,'fridge_in')).toEqual([]);
+   const feeds=[...starterTimes(s,'intermediate_refresh'),...starterTimes(s,'pre_mix')],last=starterTimes(s,'pre_mix').at(-1);
+   expect(feeds.length).toBeGreaterThanOrEqual(2);expect(feeds.length).toBeLessThanOrEqual(3);
+   const hm=t=>{const d=new Date(t+8*3600000);return {h:d.getUTCHours()+d.getUTCMinutes()/60,dow:d.getUTCDay()};};
+   for(const t of feeds){const {h,dow}=hm(t);expect(h>=7&&h<23).toBe(true);if(dow>=1&&dow<=5)expect(h<8.5||h>=18.5).toBe(true);}
+   expect(last).toBeGreaterThanOrEqual(SGT('2026-12-04T18:30'));
+   expect(s.startTime).toBe(SGT('2026-12-05T07:00'));
    expect(last).toBeLessThan(s.startTime);
    // Nothing in the plan falls in a busy time (every row, not only the key ones).
    const all=page.locator('[data-plan-all-steps]:visible');
    if(await all.count())await all.first().tap();
    await expect(page.locator('[data-recipe-plan] [data-plan-busy]:visible')).toHaveCount(0);
-   // Round 64: the starter's fridge step sits in Key times' workload line (its full wording is read by screen readers).
-   expect((await page.locator('[data-recipe-plan] [data-key-workload] > .bh-visually-hidden').allTextContents()).join(' | ')).toMatch(L(/starter in the fridge at/,/levain au frigo à/));
    await page.screenshot({path:test.info().outputPath(`r29-b1-${lang}.png`),fullPage:true});
    expect(errors).toEqual([]);
   });
