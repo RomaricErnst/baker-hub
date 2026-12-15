@@ -7,6 +7,7 @@ import { loadProfile, updateProfile, deleteCustomPizza, DEFAULT_BLOCKERS, type B
 import { createClient } from '../lib/supabase/client';
 import { useEffect } from 'react';
 import type { StyleKey } from '../lib/toppingTypes';
+import { tempC, storedUnits } from '../utils/units';
 
 const S = {
   label: {
@@ -220,7 +221,7 @@ export default function ProfileSheet({ locale, onClose }: { locale: string; onCl
           {[4, 5, 6, 7, 8].map(t => (
             <button key={t} onClick={() => patch({ fridgeTemp: profile.fridgeTemp === t ? undefined : t })}
               style={S.pill(profile.fridgeTemp === t)}>
-              <span style={{ fontFamily: 'var(--font-ui)' }}>{t}°C</span>
+              <span style={{ fontFamily: 'var(--font-ui)' }}>{tempC(t, storedUnits(), fr ? 'fr' : 'en')}</span>
             </button>
           ))}
         </div>

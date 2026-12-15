@@ -12,7 +12,7 @@ import { RECIPE_VIEW_KEY, freshYeastMeasure, yeastSpoonDilution, cupsLine, cupsN
 import { useTranslations, useLocale } from 'next-intl';
 import { commercialDilution, type RecipeResult, type YeastResult, type YeastWarningKey } from '../utils';
 import { YEAST_TYPES, PREFERMENT_TYPES, MIXER_TYPES, FLOUR_DATA, type PrefermentType, type FlourBlend } from '../data';
-import { type UnitSystem, displayWeight, displaySaltWeight, displayTemp, formatPercent, formatBakeDateTime, formatPlanClock, roundToQuarter } from '../utils/units';
+import { type UnitSystem, displayWeight, displaySaltWeight, displayTemp, formatPercent, formatBakeDateTime, formatPlanClock, roundToQuarter, weightUnits, unitText } from '../utils/units';
 import PlanNav from './PlanNav';
 import WaterPreparation, { waterSplit, waterGuideLine, type WaterSource, type WaterSettingsProps } from './WaterPreparation';
 import { formatPrefermentDose, formatYeastDose, prefermentDilution } from '../utils/prefermentDose';
@@ -25,8 +25,9 @@ import { recipeStages, stageYeastDoses, levainSplit, levainPlannedPct, type Reci
 interface RecipeOutputProps extends WaterSettingsProps {
   /** Round 60 (d): Fine-tune's verdict on a typed yeast amount the recipe does not use, kept as one line of the note. */
   entryNote?: string | null;
-  /** Round 60 (i, audit): the units, one tap where the weights first appear (the Menu keeps the setting). */
-  onUnitsChange?: (units: UnitSystem) => void;
+  /** Round 60 (i, audit): one tap where the weights first appear (the Menu keeps the setting).
+   *  Round 63 (item 4): an imperial reader's weights alone, grams or ounces (temperatures stay the setting's). */
+  onGramsChange?: (grams: boolean) => void;
   afterIngredients?: ReactNode;
   mixerConfirmed?: boolean;
   mixingBatches?: number;
@@ -490,10 +491,9 @@ export default function RecipeOutput({
   result, numItems, itemWeight, styleName, styleKey, mixerType, kitchenTemp, fridgeTemp = 6, fermEquivHours, totalColdHours = 0, mode = 'simple', view = { pct: false, cups: false }, onViewChange, onAdjustPct, onUndoAdjust, bakeType = 'pizza', ovenType = null, prefermentType,
   saveStatus, onSave, wastePct, flourBlend, explicitFlour = false, units,
   starterEvents, sharedStarterFeed, mixingTime, feedTime, feed2Time, fridgeOutTime, starterPeakTime, planningMode, usingPeak2, feedRatio, starterLocation, starterTimesOnPlan = false,
-  entryNote = null, onUnitsChange, afterIngredients, mixerConfirmed=false, onEditSetup, bigaFlourNote, onSeePoolish, onShare, measuredWaterTemp, onMeasuredWaterTempChange, waterMethod, onWaterMethodChange, spiralIceConfirmed, onSpiralIceConfirmedChange, mixerCapacityG, mixingBatches, onMixingBatchesChange, waterSource, onWaterSourceChange,
+  entryNote = null, onGramsChange, afterIngredients, mixerConfirmed=false, onEditSetup, bigaFlourNote, onSeePoolish, onShare, measuredWaterTemp, onMeasuredWaterTempChange, waterMethod, onWaterMethodChange, spiralIceConfirmed, onSpiralIceConfirmedChange, mixerCapacityG, mixingBatches, onMixingBatchesChange, waterSource, onWaterSourceChange,
 }: RecipeOutputProps) {
   const t = useTranslations();
-  const [unitsTapped, setUnitsTapped] = useState(false);
   const locale = useLocale();
   const u = units ?? 'metric';
   const [viewEverSet] = useState(() => { try { return typeof window === 'undefined' || !!localStorage.getItem(RECIPE_VIEW_KEY); } catch { return true; } });
@@ -508,7 +508,8 @@ export default function RecipeOutput({
   // Salt under an ounce stays in grams (round 27, H5).
   const sStr = (g: number) => displaySaltWeight(g, u, locale);
   // Imperial salt is measured in table-salt spoons (round 29 H1): one note for kosher salt, where the salt line is.
-  const saltNote = u === 'imperial' ? <span data-salt-note>{t('recipeOutput.kosherSaltNote')}</span> : undefined;
+  const inOz = weightUnits(u) === 'imperial';
+  const saltNote = inOz ? <span data-salt-note>{t('recipeOutput.kosherSaltNote')}</span> : undefined;
   const formatTimeLabel = (date: Date) => formatBakeDateTime(date,locale);
   const pctStr = (n:number) => n>0&&n<1
     ? n.toLocaleString(locale,{maximumSignificantDigits:2})+(locale==='fr'?' %':'%')
@@ -718,7 +719,7 @@ export default function RecipeOutput({
                 remainingWaterG: kitchenGrams((dilutionTip.remainingWaterGrams ?? waterMain - dilutionTip.solutionG * 100 / 101) - mainIceG),
               })+(mainIceG>0?' '+t('recipeOutput.dilutionIce',{iceG:mainIceG}):'')
                 // Imperial bakers read the water line in ounces: say that this method stays in grams.
-                +(u==='imperial'?' '+t('recipeOutput.dilutionInGrams')+' '+t('recipeOutput.dilutionRemainingImperial',{grams:kitchenGrams((dilutionTip.remainingWaterGrams ?? waterMain - dilutionTip.solutionG * 100 / 101) - mainIceG),ounces:displayWeight((dilutionTip.remainingWaterGrams ?? waterMain - dilutionTip.solutionG * 100 / 101) - mainIceG,'imperial',locale)}):'')}</p>}
+                +(inOz?' '+t('recipeOutput.dilutionInGrams')+' '+t('recipeOutput.dilutionRemainingImperial',{grams:kitchenGrams((dilutionTip.remainingWaterGrams ?? waterMain - dilutionTip.solutionG * 100 / 101) - mainIceG),ounces:displayWeight((dilutionTip.remainingWaterGrams ?? waterMain - dilutionTip.solutionG * 100 / 101) - mainIceG,'imperial',locale)}):'')}</p>}
           </div>}
 
   </div>) : null;
@@ -742,7 +743,7 @@ export default function RecipeOutput({
   const singleFlourLabel = showSelectedFlour && parts.length === 1 ? flourName(0) : t('recipeOutput.ingredientFlour');
   const prefName = prefermentType ? PREFERMENT_TYPES[prefermentType]?.name ?? '' : '';
   const prefYeastLabel = pf ? t(`recipe.yeastNames.${pf.prefYeastType ?? 'instant'}`) : '';
-  const totalDoughLabel = u === 'imperial' ? wStr(totalDough) : `${totalDough.toLocaleString(locale === 'fr' ? 'fr-FR' : 'en-US')} g`;
+  const totalDoughLabel = inOz ? wStr(totalDough) : `${totalDough.toLocaleString(locale === 'fr' ? 'fr-FR' : 'en-US')} g`;
   const levainBuild = sourdough ? starterBuild(sourdough.starterGramsMid, sourdough.starterGramsMax, sharedStarterFeed?.ratio ?? feedRatio ?? 1) : null;
   // One jar, two bakes: the jar's rest after both doughs, the amount the starter card gives (round 9, N: 61 g here, 122 g there).
   const starterLeft = sharedStarterFeed ? sharedStarterFeed.keep : sourdough && levainBuild ? Math.max(levainBuild.keep, levainBuild.total - sourdough.starterGramsMid) : 0;
@@ -885,9 +886,11 @@ export default function RecipeOutput({
           </h2>
           {/* Round 60 (i, audit: an en-US reader started in ounces and °F and did not know where to change it): one quiet
               tap to grams where the weights first appear; after it, the way back for the rest of the visit. */}
-          {onUnitsChange && (u === 'imperial' || unitsTapped) && <button type="button" data-units-toggle onClick={() => { setUnitsTapped(true); onUnitsChange(u === 'imperial' ? 'metric' : 'imperial'); }}
+          {/* Round 63 (item 4): the switch turns the WEIGHTS only ("Show grams" / "Show ounces"); temperatures and inches
+              stay the reader's setting, so grams with °F is one tap (the switch used to turn °C on too). */}
+          {onGramsChange && u === 'imperial' && <button type="button" data-units-toggle onClick={() => onGramsChange(inOz)}
             style={{minHeight:44,padding:'10px 0',border:0,background:'transparent',font:'inherit',fontSize:14,color:'var(--terra)',textDecoration:'underline',textUnderlineOffset:3,cursor:'pointer'}}>
-            {u === 'imperial' ? (fr ? 'Afficher en grammes et °C' : 'Show grams and °C') : (fr ? 'Afficher en onces et °F' : 'Show ounces and °F')}</button>}
+            {inOz ? (fr ? 'Afficher en grammes' : 'Show grams') : (fr ? 'Afficher en onces' : 'Show ounces')}</button>}
           {/* The recipe is the recipe: timing lives in Preparation. */}
           {wastePct !== undefined && wastePct > 0 && (
             <div style={{ fontSize: '12px', color: 'var(--smoke)', fontFamily: 'var(--font-ui)', marginTop: '.2rem' }}>
@@ -1043,7 +1046,7 @@ export default function RecipeOutput({
               {t('recipeOutput.totalDough')}
             </div>
             <div style={{ fontFamily: 'var(--font-ui)', fontSize: '15px', fontWeight: 700, color: 'var(--gold-text)', textAlign: 'right', whiteSpace: 'nowrap' }}>
-              {u === 'imperial' ? wStr(totalDough) : `${totalDough.toLocaleString(locale === 'fr' ? 'fr-FR' : 'en-US')} g`}
+              {inOz ? wStr(totalDough) : `${totalDough.toLocaleString(locale === 'fr' ? 'fr-FR' : 'en-US')} g`}
             </div>
 
           </div>
@@ -1164,7 +1167,7 @@ export default function RecipeOutput({
           {/* One note, however many observations (round 20, item 10: two "Note" boxes stacked above the plan). */}
           {(filteredWarnings.length > 0 || entryNote) && (
             <InfoCard icon="" level="warn" title={t('recipeOutput.watchOut')}
-              body={[...filteredWarnings.map(w => t(`yeastWarnings.${w.key}`, w.params)), ...(entryNote ? [entryNote] : [])].join(' ')} />
+              body={unitText([...filteredWarnings.map(w => t(`yeastWarnings.${w.key}`, w.params)), ...(entryNote ? [entryNote] : [])].join(' '), u)} />
           )}
         </div>
       )}

@@ -512,8 +512,9 @@ export const MIXER_TYPES = {
     nameFr: 'Sans pétrissage',
     emoji: '⏰',
     image: '/images/approved/equipment-v2/no-knead.webp',
-    desc: 'Time does the work',
-    descFr: 'Le temps fait le travail',
+    // Round 63 (item 7): the description names its folds ("Time does the work" read as no work at all).
+    desc: 'A short mix, then time and a few folds',
+    descFr: 'Mélange bref, puis du temps et quelques rabats',
     maxHydration: 100,
     kneadMin: 0,
     frictionRiseCPerMin: 0,      // a brief stir develops nothing and heats nothing

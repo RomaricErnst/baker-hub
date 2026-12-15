@@ -55,10 +55,11 @@ for(const lang of ['en','fr']){
    // Last time's oven and mixer, and a preferment stored under the round-37 key (which also held walked-past presets).
    await start(page,SGT('2026-12-05T09:20'),lang,{ovenPizza:'pizza_oven',mixer:'spiral',kitchenTemp:28,prefPizza:'poolish'});
    await toBakeTime(page,fr);
-   // 1: the subtitle names the steps, one line.
+   // 1: the subtitle. Round 63 (item 2): it says what the recipe is made with (it named Custom's steps, "oven, flour,
+   // preferment, water…"); one line where it fits, two at most.
    const sub=page.locator('[data-customize-link] span').nth(1);
-   await expect(sub).toHaveText(L('oven, flour, preferment, water…','four, farine, préferment, eau…'));
-   expect(await lines(sub)).toBe(1);
+   await expect(sub).toHaveText(L('Home oven · by hand · instant yeast · 00 pizza flour','Four de cuisine · à la main · levure instantanée · farine à pizza 00'));
+   expect(await lines(sub)).toBeLessThanOrEqual(2);
    await page.locator('[data-customize-link]').evaluate(b=>b.click());
    // 2: why the oven is preselected, in two words.
    await expect(page.locator('#step-3:visible [aria-pressed="true"] [data-carry-tag]')).toHaveText(L('As last time','Comme la dernière fois'));

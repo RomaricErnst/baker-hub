@@ -99,3 +99,25 @@ export function getServingTimeEstimate(input: ServingTimeInput): ServingTimeEsti
     noteFr:`${batchFr}${hasFillings?' Préparation des garnitures et assemblage non inclus ; ce n’est pas l’heure du repas.':''}`,
     noteEn:`${batchEn}${hasFillings?' Filling preparation and assembly are not included; this is not the meal time.':''}`};
 }
+
+// ── Round 63 (item 8): the bake time is when the bread goes INTO the oven; when it can be sliced ─────────────────────
+/** Minutes from the oven to the knife: the guide's own bake time for the piece (its upper end) and the upper end of
+ *  its cooling (`breadCoolingUpperMinutes`, the Cool step's range). Null for breads with no cooling to wait for
+ *  (griddle breads, breads served warm) or no bake time on record. */
+export function breadSliceMinutes(styleKey: string, itemWeight: number): number | null {
+  const profile = getBreadProtocol(styleKey);
+  if (profile?.cooking === 'griddle' || SERVED_WARM_BREADS.includes(styleKey)) return null;
+  const cook = profile ? profile.cookMinutes[1] : leanBreadMinutes(styleKey, itemWeight)?.[1];
+  const cooling = PROFILE_COOLING[styleKey] ?? breadCoolingUpperMinutes(styleKey, itemWeight);
+  if (!cook || cooling === null) return null;
+  return cook + cooling;
+}
+/** "Into the oven 11:00am · ready to slice about 2:00pm" / « Au four à 11h00 · prêt à trancher vers 14h00 »;
+ *  `oven` and `ready` are the two times already formatted (the ready time with its day when it is another day). */
+export function breadReadyLine(oven: string, ready: string, fr: boolean): string {
+  return fr ? `Au four à ${oven} · prêt à trancher vers ${ready}` : `Into the oven ${oven} · ready to slice about ${ready}`;
+}
+/** The same fact, shorter, for a screen too narrow for the full line. */
+export function breadReadyShort(oven: string, ready: string, fr: boolean): string {
+  return fr ? `Au four ${oven} · à trancher vers ${ready}` : `In the oven ${oven} · slice from about ${ready}`;
+}

@@ -1901,7 +1901,7 @@
     "ratingOption": "{rating} sur 5",
     "clearRating": "Effacer l’appréciation",
     "noteLabel": "Notes",
-    "notePlaceholder": "Ce que vous avez remarqué, ce que vous changeriez la prochaine fois",
+    "notePlaceholder": "Ce que vous avez remarqué : pas assez levé, trop levé, trop collant…",
     "saveNote": "Enregistrer la note",
     "noteSaved": "Note enregistrée.",
     "photosLabel": "Photos",

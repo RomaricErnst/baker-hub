@@ -3,6 +3,7 @@
 import { useId } from 'react';
 import { assessTimingWindow } from '../utils/fermentationAssessment';
 import { peakAround } from '../utils/peakTime';
+import { displayTemp, storedUnits } from '../utils/units';
 
 interface FermentationReadinessProps {
   compact?: boolean;
@@ -191,7 +192,7 @@ export default function FermentationReadiness({
         </p>}
         {!isSourdough && <p style={{margin: '0 0 8px'}}>{t('La quantité de levure s’adapte aux horaires et aux températures.', 'The yeast quantity adjusts to your timing and temperatures.')}</p>}
         {Number.isFinite(kitchenTemp) && Number.isFinite(fridgeTemp) && <p style={{margin: 0}}>
-          {t('Températures du plan', 'Plan temperatures')} : {t('pièce', 'room')} {kitchenTemp} °C · {t('réfrigérateur', 'fridge')} {fridgeTemp} °C.
+          {t('Températures du plan', 'Plan temperatures')} : {t('pièce', 'room')} {displayTemp(kitchenTemp, storedUnits(), isFr ? 'fr' : 'en')} · {t('réfrigérateur', 'fridge')} {displayTemp(fridgeTemp, storedUnits(), isFr ? 'fr' : 'en')}.
         </p>}
       </details>
     </section>

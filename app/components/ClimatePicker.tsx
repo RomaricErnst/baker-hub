@@ -1,6 +1,6 @@
 'use client';
 
-import { type UnitSystem, cToDisplay, inputTempToC, tempC, tempUnit } from '../utils/units';
+import { type UnitSystem, cToDisplay, displayTemp, inputTempToC, tempC, tempUnit } from '../utils/units';
 import { useState, type InputHTMLAttributes } from 'react';
 import { useLocale } from 'next-intl';
 
@@ -108,7 +108,8 @@ export default function ClimatePicker({
         </p>
         {kind === 'fridge' && fridgeTemp > 8 && (
           <p style={{ margin: '8px 0 0', padding: '8px 10px', background: '#EEF2FA', border: '1px solid #C4CDE0', borderRadius: 9, fontSize: 14, color: '#5A7090', lineHeight: 1.45 }}>
-            {fr ? <>Frigo à {Math.round(fridgeTemp)} °C : la fermentation restera plus active qu’à 6 °C.</> : <>At {Math.round(fridgeTemp)} °C, fermentation stays more active than at 6 °C.</>}
+            {/* Round 63 (item 4): the reader's unit (it read "At 9 °C … than at 6 °C" under a °F slider). */}
+            {fr ? <>Frigo à {displayTemp(fridgeTemp, units, 'fr')} : la fermentation restera plus active qu’à {tempC(6, units, 'fr')}.</> : <>At {displayTemp(fridgeTemp, units, 'en')}, fermentation stays more active than at {tempC(6, units, 'en')}.</>}
           </p>
         )}
       </section>
