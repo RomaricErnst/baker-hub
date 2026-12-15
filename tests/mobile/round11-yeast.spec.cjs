@@ -61,7 +61,8 @@ const QUARTER=/(?:\d{1,2}:(?:00|15|30|45)(?:am|pm)|\d{1,2}h(?:00|15|30|45))/g;
 const OFF_GRID=/\d{1,2}(?::|h)(?!00|15|30|45)\d\d/;
 async function openPreparation(page,fr){
  await page.locator('button:visible').filter({hasText:fr?/^Recette/:/^Recipe/}).first().tap();
- await page.getByRole('button',{name:fr?/^Préparation/:/^Preparation/}).first().tap();
+ // Round 64: in the navigator (the Recipe's own "Preparation · N steps →" link has the same first word).
+ await page.getByRole('dialog').getByRole('button',{name:fr?/^Préparation/:/^Preparation/}).first().tap();
 }
 
 for(const locale of ['en','fr']){

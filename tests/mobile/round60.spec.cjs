@@ -62,7 +62,8 @@ for(const lang of ['en','fr']){
    await expect(page.locator('[data-plan-open]')).toHaveCount(0);
    await all.tap();
    await expect(page.locator('[data-prep-count-slot]')).toHaveCount(1);
-   await expect(page.locator('section[data-guide-phase="preparation"]:visible [id^="bake-step-"]').first()).toBeVisible();
+   // Round 64: the link opens Preparation's list (no step opened for the baker: rows on the Recipe are not taps).
+   await expect(page.locator('section[data-guide-phase="preparation"]:visible').first()).toBeVisible();
    // (a) Seven hours before Start Dough the one brown button goes on to Baking & serving; the bar names the step.
    await page.evaluate(()=>window.scrollTo(0,0));
    await expect(page.locator('[data-to-oven]:visible')).toBeVisible();
