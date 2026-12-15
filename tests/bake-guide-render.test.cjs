@@ -29,7 +29,9 @@ test('sourdough choice uses planned starter events for any bread style',()=>{
  const recipe=utils.calculateRecipe('pain_campagne','dutch_oven',1,800,22,'normal',schedule,6,'sourdough','custom','stand');
  const starterEvents=['refresh','intermediate_refresh','pre_mix'].map((kind,i)=>({kind,time:new Date(`2026-09-23T${['08','12','18'][i]}:00Z`),isPast:false,isActive:true,label:'Feed',isDraggable:false,cardTimeFormat:'absolute',bellStyle:'solid',bellSigmaScale:1}));
  const html=renderToStaticMarkup(React.createElement(NextIntlClientProvider,{locale:'en',messages,timeZone:'UTC'},React.createElement(Guide,{schedule,recipe,starterEvents,mixerType:'stand',styleKey:'pain_campagne',kitchenTemp:22,numItems:1,oil:0,hydration:75,locale:'en'})));
- for(const label of ['Feed the starter','Intermediate feed','Last feed before mixing'])assert.ok(html.includes(label+'</strong>'),label);
+ // Round 66 (owner wording): every planned feed is "Feed the starter", the one before mixing "Final feed".
+ for(const label of ['Feed the starter','Final feed'])assert.ok(html.includes(label+'</strong>'),label);
+ assert.equal((html.match(/Feed the starter<\/strong>/g)||[]).length,2);
  assert.ok(html.includes('starter.webp'));
 });
 test('sourdough pizza hands off to pizza journey, bread cooling uses loaf size',()=>{
@@ -287,6 +289,6 @@ test('the first planned feed is a feed, not an intermediate one',()=>{
  const plan=[{kind:'fridge_out',time:t(7)},{kind:'intermediate_refresh',time:t(9)},{kind:'intermediate_refresh',time:t(15)},{kind:'pre_mix',time:t(21)}];
  assert.equal(starterFeedLabelFor(plan[1],plan,false),'Feed the starter');
  assert.equal(starterFeedLabelFor(plan[1],plan,true),'Rafraîchir le levain');
- assert.equal(starterFeedLabelFor(plan[2],plan,false),'Intermediate feed');
+ assert.equal(starterFeedLabelFor(plan[2],plan,false),'Feed the starter'); // round 66: no "Intermediate feed"
  assert.equal(starterActionLabelFor(plan[1],plan,true),'Rafraîchir le levain');
 });

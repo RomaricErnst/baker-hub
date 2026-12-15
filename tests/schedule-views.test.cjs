@@ -31,7 +31,8 @@ test('actions are the default in both modes and retain starter feeds and fridge 
   assert.doesNotMatch(html,/Unsaved proposal|compressed interval/);
   assert.doesNotMatch(html,/role="tab"/);
   assert.doesNotMatch(html,/Wait ·|compressed interval/);
-  for(const label of ['Feed the starter','Refrigerate starter','Take the starter out','Last feed before mixing'])assert.ok(html.includes(label),mode+': '+label);
+  // Round 66 wording: the feed before mixing is "Final feed".
+  for(const label of ['Feed the starter','Refrigerate starter','Take the starter out','Final feed'])assert.ok(html.includes(label),mode+': '+label);
  }
 });
 test('commercial preferment action remains available in the action view',()=>{
