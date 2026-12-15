@@ -55,7 +55,7 @@ for(const locale of ['en','fr'])test(`${locale}: Simple setup steps start at one
  await page.getByRole('button',{name:fr?/^Pizza en moule|^Pan/:'Pan pizza'}).tap();
  await page.locator('.bh-style-confirm').getByRole('button',{name:/^(Quantity|Quantité) →$/}).tap();
  await oneTitle(page,fr?'Quelle quantité de pâte ?':'How much dough?');
- await expect(page.locator('[data-each-pizza]:visible')).toHaveText(fr?/^\d+\s?g de pâte par moule · Mon propre poids$/:/^\d+ g of dough per pan · Use my own weight$/); // round 64: the pan's dough weight, from the tray size
+ await expect(page.locator('[data-each-pizza]:visible')).toHaveText(fr?/^\d+\s?g de pâte par mouleAjuster$/:/^\d+ g of dough per panSet weight$/); // round 64: the pan's dough weight, from the tray size; round 67 (11): "Set weight" at the line's end, no separator
 });
 
 test('recipe card repeats the pan size, and follows imperial units',async({page})=>{

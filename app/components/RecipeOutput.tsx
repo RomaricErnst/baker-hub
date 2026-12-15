@@ -138,7 +138,7 @@ function TotalRow({ label, grams, bowl }: { label: string; grams: string; bowl?:
   const pctCol = useContext(PctColumn);
   return <div data-total-dough style={{ display: 'grid', gridTemplateColumns: rowColumns(pctCol), gap: '0 12px', alignItems: 'center', padding: '12px .1rem 0' }}>
     <div style={{ gridColumn: pctCol ? '1 / 3' : undefined, fontSize: '12px', color: D.muted, textTransform: 'uppercase', letterSpacing: '.06em', fontFamily: 'var(--font-ui)' }}>{label}</div>
-    <div style={{ fontFamily: 'var(--font-ui)', fontSize: '15px', fontWeight: 700, color: 'var(--gold-text)', textAlign: 'right', whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>{grams}</div>
+    <div style={{ fontFamily: 'var(--font-ui)', fontSize: '18px', lineHeight: 1.2, fontWeight: 700, color: 'var(--gold-text)', textAlign: 'right', whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>{grams}</div>
     {/* Round 65 (review 15): the bowl allowance on the total itself ("including 13 g for the bowl"), not a line above. */}
     {bowl && <div data-total-bowl style={{ gridColumn: '1 / -1', fontSize: 13, color: D.muted, textAlign: 'right' }}>{bowl}</div>}
   </div>;
@@ -209,12 +209,14 @@ function IngRow({
       gridTemplateColumns: rowColumns(pctCol),
       gap: '0 12px',
       alignItems: 'center',
-      padding: compact ? '8px .1rem' : '12px .1rem',
+      // Round 67 (04): the weight first at a kitchen scale (18 px bold, tabular), names 16 px, % 14 px; 1 px less padding
+      // keeps the table's height.
+      padding: compact ? '8px .1rem' : '11px .1rem',
       borderBottom: `1px solid ${D.line}`,
     }}>
       <div style={{ minWidth: 0 }}>
         <div style={{
-          fontSize: compact ? '14px' : '15px',
+          fontSize: compact ? '14px' : '16px', lineHeight: compact ? undefined : 1.4,
           fontWeight: highlight ? 600 : 400,
           color: highlight ? 'var(--char)' : D.muted,
           letterSpacing: '.02em',
@@ -226,7 +228,7 @@ function IngRow({
       {pctCol && <span data-pct style={{ fontSize: compact ? 13 : 14, fontWeight: 400, color: 'var(--smoke)', textAlign: 'right', whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums', fontFamily: 'var(--font-ui)' }}>{!noPct && advancedPct ? advancedPct : ''}</span>}
       <span data-grams style={{
         fontFamily: 'var(--font-ui)',
-        fontSize: range ? '.82rem' : compact ? '15px' : '1rem',
+        fontSize: range ? '.82rem' : compact ? '15px' : '18px', lineHeight: 1.2,
         fontWeight: compact ? 600 : 700,
         color: 'var(--char)',
         textAlign: 'right',

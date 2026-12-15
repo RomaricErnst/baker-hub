@@ -126,7 +126,7 @@ test('5 · tray size by area: the style\'s reference, full precision, own weight
   a.equal(P.traySizeText([25,30],'metric'),'25 × 30 cm');
   a.equal(P.traySizeText([25.4,30.48],'imperial'),'10 × 12 in');
   const w=P.trayWords('roman',false),wf=P.trayWords('pan',true);
-  a.equal(w.count,'Number of trays');a.equal(w.people(2),'about 2 for 4 people');a.equal(w.size('cm'),'Tray, inside (cm)');a.equal(w.ownWeight,'Use my own weight');
+  a.equal(w.count,'Number of trays');a.equal(w.people(2),'about 2 for 4 people');a.equal(w.size('cm'),'Tray, inside (cm)');a.equal(w.ownWeight,'Set weight'); // round 67 (11): short, no spill at 320 px
   a.equal(wf.count,'Nombre de moules');a.equal(wf.size('cm'),'Moule, intérieur (cm)');
   // The guide names the tray the baker gave.
   const g=P.panPizzaGuide({styleKey:'roman',pieceWeightG:444,count:1,units:'metric',trayCm:[25,30]});

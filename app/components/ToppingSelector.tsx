@@ -1760,6 +1760,7 @@ export default function ToppingSelector({ locale, numItems, activePill, onPillCh
   const setComplexity = (v: ComplexityTier | null) =>
     setFilter((p: FilterState) => ({ ...p, complexity: v }));
 
+  const [showAllActive, setShowAllActive] = useState(false);
   const hasActiveFilters = nameSearch.trim().length > 0 || pizzaCourse !== 'savoury' || Object.keys(DEFAULT_FILTER).some(key => JSON.stringify(filter[key as keyof FilterState]) !== JSON.stringify(DEFAULT_FILTER[key as keyof FilterState]));
 
   const clearAll = () => {
@@ -1930,66 +1931,6 @@ export default function ToppingSelector({ locale, numItems, activePill, onPillCh
             pointerEvents: 'none',
           }} />
           </div>
-
-          {/* ── Active filter chips row ── */}
-          {(() => {
-            const activeChips: { label: string; onRemove: () => void }[] = [];
-            filter.occasion.forEach(o => activeChips.push({
-              label: OCCASION_LABELS[o][l],
-              onRemove: () => toggleOccasion(o),
-            }));
-            filter.dietary.forEach(d => activeChips.push({
-              label: d,
-              onRemove: () => toggleDietary(d),
-            }));
-            if (filter.complexity !== null) {
-              const cLabels: Record<number, string> = { 1: l === 'fr' ? 'Sans prépa' : 'No cook', 2: l === 'fr' ? 'Prépa rapide' : 'Light prep', 3: l === 'fr' ? 'À cuisiner' : 'Cooked' };
-              activeChips.push({ label: cLabels[filter.complexity] ?? String(filter.complexity), onRemove: () => setComplexity(null) });
-            }
-            (filter.ingredientChips ?? []).forEach(ic => activeChips.push({
-              label: INGREDIENT_CHIPS.flatMap(group => group.items).find(item => item.search === ic)?.[l] ?? ic,
-              onRemove: () => setFilter((p: FilterState) => ({ ...p, ingredientChips: (p.ingredientChips ?? []).filter(c => c !== ic) })),
-            }));
-            if (filter.base !== null) activeChips.push({ label: BASE_LABELS[filter.base][l], onRemove: () => setBase(null) });
-            if (filter.region !== null) {
-              activeChips.push({ label: REGION_NAMES[filter.region][l], onRemove: () => setRegion(null) });
-            } else if ((filter.regions ?? []).length > 0) {
-              const groupLabel = regionParent === 'italy' ? (l === 'fr' ? 'Italie' : 'Italy')
-                : regionParent === 'france' ? 'France'
-                : regionParent === 'asia' ? 'Asia'
-                : (l === 'fr' ? 'Fusion' : 'Fusion');
-              activeChips.push({ label: groupLabel, onRemove: () => { setRegions(null); setRegionParent('all'); } });
-            }
-            if (filter.season !== 'all') activeChips.push({ label: SEASON_LABELS[filter.season][l], onRemove: () => setSeason('all') });
-            filter.wine.forEach(w => activeChips.push({ label: WINE_CATEGORY_LABELS[w][l], onRemove: () => toggleWine(w) }));
-            if (filter.budget !== null) activeChips.push({ label: BUDGET_LABELS[filter.budget][l], onRemove: () => setBudget(null) });
-            if (activeChips.length === 0) return null;
-            return (
-              <div style={{
-                display: 'flex', flexWrap: 'wrap', gap: '4px',
-                padding: '8px 0',
-                background: '#FDFBF7',
-                borderBottom: '1px solid #E0D8CF',
-              }}>
-                {activeChips.map((chip, i) => (
-                  <span
-                    key={i}
-                    onClick={chip.onRemove}
-                    style={{
-                      display: 'inline-flex', alignItems: 'center', gap: '4px',
-                      padding: '4px 8px', borderRadius: '20px',
-                      border: '1px solid var(--terra)', background: 'rgba(107,68,35,.07)',
-                      fontSize: '12px', color: 'var(--terra)', cursor: 'pointer',
-                      whiteSpace: 'nowrap' as const,
-                    }}
-                  >
-                    {chip.label}
-                    <span style={{ fontSize: '13px', lineHeight: 1, color: '#6B4423' }}>×</span>
-                  </span>
-                ))}
-              </div>
-            );
-          })()}
 
           {/* ── Filter bottom sheet ── */}
           {filterSheetKey !== null && (
@@ -2370,16 +2311,56 @@ export default function ToppingSelector({ locale, numItems, activePill, onPillCh
             </>
           )}
 
-          {/* The number of results is said only while it differs from the pool named in the search field. */}
-          {hasActiveFilters && <div data-results-count style={{ padding: '4px 0', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexShrink: 0 }}>
-            <span style={{ fontSize: '13px', color: 'var(--ash)' }}>
-              {`${filtered.length} pizza${filtered.length !== 1 ? 's' : ''}`}
-              {filter.season !== 'all' ? ` · ${SEASON_LABELS[filter.season][l]}` : ''}
-            </span>
-            {hasActiveFilters && <button onClick={clearAll} style={{ fontSize: '13px', color: '#6B4423', background: 'none', border: 'none', cursor: 'pointer', padding: '12px 8px', minHeight: '44px', margin: '-12px -8px' }}>
-              {l === 'fr' ? 'Effacer les filtres' : 'Clear filters'}
-            </button>}
-          </div>}
+          {/* The number of results is said only while it differs from the pool named in the search field.
+              Round 67 (10): one row, the first active filter by name with its ×, "+1" for the others (tap: all of them, each
+              with its own ×), the count and Clear ("Vegetarian × · 5 pizzas · Clear"); a filter goes only by its own tap. */}
+          {hasActiveFilters && (() => {
+            const activeChips: { label: string; onRemove: () => void }[] = [];
+            filter.occasion.forEach(o => activeChips.push({
+              label: OCCASION_LABELS[o][l],
+              onRemove: () => toggleOccasion(o),
+            }));
+            filter.dietary.forEach(d => activeChips.push({
+              label: ({veg:l==='fr'?'Végétarien':'Vegetarian',vegan:'Vegan',pescatarian:l==='fr'?'Pescatarien':'Pescatarian',dairy_free:l==='fr'?'Sans lactose':'Dairy-free'} as Record<string,string>)[d] ?? d,
+              onRemove: () => toggleDietary(d),
+            }));
+            if (filter.complexity !== null) {
+              const cLabels: Record<number, string> = { 1: l === 'fr' ? 'Sans prépa' : 'No cook', 2: l === 'fr' ? 'Prépa rapide' : 'Light prep', 3: l === 'fr' ? 'À cuisiner' : 'Cooked' };
+              activeChips.push({ label: cLabels[filter.complexity] ?? String(filter.complexity), onRemove: () => setComplexity(null) });
+            }
+            (filter.ingredientChips ?? []).forEach(ic => activeChips.push({
+              label: INGREDIENT_CHIPS.flatMap(group => group.items).find(item => item.search === ic)?.[l] ?? ic,
+              onRemove: () => setFilter((p: FilterState) => ({ ...p, ingredientChips: (p.ingredientChips ?? []).filter(c => c !== ic) })),
+            }));
+            if (filter.base !== null) activeChips.push({ label: BASE_LABELS[filter.base][l], onRemove: () => setBase(null) });
+            if (filter.region !== null) {
+              activeChips.push({ label: REGION_NAMES[filter.region][l], onRemove: () => setRegion(null) });
+            } else if ((filter.regions ?? []).length > 0) {
+              const groupLabel = regionParent === 'italy' ? (l === 'fr' ? 'Italie' : 'Italy')
+                : regionParent === 'france' ? 'France'
+                : regionParent === 'asia' ? 'Asia'
+                : (l === 'fr' ? 'Fusion' : 'Fusion');
+              activeChips.push({ label: groupLabel, onRemove: () => { setRegions(null); setRegionParent('all'); } });
+            }
+            if (filter.season !== 'all') activeChips.push({ label: SEASON_LABELS[filter.season][l], onRemove: () => setSeason('all') });
+            filter.wine.forEach(w => activeChips.push({ label: WINE_CATEGORY_LABELS[w][l], onRemove: () => toggleWine(w) }));
+            if (filter.budget !== null) activeChips.push({ label: BUDGET_LABELS[filter.budget][l], onRemove: () => setBudget(null) });
+            const [first, ...others] = activeChips;
+            const chip = (c: { label: string; onRemove: () => void }, i: number) => <button key={i} type="button" data-active-filter onClick={c.onRemove} aria-label={l === 'fr' ? `Retirer le filtre ${c.label}` : `Remove the ${c.label} filter`} style={{ display: 'inline-flex', alignItems: 'center', gap: 4, minHeight: 44, padding: '0 4px', border: 0, background: 'transparent', font: 'inherit', fontSize: 14, fontWeight: 600, color: 'var(--terra)', cursor: 'pointer', whiteSpace: 'nowrap' }}>{c.label}<span aria-hidden="true" style={{ fontWeight: 400 }}>×</span></button>;
+            return <div data-results-count style={{ flexShrink: 0 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
+                {first && chip(first, 0)}
+                {others.length > 0 && <button type="button" data-active-more aria-expanded={showAllActive} onClick={() => setShowAllActive(v => !v)} style={{ minHeight: 44, minWidth: 44, padding: '0 4px', border: 0, background: 'transparent', font: 'inherit', fontSize: 14, fontWeight: 600, color: 'var(--terra)', cursor: 'pointer' }}>{`+${others.length}`}</button>}
+                <span style={{ fontSize: 14, color: 'var(--ash)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', minWidth: 0 }}>
+                  {`${filtered.length} pizza${filtered.length !== 1 ? 's' : ''}`}
+                </span>
+                <button type="button" onClick={clearAll} style={{ marginLeft: 'auto', fontSize: 14, color: 'var(--terra)', background: 'none', border: 'none', cursor: 'pointer', padding: '0 4px', minHeight: 44, font: 'inherit', whiteSpace: 'nowrap' }}>
+                  {l === 'fr' ? 'Effacer' : 'Clear'}
+                </button>
+              </div>
+              {showAllActive && others.length > 0 && <div data-active-all style={{ display: 'flex', flexWrap: 'wrap', columnGap: 8 }}>{others.map((c, i) => chip(c, i + 1))}</div>}
+            </div>;
+          })()}
 
           {/* ── Cards + dessert + summary ── */}
           <div>

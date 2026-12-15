@@ -161,6 +161,7 @@ utils.ts STYLE_FERM_DEFAULTS · SchedulePicker.tsx STYLE_FERM_DEFAULTS · Fermen
 
 ## UX Principles
 - Empathetic companion: no red text, no ⚠️, warnings are observations. Info only when actionable.
+- Interaction vocabulary (round 67): a chevron opens detail in place (Key times' folds); an arrow navigates ("Preparation · 6 steps →", "Shop tomorrow morning →"); a pencil edits (the start time); plus adds; a tick marks a confirmed selection or a recorded completion, never the clock; an ellipsis (⋯) opens more options.
 - Water source-agnostic. "Make Poolish" / "Start Dough" everywhere. FR levain: Rafraîchi/Rafraîchir (never Repas/Nourrir), Pétrissage.
 - EN 12 h clock · FR 24 h (18h30) and FR weekdays (dim. lun. …) — formatTime(d, locale).
 - Mobile first: instant scrolls only; nothing fixed over the bottom nav; visualViewport guard when keyboard open; deferred date-picker apply on coarse pointers; keep tab content mounted (display:none) — never use timed toasts for hidden-tab changes.

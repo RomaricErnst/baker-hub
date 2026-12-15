@@ -424,7 +424,9 @@ function shownDuration(number: number, time: Date | undefined, duration: number 
   if (!duration || !time || !ctx) return duration;
   const next = ctx.times.get(number + 1);
   if (next === undefined) return duration;
-  const gapH = (next - +time) / 3600000;
+  // Round 67 (03): the gap between the two times as shown (each on the quarter hour), so a card ends where the next one
+  // starts: "1:30pm · 45 min" before a rise shown at 2:15pm (the rise's unrounded 2:18pm gave "50 min", ending after it).
+  const gapH = (Math.round(next / 900000) - Math.round(+time / 900000)) / 4;
   return gapH > 0 && Math.abs(gapH - duration) <= 20 / 60 ? gapH : duration;
 }
 
@@ -571,6 +573,9 @@ function StepCard({
     setLateAsk(null); onDone();
   };
 
+  // Round 67 (08): the one next action of the overview sits on a warm tint (cream) with its time bold; waits and later steps
+  // are plain rows; a tick only for a recorded completion (`done`). It follows `mark`, which reads state (guideMark).
+  const nextAction = overview && !!mark && !done && !passive;
   return (
     <section ref={divRef} data-guide-step={number} data-guide-phase={stepPhase} data-guide-title={title} data-guide-done={done ? 'true' : undefined} data-guide-anchor={anchor ? 'true' : undefined} data-guide-action={(action ?? !passive) ? 'true' : undefined} data-guide-mark={overview ? mark : undefined} hidden={hidden} tabIndex={-1} aria-label={`${title} · ${fr ? 'Étape' : 'Step'} ${displayNumber}`} style={{ display: !hidden && (open || overview) ? undefined : 'none', background: D.warm, borderRadius: 0,
       // Longhands only: the bottom border changes with the overview, and a shorthand beside it makes React warn.
@@ -587,7 +592,7 @@ function StepCard({
       {line?.nowNote && <div data-prep-now style={{ display: 'flex', alignItems: 'stretch' }}>
         <span aria-hidden="true" style={{ position: 'relative', flex: `0 0 ${GUTTER}px` }}><Rail kind={line.before} />
           <span style={{ position: 'absolute', left: 0, width: GUTTER - 4, top: '50%', height: 2, marginTop: -1, background: 'var(--char)' }} /></span>
-        <p role="status" style={{ flex: 1, margin: '8px 0', padding: '10px 12px', border: `1.5px solid ${D.char}`, borderRadius: 12, fontSize: 15, lineHeight: 1.4, color: D.char, background: 'var(--card, #fff)' }}>{line.nowNote}</p>
+        <p role="status" style={{ flex: 1, margin: '8px 0', padding: '10px 0', border: '1.5px solid transparent', fontSize: 15, lineHeight: 1.4, color: D.ash }}>{line.nowNote}</p>
       </div>}
       {(() => { const body = <>
       {overview && folded && !open ? <TitleContainer type="button" onClick={onToggle} data-step-folded
@@ -598,16 +603,16 @@ function StepCard({
         </span>
         <span aria-hidden="true">{'›'}</span>
       </TitleContainer> :
-      <TitleContainer type={overview ? "button" : undefined} onClick={overview ? onToggle : undefined}
-         style={{ width: '100%', display: 'flex', gap: 12,
-          alignItems: 'center', minHeight:44, padding: overview ? '12px 0' : '0 0 16px', border: 0, background: 'transparent', textAlign: 'left', cursor: overview ? 'pointer' : 'default', color: D.char }}>
+      <TitleContainer type={overview ? "button" : undefined} onClick={overview ? onToggle : undefined} data-next-action={nextAction || undefined}
+         style={{ width: nextAction ? 'calc(100% + 10px)' : '100%', display: 'flex', gap: 12,
+          alignItems: 'center', minHeight:44, padding: nextAction ? '12px 10px' : overview ? '12px 0' : '0 0 16px', margin: nextAction ? '0 0 0 -10px' : undefined, border: 0, borderRadius: nextAction ? 12 : undefined, background: nextAction ? 'var(--cream)' : 'transparent', textAlign: 'left', cursor: overview ? 'pointer' : 'default', color: D.char }}>
         {/* The icon itself becomes the tick once done: no column reserved for it (16 Nov 2026). */}
         <span aria-hidden="true" style={{ color: done ? D.sage : D.terra, width: 22, height: 22, display: overview && !line ? 'inline-flex' : 'none', alignItems: 'center', justifyContent: 'center', flexShrink: 0, fontSize: done ? 18 : undefined }}>{done ? '✓' : icon}</span>
         <span style={{ flex: 1 }}>
-          <strong role={overview?undefined:'heading'} aria-level={overview?undefined:2} style={{ display: 'block', fontSize: overview ? 15 : 22, fontFamily: 'inherit', fontWeight: 700, lineHeight:1.2 }}>{title}{overview && mark && !done && ' '}{overview && mark && !done && <span className="bh-step-mark" data-step-mark={mark}>{mark === 'now' ? (fr ? 'Maintenant' : 'Now') : (fr ? 'Ensuite' : 'Next')}</span>}</strong>
+          <strong role={overview?undefined:'heading'} aria-level={overview?undefined:2} style={{ display: 'block', fontSize: overview ? 15 : 22, fontFamily: 'inherit', fontWeight: overview && !nextAction && !done ? (passive ? 500 : 600) : 700, lineHeight:1.2 }}>{title}{overview && mark && !done && ' '}{overview && mark && !done && <span className="bh-step-mark" data-step-mark={mark}>{mark === 'now' ? (fr ? 'Maintenant' : 'Now') : (fr ? 'Ensuite' : 'Next')}</span>}</strong>
           {time && <span style={{ display: 'block', marginTop: 4, fontSize: 14, color: D.smoke }}>
             {/* Inside a step its own time is the one to read at a glance. */}
-            <strong style={overview ? { fontWeight: 400 } : { fontSize: 16, fontWeight: 700, color: 'var(--char)' }}>{until && +until > +time ? `${formatPlanTime(time, locale).replace(/\s*\S+$/, '')} ${clockRange(roundToQuarter(time), roundToQuarter(until), locale)}` : formatPlanTime(time, locale)}</strong>{duration && !(until && +until > +time) ? ` · ${overview ? (passive ? (fr ? 'repos ' : 'rest ') : (fr ? 'durée ' : 'duration ')) : ''}${formatPlanDuration(duration, fr ? 'fr' : 'en')}` : ''}
+            <strong style={nextAction ? { fontWeight: 700, color: D.terra } : overview ? { fontWeight: 400 } : { fontSize: 16, fontWeight: 700, color: 'var(--char)' }}>{until && +until > +time ? `${formatPlanTime(time, locale).replace(/\s*\S+$/, '')} ${clockRange(roundToQuarter(time), roundToQuarter(until), locale)}` : formatPlanTime(time, locale)}</strong>{duration && !(until && +until > +time) ? ` · ${overview ? (passive ? (fr ? 'repos ' : 'rest ') : (fr ? 'durée ' : 'duration ')) : ''}${formatPlanDuration(duration, fr ? 'fr' : 'en')}` : ''}
           </span>}
           {overview && overviewNote && !(open && noteClosedOnly) && <span style={{display:'block',fontSize:14,lineHeight:1.5,color:D.terra,marginTop:4}}>{overviewNote}</span>}
           {/* A tick never states a time the baker did not give (18 Nov 2026 retention round 4, owner's design). */}
@@ -1439,17 +1444,13 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
   // The step header shows the whole mixing window (all batches), as the overview does;
   // the active batch's own times are in the step body.
   const displayedMixTime = schedule.batchMixWindows?.[0]?.start ?? bgMixStart;
-  // Round 67 (03): a mixing card ends where the rise's card starts. The rise shows its start on the quarter hour (2:20pm
-  // reads 2:15pm), so the card's length runs from its own shown start to that shown start ("1:30pm · 45 min", rise 2:15pm;
-  // it read "50 min", ending 5 min after the rise began; an autolyse "6:45pm · 1 h 15" ran past a 7:45pm rise).
-  const shownRiseStart = roundToQuarter(schedule.bulkFermStart);
-  const cardHoursToRise = (start: Date, fallback: number) => Number.isFinite(+shownRiseStart) && +shownRiseStart > +roundToQuarter(start) ? Math.max(0.25, (+shownRiseStart - +roundToQuarter(start)) / 3600000) : fallback;
-  const displayedMixDuration = cardHoursToRise(displayedMixTime, schedule.mixingDurationH);
+  const displayedMixDuration = schedule.mixingDurationH;
   const laterAutolysedBatch = preMixAutolyse > 0 && currentStep !== 0 && (batch?.active ?? 0) > 0;
   const showAutolyseStart = preMixAutolyse > 0 && !laterAutolysedBatch;
-  // Round 65 (R06), round 67 (03): the autolyse card's length runs from its shown start to the rise's shown start.
+  // Round 65 (R06): the autolyse card's length runs from its shown start (on the quarter hour) to the start of the rise,
+  // so "6:15pm · 1 h" ends where the bulk begins (7:15pm); it read "1 h 15" (an unrounded 62 min shown up to the quarter).
   const autolyseCardStart = showAutolyseStart ? (autolyseAction?.at ?? new Date(+displayedMixTime - (preMixAutolyse + 2 * (schedule.mixingBatches ?? 1)) * 60000)) : null;
-  const autolyseCardHours = autolyseCardStart ? cardHoursToRise(autolyseCardStart, 0.25) : 0;
+  const autolyseCardHours = autolyseCardStart ? Math.max(0.25, (+displayedMixTime + (displayedMixDuration ?? 0) * 3600000 - +roundToQuarter(autolyseCardStart)) / 3600000) : 0;
   const mixingOverviewNote = batch && batch.count > 1 ? (l === 'fr' ? `${batch.count} pétrissées à la suite` : `${batch.count} consecutive batches`) : undefined;
   const serialMixNote = batch && batch.count > 1 ? <p>{l === 'fr' ? 'Faites les pétrissées l’une après l’autre. La première commence à lever pendant que vous pétrissez la suivante ; les horaires comptent à partir de la première.' : 'Mix the batches one after the other. The first starts rising while you mix the next; the times count from the first.'}</p> : null;
   const bgPoolishG = batch?.portion.preferment || null;
