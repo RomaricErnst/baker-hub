@@ -42,26 +42,32 @@ test('night rule (binding): a deferred plan with more undeclared night steps tha
   assert.match(picker, /if \(winnerNight > mainNight\) \{/);
 });
 
-test('Dana, 1:2:2: two refreshes Thursday in her free time, a cadence apart, before the Friday 8:15am build', () => {
+// Each refresh waits for the peak of the feed before it: the first after the rest rises with the rest stretch.
+const peaksInOrder = (lastFed, feeds, build, r) => {
+  const all = [...feeds, build];
+  return feeds.every((t, i) => {
+    const stretch = i === 0 ? peak.restStretchFactor((t - lastFed) / H, rise(r), rise(r) * 1.8) : 1;
+    return t + rise(r) * stretch * H <= all[i + 1] + 900000;
+  });
+};
+
+test('Dana, 1:2:2: two refreshes in her free time, each after the peak of the one before, before the Friday 8:15am build', () => {
   const feeds = chain(d(13, 19, 30), d(18, 8, 15), 2);
-  assert.deepEqual(feeds.map(clock), [d(17, 7, 15), d(17, 19, 45)].map(clock));
+  // The first rises 1.5 × as long after four days on the counter (about 15 h): Wednesday 10:45pm, before her 23:00
+  // night, peaks Thursday afternoon; the second Thursday 7:45pm, after work.
+  assert.deepEqual(feeds.map(clock), [d(16, 22, 45), d(17, 19, 45)].map(clock));
   for (const t of feeds) assert.ok(free(t), clock(t));
-  // Each one full rise to 1.5 rises before the feed after it.
-  const all = [...feeds, d(18, 8, 15)];
-  for (let i = 0; i < feeds.length; i++) {
-    const gap = (all[i + 1] - all[i]) / H;
-    assert.ok(gap >= rise(2) - 0.01 && gap <= rise(2) * 1.5 + 0.01, String(gap));
-  }
+  assert.ok(peaksInOrder(d(13, 19, 30), feeds, d(18, 8, 15), 2));
   // The same chain whenever the starter was last fed (Sunday evening or Monday 8:00): the state now does not matter.
   assert.deepEqual(chain(d(14, 8), d(18, 8, 15), 2), feeds);
 });
 
-test('with no busy times the refreshes sit exactly one cadence apart, in the waking day', () => {
+test('with no busy times the refreshes are in the waking day, on the quarter hour, each after the peak before it', () => {
   const feeds = chain(d(13, 19, 30), d(18, 8, 15), 2, 2, () => true);
-  const q = 900000, floorQ = ms => Math.floor(ms / q) * q;
+  const q = 900000;
   assert.equal(feeds.length, 2);
-  assert.ok(Math.abs(feeds[1] - (d(18, 8, 15) - rise(2) * 1.25 * H)) <= q);
-  for (const t of feeds) { const h = new Date(t).getHours(); assert.ok(h >= 7 && h <= 22); assert.equal(t, floorQ(t)); }
+  assert.ok(peaksInOrder(d(13, 19, 30), feeds, d(18, 8, 15), 2));
+  for (const t of feeds) { const h = new Date(t).getHours(); assert.ok(h >= 7 && h <= 22); assert.equal(t % q, 0); }
 });
 
 test('no free time at the regular cadence (the night before a mid-morning build): the latest free time before it, within the trough or 12 h', () => {

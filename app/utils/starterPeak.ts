@@ -131,12 +131,28 @@ export function planFeedChainBack(lastFedMs: number, nextMajorFeedMs: number, re
     back.unshift(t);
     nextMs = t;
   }
+  // The earliest refresh is the first feed after the rest: it rises with the rest stretch, and the feed after it waits
+  // for that stretched peak, at most until it would be depleted again (peak + trough − rise). When the cadence slot has
+  // not peaked by then, it is moved to the latest free time in that span, else dropped.
+  const stretchAt = (t: number) => restStretchFactor((t - lastFedMs) / hour, adjPeakHFor, chain.troughH);
+  const firstSpan = (t: number, nextMs: number) => {
+    const peak = t + adjPeakHFor * stretchAt(t) * hour;
+    return peak <= nextMs + QUARTER_MS && nextMs - peak <= (chain.troughH - adjPeakHFor) * hour;
+  };
+  const moveFirst = (nextMs: number, current: number): number | null => {
+    if (firstSpan(current, nextMs)) return current;
+    for (let t = Math.floor((nextMs - adjPeakHFor * hour) / QUARTER_MS) * QUARTER_MS; t >= nextMs - (adjPeakHFor * 1.5 + chain.troughH) * hour; t -= QUARTER_MS) {
+      if (t > nowMs && t - lastFedMs >= minFeedGapH * hour && waking(t) && chain.free(t) && firstSpan(t, nextMs)) return t;
+    }
+    return null;
+  };
+  if (back.length >= 2) {
+    const moved = moveFirst(back[1], back[0]);
+    if (moved == null) back.shift(); else back[0] = moved;
+  }
   if (back.length !== 1) return back;
-  const stretch = restStretchFactor((back[0] - lastFedMs) / hour, adjPeakHFor, chain.troughH);
-  if (back[0] + adjPeakHFor * stretch * hour <= nextMajorFeedMs + QUARTER_MS) return back;
-  const hi = nextMajorFeedMs - adjPeakHFor * stretch * hour;
-  const earlier = pick(nextMajorFeedMs - Math.max(chain.troughH, adjPeakHFor * stretch) * hour, hi, hi);
-  return earlier == null ? [] : [earlier];
+  const single = moveFirst(nextMajorFeedMs, back[0]);
+  return single == null ? [] : [single];
 }
 
 /** Intermediate refresh times between a revival start and the next major feed.
