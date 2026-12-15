@@ -64,7 +64,8 @@ for(const lang of ['en','fr']){
    const all=page.locator('[data-plan-all-steps]:visible');
    if(await all.count())await all.first().tap();
    await expect(page.locator('[data-recipe-plan] [data-plan-busy]:visible')).toHaveCount(0);
-   await expect(page.getByText(L(/Refrigerate starter|Starter into the fridge/,/Mettre le levain au réfrigérateur|Levain au frigo/)).filter({visible:true}).first()).toBeVisible();
+   // Round 64: the starter's fridge step sits in Key times' workload line (its full wording is read by screen readers).
+   expect((await page.locator('[data-recipe-plan] [data-key-workload] > .bh-visually-hidden').allTextContents()).join(' | ')).toMatch(L(/starter in the fridge at/,/levain au frigo à/));
    await page.screenshot({path:test.info().outputPath(`r29-b1-${lang}.png`),fullPage:true});
    expect(errors).toEqual([]);
   });
@@ -120,7 +121,7 @@ test.describe('round 29 (en-US)',()=>{
   await expect(page.locator('[data-salt-note]:visible')).toHaveText('Using kosher salt? Diamond Crystal: about double the spoons; weigh it if you can.');
   // On to Preparation: the Start Dough step's "Use now" list.
   const bar=page.locator('.bh-step-actions:visible, [data-companion-action]:visible').last();
-  await bar.getByRole('button',{name:'Shopping & prep →',exact:true}).tap();
+  await bar.getByRole('button',{name:'Shopping list →',exact:true}).tap();
   await expect(page.locator('.bh-navigator-current')).toContainText('Shopping list');
   const shop=await page.locator('body').innerText();
   expect(shop).toMatch(/[\d ⅛¼⅜½⅝¾⅞]+ tsp table salt · \d+ g/);

@@ -70,7 +70,8 @@ for(const locale of ['en','fr']){
   await page.getByRole('button',{name:/ingrédients|ingredients/i}).first().tap();
   await expect(page.locator('[data-recipe-plan]:visible')).toHaveCount(1,{timeout:30000});
   await page.locator('button:visible').filter({hasText:fr?/^Recette/:/^Recipe/}).first().tap();
-  await page.getByRole('button',{name:fr?/^Préparation/:/^Preparation/}).first().tap();
+  // Round 64: in the navigator (the Recipe's own "Preparation · N steps →" link has the same first word).
+  await page.getByRole('dialog').getByRole('button',{name:fr?/^Préparation/:/^Preparation/}).first().tap();
   await page.getByRole('button',{name:fr?'Ajuster les horaires':'Adjust timing',exact:true}).tap();
   const bake=page.getByLabel(fr?'Date et heure de cuisson':'Bake date and time');
   await expect(bake).toBeVisible({timeout:30000});

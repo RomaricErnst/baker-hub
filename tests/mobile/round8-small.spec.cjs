@@ -83,11 +83,12 @@ for(const lang of ['en','fr']){
    const card=page.locator('[data-starter-amount]').locator('xpath=..');
    // Round 43: the starter's times are on Your plan's line (the card keeps the amounts). The jar's steps come first:
    // out of the fridge on the quarter hour (7:02pm → 7:00pm), then the shared feed at the campagne's time (8:15, not 8:30).
-   const rows=page.locator('[data-recipe-plan-steps] li[data-line-row]');
-   await expect(rows.filter({hasText:fr?/^\s*19h00/:/^\s*7:00pm/}).first()).toBeAttached();
+   // Round 64: Key times (li[data-key-time]); a plan over several days puts the day inside the time ("Thu 7:00pm").
+   const rows=page.locator('[data-recipe-plan-steps] li[data-key-time]');
+   await expect(rows.filter({hasText:fr?/^\s*(\S+ )?19h00/:/^\s*(\S+ )?7:00pm/}).first()).toBeAttached();
    await expect(rows.filter({hasText:fr?'19h02':'7:02pm'})).toHaveCount(0);
-   await expect(rows.filter({hasText:fr?/^\s*8h15\s*Rafraîchir avant le pétrissage/:/^\s*8:15am\s*Last feed before mixing/})).toHaveCount(1);
-   await expect(rows.filter({hasText:fr?/^\s*8h30/:/^\s*8:30am/})).toHaveCount(0);
+   await expect(rows.filter({hasText:fr?/^\s*(\S+ )?8h15\s*Rafraîchir avant le pétrissage/:/^\s*(\S+ )?8:15am\s*Last feed before mixing/})).toHaveCount(1);
+   await expect(rows.filter({hasText:fr?/^\s*(\S+ )?8h30/:/^\s*(\S+ )?8:30am/})).toHaveCount(0);
    await expect(card).not.toContainText(fr?'13 nov.':'13 Nov');
    // One feed, both amounts.
    await expect(card.locator('[data-starter-feed-line]').filter({hasText:fr?/^Rafraîchir 1:1:1 pour les deux fournées · \d+\s*g\s*:\s*\d+\s*g pour Campagne, \d+\s*g pour .+$/:/^Feed 1:1:1 for both bakes · \d+ g: \d+ g for Campagne, \d+ g for .+$/})).toHaveCount(1);
@@ -130,7 +131,7 @@ for(const lang of ['en','fr']){
    await sum.scrollIntoViewIfNeeded();await sum.tap();
    const card=page.locator('[data-starter-amount]').locator('xpath=..');
    // Round 43: its own feed is on Your plan's line (8:30am), not the jar's shared one.
-   await expect(page.locator('[data-recipe-plan-steps] li[data-line-row]').filter({hasText:fr?/^\s*8h30\s*Rafraîchir avant le pétrissage/:/^\s*8:30am\s*Last feed before mixing/})).toHaveCount(1);
+   await expect(page.locator('[data-recipe-plan-steps] li[data-key-time]').filter({hasText:fr?/^\s*(\S+ )?8h30\s*Rafraîchir avant le pétrissage/:/^\s*(\S+ )?8:30am\s*Last feed before mixing/})).toHaveCount(1);
    // Round 60 (g): the jar line's « entre deux fournées » (between bakes) is not the shared feed's « les deux fournées ».
    await expect(card).not.toContainText(/both bakes|les deux fournées/);
    await expect(card.locator('[data-starter-feed-line]').first()).toHaveText(/^1:1:1 · \d+ g /);

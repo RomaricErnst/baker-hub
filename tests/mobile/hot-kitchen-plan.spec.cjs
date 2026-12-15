@@ -11,6 +11,14 @@ const Z=s=>Date.parse(s+'Z');
 const SHOTS=process.env.SHOTS;
 test.use({actionTimeout:20000,timezoneId:'Asia/Singapore'});
 test.slow();
+/** Round 64: the Recipe's Key times (rows) and their workload lines (the full wording, read by screen readers). */
+async function keyTimes(page){
+ const plan=page.locator('[data-recipe-plan-steps]:visible').first();
+ await expect(plan).toBeVisible();
+ const rows=(await plan.locator('li[data-key-time]').allInnerTexts()).map(t=>t.replace(/\s+/g,' ').trim());
+ const work=await plan.locator('[data-key-workload] > .bh-visually-hidden').allTextContents();
+ return {rows,work};
+}
 async function install(page,storage,at){
  await page.clock.install({time:new Date(at)});
  await page.route('http://127.0.0.1:54321/**',r=>r.fulfill({status:401,contentType:'application/json',body:'{}'}));
@@ -32,9 +40,9 @@ const bakers={
   en:{shape:'7:15pm',inFridge:'7:30pm',out:'5:45pm'},fr:{shape:'19h15',inFridge:'19h30',out:'17h45'}},
 };
 const words={
- en:{resume:/^(Resume|View ingredients)/,into:/into the fridge/i,out:/out of the fridge/i,shape:/Divide and shape/,ice:/\d\s*g ice/},
+ en:{fridgeAt:/(?<!starter in the )fridge at [^·|]+/g,shapeWord:/shape/,resume:/^(Resume|View ingredients)/,into:/into the fridge/i,out:/out of the fridge/i,shape:/Divide and shape/,ice:/\d\s*g ice/},
  // Round 60 (b): a row ends with the "›" that opens its step in Preparation.
- fr:{resume:/^(Reprendre|Voir les ingrédients)/,into:/(au réfrigérateur|au frigo)\s*›?$/i,out:/Sortir/i,shape:/Diviser et (façonner|bouler)/,ice:/\d\s*g de glace/},
+ fr:{fridgeAt:/(?<!levain )au frigo à [^·|]+/g,shapeWord:/façonnage/,resume:/^(Reprendre|Voir les ingrédients)/,into:/(au réfrigérateur|au frigo)\s*›?$/i,out:/Sortir/i,shape:/Diviser et (façonner|bouler)/,ice:/\d\s*g de glace/},
 };
 for(const lang of ['en','fr'])for(const [name,b] of Object.entries(bakers)){
  test(`${lang}: ${name}'s hot-kitchen plan moves the dough into the fridge once`,async({page},info)=>{
@@ -42,15 +50,14 @@ for(const lang of ['en','fr'])for(const [name,b] of Object.entries(bakers)){
   await install(page,{bh_session_v1:JSON.stringify(b.session)},Z(b.now));
   await page.goto(lang==='fr'?'/fr':'/');
   await page.getByRole('button',{name:w.resume}).first().tap();
-  // Round 43: Your plan shows every row on the Bake Line (no All steps chip).
-  const plan=page.locator('[data-recipe-plan-steps]:visible').first();
-  await expect(plan).toBeVisible();
-  const rows=(await plan.locator('li[data-line-row]').allInnerTexts()).map(t=>t.replace(/\s+/g,' ').trim());
-  const into=rows.filter(t=>w.into.test(t)),out=rows.filter(t=>w.out.test(t));
-  expect(into,rows.join(' | ')).toHaveLength(1);
+  // Round 64: the Recipe shows Key times; the steps between them are one workload line ("2 folds, then shape · fridge
+  // at 12:00pm"), so one trip is: one "fridge at" in the workload lines, one take-out key time, no shaping after it.
+  // The shaping's own clock time is in Preparation's list only (checked by tests/hot-kitchen-plan.test.cjs).
+  const {rows,work}=await keyTimes(page);
+  const into=work.flatMap(t=>t.match(w.fridgeAt)??[]),out=rows.filter(t=>w.out.test(t));
+  expect(into,work.join(' | ')).toHaveLength(1);
   expect(out,rows.join(' | ')).toHaveLength(1);
-  // Shaped warm, then into the fridge; the take-out is the only other fridge step, and nothing is shaped after it.
-  expect(rows.find(t=>w.shape.test(t)),rows.join(' | ')).toContain(times.shape);
+  expect(work.join(' | ')).toMatch(w.shapeWord);
   expect(into[0]).toContain(times.inFridge);
   expect(out[0]).toContain(times.out);
   expect(out[0]).not.toMatch(w.shape);
@@ -68,10 +75,9 @@ test('en: Simple at 24 °C, a long plan moves the dough into the fridge once',as
  await install(page,{bh_session_v1:JSON.stringify(s)},Z('2026-11-26T04:00'));
  await page.goto('/');
  await page.getByRole('button',{name:words.en.resume}).first().tap();
- const plan=page.locator('[data-recipe-plan-steps]:visible').first();
- await expect(plan).toBeVisible();
- const rows=(await plan.locator('li[data-line-row]').allInnerTexts()).map(t=>t.replace(/\s+/g,' ').trim());
- expect(rows.filter(t=>words.en.into.test(t)),rows.join(' | ')).toHaveLength(1);
+ // Round 64: Key times and their workload lines (see above); the 1:15am shaping time is in Preparation only.
+ const {rows,work}=await keyTimes(page);
+ expect(work.flatMap(t=>t.match(words.en.fridgeAt)??[]),work.join(' | ')).toHaveLength(1);
  expect(rows.filter(t=>words.en.out.test(t)),rows.join(' | ')).toHaveLength(1);
- expect(rows.find(t=>words.en.shape.test(t)),rows.join(' | ')).toContain('1:15am');
+ expect(work.join(' | ')).toMatch(words.en.shapeWord);
 });

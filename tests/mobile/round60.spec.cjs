@@ -56,12 +56,14 @@ for(const lang of ['en','fr']){
    await start(page,SGT('2026-12-10T10:00'),lang);
    await neapolitan(page,fr,'2026-12-11T19:30');
    // (j) Round 61h: the card became one-time pointers, seen from the start in the phone suite (round61h.spec shows them).
-   // (b) Your plan: a last row to the whole list; a row opens its step in Preparation.
+   // (b) Your plan: a last row to the whole list. Round 64 (owner): Key times rows are not taps; the link opens Preparation.
    const all=page.locator('[data-plan-all-prep]');
-   await expect(all).toHaveText(fr?/^Les \d+ étapes · Préparation →$/:/^All \d+ steps · Preparation →$/);
-   await page.locator('[data-plan-open]').first().tap();
+   await expect(all).toHaveText(fr?/^Préparation · \d+ étapes →$/:/^Preparation · \d+ steps →$/);
+   await expect(page.locator('[data-plan-open]')).toHaveCount(0);
+   await all.tap();
    await expect(page.locator('[data-prep-count-slot]')).toHaveCount(1);
-   await expect(page.locator('section[data-guide-phase="preparation"]:visible [id^="bake-step-"]').first()).toBeVisible();
+   // Round 64: the link opens Preparation's list (no step opened for the baker: rows on the Recipe are not taps).
+   await expect(page.locator('section[data-guide-phase="preparation"]:visible').first()).toBeVisible();
    // (a) Seven hours before Start Dough the one brown button goes on to Baking & serving; the bar names the step.
    await page.evaluate(()=>window.scrollTo(0,0));
    await expect(page.locator('[data-to-oven]:visible')).toBeVisible();

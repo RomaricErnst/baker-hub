@@ -89,7 +89,9 @@ for(const lang of ['en','fr']){
    await keep(page);
    const s=await stored(page);
    expect(s.kitchenTemp).toBe(20);
-   // Your plan: the spell out of the fridge reads 2 h 15 (was 5 h).
+   // The spell out of the fridge reads 2 h 15 (was 5 h). Round 64: the spells are on Preparation's line (the Recipe
+   // shows Key times), opened by the Recipe's link.
+   await page.locator('[data-plan-all-prep]:visible').tap();
    const row=page.locator('[data-line-spell-label]:visible',{hasText:L('Out of the fridge · 2 h 15','Hors du frigo · 2 h 15')}).first();
    await expect(row).toBeVisible({timeout:20000});
    await row.evaluate(e=>e.scrollIntoView({block:'center'}));await page.waitForTimeout(200);

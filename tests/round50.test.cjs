@@ -61,11 +61,10 @@ test('5: option cards and See which carry their day; one name per step; Back to 
   assert.match(guide, /`Now \$\{nowDay\}\$\{formatClock\(new Date\(now\), l\)\} · nothing to do until \$\{until\}`/);
 });
 
-test('6: the shopping line in words, the first step in brackets', () => {
+test('6: the shopping line in words (round 64: no first step in brackets, the first key time says it)', () => {
   assert.match(page, /`Shop by \$\{evening\}`/);
-  assert.match(page, /` \(first step: \$\{stepWhen\}, \$\{stepWhat\}\)`/);
-  assert.match(page, /` \(première étape : \$\{stepWhen\}, \$\{stepWhat\}\)`/);
-  assert.match(page, /\(fr\?'pétrir':'kneading'\)/);
+  assert.doesNotMatch(page, /\(first step: \$\{stepWhen\}/);
+  assert.doesNotMatch(page, /\(première étape : \$\{stepWhen\}/);
 });
 
 test('7: a biga\'s long wait is one block with its days, the busy times shaded inside it', () => {

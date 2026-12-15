@@ -123,7 +123,8 @@ test('14: the sheet names the busy time the steps fall in, counts in the singula
 });
 
 test('15–17: back to Recipe from Your plan; one cup per reader; American words and imperial running text', () => {
-  a.match(page,/prepFromRecipe\?\{label:fr\?'Retour à la recette':'Back to Recipe',onClick:\(\)=>openDestination\('recipe'\)\}/);
+  // Round 64: Back to Recipe also returns to the Recipe's scroll position (usePageTop's returnTo).
+  a.match(page,/prepFromRecipe\?\{label:fr\?'Retour à la recette':'Back to Recipe',onClick:\(\)=>\{pageScrollRestore\.current=recipeScrollRef\.current;openDestination\('recipe'\);\}\}/);
   a.equal(U.imperialRunningText('the centre reaches 96–98°C'),'the centre reaches 205–208°F');
   a.equal(U.imperialRunningText('about 1 cm deep'),'about ⅜ in deep');
   a.equal(U.imperialRunningText('Bake at 250°C / 482°F'),'Bake at 250°C / 482°F');

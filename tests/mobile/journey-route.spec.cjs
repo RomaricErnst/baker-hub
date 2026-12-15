@@ -41,7 +41,7 @@ for(const fr of [false,true])test(`${fr?'fr':'en'}: the whole route, without det
  await expect(page.getByText(L(/Use a mixer|hand kneading/,/Utiliser un robot|pétrissage à la main/)).filter({visible:true})).toHaveCount(0);
  if(await page.locator('[data-water-help]:visible').count())await expect(page.locator('[data-water-temp]:visible').first()).toContainText(L('ice','glace'));
  // The Recipe goes on to shopping and preparation; pizzas are one optional row above the bar.
- const NEXT=L('Shopping & prep →','Courses et prépa →');
+ const NEXT=L('Shopping list →','Liste de courses →');
  await expect(bar(page).getByRole('button')).toHaveText([L('‹ My choices','‹ Mes choix'),NEXT]);
  await expect(page.locator('[data-add-fillings]:visible')).toHaveText(L('Choose toppings (optional)','Choisir les garnitures (facultatif)')); // round 45 (8)
  await expect(page.locator('.bh-fillings-invitation')).toHaveCount(0);

@@ -36,7 +36,9 @@ async function recordLateFeed(page){
  await expect.poll(async()=>(await stored(page)).starterFeedRecords?.length).toBe(1);
 }
 // Read from the rows, not innerText: WebKit's innerText kept a "·" after each time that no replace removed (main 39623cd3 failed all three tests on CI).
-const planText=page=>page.locator('[data-recipe-plan-steps]:visible').first().evaluate(el=>[...el.querySelectorAll('[data-line-row]')].map(r=>{const t=r.querySelector('[data-plan-time]');const time=(t?.textContent??'').trim();const row=t?.parentElement?.textContent??'';return time+'\n'+row.slice((t?.textContent??'').length).trim();}).join('\n')+'\n'+el.textContent);
+// Round 64: the Recipe's Key times (li[data-key-time]: the time cell, then the step); a plan spanning days puts the day
+// inside the time ("Fri 8:30am"), dropped here so the time reads as before.
+const planText=page=>page.locator('[data-recipe-plan-steps]:visible').first().evaluate(el=>[...el.querySelectorAll('li[data-key-time]')].map(r=>{const t=r.querySelector('[data-plan-time]');const time=(t?.textContent??'').trim().replace(/^\S+\.? (?=\d)/,'');const label=(t?.nextElementSibling?.textContent??'').trim();return time+'\n'+label;}).join('\n')+'\n'+el.textContent);
 
 test('a refresh fed 2 h late keeps the plan: the pre-mix feed before work, the mix at 5:30pm, nothing busy',async({page})=>{
  await recordLateFeed(page);

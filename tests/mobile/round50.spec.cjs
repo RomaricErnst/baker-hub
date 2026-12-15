@@ -97,7 +97,7 @@ for(const lang of ['en','fr']){
    await page.getByRole('button',{name:L('Generate my recipe','Générer ma recette'),exact:true}).tap();
    await keep(page);
    // 6: the shopping line in words, the first step in brackets.
-   await expect(page.locator('[data-plan-cue]')).toContainText(L(/^Shop by Thursday evening \(first step: Friday \d/,/^Faites vos courses d’ici jeudi soir \(première étape : vendredi \d/));
+   await expect(page.locator('[data-plan-cue]')).toContainText(L(/^Shop by Thursday evening$/,/^Faites vos courses d’ici jeudi soir$/)); // round 64: no "(first step: …)"
    const s=await stored(page);
    // At the mix's time its card is open and due: the button says what comes after it.
    await reopenAt(page,s.startTime+5*60000,fr);

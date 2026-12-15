@@ -402,8 +402,8 @@
       "autolyse": "Rest"
     },
     "prefSteps": {
-      "makePoolish": "Make your Poolish",
-      "makeBiga": "Make your Biga",
+      "makePoolish": "Make Poolish",
+      "makeBiga": "Make Biga",
       "removePoolish": "Remove Poolish from fridge",
       "removeBiga": "Remove Biga from fridge",
       "feedStarter": "Feed your starter",
@@ -678,8 +678,8 @@
   },
   "bakeGuide": {
     "stepTitles": {
-      "makePoolish": "Make your Poolish",
-      "makeBiga": "Make your Biga",
+      "makePoolish": "Make Poolish",
+      "makeBiga": "Make Biga",
       "feedStarter": "Feed your starter",
       "mixDough": "Start Dough",
       "bulkFerm": "Let the dough rise",

@@ -2,7 +2,10 @@
 const {test,expect}=require('../../.ci-tools/node_modules/@playwright/test');
 const fs=require('node:fs'),path=require('node:path');
 
-// Round 43 (Bake Line): the starter strip of 20 Nov 2026 is the line's starter lane. Priya's bake (London 19 °C,
+// Round 64 (owner): the Recipe shows Key times; the Bake Line, its starter lane and the "Starter ready 4–7pm" line under
+// Start Dough are gone from it (the peak's consistency is checked by tests/roundtrip/peak-consistency.mjs). This spec now
+// checks Priya's Key times: the starter's first step, the last feed before mixing, Start Dough and Bake, no strip or lane.
+// Before: round 43 (Bake Line): the starter strip of 20 Nov 2026 is the line's starter lane. Priya's bake (London 19 °C,
 // fridge-kept starter, mix Fri 5:30pm, bake Sat 10:00am; fixture of the generated bake) opened on Thursday, before its
 // feeds. Under Start Dough one line says when the starter is ready ("Starter ready 4–7pm": the solver's green band
 // rounded inward to whole hours); the lane is a plain band, never a curve, and the line is aria-hidden beside the rows.
@@ -17,46 +20,33 @@ async function openRecipe(page,fr){
  await page.getByRole('button',{name:fr?'Reprendre →':'Resume →',exact:true}).tap();
  await page.locator('.bh-bake-navigator-trigger').tap();
  await page.getByRole('navigation',{name:fr?'Votre fournée':'Your bake',exact:true}).getByRole('button').filter({has:page.getByText(fr?'Recette':'Recipe',{exact:true})}).tap();
- const ready=page.locator('[data-recipe-plan] [data-line-ready]:visible');
- await expect(ready).toHaveCount(1);
- return ready;
+ const plan=page.locator('[data-recipe-plan]:visible');
+ await expect(plan.locator('li[data-key-time]').first()).toBeVisible();
+ return plan;
 }
 
-async function checkLane(page,ready,fr){
- // Under Start Dough, in its own row (clear of any busy shading), and the mix inside the ready window.
- const row=ready.locator('xpath=ancestor::li[1]');
- await expect(row).toContainText(fr?/Pétrir la pâte/:/Start Dough/);
- await expect(ready).toHaveText(fr?/^Levain prêt \d+h–\d+h$/:/^Starter ready \d+(am|pm)?–\d+(am|pm)$/);
- const [from,to,mix]=await Promise.all(['bandFrom','bandTo','mixMs'].map(k=>ready.evaluate((el,k)=>Number(el.dataset[k]),k)));
- expect(mix).toBeGreaterThanOrEqual(from);expect(mix).toBeLessThanOrEqual(to);
- // The hours named are the band rounded inward to whole hours, in the page's time zone.
- const hours=await ready.evaluate(el=>{const f=new Date(Number(el.dataset.bandFrom)),t=new Date(Number(el.dataset.bandTo));return [f.getHours()+(f.getMinutes()?1:0),t.getHours()];});
- if(fr)expect((await ready.innerText()).match(/prêt (\d+)h–(\d+)h/).slice(1).map(Number)).toEqual(hours);
- // The lane: a line and a ready band, aria-hidden; no curve, no slider, no chart.
- const line=page.locator('[data-recipe-plan] [data-bake-line]');
- await expect(line.locator('[data-line-starter="ready"]').first()).toBeAttached();
- await expect(line.locator('[data-line-starter="line"]').first()).toBeAttached();
- await expect(line.locator('svg path')).toHaveCount(0);
- await expect(line.getByRole('slider')).toHaveCount(0);
- await expect(page.locator('[data-starter-strip]')).toHaveCount(0);
- // The window is named under Start Dough (round 56: no summary sentence before the rows).
- await expect(line.locator('[data-line-ready]')).toContainText(fr?/Levain prêt \d+h–\d+h/:/Starter ready \d+(am|pm)?–\d+(am|pm)/);
+async function checkKeyTimes(page,plan,fr){
+ const keys=await plan.locator('li[data-key-time]').evaluateAll(els=>els.map(e=>e.getAttribute('data-key-time')));
+ expect(keys).toContain('mix');expect(keys.at(-1)).toBe('bake');
+ expect(keys.some(k=>/^starter-pre_mix/.test(k))).toBe(true);
+ await expect(plan.locator('li[data-key-time="mix"]')).toContainText(fr?/Pétrir la pâte|pétrissage/:/Start Dough/);
+ // No lane, strip, curve or slider on the Recipe.
+ await expect(plan.locator('[data-bake-line], [data-line-ready], [data-line-starter], [data-starter-strip], svg path')).toHaveCount(0);
+ await expect(plan.getByRole('slider')).toHaveCount(0);
  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(page.viewportSize().width);
 }
 
-test('EN 390 px: the starter lane and its ready line under Start Dough',async({page})=>{
+test('EN 390 px: Key times for a levain, no lane',async({page})=>{
  const errors=[];page.on('pageerror',e=>errors.push(e.message));
- const ready=await openRecipe(page,false);
- await checkLane(page,ready,false);
+ await checkKeyTimes(page,await openRecipe(page,false),false);
  expect(errors).toEqual([]);
 });
 
 test.describe('FR 320 px',()=>{
  test.use({viewport:{width:320,height:700}});
- test('the lane fits in French at 320 px, 24 h clock',async({page})=>{
+ test('Key times fit in French at 320 px, 24 h clock',async({page})=>{
   const errors=[];page.on('pageerror',e=>errors.push(e.message));
-  const ready=await openRecipe(page,true);
-  await checkLane(page,ready,true);
+  await checkKeyTimes(page,await openRecipe(page,true),true);
   expect(errors).toEqual([]);
  });
 });

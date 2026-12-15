@@ -126,7 +126,7 @@ for(const lang of ['en','fr']){
    for(let i=0;i<6;i++)await card.getByRole('button',{name:/^\+/}).tap();
    const over=page.locator('[data-over-pick]');
    await expect(over).toContainText(L('6 pizzas for 4 balls','6 pizzas pour 4 pâtons'));
-   const forward=page.getByRole('button',{name:L(/^Shopping & prep/,/^Courses et prépa/)}).filter({visible:true}).last();
+   const forward=page.getByRole('button',{name:L(/^Shopping list/,/^Liste de courses/)}).filter({visible:true}).last();
    await expect(forward).toBeVisible();
    await expect(page.getByRole('button',{name:L('Remove 2 pizzas','Retirer 2 pizzas'),exact:true})).toHaveCount(0);
    await forward.tap();

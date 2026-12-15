@@ -247,7 +247,7 @@ for(const fr of [false,true]){
    const card=page.getByRole('group',{name:/^Margherita(?: · \d+)?$/});
    for(let i=0;i<3;i++)await card.getByRole('button',{name:/^\+/}).tap();
    const companion=page.locator('[data-companion-action]:visible');
-   await expect(companion.getByRole('button').last()).toHaveText(L('Shopping & prep →','Courses et prépa →'));
+   await expect(companion.getByRole('button').last()).toHaveText(L('Shopping list →','Liste de courses →'));
    await section(page,fr,L('Recipe','Recette'));
    await expect(page.locator('[data-add-fillings]:visible')).toHaveText(L('Pizzas · 3 of 4 chosen','Pizzas · 3 sur 4 choisies'));
    const t=page.locator('.bh-bake-navigator-trigger:visible').first();await t.tap();
