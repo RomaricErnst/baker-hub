@@ -940,7 +940,6 @@ function RecipePlanCard({fr,locale,startAt,startLabel,startKey,startBusy=false,b
   const spans=planSpansDays(rows);
   const lastOut=[...shown].reverse().find(r=>r.keys.some(k=>k==='cold-out'||k==='cold-out-2'));
   const day=(d:Date)=>d.toLocaleDateString(fr?'fr-FR':enDateTag(),{weekday:'short'});
-  const at=(d:Date,text=formatClock(d,locale))=>spans?`${day(d)} ${text}`:text;
   // Round 65 (style pilot): times 16 px semibold in the brand brown, step names 16 px, hairline rows.
   const time={gridColumn:1,color:'var(--terra)',fontWeight:600,fontSize:17,fontVariantNumeric:'tabular-nums',whiteSpace:'nowrap'} as const;
   const eatText=!readyAt&&eatAt?(()=>{const t=formatClock(eatAt,locale);const shown=eatAt.toDateString()===bakeAt.toDateString()?t:`${day(eatAt)} ${t}`;return fr?`À table vers ${shown}`:`Eat about ${shown}`;})():null;

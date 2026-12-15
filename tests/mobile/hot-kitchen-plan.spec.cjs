@@ -16,8 +16,8 @@ async function keyTimes(page){
  const plan=page.locator('[data-recipe-plan-steps]:visible').first();
  await expect(plan).toBeVisible();
  const rows=(await plan.locator('li[data-key-time]').allInnerTexts()).map(t=>t.replace(/\s+/g,' ').trim());
- const work=await plan.locator('[data-key-workload] > .bh-visually-hidden').allTextContents();
- return {rows,work};
+ // Round 65 (owner): every hands-on step is a row of its own (no workload line).
+ return {rows,work:[]};
 }
 async function install(page,storage,at){
  await page.clock.install({time:new Date(at)});
@@ -40,9 +40,9 @@ const bakers={
   en:{shape:'7:15pm',inFridge:'7:30pm',out:'5:45pm'},fr:{shape:'19h15',inFridge:'19h30',out:'17h45'}},
 };
 const words={
- en:{fridgeAt:/(?<!starter in the )fridge at [^·|]+/g,shapeWord:/shape/,resume:/^(Resume|View ingredients)/,into:/into the fridge/i,out:/out of the fridge/i,shape:/Divide and shape/,ice:/\d\s*g ice/},
+ en:{fridgeAt:/(?<!starter in the )fridge at [^·|]+/g,shapeWord:/shape/,resume:/^(Resume|View ingredients)/,into:/into the fridge/i,out:/out of the fridge/i,shape:/Divide and shape/,ice:/\d\s*g ice/,intoRow:/into the fridge/i},
  // Round 60 (b): a row ends with the "›" that opens its step in Preparation.
- fr:{fridgeAt:/(?<!levain )au frigo à [^·|]+/g,shapeWord:/façonnage/,resume:/^(Reprendre|Voir les ingrédients)/,into:/(au réfrigérateur|au frigo)\s*›?$/i,out:/Sortir/i,shape:/Diviser et (façonner|bouler)/,ice:/\d\s*g de glace/},
+ fr:{fridgeAt:/(?<!levain )au frigo à [^·|]+/g,shapeWord:/façonnage/,resume:/^(Reprendre|Voir les ingrédients)/,into:/(au réfrigérateur|au frigo)\s*›?$/i,out:/Sortir|Sortie du frigo/i,intoRow:/au réfrigérateur|au frigo/i,shape:/Diviser et (façonner|bouler)/,ice:/\d\s*g de glace/},
 };
 for(const lang of ['en','fr'])for(const [name,b] of Object.entries(bakers)){
  test(`${lang}: ${name}'s hot-kitchen plan moves the dough into the fridge once`,async({page},info)=>{
@@ -50,17 +50,13 @@ for(const lang of ['en','fr'])for(const [name,b] of Object.entries(bakers)){
   await install(page,{bh_session_v1:JSON.stringify(b.session)},Z(b.now));
   await page.goto(lang==='fr'?'/fr':'/');
   await page.getByRole('button',{name:w.resume}).first().tap();
-  // Round 64: the Recipe shows Key times; the steps between them are one workload line ("2 folds, then shape · fridge
-  // at 12:00pm"), so one trip is: one "fridge at" in the workload lines, one take-out key time, no shaping after it.
-  // The shaping's own clock time is in Preparation's list only (checked by tests/hot-kitchen-plan.test.cjs).
-  const {rows,work}=await keyTimes(page);
-  // Round 65 (review 05): the dough's trip into the fridge before the baker's night is its own key time, else it is
-  // the one "fridge at" of the workload lines; either way one trip.
-  const intoRows=rows.filter(t=>w.into.test(t)&&!w.out.test(t)).map(t=>t.replace(/\s+/g,' '));
-  const into=[...work.flatMap(t=>t.match(w.fridgeAt)??[]),...intoRows],out=rows.filter(t=>w.out.test(t));
-  expect(into,work.join(' | ')+' || '+rows.join(' | ')).toHaveLength(1);
+  // Round 65 (owner): one Key times row per hands-on step: one row into the fridge, one take-out row (not the shaping),
+  // the shaping on its own row.
+  const {rows}=await keyTimes(page);
+  const into=rows.filter(t=>w.intoRow.test(t)&&!w.out.test(t)),out=rows.filter(t=>w.out.test(t));
+  expect(into,rows.join(' | ')).toHaveLength(1);
   expect(out,rows.join(' | ')).toHaveLength(1);
-  expect(work.join(' | ')).toMatch(w.shapeWord);
+  expect(rows.join(' | ')).toMatch(w.shape);
   expect(into[0]).toContain(times.inFridge);
   expect(out[0]).toContain(times.out);
   expect(out[0]).not.toMatch(w.shape);
@@ -79,8 +75,9 @@ test('en: Simple at 24 °C, a long plan moves the dough into the fridge once',as
  await page.goto('/');
  await page.getByRole('button',{name:words.en.resume}).first().tap();
  // Round 64: Key times and their workload lines (see above); the 1:15am shaping time is in Preparation only.
- const {rows,work}=await keyTimes(page);
- expect(work.flatMap(t=>t.match(words.en.fridgeAt)??[]),work.join(' | ')).toHaveLength(1);
+ // Round 65 (owner): one row per hands-on step.
+ const {rows}=await keyTimes(page);
+ expect(rows.filter(t=>words.en.intoRow.test(t)&&!words.en.out.test(t)),rows.join(' | ')).toHaveLength(1);
  expect(rows.filter(t=>words.en.out.test(t)),rows.join(' | ')).toHaveLength(1);
- expect(work.join(' | ')).toMatch(words.en.shapeWord);
+ expect(rows.join(' | ')).toMatch(words.en.shape);
 });

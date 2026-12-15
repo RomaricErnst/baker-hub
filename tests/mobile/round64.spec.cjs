@@ -51,7 +51,9 @@ async function backKeepsScroll(page,fr){
  await page.waitForTimeout(300);
  const y=await page.evaluate(()=>window.scrollY);
  expect(y).toBeGreaterThan(100);
- await p.locator('[data-plan-all-prep]').tap();
+ // Round 65: with a row per step the link sits under the fixed bottom bar at this scroll; a tap there would first scroll
+ // the page (Playwright), so the link is pressed where it is.
+ await p.locator('[data-plan-all-prep]').evaluate(e=>e.click());
  await expect(page.locator('[data-recipe-plan]:visible')).toHaveCount(0);
  await page.getByRole('button',{name:fr?'Retour à la recette':'Back to Recipe'}).filter({visible:true}).first().tap();
  await expect(plan(page)).toBeVisible();
@@ -113,8 +115,10 @@ for(const lang of ['en','fr']){
     const keys=await keyTimesShape(page,fr);
     expect(keys[0]).toBe('preferment');expect(keys).toContain('mix');expect(keys.at(-1)).toBe('bake');
     expect(keys.some(k=>/^cold-out/.test(k))).toBe(true);
-    for(const tx of await plan(page).locator('[data-plan-time]').allInnerTexts())expect(tx).toMatch(L(/^(Mon|Tue|Wed|Thu|Fri|Sat|Sun) /,/^(lun|mar|mer|jeu|ven|sam|dim)\. /));
-    await expect(plan(page).locator('[data-key-workload]').first()).toContainText(L(/fold/,/rabat/));
+    // Round 65 (owner): the day shows where it changes from the row above (always on the first row).
+    const times=await plan(page).locator('[data-plan-time]').allInnerTexts();
+    expect(times[0]).toMatch(L(/^(Mon|Tue|Wed|Thu|Fri|Sat|Sun) /,/^(lun|mar|mer|jeu|ven|sam|dim)\. /));
+    await expect(plan(page).locator('[data-key-folds]').first()).toContainText(L(/fold/,/rabat/)) /* round 65: the folds are one row */;
     await plan(page).locator('[data-plan-all-prep]').tap();
     await expect(page.locator('body')).not.toContainText('Make your');
     if(!fr)await expect(page.getByText('Make Poolish').filter({visible:true}).first()).toBeVisible();

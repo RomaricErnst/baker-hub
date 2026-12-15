@@ -53,7 +53,7 @@ for(const lang of ['en','fr']){
    const reserve=page.locator('[data-water-reserve]:visible').first();
    await expect(reserve).toBeVisible({timeout:20000});
    // Round 65 (review 09/10): the second of two numbered parts of the same water.
-   await expect(reserve).toHaveText(fr?/^2 · Commencez avec \d+\s?g ; gardez \d+\s?g, à ajouter seulement si la pâte tient$/:/^2 · Start with \d+\s?g; hold back \d+\s?g, to add only if the dough holds$/);
+   await expect(reserve).toHaveText(fr?/^Commencez avec \d+\s?g · gardez \d+\s?g, à ajouter seulement si la pâte tient$/:/^Start with \d+\s?g · keep \d+\s?g back, add only if the dough holds$/) /* round 65 (owner) */;
    await reserve.evaluate(e=>e.scrollIntoView({block:'center'}));await page.waitForTimeout(200);
    await page.screenshot({path:test.info().outputPath(`water-reserve-${lang}.png`)});
    expect(await overflow(page)).toBeLessThanOrEqual(1);

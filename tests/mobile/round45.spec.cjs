@@ -84,7 +84,8 @@ for(const lang of ['en','fr']){
    // 4: only a tapped preferment is remembered as the baker's choice.
    expect((await lastStore(page)).prefChosenPizza).toBe('poolish');
    // 6: 28 °C with a spiral: ice, not most of the water from the fridge.
-   await expect(page.getByText(L(/^\d+ g room-temperature water \+ \d+ g ice/,/^\d+\s?g d’eau à température ambiante \+ \d+\s?g de glace/)).first()).toBeVisible();
+   // Round 65 (owner): the water's one step with its ice.
+   await expect(page.getByText(L(/^Mix \d+ g water at \d+°C \+ \d+ g ice — let it melt$/,/^Mélangez \d+\s?g d’eau à \d+\s?°C et \d+\s?g de glace, laissez fondre$/)).first()).toBeVisible();
    await expect(page.getByText(L(/from the fridge \+/,/sortis du réfrigérateur \+/))).toHaveCount(0);
    // 7: the time editor.
    const edit=page.locator('[data-plan-edit]');

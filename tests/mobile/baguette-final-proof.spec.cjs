@@ -34,7 +34,8 @@ test('Thomas, baguettes at 20 °C: out of the fridge at 9h30, a short apprêt, t
  const work=(await plan.locator('[data-key-workload] > .bh-visually-hidden').allTextContents()).join(' | ');
  // Round 65 (review 05): the dough into the fridge before the night (23h15) is its own key time.
  await expect(plan.locator('li[data-key-time]').filter({hasText:'23h15'})).toContainText(/réfrigérateur/);
- expect(work).toContain('préchauffage à 11h30');
+ // Round 65 (owner): the preheat is its own row.
+ await expect(plan.locator('li[data-key-time]').filter({hasText:'11h30'})).toContainText(/Préchauff/);
  // The yeast is re-solved for the shorter warm tail: 1,7 g → 1,8 g instant (5,2 → 5,3 g fresh) on main → here.
  // Round 7 Fine-tune: the 1.5 % bowl-loss margin adds dough, so 5,3 → 5,4 g fresh.
  // Round 8 (flour): the yeast is no longer divided again by the bread flour's tolerance (0.9) at a fixed plan: 5,4 → 4,8 g fresh.
