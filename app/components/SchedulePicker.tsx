@@ -7892,9 +7892,8 @@ function FermentedSchedulePicker({ onPlanSearchingChange, starterLocationAnswere
     // Whichever pass found the requested bake's plan, a lighter run-up is preferred when it fits, and in Simple a
     // mix whose dough goes into the fridge once (oneTripLevain).
     const lighter=function*(plan:ReturnType<typeof evaluateStarterCandidate>|null):SearchWork<ReturnType<typeof evaluateStarterCandidate>|null>{
-      if(!plan||!ratios||probeRatioRef.current!==null||revivalRetryRef.current)return plan;
-      const one=(yield* oneTripLevainG(plan,pins,candidateBlocks,preserveStorage,candidateBake))??plan;
-      return (yield* eveningRevivalG(one,pins,candidateBlocks,preserveStorage,candidateBake,holdRatio))??one;
+      if(!plan||!ratios)return plan;
+      return yield* lighterRunUpG(plan,pins,candidateBlocks,preserveStorage,candidateBake,holdRatio);
     };
     if(found&&ratios&&probeRatioRef.current===null&&!revivalRetryRef.current)return yield* lighter(found);
     if(found||!ratios||probeRatioRef.current!==null||revivalRetryRef.current)return found;
@@ -7917,6 +7916,16 @@ function FermentedSchedulePicker({ onPlanSearchingChange, starterLocationAnswere
       }
     }finally{revivalRetryRef.current=false;}
     return yield* lighter(fallback);
+  }
+
+  /** The plan the requested bake's search settles on from its pass-A plan: a lighter run-up when one fits, and in Simple a
+   *  mix whose dough goes into the fridge once (oneTripLevain, eveningRevival). Round 66 (O2): the later-bake search runs
+   *  it too, so a suggested bake shows the plan that choosing it gives (the sheet said "first step Wed 9:15pm", the
+   *  plan then started Fri 9:15pm). */
+  function* lighterRunUpG(plan:ReturnType<typeof evaluateStarterCandidate>,pins:StarterPins,candidateBlocks:AvailabilityBlock[],preserveStorage:boolean,candidateBake:Date,holdRatio:boolean):SearchWork<ReturnType<typeof evaluateStarterCandidate>>{
+    if(probeRatioRef.current!==null||revivalRetryRef.current)return plan;
+    const one=(yield* oneTripLevainG(plan,pins,candidateBlocks,preserveStorage,candidateBake))??plan;
+    return (yield* eveningRevivalG(one,pins,candidateBlocks,preserveStorage,candidateBake,holdRatio))??one;
   }
 
   /** The starter and dough steps of a plan inside the baker's busy times (rule E1, as the sheet counts them). */
@@ -9090,7 +9099,9 @@ function FermentedSchedulePicker({ onPlanSearchingChange, starterLocationAnswere
         // The default levain % and the established search first: whatever it finds at a bake is that bake's plan.
         probeBulkFactorRef.current=autoStarterPct!=null&&!holdStarterPct?1:starterBulkFactor;
         try{
-        const checked=yield* searchStarterCandidateG({mix:null,feed:null,refresh:null},candidateBlocks,false,bake);
+        const found0=yield* searchStarterCandidateG({mix:null,feed:null,refresh:null},candidateBlocks,false,bake);
+        // Round 66 (O2): the plan choosing this bake gives (the replan's lighter run-up), never a plan it replaces.
+        const checked=found0?.valid?yield* lighterRunUpG(found0,{mix:null,feed:null,refresh:null},candidateBlocks,false,bake,false):found0;
         // Never a suggestion with a hands-on step in the night the baker did not declare free (round 25).
         if(checked?.valid&&!starterPlanNightSteps(checked,candidateBlocks).length){
           found.push({start:checked.probe.start,bake,prefHours:prefOffsetH,blocks:chronologicalBlocks(candidateBlocks),starter:checked});
