@@ -478,16 +478,6 @@ export function fmtCardDT(d: Date, isFr = false): string {
 const STARTER_QUARTER_MS = 15 * 60000;
 const ceilQuarterMs = (ms: number) => Math.ceil(ms / STARTER_QUARTER_MS) * STARTER_QUARTER_MS;
 const floorQuarterMs = (ms: number) => Math.floor(ms / STARTER_QUARTER_MS) * STARTER_QUARTER_MS;
-// Round 61e (item 2): the dough weights of a Path B mix's two quarters, kept across solves (the searches solve the same
-// bake many times); busy times by identity.
-const QUARTER_MIX_WEIGHTS = new Map<string, number>();
-const BLOCK_IDS = new WeakMap<object, number>();
-let blockIdSeq = 0;
-function blocksCacheId(blocks: object): number {
-  let id = BLOCK_IDS.get(blocks);
-  if (id == null) { id = ++blockIdSeq; BLOCK_IDS.set(blocks, id); }
-  return id;
-}
 // Round 61e (item 2): a starter time derived from a peak (Path B's mix at the pre-mix peak, a fridge-in at a refresh peak)
 // sits on the quarter hour, the time the plan shows (starterStepShownTime, peakAround), and is judged there: Dana's mix read
 // "7:14am" and her fridge-in at 6:59 was shown 7:00 and marked "(asleep)". The peak itself (bell, card, scoring) is
@@ -2409,6 +2399,9 @@ function FermentedSchedulePicker({ onPlanSearchingChange, starterLocationAnswere
   const revivalRetryRef = useRef(false);
   // Round 29 (B1): the after-work fridge hold for a counter starter, only once every earlier pass found nothing.
   const holdLaterRef = useRef(false);
+  // Round 61e/62: the dough weights of a mix's quarters, kept across this picker's solves (the searches solve the same bake
+  // many times); one per picker (round 62: a module-wide map made a bake's plan depend on the bakes planned before it).
+  const quarterMixWeightsRef = useRef(new Map<string, number>());
   // Round 62: the counter starter's deferred depletion, forced on or off by a search (night rule) or a remount's re-derivation.
   const deferModeRef = useRef<'auto' | 'on' | 'off'>('auto');
   // Round 62: with the depletion deferred, candidates with more undeclared night steps than this are not valid (night rule).
@@ -5244,6 +5237,9 @@ function FermentedSchedulePicker({ onPlanSearchingChange, starterLocationAnswere
     }
     // Starter steps (feeds, fridge moves) are judged without another bake's hands-on time (round 28, B1).
     const starterBlocks = starterBusyBlocks(effectiveBlocks);
+    // Round 62: the dough-weight caches are keyed by the busy times' content (a blocks array can be the same object with
+    // other times, which left a weight from another bake: path-independence harness), and the clock.
+    const blocksKey = effectiveBlocks.map(b => `${+b.from}-${+b.to}-${b.label ?? ''}-${(b.coveredActions ?? []).map(c => c.id + c.at).join('+')}-${b.fridgeRemoval ? b.fridgeRemoval.at : ''}`).join(';');
     function inBlockerMs(timeMs: number): boolean {
       return isTimeBlocked(timeMs, starterBlocks);
     }
@@ -5280,8 +5276,8 @@ function FermentedSchedulePicker({ onPlanSearchingChange, starterLocationAnswere
     }
     function doughNightSteps(mix: number): number {
       if (mix >= bakeMs) return Infinity;
-      const key = ['n', mix, bakeMs, blocksCacheId(effectiveBlocks), kitchenTemp, preheatMin, mixerType, styleKey, numItems ?? 4, mixingBatches, solverBulkFactor(), planLadder].join('|');
-      const hit = QUARTER_MIX_WEIGHTS.get(key);
+      const key = ['n', mix, bakeMs, blocksKey, Math.floor(Date.now() / 60000), kitchenTemp, preheatMin, mixerType, styleKey, numItems ?? 4, mixingBatches, solverBulkFactor(), planLadder].join('|');
+      const hit = quarterMixWeightsRef.current.get(key);
       if (hit != null) return hit;
       let n = Infinity;
       try {
@@ -5289,14 +5285,14 @@ function FermentedSchedulePicker({ onPlanSearchingChange, starterLocationAnswere
           mixingBatches, true, solverBulkFactor(), undefined, planLadder).availabilityActions ?? [];
         n = newNightHandsOn(acts.filter(a => +a.at >= Date.now()), effectiveBlocks).length;
       } catch { /* no plan at this mix */ }
-      if (QUARTER_MIX_WEIGHTS.size > 4000) QUARTER_MIX_WEIGHTS.clear();
-      QUARTER_MIX_WEIGHTS.set(key, n);
+      if (quarterMixWeightsRef.current.size > 4000) quarterMixWeightsRef.current.clear();
+      quarterMixWeightsRef.current.set(key, n);
       return n;
     }
     function quarterMixWeight(mix: number): number {
       if (mix >= bakeMs) return Infinity;
-      const key = [mix, bakeMs, blocksCacheId(effectiveBlocks), kitchenTemp, preheatMin, mixerType, styleKey, numItems ?? 4, mixingBatches, solverBulkFactor(), planLadder].join('|');
-      const hit = QUARTER_MIX_WEIGHTS.get(key);
+      const key = [mix, bakeMs, blocksKey, kitchenTemp, preheatMin, mixerType, styleKey, numItems ?? 4, mixingBatches, solverBulkFactor(), planLadder].join('|');
+      const hit = quarterMixWeightsRef.current.get(key);
       if (hit != null) return hit;
       let weight = Infinity;
       try {
@@ -5304,8 +5300,8 @@ function FermentedSchedulePicker({ onPlanSearchingChange, starterLocationAnswere
           mixingBatches, true, solverBulkFactor(), undefined, planLadder).availabilityActions ?? [];
         weight = newNightHandsOn(acts, effectiveBlocks).length + findAvailabilityConflicts(acts, effectiveBlocks).length;
       } catch { /* no plan at this mix */ }
-      if (QUARTER_MIX_WEIGHTS.size > 4000) QUARTER_MIX_WEIGHTS.clear();
-      QUARTER_MIX_WEIGHTS.set(key, weight);
+      if (quarterMixWeightsRef.current.size > 4000) quarterMixWeightsRef.current.clear();
+      quarterMixWeightsRef.current.set(key, weight);
       return weight;
     }
     // POLICY (Jul 2026): blockers bind the present too. Planning from inside
@@ -5369,6 +5365,8 @@ function FermentedSchedulePicker({ onPlanSearchingChange, starterLocationAnswere
     // its dough has fewer steps in busy times or in the night (winnerMixHBF, the 61e measure, two dough builds per
     // solve). The peak (bell, card, scoring) is unchanged.
     function mixQuarters(cand: Candidate): number[] {
+      // Owner decision 2 (15 Dec): a counter starter in a hot kitchen keeps main's plan exactly, its mix included.
+      if (starterLocation === 'rt' && kitchenTemp >= 28) return [];
       const mixMs = bakeMs - cand.mixHBF * 3600000;
       const lo = floorQuarterMs(mixMs), hi = ceilQuarterMs(mixMs);
       if (lo === hi) return [];

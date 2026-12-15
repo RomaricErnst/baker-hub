@@ -133,7 +133,7 @@ test('night rule: among equal clear winners of a deferred plan, the mix whose do
 });
 
 test('(b) every winner\'s mix goes on a quarter hour that keeps its pill and stays out of busy times', () => {
-  assert.match(picker, /function mixQuarters\(cand: Candidate\): number\[\] \{/);
+  assert.match(picker, /function mixQuarters\(cand: Candidate\): number\[\] \{\s+\/\/ Owner decision 2[^\n]*\n\s+if \(starterLocation === 'rt' && kitchenTemp >= 28\) return \[\];/);
   assert.match(picker, /if \(inBlocker\(hbf\) \|\| starterScore\(hbf, cand\.peakHBF\) < cand\.sscore\) return false;\s+return roomBand\(\{ \.\.\.cand, mixHBF: hbf \}, adjPeakH\)\.sscore >= cand\.sscore;/);
   // Judged on the nearest qualifying quarter (cheap, every candidate); the winner may take the other for its dough.
   assert.match(picker, /function shownMixHBF\(cand: Candidate\): number \{\s+if \(targetMixTime\) return cand\.mixHBF;/);
