@@ -69,6 +69,10 @@ interface RecipeOutputProps extends WaterSettingsProps {
   starterEvents?: StarterEvent[];
   /** Another live bake builds its levain from the same feed (one jar, two bakes; page.tsx sharedFeedNote). */
   sharedStarterFeed?: SharedFeedNote | null;
+  /** Round 66: no shared feed, and the other bake uses the jar while this plan feeds it (jarClashWith): one quiet line. */
+  jarClash?: string | null;
+  /** Round 66: the jar follows another bake until its mix (jarHandoverFor): its feeds before then, with that bake's amounts. */
+  jarSteps?: { before: number; need: { mid: number; max: number } } | null;
   mixingTime?: Date;
   feedTime?: Date | null;
   feed2Time?: Date | null;
@@ -277,7 +281,11 @@ function InfoCard({
 
 
 // ── Starter prep card ─────────────────────────
-type SharedFeedNote = { at: number; line: string; seed: number; flour: number; water: number; ratio: number; keep: number; otherName?: string };
+type SharedFeedNote = { at: number; line: string; seed: number; flour: number; water: number; ratio: number; keep: number; otherName?: string;
+  /** Round 66: the leading bake's levain, which sizes the jar's feeds before the shared one on both bakes. */
+  jarNeed?: { mid: number; max: number };
+  /** Round 66: "the pizza dough", where this bake's levain goes. */
+  dough?: string };
 /** The jar's rest after the dough takes its levain; with a shared feed, after both bakes (round 23, item 3). */
 function jarRestLine(fr: boolean, grams: string, shared: boolean): string {
   return shared
@@ -285,7 +293,7 @@ function jarRestLine(fr: boolean, grams: string, shared: boolean): string {
     : (fr ? `Gardez le reste dans le bocal (${grams}) pour la prochaine fois` : `Keep the rest in the jar (${grams}) for next time`);
 }
 function StarterPrepCard({
-  sourdough, feedTime, feed2Time, fridgeOutTime, starterEvents = [], sharedStarterFeed, mixingTime,
+  sourdough, feedTime, feed2Time, fridgeOutTime, starterEvents = [], sharedStarterFeed, jarClash, jarSteps, mixingTime,
   starterPeakTime, planningMode, usingPeak2,
   feedRatio, starterLocation, locale, simple = false, timesOnPlan = false,
 }: {
@@ -296,6 +304,9 @@ function StarterPrepCard({
   sourdough: { starterGramsMid: number; starterGramsMin: number; starterGramsMax: number } | null;
   starterEvents?: StarterEvent[];
   sharedStarterFeed?: SharedFeedNote | null;
+  jarClash?: string | null;
+  /** Round 66: the jar follows another bake until its mix (jarHandoverFor): its feeds before then, with that bake's amounts. */
+  jarSteps?: { before: number; need: { mid: number; max: number } } | null;
   mixingTime?: Date;
   feedTime?: Date | null;
   feed2Time?: Date | null;
@@ -332,8 +343,12 @@ function StarterPrepCard({
   const cupsOf = (kind: 'starter' | 'flour', g: number) => kind === 'flour' ? flourCups(g, m.units, locale) : starterCups(g, m.units, locale);
   // Round 42 (9): weight first with Cups on; the cups follow it.
   const jarAmount = (g: number) => noScale ? `${g} g (≈ ${starterCups(g, m.units, locale)})` : `${g} g`;
-  function describeFeed(ratio = feedRatio ?? 1) {
-    const {seed, flour, water, total} = starterBuild(sourdough!.starterGramsMid, sourdough!.starterGramsMax, ratio);
+  function describeFeed(ratio = feedRatio ?? 1, at?: Date) {
+    // One jar, two bakes (round 66): a feed of the jar before the shared one is the leading bake's, with its amounts on
+    // both bakes (one number per feed).
+    const jar = sharedStarterFeed?.jarNeed && at && +at < sharedStarterFeed.at ? sharedStarterFeed.jarNeed
+      : jarSteps && at && +at < jarSteps.before ? jarSteps.need : null;
+    const {seed, flour, water, total} = jar ? starterBuild(jar.mid, jar.max, ratio) : starterBuild(sourdough!.starterGramsMid, sourdough!.starterGramsMax, ratio);
     const how = ratio === 1 ? (isFr ? 'Même poids de levain, farine et eau' : 'Equal weights of starter, flour and water')
       : (isFr ? `${ratio} fois plus de farine et d’eau que de levain` : `${ratio} times as much flour and water as starter`);
     if (noScale) {
@@ -392,25 +407,30 @@ function StarterPrepCard({
       <div data-starter-amount style={{fontSize:16,fontWeight:600,color:'var(--char)'}}>
         {/* What is left in the jar after the dough takes its share (17 Nov review: "keep 22 g" of a 150 g build). */}
         {/* Round 15 (item 5): it says where the rest stays (a shared jar read "keep the rest" as the dough's). */}
-        {isFr ? `${jarAmount(sourdough.starterGramsMid)} pour la pâte · ` : `${jarAmount(sourdough.starterGramsMid)} for the dough · `}{/* With a shared feed, what stays after both bakes (round 23, item 3; the Levain row says it with jarRestLine). */}{sharedStarterFeed
+        {/* Round 66: with a shared feed, which dough this levain goes in ("105 g goes in the pizza dough"). */}
+        {sharedStarterFeed?.dough ? (isFr ? `${jarAmount(sourdough.starterGramsMid)} vont dans ${sharedStarterFeed.dough} · ` : `${jarAmount(sourdough.starterGramsMid)} goes in ${sharedStarterFeed.dough} · `)
+          : isFr ? `${jarAmount(sourdough.starterGramsMid)} pour la pâte · ` : `${jarAmount(sourdough.starterGramsMid)} for the dough · `}{/* With a shared feed, what stays after both bakes (round 23, item 3; the Levain row says it with jarRestLine). */}{sharedStarterFeed
           ? (isFr ? `après les deux fournées, il reste ${jarAmount(starterLeft)} dans le bocal` : `after both bakes, ${jarAmount(starterLeft)} stays in the jar`)
           /* Round 65 (review 11): one split, "45 g for the dough · 39 g stays in the jar". */
           : (isFr ? `${jarAmount(starterLeft)} restent dans le bocal` : `${jarAmount(starterLeft)} stays in the jar`)}
       </div>
+
+      {/* Round 66: the other bake uses the jar while this plan feeds it (no shared feed was possible). */}
+      {jarClash && <div data-jar-clash style={{fontSize:14,color:'var(--ash)'}}>{jarClash}</div>}
 
       {/* Scheduled timeline */}
       {hasSchedule && (
         <div style={{ display:'flex', flexDirection:'column', gap: '8px' }}>
           {timesOnPlan && events.filter(event => ['refresh','intermediate_refresh','pre_mix'].includes(event.kind) && !event.isPast).map((event,index) => <div style={rowStyle} key={`${event.kind}:${index}`} data-starter-feed-row>
             <div style={labelStyle}>{starterFeedLabelFor(event, events, isFr) ?? eventLabels[event.kind]}</div>
-            <div style={{...noteStyle,fontSize:14,color:'var(--char)'}} data-starter-feed-line>{sharedStarterFeed && +event.time === sharedStarterFeed.at ? sharedStarterFeed.line : describeFeed(event.feedingRatio)}</div>
+            <div style={{...noteStyle,fontSize:14,color:'var(--char)'}} data-starter-feed-line>{sharedStarterFeed && +event.time === sharedStarterFeed.at ? sharedStarterFeed.line : describeFeed(event.feedingRatio, event.time)}</div>
           </div>)}
           {!timesOnPlan && events.length > 0 && events.map((event,index) => <div style={rowStyle} key={`${event.kind}:${index}`}>
             <div style={labelStyle}>{starterFeedLabelFor(event, events, isFr) ?? eventLabels[event.kind]}</div>
             {/* Fridge steps on the plan's quarter-hour grid (round 8, S8: "8:02am"). */}
             <div style={valueStyle}>{fmtFull(starterStepShownTime(event))}</div>
             {/* The feed shared with another bake: one feed, both amounts (round 8, S6). */}
-            {['refresh','intermediate_refresh','pre_mix'].includes(event.kind) && <div style={noteStyle} data-starter-feed-line>{sharedStarterFeed && +event.time === sharedStarterFeed.at ? sharedStarterFeed.line : describeFeed(event.feedingRatio)}</div>}
+            {['refresh','intermediate_refresh','pre_mix'].includes(event.kind) && <div style={noteStyle} data-starter-feed-line>{sharedStarterFeed && +event.time === sharedStarterFeed.at ? sharedStarterFeed.line : describeFeed(event.feedingRatio, event.time)}</div>}
             {event.bellPeakTime && event.kind !== 'known_peak' && <div style={noteStyle}>{isFr ? 'Pic de ce rafraîchi ' : 'This feed peaks '}{peakAround(event.bellPeakTime, isFr, { day: true })}</div>}
             {['fridge_in','fridge_out'].includes(event.kind) && event.cardNote && <div style={noteStyle}>{event.cardNote}</div>}
           </div>)}
@@ -495,7 +515,7 @@ function StarterPrepCard({
 export default function RecipeOutput({
   result, numItems, itemWeight, styleName, styleKey, mixerType, kitchenTemp, fridgeTemp = 6, fermEquivHours, totalColdHours = 0, mode = 'simple', view = { pct: false, cups: false }, onViewChange, onAdjustPct, onUndoAdjust, bakeType = 'pizza', ovenType = null, prefermentType,
   saveStatus, onSave, wastePct, flourBlend, explicitFlour = false, units,
-  starterEvents, sharedStarterFeed, mixingTime, feedTime, feed2Time, fridgeOutTime, starterPeakTime, planningMode, usingPeak2, feedRatio, starterLocation, starterTimesOnPlan = false,
+  starterEvents, sharedStarterFeed, jarClash, jarSteps, mixingTime, feedTime, feed2Time, fridgeOutTime, starterPeakTime, planningMode, usingPeak2, feedRatio, starterLocation, starterTimesOnPlan = false,
   entryNote = null, onGramsChange, afterIngredients, mixerConfirmed=false, onEditSetup, bigaFlourNote, onSeePoolish, onShare, measuredWaterTemp, onMeasuredWaterTempChange, waterMethod, onWaterMethodChange, spiralIceConfirmed, onSpiralIceConfirmedChange, mixerCapacityG, mixingBatches, onMixingBatchesChange, waterSource, onWaterSourceChange,
 }: RecipeOutputProps) {
   const t = useTranslations();
@@ -1210,6 +1230,8 @@ export default function RecipeOutput({
             sourdough={sourdough}
             starterEvents={starterEvents}
             sharedStarterFeed={sharedStarterFeed}
+            jarClash={jarClash}
+            jarSteps={jarSteps}
             mixingTime={mixingTime}
             feedTime={feedTime}
             feed2Time={feed2Time}

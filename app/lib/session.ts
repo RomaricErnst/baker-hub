@@ -202,6 +202,9 @@ export interface SessionData {
     hasPreferment?: boolean;
     totalIngredients?: { yeast?: number };
     timelineSteps?: Array<{ id: string; time: number; label: string }>;
+    /** Round 66: the dough's hands-on steps as the plan times them (availabilityActions: id, start, end when it lasts),
+     *  so another sourdough bake reads this bake's busy minutes, not the timeline's allowances (otherBakeHandsOnBlocks). */
+    handsOn?: Array<{ id: string; at: number; end?: number }>;
     /** Round 61 (item 1): the dough's phases with their stage names, for Maestro on the finished bake (`maestroPhases`). */
     phases?: string;
   } | null;

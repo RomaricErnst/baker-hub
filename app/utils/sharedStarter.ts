@@ -50,6 +50,9 @@ export interface SharedStarterFeed {
   first: { name: string; grams: number; bakeAt?: number };
   second: { name: string; grams: number; bakeAt?: number };
   build: { seed: number; flour: number; water: number; total: number };
+  /** Round 66: the levain the leading bake's dough takes. The jar's feeds before the shared one are the leading bake's,
+   *  sized for it: both bakes show them with these amounts (one number per feed). */
+  leaderNeed: { mid: number; max: number };
 }
 
 /** The feed both bakes can use, or null. The earlier pre-mix feed is kept; the later bake shares it when its
@@ -62,7 +65,7 @@ export function sharedStarterFeedFor(own: StarterUse, others: readonly StarterUs
   let best: { other: StarterUse; gap: number } | null = null;
   for (const other of others) {
     if (other.id === own.id || !(other.mixAt > now) || !(other.peakAt > other.feedAt)) continue;
-    const ownFirst = own.feedAt < other.feedAt || (own.feedAt === other.feedAt && own.id < other.id);
+    const ownFirst = feedsFirst(own, other);
     const [early, late] = ownFirst ? [own, other] : [other, own];
     const plannedBefore = (use: StarterUse) => use.createdAt != null && use.createdAt < early.feedAt;
     if (!(early.feedAt > now) && !(plannedBefore(early) && plannedBefore(late))) continue;
@@ -73,7 +76,7 @@ export function sharedStarterFeedFor(own: StarterUse, others: readonly StarterUs
   }
   if (!best) return sameFeedFor(own, others, now);
   const other = best.other;
-  const leads = own.feedAt < other.feedAt || (own.feedAt === other.feedAt && own.id < other.id);
+  const leads = feedsFirst(own, other);
   const [early, late] = leads ? [own, other] : [other, own];
   const ratio = early.ratio;
   // Each dough's own build at the kept feed's ratio, then one feed of both.
@@ -84,7 +87,87 @@ export function sharedStarterFeedFor(own: StarterUse, others: readonly StarterUs
     keep: Math.max(0, total - early.need.mid - late.need.mid),
     first: { name: early.name, grams: a.total, bakeAt: early.bakeAt }, second: { name: late.name, grams: b.total, bakeAt: late.bakeAt },
     build: { seed: a.seed + b.seed, flour: a.flour + b.flour, water: a.water + b.water, total },
+    leaderNeed: early.need,
   };
+}
+
+/** Which of two bakes leads a shared feed: the earlier feed; at the same feed (round 66: the bake planned second builds
+ *  its levain from the first bake's pre-mix feed, at its very time) the bake planned first, so the bake already planned
+ *  keeps its plan and the new one follows it; then the id, as before. */
+function feedsFirst(a: StarterUse, b: StarterUse): boolean {
+  if (a.feedAt !== b.feedAt) return a.feedAt < b.feedAt;
+  const ca = a.createdAt ?? Infinity, cb = b.createdAt ?? Infinity;
+  return ca !== cb ? ca < cb : a.id < b.id;
+}
+
+/** Round 66 (T2, one jar for two sourdough bakes): another live bake's pre-mix feed still ahead, as the planner reads it.
+ *  A new bake whose mix falls in its ready window (mixNearPeak on that feed's own rise, as sharedStarterFeedFor pairs
+ *  them) builds its levain from that feed. */
+export interface JarFeed { at: number; peakAt: number; ratio: number;
+  /** The other bake (StarterUse id). */
+  id?: string;
+  /** That bake's busy times by its own steps' minutes (otherBakeHandsOnBlocks) and their label: when this bake shares the
+   *  feed, they stand for that bake's busy times (its whole evening was busy), so the two doughs can be mixed one after
+   *  the other. Absent for a bake saved without its steps. */
+  label?: string;
+  busy?: { from: Date; to: Date; label: string }[] }
+/** The other bakes' pre-mix feeds still ahead (none with no other sourdough bake: rule B). */
+export function jarFeedsAhead(others: readonly StarterUse[], now: number): JarFeed[] {
+  return others.filter(o => o.feedAt > now && o.peakAt > o.feedAt && o.mixAt > now)
+    .map(o => ({ at: o.feedAt, peakAt: o.peakAt, ratio: o.ratio, id: o.id }) as JarFeed).sort((a, b) => a.at - b.at);
+}
+/** A mix in that feed's ready window, after the feed. */
+export function mixSharesJarFeed(mixMs: number, feed: JarFeed): boolean {
+  return mixMs > feed.at && mixNearPeak(mixMs, feed.peakAt, (feed.peakAt - feed.at) / 3600000);
+}
+
+/** Round 66 (T2): the jar passes from the other bake to this one at the other bake's mix. No shared feed, but this
+ *  plan's starter steps up to that mix run beside the other bake's (two chains on one jar), while its own levain feeds
+ *  come after it: the jar then follows the other bake's plan until its mix (the other bake takes its levain, the rest
+ *  stays in the jar) and this plan's own steps after. Faithful only when the jar is in the state this plan assumed at
+ *  that moment: its last feed before the other bake's mix within an hour of the other bake's pre-mix feed, at the same
+ *  ratio. The bake planned second only; null otherwise. Display only: the plan itself is unchanged. */
+export function jarHandoverFor(own: { feeds: readonly { at: number; ratio: number }[]; mixAt: number; createdAt?: number }, others: readonly StarterUse[], now: number): { otherId: string; until: number } | null {
+  for (const other of others) {
+    if (!(other.mixAt > now) || !(own.mixAt > other.mixAt) || !(other.feedAt > now)) continue;
+    if (own.createdAt != null && other.createdAt != null && own.createdAt < other.createdAt) continue;
+    const after = own.feeds.filter(f => f.at > other.mixAt && f.at < own.mixAt);
+    const before = own.feeds.filter(f => f.at >= now && f.at <= other.mixAt).sort((a, b) => a.at - b.at);
+    const last = before.at(-1);
+    if (!after.length || !last) continue;
+    if (Math.abs(last.at - other.feedAt) > HANDOVER_MS || last.ratio !== other.ratio) continue;
+    return { otherId: other.id, until: other.mixAt };
+  }
+  return null;
+}
+const HANDOVER_MS = 60 * 60000;
+
+/** The starter steps a bake shows when the jar passes to it at the other bake's mix (jarHandoverFor): the jar's own steps
+ *  before that mix (the other bake's, marked `jar`), then this plan's steps after it. */
+export function starterEventsWithHandover<E extends TimedEvent>(events: E[], handover: { until: number } | null, jar?: readonly TimedEvent[]): E[] {
+  if (!handover || !jar?.length) return events;
+  const jarSteps = jar.filter(e => +e.time < handover.until && e.kind !== 'known_peak' && e.kind !== 'last_fed' && !inventedStarterHistory(e))
+    .map(e => ({ ...e, jar: true }) as unknown as E);
+  return [...events.filter(e => e.kind === 'last_fed' || +e.time > handover.until), ...jarSteps].sort((a, b) => +a.time - +b.time);
+}
+
+/** Round 66 (T2): two live sourdough bakes that share no feed but use the jar at the same time: the other bake's starter
+ *  steps run from its first step still to do until its mix (its levain taken), and this bake feeds the jar inside that
+ *  span. Returns the other bake (name, mix) and this bake's first feed inside it, or null (no overlap, or a shared
+ *  feed). The bake planned second says it in one quiet line (jarClashLine); the planner first tries to share
+ *  (SchedulePicker sharedJarPlanG), so this is what remains when no shared plan is valid. */
+export function jarClashWith(own: { feeds: readonly number[]; mixAt: number; createdAt?: number }, others: readonly StarterUse[], now: number): { name: string; until: number; feedAt: number } | null {
+  for (const other of others) {
+    if (!(other.mixAt > now) || !(own.mixAt > now)) continue;
+    // Only the bake planned second says it.
+    if (own.createdAt != null && other.createdAt != null && own.createdAt < other.createdAt) continue;
+    const steps = (other.events ?? []).filter(e => ['refresh', 'intermediate_refresh', 'pre_mix', 'fridge_in', 'fridge_out'].includes(e.kind) && +e.time >= now && !e.historicalStorage).map(e => +e.time);
+    if (!steps.length) continue;
+    const from = Math.min(...steps);
+    const feed = own.feeds.filter(t => t >= now && t > from && t < other.mixAt).sort((a, b) => a - b)[0];
+    if (feed != null) return { name: other.name, until: other.mixAt, feedAt: feed };
+  }
+  return null;
 }
 
 /** Two bakes feeding the same jar at the same time (round 11, Priya: the pizza's refresh and the loaf's pre-mix feed
@@ -118,6 +201,7 @@ function sameFeedFor(own: StarterUse, others: readonly StarterUse[], now: number
     keep: Math.max(0, total + later - leader.need.mid - follower.need.mid),
     first: { name: leader.name, grams: a.total, bakeAt: leader.bakeAt }, second: { name: follower.name, grams: b.total, bakeAt: follower.bakeAt },
     build: { seed: a.seed + b.seed, flour: a.flour + b.flour, water: a.water + b.water, total },
+    leaderNeed: leader.need,
   };
 }
 const SAME_FEED_MS = 15 * 60000;

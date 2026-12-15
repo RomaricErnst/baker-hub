@@ -165,7 +165,9 @@ interface BakeGuideProps extends WaterSettingsProps, CompletionActions {
   sharedOven?: { at: number; after: string } | null;
   /** Another live sourdough bake builds its levain from the same feed (sharedStarterFeedFor, round 7 B5): the
    *  pre-mix feed is sized for both and says so once ("Feed 1:2:2 for both bakes · 180 g: …"). */
-  sharedStarterFeed?: { at: number; line: string; seed: number; flour: number; water: number; ratio: number } | null;
+  sharedStarterFeed?: { at: number; line: string; seed: number; flour: number; water: number; ratio: number; jarNeed?: { mid: number; max: number } } | null;
+  /** Round 66: the jar follows another bake until its mix (jarHandoverFor): its feeds before then, with that bake's amounts. */
+  jarSteps?: { before: number; need: { mid: number; max: number } } | null;
   onMixTimeChange?: (at: number) => void;
   onPrefTimeChange?: (at: number) => void;
   /** Bake again: the note from the bake this one repeats, shown on the oven steps ("Last time: …"). */
@@ -1037,7 +1039,7 @@ const TERM_TO_STEPID: Record<string, string> = {
   stretch_bake:      'open',
 };
 
-export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterFeed,onStarterFed, onStarterFedAt, onMixDoneAt, openMixRequest, openAtRequest, onStarterUnfed, starterFedTimes, starterFeedRecords, mixingMade,onMixComplete,preparationMade, onPreparationComplete,
+export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterFeed,jarSteps,onStarterFed, onStarterFedAt, onMixDoneAt, openMixRequest, openAtRequest, onStarterUnfed, starterFedTimes, starterFeedRecords, mixingMade,onMixComplete,preparationMade, onPreparationComplete,
   onSave,onShare,onRepeat,resultNotes,onResultNotesChange,sessionSaved,onBakedChange,completionEnabled=true,
   schedule, mixerType, styleKey, kitchenTemp, fridgeTemp = 4, measuredWaterTemp, onMeasuredWaterTempChange, waterMethod, onWaterMethodChange, spiralIceConfirmed, onSpiralIceConfirmedChange, mixingBatches, mixerCapacityG, onMixingBatchesChange, waterSource = 'room', onWaterSourceChange, numItems,
   prefermentType, oil, hydration, ovenType, ovenConstruction, prefStartTime, feedTime, starterEvents,
@@ -2307,7 +2309,10 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
         // the other bake's pre-mix time since round 11).
         const shared = feeding && sharedStarterFeed && +event.time === sharedStarterFeed.at ? sharedStarterFeed : null;
         const eventRatio=shared?.ratio??event.feedingRatio??feedR;
-        const own = starterBuild(bgSdMid, feedMaximum, eventRatio);
+        // One jar (round 66): a jar feed before the shared one has the leading bake's amounts, on both bakes.
+        const jarNeed = feeding && !shared && sharedStarterFeed?.jarNeed && +event.time < sharedStarterFeed.at ? sharedStarterFeed.jarNeed
+          : feeding && jarSteps && +event.time < jarSteps.before ? jarSteps.need : null;
+        const own = jarNeed ? starterBuild(jarNeed.mid, jarNeed.max, eventRatio) : starterBuild(bgSdMid, feedMaximum, eventRatio);
         // Round 53: a done feed keeps the amounts it was done with (the recipe's levain may move after it).
         const record = feeding ? feedRecordOf(event) : undefined;
         const eventSeed = shared?.seed ?? record?.seed ?? own.seed, eventPart = shared?.flour ?? record?.flour ?? own.flour;

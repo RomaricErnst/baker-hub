@@ -9,9 +9,14 @@ import {buildSchedule,starterBulkFactor,raisedLevainFits} from '../../app/utils'
 import {profileBlocksForBake} from '../../app/utils/scheduleAvailability';
 import {loadProfile,DEFAULT_BLOCKERS} from '../../app/lib/profile';
 import {starterFeedToMixHours} from '../../app/lib/starterTiming';
+import {buildItems} from '../../app/components/Timeline';
+import {otherBakeBusyBlocks,otherBakeHandsOnBlocks,newNightHandsOn,findAvailabilityConflicts} from '../../app/utils/scheduleAvailability';
+import {sharedStarterFeedFor,jarFeedsAhead} from '../../app/utils/sharedStarter';
 
 type Ratio = 1 | 2 | 4 | 5 | 10;
 const w = window as any;
+// Round 66 (one jar): the page's pieces a two-bake sweep needs (the other bake's busy times, the shared pair).
+w.__jar={buildItems,otherBakeBusyBlocks,otherBakeHandsOnBlocks,newNightHandsOn,findAvailabilityConflicts,sharedStarterFeedFor,jarFeedsAhead};
 
 function Harness({ sc }: { sc: any }) {
   const [eatTime,setEatTime]=useState<Date>(sc.eat);
@@ -86,6 +91,7 @@ function Harness({ sc }: { sc: any }) {
       replanPending={replanPending} onReplanHandled={()=>setReplanPending(false)} bakeType={sc.commercial||sc.full&&sc.style==='sourdough'?'pizza':'bread'} isSourdough={!sc.commercial} prefermentType={sc.commercial?(sc.preferment??'poolish'):'levain'} mode={sc.mode??'custom'} planLadder={sc.planLadder}
       {...(sc.full?{schedule,mixerType:mixer,numItems:sc.numItems??4,mixingBatches:sc.batches??1}:{})}
       onChange={onChange}
+      {...(sc.jarFeeds?{jarFeeds:sc.jarFeeds}:{})}
       starterLocation={starterLocation} onStarterLocationChange={(l) => { setStarterLocation(l); rec.loc = l; }}
       planningMode="last_fed"
       lastFedTime={lastFedTime} onLastFedTimeChange={setLastFedTime}
@@ -98,7 +104,7 @@ function Harness({ sc }: { sc: any }) {
       fridgeTemp={sc.fridgeTemp??6} flourStrength={sc.flourStrength??1.0}
       {...(PAGE ? { timingOverrides, confirmedPlan: accepted === key(startTime, blocks), savedStarterEvents: starterEvents,
                     starterTimingValid } : {})}
-      onStarterEventsChange={(ev) => { if (PAGE) setStarterEvents(ev || []); rec.events = (ev || []).map((e: any) => `${e.kind ?? e.type}@${e.time ? +new Date(e.time) : ''}`).join(','); }}
+      onStarterEventsChange={(ev) => { if (PAGE) setStarterEvents(ev || []); rec.fullEvents = ev || []; rec.events = (ev || []).map((e: any) => `${e.kind ?? e.type}@${e.time ? +new Date(e.time) : ''}`).join(','); }}
       onFeedTimeChange={(t) => { rec.feed = t ? +t : null; }}
       onFridgeOutTimeChange={(t) => { rec.fridgeOut = t ? +t : null; }}
       onScheduleValidityChange={(v) => { rec.scheduleValid = v; }}

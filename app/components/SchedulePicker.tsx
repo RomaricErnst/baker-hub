@@ -11,7 +11,7 @@ import { useState, useMemo, useEffect, useRef, useId, useCallback } from 'react'
 import { useTranslations, useLocale } from 'next-intl';
 import { computePreMixStretchFactor, computeStarterPeakMs, mixNearPeak, planIntermediateFeeds, preMixRiseH, restStretchFactor, type FirstFeedTakeOut } from '../utils/starterPeak';
 import { peakAround, peakNote } from '../utils/peakTime';
-import { starterStepShownTime, inventedStarterHistory, withStarterTakeOut } from '../utils/sharedStarter';
+import { starterStepShownTime, inventedStarterHistory, withStarterTakeOut, mixSharesJarFeed, type JarFeed } from '../utils/sharedStarter';
 import { type AvailabilityBlock, type EnteredYeastTiming, type PlanLadder, type PlanShape, type ScheduleResult, enteredYeastTiming, starterBulkFactor as starterBulkFactorFor, raisedStarterPcts, fridgeTimeTiming, fridgeTimeOffered, hoursLabel, requiredPrefWarmupH, requiredPrefCooldownH, findScheduleRepair, buildSchedule, REQUIRED_COLD_MIN_HOURS, fermentationBudget, sourdoughBulkH, sameDayLevainWindowH, bakeFromFridgeOption, shortWarmupOption, BAKE_FROM_FRIDGE_STYLES, fridgeSpellCount } from '../utils';
 import { formatCountdown, formatDuration } from '../utils/duration';
 import { earliestQuarterStart, quarterStartNoEarlier } from '../utils/startNotice';
@@ -346,6 +346,9 @@ interface SchedulePickerProps extends WarmupInputs {
   fridgeTimeH?: number | null;
   /** Other live bakes' hands-on times, busy for a new bake (round 27, H4); empty with one bake (rule B). */
   otherBakeBusy?: AvailabilityBlock[];
+  /** Round 66 (T2, one jar): other live sourdough bakes' pre-mix feeds still ahead on this device. The starter search
+   *  prefers a plan whose levain comes from one of them (sharedJarPlanG). Empty with no other sourdough bake (rule B). */
+  jarFeeds?: readonly JarFeed[];
   /** Simple sourdough: the answer from the "Your starter" screen. The page turns it
    *  into starter state (location, last feed, ready now); the picker only hides the
    *  inferred last feed, which the baker never told us. */
@@ -726,6 +729,7 @@ function computeSuggestion(
 }
 
 const NO_BLOCKS: AvailabilityBlock[] = [];
+const NO_JAR_FEEDS: readonly JarFeed[] = [];
 /** A busy time by the baker's own name (round 27, H7): "during “Sleep”" / « pendant « Sommeil » »; another live
  *  bake's hands-on time: "during your other bake, Pizza night". */
 export function namedBusy(label: string, fr: boolean): string {
@@ -2378,7 +2382,7 @@ function nextTask(fn: () => void) {
 }
 /** The sourdough replan in progress (one at a time across pickers: a newer one supersedes it). */
 let activeReplanJob: { async: boolean; cancel: () => void; drain: () => void } | null = null;
-function FermentedSchedulePicker({ onPlanSearchingChange, starterLocationAnswered = true, starterMatureAnswered = true, afterBakeInput, onUseCalculatedYeast,fasterStyle,onFasterStyle, enteredYeastShownPct, schedulerSection = 'all', simpleStarterAnswer = null, starterBulkFactor = 1, autoStarterPct = null, onAutoStarterPctChange, keptStarterPlan = false, holdStarterPct = false, canRaiseStarterPct, otherBakeBusy = NO_BLOCKS, fridgeTimeH = null, replanPending = false, onReplanHandled, yeastPctOverride, prefYeastPctOverride, entryNightNode, planEntry, entryTimingFor, poolishStorage = 'auto', bigaStorage = 'auto', poolishPeakAtMix, onSimpleDecisionChange, prefermentFlourPct,doughMassG,hydrationPct,flourTempC,targetDoughTemp, inputsOnly=false, planInline, decisionSheet=false, onDecisionSheetClose, onDecisionSheetBack, completedMixAt, execution, validateMadeFormula, replanRequested=false, onAcceptReplan, onCancelReplan, startTime, eatTime, blocks, preheatMin, exitLeadMin, preheatExtraMin = 0, ovenShare, onOvenKept, mixerType = 'hand', numItems, mixingBatches = 1, mixerCapacityG, itemWeight, wastePct = 0, onEditQuantity, confirmedPlan = false, timingOverrides = {}, styleKey, kitchenTemp, schedule, onChange, bakeType = 'pizza', isSourdough = false, onFeedTimeChange, onStarterEventsChange, savedStarterEvents = [], prefermentType = 'none', onPrefermentValidityChange, onScheduleValidityChange, onPrefOffsetChange, onPrefGoesInFridgeChange, onFridgeOutTimeChange, onUsingPeak2Change, onFeed2TimeChange, onStarterFridgeInTimeChange, onStarterStateChange, starterLocation: starterLocationProp, planningMode: planningModeProp, lastFedTime: lastFedTimeProp, knownPeakTime: knownPeakTimeProp, onStarterLocationChange, onPlanningModeChange, onLastFedTimeChange, onKnownPeakTimeChange, hasNotFedYet: hasNotFedYetProp = null, onHasNotFedYetChange, lastFedAge: lastFedAgeProp, starterMature: starterMatureProp, starterHasRye: starterHasRyeProp, onStarterMatureChange, onStarterHasRyeChange, onLastFedAgeChange, lastFeedRatio: lastFeedRatioProp, onLastFeedRatioChange, nextFeedRatio: nextFeedRatioProp, onNextFeedRatioChange, nextFeedRatioOverride: nextFeedRatioOverrideProp, onNextFeedRatioOverrideChange, ratioMode: ratioModeProp, onRatioModeChange, onStarterPeakTimeChange, starterTimingValid: starterTimingValidProp = true, onStarterTimingValidityChange, mode = 'custom', readyTimeOffsetMinutes, readyTimeLabel, readyTimeNote, onReady, onEditingChange, fridgeTemp = 6, sessionRestored = false, savedPrefOffsetHours, savedPrefGoesInFridge, recipeGenerated = false, flourStrength = 1.0, startTimeInPast = false, tang = 'balanced', onTangChange ,planLadder}: SchedulePickerProps) {
+function FermentedSchedulePicker({ onPlanSearchingChange, starterLocationAnswered = true, starterMatureAnswered = true, afterBakeInput, onUseCalculatedYeast,fasterStyle,onFasterStyle, enteredYeastShownPct, schedulerSection = 'all', simpleStarterAnswer = null, starterBulkFactor = 1, autoStarterPct = null, onAutoStarterPctChange, keptStarterPlan = false, holdStarterPct = false, canRaiseStarterPct, otherBakeBusy = NO_BLOCKS, jarFeeds = NO_JAR_FEEDS, fridgeTimeH = null, replanPending = false, onReplanHandled, yeastPctOverride, prefYeastPctOverride, entryNightNode, planEntry, entryTimingFor, poolishStorage = 'auto', bigaStorage = 'auto', poolishPeakAtMix, onSimpleDecisionChange, prefermentFlourPct,doughMassG,hydrationPct,flourTempC,targetDoughTemp, inputsOnly=false, planInline, decisionSheet=false, onDecisionSheetClose, onDecisionSheetBack, completedMixAt, execution, validateMadeFormula, replanRequested=false, onAcceptReplan, onCancelReplan, startTime, eatTime, blocks, preheatMin, exitLeadMin, preheatExtraMin = 0, ovenShare, onOvenKept, mixerType = 'hand', numItems, mixingBatches = 1, mixerCapacityG, itemWeight, wastePct = 0, onEditQuantity, confirmedPlan = false, timingOverrides = {}, styleKey, kitchenTemp, schedule, onChange, bakeType = 'pizza', isSourdough = false, onFeedTimeChange, onStarterEventsChange, savedStarterEvents = [], prefermentType = 'none', onPrefermentValidityChange, onScheduleValidityChange, onPrefOffsetChange, onPrefGoesInFridgeChange, onFridgeOutTimeChange, onUsingPeak2Change, onFeed2TimeChange, onStarterFridgeInTimeChange, onStarterStateChange, starterLocation: starterLocationProp, planningMode: planningModeProp, lastFedTime: lastFedTimeProp, knownPeakTime: knownPeakTimeProp, onStarterLocationChange, onPlanningModeChange, onLastFedTimeChange, onKnownPeakTimeChange, hasNotFedYet: hasNotFedYetProp = null, onHasNotFedYetChange, lastFedAge: lastFedAgeProp, starterMature: starterMatureProp, starterHasRye: starterHasRyeProp, onStarterMatureChange, onStarterHasRyeChange, onLastFedAgeChange, lastFeedRatio: lastFeedRatioProp, onLastFeedRatioChange, nextFeedRatio: nextFeedRatioProp, onNextFeedRatioChange, nextFeedRatioOverride: nextFeedRatioOverrideProp, onNextFeedRatioOverrideChange, ratioMode: ratioModeProp, onRatioModeChange, onStarterPeakTimeChange, starterTimingValid: starterTimingValidProp = true, onStarterTimingValidityChange, mode = 'custom', readyTimeOffsetMinutes, readyTimeLabel, readyTimeNote, onReady, onEditingChange, fridgeTemp = 6, sessionRestored = false, savedPrefOffsetHours, savedPrefGoesInFridge, recipeGenerated = false, flourStrength = 1.0, startTimeInPast = false, tang = 'balanced', onTangChange ,planLadder}: SchedulePickerProps) {
   // A baker-chosen starter % lengthens or shortens the levain room-temperature
   // bulk (starterBulkFactor). The solver windows add the same hours the
   // schedule builder does, so scoring, card and chart stay on one bulk.
@@ -2662,7 +2666,7 @@ function FermentedSchedulePicker({ onPlanSearchingChange, starterLocationAnswere
     || !!solverResult?.starterEvents.length);
 
   const savedEventLabels: Record<StarterEventKind, [string,string]> = {
-    last_fed:['Last fed','Dernier rafraîchi'], refresh:['Feed the starter','Rafraîchir le levain'], intermediate_refresh:['Feed the starter','Rafraîchir le levain'], pre_mix:['Last feed before mixing','Rafraîchir avant le pétrissage'], fridge_in:['Refrigerate starter','Réfrigérer le levain'], fridge_out:['Take the starter out','Sortir le levain'], known_peak:['Starter peak','Levain à son pic'],
+    last_fed:['Last fed','Dernier rafraîchi'], refresh:['Feed the starter','Rafraîchir le levain'], intermediate_refresh:['Feed the starter','Rafraîchir le levain'], pre_mix:['Final feed','Rafraîchi final'], fridge_in:['Refrigerate starter','Réfrigérer le levain'], fridge_out:['Take the starter out','Sortir le levain'], known_peak:['Starter peak','Levain à son pic'],
   };
   const suggestedBakeTime=solverResult?.suggestedBakeTime;
   const labelEvent = (event:StarterEvent, _index:number, all:readonly StarterEvent[]) => ({...event, label:starterFeedLabelFor(event, all, isFr) ?? event.label});
@@ -4657,7 +4661,7 @@ function FermentedSchedulePicker({ onPlanSearchingChange, starterLocationAnswere
               isPast: _feed2Time.getTime() < nowMs,
               isActive: true,
               isDraggable: true,
-              label: isFr ? 'Rafraîchir avant le pétrissage' : 'Last feed before mixing',
+              label: isFr ? 'Rafraîchi final' : 'Final feed',
               cardTimeFormat: 'absolute',
               cardNote: isFr ? `Pic ${peakAround(preMixPeakAt, isFr)}` : `Peak ${peakAround(preMixPeakAt, isFr)}`,
               bellStyle: 'solid',
@@ -4738,7 +4742,7 @@ function FermentedSchedulePicker({ onPlanSearchingChange, starterLocationAnswere
             isDraggable: true,
             label: _usingPeak2
               ? (isFr ? 'Prochain rafraîchi' : 'Next Feed')
-              : (isFr ? 'Rafraîchir avant le pétrissage' : 'Last feed before mixing'),
+              : (isFr ? 'Rafraîchi final' : 'Final feed'),
             cardTimeFormat: isNow ? 'relative' : 'absolute',
             cardNote: isFr ? `Pic ${peakAround(preMixPeakAt, isFr)}` : `Peak ${peakAround(preMixPeakAt, isFr)}`,
             bellStyle: 'solid',
@@ -7937,6 +7941,56 @@ function FermentedSchedulePicker({ onPlanSearchingChange, starterLocationAnswere
     return newNightHandsOn(acts,candidateBlocks).length;
   }
 
+  /** Round 66 (T2, one jar): a plan whose levain comes from another live bake's pre-mix feed (`jarFeeds`), or null. The
+   *  feed is pinned at that bake's time and ratio (the remounted picker re-derives it from the shown pre-mix feed), first
+   *  with the mix free, then at each quarter hour of that feed's ready window, nearest its peak first. Taken only when
+   *  valid for this bake (busy times, its dough window, a green mix), its mix in the other feed's window (the pair
+   *  sharedStarterFeedFor reads), and with no more undeclared night steps (newNightHandsOn) from the shared feed on than
+   *  the plan found has in all. Null when the plan found already shares a feed. */
+  function* sharedJarPlanG(found:ReturnType<typeof evaluateStarterCandidate>|null,shown:ReturnType<typeof evaluateStarterCandidate>|null,candidateBlocks:AvailabilityBlock[],baseFactor:number):SearchWork<{checked:ReturnType<typeof evaluateStarterCandidate>;blocks:AvailabilityBlock[]}|null>{
+    const hour=3600000,q=900000,now=Date.now();
+    // The dough's own window (the plan's, valid or not): a feed whose ready window misses it is never searched.
+    const win=shown?.probe.result;
+    const from=win?.sourdoughSweetFrom!=null?+pendingEatTime-win.sourdoughSweetFrom*hour:-Infinity,to=win?.sourdoughSweetTo!=null?+pendingEatTime-win.sourdoughSweetTo*hour:Infinity;
+    const inWindow=(m:number)=>m>=from-hour&&m<=to+hour;
+    const feeds=jarFeeds.filter(j=>j.at>now&&j.peakAt>j.at&&j.at<+pendingEatTime&&[1,2,4,5,10].includes(j.ratio));
+    if(!feeds.length)return null;
+    // Already shared: its mix in the feed's window, its own pre-mix feed not before it (so the bake already planned leads).
+    const foundPre=found?.probe.result?.starterEvents.filter(e=>e.kind==='pre_mix'&&+e.time<=+found.probe.start).sort((a,b)=>+a.time-+b.time).at(-1);
+    if(found?.probe.result&&foundPre&&feeds.some(j=>+foundPre.time>=j.at&&mixSharesJarFeed(+found.probe.start,j)))return null;
+    const limit=found?.probe.result?planNightSteps(found,candidateBlocks):0;
+    const nightFrom=(c:ReturnType<typeof evaluateStarterCandidate>,from:number,blocks:AvailabilityBlock[])=>{
+      const acts=planActions(c.validation?.schedule?.availabilityActions??[],starterHandsOnActions(c.probe.result?.starterEvents??[],now,starterTakeOut)).filter(a=>+a.at>=from);
+      return newNightHandsOn(acts,blocks).length;
+    };
+    // That bake's busy times by its own steps' minutes in place of the timeline's allowances (same label, either language).
+    const title=(label:string)=>label.replace(/ · (?:other bake|autre fournée)$/,'');
+    const blocksFor=(j:JarFeed):AvailabilityBlock[]=>j.busy?.length&&j.label
+      ?chronologicalBlocks([...candidateBlocks.filter(b=>!(isOtherBakeBlock(b)&&title(b.label)===title(j.label!))),...j.busy]) as AvailabilityBlock[]:candidateBlocks;
+    const previousRatio=probeRatioRef.current,previousFactor=probeBulkFactorRef.current;
+    try{
+      for(const j of feeds){
+        probeRatioRef.current=j.ratio as 1|2|4|5|10;probeBulkFactorRef.current=baseFactor;
+        const blocks=blocksFor(j);
+        const ok=(c:ReturnType<typeof evaluateStarterCandidate>)=>c.valid&&!!c.probe.result&&mixSharesJarFeed(+c.probe.start,j)
+          &&c.probe.result.starterEvents.some(e=>e.kind==='pre_mix'&&+e.time===j.at)&&nightFrom(c,j.at,blocks)<=limit;
+        const mixes:number[]=[];
+        for(let m=Math.ceil((j.peakAt-4*hour)/q)*q;m<=j.peakAt+3*hour;m+=q)if(m>now&&m<+pendingEatTime&&mixSharesJarFeed(m,j)&&inWindow(m))mixes.push(m);
+        if(!mixes.length)continue;
+        yield;
+        const free=evaluateStarterCandidate({mix:null,feed:j.at,refresh:null},blocks,undefined,false);
+        if(ok(free))return {checked:free,blocks};
+        mixes.sort((a,b)=>Math.abs(a-j.peakAt)-Math.abs(b-j.peakAt)||a-b);
+        for(const m of mixes){
+          yield;
+          const c=evaluateStarterCandidate({mix:m,feed:j.at,refresh:null},blocks,undefined,false);
+          if(ok(c))return {checked:c,blocks};
+        }
+      }
+    }finally{probeRatioRef.current=previousRatio;probeBulkFactorRef.current=previousFactor;}
+    return null;
+  }
+
   /** Round 27 (S1): when no plan at this bake is clear of the busy times, the plan with the fewest steps inside them.
    *  Ranking, in order: fewest starter and dough steps in busy times, fewest feeds in them, green before yellow,
    *  fewer feeds, nearest the plan found. Mixes on the half hour through the dough's window, the fewest dough clashes
@@ -8631,6 +8685,15 @@ function FermentedSchedulePicker({ onPlanSearchingChange, starterLocationAnswere
             &&(capped.checked.probe.result.recommendedNextFeedRatio??null)===(main.checked?.probe.result?.recommendedNextFeedRatio??null);
           ({checked,raisedPct,foundValid,unkept}=cappedOk?capped!:main);
         }
+      }
+      // Round 66 (T2, one jar for two sourdough bakes): another live sourdough bake feeds the jar for its levain. A plan
+      // that builds this levain from that very feed (its mix in the feed's ready window) is preferred whenever one is
+      // valid for this bake: no own feed claims the jar beside it. Only with another sourdough bake (rule B) and no pin.
+      if(jarFeeds.length&&planningMode==='last_fed'&&Object.keys(overrides).length===0&&completedMixAt===undefined&&!execution&&!keptStarterPlan&&!holdStarterPct&&!replanRequested){
+        const jar=yield* sharedJarPlanG(foundValid?checked:null,checked,candidateBlocks,baseFactor);
+        // The other bake's busy times by its own steps' minutes go with the shared plan (the page keeps the blocks committed).
+        if(jar){checked=jar.checked;raisedPct=null;foundValid=true;unkept=null;
+          if(jar.blocks!==candidateBlocks){candidateBlocks=jar.blocks;solverBlocksRef.current=jar.blocks;setLocalBlocks(jar.blocks);}}
       }
       if((raisedPct??null)!==(autoStarterPct??null)&&!(holdStarterPct&&raisedPct===null))onAutoStarterPctChange?.(raisedPct);
       setSearchFailed(!foundValid);

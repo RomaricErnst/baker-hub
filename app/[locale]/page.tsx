@@ -50,7 +50,7 @@ import { isPanPizzaStyle } from '../utils/panPizza';
 import { buildPlanCalendar, calendarBakeId, downloadPlanCalendar, exportedSteps, hasExportedPlan, keyPlanEvents, readExportedSteps, writeExportedSteps, type PlanCalendarEvent } from '../utils/planCalendar';
 import { leanBreadPreheatMin, leanBreadBake } from '../utils/leanBreadBake';
 import { sharedOvenFor, ovenBackTitle } from '../utils/sharedOven';
-import { sharedStarterFeedFor, sharedFeedLine, starterEventsWithSharedFeed, savedStarterUse, carriedJarRecords, starterStepShownTime, withStarterTakeOut, type StarterUse } from '../utils/sharedStarter';
+import { sharedStarterFeedFor, jarFeedsAhead, jarClashWith, jarHandoverFor, starterEventsWithHandover, type JarFeed, sharedFeedLine, starterEventsWithSharedFeed, savedStarterUse, carriedJarRecords, starterStepShownTime, withStarterTakeOut, type StarterUse } from '../utils/sharedStarter';
 import { scalePicks, allPicksBaked } from '../utils/pizzaPicks';
 import { bakeTitleName } from '../utils/bakeTitle';
 import { setPercent } from '../utils/yeastMeasure';
@@ -61,7 +61,7 @@ import { noteJournalNavigation, pendingJournalRemoval, subscribeJournalRemoval, 
 import SwitchBakeDialog, { switchSubject } from '../components/SwitchBakeDialog';
 import {commercialPrefermentWindow, commercialPrefermentPlanValid, commercialReadinessWindow, automaticCommercialPlan, earliestPrefermentBake, validateConfirmedBake, STYLE_FERM_DEFAULTS, type StarterEvent } from '../components/SchedulePicker';
 import { prefermentConditioningAction } from '../utils/scheduleEdit';
-import { busyHit, findAvailabilityConflicts, stepCovered, planActions, isTimeBlocked, normalizeCoveredActions, normalizeFridgeRemoval, selectedAvailabilityCount, personBlocksForBake, otherBakeBusyBlocks, starterBusyBlocks, nightHandsOn, blocksForLaterBake, isOtherBakeBlock, busyWindowStart } from '../utils/scheduleAvailability';
+import { busyHit, findAvailabilityConflicts, stepCovered, planActions, isTimeBlocked, normalizeCoveredActions, normalizeFridgeRemoval, selectedAvailabilityCount, personBlocksForBake, otherBakeHandsOnBlocks, otherBakeBusyBlocks, starterBusyBlocks, nightHandsOn, blocksForLaterBake, isOtherBakeBlock, busyWindowStart } from '../utils/scheduleAvailability';
 import { retainCurrentFridgeRemoval } from '../utils/fridgeRemovalSession';
 import { normalizeTimingOverrides, type TimingOverrides } from '../utils/timingOverrides';
 import ClimatePicker from '../components/ClimatePicker';
@@ -124,7 +124,7 @@ import { DEFAULT_WASTE_PCT, effectiveWastePct, restoredWastePct } from '../utils
 import { getBreadProtocol } from '../utils/breadProfiles';
 import { simpleUsualOvenFor, usualOvenLine, isStandardOven } from '../utils/usualOven';
 import { customizeSubtitle, carryNote, chooseToppingsLabel, simpleAssumptions } from '../utils/setupCopy';
-import { breadNoun, bakeSubject } from '../utils/breadNames';
+import { breadNoun, bakeSubject, jarBakeName } from '../utils/breadNames';
 import { twinBakeWhen, jarRowName } from '../utils/twinBakes';
 import { buildItems } from '@/app/components/Timeline';
 import UnitInput from '@/app/components/UnitInput';
@@ -1101,6 +1101,9 @@ function sugarGuidance(sugar: number, ovenType: string, tFn: (k: string, v?: any
 /** Faster styles of the same family offered when the requested bake is too close (round 37, item 13). */
 const FASTER_PIZZA = ['pizza_romana', 'roman', 'pan'];
 const FASTER_BREAD = ['ciabatta', 'fougasse', 'focaccia'];
+
+/** Round 66: no other sourdough bake's feed to share (rule B). */
+const NO_JAR_FEEDS: JarFeed[] = [];
 
 export default function Home() {
   const t = useTranslations();
@@ -2773,8 +2776,7 @@ export default function Home() {
     const feeds=starterEvents.filter(e=>e.kind==='pre_mix'&&e.bellPeakTime&&+e.time<+startTime).sort((a,b)=>+a.time-+b.time);
     const feed=feeds.find(e=>+e.time>Date.now())??feeds.at(-1);
     if(!need||!feed)return null;
-    const subject=bakeSubject(styleKey,numItems,isFr,bakeType);
-    const name=subject?subject.text.charAt(0).toLowerCase()+subject.text.slice(1):bakeName||jarStyleName(styleKey);
+    const name=jarBakeName(styleKey,numItems,isFr,bakeType)||bakeName||jarStyleName(styleKey);
     const ownId=journalId??currentJournalId()??'current';
     const createdAt=(()=>{try{return getJournalEntry(ownId)?.createdAt;}catch{return undefined;}})();
     const feedList=starterEvents.filter(e=>['refresh','intermediate_refresh','pre_mix'].includes(e.kind)&&+e.time<+startTime).map(e=>({at:+e.time,ratio:e.feedingRatio??nextFeedRatio}));
@@ -2782,9 +2784,33 @@ export default function Home() {
     return shared?{shared,other:others.find(o=>o.id===shared.otherId)}:null;
   })();
   const sharedStarter = sharedStarterPair?.shared ?? null;
+  // Round 66 (T2): no shared feed. When this plan's own levain feeds come after another live sourdough bake's mix and its
+  // feeds before it match that bake's (jarHandoverFor), the jar follows that bake until its mix and this plan after it:
+  // one set of jar steps, no text. Else, when the other bake uses the jar while this plan feeds it, the bake planned
+  // second says so in one quiet line on its starter card (jarClashWith). Nothing with one bake (rule B).
+  const jarOthers = !sharedStarter&&recipeGenerated&&yeastType==='sourdough'&&eatTime&&startTime ? otherStarterUses() : [];
+  const jarOwn = (()=>{
+    if(!jarOthers.length)return null;
+    const ownId=journalId??currentJournalId()??'current';
+    const createdAt=(()=>{try{return getJournalEntry(ownId)?.createdAt;}catch{return undefined;}})();
+    const feeds=starterEvents.filter(e=>['refresh','intermediate_refresh','pre_mix'].includes(e.kind)&&!e.historicalStorage).map(e=>({at:+e.time,ratio:e.feedingRatio??nextFeedRatio}));
+    return {feeds,mixAt:+startTime,createdAt};
+  })();
+  const jarHandover = jarOwn ? jarHandoverFor(jarOwn,jarOthers,Date.now()) : null;
+  const jarHandoverOther = jarHandover ? jarOthers.find(o=>o.id===jarHandover.otherId) : undefined;
+  const jarStepsNote = jarHandover&&jarHandoverOther ? {before:jarHandover.until,need:jarHandoverOther.need} : null;
+  const jarClashLine = (()=>{
+    if(!jarOwn||jarHandover)return null;
+    const clash=jarClashWith({feeds:jarOwn.feeds.map(f=>f.at),mixAt:jarOwn.mixAt,createdAt:jarOwn.createdAt},jarOthers,Date.now());
+    if(!clash)return null;
+    const isFr=locale==='fr',name=clash.name.charAt(0).toUpperCase()+clash.name.slice(1);
+    const until=formatBakeDateTime(new Date(clash.until),locale),at=formatBakeDateTime(new Date(clash.feedAt),locale);
+    return isFr?`${name} utilise ce bocal jusqu’à ${until} ; ce planning le rafraîchit ${at}.`:`${name} uses this jar until ${until}; this plan feeds it ${at}.`;
+  })();
   // A starter in the fridge always shows its take-out step before its first feed (round 11, withStarterTakeOut).
   const shownStarterEvents = withStarterTakeOut(starterEvents, yeastType==='sourdough'&&starterLocation==='fridge', getStarterFridgeWarmupH(kitchenTemp), Date.now(), locale==='fr');
-  const guideStarterEvents = starterEventsWithSharedFeed(shownStarterEvents, sharedStarter, Date.now(), sharedStarterPair?.other?.events as StarterEvent[]|undefined);
+  const guideStarterEvents = jarHandover ? starterEventsWithHandover(shownStarterEvents, jarHandover, jarHandoverOther?.events as StarterEvent[]|undefined)
+    : starterEventsWithSharedFeed(shownStarterEvents, sharedStarter, Date.now(), sharedStarterPair?.other?.events as StarterEvent[]|undefined);
   // Round 64 (owner, 15 Dec): Key times carry the starter's ready window under Start Dough, as the strip did: the
   // solver's green band around the pre-mix feed's peak, rounded inward to whole hours (readyBand/readyHours), only while
   // the mix is ahead and the plan has a pre-mix feed with a peak. "Starter ready 4–7pm" / « Levain prêt 16h–19h ».
@@ -2797,7 +2823,9 @@ export default function Home() {
   })();
   // The other bake's recorded feeds of the jar's steps count here too (a tick in one bake is done in the other).
   const jarRecords = carriedJarRecords(sharedStarter, sharedStarterPair?.other) as StarterFeedRecord[];
-  const sharedFeedNote = sharedStarter ? {at:sharedStarter.at,line:sharedFeedLine(sharedStarter,locale==='fr',g=>displayWeight(g,units,locale),(own,other)=>twinBakeWhen(own,[other],locale)),seed:sharedStarter.build.seed,flour:sharedStarter.build.flour,water:sharedStarter.build.water,ratio:sharedStarter.ratio,keep:sharedStarter.keep,otherName:sharedStarter.leads?sharedStarter.second.name:sharedStarter.first.name} : null;
+  // Round 66: the shared line in grams, as the feed rows beside it (Dana read "10.8 oz: 6 oz …" over "27 g starter + 54 g
+  // flour"); the jar's feeds before it with the leading bake's amounts on both bakes; and where this dough's levain goes.
+  const sharedFeedNote = sharedStarter ? {jarNeed:sharedStarter.leaderNeed,dough:bakeType==='pizza'?(locale==='fr'?'la pâte à pizza':'the pizza dough'):(locale==='fr'?'la pâte à pain':'the bread dough'),at:sharedStarter.at,line:sharedFeedLine(sharedStarter,locale==='fr',g=>`${g} g`,(own,other)=>twinBakeWhen(own,[other],locale)),seed:sharedStarter.build.seed,flour:sharedStarter.build.flour,water:sharedStarter.build.water,ratio:sharedStarter.ratio,keep:sharedStarter.keep,otherName:sharedStarter.leads?sharedStarter.second.name:sharedStarter.first.name} : null;
   // Flour is authoritative in this mode. Keep equipment and portion displays
   // aligned with the canonical formula, including enriched ingredients/yeast.
   const flourModeRecipe = tab==='custom' ? advancedRecipe : recipe;
@@ -2935,6 +2963,8 @@ export default function Home() {
         yeast: recipeYeastTotal(cr),
       },
       timelineSteps,
+      // Round 66: the dough's hands-on steps with their own minutes, for another sourdough bake's busy times.
+      ...(schedule?.availabilityActions?.length ? {handsOn:schedule.availabilityActions.map(a=>({id:a.id,at:+a.at,...(a.end!=null?{end:+a.end}:{})}))} : {}),
       ...(schedule ? (()=>{const phases=maestroPhases(schedule);return phases?{phases}:{};})() : {}),
     };
   }
@@ -2969,8 +2999,7 @@ export default function Home() {
     const uses:StarterUse[]=[];
     try{for(const row of liveJournalBakes()){
       const other=row.entry;if(row.rate||other.id===own||other.eatTime==null)continue;
-      const subject=bakeSubject(other.styleKey,other.numItems,isFr,other.bakeType);
-      const name=subject?subject.text.charAt(0).toLowerCase()+subject.text.slice(1):other.bakeName||jarStyleName(other.styleKey);
+      const name=jarBakeName(other.styleKey,other.numItems,isFr,other.bakeType)||other.bakeName||jarStyleName(other.styleKey);
       const use=savedStarterUse(other,name,isFr);
       if(use)uses.push(use);
     }}catch{}
@@ -3007,6 +3036,25 @@ export default function Home() {
     // Round 28 (B1): for a sourdough bake the other bake's short touches (≤ 15 min: a fold, into or out of the fridge,
     // the preheat) are not busy times: the levain's own plan is never blocked on them.
     return yeastType==='sourdough'?out.filter(block=>+block.to-+block.from>15*60000):out;
+  }
+  // Round 66 (T2, one jar): the other live sourdough bakes' pre-mix feeds still ahead, each with that bake's busy times
+  // by its own steps' minutes (otherBakeHandsOnBlocks, from the hands-on steps it saved) and their label, so the planner
+  // can mix this dough the same evening when it shares that feed. A bake saved before round 66 has no steps saved: its
+  // feed is offered with the busy times as they are.
+  function jarFeedsWithBusy():JarFeed[]{
+    const own=journalId??currentJournalId();
+    const feeds=jarFeedsAhead(otherStarterUses(),Date.now());
+    if(!feeds.length)return feeds;
+    try{for(const row of liveJournalBakes()){
+      const other=row.entry;if(row.rate||other.id===own||other.eatTime==null)continue;
+      const ses=other.session,handsOn=ses.computedRecipe?.handsOn;
+      const feed=feeds.find(f=>f.id===other.id);
+      if(!feed||!handsOn?.length)continue;
+      const end=ses.ovenTo!=null?ses.ovenTo:ovenUseEnd(other.eatTime,ovenBusyMinutes(other.bakeType,other.styleKey,other.numItems,ses.ovenType));
+      const label=`${journalTitle(other,locale)} · ${fr?'autre fournée':'other bake'}`;
+      feed.label=label;feed.busy=otherBakeHandsOnBlocks(handsOn,other.eatTime,end,label,Date.now());
+    }}catch{}
+    return feeds;
   }
   // A function, so it reads the render's values when called (declared above them).
   function renderOvenOfferSheet(){
@@ -6372,6 +6420,10 @@ export default function Home() {
   // Another live bake in the same oven: the planner's "Before your recipe" sheet says it with any clash, once.
   const ovenOthers = eatTime && styleKey ? otherOvenUses() : [];
   const otherBakeBusy = otherBakeBlocks();
+  // Round 66 (T2, one jar): the other live sourdough bakes' pre-mix feeds still ahead, which this bake's starter search
+  // prefers to share (SchedulePicker jarFeeds). None with no other sourdough bake (rule B).
+  // Read at each solve, never an effect's input (a new array each render is harmless).
+  const jarFeeds = yeastType==='sourdough' ? jarFeedsWithBusy() : NO_JAR_FEEDS;
   // Round 37 (13): too late for this dough: the faster style of the same family whose shortest plan (the style speed
   // table, the engine's own shortest windows) fits before the requested bake; the slowest of those, the closest dough.
   const fasterStyleOption = (()=>{
@@ -6406,7 +6458,7 @@ export default function Home() {
                 confirmedPlan={confirmedSchedulePlan}
                 timingOverrides={timingOverrides}
                 startTime={startTime} eatTime={eatTime} blocks={blocks}
-                preheatMin={planPreheatMin} preheatExtraMin={shownPreheatExtraMin} exitLeadMin={exitLeadMin} planLadder={planLadder} ovenShare={ovenShare} onOvenKept={keepOvenAt} otherBakeBusy={otherBakeBusy} fridgeTimeH={customRules&&yeastPctOverride===undefined?fridgeTimeH??null:null}
+                preheatMin={planPreheatMin} preheatExtraMin={shownPreheatExtraMin} exitLeadMin={exitLeadMin} planLadder={planLadder} ovenShare={ovenShare} onOvenKept={keepOvenAt} otherBakeBusy={otherBakeBusy} jarFeeds={jarFeeds} fridgeTimeH={customRules&&yeastPctOverride===undefined?fridgeTimeH??null:null}
                 styleKey={styleKey ?? ''}
                 kitchenTemp={kitchenTemp}
                 fridgeTemp={fridgeTemp}
@@ -6490,7 +6542,7 @@ export default function Home() {
                 confirmedPlan={confirmedSchedulePlan}
                 timingOverrides={timingOverrides}
                 startTime={startTime} eatTime={eatTime} blocks={blocks}
-                preheatMin={planPreheatMin} preheatExtraMin={shownPreheatExtraMin} exitLeadMin={exitLeadMin} planLadder={planLadder} ovenShare={ovenShare} onOvenKept={keepOvenAt} otherBakeBusy={otherBakeBusy} fridgeTimeH={customRules&&yeastPctOverride===undefined?fridgeTimeH??null:null}
+                preheatMin={planPreheatMin} preheatExtraMin={shownPreheatExtraMin} exitLeadMin={exitLeadMin} planLadder={planLadder} ovenShare={ovenShare} onOvenKept={keepOvenAt} otherBakeBusy={otherBakeBusy} jarFeeds={jarFeeds} fridgeTimeH={customRules&&yeastPctOverride===undefined?fridgeTimeH??null:null}
                 styleKey={styleKey ?? ''}
                 kitchenTemp={kitchenTemp}
                 fridgeTemp={fridgeTemp}
@@ -7319,7 +7371,7 @@ export default function Home() {
 
                           <RecipeOutput
                             mixerConfirmed={confirmed('mixer',mixerType)}
-                            starterEvents={guideStarterEvents} sharedStarterFeed={sharedFeedNote} mixingTime={startTime}
+                            starterEvents={guideStarterEvents} sharedStarterFeed={sharedFeedNote} jarClash={jarClashLine} jarSteps={jarStepsNote} mixingTime={startTime}
                             
                             styleKey={styleKey ?? undefined}
                             waterSource={waterSource} onWaterSourceChange={value=>{setWaterSource(value);setMeasuredWaterTemp(undefined);}} measuredWaterTemp={measuredWaterTemp} onMeasuredWaterTempChange={setMeasuredWaterTemp} waterMethod={waterMethod} onWaterMethodChange={setWaterMethod} spiralIceConfirmed={spiralIceConfirmed} onSpiralIceConfirmedChange={setSpiralIceConfirmed} mixerCapacityG={customMixerCapacityG} mixingBatches={mixingBatches} onMixingBatchesChange={setMixingBatches}
@@ -7452,7 +7504,7 @@ export default function Home() {
                   onNavigateToCooking={()=>{setServiceView('dough');openDestination('service');}}
                   onPrepareFillings={hasFillings?()=>{setProtocolView('fillings');openDestination('protocol');}:undefined}
                   onNavigateToPreparation={()=>openDestination('protocol')}
-                  starterEvents={guideStarterEvents} sharedStarterFeed={sharedFeedNote}
+                  starterEvents={guideStarterEvents} sharedStarterFeed={sharedFeedNote} jarSteps={jarStepsNote}
                   ovenConstruction={ovenConstruction}
                   waterSource={waterSource} onWaterSourceChange={value=>{setWaterSource(value);setMeasuredWaterTemp(undefined);}} measuredWaterTemp={measuredWaterTemp} onMeasuredWaterTempChange={setMeasuredWaterTemp} waterMethod={waterMethod} onWaterMethodChange={setWaterMethod} spiralIceConfirmed={spiralIceConfirmed} onSpiralIceConfirmedChange={setSpiralIceConfirmed} mixerCapacityG={customMixerCapacityG} mixingBatches={mixingBatches} onMixingBatchesChange={setMixingBatches} fridgeTemp={fridgeTemp}
                   schedule={schedule}
@@ -8211,7 +8263,7 @@ export default function Home() {
                         <div style={{ display: 'flex', flexDirection: 'column', gap: '32px' }}>
                           <RecipeOutput
                             mixerConfirmed={confirmed('mixer',mixerType)}
-                            starterEvents={guideStarterEvents} sharedStarterFeed={sharedFeedNote} mixingTime={startTime}
+                            starterEvents={guideStarterEvents} sharedStarterFeed={sharedFeedNote} jarClash={jarClashLine} jarSteps={jarStepsNote} mixingTime={startTime}
                             
                             styleKey={styleKey ?? undefined}
                             waterSource={waterSource} onWaterSourceChange={value=>{setWaterSource(value);setMeasuredWaterTemp(undefined);}} measuredWaterTemp={measuredWaterTemp} onMeasuredWaterTempChange={setMeasuredWaterTemp} waterMethod={waterMethod} onWaterMethodChange={setWaterMethod} spiralIceConfirmed={spiralIceConfirmed} onSpiralIceConfirmedChange={setSpiralIceConfirmed} mixerCapacityG={customMixerCapacityG} mixingBatches={mixingBatches} onMixingBatchesChange={setMixingBatches}
@@ -8343,7 +8395,7 @@ export default function Home() {
                   onNavigateToCooking={()=>{setServiceView('dough');openDestination('service');}}
                   onPrepareFillings={hasFillings?()=>{setProtocolView('fillings');openDestination('protocol');}:undefined}
                   onNavigateToPreparation={()=>openDestination('protocol')}
-                  starterEvents={guideStarterEvents} sharedStarterFeed={sharedFeedNote}
+                  starterEvents={guideStarterEvents} sharedStarterFeed={sharedFeedNote} jarSteps={jarStepsNote}
                   ovenConstruction={ovenConstruction}
                   waterSource={waterSource} onWaterSourceChange={value=>{setWaterSource(value);setMeasuredWaterTemp(undefined);}} measuredWaterTemp={measuredWaterTemp} onMeasuredWaterTempChange={setMeasuredWaterTemp} waterMethod={waterMethod} onWaterMethodChange={setWaterMethod} spiralIceConfirmed={spiralIceConfirmed} onSpiralIceConfirmedChange={setSpiralIceConfirmed} mixerCapacityG={customMixerCapacityG} mixingBatches={mixingBatches} onMixingBatchesChange={setMixingBatches} fridgeTemp={fridgeTemp}
                   schedule={schedule}
