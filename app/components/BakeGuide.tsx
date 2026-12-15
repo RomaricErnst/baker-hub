@@ -1439,13 +1439,17 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
   // The step header shows the whole mixing window (all batches), as the overview does;
   // the active batch's own times are in the step body.
   const displayedMixTime = schedule.batchMixWindows?.[0]?.start ?? bgMixStart;
-  const displayedMixDuration = schedule.mixingDurationH;
+  // Round 67 (03): a mixing card ends where the rise's card starts. The rise shows its start on the quarter hour (2:20pm
+  // reads 2:15pm), so the card's length runs from its own shown start to that shown start ("1:30pm · 45 min", rise 2:15pm;
+  // it read "50 min", ending 5 min after the rise began; an autolyse "6:45pm · 1 h 15" ran past a 7:45pm rise).
+  const shownRiseStart = roundToQuarter(schedule.bulkFermStart);
+  const cardHoursToRise = (start: Date, fallback: number) => Number.isFinite(+shownRiseStart) && +shownRiseStart > +roundToQuarter(start) ? Math.max(0.25, (+shownRiseStart - +roundToQuarter(start)) / 3600000) : fallback;
+  const displayedMixDuration = cardHoursToRise(displayedMixTime, schedule.mixingDurationH);
   const laterAutolysedBatch = preMixAutolyse > 0 && currentStep !== 0 && (batch?.active ?? 0) > 0;
   const showAutolyseStart = preMixAutolyse > 0 && !laterAutolysedBatch;
-  // Round 65 (R06): the autolyse card's length runs from its shown start (on the quarter hour) to the start of the rise,
-  // so "6:15pm · 1 h" ends where the bulk begins (7:15pm); it read "1 h 15" (an unrounded 62 min shown up to the quarter).
+  // Round 65 (R06), round 67 (03): the autolyse card's length runs from its shown start to the rise's shown start.
   const autolyseCardStart = showAutolyseStart ? (autolyseAction?.at ?? new Date(+displayedMixTime - (preMixAutolyse + 2 * (schedule.mixingBatches ?? 1)) * 60000)) : null;
-  const autolyseCardHours = autolyseCardStart ? Math.max(0.25, (+displayedMixTime + (displayedMixDuration ?? 0) * 3600000 - +roundToQuarter(autolyseCardStart)) / 3600000) : 0;
+  const autolyseCardHours = autolyseCardStart ? cardHoursToRise(autolyseCardStart, 0.25) : 0;
   const mixingOverviewNote = batch && batch.count > 1 ? (l === 'fr' ? `${batch.count} pétrissées à la suite` : `${batch.count} consecutive batches`) : undefined;
   const serialMixNote = batch && batch.count > 1 ? <p>{l === 'fr' ? 'Faites les pétrissées l’une après l’autre. La première commence à lever pendant que vous pétrissez la suivante ; les horaires comptent à partir de la première.' : 'Mix the batches one after the other. The first starts rising while you mix the next; the times count from the first.'}</p> : null;
   const bgPoolishG = batch?.portion.preferment || null;

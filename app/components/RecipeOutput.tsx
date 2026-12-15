@@ -12,7 +12,7 @@ import { RECIPE_VIEW_KEY, freshYeastMeasure, yeastSpoonDilution, cupsLine, cupsN
 import { useTranslations, useLocale } from 'next-intl';
 import { commercialDilution, type RecipeResult, type YeastResult, type YeastWarningKey } from '../utils';
 import { YEAST_TYPES, PREFERMENT_TYPES, MIXER_TYPES, FLOUR_DATA, type PrefermentType, type FlourBlend } from '../data';
-import { type UnitSystem, displayWeight, displaySaltWeight, displayTemp, formatPercent, formatBakeDateTime, formatPlanClock, roundToQuarter, weightUnits, unitText } from '../utils/units';
+import { type UnitSystem, displayWeight, displayWeightSplit, displaySaltWeight, displayTemp, formatPercent, formatBakeDateTime, formatPlanClock, roundToQuarter, weightUnits, unitText } from '../utils/units';
 import PlanNav from './PlanNav';
 import WaterPreparation, { waterSplit, waterGuideLine, waterSteps, type WaterSource, type WaterSettingsProps } from './WaterPreparation';
 import { formatPrefermentDose, formatYeastDose, prefermentDilution } from '../utils/prefermentDose';
@@ -622,7 +622,8 @@ export default function RecipeOutput({
     }
     const ws = waterSteps({waterGrams:grams,targetTemp:waterTemp,kitchenTemp,fridgeTemp,source:waterSource,measuredWaterTemp,waterMethod,idealWaterTemp:result.thermal?.idealWaterTemp,directIceSupported:mixerType==='spiral',locale,units:u});
     const fr = locale === 'fr';
-    const reserveStep = mixingG !== undefined && reserve > 0 ? (fr ? `Commencez avec ${wStr(mixingG - reserve)} · gardez ${wStr(reserve)}, à ajouter seulement si la pâte tient` : `Start with ${wStr(mixingG - reserve)} · keep ${wStr(reserve)} back, add only if the dough holds`) : null;
+    const [kept, start] = mixingG !== undefined ? waterParts(mixingG) : ['', ''];
+    const reserveStep = mixingG !== undefined && reserve > 0 ? (fr ? `Commencez avec ${start} · gardez ${kept}, à ajouter seulement si la pâte tient` : `Start with ${start} · keep ${kept} back, add only if the dough holds`) : null;
     type WStep = { text: string; attr: Record<string, string> };
     const steps: WStep[] = [];
     if (ws.step) steps.push({ text: ws.step, attr: { 'data-water-temp': '' } });
@@ -641,7 +642,9 @@ export default function RecipeOutput({
   const reserveIf = locale === 'fr' ? 'seulement si la pâte tient' : 'only if the dough holds';
   // Round 65 (review 09/10): two short numbered parts of the same water, the temperature (1, the water line) then the
   // split (2): "2 · Start with 412 g; hold back 35 g, only if the dough holds" (no Water 1/Water 2 amounts twice).
-  const reserveLine = (mixingG: number) => reserve > 0 ? <span data-water-reserve style={{display:'block'}}>{locale === 'fr' ? `Commencez avec ${wStr(mixingG - reserve)} · gardez ${wStr(reserve)}, à ajouter ${reserveIf}` : `Start with ${wStr(mixingG - reserve)} · keep ${wStr(reserve)} back, add ${reserveIf}`}</span> : null;
+  // Round 67 (12): the two parts add up to the water's total as shown (the reserve rounded, the start the remainder).
+  const waterParts = (mixingG: number) => displayWeightSplit(mixingG, reserve, u, locale);
+  const reserveLine = (mixingG: number) => reserve > 0 ? <span data-water-reserve style={{display:'block'}}>{locale === 'fr' ? `Commencez avec ${waterParts(mixingG)[1]} · gardez ${waterParts(mixingG)[0]}, à ajouter ${reserveIf}` : `Start with ${waterParts(mixingG)[1]} · keep ${waterParts(mixingG)[0]} back, add ${reserveIf}`}</span> : null;
   const waterSubNode = <WaterPreparation readOnly waterGrams={waterMain} targetTemp={waterTemp} kitchenTemp={kitchenTemp} fridgeTemp={fridgeTemp} locale={locale} units={u} source={waterSource} onSourceChange={onWaterSourceChange} measuredWaterTemp={measuredWaterTemp} onMeasuredWaterTempChange={onMeasuredWaterTempChange} waterMethod={waterMethod} onWaterMethodChange={onWaterMethodChange} spiralIceConfirmed={spiralIceConfirmed} onSpiralIceConfirmedChange={onSpiralIceConfirmedChange} targetDoughTemp={result.thermal?.targetDoughTemp} achievedDoughTempC={result.thermal?.doughTempC} waterWasClamped={result.thermal?.waterWasClamped} idealWaterTemp={result.thermal?.idealWaterTemp} directIceSupported={mixerType === 'spiral' && oil === 0 && sugar === 0 && !!styleKey && !['brioche','pain_mie','pain_viennois'].includes(styleKey)} />;
   const finalDoughWaterSubNode = <WaterPreparation readOnly waterGrams={result.preferment?.finalWater ?? waterMain} targetTemp={waterTemp} kitchenTemp={kitchenTemp} fridgeTemp={fridgeTemp} locale={locale} units={u} source={waterSource} onSourceChange={onWaterSourceChange} measuredWaterTemp={measuredWaterTemp} onMeasuredWaterTempChange={onMeasuredWaterTempChange} waterMethod={waterMethod} onWaterMethodChange={onWaterMethodChange} spiralIceConfirmed={spiralIceConfirmed} onSpiralIceConfirmedChange={onSpiralIceConfirmedChange} targetDoughTemp={result.thermal?.targetDoughTemp} achievedDoughTempC={result.thermal?.doughTempC} waterWasClamped={result.thermal?.waterWasClamped} idealWaterTemp={result.thermal?.idealWaterTemp} directIceSupported={mixerType === 'spiral' && oil === 0 && sugar === 0 && !!styleKey && !['brioche','pain_mie','pain_viennois'].includes(styleKey)} />;
 
@@ -805,8 +808,8 @@ export default function RecipeOutput({
         if (stage.key === 'preferment') return <IngRow key={key} label={t('recipeOutput.ingredientWater')} grams={wStr(row.grams)} advancedPct={pctOf(row.grams)} sub={t('recipeOutput.atRoomTemp')} />;
         if (stage.key === 'levain') return <IngRow key={key} label={t('recipeOutput.ingredientWater')} grams={wStr(row.grams)} vol="water" volG={row.grams} />;
         if (reserve > 0 && !enrichment) return <Fragment key={key}>
-          <IngRow label={locale === 'fr' ? 'Eau 1' : 'Water 1'} grams={wStr(row.grams - reserve)} advancedPct={pctOf(row.grams - reserve)} sub={waterSub(row.grams, stagedPref ? finalDoughWaterSubNode : waterSubNode, undefined, undefined, true)} vol="water" volG={row.grams - reserve} />
-          <IngRow label={reserveLabel} grams={wStr(reserve)} advancedPct={pctOf(reserve)} sub={<span data-water-reserve>{reserveIf}</span>} vol="water" volG={reserve} />
+          <IngRow label={locale === 'fr' ? 'Eau 1' : 'Water 1'} grams={waterParts(row.grams)[1]} advancedPct={pctOf(row.grams - reserve)} sub={waterSub(row.grams, stagedPref ? finalDoughWaterSubNode : waterSubNode, undefined, undefined, true)} vol="water" volG={row.grams - reserve} />
+          <IngRow label={reserveLabel} grams={waterParts(row.grams)[0]} advancedPct={pctOf(reserve)} sub={<span data-water-reserve>{reserveIf}</span>} vol="water" volG={reserve} />
         </Fragment>;
         return <IngRow key={key} label={t('recipeOutput.ingredientWater')} grams={wStr(row.grams)} advancedPct={pctOf(row.grams)} sub={!enrichment ? waterSub(row.grams, stagedPref ? finalDoughWaterSubNode : waterSubNode) : undefined} vol="water" volG={row.grams} />;
       case 'salt': return <IngRow key={key} label={t('recipeOutput.ingredientSalt')} grams={sStr(row.grams)} advancedPct={pctView ? pctStr(saltPct) : undefined} vol="salt" volG={row.grams} />;

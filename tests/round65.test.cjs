@@ -118,7 +118,7 @@ test('review items: guard line, bowl on the total, assumptions above Generate, s
 
 test('owner (15 Dec): a Key times row name has a short wording that fits 320 px', () => {
   a.deepEqual(K.keyRowLabelVariants(['cold-out-2','divide'],['Take the shaped loaf out of the fridge','Shape the loaf'],false).slice(0,2),['Take the shaped loaf out of the fridge · Shape the loaf','Out of the fridge · shape']);
-  a.equal(K.keyRowLabelVariants(['cold-out-2','divide'],['Sortir le pâton du réfrigérateur','Façonner le pain'],true)[1],'Sortie du frigo · façonnage');
+  a.equal(K.keyRowLabelVariants(['cold-out-2','divide'],['Sortir le pâton du réfrigérateur','Façonner le pain'],true)[1],'Sortir du frigo · façonner'); // round 67 (02): verbs
   const mix=K.keyRowLabelVariants(['mix'],['Autolyse puis pétrissage'],true);
   a.ok(mix.includes('Autolyse, pétrir'));
   a.match(page,/data-key-folds aria-expanded=/);
