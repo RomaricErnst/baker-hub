@@ -109,3 +109,31 @@ export function workloadLine(after: KeyTimeRow, opts: { locale: string; clock: (
 export function planSpansDays(rows: { at: Date }[]): boolean {
   return rows.length > 1 && !sameDay(rows[0].at, rows[rows.length - 1].at);
 }
+
+/**
+ * Round 65 (owner, 15 Dec): one Key times line = one hands-on thing with its time. A row's name, fullest first, then a
+ * short form that fits one line at 320 px ("Take the shaped dough out of the fridge · Divide and shape" →
+ * "Out of the fridge · shape" / « Sortie du frigo · façonnage »). The screen shows the first that fits (FitLine).
+ */
+export function keyRowLabelVariants(keys: string[], labels: string[], fr: boolean): string[] {
+  const short = (key: string, label: string): string => {
+    const base = key.replace(/-\d+$/, '');
+    if (key === 'mix') return /autolyse/i.test(label) ? (fr ? 'Autolyse puis pétrissage' : 'Autolyse, then mix') : label;
+    if (/^cold-in/.test(key)) return fr ? 'Au frigo' : 'Into the fridge';
+    if (/^cold-out/.test(key)) return fr ? 'Sortie du frigo' : 'Out of the fridge';
+    if (key === 'divide') return /plaque|tray|pans|moule/i.test(label) ? label : (fr ? 'Façonnage' : 'Shape');
+    if (key === 'preheat') return fr ? 'Préchauffage' : 'Preheat';
+    if (key === 'preferment-cold-in') return fr ? 'Préferment au frigo' : 'Preferment in the fridge';
+    if (key === 'preferment-cold-out') return fr ? 'Sortie du préferment' : 'Preferment out';
+    if (base === 'starter-fridge_out') return fr ? 'Sortir le levain' : 'Starter out';
+    if (base === 'starter-fridge_in') return fr ? 'Levain au frigo' : 'Starter in the fridge';
+    if (base === 'starter-pre_mix') return fr ? 'Dernier rafraîchi' : 'Last feed';
+    if (key.startsWith('starter-')) return fr ? 'Rafraîchir le levain' : 'Feed the starter';
+    return label;
+  };
+  const join = (parts: string[]) => parts.map((p, i) => i ? p.charAt(0).toLowerCase() + p.slice(1) : p).join(' · ');
+  const full = labels.join(' · ');
+  const s = join(keys.map((k, i) => short(k, labels[i] ?? labels[0] ?? '')));
+  const shorter = join(keys.map((k, i) => { const x = short(k, labels[i] ?? labels[0] ?? ''); return x.replace(/^(Feed the starter|Rafraîchir le levain)$/, fr ? 'Rafraîchi' : 'Feed'); }));
+  return [...new Set([full, s, shorter])];
+}

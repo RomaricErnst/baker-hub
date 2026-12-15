@@ -192,3 +192,30 @@ export default function WaterPreparation({waterGrams,targetTemp,kitchenTemp,frid
     </details>
   </div>;
 }
+
+/** Round 65 (owner, 15 Dec): the water as one total and at most one step of preparation, never the same amounts twice:
+ *  "490 g at 19 °C", then "Mix 436 g water at 31 °C + 54 g ice — let it melt" (or the fridge/room split, or the feel of
+ *  the water); nothing more for plain room-temperature water. `step` is null when the water is used as it comes. */
+export function waterSteps(args: Parameters<typeof waterSplit>[0] & { locale: string; units: UnitSystem }): { total: string; step: string | null } {
+  const { waterGrams: grams, targetTemp, kitchenTemp, fridgeTemp, source = 'room', locale, units } = args;
+  const fr = locale === 'fr';
+  const w = (g: number) => displayWeight(g, units, locale);
+  const t = (c: number) => displayTemp(c, units, locale);
+  const total = fr ? `${w(grams)} à ${t(targetTemp)}` : `${w(grams)} at ${t(targetTemp)}`;
+  const split = waterSplit(args);
+  const entered = source === 'tap' || source === 'measured';
+  const starting = entered ? args.measuredWaterTemp : source === 'room' ? kitchenTemp : fridgeTemp;
+  if (split && split.ice > 0) return { total, step: fr
+    ? `Mélangez ${w(split.water)} d’eau${starting != null ? ` à ${t(starting)}` : ''} et ${w(split.ice)} de glace, laissez fondre`
+    : `Mix ${w(split.water)} water${starting != null ? ` at ${t(starting)}` : ''} + ${w(split.ice)} ice — let it melt` };
+  if (source === 'room' && targetTemp < kitchenTemp - 2 && kitchenTemp - fridgeTemp > 1) {
+    const cold = Math.min(grams, Math.round(grams * (kitchenTemp - targetTemp) / (kitchenTemp - fridgeTemp) / 10) * 10);
+    if (cold >= grams) return { total, step: fr ? 'Eau sortie du réfrigérateur' : 'Water from the fridge' };
+    if (cold > 0) return { total, step: fr ? `Mélangez ${w(cold)} sortis du réfrigérateur et ${w(grams - cold)} à température ambiante` : `Mix ${w(cold)} from the fridge + ${w(grams - cold)} at room temperature` };
+  }
+  if (source !== 'room' || targetTemp > kitchenTemp + 2) {
+    const feel = waterFeelWords(targetTemp, fr, kitchenTemp);
+    return { total, step: feel.charAt(0).toUpperCase() + feel.slice(1) };
+  }
+  return { total, step: null };
+}

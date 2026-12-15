@@ -1659,6 +1659,9 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
   // Round 52 (1): the rise card's fold ticks, every fold of the plan in order.
   const foldTicks = phase === 'preparation' ? (schedule.availabilityActions ?? []).filter(a => a.id.startsWith('fold-')).slice().sort((a, b) => +a.at - +b.at)
     .map(a => ({ id: a.id, at: +a.at, title: foldActionLabel(a.id, l, schedule.mixingBatches) ?? (l === 'fr' ? 'Rabat' : 'Fold') })) : [];
+  // Round 65 (review 25): a fold's own cue (the set's note from the second set on); the technique is said once.
+  const foldCue = (id: string): string | null => { const n = Number(/^fold-(\d+)$/.exec(id)?.[1] ?? 0); if (n < 2 || n > 4 || foldTicks.length < 2) return null; return (t.raw(`bulk.set${n}`) as { note: string }).note; };
+  const foldsAsChecklist = foldTicks.length > 1;
   const toggleFold = (id: string) => {
     const next = new Set(doneFolds); if (next.has(id)) next.delete(id); else next.add(id);
     setDoneFolds(next);
@@ -2674,11 +2677,13 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
               closed row (the open card keeps it in its place); before and after the rise it stays inside the card. */}
           {riseUnderWay && <span data-rise-ready style={{display:'block',color:D.char,marginTop:4}}>{riseReadyCue}</span>}</>} accent={D.terra}>
         {/* Round 52 (1): each fold is ticked on its own, at the top of the open rise card (as "Step done" on an action). */}
-        {foldTicks.length > 0 && <div data-fold-ticks role="group" aria-label={l==='fr'?'Rabats':'Folds'} style={{display:'flex',flexWrap:'wrap',gap:8,margin:'-4px 0 12px'}}>
+        {/* Round 65 (review 25): the folds are one timed checklist, a row each, with the cue that is that fold's own; the
+            technique is said once under "What to do". Ticks stay per fold (independent completion). */}
+        {foldTicks.length > 0 && <div data-fold-ticks role="group" aria-label={l==='fr'?'Rabats':'Folds'} style={{display:'flex',flexDirection:'column',gap:8,margin:'-4px 0 12px'}}>
           {foldTicks.map(f => { const done = doneFolds.has(f.id);
             return <label key={f.id} data-fold-tick={f.id} data-fold-done={done || undefined} className="bh-step-done" style={{display:'inline-flex',alignItems:'center',gap:10,fontSize:15,fontWeight:600,minHeight:44,padding:'0 14px',border:`1.5px solid ${done ? D.sage : D.border}`,borderRadius:12,background:'var(--card, #fff)',color:D.char,cursor:'pointer',scrollMarginTop:140}}>
               <input type="checkbox" checked={done} onChange={() => toggleFold(f.id)} style={{width:22,height:22,margin:0,accentColor:D.terra}}/>
-              <span>{f.title} · {formatClock(new Date(Math.round(f.at / 900000) * 900000), _fmtLocale)}</span>
+              <span><span style={{color:D.terra,fontVariantNumeric:'tabular-nums'}}>{formatClock(new Date(Math.round(f.at / 900000) * 900000), _fmtLocale)}</span> · {f.title}{foldCue(f.id) && <span data-fold-cue style={{display:'block',fontSize:14,fontWeight:400,color:D.ash}}>{foldCue(f.id)}</span>}</span>
             </label>; })}
         </div>}
 
@@ -2702,7 +2707,9 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
               ? [{ bold: l === 'fr' ? `Premier rabat ${firstBatchFoldMinutes(schedule)[0]} min après la fin de la première pétrissée` : `First fold ${firstBatchFoldMinutes(schedule)[0]} min after the first batch is mixed`, note: l === 'fr' ? 'une fois toutes les pétrissées faites ; suivez les horaires du planning' : 'once every batch is mixed; follow the times in the plan' }]
               : []),
             // With the batch line above, its first fold replaces the generic first set.
-            ...(scheduledFoldMinutes(schedule.bulkFermHours, styleKey).length
+            ...(foldsAsChecklist && !batchFirstFoldShown
+              ? [{ bold: l === 'fr' ? 'À chaque heure de la liste : une série de rabats' : 'At each time above: one set of stretch & folds', note: (t.raw('bulk.set1') as { note: string }).note }]
+              : scheduledFoldMinutes(schedule.bulkFermHours, styleKey).length
               ? scheduledFoldMinutes(schedule.bulkFermHours, styleKey).filter((_, index) => !(index === 0 && batchFirstFoldShown)).map(minutes =>
                   (minutes === 15
                     // The one set of a short rise reads as its clock time and says how to do it, in one line
