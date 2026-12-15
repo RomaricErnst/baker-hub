@@ -123,9 +123,9 @@ test.describe('round 32 (en) busy exit',()=>{
   await expect.poll(async()=>(await stored(page))?.recipeGenerated,{timeout:60000}).toBe(true);
   const body=await page.locator('body').innerText();
   // The scenario's take-out is in the weekday daytime (round 43: a gold ring on its dot; the words for screen readers).
-  const out=page.locator('[data-recipe-plan-steps] li[data-line-row]').filter({hasText:/out of the fridge/});
+  // Round 64: the take-out is a key time; the Recipe draws no ring (no glyphs), the words stay for screen readers.
+  const out=page.locator('[data-recipe-plan-steps] li[data-key-time]').filter({hasText:/out of the fridge/});
   await expect(out.locator('[data-plan-busy]')).toHaveCount(1);
-  await expect(out.locator('[data-line-dot][data-line-busy]')).toHaveCount(1);
   expect(body).not.toMatch(/Take the dough out at ((9|10|11):\d\dam|(12|1|2|3|4|5):\d\dpm), when you're free/);
   const s=await stored(page);
   for(const line of await page.locator('[data-short-out]:visible').allInnerTexts()){

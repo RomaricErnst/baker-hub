@@ -101,10 +101,10 @@ test.describe('Thomas: pizza kneaded after work',()=>{
   await expect.poll(async()=>(await stored(page))?.recipeGenerated??false,{timeout:20000}).toBe(true);
   const s=await stored(page);
   expect(s.eatTime).toBe(Date.parse('2026-12-04T20:00:00Z'));
-  const row=name=>page.locator('li,div').filter({hasText:new RegExp('^\\s*\\S+\\s*'+name+'\\s*›?$')}).last(); // round 60 (b): the row's ›
-  // Round 43: Your plan shows every row on the Bake Line.
-  await expect(page.locator('[data-recipe-plan-steps]:visible').first()).toBeVisible();
-  await expect(row('Sortir la pâte du réfrigérateur · Diviser et façonner')).toContainText('19h00');
-  await expect(row('Préchauffer le four')).toContainText('20h00');
+  // Round 64: Key times — the take-out is a key time; the preheat is in its workload line.
+  const plan=page.locator('[data-recipe-plan-steps]:visible').first();
+  await expect(plan).toBeVisible();
+  await expect(plan.locator('li[data-key-time]').filter({hasText:'Sortir la pâte du réfrigérateur · Diviser et façonner'})).toContainText('19h00');
+  expect((await plan.locator('[data-key-workload] > .bh-visually-hidden').allTextContents()).join(' | ')).toContain('préchauffage à 20h00');
  });
 });

@@ -919,7 +919,7 @@ function RecipePlanCard({fr,locale,startAt,startLabel,startKey,startBusy=false,b
   const spans=planSpansDays(rows);
   const day=(d:Date)=>d.toLocaleDateString(fr?'fr-FR':enDateTag(),{weekday:'short'});
   const at=(d:Date,text=formatClock(d,locale))=>spans?`${day(d)} ${text}`:text;
-  const time={flex:'0 0 auto',minWidth:spans?'7.5em':'5em',color:'var(--ash)',fontVariantNumeric:'tabular-nums',whiteSpace:'nowrap'} as const;
+  const time={gridColumn:1,color:'var(--ash)',fontVariantNumeric:'tabular-nums',whiteSpace:'nowrap'} as const;
   const readyText=readyAt?(()=>{const t=formatClock(readyAt,locale);const shown=readyAt.toDateString()===bakeAt.toDateString()?t:`${day(readyAt)} ${t}`;return fr?`Prêt à trancher vers ${shown}`:`Ready to slice about ${shown}`;})():null;
   return <section data-recipe-plan aria-labelledby="bh-recipe-plan-title" style={{margin:'0 0 4px'}}>
     <div data-plan-header style={{display:'flex',flexWrap:'wrap',alignItems:'center',justifyContent:'space-between',gap:'4px 8px',margin:'0 0 4px'}}>
@@ -929,20 +929,20 @@ function RecipePlanCard({fr,locale,startAt,startLabel,startKey,startBusy=false,b
       </div>}
     </div>
     {cue}
-    <ol data-recipe-plan-steps data-key-times style={{listStyle:'none',margin:0,padding:0}}>{keys.map(r=>{
+    {/* Round 64 (owner polish): one grid, the time column as wide as the widest time (subgrid), so every step name, the
+      workload line and the slicing time start on the same column, under the step they belong to. */}
+    <ol data-recipe-plan-steps data-key-times style={{listStyle:'none',margin:0,padding:0,display:'grid',gridTemplateColumns:'max-content minmax(0,1fr)',columnGap:12}}>{keys.map(r=>{
       const work=workloadLine(r,{locale,clock:d=>formatClock(d,locale),enTag:enDateTag()});
       const soon=r.own?soonNow(startAt,locale):null;
       return <React.Fragment key={r.key}>
-        <li data-key-time={r.key} data-plan-bake={r.bake||undefined} data-plan-start={r.own||undefined} style={{listStyle:'none',padding:'6px 0'}}>
-          <div style={{display:'flex',gap:12,fontSize:15,lineHeight:1.4,color:'var(--char)',fontWeight:r.bake?600:400,alignItems:'baseline'}}>
+        <li data-key-time={r.key} data-plan-bake={r.bake||undefined} data-plan-start={r.own||undefined} style={{listStyle:'none',padding:'6px 0',gridColumn:'1 / -1',display:'grid',gridTemplateColumns:'subgrid',alignItems:'baseline',fontSize:15,lineHeight:1.4,color:'var(--char)',fontWeight:r.bake?600:400}}>
             <span data-plan-time style={{...time,...(r.bake?{color:'var(--char)'}:{})}}>{editable.includes(r.key)?timeButton(r.key,r.labels[0],at(r.at)):r.bake&&bakeEnd?at(r.at,clockRange(r.at,bakeEnd,locale)):at(r.at)}</span>
-            <span style={{flex:1,minWidth:0}}>{r.labels.join(' · ')}{notes?.[r.key]&&<span data-plan-row-note style={{color:'var(--smoke)'}}> · {notes[r.key]}</span>}{r.busy&&<span data-plan-busy className="bh-visually-hidden"> · {fr?'pendant un moment occupé':'during a busy time'}</span>}{soon&&<span data-plan-soon style={{color:'var(--ash)'}}> · {soon.split(' · ').pop()}</span>}</span>
-          </div>
-          {r.bake&&readyText&&<p data-bread-ready style={{margin:'2px 0 0',fontSize:14,color:'var(--ash)'}}>{readyText}</p>}
-          {work&&<FitLine data-key-workload="" variants={work} spoken={work[0]} style={{margin:'2px 0 0',fontSize:14,lineHeight:1.4,color:'var(--ash)'}}/>}
+            <span style={{gridColumn:2,minWidth:0}}>{r.labels.join(' · ')}{notes?.[r.key]&&<span data-plan-row-note style={{color:'var(--smoke)'}}> · {notes[r.key]}</span>}{r.busy&&<span data-plan-busy className="bh-visually-hidden"> · {fr?'pendant un moment occupé':'during a busy time'}</span>}{soon&&<span data-plan-soon style={{color:'var(--ash)'}}> · {soon.split(' · ').pop()}</span>}</span>
+          {r.bake&&readyText&&<p data-bread-ready style={{gridColumn:2,margin:'2px 0 0',fontSize:14,fontWeight:400,color:'var(--ash)'}}>{readyText}</p>}
+          {work&&<FitLine data-key-workload="" variants={work} spoken={work[0]} style={{gridColumn:2,minWidth:0,margin:'2px 0 0',fontSize:13,fontWeight:400,lineHeight:1.4,color:'var(--smoke)'}}/>}
         </li>
-        {editing===r.key&&<li data-plan-editor style={{listStyle:'none'}}>{editor}</li>}
-        {editing!==r.key&&notice?.key===r.key&&<li style={{listStyle:'none'}}>{notice.node}</li>}
+        {editing===r.key&&<li data-plan-editor style={{listStyle:'none',gridColumn:'1 / -1',minWidth:0}}>{editor}</li>}
+        {editing!==r.key&&notice?.key===r.key&&<li style={{listStyle:'none',gridColumn:'1 / -1',minWidth:0}}>{notice.node}</li>}
       </React.Fragment>;})}</ol>
     {allSteps&&allSteps.count>0&&<button type="button" data-plan-all-prep onClick={allSteps.onOpen} style={{display:'flex',alignItems:'center',width:'100%',minHeight:44,margin:'4px 0 0',padding:'10px 0',border:0,background:'transparent',font:'inherit',fontSize:15,fontWeight:600,color:'var(--terra)',textAlign:'left',whiteSpace:'nowrap',cursor:'pointer'}}>{fr?`Préparation · ${allSteps.count} étapes →`:`Preparation · ${allSteps.count} steps →`}</button>}
   </section>;

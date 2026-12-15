@@ -14,7 +14,6 @@ async function install(page,storage,at){
  await page.addInitScript(([storage])=>{if(sessionStorage.getItem('r7-seeded'))return;sessionStorage.setItem('r7-seeded','1');localStorage.clear();localStorage.setItem('bh_pointers_v1','all');for(const k in storage)localStorage.setItem(k,storage[k]);},[storage]);
 }
 // Round 60 (b): a plan row ends with the "›" that opens its step in Preparation.
-const planRow=(page,name)=>page.locator('li,div').filter({hasText:new RegExp('^\\s*\\S+\\s*'+name+'\\s*›?$')}).last();
 const session={version:1,tab:'simple',bakeType:'bread',bakeName:'',styleKey:'baguette',numItems:4,itemWeight:320,ovenType:'home_oven_standard',
  mixerType:'hand',yeastType:'instant',humidity:'normal',fridgeTemp:6,kitchenTemp:20,flourBlend:{flour1:'bread',flour2:null,ratio1:100},flourChosen:true,
  prefermentType:'none',prefOffsetH:0,prefGoesInFridge:false,flourInFridge:false,recipeGenerated:true,modeChosen:true,qtyChosen:true,
@@ -28,11 +27,13 @@ test('Thomas, baguettes at 20 °C: out of the fridge at 9h30, a short apprêt, t
  await page.goto('/fr');
  await page.getByRole('button',{name:/^(Reprendre|Voir les ingrédients)/}).first().tap();
  await page.screenshot({path:process.env.SHOT??'test-results/baguette-final-proof.png',fullPage:true});
- // Round 43: Your plan shows every row on the Bake Line.
- await expect(page.locator('[data-recipe-plan-steps]:visible').first()).toBeVisible();
- await expect(planRow(page,'Sortir la pâte du réfrigérateur · Diviser et façonner')).toContainText('9h30');
- await expect(planRow(page,'Mettre la pâte au réfrigérateur')).toContainText('23h15');
- await expect(planRow(page,'Préchauffer le four')).toContainText('11h30');
+ // Round 64: Key times. The take-out is a key time; the fridge and the preheat are in the workload lines.
+ const plan=page.locator('[data-recipe-plan-steps]:visible').first();
+ await expect(plan).toBeVisible();
+ await expect(plan.locator('li[data-key-time]').filter({hasText:'Sortir la pâte du réfrigérateur · Diviser et façonner'})).toContainText('9h30');
+ const work=(await plan.locator('[data-key-workload] > .bh-visually-hidden').allTextContents()).join(' | ');
+ expect(work).toContain('au frigo à 23h15');
+ expect(work).toContain('préchauffage à 11h30');
  // The yeast is re-solved for the shorter warm tail: 1,7 g → 1,8 g instant (5,2 → 5,3 g fresh) on main → here.
  // Round 7 Fine-tune: the 1.5 % bowl-loss margin adds dough, so 5,3 → 5,4 g fresh.
  // Round 8 (flour): the yeast is no longer divided again by the bread flour's tolerance (0.9) at a fixed plan: 5,4 → 4,8 g fresh.

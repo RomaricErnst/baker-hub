@@ -64,7 +64,8 @@ for(const lang of ['en','fr']){
    const all=page.locator('[data-plan-all-steps]:visible');
    if(await all.count())await all.first().tap();
    await expect(page.locator('[data-recipe-plan] [data-plan-busy]:visible')).toHaveCount(0);
-   await expect(page.getByText(L(/Refrigerate starter|Starter into the fridge/,/Mettre le levain au réfrigérateur|Levain au frigo/)).filter({visible:true}).first()).toBeVisible();
+   // Round 64: the starter's fridge step sits in Key times' workload line (its full wording is read by screen readers).
+   expect((await page.locator('[data-recipe-plan] [data-key-workload] > .bh-visually-hidden').allTextContents()).join(' | ')).toMatch(L(/starter in the fridge at/,/levain au frigo à/));
    await page.screenshot({path:test.info().outputPath(`r29-b1-${lang}.png`),fullPage:true});
    expect(errors).toEqual([]);
   });
