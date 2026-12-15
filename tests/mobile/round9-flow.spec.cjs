@@ -56,7 +56,8 @@ for(const locale of ['en','fr']){
   await expect(fineTune.getByLabel(/^(Hydration|Hydratation), % /)).toHaveValue('71');
   await fineTune.locator('summary').filter({hasText:l.why}).tap();
   // A: the sum the recipe uses; no flour line and no W note for a flour never chosen.
-  await expect(fineTune.getByText(l.sum,{exact:true})).toBeVisible();
+  // Round 65 (review 20): aligned lines, the sentence as the group's accessible name.
+  await expect(fineTune.getByRole('group',{name:l.sum,exact:true})).toBeVisible();
   await expect(fineTune.locator('[data-hydration-w-note]')).toHaveCount(0);
   await expect(fineTune.getByText(/flour type|type de farine/)).toHaveCount(0);
   // S3: the locale's decimal in the box.

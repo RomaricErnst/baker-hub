@@ -52,7 +52,8 @@ for(const lang of ['en','fr']){
    expect(s.kitchenTemp).toBe(30);
    const reserve=page.locator('[data-water-reserve]:visible').first();
    await expect(reserve).toBeVisible({timeout:20000});
-   await expect(reserve).toHaveText(fr?/^Eau 1 · \d+\s?g, puis eau 2 · \d+\s?g, seulement si la pâte tient$/:/^Water 1 · \d+\s?g, then Water 2 · \d+\s?g, only if the dough holds$/);
+   // Round 65 (review 09/10): the second of two numbered parts of the same water.
+   await expect(reserve).toHaveText(fr?/^2 · Commencez avec \d+\s?g ; gardez \d+\s?g, à ajouter seulement si la pâte tient$/:/^2 · Start with \d+\s?g; hold back \d+\s?g, to add only if the dough holds$/);
    await reserve.evaluate(e=>e.scrollIntoView({block:'center'}));await page.waitForTimeout(200);
    await page.screenshot({path:test.info().outputPath(`water-reserve-${lang}.png`)});
    expect(await overflow(page)).toBeLessThanOrEqual(1);

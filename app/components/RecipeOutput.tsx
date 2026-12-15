@@ -612,7 +612,7 @@ export default function RecipeOutput({
   const waterGuide = (grams: number) => waterGuideLine({waterGrams:grams,targetTemp:waterTemp,kitchenTemp,fridgeTemp,source:waterSource,measuredWaterTemp,waterMethod,idealWaterTemp:result.thermal?.idealWaterTemp,directIceSupported:mixerType==='spiral',locale,units:u,noScale:measure==='noScale'?{water:g=>displayVolume(g,'water',u,locale),ice:g=>iceCubes(g,locale)}:undefined});
   const waterSub = (grams: number, help: React.ReactNode, extra?: React.ReactNode, numbered = false) => {
     const guide = waterGuide(grams);
-    return <><span data-water-temp>{numbered ? '1 · ' : ''}{guide.text}</span>{guide.help && <> · <details data-water-help style={{display:'inline'}}><summary style={{display:'inline-flex',alignItems:'center',minHeight:44,cursor:'pointer',color:'var(--terra)'}}>{locale === 'fr' ? 'comment l’obtenir ▾' : 'how to get it ▾'}</summary>{extra}{help}</details></>}{!guide.help && extra}</>;
+    return <>{numbered ? '1 · ' : ''}<span data-water-temp>{guide.text}</span>{guide.help && <> · <details data-water-help style={{display:'inline'}}><summary style={{display:'inline-flex',alignItems:'center',minHeight:44,cursor:'pointer',color:'var(--terra)'}}>{locale === 'fr' ? 'comment l’obtenir ▾' : 'how to get it ▾'}</summary>{extra}{help}</details></>}{!guide.help && extra}</>;
   };
   // Round 57 (1): bassinage. The reserve (Water 2) is prepared with the rest at the water line's temperature and goes in
   // at the end of mixing, only if the dough holds.

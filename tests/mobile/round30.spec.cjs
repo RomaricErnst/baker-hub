@@ -115,8 +115,9 @@ for(const lang of ['en','fr']){
    await expect(page.locator('[data-navigator-when]:visible')).toHaveText(L(' · 5:00pm',' · 17h00'));
    // Round 60 (a): seven hours before Start Dough, Preparation's one button goes on to Baking & serving (the bar names
    // the step); within the hour it names it ("Go to: … ↓").
-   await expect(page.locator('[data-prep-next]:visible')).toHaveCount(0);
-   await expect(page.locator('[data-to-oven]:visible, [data-prep-forward]:visible').first()).toBeVisible();
+   // Round 65 (T1): the button names Start Dough ("Next: … ↓"), never Baking & serving before the oven.
+   await expect(page.locator('[data-prep-next]:visible')).toHaveCount(1);
+   await expect(page.locator('[data-to-oven]:visible')).toHaveCount(0);
    await noCut(page,'preparation');
    await page.screenshot({path:test.info().outputPath(`r30-pizza-prep-${lang}.png`)});
    for(const at of ['2026-12-01T17:20','2026-12-02T06:00','2026-12-02T16:00','2026-12-02T18:20']){await reopenAt(page,SGT(at));await noCut(page,'preparation @'+at);}

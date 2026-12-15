@@ -82,9 +82,9 @@ for(const lang of ['en','fr']){
    const opened=await openStep(page).getAttribute('data-guide-title');
    expect(opened).toBe(L('Spread the dough in the tray','Étaler la pâte dans la plaque'));
    const next=page.locator('[data-prep-next]:visible');
-   // Round 60 (a): Spread (9:15am) is more than an hour away: the one brown button is the section's way on.
-   await expect(next).toHaveCount(0);
-   await expect(page.locator('[data-to-oven]:visible, [data-prep-forward]:visible').first()).toBeVisible();
+   // Round 65 (T1): Spread (9:15am) is more than an hour away: the one brown button names it ("Next: … ↓").
+   await expect(next).toHaveCount(1);
+   await expect(page.locator('[data-to-oven]:visible')).toHaveCount(0);
    // 11: the tray and its oil on the spread step. 4: "Not yet" on the quarter grid.
    await expect(openStep(page).locator('[data-tray-size]')).toContainText(L(/^Tray about \d+ × \d+ cm \(\d+ × \d+ in\) · oil it with about \d tbsp olive oil/,/^Plaque d’environ \d+ × \d+ cm/));
    await expect(openStep(page).locator('[data-not-yet]')).toContainText(/:(00|15|30|45)|h(00|15|30|45)/);
@@ -92,8 +92,9 @@ for(const lang of ['en','fr']){
    // the open card did nothing); once due it is that card's own "Step done".
    await reopenAt(page,SGT('2026-12-12T08:45'),fr);
    await expect(openStep(page)).toHaveAttribute('data-guide-title',opened);
-   await expect(next).toHaveCount(0);
-   await expect(page.locator('[data-to-oven]:visible, [data-prep-forward]:visible').first()).toBeVisible();
+   // Round 65 (T1): within the hour the button still names it ("Go to: …", the tap scrolls to the open card).
+   await expect(next).toHaveCount(1);
+   await expect(page.locator('[data-to-oven]:visible')).toHaveCount(0);
    await reopenAt(page,SGT('2026-12-12T09:16'),fr);
    await expect(openStep(page)).toHaveAttribute('data-guide-title',opened);
    await expect(next).toHaveAccessibleName(new RegExp('^'+L('Step done: ','Étape faite : ')));
