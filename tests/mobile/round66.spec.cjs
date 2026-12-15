@@ -17,7 +17,9 @@ async function open(page,lang){
  await page.goto(lang==='fr'?'/fr':'/');
 }
 async function planPizza(page){
- await page.getByRole('button',{name:/^Pizza/}).first().tap();
+ const family=page.getByRole('button',{name:/^Pizza/}).first();
+ await expect(family).toBeVisible({timeout:60000});
+ await family.tap();
  await page.getByRole('button',{name:'Sourdough pizza'}).tap();
  await page.getByRole('button',{name:'Quantity →'}).tap();
  await page.getByRole('button',{name:'Kitchen →'}).tap();
@@ -68,7 +70,9 @@ test('fr: the shared feed in French',async({page})=>{
  await planPizza(page);
  await expect(page.locator('[data-recipe-plan]:visible')).toBeVisible({timeout:60000});
  await page.goto('/fr');
- await page.getByRole('button',{name:/^Soirée pizza · /}).first().tap();
+ const row=page.getByRole('button',{name:/^Soirée pizza · /}).first();
+ await expect(row).toBeVisible({timeout:60000});
+ await row.tap();
  const card=await starterCard(page);
  expect(card.amount).toMatch(/^\d+\s?g vont dans la pâte à pizza · après les deux fournées, il reste \d+\s?g dans le bocal$/);
  expect(card.lines.at(-1)).toMatch(/^Rafraîchir 1:2:2 pour les deux fournées · \d+ g : \d+ g pour le pain, \d+ g pour les pizzas$/);
