@@ -72,3 +72,14 @@ export function busyShadeLabel(label: string, fr: boolean): string {
   if (kind === 'other-bake') return label.replace(/ · (?:other bake|autre fournée)$/, '');
   return label.trim() || (fr ? 'moment réservé' : 'time set aside');
 }
+
+/** Round 65: a plan row's busy tag, by the busy time's own name: "during work", "while you sleep", "during “Gym”",
+ *  "during Pizza night" (another bake), else "during a busy time" (FR « au travail », « pendant votre sommeil » …). */
+export function busyRowTag(label: string, fr: boolean): string {
+  const kind = busyKind(label);
+  if (kind === 'sleep') return fr ? 'pendant votre sommeil' : 'while you sleep';
+  if (kind === 'weekday') return fr ? 'au travail' : 'during work';
+  if (kind === 'other-bake') { const name = label.replace(/ · (?:other bake|autre fournée)$/, ''); return fr ? `pendant ${name}` : `during ${name}`; }
+  if (kind === 'named') return fr ? `pendant « ${label} »` : `during “${label}”`;
+  return fr ? 'pendant un moment occupé' : 'during a busy time';
+}

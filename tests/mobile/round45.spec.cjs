@@ -57,7 +57,8 @@ for(const lang of ['en','fr']){
    await toBakeTime(page,fr);
    // 1: the subtitle. Round 63 (item 2): it says what the recipe is made with (it named Custom's steps, "oven, flour,
    // preferment, water…"); one line where it fits, two at most.
-   const sub=page.locator('[data-customize-link] span').nth(1);
+   // Round 65 (review 13): the same words, one quiet line directly above Generate.
+   const sub=page.locator('[data-simple-assumptions]:visible').first();
    await expect(sub).toHaveText(L('Home oven · by hand · instant yeast · 00 pizza flour','Four de cuisine · à la main · levure instantanée · farine à pizza 00'));
    expect(await lines(sub)).toBeLessThanOrEqual(2);
    await page.locator('[data-customize-link]').evaluate(b=>b.click());
@@ -83,7 +84,8 @@ for(const lang of ['en','fr']){
    // 4: only a tapped preferment is remembered as the baker's choice.
    expect((await lastStore(page)).prefChosenPizza).toBe('poolish');
    // 6: 28 °C with a spiral: ice, not most of the water from the fridge.
-   await expect(page.getByText(L(/^\d+ g room-temperature water \+ \d+ g ice/,/^\d+\s?g d’eau à température ambiante \+ \d+\s?g de glace/)).first()).toBeVisible();
+   // Round 65 (owner): the water's one step with its ice.
+   await expect(page.getByText(L(/^Mix \d+ g water at \d+°C \+ \d+ g ice — let it melt$/,/^Mélangez \d+\s?g d’eau à \d+\s?°C et \d+\s?g de glace, laissez fondre$/)).first()).toBeVisible();
    await expect(page.getByText(L(/from the fridge \+/,/sortis du réfrigérateur \+/))).toHaveCount(0);
    // 7: the time editor.
    const edit=page.locator('[data-plan-edit]');

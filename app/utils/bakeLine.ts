@@ -93,6 +93,9 @@ export interface BakeLineModel {
   starterBand: { from: number; to: number; label: string } | null;
   /** Count of rows whose step is in a busy time (rule E1), for the summary. */
   busySteps: number;
+  /** Round 65 (P4): when the mixing ends (the bulk's start) and when the shaping ends (the shaped rise's start), so the
+   *  strip's words give the rows' own lengths ("Shaped 2 h", not 2 h 15 from the start of the shaping). */
+  mixEnd?: number; shapeEnd?: number;
   from: number; to: number;
   /** The visually hidden sentence that leads the section. */
   summary: string;
@@ -338,7 +341,8 @@ export function buildBakeLine(input: BakeLineInput): BakeLineModel {
       ...(ready ? { starterReady: ready } : {}), day: lineDay(r.at, locale) };
   });
   const busySteps = rows.filter(r => r.busy).length;
-  return { rows, gaps, tail, spells, busy, starterBand: band, busySteps, from, to,
+  const endOf = (re: RegExp) => { const ends = input.actions.filter(a => re.test(base(a.id))).map(a => +(a.end ?? a.at)).filter(Number.isFinite); return ends.length ? Math.max(...ends) : undefined; };
+  return { rows, gaps, tail, spells, busy, starterBand: band, busySteps, mixEnd: endOf(/^(?:mix|mix-finish)$/), shapeEnd: endOf(/^divide$/), from, to,
     summary: lineSummary({ spells, from, bake, busySteps, hasBusy: busy.length > 0, band, locale }) };
 }
 

@@ -2513,6 +2513,7 @@ function FermentedSchedulePicker({ onPlanSearchingChange, starterLocationAnswere
 
   const readyOffset = Number.isFinite(readyTimeOffsetMinutes) && readyTimeOffsetMinutes! > 0 ? readyTimeOffsetMinutes! : 0;
   const [editBoundaryMessage,setEditBoundaryMessage]=useState<string|null>(null);
+  const pickerOpenedRef=useRef(false);
   const t = useTranslations('scheduler');
   const tRoot = useTranslations();
   const tCommon = useTranslations('common');
@@ -9312,7 +9313,9 @@ function FermentedSchedulePicker({ onPlanSearchingChange, starterLocationAnswere
             const prefFirst=hasPrefActive&&prefOffsetH>0;
             const at=prefFirst?new Date(+pendingStart-prefOffsetH*3600000):pendingStart;
             const name=prefFirst?(prefermentType==='biga'?(isFr?'Préparer la biga':'Make Biga'):(isFr?'Préparer le poolish':'Make Poolish')):conflictNames.mix[isFr?0:1];
-            if(+at<=Date.now())return isFr?`${name} tomberait ${fmtCardDT(at,true)}, une heure déjà passée.`:`${name} would be ${fmtCardDT(at,false)}, which has passed.`;
+            // Round 65 (P3, Wei: "would be Fri 18 Dec · 9:05pm, which has passed" at 9:05pm): within the quarter hour it is now.
+            if(Date.now()-+at<15*60000&&+at<=Date.now())return isFr?`${name} tomberait maintenant.`:`${name} would be now.`;
+            if(+at<=Date.now())return isFr?`${name} tomberait ${fmtCardDT(new Date(Math.floor(+at/900000)*900000),true)}, une heure déjà passée.`:`${name} would be ${fmtCardDT(new Date(Math.floor(+at/900000)*900000),false)}, which has passed.`;
             // Round 31, item 4: the earliest start, how late it is, and the bake that fits as a question (the sheet's
             // first option below it).
             return tooLateSentence({start:at,eat:pendingEatTime,laterBake:target&&+target.bake>+pendingEatTime?target.bake:undefined,
@@ -9458,6 +9461,16 @@ function FermentedSchedulePicker({ onPlanSearchingChange, starterLocationAnswere
             // Round 52 (P2, Edinburgh: the same option read "Bake Sun 11:00am" on one visit and "Mix at 7:00am, bake at
             // 11:00am" on the next): a same-day option whose mix moves always says both.
             const mixAt=cleared&&/^mix|start/.test(cleared.id)?cleared.at:(!cleared||/^(autolyse|fold|divide)/.test(cleared.id))&&+simpleSuggestion.start!==+pendingStart&&simpleSuggestion.start.toDateString()===simpleSuggestion.bake.toDateString()?simpleSuggestion.start:null;
+            // Round 65 (P3): a poolish or biga that starts within a day is named first, with its time ("Poolish 9:30pm, mix
+            // Sat 7:00am, bake Sat 3:00pm" / « Poolish à 21h30, pétrir sam. 7h00, cuire sam. 15h00 »).
+            const prefStart=hasPrefActive&&simpleSuggestion.prefHours>0?new Date(Math.round((+simpleSuggestion.start-simpleSuggestion.prefHours*3600000)/900000)*900000):null;
+            if(prefStart&&+prefStart-Date.now()<24*3600000){
+              const at=(d:Date)=>d.toDateString()===new Date().toDateString()?fmtCardHM(d,isFr):fmtCardDT(d,isFr);
+              const mixShown=new Date(Math.round(+simpleSuggestion.start/900000)*900000);
+              const fa=(d:Date)=>d.toDateString()===new Date().toDateString()?`à ${fmtCardHM(d,true)}`:fmtCardDT(d,true);
+              const pref=prefermentType==='biga'?(isFr?'Biga':'Biga'):'Poolish';
+              return <strong style={{display:'block'}} data-suggest-mix data-suggest-pref>{isFr?`${pref} ${fa(prefStart)}, pétrir ${fa(mixShown)}, cuire ${fa(simpleSuggestion.bake)}`:`${pref} ${at(prefStart)}, mix ${at(mixShown)}, bake ${at(simpleSuggestion.bake)}`}</strong>;
+            }
             if(sameDay&&!leverLine(simpleSuggestion)&&mixAt){
               const at=(d:Date)=>d.toDateString()===simpleSuggestion.bake.toDateString()?fmtCardHM(d,isFr):fmtCardDT(d,isFr);
               // Round 60 (h, FB C10 "Mix at 11:02am"): the mix as every shown time is, on the quarter hour (display only).
@@ -10228,7 +10241,9 @@ function FermentedSchedulePicker({ onPlanSearchingChange, starterLocationAnswere
               }}
               onBlur={e=>{
                 // A phone picker confirmed on its opening value sends no change: keep that value.
-                if(!applyDebounceRef.current&&!pickerDate&&typeof window!=='undefined'&&window.matchMedia?.('(pointer: coarse)').matches){
+                // Round 65 (P11): also a picker opened with a click (desktop) and closed on the time it proposed.
+                const opened=pickerOpenedRef.current;pickerOpenedRef.current=false;
+                if(!applyDebounceRef.current&&!pickerDate&&typeof window!=='undefined'&&(opened||window.matchMedia?.('(pointer: coarse)').matches)){
                   const [date,clock]=e.currentTarget.value.split('T');
                   if(date&&clock){const [hour,minute]=clock.split(':').map(Number);setPickerDate(date);setPickerHour(hour);setPickerMinute(minute);applyTimePick(date,hour,minute);}
                   return;
@@ -10239,6 +10254,7 @@ function FermentedSchedulePicker({ onPlanSearchingChange, starterLocationAnswere
                 if(date&&clock){const [hour,minute]=clock.split(':').map(Number);applyTimePick(date,hour,minute);}
               }}
               onClick={e => {
+                pickerOpenedRef.current = true;
                 // Desktop browsers need showPicker() to open the calendar.
                 // On touch devices (iOS/Android) the tap ALREADY opens the native
                 // picker — calling showPicker() on top of it double-triggers and
@@ -11121,9 +11137,12 @@ function FermentedSchedulePicker({ onPlanSearchingChange, starterLocationAnswere
               else if(fromFit)break;
             }
             at=bounded;
-            setEditBoundaryMessage(isFr
-              ? 'Limite compatible avec le levain et vos disponibilités : '+fmtCardDT(new Date(at),true)+'.'
-              : 'Limit that fits your starter and availability: '+fmtCardDT(new Date(at),false)+'.');
+            // Round 65 (Dana: "+30 min" clamped silently, then "Use 7:30pm" beside 7:30pm): the bound in one sentence.
+            const bound=new Date(at).toDateString()===new Date(current).toDateString()?formatClock(new Date(at),isFr?'fr':'en'):fmtCardDT(new Date(at),isFr);
+            setEditBoundaryMessage(direction>0
+              ? (isFr?`${bound} est l’heure la plus tardive possible.`:`${bound} is the latest that fits.`)
+              : direction<0 ? (isFr?`${bound} est l’heure la plus matinale possible.`:`${bound} is the earliest that fits.`)
+              : (isFr?'Limite compatible avec le levain et vos disponibilités : '+bound+'.':'Limit that fits your starter and availability: '+bound+'.'));
           }else setEditBoundaryMessage(null);
           if(at===current&&requested!==current)return;
           captureBaseline();draftOverridesRef.current={...draftOverridesRef.current,...(id==='mix'&&!activeOverrides.feedLocked?{feed:undefined,feedLocked:undefined}:{}),[id==='mix'?'mix':id==='starter:pre_mix'?'feed':'refresh']:at};setStarterPins(pinsFor(id,at));setEditingRow(id);setEditingEnabled(true);

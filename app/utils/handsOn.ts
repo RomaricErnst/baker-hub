@@ -57,7 +57,7 @@ export interface HandsOnLine {
 
 /** The line's parts. `first` is the plan's first action; the day is said unless it is today. `nightFree`: no hands-on
  *  step in the night (nightHandsOn, the app's one definition). */
-export function handsOnLine(summary: HandsOnSummary, o: { first: Date; now: number; locale: string; nightFree: boolean; showStart?: boolean }): HandsOnLine {
+export function handsOnLine(summary: HandsOnSummary, o: { first: Date; now: number; locale: string; nightFree: boolean; showStart?: boolean; latestEvening?: Date | null }): HandsOnLine {
   const fr = o.locale.startsWith('fr');
   const at = roundToQuarter(o.first);
   const today = new Date(o.now).toDateString() === at.toDateString();
@@ -71,7 +71,17 @@ export function handsOnLine(summary: HandsOnSummary, o: { first: Date; now: numb
   const spoken = fr
     ? `${start ? `${start}. ` : ''}${n} geste${n > 1 ? 's' : ''} à faire, environ ${summary.minutes} minutes en tout${night ? ', rien la nuit' : ''}.`
     : `${start ? `${start}. ` : ''}${n} hands-on moment${n > 1 ? 's' : ''}, about ${summary.minutes} minutes in all${night ? ', none at night' : ''}.`;
-  const line = (count: string) => [start, count, night].filter(Boolean).join(' · ');
-  const variants = [line(`${moments}, ${minutes}`), line(moments), ...(fr ? [] : [line(`${n} moment${n > 1 ? 's' : ''}`)])];
-  return { start, moments, minutes, night, spoken, variants };
+  const spokenLate = o.latestEvening ? (fr ? ` Le soir le plus long se termine ${formatClock(roundToQuarter(o.latestEvening), o.locale)}.` : ` The latest evening ends at ${formatClock(roundToQuarter(o.latestEvening), o.locale)}.`) : '';
+  // Round 65 (review 04): the latest step of the busiest evening, "Fri until 11pm" / « ven. jusqu’à 23h ».
+  const lateAt = o.latestEvening ? roundToQuarter(o.latestEvening) : null;
+  const late = lateAt ? (() => {
+    const d = lateAt.toDateString() === new Date(o.now).toDateString() ? (fr ? 'ce soir' : 'tonight') : lateAt.toLocaleDateString(fr ? 'fr-FR' : enDateTag(), { weekday: 'short' });
+    const c = formatClock(lateAt, o.locale).replace(/:00(?=[ap]m)/, '').replace(/h00$/, 'h');
+    return fr ? `${d} jusqu’à ${c}` : `${d} until ${c}`;
+  })() : null;
+  const line = (count: string, withLate = true, withNight = true) => [start, count, withLate ? late : null, withNight ? night : null].filter(Boolean).join(' · ');
+  const variants = late
+    ? [...new Set([line(`${moments}, ${minutes}`), line(moments), line(moments, true, false), line(moments, false), ...(fr ? [] : [line(`${n} moment${n > 1 ? 's' : ''}`, true, false), line(`${n} moment${n > 1 ? 's' : ''}`, false)])])]
+    : [line(`${moments}, ${minutes}`), line(moments), ...(fr ? [] : [line(`${n} moment${n > 1 ? 's' : ''}`)])];
+  return { start, moments, minutes, night, spoken: spoken + spokenLate, variants };
 }

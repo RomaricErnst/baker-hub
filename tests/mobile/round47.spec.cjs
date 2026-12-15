@@ -75,10 +75,11 @@ for(const lang of ['en','fr']){
    await expect(page.locator('.bh-bake-navigator').first()).toContainText(L(/Start Dough · Fri 5:30pm/,/Pétrir[^·]* · ven\. 17h30/)); // FR: the short name on a phone
    const s=await stored(page);
    await reopenAt(page,s.startTime-30*60000,fr);
-   // Round 61 (5): Start Dough's card opens here, not yet due: the button is the section's way on (no "Go to" the open card).
+   // Round 65 (T1): Start Dough's card open here, within the hour: the button still names it ("Go to: …", it scrolls to the
+   // card); "Baking & serving" only once every Preparation step is behind or the oven's time has come.
    await expect(openStep(page)).toHaveCount(1);
-   await expect(next).toHaveCount(0);
-   await expect(page.locator('[data-to-oven]:visible')).toBeVisible();
+   await expect(next).toHaveAccessibleName(L(/^Go to: Start Dough · /,/^Aller à : Pétrir la pâte · /));
+   await expect(page.locator('[data-to-oven]:visible')).toHaveCount(0);
    // At the mix, tick it; it folds once the clock is past it.
    await reopenAt(page,s.startTime+5*60000,fr);
    await expect(openStep(page)).toHaveCount(1);
@@ -89,9 +90,9 @@ for(const lang of ['en','fr']){
    await reopenAt(page,SGT('2026-12-12T16:45'),fr);
    // The only card open is the take-out itself, due within 30 minutes (no old card).
    await expect(openStep(page)).toHaveAttribute('data-guide-title',L('Take the dough out of the fridge','Sortir les pâtons'));
-   // Round 61 (5): its card open and not yet due, the button is the way on (no "Go to" the open card).
-   await expect(next).toHaveCount(0);
-   await expect(page.locator('[data-to-oven]:visible')).toBeVisible();
+   // Round 65 (T1): its card open and not yet due, the button still names it (the tap scrolls to the card).
+   await expect(next).toHaveCount(1);
+   await expect(page.locator('[data-to-oven]:visible')).toHaveCount(0);
    // 5: steps behind the clock read as one line each.
    // Round 50 (3): a finished day folds under its header; opened, its steps read as one line each.
    const day=page.locator('[data-day-fold]:visible');if(await day.count())await day.first().tap();

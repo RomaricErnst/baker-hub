@@ -105,6 +105,7 @@ test.describe('Thomas: pizza kneaded after work',()=>{
   const plan=page.locator('[data-recipe-plan-steps]:visible').first();
   await expect(plan).toBeVisible();
   await expect(plan.locator('li[data-key-time]').filter({hasText:'Sortir la pâte du réfrigérateur · Diviser et façonner'})).toContainText('19h00');
-  expect((await plan.locator('[data-key-workload] > .bh-visually-hidden').allTextContents()).join(' | ')).toContain('préchauffage à 20h00');
+  // Round 65 (owner): the preheat is its own row.
+  await expect(plan.locator('li[data-key-time]').filter({hasText:'20h00'}).first()).toContainText(/Préchauff/);
  });
 });

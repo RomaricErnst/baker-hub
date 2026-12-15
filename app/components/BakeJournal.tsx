@@ -206,7 +206,10 @@ export function JournalEntrySheet({ entry: initial, units, signedIn, onClose, on
   const beforeBake = !rateNow && current.eatTime != null && current.eatTime > Date.now() && current.rating == null && !current.note && current.photoIds.length === 0;
   // The first thing to do: a poolish or biga starts before the dough (17 Nov retention review).
   const prefLead = current.session?.prefermentType && current.session.prefermentType !== 'none' && current.session.prefermentType !== 'levain' && typeof current.session.prefOffsetH === 'number' ? current.session.prefOffsetH * 3600000 : 0;
-  const startAt = typeof current.session?.startTime === 'number' ? current.session.startTime - prefLead : null;
+  // Round 65 (Dana: "Start Fri 7:15pm" for a loaf whose first step is Wednesday's feed): a levain's starter steps count.
+  const starterFirst = (current.session?.starterEvents ?? []).filter(e => e && !e.isPast && e.kind !== 'last_fed' && e.kind !== 'known_peak' && !e.historicalStorage)
+    .map(e => +new Date(e.time as unknown as number)).filter(Number.isFinite);
+  const startAt = typeof current.session?.startTime === 'number' ? Math.min(current.session.startTime - prefLead, ...starterFirst) : null;
   const nextWeek = current.eatTime != null ? new Date(current.eatTime + 7 * 86400000) : null;
   const nextWeekLabel = nextWeek ? nextWeek.toLocaleDateString(locale === 'fr' ? 'fr-FR' : enDateTag(), { weekday: 'short', day: 'numeric', month: 'short' }) : '';
   const noteChanged = note !== current.note;
@@ -315,6 +318,11 @@ export function JournalEntrySheet({ entry: initial, units, signedIn, onClose, on
           {(status === 'photoFailed' || status === 'storageFailed' || status === 'saveToAccountFailed') && (
             <p role="status" style={{ margin: '12px 20px 0', fontSize: 13, color: 'var(--ash)' }}>{t(status)}</p>
           )}
+          {/* Round 65 (review 30): Delete sits with the sheet's options at the end of its content, away from Bake again. */}
+          <div style={{ ...divider, margin: '16px 20px 0' }} />
+          <div style={{ padding: '4px 20px 0' }}>
+            <button type="button" data-journal-delete onClick={remove} style={{ minHeight: 44, border: 'none', background: 'transparent', color: 'var(--ash)', font: 'inherit', fontSize: 13, textDecoration: 'underline', cursor: 'pointer', padding: 0 }}>{t('delete')}</button>
+          </div>
           <div style={{ height: 16 }} />
         </div>
 
@@ -328,7 +336,6 @@ export function JournalEntrySheet({ entry: initial, units, signedIn, onClose, on
               <button type="button" disabled={savingAccount} aria-busy={savingAccount} onClick={() => void saveToAccount()} style={secondary}>{savingAccount ? t('savingToAccount') : t('saveToAccount')}</button>
               <p style={{ margin: 0, fontSize: 12, color: 'var(--smoke)' }}>{t('saveToAccountNote')}</p>
             </>}
-            <button type="button" data-journal-delete onClick={remove} style={{ minHeight: 44, border: 'none', background: 'transparent', color: 'var(--ash)', font: 'inherit', fontSize: 13, textDecoration: 'underline', cursor: 'pointer' }}>{t('delete')}</button>
           </>
         </div>
       </div>

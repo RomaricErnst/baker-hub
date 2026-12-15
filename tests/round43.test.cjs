@@ -269,7 +269,7 @@ test('round 44 (owner A): a home line comes only from the saved plan snapshot, n
  assert.equal(snap.model.spells.length,0);
  assert.equal(L.snapshotModel([steps[0]],'en'),null);
  const page=fs.readFileSync(path.join(__dirname,'../app/[locale]/page.tsx'),'utf8');
- assert.match(page,/const snap = row\.rate \? null : \(\(\)=>\{const plan=guidePlanSnapshot\(row\.entry\.id,locale\);return plan\?snapshotModel\(plan\.steps,locale\):null;\}\)\(\);/);
+ assert.match(page,/const snap = row\.rate \|\| index > 0 \? null : \(\(\)=>\{const plan=guidePlanSnapshot\(row\.entry\.id,locale\);return plan\?snapshotModel\(plan\.steps,locale\):null;\}\)\(\);/);
 });
 
 test('round 44 (owner C): every option shows its dough steps and only the starter steps in a busy time',()=>{

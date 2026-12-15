@@ -25,7 +25,7 @@ test('1: "Next step" follows the clock, names the step and its time, never ticks
   assert.match(guide, /<FitCta lines=\{2\}/);
   // It only opens the step (navigateGuideStep), never a completion.
   const call = guide.slice(guide.indexOf('<FitCta lines={2}'), guide.indexOf('<FitCta lines={2}') + 400);
-  assert.match(call, /onClick=\{\(\) => \{ foldScrollRef\.current = foldId; navigateGuideStep\(go\); \}\}/);
+  assert.match(call, /onClick=\{\(\) => \{ foldScrollRef\.current = foldId; if \(openHereTarget && !foldId\) \{ document\.getElementById\(`bake-step-\$\{go\}`\)\?\.scrollIntoView\(\{ block: 'start' \}\); return; \} navigateGuideStep\(go\); \}\}/) /* round 65 */;
   assert.doesNotMatch(call, /onDone|toggleStepCompletion|setDoneSteps/);
 });
 

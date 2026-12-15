@@ -14,7 +14,7 @@ import { commercialDilution, type RecipeResult, type YeastResult, type YeastWarn
 import { YEAST_TYPES, PREFERMENT_TYPES, MIXER_TYPES, FLOUR_DATA, type PrefermentType, type FlourBlend } from '../data';
 import { type UnitSystem, displayWeight, displaySaltWeight, displayTemp, formatPercent, formatBakeDateTime, formatPlanClock, roundToQuarter, weightUnits, unitText } from '../utils/units';
 import PlanNav from './PlanNav';
-import WaterPreparation, { waterSplit, waterGuideLine, type WaterSource, type WaterSettingsProps } from './WaterPreparation';
+import WaterPreparation, { waterSplit, waterGuideLine, waterSteps, type WaterSource, type WaterSettingsProps } from './WaterPreparation';
 import { formatPrefermentDose, formatYeastDose, prefermentDilution } from '../utils/prefermentDose';
 import { needsScaleHelp, yeastSpoonMeasure, setPercent, DILUTION_BASE_YEAST_G, SCALE_HELP_BELOW_G } from '../utils/yeastMeasure';
 import { getBreadProtocol } from '../utils/breadProfiles';
@@ -134,11 +134,13 @@ function PctHeader({ fr }: { fr: boolean }) {
   </div>;
 }
 
-function TotalRow({ label, grams }: { label: string; grams: string }) {
+function TotalRow({ label, grams, bowl }: { label: string; grams: string; bowl?: string | null }) {
   const pctCol = useContext(PctColumn);
   return <div data-total-dough style={{ display: 'grid', gridTemplateColumns: rowColumns(pctCol), gap: '0 12px', alignItems: 'center', padding: '12px .1rem 0' }}>
     <div style={{ gridColumn: pctCol ? '1 / 3' : undefined, fontSize: '12px', color: D.muted, textTransform: 'uppercase', letterSpacing: '.06em', fontFamily: 'var(--font-ui)' }}>{label}</div>
     <div style={{ fontFamily: 'var(--font-ui)', fontSize: '15px', fontWeight: 700, color: 'var(--gold-text)', textAlign: 'right', whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>{grams}</div>
+    {/* Round 65 (review 15): the bowl allowance on the total itself ("including 13 g for the bowl"), not a line above. */}
+    {bowl && <div data-total-bowl style={{ gridColumn: '1 / -1', fontSize: 13, color: D.muted, textAlign: 'right' }}>{bowl}</div>}
   </div>;
 }
 
@@ -350,27 +352,29 @@ function StarterPrepCard({
   const eventLabels: Record<string,string> = isFr
     ? {last_fed:'Dernier rafraîchi',refresh:'Rafraîchir',intermediate_refresh:'Rafraîchir',pre_mix:'Rafraîchi final',fridge_in:'Mettre au frigo',fridge_out:'Sortir du frigo',known_peak:'Pic observé / renseigné'}
     : {last_fed:'Last feed',refresh:'Feed',intermediate_refresh:'Feed',pre_mix:'Final feed',fridge_in:'Refrigerate',fridge_out:'Remove from fridge',known_peak:'Observed / stated peak'};
+  // Round 65 (style pilot): hairline rows, step names at 16 px, times 16 px semibold in the brand brown.
   const rowStyle = {
     display: 'flex' as const,
     flexDirection: 'column' as const,
     gap: '.15rem',
+    borderTop: '1px solid var(--border)',
+    paddingTop: 8,
   };
   const labelStyle = {
-    fontSize: '11px',
-    fontFamily: 'var(--font-ui)',
-    color: 'var(--smoke)',
-    textTransform: 'uppercase' as const,
-    letterSpacing: '.04em',
-  };
-  const valueStyle = {
-    fontSize: '14px',
-    fontWeight: 500,
+    fontSize: '16px',
     fontFamily: 'var(--font-ui)',
     color: 'var(--char)',
   };
+  const valueStyle = {
+    fontSize: '16px',
+    fontWeight: 600,
+    fontFamily: 'var(--font-ui)',
+    color: 'var(--terra)',
+    fontVariantNumeric: 'tabular-nums' as const,
+  };
   const noteStyle = {
-    fontSize: '12px',
-    color: 'var(--smoke)',
+    fontSize: '14px',
+    color: 'var(--ash)',
     fontFamily: 'var(--font-ui)',
   };
 
@@ -388,9 +392,10 @@ function StarterPrepCard({
       <div data-starter-amount style={{fontSize:16,fontWeight:600,color:'var(--char)'}}>
         {/* What is left in the jar after the dough takes its share (17 Nov review: "keep 22 g" of a 150 g build). */}
         {/* Round 15 (item 5): it says where the rest stays (a shared jar read "keep the rest" as the dough's). */}
-        {isFr ? `${jarAmount(sourdough.starterGramsMid)} de levain pour la pâte · ` : `${jarAmount(sourdough.starterGramsMid)} of starter for the dough · `}{/* With a shared feed, what stays after both bakes (round 23, item 3; the Levain row says it with jarRestLine). */}{sharedStarterFeed
+        {isFr ? `${jarAmount(sourdough.starterGramsMid)} pour la pâte · ` : `${jarAmount(sourdough.starterGramsMid)} for the dough · `}{/* With a shared feed, what stays after both bakes (round 23, item 3; the Levain row says it with jarRestLine). */}{sharedStarterFeed
           ? (isFr ? `après les deux fournées, il reste ${jarAmount(starterLeft)} dans le bocal` : `after both bakes, ${jarAmount(starterLeft)} stays in the jar`)
-          : (isFr ? `gardez le reste dans le bocal (${jarAmount(starterLeft)}) pour la prochaine fois` : `keep the rest in the jar (${jarAmount(starterLeft)}) for next time`)}
+          /* Round 65 (review 11): one split, "45 g for the dough · 39 g stays in the jar". */
+          : (isFr ? `${jarAmount(starterLeft)} restent dans le bocal` : `${jarAmount(starterLeft)} stays in the jar`)}
       </div>
 
       {/* Scheduled timeline */}
@@ -605,16 +610,38 @@ export default function RecipeOutput({
   // worth a toggle. Kneading equipment stays silent here: Simple assumes hand kneading (its
   // effect on the water is a couple of degrees), and Custom sets the equipment explicitly.
   const waterGuide = (grams: number) => waterGuideLine({waterGrams:grams,targetTemp:waterTemp,kitchenTemp,fridgeTemp,source:waterSource,measuredWaterTemp,waterMethod,idealWaterTemp:result.thermal?.idealWaterTemp,directIceSupported:mixerType==='spiral',locale,units:u,noScale:measure==='noScale'?{water:g=>displayVolume(g,'water',u,locale),ice:g=>iceCubes(g,locale)}:undefined});
-  const waterSub = (grams: number, help: React.ReactNode, extra?: React.ReactNode) => {
-    const guide = waterGuide(grams);
-    return <><span data-water-temp>{guide.text}</span>{guide.help && <> · <details data-water-help style={{display:'inline'}}><summary style={{display:'inline-flex',alignItems:'center',minHeight:44,cursor:'pointer',color:'var(--terra)'}}>{locale === 'fr' ? 'comment l’obtenir ▾' : 'how to get it ▾'}</summary>{extra}{help}</details></>}{!guide.help && extra}</>;
+  // Round 65 (owner, 15 Dec): the water is one total, then at most two numbered steps, only what applies: how to reach the
+  // temperature ("Mix 436 g water at 31 °C + 54 g ice — let it melt", the fridge/room split, or its feel) and, with a
+  // Water 2, "Start with 465 g · keep 25 g back, add only if the dough holds". No amount said twice, no fold-out. Without
+  // a scale, or with a measured water source, the established line and its "how to get it" stay.
+  const waterSub = (grams: number, help: React.ReactNode, extra?: React.ReactNode, mixingG?: number, tempOnly = false) => {
+    const entered = waterSource === 'tap' || waterSource === 'measured';
+    if (measure === 'noScale' || entered) {
+      const guide = waterGuide(grams);
+      return <><span data-water-temp>{guide.text}</span>{guide.help && <> · <details data-water-help style={{display:'inline'}}><summary style={{display:'inline-flex',alignItems:'center',minHeight:44,cursor:'pointer',color:'var(--terra)'}}>{locale === 'fr' ? 'comment l’obtenir ▾' : 'how to get it ▾'}</summary>{extra}{help}</details></>}{!guide.help && extra}{mixingG !== undefined && reserveLine(mixingG)}</>;
+    }
+    const ws = waterSteps({waterGrams:grams,targetTemp:waterTemp,kitchenTemp,fridgeTemp,source:waterSource,measuredWaterTemp,waterMethod,idealWaterTemp:result.thermal?.idealWaterTemp,directIceSupported:mixerType==='spiral',locale,units:u});
+    const fr = locale === 'fr';
+    const reserveStep = mixingG !== undefined && reserve > 0 ? (fr ? `Commencez avec ${wStr(mixingG - reserve)} · gardez ${wStr(reserve)}, à ajouter seulement si la pâte tient` : `Start with ${wStr(mixingG - reserve)} · keep ${wStr(reserve)} back, add only if the dough holds`) : null;
+    type WStep = { text: string; attr: Record<string, string> };
+    const steps: WStep[] = [];
+    if (ws.step) steps.push({ text: ws.step, attr: { 'data-water-temp': '' } });
+    if (reserveStep) steps.push({ text: reserveStep, attr: { 'data-water-reserve': '' } });
+    return <>
+      <strong data-water-total {...(ws.step ? {} : { 'data-water-temp': '' })} style={{display:'block',fontSize:16,fontWeight:600,color:'var(--char)'}}>{tempOnly ? (fr ? `À ${displayTemp(waterTemp,u,locale)}` : `At ${displayTemp(waterTemp,u,locale)}`) : ws.total}</strong>
+      {steps.length > 0 && <ol data-water-steps style={{listStyle:'none',margin:'4px 0 0',padding:0,display:'grid',gap:4}}>{steps.map((st, i) => <li key={i} style={{display:'flex',gap:8,fontSize:15,color:'var(--char)'}}>
+        {steps.length > 1 && <span aria-hidden="true" style={{fontWeight:700,color:'var(--terra)',minWidth:12}}>{i + 1}</span>}<span {...st.attr}>{st.text}</span></li>)}</ol>}
+      {extra}
+    </>;
   };
   // Round 57 (1): bassinage. The reserve (Water 2) is prepared with the rest at the water line's temperature and goes in
   // at the end of mixing, only if the dough holds.
   const reserve = result.waterReserve ?? 0;
   const reserveLabel = locale === 'fr' ? 'Eau 2' : 'Water 2';
   const reserveIf = locale === 'fr' ? 'seulement si la pâte tient' : 'only if the dough holds';
-  const reserveLine = (mixingG: number) => reserve > 0 ? <span data-water-reserve style={{display:'block'}}>{locale === 'fr' ? `Eau 1 · ${wStr(mixingG - reserve)}, puis eau 2 · ${wStr(reserve)}, ${reserveIf}` : `Water 1 · ${wStr(mixingG - reserve)}, then Water 2 · ${wStr(reserve)}, ${reserveIf}`}</span> : null;
+  // Round 65 (review 09/10): two short numbered parts of the same water, the temperature (1, the water line) then the
+  // split (2): "2 · Start with 412 g; hold back 35 g, only if the dough holds" (no Water 1/Water 2 amounts twice).
+  const reserveLine = (mixingG: number) => reserve > 0 ? <span data-water-reserve style={{display:'block'}}>{locale === 'fr' ? `Commencez avec ${wStr(mixingG - reserve)} · gardez ${wStr(reserve)}, à ajouter ${reserveIf}` : `Start with ${wStr(mixingG - reserve)} · keep ${wStr(reserve)} back, add ${reserveIf}`}</span> : null;
   const waterSubNode = <WaterPreparation readOnly waterGrams={waterMain} targetTemp={waterTemp} kitchenTemp={kitchenTemp} fridgeTemp={fridgeTemp} locale={locale} units={u} source={waterSource} onSourceChange={onWaterSourceChange} measuredWaterTemp={measuredWaterTemp} onMeasuredWaterTempChange={onMeasuredWaterTempChange} waterMethod={waterMethod} onWaterMethodChange={onWaterMethodChange} spiralIceConfirmed={spiralIceConfirmed} onSpiralIceConfirmedChange={onSpiralIceConfirmedChange} targetDoughTemp={result.thermal?.targetDoughTemp} achievedDoughTempC={result.thermal?.doughTempC} waterWasClamped={result.thermal?.waterWasClamped} idealWaterTemp={result.thermal?.idealWaterTemp} directIceSupported={mixerType === 'spiral' && oil === 0 && sugar === 0 && !!styleKey && !['brioche','pain_mie','pain_viennois'].includes(styleKey)} />;
   const finalDoughWaterSubNode = <WaterPreparation readOnly waterGrams={result.preferment?.finalWater ?? waterMain} targetTemp={waterTemp} kitchenTemp={kitchenTemp} fridgeTemp={fridgeTemp} locale={locale} units={u} source={waterSource} onSourceChange={onWaterSourceChange} measuredWaterTemp={measuredWaterTemp} onMeasuredWaterTempChange={onMeasuredWaterTempChange} waterMethod={waterMethod} onWaterMethodChange={onWaterMethodChange} spiralIceConfirmed={spiralIceConfirmed} onSpiralIceConfirmedChange={onSpiralIceConfirmedChange} targetDoughTemp={result.thermal?.targetDoughTemp} achievedDoughTempC={result.thermal?.doughTempC} waterWasClamped={result.thermal?.waterWasClamped} idealWaterTemp={result.thermal?.idealWaterTemp} directIceSupported={mixerType === 'spiral' && oil === 0 && sugar === 0 && !!styleKey && !['brioche','pain_mie','pain_viennois'].includes(styleKey)} />;
 
@@ -744,6 +771,8 @@ export default function RecipeOutput({
   const prefName = prefermentType ? PREFERMENT_TYPES[prefermentType]?.name ?? '' : '';
   const prefYeastLabel = pf ? t(`recipe.yeastNames.${pf.prefYeastType ?? 'instant'}`) : '';
   const totalDoughLabel = inOz ? wStr(totalDough) : `${totalDough.toLocaleString(locale === 'fr' ? 'fr-FR' : 'en-US')} g`;
+  const bowlG = wastePct !== undefined && wastePct > 0 ? Math.round(totalDough * wastePct / (100 + wastePct)) : 0;
+  const bowlLine = bowlG > 0 ? (locale === 'fr' ? `dont ${wStr(bowlG)} pour le bol` : `including ${wStr(bowlG)} for the bowl`) : null;
   const levainBuild = sourdough ? starterBuild(sourdough.starterGramsMid, sourdough.starterGramsMax, sharedStarterFeed?.ratio ?? feedRatio ?? 1) : null;
   // One jar, two bakes: the jar's rest after both doughs, the amount the starter card gives (round 9, N: 61 g here, 122 g there).
   const starterLeft = sharedStarterFeed ? sharedStarterFeed.keep : sourdough && levainBuild ? Math.max(levainBuild.keep, levainBuild.total - sourdough.starterGramsMid) : 0;
@@ -760,7 +789,7 @@ export default function RecipeOutput({
     {pf && yeastDoses && yeastDoses.shownTotal > 0 && <IngRow label={prefYeastLabel} grams={yeastDoses.total} advancedPct={pctOfExact(pf.prefYeastGrams + (pf.finalYeastGrams ?? 0))} />}
     {oil > 0 && <IngRow label={t('recipeOutput.ingredientOil')} grams={wStr(oil)} advancedPct={pctView ? pctStr(oilPct) : undefined} vol="oil" volG={oil} />}
     {sugar > 0 && <IngRow label={t('recipeOutput.ingredientSugar')} grams={wStr(sugar)} advancedPct={pctView ? pctStr(sugarPct) : undefined} vol="sugar" volG={sugar} />}
-    <TotalRow label={t('recipeOutput.totalDough')} grams={totalDoughLabel} />
+    <TotalRow label={t('recipeOutput.totalDough')} grams={totalDoughLabel} bowl={bowlLine} />
   </>;
 
   // Simple sourdough reads one list, what goes in the bowl (round 31, design D1); the stages stay in Custom.
@@ -776,7 +805,7 @@ export default function RecipeOutput({
         if (stage.key === 'preferment') return <IngRow key={key} label={t('recipeOutput.ingredientWater')} grams={wStr(row.grams)} advancedPct={pctOf(row.grams)} sub={t('recipeOutput.atRoomTemp')} />;
         if (stage.key === 'levain') return <IngRow key={key} label={t('recipeOutput.ingredientWater')} grams={wStr(row.grams)} vol="water" volG={row.grams} />;
         if (reserve > 0 && !enrichment) return <Fragment key={key}>
-          <IngRow label={locale === 'fr' ? 'Eau 1' : 'Water 1'} grams={wStr(row.grams - reserve)} advancedPct={pctOf(row.grams - reserve)} sub={waterSub(row.grams, stagedPref ? finalDoughWaterSubNode : waterSubNode)} vol="water" volG={row.grams - reserve} />
+          <IngRow label={locale === 'fr' ? 'Eau 1' : 'Water 1'} grams={wStr(row.grams - reserve)} advancedPct={pctOf(row.grams - reserve)} sub={waterSub(row.grams, stagedPref ? finalDoughWaterSubNode : waterSubNode, undefined, undefined, true)} vol="water" volG={row.grams - reserve} />
           <IngRow label={reserveLabel} grams={wStr(reserve)} advancedPct={pctOf(reserve)} sub={<span data-water-reserve>{reserveIf}</span>} vol="water" volG={reserve} />
         </Fragment>;
         return <IngRow key={key} label={t('recipeOutput.ingredientWater')} grams={wStr(row.grams)} advancedPct={pctOf(row.grams)} sub={!enrichment ? waterSub(row.grams, stagedPref ? finalDoughWaterSubNode : waterSubNode) : undefined} vol="water" volG={row.grams} />;
@@ -892,11 +921,6 @@ export default function RecipeOutput({
             style={{minHeight:44,padding:'10px 0',border:0,background:'transparent',font:'inherit',fontSize:14,color:'var(--terra)',textDecoration:'underline',textUnderlineOffset:3,cursor:'pointer'}}>
             {inOz ? (fr ? 'Afficher en grammes' : 'Show grams') : (fr ? 'Afficher en onces' : 'Show ounces')}</button>}
           {/* The recipe is the recipe: timing lives in Preparation. */}
-          {wastePct !== undefined && wastePct > 0 && (
-            <div style={{ fontSize: '12px', color: 'var(--smoke)', fontFamily: 'var(--font-ui)', marginTop: '.2rem' }}>
-              {t('recipeOutput.mixingBuffer', { pct: locale === 'fr' ? String(wastePct).replace('.', ',') : String(wastePct) })}
-            </div>
-          )}
         </div>
         {viewChips}
       </div>
@@ -970,7 +994,7 @@ export default function RecipeOutput({
             </>}
           />}
           {water > 0 && <IngRow label={t('recipeOutput.ingredientWater')} grams={wStr(sdActive ? waterMain : water)} vol="water" volG={sdActive ? waterMain : water} noPct={sdActive} pct={pctStr(waterPct)} sub={
-            !enrichment ? <>{waterSub(waterMain, waterSubNode, sdActive ? <span style={{display:'block'}}>{locale === 'fr' ? `${wStr(sdHalf)} d’eau sont déjà dans le levain indiqué ci-dessous.` : `${wStr(sdHalf)} water is already in the starter shown below.`}</span> : undefined)}{reserveLine(sdActive ? waterMain : water)}</> : undefined} advancedPct={pctView ? pctStr(waterPct) : undefined} />}
+            !enrichment ? <>{waterSub(waterMain, waterSubNode, sdActive ? <span style={{display:'block'}}>{locale === 'fr' ? `${wStr(sdHalf)} d’eau sont déjà dans le levain indiqué ci-dessous.` : `${wStr(sdHalf)} water is already in the starter shown below.`}</span> : undefined, sdActive ? waterMain : water)}</> : undefined} advancedPct={pctView ? pctStr(waterPct) : undefined} />}
           {mode==='custom' && flourBlend?.flour2 && <p className="bh-key-detail">{[flourBlend.flour1,flourBlend.flour2,flourBlend.flour3].filter(Boolean).map((key,index)=>{
             const ratio=index===0?flourBlend.ratio1:index===1?(flourBlend.flour3?flourBlend.ratio2??0:100-flourBlend.ratio1):100-flourBlend.ratio1-(flourBlend.ratio2??0);
             const flourType=FLOUR_DATA[key as keyof typeof FLOUR_DATA];
@@ -1048,6 +1072,7 @@ export default function RecipeOutput({
             <div style={{ fontFamily: 'var(--font-ui)', fontSize: '15px', fontWeight: 700, color: 'var(--gold-text)', textAlign: 'right', whiteSpace: 'nowrap' }}>
               {inOz ? wStr(totalDough) : `${totalDough.toLocaleString(locale === 'fr' ? 'fr-FR' : 'en-US')} g`}
             </div>
+            {bowlLine && <div data-total-bowl style={{ gridColumn: '1 / -1', fontSize: 13, color: 'var(--smoke)', textAlign: 'right' }}>{bowlLine}</div>}
 
           </div>
         </div>

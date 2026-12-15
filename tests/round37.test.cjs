@@ -95,7 +95,8 @@ test('5: without a scale the shopping list gives spoons and cups beside the gram
 test('6: the first action of the plan (a starter take-out or first feed included) stays in the key steps', () => {
   const page = fs.readFileSync(path.join(__dirname, '../app/[locale]/page.tsx'), 'utf8');
   // Round 64 (owner): Key times (`keyTimeRows`) always keep the plan's own first row, a starter take-out included.
-  assert.match(page, /keyTimeRows\(rows,/);
+  // Round 65 (owner): every hands-on row is shown (`const shown=rows`), so the first row is always there.
+  assert.match(page, /const shown=rows;/);
   const { keyTimeRows } = require('../app/utils/planKeySteps.ts');
   const r = (key, h, own = false) => ({ key, keys: [key], at: new Date(Date.UTC(2026, 11, 10, h)), labels: [key], bake: key === 'bake', own });
   const kept = keyTimeRows([r('starter-fridge_out-1', 9, true), r('starter-refresh-1', 10), r('starter-pre_mix-1', 20), r('mix', 30), r('bake', 40)]).map(x => x.key);

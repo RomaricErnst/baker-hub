@@ -112,7 +112,7 @@ export function FlourProductButton({entry,onChoose,onChooseW,selected=false,onCh
  {provenance?.credit&&<p style={{fontSize:11,marginTop:12,color:'var(--smoke)'}}><a href={provenance.credit.sourceUrl} target="_blank" rel="noreferrer">{provenance.credit.author}</a> · <a href={provenance.credit.licenseUrl} target="_blank" rel="noreferrer">{provenance.credit.license}</a><br/>{fr?'Image redimensionnée et convertie en WebP.':'Image resized and converted to WebP.'}</p>}
  </dialog></>;
 }
-export default function FlourCatalogueBrowser({onChoose,onChooseW,recommendedIds,onGeneric,onScan,styleKey,blendMode=false,riseChips=false,band:bandProp,onBandChange,planBand=null,planColdH=null,selectedName,recipeHydration}:{riseChips?:boolean;blendMode?:boolean;onChoose:(f:FlourEntry)=>void;recommendedIds:string[];onGeneric:()=>void;onScan:()=>void;styleKey?:string;band?:RiseBand|null;onBandChange?:(b:RiseBand|null)=>void;planBand?:RiseBand|null;planColdH?:number|null;selectedName?:string;recipeHydration?:number|null;onChooseW?:(f:FlourEntry,w:number)=>void}){
+export default function FlourCatalogueBrowser({onChoose,onChooseW,recommendedIds,onGeneric,onScan,styleKey,blendMode=false,riseChips=false,band:bandProp,onBandChange,planBand=null,planColdH=null,selectedName,recipeHydration,shownAbove=[]}:{shownAbove?:string[];riseChips?:boolean;blendMode?:boolean;onChoose:(f:FlourEntry)=>void;recommendedIds:string[];onGeneric:()=>void;onScan:()=>void;styleKey?:string;band?:RiseBand|null;onBandChange?:(b:RiseBand|null)=>void;planBand?:RiseBand|null;planColdH?:number|null;selectedName?:string;recipeHydration?:number|null;onChooseW?:(f:FlourEntry,w:number)=>void}){
  // Round 58 (3): the card's tag reads the plan's fridge hours against the mills' own tables (Molini Lario by W, or the
  // product's own published cold hours); the flour already chosen above has no tag here (said once, on its card).
  const fitOf=(f:FlourEntry):{text:string;less?:boolean}|null=>{
@@ -129,7 +129,8 @@ export default function FlourCatalogueBrowser({onChoose,onChooseW,recommendedIds
  };
  const fr=useLocale()==='fr',[query,setQuery]=useState(''),[brand,setBrand]=useState(''),[type,setType]=useState(''),[country,setCountry]=useState('');const firstLimit=Math.min(riseChips?6:4,recommendedIds.filter(id=>FLOUR_DB.some(f=>f.id===id&&f.brand!=='Generic'&&f.bagImage)).length)||4;const [limit,setLimit]=useState(firstLimit);const [bandState,setBandState]=useState<RiseBand|null>(bandProp??null);const band=bandProp!==undefined?bandProp:bandState;const setBand=(b:RiseBand|null)=>{setBandState(b);onBandChange?.(b);};const locale=fr?'fr':'en';
  const catalog=FLOUR_DB.filter(f=>f.brand!=='Generic'&&(!!f.bagImage||f.addedRound===58)) /* round 58: research additions have no photo yet */,filtersActive=!!(brand||type||country||band),active=!!query||filtersActive;
- const ordered=orderFlourCatalogue(catalog,recommendedIds,readerFlourCountry());
+ // Round 65 (review 18): a flour already shown above as one of the baker's own ("Last time") is not listed again.
+ const ordered=orderFlourCatalogue(catalog,recommendedIds,readerFlourCountry()).filter(f=>!shownAbove.includes(`${f.brand} ${f.name}`.trim()));
  const noGluten=glutenFreeQuery(query);
  const filtered=noGluten?[]:ordered.filter(f=>matchesFlour(f,query)&&(!brand||brandOption(f.brand)===brand)&&(!type||flourTypeOption(f.type)===type)&&(!country||f.country===country)&&(!band||!!query.trim()||riseBand(catalogueW(f))===band)); // round 50 (10): a typed name is found whatever the rise chip
  const visible = blendMode && recommendedIds.length>0 && !active && limit<=4 ? filtered.filter(f=>recommendedIds.includes(f.id)) : filtered;

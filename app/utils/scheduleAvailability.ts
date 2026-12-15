@@ -414,5 +414,7 @@ export function otherBakeBusyBlocks(steps: ReadonlyArray<{ id: string; time: num
     if (last && span[0] <= last[1] + 30 * 60000) last[1] = Math.max(last[1], span[1]);
     else merged.push([...span]);
   }
-  return merged.filter(([, to]) => to > now).map(([from, to]) => ({ from: new Date(from), to: new Date(to), label }));
+  // Round 65: on the quarter hour, as every shown time (Dana read "Fri 6:43–11:05pm"): the start floors, the end rounds up.
+  const q = 15 * 60000;
+  return merged.filter(([, to]) => to > now).map(([from, to]) => ({ from: new Date(Math.floor(from / q) * q), to: new Date(Math.ceil(to / q) * q), label }));
 }

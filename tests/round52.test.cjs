@@ -26,7 +26,7 @@ test('1: the button names the due step, else the next (no "Then" on the due card
   assert.doesNotMatch(guide, /FOLD_CURRENT_MS/);
   // Round 60 (a): within the hour "Go to: …" (« Aller à : … »); earlier the button is the section's forward.
   assert.match(guide, /const lead = dueNow \? \(l === 'fr' \? 'Maintenant' : 'Now'\) : \(l === 'fr' \? 'Aller à' : 'Go to'\);/);
-  assert.match(guide, /if \(!dueNow && \(\(target\.at - now > PREP_JUMP_AHEAD_MS && !farDay\)/ /* round 61 (items 5, 7): a later day is named; an open card is the way on */);
+  assert.match(guide, /Round 65 \(T1, P2[\s\S]*names it, "Next: Take the dough out/ /* round 65 (T1, P2): the button names the next Preparation step while one is ahead; the section's way on only when the oven's time has come or every step is done */);
   assert.match(guide, /data-fold-tick=\{f\.id\}/);
   assert.match(guide, /localStorage\.setItem\(progressKey \+ ':folds'/);
   // The bar: a next step whose time has come is "fold 1 now", never "in 0 min".

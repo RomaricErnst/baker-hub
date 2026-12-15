@@ -39,7 +39,8 @@ for(const lang of ['en','fr']){
    if(await sheet.locator('[data-simple-keep-all], [data-simple-keep]').count())await sheet.locator('[data-simple-keep-all], [data-simple-keep]').first().tap();
    await expect.poll(async()=>(await stored(page))?.recipeGenerated,{timeout:60000}).toBe(true);
    const line=page.locator('[data-water-temp]:visible').first();
-   await expect(line).toHaveText(L(/^(cool to the touch|barely cool|lukewarm|warm), about \d+\s?°C$/,/^(fraîche au toucher|à peine fraîche|tiède|chaude), environ \d+\s?°C$/));
+   // Round 65 (owner): the total line gives the temperature; the step says the feel.
+   await expect(line).toHaveText(L(/^(Cool to the touch|Barely cool|Lukewarm|Warm)$/,/^(Fraîche au toucher|À peine fraîche|Tiède|Chaude)$/));
    await expect(page.getByText(L('warmer than the room','plus chaude que la pièce'),{exact:false})).toHaveCount(0);
    await noOverflow(page);
    await page.screenshot({path:test.info().outputPath(`r38-water-${lang}.png`)});

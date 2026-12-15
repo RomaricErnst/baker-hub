@@ -64,9 +64,10 @@ export function pacingHours(totalMin: number): number {
  *  already bakes in waves. */
 export function longServiceTip(p: PartyPacing, fr: boolean): string | null {
   if (p.wave > 1 || p.totalMin < 90) return null;
-  const k = Math.max(2, Math.round(45 / p.waveMin));
-  return fr ? `Servez par vagues de ${k}, environ ${k * p.waveMin} min chacune : partagez chaque pizza dès sa sortie.`
-    : `Serve in waves of ${k}, about ${k * p.waveMin} min each: share each pizza as it comes out.`;
+  // Round 65 (P7, Wei: "Serve in waves of 3 … share each pizza as it comes out" said two things): the pace, then the tip.
+  const perHour = Math.max(1, Math.round(60 / p.waveMin));
+  return fr ? `Environ ${perHour} pizza${perHour > 1 ? 's' : ''} par heure : partagez chacune à la sortie du four.`
+    : `About ${perHour} pizza${perHour > 1 ? 's' : ''} an hour: share each one as it comes out.`;
 }
 
 /** Round 63 (item 6): when the last pizza comes out, on the 5-minute grid: the pizzas still to bake, one after another,

@@ -84,7 +84,7 @@ test('B: Preparation opens steps in place on the rail; "Next step: X ↓" never 
   assert.match(guide, /`Maintenant \$\{nowDay\}\$\{formatClock\(new Date\(now\), l\)\} · rien à faire avant \$\{until\}`/);
   // The bar's primary opens the next step; it calls no tick (onDone) on the way.
   // Round 47 (1): the label names the step and its time (two lines at most).
-  assert.match(guide, /<FitCta lines=\{2\} full=\{full\} short=\{short\} shorter=\{`\$\{lead\}\$\{colon\}\$\{barStepTitle\(title\)\} ↓`\} bare=\{`\$\{lead\} ↓`\} name=\{`\$\{lead\}\$\{colon\}\$\{title\}\$\{when \? ` · \$\{when\}` : ''\}`\} onClick=\{\(\) => \{ foldScrollRef\.current = foldId; navigateGuideStep\(go\); \}\}/); // round 50 (3), round 52 (1)
+  assert.match(guide, /<FitCta lines=\{2\} full=\{full\} short=\{short\} shorter=\{`\$\{lead\}\$\{colon\}\$\{barStepTitle\(title\)\} ↓`\} bare=\{`\$\{lead\} ↓`\} name=\{`\$\{lead\}\$\{colon\}\$\{title\}\$\{when \? ` · \$\{when\}` : ''\}`\} onClick=\{\(\) => \{ foldScrollRef\.current = foldId; if \(openHereTarget && !foldId\) \{ document\.getElementById\(`bake-step-\$\{go\}`\)\?\.scrollIntoView\(\{ block: 'start' \}\); return; \} navigateGuideStep\(go\); \}\}/); // round 50 (3), round 52 (1); round 65: an open card is scrolled to
   assert.match(guide, /!held && !lateHere && \(action \?\? !passive\) && lateAsk === null && !earlyAsk && <label data-step-done/); // round 50 (4)
   assert.match(guide, /return fr \? `Pas encore : à \$\{when\}, dans \$\{left\}` : `Not yet: at \$\{when\}, in \$\{left\}`;/);
   // A wait is never the step that opens; the next thing to do opens when due within 30 minutes.

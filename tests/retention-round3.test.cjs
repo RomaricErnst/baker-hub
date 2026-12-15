@@ -86,5 +86,6 @@ test('home rows use the guide’s own step name and time, in its language, order
  const rows=J.liveJournalBakes(t0,'fr');
  assert.deepEqual(rows.map(r=>[r.entry.id,r.label,r.at]),[[b.id,'Pétrir la pâte',t0-15*m],[a.id,'Façonner le pain',t0+h]]);
  // Another language than the guide's: the guide's titles in that language (round 4), an unknown one as it is.
- assert.deepEqual(J.liveJournalBakes(t0,'en').map(r=>r.label),['Start Dough','Façonner le pain']);
+ // Round 65 (R08): the bread guide's own titles are in the table now ("Shape the loaf" ↔ « Façonner le pain »).
+ assert.deepEqual(J.liveJournalBakes(t0,'en').map(r=>r.label),['Start Dough','Shape the loaf']);
 });

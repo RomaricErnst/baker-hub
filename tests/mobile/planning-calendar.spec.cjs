@@ -78,7 +78,7 @@ test('levain known peak uses maturity window; observation never becomes a dragga
  await enter(plan,'mix',new Date(+start+900000));await expect(confirm(plan)).toBeEnabled();await confirm(plan).click();await expect.poll(async()=>(await stored(page)).startTime).toBe(+start+900000);expect((await stored(page)).eatTime).toBe(+bake);
  const requested=+bake-3600000;
  await enter(plan,'mix',new Date(requested));
- await expect(row(plan,'mix')).toContainText('Limite compatible');
+ await expect(row(plan,'mix')).toContainText('est l’heure la plus tardive possible')/* round 65: the bound in one sentence */;
  const bounded=Number(await row(plan,'mix').getAttribute('data-at'));
  expect(bounded).toBeGreaterThan(+start+900000);
  expect(bounded).toBeLessThan(requested);

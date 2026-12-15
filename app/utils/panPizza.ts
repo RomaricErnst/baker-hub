@@ -165,8 +165,8 @@ export function panPizzaGuide(input: {
 
   const shaping = both(lang => [
     ...(many ? [lang === 'fr'
-      ? s(`${noScale ? 'Divisez la pâte' : 'Pesez la pâte et divisez-la'} en ${count} pâtons de même poids${known ? ` (environ ${weight(lang)} chacun)` : ''}`, detroit ? 'un pâton par moule' : 'un pâton par plaque')
-      : s(`${noScale ? 'Divide the dough' : 'Weigh the dough and divide it'} into ${count} equal pieces${known ? ` (about ${weight(lang)} each)` : ''}`, 'one piece per pan')] : []),
+      ? s(`${noScale ? 'Divisez la pâte' : 'Pesez la pâte et divisez-la'} en ${count} pâtons de même poids${known ? ` (environ ${weight(lang)} chacun ; le reste reste dans le bol)` : ''}`, detroit ? 'un pâton par moule' : 'un pâton par plaque')
+      : s(`${noScale ? 'Divide the dough' : 'Weigh the dough and divide it'} into ${count} equal pieces${known ? ` (about ${weight(lang)} each; the rest stays in the bowl)` : ''}`, 'one piece per pan')] : []),
     // Round 49 (3): the step says how much oil, as the shopping list buys it (`trayOilTbsp`).
     lang === 'fr'
       ? s(`Huilez généreusement ${pan(lang)}, jusque dans les coins${oilTbsp ? ` : environ ${tbspText(oilTbsp, true)} d’huile d’olive` : ''}`, size ? `cette recette prévoit ${detroit ? 'un moule' : 'une plaque'} d’environ ${size} pour ${weight(lang)} de pâte` : '')
@@ -226,7 +226,9 @@ export function panPizzaGuide(input: {
         : s('Top the dough in its pan, with the cheese right to the edges', 'it caramelises against the sides; the sauce goes on in stripes, or after baking'))
       : (lang === 'fr' ? s('Garnissez légèrement la pâte sur sa plaque', 'les ingrédients fragiles s’ajoutent à la sortie du four')
         : s('Top the dough lightly in its pan', 'delicate toppings go on after baking')),
-    s(where(lang), lang === 'fr' ? 'c’est cuit quand les bords sont brun foncé ; une pâte épaisse peut demander quelques minutes de plus'
+    s(where(lang) + (many ? (ovenType === 'home_oven_standard' || !ovenType
+      ? (lang === 'fr' ? ` ; ${detroit ? 'les moules côte à côte s’ils tiennent sur la grille, sinon l’un après l’autre' : 'les plaques côte à côte si elles tiennent sur la grille, sinon l’une après l’autre'}` : '; the pans side by side if they fit on the rack, else one after the other')
+      : (lang === 'fr' ? ` ; ${detroit ? 'un moule' : 'une plaque'} à la fois` : '; one pan at a time')) : ''), lang === 'fr' ? 'c’est cuit quand les bords sont brun foncé ; une pâte épaisse peut demander quelques minutes de plus'
       : 'ready when the edges are deep brown; a thick dough may need a few minutes more'),
     lang === 'fr' ? s('Soulevez un coin avec une spatule pour contrôler le dessous', 'il doit être doré et croustillant ; encore pâle, poursuivez 2 à 3 min')
       : s('Lift a corner with a spatula to check the base', 'it should be golden brown and crisp; if it is still pale, give it 2–3 min more'),

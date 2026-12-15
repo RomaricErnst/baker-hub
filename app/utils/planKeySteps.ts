@@ -30,9 +30,19 @@ export type KeyTimeRow = PlanRowIn & {
  * row is always a key time (for a levain, the starter's first planned step; else the preferment or the mix).
  * `editable`: keys the baker changes from the plan. `pinned`: keys with an editor or a note open under them.
  */
-export function keyTimeRows(rows: PlanRowIn[], opts: { editable?: string[]; pinned?: (string | null | undefined)[] } = {}): KeyTimeRow[] {
+export function keyTimeRows(rows: PlanRowIn[], opts: { editable?: string[]; pinned?: (string | null | undefined)[]; nightStarts?: number[] } = {}): KeyTimeRow[] {
   const lastTakeOut = [...rows].reverse().find(r => r.keys.some(k => TAKE_OUT.has(k)));
-  const isKey = (r: PlanRowIn) => r.own || r.bake || r === lastTakeOut || r.keys.some(isKeyStageKey)
+  // Round 65 (review 05): the last hands-on step before a night busy time, after the mix, is its own key time
+  // ("11:00pm Dough into the fridge"): the bedtime boundary reads as a scheduled action, not a word in a line.
+  const mixAt = rows.find(r => r.keys.includes('mix'))?.at;
+  const beforeNight = new Set<PlanRowIn>();
+  if (mixAt) for (const start of opts.nightStarts ?? []) {
+    const i = rows.findIndex(r => +r.at > start);
+    const last = i > 0 ? rows[i - 1] : null;
+    if (last && !last.bake && +last.at > +mixAt && start - +last.at < 6 * 3600000) beforeNight.add(last);
+  }
+  // Round 65: a step in a busy time (kept with Keep) is a key time too, tagged with that busy time.
+  const isKey = (r: PlanRowIn) => r.own || r.bake || r === lastTakeOut || !!r.busy || beforeNight.has(r) || r.keys.some(isKeyStageKey)
     || !!opts.editable?.some(k => r.keys.includes(k)) || !!opts.pinned?.some(k => !!k && r.keys.includes(k));
   const out: KeyTimeRow[] = [];
   for (const r of rows) {
@@ -98,4 +108,34 @@ export function workloadLine(after: KeyTimeRow, opts: { locale: string; clock: (
 /** Whether the plan spans more than one calendar day (its key times then carry their day: "Thu 7:00am"). */
 export function planSpansDays(rows: { at: Date }[]): boolean {
   return rows.length > 1 && !sameDay(rows[0].at, rows[rows.length - 1].at);
+}
+
+/**
+ * Round 65 (owner, 15 Dec): one Key times line = one hands-on thing with its time. A row's name, fullest first, then a
+ * short form that fits one line at 320 px ("Take the shaped dough out of the fridge · Divide and shape" →
+ * "Out of the fridge · shape" / « Sortie du frigo · façonnage »). The screen shows the first that fits (FitLine).
+ */
+export function keyRowLabelVariants(keys: string[], labels: string[], fr: boolean): string[] {
+  const short = (key: string, label: string): string => {
+    const base = key.replace(/-\d+$/, '');
+    if (key === 'mix') return /autolyse/i.test(label) ? (fr ? 'Autolyse puis pétrissage' : 'Autolyse, then mix') : label;
+    if (/^cold-in/.test(key)) return fr ? 'Au frigo' : 'Into the fridge';
+    if (/^cold-out/.test(key)) return fr ? 'Sortie du frigo' : 'Out of the fridge';
+    if (key === 'divide') return /plaque|tray|pans|moule/i.test(label) ? label : (fr ? 'Façonnage' : 'Shape');
+    if (key === 'preheat') return fr ? 'Préchauffage' : 'Preheat';
+    if (key === 'preferment-cold-in') return fr ? 'Préferment au frigo' : 'Preferment in the fridge';
+    if (key === 'preferment-cold-out') return fr ? 'Sortie du préferment' : 'Preferment out';
+    if (base === 'starter-fridge_out') return fr ? 'Sortir le levain' : 'Starter out';
+    if (base === 'starter-fridge_in') return fr ? 'Levain au frigo' : 'Starter in the fridge';
+    if (base === 'starter-pre_mix') return fr ? 'Rafraîchi final' : 'Final feed';
+    if (key.startsWith('starter-')) return fr ? 'Rafraîchir le levain' : 'Feed the starter';
+    return label;
+  };
+  const join = (parts: string[]) => parts.map((p, i) => i ? p.charAt(0).toLowerCase() + p.slice(1) : p).join(' · ');
+  const full = labels.join(' · ');
+  const s = join(keys.map((k, i) => short(k, labels[i] ?? labels[0] ?? '')));
+  const shorter = join(keys.map((k, i) => { const x = short(k, labels[i] ?? labels[0] ?? ''); return x.replace(/^(Feed the starter|Rafraîchir le levain)$/, fr ? 'Rafraîchi' : 'Feed'); }));
+  // The narrowest wordings: the autolyse as two words, then the first thing alone.
+  const tightest = join(keys.map((k, i) => { const x = short(k, labels[i] ?? labels[0] ?? ''); return k === 'mix' && /autolyse/i.test(x) ? (fr ? 'Autolyse, pétrir' : 'Autolyse, mix') : x.replace(/^(Feed the starter|Rafraîchir le levain)$/, fr ? 'Rafraîchi' : 'Feed'); }));
+  return [...new Set([full, s, shorter, tightest, tightest.split(' · ')[0]])];
 }

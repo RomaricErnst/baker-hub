@@ -178,7 +178,7 @@ export default function WaterPreparation({waterGrams,targetTemp,kitchenTemp,frid
     </details>}
     <strong style={{display:'block',margin:'12px 0 8px'}}>{starting==null ? (fr?'Saisissez la température pour calculer la glace.':'Enter the water temperature to calculate ice.') : !split ? (fr?'Cible inaccessible avec cette eau et cette méthode.':'Target cannot be reached with this water and method.') : split.cool ? coolWaterLine(split.water,target!,units,fr) : split.ice>0 ? (fr ? `${displayWeight(split.water,units,'fr')} d’eau + ${displayWeight(split.ice,units,'fr')} de glace` : `${displayWeight(split.water,units)} water + ${displayWeight(split.ice,units)} ice`) : `${displayWeight(split.water,units,locale)} ${fr?'d’eau':'water'}${!direct?` · ${displayTemp(targetTemp,units,fr?'fr':'en')}`:''}`}</strong>
     {/* Round 63 (item 7): the how-to says once that the ice counts toward the recipe's water (it replaced the sentence's second half). */}
-    {split&&<div>{split.cool ? (fr?'Refroidissez l’eau à la température indiquée, par exemple avec de l’eau du réfrigérateur.':'Cool the water to the temperature shown, for example with water from the fridge.') : direct ? (fr?'Ajoutez l’eau et la glace, puis commencez à pétrir. La glace fond pendant le pétrissage et fait partie de l’eau de la recette.':'Add the water and ice, then start mixing. The ice melts during mixing and is part of the recipe’s water.') : split.ice>0 ? (fr?'Remuez la glace dans l’eau jusqu’à fonte complète : la glace fait partie de l’eau de la recette.':'Stir the ice into the water until melted: the ice is part of the recipe’s water.') : starting!=null&&starting<targetTemp ? (fr?'Réchauffez l’eau à la température indiquée.':'Warm the water to the temperature shown.') : null}</div>}
+    {split&&<div>{split.cool ? (fr?'Refroidissez l’eau à la température indiquée, par exemple avec de l’eau du réfrigérateur.':'Cool the water to the temperature shown, for example with water from the fridge.') : direct ? (fr?'Ajoutez l’eau et la glace, puis commencez à pétrir. La glace fond pendant le pétrissage et fait partie de l’eau de la recette.':'Add the water and ice, then start mixing. The ice melts during mixing and is part of the recipe’s water.') : split.ice>0 ? <span data-watch-box style={{display:'block',margin:'6px 0',padding:'8px 12px',borderRadius:12,background:'var(--cream)',border:'1px solid var(--border)',color:'var(--char)'}}>{fr?'Remuez la glace dans l’eau jusqu’à fonte complète : la glace fait partie de l’eau de la recette.':'Stir the ice into the water until melted: the ice is part of the recipe’s water.'}</span> : starting!=null&&starting<targetTemp ? (fr?'Réchauffez l’eau à la température indiquée.':'Warm the water to the temperature shown.') : null}</div>}
     {compatibilityNote}
     {thermalGapText&&<div>{thermalGapText}</div>}
     {thermalAction&&<div>{thermalAction}</div>}
@@ -191,4 +191,31 @@ export default function WaterPreparation({waterGrams,targetTemp,kitchenTemp,frid
       {(clamped||!split)&&<div>{fr?'Refroidissez la farine ou adaptez le pétrissage avant de recalculer.':'Chill the flour or adjust mixing before recalculating.'}</div>}
     </details>
   </div>;
+}
+
+/** Round 65 (owner, 15 Dec): the water as one total and at most one step of preparation, never the same amounts twice:
+ *  "490 g at 19 °C", then "Mix 436 g water at 31 °C + 54 g ice — let it melt" (or the fridge/room split, or the feel of
+ *  the water); nothing more for plain room-temperature water. `step` is null when the water is used as it comes. */
+export function waterSteps(args: Parameters<typeof waterSplit>[0] & { locale: string; units: UnitSystem }): { total: string; step: string | null } {
+  const { waterGrams: grams, targetTemp, kitchenTemp, fridgeTemp, source = 'room', locale, units } = args;
+  const fr = locale === 'fr';
+  const w = (g: number) => displayWeight(g, units, locale);
+  const t = (c: number) => displayTemp(c, units, locale);
+  const total = fr ? `${w(grams)} à ${t(targetTemp)}` : `${w(grams)} at ${t(targetTemp)}`;
+  const split = waterSplit(args);
+  const entered = source === 'tap' || source === 'measured';
+  const starting = entered ? args.measuredWaterTemp : source === 'room' ? kitchenTemp : fridgeTemp;
+  if (split && split.ice > 0) return { total, step: fr
+    ? `Mélangez ${w(split.water)} d’eau${starting != null ? ` à ${t(starting)}` : ''} et ${w(split.ice)} de glace, laissez fondre`
+    : `Mix ${w(split.water)} water${starting != null ? ` at ${t(starting)}` : ''} + ${w(split.ice)} ice — let it melt` };
+  if (source === 'room' && targetTemp < kitchenTemp - 2 && kitchenTemp - fridgeTemp > 1) {
+    const cold = Math.min(grams, Math.round(grams * (kitchenTemp - targetTemp) / (kitchenTemp - fridgeTemp) / 10) * 10);
+    if (cold >= grams) return { total, step: fr ? 'Eau sortie du réfrigérateur' : 'Water from the fridge' };
+    if (cold > 0) return { total, step: fr ? `Mélangez ${w(cold)} sortis du réfrigérateur et ${w(grams - cold)} à température ambiante` : `Mix ${w(cold)} from the fridge + ${w(grams - cold)} at room temperature` };
+  }
+  if (source !== 'room' || targetTemp > kitchenTemp + 2) {
+    const feel = waterFeelWords(targetTemp, fr, kitchenTemp);
+    return { total, step: feel.charAt(0).toUpperCase() + feel.slice(1) };
+  }
+  return { total, step: null };
 }

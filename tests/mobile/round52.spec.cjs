@@ -64,9 +64,10 @@ for(const lang of ['en','fr']){
    const mix=s.startTime;
    // Round 61 (5): before the mix (30 min) its card is open here, not yet due: the button is the way on (no "Go to" the
    // open card); at the mix, the card's own "Step done: Start Dough".
+   // Round 65 (T1): the button still names it ("Go to: Start Dough", the tap scrolls to the open card).
    await reopenAt(page,mix-30*60000,fr);
-   await expect(nextBtn(page)).toHaveCount(0);
-   await expect(page.locator('[data-to-oven]:visible, [data-prep-forward]:visible, [data-prep-fillings]:visible').first()).toBeVisible();
+   await expect(nextBtn(page)).toHaveAccessibleName(L(/^Go to: Start Dough/,/^Aller à : Pétrir la pâte/));
+   await expect(page.locator('[data-to-oven]:visible')).toHaveCount(0);
    await reopenAt(page,mix+5*60000,fr);
    await expect(nextBtn(page)).toHaveAccessibleName(new RegExp('^'+L('Step done: Start Dough','Étape faite : Pétrir la pâte')));
    await expect(page.locator('[data-strip-start]')).toHaveText(L(/^Mix /,/^Pétrissage /));
@@ -124,11 +125,13 @@ for(const lang of ['en','fr']){
     await openFixture(page,'r52-nantes-biga.json',Date.parse('2026-12-08T17:30:00+01:00'),lang);
     // Round 61 (5): within the hour, the step's card open and not yet due: the button is the way on (no "Go to" the open card).
     await reopenAt(page,Date.parse('2026-12-08T17:30:00+01:00'),fr);
-    await expect(nextBtn(page)).toHaveCount(0);
-    await expect(page.locator('[data-to-oven]:visible, [data-prep-forward]:visible, [data-prep-fillings]:visible').first()).toBeVisible();
+    // Round 65 (T1): a Preparation step ahead is named by the button, never the section's way on.
+    await expect(nextBtn(page)).toHaveCount(1);
+    await expect(page.locator('[data-to-oven]:visible')).toHaveCount(0);
     await reopenAt(page,Date.parse('2026-12-10T17:10:00+01:00'),fr);
-    await expect(nextBtn(page)).toHaveCount(0);
-    await expect(page.locator('[data-to-oven]:visible, [data-prep-forward]:visible, [data-prep-fillings]:visible').first()).toBeVisible();
+    // Round 65 (T1): a Preparation step ahead is named by the button, never the section's way on.
+    await expect(nextBtn(page)).toHaveCount(1);
+    await expect(page.locator('[data-to-oven]:visible')).toHaveCount(0);
     // Fold 1 a few minutes late, then fold 2: each Now in turn, never skipped.
     await reopenAt(page,Date.parse('2026-12-10T19:20:00+01:00'),fr);
     await expect(nextBtn(page)).toHaveAccessibleName(new RegExp('^'+L('Now: Fold 1','Maintenant : Rabat 1')));

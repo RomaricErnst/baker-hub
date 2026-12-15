@@ -96,7 +96,7 @@ test('H2: party size change: Update recipe, the service follows the dough balls,
   const p = partyPacing(picks, 'home_oven_standard', new Set(), 10);
   assert.equal(p.totalMin, 150, '10 pizzas, about 2 h 30');
   assert.equal(partyPacing(picks, 'home_oven_standard').totalMin, 180);
-  assert.match(longServiceTip(p, false), /^Serve in waves of 3, about 45 min each/);
+  assert.match(longServiceTip(p, false), /^About 4 pizzas an hour: share each one as it comes out\./) /* round 65 (P7) */;
   assert.equal(longServiceTip(partyPacing(picks, 'pizza_oven', new Set(), 10), false), null, 'a pizza oven already bakes in waves');
   assert.deepEqual(trimPicks({ a: 4, b: 5, c: 3 }, 10), { a: 4, b: 5, c: 1 });
   assert.deepEqual(trimPicks({ a: 4, b: 5, c: 1 }, 8), { a: 4, b: 4 });
@@ -122,5 +122,5 @@ test('H3: a cold focaccia proofs at least 2 h in its tray below 28 °C; spread, 
   assert.equal(trayShapeTitle('focaccia', 1, false), 'Spread the dough in the tray');
   assert.equal(trayShapeTitle('focaccia', 1, true), 'Étaler la pâte dans la plaque');
   assert.equal(trayShapeTitle('pain_levain', 1, false), null);
-  assert.match(page, /data-short-out/);
+  assert.match(page, /data-take-out-warm/) /* round 65 (R02): the Recipe's line is the take-out row's warm-up */;
 });

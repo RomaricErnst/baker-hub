@@ -90,7 +90,7 @@ test('Custom poolish: Make Poolish and Start Dough both move from the plan',asyn
  await expect(page.locator('[data-change-times]')).toHaveCount(0);
  await expect(page.locator('[data-plan-curve]')).toHaveCount(0);
  await expect(page.locator('[data-recipe-plan] svg[role=img], [data-starter-strip]')).toHaveCount(0);
- await expect(page.locator('[data-plan-start] [data-plan-row-note]')).toHaveText(/^ · (keep it in the fridge until Start Dough|straight into the fridge)$/);
+ await expect(page.locator('[data-plan-start] [data-plan-row-note]')).toHaveText(/^(keep it in the fridge until Start Dough|straight into the fridge)$/) /* round 65: the row's grey line */;
  const before=await edit.first().innerText();
  await edit.first().tap();
  const editor=page.locator('[data-plan-editor]');

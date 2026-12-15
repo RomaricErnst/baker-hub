@@ -181,9 +181,10 @@ for(const bread of [false,true])test(`English generated ${bread?'bread':'pizza'}
    const open=openPrepStep(page);
    // Round 61 (5): the next step's card opens here before it is due, so the one button is the section's way on
    // ("Go to: <the open card>" did nothing); nothing is ticked.
+   // Round 65 (T1): the button still names the step ahead (its tap scrolls to the open card); never the way on early.
    await expect(open).toHaveCount(1);
-   await expect(page.locator('[data-prep-next]')).toHaveCount(0);
-   await expect(page.locator('[data-to-oven]:visible, [data-prep-fillings]:visible')).toHaveCount(1);
+   await expect(page.locator('[data-prep-next]')).toHaveCount(1);
+   await expect(page.locator('[data-to-oven]:visible')).toHaveCount(0);
    await expect(open.locator('[data-guide-done="true"]')).toHaveCount(0);
   }
  }
@@ -727,9 +728,10 @@ for(const bread of [false,true])test(`clean preparation ${bread?'bread':'pizza'}
  await expect(page.locator('.bh-local-progress')).toBeEmpty();
  const current=openPrepStep(page);
  // Round 61 (5): 30 min before the start its card is open here, not yet due: the button is the section's way on.
+ // Round 65 (T1): the button names the step ahead; never the way on before the oven.
  await expect(current).toHaveCount(1);
- await expect(page.locator('[data-prep-next]')).toHaveCount(0);
- await expect(page.locator('[data-to-oven]:visible, [data-prep-fillings]:visible')).toHaveCount(1);
+ await expect(page.locator('[data-prep-next]')).toHaveCount(1);
+ await expect(page.locator('[data-to-oven]:visible')).toHaveCount(0);
  await expect(page.locator('.bh-local-progress')).not.toContainText(/Étape \d/);
  expect(await page.locator('[data-guide-phase="preparation"]:visible').count()).toBeGreaterThan(1);
  // Tapping the open row closes it.
@@ -834,8 +836,9 @@ test.describe('guided piadina with cooking time set in planning',()=>{
   await navigate(page,'Préparation');
   // Round 46 (B): the steps open in place; a wait (the rest) has no tick. Round 60 (a): the mix is hours away, so the
   // one brown button is the way on to Cuisson & service; the first row is opened in place.
-  await expect(page.locator('[data-prep-next]')).toHaveCount(0);
-  await expect(page.locator('[data-to-oven]:visible')).toBeVisible();
+  // Round 65 (T1): the mix hours away, the button names it ("Ensuite : … ↓"), never Cuisson & service.
+  await expect(page.locator('[data-prep-next]')).toHaveCount(1);
+  await expect(page.locator('[data-to-oven]:visible')).toHaveCount(0);
   await page.locator('section[data-guide-phase="preparation"]:visible').first().getByRole('button').first().tap();
   // Round 50 (3): the button names the next ACTION by the clock (the rest, a wait, is not one): once the mix is ticked
   // it leads to Cuisson & service.

@@ -168,7 +168,8 @@ test('item 7: small texts and displays', () => {
   // Round 23: one function for every row, the first included (planRowBusy).
   assert.match(page, /busy:planRowBusy\(e\.key\?\?'',e\.at\)/);
   // Round 61e (item 3): a covered row is judged by coveredRow (its cover follows the step within the busy time).
-  assert.match(page, /return judged\.some\(block=>busyHit\(\{id:key,at\},\+block\.from,\+block\.to\)\)&&!\(entryNight&&coveredRow\(key,at\)/);
+  // Round 65: planRowBusy reads planRowBusyLabel (the busy time's name for the Key times tag), same rule.
+  assert.match(page, /const hit=judged\.find\(block=>busyHit\(\{id:key,at\},\+block\.from,\+block\.to\)\);\s*if\(!hit\|\|\(entryNight&&coveredRow\(key,at\)/);
   // The plan begins at the starter's take-out (Preparation header and the Recipe's steps); the header is on the quarter hour.
   // Round 20 (item 4): the guide's starter events (a shared jar's feed included), on the shown quarter hour.
   assert.match(page, /guideStarterEvents\.filter\(e=>!e\.isPast && e\.kind!=='last_fed' && e\.kind!=='known_peak'\)\.map\(e=>\+starterStepShownTime\(e\)\)/);

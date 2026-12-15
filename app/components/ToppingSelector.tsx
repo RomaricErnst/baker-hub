@@ -806,7 +806,8 @@ export function mergeShoppingProducts(map: Record<string, MapItem>, l: 'en' | 'f
     const cooked = tomatoes.some(item => item.id !== 'san_marzano');
     mergeInto(map, TOMATO_PRODUCTS, primary);
     primary.totalAmount = grams; primary.unit = 'g';
-    if (cooked && primary.id === 'san_marzano') primary.qtyNote = l === 'fr' ? 'dont la sauce cuite : faites-la mijoter avec une partie' : 'includes the cooked sauce: simmer part of it';
+    // Round 65 (P10): Fillings makes one sauce the San Marzano's way (round 28), so the list no longer says to simmer part.
+    if (cooked && primary.id === 'san_marzano') primary.qtyNote = l === 'fr' ? 'pour toutes les pizzas à la tomate' : 'for every pizza with tomato';
   }
   const oils = OLIVE_OILS.map(id => map[id]).filter(Boolean);
   if (oils.length > 1) {
@@ -1307,11 +1308,12 @@ function ShoppingList({ qtys, locale, numItems, styleKey, recipeIngredients: rec
                     </svg>
                   )}
                 </button>
+                {/* Round 65 (review 28): what to buy beside the checkbox, then the name; the use line in normal size. */}
+                <span data-shop-buy style={{ fontSize: '15px', fontWeight: 700, color: 'var(--char)', fontFamily: 'var(--font-ui)', minWidth: 64, maxWidth: '40%', flexShrink: 0, fontVariantNumeric: 'tabular-nums' }}>{shoppingAmount(ing.amount)}</span>
                 <span style={{ fontSize: '15px', color: ticked[ing.tickKey ?? ('dough_' + i)] ? '#B0A89E' : '#2B2420', flex: 1, textDecoration: 'none' }}>
                   {ing.name}
-                  {ing.hint && <span style={{ display: 'block', fontSize: '12px', color: '#6D625C' }}>{ing.hint}</span>}
+                  {ing.hint && <span data-shop-use style={{ display: 'block', fontSize: '15px', color: 'var(--ash)' }}>{ing.hint.charAt(0).toUpperCase() + ing.hint.slice(1)}</span>}
                 </span>
-                <span style={{ fontSize: '16px', fontWeight: 700, color: 'var(--char)', fontFamily: 'var(--font-ui)', textAlign: 'right' }}>{shoppingAmount(ing.amount)}</span>
               </div>
             ))}
           </div>
@@ -1844,7 +1846,8 @@ export default function ToppingSelector({ locale, numItems, activePill, onPillCh
             {([
               { key: 'ingredient', label: l === 'fr' ? 'Ingrédients' : 'Ingredients', count: (filter.ingredientChips ?? []).length },
               { key: 'base', label: 'Base', count: filter.base !== null ? 1 : 0 },
-              { key: 'diet', label: l==='fr'?'Préférences':'Dietary', count: filter.dietary.length },
+              // Round 65 (review 27): the active diet by name ("Dietary · Vegetarian"); a count only for more than one.
+              { key: 'diet', label: (l==='fr'?'Préférences':'Dietary') + (filter.dietary.length ? ` · ${({veg:l==='fr'?'Végétarien':'Vegetarian',vegan:'Vegan',pescatarian:l==='fr'?'Pescatarien':'Pescatarian',dairy_free:l==='fr'?'Sans lactose':'Dairy-free'} as Record<string,string>)[filter.dietary[0]] ?? ''}` : ''), count: filter.dietary.length, named: true },
               { key: 'occasion', label: 'Occasion', count: filter.occasion.length },
             ] as const).map(chip => (
               <button
@@ -1870,7 +1873,7 @@ export default function ToppingSelector({ locale, numItems, activePill, onPillCh
                 }}
               >
                 {chip.label}
-                {chip.count > 0 && (
+                {chip.count > ('named' in chip && chip.named ? 1 : 0) && (
                   <span style={{
                     background: '#6B4423', color: '#fff',
                     borderRadius: '50%', width: '15px', height: '15px',
@@ -1878,7 +1881,7 @@ export default function ToppingSelector({ locale, numItems, activePill, onPillCh
                     alignItems: 'center', justifyContent: 'center',
                     fontWeight: 700, flexShrink: 0,
                   }}>
-                    {chip.count}
+                    {'named' in chip && chip.named ? `+${chip.count - 1}` : chip.count}
                   </span>
                 )}
               </button>
@@ -2477,7 +2480,8 @@ export default function ToppingSelector({ locale, numItems, activePill, onPillCh
                       {l === 'fr' ? '← Précédent' : '← Previous'}
                     </button>
                     <span style={{ minWidth: '76px', textAlign: 'center', fontSize: '12px', color: 'var(--smoke)' }}>
-                      {pizzaPage + 1} / {pizzaPageCount}
+                      {/* Round 65 (P6): "1 / 10" read as "1 of 10 pizzas". */}
+                      {l === 'fr' ? `Page ${pizzaPage + 1} sur ${pizzaPageCount}` : `Page ${pizzaPage + 1} of ${pizzaPageCount}`}
                     </span>
                     <button
                       type="button"

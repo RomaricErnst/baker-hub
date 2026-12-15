@@ -24,7 +24,8 @@ export default function FitLine({ variants, spoken, as: Tag = 'p', style, ...res
   }, []);
   const shown = variants[Math.min(level, key - 1)];
   return <Tag ref={ref as never} className="bh-one-line" style={{ display: 'block', ...style }} {...rest}>
-    {spoken && <span className="bh-visually-hidden">{spoken}</span>}
-    <span aria-hidden={spoken ? true : undefined} data-fit-level={level}>{shown}</span>
+    {/* Round 65: when the line shows the spoken wording itself, it is said once (no hidden twin). */}
+    {spoken && spoken !== shown && <span className="bh-visually-hidden">{spoken}</span>}
+    <span aria-hidden={spoken && spoken !== shown ? true : undefined} data-fit-level={level}>{shown}</span>
   </Tag>;
 }
