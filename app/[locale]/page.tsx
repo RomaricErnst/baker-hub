@@ -316,6 +316,9 @@ function crustMatchesWeight(sk: string, d: number, corn: number, w: number): boo
 }
 
 function getWeightBounds(sk: string | null, bt: string | null): { min: number; max: number; step: number } {
+  // Round 65 (P1, Wei: 2 × 600 g pans read 2 × 500 g after a reload): a tray or pan pizza's piece is sized by its pan
+  // (round 63, by area), often above a round pizza's 500 g; the restore clamped it to 500.
+  if (bt !== 'bread' && sk && isPanPizzaStyle(sk)) return { min: 150, max: 4000, step: 5 };
   if (bt !== 'bread' || !sk) return { min: 150, max: 500, step: 5 };
   const profile = getBreadProtocol(sk);
   if (profile) return {min: Math.max(40, Math.floor(profile.portions.weight / 2 / 5) * 5), max: Math.max(400, profile.portions.weight * 3), step: 5};
@@ -901,14 +904,16 @@ const CUSTOM_WALK = [3, 6, 8, 7, 10];
 
 /** The first row's "in 2 h" (round 31), read against the clock at render. */
 function soonNow(startAt:Date,locale:string){return soonStartLabel(startAt,Date.now(),locale);}
-function RecipePlanCard({fr,locale,startAt,startLabel,startKey,startBusy=false,bakeAt,bakeEnd,steps,editable=[],editing=null,onEditTime,editor,notice,notes,moreLabel,onMore,cue=null,allSteps=null,readyAt=null,starterReady=null}:{cue?:React.ReactNode;
+function RecipePlanCard({fr,locale,startAt,startLabel,startKey,startBusy=false,bakeAt,bakeEnd,steps,editable=[],editing=null,onEditTime,editor,notice,notes,moreLabel,onMore,cue=null,allSteps=null,readyAt=null,starterReady=null,takeOutWarm=null}:{cue?:React.ReactNode;
   /** The one link to Preparation, the full timeline: "Preparation · 8 steps →". */
   allSteps?:{count:number;onOpen:()=>void}|null;fr:boolean;locale:string;startAt:Date;startLabel?:string;startKey?:string|null;startBusy?:boolean;bakeAt:Date;bakeEnd?:Date|null;steps:{key:string;at:Date;label:string;busy?:boolean}[];editable?:string[];editing?:string|null;onEditTime?:(key:string)=>void;editor?:React.ReactNode;notice?:{key:string;node:React.ReactNode}|null;notes?:Record<string,string>;
   moreLabel?:string|null;onMore?:()=>void;
   /** A bread's "ready to slice about …" time (round 63's estimate), under Bake. */
   readyAt?:Date|null;
   /** Round 64 (owner, 15 Dec): sourdough's "Starter ready 4–7pm", under Start Dough. */
-  starterReady?:string|null}){
+  starterReady?:string|null;
+  /** Round 65 (R02): the take-out's warm-up ("4 h 30 to warm up before baking"), under the last fridge take-out. */
+  takeOutWarm?:string|null}){
   // The times the baker chooses (Start Dough; the preferment in Custom; a Preheat after a preheat note) are changed
   // here, in place: the time is a button, its editor opens under the row, and applying it updates the recipe.
   // (the button's 44px reach overflows the row by negative margins, so the row keeps its height)
@@ -922,6 +927,7 @@ function RecipePlanCard({fr,locale,startAt,startLabel,startKey,startBusy=false,b
   const rows=lineRows({locale,start:startAt,startKey,startLabel:startLabel??(fr?'Commencer':'Start'),startBusy,steps,bakeAt,bakeEnd,bakeLabel:fr?'Enfourner':'Bake',actions:[],editable});
   const keys=keyTimeRows(rows,{editable,pinned:[editing,notice?.key]});
   const spans=planSpansDays(rows);
+  const lastOut=[...keys].reverse().find(r=>r.keys.some(k=>k==='cold-out'||k==='cold-out-2'));
   const day=(d:Date)=>d.toLocaleDateString(fr?'fr-FR':enDateTag(),{weekday:'short'});
   const at=(d:Date,text=formatClock(d,locale))=>spans?`${day(d)} ${text}`:text;
   const time={gridColumn:1,color:'var(--ash)',fontVariantNumeric:'tabular-nums',whiteSpace:'nowrap'} as const;
@@ -944,6 +950,7 @@ function RecipePlanCard({fr,locale,startAt,startLabel,startKey,startBusy=false,b
             <span data-plan-time style={{...time,...(r.bake?{color:'var(--char)'}:{})}}>{editable.includes(r.key)?timeButton(r.key,r.labels[0],at(r.at)):r.bake&&bakeEnd?at(r.at,clockRange(r.at,bakeEnd,locale)):at(r.at)}</span>
             <span style={{gridColumn:2,minWidth:0}}>{r.labels.join(' · ')}{notes?.[r.key]&&<span data-plan-row-note style={{color:'var(--smoke)'}}> · {notes[r.key]}</span>}{r.busy&&<span data-plan-busy className="bh-visually-hidden"> · {fr?'pendant un moment occupé':'during a busy time'}</span>}{soon&&<span data-plan-soon style={{color:'var(--ash)'}}> · {soon.split(' · ').pop()}</span>}</span>
           {starterReady&&r.keys.includes('mix')&&<p data-starter-ready style={{gridColumn:2,margin:'2px 0 0',fontSize:14,fontWeight:400,color:'var(--ash)'}}>{starterReady}</p>}
+          {takeOutWarm&&r===lastOut&&<p data-take-out-warm style={{gridColumn:2,margin:'2px 0 0',fontSize:14,fontWeight:400,color:'var(--ash)'}}>{takeOutWarm}</p>}
           {r.bake&&readyText&&<p data-bread-ready style={{gridColumn:2,margin:'2px 0 0',fontSize:14,fontWeight:400,color:'var(--ash)'}}>{readyText}</p>}
           {work&&<FitLine data-key-workload="" variants={work} spoken={work[0]} style={{gridColumn:2,minWidth:0,margin:'2px 0 0',fontSize:13,fontWeight:400,lineHeight:1.4,color:'var(--smoke)'}}/>}
         </li>
@@ -1614,6 +1621,8 @@ export default function Home() {
   const [cloudResume, setCloudResume] = useState<BakeEvent | null>(null);
   const freshDeviceRef = useRef(false);
   const profileBlockersAppliedRef = useRef(false);
+  // Round 65 (T2): the other sourdough bake's dough blocks were left out so the jar can be shared; set once they are back.
+  const jarBlocksBackRef = useRef(false);
 
   // Custom mode — fermentation plan recommended
   const [scheduleReady, setScheduleReady] = useState(false);
@@ -2726,8 +2735,8 @@ export default function Home() {
   // Round 8 (S6): computed before the recipe's starter card, the shopping list and the feed question, which all
   // read it; the bake that follows shows the jar's own steps (its fridge dates, its feeds) up to the shared feed, and
   // a feed recorded in either bake is done in both. `fr` is declared further down: the locale is read here.
-  const sharedStarterPair = (()=>{
-    if(!recipeGenerated||yeastType!=='sourdough'||!eatTime)return null;
+  const jarPairFor = (planned:boolean)=>{
+    if((planned&&!recipeGenerated)||yeastType!=='sourdough'||!eatTime)return null;
     const others=otherStarterUses();if(!others.length)return null;
     const need=currentLevainNeed();
     const isFr=locale==='fr';
@@ -2741,7 +2750,8 @@ export default function Home() {
     const feedList=starterEvents.filter(e=>['refresh','intermediate_refresh','pre_mix'].includes(e.kind)&&+e.time<+startTime).map(e=>({at:+e.time,ratio:e.feedingRatio??nextFeedRatio}));
     const shared=sharedStarterFeedFor({id:ownId,name,feedAt:+feed.time,peakAt:+feed.bellPeakTime!,mixAt:+startTime,ratio:feed.feedingRatio??nextFeedRatio,need,createdAt,bakeAt:+eatTime,feeds:feedList},others,Date.now());
     return shared?{shared,other:others.find(o=>o.id===shared.otherId)}:null;
-  })();
+  };
+  const sharedStarterPair = jarPairFor(true);
   const sharedStarter = sharedStarterPair?.shared ?? null;
   // A starter in the fridge always shows its take-out step before its first feed (round 11, withStarterTakeOut).
   const shownStarterEvents = withStarterTakeOut(starterEvents, yeastType==='sourdough'&&starterLocation==='fridge', getStarterFridgeWarmupH(kitchenTemp), Date.now(), locale==='fr');
@@ -2956,13 +2966,19 @@ export default function Home() {
   function otherBakeBlocks():AvailabilityBlock[]{
     const own=journalId??currentJournalId();
     const out:AvailabilityBlock[]=[];
+    const jarUses=new Map(yeastType==='sourdough'?otherStarterUses().map(use=>[use.id,use] as const):[]);
     try{for(const row of liveJournalBakes()){
       const other=row.entry;if(row.rate||other.id===own||other.eatTime==null)continue;
       const ses=other.session;
       const end=ses.ovenTo!=null?ses.ovenTo:ovenUseEnd(other.eatTime,ovenBusyMinutes(other.bakeType,other.styleKey,other.numItems,ses.ovenType));
       // The other bake by its Recipe title, as home names it ("Pizza night", round 28 B1).
       const label=`${journalTitle(other,locale)} · ${fr?'autre fournée':'other bake'}`;
-      out.push(...otherBakeBusyBlocks(ses.computedRecipe?.timelineSteps??[],other.eatTime,end,label,Date.now()));
+      const blocksOf=otherBakeBusyBlocks(ses.computedRecipe?.timelineSteps??[],other.eatTime,end,label,Date.now());
+      // Round 65 (T2, Dana): one jar, two sourdough bakes. The other bake's mix and folds (the evening its pre-mix feed
+      // is ripe) are not busy for a new sourdough bake while the two can share that feed: the new bake can mix from the
+      // same feed (sharedStarterFeedFor). If its plan does not share, the blocks come back (`jarBlocksFallback`).
+      const use=yeastType==='sourdough'&&!jarBlocksBackRef.current?jarUses.get(other.id):undefined;
+      out.push(...(use?blocksOf.filter(block=>!(+block.from<=use.mixAt+3600000&&+block.to>use.feedAt)):blocksOf));
     }}catch{}
     // Round 28 (B1): for a sourdough bake the other bake's short touches (≤ 15 min: a fold, into or out of the fridge,
     // the preheat) are not busy times: the levain's own plan is never blocked on them.
@@ -3325,7 +3341,7 @@ export default function Home() {
   // says so in one line on the Recipe's plan.
   const sameDayLine = schedule?.sameDayRoom
     ? (locale === 'fr' ? 'Le jour même, sans frigo : votre cuisine chaude fait le travail.' : 'Same day, no fridge: your warm kitchen does the work.') : null;
-  const shortOutLine = useMemo(() => {
+  const shortOutFor = (forRecipe: boolean) => {
     try {
       if (!schedule || !eatTime || !blocks.length || !schedule.wasAutoAdjusted || yeastType === 'sourdough' || !styleKey || !mixerType) return null;
       const exitOf = (plan: typeof schedule) => plan?.coldRetard2End ?? (plan && plan.coldRetardHours > 0 ? plan.coldRetardEnd : null);
@@ -3343,11 +3359,17 @@ export default function Home() {
       // Round 31, item 3 (blind review: nobody could parse the comparison with the free plan): what to do, no comparison with a
       // plan the baker never saw. Shown on the Recipe and on the take-out step.
       const isFr = locale === 'fr', at = formatClock(exit, locale);
+      if (forRecipe) return isFr ? `${bakerHours(outH)} pour se réchauffer avant la cuisson` : `${bakerHours(outH)} to warm up before baking`;
       return isFr ? `Sortez la pâte à ${at}, quand vous êtes libre. Elle a ${bakerHours(outH)} pour se réchauffer avant la cuisson.`
         : `Take the dough out at ${at}, when you're free. It has ${bakerHours(outH)} to warm up before baking.`;
     } catch { return null; }
+  };
+  // Round 65 (R02): on the Recipe the take-out is its own key time; its warm-up is the row's second line (the sentence
+  // above Key times is gone). The guide's take-out step keeps the sentence.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [schedule, eatTime, blocks, yeastType, styleKey, mixerType, startTime, kitchenTemp, planPreheatMin, numItems, selectedMixingBatches, prefermentType, levainBulkFactor, exitLeadMin, planLadder, locale]);
+  const shortOutLine = useMemo(() => shortOutFor(false), [schedule, eatTime, blocks, yeastType, styleKey, mixerType, startTime, kitchenTemp, planPreheatMin, numItems, selectedMixingBatches, prefermentType, levainBulkFactor, exitLeadMin, planLadder, locale]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const takeOutWarm = useMemo(() => shortOutLine ? shortOutFor(true) : null, [shortOutLine]);
   // The mix's own length (round 28, H1): "Finished mixing just now" ends the mix at the tap.
   const mixLeadMs=Math.round((schedule?.mixingDurationH??0)*3600000);
   // A mix the baker times (round 26, B1.2: a late tap's "Done just now", or "Start now" more than 15 minutes late):
@@ -4629,6 +4651,7 @@ export default function Home() {
     // Fresh session = fresh chance for profile blockers to apply — without
     // this reset, only the first session per page load ever received them.
     profileBlockersAppliedRef.current = false;
+    jarBlocksBackRef.current = false;
     setEquipmentPanel('oven'); setMixingBatches(undefined); setContainerCapacityLitres(3);
     setShowProductHome(false);setBakeType(null); setBakeName(''); setNameHour(undefined); setStyleKey(null); setProfileFields(new Set());setCarriedEquip({});setConfirmedSettings([]);
     setNumItems(2); setItemWeight(270); setTotalFlourTarget(undefined);
@@ -5830,6 +5853,20 @@ export default function Home() {
     const nightFree=nightHandsOn(steps as Parameters<typeof nightHandsOn>[0],blocks).length===0;
     return {summary,nightFree};
   })();
+  // Round 65 (T2): the other sourdough bake's dough blocks were left out so this bake could mix from the same feed.
+  // Once the plan for the bake time is settled, a plan that does not share the jar gets those blocks back (once), so
+  // a bake that cannot share is planned around the other bake's mix as before.
+  const jarPlanSettled=!recipeGenerated&&yeastType==='sourdough'&&!!eatTime&&!!schedule&&scheduleCandidateValid&&!planSearching&&!planReplanPending&&starterPlanReady;
+  const jarProbeShares=jarPlanSettled?!!jarPairFor(false):true;
+  useEffect(()=>{
+    if(!jarPlanSettled||jarProbeShares||jarBlocksBackRef.current||!profileBlockersAppliedRef.current)return;
+    if(!otherStarterUses().length)return;
+    jarBlocksBackRef.current=true;
+    const start=busyWindowStart(Date.now(),eatTime!);
+    const back=otherBakeBlocks().filter(block=>+block.from<=+eatTime!&&+block.to>start&&!blocks.some(b=>+b.from===+block.from&&+b.to===+block.to&&b.label===block.label));
+    if(back.length)setBlocks(prev=>[...prev,...back].sort((a,b)=>+a.from-+b.from));
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  },[jarPlanSettled,jarProbeShares]);
   // Round 63 (item 8): a bread's bake time is when it goes into the oven; one line says when it can be sliced.
   const breadReady = (()=>{
     if(!collectingBakeTime||!eatTime||bakeType!=='bread'||!styleKey||isUnleavened||['focaccia','fougasse'].includes(styleKey))return null;
@@ -5913,7 +5950,11 @@ export default function Home() {
     // The first row is the mix whenever no preferment or starter step leads: a mix under way (or recorded) is
     // not listed again at the minute of now (round 20: "8:45pm Start Dough" and "9:00pm Start Dough").
     const startRowIsMix=!firstStarterAction&&!(prefStartTime&&+prefStartTime===+firstRecipeAction);
-    const steps=planCalendarEvents(from).filter(e=>+e.at>+firstRecipeAction&&+e.at<+eatTime&&!(startRowIsMix&&e.key==='mix')).sort((a,b)=>+a.at-+b.at).map(e=>({key:e.key??String(+e.at),at:new Date(e.at),label:e.label,busy:planRowBusy(e.key??'',e.at)}));
+    const events=planCalendarEvents(from);
+    // Round 65 (R01): every plan's Key times include the mix. A bake reopened after its mix's time (nothing recorded)
+    // listed the starter's first feed and then the shaping: the mix, past the clock, had dropped out of the list.
+    if(!startRowIsMix&&!events.some(e=>e.key==='mix')){const mix=planCalendarEvents(-Infinity).find(e=>e.key==='mix');if(mix&&+mix.at>+firstRecipeAction)events.push(mix);}
+    const steps=events.filter(e=>+e.at>+firstRecipeAction&&+e.at<+eatTime&&!(startRowIsMix&&e.key==='mix')).sort((a,b)=>+a.at-+b.at).map(e=>({key:e.key??String(+e.at),at:new Date(e.at),label:e.label,busy:planRowBusy(e.key??'',e.at)}));
     // Round 13 (item 7): a night step is named once, in the night line (entryNightView), not again on its row.
     return steps;
   })();
@@ -7273,9 +7314,8 @@ export default function Home() {
                           />
                           {executionClash && <p data-plan-clash role="status" style={{margin:'0 0 8px',fontSize:15,color:'var(--char)'}}>{planClashText}</p>}
                           {entryNightView('recipe')}
-                          {shortOutLine && <p data-short-out style={{margin:'0 0 8px',fontSize:15,color:'var(--char)'}}>{shortOutLine}</p>}
                           {sameDayLine && <p data-same-day style={{margin:'0 0 8px',fontSize:15,color:'var(--char)'}}>{sameDayLine}</p>}
-                                                    {eatTime && (schedule || planEdit) && !isUnleavened && <RecipePlanCard fr={fr} locale={locale} startAt={firstRecipeAction} startLabel={firstRecipeActionLabel} bakeAt={eatTime} bakeEnd={recipeBakeEnd} steps={recipePlanSteps} startKey={recipeStartKey} startBusy={recipeStartBusy} editable={planEditable} editing={preheatEdit?'preheat':planEdit==='pref'?'preferment':planEdit} onEditTime={key=>{if(key==='preheat'){setPlanEdit(null);setPreheatEdit(v=>!v);return;}setPreheatEdit(false);setPlanEdit(current=>{const next=key==='preferment'?'pref':'mix';return current===next?null:next;});}} editor={preheatEdit?preheatEditor:planEditor} notice={planNote?{key:planNote.key,node:planInlineNote}:null} notes={planRowNotes} readyAt={breadReadyAt} starterReady={starterReadyLine} moreLabel={planMoreLabel} onMore={editRecipeTiming} cue={planCueView} allSteps={planEdit||preheatEdit?null:{count:prepStepCount,onOpen:()=>{recipeScrollRef.current=window.scrollY;setPrepFromRecipe(true);setProtocolView('dough');openDestination('protocol');}}}/>}{weekdaySheetHost}
+                                                    {eatTime && (schedule || planEdit) && !isUnleavened && <RecipePlanCard fr={fr} locale={locale} startAt={firstRecipeAction} startLabel={firstRecipeActionLabel} bakeAt={eatTime} bakeEnd={recipeBakeEnd} steps={recipePlanSteps} startKey={recipeStartKey} startBusy={recipeStartBusy} editable={planEditable} editing={preheatEdit?'preheat':planEdit==='pref'?'preferment':planEdit} onEditTime={key=>{if(key==='preheat'){setPlanEdit(null);setPreheatEdit(v=>!v);return;}setPreheatEdit(false);setPlanEdit(current=>{const next=key==='preferment'?'pref':'mix';return current===next?null:next;});}} editor={preheatEdit?preheatEditor:planEditor} notice={planNote?{key:planNote.key,node:planInlineNote}:null} notes={planRowNotes} readyAt={breadReadyAt} starterReady={starterReadyLine} takeOutWarm={takeOutWarm} moreLabel={planMoreLabel} onMore={editRecipeTiming} cue={planCueView} allSteps={planEdit||preheatEdit?null:{count:prepStepCount,onOpen:()=>{recipeScrollRef.current=window.scrollY;setPrepFromRecipe(true);setProtocolView('dough');openDestination('protocol');}}}/>}{weekdaySheetHost}
                         </div>
                       )}
                     </>
@@ -8161,9 +8201,8 @@ export default function Home() {
                           />
                           {executionClash && <p data-plan-clash role="status" style={{margin:'0 0 8px',fontSize:15,color:'var(--char)'}}>{planClashText}</p>}
                           {entryNightView('recipe')}
-                          {shortOutLine && <p data-short-out style={{margin:'0 0 8px',fontSize:15,color:'var(--char)'}}>{shortOutLine}</p>}
                           {sameDayLine && <p data-same-day style={{margin:'0 0 8px',fontSize:15,color:'var(--char)'}}>{sameDayLine}</p>}
-                                                    {eatTime && (schedule || planEdit) && !isUnleavened && <RecipePlanCard fr={fr} locale={locale} startAt={firstRecipeAction} startLabel={firstRecipeActionLabel} bakeAt={eatTime} bakeEnd={recipeBakeEnd} steps={recipePlanSteps} startKey={recipeStartKey} startBusy={recipeStartBusy} editable={planEditable} editing={preheatEdit?'preheat':planEdit==='pref'?'preferment':planEdit} onEditTime={key=>{if(key==='preheat'){setPlanEdit(null);setPreheatEdit(v=>!v);return;}setPreheatEdit(false);setPlanEdit(current=>{const next=key==='preferment'?'pref':'mix';return current===next?null:next;});}} editor={preheatEdit?preheatEditor:planEditor} notice={planNote?{key:planNote.key,node:planInlineNote}:null} notes={planRowNotes} readyAt={breadReadyAt} starterReady={starterReadyLine} moreLabel={planMoreLabel} onMore={editRecipeTiming} cue={planCueView} allSteps={planEdit||preheatEdit?null:{count:prepStepCount,onOpen:()=>{recipeScrollRef.current=window.scrollY;setPrepFromRecipe(true);setProtocolView('dough');openDestination('protocol');}}}/>}{weekdaySheetHost}
+                                                    {eatTime && (schedule || planEdit) && !isUnleavened && <RecipePlanCard fr={fr} locale={locale} startAt={firstRecipeAction} startLabel={firstRecipeActionLabel} bakeAt={eatTime} bakeEnd={recipeBakeEnd} steps={recipePlanSteps} startKey={recipeStartKey} startBusy={recipeStartBusy} editable={planEditable} editing={preheatEdit?'preheat':planEdit==='pref'?'preferment':planEdit} onEditTime={key=>{if(key==='preheat'){setPlanEdit(null);setPreheatEdit(v=>!v);return;}setPreheatEdit(false);setPlanEdit(current=>{const next=key==='preferment'?'pref':'mix';return current===next?null:next;});}} editor={preheatEdit?preheatEditor:planEditor} notice={planNote?{key:planNote.key,node:planInlineNote}:null} notes={planRowNotes} readyAt={breadReadyAt} starterReady={starterReadyLine} takeOutWarm={takeOutWarm} moreLabel={planMoreLabel} onMore={editRecipeTiming} cue={planCueView} allSteps={planEdit||preheatEdit?null:{count:prepStepCount,onOpen:()=>{recipeScrollRef.current=window.scrollY;setPrepFromRecipe(true);setProtocolView('dough');openDestination('protocol');}}}/>}{weekdaySheetHost}
                         </div>
                       )}
                     </>

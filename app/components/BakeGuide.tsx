@@ -1404,7 +1404,7 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
   const ovenBack = sharedOven && breadProtocol?.cooking !== 'griddle' && +sharedOven.at <= +schedule.bakeStart && (!schedule.preheatStart || +sharedOven.at > +schedule.preheatStart) ? sharedOven : null;
   // Pan / Detroit and Roman teglia bake in their pan: own shaping, preheat and
   // bake cards on every oven, and no round-ball instructions.
-  const panGuide      = isBread ? null : panPizzaGuide({ noScale: measure === 'noScale', styleKey, pieceWeightG: recipe?.totalDough ? recipe.totalDough / Math.max(1, numItems) : NaN, count: numItems, ovenType, units: u, chilledAfterShaping: isTwoPhase, trayCm });
+  const panGuide      = isBread ? null : panPizzaGuide({ noScale: measure === 'noScale', styleKey, pieceWeightG: recipe?.totalDough ? pieceWeightG(recipe.totalDough, numItems, recipe.wastePct) : NaN, count: numItems, ovenType, units: u, chilledAfterShaping: isTwoPhase, trayCm });
   const extraBalls    = Math.max(0, numItems - 4);
   const divideMin     = schedule.divisionMinutes ?? 15 + 2 * extraBalls;
 
@@ -1442,6 +1442,10 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
   const displayedMixDuration = schedule.mixingDurationH;
   const laterAutolysedBatch = preMixAutolyse > 0 && currentStep !== 0 && (batch?.active ?? 0) > 0;
   const showAutolyseStart = preMixAutolyse > 0 && !laterAutolysedBatch;
+  // Round 65 (R06): the autolyse card's length runs from its shown start (on the quarter hour) to the start of the rise,
+  // so "6:15pm · 1 h" ends where the bulk begins (7:15pm); it read "1 h 15" (an unrounded 62 min shown up to the quarter).
+  const autolyseCardStart = showAutolyseStart ? (autolyseAction?.at ?? new Date(+displayedMixTime - (preMixAutolyse + 2 * (schedule.mixingBatches ?? 1)) * 60000)) : null;
+  const autolyseCardHours = autolyseCardStart ? Math.max(0.25, (+displayedMixTime + (displayedMixDuration ?? 0) * 3600000 - +roundToQuarter(autolyseCardStart)) / 3600000) : 0;
   const mixingOverviewNote = batch && batch.count > 1 ? (l === 'fr' ? `${batch.count} pétrissées à la suite` : `${batch.count} consecutive batches`) : undefined;
   const serialMixNote = batch && batch.count > 1 ? <p>{l === 'fr' ? 'Faites les pétrissées l’une après l’autre. La première commence à lever pendant que vous pétrissez la suivante ; les horaires comptent à partir de la première.' : 'Mix the batches one after the other. The first starts rising while you mix the next; the times count from the first.'}</p> : null;
   const bgPoolishG = batch?.portion.preferment || null;
@@ -1509,11 +1513,14 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
   // Round 52 (P2, Edinburgh): one time to start checking, not "every 15–20 min" across a 5 h rest: from the preheat or an
   // hour before the bake, whichever is first.
   const pokeFrom = schedule?.bakeStart ? new Date(Math.round(Math.min(schedule.preheatStart ? +schedule.preheatStart : Infinity, +schedule.bakeStart - 3600000) / 900000) * 900000) : null;
+  // Round 65 (P8): a pan pizza rises in its pan, not as balls.
+  const pokeWhereFr = isBread ? 'la pâte' : panGuide ? (styleKey === 'pan' ? 'la pâte d’un moule' : 'la pâte d’une plaque') : 'un pâton';
+  const pokeWhereEn = isBread ? 'the dough' : panGuide ? 'the dough in one pan' : 'one ball';
   const finalRisePoke = {bold: isTwoPhase && pokeFrom
-    ? (l === 'fr' ? `À partir de ${formatClock(pokeFrom, _fmtLocale)}, enfoncez un doigt fariné dans ${isBread ? 'la pâte' : 'un pâton'} — c’est prêt quand le creux remonte lentement.` : `From ${formatClock(pokeFrom, _fmtLocale)}, press a floured fingertip into ${isBread ? 'the dough' : 'one ball'} — it’s ready when the dent fills back slowly.`)
+    ? (l === 'fr' ? `À partir de ${formatClock(pokeFrom, _fmtLocale)}, enfoncez un doigt fariné dans ${pokeWhereFr} — c’est prêt quand le creux remonte lentement.` : `From ${formatClock(pokeFrom, _fmtLocale)}, press a floured fingertip into ${pokeWhereEn} — it’s ready when the dent fills back slowly.`)
     : isTwoPhase
-    ? (l === 'fr' ? `Après environ une heure, enfoncez un doigt fariné dans ${isBread ? 'la pâte' : 'un pâton'} toutes les 15–20 min — c’est prêt quand le creux remonte lentement.` : `After about an hour, press a floured fingertip into ${isBread ? 'the dough' : 'one ball'} every 15–20 min — it’s ready when the dent fills back slowly.`)
-    : (l === 'fr' ? `Enfoncez un doigt fariné dans ${isBread ? 'la pâte' : 'un pâton'} toutes les 15–20 min — c’est prêt quand le creux remonte lentement.` : `Press a floured fingertip into ${isBread ? 'the dough' : 'one ball'} every 15–20 min — it’s ready when the dent fills back slowly.`), note: ''};
+    ? (l === 'fr' ? `Après environ une heure, enfoncez un doigt fariné dans ${pokeWhereFr} toutes les 15–20 min — c’est prêt quand le creux remonte lentement.` : `After about an hour, press a floured fingertip into ${pokeWhereEn} every 15–20 min — it’s ready when the dent fills back slowly.`)
+    : (l === 'fr' ? `Enfoncez un doigt fariné dans ${pokeWhereFr} toutes les 15–20 min — c’est prêt quand le creux remonte lentement.` : `Press a floured fingertip into ${pokeWhereEn} every 15–20 min — it’s ready when the dent fills back slowly.`), note: ''};
   const finalRisePreheat = {bold: schedule?.preheatStart
     ? (l === 'fr' ? `${formatPlanClock(schedule.preheatStart,_fmtLocale)} — préchauffez le four` : `${formatPlanClock(schedule.preheatStart,_fmtLocale)} — preheat the oven`)
     : (l === 'fr' ? 'Préchauffez le four pendant l’apprêt' : 'Preheat the oven during the final rise'),
@@ -2074,12 +2081,13 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
       // 5:30pm ↓" / « Aller à : … »; once due: "Now: …".
       // Round 61 (item 7, Dana: "Baking & serving →" on a Tuesday for a Saturday bake): the way on only when the next step
       // is today; a step on a later day is named with its day ("Next: Feed the starter · Tue 7:00am ↓").
-      const farDay = new Date(target.at).toDateString() !== new Date(now).toDateString();
       const openHereTarget = openHere > 0 && openHere === target.step && !target.fold;
-      if (!dueNow && ((target.at - now > PREP_JUMP_AHEAD_MS && !farDay) || (openHereTarget && target.at - now <= PREP_JUMP_AHEAD_MS))) {
-        if (onPrepareFillings) return fillingsButton(true);
-        return ovenButton();
-      }
+      // Round 65 (T1, P2; three testers: "Baking & serving →" on the eve of a Saturday bake, "Toppings →" half an hour
+      // before Start Dough, under the pointer "it takes you to what's due"): while a Preparation step is ahead the button
+      // names it, "Next: Take the dough out · 5:45pm ↓" / « Ensuite : … »; the section's way on ("Baking & serving →")
+      // only once the oven's time has come or every Preparation step is done (`toOven` above). Its card open here and
+      // within the hour: that card's own "Step done" (with its early question).
+      if (!dueNow && openHereTarget && target.at - now <= PREP_JUMP_AHEAD_MS) return stepDoneButton(target.step, title, { 'data-prep-next': true });
       // Round 61 (item 5: "Go to: Start Dough ↓" with Start Dough open on screen did nothing): when the step the button
       // names is the card open here, the button is that card's own "Step done" (the same control, ticked from the bar);
       // a late or held card brings its question into view instead. Folds keep their scroll to the fold's tick. Open but
@@ -2087,7 +2095,7 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
       if (openHereTarget && dueNow) {
         return stepDoneButton(target.step, title, { 'data-prep-next': true });
       }
-      const lead = dueNow ? (l === 'fr' ? 'Maintenant' : 'Now') : farDay && target.at - now > PREP_JUMP_AHEAD_MS ? (l === 'fr' ? 'Ensuite' : 'Next') : (l === 'fr' ? 'Aller à' : 'Go to');
+      const lead = dueNow ? (l === 'fr' ? 'Maintenant' : 'Now') : target.at - now > PREP_JUMP_AHEAD_MS ? (l === 'fr' ? 'Ensuite' : 'Next') : (l === 'fr' ? 'Aller à' : 'Go to');
       // Round 47 (1): the step's name and time, always ("Next step: Take the dough out of the fridge · 3:30pm ↓"); on two
       // lines when needed, by its short name when even two lines are too few ("Next step: Dough out · 3:30pm ↓").
       const at = target.at;
@@ -2097,7 +2105,7 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
       const short = `${lead}${colon}${barStepTitle(title)}${when ? ` · ${when}` : ''} ↓`;
       const early = openHere <= 0 && guideMark?.kind === 'next' && !guideMark.started && markAt - Date.now() > 12 * 3600000;
       const go = target.step, foldId = target.fold ? target.id ?? null : null;
-      return <FitCta lines={2} full={full} short={short} shorter={`${lead}${colon}${barStepTitle(title)} ↓`} bare={`${lead} ↓`} name={`${lead}${colon}${title}${when ? ` · ${when}` : ''}`} onClick={() => { foldScrollRef.current = foldId; navigateGuideStep(go); }}
+      return <FitCta lines={2} full={full} short={short} shorter={`${lead}${colon}${barStepTitle(title)} ↓`} bare={`${lead} ↓`} name={`${lead}${colon}${title}${when ? ` · ${when}` : ''}`} onClick={() => { foldScrollRef.current = foldId; if (openHereTarget && !foldId) { document.getElementById(`bake-step-${go}`)?.scrollIntoView({ block: 'start' }); return; } navigateGuideStep(go); }}
         data={{ 'data-guide-next': true, 'data-prep-next': true, 'data-prep-next-step': String(go), 'data-prep-due-now': dueNow || undefined, 'data-prep-next-fold': target.fold || undefined, 'data-early-start': early || undefined }}
         style={early ? {...SECONDARY_CTA,minHeight:48,color:'var(--char)',fontWeight:600,display:'block',fontSize:15,padding:'10px 14px'} : {...NEXT_CTA,minHeight:48,fontSize:15,padding:'10px 14px'}} />;
     }
@@ -2501,7 +2509,7 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
 
       {/* ── STEP: Mix Dough ─────────────────────────── */}
       <StepCard number={n()} {...sc(true)} icon={<IconMix />} title={showAutolyseStart?(simpleMode?(l==='fr'?'Mélangez farine et eau, repos 30 min':'Mix flour and water, rest 30 min'):(l==='fr'?'Autolyse puis pétrissage':'Autolyse, then mixing')):t('stepTitles.mixDough')}
-        time={showAutolyseStart?(autolyseAction?.at??new Date(+displayedMixTime-(preMixAutolyse+2*(schedule.mixingBatches??1))*60000)):displayedMixTime} duration={showAutolyseStart?(displayedMixDuration??0)+(preMixAutolyse+2*(schedule.mixingBatches??1))/60:displayedMixDuration} overviewNote={preMixAutolyse?<span>{recipe?.sourdough?(l==='fr'?'Levain et sel à ':'Starter and salt at '):(l==='fr'?'Levure et sel à ':'Yeast and salt at ')}{formatPlanTime(displayedMixTime,_fmtLocale)}</span>:mixingOverviewNote} accent={D.ash}>
+        time={showAutolyseStart?(autolyseAction?.at??new Date(+displayedMixTime-(preMixAutolyse+2*(schedule.mixingBatches??1))*60000)):displayedMixTime} duration={showAutolyseStart?autolyseCardHours:displayedMixDuration} overviewNote={preMixAutolyse?<span>{recipe?.sourdough?(l==='fr'?'Levain et sel à ':'Starter and salt at '):(l==='fr'?'Levure et sel à ':'Yeast and salt at ')}{formatPlanTime(displayedMixTime,_fmtLocale)}</span>:mixingOverviewNote} accent={D.ash}>
 
         {serialMixNote}
         {preMixAutolyse>0&&(schedule.mixingBatches??1)>1&&<p>{l==='fr'?'Avant la première pétrissée, préparez la farine et l’eau de chaque pétrissée dans un récipient séparé : comptez 2 min par pétrissée, puis couvrez au moins 30 min. Les pétrissées suivantes restent couvertes en attendant leur pétrissage. N’ajoutez leur levure ou levain et leur sel qu’à leur tour.':'Before the first mix, combine each batch’s flour and water in a separate container: allow 2 minutes per batch, then cover for at least 30 minutes. Later batches stay covered until their mixing turn. Add their yeast or starter and salt only at that turn.'}</p>}

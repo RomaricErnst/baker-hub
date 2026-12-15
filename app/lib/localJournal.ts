@@ -277,7 +277,9 @@ export function guidePlanSnapshot(id: string, locale?: string): { locale: string
     } catch { return null; }
   };
   const plan = read('');
-  if (!plan || !locale || plan.locale === locale) return plan;
+  if (!plan || !locale) return plan;
+  // Round 65 (R08): a generated title is always shown in the page's language (the table leaves unknown titles alone).
+  if (plan.locale === locale) return { locale, steps: plan.steps.map(step => ({ ...step, title: translateGuideTitle(step.title, locale) })) };
   // Shown last in the other language: its titles in this one, from the guide's own copy when it was shown here
   // (same step at the same time), else from the table of the guide's titles (18 Nov 2026 retention round 4).
   const own = read(':' + locale);

@@ -39,6 +39,18 @@ const PAIRS: ReadonlyArray<readonly [string, string]> = [
   ['Preheat the oven', 'Préchauffer le four'],
   ['Heat the griddle', 'Chauffer la poêle'],
   ['Bake the pizzas', 'Cuire les pizzas'],
+  // Round 65 (R08: « Shape the loaf » on a French home row): the bread guide's own titles.
+  ['Shape the loaf', 'Façonner le pain'],
+  ['Shape the brioche', 'Façonner la brioche'],
+  ['Shape the focaccia', 'Façonner la focaccia'],
+  ['Divide and round', 'Diviser et bouler'],
+  ['Bake the bread', 'Cuire le pain'],
+  ['Bake the brioche', 'Cuire la brioche'],
+  ['Bake the focaccia', 'Cuire la focaccia'],
+  ['Bake and eat', 'Cuisson et dégustation'],
+  ['Spread the dough in the tray', 'Étaler la pâte dans la plaque'],
+  ['Shaped loaf into the fridge', 'Mettre le pâton au réfrigérateur'],
+  ['Rest, covered', 'Laisser reposer, couvert'],
   // Titles saved before round 28's rewrite table.
   ['Pre-mix feed', 'Rafraîchi avant pétrissage'],
   ['Refresh feed', 'Rafraîchir le levain'],
