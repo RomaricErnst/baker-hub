@@ -97,13 +97,13 @@ for(const fr of [false,true]){
   await noOverflow(page);
   expect(errors).toEqual([]);
  });
- test(`${fr?'fr':'en'}: Your plan shows every step on the Bake Line, Poolish, Start Dough and Bake included`,async({page})=>{
+ test(`${fr?'fr':'en'}: Key times: Poolish, Start Dough and Bake, the rest in one line each`,async({page})=>{
   const errors=[];page.on('pageerror',e=>errors.push(e.message));
   await open(page,seed('custom','poolish',GENERATED),fr);
   await toRecipe(page,fr);
   const plan=page.locator('[data-recipe-plan]:visible');
-  // Round 43 (owner): the key-steps view and its All steps chip are gone; the line shows every row and the waits in words.
-  const rows=plan.locator('[data-recipe-plan-steps] li[data-line-row]');
+  // Round 64 (owner): Key times — Make Poolish, Start Dough, the take-out and Bake; the steps between them are one line.
+  const rows=plan.locator('[data-recipe-plan-steps] li[data-key-time]');
   await expect(plan.locator('[data-plan-key-only]')).toHaveCount(0);
   await expect(plan.locator('[data-plan-all-steps]')).toHaveCount(0);
   const text=await rows.allInnerTexts();
@@ -115,8 +115,8 @@ for(const fr of [false,true]){
   // The poolish's storage note stays on its row; both chosen times stay tappable.
   await expect(plan.locator('[data-plan-row-note]')).toHaveCount(1);
   await expect(plan.locator('[data-plan-edit]')).toHaveCount(2);
-  // The poolish's spell is named with its length in words.
-  await expect(plan.locator('[data-line-spell-label]').first()).toHaveText(/^Poolish · \d+ h( \d\d)?$/);
+  // Round 64: no spells on the Recipe (Preparation keeps the line).
+  await expect(plan.locator('[data-line-spell-label]')).toHaveCount(0);
   // The time stays editable from the plan.
   await plan.locator('[data-plan-edit="mix"]').tap();
   await expect(page.locator('[data-plan-editor]')).toBeVisible();

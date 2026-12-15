@@ -112,7 +112,7 @@ test('About: schedule and preferment limits are the planner\'s',()=>{
   a.match(read('app/lib/profile.ts'),/sleep: \{ enabled: true, from: '23:00', to: '07:00' \}/);
 });
 
-test('About: Reading your plan matches the readiness strip and the peak format',()=>{
+test('About: Reading your plan matches the planner\'s ready band and the peak format',()=>{
   const pt=require('../app/utils/peakTime.ts');
   // The strip's window is the planner's band (mixNearPeak), named in whole hours inside it.
   const peak=new Date(2026,10,21,17,45).getTime(),band=pt.readyBand(peak,6.75);
@@ -120,8 +120,11 @@ test('About: Reading your plan matches the readiness strip and the peak format',
   a.equal(band.to-peak,Math.max(1,Math.min(3,6.75*0.15))*3600000);
   a.equal(pt.readyLabel(pt.readyHours(band),false),'ready 5–6pm');a.equal(pt.readyLabel(pt.readyHours(band),true),'prêt 17h–18h');
   a.equal(pt.peakAround(new Date(2026,10,21,17,42),false),'around 5:45pm');a.equal(pt.peakAround(new Date(2026,10,21,17,42),true),'vers 17h45');
-  a.ok(en.includes('&ldquo;ready 4–7pm&rdquo;')&&en.includes('&ldquo;around 5:45pm&rdquo;'));
-  a.ok(fr.includes('« prêt 16h–19h »')&&fr.includes('« vers 17h45 »'));
+  // Round 64: the strip and its "ready 4–7pm" window are shown nowhere a baker reads (the Recipe shows Key times), so
+  // About no longer names them; the band's rule and the peak format stay.
+  a.ok(!en.includes('ready 4–7pm')&&!fr.includes('prêt 16h–19h'));
+  a.ok(en.includes('15 % of the time to peak')&&en.includes('&ldquo;around 5:45pm&rdquo;'));
+  a.ok(fr.includes('15 % du temps de montée')&&fr.includes('« vers 17h45 »'));
   a.doesNotMatch(about,/Fermentation curve|Courbe de fermentation|gold curve|courbe dorée|diamond|losange/i);
 });
 

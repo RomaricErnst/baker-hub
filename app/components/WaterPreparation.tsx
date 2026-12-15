@@ -1,7 +1,7 @@
 'use client';
 import {useId, type CSSProperties} from 'react';
 import { waterFeel, waterFeelWords } from '../utils/waterFeel';
-import { displayTemp, displayWeight, cToDisplay, inputTempToC, tempUnit, type UnitSystem } from '../utils/units';
+import { displayTemp, displayWeight, cToDisplay, inputTempToC, tempC, tempUnit, type UnitSystem } from '../utils/units';
 const waterText: CSSProperties = {marginTop: 8, fontFamily: 'var(--font-ui)', fontSize: 16, lineHeight: 1.55, color: 'var(--char)'};
 const disclosureStyle: CSSProperties = {minHeight: 44, padding: '10px 0', boxSizing: 'border-box', cursor: 'pointer', fontSize: 16, fontWeight: 600, lineHeight: 1.5};
 const choiceLabelStyle: CSSProperties = {display: 'flex', alignItems: 'center', gap: 10, minHeight: 44, padding: '8px 0', boxSizing: 'border-box', cursor: 'pointer'};
@@ -177,14 +177,15 @@ export default function WaterPreparation({waterGrams,targetTemp,kitchenTemp,frid
 
     </details>}
     <strong style={{display:'block',margin:'12px 0 8px'}}>{starting==null ? (fr?'Saisissez la température pour calculer la glace.':'Enter the water temperature to calculate ice.') : !split ? (fr?'Cible inaccessible avec cette eau et cette méthode.':'Target cannot be reached with this water and method.') : split.cool ? coolWaterLine(split.water,target!,units,fr) : split.ice>0 ? (fr ? `${displayWeight(split.water,units,'fr')} d’eau + ${displayWeight(split.ice,units,'fr')} de glace` : `${displayWeight(split.water,units)} water + ${displayWeight(split.ice,units)} ice`) : `${displayWeight(split.water,units,locale)} ${fr?'d’eau':'water'}${!direct?` · ${displayTemp(targetTemp,units,fr?'fr':'en')}`:''}`}</strong>
-    {split&&<div>{split.cool ? (fr?'Refroidissez l’eau à la température indiquée, par exemple avec de l’eau du réfrigérateur.':'Cool the water to the temperature shown, for example with water from the fridge.') : direct ? (fr?'Ajoutez l’eau et la glace, puis commencez à pétrir. La glace fond pendant le pétrissage.':'Add the water and ice, then start mixing. The ice melts during mixing.') : split.ice>0 ? (fr?'Remuez la glace dans l’eau jusqu’à fonte complète, puis utilisez cette eau pour la pâte.':'Stir the ice into the water until melted, then use this water in the dough.') : starting!=null&&starting<targetTemp ? (fr?'Réchauffez l’eau à la température indiquée.':'Warm the water to the temperature shown.') : null}</div>}
+    {/* Round 63 (item 7): the how-to says once that the ice counts toward the recipe's water (it replaced the sentence's second half). */}
+    {split&&<div>{split.cool ? (fr?'Refroidissez l’eau à la température indiquée, par exemple avec de l’eau du réfrigérateur.':'Cool the water to the temperature shown, for example with water from the fridge.') : direct ? (fr?'Ajoutez l’eau et la glace, puis commencez à pétrir. La glace fond pendant le pétrissage et fait partie de l’eau de la recette.':'Add the water and ice, then start mixing. The ice melts during mixing and is part of the recipe’s water.') : split.ice>0 ? (fr?'Remuez la glace dans l’eau jusqu’à fonte complète : la glace fait partie de l’eau de la recette.':'Stir the ice into the water until melted: the ice is part of the recipe’s water.') : starting!=null&&starting<targetTemp ? (fr?'Réchauffez l’eau à la température indiquée.':'Warm the water to the temperature shown.') : null}</div>}
     {compatibilityNote}
     {thermalGapText&&<div>{thermalGapText}</div>}
     {thermalAction&&<div>{thermalAction}</div>}
     {clamped&&!thermalGap&&<div>{fr?'Cette eau seule ne permet pas d’atteindre la température de pâte visée.':'This water alone cannot reach the target dough temperature.'}</div>}
     <details style={{marginTop:12,fontSize:14,color:'var(--smoke)'}}><summary style={disclosureStyle}>{fr?'Températures et hypothèses':'Temperatures & assumptions'}</summary>
       <div>{starting!=null?`${entered?(fr?'Température saisie':'Entered temperature'):(fr?'Eau estimée':'Estimated water')}: ${displayTemp(starting,units,fr?'fr':'en')}. `:''}{!direct?`${fr?'Eau préparée':'Prepared water'}: ${displayTemp(targetTemp,units,fr?'fr':'en')}.`:''}</div>
-      <div>{fr?'Glace supposée à 0 °C. Vérifiez la pâte après pétrissage avec un thermomètre.':'Assumes ice at 0°C. Check dough after mixing with a thermometer.'}</div>
+      <div>{fr?`Glace supposée à ${tempC(0,units,'fr')}. Vérifiez la pâte après pétrissage avec un thermomètre.`:`Assumes ice at ${tempC(0,units,'en')}. Check dough after mixing with a thermometer.`}</div>
       {direct&&<div>{fr?'Le calcul estime l’échauffement du pétrin ; vérifiez la température réelle de la pâte.':'The calculation estimates mixer heating; check the actual dough temperature.'}</div>}
       {!directIceSupported&&<div>{fr?'Glace directe non proposée pour ce matériel ou cette recette.':'Direct ice is not offered for this equipment or recipe.'}</div>}
       {(clamped||!split)&&<div>{fr?'Refroidissez la farine ou adaptez le pétrissage avant de recalculer.':'Chill the flour or adjust mixing before recalculating.'}</div>}

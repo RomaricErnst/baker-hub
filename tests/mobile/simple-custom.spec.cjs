@@ -82,7 +82,8 @@ for(const locale of ['fr','en']){
   await expect.poll(async()=>(await stored(page))?.flourBlend?.customFlour2Name).toMatch(/Manitoba/);
   const before=(await stored(page)).flourBlend;
   // Round 46 (A): back on the baker's flours, the card shows both flours and their shares; nothing changed.
-  await flour.locator('[data-use-blend]').tap();
+  // Round 64: "Use this blend" is gone; "‹ Your flours" is the way back to the list.
+  await flour.locator('[data-flour-back]').tap();
   await expect(flour.locator('[data-flour-card][data-selected=true] [data-flour-part]')).toHaveCount(2);
   expect((await stored(page)).flourBlend).toEqual(before);
   await flour.locator('[data-change-blend]').tap();

@@ -5,14 +5,16 @@ import {useLayoutEffect} from 'react';
  * Safari can finish dismissing its keyboard/toolbar after React has painted.
  * Reconcile those viewport changes, never use delayed scroll timers that can
  * pull a reader back after they have started scrolling or editing. */
-export function usePageTop(pageKey:string){
+export function usePageTop(pageKey:string,takeReturn?:()=>number|null){
  useLayoutEffect(()=>{
   let interacted=false,settling=true,frame=0,secondFrame=0;
+  // Round 64: a page the reader comes back to (the Recipe, from Preparation's "Back to Recipe") opens where they left it.
+  const target=takeReturn?.()??0;
   const viewport=window.visualViewport;
-  const reset=()=>{if(!interacted)window.scrollTo({top:0,left:0,behavior:'instant'});};
+  const reset=()=>{if(!interacted)window.scrollTo({top:target,left:0,behavior:'instant'});};
   const stop=()=>{interacted=true;};
   const scroll=()=>{
-   if(window.scrollY<=0||interacted)return;
+   if(target>0||window.scrollY<=0||interacted)return;
    // Safari can restore a small offset after paint without emitting resize.
    // Repair an obscured arrival heading, not intentional/programmatic travel
    // further down the document (e.g. focusing a control below the fold).
@@ -45,5 +47,5 @@ export function usePageTop(pageKey:string){
   return()=>{cancelAnimationFrame(frame);cancelAnimationFrame(secondFrame);history.scrollRestoration=previous;
    window.removeEventListener('pointerdown',stop);window.removeEventListener('touchmove',stop);window.removeEventListener('wheel',stop);window.removeEventListener('keydown',stop);window.removeEventListener('scroll',scroll);window.removeEventListener('resize',viewportChanged);window.removeEventListener('pageshow',restore);viewport?.removeEventListener('resize',viewportChanged);viewport?.removeEventListener('scroll',scroll);
   };
- },[pageKey]);
+ },[pageKey,takeReturn]);
 }

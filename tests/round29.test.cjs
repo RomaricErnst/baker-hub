@@ -50,7 +50,7 @@ test('H1: imperial salt reads as table-salt teaspoons with grams, in every place
   const en = require('../messages/en.json'), fr = require('../messages/fr.json');
   assert.equal(en.recipeOutput.kosherSaltNote, 'Using kosher salt? Diamond Crystal: about double the spoons; weigh it if you can.');
   assert.ok(fr.recipeOutput.kosherSaltNote);
-  assert.match(fs.readFileSync(path.join(__dirname, '../app/components/RecipeOutput.tsx'), 'utf8'), /const saltNote = u === 'imperial' \?/);
+  assert.match(fs.readFileSync(path.join(__dirname, '../app/components/RecipeOutput.tsx'), 'utf8'), /const saltNote = inOz \?/); // round 63 (item 4): the note follows the weights shown (none once an imperial reader reads grams)
 });
 
 test('H1: US bakers read US flour names; everyone else is unchanged', () => {

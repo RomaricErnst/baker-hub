@@ -31,7 +31,9 @@ for(const lang of ['en','fr']){
  test.describe(`round 43 (${lang})`,()=>{
   test.use({timezoneId:'Asia/Singapore',locale:fr?'fr-FR':'en-GB'});
 
-  test('zoom 1: Your plan is the line — every row, spells in words, the night named once, a summary first',async({page})=>{
+  // Round 64 (owner): the Recipe shows Key times, not the line; the line with its spells and the night lives in
+  // Preparation, the one full timeline. Zoom 1 now reads it there.
+  test('zoom 1: Preparation is the line — spells in words, the night named once; the Recipe has Key times only',async({page})=>{
    test.setTimeout(180000);
    const errors=[];page.on('pageerror',e=>errors.push(e.message));
    await start(page,SGT('2026-12-04T17:00'),lang);
@@ -39,22 +41,22 @@ for(const lang of ['en','fr']){
    await page.getByRole('button',{name:L('Generate my recipe','Générer ma recette'),exact:true}).tap();
    await expect.poll(async()=>(await stored(page))?.recipeGenerated,{timeout:60000}).toBe(true);
    const plan=page.locator('[data-recipe-plan]:visible').first();
-   const line=plan.locator('[data-bake-line]');
-   await expect(line).toHaveCount(1);
-   await expect(plan.locator('[data-plan-all-steps]')).toHaveCount(0);
-   // Round 56 (owner): no summary sentence before the rows; the gaps' words are read between them, their rail hidden.
+   await expect(plan.locator('[data-bake-line], [data-line-gap]')).toHaveCount(0);
+   await expect(plan.locator('li[data-key-time]').first()).toBeVisible();
+   await plan.locator('[data-plan-all-prep]').tap();
+   await expect(page.locator('[data-prep-count-slot]')).toHaveCount(1);
+   const line=page.locator('section[data-guide-phase]:visible').locator('xpath=..');
    await expect(line.locator('[data-line-summary]')).toHaveCount(0);
-   for(const gap of await line.locator('[data-line-gap]').all())if(await gap.locator('[data-line-spell-label],[data-line-busy-label]').count())await expect(gap).not.toHaveAttribute('aria-hidden','true');
    // Durations in words, in readable type (never pale italics).
-   const fridge=line.locator('[data-line-spell-label]').filter({hasText:L(/^Fridge · \d+ h/,/^Frigo · \d+ h/)});
+   const fridge=line.locator('[data-line-spell-label]:visible').filter({hasText:L(/^Fridge · \d+ h/,/^Frigo · \d+ h/)});
    await expect(fridge).toHaveCount(1);
    const style=await fridge.evaluate(e=>{const c=getComputedStyle(e);return {size:parseFloat(c.fontSize),italic:c.fontStyle,color:c.color};});
    expect(style.size).toBeGreaterThanOrEqual(13);expect(style.italic).toBe('normal');
    // The night: hatched, named once, "Nothing to do until 5:15pm" (round 59: the balls' time out of the fridge, 2 h 15 at
    // 20 °C; was 3:30pm); no step count, no "Work".
-   await expect(line.locator('[data-line-busy-label]')).toHaveCount(1);
+   await expect(line.locator('[data-line-busy-label]:visible')).toHaveCount(1);
    // Round 44: one dark line, 15 px, weight 500.
-   const busyLine=line.locator('[data-line-busy-label]');
+   const busyLine=line.locator('[data-line-busy-label]:visible');
    await expect(busyLine).toHaveText(L(/^Asleep \d+(:\d\d)?(am|pm)–7am · nothing to do until 5:15pm$/,/^Sommeil \d+h(\d\d)?–7h · rien à faire avant 17h15$/)); // round 52: the start too
    const bs=await busyLine.evaluate(e=>{const c=getComputedStyle(e);return {size:parseFloat(c.fontSize),weight:Number(c.fontWeight),color:c.color};});
    expect(bs.size).toBeGreaterThanOrEqual(15);expect(bs.weight).toBeGreaterThanOrEqual(500);expect(bs.color).toBe('rgb(43, 36, 32)');

@@ -182,7 +182,7 @@ for(const fr of [false,true]){
    await resume(page,fr);
    await section(page,fr,L('Recipe','Recette'));
    const bar=page.locator('.bh-recipe-next:visible').last();
-   await expect(bar.locator('[data-recipe-next]')).toHaveAccessibleName(L('Shopping & prep →','Courses et prépa →'));
+   await expect(bar.locator('[data-recipe-next]')).toHaveAccessibleName(L('Shopping list →','Liste de courses →'));
    expect(await fitsOneLine(bar.locator('[data-recipe-next]')),'Recipe button on one line').toBe(true);
    const add=page.locator('[data-add-fillings]:visible');
    await expect(add).toHaveText(L('Choose toppings (optional)','Choisir les garnitures (facultatif)')); // round 45 (8)

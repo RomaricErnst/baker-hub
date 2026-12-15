@@ -479,7 +479,6 @@ function WQualityTag({ kind, locale }: { kind: WSource; locale: string }) {
 // ── Round 46 (A): shared looks for the flour pages ─────────────────
 const PAGE_TITLE: React.CSSProperties = { fontSize: 17, fontWeight: 600, margin: '4px 0 6px', color: 'var(--char)' };
 const QUIET_BACK: React.CSSProperties = { minHeight: 44, padding: '8px 0', border: 0, background: 'transparent', fontSize: 16, color: 'var(--terra)', cursor: 'pointer' };
-const OUTLINE_BUTTON: React.CSSProperties = { width: '100%', minHeight: 48, padding: '10px 14px', border: '1.5px solid var(--terra)', borderRadius: 12, background: 'var(--warm)', color: 'var(--terra)', fontSize: 16, fontWeight: 600, cursor: 'pointer', fontFamily: 'var(--font-ui)' };
 const PART_COLORS = ['#C9A56B', '#6B4423', '#9C8248'];
 /** A blend's title: "Nuvola + Manitoba Oro" when every part shares its brand's first word, else the full names. */
 function blendTitle(names: string[]): string {
@@ -1097,7 +1096,7 @@ export default function FlourPicker({ blend, onBlendChange, bakeType = 'pizza', 
                       </div>
                     );
                   })()}
-                  <button type="button" data-use-blend onClick={()=>{setView('list');window.scrollTo({top:0,behavior:'instant'});}} style={{...OUTLINE_BUTTON,marginTop:12}}>{isFr?'Utiliser ce mélange':'Use this blend'}</button>
+                  {/* Round 64 (owner): the blend button that only returned to the list is gone: the blend applies as it is made; the step's forward button moves on and "‹ Your flours" returns to the list. */}
                 </div>
               ) : (
                 <div>

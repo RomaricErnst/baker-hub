@@ -45,7 +45,7 @@ test('1: Maestro gets the app\'s hydration range, the baker\'s clock and units, 
   a.match(ctx,/READER: English; .*units imperial/);
   // The route: the plan rules, the 12-hour clock, the units read from the context when the body has none.
   a.match(route,/never call the plan itself too long, too short or over-fermented/);
-  a.match(route,/\$\{clockPrompt\(locale\)\}\$\{unitsPrompt\(units \?\? contextUnits\(recipeContext\)\)\}/);
+  a.match(route,/\$\{clockPrompt\(locale\)\}\$\{unitsPrompt\(units \?\? contextUnits\(recipeContext\), recipeContext\)\}/); // round 63 (item 4): the context also says grams with °F
   a.match(read('app/components/BakeJournal.tsx'),/journalMaestroContext\(current, locale, units\)\} units=\{units\}/);
   a.match(page,/phases\?\{phases\}:\{\}/);
 });
@@ -123,7 +123,8 @@ test('14: the sheet names the busy time the steps fall in, counts in the singula
 });
 
 test('15–17: back to Recipe from Your plan; one cup per reader; American words and imperial running text', () => {
-  a.match(page,/prepFromRecipe\?\{label:fr\?'Retour à la recette':'Back to Recipe',onClick:\(\)=>openDestination\('recipe'\)\}/);
+  // Round 64: Back to Recipe also returns to the Recipe's scroll position (usePageTop's returnTo).
+  a.match(page,/prepFromRecipe\?\{label:fr\?'Retour à la recette':'Back to Recipe',onClick:\(\)=>\{pageScrollRestore\.current=recipeScrollRef\.current;openDestination\('recipe'\);\}\}/);
   a.equal(U.imperialRunningText('the centre reaches 96–98°C'),'the centre reaches 205–208°F');
   a.equal(U.imperialRunningText('about 1 cm deep'),'about ⅜ in deep');
   a.equal(U.imperialRunningText('Bake at 250°C / 482°F'),'Bake at 250°C / 482°F');

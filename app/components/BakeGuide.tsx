@@ -145,6 +145,10 @@ interface BakeGuideProps extends WaterSettingsProps, CompletionActions {
   recipe?: import('../utils').RecipeResult | null;
   /** Round pizzas: the diameter the baker chose with the quantity, in cm. */
   pizzaDiameterCm?: number;
+  /** Round 63 (item 9): the starter check's way to the existing Adjust timing ("Still rising" / "Already falling"). */
+  onStarterCheck?: () => void;
+  /** Round 63 (item 5): the tray size the dough was sized from (cm). */
+  trayCm?: readonly [number, number] | null;
   /** The bake these ticks belong to (its journal id): ticks follow the bake, not a schedule snapshot,
    *  so a shifted plan or a switch to another bake and back keeps them (17 Nov 2026 retention round 2). */
   progressScope?: string | null;
@@ -250,6 +254,20 @@ const StepFooterCtx = createContext<StepFooter | null>(null);
 export function QuietChip({ on, label, name, onTap, data }: { on: boolean; label: string; name?: string; onTap: () => void; data?: string }) {
   return <button type="button" data-footer-chip={data} aria-pressed={on} aria-label={name} onClick={onTap}
     style={{ minHeight: 44, minWidth: 44, padding: '0 14px', borderRadius: 20, border: on ? '1.5px solid var(--terra)' : '1px solid var(--border)', background: on ? 'var(--cream)' : 'transparent', color: 'var(--char)', font: 'inherit', fontSize: 15, fontWeight: on ? 600 : 500, whiteSpace: 'nowrap', cursor: 'pointer' }}>{label}</button>;
+}
+/** Round 63 (item 9): under the starter's readiness signs, three plain choices. Ready only says to go on as planned (the
+ *  step is never ticked for the baker); Still rising and Already falling open the existing Adjust timing. */
+export function StarterCheck({ fr, onAdjust }: { fr: boolean; onAdjust: () => void }) {
+  const [ready, setReady] = useState(false);
+  const chip = (on: boolean): React.CSSProperties => ({ minHeight: 44, padding: '0 6px', borderRadius: 12, border: on ? '1.5px solid var(--terra)' : '1px solid var(--border)', background: on ? 'var(--cream)' : 'var(--paper)', color: 'var(--char)', font: 'inherit', fontSize: 14, fontWeight: on ? 600 : 500, cursor: 'pointer' });
+  return <div data-starter-check style={{ margin: '4px 0 12px' }}>
+    <div role="group" aria-label={fr ? 'Où en est votre levain ?' : 'How is your starter?'} style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 6 }}>
+      <button type="button" data-starter-check-ready aria-pressed={ready} style={chip(ready)} onClick={() => setReady(true)}>{fr ? 'Prêt' : 'Ready'}</button>
+      <button type="button" data-starter-check-rising style={chip(false)} onClick={onAdjust}>{fr ? 'Monte encore' : 'Still rising'}</button>
+      <button type="button" data-starter-check-falling style={chip(false)} onClick={onAdjust}>{fr ? 'Retombe déjà' : 'Already falling'}</button>
+    </div>
+    {ready && <p role="status" style={{ margin: '6px 0 0', fontSize: 14, color: 'var(--ash)' }}>{fr ? 'Pétrissez à l’heure prévue.' : 'Start the dough at the planned time.'}</p>}
+  </div>;
 }
 function useWeightText() {
   const units = useContext(UnitsCtx);
@@ -1029,7 +1047,7 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
   feedRatio = 1, starterLocation = 'rt',
   units, locale,
   afterSteps, onBackToRecipe, backSection, onOverviewChange, onNavigateToPizzaParty, pizzaActionLabel, pizzasChosen, onNavigateToFillings, fillingsActionLabel, onPrepareFillings, recipe, simpleMode, addSeeds,
-  phase, active = true, onClockStep, onNavigateToCooking, onStepCount, maestroFacts, onNavigateToPreparation, progressTarget, pizzaDiameterCm,
+  phase, active = true, onClockStep, onNavigateToCooking, onStepCount, maestroFacts, onNavigateToPreparation, progressTarget, pizzaDiameterCm, trayCm, onStarterCheck,
   progressScope, previousNote, mixDoneAt, prefDoneAt, mixDoneStated, prefDoneStated, bakeEnd, onMixTimeChange, onPrefTimeChange,
   lineBlocks, linePreferment, onRate,
 }: BakeGuideProps) {
@@ -1386,7 +1404,7 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
   const ovenBack = sharedOven && breadProtocol?.cooking !== 'griddle' && +sharedOven.at <= +schedule.bakeStart && (!schedule.preheatStart || +sharedOven.at > +schedule.preheatStart) ? sharedOven : null;
   // Pan / Detroit and Roman teglia bake in their pan: own shaping, preheat and
   // bake cards on every oven, and no round-ball instructions.
-  const panGuide      = isBread ? null : panPizzaGuide({ noScale: measure === 'noScale', styleKey, pieceWeightG: recipe?.totalDough ? recipe.totalDough / Math.max(1, numItems) : NaN, count: numItems, ovenType, units: u, chilledAfterShaping: isTwoPhase });
+  const panGuide      = isBread ? null : panPizzaGuide({ noScale: measure === 'noScale', styleKey, pieceWeightG: recipe?.totalDough ? recipe.totalDough / Math.max(1, numItems) : NaN, count: numItems, ovenType, units: u, chilledAfterShaping: isTwoPhase, trayCm });
   const extraBalls    = Math.max(0, numItems - 4);
   const divideMin     = schedule.divisionMinutes ?? 15 + 2 * extraBalls;
 
@@ -1501,6 +1519,8 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
     : (l === 'fr' ? 'Préchauffez le four pendant l’apprêt' : 'Preheat the oven during the final rise'),
     note: l === 'fr' ? 'étape suivante : Cuisson & service' : 'next: Baking & serving'};
   // Bake again: last time's note where it is acted on, at the oven (17 Nov 2026 retention round 2).
+  // Round 63 (item 9): the starter check sits on the last feed before mixing, from its time until the mix.
+  const starterCheckHere = (event: { kind: string; time: Date; isPast?: boolean }) => !!onStarterCheck && event.kind === 'pre_mix' && +event.time <= Date.now() && Date.now() < +bgMixStart;
   const lastTimeLine = previousNote?.trim() ? <p data-previous-note style={{margin:'0 0 8px',fontSize:15,color:D.ash}}><strong>{l === 'fr' ? 'La dernière fois : ' : 'Last time: '}</strong>{previousNote.trim()}</p> : null;
   // This batch's share of the reserve (the whole reserve with one batch), never more than the liquid water poured.
   const batchReserve = reserveWater && bgMainWater != null && recipeMixingWater > 0 ? Math.round((recipe?.waterReserve ?? 0) * bgMainWater / recipeMixingWater) : 0;
@@ -2290,10 +2310,13 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
               ...(shared ? [{bold: shared.line, note: ''}] : []),
               {bold: l === 'fr' ? `Délayez ${displayWeight(eventSeed,u,l)} de levain dans ${displayWeight(eventPart,u,l)} d’eau, puis incorporez ${displayWeight(eventPart,u,l)} de farine.` : `Mix ${displayWeight(eventSeed,u,l)} starter, ${displayWeight(eventPart,u,l)} flour and ${displayWeight(eventPart,u,l)} water.`, note: `1:${eventRatio}:${eventRatio}`+(measure === 'noScale' ? feedCups(eventSeed, eventPart) : '')},
               {bold: l === 'fr' ? 'Couvrez le récipient et marquez le niveau.' : 'Cover the container and mark the level.', note: l === 'fr' ? `Laissez à ${displayTemp(kitchenTemp, u, l)}.` : `Keep at ${displayTemp(kitchenTemp, u, l)}.`},
-              {bold: l === 'fr' ? 'Attendez une nette montée, des bulles et un dessus encore bombé avant utilisation.' : 'Wait for a clear rise, bubbles and a still-domed top before use.', note: l === 'fr' ? 'Le créneau suivant reste indicatif : vérifiez le levain.' : 'The next time is a guide: check the starter.'},
+              // Round 63 (item 9): on the last feed before mixing, once its time has come, the three choices below replace
+              // the note "The next time is a guide: check the starter."
+              {bold: l === 'fr' ? 'Attendez une nette montée, des bulles et un dessus encore bombé avant utilisation.' : 'Wait for a clear rise, bubbles and a still-domed top before use.', note: starterCheckHere(event) ? '' : (l === 'fr' ? 'Le créneau suivant reste indicatif : vérifiez le levain.' : 'The next time is a guide: check the starter.')},
             ] : [{bold: event.kind === 'fridge_in' ? (l === 'fr' ? 'Couvrez le récipient et placez le levain au réfrigérateur.' : 'Cover the container and put the starter in the fridge.') : (l === 'fr' ? 'Sortez le récipient et laissez-le couvert à température ambiante.' : 'Take the container out and leave covered at room temperature.'), note: event.kind === 'fridge_in' ? displayTemp(fridgeTemp, u, l) : displayTemp(kitchenTemp, u, l)}]} />
           </Section>
 
+          {starterCheckHere(event) && <StarterCheck fr={l === 'fr'} onAdjust={onStarterCheck!} />}
           <StepExtras visuals={feeding ? <StepVisual kind="starter" locale={l} /> : undefined} tips={<p>{l === 'fr' ? 'S’il s’est affaissé, rafraîchissez à nouveau et ajustez le planning.' : 'If it has collapsed, feed again and adjust the schedule.'}</p>} faqKey="starter" coachStepId="starter" coachTitle={title} recipeContext={maestroRecipeContext} styleKey={styleKey} kitchenTemp={kitchenTemp} prefermentType={prefermentType} locale={locale ?? 'en'} ovenType={ovenType} />
         </StepCard>;
       })}

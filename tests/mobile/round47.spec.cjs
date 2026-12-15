@@ -62,7 +62,7 @@ for(const lang of ['en','fr']){
    // 2: one line under Your plan's title, the Shopping list one tap away; no second "Starts soon" line.
    const cue=page.locator('[data-recipe-plan] [data-plan-cue]');
    // Round 48 (5): a day to shop by (the evening before the first step's day).
-   await expect(cue).toHaveText(L(/^Shop today \(first step: Friday 5:30pm, kneading\)$/,/^Faites vos courses aujourd’hui \(première étape : vendredi 17h30, pétrir\)$/)) // round 50 (6);
+   await expect(cue).toHaveText(L(/^Shop today$/,/^Faites vos courses aujourd’hui$/)) // round 64: no "(first step: …)", the first key time says it;
    await expect(page.locator('[data-starts-soon]')).toHaveCount(0);
    await noOverflow(page);
    await toSection(page,L(/^Preparation/,/^Préparation/));

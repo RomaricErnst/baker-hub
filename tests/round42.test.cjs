@@ -58,7 +58,8 @@ test('3: busy times are one row of toggle chips; the weekday chip is the questio
 });
 
 test('4: Your plan carries its links as header chips; the weekday line is one short question', () => {
-  assert.match(page, /\{fr\?'Votre planning':'Your plan'\}/);
+  // Round 64 (owner): the Recipe's plan is "Key times" / « Horaires clés ».
+  assert.match(page, /\{fr\?'Horaires clés':'Key times'\}/);
   // Round 43: the Bake Line shows every row, so the "All steps" chip is gone.
   assert.doesNotMatch(page, /\{fr\?'Toutes les étapes':'All steps'\}/);
   assert.match(page, /fr\?'Changer les heures':'Change times'/);

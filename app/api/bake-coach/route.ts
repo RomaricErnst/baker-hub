@@ -126,10 +126,12 @@ export function clockPrompt(locale: unknown): string {
 }
 
 /** The baker's units (round 28, H4): an imperial baker reads °F and ounces; the context's own values are in °C and grams. */
-export function unitsPrompt(units: unknown): string {
-  return units === 'imperial'
-    ? ' The baker uses US units: give every temperature in °F (convert the context\'s °C, e.g. 24°C is 75°F) and weights in ounces, except amounts under 10 g, which stay in grams.'
-    : '';
+export function unitsPrompt(units: unknown, context?: unknown): string {
+  if (units !== 'imperial') return '';
+  // Round 63 (item 4): °F with grams (the context's READER line says "imperial (°F, grams)").
+  const grams = typeof context === 'string' && /^READER: .*imperial \(°F, grams\)/m.test(context);
+  return ' The baker uses US units: give every temperature in °F (convert the context\'s °C, e.g. 24°C is 75°F) and weights in '
+    + (grams ? 'grams, as the context gives them.' : 'ounces, except amounts under 10 g, which stay in grams.');
 }
 
 /** Stray markdown out of an answer: bold/italic markers, headings, list markers, extra blank lines (M3). */
@@ -189,7 +191,7 @@ ${APP_PHILOSOPHY}
 ${EVIDENCE_RULES}
 ${FACTS}
 ${MEASURE_RULES}
-${STYLE}${clockPrompt(locale)}${unitsPrompt(units ?? contextUnits(recipeContext))}${locale === 'fr' ? ` Reply entirely in French.${FR_VOCABULARY}` : ''}`;
+${STYLE}${clockPrompt(locale)}${unitsPrompt(units ?? contextUnits(recipeContext), recipeContext)}${locale === 'fr' ? ` Reply entirely in French.${FR_VOCABULARY}` : ''}`;
     const { text, complete, stop } = await streamCoachAnswer(sys, q);
     const plain = plainCoachText(text);
     // An answer that stopped early (token limit or our deadline) never shows a half sentence.

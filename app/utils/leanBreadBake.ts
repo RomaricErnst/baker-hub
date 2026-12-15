@@ -6,7 +6,7 @@
  * schedule engines. Temperatures are written in °C here and converted for the
  * baker's unit system by ovenTempText.
  */
-import { gToOz, displaySaltWeight, type UnitSystem } from './units';
+import { gToOz, displaySaltWeight, weightUnits, type UnitSystem } from './units';
 import { formatPlanDuration } from './duration';
 
 export type GuideStep = { bold: string; note: string };
@@ -60,7 +60,8 @@ export function guideWeightText(text: string, units: UnitSystem, locale = 'en'):
   const oz = (grams: number) => gToOz(grams).toLocaleString(fr ? 'fr-FR' : 'en-US', { maximumFractionDigits: 1 });
   const grams = (value: string) => num(value) >= 1000 && Number.isInteger(num(value)) ? num(value).toLocaleString(fr ? 'fr-FR' : 'en-US') : value;
   // "19 g salt" / « 19 g de sel » in imperial: the whole phrase becomes the salt line ("3 ⅛ tsp table salt · 19 g").
-  if (units === 'imperial') text = text.replace(/(^|[^\w.,])(\d+(?:[.,]\d+)?)[\s\u00a0\u202f]?g\s+(?:of\s+(?:fine\s+)?salt|(?:fine\s+)?salt|de\s+sel(?:\s+fin)?)\b/gi,
+  const inOz = weightUnits(units) === 'imperial'; // round 63 (item 4): grams for an imperial reader who asked for them
+  if (inOz) text = text.replace(/(^|[^\w.,])(\d+(?:[.,]\d+)?)[\s\u00a0\u202f]?g\s+(?:of\s+(?:fine\s+)?salt|(?:fine\s+)?salt|de\s+sel(?:\s+fin)?)\b/gi,
     (_whole: string, pre: string, a: string) => `${pre}${displaySaltWeight(num(a), 'imperial', locale)}`);
   return text.replace(/(^|[^\w.,])(±\s?)?(\d+(?:[.,]\d+)?)(?:–(\d+(?:[.,]\d+)?))?([   ]?)g\b/g,
     (whole, pre: string, plusMinus: string | undefined, a: string, b: string | undefined, gap: string, offset: number) => {
@@ -73,8 +74,8 @@ export function guideWeightText(text: string, units: UnitSystem, locale = 'en'):
       const salt = (/\b(?:salt|sel)\b[^\d]{0,4}$/i.test(text.slice(Math.max(0, offset - 14), offset + pre.length))
         || /^\s*(?:of\s+|de\s+|d’|d')?(?:fine\s+)?(?:salt|sel)\b/i.test(after));
       // Salt in imperial: table-salt teaspoons with the grams beside them, as on the recipe (round 29 H1).
-      if (units === 'imperial' && salt && !b && !plusMinus) return `${pre}${displaySaltWeight(num(a), 'imperial', locale)}`;
-      if (units !== 'imperial' || salt || (!plusMinus && num(b ?? a) < 6)) return `${pre}${pm}${b ? `${grams(a)}–${grams(b)}` : grams(a)}${gap || unitGap}g`;
+      if (inOz && salt && !b && !plusMinus) return `${pre}${displaySaltWeight(num(a), 'imperial', locale)}`;
+      if (!inOz || salt || (!plusMinus && num(b ?? a) < 6)) return `${pre}${pm}${b ? `${grams(a)}–${grams(b)}` : grams(a)}${gap || unitGap}g`;
       return `${pre}${pm}${b ? `${oz(num(a))}–${oz(num(b))}` : oz(num(a))}${unitGap}oz`;
     });
 }

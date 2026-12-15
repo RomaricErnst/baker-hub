@@ -2,7 +2,7 @@
  * measured the way the recipe card does. Pure, so the page can build its list
  * from the live recipe with one call.
  */
-import { displayWeight, displaySaltWeight, type UnitSystem } from '../utils/units';
+import { displayWeight, displaySaltWeight, weightUnits, type UnitSystem } from '../utils/units';
 import { formatYeastDose } from '../utils/prefermentDose';
 import { stageYeastDoses } from '../utils/recipeStages';
 import { volumeText, type MeasureMode } from '../utils/kitchenMeasures';
@@ -179,7 +179,7 @@ export function doughShoppingItems(input: {
   // Without a scale: cups for the flour, spoons for salt (metric; imperial salt is already in teaspoons), sugar and
   // oil, millilitres or cups for milk, beside the grams (round 37, item 5).
   const kindOf = (item: DoughShoppingItem): ['flour' | 'salt' | 'sugar' | 'oil' | 'milk', number] | null => {
-    if (item.tickKey === 'dough_1') return units === 'imperial' ? null : ['salt', recipe.salt];
+    if (item.tickKey === 'dough_1') return weightUnits(units) === 'imperial' ? null : ['salt', recipe.salt];
     if (item.tickKey === 'dough_sugar') return ['sugar', recipe.sugar ?? 0];
     if (item.kind === 'oil') return ['oil', oilG];
     if (item.tickKey === 'dough_milk') return ['milk', enrichment?.milk ?? 0];

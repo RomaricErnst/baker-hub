@@ -13,7 +13,8 @@ import { SHEET_CLOSE, SHEET_TITLE } from '@/app/lib/navButtons';
 import { useLocale, useTranslations } from 'next-intl';
 import { ALL_STYLES } from '@/app/data';
 import { bakeTitleName } from '@/app/utils/bakeTitle';
-import { displayTemp, displayWeight, formatBakeDateTime, type UnitSystem } from '@/app/utils/units';
+import { displayTemp, displayWeight, formatBakeDateTime, dayMonth, type UnitSystem } from '@/app/utils/units';
+import { bakeWhat } from '@/app/utils/bakeHeadline';
 import {
   JOURNAL_NOTE_LIMIT, JOURNAL_PHOTO_LIMIT, journalBakeInProgress, updateJournalEntry,
   type JournalEntry,
@@ -30,23 +31,36 @@ export function journalTitle(entry: JournalEntry, locale: string): string {
   return bakeTitleName(entry.bakeType, entry.styleKey, entry.numItems, typeof entry.session?.nameHour === 'number' ? entry.session.nameHour : entry.eatTime != null ? new Date(entry.eatTime).getHours() : undefined, locale === 'fr', journalStyleName(entry, locale) ?? '');
 }
 
+/** Round 63 (item 7): two bakes the app named alike ("Pizza night" twice) are listed by what they are and their day,
+ *  "4 Neapolitan pizzas · Sat 19 Dec" / « 4 pizzas napolitaines · sam. 19 déc. »; a name the baker gave, or one no other
+ *  bake shares, stays as it is. */
+export function journalListTitle(entry: JournalEntry, all: readonly JournalEntry[], locale: string): { title: string; named: boolean } {
+  const title = journalTitle(entry, locale);
+  if (entry.bakeName.trim() || !entry.bakeType || !entry.styleKey) return { title, named: false };
+  if (!all.some(other => other.id !== entry.id && !other.bakeName.trim() && journalTitle(other, locale) === title)) return { title, named: false };
+  const what = bakeWhat(entry.bakeType, entry.styleKey, entry.numItems, locale === 'fr');
+  return { title: entry.eatTime != null ? `${what} · ${dayMonth(new Date(entry.eatTime), locale)}` : what, named: true };
+}
+
 /** The style, as the subtitle when the title does not already say it. */
 export function journalStyleName(entry: Pick<JournalEntry, 'styleKey'>, locale: string): string | null {
   const style = (ALL_STYLES as Record<string, { name: string; nameFr?: string }>)[entry.styleKey ?? ''];
   return style ? (locale === 'fr' ? style.nameFr ?? style.name : style.name) : null;
 }
 
-function journalFacts(entry: JournalEntry, locale: string, units: UnitSystem, t: ReturnType<typeof useTranslations>): string {
+function journalFacts(entry: JournalEntry, locale: string, units: UnitSystem, t: ReturnType<typeof useTranslations>, styleInTitle = false): string {
   const style = journalStyleName(entry, locale);
   return [
-    style && style !== journalTitle(entry, locale) ? style : null,
+    style && !styleInTitle && style !== journalTitle(entry, locale) ? style : null,
     entry.numItems && entry.itemWeight ? `${entry.numItems} × ${displayWeight(entry.itemWeight, units, locale)}` : null,
     entry.kitchenTemp != null ? t('kitchen', { temp: displayTemp(entry.kitchenTemp, units, locale) }) : null, // round 61 (20): « 22 °C »
   ].filter(Boolean).join(' · ');
 }
 
-export function JournalCard({ entry, units, current, onOpen }: {
+export function JournalCard({ entry, units, current, onOpen, all }: {
   entry: JournalEntry; units: UnitSystem; current: boolean; onOpen: (entry: JournalEntry) => void;
+  /** The list's bakes, to tell apart two the app named alike (round 63, item 7). */
+  all?: readonly JournalEntry[];
 }) {
   const t = useTranslations('journal');
   const locale = useLocale();
@@ -57,15 +71,16 @@ export function JournalCard({ entry, units, current, onOpen }: {
     entry.photoIds.length ? t('photoCount', { count: entry.photoIds.length }) : null,
     entry.accountEventId ? t('savedToAccount') : null,
   ].filter(Boolean);
+  const listed = journalListTitle(entry, all ?? [], locale);
   return (
     <button type="button" data-journal-entry={entry.id} onClick={() => onOpen(entry)} style={{
       display: 'block', width: '100%', textAlign: 'left', minHeight: 44, padding: '10px 14px', marginTop: 8,
       border: '1px solid var(--border)', borderRadius: 12, background: 'white', color: 'var(--char)',
       font: 'inherit', cursor: 'pointer', boxSizing: 'border-box',
     }}>
-      <span style={{ display: 'block', fontWeight: 600 }}>{journalTitle(entry, locale)}</span>
+      <span data-journal-title style={{ display: 'block', fontWeight: 600 }}>{listed.title}</span>
       <span style={{ display: 'block', fontSize: 13, color: 'var(--ash)' }}>
-        {[journalFacts(entry, locale, units, t), entry.eatTime != null ? t('bakeAt', { date: formatBakeDateTime(new Date(entry.eatTime), locale) }) : null].filter(Boolean).join(' · ')}
+        {[journalFacts(entry, locale, units, t, listed.named), entry.eatTime != null ? t('bakeAt', { date: formatBakeDateTime(new Date(entry.eatTime), locale) }) : null].filter(Boolean).join(' · ')}
       </span>
       {extras.length > 0 && <span style={{ display: 'block', fontSize: 12, color: 'var(--smoke)', marginTop: 2 }}>{extras.join(' · ')}</span>}
     </button>

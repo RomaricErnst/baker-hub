@@ -68,3 +68,16 @@ export function longServiceTip(p: PartyPacing, fr: boolean): string | null {
   return fr ? `Servez par vagues de ${k}, environ ${k * p.waveMin} min chacune : partagez chaque pizza dès sa sortie.`
     : `Serve in waves of ${k}, about ${k * p.waveMin} min each: share each pizza as it comes out.`;
 }
+
+/** Round 63 (item 6): when the last pizza comes out, on the 5-minute grid: the pizzas still to bake, one after another,
+ *  from the bake time, or from now once the baking has begun. */
+export function lastPizzaOut(p: PartyPacing, bakeAt: Date | number, now: number, done = 0): Date {
+  const left = Math.max(1, p.waves - Math.max(0, done));
+  const from = Math.max(+bakeAt, now);
+  return new Date(Math.round((from + left * p.waveMin * 60000) / 300000) * 300000);
+}
+/** "8 pizzas, last one out about 9:10pm" / « 8 pizzas, la dernière sort vers 21h10 » (`clock` already formatted). */
+export function lastOutLine(p: PartyPacing, clock: string, fr: boolean): string {
+  const n = `${p.waves} ${p.wave > 1 ? (fr ? 'vagues' : 'waves') : 'pizzas'}`;
+  return fr ? `${n}, la dernière sort vers ${clock}` : `${n}, last one out about ${clock}`;
+}

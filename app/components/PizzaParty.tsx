@@ -213,7 +213,7 @@ export default function PizzaParty({onCookBack, cookBackLabel, countKnown=true, 
 
       {activeTab === 'bake' && (
         <BakeTab
-          plannedPizzaCount={numItems}
+          plannedPizzaCount={numItems} bakeTime={bakeTime}
           selectedPizzas={qtys}
           onTrimPicks={()=>setQtys(q=>trimPicks(q,numItems))}
           locale={locale}

@@ -39,6 +39,7 @@ test('B3: a chain already on cadence, or after a planned refresh, is placed as b
  assert.deepEqual(planIntermediateFeeds(start,far,spacing,0,adj,now,1,false),planIntermediateFeeds(start,far,spacing,0,adj,now));
  // The solver places back only for a counter starter from its last recorded feed.
  // Round 50 (owner A): a fridge starter's take-out rule is the call's last argument.
+ // Round 62: a chain placed back from the mix in free time (deferred depletion) is its own call before this one.
  assert.ok(/firstIntermediateStretch\(cand\), restRules\(\) && !_starterRefeedTime && starterLocation !== 'fridge',\s*firstFeedTakeOut\(\)\);/.test(picker));
 });
 

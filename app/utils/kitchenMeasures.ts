@@ -3,7 +3,7 @@
 // One source for every volume the app shows: the Recipe's sub-lines, the no-scale mode, the shopping list, the guide's
 // text and Maestro's context and answer check.
 import type { UnitSystem } from './units';
-import { TABLE_SALT_G_PER_TSP, eighthSpoons, usReader } from './units';
+import { TABLE_SALT_G_PER_TSP, eighthSpoons, usReader, weightUnits } from './units';
 import { YEAST_G_PER_TSP } from './yeastMeasure';
 
 /** How the baker measures: with a scale (default) or with cups and spoons (design pass B (ii), a setting apart from
@@ -246,7 +246,7 @@ export function volumeText(kind: VolumeKind, g: number, units: UnitSystem, local
 /** Which volumes show: in Simple, water, milk, salt (metric), oil and sugar always; without a scale, flour and starter
  *  too, in every mode. Flour in cups is never the default ("Must not get worse" 4). */
 export function volumeShown(kind: VolumeKind, o: { simple: boolean; measure: MeasureMode; units: UnitSystem }): boolean {
-  if (kind === 'salt' && o.units === 'imperial') return false; // already in teaspoons (round 29, H1)
+  if (kind === 'salt' && weightUnits(o.units) === 'imperial') return false; // already in teaspoons (round 29, H1)
   // Round 56 (owner): water and milk in grams only where the scale is the measure: "404 ml" under "404 g" said the same
   // amount twice. Without a scale the volume stays (it is then the measure).
   if ((kind === 'water' || kind === 'milk') && o.units === 'metric' && o.measure !== 'noScale') return false;
