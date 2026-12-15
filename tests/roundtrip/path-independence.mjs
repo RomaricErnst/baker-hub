@@ -108,6 +108,17 @@ function firstDiff(a, b) {
 
 const at=h=>new RealDate(FROZEN+h*3600000);
 let failures=0,cases=0;
+// The plan is read once no search runs and it is the same over two reads a second (or SETTLE×2) apart.
+async function settled(){
+ const timeout=Date.now()+60000;
+ while(doc.querySelector('[data-searching-bakes]') && Date.now()<timeout) await wait(50);
+ if(doc.querySelector('[data-searching-bakes]'))throw Error('Repair search failed to settle');
+ for(let previous=signature().data;Date.now()<timeout;){
+  await wait(Math.max(SETTLE*2,1000));
+  while(doc.querySelector('[data-searching-bakes]') && Date.now()<timeout) await wait(50);
+  const now=signature().data;if(now===previous)break;previous=now;
+ }
+}
 async function solve(sc,path=[]){
  window.localStorage.clear();
  if(sc.commercial)window.localStorage.setItem('bh_profile_v1',JSON.stringify({version:1,blockers:{sleep:{enabled:false,from:'23:00',to:'07:00'},work:{enabled:false,from:'09:00',to:'18:00'}}}));
@@ -122,17 +133,11 @@ async function solve(sc,path=[]){
  input.dispatchEvent(new window.FocusEvent('focusout',{bubbles:true}));
  await wait(SETTLE*2+50);
  if(window.__h.rec.bake!==+target) throw Error('Date edit failed to commit '+target.toISOString());
+ // Round 62: each step of the path is a settled plan (the night rule's comparison with main's plan can keep a replan
+ // running past SETTLE); the next edit comes after it, as a baker's does.
+ await settled();
 }
- const timeout=Date.now()+60000;
- while(doc.querySelector('[data-searching-bakes]') && Date.now()<timeout) await wait(50);
- if(doc.querySelector('[data-searching-bakes]'))throw Error('Repair search failed to settle');
- // Round 62: a solve can take longer than SETTLE before its replan starts (the night rule's comparison with main's
- // plan), so the plan is read once it is the same over two reads SETTLE×2 apart with no search running.
- for(let previous=signature().data;Date.now()<timeout;){
-  await wait(SETTLE*2);
-  while(doc.querySelector('[data-searching-bakes]') && Date.now()<timeout) await wait(50);
-  const now=signature().data;if(now===previous)break;previous=now;
- }
+ await settled();
  const result=signature();
  root.unmount();await wait(10);return result;
 }

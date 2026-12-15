@@ -478,9 +478,6 @@ export function fmtCardDT(d: Date, isFr = false): string {
 const STARTER_QUARTER_MS = 15 * 60000;
 const ceilQuarterMs = (ms: number) => Math.ceil(ms / STARTER_QUARTER_MS) * STARTER_QUARTER_MS;
 const floorQuarterMs = (ms: number) => Math.floor(ms / STARTER_QUARTER_MS) * STARTER_QUARTER_MS;
-// Round 61e (item 2): the dough weights of a Path B mix's two quarters, kept across solves (the searches solve the same
-// bake many times); busy times by content (round 62: blocksKey).
-const QUARTER_MIX_WEIGHTS = new Map<string, number>();
 // Round 61e (item 2): a starter time derived from a peak (Path B's mix at the pre-mix peak, a fridge-in at a refresh peak)
 // sits on the quarter hour, the time the plan shows (starterStepShownTime, peakAround), and is judged there: Dana's mix read
 // "7:14am" and her fridge-in at 6:59 was shown 7:00 and marked "(asleep)". The peak itself (bell, card, scoring) is
@@ -2402,6 +2399,9 @@ function FermentedSchedulePicker({ onPlanSearchingChange, starterLocationAnswere
   const revivalRetryRef = useRef(false);
   // Round 29 (B1): the after-work fridge hold for a counter starter, only once every earlier pass found nothing.
   const holdLaterRef = useRef(false);
+  // Round 61e/62: the dough weights of a mix's quarters, kept across this picker's solves (the searches solve the same bake
+  // many times); one per picker (round 62: a module-wide map made a bake's plan depend on the bakes planned before it).
+  const quarterMixWeightsRef = useRef(new Map<string, number>());
   // Round 62: the counter starter's deferred depletion, forced on or off by a search (night rule) or a remount's re-derivation.
   const deferModeRef = useRef<'auto' | 'on' | 'off'>('auto');
   // Round 62: with the depletion deferred, candidates with more undeclared night steps than this are not valid (night rule).
@@ -5277,7 +5277,7 @@ function FermentedSchedulePicker({ onPlanSearchingChange, starterLocationAnswere
     function doughNightSteps(mix: number): number {
       if (mix >= bakeMs) return Infinity;
       const key = ['n', mix, bakeMs, blocksKey, Math.floor(Date.now() / 60000), kitchenTemp, preheatMin, mixerType, styleKey, numItems ?? 4, mixingBatches, solverBulkFactor(), planLadder].join('|');
-      const hit = QUARTER_MIX_WEIGHTS.get(key);
+      const hit = quarterMixWeightsRef.current.get(key);
       if (hit != null) return hit;
       let n = Infinity;
       try {
@@ -5285,14 +5285,14 @@ function FermentedSchedulePicker({ onPlanSearchingChange, starterLocationAnswere
           mixingBatches, true, solverBulkFactor(), undefined, planLadder).availabilityActions ?? [];
         n = newNightHandsOn(acts.filter(a => +a.at >= Date.now()), effectiveBlocks).length;
       } catch { /* no plan at this mix */ }
-      if (QUARTER_MIX_WEIGHTS.size > 4000) QUARTER_MIX_WEIGHTS.clear();
-      QUARTER_MIX_WEIGHTS.set(key, n);
+      if (quarterMixWeightsRef.current.size > 4000) quarterMixWeightsRef.current.clear();
+      quarterMixWeightsRef.current.set(key, n);
       return n;
     }
     function quarterMixWeight(mix: number): number {
       if (mix >= bakeMs) return Infinity;
       const key = [mix, bakeMs, blocksKey, kitchenTemp, preheatMin, mixerType, styleKey, numItems ?? 4, mixingBatches, solverBulkFactor(), planLadder].join('|');
-      const hit = QUARTER_MIX_WEIGHTS.get(key);
+      const hit = quarterMixWeightsRef.current.get(key);
       if (hit != null) return hit;
       let weight = Infinity;
       try {
@@ -5300,8 +5300,8 @@ function FermentedSchedulePicker({ onPlanSearchingChange, starterLocationAnswere
           mixingBatches, true, solverBulkFactor(), undefined, planLadder).availabilityActions ?? [];
         weight = newNightHandsOn(acts, effectiveBlocks).length + findAvailabilityConflicts(acts, effectiveBlocks).length;
       } catch { /* no plan at this mix */ }
-      if (QUARTER_MIX_WEIGHTS.size > 4000) QUARTER_MIX_WEIGHTS.clear();
-      QUARTER_MIX_WEIGHTS.set(key, weight);
+      if (quarterMixWeightsRef.current.size > 4000) quarterMixWeightsRef.current.clear();
+      quarterMixWeightsRef.current.set(key, weight);
       return weight;
     }
     // POLICY (Jul 2026): blockers bind the present too. Planning from inside
