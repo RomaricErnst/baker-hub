@@ -5365,6 +5365,8 @@ function FermentedSchedulePicker({ onPlanSearchingChange, starterLocationAnswere
     // its dough has fewer steps in busy times or in the night (winnerMixHBF, the 61e measure, two dough builds per
     // solve). The peak (bell, card, scoring) is unchanged.
     function mixQuarters(cand: Candidate): number[] {
+      // Owner decision 2 (15 Dec): a counter starter in a hot kitchen keeps main's plan exactly, its mix included.
+      if (starterLocation === 'rt' && kitchenTemp >= 28) return [];
       const mixMs = bakeMs - cand.mixHBF * 3600000;
       const lo = floorQuarterMs(mixMs), hi = ceilQuarterMs(mixMs);
       if (lo === hi) return [];

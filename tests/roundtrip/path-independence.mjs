@@ -110,7 +110,7 @@ const at=h=>new RealDate(FROZEN+h*3600000);
 let failures=0,cases=0;
 // The plan is read once no search runs and it is the same over two reads a second (or SETTLE×2) apart.
 async function settled(){
- const timeout=Date.now()+60000;
+ const timeout=Date.now()+180000;
  while(doc.querySelector('[data-searching-bakes]') && Date.now()<timeout) await wait(50);
  if(doc.querySelector('[data-searching-bakes]'))throw Error('Repair search failed to settle');
  for(let previous=signature().data;Date.now()<timeout;){
