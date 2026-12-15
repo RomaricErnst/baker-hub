@@ -69,7 +69,7 @@ test('pan guide renders pan shaping and pan baking instead of round-ball steps',
  assert.match(render('pan','en',{units:'imperial'}),/about 480°F/);
  assert.match(render('pan','en',{units:'imperial'}),/10 × 14 in/);
  // Imperial bakers read every weight in ounces, including the piece weight.
- assert.match(render('pan','en',{units:'imperial'}),/about 21\.2 oz each\)/);
+ assert.match(render('pan','en',{units:'imperial'}),/about 21\.2 oz each; the rest stays in the bowl\)/)/* round 65 (P1) */;
  assert.match(render('pan','en',{units:'imperial'}),/for 21\.2 oz of dough/);
  assert.doesNotMatch(render('pan','en',{units:'imperial'}),/\b600 g\b/);
  assert.match(render('pan','en',{numItems:1}),/Press the dough into the pan/);

@@ -80,6 +80,8 @@ export function handsOnLine(summary: HandsOnSummary, o: { first: Date; now: numb
     return fr ? `${d} jusqu’à ${c}` : `${d} until ${c}`;
   })() : null;
   const line = (count: string, withLate = true, withNight = true) => [start, count, withLate ? late : null, withNight ? night : null].filter(Boolean).join(' · ');
-  const variants = [...new Set([line(`${moments}, ${minutes}`), line(moments), line(moments, true, false), line(moments, false), ...(fr ? [] : [line(`${n} moment${n > 1 ? 's' : ''}`, true, false), line(`${n} moment${n > 1 ? 's' : ''}`, false)])])];
+  const variants = late
+    ? [...new Set([line(`${moments}, ${minutes}`), line(moments), line(moments, true, false), line(moments, false), ...(fr ? [] : [line(`${n} moment${n > 1 ? 's' : ''}`, true, false), line(`${n} moment${n > 1 ? 's' : ''}`, false)])])]
+    : [line(`${moments}, ${minutes}`), line(moments), ...(fr ? [] : [line(`${n} moment${n > 1 ? 's' : ''}`)])];
   return { start, moments, minutes, night, spoken: spoken + spokenLate, variants };
 }

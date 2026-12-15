@@ -16,11 +16,12 @@ test('Key times keep the first row, key stages, the last take-out, rows the bake
  const r=(key,h,o={})=>({key,keys:[key],at:t(h),labels:[key],bake:key==='bake',own:false,...o});
  const rows=[r('preferment',1,{own:true}),r('mix',12),r('folds',13),r('divide',14),r('cold-in-2',15,{busy:true}),r('cold-out-2',30),r('preheat',31),r('bake',32)];
  const keys=keyTimeRows(rows);
- a.deepEqual(keys.map(k=>k.key),['preferment','mix','cold-out-2','bake']);
- a.deepEqual(keys[1].between.map(k=>k.key),['folds','divide','cold-in-2']);
- a.deepEqual(keys[2].between.map(k=>k.key),['preheat']);
- a.deepEqual(keyTimeRows(rows,{editable:['preheat']}).map(k=>k.key),['preferment','mix','cold-out-2','preheat','bake']);
- a.deepEqual(keyTimeRows(rows,{pinned:[null,'divide']}).map(k=>k.key),['preferment','mix','divide','cold-out-2','bake']);
+ // Round 65: a step in a busy time is a key time (tagged with the busy time's name on the Recipe).
+ a.deepEqual(keys.map(k=>k.key),['preferment','mix','cold-in-2','cold-out-2','bake']);
+ a.deepEqual(keys[1].between.map(k=>k.key),['folds','divide']);
+ a.deepEqual(keys[3].between.map(k=>k.key),['preheat']);
+ a.deepEqual(keyTimeRows(rows,{editable:['preheat']}).map(k=>k.key),['preferment','mix','cold-in-2','cold-out-2','preheat','bake']);
+ a.deepEqual(keyTimeRows(rows,{pinned:[null,'divide']}).map(k=>k.key),['preferment','mix','divide','cold-in-2','cold-out-2','bake']);
  // Two trips: only the last take-out of the dough is a key time.
  const two=[r('mix',0,{own:true}),r('cold-in',2),r('cold-out',10),r('divide',10.5),r('cold-in-2',11),r('cold-out-2',20),r('bake',22)];
  a.deepEqual(keyTimeRows(two).map(k=>k.key),['mix','cold-out-2','bake']);

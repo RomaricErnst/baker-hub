@@ -116,7 +116,7 @@ test('P: French spacing before °C and % comes from the formatters and the Frenc
 test('P: the clash sentence names the step and its time; Preparation has no separate mix card', () => {
   const picker = read('app/components/SchedulePicker.tsx');
   assert.doesNotMatch(picker, /Cet horaire ne laisse pas le bon temps à la pâte/);
-  assert.match(picker, /tomberait \$\{fmtCardDT\(at,true\)\}, une heure déjà passée/);
+  assert.match(picker, /tomberait \$\{fmtCardDT\(new Date\(Math\.floor\(\+at\/900000\)\*900000\),true\)\}, une heure déjà passée/); assert.match(picker, /tomberait maintenant/) /* round 65 (P3) */;
   // Round 31, item 4 superseded round 23's short form: the earliest start, how late, and the bake that fits.
   assert.match(picker, /return tooLateSentence\(\{start:at,eat:pendingEatTime/);
   require('./load-production.cjs');

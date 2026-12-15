@@ -50,8 +50,9 @@ test('2 · Simple says what it assumes on the Customize button (no new line, no 
   a.deepEqual(S.simpleAssumptions({fr:false,oven:{standard:false,name:'Dutch oven'},mixer:'hand',yeast:'sourdough',flour:'Strong white bread flour (French T65 or equivalent)'}),['Dutch oven','by hand','your starter','strong white bread flour']);
   // A usual oven already said on its own line is not said twice.
   a.deepEqual(S.simpleAssumptions({fr:false,oven:null,mixer:'hand',yeast:'instant',flour:'Bread flour'}),['By hand','instant yeast','Bread flour']);
-  a.match(page,/data-simple-assumptions=\{assumed\?'':undefined\}/);
-  a.match(page,/\{assumed\?assumed\.join\(' · '\):customDesc\}/);
+  // Round 65 (review 13): one quiet line directly above Generate; Customize is one line again (its subtitle only without it).
+  a.match(page,/\{assumed&&<p data-simple-assumptions="" [^>]*>\{assumed\.join\(' · '\)\}<\/p>\}/);
+  a.match(page,/\{!assumed&&<span [^>]*>\{customDesc\}<\/span>\}/);
 });
 
 test('3 · Bake again that learns: last rating and note, one sourced change, never silent',()=>{

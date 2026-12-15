@@ -75,7 +75,7 @@ test('5–10: bake day', () => {
   // 6: the short toppings label, the full one as the name.
   a.match(guide,/oneLineCta\(breadGuide \? \(l === 'fr' \? 'Garnitures' : 'Fillings'\) : \(l === 'fr' \? 'Garnitures' : 'Toppings'\)\)/);
   // 7: a step on a later day is named.
-  a.match(guide,/farDay && target\.at - now > PREP_JUMP_AHEAD_MS \? \(l === 'fr' \? 'Ensuite' : 'Next'\)/);
+  a.match(guide,/: target\.at - now > PREP_JUMP_AHEAD_MS \? \(l === 'fr' \? 'Ensuite' : 'Next'\)/) /* round 65 (T1): any step more than an hour ahead, any day */;
   // 8: the mix's span; the strip's start at its end.
   a.match(guide,/finishLeadH \? clockRange\(new Date\(doneAt\), new Date\(doneAt \+ Math\.round\(finishLeadH \* 3600000\)\), locale\)/);
   a.match(page,/mixedAt=\{\(\(\)=>\{const rec=/);
@@ -106,7 +106,7 @@ test('13: "Why this value?" in words; the reset names the suggestion', () => {
   a.equal(H.hydrationWhySentence({style:70,oven:4,kitchen:0,flour:0,cap:70},70,'en'),'This style starts at 70%. Your oven would add 4 points, but in a home oven this dough stays at 70% at most.');
   a.equal(H.hydrationWhySentence({style:70,oven:4,kitchen:0,flour:0,cap:70},70,'fr'),'Ce style part de 70\u202f%. Votre four ajouterait 4 points, mais au four domestique cette pâte reste à 70\u202f% au plus.');
   a.equal(H.hydrationWhySentence({style:62,oven:0,kitchen:-2,flour:1},61,'en',true),'This style starts at 62%. Your kitchen takes off 2 points and your flour adds 1 point: 61%.');
-  a.match(page,/`Back to the suggested \$\{formatPercent\(recommendedHyd,locale\)\}`/);
+  a.match(page,/`Suggested \$\{formatPercent\(recommendedHyd,locale\)\} · `/) /* round 65 (review 21): \"Suggested 70% · Restore\" */;
   a.doesNotMatch(page,/parts\.join\(' · '\)\} → \{formatPercent\(recommendedHyd,locale\)\}/);
 });
 
