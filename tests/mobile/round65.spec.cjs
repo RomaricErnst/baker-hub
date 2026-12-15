@@ -1,0 +1,47 @@
+// @ts-check
+const {test,expect}=require('../../.ci-tools/node_modules/@playwright/test');
+const fs=require('node:fs'),path=require('node:path');
+
+// 15 Dec 2026 round 65 (CLAUDE.md, round 65): Dana's sourdough loaf (the tester's own saved bake, Denver): Key times keep
+// the mix after its time (R01), the last step before her night is a key time (review 05), the answer box says when the
+// loaf can be sliced (style pilot); before bake day Preparation's brown button names the next step (T1), never
+// "Baking & serving →". EN/FR; 320 and 390 (projects).
+test.use({serviceWorkers:'block',timezoneId:'America/Denver'});
+const plan=page=>page.locator('[data-recipe-plan]:visible');
+const fixture=name=>JSON.parse(fs.readFileSync(path.join(__dirname,'fixtures',name),'utf8'));
+async function openStore(page,store,at,lang){
+ await page.clock.install({time:new Date(at)});
+ await page.route('http://127.0.0.1:54321/**',r=>r.fulfill({status:401,contentType:'application/json',body:'{}'}));
+ await page.addInitScript(st=>{if(location.protocol==='about:'||localStorage.getItem('bh_session_v1'))return;for(const [k,v] of Object.entries(st))localStorage.setItem(k,v);},store);
+ await page.goto(lang==='fr'?'/fr':'/');
+ const res=page.getByRole('button',{name:lang==='fr'?/^Reprendre/:/^Resume/}).first();
+ await expect(res.or(page.locator('.bh-bake-navigator-trigger')).first()).toBeVisible({timeout:20000});
+ if(await res.isVisible().catch(()=>false))await res.tap();
+ await expect(page.locator('.bh-bake-navigator-trigger').first()).toBeVisible({timeout:20000});
+}
+async function toSection(page,re){
+ await page.locator('.bh-bake-navigator-trigger').first().tap();
+ await page.getByRole('dialog').getByRole('button',{name:re}).first().tap();
+ await page.waitForTimeout(500);
+}
+for(const lang of ['en','fr']){
+ const fr=lang==='fr';
+ test(`${lang}: Key times keep the mix after its time; bedtime row; answer box`,async({page})=>{
+  await openStore(page,fixture('r65-dana-loaf.json'),'2026-12-25T23:30:00-07:00',lang);
+  if(!(await plan(page).count()))await toSection(page,fr?/^Recette/:/^Recipe/);
+  await expect(plan(page)).toBeVisible({timeout:30000});
+  const keys=await plan(page).locator('[data-key-time]').evaluateAll(els=>els.map(e=>e.getAttribute('data-key-time')));
+  expect(keys).toContain('mix');
+  await expect(plan(page).locator('[data-key-time="mix"]')).toContainText(fr?'Autolyse puis pétrissage':'Autolyse, then Start Dough');
+  await expect(plan(page).locator('[data-plan-answer]')).toHaveText(fr?/^Prêt à trancher vers/:/^Ready to slice about/);
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1)).toBe(true);
+ });
+ test(`${lang}: before bake day, Preparation's button names the next step`,async({page})=>{
+  await openStore(page,fixture('r65-dana-loaf.json'),'2026-12-23T20:00:00-07:00',lang);
+  if(!(await page.locator('[data-prep-next]:visible, [data-to-oven]:visible').count()))await toSection(page,fr?/^Préparation/:/^Preparation/);
+  const btn=page.locator('[data-guide-next]:visible, [data-to-oven]:visible, [data-prep-fillings]:visible').first();
+  await expect(btn).toBeVisible({timeout:20000});
+  await expect(btn).toHaveAccessibleName(fr?/^Ensuite : Rafraîchir le levain · 22h45$/:/^Next: Feed the starter · 10:45pm$/);
+  await expect(page.locator('[data-to-oven]:visible')).toHaveCount(0);
+ });
+}

@@ -57,7 +57,8 @@ for(const lang of ['en','fr']){
    await toBakeTime(page,fr);
    // 1: the subtitle. Round 63 (item 2): it says what the recipe is made with (it named Custom's steps, "oven, flour,
    // preferment, water…"); one line where it fits, two at most.
-   const sub=page.locator('[data-customize-link] span').nth(1);
+   // Round 65 (review 13): the same words, one quiet line directly above Generate.
+   const sub=page.locator('[data-simple-assumptions]:visible').first();
    await expect(sub).toHaveText(L('Home oven · by hand · instant yeast · 00 pizza flour','Four de cuisine · à la main · levure instantanée · farine à pizza 00'));
    expect(await lines(sub)).toBeLessThanOrEqual(2);
    await page.locator('[data-customize-link]').evaluate(b=>b.click());

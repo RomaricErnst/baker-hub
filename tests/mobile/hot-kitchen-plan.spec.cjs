@@ -54,8 +54,11 @@ for(const lang of ['en','fr'])for(const [name,b] of Object.entries(bakers)){
   // at 12:00pm"), so one trip is: one "fridge at" in the workload lines, one take-out key time, no shaping after it.
   // The shaping's own clock time is in Preparation's list only (checked by tests/hot-kitchen-plan.test.cjs).
   const {rows,work}=await keyTimes(page);
-  const into=work.flatMap(t=>t.match(w.fridgeAt)??[]),out=rows.filter(t=>w.out.test(t));
-  expect(into,work.join(' | ')).toHaveLength(1);
+  // Round 65 (review 05): the dough's trip into the fridge before the baker's night is its own key time, else it is
+  // the one "fridge at" of the workload lines; either way one trip.
+  const intoRows=rows.filter(t=>w.into.test(t)&&!w.out.test(t)).map(t=>t.replace(/\s+/g,' '));
+  const into=[...work.flatMap(t=>t.match(w.fridgeAt)??[]),...intoRows],out=rows.filter(t=>w.out.test(t));
+  expect(into,work.join(' | ')+' || '+rows.join(' | ')).toHaveLength(1);
   expect(out,rows.join(' | ')).toHaveLength(1);
   expect(work.join(' | ')).toMatch(w.shapeWord);
   expect(into[0]).toContain(times.inFridge);

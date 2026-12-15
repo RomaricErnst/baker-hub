@@ -116,9 +116,9 @@ for(const lang of ['en','fr']){
     if(/nothing to do until \w{3} |rien à faire avant \S+\. /.test(txt))expect(txt).toMatch(L(/^Now \w{3} /,/^Maintenant \S+\. /));
    }
    await expect(openStep(page)).toHaveCount(0);
-   // Round 60 (a): the next step hours away, the one brown button is the section's way on (the bar names the step).
-   await expect(page.locator('[data-prep-next]:visible')).toHaveCount(0);
-   await expect(page.locator('[data-to-oven]:visible, [data-prep-forward]:visible').first()).toBeVisible();
+   // Round 65 (T1): the next step hours away, the one brown button names it ("Next: … ↓"); never "Baking & serving".
+   await expect(page.locator('[data-prep-next]:visible')).toHaveAccessibleName(L(/^Next: /,/^Ensuite : /));
+   await expect(page.locator('[data-to-oven]:visible')).toHaveCount(0);
    // 4: a later step ticked more than 30 minutes early asks first; Cancel leaves it unticked, Tick ticks.
    // (the bar's step during the wait is still ahead: open the last action early)
    const last=page.locator('section[data-guide-phase="preparation"][data-guide-action="true"]:visible').last();
