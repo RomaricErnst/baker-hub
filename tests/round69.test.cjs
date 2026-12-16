@@ -16,7 +16,8 @@ test('0: a home row always names its quantity; at 320 px the weekday goes first,
   a.match(page,/const count = jarEntries\.length > 1 \? '' : bakeCount\(/); // no longer dropped for twin rows
   a.match(page,/const lineVariants = \[text, \.\.\.\(clock && clock !== Day \? \[\[clock, name, count\]/);
   a.match(page,/<FitLine as="span" data-live-name="" variants=\{lineVariants\}/);
-  a.match(page,/\{count && <span style=\{\{flexShrink: 0\}\}>/); // the last form shortens the name, the count stays whole
+  // The last form shortens the name inline in a measured room (not flex: its text stays one phrase), the count whole after it.
+  a.match(page,/count \? <ShrinkMiddle key="short" lead=\{clock \? `\$\{clock\} · ` : undefined\} middle=\{name\} tail=\{` · \$\{count\}`\}\/>/);
 });
 
 test('01: a named task lands on its opened step; the navigator keeps the overview', () => {

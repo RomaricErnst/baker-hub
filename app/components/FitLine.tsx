@@ -29,3 +29,25 @@ export default function FitLine({ variants, spoken, as: Tag = 'p', style, ...res
     <span aria-hidden={spoken && spoken !== shown ? true : undefined} data-fit-level={level}>{shown}</span>
   </Tag>;
 }
+
+/** Round 69 (0; combo4 CI, WebKit 320 FR): a line whose middle (a bake's name) shortens with an ellipsis so that its end (the
+ *  quantity) always shows whole. Inline boxes, not flex, so the line's text stays one phrase ("Ma teglia du mercredi · 2
+ *  plaques") for a screen reader's reading order and for text queries; the name's room is measured: the line's width less
+ *  the lead's and the tail's. */
+export function ShrinkMiddle({ lead, middle, tail }: { lead?: string; middle: string; tail: string }) {
+  const leadRef = useRef<HTMLSpanElement | null>(null), midRef = useRef<HTMLSpanElement | null>(null), tailRef = useRef<HTMLSpanElement | null>(null);
+  const [room, setRoom] = useState<number | null>(null);
+  const useIso = typeof window === 'undefined' ? useEffect : useLayoutEffect;
+  useIso(() => {
+    const measure = () => {
+      const line = midRef.current?.closest('.bh-one-line') as HTMLElement | null;
+      if (!line) return;
+      const next = Math.max(24, Math.floor(line.clientWidth - (leadRef.current?.offsetWidth ?? 0) - (tailRef.current?.offsetWidth ?? 0)) - 1);
+      setRoom(r => (r === next ? r : next));
+    };
+    measure();
+    window.addEventListener('resize', measure);
+    return () => window.removeEventListener('resize', measure);
+  });
+  return <span>{lead && <span ref={leadRef}>{lead}</span>}<span ref={midRef} style={{ display: 'inline-block', maxWidth: room ?? undefined, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', verticalAlign: 'bottom' }}>{middle}</span><span ref={tailRef}>{tail}</span></span>;
+}

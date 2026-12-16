@@ -27,7 +27,7 @@ import BakeNavigator, {type BakeStepLink} from '../components/BakeNavigator';
 import { bakeWhat, bakeHeadline, recipeSummaryLine, bakeCount } from '../utils/bakeHeadline';
 import BakeTypeChooser from '../components/BakeTypeChooser';
 import {getServingTimeEstimate, breadCoolingRange, SERVED_WARM_BREADS, breadSliceMinutes, breadReadyLine, breadReadyShort, breadReadyShortest} from '../utils/servingTime';
-import FitLine from '../components/FitLine';
+import FitLine, { ShrinkMiddle } from '../components/FitLine';
 import { handsOnSummary, handsOnLine } from '../utils/handsOn';
 import { bakeOutcome, bakeAgainOffer, lastTimeParts, repeatExactly, offerWhy } from '../utils/bakeAgain';
 import {getPizzaById} from '../lib/toppingDatabase';
@@ -6878,7 +6878,10 @@ export default function Home() {
             // A day alone (bakes on different days) is what tells them apart: it stays, and the name shortens.
             const clock = Day && /\d/.test(Day) ? Day.replace(/^\S+\s+/, '') : Day;
             const lineVariants = [text, ...(clock && clock !== Day ? [[clock, name, count].filter(Boolean).join(' · ')] : []),
-              <span key="short" style={{display: 'flex', minWidth: 0}}><span style={{minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis'}}>{[clock, name].filter(Boolean).join(' · ')}</span>{count && <span style={{flexShrink: 0}}>{`\u00a0· ${count}`}</span>}</span>];
+              // Inline, not flex (combo4 CI, WebKit 320 FR): flex items read as separate lines, so the row's text lost
+              // "Ma teglia du mercredi · 2 plaques" as one phrase. The name shortens with an ellipsis in the room measured
+              // between the time and the quantity (ShrinkMiddle); the quantity always follows it whole.
+              count ? <ShrinkMiddle key="short" lead={clock ? `${clock} · ` : undefined} middle={name} tail={` · ${count}`}/> : <span key="short">{[clock, name].filter(Boolean).join(' · ')}</span>];
             const next = row.rate ? (fr ? 'Noter' : 'Rate') : row.label ? barStepTitle(row.label) : '';
             // The name and step may shorten; the time never does (320–390 px, 18 Nov 2026 retention round 4).
             const removedHere = journalRemoval && index === removedRowIndex ? [<RemovedUndo key="removed" entry={journalRemoval.entry} onUndo={undoRemovedBake}/>] : [];
