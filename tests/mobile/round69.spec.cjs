@@ -140,7 +140,7 @@ for(const lang of ['en','fr'])test.describe(`starter made vs used (${lang})`,()=
   await toSection(page,fr?/^Recette/:/^Recipe/);
   const sum=page.getByText(fr?'Préparer le levain':'Prepare the starter',{exact:true});await sum.scrollIntoViewIfNeeded();await sum.tap();
   const dests=page.locator('[data-starter-amount]');await expect(dests).toBeVisible();
-  const text=(await dests.innerText()).replace(/\s+/g,' ');
+  const text=(await dests.innerText()).replace(/\s+/g,' ').trim(); // WebKit's innerText ends the grid with a line break (CI combo4)
   if(single)expect(text).toMatch(fr?/^Dans la pâte \d+\sg Reste dans le bocal \d+\sg$/:/^In the dough \d+ g Keep in the jar \d+ g$/);
   else expect(text).toMatch(fr?/^Pain de 9h00 120\sg Pain de 10h00 142\sg Reste dans le bocal \d+\sg$/:/^9:00am loaf 120 g 10:00am loaf 142 g Keep in the jar \d+ g$/);
   const rows=page.locator('[data-starter-feed-row]');

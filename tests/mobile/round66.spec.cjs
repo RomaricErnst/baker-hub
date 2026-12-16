@@ -37,7 +37,8 @@ async function starterCard(page){
  await expect(prep).toBeVisible({timeout:60000});
  await prep.scrollIntoViewIfNeeded();await prep.tap();
  await expect(page.locator('[data-starter-amount]:visible').first()).toBeVisible();
- return {amount:await page.locator('[data-starter-amount]:visible').first().innerText(),lines:await page.locator('[data-starter-feed-line]:visible').allInnerTexts()};
+ // WebKit's innerText ends a CSS grid with a line break (CI combo4, iPhone 390): trimmed.
+ return {amount:(await page.locator('[data-starter-amount]:visible').first().innerText()).trim(),lines:await page.locator('[data-starter-feed-line]:visible').allInnerTexts()};
 }
 test('en: the pizza shares the loaf\'s final feed; both cards say one feed, one amount per feed',async({page})=>{
  await open(page,'en');

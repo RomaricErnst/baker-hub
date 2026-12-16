@@ -101,11 +101,18 @@ for(const lang of ['en','fr']){
    // 4. Bake day: the strip's Now tick, then (in live Preparation) the button, once each.
    await reopenAt(page,SGT('2026-12-11T15:00'),fr);
    await expect(page.locator('[data-navigator-line] [data-strip-now]').first()).toBeVisible();
-   p=await pointerShown(page,'strip',L('Where your dough is now — the tick is now','Où en est votre pâte — le trait, c’est maintenant'),`strip-${lang}-${w}`);
-   await p.getByRole('button',{name:L('Got it','Compris'),exact:true}).tap();
-   if(!(await page.locator('.bh-step-actions [data-prep-next]:visible, .bh-step-actions [data-step-done-bar]:visible, .bh-step-actions [data-to-oven]:visible').count()))await toSection(page,fr?/^Préparation/:/^Preparation/);
-   p=await pointerShown(page,'button',L('This button follows your bake: it takes you to what’s due','Ce bouton suit votre fournée : il vous mène à l’étape du moment'),`button-${lang}-${w}`);
-   await p.getByRole('button',{name:L('Got it','Compris'),exact:true}).tap();
+   // Round 70 (A): both are first shown on bake day, so whichever control is on screen first leads (POINTER_ORDER puts
+   // the button first when both are ready: WebKit CI on combo4; Chromium had the strip in view first). One each.
+   const STRIP=L('Where your dough is now — the tick is now','Où en est votre pâte — le trait, c’est maintenant');
+   const BUTTON=L('This button follows your bake: it takes you to what’s due','Ce bouton suit votre fournée : il vous mène à l’étape du moment');
+   await expect(page.locator('[data-pointer]')).toHaveCount(1,{timeout:15000});
+   const firstId=await page.locator('[data-pointer]').getAttribute('data-pointer');
+   expect(['strip','button']).toContain(firstId);
+   for(const id of firstId==='strip'?['strip','button']:['button','strip']){
+    if(id==='button'&&!(await page.locator('.bh-step-actions [data-prep-next]:visible, .bh-step-actions [data-step-done-bar]:visible, .bh-step-actions [data-to-oven]:visible').count()))await toSection(page,fr?/^Préparation/:/^Preparation/);
+    p=await pointerShown(page,id,id==='strip'?STRIP:BUTTON,`${id}-${lang}-${w}`);
+    await p.getByRole('button',{name:L('Got it','Compris'),exact:true}).tap();
+   }
    await expect(page.evaluate(()=>localStorage.getItem('bh_pointers_v1'))).resolves.toBe('all');
    // Never again on this device.
    await reopenAt(page,SGT('2026-12-11T16:00'),fr);
