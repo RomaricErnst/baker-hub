@@ -256,8 +256,8 @@ test('Simple gives the selected kneading method and one loaf needs no division',
   const schedule=utils.buildSchedule(new Date('2026-09-24T08:00Z'),new Date('2026-09-25T18:00Z'),[],22,45,'stand','pain_campagne');
   const recipe=utils.calculateRecipe('pain_campagne','dutch_oven',1,800,22,'normal',schedule,6,'instant','simple','stand');
   const html=renderToStaticMarkup(React.createElement(NextIntlClientProvider,{locale,messages:require('../messages/'+locale+'.json'),timeZone:'UTC'},React.createElement(Guide,{schedule,recipe,mixerType:'stand',styleKey:'pain_campagne',kitchenTemp:22,numItems:1,oil:0,hydration:70,locale,simpleMode:true})));
-  // Round 60 (g): a stand mixer's speed and time are named ("speed 2, 8–10 min").
-  assert.ok(html.includes(locale==='fr'?'vitesse 2 sur un KitchenAid) 8 à 10 min':'speed 2 on a KitchenAid) for 8–10 min'));
+  // Round 60 (g): a stand mixer's speed and time are named; round 70 (2): the dough's cue first, then the plan's own minutes.
+  assert.ok(html.includes(locale==='fr'?'vitesse 2 sur un KitchenAid) jusqu’à une pâte lisse et souple, environ 7 min':'speed 2 on a KitchenAid) until smooth and stretchy, about 7 min'));
   assert.doesNotMatch(html,/Divide into 1 equal pieces|Divisez en 1 pâtons|Remove balls|Sortez les boules du frigo/);
  }
 });

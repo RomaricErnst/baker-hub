@@ -18,8 +18,9 @@ test('one, three and five sequential batches reserve their full mixing window an
  const start=new Date('2026-09-28T07:00:00Z'),bake=new Date('2026-09-28T19:30:00Z');
  for(const count of [1,3,5]){
   const s=utils.buildSchedule(start,bake,[],22,45,'stand','neapolitan',24,count);
-  a.equal(s.mixingDurationH*60,11*count);
-  a.equal(+s.bulkFermStart,+start+11*count*60000);
+  // Round 70 (2): each batch's slot is its kneading plus a 5-minute changeover, the last without one.
+  a.equal(s.mixingDurationH*60,11*count+5*(count-1));
+  a.equal(+s.bulkFermStart,+start+(11*count+5*(count-1))*60000);
   a.equal(s.batchMixWindows.length,count);
   a.equal(+s.firstBatchReadyAt,+start+11*60000);
   a.equal(+s.batchMixWindows.at(-1).end,+s.bulkFermStart);
@@ -27,9 +28,10 @@ test('one, three and five sequential batches reserve their full mixing window an
   const offsets=require('../app/utils/scheduleFolds.ts').scheduledFoldMinutes(s.bulkFermHours,'neapolitan');
   for (const fold of s.availabilityActions.filter(x=>x.id.startsWith('fold'))) {
    const [,number,lot='1']=/^fold-(\d+)(?:-batch-(\d+))?$/.exec(fold.id);
-   // Folds wait for the last mix: the whole fold series shifts by the same delay.
-   const delay=Math.max(0,+s.bulkFermStart-(+s.firstBatchReadyAt+offsets[0]*60000));
-   a.equal(+fold.at,+s.batchMixWindows[Number(lot)-1].end+offsets[Number(number)-1]*60000+delay);
+   // Folds wait for the last mix: each lot's series shifts by as much as its own first fold falls inside the mixing.
+   const end=+s.batchMixWindows[Number(lot)-1].end;
+   const delay=Math.max(0,+s.bulkFermStart-(end+offsets[0]*60000));
+   a.equal(+fold.at,end+offsets[Number(number)-1]*60000+delay);
   }
   a.equal(s.batchTimingConflict,undefined);
  }
@@ -43,8 +45,9 @@ test('later-batch work conflicts cannot be hidden by a clear first batch',()=>{
  const five=utils.buildSchedule(start,bake,blocks,22,45,'stand','neapolitan',24,5);
  a.equal(one.availabilityConflicts.length,0);
  a.equal(five.availabilityConflicts[0].action.id,'mix-batch-2');
- a.equal(+five.availabilityConflicts[0].action.at,+start+11*60000);
- const candidate=assessScheduleDraft({start,bake,blocks,kitchenTemp:22,preheatMin:45,mixerType:'stand',styleKey:'neapolitan',numItems:24,mixingBatches:5,from:new Date(+start-3600000),to:new Date(+start+3600000),methodValid:true,now:+start-3600000});
+ a.equal(+five.availabilityConflicts[0].action.at,+start+16*60000);
+ const candidate=assessScheduleDraft({start,bake,blocks,kitchenTemp:22,preheatMin:45,mixerType:'stand',styleKey:'neapolitan',numItems:24,mixingBatches:5,from:new Date(+start-3600000),to:new Date(+start+2*3600000),methodValid:true,now:+start-3600000});
+ // Round 70 (2): the fifth batch starts 64 min in (four 16-minute slots), so the window reaches 2 h.
  a.equal(candidate.valid,false);a.equal(candidate.reason,'busy');
 });
 test('sequential autolyse keeps passive gaps available and repeats actual active spans',()=>{
@@ -75,8 +78,9 @@ test('a first-lot fold never lands while later lots are still mixing: it waits f
  const five=utils.buildSchedule(start,bake,[],22,45,'stand','neapolitan',24,5);
  a.equal(five.batchTimingConflict,undefined);
  a.notEqual(five.preparationInvalid,true);
- // Without the wait the first fold would fall at +41 min, 14 min before mixing ends at +55 min.
- a.equal(+five.availabilityActions.find(x=>x.id==='fold-1').at,+start+55*60000);
+ // Without the wait the first fold would fall at +41 min, before mixing ends at +75 min (round 70: 5 × 11 min of
+ // kneading and four 5-minute changeovers).
+ a.equal(+five.availabilityActions.find(x=>x.id==='fold-1').at,+start+75*60000);
 });
 test('hand mixing is one load whatever the weight; a stated capacity or a machine still splits',()=>{
  const {suggestedMixingBatchCount,largeManualDough}=require('../app/utils/mixingBatches.ts');

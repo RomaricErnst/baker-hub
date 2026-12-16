@@ -111,7 +111,12 @@ test('country, wholemeal and rye loaves state °C and a time for the loaf weight
 test('several pieces get a conditional rounds step with a relative take-out',()=>{
  const {leanBreadBake}=require('../app/utils/leanBreadBake.ts');
  assert.doesNotMatch(leanBreadBake('pain_campagne',800,'dutch_oven',1).bake.en[0].bold,/rounds/);
- const warm=leanBreadBake('pain_campagne',800,'dutch_oven',3,{takeOutMin:60});
+ const warm=leanBreadBake('pain_campagne',800,'home_oven_stone_bread',3,{takeOutMin:60});
+ // Round 70 (4): a Dutch oven takes one loaf: two loaves go in one after the other, the next at its own time.
+ const pot=leanBreadBake('pain_campagne',800,'dutch_oven',2,{takeOutMin:60},'9:15am');
+ assert.equal(pot.bake.en[0].bold,'The Dutch oven takes one loaf at a time: the next at about 9:15am');
+ assert.match(pot.bake.en[0].note,/put the empty pot back in, lid on, for 10 min before each loaf/);
+ assert.match(leanBreadBake('pain_campagne',800,'home_oven_stone_bread',2).bake.en[1].bold,/Slide both loaves together onto the hot stone/);
  assert.doesNotMatch(leanBreadBake('baguette',320,'home_oven_standard',2).bake.en[0].bold,/rounds/);
  assert.equal(warm.bake.en[0].bold,'If they don’t all fit in the oven, bake in rounds');
  assert.match(warm.bake.en[0].note,/take each round out 1 h before it goes in/);

@@ -1,0 +1,135 @@
+// Round 70 (16 Dec 2026): the outside review "Can I trust the next tap?" (BakerHub-Edge-Cases, 320 × 480), owner-approved
+// items 1–10, and the owner's addition A/B (Preparation previews until its first step is due; the Recipe is the plan,
+// Preparation the live guide).
+const {test}=require('node:test'),a=require('node:assert/strict');
+const fs=require('node:fs'),path=require('node:path');
+const {utils}=require('./load-production.cjs');
+process.env.TZ='UTC';
+const read=f=>fs.readFileSync(path.join(__dirname,'..',f),'utf8');
+const en=JSON.parse(read('messages/en.json')),fr=JSON.parse(read('messages/fr.json'));
+
+test('1 (urgent): the home-oven pizza comes off its paper after 2 min; the grill never with paper', () => {
+  const steps=en.bakeGuide.bake.homeStandard.steps,frSteps=fr.bakeGuide.bake.homeStandard.steps;
+  a.match(steps[2].bold,/pull the paper out after 2 min/);
+  a.match(frSteps[2].bold,/retirez le papier après 2 min/);
+  a.match(steps[4].note,/paper out, 1–2 min under the broiler\/grill/);
+  a.match(frSteps[4].note,/papier retiré, 1 à 2 min sous le gril/);
+  a.doesNotMatch(JSON.stringify(en.bakeGuide.bake.homeStandard),/paper and all/);
+  const tab=read('app/components/pizzaParty/BakeTab.tsx');
+  a.doesNotMatch(tab,/paper and all|avec son papier\./);
+  a.match(tab,/pull the paper out after 2 min, once the base has set/);
+  // The cooking view's standard-oven lines name the grill only with the paper out.
+  for (const m of tab.matchAll(/'[^']*(?:broil|sous le gril)[^']*'/g)) if (/STANDARD|upper-middle|médiane-haute/.test(m[0])) a.match(m[0],/paper out|papier retiré/);
+  a.match(read('app/utils/maestroContext.ts'),/pulls the paper out after about 2 minutes[^']*Never suggest the grill\/broiler while the paper is in/);
+});
+
+test('1: bread on a hot tray or stone takes paper only as a transfer aid, then out; fougasse bakes on an oiled tray', () => {
+  const {leanBreadBake}=require('../app/utils/leanBreadBake.ts');
+  for (const oven of ['standard_bread','home_oven_stone_bread']) {
+    const card=leanBreadBake('pain_campagne',800,oven,1);
+    const text=JSON.stringify(card.bake);
+    a.match(text,/pull it out with the steam tray/);a.match(text,/retirez-le avec la lèchefrite/);
+  }
+  const pot=JSON.stringify(leanBreadBake('pain_campagne',800,'dutch_oven',1).bake);
+  a.match(pot,/Remove the lid and the paper/);a.match(pot,/Retirez le couvercle et le papier/);
+  const fougasse=JSON.stringify(leanBreadBake('fougasse',400,'standard_bread',1));
+  a.match(fougasse,/Keep the fougasse on its oiled tray/);a.doesNotMatch(fougasse,/lined tray|releases from the paper/);
+  a.match(JSON.stringify(leanBreadBake('fougasse',400,'home_oven_stone_bread',1).bake),/pull the paper out after 5 min/);
+});
+
+test('2: mixer batches take their kneading and a changeover each; one batch is unchanged', () => {
+  const D=require('../app/data.ts');
+  a.equal(D.mixWindowMinFor('stand','neapolitan',1),11);
+  a.equal(D.mixWindowMinFor('stand','neapolitan',2),11+5+11);
+  a.equal(D.mixWindowMinFor('hand','neapolitan',2),D.batchSlotMin('hand','neapolitan',2)*2,'hand halves need no changeover');
+  const start=new Date('2026-12-18T16:30:00Z'),bake=new Date('2026-12-19T19:30:00Z');
+  const two=utils.buildSchedule(start,bake,[],18,45,'stand','contemporary',10,2);
+  // Two consecutive batches of 8 min: the rise starts once the second has finished (16:51), not at 16:45.
+  a.equal(two.mixingDurationH*60,21);
+  a.equal(+two.batchMixWindows[1].end,+two.bulkFermStart);
+  a.ok(+two.bulkFermStart>=+new Date('2026-12-18T16:51:00Z'));
+  for (const act of two.availabilityActions.filter(x=>/^fold/.test(x.id))) a.ok(+act.at>=+two.bulkFermStart,'no fold before the last batch is mixed');
+  // The Recipe asks the baker to check the mixer, per batch; the guide gives the dough's cue before the minutes.
+  a.equal(en.recipeOutput.largeBatchTotal,'Check your mixer’s limit · {n} × {weight}');
+  a.equal(fr.recipeOutput.largeBatchTotal,'Vérifiez la limite de votre robot · {n} × {weight}');
+  a.match(read('app/components/BakeGuide.tsx'),/until smooth and stretchy, about \$\{kneadMinFor\('stand',styleKey\)\} min/);
+});
+
+test('3: several pizzas from one oven read first and last out', () => {
+  const page=read('app/[locale]/page.tsx');
+  a.match(page,/`First ~\$\{shown\} · last ~\$\{l\}`/);
+  a.match(page,/`Première vers \$\{shown\} · dernière vers \$\{l\}`/);
+  a.match(page,/const pizzaLastAt = pizzaEatAt&&eatTime&&numItems>1/);
+});
+
+test('4: a tray or stone takes two loaves together; a Dutch oven one at a time, with the second load and its slice time', () => {
+  const L=require('../app/utils/leanBreadBake.ts'),O=require('../app/utils/ovenWindow.ts');
+  a.equal(L.breadOvenLoads('pain_campagne','dutch_oven',2),2);
+  a.equal(L.breadOvenLoads('pain_campagne','standard_bread',2),1);
+  a.equal(L.breadOvenLoads('baguette','dutch_oven',2),1,'a baguette bakes on a tray');
+  a.equal(L.nextLoadMinutes('pain_campagne',900,'dutch_oven',2),50+10);
+  a.equal(L.nextLoadMinutes('pain_campagne',900,'standard_bread',2),null);
+  a.equal(O.ovenBusyMinutes('bread','pain_campagne',2,'dutch_oven',900),60+50);
+  a.equal(O.ovenBusyMinutes('bread','pain_campagne',2,'dutch_oven'),45,'without a weight, as before');
+  a.equal(O.ovenBusyMinutes('bread','pain_campagne',2,'standard_bread',900),45);
+  const tray=JSON.stringify(L.leanBreadBake('pain_campagne',900,'standard_bread',2).bake.en);
+  a.match(tray,/Score each loaf/);a.match(tray,/Slide both loaves together onto the hot tray/);
+  a.match(read('app/[locale]/page.tsx'),/`Slice ~\$\{shown\} · last loaf ~\$\{l\}`/);
+});
+
+test('5: the ready band names the starter\'s use time; the autolyse row says when the starter goes in', () => {
+  const P=require('../app/utils/peakTime.ts');
+  const band={from:+new Date(2026,11,26,15,50),to:+new Date(2026,11,26,18,20)};
+  a.equal(P.readyLabel(P.readyHours(band),false),'ready 4–6pm');
+  const use=+new Date(2026,11,26,18,15);
+  a.equal(P.readyLabel(P.readyHours(band,use),false),'ready 4–6:15pm');
+  a.equal(P.readyLabel(P.readyHours(band,use),true),'prêt 16h–18h15');
+  a.equal(P.readyLabel(P.readyHours(band,+new Date(2026,11,26,17,0)),false),'ready 4–6pm','a use inside the hours changes nothing');
+  a.match(read('app/[locale]/page.tsx'),/`Flour \+ water · \$\{formatClock\(roundToQuarter\(startTime\),locale\)\} starter`/);
+  a.match(read('app/components/ScheduleKeyTimings.tsx'),/`Earliest \$\{formatPlanClock/);
+});
+
+test('6: a no-fit sourdough search keeps the next day as a fallback; other bakes collapse to one line', () => {
+  const sp=read('app/components/SchedulePicker.tsx');
+  a.match(sp,/sink\.nextDay=\{start:checked\.probe\.start,bake:nextDay/);
+  a.match(sp,/found\.length\?found\.slice\(0,3\):sink\.nextDay\?\[sink\.nextDay\]/);
+  a.match(sp,/data-other-bakes-collapsed/);
+  a.match(sp,/`\$\{quiet\.length\} other plan\$\{quiet\.length > 1 \? 's' : ''\} · details`/);
+  a.match(read('app/[locale]/page.tsx'),/data-preview-clashes/);
+});
+
+test('A/B: Preparation is a preview until its first step is due; the Recipe\'s link says it is followed there', () => {
+  const g=read('app/components/BakeGuide.tsx'),page=read('app/[locale]/page.tsx');
+  a.match(g,/const guidePreview = !!phase && !!guideMark && !guideMark\.started && guideMark\.kind === 'next'/);
+  a.match(g,/`Preview · starts \$\{dayClock\(previewStartAt\)\}`/);a.match(g,/`Aperçu · début \$\{dayClock\(previewStartAt\)\}`/);
+  a.match(g,/`Live · \$\{lead\}: \$\{target\.title\}/);a.match(g,/`En cours · \$\{lead\} : \$\{target\.title\}/);
+  a.match(g,/'Next step ↓'/);a.match(g,/'Étape suivante ↓'/);
+  a.match(g,/!preview && !planPreview && !batchCompletion/,'no Step done in preview');
+  a.match(g,/\{!guidePreview && <input type="checkbox" checked=\{done\} onChange=\{\(\) => toggleFold/,'no fold ticks in preview');
+  a.match(page,/fr\?'Suivre pas à pas →':'Follow step by step →'/);
+  // (8) before the oven's time, Baking & serving previews; the take-out says its time.
+  a.match(g,/'Preview baking'/);a.match(g,/At \$\{formatPlanClock\(exit, _fmtLocale\)\}, take/);
+});
+
+test('9: pizzas counted before the bake time do not end the bake; Finish bake or Undo say it', () => {
+  const {BAKED_COUNTS_FROM_MS}=require('../app/utils/pizzaPicks.ts');
+  a.equal(BAKED_COUNTS_FROM_MS,3600000);
+  a.match(read('app/[locale]/page.tsx'),/if \(eatTime && Date\.now\(\) < \+eatTime - BAKED_COUNTS_FROM_MS\) return;/);
+  const tab=read('app/components/pizzaParty/BakeTab.tsx');
+  a.match(tab,/data-finish-bake/);a.match(tab,/data-undo-baked/);
+});
+
+test('10: shop amounts never under what the pizzas use; one pizza is singular; counts say their limit', () => {
+  const {shopGrams}=require('../app/utils/shopAmount.ts');
+  a.equal(shopGrams(160),175,'two 80 g tomato portions');
+  a.equal(shopGrams(80),80);
+  a.equal(shopGrams(202.5),225);
+  a.ok([12,57,99,140,260,980,1234].every(x=>shopGrams(x)>=x));
+  const cov=read('app/components/pizzaParty/SelectionCoverage.tsx');
+  a.match(cov,/'Toppings for your pizza'/);a.match(cov,/'one dough ball'/);
+  const q=read('app/components/PrototypeQuantityPicker.tsx');
+  a.match(q,/`\$\{countMax\} max per bake`/);a.match(q,/data-count-hint/);
+  a.match(read('app/components/ToppingSelector.tsx'),/data-fix-over-pick/);
+  a.match(read('app/components/RecipeOutput.tsx'),/`\$\{now\} now · \$\{held\} held back`/);
+  a.match(read('app/components/FlourCatalogueBrowser.tsx'),/`Fine for this plan: \$\{planSummary\}`/);
+});
