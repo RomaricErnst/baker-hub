@@ -65,7 +65,7 @@ for(const lang of ['en','fr']){
   if(!(await page.locator('[data-recipe-plan]:visible').count()))await toSection(page,fr?/^Recette/:/^Recipe/);
   const plan=page.locator('[data-recipe-plan]:visible');await expect(plan).toBeVisible({timeout:20000});
   expect(await page.locator('[data-grams]:visible').first().evaluate(e=>[getComputedStyle(e).fontSize,getComputedStyle(e).fontWeight,getComputedStyle(e).fontVariantNumeric])).toEqual(['18px','700','tabular-nums']);
-  await expect(plan.locator('[data-key-folds] svg')).toHaveCount(1);
+  expect(await plan.locator('[data-key-folds]').evaluate(e=>getComputedStyle(e,'::after').backgroundImage)).toMatch(/^url\(/); // the chevron, drawn by CSS
   await expect(plan.locator('[data-key-folds]')).not.toContainText('▾');
   await expect(plan.locator('li[data-key-time="divide"] [data-key-name]')).toContainText(fr?/Diviser et (presser|étaler)/:/Divide (and press|& pan)/);
   await noOverflow(page);

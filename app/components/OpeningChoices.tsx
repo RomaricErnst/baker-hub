@@ -2,9 +2,9 @@
 import Image from 'next/image';
 import {useEffect} from 'react';
 import type {BakeType} from '../data';
-interface Props {fr:boolean;onSelect:(type:BakeType)=>void;}
+interface Props {fr:boolean;onSelect:(type:BakeType)=>void;compact?:boolean;}
 /** Two actions. The food examples are illustrative, never extra menu items. */
-export default function OpeningChoices({fr,onSelect}:Props){
+export default function OpeningChoices({fr,onSelect,compact=false}:Props){
  // A tap kept before the page was ready (round 26, H1: the layout's early-tap script) is the first thing done.
  useEffect(()=>{
   const w=window as unknown as {__bhReady?:boolean;__bhEarlyFamily?:string|null};
@@ -23,7 +23,7 @@ export default function OpeningChoices({fr,onSelect}:Props){
   {/* Round 67 (05): the name and its arrow above the photos, a shallower crop and one short line, so both cards show
       within the first 480 px at 320 px wide. */}
   <strong style={{display:'flex',justifyContent:'space-between',alignItems:'center',padding:'8px 16px 6px',fontSize:22}}><span id={`opening-title-${choice.type}`}>{choice.title}</span><span aria-hidden="true">→</span></strong>
-  <div className="bh-opening-foods" aria-hidden="true">{choice.images.map((src,index)=><span key={src}><Image src={src} alt="" fill sizes="(max-width:600px) 60vw, 300px" priority={index===0}/></span>)}</div>
+  <div className={`bh-opening-foods${compact?' is-compact':''}`} aria-hidden="true">{choice.images.map((src,index)=><span key={src}><Image src={src} alt="" fill sizes="(max-width:600px) 60vw, 300px" priority={index===0}/></span>)}</div>
   <span id={`opening-description-${choice.type}`} style={{display:'block',padding:'6px 16px 8px',fontSize:15,lineHeight:1.45,color:'var(--ash)'}}>{choice.description}</span>
  </button>)}</div>;
 }

@@ -25,7 +25,7 @@ import StylePicker, { StylePhotoPreload } from '../components/StylePicker';
 import BakeNavigator, {type BakeStepLink} from '../components/BakeNavigator';
 import { bakeWhat, bakeHeadline, recipeSummaryLine, bakeCount } from '../utils/bakeHeadline';
 import BakeTypeChooser from '../components/BakeTypeChooser';
-import {getServingTimeEstimate, breadCoolingRange, SERVED_WARM_BREADS, breadSliceMinutes, breadReadyLine, breadReadyShort} from '../utils/servingTime';
+import {getServingTimeEstimate, breadCoolingRange, SERVED_WARM_BREADS, breadSliceMinutes, breadReadyLine, breadReadyShort, breadReadyShortest} from '../utils/servingTime';
 import FitLine from '../components/FitLine';
 import { handsOnSummary, handsOnLine } from '../utils/handsOn';
 import { bakeOutcome, bakeAgainOffer, lastTimeParts, repeatExactly, offerWhy } from '../utils/bakeAgain';
@@ -974,7 +974,7 @@ function RecipePlanCard({fr,locale,startAt,startLabel,startKey,startBusy=false,b
         :soon?{node:soon,attr:{'data-plan-soon':''}}:null;
       const foldWord=fr?`${foldCount} ${foldCount>1?'rabats':'rabat'}`:`${foldCount} ${foldCount>1?'folds':'fold'}`;
       const nameNode=r.keys.includes('folds')&&r.keys.length===1
-        ?<button type="button" data-key-folds aria-expanded={openWork===r.key} onClick={()=>setOpenWork(v=>v===r.key?null:r.key)} style={{display:'inline-flex',alignItems:'center',gap:6,minHeight:44,margin:'-12px 0',padding:0,border:0,background:'transparent',font:'inherit',color:'inherit',cursor:'pointer'}}>{foldWord}{/* Round 67 (09): a chevron opens detail in place (an arrow navigates, a pencil edits). */}<svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--terra)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" style={{transform:openWork===r.key?'rotate(180deg)':undefined}}><path d="M6 9l6 6 6-6"/></svg></button>
+        ?<button type="button" data-key-folds className="bh-fold-chevron" aria-expanded={openWork===r.key} onClick={()=>setOpenWork(v=>v===r.key?null:r.key)} style={{display:'inline-flex',alignItems:'center',gap:4,whiteSpace:'nowrap',minHeight:44,margin:'-12px 0',padding:0,border:0,background:'transparent',font:'inherit',color:'inherit',cursor:'pointer'}}>{foldWord}{/* Round 67 (09): a chevron opens detail in place (an arrow navigates, a pencil edits); drawn by CSS (.bh-fold-chevron). */}</button>
         :<FitLine as="span" data-key-name="" variants={keyRowLabelVariants(r.keys,r.labels,fr)} spoken={r.labels.join(' · ')} style={{display:'block',minWidth:0}}/>;
       return <React.Fragment key={r.key}>
         <li data-key-time={r.key} data-plan-bake={r.bake||undefined} data-plan-start={r.own||undefined} style={{listStyle:'none',padding:'10px 0',borderTop:'1px solid var(--border)',gridColumn:'1 / -1',display:'grid',gridTemplateColumns:'subgrid',alignItems:'baseline',fontSize:16,lineHeight:1.4,color:'var(--char)',fontWeight:r.bake?600:400}}>
@@ -5945,7 +5945,7 @@ export default function Home() {
     const ready=roundToQuarter(new Date(+eatTime+minutes*60000));
     const sameDay=ready.toDateString()===eatTime.toDateString();
     const at=formatClock(eatTime,locale),when=sameDay?formatClock(ready,locale):`${ready.toLocaleDateString(fr?'fr-FR':enDateTag(),{weekday:'short'})} ${formatClock(ready,locale)}`;
-    return [breadReadyLine(at,when,fr),breadReadyShort(at,when,fr)];
+    return [breadReadyLine(at,when,fr),breadReadyShort(at,when,fr),breadReadyShortest(at,when,fr)];
   })();
   // Round 47 (2): one line under Your plan's title says what to do first: shop, and when the plan's first hands-on step
   // is ("Today: shopping · first step Fri 6:00pm (feed the starter)"); within 3 h it is round 31's "Starts soon" line,
@@ -7006,7 +7006,7 @@ export default function Home() {
             lineHeight: 1.2,
             // Round 67 (05): with a saved bake above, the heading is a size smaller and the promise line gives way, so
             // both family cards still show within the first 480 px at 320 px wide.
-            ...(homeHasBake ? { fontSize: 'clamp(1.3rem, 5.5vw, 2rem)', margin: '0 0 6px' } : { fontSize: 'clamp(1.6rem, 6vw, 2rem)', margin: '0 0 8px' }),
+            ...(homeHasBake ? { fontSize: 'clamp(1.3rem, 5.5vw, 2rem)', margin: '0 0 4px' } : { fontSize: 'clamp(1.6rem, 6vw, 2rem)', margin: '0 0 8px' }),
           }}>
             {locale === 'fr' ? 'Que souhaitez-vous préparer\u00a0?' : 'What would you like to make?'}
           </h1>
@@ -7015,7 +7015,7 @@ export default function Home() {
           </p>}
           <StylePhotoPreload />
 
-          <OpeningChoices fr={fr} onSelect={selectBakeType}/>
+          <OpeningChoices fr={fr} onSelect={selectBakeType} compact={homeHasBake}/>
           </div>
 
           </div>

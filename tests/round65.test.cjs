@@ -121,7 +121,7 @@ test('owner (15 Dec): a Key times row name has a short wording that fits 320 px'
   a.equal(K.keyRowLabelVariants(['cold-out-2','divide'],['Sortir le pâton du réfrigérateur','Façonner le pain'],true)[1],'Sortir du frigo · façonner'); // round 67 (02): verbs
   const mix=K.keyRowLabelVariants(['mix'],['Autolyse puis pétrissage'],true);
   a.ok(mix.includes('Autolyse, pétrir'));
-  a.match(page,/data-key-folds aria-expanded=/);
+  a.match(page,/data-key-folds className="bh-fold-chevron" aria-expanded=/); // round 67 (09): the chevron drawn by CSS
   a.match(page,/const dayNew=spans&&r\.at\.toDateString\(\)!==prevDay;/);
 });
 

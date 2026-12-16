@@ -148,7 +148,7 @@ for(const lang of ['en','fr']){
    await bakeTime(page,fr,'2026-12-12T11:00');
    const ready=page.locator('[data-bread-ready]');
    await expect(ready).toBeVisible({timeout:20000});
-   await expect(ready).toHaveText(fr?/^(Au four à 11h00 · prêt à trancher vers|Au four 11h00 · à trancher vers) \d+h\d\d$/:/^(Into the oven 11:00am · ready to slice about|In the oven 11:00am · slice from about) \d+:\d\d[ap]m$/);
+   await expect(ready).toHaveText(fr?/^(Au four à 11h00 · prêt à trancher vers|Au four 11h00 · à trancher vers|Four 11h00 · tranches vers) \d+h\d\d$/:/^(Into the oven 11:00am · ready to slice about|In the oven 11:00am · slice from about|Oven 11:00am · slice about) \d+:\d\d[ap]m$/); // round 68: a shortest form for WebKit 320 at 14 px
    await oneLine(ready);
    await expect(page.locator('[data-hands-on]')).toBeVisible();
    await oneLine(page.locator('[data-hands-on] .bh-one-line')); // round 67 (06): the metadata line

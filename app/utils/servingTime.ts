@@ -121,3 +121,7 @@ export function breadReadyLine(oven: string, ready: string, fr: boolean): string
 export function breadReadyShort(oven: string, ready: string, fr: boolean): string {
   return fr ? `Au four ${oven} · à trancher vers ${ready}` : `In the oven ${oven} · slice from about ${ready}`;
 }
+/** Round 68 (WebKit 320 at 14 px): the shortest, "Oven 11:00am · slice about 3:15pm" / « Four 11h00 · tranches vers 15h15 ». */
+export function breadReadyShortest(oven: string, ready: string, fr: boolean): string {
+  return fr ? `Four ${oven} · tranches vers ${ready}` : `Oven ${oven} · slice about ${ready}`;
+}
