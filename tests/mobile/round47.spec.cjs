@@ -80,7 +80,7 @@ for(const lang of ['en','fr']){
    // Round 65 (T1): Start Dough's card open here, within the hour: the button still names it ("Go to: …", it scrolls to the
    // card); "Baking & serving" only once every Preparation step is behind or the oven's time has come.
    await expect(openStep(page)).toHaveCount(1);
-   await expect(next).toHaveAccessibleName(L(/^Go to: Start Dough · /,/^Aller à : Pétrir la pâte · /));
+   await expect(next).toHaveText(L('Next step ↓','Étape suivante ↓')); // round 70 (A): still a preview 30 min before
    await expect(page.locator('[data-to-oven]:visible')).toHaveCount(0);
    // At the mix, tick it; it folds once the clock is past it.
    await reopenAt(page,s.startTime+5*60000,fr);

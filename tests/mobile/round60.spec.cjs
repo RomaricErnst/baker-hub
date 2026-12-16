@@ -67,7 +67,7 @@ for(const lang of ['en','fr']){
    // (a) Round 65 (T1): seven hours before Start Dough the one brown button names it ("Next: Start Dough · 5:30pm ↓").
    await page.evaluate(()=>window.scrollTo(0,0));
    await expect(page.locator('[data-to-oven]:visible')).toHaveCount(0);
-   await expect(page.locator('[data-prep-next]:visible')).toHaveAccessibleName(fr?/^Ensuite : Pétrir la pâte/:/^Next: Start Dough/);
+   await expect(page.locator('[data-prep-next]:visible')).toHaveText(fr?'Étape suivante ↓':'Next step ↓'); // round 70 (A): a preview
    // The oven's rows are their own cards, opening in place (no "· in Baking & serving").
    await expect(page.getByText(L('in Baking & serving','dans Cuisson & service'))).toHaveCount(0);
    const preheat=page.locator('section[data-guide-phase="cooking"]:visible').first();

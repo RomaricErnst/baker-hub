@@ -109,7 +109,7 @@ test('EN: mixing with Step done records it and stays in Preparation (no setup, n
  // Step done); at the step's time it is live and Step done records the plan's time.
  await expect(page.locator('[data-prep-state="preview"]')).toBeVisible();
  await expect(page.getByRole('checkbox',{name:'Step done',exact:true})).toHaveCount(0);
- await page.clock.setFixedTime(new Date('2026-11-20T12:00:30Z'));
+ await page.clock.fastForward('01:30:30');
  await expect(page.locator('[data-prep-state="live"]')).toBeVisible({timeout:20000});
  { const sd=page.locator('section[data-guide-title="Start Dough"]'); if(!(await sd.getByRole('checkbox',{name:'Step done',exact:true}).isVisible()))await sd.getByRole('button').first().tap(); }
  await page.locator('section[data-guide-title="Start Dough"]').getByRole('checkbox',{name:'Step done',exact:true}).click();
