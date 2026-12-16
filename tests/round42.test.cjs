@@ -121,6 +121,7 @@ test('11: a suggested bake found with a raised levain keeps that raise when chos
 });
 
 test('home rows: the name may wrap to two lines beside its time; no arrow beside ⋯', () => {
-  assert.match(page, /data-live-text style=\{\{minWidth: 0, flex: '1 1 auto', overflow: 'hidden', display: '-webkit-box', WebkitLineClamp: 2/);
+  // Round 67 (13): two set lines, the bake and its quantity, then the next step and its time (each one line, never cut mid-time).
+  assert.match(page, /data-live-text style=\{\{minWidth: 0, flex: '1 1 auto', display: 'block'\}\}>/);
   assert.doesNotMatch(page, /<span aria-hidden="true" style=\{\{flexShrink: 0, marginLeft: 'auto'\}\}>→<\/span><\/button>/);
 });

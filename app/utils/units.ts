@@ -184,6 +184,19 @@ export function displayWeight(g: number, units: UnitSystem, locale='en'): string
   return value.toLocaleString(fr ? 'fr-FR' : 'en-US', {maximumFractionDigits:oz || g < 10 ? 1 : 0}) + (fr ? '\u202f' : ' ') + (oz ? 'oz' : 'g');
 }
 
+/** Round 67 (12): a weight split in two parts that add up as shown. The total is rounded once, in its own unit; the
+ *  `part` is shown rounded in that unit and the other part is the total minus it ("21.9 oz" = "7.1 oz" + "14.8 oz", where
+ *  each part rounded alone read 7.1 + 14.9). Returns [part, rest]. The grams behind them are unchanged. */
+export function displayWeightSplit(totalG: number, partG: number, units: UnitSystem, locale = 'en'): [string, string] {
+  const oz = weightUnits(units) === 'imperial' && (totalG <= 0 || totalG >= 10);
+  const step = oz || totalG < 10 ? 10 : 1;
+  const shown = (g: number) => Math.round((oz ? g / 28.3495 : g) * step);
+  const total = shown(totalG), part = Math.min(total, Math.max(0, shown(partG)));
+  const fr = locale.startsWith('fr');
+  const fmt = (n: number) => (n / step).toLocaleString(fr ? 'fr-FR' : 'en-US', { maximumFractionDigits: step === 10 ? 1 : 0 }) + (fr ? '\u202f' : ' ') + (oz ? 'oz' : 'g');
+  return [fmt(part), fmt(total - part)];
+}
+
 // ── Round 48 (4): the reader's own conventions ──────────────────────────────────────────────────────────────────
 /** True for an American reader (the browser's language en-US): month before day ("Sun, Dec 13"), °F first. */
 export function usReader(): boolean { return typeof window !== 'undefined' && /^en-US\b/i.test(browserLanguage() ?? ''); }

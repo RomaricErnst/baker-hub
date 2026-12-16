@@ -1,4 +1,5 @@
 import { breadNoun } from './breadNames';
+import { isPanPizzaStyle } from './panPizza';
 import { dayMonth, formatClock } from './units';
 
 // The pizza style as a word in front of "pizzas" (EN) or after it (FR): "4 Neapolitan pizzas",
@@ -42,6 +43,14 @@ export function bakeWhat(bakeType: string | null | undefined, styleKey: string |
   const word = styleKey ? PIZZA_STYLE_WORD[styleKey] : undefined;
   if (!word) return `${count} ${noun}`;
   return fr ? `${count} ${noun} ${word.fr[plural]}` : `${count} ${word.en} ${noun}`;
+}
+
+/** Round 67 (13): a saved bake's quantity, as its home row says it: "2 trays" / « 2 plaques », "4 pizzas", "2 baguettes". */
+export function bakeCount(bakeType: string | null | undefined, styleKey: string | null | undefined, count: number, fr: boolean): string {
+  const one = count === 1;
+  if (bakeType === 'bread') return `${count} ${breadNoun(styleKey, count, fr)}`;
+  if (styleKey && isPanPizzaStyle(styleKey)) return styleKey === 'pan' ? `${count} ${fr ? (one ? 'moule' : 'moules') : (one ? 'pan' : 'pans')}` : `${count} ${fr ? (one ? 'plaque' : 'plaques') : (one ? 'tray' : 'trays')}`;
+  return `${count} ${one ? 'pizza' : 'pizzas'}`;
 }
 
 /** "Sun 22 Nov, 7:00pm" / « dim. 22 nov. à 19h00 ». */

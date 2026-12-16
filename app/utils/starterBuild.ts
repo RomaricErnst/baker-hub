@@ -17,9 +17,9 @@ export function starterActionLabel(kind: string, isFr: boolean): string | undefi
 export function starterFeedRoleLabel(kind: string, isFr: boolean): string | undefined {
   switch (kind) {
     case 'refresh': return isFr ? 'Rafraîchir le levain' : 'Feed the starter';
-    case 'intermediate_refresh': return isFr ? 'Rafraîchi intermédiaire' : 'Intermediate feed';
-    // Round 28 (rewrite table): an action, as every step title.
-    case 'pre_mix': return isFr ? 'Rafraîchir avant le pétrissage' : 'Last feed before mixing';
+    // Round 66 (owner wording): every planned feed is "Feed the starter", except the one before mixing, "Final feed".
+    case 'intermediate_refresh': return isFr ? 'Rafraîchir le levain' : 'Feed the starter';
+    case 'pre_mix': return isFr ? 'Rafraîchi final' : 'Final feed';
   }
 }
 

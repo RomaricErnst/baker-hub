@@ -392,6 +392,32 @@ export function personBlocksForBake<T extends AvailabilityPeriod>(now: Date, tar
 const HANDS_ON_MIN: Record<string, number> = { mixing: 45, make_preferment: 15, feed_starter: 10, divide: 30, divide_ball: 30, roll: 20, poach: 20,
   preheat: 5, final_proof: 10, 'preferment-cold-in': 5, remove_pref_fridge: 5, autolyse: 15, 'pre-mix-autolyse': 15, cold: 5, cold_1: 5, cold_2: 5 };
 
+/** Round 66 (T2, one jar): for a sourdough bake, another live bake's hands-on time from its own plan's steps
+ *  (`computedRecipe.handsOn`, the schedule's availabilityActions as saved): its long steps (mixing, its finish, the
+ *  autolyse, shaping, the bake) are busy for their own minutes, as this plan's steps are, on the quarter hour; its quick
+ *  touches (folds, into or out of the fridge, the preheat) are not (round 28). The timeline's allowances (45 minutes of
+ *  mixing, the bulk held three hours) made a whole evening busy, so two levain doughs fed from one jar could never be
+ *  mixed the same evening. Overlapping spans join, named after that bake. */
+export function otherBakeHandsOnBlocks(actions: ReadonlyArray<{ id: string; at: number; end?: number }>, bakeAt: number, bakeEnd: number, label: string, now: number): Array<{from: Date; to: Date; label: string}> {
+  const q = 15 * 60000;
+  const spans: Array<[number, number]> = [];
+  for (const action of actions) {
+    if (!Number.isFinite(action.at) || isQuickAction(action.id)) continue;
+    const to = action.id === 'bake' ? Math.max(bakeEnd, action.at + q)
+      : action.end != null && action.end > action.at ? action.end : action.at + q;
+    spans.push([Math.floor(action.at / q) * q, Math.ceil(to / q) * q]);
+  }
+  if (!actions.some(a => a.id === 'bake') && Number.isFinite(bakeAt)) spans.push([Math.floor(bakeAt / q) * q, Math.ceil(Math.max(bakeEnd, bakeAt + q) / q) * q]);
+  spans.sort((a, b) => a[0] - b[0]);
+  const merged: Array<[number, number]> = [];
+  for (const span of spans) {
+    const last = merged.at(-1);
+    if (last && span[0] <= last[1]) last[1] = Math.max(last[1], span[1]);
+    else merged.push([...span]);
+  }
+  return merged.filter(([, to]) => to > now).map(([from, to]) => ({ from: new Date(from), to: new Date(to), label }));
+}
+
 /** Another live bake's hands-on time as busy blocks for a new bake (round 27, H4: the levain's mix and folds sat on
  *  the baker's own pizza night). Steps closer than 30 minutes join into one block, named after that bake. */
 export function otherBakeBusyBlocks(steps: ReadonlyArray<{ id: string; time: number }>, bakeAt: number, bakeEnd: number, label: string, now: number): Array<{from: Date; to: Date; label: string}> {

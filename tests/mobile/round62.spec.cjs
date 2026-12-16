@@ -83,7 +83,7 @@ for(const fr of [false,true]){
     const text=await plan.innerText();
     expect(text).not.toMatch(/during a busy time/i);
     expect(text).toMatch(/Feed the starter/i);
-    expect(text).toMatch(/Last feed before mixing/i);
+    expect(text).toMatch(/Final feed/i); // round 66: the feed before mixing is "Final feed"
     expect(offGrid(text,fr)).toEqual([]);
     expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1)).toBe(true);
     await plan.scrollIntoViewIfNeeded();

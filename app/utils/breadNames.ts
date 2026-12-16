@@ -64,6 +64,16 @@ export function bakeSubject(styleKey: string | null | undefined, count: number, 
   return {text: fr ? cap(`${name.frArticle[plural]} ${name.fr[plural]}`) : `The ${name.en[plural]}`, plural: !!plural};
 }
 
+/** One jar, two bakes (the shared feed line, "90 g for the pizzas, 70 g for the loaf"): the bake as it reads inside a
+ *  sentence, lower-case. A bread without a name of its own is "the loaf"/"the loaves" (round 66: Dana read "for
+ *  Sourdough loaf", the Recipe's title, in the middle of the line). */
+export function jarBakeName(styleKey: string | null | undefined, count: number, fr: boolean, bakeType?: string | null): string {
+  const subject = bakeSubject(styleKey, count, fr, bakeType);
+  if (subject) return subject.text.charAt(0).toLowerCase() + subject.text.slice(1);
+  if (bakeType !== 'bread') return '';
+  return fr ? (count > 1 ? 'les pains' : 'le pain') : `the ${breadNoun(styleKey, count, false)}`;
+}
+
 /** Eggs are weighed without shells; a count helps the shopping and the bowl. */
 /** One count, the shopping list's (round 26, H6: the recipe read "about 2–3 eggs" and the list "about 3"): the eggs
  *  to have at hand, 50 g each without shell; the recipe's grams are what is weighed. */

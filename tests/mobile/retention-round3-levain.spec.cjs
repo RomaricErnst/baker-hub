@@ -43,7 +43,7 @@ const planText=page=>page.locator('[data-recipe-plan-steps]:visible').first().ev
 test('a refresh fed 2 h late keeps the plan: the pre-mix feed before work, the mix at 5:30pm, nothing busy',async({page})=>{
  await recordLateFeed(page);
  const plan=await planText(page);
- expect(plan).toContain('8:30am\nLast feed before mixing');
+ expect(plan).toContain('8:30am\nFinal feed'); // round 66: the feed before mixing is "Final feed"
  expect(plan).toContain('5:30pm\nStart Dough');
  expect(plan).not.toContain('during a busy time');
  const s=await stored(page);
@@ -54,7 +54,7 @@ test('a refresh fed 2 h late keeps the plan: the pre-mix feed before work, the m
  // Preparation agrees: no clash line.
  await page.locator('.bh-bake-navigator-trigger').tap();
  await page.getByRole('navigation',{name:'Your bake',exact:true}).getByRole('button').filter({has:page.getByText('Preparation',{exact:true})}).tap();
- await expect(page.locator('section[data-guide-title="Last feed before mixing"]')).toContainText('Fri 8:30am');
+ await expect(page.locator('section[data-guide-title="Final feed"]')).toContainText('Fri 8:30am'); // round 66: the feed before mixing is "Final feed"
  await expect(page.locator('[data-plan-clash]')).toHaveCount(0);
 });
 
