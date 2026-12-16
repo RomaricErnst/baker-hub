@@ -107,7 +107,7 @@ import { nightStepsLine } from '../utils/nightSteps';
 import { checkYeastEntry, entryPlan, entryTiming, type EntryPlan, entryPlanShape, entryPlanSearch, isNightBlock, nearestFittingShownPct, bakerHours, bakerPct, parseDecimal, formatDecimal, normalizeEntryNightKept, nightFreeShownPct, uncovered, type YeastEntryCheck, type YeastEntryInput, type PrefermentPlanOption } from '../utils/yeastEntry';
 import { starterActionLabelFor, starterBuild } from '../utils/starterBuild';
 import { type UnitSystem, cToDisplay, displayTemp, inputTempToC, tempUnit, formatClock, formatPlanClock, browserLanguage, clockRange, roundToQuarter, formatBakeDateTime, displayWeight, formatPercent, defaultUnits, enDateTag, gramsShown, setGramsShown, unitText } from '../utils/units';
-import { formatCountdown, formatDuration } from '../utils/duration';
+import { formatCountdown, formatDuration, formatPlanDuration } from '../utils/duration';
 import {
   ALL_STYLES, OVEN_TYPES, BREAD_OVEN_TYPES, MIXER_TYPES, YEAST_TYPES, PREFERMENT_TYPES,
   PIZZA_STYLES, BREAD_STYLES, FLOUR_DATA, prefermentFlourPctFor,
@@ -1342,6 +1342,7 @@ export default function Home() {
   // Simple's timing step: a single decision card is waiting for the baker.
   const [simpleDecisionPending, setSimpleDecisionPending] = useState(false);
   const [simpleClashCount, setSimpleClashCount] = useState(0);
+  const [simpleEarliest, setSimpleEarliest] = useState<number|null>(null);
   // Custom: the clash card is waiting for a choice (same card as Simple's).
   const [customDecisionPending, setCustomDecisionPending] = useState(false);
   const [starterMature, setStarterMature]   = useState(true);
@@ -6478,7 +6479,7 @@ export default function Home() {
                 numItems={numItems}
                 key={starterPlanResetKey}
                 mode="simple"
-                onSimpleDecisionChange={(pending,clashes)=>{setSimpleDecisionPending(pending);setSimpleClashCount(pending?clashes??0:0);}}
+                onSimpleDecisionChange={(pending,clashes,earliest)=>{setSimpleDecisionPending(pending);setSimpleClashCount(pending?clashes??0:0);setSimpleEarliest(pending?earliest??null:null);}}
                 decisionSheet={decisionSheet!==null&&tab==='simple'}
                 onDecisionSheetClose={()=>{setDecisionSheet(null);setWeekdayHost(null);}} onDecisionSheetBack={backToBakeTime}
                 mixerType={mixerType ?? 'hand'}
@@ -7320,6 +7321,8 @@ export default function Home() {
                 return <div data-recipe-choice style={{display:'grid',gap:12,marginTop:6}}>
                   {soon&&<p data-start-soon role="status" style={{margin:0,fontSize:16,fontWeight:700,color:'var(--char)'}}>{firstRecipeActionLabel} · {soon}</p>}
                   {/* Round 70 (6): a plan that clashes keeps the preview's place: how many steps, and the way to another time. */}
+                  {/* Round 70 (10): a bake too soon for the dough: the earliest bake the sheet will offer, in the same place. */}
+                  {!handsOn&&simpleDecisionPending&&simpleClashCount===0&&simpleEarliest!==null&&!planSearching&&<p data-preview-earliest style={{margin:0,fontSize:16,fontWeight:700,color:'var(--char)'}}>{(()=>{const d=new Date(simpleEarliest);const same=d.toDateString()===eatTime.toDateString();const at=same?formatClock(d,locale):formatBakeDateTime(d,locale);return fr?`Cuisson au plus tôt ${at}`:`Earliest bake ${at}`;})()}</p>}
                   {!handsOn&&simpleDecisionPending&&simpleClashCount>0&&!planSearching&&<p data-preview-clashes style={{margin:0,fontSize:16,fontWeight:700,color:'var(--char)'}}>{fr?`${simpleClashCount} conflit${simpleClashCount>1?'s':''}`:`${simpleClashCount} clash${simpleClashCount>1?'es':''}`} · <button type="button" data-preview-change-time onClick={()=>{const input=document.querySelector<HTMLInputElement>('[data-bake-time-input], input[type="datetime-local"]');input?.focus();try{input?.showPicker?.();}catch{}}} style={{minHeight:44,padding:0,border:0,background:'transparent',font:'inherit',fontWeight:600,color:'var(--terra)',textDecoration:'underline',textUnderlineOffset:3,cursor:'pointer'}}>{fr?'changer l’heure':'change time'}</button></p>}
                   {/* Round 63 (items 1, 8): what the plan asks, read from the plan; a bread's oven and slicing times. */}
                   {(handsOn||(breadReady&&!simpleDecisionPending)||assumed)&&<div data-plan-summary style={{display:'grid',gridTemplateColumns:'minmax(0,1fr)',minWidth:0,gap:0,lineHeight:1.3}}>
@@ -7702,6 +7705,8 @@ export default function Home() {
                 chosen={flourChosen}
                 // Round 51 (3): "Your plan" on a rise chip only once a recipe exists (before it, no chip is marked).
                 planColdH={recipeGenerated && eatTime && schedule ? schedule.totalColdHours + (prefGoesInFridge && (prefermentType==='biga'||prefermentType==='poolish') ? prefOffsetH : 0) : null}
+                planSummary={recipeGenerated && eatTime && startTime ? (()=>{const dough=formatPlanDuration(Math.round((+eatTime-+startTime)/900000)/4,locale);const pref=(prefermentType==='biga'||prefermentType==='poolish')&&prefOffsetH>0?formatPlanDuration(Math.round(prefOffsetH*4)/4,locale):null;
+                  const name=prefermentType==='biga'?'biga':'poolish';return pref?(fr?`${name} ${pref} + pâte ${dough}`:`${pref} ${name} + ${dough} dough`):(fr?`pâte ${dough}`:`${dough} dough`);})() : null}
                 // Round 58: the recipe's water (Details says once when it sits outside a mill's published range) and the
                 // strong-flour line's way to 48 h in the fridge, where Fine-tune offers a fridge time.
                 recipeHydration={recipeGenerated && recipe ? recipe.hydration : null}

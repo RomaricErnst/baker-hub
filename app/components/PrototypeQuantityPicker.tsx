@@ -179,6 +179,7 @@ export default function PrototypeQuantityPicker({
   const weightUnit = ounces ? 'oz' : 'g';
   const [manualEditing, setManualEditing] = useState(false);
   const [adjustOpen, setAdjustOpen] = useState(false);
+  const [countHint, setCountHint] = useState<string | null>(null);
   const [gramsOpen, setGramsOpen] = useState(false);
   const countMin = countBounds.min ?? 1;
   const countMax = countBounds.max ?? 24;
@@ -320,12 +321,16 @@ export default function PrototypeQuantityPicker({
           max={countMax}
           step={countStep}
           value={count}
-          onCommit={value => onCountChange(clamp(value, countMin, countMax, countStep))}
+          onCommit={value => { const kept = clamp(value, countMin, countMax, countStep);
+            // Round 70 (10): a corrected count says why, in the hint's place, until the next entry.
+            setCountHint(value < countMin ? (fr ? `${countMin} minimum` : `${countMin} minimum`) : value > countMax ? (fr ? `${countMax} au plus par fournée` : `${countMax} max per bake`) : null);
+            onCountChange(kept); }}
           style={{ ...inputStyle, fontSize: '24px', fontWeight: 700 }}
         />
+        {countHint && <p data-count-hint role="status" style={{ margin: '8px 0 0', fontSize: '14px', lineHeight: 1.45, color: 'var(--ash)' }}>{countHint}</p>}
         {/* The size sits under the count, with its own way to change it, in Simple too. */}
         {roundView === 'count' && trayBlock}
-        {roundView === 'count' && !trayBlock && (pizzaNote || sizeNote) && <p data-each-pizza style={{ margin: '8px 0 0', fontSize: '14px', lineHeight: 1.45, color: 'var(--ash)' }}>{pizzaNote ?? sizeNote}{' · '}<button type="button" data-adjust-weight aria-expanded={adjustOpen} onClick={() => setAdjustOpen(open => !open)} style={{ minHeight: 44, padding: 0, border: 0, background: 'transparent', color: 'var(--terra)', textDecoration: 'underline', font: 'inherit', cursor: 'pointer' }}>{fr ? 'Ajuster' : 'Adjust'}</button></p>}
+        {roundView === 'count' && !trayBlock && !countHint && (pizzaNote || sizeNote) && <p data-each-pizza style={{ margin: '8px 0 0', fontSize: '14px', lineHeight: 1.45, color: 'var(--ash)' }}>{pizzaNote ?? sizeNote}{' · '}<button type="button" data-adjust-weight aria-expanded={adjustOpen} onClick={() => setAdjustOpen(open => !open)} style={{ minHeight: 44, padding: 0, border: 0, background: 'transparent', color: 'var(--terra)', textDecoration: 'underline', font: 'inherit', cursor: 'pointer' }}>{fr ? 'Ajuster' : 'Adjust'}</button></p>}
         {roundView === 'count' && !trayBlock && adjustOpen && !(bakeType==='bread'&&totalFlourTarget!==undefined) && (roundPizza && calculateWeight ? (
           // Round pizzas: say it as a baker would (size and crust); the grams follow.
           // Exact grams stay one tap away for bakers who know their number.

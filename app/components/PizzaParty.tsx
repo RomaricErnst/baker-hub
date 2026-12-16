@@ -123,8 +123,8 @@ export default function PizzaParty({onCookBack, cookBackLabel, countKnown=true, 
     const hasSelection = Object.values(qtys).some(v => v > 0);
     if (!hasSelection) return;
     setSlotNote(locale === 'fr'
-      ? `Quantité de pâte modifiée — ${numItems} pizzas à garnir`
-      : `Dough quantity changed — ${numItems} pizzas to top`);
+      ? `Quantité de pâte modifiée — ${numItems} pizza${numItems > 1 ? 's' : ''} à garnir`
+      : `Dough quantity changed — ${numItems} pizza${numItems > 1 ? 's' : ''} to top`);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [numItems]);
 

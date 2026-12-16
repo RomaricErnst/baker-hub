@@ -2721,7 +2721,13 @@ export default function ToppingSelector({ locale, numItems, activePill, onPillCh
           {/* Round 45 (10): more pizzas than balls no longer turns the bar into "Remove 2 pizzas": the line under the title
               says it with both ways, the shopping list says it again, and the baker goes on (inform, don't force). */}
           {selectionForward&&directSelectionReturn&&!selectionBackLabel&&onSelectionDone&&<button type="button" className="bh-back-action" onClick={onSelectionDone}><BackLabel text={selectionDoneLabel}/></button>}
-          {selectionForward&&directSelectionReturn&&!selectionBackLabel ? (()=>{
+          {/* Round 70 (10, owner): over-picked, the one brown button is the fix ("Remove 1 pizza"); the line under the
+              title keeps "add a ball", and Shopping stays one tap away in the bar's "Your bake". */}
+          {countKnown&&totalQty>numItems ? (()=>{
+            const extra=totalQty-numItems;
+            const cta=oneLineCta(l==='fr'?`Retirer ${extra} pizza${extra>1?'s':''}`:`Remove ${extra} pizza${extra>1?'s':''}`);
+            return <button type="button" data-fix-over-pick className={cta.className} aria-label={cta['aria-label']} onClick={()=>setAllQtys(trimPicks(qtys,numItems))} style={{...NEXT_CTA,width:'100%',minHeight:44}}>{cta.children}</button>;
+          })() : selectionForward&&directSelectionReturn&&!selectionBackLabel ? (()=>{
             const cta=oneLineCta(selectionForward.label);
             return <button type="button" className={cta.className} aria-label={cta['aria-label']} onClick={selectionForward.onClick} style={{...NEXT_CTA,width:'100%',minHeight:44}}>{cta.children}</button>;
           })() : (()=>{

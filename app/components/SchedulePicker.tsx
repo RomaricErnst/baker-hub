@@ -285,7 +285,7 @@ interface SchedulePickerProps extends WarmupInputs {
   onScheduleValidityChange?: (valid: boolean) => void;
   /** Simple only: true while the one decision card awaits the baker's choice. */
   /** Round 70 (6): with the number of steps that clash, for the bake-time preview line. */
-  onSimpleDecisionChange?: (pending: boolean, clashes?: number) => void;
+  onSimpleDecisionChange?: (pending: boolean, clashes?: number, earliest?: number) => void;
   /** Bake-time question: a clash is answered once, in a sheet opened by Create my recipe (or the edit's return). */
   decisionSheet?: boolean;
   /** On the Recipe's plan: only the editor for this step, "Update recipe" to apply; onClose when it closes. */
@@ -9661,7 +9661,8 @@ function FermentedSchedulePicker({ onPlanSearchingChange, starterLocationAnswere
       </div>
     : null;
   const simpleDecisionPending=!!simpleDecision;
-  useEffect(()=>{onSimpleDecisionChange?.(simpleDecisionPending,simpleConflicts.length);},[simpleDecisionPending,simpleConflicts.length,onSimpleDecisionChange]);
+  const firstSuggestedBake=suggestedTargets[0]?+suggestedTargets[0].bake:undefined;
+  useEffect(()=>{onSimpleDecisionChange?.(simpleDecisionPending,simpleConflicts.length,firstSuggestedBake);},[simpleDecisionPending,simpleConflicts.length,firstSuggestedBake,onSimpleDecisionChange]);
   const simpleCoveredNote=mode==='simple'&&eatTimeSet&&fridgeRemovalCovered&&canArrangeFridgeRemoval&&finalFridgeRemoval
     ? <p className="bh-key-detail" role="status" data-simple-covered>{isFr?`Vous, ou quelqu’un d’autre, sortez la pâte à ${fmtCardHM(finalFridgeRemoval.at,isFr)}.`:`You or someone else takes the dough out at ${fmtCardHM(finalFridgeRemoval.at,isFr)}.`}{' '}
         <button type="button" className="bh-back-action" data-simple-undo style={{minHeight:44,minWidth:44}} onClick={()=>setFridgeRemovalCovered(false)}>{isFr?'Annuler':'Undo'}</button></p>

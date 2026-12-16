@@ -1157,7 +1157,9 @@ export default function RecipeOutput({
                 return parts.map((p, i) => { const g = i === parts.length - 1 ? left : Math.round(flourPerBatch * finals[i] / sum); left -= g;
                   return { label: `${locale === 'fr' ? p.nameFr : p.name}${hasPref ? (locale === 'fr' ? ' (pâte finale)' : ' (final dough)') : ''}`, value: wStr(g), highlight: false, isTotal: false }; }).filter(row => row.value !== wStr(0));
               })(),
-              { label: hasPref ? t('recipeOutput.waterFinalDough') : t('recipe.water'), value: wStr(Math.round(waterPerBatch)), highlight: false, isTotal: false },
+              // Round 70 (10): with Water 2 the batch's water reads as Preparation gives it, "268 g now · 38 g held back".
+              { label: hasPref ? t('recipeOutput.waterFinalDough') : t('recipe.water'), value: reserve > 0 ? (() => { const [held, now] = displayWeightSplit(Math.round(waterPerBatch), reserve / effectiveBatches, u, locale);
+                  return locale === 'fr' ? `${now} maintenant · ${held} en réserve` : `${now} now · ${held} held back`; })() : wStr(Math.round(waterPerBatch)), highlight: false, isTotal: false },
               { label: t('recipe.salt'), value: sStr(Math.round(saltPerBatch)), highlight: false, isTotal: false },
               ...(yeastPerBatch !== null ? [{
                 label: yeastTypeName || (locale === 'fr' ? 'Levure' : 'Yeast'),

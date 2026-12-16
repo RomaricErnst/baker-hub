@@ -112,7 +112,7 @@ export function FlourProductButton({entry,onChoose,onChooseW,selected=false,onCh
  {provenance?.credit&&<p style={{fontSize:11,marginTop:12,color:'var(--smoke)'}}><a href={provenance.credit.sourceUrl} target="_blank" rel="noreferrer">{provenance.credit.author}</a> · <a href={provenance.credit.licenseUrl} target="_blank" rel="noreferrer">{provenance.credit.license}</a><br/>{fr?'Image redimensionnée et convertie en WebP.':'Image resized and converted to WebP.'}</p>}
  </dialog></>;
 }
-export default function FlourCatalogueBrowser({onChoose,onChooseW,recommendedIds,onGeneric,onScan,styleKey,blendMode=false,riseChips=false,band:bandProp,onBandChange,planBand=null,planColdH=null,selectedName,recipeHydration,shownAbove=[]}:{shownAbove?:string[];riseChips?:boolean;blendMode?:boolean;onChoose:(f:FlourEntry)=>void;recommendedIds:string[];onGeneric:()=>void;onScan:()=>void;styleKey?:string;band?:RiseBand|null;onBandChange?:(b:RiseBand|null)=>void;planBand?:RiseBand|null;planColdH?:number|null;selectedName?:string;recipeHydration?:number|null;onChooseW?:(f:FlourEntry,w:number)=>void}){
+export default function FlourCatalogueBrowser({onChoose,onChooseW,recommendedIds,onGeneric,onScan,styleKey,blendMode=false,riseChips=false,band:bandProp,onBandChange,planBand=null,planColdH=null,planSummary=null,selectedName,recipeHydration,shownAbove=[]}:{planSummary?:string|null;shownAbove?:string[];riseChips?:boolean;blendMode?:boolean;onChoose:(f:FlourEntry)=>void;recommendedIds:string[];onGeneric:()=>void;onScan:()=>void;styleKey?:string;band?:RiseBand|null;onBandChange?:(b:RiseBand|null)=>void;planBand?:RiseBand|null;planColdH?:number|null;selectedName?:string;recipeHydration?:number|null;onChooseW?:(f:FlourEntry,w:number)=>void}){
  // Round 58 (3): the card's tag reads the plan's fridge hours against the mills' own tables (Molini Lario by W, or the
  // product's own published cold hours); the flour already chosen above has no tag here (said once, on its card).
  const fitOf=(f:FlourEntry):{text:string;less?:boolean}|null=>{
@@ -124,7 +124,8 @@ export default function FlourCatalogueBrowser({onChoose,onChooseW,recommendedIds
   // pizza"; GMI Pizza Moderna; Grassi H16…) or an Italian type 0 reads "Fits this style" (the same tag, never over a
   // plan it holds less than).
   if(styleKey==='contemporary'&&(((f.usesPublished as string[]|undefined)??[]).includes('contemporary')||f.type==='0'))return {text:locale==='fr'?'Adaptée à ce style':'Fits this style'};
-  if(v==='fits'&&planBand)return {text:riseFitText(planBand,locale,planBand)};
+  // Round 70 (10): a flour that holds the plan says the plan itself ("Fine for this plan: 9 h 30 poolish + 27 h dough").
+  if(v==='fits'&&planBand)return {text:planSummary?(locale==='fr'?`Convient à ce planning : ${planSummary}`:`Fine for this plan: ${planSummary}`):riseFitText(planBand,locale,planBand)};
   const b=riseBand(catalogueW(f));return b?{text:riseFitText(b,locale,null)}:null;
  };
  const fr=useLocale()==='fr',[query,setQuery]=useState(''),[brand,setBrand]=useState(''),[type,setType]=useState(''),[country,setCountry]=useState('');const firstLimit=Math.min(riseChips?6:4,recommendedIds.filter(id=>FLOUR_DB.some(f=>f.id===id&&f.brand!=='Generic'&&f.bagImage)).length)||4;const [limit,setLimit]=useState(firstLimit);const [bandState,setBandState]=useState<RiseBand|null>(bandProp??null);const band=bandProp!==undefined?bandProp:bandState;const setBand=(b:RiseBand|null)=>{setBandState(b);onBandChange?.(b);};const locale=fr?'fr':'en';
