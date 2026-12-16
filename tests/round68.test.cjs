@@ -42,7 +42,7 @@ test('03: clash options lead with the day and time; the keep option says it in w
   const sp=read('app/components/SchedulePicker.tsx');
   // Round 69 (03): the same full date on every option (whenRow); a no-break space keeps the count with its noun.
   a.match(sp,/return whenRow\(simpleSuggestion\.bake,\{'data-suggest-when':''\}\);/);
-  a.match(sp,/`Début \$\{at\(/);a.match(sp,/Je garde cet horaire et j’assure les \$\{simpleConflicts\.length\}\\u00a0étapes\./);
+  a.match(sp,/`Début \$\{fmtCardDT\(/);/* round 71: the start always with its date */a.match(sp,/Je garde cet horaire et j’assure les \$\{simpleConflicts\.length\}\\u00a0étapes\./);
   a.match(sp,/I keep this time and handle the \$\{simpleConflicts\.length\}\\u00a0steps\./);
 });
 

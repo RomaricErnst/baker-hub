@@ -13,17 +13,18 @@ test('proposed starts use the quarter-hour grid, at least 15 minutes from now',(
  assert.equal(quarterStartNoEarlier(now-H,now),new Date(2026,10,10,11,30).getTime());
 });
 
+// Round 71 (owner): the day always, never "today"/"tomorrow".
 test('a start within two hours says how soon, in both languages',()=>{
  const now=new Date(2026,10,10,11,14).getTime(),at=new Date(2026,10,10,11,45);
- assert.equal(soonStartLabel(at,now,'en'),'today 11:45am · in 30 min');
- assert.equal(soonStartLabel(at,now,'fr'),'aujourd’hui 11h45 · dans 30 min');
- assert.equal(soonStartLabel(new Date(2026,10,10,12,45),now,'en'),'today 12:45pm · in 1 h 30');
- assert.equal(soonStartLabel(new Date(2026,10,10,12,45),now,'fr'),'aujourd’hui 12h45 · dans 1 h 30');
+ assert.equal(soonStartLabel(at,now,'en'),'Tue 11:45am · in 30 min');
+ assert.equal(soonStartLabel(at,now,'fr'),'mar. 11h45 · dans 30 min');
+ assert.equal(soonStartLabel(new Date(2026,10,10,12,45),now,'en'),'Tue 12:45pm · in 1 h 30');
+ assert.equal(soonStartLabel(new Date(2026,10,10,12,45),now,'fr'),'mar. 12h45 · dans 1 h 30');
  // Later than two hours, or already past: the usual date and time instead.
  assert.equal(soonStartLabel(new Date(2026,10,10,13,30),now,'en'),null);
  assert.equal(soonStartLabel(new Date(2026,10,10,11,0),now,'en'),null);
- // Across midnight it is tomorrow.
- assert.equal(soonStartLabel(new Date(2026,10,11,0,15),new Date(2026,10,10,23,20).getTime(),'en'),'tomorrow 12:15am · in 55 min');
+ // Across midnight it is the next day.
+ assert.equal(soonStartLabel(new Date(2026,10,11,0,15),new Date(2026,10,10,23,20).getTime(),'en'),'Wed 12:15am · in 55 min');
 });
 
 test('an automatic start off the grid ("now + 30 min") is searched onto a quarter hour',()=>{

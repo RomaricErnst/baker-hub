@@ -1,4 +1,5 @@
 'use client';
+import { YeastTypeButton } from './YeastChoice';
 import { BackLabel } from './BackLabel';
 import { oneLineCta } from '../lib/navButtons';
 import { breadNoun } from '../utils/breadNames';
@@ -248,10 +249,10 @@ export default function SandwichParty({units='metric',onSave,onShare,sessionSave
       {tab==='shop'&&<>
         {!doughConfigured && <div className={styles.card}><p>{t('Cette liste contient les garnitures. Complétez votre pâte pour ajouter les ingrédients du pain.','This list contains fillings. Finish your dough plan to include the bread ingredients.')}</p>{onAdjustBread&&<button className={styles.button} type="button" onClick={onAdjustBread}>{t('Compléter ma pâte','Finish my dough')}</button>}</div>}
         {breadIngredients.length>0&&total===0&&<div>
-          {breadIngredients.filter(item=>item.id!=='water').map(item=><label key={item.id} className={styles.check}><input type="checkbox" checked={!!snapshot.shopTicks[`dough:${item.id}:${item.grams}`]} onChange={event=>update({shopTicks:{...snapshot.shopTicks,[`dough:${item.id}:${item.grams}`]:event.target.checked}})}/><span className={snapshot.shopTicks[`dough:${item.id}:${item.grams}`]?styles.checked:''}>{item.name}{item.note&&<small data-shop-note style={{display:'block',fontSize:13,color:'var(--smoke)'}}>{item.note}</small>}</span><strong className={styles.checkAmount}>{amountText(item.grams,item.id==='salt'&&item.vol?'salt-vol':item.id)}{item.vol&&<span data-shop-vol style={{display:'block',fontSize:13,fontWeight:400,color:'var(--smoke)'}}>{item.vol}</span>}</strong></label>)}
+          {breadIngredients.filter(item=>item.id!=='water').map(item=><label key={item.id} className={styles.check}><input type="checkbox" checked={!!snapshot.shopTicks[`dough:${item.id}:${item.grams}`]} onChange={event=>update({shopTicks:{...snapshot.shopTicks,[`dough:${item.id}:${item.grams}`]:event.target.checked}})}/><span className={snapshot.shopTicks[`dough:${item.id}:${item.grams}`]?styles.checked:''}>{item.id==='yeast'?<DoughYeastName name={item.name} isFr={isFr}/>:item.name}{item.note&&<small data-shop-note style={{display:'block',fontSize:13,color:'var(--smoke)'}}>{item.note}</small>}</span><strong className={styles.checkAmount}>{amountText(item.grams,item.id==='salt'&&item.vol?'salt-vol':item.id)}{item.vol&&<span data-shop-vol style={{display:'block',fontSize:13,fontWeight:400,color:'var(--smoke)'}}>{item.vol}</span>}</strong></label>)}
         </div>}
         {breadIngredients.length>0&&total>0&&<div><div className={styles.panelHeading}><h3>{t('Pour la pâte','For the dough')}</h3></div>
-          {breadIngredients.filter(item=>item.id!=='water').map(item=><label key={item.id} className={styles.check}><input type="checkbox" checked={!!snapshot.shopTicks[`dough:${item.id}:${item.grams}`]} onChange={event=>update({shopTicks:{...snapshot.shopTicks,[`dough:${item.id}:${item.grams}`]:event.target.checked}})}/><span className={snapshot.shopTicks[`dough:${item.id}:${item.grams}`]?styles.checked:''}>{item.name}{item.note&&<small data-shop-note style={{display:'block',fontSize:13,color:'var(--smoke)'}}>{item.note}</small>}</span><strong className={styles.checkAmount}>{amountText(item.grams,item.id==='salt'&&item.vol?'salt-vol':item.id)}{item.vol&&<span data-shop-vol style={{display:'block',fontSize:13,fontWeight:400,color:'var(--smoke)'}}>{item.vol}</span>}</strong></label>)}
+          {breadIngredients.filter(item=>item.id!=='water').map(item=><label key={item.id} className={styles.check}><input type="checkbox" checked={!!snapshot.shopTicks[`dough:${item.id}:${item.grams}`]} onChange={event=>update({shopTicks:{...snapshot.shopTicks,[`dough:${item.id}:${item.grams}`]:event.target.checked}})}/><span className={snapshot.shopTicks[`dough:${item.id}:${item.grams}`]?styles.checked:''}>{item.id==='yeast'?<DoughYeastName name={item.name} isFr={isFr}/>:item.name}{item.note&&<small data-shop-note style={{display:'block',fontSize:13,color:'var(--smoke)'}}>{item.note}</small>}</span><strong className={styles.checkAmount}>{amountText(item.grams,item.id==='salt'&&item.vol?'salt-vol':item.id)}{item.vol&&<span data-shop-vol style={{display:'block',fontSize:13,fontWeight:400,color:'var(--smoke)'}}>{item.vol}</span>}</strong></label>)}
         </div>}
         {total>0&&<div className={styles.panelHeading}><h3>{t('Pour les garnitures','For the fillings')}</h3></div>}
         {shopping.map(({ingredientId:id,grams,key})=><label key={id} className={styles.check}><input type="checkbox" checked={!!snapshot.shopTicks[key]} onChange={event=>update({shopTicks:{...snapshot.shopTicks,[key]:event.target.checked}})}/><span className={snapshot.shopTicks[key]?styles.checked:''}>{id==='chicken'?ingredientName('chicken_raw'):ingredientName(id)}{id==='mozzarella'&&<small style={{display:'block',fontSize:13,lineHeight:1.4}}>{drainedWeightShoppingNote[isFr?'fr':'en']}</small>}{id==='chicken'&&<small style={{display:'block',fontSize:13,lineHeight:1.4}}>{t(`Achat estimé pour ${amountText(grams)} cuits. Le rendement varie. Ou achetez ${amountText(grams)} déjà cuits.`,`Estimated purchase for ${amountText(grams)} cooked. Yield varies. Or buy ${amountText(grams)} already cooked.`)}</small>}</span><strong className={styles.checkAmount}>{id==='chicken'?'≈ ':''}{amountText(id==='chicken'?estimateRawChickenPurchase(grams):grams)}</strong></label>)}
@@ -322,4 +323,10 @@ export default function SandwichParty({units='metric',onSave,onShare,sessionSave
       </div>
     </div>}
   </div>;
+}
+
+/** Round 71 (owner): the yeast's name opens the yeast sheet ("Instant dry yeast ▾ · 1 sachet"), as on the Recipe. */
+function DoughYeastName({name,isFr}:{name:string;isFr:boolean}){
+  const [head,...rest]=name.split(' · ');
+  return <><YeastTypeButton name={head} fr={isFr}/>{rest.length?` · ${rest.join(' · ')}`:''}</>;
 }

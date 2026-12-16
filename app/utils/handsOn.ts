@@ -2,6 +2,7 @@
 // "Start Fri 8:00pm · 7 hands-on moments, 40 min · none at night". Nothing here plans: the steps are the schedule's
 // own hands-on actions (and the preferment's or the starter's), the same list the Recipe's plan and the clash checks read.
 import { formatClock, roundToQuarter, enDateTag } from './units';
+import { dayClock } from './startNotice';
 
 export interface HandsOnStep { id: string; at: Date; end?: Date }
 
@@ -55,14 +56,13 @@ export interface HandsOnLine {
   variants: string[];
 }
 
-/** The line's parts. `first` is the plan's first action; the day is said unless it is today. `nightFree`: no hands-on
+/** The line's parts. `first` is the plan's first action; the day is always said (round 71). `nightFree`: no hands-on
  *  step in the night (nightHandsOn, the app's one definition). */
 export function handsOnLine(summary: HandsOnSummary, o: { first: Date; now: number; locale: string; nightFree: boolean; showStart?: boolean; latestEvening?: Date | null }): HandsOnLine {
   const fr = o.locale.startsWith('fr');
   const at = roundToQuarter(o.first);
-  const today = new Date(o.now).toDateString() === at.toDateString();
-  const day = today ? '' : at.toLocaleDateString(fr ? 'fr-FR' : enDateTag(), { weekday: 'short' }) + ' ';
-  const when = `${day}${formatClock(at, o.locale)}`;
+  // Round 71 (owner): the day always, today included ("Start Thu 4:30pm" / « Début jeu. 16h30 »).
+  const when = dayClock(at, o.locale);
   const start = o.showStart === false ? null : (fr ? `Début ${when}` : `Start ${when}`);
   const n = summary.moments;
   const moments = fr ? `${n} geste${n > 1 ? 's' : ''}` : `${n} hands-on moment${n > 1 ? 's' : ''}`;

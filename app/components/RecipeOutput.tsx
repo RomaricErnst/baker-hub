@@ -1,4 +1,5 @@
 'use client';
+import { YeastTypeButton } from './YeastChoice';
 import { poolishCoolingAt } from '../utils/poolishCoolingAt';
 import { starterBuild, starterFeedLabelFor } from '../utils/starterBuild';
 import { peakAround } from '../utils/peakTime';
@@ -711,19 +712,10 @@ export default function RecipeOutput({
   }
   // Round 37 (5): "how to weigh it" is a scale method; without a scale it is not offered.
   const smallDoseShown = measure !== 'noScale' && !!yeastInfo && !hasPref && !!(yeastInfo.hitMinFloor || needsPrecision || dilutionTip);
-  // Fresh yeast is weighed on a kitchen scale: whole grams from 10 g.
-  const freshEquivalent = (grams:number) => grams >= 10 ? `${Math.round(grams)} g` : formatYeastDose(grams,locale);
   // Round 42 (5): the row reads the weight and its spoon ("1 g · ≈ ⅓ tsp") and a small "?": the weighing help and
   // the other yeasts' amounts open from it. Fresh yeast shows on the row only when it is the baker's yeast.
   const yeastSub = yeastInfo ? (yeastSpoon || spoonDilutionFor(yeastInfo.convertedGrams,yeastInfo.yeastType) || undefined) : undefined;
-  const yeastConversion = yeastInfo ? (() => {
-    const fr = locale === 'fr', g = yeastInfo.grams, type = yeastInfo.yeastType;
-    const parts: string[] = [];
-    if (type !== 'instant') parts.push(fr ? `${formatYeastDose(g, locale)} de levure sèche instantanée` : `${formatYeastDose(g, locale)} instant dry yeast`);
-    if (type !== 'active_dry') parts.push(fr ? `${formatYeastDose(g * 1.33, locale)} de levure sèche active` : `${formatYeastDose(g * 1.33, locale)} active dry yeast`);
-    if (type !== 'fresh') parts.push(fr ? `${freshEquivalent(g * 3)} de levure fraîche` : `${freshEquivalent(g * 3)} fresh yeast`);
-    return (fr ? 'Avec une autre levure : ' : 'With another yeast: ') + parts.join(' · ') + '.';
-  })() : null;
+  // Round 71 (owner): the other yeasts' amounts are the yeast sheet's (YeastTypeSheet), opened from the type's name.
 
   const sachetDilutionNote = null;
   const kitchenGrams = (grams: number) => grams >= 10 ? Math.round(grams) : Math.round(grams * 10) / 10;
@@ -1052,13 +1044,11 @@ export default function RecipeOutput({
 
           {yeastInfo && (
             <IngRow
-              label={
-                yeastTypeName
-              }
-              sub={<>{yeastSub && <span>{yeastSub} </span>}<button type="button" data-yeast-help aria-expanded={yeastHelpOpen} aria-label={locale === 'fr' ? 'Comment mesurer la levure' : 'How to measure the yeast'} onClick={() => setYeastHelpOpen(v => !v)}
+              label={<YeastTypeButton name={yeastTypeName} fr={locale === 'fr'} />}
+              sub={<>{yeastSub && <span>{yeastSub} </span>}{smallDoseShown && <button type="button" data-yeast-help aria-expanded={yeastHelpOpen} aria-label={locale === 'fr' ? 'Comment mesurer la levure' : 'How to measure the yeast'} onClick={() => setYeastHelpOpen(v => !v)}
                 style={{display:'inline-flex',alignItems:'center',justifyContent:'center',minWidth:44,minHeight:44,padding:0,margin:'-12px -10px',border:0,background:'transparent',font:'inherit',cursor:'pointer',verticalAlign:'middle'}}><span aria-hidden="true" style={{display:'inline-flex',alignItems:'center',justifyContent:'center',width:22,height:22,borderRadius:11,border:yeastHelpOpen?'1.5px solid var(--terra)':'1px solid var(--border)',background:yeastHelpOpen?'var(--cream)':'transparent',color:'var(--terra)',fontSize:13,fontWeight:600}}>?</span></button>
-                {<span data-yeast-help-body hidden={!yeastHelpOpen} style={{display:yeastHelpOpen?'block':'none'}}>{smallDoseShown && smallDoseBody}<span data-yeast-conversion style={{display:'block',marginTop:6,fontSize:13,lineHeight:1.5,color:'var(--ash)'}}>{yeastConversion}</span></span>}</>}
-              wideSub={yeastHelpOpen}
+                }{smallDoseShown && <span data-yeast-help-body hidden={!yeastHelpOpen} style={{display:yeastHelpOpen?'block':'none'}}>{smallDoseBody}</span>}</>}
+              wideSub={yeastHelpOpen && smallDoseShown}
               grams={formatYeastDose(yeastInfo.convertedGrams, locale)}
               pct={pctStr(yeastInfo.convertedPct)}
               advancedPct={pctView ? pctStr(yeastInfo.convertedPct) : undefined}

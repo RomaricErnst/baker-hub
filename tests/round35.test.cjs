@@ -26,14 +26,15 @@ test('yeast: Simple never carries or asks it and plans in instant; Custom presel
   assert.match(page, /if \(snap\.tab==='simple' && snap\.yeastType && snap\.yeastType!=='instant' && snap\.yeastType!=='sourdough'/);
 });
 
-test('the shopping list names Simple’s instant yeast with the fresh alternative', () => {
+// Round 71 (owner): the fresh-yeast alternative is gone from the list; the yeast's name opens the yeast sheet instead.
+test('the shopping list names Simple’s instant yeast (round 71: no fresh alternative)', () => {
   const recipe = { flour: 600, salt: 17, yeast: { convertedGrams: 1.03, yeastType: 'instant' } };
   const simpleEn = doughShoppingItems({ recipe, yeastType: 'instant', locale: 'en', flourName: 'Flour', simple: true }).find(i => i.tickKey === 'dough_2');
   assert.equal(simpleEn.name, 'Instant dry yeast');
-  assert.match(simpleEn.hint, /or 3\.1 g fresh yeast$/);
+  assert.doesNotMatch(simpleEn.hint ?? '', /fresh/);
   const simpleFr = doughShoppingItems({ recipe, yeastType: 'instant', locale: 'fr', flourName: 'Farine', simple: true }).find(i => i.tickKey === 'dough_2');
   assert.match(simpleFr.name, /sèche instantanée/);
-  assert.match(simpleFr.hint, /ou 3,1.g de levure fraîche$/);
+  assert.doesNotMatch(simpleFr.hint ?? '', /fraîche/);
   const custom = doughShoppingItems({ recipe, yeastType: 'instant', locale: 'en', flourName: 'Flour' }).find(i => i.tickKey === 'dough_2');
   assert.doesNotMatch(custom.hint ?? '', /fresh/);
 });

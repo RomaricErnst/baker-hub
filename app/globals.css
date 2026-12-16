@@ -862,3 +862,10 @@ html.bh-large-text .bh-bar-short { display: none !important; }
 
 /* Round 70 (A): Preparation's line names its state (preview or live); the plan's range gives way to it. */
 [data-section-times]:has([data-prep-state]) [data-prep-range] { display: none; }
+
+/* Round 71 (2): Simple's bake-time step keeps "Customize my bake" (the quiet row under Generate) in view on a 375 × 667
+   phone with two busy chips: the title, the busy question and its chips sit a little closer on this screen only. */
+.bh-step-page:has([data-recipe-choice]) .bh-page-title { margin-bottom:8px; }
+.bh-step-page:has([data-recipe-choice]) [data-busy-section] { margin-top:-8px; margin-bottom:6px !important; }
+.bh-step-page:has([data-recipe-choice]) #bh-busy-question { margin-bottom:2px !important; }
+.bh-step-page:has([data-recipe-choice]) [data-busy-chips] { row-gap:6px; }

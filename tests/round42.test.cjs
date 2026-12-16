@@ -36,7 +36,8 @@ test('2: the clash sheet counts the steps, lists them behind See which, and has 
   assert.doesNotMatch(picker, /data-choose-another-time|'Choisir une autre heure'/);
   assert.match(picker, /\{isFr\?'Retour à l’heure de cuisson':'Back to the bake time'\}/);
   // Round 68 (03): an option's second line is its first commitment, "Start Fri 18 Dec · 9:15pm" / « Début … ».
-  assert.match(picker, /isFr\?`Début \$\{at\(firstStep\?\?/);assert.match(picker, /:`Start \$\{at\(firstStep\?\?/);
+  // Round 71: with its date always (fmtCardDT), the bake day included.
+  assert.match(picker, /isFr\?`Début \$\{fmtCardDT\(firstStep\?\?/);assert.match(picker, /:`Start \$\{fmtCardDT\(firstStep\?\?/);
   const bw = require('../app/utils/busyWords.ts');
   assert.equal(bw.busyWhen({ labels: ['Work · Fri'], fr: false, workHours: { from: '09:00', to: '18:00' } }), 'in your weekday daytime (9am–6pm)');
   assert.equal(bw.busyWhen({ labels: ['Work · Fri'], fr: true, workHours: { from: '09:00', to: '18:00' } }), 'pendant vos journées en semaine (9h–18h)');
@@ -73,7 +74,8 @@ test('5: + Formula chip for Simple sourdough; the yeast row reads weight · spoo
   assert.match(out, /aria-label=\{locale === 'fr' \? 'Comment mesurer la levure' : 'How to measure the yeast'\}/);
   // Round 48 (3): with Cups on, a dose no spoon reaches reads as a dilution in spoons.
   assert.match(out, /const yeastSub = yeastInfo \? \(yeastSpoon \|\| spoonDilutionFor\(yeastInfo\.convertedGrams,yeastInfo\.yeastType\) \|\| undefined\) : undefined;/);
-  assert.match(out, /'Avec une autre levure : ' : 'With another yeast: '/);
+  // Round 71: the other yeasts' amounts moved to the yeast sheet, opened from the type's name.
+  assert.doesNotMatch(out, /'Avec une autre levure : ' : 'With another yeast: '/);
   // A preferment's stage keeps its own weighing disclosure; the direct dough's row has the "?".
   assert.doesNotMatch(out, /setWeighOpen/);
 });

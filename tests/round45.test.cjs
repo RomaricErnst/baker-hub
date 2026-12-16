@@ -12,18 +12,13 @@ const picker = read('app/components/SchedulePicker.tsx');
 const keyTimings = read('app/components/ScheduleKeyTimings.tsx');
 const shop = read('app/components/ToppingSelector.tsx');
 const profile = read('app/lib/profile.ts');
-const { customizeSubtitle, carryNote, chooseToppingsLabel } = require('../app/utils/setupCopy.ts');
+const { carryNote, chooseToppingsLabel } = require('../app/utils/setupCopy.ts');
 const Water = require('../app/components/WaterPreparation.tsx');
 const { trimPicks } = require('../app/components/pizzaParty/SelectionCoverage.tsx');
 
-test('1: Customize names its steps in order, the method by name, and "…" for the rest', () => {
-  assert.equal(customizeSubtitle({ fr: false, direct: false, levain: false }), 'oven, flour, preferment, water…');
-  assert.equal(customizeSubtitle({ fr: true, direct: false, levain: false }), 'four, farine, préferment, eau…');
-  assert.equal(customizeSubtitle({ fr: false, direct: false, levain: true }), 'oven, flour, starter, water…');
-  assert.equal(customizeSubtitle({ fr: true, direct: false, levain: true }), 'four, farine, levain, eau…');
-  assert.equal(customizeSubtitle({ fr: false, direct: true, levain: false }), 'oven, flour, water…');
-  assert.equal(customizeSubtitle({ fr: true, direct: true, levain: false }), 'four, farine, eau…');
-  assert.match(page, /const customDesc=customizeSubtitle\(\{fr,direct:directMethodOnly,levain:yeastType==='sourdough'\|\|isLevainStyle\(styleKey\)\}\);/);
+// Round 71 (owner): Customize is one quiet row under Generate, without the list of its steps.
+test('1: (round 71) Customize is one quiet row, no list of its steps', () => {
+  assert.doesNotMatch(page, /customizeSubtitle|const customDesc/);
   assert.doesNotMatch(page, /'flour, method, water'/);
 });
 

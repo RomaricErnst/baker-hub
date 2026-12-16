@@ -1,4 +1,5 @@
 'use client';
+import { dayClock as startDayClock } from '../utils/startNotice';
 import { trayShapeTitle, focacciaTray } from '../utils/breadNames';
 import { barStepTitle } from '../utils/barStepTitle';
 import { BackLabel } from './BackLabel';
@@ -127,6 +128,8 @@ interface BakeGuideProps extends WaterSettingsProps, CompletionActions {
   fillingsActionLabel?: string;
   onPrepareFillings?: () => void;
   simpleMode?: boolean;
+  /** Round 71 (6): a Simple pizza in the assumed home oven: the preheat step's one quiet way to Customize. */
+  ovenCustomize?: () => void;
   addSeeds?: boolean;
   phase?: 'preparation' | 'cooking';
   active?: boolean;
@@ -1066,7 +1069,7 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
   usingPeak2 = false, planningMode = 'last_fed',
   feedRatio = 1, starterLocation = 'rt',
   units, locale,
-  afterSteps, onBackToRecipe, backSection, onOverviewChange, onNavigateToPizzaParty, pizzaActionLabel, pizzasChosen, onNavigateToFillings, fillingsActionLabel, onPrepareFillings, recipe, simpleMode, addSeeds,
+  afterSteps, onBackToRecipe, backSection, onOverviewChange, onNavigateToPizzaParty, pizzaActionLabel, pizzasChosen, onNavigateToFillings, fillingsActionLabel, onPrepareFillings, recipe, simpleMode, ovenCustomize, addSeeds,
   phase, active = true, onClockStep, onNavigateToCooking, onStepCount, maestroFacts, onNavigateToPreparation, progressTarget, pizzaDiameterCm, trayCm, onStarterCheck,
   progressScope, previousNote, mixDoneAt, prefDoneAt, mixDoneStated, prefDoneStated, bakeEnd, onMixTimeChange, onPrefTimeChange,
   lineBlocks, linePreferment, onRate,
@@ -1770,7 +1773,9 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
   const countText = (() => {
     const dayClock = (at: number) => { const d = new Date(Math.round(at / 900000) * 900000);
       return d.toDateString() === new Date().toDateString() ? formatClock(d, l) : `${d.toLocaleDateString(l === 'fr' ? 'fr-FR' : enDateTag(), { weekday: 'short' })} ${formatClock(d, l)}`; };
-    if (guidePreview && previewStartAt !== null && Number.isFinite(previewStartAt)) return <span data-prep-state="preview">{l === 'fr' ? `Aperçu · début ${dayClock(previewStartAt)}` : `Preview · starts ${dayClock(previewStartAt)}`}</span>;
+    // Round 71 (owner): a start carries its day, today included ("Preview · starts Thu 7:45pm").
+    if (guidePreview && previewStartAt !== null && Number.isFinite(previewStartAt)) { const start = startDayClock(new Date(Math.round(previewStartAt / 900000) * 900000), l);
+      return <span data-prep-state="preview">{l === 'fr' ? `Aperçu · début ${start}` : `Preview · starts ${start}`}</span>; }
     if (!guideMark) return prepCount > 0 ? (l === 'fr' ? `Les ${prepCount} étapes, dans l’ordre · ` : `All ${prepCount} steps, in order · `) : '';
     const target = markAction || !nextActionStep ? { title: mixSub ? mixSub.title : guideMark.title, at: mixSub ? mixSub.at : markAt, now: guideMark.kind === 'now' } : { title: nextActionStep.title, at: nextActionStep.at, now: false };
     const lead = target.now ? (l === 'fr' ? 'Maintenant' : 'Now') : (l === 'fr' ? 'Ensuite' : 'Next');
@@ -3227,6 +3232,10 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
             <Steps items={(t.raw('preheat.homeStandard.steps') as { bold: string; note: string }[]).filter((_, index) => index !== 2 || !(schedule.preheatStart && +schedule.bakeStart - +schedule.preheatStart >= 45 * 60000))} />
           )}
         </Section>
+
+        {/* Round 71 (6, owner): the home oven was assumed, not chosen: one quiet line leads to Customize. */}
+        {ovenCustomize && !isBread && !ovenBack && <p data-oven-customize style={{ margin: '4px 0 8px', fontSize: 14, color: 'var(--ash)' }}>{l === 'fr' ? 'Un four à pizza ? ' : 'Using a pizza oven? '}
+          <button type="button" onClick={ovenCustomize} style={{ minHeight: 44, padding: 0, border: 0, background: 'transparent', font: 'inherit', color: 'var(--terra)', textDecoration: 'underline', textUnderlineOffset: 3, cursor: 'pointer' }}>{l === 'fr' ? 'Personnalisez votre fournée' : 'Customize your bake'}</button></p>}
 
         {/* The steps above already say how long to preheat ("Allow 45 min"): no second "Ready when: 30 min at
             full heat" (18 Nov 2026 retention round 3). Without a planned preheat, the plain cue stays. */}
