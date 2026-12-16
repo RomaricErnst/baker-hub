@@ -5,16 +5,33 @@ import {useLayoutEffect} from 'react';
  * Safari can finish dismissing its keyboard/toolbar after React has painted.
  * Reconcile those viewport changes, never use delayed scroll timers that can
  * pull a reader back after they have started scrolling or editing. */
-export function usePageTop(pageKey:string,takeReturn?:()=>number|null){
+/** Round 69: a place on the page found again by its element (a step opened from a named task, the Recipe row the baker
+ *  left from), held at `offset` px below the bars while the page settles; `fallback` px when no element is found. */
+export type PageAnchor={find:()=>{el:HTMLElement;offset:number}|null;fallback?:number};
+/** The bottom of the sticky header and bake bar: what a landing sits under. */
+export function pageBarsBottom(){
+ return Math.max(0,document.querySelector('.bh-header-stack')?.getBoundingClientRect().bottom??0,document.querySelector('.bh-bake-navigator')?.getBoundingClientRect().bottom??0);
+}
+/** How long a landing is held while lists, images and fonts settle (no reader input meanwhile). */
+const ANCHOR_SETTLE_MS=1500;
+export function usePageTop(pageKey:string,takeReturn?:(pageKey:string)=>number|PageAnchor|null){
  useLayoutEffect(()=>{
-  let interacted=false,settling=true,frame=0,secondFrame=0;
+  let interacted=false,settling=true,frame=0,secondFrame=0,anchorFrame=0;
   // Round 64: a page the reader comes back to (the Recipe, from Preparation's "Back to Recipe") opens where they left it.
-  const target=takeReturn?.()??0;
+  const back=takeReturn?.(pageKey)??0;
+  const anchor=typeof back==='object'?back:null;
+  const anchorTop=()=>{
+   if(!anchor)return null;
+   const hit=anchor.find();
+   if(!hit||!hit.el.getClientRects().length)return anchor.fallback??null;
+   return Math.max(0,Math.round(hit.el.getBoundingClientRect().top+window.scrollY-pageBarsBottom()-hit.offset));
+  };
+  const target=typeof back==='number'?back:0;
   const viewport=window.visualViewport;
-  const reset=()=>{if(!interacted)window.scrollTo({top:target,left:0,behavior:'instant'});};
+  const reset=()=>{if(interacted)return;const top=anchor?anchorTop():target;if(top!==null&&Math.abs(window.scrollY-top)>1)window.scrollTo({top,left:0,behavior:'instant'});};
   const stop=()=>{interacted=true;};
   const scroll=()=>{
-   if(target>0||window.scrollY<=0||interacted)return;
+   if(anchor||target>0||window.scrollY<=0||interacted)return;
    // Safari can restore a small offset after paint without emitting resize.
    // Repair an obscured arrival heading, not intentional/programmatic travel
    // further down the document (e.g. focusing a control below the fold).
@@ -35,6 +52,9 @@ export function usePageTop(pageKey:string,takeReturn?:()=>number|null){
   if(arrival){arrival.tabIndex=-1;arrival.focus({preventScroll:true});}
   reset();
   frame=requestAnimationFrame(()=>{if(settling)reset();secondFrame=requestAnimationFrame(()=>{if(settling)reset();});});
+  // Round 69: an anchored landing follows its element until the layout settles (the step opens, the recipe's rows
+  // render), then lets go; any reader input ends it at once.
+  if(anchor){const until=performance.now()+ANCHOR_SETTLE_MS;const follow=()=>{if(interacted||performance.now()>until)return;reset();anchorFrame=requestAnimationFrame(follow);};anchorFrame=requestAnimationFrame(follow);}
   window.addEventListener('pointerdown',stop,{passive:true});
   window.addEventListener('touchmove',stop,{passive:true});
   window.addEventListener('wheel',stop,{passive:true});
@@ -44,7 +64,7 @@ export function usePageTop(pageKey:string,takeReturn?:()=>number|null){
   window.addEventListener('pageshow',restore);
   viewport?.addEventListener('resize',viewportChanged,{passive:true});
   viewport?.addEventListener('scroll',scroll,{passive:true});
-  return()=>{cancelAnimationFrame(frame);cancelAnimationFrame(secondFrame);history.scrollRestoration=previous;
+  return()=>{cancelAnimationFrame(frame);cancelAnimationFrame(secondFrame);cancelAnimationFrame(anchorFrame);history.scrollRestoration=previous;
    window.removeEventListener('pointerdown',stop);window.removeEventListener('touchmove',stop);window.removeEventListener('wheel',stop);window.removeEventListener('keydown',stop);window.removeEventListener('scroll',scroll);window.removeEventListener('resize',viewportChanged);window.removeEventListener('pageshow',restore);viewport?.removeEventListener('resize',viewportChanged);viewport?.removeEventListener('scroll',scroll);
   };
  },[pageKey,takeReturn]);

@@ -463,3 +463,38 @@ export function filterPizzasByCourse(pizzas: Pizza[], course: 'savoury' | 'sweet
     ...(course === 'sweet' ? DEFAULT_FILTER : filters), styleKey,
   });
 }
+
+/** Round 69 (05, review "Show the advance prep before selection"): the topping steps that decide whether a pizza can still
+ *  be made, from the ingredients' own preparation notes for this style (no new data): a note that takes 20 minutes or
+ *  more ahead (draining, salting, a sauce to simmer), or one that cooks the topping before it goes on (pre-roast, sauté,
+ *  par-cook…). Longest lead first, at most two, relative to the bake ("30 min ahead"): the bake order is not known yet.
+ *  Empty when every topping goes on as it is. */
+export function pizzaAdvanceSteps(p: Pick<Pizza, 'ingredients'>, styleKey: string | undefined, l: 'en' | 'fr', nameOf: (ing: Ingredient) => string): string[] {
+  const steps: { lead: number; text: string }[] = [];
+  const seen = new Set<string>();
+  for (const ing of p.ingredients) {
+    if (!ing || seen.has(ing.id)) continue;
+    seen.add(ing.id);
+    const note = stylePrepNote(ing, styleKey) ?? ing.prepNote;
+    if (!note) continue;
+    const t = note.timing ?? 0;
+    const en = note.en.toLowerCase();
+    // Cooked at service (an egg or halloumi cooked separately and added to the baked pizza) is not ahead of the bake.
+    const raw = /no pre-?cook|can add raw|semi-raw|do not cook|never cook|after baking|baked pizza/.test(en);
+    const cooks = !raw && /pre-?roast|pre-?cook|par-?cook|sauté|saute|fry|roast|simmer|grill|blanch|wilt|cook (?:fully|it|the|until)|must be pre/.test(en);
+    const drains = /drain|pat dry|salt \d|salt,? (?:drain|20)/.test(en);
+    if (t < 20 && !cooks) continue;
+    // The shopping name without its buying note ("(drained weight)"), and a sauce that is cooked is made, not cooked twice.
+    const raw0 = nameOf(ing).replace(/\s*\([^)]*\)\s*$/, '').replace(/^cooked /i, '').replace(/ cuite?s?$/i, '');
+    // A sauce or paste is made ahead, not pre-cooked.
+    const made = /sauce|paste|pâte|reduction|réduction/i.test(raw0);
+    const name = /^[A-Z][a-z]+ [A-Z]/.test(raw0) || /^(San|Parmigiano|Pecorino|Gorgonzola|Grana|Taleggio)\b/.test(raw0) ? raw0 : raw0.charAt(0).toLowerCase() + raw0.slice(1);
+    const Name = raw0.charAt(0).toUpperCase() + raw0.slice(1);
+    const ahead = t >= 20;
+    const text = l === 'fr'
+      ? cooks ? (ahead || made ? `${Name} à préparer${t ? ` ${t} min` : ''} avant.` : `${Name} à précuire.`) : drains ? `${Name} à égoutter ${t} min avant.` : `${Name} à préparer ${t} min avant.`
+      : cooks ? (ahead || made ? `Make the ${name}${t ? ` ${t} min` : ''} ahead.` : `Pre-cook the ${name}.`) : drains ? `Drain the ${name} ${t} min ahead.` : `Prepare the ${name} ${t} min ahead.`;
+    steps.push({ lead: t, text });
+  }
+  return steps.sort((a, b) => b.lead - a.lead).slice(0, 2).map(s => s.text);
+}

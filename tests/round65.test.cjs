@@ -112,7 +112,8 @@ test('review items: guard line, bowl on the total, assumptions above Generate, s
   a.match(page,/nothing during your sleep or work/);a.match(page,/rien pendant votre sommeil ni au travail/);
   const ro=read('app/components/RecipeOutput.tsx');
   a.match(ro,/`including \$\{wStr\(bowlG\)\} for the bowl`/);a.doesNotMatch(ro,/recipeOutput\.mixingBuffer/);
-  a.match(ro,/`\$\{jarAmount\(starterLeft\)\} stays in the jar`/);
+  // Round 69 (04): the split is the card's destination rows ("In the dough 45 g", "Keep in the jar 39 g").
+  a.match(ro,/isFr \? 'Dans la pâte' : 'In the dough'/);
   a.match(page,/\{assumed&&<p data-simple-assumptions=""/);
 });
 

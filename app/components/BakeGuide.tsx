@@ -1812,7 +1812,8 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
     navigateGuideStep(mix);
   });
   // Round 43: a dot tapped on the bar's line opens the step of this phase planned nearest its time (round 44: whatever the gap, so a tap is never lost).
-  const seenAtRequest = useRef(openAtRequest?.n ?? 0);
+  // Round 69 (01): a request made just before this guide mounted (a home row opening Preparation) is still to serve.
+  const seenAtRequest = useRef(openAtRequest && Date.now() - openAtRequest.n < 5000 ? 0 : openAtRequest?.n ?? 0);
   useEffect(() => {
     if (!openAtRequest || openAtRequest.n === seenAtRequest.current || !active || !phase || !stepTimesCtx) return;
     const near = [...stepTimesCtx.times.entries()].filter(([n]) => !!stepRefs.current[n] && (stepPhaseOf(n) === phase || (phase === 'preparation' && prepCookStepsRef.current.has(n))))

@@ -73,7 +73,8 @@ test('the Recipe: Key times, no Bake Line, no row taps, one link to Preparation;
   a.doesNotMatch(page,/first step: \$\{stepWhen\}/);
   // Back to Recipe returns to where the link was tapped.
   a.match(page,/onOpen:\(\)=>\{recipeScrollRef\.current=window\.scrollY;/);
-  a.match(read('app/hooks/usePageTop.ts'),/const target=takeReturn\?\.\(\)\?\?0;/);
+  // Round 69 (01, 02): the return may be a number or an anchor (an element found again).
+  a.match(read('app/hooks/usePageTop.ts'),/const back=takeReturn\?\.\(pageKey\)\?\?0;/);
 });
 
 test('"Make Poolish" everywhere; no "Use this blend"', () => {

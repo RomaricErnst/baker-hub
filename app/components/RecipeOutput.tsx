@@ -287,7 +287,9 @@ type SharedFeedNote = { at: number; line: string; seed: number; flour: number; w
   /** Round 66: the leading bake's levain, which sizes the jar's feeds before the shared one on both bakes. */
   jarNeed?: { mid: number; max: number };
   /** Round 66: "the pizza dough", where this bake's levain goes. */
-  dough?: string };
+  dough?: string;
+  /** Round 69 (04): where the shared final feed goes, in bake order: each dough's levain, then what stays in the jar. */
+  dests?: { label: string; grams: number; keep?: true }[] };
 /** The jar's rest after the dough takes its levain; with a shared feed, after both bakes (round 23, item 3). */
 function jarRestLine(fr: boolean, grams: string, shared: boolean): string {
   return shared
@@ -360,12 +362,37 @@ function StarterPrepCard({
         : `${simple ? how : `1:${ratio}:${ratio}`} · ${seed} g starter + ${flour} g flour + ${water} g water = ${total} g`;
       return <>{weights}<span data-feed-cups style={{display:'block'}}>{parts}</span></>;
     }
-    if (simple) {
-      return isFr ? `${how} · ${seed} g de levain + ${flour} g de farine + ${water} g d’eau = ${total} g` : `${how} · ${seed} g starter + ${flour} g flour + ${water} g water = ${total} g`;
-    }
-    return isFr ? `1:${ratio}:${ratio} · ${seed} g de levain + ${flour} g de farine + ${water} g d’eau = ${total} g`
-      : `1:${ratio}:${ratio} · ${seed} g starter + ${flour} g flour + ${water} g water = ${total} g`;
+    void simple; void total;
+    return feedParts(seed, flour, water, ratio);
   }
+  // Round 69 (04): a feed's parts on one short line under its name and total ("Final feed · 408 g"): "136 g each · starter,
+  // flour and water" at 1:1:1, else "1:2:2 · 60 g starter, 120 g flour, 120 g water".
+  function feedParts(seed: number, flour: number, water: number, ratio: number) {
+    if (ratio === 1 && seed === flour && flour === water) return isFr ? `${seed} g de chaque · levain, farine et eau` : `${seed} g each · starter, flour and water`;
+    return isFr ? `1:${ratio}:${ratio} · ${seed} g de levain, ${flour} g de farine, ${water} g d’eau` : `1:${ratio}:${ratio} · ${seed} g starter, ${flour} g flour, ${water} g water`;
+  }
+  /** The feed's weight, said once beside its name. */
+  function feedTotal(ratio = feedRatio ?? 1, at?: Date) {
+    if (sharedStarterFeed && at && +at === sharedStarterFeed.at) return sharedStarterFeed.seed + sharedStarterFeed.flour + sharedStarterFeed.water;
+    const jar = sharedStarterFeed?.jarNeed && at && +at < sharedStarterFeed.at ? sharedStarterFeed.jarNeed
+      : jarSteps && at && +at < jarSteps.before ? jarSteps.need : null;
+    return (jar ? starterBuild(jar.mid, jar.max, ratio) : starterBuild(sourdough!.starterGramsMid, sourdough!.starterGramsMax, ratio)).total;
+  }
+  /** The shared feed's own parts (the sum of both doughs' builds). */
+  const sharedParts = (note: SharedFeedNote) => noScale
+    ? <>{feedParts(note.seed, note.flour, note.water, note.ratio)}<span data-feed-cups style={{display:'block'}}>{isFr ? `≈ ${cupsOf('starter', note.seed)} de levain + ${cupsOf('flour', note.flour)} de farine + ${displayVolume(note.water, 'water', m.units, locale)} d’eau` : `≈ ${cupsOf('starter', note.seed)} starter + ${cupsOf('flour', note.flour)} flour + ${displayVolume(note.water, 'water', m.units, locale)} water`}</span></>
+    : feedParts(note.seed, note.flour, note.water, note.ratio);
+  const feedLine = (event: StarterEvent) => sharedStarterFeed && +event.time === sharedStarterFeed.at ? sharedParts(sharedStarterFeed) : describeFeed(event.feedingRatio, event.time);
+  // The first of several feeds reads "First feed" on this card (review: "First feed · 204 g"); the last, "Final feed".
+  const shownFeeds = events.filter(event => ['refresh','intermediate_refresh','pre_mix'].includes(event.kind) && !(timesOnPlan && event.isPast));
+  const feedName = (event: StarterEvent) => shownFeeds.length > 1 && event === shownFeeds[0] && event.kind !== 'pre_mix' ? (isFr ? 'Premier rafraîchi' : 'First feed')
+    : starterFeedLabelFor(event, events, isFr) ?? eventLabels[event.kind];
+  // Round 69 (04): where the levain goes: each dough's amount, then what stays in the jar (shared: both bakes, in bake order).
+  const dests = sharedStarterFeed?.dests ?? [{ label: isFr ? 'Dans la pâte' : 'In the dough', grams: sourdough.starterGramsMid },
+    { label: isFr ? 'Reste dans le bocal' : 'Keep in the jar', grams: starterLeft, keep: true as const }];
+  const destList = <div data-starter-amount style={{display:'grid',gridTemplateColumns:'minmax(0,1fr) auto',columnGap:12,rowGap:2,fontSize:15,color:'var(--char)'}}>
+    {dests.map(d => <div key={d.label} style={{display:'contents'}}><span data-starter-dest={d.keep ? 'keep' : 'dough'} style={{minWidth:0}}>{d.label}</span><span style={{fontWeight:600,fontVariantNumeric:'tabular-nums',textAlign:'right',whiteSpace:'nowrap'}}>{jarAmount(d.grams)}</span></div>)}
+  </div>;
   const eventLabels: Record<string,string> = isFr
     ? {last_fed:'Dernier rafraîchi',refresh:'Rafraîchir',intermediate_refresh:'Rafraîchir',pre_mix:'Rafraîchi final',fridge_in:'Mettre au frigo',fridge_out:'Sortir du frigo',known_peak:'Pic observé / renseigné'}
     : {last_fed:'Last feed',refresh:'Feed',intermediate_refresh:'Feed',pre_mix:'Final feed',fridge_in:'Refrigerate',fridge_out:'Remove from fridge',known_peak:'Observed / stated peak'};
@@ -406,16 +433,9 @@ function StarterPrepCard({
       flexDirection: 'column',
       gap: '12px',
     }}>
-      <div data-starter-amount style={{fontSize:16,fontWeight:600,color:'var(--char)'}}>
-        {/* What is left in the jar after the dough takes its share (17 Nov review: "keep 22 g" of a 150 g build). */}
-        {/* Round 15 (item 5): it says where the rest stays (a shared jar read "keep the rest" as the dough's). */}
-        {/* Round 66: with a shared feed, which dough this levain goes in ("105 g goes in the pizza dough"). */}
-        {sharedStarterFeed?.dough ? (isFr ? `${jarAmount(sourdough.starterGramsMid)} vont dans ${sharedStarterFeed.dough} · ` : `${jarAmount(sourdough.starterGramsMid)} goes in ${sharedStarterFeed.dough} · `)
-          : isFr ? `${jarAmount(sourdough.starterGramsMid)} pour la pâte · ` : `${jarAmount(sourdough.starterGramsMid)} for the dough · `}{/* With a shared feed, what stays after both bakes (round 23, item 3; the Levain row says it with jarRestLine). */}{sharedStarterFeed
-          ? (isFr ? `après les deux fournées, il reste ${jarAmount(starterLeft)} dans le bocal` : `after both bakes, ${jarAmount(starterLeft)} stays in the jar`)
-          /* Round 65 (review 11): one split, "45 g for the dough · 39 g stays in the jar". */
-          : (isFr ? `${jarAmount(starterLeft)} restent dans le bocal` : `${jarAmount(starterLeft)} stays in the jar`)}
-      </div>
+      {/* Round 69 (04): no amount line above the feeds: the levain's destinations follow the final feed below ("In the dough
+          140 g", "Keep in the jar 128 g"); the card's first word is its first step. Without a schedule they lead. */}
+      {!hasSchedule && destList}
 
       {/* Round 66: the other bake uses the jar while this plan feeds it (no shared feed was possible). */}
       {jarClash && <div data-jar-clash style={{fontSize:14,color:'var(--ash)'}}>{jarClash}</div>}
@@ -423,16 +443,16 @@ function StarterPrepCard({
       {/* Scheduled timeline */}
       {hasSchedule && (
         <div style={{ display:'flex', flexDirection:'column', gap: '8px' }}>
-          {timesOnPlan && events.filter(event => ['refresh','intermediate_refresh','pre_mix'].includes(event.kind) && !event.isPast).map((event,index) => <div style={rowStyle} key={`${event.kind}:${index}`} data-starter-feed-row>
-            <div style={labelStyle}>{starterFeedLabelFor(event, events, isFr) ?? eventLabels[event.kind]}</div>
-            <div style={{...noteStyle,fontSize:14,color:'var(--char)'}} data-starter-feed-line>{sharedStarterFeed && +event.time === sharedStarterFeed.at ? sharedStarterFeed.line : describeFeed(event.feedingRatio, event.time)}</div>
+          {timesOnPlan && shownFeeds.map((event,index) => <div style={rowStyle} key={`${event.kind}:${index}`} data-starter-feed-row>
+            <div style={labelStyle}>{feedName(event)} · <span style={{fontWeight:600,fontVariantNumeric:'tabular-nums'}}>{jarAmount(feedTotal(event.feedingRatio, event.time))}</span></div>
+            <div style={{...noteStyle,fontSize:14,color:'var(--char)'}} data-starter-feed-line>{feedLine(event)}</div>
           </div>)}
           {!timesOnPlan && events.length > 0 && events.map((event,index) => <div style={rowStyle} key={`${event.kind}:${index}`}>
-            <div style={labelStyle}>{starterFeedLabelFor(event, events, isFr) ?? eventLabels[event.kind]}</div>
+            <div style={labelStyle}>{['refresh','intermediate_refresh','pre_mix'].includes(event.kind) ? <>{feedName(event)} · <span style={{fontWeight:600,fontVariantNumeric:'tabular-nums'}}>{jarAmount(feedTotal(event.feedingRatio, event.time))}</span></> : (starterFeedLabelFor(event, events, isFr) ?? eventLabels[event.kind])}</div>
             {/* Fridge steps on the plan's quarter-hour grid (round 8, S8: "8:02am"). */}
             <div style={valueStyle}>{fmtFull(starterStepShownTime(event))}</div>
             {/* The feed shared with another bake: one feed, both amounts (round 8, S6). */}
-            {['refresh','intermediate_refresh','pre_mix'].includes(event.kind) && <div style={noteStyle} data-starter-feed-line>{sharedStarterFeed && +event.time === sharedStarterFeed.at ? sharedStarterFeed.line : describeFeed(event.feedingRatio, event.time)}</div>}
+            {['refresh','intermediate_refresh','pre_mix'].includes(event.kind) && <div style={noteStyle} data-starter-feed-line>{feedLine(event)}</div>}
             {event.bellPeakTime && event.kind !== 'known_peak' && <div style={noteStyle}>{isFr ? 'Pic de ce rafraîchi ' : 'This feed peaks '}{peakAround(event.bellPeakTime, isFr, { day: true })}</div>}
             {['fridge_in','fridge_out'].includes(event.kind) && event.cardNote && <div style={noteStyle}>{event.cardNote}</div>}
           </div>)}
@@ -478,6 +498,7 @@ function StarterPrepCard({
               <div style={valueStyle}>{fmtFull(starterPeakTime)}</div>
             </div>
           )}
+          {destList}
           {!timesOnPlan && mixingTime && <div style={rowStyle}><div style={labelStyle}>{isFr ? 'Incorporer au pétrissage' : 'Use when mixing'}</div><div style={valueStyle}>{fmtFull(mixingTime)}</div><div style={noteStyle}>{predictedPeak && peakGapMinutes !== null && (Math.abs(peakGapMinutes)<=30
             // "At" only when the times agree; a mix a few minutes off the peak is "near" it (18 Nov 2026 retention).
             ? (peakGapMinutes===0 ? (isFr ? `Au pic estimé (${fmtPeakFull(predictedPeak)}).` : `At its estimated peak (${fmtPeakFull(predictedPeak)}).`)

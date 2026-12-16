@@ -25,7 +25,7 @@ import PizzaPlaceholder from './PizzaPlaceholder';
 import { SHOPPING_NOTE_FR } from '../lib/shoppingNoteTranslations';
 import { shoppingAmount } from '../lib/doughShopping';
 import { pizzaQty, shopQty, toppingOilNote } from '../utils/shopAmount';
-import { filterPizzasByCourse, stylePrepNote, type Locale, type FlavorChip } from '../lib/toppingTypes';
+import { filterPizzasByCourse, stylePrepNote, pizzaAdvanceSteps, type Locale, type FlavorChip } from '../lib/toppingTypes';
 import SelectionCoverage, { trimPicks } from './pizzaParty/SelectionCoverage';
 import BottomActions from './BottomActions';
 
@@ -406,6 +406,7 @@ function PizzaCard({ pizza, qty, locale, onQtyChange, onTap, styleKey }: {
 }) {
   const l = locale as 'en' | 'fr';
   const name = usEnglish(pizza.name[l] ?? pizza.name.en, l);
+  const advance = pizzaAdvanceSteps(pizza, styleKey, l, ing => toppingBuyName(ing, l));
 
   return (
     // Round 31, item 6 (screen reader: the card was a button holding the "+ Margherita" button): the card is a plain
@@ -446,7 +447,13 @@ function PizzaCard({ pizza, qty, locale, onQtyChange, onTap, styleKey }: {
         {/* Right: 3 rows */}
         <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: '2px' }}>
           {/* Row 2: story tagline — 2 line max */}
-          {pizza.story && (
+          {/* Round 69 (05): a pizza with a step ahead of the bake (drain the cheese 30 min ahead, pre-cook the potato) says it in
+              these two lines, so "Can I still make this?" is answered before the details; else its story. */}
+          {advance.length > 0 ? (
+            <div data-pizza-advance style={{ fontSize: '14px', color: 'var(--char)', lineHeight: 1.45, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical' as const, overflow: 'hidden' }}>
+              {advance.join(' ')}
+            </div>
+          ) : pizza.story && (
             <div style={{ fontSize: '14px', color: '#6b6058', lineHeight: 1.45, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical' as const, overflow: 'hidden' }}>
               {pizzaStory(pizza, l, styleKey)}
             </div>
@@ -456,7 +463,8 @@ function PizzaCard({ pizza, qty, locale, onQtyChange, onTap, styleKey }: {
             {/* left group shrinks + clips so the qty stepper always stays fully visible */}
             <div style={{ display: 'flex', alignItems: 'center', gap: '4px', flex: 1, minWidth: 0, overflow: 'hidden' }}>
             <span style={{ fontSize: '12px', color: 'var(--smoke)', flexShrink: 0 }}>
-              {l === 'fr' ? `${pizza.prepMinutes} min de préparation` : `${pizza.prepMinutes} min prep`}
+              {/* Round 69 (05): the hands-on time, apart from any wait ahead ("10 min active"). */}
+              {l === 'fr' ? `${pizza.prepMinutes} min de travail` : `${pizza.prepMinutes} min active`}
             </span>
             </div>
             <div style={{ display: 'flex', alignItems: 'center', gap: '4px', flexShrink: 0, marginLeft: 'auto' }} onClick={e => e.stopPropagation()}>

@@ -112,7 +112,8 @@ test('item 5: no filled button in a yeast statement ("Use X%" is secondary); the
   assert.match(output, /Keep the rest in the jar \(\$\{grams\}\) for next time/);
   assert.match(output, /Gardez le reste dans le bocal \(\$\{grams\}\) pour la prochaine fois/);
   assert.match(output, /After both bakes, \$\{grams\} stays in the jar/);
-  assert.match(output, /after both bakes, \$\{jarAmount\(starterLeft\)\} stays in the jar/);
+  // Round 69 (04): the card's rest is its last destination row, "Keep in the jar 128 g" (sharedFeedDestinations).
+  assert.match(output, /isFr \? 'Reste dans le bocal' : 'Keep in the jar'/);
   assert.match(output, /jarRestLine\(locale === 'fr', wStr\(starterLeft\), !!sharedStarterFeed\)/);
 });
 

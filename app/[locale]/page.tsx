@@ -4,7 +4,8 @@ import { minutesPerPizza } from '../utils/partyPacing';
 import { flourWaterBasis } from '../utils/flourWaterLine';
 import { barStepTitle } from '../utils/barStepTitle';
 import { useState, useMemo, useEffect, useLayoutEffect, useRef, useCallback, useSyncExternalStore } from 'react';
-import {usePageTop} from '../hooks/usePageTop';
+import {usePageTop,pageBarsBottom,type PageAnchor} from '../hooks/usePageTop';
+import {rememberPlace,findPlace,type AnchorMemo} from '../utils/pageAnchor';
 import * as React from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslations, useLocale } from 'next-intl';
@@ -50,7 +51,7 @@ import { isPanPizzaStyle } from '../utils/panPizza';
 import { buildPlanCalendar, calendarBakeId, downloadPlanCalendar, exportedSteps, hasExportedPlan, keyPlanEvents, readExportedSteps, writeExportedSteps, type PlanCalendarEvent } from '../utils/planCalendar';
 import { leanBreadPreheatMin, leanBreadBake } from '../utils/leanBreadBake';
 import { sharedOvenFor, ovenBackTitle } from '../utils/sharedOven';
-import { sharedStarterFeedFor, jarFeedsAhead, jarClashWith, jarHandoverFor, starterEventsWithHandover, type JarFeed, sharedFeedLine, starterEventsWithSharedFeed, savedStarterUse, carriedJarRecords, starterStepShownTime, withStarterTakeOut, type StarterUse } from '../utils/sharedStarter';
+import { sharedStarterFeedFor, jarFeedsAhead, jarClashWith, jarHandoverFor, starterEventsWithHandover, type JarFeed, sharedFeedLine, sharedFeedDestinations, starterEventsWithSharedFeed, savedStarterUse, carriedJarRecords, starterStepShownTime, withStarterTakeOut, type StarterUse } from '../utils/sharedStarter';
 import { scalePicks, allPicksBaked } from '../utils/pizzaPicks';
 import { bakeTitleName } from '../utils/bakeTitle';
 import { setPercent } from '../utils/yeastMeasure';
@@ -1210,6 +1211,8 @@ export default function Home() {
   const [replanRequested,setReplanRequested]=useState(false);
   /** Bumped by "Start now": Preparation opens the Start Dough step (round 26, B1.2). */
   const [openMixRequest,setOpenMixRequest]=useState(0);
+  /** Round 69 (01): Preparation or Baking & serving opens the step planned nearest this time (a home row's step). */
+  const [guideOpenAt,setGuideOpenAt]=useState<{at:number;n:number}|null>(null);
   const [executionClock,setExecutionClock]=useState(()=>Date.now());
   useEffect(()=>{const refresh=()=>setExecutionClock(Date.now());const visible=()=>{if(document.visibilityState==='visible')refresh();};const timer=setInterval(refresh,30000);window.addEventListener('focus',refresh);document.addEventListener('visibilitychange',visible);return()=>{clearInterval(timer);window.removeEventListener('focus',refresh);document.removeEventListener('visibilitychange',visible);};},[]);
   const [timingOverrides, setTimingOverrides] = useState<TimingOverrides>({});
@@ -1511,6 +1514,11 @@ export default function Home() {
   // Round 64: the Recipe keeps the scroll it had when its link opened Preparation; Back to Recipe returns there.
   const recipeScrollRef = useRef<number|null>(null);
   const pageScrollRestore = useRef<number|null>(null);
+  /** Round 69 (01): a landing asked by a named task (a home row, Start now), taken by the first page it matches. */
+  const pendingLanding = useRef<{match:(key:string)=>boolean;anchor:PageAnchor;at:number}|null>(null);
+  /** Round 69 (02): per bake, where the baker left the Recipe (the row tapped, else the first row under the bars). */
+  const recipePlaces = useRef(new Map<string,AnchorMemo>());
+  const shownPageKey = useRef('');
   // Round 61 (item 15, Julien: a step opened from the Recipe's plan read "‹ Courses"): Preparation opened from Your plan
   // goes back to the Recipe; any other way in keeps the section order (Shopping list).
   const [prepFromRecipe, setPrepFromRecipe] = useState(false);
@@ -1524,7 +1532,19 @@ export default function Home() {
   const [executionClash, setExecutionClash] = useState(false);
   // Resume mid-bake opens the guide, where the due step is, not the page last viewed (16 Nov retention review).
   const resumeToNow = useRef(false);
-  const rowOpensStep = useRef(false);
+  /** The time of the step a home row names (round 68 (02); round 69 (01): any step, not only the mix), or false. */
+  const rowOpensStep = useRef<number|false>(false);
+  /** Round 69 (01): entered from a named task (a home row, "Start now"), Preparation lands on the step it opens: its
+   *  card under the bake bar, its name, time, Step done and first detail in view; the schedule above by scrolling up.
+   *  Opening never ticks. The navigator sheet's entry keeps the overview. */
+  const landOnOpenStep = () => {
+    pendingLanding.current = {at: Date.now(), match: key => key.startsWith('protocol:') || key.startsWith('service:'), anchor: {fallback: 0, find: () => {
+      const open = Array.from(document.querySelectorAll<HTMLElement>('[id^="bake-step-"]')).find(el => el.getClientRects().length > 0);
+      // The step's own title (its name and time) under the bar, so its first detail shows above the bottom bar too.
+      const title = open?.previousElementSibling instanceof HTMLElement ? open.previousElementSibling : open?.closest<HTMLElement>('section[data-guide-step]');
+      return title ? {el: title, offset: 4} : null;
+    }}};
+  };
   const toppingsAfterOpen = useRef(false);
   // Bake again: what the baker wrote last time, shown once on the new recipe (16 Nov retention review).
   const [previousNote, setPreviousNote] = useState('');
@@ -2829,7 +2849,10 @@ export default function Home() {
   const jarRecords = carriedJarRecords(sharedStarter, sharedStarterPair?.other) as StarterFeedRecord[];
   // Round 66: the shared line in grams, as the feed rows beside it (Dana read "10.8 oz: 6 oz …" over "27 g starter + 54 g
   // flour"); the jar's feeds before it with the leading bake's amounts on both bakes; and where this dough's levain goes.
-  const sharedFeedNote = sharedStarter ? {jarNeed:sharedStarter.leaderNeed,dough:bakeType==='pizza'?(locale==='fr'?'la pâte à pizza':'the pizza dough'):(locale==='fr'?'la pâte à pain':'the bread dough'),at:sharedStarter.at,line:sharedFeedLine(sharedStarter,locale==='fr',g=>`${g} g`,(own,other)=>twinBakeWhen(own,[other],locale)),seed:sharedStarter.build.seed,flour:sharedStarter.build.flour,water:sharedStarter.build.water,ratio:sharedStarter.ratio,keep:sharedStarter.keep,otherName:sharedStarter.leads?sharedStarter.second.name:sharedStarter.first.name} : null;
+  const sharedFeedNote = sharedStarter ? {jarNeed:sharedStarter.leaderNeed,dough:bakeType==='pizza'?(locale==='fr'?'la pâte à pizza':'the pizza dough'):(locale==='fr'?'la pâte à pain':'the bread dough'),at:sharedStarter.at,line:sharedFeedLine(sharedStarter,locale==='fr',g=>`${g} g`,(own,other)=>twinBakeWhen(own,[other],locale)),seed:sharedStarter.build.seed,flour:sharedStarter.build.flour,water:sharedStarter.build.water,ratio:sharedStarter.ratio,keep:sharedStarter.keep,otherName:sharedStarter.leads?sharedStarter.second.name:sharedStarter.first.name,
+    // Round 69 (04): where the final feed goes, by oven time ("9:00am loaf 140 g", "Keep in the jar 128 g").
+    dests:sharedFeedDestinations(sharedStarter,locale==='fr',(own,other)=>{if(own==null)return '';const d=new Date(own);const same=other!=null&&new Date(other).toDateString()===d.toDateString();
+      return same?formatClock(d,locale):`${d.toLocaleDateString(locale==='fr'?'fr-FR':enDateTag(),{weekday:'short'})} ${formatClock(d,locale)}`;})} : null;
   // Flour is authoritative in this mode. Keep equipment and portion displays
   // aligned with the canonical formula, including enriched ingredients/yeast.
   const flourModeRecipe = tab==='custom' ? advancedRecipe : recipe;
@@ -2850,6 +2873,8 @@ export default function Home() {
     return guideStarterEvents.filter(event => !event.isPast && !(event as {jar?:boolean}).jar && ['refresh','intermediate_refresh','pre_mix'].includes(event.kind))
       .reduce((sum, event) => sum + starterBuild(mid, max, (sharedStarter&&+event.time===sharedStarter.at?sharedStarter.ratio:undefined) ?? event.feedingRatio ?? nextFeedRatio).flour, 0);
   }, [tab, advancedRecipe, recipe, yeastType, guideStarterEvents, sharedStarter, nextFeedRatio]);
+  const sharedFeedFlourKey = sharedStarter ? `${sharedStarter.ratio}:${sharedStarter.build.flour}` : '';
+  const sharedFeedFlour = useMemo(() => sharedFeedFlourKey ? { ratio: Number(sharedFeedFlourKey.split(':')[0]), flour: Number(sharedFeedFlourKey.split(':')[1]) } : null, [sharedFeedFlourKey]);
   const starterFeedFlourName = locale === 'fr' ? 'Farine pour les rafraîchis du levain' : 'Flour for the starter feeds';
   // Round 49 (3): the oil the steps put in the trays or pans (focaccia, pan pizza, Roman tray), one figure per piece.
   const trayOilFor = (cr: {totalDough?: number} | null | undefined): TrayOil | undefined => {
@@ -2864,9 +2889,13 @@ export default function Home() {
     const items = buildDoughShoppingItems({ recipe: cr, yeastType: yeastType ?? 'instant', locale, units, flourName: flourShoppingName(styleKey ?? '', locale, flourChosen ? 'custom' : 'simple', flourBlend, !cr.preferment && !cr.sourdough, prefersBroiler()), feedsListed: starterFeedFlour > 0, simple: tab === 'simple', measure, trayOil: trayOilFor(cr) });
     // Round 47 (4): with Cups on, the feeds' flour carries its cups too, weight first.
     if (starterFeedFlour > 0) { const vol = measure === 'noScale' ? volumeText('flour', Math.round(starterFeedFlour), units, locale) : null;
-      items.push({ tickKey: 'dough_starter_feeds', name: starterFeedFlourName, amount: displayWeight(Math.round(starterFeedFlour), units, locale), ...(vol ? { hint: vol.charAt(0).toLowerCase() + vol.slice(1) } : {}) }); }
+      // Round 69 (04): with one final feed for two bakes, each list buys its part of that feed's flour and says so.
+      const share = sharedFeedFlour && cr.sourdough ? (() => { const own = starterBuild(cr.sourdough.starterGramsMid, cr.sourdough.starterGramsMax ?? cr.sourdough.starterGramsMid, sharedFeedFlour.ratio).flour;
+        return locale === 'fr' ? `dont ${own} g sur les ${sharedFeedFlour.flour} g du rafraîchi final commun` : `incl. ${own} g of the shared final feed’s ${sharedFeedFlour.flour} g`; })() : null;
+      const hint = [vol ? vol.charAt(0).toLowerCase() + vol.slice(1) : null, share].filter(Boolean).join(' · ');
+      items.push({ tickKey: 'dough_starter_feeds', name: starterFeedFlourName, amount: displayWeight(Math.round(starterFeedFlour), units, locale), ...(hint ? { hint } : {}) }); }
     return items;
-  }, [tab, advancedRecipe, recipe, yeastType, locale, units, styleKey, flourChosen, flourBlend, starterFeedFlour, starterFeedFlourName, measure, numItems]);
+  }, [tab, advancedRecipe, recipe, yeastType, locale, units, styleKey, flourChosen, flourBlend, starterFeedFlour, starterFeedFlourName, measure, numItems, sharedFeedFlour]);
 
   const sandwichDoughIngredients = useMemo(() => {
     const cr = tab === 'custom' ? advancedRecipe : recipe;
@@ -3478,7 +3507,7 @@ export default function Home() {
     resumeToNow.current=false;
     // Round 68 (02): a home row opens the step it names, in Preparation, whatever page the bake was left on (it reopened
     // "Which pizzas?"); nothing is ticked. Its ⋯ sheet keeps the way back to the toppings.
-    const named=rowOpensStep.current;rowOpensStep.current=false;
+    const namedAt=rowOpensStep.current;rowOpensStep.current=false;const named=namedAt!==false;
     if(toppingsAfterOpen.current){toppingsAfterOpen.current=false;openDestination('batch');openToppingsStep();return;}
     const now=Date.now();
     // Under way once anything of the plan is due: a preferment or a starter feed counts, not only the mix.
@@ -3494,8 +3523,13 @@ export default function Home() {
     const oven=markedPhase?markedPhase==='cooking':!!eatTime&&+eatTime-90*60_000<=now;
     // Without a saved snapshot the guide's first report settles it (below).
     if(!markedPhase){resumeSectionPending.current=true;window.setTimeout(()=>{resumeSectionPending.current=false;},4000);}
-    const markedTitle=mark?plan!.steps.find(step=>step.step===mark.step)?.title??'':'';
-    if(named&&!oven&&!mixExecution&&/^(Start Dough|Pétrir la pâte|Autolyse|Mix flour|Mélangez)/.test(markedTitle))setOpenMixRequest(n=>n+1);
+    // Round 69 (01): the row's own step opens (the step planned nearest its time, in its section), whatever it is.
+    const rowStepPhase=named&&plan?[...plan.steps].sort((a,b)=>Math.abs(a.at-namedAt)-Math.abs(b.at-namedAt))[0]?.phase:undefined;
+    if(named){
+      setGuideOpenAt({at:namedAt,n:Date.now()});
+      if(rowStepPhase==='cooking'){if(destination!=='service'){setServiceView('dough');openDestination('service');}return;}
+      if(rowStepPhase){if(destination!=='protocol'){setProtocolView('dough');openDestination('protocol');}return;}
+    }
     if(destination===(oven?'service':'protocol'))return;
     if(oven){setServiceView('dough');openDestination('service');}
     else{setProtocolView('dough');openDestination('protocol');}
@@ -4179,7 +4213,34 @@ export default function Home() {
     : destination === 'organisation'
       ? `organisation:${modeChosen}:${tab}:${setupOverview}:${tab === 'simple' ? activeStep : advancedStep}:${equipmentPanel}`
       : `${destination}:${destination === 'batch' ? batchView : destination === 'protocol' ? protocolView : destination === 'service' ? serviceView : ''}:${companionVisible ? companionPhase : ''}`;
-  const takePageReturn = useCallback(()=>{const y=pageScrollRestore.current;pageScrollRestore.current=null;return y;},[]);
+  const takePageReturn = useCallback((key:string):number|PageAnchor|null=>{
+    const prev=shownPageKey.current;shownPageKey.current=key;
+    const y=pageScrollRestore.current;pageScrollRestore.current=null;
+    if(y!==null)return y;
+    // Round 69 (01): a named task lands on its step, opened, under the bake bar.
+    const land=pendingLanding.current;
+    if(land&&Date.now()-land.at>8000)pendingLanding.current=null;
+    else if(land&&land.match(key)){pendingLanding.current=null;return land.anchor;}
+    // Round 69 (02): back from Pizzas (or a pizza's details) or the Shopping list, the Recipe opens on the row it was left
+    // from, at the same height, once the layout settles; a recipe changed meanwhile lands on the nearest surviving row.
+    if(key.startsWith('recipe:')&&/^(batch:fillings|shopping:)/.test(prev)){
+      const memo=recipePlaces.current.get(currentJournalId()??'draft');
+      if(memo)return {find:()=>findPlace(memo),fallback:memo.scrollY};
+    }
+    return null;
+  },[]);
+  // Round 69 (02): every tap on the Recipe remembers its place for this bake (the last one is where the baker left from).
+  useEffect(()=>{
+    const onTap=(event:Event)=>{
+      if(!shownPageKey.current.startsWith('recipe:'))return;
+      const root=document.querySelector('[data-navigation-page]');
+      if(!root)return;
+      const memo=rememberPlace(event.target instanceof Element?event.target:null,root,pageBarsBottom());
+      if(memo)recipePlaces.current.set(currentJournalId()??'draft',memo);
+    };
+    document.addEventListener('click',onTap,true);
+    return()=>document.removeEventListener('click',onTap,true);
+  },[]);
   usePageTop(visiblePageKey, takePageReturn);
   // Round 37 (C.md 3.6, screen readers): the document title follows the screen, its visible page title first.
   const baseTitleRef = useRef<string | null>(null);
@@ -6755,7 +6816,7 @@ export default function Home() {
           fr={fr} method={commercialMethod} plannedAt={promptedPrepAt} now={executionClock} execution={execution} mixLeadMs={mixLeadMs}
           superseded={(!!guideClock&&guideClock.kind==='now'&&guideClock.at>(execution?execution.actualAt:promptedPrepAt+60_000))||laterStepBegun(execution?execution.actualAt:promptedPrepAt)}
           preparing={destination==='protocol'&&protocolView==='dough'} ovenDue={!!guideClock?.cooking} onMade={markPreparationMade} onNotYet={requestFreshPlan}
-          onRecipe={()=>openDestination('recipe')} onNext={()=>{if(commercialMethod==='none')setOpenMixRequest(n=>n+1);setProtocolView('dough');openDestination('protocol');}}
+          onRecipe={()=>openDestination('recipe')} onNext={()=>{if(commercialMethod==='none'){setOpenMixRequest(n=>n+1);landOnOpenStep();}setProtocolView('dough');openDestination('protocol');}}
           onUndo={()=>{setExecution(undefined);saveSession(buildSessionPayload({execution:undefined}));}}
         />}
 
@@ -6764,7 +6825,7 @@ export default function Home() {
           execution={mixExecution?{...mixExecution,method:'none',inFridge:false,prefHours:0}:undefined}
           superseded={(!!guideClock&&guideClock.kind==='now'&&guideClock.at>(mixExecution?mixExecution.actualAt:promptedMixAt+60_000))||laterStepBegun(mixExecution?mixExecution.actualAt:promptedMixAt)}
           preparing={destination==='protocol'&&protocolView==='dough'} ovenDue={!!guideClock?.cooking} onMade={at=>markMixMade(at)} onNotYet={requestRemainingMixPlan}
-          onRecipe={()=>openDestination('recipe')} onNext={()=>{setOpenMixRequest(n=>n+1);setProtocolView('dough');openDestination('protocol');}}
+          onRecipe={()=>openDestination('recipe')} onNext={()=>{setOpenMixRequest(n=>n+1);landOnOpenStep();setProtocolView('dough');openDestination('protocol');}}
           onUndo={()=>{setMixExecution(undefined);setExecutionClash(false);saveSession(buildSessionPayload({mixExecution:undefined,executionClash:false}));}}
         />}
 
@@ -6791,8 +6852,15 @@ export default function Home() {
             // Baked and not rated: the row's action is the rating (20 Nov 2026 round 6, Thomas).
             // Round 67 (13): two lines, the bake (its name, the baker's own kept as typed, and the quantity: "Pizza night · 2
             // trays") then what comes next, short, with its day and time ("Start Dough · Wed 1:30pm" / « Pétrir · mer. 13h30 »).
-            const count = jarEntries.length > 1 || day ? '' : bakeCount(row.entry.bakeType, row.entry.styleKey, row.entry.numItems, fr);
-            const text = [day && day[0].toUpperCase() + day.slice(1), name, count].filter(Boolean).join(' · ');
+            // Round 69 (0, owner): the quantity is always said ("Wed 7:30pm · Roman tray pizza · 2 trays"); at 320 px the
+            // weekday goes before the quantity does ("7:30pm · Roman tray pizza · 2 trays"), then the name shortens.
+            const count = jarEntries.length > 1 ? '' : bakeCount(row.entry.bakeType, row.entry.styleKey, row.entry.numItems, fr);
+            const Day = day && day[0].toUpperCase() + day.slice(1);
+            const text = [Day, name, count].filter(Boolean).join(' · ');
+            // A day alone (bakes on different days) is what tells them apart: it stays, and the name shortens.
+            const clock = Day && /\d/.test(Day) ? Day.replace(/^\S+\s+/, '') : Day;
+            const lineVariants = [text, ...(clock && clock !== Day ? [[clock, name, count].filter(Boolean).join(' · ')] : []),
+              <span key="short" style={{display: 'flex', minWidth: 0}}><span style={{minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis'}}>{[clock, name].filter(Boolean).join(' · ')}</span>{count && <span style={{flexShrink: 0}}>{`\u00a0· ${count}`}</span>}</span>];
             const next = row.rate ? (fr ? 'Noter' : 'Rate') : row.label ? barStepTitle(row.label) : '';
             // The name and step may shorten; the time never does (320–390 px, 18 Nov 2026 retention round 4).
             const removedHere = journalRemoval && index === removedRowIndex ? [<RemovedUndo key="removed" entry={journalRemoval.entry} onUndo={undoRemovedBake}/>] : [];
@@ -6809,11 +6877,11 @@ export default function Home() {
               data-live-rate={row.rate ? true : undefined}
               onClick={() => {
                 if (row.rate) { setJournalEntryRequest({ id: row.entry.id, n: Date.now() }); return; }
-                answerWelcomeBack(); resumeToNow.current = true; rowOpensStep.current = true;
+                answerWelcomeBack(); resumeToNow.current = true; rowOpensStep.current = row.at; landOnOpenStep();
                 // The bake already in this browser's draft resumes from it (it may be a second ahead of its entry).
                 if (row.entry.id === currentJournalId() && pendingSession?.recipeGenerated) { const own = loadSession(); acceptCurrentSessionStorage(); if (own) { applySession(own); return; } }
                 void openJournalEntry(row.entry, false);
-              }}>{/* Round 42: the name may wrap to a second line, never cut; the time beside it never shortens; one action (⋯), no →. */}<span data-live-text style={{minWidth: 0, flex: '1 1 auto', display: 'block'}}><span className="bh-one-line" style={{display: 'block', fontWeight: 700}}>{text}</span><span style={{display: 'flex', minWidth: 0, gap: 8, fontWeight: 400}}>{/* Round 68 (02): the time first, then the step it opens, then where it goes: "1:30pm  Start Dough →". */}{when && <span data-live-time style={{flexShrink: 0, whiteSpace: 'nowrap', fontWeight: 700}}>{when}</span>}{next && <span className="bh-one-line" data-live-step style={{minWidth: 0}}>{next}</span>}{!row.rate && <span aria-hidden="true" style={{flexShrink: 0, marginLeft: 'auto'}}>→</span>}</span></span></button>
+              }}>{/* Round 42: the name may wrap to a second line, never cut; the time beside it never shortens; one action (⋯), no →. */}<span data-live-text style={{minWidth: 0, flex: '1 1 auto', display: 'block'}}><FitLine as="span" data-live-name="" variants={lineVariants} style={{fontWeight: 700}}/><span style={{display: 'flex', minWidth: 0, gap: 8, fontWeight: 400}}>{/* Round 68 (02): the time first, then the step it opens, then where it goes: "1:30pm  Start Dough →". */}{when && <span data-live-time style={{flexShrink: 0, whiteSpace: 'nowrap', fontWeight: 700}}>{when}</span>}{next && <span className="bh-one-line" data-live-step style={{minWidth: 0}}>{next}</span>}{!row.rate && <span aria-hidden="true" style={{flexShrink: 0, marginLeft: 'auto'}}>→</span>}</span></span></button>
               <button type="button" data-live-more={row.entry.id} aria-label={fr ? `Options pour ${rowName}` : `Options for ${rowName}`} onClick={() => setJournalEntryRequest({ id: row.entry.id, n: Date.now() })}
                 style={{flex: '0 0 44px', minWidth: 44, minHeight: 48, padding: 0, border: 'none', background: 'transparent', color: 'var(--smoke)', font: 'inherit', fontSize: 20, lineHeight: 1, cursor: 'pointer'}}><span aria-hidden="true">⋯</span></button></div>{rowLine}</div>];
           })}
@@ -7515,7 +7583,7 @@ export default function Home() {
                 {destination==='protocol'&&eatTime&&prepOverview&&<PreparationTimingSummary calendarOutdated={calendarOutdated} clash={executionClash||preparationBusy} clashText={planClashText} nightLine={entryNightView('preparation')} fr={fr} locale={locale} startAt={firstRecipeAction} startLabel={firstRecipeActionLabel} bakeAt={eatTime} helperAt={coveredFridgeRemovalAt} onAdjustTiming={editRecipeTiming} onAddToCalendar={addPlanToCalendar} afterMix={recordedMixAt!==undefined?{mixAt:recordedMixAt,onApply:moveBakeAfterMix}:undefined}/>}
                 <BakeGuide
                   pizzaDiameterCm={bakeType==='pizza'?pizzaDiameter:undefined} trayCm={trayGiven} onStarterCheck={editRecipeTiming} takeOutNote={shortOutLine??undefined} measure={measure}
-                  onStarterFed={event=>tickStarterFeed(event,true)} onStarterFedAt={(event,at)=>updateStarterAfterMissedFeed(at,event)} onMixDoneAt={recordMixAt} openMixRequest={openMixRequest} onStepCount={setPrepStepCount} maestroFacts={maestroFactsLine} onStarterUnfed={event=>tickStarterFeed(event,false)} starterFedTimes={starterFedTimes} starterFeedRecords={shownFeedRecords}
+                  onStarterFed={event=>tickStarterFeed(event,true)} onStarterFedAt={(event,at)=>updateStarterAfterMissedFeed(at,event)} onMixDoneAt={recordMixAt} openMixRequest={openMixRequest} openAtRequest={guideOpenAt??undefined} onStepCount={setPrepStepCount} maestroFacts={maestroFactsLine} onStarterUnfed={event=>tickStarterFeed(event,false)} starterFedTimes={starterFedTimes} starterFeedRecords={shownFeedRecords}
                   preparationMade={!!execution} mixingMade={!!mixExecution||execution?.method==='none'} onMixComplete={!isUnleavened?recordGuideMix:undefined} onPreparationComplete={!isUnleavened&&yeastType!=='sourdough'&&prefermentType!=='none'?done=>{if(done)markPreparationMade(plannedPreparationAt,true);else if(!mixExecution){setExecution(undefined);saveSession(buildSessionPayload({execution:undefined}));}}:undefined}
                   onBackToRecipe={()=>openDestination('recipe')}
                   backSection={destination==='service'?{label:fr?'Retour à la préparation':'Back to Preparation',onClick:()=>{setProtocolView('dough');openDestination('protocol');}}:prepFromRecipe?{label:fr?'Retour à la recette':'Back to Recipe',onClick:()=>{pageScrollRestore.current=recipeScrollRef.current;openDestination('recipe');}}:{label:fr?'Retour aux courses':'Back to Shopping list',onClick:()=>openDestination('shopping')}}
@@ -8406,7 +8474,7 @@ export default function Home() {
                 {destination==='protocol'&&eatTime&&prepOverview&&<PreparationTimingSummary calendarOutdated={calendarOutdated} clash={executionClash||preparationBusy} clashText={planClashText} nightLine={entryNightView('preparation')} fr={fr} locale={locale} startAt={firstRecipeAction} startLabel={firstRecipeActionLabel} bakeAt={eatTime} helperAt={coveredFridgeRemovalAt} onAdjustTiming={editRecipeTiming} onAddToCalendar={addPlanToCalendar} afterMix={recordedMixAt!==undefined?{mixAt:recordedMixAt,onApply:moveBakeAfterMix}:undefined}/>}
                 <BakeGuide
                   pizzaDiameterCm={bakeType==='pizza'?pizzaDiameter:undefined} trayCm={trayGiven} onStarterCheck={editRecipeTiming} takeOutNote={shortOutLine??undefined} measure={measure}
-                  onStarterFed={event=>tickStarterFeed(event,true)} onStarterFedAt={(event,at)=>updateStarterAfterMissedFeed(at,event)} onMixDoneAt={recordMixAt} openMixRequest={openMixRequest} onStepCount={setPrepStepCount} maestroFacts={maestroFactsLine} onStarterUnfed={event=>tickStarterFeed(event,false)} starterFedTimes={starterFedTimes} starterFeedRecords={shownFeedRecords}
+                  onStarterFed={event=>tickStarterFeed(event,true)} onStarterFedAt={(event,at)=>updateStarterAfterMissedFeed(at,event)} onMixDoneAt={recordMixAt} openMixRequest={openMixRequest} openAtRequest={guideOpenAt??undefined} onStepCount={setPrepStepCount} maestroFacts={maestroFactsLine} onStarterUnfed={event=>tickStarterFeed(event,false)} starterFedTimes={starterFedTimes} starterFeedRecords={shownFeedRecords}
                   preparationMade={!!execution} mixingMade={!!mixExecution||execution?.method==='none'} onMixComplete={!isUnleavened?recordGuideMix:undefined} onPreparationComplete={!isUnleavened&&yeastType!=='sourdough'&&prefermentType!=='none'?done=>{if(done)markPreparationMade(plannedPreparationAt,true);else if(!mixExecution){setExecution(undefined);saveSession(buildSessionPayload({execution:undefined}));}}:undefined}
                   onBackToRecipe={()=>openDestination('recipe')}
                   backSection={destination==='service'?{label:fr?'Retour à la préparation':'Back to Preparation',onClick:()=>{setProtocolView('dough');openDestination('protocol');}}:prepFromRecipe?{label:fr?'Retour à la recette':'Back to Recipe',onClick:()=>{pageScrollRestore.current=recipeScrollRef.current;openDestination('recipe');}}:{label:fr?'Retour aux courses':'Back to Shopping list',onClick:()=>openDestination('shopping')}}

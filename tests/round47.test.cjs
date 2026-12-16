@@ -111,7 +111,9 @@ test('4: no scale: feeds, Use now and the shopping list carry cups; no "Weigh" w
   assert.match(guide, /\+\(measure === 'noScale' \? feedCups\(eventSeed, eventPart\) : ''\)/);
   assert.match(guide, /\['water','milk','salt','oil','sugar','flour','starter'\] as const/);
   assert.match(page, /row\.id === 'starter_feed_flour' \? 'flour'/);
-  assert.match(page, /tickKey: 'dough_starter_feeds', name: starterFeedFlourName, amount: [^\n]*hint: vol/);
+  // Round 69 (04): the hint joins the cups and the shared feed's part.
+  assert.match(page, /const hint = \[vol \? vol\.charAt\(0\)\.toLowerCase\(\) \+ vol\.slice\(1\) : null, share\]/);
+  assert.match(page, /tickKey: 'dough_starter_feeds', name: starterFeedFlourName, amount: [^\n]*hint/);
   for (const re of [/'Measure the flour and water\.'/, /'Divide the dough' : 'Weigh dough and divide'/, /'Measure each flour according/, /measure === 'noScale' \? 'Measure' : 'Weigh'/])
     assert.match(guide, re);
   assert.match(read('app/utils/panPizza.ts'), /noScale \? 'Divide the dough'/);
