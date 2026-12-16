@@ -100,12 +100,14 @@ for(const lang of ['en','fr']){
   expect(st.recipeGenerated).toBeFalsy(); // nothing applied until a choice
   await noOverflow(page);
  });
- test(`${lang}: a pizza with an advance step says it on its card; "min active"; same card height`,async({page})=>{
+ test(`${lang}: a pizza's prep badge carries its lead on one line; the description stays; same card height`,async({page})=>{
   await boot(page,{at:SGT('2026-12-15T22:38'),lang,store:roman});await resume(page,fr);
   await toSection(page,/^Pizzas/);
   const card=page.locator('[data-pizza-card]',{hasText:fr?'Romarin':'Rosmarino'}).first();await card.scrollIntoViewIfNeeded();
-  await expect(card.locator('[data-pizza-advance]')).toHaveText(fr?'Mozzarella fraîche au lait de vache à égoutter 30 min avant. Pomme de terre en fines tranches à précuire.':'Drain the fresh cow’s-milk mozzarella 30 min ahead. Pre-cook the thinly sliced potato.');
-  await expect(card).toContainText(fr?'10 min de travail':'10 min active');
+  const badge=card.locator('[data-pizza-prep]');
+  await expect(badge.locator('[data-fit-level]')).toHaveText(fr?/^10 min( de travail)? · (égoutter )?30 min avant$/:/^10 min( active)? · (drain )?30 min ahead$/);
+  expect(await badge.evaluate(el=>el.scrollWidth<=el.clientWidth+0.5&&el.getBoundingClientRect().height<22)).toBe(true); // one line, not cut
+  await expect(card).toContainText(fr?'Fines tranches de pomme de terre':'Thin potato slices'); // the story stays
   const hs=await page.locator('[data-pizza-card]').evaluateAll(cs=>cs.map(c=>Math.round(c.getBoundingClientRect().height)));
   expect(Math.max(...hs)).toBeLessThanOrEqual(274); // round 68's card, no taller
   await noOverflow(page);

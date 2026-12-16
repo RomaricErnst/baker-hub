@@ -464,13 +464,15 @@ export function filterPizzasByCourse(pizzas: Pizza[], course: 'savoury' | 'sweet
   });
 }
 
-/** Round 69 (05, review "Show the advance prep before selection"): the topping steps that decide whether a pizza can still
- *  be made, from the ingredients' own preparation notes for this style (no new data): a note that takes 20 minutes or
- *  more ahead (draining, salting, a sauce to simmer), or one that cooks the topping before it goes on (pre-roast, sauté,
- *  par-cook…). Longest lead first, at most two, relative to the bake ("30 min ahead"): the bake order is not known yet.
- *  Empty when every topping goes on as it is. */
-export function pizzaAdvanceSteps(p: Pick<Pizza, 'ingredients'>, styleKey: string | undefined, l: 'en' | 'fr', nameOf: (ing: Ingredient) => string): string[] {
-  const steps: { lead: number; text: string }[] = [];
+/** Round 69 (05, review "Show the advance prep before selection"; coordinator: the description stays, the lead goes in the
+ *  prep badge): the one topping step that decides whether a pizza can still be made, from the ingredients' own
+ *  preparation notes for this style (no new data): the longest lead among notes that take 20 minutes or more ahead
+ *  (draining, salting, a sauce to simmer) or that cook the topping first (pre-roast, sauté, par-cook…). A cook step with
+ *  no lead of its own is "pre-cook". Relative to the bake (the order of the pizzas is not known on the card). `full` is
+ *  the badge's tail ("drain 30 min ahead" / « égoutter 30 min avant »), `short` the narrow form ("30 min ahead"); null
+ *  when every topping goes on as it is. */
+export function pizzaAdvanceLead(p: Pick<Pizza, 'ingredients'>, styleKey: string | undefined, l: 'en' | 'fr'): { full: string; short: string; lead: number } | null {
+  let best: { lead: number; kind: 'drain' | 'cook' | 'make' | 'prep' } | null = null;
   const seen = new Set<string>();
   for (const ing of p.ingredients) {
     if (!ing || seen.has(ing.id)) continue;
@@ -484,17 +486,16 @@ export function pizzaAdvanceSteps(p: Pick<Pizza, 'ingredients'>, styleKey: strin
     const cooks = !raw && /pre-?roast|pre-?cook|par-?cook|sauté|saute|fry|roast|simmer|grill|blanch|wilt|cook (?:fully|it|the|until)|must be pre/.test(en);
     const drains = /drain|pat dry|salt \d|salt,? (?:drain|20)/.test(en);
     if (t < 20 && !cooks) continue;
-    // The shopping name without its buying note ("(drained weight)"), and a sauce that is cooked is made, not cooked twice.
-    const raw0 = nameOf(ing).replace(/\s*\([^)]*\)\s*$/, '').replace(/^cooked /i, '').replace(/ cuite?s?$/i, '');
     // A sauce or paste is made ahead, not pre-cooked.
-    const made = /sauce|paste|pâte|reduction|réduction/i.test(raw0);
-    const name = /^[A-Z][a-z]+ [A-Z]/.test(raw0) || /^(San|Parmigiano|Pecorino|Gorgonzola|Grana|Taleggio)\b/.test(raw0) ? raw0 : raw0.charAt(0).toLowerCase() + raw0.slice(1);
-    const Name = raw0.charAt(0).toUpperCase() + raw0.slice(1);
-    const ahead = t >= 20;
-    const text = l === 'fr'
-      ? cooks ? (ahead || made ? `${Name} à préparer${t ? ` ${t} min` : ''} avant.` : `${Name} à précuire.`) : drains ? `${Name} à égoutter ${t} min avant.` : `${Name} à préparer ${t} min avant.`
-      : cooks ? (ahead || made ? `Make the ${name}${t ? ` ${t} min` : ''} ahead.` : `Pre-cook the ${name}.`) : drains ? `Drain the ${name} ${t} min ahead.` : `Prepare the ${name} ${t} min ahead.`;
-    steps.push({ lead: t, text });
+    const made = /sauce|paste|reduction/i.test(ing.name.en);
+    const kind = cooks ? (made ? 'make' : 'cook') : drains ? 'drain' : 'prep';
+    if (!best || t > best.lead) best = { lead: t, kind };
   }
-  return steps.sort((a, b) => b.lead - a.lead).slice(0, 2).map(s => s.text);
+  if (!best) return null;
+  const { lead, kind } = best;
+  const verb = l === 'fr' ? { drain: 'égoutter', cook: 'précuire', make: 'préparer', prep: 'préparer' }[kind] : { drain: 'drain', cook: 'pre-cook', make: 'make', prep: 'prepare' }[kind];
+  // Under 20 minutes the note's time is the cooking itself, not a lead: the verb alone ("pre-cook", "make ahead").
+  if (lead < 20) { const v = kind === 'make' ? (l === 'fr' ? 'préparer à l’avance' : 'make ahead') : verb; return { full: v, short: v, lead: 0 }; }
+  const ahead = l === 'fr' ? `${lead} min avant` : `${lead} min ahead`;
+  return { full: `${verb} ${ahead}`, short: ahead, lead };
 }

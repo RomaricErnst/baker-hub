@@ -25,7 +25,8 @@ import PizzaPlaceholder from './PizzaPlaceholder';
 import { SHOPPING_NOTE_FR } from '../lib/shoppingNoteTranslations';
 import { shoppingAmount } from '../lib/doughShopping';
 import { pizzaQty, shopQty, toppingOilNote } from '../utils/shopAmount';
-import { filterPizzasByCourse, stylePrepNote, pizzaAdvanceSteps, type Locale, type FlavorChip } from '../lib/toppingTypes';
+import FitLine from './FitLine';
+import { filterPizzasByCourse, stylePrepNote, pizzaAdvanceLead, type Locale, type FlavorChip } from '../lib/toppingTypes';
 import SelectionCoverage, { trimPicks } from './pizzaParty/SelectionCoverage';
 import BottomActions from './BottomActions';
 
@@ -406,7 +407,8 @@ function PizzaCard({ pizza, qty, locale, onQtyChange, onTap, styleKey }: {
 }) {
   const l = locale as 'en' | 'fr';
   const name = usEnglish(pizza.name[l] ?? pizza.name.en, l);
-  const advance = pizzaAdvanceSteps(pizza, styleKey, l, ing => toppingBuyName(ing, l));
+  const advance = pizzaAdvanceLead(pizza, styleKey, l);
+  const active = l === 'fr' ? `${pizza.prepMinutes} min de travail` : `${pizza.prepMinutes} min active`;
 
   return (
     // Round 31, item 6 (screen reader: the card was a button holding the "+ Margherita" button): the card is a plain
@@ -447,13 +449,7 @@ function PizzaCard({ pizza, qty, locale, onQtyChange, onTap, styleKey }: {
         {/* Right: 3 rows */}
         <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: '2px' }}>
           {/* Row 2: story tagline — 2 line max */}
-          {/* Round 69 (05): a pizza with a step ahead of the bake (drain the cheese 30 min ahead, pre-cook the potato) says it in
-              these two lines, so "Can I still make this?" is answered before the details; else its story. */}
-          {advance.length > 0 ? (
-            <div data-pizza-advance style={{ fontSize: '14px', color: 'var(--char)', lineHeight: 1.45, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical' as const, overflow: 'hidden' }}>
-              {advance.join(' ')}
-            </div>
-          ) : pizza.story && (
+          {pizza.story && (
             <div style={{ fontSize: '14px', color: '#6b6058', lineHeight: 1.45, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical' as const, overflow: 'hidden' }}>
               {pizzaStory(pizza, l, styleKey)}
             </div>
@@ -462,14 +458,16 @@ function PizzaCard({ pizza, qty, locale, onQtyChange, onTap, styleKey }: {
           <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
             {/* left group shrinks + clips so the qty stepper always stays fully visible */}
             <div style={{ display: 'flex', alignItems: 'center', gap: '4px', flex: 1, minWidth: 0, overflow: 'hidden' }}>
-            <span style={{ fontSize: '12px', color: 'var(--smoke)', flexShrink: 0 }}>
-              {/* Round 69 (05): the hands-on time, apart from any wait ahead ("10 min active"). */}
-              {l === 'fr' ? `${pizza.prepMinutes} min de travail` : `${pizza.prepMinutes} min active`}
-            </span>
+            {/* Round 69 (05): the hands-on time ("10 min active") and the one step ahead of the bake that decides whether
+                the pizza can still be made ("· drain 30 min ahead"), one line, its narrow form "· 30 min ahead". */}
+            <FitLine as="span" data-pizza-prep="" style={{ fontSize: '12px', color: 'var(--smoke)', minWidth: 0, flex: '1 1 auto' }}
+              variants={advance ? [`${active} · ${advance.full}`, `${active} · ${advance.short}`, `${pizza.prepMinutes} min · ${advance.short}`] : [active]}
+              spoken={advance ? `${active} · ${advance.full}` : undefined} />
             </div>
             <div style={{ display: 'flex', alignItems: 'center', gap: '4px', flexShrink: 0, marginLeft: 'auto' }} onClick={e => e.stopPropagation()}>
-              <button type="button" aria-label={`− ${name}`} aria-hidden={qty > 0 ? undefined : true} tabIndex={qty > 0 ? undefined : -1} style={{ ...S.qtyBtn, visibility: qty > 0 ? 'visible' : 'hidden' }} onClick={e => onQtyChange(-1, e)}>−</button>
-              <span style={{ fontSize: '15px', fontWeight: 600, color: 'var(--char)', minWidth: '20px', textAlign: 'center', visibility: qty > 0 ? 'visible' : 'hidden' }}>{qty}</span>
+              {/* Round 69 (05): no room held for "−" and the count before a pizza is chosen, so the prep badge keeps its words. */}
+              <button type="button" aria-label={`− ${name}`} aria-hidden={qty > 0 ? undefined : true} tabIndex={qty > 0 ? undefined : -1} style={{ ...S.qtyBtn, display: qty > 0 ? undefined : 'none' }} onClick={e => onQtyChange(-1, e)}>−</button>
+              <span style={{ fontSize: '15px', fontWeight: 600, color: 'var(--char)', minWidth: '20px', textAlign: 'center', display: qty > 0 ? undefined : 'none' }}>{qty}</span>
               <button type="button" aria-label={`+ ${name}`} style={S.qtyBtn} onClick={e => onQtyChange(1, e)}>+</button>
             </div>
           </div>

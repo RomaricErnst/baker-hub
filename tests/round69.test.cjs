@@ -9,7 +9,7 @@ const read=f=>fs.readFileSync(path.join(__dirname,'..',f),'utf8');
 const J=require('../app/utils/sharedStarter.ts');
 const {starterBuild}=require('../app/utils/starterBuild.ts');
 const {PIZZAS}=require('../app/lib/toppingDatabase.ts');
-const {pizzaAdvanceSteps}=require('../app/lib/toppingTypes.ts');
+const {pizzaAdvanceLead}=require('../app/lib/toppingTypes.ts');
 
 test('0: a home row always names its quantity; at 320 px the weekday goes first, never the quantity', () => {
   const page=read('app/[locale]/page.tsx');
@@ -78,15 +78,17 @@ test('04: a shared final feed says where it goes: each dough\'s levain by oven t
   a.doesNotMatch(ro,/goes in \$\{sharedStarterFeed\.dough\}/); // the amount line above the feeds is gone
 });
 
-test('05: a pizza card names its advance step, from the ingredients\' own notes; "min active"', () => {
+test('05 (coordinator): the description stays; the prep badge carries the one decisive lead', () => {
   const p=PIZZAS.find(x=>x.id==='patate_rosmarino');
-  a.deepEqual(pizzaAdvanceSteps(p,'roman','en',i=>i.name.en),['Drain the fresh cow’s-milk mozzarella 30 min ahead.','Pre-cook the thinly sliced potato.']);
-  a.deepEqual(pizzaAdvanceSteps(p,'roman','fr',i=>i.name.fr),['Mozzarella fraîche au lait de vache à égoutter 30 min avant.','Pomme de terre en fines tranches à précuire.']);
+  a.deepEqual(pizzaAdvanceLead(p,'roman','en'),{full:'drain 30 min ahead',short:'30 min ahead',lead:30});
+  a.deepEqual(pizzaAdvanceLead(p,'roman','fr'),{full:'égoutter 30 min avant',short:'30 min avant',lead:30});
+  a.equal(pizzaAdvanceLead(PIZZAS.find(x=>x.id==='teglia_patata_provola'),'roman','en').full,'pre-cook'); // a cook step with no lead of its own
   // Cooked at service, never ahead: an egg cooked separately, halloumi grilled and added after baking, labneh never cooked.
-  for(const id of ['bismarck','halloumi_zaatar','zaatar_labneh'])a.deepEqual(pizzaAdvanceSteps(PIZZAS.find(x=>x.id===id),'neapolitan','en',i=>i.name.en),[],id);
-  // A sauce is made ahead, never "pre-cook the cooked sauce".
-  for(const x of PIZZAS)for(const l of ['en','fr'])for(const line of pizzaAdvanceSteps(x,'neapolitan',l,i=>i.name[l]))a.doesNotMatch(line,/(?:cook the cooked|précuire.*cuite|cuite à)/i,x.id);
+  for(const id of ['bismarck','halloumi_zaatar','zaatar_labneh'])a.equal(pizzaAdvanceLead(PIZZAS.find(x=>x.id===id),'neapolitan','en'),null,id);
+  // A cooking time under 20 min is not a lead: no "pre-cook 5 min ahead".
+  for(const x of PIZZAS)for(const l of ['en','fr']){const r=pizzaAdvanceLead(x,'neapolitan',l);if(r&&/\d/.test(r.full))a.ok(r.lead>=20,x.id);}
   const sel=read('app/components/ToppingSelector.tsx');
   a.match(sel,/`\$\{pizza\.prepMinutes\} min active`/);a.match(sel,/`\$\{pizza\.prepMinutes\} min de travail`/);
-  a.match(sel,/data-pizza-advance/);
+  a.match(sel,/variants=\{advance \? \[`\$\{active\} · \$\{advance\.full\}`, `\$\{active\} · \$\{advance\.short\}`, `\$\{pizza\.prepMinutes\} min · \$\{advance\.short\}`\] : \[active\]\}/);
+  a.doesNotMatch(sel,/data-pizza-advance/); // the two description lines are the story again
 });
