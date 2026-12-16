@@ -79,9 +79,10 @@ test.describe('item 3 · home rows',()=>{
   await reopen(page,'2026-11-21T09:45:00Z','/fr');
   await shot(page,'rows-fr-320');
   const sat=page.locator('[data-live-bake="sat"]');
+  // Round 69 (0, owner): twin rows name their quantity too.
   // Saturday 9:45: the final rise (a wait) is under way; the next thing to do is the oven at 11:15.
-  await expect(sat).toHaveAttribute('aria-label','Sam. · Baguettes · Préchauffer le four 11h15');
-  await expect(page.locator('[data-live-bake="sun"]')).toHaveAttribute('aria-label','Dim. · Baguettes · Pétrir la pâte dim. 7h00');
+  await expect(sat).toHaveAttribute('aria-label','Sam. · Baguettes · 2 baguettes · Préchauffer le four 11h15');
+  await expect(page.locator('[data-live-bake="sun"]')).toHaveAttribute('aria-label','Dim. · Baguettes · 2 baguettes · Pétrir la pâte dim. 7h00');
   // Ordered by that time, and the time fully on screen.
   await expect(page.locator('[data-live-bake]').first()).toHaveAttribute('data-live-bake','sat');
   for(const id of ['sat','sun']){

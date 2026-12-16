@@ -92,7 +92,9 @@ for(const lang of ['en','fr']){
    await expect(rows.filter({hasText:fr?/^\s*(\S+ )?8h30/:/^\s*(\S+ )?8:30am/})).toHaveCount(0);
    await expect(card).not.toContainText(fr?'13 nov.':'13 Nov');
    // One feed, both amounts.
-   await expect(card.locator('[data-starter-feed-line]').filter({hasText:fr?/^Rafraîchir 1:1:1 pour les deux fournées · \d+\s*g\s*:\s*\d+\s*g pour Campagne, \d+\s*g pour .+$/:/^Feed 1:1:1 for both bakes · \d+ g: \d+ g for Campagne, \d+ g for .+$/})).toHaveCount(1);
+   // Round 69 (04): one feed, then where it goes: both doughs (the campagne by its own name) and the jar.
+   await expect(card.locator('[data-starter-dest="dough"]')).toHaveCount(2);
+   await expect(card.locator('[data-starter-dest="dough"]').filter({hasText:/^Campagne$/})).toHaveCount(1);
    await card.scrollIntoViewIfNeeded();
    await shot(page,`r8-follower-starter-card-${lang}`);
    // The levain build's flour (this dough's share of the shared feed) is what the list buys for the feeds:
@@ -116,7 +118,8 @@ for(const lang of ['en','fr']){
    await expect(page.getByText(fr?/Avez-vous rafraîchi/:/Have you fed/)).toHaveCount(0);
    await section(page,lang,fr?'Préparation':'Preparation');
    const feed=page.getByRole('button',{name:fr?/^Rafraîchi final.*8h15/:/^Final feed.*8:15am/}).first(); // round 66: the feed before mixing is "Final feed"
-   await feed.tap();
+   // Round 69 (01): the home row already landed on this feed, opened; a tap would close it.
+   if(!(await page.locator('[id^="bake-step-"]:visible').count()))await feed.tap();
    const done=page.getByRole('checkbox',{name:fr?'Étape faite':'Step done'}).first();
    await expect(done).toBeChecked();
    await shot(page,`r8-follower-feed-carried-${lang}`);
@@ -135,7 +138,8 @@ for(const lang of ['en','fr']){
    await expect(page.locator('[data-recipe-plan-steps] li[data-key-time]').filter({hasText:fr?/^\s*(\S+ )?8h30\s*Rafraîchi final/:/^\s*(\S+ )?8:30am\s*Final feed/})).toHaveCount(1); // round 66: the feed before mixing is "Final feed"
    // Round 60 (g): the jar line's « entre deux fournées » (between bakes) is not the shared feed's « les deux fournées ».
    await expect(card).not.toContainText(/both bakes|les deux fournées/);
-   await expect(card.locator('[data-starter-feed-line]').first()).toHaveText(/^1:1:1 · \d+ g /);
+   await expect(card.locator('[data-starter-feed-line]').first()).toHaveText(fr?/^\d+\s?g de chaque · levain, farine et eau$/:/^\d+ g each · starter, flour and water$/); // round 69 (04)
+   await expect(card.locator('[data-starter-dest="dough"]')).toHaveText(fr?'Dans la pâte':'In the dough');
   });
  });
 

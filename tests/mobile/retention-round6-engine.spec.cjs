@@ -93,7 +93,7 @@ test.describe('Thomas: pizza kneaded after work',()=>{
   // The shortest warm-up is for shaped balls (none in this plan); the later bake is the one that takes the dough
   // out at 19h00, when he is free: 2 h before the bake (1 h rest after shaping, then the proof while the oven heats).
   await expect(options).toHaveCount(2);
-  await expect(options.nth(0)).toContainText(/^\S+ 21h00/); // round 68 (03): the day and time lead
+  await expect(options.nth(0)).toContainText(/^\S+ \d+ \S+ · 21h00/); // round 68 (03): the day and time lead; round 69 (03): the full date, as Keep
   await expect(options.nth(0)).toContainText('Sortie du frigo à 19h00');
   await expect(options.nth(0)).toContainText('2 h pour se réchauffer');
   await expect(options.nth(1)).toContainText(/20h30/); // round 68 (03): Keep leads with its time

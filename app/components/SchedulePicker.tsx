@@ -9420,7 +9420,8 @@ function FermentedSchedulePicker({ onPlanSearchingChange, starterLocationAnswere
     {clashSpan&&<span data-clash-span style={{display:'block',fontSize:15,color:'var(--ash)'}}>{clashSpan}</span>}{ovenClause&&<span style={{display:'block'}}>{ovenClause}.</span>}</>:null;
   /** An option's day and time, the time on the right edge, the same on every option ("Ven. 18 déc.      19h30"). */
   const whenRow=(at:Date,data:Record<string,string>)=>{const full=fmtCardDT(at,isFr);const cut=full.lastIndexOf(' · ');
-    return <strong {...data} aria-label={capFirst(full)} style={{display:'flex',justifyContent:'space-between',gap:12}}><span>{capFirst(cut>0?full.slice(0,cut):full)}</span><span style={{whiteSpace:'nowrap'}}>{cut>0?full.slice(cut+3):''}</span></strong>;};
+    // The words read as one date ("Fri 18 Dec · 7:30pm"), the separator hidden on screen.
+    return <strong {...data} style={{display:'flex',justifyContent:'space-between',gap:12}}><span>{capFirst(cut>0?full.slice(0,cut):full)}{cut>0&&<span className="bh-visually-hidden"> · </span>}</span><span style={{whiteSpace:'nowrap'}}>{cut>0?full.slice(cut+3):''}</span></strong>;};
   /** What an option's plan meets: "Clear of work and sleep" when none of its steps falls in a busy time, else the count. */
   const optionWords=(key:string)=>{const m=sheetLineModels?.lines.get(key);if(!m)return null;
     if(m.busyCount>0)return busyStepsLine(m,sheetLineModels!.busy,isFr?'fr':'en',sheetLineModels!.scale,m.busyCount);
@@ -9588,7 +9589,8 @@ function FermentedSchedulePicker({ onPlanSearchingChange, starterLocationAnswere
           {(()=>{
             // Round 25: a bake its levers plan says what changed ("Feed 1:2:2 the evening before, a little more levain").
             const changed=leverLine(simpleSuggestion);
-            if(changed)return <small style={{display:'block',fontWeight:400}} data-suggest-levers>{changed}</small>;
+            // Round 69 (03): and what it clears, as every option says it.
+            if(changed){const clear=optionWords(`bake:${+simpleSuggestion.bake}`);return <small style={{display:'block',fontWeight:400}}><span data-suggest-levers>{changed}</span>{clear&&<span data-option-busy>{` · ${clear}`}</span>}</small>;}
             // A different day needs its reason; otherwise say what the move frees.
             const dayDiff=Math.round((new Date(simpleSuggestion.bake).setHours(0,0,0,0)-new Date(pendingEatTime).setHours(0,0,0,0))/86400000);
             const laterH=(+simpleSuggestion.bake-+pendingEatTime)/3600000;

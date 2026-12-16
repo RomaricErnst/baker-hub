@@ -112,9 +112,10 @@ for(const lang of ['en','fr']){
    await expect(page.getByRole('button',{name:fr?'Au réfrigérateur':'In the fridge',exact:true})).toHaveCount(0);
    await generate(page,fr,'2026-11-27T11:30');
    const loafCard=await starterCard(page,fr);
-   const both=fr?/Rafraîchir 1:1:1 pour les deux fournées · \d+\s*g\s*:\s*\d+\s*g pour les pizzas, \d+\s*g pour/:/Feed 1:1:1 for both bakes · \d+\s*g: \d+\s*g for the pizzas, \d+\s*g for/;
-   await expect(loafCard.locator('[data-starter-feed-line]').filter({hasText:both})).toHaveCount(1);
-   const keepOf=async card=>(await card.locator('[data-starter-amount]').first().innerText()).match(/(\d+)\s*g (?:stays in the jar|dans le bocal)/)[1]; // round 23: "after both bakes, N g stays in the jar"
+   // Round 69 (04): the shared feed is said by where it goes: both doughs' levain, then the jar's rest (one number).
+   const both=async card=>expect(card.locator('[data-starter-dest="dough"]')).toHaveCount(2);
+   await both(loafCard);
+   const keepOf=async card=>(await card.locator('[data-starter-amount]').first().innerText()).match(/(?:Keep in the jar|Reste dans le bocal)\s*(\d+)\s*g/)[1];
    const loafKeep=await keepOf(loafCard);
    // The jar still serves the pizzas: no "return it to the fridge" line under a shared feed.
    await expect(loafCard.getByText(fr?/remettez-le au frigo/:/return it to the fridge/)).toHaveCount(0);
@@ -129,7 +130,7 @@ for(const lang of ['en','fr']){
    const pizzaCard=await starterCard(again,fr);
    // Round 43: the take-out is a row of Your plan's line (the card keeps the amounts). Round 64: the plan's first key time.
    await expect(again.locator('[data-recipe-plan-steps] li[data-key-time]').filter({hasText:fr?/Sortir le levain/:/(Take (the )?starter|Starter) out of the fridge/})).toHaveCount(1);
-   await expect(pizzaCard.locator('[data-starter-feed-line]').filter({hasText:both})).toHaveCount(1);
+   await both(pizzaCard);
    expect(await keepOf(pizzaCard)).toBe(loafKeep);
    await shot(again,`r11-pizza-shared-${lang}`);
   });

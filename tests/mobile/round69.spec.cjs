@@ -92,8 +92,8 @@ for(const lang of ['en','fr']){
   await expect(sheet.locator('[data-clash-heading]')).toHaveText(fr?/^\d étapes pendant le travail$/:/^\d steps during work$/);
   await expect(sheet.locator('[data-clash-span]')).toHaveText(fr?'Vendredi · 9h–18h':'Friday · 9am–6pm');
   await expect(sheet.locator('[data-clash-steps] summary')).toHaveText(fr?/^Voir les \d étapes$/:/^See the \d steps$/);
-  await expect(sheet.locator('[data-keep-when]')).toHaveAttribute('aria-label',fr?/^Ven\. 18 déc\. · 14h00$/:/^Fri 18 Dec · 2:00pm$/);
-  await expect(sheet.locator('[data-suggest-when]').first()).toHaveAttribute('aria-label',fr?/^Ven\. 18 déc\. · \d+h\d\d$/:/^Fri 18 Dec · \d+:\d\d[ap]m$/);
+  await expect(sheet.locator('[data-keep-when]')).toHaveText(fr?/^Ven\. 18 déc\. · 14h00$/:/^Fri 18 Dec · 2:00pm$/);
+  await expect(sheet.locator('[data-suggest-when]').first()).toHaveText(fr?/^Ven\. 18 déc\. · \d+h\d\d$/:/^Fri 18 Dec · \d+:\d\d[ap]m$/);
   await expect(sheet.locator('[data-option-line]')).toHaveCount(0); // the cost is said once, above
   for(const sel of ['[data-suggest-when]','[data-simple-keep-all]','[data-decision-sheet-close]']){const b=await sheet.locator(sel).first().boundingBox();expect(b.y+b.height).toBeLessThanOrEqual(480);}
   const st=await page.evaluate(()=>JSON.parse(localStorage.getItem('bh_session_v1')||'{}'));

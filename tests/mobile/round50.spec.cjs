@@ -160,8 +160,8 @@ test.describe('round 50 (en-US, Chicago)',()=>{
   await expect(sheet).toBeVisible({timeout:60000});
   await expect(page.locator('[data-searching-bakes]')).toHaveCount(0,{timeout:90000});
   const offer=sheet.locator('[data-simple-accept]');
-  await expect(offer).toContainText(/^Wed 7:(15|30)pm/); // round 68 (03): the day and time lead
-  await expect(offer.locator('[data-option-busy]')).toHaveText('No steps while you sleep or at work');
+  await expect(offer).toContainText(/^Wed [^·]+ · 7:(15|30)pm/); // round 68 (03): the day and time lead; round 69 (03): the full date
+  await expect(offer.locator('[data-option-busy]')).toHaveText(/clear of work and sleep$/); // round 69 (03)
   await expect(sheet.locator('[data-simple-keep-all], [data-simple-keep]').first()).toContainText('Wed Dec 16 · 5:00pm'); // round 68 (03)
   await page.screenshot({path:test.info().outputPath('r50-chicago-sheet.png')});
   await offer.tap();

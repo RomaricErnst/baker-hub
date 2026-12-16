@@ -93,12 +93,14 @@ for(const lang of ['en','fr']){
    // The sentence counts; the steps sit behind See which; one link back.
    await page.getByRole('button',{name:fr?'Générer ma recette':'Generate my recipe',exact:true}).tap();
    const sheet=page.locator('[data-decision-sheet]');
-   await expect(sheet.locator('[data-simple-decision] > p').first()).toHaveText(L(/^\d+ steps fall in your weekday daytime \(9am–6pm\)\.$/,/^\d+ étapes tombent pendant vos journées en semaine \(9h–18h\)\.$/),{timeout:30000});
+   // Round 69 (03): the count is the heading, the day and hours under it; "See the 4 steps".
+   await expect(sheet.locator('[data-clash-heading]')).toHaveText(L(/^\d+ steps during work$/,/^\d+ étapes pendant le travail$/),{timeout:30000});
+   await expect(sheet.locator('[data-clash-span]')).toHaveText(L(/ · 9am–6pm$/,/ · 9h–18h$/));
    const which=sheet.locator('[data-clash-steps]');
-   await expect(which.locator('summary')).toHaveText(L('See which','Voir lesquelles'));
-   const n=Number((await sheet.locator('[data-simple-decision] > p').first().textContent()).match(/\d+/)[0]);
+   const n=Number((await sheet.locator('[data-clash-heading]').textContent()).match(/\d+/)[0]);
+   await expect(which.locator('summary')).toHaveText(L(`See the ${n} steps`,`Voir les ${n} étapes`));
    await which.locator('summary').tap();await expect(which.locator('li')).toHaveCount(n);
-   await expect(sheet.locator('[data-simple-keep-all] small:not([data-option-busy])')).toHaveText(L(`I keep this time and handle the ${n} steps.`,`Je garde cet horaire et j’assure les ${n} étapes.`)); // round 68 (03)
+   await expect(sheet.locator('[data-simple-keep-all] small:not([data-option-busy])')).toHaveText(L(new RegExp(`^I keep this time and handle the ${n}\\ssteps\\.$`),new RegExp(`^Je garde cet horaire et j’assure les ${n}\\sétapes\\.$`))); // round 68 (03); round 69: a no-break space
    await expect(sheet.locator('[data-choose-another-time]')).toHaveCount(0);
    await expect(sheet.locator('.bh-back-action')).toHaveCount(1);
    await expect(sheet.locator('[data-decision-sheet-close]')).toHaveText(L('Back to the bake time','Retour à l’heure de cuisson'));
