@@ -58,6 +58,34 @@ for(const lang of ['en','fr']){
   await expect(state).toHaveText(fr?/^En cours · (Maintenant|Ensuite) : /:/^Live · (Now|Next): /);
   await expect(page.locator('[data-preview-next]')).toHaveCount(0);
  });
+ test(`${lang}: Start now on the preview's first step records the start at the tap; Preparation is live`,async({page})=>{
+  // Owner (16 Dec 2026 22:58): the preview's first card has one quiet Start now (secondary, 44 px); no other tick.
+  const t0=SGT('2026-12-15T22:38');
+  await boot(page,{at:t0,lang});
+  if(!(await page.locator('[data-recipe-plan]:visible').count()))await toSection(page,fr?/^Recette/:/^Recipe/);
+  await page.locator('[data-plan-all-prep]').tap();
+  const state=page.locator('[data-prep-state]');
+  await expect(state).toHaveAttribute('data-prep-state','preview',{timeout:20000});
+  const steps=page.locator('[data-guide-step][data-guide-phase="preparation"]');
+  // Only the first step offers it, and only once opened.
+  await steps.first().locator('button').first().tap();
+  const start=page.locator('[data-preview-start]');
+  await expect(start).toHaveCount(1);
+  await expect(start).toHaveText(fr?'Commencer maintenant':'Start now');
+  expect((await start.boundingBox()).height).toBeGreaterThanOrEqual(44);
+  await expect(page.locator('[data-step-done]')).toHaveCount(0);
+  const before=await page.evaluate(()=>Date.now());
+  await start.tap();
+  await expect(state).toHaveAttribute('data-prep-state','live',{timeout:20000});
+  await expect(page.locator('[data-preview-start]')).toHaveCount(0);
+  await expect(page.locator('[data-preview-next]')).toHaveCount(0);
+  const rec=await page.evaluate(()=>{const s=JSON.parse(localStorage.getItem('bh_session_v1')||'{}');return (s.mixExecution??s.execution)?.actualAt??null;});
+  expect(rec).not.toBeNull();
+  expect(rec).toBeGreaterThanOrEqual(before);
+  expect(rec-before).toBeLessThan(60000);
+  expect(rec).toBeLessThan(SGT('2026-12-16T13:30'));
+  await noOverflow(page);
+ });
  test(`${lang}: Baking & serving before the oven's time is a preview; no paper in the oven`,async({page})=>{
   await boot(page,{at:SGT('2026-12-15T22:38'),lang});
   await toSection(page,fr?/^Cuisson/:/^Baking/);

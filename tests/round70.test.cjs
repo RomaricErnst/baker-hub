@@ -151,3 +151,13 @@ test('2: a longer batch mix never adds a night step where a plan without it exis
   a.equal(nightSteps(1),0);
   a.equal(nightSteps(3),0);
 });
+
+test('A (owner, 16 Dec 22:58): the preview\'s first step offers Start now, recorded at the tap; nothing else ticks', () => {
+  const g=read('app/components/BakeGuide.tsx');
+  a.match(g,/planPreview && previewStart && !done && \(action \?\? !passive\) && <button type="button" data-preview-start onClick=\{\(\) => \{ const t = Date\.now\(\); if \(onDoneAt\) onDoneAt\(t\); else onDone\(\); \}\}/);
+  a.match(g,/\.\.\.SECONDARY_CTA, width: 'auto', minHeight: 44/);
+  a.match(g,/\{fr \? 'Commencer maintenant' : 'Start now'\}/);
+  a.match(g,/previewStart: s === previewFirstStep/);
+  // Step done stays hidden in a preview.
+  a.match(g,/!preview && !planPreview && !batchCompletion && !held && !lateHere && \(action \?\? !passive\) && lateAsk === null && !earlyAsk && <label data-step-done/);
+});

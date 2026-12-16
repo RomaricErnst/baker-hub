@@ -493,7 +493,7 @@ const LANDING_OPEN_AHEAD_MS = 2 * 3600000;
 
 // ── Step card ────────────────────────────────────────
 function StepCard({
-  number, displayNumber = number, icon, title, time, duration, open, done, overview = false, onToggle, onDone, children, divRef, final = false, completeLabel, batchCompletion = false, preview = false, onReturnCurrent, onPrevious, onNext, hidden = false, stepPhase = 'preparation', after, previousLabel, nextLabel, passive = false, overviewNote, noteClosedOnly = false, mark, anchor = false, action, held = false, finishLeadH, lateMixAfterH, doneAt, doneStated = false, doneReplacesTime = false, onDoneTimeChange, until, onDoneAt, folded = false, lateQuestion,
+  number, displayNumber = number, icon, title, previewStart = false, time, duration, open, done, overview = false, onToggle, onDone, children, divRef, final = false, completeLabel, batchCompletion = false, preview = false, onReturnCurrent, onPrevious, onNext, hidden = false, stepPhase = 'preparation', after, previousLabel, nextLabel, passive = false, overviewNote, noteClosedOnly = false, mark, anchor = false, action, held = false, finishLeadH, lateMixAfterH, doneAt, doneStated = false, doneReplacesTime = false, onDoneTimeChange, until, onDoneAt, folded = false, lateQuestion,
 }: {
   number: number; displayNumber?: number; icon: React.ReactNode; title: string; overview?: boolean; totalSteps?: number;
   externalProgress?: boolean; hidden?: boolean; stepPhase?: 'preparation' | 'cooking'; previousLabel?: string; nextLabel?: string;
@@ -522,6 +522,8 @@ function StepCard({
   /** A timed action (mix, preferment, starter feed) recorded at a time the baker gives. A tap more than 15 minutes
    *  after the planned time asks which it was (round 26, owner B1): "Done at 5:30pm (as planned)" or "Done just now". */
   onDoneAt?: (at: number) => void;
+  /** The preview's first step: one quiet "Start now" that records the start at the tap (owner, 16 Dec 2026). */
+  previewStart?: boolean;
   /** The mix's own length (hours): a late "Done just now" ends the mix at the tap (round 28, H1). */
   finishLeadH?: number;
   /** Round 55: a mix that starts with an autolyse is asked about this many hours after its start. */
@@ -644,6 +646,7 @@ function StepCard({
         {/* "Step done" near the top of the open step, full size (round 26, B1.5: an 18 px box below long panels was
             missed, and the one tapped belonged to whatever step had opened). The bottom bar keeps back and forward only. */}
         {/* Round 46 (B, D4): a wait has nothing to tick; a step opened early keeps a plain tick (never blocked). */}
+        {planPreview && previewStart && !done && (action ?? !passive) && <button type="button" data-preview-start onClick={() => { const t = Date.now(); if (onDoneAt) onDoneAt(t); else onDone(); }} style={{ ...SECONDARY_CTA, width: 'auto', minHeight: 44, padding: '8px 14px', margin: '-4px 0 12px' }}>{fr ? 'Commencer maintenant' : 'Start now'}</button>}
         {!preview && !planPreview && !batchCompletion && !held && !lateHere && (action ?? !passive) && lateAsk === null && !earlyAsk && <label data-step-done data-step-done-plain={early || undefined} className="bh-step-done" style={early ? {display:'inline-flex',alignItems:'center',gap:10,fontSize:15,fontWeight:400,minHeight:44,padding:0,margin:'-4px 0 12px',border:0,background:'transparent',color:D.ash,cursor:'pointer'} : {display:'inline-flex',alignItems:'center',gap:10,fontSize:15,fontWeight:600,minHeight:44,padding:'0 14px',margin:'-4px 0 12px',border:`1.5px solid ${done ? D.sage : D.border}`,borderRadius:12,background:'var(--card, #fff)',color:D.char,cursor:'pointer'}}>
               <input type="checkbox" checked={done} onChange={tap} title={done ? (fr ? 'Annuler cette étape' : 'Undo this step') : (fr ? 'Marquer comme terminée' : 'Mark as completed')} style={{width:22,height:22,margin:0,accentColor:D.terra}}/>
               {fr ? 'Étape faite' : 'Step done'}
@@ -1649,6 +1652,8 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
   const guidePreview = !!phase && !!guideMark && !guideMark.started && Number.isFinite(previewFirstAt) && !clockSteps().some(st => st.done)
     && !(previewFirstAt <= Date.now() + 60000 || Math.round(previewFirstAt / 900000) * 900000 <= Date.now());
   const previewStartAt = guidePreview ? previewFirstAt : null;
+  // Owner (16 Dec 2026): the preview's first step offers "Start now"; it records the start at the tap and the guide is live.
+  const previewFirstStep = guidePreview ? Math.min(...clockSteps().filter(st => st.at === previewFirstAt).map(st => st.step)) : 0;
   // Home names each bake under way by this guide's own step and time (18 Nov 2026 retention round 3: rows
   // named plan labels, in another language, for steps already ticked). Kept with the bake's ticks.
   const planSnapshot = progressScope && loadedProgressKey === progressKey && stepTimesCtx
@@ -1946,6 +1951,7 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
       // Round 46 (B): a row opens in place; tapping the open row closes it.
       onToggle: () => { if (shownInList && currentStep === 0 && overviewOpens(s)) { pinnedOpen.current = 0; setOpenRow(-1); } else navigateGuideStep(s); },
       // A timed action tapped late asks which it was (round 26, B1.2); the time the baker gives is recorded as stated.
+      previewStart: s === previewFirstStep,
       onDoneAt: (() => {
         const record = actionDone ? undefined
           : starterFeed && onStarterFedAt ? (at: number) => onStarterFedAt(starterFeed, at)
