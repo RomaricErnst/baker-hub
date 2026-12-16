@@ -64,14 +64,14 @@ for(const lang of ['en','fr']){
   await boot(page,{at:SGT('2026-12-15T22:38'),lang,store:roman});await resume(page,fr);
   if(!(await page.locator('[data-recipe-plan]:visible').count()))await toSection(page,fr?/^Recette/:/^Recipe/);
   const folds=page.locator('[data-key-folds]').first();await folds.scrollIntoViewIfNeeded();await folds.tap();
-  const add=page.locator('[data-add-fillings]').first();await add.scrollIntoViewIfNeeded();await page.waitForTimeout(300);
+  const add=page.locator('[data-add-fillings]').first();await add.evaluate(el=>el.scrollIntoView({block:'center'}));await page.waitForTimeout(300); // in view above the bottom bar, as a finger finds it
   const y0=(await add.boundingBox()).y;
   await add.tap();await page.locator('[data-pizza-open]').first().tap();await page.waitForTimeout(600);await page.keyboard.press('Escape');
   await page.getByRole('button',{name:fr?/Retour à la recette/:/Back to Recipe/}).first().tap();await page.waitForTimeout(1800);
   expect(Math.abs((await page.locator('[data-add-fillings]').first().boundingBox()).y-y0)).toBeLessThan(6);
   await expect(page.locator('[data-key-folds]').first()).toHaveAttribute('aria-expanded','true'); // the folds stay open
   // The Shopping list: the folds row it was left from.
-  await folds.tap();await folds.tap();const f0=(await folds.boundingBox()).y;
+  await folds.evaluate(el=>el.scrollIntoView({block:'center'}));await folds.tap();await folds.tap();const f0=(await folds.boundingBox()).y;
   await page.locator('[data-recipe-next]').first().tap();await page.waitForTimeout(800);
   await page.getByRole('button',{name:fr?/Retour à la recette/:/Back to Recipe/}).first().tap();await page.waitForTimeout(1800);
   expect(Math.abs((await page.locator('[data-key-folds]').first().boundingBox()).y-f0)).toBeLessThan(6);
