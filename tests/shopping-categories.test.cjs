@@ -64,8 +64,8 @@ test('pizza poultry shopping keeps cooked targets and gives cut-specific purchas
  for(const locale of ['en','fr']){
   const chicken=buildShoppingList({bbq_chicken:2,teriyaki_chicken:1},locale,'neapolitan').sections.flatMap(s=>s.items).find(i=>i.id==='grilled_chicken');
   assert.equal(chicken.totalAmount,360); // recipe remains cooked meat, not purchase weight
-  // Round 61 (item 3): the note names the grams the list shows (shopGrams 360 → 350 g), and the raw weight from them.
-  assert.match(chicken.qtyNote,/480 g/);assert.match(chicken.qtyNote,/350 g/);assert.match(chicken.qtyNote,/73/);
+  // Round 61 (item 3): the note names the grams the list shows (round 70: shopGrams 360 → 400 g, rounded up), and the raw weight from them.
+  assert.match(chicken.qtyNote,/550 g/);assert.match(chicken.qtyNote,/400 g/);assert.match(chicken.qtyNote,/73/);
   assert.match(chicken.name[locale],locale==='fr'?/poids cuit/:/cooked weight/);
   const thigh=buildShoppingList({satay_chicken:2},locale,'neapolitan').sections.flatMap(s=>s.items).find(i=>i.id==='chicken_thigh_grilled');
   assert.equal(thigh.totalAmount,240);assert.match(thigh.qtyNote,/250 g/);assert.doesNotMatch(thigh.qtyNote,/73|330 g/);

@@ -54,11 +54,13 @@ test('enriched final proof never starts during shaping, and guide agrees with ag
   assert.ok(section);assert.ok(section.split('</section>')[0].includes(utils.formatTime(window.start,'en-US')));
  }
 });
-test('seven-batch rejection and intervention list identify the same first-lot fold',()=>{
+test('seven batches: the first lot\'s folds wait for the last mix, each lot labelled',()=>{
+ // Round 70 (2): each lot waits only while its own first fold falls inside the mixing, so the last lot's folds follow its
+ // own mix and seven batches plan (the uniform delay counted the first lot's wait twice on the last lot).
  const s=utils.buildSchedule(date('02T14:00'),date('02T18:00'),[],28,45,'stand','neapolitan',24,7);
- assert.ok(s.batchTimingConflict);assert.equal(s.preparationInvalid,true);
+ assert.equal(s.batchTimingConflict,undefined);
  const first=s.availabilityActions.find(a=>a.id==='fold-1');
- assert.equal(+first.at,+s.batchTimingConflict.firstFoldAt);
+ assert.equal(+first.at,+s.bulkFermStart);
  assert.ok(s.availabilityActions.some(a=>a.id==='fold-1-batch-7'));
  assert.equal(foldActionLabel(first.id,'fr',7),'Pétrissée 1 · Rabat 1');
  assert.equal(foldActionLabel('fold-1-batch-7','en',7),'Batch 7 · Fold 1');

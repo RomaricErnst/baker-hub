@@ -576,7 +576,6 @@ export default function RecipeOutput({
   // effectiveBatches can be 1 if baker overrides — no Math.max constraint
   const effectiveBatches = batchPlan.count;
   // The mixer as a sentence names it: "your stand mixer", « votre robot pâtissier ».
-  const mixerInSentence = ({stand:['stand mixer','robot pâtissier'],spiral:['spiral mixer','pétrin à spirale']} as Record<string,[string,string]>)[mixerType]?.[locale === 'fr' ? 1 : 0] ?? (locale === 'fr' ? 'pétrin' : 'mixer');
 
   const { flour, water, salt, yeast, sourdough, oil, sugar, waterTemp, hydration, totalDough } = result;
   const enrichment = result.enrichment;
@@ -1147,8 +1146,9 @@ export default function RecipeOutput({
           {/* Explanation */}
           <div style={{ fontSize: '12px', color: '#5A4A10', lineHeight: 1.65, fontFamily: 'var(--font-ui)', marginBottom: '16px' }}>
             {hasPref
-              ? <>{t('recipeOutput.largeBatchFinalDough', { weight: wStr(Math.round(batchDoughG)), mixer: mixerInSentence, n: effectiveBatches })}</>
-              : <>{t('recipeOutput.largeBatchTotal', { weight: wStr(totalDoughG), mixer: mixerInSentence, n: effectiveBatches })}</>
+              // Round 70 (2): a mixer type does not tell its rated load: ask the baker to check it, per batch.
+              ? <>{t('recipeOutput.largeBatchFinalDough', { weight: wStr(Math.round(batchDoughG / Math.max(1, effectiveBatches))), n: effectiveBatches })}</>
+              : <>{t('recipeOutput.largeBatchTotal', { weight: wStr(Math.round(totalDoughG / Math.max(1, effectiveBatches))), n: effectiveBatches })}</>
             }
           </div>
           <p>{locale === 'fr' ? `${effectiveBatches} pétrissée${effectiveBatches > 1 ? 's' : ''}` : `${effectiveBatches} mixing batch${effectiveBatches > 1 ? 'es' : ''}`}</p>
@@ -1178,7 +1178,9 @@ export default function RecipeOutput({
                 return parts.map((p, i) => { const g = i === parts.length - 1 ? left : Math.round(flourPerBatch * finals[i] / sum); left -= g;
                   return { label: `${locale === 'fr' ? p.nameFr : p.name}${hasPref ? (locale === 'fr' ? ' (pâte finale)' : ' (final dough)') : ''}`, value: wStr(g), highlight: false, isTotal: false }; }).filter(row => row.value !== wStr(0));
               })(),
-              { label: hasPref ? t('recipeOutput.waterFinalDough') : t('recipe.water'), value: wStr(Math.round(waterPerBatch)), highlight: false, isTotal: false },
+              // Round 70 (10): with Water 2 the batch's water reads as Preparation gives it, "268 g now · 38 g held back".
+              { label: hasPref ? t('recipeOutput.waterFinalDough') : t('recipe.water'), value: reserve > 0 ? (() => { const [held, now] = displayWeightSplit(Math.round(waterPerBatch), reserve / effectiveBatches, u, locale);
+                  return locale === 'fr' ? `${now} maintenant · ${held} en réserve` : `${now} now · ${held} held back`; })() : wStr(Math.round(waterPerBatch)), highlight: false, isTotal: false },
               { label: t('recipe.salt'), value: sStr(Math.round(saltPerBatch)), highlight: false, isTotal: false },
               ...(yeastPerBatch !== null ? [{
                 label: yeastTypeName || (locale === 'fr' ? 'Levure' : 'Yeast'),

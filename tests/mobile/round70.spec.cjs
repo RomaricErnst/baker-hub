@@ -1,0 +1,97 @@
+// @ts-check
+const {test,expect}=require('../../.ci-tools/node_modules/@playwright/test');
+const fs=require('node:fs'),path=require('node:path');
+
+// 16 Dec 2026 round 70 (CLAUDE.md, round 70): "Can I trust the next tap?" and the owner's addition A/B. Preparation is a
+// preview until its first step is due ("Preview · starts Wed 1:30pm": every step readable, nothing to tick, the button
+// pages through the steps) and becomes the live guide at that time by itself ("Live · Now: …", ticks, Step done); the
+// Recipe's Key times link says Preparation is where the plan is followed ("Follow step by step →"); before the oven's
+// time Baking & serving reads "Preview baking"; no "paper and all" anywhere. Fixture r67-roman.json (Roman tray, Wed 16
+// Dec 7:30pm, first step Wed 1:30pm, SGT). EN/FR, 320 and 390.
+test.use({serviceWorkers:'block',timezoneId:'Asia/Singapore'});
+const SGT=s=>Date.parse(s+'+08:00');
+const roman=JSON.parse(fs.readFileSync(path.join(__dirname,'fixtures','r67-roman.json'),'utf8'));
+async function boot(page,{at,lang}){
+ await page.clock.install({time:new Date(at)});
+ await page.route('http://127.0.0.1:54321/**',r=>r.fulfill({status:401,contentType:'application/json',body:'{}'}));
+ await page.addInitScript(([st])=>{if(location.protocol==='about:'||localStorage.getItem('bh_session_v1'))return;for(const [k,v] of Object.entries(st))localStorage.setItem(k,v);},[roman]);
+ await page.goto(lang==='fr'?'/fr':'/');
+ const res=page.getByRole('button',{name:lang==='fr'?/^Reprendre/:/^Resume/}).first();
+ await expect(res.or(page.locator('.bh-bake-navigator-trigger')).first()).toBeVisible({timeout:20000});
+ if(await res.isVisible().catch(()=>false))await res.tap();
+ await expect(page.locator('.bh-bake-navigator-trigger').first()).toBeVisible({timeout:20000});
+}
+async function toSection(page,re){await page.locator('.bh-bake-navigator-trigger').first().tap();await page.getByRole('dialog').getByRole('button',{name:re}).first().tap();await page.waitForTimeout(600);}
+async function noOverflow(page){expect(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth)).toBe(true);}
+
+for(const lang of ['en','fr']){
+ const fr=lang==='fr';
+ test(`${lang}: Preparation previews until its first step, then goes live by itself`,async({page})=>{
+  await boot(page,{at:SGT('2026-12-15T22:38'),lang});
+  // The Recipe's link names Preparation's role, on one line.
+  if(!(await page.locator('[data-recipe-plan]:visible').count()))await toSection(page,fr?/^Recette/:/^Recipe/);
+  const link=page.locator('[data-plan-all-prep]');
+  await expect(link).toHaveText(fr?'Suivre pas à pas →':'Follow step by step →');
+  expect((await link.boundingBox()).height).toBeLessThan(50);
+  await link.tap();
+  const state=page.locator('[data-prep-state]');
+  await expect(state).toHaveAttribute('data-prep-state','preview',{timeout:20000});
+  await expect(state).toHaveText(fr?/^Aperçu · début mer\. 13h30$/:/^Preview · starts Wed 1:30pm$/);
+  await expect(page.locator('[data-prep-range]')).toBeHidden();
+  // Nothing to tick in a preview: no Step done, no fold ticks, no Now/Next mark.
+  await expect(page.locator('[data-step-done]')).toHaveCount(0);
+  await expect(page.locator('[data-fold-tick] input')).toHaveCount(0);
+  await expect(page.locator('[data-step-mark]')).toHaveCount(0);
+  // The button pages through the steps.
+  const next=page.locator('[data-preview-next]');
+  await expect(next).toHaveText(fr?'Étape suivante ↓':'Next step ↓');
+  const first=await next.getAttribute('data-preview-next');
+  await next.tap();
+  await expect(page.locator(`#bake-step-${first}`)).toBeVisible();
+  await expect(page.locator('[data-preview-next]')).not.toHaveAttribute('data-preview-next',first);
+  await expect(page.locator('[data-step-done]')).toHaveCount(0);
+  await noOverflow(page);
+  // At the first step's time it is the live guide: its line says what is due, ticks come back.
+  await page.clock.fastForward('15:00:00');
+  await page.clock.runFor(70000);
+  await expect(state).toHaveAttribute('data-prep-state','live',{timeout:20000});
+  await expect(state).toHaveText(fr?/^En cours · (Maintenant|Ensuite) : /:/^Live · (Now|Next): /);
+  await expect(page.locator('[data-preview-next]')).toHaveCount(0);
+ });
+ test(`${lang}: Start now on the preview's first step records the start at the tap; Preparation is live`,async({page})=>{
+  // Owner (16 Dec 2026 22:58): the preview's first card has one quiet Start now (secondary, 44 px); no other tick.
+  const t0=SGT('2026-12-15T22:38');
+  await boot(page,{at:t0,lang});
+  if(!(await page.locator('[data-recipe-plan]:visible').count()))await toSection(page,fr?/^Recette/:/^Recipe/);
+  await page.locator('[data-plan-all-prep]').tap();
+  const state=page.locator('[data-prep-state]');
+  await expect(state).toHaveAttribute('data-prep-state','preview',{timeout:20000});
+  const steps=page.locator('[data-guide-step][data-guide-phase="preparation"]');
+  // Only the first step offers it, and only once opened.
+  await steps.first().locator('button').first().tap();
+  const start=page.locator('[data-preview-start]');
+  await expect(start).toHaveCount(1);
+  await expect(start).toHaveText(fr?'Commencer maintenant':'Start now');
+  expect((await start.boundingBox()).height).toBeGreaterThanOrEqual(44);
+  await expect(page.locator('[data-step-done]')).toHaveCount(0);
+  const before=await page.evaluate(()=>Date.now());
+  await start.tap();
+  await expect(state).toHaveAttribute('data-prep-state','live',{timeout:20000});
+  await expect(page.locator('[data-preview-start]')).toHaveCount(0);
+  await expect(page.locator('[data-preview-next]')).toHaveCount(0);
+  const rec=await page.evaluate(()=>{const s=JSON.parse(localStorage.getItem('bh_session_v1')||'{}');return (s.mixExecution??s.execution)?.actualAt??null;});
+  expect(rec).not.toBeNull();
+  expect(rec).toBeGreaterThanOrEqual(before);
+  expect(rec-before).toBeLessThan(60000);
+  expect(rec).toBeLessThan(SGT('2026-12-16T13:30'));
+  await noOverflow(page);
+ });
+ test(`${lang}: Baking & serving before the oven's time is a preview; no paper in the oven`,async({page})=>{
+  await boot(page,{at:SGT('2026-12-15T22:38'),lang});
+  await toSection(page,fr?/^Cuisson/:/^Baking/);
+  await expect(page.locator('[data-step-done]')).toHaveCount(0);
+  const text=await page.locator('body').innerText();
+  expect(text).not.toMatch(/paper and all|avec son papier —/);
+  await noOverflow(page);
+ });
+}

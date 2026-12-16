@@ -86,8 +86,9 @@ for(const lang of ['en','fr']){
  test(`${lang}: Preparation: one next action on a tint; the mix card ends where the rise starts`,async({page})=>{
   await boot(page,{at:SGT('2026-12-15T22:38'),lang,store:roman});await resume(page,fr);
   await toSection(page,fr?/^Préparation/:/^Preparation/);
-  await expect(page.locator('[data-next-action]')).toHaveCount(1);
-  await expect(page.locator('[data-next-action]')).toContainText(fr?/Pétrir/:/Start Dough/);
+  // Round 70 (A): the day before, Preparation is a preview: no next action marked (the line says when it starts).
+  await expect(page.locator('[data-next-action]')).toHaveCount(0);
+  await expect(page.locator('[data-prep-state="preview"]')).toHaveText(fr?/^Aperçu · début mer\. 13h30$/:/^Preview · starts Wed 1:30pm$/);
   const mix=page.locator('section[data-guide-title]').first();
   await expect(mix).toContainText(fr?/13h30 · durée 45 min/:/1:30pm · duration 45 min/);
   await expect(page.locator('section[data-guide-title]').nth(1)).toContainText(fr?/14h15/:/2:15pm/);

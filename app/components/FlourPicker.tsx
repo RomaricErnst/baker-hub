@@ -225,6 +225,8 @@ interface FlourPickerProps {
   chosen?: boolean;
   /** Round 48 (10): the hours this plan keeps the dough in the fridge, to mark the rise band it fits. */
   planColdH?: number | null;
+  /** Round 70 (10): the plan in words ("9 h 30 poolish + 27 h dough") for a flour that holds it. */
+  planSummary?: string | null;
   /** Round 58: the recipe's water (a published range it falls outside of is said once in Details). */
   recipeHydration?: number | null;
   /** Round 58: sets the plan's fridge time (the strong-flour line's way to 48 h); absent where fridge time is not offered. */
@@ -565,7 +567,7 @@ function singleFlour<T extends FlourBlend>(b: T): T {
     customFlour2Name: undefined, customFlour3Name: undefined, manualFlour2: undefined, manualFlour3: undefined};
 }
 
-export default function FlourPicker({ blend, onBlendChange, bakeType = 'pizza', mode = 'custom', styleKey, onManualEntryChange, recent = [], chosen = false, initialView = null, onViewChange, planColdH = null, recipeHydration = null, onFridgeTime, fridgeTimeH }: FlourPickerProps & {
+export default function FlourPicker({ blend, onBlendChange, bakeType = 'pizza', mode = 'custom', styleKey, onManualEntryChange, recent = [], chosen = false, initialView = null, onViewChange, planColdH = null, planSummary = null, recipeHydration = null, onFridgeTime, fridgeTimeH }: FlourPickerProps & {
   /** Round 47 (5): the page the baker was on (their flours, the catalogue, the blend), so Resume returns there. */
   initialView?: 'list' | 'catalogue' | 'blend' | null; onViewChange?: (view: 'list' | 'catalogue' | 'blend' | null) => void }) {
   // Accordion
@@ -971,7 +973,7 @@ export default function FlourPicker({ blend, onBlendChange, bakeType = 'pizza', 
         {/* The step's own title asks the question; the second part has its heading only beside the baker's flours. */}
         {listShown && <h3 id="bh-flour-search-title" data-flour-search-title style={PAGE_TITLE}>{isFr ? 'Ou choisissez-en une autre' : 'Or choose another'}</h3>}
         {defaultName && <p data-flour-default style={{fontSize:15,margin:'0 0 12px',color:'var(--ash)'}}>{isFr ? 'Par défaut pour ce style : ' : 'The default for this style: '}<strong style={{color:'var(--char)'}}>{defaultName}</strong></p>}
-        <FlourCatalogueBrowser shownAbove={recent.map(r=>r.blend.flour2?'':(r.blend.brandProduct??'')).filter(Boolean)} riseChips band={riseBandChosen} onBandChange={setRiseBandChosen} planBand={planBand} planColdH={planColdH} selectedName={blend.flour2?undefined:blend.brandProduct} recipeHydration={recipeHydration} styleKey={styleKey ?? undefined} onChoose={f=>selectDBEntry(f)} onChooseW={(f,w)=>selectDBEntry(f,w)} recommendedIds={[...localIds, ...(bakeType === 'bread' ? (BREAD_FAV_BY_STYLE[styleKey ?? ''] ?? BREAD_FAV_BY_STYLE.pain_campagne) : (PIZZA_FAV_BY_STYLE[styleKey ?? ''] ?? CROWD_FAV_IDS))].filter((id, i, all) => all.indexOf(id) === i)} onGeneric={openManualFlour} onScan={()=>setRoad(road==='scan'?null:'scan')}/>
+        <FlourCatalogueBrowser shownAbove={recent.map(r=>r.blend.flour2?'':(r.blend.brandProduct??'')).filter(Boolean)} riseChips band={riseBandChosen} onBandChange={setRiseBandChosen} planBand={planBand} planSummary={planSummary} planColdH={planColdH} selectedName={blend.flour2?undefined:blend.brandProduct} recipeHydration={recipeHydration} styleKey={styleKey ?? undefined} onChoose={f=>selectDBEntry(f)} onChooseW={(f,w)=>selectDBEntry(f,w)} recommendedIds={[...localIds, ...(bakeType === 'bread' ? (BREAD_FAV_BY_STYLE[styleKey ?? ''] ?? BREAD_FAV_BY_STYLE.pain_campagne) : (PIZZA_FAV_BY_STYLE[styleKey ?? ''] ?? CROWD_FAV_IDS))].filter((id, i, all) => all.indexOf(id) === i)} onGeneric={openManualFlour} onScan={()=>setRoad(road==='scan'?null:'scan')}/>
         </section>
         {(road === 'scan' || road === 'type') && <div ref={flourRoadRef} tabIndex={-1} aria-label={road === 'scan' ? (isFr ? 'Scanner une farine' : 'Scan a flour') : (isFr ? 'Choisir un type de farine' : 'Choose a flour type')}>
           {road === 'type' && <button type="button" onClick={()=>{setRoad(null);setUnmatchedScan(null);}} style={{minHeight:44,padding:'8px 0',border:0,background:'transparent',fontSize:16,color:'var(--terra)',cursor:'pointer'}}>{isFr ? '← Retour à la recherche de farine' : '← Back to flour search'}</button>}

@@ -22,10 +22,10 @@ export default function SelectionCoverage({selected,planned,locale,onChoose,onRe
     {selected === 0
       ? <>{fr ? 'Pâte uniquement' : 'Dough ingredients only'}{onChoose && <> · {link(fr ? 'Ajouter des garnitures' : 'Add toppings')}</>}</>
       : selected > planned
-      ? <>{fr ? `Garnitures pour ${selected} pizzas : plus que les ${planned} pâtons prévus.` : `Toppings for ${selected} pizzas: more than your ${planned} dough balls.`}
+      ? <>{fr ? `Garnitures pour ${selected} pizzas : plus que ${planned === 1 ? 'le pâton prévu' : `les ${planned} pâtons prévus`}.` : `Toppings for ${selected} pizzas: more than your ${planned === 1 ? 'one dough ball' : `${planned} dough balls`}.`}
         {onRemoveExtra && <>{' '}<button type="button" data-remove-extra onClick={onRemoveExtra} style={{font:'inherit',color:'var(--terra)',background:'none',border:0,padding:'12px 0',margin:'-12px 0',minHeight:44,textDecoration:'underline',textUnderlineOffset:3,cursor:'pointer'}}>{fr ? `Retirer ${selected-planned} pizza${selected-planned>1?'s':''}` : `Remove ${selected-planned} pizza${selected-planned>1?'s':''}`}</button></>}</>
       : missing > 0
       ? <>{fr ? `Garnitures pour ${selected===1?'votre pizza choisie':`vos ${selected} pizzas choisies`}` : `Toppings for your ${selected===1?'chosen pizza':`${selected} chosen pizzas`}`}{' · '}{link(fr ? `Choisir ${missing===1?'la dernière':`les ${missing} autres`}` : `Choose the other ${missing}`) ?? (fr ? `${missing} à choisir` : `${missing} still to choose`)}</>
-      : <>{fr ? `Garnitures pour vos ${planned} pizzas` : `Toppings for your ${planned} pizzas`}{onChoose && <> · {link(fr ? 'Modifier' : 'Change')}</>}</>}
+      : <>{/* Round 70 (10): one pizza is singular ("Toppings for your 1 pizzas"). */}{fr ? (planned === 1 ? 'Garnitures pour votre pizza' : `Garnitures pour vos ${planned} pizzas`) : (planned === 1 ? 'Toppings for your pizza' : `Toppings for your ${planned} pizzas`)}{onChoose && <> · {link(fr ? 'Modifier' : 'Change')}</>}</>}
   </p>;
 }

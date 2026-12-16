@@ -106,7 +106,7 @@ test('3: short rise chips; "Your plan" only with a recipe\'s plan, said under th
 
 test('4: the same day\'s levers never use up the default search\'s budget', () => {
   assert.match(picker, /if\(sink\)sink\.phase='levers';\n      sameDayLever=yield\* leverOnDay\(0,found\[0\]\);/);
-  assert.match(picker, /if\(inLevers&&worked>budget\)sink\.stopLevers=true;\n      const counted=worked-leverWork;\n      if\(counted>budget\|\|worked>2\*budget\)\{/);
+  assert.match(picker, /if\(inLevers&&worked>budget\)sink\.stopLevers=true;\n      const counted=worked-leverWork;\n[\s\S]{0,400}?if\(\(counted>budget\|\|worked>2\*budget\)&&!\(nothingYet&&worked<=4\*budget\)\)\{/); // round 70 (6)
   assert.match(picker, /!lever&&!sink\?\.stopLevers;/);
 });
 

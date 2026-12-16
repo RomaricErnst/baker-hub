@@ -46,7 +46,7 @@ export function starterStripModel(events: readonly StripEvent[], mixAt: Date): S
   const first = shown[0]?.at ?? +preMix.time;
   const fridgeIn = events.find(e => e.kind === 'fridge_in' && +e.time >= first && +e.time < mixMs && !e.historicalStorage);
   const fridgeOut = fridgeIn ? events.find(e => e.kind === 'fridge_out' && +e.time > +fridgeIn.time && +e.time <= mixMs) : undefined;
-  return { peakMs, mixMs, band, hours: readyHours(band), feeds: shown,
+  return { peakMs, mixMs, band, hours: readyHours(band, mixMs), feeds: shown,
     fridge: fridgeIn && fridgeOut ? { from: +fridgeIn.time, to: +fridgeOut.time } : null };
 }
 

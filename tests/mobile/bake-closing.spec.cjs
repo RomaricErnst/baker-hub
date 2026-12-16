@@ -37,7 +37,8 @@ for(const locale of ['en','fr'])test(`${locale}: the bake ends with the journal 
  await go(page,fr?'Cuisson & service':'Baking & serving');
  // Round 60 (a): Baking & serving is a list (no Overview pager); the last row opens in place.
  await page.locator('[data-guide-step]:visible').last().getByRole('button').first().tap();
- await expect(page.locator('[data-guide-step]:visible').last().getByRole('checkbox')).toBeVisible();
+ // Round 70 (A): two days ahead the guide is a preview: the step reads, nothing to tick.
+ await expect(page.locator('[data-guide-step]:visible').last().getByRole('checkbox')).toHaveCount(0);
  await expect(page.locator('[data-bake-closing]')).toHaveCount(0);
  await expect(page.getByText(fr?'Cette fournée reste dans Mes fournées.':'This bake stays in My bakes.',{exact:true})).toHaveCount(0);
  // Three hours after the bake time, reopening asks how it went; Bake again from there starts the next bake.

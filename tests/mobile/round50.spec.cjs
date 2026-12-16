@@ -117,7 +117,8 @@ for(const lang of ['en','fr']){
    }
    await expect(openStep(page)).toHaveCount(0);
    // Round 65 (T1): the next step hours away, the one brown button names it ("Next: … ↓"); never "Baking & serving".
-   await expect(page.locator('[data-prep-next]:visible')).toHaveAccessibleName(L(/^Next: /,/^Ensuite : /));
+   // Round 70 (A): live (a step's time has come), the button names the next step.
+   await expect(page.locator('[data-prep-next]:visible')).toHaveAccessibleName(L(/^Next: |^Next step/,/^Ensuite : |^Étape suivante/));
    await expect(page.locator('[data-to-oven]:visible')).toHaveCount(0);
    // 4: a later step ticked more than 30 minutes early asks first; Cancel leaves it unticked, Tick ticks.
    // (the bar's step during the wait is still ahead: open the last action early)

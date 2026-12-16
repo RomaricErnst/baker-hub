@@ -93,14 +93,18 @@ for(const lang of ['en','fr']){
    await p.getByRole('button',{name:L('Got it','Compris'),exact:true}).tap();
    await expect(page.locator('[data-pointer]')).toHaveCount(0);
    // 3. The first Preparation: the bottom button (the strip's tick, if shown, waits its turn).
+   // Round 70 (A): the day before, Preparation is a preview (its button pages through the steps): the pointer about the
+   // button that follows the bake waits until the guide is live.
    await toSection(page,fr?/^Préparation/:/^Preparation/);
-   p=await pointerShown(page,'button',L('This button follows your bake: it takes you to what’s due','Ce bouton suit votre fournée : il vous mène à l’étape du moment'),`button-${lang}-${w}`);
-   await p.getByRole('button',{name:L('Got it','Compris'),exact:true}).tap();
-   await expect.poll(async()=>(await page.evaluate(()=>localStorage.getItem('bh_pointers_v1')))).toMatch(/button/);
-   // 4. Bake day: the strip's Now tick, once.
+   await page.waitForTimeout(1500);
+   await expect(page.locator('[data-pointer]')).toHaveCount(0);
+   // 4. Bake day: the strip's Now tick, then (in live Preparation) the button, once each.
    await reopenAt(page,SGT('2026-12-11T15:00'),fr);
    await expect(page.locator('[data-navigator-line] [data-strip-now]').first()).toBeVisible();
    p=await pointerShown(page,'strip',L('Where your dough is now — the tick is now','Où en est votre pâte — le trait, c’est maintenant'),`strip-${lang}-${w}`);
+   await p.getByRole('button',{name:L('Got it','Compris'),exact:true}).tap();
+   if(!(await page.locator('.bh-step-actions [data-prep-next]:visible, .bh-step-actions [data-step-done-bar]:visible, .bh-step-actions [data-to-oven]:visible').count()))await toSection(page,fr?/^Préparation/:/^Preparation/);
+   p=await pointerShown(page,'button',L('This button follows your bake: it takes you to what’s due','Ce bouton suit votre fournée : il vous mène à l’étape du moment'),`button-${lang}-${w}`);
    await p.getByRole('button',{name:L('Got it','Compris'),exact:true}).tap();
    await expect(page.evaluate(()=>localStorage.getItem('bh_pointers_v1'))).resolves.toBe('all');
    // Never again on this device.

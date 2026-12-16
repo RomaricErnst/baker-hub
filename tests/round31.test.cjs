@@ -97,10 +97,11 @@ const shop = require('../app/utils/shopAmount.ts');
 test('2: topping totals read as a shop sells them, never as floats', () => {
   assert.equal(shop.shopQty(20.25, 'leaves', 'en'), 'About 20 leaves');
   assert.equal(shop.shopQty(20.25, 'leaves', 'fr'), 'Environ 20 feuilles');
-  assert.equal(shop.shopQty(202.5, 'g', 'en'), '200 g');
+  // Round 70 (10): never less than the pizzas use: rounded up to the shop step.
+  assert.equal(shop.shopQty(202.5, 'g', 'en'), '225 g');
   assert.equal(shop.shopQty(4.050000000000001, 'drizzle', 'en'), 'A few drizzles');
   assert.equal(shop.shopQty(4.05, 'drizzle', 'fr'), 'Quelques filets');
-  assert.deepEqual([43, 86, 137, 648, 1310].map(shop.shopGrams), [40, 90, 125, 650, 1300]);
+  assert.deepEqual([43, 86, 137, 648, 1310].map(shop.shopGrams), [50, 90, 150, 650, 1400]);
   assert.equal(shop.shopQty(2.4, 'cloves', 'en'), '3 cloves');
   assert.equal(shop.shopQty(1.35, 'tbsp', 'en'), '1 ½ tbsp');
   for (const unit of ['g', 'ml', 'leaves', 'slices', 'pcs', 'sprigs', 'pinch', 'drizzle', 'tbsp'])

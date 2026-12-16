@@ -1,5 +1,6 @@
 'use client';
 import { ovenTopWord } from '../../utils/ovenWords';
+import { BAKED_COUNTS_FROM_MS } from '../../utils/pizzaPicks';
 import JourneyCompletion, { type CompletionActions } from '../JourneyCompletion';
 import { approvedPizzaImage } from '../../lib/approvedPizzaImage';
 import { useState, useEffect } from 'react';
@@ -78,12 +79,12 @@ const STONE_GUIDE: OvenGuide = {
 // sheet works just fine, a stone or steel is a light invitation, never a correction.
 const STANDARD_GUIDE: OvenGuide = {
   high: {
-    en: ['≈ 8–10 min, upper-middle rack. If pale, finish briefly under the broiler, watching continuously.', 'A well-preheated baking sheet works just fine; a stone or steel, if you have one, browns the base a little faster.'],
-    fr: ['≈ 8–10 min, grille médiane-haute. Si elle reste pâle, finir brièvement sous le gril en surveillant sans interruption.', "Une plaque bien préchauffée convient très bien ; une pierre ou un acier, si vous en avez un, dore le dessous un peu plus vite."],
+    en: ['≈ 8–10 min, upper-middle rack. If pale, paper out, finish briefly under the broiler, watching.', 'A well-preheated baking sheet works just fine; a stone or steel, if you have one, browns the base a little faster.'],
+    fr: ['≈ 8–10 min, grille médiane-haute. Si elle reste pâle, papier retiré, finir brièvement sous le gril en surveillant.', "Une plaque bien préchauffée convient très bien ; une pierre ou un acier, si vous en avez un, dore le dessous un peu plus vite."],
   },
   mid: {
-    en: ['≈ 9–11 min, upper-middle rack.', 'A short broil at the very end brings back colour if needed.'],
-    fr: ['≈ 9–11 min, grille médiane-haute.', 'Un passage court sous le gril en toute fin redonne de la couleur si besoin.'],
+    en: ['≈ 9–11 min, upper-middle rack.', 'A short broil at the very end, paper out, brings back colour.'],
+    fr: ['≈ 9–11 min, grille médiane-haute.', 'Un passage court sous le gril en fin, papier retiré, redonne de la couleur.'],
   },
   low: {
     en: ['≈ 10–12 min, middle rack.', 'The base is ready when it lifts in one piece without folding.'],
@@ -177,6 +178,8 @@ interface BakeTabProps extends CompletionActions {
   plannedPizzaCount?: number;
   /** Round 63 (item 6): the bake time, for "last one out about…". */
   bakeTime?: Date;
+  /** Round 70 (9): every pick marked baked before the bake time: the baker says the bake is finished. */
+  onFinishBake?: () => void;
   /** Picks beyond the dough balls: "Remove 2 pizzas" (round 28, H2). */
   onTrimPicks?: () => void;
   locale: string;
@@ -240,7 +243,7 @@ const BAKE_FAQ: Array<{ q: { en: string; fr: string }; a: { en: string; fr: stri
   },
 ];
 
-export default function BakeTab({ onBack, backLabel, maestroContext, selectedPizzas, plannedPizzaCount, bakeTime, onTrimPicks, locale, styleKey, kitchenTemp, prefermentType, bakeEventId, ovenType, onEnsureBakeEvent, onSave, onShare, sessionSaved, onRepeat, resultNotes, onResultNotesChange, saveKind, onBakedQtysChange, initialDoneCounts }: BakeTabProps) {
+export default function BakeTab({ onBack, backLabel, maestroContext, selectedPizzas, plannedPizzaCount, bakeTime, onTrimPicks, locale, styleKey, kitchenTemp, prefermentType, bakeEventId, ovenType, onEnsureBakeEvent, onSave, onShare, sessionSaved, onRepeat, resultNotes, onResultNotesChange, saveKind, onBakedQtysChange, initialDoneCounts, onFinishBake }: BakeTabProps) {
   const t = useTranslations('bake');
   const l = locale as 'en' | 'fr';
   const [sheetPizzaId, setSheetPizzaId] = useState<string | null>(null);
@@ -301,6 +304,9 @@ export default function BakeTab({ onBack, backLabel, maestroContext, selectedPiz
   const totalDone = selectedEntries.reduce((sum, {pizza, qty}) => sum + Math.min(qty, Math.max(0, doneCounts[pizza.id] ?? 0)), 0);
   const extraDone = selectedEntries.reduce((sum, {pizza, qty}) => sum + Math.max(0, (doneCounts[pizza.id] ?? 0) - qty), 0);
   const allSelectedDone = selectedEntries.length > 0 && selectedEntries.every(({pizza, qty}) => (doneCounts[pizza.id] ?? 0) >= qty);
+  // Round 70 (9): a count made more than an hour before the bake time is a preview, not the bake (BAKED_COUNTS_FROM_MS).
+  const bakedEarly = !!bakeTime && Number.isFinite(+bakeTime) && Date.now() < +bakeTime - BAKED_COUNTS_FROM_MS;
+  const servedDone = allSelectedDone && !bakedEarly;
   // The dough balls bound the service (round 28, H2: 12 picks for 10 balls read "12 pizzas, about 3h").
   const pacing = partyPacing(selectedEntries, ovenType, DESSERT_IDS, plannedPizzaCount);
   // Round 61 (item 11): the tiles follow the bake order; the next pizza is the first in that order not all baked.
@@ -396,17 +402,17 @@ export default function BakeTab({ onBack, backLabel, maestroContext, selectedPiz
           fontFamily: 'var(--font-ui)', fontSize: '26px',
           fontWeight: 700, color: 'var(--char)', margin: '0 0 2px',
         }}>
-          {allSelectedDone ? (l === 'fr' ? 'Service terminé pour votre sélection' : 'Your selected pizzas are baked') : totalDone > 0 ? (l === 'fr' ? 'Quelle pizza part ensuite ?' : 'Which pizza goes next?') : t('header.title')}
+          {servedDone ? (l === 'fr' ? 'Service terminé pour votre sélection' : 'Your selected pizzas are baked') : totalDone > 0 ? (l === 'fr' ? 'Quelle pizza part ensuite ?' : 'Which pizza goes next?') : t('header.title')}
         </h2>
         <p style={{
           fontFamily: 'var(--font-ui)', fontSize: '13px',
           color: 'var(--smoke)', margin: '0 0 12px',
         }}>
-          {allSelectedDone ? (l === 'fr' ? 'Retrouvez les pizzas servies ci-dessous.' : 'Your baked pizzas are listed below.') : t('header.subtitle')}
+          {servedDone ? (l === 'fr' ? 'Retrouvez les pizzas servies ci-dessous.' : 'Your baked pizzas are listed below.') : t('header.subtitle')}
         </p>
         {plannedPizzaCount != null && <SelectionCoverage selected={totalOrdered} planned={plannedPizzaCount} locale={l} onRemoveExtra={onTrimPicks} />}
         {/* Party quantities (round 27): the order to bake them in and the pace, in one block. */}
-        {pacing && !allSelectedDone && <section data-party-pacing aria-label={l === 'fr' ? 'Ordre de cuisson' : 'Bake order'} style={{ margin: '0 0 12px', padding: '12px 14px', border: '1px solid var(--border)', borderRadius: 12, background: 'var(--warm)' }}>
+        {pacing && !servedDone && <section data-party-pacing aria-label={l === 'fr' ? 'Ordre de cuisson' : 'Bake order'} style={{ margin: '0 0 12px', padding: '12px 14px', border: '1px solid var(--border)', borderRadius: 12, background: 'var(--warm)' }}>
           <p style={{ margin: '0 0 6px', fontSize: 15, fontWeight: 700, color: 'var(--char)' }}>{l === 'fr' ? 'Ordre de cuisson' : 'Bake order'}</p>
           <p data-party-pace style={{ margin: '0 0 8px', fontSize: 14, color: 'var(--ash)' }}>{pacingLine(pacing, l === 'fr', ovenType)} · {/* Round 63 (item 6): with a bake time, when the last pizza comes out (it replaces the total: the host reads a clock). */}
             {bakeTime && Number.isFinite(+bakeTime)
@@ -424,7 +430,12 @@ export default function BakeTab({ onBack, backLabel, maestroContext, selectedPiz
               color: allSelectedDone ? '#6B7A5A' : 'var(--smoke)',
               marginBottom: '8px',
             }}>
-              {allSelectedDone
+              {allSelectedDone && bakedEarly
+                // Round 70 (9): counted hours before the bake time: the count never ends the bake by itself; the baker says so.
+                ? <span data-baked-early>{l === 'fr' ? 'Cuites avant l’heure prévue ? ' : 'Baked before the planned time? '}
+                    <button type="button" data-finish-bake onClick={() => onFinishBake?.()} style={{minHeight:44,padding:'0 6px',border:0,background:'transparent',font:'inherit',color:'var(--terra)',textDecoration:'underline',cursor:'pointer'}}>{l === 'fr' ? 'Terminer la fournée' : 'Finish bake'}</button>
+                    {' · '}<button type="button" data-undo-baked onClick={() => setDoneCounts({})} style={{minHeight:44,padding:'0 6px',border:0,background:'transparent',font:'inherit',color:'var(--terra)',textDecoration:'underline',cursor:'pointer'}}>{l === 'fr' ? 'Annuler' : 'Undo'}</button></span>
+                : allSelectedDone
                 ? (l === 'fr' ? 'Toutes les pizzas sélectionnées sont cuites !' : 'All selected pizzas baked!')
                 : (l === 'fr'
                   ? `${totalDone} / ${totalOrdered} cuites`
@@ -841,10 +852,11 @@ export default function BakeTab({ onBack, backLabel, maestroContext, selectedPiz
                         {
                           key: 'LAUNCH',
                           fr: 'ENFOURNEMENT',
-                          // A tray in a home oven, no peel: the baking-paper way (20 Nov 2026 round 6, Wei Ling).
+                          // A tray in a home oven, no peel: the baking-paper way (20 Nov 2026 round 6, Wei Ling); round 70: the paper comes out
+                          // after 2 min (it is rated about 220 °C, never under the grill).
                           body: ovenType === 'home_oven_standard' ? {
-                            en: 'No peel needed: top the pizza on baking paper, then slide it onto the hot tray, paper and all.',
-                            fr: 'Pas besoin de pelle : garnissez la pizza sur du papier cuisson, puis glissez-la sur la plaque chaude avec son papier.',
+                            en: 'No peel needed: top the pizza on baking paper, slide it onto the hot tray, and pull the paper out after 2 min, once the base has set.',
+                            fr: 'Pas besoin de pelle : garnissez la pizza sur du papier cuisson, glissez-la sur la plaque chaude et retirez le papier après 2 min, quand la base a pris.',
                           } : {
                             en: 'Flour the peel well. Build the pizza on the peel, not on the counter. Launch with one confident forward push — hesitation causes sticking.',
                             fr: "Farinez bien la pelle. Montez la pizza sur la pelle, pas sur le plan de travail. Enfournez d'un seul geste confiant vers l'avant — l'hésitation colle.",
@@ -961,7 +973,7 @@ export default function BakeTab({ onBack, backLabel, maestroContext, selectedPiz
                     <span style={{ fontFamily: 'var(--font-ui)', fontSize: '15px', color: '#6B7A5A', lineHeight: 1 }}>→</span>
                   </button>
                 )}
-                {isComplete && !nextEntry && (
+                {isComplete && !nextEntry && !bakedEarly && (
                   <button
                     onClick={() => { setSheetPizzaId(null);  }}
                     style={{

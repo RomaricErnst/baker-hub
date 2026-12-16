@@ -66,7 +66,8 @@ for(const lang of ['en','fr']){
    // open card); at the mix, the card's own "Step done: Start Dough".
    // Round 65 (T1): the button still names it ("Go to: Start Dough", the tap scrolls to the open card).
    await reopenAt(page,mix-30*60000,fr);
-   await expect(nextBtn(page)).toHaveAccessibleName(L(/^Go to: Start Dough/,/^Aller à : Pétrir la pâte/));
+   // Round 70 (A): 30 min before the first step Preparation is a preview: the button pages through the steps.
+   await expect(nextBtn(page)).toHaveText(L('Next step ↓','Étape suivante ↓'));
    await expect(page.locator('[data-to-oven]:visible')).toHaveCount(0);
    await reopenAt(page,mix+5*60000,fr);
    await expect(nextBtn(page)).toHaveAccessibleName(new RegExp('^'+L('Step done: Start Dough','Étape faite : Pétrir la pâte')));

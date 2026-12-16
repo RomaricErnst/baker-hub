@@ -80,7 +80,8 @@ test('sourdough mixing reads as one sequence with each rest at its clock time an
  // Round 60 (g): a stand mixer above 65 % keeps a Water 2 too (it kept all the water in before), with its speed and time.
  const stand=guide('pain_levain','en',{mixer:'stand',oven:'dutch_oven',numItems:1,weight:800,yeast:'sourdough',hours:30}).text;
  assert.match(stand,/Mix the flour with \d+ g of the prepared water \(Water 1\); keep the other \d+ g aside \(Water 2\)/);
- assert.match(stand,/speed 2 on a KitchenAid\) for 8–10 min/);
+ // Round 70 (2): the dough's cue, then the plan's own minutes.
+ assert.match(stand,/speed 2 on a KitchenAid\) until smooth and stretchy, about \d+ min/);
  assert.match(en,/Cover and rest 30 min; resume kneading at \d/);
  // A yeasted autolyse states its end time too.
  const yeasted=guide('pain_campagne','en',{mixer:'hand',oven:'dutch_oven',numItems:1,weight:800,hours:20}).text;
