@@ -87,7 +87,7 @@ for(const lang of ['en','fr']){
    const rows=page.locator('[data-recipe-plan-steps] li[data-key-time]');
    await expect(rows.filter({hasText:fr?/^\s*(\S+ )?19h00/:/^\s*(\S+ )?7:00pm/}).first()).toBeAttached();
    await expect(rows.filter({hasText:fr?'19h02':'7:02pm'})).toHaveCount(0);
-   await expect(rows.filter({hasText:fr?/^\s*(\S+ )?8h15\s*Rafraîchir avant le pétrissage/:/^\s*(\S+ )?8:15am\s*Last feed before mixing/})).toHaveCount(1);
+   await expect(rows.filter({hasText:fr?/^\s*(\S+ )?8h15\s*Rafraîchi final/:/^\s*(\S+ )?8:15am\s*Final feed/})).toHaveCount(1); // round 66: the feed before mixing is "Final feed"
    await expect(rows.filter({hasText:fr?/^\s*(\S+ )?8h30/:/^\s*(\S+ )?8:30am/})).toHaveCount(0);
    await expect(card).not.toContainText(fr?'13 nov.':'13 Nov');
    // One feed, both amounts.
@@ -114,7 +114,7 @@ for(const lang of ['en','fr']){
    await page.locator(`[data-live-bake="${MINE}"]`).tap();
    await expect(page.getByText(fr?/Avez-vous rafraîchi/:/Have you fed/)).toHaveCount(0);
    await section(page,lang,fr?'Préparation':'Preparation');
-   const feed=page.getByRole('button',{name:fr?/^Rafraîchir avant le pétrissage.*8h15/:/^Last feed before mixing.*8:15am/}).first();
+   const feed=page.getByRole('button',{name:fr?/^Rafraîchi final.*8h15/:/^Final feed.*8:15am/}).first(); // round 66: the feed before mixing is "Final feed"
    await feed.tap();
    const done=page.getByRole('checkbox',{name:fr?'Étape faite':'Step done'}).first();
    await expect(done).toBeChecked();
@@ -131,7 +131,7 @@ for(const lang of ['en','fr']){
    await sum.scrollIntoViewIfNeeded();await sum.tap();
    const card=page.locator('[data-starter-amount]').locator('xpath=..');
    // Round 43: its own feed is on Your plan's line (8:30am), not the jar's shared one.
-   await expect(page.locator('[data-recipe-plan-steps] li[data-key-time]').filter({hasText:fr?/^\s*(\S+ )?8h30\s*Rafraîchir avant le pétrissage/:/^\s*(\S+ )?8:30am\s*Last feed before mixing/})).toHaveCount(1);
+   await expect(page.locator('[data-recipe-plan-steps] li[data-key-time]').filter({hasText:fr?/^\s*(\S+ )?8h30\s*Rafraîchi final/:/^\s*(\S+ )?8:30am\s*Final feed/})).toHaveCount(1); // round 66: the feed before mixing is "Final feed"
    // Round 60 (g): the jar line's « entre deux fournées » (between bakes) is not the shared feed's « les deux fournées ».
    await expect(card).not.toContainText(/both bakes|les deux fournées/);
    await expect(card.locator('[data-starter-feed-line]').first()).toHaveText(/^1:1:1 · \d+ g /);

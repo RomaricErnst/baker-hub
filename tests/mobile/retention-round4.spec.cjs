@@ -141,7 +141,7 @@ test.describe('items 2 and 5 · a levain bake',()=>{
  test('item 5: a tap is Done with no time, the plan unchanged; one Step done on a held step',async({page})=>{
   await openPriya(page,'2026-11-20T09:10:00Z');
   await preparation(page);
-  const feed=page.locator('section[data-guide-title="Last feed before mixing"]');
+  const feed=page.locator('section[data-guide-title="Final feed"]'); // round 66: the feed before mixing is "Final feed"
   // Round 26 (owner B1.2): 40 minutes late, the step asks; "as planned" records the plan's time and states none.
   // Round 47 (6a): the question is on the open step itself, in place of Step done.
   if(!(await feed.locator('[data-late-question]').isVisible().catch(()=>false)))await feed.getByRole('button').first().tap();
