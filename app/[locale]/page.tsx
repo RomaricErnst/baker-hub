@@ -2778,7 +2778,7 @@ export default function Home() {
     const feeds=starterEvents.filter(e=>e.kind==='pre_mix'&&e.bellPeakTime&&+e.time<+startTime).sort((a,b)=>+a.time-+b.time);
     const feed=feeds.find(e=>+e.time>Date.now())??feeds.at(-1);
     if(!need||!feed)return null;
-    const name=jarBakeName(styleKey,numItems,isFr,bakeType)||bakeName||jarStyleName(styleKey);
+    const name=jarBakeName(styleKey,numItems,isFr,bakeType,bakeName)||jarStyleName(styleKey);
     const ownId=journalId??currentJournalId()??'current';
     const createdAt=(()=>{try{return getJournalEntry(ownId)?.createdAt;}catch{return undefined;}})();
     const feedList=starterEvents.filter(e=>['refresh','intermediate_refresh','pre_mix'].includes(e.kind)&&+e.time<+startTime).map(e=>({at:+e.time,ratio:e.feedingRatio??nextFeedRatio}));
@@ -3001,7 +3001,7 @@ export default function Home() {
     const uses:StarterUse[]=[];
     try{for(const row of liveJournalBakes()){
       const other=row.entry;if(row.rate||other.id===own||other.eatTime==null)continue;
-      const name=jarBakeName(other.styleKey,other.numItems,isFr,other.bakeType)||other.bakeName||jarStyleName(other.styleKey);
+      const name=jarBakeName(other.styleKey,other.numItems,isFr,other.bakeType,other.bakeName)||jarStyleName(other.styleKey);
       const use=savedStarterUse(other,name,isFr);
       if(use)uses.push(use);
     }}catch{}
