@@ -2,11 +2,12 @@
 // "4.050000000000001 drizzles"). Topping totals are per-pizza amounts × quantity × the style's area factor, so they are
 // rarely whole; the list shows them the way they are bought and never as a float.
 
-/** Grams or millilitres to a shop step by size: 10 under 100, 25 to 250, 50 to 1,000, then 100; never zero. */
+/** Grams or millilitres to a shop step by size: 10 under 100, 25 to 250, 50 to 1,000, then 100; never zero, and never
+ *  less than the pizzas use (round 70: two 80 g tomato portions read "150 g"; rounded up, "175 g"). */
 export function shopGrams(x: number): number {
   if (!(x > 0)) return 0;
   const step = x < 100 ? 10 : x < 250 ? 25 : x < 1000 ? 50 : 100;
-  return Math.max(step, Math.round(x / step) * step);
+  return Math.max(step, Math.ceil(x / step - 1e-9) * step);
 }
 
 type L = 'en' | 'fr';

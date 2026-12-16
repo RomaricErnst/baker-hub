@@ -458,8 +458,8 @@ export const GUIDE_FAQ: Record<string,FaqEntry[]> = {
         "fr": "La pizza a collé à la pelle"
       },
       "a": {
-        "en": "Work faster and flour the peel more — top the pizza ON the peel and give it a small shake test before opening the oven. If it sticks mid-launch, slide it onto parchment and bake on that.",
-        "fr": "Travaillez plus vite et farinez mieux la pelle — garnissez la pizza SUR la pelle et faites un petit test de glisse avant d’ouvrir le four. Si ça colle au lancement, glissez-la sur du papier cuisson et enfournez avec."
+        "en": "Work faster and flour the peel more — top the pizza ON the peel and give it a small shake test before opening the oven. If it sticks mid-launch, slide it onto parchment, launch, and pull the parchment out after a minute.",
+        "fr": "Travaillez plus vite et farinez mieux la pelle — garnissez la pizza SUR la pelle et faites un petit test de glisse avant d’ouvrir le four. Si ça colle au lancement, glissez-la sur du papier cuisson, enfournez, et retirez le papier après une minute."
       }
     },
     {

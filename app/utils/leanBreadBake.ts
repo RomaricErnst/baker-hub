@@ -131,10 +131,13 @@ export type RoundsTakeOut = { takeOutMin: number } | { fromFridge: true } | null
  *  Dutch ovens fit in many home ovens): one conditional step says how to bake in rounds, with the
  *  fridge take-out relative to each round's turn instead of clock times from a guessed capacity
  *  (16 Nov 2026, replacing the 14 Nov "N rounds of up to K" estimate). */
-export function leanBreadBake(styleKey: string, pieceWeightG: number, ovenType: string | undefined, count = 1, takeOut: RoundsTakeOut = null): LeanBreadBake | null {
+export function leanBreadBake(styleKey: string, pieceWeightG: number, ovenType: string | undefined, count = 1, takeOut: RoundsTakeOut = null,
+  /** Round 70 (4): the next loaf's load time, formatted, when the oven takes one loaf at a time (a Dutch oven). */
+  nextAt?: string): LeanBreadBake | null {
   const base = leanBreadBakeOneLoad(styleKey, pieceWeightG, ovenType, count);
-  // Two pieces fit any oven; from three, the baker may need rounds (17 Nov review: shown for 2 baguettes).
-  if (!base || count < 3) return base;
+  const oneByOne = breadOvenLoads(styleKey, ovenType, count) > 1;
+  // Two pieces fit any oven but a Dutch oven; from three, the baker may need rounds (17 Nov review: shown for 2 baguettes).
+  if (!base || (count < 3 && !oneByOne)) return base;
   const lead = takeOut && 'takeOutMin' in takeOut && takeOut.takeOutMin > 0 ? takeOut.takeOutMin : null;
   const fromFridge = !!takeOut && 'fromFridge' in takeOut;
   const roundsStep = (lang: Lang) => {
@@ -144,11 +147,31 @@ export function leanBreadBake(styleKey: string, pieceWeightG: number, ovenType: 
       : fromFridge
         ? (fr ? 'gardez le reste couvert au frais et enfournez chaque fournée à la sortie du réfrigérateur' : 'keep the rest covered in the fridge and bake each round straight from it')
         : (fr ? 'gardez le reste couvert au frais jusqu’à son tour' : 'keep the rest covered in the fridge until its turn');
+    // Round 70 (4): a Dutch oven holds one loaf: the next goes in after it, the empty pot reheated with its lid.
+    if (oneByOne) return fr
+      ? s(`La cocotte prend un pain à la fois : le suivant ${nextAt ? `vers ${nextAt}` : 'après lui'}`, `${wait} ; remettez la cocotte vide et son couvercle ${LOAF_RECOVERY_MIN} min au four avant chaque pain`)
+      : s(`The Dutch oven takes one loaf at a time: the next ${nextAt ? `at about ${nextAt}` : 'after it'}`, `${wait}; put the empty pot back in, lid on, for ${LOAF_RECOVERY_MIN} min before each loaf`);
     return fr
       ? s('Si tout ne tient pas dans le four, cuisez en plusieurs fournées', `${wait} ; laissez le four reprendre sa température entre deux fournées`)
       : s('If they don’t all fit in the oven, bake in rounds', `${wait}; let the oven recover its heat between rounds`);
   };
   return { ...base, bake: { en: [roundsStep('en'), ...base.bake.en], fr: [roundsStep('fr'), ...base.bake.fr] } };
+}
+
+/** Round 70 (4): minutes between two loads of a Dutch oven: the empty pot back in, lid on, to reheat. */
+export const LOAF_RECOVERY_MIN = 10;
+const POT_LOAVES = ['pain_campagne', 'pain_levain', 'pain_complet', 'pain_au_seigle'];
+/** How many times the oven is loaded: a Dutch oven holds one round loaf, so each goes in on its own; a tray or stone
+ *  takes two together (from three, the rounds step leaves it to the baker: 1 here). */
+export function breadOvenLoads(styleKey: string | null | undefined, ovenType: string | null | undefined, count: number): number {
+  const n = Math.max(1, Math.ceil(Number.isFinite(count) ? count : 1));
+  return ovenType === 'dutch_oven' && !!styleKey && POT_LOAVES.includes(styleKey) ? n : 1;
+}
+/** Minutes from one load to the next (the bake's longest time and the pot's reheat), or null for one load. */
+export function nextLoadMinutes(styleKey: string, pieceWeightG: number, ovenType: string | null | undefined, count: number): number | null {
+  if (breadOvenLoads(styleKey, ovenType, count) < 2) return null;
+  const minutes = leanBreadMinutes(styleKey, pieceWeightG);
+  return minutes ? minutes[1] + LOAF_RECOVERY_MIN : null;
 }
 
 function leanBreadBakeOneLoad(styleKey: string, pieceWeightG: number, ovenType: string | undefined, count = 1): LeanBreadBake | null {
@@ -227,8 +250,8 @@ function leanBreadBakeOneLoad(styleKey: string, pieceWeightG: number, ovenType: 
         rack(lang),
       ] : [
         score(lang),
-        lang === 'fr' ? s(`Glissez ${it(lang)} sur ${surface(lang)}, versez une tasse d’eau bouillante dans la lèchefrite et refermez aussitôt`, 'une feuille de papier cuisson facilite l’enfournement')
-          : s(`Slide ${it(lang)} onto ${surface(lang)}, pour a cup of boiling water into the steam tray and close the door at once`, 'a sheet of baking paper makes the transfer easier'),
+        lang === 'fr' ? s(`Glissez ${it(lang)} sur ${surface(lang)}, versez une tasse d’eau bouillante dans la lèchefrite et refermez aussitôt`, 'un papier cuisson facilite l’enfournement ; retirez-le avec la lèchefrite')
+          : s(`Slide ${it(lang)} onto ${surface(lang)}, pour a cup of boiling water into the steam tray and close the door at once`, 'baking paper eases the transfer; pull it out with the steam tray'),
         lang === 'fr' ? s(`Cuisez ${steam} min avec la buée, puis retirez la lèchefrite`, 'la porte ouverte un instant laisse sortir le reste de vapeur')
           : s(`Bake ${steam} min with steam, then take the steam tray out`, 'opening the door for a moment lets the remaining steam out'),
         finish(lang, steam),
@@ -275,8 +298,8 @@ function leanBreadBakeOneLoad(styleKey: string, pieceWeightG: number, ovenType: 
       preheat: both(lang => wood ? woodFire(lang, 230, 250) : steamOven ? steamOvenPreheat(lang, 230, false) : [
         s(lang === 'fr' ? `Préchauffez le four à ${setting(lang, 230, 210)}` : `Heat the oven to ${setting(lang, 230, 210)}`, maxNote(lang)),
         stone ? surfaceStep(lang) : lang === 'fr'
-          ? s(dutch ? 'La fougasse cuit à plat sur sa plaque : la cocotte ne sert pas ici' : 'Gardez la fougasse sur sa plaque garnie de papier cuisson', 'comptez 30 min de préchauffage ; pas besoin de buée')
-          : s(dutch ? 'Fougasse bakes flat on its tray: the Dutch oven is not needed here' : 'Keep the fougasse on its lined tray', 'allow 30 min of preheating; no steam needed'),
+          ? s(dutch ? 'La fougasse cuit à plat sur sa plaque : la cocotte ne sert pas ici' : 'Gardez la fougasse sur sa plaque huilée', 'comptez 30 min de préchauffage ; pas besoin de buée')
+          : s(dutch ? 'Fougasse bakes flat on its tray: the Dutch oven is not needed here' : 'Keep the fougasse on its oiled tray', 'allow 30 min of preheating; no steam needed'),
       ]),
       bake: both(lang => [
         reopen(lang),
@@ -284,8 +307,8 @@ function leanBreadBakeOneLoad(styleKey: string, pieceWeightG: number, ovenType: 
           ? (lang === 'fr' ? s(`Enfournez à la pelle et cuisez ${fr(low, high)} pour ${pieces(lang)}, en tournant à mi-cuisson`, `un four à bois cuit souvent plus vite : surveillez dès ${low - 4} min ; ${done(lang)}`)
             : s(`Load with a peel and bake ${en(low, high)} for ${pieces(lang)}, turning halfway`, `a wood-fired oven often bakes faster: start checking at ${low - 4} min; ${done(lang)}`))
           : stone
-          ? (lang === 'fr' ? s(`Glissez ${it(lang)} avec son papier cuisson sur la pierre chaude et cuisez ${fr(low, high)}`, `pour ${pieces(lang)} ; ${done(lang)}`)
-            : s(`Slide ${it(lang)} on its baking paper onto the hot stone and bake ${en(low, high)}`, `for ${pieces(lang)}; ${done(lang)}`))
+          ? (lang === 'fr' ? s(`Glissez ${it(lang)} avec son papier sur la pierre chaude, retirez le papier après 5 min et cuisez ${fr(low, high)} en tout`, `pour ${pieces(lang)} ; ${done(lang)}`)
+            : s(`Slide ${it(lang)} on its paper onto the hot stone, pull the paper out after 5 min, bake ${en(low, high)} in all`, `for ${pieces(lang)}; ${done(lang)}`))
           : (lang === 'fr' ? s(`Enfournez la plaque à mi-hauteur et cuisez ${fr(low, high)}`, `pour ${pieces(lang)} ; ${done(lang)}`)
             : s(`Bake on the middle rack for ${en(low, high)}`, `for ${pieces(lang)}; ${done(lang)}`)),
         oil(lang),
@@ -294,11 +317,11 @@ function leanBreadBakeOneLoad(styleKey: string, pieceWeightG: number, ovenType: 
       watchFor: both(lang => lang === 'fr' ? [
         'Les entailles restent ouvertes et leurs bords dorent en premier',
         'Couleur : bien dorée, avec des bords plus foncés et croustillants',
-        'Le dessous est doré et se détache du papier',
+        'Le dessous est doré et croustillant',
       ] : [
         'The cuts stay open and their edges colour first',
         'Colour: golden brown, with darker, crisp edges',
-        'The underside is golden and releases from the paper',
+        'The underside is golden and crisp',
       ]),
       pitfalls: both(lang => lang === 'fr' ? [
         'Les bords fins colorent vite : surveillez les dernières minutes',
@@ -371,13 +394,15 @@ function leanBreadBakeOneLoad(styleKey: string, pieceWeightG: number, ovenType: 
   if (wood) return null;
   const steam = 20;
   const loaf = (lang: Lang) => lang === 'fr' ? `un pain d’environ ${grams} g` : `a loaf of about ${grams} g`;
-  const it = (lang: Lang) => lang === 'fr' ? (many ? 'un pain' : 'le pain') : (many ? 'one loaf' : 'the loaf');
+  // Round 70 (4): a tray or stone takes two loaves together; a Dutch oven one at a time (the rounds step says when).
+  const it = (lang: Lang) => lang === 'fr' ? (!many ? 'le pain' : dutch ? 'un pain' : count === 2 ? 'les deux pains ensemble' : 'les pains')
+    : (!many ? 'the loaf' : dutch ? 'one loaf' : count === 2 ? 'both loaves together' : 'the loaves');
   const done = (lang: Lang) => lang === 'fr'
     ? `c’est cuit quand la croûte est brun foncé, que le dessous sonne creux et que le cœur atteint 96–${C(lang, 98)}`
     : `ready when the crust is deep brown, the base sounds hollow and the centre reaches 96–${C(lang, 98)}`;
   const score = (lang: Lang) => lang === 'fr'
-    ? s('Grignez le pain : une incision ou une croix', 'lame bien affûtée tenue à 30–45°, environ 1 cm de profondeur, d’un geste franc')
-    : s('Score the loaf: one slash or a cross', 'sharp blade held at 30–45°, about 1 cm deep, in one confident stroke');
+    ? s(many && !dutch ? 'Grignez chaque pain : une incision ou une croix' : 'Grignez le pain : une incision ou une croix', 'lame bien affûtée tenue à 30–45°, environ 1 cm de profondeur, d’un geste franc')
+    : s(many && !dutch ? 'Score each loaf: one slash or a cross' : 'Score the loaf: one slash or a cross', 'sharp blade held at 30–45°, about 1 cm deep, in one confident stroke');
   const rack = (lang: Lang) => lang === 'fr'
     ? s('Posez le pain sur une grille', 'la mie finit de se fixer en refroidissant : tranché chaud, il reste collant')
     : s('Move the loaf to a rack', 'the crumb finishes setting as it cools: sliced hot, it stays gummy');
@@ -404,13 +429,13 @@ function leanBreadBakeOneLoad(styleKey: string, pieceWeightG: number, ovenType: 
       lang === 'fr' ? s(`Déposez ${it(lang)} dans la cocotte à l’aide d’un papier cuisson et remettez le couvercle`, 'la cocotte est brûlante : utilisez des gants épais')
         : s(`Lower ${it(lang)} into the Dutch oven on baking paper and put the lid back on`, 'the pot is very hot: use thick oven gloves'),
       lang === 'fr' ? s(`Cuisez ${steam} min à couvert`, 'la vapeur retenue sous le couvercle laisse le pain se développer') : s(`Bake ${steam} min with the lid on`, 'the steam held under the lid lets the loaf spring'),
-      lang === 'fr' ? s(`Retirez le couvercle, baissez à ${setting(lang, 230, 210)} et poursuivez ${fr(low - steam, high - steam)}`, `${total(lang)} ; ${done(lang)}`)
-        : s(`Remove the lid, lower the oven to ${setting(lang, 230, 210)} and bake ${en(low - steam, high - steam)} more`, `${total(lang)}; ${done(lang)}`),
+      lang === 'fr' ? s(`Retirez le couvercle et le papier, baissez à ${setting(lang, 230, 210)} et poursuivez ${fr(low - steam, high - steam)}`, `${total(lang)} ; ${done(lang)}`)
+        : s(`Remove the lid and the paper, lower the oven to ${setting(lang, 230, 210)} and bake ${en(low - steam, high - steam)} more`, `${total(lang)}; ${done(lang)}`),
       rack(lang),
     ] : [
       score(lang),
-      lang === 'fr' ? s(`Glissez ${it(lang)} sur ${surface(lang)}, versez une tasse d’eau bouillante dans la lèchefrite et refermez aussitôt`, 'une feuille de papier cuisson facilite l’enfournement')
-        : s(`Slide ${it(lang)} onto ${surface(lang)}, pour a cup of boiling water into the steam tray and close the door at once`, 'a sheet of baking paper makes the transfer easier'),
+      lang === 'fr' ? s(`Glissez ${it(lang)} sur ${surface(lang)}, versez une tasse d’eau bouillante dans la lèchefrite et refermez aussitôt`, 'un papier cuisson facilite l’enfournement ; retirez-le avec la lèchefrite')
+        : s(`Slide ${it(lang)} onto ${surface(lang)}, pour a cup of boiling water into the steam tray and close the door at once`, 'baking paper eases the transfer; pull it out with the steam tray'),
       lang === 'fr' ? s(`Cuisez ${steam} min avec la buée, sans ouvrir la porte`, 'la buée garde la croûte souple pendant que le pain se développe')
         : s(`Bake ${steam} min with steam, without opening the door`, 'steam keeps the crust supple while the loaf springs'),
       lang === 'fr' ? s(`Retirez la lèchefrite, baissez à ${setting(lang, 230, 210)} et poursuivez ${fr(low - steam, high - steam)}`, `${total(lang)} ; ${done(lang)}`)

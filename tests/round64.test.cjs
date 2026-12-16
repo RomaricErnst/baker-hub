@@ -64,7 +64,7 @@ test('sourdough bread: the starter\'s first step, the pre-mix feed, Start Dough,
 test('the Recipe: Key times, no Bake Line, no row taps, one link to Preparation; Shopping list →; no first step in brackets', () => {
   a.match(page,/\{fr\?'Horaires clés':'Key times'\}/);
   a.doesNotMatch(page,/BakeLineList|data-plan-open|onOpenStep/);
-  a.match(page,/`Preparation · \$\{allSteps\.count\} steps →`/);
+  a.match(page,/'Follow step by step →'/); // round 70 (B): the link names Preparation's role
   a.equal((page.match(/readyAt=\{breadReadyAt\}/g)||[]).length,2);
   a.match(page,/Prêt à trancher vers \$\{shown\}/);
   a.doesNotMatch(page,/Courses et prépa|Shopping & prep/);
@@ -73,7 +73,8 @@ test('the Recipe: Key times, no Bake Line, no row taps, one link to Preparation;
   a.doesNotMatch(page,/first step: \$\{stepWhen\}/);
   // Back to Recipe returns to where the link was tapped.
   a.match(page,/onOpen:\(\)=>\{recipeScrollRef\.current=window\.scrollY;/);
-  a.match(read('app/hooks/usePageTop.ts'),/const target=takeReturn\?\.\(\)\?\?0;/);
+  // Round 69 (01, 02): the return may be a number or an anchor (an element found again).
+  a.match(read('app/hooks/usePageTop.ts'),/const back=takeReturn\?\.\(pageKey\)\?\?0;/);
 });
 
 test('"Make Poolish" everywhere; no "Use this blend"', () => {

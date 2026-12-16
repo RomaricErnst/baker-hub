@@ -113,7 +113,7 @@ for(const fr of [false,true]){
    expect(errors).toEqual([]);
   });
 
-  test('3: "Done now" before the plan records the tap\'s minute and keeps the plan (no busy times)',async({context})=>{
+  test('3: before the plan Preparation is a preview; it goes live at the mix (no busy times)',async({context})=>{
    test.setTimeout(120000);
    const plan=await visit(context,'2026-11-28T08:00:00+08:00',fr);
    await generateNeapolitan(plan,fr,'2026-11-28T19:00','31');
@@ -123,27 +123,12 @@ for(const fr of [false,true]){
    const page=await visit(context,tapAt,fr);
    await resume(page,fr);
    await section(page,fr,L('Preparation','Préparation'));
-   // Round 21 (P): the step's Step done, then "Different time?" prefilled with the tap's clock (the card is gone).
-   await expect(page.locator('.bh-start-status:visible')).toHaveCount(0);
-   const startStep=page.getByRole('button',{name:fr?/^Pétrir la pâte/:/^Start Dough/});
-   // The step marked Now may be another (Preparation opens on the clock's step): open Start Dough when its box is not shown.
-   if(!(await page.getByRole('checkbox',{name:L(/Step done/,/Étape faite/)}).filter({visible:true}).count())&&await startStep.count())await startStep.filter({visible:true}).first().tap();
-   const done=page.getByRole('checkbox',{name:L(/Step done/,/Étape faite/)}).filter({visible:true}).first();
-   // A tap, not check(): ticking moves Preparation on and closes the step, so check() would wait on a hidden box.
-   await done.scrollIntoViewIfNeeded();await done.tap();
-   const different=page.getByRole('button',{name:L('Different time?','À une autre heure ?')}).filter({visible:true});
-   if(!(await different.count()))await startStep.filter({visible:true}).first().tap();
-   await different.first().tap();
-   await page.locator('[data-done-time]:visible').getByRole('button',{name:L('Set time','Enregistrer'),exact:true}).first().tap();
-   await expect.poll(async()=>(await stored(page))?.execution?.actualAt??0,{timeout:10000}).toBeGreaterThan(0);
-   const s=await stored(page);
-   expect(Math.abs(s.execution.actualAt-tapAt)).toBeLessThan(2*60000);
-   expect(s.executionClash).toBe(false);
-   await expect(page.locator('[data-plan-clash]:visible')).toHaveCount(0);
-   // At most one note above the steps (item 10): no clash line. Round 47 (3, owner): a time the baker gives that
-   // moves the plan is named before → after, in Preparation too.
-   await expect(page.locator('[data-plan-moved]:visible')).toHaveCount(1);
-   await expect(page.locator('[data-plan-moved]:visible')).toContainText(L(/Start Dough .+\(was /,/Pétrir la pâte .+\(au lieu de /));
+   // Round 70 (A, owner): before the plan's first step Preparation is a preview: nothing to tick, no "Done now" 20 min
+   // early (it superseded this round-20 check); it goes live at the step's time.
+   await expect(page.locator('[data-prep-state="preview"]')).toBeVisible();
+   await expect(page.getByRole('checkbox',{name:L(/Step done/,/Étape faite/)})).toHaveCount(0);
+   await page.clock.fastForward('00:20:30');
+   await expect(page.locator('[data-prep-state="live"]')).toBeVisible({timeout:20000});
   });
 
   test('7: home shows the soonest plan; a bake to come has no rating or Bake again; removal names the bake',async({page})=>{

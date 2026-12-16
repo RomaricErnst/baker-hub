@@ -195,7 +195,7 @@ for(const bread of [false,true])test(`English generated ${bread?'bread':'pizza'}
 /** Round 60 (a): Baking & serving is a list; its last row (the bake) opens in place. */
 async function openLastCookingRow(page){
  const last=page.locator('section[data-guide-phase="cooking"]:visible').last();
- if(!(await last.locator('[id^="bake-step-"]').count()))await last.getByRole('button').first().tap();
+ if(!(await last.locator('[id^="bake-step-"]').count())){await page.evaluate(()=>{window.dispatchEvent(new Event('touchmove'));window.scrollBy(0,2000);});await page.waitForTimeout(300);await last.getByRole('button').first().tap();} // round 70: clear of the fixed bar
 }
 /** Round 46 (B): the Preparation step open in place on the list. */
 const openPrepStep=page=>page.locator('section[data-guide-phase="preparation"]:visible:has([id^="bake-step-"])');
@@ -328,7 +328,8 @@ test('generated country bread offers no fillings (round 56, owner: a loaf to sli
 });
 
 for(const bread of [true,false])test(`late ${bread?'bread fillings':'pizza toppings'} return to the exact dough step and keep completion and quantities`,async({page},testInfo)=>{
- await seed(page,{activeTab:'guide',bread});
+ // Round 70 (A): before its first step Preparation is a preview with nothing to tick; this test ticks, so it opens live.
+ await seed(page,{activeTab:'guide',bread,beforeStartMin:-1});
  await navigate(page,'Préparation');
  await expect(page.locator('.bh-local-progress')).toBeEmpty();
  // Round 46 (B): steps open in place. Mixing records an actual time, so this navigation test ticks the first later
@@ -425,7 +426,7 @@ for(const bread of [true,false])test(`late ${bread?'bread fillings':'pizza toppi
  // Round 46 (B): the steps open in place; "Étape suivante" walks them, the last one leads to the toppings.
  // Round 50 (3): "Étape suivante" follows the clock (never walks ahead of it); the baker opens the last step in place.
  { const last=page.locator('section[data-guide-phase="preparation"][data-guide-title]:visible').last();
-   if(!(await last.locator('[id^="bake-step-"]').count()))await last.getByRole('button').first().tap(); }
+   if(!(await last.locator('[id^="bake-step-"]').count())){await page.evaluate(()=>{window.dispatchEvent(new Event('touchmove'));window.scrollBy(0,2000);});await page.waitForTimeout(300);await last.getByRole('button').first().tap();} } // round 70: clear of the fixed bar
  await page.getByRole('button',{name:/^Préparer les garnitures(?: →)?$/}).tap();
  await expect(choices.getByRole('button',{name:'Garnitures',exact:true})).toHaveAttribute('aria-pressed','true');
  // Pizza: the standard bar's forward action (round 20), back to Cuisson & service.
@@ -769,9 +770,10 @@ for(const bread of [false,true])test(`late ${bread?'bread':'pizza'} surplus keep
 
 for(const mode of ['simple','custom']){
  for(const bread of [true,false])test(`${mode}: ${bread?'bread':'plain pizza'} finishes with save and share`,async({page})=>{
-  await seed(page,{mode,bread,activeTab:'service'});
+  await seed(page,{mode,bread,activeTab:'service',beforeStartMin:-1}); // round 70 (A): live, so the last step can be ticked
   // Round 60 (a): Baking & serving is a list (no Overview pager); the last row opens in place.
   const cooling=page.locator('section[data-guide-phase="cooking"]:visible').last();
+  await page.evaluate(()=>{window.dispatchEvent(new Event('touchmove'));window.scrollBy(0,2000);});await page.waitForTimeout(300); // round 70: a reader's scroll, clear of the fixed bottom bar
   await cooling.getByRole('button').first().tap();
   await cooling.getByRole('checkbox',{name:'Étape faite',exact:true}).check();
   const end=page.getByRole('region',{name:'Fin de la fournée',exact:true});
@@ -834,13 +836,16 @@ test.describe('guided piadina with cooking time set in planning',()=>{
   await page.getByRole('button',{name:'Générer ma recette',exact:true}).tap();
   await expect.poll(async()=>(await stored(page))?.eatTime).toBe(Date.parse('2030-05-10T18:00:00Z'));
   await expect.poll(async()=>{const s=await stored(page);return {generated:s?.recipeGenerated,style:s?.styleKey,oven:s?.ovenType,count:s?.numItems};}).toEqual({generated:true,style:'piadina',oven:'griddle',count:5});
+  // Round 70 (A): live from the first step's time (before it Preparation is a preview with nothing to tick).
+  await page.clock.setFixedTime(new Date((await stored(page)).startTime+60000));
   await navigate(page,'Préparation');
   // Round 46 (B): the steps open in place; a wait (the rest) has no tick. Round 60 (a): the mix is hours away, so the
   // one brown button is the way on to Cuisson & service; the first row is opened in place.
   // Round 65 (T1): the mix hours away, the button names it ("Ensuite : … ↓"), never Cuisson & service.
   await expect(page.locator('[data-prep-next]')).toHaveCount(1);
   await expect(page.locator('[data-to-oven]:visible')).toHaveCount(0);
-  await page.locator('section[data-guide-phase="preparation"]:visible').first().getByRole('button').first().tap();
+  // Round 70 (A): live at the mix, its card is already open (a tap would close it).
+  if(!(await openPrepStep(page).count()))await page.locator('section[data-guide-phase="preparation"]:visible').first().getByRole('button').first().tap();
   // Round 50 (3): the button names the next ACTION by the clock (the rest, a wait, is not one): once the mix is ticked
   // it leads to Cuisson & service.
   for(let i=0;i<3;i++){

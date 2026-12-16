@@ -47,8 +47,9 @@ export interface SharedStarterFeed {
   otherId: string;
   /** What stays in the jar once both doughs have taken their levain. */
   keep: number;
-  first: { name: string; grams: number; bakeAt?: number };
-  second: { name: string; grams: number; bakeAt?: number };
+  /** `grams`: the bake's part of the shared feed; `dough`: the levain its dough takes (round 69: what goes in the bowl). */
+  first: { name: string; grams: number; bakeAt?: number; dough: number };
+  second: { name: string; grams: number; bakeAt?: number; dough: number };
   build: { seed: number; flour: number; water: number; total: number };
   /** Round 66: the levain the leading bake's dough takes. The jar's feeds before the shared one are the leading bake's,
    *  sized for it: both bakes show them with these amounts (one number per feed). */
@@ -85,7 +86,7 @@ export function sharedStarterFeedFor(own: StarterUse, others: readonly StarterUs
   return {
     at: early.feedAt, peakAt: early.peakAt, ratio, leads, otherId: other.id,
     keep: Math.max(0, total - early.need.mid - late.need.mid),
-    first: { name: early.name, grams: a.total, bakeAt: early.bakeAt }, second: { name: late.name, grams: b.total, bakeAt: late.bakeAt },
+    first: { name: early.name, grams: a.total, bakeAt: early.bakeAt, dough: early.need.mid }, second: { name: late.name, grams: b.total, bakeAt: late.bakeAt, dough: late.need.mid },
     build: { seed: a.seed + b.seed, flour: a.flour + b.flour, water: a.water + b.water, total },
     leaderNeed: early.need,
   };
@@ -199,7 +200,7 @@ function sameFeedFor(own: StarterUse, others: readonly StarterUse[], now: number
   return {
     at, peakAt: follower.peakAt + (at - follower.feedAt), ratio, leads: leader.id === own.id, otherId: (leader.id === own.id ? follower : leader).id,
     keep: Math.max(0, total + later - leader.need.mid - follower.need.mid),
-    first: { name: leader.name, grams: a.total, bakeAt: leader.bakeAt }, second: { name: follower.name, grams: b.total, bakeAt: follower.bakeAt },
+    first: { name: leader.name, grams: a.total, bakeAt: leader.bakeAt, dough: leader.need.mid }, second: { name: follower.name, grams: b.total, bakeAt: follower.bakeAt, dough: follower.need.mid },
     build: { seed: a.seed + b.seed, flour: a.flour + b.flour, water: a.water + b.water, total },
     leaderNeed: leader.need,
   };
@@ -250,6 +251,26 @@ export function sharedFeedLine(shared: SharedStarterFeed, fr: boolean, weight: (
   return fr
     ? `Rafraîchir 1:${r}:${r} pour les deux fournées · ${weight(shared.build.total)} : ${weight(shared.first.grams)} pour ${a}, ${weight(shared.second.grams)} pour ${b}`
     : `Feed 1:${r}:${r} for both bakes · ${weight(shared.build.total)}: ${weight(shared.first.grams)} for ${a}, ${weight(shared.second.grams)} for ${b}`;
+}
+
+/** Round 69 (04, review "starter made vs used"): where a shared final feed goes, in bake order: each dough's levain (what
+ *  goes in that bowl), then what stays in the jar. Read as "204 g for the loaf", the feed's share looked like the dough's
+ *  amount (it holds part of the jar's rest). A bake is named by its oven time and its word ("9:00am loaf" / « Pain de
+ *  9h00 »), or by the baker's own name; `when(bakeAt, otherAt)` gives the time, with the day when the bakes differ in day. */
+export function sharedFeedDestinations(shared: SharedStarterFeed, fr: boolean, when: (bakeAt: number | undefined, other: number | undefined) => string): { label: string; grams: number; keep?: true }[] {
+  const article = fr ? /^(?:les |le |la |l['’])/i : /^the /i;
+  const twins = shared.first.name === shared.second.name;
+  const label = (own: SharedStarterFeed['first'], other: SharedStarterFeed['first']) => {
+    const at = own.bakeAt != null ? when(own.bakeAt, other.bakeAt) : '';
+    if (!article.test(own.name)) { const name = own.name.charAt(0).toUpperCase() + own.name.slice(1); return twins && at ? `${name} · ${at}` : name; }
+    const word = own.name.replace(article, '');
+    if (!at) return word.charAt(0).toUpperCase() + word.slice(1);
+    return fr ? `${word.charAt(0).toUpperCase() + word.slice(1)} de ${at}` : `${at} ${word}`;
+  };
+  const pair = [{ own: shared.first, other: shared.second }, { own: shared.second, other: shared.first }]
+    .sort((x, y) => (x.own.bakeAt ?? 0) - (y.own.bakeAt ?? 0));
+  return [...pair.map(({ own, other }) => ({ label: label(own, other), grams: own.dough })),
+    { label: fr ? 'Reste dans le bocal' : 'Keep in the jar', grams: shared.keep, keep: true as const }];
 }
 
 /** A starter step the baker never gave: a past fridge spell drawn from an ESTIMATED or assumed last feed (Simple's

@@ -73,6 +73,9 @@ function TimingRow({anchor,isFr,onChange,check,cacheKey,open,onToggle,inline=fal
  const free=(t:number)=>!isTimeBlocked(t,blocks);
  const nearest=pick(slots.filter(s=>s.valid&&free(s.at)))??pick(slots.filter(s=>s.valid));
  const recommended=!!nearest&&nearest.at===anchor.planned&&free(nearest.at);
+ // Round 70 (5): the earliest time the checked slots allow; nothing earlier is offered by "− 30 min".
+ const earliestValid=checking?undefined:slots.filter(s=>s.valid).reduce<number|undefined>((m,s)=>m===undefined||s.at<m?s.at:m,undefined);
+ const earlierBlocked=earliestValid!==undefined&&at-2*STEP<earliestValid&&at>=earliestValid;
  const date=new Date(at),local=new Date(at-date.getTimezoneOffset()*60000).toISOString().slice(0,16);
  return <li data-key-timing={id} data-at={at} data-selected={open||undefined} data-candidate-valid={anchor.valid===true?'true':'false'} className="bh-key-timing">
   <span className="bh-timeline-node" aria-hidden="true"/>
@@ -85,8 +88,10 @@ function TimingRow({anchor,isFr,onChange,check,cacheKey,open,onToggle,inline=fal
    {anchor.summary&&<div className="bh-key-detail">{anchor.summary}</div>}
    {anchor.locked&&<span className="bh-kept-time">{isFr?'Heure conservée':'Time kept'}</span>}
    {open&&canEdit&&<div id={editorId} className="bh-key-editor">
-    <div className="bh-time-steps"><button type="button" aria-label="- 30 min" disabled={at-2*STEP<from} onClick={()=>onChange(id,at-2*STEP)}>− 30 min</button><button type="button" aria-label="+ 30 min" aria-describedby={at+2*STEP>to?editorId+'-later':undefined} disabled={at+2*STEP>to} onClick={()=>onChange(id,at+2*STEP)}>+ 30 min</button></div>
+    <div className="bh-time-steps"><button type="button" aria-label="- 30 min" aria-describedby={earlierBlocked?editorId+'-earlier':undefined} disabled={at-2*STEP<from||earlierBlocked} onClick={()=>onChange(id,at-2*STEP)}>− 30 min</button><button type="button" aria-label="+ 30 min" aria-describedby={at+2*STEP>to?editorId+'-later':undefined} disabled={at+2*STEP>to} onClick={()=>onChange(id,at+2*STEP)}>+ 30 min</button></div>
     {/* Round 52 (7, Edinburgh): a greyed "+ 30 min" says why, in one quiet line. */}
+    {/* Round 70 (5): an earlier time that no plan allows is greyed with the earliest one that does, not left to a disabled Apply. */}
+    {earlierBlocked&&earliestValid!==undefined&&<p id={editorId+'-earlier'} data-earliest-fit style={{margin:'4px 0 0',fontSize:14,color:'var(--ash)'}}>{isFr?`Au plus tôt ${formatPlanClock(new Date(earliestValid),'fr')}`:`Earliest ${formatPlanClock(new Date(earliestValid),'en')}`}</p>}
     {at+2*STEP>to&&<p id={editorId+'-later'} data-later-why style={{margin:'4px 0 0',fontSize:14,color:'var(--ash)'}}>{/^mix|^start/.test(id)?(isFr?'Plus tard, la pâte n’aurait pas le temps de lever.':'Later leaves too little time to rise.'):(isFr?'Plus tard, le temps manquerait avant la cuisson.':'Later leaves too little time before the bake.')}</p>}
     <div className="bh-key-window" data-has-windows={windows.length>0} aria-busy={checking}>{checking?null:windows.length>0?<><span>{isFr?'Horaires possibles':'Available times'}</span><TimingWindows slots={slots} at={at} isFr={isFr} onSelect={value=>onChange(id,value)}/></>:(anchor.valid?(isFr?'Horaire actuel compatible.':'Current time is compatible.'):(isFr?'Aucun créneau compatible avec ces contraintes.':'No compatible window with these constraints.'))}</div>
     {anchor.control}

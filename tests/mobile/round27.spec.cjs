@@ -113,7 +113,7 @@ for(const lang of ['en','fr']){
    await section(page,fr,fr?'Préparation':'Preparation');
    const step=page.getByRole('button',{name:fr?/^Pétrir la pâte/:/^Start Dough/}).filter({visible:true}).first();
    if(await step.count())await step.tap();
-   const open=page.locator('[data-guide-step]:visible:has([data-step-done])').first();
+   const open=page.locator('[data-guide-step]:visible:has([id^="bake-step-"])').first(); // round 70 (A): a preview has no Step done
    const line=open.getByRole('button',{name:fr?'Poser une question sur cette étape':'Ask about this step',exact:true});
    await expect(line).toBeVisible();
    // The tips stay folded.

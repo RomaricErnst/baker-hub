@@ -58,7 +58,7 @@ for(const lang of ['en','fr']){
    // (j) Round 61h: the card became one-time pointers, seen from the start in the phone suite (round61h.spec shows them).
    // (b) Your plan: a last row to the whole list. Round 64 (owner): Key times rows are not taps; the link opens Preparation.
    const all=page.locator('[data-plan-all-prep]');
-   await expect(all).toHaveText(fr?/^Préparation · \d+ étapes →$/:/^Preparation · \d+ steps →$/);
+   await expect(all).toHaveText(fr?'Suivre pas à pas →':'Follow step by step →'); // round 70 (B)
    await expect(page.locator('[data-plan-open]')).toHaveCount(0);
    await all.tap();
    await expect(page.locator('[data-prep-count-slot]')).toHaveCount(1);
@@ -67,7 +67,7 @@ for(const lang of ['en','fr']){
    // (a) Round 65 (T1): seven hours before Start Dough the one brown button names it ("Next: Start Dough · 5:30pm ↓").
    await page.evaluate(()=>window.scrollTo(0,0));
    await expect(page.locator('[data-to-oven]:visible')).toHaveCount(0);
-   await expect(page.locator('[data-prep-next]:visible')).toHaveAccessibleName(fr?/^Ensuite : Pétrir la pâte/:/^Next: Start Dough/);
+   await expect(page.locator('[data-prep-next]:visible')).toHaveText(fr?'Étape suivante ↓':'Next step ↓'); // round 70 (A): a preview
    // The oven's rows are their own cards, opening in place (no "· in Baking & serving").
    await expect(page.getByText(L('in Baking & serving','dans Cuisson & service'))).toHaveCount(0);
    const preheat=page.locator('section[data-guide-phase="cooking"]:visible').first();
@@ -89,7 +89,7 @@ for(const lang of ['en','fr']){
    // it is that card's own "Step done" ("Go to: Start Dough ↓" with the card on screen did nothing).
    await expect(page.locator('section[data-guide-phase="preparation"]:visible [id^="bake-step-"]').first()).toBeVisible();
    // Round 65 (T1): within the hour the button names it ("Go to: …"; the tap scrolls to its open card).
-   await expect(page.locator('[data-prep-next]:visible')).toHaveAccessibleName(fr?/^Aller à : Pétrir la pâte/:/^Go to: Start Dough/);
+   await expect(page.locator('[data-prep-next]:visible')).toHaveText(fr?'Étape suivante ↓':'Next step ↓'); // round 70 (A): within the hour, still a preview
    await reopenAt(page,SGT('2026-12-10T17:31'),fr);
    if(!(await page.locator('[data-prep-count-slot]').count()))await toSection(page,fr?/^Préparation/:/^Preparation/);
    await expect(page.locator('[data-prep-next]:visible').first()).toHaveAccessibleName(fr?/^Étape faite : /:/^Step done: Start Dough$/);

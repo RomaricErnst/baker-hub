@@ -31,7 +31,8 @@ test('1: one row of quiet chips under the step (Why, Tips, Ask), one panel at a 
 
 test('2: the clash sheet counts the steps, lists them behind See which, and has one way back', () => {
   assert.match(picker, /\? \(isFr\?`\$\{simpleConflicts\.length\} étapes tombent \$\{during\}\.`:`\$\{simpleConflicts\.length\} steps fall \$\{during\}\.`\)/);
-  assert.match(picker, /\{isFr\?'Voir lesquelles':'See which'\}/);
+  // Round 69 (03): the summary names the count, "See the 4 steps".
+  assert.match(picker, /\{isFr\?`Voir les \$\{simpleConflicts\.length\} étapes`:`See the \$\{simpleConflicts\.length\} steps`\}/);
   assert.doesNotMatch(picker, /data-choose-another-time|'Choisir une autre heure'/);
   assert.match(picker, /\{isFr\?'Retour à l’heure de cuisson':'Back to the bake time'\}/);
   // Round 68 (03): an option's second line is its first commitment, "Start Fri 18 Dec · 9:15pm" / « Début … ».

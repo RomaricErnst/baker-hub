@@ -69,34 +69,22 @@ for(const lang of ['en','fr']){
    expect(errors).toEqual([]);
   });
 
-  test('zoom 2: each option in "Before your recipe" carries a mini line on one scale; Keep\'s night steps are ringed',async({page})=>{
+  // Round 69 (03, review "Compare the cost of both choices"): the options carry no mini line; the heading counts the steps
+  // in busy times once, each suggestion says what it clears, Keep acknowledges the count.
+  test('zoom 2: "Before your recipe" states the cost once; each option its day, time and what it clears',async({page})=>{
    test.setTimeout(180000);
    await start(page,SGT('2026-12-04T21:00'),lang);
    await toBakeTime(page,fr);await setTime(page,fr,'2026-12-05T13:00');
    await page.getByRole('button',{name:L('Generate my recipe','Générer ma recette'),exact:true}).tap();
    const sheet=page.locator('[data-decision-sheet]');
-   await expect(sheet.locator('[data-option-line]').first()).toBeVisible({timeout:30000});
-   // Round 42's count sentence stays.
-   await expect(sheet.locator('[data-simple-decision]')).toContainText(L(/\d+ steps fall while you’re asleep\./,/\d+ étapes tombent pendant votre sommeil\./));
-   const keep=sheet.locator('[data-simple-keep-all]');
-   await expect(keep.locator('[data-option-line="keep"]')).toHaveCount(1);
-   expect(await keep.locator('[data-line-dot][data-line-busy]').count()).toBeGreaterThan(0);
+   await expect(sheet.locator('[data-simple-accept]')).toBeVisible({timeout:30000});
+   await expect(sheet.locator('[data-clash-heading]')).toHaveText(L(/^\d+ steps while you sleep$/,/^\d+ étapes pendant votre sommeil$/));
+   await expect(sheet.locator('[data-option-line]')).toHaveCount(0);
    const first=sheet.locator('[data-simple-accept]');
-   await expect(first.locator('[data-option-line]')).toHaveCount(1);
-   await expect(first.locator('[data-line-dot][data-line-busy]')).toHaveCount(0);
-   // Round 44: the same fact in words under each line.
-   await expect(first.locator('[data-option-busy]')).toHaveText(L('No steps while you sleep','Aucune étape pendant votre sommeil'));
-   const n=await keep.locator('[data-line-dot][data-line-busy]').count();
-   await expect(keep.locator('[data-option-busy]')).toHaveText(L(/^\d+ steps? while you sleep$/,/^\d+ étapes? pendant votre sommeil$/));
-   // The same number as the sheet's sentence ("2 steps fall while you're asleep").
-   const said=Number((await sheet.locator('[data-simple-decision] > p').first().innerText()).match(/\d+/)[0]);
-   expect(Number((await keep.locator('[data-option-busy]').innerText()).match(/\d+/)[0])).toBe(said);
-   expect(n).toBeGreaterThan(0);
-   // One shared scale: the night is hatched at the same place on both lines.
-   const hatch=async loc=>(await loc.locator('[data-line-busy-span]').first().boundingBox());
-   const [a,b]=[await hatch(first),await hatch(keep)];
-   expect(Math.abs(a.x-b.x)).toBeLessThan(2);expect(Math.abs(a.width-b.width)).toBeLessThan(2);
-   await inside(page,sheet.locator('[data-option-line] svg'));
+   await expect(first.locator('[data-option-busy]')).toHaveText(L(/clear of sleep$/,/hors sommeil$/));
+   const said=Number((await sheet.locator('[data-clash-heading]').innerText()).match(/\d+/)[0]);
+   const keep=sheet.locator('[data-simple-keep-all]');
+   expect(Number((await keep.locator('small').first().innerText()).match(/\d+/)[0])).toBe(said);
    await noOverflow(page);
    await sheet.first().screenshot({path:test.info().outputPath(`r43-sheet-${lang}-${test.info().project.name}.png`)});
   });

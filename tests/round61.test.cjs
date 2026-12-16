@@ -57,7 +57,7 @@ test('3: one topping amount for the style everywhere; the chicken note says the 
   const bake=read('app/components/pizzaParty/BakeTab.tsx');
   a.match(bake,/const m = toppingMultiplier\(ing, styleKey\);/);
   a.equal((bake.match(/\{sheetQty\(ing\)\.amount\} \{t\('perPizza'\)\}/g)||[]).length,2);
-  a.match(W.pizzaShoppingWeightNote('grilled_chicken',162,'g','en'),/for 150 g cooked/);
+  a.match(W.pizzaShoppingWeightNote('grilled_chicken',162,'g','en'),/for 175 g cooked/); // round 70 (10): rounded up
 });
 
 test('4: a rated or ticked bake is over on home; the last step leads to the rating', () => {

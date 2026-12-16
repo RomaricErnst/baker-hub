@@ -99,17 +99,20 @@ test('EN: days after the bake, home offers it again instead of reopening its las
  await expect(page.locator('.bh-navigator-current')).toHaveCount(0);
 });
 
-test('EN: mixing early with Step done records it and stays in Preparation (no setup, no stale card)',async({page})=>{
+test('EN: mixing with Step done records it and stays in Preparation (no setup, no stale card)',async({page})=>{
  const session=pizzaSession({execution:undefined,startTime:Date.parse('2026-11-20T12:00:00Z')});
  await open(page,{at:new Date('2026-11-20T10:30:00Z'),storage:mayaStorage(session)});
  await resumeOne(page);
  await page.locator('.bh-bake-navigator-trigger').tap();
  await page.getByRole('navigation',{name:'Your bake',exact:true}).getByRole('button').filter({has:page.getByText('Preparation',{exact:true})}).tap();
- // Round 48 (2): entering Preparation opens the step the bar names when it is due within 2 h; a tap on an open row closes it.
+ // Round 70 (A, owner): before its first step Preparation is a preview, nothing to tick (it superseded mixing early with
+ // Step done); at the step's time it is live and Step done records the plan's time.
+ await expect(page.locator('[data-prep-state="preview"]')).toBeVisible();
+ await expect(page.getByRole('checkbox',{name:'Step done',exact:true})).toHaveCount(0);
+ await page.clock.fastForward('01:30:30');
+ await expect(page.locator('[data-prep-state="live"]')).toBeVisible({timeout:20000});
  { const sd=page.locator('section[data-guide-title="Start Dough"]'); if(!(await sd.getByRole('checkbox',{name:'Step done',exact:true}).isVisible()))await sd.getByRole('button').first().tap(); }
  await page.locator('section[data-guide-title="Start Dough"]').getByRole('checkbox',{name:'Step done',exact:true}).click();
- // Round 50 (4): 1 h 30 early, the tick asks once ("Not yet (…). Tick anyway?"); Tick ticks.
- await page.locator('section[data-guide-title="Start Dough"] [data-early-tick-yes]').click();
  // A tick is the plan's time, never the minute of the tap (18 Nov 2026 retention round 4, owner's design).
  await expect.poll(async()=>(await stored(page)).execution?.actualAt??0).toBe(Date.parse('2026-11-20T12:00:00Z'));
  expect((await stored(page)).execution.stated).toBe(false);

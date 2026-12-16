@@ -110,7 +110,8 @@ test('S6: home shows one row for the jar\'s step, naming both bakes; the other b
 test('S6: the starter card and the shopping list follow the shared feed',()=>{
  // Card: the shown events (jar steps) and the shared line in place of the bake's own feed; the jar's rest after both.
  assert.equal((page.match(/starterEvents=\{guideStarterEvents\} sharedStarterFeed=\{sharedFeedNote\} jarClash=\{jarClashLine\} jarSteps=\{jarStepsNote\} mixingTime=\{startTime\}/g)||[]).length,2);
- assert.match(recipeOut,/sharedStarterFeed && \+event\.time === sharedStarterFeed\.at \? sharedStarterFeed\.line : describeFeed/);
+ // Round 69 (04): the shared feed reads its own parts; its destinations follow it.
+ assert.match(recipeOut,/sharedStarterFeed && \+event\.time === sharedStarterFeed\.at \? sharedParts\(sharedStarterFeed\) : describeFeed/);
  // Your plan's starter strip reads the same shown feeds.
  // Round 43: the strip is the Bake Line's starter lane, from the same events (the shared jar's included).
  assert.match(page,/starterStripModel\(guideStarterEvents,startTime\)\?\.band/);

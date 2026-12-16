@@ -46,7 +46,8 @@ test('B1: a sourdough bake ignores the other bake’s short touches; the search 
   // Round 42: harnesses may lift the budget (window.__bhSearchBudgetMs); the app's is TARGET_SEARCH_BUDGET_MS.
   assert.match(picker, /\|\|TARGET_SEARCH_BUDGET_MS;/);
   // Round 51 (4): the same day's levers do not count against the default search's budget; the search ends within twice it.
-  assert.match(picker, /if\(counted>budget\|\|worked>2\*budget\)\{/);
+  // Round 70 (6): a search with nothing found yet goes on to four times the budget.
+  assert.match(picker, /if\(\(counted>budget\|\|worked>2\*budget\)&&!\(nothingYet&&worked<=4\*budget\)\)\{/);
   assert.doesNotMatch(picker, /'Find compatible times'/);
   // Simple's card appears for any busy clash (no 12-row list of "I can cover this step").
   assert.match(picker, /simpleSuggestion\|\|simpleOnlyFridgeClash\|\|customDecision\|\|simpleConflicts\.length>0/);

@@ -117,7 +117,7 @@ test('en: the clash options lead with day and time; Keep says it in words',async
  await page.locator('[data-generate-recipe]').tap();
  const sheet=page.locator('[data-decision-sheet]');await expect(sheet).toBeVisible({timeout:30000});
  const keep=sheet.locator('[data-simple-keep-all]');
- if(await keep.count()){await expect(keep.locator('strong')).toHaveText(/^Wed 16 Dec · 1:00pm$/);await expect(keep.locator('small').first()).toHaveText(/^I keep this time and handle (this step|the \d+ steps)\.$/);}
+ if(await keep.count()){await expect(keep.locator('strong')).toHaveText(/^Wed 16 Dec · 1:00pm$/);await expect(keep.locator('small').first()).toHaveText(/^I keep this time and handle (this step|the \d+\ssteps)\.$/);}
  for(const s of await sheet.locator('[data-suggest-when]').all())await expect(s).toHaveText(/^[A-Z][a-z]{2} /);
  await expect(page.locator('[data-simple-keep-all][aria-pressed="true"]')).toHaveCount(0); // nothing accepted by default
 });

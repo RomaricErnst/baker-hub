@@ -1,6 +1,7 @@
 // How long a bake keeps the oven busy, and two bakes on one device that need the same oven at once
 // (18 Nov 2026 retention round 3). Planning allowances, not measurements.
 import { breadActiveCookMinutes } from './breadProfiles';
+import { breadOvenLoads, leanBreadMinutes, nextLoadMinutes } from './leanBreadBake';
 
 const QUARTER = 15 * 60000;
 const roundUpToQuarter = (ms: number) => Math.ceil(ms / QUARTER) * QUARTER;
@@ -8,7 +9,9 @@ const roundUpToQuarter = (ms: number) => Math.ceil(ms / QUARTER) * QUARTER;
 /** Minutes from the first piece in to the last one out. Pizzas in a home oven bake one at a time
  *  (the guide's "about 8–12 min each", with a few minutes for the surface to reheat between two);
  *  a pizza oven takes a couple of minutes each; a loaf bake is about 45 min. */
-export function ovenBusyMinutes(bakeType: string | null | undefined, styleKey: string | null | undefined, numItems: number, ovenType: string | null | undefined): number {
+export function ovenBusyMinutes(bakeType: string | null | undefined, styleKey: string | null | undefined, numItems: number, ovenType: string | null | undefined,
+  /** Round 70 (4): a loaf's weight, for a Dutch oven baking its loaves one after the other. */
+  itemWeightG?: number): number {
   const count = Math.max(1, Math.ceil(Number.isFinite(numItems) ? numItems : 1));
   const griddle = breadActiveCookMinutes(styleKey ?? '', count);
   if (griddle) return griddle;
@@ -17,6 +20,9 @@ export function ovenBusyMinutes(bakeType: string | null | undefined, styleKey: s
     const each = ovenType === 'home_oven_steel' ? 7 : 12;
     return count * each + (count - 1) * 3;
   }
+  // Round 70 (4): one loaf per load in a Dutch oven: each load's longest bake and the pot's reheat between them.
+  const next = itemWeightG && styleKey ? nextLoadMinutes(styleKey, itemWeightG, ovenType, count) : null;
+  if (next) return (breadOvenLoads(styleKey, ovenType, count) - 1) * next + (leanBreadMinutes(styleKey!, itemWeightG!)?.[1] ?? 45);
   return 45;
 }
 

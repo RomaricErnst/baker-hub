@@ -32,7 +32,8 @@ for(const lang of ['en','fr']){
   await expect(plan(page)).toBeVisible({timeout:30000});
   const keys=await plan(page).locator('[data-key-time]').evaluateAll(els=>els.map(e=>e.getAttribute('data-key-time')));
   expect(keys).toContain('mix');
-  await expect(plan(page).locator('[data-key-time="mix"]')).toContainText(fr?'Autolyse puis pétrissage':'Autolyse, then Start Dough');
+  // Round 70 (5): a levain's autolyse row says when the starter goes in.
+  await expect(plan(page).locator('[data-key-time="mix"]')).toContainText(fr?/Farine \+ eau · levain à \d+h\d\d/:/Flour \+ water · \d+:\d\d(am|pm) starter/);
   await expect(plan(page).locator('[data-plan-answer]')).toHaveText(fr?/^Prêt à trancher vers/:/^Ready to slice about/);
 
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1)).toBe(true);
@@ -63,7 +64,9 @@ for(const lang of ['en','fr']){
   if(!(await page.locator('[data-prep-next]:visible, [data-to-oven]:visible').count()))await toSection(page,fr?/^Préparation/:/^Preparation/);
   const btn=page.locator('[data-guide-next]:visible, [data-to-oven]:visible, [data-prep-fillings]:visible').first();
   await expect(btn).toBeVisible({timeout:20000});
-  await expect(btn).toHaveAccessibleName(fr?/^Ensuite : Rafraîchir le levain · 22h45$/:/^Next: Feed the starter · 10:45pm$/);
+  // Round 70 (A): before its first step Preparation is a preview; the button pages through the steps, the line says when it starts.
+  await expect(btn).toHaveText(fr?'Étape suivante ↓':'Next step ↓');
+  await expect(page.locator('[data-prep-state="preview"]')).toHaveText(fr?/^Aperçu · début /:/^Preview · starts /);
   await expect(page.locator('[data-to-oven]:visible')).toHaveCount(0);
  });
 }

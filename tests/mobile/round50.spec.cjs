@@ -117,7 +117,8 @@ for(const lang of ['en','fr']){
    }
    await expect(openStep(page)).toHaveCount(0);
    // Round 65 (T1): the next step hours away, the one brown button names it ("Next: … ↓"); never "Baking & serving".
-   await expect(page.locator('[data-prep-next]:visible')).toHaveAccessibleName(L(/^Next: /,/^Ensuite : /));
+   // Round 70 (A): live (a step's time has come), the button names the next step.
+   await expect(page.locator('[data-prep-next]:visible')).toHaveAccessibleName(L(/^Next: |^Next step/,/^Ensuite : |^Étape suivante/));
    await expect(page.locator('[data-to-oven]:visible')).toHaveCount(0);
    // 4: a later step ticked more than 30 minutes early asks first; Cancel leaves it unticked, Tick ticks.
    // (the bar's step during the wait is still ahead: open the last action early)
@@ -160,8 +161,8 @@ test.describe('round 50 (en-US, Chicago)',()=>{
   await expect(sheet).toBeVisible({timeout:60000});
   await expect(page.locator('[data-searching-bakes]')).toHaveCount(0,{timeout:90000});
   const offer=sheet.locator('[data-simple-accept]');
-  await expect(offer).toContainText(/^Wed 7:(15|30)pm/); // round 68 (03): the day and time lead
-  await expect(offer.locator('[data-option-busy]')).toHaveText('No steps while you sleep or at work');
+  await expect(offer).toContainText(/^Wed [^·]+ · 7:(15|30)pm/); // round 68 (03): the day and time lead; round 69 (03): the full date
+  await expect(offer.locator('[data-option-busy]')).toHaveText(/clear of work and sleep$/); // round 69 (03)
   await expect(sheet.locator('[data-simple-keep-all], [data-simple-keep]').first()).toContainText('Wed Dec 16 · 5:00pm'); // round 68 (03)
   await page.screenshot({path:test.info().outputPath('r50-chicago-sheet.png')});
   await offer.tap();

@@ -487,8 +487,8 @@
     "starterLabel": "Sourdough Starter",
     "starterSub": "add to flour + water",
     "largeBatchTitle": "Large batch — mix in stages",
-    "largeBatchFinalDough": "Your final dough is ~{weight} — more than your {mixer} can handle at once. Split into {n} batches.",
-    "largeBatchTotal": "Your total dough is {weight} — more than your {mixer} can handle at once. Split into {n} batches.",
+    "largeBatchFinalDough": "Check your mixer’s limit · {n} × {weight}",
+    "largeBatchTotal": "Check your mixer’s limit · {n} × {weight}",
     "ovenCapacityNote": "{n} pizzas, one at a time in your oven — plan for about {mins} min of baking. Launching in waves keeps every pizza hot; guests rarely mind eating in rounds.",
     "makeYourPref": "Make your {name}",
     "finalDoughTitle": "Final dough",
@@ -1350,7 +1350,7 @@
             "note": "steam trapped inside creates the ear and oven spring"
           },
           {
-            "bold": "Remove lid — bake 20–25 min more",
+            "bold": "Remove lid and paper — bake 20–25 min more",
             "note": "crust browns and crisps — internal temp 95–98°C"
           },
           {
@@ -1382,14 +1382,14 @@
           },
           {
             "bold": "Load onto hot stone — close oven fast",
-            "note": "confident single motion with a peel or parchment"
+            "note": "with a peel, or on parchment you pull out with the steam tray"
           },
           {
             "bold": "Bake 20 min with steam",
             "note": "do not open the door — steam must stay in"
           },
           {
-            "bold": "Remove steam tray — bake 20–25 min more",
+            "bold": "Remove steam tray (and paper) — bake 20–25 min more",
             "note": "crust browns and crisps — internal temp 95–98°C"
           },
           {
@@ -1600,8 +1600,8 @@
             "note": "drain wet ingredients; if using sauce, spread it thinly without pooling"
           },
           {
-            "bold": "Slide it onto the hot tray, paper and all — bake at max temperature",
-            "note": "upper-middle rack, the oven at its highest setting after a full preheat (45 min or more); check from 8 min"
+            "bold": "Slide it onto the hot tray on its paper; pull the paper out after 2 min",
+            "note": "tug it out with tongs once the base has set; upper-middle rack, the oven at its highest setting after a full preheat (45 min or more); check from 8 min"
           },
           {
             "bold": "Rotate halfway through",
@@ -1609,7 +1609,7 @@
           },
           {
             "bold": "Check base: lift edge with a spatula",
-            "note": "golden and set underneath; if the rim is still pale, 1–2 min under the broiler/grill, watching all the time"
+            "note": "golden and set underneath; if the rim is still pale, paper out, 1–2 min under the broiler/grill, watching"
           }
         ],
         "watchFor": [

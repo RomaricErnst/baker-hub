@@ -30,7 +30,8 @@ test('01: the saved bake starts at its earliest step, the starter take-out inclu
 
 test('02: a home row opens its step in Preparation; toppings from its ⋯ sheet; the time first', () => {
   const page=read('app/[locale]/page.tsx');
-  a.match(page,/rowOpensStep\.current = true;/);
+  // Round 69 (01): the row passes its step's time, and lands on it.
+  a.match(page,/rowOpensStep\.current = row\.at;/);
   a.match(page,/if\(bakedDone\|\|\(!named&&!\(execution\|\|mixExecution\|\|firstDue<=now\+12\*3600_000\)\)\)return;/);
   a.match(page,/onResumeToppings=\{entry =>/);
   a.match(read('app/components/BakeJournal.tsx'),/data-resume-toppings/);
@@ -39,9 +40,10 @@ test('02: a home row opens its step in Preparation; toppings from its ⋯ sheet;
 
 test('03: clash options lead with the day and time; the keep option says it in words', () => {
   const sp=read('app/components/SchedulePicker.tsx');
-  a.match(sp,/data-suggest-when>\{capFirst\(optionWhen\(simpleSuggestion\.bake\)\)\}/);
-  a.match(sp,/`Début \$\{at\(/);a.match(sp,/Je garde cet horaire et j’assure les \$\{simpleConflicts\.length\} étapes\./);
-  a.match(sp,/I keep this time and handle the \$\{simpleConflicts\.length\} steps\./);
+  // Round 69 (03): the same full date on every option (whenRow); a no-break space keeps the count with its noun.
+  a.match(sp,/return whenRow\(simpleSuggestion\.bake,\{'data-suggest-when':''\}\);/);
+  a.match(sp,/`Début \$\{at\(/);a.match(sp,/Je garde cet horaire et j’assure les \$\{simpleConflicts\.length\}\\u00a0étapes\./);
+  a.match(sp,/I keep this time and handle the \$\{simpleConflicts\.length\}\\u00a0steps\./);
 });
 
 test('04: the navigator sheet rows are 52 px with an arrow for each page change', () => {

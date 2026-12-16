@@ -36,6 +36,7 @@ interface PizzaPartyProps extends CompletionActions {
   onShare?: () => Promise<void> | void;
   sessionSaved?: boolean;
   onBakedQtysChange?: (qtys: Record<string, number>) => void;
+  onFinishBake?: () => void;
   bakedQtys?: Record<string, number>;
   /** The cooking screen's way back, in the standard bottom bar (round 23). */
   onCookBack?: () => void;
@@ -77,7 +78,7 @@ function pillToTab(pill: Pill): Tab {
   return 'pick';
 }
 
-export default function PizzaParty({onCookBack, cookBackLabel, countKnown=true, tallyInBar=false, onAddBalls, locale, maestroContext, kitchenTemp, prefermentType, bakeTime, numItems, styleKey: initialStyleKey, t, activeTab, onTabChange, doughConfigured, onHasSelection, bakeEventId, initialQtys, onQtysSnapshot, getQtysRef, onGoToMyDough, ovenType, onEnsureBakeEvent, onSave, onShare, sessionSaved, onRepeat, resultNotes, onResultNotesChange, saveKind, onBakedQtysChange, bakedQtys, restoreToken, recipeIngredients,onSelectionBack,onBackToRecipe, shoppingBackLabel,onSelectionDone,selectionDoneLabel, selectionBackLabel,selectionForward,skipLabel,directSelectionReturn=false,prepContinueLabel,onPrepProgress,active=true,storagePrefix="bh",baseReady=false }: PizzaPartyProps) {
+export default function PizzaParty({onCookBack, cookBackLabel, countKnown=true, tallyInBar=false, onAddBalls, locale, maestroContext, kitchenTemp, prefermentType, bakeTime, numItems, styleKey: initialStyleKey, t, activeTab, onTabChange, doughConfigured, onHasSelection, bakeEventId, initialQtys, onQtysSnapshot, getQtysRef, onGoToMyDough, ovenType, onEnsureBakeEvent, onSave, onShare, sessionSaved, onRepeat, resultNotes, onResultNotesChange, saveKind, onBakedQtysChange, onFinishBake, bakedQtys, restoreToken, recipeIngredients,onSelectionBack,onBackToRecipe, shoppingBackLabel,onSelectionDone,selectionDoneLabel, selectionBackLabel,selectionForward,skipLabel,directSelectionReturn=false,prepContinueLabel,onPrepProgress,active=true,storagePrefix="bh",baseReady=false }: PizzaPartyProps) {
   // initialQtys ne sert qu'au tout premier montage : un useState ne relit pas
   // sa valeur initiale. A la reprise d'une session, les pizzas etaient bien
   // dans l'etat de la page — donc dans le resume — mais le selecteur gardait
@@ -122,8 +123,8 @@ export default function PizzaParty({onCookBack, cookBackLabel, countKnown=true, 
     const hasSelection = Object.values(qtys).some(v => v > 0);
     if (!hasSelection) return;
     setSlotNote(locale === 'fr'
-      ? `Quantité de pâte modifiée — ${numItems} pizzas à garnir`
-      : `Dough quantity changed — ${numItems} pizzas to top`);
+      ? `Quantité de pâte modifiée — ${numItems} pizza${numItems > 1 ? 's' : ''} à garnir`
+      : `Dough quantity changed — ${numItems} pizza${numItems > 1 ? 's' : ''} to top`);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [numItems]);
 
@@ -226,7 +227,7 @@ export default function PizzaParty({onCookBack, cookBackLabel, countKnown=true, 
           onShare={onShare}
           sessionSaved={sessionSaved}
           onRepeat={onRepeat} resultNotes={resultNotes} onResultNotesChange={onResultNotesChange} saveKind={saveKind}
-          onBakedQtysChange={onBakedQtysChange}
+          onBakedQtysChange={onBakedQtysChange} onFinishBake={onFinishBake}
           initialDoneCounts={bakedQtys}
           onBack={onCookBack} backLabel={cookBackLabel}
         />

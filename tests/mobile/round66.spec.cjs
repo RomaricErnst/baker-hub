@@ -37,7 +37,8 @@ async function starterCard(page){
  await expect(prep).toBeVisible({timeout:60000});
  await prep.scrollIntoViewIfNeeded();await prep.tap();
  await expect(page.locator('[data-starter-amount]:visible').first()).toBeVisible();
- return {amount:await page.locator('[data-starter-amount]:visible').first().innerText(),lines:await page.locator('[data-starter-feed-line]:visible').allInnerTexts()};
+ // WebKit's innerText ends a CSS grid with a line break (CI combo4, iPhone 390): trimmed.
+ return {amount:(await page.locator('[data-starter-amount]:visible').first().innerText()).trim(),lines:await page.locator('[data-starter-feed-line]:visible').allInnerTexts()};
 }
 test('en: the pizza shares the loaf\'s final feed; both cards say one feed, one amount per feed',async({page})=>{
  await open(page,'en');
@@ -51,8 +52,9 @@ test('en: the pizza shares the loaf\'s final feed; both cards say one feed, one 
  expect(flat.some(k=>/^7:00pm Start Dough/.test(k)),flat.join(' / ')).toBe(true);
  expect(flat.join(' ')).not.toMatch(/Intermediate|Last feed before mixing/);
  const pizza=await starterCard(page);
- expect(pizza.amount).toMatch(/^\d+ g goes in the pizza dough · after both bakes, \d+ g stays in the jar$/);
- expect(pizza.lines.at(-1)).toMatch(/^Feed 1:2:2 for both bakes · \d+ g: \d+ g for the loaf, \d+ g for the pizzas$/);
+ // Round 69 (04): the shared feed's parts, then where it goes, each dough by its oven time, then the jar.
+ expect(pizza.amount.replace(/\s+/g,' ')).toMatch(/^10:00am loaf \d+ g 7:00pm pizzas \d+ g Keep in the jar \d+ g$/);
+ expect(pizza.lines.at(-1)).toMatch(/^1:2:2 · \d+ g starter, \d+ g flour, \d+ g water$/);
  await expect(page.locator('[data-jar-clash]')).toHaveCount(0);
  // The loaf: the same feeds with the same amounts, the same shared line.
  await page.getByRole('button',{name:'Menu'}).tap();
@@ -61,8 +63,8 @@ test('en: the pizza shares the loaf\'s final feed; both cards say one feed, one 
  const resume=page.getByRole('button',{name:/^(Open|Resume|Continue)/}).first();
  if(await resume.isVisible().catch(()=>false))await resume.tap();
  const loaf=await starterCard(page);
- expect(loaf.amount).toMatch(/^\d+ g goes in the bread dough · after both bakes, \d+ g stays in the jar$/);
- expect(loaf.lines).toEqual(pizza.lines.map(l=>l.replace(/^2 times as much flour and water as starter · /,'1:2:2 · ')));
+ expect(loaf.amount).toBe(pizza.amount); // round 69 (04): the same destinations on both cards
+ expect(loaf.lines).toEqual(pizza.lines);
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1)).toBe(true);
 });
 test('fr: the shared feed in French',async({page})=>{
@@ -76,6 +78,6 @@ test('fr: the shared feed in French',async({page})=>{
  // Round 68 (02): a home row opens its step in Preparation; the starter card is on the Recipe.
  await page.locator('.bh-bake-navigator-trigger').first().tap();await page.getByRole('dialog').getByRole('button',{name:/^Recette/}).first().tap();
  const card=await starterCard(page);
- expect(card.amount).toMatch(/^\d+\s?g vont dans la pâte à pizza · après les deux fournées, il reste \d+\s?g dans le bocal$/);
- expect(card.lines.at(-1)).toMatch(/^Rafraîchir 1:2:2 pour les deux fournées · \d+ g : \d+ g pour le pain, \d+ g pour les pizzas$/);
+ expect(card.amount.replace(/\s+/g,' ')).toMatch(/^Pain de 10h00 \d+ g Pizzas de 19h00 \d+ g Reste dans le bocal \d+ g$/); // round 69 (04)
+ expect(card.lines.at(-1)).toMatch(/^1:2:2 · \d+ g de levain, \d+ g de farine, \d+ g d’eau$/);
 });

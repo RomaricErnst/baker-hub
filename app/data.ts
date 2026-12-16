@@ -651,6 +651,20 @@ export function autolyseMinFor(mixerType: keyof typeof MIXER_TYPES, styleKey?: s
   return mixerType === 'hand' ? AUTOLYSE_MIN : 0;
 }
 
+/** Round 70 (2): minutes between two mixer batches (scrape the bowl, weigh and load the next): two batches of
+ *  8 min kneading were given 15 min. One batch has none, so one-batch plans are unchanged. */
+export const BATCH_CHANGEOVER_MIN = 5;
+/** A machine's bowl is emptied and reloaded between batches; hand halves need no such turnover. */
+const changeover = (mixerType: keyof typeof MIXER_TYPES) => mixerType === 'stand' || mixerType === 'spiral';
+/** One batch's slot in the mixing window: its kneading, its rest and, with several batches, the changeover. */
+export function batchSlotMin(mixerType: keyof typeof MIXER_TYPES, styleKey: string | undefined, batches: number): number {
+  return kneadMinFor(mixerType, styleKey) + autolyseMinFor(mixerType, styleKey) + (batches > 1 && changeover(mixerType) ? BATCH_CHANGEOVER_MIN : 0);
+}
+/** The whole mixing window: every batch's slot, the last without a changeover (the rise starts as it ends). */
+export function mixWindowMinFor(mixerType: keyof typeof MIXER_TYPES, styleKey: string | undefined, batches: number): number {
+  return batchSlotMin(mixerType, styleKey, batches) * batches - (batches > 1 && changeover(mixerType) ? BATCH_CHANGEOVER_MIN : 0);
+}
+
 /** Hand kneading for butter-enriched doughs: brioche (50 % butter, added in
  * stages) about 25 min, pain de mie (8 % butter) about 15 min. */
 const HAND_KNEAD_ENRICHED_MIN: Record<string, number> = { brioche: 25, pain_mie: 15 };

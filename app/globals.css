@@ -859,3 +859,6 @@ html.bh-large-text .bh-bar-short { display: none !important; }
 /* Round 67 (09): Key times' folds open in place with a chevron (WebKit 320: an inline SVG sat off the text's line box). */
 .bh-fold-chevron::after { content:""; display:inline-block; width:14px; height:14px; flex:none; background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%236B4423' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E") center/14px no-repeat; }
 .bh-fold-chevron[aria-expanded="true"]::after { transform:rotate(180deg); }
+
+/* Round 70 (A): Preparation's line names its state (preview or live); the plan's range gives way to it. */
+[data-section-times]:has([data-prep-state]) [data-prep-range] { display: none; }

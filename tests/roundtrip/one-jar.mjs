@@ -85,7 +85,8 @@ const tz=(zone,fn)=>{process.env.TZ=zone;return fn();};
  assert.ok(!(w.__h.rec.scheduleValid&&w.__h.rec.starterValid),'Sat 9:00 does not fit');
  const sunday=[...doc.querySelectorAll('[data-suggest-bake]')].find(b=>+b.dataset.suggestBake===at(20,9));
  assert.ok(sunday,'Sunday 9:00 is offered');
- const said=/first step (\w{3}) Dec (\d+) · (\d+):(\d\d)(am|pm)/.exec(sunday.textContent);
+ // Round 68 (03) words the first commitment "Start Fri Dec 18 · 9:15pm" (it was "first step …").
+ const said=/(?:first step|Start) (\w{3}) Dec (\d+) · (\d+):(\d\d)(am|pm)/.exec(sunday.textContent);
  assert.ok(said,'the suggestion names its first step: '+sunday.textContent);
  const first=at(+said[2],(+said[3]%12)+(said[5]==='pm'?12:0),+said[4]);
  sunday.click();await wait();

@@ -118,10 +118,10 @@ for(const lang of ['en','fr']){
    await page.getByRole('button',{name:fr?'Générer ma recette':'Generate my recipe',exact:true}).tap();
    const sheet=page.locator('[data-simple-decision]').first();
    await expect(sheet).toBeVisible({timeout:30000});
-   await expect(sheet.locator('[data-option-busy]').first()).toHaveText(L('No steps while you sleep or at work','Aucune étape pendant votre sommeil ou au travail'));
+   await expect(sheet.locator('[data-option-busy]').first()).toHaveText(L(/clear of work and sleep$/,/hors travail et sommeil$/)); // round 69 (03): what the option clears, after its move
    await sheet.locator('[data-clash-steps] summary').tap();
    await expect(sheet.locator('[data-clash-steps] li').first()).toContainText(L(/Wed .*\(at work\)$/,/mer\. .*\(au travail\)$/));
-   await expect(sheet.locator('[data-suggest-diff]').first()).toContainText(L(/^Bake .* later/,/^Cuisson .* plus tard/));
+   await expect(sheet.locator('[data-suggest-diff]').first()).toContainText(L(/^Move .* later/,/^Décaler de /)); // round 69 (03)
    await noOverflow(page);
    await page.screenshot({path:test.info().outputPath(`r48-sheet-${lang}.png`)});
   });

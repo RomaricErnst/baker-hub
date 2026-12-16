@@ -20,3 +20,6 @@ export function allPicksBaked(qtys: Record<string, number>, baked: Record<string
   const picked = Object.entries(qtys).filter(([, qty]) => qty > 0);
   return picked.length > 0 && picked.every(([id, qty]) => (baked[id] ?? 0) >= qty);
 }
+
+/** Round 70 (9): pizzas counted baked earlier than this before the bake time are a preview of the cooking view. */
+export const BAKED_COUNTS_FROM_MS = 60 * 60000;

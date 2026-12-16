@@ -76,7 +76,9 @@ test.describe('Maya, zero ticks',()=>{
   // Round 60 (a): more than an hour before the next step, Preparation's one button is the way on (Baking & serving);
   // the bar names the step (it was a plain "Next step: … ↓" while nothing was due for half a day).
   // Round 61 (7): Start Dough is on a later day (Friday), so the button names it with its day instead of the way on.
-  await expect(page.locator('[data-prep-next]:visible').first()).toHaveAccessibleName('Next: Start Dough · Fri 6:00pm');
+  // Round 70 (A): before its first step Preparation is a preview: the button pages through the steps.
+  await expect(page.locator('[data-prep-next]:visible').first()).toHaveText('Next step ↓');
+  await expect(page.locator('[data-prep-state="preview"]')).toHaveText('Preview · starts Fri 6:00pm');
   await expect(page.locator('[data-to-oven]:visible')).toHaveCount(0);
   await expect(page.getByRole('button',{name:'Back to Shopping list',exact:true})).toBeVisible();
   await shot(page,'maya-thu-preparation');
@@ -223,7 +225,7 @@ test.describe('two bakes on one device',()=>{
   await expect(sheet).toContainText('Pain de campagne occupe le four de 18h15 à 19h45.');
   await shot(page,'oven-sheet');
   // The oven's 45 min preheat (round 5, 20 Nov 2026) starts after the campagne leaves the oven at 19h45.
-  await sheet.getByRole('button',{name:/^\S+ 20h30/}).tap(); // round 68 (03): an option leads with its day and time
+  await sheet.getByRole('button',{name:/^\S+ \d+ \S+ · 20h30/}).tap(); // round 68 (03): an option leads with its day and time; round 69 (03): the full date
   await expect.poll(async()=>(await stored(page))?.recipeGenerated??false,{timeout:20000}).toBe(true);
   expect((await stored(page)).eatTime).toBe(Date.parse('2026-11-20T19:30:00Z'));
   await expect(page.locator('[data-oven-sheet]')).toHaveCount(0);
