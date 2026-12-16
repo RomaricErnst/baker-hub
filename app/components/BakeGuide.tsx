@@ -304,22 +304,24 @@ function easyBold(s: string): string {
     .replace(/Citrouille stable \u2014 /, '');
 }
 
-function Steps({ items }: { items: { bold: string; note: string }[] }) {
+type StepItem = { bold: string; note: string; ask?: [string, string][] };
+function Steps({ items }: { items: StepItem[] }) {
   const simple = useContext(SimpleModeCtx);
   const weightText = useWeightText();
   const fr = useLocale() === 'fr';
   const lead = useContext(StepsLeadCtx);
   const footer = useContext(StepFooterCtx);
-  items = (lead ? [lead, ...items] : items).filter(it => it.bold !== '').map(it => ({ bold: weightText(it.bold), note: weightText(it.note) }));
+  items = (lead ? [lead, ...items] : items).filter(it => it.bold !== '').map(it => ({ bold: weightText(it.bold), note: weightText(it.note), ask: (it as StepItem).ask }));
   if (simple) {
     items = items.map(it => ({
       bold: easyBold(it.bold),
       note: JARGON_RE.test(it.note) ? '' : it.note,
+      ask: it.ask,
     }));
   }
   // The reasons go under one "Why?" so each line reads as what to do.
   const whys: { bold: string; why: string }[] = [];
-  items = items.map(it => { const split = splitStepWhy(it.note); if (split.why) whys.push({ bold: it.bold, why: split.why }); return { bold: it.bold, note: split.note }; });
+  items = items.map(it => { const split = splitStepWhy(it.note); if (split.why) whys.push({ bold: it.bold, why: split.why }); return { bold: it.bold, note: split.note, ask: it.ask }; });
   const hasWhy = whys.length > 0, reg = footer?.reg;
   useEffect(() => { if (!reg || !hasWhy) return; return reg('why'); }, [reg, hasWhy]);
   const whyList = <ul style={{ margin: '4px 0 0', paddingLeft: 18, display: 'grid', gap: 4, fontSize: 14, color: D.smoke }}>
@@ -335,6 +337,8 @@ function Steps({ items }: { items: { bold: string; note: string }[] }) {
           <span>
             <strong style={{ color: D.char }}>{item.bold}</strong>
             {item.note && <span style={{ color: D.smoke }}>{' — '}{item.note}</span>}
+            {/* Round 68 (05): a decision step leads with its question, each answer under it. */}
+            {item.ask?.map(([q, a], k) => <span key={k} data-step-ask-line style={{ display: 'block', marginTop: k ? 4 : 2, color: D.char }}><span style={{ fontWeight: 600 }}>{q}</span> {a}</span>)}
           </span>
         </li>
       ))}
@@ -2602,7 +2606,7 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
             {bold:mixerType==='no_knead'?(l==='fr'?'Arrêtez une fois homogène. Couvrez ; les repos et rabats prévus développeront la pâte.':'Stop once combined. Cover; scheduled rests and folds develop the dough.'):styleKey==='pain_seigle'?(l==='fr'?'Mélangez jusqu’à homogénéité ; le seigle reste collant.':'Mix until evenly combined; rye dough remains sticky.'):mixerType==='hand'?(l==='fr'?'Pétrissez à la main jusqu’à une pâte lisse et souple.':'Knead by hand until smooth and stretchy.'):mixerType==='stand'?(l==='fr'?'Pétrissez à vitesse lente (vitesse 2 sur un KitchenAid) 8 à 10 min, jusqu’à une pâte lisse et souple.':'Knead on a low speed (speed 2 on a KitchenAid) for 8–10 min, until smooth and stretchy.'):(l==='fr'?'Pétrissez jusqu’à une pâte lisse et souple, à une vitesse « pâte » de votre pétrin.':'Knead until smooth and stretchy, at a dough speed your mixer allows.'),note:''},
             // Round 57 (1): Water 2 once the dough has some strength (The Perfect Loaf: after the gluten has begun to
             // develop, slowly; leave it out if the dough is wet, slack and sloppy).
-            ...(reserveWater&&keptWater!=null&&keptWater>0?[{bold:l==='fr'?`Eau 2 (${waterAmount(keptWater)}) : quand la pâte est lisse et se tient, ajoutez-la petit à petit en pétrissant, chaque ajout absorbé avant le suivant.`:`Water 2 (${waterAmount(keptWater)}): once the dough is smooth and holds its shape, add it a little at a time as you knead, each addition absorbed before the next.`,note:l==='fr'?'Si la pâte est déjà molle et colle aux doigts, ne l’ajoutez pas : elle a assez d’eau pour cette farine et cette cuisine.':'If the dough is already slack and sticks to your fingers, leave it out: it has enough water for this flour and this kitchen.'}]:[]),
+            ...(reserveWater&&keptWater!=null&&keptWater>0?[{bold:l==='fr'?`Réserve d’eau · ${waterAmount(keptWater)}`:`Reserve · ${waterAmount(keptWater)}`,note:'',ask:(l==='fr'?[['Lisse et elle se tient ?','Incorporez-la petit à petit en pétrissant, chaque ajout absorbé avant le suivant.'],['Molle et collante ?','N’ajoutez pas la réserve.']]:[['Smooth and holds its shape?','Knead it in a little at a time, letting each addition absorb first.'],['Slack and sticky?','Leave the reserve out.']]) as [string,string][]}]:[]),
             ...(oil>0?[{bold:l==='fr'?'Ajoutez l’huile mesurée en dernier et pétrissez jusqu’à absorption.':'Add the measured oil last and mix until absorbed.',note:''}]:[]),
           ]}/>
         </Section>

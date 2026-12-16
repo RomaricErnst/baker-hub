@@ -1524,6 +1524,8 @@ export default function Home() {
   const [executionClash, setExecutionClash] = useState(false);
   // Resume mid-bake opens the guide, where the due step is, not the page last viewed (16 Nov retention review).
   const resumeToNow = useRef(false);
+  const rowOpensStep = useRef(false);
+  const toppingsAfterOpen = useRef(false);
   // Bake again: what the baker wrote last time, shown once on the new recipe (16 Nov retention review).
   const [previousNote, setPreviousNote] = useState('');
   // Round 63 (item 3): last time's rating beside its note, and the one change applied from it (with what it replaced).
@@ -3474,12 +3476,16 @@ export default function Home() {
   useEffect(()=>{
     if(!resumeToNow.current||!recipeGenerated)return;
     resumeToNow.current=false;
+    // Round 68 (02): a home row opens the step it names, in Preparation, whatever page the bake was left on (it reopened
+    // "Which pizzas?"); nothing is ticked. Its ⋯ sheet keeps the way back to the toppings.
+    const named=rowOpensStep.current;rowOpensStep.current=false;
+    if(toppingsAfterOpen.current){toppingsAfterOpen.current=false;openDestination('batch');openToppingsStep();return;}
     const now=Date.now();
     // Under way once anything of the plan is due: a preferment or a starter feed counts, not only the mix.
     const firstDue=Math.min(+startTime,plannedPreparationAt,...starterEvents.filter(event=>event.kind!=='last_fed'&&event.kind!=='known_peak').map(event=>+event.time));
     // Within half a day of the first step, the bake reopens where its Now/Next step is, not on the section it
     // was left on while planning (18 Nov 2026 retention round 4: Baking & serving while "Next: Start Dough").
-    if(bakedDone||!(execution||mixExecution||firstDue<=now+12*3600_000))return;
+    if(bakedDone||(!named&&!(execution||mixExecution||firstDue<=now+12*3600_000)))return;
     // The section of the step the bar names (the guide's own snapshot), so header and page agree (a take-out at
     // the preheat is a Preparation step); without one, the oven from 90 minutes before the bake.
     const plan=(()=>{try{const id=journalId??currentJournalId();return id?guidePlanSnapshot(id):null;}catch{return null;}})();
@@ -3488,6 +3494,8 @@ export default function Home() {
     const oven=markedPhase?markedPhase==='cooking':!!eatTime&&+eatTime-90*60_000<=now;
     // Without a saved snapshot the guide's first report settles it (below).
     if(!markedPhase){resumeSectionPending.current=true;window.setTimeout(()=>{resumeSectionPending.current=false;},4000);}
+    const markedTitle=mark?plan!.steps.find(step=>step.step===mark.step)?.title??'':'';
+    if(named&&!oven&&!mixExecution&&/^(Start Dough|Pétrir la pâte|Autolyse|Mix flour|Mélangez)/.test(markedTitle))setOpenMixRequest(n=>n+1);
     if(destination===(oven?'service':'protocol'))return;
     if(oven){setServiceView('dough');openDestination('service');}
     else{setProtocolView('dough');openDestination('protocol');}
@@ -6052,7 +6060,7 @@ export default function Home() {
     const when=at.toDateString()===new Date(now).toDateString()?formatClock(at,locale):`${at.toLocaleDateString(fr?'fr-FR':enDateTag(),{weekday:'short'})} ${formatClock(at,locale)}`;
     const raw=firstRecipeActionLabel??'';
     const what=!fr&&/^(Start Dough|Make (Poolish|Biga))$/.test(raw)?raw:raw.charAt(0).toLowerCase()+raw.slice(1);
-    const link=(text:string)=><button type="button" data-plan-cue-shop onClick={()=>{setFillingsReturn(null);openDestination('shopping');}} style={{minHeight:44,padding:'10px 0',border:0,background:'transparent',font:'inherit',color:'var(--terra)',textDecoration:'underline',textUnderlineOffset:3,cursor:'pointer'}}>{text}<span aria-hidden="true" style={{textDecoration:'none',display:'inline-block',marginLeft:4}}>→</span></button>;
+    const link=(text:string)=><button type="button" data-plan-cue-shop onClick={()=>{setFillingsReturn(null);openDestination('shopping');}} style={{minHeight:44,padding:'10px 0',border:0,background:'transparent',font:'inherit',color:'var(--terra)',textDecoration:'underline',textUnderlineOffset:3,cursor:'pointer'}} className="bh-go">{text}</button>;
     const style={margin:'0 0 6px',fontSize:15,lineHeight:1.4,color:'var(--char)'} as const;
     if(aheadH<=3){
       const left=formatDuration(Math.max(5,Math.round((first-now)/300000)*5)/60,locale);
@@ -6703,6 +6711,7 @@ export default function Home() {
           onResumeBakeEvent={(event: BakeEvent) => { void restoreFromBakeEvent(event).then(ok => { if (ok) forgetCurrentJournalBake(); }); }}
           onRebakeBakeEvent={(event: BakeEvent) => { void restoreFromBakeEvent(event, { rebake: true }).then(ok => { if (ok) forgetCurrentJournalBake(); }); }}
           onResumeJournalEntry={entry => { void openJournalEntry(entry, false); }}
+          onResumeToppings={entry => { answerWelcomeBack(); if (bakeType && currentJournalId() === entry.id) { setShowProductHome(false); setShowWelcomeBack(false); openDestination('batch'); openToppingsStep(); return; } toppingsAfterOpen.current = true; void openJournalEntry(entry, false); }}
           onRebakeJournalEntry={entry => { void openJournalEntry(entry, true); }}
           openCurrentJournalRequest={journalRequest}
           openJournalEntryRequest={journalEntryRequest}
@@ -6800,11 +6809,11 @@ export default function Home() {
               data-live-rate={row.rate ? true : undefined}
               onClick={() => {
                 if (row.rate) { setJournalEntryRequest({ id: row.entry.id, n: Date.now() }); return; }
-                answerWelcomeBack(); resumeToNow.current = true;
+                answerWelcomeBack(); resumeToNow.current = true; rowOpensStep.current = true;
                 // The bake already in this browser's draft resumes from it (it may be a second ahead of its entry).
                 if (row.entry.id === currentJournalId() && pendingSession?.recipeGenerated) { const own = loadSession(); acceptCurrentSessionStorage(); if (own) { applySession(own); return; } }
                 void openJournalEntry(row.entry, false);
-              }}>{/* Round 42: the name may wrap to a second line, never cut; the time beside it never shortens; one action (⋯), no →. */}<span data-live-text style={{minWidth: 0, flex: '1 1 auto', display: 'block'}}><span className="bh-one-line" style={{display: 'block', fontWeight: 700}}>{text}</span><span style={{display: 'flex', minWidth: 0, fontWeight: 400}}>{next && <span className="bh-one-line" data-live-step style={{minWidth: 0}}>{next}</span>}{next && when ? <span aria-hidden="true">&nbsp;·&nbsp;</span> : null}{when && <span data-live-time style={{flexShrink: 0, whiteSpace: 'nowrap'}}>{when}</span>}</span></span></button>
+              }}>{/* Round 42: the name may wrap to a second line, never cut; the time beside it never shortens; one action (⋯), no →. */}<span data-live-text style={{minWidth: 0, flex: '1 1 auto', display: 'block'}}><span className="bh-one-line" style={{display: 'block', fontWeight: 700}}>{text}</span><span style={{display: 'flex', minWidth: 0, gap: 8, fontWeight: 400}}>{/* Round 68 (02): the time first, then the step it opens, then where it goes: "1:30pm  Start Dough →". */}{when && <span data-live-time style={{flexShrink: 0, whiteSpace: 'nowrap', fontWeight: 700}}>{when}</span>}{next && <span className="bh-one-line" data-live-step style={{minWidth: 0}}>{next}</span>}{!row.rate && <span aria-hidden="true" style={{flexShrink: 0, marginLeft: 'auto'}}>→</span>}</span></span></button>
               <button type="button" data-live-more={row.entry.id} aria-label={fr ? `Options pour ${rowName}` : `Options for ${rowName}`} onClick={() => setJournalEntryRequest({ id: row.entry.id, n: Date.now() })}
                 style={{flex: '0 0 44px', minWidth: 44, minHeight: 48, padding: 0, border: 'none', background: 'transparent', color: 'var(--smoke)', font: 'inherit', fontSize: 20, lineHeight: 1, cursor: 'pointer'}}><span aria-hidden="true">⋯</span></button></div>{rowLine}</div>];
           })}
@@ -7037,8 +7046,8 @@ export default function Home() {
 })()}<p data-bake-summary style={{margin:'2px 0 0',fontSize:14,color:'var(--ash)'}}>{(()=>{
   // One line led by the day: "Sun 22 Nov · 7:00pm · 4 × 260 g Neapolitan" (round 7: the Make Poolish / Bake
   // card is gone; the plan below carries the times).
-  const each=bakeType==='pizza'&&styleKey?displayWeight(Math.round(itemWeight),units,locale):null;
-  return recipeSummaryLine(bakeType,styleKey,numItems,eatTime,locale,each);
+  const each=styleKey&&(bakeType==='pizza'||(!bakeName.trim()&&itemWeight>0))?displayWeight(Math.round(itemWeight),units,locale):null;
+  return recipeSummaryLine(bakeType,styleKey,numItems,eatTime,locale,each,!bakeName.trim());
 })()}</p>
 {recipeGuardLine&&<p data-recipe-guard style={{margin:'2px 0 0',fontSize:14,color:'var(--ash)'}}>{recipeGuardLine}</p>}
 {(()=>{const last=lastTimeParts(previousRating,previousNote,fr);return last&&<p data-previous-note style={{margin:'8px 0 0',fontSize:15,color:'var(--ash)'}}><strong>{last.lead}</strong>{last.text}</p>;})()}
@@ -7294,8 +7303,8 @@ export default function Home() {
                 return <div data-recipe-choice style={{display:'grid',gap:12,marginTop:6}}>
                   {soon&&<p data-start-soon role="status" style={{margin:0,fontSize:16,fontWeight:700,color:'var(--char)'}}>{firstRecipeActionLabel} · {soon}</p>}
                   {/* Round 63 (items 1, 8): what the plan asks, read from the plan; a bread's oven and slicing times. */}
-                  {(handsOn||(breadReady&&!simpleDecisionPending)||assumed)&&<div data-plan-summary style={{display:'grid',gap:0,lineHeight:1.3}}>
-                  {handsOn&&<div data-hands-on>
+                  {(handsOn||(breadReady&&!simpleDecisionPending)||assumed)&&<div data-plan-summary style={{display:'grid',gridTemplateColumns:'minmax(0,1fr)',minWidth:0,gap:0,lineHeight:1.3}}>
+                  {handsOn&&<div data-hands-on style={{minWidth:0}}>
                     <span className="bh-visually-hidden">{handsOn.spoken}</span>
                     {handsOn.start&&<strong aria-hidden="true" data-hands-on-start style={{display:'block',fontSize:16,fontWeight:700,color:'var(--char)'}}>{handsOn.start}</strong>}
                     <FitLine as="span" variants={meta??[]} aria-hidden="true" style={{margin:0,fontSize:14,color:'var(--ash)'}}/>

@@ -418,7 +418,13 @@ function PizzaCard({ pizza, qty, locale, onQtyChange, onTap, styleKey }: {
       onClick={onTap}
     >
       <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', padding: '12px' }}>
-        {/* Left: image spanning all rows */}
+        {/* Round 68 (06): the pizza's name above its photo, so the first result is named as soon as it shows. */}
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
+            <button type="button" data-pizza-open onClick={e => { e.stopPropagation(); onTap(); }} style={{ fontSize: '16px', fontWeight: 700, color: '#2B2420', flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', padding: 0, border: 0, background: 'transparent', font: 'inherit', textAlign: 'left', cursor: 'pointer', minHeight: 24 }}>
+              {name}
+            </button>
+
+          </div>
         <div style={{ width: '100%', aspectRatio: '2 / 1', maxHeight:120, borderRadius: '8px', overflow: 'hidden', flexShrink: 0, background: '#2B2420' }}>
           {pizza.id.startsWith('custom_') ? (
             pizza.photoUrl
@@ -439,13 +445,6 @@ function PizzaCard({ pizza, qty, locale, onQtyChange, onTap, styleKey }: {
         </div>
         {/* Right: 3 rows */}
         <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: '2px' }}>
-          {/* Row 1: name · budget */}
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
-            <button type="button" data-pizza-open onClick={e => { e.stopPropagation(); onTap(); }} style={{ fontSize: '16px', fontWeight: 700, color: '#2B2420', flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', padding: 0, border: 0, background: 'transparent', font: 'inherit', textAlign: 'left', cursor: 'pointer', minHeight: 24 }}>
-              {name}
-            </button>
-
-          </div>
           {/* Row 2: story tagline — 2 line max */}
           {pizza.story && (
             <div style={{ fontSize: '14px', color: '#6b6058', lineHeight: 1.45, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical' as const, overflow: 'hidden' }}>
@@ -1434,12 +1433,6 @@ export default function ToppingSelector({ locale, numItems, activePill, onPillCh
     };
   }, []);
 
-  const handleWheelScroll = (e: React.WheelEvent<HTMLDivElement>) => {
-    if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
-      e.currentTarget.scrollLeft += e.deltaY;
-    }
-  };
-
   // Filter state
   const [filter, setFilter] = useState<FilterState>({
     ...DEFAULT_FILTER,
@@ -1761,6 +1754,9 @@ export default function ToppingSelector({ locale, numItems, activePill, onPillCh
     setFilter((p: FilterState) => ({ ...p, complexity: v }));
 
   const [showAllActive, setShowAllActive] = useState(false);
+  // Round 68 (06): one Filters sheet shows every group under its name; a single group keeps its own sheet.
+  const showSec = (k: string) => filterSheetKey === k || (filterSheetKey === 'all' && k !== 'complexity');
+  const secHead = (k: string) => filterSheetKey === 'all' ? <h3 data-filter-group={k} style={{ margin: '14px 16px 4px', fontSize: 14, fontWeight: 600, color: 'var(--char)' }}>{({ ingredient: l === 'fr' ? 'Ingrédients' : 'Ingredients', base: 'Base', diet: l === 'fr' ? 'Préférences' : 'Dietary', occasion: 'Occasion', more: l === 'fr' ? 'Plus' : 'More' } as Record<string, string>)[k]}</h3> : null;
   const hasActiveFilters = nameSearch.trim().length > 0 || pizzaCourse !== 'savoury' || Object.keys(DEFAULT_FILTER).some(key => JSON.stringify(filter[key as keyof FilterState]) !== JSON.stringify(DEFAULT_FILTER[key as keyof FilterState]));
 
   const clearAll = () => {
@@ -1785,9 +1781,14 @@ export default function ToppingSelector({ locale, numItems, activePill, onPillCh
 
       {activePill === 'pizzas' && (
         <>
-          <h1 className="bh-page-title" style={{marginBottom:4}}>{l === 'fr' ? 'Quelles pizzas ?' : 'Which pizzas?'}</h1>
-          {/* One line under the title: what to do, then a short tally (the full list is in the selection sheet). */}
-          <p data-pizza-count style={{margin:'0 0 12px',fontSize:14,lineHeight:1.45,color:'var(--ash)'}}>
+          {/* Round 68 (06): the task is the heading ("Choose 2 pizzas"), with "+ Create" beside it (it replaces the instruction
+              line and the dashed "Create my own pizza" row), so the first pizza comes into view sooner. */}
+          <div data-pizzas-head style={{display:'flex',alignItems:'center',justifyContent:'space-between',gap:8,marginBottom:4}}>
+            <h1 className="bh-page-title" style={{margin:0}}>{countKnown ? (l === 'fr' ? `Choisissez ${numItems} pizza${numItems > 1 ? 's' : ''}` : `Choose ${numItems} pizza${numItems === 1 ? '' : 's'}`) : (l === 'fr' ? 'Quelles pizzas ?' : 'Which pizzas?')}</h1>
+            <button type="button" data-create-pizza aria-label={l === 'fr' ? 'Créer ma pizza' : 'Create my own pizza'} onClick={() => setCreateOpen(true)} style={{flexShrink:0,minHeight:44,minWidth:44,padding:'0 4px',border:0,background:'transparent',color:'var(--terra)',font:'inherit',fontSize:15,fontWeight:600,cursor:'pointer',whiteSpace:'nowrap'}}>{l === 'fr' ? '+ Créer' : '+ Create'}</button>
+          </div>
+          {/* One line under the title once pizzas are picked: a short tally (the full list is in the selection sheet). */}
+          {!(countKnown&&totalQty===0)&&<p data-pizza-count style={{margin:'0 0 12px',fontSize:14,lineHeight:1.45,color:'var(--ash)'}}>
             {totalQty===0||(tallyInBar&&countKnown&&totalQty<=numItems)
               ? (!countKnown ? (l === 'fr' ? 'Choisissez vos pizzas : vous fixerez la quantité ensuite.' : 'Pick your pizzas; you’ll set how many next.')
                 : <>{l === 'fr' ? `Choisissez une pizza pour chacun de vos ${numItems} pâton${numItems > 1 ? 's' : ''}.` : `Pick one for each of your ${numItems} dough ball${numItems === 1 ? '' : 's'}.`}{totalQty>0&&<>{' '}<button type="button" data-see-selection onClick={()=>setSummarySheetOpen(true)} style={{minHeight:44,margin:'-12px 0',verticalAlign:'baseline',border:0,background:'none',color:'var(--terra)',textDecoration:'underline',textUnderlineOffset:2,padding:0,font:'inherit',cursor:'pointer'}}>{l === 'fr' ? 'Voir ma sélection' : 'See my selection'}</button></>}</>)
@@ -1804,7 +1805,7 @@ export default function ToppingSelector({ locale, numItems, activePill, onPillCh
                     return <span data-over-pick>{lead}{onAddBalls?<button type="button" data-add-balls onClick={()=>onAddBalls(totalQty)} style={link}>{addText}</button>:addText}{l==='fr'?' ou ':' or '}<button type="button" data-remove-extra onClick={trim} style={link}>{removeText}</button></span>;
                   })()
                 : l === 'fr' ? `${totalQty} sur ${numItems} choisie${totalQty > 1 ? 's' : ''}` : `${totalQty} of ${numItems} chosen`}</strong>{' · '}<button type="button" data-see-selection onClick={()=>setSummarySheetOpen(true)} style={{minHeight:44,margin:'-12px 0',verticalAlign:'baseline',border:0,background:'none',color:'var(--terra)',textDecoration:'underline',textUnderlineOffset:2,padding:0,font:'inherit',cursor:'pointer'}}>{l === 'fr' ? 'Voir ma sélection' : 'See my selection'}</button></>}
-          </p>
+          </p>}
           {/* Dough only: skipping should not mean scrolling past the whole catalogue (16 Nov 2026 review). */}
           {skipLabel && totalQty === 0 && onSelectionDone && <button type="button" data-skip-fillings onClick={onSelectionDone} className="bh-skip-row">{skipLabel}<span aria-hidden="true">{'\u00a0→'}</span></button>}
           {/* ── Results strip ── */}
@@ -1824,113 +1825,22 @@ export default function ToppingSelector({ locale, numItems, activePill, onPillCh
               }}
             />
           </div>
-          {/* ── Chip row: 4 priority + More ── */}
-          <style>{'.filter-scroll::-webkit-scrollbar { display: none; }'}</style>
-          <div style={{ position: 'relative' }}>
-          <div className="filter-scroll" onWheel={handleWheelScroll} style={{
-            display: 'flex',
-            flexWrap: 'nowrap',
-            gap: '6px',
-            padding: '4px 0 8px',
-            scrollPaddingInlineStart: '12px',
-            background: '#FDFBF7',
-            borderBottom: '1px solid #E0D8CF',
-            overflowX: 'auto',
-            scrollbarWidth: 'none' as React.CSSProperties['scrollbarWidth'],
-            WebkitOverflowScrolling: 'touch',
-            flexShrink: 0,
-            alignItems: 'center',
-          }}>
-            {!baseReady && <button type="button" data-style-chip onClick={() => setShowStylePicker(true)} style={{display:'inline-flex',alignItems:'center',gap:4,padding:'4px 12px',minHeight:44,borderRadius:20,border:'1px solid var(--terra)',background:'var(--cream)',color:'var(--char)',fontWeight:500,fontSize:14,cursor:'pointer',whiteSpace:'nowrap',flexShrink:0,fontFamily:'var(--font-ui)'}}>
-              {styleKey ? (l === 'fr' ? (STYLE_NAMES_FR[styleKey] ?? styleKey) : (STYLE_NAMES[styleKey] ?? styleKey)) : (l === 'fr' ? 'Tous les styles' : 'All styles')} ▾
-            </button>}
-            {([
-              { key: 'ingredient', label: l === 'fr' ? 'Ingrédients' : 'Ingredients', count: (filter.ingredientChips ?? []).length },
-              { key: 'base', label: 'Base', count: filter.base !== null ? 1 : 0 },
-              // Round 65 (review 27): the active diet by name ("Dietary · Vegetarian"); a count only for more than one.
-              { key: 'diet', label: (l==='fr'?'Préférences':'Dietary') + (filter.dietary.length ? ` · ${({veg:l==='fr'?'Végétarien':'Vegetarian',vegan:'Vegan',pescatarian:l==='fr'?'Pescatarien':'Pescatarian',dairy_free:l==='fr'?'Sans lactose':'Dairy-free'} as Record<string,string>)[filter.dietary[0]] ?? ''}` : ''), count: filter.dietary.length, named: true },
-              { key: 'occasion', label: 'Occasion', count: filter.occasion.length },
-            ] as const).map(chip => (
-              <button
-                key={chip.key}
-                onClick={() => setFilterSheetKey(chip.key)}
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '4px',
-                  padding: '4px 10px', minHeight:44,
-                  borderRadius: '20px',
-                  // Active in the brand brown on a light tint, not red on pink (16 Nov 2026 design pass).
-                  border: chip.count > 0 ? '1px solid var(--terra)' : '1px solid var(--border)',
-                  // Selected chips across the app: cream fill, brown border (16 Nov 2026 design review).
-                  background: chip.count > 0 ? 'var(--cream)' : '#FDFBF7',
-                  color: chip.count > 0 ? 'var(--char)' : 'var(--ash)',
-                  fontSize: '14px',
-                  cursor: 'pointer',
-                  whiteSpace: 'nowrap' as const,
-                  flexShrink: 0,
-                  fontFamily: 'var(--font-ui)',
-                  fontWeight: chip.count > 0 ? 500 : 400,
-                }}
-              >
-                {chip.label}
-                {chip.count > ('named' in chip && chip.named ? 1 : 0) && (
-                  <span style={{
-                    background: '#6B4423', color: '#fff',
-                    borderRadius: '50%', width: '15px', height: '15px',
-                    fontSize: '11px', display: 'inline-flex',
-                    alignItems: 'center', justifyContent: 'center',
-                    fontWeight: 700, flexShrink: 0,
-                  }}>
-                    {'named' in chip && chip.named ? `+${chip.count - 1}` : chip.count}
-                  </span>
-                )}
+          {/* ── Style and Filters ── Round 68 (06): two fixed controls side by side (the sideways strip slid the style off the
+              left edge at 320 px and repeated the active diet). Filters opens every choice in one sheet; the active ones are
+              named in the row under it. */}
+          {(() => {
+            const moreCnt = (filter.complexity !== null ? 1 : 0) + (filter.region !== null || (filter.regions ?? []).length > 0 ? 1 : 0) + (filter.season !== 'all' ? 1 : 0) + filter.wine.length + (filter.budget !== null ? 1 : 0);
+            const active = (filter.ingredientChips ?? []).length + (filter.base !== null ? 1 : 0) + filter.dietary.length + filter.occasion.length + moreCnt;
+            const ctl = (on: boolean): React.CSSProperties => ({ flex: '1 1 0', minWidth: 0, minHeight: 44, padding: '4px 10px', borderRadius: 20, border: on ? '1px solid var(--terra)' : '1px solid var(--border)', background: on ? 'var(--cream)' : '#FDFBF7', color: 'var(--char)', fontSize: 14, fontWeight: on ? 600 : 500, cursor: 'pointer', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', fontFamily: 'var(--font-ui)' });
+            return <div data-filter-controls style={{ display: 'flex', gap: 8, padding: '4px 0 8px', borderBottom: '1px solid #E0D8CF', background: '#FDFBF7' }}>
+              {!baseReady && <button type="button" data-style-chip onClick={() => setShowStylePicker(true)} style={ctl(!!styleKey)}>
+                {styleKey ? (l === 'fr' ? (STYLE_NAMES_FR[styleKey] ?? styleKey) : (STYLE_NAMES[styleKey] ?? styleKey)) : (l === 'fr' ? 'Tous les styles' : 'All styles')} ▾
+              </button>}
+              <button type="button" data-filters-open onClick={() => setFilterSheetKey('all')} style={ctl(active > 0)}>
+                {(l === 'fr' ? 'Filtres' : 'Filters') + (active ? ` · ${active}` : '')} ▾
               </button>
-            ))}
-            <button
-              onClick={() => setFilterSheetKey('more')}
-              style={{
-                display: 'inline-flex', alignItems: 'center', gap: '4px',
-                padding: '4px 10px', minHeight:44, borderRadius: '20px',
-                border: (() => {
-                  const moreCnt = (filter.complexity !== null ? 1 : 0)
-                    + (filter.region !== null || (filter.regions ?? []).length > 0 ? 1 : 0)
-                    + (filter.season !== 'all' ? 1 : 0)
-                    + filter.wine.length
-                    + (filter.budget !== null ? 1 : 0);
-                  return moreCnt > 0 ? '1px solid var(--terra)' : '1px solid var(--border)';
-                })(),
-                background: '#FDFBF7', color: 'var(--ash)',
-                fontSize: '14px', cursor: 'pointer',
-                whiteSpace: 'nowrap' as const, flexShrink: 0,
-                fontFamily: 'var(--font-ui)',
-              }}
-            >
-              {l === 'fr' ? 'Plus ▾' : 'More ▾'}
-              {(() => {
-                const moreCnt = (filter.complexity !== null ? 1 : 0)
-                  + (filter.region !== null || (filter.regions ?? []).length > 0 ? 1 : 0)
-                  + (filter.season !== 'all' ? 1 : 0)
-                  + filter.wine.length
-                  + (filter.budget !== null ? 1 : 0);
-                return moreCnt > 0 ? (
-                  <span style={{
-                    background: '#3D3530', color: '#fff',
-                    borderRadius: '50%', width: '15px', height: '15px',
-                    fontSize: '11px', display: 'inline-flex',
-                    alignItems: 'center', justifyContent: 'center',
-                    fontWeight: 700, flexShrink: 0,
-                  }}>{moreCnt}</span>
-                ) : null;
-              })()}
-            </button>
-          </div>
-          <div style={{
-            position: 'absolute', top: 0, right: 0, width: '32px', height: '100%',
-            background: 'linear-gradient(to right, transparent, #FDFBF7)',
-            pointerEvents: 'none',
-          }} />
-          </div>
+            </div>;
+          })()}
 
           {/* ── Filter bottom sheet ── */}
           {filterSheetKey !== null && (
@@ -1941,7 +1851,7 @@ export default function ToppingSelector({ locale, numItems, activePill, onPillCh
               />
               <div
                 role="dialog" aria-modal="true" data-filter-sheet
-                aria-label={filterSheetKey === 'occasion' ? 'Occasion' : filterSheetKey === 'diet' ? (l === 'fr' ? 'Préférences' : 'Dietary') : filterSheetKey === 'base' ? 'Base' : filterSheetKey === 'complexity' ? (l === 'fr' ? 'Complexité' : 'Complexity') : filterSheetKey === 'ingredient' ? (l === 'fr' ? 'Ingrédients' : 'Ingredients') : (l === 'fr' ? 'Plus de filtres' : 'More filters')}
+                aria-label={filterSheetKey === 'all' ? (l === 'fr' ? 'Filtres' : 'Filters') : filterSheetKey === 'occasion' ? 'Occasion' : filterSheetKey === 'diet' ? (l === 'fr' ? 'Préférences' : 'Dietary') : filterSheetKey === 'base' ? 'Base' : filterSheetKey === 'complexity' ? (l === 'fr' ? 'Complexité' : 'Complexity') : filterSheetKey === 'ingredient' ? (l === 'fr' ? 'Ingrédients' : 'Ingredients') : (l === 'fr' ? 'Plus de filtres' : 'More filters')}
                 // Round 31, item 6: Escape closes the filter sheet, as every other sheet.
                 onKeyDown={e => { if (e.key === 'Escape') { e.stopPropagation(); closeFilterSheet(); } }}
                 onClick={e => e.stopPropagation()}
@@ -1949,7 +1859,7 @@ export default function ToppingSelector({ locale, numItems, activePill, onPillCh
                   position: 'fixed', bottom: 0, left: 0, right: 0,
                   background: '#FDFBF7',
                   borderRadius: '20px 20px 0 0',
-                  maxHeight: filterSheetKey === 'more' ? '80dvh' : '65dvh',
+                  maxHeight: filterSheetKey === 'more' || filterSheetKey === 'all' ? '80dvh' : '65dvh',
                   zIndex: 151,
                   display: 'flex',
                   flexDirection: 'column',
@@ -1960,7 +1870,8 @@ export default function ToppingSelector({ locale, numItems, activePill, onPillCh
                 {sheetHandle('filter', closeFilterSheet)}
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0 16px 12px', flexShrink: 0, borderBottom: '1px solid #F0EAE3' }}>
                   <span style={SHEET_TITLE}>
-                    {filterSheetKey === 'occasion'   ? (l === 'fr' ? 'Occasion' : 'Occasion')
+                    {filterSheetKey === 'all' ? (l === 'fr' ? 'Filtres' : 'Filters')
+                    : filterSheetKey === 'occasion'   ? (l === 'fr' ? 'Occasion' : 'Occasion')
                     : filterSheetKey === 'diet'       ? (l === 'fr' ? 'Préférences' : 'Dietary')
                     : filterSheetKey === 'base'       ? 'Base'
                     : filterSheetKey === 'complexity' ? (l === 'fr' ? 'Complexité' : 'Complexity')
@@ -1974,7 +1885,8 @@ export default function ToppingSelector({ locale, numItems, activePill, onPillCh
                 </div>
                 <div style={{ overflowY: 'auto', flex: 1, paddingBottom: 'calc(24px + env(safe-area-inset-bottom, 0px))' }}>
 
-                  {filterSheetKey === 'occasion' && (
+                  {showSec('occasion') && secHead('occasion')}
+                  {showSec('occasion') && (
                     <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', padding: '12px 16px' }}>
                       {(['classic','kids','party','impress','quick'] as OccasionTag[]).map(o => {
                         if (filterCounts.occasion[o] === 0 && !filter.occasion.includes(o)) return null;
@@ -1988,7 +1900,8 @@ export default function ToppingSelector({ locale, numItems, activePill, onPillCh
                     </div>
                   )}
 
-                  {filterSheetKey === 'diet' && (
+                  {showSec('diet') && secHead('diet')}
+                  {showSec('diet') && (
                     <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', padding: '12px 16px' }}>
                       {([
                         ['veg', l === 'fr' ? 'Végétarien' : 'Vegetarian'],
@@ -2006,7 +1919,8 @@ export default function ToppingSelector({ locale, numItems, activePill, onPillCh
                     </div>
                   )}
 
-                  {filterSheetKey === 'base' && (
+                  {showSec('base') && secHead('base')}
+                  {showSec('base') && (
                     <div style={{ margin: '12px 14px' }}>
                       <div style={S.pillRow}>
                         <button type="button" aria-pressed={filter.base === null} style={{ ...S.pill(filter.base === null, 'terra'), font: 'inherit', fontSize: 13 }} onClick={() => setBase(null)}>
@@ -2025,7 +1939,8 @@ export default function ToppingSelector({ locale, numItems, activePill, onPillCh
                     </div>
                   )}
 
-                  {filterSheetKey === 'complexity' && (
+                  {showSec('complexity') && secHead('complexity')}
+                  {showSec('complexity') && (
                     <div style={{ margin: '12px 14px' }}>
                       <div style={{ display: 'flex', border: '1px solid #E0D8CF', borderRadius: '16px', overflow: 'hidden' }}>
                         {([
@@ -2059,7 +1974,8 @@ export default function ToppingSelector({ locale, numItems, activePill, onPillCh
                     </div>
                   )}
 
-                  {filterSheetKey === 'ingredient' && (
+                  {showSec('ingredient') && secHead('ingredient')}
+                  {showSec('ingredient') && (
                     <>
                       <div style={{ padding: '8px 16px 4px' }}>
                         <input
@@ -2101,7 +2017,8 @@ export default function ToppingSelector({ locale, numItems, activePill, onPillCh
                     </>
                   )}
 
-                  {filterSheetKey === 'more' && (
+                  {showSec('more') && secHead('more')}
+                  {showSec('more') && (
                     <>
           <fieldset className="bh-course-choice" style={{ padding: '0 16px' }}><legend className="bh-visually-hidden">{l==='fr'?'Salée ou dessert':'Savoury or dessert'}</legend>{(['savoury','sweet'] as const).map(course=><label key={course} data-selected={pizzaCourse===course}><input type="radio" name="pizza-course" checked={pizzaCourse===course} onChange={()=>setPizzaCourse(course)}/>{course==='sweet'?(l==='fr'?'Dessert':'Dessert'):(l==='fr'?'Salée':'Savoury')}</label>)}</fieldset>
                       {/* Dietary has its own chip; More does not repeat it (14 Nov 2026 audit). */}
@@ -2279,7 +2196,7 @@ export default function ToppingSelector({ locale, numItems, activePill, onPillCh
 
                 </div>
 
-                {filterSheetKey === 'more' && (
+                {(filterSheetKey === 'more' || filterSheetKey === 'all') && (
                   <div style={{ padding: '12px 16px', borderTop: '1px solid #F0EAE3', display: 'flex', gap: '8px', flexShrink: 0 }}>
                     {hasActiveFilters && <button
                       onClick={() => { clearAll(); }}
@@ -2368,9 +2285,7 @@ export default function ToppingSelector({ locale, numItems, activePill, onPillCh
             <div>
 
               {/* No creations yet: the way to make one sits above the first pizza, not beside a counter. */}
-              {!customPizzas.some(p => pizzaCourse === 'sweet' ? p.category === 'dessert' : p.category !== 'dessert') && <button type="button" data-create-pizza onClick={() => setCreateOpen(true)} style={{display:'flex',justifyContent:'space-between',alignItems:'center',width:'100%',minHeight:48,margin:'8px 0 0',padding:'10px 14px',border:'1.5px dashed rgba(107,68,35,.4)',borderRadius:14,background:'transparent',color:'var(--terra)',font:'inherit',fontSize:15,fontWeight:600,cursor:'pointer',textAlign:'left'}}>
-                {l === 'fr' ? '+ Créer ma pizza' : '+ Create my own pizza'}<span style={{fontWeight:400,fontSize:13,color:'var(--ash)'}}>{l === 'fr' ? 'vos garnitures' : 'your toppings'}</span>
-              </button>}
+              {/* Round 68 (06): "+ Create" sits in the heading row. */}
               {/* Mes pizzas — only once the baker has creations; the menu
                   always comes before the invitation to leave it */}
               {customPizzas.some(p => pizzaCourse === 'sweet' ? p.category === 'dessert' : p.category !== 'dessert') && (

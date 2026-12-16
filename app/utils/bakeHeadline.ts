@@ -69,13 +69,16 @@ export function bakeHeadline(bakeType: string | null | undefined, styleKey: stri
 
 /** The Recipe's summary line, led by the day: "Sun 22 Nov · 7:00pm · 4 × 260 g Neapolitan",
  *  "Sat 21 Nov · 9:00am · 2 baguettes". `each` is the weight of one pizza, already formatted. */
-export function recipeSummaryLine(bakeType: string | null | undefined, styleKey: string | null | undefined, count: number, bakeAt: Date | null | undefined, locale: string, each?: string | null): string {
+export function recipeSummaryLine(bakeType: string | null | undefined, styleKey: string | null | undefined, count: number, bakeAt: Date | null | undefined, locale: string, each?: string | null, styleInTitle = false): string {
   const fr = locale.startsWith('fr');
   const when = bakeAt && Number.isFinite(+bakeAt)
     ? [dayMonth(bakeAt, locale), formatClock(bakeAt, locale)]
     : [];
   let what: string;
-  if (bakeType !== 'bread' && each) {
+  // Owner (16 Dec, round 67 item 08): the automatic title is the style, so the line gives the quantity alone,
+  // "Wed 16 Dec · 7:30pm · 2 × 700 g" / « mer. 16 déc. · 19h30 · 2 × 700 g ».
+  if (styleInTitle && each) what = `${count} × ${each}`;
+  else if (bakeType !== 'bread' && each) {
     const word = styleKey ? PIZZA_STYLE_WORD[styleKey] : undefined;
     // EN "4 × 260 g Neapolitan"; FR « 4 pizzas napolitaines de 260 g ».
     what = fr

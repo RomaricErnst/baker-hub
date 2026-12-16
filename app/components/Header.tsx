@@ -269,6 +269,7 @@ export default function Header({
   openSessionId,
   onShareSessionClose,
   onResumeJournalEntry,
+  onResumeToppings,
   onRebakeJournalEntry, openCurrentJournalRequest, openJournalEntryRequest, openLibraryRequest, onJournalEntryRemoved, onUndoJournalRemoval,
   currentBakeActive = false,
   onLogo,
@@ -310,6 +311,8 @@ export default function Header({
   openSessionId?: string | null;
   onShareSessionClose?: () => void;
   onResumeJournalEntry?: (entry: JournalEntry) => void;
+  /** Round 68 (02): a pizza bake's ⋯ sheet goes back to its toppings (the home row opens its step instead). */
+  onResumeToppings?: (entry: JournalEntry) => void;
   onRebakeJournalEntry?: (entry: JournalEntry) => void;
   /** Increments to open the current bake's journal entry from elsewhere in the page. */
   openCurrentJournalRequest?: number;
@@ -1065,6 +1068,7 @@ export default function Header({
       }}
       removeAt={journalFromLibrary ? { menu: 'open:library' } : undefined}
       onResume={entry => onResumeJournalEntry?.(entry)}
+      onResumeToppings={onResumeToppings}
       onRebake={entry => onRebakeJournalEntry?.(entry)}
       onSaveToAccount={user ? saveJournalEntryToAccount : undefined}
     />

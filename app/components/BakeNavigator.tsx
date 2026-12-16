@@ -24,8 +24,8 @@ const SUBTITLES:Record<string,{en:string;fr:string}> = {
   meal:{en:'Optional · choose toppings',fr:'Facultatif · choisir les garnitures'},
   fillings:{en:'Optional · choose fillings',fr:'Facultatif · choisir les garnitures'},
   shopping:{en:'What to buy',fr:'Ce qu’il faut acheter'},
-  protocol:{en:'Get the dough ready',fr:'Préparer la pâte'},
-  service:{en:'On the day',fr:'Le jour J'},
+  protocol:{en:'Mix, rise and shape',fr:'Pétrir, pointer, façonner'},
+  service:{en:'Oven and service',fr:'Four et service'},
 };
 
 /*
@@ -200,6 +200,7 @@ export default function BakeNavigator({active,fr,onChange,top=0,recipeMeal,conte
                   <span className="bh-journey-name"><span {...(part.key==='meal'?{}:{'data-destination-label':''})}>{part.label}</span>{part.current&&<span aria-hidden="true" className="bh-journey-here">{fr?'Vous êtes ici':'You are here'}</span>}</span>
                   {/* The headline under My bake says what the choices are; "Your choices" above it would repeat that. */}
                   {!(part.key==='batch'&&part.current&&steps?.length)&&<span aria-hidden="true" id={`bh-journey-sub-${part.key}`} className="bh-journey-sub">{part.locked?(part.key==='recipe'?(bakeTimeSet?(fr?'Prête quand vous créez votre recette':'Ready when you create your recipe'):(fr?'Prête dès l’heure de cuisson choisie':'Ready once you set the bake time')):(fr?'S’ouvre avec votre recette':'Opens with your recipe')):part.sub}</span>}
+                  {!part.current&&!part.locked&&<span aria-hidden="true" className="bh-journey-go">→</span>}
                 </button>
                 {part.key==='batch'&&part.current&&stepCard()}
               </li>;
