@@ -39,7 +39,7 @@ import { WOOD_OVEN_FAQ } from '../lib/woodOvenFaq';
 import { formatPrefermentDose, formatYeastDose } from '../utils/prefermentDose';
 import { getBreadProtocol } from '../utils/breadProfiles';
 import { firstBatchFoldMinutes, scheduledFoldMinutes } from '../utils/scheduleFolds';
-import { leanBreadBake, guideUnitText, guideWeightText, type RoundsTakeOut } from '../utils/leanBreadBake';
+import { leanBreadBake, nextLoadMinutes, guideUnitText, guideWeightText, type RoundsTakeOut } from '../utils/leanBreadBake';
 import { panPizzaGuide, isPanPizzaStyle } from '../utils/panPizza';
 import { needsScaleHelp, yeastSpoonMeasure, DILUTION_BASE_YEAST_G, SCALE_HELP_BELOW_G } from '../utils/yeastMeasure';
 import { prefermentDilution } from '../utils/prefermentDose';
@@ -1356,7 +1356,11 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
   const roundsTakeOut: RoundsTakeOut = !shapedColdEnd ? null
     : !schedule.rtWarmupStart && +shapedColdEnd >= +schedule.bakeStart - 60000 ? { fromFridge: true }
     : { takeOutMin: Math.round((+schedule.bakeStart - +shapedColdEnd) / 60000) };
-  const leanBake      = !breadProtocol && isBread ? leanBreadBake(styleKey, pieceWeight, ovenType, numItems, roundsTakeOut) : null;
+  // Round 70 (4): a Dutch oven bakes one loaf at a time: the next one's time, from the plan's bake.
+  const nextLoadMin = isBread ? nextLoadMinutes(styleKey, pieceWeight, ovenType, numItems) : null;
+  const nextLoadAt = nextLoadMin ? roundToQuarter(new Date(+schedule.bakeStart + nextLoadMin * 60000)) : null;
+  const oneLoafFirst = !!nextLoadAt;
+  const leanBake      = !breadProtocol && isBread ? leanBreadBake(styleKey, pieceWeight, ovenType, numItems, roundsTakeOut, nextLoadAt ? formatClock(nextLoadAt, _fmtLocale) : undefined) : null;
   // "Bake straight from the fridge" chosen: the cold proof runs up to the bake.
   // Several batches whose first fold waits for the last batch: one line says when.
   const batchFirstFoldShown = (schedule.batchMixWindows?.length ?? 0) > 1 && firstBatchFoldMinutes(schedule).length > 0 && firstBatchFoldMinutes(schedule)[0] !== scheduledFoldMinutes(schedule.bulkFermHours, styleKey)[0];
@@ -3026,17 +3030,17 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
                 : { bold: 'Leave the loaf in its tin, covered, at room temperature', note: 'ready when fine cracks cover the surface and the dough nears the rim of the tin' },
               finalRisePreheat,
             ]} /> : bakesFromFridge ? <Steps items={l === 'fr' ? [
-              { bold: numItems === 1 ? 'Sortez le pâton du réfrigérateur quand le four commence à chauffer' : 'Sortez les pâtons du réfrigérateur quand le four commence à chauffer', note: 'ils restent froids : pas d’apprêt à température ambiante' },
+              { bold: numItems === 1 ? 'Sortez le pâton du réfrigérateur quand le four commence à chauffer' : oneLoafFirst ? 'Sortez le premier pâton du réfrigérateur quand le four commence à chauffer' : 'Sortez les pâtons du réfrigérateur quand le four commence à chauffer', note: 'ils restent froids : pas d’apprêt à température ambiante' },
               { bold: 'Gardez-les couverts pendant la chauffe', note: 'pas de test du doigt : l’apprêt s’est fait au froid. Grignez-les froids, juste avant d’enfourner' },
             ] : [
-              { bold: numItems === 1 ? 'Take the loaf out of the fridge as the oven starts heating' : 'Take the loaves out of the fridge as the oven starts heating', note: 'they stay cold: no proof at room temperature' },
+              { bold: numItems === 1 ? 'Take the loaf out of the fridge as the oven starts heating' : oneLoafFirst ? 'Take the first loaf out of the fridge as the oven starts heating' : 'Take the loaves out of the fridge as the oven starts heating', note: 'they stay cold: no proof at room temperature' },
               { bold: 'Keep them covered while the oven heats', note: 'no poke test: the cold proof did the work. Score them cold, just before baking' },
             ]} /> : shapedOutAtPreheat && schedule.coldRetard2End ? <Steps items={[
               // Out of the fridge as the oven heats, baked straight after: the plan's own line, not the poke test of a
               // long room-temperature rise (18 Nov 2026 retention round 4, Priya).
               { bold: l === 'fr'
-                ? `${formatPlanClock(schedule.coldRetard2End,_fmtLocale)} — sortez ${numItems === 1 ? 'le pâton' : 'les pâtons'} du réfrigérateur · préchauffez le four · enfournez à ${formatPlanClock(schedule.bakeStart,_fmtLocale)}`
-                : `${formatPlanClock(schedule.coldRetard2End,_fmtLocale)} — take ${numItems === 1 ? 'the loaf' : 'the loaves'} out of the fridge · preheat the oven · bake at ${formatPlanClock(schedule.bakeStart,_fmtLocale)}`,
+                ? `${formatPlanClock(schedule.coldRetard2End,_fmtLocale)} — sortez ${numItems === 1 ? 'le pâton' : oneLoafFirst ? 'le premier pâton' : 'les pâtons'} du réfrigérateur · préchauffez le four · enfournez à ${formatPlanClock(schedule.bakeStart,_fmtLocale)}`
+                : `${formatPlanClock(schedule.coldRetard2End,_fmtLocale)} — take ${numItems === 1 ? 'the loaf' : oneLoafFirst ? 'the first loaf' : numItems === 2 ? 'both loaves' : 'the loaves'} out of the fridge · preheat the oven · bake at ${formatPlanClock(schedule.bakeStart,_fmtLocale)}`,
                 note: l === 'fr' ? 'couvert pendant la chauffe · étape suivante : Cuisson & service' : 'covered while the oven heats · next: Baking & serving' },
             ]} /> : <Steps items={[
               ...(isTwoPhase ? [isBread ? {bold:l==='fr'?'Sortez la pâte façonnée du réfrigérateur.':'Take the shaped dough out of the fridge.',note:''} : t.raw('finalProof.removeFridge') as { bold: string; note: string }] : []),
