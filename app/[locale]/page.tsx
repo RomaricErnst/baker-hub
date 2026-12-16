@@ -7239,10 +7239,10 @@ export default function Home() {
                 // 14 px metadata under it, then what the recipe is made with; one block, so the screen keeps its height.
                 const handsOn=handsOnPreview?handsOnLine(handsOnPreview.summary,{first:firstRecipeAction,now:Date.now(),locale,nightFree:handsOnPreview.nightFree,showStart:!soon,latestEvening:handsOnPreview.latestEvening}):null;
                 const meta=handsOn?.start?handsOnLine(handsOnPreview!.summary,{first:firstRecipeAction,now:Date.now(),locale,nightFree:handsOnPreview!.nightFree,showStart:false,latestEvening:handsOnPreview!.latestEvening}).variants:handsOn?.variants;
-                return <div data-recipe-choice style={{display:'grid',gap:12,marginTop:8}}>
+                return <div data-recipe-choice style={{display:'grid',gap:12,marginTop:6}}>
                   {soon&&<p data-start-soon role="status" style={{margin:0,fontSize:16,fontWeight:700,color:'var(--char)'}}>{firstRecipeActionLabel} · {soon}</p>}
                   {/* Round 63 (items 1, 8): what the plan asks, read from the plan; a bread's oven and slicing times. */}
-                  {(handsOn||(breadReady&&!simpleDecisionPending)||assumed)&&<div data-plan-summary style={{display:'grid',gap:2,lineHeight:1.3}}>
+                  {(handsOn||(breadReady&&!simpleDecisionPending)||assumed)&&<div data-plan-summary style={{display:'grid',gap:0,lineHeight:1.3}}>
                   {handsOn&&<div data-hands-on>
                     <span className="bh-visually-hidden">{handsOn.spoken}</span>
                     {handsOn.start&&<strong aria-hidden="true" data-hands-on-start style={{display:'block',fontSize:16,fontWeight:700,color:'var(--char)'}}>{handsOn.start}</strong>}

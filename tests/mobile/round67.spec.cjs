@@ -1,0 +1,95 @@
+// @ts-check
+const {test,expect}=require('../../.ci-tools/node_modules/@playwright/test');
+const fs=require('node:fs'),path=require('node:path');
+
+// 16 Dec 2026 round 67 (CLAUDE.md, round 67): the outside mobile review. Home's two family cards within 480 px (05) and
+// its rows with the quantity (13); "Set weight" inside the margin (11); Key times' chevron and "Divide & pan" (02, 09);
+// the Pizzas filters as one row (10); Preparation's one next action, its mix card ending where the rise starts (03, 08).
+// Fixture r67-roman.json: a Roman tray bake (2 trays, Wed 16 Dec 7:30pm), saved Tue 15 Dec 10:38pm SGT. EN/FR, 320 and 390.
+test.use({serviceWorkers:'block',timezoneId:'Asia/Singapore'});
+const SGT=s=>Date.parse(s+'+08:00');
+const roman=JSON.parse(fs.readFileSync(path.join(__dirname,'fixtures','r67-roman.json'),'utf8'));
+async function boot(page,{at,store,lang}){
+ await page.clock.install({time:new Date(at)});
+ await page.route('http://127.0.0.1:54321/**',r=>r.fulfill({status:401,contentType:'application/json',body:'{}'}));
+ await page.addInitScript(([st])=>{if(location.protocol==='about:'||localStorage.getItem('bh_session_v1'))return;for(const [k,v] of Object.entries(st))localStorage.setItem(k,v);},[store||{bh_profile_v1:JSON.stringify({version:1,weekdayAsked:true}),bh_pointers_v1:'all'}]);
+ await page.goto(lang==='fr'?'/fr':'/');
+}
+async function resume(page,fr){
+ const res=page.getByRole('button',{name:fr?/^Reprendre/:/^Resume/}).first();
+ await expect(res.or(page.locator('.bh-bake-navigator-trigger')).first()).toBeVisible({timeout:20000});
+ if(await res.isVisible().catch(()=>false))await res.tap();
+ await expect(page.locator('.bh-bake-navigator-trigger').first()).toBeVisible({timeout:20000});
+}
+async function toSection(page,re){await page.locator('.bh-bake-navigator-trigger').first().tap();await page.getByRole('dialog').getByRole('button',{name:re}).first().tap();await page.waitForTimeout(600);}
+async function noOverflow(page){expect(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth)).toBe(true);}
+
+for(const lang of ['en','fr']){
+ const fr=lang==='fr';
+ test(`${lang}: home shows both family cards within 480 px; rows name the bake and its quantity`,async({page})=>{
+  await boot(page,{at:SGT('2026-12-15T22:38'),lang});
+  const titles=page.locator('[id^="opening-title-"]');
+  await expect(titles).toHaveCount(2);
+  for(const b of await titles.evaluateAll(els=>els.map(e=>e.getBoundingClientRect().bottom+scrollY)))expect(b).toBeLessThanOrEqual(480);
+  await expect(page.locator('#opening-description-pizza')).toHaveText(fr?'Ronde, en plaque ou en moule.':'Round, tray or pan.');
+  await noOverflow(page);
+  // Two saved bakes: one row each, "Pizza night · 2 trays" then the next step and its time.
+  const st={...roman};const j=JSON.parse(st.bh_journal_v1);j.push({...j[0],id:'r67-twin',createdAt:j[0].createdAt+1000,updatedAt:j[0].updatedAt+1000,bakeName:fr?'Ma teglia du mercredi':''});st.bh_journal_v1=JSON.stringify(j);
+  const p2=await page.context().newPage();await boot(p2,{at:SGT('2026-12-16T14:00'),lang,store:st});
+  const rows=p2.locator('[data-live-bake]');await expect(rows).toHaveCount(2,{timeout:20000});
+  const texts=await rows.allInnerTexts();
+  expect(texts.join('\n')).toContain(fr?'Soirée pizza · 2 plaques':'Pizza night · 2 trays');
+  if(fr)expect(texts.join('\n')).toContain('Ma teglia du mercredi · 2 plaques'); // the baker's own name, as typed
+  for(const t of texts)expect(t).toMatch(fr?/\d+h\d\d/:/\d+:\d\d[ap]m/);
+  if(fr)for(const t of texts)expect(t).not.toMatch(/Mix and knead|Start Dough/);
+  for(const b of await p2.locator('[id^="opening-title-"]').evaluateAll(els=>els.map(e=>e.getBoundingClientRect().bottom+scrollY)))expect(b).toBeLessThanOrEqual(480+140); // two rows above (round 67: one bake recovers its space; see the height table)
+  await noOverflow(p2);
+ });
+ test(`${lang}: Quantity in inches: "Set weight" inside the margin, a 44 px target`,async({page})=>{
+  await boot(page,{at:SGT('2026-12-15T22:38'),lang,store:{bh_profile_v1:JSON.stringify({version:1,weekdayAsked:true}),bh_pointers_v1:'all',bh_units:'imperial'}});
+  await page.getByRole('button',{name:'Pizza',exact:true}).tap();
+  await page.getByRole('button',{name:fr?/romaine.*plaque|Teglia/i:/Roman.*(tray|teglia)/i}).first().tap();
+  await page.getByRole('button',{name:fr?/^Quantité →$/:/^Quantity →$/}).tap();
+  const link=page.locator('[data-tray-own-weight]:visible');
+  await expect(link).toHaveText(fr?'Ajuster':'Set weight');
+  const box=await link.boundingBox();expect(box.height).toBeGreaterThanOrEqual(44);expect(box.width).toBeGreaterThanOrEqual(44);
+  const inner=await page.evaluate(()=>document.documentElement.clientWidth-16);
+  expect(box.x+box.width).toBeLessThanOrEqual(inner+0.5);
+  await noOverflow(page);
+  await link.tap();await page.locator('[data-tray-weight]').fill('30');await page.locator('[data-tray-weight]').blur();
+  await noOverflow(page);
+ });
+ test(`${lang}: Recipe and Pizzas: weights first, a chevron for the folds, verbs that keep every action, one filters row`,async({page})=>{
+  await boot(page,{at:SGT('2026-12-15T22:38'),lang,store:roman});await resume(page,fr);
+  if(!(await page.locator('[data-recipe-plan]:visible').count()))await toSection(page,fr?/^Recette/:/^Recipe/);
+  const plan=page.locator('[data-recipe-plan]:visible');await expect(plan).toBeVisible({timeout:20000});
+  expect(await page.locator('[data-grams]:visible').first().evaluate(e=>[getComputedStyle(e).fontSize,getComputedStyle(e).fontWeight,getComputedStyle(e).fontVariantNumeric])).toEqual(['18px','700','tabular-nums']);
+  await expect(plan.locator('[data-key-folds] svg')).toHaveCount(1);
+  await expect(plan.locator('[data-key-folds]')).not.toContainText('▾');
+  await expect(plan.locator('li[data-key-time="divide"] [data-key-name]')).toContainText(fr?/Diviser et (presser|étaler)/:/Divide (and press|& pan)/);
+  await noOverflow(page);
+  await toSection(page,/^Pizzas/);
+  await page.getByRole('button',{name:fr?/^Préférences/:/^Dietary/}).first().tap();
+  await page.getByRole('button',{name:fr?/^Végétarien$/:/^Vegetarian$/}).first().tap();
+  await page.keyboard.press('Escape');await page.waitForTimeout(300);
+  if(await page.getByRole('dialog').count())await page.mouse.click(160,40);
+  const row=page.locator('[data-results-count]');
+  await expect(row.locator('[data-active-filter]')).toHaveText(fr?/^Végétarien×$/:/^Vegetarian×$/);
+  await expect(row).toContainText(/\d+ pizzas?/);
+  await expect(row.getByRole('button',{name:fr?'Effacer':'Clear',exact:true})).toBeVisible();
+  const y=await row.evaluate(e=>[...e.firstElementChild.children].map(c=>{const r=c.getBoundingClientRect();return r.top+r.height/2;}));
+  expect(Math.max(...y)-Math.min(...y)).toBeLessThanOrEqual(4); // one row: every part on the same line
+  await expect(page.locator('[data-create-pizza]')).toBeVisible();
+  await noOverflow(page);
+ });
+ test(`${lang}: Preparation: one next action on a tint; the mix card ends where the rise starts`,async({page})=>{
+  await boot(page,{at:SGT('2026-12-15T22:38'),lang,store:roman});await resume(page,fr);
+  await toSection(page,fr?/^Préparation/:/^Preparation/);
+  await expect(page.locator('[data-next-action]')).toHaveCount(1);
+  await expect(page.locator('[data-next-action]')).toContainText(fr?/Pétrir/:/Start Dough/);
+  const mix=page.locator('section[data-guide-title]').first();
+  await expect(mix).toContainText(fr?/13h30 · durée 45 min/:/1:30pm · duration 45 min/);
+  await expect(page.locator('section[data-guide-title]').nth(1)).toContainText(fr?/14h15/:/2:15pm/);
+  await noOverflow(page);
+ });
+}
