@@ -26,17 +26,25 @@ export function readyBand(peakMs: number, adjPeakH: number): { from: number; to:
 
 /** The band rounded INWARD to whole hours (so every hour named is inside it), or null when no whole
  * hour fits (a band is at least 2.5 h wide, so this does not happen with the solver's tolerance). */
-export function readyHours(band: { from: number; to: number }): { from: Date; to: Date } | null {
+export function readyHours(band: { from: number; to: number }, useMs?: number): { from: Date; to: Date } | null {
   const from = new Date(band.from), to = new Date(band.to);
   if (from.getMinutes() || from.getSeconds() || from.getMilliseconds()) { from.setMinutes(60, 0, 0); }
   to.setMinutes(0, 0, 0);
+  // Round 70 (5): the starter's use (the mix, after any autolyse) inside the band is inside the hours named: a mix at
+  // 6:15pm in a 3:50–6:20pm band read "ready 4–6pm"; it now reads "ready 4–6:15pm".
+  if (useMs !== undefined && useMs >= band.from && useMs <= band.to) {
+    const use = Math.floor(useMs / (HOUR / 4)) * (HOUR / 4);
+    if (use > +to) to.setTime(use);
+    if (use < +from && use >= band.from) from.setTime(use);
+  }
   return +from < +to ? { from, to } : null;
 }
 
 function hourText(d: Date, fr: boolean): { text: string; suffix: string } {
-  const h = d.getHours();
-  if (fr) return { text: `${h}h`, suffix: '' };
-  return { text: String(h % 12 || 12), suffix: h < 12 ? 'am' : 'pm' };
+  const h = d.getHours(), m = d.getMinutes();
+  const mm = m ? String(m).padStart(2, '0') : '';
+  if (fr) return { text: `${h}h${mm}`, suffix: '' };
+  return { text: `${h % 12 || 12}${mm ? `:${mm}` : ''}`, suffix: h < 12 ? 'am' : 'pm' };
 }
 
 /** "ready 4–7pm", "ready 11am–1pm" / "prêt 16h–19h". */

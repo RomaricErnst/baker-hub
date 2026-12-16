@@ -284,7 +284,8 @@ interface SchedulePickerProps extends WarmupInputs {
   onPrefermentValidityChange?: (valid: boolean) => void;
   onScheduleValidityChange?: (valid: boolean) => void;
   /** Simple only: true while the one decision card awaits the baker's choice. */
-  onSimpleDecisionChange?: (pending: boolean) => void;
+  /** Round 70 (6): with the number of steps that clash, for the bake-time preview line. */
+  onSimpleDecisionChange?: (pending: boolean, clashes?: number) => void;
   /** Bake-time question: a clash is answered once, in a sheet opened by Create my recipe (or the edit's return). */
   decisionSheet?: boolean;
   /** On the Recipe's plan: only the editor for this step, "Update recipe" to apply; onClose when it closes. */
@@ -8970,7 +8971,7 @@ function FermentedSchedulePicker({ onPlanSearchingChange, starterLocationAnswere
     if(!declared)return null;
     return [...own,...getNightsInWindow(new Date(now),new Date(+bake+86400000)).map(e=>({from:e.blockStart,to:e.blockEnd,label:e.label}))];
   };
-  const targetSearch=useMemo(()=>function* (sink?:{found?:SuggestedTargets;assisted?:SuggestedTargets[number];lever?:SuggestedTargets[number];phase?:'levers';stopLevers?:boolean}):Generator<void,SuggestedTargets>{
+  const targetSearch=useMemo(()=>function* (sink?:{found?:SuggestedTargets;assisted?:SuggestedTargets[number];lever?:SuggestedTargets[number];nextDay?:SuggestedTargets[number];phase?:'levers';stopLevers?:boolean}):Generator<void,SuggestedTargets>{
     // Round 11 (item 4): a bake-time edit after the recipe gets the nearest bakes that fit too; a bake under way none.
     if(readinessUnsupported||!!execution||completedMixAt!==undefined||(eatTimeSet&&currentCandidateValid))return [];
     if(isSourdough && (planningMode==='last_fed'&&!lastFedTime || planningMode==='know_peak'&&!knownPeakTime))return [];
@@ -9132,6 +9133,25 @@ function FermentedSchedulePicker({ onPlanSearchingChange, starterLocationAnswere
     }
     };
     if(sameDayFirst){
+      // Round 70 (6, commuter: Sat 9:00 with ten clashes, only Keep; Sunday 9:00 planned by hand): the next day at the
+      // requested clock time is probed once first and kept aside (sink.nextDay). The scan's order is unchanged; when the
+      // search budget ends before it finds anything, that bake is offered instead of Keep alone.
+      {
+        const nextDay=new Date(+pendingEatTime);nextDay.setDate(nextDay.getDate()+1);
+        const nextBlocks=+nextDay>now?blocksFor(nextDay):null;
+        if(nextBlocks){
+          yield;
+          probeBulkFactorRef.current=autoStarterPct!=null&&!holdStarterPct?1:starterBulkFactor;
+          try{
+            const found0=yield* searchStarterCandidateG({mix:null,feed:null,refresh:null},nextBlocks,false,nextDay);
+            const checked=found0?.valid?yield* lighterRunUpG(found0,{mix:null,feed:null,refresh:null},nextBlocks,false,nextDay,false):found0;
+            if(checked?.valid&&!starterPlanNightSteps(checked,nextBlocks).length&&sink)
+              sink.nextDay={start:checked.probe.start,bake:nextDay,prefHours:prefOffsetH,blocks:chronologicalBlocks(nextBlocks),starter:checked};
+          }finally{probeBulkFactorRef.current=null;}
+          // Its levers (round 25: the fallback passes, a little more levain) when the default plan has none there.
+          if(sink&&!sink.nextDay&&canRaiseStarterPct){const lever=yield* leverAt(nextDay);if(lever)sink.nextDay=lever;}
+        }
+      }
       // The requested day: its default plans, then (before the first of them) its levers.
       yield* scan('day');
       // Round 51 (4): the same day's levers are timed apart (sink.phase): when they find nothing, their work does not
@@ -9184,7 +9204,7 @@ function FermentedSchedulePicker({ onPlanSearchingChange, starterLocationAnswere
     // Round 28 (B1): the search always ends. Past TARGET_SEARCH_BUDGET_MS of work it stops with what it has found
     // (possibly nothing: the sheet then offers Keep and the busy times), so "Finding the first available baking
     // time…" never stays on screen (a second sourdough bake beside another bake searched for minutes).
-    const sink:{found?:SuggestedTargets;assisted?:SuggestedTargets[number];lever?:SuggestedTargets[number];phase?:'levers';stopLevers?:boolean}={};
+    const sink:{found?:SuggestedTargets;assisted?:SuggestedTargets[number];lever?:SuggestedTargets[number];nextDay?:SuggestedTargets[number];phase?:'levers';stopLevers?:boolean}={};
     // Round 56: it waits for the plan's own search (planSearching), whose result it depends on, and runs in slices that
     // keep its probe settings to itself (searchSlicer: its searches yield between probes).
     if(planSearching)return;
@@ -9208,9 +9228,12 @@ function FermentedSchedulePicker({ onPlanSearchingChange, starterLocationAnswere
       // levers stop where round 50's budget ended the search, and the whole search ends within twice the budget.
       if(inLevers&&worked>budget)sink.stopLevers=true;
       const counted=worked-leverWork;
-      if(counted>budget||worked>2*budget){
+      // Round 70 (6, commuter: Sat 9:00 with ten clashes and only Keep): a search that has found nothing yet goes on to the
+      // first bake it can offer, up to four times the budget, rather than leave the sheet with Keep alone.
+      const nothingYet=!(sink.found?.length)&&!sink.lever&&!sink.nextDay;
+      if((counted>budget||worked>2*budget)&&!(nothingYet&&worked<=4*budget)){
         const found=sink.found??[];
-        const plain=found.length?found.slice(0,3):sink.assisted?[sink.assisted]:[];
+        const plain=found.length?found.slice(0,3):sink.nextDay?[sink.nextDay]:sink.assisted?[sink.assisted]:[];
         // Round 50 (2): a same-day lever found before the budget ran out is still offered first.
         const lever=sink.lever;
         setCompletedSearch({source:targetSearch,targets:lever?[lever,...plain.filter(c=>+c.bake!==+lever.bake).slice(0,1)]:plain});
@@ -9638,7 +9661,7 @@ function FermentedSchedulePicker({ onPlanSearchingChange, starterLocationAnswere
       </div>
     : null;
   const simpleDecisionPending=!!simpleDecision;
-  useEffect(()=>{onSimpleDecisionChange?.(simpleDecisionPending);},[simpleDecisionPending,onSimpleDecisionChange]);
+  useEffect(()=>{onSimpleDecisionChange?.(simpleDecisionPending,simpleConflicts.length);},[simpleDecisionPending,simpleConflicts.length,onSimpleDecisionChange]);
   const simpleCoveredNote=mode==='simple'&&eatTimeSet&&fridgeRemovalCovered&&canArrangeFridgeRemoval&&finalFridgeRemoval
     ? <p className="bh-key-detail" role="status" data-simple-covered>{isFr?`Vous, ou quelqu’un d’autre, sortez la pâte à ${fmtCardHM(finalFridgeRemoval.at,isFr)}.`:`You or someone else takes the dough out at ${fmtCardHM(finalFridgeRemoval.at,isFr)}.`}{' '}
         <button type="button" className="bh-back-action" data-simple-undo style={{minHeight:44,minWidth:44}} onClick={()=>setFridgeRemovalCovered(false)}>{isFr?'Annuler':'Undo'}</button></p>
@@ -10561,15 +10584,28 @@ function FermentedSchedulePicker({ onPlanSearchingChange, starterLocationAnswere
         </div>
       )}
 
+      {/* Round 70 (6): other bakes that this plan does not clash with: one quiet line, their dated times one tap away. */}
+      {(() => {
+        const quiet = localBlocks.filter((block, index, all) => isOtherBakeBlock(block) && !clashLabels.has(block.label) && all.findIndex(b => b.label === block.label) === index
+          && all.some(b => b.label === block.label && +b.to > +blockerWindowStart && +b.from < +pendingEatTime));
+        if (!quiet.length) return null;
+        return <details data-other-bakes-collapsed style={{ margin: '0 0 8px', fontSize: 14, color: 'var(--ash)' }}>
+          <summary style={{ minHeight: 44, display: 'flex', alignItems: 'center', cursor: 'pointer' }}>{isFr ? `${quiet.length} autre${quiet.length > 1 ? 's' : ''} fournée${quiet.length > 1 ? 's' : ''} · détails` : `${quiet.length} other plan${quiet.length > 1 ? 's' : ''} · details`}</summary>
+          {quiet.map((block, i) => { const spans = localBlocks.filter(b => b.label === block.label).sort((a, b) => +a.from - +b.from); const name = block.label.replace(/ · (?:other bake|autre fournée)$/, '');
+            return <p key={i} data-other-bake-busy style={{ display: 'flex', alignItems: 'center', gap: 8, margin: '4px 0', lineHeight: 1.4 }}><span style={{ flex: 1, minWidth: 0 }}><span style={{ fontWeight: 600, color: 'var(--char)' }}>{name}</span>{' · '}{otherBakeSpansText(spans, isFr)}</span>
+              <button type="button" onClick={() => applyAndUpdate(_effectiveBlocks.filter(b => b.label !== block.label))} aria-label={(isFr ? 'Retirer ' : 'Remove ') + name} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--smoke)', fontSize: 13, minWidth: 44, minHeight: 44, flexShrink: 0 }}>✕</button></p>; })}
+        </details>;
+      })()}
       {/* Active block chips — custom blocks only */}
-      {localBlocks.some(b => !b.label.endsWith(' night') && !b.label.startsWith('Work · ')) && (
+      {localBlocks.some(b => !b.label.endsWith(' night') && !b.label.startsWith('Work · ') && !(isOtherBakeBlock(b) && !clashLabels.has(b.label))) && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', marginBottom: '8px' }}>
           {localBlocks.filter((block, index, all) => {
             const isNightBlock = block.label.endsWith(' night');
             const isWorkBlock = block.label.startsWith('Work · ');
             // A repeating busy time is one chip, its first day (round 27, H7); another bake is one dated chip (round 28, B1).
             // Round 42 (3): another bake's chip only when one of its times overlaps this bake's window.
-            if (isOtherBakeBlock(block)) return all.findIndex(b => b.label === block.label) === index && all.some(b => b.label === block.label && +b.to > +blockerWindowStart && +b.from < +pendingEatTime);
+            // Round 70 (6): another bake's dated line only when this plan clashes with it; the others are one collapsed line below.
+            if (isOtherBakeBlock(block)) return all.findIndex(b => b.label === block.label) === index && clashLabels.has(block.label) && all.some(b => b.label === block.label && +b.to > +blockerWindowStart && +b.from < +pendingEatTime);
             if (repeatingCustom.some(c => c.label === block.label)) return all.findIndex(b => b.label === block.label) === index;
             return !isNightBlock && !isWorkBlock;
           }).map((block, i) => {
@@ -11289,7 +11325,9 @@ function FermentedSchedulePicker({ onPlanSearchingChange, starterLocationAnswere
           control:keepPreparationControl,
           // An autolyse starts before mixing: name it here so key times and guide agree.
           detail:(()=>{const autolyse=committedSchedule?.availabilityActions?.find(a=>a.id==='autolyse');
-            const lead=autolyse&&+autolyse.at<+times.start&&+times.start-+autolyse.at<3*hour?(isFr?`Autolyse dès ${fmtCardHM(autolyse.at,isFr)} · `:`Autolyse from ${fmtCardHM(autolyse.at,isFr)} · `):'';
+            // Round 70 (5): on the quarter hour, as Key times and Preparation show it (5:40pm read beside 5:45pm).
+            const shownAt=autolyse?new Date(Math.round(+autolyse.at/900000)*900000):null;
+            const lead=autolyse&&shownAt&&+autolyse.at<+times.start&&+times.start-+autolyse.at<3*hour?(isFr?`Autolyse dès ${fmtCardHM(shownAt,isFr)} · `:`Autolyse from ${fmtCardHM(shownAt,isFr)} · `):'';
             return lead+duration((+times.bake-+times.start)/hour)+(isFr?' avant cuisson':' before baking');})(),
           note:isSourdough?(editBoundaryMessage??starterPreview?.message):sentenceOnPref?null:rowSentence,cover:isSourdough||sentenceOnPref?undefined:editorCover});
         const cacheKey=JSON.stringify([originalSignature,mixingBatches,activeOverrides,manualTimes,starterPins,editingRow,draftRowTime,editBaseTimes,kitchenTemp,fridgeTemp,flourStrength,lastFeedRatio,nextFeedRatio,ratioMode,starterLocation,planningMode,lastFedAge,knownPeakTime,prefermentType,repairBlocks,mixerType,targetDoughTemp,prefermentFlourPct,doughMassG,hydrationPct,flourTempC]);

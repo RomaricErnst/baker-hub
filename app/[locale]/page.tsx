@@ -51,7 +51,7 @@ import { buildPlanCalendar, calendarBakeId, downloadPlanCalendar, exportedSteps,
 import { leanBreadPreheatMin, leanBreadBake, nextLoadMinutes, breadOvenLoads } from '../utils/leanBreadBake';
 import { sharedOvenFor, ovenBackTitle } from '../utils/sharedOven';
 import { sharedStarterFeedFor, jarFeedsAhead, jarClashWith, jarHandoverFor, starterEventsWithHandover, type JarFeed, sharedFeedLine, starterEventsWithSharedFeed, savedStarterUse, carriedJarRecords, starterStepShownTime, withStarterTakeOut, type StarterUse } from '../utils/sharedStarter';
-import { scalePicks, allPicksBaked } from '../utils/pizzaPicks';
+import { scalePicks, allPicksBaked, BAKED_COUNTS_FROM_MS } from '../utils/pizzaPicks';
 import { bakeTitleName } from '../utils/bakeTitle';
 import { setPercent } from '../utils/yeastMeasure';
 import { planChanges, PLAN_CHANGES_SHOWN, type PlanChange, type PlanSnapshot } from '../utils/planChanges';
@@ -992,7 +992,7 @@ function RecipePlanCard({fr,locale,startAt,startLabel,startKey,startBusy=false,b
       </React.Fragment>;})}</ol>
     {/* Round 65 (style pilot): the one answer box of the screen, the outcome: "Ready to slice about 3:15pm" / "Eat about 8:00pm". */}
     {(readyText||eatText)&&<p data-bread-ready={readyText?'':undefined} data-plan-answer style={{margin:'10px 0 4px',padding:'10px 14px',borderRadius:12,background:'#EEF1E9',border:'1px solid #C9D2BD',color:'var(--sage-text)',fontSize:16,fontWeight:600}}>{readyText??eatText}</p>}
-    {allSteps&&allSteps.count>0&&<button type="button" data-plan-all-prep onClick={allSteps.onOpen} style={{display:'flex',alignItems:'center',width:'100%',minHeight:44,margin:'4px 0 0',padding:'10px 0',border:0,background:'transparent',font:'inherit',fontSize:15,fontWeight:600,color:'var(--terra)',textAlign:'left',whiteSpace:'nowrap',cursor:'pointer'}}>{fr?`Préparation · ${allSteps.count} étapes →`:`Preparation · ${allSteps.count} steps →`}</button>}
+    {allSteps&&allSteps.count>0&&<button type="button" data-plan-all-prep onClick={allSteps.onOpen} style={{display:'flex',alignItems:'center',width:'100%',minHeight:44,margin:'4px 0 0',padding:'10px 0',border:0,background:'transparent',font:'inherit',fontSize:15,fontWeight:600,color:'var(--terra)',textAlign:'left',whiteSpace:'nowrap',cursor:'pointer'}}>{/* Round 70 (B, owner): the Recipe is the plan; Preparation is where it is followed live, step by step. */}{fr?'Suivre pas à pas →':'Follow step by step →'}</button>}
   </section>;
 }
 
@@ -1341,6 +1341,7 @@ export default function Home() {
   const generateQueued = useRef<boolean | null>(null);
   // Simple's timing step: a single decision card is waiting for the baker.
   const [simpleDecisionPending, setSimpleDecisionPending] = useState(false);
+  const [simpleClashCount, setSimpleClashCount] = useState(0);
   // Custom: the clash card is waiting for a choice (same card as Simple's).
   const [customDecisionPending, setCustomDecisionPending] = useState(false);
   const [starterMature, setStarterMature]   = useState(true);
@@ -2148,6 +2149,9 @@ export default function Home() {
   // Every chosen pizza baked is the bake done: the bar leaves "Now: Bake the pizzas" (20 Nov 2026 round 6, Wei Ling).
   useEffect(() => {
     if (isRestoringRef.current || bakedDone || !recipeGenerated) return;
+    // Round 70 (9): pizzas counted hours before the bake time do not end the bake ("All selected pizzas baked" beside
+    // "Next: Start Dough"); the baker's own "Finish bake" does.
+    if (eatTime && Date.now() < +eatTime - BAKED_COUNTS_FROM_MS) return;
     if (allPicksBaked(pizzaPartyQtys, bakedPartyQtys)) setBakedDone(true);
   }, [bakedPartyQtys]); // eslint-disable-line react-hooks/exhaustive-deps
   // Past bake: home offers it again rather than resuming a finished night (retention review).
@@ -6037,7 +6041,10 @@ export default function Home() {
     // Round 65 (R01): every plan's Key times include the mix. A bake reopened after its mix's time (nothing recorded)
     // listed the starter's first feed and then the shaping: the mix, past the clock, had dropped out of the list.
     if(!startRowIsMix&&!events.some(e=>e.key==='mix')){const mix=planCalendarEvents(-Infinity).find(e=>e.key==='mix');if(mix&&+mix.at>+firstRecipeAction)events.push(mix);}
-    const steps=events.filter(e=>+e.at>+firstRecipeAction&&+e.at<+eatTime&&!(startRowIsMix&&e.key==='mix')).sort((a,b)=>+a.at-+b.at).map(e=>({key:e.key??String(+e.at),at:new Date(e.at),label:e.label,busy:planRowBusy(e.key??'',e.at)}));
+    // Round 70 (5): a levain dough's autolyse row says when the starter goes in, the time the ready band is judged at.
+    const levainMixLabel=(e:{key?:string;label:string;at:Date|number})=>yeastType==='sourdough'&&e.key==='mix'&&/autolyse/i.test(e.label)&&+startTime>+e.at
+      ?(fr?`Farine + eau · levain à ${formatClock(roundToQuarter(startTime),locale)}`:`Flour + water · ${formatClock(roundToQuarter(startTime),locale)} starter`):e.label;
+    const steps=events.filter(e=>+e.at>+firstRecipeAction&&+e.at<+eatTime&&!(startRowIsMix&&e.key==='mix')).sort((a,b)=>+a.at-+b.at).map(e=>({key:e.key??String(+e.at),at:new Date(e.at),label:levainMixLabel(e),busy:planRowBusy(e.key??'',e.at)}));
     // Round 13 (item 7): a night step is named once, in the night line (entryNightView), not again on its row.
     return steps;
   })();
@@ -6471,7 +6478,7 @@ export default function Home() {
                 numItems={numItems}
                 key={starterPlanResetKey}
                 mode="simple"
-                onSimpleDecisionChange={setSimpleDecisionPending}
+                onSimpleDecisionChange={(pending,clashes)=>{setSimpleDecisionPending(pending);setSimpleClashCount(pending?clashes??0:0);}}
                 decisionSheet={decisionSheet!==null&&tab==='simple'}
                 onDecisionSheetClose={()=>{setDecisionSheet(null);setWeekdayHost(null);}} onDecisionSheetBack={backToBakeTime}
                 mixerType={mixerType ?? 'hand'}
@@ -7040,7 +7047,7 @@ export default function Home() {
   <h1 className="bh-page-title" style={{margin:'0 0 2px'}}>{destination==='protocol'?(fr?'Préparation':'Preparation'):(fr?'Cuisson & service':'Baking & serving')}</h1>
   {/* Round 46 (B): the subline says what the page is: "All 8 steps, in order · Sat 9:45am → Sun 11:30am" (the guide
       writes the count into the slot, so the page does not re-render for it). */}
-  <p data-section-times style={{margin:0,fontSize:14,color:'var(--ash)'}}>{destination==='protocol'?<><span data-prep-count-slot/>{prepRange(roundToQuarter(firstRecipeAction),eatTime,locale)}</>:formatBakeDateTime(eatTime,locale)}</p>
+  <p data-section-times style={{margin:0,fontSize:14,color:'var(--ash)'}}>{destination==='protocol'?<><span data-prep-count-slot/><span data-prep-range>{prepRange(roundToQuarter(firstRecipeAction),eatTime,locale)}</span></>:formatBakeDateTime(eatTime,locale)}</p>
 </div>}
 {recipeGenerated && compactBakeContext && destination==='shopping' && bakeType!=='pizza' && <h1 className="bh-page-title bh-bake-title bh-visually-hidden">{bakeName || bakeAutoTitle}</h1>}
 {/* The Pizzas page opens on its own question; the bake's name and day add nothing to choosing (13 Nov 2026). */}
@@ -7312,6 +7319,8 @@ export default function Home() {
                 const meta=handsOn?.start?handsOnLine(handsOnPreview!.summary,{first:firstRecipeAction,now:Date.now(),locale,nightFree:handsOnPreview!.nightFree,showStart:false,latestEvening:handsOnPreview!.latestEvening}).variants:handsOn?.variants;
                 return <div data-recipe-choice style={{display:'grid',gap:12,marginTop:6}}>
                   {soon&&<p data-start-soon role="status" style={{margin:0,fontSize:16,fontWeight:700,color:'var(--char)'}}>{firstRecipeActionLabel} · {soon}</p>}
+                  {/* Round 70 (6): a plan that clashes keeps the preview's place: how many steps, and the way to another time. */}
+                  {!handsOn&&simpleDecisionPending&&simpleClashCount>0&&!planSearching&&<p data-preview-clashes style={{margin:0,fontSize:16,fontWeight:700,color:'var(--char)'}}>{fr?`${simpleClashCount} conflit${simpleClashCount>1?'s':''}`:`${simpleClashCount} clash${simpleClashCount>1?'es':''}`} · <button type="button" data-preview-change-time onClick={()=>{const input=document.querySelector<HTMLInputElement>('[data-bake-time-input], input[type="datetime-local"]');input?.focus();try{input?.showPicker?.();}catch{}}} style={{minHeight:44,padding:0,border:0,background:'transparent',font:'inherit',fontWeight:600,color:'var(--terra)',textDecoration:'underline',textUnderlineOffset:3,cursor:'pointer'}}>{fr?'changer l’heure':'change time'}</button></p>}
                   {/* Round 63 (items 1, 8): what the plan asks, read from the plan; a bread's oven and slicing times. */}
                   {(handsOn||(breadReady&&!simpleDecisionPending)||assumed)&&<div data-plan-summary style={{display:'grid',gridTemplateColumns:'minmax(0,1fr)',minWidth:0,gap:0,lineHeight:1.3}}>
                   {handsOn&&<div data-hands-on style={{minWidth:0}}>
@@ -7621,7 +7630,7 @@ export default function Home() {
                     return id;
                   }}
                   sessionSaved={sessionSaved && !!user}
-                  onBakedQtysChange={setBakedPartyQtys}
+                  onBakedQtysChange={setBakedPartyQtys} onFinishBake={()=>setBakedDone(true)}
                   bakedQtys={bakedPartyQtys}
                   restoreToken={partyRestoreToken}
                   onShare={shareCurrentSession}
@@ -8512,7 +8521,7 @@ export default function Home() {
                     return id;
                   }}
                   sessionSaved={sessionSaved && !!user}
-                  onBakedQtysChange={setBakedPartyQtys}
+                  onBakedQtysChange={setBakedPartyQtys} onFinishBake={()=>setBakedDone(true)}
                   bakedQtys={bakedPartyQtys}
                   restoreToken={partyRestoreToken}
                   onShare={shareCurrentSession}
