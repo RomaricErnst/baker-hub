@@ -555,7 +555,6 @@ export default function RecipeOutput({
   // effectiveBatches can be 1 if baker overrides — no Math.max constraint
   const effectiveBatches = batchPlan.count;
   // The mixer as a sentence names it: "your stand mixer", « votre robot pâtissier ».
-  const mixerInSentence = ({stand:['stand mixer','robot pâtissier'],spiral:['spiral mixer','pétrin à spirale']} as Record<string,[string,string]>)[mixerType]?.[locale === 'fr' ? 1 : 0] ?? (locale === 'fr' ? 'pétrin' : 'mixer');
 
   const { flour, water, salt, yeast, sourdough, oil, sugar, waterTemp, hydration, totalDough } = result;
   const enrichment = result.enrichment;
@@ -1126,8 +1125,9 @@ export default function RecipeOutput({
           {/* Explanation */}
           <div style={{ fontSize: '12px', color: '#5A4A10', lineHeight: 1.65, fontFamily: 'var(--font-ui)', marginBottom: '16px' }}>
             {hasPref
-              ? <>{t('recipeOutput.largeBatchFinalDough', { weight: wStr(Math.round(batchDoughG)), mixer: mixerInSentence, n: effectiveBatches })}</>
-              : <>{t('recipeOutput.largeBatchTotal', { weight: wStr(totalDoughG), mixer: mixerInSentence, n: effectiveBatches })}</>
+              // Round 70 (2): a mixer type does not tell its rated load: ask the baker to check it, per batch.
+              ? <>{t('recipeOutput.largeBatchFinalDough', { weight: wStr(Math.round(batchDoughG / Math.max(1, effectiveBatches))), n: effectiveBatches })}</>
+              : <>{t('recipeOutput.largeBatchTotal', { weight: wStr(Math.round(totalDoughG / Math.max(1, effectiveBatches))), n: effectiveBatches })}</>
             }
           </div>
           <p>{locale === 'fr' ? `${effectiveBatches} pétrissée${effectiveBatches > 1 ? 's' : ''}` : `${effectiveBatches} mixing batch${effectiveBatches > 1 ? 'es' : ''}`}</p>

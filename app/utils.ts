@@ -32,6 +32,8 @@ import {
   MIXER_TYPES,
   kneadMinFor,
   autolyseMinFor,
+  batchSlotMin,
+  mixWindowMinFor,
   preMixAutolyseMinFor,
   YEAST_TYPES,
   computeBlendProfile,
@@ -997,7 +999,7 @@ export function sameDayLevainWindowH(styleKey: string | null | undefined, kitche
   mixerType: MixerType = 'hand', numItems?: number, mixingBatches = 1): { min: number; mid: number; max: number } | null {
   if (!styleKey || !sameDayLevainAllowed(styleKey, kitchenTemp)) return null;
   const batches = Number.isFinite(mixingBatches) ? Math.max(1, Math.min(100, Math.floor(mixingBatches))) : 1;
-  const lead = (kneadMinFor(mixerType, styleKey) + autolyseMinFor(mixerType, styleKey)) * batches / 60
+  const lead = mixWindowMinFor(mixerType, styleKey, batches) / 60
     + sourdoughBulkH(styleKey, kitchenTemp) * starterFactor + divisionMinutesFor(numItems) / 60;
   const band = sameDayProofBandH(kitchenTemp);
   const lo = Math.max(band.min, preheatMin / 60), hi = Math.max(band.max, lo);
@@ -1055,14 +1057,13 @@ function buildSchedulePhases(
   // to full development is a measured 6 C. One measured point and one
   // published constraint cannot calibrate a speed-weighted model, so water
   // temperature and ice are left exactly as they were.
-  const kneadMin = kneadMinFor(mixerType, styleKey);
   // The autolyse sits BETWEEN the initial and the final mix, so the window
   // from Start Dough to the beginning of bulk is mix + rest + mix. Both the
   // Timeline and the Bake Guide derive the mix start by subtracting
   // mixingDurationH from bulkFermStart, so folding it in here keeps all three
   // agreed — they disagreed once before, see the note at BakeGuide ~896.
-  const autolyseMin = autolyseMinFor(mixerType, styleKey);
-  const mixWindowMin = (kneadMin + autolyseMin) * mixingBatches;
+  // Round 70 (2): with several batches each slot adds the changeover (`batchSlotMin`), so the rise starts after the last.
+  const mixWindowMin = mixWindowMinFor(mixerType, styleKey, mixingBatches);
   // Preserve the exact preparation window; rounding bulk backwards silently
   // removes kneading and makes consumers infer a different mix start.
   const fermStart = new Date(startTime.getTime() + mixWindowMin * 60000);
@@ -1877,11 +1878,13 @@ function buildScheduleOnce(
   const activeMin = kneadMinFor(mixerType, styleKey);
   const restMin = autolyseMinFor(mixerType, styleKey);
   const batchMinutes = activeMin + restMin;
+  // Round 70 (2): each batch starts one slot (kneading, rest, changeover) after the one before.
+  const slotMinutes = batchSlotMin(mixerType, styleKey, mixingBatches);
   schedule.mixingBatches = mixingBatches;
   schedule.firstBatchReadyAt = new Date(+startTime + batchMinutes * 60000);
   schedule.batchMixWindows = Array.from({length:mixingBatches}, (_,index) => ({
-    start:new Date(+startTime + index * batchMinutes * 60000),
-    end:new Date(+startTime + (index + 1) * batchMinutes * 60000),
+    start:new Date(+startTime + index * slotMinutes * 60000),
+    end:new Date(+startTime + (index * slotMinutes + batchMinutes) * 60000),
   }));
   for (const [index, window] of schedule.batchMixWindows.entries()) {
     // Keep first-lot canonical ids; later lots get unique keys so previews and
@@ -1907,7 +1910,7 @@ function buildScheduleOnce(
     // One shared formula: account for the earliest finished lot's full room
     // exposure instead of pretending fermentation waits for the final mix.
     // No model coefficients change; the guide discloses shared timing.
-    schedule.totalRTHours += (mixingBatches - 1) * batchMinutes / 60;
+    schedule.totalRTHours += (mixingBatches - 1) * slotMinutes / 60;
   }
   if (+schedule.bulkFermStart > +schedule.finalProofStart || +schedule.bulkFermStart >= +schedule.bakeStart)
     schedule.preparationInvalid = true;
@@ -1919,7 +1922,10 @@ function buildScheduleOnce(
       // The baker cannot fold the first lot while still mixing a later one:
       // every fold waits until the last mix is done, keeping the same spacing.
       foldDelayMs = +schedule.bulkFermStart - +firstFoldAt;
-      const lastFoldAt = +schedule.batchMixWindows[mixingBatches - 1].end + foldMinutes[foldMinutes.length - 1] * 60000 + foldDelayMs;
+      // Round 70 (2): each batch waits only as long as its own first fold falls inside the mixing (the last batch's
+      // folds follow its own mix); the last batch's last fold is the one that must end before the bulk does.
+      const lastFoldAt = +schedule.batchMixWindows[mixingBatches - 1].end + foldMinutes[foldMinutes.length - 1] * 60000
+        + Math.max(0, +schedule.bulkFermStart - (+schedule.batchMixWindows[mixingBatches - 1].end + foldMinutes[0] * 60000));
       const bulkEnd = +(schedule.coldRetard1Start ?? schedule.divideBallTime);
       if (lastFoldAt >= bulkEnd) {
         foldDelayMs = 0;
@@ -1931,7 +1937,7 @@ function buildScheduleOnce(
   for (const [batchIndex, window] of schedule.batchMixWindows.entries()) {
     foldMinutes.forEach((minutes, index) => {
       actions.push({ id: `fold-${index + 1}${batchIndex ? `-batch-${batchIndex + 1}` : ''}`,
-        at: new Date(+window.end + minutes * 60000 + foldDelayMs) });
+        at: new Date(+window.end + minutes * 60000 + Math.min(foldDelayMs, Math.max(0, +schedule.bulkFermStart - (+window.end + foldMinutes[0] * 60000)))) });
     });
   }
   const point = (id: string, at: Date | null) => { if (at) actions.push({ id, at }); };

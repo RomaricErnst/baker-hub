@@ -487,8 +487,8 @@
     "starterLabel": "Levain",
     "starterSub": "ajouter à la farine + eau",
     "largeBatchTitle": "Grande quantité — pétrir en plusieurs fois",
-    "largeBatchFinalDough": "Votre pâte finale fait ~{weight} — trop pour votre {mixer} en une fois. Divisez en {n} pétrissages.",
-    "largeBatchTotal": "Votre pâte totale fait {weight} — trop pour votre {mixer} en une fois. Divisez en {n} pétrissages.",
+    "largeBatchFinalDough": "Vérifiez la limite de votre robot · {n} × {weight}",
+    "largeBatchTotal": "Vérifiez la limite de votre robot · {n} × {weight}",
     "ovenCapacityNote": "{n} pizzas, une à la fois dans votre four — prévoyez environ {mins} min de cuisson. Enfourner par vagues garde chaque pizza bien chaude ; vos invités mangeront par tournées.",
     "makeYourPref": "Préparez votre {name}",
     "finalDoughTitle": "Pâte finale",
@@ -1350,7 +1350,7 @@
             "note": "la vapeur emprisonnée crée la grigne et le développement"
           },
           {
-            "bold": "Retirez le couvercle — cuisez 20–25 min de plus",
+            "bold": "Retirez le couvercle et le papier — cuisez 20–25 min de plus",
             "note": "la croûte bronze et croustille — température interne 95–98 °C"
           },
           {
@@ -1382,14 +1382,14 @@
           },
           {
             "bold": "Enfournez sur la pierre chaude — fermez vite",
-            "note": "geste unique avec une pelle ou du papier cuisson"
+            "note": "à la pelle, ou sur un papier retiré avec le plateau"
           },
           {
             "bold": "Cuisez 20 min avec vapeur",
             "note": "n’ouvrez pas — la vapeur doit rester"
           },
           {
-            "bold": "Retirez le plateau — cuisez 20–25 min de plus",
+            "bold": "Retirez le plateau (et le papier) — cuisez 20–25 min de plus",
             "note": "la croûte bronze — température interne 95–98 °C"
           },
           {
@@ -1600,8 +1600,8 @@
             "note": "égouttez les ingrédients humides ; si vous utilisez une sauce, étalez-la en couche fine, sans flaque"
           },
           {
-            "bold": "Glissez-la sur la plaque chaude avec son papier — cuisez au maximum",
-            "note": "grille médiane-haute, four à son maximum après un préchauffage complet (45 min ou plus) ; contrôlez dès 8 min"
+            "bold": "Glissez-la sur la plaque chaude avec son papier ; retirez le papier après 2 min",
+            "note": "dès que la base a pris, tirez le papier avec une pince ; grille médiane-haute, four au maximum après un préchauffage complet ; contrôlez dès 8 min"
           },
           {
             "bold": "Tournez à mi-cuisson",
@@ -1609,7 +1609,7 @@
           },
           {
             "bold": "Vérifiez la base : soulevez le bord avec une spatule",
-            "note": "dorée et ferme dessous ; si le bord reste pâle, 1 à 2 min sous le gril, sans quitter des yeux"
+            "note": "dorée et ferme dessous ; si le bord reste pâle, papier retiré, 1 à 2 min sous le gril, en surveillant"
           }
         ],
         "watchFor": [

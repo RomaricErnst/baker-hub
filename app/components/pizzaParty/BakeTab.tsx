@@ -78,12 +78,12 @@ const STONE_GUIDE: OvenGuide = {
 // sheet works just fine, a stone or steel is a light invitation, never a correction.
 const STANDARD_GUIDE: OvenGuide = {
   high: {
-    en: ['≈ 8–10 min, upper-middle rack. If pale, finish briefly under the broiler, watching continuously.', 'A well-preheated baking sheet works just fine; a stone or steel, if you have one, browns the base a little faster.'],
-    fr: ['≈ 8–10 min, grille médiane-haute. Si elle reste pâle, finir brièvement sous le gril en surveillant sans interruption.', "Une plaque bien préchauffée convient très bien ; une pierre ou un acier, si vous en avez un, dore le dessous un peu plus vite."],
+    en: ['≈ 8–10 min, upper-middle rack. If pale, paper out, finish briefly under the broiler, watching.', 'A well-preheated baking sheet works just fine; a stone or steel, if you have one, browns the base a little faster.'],
+    fr: ['≈ 8–10 min, grille médiane-haute. Si elle reste pâle, papier retiré, finir brièvement sous le gril en surveillant.', "Une plaque bien préchauffée convient très bien ; une pierre ou un acier, si vous en avez un, dore le dessous un peu plus vite."],
   },
   mid: {
-    en: ['≈ 9–11 min, upper-middle rack.', 'A short broil at the very end brings back colour if needed.'],
-    fr: ['≈ 9–11 min, grille médiane-haute.', 'Un passage court sous le gril en toute fin redonne de la couleur si besoin.'],
+    en: ['≈ 9–11 min, upper-middle rack.', 'A short broil at the very end, paper out, brings back colour.'],
+    fr: ['≈ 9–11 min, grille médiane-haute.', 'Un passage court sous le gril en fin, papier retiré, redonne de la couleur.'],
   },
   low: {
     en: ['≈ 10–12 min, middle rack.', 'The base is ready when it lifts in one piece without folding.'],
@@ -841,10 +841,11 @@ export default function BakeTab({ onBack, backLabel, maestroContext, selectedPiz
                         {
                           key: 'LAUNCH',
                           fr: 'ENFOURNEMENT',
-                          // A tray in a home oven, no peel: the baking-paper way (20 Nov 2026 round 6, Wei Ling).
+                          // A tray in a home oven, no peel: the baking-paper way (20 Nov 2026 round 6, Wei Ling); round 70: the paper comes out
+                          // after 2 min (it is rated about 220 °C, never under the grill).
                           body: ovenType === 'home_oven_standard' ? {
-                            en: 'No peel needed: top the pizza on baking paper, then slide it onto the hot tray, paper and all.',
-                            fr: 'Pas besoin de pelle : garnissez la pizza sur du papier cuisson, puis glissez-la sur la plaque chaude avec son papier.',
+                            en: 'No peel needed: top the pizza on baking paper, slide it onto the hot tray, and pull the paper out after 2 min, once the base has set.',
+                            fr: 'Pas besoin de pelle : garnissez la pizza sur du papier cuisson, glissez-la sur la plaque chaude et retirez le papier après 2 min, quand la base a pris.',
                           } : {
                             en: 'Flour the peel well. Build the pizza on the peel, not on the counter. Launch with one confident forward push — hesitation causes sticking.',
                             fr: "Farinez bien la pelle. Montez la pizza sur la pelle, pas sur le plan de travail. Enfournez d'un seul geste confiant vers l'avant — l'hésitation colle.",

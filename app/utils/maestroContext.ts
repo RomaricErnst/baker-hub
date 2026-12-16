@@ -225,7 +225,7 @@ export function buildMaestroContext(input: MaestroContextInput): string | undefi
 
   // How the plan puts the pizza in the oven: a tray in a home oven is the baking-paper way, no peel.
   const method = ovenType === 'home_oven_standard'
-    ? '\nOVEN METHOD: the plan tops each pizza on baking paper and slides it onto the hot tray, paper and all; there is no peel or stone. Advise with that method.'
+    ? '\nOVEN METHOD: the plan tops each pizza on baking paper, slides it onto the hot tray and pulls the paper out after about 2 minutes, once the base has set; there is no peel or stone. Never suggest the grill/broiler while the paper is in. Advise with that method.'
     : '';
 
   // Round 59: the contemporary Neapolitan's own handling, and the balls' time out of the fridge (ballTimeOut in utils.ts).
