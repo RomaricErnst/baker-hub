@@ -102,7 +102,7 @@ for(const locale of ['fr','en'])test(`${locale}: compact recipe menu opens filli
  await testInfo.attach('compact-recipe-menu',{body:await page.screenshot(),contentType:'image/png'});
  await meal.tap();
  await expect(page.locator('.bh-navigator-current')).toContainText('Pizzas');
- await expect(page.getByRole('heading',{name:locale==='fr'?'Quelles pizzas ?':'Which pizzas?',exact:true})).toBeVisible();
+ await expect(page.getByRole('heading',{name:locale==='fr'?/^Choisissez \d+ pizzas?$/:/^Choose \d+ pizzas?$/})).toBeVisible(); // round 68 (06): the task is the heading
  await navigator(page).tap();
  await nav.getByRole('button',{name:locale==='fr'?'Recette':'Recipe',exact:true}).tap();
  await expect(page.locator('.bh-navigator-current')).toContainText(locale==='fr'?'Recette':'Recipe');

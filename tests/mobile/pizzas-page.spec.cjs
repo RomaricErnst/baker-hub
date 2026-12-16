@@ -24,15 +24,16 @@ for(const fr of [false,true])test(`${fr?'fr':'en'}: Pizzas page, first visit to 
  // The section is named for what the baker picks.
  await page.locator('[data-add-fillings]:visible').tap();
  await expect(page.locator('.bh-navigator-current')).toContainText('Pizzas');
- await expect(page.getByRole('heading',{level:1})).toHaveText(L('Which pizzas?','Quelles pizzas ?'));
+ await expect(page.getByRole('heading',{level:1})).toHaveText(L('Choose 4 pizzas','Choisissez 4 pizzas')); // round 68 (06)
  // No bake summary block, no "suited to" bar, no "Showing N".
  await expect(page.locator('.bh-bake-context')).toHaveCount(0);
  await expect(page.getByText(L(/^Pizzas suited to/,/^Pizzas adaptées à/))).toHaveCount(0);
  await expect(page.locator('[data-results-count]')).toHaveCount(0);
- await expect(page.locator('[data-pizza-count]')).toHaveText(L('Pick one for each of your 4 dough balls.','Choisissez une pizza pour chacun de vos 4 pâtons.'));
+ await expect(page.locator('[data-pizza-count]')).toHaveCount(0); // round 68 (06): the heading says it until a pizza is picked
  await expect(page.getByRole('searchbox')).toHaveAttribute('placeholder',L(/^Search \d+ pizzas or an ingredient…$/,/^Rechercher parmi \d+ pizzas ou un ingrédient…$/));
  await expect(page.locator('[data-style-chip]')).toHaveText(L('Neapolitan ▾',/^Napolitaine ▾$/));
- await expect(page.locator('[data-create-pizza]')).toContainText(L('+ Create my own pizza','+ Créer ma pizza'));
+ await expect(page.locator('[data-create-pizza]')).toHaveText(L('+ Create','+ Créer')); // round 68 (06): in the heading row
+ await expect(page.locator('[data-create-pizza]')).toHaveAccessibleName(L('Create my own pizza','Créer ma pizza'));
 
  // Choosing one turns the line into a tally; its link opens the selection sheet.
  const card=page.getByRole('group',{name:/^Margherita(?: · \d+)?$/});

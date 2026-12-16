@@ -28,7 +28,7 @@ test('D1: under way, the home card says what is due, as the bar does; before the
  await install(page,storageFor('maya-6',session()),'2026-11-20T04:00:00Z');
  // Friday noon: before the first step, the dated line, and the bake's name.
  await reopen(page,'2026-11-20T04:00:00Z');
- await expect(page.getByText('Pizza night',{exact:true})).toBeVisible();
+ await expect(page.getByText('Classic Neapolitan',{exact:true})).toBeVisible(); // round 68 (owner, item 08): the style names the bake
  await expect(page.getByText(/bake\sSat\s21\sNov\s·\s7:30pm/)).toBeVisible();
  await resume(page);
  await expect(bar(page)).toContainText('Next: Start Dough');
@@ -88,11 +88,11 @@ test('A6/A7: a baked, unrated bake stays on home as a row to rate, named as its 
  await reopen(page,'2026-11-22T05:00:00Z');
  const rate=page.locator('[data-live-rate]');
  await expect(rate).toHaveCount(1);
- await expect(rate).toContainText('Pizza night · Rate');
+ await expect(rate).toContainText('Classic Neapolitan');await expect(rate).toContainText('Rate'); // round 68: the style names it; Rate on the second line
  await shot(page,'a7-rate-row');
  await rate.tap();
  const sheet=page.getByRole('dialog').first();
- await expect(sheet.locator('strong').first()).toHaveText('Pizza night');
+ await expect(sheet.locator('strong').first()).toHaveText('Classic Neapolitan');
  await expect(sheet).toContainText('Neapolitan');
  await shot(page,'a6-sheet');
  await sheet.locator('fieldset button[aria-pressed]').nth(3).tap();
