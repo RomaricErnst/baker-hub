@@ -58,7 +58,7 @@ test('2: mixer batches take their kneading and a changeover each; one batch is u
 test('3: several pizzas from one oven read first and last out', () => {
   const page=read('app/[locale]/page.tsx');
   a.match(page,/`First ~\$\{shown\} · last ~\$\{l\}`/);
-  a.match(page,/`Première ~\$\{shown\} · dernière ~\$\{l\}`/);
+  a.match(page,/`Pizzas de ~\$\{shown\} à ~\$\{l\}`/); // one line at 320 px
   a.match(page,/const pizzaLastAt = pizzaEatAt&&eatTime&&numItems>1/);
 });
 
