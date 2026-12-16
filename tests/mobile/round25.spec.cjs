@@ -43,7 +43,7 @@ for(const fr of [false,true]){
    // The same evening first, saying what changed; then Sunday; then Keep.
    await expect(first).toContainText(L(/^Sat \d+:\d+pm/,/^Sam\. \d+h\d+/)) // round 50 (5): option cards carry their day; round 68 (03): it leads;
    await expect(first.locator('[data-suggest-levers]')).toContainText(L(/a little more levain/i,/un peu plus de levain/i));
-   await expect(sheet.locator('[data-simple-accept-next]')).toContainText(L(/Sun 29 Nov/,/dim\. 29 nov\./));
+   await expect(sheet.locator('[data-simple-accept-next]')).toContainText(L(/Sun 29 Nov/,/[dD]im\. 29 nov\./)); // round 68 (03): capitalised as the lead
    expect(await sheet.locator('[data-simple-keep-all], [data-simple-keep]').count()).toBeLessThanOrEqual(1);
    const box=await first.boundingBox();
    expect(box&&box.height>=44).toBeTruthy();

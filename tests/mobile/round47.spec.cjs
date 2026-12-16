@@ -121,7 +121,7 @@ for(const lang of ['en','fr']){
    await expect(more).toHaveText(L(/^and \d more ▾$/,/^et \d de plus ▾$/));
    await more.tap();
    expect(await note.locator('[data-plan-change]').count()).toBeGreaterThan(3);
-   await expect(title).toHaveText(L('Pizza lunch','Déjeuner pizza'));
+   await expect(title).toHaveText(L('Classic Neapolitan','Napolitaine classique')); // round 68 (owner, item 08)
    await noOverflow(page);
    // 6a: 25 minutes after the mix, nothing recorded: the question is on the Start Dough step, no card above the list.
    const s=await stored(page);
