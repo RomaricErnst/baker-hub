@@ -133,3 +133,21 @@ test('10: shop amounts never under what the pizzas use; one pizza is singular; c
   a.match(read('app/components/RecipeOutput.tsx'),/`\$\{now\} now · \$\{held\} held back`/);
   a.match(read('app/components/FlourCatalogueBrowser.tsx'),/`Fine for this plan: \$\{planSummary\}`/);
 });
+
+test('2: a longer batch mix never adds a night step where a plan without it exists (the plan starts earlier)', () => {
+  const ts=require('typescript'),Module=require('node:module'),resolve=Module._resolveFilename;
+  Module._resolveFilename=function(r,...x){return resolve.call(this,r.startsWith('@/')?path.join(__dirname,'..',r.slice(2)):r,...x);};
+  const compile=(m,f)=>m._compile(ts.transpileModule(fs.readFileSync(f,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020,jsx:ts.JsxEmit.ReactJSX,esModuleInterop:true},fileName:f}).outputText,f);
+  require.extensions['.ts']=compile;require.extensions['.tsx']=compile;
+  const sp=require('../app/components/SchedulePicker.tsx'),av=require('../app/utils/scheduleAvailability.ts');
+  const now=Date.parse('2026-12-14T10:00:00Z'),bake=new Date(now+30*36e5);
+  const nightSteps=batches=>{
+    const ctx={now,styleKey:'pain_campagne',kitchenTemp:30,fridgeTemp:6,flourStrength:1,tang:'balanced',preheatMin:45,preheatExtraMin:0,planLadder:'all',mixerType:'stand',numItems:10,mixingBatches:batches,prefermentType:'none',poolishStorage:'auto',bigaStorage:'auto',prefOffsetH:0,prefInFridge:false,targetDoughTemp:24};
+    const p=sp.automaticCommercialPlan(ctx,[],bake,{});
+    const s=utils.buildSchedule(p.times.start,bake,[],30,45,'stand','pain_campagne',10,batches,false,1,undefined,'all');
+    a.ok(!s.preparationInvalid);
+    return av.newNightHandsOn((s.availabilityActions||[]).filter(x=>+x.at>=now),[]).length;
+  };
+  a.equal(nightSteps(1),0);
+  a.equal(nightSteps(3),0);
+});

@@ -1054,7 +1054,7 @@ export type AutomaticCommercialPlan =
  * instead unless the E1 plan has no more of them and no more wake-ups (23:00–06:00): E1 never adds a night step. A plan
  * without busy times is never touched. */
 export function automaticCommercialPlan(c: CommercialPlanContext, currentBlocks: AvailabilityBlock[], et: Date, overrides: TimingOverrides): AutomaticCommercialPlan {
-  const plan = automaticCommercialPlanE1(c, currentBlocks, et, overrides);
+  const plan = batchesClearOfNight(c, currentBlocks, et, automaticCommercialPlanE1(c, currentBlocks, et, overrides));
   if (!plan.times || !currentBlocks.length) return plan;
   const judge = (p: AutomaticCommercialPlan) => {
     if (!p.times) return null;
@@ -1069,6 +1069,42 @@ export function automaticCommercialPlan(c: CommercialPlanContext, currentBlocks:
   const old = judge(before);
   // Main's plan unless the E1 plan has no more undeclared night steps and no more wake-ups (23:00–06:00) than it.
   return old && (old.night < now.night || old.deep < now.deep) ? before : plan;
+}
+/** Round 70 (2, coordinator: the night rule binds automatic plans, with or without busy times). Several mixer batches take
+ *  their real time (kneading and a changeover each), which can push a hands-on step past 22:00 (`newNightHandsOn`). The
+ *  plan then starts earlier, by the quarter hour up to 4 h, at the nearest start whose complete plan is valid and has
+ *  fewer such steps (no more 23:00–06:00); with none, the plan stands. One batch: untouched. */
+const BATCH_NIGHT_EARLIER_MAX_Q = 16;
+function batchesClearOfNight(c: CommercialPlanContext, currentBlocks: AvailabilityBlock[], et: Date, plan: AutomaticCommercialPlan): AutomaticCommercialPlan {
+  if (!plan.times || !(c.mixingBatches > 1) || c.execution || c.completedMixAt !== undefined) return plan;
+  const prefHours = plan.times.prefHours ?? 0;
+  const night = (start: Date) => {
+    const sch = buildSchedule(start, et, currentBlocks, c.kitchenTemp, c.preheatMin, c.mixerType, c.styleKey, c.numItems, c.mixingBatches, false, 1, c.exitLeadMin, c.planLadder);
+    const acts = [...(sch.availabilityActions ?? []), ...(prefHours > 0 ? [{ id: 'preferment', at: new Date(+start - prefHours * 3600000) }] : [])].filter(x => +x.at >= c.now);
+    const n = newNightHandsOn(acts, currentBlocks);
+    return { night: n.length, deep: n.filter(x => isDeepNight(x)).length };
+  };
+  const was = night(plan.times.start);
+  if (!was.night) return plan;
+  const method = plan.kind === 'preferment' ? c.prefermentType : 'none';
+  const inFridge = plan.times.inFridge ?? (plan.kind === 'preferment' ? plan.inFridge : c.prefInFridge);
+  for (let q = 1; q <= BATCH_NIGHT_EARLIER_MAX_Q; q++) {
+    const start = new Date(+plan.times.start - q * 900000);
+    if (+start - prefHours * 3600000 < earliestQuarterStart(c.now)) break;
+    const v = validateScheduleCandidate(commercialPlanInput(c, currentBlocks, inFridge, start, et, method), { start, bake: et, prefHours });
+    if (!v.valid) continue;
+    const now = night(start);
+    if (now.night >= was.night || now.deep > was.deep) continue;
+    const times = { ...plan.times, start };
+    if (plan.kind === 'preferment') {
+      const r = plan.chosen.result;
+      const chosen = r.found ? { ...plan.chosen, result: { ...r, candidate: { ...r.candidate, times: { ...r.candidate.times, start } } } } : plan.chosen;
+      return { ...plan, times, chosen } as AutomaticCommercialPlan;
+    }
+    if (plan.kind === 'direct') return { ...plan, times, result: { ...plan.result, mixHBF: (+et - +start) / 3600000 } } as AutomaticCommercialPlan;
+    return plan;
+  }
+  return plan;
 }
 function automaticCommercialPlanE1(c: CommercialPlanContext, currentBlocks: AvailabilityBlock[], et: Date, overrides: TimingOverrides): AutomaticCommercialPlan {
   const {styleKey,kitchenTemp,fridgeTemp,preheatMin,flourStrength,prefermentType,poolishStorage,execution,completedMixAt}=c;
