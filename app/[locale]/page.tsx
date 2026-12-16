@@ -25,7 +25,7 @@ import StylePicker, { StylePhotoPreload } from '../components/StylePicker';
 import BakeNavigator, {type BakeStepLink} from '../components/BakeNavigator';
 import { bakeWhat, bakeHeadline, recipeSummaryLine, bakeCount } from '../utils/bakeHeadline';
 import BakeTypeChooser from '../components/BakeTypeChooser';
-import {getServingTimeEstimate, breadCoolingRange, SERVED_WARM_BREADS, breadSliceMinutes, breadReadyLine, breadReadyShort} from '../utils/servingTime';
+import {getServingTimeEstimate, breadCoolingRange, SERVED_WARM_BREADS, breadSliceMinutes, breadReadyLine, breadReadyShort, breadReadyShortest} from '../utils/servingTime';
 import FitLine from '../components/FitLine';
 import { handsOnSummary, handsOnLine } from '../utils/handsOn';
 import { bakeOutcome, bakeAgainOffer, lastTimeParts, repeatExactly, offerWhy } from '../utils/bakeAgain';
@@ -974,7 +974,7 @@ function RecipePlanCard({fr,locale,startAt,startLabel,startKey,startBusy=false,b
         :soon?{node:soon,attr:{'data-plan-soon':''}}:null;
       const foldWord=fr?`${foldCount} ${foldCount>1?'rabats':'rabat'}`:`${foldCount} ${foldCount>1?'folds':'fold'}`;
       const nameNode=r.keys.includes('folds')&&r.keys.length===1
-        ?<button type="button" data-key-folds aria-expanded={openWork===r.key} onClick={()=>setOpenWork(v=>v===r.key?null:r.key)} style={{display:'inline-flex',alignItems:'center',gap:6,minHeight:44,margin:'-12px 0',padding:0,border:0,background:'transparent',font:'inherit',color:'inherit',cursor:'pointer'}}>{foldWord}{/* Round 67 (09): a chevron opens detail in place (an arrow navigates, a pencil edits). */}<svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--terra)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" style={{transform:openWork===r.key?'rotate(180deg)':undefined}}><path d="M6 9l6 6 6-6"/></svg></button>
+        ?<button type="button" data-key-folds className="bh-fold-chevron" aria-expanded={openWork===r.key} onClick={()=>setOpenWork(v=>v===r.key?null:r.key)} style={{display:'inline-flex',alignItems:'center',gap:4,whiteSpace:'nowrap',minHeight:44,margin:'-12px 0',padding:0,border:0,background:'transparent',font:'inherit',color:'inherit',cursor:'pointer'}}>{foldWord}{/* Round 67 (09): a chevron opens detail in place (an arrow navigates, a pencil edits); drawn by CSS (.bh-fold-chevron). */}</button>
         :<FitLine as="span" data-key-name="" variants={keyRowLabelVariants(r.keys,r.labels,fr)} spoken={r.labels.join(' · ')} style={{display:'block',minWidth:0}}/>;
       return <React.Fragment key={r.key}>
         <li data-key-time={r.key} data-plan-bake={r.bake||undefined} data-plan-start={r.own||undefined} style={{listStyle:'none',padding:'10px 0',borderTop:'1px solid var(--border)',gridColumn:'1 / -1',display:'grid',gridTemplateColumns:'subgrid',alignItems:'baseline',fontSize:16,lineHeight:1.4,color:'var(--char)',fontWeight:r.bake?600:400}}>
@@ -1524,6 +1524,8 @@ export default function Home() {
   const [executionClash, setExecutionClash] = useState(false);
   // Resume mid-bake opens the guide, where the due step is, not the page last viewed (16 Nov retention review).
   const resumeToNow = useRef(false);
+  const rowOpensStep = useRef(false);
+  const toppingsAfterOpen = useRef(false);
   // Bake again: what the baker wrote last time, shown once on the new recipe (16 Nov retention review).
   const [previousNote, setPreviousNote] = useState('');
   // Round 63 (item 3): last time's rating beside its note, and the one change applied from it (with what it replaced).
@@ -2778,7 +2780,7 @@ export default function Home() {
     const feeds=starterEvents.filter(e=>e.kind==='pre_mix'&&e.bellPeakTime&&+e.time<+startTime).sort((a,b)=>+a.time-+b.time);
     const feed=feeds.find(e=>+e.time>Date.now())??feeds.at(-1);
     if(!need||!feed)return null;
-    const name=jarBakeName(styleKey,numItems,isFr,bakeType)||bakeName||jarStyleName(styleKey);
+    const name=jarBakeName(styleKey,numItems,isFr,bakeType,bakeName)||jarStyleName(styleKey);
     const ownId=journalId??currentJournalId()??'current';
     const createdAt=(()=>{try{return getJournalEntry(ownId)?.createdAt;}catch{return undefined;}})();
     const feedList=starterEvents.filter(e=>['refresh','intermediate_refresh','pre_mix'].includes(e.kind)&&+e.time<+startTime).map(e=>({at:+e.time,ratio:e.feedingRatio??nextFeedRatio}));
@@ -3001,7 +3003,7 @@ export default function Home() {
     const uses:StarterUse[]=[];
     try{for(const row of liveJournalBakes()){
       const other=row.entry;if(row.rate||other.id===own||other.eatTime==null)continue;
-      const name=jarBakeName(other.styleKey,other.numItems,isFr,other.bakeType)||other.bakeName||jarStyleName(other.styleKey);
+      const name=jarBakeName(other.styleKey,other.numItems,isFr,other.bakeType,other.bakeName)||jarStyleName(other.styleKey);
       const use=savedStarterUse(other,name,isFr);
       if(use)uses.push(use);
     }}catch{}
@@ -3474,12 +3476,16 @@ export default function Home() {
   useEffect(()=>{
     if(!resumeToNow.current||!recipeGenerated)return;
     resumeToNow.current=false;
+    // Round 68 (02): a home row opens the step it names, in Preparation, whatever page the bake was left on (it reopened
+    // "Which pizzas?"); nothing is ticked. Its ⋯ sheet keeps the way back to the toppings.
+    const named=rowOpensStep.current;rowOpensStep.current=false;
+    if(toppingsAfterOpen.current){toppingsAfterOpen.current=false;openDestination('batch');openToppingsStep();return;}
     const now=Date.now();
     // Under way once anything of the plan is due: a preferment or a starter feed counts, not only the mix.
     const firstDue=Math.min(+startTime,plannedPreparationAt,...starterEvents.filter(event=>event.kind!=='last_fed'&&event.kind!=='known_peak').map(event=>+event.time));
     // Within half a day of the first step, the bake reopens where its Now/Next step is, not on the section it
     // was left on while planning (18 Nov 2026 retention round 4: Baking & serving while "Next: Start Dough").
-    if(bakedDone||!(execution||mixExecution||firstDue<=now+12*3600_000))return;
+    if(bakedDone||(!named&&!(execution||mixExecution||firstDue<=now+12*3600_000)))return;
     // The section of the step the bar names (the guide's own snapshot), so header and page agree (a take-out at
     // the preheat is a Preparation step); without one, the oven from 90 minutes before the bake.
     const plan=(()=>{try{const id=journalId??currentJournalId();return id?guidePlanSnapshot(id):null;}catch{return null;}})();
@@ -3488,6 +3494,8 @@ export default function Home() {
     const oven=markedPhase?markedPhase==='cooking':!!eatTime&&+eatTime-90*60_000<=now;
     // Without a saved snapshot the guide's first report settles it (below).
     if(!markedPhase){resumeSectionPending.current=true;window.setTimeout(()=>{resumeSectionPending.current=false;},4000);}
+    const markedTitle=mark?plan!.steps.find(step=>step.step===mark.step)?.title??'':'';
+    if(named&&!oven&&!mixExecution&&/^(Start Dough|Pétrir la pâte|Autolyse|Mix flour|Mélangez)/.test(markedTitle))setOpenMixRequest(n=>n+1);
     if(destination===(oven?'service':'protocol'))return;
     if(oven){setServiceView('dough');openDestination('service');}
     else{setProtocolView('dough');openDestination('protocol');}
@@ -5937,7 +5945,7 @@ export default function Home() {
     const ready=roundToQuarter(new Date(+eatTime+minutes*60000));
     const sameDay=ready.toDateString()===eatTime.toDateString();
     const at=formatClock(eatTime,locale),when=sameDay?formatClock(ready,locale):`${ready.toLocaleDateString(fr?'fr-FR':enDateTag(),{weekday:'short'})} ${formatClock(ready,locale)}`;
-    return [breadReadyLine(at,when,fr),breadReadyShort(at,when,fr)];
+    return [breadReadyLine(at,when,fr),breadReadyShort(at,when,fr),breadReadyShortest(at,when,fr)];
   })();
   // Round 47 (2): one line under Your plan's title says what to do first: shop, and when the plan's first hands-on step
   // is ("Today: shopping · first step Fri 6:00pm (feed the starter)"); within 3 h it is round 31's "Starts soon" line,
@@ -6052,7 +6060,7 @@ export default function Home() {
     const when=at.toDateString()===new Date(now).toDateString()?formatClock(at,locale):`${at.toLocaleDateString(fr?'fr-FR':enDateTag(),{weekday:'short'})} ${formatClock(at,locale)}`;
     const raw=firstRecipeActionLabel??'';
     const what=!fr&&/^(Start Dough|Make (Poolish|Biga))$/.test(raw)?raw:raw.charAt(0).toLowerCase()+raw.slice(1);
-    const link=(text:string)=><button type="button" data-plan-cue-shop onClick={()=>{setFillingsReturn(null);openDestination('shopping');}} style={{minHeight:44,padding:'10px 0',border:0,background:'transparent',font:'inherit',color:'var(--terra)',textDecoration:'underline',textUnderlineOffset:3,cursor:'pointer'}}>{text}<span aria-hidden="true" style={{textDecoration:'none',display:'inline-block',marginLeft:4}}>→</span></button>;
+    const link=(text:string)=><button type="button" data-plan-cue-shop onClick={()=>{setFillingsReturn(null);openDestination('shopping');}} style={{minHeight:44,padding:'10px 0',border:0,background:'transparent',font:'inherit',color:'var(--terra)',textDecoration:'underline',textUnderlineOffset:3,cursor:'pointer'}} className="bh-go">{text}</button>;
     const style={margin:'0 0 6px',fontSize:15,lineHeight:1.4,color:'var(--char)'} as const;
     if(aheadH<=3){
       const left=formatDuration(Math.max(5,Math.round((first-now)/300000)*5)/60,locale);
@@ -6703,6 +6711,7 @@ export default function Home() {
           onResumeBakeEvent={(event: BakeEvent) => { void restoreFromBakeEvent(event).then(ok => { if (ok) forgetCurrentJournalBake(); }); }}
           onRebakeBakeEvent={(event: BakeEvent) => { void restoreFromBakeEvent(event, { rebake: true }).then(ok => { if (ok) forgetCurrentJournalBake(); }); }}
           onResumeJournalEntry={entry => { void openJournalEntry(entry, false); }}
+          onResumeToppings={entry => { answerWelcomeBack(); if (bakeType && currentJournalId() === entry.id) { setShowProductHome(false); setShowWelcomeBack(false); openDestination('batch'); openToppingsStep(); return; } toppingsAfterOpen.current = true; void openJournalEntry(entry, false); }}
           onRebakeJournalEntry={entry => { void openJournalEntry(entry, true); }}
           openCurrentJournalRequest={journalRequest}
           openJournalEntryRequest={journalEntryRequest}
@@ -6764,7 +6773,7 @@ export default function Home() {
         {/* Several bakes under way: one compact row each, the most pressing first, each opening its bake at the
             step that is due (17 Nov 2026 retention round 2: one card offered only the bake already baked). */}
         {homeShown && destination === 'batch' && journalRemoval && !showLiveRows && <div style={{margin:'0 0 14px'}}><RemovedUndo entry={journalRemoval.entry} onUndo={undoRemovedBake}/></div>}
-        {homeShown && destination === 'batch' && showLiveRows && <nav data-live-bakes aria-label={fr ? 'Fournées en cours' : 'Bakes under way'} style={{display:'flex',flexDirection:'column',gap:8,margin:'0 0 14px'}}>
+        {homeShown && destination === 'batch' && showLiveRows && <nav data-live-bakes aria-label={fr ? 'Fournées en cours' : 'Bakes under way'} style={{display:'flex',flexDirection:'column',gap:6,margin:'0 0 4px'}}>
           {liveBakes.flatMap((row, index) => {
             // One name per bake: the Recipe's title ("Pizza night", "Baguettes"), as the rating sheet (20 Nov 2026 round 6).
             const nameOf = (entry: JournalEntry) => journalTitle(entry, locale);
@@ -6782,7 +6791,7 @@ export default function Home() {
             // Baked and not rated: the row's action is the rating (20 Nov 2026 round 6, Thomas).
             // Round 67 (13): two lines, the bake (its name, the baker's own kept as typed, and the quantity: "Pizza night · 2
             // trays") then what comes next, short, with its day and time ("Start Dough · Wed 1:30pm" / « Pétrir · mer. 13h30 »).
-            const count = jarEntries.length > 1 ? '' : bakeCount(row.entry.bakeType, row.entry.styleKey, row.entry.numItems, fr);
+            const count = jarEntries.length > 1 || day ? '' : bakeCount(row.entry.bakeType, row.entry.styleKey, row.entry.numItems, fr);
             const text = [day && day[0].toUpperCase() + day.slice(1), name, count].filter(Boolean).join(' · ');
             const next = row.rate ? (fr ? 'Noter' : 'Rate') : row.label ? barStepTitle(row.label) : '';
             // The name and step may shorten; the time never does (320–390 px, 18 Nov 2026 retention round 4).
@@ -6800,11 +6809,11 @@ export default function Home() {
               data-live-rate={row.rate ? true : undefined}
               onClick={() => {
                 if (row.rate) { setJournalEntryRequest({ id: row.entry.id, n: Date.now() }); return; }
-                answerWelcomeBack(); resumeToNow.current = true;
+                answerWelcomeBack(); resumeToNow.current = true; rowOpensStep.current = true;
                 // The bake already in this browser's draft resumes from it (it may be a second ahead of its entry).
                 if (row.entry.id === currentJournalId() && pendingSession?.recipeGenerated) { const own = loadSession(); acceptCurrentSessionStorage(); if (own) { applySession(own); return; } }
                 void openJournalEntry(row.entry, false);
-              }}>{/* Round 42: the name may wrap to a second line, never cut; the time beside it never shortens; one action (⋯), no →. */}<span data-live-text style={{minWidth: 0, flex: '1 1 auto', display: 'block'}}><span className="bh-one-line" style={{display: 'block', fontWeight: 700}}>{text}</span><span style={{display: 'flex', minWidth: 0, fontWeight: 400}}>{next && <span className="bh-one-line" data-live-step style={{minWidth: 0}}>{next}</span>}{next && when ? <span aria-hidden="true">&nbsp;·&nbsp;</span> : null}{when && <span data-live-time style={{flexShrink: 0, whiteSpace: 'nowrap'}}>{when}</span>}</span></span></button>
+              }}>{/* Round 42: the name may wrap to a second line, never cut; the time beside it never shortens; one action (⋯), no →. */}<span data-live-text style={{minWidth: 0, flex: '1 1 auto', display: 'block'}}><span className="bh-one-line" style={{display: 'block', fontWeight: 700}}>{text}</span><span style={{display: 'flex', minWidth: 0, gap: 8, fontWeight: 400}}>{/* Round 68 (02): the time first, then the step it opens, then where it goes: "1:30pm  Start Dough →". */}{when && <span data-live-time style={{flexShrink: 0, whiteSpace: 'nowrap', fontWeight: 700}}>{when}</span>}{next && <span className="bh-one-line" data-live-step style={{minWidth: 0}}>{next}</span>}{!row.rate && <span aria-hidden="true" style={{flexShrink: 0, marginLeft: 'auto'}}>→</span>}</span></span></button>
               <button type="button" data-live-more={row.entry.id} aria-label={fr ? `Options pour ${rowName}` : `Options for ${rowName}`} onClick={() => setJournalEntryRequest({ id: row.entry.id, n: Date.now() })}
                 style={{flex: '0 0 44px', minWidth: 44, minHeight: 48, padding: 0, border: 'none', background: 'transparent', color: 'var(--smoke)', font: 'inherit', fontSize: 20, lineHeight: 1, cursor: 'pointer'}}><span aria-hidden="true">⋯</span></button></div>{rowLine}</div>];
           })}
@@ -6997,7 +7006,7 @@ export default function Home() {
             lineHeight: 1.2,
             // Round 67 (05): with a saved bake above, the heading is a size smaller and the promise line gives way, so
             // both family cards still show within the first 480 px at 320 px wide.
-            ...(homeHasBake ? { fontSize: 'clamp(1.3rem, 5.5vw, 2rem)', margin: '0 0 8px' } : { fontSize: 'clamp(1.6rem, 6vw, 2rem)', margin: '0 0 8px' }),
+            ...(homeHasBake ? { fontSize: 'clamp(1.3rem, 5.5vw, 2rem)', margin: '0 0 4px' } : { fontSize: 'clamp(1.6rem, 6vw, 2rem)', margin: '0 0 8px' }),
           }}>
             {locale === 'fr' ? 'Que souhaitez-vous préparer\u00a0?' : 'What would you like to make?'}
           </h1>
@@ -7006,7 +7015,7 @@ export default function Home() {
           </p>}
           <StylePhotoPreload />
 
-          <OpeningChoices fr={fr} onSelect={selectBakeType}/>
+          <OpeningChoices fr={fr} onSelect={selectBakeType} compact={homeHasBake}/>
           </div>
 
           </div>
@@ -7037,8 +7046,8 @@ export default function Home() {
 })()}<p data-bake-summary style={{margin:'2px 0 0',fontSize:14,color:'var(--ash)'}}>{(()=>{
   // One line led by the day: "Sun 22 Nov · 7:00pm · 4 × 260 g Neapolitan" (round 7: the Make Poolish / Bake
   // card is gone; the plan below carries the times).
-  const each=bakeType==='pizza'&&styleKey?displayWeight(Math.round(itemWeight),units,locale):null;
-  return recipeSummaryLine(bakeType,styleKey,numItems,eatTime,locale,each);
+  const each=styleKey&&(bakeType==='pizza'||(!bakeName.trim()&&itemWeight>0))?displayWeight(Math.round(itemWeight),units,locale):null;
+  return recipeSummaryLine(bakeType,styleKey,numItems,eatTime,locale,each,!bakeName.trim());
 })()}</p>
 {recipeGuardLine&&<p data-recipe-guard style={{margin:'2px 0 0',fontSize:14,color:'var(--ash)'}}>{recipeGuardLine}</p>}
 {(()=>{const last=lastTimeParts(previousRating,previousNote,fr);return last&&<p data-previous-note style={{margin:'8px 0 0',fontSize:15,color:'var(--ash)'}}><strong>{last.lead}</strong>{last.text}</p>;})()}
@@ -7294,8 +7303,8 @@ export default function Home() {
                 return <div data-recipe-choice style={{display:'grid',gap:12,marginTop:6}}>
                   {soon&&<p data-start-soon role="status" style={{margin:0,fontSize:16,fontWeight:700,color:'var(--char)'}}>{firstRecipeActionLabel} · {soon}</p>}
                   {/* Round 63 (items 1, 8): what the plan asks, read from the plan; a bread's oven and slicing times. */}
-                  {(handsOn||(breadReady&&!simpleDecisionPending)||assumed)&&<div data-plan-summary style={{display:'grid',gap:0,lineHeight:1.3}}>
-                  {handsOn&&<div data-hands-on>
+                  {(handsOn||(breadReady&&!simpleDecisionPending)||assumed)&&<div data-plan-summary style={{display:'grid',gridTemplateColumns:'minmax(0,1fr)',minWidth:0,gap:0,lineHeight:1.3}}>
+                  {handsOn&&<div data-hands-on style={{minWidth:0}}>
                     <span className="bh-visually-hidden">{handsOn.spoken}</span>
                     {handsOn.start&&<strong aria-hidden="true" data-hands-on-start style={{display:'block',fontSize:16,fontWeight:700,color:'var(--char)'}}>{handsOn.start}</strong>}
                     <FitLine as="span" variants={meta??[]} aria-hidden="true" style={{margin:0,fontSize:14,color:'var(--ash)'}}/>

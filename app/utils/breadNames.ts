@@ -67,9 +67,11 @@ export function bakeSubject(styleKey: string | null | undefined, count: number, 
 /** One jar, two bakes (the shared feed line, "90 g for the pizzas, 70 g for the loaf"): the bake as it reads inside a
  *  sentence, lower-case. A bread without a name of its own is "the loaf"/"the loaves" (round 66: Dana read "for
  *  Sourdough loaf", the Recipe's title, in the middle of the line). */
-export function jarBakeName(styleKey: string | null | undefined, count: number, fr: boolean, bakeType?: string | null): string {
+export function jarBakeName(styleKey: string | null | undefined, count: number, fr: boolean, bakeType?: string | null, bakeName?: string): string {
   const subject = bakeSubject(styleKey, count, fr, bakeType);
   if (subject) return subject.text.charAt(0).toLowerCase() + subject.text.slice(1);
+  // A name the baker gave the bake ("Campagne") comes before the generic one.
+  if (bakeName?.trim()) return bakeName.trim();
   if (bakeType !== 'bread') return '';
   return fr ? (count > 1 ? 'les pains' : 'le pain') : `the ${breadNoun(styleKey, count, false)}`;
 }

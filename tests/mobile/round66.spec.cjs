@@ -57,7 +57,7 @@ test('en: the pizza shares the loaf\'s final feed; both cards say one feed, one 
  // The loaf: the same feeds with the same amounts, the same shared line.
  await page.getByRole('button',{name:'Menu'}).tap();
  await page.getByRole('button',{name:/My bakes/}).first().tap();
- await page.getByRole('button',{name:/Sourdough loaf/}).first().tap();
+ await page.getByRole('button',{name:/sourdough loaf/i}).first().tap(); // round 68 (07): "1 sourdough loaf" after the day
  const resume=page.getByRole('button',{name:/^(Open|Resume|Continue)/}).first();
  if(await resume.isVisible().catch(()=>false))await resume.tap();
  const loaf=await starterCard(page);
@@ -70,9 +70,11 @@ test('fr: the shared feed in French',async({page})=>{
  await planPizza(page);
  await expect(page.locator('[data-recipe-plan]:visible')).toBeVisible({timeout:60000});
  await page.goto('/fr');
- const row=page.getByRole('button',{name:/^Soirée pizza · /}).first();
+ const row=page.getByRole('button',{name:/^Pizza au levain · /}).first(); // round 68 (owner, item 08): the style names it
  await expect(row).toBeVisible({timeout:60000});
  await row.tap();
+ // Round 68 (02): a home row opens its step in Preparation; the starter card is on the Recipe.
+ await page.locator('.bh-bake-navigator-trigger').first().tap();await page.getByRole('dialog').getByRole('button',{name:/^Recette/}).first().tap();
  const card=await starterCard(page);
  expect(card.amount).toMatch(/^\d+\s?g vont dans la pâte à pizza · après les deux fournées, il reste \d+\s?g dans le bocal$/);
  expect(card.lines.at(-1)).toMatch(/^Rafraîchir 1:2:2 pour les deux fournées · \d+ g : \d+ g pour le pain, \d+ g pour les pizzas$/);

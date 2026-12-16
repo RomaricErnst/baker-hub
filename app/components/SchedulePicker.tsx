@@ -9337,6 +9337,7 @@ function FermentedSchedulePicker({ onPlanSearchingChange, starterLocationAnswere
   const simpleTimeLabel=(at:Date)=>at.toDateString()===pendingEatTime.toDateString()?fmtCardHM(at,isFr):fmtCardDT(at,isFr);
   // Round 50 (5): an option card says its day: "Bake Wed 7:15pm" on the requested day, the date on another
   // ("Bake Thu 10 Dec · 7:15pm"), and Keep the whole date ("Keep Wed 9 Dec · 12:30pm").
+  const capFirst=(x:string)=>x.charAt(0).toUpperCase()+x.slice(1);
   const optionWhen=(at:Date)=>at.toDateString()===pendingEatTime.toDateString()
     ?`${at.toLocaleDateString(isFr?'fr-FR':enDateTag(),{weekday:'short'})} ${fmtCardHM(at,isFr)}`:fmtCardDT(at,isFr);
   const firstSuggestedTarget=suggestedTargets[0];
@@ -9551,7 +9552,8 @@ function FermentedSchedulePicker({ onPlanSearchingChange, starterLocationAnswere
               const mixShown=new Date(Math.round(+mixAt/900000)*900000);
               return <strong style={{display:'block'}} data-suggest-mix>{isFr?`Pétrir à ${at(mixShown)}, cuire à ${simpleTimeLabel(simpleSuggestion.bake)}`:`Mix at ${at(mixShown)}, bake at ${simpleTimeLabel(simpleSuggestion.bake)}`}</strong>;
             }
-            return <strong style={{display:'block'}}>{isFr?`Enfourner ${optionWhen(simpleSuggestion.bake)}`:`Bake ${optionWhen(simpleSuggestion.bake)}`}</strong>;
+            // Round 68 (03): each option leads with its day and time ("Sun 20 Dec · 10:15am" / « Dim. 20 déc. · 10h15 »).
+            return <strong style={{display:'block'}} data-suggest-when>{capFirst(optionWhen(simpleSuggestion.bake))}</strong>;
           })()}{' '}
           {(()=>{
             // Round 25: a bake its levers plan says what changed ("Feed 1:2:2 the evening before, a little more levain").
@@ -9574,9 +9576,10 @@ function FermentedSchedulePicker({ onPlanSearchingChange, starterLocationAnswere
               if(!isSourdough&&simpleSuggestion.prefHours>0)first=mixAt-simpleSuggestion.prefHours*3600000;
               return first<mixAt-60000?new Date(Math.round(first/900000)*900000):null;
             })();
-            if(dayDiff>0)return <small style={{display:'block',fontWeight:400}}>{firstStep
-              ?(isFr?`${later} · première étape ${at(firstStep)}`:`${later} · first step ${at(firstStep)}`)
-              :isFr?`${later} · pétrissage ${at(simpleSuggestion.start)}`:`${later} · start ${at(simpleSuggestion.start)}`}</small>;
+            // Round 68 (03): then the first commitment, "Start Fri 18 Dec · 9:15pm" / « Début ven. 18 déc. · 21h15 » (the
+            // lead line already says the day, so no "A day later").
+            void later;
+            if(dayDiff>0)return <small style={{display:'block',fontWeight:400}} data-suggest-start>{isFr?`Début ${at(firstStep??new Date(Math.round(+simpleSuggestion.start/900000)*900000))}`:`Start ${at(firstStep??new Date(Math.round(+simpleSuggestion.start/900000)*900000))}`}</small>;
             const cleared=simpleSuggestion.clearedAction;
             // Round 48 (8): the bake itself moved: the card says how it differs from the time asked ("Bake 15 min later").
             if(!cleared||/^mix|start/.test(cleared.id)||cleared.id==='bake'){
@@ -9619,9 +9622,10 @@ function FermentedSchedulePicker({ onPlanSearchingChange, starterLocationAnswere
           <strong style={{display:'block'}}>{isFr?'Cuire à la sortie du frigo':'Bake straight from the fridge'}</strong>{' '}<small style={{display:'block',fontWeight:400}}>{isFr?`Sortez les pâtons à ${fmtCardHM(fromFridgeOption.exitAt,isFr)}, pendant que le four chauffe`:`Take the loaves out at ${fmtCardHM(fromFridgeOption.exitAt,isFr)} while the oven heats`}</small>
         </button>}
         {!simpleOnlyFridgeClash&&simpleConflicts.length>0&&<button type="button" className="bh-plan-option" data-simple-keep-all style={optionCard} onClick={()=>{keepOven();coverAllActions(simpleConflicts.map(conflict=>conflict.action));}}>
-          <strong style={{display:'block'}}>{isFr?`Garder ${fmtCardDT(pendingEatTime,isFr)}`:`Keep ${fmtCardDT(pendingEatTime,isFr)}`}</strong>{' '}<small style={{display:'block',fontWeight:400}}>{simpleConflicts.length===1
-            ?(isFr?'Je m’occupe de cette étape':'I’ll handle this step')
-            :(isFr?`Je m’occupe de ces ${simpleConflicts.length} étapes`:`I’ll handle these ${simpleConflicts.length} steps`)}</small>
+          {/* Round 68 (03): the day and time first, then the explicit acknowledgement. */}
+          <strong style={{display:'block'}}>{capFirst(fmtCardDT(pendingEatTime,isFr))}</strong>{' '}<small style={{display:'block',fontWeight:400}}>{simpleConflicts.length===1
+            ?(isFr?'Je garde cet horaire et j’assure cette étape.':'I keep this time and handle this step.')
+            :(isFr?`Je garde cet horaire et j’assure les ${simpleConflicts.length} étapes.`:`I keep this time and handle the ${simpleConflicts.length} steps.`)}</small>
           {optionLine('keep')}
         </button>}
         {mode==='custom'&&yeastPctOverride!==undefined&&!isSourdough&&onUseCalculatedYeast&&<button type="button" className="bh-plan-option" data-clash-use-calculated style={optionCard} onClick={onUseCalculatedYeast}>

@@ -64,12 +64,13 @@ for(const lang of ['en','fr']){
    await expect(jarRow).toHaveCount(1);
    await expect(jarRow).toHaveAttribute('data-live-bake',CAMP);
    const out=fr?'Sortir le levain du réfrigérateur':'Take starter out of the fridge';
-   await expect(page.locator('[data-live-bake]',{hasText:out})).toHaveCount(1);
+   // Round 67 (13): the row shows the step's short name (barStepTitle); its accessible name keeps the full one.
+   await expect(page.locator(`[data-live-bake][aria-label*="${out}"]`)).toHaveCount(1);
    await expect(jarRow).toHaveAttribute('aria-label',new RegExp(`^Campagne ${fr?'et':'&'} .+ · ${out} `));
    // The fridge step on the quarter hour: 7:02pm → 7:00pm.
    await expect(jarRow.locator('[data-live-time]')).toHaveText(fr?'19h00':'7:00pm');
    const other=page.locator(`[data-live-bake="${MINE}"]`);
-   await expect(other).toContainText(fr?'Pétrir la pâte':'Start Dough');
+   await expect(other).toContainText(fr?'Pétrir':'Start Dough'); // round 67 (13): the step's short name
    await expect(other.locator('[data-live-time]')).toContainText(fr?'17h30':'5:30pm');
    await shot(page,`r8-home-jar-${lang}`);
   });

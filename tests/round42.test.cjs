@@ -34,8 +34,8 @@ test('2: the clash sheet counts the steps, lists them behind See which, and has 
   assert.match(picker, /\{isFr\?'Voir lesquelles':'See which'\}/);
   assert.doesNotMatch(picker, /data-choose-another-time|'Choisir une autre heure'/);
   assert.match(picker, /\{isFr\?'Retour à l’heure de cuisson':'Back to the bake time'\}/);
-  assert.match(picker, /`\$\{later\} · start \$\{at\(simpleSuggestion\.start\)\}`/);
-  assert.match(picker, /`\$\{later\} · pétrissage \$\{at\(simpleSuggestion\.start\)\}`/);
+  // Round 68 (03): an option's second line is its first commitment, "Start Fri 18 Dec · 9:15pm" / « Début … ».
+  assert.match(picker, /isFr\?`Début \$\{at\(firstStep\?\?/);assert.match(picker, /:`Start \$\{at\(firstStep\?\?/);
   const bw = require('../app/utils/busyWords.ts');
   assert.equal(bw.busyWhen({ labels: ['Work · Fri'], fr: false, workHours: { from: '09:00', to: '18:00' } }), 'in your weekday daytime (9am–6pm)');
   assert.equal(bw.busyWhen({ labels: ['Work · Fri'], fr: true, workHours: { from: '09:00', to: '18:00' } }), 'pendant vos journées en semaine (9h–18h)');

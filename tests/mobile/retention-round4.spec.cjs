@@ -100,7 +100,7 @@ test.describe('item 3 · home rows',()=>{
   const pizza=session({startTime:Date.parse('2026-11-22T16:00:00Z'),eatTime:Date.parse('2026-11-22T19:00:00Z')});
   await install(page,{bh_journal_v1:JSON.stringify([entryFor('bag',loaf({prefermentType:'poolish',prefOffsetH:5.5,startTime:Date.parse('2026-11-21T12:30:00Z'),eatTime:Date.parse('2026-11-22T10:00:00Z')})),entryFor('pizza',pizza)]),[planKey('bag')]:plan},'2026-11-21T12:10:00Z');
   await reopen(page,'2026-11-21T12:10:00Z');
-  await expect(page.locator('[data-live-bake="bag"]')).toHaveAttribute('aria-label','Baguettes · Pétrir la pâte 12h30');
+  await expect(page.locator('[data-live-bake="bag"]')).toHaveAttribute('aria-label','Baguettes · 2 baguettes · Pétrir la pâte 12h30'); // round 67 (13): the quantity
  });
 });
 

@@ -138,7 +138,7 @@ test.describe('two bakes',()=>{
   await expect(rows).toHaveCount(2);
   await expect(rows.nth(0)).toHaveAttribute('data-live-bake','baguettes');
   await expect(rows.nth(0)).toContainText('Pétrissage');
-  await expect(rows.nth(1)).toContainText('Façonnage 18h45');
+  await expect(rows.nth(1)).toContainText('18h45Façonnage'); // round 68 (02): the time first, then the step
   await rows.nth(0).tap();
   // "Oui, le …" / "Déjà fait" on the mixing question records the mix even with the poolish noted a few seconds later.
   await page.locator('.bh-bake-navigator-trigger').tap();

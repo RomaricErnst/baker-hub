@@ -56,7 +56,7 @@ for(const lang of ['en','fr']){
    await page.getByRole('button',{name:L('Generate my recipe','Générer ma recette'),exact:true}).tap();
    await expect(page.getByText(fr?/^Vous pouvez commencer au plus tôt à \d+h\d\d, soit \d+ (min|h)/:/^The earliest you can start is \d+:\d\d(am|pm)\. That's \d+ (minutes|h)/)).toBeVisible();
    expect(await unnamedButtons(page)).toEqual([]);
-   await page.locator('.bh-plan-option, [data-suggest-bake]').filter({hasText:fr?/^(Cuire|Enfourner) /:/^Bake /}) /* round 50 (5): the option carries its day */.first().tap();
+   await page.locator('.bh-plan-option, [data-suggest-bake]').filter({hasText:fr?/^(Cuire|Enfourner|\S+\.? \d)/:/^(Bake|[A-Z][a-z]{2} \d)/}) /* round 50 (5): the option carries its day; round 68 (03): it leads with it */.first().tap();
    await expect.poll(async()=>(await stored(page))?.recipeGenerated,{timeout:60000}).toBe(true);
    // 5: Start Dough within 3 h: one line above the plan, its last words open the shopping list.
    // Round 47 (2): folded into the one line under Your plan's title.

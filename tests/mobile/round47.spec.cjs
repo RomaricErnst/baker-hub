@@ -109,7 +109,7 @@ for(const lang of ['en','fr']){
    await start(page,SGT('2026-12-10T10:00'),lang,{ovenPizza:'home_oven_steel',mixer:'hand',kitchenTemp:20});
    await neapolitan(page,fr,'2026-12-12T12:30');
    const title=page.locator('[data-bake-title]').first();
-   await expect(title).toHaveText(L('Pizza lunch','Déjeuner pizza'));
+   await expect(title).toHaveText(L('Classic Neapolitan','Napolitaine classique')); // round 68 (owner, item 08): the style names the bake
    const edit=page.locator('[data-plan-edit]').first();await edit.scrollIntoViewIfNeeded();await edit.tap();
    const editor=page.locator('[data-plan-editor]');
    for(let i=0;i<4;i++)await editor.getByRole('button',{name:'- 30 min'}).tap();
@@ -121,7 +121,7 @@ for(const lang of ['en','fr']){
    await expect(more).toHaveText(L(/^and \d more ▾$/,/^et \d de plus ▾$/));
    await more.tap();
    expect(await note.locator('[data-plan-change]').count()).toBeGreaterThan(3);
-   await expect(title).toHaveText(L('Pizza lunch','Déjeuner pizza'));
+   await expect(title).toHaveText(L('Classic Neapolitan','Napolitaine classique')); // round 68 (owner, item 08)
    await noOverflow(page);
    // 6a: 25 minutes after the mix, nothing recorded: the question is on the Start Dough step, no card above the list.
    const s=await stored(page);

@@ -25,9 +25,10 @@ for(const fr of [false,true])test(`${fr?'fr':'en'}: Simple — title, summary, S
 
  // The title is the bake's name, editable in place; an evening bake is a pizza night.
  const title=page.getByRole('heading',{level:1});
- await expect(title).toHaveText(L('Pizza night','Soirée pizza'));
+ // Round 68 (owner, item 08): the automatic title is the style; the summary gives the quantity beside the date.
+ await expect(title).toHaveText(L('Classic Neapolitan','Napolitaine classique'));
  // Round 7: the summary line is led by the day; the Start Dough / Bake box under it is gone (the plan carries the times).
- await expect(page.locator('[data-bake-summary]')).toHaveText(L(/^\w{3} \d+ \w{3} · \d+:\d{2}(am|pm) · 4 × \d+ g Neapolitan$/,/^\S+ \d+ \S+ · \d+h\d{2} · 4 pizzas napolitaines de \d+\s?g$/));
+ await expect(page.locator('[data-bake-summary]')).toHaveText(L(/^\w{3} \d+ \w{3} · \d+:\d{2}(am|pm) · 4 × \d+ g$/,/^\S+ \d+ \S+ · \d+h\d{2} · 4 × \d+\s?g$/));
  await expect(page.locator('[data-recipe-when]')).toHaveCount(0);
  const rename=async name=>{await page.getByRole('button',{name:L('Rename this bake','Renommer la fournée')}).tap();const input=page.locator('[data-bake-title-input]');await expect(input).toBeFocused();await input.fill(name);await input.press('Enter');};
  await rename(L('Friday with friends','Vendredi entre amis'));
@@ -35,7 +36,7 @@ for(const fr of [false,true])test(`${fr?'fr':'en'}: Simple — title, summary, S
  await expect.poll(()=>page.evaluate(()=>JSON.parse(localStorage.getItem('bh_session_v1')||'{}').bakeName)).toBe(L('Friday with friends','Vendredi entre amis'));
  // An empty name returns to the automatic one.
  await rename('');
- await expect(title).toHaveText(L('Pizza night','Soirée pizza'));
+ await expect(title).toHaveText(L('Classic Neapolitan','Napolitaine classique'));
 
  // Simple: only Start Dough is editable, and nothing sends the baker back to the timing screen.
  await expect(page.locator('[data-change-times]')).toHaveCount(0);

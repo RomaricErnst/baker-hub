@@ -72,7 +72,7 @@ for(const lang of ['en','fr']){
    await sum.scrollIntoViewIfNeeded();await sum.tap();
    const card=page.locator('[data-starter-amount]').locator('xpath=..');
    const line=card.locator('[data-starter-feed-line]').filter({hasText:fr?/pour les deux fournées/:/for both bakes/});
-   await expect(line).toHaveText(fr?/pour (?:Pain au levain|Sourdough loaf) \(sam\. 9h00\), .* pour (?:Pain au levain|Sourdough loaf) \(sam\. 10h00\)$/i:/for (?:Pain au levain|Sourdough loaf) \(Sat 9:00am\), .* for (?:Pain au levain|Sourdough loaf) \(Sat 10:00am\)$/);
+   await expect(line).toHaveText(fr?/pour (?:Pain au levain|Sourdough loaf|le pain) \(sam\. 9h00\), .* pour (?:Pain au levain|Sourdough loaf|le pain) \(sam\. 10h00\)$/i:/for (?:Pain au levain|Sourdough loaf|the loaf) \(Sat 9:00am\), .* for (?:Pain au levain|Sourdough loaf|the loaf) \(Sat 10:00am\)$/); // round 66: a bread without its own name is "the loaf" (jarBakeName)
    // One "keep the rest": the card's and the final dough's Levain row give the same amount.
    // Round 23 (item 3): a shared jar says what stays after both bakes.
    const cardKeep=(await page.locator('[data-starter-amount]').innerText()).match(fr?/après les deux fournées, il reste (\d+)\s*g dans le bocal/:/after both bakes, (\d+)\s*g stays in the jar/)[1];
@@ -87,7 +87,7 @@ for(const lang of ['en','fr']){
    await open(page,storage(lang,{campRecords:rec,campDone:true}),Z('2026-11-20T09:00'),lang);
    await expect(page.locator('[data-live-bake]')).toHaveCount(2);
    await expect(page.locator('[data-live-bake]',{hasText:fr?'Rafraîchir avant le pétrissage':'Last feed before mixing'})).toHaveCount(0);
-   await expect(page.locator(`[data-live-bake="${MINE}"]`)).toContainText(fr?'Pétrir la pâte':'Start Dough');
+   await expect(page.locator(`[data-live-bake="${MINE}"]`)).toContainText(fr?'Pétrir':'Start Dough'); // round 67 (13): the step's short name
    await shot(page,`r9-home-after-tick-${lang}`);
   });
  });

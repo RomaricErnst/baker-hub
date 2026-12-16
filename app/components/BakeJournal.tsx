@@ -13,10 +13,13 @@ import { SHEET_CLOSE, SHEET_TITLE } from '@/app/lib/navButtons';
 import { useLocale, useTranslations } from 'next-intl';
 import { ALL_STYLES } from '@/app/data';
 import { bakeTitleName } from '@/app/utils/bakeTitle';
-import { displayTemp, displayWeight, formatBakeDateTime, dayMonth, type UnitSystem } from '@/app/utils/units';
+import { displayTemp, displayWeight, formatBakeDateTime, dayMonth, formatClock, roundToQuarter, type UnitSystem } from '@/app/utils/units';
+import { withStarterTakeOut } from '@/app/utils/sharedStarter';
+import { getStarterFridgeWarmupH } from '@/app/utils/starterPeak';
+import { starterFeedRoleLabel } from '@/app/utils/starterBuild';
 import { bakeWhat } from '@/app/utils/bakeHeadline';
 import {
-  JOURNAL_NOTE_LIMIT, JOURNAL_PHOTO_LIMIT, journalBakeInProgress, updateJournalEntry,
+  JOURNAL_NOTE_LIMIT, JOURNAL_PHOTO_LIMIT, journalBakeInProgress, updateJournalEntry, journalDueStep,
   type JournalEntry,
 } from '@/app/lib/localJournal';
 import { addJournalPhoto, deleteJournalPhotos, readJournalPhotos } from '@/app/lib/journalPhotos';
@@ -72,15 +75,21 @@ export function JournalCard({ entry, units, current, onOpen, all }: {
     entry.accountEventId ? t('savedToAccount') : null,
   ].filter(Boolean);
   const listed = journalListTitle(entry, all ?? [], locale);
+  const cap = (x: string) => x.charAt(0).toUpperCase() + x.slice(1);
+  const when = entry.eatTime != null ? (() => { const d = new Date(entry.eatTime); const fr = locale === 'fr';
+    return { day: cap(d.toLocaleDateString(fr ? 'fr-FR' : enDateTag(), { weekday: 'short', day: 'numeric', month: 'short' }).replace(/,/g, '')), clock: formatClock(d, locale) }; })() : null;
   return (
     <button type="button" data-journal-entry={entry.id} onClick={() => onOpen(entry)} style={{
-      display: 'block', width: '100%', textAlign: 'left', minHeight: 44, padding: '10px 14px', marginTop: 8,
+      display: 'block', width: '100%', textAlign: 'left', minHeight: 44, padding: '8px 14px', marginTop: 8,
       border: '1px solid var(--border)', borderRadius: 12, background: 'white', color: 'var(--char)',
       font: 'inherit', cursor: 'pointer', boxSizing: 'border-box',
     }}>
-      <span data-journal-title style={{ display: 'block', fontWeight: 600 }}>{listed.title}</span>
+      {/* Round 68 (07): the oven's day and time first, the time aligned on its own ("Sun 20 Dec   9:00am"), then what it is
+          (the baker's own name as typed, else "1 sourdough loaf"), then the weight and the kitchen. Order unchanged. */}
+      {when && <span data-journal-when style={{ display: 'flex', justifyContent: 'space-between', gap: 8, fontWeight: 700 }}><span>{when.day}</span><span style={{ fontVariantNumeric: 'tabular-nums' }}>{when.clock}</span></span>}
+      <span data-journal-title style={{ display: 'block', fontWeight: when ? 500 : 600 }}>{entry.bakeName.trim() || (entry.bakeType && entry.styleKey ? cap(bakeWhat(entry.bakeType, entry.styleKey, entry.numItems, locale === 'fr')) : listed.title)}</span>
       <span style={{ display: 'block', fontSize: 13, color: 'var(--ash)' }}>
-        {[journalFacts(entry, locale, units, t, listed.named), entry.eatTime != null ? t('bakeAt', { date: formatBakeDateTime(new Date(entry.eatTime), locale) }) : null].filter(Boolean).join(' · ')}
+        {[entry.numItems && entry.itemWeight ? (entry.numItems === 1 ? displayWeight(entry.itemWeight, units, locale) : `${entry.numItems} × ${displayWeight(entry.itemWeight, units, locale)}`) : null, entry.kitchenTemp != null ? t('kitchen', { temp: displayTemp(entry.kitchenTemp, units, locale) }) : null].filter(Boolean).join(' · ')}
       </span>
       {extras.length > 0 && <span style={{ display: 'block', fontSize: 12, color: 'var(--smoke)', marginTop: 2 }}>{extras.join(' · ')}</span>}
     </button>
@@ -103,7 +112,7 @@ export function RemovedUndo({ entry, onUndo }: { entry: JournalEntry; onUndo: ()
 type Status = 'noteSaved' | 'photoFailed' | 'storageFailed' | 'saveToAccountFailed' | null;
 
 /** Render with key={entry.id}: the sheet keeps its own copy of the entry while open. */
-export function JournalEntrySheet({ entry: initial, units, signedIn, onClose, onChange, onResume, onRebake, onSaveToAccount, removeAt }: {
+export function JournalEntrySheet({ entry: initial, units, signedIn, onClose, onChange, onResume, onResumeToppings, onRebake, onSaveToAccount, removeAt }: {
   entry: JournalEntry | null;
   units: UnitSystem;
   signedIn: boolean;
@@ -111,6 +120,7 @@ export function JournalEntrySheet({ entry: initial, units, signedIn, onClose, on
   /** Called with the stored entry after each change, or null after delete. */
   onChange: (id: string, entry: JournalEntry | null) => void;
   onResume: (entry: JournalEntry) => void;
+  onResumeToppings?: (entry: JournalEntry) => void;
   onRebake: (entry: JournalEntry) => void;
   /** Present only for signed-in bakers; resolves to the new bake_events id. */
   onSaveToAccount?: (entry: JournalEntry, photos: Blob[]) => Promise<string | null>;
@@ -207,9 +217,23 @@ export function JournalEntrySheet({ entry: initial, units, signedIn, onClose, on
   // The first thing to do: a poolish or biga starts before the dough (17 Nov retention review).
   const prefLead = current.session?.prefermentType && current.session.prefermentType !== 'none' && current.session.prefermentType !== 'levain' && typeof current.session.prefOffsetH === 'number' ? current.session.prefOffsetH * 3600000 : 0;
   // Round 65 (Dana: "Start Fri 7:15pm" for a loaf whose first step is Wednesday's feed): a levain's starter steps count.
-  const starterFirst = (current.session?.starterEvents ?? []).filter(e => e && !e.isPast && e.kind !== 'last_fed' && e.kind !== 'known_peak' && !e.historicalStorage)
-    .map(e => +new Date(e.time as unknown as number)).filter(Number.isFinite);
-  const startAt = typeof current.session?.startTime === 'number' ? Math.min(current.session.startTime - prefLead, ...starterFirst) : null;
+  // Round 68 (01): the start is the earliest thing to do, the starter's take-out included (the plan shows it,
+  // withStarterTakeOut), named by its verb: "Fri 9:15pm  Take the starter out" / « ven. 21h15  Sortir le levain ».
+  const fr = locale === 'fr';
+  const ses = current.session as unknown as { startTime?: number; starterEvents?: { kind: string; time: number; isPast?: boolean; historicalStorage?: boolean }[]; starterLocation?: string; starterFeedRecords?: unknown[]; kitchenTemp?: number; prefermentType?: string; yeastType?: string };
+  const starterSteps = withStarterTakeOut((ses?.starterEvents ?? []).filter(e => e && !e.isPast && !e.historicalStorage && Number.isFinite(+new Date(e.time as unknown as number)))
+    .map(e => ({ ...e, time: new Date(e.time as unknown as number) })), ses?.yeastType === 'sourdough' && ses?.starterLocation === 'fridge' && !(ses?.starterFeedRecords?.length), getStarterFridgeWarmupH(typeof ses?.kitchenTemp === 'number' ? ses.kitchenTemp : 22), openedAt, fr)
+    .filter(e => e.kind !== 'last_fed' && e.kind !== 'known_peak');
+  const firstAction = typeof ses?.startTime === 'number' ? [
+    { at: ses.startTime - prefLead, what: prefLead ? (ses.prefermentType === 'biga' ? (fr ? 'Préparer la biga' : 'Make Biga') : (fr ? 'Préparer le poolish' : 'Make Poolish')) : (fr ? 'Pétrir la pâte' : 'Start Dough') },
+    ...starterSteps.map(e => ({ at: +e.time, what: e.kind === 'fridge_out' ? (fr ? 'Sortir le levain' : 'Take the starter out') : e.kind === 'fridge_in' ? (fr ? 'Mettre le levain au frais' : 'Refrigerate starter') : starterFeedRoleLabel(e.kind, fr) ?? (fr ? 'Rafraîchir le levain' : 'Feed the starter') })),
+  ].sort((x, y) => x.at - y.at)[0] : null;
+  const startAt = firstAction ? firstAction.at : null;
+  // Once work has begun, the original start is said as such and the next unfinished step leads.
+  const begun = startAt != null && startAt <= openedAt;
+  const due = begun ? journalDueStep(current.id, locale, current.eatTime, openedAt) : null;
+  const shortWhen = (at: number) => { const d = roundToQuarter(new Date(at)); const day = d.toLocaleDateString(fr ? 'fr-FR' : enDateTag(), { weekday: 'short' }); return `${day.charAt(0).toUpperCase()}${day.slice(1)} ${formatClock(d, locale)}`; };
+  const timeRow = (at: number, what: string, attr: string, strong = true) => <p {...{ [attr]: '' }} aria-label={`${formatBakeDateTime(roundToQuarter(new Date(at)), locale)} · ${what}`} style={{ display: 'grid', gridTemplateColumns: '7.5em minmax(0,1fr)', columnGap: 8, margin: '0 0 4px', fontSize: 15 }}><span aria-hidden="true" style={{ fontWeight: strong ? 700 : 400, fontVariantNumeric: 'tabular-nums' }}>{shortWhen(at)}</span><span aria-hidden="true">{what}</span></p>;
   const nextWeek = current.eatTime != null ? new Date(current.eatTime + 7 * 86400000) : null;
   const nextWeekLabel = nextWeek ? nextWeek.toLocaleDateString(locale === 'fr' ? 'fr-FR' : enDateTag(), { weekday: 'short', day: 'numeric', month: 'short' }) : '';
   const noteChanged = note !== current.note;
@@ -241,8 +265,10 @@ export function JournalEntrySheet({ entry: initial, units, signedIn, onClose, on
           {beforeBake ? <>
           <div style={divider} />
           <div data-journal-plan style={{ padding: '16px 20px 0' }}>
-            {startAt != null && <p style={{ margin: '0 0 4px', fontSize: 15, fontWeight: 600 }}>{t('startAt', { date: formatBakeDateTime(new Date(startAt), locale) })}</p>}
-            {current.eatTime != null && <p style={{ margin: '0 0 8px', fontSize: 15 }}>{t('bakeAt', { date: formatBakeDateTime(new Date(current.eatTime), locale) })}</p>}
+            {firstAction && !begun && timeRow(firstAction.at, firstAction.what, 'data-journal-start')}
+            {firstAction && begun && <p data-journal-began style={{ margin: '0 0 4px', fontSize: 13, color: 'var(--ash)' }}>{fr ? `Commencé ${shortWhen(firstAction.at)} · ${firstAction.what}` : `Started ${shortWhen(firstAction.at)} · ${firstAction.what}`}</p>}
+            {due && timeRow(due.at, due.title, 'data-journal-next')}
+            {current.eatTime != null && <div style={{ marginBottom: 8 }}>{timeRow(current.eatTime, fr ? 'Enfourner' : 'Bake', 'data-journal-bake', false)}</div>}
             <p style={{ margin: 0, fontSize: 13, color: 'var(--ash)' }}>{t('beforeBakeNote')}</p>
             {!future && <button type="button" data-rate-now onClick={() => setRateNow(true)} style={{ minHeight: 44, padding: 0, border: 'none', background: 'transparent', color: 'var(--terra)', font: 'inherit', fontSize: 14, textDecoration: 'underline', cursor: 'pointer' }}>{t('rateNow')}</button>}
           </div>
@@ -331,6 +357,7 @@ export function JournalEntrySheet({ entry: initial, units, signedIn, onClose, on
             {/* Right after the bake, opening it again is not the next thing to do: Bake again leads (18 Nov 2026
                 retention round 4). Delete is always there: it has an Undo (round 18). */}
             {inProgress && <button type="button" onClick={() => { onResume(current); onClose(); }} style={beforeOven ? { ...secondary, background: 'var(--terra)', color: 'white', borderColor: 'var(--terra)', fontWeight: 600 } : secondary}>{t('resume')}</button>}
+            {inProgress && beforeOven && current.bakeType === 'pizza' && onResumeToppings && <button type="button" data-resume-toppings onClick={() => { onResumeToppings(current); onClose(); }} style={secondary}>{locale === 'fr' ? 'Reprendre les garnitures' : 'Resume toppings'}</button>}
             {!future && <button type="button" onClick={() => { onRebake(current); onClose(); }} style={beforeOven ? secondary : { ...secondary, background: 'var(--terra)', color: 'white', borderColor: 'var(--terra)', fontWeight: 600 }}>{t('rebake', { date: nextWeekLabel }).replace(/ \(\)$/, '')} →</button>}
             {signedIn && onSaveToAccount && !current.accountEventId && <>
               <button type="button" disabled={savingAccount} aria-busy={savingAccount} onClick={() => void saveToAccount()} style={secondary}>{savingAccount ? t('savingToAccount') : t('saveToAccount')}</button>

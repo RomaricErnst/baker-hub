@@ -104,4 +104,5 @@ test('names inside the shared line: "the loaf" for a bread without its own name'
   assert.equal(bn.jarBakeName('pain_levain', 1, true, 'bread'), 'le pain');
   assert.equal(bn.jarBakeName('sourdough', 4, false, 'pizza'), 'the pizzas');
   assert.equal(bn.jarBakeName('baguette', 2, false, 'bread'), 'the baguettes');
+  assert.equal(bn.jarBakeName('pain_campagne', 1, false, 'bread', 'Campagne'), 'Campagne', 'the baker\'s own name first');
 });

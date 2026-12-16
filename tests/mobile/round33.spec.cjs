@@ -35,7 +35,7 @@ for(const lang of ['en','fr']){
    const offers=sheet.locator('[data-suggest-bake]');
    await expect(offers.first()).toBeVisible({timeout:60000});
    expect(await offers.first().getAttribute('data-suggest-bake')).toBe(String(SGT('2026-12-04T21:00')));
-   await expect(offers.first()).toContainText(fr?/ven\. 4 déc\. · 21h00/:/Fri 4 Dec · 9:00pm/);
+   await expect(offers.first()).toContainText(fr?/[vV]en\. 4 déc\. · 21h00/:/Fri 4 Dec · 9:00pm/); // round 68 (03): capitalised as the lead
    expect(await offers.count()).toBeLessThanOrEqual(2);
    // The sentence says what the dough needs (its shortest plan), not the next evening's own span.
    await expect(sheet).toContainText(fr?/Cette pâte demande environ 8 h 15 entre le pétrissage et la cuisson/:/This dough needs about 8 h 15 from mixing to baking/);

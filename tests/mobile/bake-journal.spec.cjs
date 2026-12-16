@@ -67,7 +67,7 @@ for(const lang of ['en','fr'])test(`${lang}: journal entry without signing in �
  await expect(menu.getByText(fr?'Sur cet appareil':'On this device',{exact:true})).toBeVisible();
  await expect(menu.getByText(fr?'Connectez-vous pour retrouver vos fournées sur tous vos appareils.':'Sign in to keep your bakes on all your devices.',{exact:true})).toBeVisible();
  const card=menu.locator(`[data-journal-entry="${first.id}"]`);
- await expect(card).toContainText(fr?'Napolitaine classique':'Classic Neapolitan');
+ await expect(card).toContainText(fr?'4 pizzas napolitaines':'4 Neapolitan pizzas'); // round 68 (07): day and time, then what it is
  await card.tap();
 
  const sheet=page.getByRole('dialog',{name:fr?'Fournée du journal':'Bake journal entry'});

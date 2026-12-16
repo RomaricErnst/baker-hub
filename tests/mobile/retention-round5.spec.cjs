@@ -78,7 +78,7 @@ test('the rating sheet is titled with the bake, not "My bakes"; the row says whe
  await expect(sheet).toBeVisible();
  await expect(sheet.locator('strong').first()).not.toHaveText('My bakes');
  // One name per bake since round 6 (A6): the Recipe's title, the style beneath it.
- await expect(sheet.locator('strong').first()).toHaveText('Pizza night');
+ await expect(sheet.locator('strong').first()).toHaveText('Classic Neapolitan'); // round 68 (owner, item 08): the style names the bake
  await expect(sheet).toContainText('Neapolitan');
  // A week later, home says when it was baked.
  await reopen(page,'2026-11-25T12:00:00Z');

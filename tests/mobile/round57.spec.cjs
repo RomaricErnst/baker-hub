@@ -61,8 +61,9 @@ for(const lang of ['en','fr']){
    await toSection(page,L(/^Preparation/,/^Préparation/));
    const card=page.locator('[data-guide-step]:visible').filter({hasText:L('Water 2','Eau 2')}).first();
    if(!(await card.count())){await page.getByRole('button',{name:L(/^Start Dough/,/^Pétrir la pâte/)}).first().tap();await page.waitForTimeout(500);}
-   await expect(page.getByText(L(/once the dough is smooth and holds its shape/,/quand la pâte est lisse et se tient/)).first()).toBeVisible({timeout:20000});
-   await expect(page.getByText(L(/leave it out: it has enough water/,/ne l’ajoutez pas/)).first()).toBeVisible();
+   // Round 68 (05): the reserve step leads with its decision.
+   await expect(page.getByText(L(/^Reserve · \d+ g$/,/^Réserve d’eau · \d+\s?g$/)).first()).toBeVisible({timeout:20000});
+   await expect(page.getByText(L(/Leave the reserve out\./,/N’ajoutez pas la réserve\./)).first()).toBeVisible();
    expect(await overflow(page)).toBeLessThanOrEqual(1);
    expect(errors).toEqual([]);
   });

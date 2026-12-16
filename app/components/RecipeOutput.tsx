@@ -893,10 +893,11 @@ export default function RecipeOutput({
 
   // Round 41 (1): one view control in the list's header. Two toggle chips, 44 px, aria-pressed; on, a cream fill and a
   // brown border (never a filled brown button: one primary per screen). Custom always has its % column, so only Cups.
+  // Round 68 (08): off, they read as quiet text buttons (no outline), so the "Ingredients" heading leads; 44 px kept.
   const fr = locale === 'fr';
   const setView = (next: RecipeView, said: string) => { onViewChange?.(next); setViewSaid(said); };
   const chip = (on: boolean, label: string, name: string, onTap: () => void, key: string) => <button key={key} type="button" data-view-chip={key} aria-pressed={on} aria-label={name} onClick={onTap}
-    style={{minHeight:44,minWidth:44,padding:'0 12px',borderRadius:20,border:on?'1.5px solid var(--terra)':'1px solid var(--border)',background:on?'var(--cream)':'transparent',color:'var(--char)',font:'inherit',fontSize:14,fontWeight:on?600:500,whiteSpace:'nowrap',cursor:'pointer',fontVariantNumeric:'tabular-nums'}}>
+    style={{minHeight:44,minWidth:44,padding:'0 10px',borderRadius:20,border:on?'1.5px solid var(--terra)':'1px solid transparent',background:on?'var(--cream)':'transparent',color:on?'var(--char)':'var(--terra)',font:'inherit',fontSize:14,fontWeight:on?600:500,whiteSpace:'nowrap',cursor:'pointer',fontVariantNumeric:'tabular-nums'}}>
     <span aria-hidden="true">{on ? '✓ ' : '+ '}{label}</span>
   </button>;
   const viewChips = onViewChange ? <div data-view-chips style={{display:'flex',gap:6,flex:'0 0 auto',alignItems:'center',marginLeft:'auto'}}>
@@ -936,7 +937,7 @@ export default function RecipeOutput({
         <div style={{ flex: '1 1 auto', minWidth: 0 }}>
           {/* A section of the Recipe page: the site's section-title style, under the bake's title. */}
           <h2 id="bh-whole-dough-title" className="bh-section-title" style={{ margin: '0 0 .2rem' }}>
-            {simpleSourdough ? (locale === 'fr' ? 'Ce qui va dans le saladier' : 'What goes in the bowl') : staged ? (locale === 'fr' ? 'Pâte complète' : 'Whole dough') : (locale === 'fr' ? 'Ingrédients de la pâte' : 'Dough ingredients')}
+            {simpleSourdough ? (locale === 'fr' ? 'Ce qui va dans le saladier' : 'What goes in the bowl') : staged ? (locale === 'fr' ? 'Pâte complète' : 'Whole dough') : (locale === 'fr' ? 'Ingrédients' : 'Ingredients')}
           </h2>
           {/* Round 60 (i, audit: an en-US reader started in ounces and °F and did not know where to change it): one quiet
               tap to grams where the weights first appear; after it, the way back for the rest of the visit. */}

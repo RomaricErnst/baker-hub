@@ -53,8 +53,9 @@ test('4: a tick more than 30 minutes early asks once, inline', () => {
 
 // Round 61 (item 14): clash times floored to the quarter (a step inside a night never reads as its end).
 test('5: option cards and See which carry their day; one name per step; Back to the recommended time', () => {
-  assert.match(picker, /`Bake \$\{optionWhen\(simpleSuggestion\.bake\)\}`/);
-  assert.match(picker, /`Keep \$\{fmtCardDT\(pendingEatTime,isFr\)\}`/);
+  // Round 68 (03): an option leads with its day and time alone; Keep's words are its acknowledgement.
+  assert.match(picker, /data-suggest-when>\{capFirst\(optionWhen\(simpleSuggestion\.bake\)\)\}/);
+  assert.match(picker, /<strong style=\{\{display:'block'\}\}>\{capFirst\(fmtCardDT\(pendingEatTime,isFr\)\)\}<\/strong>/);
   assert.match(picker, /\{simpleConflictName\(conflict\.action\)\} · \{optionWhen\(new Date\(Math\.floor\(\+conflict\.action\.at\/900000\)\*900000\)\)\}/);
   assert.match(picker, /preferment: prefermentType==='biga' \? \['Préparer la biga', 'Make Biga'\]/);
   assert.match(read('app/components/ScheduleKeyTimings.tsx'), /\(recommended\)`/);

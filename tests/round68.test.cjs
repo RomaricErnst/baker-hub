@@ -1,0 +1,70 @@
+// Round 68 (16 Dec 2026): BakerHub-Mobile-Clarity (round two), owner-approved items 01–08, and the owner's item-08 decision
+// (the automatic title is the style's name).
+const {test}=require('node:test'),a=require('node:assert/strict');
+const fs=require('node:fs'),path=require('node:path'),ts=require('typescript');
+require.extensions['.ts']=(m,f)=>m._compile(ts.transpileModule(fs.readFileSync(f,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText,f);
+process.env.TZ='UTC';
+const T=require('../app/utils/bakeTitle.ts');
+const H=require('../app/utils/bakeHeadline.ts');
+const read=f=>fs.readFileSync(path.join(__dirname,'..',f),'utf8');
+
+test('08 (owner): a pizza bake is named by its style; the summary gives the quantity beside the date', () => {
+  a.equal(T.bakeTitleName('pizza','roman',2,19,false,'Roman tray pizza'),'Roman tray pizza');
+  a.equal(T.bakeTitleName('pizza','roman',2,12,true,'Romaine sur plaque'),'Romaine sur plaque');
+  a.equal(T.bakeTitleName('bread','baguette',2,9,false,'Baguette'),'Baguettes');
+  const at=new Date(Date.UTC(2026,11,16,19,30));
+  a.equal(H.recipeSummaryLine('pizza','roman',2,at,'en','700 g',true),'Wed 16 Dec · 7:30pm · 2 × 700 g');
+  a.match(H.recipeSummaryLine('pizza','roman',2,at,'en','700 g',false),/2 × 700 g Roman tray$/); // a name the baker typed keeps the style
+  const page=read('app/[locale]/page.tsx');
+  a.match(page,/return recipeSummaryLine\(bakeType,styleKey,numItems,eatTime,locale,each,!bakeName\.trim\(\)\);/);
+  const ro=read('app/components/RecipeOutput.tsx');
+  a.match(ro,/\(locale === 'fr' \? 'Ingrédients' : 'Ingredients'\)\}/);
+  a.match(ro,/border:on\?'1\.5px solid var\(--terra\)':'1px solid transparent'/);
+});
+
+test('01: the saved bake starts at its earliest step, the starter take-out included, named by its verb', () => {
+  const j=read('app/components/BakeJournal.tsx');
+  a.match(j,/withStarterTakeOut\(/);a.match(j,/fr \? 'Sortir le levain' : 'Take the starter out'/);
+  a.match(j,/data-journal-start/);a.match(j,/data-journal-began/);a.match(j,/data-journal-next/);a.match(j,/fr \? 'Enfourner' : 'Bake'/);
+});
+
+test('02: a home row opens its step in Preparation; toppings from its ⋯ sheet; the time first', () => {
+  const page=read('app/[locale]/page.tsx');
+  a.match(page,/rowOpensStep\.current = true;/);
+  a.match(page,/if\(bakedDone\|\|\(!named&&!\(execution\|\|mixExecution\|\|firstDue<=now\+12\*3600_000\)\)\)return;/);
+  a.match(page,/onResumeToppings=\{entry =>/);
+  a.match(read('app/components/BakeJournal.tsx'),/data-resume-toppings/);
+  a.match(page,/\{when && <span data-live-time style=\{\{flexShrink: 0, whiteSpace: 'nowrap', fontWeight: 700\}\}>\{when\}<\/span>\}\{next && <span className="bh-one-line" data-live-step/);
+});
+
+test('03: clash options lead with the day and time; the keep option says it in words', () => {
+  const sp=read('app/components/SchedulePicker.tsx');
+  a.match(sp,/data-suggest-when>\{capFirst\(optionWhen\(simpleSuggestion\.bake\)\)\}/);
+  a.match(sp,/`Début \$\{at\(/);a.match(sp,/Je garde cet horaire et j’assure les \$\{simpleConflicts\.length\} étapes\./);
+  a.match(sp,/I keep this time and handle the \$\{simpleConflicts\.length\} steps\./);
+});
+
+test('04: the navigator sheet rows are 52 px with an arrow for each page change', () => {
+  const css=read('app/globals.css'),nav=read('app/components/BakeNavigator.tsx');
+  a.match(css,/\.bh-journey-part \{ display:grid; grid-template-columns:minmax\(0,1fr\) auto; align-items:center; column-gap:8px; width:100%; min-height:52px; padding:6px 0;/);
+  a.match(nav,/\{!part\.current&&!part\.locked&&<span aria-hidden="true" className="bh-journey-go">→<\/span>\}/);
+});
+
+test('05: the reserve step leads with the decision', () => {
+  const g=read('app/components/BakeGuide.tsx');
+  a.match(g,/`Reserve · \$\{waterAmount\(keptWater\)\}`/);a.match(g,/`Réserve d’eau · \$\{waterAmount\(keptWater\)\}`/);
+  a.match(g,/\['Slack and sticky\?','Leave the reserve out\.'\]/);a.match(g,/\['Molle et collante \?','N’ajoutez pas la réserve\.'\]/);
+});
+
+test('06: Pizzas: the task in the heading with + Create; style and Filters fixed; the name above the photo', () => {
+  const t=read('app/components/ToppingSelector.tsx');
+  a.match(t,/`Choose \$\{numItems\} pizza\$\{numItems === 1 \? '' : 's'\}`/);a.match(t,/'\+ Créer' : '\+ Create'/);
+  a.match(t,/data-filter-controls/);a.match(t,/data-filters-open onClick=\{\(\) => setFilterSheetKey\('all'\)\}/);
+  a.doesNotMatch(t,/className="filter-scroll"/);
+  a.ok(t.indexOf('data-pizza-open')<t.indexOf("src={approvedPizzaImage(pizza.id, styleKey)}"),'the name before the photo');
+});
+
+test('07: My bakes rows lead with the oven day and time', () => {
+  const j=read('app/components/BakeJournal.tsx');
+  a.match(j,/data-journal-when/);a.match(j,/entry\.bakeName\.trim\(\) \|\| \(entry\.bakeType && entry\.styleKey \? cap\(bakeWhat/);
+});

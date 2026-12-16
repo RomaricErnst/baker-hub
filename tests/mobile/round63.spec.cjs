@@ -47,12 +47,14 @@ for(const lang of ['en','fr']){
    const line=page.locator('[data-hands-on]');
    await expect(line).toBeVisible({timeout:20000});
    // The fullest wording that fits one line (FitLine): the minutes, then "hands-on", give way on a narrow phone.
-   await expect(line.locator('[aria-hidden]')).toHaveText(fr?/^Début sam\. \d+h\d\d · \d+ gestes(, \d+ min)? · rien la nuit$/:/^Start Sat \d+:\d\d[ap]m · \d+ (hands-on )?moments(, \d+ min)? · none at night$/);
-   if(info.project.name.endsWith('390'))await expect(line.locator('[aria-hidden]')).toHaveText(fr?/\d+ min/:/hands-on moments/);
+   // Round 67 (06): the start bold on its own line, the effort and the night as metadata under it.
+   await expect(line.locator('[data-hands-on-start]')).toHaveText(fr?/^Début sam\. \d+h\d\d$/:/^Start Sat \d+:\d\d[ap]m$/);
+   await expect(line.locator('.bh-one-line')).toHaveText(fr?/^\d+ gestes(, \d+ min)? · rien la nuit$/:/^\d+ (hands-on )?moments(, \d+ min)? · none at night$/);
+   if(info.project.name.endsWith('390'))await expect(line.locator('.bh-one-line')).toHaveText(fr?/\d+ min/:/hands-on moments/);
    await expect(line.locator('.bh-visually-hidden')).toHaveText(fr?/gestes à faire, environ \d+ minutes en tout, rien la nuit\.$/:/hands-on moments, about \d+ minutes in all, none at night\.$/);
-   await oneLine(line);
+   await oneLine(line.locator('.bh-one-line'));
    // The first action is the plan's own: the recipe's plan starts at the same time.
-   const said=(await line.locator('[aria-hidden]').innerText()).match(fr?/(\d+h\d\d)/:/(\d+:\d\d[ap]m)/)[1];
+   const said=(await line.locator('[data-hands-on-start]').innerText()).match(fr?/(\d+h\d\d)/:/(\d+:\d\d[ap]m)/)[1];
    const assumed=page.locator('[data-simple-assumptions]');
    await expect(assumed).toHaveText(L('Home oven · by hand · instant yeast · 00 pizza flour','Four de cuisine · à la main · levure instantanée · farine à pizza 00'));
    expect(await assumed.evaluate(el=>el.getBoundingClientRect().height/parseFloat(getComputedStyle(el).fontSize))).toBeLessThan(3.2); // one line, two on a narrow phone
@@ -146,10 +148,10 @@ for(const lang of ['en','fr']){
    await bakeTime(page,fr,'2026-12-12T11:00');
    const ready=page.locator('[data-bread-ready]');
    await expect(ready).toBeVisible({timeout:20000});
-   await expect(ready).toHaveText(fr?/^(Au four à 11h00 · prêt à trancher vers|Au four 11h00 · à trancher vers) \d+h\d\d$/:/^(Into the oven 11:00am · ready to slice about|In the oven 11:00am · slice from about) \d+:\d\d[ap]m$/);
+   await expect(ready).toHaveText(fr?/^(Au four à 11h00 · prêt à trancher vers|Au four 11h00 · à trancher vers|Four 11h00 · tranches vers) \d+h\d\d$/:/^(Into the oven 11:00am · ready to slice about|In the oven 11:00am · slice from about|Oven 11:00am · slice about) \d+:\d\d[ap]m$/); // round 68: a shortest form for WebKit 320 at 14 px
    await oneLine(ready);
    await expect(page.locator('[data-hands-on]')).toBeVisible();
-   await oneLine(page.locator('[data-hands-on]'));
+   await oneLine(page.locator('[data-hands-on] .bh-one-line')); // round 67 (06): the metadata line
    await noOverflow(page);
    await ready.scrollIntoViewIfNeeded();
    await shot(page,`8-bread-${lang}`,info);

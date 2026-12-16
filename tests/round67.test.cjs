@@ -70,7 +70,7 @@ test('13: a home row names the bake and its quantity; generated step names trans
   a.equal(H.bakeCount('bread','baguette',2,true),'2 baguettes');
   a.equal(G.translateGuideTitle('Mix and knead','fr'),'Frasage et pétrissage');
   const page=read('app/[locale]/page.tsx');
-  a.match(page,/const count = jarEntries\.length > 1 \? '' : bakeCount\(row\.entry\.bakeType, row\.entry\.styleKey, row\.entry\.numItems, fr\);/);
+  a.match(page,/const count = jarEntries\.length > 1 \|\| day \? '' : bakeCount\(row\.entry\.bakeType, row\.entry\.styleKey, row\.entry\.numItems, fr\);/);
   a.match(page,/const next = row\.rate \? \(fr \? 'Noter' : 'Rate'\) : row\.label \? barStepTitle\(row\.label\) : '';/);
 });
 
@@ -88,7 +88,8 @@ test('05/06/07/08/09/10: layout and vocabulary', () => {
   // 08: one tinted next action, from `mark` (state), never a passive step.
   a.match(g,/const nextAction = overview && !!mark && !done && !passive;/);a.match(g,/background: nextAction \? 'var\(--cream\)' : 'transparent'/);
   // 09: a chevron opens in place (no ▾ glyph on the folds), the shop link navigates with an arrow; CLAUDE.md says it.
-  a.match(page,/<svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var\(--terra\)" strokeWidth="2\.5" strokeLinecap="round" strokeLinejoin="round" style=\{\{transform:openWork===r\.key\?'rotate\(180deg\)':undefined\}\}><path d="M6 9l6 6 6-6"\/><\/svg>/);
+  a.match(read('app/globals.css'),/\.bh-go::after \{ content:"\\2192" \/ "";/);
+  a.match(page,/data-key-folds className="bh-fold-chevron"/);a.match(read('app/globals.css'),/\.bh-fold-chevron::after \{ content:"";/);
   a.match(read('CLAUDE.md'),/Interaction vocabulary \(round 67\)/);
   // 10: the active filters, count and Clear in one row; a filter leaves only by its own tap.
   a.match(ts2,/data-active-more aria-expanded=\{showAllActive\}/);a.match(ts2,/\{l === 'fr' \? 'Effacer' : 'Clear'\}/);
