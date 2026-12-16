@@ -6773,7 +6773,7 @@ export default function Home() {
         {/* Several bakes under way: one compact row each, the most pressing first, each opening its bake at the
             step that is due (17 Nov 2026 retention round 2: one card offered only the bake already baked). */}
         {homeShown && destination === 'batch' && journalRemoval && !showLiveRows && <div style={{margin:'0 0 14px'}}><RemovedUndo entry={journalRemoval.entry} onUndo={undoRemovedBake}/></div>}
-        {homeShown && destination === 'batch' && showLiveRows && <nav data-live-bakes aria-label={fr ? 'Fournées en cours' : 'Bakes under way'} style={{display:'flex',flexDirection:'column',gap:8,margin:'0 0 14px'}}>
+        {homeShown && destination === 'batch' && showLiveRows && <nav data-live-bakes aria-label={fr ? 'Fournées en cours' : 'Bakes under way'} style={{display:'flex',flexDirection:'column',gap:6,margin:'0 0 4px'}}>
           {liveBakes.flatMap((row, index) => {
             // One name per bake: the Recipe's title ("Pizza night", "Baguettes"), as the rating sheet (20 Nov 2026 round 6).
             const nameOf = (entry: JournalEntry) => journalTitle(entry, locale);
@@ -6791,7 +6791,7 @@ export default function Home() {
             // Baked and not rated: the row's action is the rating (20 Nov 2026 round 6, Thomas).
             // Round 67 (13): two lines, the bake (its name, the baker's own kept as typed, and the quantity: "Pizza night · 2
             // trays") then what comes next, short, with its day and time ("Start Dough · Wed 1:30pm" / « Pétrir · mer. 13h30 »).
-            const count = jarEntries.length > 1 ? '' : bakeCount(row.entry.bakeType, row.entry.styleKey, row.entry.numItems, fr);
+            const count = jarEntries.length > 1 || day ? '' : bakeCount(row.entry.bakeType, row.entry.styleKey, row.entry.numItems, fr);
             const text = [day && day[0].toUpperCase() + day.slice(1), name, count].filter(Boolean).join(' · ');
             const next = row.rate ? (fr ? 'Noter' : 'Rate') : row.label ? barStepTitle(row.label) : '';
             // The name and step may shorten; the time never does (320–390 px, 18 Nov 2026 retention round 4).
@@ -7006,7 +7006,7 @@ export default function Home() {
             lineHeight: 1.2,
             // Round 67 (05): with a saved bake above, the heading is a size smaller and the promise line gives way, so
             // both family cards still show within the first 480 px at 320 px wide.
-            ...(homeHasBake ? { fontSize: 'clamp(1.3rem, 5.5vw, 2rem)', margin: '0 0 8px' } : { fontSize: 'clamp(1.6rem, 6vw, 2rem)', margin: '0 0 8px' }),
+            ...(homeHasBake ? { fontSize: 'clamp(1.3rem, 5.5vw, 2rem)', margin: '0 0 6px' } : { fontSize: 'clamp(1.6rem, 6vw, 2rem)', margin: '0 0 8px' }),
           }}>
             {locale === 'fr' ? 'Que souhaitez-vous préparer\u00a0?' : 'What would you like to make?'}
           </h1>

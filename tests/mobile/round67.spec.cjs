@@ -34,15 +34,16 @@ for(const lang of ['en','fr']){
   await expect(page.locator('#opening-description-pizza')).toHaveText(fr?'Ronde, en plaque ou en moule.':'Round, tray or pan.');
   await noOverflow(page);
   // Two saved bakes: one row each, "Pizza night · 2 trays" then the next step and its time.
-  const st={...roman};const j=JSON.parse(st.bh_journal_v1);j.push({...j[0],id:'r67-twin',createdAt:j[0].createdAt+1000,updatedAt:j[0].updatedAt+1000,bakeName:fr?'Ma teglia du mercredi':''});st.bh_journal_v1=JSON.stringify(j);
+  // Round 68 (owner, item 08): the generated name is the style; the second bake carries the baker's own name.
+  const st={...roman};const j=JSON.parse(st.bh_journal_v1);j.push({...j[0],id:'r67-twin',createdAt:j[0].createdAt+1000,updatedAt:j[0].updatedAt+1000,bakeName:fr?'Ma teglia du mercredi':'My Wednesday tray'});st.bh_journal_v1=JSON.stringify(j);
   const p2=await page.context().newPage();await boot(p2,{at:SGT('2026-12-16T14:00'),lang,store:st});
   const rows=p2.locator('[data-live-bake]');await expect(rows).toHaveCount(2,{timeout:20000});
   const texts=await rows.allInnerTexts();
-  expect(texts.join('\n')).toContain(fr?'Soirée pizza · 2 plaques':'Pizza night · 2 trays');
-  if(fr)expect(texts.join('\n')).toContain('Ma teglia du mercredi · 2 plaques'); // the baker's own name, as typed
+  expect(texts.join('\n')).toContain(fr?'Romaine sur plaque · 2 plaques':'Roman tray pizza · 2 trays');
+  expect(texts.join('\n')).toContain(fr?'Ma teglia du mercredi · 2 plaques':'My Wednesday tray · 2 trays'); // the baker's own name, as typed
   for(const t of texts)expect(t).toMatch(fr?/\d+h\d\d/:/\d+:\d\d[ap]m/);
   if(fr)for(const t of texts)expect(t).not.toMatch(/Mix and knead|Start Dough/);
-  for(const b of await p2.locator('[id^="opening-title-"]').evaluateAll(els=>els.map(e=>e.getBoundingClientRect().bottom+scrollY)))expect(b).toBeLessThanOrEqual(480+140); // two rows above (round 67: one bake recovers its space; see the height table)
+  for(const b of await p2.locator('[id^="opening-title-"]').evaluateAll(els=>els.map(e=>e.getBoundingClientRect().bottom+scrollY)))expect(b).toBeLessThanOrEqual(480); // round 68 (02): with two rows above too
   await noOverflow(p2);
  });
  test(`${lang}: Quantity in inches: "Set weight" inside the margin, a 44 px target`,async({page})=>{
@@ -69,7 +70,7 @@ for(const lang of ['en','fr']){
   await expect(plan.locator('li[data-key-time="divide"] [data-key-name]')).toContainText(fr?/Diviser et (presser|étaler)/:/Divide (and press|& pan)/);
   await noOverflow(page);
   await toSection(page,/^Pizzas/);
-  await page.getByRole('button',{name:fr?/^Préférences/:/^Dietary/}).first().tap();
+  await page.locator('[data-filters-open]').tap(); // round 68 (06): one Filters control
   await page.getByRole('button',{name:fr?/^Végétarien$/:/^Vegetarian$/}).first().tap();
   await page.keyboard.press('Escape');await page.waitForTimeout(300);
   if(await page.getByRole('dialog').count())await page.mouse.click(160,40);

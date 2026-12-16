@@ -19,12 +19,14 @@ const SHORT: [RegExp, string][] = [
   [/^Divide and shape$/, 'Shape'],
   [/^Let the shaped dough rise$/, 'Final rise'],
   [/^Make your (Poolish|Biga)$/, 'Make $1'],
+  [/^Mix and knead$/, 'Start Dough'], // round 68: the timeline's own name on a home row
   // French
   [/^Rafraîchir avant le pétrissage$/, 'Rafraîchir'],
   [/^Rafraîchir le levain$/, 'Rafraîchir'],
   [/^Autolyse puis pétrissage$/, 'Autolyse'],
   [/^Mélangez farine et eau, repos 30 min$/, 'Farine et eau'],
   [/^Pétrir la pâte$/, 'Pétrir'],
+  [/^Frasage et pétrissage$/, 'Pétrir'],
   [/^Sortir (?:la pâte|le pain|la pâte façonnée)(?: du réfrigérateur)?(?: · .*)?$/, 'Sortir la pâte'],
   [/^Sortir le levain(?: du réfrigérateur)?$/, 'Sortir le levain'],
   [/^Sortir la plaque du réfrigérateur$/, 'Sortir la plaque'],

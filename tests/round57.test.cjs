@@ -72,8 +72,9 @@ test('(1) Water 1 never goes under the style floor; enriched doughs never get a 
 test('(1) the Recipe and the guide say Water 1 / Water 2, only if the dough holds',()=>{
   const out=read('app/components/RecipeOutput.tsx'),guide=read('app/components/BakeGuide.tsx');
   a.match(out,/only if the dough holds/);a.match(out,/seulement si la pâte tient/);a.match(out,/data-water-reserve/);
-  a.match(guide,/Water 2 \(\$\{waterAmount\(keptWater\)\}\): once the dough is smooth and holds its shape/);
-  a.match(guide,/leave it out: it has enough water/);a.match(guide,/ne l’ajoutez pas/);
+  // Round 68 (05): the guide's reserve step leads with its decision ("Reserve · 50 g", then smooth / slack).
+  a.match(guide,/`Reserve · \$\{waterAmount\(keptWater\)\}`/);
+  a.match(guide,/'Leave the reserve out\.'/);a.match(guide,/'N’ajoutez pas la réserve\.'/);
   a.doesNotMatch(guide,/hydration>70&&mixerType/);
 });
 

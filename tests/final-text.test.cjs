@@ -70,7 +70,7 @@ test('sourdough mixing reads as one sequence with each rest at its clock time an
  assert.ok(finish,'the schedule reserves a rest after the first mix');
  const mix=text.slice(text.indexOf('Que faire'),text.indexOf('Prêt quand'));
  assert.match(mix,/Mélangez la farine avec \d+ g de l’eau préparée \(eau 1\) ; gardez les \d+ g restants de côté \(eau 2\)\. Couvrez et laissez reposer jusqu’à \d+h\d{2}\./);
- assert.match(mix,/Eau 2 \(\d+ g\) : quand la pâte est lisse et se tient/);
+ assert.match(mix,/Réserve d’eau · \d+ g/); // round 68 (05): the reserve step leads with its decision
  assert.match(mix,/À \d+h\d{2}, ajoutez le levain mûr et le sel/);
  assert.match(mix,new RegExp(`Couvrez et laissez reposer 30 min ; reprenez le pétrissage à ${utils.formatPlanTime(finish.at,'fr').split(' ').pop()}`));
  assert.equal((mix.match(/levain mûr et le sel/g)||[]).length,1,'starter and salt are added once');

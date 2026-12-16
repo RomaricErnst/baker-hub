@@ -80,7 +80,7 @@ export function JournalCard({ entry, units, current, onOpen, all }: {
     return { day: cap(d.toLocaleDateString(fr ? 'fr-FR' : enDateTag(), { weekday: 'short', day: 'numeric', month: 'short' }).replace(/,/g, '')), clock: formatClock(d, locale) }; })() : null;
   return (
     <button type="button" data-journal-entry={entry.id} onClick={() => onOpen(entry)} style={{
-      display: 'block', width: '100%', textAlign: 'left', minHeight: 44, padding: '10px 14px', marginTop: 8,
+      display: 'block', width: '100%', textAlign: 'left', minHeight: 44, padding: '8px 14px', marginTop: 8,
       border: '1px solid var(--border)', borderRadius: 12, background: 'white', color: 'var(--char)',
       font: 'inherit', cursor: 'pointer', boxSizing: 'border-box',
     }}>

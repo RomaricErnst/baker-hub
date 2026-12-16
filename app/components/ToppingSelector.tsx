@@ -420,7 +420,7 @@ function PizzaCard({ pizza, qty, locale, onQtyChange, onTap, styleKey }: {
       <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', padding: '12px' }}>
         {/* Round 68 (06): the pizza's name above its photo, so the first result is named as soon as it shows. */}
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
-            <button type="button" data-pizza-open onClick={e => { e.stopPropagation(); onTap(); }} style={{ fontSize: '16px', fontWeight: 700, color: '#2B2420', flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', padding: 0, border: 0, background: 'transparent', font: 'inherit', textAlign: 'left', cursor: 'pointer', minHeight: 24 }}>
+            <button type="button" data-pizza-open onClick={e => { e.stopPropagation(); onTap(); }} style={{ color: '#2B2420', flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', padding: 0, border: 0, background: 'transparent', font: 'inherit', fontSize: '16px', fontWeight: 700, textAlign: 'left', cursor: 'pointer', minHeight: 24 }}>
               {name}
             </button>
 

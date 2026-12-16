@@ -70,7 +70,7 @@ test('13: a home row names the bake and its quantity; generated step names trans
   a.equal(H.bakeCount('bread','baguette',2,true),'2 baguettes');
   a.equal(G.translateGuideTitle('Mix and knead','fr'),'Frasage et pétrissage');
   const page=read('app/[locale]/page.tsx');
-  a.match(page,/const count = jarEntries\.length > 1 \? '' : bakeCount\(row\.entry\.bakeType, row\.entry\.styleKey, row\.entry\.numItems, fr\);/);
+  a.match(page,/const count = jarEntries\.length > 1 \|\| day \? '' : bakeCount\(row\.entry\.bakeType, row\.entry\.styleKey, row\.entry\.numItems, fr\);/);
   a.match(page,/const next = row\.rate \? \(fr \? 'Noter' : 'Rate'\) : row\.label \? barStepTitle\(row\.label\) : '';/);
 });
 

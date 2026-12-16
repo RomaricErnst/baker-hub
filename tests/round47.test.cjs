@@ -99,7 +99,8 @@ test('3: the line shows three, then "and 2 more ▾"; one base, frozen when the 
 });
 
 test('3: the automatic name takes the bake hour (round 55: it follows a moved bake unless named)', () => {
-  assert.equal(bakeTitleName('pizza', 'neapolitan', 4, 12, false, 'Classic Neapolitan'), 'Pizza lunch');
+  // Round 68 (owner, item 08): the style names a pizza bake; the hour no longer does (nameHour kept for old bakes).
+  assert.equal(bakeTitleName('pizza', 'neapolitan', 4, 12, false, 'Classic Neapolitan'), 'Classic Neapolitan');
   // Round 55 (Montréal): the automatic name follows the bake's hour each time the recipe is made, unless named.
   assert.match(page, /if \(eatTime && !bakeName\.trim\(\) && \(nameHour === undefined \|\| recipeGenerated\)\) setNameHour\(eatTime\.getHours\(\)\);/);
   assert.match(page, /nameHour \?\? \(eatTime \? eatTime\.getHours\(\) : undefined\)/);

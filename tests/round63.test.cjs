@@ -154,7 +154,7 @@ test('7 · small: no-knead names its folds, alike names told apart, the ice coun
   const x=entry('a',19),y=entry('b',20),z=entry('c',21,'Lucie’s birthday');
   a.deepEqual(J.journalListTitle(x,[x,y,z],'en'),{title:'4 Neapolitan pizzas · Sat 19 Dec',named:true});
   a.deepEqual(J.journalListTitle(x,[x,y,z],'fr'),{title:'4 pizzas napolitaines · sam. 19 déc.',named:true});
-  a.deepEqual(J.journalListTitle(x,[x,z],'en'),{title:'Pizza night',named:false}); // no other bake shares the name
+  a.deepEqual(J.journalListTitle(x,[x,z],'en'),{title:'Classic Neapolitan',named:false}); // no other bake shares the name (round 68: the style names it)
   a.deepEqual(J.journalListTitle(z,[x,y,z],'en'),{title:'Lucie’s birthday',named:false}); // the baker's own name stays
   const water=read('app/components/WaterPreparation.tsx');
   a.match(water,/the ice is part of the recipe’s water/);a.match(water,/la glace fait partie de l’eau de la recette/);

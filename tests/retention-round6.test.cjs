@@ -52,8 +52,9 @@ test('A11 one tomato line and one olive-oil line',()=>{
 });
 
 test('A6 one name per bake: the Recipe\'s automatic title',()=>{
- assert.equal(bakeTitleName('pizza','neapolitan',6,19,false,'Neapolitan'),'Pizza night');
- assert.equal(bakeTitleName('pizza','neapolitan',6,12,true,'Napolitaine'),'Déjeuner pizza');
+ // Round 68 (owner, item 08): a pizza bake is named by its style, not the meal (supersedes A6's meal name).
+ assert.equal(bakeTitleName('pizza','neapolitan',6,19,false,'Neapolitan'),'Neapolitan');
+ assert.equal(bakeTitleName('pizza','neapolitan',6,12,true,'Napolitaine'),'Napolitaine');
  assert.equal(bakeTitleName('bread','baguette',2,10,false,'Baguette'),'Baguettes');
 });
 
