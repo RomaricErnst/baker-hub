@@ -70,7 +70,9 @@ for(const lang of ['en','fr']){
    // one brown button goes on to Baking & serving; within the hour the button names them ("Go to: …").
    const next=page.locator('[data-prep-next]:visible');
    // Round 61 (7): Start Dough is on a later day (Friday), so the button names it with its day, not the way on.
-   await expect(next).toHaveAccessibleName(L('Next: Start Dough · Fri 5:30pm','Ensuite : Pétrir la pâte · ven. 17h30'));
+   // Round 70 (A): before the first step Preparation is a preview; the button pages through the steps.
+   await expect(next).toHaveText(L('Next step ↓','Étape suivante ↓'));
+   await expect(page.locator('[data-prep-state="preview"]')).toHaveText(L('Preview · starts Fri 5:30pm','Aperçu · début ven. 17h30'));
    await expect(page.locator('[data-to-oven]:visible')).toHaveCount(0);
    await expect(page.locator('.bh-bake-navigator').first()).toContainText(L(/Start Dough · Fri 5:30pm/,/Pétrir[^·]* · ven\. 17h30/)); // FR: the short name on a phone
    const s=await stored(page);

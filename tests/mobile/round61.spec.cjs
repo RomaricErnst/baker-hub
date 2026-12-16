@@ -66,7 +66,7 @@ for(const lang of ['en','fr']){
    // (7) Start Dough is days away: the button names it with its day, never "Baking & serving →".
    await page.evaluate(()=>window.scrollTo(0,0));
    const next=page.locator('[data-prep-next]:visible').first();
-   await expect(next).toHaveAccessibleName(fr?/^Ensuite : /:/^Next: /);
+   await expect(next).toHaveText(fr?'Étape suivante ↓':'Next step ↓'); // round 70 (A): a preview before the first step
    await expect(page.locator('[data-to-oven]:visible')).toHaveCount(0);
    await noOverflow(page);
    const plan=(await stored(page));

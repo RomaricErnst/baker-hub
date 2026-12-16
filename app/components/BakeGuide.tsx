@@ -549,7 +549,7 @@ function StepCard({
   const lineMap = useContext(PrepLineCtx);
   const line = overview ? lineMap?.get(number) ?? null : null;
   // Round 46 (B): a step opened before its time says so, and its tick is plain (never blocked).
-  const early = overview && open && !done && !planPreview && at !== undefined && at - clockNow() > 30 * 60000;
+  const early = overview && open && !done && at !== undefined && at - clockNow() > 30 * 60000;
   // A late tap on a timed action: the baker says whether it was done as planned or just now (round 26, B1.2).
   const [lateAsk, setLateAsk] = useState<number | null>(null);
   // Round 47 (6a, owner): a timed action more than 15 minutes late and unrecorded asks on its own step, open on the list
@@ -1642,9 +1642,13 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
   // Round 70 (A, owner 16 Dec): until the plan's first step is due (the bar's clock rule: its quarter-hour time has come)
   // and nothing is ticked or recorded, Preparation and Baking & serving are a preview: no tick, no "Step done", no Now
   // mark; the button pages through the steps. At the first step's time it becomes the live guide by itself.
-  const guidePreview = !!phase && !!guideMark && !guideMark.started && guideMark.kind === 'next'
-    && Math.round((stepTimesCtx?.times.get(guideMark.step) ?? 0) / 900000) * 900000 > Date.now();
-  const previewStartAt = guidePreview ? Math.min(...clockSteps().filter(st => st.phase === 'preparation').map(st => st.at), stepTimesCtx?.times.get(guideMark!.step) ?? Infinity) : null;
+  // The plan's first step (any section), not the step the clock marks: after a long rest the mark is the step after it
+  // ('next'), and the bake has begun.
+  const previewFirstAt = Math.min(...clockSteps().map(st => st.at).filter(at => Number.isFinite(at) && at > 0), Infinity);
+  // A step recorded done (a feed carried from the other bake's jar included) ends the preview, as a tick does.
+  const guidePreview = !!phase && !!guideMark && !guideMark.started && Number.isFinite(previewFirstAt) && !clockSteps().some(st => st.done)
+    && !(previewFirstAt <= Date.now() + 60000 || Math.round(previewFirstAt / 900000) * 900000 <= Date.now());
+  const previewStartAt = guidePreview ? previewFirstAt : null;
   // Home names each bake under way by this guide's own step and time (18 Nov 2026 retention round 3: rows
   // named plan labels, in another language, for steps already ticked). Kept with the bake's ticks.
   const planSnapshot = progressScope && loadedProgressKey === progressKey && stepTimesCtx
@@ -2075,7 +2079,7 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
       const open = list.find(index => overviewOpens(index));
       const next = list[open === undefined ? 0 : list.indexOf(open) + 1];
       previewEnd = next === undefined;
-      if (next !== undefined) return <button type="button" data-guide-next data-preview-next={String(next)} onClick={() => navigateGuideStep(next)} style={{...NEXT_CTA,minHeight:48}}>{l === 'fr' ? 'Étape suivante ↓' : 'Next step ↓'}</button>;
+      if (next !== undefined) return <button type="button" data-guide-next data-prep-next data-preview-next={String(next)} onClick={() => navigateGuideStep(next)} style={{...NEXT_CTA,minHeight:48}}>{l === 'fr' ? 'Étape suivante ↓' : 'Next step ↓'}</button>;
       if (phase === 'cooking') return null;
     }
     if (phase === 'preparation') {

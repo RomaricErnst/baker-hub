@@ -19,7 +19,7 @@ function anchorFor(id: PointerId): { rect: Rect; aimX: number } | null {
   }
   if (id === 'menu') { const menu = firstVisible('.bh-header-menu'); if (!menu) return null; const r = box(menu); return { rect: r, aimX: r.left + r.width / 2 }; }
   if (id === 'button') {
-    const button = firstVisible('.bh-step-actions [data-prep-next], .bh-step-actions [data-to-oven], .bh-step-actions [data-prep-fillings], .bh-step-actions [data-step-done-bar]');
+    const button = firstVisible('.bh-step-actions [data-prep-next]:not([data-preview-next]), .bh-step-actions [data-to-oven], .bh-step-actions [data-prep-fillings], .bh-step-actions [data-step-done-bar]');
     if (!button) return null; const r = box(button); return { rect: r, aimX: r.left + r.width / 2 };
   }
   const tick = firstVisible('[data-navigator-line] [data-strip-now]'); if (!tick) return null;

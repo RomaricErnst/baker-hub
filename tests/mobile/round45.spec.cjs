@@ -128,10 +128,10 @@ for(const lang of ['en','fr']){
    for(let i=0;i<6;i++)await card.getByRole('button',{name:/^\+/}).tap();
    const over=page.locator('[data-over-pick]');
    await expect(over).toContainText(L('6 pizzas for 4 balls','6 pizzas pour 4 pâtons'));
-   const forward=page.getByRole('button',{name:L(/^Shopping list/,/^Liste de courses/)}).filter({visible:true}).last();
-   await expect(forward).toBeVisible();
-   await expect(page.getByRole('button',{name:L('Remove 2 pizzas','Retirer 2 pizzas'),exact:true})).toHaveCount(0);
-   await forward.tap();
+   // Round 70 (10, owner): over-picked, the one brown button is the fix ("Remove 2 pizzas"); Shopping stays in "Your bake".
+   await expect(page.locator('[data-fix-over-pick]')).toHaveText(L('Remove 2 pizzas','Retirer 2 pizzas'));
+   await page.locator('.bh-bake-navigator-trigger').first().tap();
+   await page.getByRole('dialog').getByRole('button',{name:L(/^Shopping/,/^Courses/)}).first().tap();
    // The shopping list says it again, with the one-tap fix.
    const coverage=page.locator('[data-testid="selection-coverage"]:visible');
    await expect(coverage).toContainText(L('Toppings for 6 pizzas: more than your 4 dough balls.','Garnitures pour 6 pizzas : plus que les 4 pâtons prévus.'));

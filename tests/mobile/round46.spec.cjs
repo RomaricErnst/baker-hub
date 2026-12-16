@@ -124,7 +124,8 @@ for(const lang of ['en','fr']){
    // Sat, 20 min after the poolish's time: its step is open, the rail lists every step, the subline says so.
    const pref=s.startTime-s.prefOffsetH*3600000;
    await reopenAt(page,pref+20*60000,fr);
-   await expect(page.locator('[data-section-times]')).toContainText(L(/^All \d+ steps, in order · /,/^Les \d+ étapes, dans l’ordre · /));
+   // Round 70 (A): the line says the guide is live and what it is on (it counted the steps).
+   await expect(page.locator('[data-section-times]')).toContainText(L(/^Live · (Now|Next): /,/^En cours · (Maintenant|Ensuite) : /));
    await expect(openStep(page)).toHaveCount(1);
    const first=await openStep(page).getAttribute('data-guide-title');
    expect(await page.locator('[data-line-gap]:visible').count()).toBeGreaterThan(1);

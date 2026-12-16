@@ -37,7 +37,7 @@ async function keyTimesShape(page,fr){
  await expect(p.locator('[data-bake-line], [data-line-rail], [data-line-gap], [data-line-busy-part], [data-plan-open]')).toHaveCount(0);
  for(const w of await p.locator('[data-key-workload]').all())expect(await lines(w),await w.innerText()).toBe(1);
  const link=p.locator('[data-plan-all-prep]');
- await expect(link).toHaveText(fr?/^Préparation · \d+ étapes →$/:/^Preparation · \d+ steps →$/);
+ await expect(link).toHaveText(fr?'Suivre pas à pas →':'Follow step by step →'); // round 70 (B)
  expect(await lines(link)).toBe(1);
  const next=page.locator('[data-recipe-next]:visible');
  await expect(next).toHaveAccessibleName(fr?'Liste de courses →':'Shopping list →');

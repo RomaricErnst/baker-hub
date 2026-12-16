@@ -100,7 +100,7 @@ test('6: a no-fit sourdough search keeps the next day as a fallback; other bakes
 
 test('A/B: Preparation is a preview until its first step is due; the Recipe\'s link says it is followed there', () => {
   const g=read('app/components/BakeGuide.tsx'),page=read('app/[locale]/page.tsx');
-  a.match(g,/const guidePreview = !!phase && !!guideMark && !guideMark\.started && guideMark\.kind === 'next'/);
+  a.match(g,/const guidePreview = !!phase && !!guideMark && !guideMark\.started && Number\.isFinite\(previewFirstAt\)/);
   a.match(g,/`Preview · starts \$\{dayClock\(previewStartAt\)\}`/);a.match(g,/`Aperçu · début \$\{dayClock\(previewStartAt\)\}`/);
   a.match(g,/`Live · \$\{lead\}: \$\{target\.title\}/);a.match(g,/`En cours · \$\{lead\} : \$\{target\.title\}/);
   a.match(g,/'Next step ↓'/);a.match(g,/'Étape suivante ↓'/);
