@@ -51,6 +51,12 @@ const PAIRS: ReadonlyArray<readonly [string, string]> = [
   ['Spread the dough in the tray', 'Étaler la pâte dans la plaque'],
   ['Shaped loaf into the fridge', 'Mettre le pâton au réfrigérateur'],
   ['Rest, covered', 'Laisser reposer, couvert'],
+  // Round 67 (13): the timeline's own step names, which a home row reads when the bake has no guide snapshot yet.
+  ['Mix and knead', 'Frasage et pétrissage'],
+  ['Divide into balls', 'Diviser et façonner'],
+  ['Remove from fridge — rest at room temperature', 'Sortir du froid — détente'],
+  ['Rest at room temperature', 'Détente à température ambiante'],
+  ['Cold proof, shaped', 'Pousse au froid — façonné'],
   // Titles saved before round 28's rewrite table.
   ['Pre-mix feed', 'Rafraîchi avant pétrissage'],
   ['Refresh feed', 'Rafraîchir le levain'],

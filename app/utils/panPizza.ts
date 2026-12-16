@@ -91,7 +91,8 @@ export function trayWords(styleKey: string, fr: boolean) {
     size: (unit: string) => fr ? `${detroit ? 'Moule' : 'Plaque'}, intérieur (${unit})` : `${detroit ? 'Pan' : 'Tray'}, inside (${unit})`,
     short: fr ? 'Petit côté' : 'Short side', long: fr ? 'Grand côté' : 'Long side',
     perTray: (weight: string) => fr ? `${weight} de pâte par ${detroit ? 'moule' : 'plaque'}` : `${weight} of dough per ${detroit ? 'pan' : 'tray'}`,
-    ownWeight: fr ? 'Mon propre poids' : 'Use my own weight',
+    // Round 67 (11): short, so it never spills past the margin at 320 px beside "24.7 oz per tray".
+    ownWeight: fr ? 'Ajuster' : 'Set weight',
     weightLabel: fr ? `Pâte par ${detroit ? 'moule' : 'plaque'}` : `Dough per ${detroit ? 'pan' : 'tray'}`,
     backToSize: fr ? 'Revenir aux dimensions' : 'Use the size instead',
     /** One line at 320 px: the size the baker gave, or (their own weight) the thickness. */

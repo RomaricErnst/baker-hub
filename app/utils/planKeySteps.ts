@@ -113,16 +113,17 @@ export function planSpansDays(rows: { at: Date }[]): boolean {
 /**
  * Round 65 (owner, 15 Dec): one Key times line = one hands-on thing with its time. A row's name, fullest first, then a
  * short form that fits one line at 320 px ("Take the shaped dough out of the fridge · Divide and shape" →
- * "Out of the fridge · shape" / « Sortie du frigo · façonnage »). The screen shows the first that fits (FitLine).
+ * "Out of the fridge · shape" / « Sortir du frigo · façonner »). The screen shows the first that fits (FitLine).
  */
 export function keyRowLabelVariants(keys: string[], labels: string[], fr: boolean): string[] {
   const short = (key: string, label: string): string => {
     const base = key.replace(/-\d+$/, '');
     if (key === 'mix') return /autolyse/i.test(label) ? (fr ? 'Autolyse puis pétrissage' : 'Autolyse, then mix') : label;
-    if (/^cold-in/.test(key)) return fr ? 'Au frigo' : 'Into the fridge';
-    if (/^cold-out/.test(key)) return fr ? 'Sortie du frigo' : 'Out of the fridge';
-    if (key === 'divide') return /plaque|tray|pans|moule/i.test(label) ? label : (fr ? 'Façonnage' : 'Shape');
-    if (key === 'preheat') return fr ? 'Préchauffage' : 'Preheat';
+    // Round 67 (02): verbs, every action kept ("Mettre au frais", "Sortir du frigo", "Divide & pan").
+    if (/^cold-in/.test(key)) return fr ? 'Mettre au frais' : 'Into the fridge';
+    if (/^cold-out/.test(key)) return fr ? 'Sortir du frigo' : 'Out of the fridge';
+    if (key === 'divide') return /pans|moule/i.test(label) ? (fr ? 'Diviser et étaler' : 'Divide & pan') : /plaque|tray/i.test(label) ? label : (fr ? 'Façonner' : 'Shape');
+    if (key === 'preheat') return fr ? 'Préchauffer' : 'Preheat';
     if (key === 'preferment-cold-in') return fr ? 'Préferment au frigo' : 'Preferment in the fridge';
     if (key === 'preferment-cold-out') return fr ? 'Sortie du préferment' : 'Preferment out';
     if (base === 'starter-fridge_out') return fr ? 'Sortir le levain' : 'Starter out';
@@ -135,7 +136,16 @@ export function keyRowLabelVariants(keys: string[], labels: string[], fr: boolea
   const full = labels.join(' · ');
   const s = join(keys.map((k, i) => short(k, labels[i] ?? labels[0] ?? '')));
   const shorter = join(keys.map((k, i) => { const x = short(k, labels[i] ?? labels[0] ?? ''); return x.replace(/^(Feed the starter|Rafraîchir le levain)$/, fr ? 'Rafraîchi' : 'Feed'); }));
-  // The narrowest wordings: the autolyse as two words, then the first thing alone.
-  const tightest = join(keys.map((k, i) => { const x = short(k, labels[i] ?? labels[0] ?? ''); return k === 'mix' && /autolyse/i.test(x) ? (fr ? 'Autolyse, pétrir' : 'Autolyse, mix') : x.replace(/^(Feed the starter|Rafraîchir le levain)$/, fr ? 'Rafraîchi' : 'Feed'); }));
-  return [...new Set([full, s, shorter, tightest, tightest.split(' · ')[0]])];
+  // The narrowest wordings: the autolyse as two words, then a take-out and the shaping after it as one verb pair
+  // ("Out & shape" / « Sortir et façonner »). Round 67 (02): never the first thing alone (« Sortie du frigo » hid the shaping).
+  const tight = keys.map((k, i) => { const x = short(k, labels[i] ?? labels[0] ?? ''); return k === 'mix' && /autolyse/i.test(x) ? (fr ? 'Autolyse, pétrir' : 'Autolyse, mix') : x.replace(/^(Feed the starter|Rafraîchir le levain)$/, fr ? 'Rafraîchi' : 'Feed'); });
+  const tightest = join(tight);
+  const outAt = keys.findIndex((k, i) => /^cold-out/.test(k) && keys[i + 1] === 'divide');
+  const paired = outAt < 0 ? tightest : join([...tight.slice(0, outAt), (() => {
+    const what = tight[outAt + 1];
+    if (/Divide & pan|Diviser et étaler/.test(what)) return fr ? 'Sortir, diviser, étaler' : 'Out, divide & pan';
+    if (/plaque|tray/i.test(what)) return fr ? 'Sortir et étaler' : 'Out & spread';
+    return fr ? 'Sortir et façonner' : 'Out & shape';
+  })(), ...tight.slice(outAt + 2)]);
+  return [...new Set([full, s, shorter, tightest, paired])];
 }

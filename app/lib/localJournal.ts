@@ -322,9 +322,10 @@ export function liveJournalBakes(now = Date.now(), locale?: string): LiveJournal
       // The rest inside the mix belongs to the mix.
       const under = started.at(-1)?.id === 'autolyse' && started.length > 1 ? started.at(-2) : started.at(-1);
       const next = steps.find(step => step.time > now);
-      if (under && !WAITING_STEPS.has(under.id)) rows.push({ entry, at: under.time, label: under.label, current: true });
-      else if (next) rows.push({ entry, at: next.time, label: next.label, current: false });
-      else if (under) rows.push({ entry, at: under.time, label: under.label, current: true });
+      // Round 67 (13): the timeline's names are saved in the language of the day; a row reads them in the page's.
+      if (under && !WAITING_STEPS.has(under.id)) rows.push({ entry, at: under.time, label: (locale ? translateGuideTitle(under.label, locale) : under.label), current: true });
+      else if (next) rows.push({ entry, at: next.time, label: (locale ? translateGuideTitle(next.label, locale) : next.label), current: false });
+      else if (under) rows.push({ entry, at: under.time, label: (locale ? translateGuideTitle(under.label, locale) : under.label), current: true });
       continue;
     }
     const s = entry.session as { startTime?: unknown; prefOffsetH?: unknown; prefermentType?: unknown };

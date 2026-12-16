@@ -1,7 +1,7 @@
 'use client';
 import {useId, type CSSProperties} from 'react';
 import { waterFeel, waterFeelWords } from '../utils/waterFeel';
-import { displayTemp, displayWeight, cToDisplay, inputTempToC, tempC, tempUnit, type UnitSystem } from '../utils/units';
+import { displayTemp, displayWeight, displayWeightSplit, cToDisplay, inputTempToC, tempC, tempUnit, type UnitSystem } from '../utils/units';
 const waterText: CSSProperties = {marginTop: 8, fontFamily: 'var(--font-ui)', fontSize: 16, lineHeight: 1.55, color: 'var(--char)'};
 const disclosureStyle: CSSProperties = {minHeight: 44, padding: '10px 0', boxSizing: 'border-box', cursor: 'pointer', fontSize: 16, fontWeight: 600, lineHeight: 1.5};
 const choiceLabelStyle: CSSProperties = {display: 'flex', alignItems: 'center', gap: 10, minHeight: 44, padding: '8px 0', boxSizing: 'border-box', cursor: 'pointer'};
@@ -89,16 +89,18 @@ export function waterGuideLine(args: Parameters<typeof waterSplit>[0] & { locale
       : source === 'fridge' ? (fr ? 'd’eau sortie du réfrigérateur' : 'water from the fridge') : (fr ? 'd’eau à température ambiante' : 'room-temperature water');
     // Without a scale (round 31, design pass B): the water in ml, the ice in cubes.
     if (args.noScale) return { text: `${args.noScale.water(split.water)} ${liquid} + ${args.noScale.ice(split.ice)}`, help: true };
-    return { text: fr ? `${w(split.water)} ${liquid} + ${w(split.ice)} de glace` : `${w(split.water)} ${liquid} + ${w(split.ice)} ice`, help: true };
+    const [ice, water] = Math.abs(split.water + split.ice - grams) < 0.5 ? displayWeightSplit(grams, split.ice, units, locale) : [w(split.ice), w(split.water)];
+    return { text: fr ? `${water} ${liquid} + ${ice} de glace` : `${water} ${liquid} + ${ice} ice`, help: true };
   }
   const feel = waterFeelWords(targetTemp, fr, kitchenTemp);
   if (source !== 'room') return { text: fr ? `${feel}, environ ${temp}` : `${feel}, about ${temp}`, help: true };
   if (targetTemp < kitchenTemp - 2 && kitchenTemp - fridgeTemp > 1) {
     const cold = Math.min(grams, Math.round(grams * (kitchenTemp - targetTemp) / (kitchenTemp - fridgeTemp) / 10) * 10);
     if (cold >= grams) return { text: fr ? `froide, sortie du réfrigérateur (environ ${temp})` : `cold, from the fridge (about ${temp})`, help: false };
+    const [fridge, room] = displayWeightSplit(grams, cold, units, locale);
     if (cold > 0) return { text: fr
-      ? `environ ${temp} : ${w(cold)} sortis du réfrigérateur + ${w(grams - cold)} à température ambiante`
-      : `about ${temp}: ${w(cold)} from the fridge + ${w(grams - cold)} at room temperature`, help: false };
+      ? `environ ${temp} : ${fridge} sortis du réfrigérateur + ${room} à température ambiante`
+      : `about ${temp}: ${fridge} from the fridge + ${room} at room temperature`, help: false };
   }
   // Round 38 (1): water warmer than the room is said by how it feels to the hand (`waterFeelWords`), never against
   // the room, which the baker cannot judge without a thermometer.
@@ -205,13 +207,16 @@ export function waterSteps(args: Parameters<typeof waterSplit>[0] & { locale: st
   const split = waterSplit(args);
   const entered = source === 'tap' || source === 'measured';
   const starting = entered ? args.measuredWaterTemp : source === 'room' ? kitchenTemp : fridgeTemp;
-  if (split && split.ice > 0) return { total, step: fr
-    ? `Mélangez ${w(split.water)} d’eau${starting != null ? ` à ${t(starting)}` : ''} et ${w(split.ice)} de glace, laissez fondre`
-    : `Mix ${w(split.water)} water${starting != null ? ` at ${t(starting)}` : ''} + ${w(split.ice)} ice — let it melt` };
+  // Round 67 (12): the parts add up to the total as shown (the ice, the fridge water rounded; the rest is the remainder).
+  const parts = (part: number, of: number) => Math.abs(of - grams) < 0.5 ? displayWeightSplit(grams, part, units, locale) : [w(part), w(of - part)];
+  if (split && split.ice > 0) { const [ice, water] = parts(split.ice, split.water + split.ice); return { total, step: fr
+    ? `Mélangez ${water} d’eau${starting != null ? ` à ${t(starting)}` : ''} et ${ice} de glace, laissez fondre`
+    : `Mix ${water} water${starting != null ? ` at ${t(starting)}` : ''} + ${ice} ice — let it melt` }; }
   if (source === 'room' && targetTemp < kitchenTemp - 2 && kitchenTemp - fridgeTemp > 1) {
     const cold = Math.min(grams, Math.round(grams * (kitchenTemp - targetTemp) / (kitchenTemp - fridgeTemp) / 10) * 10);
     if (cold >= grams) return { total, step: fr ? 'Eau sortie du réfrigérateur' : 'Water from the fridge' };
-    if (cold > 0) return { total, step: fr ? `Mélangez ${w(cold)} sortis du réfrigérateur et ${w(grams - cold)} à température ambiante` : `Mix ${w(cold)} from the fridge + ${w(grams - cold)} at room temperature` };
+    const [fridge, room] = parts(cold, grams);
+    if (cold > 0) return { total, step: fr ? `Mélangez ${fridge} sortis du réfrigérateur et ${room} à température ambiante` : `Mix ${fridge} from the fridge + ${room} at room temperature` };
   }
   if (source !== 'room' || targetTemp > kitchenTemp + 2) {
     const feel = waterFeelWords(targetTemp, fr, kitchenTemp);

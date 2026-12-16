@@ -289,11 +289,11 @@ export default function PrototypeQuantityPicker({
         <DraftNumberInput onDraft={onDraftChange} id="quantity-tray-weight" data-tray-weight type="number" inputMode="decimal" min={shownWeight(100)} max={shownWeight(3000)} step={ounces ? 0.1 : 5}
           value={shownWeight(Math.round(itemWeight))} onCommit={value => { onTrayChange?.(null); onItemWeightChange(clamp(storedWeight(value), 100, 3000, 1)); }} style={{ ...inputStyle, maxWidth: 160, boxSizing: 'border-box' }} />
       </div>}
-      <p data-each-pizza style={{ margin: '6px 0 0', fontSize: 14, lineHeight: 1.45, color: 'var(--ash)', whiteSpace: 'nowrap' }}>
-        {!own && <>{tw.perTray(grams(Math.round(itemWeight)))}{' · '}</>}
+      <p data-each-pizza style={{ margin: '6px 0 0', fontSize: 14, lineHeight: 1.45, color: 'var(--ash)', display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: 12 }}>
+        {!own && <span>{tw.perTray(grams(Math.round(itemWeight)))}</span>}
         {own
           ? <button type="button" data-tray-use-size onClick={() => { const cm: [number, number] = [ref.cm[0], ref.cm[1]]; setOwnWeightOpen(false); onTrayChange?.(cm); onItemWeightChange(ref.grams); }} style={quietLink}>{tw.backToSize}</button>
-          : <button type="button" data-tray-own-weight onClick={() => setOwnWeightOpen(true)} style={quietLink}>{tw.ownWeight}</button>}
+          : <button type="button" data-tray-own-weight onClick={() => setOwnWeightOpen(true)} style={{ ...quietLink, minWidth: 44 }}>{tw.ownWeight}</button>}
       </p>
       {offReference && <p data-tray-bake-note style={{ margin: 0, fontSize: 13, lineHeight: 1.45, color: 'var(--smoke)' }}>{tw.bakeTime(own)}</p>}
     </div>;

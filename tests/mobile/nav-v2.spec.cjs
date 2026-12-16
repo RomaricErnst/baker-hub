@@ -508,8 +508,9 @@ test('landing photos stay above text and bread meal examples are readable',async
   await card.scrollIntoViewIfNeeded();
   const photos=card.locator('.bh-bread-photo');await expect(photos).toHaveCount(1);
   await expect(card.locator('.bh-bread-photo-caption')).toHaveCount(0);
-  const title=await card.locator('.bh-bread-card-title').boundingBox();
-  expect(title.y+title.height).toBeLessThanOrEqual((await photos.first().boundingBox()).y);
+  // Round 67 (07): a square thumbnail with the name beside it (it was above a wide photo).
+  const title=await card.locator('.bh-bread-card-title').boundingBox(),photo=await photos.first().boundingBox();
+  expect(title.x).toBeGreaterThanOrEqual(photo.x+photo.width);
   await expect.poll(()=>photos.locator('img').evaluateAll(images=>images.every(img=>img.complete&&img.naturalWidth>0))).toBe(true);
   sources.push(await card.getAttribute('data-meal-src'));
  }
