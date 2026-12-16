@@ -75,7 +75,7 @@ for(const lang of ['en','fr']){
    // On the bake-time screen (or its sheet): the same-day bake, saying so.
    const option=page.locator('[data-suggest-bake]:visible').filter({has:page.locator('[data-suggest-levers]',{hasText:L('Same day, no fridge','Le jour même, sans frigo')})}).first();
    await expect(option).toBeVisible({timeout:120000});
-   await expect(option).toContainText(L(/Bake Fri \d+:\d+pm/,/ven\. \d+h\d+/));
+   await expect(option).toContainText(L(/^Fri \d+:\d+pm/,/^Ven\. \d+h\d+/)); // round 68 (03): the option leads with its day and time
    await option.tap();
    const create=page.getByRole('button',{name:fr?/^Créer ma recette/:/^Create my recipe/}).filter({visible:true});
    await page.waitForTimeout(800);

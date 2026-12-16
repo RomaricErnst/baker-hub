@@ -61,7 +61,7 @@ for(const fr of [false,true]){
   const errors=[];page.on('pageerror',e=>errors.push(e.message));
   await open(page,seed('custom','poolish',GENERATED),fr);
   await toRecipe(page,fr);
-  await expect(page.locator('[data-bake-summary]')).toHaveText(L(/^Sun 22 Nov · 7:00pm · 4 × \d+ g Neapolitan$/,/^dim\. 22 nov\. · 19h00 · 4 pizzas napolitaines de \d+\s?g$/));
+  await expect(page.locator('[data-bake-summary]')).toHaveText(L(/^Sun 22 Nov · 7:00pm · 4 × \d+ g$/,/^dim\. 22 nov\. · 19h00 · 4 × \d+\s?g$/)); // round 68 (owner, item 08): the title names the style
   await expect(page.locator('[data-recipe-when]')).toHaveCount(0);
   const whole=page.locator('[data-whole-dough]:visible'),stages=page.locator('[data-recipe-stages]:visible');
   await expect(whole).toBeVisible();await expect(stages).toBeVisible();

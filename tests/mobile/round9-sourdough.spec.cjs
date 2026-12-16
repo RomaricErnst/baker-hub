@@ -87,7 +87,7 @@ for(const lang of ['en','fr']){
    await open(page,storage(lang,{campRecords:rec,campDone:true}),Z('2026-11-20T09:00'),lang);
    await expect(page.locator('[data-live-bake]')).toHaveCount(2);
    await expect(page.locator('[data-live-bake]',{hasText:fr?'Rafraîchir avant le pétrissage':'Last feed before mixing'})).toHaveCount(0);
-   await expect(page.locator(`[data-live-bake="${MINE}"]`)).toContainText(fr?'Pétrir la pâte':'Start Dough');
+   await expect(page.locator(`[data-live-bake="${MINE}"]`)).toContainText(fr?'Pétrir':'Start Dough'); // round 67 (13): the step's short name
    await shot(page,`r9-home-after-tick-${lang}`);
   });
  });

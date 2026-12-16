@@ -31,7 +31,7 @@ async function checkKeyTimes(page,plan,fr){
  expect(keys.some(k=>/^starter-pre_mix/.test(k))).toBe(true);
  await expect(plan.locator('li[data-key-time="mix"]')).toContainText(fr?/Pétrir la pâte|pétrissage/:/Start Dough/);
  // No lane, strip, curve or slider on the Recipe.
- await expect(plan.locator('[data-bake-line], [data-line-ready], [data-line-starter], [data-starter-strip], svg path')).toHaveCount(0);
+ await expect(plan.locator('[data-bake-line], [data-line-ready], [data-line-starter], [data-starter-strip], svg:not([data-key-folds] svg) path')).toHaveCount(0); // round 67 (09): the folds' chevron is an icon, not a lane
  await expect(plan.getByRole('slider')).toHaveCount(0);
  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(page.viewportSize().width);
 }
