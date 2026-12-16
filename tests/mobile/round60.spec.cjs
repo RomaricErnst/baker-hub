@@ -89,7 +89,7 @@ for(const lang of ['en','fr']){
    // it is that card's own "Step done" ("Go to: Start Dough ↓" with the card on screen did nothing).
    await expect(page.locator('section[data-guide-phase="preparation"]:visible [id^="bake-step-"]').first()).toBeVisible();
    // Round 65 (T1): within the hour the button names it ("Go to: …"; the tap scrolls to its open card).
-   await expect(page.locator('[data-prep-next]:visible')).toHaveAccessibleName(fr?/^Aller à : Pétrir la pâte/:/^Go to: Start Dough/);
+   await expect(page.locator('[data-prep-next]:visible')).toHaveText(fr?'Étape suivante ↓':'Next step ↓'); // round 70 (A): within the hour, still a preview
    await reopenAt(page,SGT('2026-12-10T17:31'),fr);
    if(!(await page.locator('[data-prep-count-slot]').count()))await toSection(page,fr?/^Préparation/:/^Preparation/);
    await expect(page.locator('[data-prep-next]:visible').first()).toHaveAccessibleName(fr?/^Étape faite : /:/^Step done: Start Dough$/);

@@ -131,7 +131,7 @@ for(const lang of ['en','fr']){
    // Round 70 (10, owner): over-picked, the one brown button is the fix ("Remove 2 pizzas"); Shopping stays in "Your bake".
    await expect(page.locator('[data-fix-over-pick]')).toHaveText(L(/^Remove 2 pizzas/,/^Retirer 2 pizzas/));
    await page.locator('.bh-bake-navigator-trigger').first().tap();
-   await page.getByRole('dialog').getByRole('button',{name:L(/^Shopping/,/^Courses/)}).first().tap();
+   await page.getByRole('dialog').getByRole('button',{name:L(/^Shopping/,/^Liste de courses|^Courses/)}).first().tap();
    // The shopping list says it again, with the one-tap fix.
    const coverage=page.locator('[data-testid="selection-coverage"]:visible');
    await expect(coverage).toContainText(L('Toppings for 6 pizzas: more than your 4 dough balls.','Garnitures pour 6 pizzas : plus que les 4 pâtons prévus.'));
