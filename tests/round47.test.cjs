@@ -126,7 +126,7 @@ test('5: folded rows, the flour page kept, saved at once; the base flour drawn o
 });
 
 test('6: the late question is on the step; Baking & serving opens on the bar\'s step', () => {
-  assert.match(guide, /const lateHere = overview && open && !done && !preview && !!onDoneAt && !!lateQuestion/);
+  assert.match(guide, /const lateHere = overview && open && !done && !preview && !planPreview && !!onDoneAt && !!lateQuestion/); // round 70 (A): never in a preview
   // The late timed step is the one the list opens, so its question is in view.
   assert.match(guide, /const step = lateTimedStep \|\| \(guideMark \?/);
   assert.match(guide, /'Have you mixed the dough\?'/);
