@@ -73,7 +73,7 @@ for(const lang of ['en','fr']){
  });
  test(`${lang}: Pizzas: the task in the heading, style and Filters fixed, one active row, the name above the photo`,async({page})=>{
   await boot(page,{at:SGT('2026-12-15T22:38'),lang,store:roman});await resume(page,fr);
-  await toSection(page,/^Pizzas/);
+  await toSection(page,/^(Pizzas|Pizza menu|Carte des pizzas)/) /* round 73 (3) */;
   await expect(page.getByRole('heading',{name:fr?'Choisissez 2 pizzas':'Choose 2 pizzas',exact:true})).toBeVisible();
   await expect(page.locator('[data-create-pizza]')).toHaveText(fr?'+ Créer':'+ Create');
   const ctl=page.locator('[data-filter-controls] button');await expect(ctl).toHaveCount(2);
