@@ -872,3 +872,9 @@ html.bh-large-text .bh-bar-short { display: none !important; }
 /* Round 71: Generate sits higher on this screen; a scroll margin of the bottom bar's height plus a little keeps it clear of
    the bar without scrolling a page that already shows it (the 160 px of .bh-step-page buttons scrolled it 29 px). */
 .bh-step-page [data-generate-recipe] { scroll-margin-bottom:calc(var(--bh-bottom-bar,80px) + 16px); }
+
+/* Round 74: public pages' folds (details/summary, no script): the chevron turns when open. */
+details.bh-fold > summary { list-style: none; }
+details.bh-fold > summary::-webkit-details-marker { display: none; }
+details.bh-fold[open] > summary .bh-fold-chevron { transform: rotate(90deg); }
+details.bh-fold > summary:focus-visible { outline: 2px solid var(--terra); outline-offset: 2px; }

@@ -3,7 +3,7 @@
 // its equivalent hours at 25 °C on its own temperature path (app/utils/yeastModel.ts), and its
 // dose divided by the medium and rise factors, before and after its source's own level
 // (docs/yeast-model/fit3-results.json offsets). tests/yeast-model.test.cjs rebuilds it and
-// fails if app/[locale]/about/yeastCollapse.json differs.
+// fails if app/[locale]/how-it-works/yeastCollapse.json differs.
 //   node scripts/yeast-collapse-data.cjs            (writes the file)
 //   require('./scripts/yeast-collapse-data.cjs').build()   (returns the object)
 const fs = require('node:fs');
@@ -12,7 +12,7 @@ require('../tests/load-production.cjs');
 const m = require('../app/utils/yeastModel.ts');
 
 const ROOT = path.join(__dirname, '..');
-const OUT = path.join(ROOT, 'app/[locale]/about/yeastCollapse.json');
+const OUT = path.join(ROOT, 'app/[locale]/how-it-works/yeastCollapse.json');
 const GROUP = { rt_mild: 'room', hot: 'hot', cold: 'cold', biga: 'pref', poolish_rt: 'pref', poolish_fridge: 'pref' };
 const round = (x, s = 3) => Number(x.toPrecision(s));
 

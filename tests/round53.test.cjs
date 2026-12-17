@@ -12,7 +12,7 @@ require.extensions['.ts'] = compile; require.extensions['.tsx'] = compile;
 const u = require('../app/utils.ts');
 const read = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
 const picker = read('app/components/SchedulePicker.tsx'), page = read('app/[locale]/page.tsx'), guide = read('app/components/BakeGuide.tsx');
-const about = read('app/[locale]/about/AboutClient.tsx');
+const about = read('app/[locale]/how-it-works/HowItWorksDetail.tsx');
 const H = 3600000;
 const at = s => new Date(s + '+08:00');
 
@@ -78,7 +78,7 @@ test('same-day levain: a fallback pass after every cold pass, a last lever for s
 });
 
 test('About states the same-day plan with its numbers and sources', () => {
-  const en = about.slice(0, about.indexOf("pageSubtitle: 'Comment ça marche")), fr = about.slice(about.indexOf("pageSubtitle: 'Comment ça marche"));
+  const en = about.slice(0, about.indexOf('  fr: {')), fr = about.slice(about.indexOf('  fr: {')); // round 74: How it works holds the text
   a.equal(u.SAME_DAY_LEVAIN_MIN_C, 26);
   a.equal(Math.round(u.sourdoughBulkH('pain_levain', 30)), 3); a.equal(Math.ceil(u.sourdoughBulkH('pain_levain', 26)), 4);
   a.ok(en.includes('In a kitchen at 26 °C or more, when no plan with the fridge fits your bake, the levain dough can be mixed and baked the same day, all at room temperature'));

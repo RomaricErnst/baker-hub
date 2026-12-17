@@ -3,6 +3,7 @@ import { PREFERMENT_TYPES, isLevainStyle, type PrefermentType } from '../data';
 import { useTranslations, useLocale } from 'next-intl';
 import DecisionList from './DecisionList';
 import React, { useEffect, useState } from 'react';
+import { markPageBack } from '../lib/pageBack';
 
 interface PrefermentPickerProps {
   // null means the step has not been settled yet — nothing is highlighted and
@@ -111,6 +112,8 @@ export default function PrefermentPicker({
                         : (fr ? '30 % : davantage de farine mûrit à l’avance ; essayez lorsque vous reconnaissez un poolish prêt.' : '30%: more flour matures ahead; try once you can recognise a ripe poolish.')}</li>
                     </ul>}
                     <p>{fr ? 'Augmentez progressivement ; plus n’est pas forcément mieux.' : 'Increase gradually; more is not always better.'}</p>
+                    {/* Round 74: the guide to both preferments, a public page; Back returns to this step. */}
+                    <p style={{ margin: 0 }}><a data-preferment-guide href={fr ? '/fr/biga-and-poolish' : '/biga-and-poolish'} onClick={() => markPageBack()} style={{ display: 'inline-flex', alignItems: 'center', minHeight: 44, color: 'var(--terra)', textDecoration: 'underline', textUnderlineOffset: 3 }}>{fr ? 'Biga et poolish, en détail →' : 'Biga and poolish, in full →'}</a></p>
                   </details>
                   {flourPct !== undefined && flourPct !== suggestedFlourPct && <button type="button" onClick={() => onFlourPctChange(undefined)} style={{ minHeight: 44, background: 'transparent', border: 0, color: 'var(--terra)', textDecoration: 'underline', cursor: 'pointer' }}>{fr ? 'Revenir à la suggestion' : 'Reset to suggestion'}</button>}
                   </div>}

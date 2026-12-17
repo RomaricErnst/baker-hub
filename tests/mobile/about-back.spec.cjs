@@ -56,9 +56,7 @@ for(const locale of ['en','fr'])test(`${locale}: About from the menu keeps its B
  // 1. Header Back after scrolling.
  await openFromMenu(page,about,'about');
  await expect(page.getByRole('heading',{level:1,name:about})).toBeVisible();
- // Open the long science sections, then scroll: the header's Back stays on screen.
- await page.getByRole('button',{name:fr?'Le moteur de levain':'The sourdough engine'}).tap();
- await page.getByRole('button',{name:fr?'Le moteur de levure':'The yeast engine'}).tap();
+ // Round 74: About is short (the science moved to How Baker Hub calculates); scroll to its end: the header's Back stays on screen.
  await scrollToEnd(page);
  await (await headerBackReachable(page,fr)).tap();
  await expect(page.locator('.bh-navigator-current')).toContainText(preparation);
@@ -84,11 +82,12 @@ for(const locale of ['en','fr'])test(`${locale}: About from the menu keeps its B
  expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('bh_session_v1')).bakeName)).toBe('About audit');
 });
 
-for(const locale of ['en','fr'])test(`${locale}: About opened directly goes home from Back, and its folded maths stay folded`,async({page})=>{
+// Round 74: the yeast engine is a fold of How Baker Hub calculates (the science moved there from About).
+for(const locale of ['en','fr'])test(`${locale}: How Baker Hub calculates opened directly goes home from Back, and its folded maths stay folded`,async({page})=>{
  const fr=locale==='fr';
  await page.route('http://127.0.0.1:54321/**',r=>r.fulfill({status:401,contentType:'application/json',body:'{}'}));
- await page.goto(fr?'/fr/about':'/about');
- await page.getByRole('button',{name:fr?'Le moteur de levure':'The yeast engine'}).tap();
+ await page.goto(fr?'/fr/how-it-works':'/how-it-works');
+ await page.locator('details.bh-fold > summary',{hasText:fr?'Le moteur de levure':'The yeast engine'}).tap();
  // Plain explanation and table visible; equations under The maths.
  await expect(page.getByRole('cell',{name:fr?'0,11':'0.11',exact:true})).toBeVisible();
  const maths=page.locator('details[data-yeast-maths]').first();

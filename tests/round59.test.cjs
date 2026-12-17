@@ -140,7 +140,7 @@ test('photos: one per pizza for the style, listed by the generated manifest, nev
 });
 
 test('About states the rule with the engine\'s numbers (EN and FR); Maestro reads the style and the rule',()=>{
-  const about=read('app/[locale]/about/AboutClient.tsx');
+  const about=read('app/[locale]/how-it-works/HowItWorksDetail.tsx');
   const q=h=>({1.5:'1½',1.75:'1¾',2:'2',2.25:'2¼',2.5:'2½',2.75:'2¾',3:'3',3.5:'3½',4:'4'})[h];
   const c=T=>q(utils.ballTimeOut('neapolitan',T).targetH),k=T=>q(utils.ballTimeOut('contemporary',T).targetH);
   a.ok(about.includes(`the classic ${c(18)} hours before the bake at 18 °C, ${c(20)} at 20 °C, ${c(24)} at 24 °C, ${c(28)} at 28 °C, ${c(32)} at 32 °C; the contemporary ${k(18)}, ${k(20)}, ${k(24)}, ${k(28)} and ${k(32)}.`));

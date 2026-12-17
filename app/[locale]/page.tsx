@@ -1490,6 +1490,7 @@ export default function Home() {
   // réappliquer. Un ref, parce que l'effet de rejeu doit le lire avant le
   // prochain rendu ; authTick le réveille, un ref seul ne rend pas.
   const restoreSettledRef = useRef(false);
+  const entryStyleRef = useRef<StyleKey|null>(null);
   const [authTick, setAuthTick] = useState(0);
   // Incremente a chaque restauration : dit au selecteur de pizzas de relire
   // les quantites, que son etat interne ne peut pas deviner tout seul.
@@ -1848,14 +1849,20 @@ export default function Home() {
   useEffect(() => {
     const session = loadSession();
     const entryUrl = new URL(location.href);
-    if(entryUrl.searchParams.get('make')==='pizza'){
-      entryUrl.searchParams.delete('make');
+    // Round 74: the public guides link into a family's style page (`make=pizza|bread`), and may name the style to
+    // preselect (`style=neapolitan`, `style=pain_levain`): it is selected on that page, the baker still continues.
+    const make=entryUrl.searchParams.get('make');
+    if(make==='pizza'||make==='bread'){
+      const wanted=entryUrl.searchParams.get('style');
+      entryUrl.searchParams.delete('make');entryUrl.searchParams.delete('style');
       history.replaceState(history.state,'',entryUrl);
-      if(session?.bakeType==='pizza' && !session.recipeGenerated && !session.execution && !session.mixExecution){
+      const style=wanted&&wanted in ALL_STYLES&&(make==='pizza')===(wanted in PIZZA_STYLES)?wanted as StyleKey:null;
+      if(!style&&session?.bakeType===make && !session.recipeGenerated && !session.execution && !session.mixExecution){
         applySession(session);
         setActiveTab('batch');setBatchView('style');
       }else{
-        void selectBakeType('pizza');
+        entryStyleRef.current=style;
+        void selectBakeType(make);
       }
       restoreSettledRef.current=true;
       setAuthTick(t=>t+1);
@@ -4346,6 +4353,15 @@ export default function Home() {
     }
     // Stay on the chooser until the baker confirms with Continue.
   }
+  // Round 74: a guide's link names the style (see the entry effect): once its family's fresh bake is on screen,
+  // the style is selected there, as a tap on its card would; the ref clears when it shows.
+  useEffect(() => {
+    const sk = entryStyleRef.current;
+    if (!sk) return;
+    if (styleKey === sk) { entryStyleRef.current = null; return; }
+    if (bakeType && !styleKey && bakeType === (sk in PIZZA_STYLES ? 'pizza' : 'bread')) selectStyle(sk);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [bakeType, styleKey]);
 
   // Reset after React has committed the destination, including changes that
   // stay on the same route (quantity, mode, equipment and individual steps).
@@ -7375,7 +7391,7 @@ export default function Home() {
       {rows.map(row=><div key={row.key} data-why-row={row.key}><dt style={{fontWeight:650,color:'var(--char)'}}>{row.lead}</dt><dd style={{margin:0}}>{row.text}</dd></div>)}
     </dl>
     {recipeGuardLine&&recipeGuardLine!=='customize'&&<p data-recipe-guard style={{margin:'10px 0 0'}}>{recipeGuardLine}</p>}
-    <p style={{margin:'10px 0 4px'}}><a data-why-how href={fr?'/fr/about':'/about'} onClick={()=>markPageBack()} style={{display:'inline-flex',alignItems:'center',minHeight:44,color:'var(--terra)',textDecoration:'underline',textUnderlineOffset:3}}>{fr?'Comment Baker Hub calcule →':'How Baker Hub calculates →'}</a></p>
+    <p style={{margin:'10px 0 4px'}}><a data-why-how href={fr?'/fr/how-it-works':'/how-it-works'} onClick={()=>markPageBack()} style={{display:'inline-flex',alignItems:'center',minHeight:44,color:'var(--terra)',textDecoration:'underline',textUnderlineOffset:3}}>{fr?'Comment Baker Hub calcule →':'How Baker Hub calculates →'}</a></p>
   </details></>;
 })()}
 {(()=>{const last=lastTimeParts(previousRating,previousNote,fr);return last&&<p data-previous-note style={{margin:'8px 0 0',fontSize:15,color:'var(--ash)'}}><strong>{last.lead}</strong>{last.text}</p>;})()}
@@ -7446,6 +7462,7 @@ export default function Home() {
                     <thead><tr><th scope="col" style={{textAlign:'left'}}><span className="bh-visually-hidden">{fr?'Élément':'Item'}</span></th><th scope="col" style={{textAlign:'left',fontWeight:600,padding:'0 8px 4px 0'}}>Naples</th><th scope="col" style={{textAlign:'left',fontWeight:600,paddingBottom:4}}>{fr?'Votre fournée':'Your bake'}</th></tr></thead>
                     <tbody>{rows.map(row=><tr key={row.key} data-adaptation={row.key} style={{borderTop:'1px solid var(--border)'}}><th scope="row" style={{textAlign:'left',fontWeight:600,padding:'6px 8px 6px 0',verticalAlign:'top'}}>{row.label}</th><td style={{padding:'6px 8px 6px 0',verticalAlign:'top'}}>{row.naples}</td><td style={{padding:'6px 0',verticalAlign:'top',color:'var(--char)'}}>{row.here}</td></tr>)}</tbody>
                   </table>
+                  <p style={{margin:'0 0 6px'}}><a data-neapolitan-guide href={fr?'/fr/neapolitan-pizza':'/neapolitan-pizza'} onClick={()=>markPageBack()} style={{display:'inline-flex',alignItems:'center',minHeight:44,color:'var(--terra)',textDecoration:'underline',textUnderlineOffset:3}}>{fr?'La pizza napolitaine à la maison →':'Neapolitan pizza at home →'}</a></p>
                 </details>;})()}:undefined} />
               <BottomActions className="bh-batch-actions bh-style-confirm">
                 <button type="button" className="bh-back-action" onClick={backToProducts}><BackLabel text={fr?'Étape précédente':'Previous step'}/></button>

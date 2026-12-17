@@ -100,7 +100,7 @@ test('levain loaves are unchanged: out with the preheat', () => {
 });
 
 test('About states the country loaves\' apprêt with the engine\'s numbers', () => {
-  const src = fs.readFileSync(require.resolve('../app/[locale]/about/AboutClient.tsx'), 'utf8');
+  const src = fs.readFileSync(require.resolve('../app/[locale]/how-it-works/HowItWorksDetail.tsx'), 'utf8');
   a.ok(src.includes('no longer than what 1¼ hours at 24 °C is worth, about 1¾ hours at 20 °C, 2 at 18 °C, 2½ at 16 °C'));
   a.ok(src.includes('pas plus long que ce que valent 1 h 15 à 24 °C, environ 1 h 45 à 20 °C, 2 heures à 18 °C, 2 h 30 à 16 °C'));
   a.ok(src.includes('A shaped loaf kept in the fridge comes out about 2½ hours before the bake at 20 °C'));

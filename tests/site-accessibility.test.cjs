@@ -52,7 +52,8 @@ test('busy-time chip hours and About diet chips are readable',()=>{
   // Sage text on the 12% sage chip of the About page.
   const chip='#'+[0x6B,0x7A,0x5A].map((c,i)=>Math.round(0.12*c+0.88*parseInt(token('cream').slice(1+2*i,3+2*i),16)).toString(16).padStart(2,'0')).join('');
   assert.ok(ratio(token('sage-text'),chip)>=4.5,`sage-text on chip ${ratio(token('sage-text'),chip).toFixed(2)}`);
-  const about=fs.readFileSync(path.join(__dirname,'../app/[locale]/about/AboutClient.tsx'),'utf8');
+  // Round 74: the dietary chips moved with the pizzas section to the pizza party guide.
+  const about=fs.readFileSync(path.join(__dirname,'../app/[locale]/pizza-party/content.tsx'),'utf8');
   assert.match(about,/bg="rgba\(107,122,90,0\.12\)" color="var\(--sage-text\)"/);
 });
 

@@ -63,7 +63,7 @@ for(const lang of ['en','fr']){
   await expect(why.locator('[data-oven-customize]')).toHaveCount(0); // said once, above
   const how=why.locator('[data-why-how]');
   await expect(how).toHaveText(L('How Baker Hub calculates →','Comment Baker Hub calcule →'));
-  await expect(how).toHaveAttribute('href',fr?'/fr/about':'/about');
+  await expect(how).toHaveAttribute('href',fr?'/fr/how-it-works':'/how-it-works'); // round 74: the science page
   await noOverflow(page);
  });
 

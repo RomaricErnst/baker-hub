@@ -5,14 +5,16 @@ const path=require('node:path');
 const read=p=>fs.readFileSync(path.join(__dirname,'..',p),'utf8');
 
 test('About describes the kitchen screen and the current menu entry',()=>{
-  const about=read('app/[locale]/about/AboutClient.tsx');
+  const about=read('app/[locale]/how-it-works/HowItWorksDetail.tsx');
   assert.doesNotMatch(about,/assumes a kitchen around 22|suppose une cuisine autour de 22|a kitchen around 22°C, a standard|cuisine autour de 22 °C, farine/);
   assert.doesNotMatch(about,/My preferences|Mes préférences/);
   assert.match(about,/Kitchen preferences/); assert.match(about,/Préférences de cuisine/);
-  assert.match(about,/Every bake asks for your kitchen temperature/);
-  assert.match(about,/Chaque fournée vous demande la température de votre cuisine/);
-  assert.match(about,/promise: 'Tell Baker Hub when you want to eat/);
-  assert.match(about,/promise: 'Dites à Baker Hub quand vous voulez manger/);
+  // Round 74: the kitchen screen and the promise are on the short About page; the rest of the science on How it works.
+  const short=read('app/[locale]/about/content.tsx');
+  assert.match(short,/Every bake asks for your kitchen temperature/);
+  assert.match(short,/Chaque fournée vous demande la température de votre cuisine/);
+  assert.match(short,/promise: 'Tell Baker Hub when you want to eat/);
+  assert.match(short,/promise: 'Dites à Baker Hub quand vous voulez manger/);
   // The menu label the page quotes is the one the header really shows.
   const header=read('app/components/Header.tsx');
   assert.match(header,/'Préférences de cuisine' : 'Kitchen preferences'/);
@@ -37,7 +39,7 @@ test('Privacy and Terms are reachable from the menu and beside sign-in',()=>{
 });
 
 test('About uses the app’s own names, the plan card and the starter screen, and no leftover English in French',()=>{
-  const about=read('app/[locale]/about/AboutClient.tsx');
+  const about=read('app/[locale]/how-it-works/HowItWorksDetail.tsx');
   const fr=about.slice(about.indexOf('  fr: {'));
   // One path: customizing is optional, never a "mode".
   assert.doesNotMatch(about,/Mode Avancé|mode Avancé|l’Avancé|mode Custom|Simple mode|Custom mode|In Custom|Mode Simple|mode Simple|mode Personnalisé|two modes|deux modes|both modes/);

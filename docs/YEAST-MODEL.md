@@ -195,7 +195,7 @@ Phase 1 asked whether the engine's cooling trajectory counted warm hours twice. 
 | Bake from the fridge | `bakeFromFridgeOption` (the usual plan's dose, read on the variant's path) |
 | Suggested other bake times | `fermentationBudget(1.5, …)` (can even the ceiling make it?) |
 | Recipe "how was this calculated" | `YeastHelper` |
-| About page | `app/[locale]/about/yeastModelSection.tsx` (EN, FR) |
+| About page | `app/[locale]/how-it-works/yeastModelSection.tsx` (EN, FR) |
 
 Schedules do not depend on the dose (they come from the style's hours), so plan structure is unchanged except where a dose feeds a decision: the inversion for an entered amount, the poolish levers, the bake-from-fridge offer and the suggestion filter.
 
