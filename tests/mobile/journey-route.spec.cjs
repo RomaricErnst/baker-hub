@@ -56,7 +56,7 @@ for(const fr of [false,true])test(`${fr?'fr':'en'}: the whole route, without det
  // Sections in order: Recipe → (Pizzas, optional) → Shopping list → Preparation; each bar goes back one and on to the next.
  const companion=page.locator('[data-companion-action]:visible');
  await page.locator('[data-add-fillings]:visible').tap();
- await expect(page.locator('.bh-navigator-current')).toContainText('Pizzas');
+ await expect(page.locator('.bh-navigator-current')).toContainText(/Pizzas|Pizza menu|Carte des pizzas/);
  // Back reads "‹ Recipe" and keeps "Back to Recipe" as its name (14 Nov 2026).
  await expect(companion.getByRole('button')).toHaveCount(2);
  await expect(companion.getByRole('button').first()).toHaveAccessibleName(L('Back to Recipe','Retour à la recette'));

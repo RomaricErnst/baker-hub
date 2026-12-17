@@ -72,7 +72,8 @@ for(const lang of ['en','fr']){
   await expect(page.locator('[data-recipe-plan]')).toBeVisible({timeout:60000});
   await page.waitForTimeout(800);
   // (7) No oven named that was not chosen. Round 72 (7): for a Simple pizza in the assumed oven the line points to Customize.
-  await expect(page.locator('[data-recipe-guard]')).toHaveText(L('Using a pizza oven? Customize','Un four à pizza ? Personnaliser'));
+  await page.locator('[data-why-recipe]:not([open]) summary').first().tap().catch(()=>{}); /* round 73 (1): the line sits inside "Why this recipe?" */
+  await expect(page.locator('[data-recipe-guard]')).toHaveText(L('Using a pizza oven? Customize','Un four à pizza\u00a0? Personnaliser'));
   // (4) The yeast line reads the type with its chevron; the sheet offers the three yeasts with their amounts.
   const plan=await page.locator('[data-recipe-plan]').innerText();
   const before=await session(page);
@@ -124,6 +125,7 @@ for(const lang of ['en','fr']){
   await expect(page.locator('[data-oven-customize]')).toHaveCount(0);
   await page.locator('.bh-bake-navigator-trigger').first().tap();
   await page.getByRole('dialog').getByRole('button',{name:fr?/^Recette/:/^Recipe/}).first().tap();
+  await page.locator('[data-why-recipe]:not([open]) summary').first().tap().catch(()=>{}); /* round 73 (1): the line sits inside "Why this recipe?" */
   const hint=page.locator('[data-oven-customize]');
   await expect(hint).toHaveText(L('Customize','Personnaliser'),{timeout:15000});
   await hint.evaluate(b=>b.click());

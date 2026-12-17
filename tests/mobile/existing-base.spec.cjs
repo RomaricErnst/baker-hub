@@ -172,6 +172,6 @@ test('pizza shortcut opens the catalogue and lets the baker switch back to makin
  await page.getByRole('link',{name:'Faire ma pâte',exact:true}).tap();
  await expect(page.getByRole('heading',{name:'Quel style de pizza ?'})).toBeVisible();
  await page.locator('.bh-bake-navigator-trigger').tap();
- await page.getByRole('button',{name:'Pizzas',exact:true}).tap();
+ await page.getByRole('button',{name:/^(Pizzas|Pizza menu|Carte des pizzas)$/}) /* round 73 (3): "Pizza menu" for several pizzas */.tap();
  await expect(page.getByRole('heading',{name:'Quelles pizzas ?'})).toBeVisible();
 });
