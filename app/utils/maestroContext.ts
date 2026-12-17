@@ -149,6 +149,8 @@ export interface MaestroContextInput {
   /** The plan's starter steps (round 32, item 4: on the Mix step "When is my next feed?" was answered "the plan doesn't
    *  schedule a feed" while the plan had "Last feed before mixing Fri 7:45am"; only the feed step's own text carried it). */
   starterSteps?: ReadonlyArray<{ kind: string; time: Date | string | number; feedingRatio?: number }>;
+  /** Round 72 (2): one final feed for two bakes: where its starter goes (the Recipe's and Preparation's list). */
+  sharedFeed?: { total: number; dests: ReadonlyArray<{ label: string; grams: number }> } | null;
   /** The moment of the question, for the steps' "(today)"/"(in 2 days)". */
   now?: Date;
 }
@@ -225,7 +227,7 @@ export function buildMaestroContext(input: MaestroContextInput): string | undefi
 
   // How the plan puts the pizza in the oven: a tray in a home oven is the baking-paper way, no peel.
   const method = ovenType === 'home_oven_standard'
-    ? '\nOVEN METHOD: the plan tops each pizza on baking paper, slides it onto the hot tray and pulls the paper out after about 2 minutes, once the base has set; there is no peel or stone. Never suggest the grill/broiler while the paper is in. Advise with that method.'
+    ? '\nOVEN METHOD: the plan tops each pizza on baking paper, slides it onto the hot tray and pulls the paper out after about 2 minutes, once the base has set (baking paper only if rated for the oven’s heat, else the pizza slides on without it); there is no peel or stone. Never suggest the grill/broiler while the paper is in. Advise with that method.'
     : '';
 
   // Round 59: the contemporary Neapolitan's own handling, and the balls' time out of the fridge (ballTimeOut in utils.ts).
@@ -242,11 +244,12 @@ export function buildMaestroContext(input: MaestroContextInput): string | undefi
     .sort((a, b) => +new Date(a.time) - +new Date(b.time))
     .map(e => `${starterWords[e.kind]}${e.feedingRatio && e.kind !== 'fridge_in' && e.kind !== 'fridge_out' ? ` 1:${e.feedingRatio}:${e.feedingRatio}` : ''} ${maestroStepWhen(new Date(e.time), now, locale)}${+new Date(e.time) < +now ? ' (done or past)' : ''}`);
   const starterLine = recipe.sourdough && steps.length ? `\nSTARTER STEPS (the plan's own, in order; the next feed is the first one not past): ${steps.join('; ')}.` : '';
+  const sharedLine = recipe.sourdough && input.sharedFeed?.dests.length ? `\nSHARED FINAL FEED (one feed for two bakes): ${input.sharedFeed.total} g made; it goes: ${input.sharedFeed.dests.map(d => `${d.label} ${d.grams} g`).join(', ')}.` : '';
 
   return `Computed recipe estimates and settings, not measurements or proof of correctness.
 DOUGH: ${dough.join('; ')}.
 SCHEDULE: ${sched.join('; ')}.
-LEAVENING: ${leaven.join('; ')}.${starterLine}${method}${styleLine}${hydrationLine(styleKey, hydration)}${measuresLine(maestroMeasures({ recipe, prefermentType, locale, units, measure }))}
+LEAVENING: ${leaven.join('; ')}.${starterLine}${sharedLine}${method}${styleLine}${hydrationLine(styleKey, hydration)}${measuresLine(maestroMeasures({ recipe, prefermentType, locale, units, measure }))}
 ${readerLine(locale, units)}
 Actual dough condition and equipment may differ from these estimates.`;
 }

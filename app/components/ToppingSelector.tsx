@@ -218,6 +218,8 @@ interface Props {
   tallyInBar?:boolean;
   /** Over-picked: one tap sets the dough balls to the pizzas chosen (round 26, H6). */
   onAddBalls?: (count: number) => void;
+  /** Round 72 (5): another page's "Remove 1 pizza" with different pizzas picked (the tap's time): open the choice here. */
+  removeRequest?: number;
   directSelectionReturn?:boolean;
   active?:boolean;
   baseReady?:boolean;
@@ -1414,7 +1416,7 @@ export function shoppingSpoonNote(note: string | undefined, fr: boolean): string
   return spoon ? `${spoon[1]} ${fr ? 'par pizza' : 'per pizza'}` : note;
 }
 
-export default function ToppingSelector({ locale, numItems, activePill, onPillChange, t, styleKey, controlledQtys, onQtysChange, hidePillBar, onStyleChange, activeStyleKey, onStyleKeyChange, doughConfigured, onGoToMyDough, recipeIngredients,onSelectionBack,onBackToRecipe, shoppingBackLabel,onSelectionDone,selectionDoneLabel, selectionBackLabel,selectionForward,skipLabel,countKnown=true,tallyInBar=false,directSelectionReturn=false,active=true,storagePrefix="bh",baseReady=false,onAddBalls }: Props) {
+export default function ToppingSelector({ locale, numItems, activePill, onPillChange, t, styleKey, controlledQtys, onQtysChange, hidePillBar, onStyleChange, activeStyleKey, onStyleKeyChange, doughConfigured, onGoToMyDough, recipeIngredients,onSelectionBack,onBackToRecipe, shoppingBackLabel,onSelectionDone,selectionDoneLabel, selectionBackLabel,selectionForward,skipLabel,countKnown=true,tallyInBar=false,directSelectionReturn=false,active=true,storagePrefix="bh",baseReady=false,onAddBalls,removeRequest }: Props) {
   const l = locale as 'en' | 'fr';
 
   // On-screen keyboard detection — position:fixed bottom bars anchor to the
@@ -1502,7 +1504,8 @@ export default function ToppingSelector({ locale, numItems, activePill, onPillCh
     }
   };
 
-  const setAllQtys = (next: Qty) => { if (controlledQtys !== undefined) onQtysChange?.(next); else setInternalQtys(next); };
+  // A whole selection set at once leaves no "Marinara added, 2 of 1" behind (round 72 (5)).
+  const setAllQtys = (next: Qty) => { setPickAnnounce(''); if (controlledQtys !== undefined) onQtysChange?.(next); else setInternalQtys(next); };
 
   // Summary open
   const [sumOpen, setSumOpen] = useState(false);
@@ -1528,6 +1531,16 @@ export default function ToppingSelector({ locale, numItems, activePill, onPillCh
   const [ingredientSections, setIngredientSections] = useState<Record<string, boolean>>({});
   const [pizzaCourse, setPizzaCourse] = useState<'savoury' | 'sweet'>('savoury');
   const [summarySheetOpen, setSummarySheetOpen] = useState(false);
+  // Round 72 (5): over-picked with different pizzas, the baker chooses which to remove in the selection sheet ("Choose which
+  // pizza to remove", − 1 + per pizza); the same pizza picked twice is trimmed at once (the last chosen first).
+  const [removeChoice, setRemoveChoice] = useState(false);
+  const dietMisses = filter.dietary.length ? Object.entries(qtys).filter(([id, q]) => q > 0 && (() => { const p = getPizzaById(id); return !!p && !filter.dietary.every(d => p.dietary.includes(d)); })()).reduce((a, [, q]) => a + q, 0) : 0;
+  const removeExtra = () => { if (Object.values(qtys).filter(q => q > 0).length > 1) { setRemoveChoice(true); setSummarySheetOpen(true); } else setAllQtys(trimPicks(qtys, numItems)); };
+  const overBy = Math.max(0, Object.values(qtys).reduce((a, b) => a + b, 0) - numItems);
+  const summaryTitle = removeChoice && overBy > 0 ? (l === 'fr' ? (overBy > 1 ? `Choisissez les ${overBy} pizzas à retirer` : 'Choisissez la pizza à retirer') : (overBy > 1 ? `Choose which ${overBy} pizzas to remove` : 'Choose which pizza to remove')) : (l === 'fr' ? 'Mes pizzas' : 'My pizzas');
+  // The request is the tap's time: a selector mounted by that tap opens the choice; one mounted later does not.
+  const seenRemoveRequest = useRef(0);
+  useEffect(() => { if (!removeRequest || removeRequest === seenRemoveRequest.current || Date.now() - removeRequest > 5000) return; seenRemoveRequest.current = removeRequest; setRemoveChoice(true); setSummarySheetOpen(true); }, [removeRequest]);
   const summaryDialogRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!summarySheetOpen) return;
@@ -1558,7 +1571,7 @@ export default function ToppingSelector({ locale, numItems, activePill, onPillCh
   const dragFrom = useRef<number | null>(null);
 
   const closeSummary = () => {
-    setSummarySheetOpen(false);
+    setSummarySheetOpen(false); setRemoveChoice(false);
     setDragY(d => ({ ...d, summary: 0 }));
   };
   const closeFilterSheet = () => {
@@ -1797,7 +1810,10 @@ export default function ToppingSelector({ locale, numItems, activePill, onPillCh
           </div>
           {/* One line under the title once pizzas are picked: a short tally (the full list is in the selection sheet). */}
           {!(countKnown&&totalQty===0)&&<p data-pizza-count style={{margin:'0 0 12px',fontSize:14,lineHeight:1.45,color:'var(--ash)'}}>
-            {totalQty===0||(tallyInBar&&countKnown&&totalQty<=numItems)
+            {/* Round 72 (5): a dietary filter never removes a pizza already picked; one picked that the filter excludes is said
+                in the selection's place, with the way to review it. */}
+            {dietMisses>0 ? <><strong style={{color:'var(--char)'}}>{l==='fr'?(dietMisses>1?`${dietMisses} pizzas choisies ne correspondent pas à ce filtre`:'1 pizza choisie ne correspond pas à ce filtre'):(dietMisses>1?`${dietMisses} selected pizzas don’t match this filter`:'1 selected pizza doesn’t match this filter')}</strong>{' · '}<button type="button" data-diet-review onClick={()=>setSummarySheetOpen(true)} style={{minHeight:44,margin:'-12px 0',verticalAlign:'baseline',border:0,background:'none',color:'var(--terra)',textDecoration:'underline',textUnderlineOffset:2,padding:0,font:'inherit',cursor:'pointer'}}>{l==='fr'?'Revoir':'Review'}</button></>
+            : totalQty===0||(tallyInBar&&countKnown&&totalQty<=numItems)
               ? (!countKnown ? (l === 'fr' ? 'Choisissez vos pizzas : vous fixerez la quantité ensuite.' : 'Pick your pizzas; you’ll set how many next.')
                 : <>{l === 'fr' ? `Choisissez une pizza pour chacun de vos ${numItems} pâton${numItems > 1 ? 's' : ''}.` : `Pick one for each of your ${numItems} dough ball${numItems === 1 ? '' : 's'}.`}{totalQty>0&&<>{' '}<button type="button" data-see-selection onClick={()=>setSummarySheetOpen(true)} style={{minHeight:44,margin:'-12px 0',verticalAlign:'baseline',border:0,background:'none',color:'var(--terra)',textDecoration:'underline',textUnderlineOffset:2,padding:0,font:'inherit',cursor:'pointer'}}>{l === 'fr' ? 'Voir ma sélection' : 'See my selection'}</button></>}</>)
               : <><strong style={{color:'var(--char)'}}>{!countKnown ? (l === 'fr' ? `${totalQty} choisie${totalQty > 1 ? 's' : ''}` : `${totalQty} chosen`) : totalQty > numItems
@@ -1809,7 +1825,7 @@ export default function ToppingSelector({ locale, numItems, activePill, onPillCh
                     const lead=l==='fr'?`${totalQty} pizzas pour ${numItems} pâton${numItems>1?'s':''} : `:`${totalQty} pizzas for ${numItems} ball${numItems>1?'s':''}: `;
                     // Round 45 (10): both ways are one tap here; the bar keeps its usual way on (inform, never force).
                     const link={minHeight:44,margin:'-12px 0',verticalAlign:'baseline',border:0,background:'none',color:'var(--terra)',textDecoration:'underline',textUnderlineOffset:2,padding:0,font:'inherit',fontWeight:'inherit',cursor:'pointer'} as const;
-                    const trim=()=>setAllQtys(trimPicks(qtys,numItems));
+                    const trim=removeExtra;
                     return <span data-over-pick>{lead}{onAddBalls?<button type="button" data-add-balls onClick={()=>onAddBalls(totalQty)} style={link}>{addText}</button>:addText}{l==='fr'?' ou ':' or '}<button type="button" data-remove-extra onClick={trim} style={link}>{removeText}</button></span>;
                   })()
                 : l === 'fr' ? `${totalQty} sur ${numItems} choisie${totalQty > 1 ? 's' : ''}` : `${totalQty} of ${numItems} chosen`}</strong>{' · '}<button type="button" data-see-selection onClick={()=>setSummarySheetOpen(true)} style={{minHeight:44,margin:'-12px 0',verticalAlign:'baseline',border:0,background:'none',color:'var(--terra)',textDecoration:'underline',textUnderlineOffset:2,padding:0,font:'inherit',cursor:'pointer'}}>{l === 'fr' ? 'Voir ma sélection' : 'See my selection'}</button></>}
@@ -2448,7 +2464,7 @@ export default function ToppingSelector({ locale, numItems, activePill, onPillCh
           onBackToRecipe={onBackToRecipe}
           backLabel={shoppingBackLabel}
           active={active}
-          onTrimPicks={() => setAllQtys(trimPicks(qtys, numItems))}
+          onTrimPicks={removeExtra}
         />
 
         </>
@@ -2471,7 +2487,7 @@ export default function ToppingSelector({ locale, numItems, activePill, onPillCh
             style={{ position: 'fixed', inset: 0, background: 'rgba(43, 36, 32,0.52)', zIndex: 160 }}
           />
           <div
-            role="dialog" aria-modal="true" aria-label={l === 'fr' ? 'Mes pizzas' : 'My pizzas'}
+            role="dialog" aria-modal="true" aria-label={summaryTitle}
             ref={summaryDialogRef} tabIndex={-1}
             onKeyDown={e => {
               if (e.key === 'Escape') { e.stopPropagation(); closeSummary(); }
@@ -2493,7 +2509,7 @@ export default function ToppingSelector({ locale, numItems, activePill, onPillCh
             {sheetHandle('summary', closeSummary)}
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0 16px 12px', flexShrink: 0, borderBottom: '1px solid #F0EAE3' }}>
               <span style={SHEET_TITLE}>
-                {l === 'fr' ? 'Mes pizzas' : 'My pizzas'}
+                {summaryTitle}
               </span>
               <button onClick={closeSummary}
                 aria-label={l === 'fr' ? 'Fermer' : 'Close'}
@@ -2734,7 +2750,7 @@ export default function ToppingSelector({ locale, numItems, activePill, onPillCh
           {countKnown&&totalQty>numItems ? (()=>{
             const extra=totalQty-numItems;
             const cta=oneLineCta(l==='fr'?`Retirer ${extra} pizza${extra>1?'s':''}`:`Remove ${extra} pizza${extra>1?'s':''}`);
-            return <button type="button" data-fix-over-pick className={cta.className} aria-label={cta['aria-label']} onClick={()=>setAllQtys(trimPicks(qtys,numItems))} style={{...NEXT_CTA,width:'100%',minHeight:44}}>{cta.children}</button>;
+            return <button type="button" data-fix-over-pick className={cta.className} aria-label={cta['aria-label']} onClick={removeExtra} style={{...NEXT_CTA,width:'100%',minHeight:44}}>{cta.children}</button>;
           })() : selectionForward&&directSelectionReturn&&!selectionBackLabel ? (()=>{
             const cta=oneLineCta(selectionForward.label);
             return <button type="button" className={cta.className} aria-label={cta['aria-label']} onClick={selectionForward.onClick} style={{...NEXT_CTA,width:'100%',minHeight:44}}>{cta.children}</button>;

@@ -129,10 +129,13 @@ export default function PizzaParty({onCookBack, cookBackLabel, countKnown=true, 
   }, [numItems]);
 
   const showSelector = activeTab === 'pick' || activeTab === 'shop';
+  // Round 72 (5): "Remove 1 pizza" with different pizzas picked opens the choice on Pizzas; the same pizza twice is trimmed.
+  const [removeRequest, setRemoveRequest] = useState(0);
+  const removeExtra = () => { if (Object.values(qtys).filter(q => q > 0).length > 1) { setRemoveRequest(Date.now()); onTabChange('pick'); } else setQtys(q => trimPicks(q, numItems)); };
 
   return (
     <div>
-      {activeTab === 'prep' && <SelectionCoverage selected={Object.values(qtys).reduce((sum,n)=>sum+Math.max(0,n),0)} planned={numItems} locale={locale} onRemoveExtra={()=>setQtys(q=>trimPicks(q,numItems))} />}
+      {activeTab === 'prep' && <SelectionCoverage selected={Object.values(qtys).reduce((sum,n)=>sum+Math.max(0,n),0)} planned={numItems} locale={locale} onRemoveExtra={removeExtra} />}
       {slotNote && (
         <div style={{
           background: 'rgba(156, 130, 72,0.12)',
@@ -167,6 +170,7 @@ export default function PizzaParty({onCookBack, cookBackLabel, countKnown=true, 
           countKnown={countKnown}
           tallyInBar={tallyInBar}
           onAddBalls={onAddBalls}
+          removeRequest={removeRequest}
           storagePrefix={storagePrefix}
           locale={locale}
           numItems={numItems}
@@ -216,7 +220,7 @@ export default function PizzaParty({onCookBack, cookBackLabel, countKnown=true, 
         <BakeTab
           plannedPizzaCount={numItems} bakeTime={bakeTime}
           selectedPizzas={qtys}
-          onTrimPicks={()=>setQtys(q=>trimPicks(q,numItems))}
+          onTrimPicks={removeExtra}
           locale={locale}
           styleKey={pickStyleKey}
           bakeEventId={bakeEventId}

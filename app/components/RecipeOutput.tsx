@@ -13,6 +13,7 @@ import { RECIPE_VIEW_KEY, freshYeastMeasure, yeastSpoonDilution, cupsLine, cupsN
 import { useTranslations, useLocale } from 'next-intl';
 import { commercialDilution, type RecipeResult, type YeastResult, type YeastWarningKey } from '../utils';
 import { YEAST_TYPES, PREFERMENT_TYPES, MIXER_TYPES, FLOUR_DATA, type PrefermentType, type FlourBlend } from '../data';
+import StarterDestinations from './StarterDestinations';
 import { type UnitSystem, displayWeight, displayWeightSplit, displaySaltWeight, displayTemp, formatPercent, formatBakeDateTime, formatPlanClock, roundToQuarter, weightUnits, unitText } from '../utils/units';
 import PlanNav from './PlanNav';
 import WaterPreparation, { waterSplit, waterGuideLine, waterSteps, type WaterSource, type WaterSettingsProps } from './WaterPreparation';
@@ -284,7 +285,7 @@ function InfoCard({
 
 
 // ── Starter prep card ─────────────────────────
-type SharedFeedNote = { at: number; line: string; seed: number; flour: number; water: number; ratio: number; keep: number; otherName?: string;
+type SharedFeedNote = { at: number; seed: number; flour: number; water: number; ratio: number; keep: number; otherName?: string;
   /** Round 66: the leading bake's levain, which sizes the jar's feeds before the shared one on both bakes. */
   jarNeed?: { mid: number; max: number };
   /** Round 66: "the pizza dough", where this bake's levain goes. */
@@ -391,9 +392,7 @@ function StarterPrepCard({
   // Round 69 (04): where the levain goes: each dough's amount, then what stays in the jar (shared: both bakes, in bake order).
   const dests = sharedStarterFeed?.dests ?? [{ label: isFr ? 'Dans la pâte' : 'In the dough', grams: sourdough.starterGramsMid },
     { label: isFr ? 'Reste dans le bocal' : 'Keep in the jar', grams: starterLeft, keep: true as const }];
-  const destList = <div data-starter-amount style={{display:'grid',gridTemplateColumns:'minmax(0,1fr) auto',columnGap:12,rowGap:2,fontSize:15,color:'var(--char)'}}>
-    {dests.map(d => <div key={d.label} style={{display:'contents'}}><span data-starter-dest={d.keep ? 'keep' : 'dough'} style={{minWidth:0}}>{d.label}</span><span style={{fontWeight:600,fontVariantNumeric:'tabular-nums',textAlign:'right',whiteSpace:'nowrap'}}>{jarAmount(d.grams)}</span></div>)}
-  </div>;
+  const destList = <StarterDestinations dests={dests} amount={jarAmount}/>;
   const eventLabels: Record<string,string> = isFr
     ? {last_fed:'Dernier rafraîchi',refresh:'Rafraîchir',intermediate_refresh:'Rafraîchir',pre_mix:'Rafraîchi final',fridge_in:'Mettre au frigo',fridge_out:'Sortir du frigo',known_peak:'Pic observé / renseigné'}
     : {last_fed:'Last feed',refresh:'Feed',intermediate_refresh:'Feed',pre_mix:'Final feed',fridge_in:'Refrigerate',fridge_out:'Remove from fridge',known_peak:'Observed / stated peak'};
@@ -681,6 +680,9 @@ export default function RecipeOutput({
   // Round 57 (1): bassinage. The reserve (Water 2) is prepared with the rest at the water line's temperature and goes in
   // at the end of mixing, only if the dough holds.
   const reserve = result.waterReserve ?? 0;
+  // Round 72 (8): this batch's share of the reserve, as Preparation splits each batch (306 g = 268 + 38, 305 g = 268 + 37).
+  const finalMixWater = result.preferment ? result.preferment.finalWater : result.sourdough ? result.water - (result.sourdough.starterGramsMid - Math.round(result.sourdough.starterGramsMid / 2)) : result.water;
+  const batchReserve = reserve > 0 && finalMixWater > 0 ? Math.min(waterPerBatch, Math.round(reserve * waterPerBatch / finalMixWater)) : 0;
   const reserveLabel = locale === 'fr' ? 'Eau 2' : 'Water 2';
   const reserveIf = locale === 'fr' ? 'seulement si la pâte tient' : 'only if the dough holds';
   // Round 65 (review 09/10): two short numbered parts of the same water, the temperature (1, the water line) then the
@@ -1121,27 +1123,17 @@ export default function RecipeOutput({
 
       {/* ── Batch splitting callout ──────────────────────────────── */}
       {(needsBatches || effectiveBatches > 1) && (
-        <div style={{
-          background: '#F0EBE0',
-          border: '1.5px solid #9C8248',
-          borderRadius: '16px',
-          padding: '16px 20px',
-        }}>
-          {/* Header */}
-          <div style={{ display: 'flex', gap: '8px', alignItems: 'center', marginBottom: '8px' }}>
-            <span style={{ fontSize: '14px', fontWeight: 700, color: '#7A5A10', fontFamily: 'var(--font-ui)' }}>
-              {t('recipeOutput.largeBatchTitle')}
-            </span>
-          </div>
-          {/* Explanation */}
-          <div style={{ fontSize: '12px', color: '#5A4A10', lineHeight: 1.65, fontFamily: 'var(--font-ui)', marginBottom: '16px' }}>
+        // Round 72 (8): one quiet row that opens in place ("Mix in 2 batches ▾" / « Pétrir en 2 fois ▾ »); Preparation gives the
+        // batch amounts in full. The mixer's limit (round 70 (2)) is said inside.
+        <details data-mix-batches style={{ margin: 0 }}>
+          <summary className="bh-chevron" style={{ minHeight: 44, display: 'flex', alignItems: 'center', cursor: 'pointer', fontSize: 15, color: 'var(--terra)' }}>{locale === 'fr' ? `Pétrir en ${effectiveBatches} fois` : `Mix in ${effectiveBatches} batches`}</summary>
+          <div style={{ fontSize: '12px', color: '#5A4A10', lineHeight: 1.65, fontFamily: 'var(--font-ui)', margin: '4px 0 8px' }}>
             {hasPref
               // Round 70 (2): a mixer type does not tell its rated load: ask the baker to check it, per batch.
               ? <>{t('recipeOutput.largeBatchFinalDough', { weight: wStr(Math.round(batchDoughG / Math.max(1, effectiveBatches))), n: effectiveBatches })}</>
               : <>{t('recipeOutput.largeBatchTotal', { weight: wStr(Math.round(totalDoughG / Math.max(1, effectiveBatches))), n: effectiveBatches })}</>
             }
           </div>
-          <p>{locale === 'fr' ? `${effectiveBatches} pétrissée${effectiveBatches > 1 ? 's' : ''}` : `${effectiveBatches} mixing batch${effectiveBatches > 1 ? 'es' : ''}`}</p>
           {batchPlan.overCapacity && <p role="alert">{locale === 'fr' ? 'Cette pétrissée dépasse la capacité indiquée du pétrin.' : 'This batch exceeds the stated mixer capacity.'}</p>}
           {effectiveBatches > 1 && <label data-batch-picker style={{display:'inline-flex',alignItems:'center',gap:8,minHeight:44}}>{locale === 'fr' ? 'Afficher la pétrissée' : 'Show batch'} <select value={batchPlan.active} onChange={e=>setBatchIndex(Number(e.target.value))} style={{minHeight:44,minWidth:64,padding:'8px 10px',fontSize:16,border:'1px solid var(--border)',borderRadius:8,background:'var(--paper, #fff)',color:'var(--char)'}}>{Array.from({length:effectiveBatches},(_,i)=><option key={i} value={i}>{i+1} / {effectiveBatches}</option>)}</select></label>}
           {/* Per-batch breakdown */}
@@ -1169,7 +1161,7 @@ export default function RecipeOutput({
                   return { label: `${locale === 'fr' ? p.nameFr : p.name}${hasPref ? (locale === 'fr' ? ' (pâte finale)' : ' (final dough)') : ''}`, value: wStr(g), highlight: false, isTotal: false }; }).filter(row => row.value !== wStr(0));
               })(),
               // Round 70 (10): with Water 2 the batch's water reads as Preparation gives it, "268 g now · 38 g held back".
-              { label: hasPref ? t('recipeOutput.waterFinalDough') : t('recipe.water'), value: reserve > 0 ? (() => { const [held, now] = displayWeightSplit(Math.round(waterPerBatch), reserve / effectiveBatches, u, locale);
+              { label: hasPref ? t('recipeOutput.waterFinalDough') : t('recipe.water'), value: reserve > 0 ? (() => { const [held, now] = displayWeightSplit(Math.round(waterPerBatch), batchReserve, u, locale);
                   return locale === 'fr' ? `${now} maintenant · ${held} en réserve` : `${now} now · ${held} held back`; })() : wStr(Math.round(waterPerBatch)), highlight: false, isTotal: false },
               { label: t('recipe.salt'), value: sStr(Math.round(saltPerBatch)), highlight: false, isTotal: false },
               ...(yeastPerBatch !== null ? [{
@@ -1195,11 +1187,7 @@ export default function RecipeOutput({
               </div>
             ))}
           </div>
-          {/* Footer note */}
-          <div style={{ fontSize: '11px', color: 'var(--smoke)', fontFamily: 'var(--font-ui)', fontStyle: 'italic' }}>
-            {locale === 'fr' ? 'Vérifiez le planning si le pétrissage prend plus de temps.' : 'Review the schedule if mixing takes longer.'}
-          </div>
-        </div>
+        </details>
       )}
 
 

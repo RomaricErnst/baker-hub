@@ -855,8 +855,8 @@ export default function BakeTab({ onBack, backLabel, maestroContext, selectedPiz
                           // A tray in a home oven, no peel: the baking-paper way (20 Nov 2026 round 6, Wei Ling); round 70: the paper comes out
                           // after 2 min (it is rated about 220 °C, never under the grill).
                           body: ovenType === 'home_oven_standard' ? {
-                            en: 'No peel needed: top the pizza on baking paper, slide it onto the hot tray, and pull the paper out after 2 min, once the base has set.',
-                            fr: 'Pas besoin de pelle : garnissez la pizza sur du papier cuisson, glissez-la sur la plaque chaude et retirez le papier après 2 min, quand la base a pris.',
+                            en: 'No peel needed: top the pizza on baking paper (only paper rated for this heat; otherwise slide without it), slide it onto the hot tray, and pull the paper out after 2 min, once the base has set.',
+                            fr: 'Pas besoin de pelle : garnissez la pizza sur du papier cuisson (seulement s’il supporte cette chaleur ; sinon, glissez sans papier), glissez-la sur la plaque chaude et retirez le papier après 2 min, quand la base a pris.',
                           } : {
                             en: 'Flour the peel well. Build the pizza on the peel, not on the counter. Launch with one confident forward push — hesitation causes sticking.',
                             fr: "Farinez bien la pelle. Montez la pizza sur la pelle, pas sur le plan de travail. Enfournez d'un seul geste confiant vers l'avant — l'hésitation colle.",
