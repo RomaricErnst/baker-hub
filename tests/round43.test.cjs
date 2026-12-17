@@ -125,12 +125,12 @@ test('sourdough: a plain ready band on its own lane, its words on Start Dough, c
  const steps=[{key:'starter-pre_mix-1',at:at(4,21),label:'Feed the starter'},...events.filter(e=>e!==first).map(e=>({key:e.key,at:e.at,label:e.label}))];
  const model=L.buildBakeLine({locale:'en',start:at(4,21),startKey:'starter-pre_mix-1',startLabel:'Feed the starter',steps:steps.slice(1).concat([{key:'mix',at:first.at,label:first.label}]),bakeAt:bake,actions:s.availabilityActions,blocks:[night],starterBand:{from:+at(5,5,40),to:+at(5,9,10)}});
  const mix=model.rows.find(r=>r.keys.includes('mix'));
- assert.equal(mix.starterReady,'Starter expected ready 6–9am');
+ assert.equal(mix.starterReady,'Starter ready ~6–9am');
  assert.equal(mix.inBusy,false);
  assert.equal(model.rows[0].dot,'starter');
- assert.match(model.summary,/Starter expected ready 6–9am\./);
+ assert.match(model.summary,/Starter ready ~6–9am\./);
  const fr=L.buildBakeLine({locale:'fr',start:at(4,21),startKey:'starter-pre_mix-1',startLabel:'Rafraîchir',steps:[{key:'mix',at:first.at,label:'Pétrir'}],bakeAt:bake,actions:s.availabilityActions,blocks:[night],starterBand:{from:+at(5,5,40),to:+at(5,9,10)}});
- assert.equal(fr.rows.find(r=>r.keys.includes('mix')).starterReady,'Levain prêt en principe 6h–9h');
+ assert.equal(fr.rows.find(r=>r.keys.includes('mix')).starterReady,'Levain prêt ~6h–9h');
  // The lane spans are a band and a line, never a curve: two kinds only.
  const kinds=new Set(model.gaps.flatMap(g=>g?g.parts.flatMap(p=>p.starter.map(x=>x.kind)):[]));
  for(const k of kinds) assert.ok(k==='line'||k==='ready');

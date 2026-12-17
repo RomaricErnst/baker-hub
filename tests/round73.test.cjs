@@ -84,8 +84,8 @@ test('3: the pizza row grows with the party; the navigator names the menu', () =
 
 test('4: biology reads as an estimate; grams stay exact', () => {
   const pt=require('../app/utils/peakTime.ts');
-  a.equal(pt.readyLabel({from:new Date(2026,11,17,16),to:new Date(2026,11,17,19)},false),'expected ready 4–7pm');
-  a.equal(pt.readyLabel({from:new Date(2026,11,17,16),to:new Date(2026,11,17,19)},true),'prêt en principe 16h–19h');
+  a.equal(pt.readyLabel({from:new Date(2026,11,17,16),to:new Date(2026,11,17,19)},false),'ready ~4–7pm');
+  a.equal(pt.readyLabel({from:new Date(2026,11,17,16),to:new Date(2026,11,17,19)},true),'prêt ~16h–19h');
   const sp=read('app/components/SchedulePicker.tsx');
   const code=sp.split('\n').filter(l=>!/^\s*\/\//.test(l)).join('\n'); // comments may name the old words
   for(const s of ['your dough will still be great','peaks right when you\'ll mix','so it peaks at mix','dough will still be good','la pâte sera quand même bonne'])a.ok(!code.includes(s),s);

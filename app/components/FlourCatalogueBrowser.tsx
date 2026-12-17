@@ -97,7 +97,8 @@ export function figureSource(f:FlourEntry,field:string,fr:boolean):FigureSource{
  const url=src.sources?.find(u=>/^https?:\/\//.test(u));
  let site:string|undefined;try{site=url?new URL(url).hostname.replace(/^www\./,''):undefined;}catch{site=undefined;}
  const d=src.checked&&/^\d{4}-\d{2}/.test(src.checked)?new Date(`${src.checked.slice(0,7)}-15T12:00:00Z`):null;
- const checked=d?d.toLocaleDateString(fr?'fr-FR':'en-GB',{month:'short',year:'numeric',timeZone:'UTC'}):undefined;
+ // The app's own month names (formatTime's table), never Intl's: WebKit wrote "Sep 2026" where Chromium wrote "Sept 2026".
+ const checked=d?`${(fr?['janv.','févr.','mars','avr.','mai','juin','juil.','août','sept.','oct.','nov.','déc.']:['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'])[d.getUTCMonth()]} ${d.getUTCFullYear()}`:undefined;
  return {kind:src.tier,label:src.tier==='mill'?(fr?'Spécification du fabricant':'Manufacturer specification'):(fr?'Référence publiée':'Published reference'),site,url,checked};
 }
 /** The field a figure is read from: a W range or a single W; protein as one field. */

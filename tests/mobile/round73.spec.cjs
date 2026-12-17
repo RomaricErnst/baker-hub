@@ -105,7 +105,7 @@ for(const lang of ['en','fr']){
   const det=page.getByRole('button',{name:L(/^Photo and details · Caputo Nuvola/,/^Photo et détails · Caputo Nuvola/)}).first();
   await det.scrollIntoViewIfNeeded();await det.tap();
   const dialog=page.locator('dialog[open]');
-  await expect(dialog.locator('[data-figure-source="mill"]').first()).toHaveText(L(/^Manufacturer specification · mulinocaputo\.it, checked Sept 2026$/,/^Spécification du fabricant · mulinocaputo\.it, vérifié sept\. 2026$/));
+  await expect(dialog.locator('[data-figure-source="mill"]').first()).toHaveText(L(/^Manufacturer specification · mulinocaputo\.it, checked Sep 2026$/,/^Spécification du fabricant · mulinocaputo\.it, vérifié sept\. 2026$/));
   await dialog.getByRole('button',{name:L('Close','Fermer')}).tap();
  });
 
