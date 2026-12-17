@@ -6258,6 +6258,8 @@ export default function Home() {
     if(bakeType==='pizza'&&numItems>1)return `${fr?'dernière':'last'} ~${formatClock(new Date(Math.round((bakeMs+numItems*minutesPerPizza(ovenType)*60000)/300000)*300000),locale)}`;
     return null;
   };
+  // The busy-clash sheet's options say a large party's last pizza only (from 6, round 27's party size); the oven sheet says both.
+  const partyServedAt = (bakeMs:number) => bakeType==='pizza'&&numItems>=6?servedAtFor(bakeMs):null;
   const breadReadyAt = (()=>{
     if(!eatTime||bakeType!=='bread'||!styleKey||isUnleavened||['focaccia','fougasse'].includes(styleKey))return null;
     const minutes=breadSliceMinutes(styleKey,itemWeight);
@@ -6731,7 +6733,7 @@ export default function Home() {
                 confirmedPlan={confirmedSchedulePlan}
                 timingOverrides={timingOverrides}
                 startTime={startTime} eatTime={eatTime} blocks={blocks}
-                preheatMin={planPreheatMin} preheatExtraMin={shownPreheatExtraMin} exitLeadMin={exitLeadMin} planLadder={planLadder} ovenShare={ovenShare} onOvenKept={keepOvenAt} servedAt={servedAtFor} otherBakeBusy={otherBakeBusy} jarFeeds={jarFeeds} fridgeTimeH={customRules&&yeastPctOverride===undefined?fridgeTimeH??null:null}
+                preheatMin={planPreheatMin} preheatExtraMin={shownPreheatExtraMin} exitLeadMin={exitLeadMin} planLadder={planLadder} ovenShare={ovenShare} onOvenKept={keepOvenAt} servedAt={partyServedAt} otherBakeBusy={otherBakeBusy} jarFeeds={jarFeeds} fridgeTimeH={customRules&&yeastPctOverride===undefined?fridgeTimeH??null:null}
                 styleKey={styleKey ?? ''}
                 kitchenTemp={kitchenTemp}
                 fridgeTemp={fridgeTemp}
@@ -6815,7 +6817,7 @@ export default function Home() {
                 confirmedPlan={confirmedSchedulePlan}
                 timingOverrides={timingOverrides}
                 startTime={startTime} eatTime={eatTime} blocks={blocks}
-                preheatMin={planPreheatMin} preheatExtraMin={shownPreheatExtraMin} exitLeadMin={exitLeadMin} planLadder={planLadder} ovenShare={ovenShare} onOvenKept={keepOvenAt} servedAt={servedAtFor} otherBakeBusy={otherBakeBusy} jarFeeds={jarFeeds} fridgeTimeH={customRules&&yeastPctOverride===undefined?fridgeTimeH??null:null}
+                preheatMin={planPreheatMin} preheatExtraMin={shownPreheatExtraMin} exitLeadMin={exitLeadMin} planLadder={planLadder} ovenShare={ovenShare} onOvenKept={keepOvenAt} servedAt={partyServedAt} otherBakeBusy={otherBakeBusy} jarFeeds={jarFeeds} fridgeTimeH={customRules&&yeastPctOverride===undefined?fridgeTimeH??null:null}
                 styleKey={styleKey ?? ''}
                 kitchenTemp={kitchenTemp}
                 fridgeTemp={fridgeTemp}

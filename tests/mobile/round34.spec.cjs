@@ -33,7 +33,8 @@ for(const lang of ['en','fr']){
   test.beforeEach(async({page})=>{
    await page.addInitScript(([last,journal])=>{if(!localStorage.getItem('bh_last_equipment_v1'))localStorage.setItem('bh_last_equipment_v1',last);if(!localStorage.getItem('bh_journal_v1'))localStorage.setItem('bh_journal_v1',journal);},[JSON.stringify(LAST),JSON.stringify(JOURNAL)]);
   });
-  test('Simple: the kitchen is asked, preset to last time; last time’s oven, mixer and flour are not used',async({page})=>{
+  // Round 72 (6, owner): supersedes (3): Simple plans with last time's chosen oven, mixer and the style's last flour.
+  test('Simple: the kitchen is asked, preset to last time; last time’s oven, mixer and flour are used (round 72)',async({page})=>{
    test.setTimeout(180000);
    const errors=[];page.on('pageerror',e=>errors.push(e.message));
    await start(page,SGT('2026-12-02T11:00'),lang,{version:1,weekdayAsked:true});
@@ -52,9 +53,9 @@ for(const lang of ['en','fr']){
    await expect.poll(async()=>(await stored(page))?.recipeGenerated,{timeout:60000}).toBe(true);
    const s=await stored(page);
    expect(s.kitchenTemp).toBe(24);
-   expect(s.ovenType).toBe('home_oven_standard');
-   expect(s.mixerType).toBe('hand');
-   expect(s.flourChosen??false).toBe(false);
+   expect(s.ovenType).toBe('pizza_oven');
+   expect(s.mixerType).toBe('stand');
+   expect(s.flourChosen).toBe(true);expect(s.flourBlend?.flour1).toBe('manitoba');
    expect(errors).toEqual([]);
   });
   test('Custom: Equipment and Flour are shown, preselected from last time, never skipped',async({page})=>{
@@ -99,7 +100,7 @@ for(const lang of ['en','fr']){
    const sheet=page.locator('[data-decision-sheet]');
    if(await sheet.locator('[data-simple-keep-all], [data-simple-keep]').count())await sheet.locator('[data-simple-keep-all], [data-simple-keep]').first().tap();
    await expect.poll(async()=>(await stored(page))?.recipeGenerated,{timeout:60000}).toBe(true);
-   expect((await stored(page)).ovenType).toBe('home_oven_standard');
+   expect((await stored(page)).ovenType).toBe('pizza_oven'); // round 72 (6): Simple already plans in it
    // My choices › Customize: last time's Custom oven and flour preselected, the two steps named as still to check.
    await page.locator('[data-recipe-choices], .bh-step-actions:visible .bh-back-action').first().tap();
    await page.getByRole('button',{name:fr?/^Personnaliser ma fournée/:/^Customize my bake/}).first().tap();

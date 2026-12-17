@@ -145,8 +145,11 @@ test.describe('one jar, two bakes (London)',()=>{
   await page.getByRole('button',{name:/^(Resume|Pain au levain|Sourdough)/}).first().tap();
   await preparation(page);
   await page.getByRole('button',{name:/^Final feed (Next )?Fri 8:30am/}).tap(); // round 66: the feed before mixing is "Final feed"
-  const line=page.getByText(/^Feed 1:1:1 for both bakes · \d+ g: \d+ g for .+, \d+ g for the baguettes$/).filter({visible:true}); // the Recipe's starter card (round 8, S6) carries the line too, hidden here
+  // Round 72 (2): the shared feed's step gives the Recipe's destination list (each dough, then the jar), not "… g for …".
+  const line=page.locator('[data-starter-amount]').filter({visible:true});
   await expect(line).toHaveCount(1);
+  await expect(line.locator('[data-starter-dest="dough"]')).toHaveCount(2);
+  await expect(page.getByText(/for both bakes ·/).filter({visible:true})).toHaveCount(0);
   await line.scrollIntoViewIfNeeded();
   await shot(page,'b5-leader-shared-feed');
   const s=await stored(page);
@@ -165,8 +168,11 @@ test.describe('one jar, two bakes (London)',()=>{
   // shows the jar's own steps, so one Thursday feed, the campagne's, at its time); its pre-mix feed is the campagne's.
   await expect(page.getByRole('button',{name:/^Feed the starter/})).toHaveCount(1); // round 66: every planned feed is "Feed the starter"
   await page.getByRole('button',{name:/^Final feed (Next )?Fri 8:15am/}).tap(); // round 66: the feed before mixing is "Final feed"
-  const line=page.getByText(/^Feed 1:1:1 for both bakes · \d+ g: \d+ g for Campagne, \d+ g for .+$/).filter({visible:true}); // the Recipe's starter card (round 8, S6) carries the line too, hidden here
+  // Round 72 (2): the shared feed's step gives the Recipe's destination list (each dough, then the jar), not "… g for …".
+  const line=page.locator('[data-starter-amount]').filter({visible:true});
   await expect(line).toHaveCount(1);
+  await expect(line.locator('[data-starter-dest="dough"]')).toHaveCount(2);
+  await expect(page.getByText(/for both bakes ·/).filter({visible:true})).toHaveCount(0);
   await line.scrollIntoViewIfNeeded();
   await shot(page,'b5-follower-shared-feed');
  });

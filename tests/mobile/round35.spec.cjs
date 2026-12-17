@@ -37,7 +37,8 @@ for(const lang of ['en','fr']){
 
   // Round 71 (owner, 17 Dec): the yeast type the baker last picked starts every new bake, Simple included; the fridge,
   // oven and mixer still do not. The fresh-yeast line is gone (the yeast's name opens the yeast sheet).
-  test('Simple: last time’s picked fresh yeast is used (round 71); fridge, oven and mixer are not',async({page})=>{
+  // Round 72 (6, owner): last time's chosen oven and mixer are used in Simple too; the fridge stays 6 °C.
+  test('Simple: last time’s picked fresh yeast, oven and mixer are used (rounds 71, 72); the fridge is not',async({page})=>{
    test.setTimeout(180000);
    const errors=[];page.on('pageerror',e=>errors.push(e.message));
    await start(page,SGT('2026-12-02T11:00'),lang,{version:1,weekdayAsked:true},{yeast:'fresh',fridgeTemp:3,kitchenTemp:24,mixer:'stand',ovenPizza:'pizza_oven'});
@@ -48,8 +49,8 @@ for(const lang of ['en','fr']){
    const s=await stored(page);
    expect(s.yeastType).toBe('fresh');
    expect(s.fridgeTemp).toBe(6);
-   expect(s.ovenType).toBe('home_oven_standard');
-   expect(s.mixerType).toBe('hand');
+   expect(s.ovenType).toBe('pizza_oven');
+   expect(s.mixerType).toBe('stand');
    await expect(page.locator('[data-yeast-type-open]:visible').first()).toContainText(L('Fresh yeast','Levure fraîche'));
    await page.screenshot({path:test.info().outputPath(`r35-recipe-${lang}.png`)});
    await page.locator('[data-recipe-next]:visible').first().tap();

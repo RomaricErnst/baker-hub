@@ -224,10 +224,13 @@ for(const [name,last] of [['returning',{ovenPizza:'pizza_oven',mixer:'stand',yea
   await page.getByRole('button',{name:/^Classic Neapolitan/}).first().tap();
   await page.locator('.bh-style-confirm [data-bh-forward]').tap();
   const generate=page.getByRole('button',{name:/^Generate my recipe/});
-  const chip=page.getByRole('button',{name:/^Fri 18 Dec · 7:30pm/});
-  for(let i=0;i<6&&!(await generate.isVisible())&&!(await chip.isVisible());i++){await page.locator('[data-bh-forward]:visible').first().tap();await page.waitForTimeout(300);}
-  if(await chip.isVisible())await chip.tap();
+  const time=page.getByLabel('Bake date and time',{exact:true});
+  for(let i=0;i<6&&!(await time.isVisible());i++){await page.locator('[data-bh-forward]:visible').first().tap();await page.waitForTimeout(300);}
+  await time.fill('2026-12-18T19:30');await time.blur();
+  await page.evaluate(()=>window.dispatchEvent(new Event('touchmove'))); // the reader's first scroll (custom-equipment.spec)
   await generate.tap();
+  const sheet=page.locator('[data-decision-sheet]');
+  if(await sheet.locator('[data-simple-keep-all], [data-simple-keep]').count())await sheet.locator('[data-simple-keep-all], [data-simple-keep]').first().tap();
   await expect.poll(async()=>(await stored(page))?.recipeGenerated??false,{timeout:20000}).toBe(true);
   const s=await stored(page);
   if(last){expect(s.ovenType).toBe('pizza_oven');expect(s.mixerType).toBe('stand');expect(s.yeastType).toBe('active_dry');
