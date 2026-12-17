@@ -137,7 +137,7 @@ test('P: one pair on the night line; one line under the manual flour; Ask, never
   assert.match(page, /!doughIsCalc&&!nightUseIsCalc&&<button type="button" data-ft-use-calculated-yeast/);
   const flour = read('app/components/FlourPicker.tsx');
   assert.equal((flour.match(/<p data-flour-w-note style=\{\{fontSize:14\}\}>\{isFr\?'Le W règle la durée de fermentation, jamais l’hydratation\.':'W sets the fermentation time, never the hydration\.'\}<\/p>/g) || []).length, 2);
-  const about = read('app/[locale]/about/AboutClient.tsx');
+  const about = read('app/[locale]/how-it-works/HowItWorksDetail.tsx');
   assert.doesNotMatch(about, /Ask Maestro|Demander au Maestro|Maestro —|Maestro is there|Maestro est là/);
   const guide = read('app/components/BakeGuide.tsx');
   assert.match(guide, /'Help is unavailable right now\. Try again in a minute\.'/);

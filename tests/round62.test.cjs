@@ -10,7 +10,7 @@ const fs = require('node:fs'), path = require('node:path');
 const peak = require('../app/utils/starterPeak.ts');
 const av = require('../app/utils/scheduleAvailability.ts');
 const picker = fs.readFileSync(path.join(__dirname, '../app/components/SchedulePicker.tsx'), 'utf8');
-const about = fs.readFileSync(path.join(__dirname, '../app/[locale]/about/AboutClient.tsx'), 'utf8');
+const about = fs.readFileSync(path.join(__dirname, '../app/[locale]/how-it-works/HowItWorksDetail.tsx'), 'utf8');
 const H = 3600000;
 const d = (day, h, m = 0) => +new Date(2026, 11, day, h, m);
 // Dana: work 8:30–18:30 on weekdays, nights 23:00–7:00; planned Monday 14 Dec 7:30pm for Saturday 19 Dec 10:00.

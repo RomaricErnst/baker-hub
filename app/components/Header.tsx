@@ -9,22 +9,11 @@ import { updateRecipe, deleteRecipe } from '@/app/lib/supabase/saveRecipe';
 import { fetchBakeEvents, deleteBakeEvent, bakeEventTitle, bakeEventDoughSpec, fetchPhotosForEvents, fetchPizzaPartySlots, type BakeEvent, type BakePhoto, type PizzaPartySlot } from '@/app/lib/supabase/fetchBakeEvents';
 import type { User } from '@supabase/supabase-js';
 import Link from 'next/link';
+import { SITE_GUIDES, guideHref } from '../lib/siteMeta';
 
-/** Set when About, Privacy or Terms is opened from inside the app, so its Back returns to the
- *  very screen the baker left (history back, the bake intact) instead of reloading home. */
-const PAGE_BACK_KEY = 'bh_page_back';
-export function markPageBack() { try { sessionStorage.setItem(PAGE_BACK_KEY, '1'); } catch { /* storage blocked: the link goes home */ } }
-/** Back from About/Privacy/Terms: opened from inside the app, history back to the very screen (and
- *  bake) the baker left; opened directly (a shared link, a new tab), the link itself goes home.
- *  The mark stays for the tab (sessionStorage), so About → Privacy → Back → Back also unwinds
- *  to the app, and the system back gesture does the same through the history Next's links push. */
-export function pageBackClick(e: { preventDefault(): void }) {
-  try {
-    if (sessionStorage.getItem(PAGE_BACK_KEY) === '1' && window.history.length > 1) {
-      e.preventDefault(); window.history.back();
-    }
-  } catch { /* fall through to the link */ }
-}
+// Back from a public page (round 74: the helpers live in app/lib/pageBack.ts, re-exported for existing callers).
+export { markPageBack, pageBackClick } from '../lib/pageBack';
+import { markPageBack, pageBackClick } from '../lib/pageBack';
 import { type UnitSystem, displayWeight, formatBakeDateTime, defaultShoppingLocation, browserLanguage, readerUnits } from '../utils/units';
 import { ALL_STYLES } from '@/app/data';
 import SessionViewer from './SessionViewer';
@@ -668,6 +657,10 @@ export default function Header({
             <button style={menuButton} onClick={() => setMenuPage('account')}>{locale === 'fr' ? 'Compte' : 'Account'}</button>
             {onOpenProfile && <button style={menuButton} onClick={() => { setMenuOpen(false); onOpenProfile(); }}>{locale === 'fr' ? 'Préférences de cuisine' : 'Kitchen preferences'}</button>}
             <button style={menuButton} onClick={() => setMenuPage('settings')}>{locale === 'fr' ? 'Langue et unités' : 'Language & units'}</button>
+            {/* Round 74: the public guides, each a server-rendered page; Back returns here (markPageBack). */}
+            <div style={menuGroup} data-menu-guides>{locale === 'fr' ? 'Guides' : 'Guides'}</div>
+            {SITE_GUIDES.map(g => <Link key={g.slug} style={menuButton} href={guideHref(locale, g.slug)} onClick={() => { markPageBack(); setMenuOpen(false); }}>{locale === 'fr' ? g.fr : g.en}</Link>)}
+            <div style={menuGroup}>{locale === 'fr' ? 'À propos' : 'About'}</div>
             <Link style={menuButton} href={locale === 'fr' ? '/fr/about' : '/about'} onClick={() => { markPageBack(); setMenuOpen(false); }}>{locale === 'fr' ? 'À propos de Baker Hub' : 'About Baker Hub'}</Link>
             <Link style={menuButton} href={locale === 'fr' ? '/fr/privacy' : '/privacy'} onClick={() => { markPageBack(); setMenuOpen(false); }}>{locale === 'fr' ? 'Confidentialité' : 'Privacy'}</Link>
             <Link style={menuButton} href={locale === 'fr' ? '/fr/terms' : '/terms'} onClick={() => { markPageBack(); setMenuOpen(false); }}>{locale === 'fr' ? 'Conditions d’utilisation' : 'Terms of service'}</Link>

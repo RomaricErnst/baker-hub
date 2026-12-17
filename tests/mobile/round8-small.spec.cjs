@@ -163,10 +163,11 @@ for(const lang of ['en','fr']){
 
   test('M3: About says the apprêt and the fridge exit, as the baguette plan does',async({page})=>{
    // The plan (tests/about-science.test.cjs): shaped pieces out 45 min before a 2 h apprêt at 20 °C, 2 h 45 to the bake.
-   await page.goto(fr?'/fr/about':'/about');
-   const acc=page.getByRole('button',{name:fr?'Le moteur de planning':'Schedule engine',exact:true});
+   // Round 74: the science is on How Baker Hub calculates, each section a browser fold.
+   await page.goto(fr?'/fr/how-it-works':'/how-it-works');
+   const acc=page.locator('details.bh-fold > summary',{hasText:fr?'Le moteur de planning':'Schedule engine'});
    await acc.scrollIntoViewIfNeeded();
-   if(await acc.getAttribute('aria-expanded')!=='true')await acc.tap();
+   if(await acc.locator('xpath=..').getAttribute('open')===null)await acc.tap();
    // Round 9 (M): the sentence also says the bulk-chilled dough is shaped at the take-out (out 3 h before).
    const text=fr?'y mettent 45 minutes, ils sortent donc environ 2 h 45 avant la cuisson à 20 °C':'take 45 minutes, so they come out about 2¾ hours before the bake at 20 °C';
    const sentence=page.getByText(text,{exact:false});

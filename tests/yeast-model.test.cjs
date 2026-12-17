@@ -153,7 +153,7 @@ test('reference recipes land inside their sources\' ranges',()=>{
 });
 
 test('About page: every worked example and constant is the engine\'s, in both locales',()=>{
- const page=fs.readFileSync('app/[locale]/about/yeastModelSection.tsx','utf8');
+ const page=fs.readFileSync('app/[locale]/how-it-works/yeastModelSection.tsx','utf8');
  const [en,fr]=page.split('export function YeastModelSectionFr');
  const fmt=(x,dp,loc)=>x.toFixed(dp).replace('.',loc==='fr'?',':'.');
  const has=(x,dp,suffix='')=>{for(const [loc,src] of [['en',en],['fr',fr]])a.ok(src.includes(fmt(x,dp,loc)+suffix),`${loc}: ${fmt(x,dp,loc)}${suffix}`);};
@@ -194,8 +194,8 @@ test('inversion: every rising crossing of a non-monotone budget, the one nearest
 test('About page, comparing the sources: chart data and every quoted number come from the fit (20 Nov 2026)',()=>{
  const {build,OUT}=require('../scripts/yeast-collapse-data.cjs');
  const built=build(),file=JSON.parse(fs.readFileSync(OUT,'utf8'));
- a.deepEqual(file,JSON.parse(JSON.stringify(built)),'app/[locale]/about/yeastCollapse.json is stale: run node scripts/yeast-collapse-data.cjs');
- const page=fs.readFileSync('app/[locale]/about/yeastSourcesSection.tsx','utf8');
+ a.deepEqual(file,JSON.parse(JSON.stringify(built)),'app/[locale]/how-it-works/yeastCollapse.json is stale: run node scripts/yeast-collapse-data.cjs');
+ const page=fs.readFileSync('app/[locale]/how-it-works/yeastSourcesSection.tsx','utf8');
  const fit=JSON.parse(fs.readFileSync('docs/yeast-model/fit3-results.json','utf8'));
  const en=page.slice(page.indexOf('YeastSourcesSectionEn'),page.indexOf('YeastSourcesSectionFr')),fr=page.slice(page.indexOf('YeastSourcesSectionFr'));
  const both=(s,label)=>{a.ok(en.includes(s),`EN states ${label??s}`);a.ok(fr.includes(s.replace('.',',')),`FR states ${label??s}`);};

@@ -54,7 +54,7 @@ test('1: the page builds the panel from the recipe on screen and keeps the quiet
   a.match(page,/amount:r\.preferment\|\|!Number\.isFinite\(r\.yeast\.convertedGrams\)\?null:formatYeastDose\(r\.yeast\.convertedGrams,locale\)/);
   a.match(page,/fridgeH:schedule\.totalColdHours\?\?0/);
   a.match(page,/\{fr\?'Comment Baker Hub calcule →':'How Baker Hub calculates →'\}/);
-  a.match(page,/data-why-how href=\{fr\?'\/fr\/about':'\/about'\} onClick=\{\(\)=>markPageBack\(\)\}/);
+  a.match(page,/data-why-how href=\{fr\?'\/fr\/how-it-works':'\/how-it-works'\} onClick=\{\(\)=>markPageBack\(\)\}/); // round 74: the science page
   // Collapsed, it takes the quiet line's height (44 px target, 21 px in the flow).
   a.match(page,/lineHeight:'44px',margin:'-12px 0 -11px'/);
 });

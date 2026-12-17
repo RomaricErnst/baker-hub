@@ -104,7 +104,7 @@ test('search: French and English names of a kind of flour find it',()=>{
 });
 
 test('About states the absorption rule with the code\'s numbers',()=>{
-  const about=fs.readFileSync(path.join(ROOT,'app/[locale]/about/AboutClient.tsx'),'utf8');
+  const about=fs.readFileSync(path.join(ROOT,'app/[locale]/how-it-works/HowItWorksDetail.tsx'),'utf8');
   a.ok(about.includes('Caputo Pizzeria 59 % for a pizza 00, King Arthur&rsquo;s bread flour 62 %, its all-purpose 59 % — at most 3 points either way, and only when both figures are on the same moisture basis'));
   a.ok(about.includes('Caputo Americana Super, 61–63 %, takes 3 points more than a pizza 00'));
   a.ok(about.includes('Caputo Pizzeria 59 % pour une 00 à pizza, la farine à pain de King Arthur 62 %, sa tout usage 59 % — au plus 3 points'));

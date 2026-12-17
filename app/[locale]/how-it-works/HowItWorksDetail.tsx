@@ -1,13 +1,12 @@
-'use client';
+import React from 'react';
 import { YeastModelSectionEn, YeastModelSectionFr, Maths, Table } from './yeastModelSection';
-import { useState } from 'react';
-import { useLocale } from 'next-intl';
-import Link from 'next/link';
-import Header, { pageBackClick } from '../../components/Header';
+import { Fold, H2 } from '../../components/site/SiteBits';
 
-// About Baker Hub. Present tense only, no references to project files (bakers cannot open them), and every
-// number the engines' own: tests/about-science.test.cjs checks both rules, tests/yeast-model.test.cjs the
-// yeast numbers. Light (rule C): plain explanation and tables visible, equations under "The maths".
+// How Baker Hub calculates, in detail (round 74: the science that was on About). Server-rendered: each section is
+// a browser fold (details/summary), so its text is in the page whether open or closed. Present tense only, no
+// references to project files (bakers cannot open them), and every number the engines' own:
+// tests/about-science.test.cjs checks both rules, tests/yeast-model.test.cjs the yeast numbers. Light (rule C):
+// plain explanation and tables visible in each fold, equations under "The maths".
 
 // ── Shared style tokens ──────────────────────────
 const CHAR   = '#2B2420';
@@ -62,53 +61,6 @@ function NumberedList({ items }: { items: React.ReactNode[] }) {
   );
 }
 
-function Pill({ children, bg, color }: { children: React.ReactNode; bg: string; color: string }) {
-  return (
-    <span style={{
-      display: 'inline-flex', fontFamily: 'var(--font-ui)', fontSize: '12px',
-      padding: '3px 12px', borderRadius: '20px', margin: '3px',
-      background: bg, color,
-    }}>{children}</span>
-  );
-}
-
-function Accordion({ title, children, defaultOpen = false }: {
-  title: string;
-  children: React.ReactNode;
-  defaultOpen?: boolean;
-}) {
-  const [open, setOpen] = useState(defaultOpen);
-  return (
-    <div style={{ borderTop: `1px solid ${BORDER}` }}>
-      <button
-        onClick={() => setOpen(v => !v)}
-        aria-expanded={open}
-        style={{
-          width: '100%', display: 'flex', alignItems: 'center',
-          justifyContent: 'space-between', padding: '16px 0', minHeight: '44px',
-          background: 'none', border: 'none', cursor: 'pointer', textAlign: 'left',
-        }}
-      >
-        <span style={{
-          fontFamily: 'var(--font-ui)', fontSize: '15px',
-          fontWeight: 600, color: CHAR,
-        }}>{title}</span>
-        <span aria-hidden="true" style={{
-          fontSize: '17px', color: SMOKE,
-          display: 'inline-block',
-          transform: open ? 'rotate(90deg)' : 'rotate(0deg)',
-          flexShrink: 0, marginLeft: '12px',
-        }}>›</span>
-      </button>
-      {open && (
-        <div style={{ paddingBottom: '20px', ...bodyText }}>
-          {children}
-        </div>
-      )}
-    </div>
-  );
-}
-
 function P({ children }: { children: React.ReactNode }) {
   return <p style={{ margin: '0 0 12px', ...bodyText }}>{children}</p>;
 }
@@ -122,44 +74,17 @@ function B({ children }: { children: React.ReactNode }) {
   return <strong style={{ color: CHAR }}>{children}</strong>;
 }
 
-const DIETS = {
-  en: ['Vegetarian', 'Vegan', 'No pork', 'Halal', 'Kosher', 'Pescatarian', 'Nut-free'],
-  fr: ['Végétarien', 'Végan', 'Sans porc', 'Halal', 'Casher', 'Pescatarien', 'Sans fruits à coque'],
-};
-function DietPills({ fr }: { fr: boolean }) {
-  return (
-    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', margin: '0 0 12px' }}>
-      {DIETS[fr ? 'fr' : 'en'].map(l => <Pill key={l} bg="rgba(107,122,90,0.12)" color="var(--sage-text)">{l}</Pill>)}
-    </div>
-  );
-}
-
 // ── Bilingual content ────────────────────────────────────────────────────────
 
-type SectionDef = { title: string; defaultOpen?: boolean; body: React.ReactNode };
-type LocaleContent = { pageTitle: string; pageSubtitle: string; promise: string; footer: string; sections: SectionDef[] };
+type SectionDef = { title: string; group?: 'use' | 'limits'; body: React.ReactNode };
+type LocaleContent = { sections: SectionDef[] };
 
 const CONTENT: Record<string, LocaleContent> = {
   en: {
-    pageTitle: 'About Baker Hub',
-    pageSubtitle: 'How it works · The science behind it',
-    promise: 'Tell Baker Hub when you want to eat and when you are busy; it tells you when to start your dough.',
-    footer: 'Baker Hub Beta',
     sections: [
       {
-        title: 'Why Baker Hub exists',
-        defaultOpen: true,
-        body: (
-          <>
-            <P>Most baking recipes assume you have a free afternoon, a 20 °C kitchen, and nothing else to do. Most of us don&rsquo;t.</P>
-            <P>Baker Hub is for the home baker who bakes around real life — a day job, a family dinner, a pizza night that has to happen Saturday at 7pm, not whenever the dough feels ready. You set the bake time. Baker Hub works backwards from there: when to start, how much yeast or starter to use, what to do at each step.</P>
-            <P>Baker Hub combines fermentation models fitted to published data with recipe and scheduling rules. Every bake asks for your kitchen temperature on its own screen, because it sets the pace of the whole plan; customizing your bake also asks for your fridge temperature. Either way, check the actual dough as it develops.</P>
-            <p style={{ margin: 0, ...bodyText }}>Times and readiness windows are estimates from those models. They do not measure your dough: its look, feel and rise decide.</p>
-          </>
-        ),
-      },
-      {
         title: 'One recipe, as much detail as you like',
+        group: 'use',
         body: (
           <>
             <P>Answer a few questions — what you&rsquo;re making, how many, how warm your kitchen is, when it goes in the oven and when you&rsquo;re busy — and Baker Hub generates your recipe, choosing the flour, hydration and method that suit the style. For a sourdough bake it also asks about <strong style={{ color: CHAR }}>your starter</strong>: on the counter, in the fridge, or bubbly and risen right now; its feeds are planned from that answer. If your bake time clashes with your busy hours, one sheet names the clash and offers the nearest time that fits (or, when only taking the dough out of the fridge clashes, lets you keep your time with someone doing that step).</P>
@@ -170,6 +95,7 @@ const CONTENT: Record<string, LocaleContent> = {
       },
       {
         title: 'Planned around your busy times',
+        group: 'use',
         body: (
           <>
             <P>Every plan works around the times you can&rsquo;t touch the dough: while you&rsquo;re asleep, weekday daytimes if you say you&rsquo;re usually tied up then, or any time you add. <B>Asleep (11pm to 7am) is ticked by default</B> — untick it if you&rsquo;re happy to get up — and even then the planner avoids steps between 11pm and 7am unless they genuinely help the bake.</P>
@@ -184,7 +110,7 @@ const CONTENT: Record<string, LocaleContent> = {
           <>
             <P>Baker Hub&rsquo;s engines form a chain where each output feeds the next.</P>
             <P><B>Style and oven</B> set the fermentation blueprint — target cold retard, room-temperature time and baseline hydration. <B>Flour</B> scales that blueprint through its fermentation tolerance: a stronger flour takes a longer cold retard, and the yeast is calculated for those longer hours. <B>Kitchen temperature</B> sets how fast everything moves.</P>
-            <P>With those constraints, the <B>scheduler</B> finds the best mix time for your real availability and returns the hours at room temperature and in the fridge. The <B>yeast engine</B> follows the dough&rsquo;s temperature through those hours and computes the amount (the <B>sourdough engine</B> plans the starter&rsquo;s feeds and the levain amount instead). When you customize your bake you can set the yeast or starter amount yourself; the plan is then re-timed to match it. Finally <B>hydration</B> and <B>water temperature</B> are layered on.</P>
+            <P>With those constraints, the <B>scheduler</B> finds the mix time that fits your real availability and returns the hours at room temperature and in the fridge. The <B>yeast engine</B> follows the dough&rsquo;s temperature through those hours and computes the amount (the <B>sourdough engine</B> plans the starter&rsquo;s feeds and the levain amount instead). When you customize your bake you can set the yeast or starter amount yourself; the plan is then re-timed to match it. Finally <B>hydration</B> and <B>water temperature</B> are layered on.</P>
             <p style={{ margin: 0, ...bodyText }}>Change any input and everything downstream recalculates.</p>
           </>
         ),
@@ -342,7 +268,7 @@ const CONTENT: Record<string, LocaleContent> = {
             <P>When two sourdough bakes under way use the same starter and the later mix falls inside the ready window of the other bake&rsquo;s feed before its mix, one feed serves both: it is sized for both levains and said once, with each bake&rsquo;s amount.</P>
 
             <Sub>Feed ratio & timing</Sub>
-            <P>The ratio you feed at (1:1:1, 1:2:2, 1:4:4, 1:5:5 or 1:10:10) is a quiet but powerful lever. If your ideal feed time lands in the middle of your night or your day away, the engine can <B>recommend a different ratio</B> that moves the peak into a workable hour, and says in plain words what it changed and why — for example, a 3am feed becomes a 7am one at a higher ratio. Keep your usual ratio, or take the suggestion.</P>
+            <P>The ratio you feed at (1:1:1, 1:2:2, 1:4:4, 1:5:5 or 1:10:10) is a quiet lever. If your ideal feed time lands in the middle of your night or your day away, the engine can <B>recommend a different ratio</B> that moves the peak into a workable hour, and says in plain words what it changed and why — for example, a 3am feed becomes a 7am one at a higher ratio. Keep your usual ratio, or take the suggestion.</P>
 
             <Sub>Planned around your life</Sub>
             <P>Feeds, refreshes and the mix itself are moved out of your busy hours wherever the biology allows. When a bake time leaves too little room, the engine says so and suggests the earliest bake that works.</P>
@@ -376,6 +302,7 @@ const CONTENT: Record<string, LocaleContent> = {
       },
       {
         title: 'What the models leave out',
+        group: 'limits',
         body: (
           <>
             <P>Baker Hub uses simplified models fitted to published data. They leave out:</P>
@@ -392,6 +319,7 @@ const CONTENT: Record<string, LocaleContent> = {
       },
       {
         title: 'Your preferences & your own pizzas',
+        group: 'use',
         body: (
           <>
             <P>Open the menu → <B>Kitchen preferences</B> to set your defaults once: pizza oven and bread oven (independently), mixer, yeast, preferred preferment, fridge temperature, favourite style per bake type, whether to customize by default, your sourdough starter&rsquo;s traits, and your usual busy hours. Everything saves as you tap and prefills every new bake, always changeable per step. Signed in, preferences sync to your account and follow you across devices.</P>
@@ -400,24 +328,15 @@ const CONTENT: Record<string, LocaleContent> = {
         ),
       },
       {
-        title: 'Pizzas — from dough to table',
-        body: (
-          <>
-            <P>Once the dough is planned, the rest of the evening plans itself too. The catalogue holds curated savoury and dessert pizzas, organised by tradition, occasion and taste, each matched to the dough styles it suits — a Detroit never shows for a Neapolitan dough. Dietary filters:</P>
-            <DietPills fr={false} />
-            <P>Select your pizzas and Baker Hub scales every topping for your quantity, with each ingredient&rsquo;s waste and serving size, and plans the topping prep backwards from the bake: drain the mozzarella, slice the cured meats, tear the basil just before serving.</P>
-            <p style={{ margin: 0, ...bodyText }}>The shopping list joins the dough and the toppings in one list, and Baking & serving tracks what has been baked and what comes next.</p>
-          </>
-        ),
-      },
-      {
         title: 'Help along the way',
+        group: 'use',
         body: (
           <p style={{ margin: 0, ...bodyText }}>In the step-by-step guide, each step has an <B>Ask</B> box: it answers a question about the step, in words. It knows your recipe, oven, style and the step you are on, so its answer is about your bake, not a generic one: fermentation signs, timing, temperature, what to check next. It cannot see or touch your dough, so it asks for the sign that decides.</p>
         ),
       },
       {
         title: 'Sessions — save, resume, bake again, share',
+        group: 'use',
         body: (
           <>
             <P>Sign in (a link sent by email, or Google) and every bake becomes a <B>session</B> you can return to: dough, plan, starter state, pizza selections and photos of the result. Not signed in? Your current bake stays on this device.</P>
@@ -430,44 +349,14 @@ const CONTENT: Record<string, LocaleContent> = {
           </>
         ),
       },
-      {
-        title: 'Beta & feedback',
-        body: (
-          <>
-            <P>Baker Hub is in beta and things occasionally break. If a yeast amount seems wrong, the plan doesn&rsquo;t fit, or something is confusing — please say so. Every piece of feedback makes the engines better.</P>
-            <div style={{ background: 'rgba(43, 36, 32,0.04)', borderRadius: '16px', padding: '16px', marginTop: '12px' }}>
-              <p style={{ margin: '0 0 4px', fontFamily: 'var(--font-ui)', fontSize: '14px', fontWeight: 600, color: CHAR }}>Built by Rom</p>
-              <p style={{ margin: '0 0 12px' }}>
-                <a href="mailto:rom@bakerhub.app" style={{ color: TERRA, fontFamily: 'var(--font-ui)', fontSize: '14px', textDecoration: 'none', display: 'inline-flex', alignItems: 'center', minHeight: 44 }}>rom@bakerhub.app</a>
-              </p>
-              <p style={{ margin: 0, fontFamily: 'var(--font-ui)', fontSize: '13px', color: SMOKE }}>Baker Hub is a solo side project — feedback goes directly to the person who builds the engines.</p>
-            </div>
-          </>
-        ),
-      },
     ],
   },
 
   fr: {
-    pageTitle: 'À propos de Baker Hub',
-    pageSubtitle: 'Comment ça marche · La science derrière',
-    promise: 'Dites à Baker Hub quand vous voulez manger et quand vous n’êtes pas disponible ; il vous dit quand commencer votre pâte.',
-    footer: 'Baker Hub Bêta',
     sections: [
       {
-        title: 'Pourquoi Baker Hub existe',
-        defaultOpen: true,
-        body: (
-          <>
-            <P>La plupart des recettes supposent que vous avez un après-midi libre, une cuisine à 20 °C, et rien d’autre à faire. La plupart d’entre nous n’ont rien de tout cela.</P>
-            <P>Baker Hub est fait pour le boulanger amateur qui boulange autour de sa vie réelle — un emploi, un dîner en famille, une soirée pizza qui doit avoir lieu samedi à 19 h, pas quand la pâte sera enfin prête. Vous fixez l’heure de cuisson. Baker Hub calcule à rebours : quand commencer, quelle quantité de levure ou de levain, et quoi faire à chaque étape.</P>
-            <P>Baker Hub combine des modèles de fermentation ajustés sur des données publiées et des règles de recette et de planning. Chaque fournée vous demande la température de votre cuisine sur son propre écran, car elle donne le rythme de tout le planning ; personnaliser votre fournée demande aussi celle du frigo. Dans les deux cas, vérifiez le développement réel de la pâte.</P>
-            <p style={{ margin: 0, ...bodyText }}>Les heures et les fenêtres de maturité sont des estimations issues de ces modèles. Elles ne mesurent pas votre pâte : son aspect, sa texture et sa pousse décident.</p>
-          </>
-        ),
-      },
-      {
         title: 'Une recette, avec autant de détail que vous voulez',
+        group: 'use',
         body: (
           <>
             <P>Répondez à quelques questions — ce que vous préparez, combien, la température de votre cuisine, l’heure d’enfournement et vos indisponibilités — et Baker Hub génère votre recette, en choisissant la farine, l’hydratation et la méthode qui conviennent au style. Pour une fournée au levain, il demande aussi où en est <strong style={{ color: CHAR }}>votre levain</strong> : sur le plan de travail, au réfrigérateur, ou bien monté et bullé en ce moment ; ses rafraîchis sont planifiés à partir de cette réponse. Si l’heure de cuisson tombe pendant vos indisponibilités, une seule fenêtre nomme le conflit et propose l’heure la plus proche qui convient (ou, si seule la sortie du frigo pose problème, vous laisse garder votre heure avec quelqu’un qui s’en charge).</P>
@@ -478,6 +367,7 @@ const CONTENT: Record<string, LocaleContent> = {
       },
       {
         title: 'Planifié autour de vos indisponibilités',
+        group: 'use',
         body: (
           <>
             <P>Chaque planning s’organise autour des moments où vous ne pouvez pas vous occuper de la pâte : votre sommeil, vos journées en semaine si vous dites y être souvent pris, ou tout moment ajouté. <B>Le sommeil (23 h–7 h) est coché par défaut</B> — décochez-le si vous acceptez de vous lever — et même alors, le planning évite les étapes entre 23 h et 7 h sauf si elles servent vraiment la fournée.</P>
@@ -492,7 +382,7 @@ const CONTENT: Record<string, LocaleContent> = {
           <>
             <P>Les moteurs de Baker Hub forment une chaîne où chaque sortie alimente la suivante.</P>
             <P><B>Le style et le four</B> définissent le plan de fermentation — pousse au froid visée, temps à température ambiante, hydratation de base. <B>La farine</B> ajuste ce plan par sa tolérance à la fermentation : une farine plus forte prend une pousse au froid plus longue, et la levure est calculée pour ces heures plus longues. <B>La température de la cuisine</B> donne la vitesse de tout le reste.</P>
-            <P>Ces contraintes posées, le <B>planificateur</B> trouve la meilleure heure de pétrissage pour votre disponibilité réelle, avec les heures à température ambiante et au frigo. Le <B>moteur de levure</B> suit la température de la pâte pendant ces heures et calcule la quantité (pour le levain, c’est le <B>moteur de levain</B> qui planifie les rafraîchis et la quantité). En personnalisant votre fournée, vous pouvez fixer vous-même la quantité de levure ou de levain ; le planning est alors recalé sur elle. Enfin s’ajoutent l’<B>hydratation</B> et la <B>température de l’eau</B>.</P>
+            <P>Ces contraintes posées, le <B>planificateur</B> trouve l’heure de pétrissage qui convient à votre disponibilité réelle, avec les heures à température ambiante et au frigo. Le <B>moteur de levure</B> suit la température de la pâte pendant ces heures et calcule la quantité (pour le levain, c’est le <B>moteur de levain</B> qui planifie les rafraîchis et la quantité). En personnalisant votre fournée, vous pouvez fixer vous-même la quantité de levure ou de levain ; le planning est alors recalé sur elle. Enfin s’ajoutent l’<B>hydratation</B> et la <B>température de l’eau</B>.</P>
             <p style={{ margin: 0, ...bodyText }}>Modifiez n’importe quelle entrée et tout ce qui suit se recalcule.</p>
           </>
         ),
@@ -650,7 +540,7 @@ const CONTENT: Record<string, LocaleContent> = {
             <P>Quand deux fournées au levain en cours utilisent le même levain et que le pétrissage de la seconde tombe dans la fenêtre de maturité du rafraîchi d’avant pétrissage de la première, un seul rafraîchi sert aux deux : il est dosé pour les deux levains et indiqué une fois, avec la quantité de chaque fournée.</P>
 
             <Sub>Ratio et timing du rafraîchi</Sub>
-            <P>Le ratio de rafraîchi (1:1:1, 1:2:2, 1:4:4, 1:5:5 ou 1:10:10) est un levier discret mais puissant. Si votre rafraîchi idéal tombe au milieu de la nuit ou d’une journée où vous n’êtes pas là, le moteur peut <B>recommander un autre ratio</B> qui amène le pic à une heure praticable, et dit en mots simples ce qu’il a changé et pourquoi — par exemple, un rafraîchi à 3 h devient un rafraîchi à 7 h à un ratio plus élevé. Gardez votre ratio habituel, ou suivez la suggestion.</P>
+            <P>Le ratio de rafraîchi (1:1:1, 1:2:2, 1:4:4, 1:5:5 ou 1:10:10) est un levier discret. Si votre rafraîchi idéal tombe au milieu de la nuit ou d’une journée où vous n’êtes pas là, le moteur peut <B>recommander un autre ratio</B> qui amène le pic à une heure praticable, et dit en mots simples ce qu’il a changé et pourquoi — par exemple, un rafraîchi à 3 h devient un rafraîchi à 7 h à un ratio plus élevé. Gardez votre ratio habituel, ou suivez la suggestion.</P>
 
             <Sub>Planifié autour de votre vie</Sub>
             <P>Les rafraîchis et le pétrissage sont déplacés hors de vos indisponibilités partout où la biologie le permet. Quand une heure de cuisson laisse trop peu de marge, le moteur le dit et suggère la première cuisson qui convient.</P>
@@ -684,6 +574,7 @@ const CONTENT: Record<string, LocaleContent> = {
       },
       {
         title: 'Ce que les modèles laissent de côté',
+        group: 'limits',
         body: (
           <>
             <P>Baker Hub utilise des modèles simplifiés ajustés sur des données publiées. Ils laissent de côté :</P>
@@ -700,6 +591,7 @@ const CONTENT: Record<string, LocaleContent> = {
       },
       {
         title: 'Vos préférences & vos propres pizzas',
+        group: 'use',
         body: (
           <>
             <P>Ouvrez le menu → <B>Préférences de cuisine</B> pour régler vos valeurs par défaut une fois pour toutes : four à pizza et four à pain (indépendamment), pétrin, levure, préferment préféré, température du frigo, style favori par type de cuisson, personnalisation par défaut ou non, les traits de votre levain, et vos indisponibilités habituelles. Tout s’enregistre au fil des touches et préremplit chaque nouvelle fournée, toujours modifiable à chaque étape. Connecté·e, vos préférences se synchronisent avec votre compte et vous suivent d’un appareil à l’autre.</P>
@@ -708,24 +600,15 @@ const CONTENT: Record<string, LocaleContent> = {
         ),
       },
       {
-        title: 'Pizzas — de la pâte à la table',
-        body: (
-          <>
-            <P>Une fois la pâte planifiée, le reste de la soirée s’organise aussi. Le catalogue réunit des pizzas salées et des pizzas desserts sélectionnées, classées par tradition, occasion et goût, chacune associée aux styles de pâte qui lui conviennent — une Detroit n’apparaît jamais pour une pâte napolitaine. Filtres alimentaires :</P>
-            <DietPills fr={true} />
-            <P>Choisissez vos pizzas et Baker Hub adapte chaque garniture à votre quantité, avec la perte et la portion de chaque ingrédient, et planifie la préparation des garnitures à rebours depuis la cuisson : égoutter la mozzarella, trancher la charcuterie, déchirer le basilic juste avant de servir.</P>
-            <p style={{ margin: 0, ...bodyText }}>La liste de courses réunit la pâte et les garnitures en une seule liste, et Cuisson & service suit ce qui est cuit et ce qui vient ensuite.</p>
-          </>
-        ),
-      },
-      {
         title: 'L’aide en chemin',
+        group: 'use',
         body: (
           <p style={{ margin: 0, ...bodyText }}>Dans le guide pas à pas, chaque étape a une case <B>Demander</B> : elle répond par écrit à une question sur l’étape. L’aide connaît votre recette, votre four, votre style et l’étape où vous en êtes : sa réponse porte sur votre fournée, pas sur un cas général — signes de fermentation, durées, températures, ce qu’il faut vérifier ensuite. Elle ne voit ni ne touche votre pâte : elle demande le signe qui décide.</p>
         ),
       },
       {
         title: 'Sessions — sauvegarder, reprendre, refaire, partager',
+        group: 'use',
         body: (
           <>
             <P>Connectez-vous (lien reçu par e-mail, ou Google) et chaque fournée devient une <B>session</B> à laquelle vous pouvez revenir : pâte, planning, état du levain, sélections de pizzas, et photos du résultat. Pas connecté·e ? Votre fournée en cours reste sur cet appareil.</P>
@@ -738,95 +621,41 @@ const CONTENT: Record<string, LocaleContent> = {
           </>
         ),
       },
-      {
-        title: 'Bêta & retours',
-        body: (
-          <>
-            <P>Baker Hub est en bêta et des problèmes surviennent parfois. Si une quantité de levure semble incorrecte, si le planning ne convient pas, ou si quelque chose est confus — dites-le. Chaque retour améliore les moteurs.</P>
-            <div style={{ background: 'rgba(43, 36, 32,0.04)', borderRadius: '16px', padding: '16px', marginTop: '12px' }}>
-              <p style={{ margin: '0 0 4px', fontFamily: 'var(--font-ui)', fontSize: '14px', fontWeight: 600, color: CHAR }}>Construit par Rom</p>
-              <p style={{ margin: '0 0 12px' }}>
-                <a href="mailto:rom@bakerhub.app" style={{ color: TERRA, fontFamily: 'var(--font-ui)', fontSize: '14px', textDecoration: 'none', display: 'inline-flex', alignItems: 'center', minHeight: 44 }}>rom@bakerhub.app</a>
-              </p>
-              <p style={{ margin: 0, fontFamily: 'var(--font-ui)', fontSize: '13px', color: SMOKE }}>Baker Hub est un projet personnel — vos retours arrivent directement à la personne qui construit les moteurs.</p>
-            </div>
-          </>
-        ),
-      },
     ],
   },
 };
 
 // ── Component ────────────────────────────────────────────────────────────────
 
-export default function AboutClient() {
-  const locale = useLocale();
+/** The detailed sections, folded: first the science, then how the app is used. */
+export default function HowItWorksDetail({ locale }: { locale: string }) {
   const fr = locale === 'fr';
-  const c = (CONTENT[locale] ?? CONTENT.en) as LocaleContent;
-  const home = fr ? '/fr' : '/';
-
+  const c = (CONTENT[fr ? 'fr' : 'en']) as LocaleContent;
+  const science = c.sections.filter(s => !s.group);
+  const use = c.sections.filter(s => s.group === 'use');
   return (
-    <div style={{ background: 'var(--cream)', minHeight: '100vh', paddingBottom: 'calc(48px + env(safe-area-inset-bottom, 0px))' }}>
-      {/* The sticky header carries the safe-area inset, so its Back stays below the status bar and reachable at any scroll. */}
-      <div className="bh-existing-header"><Header hideActionBar backHref={home} /></div>
-      <main style={{ maxWidth: '600px', margin: '0 auto', padding: '24px 16px' }}>
+    <>
+      <H2 id="in-detail">{fr ? 'En détail' : 'In detail'}</H2>
+      <div data-how-detail="science">
+        {science.map(s => <Fold key={s.title} title={s.title}>{s.body}</Fold>)}
+      </div>
+      <H2 id="using">{fr ? 'Dans l’app' : 'Using the app'}</H2>
+      <div data-how-detail="use">
+        {use.map(s => <Fold key={s.title} title={s.title}>{s.body}</Fold>)}
+      </div>
+    </>
+  );
+}
 
-        <h1 style={{
-          fontFamily: 'var(--font-ui)', fontSize: '28px', fontWeight: 700,
-          color: CHAR, marginBottom: '4px', marginTop: '0',
-        }}>{c.pageTitle}</h1>
-        <p style={{ ...monoSm, marginBottom: '12px' }}>{c.pageSubtitle}</p>
-        <p style={{
-          fontFamily: 'var(--font-ui)', fontSize: '17px', lineHeight: 1.5,
-          color: CHAR, margin: '0 0 20px',
-        }}>{c.promise}</p>
-
-        {c.sections.map((s, i) => (
-          <Accordion key={i} title={s.title} defaultOpen={s.defaultOpen}>
-            {s.body}
-          </Accordion>
-        ))}
-
-        {/* A way back at the end of the read; the header's Back covers mid-scroll. */}
-        <Link
-          className="bh-primary bh-page-back-end"
-          href={home}
-          onClick={pageBackClick}
-          aria-label={fr ? 'Retour à Baker Hub' : 'Back to Baker Hub'}
-          style={{
-            marginTop: '20px',
-            display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px',
-            padding: '12px 0', minHeight: '44px', borderRadius: '12px',
-            background: TERRA, color: '#fff',
-            fontSize: '15px', fontWeight: 500,
-            fontFamily: 'var(--font-ui)', textDecoration: 'none',
-          }}
-        >
-          {fr ? '‹ Retour à Baker Hub' : '‹ Back to Baker Hub'}
-        </Link>
-
-        <div style={{ borderTop: `1px solid ${BORDER}`, marginTop: '24px' }} />
-        <div style={{
-          display: 'flex', alignItems: 'center', justifyContent: 'center',
-          gap: '10px', marginTop: '12px',
-        }}>
-          <Link href={fr ? '/fr/privacy' : '/privacy'} style={{
-            ...monoSm, color: SMOKE, textDecoration: 'none', display: 'inline-flex', alignItems: 'center', minHeight: 44, padding: '0 8px',
-          }}>
-            {fr ? 'Confidentialité' : 'Privacy'}
-          </Link>
-          <span aria-hidden="true" style={{ ...monoSm }}>·</span>
-          <Link href={fr ? '/fr/terms' : '/terms'} style={{
-            ...monoSm, color: SMOKE, textDecoration: 'none', display: 'inline-flex', alignItems: 'center', minHeight: 44, padding: '0 8px',
-          }}>
-            {fr ? 'Conditions' : 'Terms'}
-          </Link>
-        </div>
-        <p style={{ ...monoSm, textAlign: 'center', marginTop: '12px', marginBottom: 0 }}>
-          {c.footer}
-        </p>
-
-      </main>
-    </div>
+/** What the models leave out: shown open, right after the summary (the limits are part of the first reading). */
+export function HowItWorksLimits({ locale }: { locale: string }) {
+  const c = (CONTENT[locale === 'fr' ? 'fr' : 'en']) as LocaleContent;
+  const limits = c.sections.find(s => s.group === 'limits');
+  if (!limits) return null;
+  return (
+    <section data-how-limits>
+      <H2>{limits.title}</H2>
+      <div style={{ ...bodyText, fontSize: '15px' }}>{limits.body}</div>
+    </section>
   );
 }

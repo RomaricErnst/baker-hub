@@ -7,9 +7,11 @@ Module._resolveFilename=function(request,...args){return resolve.call(this,reque
 require.extensions['.tsx']=(module,filename)=>module._compile(ts.transpileModule(fs.readFileSync(filename,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020,jsx:ts.JsxEmit.ReactJSX,esModuleInterop:true},fileName:filename}).outputText,filename);
 // Comments (// line, /* block */, {/* JSX */}) are for developers; everything else can reach the page.
 const stripComments=s=>s.replace(/\{\/\*[\s\S]*?\*\/\}/g,'').replace(/\/\*[\s\S]*?\*\//g,'').replace(/(^|[^:'"`\\])\/\/[^\n]*/g,'$1');
-const aboutDir='app/[locale]/about';
+// Round 74: the science moved from About to How it works; the public guide pages follow the same rules.
+const aboutDir='app/[locale]/how-it-works';
+const pageDirs=['app/[locale]/about','app/[locale]/how-it-works','app/[locale]/neapolitan-pizza','app/[locale]/biga-and-poolish','app/[locale]/flour-guide','app/[locale]/sourdough','app/[locale]/pizza-party','app/components/site'];
 const sources=()=>{
-  const out=fs.readdirSync(path.join(__dirname,'..',aboutDir)).filter(f=>f.endsWith('.tsx')).map(f=>[`${aboutDir}/${f}`,stripComments(read(`${aboutDir}/${f}`))]);
+  const out=pageDirs.filter(d=>fs.existsSync(path.join(__dirname,'..',d))).flatMap(d=>fs.readdirSync(path.join(__dirname,'..',d)).filter(f=>f.endsWith('.tsx')).map(f=>[`${d}/${f}`,stripComments(read(`${d}/${f}`))]));
   // About strings in the message files, when there are any.
   for(const loc of ['en','fr']){const m=JSON.parse(read(`messages/${loc}.json`));if(m.about)out.push([`messages/${loc}.json about`,JSON.stringify(m.about)]);}
   return out;
@@ -25,7 +27,7 @@ test('the comment stripper keeps the text it must check',()=>{
   a.equal(stripComments("href='https://example.com'"),"href='https://example.com'");
 });
 
-const about=read(`${aboutDir}/AboutClient.tsx`);
+const about=read(`${aboutDir}/HowItWorksDetail.tsx`);
 const fr=about.slice(about.indexOf('  fr: {')),en=about.slice(0,about.indexOf('  fr: {'));
 const {utils,data}=require('./load-production.cjs');
 

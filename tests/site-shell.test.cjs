@@ -17,12 +17,11 @@ test('robots points at the sitemap and keeps server routes out',()=>{
   for(const p of ['/api/','/auth/']) assert.ok(rule.disallow.includes(p));
 });
 
-test('sitemap lists home, about, privacy and terms in both languages',()=>{
+// Round 74: the sitemap also lists How Baker Hub calculates and the five guides.
+const PUBLIC=['/about','/how-it-works','/neapolitan-pizza','/biga-and-poolish','/flour-guide','/sourdough','/pizza-party','/privacy','/terms'];
+test('sitemap lists home, about, the guides, privacy and terms in both languages',()=>{
   const urls=sitemap().map(e=>e.url).sort();
-  assert.deepEqual(urls,[
-    HOST, HOST+'/about', HOST+'/fr', HOST+'/fr/about', HOST+'/fr/privacy',
-    HOST+'/fr/terms', HOST+'/privacy', HOST+'/terms',
-  ].sort());
+  assert.deepEqual(urls,[HOST,HOST+'/fr',...PUBLIC.map(p=>HOST+p),...PUBLIC.map(p=>HOST+'/fr'+p)].sort());
   for(const entry of sitemap()) {
     assert.ok(entry.alternates.languages.en.startsWith(HOST));
     assert.ok(entry.alternates.languages.fr.startsWith(HOST+'/fr'));
@@ -63,7 +62,7 @@ test('the share cards are 1200×630 PNG files',()=>{
 test('locale pages take their metadata from the shared table',()=>{
   const layout=fs.readFileSync(path.join(__dirname,'../app/[locale]/layout.tsx'),'utf8');
   assert.match(layout,/generateMetadata/); assert.match(layout,/metadataBase/);
-  for(const page of ['about','privacy','terms']) {
+  for(const page of PUBLIC.map(p=>p.slice(1))) {
     const src=fs.readFileSync(path.join(__dirname,`../app/[locale]/${page}/page.tsx`),'utf8');
     assert.ok(src.includes(`pageMetadata(locale, '/${page}')`));
   }
