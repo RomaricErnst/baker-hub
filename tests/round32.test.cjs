@@ -52,7 +52,8 @@ test('4: the context lists the plan’s starter steps with their days, the next 
   // A yeast dough has none.
   const yeast = mc.buildMaestroContext({ recipe: { flour: 500, salt: 10, totalDough: 900 }, numItems: 4, hydration: 65, kitchenTemp: 22, starterSteps: [{ kind: 'pre_mix', time: at(4, 7) }] });
   assert.doesNotMatch(yeast, /STARTER STEPS/);
-  assert.match(read('app/components/BakeGuide.tsx'), /measure, starterSteps: starterEvents \}\);/);
+  // Round 72 (2): the shared final feed's destinations follow the steps in the same call.
+  assert.match(read('app/components/BakeGuide.tsx'), /measure, starterSteps: starterEvents, sharedFeed: /);
 });
 
 // ── 5. A counter starter is not sent back to the fridge ────────────────────────────────────────────────────────────

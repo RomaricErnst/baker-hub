@@ -3117,7 +3117,8 @@ export default function Home() {
               <div className="bh-simple-decision" role="status" style={{border:'1px solid var(--border)',borderRadius:12,padding:'14px 16px',margin:'12px 0',background:'var(--warm)'}}>
                 <p style={{margin:'0 0 12px',fontSize:15,lineHeight:1.5,color:'var(--char)'}}>{ovenBusyClause(other,fr,at)}.</p>
                 {ovenOffer.shift>0&&<button type="button" className="bh-plan-option" data-oven-slot style={optionCard} onClick={()=>{ovenSlotPending.current=slot;setOvenOffer(null);setEatTime(new Date(slot));}}>
-                  <strong style={{display:'block'}}>{fr?`Enfourner à ${at(slot)}`:`Bake at ${at(slot)}`}</strong>
+                  {/* Round 72 (9): the option says when it is eaten ("Bake 10:15am · Slice ~2:00pm"), before the choice. */}
+                  <strong style={{display:'block'}} data-oven-served={servedAtFor(slot)??undefined}>{servedAtFor(slot)?`${fr?'Cuire':'Bake'} ${at(slot)} · ${servedAtFor(slot)}`:fr?`Enfourner à ${at(slot)}`:`Bake at ${at(slot)}`}</strong>
                 </button>}
                 <button type="button" className="bh-plan-option" data-oven-keep style={optionCard} onClick={()=>{ovenKept.current=+eatTime;setOvenOffer(null);handleGenerate();}}>
                   <strong style={{display:'block'}}>{fr?`Garder ${at(+eatTime)}`:`Keep ${at(+eatTime)}`}</strong>

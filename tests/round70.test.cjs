@@ -28,7 +28,8 @@ test('1: bread on a hot tray or stone takes paper only as a transfer aid, then o
   for (const oven of ['standard_bread','home_oven_stone_bread']) {
     const card=leanBreadBake('pain_campagne',800,oven,1);
     const text=JSON.stringify(card.bake);
-    a.match(text,/pull it out with the steam tray/);a.match(text,/retirez-le avec la lèchefrite/);
+    // Round 72 (3): the paper comes out after 5 min (parchment is rated about 220 °C), never with the steam tray at 20 min.
+    a.match(text,/slide it out quickly after 5 min/);a.match(text,/retirez-le vite après 5 min/);a.doesNotMatch(text,/pull it out with the steam tray|retirez-le avec la lèchefrite/);
   }
   const pot=JSON.stringify(leanBreadBake('pain_campagne',800,'dutch_oven',1).bake);
   a.match(pot,/Remove the lid and the paper/);a.match(pot,/Retirez le couvercle et le papier/);
@@ -155,9 +156,10 @@ test('2: a longer batch mix never adds a night step where a plan without it exis
 
 test('A (owner, 16 Dec 22:58): the preview\'s first step offers Start now, recorded at the tap; nothing else ticks', () => {
   const g=read('app/components/BakeGuide.tsx');
-  a.match(g,/planPreview && previewStart && !done && \(action \?\? !passive\) && <button type="button" data-preview-start onClick=\{\(\) => \{ const t = Date\.now\(\); if \(onDoneAt\) onDoneAt\(t\); else onDone\(\); \}\}/);
+  // Round 72 (1): the page judges the start first (onStartNow); the step's own record is its fallback.
+  a.match(g,/planPreview && previewStart && !done && \(action \?\? !passive\) && <button type="button" data-preview-start onClick=\{\(\) => \{ if \(onStartNow\) \{ onStartNow\(\); return; \} const t = Date\.now\(\); if \(onDoneAt\) onDoneAt\(t\); else onDone\(\); \}\}/);
   a.match(g,/\.\.\.SECONDARY_CTA, width: 'auto', minHeight: 44/);
-  a.match(g,/\{fr \? 'Commencer maintenant' : 'Start now'\}/);
+  a.match(g,/\{fr \? 'Je commence maintenant' : 'I’m starting now'\}/); // round 72 (1)
   a.match(g,/previewStart: s === previewFirstStep/);
   // Step done stays hidden in a preview.
   a.match(g,/!preview && !planPreview && !batchCompletion && !held && !lateHere && \(action \?\? !passive\) && lateAsk === null && !earlyAsk && <label data-step-done/);
