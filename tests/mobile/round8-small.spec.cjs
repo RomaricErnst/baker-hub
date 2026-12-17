@@ -165,6 +165,8 @@ for(const lang of ['en','fr']){
    // The plan (tests/about-science.test.cjs): shaped pieces out 45 min before a 2 h apprêt at 20 °C, 2 h 45 to the bake.
    // Round 74: the science is on How Baker Hub calculates, each section a browser fold.
    await page.goto(fr?'/fr/how-it-works':'/how-it-works');
+   // Round 75 (6): the science folds sit inside "The science and equations", a first-level fold.
+   await page.locator('#science > summary').tap();
    const acc=page.locator('details.bh-fold > summary',{hasText:fr?'Le moteur de planning':'Schedule engine'});
    await acc.scrollIntoViewIfNeeded();
    if(await acc.locator('xpath=..').getAttribute('open')===null)await acc.tap();

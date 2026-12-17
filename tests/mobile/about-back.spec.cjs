@@ -87,6 +87,8 @@ for(const locale of ['en','fr'])test(`${locale}: How Baker Hub calculates opened
  const fr=locale==='fr';
  await page.route('http://127.0.0.1:54321/**',r=>r.fulfill({status:401,contentType:'application/json',body:'{}'}));
  await page.goto(fr?'/fr/how-it-works':'/how-it-works');
+ // Round 75 (6): the science folds sit inside "The science and equations", a first-level fold.
+ await page.locator('#science > summary').tap();
  await page.locator('details.bh-fold > summary',{hasText:fr?'Le moteur de levure':'The yeast engine'}).tap();
  // Plain explanation and table visible; equations under The maths.
  await expect(page.getByRole('cell',{name:fr?'0,11':'0.11',exact:true})).toBeVisible();
