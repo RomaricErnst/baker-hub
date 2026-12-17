@@ -15,7 +15,8 @@ test('1: no assumptions line before Generate; nothing unchosen listed as chosen'
 
 test('2: Customize is one quiet row directly under Generate, not in the bottom bar', () => {
   const block=page.slice(page.indexOf('data-generate-recipe'),page.indexOf('data-generate-recipe')+1200);
-  a.match(block,/<button type="button" data-customize-link className="bh-back-action".*?>\{fr\?'Personnaliser ma fournée':'Customize my bake'\}<\/button>/);
+  // Round 73 (2): the row says what Customize opens (`customizeRowLabel`), on one line.
+  a.match(block,/<button type="button" data-customize-link className="bh-back-action".*?>\{customizeRowLabel\}<\/button>/);
   a.doesNotMatch(block,/customDesc|outlined/);
 });
 
@@ -81,7 +82,8 @@ test('6, 7: the pizza-oven pointer and the Recipe line name the oven only when i
   a.match(page,/const ovenCustomizeHint = tab === 'simple' && bakeType === 'pizza' && !ovenExplicit/);
   // Round 72 (7): the pointer moved from the guide's preheat step to the Recipe's quiet line under the title.
   a.match(page,/if\(ovenCustomizeHint\)return 'customize';/);
-  a.match(page,/\{fr\?'Un four à pizza \? ':'Using a pizza oven\? '\}<button type="button" data-oven-customize onClick=\{customizeFromSimple\}/);
+  // Round 73 (1): the line sits inside "Why this recipe?" (it took the line's place under the summary).
+  a.match(page,/\{fr\?'Un four à pizza\\u00a0\? ':'Using a pizza oven\? '\}<button type="button" data-oven-customize onClick=\{customizeFromSimple\}/);
   a.doesNotMatch(read('app/components/BakeGuide.tsx'),/ovenCustomize|data-oven-customize/);
   a.match(page,/const oven=ovenExplicit\?/);
 });

@@ -18,7 +18,7 @@ async function startCustom(page){
  await page.locator('.bh-batch-actions').locator('[data-bh-forward]:visible').tap();
  await enterBakeTarget(page);
  await page.evaluate(()=>{const el=document.querySelector('[data-customize-link]');if(el){document.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true}));el.scrollIntoView({block:'center'});}});
- await page.getByRole('button',{name:/^Personnaliser ma fournée/}).tap();
+ await page.getByRole('button',{name:/^Personnaliser · /}).tap();
 }
 async function openCustomSection(page,label){
  // The bar opens "Your bake"; Custom answers sit in The basics and Customize (16 Nov 2026).
@@ -97,11 +97,11 @@ for(const locale of ['fr','en'])test(`${locale}: compact recipe menu opens filli
  await navigator(page).tap();
  const nav=page.getByRole('navigation',{name:locale==='fr'?'Votre fournée':'Your bake',exact:true});
  await expect(nav.locator('[data-destination-label]')).toHaveCount(5);
- const meal=nav.getByRole('button',{name:'Pizzas',exact:true});
+ const meal=nav.getByRole('button',{name:/^(Pizzas|Pizza menu|Carte des pizzas)$/}) /* round 73 (3): "Pizza menu" for several pizzas */;
  await fits(page,meal);await unobscured(meal);
  await testInfo.attach('compact-recipe-menu',{body:await page.screenshot(),contentType:'image/png'});
  await meal.tap();
- await expect(page.locator('.bh-navigator-current')).toContainText('Pizzas');
+ await expect(page.locator('.bh-navigator-current')).toContainText(/Pizzas|Pizza menu|Carte des pizzas/);
  await expect(page.getByRole('heading',{name:locale==='fr'?/^Choisissez \d+ pizzas?$/:/^Choose \d+ pizzas?$/})).toBeVisible(); // round 68 (06): the task is the heading
  await navigator(page).tap();
  await nav.getByRole('button',{name:locale==='fr'?'Recette':'Recipe',exact:true}).tap();
@@ -171,7 +171,7 @@ for(const bread of [false,true])test(`English generated ${bread?'bread':'pizza'}
    await expect(page.locator('.bh-navigator-name')).toHaveText('Recipe');
    // Toppings are one optional row above the Recipe's bar (round 20), never a button inside the recipe card.
    await expect(page.locator('.bh-fillings-invitation')).toHaveCount(0);
-   await expect(page.locator('[data-add-fillings]:visible')).toHaveText(/^Choose (toppings|fillings) \(optional\)$/); // round 45 (8); round 56: "Choose fillings"
+   await expect(page.locator('[data-add-fillings]:visible')).toHaveText(/^(Choose fillings \(optional\)|Choose toppings|Plan your pizzas|Plan your pizza party)$/); // round 45 (8); round 56: "Choose fillings"; round 73 (3): pizzas by quantity
    await expect(page.locator('.bh-step-actions:visible')).toHaveCount(1);
    await expect(page.locator('.bh-step-actions:visible')).toHaveClass(/bh-recipe-next/);
    await expect(page.locator('.bh-step-actions:visible')).toHaveCSS('position','fixed');
@@ -267,7 +267,7 @@ for(const mode of ['simple','custom'])for(const bread of [false,true]){
   await enterBakeTarget(page);
   if(mode==='custom'){
    await page.evaluate(()=>{const el=document.querySelector('[data-customize-link]');if(el){document.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true}));el.scrollIntoView({block:'center'});}});
-   await page.getByRole('button',{name:/^Personnaliser ma fournée/}).tap();
+   await page.getByRole('button',{name:/^Personnaliser · /}).tap();
    await expect(page.locator('#step-3:visible')).toBeVisible();
   }else{
    const generate=page.getByRole('button',{name:'Générer ma recette',exact:true});
@@ -352,7 +352,7 @@ for(const bread of [true,false])test(`late ${bread?'bread fillings':'pizza toppi
  expect(Object.keys(progress).length).toBeGreaterThan(0);
  const before=await stored(page);
  // The fillings button sits on the Preparation summary, not inside each step.
- await navigate(page,bread?'Garnitures':'Pizzas');
+ await navigate(page,bread?'Garnitures':'Carte des pizzas'); // round 73 (3)
  if(bread){
   const article=page.getByRole('article').filter({has:page.getByRole('heading',{name:'Jambon-beurre',exact:true})});
   await article.getByRole('spinbutton').fill('2');
@@ -370,7 +370,7 @@ for(const bread of [true,false])test(`late ${bread?'bread fillings':'pizza toppi
  await expect(page.getByRole('button',{name:'Reprendre →',exact:true})).toHaveCount(0);
  await expect(page.getByRole('dialog',{name:'Ma sélection',exact:true})).toHaveCount(0);
  // The catalogue has its own heading while the return still points to Preparation.
- await expect(page.locator('.bh-navigator-current')).toContainText(bread?'Garnitures':'Pizzas');
+ await expect(page.locator('.bh-navigator-current')).toContainText(bread?'Garnitures':/Pizzas|Pizza menu|Carte des pizzas/);
  const back=page.getByRole('button',{name:/^Retour à la préparation(?: →)?$/});
  await back.scrollIntoViewIfNeeded();
  await fits(page,back);
@@ -745,7 +745,7 @@ for(const bread of [false,true])test(`clean preparation ${bread?'bread':'pizza'}
 for(const bread of [false,true])test(`late ${bread?'bread':'pizza'} surplus keeps the quantity decision explicit`,async({page})=>{
  await seed(page,{activeTab:'guide',bread,style:bread?'pita':'neapolitan'});
  await navigate(page,'Préparation');
- await navigate(page,bread?'Garnitures':'Pizzas');
+ await navigate(page,bread?'Garnitures':'Carte des pizzas'); // round 73 (3)
  if(bread){
   const input=page.getByRole('article').first().getByRole('spinbutton');
   await input.fill('6');await input.blur();

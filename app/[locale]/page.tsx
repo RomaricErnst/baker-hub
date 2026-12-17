@@ -14,7 +14,10 @@ import StarterFeedStatus from '../components/StarterFeedStatus';
 import BakeStartStatus from '../components/BakeStartStatus';
 import {normalizeMixExecution, type MixExecution, type AcceptedPlan, normalizeAcceptedPlan, acceptedPlanMove, promptedPreparationAt, normalizeBakeExecution, normalizeStarterFeedRecords, overdueStarterFeed, shiftStarterPlanAfterFeed, recordedOnPlan, recordedYeastFits, type StarterFeedRecord, type BakeExecution} from '../utils/bakeExecution';
 import { YEAST_DOSE_B } from '../utils/yeastModel';
-import Header from '../components/Header';
+import Header, { markPageBack } from '../components/Header';
+import { recipeWhyRows, neapolitanAdaptations } from '../utils/recipeWhy';
+import { homeOvenBakeMinutes } from '../utils/partyPacing';
+import { levainPlannedPct } from '../utils/recipeStages';
 import dynamic from 'next/dynamic';
 const ProfileSheet = dynamic(() => import('../components/ProfileSheet'), { ssr: false });
 import { recentFlours } from '../utils/recentFlours';
@@ -127,7 +130,7 @@ import { exitLeadFor, normalizeExitLead, planExitLead, type ExitLead } from '../
 import { DEFAULT_WASTE_PCT, effectiveWastePct, restoredWastePct } from '../utils/doughAllowance';
 import { getBreadProtocol } from '../utils/breadProfiles';
 import { simpleUsualOvenFor, usualOvenLine, isStandardOven } from '../utils/usualOven';
-import { carryNote, chooseToppingsLabel } from '../utils/setupCopy';
+import { carryNote, chooseToppingsLabel, customizeLabel, partyEntryDetail, pizzaMenuName } from '../utils/setupCopy';
 import { breadNoun, bakeSubject, jarBakeName } from '../utils/breadNames';
 import { twinBakeWhen, jarRowName } from '../utils/twinBakes';
 import { buildItems } from '@/app/components/Timeline';
@@ -504,7 +507,7 @@ function SetupReview({ flow, modeChip, onJump, onBackToRecipe, forward, busyRow,
   starterRow?: { value: string; onClick: () => void };
   nameField?: React.ReactNode;
   flow: StepFlow;
-  modeChip?: { value: string; onClick: () => void };
+  modeChip?: { value: string; onClick: () => void; label?: string };
   onJump: (id: number) => void;
   onBackToRecipe: () => void;
   stale?: boolean;
@@ -541,7 +544,7 @@ function SetupReview({ flow, modeChip, onJump, onBackToRecipe, forward, busyRow,
         ))}
       </div>
       {/* Customizing is the optional next step, not a mode to review: one quiet link. */}
-      {modeChip && <button type="button" data-mode-switch className="bh-back-action" style={{ minHeight: 44, marginTop: 12, paddingLeft: 0 }} onClick={modeChip.onClick}>{modeChip.value === 'simple' ? (fr ? 'Personnaliser ma fournée' : 'Customize my bake') : (fr ? 'Revenir aux réglages conseillés' : 'Use the recommended settings')}</button>}
+      {modeChip && <button type="button" data-mode-switch className="bh-back-action" style={{ minHeight: 44, marginTop: 12, paddingLeft: 0 }} onClick={modeChip.onClick}>{modeChip.value === 'simple' ? (modeChip.label ?? (fr ? 'Personnaliser ma fournée' : 'Customize my bake')) : (fr ? 'Revenir aux réglages conseillés' : 'Use the recommended settings')}</button>}
       <BottomActions>{flow.steps.some(step => step.check) ? <div style={{marginTop:22}}><SetupBlockerAction flow={flow} onJump={onJump} /></div> : forward && flow.recipeGenerated && !stale ? <>
         <button type="button" className="bh-back-action" onClick={onBackToRecipe}>{fr ? 'Retour à la recette' : 'Back to Recipe'}</button>
         <button type="button" data-review-forward style={NEXT_CTA} onClick={forward.onClick}>{forward.label}</button>
@@ -6473,6 +6476,8 @@ export default function Home() {
     {calendarOutdated&&planCalendarLine}
   </span> : null;
   const setupSteps = tab==='custom' ? CUSTOM_STEPS : SIMPLE_STEPS.filter(step=>step.id!==3);
+  // Round 73 (2): what Customize opens for this bake, said on its row (bake-time question and My choices).
+  const customizeRowLabel = customizeLabel(fr, {levain: isLevainStyle(styleKey) || yeastType === 'sourdough', preferments: enrichedDirectOnly ? [] : breadProtocol ? breadProtocol.supportedPreferments : ['none','poolish','biga','levain']});
   // Equipment and yeast read in sentence case, as the summary does ("By hand", "Levure sèche
   // instantanée"), and French style names too; English style and flour brand names keep their capitals.
   const stepLink = (step:StepDef):BakeLink => ({label:step.chip,value:step.id===2&&!qtyChosen?null:((step.id===1&&fr)||step.id===3||step.id===(tab==='custom'?7:6)?(step.value ? step.value.split(' · ').map(part=>sentenceCase(part)).join(' · ') : step.value):step.value),disabled:step.id>1&&!styleKey,onChoose:()=>openSetupStep(step.id)});
@@ -6550,7 +6555,9 @@ export default function Home() {
   const fillingsRowLabel=hasFillings
     ?(bakeType==='pizza'?`Pizzas · ${mealChosenLabel}`:mealChosenLabel)
     // Round 45 (8): "Add pizzas" read as more dough balls; the row names toppings, as the Pizzas screen's "Skip toppings".
-    :chooseToppingsLabel(fr,bakeType==='pizza');
+    :chooseToppingsLabel(fr,bakeType==='pizza',numItems);
+  // Round 73 (3): a party of 6 or more says what its plan holds, under the row's name, in the row's own height.
+  const fillingsRowDetail=!hasFillings&&bakeType==='pizza'?partyEntryDetail(fr,numItems):null;
   const pizzaTally=browsingFillings&&bakeType==='pizza'&&pizzaTallyN>0&&(qtyChosen||!!recipeGenerated)
     ?(pizzaTallyN>numItems?(fr?`${pizzaTallyN} pour ${numItems} pâton${numItems>1?'s':''}`:`${pizzaTallyN} for ${numItems} ball${numItems>1?'s':''}`):fr?`${pizzaTallyN} sur ${numItems} choisie${pizzaTallyN>1?'s':''}`:`${pizzaTallyN} of ${numItems} chosen`):undefined;
   const compactBakeContext = recipeGenerated && !browsingFillings && ['shopping','protocol','service'].includes(destination);
@@ -6635,7 +6642,7 @@ export default function Home() {
   })();
   const journeySummary = recipeGenerated&&eatTime ? `${bakeQuantityLabel(numItems,bakeType,styleKey,fr)} · ${formatBakeDateTime(eatTime,locale)}` : undefined;
   const bakeNavigator = bakeType && !showProductHome ? <BakeNavigator active={browsingFillings?'recipe':destination} fr={fr} onChange={next=>{if(next==='batch'){if(recipeGenerated)openSetupReview();else if(styleKey&&qtyChosen)openDestination('organisation');else openDestination('batch');}else openDestination(next);}} top={stickTop}
-    recipeMeal={pizzaPartyEnabled||(styleKey&&sandwichEnabled)?{label:mealNoun,pizza:bakeType==='pizza',selected:hasFillings,chosen:mealChosenLabel,active:browsingFillings,onChoose:()=>{
+    recipeMeal={pizzaPartyEnabled||(styleKey&&sandwichEnabled)?{label:bakeType==='pizza'?pizzaMenuName(fr,numItems):mealNoun,pizza:bakeType==='pizza',selected:hasFillings,chosen:mealChosenLabel,active:browsingFillings,onChoose:()=>{
       // From Preparation or Baking & serving, late toppings return to the exact step the baker was on.
       // Elsewhere one Pizzas bar however you arrive (16 Nov 2026 review): after the recipe it is the
       // journey step (‹ Recipe · Shopping list →); before it, back to My bake and on to the recipe.
@@ -7344,7 +7351,33 @@ export default function Home() {
   const each=styleKey&&(bakeType==='pizza'||(!bakeName.trim()&&itemWeight>0))?displayWeight(Math.round(itemWeight),units,locale):null;
   return recipeSummaryLine(bakeType,styleKey,numItems,eatTime,locale,each,!bakeName.trim());
 })()}</p>
-{recipeGuardLine&&<p data-recipe-guard style={{margin:'2px 0 0',fontSize:14,color:'var(--ash)'}}>{recipeGuardLine==='customize'?<>{fr?'Un four à pizza ? ':'Using a pizza oven? '}<button type="button" data-oven-customize onClick={customizeFromSimple} style={{minHeight:44,margin:'-12px 0',padding:0,border:0,background:'transparent',font:'inherit',color:'var(--terra)',textDecoration:'underline',textUnderlineOffset:3,cursor:'pointer',verticalAlign:'baseline'}}>{fr?'Personnaliser':'Customize'}</button></>:recipeGuardLine}</p>}
+{/* Round 73 (1): "Why this recipe?" takes the quiet line's place under the summary (the default height stays): the
+    three or four decisions behind this bake's numbers, from the recipe's own calculation (`recipeWhyRows`), then that
+    line's oven and busy-time facts, then the way to About. */}
+{(()=>{
+  const r=displayRecipe ?? recipe;
+  if(!r||!styleKey||!eatTime||!schedule||isUnleavened)return recipeGuardLine&&recipeGuardLine!=='customize'&&<p data-recipe-guard style={{margin:'2px 0 0',fontSize:14,color:'var(--ash)'}}>{recipeGuardLine}</p>;
+  const hydSum=recommendedHydration(styleKey,ovenType as OvenType,kitchenTemp,humidity,recipeFlourBlend(styleKey,'custom',flourChosen?flourBlend:undefined),mixerType ?? 'hand');
+  const basis=flourChosen?flourWaterBasis(flourBlend,locale):null;
+  const rows=recipeWhyRows({locale,styleKey,ovenType:ovenType??null,hydration:enrichedDirectOnly||r.enrichment||!Number.isFinite(r.hydration)?null:r.hydration,manualHydration:manualHydration!==undefined,recommended:hydSum.total,sum:hydSum,flourMeasured:!!basis?.measured,
+    yeast:r.sourdough&&Number.isFinite(r.sourdough.starterPctMin)?{kind:'levain',pct:levainPlannedPct(r.sourdough),source:starterPctOverride!==undefined?'baker':autoStarterPct!==undefined?'raised':'kitchen'}:r.yeast?{kind:'commercial',amount:r.preferment||!Number.isFinite(r.yeast.convertedGrams)?null:formatYeastDose(r.yeast.convertedGrams,locale)}:null,
+    planH:(+eatTime-+startTime)/3600000,fridgeH:schedule.totalColdHours??0,kitchenC:kitchenTemp,doughC:r.targetDoughTemp ?? r.thermal?.targetDoughTemp ?? null,
+    preferment:r.preferment&&(prefermentType==='poolish'||prefermentType==='biga')&&prefOffsetH>0?{type:prefermentType,pct:prefermentFlourPct ?? prefPctDefault,hours:prefOffsetH,place:prefermentType==='biga'&&!prefGoesInFridge?'cool':prefGoesInFridge?'fridge':'room'}:null,
+    temp:c=>displayTemp(c,units,locale)});
+  const link={minHeight:44,margin:'-12px 0',padding:0,border:0,background:'transparent',font:'inherit',color:'var(--terra)',textDecoration:'underline',textUnderlineOffset:3,cursor:'pointer',verticalAlign:'baseline'} as const;
+  // Round 73 (coordinator, owner): the round 72 pointer stays visible, seen before mixing. It does not share a line with
+  // the panel's row (« Un four à pizza ? Personnaliser · Pourquoi cette recette ? » is 345 px against 288 at 320 px), so a
+  // Simple pizza in the assumed oven keeps both lines; the busy-time words live in the panel.
+  const pointer=recipeGuardLine==='customize'?<p data-recipe-guard style={{margin:'2px 0 0',fontSize:14,color:'var(--ash)'}}>{fr?'Un four à pizza\u00a0? ':'Using a pizza oven? '}<button type="button" data-oven-customize onClick={customizeFromSimple} style={link}>{fr?'Personnaliser':'Customize'}</button></p>:null;
+  return <>{pointer}<details data-why-recipe style={{margin:'2px 0 0',fontSize:14,color:'var(--ash)'}}>
+    <summary className="bh-chevron" style={{display:'block',lineHeight:'44px',margin:'-12px 0 -11px',cursor:'pointer',color:'var(--terra)'}}>{fr?'Pourquoi cette recette\u00a0?':'Why this recipe?'}</summary>
+    <dl data-why-rows style={{margin:'14px 0 0',display:'grid',gap:10,lineHeight:1.45}}>
+      {rows.map(row=><div key={row.key} data-why-row={row.key}><dt style={{fontWeight:650,color:'var(--char)'}}>{row.lead}</dt><dd style={{margin:0}}>{row.text}</dd></div>)}
+    </dl>
+    {recipeGuardLine&&recipeGuardLine!=='customize'&&<p data-recipe-guard style={{margin:'10px 0 0'}}>{recipeGuardLine}</p>}
+    <p style={{margin:'10px 0 4px'}}><a data-why-how href={fr?'/fr/about':'/about'} onClick={()=>markPageBack()} style={{display:'inline-flex',alignItems:'center',minHeight:44,color:'var(--terra)',textDecoration:'underline',textUnderlineOffset:3}}>{fr?'Comment Baker Hub calcule →':'How Baker Hub calculates →'}</a></p>
+  </details></>;
+})()}
 {(()=>{const last=lastTimeParts(previousRating,previousNote,fr);return last&&<p data-previous-note style={{margin:'8px 0 0',fontSize:15,color:'var(--ash)'}}><strong>{last.lead}</strong>{last.text}</p>;})()}
 </div>}
 {/* Round 17 (finding 7): not in Preparation, whose heading already gives the plan's new times (one note at most
@@ -7399,7 +7432,21 @@ export default function Home() {
               {/* Round 65 (review 17): one lightly tinted row that says where it goes. */}
               <a href={`/${locale}/with-my-base?family=${bakeType}`} data-existing-base-row style={{display:'flex',alignItems:'center',justifyContent:'space-between',gap:8,minHeight:48,margin:'0 0 12px',padding:'8px 14px',borderRadius:12,background:'var(--cream)',color:'var(--char)',fontSize:15,textDecoration:'none'}}><span>{bakeType==='bread'?(fr?'J’ai déjà une pâte ou du pain':'I already have dough or bread'):(fr?'J’ai déjà ma pâte':'I already have my dough')}<span style={{display:'block',fontSize:13,color:'var(--ash)'}}>{bakeType==='bread'?(fr?'Directement aux garnitures':'Go straight to fillings'):(fr?'Directement au four et aux garnitures':'Go straight to the oven and toppings')}</span></span><span aria-hidden="true" style={{color:'var(--terra)'}}>→</span></a>
                 {!styleKey&&<p id="bh-style-choice-hint" className="bh-visually-hidden">{fr?(bakeType==='bread'?'Choisissez un pain pour continuer.':'Choisissez un style de pizza pour continuer.'):(bakeType==='bread'?'Choose a bread to continue.':'Choose a pizza style to continue.')}</p>}
-              <StylePicker bakeType={bakeType} selected={styleKey} onSelect={selectStyle} />
+              <StylePicker bakeType={bakeType} selected={styleKey} onSelect={selectStyle} selectedNote={styleKey==='neapolitan'?{key:'neapolitan',node:(()=>{
+                // Round 73 (6): where this bake departs from the Naples reference, from this bake's own figures.
+                const oven=(ovenType ?? 'home_oven_standard') as OvenType;
+                const r=recipeGenerated?(displayRecipe ?? recipe):null;
+                const hyd=r&&Number.isFinite(r.hydration)?r.hydration:recommendedHydration('neapolitan',oven,kitchenTemp,humidity,recipeFlourBlend('neapolitan','custom',flourChosen?flourBlend:undefined),mixerType ?? 'hand').total;
+                const rows=neapolitanAdaptations({locale,ovenType:oven,ovenName:ovenType?(ovenDisplayName ?? ''):(fr?'Four de cuisine':'Home oven'),hydration:hyd,bakeMinutes:homeOvenBakeMinutes(oven),
+                  planH:schedule&&eatTime&&recipeGenerated?(+eatTime-+startTime)/3600000:null,fridgeH:schedule?.totalColdHours ?? 0,temp:c=>displayTemp(c,units,locale)});
+                if(!rows.length)return null;
+                return <details data-style-adaptations style={{margin:'-8px 0 -10px',padding:'0 12px',fontSize:14,color:'var(--ash)'}}>
+                  <summary className="bh-chevron" style={{display:'block',lineHeight:'44px',cursor:'pointer',color:'var(--terra)'}}>{fr?'Référence traditionnelle et adaptations':'Traditional reference & adaptations'}</summary>
+                  <table style={{width:'100%',borderCollapse:'collapse',margin:'4px 0 8px',lineHeight:1.4}}>
+                    <thead><tr><th scope="col" style={{textAlign:'left'}}><span className="bh-visually-hidden">{fr?'Élément':'Item'}</span></th><th scope="col" style={{textAlign:'left',fontWeight:600,padding:'0 8px 4px 0'}}>Naples</th><th scope="col" style={{textAlign:'left',fontWeight:600,paddingBottom:4}}>{fr?'Votre fournée':'Your bake'}</th></tr></thead>
+                    <tbody>{rows.map(row=><tr key={row.key} data-adaptation={row.key} style={{borderTop:'1px solid var(--border)'}}><th scope="row" style={{textAlign:'left',fontWeight:600,padding:'6px 8px 6px 0',verticalAlign:'top'}}>{row.label}</th><td style={{padding:'6px 8px 6px 0',verticalAlign:'top'}}>{row.naples}</td><td style={{padding:'6px 0',verticalAlign:'top',color:'var(--char)'}}>{row.here}</td></tr>)}</tbody>
+                  </table>
+                </details>;})()}:undefined} />
               <BottomActions className="bh-batch-actions bh-style-confirm">
                 <button type="button" className="bh-back-action" onClick={backToProducts}><BackLabel text={fr?'Étape précédente':'Previous step'}/></button>
                 <button data-bh-forward type="button" disabled={!styleKey} aria-describedby={!styleKey?'bh-style-choice-hint':undefined} style={{...NEXT_CTA,opacity:styleKey?1:0.5,cursor:styleKey?'pointer':'not-allowed'}} onClick={()=>{if(!styleKey)return;setBatchView('quantity');setActiveStep(2);setAdvancedStep(2);scrollToStepTop();}}>{/* Name where the button goes; the card already says what is selected. */}{fr?'Quantité':'Quantity'} →</button>
@@ -7508,7 +7555,7 @@ export default function Home() {
                 fineTuneRow={fineTunedSimple && recipeGenerated && reviewDough ? {value: reviewDough, onClick: () => { setSetupOverview(false); openAdjust(); }} : undefined}
                 busyRow={reviewBusy?{value:reviewBusy,onClick:()=>{setSetupOverview(false);setBakeTimeQuestion(true);simpleFlow.onJump(7);}}:undefined}
                 suggestedRows={simpleSuggestedRows}
-                modeChip={{ value: 'simple', onClick: customizeFromSimple }}
+                modeChip={{ value: 'simple', onClick: customizeFromSimple, label: customizeRowLabel }}
                 hideSuggested
                 onJump={id => { setSetupOverview(false); if(id===7)setBakeTimeQuestion(true); simpleFlow.onJump(id); }}
                 returnLabel={recipeGenerated?setupReturnLabel:undefined}
@@ -7608,7 +7655,7 @@ export default function Home() {
                   {/* A clash is asked here once, in a sheet, when the baker generates. Customizing
                       first defers it to the end of the customize steps, so it is never asked twice. */}
                   <button type="button" data-generate-recipe style={decisionSheet?{...SECONDARY_CTA,minHeight:48,color:'var(--char)',fontWeight:600}:{...NEXT_CTA,minHeight:48}} onClick={()=>{if(simpleDecisionPending){setDecisionSheet('generate');return;}setAwaitingRecipeChoice(false);if(canGenerate)handleGenerate();}}>{fr?'Générer ma recette':'Generate my recipe'} <span aria-hidden="true">→</span></button>
-                  <button type="button" data-customize-link className="bh-back-action" style={{justifySelf:'center',margin:0,fontSize:15,fontWeight:600,textDecoration:'underline',textUnderlineOffset:3}} onClick={()=>{setAwaitingRecipeChoice(false);setCustomBakeQuestion(true);chooseMode('custom');}}>{fr?'Personnaliser ma fournée':'Customize my bake'}</button>
+                  <button type="button" data-customize-link className="bh-back-action" style={{justifySelf:'center',margin:0,paddingLeft:0,paddingRight:0,whiteSpace:'nowrap',fontSize:15,fontWeight:600,textDecoration:'underline',textUnderlineOffset:3}} onClick={()=>{setAwaitingRecipeChoice(false);setCustomBakeQuestion(true);chooseMode('custom');}}>{customizeRowLabel}</button>
                 </div>;
               })()}
             </StepPage>
@@ -7784,7 +7831,7 @@ export default function Home() {
                 <div style={{ marginTop: '12px' }}>
 
                   {/* Pizzas/Fillings are a choice, not a station (round 20, owner): one secondary row. */}
-                  {activeTab==='plan'&&fillingsStep&&<button type="button" data-toppings-step data-add-fillings style={{...SECONDARY_CTA,margin:'4px 0 12px'}} onClick={openToppingsStep}>{fillingsRowLabel}</button>}
+                  {activeTab==='plan'&&fillingsStep&&<button type="button" data-toppings-step data-add-fillings style={{...SECONDARY_CTA,margin:'4px 0 12px',...(fillingsRowDetail?{flexDirection:'column',gap:0,padding:'8px 16px',lineHeight:1.25}:{})}} onClick={openToppingsStep}>{fillingsRowDetail?<><span>{fillingsRowLabel}</span><span data-party-detail style={{fontSize:13,color:'var(--smoke)'}}>{fillingsRowDetail}</span></>:fillingsRowLabel}</button>}
                   {activeTab==='plan'&&<BottomActions className="bh-recipe-next">
                     <button type="button" className="bh-back-action" onClick={openSetupReview}><span style={{whiteSpace:'nowrap'}}><span aria-hidden="true">‹ </span>{fr?'Mes choix':'My choices'}</span></button>
                     {(()=>{const next=oneLineCta(`${(fr?'Liste de courses':'Shopping list')} →`);return <button type="button" data-recipe-next className={next.className} aria-label={next['aria-label']} style={planEdit||preheatEdit||(weekdayHost&&decisionSheet)?{...SECONDARY_CTA,width:'auto'}:NEXT_CTA} onClick={()=>{setFillingsReturn(null);openDestination('shopping');}}>{next.children}</button>;})()}
@@ -8185,7 +8232,7 @@ export default function Home() {
                     <UnitInput decimal suffix={field.unit} label={field.aria} key={`${field.aria}:${field.value}:${units}`} defaultValue={formatDecimal(shown(field.value),fr)} onBlur={e=>{const n=parseDecimal(e.target.value);const next=Math.min(field.max,Math.max(field.min,stored(n)));if(e.target.value!==''&&Number.isFinite(n)&&Math.abs(shown(next)-shown(field.value))>1e-9)field.set(temp?Math.round(next*10)/10:next);else e.target.value=formatDecimal(shown(field.value),fr);}} onKeyDown={e=>{if(e.key==='Enter'){e.preventDefault();e.currentTarget.blur();}}}/>
                   </label>
                   {'hint' in field&&field.hint&&<p data-field-hint style={{margin:'0 0 16px',fontSize:14,lineHeight:1.45,color:'var(--smoke)'}}>{field.hint}</p>}
-                  {field.set===setManualHydration&&<div style={{marginBottom:16,fontSize:14}}>{/* Round 65 (review 21): the typed value is the box; the suggestion sits beside its Restore. */}{manualHydration!==undefined&&Math.abs(manualHydration-recommendedHyd)>0.005&&<span data-hydration-suggested style={{color:'var(--ash)'}}>{fr?`Conseillé ${formatPercent(recommendedHyd,locale)} · `:`Suggested ${formatPercent(recommendedHyd,locale)} · `}</span>}{manualHydration!==undefined&&Math.abs(manualHydration-recommendedHyd)>0.005&&<button type="button" data-hydration-reset aria-label={fr?`Rétablir les ${formatPercent(recommendedHyd,locale)} conseillés`:`Restore the suggested ${formatPercent(recommendedHyd,locale)}`} onClick={()=>setManualHydration(undefined)} style={{minHeight:44}}>{/* Round 61 (item 13): the reset names the suggestion, so a typed 72 % reads as above the 70 % suggested, with no new line. */}{fr?'Rétablir':'Restore'}</button>}<details><summary className="bh-chevron" style={{minHeight:44,cursor:'pointer'}}>{fr?'Pourquoi cette valeur ?':'Why this value?'}</summary>{(()=>{
+                  {field.set===setManualHydration&&<div style={{marginBottom:16,fontSize:14}}>{/* Round 65 (review 21): the typed value is the box; the suggestion sits beside its Restore. */}{manualHydration!==undefined&&Math.abs(manualHydration-recommendedHyd)>0.005&&<span data-hydration-suggested style={{color:'var(--ash)'}}>{fr?`Conseillé ${formatPercent(recommendedHyd,locale)} · `:`Recommended ${formatPercent(recommendedHyd,locale)} · `}</span>}{manualHydration!==undefined&&Math.abs(manualHydration-recommendedHyd)>0.005&&<button type="button" data-hydration-reset aria-label={fr?`Rétablir les ${formatPercent(recommendedHyd,locale)} conseillés`:`Restore the recommended ${formatPercent(recommendedHyd,locale)}`} onClick={()=>setManualHydration(undefined)} style={{minHeight:44}}>{/* Round 61 (item 13): the reset names the suggestion, so a typed 72 % reads as above the 70 % suggested, with no new line. */}{fr?'Rétablir':'Restore'}</button>}<details><summary className="bh-chevron" style={{minHeight:44,cursor:'pointer'}}>{fr?'Pourquoi cette valeur ?':'Why this value?'}</summary>{(()=>{
                     // One line, as a sum: "Style 62% · oven +3 · flour +2 = 67%" (14 Nov 2026 audit), from the sum the recipe
                     // uses, with the flour the recipe uses (round 9 A: an unchosen flour added "+1" the recipe did not).
                     // Round 58 (2): how sure the flour's share is: a measured absorption (and whose sheet) or the type alone.
@@ -8679,7 +8726,7 @@ export default function Home() {
                 <div style={{ marginTop: '12px' }}>
 
                   {/* Pizzas/Fillings are a choice, not a station (round 20, owner): one secondary row. */}
-                  {activeTab==='plan'&&fillingsStep&&<button type="button" data-toppings-step data-add-fillings style={{...SECONDARY_CTA,margin:'4px 0 12px'}} onClick={openToppingsStep}>{fillingsRowLabel}</button>}
+                  {activeTab==='plan'&&fillingsStep&&<button type="button" data-toppings-step data-add-fillings style={{...SECONDARY_CTA,margin:'4px 0 12px',...(fillingsRowDetail?{flexDirection:'column',gap:0,padding:'8px 16px',lineHeight:1.25}:{})}} onClick={openToppingsStep}>{fillingsRowDetail?<><span>{fillingsRowLabel}</span><span data-party-detail style={{fontSize:13,color:'var(--smoke)'}}>{fillingsRowDetail}</span></>:fillingsRowLabel}</button>}
                   {activeTab==='plan'&&<BottomActions className="bh-recipe-next">
                     <button type="button" className="bh-back-action" onClick={openSetupReview}><span style={{whiteSpace:'nowrap'}}><span aria-hidden="true">‹ </span>{fr?'Mes choix':'My choices'}</span></button>
                     {(()=>{const next=oneLineCta(`${(fr?'Liste de courses':'Shopping list')} →`);return <button type="button" data-recipe-next className={next.className} aria-label={next['aria-label']} style={planEdit||preheatEdit||(weekdayHost&&decisionSheet)?{...SECONDARY_CTA,width:'auto'}:NEXT_CTA} onClick={()=>{setFillingsReturn(null);openDestination('shopping');}}>{next.children}</button>;})()}

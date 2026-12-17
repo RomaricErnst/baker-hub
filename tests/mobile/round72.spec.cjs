@@ -202,8 +202,9 @@ for(const lang of ['en','fr']){
  test(`${lang}: 7, the pizza-oven pointer is the Recipe's quiet line, before any dough`,async({page})=>{
   await boot(page,{at:SGT('2026-12-15T22:38'),store:roman,lang});
   if(!(await page.locator('[data-recipe-plan]:visible').count()))await toSection(page,L(/^Recipe/,/^Recette/));
+  await page.locator('[data-why-recipe]:not([open]) summary').first().tap().catch(()=>{}); /* round 73 (1): the line sits inside "Why this recipe?" */
   const line=page.locator('[data-recipe-guard]');
-  await expect(line).toHaveText(L('Using a pizza oven? Customize','Un four à pizza ? Personnaliser'));
+  await expect(line).toHaveText(L('Using a pizza oven? Customize','Un four à pizza\u00a0? Personnaliser'));
   const box=await line.boundingBox();expect(box.height).toBeLessThan(30); // one line
   const link=line.locator('[data-oven-customize]');
   expect((await link.boundingBox()).height).toBeGreaterThanOrEqual(44);
@@ -234,6 +235,7 @@ for(const [name,last] of [['returning',{ovenPizza:'pizza_oven',mixer:'stand',yea
   if(await sheet.locator('[data-simple-keep-all], [data-simple-keep]').count())await sheet.locator('[data-simple-keep-all], [data-simple-keep]').first().tap();
   await expect.poll(async()=>(await stored(page))?.recipeGenerated??false,{timeout:20000}).toBe(true);
   const s=await stored(page);
+  await page.locator('[data-why-recipe]:not([open]) summary').first().tap().catch(()=>{}); /* round 73 (1): the line sits inside "Why this recipe?" */
   if(last){expect(s.ovenType).toBe('pizza_oven');expect(s.mixerType).toBe('stand');expect(s.yeastType).toBe('active_dry');
    await expect(page.locator('[data-recipe-guard]')).toContainText(/^Tabletop pizza oven|^Pizza oven/);}
   else{expect(s.ovenType).toBe('home_oven_standard');expect(s.mixerType).toBe('hand');expect(s.yeastType).toBe('instant');

@@ -38,7 +38,7 @@ for(const locale of ['en','fr'])test(`${locale}: kitchen on its own screen, then
  await expect(page.locator('[data-create-hint]')).toHaveCount(0);
  const create=page.getByRole('button',{name:fr?'Générer ma recette':'Generate my recipe',exact:true});
  await expect(create).toBeEnabled();
- await expect(page.locator('[data-customize-link]')).toContainText(fr?'Personnaliser ma fournée':'Customize my bake');
+ await expect(page.locator('[data-customize-link]')).toContainText(fr?/^Personnaliser · /:/^Customize · /);
  await create.tap();
  await expect.poll(async()=>(await stored(page))?.recipeGenerated).toBe(true);
  expect((await stored(page)).kitchenTemp).toBe(27);

@@ -69,7 +69,7 @@ for(const lang of ['en','fr']){
   await expect(plan.locator('[data-key-folds]')).not.toContainText('▾');
   await expect(plan.locator('li[data-key-time="divide"] [data-key-name]')).toContainText(fr?/Diviser et (presser|étaler)/:/Divide (and press|& pan)/);
   await noOverflow(page);
-  await toSection(page,/^Pizzas/);
+  await toSection(page,/^(Pizzas|Pizza menu|Carte des pizzas)/) /* round 73 (3) */;
   await page.locator('[data-filters-open]').tap(); // round 68 (06): one Filters control
   await page.getByRole('button',{name:fr?/^Végétarien$/:/^Vegetarian$/}).first().tap();
   await page.keyboard.press('Escape');await page.waitForTimeout(300);

@@ -14,7 +14,7 @@ const W=require('../app/lib/ingredientWeights.ts');
 const L=require('../app/utils/bakeLine.ts');
 const {stripSegments}=require('../app/components/BakeLine.tsx');
 const {orderFlourCatalogue}=require('../app/components/FlourCatalogueBrowser.tsx');
-const {askPlaceholder}=require('../app/components/BakeGuide.tsx');
+const {askSuggestions}=require('../app/components/BakeGuide.tsx');
 const guide=read('app/components/BakeGuide.tsx'),page=read('app/[locale]/page.tsx'),route=read('app/api/bake-coach/route.ts');
 const SG=s=>new Date(Date.parse(s+'+08:00'));
 
@@ -106,7 +106,7 @@ test('13: "Why this value?" in words; the reset names the suggestion', () => {
   a.equal(H.hydrationWhySentence({style:70,oven:4,kitchen:0,flour:0,cap:70},70,'en'),'This style starts at 70%. Your oven would add 4 points, but in a home oven this dough stays at 70% at most.');
   a.equal(H.hydrationWhySentence({style:70,oven:4,kitchen:0,flour:0,cap:70},70,'fr'),'Ce style part de 70\u202f%. Votre four ajouterait 4 points, mais au four domestique cette pâte reste à 70\u202f% au plus.');
   a.equal(H.hydrationWhySentence({style:62,oven:0,kitchen:-2,flour:1},61,'en',true),'This style starts at 62%. Your kitchen takes off 2 points and your flour adds 1 point: 61%.');
-  a.match(page,/`Suggested \$\{formatPercent\(recommendedHyd,locale\)\} · `/) /* round 65 (review 21): \"Suggested 70% · Restore\" */;
+  a.match(page,/`Recommended \$\{formatPercent\(recommendedHyd,locale\)\} · `/) /* round 65 (review 21); round 73 (4): \"Recommended 70% · Restore\" */;
   a.doesNotMatch(page,/parts\.join\(' · '\)\} → \{formatPercent\(recommendedHyd,locale\)\}/);
 });
 
@@ -149,8 +149,9 @@ test('18–20: generic home oven; flours for the reader\'s country; small copy',
   const marg=T.PIZZAS.find(p=>p.id==='margherita');
   a.equal(T.pizzaStory(marg,'en','newyork'),'Tomato, fior di latte, fresh basil');
   a.match(T.pizzaStory(marg,'en','neapolitan'),/Naples' most iconic pizza/);
-  a.equal(askPlaceholder('after-bake',false,true),'Why is the crumb dense?');
-  a.equal(askPlaceholder('after-bake',false,false),'Why did my balls flatten?');
+  // Round 73 (7): the same questions, now tappable (`askSuggestions`).
+  a.deepEqual(askSuggestions('after-bake',false,true),['Why is the crumb dense?']);
+  a.deepEqual(askSuggestions('after-bake',false,false),['Why did my balls flatten?']);
   a.match(read('app/components/BakeJournal.tsx'),/displayTemp\(entry\.kitchenTemp, units, locale\)/);
   a.match(read('app/components/ToppingSelector.tsx'),/export function toppingBuyName/);
 });

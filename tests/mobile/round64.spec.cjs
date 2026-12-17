@@ -143,7 +143,7 @@ for(const lang of ['en','fr']){
     expect(await lines(ready)).toBe(1);
     // Owner, 15 Dec: the starter's ready window under Start Dough (the old strip's band, whole hours).
     const starter=plan(page).locator('[data-key-time="mix"] [data-starter-ready], li:has([data-starter-ready]) [data-starter-ready]').first();
-    await expect(starter).toHaveText(L(/^Starter ready \d{1,2}(am|pm)?–\d{1,2}(am|pm)$/,/^Levain prêt \d{1,2}h–\d{1,2}h$/));
+    await expect(starter).toHaveText(L(/^Starter ready ~\d{1,2}(am|pm)?–\d{1,2}(am|pm)$/,/^Levain prêt ~\d{1,2}h–\d{1,2}h$/) /* round 73 (4) */);
     expect(await lines(starter)).toBe(1);
     await noOverflow(page);
     expect(errors).toEqual([]);

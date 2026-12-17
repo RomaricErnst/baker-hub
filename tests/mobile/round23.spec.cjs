@@ -93,7 +93,8 @@ for(const fr of [false,true]){
    // Round 27 (H3): the box opens from the step's own line, not from its tips.
    if(!(await box.count())){const line=page.getByRole('button',{name:L('Ask about this step','Poser une question sur cette étape'),exact:true}).filter({visible:true}).first();await line.scrollIntoViewIfNeeded();await line.tap();}
    await expect(box).toBeVisible();
-   await expect(box).toHaveAttribute('placeholder',L('My dough is sticky…','Ma pâte colle…'));
+   // Round 73 (7): no example in the box; the step's questions are taps under it.
+   expect(await box.getAttribute('placeholder')).toBe(null);await expect(page.locator('[data-ask-suggestion]:visible').first()).toHaveText(L('Dough too sticky?','Pâte trop collante\u00a0?'));
    const ask=page.getByRole('button',{name:L('Ask','Demander'),exact:true}).filter({visible:true}).first();
    // A first question fetches the page's token on this address…
    await box.fill(L('Is it sticky?','Elle colle ?'));await ask.tap();

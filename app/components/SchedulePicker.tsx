@@ -4347,7 +4347,7 @@ function FermentedSchedulePicker({ onPlanSearchingChange, starterLocationAnswere
         if (_farHorizonPlan) {
           return isFr
             ? 'Cuisson lointaine — gardez votre levain sur son rythme habituel, puis faites ce rafraîchi de montée pour qu\'il pique au pétrissage.'
-            : 'Bake is far out — keep your starter on its usual feeding schedule, then do this build feed so it peaks at mix.';
+            : 'Bake is far out — keep your starter on its usual feeding schedule, then do this build feed so it should peak at mix.';
         }
         if (_isFridgeHoldPath) {
           return isFr
@@ -4379,15 +4379,15 @@ function FermentedSchedulePicker({ onPlanSearchingChange, starterLocationAnswere
               : `One refresh is enough — it peaks ${peakAround(_p2Peak, false)}. Check its rise before mixing.`;
           }
           return isFr
-            ? 'Un seul rafraîchi suffit — votre levain pique pile au pétrissage.'
-            : "One refresh is enough — your starter peaks right when you'll mix.";
+            ? 'Un seul rafraîchi suffit — votre levain devrait piquer vers le pétrissage.'
+            : "One refresh is enough — your starter should peak around when you mix.";
         }
         if (_hasFutureFeedPath && _feed2Time && _starterRefeedTime) {
           const adjPeakH_eff = _adjPeakH ?? adjPeakH_derived;
           if (!adjPeakH_eff) {
             return isFr
               ? 'Rafraîchi pour réveiller votre levain, puis rafraîchi final synchronisé au pétrissage.'
-              : 'Refresh wakes your starter; pre-mix is timed so it peaks at mix.';
+              : 'Refresh wakes your starter; pre-mix is timed so it should peak at mix.';
           }
           const refreshPeakMsLocal = _starterRefeedTime.getTime() + adjPeakH_eff * _refreshStretchFactor * 3600000;
           const gapH = (_feed2Time.getTime() - refreshPeakMsLocal) / 3600000;
@@ -6971,22 +6971,22 @@ function FermentedSchedulePicker({ onPlanSearchingChange, starterLocationAnswere
     // Drift note for yellow positions
     if (best.sscore < 2 && doughScore(best.mixHBF) < 2) {
       _driftNote = isFr
-        ? 'Timing légèrement décalé — la pâte sera quand même bonne.'
-        : 'Timing slightly off — your dough will still be great.';
+        ? 'Timing légèrement décalé — la pâte devrait rester bonne.'
+        : 'Timing slightly off — your dough should still be good.';
     } else if (best.sscore < 2) {
       // HBF: larger = earlier. mixHBF > peakHBF means mix BEFORE peak (still rising).
       const mixBeforePeak = best.mixHBF > best.peakHBF;
       _driftNote = mixBeforePeak
         ? (isFr
-            ? 'Le levain sera encore en montée au pétrissage — presque au pic.'
-            : 'Starter still rising at mix — nearly at peak.')
+            ? 'Le levain devrait être encore en montée au pétrissage — presque au pic.'
+            : 'Starter likely still rising at mix — nearly at peak.')
         : (isFr
-            ? 'Le levain sera légèrement passé son pic — toujours bon.'
-            : 'Starter slightly past peak at mix — still good.');
+            ? 'Le levain devrait être juste passé son pic — encore bon.'
+            : 'Starter likely just past peak at mix — still good.');
     } else if (doughScore(best.mixHBF) < 2) {
       _driftNote = isFr
-        ? 'Fenêtre un peu courte — la pâte sera bonne quand même.'
-        : 'Window a little tight — dough will still be good.';
+        ? 'Fenêtre un peu courte — la pâte devrait rester bonne.'
+        : 'Window a little tight — dough should still be good.';
     } else {
       _driftNote = null;
     }

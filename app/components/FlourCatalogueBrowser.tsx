@@ -86,6 +86,34 @@ export function flourWaterDetail(f:FlourEntry,fr:boolean,recipeHydration?:number
  if(typeof f.absorptionPct==='number'&&tier('absorptionPct')){const r=f.absorptionRange as [number,number]|undefined;return {text:fr?`Absorption · ${r?range(r):pc(f.absorptionPct)}`:`Absorption · ${r?range(r):pc(f.absorptionPct)}`};}
  return null;
 }
+/** Round 73 (5): where a figure in Details comes from, from the catalogue's own evidence (`sourcing[field]`): the mill's
+ *  page or sheet ("Manufacturer specification"), a named specialist source ("Published reference"), each with the
+ *  site and the month it was checked where recorded; anything else is the type's typical value, an estimate. Nothing
+ *  is added that the catalogue does not hold. */
+export type FigureSource={kind:'mill'|'specialist'|'estimate';label:string;site?:string;url?:string;checked?:string};
+export function figureSource(f:FlourEntry,field:string,fr:boolean):FigureSource{
+ const src=f.sourcing?.[field];
+ if(!src||(src.tier!=='mill'&&src.tier!=='specialist'))return {kind:'estimate',label:fr?'Valeur type pour cette farine (estimation)':'Typical for this flour type (estimate)'};
+ const url=src.sources?.find(u=>/^https?:\/\//.test(u));
+ let site:string|undefined;try{site=url?new URL(url).hostname.replace(/^www\./,''):undefined;}catch{site=undefined;}
+ const d=src.checked&&/^\d{4}-\d{2}/.test(src.checked)?new Date(`${src.checked.slice(0,7)}-15T12:00:00Z`):null;
+ // The app's own month names (formatTime's table), never Intl's: WebKit wrote "Sep 2026" where Chromium wrote "Sept 2026".
+ const checked=d?`${(fr?['janv.','févr.','mars','avr.','mai','juin','juil.','août','sept.','oct.','nov.','déc.']:['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'])[d.getUTCMonth()]} ${d.getUTCFullYear()}`:undefined;
+ return {kind:src.tier,label:src.tier==='mill'?(fr?'Spécification du fabricant':'Manufacturer specification'):(fr?'Référence publiée':'Published reference'),site,url,checked};
+}
+/** The field a figure is read from: a W range or a single W; protein as one field. */
+export function strengthField(f:FlourEntry){return f.wRange?'wRange':'w';}
+/** The field `flourWaterDetail` shows, for its provenance. */
+export function flourWaterField(f:FlourEntry):string|null{
+ const tier=(k:string)=>{const t=f.sourcing?.[k]?.tier;return t==='mill'||t==='specialist';};
+ if(f.hydration&&f.hydrationPublished&&tier('hydration'))return 'hydration';
+ if(f.millRecipeHydration&&tier('millRecipeHydration'))return 'millRecipeHydration';
+ if(typeof f.absorptionPct==='number'&&tier('absorptionPct'))return 'absorptionPct';
+ return null;
+}
+function SourceNote({src,fr}:{src:FigureSource;fr:boolean}){
+ return <span data-figure-source={src.kind} style={{display:'block',fontSize:13,color:'var(--smoke)'}}>{src.label}{src.site?<>{' · '}{src.url?<a href={src.url} target="_blank" rel="noreferrer" style={{color:'inherit'}}>{src.site}</a>:src.site}</>:null}{src.checked?(fr?`, vérifié ${src.checked}`:`, checked ${src.checked}`):''}</span>;
+}
 /** Round 46 (A): the W the catalogue reads for the rise bands (a published range's middle, else the W shown). */
 export function catalogueW(f:FlourEntry):number|null{return f.wRange?Math.round((f.wRange[0]+f.wRange[1])/2):f.w??null;}
 export function FlourProductButton({entry,onChoose,onChooseW,selected=false,onChange,changeLabel,fit,fitLess=false,swatch,onRemove,removeLabel,recipeHydration}:{entry:FlourEntry;onChoose:()=>void;onChooseW?:(w:number)=>void;selected?:boolean;onChange?:()=>void;changeLabel?:string;fit?:string|null;fitLess?:boolean;swatch?:string;onRemove?:()=>void;removeLabel?:string;recipeHydration?:number|null}){
@@ -104,9 +132,11 @@ export function FlourProductButton({entry,onChoose,onChooseW,selected=false,onCh
  <dialog ref={dialog} onClose={()=>{setOpen(false);trigger.current?.focus({preventScroll:true});}} style={{margin:'auto',width:'min(92vw,460px)',maxHeight:'85dvh',padding:24,border:'1px solid var(--border)',borderRadius:18,background:'var(--warm)',color:'var(--char)'}} aria-label={`${entry.brand} ${entry.name}`}>
  <button type="button" onClick={()=>setOpen(false)} style={{float:'right',minHeight:44}}>{fr?'Fermer':'Close'}</button><h2>{entry.brand} {entry.name}</h2>
  {entry.bagImage&&<img src={entry.bagImage} alt={`${entry.brand} ${entry.name}`} width={240} height={280} loading="lazy" decoding="async" style={{objectFit:'contain',display:'block',margin:'12px auto',maxWidth:'100%'}}/>}
- <p>{flourNumbers(entry,fr)}</p><p>{entry.manufacturerType||flourTypeLabel(entry.type,fr)} · {new Intl.DisplayNames([fr?'fr':'en'],{type:'region'}).of(entry.country.toUpperCase())}</p>{entry.specificationNote&&<p>{fr?entry.specificationNote.fr:entry.specificationNote.en}</p>}
- {(()=>{const line=flourWaterDetail(entry,fr,recipeHydration);return line&&<p data-flour-water-detail={line.outside?'outside':'range'}>{line.text}</p>;})()}
- {entry.w==null&&<p>{fr?`Le calcul utilisera une estimation de type W ~${flourEngineW(entry)}, pas une mesure de cette farine.`:`The calculation will use a type estimate W ~${flourEngineW(entry)}, not a measurement of this flour.`}</p>}
+ {/* Round 73 (5): each figure with where it comes from. */}
+ <dl data-flour-figures style={{margin:'0 0 12px',display:'grid',gap:8}}>{(()=>{const [strength,protein]=flourNumbers(entry,fr).split(' · ');return <>
+  <div><dt style={{fontWeight:600}}>{strength}</dt><dd style={{margin:0}}>{entry.w==null&&!entry.wRange?<span style={{display:'block',fontSize:13,color:'var(--smoke)'}}>{fr?`Le calcul utilisera une estimation de type W ~${flourEngineW(entry)}, pas une mesure de cette farine.`:`The calculation will use a type estimate W ~${flourEngineW(entry)}, not a measurement of this flour.`}</span>:<SourceNote src={figureSource(entry,strengthField(entry),fr)} fr={fr}/>}</dd></div>
+  <div><dt style={{fontWeight:600}}>{protein}</dt><dd style={{margin:0}}>{entry.protein==null&&!entry.proteinRange&&!entry.proteinSpec?null:<SourceNote src={figureSource(entry,'protein',fr)} fr={fr}/>}</dd></div></>;})()}</dl><p>{entry.manufacturerType||flourTypeLabel(entry.type,fr)} · {new Intl.DisplayNames([fr?'fr':'en'],{type:'region'}).of(entry.country.toUpperCase())}</p>{entry.specificationNote&&<p>{fr?entry.specificationNote.fr:entry.specificationNote.en}</p>}
+ {(()=>{const line=flourWaterDetail(entry,fr,recipeHydration);const field=flourWaterField(entry);return line&&<p data-flour-water-detail={line.outside?'outside':'range'}>{line.text}{field&&<SourceNote src={figureSource(entry,field,fr)} fr={fr}/>}</p>;})()}
  {onChooseW&&<label data-exact-w style={{display:'block',margin:'0 0 12px',fontSize:15}}>{fr?'W exact (si vous le connaissez)':'Exact W (if known)'}<input type="text" inputMode="numeric" value={typedW} onChange={e=>setTypedW(e.target.value)} placeholder={fr?'ex. 300':'e.g. 300'} aria-label={fr?'W exact de cette farine':'Exact W of this flour'} style={{display:'block',width:'100%',minHeight:44,marginTop:4,padding:'8px 10px',border:'1px solid var(--border)',borderRadius:8,background:'var(--card, #fff)',font:'inherit'}}/></label>}
  <button type="button" onClick={()=>{setOpen(false);if(exactW&&onChooseW)onChooseW(exactW);else onChoose();}} style={{width:'100%',minHeight:48,background:'var(--terra)',color:'white',border:0,borderRadius:10}}>{exactW&&onChooseW?(fr?`Utiliser avec W ${exactW}`:`Use with W ${exactW}`):entry.w==null?(fr?'Utiliser avec l’estimation':'Use with type estimate'):(fr?'Utiliser cette farine':'Use this flour')}</button>
  {provenance?.credit&&<p style={{fontSize:11,marginTop:12,color:'var(--smoke)'}}><a href={provenance.credit.sourceUrl} target="_blank" rel="noreferrer">{provenance.credit.author}</a> · <a href={provenance.credit.licenseUrl} target="_blank" rel="noreferrer">{provenance.credit.license}</a><br/>{fr?'Image redimensionnée et convertie en WebP.':'Image resized and converted to WebP.'}</p>}

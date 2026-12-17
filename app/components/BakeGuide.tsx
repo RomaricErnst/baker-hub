@@ -794,24 +794,24 @@ function LearnLink({ term, label, onOpen, showSparkle = false }: {
   );
 }
 
-/** The question box's example, for the step it is on (round 23: "My dough is sticky…" sat on the preheat and the
- *  pizza card too). */
-export function askPlaceholder(stepId: string, fr: boolean, bread = false): string {
+/** Round 73 (7): the questions bakers ask at this step, offered as taps in the question box (they replace its example,
+ *  round 23: "My dough is sticky…" sat on the preheat and the pizza card too). One or two, the problem first. */
+export function askSuggestions(stepId: string, fr: boolean, bread = false): string[] {
   const id = stepId.toLowerCase();
-  const pick = (en: string, f: string) => fr ? f : en;
-  if (id === 'preheat' || id === 'pizza_maestro') return pick('Is my oven hot enough?', 'Mon four est-il assez chaud ?');
-  if (id === 'bake') return pick('How do I know it is baked?', 'Comment savoir s’il est cuit ?');
-  if (id === 'bulk') return pick('Has it risen enough?', 'A-t-elle assez levé ?');
-  if (id === 'proof') return pick('Is it ready to bake?', 'Est-elle prête à cuire ?');
-  if (id === 'shape') return pick('It tears when I shape it…', 'Elle se déchire au façonnage…');
-  if (id === 'cool') return pick('Can it stay longer in the fridge?', 'Peut-elle rester plus longtemps au frigo ?');
-  if (id === 'starter') return pick('My starter is not rising…', 'Mon levain ne monte pas…');
-  if (id === 'poolish') return pick('Is my poolish ready?', 'Mon poolish est-il prêt ?');
-  if (id === 'biga') return pick('Is my biga ready?', 'Ma biga est-elle prête ?');
-  if (id === 'step') return pick('What should I check now?', 'Que dois-je vérifier maintenant ?');
+  const q = (en: string, f: string) => fr ? f.replace(/ \?$/, '\u00a0?') : en;
+  if (id === 'preheat' || id === 'pizza_maestro') return [q('Base pale or burnt?', 'Base pâle ou brûlée ?'), q('Is my oven hot enough?', 'Mon four est-il assez chaud ?')];
+  if (id === 'bake') return [q('Crust pale or burnt?', 'Croûte pâle ou brûlée ?'), q('How do I know it is baked?', 'Comment savoir s’il est cuit ?')];
+  if (id === 'bulk') return [q('Dough barely rising?', 'La pâte lève à peine ?'), q('Has it risen enough?', 'A-t-elle assez levé ?')];
+  if (id === 'proof') return [q('Is it ready to bake?', 'Est-elle prête à cuire ?'), bread ? q('Loaf spreading flat?', 'Le pâton s’étale ?') : q('Balls spreading flat?', 'Les pâtons s’étalent ?')];
+  if (id === 'shape') return [q('Dough springs back?', 'La pâte se rétracte ?'), q('It tears when I shape it?', 'Elle se déchire au façonnage ?')];
+  if (id === 'cool') return [q('Can it stay longer in the fridge?', 'Peut-elle rester plus longtemps au frigo ?')];
+  if (id === 'starter') return [q('Starter still rising?', 'Le levain monte encore ?'), q('Starter not rising?', 'Le levain ne monte pas ?')];
+  if (id === 'poolish') return [q('Poolish already collapsing?', 'Le poolish retombe déjà ?'), q('Is my poolish ready?', 'Mon poolish est-il prêt ?')];
+  if (id === 'biga') return [q('Is my biga ready?', 'Ma biga est-elle prête ?')];
+  if (id === 'step') return [q('What should I check now?', 'Que dois-je vérifier maintenant ?')];
   // Round 61 (item 20, Dana: "Why did my balls flatten?" under a loaf): a loaf's own question.
-  if (id === 'after-bake') return bread ? pick('Why is the crumb dense?', 'Pourquoi la mie est-elle serrée ?') : pick('Why did my balls flatten?', 'Pourquoi mes pâtons se sont-ils affaissés ?');
-  return pick('My dough is sticky…', 'Ma pâte colle…');
+  if (id === 'after-bake') return [bread ? q('Why is the crumb dense?', 'Pourquoi la mie est-elle serrée ?') : q('Why did my balls flatten?', 'Pourquoi mes pâtons se sont-ils affaissés ?')];
+  return [q('Dough too sticky?', 'Pâte trop collante ?'), q('Dough keeps tearing?', 'La pâte se déchire ?')];
 }
 
 // ── Ask Maestro — a question about this step, in words (24 Nov 2026 round 18: photo verdicts were wrong
@@ -841,8 +841,8 @@ export function AskMaestro({ stepId, stepTitle, styleKey, kitchenTemp, prefermen
   const answerRef = useRef<HTMLDivElement>(null);
   useEffect(() => { if (answer) answerRef.current?.focus(); }, [answer]);
 
-  async function ask() {
-    const question = q.trim();
+  async function ask(text?: string) {
+    const question = (text ?? q).trim();
     if (!question || loading) return;
     setLoading(true); setError(null); setAnswer(null);
     try {
@@ -871,7 +871,6 @@ export function AskMaestro({ stepId, stepTitle, styleKey, kitchenTemp, prefermen
           value={q}
           onChange={e => setQ(e.target.value)}
           onKeyDown={e => { if (e.key === 'Enter') ask(); }}
-          placeholder={askPlaceholder(stepId, l === 'fr', !!styleKey && !(styleKey in PIZZA_STYLES))}
           autoFocus={autoFocus}
           style={{
             flex: 1, border: `1px solid ${D.border}`, borderRadius: '8px', minHeight: 44, boxSizing: 'border-box',
@@ -881,7 +880,7 @@ export function AskMaestro({ stepId, stepTitle, styleKey, kitchenTemp, prefermen
         />
         <button
           type="button"
-          onClick={ask}
+          onClick={() => ask()}
           disabled={!canAsk}
           aria-label={l === 'fr' ? 'Demander' : 'Ask'}
           style={{
@@ -894,6 +893,10 @@ export function AskMaestro({ stepId, stepTitle, styleKey, kitchenTemp, prefermen
           {loading ? '…' : (l === 'fr' ? 'Demander' : 'Ask')}
         </button>
       </div>
+      {!answer && !loading && <div data-ask-suggestions role="group" aria-label={l === 'fr' ? 'Questions fréquentes' : 'Common questions'} style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 8 }}>
+        {askSuggestions(stepId, l === 'fr', !!styleKey && !(styleKey in PIZZA_STYLES)).map(text => <button key={text} type="button" data-ask-suggestion onClick={() => { setQ(text); ask(text); }}
+          style={{ minHeight: 44, padding: '8px 12px', border: `1px solid ${D.border}`, borderRadius: 20, background: 'var(--warm)', color: D.char, fontSize: 14, fontFamily: 'var(--font-ui)', cursor: 'pointer' }}>{text}</button>)}
+      </div>}
       <div aria-live="polite" data-maestro-live>
       {answer && (
         <div data-maestro-answer ref={answerRef} tabIndex={-1} aria-label={l === 'fr' ? 'Réponse' : 'Answer'} role="region" style={{ outline: 'none',

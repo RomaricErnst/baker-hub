@@ -23,7 +23,7 @@ for(const fr of [false,true])test(`${fr?'fr':'en'}: Pizzas page, first visit to 
 
  // The section is named for what the baker picks.
  await page.locator('[data-add-fillings]:visible').tap();
- await expect(page.locator('.bh-navigator-current')).toContainText('Pizzas');
+ await expect(page.locator('.bh-navigator-current')).toContainText(/Pizzas|Pizza menu|Carte des pizzas/);
  await expect(page.getByRole('heading',{level:1})).toHaveText(L('Choose 4 pizzas','Choisissez 4 pizzas')); // round 68 (06)
  // No bake summary block, no "suited to" bar, no "Showing N".
  await expect(page.locator('.bh-bake-context')).toHaveCount(0);

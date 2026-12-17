@@ -38,7 +38,7 @@ test.describe('Priya: Customize after a Simple levain recipe',()=>{
   await page.getByRole('button',{name:/^Generate my recipe/}).tap();
   await expect.poll(async()=>(await stored(page))?.recipeGenerated??false,{timeout:30000}).toBe(true);
   await page.getByRole('button',{name:/My choices/}).last().tap();
-  await page.getByRole('button',{name:'Customize my bake'}).tap();
+  await page.getByRole('button',{name:/^Customize · /}).tap();
   // Round 60 (c): Customize opens the walk on Equipment; My choices is its way back.
   await expect(page.locator('[data-walk-tag]:visible')).toBeVisible();
   await page.locator('.bh-step-actions:visible').getByRole('button',{name:'Previous step',exact:true}).tap();

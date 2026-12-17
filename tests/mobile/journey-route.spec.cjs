@@ -43,7 +43,7 @@ for(const fr of [false,true])test(`${fr?'fr':'en'}: the whole route, without det
  // The Recipe goes on to shopping and preparation; pizzas are one optional row above the bar.
  const NEXT=L('Shopping list →','Liste de courses →');
  await expect(bar(page).getByRole('button')).toHaveText([L('‹ My choices','‹ Mes choix'),NEXT]);
- await expect(page.locator('[data-add-fillings]:visible')).toHaveText(L('Choose toppings (optional)','Choisir les garnitures (facultatif)')); // round 45 (8)
+ await expect(page.locator('[data-add-fillings]:visible')).toHaveText(L(/^(Choose toppings|Plan your pizzas|Plan your pizza party)/,/^(Choisir les garnitures|Prévoir vos pizzas|Organiser votre soirée pizza)/)); // round 45 (8); round 73 (3): by quantity
  await expect(page.locator('.bh-fillings-invitation')).toHaveCount(0);
  // Start Dough moves in place, on the Recipe: no trip to the timing screen.
  await expect(page.locator('[data-change-times]')).toHaveCount(0);
@@ -56,7 +56,7 @@ for(const fr of [false,true])test(`${fr?'fr':'en'}: the whole route, without det
  // Sections in order: Recipe → (Pizzas, optional) → Shopping list → Preparation; each bar goes back one and on to the next.
  const companion=page.locator('[data-companion-action]:visible');
  await page.locator('[data-add-fillings]:visible').tap();
- await expect(page.locator('.bh-navigator-current')).toContainText('Pizzas');
+ await expect(page.locator('.bh-navigator-current')).toContainText(/Pizzas|Pizza menu|Carte des pizzas/);
  // Back reads "‹ Recipe" and keeps "Back to Recipe" as its name (14 Nov 2026).
  await expect(companion.getByRole('button')).toHaveCount(2);
  await expect(companion.getByRole('button').first()).toHaveAccessibleName(L('Back to Recipe','Retour à la recette'));
