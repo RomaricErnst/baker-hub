@@ -56,7 +56,7 @@ export function recipeWhyRows(i: WhyInput): WhyRow[] {
   const fr = i.locale.startsWith('fr');
   const pc = (v: number) => formatPercent(v, i.locale);
   const rows: WhyRow[] = [];
-  if (i.hydration !== null) {
+  if (typeof i.hydration === 'number' && Number.isFinite(i.hydration)) {
     const naples = i.styleKey === 'neapolitan' && homeOven(i.ovenType) && i.hydration > NAPLES_HYDRATION[1];
     const range = fr ? `${String(NAPLES_HYDRATION[0])}–${String(NAPLES_HYDRATION[1]).replace('.', ',')}\u202f%` : `${NAPLES_HYDRATION[0]}–${NAPLES_HYDRATION[1]}%`;
     const text = i.manualHydration && Math.abs(i.hydration - i.recommended) > 0.05
@@ -86,7 +86,7 @@ export function recipeWhyRows(i: WhyInput): WhyRow[] {
     rows.push({ key: 'preferment', lead: fr ? `${name.charAt(0).toUpperCase() + name.slice(1)} ${pc(p.pct)}` : `${pc(p.pct)} ${name}`,
       text: fr ? `${pc(p.pct)} de la farine fermente ${where} avant le pétrissage.` : `${pc(p.pct)} of the flour ferments ${where} before Start Dough.` });
   }
-  if (i.doughC !== null) rows.push({ key: 'kitchen', lead: fr ? `Cuisine ${i.temp(i.kitchenC)}` : `${i.temp(i.kitchenC)} kitchen`,
+  if (typeof i.doughC === 'number' && Number.isFinite(i.doughC)) rows.push({ key: 'kitchen', lead: fr ? `Cuisine ${i.temp(i.kitchenC)}` : `${i.temp(i.kitchenC)} kitchen`,
     text: fr ? `L’eau est réglée pour une pâte à ${i.temp(i.doughC)} après le pétrissage.` : `The water is set for a dough at ${i.temp(i.doughC)} after mixing.` });
   return rows;
 }
@@ -103,7 +103,7 @@ export function neapolitanAdaptations(i: {
   const rows: AdaptationRow[] = [];
   const pizzaOven = i.ovenType === 'pizza_oven' || i.ovenType === 'electric_pizza';
   if (!pizzaOven) rows.push({ key: 'oven', label: fr ? 'Four' : 'Oven', naples: fr ? `Four à bois, au-dessus de ${i.temp(NAPLES_OVEN_C)}` : `Wood-fired, above ${i.temp(NAPLES_OVEN_C)}`, here: i.ovenName });
-  if (i.hydration !== null && (i.hydration > NAPLES_HYDRATION[1] + 0.05 || i.hydration < NAPLES_HYDRATION[0] - 0.05)) {
+  if (typeof i.hydration === 'number' && Number.isFinite(i.hydration) && (i.hydration > NAPLES_HYDRATION[1] + 0.05 || i.hydration < NAPLES_HYDRATION[0] - 0.05)) {
     const range = fr ? `${NAPLES_HYDRATION[0]}–${String(NAPLES_HYDRATION[1]).replace('.', ',')}\u202f%` : `${NAPLES_HYDRATION[0]}–${NAPLES_HYDRATION[1]}%`;
     rows.push({ key: 'hydration', label: fr ? 'Hydratation' : 'Hydration', naples: fr ? `Environ ${range} selon la farine` : `About ${range}, depending on the flour`, here: formatPercent(i.hydration, i.locale) });
   }

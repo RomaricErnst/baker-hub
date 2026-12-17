@@ -102,7 +102,7 @@ for(const lang of ['en','fr']){
  });
  test(`${lang}: a pizza's prep badge carries its lead on one line; the description stays; same card height`,async({page})=>{
   await boot(page,{at:SGT('2026-12-15T22:38'),lang,store:roman});await resume(page,fr);
-  await toSection(page,/^Pizzas/);
+  await toSection(page,/^(Pizzas|Pizza menu|Carte des pizzas)/); // round 73 (3)
   const card=page.locator('[data-pizza-card]',{hasText:fr?'Romarin':'Rosmarino'}).first();await card.scrollIntoViewIfNeeded();
   const badge=card.locator('[data-pizza-prep]');
   await expect(badge.locator('[data-fit-level]')).toHaveText(fr?/^10 min( de travail)? · (égoutter )?30 min avant$/:/^10 min( active)? · (drain )?30 min ahead$/);

@@ -171,7 +171,7 @@ for(const bread of [false,true])test(`English generated ${bread?'bread':'pizza'}
    await expect(page.locator('.bh-navigator-name')).toHaveText('Recipe');
    // Toppings are one optional row above the Recipe's bar (round 20), never a button inside the recipe card.
    await expect(page.locator('.bh-fillings-invitation')).toHaveCount(0);
-   await expect(page.locator('[data-add-fillings]:visible')).toHaveText(/^Choose (toppings|fillings) \(optional\)$/); // round 45 (8); round 56: "Choose fillings"
+   await expect(page.locator('[data-add-fillings]:visible')).toHaveText(/^(Choose fillings \(optional\)|Choose toppings|Plan your pizzas|Plan your pizza party)$/); // round 45 (8); round 56: "Choose fillings"; round 73 (3): pizzas by quantity
    await expect(page.locator('.bh-step-actions:visible')).toHaveCount(1);
    await expect(page.locator('.bh-step-actions:visible')).toHaveClass(/bh-recipe-next/);
    await expect(page.locator('.bh-step-actions:visible')).toHaveCSS('position','fixed');

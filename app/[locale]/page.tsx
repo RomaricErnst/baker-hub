@@ -7359,8 +7359,8 @@ export default function Home() {
   if(!r||!styleKey||!eatTime||!schedule||isUnleavened)return recipeGuardLine&&recipeGuardLine!=='customize'&&<p data-recipe-guard style={{margin:'2px 0 0',fontSize:14,color:'var(--ash)'}}>{recipeGuardLine}</p>;
   const hydSum=recommendedHydration(styleKey,ovenType as OvenType,kitchenTemp,humidity,recipeFlourBlend(styleKey,'custom',flourChosen?flourBlend:undefined),mixerType ?? 'hand');
   const basis=flourChosen?flourWaterBasis(flourBlend,locale):null;
-  const rows=recipeWhyRows({locale,styleKey,ovenType:ovenType??null,hydration:enrichedDirectOnly||r.enrichment?null:r.hydration,manualHydration:manualHydration!==undefined,recommended:hydSum.total,sum:hydSum,flourMeasured:!!basis?.measured,
-    yeast:r.sourdough?{kind:'levain',pct:levainPlannedPct(r.sourdough),source:starterPctOverride!==undefined?'baker':autoStarterPct!==undefined?'raised':'kitchen'}:r.yeast?{kind:'commercial',amount:r.preferment?null:formatYeastDose(r.yeast.convertedGrams,locale)}:null,
+  const rows=recipeWhyRows({locale,styleKey,ovenType:ovenType??null,hydration:enrichedDirectOnly||r.enrichment||!Number.isFinite(r.hydration)?null:r.hydration,manualHydration:manualHydration!==undefined,recommended:hydSum.total,sum:hydSum,flourMeasured:!!basis?.measured,
+    yeast:r.sourdough&&Number.isFinite(r.sourdough.starterPctMin)?{kind:'levain',pct:levainPlannedPct(r.sourdough),source:starterPctOverride!==undefined?'baker':autoStarterPct!==undefined?'raised':'kitchen'}:r.yeast?{kind:'commercial',amount:r.preferment||!Number.isFinite(r.yeast.convertedGrams)?null:formatYeastDose(r.yeast.convertedGrams,locale)}:null,
     planH:(+eatTime-+startTime)/3600000,fridgeH:schedule.totalColdHours??0,kitchenC:kitchenTemp,doughC:r.targetDoughTemp ?? r.thermal?.targetDoughTemp ?? null,
     preferment:r.preferment&&(prefermentType==='poolish'||prefermentType==='biga')&&prefOffsetH>0?{type:prefermentType,pct:prefermentFlourPct ?? prefPctDefault,hours:prefOffsetH,place:prefermentType==='biga'&&!prefGoesInFridge?'cool':prefGoesInFridge?'fridge':'room'}:null,
     temp:c=>displayTemp(c,units,locale)});
@@ -7432,7 +7432,7 @@ export default function Home() {
                 // Round 73 (6): where this bake departs from the Naples reference, from this bake's own figures.
                 const oven=(ovenType ?? 'home_oven_standard') as OvenType;
                 const r=recipeGenerated?(displayRecipe ?? recipe):null;
-                const hyd=r?r.hydration:recommendedHydration('neapolitan',oven,kitchenTemp,humidity,recipeFlourBlend('neapolitan','custom',flourChosen?flourBlend:undefined),mixerType ?? 'hand').total;
+                const hyd=r&&Number.isFinite(r.hydration)?r.hydration:recommendedHydration('neapolitan',oven,kitchenTemp,humidity,recipeFlourBlend('neapolitan','custom',flourChosen?flourBlend:undefined),mixerType ?? 'hand').total;
                 const rows=neapolitanAdaptations({locale,ovenType:oven,ovenName:ovenType?(ovenDisplayName ?? ''):(fr?'Four de cuisine':'Home oven'),hydration:hyd,bakeMinutes:homeOvenBakeMinutes(oven),
                   planH:schedule&&eatTime&&recipeGenerated?(+eatTime-+startTime)/3600000:null,fridgeH:schedule?.totalColdHours ?? 0,temp:c=>displayTemp(c,units,locale)});
                 if(!rows.length)return null;

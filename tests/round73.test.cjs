@@ -42,6 +42,8 @@ test('1: "Why this recipe?" reads the recipe\'s own sum and the yeast model\'s i
   const r4=W.recipeWhyRows({locale:'en',styleKey:'pain_levain',ovenType:'dutch_oven',hydration:78,manualHydration:false,recommended:78,sum:{style:78,oven:0,kitchen:0,flour:0},flourMeasured:false,
     yeast:{kind:'levain',pct:15,source:'raised'},planH:22,fridgeH:9.75,kitchenC:30,doughC:null,preferment:null,temp});
   a.equal(r4[1].lead,'15% levain');a.equal(r4[1].text,'Raised to fit your times: 30°C and 22 h from mixing to baking, 9 h 45 of it in the fridge.');
+  // A recorded bake's recipe may carry only its weighed grams (retention-round2's Maya): no row for what it lacks, no throw.
+  a.deepEqual(W.recipeWhyRows({locale:'en',styleKey:'neapolitan',ovenType:'home_oven_standard',hydration:undefined,manualHydration:false,recommended:66,sum,flourMeasured:false,yeast:null,planH:25.5,fridgeH:20,kitchenC:30,doughC:undefined,preferment:null,temp}),[]);
   // Hours read like the plan's own bar.
   a.equal(W.planHours(18.5),'18 h 30');a.equal(W.planHours(0.75),'45 min');a.equal(W.planHours(24),'24 h');
 });
@@ -49,7 +51,7 @@ test('1: "Why this recipe?" reads the recipe\'s own sum and the yeast model\'s i
 test('1: the page builds the panel from the recipe on screen and keeps the quiet line inside it', () => {
   a.match(page,/<details data-why-recipe /);
   a.match(page,/const hydSum=recommendedHydration\(styleKey,ovenType as OvenType,kitchenTemp,humidity,recipeFlourBlend\(styleKey,'custom',flourChosen\?flourBlend:undefined\),mixerType \?\? 'hand'\);/);
-  a.match(page,/amount:r\.preferment\?null:formatYeastDose\(r\.yeast\.convertedGrams,locale\)/);
+  a.match(page,/amount:r\.preferment\|\|!Number\.isFinite\(r\.yeast\.convertedGrams\)\?null:formatYeastDose\(r\.yeast\.convertedGrams,locale\)/);
   a.match(page,/fridgeH:schedule\.totalColdHours\?\?0/);
   a.match(page,/\{fr\?'Comment Baker Hub calcule →':'How Baker Hub calculates →'\}/);
   a.match(page,/data-why-how href=\{fr\?'\/fr\/about':'\/about'\} onClick=\{\(\)=>markPageBack\(\)\}/);

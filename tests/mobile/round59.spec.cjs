@@ -65,7 +65,7 @@ for(const lang of ['en','fr']){
    expect(await overflow(page)).toBeLessThanOrEqual(1);
    // The Pizzas screen shows the style's own photos.
    await page.locator('.bh-bake-navigator-trigger').first().tap();
-   await page.getByRole('dialog').getByRole('button',{name:/^Pizzas/}).first().tap();
+   await page.getByRole('dialog').getByRole('button',{name:/^(Pizzas|Pizza menu|Carte des pizzas)/} /* round 73 (3) */).first().tap();
    await page.waitForTimeout(800);
    const img=page.locator('img[src*="--contemporary.webp"]:visible').first();
    await expect(img).toBeVisible({timeout:20000});
