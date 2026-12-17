@@ -93,5 +93,5 @@ test('3: My bake in Simple lists only what the baker decided, and the Fine-tune 
   assert.match(page, /const simpleSuggestedRows = \{ '3': !\(ovenType && confirmed\('oven', ovenType\)\) \};/);
   assert.match(page, /reviewValues=\{\{ 3: simpleOvenReview, 7: reviewTiming \}\}/);
   assert.match(page, /fineTuneRow=\{fineTunedSimple && recipeGenerated && reviewDough \?/);
-  assert.match(page, /modeChip=\{\{ value: 'simple', onClick: customizeFromSimple \}\}/, 'the way to Custom stays');
+  assert.match(page, /modeChip=\{\{ value: 'simple', onClick: customizeFromSimple, label: customizeRowLabel \}\}/, 'the way to Custom stays');
 });

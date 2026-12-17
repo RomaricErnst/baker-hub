@@ -44,10 +44,10 @@ test('the window is rounded inward to whole hours',()=>{
  const inner=readyHours({from:+at(16,1),to:+at(19,0)});
  assert.deepEqual([inner.from.getHours(),inner.to.getHours()],[17,19]); // 4:01pm moves up to 5pm
  assert.equal(readyHours({from:+at(16,10),to:+at(16,50)}),null); // no whole hour inside
- assert.equal(readyLabel(readyHours({from:+at(15,30),to:+at(19,20)}),false),'ready 4–7pm');
- assert.equal(readyLabel(readyHours({from:+at(15,30),to:+at(19,20)}),true),'prêt 16h–19h');
- assert.equal(readyLabel(readyHours({from:+at(10,30),to:+at(13,20)}),false),'ready 11am–1pm');
- assert.equal(readyLabel(readyHours({from:+at(23,30,19),to:+at(1,20)}),true),'prêt 0h–1h');
+ assert.equal(readyLabel(readyHours({from:+at(15,30),to:+at(19,20)}),false),'expected ready 4–7pm');
+ assert.equal(readyLabel(readyHours({from:+at(15,30),to:+at(19,20)}),true),'prêt en principe 16h–19h');
+ assert.equal(readyLabel(readyHours({from:+at(10,30),to:+at(13,20)}),false),'expected ready 11am–1pm');
+ assert.equal(readyLabel(readyHours({from:+at(23,30,19),to:+at(1,20)}),true),'prêt en principe 0h–1h');
 });
 
 test('the strip reads the pre-mix peak and band the picker validates with; a fridge spell is one line',()=>{

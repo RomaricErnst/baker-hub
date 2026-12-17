@@ -133,10 +133,11 @@ test('7: the editor says what is wrong once, on the row, never "Short by 0 min",
 });
 
 test('8: the Recipe’s row names toppings, never a count', () => {
-  assert.equal(chooseToppingsLabel(false, true), 'Choose toppings (optional)');
-  assert.equal(chooseToppingsLabel(true, true), 'Choisir les garnitures (facultatif)');
+  // Round 73 (3): the pizza row names the party it plans, by quantity (no "(optional)").
+  assert.equal(chooseToppingsLabel(false, true), 'Choose toppings');
+  assert.equal(chooseToppingsLabel(true, true), 'Choisir les garnitures');
   assert.equal(chooseToppingsLabel(false, false), 'Choose fillings (optional)'); // round 56 (owner)
-  assert.match(page, /:chooseToppingsLabel\(fr,bakeType==='pizza'\);/);
+  assert.match(page, /:chooseToppingsLabel\(fr,bakeType==='pizza',numItems\);/);
 });
 
 test('10: more pizzas than balls informs and offers both fixes; the bar goes on', () => {

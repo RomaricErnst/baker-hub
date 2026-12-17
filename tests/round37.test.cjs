@@ -168,7 +168,7 @@ test('12: Simple’s Recipe has a remembered Baker’s % toggle and an Adjust th
   const page = fs.readFileSync(path.join(__dirname, '../app/[locale]/page.tsx'), 'utf8');
   assert.match(page, /writeRecipeView\(\(key, value\) => localStorage\.setItem\(key, value\), view\)/);
   assert.match(page, /onAdjustPct=\{tab==='simple'\?openAdjust:undefined\}/);
-  assert.match(page, /modeChip=\{\{ value: 'simple', onClick: customizeFromSimple \}\}/, 'the same switch as Customize my bake');
+  assert.match(page, /modeChip=\{\{ value: 'simple', onClick: customizeFromSimple, label: customizeRowLabel \}\}/, 'the same switch as Customize my bake');
 });
 
 // ── 17. The unanswered weekday question, under the plan ─────────────────────────────────────────────────────────

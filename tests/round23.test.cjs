@@ -84,11 +84,12 @@ test('7: Adjust timing lists Preparation\'s steps (no "Resume kneading", quarter
 
 test('12: the question box\'s example fits its step', () => {
   require('./load-production.cjs');
-  const { askPlaceholder } = require('../app/components/BakeGuide.tsx');
-  assert.equal(askPlaceholder('preheat', false), 'Is my oven hot enough?');
-  assert.equal(askPlaceholder('pizza_maestro', true), 'Mon four est-il assez chaud ?');
-  assert.equal(askPlaceholder('mix', false), 'My dough is sticky…');
-  assert.equal(askPlaceholder('bulk', true), 'A-t-elle assez levé ?');
+  // Round 73 (7): the example became tappable questions for the step (`askSuggestions`), the problem first.
+  const { askSuggestions } = require('../app/components/BakeGuide.tsx');
+  assert.deepEqual(askSuggestions('preheat', false), ['Base pale or burnt?', 'Is my oven hot enough?']);
+  assert.deepEqual(askSuggestions('pizza_maestro', true), ['Base pâle ou brûlée\u00a0?', 'Mon four est-il assez chaud\u00a0?']);
+  assert.deepEqual(askSuggestions('mix', false), ['Dough too sticky?', 'Dough keeps tearing?']);
+  assert.equal(askSuggestions('bulk', true)[1], 'A-t-elle assez levé\u00a0?');
 });
 
 test('12: the .ics preheat lasts until the bake; garlic and chilli are "Slice & chop"; "5 mm", "W 300"', () => {

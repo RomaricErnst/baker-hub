@@ -13,7 +13,7 @@ import Link from 'next/link';
 /** Set when About, Privacy or Terms is opened from inside the app, so its Back returns to the
  *  very screen the baker left (history back, the bake intact) instead of reloading home. */
 const PAGE_BACK_KEY = 'bh_page_back';
-function markPageBack() { try { sessionStorage.setItem(PAGE_BACK_KEY, '1'); } catch { /* storage blocked: the link goes home */ } }
+export function markPageBack() { try { sessionStorage.setItem(PAGE_BACK_KEY, '1'); } catch { /* storage blocked: the link goes home */ } }
 /** Back from About/Privacy/Terms: opened from inside the app, history back to the very screen (and
  *  bake) the baker left; opened directly (a shared link, a new tab), the link itself goes home.
  *  The mark stays for the tab (sessionStorage), so About → Privacy → Back → Back also unwinds

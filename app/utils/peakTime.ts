@@ -47,11 +47,12 @@ function hourText(d: Date, fr: boolean): { text: string; suffix: string } {
   return { text: `${h % 12 || 12}${mm ? `:${mm}` : ''}`, suffix: h < 12 ? 'am' : 'pm' };
 }
 
-/** "ready 4–7pm", "ready 11am–1pm" / "prêt 16h–19h". */
+/** "expected ready 4–7pm", "expected ready 11am–1pm" / "prêt en principe 16h–19h" (round 73, 4: a window from the peak
+ *  model is an estimate, said as one). */
 export function readyLabel(hours: { from: Date; to: Date }, fr: boolean): string {
   const a = hourText(hours.from, fr), b = hourText(hours.to, fr);
-  if (fr) return `prêt ${a.text}–${b.text}`;
-  return `ready ${a.text}${a.suffix === b.suffix ? '' : a.suffix}–${b.text}${b.suffix}`;
+  if (fr) return `prêt en principe ${a.text}–${b.text}`;
+  return `expected ready ${a.text}${a.suffix === b.suffix ? '' : a.suffix}–${b.text}${b.suffix}`;
 }
 
 /** A card note with the peak written from the event's peak, so a note saved before the shared format

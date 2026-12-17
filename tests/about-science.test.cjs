@@ -118,7 +118,8 @@ test('About: Reading your plan matches the planner\'s ready band and the peak fo
   const peak=new Date(2026,10,21,17,45).getTime(),band=pt.readyBand(peak,6.75);
   a.equal(peak-band.from,(Math.max(1,Math.min(3,6.75*0.15))+0.5)*3600000);
   a.equal(band.to-peak,Math.max(1,Math.min(3,6.75*0.15))*3600000);
-  a.equal(pt.readyLabel(pt.readyHours(band),false),'ready 5–6pm');a.equal(pt.readyLabel(pt.readyHours(band),true),'prêt 17h–18h');
+  // Round 73 (4): the window is an estimate and says so.
+  a.equal(pt.readyLabel(pt.readyHours(band),false),'expected ready 5–6pm');a.equal(pt.readyLabel(pt.readyHours(band),true),'prêt en principe 17h–18h');
   a.equal(pt.peakAround(new Date(2026,10,21,17,42),false),'around 5:45pm');a.equal(pt.peakAround(new Date(2026,10,21,17,42),true),'vers 17h45');
   // Round 64: the strip and its "ready 4–7pm" window are shown nowhere a baker reads (the Recipe shows Key times), so
   // About no longer names them; the band's rule and the peak format stay.

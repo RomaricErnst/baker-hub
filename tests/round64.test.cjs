@@ -85,12 +85,12 @@ test('"Make Poolish" everywhere; no "Use this blend"', () => {
   a.doesNotMatch(read('app/components/FlourPicker.tsx'),/data-use-blend|Use this blend/);
 });
 
-test('owner, 15 Dec: sourdough Key times carry "Starter ready 4–7pm" / « Levain prêt 16h–19h » under Start Dough', () => {
+test('owner, 15 Dec: sourdough Key times carry "Starter expected ready 4–7pm" / « Levain prêt en principe 16h–19h » under Start Dough', () => {
   const {readyLabel,readyBand,readyHours}=require('../app/utils/peakTime.ts');
   // The strip's band: around a 5:45pm peak with a 10 h rise, tolerance 1.5 h (+0.5 h rising), rounded inward.
   const hours=readyHours(readyBand(Date.parse('2026-12-10T17:45:00Z'),10));
-  a.equal('Starter '+readyLabel(hours,false),'Starter ready 4–7pm');
-  a.equal('Levain '+readyLabel(hours,true),'Levain prêt 16h–19h');
+  a.equal('Starter '+readyLabel(hours,false),'Starter expected ready 4–7pm');
+  a.equal('Levain '+readyLabel(hours,true),'Levain prêt en principe 16h–19h');
   a.match(page,/const hours = starterStripModel\(guideStarterEvents, startTime\)\?\.hours;/);
   a.match(page,/if \(yeastType !== 'sourdough' \|\| !startTime \|\| \+startTime <= Date\.now\(\)\) return null;/);
   a.match(page,/:starterReady&&r\.keys\.includes\('mix'\)\?\{node:starterReady,attr:\{'data-starter-ready':''\}\}/) /* round 65: the row's one grey line */;

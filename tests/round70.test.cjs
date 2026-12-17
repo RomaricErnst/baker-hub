@@ -81,11 +81,11 @@ test('4: a tray or stone takes two loaves together; a Dutch oven one at a time, 
 test('5: the ready band names the starter\'s use time; the autolyse row says when the starter goes in', () => {
   const P=require('../app/utils/peakTime.ts');
   const band={from:+new Date(2026,11,26,15,50),to:+new Date(2026,11,26,18,20)};
-  a.equal(P.readyLabel(P.readyHours(band),false),'ready 4–6pm');
+  a.equal(P.readyLabel(P.readyHours(band),false),'expected ready 4–6pm');
   const use=+new Date(2026,11,26,18,15);
-  a.equal(P.readyLabel(P.readyHours(band,use),false),'ready 4–6:15pm');
-  a.equal(P.readyLabel(P.readyHours(band,use),true),'prêt 16h–18h15');
-  a.equal(P.readyLabel(P.readyHours(band,+new Date(2026,11,26,17,0)),false),'ready 4–6pm','a use inside the hours changes nothing');
+  a.equal(P.readyLabel(P.readyHours(band,use),false),'expected ready 4–6:15pm');
+  a.equal(P.readyLabel(P.readyHours(band,use),true),'prêt en principe 16h–18h15');
+  a.equal(P.readyLabel(P.readyHours(band,+new Date(2026,11,26,17,0)),false),'expected ready 4–6pm','a use inside the hours changes nothing');
   a.match(read('app/[locale]/page.tsx'),/`Flour \+ water · \$\{formatClock\(roundToQuarter\(startTime\),locale\)\} starter`/);
   a.match(read('app/components/ScheduleKeyTimings.tsx'),/`Earliest \$\{formatPlanClock/);
 });
