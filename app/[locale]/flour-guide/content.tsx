@@ -26,12 +26,12 @@ export function catalogueCounts() {
 }
 
 const num = (n: number, fr: boolean) => fr ? String(n).replace('.', ',') : String(n);
-const signed = (n: number, fr: boolean) => n > 0 ? `+${n}` : n < 0 ? `−${-n}` : '0';
+const signed = (n: number) => n > 0 ? `+${n}` : n < 0 ? `−${-n}` : '0';
 const tol = (n: number, fr: boolean) => num(Number.isInteger(n) ? Number(n.toFixed(1)) : n, fr).replace(/^1$/, fr ? '1,0' : '1.0');
 
 export default function FlourBody({ fr }: { fr: boolean }) {
   const c = catalogueCounts();
-  const rows = TYPES.map(k => [fr ? FLOUR_DATA[k].nameFr : FLOUR_DATA[k].name, tol(FLOUR_DATA[k].fermTolerance, fr), signed(FLOUR_DATA[k].hydrationDelta, fr)]);
+  const rows = TYPES.map(k => [fr ? FLOUR_DATA[k].nameFr : FLOUR_DATA[k].name, tol(FLOUR_DATA[k].fermTolerance, fr), signed(FLOUR_DATA[k].hydrationDelta)]);
   const anchors = W_ANCHORS.map(w => fr ? `${tol(ftmFromW(w), fr)} à W\u00a0${w}` : `${tol(ftmFromW(w), fr)} at W ${w}`).join(', ');
 
   if (fr) return (

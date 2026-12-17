@@ -12,7 +12,10 @@ export async function generateMetadata({ params }: { params: Promise<{ locale: s
   return pageMetadata(locale, '/biga-and-poolish');
 }
 
-const SOURCES = ['Modernist Pizza and Modernist Bread (Myhrvold, Migoya)', 'Giorilli’s classic biga (as published by Dissapore and GialloZafferano)', 'Zaghini, “Le 10 regole” of the biga (Scatti di Gusto)', 'Michel Suas, Advanced Bread and Pastry', 'The Dough Formula; fond.kitchen on poolish ripeness'];
+const SOURCES = {
+  en: ['Modernist Pizza and Modernist Bread (Myhrvold, Migoya)', 'Giorilli’s classic biga (as published by Dissapore and GialloZafferano)', 'Zaghini, “Le 10 regole” of the biga (Scatti di Gusto)', 'Michel Suas, Advanced Bread and Pastry', 'The Dough Formula; fond.kitchen on poolish ripeness'],
+  fr: ['Modernist Pizza et Modernist Bread (Myhrvold, Migoya)', 'La biga classique de Giorilli (publiée par Dissapore et GialloZafferano)', 'Zaghini, « Le 10 regole » de la biga (Scatti di Gusto)', 'Michel Suas, Advanced Bread and Pastry', 'The Dough Formula ; fond.kitchen sur la maturité du poolish'],
+};
 
 export default async function Page({ params }: { params: Promise<{ locale: string }> }) {
   const { locale } = await params;
@@ -23,7 +26,7 @@ export default async function Page({ params }: { params: Promise<{ locale: strin
       subtitle={fr ? 'Quand les préparer, où ils fermentent, combien de levure' : 'When to make them, where they ferment, how much yeast'}
       lead={fr ? 'Un préferment avance une partie de la fermentation avant le pétrissage. Baker Hub le planifie pour qu’il soit à point quand vous commencez la pâte.' : 'A preferment moves part of the fermentation ahead of the mix. Baker Hub times it so it is ripe when you start the dough.'}>
       <PrefermentBody fr={fr} />
-      <Sources fr={fr} items={SOURCES} />
+      <Sources fr={fr} items={SOURCES[fr ? 'fr' : 'en']} />
       <Cta href={(fr ? '/fr' : '/') + '?make=pizza'}>{fr ? 'Planifier une fournée de pizzas →' : 'Plan a pizza bake →'}</Cta>
       <GuideLinks fr={fr} current="biga-and-poolish" />
     </SitePage>

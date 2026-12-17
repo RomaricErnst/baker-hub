@@ -12,7 +12,10 @@ export async function generateMetadata({ params }: { params: Promise<{ locale: s
   return pageMetadata(locale, '/pizza-party');
 }
 
-const SOURCES = ['King Arthur Baking, loading pizza on baking paper', 'Reynolds, baking paper rated to about 220 °C'];
+const SOURCES = {
+  en: ['King Arthur Baking, loading pizza on baking paper', 'Reynolds, baking paper rated to about 220 °C'],
+  fr: ['King Arthur Baking, enfourner une pizza sur papier cuisson', 'Reynolds : papier cuisson prévu pour environ 220 °C'],
+};
 
 export default async function Page({ params }: { params: Promise<{ locale: string }> }) {
   const { locale } = await params;
@@ -23,7 +26,7 @@ export default async function Page({ params }: { params: Promise<{ locale: strin
       subtitle={fr ? 'Garnitures, courses, préparation, ordre et rythme de cuisson' : 'Toppings, shopping, prep, bake order and pace'}
       lead={fr ? 'La pâte est planifiée ; la soirée autour peut l’être aussi, des garnitures à la dernière pizza sortie du four.' : 'The dough is planned; the evening around it can be too, from the toppings to the last pizza out of the oven.'}>
       <PartyBody fr={fr} />
-      <Sources fr={fr} items={SOURCES} />
+      <Sources fr={fr} items={SOURCES[fr ? 'fr' : 'en']} />
       <Cta href={(fr ? '/fr' : '/') + '?make=pizza'}>{fr ? 'Organiser une soirée pizza →' : 'Plan a pizza party →'}</Cta>
       <GuideLinks fr={fr} current="pizza-party" />
     </SitePage>

@@ -1,5 +1,5 @@
 import React from 'react';
-import { P, B, H2, Bullets, Table, InlineLink } from '../../components/site/SiteBits';
+import { P, H2, Bullets, Table, InlineLink } from '../../components/site/SiteBits';
 import { PIZZAS, DESSERT_PIZZAS, NY_TOPPING_AREA } from '../../lib/toppingDatabase';
 import { PARTY_PACING_FROM, minutesPerPizza } from '../../utils/partyPacing';
 

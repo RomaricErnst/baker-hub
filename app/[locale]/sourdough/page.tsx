@@ -12,7 +12,10 @@ export async function generateMetadata({ params }: { params: Promise<{ locale: s
   return pageMetadata(locale, '/sourdough');
 }
 
-const SOURCES = ['Craig’s levain regression (pizzamaking.com)', 'The Sourdough Journey', 'The Perfect Loaf; Weekend Bakery', 'Jeffrey Hamelman, Bread'];
+const SOURCES = {
+  en: ['Craig’s levain regression (pizzamaking.com)', 'The Sourdough Journey', 'The Perfect Loaf; Weekend Bakery', 'Jeffrey Hamelman, Bread'],
+  fr: ['La régression de Craig sur le levain (pizzamaking.com)', 'The Sourdough Journey', 'The Perfect Loaf ; Weekend Bakery', 'Jeffrey Hamelman, Bread'],
+};
 
 export default async function Page({ params }: { params: Promise<{ locale: string }> }) {
   const { locale } = await params;
@@ -23,7 +26,7 @@ export default async function Page({ params }: { params: Promise<{ locale: strin
       subtitle={fr ? 'Rafraîchis, maturité et levain' : 'Starter feeds, readiness and the levain'}
       lead={fr ? 'Un levain n’a pas d’horloge fixe. Baker Hub estime quand le vôtre culminera et planifie les rafraîchis à rebours depuis votre cuisson.' : 'A starter keeps no fixed clock. Baker Hub estimates when yours will peak and plans the feeds backwards from your bake.'}>
       <SourdoughBody fr={fr} />
-      <Sources fr={fr} items={SOURCES} />
+      <Sources fr={fr} items={SOURCES[fr ? 'fr' : 'en']} />
       <Cta href={(fr ? '/fr' : '/') + '?make=bread&style=pain_levain'}>{fr ? 'Planifier un pain au levain →' : 'Plan a sourdough loaf →'}</Cta>
       <GuideLinks fr={fr} current="sourdough" />
     </SitePage>

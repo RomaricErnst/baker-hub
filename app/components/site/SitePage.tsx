@@ -22,11 +22,9 @@ export function SitePage({ locale, slug, title, subtitle, lead, children }: {
         {children}
         <PageBackLink fr={fr} home={home} />
         <div style={{ borderTop: `1px solid ${BORDER}`, marginTop: '24px' }} />
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '10px', marginTop: '12px', flexWrap: 'wrap' }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', columnGap: '4px', marginTop: '12px', flexWrap: 'wrap' }}>
           <a href={fr ? '/fr/about' : '/about'} style={{ ...small, color: SMOKE, textDecoration: 'none', display: 'inline-flex', alignItems: 'center', minHeight: 44, padding: '0 8px' }}>{fr ? 'À propos' : 'About'}</a>
-          <span aria-hidden="true" style={small}>·</span>
           <a href={fr ? '/fr/privacy' : '/privacy'} style={{ ...small, color: SMOKE, textDecoration: 'none', display: 'inline-flex', alignItems: 'center', minHeight: 44, padding: '0 8px' }}>{fr ? 'Confidentialité' : 'Privacy'}</a>
-          <span aria-hidden="true" style={small}>·</span>
           <a href={fr ? '/fr/terms' : '/terms'} style={{ ...small, color: SMOKE, textDecoration: 'none', display: 'inline-flex', alignItems: 'center', minHeight: 44, padding: '0 8px' }}>{fr ? 'Conditions' : 'Terms'}</a>
         </div>
         <p style={{ ...small, textAlign: 'center', margin: '12px 0 0' }}>{fr ? 'Baker Hub Bêta' : 'Baker Hub Beta'}</p>

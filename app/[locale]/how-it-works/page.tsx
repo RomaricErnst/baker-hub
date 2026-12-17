@@ -15,7 +15,8 @@ export async function generateMetadata({ params }: { params: Promise<{ locale: s
   return pageMetadata(locale, '/how-it-works');
 }
 
-const SOURCES = [
+const SOURCES = {
+  en: [
   'Modernist Pizza and Modernist Bread (Myhrvold, Migoya)',
   'Jeffrey Hamelman, Bread',
   'Pizza Napoletana TSG specification, Regulation (EU) No 97/2010',
@@ -23,7 +24,9 @@ const SOURCES = [
   'Craig’s levain regression (pizzamaking.com); The Sourdough Journey',
   'Giorilli and Zaghini on biga; Grands Moulins de Paris',
   'King Arthur Baking; The Perfect Loaf; Weekend Bakery',
-];
+],
+  fr: ['Modernist Pizza et Modernist Bread (Myhrvold, Migoya)', 'Jeffrey Hamelman, Bread', 'Cahier des charges de la Pizza Napoletana STG, règlement (UE) n° 97/2010', 'Salvadó et al. 2011 (croissance de la levure et température) ; le modèle des températures cardinales de Rosso', 'La régression de Craig sur le levain (pizzamaking.com) ; The Sourdough Journey', 'Giorilli et Zaghini sur la biga ; Grands Moulins de Paris', 'King Arthur Baking ; The Perfect Loaf ; Weekend Bakery'],
+};
 
 export default async function HowItWorksPage({ params }: { params: Promise<{ locale: string }> }) {
   const { locale } = await params;
@@ -37,7 +40,7 @@ export default async function HowItWorksPage({ params }: { params: Promise<{ loc
       <Summary fr={fr} />
       <HowItWorksLimits locale={locale} />
       <HowItWorksDetail locale={locale} />
-      <Sources fr={fr} items={SOURCES} />
+      <Sources fr={fr} items={SOURCES[fr ? 'fr' : 'en']} />
       <Cta href={fr ? '/fr' : '/'}>{fr ? 'Planifier une fournée →' : 'Plan a bake →'}</Cta>
       <GuideLinks fr={fr} current="how-it-works" />
     </SitePage>

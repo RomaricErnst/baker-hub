@@ -12,7 +12,10 @@ export async function generateMetadata({ params }: { params: Promise<{ locale: s
   return pageMetadata(locale, '/neapolitan-pizza');
 }
 
-const SOURCES = ['Pizza Napoletana TSG specification, Regulation (EU) No 97/2010', 'Modernist Pizza (Myhrvold, Migoya): cold-proofed balls tempered to 13 °C', 'Tom Lehmann on dough ball temperature', 'Gozney and Scatti di Gusto on the contemporary canotto'];
+const SOURCES = {
+  en: ['Pizza Napoletana TSG specification, Regulation (EU) No 97/2010', 'Modernist Pizza (Myhrvold, Migoya): cold-proofed balls tempered to 13 °C', 'Tom Lehmann on dough ball temperature', 'Gozney and Scatti di Gusto on the contemporary canotto'],
+  fr: ['Cahier des charges de la Pizza Napoletana STG, règlement (UE) n° 97/2010', 'Modernist Pizza (Myhrvold, Migoya) : pâtons sortis du froid amenés à 13 °C', 'Tom Lehmann sur la température des pâtons', 'Gozney et Scatti di Gusto sur la napolitaine contemporaine (canotto)'],
+};
 
 export default async function Page({ params }: { params: Promise<{ locale: string }> }) {
   const { locale } = await params;
@@ -23,7 +26,7 @@ export default async function Page({ params }: { params: Promise<{ locale: strin
       subtitle={fr ? 'Classique et contemporaine, de Naples au four de la maison' : 'Classic and contemporary, from Naples to a home oven'}
       lead={fr ? 'La référence de Naples, ce que change un four domestique, et comment Baker Hub planifie la pâte autour de votre journée.' : 'The Naples reference, what a home oven changes, and how Baker Hub plans the dough around your day.'}>
       <NeapolitanBody fr={fr} />
-      <Sources fr={fr} items={SOURCES} />
+      <Sources fr={fr} items={SOURCES[fr ? 'fr' : 'en']} />
       <Cta href={(fr ? '/fr' : '/') + '?make=pizza&style=neapolitan'}>{fr ? 'Planifier une napolitaine →' : 'Plan a Neapolitan bake →'}</Cta>
       <GuideLinks fr={fr} current="neapolitan-pizza" />
     </SitePage>
