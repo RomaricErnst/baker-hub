@@ -1,6 +1,6 @@
 import React from 'react';
 import { YeastModelSectionEn, YeastModelSectionFr, Maths, Table } from './yeastModelSection';
-import { Fold, H2 } from '../../components/site/SiteBits';
+import { Fold, H3 } from '../../components/site/SiteBits';
 
 // How Baker Hub calculates, in detail (round 74: the science that was on About). Server-rendered: each section is
 // a browser fold (details/summary), so its text is in the page whether open or closed. Present tense only, no
@@ -130,7 +130,7 @@ const CONTENT: Record<string, LocaleContent> = {
               ['Roman', '—', '6 h'],
               ['Pan pizza', '—', '5 h'],
             ]} />
-            <P>The oven shapes the recipe independently. Hydration moves with the oven: pizza oven −2 %, electric pizza oven −1 %, home oven with a stone or steel +3 %, standard home oven +4 %; for bread, Dutch oven and stone or steel +2 %, steam oven and standard home oven +3 %, wood-fired oven and griddle 0. Enriched and oily doughs take half of that correction. The contemporary Neapolitan, a wetter dough (70 %) for a tall, airy rim, stays at 70 % at most in a home oven. Pizza ovens, classic or electric, use no oil or sugar: their heat browns the crust on its own. Each value can be changed when you customize your bake.</P>
+            <P>The oven shapes the recipe independently. Hydration moves with the oven: pizza oven −2 %, electric pizza oven −1 %, home oven with a stone or steel +3 %, standard home oven +4 %; for bread, Dutch oven and stone or steel +2 %, steam oven and standard home oven +3 %, wood-fired oven and griddle 0. Enriched and oily doughs take half of that correction. These oven points are Baker Hub’s choice. The contemporary Neapolitan, a wetter dough (70 %) for a tall, airy rim, stays at 70 % at most in a home oven. Pizza ovens, classic or electric, use no oil or sugar: their heat browns the crust on its own. Each value can be changed when you customize your bake.</P>
             <p style={{ margin: 0, ...bodyText }}><B>Preheat</B> sits at the end of the plan, from 5 minutes for a griddle to 60 minutes for a home oven with a stone, so the oven is hot when the dough is ready.</p>
           </>
         ),
@@ -143,7 +143,7 @@ const CONTENT: Record<string, LocaleContent> = {
             <BulletList items={[
               <>In a <B>hot kitchen</B> (28 °C or more), the planner shortens the room-temperature steps (bulk from 30 minutes instead of 1½ hours) and leans on the fridge. The yeast model follows the dough&rsquo;s real temperature: it starts at the target dough temperature (cold water buys time), keeps speeding up to about 35 °C, and plans a dough that ends warmer than 25 °C to a smaller rise.</>,
               <><B>Fridge temperature</B> matters more than it looks. An hour at 6 °C does about 1.6 times the work of an hour at 4 °C, and about a ninth of an hour at 25 °C. The dough also takes time to cool and to warm back — about 1.6 hours to close most of the gap for a 250 g ball, 2.8 hours for 1 kg — and the model follows it. A warmer fridge means less yeast; a colder one, more.</>,
-              <><B>Hydration</B>: a kitchen at 28 °C or more, or a very humid one, gets −2 %; a kitchen at 18 °C or less gets +2 %. This is a handling correction, not a fermentation one.</>,
+              <><B>Hydration</B>: a kitchen at 28 °C or more, or a very humid one, gets −2 %; a kitchen at 18 °C or less gets +2 %. This is a handling correction, not a fermentation one, and Baker Hub’s choice.</>,
             ]} />
           </>
         ),
@@ -165,8 +165,8 @@ const CONTENT: Record<string, LocaleContent> = {
             <P>Hydration is built in layers, each visible when you customize your bake:</P>
             <NumberedList items={[
               <><B>Style baseline</B> — Neapolitan and New York 62 %, baguette 68 %, pan pizza 70 %, pain au levain 75 %, Roman 78 %</>,
-              <><B>Oven</B> — from −2 % (pizza oven) to +4 % (standard home oven), half for enriched and oily doughs</>,
-              <><B>Kitchen</B> — 28 °C or more, or very humid: −2 % · 18 °C or less: +2 %</>,
+              <><B>Oven</B> — from −2 % (pizza oven) to +4 % (standard home oven), half for enriched and oily doughs (Baker Hub’s choice)</>,
+              <><B>Kitchen</B> — 28 °C or more, or very humid: −2 % · 18 °C or less: +2 % (Baker Hub’s choice)</>,
               <><B>Flour</B> — the flour type&rsquo;s correction, from −2 % (all-purpose) to +6 % (rye), moved by a published absorption (at most ±3)</>,
               <><B>Style floor</B> — a minimum per style whatever the corrections (Neapolitan 56 %, baguette 65 %, Roman 70 %)</>,
             ]} />
@@ -201,9 +201,9 @@ const CONTENT: Record<string, LocaleContent> = {
               <>Minimums: a bulk of 1½ hours (30 minutes in a kitchen at 28 °C or more) and a final proof of 1 hour.</>,
               <>A shaped baguette&rsquo;s final proof (apprêt) lasts no longer than what 1½ hours at 24 °C is worth by the yeast model: about 2 hours at 20 °C, 2½ at 18 °C, 3 at 16 °C, as in professional practice (Hamelman, Grands Moulins de Paris, King Arthur). Dough out of the fridge first loses its chill: shaped pieces kept in the fridge take 45 minutes, so they come out about 2¾ hours before the bake at 20 °C; dough chilled before shaping is divided and shaped as it comes out and has an hour before its apprêt, so it comes out about 3 hours before. The fridge takes the extra time; when the window is short it keeps its share and the apprêt shortens, never below an hour, so the dough comes out later: 2¼ hours before the bake in a 12-hour plan at 20 °C. A plan with no cold phase stays at room temperature, and the bound adds no step between 10pm and 7am.</>,
               <>The yeasted country loaves (pain de campagne, pain complet, pain au seigle) have their own final proof: no longer than what 1¼ hours at 24 °C is worth, about 1¾ hours at 20 °C, 2 at 18 °C, 2½ at 16 °C, as in Hamelman&rsquo;s yeasted country breads; a loaf proofed in the fridge is close to risen when it comes out. A shaped loaf kept in the fridge comes out about 2½ hours before the bake at 20 °C, its 45 minutes to lose the chill included. The same rules hold: the fridge takes the extra time, a plan with no cold phase stays at room temperature, and the bound adds no step between 10pm and 7am, no clash and no trip to the fridge.</>,
-              <>One trip to the fridge for a yeast dough in a kitchen at 28 °C or more, and in every kitchen when you do not customize your bake: the dough is shaped at the end of its warm bulk and the shaped pieces take the whole cold, as in Modernist Pizza&rsquo;s balling before the cold proof. When that would add a clash with your busy times or a hands-on step between 10pm and 7am, the bulk goes into the fridge and is shaped after it, provided the dough spends no longer at room temperature; failing both, the plan keeps two trips. A short plan in a hot kitchen that still calls for at least 0.1 % instant yeast stays out of the fridge. Shaped pieces take 45 minutes out of the fridge before the final proof (30 minutes from 30 °C; Neapolitan balls: see below). A customized bake below 28 °C keeps the two-stage cold when the window holds it: the bulk in the fridge, shaping, the shaped pieces back in. A sourdough bake you do not customize takes the same one trip, with the same fallbacks; a customized sourdough bake keeps its own plan. Neither skips the fridge, except for the same-day plan of a warm kitchen (see The sourdough engine).</>,
+              <>One trip to the fridge for a yeast dough in a kitchen at 28 °C or more, and in every kitchen when you do not customize your bake: the dough is shaped at the end of its warm bulk and the shaped pieces take the whole cold, as in Modernist Pizza&rsquo;s balling before the cold proof. When that would add a clash with your busy times or a hands-on step between 10pm and 7am, the bulk goes into the fridge and is shaped after it, provided the dough spends no longer at room temperature; failing both, the plan keeps two trips. A short plan in a hot kitchen that still calls for at least 0.1 % instant yeast stays out of the fridge. Shaped pieces take 45 minutes out of the fridge before the final proof (30 minutes from 30 °C; Neapolitan balls: see below). A customized bake below 28 °C keeps the two-stage cold when the window holds it: the bulk in the fridge, shaping, the shaped pieces back in. A sourdough bake you do not customize takes the same one trip, with the same fallbacks; a customized sourdough bake keeps its own plan. Neither skips the fridge, except for the same-day plan of a warm kitchen (see The sourdough engine). This order of fallbacks is Baker Hub’s choice.</>,
               <>Neapolitan pizza balls, classic and contemporary, come out of the fridge for as long as 2 hours (classic) or 3 hours (contemporary) out of the fridge are worth in a kitchen at 24 °C, by the yeast model along the balls&rsquo; own warming from the fridge: the classic 2½ hours before the bake at 18 °C, 2¼ at 20 °C, 2 at 24 °C, 1¾ at 28 °C, 1½ at 32 °C; the contemporary 4, 3½, 3, 2¾ and 2¼. A ball stretches once its core reaches 13 °C, so when your busy times push the take-out later it may come out as late as that, never less than an hour before the bake (in a kitchen below 16 °C, never less than the full time). An amount of yeast you enter may keep the balls out longer, up to twice that fermentation, and never more than 6 hours: the longest rise of shaped balls published, the Neapolitan pizza specification&rsquo;s second rising of four to six hours for balls that never see the fridge. Sources: Modernist Cuisine (cold-proofed balls tempered about 2 hours, to 13 °C), Lehmann (at least 10 °C), Gozney (the contemporary canotto, about 3 hours).</>,
-              <>Times are rounded to the quarter hour. The fridge is taken at 6 °C unless you say otherwise.</>,
+              <>Times are on the quarter hour (Baker Hub’s choice), except a dough mixed in several batches: each batch’s mixing and folds keep their own minute. The fridge is taken at 6 °C unless you say otherwise.</>,
               <>A plan long enough to take a cold retard can ferment less than a slightly shorter room-temperature one (the fridge holds the dough), so the yeast is always computed for the plan&rsquo;s own path.</>,
             ]} />
             <p style={{ margin: 0, ...bodyText }}>Two bakers with the same recipe but different plans, kitchens and flours get different yeast amounts and different timings. That is the point.</p>
@@ -402,7 +402,7 @@ const CONTENT: Record<string, LocaleContent> = {
               ['Romaine', '—', '6 h'],
               ['Pizza en moule', '—', '5 h'],
             ]} />
-            <P>Le four façonne la recette indépendamment. L’hydratation suit le four : four à pizza −2 %, four à pizza électrique −1 %, four domestique avec pierre ou acier +3 %, four domestique standard +4 % ; pour le pain, cocotte et pierre ou acier +2 %, four vapeur et four domestique standard +3 %, four à bois et plancha 0. Les pâtes enrichies ou riches en huile n’en prennent que la moitié. La napolitaine contemporaine, une pâte plus hydratée (70 %) pour un cornicione haut et alvéolé, reste à 70 % au plus au four domestique. Les fours à pizza, classiques ou électriques, se passent d’huile et de sucre : leur chaleur colore la croûte seule. Chaque valeur est modifiable en personnalisant votre fournée.</P>
+            <P>Le four façonne la recette indépendamment. L’hydratation suit le four : four à pizza −2 %, four à pizza électrique −1 %, four domestique avec pierre ou acier +3 %, four domestique standard +4 % ; pour le pain, cocotte et pierre ou acier +2 %, four vapeur et four domestique standard +3 %, four à bois et plancha 0. Les pâtes enrichies ou riches en huile n’en prennent que la moitié. Ces points par four sont un choix de Baker Hub. La napolitaine contemporaine, une pâte plus hydratée (70 %) pour un cornicione haut et alvéolé, reste à 70 % au plus au four domestique. Les fours à pizza, classiques ou électriques, se passent d’huile et de sucre : leur chaleur colore la croûte seule. Chaque valeur est modifiable en personnalisant votre fournée.</P>
             <p style={{ margin: 0, ...bodyText }}><B>Le préchauffage</B> se place en fin de planning, de 5 minutes pour une plancha à 60 minutes pour un four domestique avec pierre, pour que le four soit chaud quand la pâte est prête.</p>
           </>
         ),
@@ -415,7 +415,7 @@ const CONTENT: Record<string, LocaleContent> = {
             <BulletList items={[
               <>Dans une <B>cuisine chaude</B> (28 °C ou plus), le planificateur raccourcit les étapes à température ambiante (pointage dès 30 minutes au lieu d’1 h 30) et s’appuie sur le frigo. Le modèle de levure suit la température réelle de la pâte : il part de la température de pâte visée (l’eau froide fait gagner du temps), continue d’accélérer jusqu’à 35 °C environ, et vise une pousse plus faible pour une pâte qui finit au-dessus de 25 °C.</>,
               <>La <B>température du frigo</B> compte plus qu’il n’y paraît. Une heure à 6 °C fait environ 1,6 fois le travail d’une heure à 4 °C, et environ un neuvième d’une heure à 25 °C. La pâte met aussi du temps à refroidir puis à se réchauffer — environ 1,6 heure pour combler l’essentiel de l’écart pour un pâton de 250 g, 2,8 heures pour 1 kg — et le modèle le suit. Un frigo plus chaud demande moins de levure ; un plus froid, davantage.</>,
-              <>Pour l’<B>hydratation</B> : une cuisine à 28 °C ou plus, ou très humide, prend −2 % ; une cuisine à 18 °C ou moins, +2 %. C’est une correction de manipulation, pas de fermentation.</>,
+              <>Pour l’<B>hydratation</B> : une cuisine à 28 °C ou plus, ou très humide, prend −2 % ; une cuisine à 18 °C ou moins, +2 %. C’est une correction de manipulation, pas de fermentation, et un choix de Baker Hub.</>,
             ]} />
           </>
         ),
@@ -437,8 +437,8 @@ const CONTENT: Record<string, LocaleContent> = {
             <P>L’hydratation se construit par couches, toutes visibles en personnalisant votre fournée :</P>
             <NumberedList items={[
               <><B>Base du style</B> — napolitaine et New York 62 %, baguette 68 %, pizza en moule 70 %, pain au levain 75 %, romaine 78 %</>,
-              <><B>Four</B> — de −2 % (four à pizza) à +4 % (four domestique standard), la moitié pour les pâtes enrichies ou riches en huile</>,
-              <><B>Cuisine</B> — 28 °C ou plus, ou très humide : −2 % · 18 °C ou moins : +2 %</>,
+              <><B>Four</B> — de −2 % (four à pizza) à +4 % (four domestique standard), la moitié pour les pâtes enrichies ou riches en huile (choix de Baker Hub)</>,
+              <><B>Cuisine</B> — 28 °C ou plus, ou très humide : −2 % · 18 °C ou moins : +2 % (choix de Baker Hub)</>,
               <><B>Farine</B> — la correction propre au type de farine, de −2 % (tout usage) à +6 % (seigle), déplacée par une absorption publiée (au plus ±3)</>,
               <><B>Plancher du style</B> — un minimum par style quelles que soient les corrections (napolitaine 56 %, baguette 65 %, romaine 70 %)</>,
             ]} />
@@ -473,9 +473,9 @@ const CONTENT: Record<string, LocaleContent> = {
               <>Minimums : un pointage d’1 h 30 (30 minutes dans une cuisine à 28 °C ou plus) et un apprêt d’1 heure.</>,
               <>L’apprêt d’une baguette façonnée ne dure pas plus longtemps que ce que valent 1 h 30 à 24 °C selon le modèle de levure : environ 2 heures à 20 °C, 2 h 30 à 18 °C, 3 heures à 16 °C, comme dans la pratique professionnelle (Hamelman, Grands Moulins de Paris, King Arthur). Une pâte sortie du frigo perd d’abord son froid : des pâtons façonnés gardés au frigo y mettent 45 minutes, ils sortent donc environ 2 h 45 avant la cuisson à 20 °C ; une pâte mise au froid avant le façonnage est divisée et façonnée dès la sortie et a une heure avant son apprêt, elle sort donc environ 3 heures avant. Le frigo prend le temps en plus ; quand la fenêtre est courte, il garde sa part et l’apprêt raccourcit, jamais sous une heure, et la pâte sort plus tard : 2 h 15 avant la cuisson dans un planning de 12 heures à 20 °C. Un planning sans froid reste à température ambiante, et cette limite n’ajoute aucune étape entre 22 h et 7 h.</>,
               <>Les pains de campagne à la levure (pain de campagne, pain complet, pain au seigle) ont leur propre apprêt : pas plus long que ce que valent 1 h 15 à 24 °C, environ 1 h 45 à 20 °C, 2 heures à 18 °C, 2 h 30 à 16 °C, comme pour les pains de campagne à la levure de Hamelman ; un pain apprêté au frigo est presque levé à la sortie. Un pain façonné gardé au frigo sort environ 2 h 30 avant la cuisson à 20 °C, ses 45 minutes pour perdre le froid comprises. Les mêmes règles valent : le frigo prend le temps en plus, un planning sans froid reste à température ambiante, et cette limite n’ajoute aucune étape entre 22 h et 7 h, aucun conflit et aucun passage au frigo.</>,
-              <>Un seul passage au frigo pour une pâte à la levure dans une cuisine à 28 °C ou plus, et dans toutes les cuisines quand vous ne personnalisez pas votre fournée : la pâte est façonnée à la fin de son pointage au chaud et les pâtons prennent tout le froid, comme le boulage avant l’apprêt au froid de Modernist Pizza. Quand cela ajouterait un conflit avec vos indisponibilités ou une étape manuelle entre 22 h et 7 h, la pâte en pointage va au frigo et elle est façonnée après, à condition de ne pas rester plus longtemps à température ambiante ; à défaut, le planning garde deux passages. Un planning court en cuisine chaude qui demande encore au moins 0,1 % de levure instantanée reste hors du frigo. Les pâtons sortent du frigo 45 minutes avant l’apprêt (30 minutes dès 30 °C ; pâtons napolitains : voir plus bas). Une fournée personnalisée sous 28 °C garde le froid en deux temps quand la fenêtre le permet : la pâte en pointage au frigo, le façonnage, les pâtons qui y retournent. Une fournée au levain que vous ne personnalisez pas fait le même passage unique, avec les mêmes solutions de repli ; une fournée au levain personnalisée garde son propre planning. Aucune ne se passe du frigo, sauf le planning du jour même d’une cuisine chaude (voir Le moteur de levain).</>,
+              <>Un seul passage au frigo pour une pâte à la levure dans une cuisine à 28 °C ou plus, et dans toutes les cuisines quand vous ne personnalisez pas votre fournée : la pâte est façonnée à la fin de son pointage au chaud et les pâtons prennent tout le froid, comme le boulage avant l’apprêt au froid de Modernist Pizza. Quand cela ajouterait un conflit avec vos indisponibilités ou une étape manuelle entre 22 h et 7 h, la pâte en pointage va au frigo et elle est façonnée après, à condition de ne pas rester plus longtemps à température ambiante ; à défaut, le planning garde deux passages. Un planning court en cuisine chaude qui demande encore au moins 0,1 % de levure instantanée reste hors du frigo. Les pâtons sortent du frigo 45 minutes avant l’apprêt (30 minutes dès 30 °C ; pâtons napolitains : voir plus bas). Une fournée personnalisée sous 28 °C garde le froid en deux temps quand la fenêtre le permet : la pâte en pointage au frigo, le façonnage, les pâtons qui y retournent. Une fournée au levain que vous ne personnalisez pas fait le même passage unique, avec les mêmes solutions de repli ; une fournée au levain personnalisée garde son propre planning. Aucune ne se passe du frigo, sauf le planning du jour même d’une cuisine chaude (voir Le moteur de levain). Cet ordre de solutions de repli est un choix de Baker Hub.</>,
               <>Les pâtons de pizza napolitaine, classique et contemporaine, sortent du frigo aussi longtemps que valent 2 heures (classique) ou 3 heures (contemporaine) hors du frigo dans une cuisine à 24 °C, selon le modèle de levure le long du réchauffement des pâtons : la classique 2 h 30 avant la cuisson à 18 °C, 2 h 15 à 20 °C, 2 heures à 24 °C, 1 h 45 à 28 °C, 1 h 30 à 32 °C ; la contemporaine 4 heures, 3 h 30, 3 heures, 2 h 45 et 2 h 15. Un pâton s’étire une fois son cœur à 13 °C : quand vos indisponibilités repoussent la sortie, il peut sortir aussi tard que cela, jamais moins d’une heure avant la cuisson (dans une cuisine sous 16 °C, jamais moins que le temps entier). Une quantité de levure que vous saisissez peut les laisser dehors plus longtemps, jusqu’à deux fois cette fermentation, et jamais plus de 6 heures : la plus longue pousse de pâtons publiée, la seconde pousse de quatre à six heures du cahier des charges de la pizza napolitaine, pour des pâtons qui ne passent pas au frigo. Sources : Modernist Cuisine (pâtons tempérés environ 2 heures, jusqu’à 13 °C), Lehmann (au moins 10 °C), Gozney (la canotto contemporaine, environ 3 heures).</>,
-              <>Les heures sont arrondies au quart d’heure. Le frigo est pris à 6 °C sauf indication contraire.</>,
+              <>Les heures sont au quart d’heure (choix de Baker Hub), sauf pour une pâte pétrie en plusieurs fois : le pétrissage et les rabats de chaque pétrissée gardent leur minute. Le frigo est pris à 6 °C sauf indication contraire.</>,
               <>Un plan assez long pour passer par le frigo peut fermenter moins qu’un plan un peu plus court à température ambiante (le frigo conserve la pâte) : la levure est toujours calculée pour le parcours propre au plan.</>,
             ]} />
             <p style={{ margin: 0, ...bodyText }}>Deux boulangers avec la même recette mais des plannings, cuisines et farines différents obtiennent des quantités de levure et des horaires différents. C’est tout l’intérêt.</p>
@@ -627,34 +627,32 @@ const CONTENT: Record<string, LocaleContent> = {
 
 // ── Component ────────────────────────────────────────────────────────────────
 
-/** The detailed sections, folded: first the science, then how the app is used. */
-export default function HowItWorksDetail({ locale }: { locale: string }) {
+/** Round 75 (6): the science sections, each its own fold, under "The science and equations". */
+export function ScienceFolds({ locale }: { locale: string }) {
+  const c = (CONTENT[locale === 'fr' ? 'fr' : 'en']) as LocaleContent;
+  return <div data-how-detail="science">{c.sections.filter(s => !s.group).map(s => <Fold key={s.title} title={s.title}>{s.body}</Fold>)}</div>;
+}
+
+/** Round 75 (6): how the app uses the calculations, under "What is calculated". */
+export function UsingFolds({ locale }: { locale: string }) {
   const fr = locale === 'fr';
   const c = (CONTENT[fr ? 'fr' : 'en']) as LocaleContent;
-  const science = c.sections.filter(s => !s.group);
-  const use = c.sections.filter(s => s.group === 'use');
   return (
-    <>
-      <H2 id="in-detail">{fr ? 'En détail' : 'In detail'}</H2>
-      <div data-how-detail="science">
-        {science.map(s => <Fold key={s.title} title={s.title}>{s.body}</Fold>)}
-      </div>
-      <H2 id="using">{fr ? 'Dans l’app' : 'Using the app'}</H2>
-      <div data-how-detail="use">
-        {use.map(s => <Fold key={s.title} title={s.title}>{s.body}</Fold>)}
-      </div>
-    </>
+    <section data-how-detail="use">
+      <H3 id="using">{fr ? 'Dans l’app' : 'Using the app'}</H3>
+      {c.sections.filter(s => s.group === 'use').map(s => <Fold key={s.title} title={s.title}>{s.body}</Fold>)}
+    </section>
   );
 }
 
-/** What the models leave out: shown open, right after the summary (the limits are part of the first reading). */
+/** What the models leave out, under "What is estimated" (round 75; round 74 showed it open after the summary). */
 export function HowItWorksLimits({ locale }: { locale: string }) {
   const c = (CONTENT[locale === 'fr' ? 'fr' : 'en']) as LocaleContent;
   const limits = c.sections.find(s => s.group === 'limits');
   if (!limits) return null;
   return (
     <section data-how-limits>
-      <H2>{limits.title}</H2>
+      <H3>{limits.title}</H3>
       <div style={{ ...bodyText, fontSize: '15px' }}>{limits.body}</div>
     </section>
   );

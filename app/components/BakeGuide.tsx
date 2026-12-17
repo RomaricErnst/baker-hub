@@ -19,6 +19,7 @@ import { Fragment, useState, useReducer, useRef, useEffect, useLayoutEffect, use
 import { useTranslations, useLocale } from 'next-intl';
 import { poolishCoolingAt } from '../utils/poolishCoolingAt';
 import { foldActionLabel } from '../utils/scheduleAvailability';
+import { confidenceKeys, confidenceLine } from '../utils/confidenceAdvice';
 import { type ScheduleResult, formatPlanTime, formatTime, finalProofWindow } from '../utils';
 import { breadCoolingRange, SERVED_WARM_BREADS } from '../utils/servingTime';
 import { buildMaestroContext, maestroStepWhen, maestroWhen } from '../utils/maestroContext';
@@ -140,7 +141,7 @@ interface BakeGuideProps extends WaterSettingsProps, CompletionActions {
     /** Round 70 (A): the guide is a preview (its first step not due yet, nothing ticked). */
     preview?: boolean;
     /** Round 46 (D3): the marked step is something to do (a wait is not); the next thing to do after now. */
-    action?: boolean; nextAction?: { title: string; at: number } | null;
+    action?: boolean; nextAction?: { title: string; at: number; exact?: boolean } | null;
     /** Round 55: when each ticked step was ticked, by its planned time (an early take-out says "out since 5:40pm"). */
     tickedAt?: Record<string, number> } | null) => void;
   onNavigateToCooking?: () => void;
@@ -1478,6 +1479,11 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
   // The step header shows the whole mixing window (all batches), as the overview does;
   // the active batch's own times are in the step body.
   const displayedMixTime = schedule.batchMixWindows?.[0]?.start ?? bgMixStart;
+  // Round 75 (4): the methodology's lower-confidence regimes as advice on the step they concern (a warm or cool kitchen on
+  // the rise, a long fridge on the take-out). A poolish and a levain already say what to look for on their own steps
+  // ("Ready when: the surface is bubbly…", "The next time is a guide: check the starter."), so nothing is added there.
+  const confKeys = confidenceKeys({ kitchenC: kitchenTemp, planH: (+schedule.bakeStart - +displayedMixTime) / 3600000, fridgeH: schedule.totalColdHours ?? 0, sourdough: isSourdough, poolishInFridge: false });
+  const confNote = (key: 'warm' | 'cool' | 'fridge') => confKeys.includes(key) ? <p data-step-check={key} style={{margin:'0 0 12px',fontSize:15,lineHeight:1.5,color:D.ash}}>{confidenceLine(key, l)}</p> : null;
   const displayedMixDuration = schedule.mixingDurationH;
   const laterAutolysedBatch = preMixAutolyse > 0 && currentStep !== 0 && (batch?.active ?? 0) > 0;
   const showAutolyseStart = preMixAutolyse > 0 && !laterAutolysedBatch;
@@ -1791,21 +1797,22 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
   // Round 70 (A/B): Preparation's line says which it is: a preview until the first step is due ("Preview · starts Thu
   // 7:45pm"), then the live guide and what it is on ("Live · Now: Fold 1"). The page's own range gives way to it.
   const countText = (() => {
-    const dayClock = (at: number) => { const d = new Date(Math.round(at / 900000) * 900000);
+    // Round 75 (1): a batch's fold is named at its own minute ("Next: Batch 2 · Fold 1 · 5:06pm"), as its tick.
+    const dayClock = (at: number, exact = false) => { const d = new Date(exact ? at : Math.round(at / 900000) * 900000);
       return d.toDateString() === new Date().toDateString() ? formatClock(d, l) : `${d.toLocaleDateString(l === 'fr' ? 'fr-FR' : enDateTag(), { weekday: 'short' })} ${formatClock(d, l)}`; };
     // Round 71 (owner): a start carries its day, today included ("Preview · starts Thu 7:45pm").
     if (guidePreview && previewStartAt !== null && Number.isFinite(previewStartAt)) { const start = startDayClock(new Date(Math.round(previewStartAt / 900000) * 900000), l);
       return <span data-prep-state="preview">{l === 'fr' ? `Aperçu · début ${start}` : `Preview · starts ${start}`}</span>; }
     if (!guideMark) return prepCount > 0 ? (l === 'fr' ? `Les ${prepCount} étapes, dans l’ordre · ` : `All ${prepCount} steps, in order · `) : '';
-    const target = markAction || !nextActionStep ? { title: mixSub ? mixSub.title : guideMark.title, at: mixSub ? mixSub.at : markAt, now: guideMark.kind === 'now' } : { title: nextActionStep.title, at: nextActionStep.at, now: false };
+    const target = markAction || !nextActionStep ? { title: mixSub ? mixSub.title : guideMark.title, at: mixSub ? mixSub.at : markAt, now: guideMark.kind === 'now', exact: false } : { title: nextActionStep.title, at: nextActionStep.at, now: false, exact: batchTimes && nextActionStep.fold };
     const lead = target.now ? (l === 'fr' ? 'Maintenant' : 'Now') : (l === 'fr' ? 'Ensuite' : 'Next');
-    return <span data-prep-state="live">{l === 'fr' ? `En cours · ${lead} : ${target.title}${target.now ? '' : ` · ${dayClock(target.at)}`}` : `Live · ${lead}: ${target.title}${target.now ? '' : ` · ${dayClock(target.at)}`}`}</span>;
+    return <span data-prep-state="live">{l === 'fr' ? `En cours · ${lead} : ${target.title}${target.now ? '' : ` · ${dayClock(target.at, target.exact)}`}` : `Live · ${lead}: ${target.title}${target.now ? '' : ` · ${dayClock(target.at, target.exact)}`}`}</span>;
   })();
   useEffect(() => {
     if (!phase) return;
     // Round 43: the times of ticked steps, so the bar's line puts a check on their dots (a tick never moves Now).
     onClockStep?.(guideMark ? { kind: guideMark.kind, title: mixSub ? mixSub.title : guideMark.title, at: mixSub ? mixSub.at : markAt, cooking: guideMark.cooking, done: doneTimes,
-      action: markAction, nextAction: nextActionStep, tickedAt, preview: guidePreview } : null);
+      action: markAction, nextAction: nextActionStep ? { ...nextActionStep, exact: batchTimes && nextActionStep.fold } : null, tickedAt, preview: guidePreview } : null);
   }, [phase, guidePreview, mixSub?.title, mixSub?.at, guideMark?.kind, guideMark?.title, guideMark?.cooking, markAt, doneTimes.join(), markAction, nextActionStep?.title, nextActionStep?.at, JSON.stringify(tickedAt)]); // eslint-disable-line react-hooks/exhaustive-deps
   // Coming back to the app (reopened, resumed, or switched from another bake): open the step the bar names,
   // not an old finished card. Only on return, never while the baker is reading (16 Nov review).
@@ -2166,7 +2173,9 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
       }
       const target: Due = mixSub && guideMark && due.step === guideMark.step ? { ...due, at: mixSub.at, title: mixSub.title } : due;
       // Round 55 (Montréal): "Now" exactly when the bar says it (the step's quarter-hour time has come).
-      const dueNow = target.at <= now + 60000 || Math.round(target.at / 900000) * 900000 <= now;
+      // Round 75 (1): a batch's fold is due at its own minute and named with it (5:06pm, not 5:00pm).
+      const exactFold = batchTimes && !!target.fold;
+      const dueNow = target.at <= now + 60000 || (!exactFold && Math.round(target.at / 900000) * 900000 <= now);
       const title = target.title;
       // Round 60 (a, owner 9 Dec): more than an hour before the next step, the one brown button is the section's way on
       // ("Baking & serving →", or the toppings); the bar keeps naming that step. Within the hour: "Go to: Start Dough ·
@@ -2190,7 +2199,7 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
       // Round 47 (1): the step's name and time, always ("Next step: Take the dough out of the fridge · 3:30pm ↓"); on two
       // lines when needed, by its short name when even two lines are too few ("Next step: Dough out · 3:30pm ↓").
       const at = target.at;
-      const when = at ? (() => { const d = new Date(Math.round(at / 900000) * 900000); return d.toDateString() === new Date().toDateString() ? formatClock(d, l) : `${d.toLocaleDateString(l === 'fr' ? 'fr-FR' : enDateTag(), { weekday: 'short' })} ${formatClock(d, l)}`; })() : '';
+      const when = at ? (() => { const d = new Date(exactFold ? at : Math.round(at / 900000) * 900000); return d.toDateString() === new Date().toDateString() ? formatClock(d, l) : `${d.toLocaleDateString(l === 'fr' ? 'fr-FR' : enDateTag(), { weekday: 'short' })} ${formatClock(d, l)}`; })() : '';
       const colon = l === 'fr' ? ' : ' : ': ';
       const full = `${lead}${colon}${title}${when ? ` · ${when}` : ''} ↓`;
       const short = `${lead}${colon}${barStepTitle(title)}${when ? ` · ${when}` : ''} ↓`;
@@ -2835,6 +2844,7 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
         <p style={{fontSize:15,lineHeight:1.5}}>{/* Round 26 (H6): the short room-temperature rise before the fridge is judged by what it looks like now
           ("Smooth; it rises in the fridge" was shown on the room-temperature rise). */}
           {riseReadyCue}</p>
+        {confNote('warm') ?? confNote('cool')}
 
         {!breadProtocol && <StepExtras
           tips={<>
@@ -3098,6 +3108,7 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
           accent="#7A8C6E">
 
           {takeOutNote && hasCold && <p data-short-out style={{margin:'0 0 12px',fontSize:15,color:D.char}}>{takeOutNote}</p>}
+          {hasCold && confNote('fridge')}
           {/* Round 52 (2, Edinburgh): a take-out ticked well before its time says when to start checking, one line. */}
           {hasCold && (() => { const planned = +finalProofWindow(schedule, numItems).start, ticked = tickedAt[String(planned)];
             if (!ticked || planned - ticked < 30 * 60000) return null;

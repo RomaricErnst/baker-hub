@@ -876,5 +876,5 @@ html.bh-large-text .bh-bar-short { display: none !important; }
 /* Round 74: public pages' folds (details/summary, no script): the chevron turns when open. */
 details.bh-fold > summary { list-style: none; }
 details.bh-fold > summary::-webkit-details-marker { display: none; }
-details.bh-fold[open] > summary .bh-fold-chevron { transform: rotate(90deg); }
+details.bh-fold[open] > summary .bh-fold-chevron { transform: rotate(180deg); }
 details.bh-fold > summary:focus-visible { outline: 2px solid var(--terra); outline-offset: 2px; }

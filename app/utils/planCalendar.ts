@@ -1,3 +1,5 @@
+import { batchFoldName } from './planKeySteps';
+
 // A bake plan as a calendar file (.ics). Only the key steps become events, each
 // with one alert, so the baker's calendar reminds them without a notification
 // system of our own and without a stream of messages:
@@ -80,7 +82,7 @@ const MERGE_WINDOW_MS = 30 * 60000;
  * reminder for. Mixing absorbs autolyse, resumed kneading and later batches;
  * all folds become one event; past steps are dropped.
  */
-export function keyPlanEvents(actions: PlanAction[], fr: boolean, opts: LabelOpts & { from?: number } = {}): PlanCalendarEvent[] {
+export function keyPlanEvents(actions: PlanAction[], fr: boolean, opts: LabelOpts & { from?: number; batches?: number; clock?: (d: Date) => string } = {}): PlanCalendarEvent[] {
   const from = opts.from ?? -Infinity;
   const base = (id: string) => id.replace(/-batch-\d+$/, '');
   const mixParts = actions.filter(a => ['autolyse', 'mix', 'mix-finish'].includes(base(a.id)));
@@ -106,7 +108,11 @@ export function keyPlanEvents(actions: PlanAction[], fr: boolean, opts: LabelOpt
     const every = gaps.length ? Math.min(...gaps) : 0;
     const count = batched ? (fr ? `Rabats (${sets} par pétrissée)` : `Stretch and folds (${sets} per batch)`) : fr ? (sets === 1 ? 'Rabat' : `Rabats (${sets})`) : (sets === 1 ? 'Stretch and fold' : `Stretch and folds (${sets})`);
     const spacing = every && sets > 1 ? (fr ? `, toutes les ${every} min` : `, every ${every} min`) : '';
-    events.push({ key: 'folds', at: futureFolds[0].at, end: new Date(+futureFolds[futureFolds.length - 1].at + 5 * 60000), label: count + spacing });
+    // Round 75 (1): batches fold at the engine's own minutes; the event says each one ("Fold both batches · 4:53pm,
+    // 5:06pm"), as Key times and Preparation do. Without a clock (other readers) the label is as before.
+    const batchName = batched && opts.clock ? batchFoldName(futureFolds, opts.batches ?? 2, fr) : null;
+    const times = batchName ? (futureFolds.length <= 4 ? futureFolds.map(a => opts.clock!(a.at)).join(', ') : `${opts.clock!(futureFolds[0].at)}–${opts.clock!(futureFolds[futureFolds.length - 1].at)}`) : '';
+    events.push({ key: 'folds', at: futureFolds[0].at, end: new Date(+futureFolds[futureFolds.length - 1].at + 5 * 60000), label: batchName ? `${batchName} · ${times}` : count + spacing });
   }
   const seen = new Set<string>();
   for (const action of actions) {

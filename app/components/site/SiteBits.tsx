@@ -24,6 +24,10 @@ export function B({ children }: { children: React.ReactNode }) {
 export function H2({ children, id }: { children: React.ReactNode; id?: string }) {
   return <h2 id={id} style={{ fontFamily: 'var(--font-ui)', fontSize: '18px', fontWeight: 650, color: CHAR, margin: '28px 0 10px', lineHeight: 1.3 }}>{children}</h2>;
 }
+/** A heading inside a first-level fold (round 75: the fold's own title is the h2). */
+export function H3({ children, id }: { children: React.ReactNode; id?: string }) {
+  return <h3 id={id} style={{ fontFamily: 'var(--font-ui)', fontSize: '16px', fontWeight: 650, color: CHAR, margin: '16px 0 8px', lineHeight: 1.3 }}>{children}</h3>;
+}
 export function Bullets({ items }: { items: React.ReactNode[] }) {
   return (
     <ul style={{ listStyle: 'none', padding: 0, margin: '4px 0 14px' }}>
@@ -46,12 +50,14 @@ export function Table({ headers, rows, label }: { headers: string[]; rows: React
   );
 }
 /** A section folded by the browser itself (details/summary): its text is in the page, open or closed. */
-export function Fold({ title, children, open = false }: { title: string; children: React.ReactNode; open?: boolean }) {
+/** Round 75 (6): `heading`, a first-level fold whose title is the section's h2 (How Baker Hub calculates). */
+export function Fold({ title, children, open = false, heading = false, id }: { title: string; children: React.ReactNode; open?: boolean; heading?: boolean; id?: string }) {
   return (
-    <details className="bh-fold" open={open} style={{ borderTop: `1px solid ${BORDER}` }}>
-      <summary style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', minHeight: '44px', padding: '10px 0', cursor: 'pointer', fontFamily: 'var(--font-ui)', fontSize: '15px', fontWeight: 600, color: CHAR }}>
-        <span>{title}</span>
-        <span aria-hidden="true" className="bh-fold-chevron" style={{ fontSize: '17px', color: SMOKE, marginLeft: '12px', flexShrink: 0 }}>›</span>
+    <details className="bh-fold" open={open} id={id} data-site-fold={heading ? 'top' : undefined} style={{ borderTop: `1px solid ${BORDER}` }}>
+      <summary style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', minHeight: '44px', padding: heading ? '12px 0' : '10px 0', cursor: 'pointer', fontFamily: 'var(--font-ui)', fontSize: heading ? '17px' : '15px', fontWeight: heading ? 650 : 600, color: CHAR }}>
+        {heading ? <h2 style={{ margin: 0, font: 'inherit', color: 'inherit' }}>{title}</h2> : <span>{title}</span>}
+        {/* Round 75: one chevron, the shared `.bh-fold-chevron` one (the › beside it drew two). */}
+        <span aria-hidden="true" className="bh-fold-chevron" style={{ display: 'inline-flex', marginLeft: '12px', flexShrink: 0 }} />
       </summary>
       <div style={{ paddingBottom: '16px', ...bodyText }}>{children}</div>
     </details>
@@ -68,10 +74,11 @@ export function Cta({ href, children }: { href: string; children: React.ReactNod
 export function InlineLink({ href, children }: { href: string; children: React.ReactNode }) {
   return <a href={href} style={{ color: TERRA, textDecoration: 'underline', textUnderlineOffset: 3 }}>{children}</a>;
 }
-export function Sources({ fr, items }: { fr: boolean; items: string[] }) {
+export function Sources({ fr, items, title, sub = false }: { fr: boolean; items: string[]; title?: string; sub?: boolean }) {
+  const Heading = sub ? H3 : H2;
   return (
     <>
-      <H2>{fr ? 'Sources' : 'Sources'}</H2>
+      <Heading>{title ?? (fr ? 'Sources' : 'Sources')}</Heading>
       <ul data-site-sources style={{ margin: '0 0 12px', paddingLeft: '18px', ...bodyText, fontSize: '14px' }}>
         {items.map(s => <li key={s} style={{ marginBottom: '4px' }}>{s}</li>)}
       </ul>
