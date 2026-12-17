@@ -9,12 +9,12 @@ export const COPY = {
   en: {
     title: 'About Baker Hub',
     subtitle: 'Who builds it, and why',
-    promise: 'Tell Baker Hub when you want to eat and when you are busy; it tells you when to start your dough.',
+    promise: 'Tell Baker Hub when you want to bake. It works backwards through your day and tells you when everything will be ready.',
   },
   fr: {
     title: 'À propos de Baker Hub',
     subtitle: 'Qui le construit, et pourquoi',
-    promise: 'Dites à Baker Hub quand vous voulez manger et quand vous n’êtes pas disponible ; il vous dit quand commencer votre pâte.',
+    promise: 'Dites à Baker Hub quand vous voulez enfourner. Il remonte le fil de votre journée et vous dit quand tout sera prêt.',
   },
 };
 

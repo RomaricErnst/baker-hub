@@ -29,7 +29,8 @@ test('the next step’s time is its own run in the bar; the step opens from a la
   const page = read('app/[locale]/page.tsx');
   assert.match(page, /const barNext=\(prefix:string,title:string,when\?:string\)=>\(\{text:prefix\+title,short:prefix\+barStepTitle\(title\),when\}\)/);
   // Round 50 (3): during a wait the bar names the guide's next action (clockNext).
-  assert.match(page, /return barNext\(fr\?'Ensuite : ':'Next: ',clockNext!\.title,whenOf\(new Date\(clockNext!\.at\)\)\);/);
+  // Round 75 (1): a batch's fold keeps its own minute (`exact`).
+  assert.match(page, /return barNext\(fr\?'Ensuite : ':'Next: ',clockNext!\.title,whenOf\(new Date\(clockNext!\.at\),'exact' in clockNext!&&!!clockNext!\.exact\)\);/);
   assert.match(nav, /className="bh-bar-full">\{next\.text\}<\/span><span aria-hidden="true" className="bh-bar-short">/);
   const guide = read('app/components/BakeGuide.tsx');
   assert.match(guide, /l==='fr'\?'Commencer':'Start preparation'/);

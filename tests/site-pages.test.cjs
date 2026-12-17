@@ -13,8 +13,9 @@ test('About describes the kitchen screen and the current menu entry',()=>{
   const short=read('app/[locale]/about/content.tsx');
   assert.match(short,/Every bake asks for your kitchen temperature/);
   assert.match(short,/Chaque fournée vous demande la température de votre cuisine/);
-  assert.match(short,/promise: 'Tell Baker Hub when you want to eat/);
-  assert.match(short,/promise: 'Dites à Baker Hub quand vous voulez manger/);
+  // Round 75 (2): the promise is the bake time the app asks, never when you eat.
+  assert.match(short,/promise: 'Tell Baker Hub when you want to bake\. It works backwards through your day/);
+  assert.match(short,/promise: 'Dites à Baker Hub quand vous voulez enfourner\. Il remonte le fil de votre journée/);
   // The menu label the page quotes is the one the header really shows.
   const header=read('app/components/Header.tsx');
   assert.match(header,/'Préférences de cuisine' : 'Kitchen preferences'/);

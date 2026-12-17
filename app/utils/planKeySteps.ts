@@ -62,7 +62,9 @@ function piece(key: string, label: string, at: Date, fr: boolean): Piece {
   const base = key.replace(/-\d+$/, '');
   if (key === 'folds') {
     const n = Number(/\((\d+)/.exec(label)?.[1] ?? 1);
-    return { words: fr ? `${n} ${n === 1 ? 'rabat' : 'rabats'}` : `${n} ${n === 1 ? 'fold' : 'folds'}`, count: n };
+    // Round 75 (1): a dough mixed in batches folds each batch ("Stretch and folds (1 per batch)").
+    const each = /per batch|par pétrissée/.test(label) ? (fr ? ' par pétrissée' : ' per batch') : '';
+    return { words: fr ? `${n} ${n === 1 ? 'rabat' : 'rabats'}${each}` : `${n} ${n === 1 ? 'fold' : 'folds'}${each}`, count: n };
   }
   if (key === 'divide') {
     if (/tray|plaque/i.test(label)) return { words: fr ? 'mise en plaque' : 'into the tray', count: 1 };
@@ -148,4 +150,19 @@ export function keyRowLabelVariants(keys: string[], labels: string[], fr: boolea
     return fr ? 'Sortir et façonner' : 'Out & shape';
   })(), ...tight.slice(outAt + 2)]);
   return [...new Set([full, s, shorter, tightest, paired])];
+}
+
+/**
+ * Round 75 (1): the folds of a dough mixed in several batches. Each batch folds at its own minute (the engine staggers
+ * them: batch 1 at 4:53pm, batch 2 at 5:06pm), so Key times reads the engine's span, never the quarter hour: the time
+ * "4:53–5:06pm" and the name "Fold both batches" / « Rabat par pétrissée » (one fold per batch), "2 folds per
+ * batch" / « 2 rabats par pétrissée » (more). Null for a dough mixed in one batch (its folds stay on the quarter hour).
+ */
+export function batchFoldName(folds: { id: string }[], batches: number, fr: boolean): string | null {
+  const batched = batches > 1 && folds.some(f => /^fold-\d+-batch-\d+$/.test(f.id));
+  if (!batched) return null;
+  const sets = new Set(folds.map(f => /^fold-(\d+)/.exec(f.id)?.[1]).filter(Boolean)).size || 1;
+  if (sets > 1) return fr ? `${sets} rabats par pétrissée` : `${sets} folds per batch`;
+  // « Rabat par pétrissée »: « Rabattre les 2 pétrissées » did not fit beside « 16h53–17h06 » at 320 px.
+  return fr ? 'Rabat par pétrissée' : batches === 2 ? 'Fold both batches' : `Fold all ${batches} batches`;
 }

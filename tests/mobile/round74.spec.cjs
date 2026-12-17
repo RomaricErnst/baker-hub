@@ -51,7 +51,9 @@ for(const locale of ['en','fr']){
   }
   // A fold of How Baker Hub calculates opens with no script (details/summary).
   await page.goto(url(fr,'how-it-works'));
-  const fold=page.locator('details.bh-fold',{has:page.locator('summary',{hasText:L('The sourdough engine','Le moteur de levain')})});
+  // Round 75 (6): the science folds sit inside "The science and equations", a first-level fold.
+  await page.locator('#science > summary').click();
+  const fold=page.locator('#science details.bh-fold').filter({has:page.locator('xpath=./summary',{hasText:L('The sourdough engine','Le moteur de levain')})});
   await expect(fold).not.toHaveAttribute('open','');
   await fold.locator(':scope > summary').click();
   await expect(fold).toHaveAttribute('open','');

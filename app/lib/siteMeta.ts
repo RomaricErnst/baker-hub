@@ -34,8 +34,8 @@ export const SITE_META: Record<SiteLocale, Record<SitePage, PageCopy>> = {
     '': {
       title: 'Baker Hub — pizza and bread dough planned around your day',
       description:
-        'Tell Baker Hub when you want to eat and when you are busy. It tells you when to start ' +
-        'your pizza or bread dough, with the recipe and every step at its time.',
+        'Tell Baker Hub when you want to bake. It works backwards through your day and tells you when ' +
+        'everything will be ready: the pizza or bread recipe, and every step at its time.',
     },
     '/about': {
       title: 'About Baker Hub — a dough planner for home bakers',
@@ -95,8 +95,8 @@ export const SITE_META: Record<SiteLocale, Record<SitePage, PageCopy>> = {
     '': {
       title: 'Baker Hub — vos pâtes à pizza et à pain, planifiées autour de votre journée',
       description:
-        'Dites à Baker Hub quand vous voulez manger et quand vous n’êtes pas disponible. ' +
-        'Il vous dit quand commencer votre pâte à pizza ou à pain, avec la recette et chaque étape à son heure.',
+        'Dites à Baker Hub quand vous voulez enfourner. Il remonte le fil de votre journée et vous dit quand ' +
+        'tout sera prêt : la recette de pizza ou de pain, et chaque étape à son heure.',
     },
     '/about': {
       title: 'À propos de Baker Hub — un planificateur de pâte pour boulangers amateurs',

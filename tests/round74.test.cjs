@@ -41,7 +41,8 @@ test('wording: present tense, no repository paths, no marketing words, in both l
     /\b(revolutionary|ultimate|world-class|cutting-edge|game-chang\w*|seamless(ly)?|effortless(ly)?|powerful|amazing|incredible|unrivalled|unmatched|best-in-class|state-of-the-art|smartest|most accurate)\b/i,
     /\b(révolutionnaire|ultime|incroyable|puissant|inégalé|sans égal|parfaite?s?)\b/i,/\bperfect(ly)?\b/i];
   for(const f of pageFiles()){
-    const s=stripComments(read(f)).replace(/The Perfect Loaf/g,'');
+    // Round 75: links are not words (a source's own address may hold one, "the-ultimate-guide").
+    const s=stripComments(read(f)).replace(/The Perfect Loaf/g,'').replace(/https:\/\/[^'"\s]+/g,'');
     for(const re of banned)a.doesNotMatch(s,re,`${f} matches ${re}`);
   }
   // Simulated sweeps are engine checks, never bakes.
@@ -64,7 +65,10 @@ test('About is short and says who and why; the science is on How Baker Hub calcu
   for(const t of ['Why Baker Hub exists','Beta & feedback','Pizzas — from dough to table'])a.ok(!d.includes(`title: '${t}'`),t);
   a.doesNotMatch(d,/'use client'|useState/);a.match(d,/<details className="bh-fold"|<Fold /);
   // The summary is short; the detail is folded by the browser (its text is in the page).
-  for(const fr of [false,true]){const t=body(`${L}/how-it-works/summary.tsx`,fr);a.ok(words(t)>=300&&words(t)<=700,`summary ${words(t)}`);a.ok(t.includes(fr?'1,5\u202f%':'1.5%'),'bowl loss');}
+  // Round 75 (6): the summary is split in the first level's parts (the short version, then what is calculated, estimated
+  // and checked, each a fold); together they stay a summary.
+  const sumParts=fr=>{const m=require(path.join(ROOT,`${L}/how-it-works/summary.tsx`));return ['ShortVersion','Calculated','Estimated','Checked'].map(k=>text(renderToStaticMarkup(React.createElement(m[k],{fr})))).join(' ');};
+  for(const fr of [false,true]){const t=sumParts(fr);a.ok(words(t)>=300&&words(t)<=900,`summary ${words(t)}`);a.ok(t.includes(fr?'1,5\u202f%':'1.5%'),'bowl loss');}
   a.equal(require('../app/utils/doughAllowance.ts').DEFAULT_WASTE_PCT,1.5);
 });
 

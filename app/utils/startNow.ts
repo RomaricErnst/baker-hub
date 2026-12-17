@@ -5,10 +5,12 @@
  *  within the horizon plans at that hour, the earliest bake on the quarter hour that plans (07:00–23:00) within two days. */
 export type StartNowPlanCheck = (mix: Date, bake: Date) => { valid: boolean; actions: { id: string; at: Date }[] } | null;
 
-export function findBakeStartingNow({ at, requestedBake, doughMs, prefWindow, check, nights, allowedNights, horizonDays = 4, budgetMs = 2000 }: {
+export function findBakeStartingNow({ at, requestedBake, doughMs, prefWindow, check, nights, allowedNights, horizonDays = 4, budgetMs = 2000, sameHourOnly = false }: {
   at: number; requestedBake: number; doughMs: number; prefWindow: { min: number; max: number } | null;
   check: StartNowPlanCheck; nights: (actions: { id: string; at: Date }[]) => { steps: number; wakeUps: number }; allowedNights: { steps: number; wakeUps: number };
   horizonDays?: number; budgetMs?: number;
+  /** Round 75 (5): the requested clock time only (no fallback to any quarter hour). */
+  sameHourOnly?: boolean;
 }): { mix: number; bake: number; sameHour: boolean } | null {
   const q = (ms: number) => Math.ceil(ms / 900000) * 900000, H = 3600000;
   const until = (typeof performance !== 'undefined' ? performance.now() : Date.now()) + budgetMs;
@@ -34,7 +36,24 @@ export function findBakeStartingNow({ at, requestedBake, doughMs, prefWindow, ch
     if (+d <= at) continue;
     const mix = plans(+d); if (mix !== null) return { mix, bake: +d, sameHour: true };
   }
+  if (sameHourOnly) return null;
   const first = q((prefWindow ? q(at + prefWindow.min * H) : at) + Math.min(doughMs, 6 * H));
   for (let bake = first; bake <= first + 48 * H && !late(); bake += 900000) { const mix = plans(bake); if (mix !== null) return { mix, bake, sameHour: false }; }
   return null;
+}
+
+/** Round 75 (5): when "Find a bake time starting now" finds no plan the night rule accepts, the bake-time question opens
+ *  on a proposed date: the earliest day (within a week) whose plan at the requested clock time is valid from now, night
+ *  steps allowed (the question's own sheet then says what they are); else tomorrow at that time. The baker still
+ *  chooses: nothing is recorded or applied. */
+export function proposedBakeStartingNow({ at, requestedBake, doughMs, prefWindow, check, horizonDays = 7, budgetMs = 1500 }: {
+  at: number; requestedBake: number; doughMs: number; prefWindow: { min: number; max: number } | null;
+  check: StartNowPlanCheck; horizonDays?: number; budgetMs?: number;
+}): { bake: number; feasible: boolean } {
+  const clock = new Date(requestedBake);
+  const dayAt = (day: number) => { const d = new Date(at); d.setDate(d.getDate() + day); d.setHours(clock.getHours(), clock.getMinutes(), 0, 0); return +d; };
+  const found = findBakeStartingNow({ at, requestedBake, doughMs, prefWindow, check, horizonDays, budgetMs,
+    nights: () => ({ steps: 0, wakeUps: 0 }), allowedNights: { steps: 0, wakeUps: 0 }, sameHourOnly: true });
+  if (found) return { bake: found.bake, feasible: true };
+  return { bake: dayAt(1), feasible: false };
 }
