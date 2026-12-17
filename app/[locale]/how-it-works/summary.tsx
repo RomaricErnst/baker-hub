@@ -58,7 +58,7 @@ export function Estimated({ fr }: { fr: boolean }) {
       <H3>Ce qui décide</H3>
       <P>La pâte. Les heures et les fenêtres sont des estimations ; chaque étape du guide donne le signe à observer — la pousse, le toucher, le test du doigt — et le planning se recale quand vous indiquez une autre heure.</P>
       <H3>Là où les modèles sont moins sûrs</H3>
-      <P>Les cuisines à {HOT_KITCHEN_C}\u00a0°C ou plus, les cuisines sous {COOL_KITCHEN_C}\u00a0°C, la longue pousse au frigo et le poolish au frigo reposent sur moins de sources solides ; un levain dépend d’un bocal que le moteur ne voit pas. La recette le dit alors en un conseil, dans « Pourquoi cette recette ? » et sur l’étape concernée :</P>
+      <P>Les cuisines à {HOT_KITCHEN_C} °C ou plus, les cuisines sous {COOL_KITCHEN_C} °C, la longue pousse au frigo et le poolish au frigo reposent sur moins de sources solides ; un levain dépend d’un bocal que le moteur ne voit pas. La recette le dit alors en un conseil, dans « Pourquoi cette recette ? » et sur l’étape concernée :</P>
       <Bullets items={(['warm', 'cool', 'fridge', 'poolishFridge', 'starter'] as const).map(k => confidenceLine(k, 'fr'))} />
     </>
   );
@@ -74,7 +74,7 @@ export function Estimated({ fr }: { fr: boolean }) {
       <H3>What decides</H3>
       <P>The dough. Times and windows are estimates; each step of the guide gives the sign to look for — the rise, the feel, the poke — and the plan moves when you record a different time.</P>
       <H3>Where the models are less sure</H3>
-      <P>Kitchens at {HOT_KITCHEN_C}\u00a0°C or warmer, kitchens below {COOL_KITCHEN_C}\u00a0°C, the long fridge hold and the fridge poolish rest on fewer strong sources; a levain depends on a jar the engine cannot see. The recipe then says so as advice, in “Why this recipe?” and on the step concerned:</P>
+      <P>Kitchens at {HOT_KITCHEN_C} °C or warmer, kitchens below {COOL_KITCHEN_C} °C, the long fridge hold and the fridge poolish rest on fewer strong sources; a levain depends on a jar the engine cannot see. The recipe then says so as advice, in “Why this recipe?” and on the step concerned:</P>
       <Bullets items={(['warm', 'cool', 'fridge', 'poolishFridge', 'starter'] as const).map(k => confidenceLine(k, 'en'))} />
     </>
   );
