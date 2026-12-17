@@ -60,11 +60,12 @@ import { journalTitle, RemovedUndo } from '../components/BakeJournal';
 import { useReloadOnNewDeployment } from '../hooks/useReloadOnNewDeployment';
 import { noteJournalNavigation, pendingJournalRemoval, subscribeJournalRemoval, undoJournalRemoval, removeJournalBake, finalizeJournalRemoval } from '../lib/journalRemoval';
 import StartNowSheet from '../components/StartNowSheet';
+import { findBakeStartingNow as findBakeStartingNowAt } from '../utils/startNow';
 import SwitchBakeDialog, { switchSubject } from '../components/SwitchBakeDialog';
 import { YeastChoiceCtx, YeastTypeSheet, type CommercialYeast } from '../components/YeastChoice';
 import {commercialPrefermentWindow, commercialPrefermentPlanValid, commercialReadinessWindow, automaticCommercialPlan, earliestPrefermentBake, validateConfirmedBake, STYLE_FERM_DEFAULTS, type StarterEvent } from '../components/SchedulePicker';
 import { prefermentConditioningAction } from '../utils/scheduleEdit';
-import { busyHit, findAvailabilityConflicts, stepCovered, planActions, isTimeBlocked, normalizeCoveredActions, normalizeFridgeRemoval, selectedAvailabilityCount, personBlocksForBake, otherBakeHandsOnBlocks, otherBakeBusyBlocks, starterBusyBlocks, nightHandsOn, newNightHandsOn, blocksForLaterBake, isOtherBakeBlock, busyWindowStart } from '../utils/scheduleAvailability';
+import { busyHit, findAvailabilityConflicts, stepCovered, planActions, isTimeBlocked, normalizeCoveredActions, normalizeFridgeRemoval, selectedAvailabilityCount, personBlocksForBake, otherBakeHandsOnBlocks, otherBakeBusyBlocks, starterBusyBlocks, nightHandsOn, newNightHandsOn, isDeepNight, blocksForLaterBake, isOtherBakeBlock, busyWindowStart } from '../utils/scheduleAvailability';
 import { retainCurrentFridgeRemoval } from '../utils/fridgeRemovalSession';
 import { normalizeTimingOverrides, type TimingOverrides } from '../utils/timingOverrides';
 import ClimatePicker from '../components/ClimatePicker';
@@ -3453,30 +3454,11 @@ export default function Home() {
   // own dough length).
   const findBakeStartingNow=(at:number):{mix:number;bake:number}|null=>{
     if(!eatTime||!commercialMethod)return null;
-    const q=(ms:number)=>Math.ceil(ms/900000)*900000, H=3600000;
-    const dough=+eatTime-+startTime, until=performance.now()+2000;
-    const nights=(actions:{id:string;at:Date}[])=>newNightHandsOn(actions,blocks).length;
-    const allowed=nights(schedule?.availabilityActions??[]);
-    const win=commercialMethod==='none'?null:commercialPrefermentWindow(commercialMethod,prefGoesInFridge,kitchenTemp,styleKey??'',fridgeTemp);
-    const mixesFor=(bake:number)=>{
-      if(!win)return [at];
-      const out:number[]=[];for(let h=win.min;h<=win.max+1e-9;h+=0.25)out.push(q(at+h*H));
-      return out.filter(m=>m<bake).sort((a,b)=>Math.abs(bake-a-dough)-Math.abs(bake-b-dough));
-    };
-    const plans=(bake:number)=>{
-      const hour=new Date(bake).getHours();if(hour>=23||hour<7)return null;
-      for(const mix of mixesFor(bake)){
-        if(performance.now()>until)return null;
-        const r=startNowPlan(at,new Date(mix),new Date(bake));
-        if(r?.valid&&nights([...(r.schedule?.availabilityActions??[]),...(win?[{id:'preferment',at:new Date(at)}]:[])])<=allowed)return {mix,bake};
-      }
-      return null;
-    };
-    const clock=new Date(+eatTime);
-    for(let day=0;day<4;day++){const d=new Date(at);d.setDate(d.getDate()+day);d.setHours(clock.getHours(),clock.getMinutes(),0,0);if(+d<=at)continue;const found=plans(+d);if(found)return found;if(performance.now()>until)break;}
-    const first=q((win?q(at+win.min*H):at)+Math.min(dough,6*H));
-    for(let bake=first;bake<=first+48*H&&performance.now()<until;bake+=900000){const found=plans(bake);if(found)return found;}
-    return null;
+    const nights=(actions:{id:string;at:Date}[])=>{const n=newNightHandsOn(actions,blocks);return {steps:n.length,wakeUps:n.filter(step=>isDeepNight(step)).length};};
+    return findBakeStartingNowAt({at,requestedBake:+eatTime,doughMs:+eatTime-+startTime,
+      prefWindow:commercialMethod==='none'?null:commercialPrefermentWindow(commercialMethod,prefGoesInFridge,kitchenTemp,styleKey??'',fridgeTemp)??null,
+      check:(mix,bake)=>{const r=startNowPlan(at,mix,bake);return r?{valid:r.valid,actions:r.schedule?.availabilityActions??[]}:null;},
+      nights,allowedNights:nights(schedule?.availabilityActions??[])});
   };
   function snapshotStartNow(kind:'preferment'|'mix'|'feed'|'other'){
     try{localStorage.setItem(START_NOW_UNDO_KEY,JSON.stringify({id:journalId??currentJournalId(),kind,session:buildSessionPayload()}));}catch{}

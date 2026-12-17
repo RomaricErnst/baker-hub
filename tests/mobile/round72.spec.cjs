@@ -61,7 +61,8 @@ for(const lang of ['en','fr']){
   await sheet.locator('[data-start-now-find]').tap();
   await expect(page.locator('[data-prep-state]')).toHaveAttribute('data-prep-state','live',{timeout:20000});
   s=await stored(page);expect(s.execution?.actualAt).toBeGreaterThanOrEqual(SGT('2026-12-17T10:30'));expect(s.executionClash).toBe(false);
-  expect(s.eatTime).toBeLessThan(before.eatTime);expect(s.prefOffsetH).toBeGreaterThan(9);expect(s.prefOffsetH).toBeLessThan(14);
+  // The requested 7:30pm plans on no day without shaping in the night: the earliest bake without a wake-up (coordinator).
+  expect(s.eatTime).toBe(SGT('2026-12-18T10:30'));expect(s.prefOffsetH).toBeGreaterThan(9);expect(s.prefOffsetH).toBeLessThan(14);
   await expect(page.locator('[data-plan-clash]')).toHaveCount(0);
   const step=page.locator('[data-guide-step]').filter({hasText:L(/Make Poolish/,/poolish/i)}).first();
   if(!(await step.locator('[data-step-done] input').count()))await step.locator('button').first().tap();
