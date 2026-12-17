@@ -99,6 +99,13 @@ test('Biga and poolish: windows, media and doses are the planner\'s and the reci
   a.deepEqual(commercialPrefermentWindow('poolish',true,22,'neapolitan',6),{min:B.POOLISH_FRIDGE.min,max:B.POOLISH_FRIDGE.max});
   a.equal(getPrefOptH('poolish',22,true,'neapolitan',6),B.POOLISH_FRIDGE.atSix);a.equal(22-1.5*6,B.POOLISH_FRIDGE.atSix);
   a.deepEqual(commercialPrefermentWindow('poolish',false,22,'neapolitan',6),B.POOLISH_ROOM_AT_22);
+  // How Baker Hub calculates states the same window (it said "never beyond 16 hours", a cap that never binds).
+  a.deepEqual(commercialPrefermentWindow('poolish',false,22,'baguette',6),{min:10.5,max:14});
+  a.equal(Math.max(...[10,14,18,22,24,28,32].flatMap(T=>['neapolitan','baguette'].map(k=>commercialPrefermentWindow('poolish',false,T,k,6).max))),14);
+  const how=read(`${L}/how-it-works/HowItWorksDetail.tsx`);
+  a.ok(how.includes('(narrower when warm): 9½ to 13 hours at 22 °C, 10½ to 14 for bread.'));
+  a.ok(how.includes('(moins en cuisine chaude) : de 9 h 30 à 13 heures à 22 °C, de 10 h 30 à 14 heures pour le pain.'));
+  a.doesNotMatch(how,/never beyond 16|au-delà de 16/);
   a.deepEqual(commercialPrefermentWindow('biga',true,22,'neapolitan',6),{min:24,max:58});a.deepEqual(commercialPrefermentWindow('biga',false,18,'neapolitan',6),{min:12,max:20});
   const en=body(`${L}/biga-and-poolish/content.tsx`,false),fr=body(`${L}/biga-and-poolish/content.tsx`,true);
   for(const s of ['100% hydration, between 30% and 70%','45% hydration, between 25% and 60%','11 h at 22 °C, 9 h at 24 °C, 5 h at 28 °C','9½ to 13 h at 22 °C','(13 h at 6 °C)','8 to 24 h','Biga, fridge 48 h 24 to 58 h','Biga, cool spot (about 18 °C) 16 h 12 to 20 h','at 20 °C or cooler','about 0.7 times','about 1.55 times'])a.ok(en.includes(s),s);
