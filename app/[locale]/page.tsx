@@ -7365,14 +7365,18 @@ export default function Home() {
     preferment:r.preferment&&(prefermentType==='poolish'||prefermentType==='biga')&&prefOffsetH>0?{type:prefermentType,pct:prefermentFlourPct ?? prefPctDefault,hours:prefOffsetH,place:prefermentType==='biga'&&!prefGoesInFridge?'cool':prefGoesInFridge?'fridge':'room'}:null,
     temp:c=>displayTemp(c,units,locale)});
   const link={minHeight:44,margin:'-12px 0',padding:0,border:0,background:'transparent',font:'inherit',color:'var(--terra)',textDecoration:'underline',textUnderlineOffset:3,cursor:'pointer',verticalAlign:'baseline'} as const;
-  return <details data-why-recipe style={{margin:'2px 0 0',fontSize:14,color:'var(--ash)'}}>
+  // Round 73 (coordinator, owner): the round 72 pointer stays visible, seen before mixing. It does not share a line with
+  // the panel's row (« Un four à pizza ? Personnaliser · Pourquoi cette recette ? » is 345 px against 288 at 320 px), so a
+  // Simple pizza in the assumed oven keeps both lines; the busy-time words live in the panel.
+  const pointer=recipeGuardLine==='customize'?<p data-recipe-guard style={{margin:'2px 0 0',fontSize:14,color:'var(--ash)'}}>{fr?'Un four à pizza\u00a0? ':'Using a pizza oven? '}<button type="button" data-oven-customize onClick={customizeFromSimple} style={link}>{fr?'Personnaliser':'Customize'}</button></p>:null;
+  return <>{pointer}<details data-why-recipe style={{margin:'2px 0 0',fontSize:14,color:'var(--ash)'}}>
     <summary className="bh-chevron" style={{display:'block',lineHeight:'44px',margin:'-12px 0 -11px',cursor:'pointer',color:'var(--terra)'}}>{fr?'Pourquoi cette recette\u00a0?':'Why this recipe?'}</summary>
     <dl data-why-rows style={{margin:'14px 0 0',display:'grid',gap:10,lineHeight:1.45}}>
       {rows.map(row=><div key={row.key} data-why-row={row.key}><dt style={{fontWeight:650,color:'var(--char)'}}>{row.lead}</dt><dd style={{margin:0}}>{row.text}</dd></div>)}
     </dl>
-    {recipeGuardLine&&<p data-recipe-guard style={{margin:'10px 0 0'}}>{recipeGuardLine==='customize'?<>{fr?'Un four à pizza\u00a0? ':'Using a pizza oven? '}<button type="button" data-oven-customize onClick={customizeFromSimple} style={link}>{fr?'Personnaliser':'Customize'}</button></>:recipeGuardLine}</p>}
+    {recipeGuardLine&&recipeGuardLine!=='customize'&&<p data-recipe-guard style={{margin:'10px 0 0'}}>{recipeGuardLine}</p>}
     <p style={{margin:'10px 0 4px'}}><a data-why-how href={fr?'/fr/about':'/about'} onClick={()=>markPageBack()} style={{display:'inline-flex',alignItems:'center',minHeight:44,color:'var(--terra)',textDecoration:'underline',textUnderlineOffset:3}}>{fr?'Comment Baker Hub calcule →':'How Baker Hub calculates →'}</a></p>
-  </details>;
+  </details></>;
 })()}
 {(()=>{const last=lastTimeParts(previousRating,previousNote,fr);return last&&<p data-previous-note style={{margin:'8px 0 0',fontSize:15,color:'var(--ash)'}}><strong>{last.lead}</strong>{last.text}</p>;})()}
 </div>}

@@ -30,7 +30,7 @@ const oneLine=loc=>loc.evaluate(el=>{const r=el.getBoundingClientRect(),cs=getCo
 
 for(const lang of ['en','fr']){
  const fr=lang==='fr',L=(en,f)=>fr?f:en;
- test(`${lang}: 1, "Why this recipe?" takes the quiet line's place and explains this bake`,async({page})=>{
+ test(`${lang}: 1, the pizza-oven pointer stays on its line; "Why this recipe?" under it explains this bake`,async({page})=>{
   await boot(page,{at:SGT('2026-12-17T18:30'),store:neapolitan,lang});
   await toRecipe(page,fr);
   const why=page.locator('[data-why-recipe]');
@@ -39,7 +39,12 @@ for(const lang of ['en','fr']){
   const summary=why.locator('summary');
   await expect(summary).toHaveText(L('Why this recipe?','Pourquoi cette recette\u00a0?'));
   // The line under the summary: same place, one line, a 44 px target; nothing of the panel shows closed.
-  expect(await page.evaluate(()=>document.querySelector('[data-why-recipe]').previousElementSibling?.hasAttribute('data-bake-summary'))).toBe(true);
+  // The round 72 pointer stays visible under the summary (a Simple pizza in the assumed oven), then the panel's row.
+  const pointer=page.locator('[data-recipe-guard]');
+  await expect(pointer).toBeVisible();
+  await expect(pointer).toHaveText(L('Using a pizza oven? Customize','Un four à pizza\u00a0? Personnaliser'));
+  expect(await page.evaluate(()=>{const p=document.querySelector('[data-recipe-guard]');return p.previousElementSibling?.hasAttribute('data-bake-summary')&&p.nextElementSibling?.hasAttribute('data-why-recipe');})).toBe(true);
+  expect((await pointer.boundingBox()).height).toBeLessThan(30);
   expect((await summary.boundingBox()).height).toBeGreaterThanOrEqual(44);
   await expect(page.locator('[data-why-rows]')).toBeHidden();
   await noOverflow(page);
@@ -55,7 +60,7 @@ for(const lang of ['en','fr']){
   await expect(page.locator('[data-why-row="yeast"] dd')).toHaveText(L(/^For 22°C and 23 h 30 from mixing to baking, 18 h 30 of it in the fridge\.$/,/^Pour 22\u00a0°C et 23 h 30 du pétrissage à la cuisson, dont 18 h 30 au réfrigérateur\.$/));
   await expect(page.locator('[data-why-row="kitchen"] dd')).toContainText(L('23°C after mixing','23\u00a0°C après le pétrissage'));
   // The quiet line's pointer is inside, and the way to About.
-  await expect(why.locator('[data-oven-customize]')).toBeVisible();
+  await expect(why.locator('[data-oven-customize]')).toHaveCount(0); // said once, above
   const how=why.locator('[data-why-how]');
   await expect(how).toHaveText(L('How Baker Hub calculates →','Comment Baker Hub calcule →'));
   await expect(how).toHaveAttribute('href',fr?'/fr/about':'/about');
