@@ -35,7 +35,7 @@ test('1 · hands-on line: read from the plan, one sentence, nothing while the se
   a.deepEqual(en.variants,[`Start Fri 7:00pm · 7 hands-on moments, ${sum.minutes} min · none at night`,'Start Fri 7:00pm · 7 hands-on moments · none at night','Start Fri 7:00pm · 7 moments · none at night']);
   a.deepEqual(fr.variants,[`Début ven. 19h00 · 7 gestes, ${sum.minutes} min`,'Début ven. 19h00 · 7 gestes']);
   a.equal(H.handsOnLine(sum,{first:sum.first,now,locale:'en',nightFree:true,showStart:false}).start,null); // the "starts soon" line already says it
-  a.equal(H.handsOnLine(sum,{first:sum.first,now:+new Date(2026,11,18,9,0),locale:'en',nightFree:true}).start,'Start 7:00pm'); // today: no day
+  a.equal(H.handsOnLine(sum,{first:sum.first,now:+new Date(2026,11,18,9,0),locale:'en',nightFree:true}).start,'Start Fri 7:00pm'); // round 71: today has its day too
   // Steps close together are one moment; a quick step has a rough length, a long one its own.
   const t=h=>new Date(2026,0,1,h,0);
   a.deepEqual(H.handsOnSummary([{id:'divide',at:t(9),end:new Date(+t(9)+15*60000)},{id:'cold-in-2',at:new Date(+t(9)+15*60000)},{id:'bake',at:t(20)}]).moments,1);
@@ -44,15 +44,11 @@ test('1 · hands-on line: read from the plan, one sentence, nothing while the se
   a.match(page,/nightHandsOn\(steps as Parameters<typeof nightHandsOn>\[0\],blocks\)\.length===0/);
 });
 
-test('2 · Simple says what it assumes on the Customize button (no new line, no new question)',()=>{
-  a.deepEqual(S.simpleAssumptions({fr:false,oven:{standard:true,name:'Home oven (standard)'},mixer:'hand',yeast:'instant',flour:'00 pizza flour (Pizzeria type or equivalent)'}),['Home oven','by hand','instant yeast','00 pizza flour']);
-  a.deepEqual(S.simpleAssumptions({fr:true,oven:{standard:true,name:'Four de cuisine'},mixer:'hand',yeast:'instant',flour:'Farine à pizza 00 (type Pizzeria ou équivalent)'}),['Four de cuisine','à la main','levure instantanée','farine à pizza 00']);
-  a.deepEqual(S.simpleAssumptions({fr:false,oven:{standard:false,name:'Dutch oven'},mixer:'hand',yeast:'sourdough',flour:'Strong white bread flour (French T65 or equivalent)'}),['Dutch oven','by hand','your starter','strong white bread flour']);
-  // A usual oven already said on its own line is not said twice.
-  a.deepEqual(S.simpleAssumptions({fr:false,oven:null,mixer:'hand',yeast:'instant',flour:'Bread flour'}),['By hand','instant yeast','Bread flour']);
-  // Round 65 (review 13): one quiet line directly above Generate; Customize is one line again (its subtitle only without it).
-  a.match(page,/\{assumed&&<p data-simple-assumptions="" [^>]*>\{assumed\.join\(' · '\)\}<\/p>\}/);
-  a.match(page,/\{!assumed&&<span [^>]*>\{customDesc\}<\/span>\}/);
+// Round 71 (owner, 17 Dec): the assumptions line is gone (what the baker did not choose is assumed silently) and
+// Customize is one quiet row under Generate (tests/round71.test.cjs).
+test('2 · (round 71) no assumptions line, Customize a quiet row',()=>{
+  a.doesNotMatch(page,/data-simple-assumptions|simpleAssumptions/);
+  a.match(page,/data-customize-link className="bh-back-action"/);
 });
 
 test('3 · Bake again that learns: last rating and note, one sourced change, never silent',()=>{

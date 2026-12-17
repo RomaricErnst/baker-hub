@@ -133,12 +133,13 @@ for(const lang of ['en','fr']){
    test.setTimeout(180000);
    await start(page,SGT('2026-12-02T11:00'),lang);
    await toBakeTime(page,fr);await generate(page,fr,'2026-12-05T19:00');
-   const help=page.getByRole('button',{name:L('How to measure the yeast','Comment mesurer la levure'),exact:true}).filter({visible:true});
+   // Round 71: the other yeasts are in the yeast sheet, opened from the yeast's name (44 px); the "?" only with the weighing help.
+   const help=page.locator('[data-yeast-type-open]:visible').first();
    expect((await help.boundingBox()).height).toBeGreaterThanOrEqual(44);
    expect(await page.locator('.bh-recipe-output:visible').first().evaluate(e=>e.innerText)).not.toMatch(L(/fresh yeast/,/levure fraîche/));
    await help.tap();
-   await expect(page.locator('[data-yeast-conversion]:visible')).toContainText(L('With another yeast:','Avec une autre levure :'));
-   await expect(page.locator('[data-yeast-conversion]:visible')).toContainText(L('fresh yeast','levure fraîche'));
+   await expect(page.locator('[data-yeast-sheet] [data-yeast-option="fresh"]')).toContainText(L('Fresh yeast','Levure fraîche'));
+   await page.locator('[data-yeast-sheet-close]').tap();
    const before=await stored(page);
    // Cups on: Use now leads with the weight.
    await page.locator('[data-view-chip="cups"]:visible').tap();

@@ -6,7 +6,8 @@ const list=(recipe,extra={})=>doughShoppingItems({recipe,yeastType:'instant',loc
 
 test('the list names the yeast the amount was computed for',()=>{
  const yeast=list(base).find(item=>item.tickKey==='dough_2');
- a.deepEqual(yeast,{tickKey:'dough_2',name:'Instant dry yeast',amount:'1 sachet (7 g)',hint:'you’ll use 2.9 g'});
+ // Round 71: the yeast row is marked as such (its name opens the yeast sheet).
+ a.deepEqual(yeast,{tickKey:'dough_2',kind:'yeast',name:'Instant dry yeast',amount:'1 sachet (7 g)',hint:'you’ll use 2.9 g'});
  a.equal(list(base,{locale:'fr'}).find(item=>item.tickKey==='dough_2').amount,'1 sachet (5,5 g)');
  a.equal(list({...base,yeast:{convertedGrams:9,yeastType:'instant'}}).find(item=>item.tickKey==='dough_2').amount,'9 g');
  a.equal(list(base,{locale:'fr'}).find(item=>item.tickKey==='dough_2').name,'Levure de boulanger sèche instantanée');
@@ -16,7 +17,7 @@ test('the list names the yeast the amount was computed for',()=>{
  // A preferment carries the yeast: its dose and its type are the ones to buy.
  const pref=list({...base,yeast:null,preferment:{prefYeastGrams:0.4,prefYeastType:'active_dry'}}).find(item=>item.tickKey==='dough_2');
  // Round 65: a preferment dose under 1 g is diluted from a 5 g base: the list says the base is bought too.
- a.deepEqual(pref,{tickKey:'dough_2',name:'Active dry yeast',amount:'1 sachet (7 g)',hint:'you’ll use 0.4 g · plus 5 g to dilute for the preferment'});
+ a.deepEqual(pref,{tickKey:'dough_2',kind:'yeast',name:'Active dry yeast',amount:'1 sachet (7 g)',hint:'you’ll use 0.4 g · plus 5 g to dilute for the preferment'});
  a.equal(list({...base,yeast:null,sourdough:{}},{yeastType:'sourdough'}).find(item=>item.tickKey==='dough_2').name,'Starter');
  for(const item of list(base))a.doesNotMatch(item.name,/^Yeast$|^Levure$|IDY/);
 });

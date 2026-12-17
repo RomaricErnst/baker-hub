@@ -1,7 +1,8 @@
 // @ts-check
 const {test,expect}=require('../../.ci-tools/node_modules/@playwright/test');
 
-// 2 Dec 2026 round 35 (owner, after a three-adviser review): Simple never carries the yeast type and plans in instant
+// 2 Dec 2026 round 35 (owner, after a three-adviser review; round 71: the yeast type the baker picked now carries to every
+// new bake, Simple included, and the fresh line is gone): Simple never carries the yeast type and plans in instant
 // ("≈ ⅓ tsp · or 3.1 g fresh yeast"), the shopping list too; Custom preselects last time's yeast, the Yeast step to check.
 // The profile keeps a "Usual oven" only: Simple bakes in it when it is not a standard home oven and says so in one line on
 // the bake-time screen ("Baking in your pizza oven · Change"), Change picks another for this bake only.
@@ -34,7 +35,9 @@ for(const lang of ['en','fr']){
  test.describe(`round 35 (${lang})`,()=>{
   test.use({timezoneId:'Asia/Singapore',locale:fr?'fr-FR':'en-GB'});
 
-  test('Simple: last time’s fresh yeast and fridge are not used; instant with the fresh line, on the list too',async({page})=>{
+  // Round 71 (owner, 17 Dec): the yeast type the baker last picked starts every new bake, Simple included; the fridge,
+  // oven and mixer still do not. The fresh-yeast line is gone (the yeast's name opens the yeast sheet).
+  test('Simple: last time’s picked fresh yeast is used (round 71); fridge, oven and mixer are not',async({page})=>{
    test.setTimeout(180000);
    const errors=[];page.on('pageerror',e=>errors.push(e.message));
    await start(page,SGT('2026-12-02T11:00'),lang,{version:1,weekdayAsked:true},{yeast:'fresh',fridgeTemp:3,kitchenTemp:24,mixer:'stand',ovenPizza:'pizza_oven'});
@@ -43,18 +46,15 @@ for(const lang of ['en','fr']){
    await expect(page.locator('[data-usual-oven]')).toHaveCount(0);
    await generate(page,fr);
    const s=await stored(page);
-   expect(s.yeastType).toBe('instant');
+   expect(s.yeastType).toBe('fresh');
    expect(s.fridgeTemp).toBe(6);
    expect(s.ovenType).toBe('home_oven_standard');
    expect(s.mixerType).toBe('hand');
-   await expect(page.locator('body')).toContainText(L('Instant dry yeast','Levure sèche instantanée'));
-   // Round 42 (5): the row reads the spoon; the fresh yeast is behind its "?".
-   await expect(page.locator('body')).toContainText(L(/≈ [^·\n]*tsp/,/≈ [^·\n]*c\. à café/));
-   await page.getByRole('button',{name:L('How to measure the yeast','Comment mesurer la levure'),exact:true}).filter({visible:true}).first().tap();
-   await expect(page.locator('[data-yeast-conversion]:visible').first()).toContainText(L(/[\d.]+\s?g fresh yeast/,/[\d,]+\s?g de levure fraîche/));
+   await expect(page.locator('[data-yeast-type-open]:visible').first()).toContainText(L('Fresh yeast','Levure fraîche'));
    await page.screenshot({path:test.info().outputPath(`r35-recipe-${lang}.png`)});
    await page.locator('[data-recipe-next]:visible').first().tap();
-   await expect(page.locator('body')).toContainText(L(/Instant dry yeast[\s\S]*or [\d.]+\s?g fresh yeast/,/Levure de boulanger sèche instantanée[\s\S]*ou [\d,]+\s?g de levure fraîche/));
+   await expect(page.locator('[data-yeast-type-open]:visible').first()).toContainText(L('Fresh yeast','Levure de boulanger fraîche'),{timeout:20000});
+   await expect(page.getByText(/or [\d.]+\s?g fresh yeast|ou [\d,]+\s?g de levure fraîche/)).toHaveCount(0);
    await page.screenshot({path:test.info().outputPath(`r35-shopping-${lang}.png`)});
    expect(errors).toEqual([]);
   });
@@ -109,24 +109,23 @@ for(const lang of ['en','fr']){
    await expect(page.locator('[data-usual-oven]')).toHaveCount(0);
   });
 
-  test('Customize after a Simple recipe: last time’s fresh yeast preselected, the Yeast step to check',async({page})=>{
+  // Round 71 (owner): last time's picked yeast is the Simple recipe's own yeast (no longer a Custom-only preselection), so
+  // Customize keeps it as chosen: fresh before and after, the Yeast step showing it selected.
+  test('Customize after a Simple recipe: last time’s picked fresh yeast stays chosen (round 71)',async({page})=>{
    test.setTimeout(180000);
    const errors=[];page.on('pageerror',e=>errors.push(e.message));
    await start(page,SGT('2026-12-02T11:00'),lang,{version:1,weekdayAsked:true},{yeast:'fresh',fridgeTemp:4,kitchenTemp:24});
    await toBakeTime(page,fr);
    await generate(page,fr);
-   expect((await stored(page)).yeastType).toBe('instant');
+   expect((await stored(page)).yeastType).toBe('fresh');
    await page.locator('[data-recipe-choices], .bh-step-actions:visible .bh-back-action').first().tap();
    await page.getByRole('button',{name:fr?/^Personnaliser ma fournée/:/^Customize my bake/}).first().tap();
    await expect.poll(async()=>(await stored(page))?.yeastType,{timeout:20000}).toBe('fresh');
    await expect.poll(async()=>(await stored(page))?.fridgeTemp,{timeout:10000}).toBe(4);
-   // Flour and Yeast are named as still to check (round 60 (c): Customize opens the walk on Equipment, its first page,
-   // which is then seen; My choices is one step back).
    await page.locator('.bh-step-actions:visible').getByRole('button',{name:L('Previous step','Étape précédente'),exact:true}).tap();
-   await expect(page.locator('[data-review-check]')).toHaveCount(2);
    await page.getByRole('button',{name:L('Edit: Yeast','Modifier : Levure'),exact:true}).tap();
    const step=page.locator('#step-7:visible');
-   await expect(step.locator('[aria-pressed="true"] [data-carry-tag]')).toHaveText(L('As last time','Comme la dernière fois') /* round 45 (2); round 51 (1): a tag on the ticked card */);
+   await expect(step.locator('[aria-pressed="true"]')).toContainText(L(/Fresh/,/fraîche/));
    await page.screenshot({path:test.info().outputPath(`r35-custom-yeast-${lang}.png`)});
    expect(errors).toEqual([]);
   });

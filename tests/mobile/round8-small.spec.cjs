@@ -68,7 +68,7 @@ for(const lang of ['en','fr']){
    await expect(page.locator(`[data-live-bake][aria-label*="${out}"]`)).toHaveCount(1);
    await expect(jarRow).toHaveAttribute('aria-label',new RegExp(`^Campagne ${fr?'et':'&'} .+ · ${out} `));
    // The fridge step on the quarter hour: 7:02pm → 7:00pm.
-   await expect(jarRow.locator('[data-live-time]')).toHaveText(fr?'19h00':'7:00pm');
+   await expect(jarRow.locator('[data-live-time]')).toHaveText(fr?'jeu. 19h00':'Thu 7:00pm'); // round 71: the day, today too
    const other=page.locator(`[data-live-bake="${MINE}"]`);
    await expect(other).toContainText(fr?'Pétrir':'Start Dough'); // round 67 (13): the step's short name
    await expect(other.locator('[data-live-time]')).toContainText(fr?'17h30':'5:30pm');

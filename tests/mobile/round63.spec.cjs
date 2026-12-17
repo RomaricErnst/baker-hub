@@ -55,9 +55,8 @@ for(const lang of ['en','fr']){
    await oneLine(line.locator('.bh-one-line'));
    // The first action is the plan's own: the recipe's plan starts at the same time.
    const said=(await line.locator('[data-hands-on-start]').innerText()).match(fr?/(\d+h\d\d)/:/(\d+:\d\d[ap]m)/)[1];
-   const assumed=page.locator('[data-simple-assumptions]');
-   await expect(assumed).toHaveText(L('Home oven · by hand · instant yeast · 00 pizza flour','Four de cuisine · à la main · levure instantanée · farine à pizza 00'));
-   expect(await assumed.evaluate(el=>el.getBoundingClientRect().height/parseFloat(getComputedStyle(el).fontSize))).toBeLessThan(3.2); // one line, two on a narrow phone
+   // Round 71 (owner): no assumptions line (what the baker did not choose is assumed silently).
+   await expect(page.locator('[data-simple-assumptions]')).toHaveCount(0);
    await expect(page.locator('[data-customize-link]')).toContainText(L('Customize my bake','Personnaliser ma fournée'));
    await noOverflow(page);
    await page.locator('[data-generate-recipe]').scrollIntoViewIfNeeded();

@@ -114,7 +114,7 @@ test('review items: guard line, bowl on the total, assumptions above Generate, s
   a.match(ro,/`including \$\{wStr\(bowlG\)\} for the bowl`/);a.doesNotMatch(ro,/recipeOutput\.mixingBuffer/);
   // Round 69 (04): the split is the card's destination rows ("In the dough 45 g", "Keep in the jar 39 g").
   a.match(ro,/isFr \? 'Dans la pâte' : 'In the dough'/);
-  a.match(page,/\{assumed&&<p data-simple-assumptions=""/);
+  a.doesNotMatch(page,/data-simple-assumptions/); // round 71: the assumptions line is gone
 });
 
 test('owner (15 Dec): a Key times row name has a short wording that fits 320 px', () => {

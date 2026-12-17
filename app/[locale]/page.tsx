@@ -60,6 +60,7 @@ import { journalTitle, RemovedUndo } from '../components/BakeJournal';
 import { useReloadOnNewDeployment } from '../hooks/useReloadOnNewDeployment';
 import { noteJournalNavigation, pendingJournalRemoval, subscribeJournalRemoval, undoJournalRemoval, removeJournalBake, finalizeJournalRemoval } from '../lib/journalRemoval';
 import SwitchBakeDialog, { switchSubject } from '../components/SwitchBakeDialog';
+import { YeastChoiceCtx, YeastTypeSheet, type CommercialYeast } from '../components/YeastChoice';
 import {commercialPrefermentWindow, commercialPrefermentPlanValid, commercialReadinessWindow, automaticCommercialPlan, earliestPrefermentBake, validateConfirmedBake, STYLE_FERM_DEFAULTS, type StarterEvent } from '../components/SchedulePicker';
 import { prefermentConditioningAction } from '../utils/scheduleEdit';
 import { busyHit, findAvailabilityConflicts, stepCovered, planActions, isTimeBlocked, normalizeCoveredActions, normalizeFridgeRemoval, selectedAvailabilityCount, personBlocksForBake, otherBakeHandsOnBlocks, otherBakeBusyBlocks, starterBusyBlocks, nightHandsOn, blocksForLaterBake, isOtherBakeBlock, busyWindowStart } from '../utils/scheduleAvailability';
@@ -103,7 +104,7 @@ import { bakeEventTitle, type BakeEvent } from '../lib/supabase/fetchBakeEvents'
 import { useSessionSave, hasSessionWork } from '../hooks/useSessionSave';
 import { formatYeastDose, recipeYeastTotal } from '../utils/prefermentDose';
 import { stageYeastDoses } from '../utils/recipeStages';
-import { soonStartLabel } from '../utils/startNotice';
+import { soonStartLabel, dayClock } from '../utils/startNotice';
 import { nightStepsLine } from '../utils/nightSteps';
 import { checkYeastEntry, entryPlan, entryTiming, type EntryPlan, entryPlanShape, entryPlanSearch, isNightBlock, nearestFittingShownPct, bakerHours, bakerPct, parseDecimal, formatDecimal, normalizeEntryNightKept, nightFreeShownPct, uncovered, type YeastEntryCheck, type YeastEntryInput, type PrefermentPlanOption } from '../utils/yeastEntry';
 import { starterActionLabelFor, starterBuild } from '../utils/starterBuild';
@@ -124,7 +125,7 @@ import { exitLeadFor, normalizeExitLead, planExitLead, type ExitLead } from '../
 import { DEFAULT_WASTE_PCT, effectiveWastePct, restoredWastePct } from '../utils/doughAllowance';
 import { getBreadProtocol } from '../utils/breadProfiles';
 import { simpleUsualOvenFor, usualOvenLine, isStandardOven } from '../utils/usualOven';
-import { customizeSubtitle, carryNote, chooseToppingsLabel, simpleAssumptions } from '../utils/setupCopy';
+import { carryNote, chooseToppingsLabel } from '../utils/setupCopy';
 import { breadNoun, bakeSubject, jarBakeName } from '../utils/breadNames';
 import { twinBakeWhen, jarRowName } from '../utils/twinBakes';
 import { buildItems } from '@/app/components/Timeline';
@@ -1220,6 +1221,7 @@ export default function Home() {
   const [timingOverrides, setTimingOverrides] = useState<TimingOverrides>({});
   const [blocks, setBlocks] = useState<AvailabilityBlock[]>([]);
   const [yeastType, setYeastType] = useState<YeastType | null>(null);
+  const [yeastSheetOpen, setYeastSheetOpen] = useState(false);
 
   // Step 6 — climate
   const [waterSource, setWaterSource] = useState<'room' | 'fridge' | 'tap' | 'measured'>('room');
@@ -2637,8 +2639,10 @@ export default function Home() {
   // Explicitly accepted proposals must survive the scheduler's bake-key remount.
   // Any changed recipe input, timestamp or availability invalidates this marker.
   const repairKey = (st: Date, et: Date | null, bl: AvailabilityBlock[], offset = prefOffsetH, storage = prefGoesInFridge, resetKey = starterPlanResetKey) =>
+    // Round 71: the commercial yeast's type changes amounts only (the engine doses instant-equivalent), so a type picked on
+    // the Recipe keeps an accepted plan; only sourdough against commercial yeast is part of the key.
     JSON.stringify([[kitchenTemp, fridgeTemp, planPreheatMin, exitLeadMin, planLadder, mixerType, styleKey,
-      yeastType, prefermentType, offset, storage, tang, resetKey],
+      yeastType==='sourdough', prefermentType, offset, storage, tang, resetKey],
       +st, et ? +et : null, bl.map(b => [+b.from, +b.to, b.label, b.fridgeRemoval,b.coveredActions,b.bakeFromFridge,b.shortWarmup])]);
   const confirmedSchedulePlan = acceptedScheduleRepair === repairKey(startTime, eatTime, blocks);
   const handleScheduleChange = (st: Date, et: Date, bl: AvailabilityBlock[], options?: {preservePlan: boolean; timingOverrides?: TimingOverrides; prefOffsetHours?: number; prefInFridge?: boolean; starterRecoveryResolved?:boolean; starterPlan?: {events:StarterEvent[];fridgeOutTime:Date|null;usingPeak2:boolean;feed2Time:Date|null;starterFridgeInTime:Date|null}}) => {
@@ -4151,7 +4155,10 @@ export default function Home() {
       setStarterEvents([]);setStarterPlanResetKey(k=>k+1);
     }
     if (key === 'simple' && !yeastType) {
-      chooseYeast(isLevainStyle(styleKey)?'sourdough':'instant');
+      // Round 71 (owner): the yeast the baker last picked (`rememberLastEquipment`, explicit choices only) for a new bake.
+      const picked = isLevainStyle(styleKey) ? null : lastPickedYeast();
+      chooseYeast(isLevainStyle(styleKey)?'sourdough':picked ?? 'instant');
+      if (picked) confirmSetting('yeast', picked);
     } else if (key === 'simple' && yeastType !== 'sourdough' && yeastType !== 'instant' && !isUnleavened && (!confirmed('yeast', yeastType) || presetSteps.includes(7))) {
       // Round 35 (owner): Simple never asks the yeast and always plans in instant ("≈ ⅓ tsp · or 3.1 g fresh yeast").
       // Round 36 (owner): a yeast the baker chose for this bake in Custom stays when the bake goes back to Simple,
@@ -4629,6 +4636,22 @@ export default function Home() {
       if (recipeGenerated) setPlanReplanPending(true);
     }
     setYeastType(yt);
+  }
+
+  // Round 71 (owner): the yeast picked on the Recipe or the Shopping list (YeastTypeSheet). The engine doses instant-equivalent,
+  // so the plan stays as it is: no replan, no "Update recipe"; the recipe, the list, Preparation and Maestro follow the type.
+  function pickYeastType(yt: CommercialYeast) {
+    setYeastSheetOpen(false);
+    if (yt === yeastType || execution || mixExecution) return;
+    confirmationAt.current = Date.now();
+    acceptedAmountsRef.current = null;
+    setConfirmedSettings(previous => [...previous.filter(item => !item.startsWith('yeast=')), `yeast=${yt}`]);
+    setPresetSteps(previous => previous.filter(step => step !== 7)); setLastYeastShown(null);
+    setYeastType(yt);
+  }
+  function lastPickedYeast(): CommercialYeast | null {
+    const kept = loadLastEquipment().yeast;
+    return kept === 'instant' || kept === 'active_dry' || kept === 'fresh' ? kept : null;
   }
 
   function markStepSettled(id: number) {
@@ -5337,7 +5360,8 @@ export default function Home() {
       else if (snap.styleKey) { openDestination('batch'); setBatchView('quantity'); }
       // Round 35 (owner): a Simple bake again plans in instant, as every Simple bake (a bake saved before kept its type).
       if (snap.tab==='simple') { const profileFridge = loadProfile()?.fridgeTemp; setFridgeTemp(typeof profileFridge === 'number' ? profileFridge : 6); }
-      if (snap.tab==='simple' && snap.yeastType && snap.yeastType!=='instant' && snap.yeastType!=='sourdough' && getBreadProtocol(snap.styleKey ?? '')?.method!=='unleavened') setYeastType('instant');
+      // Round 71 (owner): a yeast the baker picked (the Recipe's yeast sheet, Custom's Yeast step) stays.
+      if (snap.tab==='simple' && snap.yeastType && snap.yeastType!=='instant' && snap.yeastType!=='sourdough' && getBreadProtocol(snap.styleKey ?? '')?.method!=='unleavened' && !(snap.confirmedSettings ?? []).includes(`yeast=${snap.yeastType}`)) setYeastType('instant');
     }
     return true;
   }
@@ -5471,6 +5495,11 @@ export default function Home() {
         </fieldset>}
       </div>
     : null;
+  // Round 71 (owner): an oven is named only when the baker chose it: Custom's Equipment step, Simple's Change, or the
+  // profile's usual oven. Simple's standard home oven is otherwise assumed silently.
+  const ovenExplicit = !!ovenType && (confirmed('oven', ovenType) || (tab === 'simple' && (simpleOvenChanged || (!!simpleUsualOven && ovenType === simpleUsualOven))));
+  // Round 71 (6): a Simple pizza in the assumed home oven: the guide's preheat step points to Customize, once.
+  const ovenCustomizeHint = tab === 'simple' && bakeType === 'pizza' && !ovenExplicit && !!ovenType && isStandardOven(ovenType);
   const SIMPLE_STEPS: StepDef[] = ([
     { id: 1, group: 'making', chip: fr ? 'Style' : 'Style', title: bakeType==='bread'?(fr?'Choisissez votre pain':'Choose your bread'):(fr?'Quel style de pizza ?':'Which pizza style?'),
       value: styleKey ? styleDisplayName(styleKey) : null,
@@ -6201,17 +6230,17 @@ export default function Home() {
   // in them ("Home oven · nothing during your sleep or work" / « Four de cuisine · rien pendant votre sommeil ni au travail »).
   const recipeGuardLine=(()=>{
     if(!recipeGenerated||!eatTime||!schedule||!ovenType||isUnleavened)return null;
-    const oven=isStandardOven(ovenType)?(fr?'Four de cuisine':'Home oven'):sentenceCase(ovenDisplayName??'');
-    if(!oven)return null;
+    // Round 71 (7): the oven only when the baker chose it; else the busy-time part alone, or nothing.
+    const oven=ovenExplicit?(isStandardOven(ovenType)?(fr?'Four de cuisine':'Home oven'):sentenceCase(ovenDisplayName??'')):null;
     const future=blocks.filter(block=>+block.to>Date.now());
     const anyBusy=recipeStartBusy||recipePlanSteps.some(step=>step.busy);
-    if(anyBusy||!future.length)return oven;
+    if(anyBusy||!future.length)return oven||null;
     const sleep=future.some(block=>busyKind(block.label??'')==='sleep'),work=future.some(block=>busyKind(block.label??'')==='weekday');
     const other=future.some(block=>!['sleep','weekday'].includes(busyKind(block.label??'')));
     const guard=other?(fr?'rien pendant vos indisponibilités':'nothing during your busy times')
       :sleep&&work?(fr?'rien pendant votre sommeil ni au travail':'nothing during your sleep or work')
       :sleep?(fr?'rien pendant votre sommeil':'nothing during your sleep'):(fr?'rien au travail':'nothing during work');
-    return `${oven} · ${guard}`;
+    return oven?`${oven} · ${guard}`:guard.charAt(0).toUpperCase()+guard.slice(1);
   })();
   // Preparation runs the Recipe's busy check (recipePlanSteps' "during a busy time") once a recorded fact
   // (a feed, the preferment, the mix) has moved the plan without the clash sheet: a step still to come in a
@@ -6730,7 +6759,21 @@ export default function Home() {
   const weekdaySheetHost = weekdayHost && destination==='recipe' ? <div className="bh-plan-sheet-only" data-weekday-host aria-busy={!weekdayHost.settled||undefined}>
     {tab==='custom'?renderCustomScheduler(customStarterStepId !== null?'plan':'all',{sheetHost:true}):renderSimpleScheduler({sheetHost:true})}</div> : null;
 
+  // Round 71 (owner): the Recipe's and the Shopping list's yeast line opens the yeast sheet while the recipe is made with
+  // commercial yeast and nothing is in the bowl yet (a recorded mix or preferment keeps the yeast it was made with).
+  const yeastChoiceOn = recipeGenerated && (yeastType === 'instant' || yeastType === 'active_dry' || yeastType === 'fresh') && !isUnleavened && !execution && !mixExecution;
+  const yeastChoice = React.useMemo(() => yeastChoiceOn ? {type: yeastType as CommercialYeast, open: () => setYeastSheetOpen(true)} : null, [yeastChoiceOn, yeastType]);
+  const yeastSheet = yeastSheetOpen && yeastChoice ? (() => {
+    const total = recipe ? recipeYeastTotal(recipe) : undefined;
+    const idy = total && total > 0 ? total / (YEAST_TYPES[yeastChoice.type]?.conversion || 1) : null;
+    const amount = (yt: CommercialYeast) => { if (idy === null) return undefined; const g = idy * (YEAST_TYPES[yt]?.conversion ?? 1); return g >= 10 ? `${Math.round(g)} g` : formatYeastDose(g, locale); };
+    const names = {instant: t('recipe.yeastNames.instant'), active_dry: t('recipe.yeastNames.active_dry'), fresh: t('recipe.yeastNames.fresh')};
+    return <YeastTypeSheet fr={fr} current={yeastChoice.type} names={names} amounts={{instant: amount('instant'), active_dry: amount('active_dry'), fresh: amount('fresh')}}
+      onChoose={pickYeastType} onClose={() => setYeastSheetOpen(false)} />;
+  })() : null;
+
   return (
+    <YeastChoiceCtx.Provider value={yeastChoice}>
     <div data-navigation-page={visiblePageKey} data-reading={bottomNavCollapsed || undefined} data-keyboard-open={keyboardOpen || undefined} data-mobile-setup={(destination==='organisation'||destination==='batch')&&!recipeGenerated?'true':undefined} style={{ minHeight: '100vh', background: 'var(--warm)' }}>
       {/* ── Sticky header + journey bar (autohide on scroll down) ── */}
       <div ref={stickyHeadRef} className="bh-header-stack" style={{
@@ -6824,6 +6867,7 @@ export default function Home() {
             tick on the first bake day. One at a time (a queue), once per device (`bh_pointers_v1`). */}
         <OnboardingPointers fr={fr} keyboardOpen={keyboardOpen} wanted={{bar:recipeGenerated&&destination==='recipe'&&!showProductHome,menu:recipeGenerated&&destination==='recipe'&&!showProductHome,button:recipeGenerated&&destination==='protocol'&&!showProductHome,strip:recipeGenerated&&!showProductHome}} />
         {renderOvenOfferSheet()}
+        {yeastSheet}
         {switchAsk && <SwitchBakeDialog fr={fr} subject={switchSubjectNow()} onAnswer={answer => { void answerSwitch(answer); }} />}
         {starterRecoveryPending&&yeastType==='sourdough'&&!showProductHome&&!showWelcomeBack&&!bakedDone&&destination!=='organisation'&&<section className="bh-start-status" role="status">
           <p>{fr?'Votre plan de levain doit être actualisé.':'Your starter plan needs updating.'}</p>
@@ -6866,7 +6910,8 @@ export default function Home() {
             const day = jarEntries.length > 1 ? '' : twinBakeWhen(row.entry.eatTime, homeEntries.filter(other => other.id !== row.entry.id && nameOf(other) === nameOf(row.entry)).map(other => other.eatTime), locale);
             const at = new Date(roundToQuarter(new Date(row.at)));
             // The step's own time beside its name (18 Nov 2026 retention round 3).
-            const when = row.rate ? '' : !row.label || +at - Date.now() > 6 * 86400000 ? formatTime(at, locale) : at.toDateString() === new Date().toDateString() ? formatClock(at, locale) : `${at.toLocaleDateString(fr ? 'fr-FR' : enDateTag(), { weekday: 'short' })} ${formatClock(at, locale)}`;
+            // Round 71 (owner): with its day, today included ("Thu 4:30pm  Start Dough").
+            const when = row.rate ? '' : !row.label || +at - Date.now() > 6 * 86400000 ? formatTime(at, locale) : dayClock(at, locale);
             // Baked and not rated: the row's action is the rating (20 Nov 2026 round 6, Thomas).
             // Round 67 (13): two lines, the bake (its name, the baker's own kept as typed, and the quantity: "Pizza night · 2
             // trays") then what comes next, short, with its day and time ("Start Dough · Wed 1:30pm" / « Pétrir · mer. 13h30 »).
@@ -7374,46 +7419,35 @@ export default function Home() {
               {collectingBakeTime && eatTime && +eatTime>Date.now() && (()=>{
                 if(kitchenPending)return <div data-recipe-choice style={{marginTop:16}}><button type="button" style={NEXT_CTA} onClick={()=>{openDestination('batch');setBatchView('kitchen');scrollToStepTop();}}>{fr?'Température de la cuisine →':'Kitchen temperature →'}</button></div>;
                 if(simpleStarterPending)return <div data-recipe-choice style={{marginTop:16}}><button type="button" style={NEXT_CTA} onClick={openSimpleStarter}>{fr?'Votre levain →':'Your starter →'}</button></div>;
-                // 14 Nov 2026 (Romaric): the one fork in setup reads as a choice. Generate is the filled
-                // button, Customize the outlined one with three words naming what a serious baker changes.
-                // Round 31 (design D): plain words, "flour, method, water" / « farine, méthode, eau ».
-                // Round 45 (1): the Custom steps in their order, the method by its name, and "…" for the rest:
-                // "oven, flour, preferment, water…" / « four, farine, préferment, eau… » (a levain: starter / levain).
-                const customDesc=customizeSubtitle({fr,direct:directMethodOnly,levain:yeastType==='sourdough'||isLevainStyle(styleKey)});
-                const assumed=ovenType&&yeastType&&styleKey?simpleAssumptions({fr,oven:simpleUsualOvenNode?null:{standard:isStandardOven(ovenType),name:sentenceCase(ovenDisplayName??'')??''},mixer:mixerType??'hand',yeast:yeastType,
-                  flour:flourShoppingName(styleKey,locale,flourChosen?'custom':'simple',flourBlend,false,prefersBroiler())}):null;
-                const outlined:React.CSSProperties={...NEXT_CTA,display:'grid',gap:2,placeItems:'center',background:'transparent',color:'var(--terra)',border:'1.5px solid var(--terra)',boxShadow:'none',minHeight:56,padding:'8px 16px'};
+                // Round 71 (owner, 17 Dec): what the baker did not choose is assumed silently: no line listing Simple's oven,
+                // kneading, yeast and flour (round 63/65's assumptions), and Customize is one quiet row under Generate.
                 // A start within the next two hours is said on this screen, before the recipe exists.
                 const soon=!simpleDecisionPending&&scheduleCandidateValid&&!isUnleavened?soonStartLabel(firstRecipeAction,Date.now(),locale):null;
                 // Round 67 (06): one job per size. The start in bold 16 px ("Start Wed 1:30pm"), the effort and the night as
                 // 14 px metadata under it, then what the recipe is made with; one block, so the screen keeps its height.
                 const handsOn=handsOnPreview?handsOnLine(handsOnPreview.summary,{first:firstRecipeAction,now:Date.now(),locale,nightFree:handsOnPreview.nightFree,showStart:!soon,latestEvening:handsOnPreview.latestEvening}):null;
                 const meta=handsOn?.start?handsOnLine(handsOnPreview!.summary,{first:firstRecipeAction,now:Date.now(),locale,nightFree:handsOnPreview!.nightFree,showStart:false,latestEvening:handsOnPreview!.latestEvening}).variants:handsOn?.variants;
-                return <div data-recipe-choice style={{display:'grid',gap:12,marginTop:6}}>
+                // Round 71 (2): tighter (gap 6, Generate at its natural height) so Customize, the quiet row under Generate, is
+                // in view without scrolling on a 375 × 667 phone with two busy chips (globals.css scopes the rest).
+                return <div data-recipe-choice style={{display:'grid',gap:6,marginTop:6}}>
                   {soon&&<p data-start-soon role="status" style={{margin:0,fontSize:16,fontWeight:700,color:'var(--char)'}}>{firstRecipeActionLabel} · {soon}</p>}
                   {/* Round 70 (6): a plan that clashes keeps the preview's place: how many steps, and the way to another time. */}
                   {/* Round 70 (10): a bake too soon for the dough: the earliest bake the sheet will offer, in the same place. */}
                   {!handsOn&&simpleDecisionPending&&simpleClashCount===0&&simpleEarliest!==null&&!planSearching&&<p data-preview-earliest style={{margin:0,fontSize:16,fontWeight:700,color:'var(--char)'}}>{(()=>{const d=new Date(simpleEarliest);const same=d.toDateString()===eatTime.toDateString();const at=same?formatClock(d,locale):formatBakeDateTime(d,locale);return fr?`Cuisson au plus tôt ${at}`:`Earliest bake ${at}`;})()}</p>}
                   {!handsOn&&simpleDecisionPending&&simpleClashCount>0&&!planSearching&&<p data-preview-clashes style={{margin:0,fontSize:16,fontWeight:700,color:'var(--char)'}}>{fr?`${simpleClashCount} conflit${simpleClashCount>1?'s':''}`:`${simpleClashCount} clash${simpleClashCount>1?'es':''}`} · <button type="button" data-preview-change-time onClick={()=>{const input=document.querySelector<HTMLInputElement>('[data-bake-time-input], input[type="datetime-local"]');input?.focus();try{input?.showPicker?.();}catch{}}} style={{minHeight:44,padding:0,border:0,background:'transparent',font:'inherit',fontWeight:600,color:'var(--terra)',textDecoration:'underline',textUnderlineOffset:3,cursor:'pointer'}}>{fr?'changer l’heure':'change time'}</button></p>}
                   {/* Round 63 (items 1, 8): what the plan asks, read from the plan; a bread's oven and slicing times. */}
-                  {(handsOn||(breadReady&&!simpleDecisionPending)||assumed)&&<div data-plan-summary style={{display:'grid',gridTemplateColumns:'minmax(0,1fr)',minWidth:0,gap:0,lineHeight:1.3}}>
+                  {(handsOn||(breadReady&&!simpleDecisionPending))&&<div data-plan-summary style={{display:'grid',gridTemplateColumns:'minmax(0,1fr)',minWidth:0,gap:0,lineHeight:1.3}}>
                   {handsOn&&<div data-hands-on style={{minWidth:0}}>
                     <span className="bh-visually-hidden">{handsOn.spoken}</span>
                     {handsOn.start&&<strong aria-hidden="true" data-hands-on-start style={{display:'block',fontSize:16,fontWeight:700,color:'var(--char)'}}>{handsOn.start}</strong>}
                     <FitLine as="span" variants={meta??[]} aria-hidden="true" style={{margin:0,fontSize:14,color:'var(--ash)'}}/>
                   </div>}
                   {breadReady&&!simpleDecisionPending&&<FitLine data-bread-ready variants={breadReady} style={{margin:0,fontSize:14,color:'var(--ash)'}}/>}
-                  {/* Round 65 (review 13): what the recipe is made with, one quiet line directly above Generate (it was the
-                      Customize button's second line); Customize is one line again. */}
-                  {assumed&&<p data-simple-assumptions="" style={{margin:0,fontSize:14,color:'var(--ash)',textWrap:'balance'}}>{assumed.join(' · ')}</p>}
                   </div>}
                   {/* A clash is asked here once, in a sheet, when the baker generates. Customizing
                       first defers it to the end of the customize steps, so it is never asked twice. */}
-                  <button type="button" data-generate-recipe style={decisionSheet?{...SECONDARY_CTA,minHeight:56,color:'var(--char)',fontWeight:600}:{...NEXT_CTA,minHeight:56}} onClick={()=>{if(simpleDecisionPending){setDecisionSheet('generate');return;}setAwaitingRecipeChoice(false);if(canGenerate)handleGenerate();}}>{fr?'Générer ma recette':'Generate my recipe'} <span aria-hidden="true">→</span></button>
-                  <button type="button" data-customize-link style={outlined} onClick={()=>{setAwaitingRecipeChoice(false);setCustomBakeQuestion(true);chooseMode('custom');}}>
-                    <span style={{fontWeight:700}}>{fr?'Personnaliser ma fournée':'Customize my bake'}</span>
-                    {!assumed&&<span style={{fontSize:13,fontWeight:400,color:'var(--ash)',textWrap:'balance'}}>{customDesc}</span>}
-                  </button>
+                  <button type="button" data-generate-recipe style={decisionSheet?{...SECONDARY_CTA,minHeight:48,color:'var(--char)',fontWeight:600}:{...NEXT_CTA,minHeight:48}} onClick={()=>{if(simpleDecisionPending){setDecisionSheet('generate');return;}setAwaitingRecipeChoice(false);if(canGenerate)handleGenerate();}}>{fr?'Générer ma recette':'Generate my recipe'} <span aria-hidden="true">→</span></button>
+                  <button type="button" data-customize-link className="bh-back-action" style={{justifySelf:'center',margin:0,fontSize:15,fontWeight:600,textDecoration:'underline',textUnderlineOffset:3}} onClick={()=>{setAwaitingRecipeChoice(false);setCustomBakeQuestion(true);chooseMode('custom');}}>{fr?'Personnaliser ma fournée':'Customize my bake'}</button>
                 </div>;
               })()}
             </StepPage>
@@ -7653,7 +7687,7 @@ export default function Home() {
                   pizzasChosen={hasFillings}
                   onNavigateToPizzaParty={pizzaPartyEnabled ? ()=>{if(hasFillings){setServiceView('fillings');openDestination('service');}else openLateFillings();} : undefined}
                   recipe={recipe ?? null}
-                  simpleMode={tab === 'simple'}
+                  simpleMode={tab === 'simple'} ovenCustomize={ovenCustomizeHint ? customizeFromSimple : undefined}
                   addSeeds={addSeeds && styleKey === 'pain_levain'}
                 />
                 </>
@@ -8690,5 +8724,6 @@ export default function Home() {
 
 
     </div>
+    </YeastChoiceCtx.Provider>
   );
 }

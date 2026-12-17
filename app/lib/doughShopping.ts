@@ -8,7 +8,7 @@ import { stageYeastDoses } from '../utils/recipeStages';
 import { volumeText, type MeasureMode } from '../utils/kitchenMeasures';
 import { yeastSpoonMeasure, needsScaleHelp, DILUTION_BASE_YEAST_G } from '../utils/yeastMeasure';
 
-export interface DoughShoppingItem { name: string; amount: string; tickKey?: string; hint?: string; kind?: 'oil' }
+export interface DoughShoppingItem { name: string; amount: string; tickKey?: string; hint?: string; kind?: 'oil' | 'yeast' }
 
 interface DoughShoppingRecipe {
   flour: number; salt: number; oil?: number; sugar?: number;
@@ -100,14 +100,14 @@ export function doughShoppingItems(input: {
   /** The starter feeds' flour has its own line (page.tsx): the levain's flour comes from those feeds, so the dough's
    *  flour line leaves it out instead of counting it twice (round 20, item 4). */
   feedsListed?: boolean;
-  /** Simple (round 35): its yeast is always instant, and the list gives the fresh-yeast alternative as the Recipe does. */
+  /** Simple (round 35). Round 71: no longer changes the list (the fresh-yeast alternative went with the yeast sheet). */
   simple?: boolean;
   /** Without a scale (round 37, item 5) each weighed line carries its cups or spoons beside the grams. */
   measure?: MeasureMode;
   /** Round 49 (3): the oil the steps put in the pans or trays (`trayOilTbsp` × their number), added to the olive-oil line. */
   trayOil?: TrayOil;
 }): DoughShoppingItem[] {
-  const { recipe, yeastType, locale, units = 'metric', flourName, feedsListed = false, simple = false, measure = 'scale', trayOil } = input;
+  const { recipe, yeastType, locale, units = 'metric', flourName, feedsListed = false, measure = 'scale', trayOil } = input;
   const fr = locale === 'fr';
   // Whole grams on a shopping list; the selected unit system like the recipe.
   const weightIn = (grams: number, system: UnitSystem) => displayWeight(Math.round(grams), system, locale).replace(' ', ' ');
@@ -145,20 +145,15 @@ export function doughShoppingItems(input: {
     // Round 50 (8): with a preferment, the whole dough's figure as the Recipe shows it (its stages add up to it), never a
     // second rounding of the total (the list read "you'll use 2.9 g" beside the Recipe's 2.95 g).
     const dose = (recipe.preferment != null ? stageYeastDoses([recipe.preferment.prefYeastGrams, recipe.preferment.finalYeastGrams ?? 0], locale).total : formatYeastDose(yeastGrams, locale)).replace(' ', ' ');
-    // Simple's instant, with the fresh yeast the Recipe offers beside it ("or 3.1 g fresh yeast"; whole grams from 10 g).
-    const freshG = yeastGrams * 3;
-    const freshDose = (freshG >= 10 ? `${Math.round(freshG)} g` : formatYeastDose(freshG, locale)).replace('\u202f', ' ');
-    const fresh = simple && type === 'instant' && !recipe.preferment
-      ? (fr ? `ou ${freshDose} de levure fraîche` : `or ${freshDose} fresh yeast`)
-      : undefined;
-    const withFresh = (hint: string | undefined) => [hint, fresh].filter(Boolean).join(' · ') || undefined;
+    // Round 71 (owner): no "or 3.1 g fresh yeast" beside it: the yeast's name opens the yeast sheet (YeastChoice).
+    const withFresh = (hint: string | undefined) => hint || undefined;
     const buying = yeastBuyingHint(buyGrams, type, locale, units);
     const dilutionNote = diluted ? (fr ? `plus ${DILUTION_BASE_YEAST_G} g pour la dilution du préferment` : `plus ${DILUTION_BASE_YEAST_G} g to dilute for the preferment`) : undefined;
     const dilutionIncl = diluted ? (fr ? `dont ${DILUTION_BASE_YEAST_G} g pour la dilution du préferment` : `includes ${DILUTION_BASE_YEAST_G} g to dilute for the preferment`) : undefined;
     const buyDose = diluted ? formatYeastDose(buyGrams, locale).replace(' ', ' ') : dose;
     items.push(sachet
-      ? { tickKey: 'dough_2', name: yeastShoppingName(type, locale), amount: sachet, hint: withFresh(diluted ? `${fr ? `vous en utiliserez ${dose}` : `you’ll use ${dose}`} · ${dilutionNote}` : (fr ? `vous en utiliserez ${dose}` : `you’ll use ${dose}`)) }
-      : { tickKey: 'dough_2', name: yeastShoppingName(type, locale), amount: buyDose, ...(withFresh([buying, dilutionIncl].filter(Boolean).join(' · ') || undefined) ? { hint: withFresh([buying, dilutionIncl].filter(Boolean).join(' · ') || undefined) } : {}) });
+      ? { tickKey: 'dough_2', kind: 'yeast', name: yeastShoppingName(type, locale), amount: sachet, hint: withFresh(diluted ? `${fr ? `vous en utiliserez ${dose}` : `you’ll use ${dose}`} · ${dilutionNote}` : (fr ? `vous en utiliserez ${dose}` : `you’ll use ${dose}`)) }
+      : { tickKey: 'dough_2', kind: 'yeast', name: yeastShoppingName(type, locale), amount: buyDose, ...(withFresh([buying, dilutionIncl].filter(Boolean).join(' · ') || undefined) ? { hint: withFresh([buying, dilutionIncl].filter(Boolean).join(' · ') || undefined) } : {}) });
     if (measure === 'noScale' && !recipe.preferment) {
       const spoon = yeastSpoonMeasure(yeastGrams, type, locale);
       const last = items[items.length - 1];

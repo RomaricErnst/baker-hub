@@ -24,7 +24,7 @@ for(const locale of ['en','fr'])test(`${locale} simple: a bake tonight starts on
  const bakeDate=await toBakeTime(page,locale);
  await bakeDate.fill('2026-11-10T21:00');await bakeDate.blur();
  const soon=page.locator('[data-start-soon]');
- await expect(soon).toHaveText(fr?'Pétrir la pâte · aujourd’hui 11h30 · dans 15 min':'Start Dough · today 11:30am · in 15 min');
+ await expect(soon).toHaveText(fr?'Pétrir la pâte · mar. 11h30 · dans 15 min':'Start Dough · Tue 11:30am · in 15 min'); // round 71: the day, never "today"
  await page.getByRole('button',{name:fr?'Générer ma recette':'Generate my recipe',exact:true}).tap();
  // An imminent first step says how soon, on its own row of the plan.
  await expect(page.locator('[data-plan-start] [data-plan-soon]')).toHaveText(fr?'dans 15 min':'in 15 min') /* round 65: the row's grey line */;

@@ -1,4 +1,5 @@
 'use client';
+import { YeastTypeButton } from './YeastChoice';
 import { toppingMultiplier } from '../lib/toppingDatabase';
 import { defaultShoppingLocation, browserLanguage, usEnglish } from '../utils/units';
 import { pizzaStory } from '../lib/toppingDatabase';
@@ -1316,7 +1317,8 @@ function ShoppingList({ qtys, locale, numItems, styleKey, recipeIngredients: rec
                 {/* Round 65 (review 28): what to buy beside the checkbox, then the name; the use line in normal size. */}
                 <span data-shop-buy style={{ fontSize: '15px', fontWeight: 700, color: 'var(--char)', fontFamily: 'var(--font-ui)', minWidth: 64, maxWidth: '40%', flexShrink: 0, fontVariantNumeric: 'tabular-nums' }}>{shoppingAmount(ing.amount)}</span>
                 <span style={{ fontSize: '15px', color: ticked[ing.tickKey ?? ('dough_' + i)] ? '#B0A89E' : '#2B2420', flex: 1, textDecoration: 'none' }}>
-                  {ing.name}
+                  {/* Round 71 (owner): the yeast's name opens the yeast sheet, as on the Recipe. */}
+                  {ing.kind === 'yeast' ? <YeastTypeButton name={ing.name} fr={l === 'fr'} /> : ing.name}
                   {ing.hint && <span data-shop-use style={{ display: 'block', fontSize: '15px', color: 'var(--ash)' }}>{ing.hint.charAt(0).toUpperCase() + ing.hint.slice(1)}</span>}
                 </span>
               </div>

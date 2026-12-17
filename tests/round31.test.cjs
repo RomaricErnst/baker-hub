@@ -343,7 +343,7 @@ test('D: Simple sourdough reads "What goes in the bowl"; the whole formula is fo
   assert.match(out, /'Même poids de levain, farine et eau' : 'Equal weights of starter, flour and water'/);
   assert.match(out, /sub=\{mode === 'simple' \? undefined : locale === 'fr' \? 'Levain liquide · 100 % d’hydratation'/);
   const page = read('app/[locale]/page.tsx');
-  assert.match(page, /const customDesc=customizeSubtitle\(/); // round 45 (1): "oven, flour, preferment, water…" (app/utils/setupCopy.ts)
+  assert.doesNotMatch(page, /customizeSubtitle\(/); // round 71 (2): Customize is one quiet row under Generate, no subtitle
   assert.match(page, /'Mix flour and water, rest 30 min'/);
   const { AUTOLYSE_MIN, BREAD_STYLES } = require('../app/data.ts');
   assert.equal(AUTOLYSE_MIN, 30, 'the plain words name the rest the plan reserves');

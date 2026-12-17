@@ -14,7 +14,7 @@ import { peakAround, peakNote } from '../utils/peakTime';
 import { starterStepShownTime, inventedStarterHistory, withStarterTakeOut, mixSharesJarFeed, type JarFeed } from '../utils/sharedStarter';
 import { type AvailabilityBlock, type EnteredYeastTiming, type PlanLadder, type PlanShape, type ScheduleResult, enteredYeastTiming, starterBulkFactor as starterBulkFactorFor, raisedStarterPcts, fridgeTimeTiming, fridgeTimeOffered, hoursLabel, requiredPrefWarmupH, requiredPrefCooldownH, findScheduleRepair, buildSchedule, REQUIRED_COLD_MIN_HOURS, fermentationBudget, sourdoughBulkH, sameDayLevainWindowH, bakeFromFridgeOption, shortWarmupOption, BAKE_FROM_FRIDGE_STYLES, fridgeSpellCount } from '../utils';
 import { formatCountdown, formatDuration } from '../utils/duration';
-import { earliestQuarterStart, quarterStartNoEarlier } from '../utils/startNotice';
+import { earliestQuarterStart, quarterStartNoEarlier, dayClock } from '../utils/startNotice';
 import { getPrefOptH, getPrefPeakH_RT, getStarterTroughH, getStarterFridgeWarmupH } from './FermentChart';
 import FermentationReadiness from './FermentationReadiness';
 import ScheduleTimeline from './ScheduleTimeline';
@@ -9629,17 +9629,18 @@ function FermentedSchedulePicker({ onPlanSearchingChange, starterLocationAnswere
             // Sat 7:00am, bake Sat 3:00pm" / « Poolish à 21h30, pétrir sam. 7h00, cuire sam. 15h00 »).
             const prefStart=hasPrefActive&&simpleSuggestion.prefHours>0?new Date(Math.round((+simpleSuggestion.start-simpleSuggestion.prefHours*3600000)/900000)*900000):null;
             if(prefStart&&+prefStart-Date.now()<24*3600000){
-              const at=(d:Date)=>d.toDateString()===new Date().toDateString()?fmtCardHM(d,isFr):fmtCardDT(d,isFr);
+              // Round 71 (owner): the preferment's start and the mix carry their day, today included.
+              const at=(d:Date)=>dayClock(d,isFr?'fr':'en');
               const mixShown=new Date(Math.round(+simpleSuggestion.start/900000)*900000);
-              const fa=(d:Date)=>d.toDateString()===new Date().toDateString()?`à ${fmtCardHM(d,true)}`:fmtCardDT(d,true);
+              const fa=(d:Date)=>dayClock(d,'fr');
               const pref=prefermentType==='biga'?(isFr?'Biga':'Biga'):'Poolish';
               return <strong style={{display:'block'}} data-suggest-mix data-suggest-pref>{isFr?`${pref} ${fa(prefStart)}, pétrir ${fa(mixShown)}, cuire ${fa(simpleSuggestion.bake)}`:`${pref} ${at(prefStart)}, mix ${at(mixShown)}, bake ${at(simpleSuggestion.bake)}`}</strong>;
             }
             if(sameDay&&!leverLine(simpleSuggestion)&&mixAt){
-              const at=(d:Date)=>d.toDateString()===simpleSuggestion.bake.toDateString()?fmtCardHM(d,isFr):fmtCardDT(d,isFr);
               // Round 60 (h, FB C10 "Mix at 11:02am"): the mix as every shown time is, on the quarter hour (display only).
+              // Round 71 (owner): the mix carries its day ("Mix Fri 6:00pm, bake at 10:00pm" / « Pétrir ven. 18h00, cuire à 22h00 »).
               const mixShown=new Date(Math.round(+mixAt/900000)*900000);
-              return <strong style={{display:'block'}} data-suggest-mix>{isFr?`Pétrir à ${at(mixShown)}, cuire à ${simpleTimeLabel(simpleSuggestion.bake)}`:`Mix at ${at(mixShown)}, bake at ${simpleTimeLabel(simpleSuggestion.bake)}`}</strong>;
+              return <strong style={{display:'block'}} data-suggest-mix>{isFr?`Pétrir ${dayClock(mixShown,'fr')}, cuire à ${simpleTimeLabel(simpleSuggestion.bake)}`:`Mix ${dayClock(mixShown,'en')}, bake at ${simpleTimeLabel(simpleSuggestion.bake)}`}</strong>;
             }
             // Round 68 (03): each option leads with its day and time ("Sun 20 Dec · 10:15am" / « Dim. 20 déc. · 10h15 »).
             // Round 69 (03): the same full date as Keep, the time on the right edge.
@@ -9671,7 +9672,7 @@ function FermentedSchedulePicker({ onPlanSearchingChange, starterLocationAnswere
             // lead line already says the day, so no "A day later").
             void later;
             if(dayDiff>0){const clear=optionWords(`bake:${+simpleSuggestion.bake}`);
-              return <small style={{display:'block',fontWeight:400}}><span data-suggest-start>{isFr?`Début ${at(firstStep??new Date(Math.round(+simpleSuggestion.start/900000)*900000))}`:`Start ${at(firstStep??new Date(Math.round(+simpleSuggestion.start/900000)*900000))}`}</span>{clear&&<span data-option-busy>{` · ${clear}`}</span>}</small>;}
+              return <small style={{display:'block',fontWeight:400}}><span data-suggest-start>{isFr?`Début ${fmtCardDT(firstStep??new Date(Math.round(+simpleSuggestion.start/900000)*900000),true)}`:`Start ${fmtCardDT(firstStep??new Date(Math.round(+simpleSuggestion.start/900000)*900000),false)}`}</span>{clear&&<span data-option-busy>{` · ${clear}`}</span>}</small>;}
             const cleared=simpleSuggestion.clearedAction;
             // Round 48 (8): the bake itself moved: the card says how it differs from the time asked ("Bake 15 min later").
             if(!cleared||/^mix|start/.test(cleared.id)||cleared.id==='bake'){
@@ -9693,7 +9694,8 @@ function FermentedSchedulePicker({ onPlanSearchingChange, starterLocationAnswere
               ? (()=>{const warm=formatDuration(Math.round((+simpleSuggestion.bake-+cleared.at)/900000)/4,isFr?'fr':'en');
                   return isFr?`Sortie du frigo à ${at(cleared.at)}, quand vous êtes libre · ${warmWords(+simpleSuggestion.bake-+cleared.at,warm)}`:`Out of the fridge at ${at(cleared.at)}, when you’re free · ${warmWords(+simpleSuggestion.bake-+cleared.at,warm)}`;})()
               // Round 55 (Montréal: "Lot 1 · Rabat 1 · jeu. 10 déc. · 17h56"): the option says when to knead, on the quarter hour.
-              : <>{isFr?'Pétrir':'Knead'} {at(new Date(Math.round(+simpleSuggestion.start/900000)*900000))}</>}</small>;
+              // Round 71 (owner): with its day ("Knead Fri 4:30pm").
+              : <>{isFr?'Pétrir':'Knead'} {dayClock(new Date(Math.round(+simpleSuggestion.start/900000)*900000),isFr?'fr':'en')}</>}</small>;
           })()}
           {simpleSuggestion.assistance?<small style={{display:'block',fontWeight:400}}>{isFr?`${simpleSuggestion.assistance} étape${simpleSuggestion.assistance>1?'s demandent':' demande'} quelqu’un sur place`:`${simpleSuggestion.assistance} step${simpleSuggestion.assistance>1?'s need':' needs'} someone at home`}</small>:null}
         </button>)}
@@ -10528,7 +10530,8 @@ function FermentedSchedulePicker({ onPlanSearchingChange, starterLocationAnswere
                   {on&&<span aria-hidden="true">{'✓ '}</span>}{label}
                 </button>
                 {on&&<button type="button" data-busy-edit={kind} aria-expanded={editOpen} aria-label={isFr?`Modifier les heures de ${kind==='sleep'?'Sommeil':'Journées en semaine'}`:`Edit hours for ${kind==='sleep'?'Asleep':'Weekday daytimes'}`} onClick={onEdit}
-                  style={{minHeight:44,minWidth:44,padding:'0 10px 0 6px',border:0,background:'transparent',font:'inherit',fontSize:16,color:'var(--terra)',cursor:'pointer'}}><span aria-hidden="true">✎</span></button>}
+                  // Round 71 (owner): a larger pencil, its target at least 48 × 44 px.
+                  style={{minHeight:44,minWidth:48,padding:'0 12px 0 6px',border:0,background:'transparent',font:'inherit',fontSize:22,color:'var(--terra)',cursor:'pointer'}}><span aria-hidden="true">✎</span></button>}
               </span>;
             const sleepOn=nights.length ? isAnyNightActive() : !!presetHours('sleep').enabled;
             const workAnswered=weekdayAnswered||!!loadProfile()?.weekdayAsked;

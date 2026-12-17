@@ -128,13 +128,14 @@ for(const locale of ['fr','en']){
   await expect(page.getByRole('region',{name:fr?'Vos moments clés':'Your key times',exact:true})).toHaveCount(0);
   await page.getByRole('button',{name:fr?'Générer ma recette':'Generate my recipe',exact:true}).tap();
   await expect.poll(async()=>(await stored(page))?.recipeGenerated).toBe(true);
-  // The yeast row keeps a spoon measure and its own help toggle, which holds the fresh-yeast equivalent.
-  const help=page.locator('[data-yeast-help]:visible').first();
-  // Round 42 (5): the row reads the spoon and a "?" (How to measure the yeast) that opens the help and the fresh yeast.
-  await expect(help).toHaveAttribute('aria-label',fr?'Comment mesurer la levure':'How to measure the yeast');
-  await expect(help.locator('xpath=..')).toContainText(fr?/c\. à café/:/tsp/);
+  // The yeast row keeps a spoon measure; round 71: the fresh-yeast equivalent is in the yeast sheet, opened from its name.
+  const help=page.locator('[data-yeast-type-open]:visible').first();
+  await expect(page.locator('.bh-recipe-output:visible').first()).toContainText(fr?/c\. à café/:/tsp/);
+  // A scripted scroll is undone by usePageTop until the reader's first scroll: mark it (custom-equipment.spec).
+  await page.evaluate(()=>window.dispatchEvent(new Event('touchmove')));
   await help.tap();
-  await expect(page.locator('[data-yeast-conversion]:visible').first()).toContainText(fr?/ou? ?[\d,]+\s?g de levure fraîche|[\d,]+\s?g de levure fraîche/:/[\d.]+\s?g fresh yeast/);
+  await expect(page.locator('[data-yeast-sheet] [data-yeast-option="fresh"]')).toContainText(fr?/[\d,]+\s?g/:/[\d.]+\s?g/);
+  await page.locator('[data-yeast-sheet-close]').tap();
   await page.locator('.bh-recipe-next:visible').getByRole('button',{name:fr?'Mes choix':'My choices'}).tap();await page.getByRole('button',{name:/^(Edit: |Modifier : )(Quantity|Quantité)$/}).tap();
   await quantity.fill('3');await quantity.blur();
   await actions(page).locator('[data-bh-forward]:visible').tap();
