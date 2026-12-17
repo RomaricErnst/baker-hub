@@ -18,7 +18,7 @@ async function startCustom(page){
  await page.locator('.bh-batch-actions').locator('[data-bh-forward]:visible').tap();
  await enterBakeTarget(page);
  await page.evaluate(()=>{const el=document.querySelector('[data-customize-link]');if(el){document.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true}));el.scrollIntoView({block:'center'});}});
- await page.getByRole('button',{name:/^Personnaliser ma fournée/}).tap();
+ await page.getByRole('button',{name:/^Personnaliser · /}).tap();
 }
 async function openCustomSection(page,label){
  // The bar opens "Your bake"; Custom answers sit in The basics and Customize (16 Nov 2026).
@@ -267,7 +267,7 @@ for(const mode of ['simple','custom'])for(const bread of [false,true]){
   await enterBakeTarget(page);
   if(mode==='custom'){
    await page.evaluate(()=>{const el=document.querySelector('[data-customize-link]');if(el){document.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true}));el.scrollIntoView({block:'center'});}});
-   await page.getByRole('button',{name:/^Personnaliser ma fournée/}).tap();
+   await page.getByRole('button',{name:/^Personnaliser · /}).tap();
    await expect(page.locator('#step-3:visible')).toBeVisible();
   }else{
    const generate=page.getByRole('button',{name:'Générer ma recette',exact:true});

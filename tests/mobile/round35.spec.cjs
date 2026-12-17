@@ -120,7 +120,7 @@ for(const lang of ['en','fr']){
    await generate(page,fr);
    expect((await stored(page)).yeastType).toBe('fresh');
    await page.locator('[data-recipe-choices], .bh-step-actions:visible .bh-back-action').first().tap();
-   await page.getByRole('button',{name:fr?/^Personnaliser ma fournée/:/^Customize my bake/}).first().tap();
+   await page.getByRole('button',{name:fr?/^Personnaliser · /:/^Customize · /}).first().tap();
    await expect.poll(async()=>(await stored(page))?.yeastType,{timeout:20000}).toBe('fresh');
    await expect.poll(async()=>(await stored(page))?.fridgeTemp,{timeout:10000}).toBe(4);
    await page.locator('.bh-step-actions:visible').getByRole('button',{name:L('Previous step','Étape précédente'),exact:true}).tap();

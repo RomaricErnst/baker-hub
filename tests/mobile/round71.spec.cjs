@@ -59,7 +59,7 @@ for(const lang of ['en','fr']){
   await expect(page.locator('[data-busy-chip="weekday"]')).toBeVisible();
   // (2) Customize: a quiet row directly under Generate (its place on phone screens: the next test).
   const cust=page.locator('[data-customize-link]');
-  await expect(cust).toHaveText(L('Customize my bake','Personnaliser ma fournée'));
+  await expect(cust).toHaveText(L(/^Customize · /,/^Personnaliser · /));
   expect(await cust.evaluate(el=>el.previousElementSibling?.hasAttribute('data-generate-recipe'))).toBe(true);
   expect((await cust.boundingBox()).height).toBeGreaterThanOrEqual(44);
   // A scripted scroll is undone by usePageTop until the reader's first scroll (custom-equipment.spec): mark it, so

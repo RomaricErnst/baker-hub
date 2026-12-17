@@ -23,7 +23,7 @@ test('Customize from the bake time: the clash is asked once, in a sheet, when th
  {/* Round 42 (3): the busy times are toggle chips. */for(const kind of ['weekday','sleep']){const chip=busy.locator(`[data-busy-chip="${kind}"]:visible`).first();if(await chip.count()&&await chip.getAttribute('aria-pressed')!=='true')await chip.tap();}}
  // The clash is not asked here: customizing defers it to the moment the recipe is created.
  await expect(page.locator('[data-simple-decision]:visible')).toHaveCount(0);
- await page.getByRole('button',{name:/^Customize my bake/}).tap();
+ await page.getByRole('button',{name:/^Customize · /}).tap();
  // Walk the Custom steps with their recommended values, choosing a poolish when offered.
  const finish=page.locator('[data-finetune-generate]');
  for(let i=0;i<14&&!(await finish.isVisible());i++){

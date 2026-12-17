@@ -170,7 +170,7 @@ for(const fr of [false,true]){
    await expect(bar.locator('[data-recipe-next]')).toHaveAccessibleName(L('Shopping list →','Liste de courses →'));
    expect(await fitsOneLine(bar.locator('[data-recipe-next]')),'Recipe button on one line').toBe(true);
    const add=page.locator('[data-add-fillings]:visible');
-   await expect(add).toHaveText(L('Choose toppings (optional)','Choisir les garnitures (facultatif)')); // round 45 (8)
+   await expect(add).toHaveText(L(/^(Choose toppings|Plan your pizzas|Plan your pizza party)/,/^(Choisir les garnitures|Prévoir vos pizzas|Organiser votre soirée pizza)/)); // round 45 (8); round 73 (3): by quantity
    await add.tap();
    await expect(page.locator('[data-skip-fillings]')).toHaveCount(0);
    const companion=page.locator('[data-companion-action]:visible');

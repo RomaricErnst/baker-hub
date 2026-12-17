@@ -132,7 +132,7 @@ for(const lang of ['en','fr']){
    for(const word of L(['Equipment and kitchen','Oven','Flour','Preferment','Yeast','To check'],['Équipement et cuisine','Four','Farine','Préferment','Levure','à vérifier']))
     await expect(page.getByText(word,{exact:true}).filter({visible:true})).toHaveCount(0);
    await expect(page.locator('[data-review-check]:visible')).toHaveCount(0);
-   await expect(page.locator('[data-mode-switch]:visible')).toHaveText(L('Customize my bake','Personnaliser ma fournée'));
+   await expect(page.locator('[data-mode-switch]:visible')).toHaveText(L(/^Customize · /,/^Personnaliser · /));
    await page.screenshot({path:test.info().outputPath(`r41-my-bake-${lang}.png`),fullPage:true});
    // Undo restores the recipe before the adjustment.
    await page.locator('[data-review-forward], .bh-back-action').filter({hasText:L('Back to Recipe','Retour à la recette')}).filter({visible:true}).first().tap();

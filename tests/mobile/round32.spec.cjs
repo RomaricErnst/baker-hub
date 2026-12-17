@@ -34,7 +34,7 @@ const overflow=page=>page.evaluate(()=>document.documentElement.scrollWidth-wind
    await time.fill('2026-12-05T19:00');await time.blur();
    await page.evaluate(()=>window.dispatchEvent(new Event('touchmove')));
    await page.locator('[data-customize-link]').evaluate(el=>el.scrollIntoView({block:'center'}));
-   await page.getByRole('button',{name:/^Customize my bake/}).tap();
+   await page.getByRole('button',{name:/^Customize · /}).tap();
    // Walk Custom, choosing the first option wherever a step waits for one, until the recipe is made.
    const create=page.getByRole('button',{name:/^Create my recipe/}).filter({visible:true});
    for(let i=0;i<20&&!(await create.count());i++){

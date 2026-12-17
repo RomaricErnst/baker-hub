@@ -37,7 +37,7 @@ test('compact navigation reaches every section above the footer and Custom keeps
  await (async()=>{const k=page.locator('[data-kitchen-slider]:visible');if(await k.count())await page.locator('.bh-batch-actions:visible [data-bh-forward]:visible').tap();})();
  const bakeDate=page.getByLabel('Date et heure de cuisson',{exact:true});
  await bakeDate.fill('2026-10-05T19:30');await bakeDate.blur();
- const customize=page.getByRole('button',{name:/^Personnaliser ma fournée/});
+ const customize=page.getByRole('button',{name:/^Personnaliser · /});
  await page.evaluate(()=>{const el=document.querySelector('[data-customize-link]');if(el){document.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true}));el.scrollIntoView({block:'center'});}});
  await customize.tap();
  const actions=page.locator('.bh-step-actions:visible');
