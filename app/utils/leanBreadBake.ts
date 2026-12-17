@@ -250,8 +250,8 @@ function leanBreadBakeOneLoad(styleKey: string, pieceWeightG: number, ovenType: 
         rack(lang),
       ] : [
         score(lang),
-        lang === 'fr' ? s(`Glissez ${it(lang)} sur ${surface(lang)}, versez une tasse d’eau bouillante dans la lèchefrite et refermez aussitôt`, 'un papier cuisson facilite l’enfournement ; retirez-le avec la lèchefrite')
-          : s(`Slide ${it(lang)} onto ${surface(lang)}, pour a cup of boiling water into the steam tray and close the door at once`, 'baking paper eases the transfer; pull it out with the steam tray'),
+        lang === 'fr' ? s(`Glissez ${it(lang)} sur ${surface(lang)}, versez une tasse d’eau bouillante dans la lèchefrite et refermez aussitôt`, 'un papier cuisson qui supporte cette chaleur facilite l’enfournement ; retirez-le vite après 5 min, porte aussitôt refermée (sinon, sans papier)')
+          : s(`Slide ${it(lang)} onto ${surface(lang)}, pour a cup of boiling water into the steam tray and close the door at once`, 'baking paper rated for this heat eases the transfer; slide it out quickly after 5 min and shut the door (else go without)'),
         lang === 'fr' ? s(`Cuisez ${steam} min avec la buée, puis retirez la lèchefrite`, 'la porte ouverte un instant laisse sortir le reste de vapeur')
           : s(`Bake ${steam} min with steam, then take the steam tray out`, 'opening the door for a moment lets the remaining steam out'),
         finish(lang, steam),
@@ -434,10 +434,10 @@ function leanBreadBakeOneLoad(styleKey: string, pieceWeightG: number, ovenType: 
       rack(lang),
     ] : [
       score(lang),
-      lang === 'fr' ? s(`Glissez ${it(lang)} sur ${surface(lang)}, versez une tasse d’eau bouillante dans la lèchefrite et refermez aussitôt`, 'un papier cuisson facilite l’enfournement ; retirez-le avec la lèchefrite')
-        : s(`Slide ${it(lang)} onto ${surface(lang)}, pour a cup of boiling water into the steam tray and close the door at once`, 'baking paper eases the transfer; pull it out with the steam tray'),
-      lang === 'fr' ? s(`Cuisez ${steam} min avec la buée, sans ouvrir la porte`, 'la buée garde la croûte souple pendant que le pain se développe')
-        : s(`Bake ${steam} min with steam, without opening the door`, 'steam keeps the crust supple while the loaf springs'),
+      lang === 'fr' ? s(`Glissez ${it(lang)} sur ${surface(lang)}, versez une tasse d’eau bouillante dans la lèchefrite et refermez aussitôt`, 'un papier cuisson qui supporte cette chaleur facilite l’enfournement ; retirez-le vite après 5 min, porte aussitôt refermée (sinon, sans papier)')
+        : s(`Slide ${it(lang)} onto ${surface(lang)}, pour a cup of boiling water into the steam tray and close the door at once`, 'baking paper rated for this heat eases the transfer; slide it out quickly after 5 min and shut the door (else go without)'),
+      lang === 'fr' ? s(`Cuisez ${steam} min avec la buée, sans ouvrir la porte sauf pour le papier`, 'la buée garde la croûte souple pendant que le pain se développe')
+        : s(`Bake ${steam} min with steam, opening the door only for the paper`, 'steam keeps the crust supple while the loaf springs'),
       lang === 'fr' ? s(`Retirez la lèchefrite, baissez à ${setting(lang, 230, 210)} et poursuivez ${fr(low - steam, high - steam)}`, `${total(lang)} ; ${done(lang)}`)
         : s(`Take the steam tray out, lower the oven to ${setting(lang, 230, 210)} and bake ${en(low - steam, high - steam)} more`, `${total(lang)}; ${done(lang)}`),
       rack(lang),

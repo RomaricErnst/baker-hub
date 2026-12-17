@@ -8,6 +8,7 @@ import { splitStepWhy, splitLineWhy } from '../utils/stepWhy';
 import { flourProductName } from '../lib/flourGuidance';
 import { prefermentFlourByPart } from '../utils/recipeStages';
 import { formatCountdown, formatDuration, formatPlanDuration } from '../utils/duration';
+import StarterDestinations, { type StarterDestination } from './StarterDestinations';
 import { starterBuild, starterFeedLabelFor } from '../utils/starterBuild';
 import BottomActions from './BottomActions';
 import JourneyCompletion, { type CompletionActions } from './JourneyCompletion';
@@ -18,7 +19,7 @@ import { Fragment, useState, useReducer, useRef, useEffect, useLayoutEffect, use
 import { useTranslations, useLocale } from 'next-intl';
 import { poolishCoolingAt } from '../utils/poolishCoolingAt';
 import { foldActionLabel } from '../utils/scheduleAvailability';
-import { type ScheduleResult, formatPlanTime, finalProofWindow } from '../utils';
+import { type ScheduleResult, formatPlanTime, formatTime, finalProofWindow } from '../utils';
 import { breadCoolingRange, SERVED_WARM_BREADS } from '../utils/servingTime';
 import { buildMaestroContext, maestroStepWhen, maestroWhen } from '../utils/maestroContext';
 import { pieceWeightG } from '../utils/doughAllowance';
@@ -66,6 +67,8 @@ interface BakeGuideProps extends WaterSettingsProps, CompletionActions {
   onStarterFed?:(event:StarterEvent)=>void;
   /** A feed done at a time the baker gives (a late tap's "Done just now", or "Different time?"). */
   onStarterFedAt?:(event:StarterEvent,at:number)=>void;
+  /** Round 72 (1): "I'm starting now" on the preview's first step; `done` records it the step's own way (a feed, a tick). */
+  onStartNow?:(request:{kind:'preferment'|'mix'|'feed'|'other';plannedAt:number;event?:StarterEvent;done:()=>void})=>void;
   /** Round 53: the recorded feeds (amounts as done, the time given, the mix a late feed kept). */
   starterFeedRecords?:{plannedAt:number;actualAt:number;stated?:boolean;seed?:number;flour?:number;mixKept?:number}[];
   /** The mix done at a time the baker gives (round 26: a late tap's "Done just now"). */
@@ -129,7 +132,6 @@ interface BakeGuideProps extends WaterSettingsProps, CompletionActions {
   onPrepareFillings?: () => void;
   simpleMode?: boolean;
   /** Round 71 (6): a Simple pizza in the assumed home oven: the preheat step's one quiet way to Customize. */
-  ovenCustomize?: () => void;
   addSeeds?: boolean;
   phase?: 'preparation' | 'cooking';
   active?: boolean;
@@ -170,7 +172,7 @@ interface BakeGuideProps extends WaterSettingsProps, CompletionActions {
   sharedOven?: { at: number; after: string } | null;
   /** Another live sourdough bake builds its levain from the same feed (sharedStarterFeedFor, round 7 B5): the
    *  pre-mix feed is sized for both and says so once ("Feed 1:2:2 for both bakes · 180 g: …"). */
-  sharedStarterFeed?: { at: number; line: string; seed: number; flour: number; water: number; ratio: number; jarNeed?: { mid: number; max: number } } | null;
+  sharedStarterFeed?: { at: number; seed: number; flour: number; water: number; ratio: number; jarNeed?: { mid: number; max: number }; dests?: StarterDestination[] } | null;
   /** Round 66: the jar follows another bake until its mix (jarHandoverFor): its feeds before then, with that bake's amounts. */
   jarSteps?: { before: number; need: { mid: number; max: number } } | null;
   onMixTimeChange?: (at: number) => void;
@@ -496,7 +498,7 @@ const LANDING_OPEN_AHEAD_MS = 2 * 3600000;
 
 // ── Step card ────────────────────────────────────────
 function StepCard({
-  number, displayNumber = number, icon, title, previewStart = false, time, duration, open, done, overview = false, onToggle, onDone, children, divRef, final = false, completeLabel, batchCompletion = false, preview = false, onReturnCurrent, onPrevious, onNext, hidden = false, stepPhase = 'preparation', after, previousLabel, nextLabel, passive = false, overviewNote, noteClosedOnly = false, mark, anchor = false, action, held = false, finishLeadH, lateMixAfterH, doneAt, doneStated = false, doneReplacesTime = false, onDoneTimeChange, until, onDoneAt, folded = false, lateQuestion,
+  number, displayNumber = number, icon, title, previewStart = false, onStartNow, exactTime = false, time, duration, open, done, overview = false, onToggle, onDone, children, divRef, final = false, completeLabel, batchCompletion = false, preview = false, onReturnCurrent, onPrevious, onNext, hidden = false, stepPhase = 'preparation', after, previousLabel, nextLabel, passive = false, overviewNote, noteClosedOnly = false, mark, anchor = false, action, held = false, finishLeadH, lateMixAfterH, doneAt, doneStated = false, doneReplacesTime = false, onDoneTimeChange, until, onDoneAt, folded = false, lateQuestion,
 }: {
   number: number; displayNumber?: number; icon: React.ReactNode; title: string; overview?: boolean; totalSteps?: number;
   externalProgress?: boolean; hidden?: boolean; stepPhase?: 'preparation' | 'cooking'; previousLabel?: string; nextLabel?: string;
@@ -527,6 +529,10 @@ function StepCard({
   onDoneAt?: (at: number) => void;
   /** The preview's first step: one quiet "Start now" that records the start at the tap (owner, 16 Dec 2026). */
   previewStart?: boolean;
+  /** Round 72 (1): the page judges "I'm starting now" (keep, revised plan, or too early) before anything is recorded. */
+  onStartNow?: () => void;
+  /** Round 72 (4): several mixer batches: the engine's own minutes (the quarter grid hid the second batch). */
+  exactTime?: boolean;
   /** The mix's own length (hours): a late "Done just now" ends the mix at the tap (round 28, H1). */
   finishLeadH?: number;
   /** Round 55: a mix that starts with an autolyse is asked about this many hours after its start. */
@@ -549,7 +555,10 @@ function StepCard({
     if (at === undefined) { if (stepTimes.times.delete(number)) stepTimes.bump(); return; }
     if (stepTimes.times.get(number) !== at) { stepTimes.times.set(number, at); stepTimes.bump(); }
   });
-  duration = shownDuration(number, time, duration, stepTimes);
+  if (!exactTime) duration = shownDuration(number, time, duration, stepTimes);
+  const clockOf = (d: Date) => exactTime ? formatClock(d, locale) : formatPlanClock(d, locale);
+  const timeOf = (d: Date) => exactTime ? formatTime(d, locale) : formatPlanTime(d, locale);
+  const durationOf = (h: number) => exactTime ? formatDuration(h, fr ? 'fr' : 'en') : formatPlanDuration(h, fr ? 'fr' : 'en');
   const TitleContainer = overview ? 'button' : 'div';
   const lineMap = useContext(PrepLineCtx);
   const line = overview ? lineMap?.get(number) ?? null : null;
@@ -616,7 +625,7 @@ function StepCard({
          style={{ width: '100%', display: 'flex', gap: 8, alignItems: 'center', minHeight: 44, padding: '8px 0', border: 0, background: 'transparent', textAlign: 'left', cursor: 'pointer', color: D.char }}>
         <span style={{ flex: 1, minWidth: 0, display: 'flex', gap: 6, alignItems: 'baseline', fontSize: 15 }}>
           <strong style={{ fontWeight: done ? 500 : 600, color: done ? D.ash : D.char, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', minWidth: 0 }}>{title}</strong>
-          <span style={{ flex: '0 0 auto', fontSize: 14, color: D.smoke, whiteSpace: 'nowrap' }}>{time && !(done && doneReplacesTime && doneAt) ? `· ${formatPlanClock(time, locale)}` : ''}{done ? <span style={{ color: D.sage }}>{` · ${fr ? 'Terminé' : 'Done'}`}{doneAt && doneStated ? ` ${formatClock(new Date(doneAt), locale)}` : ''}</span> : null}</span>
+          <span style={{ flex: '0 0 auto', fontSize: 14, color: D.smoke, whiteSpace: 'nowrap' }}>{time && !(done && doneReplacesTime && doneAt) ? `· ${clockOf(time)}` : ''}{done ? <span style={{ color: D.sage }}>{` · ${fr ? 'Terminé' : 'Done'}`}{doneAt && doneStated ? ` ${formatClock(new Date(doneAt), locale)}` : ''}</span> : null}</span>
         </span>
         <span aria-hidden="true">{'›'}</span>
       </TitleContainer> :
@@ -629,7 +638,7 @@ function StepCard({
           <strong role={overview?undefined:'heading'} aria-level={overview?undefined:2} style={{ display: 'block', fontSize: overview ? 15 : 22, fontFamily: 'inherit', fontWeight: overview && !nextAction && !done ? (passive ? 500 : 600) : 700, lineHeight:1.2 }}>{title}{overview && mark && !done && ' '}{overview && mark && !done && <span className="bh-step-mark" data-step-mark={mark}>{mark === 'now' ? (fr ? 'Maintenant' : 'Now') : (fr ? 'Ensuite' : 'Next')}</span>}</strong>
           {time && <span style={{ display: 'block', marginTop: 4, fontSize: 14, color: D.smoke }}>
             {/* Inside a step its own time is the one to read at a glance. */}
-            <strong style={nextAction ? { fontWeight: 700, color: D.terra } : overview ? { fontWeight: 400 } : { fontSize: 16, fontWeight: 700, color: 'var(--char)' }}>{until && +until > +time ? `${formatPlanTime(time, locale).replace(/\s*\S+$/, '')} ${clockRange(roundToQuarter(time), roundToQuarter(until), locale)}` : formatPlanTime(time, locale)}</strong>{duration && !(until && +until > +time) ? ` · ${overview ? (passive ? (fr ? 'repos ' : 'rest ') : (fr ? 'durée ' : 'duration ')) : ''}${formatPlanDuration(duration, fr ? 'fr' : 'en')}` : ''}
+            <strong style={nextAction ? { fontWeight: 700, color: D.terra } : overview ? { fontWeight: 400 } : { fontSize: 16, fontWeight: 700, color: 'var(--char)' }}>{until && +until > +time ? `${formatPlanTime(time, locale).replace(/\s*\S+$/, '')} ${clockRange(roundToQuarter(time), roundToQuarter(until), locale)}` : timeOf(time)}</strong>{duration && !(until && +until > +time) ? ` · ${overview ? (passive ? (fr ? 'repos ' : 'rest ') : (fr ? 'durée ' : 'duration ')) : ''}${durationOf(duration)}` : ''}
           </span>}
           {overview && overviewNote && !(open && noteClosedOnly) && <span style={{display:'block',fontSize:14,lineHeight:1.5,color:D.terra,marginTop:4}}>{overviewNote}</span>}
           {/* A tick never states a time the baker did not give (18 Nov 2026 retention round 4, owner's design). */}
@@ -649,7 +658,7 @@ function StepCard({
         {/* "Step done" near the top of the open step, full size (round 26, B1.5: an 18 px box below long panels was
             missed, and the one tapped belonged to whatever step had opened). The bottom bar keeps back and forward only. */}
         {/* Round 46 (B, D4): a wait has nothing to tick; a step opened early keeps a plain tick (never blocked). */}
-        {planPreview && previewStart && !done && (action ?? !passive) && <button type="button" data-preview-start onClick={() => { const t = Date.now(); if (onDoneAt) onDoneAt(t); else onDone(); }} style={{ ...SECONDARY_CTA, width: 'auto', minHeight: 44, padding: '8px 14px', margin: '-4px 0 12px' }}>{fr ? 'Commencer maintenant' : 'Start now'}</button>}
+        {planPreview && previewStart && !done && (action ?? !passive) && <button type="button" data-preview-start onClick={() => { if (onStartNow) { onStartNow(); return; } const t = Date.now(); if (onDoneAt) onDoneAt(t); else onDone(); }} style={{ ...SECONDARY_CTA, width: 'auto', minHeight: 44, padding: '8px 14px', margin: '-4px 0 12px' }}>{fr ? 'Je commence maintenant' : 'I’m starting now'}</button>}
         {!preview && !planPreview && !batchCompletion && !held && !lateHere && (action ?? !passive) && lateAsk === null && !earlyAsk && <label data-step-done data-step-done-plain={early || undefined} className="bh-step-done" style={early ? {display:'inline-flex',alignItems:'center',gap:10,fontSize:15,fontWeight:400,minHeight:44,padding:0,margin:'-4px 0 12px',border:0,background:'transparent',color:D.ash,cursor:'pointer'} : {display:'inline-flex',alignItems:'center',gap:10,fontSize:15,fontWeight:600,minHeight:44,padding:'0 14px',margin:'-4px 0 12px',border:`1.5px solid ${done ? D.sage : D.border}`,borderRadius:12,background:'var(--card, #fff)',color:D.char,cursor:'pointer'}}>
               <input type="checkbox" checked={done} onChange={tap} title={done ? (fr ? 'Annuler cette étape' : 'Undo this step') : (fr ? 'Marquer comme terminée' : 'Mark as completed')} style={{width:22,height:22,margin:0,accentColor:D.terra}}/>
               {fr ? 'Étape faite' : 'Step done'}
@@ -1060,7 +1069,7 @@ const TERM_TO_STEPID: Record<string, string> = {
   stretch_bake:      'open',
 };
 
-export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterFeed,jarSteps,onStarterFed, onStarterFedAt, onMixDoneAt, openMixRequest, openAtRequest, onStarterUnfed, starterFedTimes, starterFeedRecords, mixingMade,onMixComplete,preparationMade, onPreparationComplete,
+export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterFeed,jarSteps,onStarterFed, onStarterFedAt, onStartNow, onMixDoneAt, openMixRequest, openAtRequest, onStarterUnfed, starterFedTimes, starterFeedRecords, mixingMade,onMixComplete,preparationMade, onPreparationComplete,
   onSave,onShare,onRepeat,resultNotes,onResultNotesChange,sessionSaved,onBakedChange,completionEnabled=true,
   schedule, mixerType, styleKey, kitchenTemp, fridgeTemp = 4, measuredWaterTemp, onMeasuredWaterTempChange, waterMethod, onWaterMethodChange, spiralIceConfirmed, onSpiralIceConfirmedChange, mixingBatches, mixerCapacityG, onMixingBatchesChange, waterSource = 'room', onWaterSourceChange, numItems,
   prefermentType, oil, hydration, ovenType, ovenConstruction, prefStartTime, feedTime, starterEvents,
@@ -1069,7 +1078,7 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
   usingPeak2 = false, planningMode = 'last_fed',
   feedRatio = 1, starterLocation = 'rt',
   units, locale,
-  afterSteps, onBackToRecipe, backSection, onOverviewChange, onNavigateToPizzaParty, pizzaActionLabel, pizzasChosen, onNavigateToFillings, fillingsActionLabel, onPrepareFillings, recipe, simpleMode, ovenCustomize, addSeeds,
+  afterSteps, onBackToRecipe, backSection, onOverviewChange, onNavigateToPizzaParty, pizzaActionLabel, pizzasChosen, onNavigateToFillings, fillingsActionLabel, onPrepareFillings, recipe, simpleMode, addSeeds,
   phase, active = true, onClockStep, onNavigateToCooking, onStepCount, maestroFacts, onNavigateToPreparation, progressTarget, pizzaDiameterCm, trayCm, onStarterCheck,
   progressScope, previousNote, mixDoneAt, prefDoneAt, mixDoneStated, prefDoneStated, bakeEnd, onMixTimeChange, onPrefTimeChange,
   lineBlocks, linePreferment, onRate,
@@ -1473,11 +1482,16 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
   // so "6:15pm · 1 h" ends where the bulk begins (7:15pm); it read "1 h 15" (an unrounded 62 min shown up to the quarter).
   const autolyseCardStart = showAutolyseStart ? (autolyseAction?.at ?? new Date(+displayedMixTime - (preMixAutolyse + 2 * (schedule.mixingBatches ?? 1)) * 60000)) : null;
   const autolyseCardHours = autolyseCardStart ? Math.max(0.25, (+displayedMixTime + (displayedMixDuration ?? 0) * 3600000 - +roundToQuarter(autolyseCardStart)) / 3600000) : 0;
-  const mixingOverviewNote = batch && batch.count > 1 ? (l === 'fr' ? `${batch.count} pétrissées à la suite` : `${batch.count} consecutive batches`) : undefined;
-  const serialMixNote = batch && batch.count > 1 ? <p>{l === 'fr' ? 'Faites les pétrissées l’une après l’autre. La première commence à lever pendant que vous pétrissez la suivante ; les horaires comptent à partir de la première.' : 'Mix the batches one after the other. The first starts rising while you mix the next; the times count from the first.'}</p> : null;
+  // Round 72 (4): several mixer batches show the engine's own minutes (each batch's start, the rise after the last, each
+  // lot's fold): on the quarter grid two 8-minute batches read "4:30pm · 15 min", the rise 4:45pm and both folds 5:00pm.
+  const batchTimes = (schedule.batchMixWindows?.length ?? 0) > 1;
+  const mixingOverviewNote = batch && batch.count > 1 ? (batchTimes
+    ? `${l === 'fr' ? `${schedule.batchMixWindows!.length} pétrissées` : `${schedule.batchMixWindows!.length} batches`} · ${schedule.batchMixWindows!.map(w => formatClock(w.start, _fmtLocale)).join(', ')}`
+    : (l === 'fr' ? `${batch.count} pétrissées à la suite` : `${batch.count} consecutive batches`)) : undefined;
+  const serialMixNote = batch && batch.count > 1 ? <p>{l === 'fr' ? 'Faites les pétrissées l’une après l’autre. La première commence à lever pendant que vous pétrissez la suivante.' : 'Mix the batches one after the other. The first starts rising while you mix the next.'}</p> : null;
   const bgPoolishG = batch?.portion.preferment || null;
   // The bake's own numbers for Maestro (one builder with Pizza Party's box, `buildMaestroContext`).
-  const maestroBuilt = buildMaestroContext({ recipe, schedule, styleKey, numItems, hydration, kitchenTemp, prefermentType, ovenType, locale: l, units: u, measure, starterSteps: starterEvents });
+  const maestroBuilt = buildMaestroContext({ recipe, schedule, styleKey, numItems, hydration, kitchenTemp, prefermentType, ovenType, locale: l, units: u, measure, starterSteps: starterEvents, sharedFeed: sharedStarterFeed?.dests ? { total: sharedStarterFeed.seed + sharedStarterFeed.flour + sharedStarterFeed.water, dests: sharedStarterFeed.dests } : null });
   const maestroRecipeContext = maestroBuilt && maestroFacts ? `${maestroBuilt}\n${maestroFacts}` : maestroBuilt;
   const maestroBase: MaestroBase = { styleKey, kitchenTemp, prefermentType, locale: locale ?? 'en', ovenType, recipeContext: maestroRecipeContext };
 
@@ -1559,6 +1573,9 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
   // This batch's share of the reserve (the whole reserve with one batch), never more than the liquid water poured.
   const batchReserve = reserveWater && bgMainWater != null && recipeMixingWater > 0 ? Math.round((recipe?.waterReserve ?? 0) * bgMainWater / recipeMixingWater) : 0;
   const firstWater = liquidWater != null ? liquidWater - Math.min(batchReserve, liquidWater) : null;
+  // Round 72 (8): batches of different water ("306 g" and "305 g") each split their own (the instruction read 268 + 38 for both).
+  const batchReserveOf = (water: number) => reserveWater && recipeMixingWater > 0 ? Math.min(water, Math.round((recipe?.waterReserve ?? 0) * water / recipeMixingWater)) : 0;
+  const unevenBatchWater = reserveWater && !directIceMix && !!batchPortions && new Set(batchPortions.map(p => p.water)).size > 1;
   // Round 48 (3): with Cups on, every gram amount in a step carries its volume: "271 g (≈ 1 cup + 2 tbsp)".
   const withCups = (g: number, kind: 'water' | 'flour' | 'starter') => {
     const w = displayWeight(g, u, l);
@@ -1573,7 +1590,7 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
   const flourWaterLine = (rest: string) => {
     const flourFr = withSugar ? 'la farine et le sucre' : 'la farine', flourEn = withSugar ? 'the flour and sugar' : 'the flour';
     if (!reserveWater) return l === 'fr' ? `Mélangez ${withSugar ? 'la farine, le sucre' : 'la farine'} et l’eau${rest}.` : `Mix ${withSugar ? 'the flour, sugar' : 'the flour'} and water${rest}.`;
-    if (firstWater == null || keptWater == null || keptWater <= 0) return l === 'fr' ? `Mélangez ${flourFr} avec l’eau 1${rest} ; gardez l’eau 2 de côté.` : `Mix ${flourEn} with Water 1${rest}; keep Water 2 aside.`;
+    if (firstWater == null || keptWater == null || keptWater <= 0 || unevenBatchWater) return l === 'fr' ? `Mélangez ${flourFr} avec l’eau 1${rest} ; gardez l’eau 2 de côté.` : `Mix ${flourEn} with Water 1${rest}; keep Water 2 aside.`;
     return l === 'fr'
       ? `Mélangez ${flourFr} avec ${waterAmount(firstWater)} de l’eau${directIceMix ? ' liquide' : ' préparée'} (eau 1) ; gardez les ${waterAmount(keptWater)} restants de côté (eau 2)${rest}.`
       : `Mix ${flourEn} with ${waterAmount(firstWater)} of the ${directIceMix ? 'liquid' : 'prepared'} water (Water 1); keep the other ${waterAmount(keptWater)} aside (Water 2)${rest}.`;
@@ -1958,6 +1975,9 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
       onToggle: () => { if (shownInList && currentStep === 0 && overviewOpens(s)) { pinnedOpen.current = 0; setOpenRow(-1); } else navigateGuideStep(s); },
       // A timed action tapped late asks which it was (round 26, B1.2); the time the baker gives is recorded as stated.
       previewStart: s === previewFirstStep,
+      // Round 72 (1): "I'm starting now" asks the page first: a plan that still holds is kept and the start recorded; a plan
+      // that must change is shown first; a start too early for this bake keeps the plan unless the baker asks for another.
+      onStartNow: s === previewFirstStep && onStartNow ? () => onStartNow({ kind: starterFeed ? 'feed' : firstAction ? 'preferment' : mixing && onMixComplete ? 'mix' : 'other', plannedAt: previewFirstAt, event: starterFeed, done: () => { const at = Date.now(); if (starterFeed && onStarterFedAt) onStarterFedAt(starterFeed, at); else if (!doneSteps.has(s)) { const next = new Set(doneSteps); next.add(s); setDoneSteps(next); saveProgress(next); } } }) : undefined,
       onDoneAt: (() => {
         const record = actionDone ? undefined
           : starterFeed && onStarterFedAt ? (at: number) => onStarterFedAt(starterFeed, at)
@@ -2390,13 +2410,14 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
           {record?.mixKept !== undefined && <p data-mix-stays style={{ margin: '0 0 8px', fontSize: 15, color: D.char }}>{l === 'fr' ? `Pétrissage toujours à ${formatPlanClock(new Date(record.mixKept), _fmtLocale)}` : `Mix stays at ${formatPlanClock(new Date(record.mixKept), _fmtLocale)}`}</p>}
           <Section icon="" title={t('sectionTitles.whatToDo')}>
             <Steps items={feeding ? [
-              ...(shared ? [{bold: shared.line, note: ''}] : []),
               {bold: l === 'fr' ? `Délayez ${displayWeight(eventSeed,u,l)} de levain dans ${displayWeight(eventPart,u,l)} d’eau, puis incorporez ${displayWeight(eventPart,u,l)} de farine.` : `Mix ${displayWeight(eventSeed,u,l)} starter, ${displayWeight(eventPart,u,l)} flour and ${displayWeight(eventPart,u,l)} water.`, note: `1:${eventRatio}:${eventRatio}`+(measure === 'noScale' ? feedCups(eventSeed, eventPart) : '')},
               {bold: l === 'fr' ? 'Couvrez le récipient et marquez le niveau.' : 'Cover the container and mark the level.', note: l === 'fr' ? `Laissez à ${displayTemp(kitchenTemp, u, l)}.` : `Keep at ${displayTemp(kitchenTemp, u, l)}.`},
               // Round 63 (item 9): on the last feed before mixing, once its time has come, the three choices below replace
               // the note "The next time is a guide: check the starter."
               {bold: l === 'fr' ? 'Attendez une nette montée, des bulles et un dessus encore bombé avant utilisation.' : 'Wait for a clear rise, bubbles and a still-domed top before use.', note: starterCheckHere(event) ? '' : (l === 'fr' ? 'Le créneau suivant reste indicatif : vérifiez le levain.' : 'The next time is a guide: check the starter.')},
             ] : [{bold: event.kind === 'fridge_in' ? (l === 'fr' ? 'Couvrez le récipient et placez le levain au réfrigérateur.' : 'Cover the container and put the starter in the fridge.') : (l === 'fr' ? 'Sortez le récipient et laissez-le couvert à température ambiante.' : 'Take the container out and leave covered at room temperature.'), note: event.kind === 'fridge_in' ? displayTemp(fridgeTemp, u, l) : displayTemp(kitchenTemp, u, l)}]} />
+            {/* Round 72 (2): where this shared feed goes, the Recipe's own list (it read "408 g: 204 g for the loaves …" here). */}
+            {shared?.dests && <StarterDestinations dests={shared.dests} amount={g => `${g} g`}/>}
           </Section>
 
           {starterCheckHere(event) && <StarterCheck fr={l === 'fr'} onAdjust={onStarterCheck!} />}
@@ -2584,7 +2605,7 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
 
       {/* ── STEP: Mix Dough ─────────────────────────── */}
       <StepCard number={n()} {...sc(true)} icon={<IconMix />} title={showAutolyseStart?(simpleMode?(l==='fr'?'Mélangez farine et eau, repos 30 min':'Mix flour and water, rest 30 min'):(l==='fr'?'Autolyse puis pétrissage':'Autolyse, then mixing')):t('stepTitles.mixDough')}
-        time={showAutolyseStart?(autolyseAction?.at??new Date(+displayedMixTime-(preMixAutolyse+2*(schedule.mixingBatches??1))*60000)):displayedMixTime} duration={showAutolyseStart?autolyseCardHours:displayedMixDuration} overviewNote={preMixAutolyse?<span>{recipe?.sourdough?(l==='fr'?'Levain et sel à ':'Starter and salt at '):(l==='fr'?'Levure et sel à ':'Yeast and salt at ')}{formatPlanTime(displayedMixTime,_fmtLocale)}</span>:mixingOverviewNote} accent={D.ash}>
+        time={showAutolyseStart?(autolyseAction?.at??new Date(+displayedMixTime-(preMixAutolyse+2*(schedule.mixingBatches??1))*60000)):displayedMixTime} duration={showAutolyseStart?autolyseCardHours:displayedMixDuration} exactTime={batchTimes&&!showAutolyseStart} overviewNote={preMixAutolyse?<span>{recipe?.sourdough?(l==='fr'?'Levain et sel à ':'Starter and salt at '):(l==='fr'?'Levure et sel à ':'Yeast and salt at ')}{formatPlanTime(displayedMixTime,_fmtLocale)}</span>:mixingOverviewNote} accent={D.ash}>
 
         {serialMixNote}
         {preMixAutolyse>0&&(schedule.mixingBatches??1)>1&&<p>{l==='fr'?'Avant la première pétrissée, préparez la farine et l’eau de chaque pétrissée dans un récipient séparé : comptez 2 min par pétrissée, puis couvrez au moins 30 min. Les pétrissées suivantes restent couvertes en attendant leur pétrissage. N’ajoutez leur levure ou levain et leur sel qu’à leur tour.':'Before the first mix, combine each batch’s flour and water in a separate container: allow 2 minutes per batch, then cover for at least 30 minutes. Later batches stay covered until their mixing turn. Add their yeast or starter and salt only at that turn.'}</p>}
@@ -2637,6 +2658,10 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
           ];
           // Equal portions read as one list; uneven ones as a small table, one column per batch.
           const table = portions.length > 1 && rows.some(row => row.values.some(v => v !== row.values[0]));
+          // Round 72 (8): uneven batches give each batch's own Water 1 and Water 2, adding up to that batch's water.
+          if (table && unevenBatchWater) { const w = rows.findIndex(row => row.key === 'water');
+            if (w >= 0) rows.splice(w, 1, ...[0, 1].map(part => ({ key: `water${part + 1}`, label: l === 'fr' ? `Eau ${part + 1}` : `Water ${part + 1}`, grams: 0,
+              values: portions.map(p => { const kept = batchReserveOf(p.water); return displayWeight(part ? kept : p.water - kept, u, l); }) }))); }
           const title = portions.length < 2 ? (l === 'fr' ? 'À incorporer' : 'Use now')
             : table ? (l === 'fr' ? `Par pétrissée · ${portions.length} pétrissées` : `Per batch · ${portions.length} batches`)
             : (l === 'fr' ? `Pour chaque pétrissée · ${portions.length} pétrissées` : `For each batch · ${portions.length} batches`);
@@ -2644,7 +2669,7 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
           return <Section icon="" title={title}>
           <div data-batch-amounts={table ? 'table' : 'list'} style={{overflowX:'auto'}}>
           {table && <div style={{display:'flex',justifyContent:'space-between',gap:12,fontSize:13,color:D.smoke}}><span>{l === 'fr' ? 'Pétrissée' : 'Batch'}</span><span style={{display:'flex',gap:8}}>{portions.map((_,i) => <span key={i} style={cell}>{i + 1}</span>)}</span></div>}
-          {rows.map(row => <Fragment key={row.key}><div style={{display:'flex',justifyContent:'space-between',gap:12}}><span>{row.label}</span>{table ? <span style={{display:'flex',gap:8}}>{row.values.map((v,i) => <strong key={i} style={cell}>{v}</strong>)}</span> : <span style={{textAlign:'right'}}><strong>{row.values[0]}</strong>{row.sub && <span data-use-now-vol style={{display:'block',fontSize:13,color:D.smoke}}>{row.sub}</span>}</span>}</div>{row.key==='water' && waterHelp}{row.key==='yeast' && yeastHelp(row.grams, !row.sub && !noScale)}</Fragment>)}
+          {rows.map(row => <Fragment key={row.key}><div style={{display:'flex',justifyContent:'space-between',gap:12}}><span>{row.label}</span>{table ? <span style={{display:'flex',gap:8}}>{row.values.map((v,i) => <strong key={i} style={cell}>{v}</strong>)}</span> : <span style={{textAlign:'right'}}><strong>{row.values[0]}</strong>{row.sub && <span data-use-now-vol style={{display:'block',fontSize:13,color:D.smoke}}>{row.sub}</span>}</span>}</div>{(row.key==='water' || row.key==='water1') && waterHelp}{row.key==='yeast' && yeastHelp(row.grams, !row.sub && !noScale)}</Fragment>)}
           </div>
           {recipe && largeManualDough(recipe.totalDough, mixerType, batch.count, mixerCapacityG) && <p data-large-dough-note>{l === 'fr'
             ? 'Trop pour votre saladier ? Pétrissez-la en deux moitiés, l’une après l’autre.'
@@ -2665,7 +2690,7 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
             {bold:mixerType==='no_knead'?(l==='fr'?'Arrêtez une fois homogène. Couvrez ; les repos et rabats prévus développeront la pâte.':'Stop once combined. Cover; scheduled rests and folds develop the dough.'):styleKey==='pain_seigle'?(l==='fr'?'Mélangez jusqu’à homogénéité ; le seigle reste collant.':'Mix until evenly combined; rye dough remains sticky.'):mixerType==='hand'?(l==='fr'?'Pétrissez à la main jusqu’à une pâte lisse et souple.':'Knead by hand until smooth and stretchy.'):mixerType==='stand'?(l==='fr'?`Pétrissez à vitesse lente (vitesse 2 sur un KitchenAid) jusqu’à une pâte lisse et souple, environ ${kneadMinFor('stand',styleKey)} min.`:`Knead on a low speed (speed 2 on a KitchenAid) until smooth and stretchy, about ${kneadMinFor('stand',styleKey)} min.`):(l==='fr'?'Pétrissez jusqu’à une pâte lisse et souple, à une vitesse « pâte » de votre pétrin.':'Knead until smooth and stretchy, at a dough speed your mixer allows.'),note:''},
             // Round 57 (1): Water 2 once the dough has some strength (The Perfect Loaf: after the gluten has begun to
             // develop, slowly; leave it out if the dough is wet, slack and sloppy).
-            ...(reserveWater&&keptWater!=null&&keptWater>0?[{bold:l==='fr'?`Réserve d’eau · ${waterAmount(keptWater)}`:`Reserve · ${waterAmount(keptWater)}`,note:'',ask:(l==='fr'?[['Lisse et elle se tient ?','Incorporez-la petit à petit en pétrissant, chaque ajout absorbé avant le suivant.'],['Molle et collante ?','N’ajoutez pas la réserve.']]:[['Smooth and holds its shape?','Knead it in a little at a time, letting each addition absorb first.'],['Slack and sticky?','Leave the reserve out.']]) as [string,string][]}]:[]),
+            ...(reserveWater&&keptWater!=null&&keptWater>0?[{bold:unevenBatchWater?(l==='fr'?'Réserve d’eau · eau 2':'Reserve · Water 2'):l==='fr'?`Réserve d’eau · ${waterAmount(keptWater)}`:`Reserve · ${waterAmount(keptWater)}`,note:'',ask:(l==='fr'?[['Lisse et elle se tient ?','Incorporez-la petit à petit en pétrissant, chaque ajout absorbé avant le suivant.'],['Molle et collante ?','N’ajoutez pas la réserve.']]:[['Smooth and holds its shape?','Knead it in a little at a time, letting each addition absorb first.'],['Slack and sticky?','Leave the reserve out.']]) as [string,string][]}]:[]),
             ...(oil>0?[{bold:l==='fr'?'Ajoutez l’huile mesurée en dernier et pétrissez jusqu’à absorption.':'Add the measured oil last and mix until absorbed.',note:''}]:[]),
           ]}/>
         </Section>
@@ -2745,7 +2770,7 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
       {/* ── STEP: Bulk Fermentation ──────────────────── */}
       {/* Round 13 (item 7): a rise of a few minutes before dividing (a fast dough, B3's 0.5 %) is not its own step. */}
       {!briefBulk && <StepCard number={n()} {...sc()} icon={<IconBulk />} title={simpleMode ? (l==='fr'?'Pointage':'Let the dough rise') : t('stepTitles.bulkFerm')}
-        passive time={schedule.bulkFermStart} duration={schedule.bulkFermHours} noteClosedOnly overviewNote={<>{schedule.availabilityActions?.filter(a=>a.id.startsWith('fold-')).slice().sort((a,b)=>+a.at-+b.at).map(a=><span key={a.id} style={{display:'block'}}>{foldActionLabel(a.id, l, schedule.mixingBatches)} · {formatPlanTime(a.at,_fmtLocale)}{doneFolds.has(a.id) ? (l==='fr'?' · fait':' · done') : ''}</span>)}
+        passive time={schedule.bulkFermStart} duration={schedule.bulkFermHours} exactTime={batchTimes} noteClosedOnly overviewNote={<>{schedule.availabilityActions?.filter(a=>a.id.startsWith('fold-')).slice().sort((a,b)=>+a.at-+b.at).map(a=><span key={a.id} style={{display:'block'}}>{foldActionLabel(a.id, l, schedule.mixingBatches)} · {batchTimes ? formatTime(a.at,_fmtLocale) : formatPlanTime(a.at,_fmtLocale)}{doneFolds.has(a.id) ? (l==='fr'?' · fait':' · done') : ''}</span>)}
           {/* Round 56 (owner, Bangkok at 29 °C): while the rise is under way its readiness cue is in front of the baker on the
               closed row (the open card keeps it in its place); before and after the rise it stays inside the card. */}
           {riseUnderWay && <span data-rise-ready style={{display:'block',color:D.char,marginTop:4}}>{riseReadyCue}</span>}</>} accent={D.terra}>
@@ -2756,7 +2781,7 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
           {foldTicks.map(f => { const done = doneFolds.has(f.id);
             return <label key={f.id} data-fold-tick={f.id} data-fold-done={done || undefined} className="bh-step-done" style={{display:'inline-flex',alignItems:'center',gap:10,fontSize:15,fontWeight:600,minHeight:44,padding:'0 14px',border:`1.5px solid ${done ? D.sage : D.border}`,borderRadius:12,background:'var(--card, #fff)',color:D.char,cursor:'pointer',scrollMarginTop:140}}>
               {!guidePreview && <input type="checkbox" checked={done} onChange={() => toggleFold(f.id)} style={{width:22,height:22,margin:0,accentColor:D.terra}}/>}
-              <span><span style={{color:D.terra,fontVariantNumeric:'tabular-nums'}}>{formatClock(new Date(Math.round(f.at / 900000) * 900000), _fmtLocale)}</span> · {f.title}{foldCue(f.id) && <span data-fold-cue style={{display:'block',fontSize:14,fontWeight:400,color:D.ash}}>{foldCue(f.id)}</span>}</span>
+              <span><span style={{color:D.terra,fontVariantNumeric:'tabular-nums'}}>{formatClock(new Date(batchTimes ? f.at : Math.round(f.at / 900000) * 900000), _fmtLocale)}</span> · {f.title}{foldCue(f.id) && <span data-fold-cue style={{display:'block',fontSize:14,fontWeight:400,color:D.ash}}>{foldCue(f.id)}</span>}</span>
             </label>; })}
         </div>}
 
@@ -3233,9 +3258,6 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
           )}
         </Section>
 
-        {/* Round 71 (6, owner): the home oven was assumed, not chosen: one quiet line leads to Customize. */}
-        {ovenCustomize && !isBread && !ovenBack && <p data-oven-customize style={{ margin: '4px 0 8px', fontSize: 14, color: 'var(--ash)' }}>{l === 'fr' ? 'Un four à pizza ? ' : 'Using a pizza oven? '}
-          <button type="button" onClick={ovenCustomize} style={{ minHeight: 44, padding: 0, border: 0, background: 'transparent', font: 'inherit', color: 'var(--terra)', textDecoration: 'underline', textUnderlineOffset: 3, cursor: 'pointer' }}>{l === 'fr' ? 'Personnalisez votre fournée' : 'Customize your bake'}</button></p>}
 
         {/* The steps above already say how long to preheat ("Allow 45 min"): no second "Ready when: 30 min at
             full heat" (18 Nov 2026 retention round 3). Without a planned preheat, the plain cue stays. */}

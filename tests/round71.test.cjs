@@ -79,9 +79,9 @@ test('5: the sleep chip pencil is larger, its target at least 44 px', () => {
 test('6, 7: the pizza-oven pointer and the Recipe line name the oven only when it was chosen', () => {
   a.match(page,/const ovenExplicit = !!ovenType && \(confirmed\('oven', ovenType\) \|\| \(tab === 'simple' && \(simpleOvenChanged/);
   a.match(page,/const ovenCustomizeHint = tab === 'simple' && bakeType === 'pizza' && !ovenExplicit/);
-  a.match(page,/ovenCustomize=\{ovenCustomizeHint \? customizeFromSimple : undefined\}/);
-  const guide=read('app/components/BakeGuide.tsx');
-  a.match(guide,/'Un four à pizza \? ' : 'Using a pizza oven\? '/);
-  a.match(guide,/'Personnalisez votre fournée' : 'Customize your bake'/);
+  // Round 72 (7): the pointer moved from the guide's preheat step to the Recipe's quiet line under the title.
+  a.match(page,/if\(ovenCustomizeHint\)return 'customize';/);
+  a.match(page,/\{fr\?'Un four à pizza \? ':'Using a pizza oven\? '\}<button type="button" data-oven-customize onClick=\{customizeFromSimple\}/);
+  a.doesNotMatch(read('app/components/BakeGuide.tsx'),/ovenCustomize|data-oven-customize/);
   a.match(page,/const oven=ovenExplicit\?/);
 });

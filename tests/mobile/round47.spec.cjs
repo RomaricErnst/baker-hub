@@ -158,7 +158,8 @@ test.describe('round 47 (en-US, no scale)',()=>{
   await bakeTime(page,false,'2026-12-13T09:30');
   await page.getByRole('button',{name:'Generate my recipe',exact:true}).tap();await keep(page);
   await toSection(page,/^Shopping/);
-  await expect(page.getByRole('checkbox',{name:/^Flour for the starter feeds [\d.]+ (g|oz) about [\d¼½¾⅛⅜⅝⅞ ]+cups?$/})).toHaveCount(1);
+  // Round 72 (6): Simple now plans in last time's Dutch oven, so the feeds' flour can read "¾ cup + 3 tbsp".
+  await expect(page.getByRole('checkbox',{name:/^Flour for the starter feeds [\d.]+ (g|oz) about [\d¼½¾⅛⅜⅝⅞ ]+cups?( \+ \d+ tbsp)?$/})).toHaveCount(1);
   await expect(page.getByRole('checkbox',{name:/^Salt [\d.]+ (g|oz) [\d¼½¾⅛⅜⅝⅞ ]+tsp table salt$/})).toHaveCount(1);
   await toSection(page,/^Preparation/);
   const feed=page.locator('section[data-guide-phase="preparation"][data-guide-title="Feed the starter"]').first();

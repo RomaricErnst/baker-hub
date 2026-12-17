@@ -71,8 +71,8 @@ for(const lang of ['en','fr']){
   if(await sheet.locator('[data-simple-keep-all], [data-simple-keep]').count())await sheet.locator('[data-simple-keep-all], [data-simple-keep]').first().tap();
   await expect(page.locator('[data-recipe-plan]')).toBeVisible({timeout:60000});
   await page.waitForTimeout(800);
-  // (7) No oven named that was not chosen: the sleep part alone.
-  await expect(page.locator('[data-recipe-guard]')).toHaveText(L('Nothing during your sleep','Rien pendant votre sommeil'));
+  // (7) No oven named that was not chosen. Round 72 (7): for a Simple pizza in the assumed oven the line points to Customize.
+  await expect(page.locator('[data-recipe-guard]')).toHaveText(L('Using a pizza oven? Customize','Un four à pizza ? Personnaliser'));
   // (4) The yeast line reads the type with its chevron; the sheet offers the three yeasts with their amounts.
   const plan=await page.locator('[data-recipe-plan]').innerText();
   const before=await session(page);
@@ -117,14 +117,16 @@ for(const lang of ['en','fr']){
   await page.locator('.bh-bake-navigator-trigger').first().tap();
   await page.getByRole('dialog').getByRole('button',{name:fr?/^Préparation/:/^Preparation/}).first().tap();
   await expect(page.locator('[data-prep-state="preview"]')).toHaveText(fr?/^Aperçu · début jeu\. 20h00$/:/^Preview · starts Thu 8:00pm$/,{timeout:20000});
-  // The oven's step is Baking & serving's: open its preheat step.
+  // Round 72 (7): the pointer is the Recipe's quiet line, not the preheat step.
   await page.locator('.bh-bake-navigator-trigger').first().tap();
   await page.getByRole('dialog').getByRole('button',{name:fr?/^Cuisson/:/^Baking/}).first().tap();
   await page.getByRole('button',{name:new RegExp(L('Preheat the oven','Préchauffer le four'))}).first().tap();
+  await expect(page.locator('[data-oven-customize]')).toHaveCount(0);
+  await page.locator('.bh-bake-navigator-trigger').first().tap();
+  await page.getByRole('dialog').getByRole('button',{name:fr?/^Recette/:/^Recipe/}).first().tap();
   const hint=page.locator('[data-oven-customize]');
-  await expect(hint).toHaveCount(1,{timeout:15000});
-  await expect(hint).toHaveText(L('Using a pizza oven? Customize your bake','Un four à pizza ? Personnalisez votre fournée'));
-  await hint.locator('button').evaluate(b=>b.click());
+  await expect(hint).toHaveText(L('Customize','Personnaliser'),{timeout:15000});
+  await hint.evaluate(b=>b.click());
   await expect(page.locator('[data-customize-walk], [data-equipment-panel], .bh-step-page:visible').first()).toBeVisible({timeout:20000});
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1)).toBe(true);
   expect(errors).toEqual([]);

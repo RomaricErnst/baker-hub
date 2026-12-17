@@ -143,7 +143,9 @@ test('10: more pizzas than balls informs and offers both fixes; the bar goes on'
   assert.doesNotMatch(shop, /`Remove \$\{totalQty-numItems\} pizza/);
   assert.match(shop, /data-remove-extra onClick=\{trim\}/);
   assert.match(shop, /onClick=\{\(\) => \(totalQty===0\|\|directSelectionReturn\)\?onSelectionDone\?\.\(\):setSummarySheetOpen\(true\)\}/);
-  assert.match(shop, /onTrimPicks=\{\(\) => setAllQtys\(trimPicks\(qtys, numItems\)\)\}/);
+  // Round 72 (5): different pizzas open the choice of which to remove; the same pizza twice is trimmed (removeExtra).
+  assert.match(shop, /onTrimPicks=\{removeExtra\}/);
+  assert.match(shop, /else setAllQtys\(trimPicks\(qtys, numItems\)\); \};/);
   assert.deepEqual(trimPicks({ margherita: 4, marinara: 2 }, 4), { margherita: 4 });
   assert.deepEqual(trimPicks({ margherita: 6 }, 4), { margherita: 4 });
 });
