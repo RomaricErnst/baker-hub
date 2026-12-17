@@ -58,7 +58,7 @@ for(const lang of ['en','fr']){
   const s=JSON.parse(st.bh_session_v1);s.destination='batch';st.bh_session_v1=JSON.stringify(s);
   await boot(page,{at:SGT('2026-12-16T12:30'),lang,store:st});
   const row=page.locator('[data-live-bake]').first();await expect(row).toBeVisible({timeout:20000});
-  await expect(row.locator('[data-live-time]')).toHaveText(fr?'13h30':'1:30pm');
+  await expect(row.locator('[data-live-time]')).toHaveText(fr?'mer. 13h30':'Wed 1:30pm'); // round 71: the day, today too
   const t=await row.locator('[data-live-time]').boundingBox(),n=await row.locator('[data-live-step]').boundingBox();expect(t.x).toBeLessThan(n.x);
   await noOverflow(page);
   await row.tap();

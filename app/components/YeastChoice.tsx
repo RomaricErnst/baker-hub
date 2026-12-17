@@ -20,10 +20,11 @@ export const YeastChoiceCtx = createContext<YeastChoice | null>(null);
 export function YeastTypeButton({ name, fr }: { name: string; fr: boolean }) {
   const choice = useContext(YeastChoiceCtx);
   if (!choice) return <>{name}</>;
-  // Inline, so a long name wraps like the text around it; the vertical padding makes the target 44 px tall without
-  // moving the lines around it (inline padding does not take layout room).
+  // Inline (a button is laid out as an inline block), so a long name wraps in its own box; the vertical padding, taken
+  // back by an equal negative margin, makes the target 44 px tall without moving the lines around it; it reaches up, not
+  // down, so it never covers the row's own "?" (the weighing help) under it.
   return <button type="button" data-yeast-type-open aria-haspopup="dialog" aria-label={fr ? `${name}, changer de levure` : `${name}, change the yeast`} onClick={choice.open}
-    style={{ display: 'inline', minHeight: 44, padding: '12px 0', margin: 0, border: 0, background: 'transparent', font: 'inherit', fontWeight: 'inherit', color: 'inherit', textAlign: 'left', cursor: 'pointer', lineHeight: 'inherit' }}>
+    style={{ display: 'inline', minHeight: 44, padding: '19px 0 4px', margin: '-19px 0 -4px', border: 0, background: 'transparent', font: 'inherit', fontWeight: 'inherit', color: 'inherit', textAlign: 'left', cursor: 'pointer', lineHeight: 'inherit' }}>
     <span style={{ textDecoration: 'underline', textDecorationColor: 'var(--border)', textUnderlineOffset: 3 }}>{name}</span>{'\u00a0'}<span aria-hidden="true" style={{ color: 'var(--terra)', fontSize: '0.85em' }}>▾</span>
   </button>;
 }

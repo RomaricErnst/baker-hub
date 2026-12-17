@@ -58,9 +58,9 @@ for(const lang of ['en','fr']){
    // 1: the subtitle. Round 63 (item 2): it says what the recipe is made with (it named Custom's steps, "oven, flour,
    // preferment, water…"); one line where it fits, two at most.
    // Round 65 (review 13): the same words, one quiet line directly above Generate.
-   const sub=page.locator('[data-simple-assumptions]:visible').first();
-   await expect(sub).toHaveText(L('Home oven · by hand · instant yeast · 00 pizza flour','Four de cuisine · à la main · levure instantanée · farine à pizza 00'));
-   expect(await lines(sub)).toBeLessThanOrEqual(2);
+   // Round 71 (owner): no assumptions line; Customize is one quiet row under Generate.
+   await expect(page.locator('[data-simple-assumptions]')).toHaveCount(0);
+   await expect(page.locator('[data-customize-link]')).toHaveText(L('Customize my bake','Personnaliser ma fournée'));
    await page.locator('[data-customize-link]').evaluate(b=>b.click());
    // 2: why the oven is preselected, in two words.
    await expect(page.locator('#step-3:visible [aria-pressed="true"] [data-carry-tag]')).toHaveText(L('As last time','Comme la dernière fois'));

@@ -10531,7 +10531,7 @@ function FermentedSchedulePicker({ onPlanSearchingChange, starterLocationAnswere
                 </button>
                 {on&&<button type="button" data-busy-edit={kind} aria-expanded={editOpen} aria-label={isFr?`Modifier les heures de ${kind==='sleep'?'Sommeil':'Journées en semaine'}`:`Edit hours for ${kind==='sleep'?'Asleep':'Weekday daytimes'}`} onClick={onEdit}
                   // Round 71 (owner): a larger pencil, its target at least 48 × 44 px.
-                  style={{display:'inline-flex',alignItems:'center',justifyContent:'center',minHeight:44,minWidth:48,padding:'0 12px 0 6px',border:0,background:'transparent',font:'inherit',fontSize:22,lineHeight:1,color:'var(--terra)',cursor:'pointer'}}><span aria-hidden="true">✎</span></button>}
+                  style={{minHeight:44,minWidth:48,padding:'0 12px 0 6px',border:0,background:'transparent',font:'inherit',fontSize:22,color:'var(--terra)',cursor:'pointer'}}><span aria-hidden="true">✎</span></button>}
               </span>;
             const sleepOn=nights.length ? isAnyNightActive() : !!presetHours('sleep').enabled;
             const workAnswered=weekdayAnswered||!!loadProfile()?.weekdayAsked;

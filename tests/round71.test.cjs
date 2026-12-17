@@ -73,7 +73,7 @@ test('4: the yeast type changes amounts only; the plan is the same for every typ
 
 test('5: the sleep chip pencil is larger, its target at least 44 px', () => {
   const picker=read('app/components/SchedulePicker.tsx');
-  a.match(picker,/minHeight:44,minWidth:48,padding:'0 12px 0 6px',border:0,background:'transparent',font:'inherit',fontSize:22/);
+  a.match(picker,/minHeight:44,minWidth:48,padding:'0 12px 0 6px',border:0,background:'transparent',font:'inherit',fontSize:22,/);
 });
 
 test('6, 7: the pizza-oven pointer and the Recipe line name the oven only when it was chosen', () => {

@@ -40,6 +40,7 @@ test('Thomas, baguettes at 20 °C: out of the fridge at 9h30, a short apprêt, t
  // Round 7 Fine-tune: the 1.5 % bowl-loss margin adds dough, so 5,3 → 5,4 g fresh.
  // Round 8 (flour): the yeast is no longer divided again by the bread flour's tolerance (0.9) at a fixed plan: 5,4 → 4,8 g fresh.
  // Round 42 (5): the fresh-yeast amount sits behind the yeast row's "?".
- await page.getByRole('button',{name:'Comment mesurer la levure',exact:true}).filter({visible:true}).first().tap();
- await expect(page.locator('[data-yeast-conversion]:visible').first()).toContainText('4,8 g de levure fraîche');
+ // Round 71: the other yeasts' amounts are in the yeast sheet, opened from the yeast's name.
+ await page.locator('[data-yeast-type-open]:visible').first().tap();
+ await expect(page.locator('[data-yeast-sheet] [data-yeast-option="fresh"]')).toContainText('4,8 g');
 });

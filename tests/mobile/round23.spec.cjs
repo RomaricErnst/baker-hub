@@ -240,8 +240,10 @@ for(const fr of [false,true]){
    await neapolitan(page,fr,'2026-11-26T19:30');
    // 10: the spoon, then the fresh yeast, on the yeast's own line.
    // Round 42 (5): the row reads the spoon and a "?"; the fresh yeast is behind it.
-   await expect(page.getByRole('button',{name:L('How to measure the yeast','Comment mesurer la levure'),exact:true}).filter({visible:true}).first()).toBeVisible();
-   await expect(page.locator('[data-yeast-conversion]').first()).toContainText(L(/[\d.]+\s?g fresh yeast/,/[\d,]+\s?g de levure fraîche/));
+   // Round 71: the fresh yeast is in the yeast sheet, opened from the yeast's name.
+   await page.locator('[data-yeast-type-open]:visible').first().tap();
+   await expect(page.locator('[data-yeast-sheet] [data-yeast-option="fresh"]')).toContainText(L(/[\d.]+\s?g/,/[\d,]+\s?g/));
+   await page.locator('[data-yeast-sheet-close]').tap();
    // 11: three pizzas picked.
    await page.locator('[data-add-fillings]:visible').tap();
    const card=page.getByRole('group',{name:/^Margherita(?: · \d+)?$/});
