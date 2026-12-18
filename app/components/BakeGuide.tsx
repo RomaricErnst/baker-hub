@@ -1159,6 +1159,8 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
     }
     // Round 46 (B): in Preparation a step opens in place on the list. Round 60 (a): Baking & serving too, and the oven's
     // rows that close Preparation's list open there in place (one source: the same step card in both sections).
+    // Round 77 (B): a missed step the plan depends on opens with its question in view.
+    if (phase === 'preparation' && targetPhase === phase && missedKeyStep(clockSteps(), Date.now())?.step === step) questionScrollRef.current = true;
     if (phase && (targetPhase === phase || ovenRowHere)) {
       pinnedOpen.current = 0; scrollRowRef.current = step;
       setOpenRow(step); setCurrentStep(0); setScrollNow(n => n + 1);
@@ -2204,7 +2206,10 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
       // 5:30pm ↓" / « Aller à : … »; once due: "Now: …".
       // Round 61 (item 7, Dana: "Baking & serving →" on a Tuesday for a Saturday bake): the way on only when the next step
       // is today; a step on a later day is named with its day ("Next: Feed the starter · Tue 7:00am ↓").
-      const openHereTarget = openHere > 0 && openHere === target.step && !target.fold;
+      // Round 77 (B): a missed step the plan depends on keeps its name on the button ("Now: Make Poolish ↓"), which
+      // brings its question into view (navigateGuideStep); the card's "Step done" read as ticking it.
+      const missedHere = !!guideMark?.held && !target.fold && missedKeyStep(clockSteps(), now)?.step === target.step;
+      const openHereTarget = openHere > 0 && openHere === target.step && !target.fold && !missedHere;
       // Round 65 (T1, P2; three testers: "Baking & serving →" on the eve of a Saturday bake, "Toppings →" half an hour
       // before Start Dough, under the pointer "it takes you to what's due"): while a Preparation step is ahead the button
       // names it, "Next: Take the dough out · 5:45pm ↓" / « Ensuite : … »; the section's way on ("Baking & serving →")
@@ -2214,10 +2219,7 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
       // names is the card open here, the button is that card's own "Step done" (the same control, ticked from the bar);
       // a late or held card brings its question into view instead. Folds keep their scroll to the fold's tick. Open but
       // not yet due, the button is the section's way on (above): the card is already there to read.
-      // Round 77 (B): a missed step the plan depends on keeps its name on the button ("Now: Make Poolish ↓"), which
-      // brings its question into view (the card's "Step done" read as ticking it).
-      const missedHere = !!guideMark?.held && !target.fold && missedKeyStep(clockSteps(), now)?.step === target.step;
-      if (openHereTarget && dueNow && !missedHere) {
+      if (openHereTarget && dueNow) {
         return stepDoneButton(target.step, title, { 'data-prep-next': true });
       }
       const lead = dueNow ? (l === 'fr' ? 'Maintenant' : 'Now') : target.at - now > PREP_JUMP_AHEAD_MS ? (l === 'fr' ? 'Ensuite' : 'Next') : (l === 'fr' ? 'Aller à' : 'Go to');
@@ -2233,8 +2235,8 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
       // Round 76 (A): one line, never cut: the step's short name with its time, then without the lead, then the short
       // name alone (WebKit at 320 px: « Façonner le pain · 18h30 ↓ » did not fit), then "Now ↓" / "Next step ↓" (round 46 D5:
       // « Étaler la pâte dans la plaque ↓ » did not fit either). The accessible name keeps it all.
-      return <FitCta lines={1} full={full} short={short} shorter={when ? `${barStepTitle(title)} · ${when} ↓` : `${lead}${colon}${barStepTitle(title)} ↓`} bare={when ? `${barStepTitle(title)} ↓` : undefined} last={when ? `${dueNow ? lead : (l === 'fr' ? 'Étape suivante' : 'Next step')} ↓` : undefined} name={`${lead}${colon}${target.title}${when ? ` · ${when}` : ''}`} onClick={() => { foldScrollRef.current = foldId; const question = missedHere ? document.querySelector(`#bake-step-${go} [data-late-question]`) : null; if (question) { question.scrollIntoView({ block: 'center' }); return; } if (openHereTarget && !foldId) { document.getElementById(`bake-step-${go}`)?.scrollIntoView({ block: 'start' }); return; } navigateGuideStep(go); }}
-        data={{ 'data-guide-next': true, 'data-prep-missed': missedHere || undefined, 'data-prep-next': true, 'data-prep-next-step': String(go), 'data-prep-due-now': dueNow || undefined, 'data-prep-next-fold': target.fold || undefined, 'data-early-start': early || undefined }}
+      return <FitCta lines={1} full={full} short={short} shorter={when ? `${barStepTitle(title)} · ${when} ↓` : `${lead}${colon}${barStepTitle(title)} ↓`} bare={when ? `${barStepTitle(title)} ↓` : undefined} last={when ? `${dueNow ? lead : (l === 'fr' ? 'Étape suivante' : 'Next step')} ↓` : undefined} name={`${lead}${colon}${target.title}${when ? ` · ${when}` : ''}`} onClick={() => { foldScrollRef.current = foldId; if (openHereTarget && !foldId) { document.getElementById(`bake-step-${go}`)?.scrollIntoView({ block: 'start' }); return; } navigateGuideStep(go); }}
+        data={{ 'data-guide-next': true, 'data-prep-next': true, 'data-prep-next-step': String(go), 'data-prep-due-now': dueNow || undefined, 'data-prep-next-fold': target.fold || undefined, 'data-early-start': early || undefined, 'data-prep-missed': missedHere || undefined }}
         style={early ? {...SECONDARY_CTA,minHeight:48,color:'var(--char)',fontWeight:600,display:'block',fontSize:15,padding:'10px 14px'} : {...NEXT_CTA,minHeight:48,fontSize:15,padding:'10px 14px'}} />;
     }
     // Baking & serving (the pager's phase) and the whole guide without a phase.
