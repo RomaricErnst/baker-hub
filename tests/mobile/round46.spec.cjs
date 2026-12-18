@@ -132,7 +132,9 @@ for(const lang of ['en','fr']){
    const next=page.locator('[data-prep-next]:visible');
    // Round 61 (5): the due step's card is open, so the button is that card's own "Step done" (named with the step; not
    // tapped here: it ticks).
-   await expect(next).toHaveAccessibleName(L(/^Step done: /,/^Étape faite : /));
+   // Round 77 (B): 20 minutes late and unrecorded, the poolish is the step the plan depends on: the button names it ("Now:
+   // Make Poolish · 9:30am ↓") and brings its question into view, rather than ticking it.
+   await expect(next).toHaveAccessibleName(L(/Now: Make Poolish · /,/Maintenant : Préparer le poolish · /));
    expect(await next.getAttribute('aria-label')).toContain(first);
    expect(await next.evaluate(b=>b.scrollWidth<=b.clientWidth+1&&b.getBoundingClientRect().height<=66)).toBe(true);
    await expect.poll(()=>next.evaluate(b=>getComputedStyle(b).backgroundColor)).toBe('rgb(107, 68, 35)');

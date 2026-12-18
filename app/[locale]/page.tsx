@@ -55,7 +55,7 @@ import { isPanPizzaStyle } from '../utils/panPizza';
 import { buildPlanCalendar, calendarBakeId, downloadPlanCalendar, exportedSteps, hasExportedPlan, keyPlanEvents, readExportedSteps, writeExportedSteps, type PlanCalendarEvent } from '../utils/planCalendar';
 import { leanBreadPreheatMin, leanBreadBake, nextLoadMinutes, breadOvenLoads } from '../utils/leanBreadBake';
 import { sharedOvenFor, ovenBackTitle } from '../utils/sharedOven';
-import { sharedStarterFeedFor, jarFeedsAhead, jarClashWith, jarHandoverFor, starterEventsWithHandover, type JarFeed, sharedFeedDestinations, starterEventsWithSharedFeed, savedStarterUse, carriedJarRecords, starterStepShownTime, withStarterTakeOut, type StarterUse } from '../utils/sharedStarter';
+import { sharedStarterFeedFor, unpairedStarterUses, jarFeedsAhead, jarClashWith, jarHandoverFor, starterEventsWithHandover, type JarFeed, sharedFeedDestinations, starterEventsWithSharedFeed, savedStarterUse, carriedJarRecords, starterStepShownTime, withStarterTakeOut, type StarterUse } from '../utils/sharedStarter';
 import { scalePicks, allPicksBaked, BAKED_COUNTS_FROM_MS } from '../utils/pizzaPicks';
 import { bakeTitleName } from '../utils/bakeTitle';
 import { setPercent } from '../utils/yeastMeasure';
@@ -100,7 +100,7 @@ import type { SavedRecipe } from '../lib/supabase/fetchRecipes';
 import { archivedBlendSelections } from '../lib/flourRecovery';
 import { flourShoppingName } from '../lib/flourGuidance';
 import { prefersBroiler } from '../utils/ovenWords';
-import { clockMark } from '../utils/guideProgress';
+import { clockMark, missedStepQuestion } from '../utils/guideProgress';
 import { ovenBusyMinutes, bakeEndAt, ovenClash, nextFreeOvenShift, ovenBusyClause, ovenUseEnd, ovenFreeAt, ovenTakenAt, type OvenUse } from '../utils/ovenWindow';
 import { listJournal, recordGeneratedBake, refreshCurrentJournalSnapshot, forgetCurrentJournalBake, setCurrentJournalId, currentJournalId, getJournalEntry, dueJournalEntry, liveJournalBakes, mergeSharedJarRows, homeJournalRows, guidePlanSnapshot, journalDueStep, journalBakeFinished, type JournalEntry, type LiveJournalBake } from '../lib/localJournal';
 import { deleteJournalPhotos } from '../lib/journalPhotos';
@@ -133,7 +133,7 @@ import { getBreadProtocol } from '../utils/breadProfiles';
 import { simpleUsualOvenFor, usualOvenLine, isStandardOven } from '../utils/usualOven';
 import { carryNote, customizeLabel, pizzaMenuName, pizzaMenuRowLabel, toppingsRowDetail, toppingsRowLabel } from '../utils/setupCopy';
 import { breadNoun, bakeSubject, jarBakeName } from '../utils/breadNames';
-import { twinBakeWhen, jarRowName } from '../utils/twinBakes';
+import { twinOrderWord, twinBakeWhen, jarRowName } from '../utils/twinBakes';
 import { buildItems } from '@/app/components/Timeline';
 import UnitInput from '@/app/components/UnitInput';
 import { yeastRowLabel, autoPctPlaceholder, roundShownPct } from '../utils/yeastRow';
@@ -2828,9 +2828,9 @@ export default function Home() {
   // Round 8 (S6): computed before the recipe's starter card, the shopping list and the feed question, which all
   // read it; the bake that follows shows the jar's own steps (its fridge dates, its feeds) up to the shared feed, and
   // a feed recorded in either bake is done in both. `fr` is declared further down: the locale is read here.
-  const sharedStarterPair = (()=>{
+  // This bake's levain build as the jar reads it (sharedStarterFeedFor), or null.
+  function ownStarterUse():StarterUse|null{
     if(!recipeGenerated||yeastType!=='sourdough'||!eatTime)return null;
-    const others=otherStarterUses();if(!others.length)return null;
     const need=currentLevainNeed();
     const isFr=locale==='fr';
     const feeds=starterEvents.filter(e=>e.kind==='pre_mix'&&e.bellPeakTime&&+e.time<+startTime).sort((a,b)=>+a.time-+b.time);
@@ -2840,7 +2840,14 @@ export default function Home() {
     const ownId=journalId??currentJournalId()??'current';
     const createdAt=(()=>{try{return getJournalEntry(ownId)?.createdAt;}catch{return undefined;}})();
     const feedList=starterEvents.filter(e=>['refresh','intermediate_refresh','pre_mix'].includes(e.kind)&&+e.time<+startTime).map(e=>({at:+e.time,ratio:e.feedingRatio??nextFeedRatio}));
-    const shared=sharedStarterFeedFor({id:ownId,name,feedAt:+feed.time,peakAt:+feed.bellPeakTime!,mixAt:+startTime,ratio:feed.feedingRatio??nextFeedRatio,need,createdAt,bakeAt:+eatTime,feeds:feedList},others,Date.now());
+    return {id:ownId,name,feedAt:+feed.time,peakAt:+feed.bellPeakTime!,mixAt:+startTime,ratio:feed.feedingRatio??nextFeedRatio,need,createdAt,bakeAt:+eatTime,feeds:feedList,count:bakeType?bakeCount(bakeType,styleKey,numItems,isFr):undefined};
+  }
+  const sharedStarterPair = (()=>{
+    if(!recipeGenerated||yeastType!=='sourdough'||!eatTime)return null;
+    const others=otherStarterUses();if(!others.length)return null;
+    const own=ownStarterUse();
+    if(!own)return null;
+    const shared=sharedStarterFeedFor(own,others,Date.now());
     return shared?{shared,other:others.find(o=>o.id===shared.otherId)}:null;
   })();
   const sharedStarter = sharedStarterPair?.shared ?? null;
@@ -3071,7 +3078,7 @@ export default function Home() {
       const other=row.entry;if(row.rate||other.id===own||other.eatTime==null)continue;
       const name=jarBakeName(other.styleKey,other.numItems,isFr,other.bakeType,other.bakeName)||jarStyleName(other.styleKey);
       const use=savedStarterUse(other,name,isFr);
-      if(use)uses.push(use);
+      if(use)uses.push({...use,count:other.bakeType?bakeCount(other.bakeType,other.styleKey,other.numItems,isFr):undefined});
     }}catch{}
     return uses;
   }
@@ -3113,7 +3120,9 @@ export default function Home() {
   // feed is offered with the busy times as they are.
   function jarFeedsWithBusy():JarFeed[]{
     const own=journalId??currentJournalId();
-    const feeds=jarFeedsAhead(otherStarterUses(),Date.now());
+    // Round 77 (C): a feed two other bakes already share is not offered (at most two bakes to a feed).
+    const others=otherStarterUses();
+    const feeds=jarFeedsAhead(others.length>1?unpairedStarterUses(others,Date.now(),ownStarterUse()):others,Date.now());
     if(!feeds.length)return feeds;
     try{for(const row of liveJournalBakes()){
       const other=row.entry;if(row.rate||other.id===own||other.eatTime==null)continue;
@@ -3447,8 +3456,11 @@ export default function Home() {
   // dough within half an hour) is recorded and said in the "Plan updated" line; (b) a plan that needs other times (a new mix
   // for the preferment, a new timing for the dough) is shown in a sheet before anything is recorded; (c) a start too early
   // for this bake keeps the plan, or finds a bake time starting now. Undo restores the bake as it was (session snapshot).
-  type StartNowAsk={kind:'revised'|'early';step:'preferment'|'mix'|'feed'|'other';at:number;plannedAt:number;mix?:number;bake?:number;yeastFrom?:number;yeastTo?:number;done?:()=>void;find?:{mix:number;bake:number}|null};
+  type StartNowAsk={kind:'revised'|'early';step:'preferment'|'mix'|'feed'|'other';at:number;plannedAt:number;mix?:number;bake?:number;yeastFrom?:number;yeastTo?:number;done?:()=>void;find?:{mix:number;bake:number;sameHour?:boolean}|null};
   const [startNowAsk,setStartNowAsk]=useState<StartNowAsk|null>(null);
+  // Round 77 (A): the bake "Find a bake time starting now" proposed, said in one line on the bake-time question while it is the bake shown.
+  const [startNowProposal,setStartNowProposal]=useState<number|null>(null);
+  useEffect(()=>{if(activeTab!=='setup')setStartNowProposal(null);},[activeTab]);
   const START_NOW_UNDO_KEY='bh_start_now_undo_v1';
   const startNowExec=(at:number,mix:Date,fresh?:NonNullable<typeof recipe>):BakeExecution|null=>{
     if(!recipe||!commercialMethod)return null;
@@ -3475,7 +3487,7 @@ export default function Home() {
   // plan on screen did not already have): the requested clock time on the nearest day that plans, else the nearest bake on
   // the quarter hour within two days; the preferment starts now, its mix anywhere in its own window (nearest the plan's
   // own dough length).
-  const findBakeStartingNow=(at:number):{mix:number;bake:number}|null=>{
+  const findBakeStartingNow=(at:number):{mix:number;bake:number;sameHour:boolean}|null=>{
     if(!eatTime||!commercialMethod)return null;
     const nights=(actions:{id:string;at:Date}[])=>{const n=newNightHandsOn(actions,blocks);return {steps:n.length,wakeUps:n.filter(step=>isDeepNight(step)).length};};
     return findBakeStartingNowAt({at,requestedBake:+eatTime,doughMs:+eatTime-+startTime,
@@ -3487,12 +3499,17 @@ export default function Home() {
   // ahead): "Find a bake time starting now" still answers. It opens the bake-time question on a proposed date (the
   // earliest day whose plan at the requested time is valid from now, else tomorrow at that time); nothing is recorded,
   // the question's own sheet says what the plan asks, and Back to Recipe restores the plan.
-  function openProposedBakeTime(at:number){
+  // Round 77 (A): every "Find a bake time starting now" of a commercial dough lands here (it recorded the start with the
+  // found bake when the night rule passed; nothing is recorded now until the baker applies the bake time). The proposal is
+  // the found bake at the requested clock time, else the earliest day whose plan at that time is valid from now. The
+  // picker is remounted on it: a Simple picker already mounted kept its own pending bake (the reviewer's Thu 24 Dec).
+  function openProposedBakeTime(at:number,found?:{bake:number;sameHour?:boolean}|null){
     if(!eatTime)return;
     const prefWindow=commercialMethod&&commercialMethod!=='none'?commercialPrefermentWindow(commercialMethod,prefGoesInFridge,kitchenTemp,styleKey??'',fridgeTemp)??null:null;
-    const proposal=proposedBakeStartingNow({at,requestedBake:+eatTime,doughMs:+eatTime-+startTime,prefWindow,
+    const proposal=found?.sameHour?{bake:found.bake,feasible:true}:proposedBakeStartingNow({at,requestedBake:+eatTime,doughMs:+eatTime-+startTime,prefWindow,
       check:(mix,bake)=>{if(!commercialMethod||yeastType==='sourdough')return null;const r=startNowPlan(at,mix,bake);return r?{valid:r.valid,actions:r.schedule?.availabilityActions??[]}:null;}});
-    rememberGoodPlan();setSessionRestored(false);setEatTime(new Date(proposal.bake));backToBakeTime();
+    rememberGoodPlan();setSessionRestored(false);setEatTime(new Date(proposal.bake));setStarterPlanResetKey(k=>k+1);
+    setStartNowProposal(proposal.feasible?proposal.bake:null);backToBakeTime();
   }
   function snapshotStartNow(kind:'preferment'|'mix'|'feed'|'other'){
     try{localStorage.setItem(START_NOW_UNDO_KEY,JSON.stringify({id:journalId??currentJournalId(),kind,session:buildSessionPayload()}));}catch{}
@@ -6952,6 +6969,11 @@ export default function Home() {
   ]), ...(preheatEditable ? ['preheat'] : [])];
   const preheatEditor = preheatEdit && eatTime && schedule?.preheatStart ? <PreheatTimeEditor fr={fr} at={schedule.preheatStart} bakeAt={eatTime} baseMin={basePreheatMin}
     onApply={minutes=>{const extra=Math.max(0,Math.min(120,minutes-basePreheatMin));setPreheatExtraMin(extra);setPreheatEdit(false);saveSession(buildSessionPayload({preheatExtraMin:extra}));}}/> : null;
+  // Round 77 (A): the proposal said once, above the bake-time question, while it is the bake shown.
+  const startNowProposalLine = startNowProposal!==null && eatTime && +eatTime===startNowProposal ? (()=>{
+    const d=new Date(startNowProposal);
+    return <p data-start-now-proposal style={{fontSize:14,lineHeight:1.5,color:'var(--ash)',margin:'0 0 12px'}}>{fr?`En commençant maintenant, la cuisson serait ${dayMonth(d,locale)} à ${formatClock(d,locale)}.`:`Starting now, your bake would be ${dayMonth(d,locale)} ${formatClock(d,locale)}.`}</p>;
+  })() : null;
   const planInline = planEdit ? {focus:planEdit, applyLabel:fr?'Mettre à jour la recette':'Update recipe', onClose:()=>setPlanEdit(null)} : undefined;
   const planEditor = planInline ? (tab==='custom' ? renderCustomScheduler(customStarterStepId !== null?'plan':'all',{planInline}) : renderSimpleScheduler({planInline})) : null;
   // Sourdough keeps the full planner (the starter has its own scheduling).
@@ -7107,7 +7129,7 @@ export default function Home() {
           }
           const subject=ask.step==='preferment'?(fr?`Votre ${prefName.toLowerCase()} est ${prefermentType==='biga'?'prévue':'prévu'}`:`Your ${prefName.toLowerCase()} is planned`)
             :ask.step==='mix'?(fr?'Votre pâte est prévue':'Your dough is planned'):ask.step==='feed'?(fr?'Le rafraîchi est prévu':'Your starter feed is planned'):(fr?'Cette étape est prévue':'This step is planned');
-          const find=ask.find?{label:fr?'Trouver une cuisson dès maintenant':'Find a bake time starting now',data:'data-start-now-find',onClick:()=>{close();recordStartNow(ask.at,new Date(ask.find!.mix),new Date(ask.find!.bake));}}
+          const find=ask.find?{label:fr?'Trouver une cuisson dès maintenant':'Find a bake time starting now',data:'data-start-now-find',onClick:()=>{close();openProposedBakeTime(ask.at,ask.find);}}
             :ask.step==='feed'&&ask.done?{label:fr?'Trouver une cuisson dès maintenant':'Find a bake time starting now',data:'data-start-now-find',onClick:()=>{close();snapshotStartNow('feed');ask.done!();}}
             :ask.step==='other'?{label:fr?'Trouver une cuisson dès maintenant':'Find a bake time starting now',data:'data-start-now-find',onClick:()=>{close();editRecipeTiming();}}
             // Round 75 (5): always a way forward: the bake-time question on a proposed date.
@@ -7157,7 +7179,7 @@ export default function Home() {
             const at = new Date(roundToQuarter(new Date(row.at)));
             // The step's own time beside its name (18 Nov 2026 retention round 3).
             // Round 71 (owner): with its day, today included ("Thu 4:30pm  Start Dough").
-            const when = row.rate ? '' : !row.label || +at - Date.now() > 6 * 86400000 ? formatTime(at, locale) : dayClock(at, locale);
+            const when = row.rate || row.ask ? '' : !row.label || +at - Date.now() > 6 * 86400000 ? formatTime(at, locale) : dayClock(at, locale);
             // Baked and not rated: the row's action is the rating (20 Nov 2026 round 6, Thomas).
             // Round 67 (13): two lines, the bake (its name, the baker's own kept as typed, and the quantity: "Pizza night · 2
             // trays") then what comes next, short, with its day and time ("Start Dough · Wed 1:30pm" / « Pétrir · mer. 13h30 »).
@@ -7165,15 +7187,24 @@ export default function Home() {
             // weekday goes before the quantity does ("7:30pm · Roman tray pizza · 2 trays"), then the name shortens.
             const count = jarEntries.length > 1 ? '' : bakeCount(row.entry.bakeType, row.entry.styleKey, row.entry.numItems, fr);
             const Day = day && day[0].toUpperCase() + day.slice(1);
-            const text = [Day, name, count].filter(Boolean).join(' · ');
+            // Round 77 (C): the same name, bake time and quantity: their order tells them apart ("· first", « · première »).
+            const twinWord = (() => {
+              if (jarEntries.length > 1 || row.entry.eatTime == null) return '';
+              const group = homeEntries.filter(other => (other.id === row.entry.id || nameOf(other) === nameOf(row.entry) && other.eatTime === row.entry.eatTime && bakeCount(other.bakeType, other.styleKey, other.numItems, fr) === count))
+                .filter((other, i, all) => all.findIndex(o => o.id === other.id) === i)
+                .sort((a, b) => (a.createdAt ?? Infinity) - (b.createdAt ?? Infinity) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+              return group.length > 1 ? twinOrderWord(group.findIndex(other => other.id === row.entry.id), group.length, fr) : '';
+            })();
+            const text = [Day, name, count, twinWord].filter(Boolean).join(' · ');
             // A day alone (bakes on different days) is what tells them apart: it stays, and the name shortens.
             const clock = Day && /\d/.test(Day) ? Day.replace(/^\S+\s+/, '') : Day;
-            const lineVariants = [text, ...(clock && clock !== Day ? [[clock, name, count].filter(Boolean).join(' · ')] : []),
+            const lineVariants = [text, ...(clock && clock !== Day ? [[clock, name, count, twinWord].filter(Boolean).join(' · ')] : []),
               // Inline, not flex (combo4 CI, WebKit 320 FR): flex items read as separate lines, so the row's text lost
               // "Ma teglia du mercredi · 2 plaques" as one phrase. The name shortens with an ellipsis in the room measured
               // between the time and the quantity (ShrinkMiddle); the quantity always follows it whole.
-              count ? <ShrinkMiddle key="short" lead={clock ? `${clock} · ` : undefined} middle={name} tail={` · ${count}`}/> : <span key="short">{[clock, name].filter(Boolean).join(' · ')}</span>];
-            const next = row.rate ? (fr ? 'Noter' : 'Rate') : row.label ? barStepTitle(row.label) : '';
+              count ? <ShrinkMiddle key="short" lead={clock ? `${clock} · ` : undefined} middle={name} tail={` · ${[count, twinWord].filter(Boolean).join(' · ')}`}/> : <span key="short">{[clock, name].filter(Boolean).join(' · ')}</span>];
+            // Round 77 (B): a missed step the plan depends on is asked about, in place of the time and the step.
+            const next = row.rate ? (fr ? 'Noter' : 'Rate') : row.ask ? missedStepQuestion(row.ask, fr) : row.label ? barStepTitle(row.label) : '';
             // The name and step may shorten; the time never does (320–390 px, 18 Nov 2026 retention round 4).
             const removedHere = journalRemoval && index === removedRowIndex ? [<RemovedUndo key="removed" entry={journalRemoval.entry} onUndo={undoRemovedBake}/>] : [];
             // A quiet "⋯" opens the bake's sheet (Resume / Bake again / Delete), round 18, H3.
@@ -7193,7 +7224,7 @@ export default function Home() {
                 // The bake already in this browser's draft resumes from it (it may be a second ahead of its entry).
                 if (row.entry.id === currentJournalId() && pendingSession?.recipeGenerated) { const own = loadSession(); acceptCurrentSessionStorage(); if (own) { applySession(own); return; } }
                 void openJournalEntry(row.entry, false);
-              }}>{/* Round 42: the name may wrap to a second line, never cut; the time beside it never shortens; one action (⋯), no →. */}<span data-live-text style={{minWidth: 0, flex: '1 1 auto', display: 'block'}}><FitLine as="span" data-live-name="" variants={lineVariants} style={{fontWeight: 700}}/><span style={{display: 'flex', minWidth: 0, gap: 8, fontWeight: 400}}>{/* Round 68 (02): the time first, then the step it opens, then where it goes: "1:30pm  Start Dough →". */}{when && <span data-live-time style={{flexShrink: 0, whiteSpace: 'nowrap', fontWeight: 700}}>{when}</span>}{next && <span className="bh-one-line" data-live-step style={{minWidth: 0}}>{next}</span>}{!row.rate && <span aria-hidden="true" style={{flexShrink: 0, marginLeft: 'auto'}}>→</span>}</span></span></button>
+              }}>{/* Round 42: the name may wrap to a second line, never cut; the time beside it never shortens; one action (⋯), no →. */}<span data-live-text style={{minWidth: 0, flex: '1 1 auto', display: 'block'}}><FitLine as="span" data-live-name="" variants={lineVariants} style={{fontWeight: 700}}/><span style={{display: 'flex', minWidth: 0, gap: 8, fontWeight: 400}}>{/* Round 68 (02): the time first, then the step it opens, then where it goes: "1:30pm  Start Dough →". */}{when && <span data-live-time style={{flexShrink: 0, whiteSpace: 'nowrap', fontWeight: 700}}>{when}</span>}{next && (row.ask && !row.rate ? <FitLine as="span" data-live-step="" variants={[next, missedStepQuestion(row.ask, fr, true)]} spoken={next} style={{minWidth: 0}}/> : <span className="bh-one-line" data-live-step style={{minWidth: 0}}>{next}</span>)}{!row.rate && <span aria-hidden="true" data-live-ask={row.ask ? true : undefined} style={{flexShrink: 0, marginLeft: row.ask ? 6 : 'auto'}}>{row.ask ? '›' : '→'}</span>}</span></span></button>
               <button type="button" data-live-more={row.entry.id} aria-label={fr ? `Options pour ${rowName}` : `Options for ${rowName}`} onClick={() => setJournalEntryRequest({ id: row.entry.id, n: Date.now() })}
                 style={{flex: '0 0 44px', minWidth: 44, minHeight: 48, padding: 0, border: 'none', background: 'transparent', color: 'var(--smoke)', font: 'inherit', fontSize: 20, lineHeight: 1, cursor: 'pointer'}}><span aria-hidden="true">⋯</span></button></div>{rowLine}</div>];
           })}
@@ -7252,7 +7283,7 @@ export default function Home() {
                   if (pendingFinished || !shown?.recipeGenerated) return null;
                   try { const id = dueEntry?.id ?? currentJournalId(); return id ? journalDueStep(id, locale, shown.eatTime ? +new Date(shown.eatTime) : null) : null; } catch { return null; }
                 })();
-                const dueText = due ? (() => {
+                const dueText = due?.ask ? missedStepQuestion(due.ask, fr).replace(/ /g, '\u00a0') : due ? (() => {
                   const at = new Date(roundToQuarter(new Date(due.at)));
                   const time = at.toDateString() === new Date().toDateString() ? formatClock(at, locale) : `${at.toLocaleDateString(fr ? 'fr-FR' : enDateTag(), { weekday: 'short' })} ${formatClock(at, locale)}`;
                   return due.kind === 'now' && due.at <= Date.now()
@@ -7703,7 +7734,7 @@ export default function Home() {
               {!styleKey ? (
                 <NeedsStyleFirst fr={locale === 'fr'} onChoose={() => simpleFlow.onJump(1)} />
               ) : (
-              planEdit||weekdayHost?null:renderSimpleScheduler()
+              planEdit||weekdayHost?null:<>{startNowProposalLine}{renderSimpleScheduler()}</>
               )}
               {simpleUsualOvenNode}
               {/* The bake time is when it goes in the oven; a loaf then needs time to cool (16 Nov 2026:
@@ -8262,7 +8293,7 @@ export default function Home() {
               {!styleKey ? (
                 <NeedsStyleFirst fr={locale === 'fr'} onChoose={() => customFlow.onJump(1)} />
               ) : (
-              planEdit||weekdayHost?null:renderCustomScheduler(customStarterStepId !== null?'plan':'all')
+              planEdit||weekdayHost?null:<>{startNowProposalLine}{renderCustomScheduler(customStarterStepId !== null?'plan':'all')}</>
               )}
             </StepPage>
 

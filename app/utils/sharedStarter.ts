@@ -31,6 +31,8 @@ export interface StarterUse {
   /** Every feed the bake plans before its mix (refresh, intermediate, pre-mix): a feed of the jar at the same time as
    *  the other bake's pre-mix feed is that one feed (round 11). */
   feeds?: readonly { at: number; ratio: number }[];
+  /** Round 77 (C): the bake's quantity ("2 loaves"): two bakes of one name at one time are told apart by it. */
+  count?: string;
 }
 /** A saved starter step, in either shape (session: ms numbers; page: Dates). */
 export type JarEvent = { kind: string; time: Date; isPast?: boolean; historicalStorage?: boolean; bellPeakTime?: Date; feedingRatio?: number; [key: string]: unknown };
@@ -48,8 +50,8 @@ export interface SharedStarterFeed {
   /** What stays in the jar once both doughs have taken their levain. */
   keep: number;
   /** `grams`: the bake's part of the shared feed; `dough`: the levain its dough takes (round 69: what goes in the bowl). */
-  first: { name: string; grams: number; bakeAt?: number; dough: number };
-  second: { name: string; grams: number; bakeAt?: number; dough: number };
+  first: { name: string; grams: number; bakeAt?: number; dough: number; count?: string };
+  second: { name: string; grams: number; bakeAt?: number; dough: number; count?: string };
   build: { seed: number; flour: number; water: number; total: number };
   /** Round 66: the levain the leading bake's dough takes. The jar's feeds before the shared one are the leading bake's,
    *  sized for it: both bakes show them with these amounts (one number per feed). */
@@ -62,6 +64,42 @@ export interface SharedStarterFeed {
  *  ahead: before the shared feed, and after it when both bakes were planned before it (so a feed done for one
  *  bake alone is never claimed for two). */
 export function sharedStarterFeedFor(own: StarterUse, others: readonly StarterUse[], now: number): SharedStarterFeed | null {
+  // Round 77 (C, owner): a shared feed serves at most two bakes. With two or more other bakes the pairs are fixed over
+  // the whole group (`starterPartners`), the same from every bake's view; a bake left out keeps its own feeds. With
+  // zero or one other bake, as before (rule B).
+  const rest = others.filter(o => o.id !== own.id);
+  if (rest.length <= 1) return pairFeedFor(own, others, now);
+  const partner = starterPartners([own, ...rest], now).get(own.id);
+  const other = partner ? rest.find(o => o.id === partner) : undefined;
+  return other ? pairFeedFor(own, [other], now) : null;
+}
+
+/** Round 77 (C): which bakes share a feed, at most two to a feed. The bakes in the order they were planned (createdAt,
+ *  then bake time, then id); each takes the earliest-planned bake still free that it can share a feed with (the pair
+ *  test is pairFeedFor's). Deterministic over the group, so every bake reads the same pairs. */
+export function starterPartners(uses: readonly StarterUse[], now: number): Map<string, string> {
+  const order = [...uses].sort((a, b) => (a.createdAt ?? Infinity) - (b.createdAt ?? Infinity) || (a.bakeAt ?? Infinity) - (b.bakeAt ?? Infinity) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+  const partners = new Map<string, string>();
+  for (let i = 0; i < order.length; i++) {
+    if (partners.has(order[i].id)) continue;
+    for (let j = i + 1; j < order.length; j++) {
+      if (partners.has(order[j].id) || !pairFeedFor(order[i], [order[j]], now)) continue;
+      partners.set(order[i].id, order[j].id); partners.set(order[j].id, order[i].id);
+      break;
+    }
+  }
+  return partners;
+}
+
+/** The other bakes whose pre-mix feed is free to share: with two or more of them, a bake already paired with another
+ *  (starterPartners) is left out, so a new bake never plans on a feed already shared (round 77, C). */
+export function unpairedStarterUses(others: readonly StarterUse[], now: number, own?: StarterUse | null): StarterUse[] {
+  if (others.length <= 1) return [...others];
+  const partners = starterPartners(own ? [own, ...others.filter(o => o.id !== own.id)] : others, now);
+  return others.filter(o => !partners.has(o.id) || partners.get(o.id) === own?.id);
+}
+
+function pairFeedFor(own: StarterUse, others: readonly StarterUse[], now: number): SharedStarterFeed | null {
   if (!(own.mixAt > now) || !(own.peakAt > own.feedAt)) return null;
   let best: { other: StarterUse; gap: number } | null = null;
   for (const other of others) {
@@ -86,7 +124,7 @@ export function sharedStarterFeedFor(own: StarterUse, others: readonly StarterUs
   return {
     at: early.feedAt, peakAt: early.peakAt, ratio, leads, otherId: other.id,
     keep: Math.max(0, total - early.need.mid - late.need.mid),
-    first: { name: early.name, grams: a.total, bakeAt: early.bakeAt, dough: early.need.mid }, second: { name: late.name, grams: b.total, bakeAt: late.bakeAt, dough: late.need.mid },
+    first: { name: early.name, grams: a.total, bakeAt: early.bakeAt, dough: early.need.mid, ...(early.count ? { count: early.count } : {}) }, second: { name: late.name, grams: b.total, bakeAt: late.bakeAt, dough: late.need.mid, ...(late.count ? { count: late.count } : {}) },
     build: { seed: a.seed + b.seed, flour: a.flour + b.flour, water: a.water + b.water, total },
     leaderNeed: early.need,
   };
@@ -200,7 +238,7 @@ function sameFeedFor(own: StarterUse, others: readonly StarterUse[], now: number
   return {
     at, peakAt: follower.peakAt + (at - follower.feedAt), ratio, leads: leader.id === own.id, otherId: (leader.id === own.id ? follower : leader).id,
     keep: Math.max(0, total + later - leader.need.mid - follower.need.mid),
-    first: { name: leader.name, grams: a.total, bakeAt: leader.bakeAt, dough: leader.need.mid }, second: { name: follower.name, grams: b.total, bakeAt: follower.bakeAt, dough: follower.need.mid },
+    first: { name: leader.name, grams: a.total, bakeAt: leader.bakeAt, dough: leader.need.mid, ...(leader.count ? { count: leader.count } : {}) }, second: { name: follower.name, grams: b.total, bakeAt: follower.bakeAt, dough: follower.need.mid, ...(follower.count ? { count: follower.count } : {}) },
     build: { seed: a.seed + b.seed, flour: a.flour + b.flour, water: a.water + b.water, total },
     leaderNeed: leader.need,
   };
@@ -244,7 +282,7 @@ export function sharedFeedLine(shared: SharedStarterFeed, fr: boolean, weight: (
   const r = shared.ratio;
   const twins = shared.first.name === shared.second.name && !!when;
   const label = (own: SharedStarterFeed['first'], other: SharedStarterFeed['first']) => {
-    const at = twins ? when!(own.bakeAt, other.bakeAt) : '';
+    const at = twins ? sameTimeTwin(shared, own, fr) ?? when!(own.bakeAt, other.bakeAt) : '';
     return at ? `${own.name} (${at})` : own.name;
   };
   const a = label(shared.first, shared.second), b = label(shared.second, shared.first);
@@ -262,6 +300,12 @@ export function sharedFeedDestinations(shared: SharedStarterFeed, fr: boolean, w
   const twins = shared.first.name === shared.second.name;
   const label = (own: SharedStarterFeed['first'], other: SharedStarterFeed['first']) => {
     const at = own.bakeAt != null ? when(own.bakeAt, other.bakeAt) : '';
+    // Round 77 (C): one name at one time: the quantity ("9:00am · 2 loaves"), else the order ("9:00am loaves · first").
+    const apart = twins ? sameTimeTwin(shared, own, fr) : null;
+    if (apart) return apart === own.count && at ? `${at} · ${apart}` : `${label0(own, at)} · ${apart}`;
+    return label0(own, at);
+  };
+  const label0 = (own: SharedStarterFeed['first'], at: string) => {
     if (!article.test(own.name)) { const name = own.name.charAt(0).toUpperCase() + own.name.slice(1); return twins && at ? `${name} · ${at}` : name; }
     const word = own.name.replace(article, '');
     if (!at) return word.charAt(0).toUpperCase() + word.slice(1);
@@ -271,6 +315,15 @@ export function sharedFeedDestinations(shared: SharedStarterFeed, fr: boolean, w
     .sort((x, y) => (x.own.bakeAt ?? 0) - (y.own.bakeAt ?? 0));
   return [...pair.map(({ own, other }) => ({ label: label(own, other), grams: own.dough })),
     { label: fr ? 'Reste dans le bocal' : 'Keep in the jar', grams: shared.keep, keep: true as const }];
+}
+
+/** Round 77 (C): two bakes of one name baked at one time: their quantity when it differs ("2 loaves"), else their order
+ *  in the pair ("first", "second" / « première », « seconde »). Null when the names or the bake times differ. */
+function sameTimeTwin(shared: SharedStarterFeed, own: SharedStarterFeed['first'], fr: boolean): string | null {
+  const { first, second } = shared;
+  if (first.name !== second.name || first.bakeAt == null || first.bakeAt !== second.bakeAt) return null;
+  if (first.count && second.count && first.count !== second.count) return own.count ?? null;
+  return own === first ? (fr ? 'première' : 'first') : (fr ? 'seconde' : 'second');
 }
 
 /** A starter step the baker never gave: a past fridge spell drawn from an ESTIMATED or assumed last feed (Simple's

@@ -56,27 +56,16 @@ for(const lang of ['en','fr']){
   s=await stored(page);expect(s.execution).toBeFalsy();expect(s.startTime).toBe(before.startTime);expect(s.eatTime).toBe(before.eatTime);
   await expect(page.locator('[data-prep-state]')).toHaveAttribute('data-prep-state','preview');
   await expect(page.locator('body')).not.toContainText(/326 h|318 h/);
-  // Find a bake time starting now: the poolish starts now, the plan holds; Undo restores everything (plan, preview).
+  // Round 77 (A): "Find a bake time starting now" records nothing: it opens the bake-time question on the proposed bake (the
+  // requested 7:30pm on the earliest day whose plan starts now), said in one line; the plan stays until the baker applies it.
   await (await openStart(page)).tap();
   await sheet.locator('[data-start-now-find]').tap();
-  await expect(page.locator('[data-prep-state]')).toHaveAttribute('data-prep-state','live',{timeout:20000});
-  s=await stored(page);expect(s.execution?.actualAt).toBeGreaterThanOrEqual(SGT('2026-12-17T10:30'));expect(s.executionClash).toBe(false);
-  // The requested 7:30pm plans on no day without shaping in the night: the earliest bake without a wake-up (coordinator).
-  expect(s.eatTime).toBe(SGT('2026-12-18T10:30'));expect(s.prefOffsetH).toBeGreaterThan(9);expect(s.prefOffsetH).toBeLessThan(14);
-  await expect(page.locator('[data-plan-clash]')).toHaveCount(0);
-  const step=page.locator('[data-guide-step]').filter({hasText:L(/Make Poolish/,/poolish/i)}).first();
-  if(!(await step.locator('[data-step-done] input').count()))await step.locator('button').first().tap();
-  await step.locator('[data-step-done] input').first().tap();
-  await expect(page.locator('[data-prep-state]')).toHaveAttribute('data-prep-state','preview',{timeout:20000});
-  s=await stored(page);expect(s.execution).toBeFalsy();expect(s.startTime).toBe(before.startTime);expect(s.eatTime).toBe(before.eatTime);expect(s.prefOffsetH).toBe(before.prefOffsetH);expect(s.executionClash).toBe(false);
-  // Reopened: still the preview, no warning.
-  await page.reload();
-  const res=page.getByRole('button',{name:L(/^Resume/,/^Reprendre/)}).first();
-  await expect(res.or(page.locator('.bh-bake-navigator-trigger')).first()).toBeVisible({timeout:20000});
-  if(await res.isVisible().catch(()=>false))await res.tap();
-  await toSection(page,L(/^Preparation/,/^Préparation/));
-  await expect(page.locator('[data-prep-state]')).toHaveAttribute('data-prep-state','preview',{timeout:20000});
-  await expect(page.locator('[data-plan-clash]')).toHaveCount(0);
+  await expect(sheet).toHaveCount(0);
+  await expect(page.getByText(L(/When will the first pizza go into the oven\?/,/Quand enfourner la première pizza/))).toBeVisible({timeout:20000});
+  await expect(page.locator('[data-start-now-proposal]')).toHaveText(L(/^Starting now, your bake would be \w{3} \d{1,2} Dec 7:30pm\.$/,/^En commençant maintenant, la cuisson serait \S+ \d{1,2} déc\. à 19h30\.$/));
+  s=await stored(page);expect(s.execution).toBeFalsy();expect(s.mixExecution).toBeFalsy();
+  expect(new Date(s.eatTime).getUTCHours()*60+new Date(s.eatTime).getUTCMinutes()).toBe(11*60+30);expect(s.eatTime).toBeLessThan(before.eatTime);
+  await noOverflow(page);
  });
  test(`${lang}: 1, a start the plan can take is recorded at once and said in the plan line; a start that needs a new mix is shown first`,async({page})=>{
   await boot(page,{at:SGT('2026-12-30T04:00'),store:contemporary,lang});

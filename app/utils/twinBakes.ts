@@ -22,3 +22,10 @@ export function jarRowName(names: readonly string[], locale: string): string {
   if (names.length > 1 && names.every(name => name === names[0])) return `${names[0]} · ${fr ? (names.length === 2 ? 'les deux fournées' : `${names.length} fournées`) : (names.length === 2 ? 'both bakes' : `${names.length} bakes`)}`;
   return names.join(fr ? ' et ' : ' & ');
 }
+
+/** Round 77 (C): bakes of one name, one bake time and one quantity are told apart by their order (planned first,
+ *  second…): "first", "second" (FR « première », « seconde »; « deuxième » with three or more). */
+export function twinOrderWord(index: number, total: number, fr: boolean): string {
+  const en = ['first', 'second', 'third', 'fourth', 'fifth'], f = ['première', total === 2 ? 'seconde' : 'deuxième', 'troisième', 'quatrième', 'cinquième'];
+  return (fr ? f : en)[index] ?? `${index + 1}`;
+}

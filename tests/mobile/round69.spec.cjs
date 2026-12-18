@@ -37,10 +37,12 @@ for(const lang of ['en','fr']){
   const rows=page.locator('[data-live-bake]');await expect(rows).toHaveCount(2,{timeout:20000});
   for(const row of await rows.all()){
    const name=row.locator('[data-live-name]');
-   await expect(name).toContainText(fr?/· 2\splaques$/:/· 2 trays$/);
+   // Round 77 (C): the twins (same name, time and quantity) end with their order.
+   await expect(name).toContainText(fr?/· 2\splaques · (première|seconde)$/:/· 2 trays · (first|second)$/);
    await expect(row).toHaveAttribute('aria-label',fr?/^Mer\. 19h30 · Romaine sur plaque · 2\splaques/:/^Wed 7:30pm · Roman tray pizza · 2 trays/);
    const h=await name.evaluate(el=>el.getBoundingClientRect().height);expect(h).toBeLessThan(26); // one line
   }
+  expect((await rows.locator('[data-live-name]').allTextContents()).map(t=>t.split(' · ').at(-1)).sort()).toEqual(fr?['première','seconde']:['first','second']);
   await noOverflow(page);
   await rows.first().tap();
   const open=page.locator('[id^="bake-step-"]:visible').first();await expect(open).toBeVisible({timeout:20000});

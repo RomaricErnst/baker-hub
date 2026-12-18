@@ -61,7 +61,8 @@ test('2: "No" on the Recipe replans in place and hosts the sheet there', () => {
   // Round 52 (4): the weekday line is gone; its host stays for the planner it shows.
   assert.match(page, /const weekdaySheetHost = weekdayHost && destination==='recipe' \? <div className="bh-plan-sheet-only" data-weekday-host/);
   // One planner: the step's own is not mounted while the Recipe hosts it.
-  assert.match(page, /planEdit\|\|weekdayHost\?null:renderSimpleScheduler\(\)/);
+  // Round 77 (A): the proposal's one line sits above the planner.
+  assert.match(page, /planEdit\|\|weekdayHost\?null:<>\{startNowProposalLine\}\{renderSimpleScheduler\(\)\}<\/>/);
   assert.match(page, /if\(sheetDecisionPending\)\{setDecisionSheet\('generate'\);return;\}/);
   // Back to the bake time stays; the close and back clear the host.
   assert.match(page, /function backToBakeTime\(\) \{\n    setDecisionSheet\(null\);setOvenOffer\(null\);setWeekdayHost\(null\);/);
