@@ -107,7 +107,7 @@ test('A, B: Preparation\'s footer on one line; the header says Now by the footer
   a.match(c,/now: dueNowAt\(nextActionStep\.at, batchTimes && !!nextActionStep\.fold\)/);
   a.match(c,/const dueNow = dueNowAt\(target\.at, exactFold, now\);/);
   a.match(c,/target\.title\.replace\(\/\^\(\?:Batch\|Pétrissée\) \\d\+ · \/, ''\)/);
-  a.match(c,/<FitCta lines=\{1\} full=\{full\} short=\{short\}[^\n]*end=\{when \? ` · \$\{when\} ↓` : undefined\}/);
+  a.match(c,/<FitCta lines=\{1\} full=\{full\} short=\{short\}[^\n]*bare=\{when \? `\$\{barStepTitle\(title\)\} ↓` : undefined\}/);
 });
 
 test('D: why a preferment, on /biga-and-poolish, with its sources; the Preferment step\'s words', () => {
