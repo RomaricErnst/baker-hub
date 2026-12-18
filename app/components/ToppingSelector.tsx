@@ -2552,8 +2552,8 @@ export default function ToppingSelector({ locale, numItems, activePill, onPillCh
                       >
                         <span style={{ fontSize: '12px', color: 'var(--smoke)', fontFamily: 'var(--font-ui)' }}>
                           {l === 'fr'
-                            ? 'Définissez vos quantités dans Ma fournée'
-                            : 'Set your dough quantities in My bake'}
+                            ? 'Définissez vos quantités dans Mes choix'
+                            : 'Set your dough quantities in My choices'}
                         </span>
                         <span style={{ fontSize: '12px', color: '#6B4423', fontFamily: 'var(--font-ui)' }}>→</span>
                       </div>
@@ -2573,8 +2573,8 @@ export default function ToppingSelector({ locale, numItems, activePill, onPillCh
                       >
                         <span style={{ fontSize: '12px', color: 'var(--smoke)', fontFamily: 'var(--font-ui)' }}>
                           {l === 'fr'
-                            ? (baseReady?'Prévoyez plus de pâte ou réduisez votre sélection.':'Vous aurez peut-être besoin de plus de pâte — ajustez dans Ma fournée')
-                            : (baseReady?'Allow more dough or reduce your selection.':'You may need more dough — adjust in My bake')}
+                            ? (baseReady?'Prévoyez plus de pâte ou réduisez votre sélection.':'Vous aurez peut-être besoin de plus de pâte — ajustez dans Mes choix')
+                            : (baseReady?'Allow more dough or reduce your selection.':'You may need more dough — adjust in My choices')}
                         </span>
                         <span style={{ fontSize: '12px', color: 'var(--gold-text)', fontFamily: 'var(--font-ui)' }}>→</span>
                       </div>

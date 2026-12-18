@@ -8,18 +8,25 @@ export function carryNote(fr: boolean, source: 'last' | 'usual'): string {
 }
 
 /** The Recipe's optional detour to the pizza catalogue, before any pick: it names toppings, never a count, so it
- *  cannot read as more dough balls (round 45, 8). Breads: "Choose fillings (optional)" (round 56, owner). Round 73 (3):
- *  a pizza bake's row grows with the party it plans: 1–2 pizzas "Choose toppings", 3–5 "Plan your pizzas", 6 or more
- *  "Plan your pizza party" with `partyEntryDetail` under it. */
-export function chooseToppingsLabel(fr: boolean, pizza: boolean, count = 1): string {
+ *  cannot read as more dough balls (round 45, 8). Breads: "Choose fillings (optional)" (round 56, owner). Round 76
+ *  (owner, 18 Dec; retires round 73's "Plan your pizzas" / "Plan your pizza party"): a pizza bake reads "Choose toppings
+ *  (optional)" up to 5 pizzas, "Choose toppings" with `toppingsRowDetail` under it from 6. */
+export function toppingsRowLabel(fr: boolean, pizza: boolean, count = 1): string {
   if (!pizza) return fr ? 'Choisir les garnitures (facultatif)' : 'Choose fillings (optional)';
-  if (count >= 6) return fr ? 'Organiser votre soirée pizza' : 'Plan your pizza party';
-  if (count >= 3) return fr ? 'Prévoir vos pizzas' : 'Plan your pizzas';
-  return fr ? 'Choisir les garnitures' : 'Choose toppings';
+  if (count >= 6) return fr ? 'Choisir les garnitures' : 'Choose toppings';
+  return fr ? 'Choisir les garnitures (facultatif)' : 'Choose toppings (optional)';
 }
-/** Round 73 (3): what the party plan holds, under its row for 6 pizzas or more. */
-export function partyEntryDetail(fr: boolean, count: number): string | null {
-  return count >= 6 ? (fr ? 'Garnitures, courses, ordre de service' : 'Toppings, shopping, serving order') : null;
+/** Round 76: what the pizza menu adds for a party, under its row for 6 pizzas or more. */
+export function toppingsRowDetail(fr: boolean, count: number): string | null {
+  return count >= 6 ? (fr ? 'Facultatif · Courses et ordre de cuisson' : 'Optional · Shopping & bake order') : null;
+}
+/** Round 76: the row once pizzas are picked, the menu's name and the tally ("Pizza menu · 3 of 8 chosen"); the count
+ *  still to choose stays visible, and an over-pick says it ("Pizza menu · 9 for 8 balls"). */
+export function pizzaMenuRowLabel(fr: boolean, count: number, picked: number): string {
+  const tally = picked > count
+    ? (fr ? `${picked} pour ${count} pâton${count > 1 ? 's' : ''}` : `${picked} for ${count} ball${count > 1 ? 's' : ''}`)
+    : (fr ? `${picked} sur ${count} choisie${picked > 1 ? 's' : ''}` : `${picked} of ${count} chosen`);
+  return `${pizzaMenuName(fr, count)} · ${tally}`;
 }
 /** Round 73 (3): the navigator's name for the pizza catalogue: "Pizza menu" for a bake of several pizzas. */
 export function pizzaMenuName(fr: boolean, count: number): string {

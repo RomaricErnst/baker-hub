@@ -154,7 +154,7 @@ export default function ExistingBaseJourney(){
  };
  const completionProps={onSave:saveFinished,onShare:shareFinished,saveKind:'download' as const,onRepeat:repeatRecipe,resultNotes:draft.resultNotes??'',onResultNotesChange:(resultNotes:string)=>{setDraft(d=>({...d,resultNotes}));setExported(null);},sessionSaved:exported===JSON.stringify(draft)};
 
- const selectionDoneLabel=draft.selectionReturn?tr('Retour '+({recipe:'à la recette',shopping:'aux courses',protocol:'à la préparation',service:'à Cuisson & service',batch:'à Ma fournée',organisation:'à l’organisation'}[draft.selectionReturn]),'Back to '+({recipe:'Recipe',shopping:'Shopping list',protocol:'Preparation',service:'Baking & serving',batch:'My bake',organisation:'Setup'}[draft.selectionReturn])):tr('Voir les courses','View shopping');
+ const selectionDoneLabel=draft.selectionReturn?tr('Retour '+({recipe:'à la recette',shopping:'aux courses',protocol:'à la préparation',service:'à Cuisson & service',batch:'à mes choix',organisation:'à l’organisation'}[draft.selectionReturn]),'Back to '+({recipe:'Recipe',shopping:'Shopping list',protocol:'Preparation',service:'Baking & serving',batch:'My choices',organisation:'Setup'}[draft.selectionReturn])):tr('Voir les courses','View shopping');
  const phase:Phase=draft.section==='shopping'?'shop':draft.section==='protocol'?'prep':draft.section==='service'?'bake':'pick';
  const control={maxWidth:'100%',minHeight:44,padding:'12px 16px',border:'1px solid var(--border)',borderRadius:12,background:'var(--card)',color:'var(--char)',fontSize:16};
  // Round 60 (e, FB gap 3 "I already have dough": frozen balls, a home oven): where the dough is now, one line on what to do

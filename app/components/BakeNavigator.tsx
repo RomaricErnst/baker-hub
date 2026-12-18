@@ -19,7 +19,7 @@ export type BakeStepLink = {label:string; value?:string|null; disabled?:boolean;
 
 // What each part of the bake is for, in a few words under its name.
 const SUBTITLES:Record<string,{en:string;fr:string}> = {
-  batch:{en:'Your choices',fr:'Vos choix'},
+  batch:{en:'Style, quantity, time',fr:'Style, quantité, heure'},
   recipe:{en:'Dough and timings',fr:'Pâte et horaires'},
   meal:{en:'Optional · choose toppings',fr:'Facultatif · choisir les garnitures'},
   fillings:{en:'Optional · choose fillings',fr:'Facultatif · choisir les garnitures'},
@@ -198,7 +198,7 @@ export default function BakeNavigator({active,fr,onChange,top=0,recipeMeal,conte
                 <span aria-hidden="true" className="bh-journey-node"/>
                 <button type="button" disabled={part.locked} aria-current={part.current?'page':undefined} aria-describedby={part.locked?`bh-journey-sub-${part.key}`:undefined} onClick={()=>choose(part.go)} className="bh-journey-part">
                   <span className="bh-journey-name"><span {...(part.key==='meal'?{}:{'data-destination-label':''})}>{part.label}</span>{part.current&&<span aria-hidden="true" className="bh-journey-here">{fr?'Vous êtes ici':'You are here'}</span>}</span>
-                  {/* The headline under My bake says what the choices are; "Your choices" above it would repeat that. */}
+                  {/* The headline under My choices says what the choices are; "Style, quantity, time" above it would repeat that. */}
                   {!(part.key==='batch'&&part.current&&steps?.length)&&<span aria-hidden="true" id={`bh-journey-sub-${part.key}`} className="bh-journey-sub">{part.locked?(part.key==='recipe'?(bakeTimeSet?(fr?'Prête quand vous créez votre recette':'Ready when you create your recipe'):(fr?'Prête dès l’heure de cuisson choisie':'Ready once you set the bake time')):(fr?'S’ouvre avec votre recette':'Opens with your recipe')):part.sub}</span>}
                   {!part.current&&!part.locked&&<span aria-hidden="true" className="bh-journey-go">→</span>}
                 </button>
