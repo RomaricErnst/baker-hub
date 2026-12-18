@@ -55,7 +55,7 @@ import { isPanPizzaStyle } from '../utils/panPizza';
 import { buildPlanCalendar, calendarBakeId, downloadPlanCalendar, exportedSteps, hasExportedPlan, keyPlanEvents, readExportedSteps, writeExportedSteps, type PlanCalendarEvent } from '../utils/planCalendar';
 import { leanBreadPreheatMin, leanBreadBake, nextLoadMinutes, breadOvenLoads } from '../utils/leanBreadBake';
 import { sharedOvenFor, ovenBackTitle } from '../utils/sharedOven';
-import { sharedStarterFeedFor, jarFeedsAhead, jarClashWith, jarHandoverFor, starterEventsWithHandover, type JarFeed, sharedFeedDestinations, starterEventsWithSharedFeed, savedStarterUse, carriedJarRecords, starterStepShownTime, withStarterTakeOut, type StarterUse } from '../utils/sharedStarter';
+import { sharedStarterFeedFor, unpairedStarterUses, jarFeedsAhead, jarClashWith, jarHandoverFor, starterEventsWithHandover, type JarFeed, sharedFeedDestinations, starterEventsWithSharedFeed, savedStarterUse, carriedJarRecords, starterStepShownTime, withStarterTakeOut, type StarterUse } from '../utils/sharedStarter';
 import { scalePicks, allPicksBaked, BAKED_COUNTS_FROM_MS } from '../utils/pizzaPicks';
 import { bakeTitleName } from '../utils/bakeTitle';
 import { setPercent } from '../utils/yeastMeasure';
@@ -133,7 +133,7 @@ import { getBreadProtocol } from '../utils/breadProfiles';
 import { simpleUsualOvenFor, usualOvenLine, isStandardOven } from '../utils/usualOven';
 import { carryNote, customizeLabel, pizzaMenuName, pizzaMenuRowLabel, toppingsRowDetail, toppingsRowLabel } from '../utils/setupCopy';
 import { breadNoun, bakeSubject, jarBakeName } from '../utils/breadNames';
-import { twinBakeWhen, jarRowName } from '../utils/twinBakes';
+import { twinOrderWord, twinBakeWhen, jarRowName } from '../utils/twinBakes';
 import { buildItems } from '@/app/components/Timeline';
 import UnitInput from '@/app/components/UnitInput';
 import { yeastRowLabel, autoPctPlaceholder, roundShownPct } from '../utils/yeastRow';
@@ -2828,9 +2828,9 @@ export default function Home() {
   // Round 8 (S6): computed before the recipe's starter card, the shopping list and the feed question, which all
   // read it; the bake that follows shows the jar's own steps (its fridge dates, its feeds) up to the shared feed, and
   // a feed recorded in either bake is done in both. `fr` is declared further down: the locale is read here.
-  const sharedStarterPair = (()=>{
+  // This bake's levain build as the jar reads it (sharedStarterFeedFor), or null.
+  function ownStarterUse():StarterUse|null{
     if(!recipeGenerated||yeastType!=='sourdough'||!eatTime)return null;
-    const others=otherStarterUses();if(!others.length)return null;
     const need=currentLevainNeed();
     const isFr=locale==='fr';
     const feeds=starterEvents.filter(e=>e.kind==='pre_mix'&&e.bellPeakTime&&+e.time<+startTime).sort((a,b)=>+a.time-+b.time);
@@ -2840,7 +2840,14 @@ export default function Home() {
     const ownId=journalId??currentJournalId()??'current';
     const createdAt=(()=>{try{return getJournalEntry(ownId)?.createdAt;}catch{return undefined;}})();
     const feedList=starterEvents.filter(e=>['refresh','intermediate_refresh','pre_mix'].includes(e.kind)&&+e.time<+startTime).map(e=>({at:+e.time,ratio:e.feedingRatio??nextFeedRatio}));
-    const shared=sharedStarterFeedFor({id:ownId,name,feedAt:+feed.time,peakAt:+feed.bellPeakTime!,mixAt:+startTime,ratio:feed.feedingRatio??nextFeedRatio,need,createdAt,bakeAt:+eatTime,feeds:feedList},others,Date.now());
+    return {id:ownId,name,feedAt:+feed.time,peakAt:+feed.bellPeakTime!,mixAt:+startTime,ratio:feed.feedingRatio??nextFeedRatio,need,createdAt,bakeAt:+eatTime,feeds:feedList,count:bakeType?bakeCount(bakeType,styleKey,numItems,isFr):undefined};
+  }
+  const sharedStarterPair = (()=>{
+    if(!recipeGenerated||yeastType!=='sourdough'||!eatTime)return null;
+    const others=otherStarterUses();if(!others.length)return null;
+    const own=ownStarterUse();
+    if(!own)return null;
+    const shared=sharedStarterFeedFor(own,others,Date.now());
     return shared?{shared,other:others.find(o=>o.id===shared.otherId)}:null;
   })();
   const sharedStarter = sharedStarterPair?.shared ?? null;
@@ -3071,7 +3078,7 @@ export default function Home() {
       const other=row.entry;if(row.rate||other.id===own||other.eatTime==null)continue;
       const name=jarBakeName(other.styleKey,other.numItems,isFr,other.bakeType,other.bakeName)||jarStyleName(other.styleKey);
       const use=savedStarterUse(other,name,isFr);
-      if(use)uses.push(use);
+      if(use)uses.push({...use,count:other.bakeType?bakeCount(other.bakeType,other.styleKey,other.numItems,isFr):undefined});
     }}catch{}
     return uses;
   }
@@ -3113,7 +3120,9 @@ export default function Home() {
   // feed is offered with the busy times as they are.
   function jarFeedsWithBusy():JarFeed[]{
     const own=journalId??currentJournalId();
-    const feeds=jarFeedsAhead(otherStarterUses(),Date.now());
+    // Round 77 (C): a feed two other bakes already share is not offered (at most two bakes to a feed).
+    const others=otherStarterUses();
+    const feeds=jarFeedsAhead(others.length>1?unpairedStarterUses(others,Date.now(),ownStarterUse()):others,Date.now());
     if(!feeds.length)return feeds;
     try{for(const row of liveJournalBakes()){
       const other=row.entry;if(row.rate||other.id===own||other.eatTime==null)continue;
@@ -7178,14 +7187,22 @@ export default function Home() {
             // weekday goes before the quantity does ("7:30pm · Roman tray pizza · 2 trays"), then the name shortens.
             const count = jarEntries.length > 1 ? '' : bakeCount(row.entry.bakeType, row.entry.styleKey, row.entry.numItems, fr);
             const Day = day && day[0].toUpperCase() + day.slice(1);
-            const text = [Day, name, count].filter(Boolean).join(' · ');
+            // Round 77 (C): the same name, bake time and quantity: their order tells them apart ("· first", « · première »).
+            const twinWord = (() => {
+              if (jarEntries.length > 1 || row.entry.eatTime == null) return '';
+              const group = homeEntries.filter(other => (other.id === row.entry.id || nameOf(other) === nameOf(row.entry) && other.eatTime === row.entry.eatTime && bakeCount(other.bakeType, other.styleKey, other.numItems, fr) === count))
+                .filter((other, i, all) => all.findIndex(o => o.id === other.id) === i)
+                .sort((a, b) => (a.createdAt ?? Infinity) - (b.createdAt ?? Infinity) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+              return group.length > 1 ? twinOrderWord(group.findIndex(other => other.id === row.entry.id), group.length, fr) : '';
+            })();
+            const text = [Day, name, count, twinWord].filter(Boolean).join(' · ');
             // A day alone (bakes on different days) is what tells them apart: it stays, and the name shortens.
             const clock = Day && /\d/.test(Day) ? Day.replace(/^\S+\s+/, '') : Day;
-            const lineVariants = [text, ...(clock && clock !== Day ? [[clock, name, count].filter(Boolean).join(' · ')] : []),
+            const lineVariants = [text, ...(clock && clock !== Day ? [[clock, name, count, twinWord].filter(Boolean).join(' · ')] : []),
               // Inline, not flex (combo4 CI, WebKit 320 FR): flex items read as separate lines, so the row's text lost
               // "Ma teglia du mercredi · 2 plaques" as one phrase. The name shortens with an ellipsis in the room measured
               // between the time and the quantity (ShrinkMiddle); the quantity always follows it whole.
-              count ? <ShrinkMiddle key="short" lead={clock ? `${clock} · ` : undefined} middle={name} tail={` · ${count}`}/> : <span key="short">{[clock, name].filter(Boolean).join(' · ')}</span>];
+              count ? <ShrinkMiddle key="short" lead={clock ? `${clock} · ` : undefined} middle={name} tail={` · ${[count, twinWord].filter(Boolean).join(' · ')}`}/> : <span key="short">{[clock, name].filter(Boolean).join(' · ')}</span>];
             // Round 77 (B): a missed step the plan depends on is asked about, in place of the time and the step.
             const next = row.rate ? (fr ? 'Noter' : 'Rate') : row.ask ? missedStepQuestion(row.ask, fr) : row.label ? barStepTitle(row.label) : '';
             // The name and step may shorten; the time never does (320–390 px, 18 Nov 2026 retention round 4).
