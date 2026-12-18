@@ -7283,7 +7283,7 @@ export default function Home() {
                   if (pendingFinished || !shown?.recipeGenerated) return null;
                   try { const id = dueEntry?.id ?? currentJournalId(); return id ? journalDueStep(id, locale, shown.eatTime ? +new Date(shown.eatTime) : null) : null; } catch { return null; }
                 })();
-                const dueText = due?.ask ? missedStepQuestion(due.ask, fr) : due ? (() => {
+                const dueText = due?.ask ? missedStepQuestion(due.ask, fr).replace(/ /g, '\u00a0') : due ? (() => {
                   const at = new Date(roundToQuarter(new Date(due.at)));
                   const time = at.toDateString() === new Date().toDateString() ? formatClock(at, locale) : `${at.toLocaleDateString(fr ? 'fr-FR' : enDateTag(), { weekday: 'short' })} ${formatClock(at, locale)}`;
                   return due.kind === 'now' && due.at <= Date.now()

@@ -75,7 +75,7 @@ test('B: wiring: the guide marks the steps, opens the missed one, home asks', ()
   a.match(guide,/asks:firstAction\?\(prefermentType==='biga'\?'biga':'poolish'\):starterFeed\?\.kind==='pre_mix'\?'feed':undefined/);
   a.match(guide,/const missed = missedKeyStep\(clockSteps\(\), now\);\n\s*if \(missed\) return missed\.step;/);
   a.match(journal,/\.\.\.\(pick!\.asks \? \{ ask: pick!\.asks \} : \{\}\)/);
-  a.match(page,/const dueText = due\?\.ask \? missedStepQuestion\(due\.ask, fr\)/);
+  a.match(page,/const dueText = due\?\.ask \? missedStepQuestion\(due\.ask, fr\)\.replace\(\/ \/g, '\\u00a0'\)/);
   a.match(page,/row\.ask \? missedStepQuestion\(row\.ask, fr\)/);
 });
 

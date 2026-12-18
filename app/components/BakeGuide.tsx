@@ -1123,6 +1123,8 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
   // Round 52 (2): when each step was ticked, by its planned time, so a take-out ticked early can say so on its card.
   const [tickedAt, setTickedAt] = useState<Record<string, number>>({});
   const foldScrollRef = useRef<string | null>(null);
+  /** Round 77 (B): the next scroll brings the step's own question into view (a missed step the plan depends on). */
+  const questionScrollRef = useRef(false);
   const [activeBatch, setActiveBatch] = useState(0);
   // Batches are listed together ("for each batch"); there is no per-batch tap to move on.
   void activeBatch;
@@ -1201,7 +1203,9 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
     // Round 52 (1): "Now: Fold 1 ↓" brings that fold's tick into view inside the rise card.
     const fold = foldScrollRef.current ? el.querySelector(`[data-fold-tick="${foldScrollRef.current}"]`) : null;
     foldScrollRef.current = null;
-    const r = (fold ?? el).getBoundingClientRect();
+    const question = questionScrollRef.current ? el.querySelector('[data-late-question]') : null;
+    questionScrollRef.current = false;
+    const r = (fold ?? question ?? el).getBoundingClientRect();
     if (r.top < headerBottom || r.top > window.innerHeight * .6) window.scrollTo({ top: Math.max(0, r.top + window.scrollY - headerBottom), behavior: 'instant' });
   }, [openRow, active, scrollNow]);
   useEffect(() => { setTotalSteps(stepRefs.current.filter(Boolean).length); });
@@ -1849,6 +1853,12 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
       // until …" and the button names that step (a card open eight hours early read as something to do now).
       // Round 50 (3): landing scrolls to Now (the next step's row, with the rail's "Now · nothing to do until" above it).
       if (!target || (guideMark.kind === 'next' || !markAction) && targetAt - Date.now() > LANDING_OPEN_AHEAD_MS) { pinnedOpen.current = 0; if (openRow) setOpenRow(0); if (target) { scrollRowRef.current = target; scrollOnlyRef.current = true; setScrollNow(n => n + 1); } return; }
+      // Round 77 (B): a missed step the plan depends on opens with its question in view.
+      if (guideMark.held && missedKeyStep(clockSteps(), Date.now())?.step === target) {
+        if (openNow !== target) navigateGuideStep(target);
+        questionScrollRef.current = true; scrollRowRef.current = target; scrollOnlyRef.current = true; setScrollNow(n => n + 1);
+        return;
+      }
       if (openNow === target) return;
       navigateGuideStep(target);
       return;
@@ -2203,7 +2213,10 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
       // names is the card open here, the button is that card's own "Step done" (the same control, ticked from the bar);
       // a late or held card brings its question into view instead. Folds keep their scroll to the fold's tick. Open but
       // not yet due, the button is the section's way on (above): the card is already there to read.
-      if (openHereTarget && dueNow) {
+      // Round 77 (B): a missed step the plan depends on keeps its name on the button ("Now: Make Poolish ↓"), which
+      // brings its question into view (the card's "Step done" read as ticking it).
+      const missedHere = !!guideMark?.held && !target.fold && missedKeyStep(clockSteps(), now)?.step === target.step;
+      if (openHereTarget && dueNow && !missedHere) {
         return stepDoneButton(target.step, title, { 'data-prep-next': true });
       }
       const lead = dueNow ? (l === 'fr' ? 'Maintenant' : 'Now') : target.at - now > PREP_JUMP_AHEAD_MS ? (l === 'fr' ? 'Ensuite' : 'Next') : (l === 'fr' ? 'Aller à' : 'Go to');
@@ -2219,8 +2232,8 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
       // Round 76 (A): one line, never cut: the step's short name with its time, then without the lead, then the short
       // name alone (WebKit at 320 px: « Façonner le pain · 18h30 ↓ » did not fit), then "Now ↓" / "Next step ↓" (round 46 D5:
       // « Étaler la pâte dans la plaque ↓ » did not fit either). The accessible name keeps it all.
-      return <FitCta lines={1} full={full} short={short} shorter={when ? `${barStepTitle(title)} · ${when} ↓` : `${lead}${colon}${barStepTitle(title)} ↓`} bare={when ? `${barStepTitle(title)} ↓` : undefined} last={when ? `${dueNow ? lead : (l === 'fr' ? 'Étape suivante' : 'Next step')} ↓` : undefined} name={`${lead}${colon}${target.title}${when ? ` · ${when}` : ''}`} onClick={() => { foldScrollRef.current = foldId; if (openHereTarget && !foldId) { document.getElementById(`bake-step-${go}`)?.scrollIntoView({ block: 'start' }); return; } navigateGuideStep(go); }}
-        data={{ 'data-guide-next': true, 'data-prep-next': true, 'data-prep-next-step': String(go), 'data-prep-due-now': dueNow || undefined, 'data-prep-next-fold': target.fold || undefined, 'data-early-start': early || undefined }}
+      return <FitCta lines={1} full={full} short={short} shorter={when ? `${barStepTitle(title)} · ${when} ↓` : `${lead}${colon}${barStepTitle(title)} ↓`} bare={when ? `${barStepTitle(title)} ↓` : undefined} last={when ? `${dueNow ? lead : (l === 'fr' ? 'Étape suivante' : 'Next step')} ↓` : undefined} name={`${lead}${colon}${target.title}${when ? ` · ${when}` : ''}`} onClick={() => { foldScrollRef.current = foldId; const question = missedHere ? document.querySelector(`#bake-step-${go} [data-late-question]`) : null; if (question) { question.scrollIntoView({ block: 'center' }); return; } if (openHereTarget && !foldId) { document.getElementById(`bake-step-${go}`)?.scrollIntoView({ block: 'start' }); return; } navigateGuideStep(go); }}
+        data={{ 'data-guide-next': true, 'data-prep-missed': missedHere || undefined, 'data-prep-next': true, 'data-prep-next-step': String(go), 'data-prep-due-now': dueNow || undefined, 'data-prep-next-fold': target.fold || undefined, 'data-early-start': early || undefined }}
         style={early ? {...SECONDARY_CTA,minHeight:48,color:'var(--char)',fontWeight:600,display:'block',fontSize:15,padding:'10px 14px'} : {...NEXT_CTA,minHeight:48,fontSize:15,padding:'10px 14px'}} />;
     }
     // Baking & serving (the pager's phase) and the whole guide without a phase.
