@@ -17,6 +17,8 @@ interface PizzaPartyProps extends CompletionActions {
   kitchenTemp?: number;
   prefermentType?: string;
   bakeTime: Date;
+  /** Round 79: the plan's preheat lead in minutes, for the pizza cards' lead-time badge. */
+  preheatLeadMin?: number;
   numItems: number;
   styleKey?: string;
   t: (key: string) => string;
@@ -78,7 +80,7 @@ function pillToTab(pill: Pill): Tab {
   return 'pick';
 }
 
-export default function PizzaParty({onCookBack, cookBackLabel, countKnown=true, tallyInBar=false, onAddBalls, locale, maestroContext, kitchenTemp, prefermentType, bakeTime, numItems, styleKey: initialStyleKey, t, activeTab, onTabChange, doughConfigured, onHasSelection, bakeEventId, initialQtys, onQtysSnapshot, getQtysRef, onGoToMyDough, ovenType, onEnsureBakeEvent, onSave, onShare, sessionSaved, onRepeat, resultNotes, onResultNotesChange, saveKind, onBakedQtysChange, onFinishBake, bakedQtys, restoreToken, recipeIngredients,onSelectionBack,onBackToRecipe, shoppingBackLabel,onSelectionDone,selectionDoneLabel, selectionBackLabel,selectionForward,skipLabel,directSelectionReturn=false,prepContinueLabel,onPrepProgress,active=true,storagePrefix="bh",baseReady=false }: PizzaPartyProps) {
+export default function PizzaParty({onCookBack, cookBackLabel, countKnown=true, tallyInBar=false, onAddBalls, locale, maestroContext, kitchenTemp, prefermentType, bakeTime, preheatLeadMin, numItems, styleKey: initialStyleKey, t, activeTab, onTabChange, doughConfigured, onHasSelection, bakeEventId, initialQtys, onQtysSnapshot, getQtysRef, onGoToMyDough, ovenType, onEnsureBakeEvent, onSave, onShare, sessionSaved, onRepeat, resultNotes, onResultNotesChange, saveKind, onBakedQtysChange, onFinishBake, bakedQtys, restoreToken, recipeIngredients,onSelectionBack,onBackToRecipe, shoppingBackLabel,onSelectionDone,selectionDoneLabel, selectionBackLabel,selectionForward,skipLabel,directSelectionReturn=false,prepContinueLabel,onPrepProgress,active=true,storagePrefix="bh",baseReady=false }: PizzaPartyProps) {
   // initialQtys ne sert qu'au tout premier montage : un useState ne relit pas
   // sa valeur initiale. A la reprise d'une session, les pizzas etaient bien
   // dans l'etat de la page — donc dans le resume — mais le selecteur gardait
@@ -166,6 +168,7 @@ export default function PizzaParty({onCookBack, cookBackLabel, countKnown=true, 
       {/* ToppingSelector stays mounted across pick/shop to preserve filter state */}
       <div style={{ display: showSelector ? 'block' : 'none' }}>
         <ToppingSelector
+          preheatLeadMin={preheatLeadMin}
           baseReady={baseReady}
           countKnown={countKnown}
           tallyInBar={tallyInBar}

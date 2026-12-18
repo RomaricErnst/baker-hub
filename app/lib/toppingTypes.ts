@@ -499,3 +499,14 @@ export function pizzaAdvanceLead(p: Pick<Pizza, 'ingredients'>, styleKey: string
   const ahead = l === 'fr' ? `${lead} min avant` : `${lead} min ahead`;
   return { full: `${verb} ${ahead}`, short: ahead, lead };
 }
+
+/** Round 79 (owner): the card's lead-time badge only when the topping changes the next kitchen visit, i.e. its prep must
+ *  start before the preheat visit. `preheatLeadMin` is the plan's own preheat lead (bake time minus preheat start): with
+ *  a 45 min preheat, draining mozzarella 30 min before the bake fits inside it (no badge); a 1 h roast, or a 30 min
+ *  drain beside a 20 min preheat, keeps it. A step with no lead of its own (`lead` 0: the cooking itself) fits too.
+ *  Without a known preheat lead the badge is shown as before. Preparation › Fillings is unchanged. */
+export function pizzaCardLead(p: Pick<Pizza, 'ingredients'>, styleKey: string | undefined, l: 'en' | 'fr', preheatLeadMin?: number): { full: string; short: string; lead: number } | null {
+  const advance = pizzaAdvanceLead(p, styleKey, l);
+  if (!advance || preheatLeadMin == null || !Number.isFinite(preheatLeadMin)) return advance;
+  return advance.lead > preheatLeadMin ? advance : null;
+}

@@ -27,7 +27,7 @@ import { SHOPPING_NOTE_FR } from '../lib/shoppingNoteTranslations';
 import { shoppingAmount } from '../lib/doughShopping';
 import { pizzaQty, shopQty, toppingOilNote } from '../utils/shopAmount';
 import FitLine from './FitLine';
-import { filterPizzasByCourse, stylePrepNote, pizzaAdvanceLead, type Locale, type FlavorChip } from '../lib/toppingTypes';
+import { filterPizzasByCourse, stylePrepNote, pizzaCardLead, type Locale, type FlavorChip } from '../lib/toppingTypes';
 import SelectionCoverage, { trimPicks } from './pizzaParty/SelectionCoverage';
 import BottomActions from './BottomActions';
 
@@ -186,6 +186,8 @@ type Qty = Record<string, number>;
 interface Props {
   locale: string;
   styleKey?: string;
+  /** Round 79: the plan's preheat lead in minutes (bake time minus preheat start), for the cards' lead-time badge. */
+  preheatLeadMin?: number;
   numItems: number;
   activePill: 'pizzas' | 'shopping' | 'party';
   onPillChange: (pill: 'pizzas' | 'shopping' | 'party') => void;
@@ -403,14 +405,15 @@ function FilterSection({ title, badge, open, onToggle, children }: {
 
 // ─── Pizza card ───────────────────────────────────────────────
 
-function PizzaCard({ pizza, qty, locale, onQtyChange, onTap, styleKey }: {
-  pizza: Pizza; qty: number; locale: string; styleKey?: string;
+function PizzaCard({ pizza, qty, locale, onQtyChange, onTap, styleKey, preheatLeadMin }: {
+  pizza: Pizza; qty: number; locale: string; styleKey?: string; preheatLeadMin?: number;
   onQtyChange: (delta: number, e: React.MouseEvent) => void;
   onTap: () => void;
 }) {
   const l = locale as 'en' | 'fr';
   const name = usEnglish(pizza.name[l] ?? pizza.name.en, l);
-  const advance = pizzaAdvanceLead(pizza, styleKey, l);
+  // Round 79: the lead only when it starts before the preheat visit (`pizzaCardLead`).
+  const advance = pizzaCardLead(pizza, styleKey, l, preheatLeadMin);
   const active = l === 'fr' ? `${pizza.prepMinutes} min de travail` : `${pizza.prepMinutes} min active`;
 
   return (
@@ -1416,7 +1419,7 @@ export function shoppingSpoonNote(note: string | undefined, fr: boolean): string
   return spoon ? `${spoon[1]} ${fr ? 'par pizza' : 'per pizza'}` : note;
 }
 
-export default function ToppingSelector({ locale, numItems, activePill, onPillChange, t, styleKey, controlledQtys, onQtysChange, hidePillBar, onStyleChange, activeStyleKey, onStyleKeyChange, doughConfigured, onGoToMyDough, recipeIngredients,onSelectionBack,onBackToRecipe, shoppingBackLabel,onSelectionDone,selectionDoneLabel, selectionBackLabel,selectionForward,skipLabel,countKnown=true,tallyInBar=false,directSelectionReturn=false,active=true,storagePrefix="bh",baseReady=false,onAddBalls,removeRequest }: Props) {
+export default function ToppingSelector({ locale, preheatLeadMin, numItems, activePill, onPillChange, t, styleKey, controlledQtys, onQtysChange, hidePillBar, onStyleChange, activeStyleKey, onStyleKeyChange, doughConfigured, onGoToMyDough, recipeIngredients,onSelectionBack,onBackToRecipe, shoppingBackLabel,onSelectionDone,selectionDoneLabel, selectionBackLabel,selectionForward,skipLabel,countKnown=true,tallyInBar=false,directSelectionReturn=false,active=true,storagePrefix="bh",baseReady=false,onAddBalls,removeRequest }: Props) {
   const l = locale as 'en' | 'fr';
 
   // On-screen keyboard detection — position:fixed bottom bars anchor to the
@@ -2341,6 +2344,7 @@ export default function ToppingSelector({ locale, numItems, activePill, onPillCh
                       qty={getQty(pizza.id)}
                       locale={locale}
                       styleKey={styleKey}
+                      preheatLeadMin={preheatLeadMin}
                       onQtyChange={(delta, e) => { e.stopPropagation(); changeQty(pizza.id, delta); }}
                       onTap={() => setSheetId(pizza.id)}
                     />
@@ -2368,6 +2372,7 @@ export default function ToppingSelector({ locale, numItems, activePill, onPillCh
                     qty={getQty(pizza.id)}
                     locale={locale}
                     styleKey={styleKey}
+                    preheatLeadMin={preheatLeadMin}
                     onQtyChange={(delta, e) => { e.stopPropagation(); changeQty(pizza.id, delta); }}
                     onTap={() => setSheetId(pizza.id)}
                   />
@@ -2715,7 +2720,7 @@ export default function ToppingSelector({ locale, numItems, activePill, onPillCh
            Hidden while the mobile keyboard is open: fixed bars anchor to the
            visual viewport and would float mid-screen above the keyboard. */}
       {active && activePill === 'pizzas' && (totalQty > 0 || !!onSelectionDone) && !keyboardOpen && !sheetId && !filterSheetKey && !summarySheetOpen && !createOpen && !showStylePicker && (
-        <div data-companion-action style={{
+        <div data-companion-action className="bh-pizza-bar" style={{
           // The bar sits ON the home indicator, so it pins to bottom 0 and
           // carries the safe-area inset as padding instead. Offsetting by
           // bottomNavH AND padding by the inset counted the same gap twice,

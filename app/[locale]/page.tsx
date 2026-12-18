@@ -1647,7 +1647,9 @@ export default function Home() {
   // Late toppings from Preparation or Baking & serving: the normal pair, the return on the left
   // ("‹ Preparation") and the shopping list on the right (16 Nov 2026 design review).
   const fillingsForward=recipeGenerated&&fillingsReturn&&!fillingsReturn.forward&&(fillingsReturn.destination==='protocol'||fillingsReturn.destination==='service')?{
-    label:hasFillings?(locale==='fr'?'Liste de courses →':'Shopping list →'):bakeType==='pizza'?(locale==='fr'?'Liste de courses · pâte seule →':'Shopping list · dough only →'):(locale==='fr'?'Liste de courses · pain seul →':'Shopping list · bread only →'),
+    // Round 79 (owner): the destination alone, "Shopping list →" / « Liste de courses → » (« Liste de courses · pâte seule »
+    // clipped at 390 px); the count is in the bar's tally ("Pizzas · 3 of 4 chosen").
+    label:locale==='fr'?'Liste de courses →':'Shopping list →',
     onClick:()=>{setFillingsReturn(null);openDestination('shopping');}}:undefined;
   // A pending plan-input edit (an entered amount, a storage) is an update too (round 21: on a slow phone its replan lands
   // later, and the button read "Back to Recipe" meanwhile though tapping it updates).
@@ -2636,6 +2638,10 @@ export default function Home() {
     }
     return withLongerPreheat(plan, eatTime, shownPreheatExtraMin, blocks);
   }, [startTime, eatTime, blocks, kitchenTemp, planPreheatMin, shownPreheatExtraMin, exitLeadMin, planLadder, mixerType, styleKey, numItems, selectedMixingBatches, yeastType, prefermentType, prefermentFlourPct, itemWeight, manualHydration, measuredFlourTemp, flourInFridge, targetDoughTemp, fridgeTemp, prefGoesInFridgeState, prefOffsetH, levainBulkFactor]);
+
+  // Round 79 (owner): the pizza cards' lead-time badge is shown only for a topping whose prep starts before the preheat
+  // visit; the plan's own preheat lead (bake time minus preheat start), else the oven's shown preheat.
+  const pizzaPreheatLeadMin=schedule&&eatTime&&schedule.preheatStart&&Number.isFinite(+schedule.preheatStart)?Math.round((+eatTime-+schedule.preheatStart)/60000):preheatMin;
 
   // Confirmation belongs to this exact committed action, never to a work preset.
   useEffect(() => {
@@ -8030,7 +8036,7 @@ export default function Home() {
                   maestroContext={buildMaestroContext({recipe, schedule, styleKey, numItems, hydration: recipe?.hydration ?? 0, kitchenTemp, prefermentType, ovenType, locale, units, measure})}
                   kitchenTemp={kitchenTemp} prefermentType={prefermentType}
                   countKnown={qtyChosen||!!recipeGenerated} tallyInBar
-                  bakeTime={eatTime ?? new Date()}
+                  bakeTime={eatTime ?? new Date()} preheatLeadMin={pizzaPreheatLeadMin}
                   numItems={numItems}
                   styleKey={styleKey ?? undefined}
                   t={t}
@@ -8917,7 +8923,7 @@ export default function Home() {
                   maestroContext={buildMaestroContext({recipe, schedule, styleKey, numItems, hydration: recipe?.hydration ?? 0, kitchenTemp, prefermentType, ovenType, locale, units, measure})}
                   kitchenTemp={kitchenTemp} prefermentType={prefermentType}
                   countKnown={qtyChosen||!!recipeGenerated} tallyInBar
-                  bakeTime={eatTime ?? new Date()}
+                  bakeTime={eatTime ?? new Date()} preheatLeadMin={pizzaPreheatLeadMin}
                   numItems={numItems}
                   styleKey={styleKey ?? undefined}
                   t={t}
