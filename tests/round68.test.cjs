@@ -35,7 +35,8 @@ test('02: a home row opens its step in Preparation; toppings from its ⋯ sheet;
   a.match(page,/if\(bakedDone\|\|\(!named&&!\(execution\|\|mixExecution\|\|firstDue<=now\+12\*3600_000\)\)\)return;/);
   a.match(page,/onResumeToppings=\{entry =>/);
   a.match(read('app/components/BakeJournal.tsx'),/data-resume-toppings/);
-  a.match(page,/\{when && <span data-live-time style=\{\{flexShrink: 0, whiteSpace: 'nowrap', fontWeight: 700\}\}>\{when\}<\/span>\}\{next && <span className="bh-one-line" data-live-step/);
+  // Round 77 (B): a row asking about a missed step fits its question with FitLine.
+  a.match(page,/\{when && <span data-live-time style=\{\{flexShrink: 0, whiteSpace: 'nowrap', fontWeight: 700\}\}>\{when\}<\/span>\}\{next && \(row\.ask && !row\.rate \? <FitLine as="span" data-live-step="" .*?\/> : <span className="bh-one-line" data-live-step/);
 });
 
 test('03: clash options lead with the day and time; the keep option says it in words', () => {
