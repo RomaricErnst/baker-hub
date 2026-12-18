@@ -721,9 +721,9 @@ function StepCard({
  *  one, never cut. The full label is always the accessible name. Round 47 (1): with `lines` 2 the label may wrap to two
  *  lines, so "Next step: Take the dough out of the fridge · 3:30pm ↓" keeps the step's name; the short label then
  *  carries the step's short name ("Next step: Dough out · 3:30pm ↓"), never a bare "Next step ↓". */
-export function FitCta({ full, short, shorter, bare, name, onClick, style, data, lines = 1 }: { full: string; short: string; shorter?: string; bare?: string; name: string; onClick: () => void; style: React.CSSProperties; data?: Record<string, string | boolean | undefined>; lines?: 1 | 2 }) {
+export function FitCta({ full, short, shorter, bare, last, name, onClick, style, data, lines = 1 }: { full: string; short: string; shorter?: string; bare?: string; /** Round 76: when even `bare` is too wide (« Étaler la pâte dans la plaque ↓ » at 320 px). */ last?: string; name: string; onClick: () => void; style: React.CSSProperties; data?: Record<string, string | boolean | undefined>; lines?: 1 | 2 }) {
   const button = useRef<HTMLButtonElement>(null);
-  const [shown, setShown] = useState<'full' | 'short' | 'shorter' | 'bare'>('full');
+  const [shown, setShown] = useState<'full' | 'short' | 'shorter' | 'bare' | 'last'>('full');
   useLayoutEffect(() => {
     const b = button.current;
     if (!b) return;
@@ -749,7 +749,7 @@ export function FitCta({ full, short, shorter, bare, name, onClick, style, data,
         // Round 55 (Sydney): with larger text one more line, never the bare "Now ↓".
         return span.getClientRects().length <= lines + (large ? 1 : 0) && (lines > 1 || large || span.getClientRects().length <= 1);
       };
-      const pick = fits(full) ? 'full' : !shorter || fits(short) ? 'short' : !bare || large || fits(shorter) ? 'shorter' : 'bare';
+      const pick = fits(full) ? 'full' : !shorter || fits(short) ? 'short' : !bare || large || fits(shorter) ? 'shorter' : !last || fits(bare) ? 'bare' : 'last';
       copy.remove();
       setShown(pick);
     };
@@ -758,13 +758,13 @@ export function FitCta({ full, short, shorter, bare, name, onClick, style, data,
     if (typeof ResizeObserver === 'undefined') return;
     const ro = new ResizeObserver(check); ro.observe(b);
     return () => ro.disconnect();
-  }, [full, short, shorter, bare, lines]);
+  }, [full, short, shorter, bare, last, lines]);
   // Round 55 (WCAG 2.5.3): the accessible name starts with the words shown, then the full step when they differ.
   const visible = (shown === 'full' ? full : shown === 'short' ? short : shown === 'shorter' ? shorter ?? short : bare ?? short).replace(/\s*↓$/, '');
   const ariaName = name.startsWith(visible) ? name : `${visible} (${name})`;
   return <button ref={button} type="button" aria-label={ariaName} onClick={onClick} {...data} data-cta-fits={shown}
     className="bh-fit-cta" style={{ ...style, ...(lines === 1 ? { whiteSpace: 'nowrap' } : { whiteSpace: 'normal', lineHeight: 1.25, textAlign: 'center' }), overflow: 'hidden', flex: 1, minWidth: 0, width: 'auto' }}>
-    <span aria-hidden="true">{shown === 'full' ? full : shown === 'short' ? short : shown === 'shorter' ? shorter : bare}</span>
+    <span aria-hidden="true">{shown === 'full' ? full : shown === 'short' ? short : shown === 'shorter' ? shorter : shown === 'bare' ? bare : last}</span>
   </button>;
 }
 
@@ -2211,8 +2211,9 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
       const early = openHere <= 0 && guideMark?.kind === 'next' && !guideMark.started && markAt - Date.now() > 12 * 3600000;
       const go = target.step, foldId = target.fold ? target.id ?? null : null;
       // Round 76 (A): one line, never cut: the step's short name with its time, then without the lead, then the short
-      // name alone (WebKit at 320 px: « Façonner le pain · 18h30 ↓ » did not fit). The accessible name keeps it all.
-      return <FitCta lines={1} full={full} short={short} shorter={when ? `${barStepTitle(title)} · ${when} ↓` : `${lead}${colon}${barStepTitle(title)} ↓`} bare={when ? `${barStepTitle(title)} ↓` : undefined} name={`${lead}${colon}${target.title}${when ? ` · ${when}` : ''}`} onClick={() => { foldScrollRef.current = foldId; if (openHereTarget && !foldId) { document.getElementById(`bake-step-${go}`)?.scrollIntoView({ block: 'start' }); return; } navigateGuideStep(go); }}
+      // name alone (WebKit at 320 px: « Façonner le pain · 18h30 ↓ » did not fit), then "Now ↓" / "Next step ↓" (round 46 D5:
+      // « Étaler la pâte dans la plaque ↓ » did not fit either). The accessible name keeps it all.
+      return <FitCta lines={1} full={full} short={short} shorter={when ? `${barStepTitle(title)} · ${when} ↓` : `${lead}${colon}${barStepTitle(title)} ↓`} bare={when ? `${barStepTitle(title)} ↓` : undefined} last={when ? `${dueNow ? lead : (l === 'fr' ? 'Étape suivante' : 'Next step')} ↓` : undefined} name={`${lead}${colon}${target.title}${when ? ` · ${when}` : ''}`} onClick={() => { foldScrollRef.current = foldId; if (openHereTarget && !foldId) { document.getElementById(`bake-step-${go}`)?.scrollIntoView({ block: 'start' }); return; } navigateGuideStep(go); }}
         data={{ 'data-guide-next': true, 'data-prep-next': true, 'data-prep-next-step': String(go), 'data-prep-due-now': dueNow || undefined, 'data-prep-next-fold': target.fold || undefined, 'data-early-start': early || undefined }}
         style={early ? {...SECONDARY_CTA,minHeight:48,color:'var(--char)',fontWeight:600,display:'block',fontSize:15,padding:'10px 14px'} : {...NEXT_CTA,minHeight:48,fontSize:15,padding:'10px 14px'}} />;
     }

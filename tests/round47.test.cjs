@@ -20,13 +20,14 @@ test('1: "Next step" follows the clock, names the step and its time, never ticks
   assert.match(guide, /const due: Due \| null = guideMark/);
   // Round 76 (B): the rule is one helper, `dueNowAt`, read by the header too.
   assert.match(guide, /const dueNow = dueNowAt\(target\.at, exactFold, now\);/); // round 55: Now when the bar says it // round 52 (1): no "Then" on the due card
-  // The label carries the step's name and time; short name only when two lines are too few, never a bare "Next step ↓".
+  // The label carries the step's name and time; short name when it does not fit. Round 76 (owner: one line): "Now ↓" /
+  // "Next step ↓" only when even the step's short name alone does not fit at 320 px; the accessible name keeps it all.
   assert.match(guide, /const full = `\$\{lead\}\$\{colon\}\$\{title\}\$\{when \? ` · \$\{when\}` : ''\} ↓`;/);
   assert.match(guide, /const short = `\$\{lead\}\$\{colon\}\$\{barStepTitle\(title\)\}/);
   // Round 76 (A): one line (the time kept to the last); Baking & serving's own button keeps two.
   assert.match(guide, /<FitCta lines=\{1\}/);
   // It only opens the step (navigateGuideStep), never a completion.
-  const call = guide.slice(guide.indexOf('<FitCta lines={1}'), guide.indexOf('<FitCta lines={1}') + 500);
+  const call = guide.slice(guide.indexOf('<FitCta lines={1}'), guide.indexOf('<FitCta lines={1}') + 900);
   assert.match(call, /onClick=\{\(\) => \{ foldScrollRef\.current = foldId; if \(openHereTarget && !foldId\) \{ document\.getElementById\(`bake-step-\$\{go\}`\)\?\.scrollIntoView\(\{ block: 'start' \}\); return; \} navigateGuideStep\(go\); \}\}/) /* round 65 */;
   assert.doesNotMatch(call, /onDone|toggleStepCompletion|setDoneSteps/);
 });
