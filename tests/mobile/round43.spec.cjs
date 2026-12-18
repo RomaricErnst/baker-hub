@@ -43,7 +43,7 @@ for(const lang of ['en','fr']){
    const plan=page.locator('[data-recipe-plan]:visible').first();
    await expect(plan.locator('[data-bake-line], [data-line-gap]')).toHaveCount(0);
    await expect(plan.locator('li[data-key-time]').first()).toBeVisible();
-   await plan.locator('[data-plan-all-prep]').tap();
+   await page.locator('[data-recipe-next]:visible').first().tap(); // round 76: the Recipe's button (the link is gone)
    await expect(page.locator('[data-prep-count-slot]')).toHaveCount(1);
    const line=page.locator('section[data-guide-phase]:visible').locator('xpath=..');
    await expect(line.locator('[data-line-summary]')).toHaveCount(0);
@@ -95,8 +95,7 @@ for(const lang of ['en','fr']){
    await toBakeTime(page,fr);await setTime(page,fr,'2026-12-05T19:30');
    await page.getByRole('button',{name:L('Generate my recipe','Générer ma recette'),exact:true}).tap();
    await expect.poll(async()=>(await stored(page))?.recipeGenerated,{timeout:60000}).toBe(true);
-   await page.locator('[data-recipe-next]:visible').first().tap();
-   await page.locator('[data-shopping-next]:visible').first().tap();
+   await page.locator('[data-recipe-next]:visible').first().tap(); // round 76: the Recipe goes on to Preparation
    // Round 61 (9): the strip shows from 12 h before the plan's first step (Start Dough Fri 7:15pm; it is 5pm), with no Now tick yet.
    await expect(page.locator('[data-navigator-line]:visible')).toHaveCount(1);
    await expect(page.locator('[data-navigator-line] [data-strip-now]')).toHaveCount(0);

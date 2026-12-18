@@ -36,11 +36,10 @@ async function keyTimesShape(page,fr){
  // No Bake Line, no day headers, no row taps, no busy shading on the Recipe.
  await expect(p.locator('[data-bake-line], [data-line-rail], [data-line-gap], [data-line-busy-part], [data-plan-open]')).toHaveCount(0);
  for(const w of await p.locator('[data-key-workload]').all())expect(await lines(w),await w.innerText()).toBe(1);
- const link=p.locator('[data-plan-all-prep]');
- await expect(link).toHaveText(fr?'Suivre pas à pas →':'Follow step by step →'); // round 70 (B)
- expect(await lines(link)).toBe(1);
+ // Round 76: no link to Preparation in Key times; the Recipe's own button goes there.
+ await expect(p.locator('[data-plan-all-prep]')).toHaveCount(0);
  const next=page.locator('[data-recipe-next]:visible');
- await expect(next).toHaveAccessibleName(fr?'Liste de courses →':'Shopping list →');
+ await expect(next).toHaveAccessibleName(fr?'Préparation →':'Preparation →');
  expect(await lines(next)).toBe(1);
  return p.locator('[data-key-time]').evaluateAll(els=>els.map(e=>e.getAttribute('data-key-time')));
 }
@@ -53,7 +52,7 @@ async function backKeepsScroll(page,fr){
  expect(y).toBeGreaterThan(100);
  // Round 65: with a row per step the link sits under the fixed bottom bar at this scroll; a tap there would first scroll
  // the page (Playwright), so the link is pressed where it is.
- await p.locator('[data-plan-all-prep]').evaluate(e=>e.click());
+ await page.locator('[data-recipe-next]:visible').first().evaluate(e=>e.click()); // round 76: the Recipe's button
  await expect(page.locator('[data-recipe-plan]:visible')).toHaveCount(0);
  await page.getByRole('button',{name:fr?'Retour à la recette':'Back to Recipe'}).filter({visible:true}).first().tap();
  await expect(plan(page)).toBeVisible();
@@ -139,7 +138,7 @@ for(const lang of ['en','fr']){
     expect(keys.some(k=>/^starter-pre_mix/.test(k))||keys[0]!=='mix').toBe(true);
     await expect(plan(page).locator('[data-plan-start]')).toContainText(L(/starter|feed/i,/levain|rafra/i));
     const ready=plan(page).locator('[data-bread-ready]');
-    await expect(ready).toHaveText(L(/^Ready to slice about /,/^Prêt à trancher vers /));
+    await expect(ready.locator('[data-fit-level]')).toHaveText(L(/^Ready to slice ~/,/^À trancher vers /)); // round 76: the Bake row's sub-line
     expect(await lines(ready)).toBe(1);
     // Owner, 15 Dec: the starter's ready window under Start Dough (the old strip's band, whole hours).
     const starter=plan(page).locator('[data-key-time="mix"] [data-starter-ready], li:has([data-starter-ready]) [data-starter-ready]').first();

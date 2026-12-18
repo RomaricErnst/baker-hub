@@ -252,7 +252,7 @@ for(const fr of [false,true]){
    const companion=page.locator('[data-companion-action]:visible');
    await expect(companion.getByRole('button').last()).toHaveText(L('Shopping list →','Liste de courses →'));
    await section(page,fr,L('Recipe','Recette'));
-   await expect(page.locator('[data-add-fillings]:visible')).toHaveText(L('Pizzas · 3 of 4 chosen','Pizzas · 3 sur 4 choisies'));
+   await expect(page.locator('[data-add-fillings]:visible')).toContainText(L(/(Pizza menu|Pizzas) · 3 of 4 chosen/,/(Carte des pizzas|Pizzas) · 3 sur 4 choisies/)); // round 76: the Pizza menu's name
    const t=page.locator('.bh-bake-navigator-trigger:visible').first();await t.tap();
    const nav=page.getByRole('navigation',{name:L('Your bake','Votre fournée'),exact:true});
    await expect(nav).toContainText(L('3 of 4 chosen','3 sur 4 choisies'));

@@ -66,7 +66,7 @@ for(const lang of ['en','fr']){
    expect(await workBlocks(page)).toBeGreaterThan(0);
    // My choices lists both busy times.
    await page.locator('.bh-bake-navigator-trigger').first().tap();
-   await page.getByRole('dialog').getByRole('button',{name:L(/^My bake/,/^Ma fournée/)}).first().tap();
+   await page.getByRole('dialog').getByRole('button',{name:L(/^My choices/,/^Mes choix/)}).first().tap(); // round 76
    await expect(page.locator('body')).toContainText(L('Weekday daytimes','Journées en semaine'));
    // The plan never says "no steps in your busy times" while a row sits in one.
    const busyRows=await page.locator('[data-plan-busy]').count();
@@ -97,7 +97,7 @@ for(const lang of ['en','fr']){
    await page.getByRole('button',{name:L('Generate my recipe','Générer ma recette'),exact:true}).tap();
    await keep(page);
    // 6: the shopping line in words, the first step in brackets.
-   await expect(page.locator('[data-plan-cue]')).toContainText(L(/^Shop by Thursday evening$/,/^Faites vos courses d’ici jeudi soir$/)); // round 64: no "(first step: …)"
+   await expect(page.locator('[data-plan-cue-shop]')).toHaveAccessibleName(L('Shopping list · Shop by Thu evening','Liste de courses · d’ici jeudi soir')); // round 76 // round 64: no "(first step: …)"
    const s=await stored(page);
    // At the mix's time its card is open and due: the button says what comes after it.
    await reopenAt(page,s.startTime+5*60000,fr);

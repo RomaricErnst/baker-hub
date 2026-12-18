@@ -41,7 +41,7 @@ for(const bread of [false,true])test(`generated ${bread?'bread':'pizza'} views e
  await go(page,'Recipe','en');await oneTitle(page,'Heading audit');
  await go(page,'Baking & serving','en');await oneTitle(page,'Baking & serving');
  await go(page,'Shopping list','en');await oneTitle(page,bread?'Heading audit':'Shopping list');
- await go(page,'My bake','en');await oneTitle(page,'Review my choices');
+ await go(page,'My choices','en');await oneTitle(page,'What would you like to change?'); // round 76
 });
 
 for(const locale of ['en','fr'])test(`${locale}: Simple setup steps start at one H1 and the tray pizza says what one pizza is`,async({page})=>{

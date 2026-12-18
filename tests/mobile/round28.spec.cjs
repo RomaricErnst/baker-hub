@@ -33,7 +33,7 @@ async function newYork(page,fr){
 async function toFamilyChooser(page,fr){
  const t=page.locator('.bh-bake-navigator-trigger');
  if(await t.getAttribute('aria-expanded')!=='true')await t.tap();
- await page.getByRole('navigation',{name:fr?'Votre fournée':'Your bake',exact:true}).getByRole('button').filter({has:page.getByText(fr?'Ma fournée':'My bake',{exact:true})}).first().tap();
+ await page.getByRole('navigation',{name:fr?'Votre fournée':'Your bake',exact:true}).getByRole('button').filter({has:page.getByText(fr?'Mes choix':'My choices',{exact:true})}).first().tap();
  await page.getByRole('button',{name:fr?'Modifier : Style':'Edit: Style',exact:true}).tap();
  await page.locator('.bh-style-confirm .bh-back-action').tap();
  await page.getByRole('button',{name:fr?'Pain & repas':'Bread & meals',exact:true}).tap();

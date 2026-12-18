@@ -90,7 +90,7 @@ test('a W changed after the recipe re-times the plan',async({page})=>{
  const before=await stored();
  expect(new Date(before.startTime).toLocaleTimeString('en-GB',{timeZone:'Asia/Singapore',hour:'2-digit',minute:'2-digit'})).toBe('19:30');
  // My choices → Flour → a W 380 flour → Update recipe.
- await page.getByRole('button',{name:'My choices',exact:true}).first().tap();
+ await page.getByRole('button',{name:'Edit choices',exact:true}).first().tap(); // round 76
  await page.getByRole('button',{name:/^Edit: Flour/}).first().tap();
  // Round 51 (2): one flour page: "Enter my flour" is under the baker's flours, no page to open first.
  await enterW('380');

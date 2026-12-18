@@ -59,7 +59,7 @@ for(const lang of ['en','fr']){
    await start(page,SGT('2026-12-10T10:00'),lang);
    await neapolitan(page,fr,'2026-12-13T19:30');
    // (15) Key times' link opens Preparation; its back control goes to the Recipe (round 64: rows are no longer taps).
-   await page.locator('[data-plan-all-prep]').first().tap();
+   await page.locator('[data-recipe-next]:visible').first().tap(); // round 76: the Recipe's button opens Preparation
    await expect(page.locator('[data-prep-count-slot]')).toHaveCount(1);
    await expect(page.getByRole('button',{name:L('Back to Recipe','Retour à la recette'),exact:true}).first()).toBeVisible();
    await expect(page.getByRole('button',{name:L('Back to Shopping list','Retour aux courses'),exact:true})).toHaveCount(0);

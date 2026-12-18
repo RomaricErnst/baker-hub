@@ -7455,7 +7455,9 @@ export default function Home() {
   // Round 73 (coordinator, owner): the round 72 pointer stays visible, seen before mixing. It does not share a line with
   // the panel's row (« Un four à pizza ? Personnaliser · Pourquoi cette recette ? » is 345 px against 288 at 320 px), so a
   // Simple pizza in the assumed oven keeps both lines; the busy-time words live in the panel.
-  const pointer=recipeGuardLine==='customize'?<p data-recipe-guard style={{margin:'2px 0 0',fontSize:14,color:'var(--ash)'}}>{fr?'Un four à pizza\u00a0? ':'Using a pizza oven? '}<button type="button" data-oven-customize onClick={customizeFromSimple} style={link}>{fr?'Personnaliser':'Customize'}</button></p>:null;
+  // Round 76: the pointer's 44 px reach sits above "Why this recipe?"'s own (in French its summary took the tap on
+  // « Personnaliser »).
+  const pointer=recipeGuardLine==='customize'?<p data-recipe-guard style={{margin:'2px 0 0',fontSize:14,color:'var(--ash)',position:'relative',zIndex:1}}>{fr?'Un four à pizza\u00a0? ':'Using a pizza oven? '}<button type="button" data-oven-customize onClick={customizeFromSimple} style={link}>{fr?'Personnaliser':'Customize'}</button></p>:null;
   return <>{pointer}<details data-why-recipe style={{margin:'2px 0 0',fontSize:14,color:'var(--ash)'}}>
     <summary className="bh-chevron" style={{display:'block',lineHeight:'44px',margin:'-12px 0 -11px',cursor:'pointer',color:'var(--terra)'}}>{fr?'Pourquoi cette recette\u00a0?':'Why this recipe?'}</summary>
     <dl data-why-rows style={{margin:'14px 0 0',display:'grid',gap:10,lineHeight:1.45}}>

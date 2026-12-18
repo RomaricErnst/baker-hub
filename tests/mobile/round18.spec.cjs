@@ -105,8 +105,8 @@ for(const fr of [false,true]){
    await page.getByRole('button',{name:L(/^(Resume|View ingredients) →$/,/^(Reprendre|Voir les ingrédients) →$/)}).tap();
    const trigger=page.locator('.bh-bake-navigator-trigger:visible').first();
    if(await trigger.getAttribute('aria-expanded')!=='true')await trigger.tap();
-   await page.getByRole('navigation',{name:L('Your bake','Votre fournée'),exact:true}).getByRole('button',{name:L(/^My bake/,/^Ma fournée/)}).first().tap();
-   await expect(page.getByRole('heading',{level:1,name:L('Review my choices','Revoir mes choix'),exact:true})).toBeVisible();
+   await page.getByRole('navigation',{name:L('Your bake','Votre fournée'),exact:true}).getByRole('button',{name:L(/^My choices/,/^Mes choix/)}).first().tap(); // round 76
+   await expect(page.getByRole('heading',{level:1,name:L('What would you like to change?','Que souhaitez-vous modifier\u00a0?'),exact:true})).toBeVisible();
    await expect(page.getByText(L('Fine-tune the dough','Peaufiner la pâte'),{exact:true})).toBeVisible();
    await expect(page.getByText(L('Dough','Pâte'),{exact:true})).toHaveCount(0);
    expect(errors).toEqual([]);

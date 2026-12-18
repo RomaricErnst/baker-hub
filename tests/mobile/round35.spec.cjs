@@ -53,7 +53,7 @@ for(const lang of ['en','fr']){
    expect(s.mixerType).toBe('stand');
    await expect(page.locator('[data-yeast-type-open]:visible').first()).toContainText(L('Fresh yeast','Levure fraîche'));
    await page.screenshot({path:test.info().outputPath(`r35-recipe-${lang}.png`)});
-   await page.locator('[data-recipe-next]:visible').first().tap();
+   await page.locator('[data-plan-cue-shop]:visible').first().tap(); // round 76: the Shopping list is the named link above Key times
    await expect(page.locator('[data-yeast-type-open]:visible').first()).toContainText(L('Fresh yeast','Levure de boulanger fraîche'),{timeout:20000});
    await expect(page.getByText(/or [\d.]+\s?g fresh yeast|ou [\d,]+\s?g de levure fraîche/)).toHaveCount(0);
    await page.screenshot({path:test.info().outputPath(`r35-shopping-${lang}.png`)});

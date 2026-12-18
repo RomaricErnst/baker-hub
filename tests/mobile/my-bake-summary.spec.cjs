@@ -17,8 +17,8 @@ async function seed(page,{locale='fr',mode='simple',bread=false,style,extra={},u
  await page.goto(locale==='fr'?'/fr':'/');
  await expect(navigator(page)).toBeVisible();
  if(await navigator(page).getAttribute('aria-expanded')!=='true')await navigator(page).tap();
- await page.getByRole('navigation',{name:locale==='fr'?'Votre fournée':'Your bake',exact:true}).getByRole('button').filter({has:page.getByText(locale==='fr'?'Ma fournée':'My bake',{exact:true})}).tap();
- await expect(page.getByRole('heading',{level:1,name:locale==='fr'?'Revoir mes choix':'Review my choices',exact:true})).toBeVisible();
+ await page.getByRole('navigation',{name:locale==='fr'?'Votre fournée':'Your bake',exact:true}).getByRole('button').filter({has:page.getByText(locale==='fr'?'Mes choix':'My choices',{exact:true})}).tap();
+ await expect(page.getByRole('heading',{level:1,name:locale==='fr'?'Que souhaitez-vous modifier\u00a0?':'What would you like to change?',exact:true})).toBeVisible();
 }
 
 test('fr Simple: My bake holds the choices only; assumed values and the mode are not listed',async({page})=>{

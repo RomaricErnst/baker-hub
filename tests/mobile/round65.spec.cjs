@@ -34,7 +34,7 @@ for(const lang of ['en','fr']){
   expect(keys).toContain('mix');
   // Round 70 (5): a levain's autolyse row says when the starter goes in.
   await expect(plan(page).locator('[data-key-time="mix"]')).toContainText(fr?/Farine \+ eau · levain à \d+h\d\d/:/Flour \+ water · \d+:\d\d(am|pm) starter/);
-  await expect(plan(page).locator('[data-plan-answer]')).toHaveText(fr?/^Prêt à trancher vers/:/^Ready to slice about/);
+  await expect(plan(page).locator('[data-plan-answer] [data-fit-level]')).toHaveText(fr?/^À trancher vers/:/^Ready to slice ~/); // round 76: the Bake row's sub-line
 
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1)).toBe(true);
  });

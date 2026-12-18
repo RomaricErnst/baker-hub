@@ -160,8 +160,7 @@ test.describe('round 32 (en) volumes',()=>{
   await expect(page.getByText(/^(≈ |a scant |a heaped )?[⅛¼⅓⅜½⅝¾⅞\d][^ ]*\stsp( ·|\s*$)/).filter({visible:true}).first()).toBeVisible();
   // To Preparation's Start Dough: "Use now" reads the volumes too.
   const bar=page.locator('.bh-step-actions:visible, [data-companion-action]:visible').last();
-  await bar.getByRole('button',{name:'Shopping list →',exact:true}).tap();
-  await page.locator('.bh-step-actions:visible, [data-companion-action]:visible').last().getByRole('button').last().tap();
+  await bar.getByRole('button',{name:'Preparation →',exact:true}).tap(); // round 76: the Recipe goes on to Preparation
   await expect(page.locator('.bh-navigator-current')).toContainText('Preparation');
   const mix=page.locator('section[data-guide-step]:visible').filter({hasText:'Start Dough'}).first();
   await mix.scrollIntoViewIfNeeded();

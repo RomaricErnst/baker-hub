@@ -43,8 +43,7 @@ for(const lang of ['en','fr']){
    test.setTimeout(180000);
    await start(page,SGT('2026-12-04T17:00'),lang);
    await toBakeTime(page,fr);await generate(page,fr,'2026-12-05T19:30');
-   await page.locator('[data-recipe-next]:visible').first().tap();
-   await page.locator('[data-shopping-next]:visible').first().tap();
+   await page.locator('[data-recipe-next]:visible').first().tap(); // round 76: the Recipe goes on to Preparation
    const bulk=page.locator('section[data-guide-title]').filter({hasText:L(/^Let the dough rise/,/^Pointage/)});
    await expect(bulk.locator('button').first()).toContainText(L('Fold 1','Rabat 1'));
    await bulk.locator('button').first().tap();
@@ -143,8 +142,7 @@ for(const lang of ['en','fr']){
    const before=await stored(page);
    // Cups on: Use now leads with the weight.
    await page.locator('[data-view-chip="cups"]:visible').tap();
-   await page.locator('[data-recipe-next]:visible').first().tap();
-   await page.locator('[data-shopping-next]:visible').first().tap();
+   await page.locator('[data-recipe-next]:visible').first().tap(); // round 76: the Recipe goes on to Preparation
    await page.locator('section[data-guide-title]').filter({hasText:L('Start Dough','Pétrir la pâte')}).locator('button').first().tap();
    const flourRow=page.locator('[data-batch-amounts] > div').filter({hasText:L('Flour','Farine')}).first();
    await expect(flourRow.locator('strong')).toHaveText(/^\d[\d,.]*\s?g$/);
@@ -242,7 +240,7 @@ for(const lang of ['en','fr']){
    test.setTimeout(180000);
    await start(page,SGT('2026-12-02T11:00'),lang);
    await toBakeTime(page,fr);await generate(page,fr,'2026-12-05T19:00');
-   await page.locator('[data-recipe-next]:visible').first().tap();
+   await page.locator('[data-plan-cue-shop]:visible').first().tap(); // round 76: the Shopping list is the named link above Key times
    const names=page.locator('[data-names-control]:visible');
    await expect(names).toHaveText(L(/^Names: .+ ▾$/,/^Noms : .+ ▾$/));
    expect((await names.boundingBox()).height).toBeGreaterThanOrEqual(44);
