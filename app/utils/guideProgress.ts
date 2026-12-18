@@ -144,8 +144,10 @@ export function rowStep(steps: readonly ClockStep[], now: number): { step: numbe
   return mark ? { step: mark.step, current: mark.kind === 'now' } : null;
 }
 
-/** Round 77 (B): home's question for a missed step the plan depends on. */
-export function missedStepQuestion(ask: 'poolish' | 'biga' | 'feed', fr: boolean): string {
+/** Round 77 (B): home's question for a missed step the plan depends on; `short` where the full one does not fit one line
+ *  ("Poolish made?" / « Poolish préparé ? »). */
+export function missedStepQuestion(ask: 'poolish' | 'biga' | 'feed', fr: boolean, short = false): string {
+  if (short) return ask === 'feed' ? (fr ? 'Levain rafraîchi\u00a0?' : 'Starter fed?') : ask === 'biga' ? (fr ? 'Biga préparée\u00a0?' : 'Biga made?') : (fr ? 'Poolish préparé\u00a0?' : 'Poolish made?');
   if (ask === 'feed') return fr ? 'Avez-vous rafraîchi le levain\u00a0?' : 'Did you feed the starter?';
   return fr ? `Avez-vous préparé ${ask === 'biga' ? 'la biga' : 'le poolish'}\u00a0?` : `Did you make the ${ask}?`;
 }

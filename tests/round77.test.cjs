@@ -74,6 +74,10 @@ test('B: a direct dough is unchanged; a sourdough pre-mix feed and a biga ask th
   a.equal(G.missedStepQuestion('poolish',true),'Avez-vous préparé le poolish\u00a0?');
   a.equal(G.missedStepQuestion('biga',true),'Avez-vous préparé la biga\u00a0?');
   a.equal(G.missedStepQuestion('feed',true),'Avez-vous rafraîchi le levain\u00a0?');
+  // The home row's short form where the question does not fit one line (FitLine, measured in the reader's browser).
+  a.deepEqual(['poolish','biga','feed'].map(k=>G.missedStepQuestion(k,false,true)),['Poolish made?','Biga made?','Starter fed?']);
+  a.deepEqual(['poolish','biga','feed'].map(k=>G.missedStepQuestion(k,true,true)),['Poolish préparé\u00a0?','Biga préparée\u00a0?','Levain rafraîchi\u00a0?']);
+  a.match(page,/<FitLine as="span" data-live-step="" variants=\{\[next, missedStepQuestion\(row\.ask, fr, true\)\]\} spoken=\{next\}/);
 });
 
 test('B: wiring: the guide marks the steps, opens the missed one, home asks', () => {

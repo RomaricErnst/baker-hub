@@ -88,11 +88,18 @@ for(const lang of ['en','fr']){
   await page.goto('about:blank');await home(page,lang);
   const row=page.locator('[data-live-bake="r77-poolish"]');
   await expect(row).toBeVisible({timeout:20000});
-  await expect(row.locator('[data-live-step]')).toHaveText(L('Did you make the poolish?','Avez-vous préparé le poolish\u00a0?'));
+  // The question whole, or its short form where it does not fit one line (measured: WebKit sets text wider).
+  await expect(row.locator('[data-live-step] [data-fit-level]')).toHaveText(L(/^(Did you make the poolish\?|Poolish made\?)$/,/^(Avez-vous préparé le poolish\u00a0\?|Poolish préparé\u00a0\?)$/));
+  await expect(row.locator('[data-live-step]')).toContainText(L('Did you make the poolish?','Avez-vous préparé le poolish\u00a0?'));
   await expect(row.locator('[data-live-ask]')).toHaveText('›');
   await expect(row.locator('[data-live-time]')).toHaveCount(0);
   const step=await row.locator('[data-live-step]').boundingBox();
   expect(step.height).toBeLessThan(26);
+  // Never cut: the shown wording fits its box; the short one with about 10 % to spare at 320 px.
+  expect(await row.locator('[data-live-step]').evaluate(el=>el.scrollWidth<=el.clientWidth+0.5)).toBe(true);
+  const room=await row.locator('[data-live-text]').evaluate(el=>el.getBoundingClientRect().width);
+  const shortW=await page.evaluate(([t,f])=>{const s=document.createElement('span');s.style.cssText='position:absolute;visibility:hidden;white-space:nowrap;font:'+f;s.textContent=t;document.body.append(s);const w=s.getBoundingClientRect().width;s.remove();return w;},[L('Poolish made?','Poolish préparé\u00a0?'),await row.locator('[data-live-step]').evaluate(el=>getComputedStyle(el).font)]);
+  expect(shortW*1.1+14).toBeLessThanOrEqual(room);
   await noOverflow(page);
   await row.tap();
   await expect(page.locator('[data-late-question]')).toBeVisible({timeout:20000});
