@@ -13,8 +13,8 @@ export async function generateMetadata({ params }: { params: Promise<{ locale: s
 }
 
 const SOURCES = {
-  en: ['Modernist Pizza and Modernist Bread (Myhrvold, Migoya)', 'Giorilli’s classic biga (as published by Dissapore and GialloZafferano)', 'Zaghini, “Le 10 regole” of the biga (Scatti di Gusto)', 'Michel Suas, Advanced Bread and Pastry', 'The Dough Formula; fond.kitchen on poolish ripeness'],
-  fr: ['Modernist Pizza et Modernist Bread (Myhrvold, Migoya)', 'La biga classique de Giorilli (publiée par Dissapore et GialloZafferano)', 'Zaghini, « Le 10 regole » de la biga (Scatti di Gusto)', 'Michel Suas, Advanced Bread and Pastry', 'The Dough Formula ; fond.kitchen sur la maturité du poolish'],
+  en: ['Modernist Pizza and Modernist Bread (Myhrvold, Migoya)', 'Giorilli’s classic biga (as published by Dissapore and GialloZafferano)', 'Zaghini, “Le 10 regole” of the biga (Scatti di Gusto)', 'Michel Suas, Advanced Bread and Pastry', 'The Dough Formula; fond.kitchen on poolish ripeness', 'Andrew Janjigian, “The Dough Before the Dough” (Wordloaf)', 'Andris Lagsdin, “Is Poolish Overrated?” (Baking Steel)', 'Weekend Bakery, Poolish & biga', 'Ken Forkish and Modernist Pizza, as quoted by Ooni (“Biga vs. Poolish”)'],
+  fr: ['Modernist Pizza et Modernist Bread (Myhrvold, Migoya)', 'La biga classique de Giorilli (publiée par Dissapore et GialloZafferano)', 'Zaghini, « Le 10 regole » de la biga (Scatti di Gusto)', 'Michel Suas, Advanced Bread and Pastry', 'The Dough Formula ; fond.kitchen sur la maturité du poolish', 'Andrew Janjigian, « The Dough Before the Dough » (Wordloaf)', 'Andris Lagsdin, « Is Poolish Overrated? » (Baking Steel)', 'Weekend Bakery, Poolish & biga', 'Ken Forkish et Modernist Pizza, cités par Ooni (« Biga vs. Poolish »)'],
 };
 
 export default async function Page({ params }: { params: Promise<{ locale: string }> }) {

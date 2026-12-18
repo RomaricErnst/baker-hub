@@ -7423,16 +7423,17 @@ export default function Home() {
   // On the Recipe it is renamed in place.
   void title;
   return <BakeTitleField value={bakeName} auto={bakeAutoName} fr={fr} onCommit={setBakeName}/>;
-})()}<p data-bake-summary style={{margin:'2px 0 0',fontSize:14,color:'var(--ash)'}}>{(()=>{
+})()}<p data-bake-summary style={{margin:'2px 0 8px',fontSize:14,color:'var(--ash)'}}>{(()=>{
   // One line led by the day: "Sun 22 Nov · 7:00pm · 4 × 260 g Neapolitan" (round 7: the Make Poolish / Bake
   // card is gone; the plan below carries the times).
   const each=styleKey&&(bakeType==='pizza'||(!bakeName.trim()&&itemWeight>0))?displayWeight(Math.round(itemWeight),units,locale):null;
   const line=recipeSummaryLine(bakeType,styleKey,numItems,eatTime,locale,each,!bakeName.trim());
   // Round 76 (owner, 18 Dec): the facts are where the baker acts on them: the line opens the choices screen, as "Edit
-  // choices" does, with the title's dashed underline and pencil; its 44 px reach overflows the line (negative margins),
-  // so the header keeps its height. The title's pencil renames; this one edits, and each says so.
+  // choices" does, with the title's dashed underline and pencil; its 44 px reach overflows the line (negative margins:
+  // 16 px up into the title row's padding, 8 px down into the 8 px gap under it, and above the pointer's own reach, so a
+  // tap on "Customize" or on this line lands on what it reads). The title's pencil renames; this one edits.
   return <button type="button" data-summary-edit aria-label={fr?`Modifier mes choix\u00a0: ${line}`:`Edit choices: ${line}`} onClick={openSetupReview}
-    style={{display:'inline',padding:'12px 0',margin:'-12px 0',border:0,background:'transparent',font:'inherit',color:'inherit',textAlign:'left',cursor:'pointer'}}>
+    style={{display:'inline',position:'relative',zIndex:1,padding:'16px 0 8px',margin:'-16px 0 -8px',border:0,background:'transparent',font:'inherit',color:'inherit',textAlign:'left',cursor:'pointer'}}>
     <span style={{textDecorationLine:'underline',textDecorationStyle:'dashed',textDecorationColor:'var(--smoke)',textUnderlineOffset:4}}>{line}</span>
     <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--terra)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{display:'inline-block',marginLeft:6,verticalAlign:'-2px'}}><path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/></svg>
   </button>;

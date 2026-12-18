@@ -46,7 +46,9 @@ for(const lang of ['en','fr']){
   await expect(page.locator('[data-plan-all-prep]')).toHaveCount(0);
   const answer=page.locator('[data-plan-bake] [data-plan-answer]');
   await expect(answer).toHaveCount(1);
-  await expect(answer).toHaveText(L(/^Pizzas out ~\d{1,2}:\d\d–\d{1,2}:\d\dpm$/,/^Pizzas prêtes vers \d\dh\d\d–\d\dh\d\d$/));
+  await expect(answer.locator('[data-fit-level]')).toHaveText(L(/^(Pizzas out|Out) ~\d{1,2}:\d\d–\d{1,2}:\d\dpm$/,/^(Pizzas prêtes vers|Prêtes vers|Prêtes) \d\dh\d\d–\d\dh\d\d$/));
+  // Its spoken text is the full wording.
+  await expect(answer).toContainText(L(/^Pizzas out ~/,/^Pizzas prêtes vers /));
   expect(await answer.evaluate(el=>getComputedStyle(el).color)).toBe('rgb(79, 91, 66)');
   expect((await oneLine(answer)).lines).toBe(1);
   // 6: the summary line opens the choices screen; its name says so; 44 px of reach; the title keeps its rename.
@@ -57,6 +59,9 @@ for(const lang of ['en','fr']){
   expect(box).toBeGreaterThanOrEqual(44);
   await expect(page.locator('[data-recipe-guard]')).toHaveText(L('Using a pizza oven? Customize','Un four à pizza\u00a0? Personnaliser'));
   await expect(page.locator('[data-why-recipe] summary')).toHaveText(L('Why this recipe?','Pourquoi cette recette\u00a0?'));
+  // A tap lands on what it reads: the summary's text, and the pointer's "Customize" under it.
+  expect(await page.evaluate(()=>{const hit=sel=>{const el=document.querySelector(sel);const r=el.getClientRects()[0];return document.elementFromPoint(r.left+r.width/2,r.top+r.height/2)?.closest('button');};
+   return [hit('[data-summary-edit] span')?.hasAttribute('data-summary-edit'),hit('[data-oven-customize]')?.hasAttribute('data-oven-customize')];})).toEqual([true,true]);
   await noOverflow(page);
   await summary.tap();
   await expect(page.getByRole('heading',{level:1,name:L('What would you like to change?','Que souhaitez-vous modifier\u00a0?'),exact:true})).toBeVisible();
@@ -114,16 +119,16 @@ for(const lang of ['en','fr']){
    await ctx.close();
   }
   // Picks: "Pizza menu · 3 of 8 chosen" on one line (FR falls back to « Pizzas · 3 sur 8 choisies » where it must).
-  await boot(page,{at:SGT('2026-12-17T18:30'),store:withSession(neapolitan,{numItems:8,pizzaPartyQtys:{margherita:3}}),lang});
+  await boot(page,{at:SGT('2026-12-17T18:30'),store:withSession(neapolitan,{numItems:8,pizzaParty:{qtys:{margherita:3}}}),lang});
   await toRecipe(page,fr);
   const row=page.locator('[data-add-fillings]:visible');
-  await expect(row).toContainText(L(/^(Pizza menu|Pizzas) · 3 of 8 chosen$/,/^(Carte des pizzas|Pizzas) · 3 sur 8 choisies$/));
+  await expect(row.locator('[data-fit-level]')).toHaveText(L(/^(Pizza menu|Pizzas) · 3 of 8 chosen$/,/^(Carte des pizzas|Pizzas) · 3 sur 8 choisies$/));
   const fit=await oneLine(row.locator('.bh-one-line'));expect(fit.lines).toBe(1);expect(fit.over).toBe(false);
   await noOverflow(page);
  });
 
  test(`${lang}: 9: the Shopping list goes back to the Pizza menu when pizzas are picked`,async({page})=>{
-  await boot(page,{at:SGT('2026-12-17T18:30'),store:withSession(neapolitan,{numItems:8,pizzaPartyQtys:{margherita:3}}),lang});
+  await boot(page,{at:SGT('2026-12-17T18:30'),store:withSession(neapolitan,{numItems:8,pizzaParty:{qtys:{margherita:3}}}),lang});
   await toRecipe(page,fr);
   await page.locator('[data-plan-cue-shop]:visible').tap();
   await expect(page.locator('.bh-navigator-current')).toContainText(L('Shopping list','Liste de courses'));

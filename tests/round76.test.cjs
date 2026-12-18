@@ -66,7 +66,7 @@ test('5: one named Shopping list link, three states, no "Starts soon" sentence',
 test('6, 7: the summary line edits the choices; the choices screen asks what to change', () => {
   const c=code(page);
   a.match(c,/data-summary-edit aria-label=\{fr\?`Modifier mes choix\\u00a0: \$\{line\}`:`Edit choices: \$\{line\}`\} onClick=\{openSetupReview\}/);
-  a.match(c,/padding:'12px 0',margin:'-12px 0'/);
+  a.match(c,/position:'relative',zIndex:1,padding:'16px 0 8px',margin:'-16px 0 -8px'/); // 44 px of reach, above the pointer's own
   a.match(c,/aria-label=\{fr \? 'Renommer la fournée' : 'Rename this bake'\}/,'the title keeps its rename name');
   a.match(c,/flow\.recipeGenerated \? \(fr \? 'Que souhaitez-vous modifier\\u00a0\?' : 'What would you like to change\?'\) : \(fr \? 'Revoir mes choix' : 'Review my choices'\)/);
   a.match(c,/flow\.onReview && <button[^\n]*'Revoir mes choix' : 'Review my choices'/,'the walk\'s own review button stays');
@@ -108,4 +108,32 @@ test('A, B: Preparation\'s footer on one line; the header says Now by the footer
   a.match(c,/const dueNow = dueNowAt\(target\.at, exactFold, now\);/);
   a.match(c,/target\.title\.replace\(\/\^\(\?:Batch\|Pétrissée\) \\d\+ · \/, ''\)/);
   a.match(c,/<FitCta lines=\{1\} full=\{full\} short=\{short\}[^\n]*end=\{when \? ` · \$\{when\} ↓` : undefined\}/);
+});
+
+test('D: why a preferment, on /biga-and-poolish, with its sources; the Preferment step\'s words', () => {
+  const c=read('app/[locale]/biga-and-poolish/content.tsx'),pg=read('app/[locale]/biga-and-poolish/page.tsx'),refs=read('app/[locale]/how-it-works/references.tsx');
+  const en=c.slice(c.lastIndexOf('return ('));const fr=c.slice(c.indexOf('if (fr) return ('),c.lastIndexOf('return ('));
+  // First section, above "Two preferments", in both languages.
+  a.ok(en.indexOf('Why not just ferment the whole dough longer?')<en.indexOf('<H2>Two preferments</H2>'));
+  a.ok(fr.indexOf('Pourquoi ne pas simplement fermenter toute la pâte plus longtemps\u202f?')<fr.indexOf('<H2>Deux préferments</H2>'));
+  for(const s of ['Flavour from part of the flour.','Fermentation on its own terms.','Easier timing.','No preferment is needed for a great pizza.','it gives most of what a preferment gives'])a.ok(en.includes(s),s);
+  for(const s of ['Le goût, sur une partie de la farine.','Une fermentation à part.','Un horaire plus simple.','Une très bonne pizza se fait aussi sans préferment.'])a.ok(fr.includes(s),s);
+  // Claims without a source opened are softened or dropped: no sugar "left to brown", no "keeps its strength", no
+  // biga "for very wet doughs", nothing "nutty" for the biga.
+  a.doesNotMatch(c,/enough sugar|keeps its strength|very wet doughs|pâtes très hydratées/);
+  a.match(en,/a wet poolish makes a more extensible dough with mild, buttery, nutty notes; a stiff biga brings structure/);
+  // No past tense, no marketing (round 74's wording rules run over this file too); French spacing.
+  a.doesNotMatch(c,/\b(replaced|earlier|previously|used to)\b|auparavant/i);
+  a.doesNotMatch(fr.replace(/\{\/\*[\s\S]*?\*\/\}/g,''),/ [:;?!]/,'no plain space before French punctuation');
+  // The sources, on the page and in How Baker Hub calculates.
+  for(const s of ['The Dough Before the Dough','Is Poolish Overrated?','Weekend Bakery, Poolish & biga','as quoted by Ooni'])a.ok(pg.includes(s),s);
+  for(const h of ['https://wordloaf.substack.com/p/the-dough-before-the-dough','https://bakingsteel.com/blogs/recipes/poolish-is-overrated','https://ooni.com/blogs/ooni-insights/biga-vs-poolish'])a.ok(refs.includes(`href: '${h}'`),h);
+  a.doesNotMatch(refs.replace(/https:\/\/[^'"\s]+/g,''),/2026/);
+  // The Preferment step's card words (the taglines it shows) and the data's descriptions say the same.
+  const en2=require('../messages/en.json').preferment,fr2=require('../messages/fr.json').preferment,data=read('app/data.ts');
+  a.equal(en2.poolish.tagline,'Extensible dough; mix it the evening before.');
+  a.equal(fr2.poolish.tagline,'Pâte plus extensible\u202f; à préparer la veille au soir.');
+  a.equal(en2.biga.tagline,'Structure; holds at its peak longer.');
+  a.equal(fr2.biga.tagline,'De la structure, et elle tient plus longtemps à son pic.');
+  a.ok(data.includes(`desc: '${en2.poolish.tagline}'`)&&data.includes(`descFr: '${fr2.biga.tagline}'`));
 });

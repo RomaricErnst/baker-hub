@@ -63,7 +63,17 @@ export const REFERENCES: Ref[] = [
     informs: ['Retarding a levain dough in the fridge during its bulk', 'Ralentir un levain au frigo pendant son pointage'] },
   { name: 'Weekend Bakery, Poolish & biga',
     href: 'https://www.weekendbakery.com/posts/more-artisan-bread-baking-tips-poolish-biga/comment-page-1/', linkText: 'weekendbakery.com',
-    informs: ['Poolish yeast amounts for long room-temperature times', 'Quantités de levure d’un poolish sur de longues durées à température ambiante'] },
+    informs: ['Poolish yeast amounts for long room-temperature times; a poolish’s extensibility, the golden colour of its sugars, a biga held longer at its peak', 'Quantités de levure d’un poolish sur de longues durées à température ambiante ; l’extensibilité d’un poolish, la couleur dorée de ses sucres, une biga qui tient plus longtemps à son pic'] },
+  // Round 76 (D): why a preferment rather than a longer bulk (/biga-and-poolish); each page opened and matched.
+  { name: 'Andrew Janjigian, “The Dough Before the Dough”', detail: 'Wordloaf, 15 February 2023', detailFr: 'Wordloaf, 15 février 2023',
+    href: 'https://wordloaf.substack.com/p/the-dough-before-the-dough', linkText: 'wordloaf.substack.com',
+    informs: ['What a preferment brings (flavour, structure, extensibility) and that a long bulk can bring most of it', 'Ce qu’apporte un préferment (goût, structure, extensibilité), et qu’une longue fermentation en masse en apporte l’essentiel'] },
+  { name: 'Andris Lagsdin, “Is Poolish Overrated?”', detail: 'Baking Steel', detailFr: 'Baking Steel',
+    href: 'https://bakingsteel.com/blogs/recipes/poolish-is-overrated', linkText: 'bakingsteel.com',
+    informs: ['The case for one long cold dough instead of a poolish', 'Le choix d’une seule longue pâte au froid plutôt qu’un poolish'] },
+  { name: 'Dana De Greff, “Biga vs. Poolish”', detail: 'Ooni, quoting Ken Forkish and Modernist Pizza', detailFr: 'Ooni, citant Ken Forkish et Modernist Pizza',
+    href: 'https://ooni.com/blogs/ooni-insights/biga-vs-poolish', linkText: 'ooni.com',
+    informs: ['A poolish’s mild, buttery and nutty notes', 'Les notes douces, beurrées et noisettées d’un poolish'] },
   { name: 'Grands Moulins de Paris', detail: 'Baguette proofing practice; no public page could be confirmed', detailFr: 'Pratique de l’apprêt des baguettes ; aucune page publique n’a pu être confirmée',
     informs: ['The final proof of a baguette', 'L’apprêt d’une baguette'] },
 ];

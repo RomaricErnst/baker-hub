@@ -40,6 +40,18 @@ export default function PrefermentBody({ fr }: { fr: boolean }) {
 
   if (fr) return (
     <>
+      {/* Round 76 (D): why a preferment rather than a longer bulk. Each claim has a source opened when it was written:
+          a long bulk can give most of the same (Wordloaf, Baking Steel); flavour, structure, extensibility, the sugars'
+          colour, the keeping (Wordloaf, Weekend Bakery); a poolish's buttery, nutty, mild notes (Forkish and Modernist
+          Pizza, as quoted by Ooni); a biga held longer at its peak (Weekend Bakery). */}
+      <H2>Pourquoi ne pas simplement fermenter toute la pâte plus longtemps ?</H2>
+      <P>C’est possible, et une longue pâte au froid a beaucoup de goût : elle apporte l’essentiel de ce qu’apporte un préferment. Le préferment y arrive autrement :</P>
+      <Bullets items={[
+        <><B>Le goût, sur une partie de la farine.</B> Une partie de la farine fermente pendant des heures, l’autre reste fraîche. Le préferment apporte du goût, et les sucres qu’il libère donnent une croûte dorée. Limité à une partie de la farine, son acidité n’affaiblit pas la pâte.</>,
+        <><B>Une fermentation à part.</B> Sans sel et avec sa propre hydratation : un poolish liquide rend la pâte plus extensible, avec des notes douces, beurrées et noisettées ; une biga ferme apporte de la structure et reste plus longtemps à son pic.</>,
+        <><B>Un horaire plus simple.</B> Un bocal préparé la veille au soir ; le lendemain, la pâte est courte. Un bocal prend moins de place au frigo qu’une plaque de pâtons.</>,
+      ]} />
+      <P>Une très bonne pizza se fait aussi sans préferment. Choisissez-en un pour la texture que vous voulez et l’horaire que vous avez ; Baker Hub planifie les deux.</P>
       <H2>Deux préferments</H2>
       <P>Un préferment est une partie de la farine de la pâte mise à fermenter avant le pétrissage, pour le goût et l’extensibilité. Le <B>poolish</B> est liquide : {pct(poolish.hydration, fr)} d’hydratation, entre {pct(poolish.flourPctMin, fr)} et {pct(poolish.flourPctMax, fr)} de la farine. La <B>biga</B> est ferme : {pct(biga.hydration, fr)} d’hydratation, entre {pct(biga.flourPctMin, fr)} et {pct(biga.flourPctMax, fr)} de la farine. Dans Baker Hub, on les choisit en personnalisant la fournée, à l’étape Préferment.</P>
       <H2>Combien de temps, et où</H2>
@@ -65,6 +77,15 @@ export default function PrefermentBody({ fr }: { fr: boolean }) {
   );
   return (
     <>
+      {/* Round 76 (D): see the French section's note on sources. */}
+      <H2>Why not just ferment the whole dough longer?</H2>
+      <P>You can, and a long cold dough tastes great: it gives most of what a preferment gives. A preferment gets there another way:</P>
+      <Bullets items={[
+        <><B>Flavour from part of the flour.</B> Part of the flour ferments for hours while the rest stays fresh. The preferment brings flavour, and the sugars it releases give the crust a golden colour. Kept to part of the flour, its acids do not weaken the dough.</>,
+        <><B>Fermentation on its own terms.</B> No salt and its own water level: a wet poolish makes a more extensible dough with mild, buttery, nutty notes; a stiff biga brings structure and holds at its peak longer.</>,
+        <><B>Easier timing.</B> Mix a jar the evening before; the next day the dough is short. A jar takes less room in the fridge than a tray of dough balls.</>,
+      ]} />
+      <P>No preferment is needed for a great pizza. Choose one for the texture you want and the schedule you have; Baker Hub plans both.</P>
       <H2>Two preferments</H2>
       <P>A preferment is part of the dough’s flour fermented before the mix, for flavour and extensibility. A <B>poolish</B> is liquid: {pct(poolish.hydration, fr)} hydration, between {pct(poolish.flourPctMin, fr)} and {pct(poolish.flourPctMax, fr)} of the flour. A <B>biga</B> is stiff: {pct(biga.hydration, fr)} hydration, between {pct(biga.flourPctMin, fr)} and {pct(biga.flourPctMax, fr)} of the flour. In Baker Hub you choose one when you customize your bake, on the Preferment step.</P>
       <H2>How long, and where</H2>
