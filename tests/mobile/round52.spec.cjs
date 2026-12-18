@@ -86,7 +86,8 @@ for(const lang of ['en','fr']){
    await expect(tick1).toBeVisible();
    await tick1.locator('input').tap();
    await expect(tick1).toHaveAttribute('data-fold-done','true');
-   await expect(nextBtn(page)).toHaveAccessibleName(new RegExp('^'+L('Go to: Fold 2','Aller à : Rabat 2')));
+   // Round 76: at 320 px the label may drop its lead (« Rabat 2 · 19h45 ↓ »); the full wording stays in the name.
+   await expect(nextBtn(page)).toHaveAccessibleName(new RegExp('(^|\\()'+L('Go to: Fold 2','Aller à : Rabat 2')));
    // Fold 2, five minutes late: Now, never skipped.
    await reopenAt(page,fold1+35*60000,fr);
    await expect(nextBtn(page)).toHaveAccessibleName(new RegExp('(^|\\()'+L('Now: Fold 2','Maintenant : Rabat 2')));
