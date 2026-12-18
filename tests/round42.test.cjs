@@ -45,7 +45,7 @@ test('2: the clash sheet counts the steps, lists them behind See which, and has 
 
 test('3: busy times are one row of toggle chips; the weekday chip is the question, asked once and saved', () => {
   assert.match(picker, /'Quand ne pouvez-vous pas vous occuper de la pâte \?':'When can\\u2019t you touch the dough\?'/);
-  assert.match(picker, /\$\{isFr\?'Sommeil':ASLEEP\.en\} \$\{hoursRange/);
+  assert.match(picker, /\$\{isFr\?ASLEEP\.fr:ASLEEP\.en\} \$\{hoursRange/);
   assert.match(picker, /\$\{isFr\?'Journées en semaine':WEEKDAY_DAYTIMES\.en\} \$\{hoursRange/);
   assert.match(picker, /\{isFr\?'\+ Ajouter':'\+ Add'\}/);
   assert.match(picker, /`Edit hours for \$\{kind==='sleep'\?'Asleep':'Weekday daytimes'\}`/);

@@ -270,7 +270,7 @@ export function buildBakeLine(input: BakeLineInput): BakeLineModel {
       // Round 44: one dark line, "Asleep until 7:00am · nothing to do until 3:30pm"; the end's day only when it is
       // more than a day after the start (a night ends the next morning, the day header says which).
       const end = +b.raw.to, until = end - b.from < 24 * HOUR ? formatClock(new Date(end), locale) : clockFrom(end, b.from, locale);
-      // Round 52 (P2, Edinburgh): a busy time under a day says when it starts too, "Asleep 11pm–7am" / « Sommeil 23h–7h ».
+      // Round 52 (P2, Edinburgh): a busy time under a day says when it starts too, "Asleep 11pm–7am" / « Nuit 23h–7h ».
       const hm = (t: number) => { const d = new Date(t); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
       const label = end - +b.raw.from < 24 * HOUR ? `${b.label} ${hoursRange(hm(+b.raw.from), hm(end), fr)}` : `${b.label} ${fr ? 'jusqu’à' : 'until'} ${until}`;
       return { from: b.from, to: b.to, label, kind: lineBusyKind(b.raw.label), ...(note ? { note } : {}) };

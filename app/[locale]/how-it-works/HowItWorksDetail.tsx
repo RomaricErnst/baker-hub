@@ -370,7 +370,7 @@ const CONTENT: Record<string, LocaleContent> = {
         group: 'use',
         body: (
           <>
-            <P>Chaque planning s’organise autour des moments où vous ne pouvez pas vous occuper de la pâte : votre sommeil, vos journées en semaine si vous dites y être souvent pris, ou tout moment ajouté. <B>Le sommeil (23 h–7 h) est coché par défaut</B> — décochez-le si vous acceptez de vous lever — et même alors, le planning évite les étapes entre 23 h et 7 h sauf si elles servent vraiment la fournée.</P>
+            <P>Chaque planning s’organise autour des moments où vous ne pouvez pas vous occuper de la pâte : votre sommeil, vos journées en semaine si vous dites y être souvent pris, ou tout moment ajouté. <B>« Nuit » (23 h–7 h) est cochée par défaut</B> — décochez-la si vous acceptez de vous lever — et même alors, le planning évite les étapes entre 23 h et 7 h sauf si elles servent vraiment la fournée.</P>
             <P>Seules les étapes manuelles demandent votre présence : pétrissage, rabats, façonnage, rafraîchi du levain, mise au frigo ou sortie du frigo, cuisson. La pousse se fait sans vous, pendant votre journée ou votre nuit. Une étape peut tomber pile au début ou à la fin de l’un de ces moments, jamais pendant.</P>
             <p style={{ margin: 0, ...bodyText }}>Quand une heure de cuisson ne convient pas, vous avez une seule décision — l’heure la plus proche qui convient, avec la raison. Une fois votre fournée personnalisée, vous voyez chaque étape concernée, pouvez indiquer une étape que quelqu’un d’autre fera, et obtenez les heures de cuisson possibles.</p>
           </>

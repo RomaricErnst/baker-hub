@@ -57,7 +57,7 @@ for(const lang of ['en','fr']){
    await expect(line.locator('[data-line-busy-label]:visible')).toHaveCount(1);
    // Round 44: one dark line, 15 px, weight 500.
    const busyLine=line.locator('[data-line-busy-label]:visible');
-   await expect(busyLine).toHaveText(L(/^Asleep \d+(:\d\d)?(am|pm)–7am · nothing to do until 5:15pm$/,/^Sommeil \d+h(\d\d)?–7h · rien à faire avant 17h15$/)); // round 52: the start too
+   await expect(busyLine).toHaveText(L(/^Asleep \d+(:\d\d)?(am|pm)–7am · nothing to do until 5:15pm$/,/^Nuit \d+h(\d\d)?–7h · rien à faire avant 17h15$/)); // round 52: the start too
    const bs=await busyLine.evaluate(e=>{const c=getComputedStyle(e);return {size:parseFloat(c.fontSize),weight:Number(c.fontWeight),color:c.color};});
    expect(bs.size).toBeGreaterThanOrEqual(15);expect(bs.weight).toBeGreaterThanOrEqual(500);expect(bs.color).toBe('rgb(43, 36, 32)');
    await expect(line).not.toContainText(/\bWork\b|travail|\d+ steps?\b|\d+ étapes?/);

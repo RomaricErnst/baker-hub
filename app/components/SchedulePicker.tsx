@@ -10535,14 +10535,14 @@ function FermentedSchedulePicker({ onPlanSearchingChange, starterLocationAnswere
                 <button type="button" data-busy-chip={kind} aria-pressed={on} onClick={onTap} style={{minHeight:44,minWidth:0,padding:on?'6px 4px 6px 14px':'6px 14px',border:0,background:'transparent',font:'inherit',fontSize:15,fontWeight:on?600:500,color:'var(--char)',whiteSpace:'normal',overflowWrap:'anywhere',textAlign:'left',cursor:'pointer'}}>
                   {on&&<span aria-hidden="true">{'✓ '}</span>}{label}
                 </button>
-                {on&&<button type="button" data-busy-edit={kind} aria-expanded={editOpen} aria-label={isFr?`Modifier les heures de ${kind==='sleep'?'Sommeil':'Journées en semaine'}`:`Edit hours for ${kind==='sleep'?'Asleep':'Weekday daytimes'}`} onClick={onEdit}
+                {on&&<button type="button" data-busy-edit={kind} aria-expanded={editOpen} aria-label={isFr?`Modifier les heures de ${kind==='sleep'?ASLEEP.fr:'Journées en semaine'}`:`Edit hours for ${kind==='sleep'?'Asleep':'Weekday daytimes'}`} onClick={onEdit}
                   // Round 71 (owner): a larger pencil, its target at least 48 × 44 px.
                   style={{minHeight:44,minWidth:48,padding:'0 12px 0 6px',border:0,background:'transparent',font:'inherit',fontSize:22,color:'var(--terra)',cursor:'pointer'}}><span aria-hidden="true">✎</span></button>}
               </span>;
             const sleepOn=nights.length ? isAnyNightActive() : !!presetHours('sleep').enabled;
             const workAnswered=weekdayAnswered||!!loadProfile()?.weekdayAsked;
             return <>
-              {chip('sleep',sleepOn,`${isFr?'Sommeil':ASLEEP.en} ${hoursRange(presetHours('sleep').from,presetHours('sleep').to,isFr)}`,
+              {chip('sleep',sleepOn,`${isFr?ASLEEP.fr:ASLEEP.en} ${hoursRange(presetHours('sleep').from,presetHours('sleep').to,isFr)}`,
                 nights.length ? toggleAllNights : () => { rememberPreset('sleep', !presetHours('sleep').enabled); setPresetTick(n => n + 1); },
                 sleepHoursOpen,()=>{setSleepHoursOpen(v=>!v);setWorkHoursOpen(false);},{'data-busy-nights':nights.length})}
               {(isWorkActive||workdays.length>0)&&chip('weekday',isWorkActive,`${isFr?'Journées en semaine':WEEKDAY_DAYTIMES.en} ${hoursRange(presetHours('work').from,presetHours('work').to,isFr)}`,

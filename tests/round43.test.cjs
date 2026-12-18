@@ -58,7 +58,7 @@ test('busy times: hatched, named, "Nothing to do until 3:30pm", never a step cou
  assert.equal(model.busy.length,1);
  assert.equal(model.busy[0].label,'Asleep 11pm–7am'); // round 52 (P2): the start too; round 44: one line, the next morning without its day
  assert.equal(model.busy[0].note,'nothing to do until 3:30pm');
- assert.equal(lineFor(plan(),{locale:'fr'}).model.busy[0].label,'Sommeil 23h–7h');
+ assert.equal(lineFor(plan(),{locale:'fr'}).model.busy[0].label,'Nuit 23h–7h');
  assert.equal(lineFor(plan(),{locale:'fr'}).model.busy[0].note,'rien à faire avant 15h30');
  for(const b of model.busy) assert.doesNotMatch(`${b.label} ${b.note??''}`,/\bsteps?\b|\d+ étape|Work|travail/i);
  // The busy part of the fridge gap carries the label; the fridge's own label stays in its first part.
