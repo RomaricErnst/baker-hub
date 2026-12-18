@@ -80,7 +80,8 @@ for(const lang of ['en','fr']){
 
  test(`${lang}: 3, the pizza row and the navigator by quantity`,async({browser},info)=>{
   test.setTimeout(180000);
-  for(const [n,label,detail] of [[2,L('Choose toppings','Choisir les garnitures'),null],[4,L('Plan your pizzas','Prévoir vos pizzas'),null],[8,L('Plan your pizza party','Organiser votre soirée pizza'),L('Toppings, shopping, serving order','Garnitures, courses, ordre de service')]]){
+  // Round 76: "Choose toppings (optional)" up to 5 pizzas, "Choose toppings" with its sub-line from 6.
+  for(const [n,label,detail] of [[2,L('Choose toppings (optional)','Choisir les garnitures (facultatif)'),null],[4,L('Choose toppings (optional)','Choisir les garnitures (facultatif)'),null],[8,L('Choose toppings','Choisir les garnitures'),L('Optional · Shopping & bake order','Facultatif · Courses et ordre de cuisson')]]){
    const context=await browser.newContext({storageState:info.project.use.storageState,serviceWorkers:'block',locale:fr?'fr-FR':'en-GB',timezoneId:'Asia/Singapore',viewport:info.project.use.viewport,hasTouch:true,isMobile:true});
    const page=await context.newPage();
    await boot(page,{at:SGT('2026-12-17T18:30'),store:withCount(neapolitan,n),lang});
@@ -100,7 +101,7 @@ for(const lang of ['en','fr']){
 
  test(`${lang}: 5, 6, a flour's figures say where they come from; Classic Neapolitan shows its adaptations`,async({page})=>{
   await boot(page,{at:SGT('2026-12-17T10:30'),store:contemporary,lang});
-  await toSection(page,L(/^My bake/,/^Ma fournée/));
+  await toSection(page,L(/^My choices/,/^Mes choix/)); // round 76
   await page.getByRole('button',{name:L(/Edit: Flour/,/Modifier : Farine/)}).first().tap();
   const det=page.getByRole('button',{name:L(/^Photo and details · Caputo Nuvola/,/^Photo et détails · Caputo Nuvola/)}).first();
   await det.scrollIntoViewIfNeeded();await det.tap();
@@ -111,7 +112,7 @@ for(const lang of ['en','fr']){
 
  test(`${lang}: 6, 7, Neapolitan reference and the question box's suggestions`,async({page})=>{
   await boot(page,{at:SGT('2026-12-17T18:30'),store:neapolitan,lang});
-  await toSection(page,L(/^My bake/,/^Ma fournée/));
+  await toSection(page,L(/^My choices/,/^Mes choix/)); // round 76
   await page.getByRole('button',{name:L(/Edit: Style/,/Modifier : Style/)}).first().tap();
   const adapt=page.locator('[data-style-adaptations]');
   await expect(adapt.locator('summary')).toHaveText(L('Traditional reference & adaptations','Référence traditionnelle et adaptations'));

@@ -136,14 +136,14 @@ for(const locale of ['fr','en']){
   await help.tap();
   await expect(page.locator('[data-yeast-sheet] [data-yeast-option="fresh"]')).toContainText(fr?/[\d,]+\s?g/:/[\d.]+\s?g/);
   await page.locator('[data-yeast-sheet-close]').tap();
-  await page.locator('.bh-recipe-next:visible').getByRole('button',{name:fr?'Mes choix':'My choices'}).tap();await page.getByRole('button',{name:/^(Edit: |Modifier : )(Quantity|Quantité)$/}).tap();
+  await page.locator('.bh-recipe-next:visible').getByRole('button',{name:fr?'Modifier mes choix':'Edit choices'}).tap(); /* round 76 */await page.getByRole('button',{name:/^(Edit: |Modifier : )(Quantity|Quantité)$/}).tap();
   await quantity.fill('3');await quantity.blur();
   await actions(page).locator('[data-bh-forward]:visible').tap();
   await expect(page.locator('.bh-navigator-current')).toContainText(fr?'Recette':'Recipe');
   // The recipe is only the recipe: timing lives in Preparation.
   await expect(page.getByRole('button',{name:fr?'Ajuster les horaires':'Adjust timing',exact:true})).toHaveCount(0);
   await expect.poll(async()=>(await stored(page))?.numItems).toBe(3);
-  await page.locator('.bh-recipe-next:visible').getByRole('button',{name:fr?'Mes choix':'My choices'}).tap();await page.getByRole('button',{name:/^(Edit: |Modifier : )(Quantity|Quantité)$/}).tap();
+  await page.locator('.bh-recipe-next:visible').getByRole('button',{name:fr?'Modifier mes choix':'Edit choices'}).tap(); /* round 76 */await page.getByRole('button',{name:/^(Edit: |Modifier : )(Quantity|Quantité)$/}).tap();
   await quantity.fill('4');await quantity.blur();
   await quantity.fill('3');await quantity.blur();
   await actions(page).locator('[data-bh-forward]:visible').tap();
@@ -185,7 +185,7 @@ for(const locale of ['fr','en']){
   // The stages show directly, as they are made.
   const stages=page.locator('[data-recipe-stages]:visible');
   await expect(stages.getByText(/Poolish/).first()).toBeVisible();
-  await page.getByRole('button',{name:fr?'Mes choix':'My choices',exact:true}).tap();
+  await page.getByRole('button',{name:fr?'Modifier mes choix':'Edit choices',exact:true}).first().tap(); // round 76
   await page.locator('[data-mode-switch]').tap();
   // Round 60 (c): after a recipe, Customize walks the Custom pages from Equipment ("From your recipe — to check").
   await expect(page.getByRole('heading',{level:1,name:fr?'Votre équipement':'Your equipment',exact:true})).toBeVisible();

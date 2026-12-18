@@ -2,9 +2,9 @@ const {test,expect}=require('../../.ci-tools/node_modules/@playwright/test');
 
 // These contracts cover the replacement journey. Legacy mobile specs remain
 // intact as the reference for functionality outside this navigation change.
-const destinations=['Ma fournée','Recette','Liste de courses','Préparation','Cuisson & service'];
+const destinations=['Mes choix','Recette','Liste de courses','Préparation','Cuisson & service'];
 // English labels match BAKE_DESTINATIONS in app/lib/bakeNavigation.ts.
-const englishDestinations=['My bake','Recipe','Shopping list','Preparation','Baking & serving'];
+const englishDestinations=['My choices','Recipe','Shopping list','Preparation','Baking & serving'];
 const navigator=page=>page.locator('.bh-bake-navigator-trigger');
 const stored=page=>page.evaluate(()=>JSON.parse(localStorage.getItem('bh_session_v1')||'null'));
 async function enterBakeTarget(page,fr=true){
@@ -53,8 +53,8 @@ async function noOverflow(page){
  expect(geometry.htmlWidth,JSON.stringify(geometry)).toBeLessThanOrEqual(viewport);
 }
 async function navigate(page,label,locale='fr'){
- if(label==='Organisation & horaires')label='Ma fournée';
- if(label==='Setup & timing')label='My bake';
+ if(label==='Organisation & horaires')label='Mes choix'; // round 76: My bake is My choices
+ if(label==='Setup & timing')label='My choices';
  await navigator(page).scrollIntoViewIfNeeded();
  if(await navigator(page).getAttribute('aria-expanded')!=='true')await navigator(page).tap();
  const nav=page.getByRole('navigation',{name:locale==='fr'?'Votre fournée':'Your bake',exact:true});
@@ -108,8 +108,8 @@ for(const locale of ['fr','en'])test(`${locale}: compact recipe menu opens filli
  await expect(page.locator('.bh-navigator-current')).toContainText(locale==='fr'?'Recette':'Recipe');
  await expect(page.getByRole('heading',{name:locale==='fr'?'Quelles pizzas ?':'Which pizzas?',exact:true})).toHaveCount(0);
  await expect.poll(async()=>(await stored(page))?.numItems).toBe(4);
- await navigate(page,locale==='fr'?'Ma fournée':'My bake',locale);
- await expect(page.getByRole('heading',{name:locale==='fr'?'Revoir mes choix':'Review my choices',exact:true})).toBeVisible();
+ await navigate(page,locale==='fr'?'Mes choix':'My choices',locale);
+ await expect(page.getByRole('heading',{name:locale==='fr'?'Que souhaitez-vous modifier\u00a0?':'What would you like to change?',exact:true})).toBeVisible();
  await noOverflow(page);
 });
 test('compact menu keeps bread-only recipes unsplit',async({page})=>{
@@ -141,7 +141,7 @@ for(const locale of ['fr','en'])test(`${locale}: the recipe names the bake under
 
 for(const bread of [false,true])test(`English generated ${bread?'bread':'pizza'}: all destinations, shopping and preparation are usable`,async({page},testInfo)=>{
  await seed(page,{bread,locale:'en',beforeStartMin:30});
- for(const label of ['My bake','Recipe','Baking & serving','Shopping list','Preparation']){
+ for(const label of ['My choices','Recipe','Baking & serving','Shopping list','Preparation']){
   await navigate(page,label,'en');
   if(label==='Shopping list'){
    await expect(page.getByRole('checkbox').first()).toBeVisible();
@@ -171,7 +171,7 @@ for(const bread of [false,true])test(`English generated ${bread?'bread':'pizza'}
    await expect(page.locator('.bh-navigator-name')).toHaveText('Recipe');
    // Toppings are one optional row above the Recipe's bar (round 20), never a button inside the recipe card.
    await expect(page.locator('.bh-fillings-invitation')).toHaveCount(0);
-   await expect(page.locator('[data-add-fillings]:visible')).toHaveText(/^(Choose fillings \(optional\)|Choose toppings|Plan your pizzas|Plan your pizza party)$/); // round 45 (8); round 56: "Choose fillings"; round 73 (3): pizzas by quantity
+   await expect(page.locator('[data-add-fillings]:visible')).toHaveText(/^(Choose fillings \(optional\)|Choose toppings \(optional\))$/); // round 45 (8); round 56: "Choose fillings"; round 76: "Choose toppings (optional)" up to 5 pizzas
    await expect(page.locator('.bh-step-actions:visible')).toHaveCount(1);
    await expect(page.locator('.bh-step-actions:visible')).toHaveClass(/bh-recipe-next/);
    await expect(page.locator('.bh-step-actions:visible')).toHaveCSS('position','fixed');
@@ -287,7 +287,7 @@ for(const mode of ['simple','custom'])for(const bread of [false,true]){
  test(`${mode} ${bread?'bread':'pizza'}: generated bake exposes five consistent destinations`,async({page},testInfo)=>{
   await seed(page,{mode,bread});
   const before=await stored(page);
-  for(const label of ['Liste de courses','Préparation','Cuisson & service','Recette','Ma fournée']){
+  for(const label of ['Liste de courses','Préparation','Cuisson & service','Recette','Mes choix']){
    await navigate(page,label);
    await expect(page.locator('#bh-bottom-nav')).toHaveCount(0);
   }
@@ -884,10 +884,10 @@ test.describe('guided piadina with cooking time set in planning',()=>{
 
 for(const locale of ['fr','en'])test(`${locale}: My bake combines setup with choices and section menu does not move content`,async({page})=>{
  await seed(page,{bread:false,locale});
- const label=locale==='fr'?'Ma fournée':'My bake';
+ const label=locale==='fr'?'Mes choix':'My choices'; // round 76
  await navigate(page,label,locale);
- await expect(page.getByRole('heading',{name:locale==='fr'?'Revoir mes choix':'Review my choices',exact:true})).toBeVisible();
- const heading=page.getByRole('heading',{name:locale==='fr'?'Revoir mes choix':'Review my choices',exact:true});
+ await expect(page.getByRole('heading',{name:locale==='fr'?'Que souhaitez-vous modifier\u00a0?':'What would you like to change?',exact:true})).toBeVisible();
+ const heading=page.getByRole('heading',{name:locale==='fr'?'Que souhaitez-vous modifier\u00a0?':'What would you like to change?',exact:true});
  const before=await heading.boundingBox();
  await navigator(page).tap();
  const after=await heading.boundingBox();

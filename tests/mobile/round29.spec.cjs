@@ -123,7 +123,7 @@ test.describe('round 29 (en-US)',()=>{
   await expect(page.locator('[data-salt-note]:visible')).toHaveText('Using kosher salt? Diamond Crystal: about double the spoons; weigh it if you can.');
   // On to Preparation: the Start Dough step's "Use now" list.
   const bar=page.locator('.bh-step-actions:visible, [data-companion-action]:visible').last();
-  await bar.getByRole('button',{name:'Shopping list →',exact:true}).tap();
+  void bar;await page.locator('[data-plan-cue-shop]:visible').tap(); // round 76: the Shopping list is the link above Key times
   await expect(page.locator('.bh-navigator-current')).toContainText('Shopping list');
   const shop=await page.locator('body').innerText();
   expect(shop).toMatch(/[\d ⅛¼⅜½⅝¾⅞]+ tsp table salt · \d+ g/);

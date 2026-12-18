@@ -452,7 +452,7 @@ test('compact Organisation progress and one-tap timing editor stay usable on nar
  const {plan}=await seed(page,{mode:'simple',preferment:'none'});
  // One bar, one target: it names the step and opens "Your bake" (16 Nov 2026).
  const navigator=page.locator('.bh-bake-navigator');
- await expect(navigator).toContainText('Ma fournée');
+ await expect(navigator).toContainText('Mes choix'); // round 76
  await expect(navigator).toContainText('Heure de cuisson');
  const bar=navigator.locator('.bh-bake-navigator-trigger');
  const navBox=await navigator.boundingBox(),r=await bar.boundingBox();

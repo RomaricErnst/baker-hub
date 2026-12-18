@@ -64,7 +64,8 @@ test('5: option cards and See which carry their day; one name per step; Back to 
 });
 
 test('6: the shopping line in words (round 64: no first step in brackets, the first key time says it)', () => {
-  assert.match(page, /`Shop by \$\{evening\}`/);
+  // Round 76: after the destination, "Shopping list · Shop by Thu evening ›" (the weekday shortens first on a narrow screen).
+  assert.match(page, /`Shop by \$\{short\} evening`/);
   assert.doesNotMatch(page, /\(first step: \$\{stepWhen\}/);
   assert.doesNotMatch(page, /\(première étape : \$\{stepWhen\}/);
 });

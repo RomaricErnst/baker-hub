@@ -721,9 +721,9 @@ function StepCard({
  *  one, never cut. The full label is always the accessible name. Round 47 (1): with `lines` 2 the label may wrap to two
  *  lines, so "Next step: Take the dough out of the fridge · 3:30pm ↓" keeps the step's name; the short label then
  *  carries the step's short name ("Next step: Dough out · 3:30pm ↓"), never a bare "Next step ↓". */
-export function FitCta({ full, short, shorter, bare, name, onClick, style, data, lines = 1 }: { full: string; short: string; shorter?: string; bare?: string; name: string; onClick: () => void; style: React.CSSProperties; data?: Record<string, string | boolean | undefined>; lines?: 1 | 2 }) {
+export function FitCta({ full, short, shorter, bare, last, name, onClick, style, data, lines = 1 }: { full: string; short: string; shorter?: string; bare?: string; /** Round 76: when even `bare` is too wide (« Étaler la pâte dans la plaque ↓ » at 320 px). */ last?: string; name: string; onClick: () => void; style: React.CSSProperties; data?: Record<string, string | boolean | undefined>; lines?: 1 | 2 }) {
   const button = useRef<HTMLButtonElement>(null);
-  const [shown, setShown] = useState<'full' | 'short' | 'shorter' | 'bare'>('full');
+  const [shown, setShown] = useState<'full' | 'short' | 'shorter' | 'bare' | 'last'>('full');
   useLayoutEffect(() => {
     const b = button.current;
     if (!b) return;
@@ -749,7 +749,7 @@ export function FitCta({ full, short, shorter, bare, name, onClick, style, data,
         // Round 55 (Sydney): with larger text one more line, never the bare "Now ↓".
         return span.getClientRects().length <= lines + (large ? 1 : 0) && (lines > 1 || large || span.getClientRects().length <= 1);
       };
-      const pick = fits(full) ? 'full' : !shorter || fits(short) ? 'short' : !bare || large || fits(shorter) ? 'shorter' : 'bare';
+      const pick = fits(full) ? 'full' : !shorter || fits(short) ? 'short' : !bare || large || fits(shorter) ? 'shorter' : !last || fits(bare) ? 'bare' : 'last';
       copy.remove();
       setShown(pick);
     };
@@ -758,13 +758,13 @@ export function FitCta({ full, short, shorter, bare, name, onClick, style, data,
     if (typeof ResizeObserver === 'undefined') return;
     const ro = new ResizeObserver(check); ro.observe(b);
     return () => ro.disconnect();
-  }, [full, short, shorter, bare, lines]);
+  }, [full, short, shorter, bare, last, lines]);
   // Round 55 (WCAG 2.5.3): the accessible name starts with the words shown, then the full step when they differ.
   const visible = (shown === 'full' ? full : shown === 'short' ? short : shown === 'shorter' ? shorter ?? short : bare ?? short).replace(/\s*↓$/, '');
   const ariaName = name.startsWith(visible) ? name : `${visible} (${name})`;
   return <button ref={button} type="button" aria-label={ariaName} onClick={onClick} {...data} data-cta-fits={shown}
     className="bh-fit-cta" style={{ ...style, ...(lines === 1 ? { whiteSpace: 'nowrap' } : { whiteSpace: 'normal', lineHeight: 1.25, textAlign: 'center' }), overflow: 'hidden', flex: 1, minWidth: 0, width: 'auto' }}>
-    <span aria-hidden="true">{shown === 'full' ? full : shown === 'short' ? short : shown === 'shorter' ? shorter : bare}</span>
+    <span aria-hidden="true">{shown === 'full' ? full : shown === 'short' ? short : shown === 'shorter' ? shorter : shown === 'bare' ? bare : last}</span>
   </button>;
 }
 
@@ -1732,6 +1732,9 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
     setDoneFolds(next);
     try { localStorage.setItem(progressKey + ':folds', JSON.stringify([...next])); } catch {}
   };
+  // Round 76 (B): one word for one moment. A step is "Now" when its time has come (a batch's fold at its own minute,
+  // else its quarter hour), the rule Preparation's button has used since round 55; the header reads it too.
+  const dueNowAt = (at: number, exact = false, now = Date.now()) => at <= now + 60000 || (!exact && Math.round(at / 900000) * 900000 <= now);
   const nextActionStep = (() => {
     if (!guideMark || markAction || !stepTimesCtx) return null;
     const now = Date.now();
@@ -1804,7 +1807,7 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
     if (guidePreview && previewStartAt !== null && Number.isFinite(previewStartAt)) { const start = startDayClock(new Date(Math.round(previewStartAt / 900000) * 900000), l);
       return <span data-prep-state="preview">{l === 'fr' ? `Aperçu · début ${start}` : `Preview · starts ${start}`}</span>; }
     if (!guideMark) return prepCount > 0 ? (l === 'fr' ? `Les ${prepCount} étapes, dans l’ordre · ` : `All ${prepCount} steps, in order · `) : '';
-    const target = markAction || !nextActionStep ? { title: mixSub ? mixSub.title : guideMark.title, at: mixSub ? mixSub.at : markAt, now: guideMark.kind === 'now', exact: false } : { title: nextActionStep.title, at: nextActionStep.at, now: false, exact: batchTimes && nextActionStep.fold };
+    const target = markAction || !nextActionStep ? { title: mixSub ? mixSub.title : guideMark.title, at: mixSub ? mixSub.at : markAt, now: guideMark.kind === 'now', exact: false } : { title: nextActionStep.title, at: nextActionStep.at, now: dueNowAt(nextActionStep.at, batchTimes && !!nextActionStep.fold), exact: batchTimes && nextActionStep.fold };
     const lead = target.now ? (l === 'fr' ? 'Maintenant' : 'Now') : (l === 'fr' ? 'Ensuite' : 'Next');
     return <span data-prep-state="live">{l === 'fr' ? `En cours · ${lead} : ${target.title}${target.now ? '' : ` · ${dayClock(target.at, target.exact)}`}` : `Live · ${lead}: ${target.title}${target.now ? '' : ` · ${dayClock(target.at, target.exact)}`}`}</span>;
   })();
@@ -2175,8 +2178,10 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
       // Round 55 (Montréal): "Now" exactly when the bar says it (the step's quarter-hour time has come).
       // Round 75 (1): a batch's fold is due at its own minute and named with it (5:06pm, not 5:00pm).
       const exactFold = batchTimes && !!target.fold;
-      const dueNow = target.at <= now + 60000 || (!exactFold && Math.round(target.at / 900000) * 900000 <= now);
-      const title = target.title;
+      const dueNow = dueNowAt(target.at, exactFold, now);
+      // Round 76 (A): one line at every phone width; a batch's fold drops its batch ("Now: Fold 1 · 4:53pm ↓"), the time
+      // already tells the batches apart. The accessible name keeps the whole step.
+      const title = exactFold ? target.title.replace(/^(?:Batch|Pétrissée) \d+ · /, '') : target.title;
       // Round 60 (a, owner 9 Dec): more than an hour before the next step, the one brown button is the section's way on
       // ("Baking & serving →", or the toppings); the bar keeps naming that step. Within the hour: "Go to: Start Dough ·
       // 5:30pm ↓" / « Aller à : … »; once due: "Now: …".
@@ -2205,7 +2210,10 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
       const short = `${lead}${colon}${barStepTitle(title)}${when ? ` · ${when}` : ''} ↓`;
       const early = openHere <= 0 && guideMark?.kind === 'next' && !guideMark.started && markAt - Date.now() > 12 * 3600000;
       const go = target.step, foldId = target.fold ? target.id ?? null : null;
-      return <FitCta lines={2} full={full} short={short} shorter={`${lead}${colon}${barStepTitle(title)} ↓`} bare={`${lead} ↓`} name={`${lead}${colon}${title}${when ? ` · ${when}` : ''}`} onClick={() => { foldScrollRef.current = foldId; if (openHereTarget && !foldId) { document.getElementById(`bake-step-${go}`)?.scrollIntoView({ block: 'start' }); return; } navigateGuideStep(go); }}
+      // Round 76 (A): one line, never cut: the step's short name with its time, then without the lead, then the short
+      // name alone (WebKit at 320 px: « Façonner le pain · 18h30 ↓ » did not fit), then "Now ↓" / "Next step ↓" (round 46 D5:
+      // « Étaler la pâte dans la plaque ↓ » did not fit either). The accessible name keeps it all.
+      return <FitCta lines={1} full={full} short={short} shorter={when ? `${barStepTitle(title)} · ${when} ↓` : `${lead}${colon}${barStepTitle(title)} ↓`} bare={when ? `${barStepTitle(title)} ↓` : undefined} last={when ? `${dueNow ? lead : (l === 'fr' ? 'Étape suivante' : 'Next step')} ↓` : undefined} name={`${lead}${colon}${target.title}${when ? ` · ${when}` : ''}`} onClick={() => { foldScrollRef.current = foldId; if (openHereTarget && !foldId) { document.getElementById(`bake-step-${go}`)?.scrollIntoView({ block: 'start' }); return; } navigateGuideStep(go); }}
         data={{ 'data-guide-next': true, 'data-prep-next': true, 'data-prep-next-step': String(go), 'data-prep-due-now': dueNow || undefined, 'data-prep-next-fold': target.fold || undefined, 'data-early-start': early || undefined }}
         style={early ? {...SECONDARY_CTA,minHeight:48,color:'var(--char)',fontWeight:600,display:'block',fontSize:15,padding:'10px 14px'} : {...NEXT_CTA,minHeight:48,fontSize:15,padding:'10px 14px'}} />;
     }

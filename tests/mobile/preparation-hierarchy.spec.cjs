@@ -41,7 +41,7 @@ test('existing pizza: late selection returns to service after reload and prepara
   sessionStorage.setItem('hierarchy-base-seeded','1');localStorage.setItem('bh_existing_base_v1',JSON.stringify(draft));
  },draft);
  await page.goto('/fr/with-my-base?active=1&family=pizza&section=service');
- await navigate(page,'Ma fournée');
+ await navigate(page,'Mes choix'); // round 76
  await expect.poll(()=>page.evaluate(()=>JSON.parse(localStorage.getItem('bh_existing_base_v1')).selectionReturn)).toBe('service');
  await page.reload();
  // Optional summary must honor the same late-return destination as direct confirmation.

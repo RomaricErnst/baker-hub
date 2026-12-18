@@ -129,7 +129,7 @@ for(const confirm of [true,false])test(`sourdough missed feed ${confirm?'confirm
  const saved=await stored(page);
  expect(saved.eatTime).toBe(original.eatTime);
  // Confirming keeps the generated plan (17 Nov 2026 retention review): the fact is recorded, the times stay.
- if(confirm){expect(saved.starterFeedRecords).toHaveLength(1);expect(saved.starterFeedRecords[0].actualAt).toBe(plannedAt);expect(saved.startTime).toBe(original.startTime);expect(saved.starterRecoveryPending??false).toBe(false);await expect(page.locator('.bh-navigator-current')).not.toContainText('My bake');}
+ if(confirm){expect(saved.starterFeedRecords).toHaveLength(1);expect(saved.starterFeedRecords[0].actualAt).toBe(plannedAt);expect(saved.startTime).toBe(original.startTime);expect(saved.starterRecoveryPending??false).toBe(false);await expect(page.locator('.bh-navigator-current')).not.toContainText('My choices');} // round 76: My bake is My choices
  else {expect(saved.starterFeedRecords??[]).toHaveLength(0);expect(saved.lastFedTime).toBe(original.lastFedTime);}
  await expect(page.getByRole('dialog')).toHaveCount(0);
  await page.reload();

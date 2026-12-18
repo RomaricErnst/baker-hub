@@ -55,9 +55,10 @@ test('2: fillings by type of bread, one list', () => {
   for (const k of hidden) { assert.equal(breadOffersFillings(k), false, k); assert.equal(bakeSandwichFamily(k), null, k); assert.equal(BREAD_MEAL_EXAMPLES[k], undefined, k); }
   // The meal journey on a bread already made keeps its tartines.
   assert.equal(sandwichFamilyForStyle('pain_campagne'), 'tartine');
-  const { chooseToppingsLabel } = require('../app/utils/setupCopy.ts');
-  assert.equal(chooseToppingsLabel(false, false), 'Choose fillings (optional)');
-  assert.equal(chooseToppingsLabel(true, false), 'Choisir les garnitures (facultatif)');
+  // Round 76: the row's words come from `toppingsRowLabel` (breads unchanged).
+  const { toppingsRowLabel } = require('../app/utils/setupCopy.ts');
+  assert.equal(toppingsRowLabel(false, false), 'Choose fillings (optional)');
+  assert.equal(toppingsRowLabel(true, false), 'Choisir les garnitures (facultatif)');
   const page = read('app/[locale]/page.tsx');
   assert.doesNotMatch(page, /sandwichFamilyForStyle\(/, 'the bake reads bakeSandwichFamily only');
   assert.match(page, /const fillingsStep = !!recipeGenerated && \(pizzaPartyEnabled\|\|sandwichEnabled\);/);

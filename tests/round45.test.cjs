@@ -12,7 +12,7 @@ const picker = read('app/components/SchedulePicker.tsx');
 const keyTimings = read('app/components/ScheduleKeyTimings.tsx');
 const shop = read('app/components/ToppingSelector.tsx');
 const profile = read('app/lib/profile.ts');
-const { carryNote, chooseToppingsLabel } = require('../app/utils/setupCopy.ts');
+const { carryNote, toppingsRowLabel } = require('../app/utils/setupCopy.ts');
 const Water = require('../app/components/WaterPreparation.tsx');
 const { trimPicks } = require('../app/components/pizzaParty/SelectionCoverage.tsx');
 
@@ -133,11 +133,11 @@ test('7: the editor says what is wrong once, on the row, never "Short by 0 min",
 });
 
 test('8: the Recipe’s row names toppings, never a count', () => {
-  // Round 73 (3): the pizza row names the party it plans, by quantity (no "(optional)").
-  assert.equal(chooseToppingsLabel(false, true), 'Choose toppings');
-  assert.equal(chooseToppingsLabel(true, true), 'Choisir les garnitures');
-  assert.equal(chooseToppingsLabel(false, false), 'Choose fillings (optional)'); // round 56 (owner)
-  assert.match(page, /:chooseToppingsLabel\(fr,bakeType==='pizza',numItems\);/);
+  // Round 76 (owner): "Choose toppings (optional)" up to 5 pizzas (round 73's party words retired; `toppingsRowLabel`).
+  assert.equal(toppingsRowLabel(false, true), 'Choose toppings (optional)');
+  assert.equal(toppingsRowLabel(true, true), 'Choisir les garnitures (facultatif)');
+  assert.equal(toppingsRowLabel(false, false), 'Choose fillings (optional)'); // round 56 (owner)
+  assert.match(page, /:toppingsRowLabel\(fr,bakeType==='pizza',numItems\);/);
 });
 
 test('10: more pizzas than balls informs and offers both fixes; the bar goes on', () => {

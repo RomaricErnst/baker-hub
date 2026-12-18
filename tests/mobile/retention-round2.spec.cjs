@@ -47,7 +47,7 @@ test('EN: Step done moves the bar and Go to at once; the overview opens on the s
  await expect(bar(page)).toContainText(/Now: .+ at \d/);
  await expect(bar(page)).not.toContainText('Divide and shape into balls');
  // Round 46 (B): the ticked step stays open where it is; the bar's one button goes on ("Next step: … ↓").
- await expect(page.locator('[data-prep-next]:visible')).toHaveAccessibleName(/^(Go to|Now): .+/); // round 50 (3); round 60 (a): "Go to" within the hour
+ await expect(page.locator('[data-prep-next]:visible')).toHaveAccessibleName(/(^|\()(Go to|Now): .+/); // round 76 (A): one line, the lead may give way (the name keeps it in brackets); round 50 (3); round 60 (a): "Go to" within the hour
  await expect(page.getByText(/\bStep \d+ \/ \d+/)).toHaveCount(0);
  // A short bulk that goes straight to the fridge: no "less than 30% rise … dense".
  const overview=page.locator('.bh-local-progress').getByRole('button',{name:'Overview',exact:true});

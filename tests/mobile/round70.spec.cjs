@@ -28,10 +28,11 @@ for(const lang of ['en','fr']){
  const fr=lang==='fr';
  test(`${lang}: Preparation previews until its first step, then goes live by itself`,async({page})=>{
   await boot(page,{at:SGT('2026-12-15T22:38'),lang});
-  // The Recipe's link names Preparation's role, on one line.
+  // Round 76: the Recipe's own button opens Preparation, on one line (its Key times link is gone).
   if(!(await page.locator('[data-recipe-plan]:visible').count()))await toSection(page,fr?/^Recette/:/^Recipe/);
-  const link=page.locator('[data-plan-all-prep]');
-  await expect(link).toHaveText(fr?'Suivre pas à pas →':'Follow step by step →');
+  await expect(page.locator('[data-plan-all-prep]')).toHaveCount(0);
+  const link=page.locator('[data-recipe-next]:visible').first();
+  await expect(link).toHaveAccessibleName(fr?'Préparation →':'Preparation →');
   expect((await link.boundingBox()).height).toBeLessThan(50);
   await link.tap();
   const state=page.locator('[data-prep-state]');
@@ -63,7 +64,7 @@ for(const lang of ['en','fr']){
   const t0=SGT('2026-12-15T22:38');
   await boot(page,{at:t0,lang});
   if(!(await page.locator('[data-recipe-plan]:visible').count()))await toSection(page,fr?/^Recette/:/^Recipe/);
-  await page.locator('[data-plan-all-prep]').tap();
+  await page.locator('[data-recipe-next]:visible').first().tap(); // round 76
   const state=page.locator('[data-prep-state]');
   await expect(state).toHaveAttribute('data-prep-state','preview',{timeout:20000});
   const steps=page.locator('[data-guide-step][data-guide-phase="preparation"]');

@@ -151,7 +151,7 @@ for(const locale of ['en','fr']){
   await yeast.fill(fr?'0,14':'0.14');await yeast.blur();
   await ft.locator('[data-entry-night] [data-entry-night-keep]').tap();
   await update(page,fr);
-  await page.getByRole('button',{name:fr?/Mes choix/:/My choices/}).last().tap();
+  await page.getByRole('button',{name:fr?/^Modifier mes choix$/:/^Edit choices$/}).last().tap(); // round 76
   await page.getByRole('button',{name:fr?'Modifier : Heure de cuisson':'Edit: Bake time'}).tap();
   await page.locator('[data-busy-chip="sleep"]:visible').first().tap();
   await expect(page.locator('[data-simple-decision]')).toHaveCount(0);
@@ -267,7 +267,7 @@ for(const locale of ['en','fr']){
   await yeast.fill(fr?'0,3':'0.3');await yeast.blur();
   await expect.poll(async()=>(await stored(page)).yeastPctOverride).toBe(0.3);
   await update(page,fr);
-  await page.getByRole('button',{name:fr?/Mes choix/:/My choices/}).last().tap();
+  await page.getByRole('button',{name:fr?/^Modifier mes choix$/:/^Edit choices$/}).last().tap(); // round 76
   await page.getByRole('button',{name:fr?'Modifier : Peaufiner la pâte':'Edit: Fine-tune the dough'}).tap();
   const again=await fineTune(page);
   await again.locator('[data-ft-use-calculated-yeast]').first().tap();
@@ -279,7 +279,7 @@ for(const locale of ['en','fr']){
   const body=await page.locator('body').innerText();
   const pct=num(body.match(fr?/Levure sèche instantanée[^%]*?(\d+[.,]\d+)\s?%/:/Instant dry yeast[^%]*?(\d+[.,]\d+)\s?%/)[1]);
   // Back on Fine-tune, the box shows the amount this recipe uses.
-  await page.getByRole('button',{name:fr?/Mes choix/:/My choices/}).last().tap();
+  await page.getByRole('button',{name:fr?/^Modifier mes choix$/:/^Edit choices$/}).last().tap(); // round 76
   await page.getByRole('button',{name:fr?'Modifier : Peaufiner la pâte':'Edit: Fine-tune the dough'}).tap();
   const third=await fineTune(page);
   expect(Math.abs(num(await third.locator('[data-yeast-override] input').getAttribute('placeholder'))-pct)).toBeLessThan(0.006);
@@ -317,7 +317,7 @@ for(const locale of ['en','fr']){
   await update(page,fr);
   await expect(page.locator('[data-recipe-stages]:visible')).toContainText('Le 5 Stagioni Oro');
   await shot(page,`8-flour-${locale}`,page.locator('[data-recipe-stages]:visible'));
-  await page.getByRole('button',{name:fr?/Mes choix/:/My choices/}).last().tap();
+  await page.getByRole('button',{name:fr?/^Modifier mes choix$/:/^Edit choices$/}).last().tap(); // round 76
   await page.getByRole('button',{name:fr?'Modifier : Peaufiner la pâte':'Edit: Fine-tune the dough'}).tap();
   await fineTune(page).catch(()=>{});
   await expect(page.locator('[data-pref-yeast-override]:visible')).toHaveCount(1,{timeout:30000});

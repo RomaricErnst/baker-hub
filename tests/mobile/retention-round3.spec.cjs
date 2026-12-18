@@ -80,7 +80,8 @@ test.describe('Maya, zero ticks',()=>{
   await expect(page.locator('[data-prep-next]:visible').first()).toHaveText('Next step ↓');
   await expect(page.locator('[data-prep-state="preview"]')).toHaveText('Preview · starts Fri 6:00pm');
   await expect(page.locator('[data-to-oven]:visible')).toHaveCount(0);
-  await expect(page.getByRole('button',{name:'Back to Shopping list',exact:true})).toBeVisible();
+  // Round 76: opened from the Recipe (here through the menu), Preparation goes back to the Recipe; else to the Shopping list.
+  await expect(page.getByRole('button',{name:/^Back to (Recipe|Shopping list)$/}).first()).toBeVisible();
   await shot(page,'maya-thu-preparation');
   for(const [at,section,text] of moments){
    await reopen(page,at);

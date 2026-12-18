@@ -57,8 +57,10 @@ for(const lang of ['en','fr']){
    await neapolitan(page,fr,'2026-12-11T19:30');
    // (j) Round 61h: the card became one-time pointers, seen from the start in the phone suite (round61h.spec shows them).
    // (b) Your plan: a last row to the whole list. Round 64 (owner): Key times rows are not taps; the link opens Preparation.
-   const all=page.locator('[data-plan-all-prep]');
-   await expect(all).toHaveText(fr?'Suivre pas à pas →':'Follow step by step →'); // round 70 (B)
+   // Round 76: the link is gone; the Recipe's own button opens Preparation.
+   await expect(page.locator('[data-plan-all-prep]')).toHaveCount(0);
+   const all=page.locator('[data-recipe-next]:visible').first();
+   await expect(all).toHaveAccessibleName(fr?'Préparation →':'Preparation →');
    await expect(page.locator('[data-plan-open]')).toHaveCount(0);
    await all.tap();
    await expect(page.locator('[data-prep-count-slot]')).toHaveCount(1);

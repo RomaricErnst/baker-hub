@@ -80,7 +80,7 @@ for(const lang of ['en','fr']){
    await page.locator('.bh-recipe-output:visible').first().screenshot({path:test.info().outputPath(`r41-chips-${lang}.png`)});
    expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('bh_recipe_view_v1')))).toEqual({pct:true,cups:true});
    // Remembered: the shopping list reads the Cups chip as the no-scale setting did.
-   await page.locator('[data-recipe-next]:visible').first().tap();
+   await page.locator('[data-plan-cue-shop]:visible').first().tap(); // round 76: the Shopping list is the named link above Key times
    await expect(page.getByText(L(/cups?\b/,/tasses?\b/)).filter({visible:true}).first()).toBeVisible();
    expect(errors).toEqual([]);
   });
@@ -125,7 +125,7 @@ for(const lang of ['en','fr']){
    expect((await stored(page)).tab).toBe('simple');
    await expect(page.locator('.bh-recipe-output:visible [data-pct]').nth(1)).toHaveText(L('60%','60 %'));
    // My bake: the Fine-tune row, nothing assumed (no oven, kneading, flour, yeast, preferment rows, no "to check").
-   await page.locator('.bh-back-action:visible',{hasText:L('My choices','Mes choix')}).first().tap();
+   await page.locator('[data-edit-choices]:visible').first().tap(); // round 76: Edit choices
    const fineRow=page.getByText(L('Fine-tune the dough','Peaufiner la pâte'),{exact:true}).filter({visible:true});
    await expect(fineRow).toHaveCount(1);
    await expect(page.getByText(L('60% water · 2.8% salt','60 % d’eau · 2,8 % de sel'),{exact:true}).filter({visible:true})).toHaveCount(1);

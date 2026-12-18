@@ -1,5 +1,5 @@
 export const BAKE_DESTINATIONS = [
-  {id:'batch',fr:'Ma fournée',en:'My bake'},
+  {id:'batch',fr:'Mes choix',en:'My choices'},
   {id:'organisation',fr:'Organisation & horaires',en:'Setup & timing'},
   {id:'recipe',fr:'Recette',en:'Recipe'},
   {id:'shopping',fr:'Liste de courses',en:'Shopping list'},

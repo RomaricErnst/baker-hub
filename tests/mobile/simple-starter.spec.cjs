@@ -79,8 +79,8 @@ test('simple starter screen: Previous goes back to the kitchen, and the review l
  await expect.poll(async()=>(await stored(page))?.recipeGenerated,{timeout:20000}).toBe(true);
  const trigger=page.locator('.bh-bake-navigator-trigger');
  if(await trigger.getAttribute('aria-expanded')!=='true')await trigger.tap();
- await page.getByRole('navigation',{name:'Your bake',exact:true}).getByRole('button',{name:/^My bake/}).first().tap();
- await expect(page.getByRole('heading',{name:'Review my choices',exact:true})).toBeVisible();
+ await page.getByRole('navigation',{name:'Your bake',exact:true}).getByRole('button',{name:/^My choices/}).first().tap(); // round 76
+ await expect(page.getByRole('heading',{name:'What would you like to change?',exact:true})).toBeVisible();
  await page.getByRole('button',{name:'Edit: Your starter',exact:true}).tap();
  await expect(page.getByRole('heading',{name:'Where is your starter now?'})).toBeVisible();
  await expect(page.getByRole('button',{name:'In the fridge',exact:true})).toHaveAttribute('aria-pressed','true');

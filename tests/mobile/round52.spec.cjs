@@ -37,6 +37,7 @@ async function reopenAt(page,at,fr){
  await page.waitForTimeout(600);
 }
 // Round 60 (a): within the hour of a step the button reads "Go to: …" / « Aller à : … » (was "Next step").
+// Round 76 (A): the footer is one line; where the lead does not fit (FR) it reads the step and time and its name gives the whole label in brackets.
 const nextBtn=page=>page.locator('[data-prep-next]:visible');
 const bar=page=>page.locator('.bh-bake-navigator-trigger').first();
 async function noOverflow(page){expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1)).toBe(true);}
@@ -77,7 +78,7 @@ for(const lang of ['en','fr']){
    void folds;
    const fold1=s.startTime+75*60000; // the plan's fold 1 (7:15pm for a 6:00pm mix)
    await reopenAt(page,fold1+60000,fr);
-   await expect(nextBtn(page)).toHaveAccessibleName(new RegExp('^'+L('Now: Fold 1','Maintenant : Rabat 1')));
+   await expect(nextBtn(page)).toHaveAccessibleName(new RegExp('(^|\\()'+L('Now: Fold 1','Maintenant : Rabat 1')));
    await expect(bar(page)).toContainText(L(/fold 1 now/,/rabat 1 maintenant/));
    await expect(bar(page)).not.toContainText(L(/in 0 min|0 min until/,/dans 0 min/));
    await nextBtn(page).tap();
@@ -85,10 +86,11 @@ for(const lang of ['en','fr']){
    await expect(tick1).toBeVisible();
    await tick1.locator('input').tap();
    await expect(tick1).toHaveAttribute('data-fold-done','true');
-   await expect(nextBtn(page)).toHaveAccessibleName(new RegExp('^'+L('Go to: Fold 2','Aller à : Rabat 2')));
+   // Round 76: at 320 px the label may drop its lead (« Rabat 2 · 19h45 ↓ »); the full wording stays in the name.
+   await expect(nextBtn(page)).toHaveAccessibleName(new RegExp('(^|\\()'+L('Go to: Fold 2','Aller à : Rabat 2')));
    // Fold 2, five minutes late: Now, never skipped.
    await reopenAt(page,fold1+35*60000,fr);
-   await expect(nextBtn(page)).toHaveAccessibleName(new RegExp('^'+L('Now: Fold 2','Maintenant : Rabat 2')));
+   await expect(nextBtn(page)).toHaveAccessibleName(new RegExp('(^|\\()'+L('Now: Fold 2','Maintenant : Rabat 2')));
    await expect(page.locator('[data-fold-tick="fold-1"]')).toHaveAttribute('data-fold-done','true');
    await noOverflow(page);
    await page.screenshot({path:test.info().outputPath(`r52-fold-${lang}.png`)});
@@ -135,9 +137,9 @@ for(const lang of ['en','fr']){
     await expect(page.locator('[data-to-oven]:visible')).toHaveCount(0);
     // Fold 1 a few minutes late, then fold 2: each Now in turn, never skipped.
     await reopenAt(page,Date.parse('2026-12-10T19:20:00+01:00'),fr);
-    await expect(nextBtn(page)).toHaveAccessibleName(new RegExp('^'+L('Now: Fold 1','Maintenant : Rabat 1')));
+    await expect(nextBtn(page)).toHaveAccessibleName(new RegExp('(^|\\()'+L('Now: Fold 1','Maintenant : Rabat 1')));
     await reopenAt(page,Date.parse('2026-12-10T19:50:00+01:00'),fr);
-    await expect(nextBtn(page)).toHaveAccessibleName(new RegExp('^'+L('Now: Fold 2','Maintenant : Rabat 2')));
+    await expect(nextBtn(page)).toHaveAccessibleName(new RegExp('(^|\\()'+L('Now: Fold 2','Maintenant : Rabat 2')));
     await expect(bar(page)).toContainText(L(/fold 2 now/,/rabat 2 maintenant/));
     await noOverflow(page);
     expect(errors).toEqual([]);
@@ -153,7 +155,7 @@ for(const lang of ['en','fr']){
     await expect(page.locator('[data-strip-start]')).toHaveText(L(/^Mix /,/^Pétrissage /));
     await expect(page.locator('[data-strip-now-before]')).toHaveCount(1);
     await reopenAt(page,Date.parse('2026-12-11T20:05:00+08:00'),fr);
-    await expect(nextBtn(page)).toHaveAccessibleName(new RegExp('^'+L('Now: Fold 1','Maintenant : Rabat 1')));
+    await expect(nextBtn(page)).toHaveAccessibleName(new RegExp('(^|\\()'+L('Now: Fold 1','Maintenant : Rabat 1')));
     await expect(bar(page)).not.toContainText(L(/in 0 min|0 min until/,/dans 0 min/));
     await noOverflow(page);
     expect(errors).toEqual([]);

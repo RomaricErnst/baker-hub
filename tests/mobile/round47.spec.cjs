@@ -60,9 +60,9 @@ for(const lang of ['en','fr']){
    await start(page,SGT('2026-12-10T10:00'),lang,{ovenPizza:'home_oven_steel',mixer:'hand',kitchenTemp:20});
    await neapolitan(page,fr,'2026-12-12T19:30');
    // 2: one line under Your plan's title, the Shopping list one tap away; no second "Starts soon" line.
-   const cue=page.locator('[data-recipe-plan] [data-plan-cue]');
-   // Round 48 (5): a day to shop by (the evening before the first step's day).
-   await expect(cue).toHaveText(L(/^Shop today$/,/^Faites vos courses aujourd’hui$/)) // round 64: no "(first step: …)", the first key time says it;
+   const cue=page.locator('[data-recipe-plan] [data-plan-cue-shop]');
+   // Round 48 (5): a day to shop by (the evening before the first step's day). Round 76: one named link, the destination first.
+   await expect(cue).toHaveAccessibleName(L('Shopping list · Shop today','Liste de courses · aujourd’hui')) // round 64: no "(first step: …)", the first key time says it;
    await expect(page.locator('[data-starts-soon]')).toHaveCount(0);
    await noOverflow(page);
    await toSection(page,L(/^Preparation/,/^Préparation/));

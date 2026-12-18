@@ -102,7 +102,10 @@ for(const lang of ['en','fr']){
    await generate(page,fr,'2026-12-02T19:00');
    await noCut(page,'recipe');
    await page.locator('[data-add-fillings]:visible').first().tap();await noCut(page,'pizzas');
-   await bar(page).getByRole('button').last().tap();
+   // Round 76: nothing picked, the Pizza menu goes on to Preparation; the Shopping list is the Recipe's named link.
+   await bar(page).getByRole('button').first().tap();
+   await expect(page.locator('.bh-navigator-current')).toContainText(L('Recipe','Recette'));
+   await page.locator('[data-plan-cue-shop]:visible').tap();
    await expect(page.locator('.bh-navigator-current')).toContainText(L('Shopping list','Liste de courses'));
    await expect(page.locator('[data-shopping-next]:visible')).toHaveAccessibleName(L('Preparation →','Préparation →'));
    await noCut(page,'shopping');

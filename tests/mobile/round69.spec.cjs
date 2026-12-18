@@ -70,7 +70,7 @@ for(const lang of ['en','fr']){
   await page.getByRole('button',{name:fr?/Retour à la recette/:/Back to Recipe/}).first().tap();await page.waitForTimeout(1800);
   expect(Math.abs((await page.locator('[data-add-fillings]').first().boundingBox()).y-y0)).toBeLessThan(6);
   await expect(page.locator('[data-key-folds]').first()).toHaveAttribute('aria-expanded','true'); // the folds stay open
-  // The Shopping list: the folds row it was left from.
+  // Preparation (round 76: the Recipe's button): back to the folds row it was left from.
   await folds.evaluate(el=>el.scrollIntoView({block:'center'}));await folds.tap();await folds.tap();const f0=(await folds.boundingBox()).y;
   await page.locator('[data-recipe-next]').first().tap();await page.waitForTimeout(800);
   await page.getByRole('button',{name:fr?/Retour à la recette/:/Back to Recipe/}).first().tap();await page.waitForTimeout(1800);

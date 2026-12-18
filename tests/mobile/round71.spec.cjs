@@ -106,7 +106,7 @@ for(const lang of ['en','fr']){
   // Remembered for the next bake (explicit choice).
   expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('bh_last_equipment_v1')||'{}').yeast)).toBe('fresh');
   // The Shopping list names the fresh yeast and opens the same sheet.
-  await page.locator('[data-recipe-next]:visible').first().tap();
+  await page.locator('[data-plan-cue-shop]:visible').first().tap(); // round 76: the Shopping list is the named link above Key times
   const shopYeast=page.locator('[data-yeast-type-open]:visible').first();
   await expect(shopYeast).toContainText(L('Fresh','fraîche'),{timeout:20000});
   await expect(page.getByText(/or [\d.,]+ g fresh yeast|ou [\d.,]+ g de levure fraîche/)).toHaveCount(0);

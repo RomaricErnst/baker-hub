@@ -89,7 +89,7 @@ for(const fr of [false,true]){
    await expect(later.locator('.bh-start-status:visible')).toHaveCount(0);
    await expect(later.getByRole('button',{name:L('Done now','Terminé maintenant'),exact:true})).toHaveCount(0);
    // My choices: the kitchen reads « 22 °C » in French (a no-break space), "22°C" in English.
-   await section(later,fr,L('My bake','Ma fournée'));
+   await section(later,fr,L('My choices','Mes choix')); // round 76
    const body=await later.locator('body').innerText();
    if(fr){expect(body).not.toMatch(/\d°C/);expect(body).toMatch(/22\s°C/);}else expect(body).toMatch(/22°C/);
    await later.close();

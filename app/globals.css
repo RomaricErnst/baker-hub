@@ -94,9 +94,12 @@ body {
 .step-card-active {
   transition: transform 250ms ease, box-shadow 250ms ease !important;
 }
-.step-card-active:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 4px 16px rgba(43, 36, 32,0.10) !important;
+/* Round 76 (10): hover only where a pointer hovers; on a phone a tapped card kept its hover look. */
+@media (hover: hover) {
+  .step-card-active:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 4px 16px rgba(43, 36, 32,0.10) !important;
+  }
 }
 
 @keyframes flourScanPulse {
@@ -437,7 +440,7 @@ button,
 .bh-bread-group-grid { display:grid; gap:10px; }
 .dough-style-card.bh-bread-style-card { grid-template-columns:88px minmax(0,1fr); align-items:start; } /* round 67 (07): square thumbnail beside the words */
 .bh-opening-choice { display:flex; flex-direction:column; width:100%; padding:0; border:1px solid var(--border); border-radius:18px; overflow:hidden; text-align:left; background:var(--card); color:var(--char); cursor:pointer; box-shadow:var(--card-shadow); }
-.bh-opening-choice:hover { border-color:var(--terra); }
+@media (hover:hover) { .bh-opening-choice:hover { border-color:var(--terra); } } /* round 76 (10): home cards kept the brown border after a tap */
 .bh-opening-choice:focus-visible { outline:3px solid var(--terra); outline-offset:3px; }
 .bh-opening-choice[data-early-pressed] { border-color:var(--terra); box-shadow:0 0 0 2px var(--terra) inset; } /* round 26: a tap kept before the page was ready */
 /* Round 28 (H5): the kept tap also says so at once, on the tapped card, until the page is ready. */
