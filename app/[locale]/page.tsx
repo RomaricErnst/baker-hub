@@ -531,7 +531,7 @@ function SetupReview({ flow, modeChip, onJump, onBackToRecipe, forward, busyRow,
   return (
     <div>
       {/* Round 76 (owner): once there is a recipe the screen asks what to change; before it, the walk's own review. */}
-      <h1 className="bh-page-title">{flow.recipeGenerated ? (fr ? 'Que voulez-vous modifier\u00a0?' : 'What would you like to change?') : (fr ? 'Revoir mes choix' : 'Review my choices')}</h1>
+      <h1 className="bh-page-title">{flow.recipeGenerated ? (fr ? 'Que souhaitez-vous modifier\u00a0?' : 'What would you like to change?') : (fr ? 'Revoir mes choix' : 'Review my choices')}</h1>
       {nameField}
       <div>
         {rows.map(row => (
@@ -958,10 +958,10 @@ function RecipePlanCard({fr,locale,startAt,startLabel,startKey,startBusy=false,b
   // Round 65 (style pilot): times 16 px semibold in the brand brown, step names 16 px, hairline rows.
   const time={gridColumn:1,color:'var(--terra)',fontWeight:600,fontSize:17,fontVariantNumeric:'tabular-nums',whiteSpace:'nowrap'} as const;
   // Round 76 (owner, 18 Dec): the serving time is a quiet sub-line under Bake, in the sage text colour (the green box is
-  // gone): "Pizzas out ~7:35–7:50pm" / « Sortie vers 19h35–19h50 », "Ready ~7:40pm" / « Prête(s) vers 19h40 », "Ready to
+  // gone): "Pizzas out ~7:35–7:50pm" / « Pizzas prêtes vers 19h35–19h50 », "Ready ~7:40pm" / « Prête(s) vers 19h40 », "Ready to
   // slice ~12:45pm" / « À trancher vers 12h45 »; loaves baked in separate loads keep both times.
   const dayOr=(d:Date,t:string)=>d.toDateString()===bakeAt.toDateString()?t:`${day(d)} ${t}`;
-  const eatText=!readyAt&&eatAt?(()=>{const shown=dayOr(eatAt,formatClock(eatAt,locale));if(lastAt&&+lastAt>+eatAt){const range=dayOr(eatAt,clockRange(eatAt,lastAt,locale));return fr?`Sortie vers ${range}`:`Pizzas out ~${range}`;}return fr?`${eatPlural?'Prêtes':'Prête'} vers ${shown}`:`Ready ~${shown}`;})():null;
+  const eatText=!readyAt&&eatAt?(()=>{const shown=dayOr(eatAt,formatClock(eatAt,locale));if(lastAt&&+lastAt>+eatAt){const range=dayOr(eatAt,clockRange(eatAt,lastAt,locale));return fr?`Pizzas prêtes vers ${range}`:`Pizzas out ~${range}`;}return fr?`${eatPlural?'Prêtes':'Prête'} vers ${shown}`:`Ready ~${shown}`;})():null;
   const readyText=readyAt?(()=>{const shown=dayOr(readyAt,formatClock(readyAt,locale));if(lastAt&&+lastAt>+readyAt){const l=formatClock(lastAt,locale);return fr?`À trancher vers ${shown} et ${l}`:`Ready to slice ~${shown} · last loaf ~${l}`;}return fr?`À trancher vers ${shown}`:`Ready to slice ~${shown}`;})():null;
   const answer=readyText??eatText;
   return <section data-recipe-plan aria-labelledby="bh-recipe-plan-title" style={{margin:'0 0 4px'}}>
@@ -6726,7 +6726,9 @@ export default function Home() {
   function openPreparationFromRecipe(){recipeScrollRef.current=window.scrollY;setFillingsReturn(null);setPrepFromRecipe(true);setProtocolView('dough');openDestination('protocol');}
   const recipeFooter=<>
     {/* Pizzas/Fillings are a choice, not a station (round 20, owner): one secondary row. */}
-    {fillingsStep&&<button type="button" data-toppings-step data-add-fillings style={{...SECONDARY_CTA,margin:'4px 0 12px',...(fillingsRowDetail?{flexDirection:'column',gap:0,padding:'8px 16px',lineHeight:1.25}:{})}} onClick={openToppingsStep}>{fillingsRowDetail?<><span>{fillingsRowLabel}</span><span data-party-detail style={{fontSize:13,color:'var(--smoke)'}}>{fillingsRowDetail}</span></>:fillingsRowLabel}</button>}
+    {fillingsStep&&<button type="button" data-toppings-step data-add-fillings style={{...SECONDARY_CTA,margin:'4px 0 12px',...(fillingsRowDetail?{flexDirection:'column',gap:0,padding:'8px 16px',lineHeight:1.25}:{})}} onClick={openToppingsStep}>{fillingsRowDetail?<><span>{fillingsRowLabel}</span><span data-party-detail style={{fontSize:13,color:'var(--smoke)'}}>{fillingsRowDetail}</span></>
+      // Round 76 (C): « Carte des pizzas · 3 sur 8 choisies » is too wide at 320 px; the row then reads « Pizzas · … ».
+      :hasFillings&&bakeType==='pizza'&&pizzaTallyN>0?<FitLine as="span" style={{minWidth:0,maxWidth:'100%'}} spoken={fillingsRowLabel} variants={[fillingsRowLabel,(fillingsRowLabel??'').replace(/^[^·]+·/,'Pizzas ·')]}/>:fillingsRowLabel}</button>}
     <BottomActions className="bh-recipe-next">
       <button type="button" className="bh-back-action" data-edit-choices aria-label={fr?'Modifier mes choix':'Edit choices'} onClick={openSetupReview}><span style={{whiteSpace:'nowrap'}}>{fr?'Modifier':'Edit choices'}</span></button>
       {(()=>{const next=oneLineCta(`${(fr?'Préparation':'Preparation')} →`);return <button type="button" data-recipe-next className={next.className} aria-label={next['aria-label']} style={planEdit||preheatEdit||(weekdayHost&&decisionSheet)?{...SECONDARY_CTA,width:'auto'}:NEXT_CTA} onClick={openPreparationFromRecipe}>{next.children}</button>;})()}
