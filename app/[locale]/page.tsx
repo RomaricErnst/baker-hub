@@ -961,8 +961,9 @@ function RecipePlanCard({fr,locale,startAt,startLabel,startKey,startBusy=false,b
   // gone): "Pizzas out ~7:35–7:50pm" / « Pizzas prêtes vers 19h35–19h50 », "Ready ~7:40pm" / « Prête(s) vers 19h40 », "Ready to
   // slice ~12:45pm" / « À trancher vers 12h45 »; loaves baked in separate loads keep both times.
   const dayOr=(d:Date,t:string)=>d.toDateString()===bakeAt.toDateString()?t:`${day(d)} ${t}`;
-  const eatText=!readyAt&&eatAt?(()=>{const shown=dayOr(eatAt,formatClock(eatAt,locale));if(lastAt&&+lastAt>+eatAt){const range=dayOr(eatAt,clockRange(eatAt,lastAt,locale));return fr?`Pizzas prêtes vers ${range}`:`Pizzas out ~${range}`;}return fr?`${eatPlural?'Prêtes':'Prête'} vers ${shown}`:`Ready ~${shown}`;})():null;
-  const readyText=readyAt?(()=>{const shown=dayOr(readyAt,formatClock(readyAt,locale));if(lastAt&&+lastAt>+readyAt){const l=formatClock(lastAt,locale);return fr?`À trancher vers ${shown} et ${l}`:`Ready to slice ~${shown} · last loaf ~${l}`;}return fr?`À trancher vers ${shown}`:`Ready to slice ~${shown}`;})():null;
+  // Each is its fullest wording first, then a shorter one where the column is narrow (one line at 320 px).
+  const eatText:string[]|null=!readyAt&&eatAt?(()=>{const shown=dayOr(eatAt,formatClock(eatAt,locale));if(lastAt&&+lastAt>+eatAt){const range=dayOr(eatAt,clockRange(eatAt,lastAt,locale));return fr?[`Pizzas prêtes vers ${range}`,`Prêtes vers ${range}`,`Prêtes ${range}`]:[`Pizzas out ~${range}`,`Out ~${range}`];}return [fr?`${eatPlural?'Prêtes':'Prête'} vers ${shown}`:`Ready ~${shown}`];})():null;
+  const readyText:string[]|null=readyAt?(()=>{const shown=dayOr(readyAt,formatClock(readyAt,locale));if(lastAt&&+lastAt>+readyAt){const l=formatClock(lastAt,locale);return fr?[`À trancher vers ${shown} et ${l}`,`À trancher ${shown} et ${l}`]:[`Ready to slice ~${shown} · last loaf ~${l}`,`Slice ~${shown} · last ~${l}`];}return [fr?`À trancher vers ${shown}`:`Ready to slice ~${shown}`];})():null;
   const answer=readyText??eatText;
   return <section data-recipe-plan aria-labelledby="bh-recipe-plan-title" style={{margin:'0 0 4px'}}>
     <div data-plan-header style={{display:'flex',flexWrap:'wrap',alignItems:'center',justifyContent:'space-between',gap:'4px 8px',margin:'0 0 4px'}}>
@@ -1003,7 +1004,7 @@ function RecipePlanCard({fr,locale,startAt,startLabel,startKey,startBusy=false,b
           <span data-plan-time style={time}>{editable.includes(r.key)?timeButton(r.key,r.labels[0],timeText):timeText}</span>
           <span style={{gridColumn:2,minWidth:0}}>{nameNode}</span>
           {grey&&<span {...grey.attr} style={{gridColumn:2,margin:'2px 0 0',fontSize:14,fontWeight:400,color:busyName?'var(--gold-text)':'var(--ash)'}}>{grey.node}</span>}
-          {r.bake&&answer&&<span data-plan-answer data-bread-ready={readyText?'':undefined} style={{gridColumn:2,margin:'2px 0 0',fontSize:14,fontWeight:400,color:'var(--sage-text)'}}>{answer}</span>}
+          {r.bake&&answer&&<FitLine as="span" data-plan-answer="" data-bread-ready={readyText?'':undefined} variants={answer} spoken={answer[0]} style={{gridColumn:2,minWidth:0,margin:'2px 0 0',fontSize:14,fontWeight:400,color:'var(--sage-text)'}}/>}
           {folds.length>0&&openWork===r.key&&<ul data-key-workload-list style={{gridColumn:2,listStyle:'none',margin:'4px 0 0',padding:0,display:'grid',gridTemplateColumns:'max-content 1fr',columnGap:10,fontSize:15,fontWeight:400,color:'var(--ash)'}}>
             {folds.map((f,k)=><li key={f.id} style={{display:'contents'}}><span style={{fontVariantNumeric:'tabular-nums'}}>{formatClock(f.at,locale)}</span><span>{batchName?foldActionLabel(f.id,locale,foldBatches):fr?`Rabat ${k+1}`:`Fold ${k+1}`}</span></li>)}
           </ul>}
@@ -6351,8 +6352,8 @@ export default function Home() {
   }
   // Round 76 (owner, 18 Dec): one named link above Key times, the destination first, that stays for the whole bake:
   // "Shopping list · Shop by Thu evening ›" before the shopping deadline (round 48–65's deadline words, unchanged), "Shopping
-  // list · Check ingredients ›" from then until preparation begins (it replaces round 48's "Starts soon: first step … Check
-  // you have flour, salt and yeast:", which Start Dough's "in 1 h 30" already says), then "Shopping list ›". One line at
+  // list · Check ingredients ›" from then until preparation begins (it replaces round 48's starts-soon sentence with its
+  // flour, salt and yeast check, which Start Dough's "in 1 h 30" already says), then "Shopping list ›". One line at
   // every phone width: the date shortens first, the destination never.
   const planCueView=(()=>{
     if(!recipeGenerated||protocolStale||!eatTime||!schedule)return null;

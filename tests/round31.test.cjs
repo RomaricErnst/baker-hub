@@ -153,9 +153,8 @@ test('5: under 3 h before the dough (or its preferment) starts, one line above t
   const page = read('app/[locale]/page.tsx');
   // Round 47 (2): folded into the one line under Your plan's title (the plan's first step and its countdown).
   assert.match(page, /if\(aheadH<=3\)\{/);
-  assert.match(page, /'Check you have flour, salt and yeast: '/);
-  assert.match(page, /'Vérifiez farine, sel et levure : '/);
-  assert.match(page, /link\(fr\?'Liste de courses':'Shopping list'\)/);
+  // Round 76 (owner): the sentence is gone; the one named link reads "Shopping list · Check ingredients ›" in that time.
+  assert.match(page, /link\('check',\[fr\?'Vérifier les ingrédients':'Check ingredients'\]\)/);
   assert.equal((page.match(/cue=\{planCueView\}/g) || []).length, 2);
 });
 

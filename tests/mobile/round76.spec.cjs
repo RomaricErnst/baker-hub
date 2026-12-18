@@ -1,0 +1,152 @@
+// @ts-check
+const {test,expect}=require('../../.ci-tools/node_modules/@playwright/test');
+const fs=require('node:fs'),path=require('node:path');
+
+// 18 Dec 2026 round 76 (CLAUDE.md, round 76): the Recipe footer and choices. "Edit choices" / « Modifier » and
+// "Preparation →" in the bar; the toppings row by party size; the Shopping list as one named link above Key times in its
+// three states; the serving time under Bake; the summary line that opens the choices screen, which asks what to change;
+// "My choices" in Your bake; Preparation's footer on one line and "Now" in its header (A, B). EN/FR, 320 and 390 in the
+// config (375 locally with W). Fixtures: r73-neapolitan.json (Simple Classic Neapolitan, 4 × 260 g, Start Dough Thu 17 Dec
+// 8:00pm, bake Fri 7:30pm SGT) and r72-contemporary-poolish.json (two mixing batches, folds 4:53pm and 5:06pm Wed 30 Dec).
+test.use({serviceWorkers:'block',timezoneId:'Asia/Singapore'});
+const SGT=s=>Date.parse(s+'+08:00');
+const fixture=n=>JSON.parse(fs.readFileSync(path.join(__dirname,'fixtures',n),'utf8'));
+const neapolitan=fixture('r73-neapolitan.json'),contemporary=fixture('r72-contemporary-poolish.json');
+const withSession=(store,patch)=>{const s=JSON.parse(store.bh_session_v1);return {...store,bh_session_v1:JSON.stringify({...s,...patch})};};
+async function boot(page,{at,store,lang}){
+ await page.clock.install({time:new Date(at)});
+ await page.route('http://127.0.0.1:54321/**',r=>r.fulfill({status:401,contentType:'application/json',body:'{}'}));
+ await page.addInitScript(([st])=>{if(location.protocol==='about:'||localStorage.getItem('bh_session_v1'))return;localStorage.setItem('bh_pointers_v1','all');for(const [k,v] of Object.entries(st))localStorage.setItem(k,v);},[store]);
+ await page.goto(lang==='fr'?'/fr':'/');
+ const res=page.getByRole('button',{name:lang==='fr'?/^Reprendre/:/^Resume/}).first();
+ await expect(res.or(page.locator('.bh-bake-navigator-trigger')).first()).toBeVisible({timeout:20000});
+ if(await res.isVisible().catch(()=>false))await res.tap();
+ await expect(page.locator('.bh-bake-navigator-trigger').first()).toBeVisible({timeout:20000});
+}
+async function toSection(page,re){await page.locator('.bh-bake-navigator-trigger').first().tap();await page.getByRole('dialog').getByRole('button',{name:re}).first().tap();await page.waitForTimeout(600);}
+async function toRecipe(page,fr){if(!(await page.locator('[data-recipe-plan]:visible').count()))await toSection(page,fr?/^Recette/:/^Recipe/);await expect(page.locator('[data-recipe-plan]:visible').first()).toBeVisible({timeout:20000});}
+async function noOverflow(page){expect(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth)).toBe(true);}
+/** One line: a single line box and nothing cut (FitLine's shown wording fits). */
+const oneLine=loc=>loc.evaluate(el=>{const cs=getComputedStyle(el);const lh=parseFloat(cs.lineHeight)||parseFloat(cs.fontSize)*1.4;const t=el.querySelector('[data-fit-level]')??el;return {lines:Math.round(t.getBoundingClientRect().height/lh),over:el.scrollWidth>el.clientWidth+1};});
+const bar=page=>page.locator('.bh-recipe-next:visible, .bh-step-actions:visible').last();
+
+for(const lang of ['en','fr']){
+ const fr=lang==='fr',L=(en,f)=>fr?f:en;
+ test(`${lang}: 1–3, 6, 7: the Recipe's footer, the serving time under Bake, the summary line that edits`,async({page})=>{
+  await boot(page,{at:SGT('2026-12-17T18:30'),store:neapolitan,lang});
+  await toRecipe(page,fr);
+  const buttons=bar(page).getByRole('button');
+  await expect(buttons).toHaveText([L('Edit choices','Modifier'),L('Preparation →','Préparation →')]);
+  await expect(buttons.first()).toHaveAccessibleName(L('Edit choices','Modifier mes choix'));
+  await expect(buttons.first()).not.toContainText('‹');
+  const next=buttons.last();
+  expect(await next.evaluate(el=>getComputedStyle(el).backgroundColor)).toBe('rgb(107, 68, 35)');
+  expect((await next.boundingBox()).height).toBeLessThan(56);
+  // 2: no "Follow step by step"; 3: no green box, the serving time is the Bake row's sub-line in the sage text colour.
+  await expect(page.locator('[data-plan-all-prep]')).toHaveCount(0);
+  const answer=page.locator('[data-plan-bake] [data-plan-answer]');
+  await expect(answer).toHaveCount(1);
+  await expect(answer).toHaveText(L(/^Pizzas out ~\d{1,2}:\d\d–\d{1,2}:\d\dpm$/,/^Pizzas prêtes vers \d\dh\d\d–\d\dh\d\d$/));
+  expect(await answer.evaluate(el=>getComputedStyle(el).color)).toBe('rgb(79, 91, 66)');
+  expect((await oneLine(answer)).lines).toBe(1);
+  // 6: the summary line opens the choices screen; its name says so; 44 px of reach; the title keeps its rename.
+  const summary=page.locator('[data-summary-edit]');
+  await expect(summary).toHaveAccessibleName(L(/^Edit choices: Fri 18 Dec · 7:30pm · 4 × 260\s?g/,/^Modifier mes choix\u00a0: ven\. 18 déc\. · 19h30 · 4 × 260\s?g/));
+  await expect(page.locator('[data-bake-rename]')).toHaveAccessibleName(L('Rename this bake','Renommer la fournée'));
+  const box=await summary.evaluate(el=>{const r=el.getBoundingClientRect();return r.height;});
+  expect(box).toBeGreaterThanOrEqual(44);
+  await expect(page.locator('[data-recipe-guard]')).toHaveText(L('Using a pizza oven? Customize','Un four à pizza\u00a0? Personnaliser'));
+  await expect(page.locator('[data-why-recipe] summary')).toHaveText(L('Why this recipe?','Pourquoi cette recette\u00a0?'));
+  await noOverflow(page);
+  await summary.tap();
+  await expect(page.getByRole('heading',{level:1,name:L('What would you like to change?','Que souhaitez-vous modifier\u00a0?'),exact:true})).toBeVisible();
+  // "Edit choices" opens the same screen.
+  await page.locator('.bh-step-actions:visible').getByRole('button',{name:L('Back to Recipe','Retour à la recette')}).first().tap();
+  await toRecipe(page,fr);
+  await bar(page).getByRole('button').first().tap();
+  await expect(page.getByRole('heading',{level:1,name:L('What would you like to change?','Que souhaitez-vous modifier\u00a0?'),exact:true})).toBeVisible();
+ });
+
+ test(`${lang}: 5: one named Shopping list link, before the deadline, before preparation, during the bake`,async({page})=>{
+  const states=[
+   ['2026-12-15T10:00','shop',L(/^Shopping list · (Shop by|By) Wed(nesday)? evening ›$|^Shopping list · By Wed ›$/,/^Liste de courses · d’ici mer(credi|\.) (soir )?›$/)],
+   ['2026-12-17T18:30','check',L('Shopping list · Check ingredients ›','Liste de courses · Vérifier les ingrédients ›')],
+   ['2026-12-18T12:00','begun',L('Shopping list ›','Liste de courses ›')],
+  ];
+  for(const [at,state,text] of states){
+   const ctx=await page.context().browser().newContext({...test.info().project.use,timezoneId:'Asia/Singapore',serviceWorkers:'block',locale:fr?'fr-FR':'en-GB'});
+   const p=await ctx.newPage();
+   await boot(p,{at:SGT(at),store:neapolitan,lang});
+   await toRecipe(p,fr);
+   const link=p.locator('[data-plan-cue-shop]:visible');
+   await expect(link).toHaveAttribute('data-shop-state',state);
+   await expect(link).toHaveText(text);
+   expect(await link.evaluate(el=>el.textContent?.trim().startsWith(document.documentElement.lang==='fr'?'Liste de courses':'Shopping list'))).toBe(true);
+   const fit=await oneLine(link.locator('.bh-one-line'));expect(fit.lines).toBe(1);expect(fit.over).toBe(false);
+   expect((await link.boundingBox()).height).toBeGreaterThanOrEqual(44);
+   await expect(p.getByText(L(/Starts soon|Check you have flour/,/Ça commence bientôt|Vérifiez farine/))).toHaveCount(0);
+   // The link sits above Key times' rows and opens the Shopping list.
+   expect(await p.evaluate(()=>{const l=[...document.querySelectorAll('[data-plan-cue-shop]')].find(e=>e.offsetParent);const ol=[...document.querySelectorAll('[data-key-times]')].find(e=>e.offsetParent);return !!l&&!!ol&&l.getBoundingClientRect().bottom<=ol.getBoundingClientRect().top+1;})).toBe(true);
+   await link.tap();
+   await expect(p.locator('.bh-navigator-current')).toContainText(L('Shopping list','Liste de courses'));
+   await noOverflow(p);
+   await ctx.close();
+  }
+ });
+
+ test(`${lang}: 4, 8: the toppings row by party size; "My choices" in Your bake`,async({page})=>{
+  for(const [n,label,detail] of [[1,L('Choose toppings (optional)','Choisir les garnitures (facultatif)'),null],[8,L('Choose toppings','Choisir les garnitures'),L('Optional · Shopping & bake order','Facultatif · Courses et ordre de cuisson')]]){
+   const ctx=await page.context().browser().newContext({...test.info().project.use,timezoneId:'Asia/Singapore',serviceWorkers:'block'});
+   const p=await ctx.newPage();
+   await boot(p,{at:SGT('2026-12-17T18:30'),store:withSession(neapolitan,{numItems:n}),lang});
+   await toRecipe(p,fr);
+   const row=p.locator('[data-add-fillings]:visible');
+   if(detail){await expect(row.locator('span').first()).toHaveText(label);await expect(row.locator('[data-party-detail]')).toHaveText(detail);}
+   else{await expect(row).toHaveText(label);expect(await row.evaluate(el=>el.getClientRects().length&&el.getBoundingClientRect().height)).toBeLessThan(60);}
+   await noOverflow(p);
+   if(n===8){
+    await p.locator('.bh-bake-navigator-trigger').first().tap();
+    const sheet=p.getByRole('dialog');
+    await expect(sheet.locator('[data-destination-label]').first()).toHaveText(L('My choices','Mes choix'));
+    await expect(sheet).toContainText(L('Style, quantity, time','Style, quantité, heure'));
+    await expect(sheet.locator('[data-destination-label]')).not.toContainText([L('My bake','Ma fournée')]);
+   }
+   await ctx.close();
+  }
+  // Picks: "Pizza menu · 3 of 8 chosen" on one line (FR falls back to « Pizzas · 3 sur 8 choisies » where it must).
+  await boot(page,{at:SGT('2026-12-17T18:30'),store:withSession(neapolitan,{numItems:8,pizzaPartyQtys:{margherita:3}}),lang});
+  await toRecipe(page,fr);
+  const row=page.locator('[data-add-fillings]:visible');
+  await expect(row).toContainText(L(/^(Pizza menu|Pizzas) · 3 of 8 chosen$/,/^(Carte des pizzas|Pizzas) · 3 sur 8 choisies$/));
+  const fit=await oneLine(row.locator('.bh-one-line'));expect(fit.lines).toBe(1);expect(fit.over).toBe(false);
+  await noOverflow(page);
+ });
+
+ test(`${lang}: 9: the Shopping list goes back to the Pizza menu when pizzas are picked`,async({page})=>{
+  await boot(page,{at:SGT('2026-12-17T18:30'),store:withSession(neapolitan,{numItems:8,pizzaPartyQtys:{margherita:3}}),lang});
+  await toRecipe(page,fr);
+  await page.locator('[data-plan-cue-shop]:visible').tap();
+  await expect(page.locator('.bh-navigator-current')).toContainText(L('Shopping list','Liste de courses'));
+  const back=bar(page).getByRole('button').first();
+  await expect(back).toHaveAccessibleName(L('Back to Pizza menu','Retour à la carte des pizzas'));
+  await expect(back.locator('[aria-hidden="true"]')).toHaveText(L('‹ Pizza menu','‹ Carte des pizzas'));
+  await bar(page).getByRole('button').last().tap();
+  await expect(page.locator('.bh-navigator-current')).toContainText(L('Preparation','Préparation'));
+  await expect(bar(page).getByRole('button').first()).toHaveAccessibleName(L('Back to Shopping list','Retour aux courses'));
+ });
+
+ test(`${lang}: A, B: Preparation's footer on one line, its header says Now with the bar`,async({page})=>{
+  await boot(page,{at:SGT('2026-12-30T16:55'),store:contemporary,lang});
+  await toSection(page,L(/^Preparation/,/^Préparation/));
+  const next=page.locator('[data-prep-next]:visible').first();
+  await expect(next).toContainText(L('4:53pm','16h53'));
+  await expect(next).not.toContainText(L('Batch','Pétrissée'));
+  await expect(next).toHaveAccessibleName(L(/Batch 1 · Fold 1 · 4:53pm/,/Pétrissée 1 · Rabat 1 · 16h53/));
+  expect(await next.evaluate(el=>{const s=el.querySelector('span');return s?s.getClientRects().length:0;})).toBeLessThanOrEqual(1);
+  expect((await next.boundingBox()).height).toBeLessThan(52);
+  if((page.viewportSize()?.width??0)>=375&&!fr)await expect(next).toHaveText('Now: Fold 1 · 4:53pm ↓');
+  await expect(page.locator('[data-prep-state="live"]')).toHaveText(L(/^Live · Now: /,/^En cours · Maintenant : /));
+  await expect(page.locator('.bh-navigator-current').first()).toContainText(L('now','maintenant'));
+  await noOverflow(page);
+ });
+}

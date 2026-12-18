@@ -18,13 +18,15 @@ test('1: "Next step" follows the clock, names the step and its time, never ticks
   // Round 48 (2): measured against the step the bar names (barStep); an over step is never named.
   // Round 50 (3, owner): the clock's due action, never the open card; "Then" when the due step is the open card.
   assert.match(guide, /const due: Due \| null = guideMark/);
-  assert.match(guide, /const dueNow = target\.at <= now \+ 60000 \|\| Math\.round\(target\.at \/ 900000\) \* 900000 <= now;/); // round 55: Now when the bar says it // round 52 (1): no "Then" on the due card
+  // Round 76 (B): the rule is one helper, `dueNowAt`, read by the header too.
+  assert.match(guide, /const dueNow = dueNowAt\(target\.at, exactFold, now\);/); // round 55: Now when the bar says it // round 52 (1): no "Then" on the due card
   // The label carries the step's name and time; short name only when two lines are too few, never a bare "Next step ↓".
   assert.match(guide, /const full = `\$\{lead\}\$\{colon\}\$\{title\}\$\{when \? ` · \$\{when\}` : ''\} ↓`;/);
   assert.match(guide, /const short = `\$\{lead\}\$\{colon\}\$\{barStepTitle\(title\)\}/);
-  assert.match(guide, /<FitCta lines=\{2\}/);
+  // Round 76 (A): one line (the time kept to the last); Baking & serving's own button keeps two.
+  assert.match(guide, /<FitCta lines=\{1\}/);
   // It only opens the step (navigateGuideStep), never a completion.
-  const call = guide.slice(guide.indexOf('<FitCta lines={2}'), guide.indexOf('<FitCta lines={2}') + 400);
+  const call = guide.slice(guide.indexOf('<FitCta lines={1}'), guide.indexOf('<FitCta lines={1}') + 500);
   assert.match(call, /onClick=\{\(\) => \{ foldScrollRef\.current = foldId; if \(openHereTarget && !foldId\) \{ document\.getElementById\(`bake-step-\$\{go\}`\)\?\.scrollIntoView\(\{ block: 'start' \}\); return; \} navigateGuideStep\(go\); \}\}/) /* round 65 */;
   assert.doesNotMatch(call, /onDone|toggleStepCompletion|setDoneSteps/);
 });
@@ -47,10 +49,12 @@ test('2: one line under Your plan: shop, then the first step; Starts soon folded
   assert.match(page, /const planCueView=\(\(\)=>\{/);
   // Round 48 (5): a day and a reason ("Shop before Thu evening: first step …").
   // Round 50 (6): "Shop by Monday evening (first step: Tuesday 7:45pm, kneading)".
-  assert.match(page, /Shop by \$\{evening\}/);
+  // Round 76 (owner): one named link, "Shopping list · Shop by Thu evening ›" (the destination first).
+  assert.match(page, /`Shop by \$\{short\} evening`/);
   // Round 64 (owner): the "(first step: …)" part is gone; the first key time says it.
   assert.doesNotMatch(page, /première étape : \$\{stepWhen\}/);
-  assert.match(page, /Starts soon: first step \$\{when\} \(\$\{what\}\), in \$\{left\}\. /);
+  // Round 76: "Starts soon: …" is gone (Start Dough's "in 1 h 30" says it); "Shopping list · Check ingredients ›".
+  assert.doesNotMatch(page, /Starts soon: first step/);
   assert.doesNotMatch(page, /startsSoonView/);
   assert.equal((page.match(/cue=\{planCueView\}/g) || []).length, 2);
 });

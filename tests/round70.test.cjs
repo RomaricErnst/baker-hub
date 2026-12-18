@@ -58,8 +58,10 @@ test('2: mixer batches take their kneading and a changeover each; one batch is u
 
 test('3: several pizzas from one oven read first and last out', () => {
   const page=read('app/[locale]/page.tsx');
-  a.match(page,/`First ~\$\{shown\} · last ~\$\{l\}`/);
-  a.match(page,/`Pizzas de ~\$\{shown\} à ~\$\{l\}`/); // one line at 320 px
+  // Round 76 (owner): the Bake row's sub-line, "Pizzas out ~7:35–7:50pm" / « Pizzas prêtes vers 19h35–19h50 », shorter
+  // where the column is narrow.
+  a.match(page,/\[`Pizzas out ~\$\{range\}`,`Out ~\$\{range\}`\]/);
+  a.match(page,/\[`Pizzas prêtes vers \$\{range\}`,`Prêtes vers \$\{range\}`,`Prêtes \$\{range\}`\]/);
   a.match(page,/const pizzaLastAt = pizzaEatAt&&eatTime&&numItems>1/);
 });
 
@@ -75,7 +77,7 @@ test('4: a tray or stone takes two loaves together; a Dutch oven one at a time, 
   a.equal(O.ovenBusyMinutes('bread','pain_campagne',2,'standard_bread',900),45);
   const tray=JSON.stringify(L.leanBreadBake('pain_campagne',900,'standard_bread',2).bake.en);
   a.match(tray,/Score each loaf/);a.match(tray,/Slide both loaves together onto the hot tray/);
-  a.match(read('app/[locale]/page.tsx'),/`Slice ~\$\{shown\} · last loaf ~\$\{l\}`/);
+  a.match(read('app/[locale]/page.tsx'),/`Ready to slice ~\$\{shown\} · last loaf ~\$\{l\}`/); // round 76 wording
 });
 
 test('5: the ready band names the starter\'s use time; the autolyse row says when the starter goes in', () => {
@@ -108,7 +110,7 @@ test('A/B: Preparation is a preview until its first step is due; the Recipe\'s l
   a.match(g,/'Next step ↓'/);a.match(g,/'Étape suivante ↓'/);
   a.match(g,/!preview && !planPreview && !batchCompletion/,'no Step done in preview');
   a.match(g,/\{!guidePreview && <input type="checkbox" checked=\{done\} onChange=\{\(\) => toggleFold/,'no fold ticks in preview');
-  a.match(page,/fr\?'Suivre pas à pas →':'Follow step by step →'/);
+  a.match(page,/oneLineCta\(`\$\{\(fr\?'Préparation':'Preparation'\)\} →`\)/); // round 76: the Recipe's own button
   // (8) before the oven's time, Baking & serving previews; the take-out says its time.
   a.match(g,/'Preview baking'/);a.match(g,/At \$\{formatPlanClock\(exit, _fmtLocale\)\}, take/);
 });

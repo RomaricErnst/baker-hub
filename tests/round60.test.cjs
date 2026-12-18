@@ -23,8 +23,9 @@ test('(a) bake day: the forward until the hour, the oven rows in place, Baking &
 test('(b) Key times link to Preparation, the whole list (round 64: rows no longer open their step)',()=>{
   // Round 64 (owner): the Recipe's rows are not taps; one link with the step count leads to Preparation.
   a.doesNotMatch(page,/data-plan-open=/);
-  a.match(page,/'Follow step by step →'/); // round 70 (B): the link names Preparation's role
-  a.match(page,/'Suivre pas à pas →'/);
+  // Round 76 (owner): the link is gone; the Recipe's own button is "Preparation →".
+  a.doesNotMatch(page,/'Follow step by step →'|'Suivre pas à pas →'/);
+  a.match(page,/oneLineCta\(`\$\{\(fr\?'Préparation':'Preparation'\)\} →`\)/);
   a.doesNotMatch(page,/setLineStepRequest/);
 });
 

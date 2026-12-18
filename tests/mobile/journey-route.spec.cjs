@@ -1,7 +1,8 @@
 const {test,expect}=require('../../.ci-tools/node_modules/@playwright/test');
 
-// The route agreed on the journey map (12 Nov 2026), walked end to end (round 20, owner: Pizzas are optional; the
-// Recipe goes on to shopping and offers "Add pizzas (optional)" as one row):
+// The route agreed on the journey map (12 Nov 2026), walked end to end (round 20, owner: Pizzas are optional; round 76,
+// owner: the Recipe goes on to Preparation, the Shopping list is the named link above Key times, "Edit choices" opens the
+// choices screen, and the toppings stay one optional row):
 // one setup path, sections in order with the same bottom bar, times changed only
 // from the plan (in place on the Recipe), My bake holds the choices, and customizing continues in place.
 test.use({timezoneId:'Asia/Singapore'});
@@ -40,10 +41,12 @@ for(const fr of [false,true])test(`${fr?'fr':'en'}: the whole route, without det
  // The water line: no kneading-equipment question, and a "how to get it" toggle only when it has steps (ice).
  await expect(page.getByText(L(/Use a mixer|hand kneading/,/Utiliser un robot|pétrissage à la main/)).filter({visible:true})).toHaveCount(0);
  if(await page.locator('[data-water-help]:visible').count())await expect(page.locator('[data-water-temp]:visible').first()).toContainText(L('ice','glace'));
- // The Recipe goes on to shopping and preparation; pizzas are one optional row above the bar.
- const NEXT=L('Shopping list →','Liste de courses →');
- await expect(bar(page).getByRole('button')).toHaveText([L('‹ My choices','‹ Mes choix'),NEXT]);
- await expect(page.locator('[data-add-fillings]:visible')).toHaveText(L(/^(Choose toppings|Plan your pizzas|Plan your pizza party)/,/^(Choisir les garnitures|Prévoir vos pizzas|Organiser votre soirée pizza)/)); // round 45 (8); round 73 (3): by quantity
+ // Round 76: the Recipe goes on to Preparation; "Edit choices" (no chevron: it opens the choices screen) on the left;
+ // pizzas are one optional row above the bar.
+ const NEXT=L('Preparation →','Préparation →');
+ await expect(bar(page).getByRole('button')).toHaveText([L('Edit choices','Modifier'),NEXT]);
+ await expect(bar(page).getByRole('button').first()).toHaveAccessibleName(L('Edit choices','Modifier mes choix'));
+ await expect(page.locator('[data-add-fillings]:visible')).toHaveText(L('Choose toppings (optional)','Choisir les garnitures (facultatif)')); // round 76: 4 pizzas
  await expect(page.locator('.bh-fillings-invitation')).toHaveCount(0);
  // Start Dough moves in place, on the Recipe: no trip to the timing screen.
  await expect(page.locator('[data-change-times]')).toHaveCount(0);
@@ -53,7 +56,8 @@ for(const fr of [false,true])test(`${fr?'fr':'en'}: the whole route, without det
  await page.locator('[data-plan-editor]').getByRole('button',{name:L(/^Close /,/^Fermer /)}).tap();
  await expect(page.locator('[data-plan-editor]')).toHaveCount(0);
 
- // Sections in order: Recipe → (Pizzas, optional) → Shopping list → Preparation; each bar goes back one and on to the next.
+ // Round 76: Recipe → Preparation, the Pizza menu (optional) and the Shopping list (the named link) on the way; each bar
+ // goes back where the baker came from and on to the next.
  const companion=page.locator('[data-companion-action]:visible');
  await page.locator('[data-add-fillings]:visible').tap();
  await expect(page.locator('.bh-navigator-current')).toContainText(/Pizzas|Pizza menu|Carte des pizzas/);
@@ -64,9 +68,21 @@ for(const fr of [false,true])test(`${fr?'fr':'en'}: the whole route, without det
  await expect(companion.getByRole('button').last()).toHaveText(L('Skip toppings →','Sans garniture →'));
  // No top "Dough only? Skip" link any more (round 20): the bottom button says it.
  await expect(page.locator('[data-skip-fillings]')).toHaveCount(0);
- await companion.getByRole('button',{name:L('Back to Recipe','Retour à la recette'),exact:true}).tap();
+ // Round 76: nothing picked, "Skip toppings →" goes on to Preparation, whose back is the Recipe.
+ await companion.getByRole('button').last().tap();
+ await expect(page.locator('.bh-navigator-current')).toContainText(L('Preparation','Préparation'));
+ await expect(bar(page).getByRole('button').first()).toHaveAccessibleName(L('Back to Recipe','Retour à la recette'));
+ await bar(page).getByRole('button').first().tap();
  await expect(page.locator('.bh-navigator-current')).toContainText(L('Recipe','Recette'));
+ // The Recipe's own button: Preparation, back to the Recipe.
  await bar(page).getByRole('button',{name:NEXT,exact:true}).tap();
+ await expect(page.locator('.bh-navigator-current')).toContainText(L('Preparation','Préparation'));
+ await expect(bar(page).getByRole('button').first()).toHaveAccessibleName(L('Back to Recipe','Retour à la recette'));
+ await bar(page).getByRole('button').first().tap();
+ await expect(page.locator('.bh-navigator-current')).toContainText(L('Recipe','Recette'));
+ // The Shopping list is the named link above Key times.
+ await expect(page.locator('[data-plan-cue-shop]:visible')).toHaveAccessibleName(L(/^Shopping list( · |$)/,/^Liste de courses( · |$)/));
+ await page.locator('[data-plan-cue-shop]:visible').tap();
  await expect(page.locator('.bh-navigator-current')).toContainText(L('Shopping list','Liste de courses'));
  await expect(page.getByRole('button',{name:L('Add toppings — optional','Ajouter des garnitures — facultatif')}).filter({visible:true})).toHaveCount(0);
  // Nothing picked: the shopping list goes back to the Recipe.
@@ -80,8 +96,9 @@ for(const fr of [false,true])test(`${fr?'fr':'en'}: the whole route, without det
  await expect(bar(page).getByRole('button').first()).toHaveAccessibleName(L('Back to Preparation','Retour à la préparation'));
 
  // My bake: the choices only. The bake time asks only the question.
- await sections(L(/^My bake/,/^Ma fournée/));
- await expect(page.getByRole('heading',{level:1,name:L('Review my choices','Revoir mes choix'),exact:true})).toBeVisible();
+ // Round 76: My bake is "My choices"; after a recipe the screen asks what to change.
+ await sections(L(/^My choices/,/^Mes choix/));
+ await expect(page.getByRole('heading',{level:1,name:L('What would you like to change?','Que souhaitez-vous modifier\u00a0?'),exact:true})).toBeVisible();
  await expect(page.locator('[data-my-bake-plan]')).toHaveCount(0);
  await page.getByRole('button',{name:L('Edit: Bake time','Modifier : Heure de cuisson'),exact:true}).tap();
  await expect(time).toBeVisible();
@@ -93,7 +110,7 @@ for(const fr of [false,true])test(`${fr?'fr':'en'}: the whole route, without det
  await expect(page.locator('.bh-navigator-current')).toContainText(L('Baking','Cuisson'));
 
  // Customizing continues in place: more rows, same page.
- await sections(L(/^My bake/,/^Ma fournée/));
+ await sections(L(/^My choices/,/^Mes choix/));
  await page.locator('[data-mode-switch]').tap();
  // Round 60 (c): Customize after a Simple recipe walks the Custom pages, Equipment first, each "From your recipe — to check".
  await expect(page.getByRole('heading',{level:1,name:L('Your equipment','Votre équipement'),exact:true})).toBeVisible();
@@ -101,7 +118,7 @@ for(const fr of [false,true])test(`${fr?'fr':'en'}: the whole route, without det
  await expect(page.getByRole('heading',{name:L('How would you like to set up your recipe?','Comment définir votre recette ?')})).toHaveCount(0);
  // Its way back is My choices, now with the Custom rows.
  await page.locator('.bh-step-actions:visible').getByRole('button',{name:L('Previous step','Étape précédente'),exact:true}).tap();
- await expect(page.getByRole('heading',{level:1,name:L('Review my choices','Revoir mes choix'),exact:true})).toBeVisible();
+ await expect(page.getByRole('heading',{level:1,name:L('What would you like to change?','Que souhaitez-vous modifier\u00a0?'),exact:true})).toBeVisible();
  await expect(page.getByRole('button',{name:L('Edit: Flour','Modifier : Farine'),exact:true})).toBeVisible();
  await expect(page.locator('[data-mode-switch]')).toHaveText(L('Use the recommended settings','Revenir aux réglages conseillés'));
  expect(errors).toEqual([]);

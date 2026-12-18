@@ -16,7 +16,7 @@ test('08 (owner): a pizza bake is named by its style; the summary gives the quan
   a.equal(H.recipeSummaryLine('pizza','roman',2,at,'en','700 g',true),'Wed 16 Dec · 7:30pm · 2 × 700 g');
   a.match(H.recipeSummaryLine('pizza','roman',2,at,'en','700 g',false),/2 × 700 g Roman tray$/); // a name the baker typed keeps the style
   const page=read('app/[locale]/page.tsx');
-  a.match(page,/return recipeSummaryLine\(bakeType,styleKey,numItems,eatTime,locale,each,!bakeName\.trim\(\)\);/);
+  a.match(page,/const line=recipeSummaryLine\(bakeType,styleKey,numItems,eatTime,locale,each,!bakeName\.trim\(\)\);/); // round 76: the line is a button
   const ro=read('app/components/RecipeOutput.tsx');
   a.match(ro,/\(locale === 'fr' \? 'Ingrédients' : 'Ingredients'\)\}/);
   a.match(ro,/border:on\?'1\.5px solid var\(--terra\)':'1px solid transparent'/);

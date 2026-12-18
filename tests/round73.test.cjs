@@ -70,15 +70,11 @@ test('2: Customize says what it opens, by product, one line at 320 px', () => {
 });
 
 test('3: the pizza row grows with the party; the navigator names the menu', () => {
-  a.equal(copy.chooseToppingsLabel(false,true,2),'Choose toppings');
-  a.equal(copy.chooseToppingsLabel(false,true,3),'Plan your pizzas');
-  a.equal(copy.chooseToppingsLabel(false,true,5),'Plan your pizzas');
-  a.equal(copy.chooseToppingsLabel(false,true,6),'Plan your pizza party');
-  a.equal(copy.chooseToppingsLabel(true,true,8),'Organiser votre soirée pizza');
-  a.equal(copy.partyEntryDetail(false,5),null);
-  a.equal(copy.partyEntryDetail(false,6),'Toppings, shopping, serving order');
-  a.equal(copy.partyEntryDetail(true,8),'Garnitures, courses, ordre de service');
-  a.equal(copy.chooseToppingsLabel(false,false,8),'Choose fillings (optional)','breads unchanged');
+  // Round 76 (owner, 18 Dec): round 73's "Plan your pizzas" / "Plan your pizza party" are retired (`toppingsRowLabel`,
+  // `toppingsRowDetail`; tests/round76.test.cjs); the navigator's names stay.
+  a.equal(copy.toppingsRowLabel(false,true,2),'Choose toppings (optional)');
+  a.equal(copy.toppingsRowLabel(false,true,6),'Choose toppings');
+  a.equal(copy.toppingsRowDetail(false,6),'Optional · Shopping & bake order');
   a.equal(copy.pizzaMenuName(false,1),'Pizzas');a.equal(copy.pizzaMenuName(false,4),'Pizza menu');a.equal(copy.pizzaMenuName(true,4),'Carte des pizzas');
 });
 
