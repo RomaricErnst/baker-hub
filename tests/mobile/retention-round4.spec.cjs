@@ -128,10 +128,6 @@ test.describe('items 2 and 5 · a levain bake',()=>{
   await preparation(page);
   await shot(page,'mix-1735');
   await expect(page.getByRole('region',{name:'Starter feeding'})).toHaveCount(0);
-  // Round 77 (B, owner-approved exception): the unanswered pre-mix feed is the plan's own dependency, so it is named
-  // first until it is answered or Start Dough is recorded; once answered, the unticked mix is Now, not the rise.
-  await expect(bar(page)).toContainText('Now: Final feed');
-  await page.locator('section[data-guide-title="Final feed"] [data-late-question] [data-late-planned]').tap();
   await expect(bar(page)).toContainText('Now: Start Dough');
  });
  test('item 2 FR: the feed prompt reads "Oui, à 8h30" the same day',async({page})=>{

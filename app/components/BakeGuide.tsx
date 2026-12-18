@@ -1664,7 +1664,8 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
     const cooking = timed.filter(([n]) => stepPhaseOf(n) === 'cooking').sort((a, b) => a[0] - b[0]).slice(0, 2);
     return [...timed.filter(([n]) => stepPhaseOf(n) === 'preparation'), ...cooking]
       .map(([n, at]) => { const asks = stepPhaseOf(n) === 'preparation' ? stepKinds.current.get(n)?.asks : undefined;
-        return { step: n, at, phase: stepPhaseOf(n), action: stepRefs.current[n]?.dataset.guideAction === 'true', done: stepIsDone(n), ...(asks ? { asks } : {}) }; });
+        const mix = stepPhaseOf(n) === 'preparation' && !!stepKinds.current.get(n)?.mixing;
+        return { step: n, at, phase: stepPhaseOf(n), action: stepRefs.current[n]?.dataset.guideAction === 'true', done: stepIsDone(n), ...(asks ? { asks } : {}), ...(mix ? { mix } : {}) }; });
   };
   const guideMark = (() => {
     if (!phase || !stepTimesCtx) return null;

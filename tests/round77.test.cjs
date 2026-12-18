@@ -20,7 +20,7 @@ const H=3600000,day=Date.parse('2026-12-30T00:00:00+08:00'),at=h=>day+h*H;
 // The reviewer's bake: poolish 7:00am, Start Dough 4:30pm, rest, fridge, take-out, oven the next day.
 const poolishPlan=(done={})=>[
   {step:1,at:at(7),phase:'preparation',action:true,done:!!done.pref,asks:'poolish'},
-  {step:2,at:at(16.5),phase:'preparation',action:true,done:!!done.mix},
+  {step:2,at:at(16.5),phase:'preparation',action:true,done:!!done.mix,mix:true},
   {step:3,at:at(16.85),phase:'preparation',action:false,done:false},
   {step:4,at:at(18.25),phase:'preparation',action:true,done:false},
   {step:5,at:at(24+15.5),phase:'preparation',action:true,done:false},
@@ -33,8 +33,11 @@ test('B: the reviewer\'s case, 1:20pm, poolish at 7:00am unrecorded: the poolish
   a.deepEqual(G.clockMark(steps,at(13+1/3)),{step:1,kind:'now',held:true});
   a.equal(G.missedKeyStep(steps,at(13+1/3)).step,1);
   a.deepEqual(G.rowStep(steps,at(13+1/3)),{step:1,current:true,asks:'poolish'});
-  // Start Dough's time passed, still nothing recorded: the poolish first (the mix depends on it).
-  a.equal(G.clockMark(steps,at(17)).step,1);
+  // Until Start Dough's time: at 4:29pm still the poolish; from 4:30pm the clock leads (the mix, then the folds), never
+  // "Make Poolish" at fold time or in the night for a baker who ticks nothing.
+  a.equal(G.clockMark(steps,at(16.48)).step,1);
+  a.deepEqual(G.clockMark(steps,at(16.6)),G.clockMark(steps.map(({asks,...s})=>s),at(16.6)));
+  a.equal(G.missedKeyStep(steps,at(19)),null);a.equal(G.missedKeyStep(steps,at(25)),null);
   // Within its 15 minutes the question is not asked yet: the normal clock (the poolish is Now anyway).
   a.deepEqual(G.clockMark(steps,at(7.2)),{step:1,kind:'now',held:false});
   a.equal(G.missedKeyStep(steps,at(7.2)),null);
@@ -51,6 +54,7 @@ test('B: answered or Start Dough recorded, the clock as before', () => {
   a.equal(G.missedKeyStep(poolishPlan({pref:true}),at(13+1/3)),null);
   // Start Dough recorded, the poolish never ticked: the question goes.
   const mixed=poolishPlan({mix:true});
+  a.equal(G.missedKeyStep(mixed,at(15)),null,'Start Dough recorded early');
   a.equal(G.missedKeyStep(mixed,at(17)),null);
   a.deepEqual(G.clockMark(mixed,at(17)),G.clockMark(mixed.map(({asks,...s})=>s),at(17)));
   a.deepEqual(G.rowStep(mixed,at(17)),G.rowStep(mixed.map(({asks,...s})=>s),at(17)));
@@ -59,9 +63,10 @@ test('B: answered or Start Dough recorded, the clock as before', () => {
 test('B: a direct dough is unchanged; a sourdough pre-mix feed and a biga ask the same way', () => {
   const direct=poolishPlan().slice(1).map(({asks,...s})=>s);
   for(const h of [13,16.7,17,20])a.equal(G.missedKeyStep(direct,at(h)),null);
-  const feed=[{step:1,at:at(9),phase:'preparation',action:true,done:false,asks:'feed'},{step:2,at:at(15),phase:'preparation',action:true,done:false},{step:3,at:at(24+10),phase:'cooking',action:true,done:false}];
+  const feed=[{step:1,at:at(9),phase:'preparation',action:true,done:false,asks:'feed'},{step:2,at:at(15),phase:'preparation',action:true,done:false,mix:true},{step:3,at:at(24+10),phase:'cooking',action:true,done:false}];
   a.deepEqual(G.rowStep(feed,at(12)),{step:1,current:true,asks:'feed'});
   a.equal(G.clockMark(feed,at(12)).step,1);
+  a.equal(G.missedKeyStep(feed,at(15.5)),null,'the mix\'s time has come');
   a.equal(G.missedKeyStep(feed.map(s=>s.step===1?{...s,done:true}:s),at(12)),null);
   a.equal(G.missedStepQuestion('poolish',false),'Did you make the poolish?');
   a.equal(G.missedStepQuestion('biga',false),'Did you make the biga?');

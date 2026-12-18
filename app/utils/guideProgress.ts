@@ -51,6 +51,8 @@ export interface ClockStep {
   /** Round 77 (B): a step the rest of the plan depends on (Make Poolish / Make Biga, the starter's pre-mix feed), by
    *  what it asks. Absent on every other step (and in snapshots saved before). */
   asks?: 'poolish' | 'biga' | 'feed';
+  /** Round 77 (B): Start Dough, the step that depends on them. */
+  mix?: boolean;
 }
 export interface ClockMark { step: number; kind: 'now' | 'next'; held: boolean }
 
@@ -66,13 +68,17 @@ export interface ClockMark { step: number; kind: 'now' | 'next'; held: boolean }
 /** Round 77 (B, owner-approved exception to "never block on ticks"): a step the plan depends on (`asks`) whose time
  *  has passed by more than `lateMs` (RECORDED_ON_PLAN_MS, when its own question appears), with nothing recorded or ticked
  *  for it and no later step recorded (Start Dough recorded ends it). It is named first: the bar, Preparation's button and
- *  home ask about it. Never a gate: nothing is hidden or disabled, and the oven's time ends it. */
+ *  home ask about it. Never a gate: nothing is hidden or disabled. Once Start Dough's own time has come the clock leads
+ *  again (the mix's own question, then the folds and rests as before): a baker who ticks nothing is not asked about the
+ *  poolish at fold time or in the night. */
 export function missedKeyStep(steps: readonly ClockStep[], now: number, lateMs = 15 * 60000): ClockStep | null {
   const sorted = [...steps].sort((a, b) => a.at - b.at || a.step - b.step);
   if (sorted.some(s => s.phase === 'cooking' && s.at <= now)) return null;
   for (const s of sorted) {
     if (!s.asks || s.done || now - s.at <= lateMs) continue;
     if (sorted.some(o => o.done && o.at > s.at)) continue;
+    const mix = sorted.find(o => o.mix && o.at > s.at);
+    if (mix && now >= mix.at) continue;
     return s;
   }
   return null;
