@@ -1133,8 +1133,11 @@ function AllStepsSheet({ fr, locale, rows, reading, due, dueNow, subtitle, summa
       if (r.bottom > b.bottom - 8 || r.top < b.top + head) p.scrollTop += r.top - b.top - head - Math.max(0, (b.height - head - r.height) / 2); }
     return () => {
       window.removeEventListener('popstate', onPop);
-      if (!popped && history.state?.bhAllSteps) { try { history.back(); } catch {} }
-      if (Math.abs(window.scrollY - scrollY) > 1) window.scrollTo({ top: scrollY, behavior: 'instant' });
+      const restore = () => { if (Math.abs(window.scrollY - scrollY) > 1) window.scrollTo({ top: scrollY, behavior: 'instant' }); };
+      // The page keeps its place, also once the history entry taken back has popped.
+      if (!popped && history.state?.bhAllSteps) { const once = () => { window.removeEventListener('popstate', once); requestAnimationFrame(restore); };
+        window.addEventListener('popstate', once); try { history.back(); } catch { window.removeEventListener('popstate', once); } }
+      restore(); requestAnimationFrame(restore);
       if (opener && document.contains(opener) && !opener.closest('[hidden]') && opener.offsetParent !== null) opener.focus({ preventScroll: true });
     };
   }, []);

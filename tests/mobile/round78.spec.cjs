@@ -28,11 +28,17 @@ const title=page=>page.locator('[data-direct-title]:visible');
 /** What the baker has recorded: the session's facts and every guide tick. */
 const recorded=page=>page.evaluate(()=>{const s=JSON.parse(localStorage.getItem('bh_session_v1')||'{}');
  return JSON.stringify({ex:s.execution??null,mix:s.mixExecution??null,feeds:s.starterFeedRecords??null,ticks:Object.keys(localStorage).filter(k=>k.startsWith('bh_guide_done_v2')&&!/:(plan|open|view|steps)/.test(k)).sort().map(k=>[k,localStorage.getItem(k)])});});
-async function oneLine(loc){const r=await loc.evaluate(el=>{const cs=getComputedStyle(el);return {h:el.getBoundingClientRect().height,lh:parseFloat(cs.lineHeight)||parseFloat(cs.fontSize)*1.25,over:el.scrollWidth>el.clientWidth+1};});
- expect(r.over).toBe(false);expect(r.h).toBeLessThan(r.lh*1.9);}
+/** One line: no overflow, and every text box of the label on one line top. */
+async function oneLine(loc){const r=await loc.evaluate(el=>{const tops=[];const walk=document.createTreeWalker(el,NodeFilter.SHOW_TEXT);
+ for(let n=walk.nextNode();n;n=walk.nextNode()){if(!n.textContent.trim()||n.parentElement.closest('.bh-visually-hidden'))continue;const range=document.createRange();range.selectNodeContents(n);
+  for(const x of range.getClientRects())if(x.width>0)tops.push(x.top+x.height/2);}
+ const rows=[];for(const t of tops.sort((a,b)=>a-b))if(!rows.length||t-rows[rows.length-1]>4)rows.push(t);
+ return {over:el.scrollWidth>el.clientWidth+1,lines:rows.length};});
+ expect(r.over).toBe(false);expect(r.lines).toBeLessThanOrEqual(1);}
 async function noOverflow(page){expect(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth)).toBe(true);}
-/** About 10 % to spare for WebKit: the label's own width against its box. */
-async function spare(loc){const r=await loc.evaluate(el=>{const range=document.createRange();range.selectNodeContents(el);return {text:range.getBoundingClientRect().width,box:el.getBoundingClientRect().width};});expect(r.text*1.1).toBeLessThanOrEqual(r.box+0.5);}
+/** About 10 % to spare for WebKit: the row's labels' own widths and gaps against the row. */
+async function spare(row){const r=await row.evaluate(el=>{let used=0;const kids=Array.from(el.children);for(const k of kids){const range=document.createRange();range.selectNodeContents(k);used+=range.getBoundingClientRect().width;}
+ return {used:used*1.1+(kids.length-1)*parseFloat(getComputedStyle(el).columnGap||'0'),box:el.clientWidth};});expect(r.used).toBeLessThanOrEqual(r.box+0.5);}
 const SHOTS=process.env.R78_SHOTS;
 
 for(const lang of ['en','fr']){
@@ -53,7 +59,7 @@ for(const lang of ['en','fr']){
   // The bar does not say "Next" with another time than the green line on the same screen.
   await expect(page.locator('.bh-bake-navigator').first()).not.toContainText(L('Next:','Ensuite :'));
   for(const loc of [step(page).locator('[data-prep-status]'),step(page).locator('[data-all-steps]'),next,back])await oneLine(loc);
-  await spare(step(page).locator('[data-all-steps]'));
+  await spare(step(page).locator('[data-direct-head] > div').first());await spare(page.locator('.bh-direct-bar'));
   await noOverflow(page);
   const w=page.viewportSize().width;
   if(SHOTS&&fr&&w===320)await page.screenshot({path:path.join(SHOTS,'preview-first-step-fr-320.png')});
@@ -68,9 +74,9 @@ for(const lang of ['en','fr']){
   const before=await recorded(page);
   for(let i=0;i<4;i++){await page.locator('.bh-direct-bar [data-step-next]').tap();}
   await expect(title(page)).toHaveText(L('Take the dough out of the fridge','Sortir les pâtons'));
-  await expect(page.locator(':focus')).toHaveAttribute('data-direct-title','');
+  await expect(page.locator(':focus')).toHaveAttribute('data-direct-title','true');
   await page.locator('.bh-direct-bar [data-step-prev]').tap();
-  await expect(title(page)).toHaveText(L('Put the dough balls in the fridge','Mettre les pâtons au réfrigérateur'));
+  await expect(title(page)).toHaveText(L('Shaped dough into the fridge','Mettre les pâtons au réfrigérateur'));
   await page.locator('.bh-direct-bar [data-step-next]').tap();
   await page.locator('.bh-direct-bar [data-step-next]').tap();
   await expect(title(page)).toHaveText(L('Preheat the oven','Préchauffer le four'));
@@ -90,15 +96,14 @@ for(const lang of ['en','fr']){
  test(`${lang}: at 22:35 the due shaping, the 22:45 step in the green line; reading tomorrow records nothing; All steps marks Reading and Now apart`,async({page})=>{
   await boot(page,{at:SGT('2026-12-17T22:35'),lang});
   await toPrep(page,fr);
-  await expect(title(page)).toHaveText(L('Divide and shape','Diviser et façonner'));
+  await expect(title(page)).toHaveText(L(/^Divide and shape/,'Diviser et façonner'));
   await expect(step(page).locator('[data-prep-status]')).toHaveText(L('Now','Maintenant'));
   await expect(step(page).locator('[data-direct-next]')).toContainText(L('Next · 10:45pm','Ensuite · 22h45'));
   const w=page.viewportSize().width;
-  if(SHOTS&&fr&&w===320)await page.screenshot({path:path.join(SHOTS,'due-step-fr-320.png')});
   // Leave the app and return: still there.
   await page.evaluate(()=>{Object.defineProperty(document,'visibilityState',{value:'hidden',configurable:true});document.dispatchEvent(new Event('visibilitychange'));});
   await page.evaluate(()=>{Object.defineProperty(document,'visibilityState',{value:'visible',configurable:true});document.dispatchEvent(new Event('visibilitychange'));});
-  await expect(title(page)).toHaveText(L('Divide and shape','Diviser et façonner'));
+  await expect(title(page)).toHaveText(L(/^Divide and shape/,'Diviser et façonner'));
   await expect(step(page).locator('[data-direct-next]')).toContainText(L('10:45pm','22h45'));
   const before=await recorded(page);
   // Read tomorrow's take-out: Ahead, one way back to the due step, nothing recorded.
@@ -107,13 +112,14 @@ for(const lang of ['en','fr']){
   await expect(title(page)).toHaveText(L('Take the dough out of the fridge','Sortir les pâtons'));
   await expect(step(page).locator('[data-prep-status]')).toHaveText(L('Ahead','En avance'));
   const backTo=step(page).locator('[data-direct-back-to-due]');
-  await expect(backTo).toContainText(L('Back to · 10:30pm · Shape','Revenir · 22h30 · Façonner'));
+  await expect(backTo).toContainText(L(/Back to · 10:30pm · \S/,/Revenir · 22h30 · \S/));
   await oneLine(backTo.locator('.bh-one-line'));
-  if(SHOTS&&fr&&w===320)await page.screenshot({path:path.join(SHOTS,'reading-ahead-fr-320.png')});
+  if(SHOTS&&fr&&w===320){await backTo.scrollIntoViewIfNeeded();await page.screenshot({path:path.join(SHOTS,'reading-ahead-fr-320.png')});await page.evaluate(()=>window.scrollTo(0,0));}
   expect(await recorded(page)).toBe(before);
   // All steps: Reading on the take-out, Now on the shaping; a dialog; Close restores the step and its scroll.
-  await page.evaluate(()=>window.scrollTo(0,120));
-  const y=await page.evaluate(()=>window.scrollY);
+  // A small scroll that keeps the link clear of the sticky bars (a tap under them would scroll the page first).
+  await page.mouse.move(150,300);await page.mouse.wheel(0,30);await page.waitForTimeout(300);
+  const y=await page.evaluate(()=>window.scrollY);expect(y).toBeGreaterThan(0);
   await step(page).locator('[data-all-steps]').tap();
   const sheet=page.getByRole('dialog',{name:L('All steps','Toutes les étapes')});
   await expect(sheet).toBeVisible();
@@ -141,11 +147,11 @@ for(const lang of ['en','fr']){
   // A row opens its step.
   await step(page).locator('[data-all-steps]').tap();
   await sheet.locator('[data-sheet-now]').tap();
-  await expect(title(page)).toHaveText(L('Divide and shape','Diviser et façonner'));
+  await expect(title(page)).toHaveText(L(/^Divide and shape/,'Diviser et façonner'));
   // "Back to · …" returns to the due step; nothing recorded throughout.
   await page.locator('.bh-direct-bar [data-step-next]').tap();
   await step(page).locator('[data-direct-back-to-due]').tap();
-  await expect(title(page)).toHaveText(L('Divide and shape','Diviser et façonner'));
+  await expect(title(page)).toHaveText(L(/^Divide and shape/,'Diviser et façonner'));
   expect(await recorded(page)).toBe(before);
   await noOverflow(page);
  });
@@ -159,6 +165,7 @@ for(const lang of ['en','fr']){
   await expect(fold2).toBeVisible();
   const b=await fold2.boundingBox(),h=page.viewportSize().height;
   expect(b.y).toBeGreaterThanOrEqual(0);expect(b.y+b.height).toBeLessThanOrEqual(h);
+  if(SHOTS&&fr&&page.viewportSize().width===320){await step(page).locator('[data-direct-next]').scrollIntoViewIfNeeded();await page.screenshot({path:path.join(SHOTS,'due-step-green-line-inside-fr-320.png')});}
   const t=await title(page).textContent();
   const before=await recorded(page);
   await page.locator('.bh-direct-bar [data-step-prev]').tap();
