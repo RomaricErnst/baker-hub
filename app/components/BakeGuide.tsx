@@ -30,7 +30,7 @@ import LearnModal from './LearnModal';
 import { IconPreferment, IconStarter, IconMix, IconBulk, IconCold, IconDivide, IconProof, IconPreheat, IconBake } from './StepIcons';
 import { ovenBackTitle } from '../utils/sharedOven';
 import { starterStepShownTime } from '../utils/sharedStarter';
-import { toggleStepCompletion, guideStepSignatures, remapCompletedSteps, clockMark, type ClockStep } from '../utils/guideProgress';
+import { toggleStepCompletion, guideStepSignatures, remapCompletedSteps, clockMark, missedKeyStep, type ClockStep } from '../utils/guideProgress';
 import { mixingBatchPlan, largeManualDough } from '../utils/mixingBatches';
 import PhaseSummary from './PhaseSummary';
 import { partyPacing, pacingLine, lastPizzaOut } from '../utils/partyPacing';
@@ -1642,7 +1642,7 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
   // What each step's tick depends on, recorded as the steps render. Done-ness is read from the current
   // props and state through it, never from the DOM of the previous render: "Step done" moves the bar and
   // "Go to: …" at once (17 Nov 2026 retention round 2: they named the finished step until a reload).
-  const stepKinds = useRef(new Map<number, { mixing: boolean; firstAction: boolean; feed?: number }>());
+  const stepKinds = useRef(new Map<number, { mixing: boolean; firstAction: boolean; feed?: number; asks?: ClockStep['asks'] }>());
   const stepIsDone = (s: number) => {
     const kind = stepKinds.current.get(s);
     if (!kind) return doneSteps.has(s);
@@ -1659,7 +1659,8 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
     const timed = [...stepTimesCtx.times.entries()].filter(([n]) => !!stepRefs.current[n]);
     const cooking = timed.filter(([n]) => stepPhaseOf(n) === 'cooking').sort((a, b) => a[0] - b[0]).slice(0, 2);
     return [...timed.filter(([n]) => stepPhaseOf(n) === 'preparation'), ...cooking]
-      .map(([n, at]) => ({ step: n, at, phase: stepPhaseOf(n), action: stepRefs.current[n]?.dataset.guideAction === 'true', done: stepIsDone(n) }));
+      .map(([n, at]) => { const asks = stepPhaseOf(n) === 'preparation' ? stepKinds.current.get(n)?.asks : undefined;
+        return { step: n, at, phase: stepPhaseOf(n), action: stepRefs.current[n]?.dataset.guideAction === 'true', done: stepIsDone(n), ...(asks ? { asks } : {}) }; });
   };
   const guideMark = (() => {
     if (!phase || !stepTimesCtx) return null;
@@ -1909,6 +1910,9 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
   const lateTimedStep = (() => {
     if (phase !== 'preparation' || !stepTimesCtx) return 0;
     const now = Date.now();
+    // Round 77 (B): a missed step the plan depends on opens first (its question is the one asked).
+    const missed = missedKeyStep(clockSteps(), now);
+    if (missed) return missed.step;
     const begun = clockSteps().filter(st => st.phase === 'preparation' && st.at <= now).sort((a, b) => a.at - b.at || a.step - b.step);
     if (!begun.length) return 0;
     const latestAt = begun[begun.length - 1].at;
@@ -1947,7 +1951,9 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
   const sc = (mixing = false, stepPhase: 'preparation' | 'cooking' = 'preparation', preferment=false,starterFeed?:StarterEvent) => {
     const firstAction=!!onPreparationComplete&&preferment;
     const s = lastStep;
-    stepKinds.current.set(s,{mixing,firstAction,feed:starterFeed?+starterFeed.time:undefined});
+    stepKinds.current.set(s,{mixing,firstAction,feed:starterFeed?+starterFeed.time:undefined,
+      // Round 77 (B): the steps the plan depends on, asked about first when missed (`missedKeyStep`).
+      asks:firstAction?(prefermentType==='biga'?'biga':'poolish'):starterFeed?.kind==='pre_mix'?'feed':undefined});
     const actionDone=stepIsDone(s);
     if (!firstPendingPreparation && stepPhase === 'preparation' && !actionDone) firstPendingPreparation = s;
     if (!firstPendingCooking && stepPhase === 'cooking' && !actionDone) firstPendingCooking = s;

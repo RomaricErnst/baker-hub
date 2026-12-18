@@ -48,6 +48,9 @@ export interface ClockStep {
    *  a wait (rise, rest, chill) is not one. */
   action?: boolean;
   done: boolean;
+  /** Round 77 (B): a step the rest of the plan depends on (Make Poolish / Make Biga, the starter's pre-mix feed), by
+   *  what it asks. Absent on every other step (and in snapshots saved before). */
+  asks?: 'poolish' | 'biga' | 'feed';
 }
 export interface ClockMark { step: number; kind: 'now' | 'next'; held: boolean }
 
@@ -60,7 +63,24 @@ export interface ClockMark { step: number; kind: 'now' | 'next'; held: boolean }
  * before the last tick stay unticked and plain, behind the baker, never held or named. The bake is
  * never blocked: nothing here hides or disables anything, it only names a step.
  */
+/** Round 77 (B, owner-approved exception to "never block on ticks"): a step the plan depends on (`asks`) whose time
+ *  has passed by more than `lateMs` (RECORDED_ON_PLAN_MS, when its own question appears), with nothing recorded or ticked
+ *  for it and no later step recorded (Start Dough recorded ends it). It is named first: the bar, Preparation's button and
+ *  home ask about it. Never a gate: nothing is hidden or disabled, and the oven's time ends it. */
+export function missedKeyStep(steps: readonly ClockStep[], now: number, lateMs = 15 * 60000): ClockStep | null {
+  const sorted = [...steps].sort((a, b) => a.at - b.at || a.step - b.step);
+  if (sorted.some(s => s.phase === 'cooking' && s.at <= now)) return null;
+  for (const s of sorted) {
+    if (!s.asks || s.done || now - s.at <= lateMs) continue;
+    if (sorted.some(o => o.done && o.at > s.at)) continue;
+    return s;
+  }
+  return null;
+}
+
 export function clockMark(steps: readonly ClockStep[], now: number): ClockMark | null {
+  const missed = missedKeyStep(steps, now);
+  if (missed) return { step: missed.step, kind: 'now', held: true };
   const sorted = [...steps].sort((a, b) => a.at - b.at || a.step - b.step);
   const ticked = sorted.some(s => s.done);
   const lastDoneAt = Math.max(-Infinity, ...sorted.filter(s => s.done).map(s => s.at));
@@ -103,7 +123,9 @@ function restOrNow(sorted: readonly ClockStep[], s: ClockStep, now: number): Clo
  * one whose time is nearest now (a poolish made five hours ago gives way to a mix due in twenty minutes; a wait
  * such as the final rise gives way to the take-out or the oven). Without an action left, the step the clock marks.
  */
-export function rowStep(steps: readonly ClockStep[], now: number): { step: number; current: boolean } | null {
+export function rowStep(steps: readonly ClockStep[], now: number): { step: number; current: boolean; asks?: ClockStep['asks'] } | null {
+  const missed = missedKeyStep(steps, now);
+  if (missed) return { step: missed.step, current: true, asks: missed.asks };
   const lastDoneAt = Math.max(-Infinity, ...steps.filter(s => s.done).map(s => s.at));
   // A past action counts only while the clock is still on it (no later step has begun): a shaping behind a
   // final rise that has started is behind the baker.
@@ -114,4 +136,10 @@ export function rowStep(steps: readonly ClockStep[], now: number): { step: numbe
   if (best) return { step: best.step, current: best.at <= now };
   const mark = clockMark(steps, now);
   return mark ? { step: mark.step, current: mark.kind === 'now' } : null;
+}
+
+/** Round 77 (B): home's question for a missed step the plan depends on. */
+export function missedStepQuestion(ask: 'poolish' | 'biga' | 'feed', fr: boolean): string {
+  if (ask === 'feed') return fr ? 'Avez-vous rafraîchi le levain\u00a0?' : 'Did you feed the starter?';
+  return fr ? `Avez-vous préparé ${ask === 'biga' ? 'la biga' : 'le poolish'}\u00a0?` : `Did you make the ${ask}?`;
 }

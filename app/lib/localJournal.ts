@@ -11,7 +11,7 @@
 // or a full quota must never block planning a bake.
 import { sharedStarterFeedFor, savedStarterUse, type StarterUse } from '../utils/sharedStarter';
 import type { SessionData } from './session';
-import { rowStep, clockMark, type ClockStep } from '../utils/guideProgress';
+import { rowStep, clockMark, missedKeyStep, type ClockStep } from '../utils/guideProgress';
 import { translateGuideTitle } from '../utils/guideTitles';
 import { getStarterFridgeWarmupH } from '../utils/starterPeak';
 
@@ -254,6 +254,8 @@ export interface LiveJournalBake {
   rate?: boolean;
   /** Other bakes whose starter step this row is too: one jar, two bakes (round 8, S6; mergeSharedJarRows). */
   jarWith?: JournalEntry[];
+  /** Round 77 (B): the row asks about a missed step the plan depends on ("Did you make the poolish? ›"). */
+  ask?: 'poolish' | 'biga' | 'feed';
 }
 
 /** A baked bake stays on home as "Rate" for this long after its bake time, until rated (20 Nov 2026 round 6,
@@ -313,7 +315,7 @@ export function liveJournalBakes(now = Date.now(), locale?: string): LiveJournal
     if (!journalBakeInProgress(entry, now)) continue;
     // The guide's next thing to do (rowStep), by its own name in the page's language and its own time.
     const marked = pick && plan ? plan.steps.find(step => step.step === pick.step) : undefined;
-    if (marked) { rows.push({ entry, at: marked.at, label: marked.title, current: pick!.current }); continue; }
+    if (marked) { rows.push({ entry, at: marked.at, label: marked.title, current: pick!.current, ...(pick!.asks ? { ask: pick!.asks } : {}) }); continue; }
     const steps = (entry.session.computedRecipe?.timelineSteps ?? [])
       .filter(step => Number.isFinite(step.time) && typeof step.label === 'string' && step.label)
       .sort((a, b) => a.time - b.time);
@@ -343,7 +345,7 @@ export function liveJournalBakes(now = Date.now(), locale?: string): LiveJournal
  *  guide's bar names (its `:plan` snapshot read by `clockMark`, so card and bar never disagree), "now" or "next"
  *  with its time. Null before the bake's first step, after the bake (three hours past, as the guide), or when every
  *  step is ticked: the card then keeps its dated line. */
-export function journalDueStep(id: string, locale: string, bakeAt: number | null, now = Date.now()): { kind: 'now' | 'next'; title: string; at: number } | null {
+export function journalDueStep(id: string, locale: string, bakeAt: number | null, now = Date.now()): { kind: 'now' | 'next'; title: string; at: number; ask?: 'poolish' | 'biga' | 'feed' } | null {
   const plan = guidePlanSnapshot(id, locale);
   if (!plan || (bakeAt != null && now > bakeAt + 3 * 3600000)) return null;
   if (!plan.steps.some(step => step.at <= now || step.done)) {
@@ -353,7 +355,9 @@ export function journalDueStep(id: string, locale: string, bakeAt: number | null
   }
   const mark = clockMark(plan.steps, now);
   const step = mark ? plan.steps.find(s => s.step === mark.step) : undefined;
-  return mark && step ? { kind: mark.kind, title: step.title, at: step.at } : null;
+  // Round 77 (B): a missed step the plan depends on is asked about (clockMark names it first).
+  const missed = missedKeyStep(plan.steps, now);
+  return mark && step ? { kind: mark.kind, title: step.title, at: step.at, ...(missed && missed.step === step.step && missed.asks ? { ask: missed.asks } : {}) } : null;
 }
 
 /** One jar, two bakes on home (21 Nov 2026 round 8, S6, Priya: two identical "Take starter out of the fridge 6:00pm"
