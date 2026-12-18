@@ -2720,7 +2720,7 @@ export default function ToppingSelector({ locale, preheatLeadMin, numItems, acti
            Hidden while the mobile keyboard is open: fixed bars anchor to the
            visual viewport and would float mid-screen above the keyboard. */}
       {active && activePill === 'pizzas' && (totalQty > 0 || !!onSelectionDone) && !keyboardOpen && !sheetId && !filterSheetKey && !summarySheetOpen && !createOpen && !showStylePicker && (
-        <div data-companion-action className="bh-pizza-bar" style={{
+        <div data-companion-action style={{
           // The bar sits ON the home indicator, so it pins to bottom 0 and
           // carries the safe-area inset as padding instead. Offsetting by
           // bottomNavH AND padding by the inset counted the same gap twice,
@@ -2743,7 +2743,7 @@ export default function ToppingSelector({ locale, preheatLeadMin, numItems, acti
           display: 'flex', alignItems: 'center', gap: '12px',
           justifyContent: 'space-between',
           zIndex: 90,
-        }}>
+        }} className="bh-pizza-bar">
           {/* The bar goes back and forward only; the tally under the title opens the selection (14 Nov 2026 audit). */}
           {(!directSelectionReturn||selectionBackLabel)&&onSelectionBack&&<button type="button" className="bh-back-action" onClick={onSelectionBack}><BackLabel text={directSelectionReturn?selectionBackLabel:(l==='fr'?'Étape précédente':'Previous step')}/></button>}
           {/* Late toppings: the return is the back control, the shopping list the way on (16 Nov 2026 design review). */}
