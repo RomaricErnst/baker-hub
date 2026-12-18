@@ -36,7 +36,8 @@ test('3: every start time carries its day, today included', () => {
   const picker=read('app/components/SchedulePicker.tsx');
   a.match(picker,/data-suggest-start>\{isFr\?`Début \$\{fmtCardDT\(/);
   a.match(picker,/`Mix \$\{dayClock\(mixShown,'en'\)\}, bake at/);
-  a.match(page,/const when = row\.rate \? '' : [^;]*dayClock\(at, locale\);/);
+  // Round 77 (B): a row asking about a missed step has no time.
+  a.match(page,/const when = row\.rate \|\| row\.ask \? '' : [^;]*dayClock\(at, locale\);/);
 });
 
 test('4: the yeast type changes amounts only; the plan is the same for every type', () => {

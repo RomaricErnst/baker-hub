@@ -137,7 +137,8 @@ test('4: lower-confidence regimes become advice, with the fit\'s own thresholds'
 
 test('5: "Find a bake time starting now" is always offered; with no plan it proposes a date in the bake-time question', () => {
   a.match(page,/:\{label:fr\?'Trouver une cuisson dès maintenant':'Find a bake time starting now',data:'data-start-now-find',onClick:\(\)=>\{close\(\);openProposedBakeTime\(ask\.at\);\}\};/);
-  a.match(page,/rememberGoodPlan\(\);setSessionRestored\(false\);setEatTime\(new Date\(proposal\.bake\)\);backToBakeTime\(\);/);
+  // Round 77 (A): the planner is remounted on the proposal and one line says it.
+  a.match(page,/rememberGoodPlan\(\);setSessionRestored\(false\);setEatTime\(new Date\(proposal\.bake\)\);setStarterPlanResetKey\(k=>k\+1\);\n\s*setStartNowProposal\(proposal\.feasible\?proposal\.bake:null\);backToBakeTime\(\);/);
   // The proposal: the earliest day at the requested clock time whose plan is valid (night steps allowed), else tomorrow.
   const at=+S('2026-12-17T23:30'),requestedBake=+S('2026-12-24T19:30');
   const valid=new Set([+S('2026-12-19T19:30')]);

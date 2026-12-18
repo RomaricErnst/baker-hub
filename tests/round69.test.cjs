@@ -14,10 +14,11 @@ const {pizzaAdvanceLead}=require('../app/lib/toppingTypes.ts');
 test('0: a home row always names its quantity; at 320 px the weekday goes first, never the quantity', () => {
   const page=read('app/[locale]/page.tsx');
   a.match(page,/const count = jarEntries\.length > 1 \? '' : bakeCount\(/); // no longer dropped for twin rows
-  a.match(page,/const lineVariants = \[text, \.\.\.\(clock && clock !== Day \? \[\[clock, name, count\]/);
+  // Round 77 (C): same name, time and quantity add their order.
+  a.match(page,/const lineVariants = \[text, \.\.\.\(clock && clock !== Day \? \[\[clock, name, count, twinWord\]/);
   a.match(page,/<FitLine as="span" data-live-name="" variants=\{lineVariants\}/);
   // The last form shortens the name inline in a measured room (not flex: its text stays one phrase), the count whole after it.
-  a.match(page,/count \? <ShrinkMiddle key="short" lead=\{clock \? `\$\{clock\} · ` : undefined\} middle=\{name\} tail=\{` · \$\{count\}`\}\/>/);
+  a.match(page,/count \? <ShrinkMiddle key="short" lead=\{clock \? `\$\{clock\} · ` : undefined\} middle=\{name\} tail=\{` · \$\{\[count, twinWord\]\.filter\(Boolean\)\.join\(' · '\)\}`\}\/>/);
 });
 
 test('01: a named task lands on its opened step; the navigator keeps the overview', () => {

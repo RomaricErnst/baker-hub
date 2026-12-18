@@ -72,7 +72,8 @@ test('13: a home row names the bake and its quantity; generated step names trans
   const page=read('app/[locale]/page.tsx');
   // Round 69 (0, owner): twin rows keep the quantity too.
   a.match(page,/const count = jarEntries\.length > 1 \? '' : bakeCount\(row\.entry\.bakeType, row\.entry\.styleKey, row\.entry\.numItems, fr\);/);
-  a.match(page,/const next = row\.rate \? \(fr \? 'Noter' : 'Rate'\) : row\.label \? barStepTitle\(row\.label\) : '';/);
+  // Round 77 (B): a missed step the plan depends on is asked about first.
+  a.match(page,/const next = row\.rate \? \(fr \? 'Noter' : 'Rate'\) : row\.ask \? missedStepQuestion\(row\.ask, fr\) : row\.label \? barStepTitle\(row\.label\) : '';/);
 });
 
 test('05/06/07/08/09/10: layout and vocabulary', () => {
