@@ -1253,10 +1253,6 @@
             "note": "la sole refroidit au chargement — donnez-lui le temps"
           },
           {
-            "bold": "Vérifiez la sole au thermomètre infrarouge",
-            "note": "ne jamais deviner — enfournez seulement quand la température est atteinte"
-          },
-          {
             "bold": "Respectez le préchauffage complet — flamme active tout au long",
             "note": "four léger type Ooni : 30–45 min · four traditionnel en briques ou pierre : 2–3 h — la masse doit être saturée, pas seulement la surface"
           }
@@ -1502,8 +1498,8 @@
             "note": "travaillez vite — les garnitures mouillées collent la base à la pelle"
           },
           {
-            "bold": "Vérifiez une dernière fois la température de sole",
-            "note": "enfournez quand la sole affiche 400–450 °C"
+            "bold": "Enfournez quand la sole affiche 400–450 °C",
+            "note": "contrôlez-la au thermomètre infrarouge"
           },
           {
             "bold": "Enfournez d’un geste assuré ; tournez une fois la base prise",
