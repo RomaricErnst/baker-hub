@@ -260,7 +260,7 @@
     },
     "sugar": {
       "traditionalHighTemp": "Traditionnel — sans sucre. Parfait à haute température.",
-      "traditionalHome": "Aucun par défaut. Dans un four domestique sous 280 °C, 0,5 % de sucre peut aider la coloration de la croûte.",
+      "traditionalHome": "Aucun par défaut. Dans un four domestique sous 280 °C, 0,5 % de sucre peut aider la coloration de la croûte.",
       "subtle": "Légère coloration. Bon pour la cuisson domestique en dessous de 280 °C.",
       "noticeable": "Douceur perceptible et bonne coloration. Adapté aux styles enrichis.",
       "osmotic": "Le sucre influe sur la fermentation ; utilisez la dose de levure calculée.",
@@ -1169,7 +1169,7 @@
             "note": "pour la vapeur — ajoutez des glaçons au chargement"
           },
           {
-            "bold": "Réglez le four au maximum avec ventilation (souvent 250–275 °C)",
+            "bold": "Réglez le four au maximum avec ventilation (souvent 250–275 °C)",
             "note": "aussi chaud que votre four le permet"
           },
           {
@@ -1225,7 +1225,7 @@
       "standardBread": {
         "steps": [
           {
-            "bold": "Réglez le four au maximum avec ventilation (souvent 250–275 °C)",
+            "bold": "Réglez le four au maximum avec ventilation (souvent 250–275 °C)",
             "note": "aussi chaud que votre four le permet"
           },
           {
@@ -1290,7 +1290,7 @@
             "note": "près de l’élément du haut — la chaleur du dessus crée le léopardage"
           },
           {
-            "bold": "Réglez le four au maximum avec ventilation (souvent 250–275 °C)",
+            "bold": "Réglez le four au maximum avec ventilation (souvent 250–275 °C)",
             "note": "préchauffage complet 60 min"
           },
           {
@@ -1311,7 +1311,7 @@
       "homeStandard": {
         "steps": [
           {
-            "bold": "Réglez le four au maximum (souvent 250–275 °C)",
+            "bold": "Réglez le four au maximum (souvent 250–275 °C)",
             "note": "aussi chaud que votre four le permet"
           },
           {
