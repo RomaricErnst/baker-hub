@@ -80,7 +80,7 @@ test('05/06/07/08/09/10: layout and vocabulary', () => {
   const page=read('app/[locale]/page.tsx'),oc=read('app/components/OpeningChoices.tsx'),sp=read('app/components/StylePicker.tsx'),g=read('app/components/BakeGuide.tsx'),ts2=read('app/components/ToppingSelector.tsx'),css=read('app/globals.css');
   // 05: name above the photos, short copy, shallower crop; the promise gives way with a saved bake; FR no-break space.
   a.match(oc,/'Round, tray or pan\.'/);a.match(oc,/'Loaves, sandwiches & wraps\.'/);a.match(oc,/'Ronde, en plaque ou en moule\.'/);a.match(oc,/'Pains, sandwichs et wraps\.'/);
-  a.match(css,/\.bh-opening-foods \{ display:grid; width:100%; height:88px;/);
+  a.match(css,/\.bh-opening-foods \{ display:grid; width:100%; height:var\(--bh-strip-h,88px\);/); // round 80: 88 px is the minimum, grown into spare height
   a.match(page,/\{!homeHasBake && <p data-home-promise/);a.match(page,/'Que souhaitez-vous préparer\\u00a0\?'/);
   // 06: the start bold 16 px, metadata 14 px, title 24 px on the bake-time step.
   a.match(page,/data-hands-on-start style=\{\{display:'block',fontSize:16,fontWeight:700/);

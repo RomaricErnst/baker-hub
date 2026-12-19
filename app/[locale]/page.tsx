@@ -7422,8 +7422,10 @@ export default function Home() {
           {tab === 'custom' && archivedFlourNames.length > 0 && <div role="alert" style={{ padding: 14, marginBottom: 16, border: '1px solid var(--border)', borderRadius: 12, textAlign: 'left' }}><p>{locale === 'fr' ? 'Ces farines enregistrées ne sont plus proposées dans le catalogue. Choisissez leur remplacement pour créer une nouvelle recette :' : 'These saved flours are no longer selectable. Choose replacements before creating a new recipe:'} {archivedFlourNames.join(' · ')}</p><button type="button" onClick={() => { setSetupOverview(false); setAdvancedStep(6); }} style={NEXT_CTA}>{locale === 'fr' ? 'Revoir mes farines' : 'Review my flours'}</button></div>}
 
           {(!bakeType||showProductHome) && (
-          <div style={{ minHeight: 'calc(100dvh - 260px)', display: 'flex', flexDirection: 'column' }}>
-          <div style={{ flex: '1 1 auto', display: 'flex', flexDirection: 'column', justifyContent: 'center' }}>
+          <div data-home-fill className="bh-home-fill">
+          {/* Round 80: OpeningChoices grows the photo strips into the height left (data-filled), and then the block
+              is no longer centred: the title sits under what is above it, any spare (strips at their cap) below. */}
+          <div className="bh-home-fill-content">
           <h1 style={{
             // The display serif, like every other page title (16 Nov 2026 design review).
             fontFamily: 'var(--font-display)',
