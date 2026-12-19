@@ -6724,8 +6724,9 @@ export default function Home() {
       if(guideClock.kind==='now'||guideClock.at<=now)return barNext(fr?'Maintenant : ':'Now: ',guideClock.title);
       if(barNowLine)return {text:barNowLine.text,tail:barNowLine.time?' '+barNowLine.time:'',sr:barNowLine.full,now:true};
       // Round 78 (one meaning per time): on Preparation the green line names what follows the step being read; when it
-      // names another time, the bar names the bake rather than a second "Next" on the same screen.
-      if(destination==='protocol'&&protocolView==='dough'&&typeof guideClock.readNext==='number'&&Math.round(guideClock.readNext/900000)!==Math.round(clockNext!.at/900000))return undefined;
+      // names another time, the bar names the bake rather than a second "Next" on the same screen. Round 81: Baking &
+      // serving too (the same direct guide).
+      if((destination==='protocol'&&protocolView==='dough'||destination==='service'&&serviceView==='dough')&&typeof guideClock.readNext==='number'&&Math.round(guideClock.readNext/900000)!==Math.round(clockNext!.at/900000))return undefined;
       return barNext(fr?'Ensuite : ':'Next: ',clockNext!.title,whenOf(new Date(clockNext!.at),'exact' in clockNext!&&!!clockNext!.exact));
     }
     const next=[...planCalendarEvents(now),{key:'bake',at:eatTime,label:bakeCalendarLabel}].filter(e=>+e.at>now).sort((a,b)=>+a.at-+b.at)[0];
@@ -7454,9 +7455,10 @@ export default function Home() {
 
 {/* Preparation and Baking & serving open on their own title and one line with the times
     (14 Nov 2026 audit: a small "Overview" label was all they had). */}
-{/* Round 78: Preparation is a direct guide: its step's title heads the page; the section's name stays for screen readers. */}
-{recipeGenerated && compactBakeContext && destination==='protocol' && protocolView==='dough' && eatTime && <h1 className="bh-page-title bh-visually-hidden" data-section-title>{fr?'Préparation':'Preparation'}</h1>}
-{recipeGenerated && compactBakeContext && (destination==='protocol'&&protocolView!=='dough'||destination==='service') && eatTime && <div data-section-title style={{margin:'4px 0 8px'}}>
+{/* Round 78: Preparation is a direct guide: its step's title heads the page; the section's name stays for screen readers.
+    Round 81: Baking & serving too. */}
+{recipeGenerated && compactBakeContext && (destination==='protocol'&&protocolView==='dough'||destination==='service'&&serviceView==='dough') && eatTime && <h1 className="bh-page-title bh-visually-hidden" data-section-title>{destination==='protocol'?(fr?'Préparation':'Preparation'):(fr?'Cuisson & service':'Baking & serving')}</h1>}
+{recipeGenerated && compactBakeContext && (destination==='protocol'&&protocolView!=='dough'||destination==='service'&&serviceView!=='dough') && eatTime && <div data-section-title style={{margin:'4px 0 8px'}}>
   <h1 className="bh-page-title" style={{margin:'0 0 2px'}}>{destination==='protocol'?(fr?'Préparation':'Preparation'):(fr?'Cuisson & service':'Baking & serving')}</h1>
   {/* Round 46 (B): the subline says what the page is: "All 8 steps, in order · Sat 9:45am → Sun 11:30am" (the guide
       writes the count into the slot, so the page does not re-render for it). */}
@@ -8002,7 +8004,7 @@ export default function Home() {
                   active={destination==='protocol'&&protocolView==='dough'||destination==='service'&&serviceView==='dough'}
                   onNavigateToCooking={()=>{setServiceView('dough');openDestination('service');}}
                   onPrepareFillings={hasFillings?()=>{setProtocolView('fillings');openDestination('protocol');}:undefined}
-                  onNavigateToPreparation={()=>openDestination('protocol')}
+                  onNavigateToPreparation={()=>{setProtocolView('dough');openDestination('protocol');}}
                   starterEvents={guideStarterEvents} sharedStarterFeed={sharedFeedNote} jarSteps={jarStepsNote}
                   ovenConstruction={ovenConstruction}
                   waterSource={waterSource} onWaterSourceChange={value=>{setWaterSource(value);setMeasuredWaterTemp(undefined);}} measuredWaterTemp={measuredWaterTemp} onMeasuredWaterTempChange={setMeasuredWaterTemp} waterMethod={waterMethod} onWaterMethodChange={setWaterMethod} spiralIceConfirmed={spiralIceConfirmed} onSpiralIceConfirmedChange={setSpiralIceConfirmed} mixerCapacityG={customMixerCapacityG} mixingBatches={mixingBatches} onMixingBatchesChange={setMixingBatches} fridgeTemp={fridgeTemp}
@@ -8891,7 +8893,7 @@ export default function Home() {
                   active={destination==='protocol'&&protocolView==='dough'||destination==='service'&&serviceView==='dough'}
                   onNavigateToCooking={()=>{setServiceView('dough');openDestination('service');}}
                   onPrepareFillings={hasFillings?()=>{setProtocolView('fillings');openDestination('protocol');}:undefined}
-                  onNavigateToPreparation={()=>openDestination('protocol')}
+                  onNavigateToPreparation={()=>{setProtocolView('dough');openDestination('protocol');}}
                   starterEvents={guideStarterEvents} sharedStarterFeed={sharedFeedNote} jarSteps={jarStepsNote}
                   ovenConstruction={ovenConstruction}
                   waterSource={waterSource} onWaterSourceChange={value=>{setWaterSource(value);setMeasuredWaterTemp(undefined);}} measuredWaterTemp={measuredWaterTemp} onMeasuredWaterTempChange={setMeasuredWaterTemp} waterMethod={waterMethod} onWaterMethodChange={setWaterMethod} spiralIceConfirmed={spiralIceConfirmed} onSpiralIceConfirmedChange={setSpiralIceConfirmed} mixerCapacityG={customMixerCapacityG} mixingBatches={mixingBatches} onMixingBatchesChange={setMixingBatches} fridgeTemp={fridgeTemp}

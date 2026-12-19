@@ -92,7 +92,9 @@ for(const lang of ['en','fr']){
    await page.keyboard.press('Escape');
    // The Bake step.
    await section(page,fr,fr?'Cuisson & service':'Baking & serving');
-   await page.getByRole('button',{name:fr?/^Cuire les pizzas/:/^Bake the pizzas/}).filter({visible:true}).first().tap();
+   // Round 81: Baking & serving is a direct guide; Next step › goes from the preheat to the bake.
+   for(let i=0;i<3&&!/^(Cuire les pizzas|Bake the pizzas)/.test((await page.locator('[data-direct-title]:visible').textContent())??'');i++)await page.locator('.bh-direct-bar [data-step-next]').tap();
+   await expect(page.locator('[data-direct-title]:visible')).toHaveText(fr?/^Cuire les pizzas/:/^Bake the pizzas/);
    await page.waitForTimeout(800);
    await shot(page,'h6-bake');
    console.log('BAKE-UNNAMED',lang,JSON.stringify(await unnamed()));

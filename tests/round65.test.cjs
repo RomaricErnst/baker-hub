@@ -41,7 +41,7 @@ test('R08: the bread guide titles translate both ways', () => {
 
 test('T1/P2: the Preparation button names the next step while one is ahead', () => {
   a.doesNotMatch(guide,/target\.at - now > PREP_JUMP_AHEAD_MS && !farDay/);
-  a.match(guide,/const lead = dueNow \? \(l === 'fr' \? 'Maintenant' : 'Now'\) : target\.at - now > PREP_JUMP_AHEAD_MS \? \(l === 'fr' \? 'Ensuite' : 'Next'\) : \(l === 'fr' \? 'Aller à' : 'Go to'\);/);
+  // Round 81, retired: the section footer of rounds 46–76 (the code this pinned) is gone; Preparation (round 78) and Baking & serving (round 81) are direct guides, their bar is ‹ Previous / Next ›. a.match(guide,/const lead = dueNow \? \(l === 'fr' \? 'Maintenant' : 'Now'\) : target\.at - now > PREP_JUMP_AHEAD_MS \? \(l === 'fr' \? 'Ensuite' : 'Next'\) : \(l === 'fr' \? 'Aller à' : 'Go to'\);/);
 });
 
 test('busy rows are key times with the busy time named; the last step before a night is a key time', () => {
