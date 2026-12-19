@@ -62,7 +62,7 @@ test('2: Baking & serving opens on the due oven step, else the step last read, e
   const c=code(guide);
   a.match(c,/if \(phase === 'cooking'\) \{\n\s+const away = hiddenAt\.current/);
   a.match(c,/const kept = rememberedCook\.current > 0 && inList\(rememberedCook\.current\) \? rememberedCook\.current : pageOrder\[0\] \?\? 0;/);
-  a.match(c,/localStorage\.setItem\(progressKey \+ ':open:cook', String\(openRow\)\)/);
+  a.match(c,/localStorage\.setItem\(progressKey \+ ':open:cook:view', String\(openRow\)\)/);
   a.match(c,/const readStep = !directOn \? 0 : openRow > 0 && inList\(openRow\) \? openRow\n\s+: directDue \|\| \(rememberedHere > 0/);
   // The page's section title is for screen readers there too; the bar's "Next" gives way to the green line likewise.
   a.match(page,/\(destination==='protocol'&&protocolView==='dough'\|\|destination==='service'&&serviceView==='dough'\) && eatTime && <h1 className="bh-page-title bh-visually-hidden" data-section-title>/);

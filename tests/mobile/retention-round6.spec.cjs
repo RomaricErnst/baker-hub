@@ -82,7 +82,8 @@ test('A2/A3/A1: the fold at its clock time with how to do it, one readiness cue,
  const bake=page.locator('section[data-guide-title="Bake the pizzas"]');
  await page.locator('.bh-bake-navigator-trigger').tap();
  await page.getByRole('navigation',{name:'Your bake',exact:true}).getByRole('button').filter({has:page.getByText('Baking & serving',{exact:true})}).tap();
- await bake.locator('button').first().tap();
+  // Round 81: Baking & serving is a direct guide; Next step › to the bake.
+ for(let i=0;i<3&&!(await bake.isVisible());i++)await page.locator('.bh-direct-bar [data-step-next]').tap();
  await expect(bake).toContainText('baking paper');
  await shot(page,'a1-bake');
 });

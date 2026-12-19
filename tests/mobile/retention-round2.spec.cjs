@@ -73,16 +73,18 @@ test('EN: preheat is its own Now moment and Preparation leads to Baking & servin
  await page.locator('.bh-bake-navigator-trigger').tap();
  await page.getByRole('navigation',{name:'Your bake',exact:true}).getByRole('button').filter({has:page.getByText('Preparation',{exact:true})}).tap();
  await expect(bar(page)).toContainText('Now: Preheat the oven');
- // Round 78: Preparation opens on the preheat (due); "Next step ›" reads the bake, whose way on is Baking & serving.
- await expect(page.locator('[data-direct-title]:visible')).toHaveText('Preheat the oven');
- for(let i=0;i<3&&!(await page.locator('[data-direct-oven]:visible').count());i++)await page.locator('.bh-direct-bar [data-step-next]').tap();
+ // Round 81 (owner): Preparation ends before the oven (the preheat is Baking & serving's page); its last page's way on
+ // is Baking & serving, which opens on the due preheat.
+ await expect(page.locator('[data-direct-title]:visible')).not.toHaveText('Preheat the oven');
+ for(let i=0;i<12&&!(await page.locator('[data-direct-oven]:visible').count());i++)await page.locator('.bh-direct-bar [data-step-next]').tap();
  const forward=page.getByRole('button',{name:'Baking & serving →',exact:true});
  await expect(forward).toBeVisible();
  await expect(page.getByRole('button',{name:/^Go to: /})).toHaveCount(0);
  await testInfo.attach('preparation-at-preheat',{body:await page.screenshot(),contentType:'image/png'});
  await forward.tap();
  await expect(page.locator('.bh-navigator-current')).toContainText('Baking & serving');
- // Round 60 (a): Baking & serving is a list; the step the bar names is the row open in place.
+ // Round 81: Baking & serving is a direct guide; the step the bar names is the page.
+ await expect(page.locator('[data-direct-title]:visible')).toHaveText('Preheat the oven');
  await expect(page.locator('section[data-guide-title="Preheat the oven"] [id^="bake-step-"]')).toBeVisible();
 });
 

@@ -102,9 +102,10 @@ for(const lang of ['en','fr']){
    await reopenAt(page,SGT('2026-12-12T16:45'),fr);
    // The only card open is the take-out itself, due within 30 minutes (no old card).
    await expect(openStep(page)).toHaveAttribute('data-guide-title',L('Take the dough out of the fridge','Sortir les pâtons'));
-   // Round 65 (T1): its card open and not yet due, the button still names it (the tap scrolls to the card).
-   await expect(next).toHaveCount(1);
-   await expect(page.locator('[data-direct-oven]:visible')).toHaveCount(0);
+   // Round 81 (owner): the take-out is Preparation's last page (the oven's steps are Baking & serving's): its way on is
+   // "Baking & serving →", which starts nothing; its green line names the preheat.
+   await expect(next).toHaveCount(0);
+   await expect(page.locator('[data-direct-oven]:visible')).toHaveCount(1);
    // 5 (round 78): the steps behind are rows of "All steps", the ticked one with its tick.
    await page.locator('section[data-direct-step]:visible [data-all-steps]').tap();
    expect(await page.locator('[data-sheet-row]').count()).toBeGreaterThan(2);

@@ -1236,7 +1236,7 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
   const scrollRowRef = useRef(0);
   /** Round 78: the step last read in this bake (kept with the bake, `:open:view`), where a preview reopens. */
   const rememberedRead = useRef(0);
-  /** Round 81: the step last read in Baking & serving (kept with the bake, `:open:cook`). */
+  /** Round 81: the step last read in Baking & serving (kept with the bake, `:open:cook:view`). */
   const rememberedCook = useRef(0);
   /** Round 78: the green line's time on the step being read (reported to the bar with the clock's step). */
   const readNextAtRef = useRef<number | null>(null);
@@ -1326,11 +1326,11 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
   const [scrollNow, setScrollNow] = useState(0);
   const scrollOnlyRef = useRef(false);
   const openRowSeen = useRef(false);
-  // Round 81: each section remembers the step last read in it (Preparation `:open:view`, Baking & serving `:open:cook`).
+  // Round 81: each section remembers the step last read in it (Preparation `:open:view`, Baking & serving `:open:cook:view`).
   useEffect(() => { if (!openRowSeen.current) { openRowSeen.current = true; return; }
     const cook = openRow > 0 && stepRefs.current[openRow]?.dataset.guidePhase === 'cooking';
     if (cook) rememberedCook.current = openRow; else if (openRow > 0) rememberedRead.current = openRow;
-    try { if (cook) localStorage.setItem(progressKey + ':open:cook', String(openRow)); else if (openRow) localStorage.setItem(progressKey + ':open:view', String(openRow)); else localStorage.removeItem(progressKey + ':open:view'); } catch {} }, [openRow]); // eslint-disable-line react-hooks/exhaustive-deps
+    try { if (cook) localStorage.setItem(progressKey + ':open:cook:view', String(openRow)); else if (openRow) localStorage.setItem(progressKey + ':open:view', String(openRow)); else localStorage.removeItem(progressKey + ':open:view'); } catch {} }, [openRow]); // eslint-disable-line react-hooks/exhaustive-deps
   // Round 46 (B): the row opened in place comes into view under the bars.
   useEffect(() => {
     const step = scrollRowRef.current;
@@ -1394,7 +1394,7 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
       const recent = seen > 0 && Date.now() - seen < SHORT_AWAY_MS && Number.isInteger(kept) && kept > 0;
       // Round 78: Preparation reopens the step last read (a live bake then lands on its due step, below).
       rememberedRead.current = Number.isInteger(kept) && kept > 0 ? kept : 0;
-      let cookKept = 0; try { cookKept = Number(localStorage.getItem(progressKey + ':open:cook')) || 0; } catch {}
+      let cookKept = 0; try { cookKept = Number(localStorage.getItem(progressKey + ':open:cook:view')) || 0; } catch {}
       rememberedCook.current = Number.isInteger(cookKept) && cookKept > 0 ? cookKept : 0;
       // Round 81: Baking & serving reopens its own step last read (a reload there within a short look away keeps it).
       const own = phase === 'cooking' ? rememberedCook.current : kept;

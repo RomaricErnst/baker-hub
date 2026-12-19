@@ -12,7 +12,7 @@ for(const scenario of [
  {style:'baguette',bread:true,total:3,oven:'standard_bread',hours:24,weight:250},
  {style:'bagel',bread:true,total:4,oven:'standard_bread',hours:6,weight:110},
  {style:'piadina',bread:true,total:2,oven:'griddle',hours:1,weight:140},
-])test(`${scenario.style}: cooking is one list, its rows open in place`,async({page})=>{
+])test(`${scenario.style}: cooking is one oven step per page (round 81)`,async({page})=>{
  await anonymous(page);
  const bake=new Date();bake.setDate(bake.getDate()+4);bake.setHours(18,0,0,0);
  const data={version:1,savedAt:Date.now(),tab:'custom',bakeType:scenario.bread?'bread':'pizza',styleKey:scenario.style,numItems:4,itemWeight:scenario.weight,pizzaDiameter:30,ovenType:scenario.oven,mixerType:'hand',yeastType:'instant',kitchenTemp:22,humidity:'normal',fridgeTemp:5,flourBlend:{flour1:'bread',flour2:null,ratio1:100},prefermentType:'none',prefermentFlourPct:20,prefOffsetH:0,prefGoesInFridge:false,flourInFridge:false,startTime:+bake-scenario.hours*3600000,eatTime:+bake,blocks:[],recipeGenerated:true,modeChosen:true,qtyChosen:true,flourChosen:true,prefermentChosen:true,activeStep:99,advancedStep:99,highestStep:99,advancedHighestStep:99,setupOverview:false,activeTab:'service',navigation:{batchView:'style',protocolView:'dough',serviceView:'dough',returnTo:null}};
@@ -21,16 +21,18 @@ for(const scenario of [
   sessionStorage.setItem('bh_locale_resume',JSON.stringify({activeStep:99,advancedStep:99,activeTab:'service',setupOverview:false,reviewMode:true,navigation:data.navigation}));
  },data);
  await page.goto('/fr');
- // Round 60 (a): Baking & serving is a list like Preparation (was a pager with an Overview toggle): every cooking step on
- // it, no step numbers, no Overview; a row opens in place and the list stays.
- const rows=page.locator('section[data-guide-phase="cooking"]:visible');
- await expect(rows).toHaveCount(scenario.total);
+ // Round 81 (owner): Baking & serving is a direct guide like Preparation (round 60 made it a list, round 78 Preparation a
+ // direct guide): one oven step per page, no step numbers, no Overview; Next step › walks every cooking step in order.
+ const page1=page.locator('section[data-guide-phase="cooking"][data-direct-step]:visible');
+ await expect(page1).toHaveCount(1,{timeout:20000});
  await expect(page.locator('.bh-local-progress')).not.toContainText('Étape'); // no step numbers in Baking & serving (17 Nov design review)
  await expect(page.locator('.bh-bake-navigator .bh-step-trigger')).toHaveCount(0);
  await expect(page.getByRole('button',{name:'Vue d’ensemble',exact:true})).toHaveCount(0);
- await rows.first().getByRole('button').first().tap();
- await expect(rows.first().locator('[id^="bake-step-"]')).toBeVisible();
- await expect(rows).toHaveCount(scenario.total);
+ await expect(page1.locator('[id^="bake-step-"]')).toBeVisible();
+ const seen=[await page1.getAttribute('data-guide-step')];
+ while(await page.locator('.bh-direct-bar [data-step-next]').count()){await page.locator('.bh-direct-bar [data-step-next]').tap();seen.push(await page1.getAttribute('data-guide-step'));}
+ expect(new Set(seen).size).toBe(scenario.total);
+ await expect(page.locator('section[data-guide-phase="preparation"]:visible')).toHaveCount(0);
 });
 
 test('existing pizza: late selection returns to service after reload and preparation has one forward action',async({page})=>{

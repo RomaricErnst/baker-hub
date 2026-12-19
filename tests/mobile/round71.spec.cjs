@@ -124,7 +124,8 @@ for(const lang of ['en','fr']){
   // Round 72 (7): the pointer is the Recipe's quiet line, not the preheat step.
   await page.locator('.bh-bake-navigator-trigger').first().tap();
   await page.getByRole('dialog').getByRole('button',{name:fr?/^Cuisson/:/^Baking/}).first().tap();
-  await page.getByRole('button',{name:new RegExp(L('Preheat the oven','Préchauffer le four'))}).first().tap();
+  // Round 81: Baking & serving is a direct guide; its first page is the preheat.
+  await expect(page.locator('[data-direct-title]:visible')).toHaveText(L('Preheat the oven','Préchauffer le four'),{timeout:20000});
   await expect(page.locator('[data-oven-customize]')).toHaveCount(0);
   await page.locator('.bh-bake-navigator-trigger').first().tap();
   await page.getByRole('dialog').getByRole('button',{name:fr?/^Recette/:/^Recipe/}).first().tap();

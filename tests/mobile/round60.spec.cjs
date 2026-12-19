@@ -72,18 +72,20 @@ for(const lang of ['en','fr']){
    await expect(page.locator('.bh-direct-bar [data-step-next]')).toHaveText(fr?'Suivante ›':'Next step ›'); // round 78: the direct guide's Next
    // The oven's rows are their own cards, opening in place (no "· in Baking & serving").
    await expect(page.getByText(L('in Baking & serving','dans Cuisson & service'))).toHaveCount(0);
-   // Round 78: the oven's steps close Preparation's order; opened from "All steps".
+   // Round 81 (owner): the oven's steps close "All steps" but are Baking & serving's pages: a row opens that section on it.
    const preheat=page.locator('section[data-guide-phase="cooking"][data-direct-step]').first();
    await page.locator('section[data-direct-step]:visible [data-all-steps]').tap();
    await page.getByRole('dialog').locator('[data-sheet-row]').filter({hasText:L('Preheat','Préchauffer')}).first().tap();
    await expect(preheat.locator('[id^="bake-step-"]')).toBeVisible();
-   await expect(page.locator('section[data-direct-step]:visible')).toHaveCount(1); // still Preparation
-   // No empty step bar under the open row (the blank gap).
+   await expect(page.locator('.bh-navigator-current')).toContainText(L('Baking & serving','Cuisson & service'));
+   await expect(page.locator('section[data-direct-step]:visible')).toHaveCount(1);
+   // No empty step bar under the open step (the blank gap).
    await expect(preheat.locator('.bh-guide-actions')).toHaveCount(0);
    await noOverflow(page);
-   // Baking & serving: the same list, Preheat then Bake, no "Overview" pager.
-   await toSection(page,fr?/^Cuisson/:/^Baking/);
-   await expect(page.locator('section[data-guide-phase="cooking"]:visible')).toHaveCount(2);
+   // Baking & serving: the same direct guide, Preheat then Bake, one per page, no "Overview" pager.
+   await expect(page.locator('section[data-guide-phase="cooking"]:visible')).toHaveCount(1);
+   await page.locator('.bh-direct-bar [data-step-next]').tap();
+   await expect(page.locator('[data-direct-title]:visible')).toHaveText(L('Bake the pizzas','Cuire les pizzas'));
    await expect(page.getByRole('button',{name:L('Overview','Vue d’ensemble'),exact:true})).toHaveCount(0);
    await noOverflow(page);
    // Within the hour: "Go to: Start Dough · …"; the pointers never come back.
