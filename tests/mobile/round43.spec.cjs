@@ -78,10 +78,10 @@ for(const lang of ['en','fr']){
    await page.getByRole('button',{name:L('Generate my recipe','Générer ma recette'),exact:true}).tap();
    const sheet=page.locator('[data-decision-sheet]');
    await expect(sheet.locator('[data-simple-accept]')).toBeVisible({timeout:30000});
-   await expect(sheet.locator('[data-clash-heading]')).toHaveText(L(/^\d+ steps while you sleep$/,/^\d+ étapes pendant votre sommeil$/));
+   await expect(sheet.locator('[data-clash-heading]')).toHaveText(L(/^\d+ steps while you sleep$/,/^\d+ étapes pendant la nuit$/));
    await expect(sheet.locator('[data-option-line]')).toHaveCount(0);
    const first=sheet.locator('[data-simple-accept]');
-   await expect(first.locator('[data-option-busy]')).toHaveText(L(/clear of sleep$/,/hors sommeil$/));
+   await expect(first.locator('[data-option-busy]')).toHaveText(L(/clear of sleep$/,/en dehors de la nuit$/));
    const said=Number((await sheet.locator('[data-clash-heading]').innerText()).match(/\d+/)[0]);
    const keep=sheet.locator('[data-simple-keep-all]');
    expect(Number((await keep.locator('small').first().innerText()).match(/\d+/)[0])).toBe(said);

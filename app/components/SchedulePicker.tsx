@@ -9468,7 +9468,7 @@ function FermentedSchedulePicker({ onPlanSearchingChange, starterLocationAnswere
   const clashKinds=new Set(simpleConflicts.map(c=>busyKind(c.block.label??'')));
   const clashWhere=clashKinds.size===1?(()=>{const k=[...clashKinds][0];const label=simpleConflicts[0].block.label??'';
       if(k==='weekday')return isFr?'pendant le travail':'during work';
-      if(k==='sleep')return isFr?'pendant votre sommeil':'while you sleep';
+      if(k==='sleep')return isFr?'pendant la nuit':'while you sleep';
       if(k==='other-bake'){const name=label.replace(/ · (?:other bake|autre fournée)$/,'');return isFr?`pendant ${name}`:`during ${name}`;}
       if(k==='named'&&new Set(simpleConflicts.map(c=>c.block.label)).size===1)return isFr?`pendant « ${label} »`:`during “${label}”`;
       return isFr?'pendant vos indisponibilités':'in your busy times';})()
@@ -9487,8 +9487,8 @@ function FermentedSchedulePicker({ onPlanSearchingChange, starterLocationAnswere
   const optionWords=(key:string)=>{const m=sheetLineModels?.lines.get(key);if(!m)return null;
     if(m.busyCount>0)return busyStepsLine(m,sheetLineModels!.busy,isFr?'fr':'en',sheetLineModels!.scale,m.busyCount);
     const kinds=new Set(sheetLineModels!.busy.map(b=>busyKind(b.label??'')));
-    if(kinds.size===2&&kinds.has('sleep')&&kinds.has('weekday'))return isFr?'hors travail et sommeil':'clear of work and sleep';
-    if(kinds.size===1&&kinds.has('sleep'))return isFr?'hors sommeil':'clear of sleep';
+    if(kinds.size===2&&kinds.has('sleep')&&kinds.has('weekday'))return isFr?'hors travail et nuit':'clear of work and sleep';
+    if(kinds.size===1&&kinds.has('sleep'))return isFr?'en dehors de la nuit':'clear of sleep';
     if(kinds.size===1&&kinds.has('weekday'))return isFr?'hors travail':'clear of work';
     return isFr?'hors de vos indisponibilités':'clear of your busy times';};
   // Every way out of a clash is an equal choice: same card, title and one line under it.
@@ -9591,7 +9591,7 @@ function FermentedSchedulePicker({ onPlanSearchingChange, starterLocationAnswere
   // Round 48 (8): each clashing step says its day and why: "Tue 2:15am (asleep)", "Tue 5:45pm (at work)".
   const clashReason=(at:Date)=>{const b=repairBlocks.find(x=>+x.from<=+at&&+at<+x.to)??repairBlocks.find(x=>+x.from<=+at&&+at<=+x.to);if(!b)return '';
     const k=busyKind(b.label??'');
-    const why=k==='sleep'?(isFr?'pendant votre sommeil':'asleep'):k==='weekday'?(isFr?'au travail':'at work'):k==='other-bake'?(isFr?'autre fournée':'other bake'):b.label?.trim()?b.label:(isFr?'indisponible':'busy');
+    const why=k==='sleep'?(isFr?'pendant la nuit':'asleep'):k==='weekday'?(isFr?'au travail':'at work'):k==='other-bake'?(isFr?'autre fournée':'other bake'):b.label?.trim()?b.label:(isFr?'indisponible':'busy');
     return ` (${why})`;};
   const optionLine=(key:string)=>{const m=sheetLineModels?.lines.get(key);if(!m)return null;// Keep counts the clash itself, so its words and the sheet's sentence say the same number.
     const words=busyStepsLine(m,sheetLineModels!.busy,isFr?'fr':'en',sheetLineModels!.scale,key==='keep'?simpleConflicts.length:m.busyCount);

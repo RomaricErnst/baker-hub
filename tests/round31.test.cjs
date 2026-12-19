@@ -230,7 +230,7 @@ test('10: no "shaping and baking are in Preparation" line, no cooling for pitas,
 test('A: busy times in words, never "work"; the stored labels are kept', () => {
   const bw = require('../app/utils/busyWords.ts');
   assert.equal(bw.busyWhen({ labels: ['Friday night'], fr: false }), 'while you’re asleep');
-  assert.equal(bw.busyWhen({ labels: ['Friday night'], fr: true }), 'pendant votre sommeil');
+  assert.equal(bw.busyWhen({ labels: ['Friday night'], fr: true }), 'pendant la nuit');
   assert.equal(bw.busyWhen({ labels: ['Work · Fri'], fr: false, workHours: { from: '09:00', to: '18:00' } }), 'in your weekday daytime (9am–6pm)');
   assert.equal(bw.busyWhen({ labels: ['Work · Fri'], fr: true, workHours: { from: '09:00', to: '18:00' } }), 'pendant vos journées en semaine (9h–18h)');
   assert.equal(bw.busyWhen({ labels: ['School run'], fr: false }), 'during “School run”');

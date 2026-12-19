@@ -97,7 +97,7 @@ for(const locale of ['en','fr'])test(`${locale}: bug 5 — Thomas, 20 °C, Sat 1
  expect(inBusy(s.startTime)).toBe(false);expect(inBusy(s.startTime-s.prefOffsetH*H)).toBe(false);
  await expect(plan.locator('[data-key-timing="pref"]')).toHaveAttribute('data-candidate-valid','true');
  // No clash statement, no "Keep 11:30" as the only way.
- await expect(page.getByText(fr?/tombent pendant votre sommeil/:/fall while you’re asleep/)).toHaveCount(0);
+ await expect(page.getByText(fr?/tombent pendant la nuit/:/fall while you’re asleep/)).toHaveCount(0);
  await plan.screenshot({path:test.info().outputPath(`thomas-biga-${locale}.png`)});
  expect(errors).toEqual([]);
 });

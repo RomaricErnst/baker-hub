@@ -6449,7 +6449,7 @@ export default function Home() {
   const recipeStartBusy=recipeStartBusyKey!==null;
   // Round 65 (testers: "no oven anywhere on the Recipe", "no line saying sleep and work are kept free"): one quiet line
   // under the summary, only what is true: the oven, and the busy times the plan keeps clear when none of its steps falls
-  // in them ("Home oven · nothing during your sleep or work" / « Four de cuisine · rien pendant votre sommeil ni au travail »).
+  // in them ("Home oven · nothing during your sleep or work" / « Four de cuisine · rien pendant la nuit ni au travail »).
   const recipeGuardLine=(()=>{
     if(!recipeGenerated||!eatTime||!schedule||!ovenType||isUnleavened)return null;
     if(ovenCustomizeHint)return 'customize';
@@ -6461,8 +6461,8 @@ export default function Home() {
     const sleep=future.some(block=>busyKind(block.label??'')==='sleep'),work=future.some(block=>busyKind(block.label??'')==='weekday');
     const other=future.some(block=>!['sleep','weekday'].includes(busyKind(block.label??'')));
     const guard=other?(fr?'rien pendant vos indisponibilités':'nothing during your busy times')
-      :sleep&&work?(fr?'rien pendant votre sommeil ni au travail':'nothing during your sleep or work')
-      :sleep?(fr?'rien pendant votre sommeil':'nothing during your sleep'):(fr?'rien au travail':'nothing during work');
+      :sleep&&work?(fr?'rien pendant la nuit ni au travail':'nothing during your sleep or work')
+      :sleep?(fr?'rien pendant la nuit':'nothing during your sleep'):(fr?'rien au travail':'nothing during work');
     return oven?`${oven} · ${guard}`:guard.charAt(0).toUpperCase()+guard.slice(1);
   })();
   // Preparation runs the Recipe's busy check (recipePlanSteps' "during a busy time") once a recorded fact
