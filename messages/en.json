@@ -1253,10 +1253,6 @@
             "note": "floor temp drops when loading — give it time"
           },
           {
-            "bold": "Check floor with infrared thermometer",
-            "note": "never guess — launch only when floor is at temp"
-          },
-          {
             "bold": "Allow the full preheat — flame active throughout",
             "note": "light portable oven (Ooni-class): 30–45 min · traditional brick or stone oven: 2–3 h — the mass must saturate, not just the surface"
           }
@@ -1502,8 +1498,8 @@
             "note": "work fast — wet toppings stick the base to the peel"
           },
           {
-            "bold": "Check floor temp one last time",
-            "note": "launch when the floor reads 400–450°C"
+            "bold": "Launch when the floor reads 400–450°C",
+            "note": "check it with an infrared thermometer"
           },
           {
             "bold": "Launch confidently; start turning once the base has set",

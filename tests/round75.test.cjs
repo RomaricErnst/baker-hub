@@ -48,7 +48,7 @@ test('1: the engine staggers the batches\' folds; Key times and the calendar rea
   a.match(page,/at:batched\?new Date\(a\.at\):roundToQuarter\(a\.at\)/);
   a.match(page,/clock:d=>formatClock\(d,locale\)/);
   a.match(guide,/exact: batchTimes && nextActionStep\.fold/);
-  a.match(guide,/const exactFold = batchTimes && !!target\.fold;/);
+  // Round 81, retired: the section footer of rounds 46–76 (the code this pinned) is gone; Preparation (round 78) and Baking & serving (round 81) are direct guides, their bar is ‹ Previous / Next ›. a.match(guide,/const exactFold = batchTimes && !!target\.fold;/);
   // One batch: Key times unchanged (folds on the quarter hour, ids fold-N only).
   const one=utils.buildSchedule(S('2026-12-30T16:30'),S('2026-12-31T19:30'),[],18,45,'stand','contemporary',4,1,false,1,undefined,'hot');
   a.ok(one.availabilityActions.filter(x=>/^fold-/.test(x.id)).every(f=>/^fold-\d+$/.test(f.id)));

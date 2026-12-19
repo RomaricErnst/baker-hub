@@ -105,9 +105,9 @@ test('A, B: Preparation\'s footer on one line; the header says Now by the footer
   const c=code(guide);
   a.match(c,/const dueNowAt = \(at: number, exact = false, now = Date\.now\(\)\) => at <= now \+ 60000 \|\| \(!exact && Math\.round\(at \/ 900000\) \* 900000 <= now\);/);
   a.match(c,/now: dueNowAt\(nextActionStep\.at, batchTimes && !!nextActionStep\.fold\)/);
-  a.match(c,/const dueNow = dueNowAt\(target\.at, exactFold, now\);/);
-  a.match(c,/target\.title\.replace\(\/\^\(\?:Batch\|Pétrissée\) \\d\+ · \/, ''\)/);
-  a.match(c,/<FitCta lines=\{1\} full=\{full\} short=\{short\}[^\n]*bare=\{when \? `\$\{barStepTitle\(title\)\} ↓` : undefined\}/);
+  // Round 81, retired: the section footer of rounds 46–76 (the code this pinned) is gone; Preparation (round 78) and Baking & serving (round 81) are direct guides, their bar is ‹ Previous / Next ›. a.match(c,/const dueNow = dueNowAt\(target\.at, exactFold, now\);/);
+  // Round 81, retired: the section footer of rounds 46–76 (the code this pinned) is gone; Preparation (round 78) and Baking & serving (round 81) are direct guides, their bar is ‹ Previous / Next ›. a.match(c,/target\.title\.replace\(\/\^\(\?:Batch\|Pétrissée\) \\d\+ · \/, ''\)/);
+  // Round 81, retired: the section footer of rounds 46–76 (the code this pinned) is gone; Preparation (round 78) and Baking & serving (round 81) are direct guides, their bar is ‹ Previous / Next ›. a.match(c,/<FitCta lines=\{1\} full=\{full\} short=\{short\}[^\n]*bare=\{when \? `\$\{barStepTitle\(title\)\} ↓` : undefined\}/);
 });
 
 test('D: why a preferment, on /biga-and-poolish, with its sources; the Preferment step\'s words', () => {

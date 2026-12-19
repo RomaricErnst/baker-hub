@@ -261,11 +261,12 @@ for(const fr of [false,true]){
    // 12: the cooking screen has the standard bar, its way back named.
    await section(page,fr,L('Baking & serving','Cuisson & service'));
    // Round 47 (6c): Baking & serving opens on the step the bar names (here the first, the preheat): go to the bake.
-   const bakeRow=page.getByRole('button',{name:L(/^Bake the pizzas/,/^Cuire les pizzas/)}).filter({visible:true});
-   if(!(await bakeRow.count()))await page.getByRole('button',{name:L(/Overview/,/Vue d’ensemble/)}).filter({visible:true}).first().tap();
-   await bakeRow.first().tap();
-   const startCook=page.getByRole('button',{name:L(/^Start cooking the pizzas/,/^Commencer la cuisson des pizzas/)}).filter({visible:true}).first();
-   await startCook.scrollIntoViewIfNeeded();await startCook.tap();
+   // Round 81: one oven step per page; the Bake page's way on (the bar) is the bake order.
+   await expect(page.locator('[data-direct-title]:visible')).toHaveText(L('Preheat the oven','Préchauffer le four'));
+   await page.locator('.bh-direct-bar [data-step-next]').tap();
+   await expect(page.locator('[data-direct-title]:visible')).toHaveText(L(/^Bake the pizzas/,/^Cuire les pizzas/));
+   const startCook=page.locator('.bh-direct-bar [data-cook-pizzas]');
+   await expect(startCook).toHaveText(L('Bake order →','Ordre de cuisson →'));await startCook.tap();
    await expect(page.getByRole('heading',{name:L(/Which pizza|Pizza/,/pizza/i)}).first()).toBeVisible();
    await expect(page.locator('[data-cook-back]:visible')).toHaveAccessibleName(L('Back to Preparation','Retour à la préparation'));
    await shot(page,`r23-cook-bar-${lang}`);

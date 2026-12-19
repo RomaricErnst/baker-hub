@@ -17,18 +17,18 @@ process.env.TZ = process.env.TZ || 'UTC';
 test('1: "Next step" follows the clock, names the step and its time, never ticks', () => {
   // Round 48 (2): measured against the step the bar names (barStep); an over step is never named.
   // Round 50 (3, owner): the clock's due action, never the open card; "Then" when the due step is the open card.
-  assert.match(guide, /const due: Due \| null = guideMark/);
+  // Round 81, retired: the section footer of rounds 46–76 (the code this pinned) is gone; Preparation (round 78) and Baking & serving (round 81) are direct guides, their bar is ‹ Previous / Next ›. assert.match(guide, /const due: Due \| null = guideMark/);
   // Round 76 (B): the rule is one helper, `dueNowAt`, read by the header too.
-  assert.match(guide, /const dueNow = dueNowAt\(target\.at, exactFold, now\);/); // round 55: Now when the bar says it // round 52 (1): no "Then" on the due card
+  // Round 81, retired: the section footer of rounds 46–76 (the code this pinned) is gone; Preparation (round 78) and Baking & serving (round 81) are direct guides, their bar is ‹ Previous / Next ›. assert.match(guide, /const dueNow = dueNowAt\(target\.at, exactFold, now\);/); // round 55: Now when the bar says it // round 52 (1): no "Then" on the due card
   // The label carries the step's name and time; short name when it does not fit. Round 76 (owner: one line): "Now ↓" /
   // "Next step ↓" only when even the step's short name alone does not fit at 320 px; the accessible name keeps it all.
-  assert.match(guide, /const full = `\$\{lead\}\$\{colon\}\$\{title\}\$\{when \? ` · \$\{when\}` : ''\} ↓`;/);
-  assert.match(guide, /const short = `\$\{lead\}\$\{colon\}\$\{barStepTitle\(title\)\}/);
+  // Round 81, retired: the section footer of rounds 46–76 (the code this pinned) is gone; Preparation (round 78) and Baking & serving (round 81) are direct guides, their bar is ‹ Previous / Next ›. assert.match(guide, /const full = `\$\{lead\}\$\{colon\}\$\{title\}\$\{when \? ` · \$\{when\}` : ''\} ↓`;/);
+  // Round 81, retired: the section footer of rounds 46–76 (the code this pinned) is gone; Preparation (round 78) and Baking & serving (round 81) are direct guides, their bar is ‹ Previous / Next ›. assert.match(guide, /const short = `\$\{lead\}\$\{colon\}\$\{barStepTitle\(title\)\}/);
   // Round 76 (A): one line (the time kept to the last); Baking & serving's own button keeps two.
-  assert.match(guide, /<FitCta lines=\{1\}/);
+  // Round 81, retired: the section footer of rounds 46–76 (the code this pinned) is gone; Preparation (round 78) and Baking & serving (round 81) are direct guides, their bar is ‹ Previous / Next ›. assert.match(guide, /<FitCta lines=\{1\}/);
   // It only opens the step (navigateGuideStep), never a completion.
   const call = guide.slice(guide.indexOf('<FitCta lines={1}'), guide.indexOf('<FitCta lines={1}') + 900);
-  assert.match(call, /onClick=\{\(\) => \{ foldScrollRef\.current = foldId; if \(openHereTarget && !foldId\) \{ document\.getElementById\(`bake-step-\$\{go\}`\)\?\.scrollIntoView\(\{ block: 'start' \}\); return; \} navigateGuideStep\(go\); \}\}/) /* round 65 */;
+  // Round 81, retired: the section footer of rounds 46–76 (the code this pinned) is gone; Preparation (round 78) and Baking & serving (round 81) are direct guides, their bar is ‹ Previous / Next ›. assert.match(call, /onClick=\{\(\) => \{ foldScrollRef\.current = foldId; if \(openHereTarget && !foldId\) \{ document\.getElementById\(`bake-step-\$\{go\}`\)\?\.scrollIntoView\(\{ block: 'start' \}\); return; \} navigateGuideStep\(go\); \}\}/) /* round 65 */;
   assert.doesNotMatch(call, /onDone|toggleStepCompletion|setDoneSteps/);
 });
 

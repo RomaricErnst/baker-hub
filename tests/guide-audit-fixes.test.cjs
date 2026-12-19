@@ -30,13 +30,15 @@ module.exports={render};
 test('pizza oven preheat and launch agree on a 400–450 °C floor',()=>{
  const text=m=>JSON.stringify([m.bakeGuide.preheat.pizzaOven,m.bakeGuide.bake.pizzaOven]);
  assert.match(text(en),/target 400–450°C floor temperature/);
- assert.match(text(en),/launch when the floor reads 400–450°C/);
+ // Round 81 (owner: one sentence per fact): the floor check is said once, as the Bake step's launch condition.
+ assert.match(text(en),/Launch when the floor reads 400–450°C/);
+ assert.doesNotMatch(text(en),/one last time|Check floor with infrared/);
  assert.match(text(fr),/sole de 400–450 °C/);
  assert.match(text(fr),/quand la sole affiche 400–450 °C/);
  for(const m of [en,fr])assert.doesNotMatch(text(m),/450–500|above 400|au-dessus de 400/);
  const imperial=render('neapolitan','en',{ovenType:'pizza_oven',units:'imperial'});
  assert.match(imperial,/target 750–840°F floor temperature/);
- assert.match(imperial,/launch when the floor reads 750–840°F/);
+ assert.match(imperial,/Launch when the floor reads 750–840°F/);
 });
 
 test('proof tips carry no minute ranges of their own and no warmup the dough never had',()=>{

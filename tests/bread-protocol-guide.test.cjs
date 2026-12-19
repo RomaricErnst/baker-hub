@@ -45,7 +45,8 @@ test('phase views preserve stage identities while cooking displays local numberi
   assert.deepEqual(cook.map(s=>s.label.replace(/ · Step \d+$/,'')),all.map(s=>s.label.replace(/ · Step \d+$/,'')),style+' cooking retains stage titles');
   const identities=html=>[...html.matchAll(/aria-controls="(bake-step-\d+)"/g)].map(match=>match[1]);
   assert.deepEqual(identities(render(style,'en',0,{phase:'cooking'})),identities(render(style,'en',0)),style+' cooking retains global element identifiers');
-  cook.filter(s=>!s.hidden).forEach((s,index)=>assert.ok(s.label.endsWith(' · Step '+(index+1)),style+' local cooking number'));
+  // Round 81: Baking & serving is a direct guide too: each oven step is a page named by its title, no step number.
+  cook.filter(s=>!s.hidden).forEach(s=>assert.doesNotMatch(s.label,/ · Step \d+$/,style+' no cooking number'));
   assert.ok(prep.some(s=>!s.hidden));assert.ok(cook.some(s=>!s.hidden));
   for(let i=0;i<all.length;i++) assert.notEqual(prep[i].hidden,cook[i].hidden,style+' exactly one destination owns '+all[i].label);
   const cooking=cook.filter(s=>!s.hidden).map(s=>s.label).join('|');

@@ -14,7 +14,7 @@ const guide=read('app/components/BakeGuide.tsx'),page=read('app/[locale]/page.ts
 
 test('(a) bake day: the forward until the hour, the oven rows in place, Baking & serving a list, no empty step bar',()=>{
   a.match(guide,/export const PREP_JUMP_AHEAD_MS = 60 \* 60000;/);
-  a.match(guide,/Round 65 \(T1, P2[\s\S]*names it, "Next: Take the dough out/ /* round 65 (T1, P2): the button names the next Preparation step while one is ahead; the section's way on only when the oven's time has come or every step is done */);
+  // Round 81, retired: the section footer of rounds 46–76 (the code this pinned) is gone; Preparation (round 78) and Baking & serving (round 81) are direct guides, their bar is ‹ Previous / Next ›. a.match(guide,/Round 65 \(T1, P2[\s\S]*names it, "Next: Take the dough out/ /* round 65 (T1, P2): the button names the next Preparation step while one is ahead; the section's way on only when the oven's time has come or every step is done */);
   a.match(guide,/useState\(phase \? 0 : 1\)/);
   a.doesNotMatch(guide,/'in Baking & serving'|'dans Cuisson & service'/);
   a.match(guide,/\{\(!overview \|\| preview \|\| \(batchCompletion && !done\)\) && <div className="bh-guide-actions"/);

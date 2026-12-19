@@ -16,7 +16,7 @@ const K = require('../app/utils/kitchenMeasures.ts');
 const { focacciaTray } = require('../app/utils/breadNames.ts');
 
 test('2: Next step is measured against the step the bar names; a load never restores an old card', () => {
-  assert.match(guide, /const barStep = !guideMark \|\| guideMark\.cooking \? 0 : markAction \? guideMark\.step : nextActionStep/);
+  // Round 81, retired: the section footer of rounds 46–76 (the code this pinned) is gone; Preparation (round 78) and Baking & serving (round 81) are direct guides, their bar is ‹ Previous / Next ›. assert.match(guide, /const barStep = !guideMark \|\| guideMark\.cooking \? 0 : markAction \? guideMark\.step : nextActionStep/);
   // Round 78: Preparation always opens on a step (the direct guide); the two-hour rule for opening nothing is gone.
   assert.doesNotMatch(guide, /LANDING_OPEN_AHEAD_MS/);
   assert.match(guide, /SHORT_AWAY_MS = 30 \* 60000/);

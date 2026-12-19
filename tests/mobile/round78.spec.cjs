@@ -78,26 +78,22 @@ for(const lang of ['en','fr']){
   await page.locator('.bh-direct-bar [data-step-prev]').tap();
   await expect(title(page)).toHaveText(L('Shaped dough into the fridge','Mettre les pâtons au réfrigérateur'));
   await page.locator('.bh-direct-bar [data-step-next]').tap();
-  await page.locator('.bh-direct-bar [data-step-next]').tap();
-  await expect(title(page)).toHaveText(L('Preheat the oven','Préchauffer le four'));
+  // Round 81 (owner): Preparation ends before the oven: the take-out is its last page (the oven's steps are Baking &
+  // serving's), and it leads on with "Baking & serving →", which opens that section and starts nothing.
+  await expect(title(page)).toHaveText(L('Take the dough out of the fridge','Sortir les pâtons'));
   await expect(page.locator('.bh-direct-bar [data-step-prev]')).toHaveText(L('‹ Previous step','‹ Précédente'));
   expect(await recorded(page)).toBe(before);
-  // The last step: Baking & serving →, which opens that section and starts nothing.
-  await page.locator('.bh-direct-bar [data-step-next]').tap();
-  await expect(title(page)).toHaveText(L('Bake the pizzas','Cuire les pizzas'));
+  await expect(page.locator('.bh-direct-bar [data-step-next]')).toHaveCount(0);
   await expect(page.locator('[data-direct-oven]')).toHaveAccessibleName(L('Baking & serving →','Cuisson & service →'));
   await oneLine(page.locator('[data-direct-oven]'));
   if(SHOTS&&fr&&w===320)await page.screenshot({path:path.join(SHOTS,'last-step-fr-320.png')});
   await page.locator('[data-direct-oven]').tap();
-  await expect(page.locator('h1.bh-page-title:visible')).toHaveText(L('Baking & serving','Cuisson & service'),{timeout:20000});
+  // Round 81: Baking & serving is the same direct guide: its first page, Preheat (its section title for screen readers).
+  await expect(title(page)).toHaveText(L('Preheat the oven','Préchauffer le four'),{timeout:20000});
+  await expect(page.locator('h1.bh-page-title.bh-visually-hidden')).toHaveText(L('Baking & serving','Cuisson & service'));
   expect(await recorded(page)).toBe(before);
-  // Baking & serving's "preview the bake" label (a bake under way, its oven far off; coordinator, from round 79's bar
-  // measures: « Aperçu de la cuisson → » was cut at 320 px FR) now reads « Voir la cuisson → »: measured in the bar's own
-  // brown font against the bar's forward column at this width (the grid's 2fr beside "‹ Preparation", 10 px padding at
-  // 320 px), with about 10 % to spare.
-  const fit=await page.locator('.bh-step-actions:visible [data-guide-next]').evaluate((el,label)=>{const cs=getComputedStyle(el);const c=document.createElement('canvas').getContext('2d');
-   c.font=`${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;const vw=innerWidth,pad=vw<=360?20:36;return {text:c.measureText(label).width,box:(Math.min(vw,680)-32-12)*2/3-pad};},L('Preview baking →','Voir la cuisson →'));
-  expect(fit.text*1.1).toBeLessThanOrEqual(fit.box);
+  // Round 81: Baking & serving's "Voir la cuisson →" button (coordinator, round 78) is gone with its footer; the bar is
+  // ‹ Preparation / Next step › (measured in round81.spec).
  });
 
  test(`${lang}: at 22:35 the due shaping, the 22:45 step in the green line; reading tomorrow records nothing; All steps marks Reading and Now apart`,async({page})=>{

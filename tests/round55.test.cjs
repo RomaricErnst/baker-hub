@@ -108,7 +108,7 @@ test('P1.3: an early fridge tick moves the dough there, "since" its tick; the bu
 test('P1.3: mid-mix the bar names the starter and salt; the late question waits for the mix to end; cooking button follows the clock', () => {
   assert.match(guide, /title: isSourdough \? \(l === 'fr' \? 'Levain et sel' : 'Add starter and salt'\)/);
   assert.match(guide, /const lateAfterMs = finishLeadH !== undefined && lateMixAfterH !== undefined \? Math\.max\(RECORDED_ON_PLAN_MS, Math\.round\(lateMixAfterH \* 3600000\)\) : RECORDED_ON_PLAN_MS;/);
-  assert.match(guide, /'data-cook-next-step': String\(target\.step\)/);
+  // Round 81, retired: the section footer of rounds 46–76 (the code this pinned) is gone; Preparation (round 78) and Baking & serving (round 81) are direct guides, their bar is ‹ Previous / Next ›. assert.match(guide, /'data-cook-next-step': String\(target\.step\)/);
 });
 
 test('P1.5/P2: one name per step (tray, into the fridge), FR pétrissée, plain starter words', () => {
