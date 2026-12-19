@@ -424,7 +424,6 @@ export const directStatusWord = (status: DirectStatus, fr: boolean): string => s
   : status === 'now' ? (fr ? 'Maintenant' : 'Now') : status === 'ahead' ? (fr ? 'En avance' : 'Ahead') : status === 'done' ? (fr ? 'Fait' : 'Done') : '';
 /** The wall clock, read where the guide renders its marks (the guide re-renders each minute). */
 const clockNow = () => Date.now();
-/** A step not due yet: its time and how long until it ("Not yet: at 9:30pm, in 11 h 40"). */
 // Round 50 (4): a tick this long before the step's time asks once first.
 const EARLY_TICK_ASK_MS = 30 * 60000;
 /** Round 60 (a): the bar's button jumps to a step from an hour before it; earlier it is the section's forward. */
@@ -437,14 +436,15 @@ function earlyTickLine(at: number, now: number, locale: string): string {
   const when = d.toDateString() === new Date(now).toDateString() ? formatClock(d, locale) : `${d.toLocaleDateString(fr ? 'fr-FR' : enDateTag(), { weekday: 'short' })} ${formatClock(d, locale)}`;
   return fr ? `Pas encore (${when}). Cocher quand même ?` : `Not yet (${when}). Tick anyway?`;
 }
-function notYetLine(at: number, now: number, locale: string): string {
-  const fr = locale === 'fr';
-  // Round 48 (4): a planned time, on the plan's quarter grid (it read "6:10pm" beside the row's 6:15pm).
+/** Round 81 (coordinator: the step's time said twice, "Fri 6:45pm · 45 min" then "Not yet: at Fri 6:45pm, in 24 h 15"):
+ *  a step more than 30 min ahead says only how long until it, on its own time line ("Fri 6:45pm · 45 min · in 24 h 15"
+ *  / « ven. 18h45 · 45 min · dans 24 h 15 »). Due or past, nothing: the status word says Now or Done. */
+function notYetIn(at: number, now: number, locale: string): string {
+  // Round 48 (4): to the plan's quarter grid. Round 55 (Sydney: "2 h 10" on the bar, "in 2 h 15" here): the bar's count,
+  // to the step's quarter-hour time, by 5 min.
   const d = new Date(Math.round(at / 900000) * 900000);
-  const when = d.toDateString() === new Date(now).toDateString() ? formatClock(d, locale) : `${d.toLocaleDateString(fr ? 'fr-FR' : enDateTag(), { weekday: 'short' })} ${formatClock(d, locale)}`;
-  // Round 55 (Sydney: "2 h 10" on the bar, "in 2 h 15" here): the bar's count, to the step's quarter-hour time, by 5 min.
   const left = formatCountdown(Math.max(300000, Math.round((+d - now) / 300000) * 300000) / 3600000, locale);
-  return fr ? `Pas encore : à ${when}, dans ${left}` : `Not yet: at ${when}, in ${left}`;
+  return locale === 'fr' ? `dans ${left}` : `in ${left}`;
 }
 function useStepTimes(): StepTimes {
   const [, setVersion] = useState(0);
@@ -648,7 +648,7 @@ function StepCard({
         </div>
         <h2 id={`bh-step-title-${number}`} data-direct-title tabIndex={-1} className="bh-direct-title" style={{ margin: '2px 0 4px', fontFamily: 'var(--font-display, Georgia, serif)', fontSize: 28, fontWeight: 700, lineHeight: 1.15, letterSpacing: '-.015em', color: D.char }}>{title}</h2>
         {time && <p data-direct-when style={{ margin: '0 0 14px', fontSize: 15, fontWeight: 700, color: D.terra }}>
-          {until && +until > +time ? `${formatPlanTime(time, locale).replace(/\s*\S+$/, '')} ${clockRange(roundToQuarter(time), roundToQuarter(until), locale)}` : timeOf(time)}{duration && !(until && +until > +time) ? ` · ${durationOf(duration)}` : ''}
+          {until && +until > +time ? `${formatPlanTime(time, locale).replace(/\s*\S+$/, '')} ${clockRange(roundToQuarter(time), roundToQuarter(until), locale)}` : timeOf(time)}{duration && !(until && +until > +time) ? ` · ${durationOf(duration)}` : ''}{early && at !== undefined && <span data-not-yet>{` · ${notYetIn(at, clockNow(), locale)}`}</span>}
           {overviewNote && !noteClosedOnly && <span data-direct-note style={{ display: 'block', marginTop: 4, fontWeight: 400, color: D.terra, lineHeight: 1.5 }}>{overviewNote}</span>}
           {done && doneAt && doneStated && <span style={{ display: 'block', marginTop: 4, fontWeight: 400, color: D.sage }}>{fr ? 'Terminé' : 'Done'} · {finishLeadH ? clockRange(new Date(doneAt), new Date(doneAt + Math.round(finishLeadH * 3600000)), locale) : formatClock(new Date(doneAt), locale)}</span>}
         </p>}
@@ -681,7 +681,6 @@ function StepCard({
         {overview && <span aria-hidden="true">{'›'}</span>}
       </TitleContainer>}
       {open && <div id={`bake-step-${number}`} style={{ padding: direct ? '0 0 20px' : overview ? (line ? '0 4px 20px 0' : '0 20px 20px') : '0 0 20px' }}>
-        {early && at !== undefined && <p data-not-yet style={{ margin: '0 0 10px', fontSize: 15, color: D.ash }}>{notYetLine(at, clockNow(), locale)}</p>}
         {preview && <p style={{color:D.smoke,fontSize:12}}>{fr ? 'Aperçu — votre progression ne change pas.' : 'Preview — your progress stays unchanged.'}</p>}
         {done && doneAt && onDoneTimeChange && <DoneTimeEditor at={doneAt} fr={fr} stated={doneStated} onChange={onDoneTimeChange}/>}
         {lateHere && lateAsk === null && at !== undefined && onDoneAt && <div data-late-question><p style={{ margin: '0 0 8px', fontSize: 16, fontWeight: 700, color: D.char }}>{lateQuestion}</p>

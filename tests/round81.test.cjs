@@ -109,3 +109,9 @@ test('3: one sentence per fact: the floor check is the Bake step\'s launch condi
   a.match(c,/\.filter\(\(_, index\) => !\(ovenType === 'steam_oven' && index === 1 && preheatTimed\)\)/);
   a.match(en.bakeGuide.preheat.steam.steps[1].bold,/^Allow full preheat/);
 });
+
+test('coordinator: the countdown joins the step\'s time line; its time is said once',()=>{
+  const c=code(guide);
+  a.match(c,/\{early && at !== undefined && <span data-not-yet>\{` · \$\{notYetIn\(at, clockNow\(\), locale\)\}`\}<\/span>\}/);
+  a.doesNotMatch(c,/<p data-not-yet/);a.doesNotMatch(c,/Not yet: at|Pas encore : à/);
+});

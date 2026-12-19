@@ -89,7 +89,8 @@ for(const lang of ['en','fr']){
    await expect(page.locator('[data-direct-oven]:visible')).toHaveCount(0);
    // 11: the tray and its oil on the spread step. 4: "Not yet" on the quarter grid.
    await expect(openStep(page).locator('[data-tray-size]')).toContainText(L(/^Tray about \d+ × \d+ cm \(\d+ × \d+ in\) · oil it with about \d tbsp olive oil/,/^Plaque d’environ \d+ × \d+ cm/));
-   await expect(openStep(page).locator('[data-not-yet]')).toContainText(/:(00|15|30|45)|h(00|15|30|45)/);
+   // Round 81: the countdown sits on the step's time line, which carries the quarter-grid time.
+   await expect(openStep(page).locator('[data-direct-when]:has([data-not-yet])')).toContainText(/:(00|15|30|45)|h(00|15|30|45)/);
    // Round 61 (5): the open card is the next step: within the hour, not yet due, the button stays the way on (a "Go to"
    // the open card did nothing); once due it is that card's own "Step done".
    await reopenAt(page,SGT('2026-12-12T08:45'),fr);

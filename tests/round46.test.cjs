@@ -87,7 +87,9 @@ test('B: Preparation opens steps in place on the rail; "Next step: X ↓" never 
   // Round 76 (A): one line; the time stays to the last (`end`); the accessible name keeps the whole step.
   // Round 81, retired: the section footer of rounds 46–76 (the code this pinned) is gone; Preparation (round 78) and Baking & serving (round 81) are direct guides, their bar is ‹ Previous / Next ›. assert.match(guide, /<FitCta lines=\{1\} full=\{full\} short=\{short\} shorter=\{when \? `\$\{barStepTitle\(title\)\} · \$\{when\} ↓` : `\$\{lead\}\$\{colon\}\$\{barStepTitle\(title\)\} ↓`\} bare=\{when \? `\$\{barStepTitle\(title\)\} ↓` : undefined\} last=\{when \? `\$\{dueNow \? lead : \(l === 'fr' \? 'Étape suivante' : 'Next step'\)\} ↓` : undefined\} name=\{`\$\{lead\}\$\{colon\}\$\{target\.title\}\$\{when \? ` · \$\{when\}` : ''\}`\} onClick=\{\(\) => \{ foldScrollRef\.current = foldId; if \(openHereTarget && !foldId\) \{ document\.getElementById\(`bake-step-\$\{go\}`\)\?\.scrollIntoView\(\{ block: 'start' \}\); return; \} navigateGuideStep\(go\); \}\}/); // round 50 (3), round 52 (1); round 65: an open card is scrolled to
   assert.match(guide, /!held && !lateHere && \(action \?\? !passive\) && lateAsk === null && !earlyAsk && <label data-step-done/); // round 50 (4)
-  assert.match(guide, /return fr \? `Pas encore : à \$\{when\}, dans \$\{left\}` : `Not yet: at \$\{when\}, in \$\{left\}`;/);
+  // Round 81 (coordinator): the countdown joins the step's time line ("· in 24 h 15"); no second "Not yet: at <time>".
+  assert.match(guide, /return locale === 'fr' \? `dans \$\{left\}` : `in \$\{left\}`;/);
+  assert.doesNotMatch(guide.split('\n').filter(l=>!/^\s*(\/\/|\*|\/\*)/.test(l)).join('\n'), /Not yet: at|Pas encore : à/);
   // A wait is never the step that opens; the next thing to do opens when due within 30 minutes.
   // Round 47 (6a): a late timed step (its question on it) comes first.
   assert.match(guide, /const step = lateTimedStep \|\| \(guideMark \? \(markAction \? guideMark\.step : nextActionStep && !nextActionStep\.cooking \? nextActionStep\.step : 0\)/);

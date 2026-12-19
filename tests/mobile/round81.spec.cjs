@@ -45,6 +45,11 @@ async function spare(row){const r=await row.evaluate(el=>{let used=0;const kids=
  return {used:used*1.1+(kids.length-1)*parseFloat(getComputedStyle(el).columnGap||'0'),box:el.clientWidth};});expect(r.used).toBeLessThanOrEqual(r.box+0.5);}
 async function noOverflow(page){expect(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth)).toBe(true);}
 async function targets(page){for(const b of await bar(page).locator('button').all())expect((await b.boundingBox()).height).toBeGreaterThanOrEqual(44);}
+/** The time line's first row holds the time, its length and the countdown on one line, unclipped (a long span may wrap). */
+async function timeLine(loc){const r=await loc.evaluate(el=>{const n=el.querySelector('[data-not-yet]');const rects=n?[...n.getClientRects()].filter(x=>x.width>0):[];
+ const range=document.createRange();range.setStart(el.firstChild,0);range.setEnd(el.firstChild,1);const first=range.getBoundingClientRect();
+ return {clip:el.scrollWidth>el.clientWidth+1,rows:rects.length,same:rects.length?Math.abs(rects[0].top-first.top)<4:false};});
+ expect(r.clip).toBe(false);return r;}
 const SHOTS=process.env.R81_SHOTS;
 async function shot(page,name){if(SHOTS&&page.viewportSize().width===390)await page.screenshot({path:path.join(SHOTS,name+'.png')});}
 
@@ -63,6 +68,10 @@ for(const lang of ['en','fr']){
   while(await bar(page).locator('[data-step-next]').count()){await bar(page).locator('[data-step-next]').tap();titles.push((await title(page).textContent()).trim());}
   expect(titles).not.toContain(PREHEAT);expect(titles).not.toContain(BAKE);
   expect(titles[titles.length-1]).toBe(TAKEOUT);
+  // Its time line carries the countdown once ("Fri 5:15pm · 2 h 15 · in 22 h 45"), no "Not yet" sentence.
+  await expect(step(page).locator('[data-direct-when]')).toContainText(L('Fri 5:15pm · 2 h 15 · in 22 h 45','ven. 17h15 · 2 h 15 · dans 22 h 45'));
+  await expect(step(page)).not.toContainText(L('Not yet','Pas encore'));
+  {const r=await timeLine(step(page).locator('[data-direct-when]'));expect(r.rows).toBe(1);expect(r.same).toBe(true);}
   // Its green line names the preheat; its brown button leads on to Baking & serving.
   await expect(step(page).locator('[data-direct-next]')).toContainText(L('Next · 6:45pm · Preheat the oven','Ensuite · 18h45 · Préchauffer le four'));
   const oven=bar(page).locator('[data-direct-oven]');
@@ -89,6 +98,10 @@ for(const lang of ['en','fr']){
   await expect(bar(page).locator('[data-cook-pizzas],[data-guide-rate]')).toHaveCount(0);
   await expect(bar(page).locator('[data-step-prev]')).toHaveText(L('‹ Previous step','‹ Précédente'));
   await expect(page.locator('.bh-step-actions:visible [data-guide-next]')).toHaveCount(0);
+  // The bake's span with its countdown ("Fri 7:30–8:30pm · in 25 h") may wrap at 320 px, never clip.
+  await expect(step(page).locator('[data-direct-when] [data-not-yet]')).toHaveText(L(' · in 25 h',' · dans 25 h'));
+  await timeLine(step(page).locator('[data-direct-when]'));
+  await expect(step(page)).not.toContainText(L('Not yet','Pas encore'));
   // The floor check said once, as the launch condition (a home oven here: the standard steps).
   await expect(step(page)).not.toContainText(L('one last time','une dernière fois'));
   await shot(page,`baking-bake-page-${lang}`);
@@ -103,6 +116,10 @@ for(const lang of ['en','fr']){
   await expect(step(page).locator('[data-direct-next]')).toContainText(L('Next · 7:30pm · Bake the pizzas','Ensuite · 19h30 · Cuire les pizzas'));
   // The standard home oven's 45 min preheat: the time line gives it; no "Allow 45 min" beside it, its reason under it.
   await expect(step(page).locator('[data-direct-when]')).toContainText(L('45 min','45 min'));
+  // Coordinator: the step's time once: "Fri 6:45pm · 45 min · in 24 h 15" on its time line, no "Not yet: at …" sentence.
+  await expect(step(page).locator('[data-direct-when]')).toContainText(L('Fri 6:45pm · 45 min · in 24 h 15','ven. 18h45 · 45 min · dans 24 h 15'));
+  await expect(step(page)).not.toContainText(L('Not yet','Pas encore'));
+  {const r=await timeLine(step(page).locator('[data-direct-when]'));expect(r.rows).toBe(1);expect(r.same).toBe(true);}
   await expect(step(page)).not.toContainText(L('Allow 45 min','Comptez 45 min'));
   await expect(step(page).locator('[data-direct-note]')).toHaveText(L('The tray must hold its heat through each pizza.','La plaque doit garder sa chaleur d’une pizza à l’autre.'));
   for(const loc of [back,bar(page).locator('[data-step-next]'),step(page).locator('[data-prep-status]'),step(page).locator('[data-all-steps]')])await oneLine(loc);
@@ -161,6 +178,7 @@ for(const lang of ['en','fr']){
   await boot(page,{at:SGT('2026-12-18T18:50'),lang});
   await expect(title(page)).toHaveText(PREHEAT,{timeout:20000});
   await expect(step(page).locator('[data-prep-status]')).toHaveText(L('Now','Maintenant'));
+  await expect(step(page).locator('[data-not-yet]')).toHaveCount(0); // due: the status word says Now, no countdown
   // Preparation then the bar's Baking & serving: the due step again.
   await toSection(page,fr?/^Préparation/:/^Preparation/);
   await expect(title(page)).not.toHaveText(PREHEAT);
