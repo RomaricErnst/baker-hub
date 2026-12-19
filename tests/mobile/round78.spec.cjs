@@ -147,6 +147,12 @@ for(const lang of ['en','fr']){
   await expect(title(page)).toHaveText(L('Take the dough out of the fridge','Sortir les pâtons'));
   expect(Math.abs(await page.evaluate(()=>window.scrollY)-y)).toBeLessThanOrEqual(2);
   await expect(step(page).locator('[data-all-steps]')).toBeFocused();
+  // A click that does not focus the button (WebKit's tap): the focus still returns to it, not to the page.
+  await page.evaluate(()=>document.activeElement?.blur());
+  await step(page).locator('[data-all-steps]').evaluate(b=>b.click());await expect(sheet).toBeVisible();
+  await sheet.getByRole('button',{name:L('Close','Fermer')}).evaluate(b=>b.click());await expect(sheet).toHaveCount(0);
+  await expect(step(page).locator('[data-all-steps]')).toBeFocused();
+  expect(Math.abs(await page.evaluate(()=>window.scrollY)-y)).toBeLessThanOrEqual(2);
   // Escape and the browser's Back close it too; the page stays.
   await step(page).locator('[data-all-steps]').tap();await expect(sheet).toBeVisible();
   await page.keyboard.press('Escape');await expect(sheet).toHaveCount(0);

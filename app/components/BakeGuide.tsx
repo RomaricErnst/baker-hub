@@ -419,7 +419,7 @@ const PrepLineCtx = createContext<Map<number, PrepLineInfo> | null>(null);
 /** Round 78 (owner, 19 Dec 2026): Preparation is a direct guide. One step fills the page: a status line ("Preview", "Now",
  *  "Ahead", "Done", else no word) with "All steps ›" beside it, the title, its day and time, the step's own content, then
  *  the way back to the due step when reading another and one green line naming the next outstanding timed action. */
-interface DirectInfo { status: DirectStatus; onAllSteps: () => void; after?: ReactNode }
+interface DirectInfo { status: DirectStatus; onAllSteps: (opener: HTMLElement) => void; after?: ReactNode }
 export const directStatusWord = (status: DirectStatus, fr: boolean): string => status === 'preview' ? (fr ? 'Aperçu' : 'Preview')
   : status === 'now' ? (fr ? 'Maintenant' : 'Now') : status === 'ahead' ? (fr ? 'En avance' : 'Ahead') : status === 'done' ? (fr ? 'Fait' : 'Done') : '';
 /** The wall clock, read where the guide renders its marks (the guide re-renders each minute). */
@@ -645,7 +645,7 @@ function StepCard({
       {direct ? (open ? <div data-direct-head>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, minHeight: 44 }}>
           <span data-prep-status={direct.status ?? 'plain'} data-prep-state={direct.status === 'preview' ? 'preview' : 'live'} style={{ fontSize: 15, fontWeight: 700, color: D.terra, whiteSpace: 'nowrap' }}>{directStatusWord(direct.status, fr)}</span>
-          <button type="button" data-all-steps aria-haspopup="dialog" onClick={direct.onAllSteps} style={{ minHeight: 44, padding: '10px 0', border: 0, background: 'transparent', font: 'inherit', fontSize: 15, color: D.terra, textDecoration: 'underline', textUnderlineOffset: 3, cursor: 'pointer', whiteSpace: 'nowrap' }}>{fr ? 'Toutes les étapes ›' : 'All steps ›'}</button>
+          <button type="button" data-all-steps aria-haspopup="dialog" onClick={event => direct.onAllSteps(event.currentTarget)} style={{ minHeight: 44, padding: '10px 0', border: 0, background: 'transparent', font: 'inherit', fontSize: 15, color: D.terra, textDecoration: 'underline', textUnderlineOffset: 3, cursor: 'pointer', whiteSpace: 'nowrap' }}>{fr ? 'Toutes les étapes ›' : 'All steps ›'}</button>
         </div>
         <h2 id={`bh-step-title-${number}`} data-direct-title tabIndex={-1} className="bh-direct-title" style={{ margin: '2px 0 4px', fontFamily: 'var(--font-display, Georgia, serif)', fontSize: 28, fontWeight: 700, lineHeight: 1.15, letterSpacing: '-.015em', color: D.char }}>{title}</h2>
         {time && <p data-direct-when style={{ margin: '0 0 14px', fontSize: 15, fontWeight: 700, color: D.terra }}>
@@ -1113,15 +1113,19 @@ interface SheetRow { n: number; at: number; title: string; done: boolean; folds:
  *  keeps its step and scroll. Day headings, one row per step (time, title, its folds), the waits between rows as quiet
  *  lines; marks: done (the tick), the due step ("Now") and the step being read ("Reading"), each on its own. A row opens
  *  its step. Its top holds the plan's summary links (Adjust timing, Add to my calendar, the clash line) and the start. */
-function AllStepsSheet({ fr, locale, rows, reading, due, dueNow, subtitle, summary, onPick, onClose }: {
+function AllStepsSheet({ fr, locale, rows, reading, due, dueNow, subtitle, summary, onPick, onClose, openedBy }: {
   fr: boolean; locale: string; rows: SheetRow[]; reading: number; due: number; dueNow: boolean; subtitle: ReactNode; summary?: ReactNode;
+  /** The control that opened the sheet: WebKit does not focus a tapped button, so the focus at open can be the body. */
+  openedBy?: HTMLElement | null;
   onPick: (n: number) => void; onClose: () => void;
 }) {
   const panel = useRef<HTMLDivElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
   const closeNow = useRef(onClose); closeNow.current = onClose;
+  const openedByAtOpen = useRef(openedBy);
   useEffect(() => {
-    const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const active = document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : null;
+    const opener = openedByAtOpen.current ?? active;
     const scrollY = window.scrollY;
     // The browser's Back closes the sheet: one history entry while it is open, taken back by any other close.
     let popped = false;
@@ -2131,6 +2135,7 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
   // The step shown is the step kept: a fallback (nothing chosen yet) is pinned at once, so the clock never moves the page.
   useEffect(() => { if (directPrep && active && loadedProgressKey === progressKey && readStep > 0 && openRow !== readStep) keepRead(readStep); });
   const [sheetOpen, setSheetOpen] = useState(false);
+  const [sheetOpener, setSheetOpener] = useState<HTMLElement | null>(null);
   useEffect(() => { if (!active || !directPrep) setSheetOpen(false); }, [active, directPrep]);
   const directStatus = (s: number): DirectStatus => directStatusOf({ step: s, order: prepOrder, done: stepIsDone(s), preview: guidePreview, due: directDue, dueNow: dueIsNow });
   const onDay = (at: number, ref: number, exact = false) => { const d = new Date(exact ? at : Math.round(at / 900000) * 900000);
@@ -2210,7 +2215,7 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
     return <>{back}{forward}</>;
   };
   const allStepsSheet = directPrep && active && sheetOpen ? <AllStepsSheet fr={l === 'fr'} locale={l} rows={sheetRows()} reading={readStep} due={directDue} dueNow={dueIsNow}
-    subtitle={sheetSubtitle} summary={sheetSummary} onClose={() => setSheetOpen(false)} onPick={n => { setSheetOpen(false); goDirect(n); }} /> : null;
+    subtitle={sheetSubtitle} summary={sheetSummary} openedBy={sheetOpener} onClose={() => setSheetOpen(false)} onPick={n => { setSheetOpen(false); goDirect(n); }} /> : null;
 
   let stepNum = 0;
   let lastStep = 0;
@@ -2257,7 +2262,7 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
       // one, except a first step due within 30 minutes, whose instructions are needed now.
       // That step is the one the bar names when it is a Preparation step (17 Nov 2026 retention round 2).
       open: directPrep ? s === readStep && shownInList : currentStep === s || (currentStep === 0 && shownInList && overviewOpens(s)),
-      direct: directPrep && shownInList ? { status: directStatus(s), onAllSteps: () => setSheetOpen(true), after: s === readStep ? directAfter(s) : undefined } : undefined,
+      direct: directPrep && shownInList ? { status: directStatus(s), onAllSteps: (opener: HTMLElement) => { setSheetOpener(opener); setSheetOpen(true); }, after: s === readStep ? directAfter(s) : undefined } : undefined,
       done: actionDone,
       // Round 47 (5): a closed row done or behind the clock folds to one line; only the current step is open.
       lateQuestion: phase === 'preparation' ? (starterFeed ? (l === 'fr' ? 'Avez-vous rafraîchi le levain ?' : 'Have you fed the starter?') : mixing && onMixComplete ? (l === 'fr' ? 'Avez-vous pétri la pâte ?' : 'Have you mixed the dough?') : firstAction ? (prefermentType === 'biga' ? (l === 'fr' ? 'Avez-vous préparé la biga ?' : 'Have you made the biga?') : (l === 'fr' ? 'Avez-vous préparé le poolish ?' : 'Have you made the poolish?')) : undefined) : undefined,
