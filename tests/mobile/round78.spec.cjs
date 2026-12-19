@@ -125,7 +125,9 @@ for(const lang of ['en','fr']){
   expect(await recorded(page)).toBe(before);
   // All steps: Reading on the take-out, Now on the shaping; a dialog; Close restores the step and its scroll.
   // A small scroll that keeps the link clear of the sticky bars (a tap under them would scroll the page first).
-  await page.mouse.move(150,300);await page.mouse.wheel(0,30);await page.waitForTimeout(300);
+  // Mobile WebKit has no mouse wheel: mark the reader's first scroll (usePageTop, round71.spec), then scroll by script.
+  await page.evaluate(()=>window.dispatchEvent(new Event('touchmove')));
+  await page.evaluate(()=>window.scrollBy(0,30));await page.waitForTimeout(300);
   const y=await page.evaluate(()=>window.scrollY);expect(y).toBeGreaterThan(0);
   await step(page).locator('[data-all-steps]').tap();
   const sheet=page.getByRole('dialog',{name:L('All steps','Toutes les étapes')});

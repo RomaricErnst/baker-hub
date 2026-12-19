@@ -37,9 +37,11 @@ const SUBTITLES:Record<string,{en:string;fr:string}> = {
  * into The basics and Customize and only the group you are in is open. Replaces the step link
  * ("Where you are") and the Sections dropdown; Menu keeps the app.
  */
-export default function BakeNavigator({active,fr,onChange,top=0,recipeMeal,contextLabel,stepLabel,steps,recipeReady=true,summary,nextStep,headline,bakeTimeSet=false,line}:{
+export default function BakeNavigator({active,fr,onChange,top=0,recipeMeal,contextLabel,stepLabel,steps,recipeReady=true,summary,nextStep,headline,bakeTimeSet=false,line,lineAlone=false}:{
   /** Round 43: once the plan has started, the bake-day Bake Line under the bar (Preparation and Baking & serving). */
   line?:ReactNode;
+  /** Round 78: Preparation's bar may name the bake rather than a step (the green line names it); the strip stays. */
+  lineAlone?:boolean;
   contextLabel?:string;active:BakeDestination;fr:boolean;onChange:(destination:BakeDestination)=>void;top?:number;
   recipeMeal?:{label:string;recipeLabel?:string;pizza?:boolean;active:boolean;selected:boolean;chosen?:string;onChoose:()=>void};
   /** The setup step on screen, shown after the section name. */
@@ -175,7 +177,7 @@ export default function BakeNavigator({active,fr,onChange,top=0,recipeMeal,conte
       <span className="bh-visually-hidden">{fr?' · voir toute la fournée':' · see your whole bake'}</span>
     </button>
     {/* Round 46 (C): the strip is a glance; a tap opens "Your bake" as the bar does (the bar is the accessible control). */}
-    {next&&line&&<div data-navigator-line className="bh-navigator-bake-line" onClick={()=>trigger.current?.click()} style={{cursor:'pointer'}}>{line}</div>}
+    {(next||lineAlone)&&line&&<div data-navigator-line className="bh-navigator-bake-line" onClick={()=>trigger.current?.click()} style={{cursor:'pointer'}}>{line}</div>}
     {open&&createPortal(<>
       <div className="bh-journey-scrim" onClick={()=>setOpen(false)}/>
       <div ref={sheet} role="dialog" aria-modal="true" aria-label={fr?'Votre fournée':'Your bake'} tabIndex={-1} className="bh-journey-sheet"
