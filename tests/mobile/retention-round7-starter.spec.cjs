@@ -173,7 +173,10 @@ test.describe('one jar, two bakes (London)',()=>{
   await preparation(page);
   // Its own Thursday 8:30pm feed is the campagne's to do: planned once, the jar's (round 8, S6: the bake that follows
   // shows the jar's own steps, so one Thursday feed, the campagne's, at its time); its pre-mix feed is the campagne's.
-  await expect(page.getByRole('button',{name:/^Feed the starter/})).toHaveCount(1); // round 66: every planned feed is "Feed the starter"
+  // Round 78: the steps are the rows of "All steps".
+  await page.locator('section[data-direct-step]:visible [data-all-steps]').tap();
+  await expect(page.getByRole('dialog').locator('[data-sheet-row]').filter({hasText:/Feed the starter/})).toHaveCount(1); // round 66: every planned feed is "Feed the starter"
+  await page.keyboard.press('Escape');
   await openFinalFeed(page,'8:15am'); // round 66: the feed before mixing is "Final feed"
   // Round 72 (2): the shared feed's step gives the Recipe's destination list (each dough, then the jar), not "… g for …".
   const line=page.locator('[data-starter-amount]').filter({visible:true});

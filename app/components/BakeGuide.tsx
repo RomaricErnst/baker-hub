@@ -622,7 +622,7 @@ function StepCard({
   // are plain rows; a tick only for a recorded completion (`done`). It follows `mark`, which reads state (guideMark).
   const nextAction = overview && !!mark && !done && !passive;
   return (
-    <section ref={divRef} data-guide-step={number} data-guide-phase={stepPhase} data-guide-title={title} data-guide-done={done ? 'true' : undefined} data-guide-anchor={anchor ? 'true' : undefined} data-guide-action={(action ?? !passive) ? 'true' : undefined} data-guide-mark={overview ? mark : undefined} hidden={hidden} tabIndex={-1} aria-label={direct ? undefined : `${title} · ${fr ? 'Étape' : 'Step'} ${displayNumber}`} aria-labelledby={direct ? `bake-step-title-${number}` : undefined} data-direct-step={direct ? 'true' : undefined} style={{ display: !hidden && (open || (overview && !direct)) ? undefined : 'none', background: D.warm, borderRadius: 0,
+    <section ref={divRef} data-guide-step={number} data-guide-phase={stepPhase} data-guide-title={title} data-guide-done={done ? 'true' : undefined} data-guide-anchor={anchor ? 'true' : undefined} data-guide-action={(action ?? !passive) ? 'true' : undefined} data-guide-mark={overview ? mark : undefined} hidden={hidden} tabIndex={-1} aria-label={direct ? undefined : `${title} · ${fr ? 'Étape' : 'Step'} ${displayNumber}`} aria-labelledby={direct ? `bh-step-title-${number}` : undefined} data-direct-step={direct ? 'true' : undefined} style={{ display: !hidden && (open || (overview && !direct)) ? undefined : 'none', background: D.warm, borderRadius: 0,
       // Longhands only: the bottom border changes with the overview, and a shorthand beside it makes React warn.
       borderTop: 'none', borderLeft: 'none', borderRight: 'none', borderBottom: overview && !line && !direct ? `1px solid ${D.border}` : 'none', scrollMarginTop: 140 }}>
       {line?.day && <div data-line-day style={{ display: 'flex', alignItems: 'stretch' }}>
@@ -647,7 +647,7 @@ function StepCard({
           <span data-prep-status={direct.status ?? 'plain'} data-prep-state={direct.status === 'preview' ? 'preview' : 'live'} style={{ fontSize: 15, fontWeight: 700, color: D.terra, whiteSpace: 'nowrap' }}>{directStatusWord(direct.status, fr)}</span>
           <button type="button" data-all-steps aria-haspopup="dialog" onClick={direct.onAllSteps} style={{ minHeight: 44, padding: '10px 0', border: 0, background: 'transparent', font: 'inherit', fontSize: 15, color: D.terra, textDecoration: 'underline', textUnderlineOffset: 3, cursor: 'pointer', whiteSpace: 'nowrap' }}>{fr ? 'Toutes les étapes ›' : 'All steps ›'}</button>
         </div>
-        <h2 id={`bake-step-title-${number}`} data-direct-title tabIndex={-1} className="bh-direct-title" style={{ margin: '2px 0 4px', fontFamily: 'var(--font-display, Georgia, serif)', fontSize: 28, fontWeight: 700, lineHeight: 1.15, letterSpacing: '-.015em', color: D.char }}>{title}</h2>
+        <h2 id={`bh-step-title-${number}`} data-direct-title tabIndex={-1} className="bh-direct-title" style={{ margin: '2px 0 4px', fontFamily: 'var(--font-display, Georgia, serif)', fontSize: 28, fontWeight: 700, lineHeight: 1.15, letterSpacing: '-.015em', color: D.char }}>{title}</h2>
         {time && <p data-direct-when style={{ margin: '0 0 14px', fontSize: 15, fontWeight: 700, color: D.terra }}>
           {until && +until > +time ? `${formatPlanTime(time, locale).replace(/\s*\S+$/, '')} ${clockRange(roundToQuarter(time), roundToQuarter(until), locale)}` : timeOf(time)}{duration && !(until && +until > +time) ? ` · ${durationOf(duration)}` : ''}
           {overviewNote && !noteClosedOnly && <span data-direct-note style={{ display: 'block', marginTop: 4, fontWeight: 400, color: D.terra, lineHeight: 1.5 }}>{overviewNote}</span>}
@@ -1125,7 +1125,8 @@ function AllStepsSheet({ fr, locale, rows, reading, due, dueNow, subtitle, summa
     const scrollY = window.scrollY;
     // The browser's Back closes the sheet: one history entry while it is open, taken back by any other close.
     let popped = false;
-    try { history.pushState({ ...(history.state ?? {}), bhAllSteps: true }, ''); } catch {}
+    const token = Date.now();
+    try { history.pushState({ ...(history.state ?? {}), bhAllSteps: token }, ''); } catch {}
     const onPop = () => { popped = true; closeNow.current(); };
     window.addEventListener('popstate', onPop);
     closeRef.current?.focus({ preventScroll: true });
@@ -1137,7 +1138,9 @@ function AllStepsSheet({ fr, locale, rows, reading, due, dueNow, subtitle, summa
       window.removeEventListener('popstate', onPop);
       const restore = () => { if (Math.abs(window.scrollY - scrollY) > 1) window.scrollTo({ top: scrollY, behavior: 'instant' }); };
       // The page keeps its place, also once the history entry taken back has popped.
-      if (!popped && history.state?.bhAllSteps) { const once = () => { window.removeEventListener('popstate', once); requestAnimationFrame(restore); };
+      // Only the sheet's own entry is taken back: a close caused by leaving for another section (Adjust timing opens the
+      // Recipe's editor) keeps the page's new entry.
+      if (!popped && history.state?.bhAllSteps === token) { const once = () => { window.removeEventListener('popstate', once); requestAnimationFrame(restore); };
         window.addEventListener('popstate', once); try { history.back(); } catch { window.removeEventListener('popstate', once); } }
       restore(); requestAnimationFrame(restore);
       if (opener && document.contains(opener) && !opener.closest('[hidden]') && opener.offsetParent !== null) opener.focus({ preventScroll: true });

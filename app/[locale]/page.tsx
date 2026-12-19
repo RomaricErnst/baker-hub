@@ -3796,7 +3796,7 @@ export default function Home() {
     if(encoded===navigationHistory.current)return;
     if(navigationHistory.current===null||replayingNavigation.current){
       history.replaceState({...history.state,bakerNavigation:value},'');
-    }else history.pushState({...history.state,bakerNavigation:value},'');
+    }else history.pushState({...history.state,bhAllSteps:undefined,bakerNavigation:value},''); // round 78: a sheet's entry is not carried
     navigationHistory.current=encoded;replayingNavigation.current=false;
   // scheduleRestoreRevision: a restored bake records its entry once restoring ends,
   // so a reload before any further navigation still knows which destination it was on.

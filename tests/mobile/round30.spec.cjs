@@ -125,7 +125,9 @@ for(const lang of ['en','fr']){
    await noCut(page,'preparation');
    await page.screenshot({path:test.info().outputPath(`r30-pizza-prep-${lang}.png`)});
    for(const at of ['2026-12-01T17:20','2026-12-02T06:00','2026-12-02T16:00','2026-12-02T18:20']){await reopenAt(page,SGT(at));await noCut(page,'preparation @'+at);}
-   await bar(page).getByRole('button').last().tap();
+   // Round 78: the bar's forward reads the next step; the last step (or the menu) leads to Baking & serving.
+   for(let i=0;i<12&&!(await page.locator('[data-direct-oven]:visible').count());i++)await page.locator('.bh-direct-bar [data-step-next]').tap();
+   await page.locator('[data-direct-oven]').tap();
    await expect(page.locator('.bh-navigator-current')).toContainText(L('Baking & serving','Cuisson & service'));
    await noCut(page,'baking & serving');
   });

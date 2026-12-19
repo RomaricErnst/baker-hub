@@ -75,20 +75,23 @@ for(const lang of ['en','fr']){
    await toSection(page,L(/^Preparation/,/^Préparation/));
    // 1: before the first step: the step's name and time. Round 60 (a): more than an hour ahead the bar names them and the
    // one brown button goes on to Baking & serving; within the hour the button names them ("Go to: …").
-   const next=page.locator('[data-prep-next]:visible');
+   // Round 78: the direct guide: the bar's "Next step ›" reads the steps in order; the start is the sheet's line.
+   const next=page.locator('.bh-direct-bar [data-step-next]');
    // Round 61 (7): Start Dough is on a later day (Friday), so the button names it with its day, not the way on.
    // Round 70 (A): before the first step Preparation is a preview; the button pages through the steps.
-   await expect(next).toHaveText(L('Next step ↓','Étape suivante ↓'));
-   await expect(page.locator('[data-prep-state="preview"]')).toHaveText(L('Preview · starts Fri 5:30pm','Aperçu · début ven. 17h30'));
-   await expect(page.locator('[data-to-oven]:visible')).toHaveCount(0);
-   await expect(page.locator('.bh-bake-navigator').first()).toContainText(L(/Start Dough · Fri 5:30pm/,/Pétrir[^·]* · ven\. 17h30/)); // FR: the short name on a phone
+   await expect(next).toHaveText(L('Next step ›','Suivante ›'));
+   await page.locator('section[data-direct-step]:visible [data-all-steps]').tap();
+   await expect(page.locator('[data-sheet-state="preview"]')).toHaveText(L('Preview · starts Fri 5:30pm','Aperçu · début ven. 17h30'));
+   await page.keyboard.press('Escape');
+   await expect(page.locator('[data-direct-oven]:visible')).toHaveCount(0);
+   await expect(page.locator('[data-direct-title]:visible')).toHaveText(L('Start Dough','Pétrir la pâte'));
    const s=await stored(page);
    await reopenAt(page,s.startTime-30*60000,fr);
    // Round 65 (T1): Start Dough's card open here, within the hour: the button still names it ("Go to: …", it scrolls to the
    // card); "Baking & serving" only once every Preparation step is behind or the oven's time has come.
    await expect(openStep(page)).toHaveCount(1);
-   await expect(next).toHaveText(L('Next step ↓','Étape suivante ↓')); // round 70 (A): still a preview 30 min before
-   await expect(page.locator('[data-to-oven]:visible')).toHaveCount(0);
+   await expect(next).toHaveText(L('Next step ›','Suivante ›')); // round 78
+   await expect(page.locator('[data-direct-oven]:visible')).toHaveCount(0);
    // At the mix, tick it; it folds once the clock is past it.
    await reopenAt(page,s.startTime+5*60000,fr);
    await expect(openStep(page)).toHaveCount(1);
@@ -101,12 +104,12 @@ for(const lang of ['en','fr']){
    await expect(openStep(page)).toHaveAttribute('data-guide-title',L('Take the dough out of the fridge','Sortir les pâtons'));
    // Round 65 (T1): its card open and not yet due, the button still names it (the tap scrolls to the card).
    await expect(next).toHaveCount(1);
-   await expect(page.locator('[data-to-oven]:visible')).toHaveCount(0);
-   // 5: steps behind the clock read as one line each.
-   // Round 50 (3): a finished day folds under its header; opened, its steps read as one line each.
-   const day=page.locator('[data-day-fold]:visible');if(await day.count())await day.first().tap();
-   expect(await page.locator('[data-step-folded]:visible').count()).toBeGreaterThan(2);
-   await expect(page.locator('[data-step-folded]:visible').first()).toContainText(L('Done','Terminé'));
+   await expect(page.locator('[data-direct-oven]:visible')).toHaveCount(0);
+   // 5 (round 78): the steps behind are rows of "All steps", the ticked one with its tick.
+   await page.locator('section[data-direct-step]:visible [data-all-steps]').tap();
+   expect(await page.locator('[data-sheet-row]').count()).toBeGreaterThan(2);
+   await expect(page.locator('[data-sheet-row][data-sheet-done]').first()).toBeVisible();
+   await page.keyboard.press('Escape');
    await expect(openStep(page)).toHaveAttribute('data-guide-title',L('Take the dough out of the fridge','Sortir les pâtons'));
    await noOverflow(page);
    expect(errors).toEqual([]);

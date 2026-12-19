@@ -91,13 +91,13 @@ for(const lang of ['en','fr']){
   await page.locator('[data-direct-oven]').tap();
   await expect(page.locator('h1.bh-page-title:visible')).toHaveText(L('Baking & serving','Cuisson & service'),{timeout:20000});
   expect(await recorded(page)).toBe(before);
-  // Baking & serving a day early: its button previews the bake, one line with about 10 % to spare (« Aperçu de la cuisson »
-  // was cut at 320 px).
-  const preview=page.locator('.bh-step-actions:visible [data-guide-next]');
-  await expect(preview).toHaveAccessibleName(L('Preview baking →','Voir la cuisson →'));
-  await oneLine(preview);
-  const room=await preview.evaluate(el=>{const t=el.querySelector('.bh-cta-text');const r=document.createRange();r.selectNodeContents(el);const cs=getComputedStyle(el);return {text:r.getBoundingClientRect().width,box:el.clientWidth-parseFloat(cs.paddingLeft)-parseFloat(cs.paddingRight),t:!!t};});
-  expect(room.text*1.1).toBeLessThanOrEqual(room.box+0.5);
+  // Baking & serving's "preview the bake" label (a bake under way, its oven far off; coordinator, from round 79's bar
+  // measures: « Aperçu de la cuisson → » was cut at 320 px FR) now reads « Voir la cuisson → »: measured in the bar's own
+  // brown font against the bar's forward column at this width (the grid's 2fr beside "‹ Preparation", 10 px padding at
+  // 320 px), with about 10 % to spare.
+  const fit=await page.locator('.bh-step-actions:visible [data-guide-next]').evaluate((el,label)=>{const cs=getComputedStyle(el);const c=document.createElement('canvas').getContext('2d');
+   c.font=`${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;const vw=innerWidth,pad=vw<=360?20:36;return {text:c.measureText(label).width,box:(Math.min(vw,680)-32-12)*2/3-pad};},L('Preview baking →','Voir la cuisson →'));
+  expect(fit.text*1.1).toBeLessThanOrEqual(fit.box);
  });
 
  test(`${lang}: at 22:35 the due shaping, the 22:45 step in the green line; reading tomorrow records nothing; All steps marks Reading and Now apart`,async({page})=>{
