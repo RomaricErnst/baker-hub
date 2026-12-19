@@ -109,18 +109,22 @@ test('cooking phase shows local step numbers while pizza advice leads into one q
  const props={schedule,mixerType:'hand',styleKey:'neapolitan',ovenType:'home_oven_steel',kitchenTemp:22,numItems:4,oil:0,hydration:65,locale:'en',phase:'cooking',onNavigateToPizzaParty:()=>{},pizzasChosen:true};
  const render=()=>renderToStaticMarkup(React.createElement(NextIntlClientProvider,{locale:'en',messages,timeZone:'UTC'},React.createElement(Guide,props)));
  const initial=render();
- assert.match(initial,/aria-label="Preheat the oven · Step 1"/);
- assert.match(initial,/aria-label="Bake the pizzas · Step 2"/);
- const finalSection=initial.split('data-guide-title="Bake the pizzas"')[1];
+ // Round 81: Baking & serving is a direct guide (round 78's): each oven step is a page named by its title, no step number.
+ for(const title of ['Preheat the oven','Bake the pizzas']){
+  const tag=initial.match(new RegExp(`<section[^>]*data-guide-title="${title}"[^>]*>`))[0];
+  assert.match(tag,/data-guide-phase="cooking"/);assert.match(tag,/data-direct-step="true"/);assert.match(tag,/aria-labelledby="bh-step-title-\d+"/);
+  assert.doesNotMatch(tag,/aria-label="[^"]*Step \d/);
+ }
  const globalStep=Number(initial.match(/data-guide-step="(\d+)" data-guide-phase="cooking" data-guide-title="Bake the pizzas"/)[1]);
  assert.ok(globalStep>2,'persisted global step identity is retained');
+ // The last oven page's way on is the pizzas' bake order, on the bar (one brown button); the step's own row is not repeated.
+ assert.match(initial,/<button[^>]*data-cook-pizzas[^>]*aria-label="Bake order: which pizza goes in next\? →"/);
+ assert.equal((initial.match(/data-cook-pizzas/g)||[]).length,1);
  const useState=React.useState;
  try {
-   // Round 60 (a): Baking & serving is a list (its steps start at 0, open in place); the pager is still the step's own
-   // view when one is current, so the first useState(0) (currentStep) opens it.
-   let z=0;React.useState=(value)=>{if(value===0&&++z===1)return useState(globalStep);return useState(value);};
-   const renderOpen=()=>{z=0;return render();};
-   const html=renderOpen();
+   // The step's content, read through the phase-less pager (the same step card): the pager opens the step it is given.
+   const pager=()=>{const {phase,...rest}=props;void phase;React.useState=v=>useState(v===1?globalStep:v);try{return renderToStaticMarkup(React.createElement(NextIntlClientProvider,{locale:'en',messages,timeZone:'UTC'},React.createElement(Guide,rest)));}finally{React.useState=useState;}};
+   const html=pager();
    const pizza=html.split('data-guide-title="Bake the pizzas"')[1].split('</section>')[0];
    // Baking & serving carries no step numbers (16 Nov 2026 design review).
    assert.doesNotMatch(pizza,/Step 2 \/ 2/);
@@ -129,15 +133,14 @@ test('cooking phase shows local step numbers while pizza advice leads into one q
    assert.doesNotMatch(pizza,/Your dough is ready|bh-guide-next/);
    assert.equal((pizza.match(/Start baking the pizzas/g)||[]).length,1);
    props.pizzaActionLabel='Choose my pizzas';props.pizzasChosen=true;
-   assert.ok(renderOpen().includes('Choose my pizzas'),'the handoff label is preserved');
+   assert.ok(pager().includes('Choose my pizzas'),'the handoff label is preserved');
    // Nothing chosen yet: a quiet link instead of the full-width action.
    props.pizzasChosen=false;
-   assert.ok(renderOpen().includes('No toppings planned? Pick pizzas'));
+   assert.ok(pager().includes('No toppings planned? Pick pizzas'));
+   assert.doesNotMatch(render(),/data-cook-pizzas/,'no bake order on the bar without pizzas');
    const ahead=props.schedule;props.schedule=utils.buildSchedule(new Date('2026-09-24T08:00Z'),new Date('2026-09-24T18:00Z'),[],22,60,'hand','neapolitan');
-   assert.ok(!renderOpen().includes('No toppings planned? Pick pizzas'),'not after the bake time');props.schedule=ahead;
+   assert.ok(!pager().includes('No toppings planned? Pick pizzas'),'not after the bake time');props.schedule=ahead;
    props.phase='preparation';
-   let zeroState=0;
-   React.useState=(value)=>{ if(value===0){zeroState++;if(zeroState===1)return useState(1);if(zeroState===2)return useState(globalStep);} return useState(value); };
    const preparation=render().split('data-guide-title="Start Dough"')[1].split('</section>')[0];
    // No step numbers on the cards (CLAUDE.md; 17 Nov 2026 retention round 2).
    assert.doesNotMatch(preparation,/Step \d+ \/ \d+/,'preparation cards carry no step numbers');

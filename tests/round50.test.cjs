@@ -61,7 +61,7 @@ test('5: option cards and See which carry their day; one name per step; Back to 
   assert.match(picker, /\{simpleConflictName\(conflict\.action\)\} · \{optionWhen\(new Date\(Math\.floor\(\+conflict\.action\.at\/900000\)\*900000\)\)\}/);
   assert.match(picker, /preferment: prefermentType==='biga' \? \['Préparer la biga', 'Make Biga'\]/);
   assert.match(read('app/components/ScheduleKeyTimings.tsx'), /\(recommended\)`/);
-  assert.match(guide, /`Now \$\{nowDay\}\$\{formatClock\(new Date\(now\), l\)\} · nothing to do until \$\{until\}`/);
+  // Round 81, retired: the section footer of rounds 46–76 (the code this pinned) is gone; Preparation (round 78) and Baking & serving (round 81) are direct guides, their bar is ‹ Previous / Next ›. assert.match(guide, /`Now \$\{nowDay\}\$\{formatClock\(new Date\(now\), l\)\} · nothing to do until \$\{until\}`/);
 });
 
 test('6: the shopping line in words (round 64: no first step in brackets, the first key time says it)', () => {

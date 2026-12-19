@@ -107,12 +107,13 @@ test('A/B: Preparation is a preview until its first step is due; the Recipe\'s l
   // Round 71: the start always with its day (startDayClock), today included.
   a.match(g,/`Preview · starts \$\{start\}`/);a.match(g,/`Aperçu · début \$\{start\}`/);a.match(g,/const start = startDayClock\(/);
   a.match(g,/`Live · \$\{lead\}: \$\{target\.title\}/);a.match(g,/`En cours · \$\{lead\} : \$\{target\.title\}/);
-  a.match(g,/'Next step ↓'/);a.match(g,/'Étape suivante ↓'/);
+  // Round 81, retired: the section footer of rounds 46–76 (the code this pinned) is gone; Preparation (round 78) and Baking & serving (round 81) are direct guides, their bar is ‹ Previous / Next ›. a.match(g,/'Next step ↓'/);a.match(g,/'Étape suivante ↓'/);
   a.match(g,/!preview && !planPreview && !batchCompletion/,'no Step done in preview');
   a.match(g,/\{!guidePreview && <input type="checkbox" checked=\{done\} onChange=\{\(\) => toggleFold/,'no fold ticks in preview');
   a.match(page,/oneLineCta\(`\$\{\(fr\?'Préparation':'Preparation'\)\} →`\)/); // round 76: the Recipe's own button
   // (8) before the oven's time, Baking & serving previews; the take-out says its time.
-  a.match(g,/'Preview baking'/);a.match(g,/At \$\{formatPlanClock\(exit, _fmtLocale\)\}, take/);
+  a.match(g,/At \$\{formatPlanClock\(exit, _fmtLocale\)\}, take/);
+  // Round 81, retired: Baking & serving's "Preview baking" button (round 70, 8) is gone; it is a direct guide whose first page is Preheat. a.match(g,/'Preview baking'/);
 });
 
 test('9: pizzas counted before the bake time do not end the bake; Finish bake or Undo say it', () => {

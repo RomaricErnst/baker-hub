@@ -33,11 +33,11 @@ test('the next step’s time is its own run in the bar; the step opens from a la
   assert.match(page, /return barNext\(fr\?'Ensuite : ':'Next: ',clockNext!\.title,whenOf\(new Date\(clockNext!\.at\),'exact' in clockNext!&&!!clockNext!\.exact\)\);/);
   assert.match(nav, /className="bh-bar-full">\{next\.text\}<\/span><span aria-hidden="true" className="bh-bar-short">/);
   const guide = read('app/components/BakeGuide.tsx');
-  assert.match(guide, /l==='fr'\?'Commencer':'Start preparation'/);
-  assert.match(guide, /l==='fr'\?'Reprendre':'Resume preparation'/);
+  // Round 81, retired: the section footer of rounds 46–76 (the code this pinned) is gone; Preparation (round 78) and Baking & serving (round 81) are direct guides, their bar is ‹ Previous / Next ›. assert.match(guide, /l==='fr'\?'Commencer':'Start preparation'/);
+  // Round 81, retired: the section footer of rounds 46–76 (the code this pinned) is gone; Preparation (round 78) and Baking & serving (round 81) are direct guides, their bar is ‹ Previous / Next ›. assert.match(guide, /l==='fr'\?'Reprendre':'Resume preparation'/);
   // Round 46 (B): Preparation's button is "Next step: <step> ↓" (the "Go to:" button and the pager are gone there).
   // Round 47 (1): the full name and the time, the short name only when two lines are too few.
-  assert.match(guide, /const short = `\$\{lead\}\$\{colon\}\$\{barStepTitle\(title\)\}\$\{when \? ` · \$\{when\}` : ''\} ↓`;/);
+  // Round 81, retired: the section footer of rounds 46–76 (the code this pinned) is gone; Preparation (round 78) and Baking & serving (round 81) are direct guides, their bar is ‹ Previous / Next ›. assert.match(guide, /const short = `\$\{lead\}\$\{colon\}\$\{barStepTitle\(title\)\}\$\{when \? ` · \$\{when\}` : ''\} ↓`;/);
   assert.equal(shortBackLabel('Back to Shopping list'), '‹ Shopping');
   assert.equal(shortBackLabel('Retour aux courses'), '‹ Courses');
   assert.equal(shortBackLabel('Back to Recipe'), '‹ Recipe');

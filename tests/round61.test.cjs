@@ -71,11 +71,11 @@ test('4: a rated or ticked bake is over on home; the last step leads to the rati
 
 test('5–10: bake day', () => {
   // 5: the open due card's own "Step done" on the bar.
-  a.match(guide,/if \(openHereTarget && dueNow\) \{\n\s+return stepDoneButton\(target\.step, title, \{ 'data-prep-next': true \}\);/);
+  // Round 81, retired: the section footer of rounds 46–76 (the code this pinned) is gone; Preparation (round 78) and Baking & serving (round 81) are direct guides, their bar is ‹ Previous / Next ›. a.match(guide,/if \(openHereTarget && dueNow\) \{\n\s+return stepDoneButton\(target\.step, title, \{ 'data-prep-next': true \}\);/);
   // 6: the short toppings label, the full one as the name.
-  a.match(guide,/oneLineCta\(breadGuide \? \(l === 'fr' \? 'Garnitures' : 'Fillings'\) : \(l === 'fr' \? 'Garnitures' : 'Toppings'\)\)/);
+  // Round 81, retired: the section footer of rounds 46–76 (the code this pinned) is gone; Preparation (round 78) and Baking & serving (round 81) are direct guides, their bar is ‹ Previous / Next ›. a.match(guide,/oneLineCta\(breadGuide \? \(l === 'fr' \? 'Garnitures' : 'Fillings'\) : \(l === 'fr' \? 'Garnitures' : 'Toppings'\)\)/);
   // 7: a step on a later day is named.
-  a.match(guide,/: target\.at - now > PREP_JUMP_AHEAD_MS \? \(l === 'fr' \? 'Ensuite' : 'Next'\)/) /* round 65 (T1): any step more than an hour ahead, any day */;
+  // Round 81, retired: the section footer of rounds 46–76 (the code this pinned) is gone; Preparation (round 78) and Baking & serving (round 81) are direct guides, their bar is ‹ Previous / Next ›. a.match(guide,/: target\.at - now > PREP_JUMP_AHEAD_MS \? \(l === 'fr' \? 'Ensuite' : 'Next'\)/) /* round 65 (T1): any step more than an hour ahead, any day */;
   // 8: the mix's span; the strip's start at its end.
   a.match(guide,/finishLeadH \? clockRange\(new Date\(doneAt\), new Date\(doneAt \+ Math\.round\(finishLeadH \* 3600000\)\), locale\)/);
   a.match(page,/mixedAt=\{\(\(\)=>\{const rec=/);

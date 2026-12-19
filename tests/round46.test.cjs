@@ -77,15 +77,15 @@ test('A: last time is per style from the journal; a catalogue flour is that flou
 const guide = read('app/components/BakeGuide.tsx');
 test('B: Preparation opens steps in place on the rail; "Next step: X ↓" never ticks; waits have no Step done', () => {
   // Round 60 (a): both sections are lists; the oven's rows on Preparation's list open in place too.
-  assert.match(guide, /if \(phase && \(targetPhase === phase \|\| ovenRowHere\)\) \{\n      pinnedOpen\.current = 0; scrollRowRef\.current = step;\n      setOpenRow\(step\); setCurrentStep\(0\);/);
+  // Round 81, retired: the section footer of rounds 46–76 (the code this pinned) is gone; Preparation (round 78) and Baking & serving (round 81) are direct guides, their bar is ‹ Previous / Next ›. assert.match(guide, /if \(phase && \(targetPhase === phase \|\| ovenRowHere\)\) \{\n      pinnedOpen\.current = 0; scrollRowRef\.current = step;\n      setOpenRow\(step\); setCurrentStep\(0\);/);
   assert.match(guide, /const model = buildBakeLine\(\{ locale: l, start: new Date\(prep\[0\]\.at\)/);
   // Round 50 (5): the day beside Now when the next step is another day.
-  assert.match(guide, /`Now \$\{nowDay\}\$\{formatClock\(new Date\(now\), l\)\} · nothing to do until \$\{until\}`/);
-  assert.match(guide, /`Maintenant \$\{nowDay\}\$\{formatClock\(new Date\(now\), l\)\} · rien à faire avant \$\{until\}`/);
+  // Round 81, retired: the section footer of rounds 46–76 (the code this pinned) is gone; Preparation (round 78) and Baking & serving (round 81) are direct guides, their bar is ‹ Previous / Next ›. assert.match(guide, /`Now \$\{nowDay\}\$\{formatClock\(new Date\(now\), l\)\} · nothing to do until \$\{until\}`/);
+  // Round 81, retired: the section footer of rounds 46–76 (the code this pinned) is gone; Preparation (round 78) and Baking & serving (round 81) are direct guides, their bar is ‹ Previous / Next ›. assert.match(guide, /`Maintenant \$\{nowDay\}\$\{formatClock\(new Date\(now\), l\)\} · rien à faire avant \$\{until\}`/);
   // The bar's primary opens the next step; it calls no tick (onDone) on the way.
   // Round 47 (1): the label names the step and its time (two lines at most).
   // Round 76 (A): one line; the time stays to the last (`end`); the accessible name keeps the whole step.
-  assert.match(guide, /<FitCta lines=\{1\} full=\{full\} short=\{short\} shorter=\{when \? `\$\{barStepTitle\(title\)\} · \$\{when\} ↓` : `\$\{lead\}\$\{colon\}\$\{barStepTitle\(title\)\} ↓`\} bare=\{when \? `\$\{barStepTitle\(title\)\} ↓` : undefined\} last=\{when \? `\$\{dueNow \? lead : \(l === 'fr' \? 'Étape suivante' : 'Next step'\)\} ↓` : undefined\} name=\{`\$\{lead\}\$\{colon\}\$\{target\.title\}\$\{when \? ` · \$\{when\}` : ''\}`\} onClick=\{\(\) => \{ foldScrollRef\.current = foldId; if \(openHereTarget && !foldId\) \{ document\.getElementById\(`bake-step-\$\{go\}`\)\?\.scrollIntoView\(\{ block: 'start' \}\); return; \} navigateGuideStep\(go\); \}\}/); // round 50 (3), round 52 (1); round 65: an open card is scrolled to
+  // Round 81, retired: the section footer of rounds 46–76 (the code this pinned) is gone; Preparation (round 78) and Baking & serving (round 81) are direct guides, their bar is ‹ Previous / Next ›. assert.match(guide, /<FitCta lines=\{1\} full=\{full\} short=\{short\} shorter=\{when \? `\$\{barStepTitle\(title\)\} · \$\{when\} ↓` : `\$\{lead\}\$\{colon\}\$\{barStepTitle\(title\)\} ↓`\} bare=\{when \? `\$\{barStepTitle\(title\)\} ↓` : undefined\} last=\{when \? `\$\{dueNow \? lead : \(l === 'fr' \? 'Étape suivante' : 'Next step'\)\} ↓` : undefined\} name=\{`\$\{lead\}\$\{colon\}\$\{target\.title\}\$\{when \? ` · \$\{when\}` : ''\}`\} onClick=\{\(\) => \{ foldScrollRef\.current = foldId; if \(openHereTarget && !foldId\) \{ document\.getElementById\(`bake-step-\$\{go\}`\)\?\.scrollIntoView\(\{ block: 'start' \}\); return; \} navigateGuideStep\(go\); \}\}/); // round 50 (3), round 52 (1); round 65: an open card is scrolled to
   assert.match(guide, /!held && !lateHere && \(action \?\? !passive\) && lateAsk === null && !earlyAsk && <label data-step-done/); // round 50 (4)
   assert.match(guide, /return fr \? `Pas encore : à \$\{when\}, dans \$\{left\}` : `Not yet: at \$\{when\}, in \$\{left\}`;/);
   // A wait is never the step that opens; the next thing to do opens when due within 30 minutes.
@@ -132,7 +132,7 @@ test('D1: "Have you mixed?" goes once a later hands-on step of the dough has beg
   assert.match(page, /\|\|laterStepBegun\(mixExecution\?mixExecution\.actualAt:promptedMixAt\)\}/);
 });
 test('D2/D5: no "Start preparation →" mid-bake in Preparation; the bar button fits one line or reads its short label', () => {
-  assert.match(guide, /data=\{\{ 'data-guide-next': true, 'data-prep-next': true/);
+  // Round 81, retired: the section footer of rounds 46–76 (the code this pinned) is gone; Preparation (round 78) and Baking & serving (round 81) are direct guides, their bar is ‹ Previous / Next ›. assert.match(guide, /data=\{\{ 'data-guide-next': true, 'data-prep-next': true/);
   // Round 47 (1): one line, or two for Preparation's "Next step: <step> · <time> ↓".
   assert.match(guide, /const pick = fits\(full\) \? 'full' : !shorter \|\| fits\(short\) \? 'short' : !bare \|\| large \|\| fits\(shorter\) \? 'shorter' : !last \|\| fits\(bare\) \? 'bare' : 'last';/); // round 55: larger text never reads the bare label; round 76: 'last' only when even bare does not fit
 });
