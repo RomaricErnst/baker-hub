@@ -68,6 +68,8 @@ for(const locale of ['en','fr']){
   await expect(page.locator('[data-entry-night-where="editor"] button')).toHaveCount(0);
   await page.getByRole('button',{name:fr?'Mettre à jour la recette':'Update recipe',exact:true}).last().tap();
   // Update recipe returns to Preparation, which names the kept steps.
+  await page.locator('section[data-direct-step]:visible [data-all-steps]').waitFor({timeout:30000});
+  await page.locator('section[data-direct-step]:visible [data-all-steps]').tap(); // round 78: the night line is in the summary at the top of "All steps"
   const prep=page.locator('[data-entry-night-where="preparation"][data-kept-night]:visible');
   await expect(prep).toHaveCount(1,{timeout:30000});
   await prep.scrollIntoViewIfNeeded();

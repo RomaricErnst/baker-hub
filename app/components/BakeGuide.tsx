@@ -1140,8 +1140,10 @@ function AllStepsSheet({ fr, locale, rows, reading, due, dueNow, subtitle, summa
       // The page keeps its place, also once the history entry taken back has popped.
       // Only the sheet's own entry is taken back: a close caused by leaving for another section (Adjust timing opens the
       // Recipe's editor) keeps the page's new entry.
-      if (!popped && history.state?.bhAllSteps === token) { const once = () => { window.removeEventListener('popstate', once); requestAnimationFrame(restore); };
-        window.addEventListener('popstate', once); try { history.back(); } catch { window.removeEventListener('popstate', once); } }
+      // Checked after the page's own effects of this render: a navigation it pushed means the entry is no longer ours.
+      if (!popped) setTimeout(() => { if (history.state?.bhAllSteps !== token) return;
+        const once = () => { window.removeEventListener('popstate', once); requestAnimationFrame(restore); };
+        window.addEventListener('popstate', once); try { history.back(); } catch { window.removeEventListener('popstate', once); } }, 0);
       restore(); requestAnimationFrame(restore);
       if (opener && document.contains(opener) && !opener.closest('[hidden]') && opener.offsetParent !== null) opener.focus({ preventScroll: true });
     };

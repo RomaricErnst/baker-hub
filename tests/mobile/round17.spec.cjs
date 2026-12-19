@@ -64,9 +64,11 @@ for(const locale of ['en','fr']){
   const a=await stored(page);
   await shot(page,`f1-route-a-${locale}`);
   // The editor's line is the saved plan's: what it named is what Preparation names.
+  if(editorText!==null){await page.locator('section[data-direct-step]:visible [data-all-steps]').tap(); // round 78: the night line is in the summary at the top of "All steps"}
   const prepLine=page.locator('[data-entry-night]:visible p');
   if(editorText!==null)await expect(prepLine.first()).toHaveText(editorText);
   // No step of the saved plan sits in a busy time without being named or covered: no "during a busy time" row.
+  if(editorText!==null)await page.keyboard.press('Escape');
   await page.getByRole('button',{name:/ingrédients|ingredients/i}).first().tap().catch(()=>{});
   await expect(page.locator('[data-plan-busy]:visible')).toHaveCount(0);
   // Route B: the same inputs reached from Fine-tune (the bake already at lunch, 0.14 % typed there).

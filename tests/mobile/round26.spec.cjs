@@ -186,6 +186,7 @@ for(const lang of ['en','fr']){
    // Still in Preparation (never setup).
    await expect(page.locator('[data-preparation-timing]').first()).toBeVisible();
    await shot(page,'b1-adjusted');
+   await page.keyboard.press('Escape'); // round 78: the "All steps" sheet (where Adjust timing is) closes first
    // The recorded mix on the Recipe: "Dough started · time", Change time, and an Undo at least 44 px wide.
    await section(page,fr,fr?'Recette':'Recipe');
    const undo=page.getByRole('button',{name:fr?'Annuler la confirmation':'Undo completion',exact:true}).filter({visible:true});
