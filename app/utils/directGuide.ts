@@ -35,12 +35,14 @@ export function foldHost(steps: readonly { step: number; at: number; action?: bo
 
 /** The green line: the next OUTSTANDING timed action counted from the step being read. First a timed line of that step
  *  not done and not past (`still`), which may be on this same step; once everything in it is done or past, the next
- *  steps' first timed action not done (an action step, or a wait's first fold not done), in the displayed order. */
+ *  steps' first timed action not done (an action step, or a wait's first fold not done), in the displayed order.
+ *  `after` (owner, review-2 p. 3; a bake under way): a line whose time has come is the action at hand, not what is next,
+ *  so only lines after it count ("Ensuite · 22h30 · Diviser et façonner" while the 21:45 fold is due). */
 export function nextOutstanding(o: {
   read: number; order: readonly number[]; steps: ReadonlyMap<number, DirectStep>;
-  lines: (step: number) => readonly DirectLine[]; still: (line: DirectLine) => boolean;
+  lines: (step: number) => readonly DirectLine[]; still: (line: DirectLine) => boolean; after?: number;
 }): DirectTimed | null {
-  const own = o.lines(o.read).filter(line => !line.done && o.still(line)).sort((a, b) => a.at - b.at)[0];
+  const own = o.lines(o.read).filter(line => !line.done && o.still(line) && (o.after === undefined || line.at > o.after)).sort((a, b) => a.at - b.at)[0];
   if (own) return { at: own.at, title: own.title, exact: !!own.exact };
   for (const n of o.order.slice(o.order.indexOf(o.read) + 1)) {
     const st = o.steps.get(n);

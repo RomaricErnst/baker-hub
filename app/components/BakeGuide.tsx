@@ -2152,7 +2152,8 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
     const now = Date.now();
     const actions = clockSteps().filter(st => st.action || st.phase === 'cooking').map(st => st.at);
     const steps = new Map<number, DirectStep>(prepOrder.map(n => [n, { step: n, at: timeOfStep(n), title: titleOfStep(n), action: stepRefs.current[n]?.dataset.guideAction === 'true' || stepPhaseOf(n) === 'cooking', done: stepIsDone(n) }]));
-    return nextOutstanding({ read: s, order: prepOrder, steps, lines: directLines,
+    // Under way (not a preview), a timed line already due is the action at hand: the line names what follows it.
+    return nextOutstanding({ read: s, order: prepOrder, steps, lines: directLines, after: guidePreview ? undefined : now,
       still: line => !line.fold ? now < line.at + RECORDED_ON_PLAN_MS : foldStillDueAt(line.at, now, foldTicks.map(f => f.at), actions, FOLD_LATE_MS) });
   };
   const readNext = directPrep && readStep ? directNext(readStep) : null;

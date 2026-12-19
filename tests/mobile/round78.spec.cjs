@@ -167,7 +167,8 @@ for(const lang of ['en','fr']){
   await boot(page,{at:SGT('2026-12-17T21:45'),lang});
   await toPrep(page,fr);
   await expect(step(page).locator('[data-prep-status]')).toHaveText(L('Now','Maintenant'));
-  await expect(step(page).locator('[data-direct-next]')).toContainText(L('Next · 9:45pm','Ensuite · 21h45'));
+  // Owner (review-2 p. 3): fold 2 is the action at hand, so the green line names what follows it.
+  await expect(step(page).locator('[data-direct-next]')).toContainText(L('Next · 10:30pm · Divide and shape','Ensuite · 22h30 · Diviser et façonner'));
   const fold2=step(page).locator('[data-fold-tick="fold-2"]');
   await expect(fold2).toBeVisible();
   const b=await fold2.boundingBox(),h=page.viewportSize().height;
@@ -179,5 +180,8 @@ for(const lang of ['en','fr']){
   await page.locator('.bh-direct-bar [data-step-next]').tap();
   await expect(title(page)).toHaveText(t);
   expect(await recorded(page)).toBe(before);
+  // Fold 2 ticked: likewise, what follows it.
+  await step(page).locator('[data-fold-tick="fold-2"]').tap();
+  await expect(step(page).locator('[data-direct-next]')).toContainText(L('Next · 10:30pm · Divide and shape','Ensuite · 22h30 · Diviser et façonner'));
  });
 }

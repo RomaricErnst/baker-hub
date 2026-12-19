@@ -27,8 +27,8 @@ const plan=(done={})=>[
 ].map(s=>({...s,done:!!done[s.step]}));
 const order=[1,2,3,4,5,6,7];
 const folds=(done={})=>[{at:at(21.25),title:'Rabat 1',done:!!done.f1,fold:true},{at:at(21.75),title:'Rabat 2',done:!!done.f2,fold:true}];
-const next=(read,now,d={})=>{const steps=new Map(plan(d).map(s=>[s.step,s]));const f=folds(d);
-  return D.nextOutstanding({read,order,steps,lines:n=>n===2?f:[],still:l=>D.foldStillDue(l.at,now,f.map(x=>x.at),plan(d).filter(s=>s.action).map(s=>s.at),3600000)});};
+const next=(read,now,d={},preview=false)=>{const steps=new Map(plan(d).map(s=>[s.step,s]));const f=folds(d);
+  return D.nextOutstanding({read,order,steps,lines:n=>n===2?f:[],after:preview?undefined:now,still:l=>D.foldStillDue(l.at,now,f.map(x=>x.at),plan(d).filter(s=>s.action).map(s=>s.at),3600000)});};
 
 test('From step 5, Previous and Next go to steps 4 and 6; the first has none before, the last none after',()=>{
   a.deepEqual(D.directNeighbours(order,5),{prev:4,next:6});
@@ -43,17 +43,19 @@ test('At 22h35 reading the shaping, the 22h45 action is still the green line; re
   // Recorded refrigeration: tomorrow is next.
   a.equal(next(3,at(22.8),{4:true}).title,'Sortir les pâtons');
   // Preview from the mix: the first fold (waits are not actions; their folds are).
-  a.equal(next(1,at(18.5)).title,'Rabat 1');
+  a.equal(next(1,at(18.5),{},true).title,'Rabat 1');
   // During a rest, reading the preheat: the bake.
   a.equal(next(6,at(24+10)).title,'Cuire les pizzas');
   a.equal(next(7,at(24+10)),null);
 });
 
-test('Inside the rise, the green line points to the first fold not done and not past, on this same step',()=>{
-  a.equal(next(2,at(21.5)).title,'Rabat 1');                 // fold 1 at 21:15 unticked, still current until 21:45
+test('Inside the rise, the green line names what follows the action at hand, on this step or the next',()=>{
+  // Owner (review-2 p. 3): a fold whose time has come is the action at hand; the line names what follows it.
+  a.equal(next(2,at(21.5)).title,'Rabat 2');                 // fold 1 (21:15) under way: the next fold, on this same step
   a.equal(next(2,at(21.5),{f1:true}).title,'Rabat 2');
-  a.equal(next(2,at(21.8)).title,'Rabat 2');                 // fold 1 is past once fold 2's time comes
-  a.equal(next(2,at(22.6),{f2:true}).title,'Diviser et façonner'); // everything done or past: the next step
+  a.equal(next(2,at(21.75)).title,'Diviser et façonner');    // 21:45, fold 2 due: what follows it
+  a.equal(next(2,at(21.8),{f2:true}).title,'Diviser et façonner'); // fold 2 ticked, likewise
+  a.equal(next(2,at(20.9),{},true).title,'Rabat 1');         // a preview: the first fold not done
 });
 
 test('Status words: Preview, Now, Ahead, Done, else none',()=>{
