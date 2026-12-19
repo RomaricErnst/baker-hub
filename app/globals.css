@@ -732,6 +732,10 @@ html:has(#schedule-anchor-panel[data-open] :is(.bh-editor-exit,.bh-linked-action
 }
 /* Programmatic focus on arrival: no ring on a heading that is not a control. */
 .bh-page-title:focus{outline:none}
+.bh-direct-title:focus{outline:none}
+/* Round 78: Preparation's bar, back as text on the left at its own width, the brown forward taking the rest (one line). */
+.bh-step-actions.bh-direct-bar { grid-template-columns:auto minmax(0,1fr); }
+.bh-step-actions.bh-direct-bar .bh-back-action { padding-left:0; white-space:nowrap; }
 /* A guide step is focused when the guide opens it, so screen readers start there; the card itself is the
    indicator. A black ring around the whole card on every reopen read as a selection (20 Nov 2026 round 5). */
 section[data-guide-step]:focus{outline:none}

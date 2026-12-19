@@ -37,27 +37,30 @@ for(const lang of ['en','fr']){
   await link.tap();
   const state=page.locator('[data-prep-state]');
   await expect(state).toHaveAttribute('data-prep-state','preview',{timeout:20000});
-  await expect(state).toHaveText(fr?/^Aperçu · début mer\. 13h30$/:/^Preview · starts Wed 1:30pm$/);
-  await expect(page.locator('[data-prep-range]')).toBeHidden();
+  // Round 78: the status word on the step; the start is the "All steps" sheet's line.
+  await expect(state).toHaveText(fr?'Aperçu':'Preview');
+  await page.locator('section[data-direct-step]:visible [data-all-steps]').tap();
+  await expect(page.locator('[data-sheet-state]')).toHaveText(fr?/^Aperçu · début mer\. 13h30$/:/^Preview · starts Wed 1:30pm$/);
+  await expect(page.locator('[data-prep-range]')).toHaveCount(0);
+  await page.keyboard.press('Escape');
   // Nothing to tick in a preview: no Step done, no fold ticks, no Now/Next mark.
   await expect(page.locator('[data-step-done]')).toHaveCount(0);
   await expect(page.locator('[data-fold-tick] input')).toHaveCount(0);
   await expect(page.locator('[data-step-mark]')).toHaveCount(0);
-  // The button pages through the steps.
-  const next=page.locator('[data-preview-next]');
-  await expect(next).toHaveText(fr?'Étape suivante ↓':'Next step ↓');
-  const first=await next.getAttribute('data-preview-next');
+  // The button pages through the steps (round 78: "Next step ›", one step at a time).
+  const next=page.locator('.bh-direct-bar [data-step-next]');
+  await expect(next).toHaveText(fr?'Suivante ›':'Next step ›');
+  const first=await next.getAttribute('data-step-next');
   await next.tap();
   await expect(page.locator(`#bake-step-${first}`)).toBeVisible();
-  await expect(page.locator('[data-preview-next]')).not.toHaveAttribute('data-preview-next',first);
+  await expect(page.locator('.bh-direct-bar [data-step-next]')).not.toHaveAttribute('data-step-next',first);
   await expect(page.locator('[data-step-done]')).toHaveCount(0);
   await noOverflow(page);
   // At the first step's time it is the live guide: its line says what is due, ticks come back.
   await page.clock.fastForward('15:00:00');
   await page.clock.runFor(70000);
   await expect(state).toHaveAttribute('data-prep-state','live',{timeout:20000});
-  await expect(state).toHaveText(fr?/^En cours · (Maintenant|Ensuite) : /:/^Live · (Now|Next): /);
-  await expect(page.locator('[data-preview-next]')).toHaveCount(0);
+  await expect(state).not.toHaveText(fr?'Aperçu':'Preview');
  });
  test(`${lang}: Start now on the preview's first step is judged first: too early, nothing recorded (round 72)`,async({page})=>{
   // Owner (16 Dec 2026 22:58): the preview's first card has one quiet Start now (secondary, 44 px); no other tick.
@@ -68,8 +71,8 @@ for(const lang of ['en','fr']){
   const state=page.locator('[data-prep-state]');
   await expect(state).toHaveAttribute('data-prep-state','preview',{timeout:20000});
   const steps=page.locator('[data-guide-step][data-guide-phase="preparation"]');
-  // Only the first step offers it, and only once opened.
-  await steps.first().locator('button').first().tap();
+  // Only the first step offers it (round 78: Preparation opens on that step).
+  void steps;
   const start=page.locator('[data-preview-start]');
   await expect(start).toHaveCount(1);
   await expect(start).toHaveText(fr?'Je commence maintenant':'I’m starting now'); // round 72 (1)

@@ -47,11 +47,11 @@ for(const lang of ['en','fr']){
   await expect(q).toContainText(L('Have you made the poolish?','Avez-vous préparé le poolish ?'));
   await expect.poll(()=>inView(q.locator('[data-late-planned]'))).toBe(true);
   // Above the bottom bar, not under it.
-  const barTop=await page.locator('[data-prep-missed]').evaluate(el=>el.getBoundingClientRect().top);
+  // Round 78: Preparation is a direct guide: it opens on the missed step itself, "Now", its question in view above the bar.
+  const barTop=await page.locator('.bh-direct-bar').evaluate(el=>el.getBoundingClientRect().top);
   expect((await q.locator('[data-late-planned]').boundingBox()).y+44).toBeLessThanOrEqual(barTop);
-  const button=page.locator('[data-prep-missed]');
-  await expect(button).toHaveAccessibleName(L(/Now: Make Poolish · 7:00am/,/Maintenant : Préparer le poolish · 7h00/));
-  expect(await page.locator('[data-step-done-bar]').count()).toBe(0);
+  await expect(page.locator('[data-direct-title]:visible')).toHaveText(L('Make Poolish','Préparer le poolish'));
+  await expect(page.locator('section[data-direct-step]:visible [data-prep-status]')).toHaveText(L('Now','Maintenant'));
   await snapshotSaved(page);
   const w=page.viewportSize().width;
   if(w===320&&process.env.R77_SHOTS)await page.screenshot({path:path.join(process.env.R77_SHOTS,`prep-${lang}-320.png`)});
@@ -74,7 +74,7 @@ for(const lang of ['en','fr']){
   await expect(page.locator('body')).not.toContainText(L('Did you make the poolish?','Avez-vous préparé le poolish'));
   await resume(page,lang);
   await expect(page.locator('.bh-bake-navigator').first()).toContainText(L('Next: Start Dough','Ensuite : Pétrir'),{timeout:20000});
-  await expect(page.locator('[data-prep-missed]')).toHaveCount(0);
+  await expect(page.locator('[data-late-question]:visible')).toHaveCount(0);
  });
 
  test(`${lang}: B, two bakes on home: the poolish bake's row asks, and opens Preparation on the question`,async({page})=>{
@@ -114,7 +114,7 @@ for(const lang of ['en','fr']){
   await toSection(page,L(/^Preparation/,/^Préparation/));
   await expect(page.locator('[data-prep-state]')).toHaveAttribute('data-prep-state','preview',{timeout:20000});
   const start=page.locator('[data-preview-start]');
-  if(!(await start.count()))await page.locator('[data-guide-step][data-guide-phase="preparation"]').first().locator('button').first().tap();
+  if(!(await start.count())){await page.locator('section[data-direct-step]:visible [data-all-steps]').tap();await page.getByRole('dialog').locator('[data-sheet-row]').first().tap();} // round 78: the first step, from "All steps"
   const before=await stored(page);
   await start.tap();
   const sheet=page.locator('[data-start-now-sheet]');

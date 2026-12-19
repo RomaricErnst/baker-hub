@@ -39,7 +39,9 @@ for(const locale of ['en','fr']){
  test(`${locale}: the time editor and Preparation carry the same Use/Keep line; the bake moved back plans as if typed there`,async({page})=>{
   const errors=await open(page,b3,locale);
   await page.getByRole('button',{name:/ingrédients|ingredients/i}).first().tap();
+  {const r78=page.locator('section[data-direct-step]:visible [data-all-steps]');await r78.or(page.getByRole('button',{name:/^(Adjust timing|Ajuster les horaires)$/})).first().waitFor({timeout:30000});if(!(await page.getByRole('button',{name:/^(Adjust timing|Ajuster les horaires)$/}).count()))await r78.tap();} // round 78: the summary (Adjust timing) is at the top of "All steps"
   await expect(page.getByRole('button',{name:fr?'Ajuster les horaires':'Adjust timing',exact:true})).toBeVisible({timeout:30000});
+  {const r78=page.locator('section[data-direct-step]:visible [data-all-steps]');await r78.or(page.getByRole('button',{name:/^(Adjust timing|Ajuster les horaires)$/})).first().waitFor({timeout:30000});if(!(await page.getByRole('button',{name:/^(Adjust timing|Ajuster les horaires)$/}).count()))await r78.tap();} // round 78: the summary (Adjust timing) is at the top of "All steps"
   await page.getByRole('button',{name:fr?'Ajuster les horaires':'Adjust timing',exact:true}).tap();
   const bake=page.getByLabel(fr?'Date et heure de cuisson':'Bake date and time');
   await expect(bake).toBeVisible({timeout:30000});
@@ -66,12 +68,15 @@ for(const locale of ['en','fr']){
   await expect(page.locator('[data-entry-night-where="editor"] button')).toHaveCount(0);
   await page.getByRole('button',{name:fr?'Mettre à jour la recette':'Update recipe',exact:true}).last().tap();
   // Update recipe returns to Preparation, which names the kept steps.
+  await page.locator('section[data-direct-step]:visible [data-all-steps]').waitFor({timeout:30000});
+  await page.locator('section[data-direct-step]:visible [data-all-steps]').tap(); // round 78: the night line is in the summary at the top of "All steps"
   const prep=page.locator('[data-entry-night-where="preparation"][data-kept-night]:visible');
   await expect(prep).toHaveCount(1,{timeout:30000});
   await prep.scrollIntoViewIfNeeded();
   await shot(page,`prep-kept-${locale}`);
   // Back to 7:30pm: planned as typing 0.15 % there (round 17, O2: the room plan Fri 9:30am, no night step, over Thu
   // 8:30pm, which folded at 10:10pm and went into the fridge at 10:45pm; round 14 read Start Dough Fri 4:00am).
+  {const r78=page.locator('section[data-direct-step]:visible [data-all-steps]');await r78.or(page.getByRole('button',{name:/^(Adjust timing|Ajuster les horaires)$/})).first().waitFor({timeout:30000});if(!(await page.getByRole('button',{name:/^(Adjust timing|Ajuster les horaires)$/}).count()))await r78.tap();} // round 78: the summary (Adjust timing) is at the top of "All steps"
   await page.getByRole('button',{name:fr?'Ajuster les horaires':'Adjust timing',exact:true}).tap();
   await expect(bake).toBeVisible({timeout:30000});
   await bake.fill('2026-11-27T19:30');

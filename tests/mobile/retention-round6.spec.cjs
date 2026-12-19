@@ -9,6 +9,13 @@ const H=3600000;
 const bar=page=>page.locator('.bh-bake-navigator').first();
 // R6_SHOTS=<dir> saves the moments as screenshots for review.
 const shot=async(page,name)=>{if(process.env.R6_SHOTS)await page.screenshot({path:`${process.env.R6_SHOTS}/${name}.png`,fullPage:true});};
+/** Round 78: Preparation is a direct guide: a step is opened through "All steps" (or is already the page). */
+async function openStepTitled(page,title){
+ if(await page.locator(`section[data-guide-title="${title}"]`).isVisible())return;
+ await page.locator('section[data-direct-step]:visible [data-all-steps]').tap();
+ await page.getByRole('dialog').locator('[data-sheet-row]').filter({hasText:title}).first().tap();
+}
+
 test.use({actionTimeout:20000,timezoneId:'Asia/Singapore',locale:'en-SG'});
 function session(extra={}){
  const start=Date.parse('2026-11-20T10:00:00Z'),eat=Date.parse('2026-11-21T11:30:00Z');
@@ -31,7 +38,8 @@ test('D1: under way, the home card says what is due, as the bar does; before the
  await expect(page.getByText('Classic Neapolitan',{exact:true})).toBeVisible(); // round 68 (owner, item 08): the style names the bake
  await expect(page.getByText(/bake\sSat\s21\sNov\s·\s7:30pm/)).toBeVisible();
  await resume(page);
- await expect(bar(page)).toContainText('Next: Start Dough');
+ // Round 78: Preparation opens on its first step (a preview); the bar names the bake there (one meaning per time).
+ await expect(page.locator('[data-direct-title]:visible')).toHaveText('Start Dough');
  // The card reads the guide's own snapshot, as the home rows do: wait until the guide has saved it.
  await expect.poll(()=>page.evaluate(()=>Object.keys(localStorage).some(k=>k.endsWith(':plan')))).toBe(true);
  // 6:20pm: twenty minutes after Start Dough.
@@ -51,8 +59,7 @@ test('D1: under way, the home card says what is due, as the bar does; before the
  // The fridge step's alarm says when and what for.
  const balls=page.locator('section[data-guide-title="Shaped dough into the fridge"]');
  // Round 50 (3): Friday is behind the baker and folds under its header; open it to read the fridge step.
- { const day=page.locator('[data-day-fold][aria-expanded="false"]:visible'); while(await day.count())await day.first().tap(); }
- await balls.locator('button').first().tap();
+ await openStepTitled(page,'Shaped dough into the fridge');
  await expect(balls).toContainText(/Alarm: .*5:45pm — take the dough out of the fridge/);
  await shot(page,'a10-alarm');
 });
@@ -65,7 +72,7 @@ test('A2/A3/A1: the fold at its clock time with how to do it, one readiness cue,
  // Round 46 (B): a wait never opens by itself (the next thing to do does); the baker opens it in place.
  // Round 46 (B): a wait never opens by itself; the baker opens it in place (round 50: once the landing has settled).
  await page.waitForTimeout(1500);
- if(!(await rise.locator('[id^="bake-step-"]').count()))await rise.getByRole('button').first().tap();
+ await openStepTitled(page,'Let the dough rise');
  await expect(rise).toContainText(/\d{1,2}:\d{2}[ap]m — one set of stretch & folds/);
  await expect(rise).toContainText('with a wet hand');
  await expect(rise).not.toContainText('After 15 min');

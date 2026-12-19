@@ -102,10 +102,7 @@ for(const lang of ['en','fr']){
    // Open (the rise is the step the clock is on) its card says it; closed, its row says it.
    const rise=page.locator('section[data-guide-step]:visible').filter({hasText:L('Let the dough rise','Pointage')}).first();
    await expect(rise.getByText(L(/Ready when/,/Prête? quand/)).filter({visible:true}).first()).toBeVisible();
-   if(!(await rise.locator('[data-rise-ready]:visible').count())){
-    await rise.getByRole('button',{name:L(/Let the dough rise/,/Pointage/)}).first().tap();
-    await expect(rise.locator('[data-rise-ready]:visible')).toContainText(L(/Ready when/,/Prête? quand/));
-   }
+   // Round 78: Preparation is a direct guide (no closed rows): the rise is the page and its card says it.
   });
  });
 }

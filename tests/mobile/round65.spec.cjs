@@ -61,12 +61,15 @@ for(const lang of ['en','fr']){
  });
  test(`${lang}: before bake day, Preparation's button names the next step`,async({page})=>{
   await openStore(page,fixture('r65-dana-loaf.json'),'2026-12-23T20:00:00-07:00',lang);
-  if(!(await page.locator('[data-prep-next]:visible, [data-to-oven]:visible').count()))await toSection(page,fr?/^Préparation/:/^Preparation/);
-  const btn=page.locator('[data-guide-next]:visible, [data-to-oven]:visible, [data-prep-fillings]:visible').first();
+  if(!(await page.locator('section[data-direct-step]:visible').count()))await toSection(page,fr?/^Préparation/:/^Preparation/);
+  // Round 78: a preview pages through the steps with the bar's "Next step ›"; the start is the "All steps" sheet's line.
+  const btn=page.locator('.bh-direct-bar [data-step-next]');
   await expect(btn).toBeVisible({timeout:20000});
-  // Round 70 (A): before its first step Preparation is a preview; the button pages through the steps, the line says when it starts.
-  await expect(btn).toHaveText(fr?'Étape suivante ↓':'Next step ↓');
-  await expect(page.locator('[data-prep-state="preview"]')).toHaveText(fr?/^Aperçu · début /:/^Preview · starts /);
-  await expect(page.locator('[data-to-oven]:visible')).toHaveCount(0);
+  await expect(btn).toHaveText(fr?'Suivante ›':'Next step ›');
+  await expect(page.locator('[data-prep-state="preview"]')).toHaveText(fr?'Aperçu':'Preview');
+  await page.locator('section[data-direct-step]:visible [data-all-steps]').tap();
+  await expect(page.locator('[data-sheet-state="preview"]')).toHaveText(fr?/^Aperçu · début /:/^Preview · starts /);
+  await page.keyboard.press('Escape');
+  await expect(page.locator('[data-direct-oven]:visible')).toHaveCount(0);
  });
 }

@@ -73,14 +73,14 @@ for(const lang of ['en','fr']){
    const resume=page.getByRole('button',{name:fr?/^Reprendre/:/^Resume/}).first();
    await expect(resume.or(page.locator('.bh-bake-navigator-trigger')).first()).toBeVisible({timeout:15000});
    if(await resume.isVisible().catch(()=>false))await resume.tap();
-   if(!(await page.locator('[data-prep-count-slot]').count())){
+   if(!(await page.locator('section[data-direct-step]:visible').count())){
     await page.locator('.bh-bake-navigator-trigger').first().tap();
     await page.getByRole('dialog').getByRole('button',{name:fr?/^Préparation/:/^Preparation/}).first().tap();
    }
    // Round 46 (B): open the first step in place; the bar's one button ("Go to: … ↓", or "Go to ↓" when the
    // title would not fit) is one line, filled brown.
-   await page.locator('section[data-guide-title] button').filter({visible:true}).first().tap();
-   const next=page.locator('[data-prep-next]:visible');
+   // Round 78: Preparation opens on a step; the bar's brown "Next step ›" is one line.
+   const next=page.locator('.bh-direct-bar [data-step-next]');
    await expect(next).toBeVisible();
    const box=await next.boundingBox();
    const vw=page.viewportSize().width;

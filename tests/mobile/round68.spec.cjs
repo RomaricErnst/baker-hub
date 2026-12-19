@@ -46,7 +46,8 @@ for(const lang of ['en','fr']){
   expect(await inView(sheet.getByRole('button',{name:fr?'Terminé':'Done',exact:true}))).toBe(true);
   await expect(sheet.locator('.bh-journey-go')).toHaveCount(5); // every row but the current one changes page
   await sheet.getByRole('button',{name:fr?/^Préparation/:/^Preparation/}).first().tap();
-  await page.locator('section[data-guide-title]').first().locator('button').first().tap();
+  // Round 78: Preparation opens on a step; the first one is opened from "All steps" when it is not the page.
+  if(!(await page.locator('section[data-guide-title]').first().isVisible())){await page.locator('section[data-direct-step]:visible [data-all-steps]').tap();await page.getByRole('dialog').locator('[data-sheet-row]').first().tap();}
   const reserve=page.locator('[data-step-ask-line]');
   await expect(reserve).toHaveCount(2);
   await expect(reserve.first()).toContainText(fr?'Lisse et elle se tient ?':'Smooth and holds its shape?');

@@ -11,6 +11,14 @@ const H=3600000;
 const shot=async(page,name)=>{if(process.env.R7_SHOTS)await page.screenshot({path:`${process.env.R7_SHOTS}/${name}.png`,fullPage:true});};
 const stored=page=>page.evaluate(()=>JSON.parse(localStorage.getItem('bh_session_v1')||'null'));
 
+/** Round 78: Preparation is a direct guide: the final feed is the page or opened from "All steps". */
+async function openFinalFeed(page,clock='8:30am'){
+ const step=page.locator('section[data-guide-title="Final feed"]').first();
+ if(await step.isVisible())return;
+ await page.locator('section[data-direct-step]:visible [data-all-steps]').tap();
+ await page.getByRole('dialog').locator('[data-sheet-row]').filter({hasText:/Final feed/}).filter({hasText:clock}).first().tap();
+}
+
 test.describe('pinned mix (Singapore, counter starter)',()=>{
  test.use({timezoneId:'Asia/Singapore'});
  const NOW=Date.parse('2026-09-25T08:49:00+08:00'),BAKE=Date.parse('2026-09-30T18:00:00+08:00');
@@ -128,8 +136,7 @@ test.describe('one jar, two bakes (London)',()=>{
   await open(page,{...fixture});
   await page.getByRole('button',{name:'Resume →',exact:true}).tap();
   await preparation(page);
-  const feed=page.getByRole('button',{name:/^Final feed (Next )?Fri 8:30am/}); // round 66: the feed before mixing is "Final feed"
-  await expect(feed).toBeVisible();await feed.tap();
+  await openFinalFeed(page); // round 66: the feed before mixing is "Final feed"; round 78: one step on the page
   await expect(page.getByText(/^Mix \d+ g starter/).first()).toBeVisible();
   await expect(page.getByText(/for both bakes/)).toHaveCount(0);
   const s=await stored(page);
@@ -144,7 +151,7 @@ test.describe('one jar, two bakes (London)',()=>{
   await page.locator('[data-live-bake]').first().waitFor().catch(()=>{});
   await page.getByRole('button',{name:/^(Resume|Pain au levain|Sourdough)/}).first().tap();
   await preparation(page);
-  await page.getByRole('button',{name:/^Final feed (Next )?Fri 8:30am/}).tap(); // round 66: the feed before mixing is "Final feed"
+  await openFinalFeed(page); // round 66: the feed before mixing is "Final feed"
   // Round 72 (2): the shared feed's step gives the Recipe's destination list (each dough, then the jar), not "… g for …".
   const line=page.locator('[data-starter-amount]').filter({visible:true});
   await expect(line).toHaveCount(1);
@@ -166,8 +173,11 @@ test.describe('one jar, two bakes (London)',()=>{
   await preparation(page);
   // Its own Thursday 8:30pm feed is the campagne's to do: planned once, the jar's (round 8, S6: the bake that follows
   // shows the jar's own steps, so one Thursday feed, the campagne's, at its time); its pre-mix feed is the campagne's.
-  await expect(page.getByRole('button',{name:/^Feed the starter/})).toHaveCount(1); // round 66: every planned feed is "Feed the starter"
-  await page.getByRole('button',{name:/^Final feed (Next )?Fri 8:15am/}).tap(); // round 66: the feed before mixing is "Final feed"
+  // Round 78: the steps are the rows of "All steps".
+  await page.locator('section[data-direct-step]:visible [data-all-steps]').tap();
+  await expect(page.getByRole('dialog').locator('[data-sheet-row]').filter({hasText:/Feed the starter/})).toHaveCount(1); // round 66: every planned feed is "Feed the starter"
+  await page.keyboard.press('Escape');
+  await openFinalFeed(page,'8:15am'); // round 66: the feed before mixing is "Final feed"
   // Round 72 (2): the shared feed's step gives the Recipe's destination list (each dough, then the jar), not "… g for …".
   const line=page.locator('[data-starter-amount]').filter({visible:true});
   await expect(line).toHaveCount(1);

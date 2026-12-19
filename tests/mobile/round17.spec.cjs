@@ -50,6 +50,7 @@ for(const locale of ['en','fr']){
   // Route A: 0.14 % kneaded for dinner; Preparation › Adjust timing; bake Fri 11:30; Update recipe.
   const errors=await open(page,b3(),locale);
   await page.getByRole('button',{name:/ingrédients|ingredients/i}).first().tap();
+  {const r78=page.locator('section[data-direct-step]:visible [data-all-steps]');await r78.or(page.getByRole('button',{name:/^(Adjust timing|Ajuster les horaires)$/})).first().waitFor({timeout:30000});if(!(await page.getByRole('button',{name:/^(Adjust timing|Ajuster les horaires)$/}).count()))await r78.tap();} // round 78: the summary (Adjust timing) is at the top of "All steps"
   await page.getByRole('button',{name:fr?'Ajuster les horaires':'Adjust timing',exact:true}).first().tap();
   const bake=page.getByLabel(fr?'Date et heure de cuisson':'Bake date and time');
   await expect(bake).toBeVisible({timeout:30000});
@@ -63,9 +64,12 @@ for(const locale of ['en','fr']){
   const a=await stored(page);
   await shot(page,`f1-route-a-${locale}`);
   // The editor's line is the saved plan's: what it named is what Preparation names.
+  // Round 78: the night line is in the summary at the top of "All steps".
+  if(editorText!==null)await page.locator('section[data-direct-step]:visible [data-all-steps]').tap();
   const prepLine=page.locator('[data-entry-night]:visible p');
   if(editorText!==null)await expect(prepLine.first()).toHaveText(editorText);
   // No step of the saved plan sits in a busy time without being named or covered: no "during a busy time" row.
+  if(editorText!==null)await page.keyboard.press('Escape');
   await page.getByRole('button',{name:/ingrédients|ingredients/i}).first().tap().catch(()=>{});
   await expect(page.locator('[data-plan-busy]:visible')).toHaveCount(0);
   // Route B: the same inputs reached from Fine-tune (the bake already at lunch, 0.14 % typed there).
@@ -88,6 +92,7 @@ for(const locale of ['en','fr']){
    const line=await page2.locator('[data-entry-night]:visible p').first().textContent();
    expect(line).toMatch(fr?/^Ce planning a /:/^This plan has /);
    // One plan, one line: route A's Preparation names the same steps as route B.
+   if(!(await page.getByRole('dialog').count()))await page.locator('section[data-direct-step]:visible [data-all-steps]').tap(); // round 78: the summary in "All steps"
    await expect(page.locator('[data-entry-night]:visible p').first()).toHaveText(line);
   }else await expect(page2.locator('[data-entry-night]:visible')).toHaveCount(0);
   // Keep names the amount as the recipe rounds it.

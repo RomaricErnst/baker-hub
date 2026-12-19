@@ -52,7 +52,7 @@ for(const lang of ['en','fr']){
   await toSection(page,L(/^Preparation/,/^Préparation/));
   await expect(page.locator('[data-prep-state]')).toHaveAttribute('data-prep-state','preview',{timeout:20000});
   const start=page.locator('[data-preview-start]');
-  if(!(await start.count()))await page.locator('[data-guide-step][data-guide-phase="preparation"]').first().locator('button').first().tap();
+  if(!(await start.count())){await page.locator('section[data-direct-step]:visible [data-all-steps]').tap();await page.getByRole('dialog').locator('[data-sheet-row]').first().tap();} // round 78: the first step, from "All steps"
   const before=await stored(page);
   await start.tap();
   const sheet=page.locator('[data-start-now-sheet]');

@@ -43,7 +43,7 @@ async function reopenAt(page,at,fr){
  await expect(resume.or(page.locator('.bh-bake-navigator-trigger')).first()).toBeVisible({timeout:15000});
  if(await resume.isVisible().catch(()=>false))await resume.tap();
  await expect(page.locator('.bh-bake-navigator-trigger').first()).toBeVisible({timeout:15000});
- if(!(await page.locator('[data-prep-count-slot]').count()))await toSection(page,fr?/^Préparation/:/^Preparation/);
+ if(!(await page.locator('section[data-direct-step]:visible').count()))await toSection(page,fr?/^Préparation/:/^Preparation/);
  await page.evaluate(()=>window.scrollTo(0,0));
 }
 const openStep=page=>page.locator('section[data-guide-phase="preparation"]:visible:has([id^="bake-step-"])');
@@ -76,15 +76,17 @@ for(const lang of ['en','fr']){
    // Open the last step early, then come back the next morning: the old card is not restored; the bar's next step opens.
    await reopenAt(page,s.startTime+10*60000,fr);
    await expect(page.locator('.bh-bake-navigator-trigger').first()).toContainText(L('Now: ','Maintenant : '));
-   await page.locator('section[data-guide-phase="preparation"][data-guide-title]:visible').last().getByRole('button').first().tap();
+   // Round 78: the last step is opened from "All steps".
+   await page.locator('section[data-direct-step]:visible [data-all-steps]').tap();
+   await page.getByRole('dialog').locator('[data-sheet-row]').last().tap();
    await reopenAt(page,SGT('2026-12-12T08:00'),fr);
    await expect(openStep(page)).toHaveCount(1);
    const opened=await openStep(page).getAttribute('data-guide-title');
    expect(opened).toBe(L('Spread the dough in the tray','Étaler la pâte dans la plaque'));
-   const next=page.locator('[data-prep-next]:visible');
-   // Round 65 (T1): Spread (9:15am) is more than an hour away: the one brown button names it ("Next: … ↓").
+   // Round 78: the bar's brown button reads the next step in order ("Next step ›"), never the oven early.
+   const next=page.locator('.bh-direct-bar [data-step-next]');
    await expect(next).toHaveCount(1);
-   await expect(page.locator('[data-to-oven]:visible')).toHaveCount(0);
+   await expect(page.locator('[data-direct-oven]:visible')).toHaveCount(0);
    // 11: the tray and its oil on the spread step. 4: "Not yet" on the quarter grid.
    await expect(openStep(page).locator('[data-tray-size]')).toContainText(L(/^Tray about \d+ × \d+ cm \(\d+ × \d+ in\) · oil it with about \d tbsp olive oil/,/^Plaque d’environ \d+ × \d+ cm/));
    await expect(openStep(page).locator('[data-not-yet]')).toContainText(/:(00|15|30|45)|h(00|15|30|45)/);
@@ -94,11 +96,12 @@ for(const lang of ['en','fr']){
    await expect(openStep(page)).toHaveAttribute('data-guide-title',opened);
    // Round 65 (T1): within the hour the button still names it ("Go to: …", the tap scrolls to the open card).
    await expect(next).toHaveCount(1);
-   await expect(page.locator('[data-to-oven]:visible')).toHaveCount(0);
+   await expect(page.locator('[data-direct-oven]:visible')).toHaveCount(0);
    await reopenAt(page,SGT('2026-12-12T09:16'),fr);
    await expect(openStep(page)).toHaveAttribute('data-guide-title',opened);
-   await expect(next).toHaveAccessibleName(new RegExp('^'+L('Step done: ','Étape faite : ')));
-   expect(await next.getAttribute('aria-label')).toContain(opened);
+   // Round 78: due, the step says Now; its own Step done ticks it (the bar only moves between steps).
+   await expect(openStep(page).locator('[data-prep-status]')).toHaveText(L('Now','Maintenant'));
+   await expect(openStep(page).locator('[data-step-done]')).toBeVisible();
    await noOverflow(page);
    await page.screenshot({path:test.info().outputPath(`r48-prep-${lang}.png`)});
    expect(errors).toEqual([]);
