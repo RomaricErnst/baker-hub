@@ -47,10 +47,10 @@ test('3: the card badge shows a lead only when it starts before the preheat visi
   const pulpo=PIZZAS.find(x=>x.id==='pulpo_gallega');
   a.deepEqual(pizzaCardLead(pulpo,'neapolitan','en',45),{full:'pre-cook 60 min ahead',short:'60 min ahead',lead:60});
   a.equal(pizzaCardLead(pulpo,'neapolitan','en',60),null);
-  // A step with no lead of its own (the cooking itself, under 20 min) fits inside the preheat.
-  a.equal(pizzaCardLead(PIZZAS.find(x=>x.id==='teglia_patata_provola'),'roman','en',45),null);
-  // With a 45 min preheat only leads over 45 min remain, every style.
-  for(const st of ['neapolitan','roman','newyork','detroit'])for(const p of PIZZAS){const r=pizzaCardLead(p,st,'en',45);if(r)a.ok(r.lead>45,`${st} ${p.id}`);}
+  // A step with no time of its own (potatoes boiled and cooled, Genovese onions) keeps its badge (owner, 19 Dec 2026).
+  a.deepEqual(pizzaCardLead(PIZZAS.find(x=>x.id==='teglia_patata_provola'),'roman','en',45),{full:'pre-cook',short:'pre-cook',lead:0});
+  // With a 45 min preheat only leads over 45 min and lead-less steps remain, every style.
+  for(const st of ['neapolitan','roman','newyork','detroit'])for(const p of PIZZAS){const r=pizzaCardLead(p,st,'en',45);if(r)a.ok(r.lead>45||r.lead===0,`${st} ${p.id}`);}
   // Wiring: the card reads the plan's own preheat lead.
   const sel=read('app/components/ToppingSelector.tsx');
   a.match(sel,/const advance = pizzaCardLead\(pizza, styleKey, l, preheatLeadMin\);/);
