@@ -26,8 +26,9 @@ test('a moved plan asks to update the calendar; the update cancels a step that l
  await page.route('http://127.0.0.1:54321/**',r=>r.fulfill({status:401,contentType:'application/json',body:'{}'}));
  await page.goto('/');
  await generate(page);
- // The calendar lives on the Preparation summary.
+ // The calendar lives on the Preparation summary (round 78: at the top of the "All steps" sheet).
  await (async()=>{const t=page.locator('.bh-bake-navigator-trigger');if(await t.getAttribute('aria-expanded')!=='true')await t.tap();await page.getByRole('navigation',{name:'Your bake',exact:true}).getByRole('button',{name:/^Preparation/}).first().tap();})();
+ await page.locator('section[data-direct-step]:visible [data-all-steps]').tap();
  const card=page.locator('[data-preparation-timing]');
  await expect(card).toBeVisible();
  await expect(card.locator('[data-calendar-outdated]')).toHaveCount(0);
@@ -44,7 +45,7 @@ test('a moved plan asks to update the calendar; the update cancels a step that l
   localStorage.setItem('bh_calendar_exports_v1',JSON.stringify(all));
  });
  await page.reload();
- await (async()=>{if(!(await card.isVisible()))await (async()=>{const t=page.locator('.bh-bake-navigator-trigger');if(await t.getAttribute('aria-expanded')!=='true')await t.tap();await page.getByRole('navigation',{name:'Your bake',exact:true}).getByRole('button',{name:/^Preparation/}).first().tap();})();})();
+ await (async()=>{if(!(await card.isVisible()))await (async()=>{const t=page.locator('.bh-bake-navigator-trigger');if(await t.getAttribute('aria-expanded')!=='true')await t.tap();await page.getByRole('navigation',{name:'Your bake',exact:true}).getByRole('button',{name:/^Preparation/}).first().tap();})();await page.locator('section[data-direct-step]:visible [data-all-steps]').tap();})();
  await expect(card.locator('[data-calendar-outdated]')).toHaveText('The steps have changed since you added this plan to your calendar. Add it again to update it.');
  await expect(card.locator('[data-add-calendar]')).toHaveText('Update my calendar');
  const second=await download(page,'Update my calendar');

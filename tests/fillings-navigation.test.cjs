@@ -14,7 +14,8 @@ const compiled=ts.transpileModule(declarations.join('\n'),{compilerOptions:{targ
 function journey(patch={}){
  const state={destination:'service',serviceView:'fillings',protocolView:'dough',prepReturnToService:null,shoppingReturnToFillings:false,fillingsReturn:null,hasFillings:true,recipeGenerated:true,bakeType:'pizza',styleKey:'neapolitan',activeStep:99,advancedStep:99,sandwichParty:{},...patch};
  const context=vm.createContext({...state,routeForDestination,scrollToStepTop(){}});
- for(const name of ['FillingsReturn','PrepReturnToService','ShoppingReturnToFillings','ProtocolView','ServiceView','BatchView','NavHidden','PizzaPartyTab','SandwichParty','ActiveStep','AdvancedStep']){
+ // Round 78: openDestination counts Preparation's entries from a section (PrepEntry).
+ for(const name of ['FillingsReturn','PrepReturnToService','ShoppingReturnToFillings','ProtocolView','ServiceView','BatchView','NavHidden','PizzaPartyTab','SandwichParty','ActiveStep','AdvancedStep','PrepEntry']){
   const key=name[0].toLowerCase()+name.slice(1);
   context['set'+name]=value=>{context[key]=typeof value==='function'?value(context[key]):value;};
  }

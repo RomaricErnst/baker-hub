@@ -44,9 +44,11 @@ for(const lang of ['en','fr']){
    await start(page,SGT('2026-12-04T17:00'),lang);
    await toBakeTime(page,fr);await generate(page,fr,'2026-12-05T19:30');
    await page.locator('[data-recipe-next]:visible').first().tap(); // round 76: the Recipe goes on to Preparation
-   const bulk=page.locator('section[data-guide-title]').filter({hasText:L(/^Let the dough rise/,/^Pointage/)});
-   await expect(bulk.locator('button').first()).toContainText(L('Fold 1','Rabat 1'));
-   await bulk.locator('button').first().tap();
+   // Round 78: the fold times are on the rise's row of "All steps" (the overview); a row opens its step.
+   await page.locator('section[data-direct-step]:visible [data-all-steps]').tap();
+   const bulkRow=page.getByRole('dialog').locator('[data-sheet-row]').filter({hasText:L(/Let the dough rise/,/Pointage/)}).first();
+   await expect(bulkRow.locator('[data-sheet-folds]')).toContainText(L('Fold','Rabat'));
+   await bulkRow.tap();
    const step=page.locator('section[data-guide-title]:visible').filter({has:page.locator('[data-step-footer]')}).first();
    const footer=step.locator('[data-step-footer]');
    await expect(footer).toHaveAttribute('role','group');
@@ -143,7 +145,8 @@ for(const lang of ['en','fr']){
    // Cups on: Use now leads with the weight.
    await page.locator('[data-view-chip="cups"]:visible').tap();
    await page.locator('[data-recipe-next]:visible').first().tap(); // round 76: the Recipe goes on to Preparation
-   await page.locator('section[data-guide-title]').filter({hasText:L('Start Dough','Pétrir la pâte')}).locator('button').first().tap();
+   // Round 78: Preparation opens on its first step, Start Dough (a preview from the Recipe).
+   await expect(page.locator('[data-direct-title]:visible')).toHaveText(L('Start Dough','Pétrir la pâte'));
    const flourRow=page.locator('[data-batch-amounts] > div').filter({hasText:L('Flour','Farine')}).first();
    await expect(flourRow.locator('strong')).toHaveText(/^\d[\d,.]*\s?g$/);
    await expect(flourRow.locator('[data-use-now-vol]')).toContainText(L('cup','tasse'));

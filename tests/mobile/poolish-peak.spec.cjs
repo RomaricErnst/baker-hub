@@ -55,7 +55,7 @@ test('storage fixed to room: the poolish holds its peak dose, the final dough it
  // The knead method adds that yeast (20 Nov 2026 round 6, Thomas: it was listed, never added in the steps).
  await page.locator('.bh-bake-navigator-trigger').tap();
  await page.getByRole('navigation',{name:'Your bake',exact:true}).getByRole('button').filter({has:page.getByText('Preparation',{exact:true})}).tap();
- await page.getByRole('button',{name:/^Start Dough/}).first().tap();
+ await page.locator('section[data-direct-step]:visible [data-all-steps]').tap();await page.getByRole('dialog').locator('[data-sheet-row]').filter({hasText:/Start Dough/}).first().tap(); // round 78: Start Dough's row in "All steps"
  await expect(page.getByText('Add the prepared poolish and the yeast, then the salt.',{exact:true}).first()).toBeVisible();
  expect(errors).toEqual([]);
 });

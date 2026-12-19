@@ -158,8 +158,8 @@ for(const lang of ['en','fr']){
    await page.locator('[data-guide-step]:visible [data-late-done] [data-late-now]').tap();
    await expect.poll(async()=>{const s=await stored(page);return s?.execution?.stated||s?.mixExecution?.stated;},{timeout:10000}).toBe(true);
    await shot(page,'b1-prep-done');
-   // Round 46 (B): the ticked step stays open where it is; the bar's "Next step" opens the next one.
-   await page.locator('[data-prep-next]:visible').tap();
+   // Round 46 (B): the ticked step stays open where it is; round 78: "Next step ›" in the bar opens the next one.
+   await page.locator('.bh-direct-bar [data-step-next]').tap();
    // H6: the short rise before the fridge (now the open step) is judged by what it looks like now.
    await expect(page.locator('[data-guide-step]:visible').getByText(fr?/elle est lisse et légèrement gonflée\./:/it looks smooth and a little puffy\./).first()).toBeVisible();
    await expect(page.getByText(fr?/elle lèvera au froid/:/it rises in the fridge/)).toHaveCount(0);
@@ -168,7 +168,9 @@ for(const lang of ['en','fr']){
    // Round 28 (H1): "Finished mixing just now" ends the mix at the tap (an hour after the planned mix): the mix is
    // recorded as started the mix's length before it.
    expect(rec.actualAt).toBeGreaterThan(mixAt);expect(rec.actualAt).toBeLessThan(mixAt+59*60000);
-   // Adjust timing after the mix: in Preparation, the bake time only; the recorded mix stays, the rest moves.
+   // Adjust timing after the mix: in Preparation (round 78: at the top of "All steps"), the bake time only; the recorded
+   // mix stays, the rest moves.
+   await page.locator('section[data-direct-step]:visible [data-all-steps]').tap();
    await page.getByRole('button',{name:fr?'Ajuster les horaires':'Adjust timing',exact:true}).filter({visible:true}).first().tap();
    const editor=page.locator('[data-remaining-timing]');
    await expect(editor).toBeVisible();
@@ -182,8 +184,9 @@ for(const lang of ['en','fr']){
    expect(after.startTime).toBe(rec.actualAt);
    expect(after.executionClash).toBeFalsy();
    // Still in Preparation (never setup).
-   await expect(page.locator('[data-preparation-timing]')).toBeVisible();
+   await expect(page.locator('[data-preparation-timing]').first()).toBeVisible();
    await shot(page,'b1-adjusted');
+   await page.keyboard.press('Escape'); // round 78: the "All steps" sheet (where Adjust timing is) closes first
    // The recorded mix on the Recipe: "Dough started · time", Change time, and an Undo at least 44 px wide.
    await section(page,fr,fr?'Recette':'Recipe');
    const undo=page.getByRole('button',{name:fr?'Annuler la confirmation':'Undo completion',exact:true}).filter({visible:true});

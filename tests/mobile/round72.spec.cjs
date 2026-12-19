@@ -27,7 +27,7 @@ async function noOverflow(page){expect(await page.evaluate(()=>document.document
 const stored=page=>page.evaluate(()=>JSON.parse(localStorage.getItem('bh_session_v1')||'null'));
 async function openStart(page){
  const start=page.locator('[data-preview-start]');
- if(!(await start.count()))await page.locator('[data-guide-step][data-guide-phase="preparation"]').first().locator('button').first().tap();
+ if(!(await start.count())){await page.locator('section[data-direct-step]:visible [data-all-steps]').tap();await page.getByRole('dialog').locator('[data-sheet-row]').first().tap();} // round 78: the first step, from "All steps"
  await expect(start).toHaveCount(1);return start;
 }
 
@@ -92,10 +92,13 @@ for(const lang of ['en','fr']){
  test(`${lang}: 4, two mixer batches show their own minutes: 21 min, the second at 4:43pm, the rise 4:51pm, each lot's fold`,async({page})=>{
   await boot(page,{at:SGT('2026-12-17T10:30'),store:contemporary,lang});
   await toSection(page,L(/^Preparation/,/^Préparation/));
-  const mix=page.locator('[data-guide-step]').filter({hasText:L(/^Start Dough/,/^Pétrir/)}).first();
-  await expect(mix).toContainText(L('4:30pm · duration 21 min','16h30 · durée 21 min'));
+  // Round 78: one step on the page; the others are opened from "All steps".
+  const go=async re=>{const s=page.locator('section[data-direct-step]:visible');if(re.test(await s.getAttribute('data-guide-title')??''))return s;
+   await s.locator('[data-all-steps]').tap();await page.getByRole('dialog').locator('[data-sheet-row]').filter({hasText:re}).first().tap();return page.locator('section[data-direct-step]:visible');};
+  const mix=await go(L(/Start Dough/,/Pétrir/));
+  await expect(mix).toContainText(L('4:30pm · 21 min','16h30 · 21 min'));
   await expect(mix).toContainText(L('2 batches · 4:30pm, 4:43pm','2 pétrissées · 16h30, 16h43'));
-  const rise=page.locator('[data-guide-step]').filter({hasText:L(/^Let the dough rise/,/^Pointage/)}).first();
+  const rise=await go(L(/Let the dough rise/,/Pointage/));
   await expect(rise).toContainText(L('4:51pm','16h51'));
   await expect(rise).toContainText(L('4:53pm','16h53'));await expect(rise).toContainText(L('5:06pm','17h06'));
   // 8: the Recipe keeps the batches in one row that opens in place.
@@ -138,7 +141,7 @@ for(const lang of ['en','fr'])test.describe(`2, shared final feed in Preparation
   const recipeList=(await page.locator('[data-starter-amount]').first().innerText()).replace(/\s+/g,' ').trim();
   await toSection(page,fr?/^Préparation/:/^Preparation/);
   const feed=page.locator('[data-guide-step]').filter({hasText:fr?/Rafraîchi final/:/Final feed/}).first();
-  await feed.locator('button').first().tap();
+  if(!(await feed.isVisible())){await page.locator('section[data-direct-step]:visible [data-all-steps]').tap();await page.getByRole('dialog').locator('[data-sheet-row]').filter({hasText:fr?/Rafraîchi final/:/Final feed/}).first().tap();} // round 78
   const list=feed.locator('[data-starter-amount]');
   await expect(list).toBeVisible();
   expect((await list.innerText()).replace(/\s+/g,' ').trim()).toBe(recipeList);

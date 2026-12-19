@@ -10,6 +10,13 @@ const SHOTS='/tmp/claude-0/-home-claude/95a4be40-6056-5c1e-aeaf-75fb16280be2/scr
 const shot=async(page,name)=>{if(process.env.R4_SHOTS)await page.screenshot({path:SHOTS+process.env.R4_SHOTS+'-'+name+'.png'});};
 const stored=page=>page.evaluate(()=>JSON.parse(localStorage.getItem('bh_session_v1')));
 const bar=page=>page.locator('.bh-bake-navigator').first();
+/** Round 78: Preparation is a direct guide: a step is opened through "All steps" (or is already the page). */
+async function openStepTitled(page,title){
+ if(await page.locator(`section[data-guide-title="${title}"]`).isVisible())return;
+ await page.locator('section[data-direct-step]:visible [data-all-steps]').tap();
+ await page.getByRole('dialog').locator('[data-sheet-row]').filter({hasText:title}).first().tap();
+}
+
 test.use({actionTimeout:20000});
 
 function session(extra={}){
@@ -145,7 +152,7 @@ test.describe('items 2 and 5 · a levain bake',()=>{
   const feed=page.locator('section[data-guide-title="Final feed"]'); // round 66: the feed before mixing is "Final feed"
   // Round 26 (owner B1.2): 40 minutes late, the step asks; "as planned" records the plan's time and states none.
   // Round 47 (6a): the question is on the open step itself, in place of Step done.
-  if(!(await feed.locator('[data-late-question]').isVisible().catch(()=>false)))await feed.getByRole('button').first().tap();
+  await openStepTitled(page,'Final feed');
   await feed.locator('[data-late-question] [data-late-planned]').tap();
   await expect.poll(async()=>(await stored(page)).starterFeedRecords?.length??0).toBe(1);
   let s=await stored(page);
@@ -157,7 +164,7 @@ test.describe('items 2 and 5 · a levain bake',()=>{
   await page.getByRole('button',{name:'Resume →',exact:true}).tap();
   await expect(bar(page)).toContainText('Now: Start Dough');
   const mix=page.locator('section[data-guide-title="Start Dough"]');
-  if(!(await mix.locator('[data-late-question]').isVisible()))await mix.locator('button').first().tap();
+  await openStepTitled(page,'Start Dough');
   await shot(page,'held-mix');
   // Round 47 (6a): a held step more than 15 minutes late asks on itself ("Have you mixed the dough?"), one pair, no
   // "Done? · Step done" line and no second Step done below.
@@ -177,7 +184,7 @@ test.describe('items 2 and 5 · a levain bake',()=>{
   await openPriya(page,'2026-11-20T22:40:00Z');
   await preparation(page);
   const shape=page.locator('section[data-guide-title="Shape the loaf"]');
-  if(!(await shape.getByRole('checkbox',{name:'Step done',exact:true}).isVisible()))await shape.locator('button').first().tap();
+  await openStepTitled(page,'Shape the loaf');
   await shape.getByRole('checkbox',{name:'Step done',exact:true}).click();
   // Round 50 (4): hours before its time, the tick asks once ("Not yet (…). Tick anyway?"); Tick ticks.
   await shape.locator('[data-early-tick-yes]').click();
@@ -198,7 +205,7 @@ test.describe('item 6 and the reopen · a cold-proofed loaf',()=>{
   await expect(bar(page)).toContainText('Take the shaped loaf out of the fridge');
   await expect(page.locator('.bh-navigator-current')).toContainText('Preparation');
   const step=page.locator('section[data-guide-title="Take the shaped loaf out of the fridge"]');
-  if(!(await step.getByText(/preheat the oven · bake at/).isVisible()))await step.locator('button').first().tap();
+  await openStepTitled(page,'Take the shaped loaf out of the fridge');
   await shot(page,'take-out-line');
   await expect(step).toContainText('9:15am — take the loaf out of the fridge · preheat the oven · bake at 10:00am');
   await expect(step).not.toContainText('floured fingertip');

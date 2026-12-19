@@ -17,7 +17,8 @@ const { focacciaTray } = require('../app/utils/breadNames.ts');
 
 test('2: Next step is measured against the step the bar names; a load never restores an old card', () => {
   assert.match(guide, /const barStep = !guideMark \|\| guideMark\.cooking \? 0 : markAction \? guideMark\.step : nextActionStep/);
-  assert.match(guide, /LANDING_OPEN_AHEAD_MS = 2 \* 3600000/);
+  // Round 78: Preparation always opens on a step (the direct guide); the two-hour rule for opening nothing is gone.
+  assert.doesNotMatch(guide, /LANDING_OPEN_AHEAD_MS/);
   assert.match(guide, /SHORT_AWAY_MS = 30 \* 60000/);
   assert.match(page, /text:\(fr\?'Maintenant : ':'Now: '\)\+barStepTitle\(guideClock\.title\)/);
 });

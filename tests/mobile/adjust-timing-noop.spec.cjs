@@ -31,6 +31,8 @@ test('Adjust timing without a change keeps the recipe current',async({page})=>{
  console.log('start',new Date(before.startTime).toISOString(),'now',new Date(NOW).toISOString());
  await page.clock.fastForward('20:00');
  await go(page,'Preparation');
+ // Round 78: the plan's summary (Adjust timing) is at the top of Preparation's "All steps" sheet.
+ await page.locator('section[data-direct-step]:visible [data-all-steps]').tap();
  await page.locator('[data-preparation-timing]:visible').getByRole('button',{name:'Adjust timing',exact:true}).tap();
  await page.waitForTimeout(1500);
  await go(page,'Baking & serving');

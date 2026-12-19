@@ -117,7 +117,10 @@ for(const lang of ['en','fr']){
   // Preparation: a preview whose start has its day (today); the preheat step points to Customize (assumed home oven, pizza).
   await page.locator('.bh-bake-navigator-trigger').first().tap();
   await page.getByRole('dialog').getByRole('button',{name:fr?/^Préparation/:/^Preparation/}).first().tap();
-  await expect(page.locator('[data-prep-state="preview"]')).toHaveText(fr?/^Aperçu · début jeu\. 20h00$/:/^Preview · starts Thu 8:00pm$/,{timeout:20000});
+  await expect(page.locator('[data-prep-state="preview"]')).toHaveText(fr?'Aperçu':'Preview',{timeout:20000}); // round 78: the start is "All steps"' line
+  await page.locator('section[data-direct-step]:visible [data-all-steps]').tap();
+  await expect(page.locator('[data-sheet-state="preview"]')).toHaveText(fr?/^Aperçu · début jeu\. 20h00$/:/^Preview · starts Thu 8:00pm$/);
+  await page.keyboard.press('Escape');
   // Round 72 (7): the pointer is the Recipe's quiet line, not the preheat step.
   await page.locator('.bh-bake-navigator-trigger').first().tap();
   await page.getByRole('dialog').getByRole('button',{name:fr?/^Cuisson/:/^Baking/}).first().tap();

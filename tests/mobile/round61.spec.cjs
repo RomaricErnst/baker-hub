@@ -60,14 +60,15 @@ for(const lang of ['en','fr']){
    await neapolitan(page,fr,'2026-12-13T19:30');
    // (15) Key times' link opens Preparation; its back control goes to the Recipe (round 64: rows are no longer taps).
    await page.locator('[data-recipe-next]:visible').first().tap(); // round 76: the Recipe's button opens Preparation
-   await expect(page.locator('[data-prep-count-slot]')).toHaveCount(1);
+   await expect(page.locator('section[data-direct-step]:visible')).toHaveCount(1);
    await expect(page.getByRole('button',{name:L('Back to Recipe','Retour à la recette'),exact:true}).first()).toBeVisible();
    await expect(page.getByRole('button',{name:L('Back to Shopping list','Retour aux courses'),exact:true})).toHaveCount(0);
    // (7) Start Dough is days away: the button names it with its day, never "Baking & serving →".
    await page.evaluate(()=>window.scrollTo(0,0));
-   const next=page.locator('[data-prep-next]:visible').first();
-   await expect(next).toHaveText(fr?'Étape suivante ↓':'Next step ↓'); // round 70 (A): a preview before the first step
-   await expect(page.locator('[data-to-oven]:visible')).toHaveCount(0);
+   // Round 78: the direct guide's "Next step ›" reads the next step in order, never "Baking & serving →" early.
+   const next=page.locator('.bh-direct-bar [data-step-next]');
+   await expect(next).toHaveText(fr?'Suivante ›':'Next step ›');
+   await expect(page.locator('[data-direct-oven]:visible')).toHaveCount(0);
    await noOverflow(page);
    const plan=(await stored(page));
    const mixAt=Math.round(plan.startTime/900000)*900000;
@@ -76,19 +77,13 @@ for(const lang of ['en','fr']){
    await expect(page.locator('[data-bake-strip]').first()).toBeAttached();
    // (5) At the mix, with its card open, the button is that card's own "Step done", and it ticks it.
    await reopenAt(page,mixAt+2*60000,fr);
-   if(!(await page.locator('[data-prep-count-slot]').count()))await toSection(page,fr?/^Préparation/:/^Preparation/);
-   const btn=page.locator('[data-prep-next]:visible').first();
-   await expect(btn).toHaveAccessibleName(fr?/^(Étape faite|Maintenant) : /:/^(Step done|Now): /);
-   const done=page.locator('[data-step-done-bar]:visible').first();
-   if(await done.count()){
-    await expect(done).toHaveAccessibleName(fr?/^Étape faite : /:/^Step done: /);
-    await expect(done).toHaveText(L('Step done','Étape faite'));
-    await done.tap();
-    await expect(page.locator('[data-step-done-bar]:visible')).toHaveCount(0);
-   } else {
-    // The card the overview opened is not the due one: the button names the due step.
-    await expect(page.locator('[data-prep-next]:visible').first()).toHaveAccessibleName(fr?/^Maintenant : /:/^Now: /);
-   }
+   if(!(await page.locator('section[data-direct-step]:visible').count()))await toSection(page,fr?/^Préparation/:/^Preparation/);
+   // Round 78: at the mix Preparation opens on it, Now, with its own Step done, which ticks it.
+   const step=page.locator('section[data-direct-step]:visible');
+   await expect(step.locator('[data-prep-status]')).toHaveText(L('Now','Maintenant'));
+   const box=step.locator('[data-step-done] input');
+   if(await box.count()){await box.tap();await expect(step.locator('[data-prep-status]')).toHaveText(L('Done','Fait'));}
+   else await expect(step.locator('[data-late-question]')).toBeVisible();
    await noOverflow(page);
    expect(errors).toEqual([]);
   });
