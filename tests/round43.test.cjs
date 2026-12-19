@@ -58,7 +58,7 @@ test('busy times: hatched, named, "Nothing to do until 3:30pm", never a step cou
  assert.equal(model.busy.length,1);
  assert.equal(model.busy[0].label,'Asleep 11pm–7am'); // round 52 (P2): the start too; round 44: one line, the next morning without its day
  assert.equal(model.busy[0].note,'nothing to do until 3:30pm');
- assert.equal(lineFor(plan(),{locale:'fr'}).model.busy[0].label,'Sommeil 23h–7h');
+ assert.equal(lineFor(plan(),{locale:'fr'}).model.busy[0].label,'Nuit 23h–7h');
  assert.equal(lineFor(plan(),{locale:'fr'}).model.busy[0].note,'rien à faire avant 15h30');
  for(const b of model.busy) assert.doesNotMatch(`${b.label} ${b.note??''}`,/\bsteps?\b|\d+ étape|Work|travail/i);
  // The busy part of the fridge gap carries the label; the fridge's own label stays in its first part.
@@ -215,7 +215,7 @@ test('a busy time is named once, however many parts it spans',()=>{
 test('round 44: each option says in words how many steps fall in the busy time, with its own words',()=>{
  const {model}=lineFor(plan());
  assert.equal(L.busyStepsLine(model,[night],'en'),'No steps while you sleep');
- assert.equal(L.busyStepsLine(model,[night],'fr'),'Aucune étape pendant votre sommeil');
+ assert.equal(L.busyStepsLine(model,[night],'fr'),'Aucune étape pendant la nuit');
  // Two night steps: a Keep plan kneaded at 10pm.
  const late=utils.buildSchedule(at(4,21,30),new Date(+bake-150*60000),[night],22,45,'hand','neapolitan',4,1,undefined,1,undefined,'all');
  const ev=keyPlanEvents(late.availabilityActions,false,{});const f=ev.find(e=>e.key==='mix');
@@ -224,7 +224,7 @@ test('round 44: each option says in words how many steps fall in the busy time, 
  const n=keep.rows.filter(r=>r.busy).length;
  assert.ok(n>=1);
  assert.equal(L.busyStepsLine(keep,[night],'en'),`${n} step${n>1?'s':''} while you sleep`);
- assert.equal(L.busyStepsLine(keep,[night],'fr'),`${n} étape${n>1?'s':''} pendant votre sommeil`);
+ assert.equal(L.busyStepsLine(keep,[night],'fr'),`${n} étape${n>1?'s':''} pendant la nuit`);
  const work={label:'Work · Fri, Dec 4',from:at(4,9),to:at(4,18)};
  assert.equal(L.busyStepsLine(model,[work],'en',{from:+at(4,8),to:+bake}),'No steps in your weekday daytime');
  assert.equal(L.busyStepsLine(model,[work],'fr',{from:+at(4,8),to:+bake}),'Aucune étape pendant vos journées en semaine');

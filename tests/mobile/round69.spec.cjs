@@ -107,7 +107,8 @@ for(const lang of ['en','fr']){
   await toSection(page,/^(Pizzas|Pizza menu|Carte des pizzas)/); // round 73 (3)
   const card=page.locator('[data-pizza-card]',{hasText:fr?'Romarin':'Rosmarino'}).first();await card.scrollIntoViewIfNeeded();
   const badge=card.locator('[data-pizza-prep]');
-  await expect(badge.locator('[data-fit-level]')).toHaveText(fr?/^10 min( de travail)? · (égoutter )?30 min avant$/:/^10 min( active)? · (drain )?30 min ahead$/);
+  // Round 79: the 30 min drain fits inside this plan's preheat, so the badge is the hands-on time alone.
+  await expect(badge.locator('[data-fit-level]')).toHaveText(fr?/^10 min de travail$/:/^10 min active$/);
   expect(await badge.evaluate(el=>el.scrollWidth<=el.clientWidth+0.5&&el.getBoundingClientRect().height<22)).toBe(true); // one line, not cut
   await expect(card).toContainText(fr?'Fines tranches de pomme de terre':'Thin potato slices'); // the story stays
   const hs=await page.locator('[data-pizza-card]').evaluateAll(cs=>cs.map(c=>Math.round(c.getBoundingClientRect().height)));

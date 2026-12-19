@@ -75,10 +75,10 @@ for(const lang of ['en','fr']){
    const chips=page.locator('[data-busy-chips]:visible');
    await expect(page.locator('[data-busy-question]:visible')).toHaveText(L('When can’t you touch the dough?','Quand ne pouvez-vous pas vous occuper de la pâte ?'));
    const sleep=chips.locator('[data-busy-chip="sleep"]'),week=chips.locator('[data-busy-chip="weekday"]'),add=chips.locator('[data-busy-add]');
-   await expect(sleep).toHaveText(L('✓ Asleep 11pm–7am','✓ Sommeil 23h–7h'));await expect(sleep).toHaveAttribute('aria-pressed','true');
+   await expect(sleep).toHaveText(L('✓ Asleep 11pm–7am','✓ Nuit 23h–7h'));await expect(sleep).toHaveAttribute('aria-pressed','true');
    await expect(week).toHaveText(L('Weekday daytimes 9am–6pm','Journées en semaine 9h–18h'));await expect(week).toHaveAttribute('aria-pressed','false');
    await expect(add).toHaveText(L('+ Add','+ Ajouter'));
-   await expect(chips.getByRole('button',{name:L('Edit hours for Asleep','Modifier les heures de Sommeil'),exact:true})).toHaveCount(1);
+   await expect(chips.getByRole('button',{name:L('Edit hours for Asleep','Modifier les heures de Nuit'),exact:true})).toHaveCount(1);
    await oneLine(chips.locator('button'));
    for(const b of await chips.locator('button').all())expect((await b.boundingBox()).height).toBeGreaterThanOrEqual(44);
    await noOverflow(page);
