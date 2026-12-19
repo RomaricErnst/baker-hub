@@ -22,6 +22,15 @@ async function resume(page,fr){
  await expect(page.locator('.bh-bake-navigator-trigger').first()).toBeVisible({timeout:20000});
 }
 async function toSection(page,re){await page.locator('.bh-bake-navigator-trigger').first().tap();await page.getByRole('dialog').getByRole('button',{name:re}).first().tap();await page.waitForTimeout(600);}
+// Both family cards in the first view. At 320 × 568 (no spare height) both names within 480 px, as round 67 set. Round 80
+// (owner): where the screen has spare height the photo strips grow into it, which moves the second name down (with two bake
+// rows above at 390 × 664 it sat 0.2 px under 480); the rule was about fitting the first view, so there the whole second
+// card must end inside the viewport instead.
+async function firstView(page){
+ const vh=page.viewportSize().height;
+ if(vh<=568){for(const b of await page.locator('[id^="opening-title-"]').evaluateAll(els=>els.map(e=>e.getBoundingClientRect().bottom+scrollY)))expect(b).toBeLessThanOrEqual(480);return;}
+ for(const b of await page.locator('.bh-opening-choice').evaluateAll(els=>els.map(e=>e.getBoundingClientRect().bottom+scrollY)))expect(b).toBeLessThanOrEqual(vh);
+}
 async function noOverflow(page){expect(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth)).toBe(true);}
 
 for(const lang of ['en','fr']){
@@ -30,7 +39,7 @@ for(const lang of ['en','fr']){
   await boot(page,{at:SGT('2026-12-15T22:38'),lang});
   const titles=page.locator('[id^="opening-title-"]');
   await expect(titles).toHaveCount(2);
-  for(const b of await titles.evaluateAll(els=>els.map(e=>e.getBoundingClientRect().bottom+scrollY)))expect(b).toBeLessThanOrEqual(480);
+  await firstView(page);
   await expect(page.locator('#opening-description-pizza')).toHaveText(fr?'Ronde, en plaque ou en moule.':'Round, tray or pan.');
   await noOverflow(page);
   // Two saved bakes: one row each, "Pizza night · 2 trays" then the next step and its time.
@@ -43,7 +52,7 @@ for(const lang of ['en','fr']){
   expect(texts.join('\n')).toContain(fr?'Ma teglia du mercredi · 2 plaques':'My Wednesday tray · 2 trays'); // the baker's own name, as typed
   for(const t of texts)expect(t).toMatch(fr?/\d+h\d\d/:/\d+:\d\d[ap]m/);
   if(fr)for(const t of texts)expect(t).not.toMatch(/Mix and knead|Start Dough/);
-  for(const b of await p2.locator('[id^="opening-title-"]').evaluateAll(els=>els.map(e=>e.getBoundingClientRect().bottom+scrollY)))expect(b).toBeLessThanOrEqual(480); // round 68 (02): with two rows above too
+  await firstView(p2); // round 68 (02): with two rows above too
   await noOverflow(p2);
  });
  test(`${lang}: Quantity in inches: "Set weight" inside the margin, a 44 px target`,async({page})=>{
