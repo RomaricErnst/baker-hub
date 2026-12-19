@@ -1648,7 +1648,9 @@ export default function Home() {
   // Late toppings from Preparation or Baking & serving: the normal pair, the return on the left
   // ("‹ Preparation") and the shopping list on the right (16 Nov 2026 design review).
   const fillingsForward=recipeGenerated&&fillingsReturn&&!fillingsReturn.forward&&(fillingsReturn.destination==='protocol'||fillingsReturn.destination==='service')?{
-    label:hasFillings?(locale==='fr'?'Liste de courses →':'Shopping list →'):bakeType==='pizza'?(locale==='fr'?'Liste de courses · pâte seule →':'Shopping list · dough only →'):(locale==='fr'?'Liste de courses · pain seul →':'Shopping list · bread only →'),
+    // Round 79 (owner): the destination alone, "Shopping list →" / « Liste de courses → » (« Liste de courses · pâte seule »
+    // clipped at 390 px); the count is in the bar's tally ("Pizzas · 3 of 4 chosen").
+    label:locale==='fr'?'Liste de courses →':'Shopping list →',
     onClick:()=>{setFillingsReturn(null);openDestination('shopping');}}:undefined;
   // A pending plan-input edit (an entered amount, a storage) is an update too (round 21: on a slow phone its replan lands
   // later, and the button read "Back to Recipe" meanwhile though tapping it updates).
@@ -2637,6 +2639,10 @@ export default function Home() {
     }
     return withLongerPreheat(plan, eatTime, shownPreheatExtraMin, blocks);
   }, [startTime, eatTime, blocks, kitchenTemp, planPreheatMin, shownPreheatExtraMin, exitLeadMin, planLadder, mixerType, styleKey, numItems, selectedMixingBatches, yeastType, prefermentType, prefermentFlourPct, itemWeight, manualHydration, measuredFlourTemp, flourInFridge, targetDoughTemp, fridgeTemp, prefGoesInFridgeState, prefOffsetH, levainBulkFactor]);
+
+  // Round 79 (owner): the pizza cards' lead-time badge is shown only for a topping whose prep starts before the preheat
+  // visit; the plan's own preheat lead (bake time minus preheat start), else the oven's shown preheat.
+  const pizzaPreheatLeadMin=schedule&&eatTime&&schedule.preheatStart&&Number.isFinite(+schedule.preheatStart)?Math.round((+eatTime-+schedule.preheatStart)/60000):preheatMin;
 
   // Confirmation belongs to this exact committed action, never to a work preset.
   useEffect(() => {
@@ -5755,7 +5761,7 @@ export default function Home() {
   // The busy times by name ("Nights, Lunch out"): presets by their chip name, the baker's own by theirs.
   const reviewBusy = (()=>{
     const names:string[]=[];
-    for(const b of blocks){const n=b.label.endsWith(' night')?(fr?'Sommeil':'Asleep'):b.label.startsWith('Work · ')?(fr?'En semaine':'Weekday daytimes'):b.label;if(n&&!names.includes(n))names.push(n);}
+    for(const b of blocks){const n=b.label.endsWith(' night')?(fr?'Nuit':'Asleep'):b.label.startsWith('Work · ')?(fr?'En semaine':'Weekday daytimes'):b.label;if(n&&!names.includes(n))names.push(n);}
     return names.length?names.join(', '):null;
   })();
   const reviewDough = (()=>{
@@ -6448,7 +6454,7 @@ export default function Home() {
   const recipeStartBusy=recipeStartBusyKey!==null;
   // Round 65 (testers: "no oven anywhere on the Recipe", "no line saying sleep and work are kept free"): one quiet line
   // under the summary, only what is true: the oven, and the busy times the plan keeps clear when none of its steps falls
-  // in them ("Home oven · nothing during your sleep or work" / « Four de cuisine · rien pendant votre sommeil ni au travail »).
+  // in them ("Home oven · nothing during your sleep or work" / « Four de cuisine · rien pendant la nuit ni au travail »).
   const recipeGuardLine=(()=>{
     if(!recipeGenerated||!eatTime||!schedule||!ovenType||isUnleavened)return null;
     if(ovenCustomizeHint)return 'customize';
@@ -6460,8 +6466,8 @@ export default function Home() {
     const sleep=future.some(block=>busyKind(block.label??'')==='sleep'),work=future.some(block=>busyKind(block.label??'')==='weekday');
     const other=future.some(block=>!['sleep','weekday'].includes(busyKind(block.label??'')));
     const guard=other?(fr?'rien pendant vos indisponibilités':'nothing during your busy times')
-      :sleep&&work?(fr?'rien pendant votre sommeil ni au travail':'nothing during your sleep or work')
-      :sleep?(fr?'rien pendant votre sommeil':'nothing during your sleep'):(fr?'rien au travail':'nothing during work');
+      :sleep&&work?(fr?'rien pendant la nuit ni au travail':'nothing during your sleep or work')
+      :sleep?(fr?'rien pendant la nuit':'nothing during your sleep'):(fr?'rien au travail':'nothing during work');
     return oven?`${oven} · ${guard}`:guard.charAt(0).toUpperCase()+guard.slice(1);
   })();
   // Preparation runs the Recipe's busy check (recipePlanSteps' "during a busy time") once a recorded fact
@@ -8042,7 +8048,7 @@ export default function Home() {
                   maestroContext={buildMaestroContext({recipe, schedule, styleKey, numItems, hydration: recipe?.hydration ?? 0, kitchenTemp, prefermentType, ovenType, locale, units, measure})}
                   kitchenTemp={kitchenTemp} prefermentType={prefermentType}
                   countKnown={qtyChosen||!!recipeGenerated} tallyInBar
-                  bakeTime={eatTime ?? new Date()}
+                  bakeTime={eatTime ?? new Date()} preheatLeadMin={pizzaPreheatLeadMin}
                   numItems={numItems}
                   styleKey={styleKey ?? undefined}
                   t={t}
@@ -8931,7 +8937,7 @@ export default function Home() {
                   maestroContext={buildMaestroContext({recipe, schedule, styleKey, numItems, hydration: recipe?.hydration ?? 0, kitchenTemp, prefermentType, ovenType, locale, units, measure})}
                   kitchenTemp={kitchenTemp} prefermentType={prefermentType}
                   countKnown={qtyChosen||!!recipeGenerated} tallyInBar
-                  bakeTime={eatTime ?? new Date()}
+                  bakeTime={eatTime ?? new Date()} preheatLeadMin={pizzaPreheatLeadMin}
                   numItems={numItems}
                   styleKey={styleKey ?? undefined}
                   t={t}

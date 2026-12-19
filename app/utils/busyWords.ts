@@ -17,15 +17,15 @@ export function hoursRange(from: string, to: string, fr: boolean, compact = fals
 }
 
 /** The two preset rows' names. */
-export const ASLEEP = { en: 'Asleep', fr: 'Sommeil' };
+export const ASLEEP = { en: 'Asleep', fr: 'Nuit' };
 // French « En semaine · 9h–18h »: the hours say it is the daytime, and the row fits 320 px with « Modifier » (round 32, 11).
 export const WEEKDAY_DAYTIMES = { en: 'Weekday daytimes', fr: 'En semaine' };
 
 /** The folded one-line summary on later bakes: "Asleep 11pm–7am · Weekday daytimes 9am–6pm" /
- *  « Sommeil 23h–7h · En semaine 9h–18h »; "Change" follows it as its own control. */
+ *  « Nuit 23h–7h · En semaine 9h–18h »; "Change" follows it as its own control. */
 export function busySummary(o: { sleep?: { from: string; to: string } | null; work?: { from: string; to: string } | null; own?: string[]; fr: boolean }): string {
   const parts: string[] = [];
-  if (o.sleep) parts.push(`${o.fr ? 'Sommeil' : 'Asleep'} ${hoursRange(o.sleep.from, o.sleep.to, o.fr, true)}`);
+  if (o.sleep) parts.push(`${o.fr ? ASLEEP.fr : ASLEEP.en} ${hoursRange(o.sleep.from, o.sleep.to, o.fr, true)}`);
   if (o.work) parts.push(`${o.fr ? 'En semaine' : 'Weekday daytimes'} ${hoursRange(o.work.from, o.work.to, o.fr, true)}`);
   for (const name of o.own ?? []) if (name) parts.push(name);
   return parts.length ? parts.join(' · ') : (o.fr ? 'Aucun moment réservé' : 'No times set aside');
@@ -49,7 +49,7 @@ export function busyWhen(o: { labels: string[]; fr: boolean; workHours?: { from:
   const kinds = new Set(labels.map(busyKind));
   if (kinds.size === 1) {
     const kind = [...kinds][0];
-    if (kind === 'sleep') return fr ? 'pendant votre sommeil' : 'while you’re asleep';
+    if (kind === 'sleep') return fr ? 'pendant la nuit' : 'while you’re asleep';
     if (kind === 'weekday') {
       const range = o.workHours ? ` (${hoursRange(o.workHours.from, o.workHours.to, fr, true)})` : '';
       return fr ? `pendant vos journées en semaine${range}` : `in your weekday daytime${range}`;
@@ -67,17 +67,17 @@ export function busyWhen(o: { labels: string[]; fr: boolean; workHours?: { from:
 /** The shading label of a busy time in the timeline and the starter strip: "asleep", "weekday daytime" or its own name. */
 export function busyShadeLabel(label: string, fr: boolean): string {
   const kind = busyKind(label);
-  if (kind === 'sleep') return fr ? 'sommeil' : 'asleep';
+  if (kind === 'sleep') return fr ? 'nuit' : 'asleep'; // round 79: the preset's name, « Nuit »
   if (kind === 'weekday') return fr ? 'en journée' : 'weekday daytime';
   if (kind === 'other-bake') return label.replace(/ · (?:other bake|autre fournée)$/, '');
   return label.trim() || (fr ? 'moment réservé' : 'time set aside');
 }
 
 /** Round 65: a plan row's busy tag, by the busy time's own name: "during work", "while you sleep", "during “Gym”",
- *  "during Pizza night" (another bake), else "during a busy time" (FR « au travail », « pendant votre sommeil » …). */
+ *  "during Pizza night" (another bake), else "during a busy time" (FR « au travail », « pendant la nuit » …). */
 export function busyRowTag(label: string, fr: boolean): string {
   const kind = busyKind(label);
-  if (kind === 'sleep') return fr ? 'pendant votre sommeil' : 'while you sleep';
+  if (kind === 'sleep') return fr ? 'pendant la nuit' : 'while you sleep';
   if (kind === 'weekday') return fr ? 'au travail' : 'during work';
   if (kind === 'other-bake') { const name = label.replace(/ · (?:other bake|autre fournée)$/, ''); return fr ? `pendant ${name}` : `during ${name}`; }
   if (kind === 'named') return fr ? `pendant « ${label} »` : `during “${label}”`;

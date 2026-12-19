@@ -270,7 +270,7 @@ export function buildBakeLine(input: BakeLineInput): BakeLineModel {
       // Round 44: one dark line, "Asleep until 7:00am · nothing to do until 3:30pm"; the end's day only when it is
       // more than a day after the start (a night ends the next morning, the day header says which).
       const end = +b.raw.to, until = end - b.from < 24 * HOUR ? formatClock(new Date(end), locale) : clockFrom(end, b.from, locale);
-      // Round 52 (P2, Edinburgh): a busy time under a day says when it starts too, "Asleep 11pm–7am" / « Sommeil 23h–7h ».
+      // Round 52 (P2, Edinburgh): a busy time under a day says when it starts too, "Asleep 11pm–7am" / « Nuit 23h–7h ».
       const hm = (t: number) => { const d = new Date(t); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
       const label = end - +b.raw.from < 24 * HOUR ? `${b.label} ${hoursRange(hm(+b.raw.from), hm(end), fr)}` : `${b.label} ${fr ? 'jusqu’à' : 'until'} ${until}`;
       return { from: b.from, to: b.to, label, kind: lineBusyKind(b.raw.label), ...(note ? { note } : {}) };
@@ -363,7 +363,7 @@ export function lineSummary(o: { spells: LineSpell[]; from: number; bake: number
 }
 
 /** Round 44: the words under an option's mini line: "No steps while you sleep" / "2 steps while you sleep"
- *  (« Aucune étape pendant votre sommeil » / « 2 étapes pendant votre sommeil »), with the busy time's own words when it
+ *  (« Aucune étape pendant la nuit » / « 2 étapes pendant la nuit »), with the busy time's own words when it
  *  is not sleep ("No steps in your weekday daytime"); null without busy times on the line's scale. */
 /** `count`: the steps in busy times as the clash sheet counts them (each fold its own step); else the line's busy rows. */
 export function busyStepsLine(model: BakeLineModel, blocks: readonly LineBlock[], locale: string, scale?: { from: number; to: number }, count?: number): string | null {
@@ -380,9 +380,9 @@ export function busyStepsLine(model: BakeLineModel, blocks: readonly LineBlock[]
   const labels = [...new Set(named.map(b => b.label ?? ''))];
   const kind = kinds.size === 1 ? [...kinds][0] : 'mixed';
   let where: string;
-  if (kind === 'sleep') where = fr ? 'pendant votre sommeil' : 'while you sleep';
+  if (kind === 'sleep') where = fr ? 'pendant la nuit' : 'while you sleep';
   // Round 48 (8): the two presets together are named, not "busy times": "No steps while you sleep or at work".
-  else if (kinds.size === 2 && kinds.has('sleep') && kinds.has('weekday')) where = fr ? 'pendant votre sommeil ou au travail' : 'while you sleep or at work';
+  else if (kinds.size === 2 && kinds.has('sleep') && kinds.has('weekday')) where = fr ? 'pendant la nuit ou au travail' : 'while you sleep or at work';
   else if (kind === 'weekday') where = fr ? 'pendant vos journées en semaine' : 'in your weekday daytime';
   else if (kind === 'other-bake' && labels.length === 1) { const name = labels[0].replace(/ · (?:other bake|autre fournée)$/, ''); where = fr ? `pendant votre autre fournée, ${name}` : `during your other bake, ${name}`; }
   else if (kind === 'named' && labels.length === 1) where = fr ? `pendant « ${labels[0]} »` : `during “${labels[0]}”`;

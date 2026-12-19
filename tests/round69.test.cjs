@@ -50,7 +50,7 @@ test('03: the clash sheet states the cost once; both options share one date form
   a.match(sp,/`Voir les \$\{simpleConflicts\.length\} étapes`/);a.match(sp,/`See the \$\{simpleConflicts\.length\} steps`/);
   a.match(sp,/return whenRow\(simpleSuggestion\.bake,\{'data-suggest-when':''\}\);/);
   a.match(sp,/\{whenRow\(pendingEatTime,\{'data-keep-when':''\}\)\}/);
-  a.match(sp,/isFr\?'hors travail et sommeil':'clear of work and sleep'/);
+  a.match(sp,/isFr\?'hors travail et nuit':'clear of work and sleep'/);
   a.match(sp,/`Décaler de \$\{d\}`/);
   a.doesNotMatch(sp,/\{optionLine\('keep'\)\}\n        <\/button>\}\n        \{mode==='custom'/); // Keep has no second statement of the clash
 });

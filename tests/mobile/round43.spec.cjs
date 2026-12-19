@@ -59,7 +59,7 @@ for(const lang of ['en','fr']){
    await expect(line.locator('[data-sheet-busy]:visible')).toHaveCount(1);
    // Round 78: one quiet line in the sheet, readable type.
    const busyLine=line.locator('[data-sheet-busy]:visible');
-   await expect(busyLine).toHaveText(L(/^Asleep \d+(:\d\d)?(am|pm)–7am · nothing to do until 5:15pm$/,/^Sommeil \d+h(\d\d)?–7h · rien à faire avant 17h15$/)); // round 52: the start too
+   await expect(busyLine).toHaveText(L(/^Asleep \d+(:\d\d)?(am|pm)–7am · nothing to do until 5:15pm$/,/^Nuit \d+h(\d\d)?–7h · rien à faire avant 17h15$/)); // round 52: the start too
    const bs=await busyLine.evaluate(e=>{const c=getComputedStyle(e);return {size:parseFloat(c.fontSize),weight:Number(c.fontWeight),color:c.color};});
    expect(bs.size).toBeGreaterThanOrEqual(14);void bs.weight;
    await expect(line).not.toContainText(/\bWork\b|travail|\d+ steps?\b|\d+ étapes?/);
@@ -78,10 +78,10 @@ for(const lang of ['en','fr']){
    await page.getByRole('button',{name:L('Generate my recipe','Générer ma recette'),exact:true}).tap();
    const sheet=page.locator('[data-decision-sheet]');
    await expect(sheet.locator('[data-simple-accept]')).toBeVisible({timeout:30000});
-   await expect(sheet.locator('[data-clash-heading]')).toHaveText(L(/^\d+ steps while you sleep$/,/^\d+ étapes pendant votre sommeil$/));
+   await expect(sheet.locator('[data-clash-heading]')).toHaveText(L(/^\d+ steps while you sleep$/,/^\d+ étapes pendant la nuit$/));
    await expect(sheet.locator('[data-option-line]')).toHaveCount(0);
    const first=sheet.locator('[data-simple-accept]');
-   await expect(first.locator('[data-option-busy]')).toHaveText(L(/clear of sleep$/,/hors sommeil$/));
+   await expect(first.locator('[data-option-busy]')).toHaveText(L(/clear of sleep$/,/en dehors de la nuit$/));
    const said=Number((await sheet.locator('[data-clash-heading]').innerText()).match(/\d+/)[0]);
    const keep=sheet.locator('[data-simple-keep-all]');
    expect(Number((await keep.locator('small').first().innerText()).match(/\d+/)[0])).toBe(said);

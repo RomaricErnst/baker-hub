@@ -49,7 +49,7 @@ for(const lang of ['en','fr']){
    // Round 42 (3): toggle chips under the question.
    const busy=page.locator('[data-busy-section]');
    await expect(busy.locator('[data-busy-question]')).toContainText(L('When can’t you touch the dough?','Quand ne pouvez-vous pas vous occuper de la pâte ?'));
-   await expect(busy.getByRole('button',{name:fr?/^Sommeil 23h–7h$/:/^Asleep 11pm–7am$/})).toHaveAttribute('aria-pressed','true');
+   await expect(busy.getByRole('button',{name:fr?/^Nuit 23h–7h$/:/^Asleep 11pm–7am$/})).toHaveAttribute('aria-pressed','true');
    const weekdayChip=busy.locator('[data-busy-chip="weekday"]');if(await weekdayChip.count())await expect(weekdayChip).toHaveAttribute('aria-pressed','false');
    await expect(busy.locator('[data-weekday-ask]')).toHaveCount(0);
    expect(await busy.innerText()).not.toMatch(/\bwork\b|travail|Jours ouvrés/i);

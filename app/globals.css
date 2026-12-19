@@ -833,6 +833,8 @@ summary.bh-chevron-inline::-webkit-details-marker { display:none; }
 /* At 320–360 px a one-line bottom-bar label gets the button's side padding back (round 20: « Courses et prépa → » was
    one pixel short at 320 in Chromium and ellipsised in WebKit, whose Figtree runs a little wider). */
 @media (max-width: 360px) { .bh-step-actions .bh-cta-one-line { padding-left: 10px !important; padding-right: 10px !important; } }
+/* Round 79: the Pizza menu's bar too: beside "‹ Préparation", « Liste de courses → » was 0.2 px short at 320 in Chromium. */
+@media (max-width: 360px) { .bh-pizza-bar .bh-cta-one-line { padding-left: 10px !important; padding-right: 10px !important; } }
 /* Below 300 px (150 % zoom) a label never ends in an ellipsis: it may take a second line (round 31, item 9). */
 @media (max-width: 300px) {
   .bh-cta-one-line, .bh-step-actions .bh-cta-one-line { white-space: normal; text-align: center; line-height: 1.25; }

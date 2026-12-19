@@ -53,7 +53,7 @@ test('busy rows are key times with the busy time named; the last step before a n
   rows[1].busy=true;
   a.deepEqual(K.keyTimeRows(rows).map(k=>k.key),['mix','folds','cold-out-2','bake']);
   a.equal(W.busyRowTag('Work · Fri, Dec 18',false),'during work');
-  a.equal(W.busyRowTag('Friday night',true),'pendant votre sommeil');
+  a.equal(W.busyRowTag('Friday night',true),'pendant la nuit');
   a.equal(W.busyRowTag('Pizza night · other bake',false),'during Pizza night');
   a.equal(W.busyRowTag('Gym',false),'during “Gym”');
 });
@@ -109,7 +109,7 @@ test('P3, P6, P9, P11 and the editor bound', () => {
 });
 
 test('review items: guard line, bowl on the total, assumptions above Generate, starter split', () => {
-  a.match(page,/nothing during your sleep or work/);a.match(page,/rien pendant votre sommeil ni au travail/);
+  a.match(page,/nothing during your sleep or work/);a.match(page,/rien pendant la nuit ni au travail/);
   const ro=read('app/components/RecipeOutput.tsx');
   a.match(ro,/`including \$\{wStr\(bowlG\)\} for the bowl`/);a.doesNotMatch(ro,/recipeOutput\.mixingBuffer/);
   // Round 69 (04): the split is the card's destination rows ("In the dough 45 g", "Keep in the jar 39 g").

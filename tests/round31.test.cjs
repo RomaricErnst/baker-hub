@@ -230,7 +230,7 @@ test('10: no "shaping and baking are in Preparation" line, no cooling for pitas,
 test('A: busy times in words, never "work"; the stored labels are kept', () => {
   const bw = require('../app/utils/busyWords.ts');
   assert.equal(bw.busyWhen({ labels: ['Friday night'], fr: false }), 'while you’re asleep');
-  assert.equal(bw.busyWhen({ labels: ['Friday night'], fr: true }), 'pendant votre sommeil');
+  assert.equal(bw.busyWhen({ labels: ['Friday night'], fr: true }), 'pendant la nuit');
   assert.equal(bw.busyWhen({ labels: ['Work · Fri'], fr: false, workHours: { from: '09:00', to: '18:00' } }), 'in your weekday daytime (9am–6pm)');
   assert.equal(bw.busyWhen({ labels: ['Work · Fri'], fr: true, workHours: { from: '09:00', to: '18:00' } }), 'pendant vos journées en semaine (9h–18h)');
   assert.equal(bw.busyWhen({ labels: ['School run'], fr: false }), 'during “School run”');
@@ -240,7 +240,7 @@ test('A: busy times in words, never "work"; the stored labels are kept', () => {
   assert.equal(bw.busyWhen({ labels: ['Friday night', 'Work · Fri'], fr: false }), 'when you can’t get to the dough');
   assert.equal(bw.busyWhen({ labels: ['Friday night', 'Work · Fri'], fr: true }), 'quand vous ne pouvez pas vous occuper de la pâte');
   assert.equal(bw.busySummary({ sleep: { from: '23:00', to: '07:00' }, work: { from: '09:00', to: '18:00' }, fr: false }), 'Asleep 11pm–7am · Weekday daytimes 9am–6pm');
-  assert.equal(bw.busySummary({ sleep: { from: '23:00', to: '07:00' }, work: { from: '09:00', to: '18:00' }, fr: true }), 'Sommeil 23h–7h · En semaine 9h–18h');
+  assert.equal(bw.busySummary({ sleep: { from: '23:00', to: '07:00' }, work: { from: '09:00', to: '18:00' }, fr: true }), 'Nuit 23h–7h · En semaine 9h–18h');
   assert.equal(bw.hoursRange('23:00', '07:00', true), '23h–7h');
   assert.equal(bw.busyShadeLabel('Friday night', false), 'asleep');
   assert.equal(bw.busyShadeLabel('Work · Fri', false), 'weekday daytime');
