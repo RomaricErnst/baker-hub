@@ -49,6 +49,13 @@ async function reopenAt(page,at,fr){
 const openStep=page=>page.locator('section[data-guide-phase="preparation"]:visible:has([id^="bake-step-"])');
 async function noOverflow(page){expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1)).toBe(true);}
 
+/** Round 78: Preparation is a direct guide: a step is opened through "All steps" (or is already the page). */
+async function openGuideStep(page,section,rowText){
+ if(await section.isVisible())return;
+ await page.locator('section[data-direct-step]:visible [data-all-steps]').tap();
+ await page.getByRole('dialog').locator('[data-sheet-row]').filter({hasText:rowText}).first().tap();
+}
+
 for(const lang of ['en','fr']){
  const fr=lang==='fr',L=(en,f)=>fr?f:en;
  test.describe(`round 47 (${lang})`,()=>{
@@ -163,10 +170,10 @@ test.describe('round 47 (en-US, no scale)',()=>{
   await expect(page.getByRole('checkbox',{name:/^Salt [\d.]+ (g|oz) [\d¼½¾⅛⅜⅝⅞ ]+tsp table salt$/})).toHaveCount(1);
   await toSection(page,/^Preparation/);
   const feed=page.locator('section[data-guide-phase="preparation"][data-guide-title="Feed the starter"]').first();
-  await feed.getByRole('button').first().tap();
+  await openGuideStep(page,feed,/Feed the starter/);
   await expect(feed).toContainText(/1:2:2 · ≈ .+ starter, .+ flour, .+ water/);
   const mix=page.locator('section[data-guide-phase="preparation"][data-guide-title^="Mix flour and water"]').first();
-  await mix.getByRole('button').first().tap();
+  await openGuideStep(page,mix,/Mix flour and water/);
   await expect(mix).toContainText(/Starter\s*[\d.]+ oz\s*About [^,]+\scups?, stirred down/);
   await expect(mix).toContainText('Measure the ingredients above.');
   await expect(mix).not.toContainText('Weigh');

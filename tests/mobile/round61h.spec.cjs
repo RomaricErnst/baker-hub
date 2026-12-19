@@ -105,15 +105,17 @@ for(const lang of ['en','fr']){
    // the button first when both are ready: WebKit CI on combo4; Chromium had the strip in view first). One each.
    const STRIP=L('Where your dough is now — the tick is now','Où en est votre pâte — le trait, c’est maintenant');
    const BUTTON=L('This button follows your bake: it takes you to what’s due','Ce bouton suit votre fournée : il vous mène à l’étape du moment');
+   // Round 78: Preparation's bottom button no longer follows the bake (it is "Next step ›", the next step in order), so the
+   // button's pointer has no control to point at there: only the strip's shows.
+   void BUTTON;
    await expect(page.locator('[data-pointer]')).toHaveCount(1,{timeout:15000});
-   const firstId=await page.locator('[data-pointer]').getAttribute('data-pointer');
-   expect(['strip','button']).toContain(firstId);
-   for(const id of firstId==='strip'?['strip','button']:['button','strip']){
-    if(id==='button'&&!(await page.locator('.bh-step-actions [data-prep-next]:visible, .bh-step-actions [data-step-done-bar]:visible, .bh-step-actions [data-to-oven]:visible').count()))await toSection(page,fr?/^Préparation/:/^Preparation/);
-    p=await pointerShown(page,id,id==='strip'?STRIP:BUTTON,`${id}-${lang}-${w}`);
-    await p.getByRole('button',{name:L('Got it','Compris'),exact:true}).tap();
-   }
-   await expect(page.evaluate(()=>localStorage.getItem('bh_pointers_v1'))).resolves.toBe('all');
+   await expect(page.locator('[data-pointer]')).toHaveAttribute('data-pointer','strip');
+   p=await pointerShown(page,'strip',STRIP,`strip-${lang}-${w}`);
+   await p.getByRole('button',{name:L('Got it','Compris'),exact:true}).tap();
+   await toSection(page,fr?/^Préparation/:/^Preparation/);
+   await page.waitForTimeout(1500);
+   await expect(page.locator('[data-pointer]')).toHaveCount(0);
+   await expect.poll(()=>page.evaluate(()=>JSON.parse(localStorage.getItem('bh_pointers_v1')||'[]'))).toEqual(['bar','menu','strip']);
    // Never again on this device.
    await reopenAt(page,SGT('2026-12-11T16:00'),fr);
    await page.waitForTimeout(1500);

@@ -102,7 +102,7 @@ async function openFixture(page,name,at,lang){
  await expect(resume.or(page.locator('.bh-bake-navigator-trigger')).first()).toBeVisible({timeout:15000});
  if(await resume.isVisible().catch(()=>false))await resume.tap();
  await expect(page.locator('.bh-bake-navigator-trigger').first()).toBeVisible({timeout:15000});
- if(!(await page.locator('[data-prep-count-slot]').count())){
+ if(!(await page.locator('section[data-direct-step]:visible').count())){
   await page.locator('.bh-bake-navigator-trigger').first().tap();
   await page.getByRole('dialog').getByRole('button',{name:lang==='fr'?/^Préparation/:/^Preparation/}).first().tap();
  }

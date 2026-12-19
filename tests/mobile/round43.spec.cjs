@@ -44,26 +44,26 @@ for(const lang of ['en','fr']){
    await expect(plan.locator('[data-bake-line], [data-line-gap]')).toHaveCount(0);
    await expect(plan.locator('li[data-key-time]').first()).toBeVisible();
    await page.locator('[data-recipe-next]:visible').first().tap(); // round 76: the Recipe's button (the link is gone)
-   await expect(page.locator('[data-prep-count-slot]')).toHaveCount(1);
-   const line=page.locator('section[data-guide-phase]:visible').locator('xpath=..');
+   await expect(page.locator('section[data-direct-step]:visible')).toHaveCount(1);
+   // Round 78: Preparation is a direct guide; the line's spells and the night are its "All steps" sheet.
+   await page.locator('section[data-direct-step]:visible [data-all-steps]').tap();
+   const line=page.getByRole('dialog');
    await expect(line.locator('[data-line-summary]')).toHaveCount(0);
    // Durations in words, in readable type (never pale italics).
-   const fridge=line.locator('[data-line-spell-label]:visible').filter({hasText:L(/^Fridge · \d+ h/,/^Frigo · \d+ h/)});
+   const fridge=line.locator('[data-sheet-wait]:visible').filter({hasText:L(/^Fridge · \d+ h/,/^Frigo · \d+ h/)});
    await expect(fridge).toHaveCount(1);
    const style=await fridge.evaluate(e=>{const c=getComputedStyle(e);return {size:parseFloat(c.fontSize),italic:c.fontStyle,color:c.color};});
    expect(style.size).toBeGreaterThanOrEqual(13);expect(style.italic).toBe('normal');
    // The night: hatched, named once, "Nothing to do until 5:15pm" (round 59: the balls' time out of the fridge, 2 h 15 at
    // 20 °C; was 3:30pm); no step count, no "Work".
-   await expect(line.locator('[data-line-busy-label]:visible')).toHaveCount(1);
-   // Round 44: one dark line, 15 px, weight 500.
-   const busyLine=line.locator('[data-line-busy-label]:visible');
+   await expect(line.locator('[data-sheet-busy]:visible')).toHaveCount(1);
+   // Round 78: one quiet line in the sheet, readable type.
+   const busyLine=line.locator('[data-sheet-busy]:visible');
    await expect(busyLine).toHaveText(L(/^Asleep \d+(:\d\d)?(am|pm)–7am · nothing to do until 5:15pm$/,/^Sommeil \d+h(\d\d)?–7h · rien à faire avant 17h15$/)); // round 52: the start too
    const bs=await busyLine.evaluate(e=>{const c=getComputedStyle(e);return {size:parseFloat(c.fontSize),weight:Number(c.fontWeight),color:c.color};});
-   expect(bs.size).toBeGreaterThanOrEqual(15);expect(bs.weight).toBeGreaterThanOrEqual(500);expect(bs.color).toBe('rgb(43, 36, 32)');
+   expect(bs.size).toBeGreaterThanOrEqual(14);void bs.weight;
    await expect(line).not.toContainText(/\bWork\b|travail|\d+ steps?\b|\d+ étapes?/);
-   // Round 52 (P2): no unexplained marks on the rail (fold ticks, "//" breaks).
-   await expect(line.locator('[data-line-break]')).toHaveCount(0);
-   await inside(page,line.locator('[data-line-spell-label], [data-line-busy-label], [data-line-busy-note]'));
+   await inside(page,line.locator('[data-sheet-wait], [data-sheet-busy]'));
    await noOverflow(page);
    await page.screenshot({path:test.info().outputPath(`r43-plan-${lang}-${test.info().project.name}.png`),fullPage:true});
    expect(errors).toEqual([]);

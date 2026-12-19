@@ -143,14 +143,12 @@ for(const lang of ['en','fr']){
  test(`${lang}: A, B: Preparation's footer on one line, its header says Now with the bar`,async({page})=>{
   await boot(page,{at:SGT('2026-12-30T16:55'),store:contemporary,lang});
   await toSection(page,L(/^Preparation/,/^Préparation/));
-  const next=page.locator('[data-prep-next]:visible').first();
-  await expect(next).toContainText(L('4:53pm','16h53'));
-  await expect(next).not.toContainText(L('Batch','Pétrissée'));
-  await expect(next).toHaveAccessibleName(L(/Batch 1 · Fold 1 · 4:53pm/,/Pétrissée 1 · Rabat 1 · 16h53/));
-  expect(await next.evaluate(el=>{const s=el.querySelector('span');return s?s.getClientRects().length:0;})).toBeLessThanOrEqual(1);
+  // Round 78: the footer is "‹ Previous · Next step ›" (one line) and the due fold is the step's green line, at its own
+  // minute; the step's status and the bar both say Now.
+  const next=page.locator('.bh-direct-bar [data-step-next]');
   expect((await next.boundingBox()).height).toBeLessThan(52);
-  if((page.viewportSize()?.width??0)>=375&&!fr)await expect(next).toHaveText('Now: Fold 1 · 4:53pm ↓');
-  await expect(page.locator('[data-prep-state="live"]')).toHaveText(L(/^Live · Now: /,/^En cours · Maintenant : /));
+  await expect(page.locator('section[data-direct-step]:visible [data-direct-next]')).toContainText(L('4:53pm','16h53'));
+  await expect(page.locator('section[data-direct-step]:visible [data-prep-status]')).toHaveText(L('Now','Maintenant'));
   await expect(page.locator('.bh-navigator-current').first()).toContainText(L('now','maintenant'));
   await noOverflow(page);
  });

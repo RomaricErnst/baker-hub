@@ -105,6 +105,7 @@ for(const fr of [false,true]){
    await section(page,fr,L('Preparation','Préparation'));
    const overview=page.getByRole('button',{name:L(/Overview/,/Vue d’ensemble/)});
    if(await overview.count())await overview.first().tap();
+   {const r78=page.locator('section[data-direct-step]:visible [data-all-steps]');await r78.or(page.getByRole('button',{name:/^(Adjust timing|Ajuster les horaires)$/})).first().waitFor({timeout:30000});if(!(await page.getByRole('button',{name:/^(Adjust timing|Ajuster les horaires)$/}).count()))await r78.tap();} // round 78: the summary (Adjust timing) is at the top of "All steps"
    await page.getByRole('button',{name:L('Adjust timing','Ajuster les horaires'),exact:true}).first().tap();
    // Round 26 (owner B1.4): after the mix, Adjust timing asks the bake time in Preparation; the rest moves from the mix.
    await expect(page.locator('[data-remaining-timing]:visible')).toBeVisible();

@@ -34,7 +34,7 @@ async function reopenAt(page,at,fr){
  await expect(resume.or(page.locator('.bh-bake-navigator-trigger')).first()).toBeVisible({timeout:15000});
  if(await resume.isVisible().catch(()=>false))await resume.tap();
  await expect(page.locator('.bh-bake-navigator-trigger').first()).toBeVisible({timeout:15000});
- if(!(await page.locator('[data-prep-count-slot]').count()))await toSection(page,fr?/^Préparation/:/^Preparation/);
+ if(!(await page.locator('section[data-direct-step]:visible').count()))await toSection(page,fr?/^Préparation/:/^Preparation/);
 }
 const openStep=page=>page.locator('section[data-guide-phase="preparation"]:visible:has([id^="bake-step-"])');
 async function noOverflow(page){expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1)).toBe(true);}
@@ -102,28 +102,25 @@ for(const lang of ['en','fr']){
    // At the mix's time its card is open and due: the button says what comes after it.
    await reopenAt(page,s.startTime+5*60000,fr);
    await expect(openStep(page)).toHaveCount(1);
-   const next=page.locator('[data-prep-next]:visible');
-   // Round 61 (5): the due card open, the button is that card's own "Step done" (round 52 named it "Now: Start Dough · …").
-   await expect(next).not.toHaveAttribute('data-prep-then','true');
-   await expect(next).toHaveAccessibleName(new RegExp('^'+L('Step done: ','Étape faite : ')));
+   // Round 78: the due step is the page, Now, with its own Step done; the bar's "Next step ›" reads the step after it.
+   const next=page.locator('.bh-direct-bar [data-step-next]');
+   await expect(openStep(page).locator('[data-prep-status]')).toHaveText(L('Now','Maintenant'));
+   await expect(openStep(page).locator('[data-step-done]')).toBeVisible();
+   await expect(next).toHaveAccessibleName(new RegExp('^'+L('Next step: ','Étape suivante\u00a0: ')));
    // A wait with nothing due for hours: no card open, the rail's Now in view, with its day when the next step is tomorrow.
    // (the fridge step at 10:45pm stays Now for 2 h, then Spread, Sat 9:15am, is next and nothing is due)
    await reopenAt(page,s.startTime+5*3600000,fr);
-   const now=page.locator('[data-prep-now]');
-   if(await now.count()){
-    await expect(now).toBeInViewport();
-    const txt=await now.innerText();
-    if(/nothing to do until \w{3} |rien à faire avant \S+\. /.test(txt))expect(txt).toMatch(L(/^Now \w{3} /,/^Maintenant \S+\. /));
-   }
-   await expect(openStep(page)).toHaveCount(0);
-   // Round 65 (T1): the next step hours away, the one brown button names it ("Next: … ↓"); never "Baking & serving".
-   // Round 70 (A): live (a step's time has come), the button names the next step.
-   await expect(page.locator('[data-prep-next]:visible')).toHaveAccessibleName(L(/(^|\()Next: |^Next step/,/(^|\()Ensuite : |^Étape suivante/)); // round 76 (A): one line, the lead may give way
-   await expect(page.locator('[data-to-oven]:visible')).toHaveCount(0);
+   // Round 78: the page is the next step to do (no word: not yet due); its green line names the one after, with its day.
+   await expect(openStep(page)).toHaveCount(1);
+   await expect(openStep(page).locator('[data-prep-status]')).toHaveText('');
+   await expect(openStep(page).locator('[data-direct-next]')).toBeVisible();
+   await expect(page.locator('[data-direct-oven]:visible')).toHaveCount(0);
    // 4: a later step ticked more than 30 minutes early asks first; Cancel leaves it unticked, Tick ticks.
    // (the bar's step during the wait is still ahead: open the last action early)
-   const last=page.locator('section[data-guide-phase="preparation"][data-guide-action="true"]:visible').last();
-   await last.getByRole('button').first().tap();
+   // Round 78: the last action opened from "All steps".
+   const lastTitle=await page.locator('section[data-guide-phase="preparation"][data-guide-action="true"]').last().getAttribute('data-guide-title');
+   const last=page.locator(`section[data-guide-title="${lastTitle}"]`);
+   if(!(await last.isVisible())){await page.locator('section[data-direct-step]:visible [data-all-steps]').tap();await page.getByRole('dialog').locator('[data-sheet-row]').filter({hasText:lastTitle}).first().tap();}
    const done=last.locator('[data-step-done] input');
    await done.tap();
    const ask=last.locator('[data-early-tick]');

@@ -185,7 +185,8 @@ test('Guide Done records planned mixing immediately with optional time correctio
  // An hour after the planned mix with nothing ticked, the clock's step is Now (18 Nov 2026 retention round 3);
  // the mix is still there to tick.
  const step=page.locator('section[data-guide-title="Start Dough"]');
- await step.getByRole('button').first().tap();
+ // Round 78: Preparation opens on that step (the late timed action), one step on the page.
+ await expect(step).toBeVisible();
  // Round 26 (owner B1.2): late, the step asks which it was; "as planned" keeps the plan's time. Round 47 (6a): the
  // question is on the open step at once ("Have you mixed the dough?"), in place of Step done.
  await expect(step.locator('[data-late-question]')).toContainText('Have you mixed the dough?');

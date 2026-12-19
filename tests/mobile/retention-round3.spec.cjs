@@ -72,14 +72,20 @@ test.describe('Maya, zero ticks',()=>{
   await resumeFromHome(page);
   await page.locator('.bh-bake-navigator-trigger').tap();
   await page.getByRole('navigation',{name:'Your bake',exact:true}).getByRole('button').filter({has:page.getByText('Preparation',{exact:true})}).tap();
-  await expect(bar(page)).toContainText('Next: Start Dough');
+  // Round 78 (one meaning per time): on Preparation the green line names what follows the step read, so the bar names
+  // the bake rather than a second "Next" with another time.
+  await expect(bar(page)).not.toContainText('Next:');
   // Round 60 (a): more than an hour before the next step, Preparation's one button is the way on (Baking & serving);
   // the bar names the step (it was a plain "Next step: … ↓" while nothing was due for half a day).
   // Round 61 (7): Start Dough is on a later day (Friday), so the button names it with its day instead of the way on.
   // Round 70 (A): before its first step Preparation is a preview: the button pages through the steps.
-  await expect(page.locator('[data-prep-next]:visible').first()).toHaveText('Next step ↓');
-  await expect(page.locator('[data-prep-state="preview"]')).toHaveText('Preview · starts Fri 6:00pm');
-  await expect(page.locator('[data-to-oven]:visible')).toHaveCount(0);
+  // Round 78: the direct guide: the bar's "Next step ›" reads the steps; the start is the "All steps" sheet's line.
+  await expect(page.locator('.bh-direct-bar [data-step-next]')).toHaveText('Next step ›');
+  await expect(page.locator('[data-prep-state="preview"]')).toHaveText('Preview');
+  await page.locator('section[data-direct-step]:visible [data-all-steps]').tap();
+  await expect(page.locator('[data-sheet-state="preview"]')).toHaveText('Preview · starts Fri 6:00pm');
+  await page.keyboard.press('Escape');
+  await expect(page.locator('[data-direct-oven]:visible')).toHaveCount(0);
   // Round 76: opened from the Recipe (here through the menu), Preparation goes back to the Recipe; else to the Shopping list.
   await expect(page.getByRole('button',{name:/^Back to (Recipe|Shopping list)$/}).first()).toBeVisible();
   await shot(page,'maya-thu-preparation');
@@ -148,6 +154,7 @@ test.describe('Maya, not mixed after all',()=>{
   await install(page,storageFor('maya-1',session()),'2026-11-20T11:20:00Z');
   await reopen(page,'2026-11-20T11:20:00Z');
   await resumeFromHome(page);
+  await page.locator('section[data-direct-step]:visible [data-all-steps]').tap(); // round 78: the summary is in "All steps"
   await page.getByRole('button',{name:'Adjust timing',exact:true}).filter({visible:true}).first().tap();
   await expect(page.getByRole('region',{name:'Updated plan'}).filter({visible:true}).locator('[data-replan-method]').first()).toBeVisible({timeout:20000});
  });

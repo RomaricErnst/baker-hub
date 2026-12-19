@@ -137,6 +137,7 @@ test('a preferment offer says it replaces the entered yeast amount',async({page}
  // retention round 3); Adjust timing in Preparation is where "Not yet" goes, with the updated plan.
  await page.locator('.bh-bake-navigator-trigger').tap();
  await page.getByRole('navigation',{name:'Your bake',exact:true}).getByRole('button').filter({has:page.getByText('Preparation',{exact:true})}).tap();
+ {const r78=page.locator('section[data-direct-step]:visible [data-all-steps]');await r78.or(page.getByRole('button',{name:/^(Adjust timing|Ajuster les horaires)$/})).first().waitFor({timeout:30000});if(!(await page.getByRole('button',{name:/^(Adjust timing|Ajuster les horaires)$/}).count()))await r78.tap();} // round 78: the summary (Adjust timing) is at the top of "All steps"
  await page.getByRole('button',{name:'Adjust timing',exact:true}).filter({visible:true}).first().tap();
  const proposal=page.getByRole('region',{name:'Updated plan'}).filter({visible:true});
  await expect(proposal.locator('[data-replan-method]').first()).toBeVisible({timeout:20000});

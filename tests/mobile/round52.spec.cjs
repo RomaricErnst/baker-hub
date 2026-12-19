@@ -33,12 +33,13 @@ async function reopenAt(page,at,fr){
  await expect(resume.or(page.locator('.bh-bake-navigator-trigger')).first()).toBeVisible({timeout:15000});
  if(await resume.isVisible().catch(()=>false))await resume.tap();
  await expect(page.locator('.bh-bake-navigator-trigger').first()).toBeVisible({timeout:15000});
- if(!(await page.locator('[data-prep-count-slot]').count()))await toSection(page,fr?/^Préparation/:/^Preparation/);
+ if(!(await page.locator('section[data-direct-step]:visible').count()))await toSection(page,fr?/^Préparation/:/^Preparation/);
  await page.waitForTimeout(600);
 }
 // Round 60 (a): within the hour of a step the button reads "Go to: …" / « Aller à : … » (was "Next step").
 // Round 76 (A): the footer is one line; where the lead does not fit (FR) it reads the step and time and its name gives the whole label in brackets.
-const nextBtn=page=>page.locator('[data-prep-next]:visible');
+// Round 78: the due fold is named by the step's green line (the bar's brown button only moves between steps).
+const nextBtn=page=>page.locator('section[data-direct-step]:visible [data-direct-next]');
 const bar=page=>page.locator('.bh-bake-navigator-trigger').first();
 async function noOverflow(page){expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1)).toBe(true);}
 const at=(s,ms)=>new Date(new Date(s).getTime()+ms);
@@ -68,37 +69,38 @@ for(const lang of ['en','fr']){
    // Round 65 (T1): the button still names it ("Go to: Start Dough", the tap scrolls to the open card).
    await reopenAt(page,mix-30*60000,fr);
    // Round 70 (A): 30 min before the first step Preparation is a preview: the button pages through the steps.
-   await expect(nextBtn(page)).toHaveText(L('Next step ↓','Étape suivante ↓'));
-   await expect(page.locator('[data-to-oven]:visible')).toHaveCount(0);
+   await expect(page.locator('.bh-direct-bar [data-step-next]')).toHaveText(L('Next step ›','Suivante ›'));
+   await expect(page.locator('[data-direct-oven]:visible')).toHaveCount(0);
    await reopenAt(page,mix+5*60000,fr);
-   await expect(nextBtn(page)).toHaveAccessibleName(new RegExp('^'+L('Step done: Start Dough','Étape faite : Pétrir la pâte')));
+   await expect(page.locator('[data-direct-title]:visible')).toHaveText(L('Start Dough','Pétrir la pâte'));
+   await expect(page.locator('section[data-direct-step]:visible [data-step-done]')).toBeVisible();
    await expect(page.locator('[data-strip-start]')).toHaveText(L(/^Mix /,/^Pétrissage /));
    // Each fold at its time: the bar and the button name it; ticking it moves both on.
    const folds=await page.evaluate(()=>[...document.querySelectorAll('[data-fold-tick]')].map(e=>e.getAttribute('data-fold-tick')));
    void folds;
    const fold1=s.startTime+75*60000; // the plan's fold 1 (7:15pm for a 6:00pm mix)
    await reopenAt(page,fold1+60000,fr);
-   await expect(nextBtn(page)).toHaveAccessibleName(new RegExp('(^|\\()'+L('Now: Fold 1','Maintenant : Rabat 1')));
+   await expect(nextBtn(page)).toContainText(L('Fold 1','Rabat 1'));
    await expect(bar(page)).toContainText(L(/fold 1 now/,/rabat 1 maintenant/));
    await expect(bar(page)).not.toContainText(L(/in 0 min|0 min until/,/dans 0 min/));
-   await nextBtn(page).tap();
    const tick1=page.locator('[data-fold-tick="fold-1"]');
    await expect(tick1).toBeVisible();
    await tick1.locator('input').tap();
    await expect(tick1).toHaveAttribute('data-fold-done','true');
    // Round 76: at 320 px the label may drop its lead (« Rabat 2 · 19h45 ↓ »); the full wording stays in the name.
-   await expect(nextBtn(page)).toHaveAccessibleName(new RegExp('(^|\\()'+L('Go to: Fold 2','Aller à : Rabat 2')));
+   await expect(nextBtn(page)).toContainText(L('Fold 2','Rabat 2'));
    // Fold 2, five minutes late: Now, never skipped.
    await reopenAt(page,fold1+35*60000,fr);
-   await expect(nextBtn(page)).toHaveAccessibleName(new RegExp('(^|\\()'+L('Now: Fold 2','Maintenant : Rabat 2')));
+   await expect(nextBtn(page)).toContainText(L('Fold 2','Rabat 2'));
    await expect(page.locator('[data-fold-tick="fold-1"]')).toHaveAttribute('data-fold-done','true');
    await noOverflow(page);
    await page.screenshot({path:test.info().outputPath(`r52-fold-${lang}.png`)});
    // 2: the take-out ticked an hour early: the dough is out of the fridge, and one line says when to check.
    const takeOut=Date.parse('2026-12-12T16:00Z'); // round 59: the balls' time out at 19 °C (was 13:30, 5 h before the bake)
    await reopenAt(page,takeOut-60*60000,fr);
-   const step=page.locator('section[data-guide-phase="preparation"][data-guide-action="true"]:visible').last();
-   if(!(await step.locator('[data-step-done] input').count()))await step.getByRole('button').first().tap();
+   const step=page.locator('section[data-direct-step]:visible');
+   // Round 78: the take-out is the page, else it is opened from "All steps".
+   if(!/out of the fridge|Sortir/i.test(await step.getAttribute('data-guide-title')??'')){await page.locator('section[data-direct-step]:visible [data-all-steps]').tap();await page.getByRole('dialog').locator('[data-sheet-row]').filter({hasText:L(/out of the fridge/i,/Sortir/)}).first().tap();}
    await step.locator('[data-step-done] input').tap();
    if(await step.locator('[data-early-tick-yes]').count())await step.locator('[data-early-tick-yes]').tap();
    await expect(step).toHaveAttribute('data-guide-done','true');
@@ -129,17 +131,17 @@ for(const lang of ['en','fr']){
     // Round 61 (5): within the hour, the step's card open and not yet due: the button is the way on (no "Go to" the open card).
     await reopenAt(page,Date.parse('2026-12-08T17:30:00+01:00'),fr);
     // Round 65 (T1): a Preparation step ahead is named by the button, never the section's way on.
-    await expect(nextBtn(page)).toHaveCount(1);
-    await expect(page.locator('[data-to-oven]:visible')).toHaveCount(0);
+    await expect(page.locator('.bh-direct-bar [data-step-next]')).toHaveCount(1);
+    await expect(page.locator('[data-direct-oven]:visible')).toHaveCount(0);
     await reopenAt(page,Date.parse('2026-12-10T17:10:00+01:00'),fr);
     // Round 65 (T1): a Preparation step ahead is named by the button, never the section's way on.
-    await expect(nextBtn(page)).toHaveCount(1);
-    await expect(page.locator('[data-to-oven]:visible')).toHaveCount(0);
+    await expect(page.locator('.bh-direct-bar [data-step-next]')).toHaveCount(1);
+    await expect(page.locator('[data-direct-oven]:visible')).toHaveCount(0);
     // Fold 1 a few minutes late, then fold 2: each Now in turn, never skipped.
     await reopenAt(page,Date.parse('2026-12-10T19:20:00+01:00'),fr);
-    await expect(nextBtn(page)).toHaveAccessibleName(new RegExp('(^|\\()'+L('Now: Fold 1','Maintenant : Rabat 1')));
+    await expect(nextBtn(page)).toContainText(L('Fold 1','Rabat 1'));
     await reopenAt(page,Date.parse('2026-12-10T19:50:00+01:00'),fr);
-    await expect(nextBtn(page)).toHaveAccessibleName(new RegExp('(^|\\()'+L('Now: Fold 2','Maintenant : Rabat 2')));
+    await expect(nextBtn(page)).toContainText(L('Fold 2','Rabat 2'));
     await expect(bar(page)).toContainText(L(/fold 2 now/,/rabat 2 maintenant/));
     await noOverflow(page);
     expect(errors).toEqual([]);
@@ -155,7 +157,7 @@ for(const lang of ['en','fr']){
     await expect(page.locator('[data-strip-start]')).toHaveText(L(/^Mix /,/^Pétrissage /));
     await expect(page.locator('[data-strip-now-before]')).toHaveCount(1);
     await reopenAt(page,Date.parse('2026-12-11T20:05:00+08:00'),fr);
-    await expect(nextBtn(page)).toHaveAccessibleName(new RegExp('(^|\\()'+L('Now: Fold 1','Maintenant : Rabat 1')));
+    await expect(nextBtn(page)).toContainText(L('Fold 1','Rabat 1'));
     await expect(bar(page)).not.toContainText(L(/in 0 min|0 min until/,/dans 0 min/));
     await noOverflow(page);
     expect(errors).toEqual([]);

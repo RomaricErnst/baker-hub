@@ -82,7 +82,9 @@ for(const lang of ['en','fr']){
    await bar(page).getByRole('button').last().tap();await noCut(page,'shopping');
    await bar(page).getByRole('button').last().tap();
    await expect(page.locator('.bh-navigator-current')).toContainText(L('Preparation','Préparation'));
-   await expect(page.locator('[data-navigator-when]:visible')).toHaveText(L(' · Sun 10:45pm',' · dim. 22h45')); // round 62: the first refresh
+   // Round 78 (one meaning per time): on Preparation the green line names what follows the step read; the bar names the
+   // bake, not a second "Next" with another time.
+   await expect(page.locator('section[data-direct-step]:visible [data-direct-next]')).toBeVisible();
    await noCut(page,'preparation');
    for(const at of ['2026-12-08T06:30','2026-12-08T18:00','2026-12-09T18:00']){await reopenAt(page,SGT(at));await noCut(page,'preparation @'+at);}
    // Round 43: under way, the bar's Now line carries the time (it may wrap; the time is never cut).
@@ -111,16 +113,15 @@ for(const lang of ['en','fr']){
    await noCut(page,'shopping');
    await bar(page).getByRole('button').last().tap();
    await expect(page.locator('.bh-navigator-current')).toContainText(L('Preparation','Préparation'));
-   // « Ensuite : Pétrir · 17h00 »: the time is its own run, never cut.
-   await expect(page.locator('[data-navigator-bake]:visible')).toContainText(L('Next: Start Dough','Ensuite : Pétrir la pâte'));
-   // On a phone a long step reads by its short name; the full one stays the accessible text.
-   if(fr)await expect(page.locator('.bh-bar-short:visible')).toHaveText('Ensuite : Pétrir');
-   await expect(page.locator('[data-navigator-when]:visible')).toHaveText(L(' · 5:00pm',' · 17h00'));
+   // Round 78 (one meaning per time): on Preparation the step's green line says what comes next; the bar names the bake
+   // instead of a second "Next" with another time (noCut below still checks every bar label).
+   await expect(page.locator('[data-navigator-when]:visible')).toHaveCount(0);
+   await expect(page.locator('section[data-direct-step]:visible [data-direct-next]')).toBeVisible();
    // Round 60 (a): seven hours before Start Dough, Preparation's one button goes on to Baking & serving (the bar names
    // the step); within the hour it names it ("Go to: … ↓").
    // Round 65 (T1): the button names Start Dough ("Next: … ↓"), never Baking & serving before the oven.
-   await expect(page.locator('[data-prep-next]:visible')).toHaveCount(1);
-   await expect(page.locator('[data-to-oven]:visible')).toHaveCount(0);
+   await expect(page.locator('.bh-direct-bar [data-step-next]:visible')).toHaveCount(1); // round 78: the direct guide's Next
+   await expect(page.locator('[data-direct-oven]:visible')).toHaveCount(0);
    await noCut(page,'preparation');
    await page.screenshot({path:test.info().outputPath(`r30-pizza-prep-${lang}.png`)});
    for(const at of ['2026-12-01T17:20','2026-12-02T06:00','2026-12-02T16:00','2026-12-02T18:20']){await reopenAt(page,SGT(at));await noCut(page,'preparation @'+at);}

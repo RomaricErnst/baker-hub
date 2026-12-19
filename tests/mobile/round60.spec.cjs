@@ -63,19 +63,21 @@ for(const lang of ['en','fr']){
    await expect(all).toHaveAccessibleName(fr?'Préparation →':'Preparation →');
    await expect(page.locator('[data-plan-open]')).toHaveCount(0);
    await all.tap();
-   await expect(page.locator('[data-prep-count-slot]')).toHaveCount(1);
+   await expect(page.locator('section[data-direct-step]:visible')).toHaveCount(1);
    // Round 64: the link opens Preparation's list (no step opened for the baker: rows on the Recipe are not taps).
    await expect(page.locator('section[data-guide-phase="preparation"]:visible').first()).toBeVisible();
    // (a) Round 65 (T1): seven hours before Start Dough the one brown button names it ("Next: Start Dough · 5:30pm ↓").
    await page.evaluate(()=>window.scrollTo(0,0));
-   await expect(page.locator('[data-to-oven]:visible')).toHaveCount(0);
-   await expect(page.locator('[data-prep-next]:visible')).toHaveText(fr?'Étape suivante ↓':'Next step ↓'); // round 70 (A): a preview
+   await expect(page.locator('[data-direct-oven]:visible')).toHaveCount(0);
+   await expect(page.locator('.bh-direct-bar [data-step-next]')).toHaveText(fr?'Suivante ›':'Next step ›'); // round 78: the direct guide's Next
    // The oven's rows are their own cards, opening in place (no "· in Baking & serving").
    await expect(page.getByText(L('in Baking & serving','dans Cuisson & service'))).toHaveCount(0);
-   const preheat=page.locator('section[data-guide-phase="cooking"]:visible').first();
-   await preheat.locator('button').first().tap();
+   // Round 78: the oven's steps close Preparation's order; opened from "All steps".
+   const preheat=page.locator('section[data-guide-phase="cooking"][data-direct-step]').first();
+   await page.locator('section[data-direct-step]:visible [data-all-steps]').tap();
+   await page.getByRole('dialog').locator('[data-sheet-row]').filter({hasText:L('Preheat','Préchauffer')}).first().tap();
    await expect(preheat.locator('[id^="bake-step-"]')).toBeVisible();
-   await expect(page.locator('[data-prep-count-slot]')).toHaveCount(1); // still Preparation
+   await expect(page.locator('section[data-direct-step]:visible')).toHaveCount(1); // still Preparation
    // No empty step bar under the open row (the blank gap).
    await expect(preheat.locator('.bh-guide-actions')).toHaveCount(0);
    await noOverflow(page);
@@ -86,15 +88,17 @@ for(const lang of ['en','fr']){
    await noOverflow(page);
    // Within the hour: "Go to: Start Dough · …"; the pointers never come back.
    await reopenAt(page,SGT('2026-12-10T17:00'),fr);
-   if(!(await page.locator('[data-prep-count-slot]').count()))await toSection(page,fr?/^Préparation/:/^Preparation/);
+   if(!(await page.locator('section[data-direct-step]:visible').count()))await toSection(page,fr?/^Préparation/:/^Preparation/);
    // Round 61 (5): Start Dough's card opens here, so within the hour (not yet due) the button stays the way on; once due
    // it is that card's own "Step done" ("Go to: Start Dough ↓" with the card on screen did nothing).
    await expect(page.locator('section[data-guide-phase="preparation"]:visible [id^="bake-step-"]').first()).toBeVisible();
    // Round 65 (T1): within the hour the button names it ("Go to: …"; the tap scrolls to its open card).
-   await expect(page.locator('[data-prep-next]:visible')).toHaveText(fr?'Étape suivante ↓':'Next step ↓'); // round 70 (A): within the hour, still a preview
+   await expect(page.locator('.bh-direct-bar [data-step-next]')).toHaveText(fr?'Suivante ›':'Next step ›'); // round 78
    await reopenAt(page,SGT('2026-12-10T17:31'),fr);
-   if(!(await page.locator('[data-prep-count-slot]').count()))await toSection(page,fr?/^Préparation/:/^Preparation/);
-   await expect(page.locator('[data-prep-next]:visible').first()).toHaveAccessibleName(fr?/^Étape faite : /:/^Step done: Start Dough$/);
+   if(!(await page.locator('section[data-direct-step]:visible').count()))await toSection(page,fr?/^Préparation/:/^Preparation/);
+   // Round 78: due, Start Dough is the page (Now) with its own Step done.
+   await expect(page.locator('[data-direct-title]:visible')).toHaveText(L('Start Dough','Pétrir la pâte'));
+   await expect(page.locator('section[data-direct-step]:visible [data-step-done]')).toBeVisible();
    await expect(page.locator('[data-pointer]')).toHaveCount(0); // round 61h: no pointer in a suite that starts with them seen
    expect(errors).toEqual([]);
   });

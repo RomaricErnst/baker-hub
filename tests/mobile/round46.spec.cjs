@@ -41,7 +41,7 @@ async function reopenAt(page,at,fr){
  await expect(resume.or(page.locator('.bh-bake-navigator-trigger')).first()).toBeVisible({timeout:15000});
  if(await resume.isVisible().catch(()=>false))await resume.tap();
  await expect(page.locator('.bh-bake-navigator-trigger').first()).toBeVisible({timeout:15000});
- if(!(await page.locator('[data-prep-count-slot]').count()))await toPreparation(page,fr);
+ if(!(await page.locator('section[data-direct-step]:visible').count()))await toPreparation(page,fr);
  await page.evaluate(()=>window.scrollTo(0,0));
 }
 const openStep=page=>page.locator('section[data-guide-phase="preparation"]:visible:has([id^="bake-step-"])');
@@ -124,28 +124,24 @@ for(const lang of ['en','fr']){
    // Sat, 20 min after the poolish's time: its step is open, the rail lists every step, the subline says so.
    const pref=s.startTime-s.prefOffsetH*3600000;
    await reopenAt(page,pref+20*60000,fr);
-   // Round 70 (A): the line says the guide is live and what it is on (it counted the steps).
-   await expect(page.locator('[data-section-times]')).toContainText(L(/^Live · (Now|Next): /,/^En cours · (Maintenant|Ensuite) : /));
+   // Round 78: Preparation is a direct guide. It opens on one step, the one due: 20 minutes late and unrecorded, the
+   // poolish (round 77 B), "Now", its question there; the rail's rows and spells are the "All steps" sheet.
+   await expect(page.locator('[data-prep-state]')).toHaveAttribute('data-prep-state','live');
    await expect(openStep(page)).toHaveCount(1);
    const first=await openStep(page).getAttribute('data-guide-title');
-   expect(await page.locator('[data-line-gap]:visible').count()).toBeGreaterThan(1);
-   const next=page.locator('[data-prep-next]:visible');
-   // Round 61 (5): the due step's card is open, so the button is that card's own "Step done" (named with the step; not
-   // tapped here: it ticks).
-   // Round 77 (B): 20 minutes late and unrecorded, the poolish is the step the plan depends on: the button names it ("Now:
-   // Make Poolish · 9:30am ↓") and brings its question into view, rather than ticking it.
-   await expect(next).toHaveAccessibleName(L(/Now: Make Poolish · /,/Maintenant : Préparer le poolish · /));
-   expect(await next.getAttribute('aria-label')).toContain(first);
+   expect(first).toBe(L('Make Poolish','Préparer le poolish'));
+   await expect(openStep(page).locator('[data-prep-status]')).toHaveText(L('Now','Maintenant'));
+   await openStep(page).locator('[data-all-steps]').tap();
+   expect(await page.locator('[data-sheet-wait]').count()).toBeGreaterThan(1);
+   await page.getByRole('dialog').getByRole('button',{name:L('Close','Fermer')}).tap();
+   const next=page.locator('.bh-direct-bar [data-step-next]');
    expect(await next.evaluate(b=>b.scrollWidth<=b.clientWidth+1&&b.getBoundingClientRect().height<=66)).toBe(true);
    await expect.poll(()=>next.evaluate(b=>getComputedStyle(b).backgroundColor)).toBe('rgb(107, 68, 35)');
-   await expect(openStep(page)).toHaveCount(1);
-   await expect(openStep(page)).toHaveAttribute('data-guide-title',first);
-   // Never a tick on the way: the poolish step is not done.
-   await expect(page.locator(`section[data-guide-title="${first}"]`)).not.toHaveAttribute('data-guide-done','true');
-   // A later step opened in place (its row).
-   await page.locator('section[data-guide-phase="preparation"][data-guide-action="true"]:visible').nth(1).getByRole('button').first().tap();
+   // Next step reads the next step; never a tick on the way: the poolish step is not done.
+   for(let i=0;i<6;i++){await next.tap();if(await openStep(page).locator('[data-not-yet]').count())break;}
    await expect(openStep(page)).not.toHaveAttribute('data-guide-title',first);
-   // A step opened early says so, and its tick is plain.
+   await expect(page.locator(`section[data-guide-title="${first}"]`)).not.toHaveAttribute('data-guide-done','true');
+   // A step read early says so, and its tick is plain.
    await expect(openStep(page).locator('[data-not-yet]')).toContainText(L('Not yet: at','Pas encore : à'));
    await expect(openStep(page).locator('[data-step-done-plain]')).toHaveCount(1);
    // C: the strip: places in words, the preferment as one, Now and the time left; no dots, no counts.
@@ -160,8 +156,9 @@ for(const lang of ['en','fr']){
    // Late at night, the dough in the fridge: nothing is open, the rail says what is next and when.
    const into=(s.computedRecipe?.timelineSteps??[]).length;void into;
    await reopenAt(page,SGT('2026-12-06T01:00'),fr);
-   await expect(openStep(page)).toHaveCount(0);
-   await expect(page.locator('[data-prep-now]')).toContainText(L(/^Now 1:00am · nothing to do until /,/^Maintenant 1h00 · rien à faire avant /));
+   // Round 78: the page opens on the next thing to do (no word: it is not due yet), with what follows it in the green line.
+   await expect(page.locator('section[data-direct-step]:visible')).toHaveCount(1);
+   await expect(page.locator('section[data-direct-step]:visible [data-prep-status]')).toHaveText('');
    await expect(line.locator('[data-strip-left]')).toContainText(L(/ until /,/ dans /)); // round 48 (7); round 50 (9): Now said once
    const bar=page.locator('.bh-bake-navigator-trigger:visible').first();
    await expect(bar.locator('[data-navigator-sr]')).toContainText(L('Now: in the fridge','Maintenant : au frigo'));
@@ -189,12 +186,12 @@ for(const lang of ['en','fr']){
    await expect(bar).not.toContainText(L(' · now',' · maintenant'));
    // Round 55 (Bangkok): a same-day plan shows its strip too.
    await expect(page.locator('[data-bake-strip]')).toHaveCount(1);
-   // The rise (a wait) has no tick.
-   const rise=page.locator('section[data-guide-phase="preparation"][data-guide-action="false"], section[data-guide-phase="preparation"]:not([data-guide-action])').first();
-   await rise.getByRole('button').first().tap();
+   // The rise (a wait) has no tick. Round 78: the direct guide opens on it (the clock's Now).
+   const rise=page.locator('section[data-direct-step]:visible');
+   await expect(rise).not.toHaveAttribute('data-guide-action','true');
    await expect(rise.locator('[data-step-done]')).toHaveCount(0);
-   // D5: the bar's button is one line, its full label or "Next step ↓", never cut.
-   const next=page.locator('[data-prep-next]:visible, [data-to-oven]:visible').first();
+   // D5: the bar's button is one line, never cut.
+   const next=page.locator('.bh-direct-bar [data-step-next]:visible, [data-direct-oven]:visible').first();
    expect(await next.evaluate(b=>b.scrollWidth<=b.clientWidth+1&&b.getBoundingClientRect().height<=66)).toBe(true);
    await noOverflow(page);
    await page.screenshot({path:test.info().outputPath(`r46-focaccia-${lang}.png`)});

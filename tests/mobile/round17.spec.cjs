@@ -50,6 +50,7 @@ for(const locale of ['en','fr']){
   // Route A: 0.14 % kneaded for dinner; Preparation › Adjust timing; bake Fri 11:30; Update recipe.
   const errors=await open(page,b3(),locale);
   await page.getByRole('button',{name:/ingrédients|ingredients/i}).first().tap();
+  {const r78=page.locator('section[data-direct-step]:visible [data-all-steps]');await r78.or(page.getByRole('button',{name:/^(Adjust timing|Ajuster les horaires)$/})).first().waitFor({timeout:30000});if(!(await page.getByRole('button',{name:/^(Adjust timing|Ajuster les horaires)$/}).count()))await r78.tap();} // round 78: the summary (Adjust timing) is at the top of "All steps"
   await page.getByRole('button',{name:fr?'Ajuster les horaires':'Adjust timing',exact:true}).first().tap();
   const bake=page.getByLabel(fr?'Date et heure de cuisson':'Bake date and time');
   await expect(bake).toBeVisible({timeout:30000});

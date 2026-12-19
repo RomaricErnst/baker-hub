@@ -88,10 +88,13 @@ for(const lang of ['en','fr']){
   await toSection(page,fr?/^Préparation/:/^Preparation/);
   // Round 70 (A): the day before, Preparation is a preview: no next action marked (the line says when it starts).
   await expect(page.locator('[data-next-action]')).toHaveCount(0);
-  await expect(page.locator('[data-prep-state="preview"]')).toHaveText(fr?/^Aperçu · début mer\. 13h30$/:/^Preview · starts Wed 1:30pm$/);
-  const mix=page.locator('section[data-guide-title]').first();
-  await expect(mix).toContainText(fr?/13h30 · durée 45 min/:/1:30pm · duration 45 min/);
-  await expect(page.locator('section[data-guide-title]').nth(1)).toContainText(fr?/14h15/:/2:15pm/);
+  // Round 78: a direct guide: the first step is the page (its time and length), the start and the next row in "All steps".
+  await expect(page.locator('[data-prep-state="preview"]')).toHaveText(fr?'Aperçu':'Preview');
+  const mix=page.locator('section[data-direct-step]:visible');
+  await expect(mix.locator('[data-direct-when]')).toContainText(fr?/13h30 · 45 min/:/1:30pm · 45 min/);
+  await page.locator('section[data-direct-step]:visible [data-all-steps]').tap();
+  await expect(page.locator('[data-sheet-state="preview"]')).toHaveText(fr?/^Aperçu · début mer\. 13h30$/:/^Preview · starts Wed 1:30pm$/);
+  await expect(page.locator('[data-sheet-row]').nth(1)).toContainText(fr?/14h15/:/2:15pm/);
   await noOverflow(page);
  });
 }

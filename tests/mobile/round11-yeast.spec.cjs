@@ -93,6 +93,7 @@ for(const locale of ['en','fr']){
   await expect(page.getByText(fr?/prête un peu en avance|un peu en retard\. Vérifiez/:/a little ahead of time|a little behind time/)).toHaveCount(0);
   await shot(page,`1-recipe-${locale}`,kept);
   await openPreparation(page,fr);
+  await page.locator('section[data-direct-step]:visible [data-all-steps]').tap(); // round 78: the summary is in "All steps"
   const prep=page.locator('[data-preparation-timing] [data-kept-night]');
   await expect(prep).toHaveText(text,{timeout:30000});
   await expect(page.getByText(fr?'Vous avez modifié vos choix.':'You changed your choices.')).toHaveCount(0);

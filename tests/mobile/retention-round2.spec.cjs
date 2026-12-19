@@ -28,6 +28,13 @@ const mayaStorage=(session=pizzaSession(),more={})=>({bh_session_v1:JSON.stringi
 const resumeOne=async page=>{await expect(page.locator('[data-live-bakes]')).toHaveCount(0);await page.getByRole('button',{name:/^(Resume|View ingredients) →$/}).tap();};
 test.use({timezoneId:'Asia/Singapore',locale:'en-SG'});
 
+/** Round 78: Preparation is a direct guide: a step is opened through "All steps" (or is already the page). */
+async function openStepTitled(page,title){
+ if(await page.locator(`section[data-guide-title="${title}"]`).isVisible())return;
+ await page.locator('section[data-direct-step]:visible [data-all-steps]').tap();
+ await page.getByRole('dialog').locator('[data-sheet-row]').filter({hasText:title}).first().tap();
+}
+
 test('EN: Step done moves the bar and Go to at once; the overview opens on the step the bar names; no step numbers; no under-bulk scare',async({page})=>{
  await open(page,{at:new Date('2026-11-20T11:20:00Z'),storage:mayaStorage()});
  // Home: one row per bake under way, opening it at its due step.
@@ -46,13 +53,11 @@ test('EN: Step done moves the bar and Go to at once; the overview opens on the s
  // Round 43: once the plan has started the bar says where the dough is and the next step ("Now: … at 7:30pm").
  await expect(bar(page)).toContainText(/Now: .+ at \d/);
  await expect(bar(page)).not.toContainText('Divide and shape into balls');
- // Round 46 (B): the ticked step stays open where it is; the bar's one button goes on ("Next step: … ↓").
- await expect(page.locator('[data-prep-next]:visible')).toHaveAccessibleName(/(^|\()(Go to|Now): .+/); // round 76 (A): one line, the lead may give way (the name keeps it in brackets); round 50 (3); round 60 (a): "Go to" within the hour
+ // Round 46 (B): the ticked step stays open where it is; round 78: the bar's brown button reads the next step in order.
+ await expect(page.locator('.bh-direct-bar [data-step-next]')).toHaveAccessibleName(/^Next step: .+/);
  await expect(page.getByText(/\bStep \d+ \/ \d+/)).toHaveCount(0);
  // A short bulk that goes straight to the fridge: no "less than 30% rise … dense".
- const overview=page.locator('.bh-local-progress').getByRole('button',{name:'Overview',exact:true});
- if(await overview.count())await overview.tap();
- await page.locator('section[data-guide-title="Let the dough rise"]').getByRole('button').first().tap(); // opens in place (round 46)
+ await openStepTitled(page,'Let the dough rise');
  // Round 42 (1): the tips open from the step's "Tips" chip.
  await page.getByRole('button',{name:'Rising tips',exact:true}).filter({visible:true}).first().tap();
  await expect(page.getByText(/Under-bulk/)).toHaveCount(0);
@@ -68,6 +73,9 @@ test('EN: preheat is its own Now moment and Preparation leads to Baking & servin
  await page.locator('.bh-bake-navigator-trigger').tap();
  await page.getByRole('navigation',{name:'Your bake',exact:true}).getByRole('button').filter({has:page.getByText('Preparation',{exact:true})}).tap();
  await expect(bar(page)).toContainText('Now: Preheat the oven');
+ // Round 78: Preparation opens on the preheat (due); "Next step ›" reads the bake, whose way on is Baking & serving.
+ await expect(page.locator('[data-direct-title]:visible')).toHaveText('Preheat the oven');
+ for(let i=0;i<3&&!(await page.locator('[data-direct-oven]:visible').count());i++)await page.locator('.bh-direct-bar [data-step-next]').tap();
  const forward=page.getByRole('button',{name:'Baking & serving →',exact:true});
  await expect(forward).toBeVisible();
  await expect(page.getByRole('button',{name:/^Go to: /})).toHaveCount(0);
@@ -111,7 +119,7 @@ test('EN: mixing with Step done records it and stays in Preparation (no setup, n
  await expect(page.getByRole('checkbox',{name:'Step done',exact:true})).toHaveCount(0);
  await page.clock.fastForward('01:30:30');
  await expect(page.locator('[data-prep-state="live"]')).toBeVisible({timeout:20000});
- { const sd=page.locator('section[data-guide-title="Start Dough"]'); if(!(await sd.getByRole('checkbox',{name:'Step done',exact:true}).isVisible()))await sd.getByRole('button').first().tap(); }
+ await openStepTitled(page,'Start Dough');
  await page.locator('section[data-guide-title="Start Dough"]').getByRole('checkbox',{name:'Step done',exact:true}).click();
  // A tick is the plan's time, never the minute of the tap (18 Nov 2026 retention round 4, owner's design).
  await expect.poll(async()=>(await stored(page)).execution?.actualAt??0).toBe(Date.parse('2026-11-20T12:00:00Z'));
@@ -158,7 +166,7 @@ test.describe('two bakes',()=>{
   const nextAction=await page.locator('section[data-guide-phase="preparation"][data-guide-action="true"]:not([data-guide-done="true"])').first().getAttribute('data-guide-title');
   const bulk=page.locator(`section[data-guide-title="${nextAction}"]`);
   await page.waitForTimeout(500);
-  if(!(await bulk.getByRole('checkbox',{name:'Étape faite',exact:true}).isVisible()))await bulk.getByRole('button').first().tap();
+  await openStepTitled(page,nextAction);
   await bulk.getByRole('checkbox',{name:'Étape faite',exact:true}).click();
   // Round 50 (4): more than 30 minutes early the tick asks once.
   { const yes=bulk.locator('[data-early-tick-yes]'); if(await yes.count())await yes.click(); }

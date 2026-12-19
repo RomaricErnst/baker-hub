@@ -91,6 +91,13 @@ for(const lang of ['en','fr']){
   await page.locator('[data-direct-oven]').tap();
   await expect(page.locator('h1.bh-page-title:visible')).toHaveText(L('Baking & serving','Cuisson & service'),{timeout:20000});
   expect(await recorded(page)).toBe(before);
+  // Baking & serving a day early: its button previews the bake, one line with about 10 % to spare (« Aperçu de la cuisson »
+  // was cut at 320 px).
+  const preview=page.locator('.bh-step-actions:visible [data-guide-next]');
+  await expect(preview).toHaveAccessibleName(L('Preview baking →','Voir la cuisson →'));
+  await oneLine(preview);
+  const room=await preview.evaluate(el=>{const t=el.querySelector('.bh-cta-text');const r=document.createRange();r.selectNodeContents(el);const cs=getComputedStyle(el);return {text:r.getBoundingClientRect().width,box:el.clientWidth-parseFloat(cs.paddingLeft)-parseFloat(cs.paddingRight),t:!!t};});
+  expect(room.text*1.1).toBeLessThanOrEqual(room.box+0.5);
  });
 
  test(`${lang}: at 22:35 the due shaping, the 22:45 step in the green line; reading tomorrow records nothing; All steps marks Reading and Now apart`,async({page})=>{

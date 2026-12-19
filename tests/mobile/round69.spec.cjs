@@ -48,14 +48,14 @@ for(const lang of ['en','fr']){
   const open=page.locator('[id^="bake-step-"]:visible').first();await expect(open).toBeVisible({timeout:20000});
   await page.waitForTimeout(1800);
   const card=open.locator('xpath=..');
-  const title=await card.locator('strong').first().boundingBox();
+  const title=await page.locator('[data-direct-title]:visible').boundingBox(); // round 78: the step page's title
   expect(title.y).toBeGreaterThanOrEqual(await barsBottom(page)-1); // under the bake bar
   const bottom=await bottomBarTop(page);
   expect(title.y+title.height).toBeLessThan(bottom);
   // The step's time and its first action (the late question, or Step done) above the fixed bottom bar.
   const act=card.locator('[data-late-question], [data-step-done]').first();const ab=await act.boundingBox();expect(ab.y+Math.min(ab.height,44)).toBeLessThanOrEqual(bottom);
   await expect(page.locator('[data-guide-done="true"]')).toHaveCount(0);
-  expect(await page.evaluate(()=>scrollY)).toBeGreaterThan(0); // the schedule above, reachable by scrolling up
+  // Round 78: the step is the page (the schedule is "All steps"), so it opens at the page's top.
  });
  test(`${lang}: the navigator's Preparation keeps the overview at the top`,async({page})=>{
   await boot(page,{at:SGT('2026-12-16T12:30'),lang,store:roman});await resume(page,fr);
