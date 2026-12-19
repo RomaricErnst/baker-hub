@@ -1129,6 +1129,9 @@ function AllStepsSheet({ fr, locale, rows, reading, due, dueNow, subtitle, summa
     try { history.pushState({ ...(history.state ?? {}), bhAllSteps: token }, ''); } catch {}
     const onPop = () => { popped = true; closeNow.current(); };
     window.addEventListener('popstate', onPop);
+    // Escape closes it wherever the focus is (a control inside it that re-rendered can leave the focus on the page).
+    const onEsc = (event: KeyboardEvent) => { if (event.key === 'Escape' && !event.defaultPrevented) { event.preventDefault(); closeNow.current(); } };
+    document.addEventListener('keydown', onEsc);
     closeRef.current?.focus({ preventScroll: true });
     // The row being read stays in view on open (inside the sheet only; the page keeps its place).
     const p = panel.current, row = p?.querySelector<HTMLElement>('[data-sheet-reading]');
@@ -1136,6 +1139,7 @@ function AllStepsSheet({ fr, locale, rows, reading, due, dueNow, subtitle, summa
       if (r.bottom > b.bottom - 8 || r.top < b.top + head) p.scrollTop += r.top - b.top - head - Math.max(0, (b.height - head - r.height) / 2); }
     return () => {
       window.removeEventListener('popstate', onPop);
+      document.removeEventListener('keydown', onEsc);
       const restore = () => { if (Math.abs(window.scrollY - scrollY) > 1) window.scrollTo({ top: scrollY, behavior: 'instant' }); };
       // The page keeps its place, also once the history entry taken back has popped.
       // Only the sheet's own entry is taken back: a close caused by leaving for another section (Adjust timing opens the
@@ -1149,7 +1153,6 @@ function AllStepsSheet({ fr, locale, rows, reading, due, dueNow, subtitle, summa
     };
   }, []);
   const onKey = (event: React.KeyboardEvent) => {
-    if (event.key === 'Escape') { event.preventDefault(); onClose(); return; }
     if (event.key !== 'Tab' || !panel.current) return;
     const items = Array.from(panel.current.querySelectorAll<HTMLElement>('button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])')).filter(el => !el.hasAttribute('disabled') && el.offsetParent !== null);
     if (!items.length) return;
