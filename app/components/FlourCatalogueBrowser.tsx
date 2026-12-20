@@ -229,7 +229,8 @@ export default function FlourCatalogueBrowser({onChoose,onChooseW,recommendedIds
  </details>
  <button type="button" data-flour-manual onClick={onGeneric} style={{...link,position:'absolute',top:0,right:0}}>{fr?'Saisir à la main':'Enter manually'}</button>
  </div>
- <div ref={listTitleRef} style={{display:'flex',alignItems:'center',justifyContent:'space-between',gap:8,borderTop:'1px solid var(--border)',margin:'8px 0 0',paddingTop:4}}>
+ {/* An empty result says it once, below ("No matching flour"), not also as "0 results". */}
+ <div ref={listTitleRef} hidden={active&&!noGluten&&!filtered.length} style={{display:active&&!noGluten&&!filtered.length?'none':'flex',alignItems:'center',justifyContent:'space-between',gap:8,borderTop:'1px solid var(--border)',margin:'8px 0 0',paddingTop:4}}>
   <h3 data-catalogue-title style={{fontSize:16,fontWeight:600,margin:'10px 0',minWidth:0}}>{listTitle}</h3>{viewAll}
  </div>
  <div data-flour-results style={{borderTop:list.length?'1px solid var(--border)':undefined}}>
