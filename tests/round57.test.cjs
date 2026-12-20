@@ -71,7 +71,9 @@ test('(1) Water 1 never goes under the style floor; enriched doughs never get a 
 
 test('(1) the Recipe and the guide say Water 1 / Water 2, only if the dough holds',()=>{
   const out=read('app/components/RecipeOutput.tsx'),guide=read('app/components/BakeGuide.tsx');
-  a.match(out,/only if the dough holds/);a.match(out,/seulement si la pâte tient/);a.match(out,/data-water-reserve/);
+  // Round 88 (owner): the Recipe gives the water's amount; "only if the dough holds" is Preparation's (`holdBackWords`).
+  a.doesNotMatch(out,/data-water-reserve/);a.match(guide,/holdBackWords\(waterAmount\(keptWater\)/);
+  const wp=read('app/components/WaterPreparation.tsx');a.match(wp,/only if the dough holds/);a.match(wp,/seulement si la pâte tient/);
   // Round 68 (05): the guide's reserve step leads with its decision ("Reserve · 50 g", then smooth / slack).
   // Round 85 (owner A): the Recipe's labels in Preparation, "Water held back · 50 g".
   a.match(guide,/`Water held back · \$\{waterAmount\(keptWater\)\}`/);

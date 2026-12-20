@@ -127,12 +127,12 @@ test('owner (15 Dec): a Key times row name has a short wording that fits 320 px'
 });
 
 test('owner (15 Dec): water as one total and its one step', () => {
+  // Round 88 (owner, 21 Dec) supersedes the step: the Recipe's water row gives the ice split or the temperature only
+  // (`waterRowLine`); the ice's handling is Preparation's (`iceMixWords`).
   const WP=require('../app/components/WaterPreparation.tsx');
-  const ice=WP.waterSteps({waterGrams:490,targetTemp:19,kitchenTemp:31,fridgeTemp:6,source:'room',locale:'en',units:'metric'});
-  a.equal(ice.total,'490 g at 19°C');
-  // Round 85 (owner A): step 1 is a sentence like step 2, "… with 53 g ice. Let it melt."
-  a.match(ice.step,/^Mix \d+ g water at 31°C with \d+ g ice\. Let it melt\.$/);
-  const fr=WP.waterSteps({waterGrams:490,targetTemp:19,kitchenTemp:31,fridgeTemp:6,source:'room',locale:'fr',units:'metric'});
-  a.match(fr.step,/^Mélangez \d+\s?g d’eau à 31\s?°C avec \d+\s?g de glace\. Laissez fondre\.$/);
-  a.equal(WP.waterSteps({waterGrams:400,targetTemp:22,kitchenTemp:22,fridgeTemp:6,source:'room',locale:'en',units:'metric'}).step,null);
+  const ice=WP.waterRowLine({waterGrams:490,targetTemp:19,kitchenTemp:31,fridgeTemp:6,source:'room',locale:'en',units:'metric'});
+  a.match(ice.text,/^\d+ g water \+ \d+ g ice$/);a.equal(ice.ice,true);
+  const fr=WP.waterRowLine({waterGrams:490,targetTemp:19,kitchenTemp:31,fridgeTemp:6,source:'room',locale:'fr',units:'metric'});
+  a.match(fr.text,/^\d+\s?g d’eau \+ \d+\s?g de glace$/);
+  a.deepEqual(WP.waterRowLine({waterGrams:400,targetTemp:22,kitchenTemp:22,fridgeTemp:6,source:'room',locale:'en',units:'metric'}),{text:'At 22°C',ice:false});
 });

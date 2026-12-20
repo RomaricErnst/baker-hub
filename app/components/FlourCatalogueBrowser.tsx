@@ -185,6 +185,7 @@ export default function FlourCatalogueBrowser({onChoose,onChooseW,recommendedIds
   return null;
  };
  const fr=useLocale()==='fr',[query,setQuery]=useState(''),[brand,setBrand]=useState(''),[type,setType]=useState(''),[country,setCountry]=useState('');const firstLimit=Math.min(riseChips?6:4,recommendedIds.filter(id=>FLOUR_DB.some(f=>f.id===id&&f.brand!=='Generic'&&f.bagImage&&f.id!==selId)).length)||4;const [limit,setLimit]=useState(firstLimit);const [bandState,setBandState]=useState<DurationChip|null>(bandProp??null);const band=bandProp!==undefined?bandProp:bandState;const setBand=(b:DurationChip|null)=>{setBandState(b);setRelaxed(false);onBandChange?.(b);};const [relaxed,setRelaxed]=useState(false);const locale=fr?'fr':'en';
+ const [filtersOpen,setFiltersOpen]=useState(false);
  const listTitleRef=useRef<HTMLDivElement>(null);const groupsRef=useRef<HTMLDivElement>(null);
  const catalog=FLOUR_DB.filter(f=>f.brand!=='Generic'&&(!!f.bagImage||f.addedRound===58)) /* round 58: research additions have no photo yet */,filtersActive=!!(brand||type||country||band),active=!!query||filtersActive;
  // Round 65 (review 18): a flour already shown above as one of the baker's own ("Last time") is not listed again.
@@ -246,7 +247,9 @@ export default function FlourCatalogueBrowser({onChoose,onChooseW,recommendedIds
  </div>
  <input type="search" value={query} aria-label={blendMode?(fr?'Rechercher une farine':'Search flours'):(fr?'Rechercher une marque, un produit ou un type':'Search a brand, product or flour type')} onChange={e=>{setQuery(e.target.value);setRelaxed(false);setLimit(e.target.value?15:firstLimit);}} onKeyDown={e=>{if(e.key==='Enter')e.currentTarget.blur();}} placeholder={fr?'Marque, produit ou type de farine':'Brand, product or flour type'} style={{...field,display:'block'}}/>
  <div style={{position:'relative',margin:'4px 0 0'}}>
- <details>
+ {/* Round 88 (owner): Filters start closed, always (they had opened on some returns); a filter in use keeps them open,
+     so what narrows the list stays in view. */}
+ <details data-flour-filters open={filtersOpen||filtersActive} onToggle={e=>setFiltersOpen(e.currentTarget.open)}>
  <summary className="bh-chevron" style={{minHeight:44,padding:'10px 0',paddingRight:150,cursor:'pointer',color:'var(--terra)',overflowWrap:'anywhere'}}>{fr?'Filtres':'Filters'}{[band?durationChipLabel(band,locale):'',brand,type?flourTypeLabel(type,fr):'',country?new Intl.DisplayNames([fr?'fr':'en'],{type:'region'}).of(country.toUpperCase()):''].filter(Boolean).map(value=>` · ${value}`).join('')}</summary>
  {controls}
  </details>

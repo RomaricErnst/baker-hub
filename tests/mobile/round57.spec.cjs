@@ -50,11 +50,11 @@ for(const lang of ['en','fr']){
    await keep(page);
    const s=await stored(page);
    expect(s.kitchenTemp).toBe(30);
-   const reserve=page.locator('[data-water-reserve]:visible').first();
+   // Round 88 (owner: the Recipe says what, Preparation says how): the Recipe names no reserve; Preparation's mixing step
+   // says "Hold back 35 g; add it only if the dough holds." where the water goes in.
+   const reserve=page.locator('[data-water-total]:visible').first();
    await expect(reserve).toBeVisible({timeout:20000});
-   // Round 65 (review 09/10): the second of two numbered parts of the same water.
-   // Round 85 (owner A): "Start with 378 g. Hold back 35 g. Add only if the dough holds."
-   await expect(reserve).toHaveText(fr?/^Commencez avec \d+\s?g\. Gardez \d+\s?g de côté\. Ajoutez-les seulement si la pâte tient\.$/:/^Start with \d+\s?g\. Hold back \d+\s?g\. Add only if the dough holds\.$/) /* round 65 (owner) */;
+   await expect(page.locator('[data-water-reserve]')).toHaveCount(0);
    await reserve.evaluate(e=>e.scrollIntoView({block:'center'}));await page.waitForTimeout(200);
    await page.screenshot({path:test.info().outputPath(`water-reserve-${lang}.png`)});
    expect(await overflow(page)).toBeLessThanOrEqual(1);
@@ -65,6 +65,7 @@ for(const lang of ['en','fr']){
    // Round 68 (05): the reserve step leads with its decision.
    // Round 85 (owner A): the Recipe's labels, "Water held back · 35 g".
    await expect(page.getByText(L(/^Water held back · \d+ g$/,/^Eau gardée de côté · \d+\s?g$/)).first()).toBeVisible({timeout:20000});
+   await expect(page.getByText(L(/Hold back \d+ g; add it only if the dough holds\./,/Gardez \d+\s?g de côté\s;\s?ajoutez-les seulement si la pâte tient\./)).first()).toBeVisible();
    await expect(page.getByText(L(/Leave the reserve out\./,/N’ajoutez pas la réserve\./)).first()).toBeVisible();
    expect(await overflow(page)).toBeLessThanOrEqual(1);
    expect(errors).toEqual([]);

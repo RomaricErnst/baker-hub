@@ -76,7 +76,8 @@ for(const lang of ['en','fr']){
    // Flour: one page, the baker's flours then "Or choose another" with the search visible.
    for(let i=0;i<6&&!(await page.locator('#step-6:visible').count());i++){await fwd(page).tap();await page.waitForTimeout(300);}
    const flour=page.locator('#step-6');
-   await expect(flour.locator('[data-recent-title]')).toHaveText(L('Your Neapolitan flours','Vos farines napolitaines'));
+   await expect(flour.locator('[data-recent-title]')).toHaveCount(0); // round 88 (owner): no style heading above the bags; the name stays the group's
+   await expect(flour.getByRole('radiogroup',{name:L('Your Neapolitan flours','Vos farines napolitaines'),exact:true})).toBeVisible();
    // Round 86 (D): the heading reads by situation (the ticked blend: "Replace blend").
    await expect(flour.getByRole('heading',{name:L('Replace blend','Remplacer le mélange'),exact:true})).toBeVisible();
    await expect(flour.getByRole('searchbox')).toBeVisible();

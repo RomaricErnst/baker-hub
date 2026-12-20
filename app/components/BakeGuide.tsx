@@ -35,7 +35,7 @@ import { toggleStepCompletion, guideStepSignatures, remapCompletedSteps, clockMa
 import { mixingBatchPlan, largeManualDough } from '../utils/mixingBatches';
 import PhaseSummary from './PhaseSummary';
 import { partyPacing, pacingLine, lastPizzaOut } from '../utils/partyPacing';
-import WaterPreparation, { waterSplit, waterGuideLine, type WaterSource, type WaterSettingsProps } from './WaterPreparation';
+import WaterPreparation, { waterSplit, waterGuideLine, iceMixWords, holdBackWords, type WaterSource, type WaterSettingsProps } from './WaterPreparation';
 import { type UnitSystem, displayTemp, displayWeight, displaySaltWeight, formatPlanClock, clockRange, tempC, tempRange, enDateTag, imperialRunningText, usEnglish } from '../utils/units';
 import { getPrefPeakH_RT, getStarterFridgeWarmupH } from './FermentChart';
 import { GUIDE_FAQ } from '../lib/guideFaq';
@@ -1879,10 +1879,17 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
     if (!reserveWater) return l === 'fr' ? `Mélangez ${withSugar ? 'la farine, le sucre' : 'la farine'} et l’eau${rest}.` : `Mix ${withSugar ? 'the flour, sugar' : 'the flour'} and water${rest}.`;
     // Round 85 (owner A): the Recipe's labels, "start with" and "hold back" (its Water 1 / Water 2 rows are gone).
     if (firstWater == null || keptWater == null || keptWater <= 0 || unevenBatchWater) return l === 'fr' ? `Mélangez ${flourFr} avec l’eau de départ de la pétrissée${rest} ; gardez le reste de côté.` : `Mix ${flourEn} with the batch’s starting water${rest}; hold back the rest.`;
+    // Round 88 (owner): the reserve is said here, where the water goes in, and only here ("Hold back 15 g; add it only if
+    // the dough holds."); the Recipe gives the water's amount alone. The grams are unchanged (`keptWater`).
     return l === 'fr'
-      ? `Mélangez ${flourFr} avec ${waterAmount(firstWater)} de l’eau${directIceMix ? ' liquide' : ' préparée'} ; gardez les ${waterAmount(keptWater)} restants de côté${rest}.`
-      : `Mix ${flourEn} with ${waterAmount(firstWater)} of the ${directIceMix ? 'liquid' : 'prepared'} water; hold back the other ${waterAmount(keptWater)}${rest}.`;
+      ? `Mélangez ${withSugar ? 'la farine, le sucre' : 'la farine'} et l’eau${rest}. ${holdBackWords(waterAmount(keptWater), true)}`
+      : `Mix ${withSugar ? 'the flour, sugar' : 'the flour'} and water${rest}. ${holdBackWords(waterAmount(keptWater), false)}`;
   };
+  // Round 88 (owner, "the Recipe says what, Preparation says how"): the ice in this mix is one instruction, before the
+  // water goes in: with a stand or spiral mixer "Add the ice with the water; it melts as it mixes.", else "Stir until the
+  // ice is gone." (`iceMixWords`). The split itself (grams of water and ice) is the "Use now" water line's, unchanged.
+  const iceInMix = !enriched && recipe?.waterTemp != null && bgMainWater != null
+    && (waterSplit({waterGrams:bgMainWater,targetTemp:recipe.waterTemp,kitchenTemp,fridgeTemp,source:waterSource,measuredWaterTemp,waterMethod,idealWaterTemp:recipe.thermal?.idealWaterTemp,directIceSupported:mixerType==='spiral'})?.ice ?? 0) > 0;
   const mixCardStart = showAutolyseStart ? (autolyseAction?.at ?? displayedMixTime) : displayedMixTime;
   const finalDoughYeast = (recipe?.yeast?.convertedGrams ?? 0) > 0;
   const leavenLine = isSourdough ? (l === 'fr' ? 'le levain mûr et le sel' : 'the ripe starter and salt')
@@ -1914,8 +1921,9 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
     {bold:flourWaterLine(''),note:''},
     {bold:l==='fr'?`Ajoutez ${leavenLine}.`:`Add ${leavenLine}.`,note:''},
   ];
-  // Ice in the mixer is added during mixing, when the water line asks for it.
-  if (directIceMix && reserveWater) mixSequence.push({bold:l==='fr'?'Ajoutez la glace mesurée au pétrissage si elle est indiquée ci-dessus.':'Add the measured ice during mixing if shown above.',note:''});
+  // Round 88: the ice before the water goes in (it replaced "Add the measured ice during mixing if shown above."). A later
+  // batch already autolysed took its ice with its flour-water mixture.
+  if (iceInMix && !(preMixAutolyse > 0 && laterAutolysedBatch)) mixSequence.unshift({bold:iceMixWords(mixerType, l === 'fr'),note:''});
 
   const stepTimesCtx = useStepTimes();
   // What each step's tick depends on, recorded as the steps render. Done-ness is read from the current

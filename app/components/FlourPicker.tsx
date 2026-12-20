@@ -237,6 +237,8 @@ interface FlourPickerProps {
    *  kept by the page until the baker commits (leaves the step forward, Update recipe, or makes a new blend). */
   restore?: FlourBlend | null;
   onRestoreChange?: (blend: FlourBlend | null) => void;
+  /** Round 88 (owner): the flour's storage (humidity, cold at mixing) as one row directly under the selected bag. */
+  storage?: React.ReactNode;
 }
 
 // ── Main component ────────────────────────────────
@@ -605,7 +607,7 @@ function singleFlour<T extends FlourBlend>(b: T): T {
     customFlour2Name: undefined, customFlour3Name: undefined, manualFlour2: undefined, manualFlour3: undefined};
 }
 
-export default function FlourPicker({ blend, onBlendChange, bakeType = 'pizza', mode = 'custom', styleKey, onManualEntryChange, recent = [], chosen = false, initialView = null, onViewChange, planColdH = null, planPreferment = null, recipeHydration = null, onFridgeTime, fridgeTimeH, restore = null, onRestoreChange }: FlourPickerProps & {
+export default function FlourPicker({ blend, onBlendChange, bakeType = 'pizza', mode = 'custom', styleKey, onManualEntryChange, recent = [], chosen = false, initialView = null, onViewChange, planColdH = null, planPreferment = null, recipeHydration = null, onFridgeTime, fridgeTimeH, restore = null, onRestoreChange, storage = null }: FlourPickerProps & {
   /** Round 47 (5): the page the baker was on (their flours, the catalogue, the blend), so Resume returns there. */
   initialView?: 'list' | 'catalogue' | 'blend' | null; onViewChange?: (view: 'list' | 'catalogue' | 'blend' | null) => void }) {
   // Accordion
@@ -944,7 +946,6 @@ export default function FlourPicker({ blend, onBlendChange, bakeType = 'pizza', 
   }
   const currentKey = chosen || blend.brandProduct ? flourKey(blend) : null;
   const inRecent = !!currentKey && recent.some(r => r.key === currentKey);
-  const title = styleKey && recent.length ? recentFloursTitle(styleKey, locale) : (isFr ? 'Votre farine' : 'Your flour');
   function flourDetail(b: FlourBlend): string | null {
     if (b.flour2) {
       const w = computeBlendW(b);
@@ -973,7 +974,8 @@ export default function FlourPicker({ blend, onBlendChange, bakeType = 'pizza', 
       const selected = r.key === currentKey;
       cards.push({
         key: r.key, blend: r.blend, recent: r, selected,
-        tag: selected && tapped ? selectedTag : i === 0 ? history : null,
+        // Round 88 (owner): the selected bag keeps ONE label, wherever it sits: "Selected" when tapped, else its history.
+        tag: selected && tapped ? selectedTag : selected || i === 0 ? history : null,
         sub: selected ? flourDetail(blend)
           : i === 0 ? null
           : !past ? (isFr ? 'D’une autre fournée' : 'From another bake')
@@ -984,8 +986,8 @@ export default function FlourPicker({ blend, onBlendChange, bakeType = 'pizza', 
     const restoreShown = restore && !sameBlend(restore, blend) ? restore : null;
     if (!cards.length) return null;
     const listLabel = recent.length && styleKey ? recentFloursTitle(styleKey, locale) : (isFr ? 'Votre farine' : 'Your flour');
-    return <section data-flour-list aria-labelledby={recent.length ? 'bh-flour-list-title' : undefined} aria-label={recent.length ? undefined : listLabel}>
-      {recent.length > 0 && <h3 id="bh-flour-list-title" data-recent-title style={PAGE_TITLE}>{title}</h3>}
+    // Round 88 (owner): no style heading above the bags ("Your contemporary Neapolitan flours"); it stays their group's name.
+    return <section data-flour-list aria-label={listLabel}>
       <div role="radiogroup" aria-label={listLabel} style={{display:'grid',gridTemplateColumns:'minmax(0,1fr)',gap:10}}>
         {cards.map(card => <div key={card.key} style={{minWidth:0}}><FlourCard blend={card.blend} locale={locale} tag={card.tag} sub={card.sub} selected={card.selected}
           onPick={() => card.recent ? pickRecent(card.recent) : undefined}
@@ -993,6 +995,7 @@ export default function FlourPicker({ blend, onBlendChange, bakeType = 'pizza', 
           onChooseW={card.selected && chosenEntry ? (w => selectDBEntry(chosenEntry, w)) : undefined}
           recipeHydration={recipeHydration}
           onChangeBlend={card.selected && !!blend.brandProduct ? openBlendPage : undefined} />
+          {card.selected && storage}
           {card.selected && restoreShown && <button type="button" data-flour-restore onClick={restoreSelection}
             style={{ display: 'flex', alignItems: 'center', gap: 8, width: '100%', minHeight: 44, margin: '4px 0 0', padding: '8px 2px', border: 0, borderBottom: '1px solid var(--border)', background: 'transparent', color: 'var(--terra)', fontSize: 15, fontWeight: 600, textAlign: 'left', cursor: 'pointer', fontFamily: 'var(--font-ui)' }}>
             <FitLine as="span" style={{ flex: 1, minWidth: 0 }} spoken={restoreLabels(restoreShown, locale)[0]} variants={restoreLabels(restoreShown, locale)} />

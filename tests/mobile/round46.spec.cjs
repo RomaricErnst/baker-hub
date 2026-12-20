@@ -67,7 +67,8 @@ for(const lang of ['en','fr']){
    await page.locator('[data-customize-link]').evaluate(b=>b.click());
    for(let i=0;i<8&&!(await page.locator('#step-6:visible').count());i++){await page.waitForTimeout(300);if(await page.locator('#step-6:visible').count())break;await fwd(page).tap();}
    const flour=page.locator('#step-6');
-   await expect(flour.locator('[data-recent-title]')).toHaveText(L('Your Neapolitan flours','Vos farines napolitaines'));
+   await expect(flour.locator('[data-recent-title]')).toHaveCount(0); // round 88 (owner): no style heading above the bags; the name stays the group's
+   await expect(flour.getByRole('radiogroup',{name:L('Your Neapolitan flours','Vos farines napolitaines'),exact:true})).toBeVisible();
    const cards=flour.locator('[data-flour-card]');
    await expect(cards).toHaveCount(2);
    await expect(cards.first()).toHaveAttribute('data-selected','true');

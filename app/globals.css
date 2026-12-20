@@ -800,8 +800,14 @@ summary.bh-chevron-inline::-webkit-details-marker { display:none; }
 .bh-errand-row { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; column-gap:8px; width:100%; min-height:48px; padding:4px 0; border:0; border-top:1px solid var(--border); background:none; color:inherit; font:inherit; text-align:left; cursor:pointer; }
 /* The deadline wraps under the name only when even its shortest wording (at least 6em) cannot sit beside it (large text). */
 .bh-errand-head { display:flex; flex-wrap:wrap; align-items:baseline; column-gap:8px; }
-/* Custom's stages end on an ingredient row with its own 8 px padding: 8 px less above, so the text gap is the same 16. */
-.bh-recipe-output:has(> [data-recipe-stages]:last-child) + * > .bh-errands, .bh-recipe-output:has(> [data-recipe-stages]:last-child) + .bh-errands { margin-top:-24px; }
+/* Round 88 (owner): the ingredient table in one light card; the errands stay outside it, 16 px under its edge (the
+   round 85 rule that took 8 px off after Custom's stages measured from a last row now inside the card). */
+/* Round 88 (owner): the flour's storage row under the selected bag; its › turns down when open. */
+.bh-flour-storage > summary { list-style:none; }
+.bh-flour-storage > summary::-webkit-details-marker { display:none; }
+.bh-flour-storage-go { flex-shrink:0; font-size:20px; line-height:1; transition:none; }
+.bh-flour-storage[open] .bh-flour-storage-go { transform:rotate(90deg); }
+.bh-ingredient-card { min-width:0; padding:16px; background:var(--card); border:1px solid var(--border); border-radius:18px; box-shadow:var(--card-shadow); }
 .bh-errand-row:first-child { border-top:0; }
 .bh-errand-go { font-size:22px; line-height:1; color:var(--terra); padding:0 2px 2px; }
 .bh-journey-part { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; column-gap:8px; width:100%; min-height:52px; padding:6px 0; border:0; background:none; color:inherit; font:inherit; text-align:left; cursor:pointer; }
