@@ -109,7 +109,7 @@ for(const lang of ['en','fr']){
    // Round 60 (c): Customize opens the Equipment step itself (the walk; My choices' "Equipment →" is gone), last time's
    // oven chosen and named.
    await expect(page.locator('#step-3:visible [aria-pressed="true"] [data-carry-tag]')).toHaveText(L('As last time','Comme la dernière fois') /* round 45 (2); round 51 (1): a tag on the ticked card */);
-   await expect(page.locator('[data-walk-tag]:visible')).toHaveText(L('From your recipe — to check','De votre recette — à vérifier'));
+   await expect(page.locator('[data-walk-tag]')).toHaveCount(0); // round 88 (owner): the walk's "to check" line is gone
    // Back on My choices, round 35: the recipe's yeast is to check too; Equipment, now seen, is no longer (Flour, Yeast).
    await page.locator('.bh-step-actions:visible').getByRole('button',{name:L('Previous step','Étape précédente'),exact:true}).tap();
    await expect(page.locator('[data-review-check]')).toHaveCount(2);

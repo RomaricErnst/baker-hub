@@ -57,7 +57,7 @@ for(const lang of ['en','fr']){
    await keep(page);
    const s=await stored(page);
    expect(s.styleKey).toBe('contemporary');
-   const reserve=page.locator('[data-water-reserve]:visible').first();
+   const reserve=page.locator('[data-water-total]:visible').first(); // round 88: the Recipe's water line (the reserve is Preparation's)
    await expect(reserve).toBeVisible({timeout:20000});
    await expect(page.locator('body')).toContainText(fr?/napolitaines? contemporaines?/i:/contemporary Neapolitan/i);
    await reserve.evaluate(e=>e.scrollIntoView({block:'center'}));await page.waitForTimeout(200);

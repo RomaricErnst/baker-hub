@@ -49,7 +49,7 @@ function loadComponent(file,stubs={}){
  const exports={};vm.runInNewContext(code,{exports,require:id=>stubs[id]??require(id)});return exports.default;
 }
 test('Simple climate keeps approximate temperature and contextual fridge without a humidity editor',()=>{
- const Climate=loadComponent('app/components/ClimatePicker.tsx',{'next-intl':{useLocale:()=> 'en'},'../utils/units':require('../app/utils/units.ts')});
+ const Climate=loadComponent('app/components/ClimatePicker.tsx',{'next-intl':{useLocale:()=> 'en'},'../utils/units':require('../app/utils/units.ts'),'./FitLine':(()=>{const F=({variants})=>React.createElement('span',null,variants[0]);return {__esModule:true,default:F};})()}); // round 88: the storage row is a FitLine
  const props={kitchenTemp:31,fridgeTemp:5,humidity:'humid',onChange(){},onFlourInFridgeChange(){}};
  const simple=renderToStaticMarkup(React.createElement(Climate,{...props,mode:'simple'}));
  const custom=renderToStaticMarkup(React.createElement(Climate,{...props,mode:'custom'}));
@@ -58,7 +58,7 @@ test('Simple climate keeps approximate temperature and contextual fridge without
  const noFridge=renderToStaticMarkup(React.createElement(Climate,{...props,mode:'simple',showFridge:false}));
  assert.doesNotMatch(noFridge,/Fridge temperature|climate-fridge/);assert.match(noFridge,/Flour will be cold at mixing/); // round 86 (D): the shorter label
  const normal=renderToStaticMarkup(React.createElement(Climate,{...props,mode:'simple',humidity:'normal'}));assert.doesNotMatch(normal,/Retained humidity/);
- assert.match(simple,/where the dough rests/);assert.doesNotMatch(custom,/Advanced settings · fridge and flour|Why this temperature/);assert.match(custom,/Fridge temperature/);assert.match(custom,/Storage humidity/); // round 86 (D)
+ assert.match(simple,/where the dough rests/);assert.doesNotMatch(custom,/Advanced settings · fridge and flour|Why this temperature/);assert.match(custom,/Fridge temperature/);assert.match(custom,/Storage · Humid, room temperature/); // round 88 (owner): one storage row, its value in the summary
 });
 
 // Round 35 (owner): kneading is no longer a profile setting; a stored mixer is never read, Simple kneads by hand.

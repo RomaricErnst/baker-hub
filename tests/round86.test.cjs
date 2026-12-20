@@ -121,9 +121,9 @@ test('B: "Last time" only for a bake that has happened; a planned one reads "Fro
   const future = [{ key: 'k', blend: one('Caputo Nuvola', 280), last: Date.parse('2099-12-31T11:00Z'), uses: 1 }];
   for (const locale of ['en', 'fr']) {
     const fr = locale === 'fr';
-    assert.ok(text(page(locale, { blend: bagB, chosen: true, recent: past })).includes(fr ? 'La dernière fois' : 'Last time'));
+    assert.ok(text(page(locale, { blend: bagB, chosen: true, recent: past })).includes(fr ? 'Dernière fois' : 'Last time')); // round 88: « Dernière fois » (one line)
     const t = text(page(locale, { blend: bagB, chosen: true, recent: future }));
-    assert.ok(!t.includes(fr ? 'La dernière fois' : 'Last time'));
+    assert.ok(!t.includes(fr ? 'Dernière fois' : 'Last time'));
     assert.ok(t.includes(fr ? 'D’une autre fournée' : 'From another bake'));
   }
 });
@@ -183,7 +183,8 @@ test('B: a confident scan match replaces (and keeps the restore row); a low-conf
 
 test('D: storage keeps its short label and value; cold flour stays visible and independent of the product', () => {
   const climate = read('app/components/ClimatePicker.tsx');
-  assert.match(climate, /\{fr \? 'Humidité de stockage' : 'Storage humidity'\}/);
+  // Round 88 (owner): one storage row ("Storage · Normal, room temperature ›") opening the same two settings.
+  assert.match(climate, /label = fr \? 'Stockage' : 'Storage'/);
   assert.match(climate, /'Farine froide au pétrissage' : 'Flour will be cold at mixing'/);
   // Humidity and cold flour are page state, never part of the blend: a product switch leaves them as they are.
   const src = read('app/components/FlourPicker.tsx');

@@ -40,7 +40,8 @@ test.describe('Priya: Customize after a Simple levain recipe',()=>{
   await page.getByRole('button',{name:/^Edit choices$/}).last().tap(); // round 76
   await page.getByRole('button',{name:/^Customize · /}).tap();
   // Round 60 (c): Customize opens the walk on Equipment; My choices is its way back.
-  await expect(page.locator('[data-walk-tag]:visible')).toBeVisible();
+  // Round 88: the walk has no "to check" line any more; its first page is Equipment.
+  await expect(page.getByRole('heading',{level:1,name:'Your equipment',exact:true})).toBeVisible();
   await page.locator('.bh-step-actions:visible').getByRole('button',{name:'Previous step',exact:true}).tap();
   // Priya's path: the bake time first (the plan now hangs off a provisional mix), then Update recipe.
   await page.getByRole('button',{name:'Edit: Bake time'}).tap();

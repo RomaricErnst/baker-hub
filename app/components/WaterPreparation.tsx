@@ -195,33 +195,31 @@ export default function WaterPreparation({waterGrams,targetTemp,kitchenTemp,frid
   </div>;
 }
 
-/** Round 65 (owner, 15 Dec): the water as one total and at most one step of preparation, never the same amounts twice:
- *  "490 g at 19 °C", then "Mix 436 g water at 31 °C + 54 g ice — let it melt" (or the fridge/room split, or the feel of
- *  the water); nothing more for plain room-temperature water. `step` is null when the water is used as it comes. */
-export function waterSteps(args: Parameters<typeof waterSplit>[0] & { locale: string; units: UnitSystem }): { total: string; step: string | null } {
-  const { waterGrams: grams, targetTemp, kitchenTemp, fridgeTemp, source = 'room', locale, units } = args;
+/** Round 88 (owner, 21 Dec: "the Recipe says what, Preparation says how"; supersedes round 65's total + steps and round
+ *  85's numbered actions): the Recipe's water row gives one grey line under its grams. With ice, the split, "339 g water +
+ *  82 g ice" / « 339 g d’eau + 82 g de glace » (the parts add up to the total as shown, round 67 (12)); else the
+ *  temperature alone, "At 19 °C" / « À 19 °C » (the grams are the row's own, never said twice). How to reach it is
+ *  Preparation's (`iceMixWords`, the reserve's `holdBackWords`). Numbers unchanged: the split is `waterSplit`'s. */
+export function waterRowLine(args: Parameters<typeof waterSplit>[0] & { locale: string; units: UnitSystem }): { text: string; ice: boolean } {
+  const { waterGrams: grams, targetTemp, locale, units } = args;
   const fr = locale === 'fr';
-  const w = (g: number) => displayWeight(g, units, locale);
-  const t = (c: number) => displayTemp(c, units, locale);
-  const total = fr ? `${w(grams)} à ${t(targetTemp)}` : `${w(grams)} at ${t(targetTemp)}`;
   const split = waterSplit(args);
-  const entered = source === 'tap' || source === 'measured';
-  const starting = entered ? args.measuredWaterTemp : source === 'room' ? kitchenTemp : fridgeTemp;
-  // Round 67 (12): the parts add up to the total as shown (the ice, the fridge water rounded; the rest is the remainder).
-  const parts = (part: number, of: number) => Math.abs(of - grams) < 0.5 ? displayWeightSplit(grams, part, units, locale) : [w(part), w(of - part)];
-  if (split && split.ice > 0) { const [ice, water] = parts(split.ice, split.water + split.ice); return { total, step: fr
-    // Round 85 (owner A): the first of the water's two actions, a sentence like the second ("… with 138 g ice. Let it melt.").
-    ? `Mélangez ${water} d’eau${starting != null ? ` à ${t(starting)}` : ''} avec ${ice} de glace. Laissez fondre.`
-    : `Mix ${water} water${starting != null ? ` at ${t(starting)}` : ''} with ${ice} ice. Let it melt.` }; }
-  if (source === 'room' && targetTemp < kitchenTemp - 2 && kitchenTemp - fridgeTemp > 1) {
-    const cold = Math.min(grams, Math.round(grams * (kitchenTemp - targetTemp) / (kitchenTemp - fridgeTemp) / 10) * 10);
-    if (cold >= grams) return { total, step: fr ? 'Eau sortie du réfrigérateur' : 'Water from the fridge' };
-    const [fridge, room] = parts(cold, grams);
-    if (cold > 0) return { total, step: fr ? `Mélangez ${fridge} sortis du réfrigérateur et ${room} à température ambiante` : `Mix ${fridge} from the fridge + ${room} at room temperature` };
+  if (split && split.ice > 0) {
+    const [ice, water] = Math.abs(split.water + split.ice - grams) < 0.5 ? displayWeightSplit(grams, split.ice, units, locale) : [displayWeight(split.ice, units, locale), displayWeight(split.water, units, locale)];
+    return { text: fr ? `${water} d’eau + ${ice} de glace` : `${water} water + ${ice} ice`, ice: true };
   }
-  if (source !== 'room' || targetTemp > kitchenTemp + 2) {
-    const feel = waterFeelWords(targetTemp, fr, kitchenTemp);
-    return { total, step: feel.charAt(0).toUpperCase() + feel.slice(1) };
-  }
-  return { total, step: null };
+  return { text: fr ? `À ${displayTemp(targetTemp, units, locale)}` : `At ${displayTemp(targetTemp, units, locale)}`, ice: false };
+}
+/** Round 88 (owner): the ice, said once, on Preparation's mixing step. With a stand or spiral mixer the ice goes in with
+ *  the water and melts as the dough mixes; by hand (or unknown) it is stirred into the water until gone. No minutes: a
+ *  lumped melt model (stirred water, 15–25 g cubes, h 300–1,000 W/m²K) gives 6–25 min for 82 g of ice in 339 g of water
+ *  at 28 °C, never 2–3 min, so the time claim was dropped. The melting heat is in the DDT balance either way. */
+export function iceMixWords(mixerType: string | undefined, fr: boolean): string {
+  return mixerType === 'stand' || mixerType === 'spiral'
+    ? (fr ? 'Ajoutez la glace avec l’eau\u00a0; elle fond pendant le pétrissage.' : 'Add the ice with the water; it melts as it mixes.')
+    : (fr ? 'Remuez jusqu’à ce que la glace ait fondu.' : 'Stir until the ice is gone.');
+}
+/** Round 88 (owner): the reserve on the step where the water goes in, "Hold back 15 g; add it only if the dough holds." */
+export function holdBackWords(kept: string, fr: boolean): string {
+  return fr ? `Gardez ${kept} de côté\u00a0; ajoutez-les seulement si la pâte tient.` : `Hold back ${kept}; add it only if the dough holds.`;
 }

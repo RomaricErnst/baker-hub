@@ -38,23 +38,22 @@ const MAIN_H={en:{320:1446,390:1428},fr:{320:1498,390:1428}};
 
 for(const lang of ['en','fr']){
  const fr=lang==='fr',L=(en,f)=>fr?f:en;
- test(`${lang}: A: 10 pizzas at 28 °C: one Water row 612 g, the ice mix, then 537 g with 75 g held back; batches`,async({page})=>{
+ test(`${lang}: A: 10 pizzas at 28 °C: one Water row 612 g, the split 474 + 138 (round 88); batches`,async({page})=>{
   await boot(page,{at:SGT('2026-12-17T10:30'),store:withSession(poolish,{numItems:10,kitchenTemp:28,customKitchenConfirmed:true}),lang});
   await toRecipe(page,fr);
   const {stage,lines}=await finalWater(page);
   await expect(stage).not.toContainText(L('Water 1','Eau 1'));await expect(stage).not.toContainText(L('Water 2','Eau 2'));
   expect(lines[0]).toBe(L('Water','Eau'));
   expect(lines).toContain('612 g');
-  expect(lines.some(l=>/^(At|À) \d+ ?°C$/.test(l)),lines.join('|')).toBe(true);
-  const s1=L('Mix 474 g water at 28°C with 138 g ice. Let it melt.','Mélangez 474 g d’eau à 28 °C avec 138 g de glace. Laissez fondre.');
-  const s2=L('Start with 537 g. Hold back 75 g. Add only if the dough holds.','Commencez avec 537 g. Gardez 75 g de côté. Ajoutez-les seulement si la pâte tient.');
-  expect(lines).toContain(s1);expect(lines).toContain(s2);
-  expect(lines.indexOf(s1)).toBeLessThan(lines.indexOf(s2));
-  expect(lines.filter(l=>/^[12]$/.test(l))).toEqual(['1','2']);
+  // Round 88 (owner: the Recipe says what, Preparation says how; supersedes the two numbered actions): one grey line,
+  // the ice split, the same grams as before (474 + 138 = 612); no actions, no numbers.
+  expect(lines).toContain(L('474 g water + 138 g ice','474 g d’eau + 138 g de glace'));
+  expect(lines.some(l=>/Let it melt|Laissez fondre|Start with|Commencez avec|Hold back|Gardez/.test(l)),lines.join('|')).toBe(false);
+  expect(lines.filter(l=>/^[12]$/.test(l))).toEqual([]);
   // The target temperature is the row's small grey detail, smaller than the row's label (not a heading).
   const tStyle=await page.evaluate(()=>{const t=[...document.querySelectorAll('[data-stage]')].find(s=>/^(Final dough|Pâte finale)/.test(s.innerText.trim()));const w=t.querySelector('[data-water-total]');const row=w.closest('div[style*="grid-template-columns"]');const label=row.firstElementChild;const cs=getComputedStyle(w);return {fs:parseFloat(cs.fontSize),fw:+cs.fontWeight,color:cs.color,label:parseFloat(getComputedStyle(label).fontSize)};});
   expect(tStyle.fs).toBeLessThan(tStyle.label);expect(tStyle.fw).toBeLessThan(600);expect(tStyle.color).toBe('rgb(107, 99, 93)');
-  // The % and the grams sit on the row's first line, above the actions (wideSub).
+  // The % and the grams sit on the row's first line, above its grey line.
   const top=await page.evaluate(()=>{const t=[...document.querySelectorAll('[data-stage]')].find(s=>/^(Final dough|Pâte finale)/.test(s.innerText.trim()));const w=t.querySelector('[data-water-total]');const row=w.closest('div[style*="grid-template-columns"]');const g=[...row.querySelectorAll('[data-grams]')][0]??[...row.children].at(-1);return {grams:g.getBoundingClientRect().top,total:w.getBoundingClientRect().top};});
   expect(top.grams).toBeLessThan(top.total);
   // The whole dough keeps the water total of both stages (the poolish's water is its own row).
@@ -70,37 +69,35 @@ for(const lang of ['en','fr']){
   await expect(page.locator('[data-guide-step]:visible').first()).toBeVisible({timeout:20000});
   const all=page.getByRole('button',{name:L(/^All steps/,/^Toutes les étapes/)}).first();
   const mixRow=async()=>{await all.tap();const sheet=page.getByRole('dialog');await sheet.getByRole('button',{name:L(/Start Dough/,/Pétri/)}).first().tap();await page.waitForTimeout(600);};
-  if(!(await page.locator('[data-guide-step]:visible').filter({hasText:L('hold back the other','restants de côté')}).count()))await mixRow();
-  const card=page.locator('[data-guide-step]:visible').filter({hasText:L('hold back the other','restants de côté')}).first();
-  await expect(card).toContainText(L('of the prepared water; hold back the other 38 g','de l’eau préparée ; gardez les 38 g restants de côté'),{timeout:20000});
+  // Round 88 (owner): the reserve is said where the water goes in, "Hold back 38 g; add it only if the dough holds.", and
+  // the ice is an instruction before it.
+  const said=L('add it only if the dough holds','ajoutez-les seulement si la pâte tient');
+  if(!(await page.locator('[data-guide-step]:visible').filter({hasText:said}).count()))await mixRow();
+  const card=page.locator('[data-guide-step]:visible').filter({hasText:said}).first();
+  await expect(card).toContainText(L('Hold back 38 g; add it only if the dough holds.','Gardez 38 g de côté\u00a0; ajoutez-les seulement si la pâte tient.'),{timeout:20000});
+  await expect(card).toContainText(L(/Add the ice with the water; it melts as it mixes\.|Stir until the ice is gone\./,/Ajoutez la glace avec l’eau\u00a0; elle fond pendant le pétrissage\.|Remuez jusqu’à ce que la glace ait fondu\./));
+  await expect(card).not.toContainText(L('Let it melt','Laissez fondre'));
   await expect(card).toContainText(L('Water held back · 38 g','Eau gardée de côté · 38 g'));
   await expect(card).not.toContainText(L('Water 1','eau 1'));
  });
 
- test(`${lang}: A: 4 pizzas: 244 g, 187 + 57, then 214 g with 30 g held back; no batches, no follow line`,async({page})=>{
+ test(`${lang}: A: 4 pizzas: 244 g, 187 + 57 (round 88); no batches, no follow line`,async({page})=>{
   await boot(page,{at:SGT('2026-12-17T10:30'),store:withSession(poolish,{numItems:4,kitchenTemp:28,customKitchenConfirmed:true}),lang});
   await toRecipe(page,fr);
   const {lines}=await finalWater(page);
   expect(lines).toContain('244 g');
-  expect(lines).toContain(L('Mix 187 g water at 28°C with 57 g ice. Let it melt.','Mélangez 187 g d’eau à 28 °C avec 57 g de glace. Laissez fondre.'));
-  expect(lines).toContain(L('Start with 214 g. Hold back 30 g. Add only if the dough holds.','Commencez avec 214 g. Gardez 30 g de côté. Ajoutez-les seulement si la pâte tient.'));
+  expect(lines).toContain(L('187 g water + 57 g ice','187 g d’eau + 57 g de glace')); // round 88: the split alone
+  expect(lines.some(l=>/Start with|Commencez avec|Hold back|Gardez/.test(l))).toBe(false);
   await expect(page.locator('[data-batch-follow]')).toHaveCount(0);
  });
 
- test(`${lang}: A: 18 °C: the reserve alone, unnumbered`,async({page})=>{
+ test(`${lang}: A: 18 °C: the temperature alone, no reserve sentence (round 88)`,async({page})=>{
   await boot(page,{at:SGT('2026-12-17T10:30'),store:withSession(poolish,{numItems:4,kitchenTemp:18,customKitchenConfirmed:true}),lang});
   await toRecipe(page,fr);
   const {lines}=await finalWater(page);
-  const split=lines.find(l=>/^(Start with|Commencez avec) \d+ g\./.test(l));
-  if(split){
-   expect(lines.some(l=>/^(Mix \d+ g water|Mélangez \d+ g d’eau).*(ice|glace)/.test(l))).toBe(false);
-   // Only what applies is numbered: with one action, no numbers.
-   const steps=lines.filter(l=>/^[12]$/.test(l));
-   expect(steps.length===0||steps.length===2).toBe(true);
-  } else {
-   // No reserve at 18 °C for this dough: the single row, no split.
-   expect(lines.some(l=>/Hold back|Gardez/.test(l))).toBe(false);
-  }
+  // Round 88 (owner): the Recipe never states the reserve; with no ice the line is the temperature.
+  expect(lines.some(l=>/Hold back|Gardez|Start with|Commencez avec/.test(l))).toBe(false);
+  expect(lines.some(l=>/^(At|À) \d+ ?°C$/.test(l)),lines.join('|')).toBe(true);
  });
 
  for(const [picks,n] of [[{},0],[{margherita:1},1],[{margherita:4},4]]){

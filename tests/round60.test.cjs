@@ -32,7 +32,8 @@ test('(b) Key times link to Preparation, the whole list (round 64: rows no longe
 test('(c) Customize after Simple walks the Custom pages; Update recipe on Fine-tune only',()=>{
   a.match(page,/const CUSTOM_WALK = \[3, 6, 8, 7, 10\];/);
   a.match(page,/setCustomizeWalk\(true\); openSetupStep\(3,true\);/);
-  a.match(page,/'De votre recette — à vérifier' : 'From your recipe — to check'/);
+  // Round 88 (owner): the walk's line under each page title is gone (one StepPage line for all five pages).
+  a.doesNotMatch(page,/From your recipe — to check|data-walk-tag/);
 });
 
 test('(d) Maestro: the flour\'s water range and the typed yeast; a finished bake\'s context',()=>{

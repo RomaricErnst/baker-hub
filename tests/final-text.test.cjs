@@ -71,17 +71,18 @@ test('sourdough mixing reads as one sequence with each rest at its clock time an
  assert.ok(finish,'the schedule reserves a rest after the first mix');
  const mix=text.slice(text.indexOf('Que faire'),text.indexOf('Prêt quand'));
  // Round 85 (owner A): the Recipe's labels, no Water 1 / Water 2 ("hold back"), and the reserve step "Eau gardée de côté".
- assert.match(mix,/Mélangez la farine avec \d+ g de l’eau préparée ; gardez les \d+ g restants de côté\. Couvrez et laissez reposer jusqu’à \d+h\d{2}\./);
+ // Round 88 (owner): the reserve is said where the water goes in, "Hold back 30 g; add it only if the dough holds."
+ assert.match(mix.replace(/\u00a0/g,' '),/Mélangez la farine et l’eau\. Gardez \d+ g de côté ; ajoutez-les seulement si la pâte tient\. Couvrez et laissez reposer jusqu’à \d+h\d{2}\./);
  assert.match(mix,/Eau gardée de côté · \d+ g/); // round 68 (05): the reserve step leads with its decision
  assert.match(mix,/À \d+h\d{2}, ajoutez le levain mûr et le sel/);
  assert.match(mix,new RegExp(`Couvrez et laissez reposer 30 min ; reprenez le pétrissage à ${utils.formatPlanTime(finish.at,'fr').split(' ').pop()}`));
  assert.equal((mix.match(/levain mûr et le sel/g)||[]).length,1,'starter and salt are added once');
  assert.doesNotMatch(mix,/90 ?%|Puis ajoutez/);
  const en=guide('pain_levain','en',{mixer:'hand',oven:'dutch_oven',numItems:1,weight:800,yeast:'sourdough',hours:30}).text;
- assert.match(en,/Mix the flour with \d+ g of the prepared water; hold back the other \d+ g\. Cover and rest until/);
+ assert.match(en,/Mix the flour and water\. Hold back \d+ g; add it only if the dough holds\. Cover and rest until/);
  // Round 60 (g): a stand mixer above 65 % keeps a Water 2 too (it kept all the water in before), with its speed and time.
  const stand=guide('pain_levain','en',{mixer:'stand',oven:'dutch_oven',numItems:1,weight:800,yeast:'sourdough',hours:30}).text;
- assert.match(stand,/Mix the flour with \d+ g of the prepared water; hold back the other \d+ g/);
+ assert.match(stand,/Mix the flour and water\. Hold back \d+ g; add it only if the dough holds\./);
  // Round 70 (2): the dough's cue, then the plan's own minutes.
  assert.match(stand,/speed 2 on a KitchenAid\) until smooth and stretchy, about \d+ min/);
  assert.match(en,/Cover and rest 30 min; resume kneading at \d/);
@@ -115,11 +116,11 @@ test('pan pizza: no fridge question without a fridge, pan answers, sugar with th
  assert.doesNotMatch(pan,/stretch a little thinner|move the rack \(and steel\/stone\) higher|Position the rack closer to the top|Stretch &amp; bake tips|Stretch & bake tips/);
  assert.match(pan,/A pan pizza bakes on the lowest rack for its base/);
  const mix=pan.slice(pan.indexOf('What to do'),pan.indexOf('Ready when'));
- assert.match(mix,/Mix the flour and sugar with \d+ g of the prepared water/);
+ assert.match(mix,/Mix the flour, sugar and water\. Hold back \d+ g; add it only if the dough holds\./); // round 88: the reserve where the water goes in
  assert.ok(mix.indexOf('Knead by hand')<mix.indexOf('Add the measured oil last'));
  assert.doesNotMatch(mix,/Incorporate the measured sugar/);
  const fr=guide('pan','fr',{numItems:2,weight:600,hours:8}).text;
- assert.match(fr,/Mélangez la farine et le sucre avec/);
+ assert.match(fr,/Mélangez la farine, le sucre et l’eau\./);
  assert.doesNotMatch(fr,/Incorporez le sucre mesuré/);
 });
 

@@ -191,7 +191,7 @@ for(const locale of ['fr','en']){
   await page.locator('[data-mode-switch]').tap();
   // Round 60 (c): after a recipe, Customize walks the Custom pages from Equipment ("From your recipe — to check").
   await expect(page.getByRole('heading',{level:1,name:fr?'Votre équipement':'Your equipment',exact:true})).toBeVisible();
-  await expect(page.locator('[data-walk-tag]:visible')).toBeVisible();
+  await expect(page.locator('[data-walk-tag]')).toHaveCount(0); // round 88 (owner): the walk's "to check" line is gone
   await expect.poll(formula).toEqual({tab:'custom',preferment:'poolish',hydration:64,salt:2.7,flour:data.flourBlend});
   expect(errors).toEqual([]);
  });

@@ -11,7 +11,7 @@ require.extensions['.tsx']=compile;
 const {utils}=require('./load-production.cjs');
 const React=require('react'),{renderToStaticMarkup}=require('react-dom/server'),{NextIntlClientProvider}=require('next-intl');
 const Recipe=require('../app/components/RecipeOutput.tsx').default;
-const {waterSteps}=require('../app/components/WaterPreparation.tsx');
+const {waterRowLine}=require('../app/components/WaterPreparation.tsx');
 const {menuStatus,shoppingStatus,shoppingCoverage,shoppingDeadline}=require('../app/utils/errandStatus.ts');
 const {mixingBatchPlan,splitAmount}=require('../app/utils/mixingBatches.ts');
 const read=f=>fs.readFileSync(path.join(__dirname,'..',f),'utf8');
@@ -30,62 +30,50 @@ function render(result,{pref='poolish',locale='en',kitchenTemp=28,mode='custom',
 const finalStage=html=>{const at=html.indexOf('data-recipe-stages');a.ok(at>0,'stages');return html.slice(at);};
 const waterRowOf=lines=>{const f=Math.max(0,lines.findIndex(l=>/^(Final dough|Pâte finale)$/.test(l)));const i=lines.findIndex((l,k)=>/^(Water|Eau)$/.test(l)&&k>f);a.ok(i>=0,'a Water row');return lines.slice(i,i+12);};
 
-test('A: the final dough has one Water row: total, %, target temperature, then (1) the ice mix and (2) the split', () => {
+// Round 88 (owner, 21 Dec: "the Recipe says what, Preparation says how") supersedes the two numbered actions: the Water row
+// keeps its total and gives ONE grey line, the ice split or the temperature; the reserve and the ice's handling are
+// Preparation's (tests/round88.test.cjs). These tests keep round 85's one-row rule with the new line.
+test('A: the final dough has one Water row: its total and one line, the ice split (round 88)', () => {
   const r=make();a.ok(r.waterReserve>0,'a reserve');
   const T=r.waterTemp;
-  // Ice: a target well under the kitchen with the direct-ice method off still asks for ice in the pitcher.
   r.waterTemp=3;
-  const fw=r.preferment.finalWater,res=r.waterReserve;
+  const fw=r.preferment.finalWater;
   for(const locale of ['en','fr']){
     const html=render(r,{locale}),stage=finalStage(html),lines=text(stage);
     a.doesNotMatch(stage,/>(Water|Eau) [12]</,'no Water 1 / Water 2 rows');
     const row=waterRowOf(lines);
-    const g=n=>locale==='fr'?`${n} g`:`${n} g`;
-    a.ok(row.includes(g(fw)),`the total ${fw} g on the Water row (${row.join(' | ')})`);
-    a.ok(row.some(l=>/^(At|À) 3 ?°C$/.test(l)),'the target temperature');
-    const ws=waterSteps({waterGrams:fw,targetTemp:3,kitchenTemp:28,fridgeTemp:4,source:'room',locale,units:'metric'});
-    a.ok(ws.step,'an ice step');
-    if(locale==='fr')a.match(ws.step,/\u202f(g|°C)/,'FR units keep their narrow no-break space');
-    a.match(ws.step.replace(/[\u00a0\u202f]/g,' '),locale==='fr'?/^Mélangez \d+ ?g d’eau à 28 ?°C avec \d+ ?g de glace\. Laissez fondre\.$/:/^Mix \d+ g water at 28°C with \d+ g ice\. Let it melt\.$/);
-    const [w,ice]=ws.step.replace(/[\u00a0\u202f]/g,' ').match(/\d+(?= g)/g).map(Number);
-    a.equal(w+ice,fw,'the ice mix makes the whole final-dough water (the poolish water is its own row)');
-    a.ok(row.includes(ws.step.replace(/[\u00a0\u202f]/g,' ')),'step 1 on the row');
-    const split=locale==='fr'?`Commencez avec ${fw-res} g. Gardez ${res} g de côté. Ajoutez-les seulement si la pâte tient.`:`Start with ${fw-res} g. Hold back ${res} g. Add only if the dough holds.`;
-    a.ok(row.includes(split),`step 2: ${split}`);
-    a.ok(row.indexOf(ws.step.replace(/[\u00a0\u202f]/g,' '))<row.indexOf(split),'prepare, then use');
-    a.ok(row.includes('1')&&row.includes('2'),'numbered');
-    // The poolish's own water is a separate row of its stage, never inside the final dough's total.
+    a.ok(row.includes(`${fw} g`),`the total ${fw} g on the Water row (${row.join(' | ')})`);
+    const wl=waterRowLine({waterGrams:fw,targetTemp:3,kitchenTemp:28,fridgeTemp:4,source:'room',locale,units:'metric'});
+    a.ok(wl.ice,'ice');
+    if(locale==='fr')a.match(wl.text,/\u202fg/,'FR units keep their narrow no-break space');
+    const [w,ice]=wl.text.replace(/[\u00a0\u202f]/g,' ').match(/\d+(?= g)/g).map(Number);
+    a.equal(w+ice,fw,'the split makes the whole final-dough water (the poolish water is its own row)');
+    a.ok(row.includes(wl.text.replace(/[\u00a0\u202f]/g,' ')),'the split on the row');
+    a.ok(!row.some(l=>/Let it melt|Laissez fondre|Start with|Commencez avec/.test(l)),'no actions on the Recipe');
+    a.doesNotMatch(stage,/data-water-steps/,'no numbered list');
     a.ok(fw<r.water);
   }
   r.waterTemp=T;
 });
 
-test('A: reserve only: step 2 alone, unnumbered; neither: one Water row as before; ice only: step 1 alone', () => {
+test('A: no ice: the temperature alone, never the grams twice; nothing about the reserve (round 88)', () => {
   const r=make();
-  // Reserve, nothing to prepare (target at the kitchen's temperature).
   r.waterTemp=28;
   let lines=waterRowOf(text(finalStage(render(r))));
-  a.ok(lines.some(l=>/^Start with \d+ g\. Hold back \d+ g\. Add only if the dough holds\.$/.test(l)),lines.join('|'));
-  a.ok(!lines.some(l=>/^Mix /.test(l)),'no step 1');
-  a.ok(!lines.slice(0,lines.findIndex(l=>/^Start with/.test(l))).includes('1'),'unnumbered');
-  // Ice, no reserve: the single row, step 1 only.
+  a.ok(lines.includes('At 28°C'),lines.join('|'));
+  a.ok(!lines.some(l=>/Hold back|Start with|^Mix /.test(l)),lines.join('|'));
   r.waterTemp=3;const res=r.waterReserve;delete r.waterReserve;
   lines=waterRowOf(text(finalStage(render(r))));
-  a.ok(lines.some(l=>/^Mix \d+ g water at 28°C with \d+ g ice\. Let it melt\.$/.test(l)));
-  a.ok(!lines.some(l=>/Hold back|Start with/.test(l)),'no split');
-  // Neither.
-  r.waterTemp=28;
-  lines=waterRowOf(text(finalStage(render(r))));
-  a.ok(!lines.some(l=>/Hold back|Start with|^Mix /.test(l)),lines.join('|'));
+  a.ok(lines.some(l=>/^\d+ g water \+ \d+ g ice$/.test(l)),lines.join('|'));
   r.waterReserve=res;
 });
 
-test('A: the whole dough keeps its total water; Simple\'s water row uses the same words', () => {
+test('A: the whole dough keeps its total water; Simple\'s water row uses the same line', () => {
   const r=make('none',4,28);a.ok(r.waterReserve>0);
   r.waterTemp=3;
   const lines=text(render(r,{pref:'none',mode:'simple'}));
-  a.ok(lines.some(l=>/^Mix \d+ g water at 28°C with \d+ g ice\. Let it melt\.$/.test(l)),'Simple step 1');
-  a.ok(lines.includes(`Start with ${r.water-r.waterReserve} g. Hold back ${r.waterReserve} g. Add only if the dough holds.`),'Simple step 2');
+  a.ok(lines.some(l=>/^\d+ g water \+ \d+ g ice$/.test(l)),'Simple: the split');
+  a.ok(!lines.some(l=>/Let it melt|Start with|Hold back/.test(l)),'Simple: no actions');
   const custom=text(render(make(),{}));
   const whole=custom.slice(custom.findIndex(l=>/^Whole dough$/.test(l)));
   const r2=make();
@@ -113,8 +101,9 @@ test('A: the 10-pizza case at 28 °C: 612 / 537 + 75; two batches of 306 g: 268 
 test('A: Preparation uses the Recipe\'s labels (no Water 1 / Water 2)', () => {
   const code=s=>s.split('\n').filter(l=>!/^\s*(\/\/|\*|\/\*)/.test(l)).join('\n');
   a.doesNotMatch(code(guide),/\(Water [12]\)|\(eau [12]\)|Water \$\{part \+ 1\}|Eau \$\{part \+ 1\}|Reserve · Water 2|eau 2 de côté/);
-  a.match(guide,/water; hold back the other \$\{waterAmount\(keptWater\)\}\$\{rest\}\./);
-  a.match(guide,/ ; gardez les \$\{waterAmount\(keptWater\)\} restants de côté\$\{rest\}\./);
+  // Round 88 (owner): the hold-back is said where the water goes in, "Hold back 75 g; add it only if the dough holds."
+  a.match(guide,/and water\$\{rest\}\. \$\{holdBackWords\(waterAmount\(keptWater\), false\)\}/);
+  a.match(guide,/et l’eau\$\{rest\}\. \$\{holdBackWords\(waterAmount\(keptWater\), true\)\}/);
   a.match(guide,/`Water held back · \$\{waterAmount\(keptWater\)\}`/);a.match(guide,/`Eau gardée de côté · \$\{waterAmount\(keptWater\)\}`/);
   a.doesNotMatch(code(recipeSrc),/'Eau 1' : 'Water 1'|'Eau 2' : 'Water 2'/);
 });
@@ -141,7 +130,8 @@ test('E: « 1 pizza sur 4 choisie »; the deadline is its own wording, the cover
 test('E: spacing and rows: 16 px above, 48 px rows (47 inside the hairline), 22 px below, no box', () => {
   a.match(css,/\.bh-errands \{ margin:-16px 0 22px; border-bottom:1px solid var\(--border\); \}/);
   a.match(css,/\.bh-errand-row \{[^}]*min-height:48px; padding:4px 0; border:0; border-top:1px solid var\(--border\);[^}]*background:none;/);
-  a.match(css,/\.bh-recipe-output:has\(> \[data-recipe-stages\]:last-child\) \+ \* > \.bh-errands/);
+  // Round 88 (owner): the ingredients sit in one card; the errands stay outside it (the 8 px stage rule went with the card).
+  a.match(css,/\.bh-ingredient-card \{[^}]*border-radius:18px;[^}]*\}/);a.doesNotMatch(css,/data-recipe-stages\]:last-child/);
   a.doesNotMatch(css.match(/\.bh-errands \{[^}]*\}/)[0],/background|border-radius/);
   // The empty yeast-notes column no longer adds 20 px above the errands.
   a.match(recipeSrc,/\{yeastInfo && !hasPref && \(yeastInfo\.notRecommended \|\| filteredWarnings\.length > 0 \|\| !!entryNote\) && \(/);

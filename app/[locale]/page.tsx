@@ -386,8 +386,6 @@ type StepFlow = {
   onGenerate: () => void;
   onReview?: () => void;
   editReturn?: { label: string; onReturn: () => void };
-  /** Round 60 (c): a quiet line under the page title ("From your recipe — to check"). */
-  pageTag?: (id: number) => string | null;
   showGenerate: boolean;
   generationBlocker?: SetupBlocker;
   generateLabel: string;
@@ -817,7 +815,6 @@ function StepPage({ flow, id, children, nextOverride, backOverride }: { flow: St
           "3 of 9" forty pixels apart is just noise. */}
       {/* Round 67 (06): the bake-time screen's title at 24 px, so the plan summary under it reads as its one subject. */}
       <h1 className="bh-page-title" style={step.group === 'plan' ? { fontSize: 24 } : undefined}>{step.title}</h1>
-      {(() => { const tag = flow.pageTag?.(id); return tag ? <p data-walk-tag style={{ margin: '-4px 0 12px', fontSize: 14, color: 'var(--smoke)' }}>{tag}</p> : null; })()}
 
       {children}
 
@@ -1273,8 +1270,9 @@ export default function Home() {
   const [prefTapped, setPrefTapped] = useState<PrefermentType|null>(null);
   const [presetSteps, setPresetSteps] = useState<number[]>([]);
   // Round 60 (c, owner 9 Dec): "Customize my bake" after a Simple recipe walks every Custom page in order (Equipment →
-  // Flour → Preferment → Yeast → Fine-tune), each showing what the recipe used, "From your recipe — to check"; the way
-  // back to the recipe ("Update recipe") is on Fine-tune only. Leaving the walk (My choices, another section) ends it.
+  // Flour → Preferment → Yeast → Fine-tune), each showing what the recipe used; the way back to the recipe ("Update
+  // recipe") is on Fine-tune only. Leaving the walk (My choices, another section) ends it. Round 88 (owner): the walk's
+  // line under each page title (one StepPage line for all five pages) is gone.
   const [customizeWalk, setCustomizeWalk] = useState(false);
   // Round 55: whether the steps to check were preselected from last time (else the recipe's defaults).
   const [presetFromLast, setPresetFromLast] = useState(true);
@@ -5998,7 +5996,6 @@ export default function Home() {
   const customFlow: StepFlow = {
     // Round 60 (c): during the Customize walk the pages before Fine-tune go on to the next page, never back to the recipe.
     editReturn: recipeGenerated && !(customizeWalk && visibleCustomStep !== 10 && CUSTOM_WALK.includes(visibleCustomStep)) ? {label:setupReturnLabel,onReturn:finishSetupEdit} : undefined,
-    pageTag: (id) => customizeWalk && CUSTOM_WALK.includes(id) ? (fr ? 'De votre recette — à vérifier' : 'From your recipe — to check') : null,
     steps: CUSTOM_STEPS,
     activeId: visibleCustomStep,
     highestStep: advancedHighestStep,
@@ -8229,15 +8226,16 @@ export default function Home() {
                 bakeType={bakeType ?? 'pizza'}
                 mode={tab === 'custom' ? 'custom' : 'simple'}
                 styleKey={styleKey}
+                // Storage belongs with the flour, not the kitchen temperatures. Round 88 (owner): one row directly under the
+                // selected bag (it sat at the bottom of the page); shown once a flour is chosen, as before.
+                storage={flourChosen ? <div style={{marginTop:4}}><ClimatePicker
+                  kitchenTemp={kitchenTemp} humidity={humidity}
+                  fridgeTemp={fridgeTemp} mode="custom" part="flourStorage"
+                  units={units}
+                  flourInFridge={flourInFridge} onFlourInFridgeChange={setFlourInFridge}
+                  onChange={(t, h, f) => { setKitchenTemp(t); setHumidity(h); setFridgeTemp(f); }}
+                /></div> : null}
               />
-              {/* Storage belongs with the flour, not the kitchen temperatures. */}
-              {flourChosen && <div style={{marginTop:20}}><ClimatePicker
-                kitchenTemp={kitchenTemp} humidity={humidity}
-                fridgeTemp={fridgeTemp} mode="custom" part="flourStorage"
-                units={units}
-                flourInFridge={flourInFridge} onFlourInFridgeChange={setFlourInFridge}
-                onChange={(t, h, f) => { setKitchenTemp(t); setHumidity(h); setFridgeTemp(f); }}
-              /></div>}
               {/* The page's own Suivant carries this now — the flour step
                   kept a second Continue when the accordion was retired. */}
             </StepPage>

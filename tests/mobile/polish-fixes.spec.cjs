@@ -55,8 +55,10 @@ test('the weighing help opens under the yeast row, at full width',async({page})=
  await expect(help).toHaveAttribute('aria-expanded','true');
  const note=page.locator('[data-yeast-help-body]:visible [data-weigh-note]').first();
  await expect(note).toBeVisible();
- const box=await note.boundingBox(),vw=page.viewportSize().width;
- expect(box.width).toBeGreaterThan(vw*0.8);
+ // Round 88: the ingredients sit in a card (16 px inside), so "full width" is the card's inner width, not the viewport's
+ // (254 px at 320, under 0.8 × 320).
+ const box=await note.boundingBox(),inner=await page.locator('[data-ingredient-card]:visible').first().evaluate(e=>e.clientWidth-32);
+ expect(box.width).toBeGreaterThan(inner*0.9);
  // Your plan: every time on the quarter hour.
  const times=await page.locator('[data-recipe-plan-steps] [data-plan-time]').allTextContents(); // round 43: the time cell of each row
  for(const t of times.filter(Boolean))expect(t).toMatch(/:(00|15|30|45)(am|pm)/);

@@ -105,22 +105,23 @@ for(const lang of ['en','fr']){
    expect(errors).toEqual([]);
   });
 
-  test('c: Customize after a Simple recipe walks Equipment → … → Fine-tune, each page "From your recipe — to check"',async({page})=>{
+  test('c: Customize after a Simple recipe walks Equipment → … → Fine-tune (round 88: no "to check" line)',async({page})=>{
    test.setTimeout(240000);
    const errors=[];page.on('pageerror',e=>errors.push(e.message));
    await start(page,SGT('2026-12-10T10:00'),lang);
    await neapolitan(page,fr,'2026-12-11T19:30');
    await toSection(page,fr?/^Ma fournée|^Mes choix/:/^My bake|^My choices/);
    await page.getByRole('button',{name:fr?/Personnaliser/:/Customize/}).first().tap();
-   const tag=page.locator('[data-walk-tag]:visible');
-   await expect(tag).toHaveText(L('From your recipe — to check','De votre recette — à vérifier'));
+   // Round 88 (owner): no "From your recipe — to check" line on any page of the walk.
+   const tag=page.locator('[data-walk-tag]');
+   await expect(tag).toHaveCount(0);
    const seen=[];
    for(let i=0;i<8;i++){
     const title=(await page.locator('.bh-page-title:visible').first().innerText()).trim();seen.push(title);
     const fwd=page.locator('.bh-step-actions:visible button:visible').last();
     const label=(await fwd.innerText()).trim();
     if(/Update recipe|Back to Recipe|Mettre à jour la recette|Retour à la recette/.test(label)){
-     await expect(tag).toBeVisible(); // Fine-tune, the last page of the walk
+     await expect(tag).toHaveCount(0); // Fine-tune, the last page of the walk
      break;
     }
     expect(label).not.toMatch(/Update recipe|Mettre à jour/);

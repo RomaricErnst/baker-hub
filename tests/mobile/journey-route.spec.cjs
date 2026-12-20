@@ -114,9 +114,10 @@ for(const fr of [false,true])test(`${fr?'fr':'en'}: the whole route, without det
  // Customizing continues in place: more rows, same page.
  await sections(L(/^My choices/,/^Mes choix/));
  await page.locator('[data-mode-switch]').tap();
- // Round 60 (c): Customize after a Simple recipe walks the Custom pages, Equipment first, each "From your recipe — to check".
+ // Round 60 (c): Customize after a Simple recipe walks the Custom pages, Equipment first. Round 88 (owner): the walk's
+ // "From your recipe — to check" line under each title is gone.
  await expect(page.getByRole('heading',{level:1,name:L('Your equipment','Votre équipement'),exact:true})).toBeVisible();
- await expect(page.locator('[data-walk-tag]:visible')).toHaveText(L('From your recipe — to check','De votre recette — à vérifier'));
+ await expect(page.locator('[data-walk-tag]')).toHaveCount(0);
  await expect(page.getByRole('heading',{name:L('How would you like to set up your recipe?','Comment définir votre recette ?')})).toHaveCount(0);
  // Its way back is My choices, now with the Custom rows.
  await page.locator('.bh-step-actions:visible').getByRole('button',{name:L('Previous step','Étape précédente'),exact:true}).tap();

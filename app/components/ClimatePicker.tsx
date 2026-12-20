@@ -3,6 +3,7 @@
 import { type UnitSystem, cToDisplay, displayTemp, inputTempToC, tempC, tempUnit } from '../utils/units';
 import { useState, type InputHTMLAttributes } from 'react';
 import { useLocale } from 'next-intl';
+import FitLine from './FitLine';
 
 function TemperatureInput({ value, onCommit, ...props }: Omit<InputHTMLAttributes<HTMLInputElement>, 'value'|'onChange'|'onBlur'|'onKeyDown'> & { value:number; onCommit:(value:number)=>void }) {
   const [draft,setDraft]=useState<string|null>(null);
@@ -35,6 +36,17 @@ const HUMIDITY_OPTIONS = [
   { value: 'humid', en: 'Humid', fr: 'Humide', range: '65–80%' },
   { value: 'very-humid', en: 'Very humid', fr: 'Très humide', range: '> 80%' },
 ] as const;
+
+/** Round 88 (owner): the storage row's words, fullest first (`FitLine` keeps it one line at 320 px): "Storage · Normal,
+ *  room temperature" / « Stockage · normale, température ambiante »; "Storage · Humid, cold from the fridge". */
+export function storageSummary(humidity: string, cold: boolean, fr: boolean): string[] {
+  const hum = ({ dry: ['Dry', 'sec'], normal: ['Normal', 'normale'], humid: ['Humid', 'humide'], 'very-humid': ['Very humid', 'très humide'] } as Record<string, [string, string]>)[humidity] ?? ['Normal', 'normale'];
+  const h = fr ? hum[1] : hum[0];
+  const temp = fr ? (cold ? 'sortie du frigo' : 'température ambiante') : (cold ? 'cold from the fridge' : 'room temperature');
+  const short = fr ? (cold ? 'du frigo' : 'ambiante') : (cold ? 'from the fridge' : 'room temp.');
+  const label = fr ? 'Stockage' : 'Storage';
+  return [`${label} · ${h}, ${temp}`, `${label} · ${h}, ${short}`, `${h.charAt(0).toUpperCase()}${h.slice(1)}, ${short}`];
+}
 
 function controlStyle(): React.CSSProperties {
   return {
@@ -129,12 +141,13 @@ export default function ClimatePicker({
       </details> : temperatureField('fridge'))}
 
       {showFlourStorage && mode === 'custom' && (
-        <details className="bh-disclosure">
-          <summary style={{ cursor: 'pointer', fontWeight: 650, minHeight: 44, display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '4px 12px' }}>
-            {/* Round 86 (D): the short label, its value beside it. */}{fr ? 'Humidité de stockage' : 'Storage humidity'}
-            <span style={{ marginLeft: 'auto', fontWeight: 400, fontSize: 14, color: 'var(--smoke)' }}>
-              {HUMIDITY_OPTIONS.find(option => option.value === humidity)?.[fr ? 'fr' : 'en'] ?? (fr ? 'Normale / inconnue' : 'Normal / unknown')}
-            </span>
+        // Round 88 (owner, 21 Dec): the flour's storage is ONE row under the selected bag (it was two blocks at the bottom of
+        // the page), "Storage · Normal, room temperature ›", its summary following the values ("Humid, cold from the
+        // fridge"); it opens the same two settings in place. Values, keys and their effect on the recipe are unchanged.
+        <details data-flour-storage className="bh-flour-storage">
+          <summary data-flour-storage-row style={{ minHeight: 44, display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer', fontSize: 15, fontWeight: 600, color: 'var(--terra)' }}>
+            <FitLine as="span" style={{ flex: 1, minWidth: 0 }} spoken={storageSummary(humidity, flourInFridge, fr)[0]} variants={storageSummary(humidity, flourInFridge, fr)} />
+            <span aria-hidden className="bh-row-chevron bh-flour-storage-go" />
           </summary>
           <div style={{ display: 'grid', gap: 7, marginTop: 9 }}>
             {HUMIDITY_OPTIONS.map(option => {
@@ -157,13 +170,19 @@ export default function ClimatePicker({
           <p style={{ margin: '8px 0 0', fontSize: 14, color: 'var(--smoke)', lineHeight: 1.45 }}>
             {fr ? 'Farine conservée hermétiquement : gardez « Normale ». Très humide : réduction estimée de l’hydratation jusqu’à 2 points, ajustable ensuite.' : 'Airtight flour storage: keep “Normal / unknown”. Very humid: an estimated hydration reduction of up to 2 percentage points, adjustable later.'}
           </p>
+          {onFlourInFridgeChange && (
+          <label style={{ display: 'flex', alignItems: 'flex-start', gap: 10, minHeight: 44, margin: '12px 0 4px', cursor: 'pointer', fontSize: 16, lineHeight: 1.4 }}>
+            <input type="checkbox" checked={flourInFridge} onChange={event => onFlourInFridgeChange(event.target.checked)} style={{ width: 20, height: 20, marginTop: 1, accentColor: 'var(--terra)' }} />
+            <span><strong>{fr ? 'Farine froide au pétrissage' : 'Flour will be cold at mixing'}</strong><br /><span style={{ fontSize: 14, color: 'var(--smoke)' }}>{fr ? 'Pour une farine sortie du réfrigérateur.' : 'For flour used straight from the fridge.'}</span></span>
+          </label>
+          )}
         </details>
       )}
       {showFlourStorage && mode === 'simple' && humidity !== 'normal' && <p style={{margin:0,fontSize:14,color:'var(--smoke)'}}>
         {fr?'Humidité conservée':'Retained humidity'} : {HUMIDITY_OPTIONS.find(option=>option.value===humidity)?.[fr?'fr':'en'] ?? humidity}. {fr?'Modifiable en personnalisant votre fournée.':'You can change it when you customize your bake.'}
       </p>}
 
-      {showFlourStorage && onFlourInFridgeChange && (
+      {showFlourStorage && mode !== 'custom' && onFlourInFridgeChange && (
         <label style={{ display: 'flex', alignItems: 'flex-start', gap: 10, minHeight: 44, cursor: 'pointer', fontSize: 16, lineHeight: 1.4 }}>
           <input type="checkbox" checked={flourInFridge} onChange={event => onFlourInFridgeChange(event.target.checked)} style={{ width: 20, height: 20, marginTop: 1, accentColor: 'var(--terra)' }} />
           <span><strong>{fr ? 'Farine froide au pétrissage' : 'Flour will be cold at mixing'}</strong><br /><span style={{ fontSize: 14, color: 'var(--smoke)' }}>{fr ? 'Pour une farine sortie du réfrigérateur.' : 'For flour used straight from the fridge.'}</span></span>

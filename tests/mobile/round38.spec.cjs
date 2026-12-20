@@ -39,8 +39,13 @@ for(const lang of ['en','fr']){
    if(await sheet.locator('[data-simple-keep-all], [data-simple-keep]').count())await sheet.locator('[data-simple-keep-all], [data-simple-keep]').first().tap();
    await expect.poll(async()=>(await stored(page))?.recipeGenerated,{timeout:60000}).toBe(true);
    const line=page.locator('[data-water-temp]:visible').first();
-   // Round 65 (owner): the total line gives the temperature; the step says the feel.
-   await expect(line).toHaveText(L(/^(Cool to the touch|Barely cool|Lukewarm|Warm)$/,/^(Fraîche au toucher|À peine fraîche|Tiède|Chaude)$/));
+   // Round 88 (owner: the Recipe says what, Preparation says how): the Recipe gives the temperature; the feel is
+   // Preparation's water line, on the mixing step.
+   await expect(line).toHaveText(L(/^At \d+°C$/,/^À \d+\s°C$/));
+   await expect(page.getByText(L('warmer than the room','plus chaude que la pièce'),{exact:false})).toHaveCount(0);
+   await page.locator('[data-recipe-next]').first().tap();
+   const prep=page.locator('[data-guide-water] [data-water-temp]:visible').first();
+   await expect(prep).toHaveText(L(/^(cool to the touch|barely cool|lukewarm|warm), about \d+°C$/i,/^(fraîche au toucher|à peine fraîche|tiède|chaude), environ \d+\s°C$/i));
    await expect(page.getByText(L('warmer than the room','plus chaude que la pièce'),{exact:false})).toHaveCount(0);
    await noOverflow(page);
    await page.screenshot({path:test.info().outputPath(`r38-water-${lang}.png`)});
