@@ -1196,6 +1196,8 @@ export default function Home() {
   // Round 47 (5): the flour step's page (the baker's flours, the catalogue, the blend), kept with the bake.
   const [flourView, setFlourView] = useState<'list'|'catalogue'|'blend'|null>(null);
   const [manualFlourEntry, setManualFlourEntry] = useState(false);
+  // Round 86 (B): the flour selection a replacement took off the card, offered back until the baker commits.
+  const [flourRestore, setFlourRestore] = useState<FlourBlend | null>(null);
   const [prefermentChosen, setPrefermentChosen] = useState(false);
 
   // Wrappers for the quantity controls only. Choosing a style also sets a
@@ -2042,7 +2044,7 @@ export default function Home() {
     // own tap. Never from storage. Sessions written since the flags landed
     // carry the real value; older ones correct themselves on first touch.
     setQtyChosen(session.qtyChosen ?? false);
-    setFlourChosen(session.flourChosen ?? false); setFlourView(session.flourView === 'list' || session.flourView === 'catalogue' || session.flourView === 'blend' ? session.flourView : null);
+    setFlourRestore(null); setFlourChosen(session.flourChosen ?? false); setFlourView(session.flourView === 'list' || session.flourView === 'catalogue' || session.flourView === 'blend' ? session.flourView : null);
     setPrefermentChosen(session.prefermentChosen ?? false);
     setPrefermentFlourPct(session.prefermentFlourPct);
     setPrefOffsetH(session.prefOffsetH);
@@ -5059,7 +5061,7 @@ export default function Home() {
     // Restart means restart. Without these the three settled-flags survived the
     // wipe, so Quantity, Flour and Preferment came back reading as the baker's
     // own choices on a flow they had just cleared.
-    setQtyChosen(false); setFlourChosen(false); setFlourView(null); setPrefermentChosen(false);
+    setQtyChosen(false); setFlourChosen(false); setFlourView(null); setFlourRestore(null); setPrefermentChosen(false);
     setTab('simple'); // full reset — keeping the previous mode made Custom look pre-selected to a fresh user
     setPizzaPartyTab('pick');
     setPizzasConfirmed(false);
@@ -5905,6 +5907,18 @@ export default function Home() {
     if (tab === 'custom' && activeTab === 'setup' && modeChosen && advancedStep !== 99 && advancedStep !== visibleCustomStep)
       setAdvancedStep(visibleCustomStep);
   }, [tab, activeTab, modeChosen, advancedStep, visibleCustomStep]);
+  // Round 86 (B): leaving the Flour step forward (the next step, Update recipe, another section) commits the flour: the
+  // kept selection goes. Going back a step, or to My choices, keeps it (no timer).
+  const flourStepOn = tab === 'custom' && activeTab === 'setup' && !setupOverview && visibleCustomStep === 6;
+  const flourStepWasOn = useRef(false);
+  useEffect(() => {
+    if (flourStepWasOn.current && !flourStepOn) {
+      const order = CUSTOM_STEPS.map(step => step.id);
+      const backward = tab === 'custom' && activeTab === 'setup' && (setupOverview || order.indexOf(visibleCustomStep) < order.indexOf(6));
+      if (!backward) setFlourRestore(null);
+    }
+    flourStepWasOn.current = flourStepOn;
+  }, [flourStepOn, tab, activeTab, setupOverview, visibleCustomStep]); // eslint-disable-line react-hooks/exhaustive-deps
   // Fine-tune comes before Custom's bake-time step: until that step has planned
   // the dough, the yeast amount there would be read from another plan.
   const [customPlanSeen, setCustomPlanSeen] = useState(false);
@@ -8196,6 +8210,7 @@ export default function Home() {
                 fridgeTimeH={yeastPctOverride === undefined ? fridgeTimeH : undefined}
                 onFridgeTime={yeastType && yeastType !== 'sourdough' && (prefermentType ?? 'none') === 'none' && fridgeTimeOffered(styleKey) ? (h => { setFridgeTimeH(h); if (yeastPctOverride !== undefined) { setYeastPctOverride(undefined); setYeastEntryIssue(null); setFridgeTimeNote('yeastCleared'); } else setFridgeTimeNote(null); setPlanReplanPending(true); }) : undefined}
                 initialView={flourView} onViewChange={setFlourView}
+                restore={flourRestore} onRestoreChange={setFlourRestore}
                 onManualEntryChange={setManualFlourEntry}
                 blend={flourBlend}
                 onBlendChange={b => {

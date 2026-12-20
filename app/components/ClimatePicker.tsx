@@ -131,7 +131,7 @@ export default function ClimatePicker({
       {showFlourStorage && mode === 'custom' && (
         <details className="bh-disclosure">
           <summary style={{ cursor: 'pointer', fontWeight: 650, minHeight: 44, display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '4px 12px' }}>
-            {fr ? 'Humidité habituelle du stockage' : 'Usual flour-storage humidity'}
+            {/* Round 86 (D): the short label, its value beside it. */}{fr ? 'Humidité de stockage' : 'Storage humidity'}
             <span style={{ marginLeft: 'auto', fontWeight: 400, fontSize: 14, color: 'var(--smoke)' }}>
               {HUMIDITY_OPTIONS.find(option => option.value === humidity)?.[fr ? 'fr' : 'en'] ?? (fr ? 'Normale / inconnue' : 'Normal / unknown')}
             </span>
@@ -166,7 +166,7 @@ export default function ClimatePicker({
       {showFlourStorage && onFlourInFridgeChange && (
         <label style={{ display: 'flex', alignItems: 'flex-start', gap: 10, minHeight: 44, cursor: 'pointer', fontSize: 16, lineHeight: 1.4 }}>
           <input type="checkbox" checked={flourInFridge} onChange={event => onFlourInFridgeChange(event.target.checked)} style={{ width: 20, height: 20, marginTop: 1, accentColor: 'var(--terra)' }} />
-          <span><strong>{fr ? 'Farine conservée au réfrigérateur' : 'Flour kept in the fridge'}</strong><br /><span style={{ fontSize: 14, color: 'var(--smoke)' }}>{fr ? 'Cochez si la farine sera réellement froide au pétrissage.' : 'Check this only if the flour will be cold when you mix.'}</span></span>
+          <span><strong>{fr ? 'Farine froide au pétrissage' : 'Flour will be cold at mixing'}</strong><br /><span style={{ fontSize: 14, color: 'var(--smoke)' }}>{fr ? 'Pour une farine sortie du réfrigérateur.' : 'For flour used straight from the fridge.'}</span></span>
         </label>
       )}
     </div>
