@@ -6766,7 +6766,7 @@ export default function Home() {
   // "Your bake", so the counts can never differ. The Shopping list's status is what the list covers, then round 76's time
   // cue (`planCue`), which shortens, then goes; the coverage stays and may wrap, never cut.
   const errandRow=(key:'menu'|'shopping',name:string,variants:string[],attrs:Record<string,string>,onClick:()=>void)=>
-    <button key={key} type="button" data-errand={key} {...attrs} onClick={onClick} className="bh-errand-row">
+    <button key={key} type="button" data-errand={key} {...attrs} aria-label={`${name} · ${variants[0]}`} onClick={onClick} className="bh-errand-row">
       <span style={{minWidth:0}}>
         <span data-errand-name className="bh-one-line" style={{display:'block',fontSize:15,fontWeight:600,lineHeight:1.25,color:'var(--char)'}}>{name}</span>
         {/* Remounted when its words change, so a longer wording starts again from the fullest. */}
