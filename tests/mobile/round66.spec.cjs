@@ -57,7 +57,7 @@ test('en: the pizza shares the loaf\'s final feed; both cards say one feed, one 
  expect(pizza.lines.at(-1)).toMatch(/^1:2:2 · \d+ g starter, \d+ g flour, \d+ g water$/);
  await expect(page.locator('[data-jar-clash]')).toHaveCount(0);
  // The loaf: the same feeds with the same amounts, the same shared line.
- await page.getByRole('button',{name:'Menu'}).tap();
+ await page.getByRole('button',{name:'Menu',exact:true}).tap();
  await page.getByRole('button',{name:/My bakes/}).first().tap();
  await page.getByRole('button',{name:/sourdough loaf/i}).first().tap(); // round 68 (07): "1 sourdough loaf" after the day
  const resume=page.getByRole('button',{name:/^(Open|Resume|Continue)/}).first();

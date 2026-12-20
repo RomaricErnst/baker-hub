@@ -78,14 +78,15 @@ for(const lang of ['en','fr']){
   const rows=page.locator('[data-recipe-errands]:visible [data-errand]');
   await expect(shown(rows.nth(0))).toHaveText(L('2 of 4 pizzas chosen','2 sur 4 pizzas choisies'));
   await expect(rows.nth(1)).toContainText(L('Dough for 4 pizzas · Toppings for 2','Pâte pour 4 pizzas · Garnitures pour 2'));
-  const recipeMenu=await shown(rows.nth(0)).innerText(),recipeShop=await shown(rows.nth(1)).innerText();
+  // WebKit's innerText can end with a newline: compare trimmed text.
+  const recipeMenu=(await shown(rows.nth(0)).innerText()).trim(),recipeShop=(await shown(rows.nth(1)).innerText()).trim();
   await openNavigator(page);
   const dialog=page.getByRole('dialog');
   const sub=key=>dialog.locator(`#bh-journey-sub-${key}`);
   await expect(sub('meal')).toHaveText(recipeMenu);
   await expect(sub('shopping')).toContainText(L('Dough for 4 pizzas · Toppings for 2','Pâte pour 4 pizzas · Garnitures pour 2'));
   // The same words: the navigator shows one of the Recipe's wordings (the fullest that fits its own width).
-  const navShop=await sub('shopping').innerText();
+  const navShop=(await sub('shopping').innerText()).trim();
   expect([recipeShop,L('Dough for 4 pizzas · Toppings for 2 · Shop today','Pâte pour 4 pizzas · Garnitures pour 2 · aujourd’hui'),L('Dough for 4 pizzas · Toppings for 2','Pâte pour 4 pizzas · Garnitures pour 2')]).toContain(navShop);
   await page.keyboard.press('Escape');
  });
