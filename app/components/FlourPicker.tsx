@@ -985,8 +985,8 @@ export default function FlourPicker({ blend, onBlendChange, bakeType = 'pizza', 
     const listLabel = recent.length && styleKey ? recentFloursTitle(styleKey, locale) : (isFr ? 'Votre farine' : 'Your flour');
     return <section data-flour-list aria-labelledby={recent.length ? 'bh-flour-list-title' : undefined} aria-label={recent.length ? undefined : listLabel}>
       {recent.length > 0 && <h3 id="bh-flour-list-title" data-recent-title style={PAGE_TITLE}>{title}</h3>}
-      <div role="radiogroup" aria-label={listLabel} style={{display:'grid',gap:10}}>
-        {cards.map(card => <div key={card.key}><FlourCard blend={card.blend} locale={locale} tag={card.tag} sub={card.sub} selected={card.selected}
+      <div role="radiogroup" aria-label={listLabel} style={{display:'grid',gridTemplateColumns:'minmax(0,1fr)',gap:10}}>
+        {cards.map(card => <div key={card.key} style={{minWidth:0}}><FlourCard blend={card.blend} locale={locale} tag={card.tag} sub={card.sub} selected={card.selected}
           onPick={() => card.recent ? pickRecent(card.recent) : undefined}
           entry={card.selected && !card.blend.flour2 ? chosenEntry : undefined}
           onChooseW={card.selected && chosenEntry ? (w => selectDBEntry(chosenEntry, w)) : undefined}
