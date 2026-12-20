@@ -73,7 +73,8 @@ test('(1) the Recipe and the guide say Water 1 / Water 2, only if the dough hold
   const out=read('app/components/RecipeOutput.tsx'),guide=read('app/components/BakeGuide.tsx');
   a.match(out,/only if the dough holds/);a.match(out,/seulement si la pâte tient/);a.match(out,/data-water-reserve/);
   // Round 68 (05): the guide's reserve step leads with its decision ("Reserve · 50 g", then smooth / slack).
-  a.match(guide,/`Reserve · \$\{waterAmount\(keptWater\)\}`/);
+  // Round 85 (owner A): the Recipe's labels in Preparation, "Water held back · 50 g".
+  a.match(guide,/`Water held back · \$\{waterAmount\(keptWater\)\}`/);
   a.match(guide,/'Leave the reserve out\.'/);a.match(guide,/'N’ajoutez pas la réserve\.'/);
   a.doesNotMatch(guide,/hydration>70&&mixerType/);
 });

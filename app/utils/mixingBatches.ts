@@ -65,5 +65,5 @@ export function mixingBatchPlan(recipe: RecipeResult, mixer: string, requested?:
     // Sugar is calculated to 0.1 g; keep that in the step so it reads as on the recipe card.
     [key, splitAmount(value, count, active, batchDecimals(key, value, count))])) as typeof totals;
   const total = Object.values(portion).reduce((a,b)=>a+b,0);
-  return {count, active, suggested, capacity, portion, total, overCapacity: total > capacity && !(isManualMixer(mixer) && !statedCapacity(requestedCapacityG))};
+  return {count, active, suggested, capacity, totals, portion, total, overCapacity: total > capacity && !(isManualMixer(mixer) && !statedCapacity(requestedCapacityG))};
 }

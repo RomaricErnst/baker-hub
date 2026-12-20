@@ -132,7 +132,7 @@ import { DEFAULT_WASTE_PCT, effectiveWastePct, restoredWastePct } from '../utils
 import { getBreadProtocol } from '../utils/breadProfiles';
 import { simpleUsualOvenFor, usualOvenLine, isStandardOven } from '../utils/usualOven';
 import { carryNote, customizeLabel, pizzaMenuName } from '../utils/setupCopy';
-import { menuStatus, shoppingStatus, type ErrandPick } from '../utils/errandStatus';
+import { menuStatus, shoppingStatus, shoppingCoverage, shoppingDeadline, type ErrandPick } from '../utils/errandStatus';
 import { breadNoun, bakeSubject, jarBakeName } from '../utils/breadNames';
 import { twinOrderWord, twinBakeWhen, jarRowName } from '../utils/twinBakes';
 import { buildItems } from '@/app/components/Timeline';
@@ -6774,10 +6774,16 @@ export default function Home() {
   // name, one status line and ›. The statuses come from one source (`menuStatus`, `shoppingStatus`), read here and by
   // "Your bake", so the counts can never differ. The Shopping list's status is what the list covers, then round 76's time
   // cue (`planCue`), which shortens, then goes; the coverage stays and may wrap, never cut.
-  const errandRow=(key:'menu'|'shopping',name:string,variants:string[],attrs:Record<string,string>,onClick:()=>void)=>
-    <button key={key} type="button" data-errand={key} {...attrs} aria-label={`${name} · ${variants[0]}`} onClick={onClick} className="bh-errand-row">
+  // Round 85 (owner E): the Shopping list's deadline sits on the right of the name line ("Shopping list ······ Shop today"),
+  // its date shortening first, then wrapping, so it shows at 320 px with picks too; the status line keeps the coverage.
+  // The accessible name is unchanged: "<name> · <coverage> · <full deadline>".
+  const errandRow=(key:'menu'|'shopping',name:string,variants:string[],attrs:Record<string,string>,onClick:()=>void,label=`${name} · ${variants[0]}`,cue:string[]=[])=>
+    <button key={key} type="button" data-errand={key} {...attrs} aria-label={label} onClick={onClick} className="bh-errand-row">
       <span style={{minWidth:0}}>
-        <span data-errand-name className="bh-one-line" style={{display:'block',fontSize:15,fontWeight:600,lineHeight:1.25,color:'var(--char)'}}>{name}</span>
+        <span className="bh-errand-head">
+          <span data-errand-name className="bh-one-line" style={{flex:'0 0 auto',maxWidth:'100%',fontSize:15,fontWeight:600,lineHeight:1.25,color:'var(--char)'}}>{name}</span>
+          {cue.length>0&&<FitLine key={cue.join('|')} as="span" wrapLast data-errand-cue="" variants={cue} style={{flex:'1 1 0',minWidth:'6em',textAlign:'right',fontSize:13,fontWeight:600,lineHeight:1.25,color:'var(--sage-text)'}}/>}
+        </span>
         {/* Remounted when its words change, so a longer wording starts again from the fullest. */}
         <FitLine key={variants.join('|')} as="span" wrapLast data-errand-status="" spoken={variants[0]} variants={variants} style={{fontSize:13,lineHeight:1.25,color:'var(--smoke)'}}/>
       </span>
@@ -6785,7 +6791,7 @@ export default function Home() {
     </button>;
   const recipeErrands=recipeGenerated?<div data-recipe-errands className="bh-errands">
     {fillingsStep&&errandRow('menu',menuRowName,menuStatusAll,{'data-toppings-step':'','data-add-fillings':''},openToppingsStep)}
-    {errandRow('shopping',fr?'Liste de courses':'Shopping list',shoppingStatusVariants,{'data-plan-cue-shop':'','data-shop-state':planCue?.state??'none'},()=>{setFillingsReturn(null);openDestination('shopping');})}
+    {errandRow('shopping',fr?'Liste de courses':'Shopping list',[shoppingCoverage({...errandInput,fillings:pizzaPartyEnabled||sandwichEnabled})],{'data-plan-cue-shop':'','data-shop-state':planCue?.state??'none'},()=>{setFillingsReturn(null);openDestination('shopping');},`${fr?'Liste de courses':'Shopping list'} · ${shoppingStatusVariants[0]}`,shoppingDeadline(planCue?.cues??[]))}
   </div>:null;
   // Round 76 (owner, 18 Dec, design "Recipe footer" option G): the Recipe goes on to Preparation (the brown button), its
   // left control opens the choices screen ("Edit choices" / « Modifier »: an editor, not a back step, so no chevron).
