@@ -580,6 +580,14 @@ export function sameBlend(a: FlourBlend, b: FlourBlend): boolean {
   const norm = (x: FlourBlend) => JSON.stringify(Object.keys(x).sort().filter(k => (x as unknown as Record<string, unknown>)[k] !== undefined && (x as unknown as Record<string, unknown>)[k] !== null).map(k => [k, (x as unknown as Record<string, unknown>)[k]]));
   return norm(a) === norm(b);
 }
+/** Round 86 (B): what the restore row keeps after `current` is replaced by `next`: the first deliberate selection
+ *  replaced (the original survives bag A then bag B), nothing for a suggested default or an edit of the same flours,
+ *  and nothing once the baker is back on the kept selection. Returns `kept` itself when it does not change. */
+export function keptSelection(current: FlourBlend, next: FlourBlend, kept: FlourBlend | null, deliberate: boolean): FlourBlend | null {
+  if (kept) return sameBlend(next, kept) ? null : kept;
+  if (!deliberate || flourKey(next) === flourKey(current)) return kept;
+  return JSON.parse(JSON.stringify(current)) as FlourBlend;
+}
 /** Round 86 (B): the restore row's wordings, fullest first: "Restore Nuvola 85% + Manitoba Oro 15%", then "Restore
  *  blend 85/15"; one flour, "Restore Caputo Nuvola". */
 export function restoreLabels(b: FlourBlend, locale: string): string[] {
@@ -796,9 +804,8 @@ export default function FlourPicker({ blend, onBlendChange, bakeType = 'pizza', 
   // typed for the selected bag) is an edit, not a replacement. Landing back on the kept selection drops the row.
   const [tapped, setTapped] = useState(false);
   function replaceWith(next: FlourBlend) {
-    const deliberate = chosen || !!blend.brandProduct;
-    if (!restore && deliberate && flourKey(next) !== flourKey(blend)) onRestoreChange?.(JSON.parse(JSON.stringify(blend)) as FlourBlend);
-    else if (restore && sameBlend(next, restore)) onRestoreChange?.(null);
+    const kept = keptSelection(blend, next, restore, chosen || !!blend.brandProduct);
+    if (kept !== restore) onRestoreChange?.(kept);
     setTapped(true);
     onBlendChange(next);
   }
@@ -1062,7 +1069,7 @@ export default function FlourPicker({ blend, onBlendChange, bakeType = 'pizza', 
         </section>}
         <section ref={flourSearchRef} data-flour-search aria-labelledby="bh-flour-search-title" hidden={road === 'scan' || road === 'type'} style={{marginTop: listShown ? 20 : 0}}>
         {defaultName && <p data-flour-default style={{fontSize:15,margin:'0 0 14px',color:'var(--ash)'}}><span data-flour-tag style={{display:'inline-block',fontSize:13,fontWeight:600,color:'var(--terra)',background:'var(--cream)',borderRadius:20,padding:'3px 10px',marginRight:8}}>{isFr ? 'Suggérée' : 'Suggested'}</span><strong style={{color:'var(--char)'}}>{defaultName}</strong></p>}
-        <FlourCatalogueBrowser heading={searchHeading} selectedId={blend.flour2 ? undefined : chosenEntry?.id} shownAbove={recent.map(r=>r.blend.flour2?'':(r.blend.brandProduct??'')).filter(Boolean)} riseChips band={riseBandChosen} onBandChange={setRiseBandChosen} planBand={planBand} planSummary={planSummary} planColdH={planColdH} recipeHydration={recipeHydration} styleKey={styleKey ?? undefined} onChoose={f=>selectDBEntry(f)} onChooseW={(f,w)=>selectDBEntry(f,w)} recommendedIds={[...localIds, ...(bakeType === 'bread' ? (BREAD_FAV_BY_STYLE[styleKey ?? ''] ?? BREAD_FAV_BY_STYLE.pain_campagne) : (PIZZA_FAV_BY_STYLE[styleKey ?? ''] ?? CROWD_FAV_IDS))].filter((id, i, all) => all.indexOf(id) === i)} onGeneric={openManualFlour} onScan={()=>setRoad(road==='scan'?null:'scan')}/>
+        <FlourCatalogueBrowser heading={searchHeading} hasSelection={selectionShown} selectedId={blend.flour2 ? undefined : chosenEntry?.id} shownAbove={recent.map(r=>r.blend.flour2?'':(r.blend.brandProduct??'')).filter(Boolean)} riseChips band={riseBandChosen} onBandChange={setRiseBandChosen} planBand={planBand} planSummary={planSummary} planColdH={planColdH} recipeHydration={recipeHydration} styleKey={styleKey ?? undefined} onChoose={f=>selectDBEntry(f)} onChooseW={(f,w)=>selectDBEntry(f,w)} recommendedIds={[...localIds, ...(bakeType === 'bread' ? (BREAD_FAV_BY_STYLE[styleKey ?? ''] ?? BREAD_FAV_BY_STYLE.pain_campagne) : (PIZZA_FAV_BY_STYLE[styleKey ?? ''] ?? CROWD_FAV_IDS))].filter((id, i, all) => all.indexOf(id) === i)} onGeneric={openManualFlour} onScan={()=>setRoad(road==='scan'?null:'scan')}/>
         </section>
         {(road === 'scan' || road === 'type') && <div ref={flourRoadRef} tabIndex={-1} aria-label={road === 'scan' ? (isFr ? 'Scanner une farine' : 'Scan a flour') : (isFr ? 'Choisir un type de farine' : 'Choose a flour type')}>
           {road === 'type' && <button type="button" onClick={()=>{setRoad(null);setUnmatchedScan(null);}} style={{minHeight:44,padding:'8px 0',border:0,background:'transparent',fontSize:16,color:'var(--terra)',cursor:'pointer'}}>{isFr ? '← Retour à la recherche de farine' : '← Back to flour search'}</button>}

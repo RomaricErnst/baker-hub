@@ -160,7 +160,7 @@ export function FlourProductButton({entry,onChoose,onChooseW,selected=false,onCh
  {(onChange||onRemove)&&<div style={{width:'100%',display:'flex',flexWrap:'wrap',gap:'0 20px',marginTop:-6}}>{onChange&&<button type="button" data-flour-change onClick={onChange} style={{minHeight:44,padding:'8px 0',border:0,background:'transparent',color:'var(--terra)',fontSize:14,fontWeight:600,textDecoration:'underline',textUnderlineOffset:3,cursor:'pointer'}}>{changeLabel}</button>}{onRemove&&<button type="button" data-flour-remove onClick={onRemove} style={{minHeight:44,padding:'8px 0',border:0,background:'transparent',color:'var(--ash)',fontSize:14,textDecoration:'underline',textUnderlineOffset:3,cursor:'pointer'}}>{removeLabel}</button>}</div>}
  </div>;
 }
-export default function FlourCatalogueBrowser({onChoose,onChooseW,recommendedIds,onGeneric,onScan,styleKey,blendMode=false,riseChips=false,band:bandProp,onBandChange,planBand=null,planColdH=null,planSummary=null,selectedName,selectedId,heading,recipeHydration,shownAbove=[]}:{planSummary?:string|null;shownAbove?:string[];riseChips?:boolean;blendMode?:boolean;onChoose:(f:FlourEntry)=>void;recommendedIds:string[];onGeneric:()=>void;onScan:()=>void;styleKey?:string;band?:RiseBand|null;onBandChange?:(b:RiseBand|null)=>void;planBand?:RiseBand|null;planColdH?:number|null;selectedName?:string;selectedId?:string;heading?:string;recipeHydration?:number|null;onChooseW?:(f:FlourEntry,w:number)=>void}){
+export default function FlourCatalogueBrowser({onChoose,onChooseW,recommendedIds,onGeneric,onScan,styleKey,blendMode=false,riseChips=false,band:bandProp,onBandChange,planBand=null,planColdH=null,planSummary=null,selectedName,selectedId,hasSelection=false,heading,recipeHydration,shownAbove=[]}:{hasSelection?:boolean;planSummary?:string|null;shownAbove?:string[];riseChips?:boolean;blendMode?:boolean;onChoose:(f:FlourEntry)=>void;recommendedIds:string[];onGeneric:()=>void;onScan:()=>void;styleKey?:string;band?:RiseBand|null;onBandChange?:(b:RiseBand|null)=>void;planBand?:RiseBand|null;planColdH?:number|null;selectedName?:string;selectedId?:string;heading?:string;recipeHydration?:number|null;onChooseW?:(f:FlourEntry,w:number)=>void}){
  // Round 86 (D): the selected bag is one product, by id (Nuvola Super stays distinct from Nuvola); a name alone (an
  // older caller) is read as that product's id.
  const selId=selectedId??(selectedName?FLOUR_DB.find(f=>`${f.brand} ${f.name}`===selectedName)?.id:undefined);
@@ -207,8 +207,8 @@ export default function FlourCatalogueBrowser({onChoose,onChooseW,recommendedIds
  </>;
  // Round 86 (D): the list's heading. Before any selection it names the style (so no card repeats "Fits this style");
  // beside a selected bag it reads "Other popular flours"; a search or a filter counts its results.
- const suggestionsTitle=blendMode&&recommendedIds.length>0&&limit<=4?'Suggestions':limit>firstLimit&&!active?(fr?'Catalogue':'Catalogue'):selId?(fr?'Autres farines courantes':'Other popular flours'):(fr?`Choix courants${styleLabel?' · '+styleLabel:' pour ce style'}`:`Common choices${styleLabel?' · '+styleLabel:' for this style'}`);
- const headingNamesStyle=!active&&!selId&&!!styleLabel&&!(blendMode&&recommendedIds.length>0&&limit<=4)&&limit<=firstLimit;
+ const suggestionsTitle=blendMode&&recommendedIds.length>0&&limit<=4?'Suggestions':limit>firstLimit&&!active?(fr?'Catalogue':'Catalogue'):(selId||hasSelection)?(fr?'Autres farines courantes':'Other popular flours'):(fr?`Choix courants${styleLabel?' · '+styleLabel:' pour ce style'}`:`Common choices${styleLabel?' · '+styleLabel:' for this style'}`);
+ const headingNamesStyle=!active&&!selId&&!hasSelection&&!!styleLabel&&!(blendMode&&recommendedIds.length>0&&limit<=4)&&limit<=firstLimit;
  const listTitle=noGluten?(fr?'Sans gluten':'Gluten-free'):active?`${filtered.length} ${filtered.length===1?(fr?'résultat':'result'):(fr?'résultats':'results')}`:suggestionsTitle;
  // "View all" expands in place (the flour page); "Show fewer" folds back to the same suggestions, the heading in view.
  const expanded=riseChips&&limit>=filtered.length&&filtered.length>(active?15:firstLimit)&&limit>(active?15:firstLimit);
@@ -230,7 +230,7 @@ export default function FlourCatalogueBrowser({onChoose,onChooseW,recommendedIds
  <button type="button" data-flour-manual onClick={onGeneric} style={{...link,position:'absolute',top:0,right:0}}>{fr?'Saisir à la main':'Enter manually'}</button>
  </div>
  <div ref={listTitleRef} style={{display:'flex',alignItems:'center',justifyContent:'space-between',gap:8,borderTop:'1px solid var(--border)',margin:'8px 0 0',paddingTop:4}}>
-  <h3 data-flour-list-title style={{fontSize:16,fontWeight:600,margin:'10px 0',minWidth:0}}>{listTitle}</h3>{viewAll}
+  <h3 data-catalogue-title style={{fontSize:16,fontWeight:600,margin:'10px 0',minWidth:0}}>{listTitle}</h3>{viewAll}
  </div>
  <div data-flour-results style={{borderTop:list.length?'1px solid var(--border)':undefined}}>
  {list.map(f=><div key={f.id}>{blendMode && !active && limit<=4 && recommendedIds.length>0 && <h4 style={{fontSize:14,fontWeight:600,margin:'16px 0 8px'}}>{/^0{1,2}$/.test(f.type)?`Type ${f.type}`:flourTypeLabel(f.type,fr)}</h4>}<FlourProductButton entry={f} selected={!!selId&&f.id===selId} onChoose={()=>onChoose(f)} onChooseW={onChooseW?w=>onChooseW(f,w):undefined} fit={fitOf(f)?.text??null} fitLess={!!fitOf(f)?.less} recipeHydration={recipeHydration}/></div>)}

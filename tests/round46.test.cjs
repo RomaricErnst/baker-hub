@@ -68,9 +68,9 @@ test('A: the catalogue says in words what each flour is a good fit for (millers\
 test('A: last time is per style from the journal; a catalogue flour is that flour alone; the blend never hides', () => {
   assert.match(page, /const lastOfStyle = recentFlours\(listJournal\(\), styleKey, journalId, b => archivedBlendSelections\(b\)\.length > 0\)\[0\]\?\.blend/);
   assert.match(page, /const keptFlour: FlourBlend \| null = null;/);
-  assert.match(picker, /onBlendChange\(singleFlour\(\{/);
+  assert.match(picker, /replaceWith\(singleFlour\(\{/); // round 86 (B): through replaceWith, which keeps what it replaced
   assert.doesNotMatch(picker, /'Your blend'/);
-  assert.match(picker, /data-flour-search-title/); // round 51 (2): one page, "Or choose another" under the cards
+  assert.match(read('app/components/FlourCatalogueBrowser.tsx'), /data-flour-search-title/); assert.match(picker, /heading=\{searchHeading\}/); // round 51 (2): one page; round 86 (D): its heading reads by situation (Choose / Change flour / Replace blend)
 });
 
 // ── B. Preparation: one progression on Your plan's rail ─────────────────────────────────────────────────────────

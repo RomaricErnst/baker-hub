@@ -54,11 +54,11 @@ test('Simple climate keeps approximate temperature and contextual fridge without
  const simple=renderToStaticMarkup(React.createElement(Climate,{...props,mode:'simple'}));
  const custom=renderToStaticMarkup(React.createElement(Climate,{...props,mode:'custom'}));
  assert.match(simple,/31°C/);assert.match(simple,/aria-expanded="false"/);assert.match(simple,/id="climate-kitchen-editor" hidden=""/);assert.match(simple,/value="31"/);assert.match(simple,/<details><summary[^>]*>Fridge · 5°C — Change<\/summary><section>/);assert.doesNotMatch(simple,/<details open/);
- assert.match(simple,/Retained humidity.*Humid/);assert.doesNotMatch(simple,/Usual flour-storage humidity|Advanced settings|aria-pressed/);
+ assert.match(simple,/Retained humidity.*Humid/);assert.doesNotMatch(simple,/Storage humidity|Advanced settings|aria-pressed/);
  const noFridge=renderToStaticMarkup(React.createElement(Climate,{...props,mode:'simple',showFridge:false}));
- assert.doesNotMatch(noFridge,/Fridge temperature|climate-fridge/);assert.match(noFridge,/Flour kept in the fridge/);
+ assert.doesNotMatch(noFridge,/Fridge temperature|climate-fridge/);assert.match(noFridge,/Flour will be cold at mixing/); // round 86 (D): the shorter label
  const normal=renderToStaticMarkup(React.createElement(Climate,{...props,mode:'simple',humidity:'normal'}));assert.doesNotMatch(normal,/Retained humidity/);
- assert.match(simple,/where the dough rests/);assert.doesNotMatch(custom,/Advanced settings · fridge and flour|Why this temperature/);assert.match(custom,/Fridge temperature/);assert.match(custom,/Usual flour-storage humidity/);
+ assert.match(simple,/where the dough rests/);assert.doesNotMatch(custom,/Advanced settings · fridge and flour|Why this temperature/);assert.match(custom,/Fridge temperature/);assert.match(custom,/Storage humidity/); // round 86 (D)
 });
 
 // Round 35 (owner): kneading is no longer a profile setting; a stored mixer is never read, Simple kneads by hand.

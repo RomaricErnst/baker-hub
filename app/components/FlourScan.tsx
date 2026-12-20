@@ -378,7 +378,7 @@ style={{ display: 'none' }}
             // Not a second brown fill (round 20): the step's bottom bar holds the screen's one primary.
             style={{ ...SECONDARY_CTA, flex: 2, width: 'auto', border: '1.5px solid var(--terra)', color: 'var(--terra)', fontWeight: 600 }}
           >
-            {isDatabase ? (isFr ? 'Utiliser cette farine →' : 'Use this flour →') : (isFr ? 'Choisir le type de farine →' : 'Choose flour type →')}
+            {/* Round 86 (B): a low-confidence match is checked on the flour page before anything is replaced. */}{isDatabase ? (extractedResult.confidence === 'low' ? (isFr ? 'Vérifier la correspondance →' : 'Check the match →') : (isFr ? 'Utiliser cette farine →' : 'Use this flour →')) : (isFr ? 'Choisir le type de farine →' : 'Choose flour type →')}
           </button>
           <button
             onClick={reset}
