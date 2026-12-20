@@ -62,6 +62,7 @@ test('warm-spot and hot-kitchen tips follow the real kitchen temperature',()=>{
  assert.match(render('neapolitan','en',{kitchen:31,horizonH:8}),/In a kitchen at 31°C, get the balls into their boxes quickly/);
 });
 
+// Round 84 (owner): "Rushing the cold phase" goes: the plan sets the cold time, there is nothing to act on at this step.
 test('the cold-phase pitfall appears only when the plan has a long cold rest',()=>{
  const start=new Date('2030-06-01T08:00Z');
  const plan=(kitchen,hours)=>utils.buildSchedule(start,new Date(+start+hours*3600000),[],kitchen,45,'hand','neapolitan');
@@ -71,7 +72,7 @@ test('the cold-phase pitfall appears only when the plan has a long cold rest',()
  assert.ok(long.coldRetard1Start&&long.totalColdHours>=8,'long cold plan');
  assert.doesNotMatch(render('neapolitan','en',{kitchen:30,schedule:short}),/Rushing the cold phase/);
  assert.doesNotMatch(render('neapolitan','fr',{kitchen:30,schedule:short}),/Précipiter la phase froide/);
- assert.match(render('neapolitan','en',{kitchen:20,schedule:long}),/Rushing the cold phase/);
+ assert.doesNotMatch(render('neapolitan','en',{kitchen:20,schedule:long}),/Rushing the cold phase/);
 });
 
 test('kneading and oil pitfalls match the mixer and the formula',()=>{
@@ -92,16 +93,19 @@ test('questions appear only for the bake type and oven they apply to',()=>{
  assert.match(steel,/How do I know the stone is truly hot\?/);
  assert.match(steel,/The pizza stuck to the peel/);
  assert.doesNotMatch(steel,/Should bread really cool/);
- assert.match(render('pain_campagne','en',{ovenType:'standard_bread',weight:800,numItems:1}),/Should bread really cool before cutting\?/);
+ // Round 84 (D8): why a loaf cools before slicing is said once, on Cool ("Can I slice it now?"), no longer on Bake.
+ assert.doesNotMatch(render('pain_campagne','en',{ovenType:'standard_bread',weight:800,numItems:1}),/Should bread really cool before cutting\?/);
+ assert.match(render('pain_campagne','en',{ovenType:'standard_bread',weight:800,numItems:1}),/Can I slice it now\?/);
  const pan=render('pan','en',{ovenType:'home_oven_steel',weight:600,numItems:1});
  assert.doesNotMatch(pan,/stuck to the peel|My balls|shape the balls/);
 });
 
+// Round 84 (D3, owner): no universal percentage; the end of the rise has one cue, on the action that ends it.
 test('one bulk-rise question, consistent with the 50–75% cue beside it',()=>{
  const html=render('neapolitan','en');
  assert.equal((html.match(/How much should it (actually )?rise/g)||[]).length,1);
  assert.doesNotMatch(html,/no single rise percentage|How much should it actually rise/);
- assert.match(html,/Dough has grown 50–75%/);
+ assert.doesNotMatch(html,/Dough has grown 50–75%|Over-bulk|Under-bulk/);
  assert.doesNotMatch(render('neapolitan','fr'),/aucun pourcentage de levée|vraiment monter/);
  assert.equal((html.match(/windowpane test (—|fails)/g)||[]).length<=1,true);
 });

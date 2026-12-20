@@ -257,25 +257,18 @@ function leanBreadBakeOneLoad(styleKey: string, pieceWeightG: number, ovenType: 
         finish(lang, steam),
         rack(lang),
       ]),
+      // Round 84: colour, hollow sound, slanted cuts and a pale crust are the bake's own lines (steps 2 and 5).
       watchFor: both(lang => lang === 'fr' ? [
         'Développement au four : la baguette gonfle nettement pendant les 10 premières minutes',
         'Grignes : les incisions s’ouvrent et forment des oreilles',
-        'Couleur : une croûte bien dorée, plus foncée sur les arêtes des grignes',
-        'Le dessous sonne creux quand on le tapote',
       ] : [
         'Oven spring: the baguette swells clearly in the first 10 min',
         'Scores: the cuts open and lift into ears',
-        'Colour: deep golden crust, darker along the edges of the cuts',
-        'The base sounds hollow when tapped',
       ]),
       pitfalls: both(lang => lang === 'fr' ? [
-        'Des incisions droites en travers de la baguette s’ouvrent mal : gardez-les obliques, presque dans la longueur',
         'Ouvrir la porte pendant les 10 premières minutes laisse sortir la buée : la croûte se fige avant la fin du développement',
-        'Une baguette pâle manque encore de cuisson : fiez-vous à la couleur et au son creux plutôt qu’à la minuterie',
       ] : [
-        'Cuts made straight across the baguette open poorly: keep them slanted, almost along its length',
         'Opening the door in the first 10 min lets the steam out: the crust sets before the baguette has finished rising',
-        'A pale baguette needs longer: trust the colour and the hollow sound rather than the timer',
       ]),
     };
   }
@@ -404,8 +397,9 @@ function leanBreadBakeOneLoad(styleKey: string, pieceWeightG: number, ovenType: 
     ? s(many && !dutch ? 'Grignez chaque pain : une incision ou une croix' : 'Grignez le pain : une incision ou une croix', 'lame bien affûtée tenue à 30–45°, environ 1 cm de profondeur, d’un geste franc')
     : s(many && !dutch ? 'Score each loaf: one slash or a cross' : 'Score the loaf: one slash or a cross', 'sharp blade held at 30–45°, about 1 cm deep, in one confident stroke');
   const rack = (lang: Lang) => lang === 'fr'
-    ? s('Posez le pain sur une grille', 'la mie finit de se fixer en refroidissant : tranché chaud, il reste collant')
-    : s('Move the loaf to a rack', 'the crumb finishes setting as it cools: sliced hot, it stays gummy');
+    // Round 84 (D8): why it cools before slicing is said once, on the Cool step.
+    ? s('Posez le pain sur une grille', '')
+    : s('Move the loaf to a rack', '');
   const total = (lang: Lang) => lang === 'fr' ? `${fr(low, high)} au total pour ${loaf(lang)}` : `${en(low, high)} in total for ${loaf(lang)}`;
   return {
     tempStaticC: 250, tempFanC: 230, minutes, steamMinutes: steam, scored: true,

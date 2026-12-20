@@ -726,7 +726,7 @@
         },
         {
           "bold": "Placez au frigo",
-          "note": "le poolish fermente au froid — lentement et de façon contrôlée"
+          "note": ""
         }
       ],
       "stepsRT": [
@@ -748,7 +748,7 @@
         },
         {
           "bold": "Laissez à température ambiante",
-          "note": "le poolish fermente à température ambiante pour ce planning"
+          "note": ""
         }
       ],
       "readyWhen": [
@@ -782,7 +782,7 @@
         },
         {
           "bold": "Placez au frigo",
-          "note": "suivez ce planning de fermentation au froid"
+          "note": ""
         }
       ],
       "readyWhen": [
@@ -849,12 +849,12 @@
     "bulk": {
       "stepsBase": [
         {
-          "bold": "Transférez dans un récipient légèrement huilé avec couvercle",
-          "note": "un récipient transparent montre la pousse"
+          "bold": "Transférez dans un récipient transparent légèrement huilé, avec couvercle",
+          "note": ""
         },
         {
           "bold": "Marquez le niveau avec un élastique",
-          "note": "la pâte est prête quand elle a pris la moitié à trois quarts de volume"
+          "note": ""
         }
       ],
       "set1": {
@@ -1051,7 +1051,7 @@
         "steps": [
           {
             "bold": "Pesez et divisez en parts égales",
-            "note": "utilisez une balance — sans balance les pâtons seront inégaux"
+            "note": "utilisez une balance"
           },
           {
             "bold": "Préfaçonnage : repliez les bords du pâton vers le centre",
@@ -1077,7 +1077,7 @@
       },
       "coverRT": {
         "bold": "Couvrez et laissez à température ambiante",
-        "note": "l’apprêt commence maintenant"
+        "note": ""
       },
       "coverCold": {
         "bold": "Couvrez et mettez au frigo jusqu’à l’heure indiquée",
@@ -1092,7 +1092,7 @@
         },
         {
           "bold": "Empilez au frigo — étagère du fond",
-          "note": "la constance de température est critique"
+          "note": "là où la température est la plus stable"
         }
       ],
       "watchFor": [
@@ -1108,7 +1108,7 @@
     "finalProof": {
       "removeFridge": {
         "bold": "Sortez les pâtons du frigo",
-        "note": "gardez couvert — le repos détend le gluten ; une pâte longuement fermentée et souple peut toutefois s’étirer encore fraîche"
+        "note": "gardez couvert"
       },
       "alreadyShaped": {
         "bold": "Les pâtons sont déjà façonnés",
@@ -1150,7 +1150,7 @@
           },
           {
             "bold": "N’ouvrez pas le four pendant le préchauffage",
-            "note": "chaque ouverture fait perdre 20–30 °C"
+            "note": ""
           }
         ],
         "pitfalls": [
@@ -1170,11 +1170,11 @@
           },
           {
             "bold": "Réglez le four au maximum avec ventilation (souvent 250–275 °C)",
-            "note": "aussi chaud que votre four le permet"
+            "note": ""
           },
           {
             "bold": "N’ouvrez pas pendant le préchauffage",
-            "note": "chaque ouverture fait perdre 20–30 °C"
+            "note": ""
           }
         ],
         "pitfalls": [
@@ -1226,7 +1226,7 @@
         "steps": [
           {
             "bold": "Réglez le four au maximum avec ventilation (souvent 250–275 °C)",
-            "note": "aussi chaud que votre four le permet"
+            "note": ""
           },
           {
             "bold": "Placez un plateau métallique vide sur l’étagère du dessous",
@@ -1234,7 +1234,7 @@
           },
           {
             "bold": "N’ouvrez pas pendant le préchauffage",
-            "note": "chaque ouverture fait perdre 20–30 °C"
+            "note": ""
           }
         ],
         "pitfalls": [
@@ -1299,7 +1299,7 @@
           },
           {
             "bold": "N’ouvrez pas pendant le préchauffage",
-            "note": "chaque ouverture fait perdre 20–30 °C"
+            "note": ""
           }
         ],
         "pitfalls": [
@@ -1312,7 +1312,7 @@
         "steps": [
           {
             "bold": "Réglez le four au maximum (souvent 250–275 °C)",
-            "note": "aussi chaud que votre four le permet"
+            "note": ""
           },
           {
             "bold": "Préchauffez une plaque de cuisson",
@@ -1351,7 +1351,7 @@
           },
           {
             "bold": "Laissez refroidir sur une grille",
-            "note": "la mie cuit encore à la chaleur résiduelle — couper chaud = mie gommeuse"
+            "note": ""
           }
         ],
         "watchFor": [
@@ -1390,7 +1390,7 @@
           },
           {
             "bold": "Laissez refroidir sur une grille",
-            "note": "couper chaud rend la mie gommeuse"
+            "note": ""
           }
         ],
         "watchFor": [
@@ -1421,7 +1421,7 @@
           },
           {
             "bold": "Laissez refroidir sur une grille",
-            "note": "couper chaud rend la mie gommeuse"
+            "note": ""
           }
         ],
         "pitfalls": [
@@ -1449,7 +1449,7 @@
           },
           {
             "bold": "Laissez refroidir sur une grille",
-            "note": "couper chaud rend la mie gommeuse"
+            "note": ""
           }
         ],
         "pitfalls": [
@@ -1478,7 +1478,7 @@
           },
           {
             "bold": "Laissez refroidir sur une grille",
-            "note": "couper chaud rend la mie gommeuse"
+            "note": ""
           }
         ],
         "pitfalls": [
@@ -1559,7 +1559,7 @@
           },
           {
             "bold": "Garnissez vite et enfournez sur la pierre",
-            "note": "geste unique assuré — l’hésitation colle"
+            "note": "geste unique assuré"
           },
           {
             "bold": "Avec un acier : passez en grill juste après l’enfournement",

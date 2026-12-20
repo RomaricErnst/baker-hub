@@ -4,7 +4,6 @@ import { trayShapeTitle, focacciaTray } from '../utils/breadNames';
 import { barStepTitle } from '../utils/barStepTitle';
 import { BackLabel } from './BackLabel';
 import { NEXT_CTA, oneLineCta } from '../lib/navButtons';
-import { splitStepWhy, splitLineWhy } from '../utils/stepWhy';
 import { flourProductName } from '../lib/flourGuidance';
 import { prefermentFlourByPart } from '../utils/recipeStages';
 import { formatCountdown, formatDuration, formatPlanDuration } from '../utils/duration';
@@ -15,7 +14,8 @@ import JourneyCompletion, { type CompletionActions } from './JourneyCompletion';
 import { SECONDARY_CTA } from '../lib/navButtons';
 import {createPortal} from 'react-dom';
 import type { StarterEvent } from './SchedulePicker';
-import { Fragment, useState, useReducer, useRef, useEffect, useLayoutEffect, useCallback, useMemo, createContext, useContext, type ReactNode } from 'react';
+import { Fragment, isValidElement, useState, useReducer, useRef, useEffect, useLayoutEffect, useCallback, useMemo, createContext, useContext, type ReactNode } from 'react';
+import { markPageBack } from '../lib/pageBack';
 import { useTranslations, useLocale } from 'next-intl';
 import { poolishCoolingAt } from '../utils/poolishCoolingAt';
 import { foldActionLabel } from '../utils/scheduleAvailability';
@@ -24,6 +24,7 @@ import { type ScheduleResult, formatPlanTime, formatTime, finalProofWindow } fro
 import { breadCoolingRange, SERVED_WARM_BREADS } from '../utils/servingTime';
 import { buildMaestroContext, maestroStepWhen, maestroWhen } from '../utils/maestroContext';
 import { pieceWeightG } from '../utils/doughAllowance';
+import { pieceWeightAnswer } from '../utils/pieceTolerance';
 import { askPost } from '../lib/askToken';
 import { PIZZA_STYLES, MIXER_TYPES, isLevainStyle, AUTOLYSE_MIN, autolyseMinFor, kneadMinFor, preMixAutolyseMinFor, type MixerType } from '../data';
 import LearnModal from './LearnModal';
@@ -38,7 +39,7 @@ import WaterPreparation, { waterSplit, waterGuideLine, type WaterSource, type Wa
 import { type UnitSystem, displayTemp, displayWeight, displaySaltWeight, formatPlanClock, clockRange, tempC, tempRange, enDateTag, imperialRunningText, usEnglish } from '../utils/units';
 import { getPrefPeakH_RT, getStarterFridgeWarmupH } from './FermentChart';
 import { GUIDE_FAQ } from '../lib/guideFaq';
-import { WOOD_OVEN_FAQ } from '../lib/woodOvenFaq';
+import { WOOD_OVEN_FAQ, WOOD_FIRE_GUIDE, WOOD_FIRE_SOURCES } from '../lib/woodOvenFaq';
 import { formatPrefermentDose, formatYeastDose } from '../utils/prefermentDose';
 import { getBreadProtocol } from '../utils/breadProfiles';
 import { firstBatchFoldMinutes, scheduledFoldMinutes } from '../utils/scheduleFolds';
@@ -211,6 +212,8 @@ function Section({ icon, title, children }: {
   icon: string | null; title: string; children: React.ReactNode;
 }) {
   const said = useContext(SaidHeadingCtx);
+  // Round 84: a trimmed list can be empty; its heading goes with it.
+  if (isValidElement(children) && children.type === Bullets && !((children.props as { items: unknown[] }).items ?? []).filter(Boolean).length) return null;
   return (
     <div style={{ marginTop: '16px' }}>
       <div hidden={said === title} style={{
@@ -284,6 +287,18 @@ export function QuietChip({ on, label, name, onTap, data }: { on: boolean; label
 }
 /** Round 63 (item 9): under the starter's readiness signs, three plain choices. Ready only says to go on as planned (the
  *  step is never ticked for the baker); Still rising and Already falling open the existing Adjust timing. */
+/** Round 84 (D10, owner): the last feed before mixing keeps the readiness decision in view, one short action per state, no
+ *  fixed hours. Sources: The Perfect Loaf, "Sourdough starter maintenance" (growth continues for hours after the first rise;
+ *  use it "at its peak ripeness or shortly thereafter"; a levain just starting to collapse can still be mixed; one that has
+ *  "gone way too far … needs a refreshment") and King Arthur Baking, "Ripe sourdough starter" (risen, beginning to sag:
+ *  time to mix; still rising: not yet ripe). */
+export function StarterStates({ fr }: { fr: boolean }) {
+  const rows = fr ? [['Monte encore :', 'attendez, puis vérifiez à nouveau.'], ['À son pic :', 'pétrissez.'], ['Commence à redescendre :', 'à peine, vous pouvez encore pétrir ; s’il est bien retombé, rafraîchissez-le à nouveau et ajustez le planning.']]
+    : [['Still rising:', 'wait, then check again.'], ['At its peak:', 'start the dough.'], ['Already falling:', 'if it has only just begun, you can still start the dough; if it has fallen well back, feed it again and adjust the plan.']];
+  return <ul data-starter-states style={{ margin: '8px 0 4px', padding: 0, listStyle: 'none', display: 'grid', gap: 4, fontSize: 15, lineHeight: 1.45 }}>
+    {rows.map(([state, action]) => <li key={state}><strong style={{ color: D.char }}>{state}</strong> {action}</li>)}
+  </ul>;
+}
 export function StarterCheck({ fr, onAdjust }: { fr: boolean; onAdjust: () => void }) {
   const [ready, setReady] = useState(false);
   const chip = (on: boolean): React.CSSProperties => ({ minHeight: 44, padding: '0 6px', borderRadius: 12, border: on ? '1.5px solid var(--terra)' : '1px solid var(--border)', background: on ? 'var(--cream)' : 'var(--paper)', color: 'var(--char)', font: 'inherit', fontSize: 14, fontWeight: on ? 600 : 500, cursor: 'pointer' });
@@ -333,9 +348,7 @@ type StepItem = { bold: string; note: string; ask?: [string, string][] };
 function Steps({ items }: { items: StepItem[] }) {
   const simple = useContext(SimpleModeCtx);
   const weightText = useWeightText();
-  const fr = useLocale() === 'fr';
   const lead = useContext(StepsLeadCtx);
-  const footer = useContext(StepFooterCtx);
   items = (lead ? [lead, ...items] : items).filter(it => it.bold !== '').map(it => ({ bold: weightText(it.bold), note: weightText(it.note), ask: (it as StepItem).ask }));
   if (simple) {
     items = items.map(it => ({
@@ -344,14 +357,7 @@ function Steps({ items }: { items: StepItem[] }) {
       ask: it.ask,
     }));
   }
-  // The reasons go under one "Why?" so each line reads as what to do.
-  const whys: { bold: string; why: string }[] = [];
-  items = items.map(it => { const split = splitStepWhy(it.note); if (split.why) whys.push({ bold: it.bold, why: split.why }); return { bold: it.bold, note: split.note, ask: it.ask }; });
-  const hasWhy = whys.length > 0, reg = footer?.reg;
-  useEffect(() => { if (!reg || !hasWhy) return; return reg('why'); }, [reg, hasWhy]);
-  const whyList = <ul style={{ margin: '4px 0 0', paddingLeft: 18, display: 'grid', gap: 4, fontSize: 14, color: D.smoke }}>
-    {whys.map((w, k) => <li key={k}>{w.why.charAt(0).toUpperCase() + w.why.slice(1)}.</li>)}
-  </ul>;
+  // Round 84: no "Why" chip. A reason is a clause of the line it explains (its note); a note that was not a reason is gone.
   return (<>
     <ol style={{ margin: 0, padding: 0, listStyle: 'none', display: 'flex', flexDirection: 'column', gap: '8px' }}>
       {items.map((item, i) => (
@@ -368,10 +374,6 @@ function Steps({ items }: { items: StepItem[] }) {
         </li>
       ))}
     </ol>
-    {hasWhy && (footer ? <div data-step-panel="why" hidden={footer.panel !== 'why'} style={{ marginTop: 8 }}>{whyList}</div> : <details data-step-why style={{ marginTop: 8 }}>
-      <summary className="bh-chevron" style={{ cursor: 'pointer', minHeight: 44, display: 'flex', alignItems: 'center', gap: 4, color: D.terra, fontSize: 14 }}>{fr ? 'Pourquoi ?' : 'Why?'}</summary>
-      {whyList}
-    </details>)}
   </>);
 }
 
@@ -639,7 +641,6 @@ function StepCard({
   const maestro = useContext(MaestroCtx);
   const askRef = useRef<HTMLDivElement>(null);
   const chips: { kind: 'why' | 'tips' | 'ask'; label: string; name: string }[] = !chipsHere ? [] : [
-    ...(footerCounts.why > 0 ? [{ kind: 'why' as const, label: fr ? 'Pourquoi' : 'Why', name: fr ? 'Pourquoi ces étapes' : 'Why these steps' }] : []),
     ...(footerCounts.tips > 0 ? [{ kind: 'tips' as const, label: fr ? 'Astuces' : 'Tips', name: footerTipsName ? (fr ? footerTipsName.replace(/^Conseils/, 'Astuces') : footerTipsName) : (fr ? 'Astuces pour cette étape' : 'Tips for this step') }] : []),
     ...(!preview && maestro ? [{ kind: 'ask' as const, label: fr ? 'Demander' : 'Ask', name: fr ? 'Poser une question sur cette étape' : 'Ask about this step' }] : []),
   ];
@@ -1044,8 +1045,13 @@ export function stepFactsText(section: Element | null): string {
 // Inside the closed disclosure the questions and figure titles are bold
 // paragraphs, not headings: a heading in collapsed content was read out as an
 // empty heading in the Preparation outline.
-function StepExtras({ tips, visuals, faqKey, faqOverride, coachStepId, coachTitle, styleKey, locale, ovenType }: {
+function StepExtras({ tips, visuals, faqKey, faqOverride, coachStepId, coachTitle, styleKey, locale, ovenType, inline, links }: {
   tips: React.ReactNode;
+  /** Round 84 (D7, D10): the advice as a disclosure in the step itself (a later feed, the starter's fridge removal), opened in
+   *  place, never in the Tips panel. */
+  inline?: { label: string };
+  /** Round 84: links at the end of the tips (a guide entry, a page), after the questions. */
+  links?: React.ReactNode;
   visuals?: React.ReactNode;
   faqKey?: string;
   faqOverride?: (typeof GUIDE_FAQ)[string];
@@ -1073,6 +1079,7 @@ function StepExtras({ tips, visuals, faqKey, faqOverride, coachStepId, coachTitl
     (!e.only || e.only === (bread ? 'bread' : 'pizza')) &&
     (!e.ovens || (!!ovenType && e.ovens.includes(ovenType))) &&
     (!e.round || roundPizza) &&
+    (!e.panOnly || panPizza) &&
     (!bread || !/pizza|\bballs?\b|boules?|stone|steel/i.test(e.q.en+' '+e.a.en+' '+e.q.fr+' '+e.a.fr)) &&
     // Rye dough is never folded or poke-tested; those answers would contradict its steps.
     (styleKey !== 'pain_seigle' || !/poke|test du doigt|\bfolds?\b|rabats?/i.test(e.q.en+' '+e.a.en+' '+e.q.fr+' '+e.a.fr)) &&
@@ -1089,7 +1096,8 @@ function StepExtras({ tips, visuals, faqKey, faqOverride, coachStepId, coachTitl
     proof:['Conseils pour l’apprêt','Final rise tips'],
     preheat:['Conseils de préchauffage','Preheating tips'],
     bake:['Conseils de cuisson','Baking tips'],
-    cool:['Conseils de conservation','Storage tips'],
+    // Round 84 (D8): the Cool step is about cooling (the slicing time and why), not storage.
+    cool:['Conseils de refroidissement','Cooling tips'],
   };
   const helpTitle = (helpTitles[faqKey ?? coachStepId ?? ''] ?? ['Conseils pour cette étape','Tips for this step'])[l === 'fr' ? 0 : 1];
   // The question box is the step's own line now (StepAsk, round 27 H3): the tips name its subject.
@@ -1099,9 +1107,9 @@ function StepExtras({ tips, visuals, faqKey, faqOverride, coachStepId, coachTitl
   // Round 42 (1): the tips open from the step's "Tips" chip.
   const footer = useContext(StepFooterCtx);
   const reg = footer?.reg, setTipsName = footer?.setTipsName;
-  const hasTips = !!tips || !!visuals || faq.length > 0;
-  useEffect(() => { if (!reg || !hasTips) return; return reg('tips'); }, [reg, hasTips]);
-  useEffect(() => { setTipsName?.(helpTitle); }, [setTipsName, helpTitle]);
+  const hasTips = !!tips || !!visuals || faq.length > 0 || !!links;
+  useEffect(() => { if (!reg || !hasTips || inline) return; return reg('tips'); }, [reg, hasTips, inline]);
+  useEffect(() => { if (!inline) setTipsName?.(helpTitle); }, [setTipsName, helpTitle, inline]);
   const body = <>
         {visuals}
         <div style={{fontSize:15,lineHeight:1.55}}>{tips}</div>
@@ -1111,7 +1119,12 @@ function StepExtras({ tips, visuals, faqKey, faqOverride, coachStepId, coachTitl
             <p style={{fontSize:14,lineHeight:1.6,margin:0,color:D.ash}}>{guideUnitText(l === 'en' ? ovenTopWord(f.a[l]) : f.a[l], units, l)}</p>
           </div>)}
         </div>}
+        {links && <div data-tips-links style={{ marginTop: 8, display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 4 }}>{links}</div>}
   </>;
+  if (inline) return hasTips ? <details data-starter-advice style={{ marginTop: 8 }}>
+        <summary className="bh-chevron" style={{ minHeight: 44, padding: '10px 0', cursor: 'pointer', fontSize: 15, color: D.terra }}>{inline.label}</summary>
+        {body}
+      </details> : null;
   if (footer) return hasTips ? <div data-step-panel="tips" data-tips-title={helpTitle} hidden={footer.panel !== 'tips'} style={{ marginTop: 8 }}>{body}</div> : null;
   return (
     <div>
@@ -1134,18 +1147,20 @@ function ExtLink({ href, label }: { href: string; label: string }) {
   );
 }
 
-function StepVisual({ kind, includeSpiral = false, locale }: { includeSpiral?: boolean; kind: 'mix' | 'spiral' | 'fold' | 'poolish' | 'biga' | 'starter'; locale: string }) {
+function StepVisual({ kind, includeSpiral = false, locale, caption = true }: { includeSpiral?: boolean; kind: 'mix' | 'spiral' | 'fold' | 'poolish' | 'biga' | 'starter'; locale: string;
+  /** Round 84: false where the caption repeats the step's own instruction or readiness line; it stays the photo's alt text. */
+  caption?: boolean }) {
   const fr = locale === 'fr';
   const figures: Record<string, [string, string, string][]> = {
     starter: [['/images/approved/leavening-v2/starter.webp', 'Look for a clear rise, bubbles and a rounded top before it collapses.', 'Observez une nette montée, des bulles et un dessus bombé avant qu’il ne retombe.']],
-    mix: [['/step-visuals/windowpane-v1.webp', 'Wheat dough: gently stretch a small piece. Look for a thin membrane rather than immediate tearing. Let tight dough rest before testing again.', 'Pâte de blé : étirez doucement un petit morceau. Il doit former une membrane fine plutôt que se déchirer aussitôt. Si la pâte résiste, laissez-la reposer avant de réessayer.']],
+    mix: [['/step-visuals/windowpane-v1.webp', 'Gently stretch a small piece; if it tears at once, let the dough rest, then test again.', 'Étirez doucement un petit morceau ; s’il se déchire aussitôt, laissez reposer la pâte, puis réessayez.']],
     spiral: [['/step-visuals/spiral-pumpkin-wide-v1.webp', 'Spiral mixer: the dough gathers into a rounded “pumpkin” shape. This is a development cue, not a precise endpoint; also check stretch and temperature.', 'Pétrin à spirale : la pâte se rassemble en forme de « citrouille ». C’est un indice de développement ; vérifiez aussi son élasticité et sa température.']],
     fold: [['/step-visuals/bowl-fold-v1.webp', 'Bowl fold: lift one edge gently, then fold it over the middle. Turn the bowl and repeat without tearing.', 'Rabat en cuve : étirez doucement un bord, puis repliez-le au centre. Tournez le bol et répétez sans déchirer.'], ['/step-visuals/coil-fold-v2.webp', 'Coil fold: support the middle from underneath with both hands. Lift gently, then lower so the ends tuck under. Turn the container for the next side.', 'Rabat en bobine : soutenez le milieu par dessous avec les deux mains. Soulevez doucement, puis reposez pour replier les extrémités dessous. Tournez le bac pour le côté suivant.']],
     poolish: [['/preferment-photos/poolish-v1.webp', 'Poolish is loose and bubbly as it matures. Judge its rise and surface as well as the schedule.', 'La poolish est souple et bulleuse à maturité. Observez sa montée et sa surface, en complément du planning.']],
     biga: [['/preferment-photos/biga-v1.webp', 'Biga starts rough, not smooth. When mature, break a piece open to check for aeration inside.', 'La biga commence en morceaux irréguliers. À maturité, ouvrez un morceau pour observer les alvéoles à l’intérieur.']],
   };
   return <div style={{ margin: '14px 0' }}><p style={{fontSize:16,fontWeight:600,margin:0,color:D.char}}>{fr ? 'Les signes à observer' : 'What to look for'}</p>
-    {[...figures[kind], ...(includeSpiral ? figures.spiral : [])].map(([src,en,french]) => <figure key={src} style={{margin:'12px 0'}}><img src={src} alt={fr ? french : en} loading="lazy" style={{display:'block',width:'100%',maxHeight:280,objectFit:'contain',borderRadius:12}}/><figcaption style={{fontSize:14,lineHeight:1.45,marginTop:8}}>{fr ? french : en}</figcaption></figure>)}
+    {[...figures[kind], ...(includeSpiral ? figures.spiral : [])].map(([src,en,french]) => <figure key={src} style={{margin:'12px 0'}}><img src={src} alt={fr ? french : en} loading="lazy" style={{display:'block',width:'100%',maxHeight:280,objectFit:'contain',borderRadius:12}}/>{caption && <figcaption style={{fontSize:14,lineHeight:1.45,marginTop:8}}>{fr ? french : en}</figcaption>}</figure>)}
   </div>;
 }
 
@@ -1583,7 +1598,7 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
     .replace('Divisez en {count} pâtons de {weight} g', 'Gardez la pâte en un seul pâton de {weight} g')
     .replace('Cut {count} rectangles of about', 'Cut one rectangle of about')
     .replace('Découpez {count} rectangles d’environ', 'Découpez un rectangle d’environ');
-  const profileSteps = (lines: readonly string[]) => lines.map(line => splitLineWhy(guideUnitText(singlePiece(line).replaceAll('{count}', String(numItems)).replaceAll('{weight}', String(Math.round((recipe?.totalDough ?? numItems * (breadProtocol?.portions.weight ?? 100)) / Math.max(1,numItems)))), u, l)));
+  const profileSteps = (lines: readonly string[]) => lines.map(line => ({ bold: guideUnitText(singlePiece(line).replaceAll('{count}', String(numItems)).replaceAll('{weight}', String(Math.round((recipe?.totalDough ?? numItems * (breadProtocol?.portions.weight ?? 100)) / Math.max(1,numItems)))), u, l), note: '' }));
   const fillingsAction = onNavigateToFillings && <button type="button" onClick={onNavigateToFillings} style={{width:'100%',minHeight:48,margin:'14px 0',border:0,borderRadius:10,background:D.terra,color:'white'}}>{fillingsActionLabel ?? (l === 'fr' ? 'Sandwichs et garnitures' : 'Sandwiches & fillings')} →</button>;
   const isBread       = !!breadProtocol || ['pain_campagne','pain_levain','baguette','pain_complet','pain_seigle','pain_au_seigle','fougasse','brioche','pain_mie','pain_viennois'].includes(styleKey);
   const isNeapolitan  = styleKey === 'neapolitan' || styleKey === 'contemporary';
@@ -1600,9 +1615,24 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
   const briefBulk = !isSourdough && schedule.bulkFermHours < 0.25 && !schedule.availabilityActions?.some(a => a.id.startsWith('fold-'));
   const shortColdBulk = !isRye && !isSourdough && !!schedule.coldRetardStart && schedule.bulkFermHours < 2;
   // The rise's readiness cue (round 26, H6: a short rise before the fridge is judged by how it looks now).
-  const riseReadyCue = shortColdBulk ? <><strong>{l==='fr'?'Prête quand':'Ready when'}</strong>{l==='fr'?' elle est lisse et légèrement gonflée.':' it looks smooth and a little puffy.'}</> : <><strong>{l==='fr'?'Prêt quand : ':'Ready when: '}</strong>{isRye ? (l==='fr'?'La pâte a un peu gonflé et de fines fissures apparaissent en surface.':'The dough has risen a little and fine cracks show on its surface.') : l==='fr'?'La pâte a pris environ 50 %, bombée, des bulles sur les bords.':'Risen by about half, domed, with bubbles at the edges.'}</>;
+  // Round 84 (D3, owner): one cue for the end of the rise, the same in the plan row, the step and the tips, with no universal
+  // percentage (The Perfect Loaf, "The ultimate guide to bread dough bulk fermentation": several signs judged together).
+  const bulkEndSign = l === 'fr' ? 'La pâte a pris du volume. Des bulles apparaissent sur les côtés, les bords sont légèrement bombés et la pâte tremble un peu quand on bouge le bol.' : 'Look for a visible rise, bubbles at the sides and gently rounded edges. The dough should wobble slightly when you move the bowl.';
+  const riseReadyCue = shortColdBulk ? <><strong>{l==='fr'?'Prête quand':'Ready when'}</strong>{l==='fr'?' elle est lisse et légèrement gonflée.':' it looks smooth and a little puffy.'}</> : <><strong>{l==='fr'?'Prêt quand : ':'Ready when: '}</strong>{isRye ? (l==='fr'?'La pâte a un peu gonflé et de fines fissures apparaissent en surface.':'The dough has risen a little and fine cracks show on its surface.') : bulkEndSign}</>;
   /** Round 82: the rise's readiness sign as one sentence, for the page of the action that ends it ("Before shaping: …"). */
-  const riseReadyText = shortColdBulk ? (l==='fr'?'Lisse et légèrement gonflée.':'Smooth and a little puffy.') : isRye ? (l==='fr'?'La pâte a un peu gonflé et de fines fissures apparaissent en surface.':'The dough has risen a little and fine cracks show on its surface.') : l==='fr'?'La pâte a pris environ 50 %, bombée, des bulles sur les bords.':'Risen by about half, domed, with bubbles at the edges.';
+  const riseReadyText = shortColdBulk ? (l==='fr'?'Lisse et légèrement gonflée.':'Smooth and a little puffy.') : isRye ? (l==='fr'?'La pâte a un peu gonflé et de fines fissures apparaissent en surface.':'The dough has risen a little and fine cracks show on its surface.') : bulkEndSign;
+  // Round 84 (D6): the wood-fire guide, opened in place from Preheat and Bake (pizza oven), with its sources.
+  const woodFireLink = <details data-wood-fire style={{ width: '100%' }}>
+    <summary className="bh-chevron" style={{ minHeight: 44, padding: '10px 0', cursor: 'pointer', fontSize: 15, color: D.terra }}>{l === 'fr' ? 'Faire un feu de bois' : 'Running a wood fire'}</summary>
+    {WOOD_FIRE_GUIDE.map((f, i) => <div key={i} style={{ marginBottom: 14 }}>
+      <p style={{ fontSize: 14, fontWeight: 600, margin: '0 0 4px', color: D.char }}>{f.q[l]}</p>
+      <p style={{ fontSize: 14, lineHeight: 1.6, margin: 0, color: D.ash }}>{f.a[l]}</p>
+    </div>)}
+    <p data-wood-sources style={{ fontSize: 13, lineHeight: 1.5, margin: '4px 0 0', color: D.smoke }}>{WOOD_FIRE_SOURCES[l]}</p>
+  </details>;
+  // Round 84 (owner): the fridge-planning questions ("shorten or extend the fridge time", "no room in the fridge") live on How
+  // it works, one link from the fridge steps.
+  const changingPlanLink = <a data-changing-plan href={l === 'fr' ? '/fr/how-it-works#changing-the-plan' : '/how-it-works#changing-the-plan'} onClick={() => markPageBack()} style={{ display: 'inline-flex', alignItems: 'center', minHeight: 44, color: D.terra, textDecoration: 'underline', fontSize: 15 }}>{l === 'fr' ? 'Modifier le planning ›' : 'Changing the plan ›'}</a>;
   // Round 56: the clock is inside the rise (from its start to its end).
   const riseUnderWay = !!schedule.bulkFermStart && schedule.bulkFermHours > 0 && clockNow() >= +schedule.bulkFermStart && clockNow() < +schedule.bulkFermStart + schedule.bulkFermHours * 3600000;
   const pieceWeight   = (recipe?.totalDough ?? numItems * 750) / Math.max(1, numItems);
@@ -1628,6 +1658,8 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
   // Simple bakers never set a hydration: tips name the dough, not a percentage.
   const hydEn = simpleMode ? 'With a dough this wet' : `At ${hydration}% hydration`;
   const hydFr = simpleMode ? 'Avec autant d’eau dans la pâte' : `À ${hydration}\u00a0% d’hydratation`;
+  // Round 84 (owner): a hydration figure only where it is the dough's own (Custom, and no reserve water the baker may leave out).
+  const hydNumber = !simpleMode && !((recipe?.waterReserve ?? 0) > 0);
   const oilEn = simpleMode ? 'This dough contains oil' : `Enriched dough at ${hydration}%`;
   // A brioche is not called "pain" in French, nor "bread" on its own card.
   // Round 50 (11): the bake is named by what is made: "Bake the focaccia", never "Bake the bread" for a focaccia.
@@ -2696,12 +2728,12 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
           </Section>
 
           <p style={{fontSize:15,lineHeight:1.5}}><strong>{l==='fr'?'Prêt quand : ':'Ready when: '}</strong>{isPoolish ? (l==='fr'?'La surface est bulleuse et commence à s’aplanir après la levée.':'The surface is bubbly and beginning to flatten after rising.') : (l==='fr'?'La biga a gonflé ; un morceau ouvert montre des alvéoles à l’intérieur.':'The biga has expanded; a broken-open piece shows aeration inside.')}</p>
-          <StepExtras visuals={<StepVisual kind={isPoolish ? 'poolish' : 'biga'} locale={l} />}
-            tips={<p>{l === 'fr' ? 'Fiez-vous aux quantités et à l’emplacement de cette recette. Si la maturité ne correspond pas au planning, revoyez le planning avant de poursuivre.' : 'Use this recipe’s quantities and planned location. If maturity does not match the schedule, review the plan before continuing.'}</p>}
-            faqOverride={[
-              {q:{en:'Should I change the yeast dose?',fr:'Faut-il changer la dose de levure ?'},a:{en:'Use the measured dose shown for this preferment and the selected yeast type. Do not replace it with a generic pinch or percentage.',fr:'Utilisez la dose indiquée pour ce préferment et le type de levure choisi. Ne la remplacez pas par une pincée ou un pourcentage générique.'}},
-              {q:{en:'What should I check before mixing?',fr:'Que vérifier avant le pétrissage ?'},a:{en:isPoolish?'Check for bubbles and a risen surface just beginning to flatten.':'Break a piece open and look for small bubbles throughout.',fr:isPoolish?'Observez les bulles et une surface levée qui commence tout juste à s’aplanir.':'Ouvrez un morceau et observez de petites alvéoles partout.'}},
-            ]}
+          {/* Round 84 (D5, owner): the photo stays (its caption repeated "Ready when"), with the preferment guide one link away and
+              the approved collapse answer one tap away (GUIDE_FAQ.poolish/biga, never shown before this round). */}
+          <StepExtras visuals={<StepVisual kind={isPoolish ? 'poolish' : 'biga'} locale={l} caption={false} />}
+            tips={null}
+            faqOverride={isPoolish ? [GUIDE_FAQ.poolish[0]] : [GUIDE_FAQ.biga[4]]}
+            links={<a data-preferment-guide href={l === 'fr' ? '/fr/biga-and-poolish' : '/biga-and-poolish'} onClick={() => markPageBack()} style={{ display: 'inline-flex', alignItems: 'center', minHeight: 44, color: D.terra, textDecoration: 'underline', fontSize: 15 }}>{l === 'fr' ? 'Biga et poolish, le guide ›' : 'Biga and poolish guide ›'}</a>}
             coachStepId={isPoolish ? 'poolish' : 'biga'}
             coachTitle={isPoolish ? t('stepTitles.makePoolish') : t('stepTitles.makeBiga')}
             recipeContext={maestroRecipeContext}
@@ -2715,7 +2747,12 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
       </StepCard>}
 
 
-      {isSourdough && starterEvents?.filter(event => !['last_fed', 'known_peak'].includes(event.kind)&&(!event.isPast||['refresh','intermediate_refresh','pre_mix'].includes(event.kind))).map((event, index) => {
+      {isSourdough && (() => {
+        const shownStarter = starterEvents?.filter(event => !['last_fed', 'known_peak'].includes(event.kind)&&(!event.isPast||['refresh','intermediate_refresh','pre_mix'].includes(event.kind))) ?? [];
+        // Round 84 (D10): the full starter advice once, on the first feed shown; every other starter step (later feeds, the
+        // fridge removal) keeps an inline "Starter advice" that opens the same advice in place.
+        const firstFeed = shownStarter.findIndex(event => ['refresh', 'intermediate_refresh', 'pre_mix'].includes(event.kind));
+        return shownStarter.map((event, index) => {
         const feeding = ['refresh', 'intermediate_refresh', 'pre_mix'].includes(event.kind);
         // The feed shared with another live bake: one feed of both builds, at its ratio (round 7 B5; any feed of the jar at
         // the other bake's pre-mix time since round 11).
@@ -2738,16 +2775,20 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
               {bold: l === 'fr' ? 'Couvrez le récipient et marquez le niveau.' : 'Cover the container and mark the level.', note: l === 'fr' ? `Laissez à ${displayTemp(kitchenTemp, u, l)}.` : `Keep at ${displayTemp(kitchenTemp, u, l)}.`},
               // Round 63 (item 9): on the last feed before mixing, once its time has come, the three choices below replace
               // the note "The next time is a guide: check the starter."
+              event.kind === 'pre_mix' ? {bold: l === 'fr' ? 'Le levain a-t-il monté et fait des bulles ? Vérifiez s’il monte encore, s’il est à son pic ou s’il commence à redescendre.' : 'Has the starter risen and filled with bubbles? Check whether it is still rising, at its peak or already falling.', note: ''} :
               {bold: l === 'fr' ? 'Attendez une nette montée, des bulles et un dessus encore bombé avant utilisation.' : 'Wait for a clear rise, bubbles and a still-domed top before use.', note: starterCheckHere(event) ? '' : (l === 'fr' ? 'Le créneau suivant reste indicatif : vérifiez le levain.' : 'The next time is a guide: check the starter.')},
             ] : [{bold: event.kind === 'fridge_in' ? (l === 'fr' ? 'Couvrez le récipient et placez le levain au réfrigérateur.' : 'Cover the container and put the starter in the fridge.') : (l === 'fr' ? 'Sortez le récipient et laissez-le couvert à température ambiante.' : 'Take the container out and leave covered at room temperature.'), note: event.kind === 'fridge_in' ? displayTemp(fridgeTemp, u, l) : displayTemp(kitchenTemp, u, l)}]} />
             {/* Round 72 (2): where this shared feed goes, the Recipe's own list (it read "408 g: 204 g for the loaves …" here). */}
             {shared?.dests && <StarterDestinations dests={shared.dests} amount={g => `${g} g`}/>}
           </Section>
 
+          {event.kind === 'pre_mix' && <StarterStates fr={l === 'fr'} />}
           {starterCheckHere(event) && <StarterCheck fr={l === 'fr'} onAdjust={onStarterCheck!} />}
-          <StepExtras visuals={feeding ? <StepVisual kind="starter" locale={l} /> : undefined} tips={<p>{l === 'fr' ? 'S’il s’est affaissé, rafraîchissez à nouveau et ajustez le planning.' : 'If it has collapsed, feed again and adjust the schedule.'}</p>} faqKey="starter" coachStepId="starter" coachTitle={title} recipeContext={maestroRecipeContext} styleKey={styleKey} kitchenTemp={kitchenTemp} prefermentType={prefermentType} locale={locale ?? 'en'} ovenType={ovenType} />
+          <StepExtras visuals={<StepVisual kind="starter" locale={l} caption={false} />} tips={null} faqKey="starter" coachStepId="starter" coachTitle={title} recipeContext={maestroRecipeContext} styleKey={styleKey} kitchenTemp={kitchenTemp} prefermentType={prefermentType} locale={locale ?? 'en'} ovenType={ovenType}
+            inline={index === firstFeed ? undefined : { label: l === 'fr' ? 'Conseils pour le levain' : 'Starter advice' }} />
         </StepCard>;
-      })}
+        });
+      })()}
 
       {/* ── STEP: Feed Starter (sourdough) ──────────── */}
       {isSourdough && !starterEvents?.length && feedTime && (
@@ -2975,8 +3016,12 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
             return { value: weight, sub: vol };
           };
           const rows: {key:string; label:string; values:string[]; grams:number; sub?:string|null}[] = [
-            ...(recipe?.flourParts ?? []).map((part,index) => { const g = flourSplit(batch.portion.flour)[index]; const one = lineOf('flour', g, displayWeight(g,u,l));
-              return {key:`${part.key}-${index}`, label:flourProductName(l === 'fr' ? part.nameFr : part.name,l), values:portions.map(p => portions.length > 1 ? displayWeight(flourSplit(p.flour)[index],u,l) : one.value), grams:0, sub:portions.length > 1 ? null : one.sub}; }),
+            // Round 84 (owner): a flour that went whole into the poolish or biga has no row at the mix ("Caputo Manitoba Oro 0 g"
+            // on the biga's Start Dough: all of it is in the biga). Any other 0 g row would be a real fault and stays visible.
+            ...(recipe?.flourParts ?? []).flatMap((part,index) => { const g = flourSplit(batch.portion.flour)[index]; const one = lineOf('flour', g, displayWeight(g,u,l));
+              const allInPref = !!recipe?.preferment && prefermentFlourByPart(recipe)[index] >= part.grams - 0.5 && portions.every(p => flourSplit(p.flour)[index] === 0);
+              if (allInPref) return [];
+              return [{key:`${part.key}-${index}`, label:flourProductName(l === 'fr' ? part.nameFr : part.name,l), values:portions.map(p => portions.length > 1 ? displayWeight(flourSplit(p.flour)[index],u,l) : one.value), grams:0, sub:portions.length > 1 ? null : one.sub}]; }),
             ...keys.map(key => { const g = (batch.portion as Record<string,number>)[key] ?? 0; const one = lineOf(key, g, fmt(key, g));
               return {key, label:names[key], values:portions.map(p => portions.length > 1 ? fmt(key,(p as Record<string,number>)[key] ?? 0) : one.value), grams:g, sub:portions.length > 1 ? null : one.sub}; }),
           ];
@@ -3003,6 +3048,8 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
         </Section>;
         })()}
 
+        {/* Round 84 (D5, owner): one visible sign for the poolish at mixing. The biga has no sourced sign yet (flagged). */}
+        {isPoolish && <p data-pref-ready style={{ margin: '8px 0 0', fontSize: 15, lineHeight: 1.5, color: D.char }}><strong>{l === 'fr' ? 'Avant d’ajouter le poolish\u00a0:' : 'Before adding the poolish:'}</strong>{l === 'fr' ? ' de petites bulles sur toute sa surface.' : ' small bubbles across its surface.'}</p>}
         <Section icon="" title={t('sectionTitles.whatToDo')}>
           <Steps items={enriched ? [
             {bold:measure==='noScale'?(l==='fr'?'Mesurez tous les ingrédients indiqués.':'Measure all the listed ingredients.'):(l==='fr'?'Pesez tous les ingrédients indiqués.':'Weigh all the listed ingredients.'),note:(recipe?.enrichment?.eggs ?? 0) > 0 ? (l==='fr'?'Pesez les œufs sans coquille.':'Weigh eggs without shells.') : ''},
@@ -3019,32 +3066,19 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
           ]}/>
         </Section>
         <p style={{fontSize:15,lineHeight:1.5,margin:'16px 0'}}><strong>{l==='fr'?'Prêt quand : ':'Ready when: '}</strong>{mixerType==='no_knead'?(l==='fr'?'Il ne reste aucune farine sèche ; couvrez et poursuivez le repos prévu.':'No dry flour remains; cover and continue the planned rest.'):styleKey==='pain_seigle'?(l==='fr'?'La pâte est homogène, sans farine sèche ; elle peut rester collante.':'Evenly combined, without dry flour; it may stay sticky.'):styleKey==='pain_au_seigle'?(l==='fr'?'La pâte est homogène et souple ; le seigle la garde un peu collante et elle se déchire plus vite qu’une pâte de blé.':'Even and supple; the rye keeps it a little sticky and it tears sooner than an all-wheat dough.'):(l==='fr'?'La pâte est lisse, à peine collante, et s’étire sans se déchirer.':'Smooth, slightly tacky, and it stretches without tearing.')}</p>
-        {recipe?.blendProfile?.displayName?.includes(' + ') && <p style={{fontSize:15,lineHeight:1.5}}>{l === 'fr'
+        {/* Round 84: "weigh each flour" only when more than one flour goes in here (one may be all in the biga). */}
+        {recipe?.blendProfile?.displayName?.includes(' + ') && (recipe.flourParts ?? []).filter((part, i) => !(recipe.preferment && prefermentFlourByPart(recipe)[i] >= part.grams - 0.5)).length > 1 && <p style={{fontSize:15,lineHeight:1.5}}>{l === 'fr'
           ? (measure === 'noScale' ? 'Mesurez chaque farine selon les quantités indiquées et mélangez-les pour bien les répartir.' : 'Pesez chaque farine selon les quantités indiquées et mélangez-les pour bien les répartir.')
           : (measure === 'noScale' ? 'Measure each flour according to the listed amounts, then mix them to distribute evenly.' : 'Weigh each flour according to the listed amounts, then mix them to distribute evenly.')}</p>}
 
         <StepExtras
-          tips={simpleMode && mixerType==='no_knead' ? <p>{l==='fr'?'Couvrez la pâte. Les repos et les rabats prévus lui donneront de la tenue.':'Cover the dough. The scheduled rests and folds will develop its strength.'}</p> : simpleMode ? <p>{l==='fr'?(mixerType==='hand'?'Repliez et étirez doucement la pâte à la main. Vérifiez sa texture avant de prolonger le pétrissage.':'Utilisez une vitesse prévue pour la pâte par le fabricant du robot. Vérifiez la texture avant de prolonger le pétrissage.'):(mixerType==='hand'?'Gently stretch and fold the dough by hand. Check its texture before kneading longer.':'Use a dough speed allowed by the mixer manufacturer. Check the texture before kneading longer.')}</p> : <>
+          tips={simpleMode && mixerType==='no_knead' ? <p>{l==='fr'?'Couvrez la pâte. Les repos et les rabats prévus lui donneront de la tenue.':'Cover the dough. The scheduled rests and folds will develop its strength.'}</p> : simpleMode && mixerType==='hand' ? null /* Round 84: "Knead by hand until smooth and stretchy" is the instruction. */ : simpleMode ? <p>{l==='fr'?(mixerType==='hand'?'Repliez et étirez doucement la pâte à la main. Vérifiez sa texture avant de prolonger le pétrissage.':'Utilisez une vitesse prévue pour la pâte par le fabricant du robot. Vérifiez la texture avant de prolonger le pétrissage.'):(mixerType==='hand'?'Gently stretch and fold the dough by hand. Check its texture before kneading longer.':'Use a dough speed allowed by the mixer manufacturer. Check the texture before kneading longer.')}</p> : <>
 
-            {(() => {
-              const parts = recipe?.blendProfile?.displayName?.split(' + ') ?? [];
-              if (parts.length < 2) return null;
-              return (
-                <Section icon={null} title={l === 'fr' ? 'Questions sur le mélange' : 'About blending'}>
-                  <Bullets items={l === 'fr' ? [
-                    'Suivez les quantités de chaque farine indiquées dans la recette, y compris pour le préferment.',
-                    'Si vous changez de farine, mettez à jour vos choix et recalculez la recette.',
-                  ] : [
-                    'Follow the listed amounts for each flour, including in the preferment.',
-                    'If you change a flour, update your choices and recalculate the recipe.',
-                  ]} />
-                </Section>
-              );
-            })()}
+            {/* Round 84: the blend's amounts are the instruction ("Weigh each flour…"); changing a flour is a choice, not a mixing tip. */}
             {!simpleMode && (
             <Section icon="" title={t('sectionTitles.waterTemp')}>
               <Bullets items={[
-                ...(t.raw('mix.waterTempBullets') as string[]),
+                // Round 84: the water line on the page gives the temperature and how to reach it.
                 recipe?.thermal?.targetDoughTemp != null
                   ? (l === 'fr' ? `Vérifiez la température de pâte en fin de pétrissage avec un thermomètre : cette recette vise ${displayTemp(recipe.thermal.targetDoughTemp, u, l)}` : `Check the final dough temperature with a thermometer right after mixing: this recipe aims for ${displayTemp(recipe.thermal.targetDoughTemp, u, l)}`)
                   : (l === 'fr' ? 'Vérifiez la température de pâte en fin de pétrissage avec un thermomètre' : 'Check the final dough temperature with a thermometer right after mixing'),
@@ -3057,10 +3091,9 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
             )}
             <Section icon="" title={t('sectionTitles.watchFor')}>
               <Bullets items={[
-                mixerType === 'spiral'
-                  ? t('mix.watchForPumpkin')
-                  : t('mix.watchForSmooth'),
-                ...(t.raw('mix.watchForAll') as string[]),
+                // Round 84: "smooth, slightly tacky" is the step's own "Ready when"; the windowpane says how to check it.
+                ...(mixerType === 'spiral' ? [t('mix.watchForPumpkin')] : []),
+                (t.raw('mix.watchForAll') as string[])[0],
               ]} />
               <div style={{ marginTop: '8px', display: 'flex', gap: '16px', flexWrap: 'wrap' }}>
                 <LearnLink term="windowpane" label={l === 'fr' ? 'Test de la membrane' : 'Windowpane test'} onOpen={setLearnTerm} showSparkle={true} />
@@ -3071,7 +3104,8 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
             </Section>
             <Section icon={null} title={t('sectionTitles.pitfalls')}>
               <Bullets items={[
-                (t.raw('mix.pitfalls') as string[])[0],
+                // Round 84: yeast and salt only for a yeasted dough (a levain loaf has no commercial yeast).
+                isSourdough ? '' : (t.raw('mix.pitfalls') as string[])[0],
                 // Kneading advice follows the method in use; oil advice needs oil in the formula.
                 mixerType === 'hand' ? t('mix.pitfallHand') : mixerType === 'no_knead' ? '' : t('mix.pitfallMixer'),
                 isSpiral ? (l === 'fr' ? `Température de pâte en fin de pétrissage ignorée — les pétrins à spirale chauffent, la pâte peut dépasser ${tempC(28, u, 'fr')} sans qu’on s’en aperçoive` : `Ignoring the final dough temperature — spiral mixers generate heat, dough can exceed ${tempC(28, u)} without noticing`) : '',
@@ -3165,41 +3199,27 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
 
         {!breadProtocol && <StepExtras
           tips={<>
-            {/* A short rise that goes straight to the fridge shows little growth: volume targets would only worry (16 Nov 2026 review). */}
-            {!shortColdBulk && <Section icon="" title={l === 'fr' ? 'Le pointage est terminé quand' : 'Watch for — the bulk (first rise) is done when'}>
-              <Bullets items={isRye ? (l === 'fr' ? [
-                'De fines fissures se dessinent à la surface',
-                'La pâte a gonflé, sans doubler',
-                'Une odeur acidulée, légèrement fruitée',
-              ] : [
-                'Fine cracks form across the surface',
-                'The dough has risen, without doubling',
-                'A tangy, slightly fruity smell',
-              ]) : isSourdough
-                // Sourdough: the flour-strength signs that used to sit in the recipe's starter panel.
-                ? rootT.raw(`recipeOutput.bulkCues.${(recipe?.blendProfile?.fermToleranceMultiplier ?? 1) < 0.85 ? 'weak' : (recipe?.blendProfile?.fermToleranceMultiplier ?? 1) > 1.15 ? 'strong' : 'standard'}`) as string[]
-                : t.raw('bulk.watchFor') as string[]} />
-              <div style={{ marginTop: '8px' }}>
-                <LearnLink term="bulk_fermentation" label={l === 'fr' ? 'Guide du pointage' : 'Bulk fermentation guide'} onOpen={setLearnTerm} showSparkle={true} />
-              </div>
-            </Section>}
+            {/* Round 84 (D3, owner): the end of the rise has one cue, on the action that ends it; no volume target here. The
+                flour-strength line stays for a weak or strong flour (flour round, 21 Nov 2026). */}
+            {isSourdough && !shortColdBulk && (recipe?.blendProfile?.fermToleranceMultiplier ?? 1) < 0.85 && <p style={{ margin: '8px 0' }}>{(rootT.raw('recipeOutput.bulkCues.weak') as string[])[4]}</p>}
             <Section icon={null} title={t('sectionTitles.pitfalls')}>
               <Bullets items={isRye ? [
                 l === 'fr' ? 'Pétrir ou rabattre une pâte de seigle la rend plus collante, pas plus forte : laissez-la reposer.' : 'Kneading or folding rye dough makes it stickier, not stronger: leave it to rest.',
                 l === 'fr' ? 'Attendre qu’elle double : une pâte de seigle s’affaisse avant d’y arriver. Fiez-vous aux fissures.' : 'Waiting for it to double: rye dough sags before it gets there. Go by the cracks.',
                 ...(kitchenTemp < 26 ? [l === 'fr' ? `Au-dessus de ${tempC(26, u, 'fr')}, le pointage accélère. Gardez la pâte à la température de la cuisine, loin d’une source de chaleur.` : `A spot warmer than ${tempC(26, u)} speeds the rise: keep the dough at kitchen temperature, away from heat`] : []),
               ] : [
-                ...(hydration >= 70 ? [
-                  oil > 0
-                    ? (l === 'fr' ? `${hydFr}, huilez légèrement vos mains pour les rabats de cette pâte enrichie.` : `${oilEn}: use lightly oiled hands for stretch & folds — fat in the dough means oil is a better barrier than water`)
-                    : hydration >= 75
-                    ? (l === 'fr' ? `${hydFr}, une pâte collante est normale. Mouillez vos mains avant chaque rabat et travaillez rapidement, sans ajouter de farine.` : `${hydEn}, sticky is expected — keep a bowl of water nearby and wet your hands before every fold. Never add flour to the bench. Quick, confident movements stick less than slow hesitant ones.`)
-                    : (l === 'fr' ? `Mouillez vos mains avant chaque série de rabats pour limiter l’adhérence sans modifier l’hydratation.` : `Wet hands for stretch & folds — dip your hands in water before each set. Avoids sticking without altering hydration like bench flour would.`),
+                // Round 84 (D4): the fold instruction says "with a wet hand" for every dough, oiled pan doughs included (their
+                // pan step presses with oiled fingertips): no hands tip that contradicts it. A wet dough's line names its
+                // hydration only when the dough is the recipe's (no reserve water the baker may leave out).
+                ...(hydration >= 75 && oil === 0 ? [
+                  hydNumber
+                    ? (l === 'fr' ? `${hydFr}, une pâte collante est normale. Mouillez vos mains avant chaque rabat et travaillez rapidement, sans ajouter de farine.` : `${hydEn}, sticky is expected. Wet your hands before every fold and work quickly, without adding flour.`)
+                    : (l === 'fr' ? 'Avec autant d’eau dans la pâte, une pâte collante est normale. Mouillez vos mains avant chaque rabat et travaillez rapidement, sans ajouter de farine.' : 'With a dough this wet, sticky is expected. Wet your hands before every fold and work quickly, without adding flour.'),
                 ] : []),
                 // Advice to find a cooler spot only helps when the kitchen itself is cooler.
                 ...(kitchenTemp < 26 ? [l === 'fr' ? `Au-dessus de ${tempC(26, u, 'fr')}, le pointage accélère. Gardez la pâte à la température de la cuisine, loin d’une source de chaleur.` : `A spot warmer than ${tempC(26, u)} speeds the rise and flattens the flavour: keep the dough at kitchen temperature, away from heat`] : []),
-                // A short rise that goes straight to the fridge rises little before it: "less than 30% … dense" would only worry (17 Nov 2026 retention round 2).
-                ...(t.raw('bulk.pitfallsBase') as string[]).filter(text => !(isSourdough && /75\s?%/.test(text)) && !(shortColdBulk && /30\s?%/.test(text))),
+                // Round 84 (D3): no diagnosis from the rise alone (the "over 75 %" and "under 30 %" lines), and no "skip the folds"
+                // on a fold's own page.
               ]} />
             </Section>
           </>}
@@ -3238,21 +3258,20 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
 
           {!breadProtocol && <StepExtras
             tips={<>
+              {/* Round 84: "domed, with bubbles" is the readiness line above; "stiff from the fridge" goes to the shaping page;
+                  covering is instruction 1; the cold time is the plan's. */}
               <Section icon="" title={t('sectionTitles.whatToExpect')}>
-                <Bullets items={t.raw('coldRetard.watchFor') as string[]} />
+                <Bullets items={[(t.raw('coldRetard.watchFor') as string[])[0]]} />
               </Section>
               <Section icon={null} title={t('sectionTitles.pitfalls')}>
                 <Bullets items={[
-                  (t.raw('coldRetard.pitfalls') as string[])[0],
                   l === 'fr'
                     ? `Frigo au-dessus de ${tempC(8, u, 'fr')} : la pâte fermente trop pendant le repos — vérifiez sa température`
                     : `Fridge temperature above ${tempC(8, u)}: dough over-ferments during the fridge rest — check your fridge`,
-                  // "Do not rush the cold phase" only means something for a long cold rest.
-                  ...((schedule.totalColdHours ?? schedule.coldRetardHours ?? 0) >= 8 ? [(t.raw('coldRetard.pitfalls') as string[])[1]] : []),
                 ]} />
               </Section>
             </>}
-            faqKey="cold"
+            links={changingPlanLink}
             coachTitle={isTwoPhase ? t('stepTitles.coldRetardWhole') : t('stepTitles.coldRetard')}
             recipeContext={maestroRecipeContext}
             styleKey={styleKey} kitchenTemp={kitchenTemp} prefermentType={prefermentType} locale={locale ?? 'en'} ovenType={ovenType}
@@ -3311,11 +3330,14 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
 
           {!breadProtocol && <StepExtras
             tips={<>
+              {/* Round 84: moved from the fridge page, where the dough comes out. */}
+              {bulkExit && !breadProtocol && <p data-cold-stiff style={{ margin: '4px 0 8px' }}>{(t.raw('coldRetard.watchFor') as string[])[2]}</p>}
               <Section icon="" title={isBread || panGuide ? t('sectionTitles.watchFor') : t('sectionTitles.watchForBall')}>
                 <Bullets items={panGuide ? panGuide.shapingWatchFor[l] : isFougasse
                   ? (t.raw('divide.fougasse.watchFor') as string[])
                   : isBaguette
-                  ? (t.raw('divide.baguette.watchFor') as string[])
+                  // Round 84: the poke sign is the Bake page's "Before baking".
+                  ? (t.raw('divide.baguette.watchFor') as string[]).slice(0, 2)
                   : isRye
                   ? (l === 'fr' ? ['Une surface lisse et humide ; elle se fissurera pendant l’apprêt', 'La pâte remplit environ les deux tiers du moule'] : ['A smooth, damp surface; it will crack as the loaf proofs', 'The dough fills about two-thirds of the tin'])
                   : isLoafTin
@@ -3334,7 +3356,8 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
                 <Bullets items={panGuide ? panGuide.shapingPitfalls[l] : isFougasse
                   ? (t.raw('divide.fougasse.pitfalls') as string[])
                   : isBaguette
-                  ? (t.raw('divide.baguette.pitfalls') as string[])
+                  // Round 84: "do not degas" and the bench rest are the instructions.
+                  ? [(t.raw('divide.baguette.pitfalls') as string[])[0]]
                   : isRye
                   ? (l === 'fr' ? ['De la farine sur le plan de travail marque la mie de seigle : utilisez de l’eau', 'Graissez bien le moule : le seigle colle'] : ['Flour on the bench streaks a rye crumb: use water instead', 'Grease the tin well: rye sticks'])
                   : isLoafTin
@@ -3344,12 +3367,13 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
                       oil > 0
                         ? (l === 'fr' ? `${hydFr}, huilez légèrement vos mains pour façonner cette pâte enrichie.` : `${oilEn}: use lightly oiled hands for shaping — fat in the dough means oil is a better barrier than water`)
                         : hydration >= 75
-                        ? (l === 'fr' ? `${hydFr}, une pâte collante est normale. Mouillez vos mains et utilisez une corne pour soulever les pâtons. Travaillez rapidement sans ajouter de farine.` : `${hydEn}, sticky is normal. Keep a bowl of water nearby and wet your hands before handling — never use bench flour. Use a bench scraper to lift pieces. Move quickly and with confidence.`)
+                        ? (l === 'fr' ? `${hydNumber ? hydFr : 'Avec autant d’eau dans la pâte'}, une pâte collante est normale. Mouillez vos mains et utilisez une corne pour soulever les pâtons. Travaillez rapidement sans ajouter de farine.` : `${hydNumber ? hydEn : 'With a dough this wet'}, sticky is normal. Wet your hands and use a bench scraper to lift the dough. Work quickly, without adding flour.`)
                         : (l === 'fr' ? `À cette hydratation, mouillez vos mains avant de toucher la pâte pour limiter l’adhérence. Évitez d’ajouter de la farine.` : `Wet hands prevent sticking at this hydration. Keep a small bowl of water nearby and dip your hands before each touch. Avoid bench flour — it hydrates instantly and makes things worse.`),
                     ] : []),
-                    ...(t.raw('divide.boule.pitfalls') as string[]),
+                    // Round 84: bench flour and the bench rest are the shaping instructions.
+                    (t.raw('divide.boule.pitfalls') as string[])[2],
                   ] : [
-                    ...(t.raw('divide.pizza.pitfalls') as string[]),
+                    // Round 84: "unfloured surface" is instruction 3 and tearing is the answer below.
                     ...(kitchenTemp >= 30 ? [l === 'fr'
                       ? `Dans une cuisine à ${displayTemp(kitchenTemp, u, l)}, mettez vite les pâtons en bac : ils lèvent très rapidement`
                       : `In a kitchen at ${displayTemp(kitchenTemp, u, l)}, get the balls into their boxes quickly: they rise very fast`] : []),
@@ -3361,6 +3385,14 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
               </div>
             </>}
             faqKey="divide"
+            // Round 84 (D2): the weight answer from this bake's piece weight; none for a single loaf; the skin answer where the
+            // dough comes out of a fridge rest to be shaped.
+            faqOverride={[
+              GUIDE_FAQ.divide[0],
+              ...(numItems > 1 && recipe?.totalDough ? [pieceWeightAnswer(GUIDE_FAQ.divide[1].q, pieceWeightG(recipe.totalDough, numItems, recipe.wastePct), !isBread && !panGuide, u !== 'imperial', (g, fr) => displayWeight(g, u, fr ? 'fr' : 'en'))] : []),
+              GUIDE_FAQ.divide[2],
+              ...(bulkExit ? [GUIDE_FAQ.cold[0]] : []),
+            ]}
             coachStepId="shape"
             coachTitle={panGuide ? panGuide.title[l] : trayShapeTitle(styleKey, numItems, l === 'fr') ?? (isBread ? (numItems===1 ? (l==='fr'?`Façonner ${breadNoun}`:(styleKey === 'brioche' ? 'Shape the brioche' : 'Shape the loaf')) : t('stepTitles.divideShape')) : t('stepTitles.divideBall'))}
             recipeContext={maestroRecipeContext}
@@ -3398,16 +3430,11 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
             ]} />
           </Section>
 
+          {/* Round 84: what the balls do in the fridge is judged at take-out (moved there); the planning questions are on How
+              it works, one link away. */}
           {!isBread && <StepExtras
-            tips={<>
-              <Section icon="" title={t('sectionTitles.whatToExpect')}>
-                <Bullets items={t.raw('coldBalls.watchFor') as string[]} />
-              </Section>
-              <Section icon={null} title={t('sectionTitles.pitfalls')}>
-                <Bullets items={t.raw('coldBalls.pitfalls') as string[]} />
-              </Section>
-            </>}
-            faqKey="cold"
+            tips={null}
+            links={changingPlanLink}
             coachTitle={isBread ? t('stepTitles.coldProof') : t('stepTitles.coldRetardBalls')}
             recipeContext={maestroRecipeContext}
             styleKey={styleKey} kitchenTemp={kitchenTemp} prefermentType={prefermentType} locale={locale ?? 'en'} ovenType={ovenType}
@@ -3497,25 +3524,34 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
           {/* Out of the fridge straight to the oven: no poke-test tips beside the plan's line (round 4). */}
           {!breadProtocol && !isRye && !shapedOutAtPreheat && <StepExtras
             tips={<>
-              <Section icon="" title={t('sectionTitles.pokeTest')}>
+              {/* Round 84: balls out of the fridge: the reason for the covered rest leads (it was the Why chip), then what to
+                  expect from the fridge (moved from the shaping page). */}
+              {isTwoPhase && !isBread && <>
+                <p data-takeout-reason style={{ margin: '4px 0 8px' }}>{l === 'fr' ? 'Le repos détend le gluten ; une pâte longuement fermentée et souple peut toutefois s’étirer encore fraîche.' : 'Resting relaxes the gluten; a long-fermented, supple dough can still be stretched while cool.'}</p>
+                {/* No heading of its own: two lines under the reason (round 84, rendered height). */}
+                <Bullets items={[(t.raw('coldBalls.watchFor') as string[])[0], (t.raw('coldBalls.pitfalls') as string[])[0]]} />
+              </>}
+              {/* Round 84: for bread the proof ends on the Bake page ("Before baking"): its three responses are there. */}
+              {!isBread && <Section icon="" title={t('sectionTitles.pokeTest')}>
                 <Bullets items={t.raw('finalProof.pokeResponses') as string[]} />
                 <div style={{ marginTop: '8px' }}>
                   <LearnLink term="poke_test" label={l === 'fr' ? 'Guide du test du doigt' : 'Full poke test guide'} onOpen={setLearnTerm} showSparkle={true} />
                 </div>
-              </Section>
+              </Section>}
               <Section icon={null} title={t('sectionTitles.pitfalls')}>
                 <Bullets items={[
-                  (t.raw('finalProof.pitfalls') as string[])[0],
-                  (t.raw('finalProof.pitfalls') as string[])[1],
+                  // Round 84: forcing a springy dough only for round pizzas (bread is not stretched; the pan step says it);
+                  // "go by feel" is the poke instruction; over-proofing is the third response and its answer.
+                  ...(!isBread && !panGuide ? [(t.raw('finalProof.pitfalls') as string[])[0]] : []),
                   // No minute figures here: the only proof duration shown is the planned one.
                   ...(kitchenTemp >= 26 ? [l === 'fr'
                     ? `Dans une cuisine à ${displayTemp(kitchenTemp, u, l)}, l’apprêt avance vite : vérifiez la pâte avant la fin de la durée prévue`
                     : `In a kitchen at ${displayTemp(kitchenTemp, u, l)}, the proof moves quickly: check the dough before the planned time is up`] : []),
-                  (t.raw('finalProof.pitfalls') as string[])[2],
                 ]} />
               </Section>
             </>}
             faqKey="proof"
+            faqOverride={[...(isTwoPhase && !isBread && !bulkExit ? [GUIDE_FAQ.cold[0]] : []), ...GUIDE_FAQ.proof]}
             coachStepId="proof"
             coachTitle={t('stepTitles.finalProof')}
             recipeContext={maestroRecipeContext}
@@ -3602,25 +3638,25 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
         {!breadProtocol && <StepExtras
           tips={panGuide || (leanBake && (!leanBake.scored || (ovenType === 'dutch_oven' && isBaguette))) ? null :
             <Section icon={null} title={t('sectionTitles.pitfalls')}>
+              {/* Round 84: no pitfall that repeats this step's or the Bake step's instruction (the hot pot and lid, the steam
+                  tray, the steel's rack, grill and 60 min, the floor check, the flame, turning). The thin tray takes the Bake
+                  page's "step up" (one place: where the tray is chosen). */}
               <Bullets items={isBread
-                ? (t.raw(
-                    ovenType === 'dutch_oven' ? 'preheat.dutch.pitfalls' :
+                ? (ovenType === 'dutch_oven' ? [] : (t.raw(
                     ovenType === 'home_oven_stone_bread' ? 'preheat.stoneBread.pitfalls' :
                     ovenType === 'steam_oven' ? 'preheat.steam.pitfalls' :
                     ovenType === 'wood_fired' ? 'preheat.woodBread.pitfalls' :
                     'preheat.standardBread.pitfalls'
-                  ) as string[])
-                : (t.raw(
-                    ovenType === 'pizza_oven' ? 'preheat.pizzaOven.pitfalls' :
-                    ovenType === 'electric_pizza' ? 'preheat.electricPizza.pitfalls' :
-                    ovenType === 'home_oven_steel' ? 'preheat.homeSteel.pitfalls' :
-                    'preheat.homeStandard.pitfalls'
-                  ) as string[])
+                  ) as string[]).slice(leanBake && ovenType !== 'home_oven_stone_bread' && ovenType !== 'steam_oven' && ovenType !== 'wood_fired' ? 1 : 0))
+                : ovenType === 'pizza_oven' || ovenType === 'home_oven_steel' ? []
+                : ovenType === 'electric_pizza' ? (t.raw('preheat.electricPizza.pitfalls') as string[])
+                : [l === 'fr' ? 'Tôle trop fine : elle perd sa chaleur dès l’enfournement. Prenez votre plaque la plus épaisse, ou une plaque retournée ; un acier à pizza chauffé 45 à 60 min en haut du four fait mieux.' : 'Thin baking tray: loses heat at once when the pizza goes in. Use your heaviest tray, or one turned upside down; a baking steel heated 45–60 min near the top does more.']
               } />
             </Section>
           }
           faqKey="preheat"
-          faqOverride={!isBread && ovenType==='pizza_oven' ? [GUIDE_FAQ.preheat[0], ...WOOD_OVEN_FAQ.preheat] : undefined}
+          faqOverride={!isBread && ovenType==='pizza_oven' ? [GUIDE_FAQ.preheat[0]] : undefined}
+          links={!isBread && ovenType==='pizza_oven' ? woodFireLink : undefined}
           coachTitle={t('stepTitles.preheatOven')}
           recipeContext={maestroRecipeContext}
           styleKey={styleKey} kitchenTemp={kitchenTemp} prefermentType={prefermentType} locale={locale ?? 'en'} ovenType={ovenType}
@@ -3669,39 +3705,47 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
         {!breadProtocol && <StepExtras
           tips={<>
             <Section icon="" title={t('sectionTitles.watchFor')}>
+              {/* Round 84: no sign that the bake's own steps already give (colour and hollow base of a loaf, the base under
+                  the spatula, the leoparding and char of a wood-fired pizza). */}
               {leanBake?.watchFor[l].length ? (
                 <Bullets items={leanBake.watchFor[l].map(line => guideUnitText(line, u, l))} />
               ) : isBread ? (
-                <Bullets items={t.raw('bake.dutch.watchFor') as string[]} />
+                <Bullets items={(t.raw('bake.dutch.watchFor') as string[]).slice(0, 2)} />
               ) : panGuide ? (
                 <Bullets items={panGuide.bakeWatchFor[l]} />
               ) : ovenType === 'pizza_oven' ? (
-                <Bullets items={t.raw('bake.pizzaOven.watchFor') as string[]} />
+                <Bullets items={(t.raw('bake.pizzaOven.watchFor') as string[]).filter((_, i) => i === 1 || i === 3)} />
               ) : ovenType === 'electric_pizza' ? (
                 <Bullets items={t.raw('bake.electricPizza.watchFor') as string[]} />
               ) : ovenType === 'home_oven_steel' ? (
-                <Bullets items={t.raw('bake.homeSteel.watchFor') as string[]} />
+                <Bullets items={(t.raw('bake.homeSteel.watchFor') as string[]).filter((_, i) => i !== 1)} />
               ) : (
-                <Bullets items={t.raw('bake.homeStandard.watchFor') as string[]} />
+                <Bullets items={(t.raw('bake.homeStandard.watchFor') as string[]).slice(1)} />
               )}
             </Section>
             <Section icon={null} title={t('sectionTitles.pitfalls')}>
+              {/* Round 84: cutting hot is said once, on Cool; the lid's 20 min is instruction 3; the steel's grill, rack and
+                  preheat are its Preheat step; the floor check and turning are the launch and turning lines; the thin tray is
+                  on Preheat; toppings are instruction 2. */}
               <Bullets items={panGuide ? panGuide.bakePitfalls[l] : leanBake?.pitfalls[l].length ? leanBake.pitfalls[l] : isBread
-                ? (t.raw(
-                    ovenType === 'dutch_oven' ? 'bake.dutch.pitfalls' :
+                ? (ovenType === 'dutch_oven' ? [(t.raw('bake.dutch.pitfalls') as string[])[0]] : (t.raw(
                     ovenType === 'home_oven_stone_bread' ? 'bake.stoneBread.pitfalls' :
                     ovenType === 'steam_oven' ? 'bake.steam.pitfalls' :
                     ovenType === 'wood_fired' ? 'bake.woodBread.pitfalls' :
                     'bake.standardBread.pitfalls'
-                  ) as string[])
-                : (t.raw(
-                    ovenType === 'pizza_oven' ? 'bake.pizzaOven.pitfalls' :
-                    ovenType === 'electric_pizza' ? 'bake.electricPizza.pitfalls' :
-                    ovenType === 'home_oven_steel' ? 'bake.homeSteel.pitfalls' :
-                    'bake.homeStandard.pitfalls'
-                  ) as string[])
+                  ) as string[]).filter(line => !/^(Cutting bread hot|Couper le pain chaud)/.test(line)))
+                : ovenType === 'pizza_oven' ? [(t.raw('bake.pizzaOven.pitfalls') as string[])[1]]
+                : ovenType === 'electric_pizza' ? (t.raw('bake.electricPizza.pitfalls') as string[])
+                : []
               } />
             </Section>
+            {/* Round 84: a loaf's proof ends here ("Before baking"): its three poke responses are beside it. */}
+            {isBread && !isRye && !breadProtocol && proofReady && <Section icon="" title={t('sectionTitles.pokeTest')}>
+              <Bullets items={t.raw('finalProof.pokeResponses') as string[]} />
+              <div style={{ marginTop: '8px' }}>
+                <LearnLink term="poke_test" label={l === 'fr' ? 'Guide du test du doigt' : 'Full poke test guide'} onOpen={setLearnTerm} showSparkle={true} />
+              </div>
+            </Section>}
             {isBread && leanBake?.scored !== false && (
               <Section icon="" title={t('sectionTitles.learnMore')}>
                 <ExtLink href="https://www.theperfectloaf.com/guides/how-to-score-bread-dough/" label={t('bake.learnMoreScoring')} />
@@ -3717,7 +3761,8 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
             )}
           </>}
           faqKey="bake"
-          faqOverride={!isBread && ovenType==='pizza_oven' ? WOOD_OVEN_FAQ.bake : undefined}
+          faqOverride={!isBread && ovenType==='pizza_oven' ? WOOD_OVEN_FAQ.bake.filter(entry => !WOOD_FIRE_GUIDE.includes(entry)) : undefined}
+          links={!isBread && ovenType==='pizza_oven' ? woodFireLink : undefined}
           coachStepId={isBread ? 'bake' : 'pizza_maestro'}
           coachTitle={t('stepTitles.bakeEat')}
           recipeContext={maestroRecipeContext}
