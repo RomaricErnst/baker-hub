@@ -204,7 +204,8 @@ async function openLastCookingRow(page){
  return page.locator('section[data-guide-phase="cooking"][data-direct-step]:visible');
 }
 /** Round 46 (B): the Preparation step open in place on the list. */
-const openPrepStep=page=>page.locator('section[data-guide-phase="preparation"]:visible:has([id^="bake-step-"])');
+// Round 82: a page can hold several steps (one kitchen visit); the page is the section that carries its head.
+const openPrepStep=page=>page.locator('section[data-guide-phase="preparation"][data-direct-step]:visible:has([id^="bake-step-"])');
 
 for(const mode of ['simple','custom'])for(const bread of [false,true]){
  test(`${mode} ${bread?'bread':'pizza'}: style and quantity precede mode, optional fillings preserve the batch`,async({page},testInfo)=>{
@@ -348,7 +349,8 @@ for(const bread of [true,false])test(`late ${bread?'bread fillings':'pizza toppi
  let ticked=-1;
  for(let i=1;i<6&&ticked<0;i++){
   await nextStep.tap();
-  const done=current.getByRole('checkbox',{name:'Étape faite',exact:true});
+  // Round 82: an action on a page of several has its own named control ("Façonnage fait"); the folds are pages.
+  const done=current.getByRole('checkbox',{name:/^(Étape faite|Façonnage fait)$/});
   // Round 50 (4): a step ticked more than 30 minutes ahead asks once; Tick ticks.
   if(await done.count()){await done.click();const yes=current.locator('[data-early-tick-yes]');if(await yes.count())await yes.click();await expect(done).toBeChecked();ticked=i;}
  }
@@ -868,7 +870,10 @@ test.describe('guided piadina with cooking time set in planning',()=>{
   // Round 81: Cuisson & service is a direct guide like Preparation; each page is ticked, Suivante › to the next.
   const cooking=page.locator('section[data-guide-phase="cooking"][data-direct-step]:visible');
   for(let i=0;i<6;i++){
-   await cooking.getByRole('checkbox',{name:'Étape faite',exact:true}).check();
+   // Round 82: the griddle heats 5 min before cooking (the same quarter hour): one page, each action with its own control.
+   const parts=page.locator('section[data-guide-phase="cooking"]:visible');
+   if(await cooking.getByRole('checkbox',{name:'Étape faite',exact:true}).count())await cooking.getByRole('checkbox',{name:'Étape faite',exact:true}).check();
+   else for(const box of await parts.locator('[data-action-done] input').all())await box.check();
    if(!(await page.locator('.bh-direct-bar [data-step-next]').count()))break;
    await page.locator('.bh-direct-bar [data-step-next]').tap();
   }

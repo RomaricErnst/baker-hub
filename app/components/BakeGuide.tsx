@@ -52,7 +52,7 @@ import { RECORDED_ON_PLAN_MS } from '../utils/bakeExecution';
 import { ovenTopWord } from '../utils/ovenWords';
 import { buildBakeLine, lineDay, type LineRow, type LineGap, type LineSpellKind } from '../utils/bakeLine';
 import FitLine from './FitLine';
-import { directNeighbours, directStatus as directStatusOf, foldHost, foldStillDue as foldStillDueAt, nextOutstanding, type DirectStatus, type DirectStep, type DirectLine } from '../utils/directGuide';
+import { directNeighbours, directStatus as directStatusOf, foldHost, foldStillDue as foldStillDueAt, nextOutstanding, buildPages, pageIndex, pageSteps, pageTitle, actionDoneLabel, foldDoneLabel, readyBeforeLead, isFridgeIn, type DirectStatus, type DirectStep, type DirectLine, type GuidePage, type PageItem } from '../utils/directGuide';
 import { Rail, Dot, Part, GUTTER } from './BakeLine';
 import { formatClock, roundToQuarter, usReader, ukReader, fahrenheitFirst, ukOvenText } from '../utils/units';
 
@@ -205,15 +205,18 @@ const D = {
 };
 
 // ── Section sub-component ────────────────────────────
+/** Round 82: a heading a page of several steps says once ("What to do" over its first part only). */
+const SaidHeadingCtx = createContext<string | null>(null);
 function Section({ icon, title, children }: {
   icon: string | null; title: string; children: React.ReactNode;
 }) {
+  const said = useContext(SaidHeadingCtx);
   return (
     <div style={{ marginTop: '16px' }}>
-      <div style={{
+      <div hidden={said === title} style={{
         fontSize: '18px', fontWeight: 600, color: D.char,
         fontFamily: 'var(--font-ui)', marginBottom: '8px',
-        display: 'flex', alignItems: 'center', gap: '4px',
+        display: said === title ? 'none' : 'flex', alignItems: 'center', gap: '4px',
       }}>
         {icon && <span>{icon}</span>}{title}
       </div>
@@ -419,7 +422,30 @@ const PrepLineCtx = createContext<Map<number, PrepLineInfo> | null>(null);
 /** Round 78 (owner, 19 Dec 2026): Preparation is a direct guide. One step fills the page: a status line ("Preview", "Now",
  *  "Ahead", "Done", else no word) with "All steps ›" beside it, the title, its day and time, the step's own content, then
  *  the way back to the due step when reading another and one green line naming the next outstanding timed action. */
-interface DirectInfo { status: DirectStatus; onAllSteps: (opener: HTMLElement) => void; after?: ReactNode }
+interface DirectInfo { status: DirectStatus; onAllSteps: (opener: HTMLElement) => void; after?: ReactNode;
+  /** Round 82: a page of several steps (one kitchen visit). `head`: this card opens the page and names it (the page's
+   *  title, its first action's time and the actions' length); false: a later part of the page (no head). Absent: the
+   *  card is the page, as before. */
+  head?: { title: string; time?: Date; duration?: number | null; exact?: boolean } | false;
+  /** Round 82: this card is one part of a page of several: its own line (time and title, h3) and, for an action, its own
+   *  named completion control (`doneLabel`). A wait has no control: its content is the readiness of the next action. */
+  part?: 'action' | 'wait';
+  doneLabel?: { todo: string; done: string };
+  /** Round 82: one Tips / Ask row for the whole page, on its last part (`chips`), the panels shared (`footer`). */
+  footer?: PageFooter; chips?: boolean;
+  /** Round 82: a readiness sign moved here from the rise before this action ("Before shaping: …"). */
+  before?: ReactNode;
+  /** Round 82: a heading an earlier part of the page already shows ("What to do"): not repeated. */
+  saidHeading?: string }
+/** Round 82: the Tips / Ask state of a page of several cards (one row of chips for the page). */
+type PageFooter = StepFooter & { setPanel: (update: (p: 'why' | 'tips' | 'ask' | null) => 'why' | 'tips' | 'ask' | null) => void; counts: { why: number; tips: number }; tipsName: string };
+function usePageFooter(): PageFooter {
+  const [panel, setPanel] = useState<'why' | 'tips' | 'ask' | null>(null);
+  const [counts, setCounts] = useState({ why: 0, tips: 0 });
+  const [tipsName, setTipsName] = useState('');
+  const reg = useCallback((kind: FooterKind) => { setCounts(c => ({ ...c, [kind]: c[kind] + 1 })); return () => setCounts(c => ({ ...c, [kind]: c[kind] - 1 })); }, []);
+  return useMemo(() => ({ panel, setPanel, counts, tipsName, reg, setTipsName }), [panel, counts, tipsName, reg]);
+}
 export const directStatusWord = (status: DirectStatus, fr: boolean): string => status === 'preview' ? (fr ? 'Aperçu' : 'Preview')
   : status === 'now' ? (fr ? 'Maintenant' : 'Now') : status === 'ahead' ? (fr ? 'En avance' : 'Ahead') : status === 'done' ? (fr ? 'Fait' : 'Done') : '';
 /** The wall clock, read where the guide renders its marks (the guide re-renders each minute). */
@@ -514,7 +540,7 @@ const SHORT_AWAY_MS = 30 * 60000;
 
 // ── Step card ────────────────────────────────────────
 function StepCard({
-  number, displayNumber = number, icon, title, previewStart = false, onStartNow, exactTime = false, time, duration, open, done, overview = false, onToggle, onDone, children, divRef, final = false, completeLabel, batchCompletion = false, preview = false, onReturnCurrent, onPrevious, onNext, hidden = false, stepPhase = 'preparation', after, previousLabel, nextLabel, passive = false, overviewNote, noteClosedOnly = false, mark, anchor = false, action, held = false, finishLeadH, lateMixAfterH, doneAt, doneStated = false, doneReplacesTime = false, onDoneTimeChange, until, onDoneAt, folded = false, lateQuestion, direct,
+  number, displayNumber = number, icon, title, previewStart = false, onStartNow, exactTime = false, time, duration, open, done, overview = false, onToggle, onDone, children, divRef, final = false, completeLabel, batchCompletion = false, preview = false, onReturnCurrent, onPrevious, onNext, hidden = false, stepPhase = 'preparation', after, previousLabel, nextLabel, passive = false, overviewNote, noteClosedOnly = false, mark, anchor = false, action, held = false, finishLeadH, lateMixAfterH, doneAt, doneStated = false, doneReplacesTime = false, onDoneTimeChange, until, onDoneAt, folded = false, lateQuestion, direct, wait = false, quick = false,
 }: {
   number: number; displayNumber?: number; icon: React.ReactNode; title: string; overview?: boolean; totalSteps?: number;
   externalProgress?: boolean; hidden?: boolean; stepPhase?: 'preparation' | 'cooking'; previousLabel?: string; nextLabel?: string;
@@ -529,6 +555,10 @@ function StepCard({
   lateQuestion?: string;
   /** Round 78: Preparation's direct guide (this card is the page when open). */
   direct?: DirectInfo;
+  /** Round 82: a pure wait (a rise, a proof with no take-out): no page of its own in the direct guide. */
+  wait?: boolean;
+  /** Round 82: its hands-on part is over at its start (the preheat: the oven heats on its own while the baker leaves). */
+  quick?: boolean;
   /** Mixing or making the preferment. */
   anchor?: boolean;
   /** Something the baker does (defaults to every step that is not a wait); only these hold Now after their time. */
@@ -597,12 +627,20 @@ function StepCard({
   const [counts, setCounts] = useState({ why: 0, tips: 0 });
   const [tipsName, setTipsName] = useState('');
   const reg = useCallback((kind: FooterKind) => { setCounts(c => ({ ...c, [kind]: c[kind] + 1 })); return () => setCounts(c => ({ ...c, [kind]: c[kind] - 1 })); }, []);
-  const footer = useMemo<StepFooter>(() => ({ panel, reg, setTipsName }), [panel, reg]);
+  const ownFooter = useMemo<StepFooter>(() => ({ panel, reg, setTipsName }), [panel, reg]);
+  // Round 82: the cards of one page share one Tips / Ask row (on the last card) and its panels.
+  const pageFooter = direct?.footer;
+  const footer: StepFooter = pageFooter ?? ownFooter;
+  const footerPanel = pageFooter ? pageFooter.panel : panel;
+  const footerCounts = pageFooter ? pageFooter.counts : counts;
+  const footerTipsName = pageFooter ? pageFooter.tipsName : tipsName;
+  const setFooterPanel = pageFooter ? pageFooter.setPanel : setPanel;
+  const chipsHere = direct?.chips !== false;
   const maestro = useContext(MaestroCtx);
   const askRef = useRef<HTMLDivElement>(null);
-  const chips: { kind: 'why' | 'tips' | 'ask'; label: string; name: string }[] = [
-    ...(counts.why > 0 ? [{ kind: 'why' as const, label: fr ? 'Pourquoi' : 'Why', name: fr ? 'Pourquoi ces étapes' : 'Why these steps' }] : []),
-    ...(counts.tips > 0 ? [{ kind: 'tips' as const, label: fr ? 'Astuces' : 'Tips', name: tipsName ? (fr ? tipsName.replace(/^Conseils/, 'Astuces') : tipsName) : (fr ? 'Astuces pour cette étape' : 'Tips for this step') }] : []),
+  const chips: { kind: 'why' | 'tips' | 'ask'; label: string; name: string }[] = !chipsHere ? [] : [
+    ...(footerCounts.why > 0 ? [{ kind: 'why' as const, label: fr ? 'Pourquoi' : 'Why', name: fr ? 'Pourquoi ces étapes' : 'Why these steps' }] : []),
+    ...(footerCounts.tips > 0 ? [{ kind: 'tips' as const, label: fr ? 'Astuces' : 'Tips', name: footerTipsName ? (fr ? footerTipsName.replace(/^Conseils/, 'Astuces') : footerTipsName) : (fr ? 'Astuces pour cette étape' : 'Tips for this step') }] : []),
     ...(!preview && maestro ? [{ kind: 'ask' as const, label: fr ? 'Demander' : 'Ask', name: fr ? 'Poser une question sur cette étape' : 'Ask about this step' }] : []),
   ];
   // Round 50 (4): a tick more than EARLY_TICK_ASK_MS before the step's time asks once, inline: "Not yet (10:00pm). Tick
@@ -620,8 +658,17 @@ function StepCard({
   // Round 67 (08): the one next action of the overview sits on a warm tint (cream) with its time bold; waits and later steps
   // are plain rows; a tick only for a recorded completion (`done`). It follows `mark`, which reads state (guideMark).
   const nextAction = overview && !!mark && !done && !passive;
+  // Round 82: when its hands-on part ends (a fridge move or a take-out ends where it starts): two actions share a page
+  // when the second starts then. The plan's own end, unrounded (`duration` above may be snapped to the next step).
+  const handsEnd = at !== undefined ? at + (passive || quick || !duration ? 0 : Math.round(duration * 3600000)) : undefined;
+  const headInfo = direct?.head;
+  const part = direct?.part;
+  const headAt = headInfo ? (headInfo.time ? +headInfo.time : undefined) : at;
+  const earlyHead = overview && open && !done && headAt !== undefined && headAt - clockNow() > 30 * 60000;
+  const doneLabel = direct?.doneLabel;
+  const titleId = direct && headInfo !== false ? `bh-step-title-${number}` : direct && part ? `bh-step-part-${number}` : undefined;
   return (
-    <section ref={divRef} data-guide-step={number} data-guide-phase={stepPhase} data-guide-title={title} data-guide-done={done ? 'true' : undefined} data-guide-anchor={anchor ? 'true' : undefined} data-guide-action={(action ?? !passive) ? 'true' : undefined} data-guide-mark={overview ? mark : undefined} hidden={hidden} tabIndex={-1} aria-label={direct ? undefined : `${title} · ${fr ? 'Étape' : 'Step'} ${displayNumber}`} aria-labelledby={direct ? `bh-step-title-${number}` : undefined} data-direct-step={direct ? 'true' : undefined} style={{ display: !hidden && (open || (overview && !direct)) ? undefined : 'none', background: D.warm, borderRadius: 0,
+    <section ref={divRef} data-guide-step={number} data-guide-phase={stepPhase} data-guide-title={title} data-guide-done={done ? 'true' : undefined} data-guide-anchor={anchor ? 'true' : undefined} data-guide-action={(action ?? !passive) ? 'true' : undefined} data-guide-wait={wait ? 'true' : undefined} data-guide-end={handsEnd} data-guide-exact={exactTime ? 'true' : undefined} data-guide-mark={overview ? mark : undefined} hidden={hidden} tabIndex={-1} aria-label={direct ? undefined : `${title} · ${fr ? 'Étape' : 'Step'} ${displayNumber}`} aria-labelledby={titleId} data-direct-step={direct && headInfo !== false ? 'true' : undefined} data-direct-part={direct && part ? part : undefined} style={{ display: !hidden && (open || (overview && !direct)) ? undefined : 'none', background: D.warm, borderRadius: 0,
       // Longhands only: the bottom border changes with the overview, and a shorthand beside it makes React warn.
       borderTop: 'none', borderLeft: 'none', borderRight: 'none', borderBottom: overview && !line && !direct ? `1px solid ${D.border}` : 'none', scrollMarginTop: 140 }}>
       {line?.day && <div data-line-day style={{ display: 'flex', alignItems: 'stretch' }}>
@@ -641,18 +688,29 @@ function StepCard({
       {(() => { const body = <>
       {/* Round 78: the direct guide's page head: the status word and "All steps ›" on one line, then the title (display
           serif, the page's heading for this step) and its day and time. No step number. */}
-      {direct ? (open ? <div data-direct-head>
+      {direct ? (open ? <>{headInfo !== false && <div data-direct-head>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, minHeight: 44 }}>
           <span data-prep-status={direct.status ?? 'plain'} data-prep-state={direct.status === 'preview' ? 'preview' : 'live'} style={{ fontSize: 15, fontWeight: 700, color: D.terra, whiteSpace: 'nowrap' }}>{directStatusWord(direct.status, fr)}</span>
           <button type="button" data-all-steps aria-haspopup="dialog" onClick={event => direct.onAllSteps(event.currentTarget)} style={{ minHeight: 44, padding: '10px 0', border: 0, background: 'transparent', font: 'inherit', fontSize: 15, color: D.terra, textDecoration: 'underline', textUnderlineOffset: 3, cursor: 'pointer', whiteSpace: 'nowrap' }}>{fr ? 'Toutes les étapes ›' : 'All steps ›'}</button>
         </div>
-        <h2 id={`bh-step-title-${number}`} data-direct-title tabIndex={-1} className="bh-direct-title" style={{ margin: '2px 0 4px', fontFamily: 'var(--font-display, Georgia, serif)', fontSize: 28, fontWeight: 700, lineHeight: 1.15, letterSpacing: '-.015em', color: D.char }}>{title}</h2>
-        {time && <p data-direct-when style={{ margin: '0 0 14px', fontSize: 15, fontWeight: 700, color: D.terra }}>
+        <h2 id={`bh-step-title-${number}`} data-direct-title tabIndex={-1} className="bh-direct-title" style={{ margin: '2px 0 4px', fontFamily: 'var(--font-display, Georgia, serif)', fontSize: 28, fontWeight: 700, lineHeight: 1.15, letterSpacing: '-.015em', color: D.char }}>{headInfo ? headInfo.title : title}</h2>
+        {/* Round 82: a page of several steps says its first action's time and the actions' length ("Thu 10:30pm · 15 min"). */}
+        {headInfo ? headInfo.time && <p data-direct-when style={{ margin: '0 0 14px', fontSize: 15, fontWeight: 700, color: D.terra }}>
+          {headInfo.exact ? formatTime(headInfo.time, locale) : formatPlanTime(headInfo.time, locale)}{headInfo.duration ? ` · ${headInfo.exact ? formatDuration(headInfo.duration, fr ? 'fr' : 'en') : formatPlanDuration(headInfo.duration, fr ? 'fr' : 'en')}` : ''}{earlyHead && headAt !== undefined && <span data-not-yet>{` · ${notYetIn(headAt, clockNow(), locale)}`}</span>}
+        </p>
+        : time && <p data-direct-when style={{ margin: '0 0 14px', fontSize: 15, fontWeight: 700, color: D.terra }}>
           {until && +until > +time ? `${formatPlanTime(time, locale).replace(/\s*\S+$/, '')} ${clockRange(roundToQuarter(time), roundToQuarter(until), locale)}` : timeOf(time)}{duration && !(until && +until > +time) ? ` · ${durationOf(duration)}` : ''}{early && at !== undefined && <span data-not-yet>{` · ${notYetIn(at, clockNow(), locale)}`}</span>}
           {overviewNote && !noteClosedOnly && <span data-direct-note style={{ display: 'block', marginTop: 4, fontWeight: 400, color: D.terra, lineHeight: 1.5 }}>{overviewNote}</span>}
           {done && doneAt && doneStated && <span style={{ display: 'block', marginTop: 4, fontWeight: 400, color: D.sage }}>{fr ? 'Terminé' : 'Done'} · {finishLeadH ? clockRange(new Date(doneAt), new Date(doneAt + Math.round(finishLeadH * 3600000)), locale) : formatClock(new Date(doneAt), locale)}</span>}
         </p>}
-      </div> : null) :
+      </div>}
+      {/* Round 82: one part of a page of several: its own time and title, then its note and recorded time. */}
+      {part && <div data-direct-part-head style={{ margin: headInfo === false ? '18px 0 8px' : '4px 0 8px', paddingTop: headInfo === false ? 14 : 0, borderTop: headInfo === false ? `1px solid ${D.border}` : 'none' }}>
+        <h3 id={`bh-step-part-${number}`} data-direct-action={part === 'action' ? title : undefined} data-direct-wait={part === 'wait' ? title : undefined} style={{ margin: 0, fontSize: 17, fontWeight: 700, lineHeight: 1.3, color: D.char }}>
+          {time && <span style={{ color: D.terra, fontVariantNumeric: 'tabular-nums', marginRight: 10 }}>{part === 'wait' && duration ? clockRange(roundToQuarter(time), roundToQuarter(new Date(+time + duration * 3600000)), locale) : exactTime ? formatClock(time, locale) : formatPlanClock(time, locale)}</span>}{title}</h3>
+        {overviewNote && !noteClosedOnly && <span data-direct-note style={{ display: 'block', marginTop: 4, fontSize: 15, color: D.terra, lineHeight: 1.5 }}>{overviewNote}</span>}
+        {done && doneAt && doneStated && <span style={{ display: 'block', marginTop: 4, fontSize: 15, color: D.sage }}>{fr ? 'Terminé' : 'Done'} · {finishLeadH ? clockRange(new Date(doneAt), new Date(doneAt + Math.round(finishLeadH * 3600000)), locale) : formatClock(new Date(doneAt), locale)}</span>}
+      </div>}</> : null) :
       overview && folded && !open ? <TitleContainer type="button" onClick={onToggle} data-step-folded
          style={{ width: '100%', display: 'flex', gap: 8, alignItems: 'center', minHeight: 44, padding: '8px 0', border: 0, background: 'transparent', textAlign: 'left', cursor: 'pointer', color: D.char }}>
         <span style={{ flex: 1, minWidth: 0, display: 'flex', gap: 6, alignItems: 'baseline', fontSize: 15 }}>
@@ -680,19 +738,20 @@ function StepCard({
         </span>
         {overview && <span aria-hidden="true">{'›'}</span>}
       </TitleContainer>}
-      {open && <div id={`bake-step-${number}`} style={{ padding: direct ? '0 0 20px' : overview ? (line ? '0 4px 20px 0' : '0 20px 20px') : '0 0 20px' }}>
+      {open && <div id={`bake-step-${number}`} style={{ padding: direct ? (direct.chips === false ? '0' : '0 0 20px') : overview ? (line ? '0 4px 20px 0' : '0 20px 20px') : '0 0 20px' }}>
+        {direct?.before}
         {preview && <p style={{color:D.smoke,fontSize:12}}>{fr ? 'Aperçu — votre progression ne change pas.' : 'Preview — your progress stays unchanged.'}</p>}
         {done && doneAt && onDoneTimeChange && <DoneTimeEditor at={doneAt} fr={fr} stated={doneStated} onChange={onDoneTimeChange}/>}
         {lateHere && lateAsk === null && at !== undefined && onDoneAt && <div data-late-question><p style={{ margin: '0 0 8px', fontSize: 16, fontWeight: 700, color: D.char }}>{lateQuestion}</p>
           <LateDoneChoice fr={fr} plannedAt={at} tappedAt={clockNow()} finishLeadMs={finishLeadH !== undefined ? Math.round(finishLeadH * 3600000) : undefined} onPlanned={() => onDone()} onAt={t => onDoneAt(t)}/></div>}
-        {held && !lateHere && !done && (action ?? !passive) && lateAsk === null && <p data-held-step style={{margin:'-8px 0 12px',fontSize:15,color:D.ash}}>{fr ? 'Fait ?' : 'Done?'} · <button type="button" onClick={tap} style={{minHeight:44,padding:'10px 0',border:0,background:'transparent',font:'inherit',color:D.terra,textDecoration:'underline',textUnderlineOffset:3,cursor:'pointer'}}>{fr ? 'Étape faite' : 'Step done'}</button></p>}
+        {held && !lateHere && !done && (action ?? !passive) && part !== 'wait' && lateAsk === null && <p data-held-step style={{margin:'-8px 0 12px',fontSize:15,color:D.ash}}>{fr ? 'Fait ?' : 'Done?'} · <button type="button" onClick={tap} style={{minHeight:44,padding:'10px 0',border:0,background:'transparent',font:'inherit',color:D.terra,textDecoration:'underline',textUnderlineOffset:3,cursor:'pointer'}}>{fr ? 'Étape faite' : 'Step done'}</button></p>}
         {/* "Step done" near the top of the open step, full size (round 26, B1.5: an 18 px box below long panels was
             missed, and the one tapped belonged to whatever step had opened). The bottom bar keeps back and forward only. */}
         {/* Round 46 (B, D4): a wait has nothing to tick; a step opened early keeps a plain tick (never blocked). */}
         {planPreview && previewStart && !done && (action ?? !passive) && <button type="button" data-preview-start onClick={() => { if (onStartNow) { onStartNow(); return; } const t = Date.now(); if (onDoneAt) onDoneAt(t); else onDone(); }} style={{ ...SECONDARY_CTA, width: 'auto', minHeight: 44, padding: '8px 14px', margin: '-4px 0 12px' }}>{fr ? 'Je commence maintenant' : 'I’m starting now'}</button>}
-        {!preview && !planPreview && !batchCompletion && !held && !lateHere && (action ?? !passive) && lateAsk === null && !earlyAsk && <label data-step-done data-step-done-plain={early || undefined} className="bh-step-done" style={early ? {display:'inline-flex',alignItems:'center',gap:10,fontSize:15,fontWeight:400,minHeight:44,padding:0,margin:'-4px 0 12px',border:0,background:'transparent',color:D.ash,cursor:'pointer'} : {display:'inline-flex',alignItems:'center',gap:10,fontSize:15,fontWeight:600,minHeight:44,padding:'0 14px',margin:'-4px 0 12px',border:`1.5px solid ${done ? D.sage : D.border}`,borderRadius:12,background:'var(--card, #fff)',color:D.char,cursor:'pointer'}}>
+        {!preview && !planPreview && !batchCompletion && !held && !lateHere && (action ?? !passive) && part !== 'wait' && lateAsk === null && !earlyAsk && <label data-step-done data-step-done-plain={early || undefined} data-action-done={doneLabel ? title : undefined} className="bh-step-done" style={early ? {display:'inline-flex',alignItems:'center',gap:10,fontSize:15,fontWeight:400,minHeight:44,padding:0,margin:'-4px 0 12px',border:0,background:'transparent',color:D.ash,cursor:'pointer'} : {display:'inline-flex',alignItems:'center',gap:10,fontSize:15,fontWeight:600,minHeight:44,padding:'0 14px',margin:'-4px 0 12px',border:`1.5px solid ${done ? D.sage : D.border}`,borderRadius:12,background:'var(--card, #fff)',color:D.char,cursor:'pointer'}}>
               <input type="checkbox" checked={done} onChange={tap} title={done ? (fr ? 'Annuler cette étape' : 'Undo this step') : (fr ? 'Marquer comme terminée' : 'Mark as completed')} style={{width:22,height:22,margin:0,accentColor:D.terra}}/>
-              {fr ? 'Étape faite' : 'Step done'}
+              {doneLabel ? (done ? doneLabel.done : doneLabel.todo) : fr ? 'Étape faite' : 'Step done'}
             </label>}
         {earlyAsk && !done && at !== undefined && <div data-early-tick role="group" aria-label={fr ? 'Cocher en avance' : 'Tick early'} style={{ margin: '-4px 0 12px' }}>
           <p style={{ margin: '0 0 6px', fontSize: 15, color: D.char }}>{earlyTickLine(at, clockNow(), locale)}</p>
@@ -702,12 +761,12 @@ function StepCard({
           </span>
         </div>}
         {lateAsk !== null && !done && at !== undefined && onDoneAt && <LateDoneChoice fr={fr} plannedAt={at} tappedAt={lateAsk} finishLeadMs={finishLeadH !== undefined ? Math.round(finishLeadH * 3600000) : undefined} onPlanned={() => { setLateAsk(null); onDone(); }} onAt={t => { setLateAsk(null); onDoneAt(t); }}/>}
-        <StepFooterCtx.Provider value={footer}><AskSlotCtx.Provider value={setAskSpec}>{children}</AskSlotCtx.Provider></StepFooterCtx.Provider>
+        <SaidHeadingCtx.Provider value={direct?.saidHeading ?? null}><StepFooterCtx.Provider value={footer}><AskSlotCtx.Provider value={setAskSpec}>{children}</AskSlotCtx.Provider></StepFooterCtx.Provider></SaidHeadingCtx.Provider>
         {direct?.after}
         {chips.length > 0 && <div data-step-footer role="group" aria-label={fr ? 'En savoir plus sur cette étape' : 'More about this step'} style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 16 }}>
-          {chips.map(c => <QuietChip key={c.kind} data={c.kind} on={panel === c.kind} label={c.label} name={c.name} onTap={() => setPanel(p => p === c.kind ? null : c.kind)} />)}
+          {chips.map(c => <QuietChip key={c.kind} data={c.kind} on={footerPanel === c.kind} label={c.label} name={c.name} onTap={() => setFooterPanel(p => p === c.kind ? null : c.kind)} />)}
         </div>}
-        {panel === 'ask' && maestro && !preview && <div ref={askRef} data-step-ask data-step-panel="ask" style={{ marginTop: 8 }}>
+        {chipsHere && footerPanel === 'ask' && maestro && !preview && <div ref={askRef} data-step-ask data-step-panel="ask" style={{ marginTop: 8 }}>
           <AskMaestro stepId={(askSpec ?? { id: 'step', title }).id} stepTitle={(askSpec ?? { id: 'step', title }).title} styleKey={maestro.styleKey} kitchenTemp={maestro.kitchenTemp} prefermentType={maestro.prefermentType}
             locale={maestro.locale} ovenType={maestro.ovenType} recipeContext={maestro.recipeContext} autoFocus stepAt={at}
             stepFacts={() => stepFactsText(askRef.current?.closest('[data-guide-step]') ?? null)} />
@@ -1105,7 +1164,9 @@ const TERM_TO_STEPID: Record<string, string> = {
 };
 
 /** Round 78: one row of "All steps" (a step with its time, its folds, the wait after it). */
-interface SheetRow { n: number; at: number; title: string; done: boolean; folds: string | null; waits: { text: string; busy: boolean }[] }
+interface SheetRow { n: number; at: number; title: string; done: boolean; folds: string | null; waits: { text: string; busy: boolean }[];
+  /** Round 82: a fold page's own minute (several mixer batches). `folds` holds a page's actions and times. */
+  exact?: boolean }
 /** Round 78 (owner): "All steps" / « Toutes les étapes », the overview as a bottom sheet over the step being read. A dialog:
  *  Close, the backdrop, Escape and the browser's Back close it; the focus stays inside and returns where it was; the page
  *  keeps its step and scroll. Day headings, one row per step (time, title, its folds), the waits between rows as quiet
@@ -1181,10 +1242,10 @@ function AllStepsSheet({ fr, locale, rows, reading, due, dueNow, subtitle, summa
           <button type="button" data-sheet-row={String(row.n)} data-sheet-reading={isReading || undefined} data-sheet-now={isDue || undefined} data-sheet-done={row.done || undefined}
             aria-current={isReading ? 'step' : undefined} onClick={() => onPick(row.n)}
             style={{ width: isReading ? 'calc(100% + 16px)' : '100%', margin: isReading ? '0 -8px' : 0, display: 'flex', alignItems: 'center', gap: 12, minHeight: 48, padding: isReading ? '10px 8px' : '10px 0', border: 0, borderBottom: `1px solid ${D.border}`, borderRadius: isReading ? 10 : 0, background: isReading ? 'rgba(107,122,90,.12)' : 'transparent', font: 'inherit', textAlign: 'left', color: D.char, cursor: 'pointer' }}>
-            <span style={{ flex: '0 0 auto', minWidth: 58, fontSize: 15, fontWeight: 700, color: D.terra, fontVariantNumeric: 'tabular-nums' }}>{row.at ? formatPlanClock(new Date(row.at), locale) : ''}</span>
+            <span style={{ flex: '0 0 auto', minWidth: 58, fontSize: 15, fontWeight: 700, color: D.terra, fontVariantNumeric: 'tabular-nums' }}>{row.at ? (row.exact ? formatClock(new Date(row.at), locale) : formatPlanClock(new Date(row.at), locale)) : ''}</span>
             <span style={{ flex: 1, minWidth: 0 }}>
               <span style={{ display: 'block', fontSize: 15, lineHeight: 1.35, color: row.done ? D.ash : D.char }}>{row.done && <span aria-hidden="true" style={{ color: D.sage, marginRight: 6 }}>✓</span>}{row.title}{row.done && <span className="bh-visually-hidden">{fr ? ' · fait' : ' · done'}</span>}</span>
-              {row.folds && <span data-sheet-folds style={{ display: 'block', fontSize: 14, color: D.smoke }}>{row.folds}</span>}
+              {row.folds && <span data-sheet-actions style={{ display: 'block', fontSize: 14, color: D.smoke }}>{row.folds}</span>}
             </span>
             {(isDue || isReading) && <span style={{ flex: '0 0 auto', display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 2 }}>
               {isDue && <span className="bh-step-mark" data-sheet-mark="now" style={{ margin: 0 }}>{fr ? 'Maintenant' : 'Now'}</span>}
@@ -1233,6 +1294,8 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
   // -1: the baker closed it.
   const [openRow, setOpenRow] = useState(0);
   const scrollRowRef = useRef(0);
+  /** Round 82: the page model of this render, for the effects declared before it (scroll, landing). */
+  const pagesRef = useRef<{ pageKeyOf: (n: number) => number; headStepOf: (key: number) => number }>({ pageKeyOf: n => n, headStepOf: n => n });
   /** Round 78: the step last read in this bake (kept with the bake, `:open:view`), where a preview reopens. */
   const rememberedRead = useRef(0);
   /** Round 81: the step last read in Baking & serving (kept with the bake, `:open:cook:view`). */
@@ -1283,10 +1346,11 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
   function goToSectionStep(step: number) {
     const target = stepRefs.current[step]?.dataset.guidePhase === 'cooking' ? 'cooking' : 'preparation';
     if (target === 'cooking') onNavigateToCooking?.(); else onNavigateToPreparation?.();
-    pinnedOpen.current = 0; scrollRowRef.current = step;
+    const key = pagesRef.current.pageKeyOf(step) || step;
+    pinnedOpen.current = 0; scrollRowRef.current = key;
     if (phase && phase !== target) openRowByPhase.current[phase] = openRow;
     openRowFor.current = target; explicitArrival.current = true;
-    setOpenRow(step); setCurrentStep(0); setScrollNow(n => n + 1);
+    setOpenRow(key); setCurrentStep(0); setScrollNow(n => n + 1);
   }
   /** Round 60 (a): Baking & serving, open on this step (Preparation's "Baking & serving →" while the oven is on). */
   function goToCookingStep(step: number) { goToSectionStep(step); }
@@ -1298,8 +1362,10 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
     // Round 77 (B): a missed step the plan depends on opens with its question in view.
     if (phase === 'preparation' && targetPhase === phase && missedKeyStep(clockSteps(), Date.now())?.step === step) questionScrollRef.current = true;
     if (phase && targetPhase === phase) {
-      pinnedOpen.current = 0; scrollRowRef.current = step;
-      setOpenRow(step); setCurrentStep(0); setScrollNow(n => n + 1);
+      // Round 82: the page that shows the step (one kitchen visit can hold several steps).
+      const key = pagesRef.current.pageKeyOf(step) || step;
+      pinnedOpen.current = 0; scrollRowRef.current = key;
+      setOpenRow(key); setCurrentStep(0); setScrollNow(n => n + 1);
       return;
     }
     focusRequestedStep.current = step;
@@ -1337,7 +1403,8 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
     scrollRowRef.current = 0;
     // Round 50 (3): landing on Now only scrolls; the arrival focus stays on the page's title (usePageTop).
     const scrollOnly = scrollOnlyRef.current; scrollOnlyRef.current = false;
-    const el = stepRefs.current[step];
+    // Round 82: a page key scrolls to the card that opens its page.
+    const el = stepRefs.current[phase ? pagesRef.current.headStepOf(step) : step];
     if (!el || el.hidden) return;
     if (!scrollOnly) el.focus({ preventScroll: true });
     const headerBottom = Math.max(0, document.querySelector('.bh-header-stack')?.getBoundingClientRect().bottom ?? 0,
@@ -1534,6 +1601,8 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
   const shortColdBulk = !isRye && !isSourdough && !!schedule.coldRetardStart && schedule.bulkFermHours < 2;
   // The rise's readiness cue (round 26, H6: a short rise before the fridge is judged by how it looks now).
   const riseReadyCue = shortColdBulk ? <><strong>{l==='fr'?'Prête quand':'Ready when'}</strong>{l==='fr'?' elle est lisse et légèrement gonflée.':' it looks smooth and a little puffy.'}</> : <><strong>{l==='fr'?'Prêt quand : ':'Ready when: '}</strong>{isRye ? (l==='fr'?'La pâte a un peu gonflé et de fines fissures apparaissent en surface.':'The dough has risen a little and fine cracks show on its surface.') : l==='fr'?'La pâte a pris environ 50 %, bombée, des bulles sur les bords.':'Risen by about half, domed, with bubbles at the edges.'}</>;
+  /** Round 82: the rise's readiness sign as one sentence, for the page of the action that ends it ("Before shaping: …"). */
+  const riseReadyText = shortColdBulk ? (l==='fr'?'Lisse et légèrement gonflée.':'Smooth and a little puffy.') : isRye ? (l==='fr'?'La pâte a un peu gonflé et de fines fissures apparaissent en surface.':'The dough has risen a little and fine cracks show on its surface.') : l==='fr'?'La pâte a pris environ 50 %, bombée, des bulles sur les bords.':'Risen by about half, domed, with bubbles at the edges.';
   // Round 56: the clock is inside the rise (from its start to its end).
   const riseUnderWay = !!schedule.bulkFermStart && schedule.bulkFermHours > 0 && clockNow() >= +schedule.bulkFermStart && clockNow() < +schedule.bulkFermStart + schedule.bulkFermHours * 3600000;
   const pieceWeight   = (recipe?.totalDough ?? numItems * 750) / Math.max(1, numItems);
@@ -1956,7 +2025,30 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
   useEffect(() => { onStepCount?.(listCount); }, [listCount]); // eslint-disable-line react-hooks/exhaustive-deps
   /** The steps the section on screen shows. Round 81 (owner): each step lives in one section; the oven's steps are
    *  Baking & serving's only (Preparation ends before the oven; its "All steps" sheet still lists them). */
-  const inList = (n: number) => !!phase && stepRefs.current[n]?.dataset.guidePhase === phase;
+  // ── Round 82 (owner, 19 Dec 2026): one page per kitchen visit ────────────────────────────────────────────────────
+  // The direct guide's pages, from the steps as rendered (their section, time, hands-on end, wait-ness) and the folds:
+  // two actions share a page when the second starts as the first ends; a pure wait is no page (its content shows on
+  // the page of the action that ends it); a rise's folds are pages of their own. Ticks, ids and reminders stay per step.
+  const guidePages: GuidePage[] = (() => {
+    if (!phase || !stepTimesCtx) return [];
+    const at = (n: number) => stepTimesCtx.times.get(n) ?? 0;
+    const els = stepRefs.current.flatMap((el, i) => el && (el.dataset.guidePhase === 'preparation' || el.dataset.guidePhase === 'cooking') ? [i] : []);
+    const order = (p: string) => els.filter(i => stepRefs.current[i]!.dataset.guidePhase === p).sort((a, b) => (at(a) || Number.MAX_SAFE_INTEGER) - (at(b) || Number.MAX_SAFE_INTEGER) || a - b);
+    const items: PageItem[] = [...order('preparation'), ...order('cooking')].map(n => { const el = stepRefs.current[n]!;
+      const wait = el.dataset.guidePhase === 'preparation' && (el.dataset.guideWait === 'true' || el.dataset.guideAction !== 'true');
+      return { step: n, at: at(n), end: Number(el.dataset.guideEnd) || at(n), phase: el.dataset.guidePhase ?? '', wait, exact: el.dataset.guideExact === 'true',
+        folds: wait ? foldTicks.filter(f => foldHostOf(f.at) === n).map(f => ({ id: f.id, at: f.at })) : undefined }; });
+    return buildPages(items);
+  })();
+  const pageByKey = new Map(guidePages.map(p => [p.key, p]));
+  const pageOfIndex = pageIndex(guidePages);
+  /** The page that shows step or page `n` (0: none). */
+  const pageKeyOf = (n: number) => pageOfIndex.get(n) ?? 0;
+  /** The card that opens page `key` (the first in the guide's order: it carries the page's head). */
+  const headStepOf = (key: number) => { const p = pageByKey.get(key); return p ? pageSteps(p)[0] : key; };
+  pagesRef.current = { pageKeyOf, headStepOf };
+  const foldPageOf = (id: string) => guidePages.find(p => p.fold?.id === id)?.key ?? 0;
+  const inList = (n: number) => { if (!phase) return false; const p = pageByKey.get(pageKeyOf(n)); return p ? p.phase === phase : stepRefs.current[n]?.dataset.guidePhase === phase; };
   // The page's subline slot ("All 8 steps, in order · "), filled here so the page does not re-render for the count.
   const [countSlot, setCountSlot] = useState<Element | null>(null);
   useEffect(() => { const el = document.querySelector('[data-prep-count-slot]'); if (el !== countSlot) setCountSlot(el); });
@@ -2003,7 +2095,7 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
       const away = hiddenAt.current ? Date.now() - hiddenAt.current : Infinity;
       const kind = landing.current;
       hiddenAt.current = 0; landing.current = 'enter';
-      const openNow = openRow > 0 && inList(openRow) ? openRow : 0;
+      const openNow = openRow > 0 && inList(openRow) ? pageKeyOf(openRow) : 0;
       const fromSection = cookFromSection.current; cookFromSection.current = false;
       if (openNow && kind === 'visible' && away < SHORT_AWAY_MS) return;
       if (openNow && kind === 'enter' && !fromSection) return;
@@ -2025,7 +2117,7 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
       const away = hiddenAt.current ? Date.now() - hiddenAt.current : Infinity;
       const kind = landing.current;
       hiddenAt.current = 0; landing.current = 'enter';
-      const openNow = openRow > 0 && inList(openRow) ? openRow : 0;
+      const openNow = openRow > 0 && inList(openRow) ? pageKeyOf(openRow) : 0;
       const fromSection = prepEntry !== seenPrepEntry.current; seenPrepEntry.current = prepEntry;
       if (openNow && kind === 'visible' && away < SHORT_AWAY_MS) return;
       // Back from a detour (late toppings, the Fillings tab): the step the baker was reading (nothing switches under them).
@@ -2034,9 +2126,10 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
         if (!openNow) { const kept = rememberedRead.current > 0 && inList(rememberedRead.current) ? rememberedRead.current : pageOrder[0] ?? 0; if (kept) keepRead(kept); }
         return;
       }
-      const missedHere = missedKeyStep(clockSteps(), Date.now())?.step === directDue;
+      const missedHere = !!directDue && pageKeyOf(missedKeyStep(clockSteps(), Date.now())?.step ?? 0) === directDue;
       // A fold due now inside the due step (a 21:45 reminder during the rise) is brought into view: the second fold.
-      const dueFold = nextActionStep?.fold && nextActionStep.step === directDue && 'id' in nextActionStep && dueNowAt(nextActionStep.at, batchTimes) ? nextActionStep.id ?? null : null;
+      // Round 82: a fold due now is its own page (the due page); a fold on no page of its own is brought into view.
+      const dueFold = nextActionStep?.fold && 'id' in nextActionStep && dueNowAt(nextActionStep.at, batchTimes) && !foldPageOf(nextActionStep.id ?? '') && pageKeyOf(nextActionStep.step) === directDue ? nextActionStep.id ?? null : null;
       if (dueFold && openNow !== directDue) foldScrollRef.current = dueFold;
       if (openNow === directDue) { if (missedHere) { questionScrollRef.current = true; scrollRowRef.current = directDue; scrollOnlyRef.current = true; setScrollNow(n => n + 1); } return; }
       if (missedHere) questionScrollRef.current = true;
@@ -2063,7 +2156,10 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
     const foldHost = fold ? foldHostOf(fold.at) : 0;
     if (fold && foldHost) {
       seenAtRequest.current = openAtRequest.n; returning.current = false;
-      foldScrollRef.current = fold.id; goDirect(foldHost);
+      // Round 82: the fold's own page (its rise card, with the fold in view, when it has none).
+      const page = foldPageOf(fold.id);
+      if (page) { goDirect(page); return; }
+      foldScrollRef.current = fold.id; goDirect(pageKeyOf(foldHost) || foldHost);
       return;
     }
     // Round 81: any step of the bake; one of the other section opens that section on it (navigateGuideStep).
@@ -2130,73 +2226,104 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
   const directOn = !!phase;
   const timeOfStep = (n: number) => stepTimesCtx?.times.get(n) ?? 0;
   const titleOfStep = (n: number) => stepRefs.current[n]?.dataset.guideTitle ?? '';
-  const byTime = (a: number, b: number) => (timeOfStep(a) || Number.MAX_SAFE_INTEGER) - (timeOfStep(b) || Number.MAX_SAFE_INTEGER) || a - b;
-  /** A section's steps as displayed: by time across days (an untimed step, the loaf's cooling, last). */
-  const sectionSteps = (p: 'preparation' | 'cooking') => stepRefs.current.flatMap((el, i) => el && el.dataset.guidePhase === p ? [i] : []).sort(byTime);
-  /** The pages of the section on screen. */
-  const pageOrder = directOn ? sectionSteps(phase) : [];
-  /** The whole day in order, the oven's steps last: the green line, the status words and "All steps" read it. */
-  const dayOrder = directOn ? [...sectionSteps('preparation'), ...sectionSteps('cooking')] : [];
+  /** Round 82: the pages of the section on screen (one kitchen visit each; `guidePages`). */
+  const pageOrder = directOn ? guidePages.filter(p => p.phase === phase).map(p => p.key) : [];
+  /** The whole day's pages in order, the oven's last: the green line, the status words and "All steps" read it. */
+  const dayOrder = directOn ? guidePages.map(p => p.key) : [];
   /** The wait step that lists a fold (the rise), as the bar's folds are hosted (`foldActions`). */
   function foldHostOf(at: number) { return foldHost(clockSteps().filter(st => st.phase === 'preparation'), at); }
   /** The step on screen, kept as it is (no scroll, no focus move). */
   function keepRead(n: number) { setOpenRow(n); }
   function goDirect(n: number) { if (!n) return; pinnedOpen.current = 0; scrollRowRef.current = n; setOpenRow(n); setScrollNow(x => x + 1); }
+  /** Round 82: a page's fold (a fold page), its first action's time and title, its own name, whether all of it is done. */
+  const foldOfPage = (key: number) => { const p = pageByKey.get(key); return p?.fold ? foldTicks.find(f => f.id === p.fold!.id) ?? null : null; };
+  const pageActions = (key: number) => pageByKey.get(key)?.actions ?? [];
+  const pageAt = (key: number) => { const f = foldOfPage(key); if (f) return f.at; const a = pageActions(key); return a.length ? timeOfStep(a[0]) : timeOfStep(key); };
+  const pageTitleOf = (key: number) => { const f = foldOfPage(key); if (f) return f.title; const a = pageActions(key); return a.length ? pageTitle(a.map(titleOfStep), l === 'fr', barStepTitle) : titleOfStep(key); };
+  const pageDone = (key: number) => { const f = foldOfPage(key); if (f) return doneFolds.has(f.id); const a = pageActions(key); return a.length > 0 && a.every(n => stepIsDone(n)); };
   const directMissed = directOn && guideMark && !guidePreview ? missedKeyStep(clockSteps(), Date.now())?.step ?? 0 : 0;
   /** During a bake, the step due in the whole day: the missed key step (round 77 B), a late timed action, else the clock's mark. */
   const dayDue = !directOn || !guideMark || guidePreview ? 0 : directMissed || lateTimedStep || guideMark.step;
   const dayDueNow = !!dayDue && (dayDue === directMissed || dayDue === lateTimedStep || (guideMark?.kind === 'now' && guideMark.step === dayDue));
-  /** The due step when it is a page of this section (the landing and "Back to · …"). */
-  const directDue = dayDue && inList(dayDue) ? dayDue : 0;
+  /** Round 82: the page of the due step. A fold due now is its own page; a wait (no page of its own) points to the next
+   *  page still to come (the fold or the action that ends it), not due yet; an action is on its page. */
+  const dueFoldNow = nextActionStep?.fold && 'id' in nextActionStep && nextActionStep.id && dueNowAt(nextActionStep.at, batchTimes) ? nextActionStep.id : null;
+  const dueIsWait = !!dayDue && !pageByKey.get(pageKeyOf(dayDue))?.actions.includes(dayDue) && stepRefs.current[dayDue]?.dataset.guidePhase === 'preparation';
+  // A late timed action or a missed key step stays the due page before a fold (round 77 B, round 47 6a).
+  const duePage = !dayDue ? 0 : dueFoldNow && dueIsWait && foldPageOf(dueFoldNow) ? foldPageOf(dueFoldNow)
+    : dueIsWait ? (dayOrder.find(k => pageAt(k) >= Date.now() - 60000 && !pageDone(k)) ?? pageKeyOf(dayDue)) : pageKeyOf(dayDue) || dayDue;
+  const duePageNow = !!duePage && (dueFoldNow && duePage === foldPageOf(dueFoldNow) ? true : dueIsWait ? false : dayDueNow);
+  /** The due page when it is a page of this section (the landing and "Back to · …"). */
+  const directDue = duePage && inList(duePage) ? duePage : 0;
   const rememberedHere = phase === 'cooking' ? rememberedCook.current : rememberedRead.current;
-  const readStep = !directOn ? 0 : openRow > 0 && inList(openRow) ? openRow
-    : directDue || (rememberedHere > 0 && inList(rememberedHere) ? rememberedHere : 0) || pageOrder[0] || 0;
+  // Round 82: a step number (an older visit's, a reminder's) reads as the page that shows it.
+  const openKey = openRow > 0 ? pageKeyOf(openRow) : 0;
+  const rememberedKey = rememberedHere > 0 ? pageKeyOf(rememberedHere) : 0;
+  const readStep = !directOn ? 0 : openKey > 0 && inList(openKey) ? openKey
+    : directDue || (rememberedKey > 0 && inList(rememberedKey) ? rememberedKey : 0) || pageOrder[0] || 0;
   // The step shown is the step kept: a fallback (nothing chosen yet) is pinned at once, so the clock never moves the page.
   useEffect(() => { if (directOn && active && loadedProgressKey === progressKey && readStep > 0 && openRow !== readStep) keepRead(readStep); });
+  const readPage = pageByKey.get(readStep) ?? null;
+  /** The cards on screen together: the page's steps (a fold page: its rise). */
+  const readSteps = readPage ? pageSteps(readPage) : [];
+  const compoundPage = !!readPage && !readPage.fold && readSteps.length > 1;
+  const pageFooter = usePageFooter();
+  const setPageFooterPanel = pageFooter.setPanel;
+  useEffect(() => { setPageFooterPanel(() => null); }, [readStep, setPageFooterPanel]);
   const [sheetOpen, setSheetOpen] = useState(false);
   const [sheetOpener, setSheetOpener] = useState<HTMLElement | null>(null);
   useEffect(() => { if (!active || !directOn) setSheetOpen(false); }, [active, directOn]);
-  const directStatus = (s: number): DirectStatus => directStatusOf({ step: s, order: dayOrder, done: stepIsDone(s), preview: guidePreview, due: dayDue, dueNow: dayDueNow });
+  const directStatus = (key: number): DirectStatus => directStatusOf({ step: key, order: dayOrder, done: pageDone(key), preview: guidePreview, due: duePage, dueNow: duePageNow });
   const onDay = (at: number, ref: number, exact = false) => { const d = new Date(exact ? at : Math.round(at / 900000) * 900000);
     return d.toDateString() === new Date(ref).toDateString() ? formatClock(d, l) : `${d.toLocaleDateString(l === 'fr' ? 'fr-FR' : enDateTag(), { weekday: 'short' })} ${formatClock(d, l)}`; };
   const onClock = (at: number, exact = false) => formatClock(new Date(exact ? at : Math.round(at / 900000) * 900000), l);
-  const foldsOf = (n: number) => foldTicks.filter(f => foldHostOf(f.at) === n);
-  /** The timed lines inside step `n`: its folds, and the starter or yeast and salt after an autolyse. */
-  const directLines = (n: number): DirectLine[] => {
-    const lines: DirectLine[] = foldsOf(n).map(f => ({ at: f.at, title: f.title, done: doneFolds.has(f.id), exact: batchTimes, fold: true }));
-    if (stepKinds.current.get(n)?.mixing && autolyseAction) {
-      const mixAct = schedule.availabilityActions?.find(a => a.id === 'mix');
-      if (mixAct && +mixAct.at > timeOfStep(n)) lines.push({ at: +mixAct.at, title: isSourdough ? (l === 'fr' ? 'Levain et sel' : 'Add starter and salt') : (l === 'fr' ? 'Levure et sel' : 'Add yeast and salt'), done: stepIsDone(n) });
-    }
-    return lines;
+  /** The timed line inside a mix that starts with an autolyse: the starter or yeast and salt. */
+  const mixLines = (n: number): DirectLine[] => {
+    if (!stepKinds.current.get(n)?.mixing || !autolyseAction) return [];
+    const mixAct = schedule.availabilityActions?.find(a => a.id === 'mix');
+    return mixAct && +mixAct.at > timeOfStep(n) ? [{ at: +mixAct.at, title: isSourdough ? (l === 'fr' ? 'Levain et sel' : 'Add starter and salt') : (l === 'fr' ? 'Levure et sel' : 'Add yeast and salt'), done: stepIsDone(n) }] : [];
   };
-  /** The green line: the next outstanding timed action counted from step `s` (`nextOutstanding`), across the whole day:
-   *  Preparation's last page names the preheat ("Next · 6:45pm · Preheat the oven"). */
-  const directNext = (s: number) => {
-    if (!directOn || !s) return null;
+  /** Round 82: the timed lines of a page after its first action: the autolyse's starter and salt, the page's later actions. */
+  const pageLines = (key: number): DirectLine[] => {
+    const p = pageByKey.get(key); if (!p || p.fold) return [];
+    const [first, ...rest] = p.actions;
+    return [...(first ? mixLines(first) : []), ...rest.flatMap(n => [{ at: timeOfStep(n), title: titleOfStep(n), done: stepIsDone(n) }, ...mixLines(n)])];
+  };
+  /** The green line: the next outstanding timed action counted from page `key` (`nextOutstanding`), across the whole day:
+   *  Preparation's last page names the preheat ("Next · 6:45pm · Preheat the oven"); a page of several actions names
+   *  its next action not done ("Next · 10:45pm · Shaped dough into the fridge"), a fold page the next fold. */
+  const directNext = (key: number) => {
+    if (!directOn || !key) return null;
     const now = Date.now();
     const actions = clockSteps().filter(st => st.action || st.phase === 'cooking').map(st => st.at);
-    const steps = new Map<number, DirectStep>(dayOrder.map(n => [n, { step: n, at: timeOfStep(n), title: titleOfStep(n), action: stepRefs.current[n]?.dataset.guideAction === 'true' || stepPhaseOf(n) === 'cooking', done: stepIsDone(n) }]));
+    const steps = new Map<number, DirectStep>(dayOrder.map(k => { const f = foldOfPage(k); const first = pageActions(k)[0];
+      return [k, f ? { step: k, at: f.at, title: f.title, action: true, done: doneFolds.has(f.id), exact: batchTimes }
+        : { step: k, at: first ? timeOfStep(first) : timeOfStep(k), title: first ? titleOfStep(first) : titleOfStep(k), action: !!first, done: first ? stepIsDone(first) : false }]; }));
     // Under way (not a preview), a timed line already due is the action at hand: the line names what follows it.
-    return nextOutstanding({ read: s, order: dayOrder, steps, lines: directLines, after: guidePreview ? undefined : now,
+    return nextOutstanding({ read: key, order: dayOrder, steps, lines: pageLines, after: guidePreview ? undefined : now,
       still: line => !line.fold ? now < line.at + RECORDED_ON_PLAN_MS : foldStillDueAt(line.at, now, foldTicks.map(f => f.at), actions, FOLD_LATE_MS) });
   };
   const readNext = directOn && readStep ? directNext(readStep) : null;
   readNextAtRef.current = readNext ? readNext.at : null;
-  const directAfter = (s: number) => {
+  /** The due action the way back names (the individual action, not its page: "Back to · 10:45pm · Shaped dough into the fridge"). */
+  const dueAction = directDue && pageActions(directDue).includes(dayDue) ? dayDue : 0;
+  const directAfter = (key: number) => {
     const fr = l === 'fr';
-    const next = s === readStep ? readNext : directNext(s);
-    const ref = timeOfStep(s) || Date.now();
-    const dueAt = directDue ? timeOfStep(directDue) : 0;
-    const dueTitle = directDue ? titleOfStep(directDue) : '';
+    const next = key === readStep ? readNext : directNext(key);
+    const ref = pageAt(key) || Date.now();
+    const dueAt = dueAction ? timeOfStep(dueAction) : directDue ? pageAt(directDue) : 0;
+    const dueTitle = dueAction ? titleOfStep(dueAction) : directDue ? pageTitleOf(directDue) : '';
+    const dueExact = !dueAction && !!foldOfPage(directDue) && batchTimes;
     const backWord = fr ? 'Revenir' : 'Back to';
     const lead = fr ? 'Ensuite' : 'Next';
     return <>
-      {/* Reading another step during a bake: one quiet way back to the due step; nothing is recorded. */}
-      {directDue > 0 && s !== directDue && dueAt > 0 && <button type="button" data-direct-back-to-due={String(directDue)} onClick={() => goDirect(directDue)}
+      {/* Reading another page during a bake: one quiet way back to the due page; nothing is recorded. */}
+      {/* Round 82 (coordinator): only while a step is due (its time has come, or an unticked action held), from any other
+          page, before or after it; with nothing due (a wait) the green "Next" alone. */}
+      {directDue > 0 && key !== directDue && dueAt > 0 && duePageNow && <button type="button" data-direct-back-to-due={String(directDue)} onClick={() => goDirect(directDue)}
         style={{ display: 'block', width: '100%', minHeight: 44, margin: '14px 0 0', padding: '10px 0', border: 0, background: 'transparent', font: 'inherit', fontSize: 15, color: D.terra, textAlign: 'left', cursor: 'pointer' }}>
-        <FitLine as="span" style={{ textDecoration: 'underline', textUnderlineOffset: 3 }} spoken={`${backWord} · ${onDay(dueAt, Date.now())} · ${dueTitle}`}
-          variants={[`${backWord} · ${onDay(dueAt, Date.now())} · ${barStepTitle(dueTitle)}`, `${backWord} · ${onClock(dueAt)} · ${barStepTitle(dueTitle)}`, `${backWord} · ${onClock(dueAt)}`]} />
+        <FitLine as="span" style={{ textDecoration: 'underline', textUnderlineOffset: 3 }} spoken={`${backWord} · ${onDay(dueAt, Date.now(), dueExact)} · ${dueTitle}`}
+          variants={[`${backWord} · ${onDay(dueAt, Date.now(), dueExact)} · ${barStepTitle(dueTitle)}`, `${backWord} · ${onClock(dueAt, dueExact)} · ${barStepTitle(dueTitle)}`, `${backWord} · ${onClock(dueAt, dueExact)}`]} />
       </button>}
       {next && <div data-direct-next data-direct-next-at={String(next.at)} style={{ margin: '14px 0 0', padding: '12px 14px', borderRadius: 12, background: 'rgba(107,122,90,.12)', color: 'var(--sage-text)', fontSize: 15, fontWeight: 700 }}>
         <FitLine as="p" style={{ margin: 0 }} spoken={`${lead} · ${onDay(next.at, ref, next.exact)} · ${next.title}`}
@@ -2204,15 +2331,53 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
       </div>}
     </>;
   };
-  /** The sheet's rows: the whole day in order (the oven's steps last, round 81), its folds on its row, the waits after it. */
+  /** Round 82: the rise's readiness sign, on the page of the action that ends it ("Before shaping: Risen by about half…"). */
+  const readyBefore = (s: number): ReactNode => {
+    if (!readPage || readPage.fold || !readPage.ready.length || readPage.actions[0] !== s) return undefined;
+    return <div data-ready-before><p style={{ margin: '0 0 12px', fontSize: 15, lineHeight: 1.5, color: D.char }}><strong>{readyBeforeLead(titleOfStep(s), l === 'fr')}</strong>{riseReadyText}</p>{confNote('warm') ?? confNote('cool')}</div>;
+  };
+  /** Round 82: when step `s` was done as the guide records it (a tap within 15 minutes of the plan: the plan's time). */
+  const recordedClock = (s: number) => { const planned = timeOfStep(s), ticked = tickedAt[String(planned)];
+    return ticked !== undefined && Math.abs(ticked - planned) > RECORDED_ON_PLAN_MS ? formatClock(new Date(ticked), l) : formatPlanClock(new Date(planned), l); };
+  /** Round 82: what the direct guide passes to card `s`: the page it belongs to, its part, its named control. */
+  const directFor = (s: number, shownInList: boolean): DirectInfo | undefined => {
+    if (!directOn || !shownInList) return undefined;
+    const onAllSteps = (opener: HTMLElement) => { setSheetOpener(opener); setSheetOpen(true); };
+    if (!readPage || !readSteps.includes(s)) return { status: directStatus(pageKeyOf(s) || s), onAllSteps };
+    const status = directStatus(readStep);
+    const last = readSteps[readSteps.length - 1];
+    const after = s === last ? directAfter(readStep) : undefined;
+    // A fold page: the rise's card, named by its fold.
+    if (readPage.fold) return { status, onAllSteps, after, head: { title: pageTitleOf(readStep), time: new Date(pageAt(readStep)), exact: batchTimes } };
+    if (!compoundPage) return { status, onAllSteps, after, before: readyBefore(s) };
+    const acts = readPage.actions;
+    const span = acts.length ? (Math.max(...acts.map(n => Number(stepRefs.current[n]?.dataset.guideEnd) || timeOfStep(n))) - timeOfStep(acts[0])) / 3600000 : 0;
+    const isAction = acts.includes(s);
+    return { status, onAllSteps, after, before: readyBefore(s), footer: pageFooter, chips: s === last,
+      head: s === readSteps[0] ? { title: pageTitleOf(readStep), time: acts.length ? new Date(timeOfStep(acts[0])) : undefined, duration: span > 0 ? span : null } : false,
+      part: isAction ? 'action' : 'wait', saidHeading: s !== readSteps[0] ? t('sectionTitles.whatToDo') : undefined,
+      // Named controls only where the page holds several actions (a mix with the rise's set-up keeps "Step done"). The time
+      // is the recorded one: a tap within 15 minutes is the plan's time (owner's rule), a tap further off its own clock.
+      doneLabel: isAction && acts.length > 1 ? actionDoneLabel(titleOfStep(s), l === 'fr', recordedClock(s)) : undefined };
+  };
+  /** The sheet's rows: one per page, the whole day in order (the oven's last, round 81), a page's actions and times on
+   *  its row when it has several, the waits after it. */
   const sheetRows = (): SheetRow[] => {
     // The waits in words ("Fridge · 18 h 30") and a busy time named once ("Asleep 11pm–7am · nothing to do until 5:15pm").
     const gaps = new Map<number, { text: string; busy: boolean }[]>();
     if (prepLine) prepLine.model.rows.forEach((row, i) => { const n = prepLine.stepOf(row.key); const g = prepLine.model.gaps[i];
       if (n && g) gaps.set(n, g.parts.flatMap(p => [...(p.spellLabel ? [{ text: p.spellLabel, busy: false }] : []), ...(p.busyLabel ? [{ text: p.busyNote ? `${p.busyLabel} · ${p.busyNote}` : p.busyLabel, busy: true }] : [])])); });
-    return dayOrder.map(n => { const folds = foldsOf(n);
-      return { n, at: timeOfStep(n), title: titleOfStep(n), done: stepIsDone(n), waits: gaps.get(n) ?? [],
-        folds: folds.length ? `${l === 'fr' ? (folds.length > 1 ? 'Rabats' : 'Rabat') : (folds.length > 1 ? 'Folds' : 'Fold')} · ${folds.map(f => onClock(f.at, batchTimes)).join(', ')}` : null }; });
+    const rows: SheetRow[] = dayOrder.map(k => { const acts = pageActions(k);
+      return { n: k, at: pageAt(k), title: pageTitleOf(k), done: pageDone(k), waits: [], exact: !!foldOfPage(k) && batchTimes,
+        folds: acts.length > 1 ? acts.map(n => `${onClock(timeOfStep(n))} ${barStepTitle(titleOfStep(n))}`).join(' · ') : null }; });
+    // A step's spell follows its page's row; a wait's (no row of its own) follows the last row before it in time.
+    for (const [n, w] of gaps) {
+      const own = pageActions(pageKeyOf(n)).includes(n) ? rows.findIndex(r => r.n === pageKeyOf(n)) : -1;
+      let at = -1; rows.forEach((r, i) => { if (r.at && r.at <= timeOfStep(n)) at = i; });
+      const row = rows[own >= 0 ? own : at >= 0 ? at : 0];
+      if (row) row.waits.push(...w);
+    }
+    return rows;
   };
   const sheetSubtitle = guidePreview && previewStartAt !== null && Number.isFinite(previewStartAt)
     ? <span data-sheet-state="preview">{l === 'fr' ? `Aperçu · début ${startDayClock(new Date(Math.round(previewStartAt / 900000) * 900000), l)}` : `Preview · starts ${startDayClock(new Date(Math.round(previewStartAt / 900000) * 900000), l)}`}</span>
@@ -2225,7 +2390,7 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
     const fr = l === 'fr';
     const { prev, next } = directNeighbours(pageOrder, readStep);
     const colon = fr ? '\u00a0: ' : ': ';
-    const named = (n: number) => { const at = timeOfStep(n); return `${titleOfStep(n)}${at ? `, ${formatPlanTime(new Date(at), l)}` : ''}`; };
+    const named = (n: number) => { const at = pageAt(n); return `${pageTitleOf(n)}${at ? `, ${foldOfPage(n) && batchTimes ? formatTime(new Date(at), l) : formatPlanTime(new Date(at), l)}` : ''}`; };
     // Left: the previous step, or on the first step the section the baker came from (‹ Recipe / ‹ Shopping, round 76;
     // Baking & serving: ‹ Preparation).
     const back = prev ? <button type="button" className="bh-back-action" data-step-prev={String(prev)} aria-label={`${fr ? 'Étape précédente' : 'Previous step'}${colon}${named(prev)}`} onClick={() => goDirect(prev)}>
@@ -2247,11 +2412,45 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
       return <>{back}<button type="button" data-cook-pizzas className={order.className} aria-label={fr ? 'Ordre de cuisson : quelle pizza part ensuite ? →' : 'Bake order: which pizza goes in next? →'} onClick={onNavigateToPizzaParty} style={{ ...NEXT_CTA, minHeight: 48 }}>{order.children}</button></>; }
     return <>{back}<span /></>;
   };
-  const allStepsSheet = directOn && active && sheetOpen ? <AllStepsSheet fr={l === 'fr'} locale={l} rows={sheetRows()} reading={readStep} due={dayDue} dueNow={dayDueNow}
+  const allStepsSheet = directOn && active && sheetOpen ? <AllStepsSheet fr={l === 'fr'} locale={l} rows={sheetRows()} reading={readStep} due={duePage} dueNow={duePageNow}
     subtitle={sheetSubtitle} summary={sheetSummary} openedBy={sheetOpener} onClose={() => setSheetOpen(false)}
     // Round 81: a row of the other section (the oven's, from Preparation) opens that section on that step.
     onPick={n => { setSheetOpen(false); if (inList(n)) goDirect(n); else goToSectionStep(n); }} /> : null;
 
+  /** Round 82: the rise's folds are pages of their own (the direct guide); the fold page on screen; the rise's readiness
+   *  sign moved to the page of the action that ends it. */
+  const riseFoldPages = directOn && guidePages.some(p => !!p.fold);
+  const readFold = readPage?.fold ?? null;
+  const riseReadyMoved = riseFoldPages && guidePages.some(p => p.ready.length > 0);
+  /** Round 82: the final proof starts with a fridge exit (it is named by the take-out, an action); else it is a pure wait. */
+  const proofTakesOut = (styleKey === 'focaccia' && hasCold && isTwoPhase) || shapedOutAtPreheat || (isBread && isTwoPhase && !breadProtocol) || (!isBread && isTwoPhase && !panGuide);
+  /** Round 82 (coordinator, 20 Dec): the rise's set-up (the container, the level mark) is done right after mixing: in the
+   *  direct guide it is on the page of the action that starts the rise (the mix), not on its first fold. */
+  const riseSetupItems: StepItem[] = breadProtocol
+    ? [{bold:l === 'fr' ? 'Gardez la pâte couverte pendant le pointage prévu. Observez son gonflement : la chaleur accélère la pousse.' : 'Keep the dough covered during the planned bulk (first rise). Watch its expansion; a warmer kitchen speeds the rise.',note:''}]
+    : isRye ? (l === 'fr' ? [
+      { bold: 'Laissez la pâte couverte dans son récipient, sans y toucher', note: 'pas de rabats : le seigle a peu de gluten à renforcer' },
+      { bold: 'Lissez la surface d’une main mouillée', note: 'de fines fissures y apparaîtront quand la pâte aura levé' },
+    ] : [
+      { bold: 'Leave the dough covered in its bowl and do not handle it', note: 'no folds: rye has little gluten to strengthen' },
+      { bold: 'Smooth the surface with a wet hand', note: 'fine cracks will show on it once the dough has risen' },
+    ])
+    // Levain doughs follow the recipe card's own rise target; the generic percentage does not apply.
+    // One readiness cue per step: a short rise that goes straight to the fridge is ready when smooth (its
+    // "Ready when"), so no "grown by half to three quarters" under it (20 Nov 2026 round 6, Wei Ling).
+    : (t.raw('bulk.stepsBase') as { bold: string; note: string }[]).map((step, index) => index === 1 && shortColdBulk ? { ...step, note: '' } : isSourdough && /50[-–]75/.test(step.note) ? { ...step, note: l === 'fr' ? 'pour suivre la pousse' : 'to follow the rise' } : step);
+  const riseSetupOnMix = directOn && !briefBulk && !!schedule.bulkFermStart;
+  const riseSetupBlock = riseSetupOnMix ? <div data-rise-setup><Section icon="" title={`${formatPlanClock(schedule.bulkFermStart, _fmtLocale)} · ${simpleMode ? (l==='fr'?'Pointage':'Let the dough rise') : t('stepTitles.bulkFerm')}`}><Steps items={riseSetupItems} /></Section></div> : null;
+  /** Round 82: a page holds the shaping and the fridge (the shaping's own "cover and refrigerate" is then the fridge's
+   *  part), or the shaping and the proof after it (its "cover and leave at room temperature" is the proof's part). */
+  const fridgeOnShapePage = compoundPage && !!readPage && readPage.actions.slice(1).some(n => isFridgeIn(titleOfStep(n)));
+  const proofOnShapePage = compoundPage && !!readPage && readPage.waits.some(n => n > readPage.actions[0]);
+  const shapeCover = (cold: boolean): StepItem[] => cold ? (fridgeOnShapePage ? [] : [t.raw('divide.coverCold') as StepItem]) : (proofOnShapePage ? [] : [t.raw('divide.coverRT') as StepItem]);
+  /** Round 82: the proof before the oven (no take-out) is a wait: its readiness sign (the poke test, the protocol's own
+   *  "ready" sentence) moves to the page of the action that ends it, the bake; its set-up stays on the shaping's page. */
+  const proofSplit = directOn && !proofTakesOut && !isRye && !bakesFromFridge && !shapedOutAtPreheat;
+  const proofReadyItems: StepItem[] = !proofSplit ? [] : breadProtocol ? profileSteps(breadProtocol.proof[l]) : [finalRisePoke];
+  const proofReady = proofReadyItems.length > 0 ? <div data-ready-before data-proof-ready><p style={{ margin: '0 0 6px', fontSize: 15, fontWeight: 700, color: D.char }}>{hasPoachStep ? (l === 'fr' ? 'Avant de pocher\u00a0:' : 'Before poaching:') : l === 'fr' ? 'Avant d’enfourner\u00a0:' : 'Before baking:'}</p><Steps items={proofReadyItems} /></div> : null;
   let stepNum = 0;
   let lastStep = 0;
   let cookingStepNumber = 0;
@@ -2296,8 +2495,9 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
       // The overview is a summary: every step closed until the baker starts or opens
       // one, except a first step due within 30 minutes, whose instructions are needed now.
       // That step is the one the bar names when it is a Preparation step (17 Nov 2026 retention round 2).
-      open: directOn ? s === readStep && shownInList : currentStep === s || (currentStep === 0 && shownInList && overviewOpens(s)),
-      direct: directOn && shownInList ? { status: directStatus(s), onAllSteps: (opener: HTMLElement) => { setSheetOpener(opener); setSheetOpen(true); }, after: s === readStep ? directAfter(s) : undefined } : undefined,
+      // Round 82: every card of the page on screen is open (one kitchen visit can hold several steps).
+      open: directOn ? readSteps.includes(s) && shownInList : currentStep === s || (currentStep === 0 && shownInList && overviewOpens(s)),
+      direct: directFor(s, shownInList),
       done: actionDone,
       // Round 47 (5): a closed row done or behind the clock folds to one line; only the current step is open.
       lateQuestion: phase === 'preparation' ? (starterFeed ? (l === 'fr' ? 'Avez-vous rafraîchi le levain ?' : 'Have you fed the starter?') : mixing && onMixComplete ? (l === 'fr' ? 'Avez-vous pétri la pâte ?' : 'Have you mixed the dough?') : firstAction ? (prefermentType === 'biga' ? (l === 'fr' ? 'Avez-vous préparé la biga ?' : 'Have you made the biga?') : (l === 'fr' ? 'Avez-vous préparé le poolish ?' : 'Have you made the poolish?')) : undefined) : undefined,
@@ -2383,14 +2583,14 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
           <Steps items={[{bold:l === 'fr' ? 'Réunissez la farine, le sel, l’eau et la matière grasse pesés. Pétrissez jusqu’à obtenir une pâte lisse et souple.' : 'Combine the measured flour, salt, water and fat. Knead until smooth and pliable.',note:''}]} />
         </Section>
       </StepCard>
-      <StepCard number={n()} {...sc()} icon={<IconProof />} title={l === 'fr' ? 'Laisser reposer, couvert' : 'Rest, covered'} passive time={schedule.bulkFermStart} duration={schedule.restRtHours}>
+      <StepCard number={n()} {...sc()} icon={<IconProof />} title={l === 'fr' ? 'Laisser reposer, couvert' : 'Rest, covered'} passive wait time={schedule.bulkFermStart} duration={schedule.restRtHours}>
         <Steps items={profileSteps(breadProtocol.proof[l])} />
         <p>{l === 'fr' ? 'Cette pâte sans levure se détend ; elle n’a pas besoin de lever.' : 'This unleavened dough relaxes; it does not need to rise.'}</p>
       </StepCard>
       <StepCard number={n()} {...sc()} icon={<IconDivide />} title={numItems===1?(l==='fr'?'Abaisser la pâte':'Roll out the dough'):(l === 'fr' ? 'Diviser et abaisser' : 'Divide and roll')} time={schedule.rollStart ?? schedule.divideBallTime ?? undefined} duration={(schedule.divisionMinutes ?? 10) / 60}>
         <Steps items={profileSteps(numItems===1 && breadProtocol.singleShape ? [breadProtocol.singleShape[l]] : breadProtocol.shaping[l])} />
       </StepCard>
-<StepCard number={n()} {...sc(false, 'cooking')} icon={<IconPreheat />} title={l === 'fr' ? 'Chauffer la poêle' : 'Heat the griddle'} time={schedule.preheatStart}>
+<StepCard number={n()} {...sc(false, 'cooking')} quick icon={<IconPreheat />} title={l === 'fr' ? 'Chauffer la poêle' : 'Heat the griddle'} time={schedule.preheatStart}>
         {lastTimeLine}
         <Steps items={profileSteps(breadProtocol.preheat[l])} />
       </StepCard>
@@ -2887,50 +3087,54 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
           recipeContext={maestroRecipeContext}
           styleKey={styleKey} kitchenTemp={kitchenTemp} prefermentType={prefermentType} locale={locale ?? 'en'} ovenType={ovenType}
         />
-
+        {riseSetupBlock}
 
       </StepCard>
 
       {/* ── STEP: Bulk Fermentation ──────────────────── */}
       {/* Round 13 (item 7): a rise of a few minutes before dividing (a fast dough, B3's 0.5 %) is not its own step. */}
       {!briefBulk && <StepCard number={n()} {...sc()} icon={<IconBulk />} title={simpleMode ? (l==='fr'?'Pointage':'Let the dough rise') : t('stepTitles.bulkFerm')}
-        passive time={schedule.bulkFermStart} duration={schedule.bulkFermHours} exactTime={batchTimes} noteClosedOnly overviewNote={<>{schedule.availabilityActions?.filter(a=>a.id.startsWith('fold-')).slice().sort((a,b)=>+a.at-+b.at).map(a=><span key={a.id} style={{display:'block'}}>{foldActionLabel(a.id, l, schedule.mixingBatches)} · {batchTimes ? formatTime(a.at,_fmtLocale) : formatPlanTime(a.at,_fmtLocale)}{doneFolds.has(a.id) ? (l==='fr'?' · fait':' · done') : ''}</span>)}
+        passive wait time={schedule.bulkFermStart} duration={schedule.bulkFermHours} exactTime={batchTimes} noteClosedOnly overviewNote={<>{schedule.availabilityActions?.filter(a=>a.id.startsWith('fold-')).slice().sort((a,b)=>+a.at-+b.at).map(a=><span key={a.id} style={{display:'block'}}>{foldActionLabel(a.id, l, schedule.mixingBatches)} · {batchTimes ? formatTime(a.at,_fmtLocale) : formatPlanTime(a.at,_fmtLocale)}{doneFolds.has(a.id) ? (l==='fr'?' · fait':' · done') : ''}</span>)}
           {/* Round 56 (owner, Bangkok at 29 °C): while the rise is under way its readiness cue is in front of the baker on the
               closed row (the open card keeps it in its place); before and after the rise it stays inside the card. */}
           {riseUnderWay && <span data-rise-ready style={{display:'block',color:D.char,marginTop:4}}>{riseReadyCue}</span>}</>} accent={D.terra}>
         {/* Round 52 (1): each fold is ticked on its own, at the top of the open rise card (as "Step done" on an action). */}
         {/* Round 65 (review 25): the folds are one timed checklist, a row each, with the cue that is that fold's own; the
             technique is said once under "What to do". Ticks stay per fold (independent completion). */}
-        {foldTicks.length > 0 && <div data-fold-ticks role="group" aria-label={l==='fr'?'Rabats':'Folds'} style={{display:'flex',flexDirection:'column',gap:8,margin:'-4px 0 12px'}}>
+        {/* Round 82: in the direct guide each fold is a page of its own (this card, named by the fold): its one control,
+            "Fold done" / « Rabat fait », and its cue; the rise's instructions on the first fold page only. */}
+        {foldTicks.length > 0 && (!riseFoldPages ? <div data-fold-ticks role="group" aria-label={l==='fr'?'Rabats':'Folds'} style={{display:'flex',flexDirection:'column',gap:8,margin:'-4px 0 12px'}}>
           {foldTicks.map(f => { const done = doneFolds.has(f.id);
             return <label key={f.id} data-fold-tick={f.id} data-fold-done={done || undefined} className="bh-step-done" style={{display:'inline-flex',alignItems:'center',gap:10,fontSize:15,fontWeight:600,minHeight:44,padding:'0 14px',border:`1.5px solid ${done ? D.sage : D.border}`,borderRadius:12,background:'var(--card, #fff)',color:D.char,cursor:'pointer',scrollMarginTop:140}}>
               {!guidePreview && <input type="checkbox" checked={done} onChange={() => toggleFold(f.id)} style={{width:22,height:22,margin:0,accentColor:D.terra}}/>}
               <span><span style={{color:D.terra,fontVariantNumeric:'tabular-nums'}}>{formatClock(new Date(batchTimes ? f.at : Math.round(f.at / 900000) * 900000), _fmtLocale)}</span> · {f.title}{foldCue(f.id) && <span data-fold-cue style={{display:'block',fontSize:14,fontWeight:400,color:D.ash}}>{foldCue(f.id)}</span>}</span>
             </label>; })}
-        </div>}
+        </div> : readFold && (() => { const f = foldTicks.find(x => x.id === readFold.id); if (!f) return null; const done = doneFolds.has(f.id);
+          const label = foldDoneLabel(l === 'fr', formatClock(new Date(batchTimes ? f.at : Math.round(f.at / 900000) * 900000), _fmtLocale));
+          return <div data-fold-ticks style={{margin:'-4px 0 12px'}}>
+            {foldCue(f.id) && <p data-fold-cue style={{margin:'0 0 10px',fontSize:15,lineHeight:1.5,color:D.char}}>{foldCue(f.id)}</p>}
+            {!guidePreview && <label data-fold-tick={f.id} data-fold-done={done || undefined} className="bh-step-done" style={{display:'inline-flex',alignItems:'center',gap:10,fontSize:15,fontWeight:600,minHeight:44,padding:'0 14px',border:`1.5px solid ${done ? D.sage : D.border}`,borderRadius:12,background:'var(--card, #fff)',color:D.char,cursor:'pointer',scrollMarginTop:140}}>
+              <input type="checkbox" checked={done} onChange={() => toggleFold(f.id)} style={{width:22,height:22,margin:0,accentColor:D.terra}}/>
+              {done ? label.done : label.todo}
+            </label>}
+          </div>; })())}
+        {(!riseFoldPages || readFold?.first) && <>
 
         <Section icon="" title={t('sectionTitles.whatToDo')}>
           {breadProtocol ? <Steps items={[
-            {bold:l === 'fr' ? 'Gardez la pâte couverte pendant le pointage prévu. Observez son gonflement : la chaleur accélère la pousse.' : 'Keep the dough covered during the planned bulk (first rise). Watch its expansion; a warmer kitchen speeds the rise.',note:''},
+            ...(riseSetupOnMix ? [] : riseSetupItems),
             ...(['ciabatta','focaccia'].includes(styleKey) ? [{bold:l === 'fr' ? 'Si la pâte s’étale, effectuez des rabats doux au début du pointage pour lui donner de la tenue. Préservez les bulles qui se forment ensuite.' : 'If the dough spreads, give it gentle folds early in bulk to build strength. Preserve bubbles as they develop.',note:''}] : []),
-          ]} /> : isRye ? <Steps items={l === 'fr' ? [
-            { bold: 'Laissez la pâte couverte dans son récipient, sans y toucher', note: 'pas de rabats : le seigle a peu de gluten à renforcer' },
-            { bold: 'Lissez la surface d’une main mouillée', note: 'de fines fissures y apparaîtront quand la pâte aura levé' },
-          ] : [
-            { bold: 'Leave the dough covered in its bowl and do not handle it', note: 'no folds: rye has little gluten to strengthen' },
-            { bold: 'Smooth the surface with a wet hand', note: 'fine cracks will show on it once the dough has risen' },
-          ]} /> : <Steps items={[
-            // Levain doughs follow the recipe card's own rise target; the generic percentage does not apply.
-            // One readiness cue per step: a short rise that goes straight to the fridge is ready when smooth (its
-            // "Ready when"), so no "grown by half to three quarters" under it (20 Nov 2026 round 6, Wei Ling).
-            ...(t.raw('bulk.stepsBase') as { bold: string; note: string }[]).map((step, index) => index === 1 && shortColdBulk ? { ...step, note: '' } : isSourdough && /50[-–]75/.test(step.note) ? { ...step, note: l === 'fr' ? 'pour suivre la pousse' : 'to follow the rise' } : step),
+          ]} /> : isRye ? (riseSetupOnMix ? null : <Steps items={riseSetupItems} />) : <Steps items={[
+            // Round 82: the set-up (container, level mark) is on the mix's page in the direct guide (`riseSetupItems`).
+            ...(riseSetupOnMix ? [] : riseSetupItems),
             // Several batches: the first fold waits until the last batch is mixed.
             ...(batchFirstFoldShown
               ? [{ bold: l === 'fr' ? `Premier rabat ${firstBatchFoldMinutes(schedule)[0]} min après la fin de la première pétrissée` : `First fold ${firstBatchFoldMinutes(schedule)[0]} min after the first batch is mixed`, note: l === 'fr' ? 'une fois toutes les pétrissées faites ; suivez les horaires du planning' : 'once every batch is mixed; follow the times in the plan' }]
               : []),
             // With the batch line above, its first fold replaces the generic first set.
             ...(foldsAsChecklist && !batchFirstFoldShown
-              ? [{ bold: l === 'fr' ? 'À chaque heure de la liste : une série de rabats' : 'At each time above: one set of stretch & folds', note: (t.raw('bulk.set1') as { note: string }).note }]
+              // Round 82: on a fold's own page there is no list of times above: "One set of stretch & folds".
+              ? [{ bold: riseFoldPages ? (l === 'fr' ? 'Une série de rabats' : 'One set of stretch & folds') : l === 'fr' ? 'À chaque heure de la liste : une série de rabats' : 'At each time above: one set of stretch & folds', note: (t.raw('bulk.set1') as { note: string }).note }]
               : scheduledFoldMinutes(schedule.bulkFermHours, styleKey).length
               ? scheduledFoldMinutes(schedule.bulkFermHours, styleKey).filter((_, index) => !(index === 0 && batchFirstFoldShown)).map(minutes =>
                   (minutes === 15
@@ -2953,10 +3157,11 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
           ]} />}
         </Section>
 
-        <p style={{fontSize:15,lineHeight:1.5}}>{/* Round 26 (H6): the short room-temperature rise before the fridge is judged by what it looks like now
+        {/* Round 82: with fold pages the readiness sign moves to the page of the action that ends the rise. */}
+        {!riseReadyMoved && <><p style={{fontSize:15,lineHeight:1.5}}>{/* Round 26 (H6): the short room-temperature rise before the fridge is judged by what it looks like now
           ("Smooth; it rises in the fridge" was shown on the room-temperature rise). */}
           {riseReadyCue}</p>
-        {confNote('warm') ?? confNote('cool')}
+        {confNote('warm') ?? confNote('cool')}</>}
 
         {!breadProtocol && <StepExtras
           tips={<>
@@ -3006,6 +3211,7 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
           styleKey={styleKey} kitchenTemp={kitchenTemp} prefermentType={prefermentType} locale={locale ?? 'en'} ovenType={ovenType}
         />}
         {breadProtocol && styleKey !== 'pain_seigle' && (hydration > 70 || mixerType === 'no_knead') && <StepExtras tips={null} visuals={<StepVisual kind="fold" locale={l} />} coachTitle={t('stepTitles.bulkFerm')} coachStepId="bulk" styleKey={styleKey} kitchenTemp={kitchenTemp} locale={l} recipeContext={maestroRecipeContext} />}
+        </>}
       </StepCard>}
 
       {/* ── STEP: Cold Retard 1 ──────────────────────── */}
@@ -3071,7 +3277,7 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
               ] : isBaguette ? [
                 ...(numItems>1 ? [{ bold: l === 'fr' ? `Divisez la pâte en ${numItems} pâtons de même poids.` : `Divide the dough into ${numItems} equal pieces.`, note: (t.raw('divide.baguette.steps') as { bold: string; note: string }[])[0].note }] : []),
                 ...(t.raw('divide.baguette.steps') as { bold: string; note: string }[]).slice(1),
-                ...(isTwoPhase ? [t.raw('divide.coverCold') as { bold: string; note: string }] : [t.raw('divide.coverRT') as { bold: string; note: string }]),
+                ...shapeCover(isTwoPhase),
               ] : isRye ? [
                 ...(numItems>1 ? [{ bold: l === 'fr' ? `Divisez la pâte en ${numItems} pâtons de même poids.` : `Divide the dough into ${numItems} equal pieces.`, note: (t.raw('divide.loafTin.steps') as { bold: string; note: string }[])[0].note }] : []),
                 l === 'fr'
@@ -3084,19 +3290,19 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
               ] : isLoafTin ? [
                 ...(numItems>1 ? [{ bold: l === 'fr' ? `Divisez la pâte en ${numItems} pâtons de même poids.` : `Divide the dough into ${numItems} equal pieces.`, note: (t.raw('divide.loafTin.steps') as { bold: string; note: string }[])[0].note }] : []),
                 ...(t.raw('divide.loafTin.steps') as { bold: string; note: string }[]).slice(1),
-                ...(isTwoPhase ? [t.raw('divide.coverCold') as { bold: string; note: string }] : [t.raw('divide.coverRT') as { bold: string; note: string }]),
+                ...shapeCover(isTwoPhase),
               ] : [
                 // Boule / pain campagne / pain levain / sourdough
                 ...(numItems>1 ? [{ bold: l === 'fr' ? `Divisez la pâte en ${numItems} pâtons de même poids.` : `Divide the dough into ${numItems} equal pieces.`, note: (t.raw('divide.boule.steps') as { bold: string; note: string }[])[0].note }] : []),
                 ...(t.raw('divide.boule.steps') as { bold: string; note: string }[]).slice(1),
-                ...(isTwoPhase ? [t.raw('divide.coverCold') as { bold: string; note: string }] : [t.raw('divide.coverRT') as { bold: string; note: string }]),
+                ...shapeCover(isTwoPhase),
               ]} />
             ) : panGuide ? <Steps items={panGuide.shaping[l]} /> : (
               <>
                 <Steps items={[
                   { bold: l === 'fr' ? `${measure === 'noScale' ? 'Divisez la pâte' : 'Pesez la pâte puis divisez-la'} en ${numItems} pâtons de même poids${recipe?.totalDough ? ` (${displayWeight(Math.round(pieceWeightG(recipe.totalDough, numItems, recipe.wastePct)),u,l)} chacun ; le reste est pour le bol)` : ''}` : `${measure === 'noScale' ? 'Divide the dough' : 'Weigh dough and divide'} into ${numItems} equal pieces${recipe?.totalDough ? ` (${displayWeight(Math.round(pieceWeightG(recipe.totalDough, numItems, recipe.wastePct)),u,l)} each; the rest is for the bowl)` : ''}`, note: (t.raw('divide.pizza.steps') as { bold: string; note: string }[])[0].note },
                   ...(t.raw('divide.pizza.steps') as { bold: string; note: string }[]).slice(1),
-                  ...(isTwoPhase ? [t.raw('divide.coverCold') as { bold: string; note: string }] : [t.raw('divide.coverRT') as { bold: string; note: string }]),
+                  ...shapeCover(isTwoPhase),
                 ]} />
               </>
             )}
@@ -3215,7 +3421,7 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
             // A step that starts with a fridge exit is named by that action, in the bar, the list and the home rows
             // (20 Nov 2026 round 6, Maya and Thomas: "Next: Let the shaped dough rise" / "Apprêt 7h00" hid the take-out).
             : !isBread && isTwoPhase && !panGuide ? (l === 'fr' ? 'Sortir les pâtons' : 'Take the dough out of the fridge') : t('stepTitles.finalProof')}
-          passive action={hasCold} time={finalProofWindow(schedule, numItems).start}
+          passive action={hasCold} wait={!proofTakesOut} time={finalProofWindow(schedule, numItems).start}
           duration={finalProofWindow(schedule, numItems).hours}
           accent="#7A8C6E">
 
@@ -3230,7 +3436,7 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
           {schedule.fridgeRemovalArranged && schedule.coldRetard2End && <p style={{fontSize:14,color:D.smoke}}>{formatPlanTime(schedule.coldRetard2End, _fmtLocale)} · {l === 'fr' ? 'Sortie du réfrigérateur prévue' : 'Fridge removal arranged'}</p>}
 
           <Section icon="" title={t('sectionTitles.whatToDo')}>
-            {breadProtocol ? <Steps items={[...(styleKey === 'focaccia' && hasCold && isTwoPhase ? [{ bold: l === 'fr' ? 'Sortez la plaque du réfrigérateur.' : 'Take the tray out of the fridge.', note: '' }] : []), ...profileSteps(breadProtocol.proof[l])]} /> : isRye ? <Steps items={[
+            {breadProtocol ? <Steps items={[...(styleKey === 'focaccia' && hasCold && isTwoPhase ? [{ bold: l === 'fr' ? 'Sortez la plaque du réfrigérateur.' : 'Take the tray out of the fridge.', note: '' }] : []), ...(proofSplit ? [] : profileSteps(breadProtocol.proof[l]))]} /> : isRye ? <Steps items={[
               l === 'fr'
                 ? { bold: 'Laissez le pain dans son moule, couvert, à température ambiante', note: 'prêt quand la surface se couvre de fines fissures et que la pâte approche du bord du moule' }
                 : { bold: 'Leave the loaf in its tin, covered, at room temperature', note: 'ready when fine cracks cover the surface and the dough nears the rim of the tin' },
@@ -3253,7 +3459,8 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
               { bold: l === 'fr' ? (isBread && numItems===1 ? 'Laissez le pâton se détendre, couvert' : 'Laissez les pâtons se détendre, couverts') : 'Let the shaped dough relax, covered',
                 note: l === 'fr' ? 'à température ambiante, jusqu’à ce que la pâte soit souple et aérée' : 'at room temperature, until relaxed and airy' },
               // "After warmup" only when this step really follows a fridge exit.
-              finalRisePoke,
+              // Round 82: in the direct guide the poke test is the bake's readiness sign, on the bake's page.
+              ...(proofSplit ? [] : [finalRisePoke]),
               finalRisePreheat,
             ]} />}
           </Section>
@@ -3326,7 +3533,7 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
           : 'Keep the rounds covered while the pan heats. If a portion springs back, cover it for a few more minutes before continuing.'}]} />
       </StepCard>}
 
-      <StepCard number={n()} {...sc(false, 'cooking')} icon={<IconPreheat />} title={breadProtocol?.cooking === 'griddle' ? (l === 'fr' ? 'Chauffer la poêle' : 'Heat the griddle') : ovenBack ? ovenBackTitle(l === 'fr', ovenBack.after, { celsius: leanBake?.tempStaticC, max: !isBread && (ovenType ?? '').startsWith('home_oven') }, u) : t('stepTitles.preheatOven')}
+      <StepCard number={n()} {...sc(false, 'cooking')} quick icon={<IconPreheat />} title={breadProtocol?.cooking === 'griddle' ? (l === 'fr' ? 'Chauffer la poêle' : 'Heat the griddle') : ovenBack ? ovenBackTitle(l === 'fr', ovenBack.after, { celsius: leanBake?.tempStaticC, max: !isBread && (ovenType ?? '').startsWith('home_oven') }, u) : t('stepTitles.preheatOven')}
         overviewNote={preheatReason ?? undefined}
         time={ovenBack ? new Date(ovenBack.at) : schedule.preheatStart} duration={ovenBack ? (+schedule.bakeStart > ovenBack.at ? (+schedule.bakeStart - ovenBack.at) / 3600000 : undefined) : schedule.preheatStart && +schedule.bakeStart > +schedule.preheatStart ? (+schedule.bakeStart - +schedule.preheatStart) / 3600000 : undefined} accent={D.gold}>
         {lastTimeLine}
@@ -3421,6 +3628,7 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
       </StepCard>
 
       {hasPoachStep && <StepCard number={n()} {...sc(false, 'cooking')} icon={<IconPreheat />} title={l === 'fr' ? 'Pocher les bagels' : 'Poach the bagels'} time={schedule.poachStart} duration={(schedule.poachMinutes ?? 0) / 60}>
+        {proofReady}
         <Steps items={profileSteps(breadProtocol!.cookingSteps[l].slice(0,1))} />
         <p>{l === 'fr' ? 'Ce créneau comprend le pochage et la manipulation de toute la fournée. Gardez la plaque prête pour l’enfournement prévu.' : 'This window includes poaching and handling the whole batch. Have the tray ready for the planned oven time.'}</p>
       </StepCard>}
@@ -3428,6 +3636,9 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
       {/* ── STEP: Bake & Eat ─────────────────────────── */}
       <StepCard final={!isBread || servedWarm} number={n()} {...sc(false, 'cooking')} icon={<IconBake />} title={breadProtocol?.cooking === 'boil-bake' ? (hasPoachStep ? (l === 'fr' ? 'Cuire les bagels au four' : 'Bake the bagels') : (l === 'fr' ? 'Pocher puis cuire au four' : 'Poach, then bake')) : breadProtocol?.cooking === 'griddle' ? (l === 'fr' ? 'Cuire à la poêle' : 'Cook on the griddle') : isBread ? (l === 'fr' ? `Cuire ${breadNoun}` : `Bake ${breadNoun}`) : (l === 'fr' ? 'Cuire les pizzas' : 'Bake the pizzas')} time={schedule.bakeStart} until={isBread ? undefined : bakeEnd} duration={schedule.activeCookMinutes ? schedule.activeCookMinutes / 60 : undefined} accent="#5A9A50">
         {lastTimeLine}
+        {/* Round 82: the proof's readiness sign, on the page of the action that ends the proof ("Before baking: …"); the
+            bagels' proof ends at their poach, so theirs is on the poach. */}
+        {!hasPoachStep && proofReady}
         {/* Round 37 (D.md): a party's pace on the bake step itself, before any topping is picked ("Bake in waves of 6, about 12 min each"). */}
         {/* Round 65 (review 12): the pace line ends on when the last pizza comes out (from the bake time, or now once begun). */}
         {!isBread && (() => { const p = partyPacing([], ovenType, new Set(), numItems); if (!p) return null; const bakeAt = schedule?.bakeStart; const last = bakeAt ? formatClock(lastPizzaOut(p, bakeAt, Date.now()), l) : null;

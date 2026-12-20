@@ -12,7 +12,7 @@ import { useTranslations, useLocale } from 'next-intl';
 import type { User } from '@supabase/supabase-js';
 import StarterFeedStatus from '../components/StarterFeedStatus';
 import BakeStartStatus from '../components/BakeStartStatus';
-import {normalizeMixExecution, type MixExecution, type AcceptedPlan, normalizeAcceptedPlan, acceptedPlanMove, promptedPreparationAt, normalizeBakeExecution, normalizeStarterFeedRecords, overdueStarterFeed, shiftStarterPlanAfterFeed, recordedOnPlan, recordedYeastFits, type StarterFeedRecord, type BakeExecution} from '../utils/bakeExecution';
+import {normalizeMixExecution, type MixExecution, type AcceptedPlan, normalizeAcceptedPlan, acceptedPlanMove, promptedPreparationAt, normalizeBakeExecution, normalizeStarterFeedRecords, overdueStarterFeed, shiftStarterPlanAfterFeed, recordedOnPlan, RECORDED_ON_PLAN_MS, recordedYeastFits, type StarterFeedRecord, type BakeExecution} from '../utils/bakeExecution';
 import { YEAST_DOSE_B } from '../utils/yeastModel';
 import Header, { markPageBack } from '../components/Header';
 import { recipeWhyRows, neapolitanAdaptations } from '../utils/recipeWhy';
@@ -6694,11 +6694,20 @@ export default function Home() {
   const barEarly = (()=>{
     if(!barLineModel)return null;
     const now=Date.now();
-    const row=barLineModel.rows.find(r=>+r.at>now&&r.keys.some(k=>/^cold-(in|out)/.test(k)));
-    if(!row||!guideClock?.done?.some(t=>Math.abs(t-+row.at)<=15*60000))return null;
+    const cold=(r:{keys:string[]})=>r.keys.some(k=>/^cold-(in|out)/.test(k));
+    const ticked=(r:{at:Date})=>!!guideClock?.done?.some(t=>Math.abs(t-+r.at)<=15*60000);
+    // Round 82 (coordinator): the fridge step ticked once its time has passed reads "since" its recorded time too
+    // ("In the fridge since 10:45pm · out 5:15pm"); before its time, the plain rest state (below).
+    const ahead=barLineModel.rows.find(r=>+r.at>now&&cold(r));
+    const row=ahead&&ticked(ahead)?ahead:[...barLineModel.rows].reverse().find(r=>+r.at<=now&&cold(r)&&ticked(r));
+    if(!row||!guideClock)return null;
     const planned=Object.keys(guideClock.tickedAt??{}).map(Number).find(t=>Math.abs(t-+row.at)<=15*60000);
-    const since=planned!==undefined?guideClock.tickedAt![String(planned)]:undefined;
-    return {at:+row.at,since:since!==undefined&&since<=now?since:undefined};
+    const tapped=planned!==undefined?guideClock.tickedAt![String(planned)]:undefined;
+    // Round 82 (coordinator): one time for one fact. A tap within 15 minutes of the plan is recorded at the plan's time
+    // (owner's rule), as the step's own control says ("In fridge at 10:45pm"); a tap further off reads its own clock.
+    // Never "since" a time still ahead: until the recorded time has passed, the plain rest state ("In the fridge · out …").
+    if(tapped!==undefined&&planned!==undefined&&Math.abs(tapped-planned)<=RECORDED_ON_PLAN_MS){const at=Math.round(planned/900000)*900000;return {at:+row.at,since:at<=now?at:undefined};}
+    return {at:+row.at,since:tapped!==undefined&&tapped<=now?tapped:undefined};
   })();
   const barNowLine = (()=>{
     if(!barLineModel||!barNext||bakedDone)return null;

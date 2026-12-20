@@ -100,8 +100,12 @@ for(const lang of ['en','fr']){
    await page.reload();
    await toSection(page,L(/^Preparation/,/^Préparation/));
    // Open (the rise is the step the clock is on) its card says it; closed, its row says it.
-   const rise=page.locator('section[data-guide-step]:visible').filter({hasText:L('Let the dough rise','Pointage')}).first();
-   await expect(rise.getByText(L(/Ready when/,/Prête? quand/)).filter({visible:true}).first()).toBeVisible();
+   // Round 82: the rise is no page; its folds are pages and its readiness sign is on the page of the action that ends
+   // it ("Before shaping: …" / « Avant de façonner : … »), which the guide reaches by Next.
+   // Without folds the rise's whole card (its "Ready when") is shown on that page as one of its parts.
+   const ready=page.locator('section[data-guide-step]:visible').getByText(L(/Ready when|Before (shaping|the fridge): /,/Prête? quand|Avant (de façonner|le frigo)\u00a0: /)).filter({visible:true}).first();
+   for(let i=0;i<4&&!(await ready.count());i++)await page.locator('.bh-direct-bar [data-step-next]').tap();
+   await expect(ready).toBeVisible();
    // Round 78: Preparation is a direct guide (no closed rows): the rise is the page and its card says it.
   });
  });

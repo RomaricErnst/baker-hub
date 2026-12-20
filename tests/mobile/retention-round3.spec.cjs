@@ -137,13 +137,15 @@ test.describe('Maya, zero ticks',()=>{
   await resumeFromHome(page);
   await expect(bar(page)).toContainText('Now: Shaped dough into the fridge');
   const fridge=page.locator('section[data-guide-title="Shaped dough into the fridge"]');
-  await fridge.getByRole('checkbox',{name:'Step done',exact:true}).click();
+  // Round 82: the shaping and the fridge are one page (one kitchen visit); the fridge's own named control.
+  await fridge.getByRole('checkbox',{name:'Balls in the fridge',exact:true}).click();
   // 20 Nov 2026 round 6 (owner's decision D2): ticking a later step no longer ticks the mix, the rise and the
   // shaping ("says I folded when I didn't"); nothing is recorded for them.
   await expect(fridge).toHaveAttribute('data-guide-done','true');
   for(const title of ['Start Dough','Let the dough rise','Divide and shape into balls'])
    await expect(page.locator(`section[data-guide-title="${title}"]`)).not.toHaveAttribute('data-guide-done','true');
-  await expect(bar(page)).toContainText('Now: in the fridge · out at'); // round 43: where the dough is, then the take-out
+  // round 43: where the dough is, then the take-out. Round 82 (a): once the ticked fridge step's time has passed, the bar adds "since <time>".
+  await expect(bar(page)).toContainText(/Now: in the fridge( since [^·]+)? · out at/);
   expect((await stored(page)).execution).toBeFalsy();
  });
 });

@@ -45,9 +45,11 @@ for(const lang of ['en','fr']){
    await toBakeTime(page,fr);await generate(page,fr,'2026-12-05T19:30');
    await page.locator('[data-recipe-next]:visible').first().tap(); // round 76: the Recipe goes on to Preparation
    // Round 78: the fold times are on the rise's row of "All steps" (the overview); a row opens its step.
+   // Round 82: the rise is no page; each fold is a row and a page of its own, the first with the rise's instructions.
    await page.locator('section[data-direct-step]:visible [data-all-steps]').tap();
-   const bulkRow=page.getByRole('dialog').locator('[data-sheet-row]').filter({hasText:L(/Let the dough rise/,/Pointage/)}).first();
-   await expect(bulkRow.locator('[data-sheet-folds]')).toContainText(L('Fold','Rabat'));
+   // Coordinator (20 Dec): the rise's set-up (and its "Why" notes) is on the mix's page, so the chips are read there.
+   await expect(page.getByRole('dialog').locator('[data-sheet-row]').filter({hasText:L(/Fold 1/,/Rabat 1/)}).first()).toBeVisible();
+   const bulkRow=page.getByRole('dialog').locator('[data-sheet-row]').filter({hasText:L(/Start Dough/,/Pétrir/)}).first();
    await bulkRow.tap();
    const step=page.locator('section[data-guide-title]:visible').filter({has:page.locator('[data-step-footer]')}).first();
    const footer=step.locator('[data-step-footer]');

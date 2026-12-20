@@ -10,8 +10,10 @@ async function navigate(page,label){
 for(const scenario of [
  {style:'neapolitan',bread:false,total:2,oven:'pizza_oven',hours:24,weight:260},
  {style:'baguette',bread:true,total:3,oven:'standard_bread',hours:24,weight:250},
- {style:'bagel',bread:true,total:4,oven:'standard_bread',hours:6,weight:110},
- {style:'piadina',bread:true,total:2,oven:'griddle',hours:1,weight:140},
+ // Round 82 (one page per kitchen visit): the bagels' poach runs straight into their bake (one visit, 3 pages), and the
+ // piadina's griddle heats 5 min before cooking, the same quarter hour (one visit, 1 page).
+ {style:'bagel',bread:true,total:3,oven:'standard_bread',hours:6,weight:110},
+ {style:'piadina',bread:true,total:1,oven:'griddle',hours:1,weight:140},
 ])test(`${scenario.style}: cooking is one oven step per page (round 81)`,async({page})=>{
  await anonymous(page);
  const bake=new Date();bake.setDate(bake.getDate()+4);bake.setHours(18,0,0,0);

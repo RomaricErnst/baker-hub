@@ -103,7 +103,9 @@ for(const lang of ['en','fr']){
   await expect(mix.locator('[data-direct-when]')).toContainText(fr?/13h30 · 45 min/:/1:30pm · 45 min/);
   await page.locator('section[data-direct-step]:visible [data-all-steps]').tap();
   await expect(page.locator('[data-sheet-state="preview"]')).toHaveText(fr?/^Aperçu · début mer\. 13h30$/:/^Preview · starts Wed 1:30pm$/);
-  await expect(page.locator('[data-sheet-row]').nth(1)).toContainText(fr?/14h15/:/2:15pm/);
+  // Round 82: the rise (2:15pm, where the mix card ends) is no row of its own: its first fold is the next row; the
+  // mix's 45 min still end at 2:15pm on its own time line.
+  await expect(page.locator('[data-sheet-row]').nth(1)).toContainText(fr?/14h30 ?Rabat 1/:/2:30pm ?Fold 1/);
   await noOverflow(page);
  });
 }

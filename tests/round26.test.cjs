@@ -115,8 +115,11 @@ test('B1: late taps ask which; Step done sits at the top; early taps are kept', 
   assert.match(guide, /Fait à l’instant · /);
   // The open step's own "Step done", near the top; none in the bottom bar.
   // Round 46 (B): a step opened early keeps a plain tick (data-step-done-plain), waits have none.
-  assert.match(guide, /<label data-step-done data-step-done-plain=\{early \|\| undefined\} className="bh-step-done"/);
-  assert.equal((guide.match(/\{fr \? 'Étape faite' : 'Step done'\}/g) || []).length, 2, 'the held line and the top control');
+  // Round 82: the label also carries the named control of an action on a page of several (`data-action-done`).
+  assert.match(guide, /<label data-step-done data-step-done-plain=\{early \|\| undefined\} data-action-done=\{doneLabel \? title : undefined\} className="bh-step-done"/);
+  // Round 82: the top control reads its action's own name on a page of several ("Balls in the fridge"), else "Step done".
+  assert.equal((guide.match(/\{fr \? 'Étape faite' : 'Step done'\}/g) || []).length, 1, 'the held line');
+  assert.match(guide, /\{doneLabel \? \(done \? doneLabel\.done : doneLabel\.todo\) : fr \? 'Étape faite' : 'Step done'\}/);
   const layout = read('app/[locale]/layout.tsx');
   assert.match(layout, /data-early-family/);
   assert.match(read('app/components/OpeningChoices.tsx'), /data-early-family=\{choice\.type\}/);

@@ -28,11 +28,19 @@ const mayaStorage=(session=pizzaSession(),more={})=>({bh_session_v1:JSON.stringi
 const resumeOne=async page=>{await expect(page.locator('[data-live-bakes]')).toHaveCount(0);await page.getByRole('button',{name:/^(Resume|View ingredients) →$/}).tap();};
 test.use({timezoneId:'Asia/Singapore',locale:'en-SG'});
 
-/** Round 78: Preparation is a direct guide: a step is opened through "All steps" (or is already the page). */
+/** Round 78: Preparation is a direct guide: a step is opened through "All steps" (or is already the page). Round 82: a
+ *  page is one kitchen visit and can show several steps (the rise on the page of the action that ends it, the fridge on
+ *  the shaping's page), so the row is the page that shows the step: each row is tried until the step is on screen. */
 async function openStepTitled(page,title){
- if(await page.locator(`section[data-guide-title="${title}"]`).isVisible())return;
+ const shown=page.locator(`section[data-guide-title="${title}"]`);
+ if(await shown.isVisible())return;
+ const sheet=page.getByRole('dialog');
  await page.locator('section[data-direct-step]:visible [data-all-steps]').tap();
- await page.getByRole('dialog').locator('[data-sheet-row]').filter({hasText:title}).first().tap();
+ const rows=await sheet.locator('[data-sheet-row]').count();
+ const named=sheet.locator('[data-sheet-row]').filter({hasText:title});
+ if(await named.count()){await named.first().tap();if(await shown.isVisible())return;await page.locator('section[data-direct-step]:visible [data-all-steps]').tap();}
+ for(let i=0;i<rows;i++){await sheet.locator('[data-sheet-row]').nth(i).tap();if(await shown.isVisible())return;await page.locator('section[data-direct-step]:visible [data-all-steps]').tap();}
+ await page.keyboard.press('Escape');
 }
 
 test('EN: Step done moves the bar and Go to at once; the overview opens on the step the bar names; no step numbers; no under-bulk scare',async({page})=>{
@@ -45,9 +53,10 @@ test('EN: Step done moves the bar and Go to at once; the overview opens on the s
  await expect(bar(page)).toContainText('Now: Divide and shape into balls');
  const divide=page.locator('section[data-guide-title="Divide and shape into balls"]');
  // The step the bar names is the one open in the overview, not an older unticked one.
- await expect(divide.getByRole('checkbox',{name:'Step done',exact:true})).toBeVisible();
+ // Round 82: the shaping and the fridge are one page (one kitchen visit); each action has its own named control.
+ await expect(divide.getByRole('checkbox',{name:'Shaping done',exact:true})).toBeVisible();
  await expect(page.locator('section[data-guide-title="Let the dough rise"]').getByRole('checkbox')).toBeHidden();
- await divide.getByRole('checkbox',{name:'Step done',exact:true}).click();
+ await divide.getByRole('checkbox',{name:'Shaping done',exact:true}).click();
  await expect(divide).toHaveAttribute('data-guide-done','true');
  // No reload, no minute tick: the bar and the overview's button follow the tick.
  // Round 43: once the plan has started the bar says where the dough is and the next step ("Now: … at 7:30pm").
@@ -169,7 +178,8 @@ test.describe('two bakes',()=>{
   const bulk=page.locator(`section[data-guide-title="${nextAction}"]`);
   await page.waitForTimeout(500);
   await openStepTitled(page,nextAction);
-  await bulk.getByRole('checkbox',{name:'Étape faite',exact:true}).click();
+  // Round 82: on a page of several actions the control is named by its action (« Façonnage fait », « Pâtons au frigo »).
+  await bulk.locator('[data-step-done] input').click();
   // Round 50 (4): more than 30 minutes early the tick asks once.
   { const yes=bulk.locator('[data-early-tick-yes]'); if(await yes.count())await yes.click(); }
   await expect(bulk).toHaveAttribute('data-guide-done','true');

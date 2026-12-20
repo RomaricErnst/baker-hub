@@ -9,11 +9,19 @@ const H=3600000;
 const bar=page=>page.locator('.bh-bake-navigator').first();
 // R6_SHOTS=<dir> saves the moments as screenshots for review.
 const shot=async(page,name)=>{if(process.env.R6_SHOTS)await page.screenshot({path:`${process.env.R6_SHOTS}/${name}.png`,fullPage:true});};
-/** Round 78: Preparation is a direct guide: a step is opened through "All steps" (or is already the page). */
+/** Round 78: Preparation is a direct guide: a step is opened through "All steps" (or is already the page). Round 82: a
+ *  page is one kitchen visit and can show several steps (the rise on the page of the action that ends it, the fridge on
+ *  the shaping's page), so the row is the page that shows the step: each row is tried until the step is on screen. */
 async function openStepTitled(page,title){
- if(await page.locator(`section[data-guide-title="${title}"]`).isVisible())return;
+ const shown=page.locator(`section[data-guide-title="${title}"]`);
+ if(await shown.isVisible())return;
+ const sheet=page.getByRole('dialog');
  await page.locator('section[data-direct-step]:visible [data-all-steps]').tap();
- await page.getByRole('dialog').locator('[data-sheet-row]').filter({hasText:title}).first().tap();
+ const rows=await sheet.locator('[data-sheet-row]').count();
+ const named=sheet.locator('[data-sheet-row]').filter({hasText:title});
+ if(await named.count()){await named.first().tap();if(await shown.isVisible())return;await page.locator('section[data-direct-step]:visible [data-all-steps]').tap();}
+ for(let i=0;i<rows;i++){await sheet.locator('[data-sheet-row]').nth(i).tap();if(await shown.isVisible())return;await page.locator('section[data-direct-step]:visible [data-all-steps]').tap();}
+ await page.keyboard.press('Escape');
 }
 
 test.use({actionTimeout:20000,timezoneId:'Asia/Singapore',locale:'en-SG'});

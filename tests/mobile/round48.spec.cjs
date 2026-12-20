@@ -46,7 +46,8 @@ async function reopenAt(page,at,fr){
  if(!(await page.locator('section[data-direct-step]:visible').count()))await toSection(page,fr?/^Préparation/:/^Preparation/);
  await page.evaluate(()=>window.scrollTo(0,0));
 }
-const openStep=page=>page.locator('section[data-guide-phase="preparation"]:visible:has([id^="bake-step-"])');
+// Round 82: a page can hold several steps (one kitchen visit); the page is the section that carries its head.
+const openStep=page=>page.locator('section[data-guide-phase="preparation"][data-direct-step]:visible:has([id^="bake-step-"])');
 async function noOverflow(page){expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1)).toBe(true);}
 
 
@@ -83,10 +84,11 @@ for(const lang of ['en','fr']){
    await expect(openStep(page)).toHaveCount(1);
    const opened=await openStep(page).getAttribute('data-guide-title');
    expect(opened).toBe(L('Spread the dough in the tray','Étaler la pâte dans la plaque'));
-   // Round 78: the bar's brown button reads the next step in order ("Next step ›"), never the oven early.
+   // Round 82: the proof after spreading is a wait, shown on the spread page (no page of its own), so the spread page is
+   // Preparation's last page: its brown button is "Baking & serving →" (round 81), which starts nothing.
    const next=page.locator('.bh-direct-bar [data-step-next]');
-   await expect(next).toHaveCount(1);
-   await expect(page.locator('[data-direct-oven]:visible')).toHaveCount(0);
+   await expect(next).toHaveCount(0);
+   await expect(page.locator('[data-direct-oven]:visible')).toHaveCount(1);
    // 11: the tray and its oil on the spread step. 4: "Not yet" on the quarter grid.
    await expect(openStep(page).locator('[data-tray-size]')).toContainText(L(/^Tray about \d+ × \d+ cm \(\d+ × \d+ in\) · oil it with about \d tbsp olive oil/,/^Plaque d’environ \d+ × \d+ cm/));
    // Round 81: the countdown sits on the step's time line, which carries the quarter-grid time.
@@ -95,9 +97,9 @@ for(const lang of ['en','fr']){
    // the open card did nothing); once due it is that card's own "Step done".
    await reopenAt(page,SGT('2026-12-12T08:45'),fr);
    await expect(openStep(page)).toHaveAttribute('data-guide-title',opened);
-   // Round 65 (T1): within the hour the button still names it ("Go to: …", the tap scrolls to the open card).
-   await expect(next).toHaveCount(1);
-   await expect(page.locator('[data-direct-oven]:visible')).toHaveCount(0);
+   // Round 82: still Preparation's last page (the proof is shown on it).
+   await expect(next).toHaveCount(0);
+   await expect(page.locator('[data-direct-oven]:visible')).toHaveCount(1);
    await reopenAt(page,SGT('2026-12-12T09:16'),fr);
    await expect(openStep(page)).toHaveAttribute('data-guide-title',opened);
    // Round 78: due, the step says Now; its own Step done ticks it (the bar only moves between steps).
