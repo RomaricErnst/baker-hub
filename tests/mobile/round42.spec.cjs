@@ -54,18 +54,17 @@ for(const lang of ['en','fr']){
    const step=page.locator('section[data-guide-title]:visible').filter({has:page.locator('[data-step-footer]')}).first();
    const footer=step.locator('[data-step-footer]');
    await expect(footer).toHaveAttribute('role','group');
-   const why=footer.getByRole('button',{name:L('Why these steps','Pourquoi ces étapes'),exact:true});
+   // Round 84 (owner): no Why chip; its reasons are clauses of their lines.
+   await expect(footer.getByRole('button',{name:L('Why these steps','Pourquoi ces étapes'),exact:true})).toHaveCount(0);
    const tips=footer.getByRole('button',{name:L(/tips$/,/^Astuces/)});
    const ask=footer.getByRole('button',{name:L('Ask about this step','Poser une question sur cette étape'),exact:true});
-   await expect(why).toHaveText(L('Why','Pourquoi'));await expect(tips).toHaveText(L('Tips','Astuces'));await expect(ask).toHaveText(L('Ask','Demander'));
-   for(const c of [why,tips,ask]){expect((await c.boundingBox()).height).toBeGreaterThanOrEqual(44);await expect(c).toHaveAttribute('aria-pressed','false');}
+   await expect(tips).toHaveText(L('Tips','Astuces'));await expect(ask).toHaveText(L('Ask','Demander'));
+   for(const c of [tips,ask]){expect((await c.boundingBox()).height).toBeGreaterThanOrEqual(44);await expect(c).toHaveAttribute('aria-pressed','false');}
    await oneLine(footer.locator('button'));
    // While the step is open its header does not repeat the folds.
    await expect(step.locator('[data-guide-title] button, button').first()).not.toContainText(L('Fold 1 ·','Rabat 1 ·'));
-   await why.tap();await expect(why).toHaveAttribute('aria-pressed','true');
-   await expect(step.locator('[data-step-panel="why"]')).toBeVisible();
-   await tips.tap();await expect(why).toHaveAttribute('aria-pressed','false');
-   await expect(step.locator('[data-step-panel="why"]')).toBeHidden();await expect(step.locator('[data-step-panel="tips"]')).toBeVisible();
+   await tips.tap();await expect(tips).toHaveAttribute('aria-pressed','true');
+   await expect(step.locator('[data-step-panel="why"]')).toHaveCount(0);await expect(step.locator('[data-step-panel="tips"]')).toBeVisible();
    await ask.tap();await expect(step.locator('[data-step-panel="tips"]')).toBeHidden();
    await expect(step.locator('[data-step-ask] input, [data-step-ask] textarea').first()).toBeVisible();
    await noOverflow(page);

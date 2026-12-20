@@ -35,8 +35,9 @@ test('guide weights follow the unit system; small weights and metric text keep g
  assert.equal(guideWeightText('1.5 kg, 5 mm deep','imperial'),'1.5 kg, 5 mm deep');
  const pizza=guide('neapolitan','en',{numItems:4,weight:260,units:'imperial'}).text;
  assert.match(pizza,/9\.2 oz each/);
- assert.match(pizza,/Within ±0\.4 oz nobody will notice/);
- assert.match(pizza,/±0\.2 oz is invisible/);
+ // Round 84 (D2): one weight answer, a range around this bake's ball weight, in the reader's units.
+ assert.match(pizza,/For 9\.2 oz balls, aim for roughly 8\.8–9\.5 oz\./);
+ assert.doesNotMatch(pizza,/nobody will notice|is invisible/);
  assert.doesNotMatch(pizza,/\b260 g\b|±10 ?g|±5 g/);
  const brioche=guide('brioche','en',{numItems:2,weight:500,units:'imperial',oven:'standard_bread'}).text;
  assert.match(brioche,/2 pieces of 17\.6 oz/);

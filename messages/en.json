@@ -726,7 +726,7 @@
         },
         {
           "bold": "Place in fridge",
-          "note": "poolish ferments cold — slow and controlled"
+          "note": ""
         }
       ],
       "stepsRT": [
@@ -748,7 +748,7 @@
         },
         {
           "bold": "Leave at room temperature",
-          "note": "poolish ferments at room temp for this schedule"
+          "note": ""
         }
       ],
       "readyWhen": [
@@ -782,7 +782,7 @@
         },
         {
           "bold": "Refrigerate",
-          "note": "follow this cold-fermentation schedule"
+          "note": ""
         }
       ],
       "readyWhen": [
@@ -849,12 +849,12 @@
     "bulk": {
       "stepsBase": [
         {
-          "bold": "Transfer dough to a lightly oiled container with a lid",
-          "note": "a clear tub shows the rise"
+          "bold": "Transfer dough to a lightly oiled, clear container with a lid",
+          "note": ""
         },
         {
           "bold": "Mark the level with a rubber band",
-          "note": "the dough is ready when it has grown by half to three quarters"
+          "note": ""
         }
       ],
       "set1": {
@@ -897,7 +897,7 @@
       "steps": [
         {
           "bold": "Cover container tightly with cling film",
-          "note": "press to the surface — dough skin is the enemy"
+          "note": "press to the surface so no skin forms"
         },
         {
           "bold": "Place on a middle shelf at the back of the fridge",
@@ -1051,7 +1051,7 @@
         "steps": [
           {
             "bold": "Weigh dough and divide into equal pieces",
-            "note": "use a scale — eyeballing leads to uneven baking"
+            "note": "use a scale"
           },
           {
             "bold": "Pre-shape each piece into a rough round",
@@ -1077,7 +1077,7 @@
       },
       "coverRT": {
         "bold": "Cover and leave at room temperature",
-        "note": "final proof begins now"
+        "note": ""
       },
       "coverCold": {
         "bold": "Cover and put in the fridge until the time shown",
@@ -1092,7 +1092,7 @@
         },
         {
           "bold": "Stack in the fridge — back shelf",
-          "note": "temperature consistency is critical"
+          "note": "where the temperature is steadiest"
         }
       ],
       "watchFor": [
@@ -1108,7 +1108,7 @@
     "finalProof": {
       "removeFridge": {
         "bold": "Remove balls from fridge",
-        "note": "keep covered — resting relaxes the gluten; a long-fermented, supple dough can still be stretched while cool"
+        "note": "keep covered"
       },
       "alreadyShaped": {
         "bold": "Balls are already shaped",
@@ -1150,7 +1150,7 @@
           },
           {
             "bold": "Do not open the oven during preheat",
-            "note": "every opening loses 20–30°C"
+            "note": ""
           }
         ],
         "pitfalls": [
@@ -1170,11 +1170,11 @@
           },
           {
             "bold": "Set oven to max with fan",
-            "note": "as hot as your oven allows"
+            "note": ""
           },
           {
             "bold": "Do not open the oven during preheat",
-            "note": "every opening loses 20–30°C"
+            "note": ""
           }
         ],
         "pitfalls": [
@@ -1226,7 +1226,7 @@
         "steps": [
           {
             "bold": "Set oven to max with fan",
-            "note": "as hot as your oven allows"
+            "note": ""
           },
           {
             "bold": "Place an empty metal tray on the rack below",
@@ -1234,7 +1234,7 @@
           },
           {
             "bold": "Do not open during preheat",
-            "note": "every opening loses 20–30°C"
+            "note": ""
           }
         ],
         "pitfalls": [
@@ -1271,7 +1271,7 @@
           },
           {
             "bold": "Do not open lid during preheat",
-            "note": "electric ovens lose heat fast — keep closed until ready"
+            "note": "electric ovens lose heat fast"
           },
           {
             "bold": "Check stone temp with infrared thermometer",
@@ -1299,7 +1299,7 @@
           },
           {
             "bold": "Do not open during preheat",
-            "note": "every opening loses 20–30°C"
+            "note": ""
           }
         ],
         "pitfalls": [
@@ -1312,7 +1312,7 @@
         "steps": [
           {
             "bold": "Set oven to maximum temperature (usually 250–275 °C / 480–525 °F)",
-            "note": "as hot as it goes"
+            "note": ""
           },
           {
             "bold": "Preheat a baking sheet",
@@ -1351,7 +1351,7 @@
           },
           {
             "bold": "Move to a wire rack to cool",
-            "note": "crumb is still cooking from residual heat — cutting hot makes it gummy"
+            "note": ""
           }
         ],
         "watchFor": [
@@ -1390,7 +1390,7 @@
           },
           {
             "bold": "Move to a wire rack to cool",
-            "note": "cutting hot makes the crumb gummy"
+            "note": ""
           }
         ],
         "watchFor": [
@@ -1421,7 +1421,7 @@
           },
           {
             "bold": "Move to a wire rack to cool",
-            "note": "cutting hot makes the crumb gummy"
+            "note": ""
           }
         ],
         "pitfalls": [
@@ -1449,7 +1449,7 @@
           },
           {
             "bold": "Move to a wire rack to cool",
-            "note": "cutting hot makes the crumb gummy"
+            "note": ""
           }
         ],
         "pitfalls": [
@@ -1478,7 +1478,7 @@
           },
           {
             "bold": "Move to a wire rack to cool",
-            "note": "cutting hot makes the crumb gummy"
+            "note": ""
           }
         ],
         "pitfalls": [
@@ -1559,7 +1559,7 @@
           },
           {
             "bold": "Top quickly and launch onto hot stone",
-            "note": "confident single forward motion — hesitation causes sticking"
+            "note": "confident single forward motion"
           },
           {
             "bold": "With a steel: switch to grill/broil right after launch",

@@ -334,10 +334,10 @@ export const BREAD_PROTOCOLS: Record<keyof typeof BREAD_STYLE_DEFINITIONS | 'bri
     },
     "proof": {
       "en": [
-        "Cover; wait until visibly puffy and a gentle indentation returns slowly. Follow the dough, not only the clock."
+        "Cover; wait until visibly puffy and a gentle indentation returns slowly."
       ],
       "fr": [
-        "Couvrez ; attendez une pâte bien gonflée dont une légère empreinte revient lentement. Observez la pâte, pas seulement l’heure."
+        "Couvrez ; attendez une pâte bien gonflée dont une légère empreinte revient lentement."
       ]
     },
     "preheat": {

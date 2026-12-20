@@ -2,12 +2,14 @@ const {test}=require('node:test'),a=require('node:assert/strict'),fs=require('no
 function loadFaq(){const m={exports:{}};vm.runInNewContext(ts.transpileModule(fs.readFileSync('app/lib/guideFaq.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS}}).outputText,{module:m,exports:m.exports});return m.exports.GUIDE_FAQ;}
 test('approved FAQ corrections and new cooling/fold questions are bilingual',()=>{
  const faq=loadFaq();
- a.equal(faq.cool.length,2);a.equal(faq.fold.length,2);
+ // Round 84: the fridge-planning questions moved to How it works; cold keeps the skin answer only.
+ a.equal(faq.cool.length,2);a.equal(faq.fold.length,2);a.equal(faq.cold.length,1);
  for(const entries of Object.values(faq))for(const entry of entries)for(const language of ['en','fr'])a.ok(entry.q[language]&&entry.a[language]);
  a.match(faq.poolish.find(e=>/hold a ready/.test(e.q.en)).a.en,/warming it first is not always needed/);
  a.match(faq.mix.find(e=>/sticky/.test(e.q.en)).a.en,/either changes the recipe/);
- a.match(faq.cold.find(e=>/shorten or extend/.test(e.q.en)).a.en,/no single maximum/);
- a.match(faq.starter.find(e=>/^How do I know it is at peak/.test(e.q.en)).a.en,/float test alone cannot/);
+ a.ok(!faq.cold.some(e=>/shorten or extend/.test(e.q.en)));
+ // Round 84: "How do I know it is at peak?" repeated the feed's own instruction; the float-test answer stays.
+ a.match(faq.starter.find(e=>/float test reliable/.test(e.q.en)).a.en,/Indicative, not definitive/);
 });
 test('step visuals exist, preserve containment and exclude rye membrane test',()=>{
  const guide=fs.readFileSync('app/components/BakeGuide.tsx','utf8');
