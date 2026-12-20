@@ -61,7 +61,7 @@ test('2: one flour page: the baker\'s flours, then "Or choose another" with the 
     const t = text(html);
     assert.match(html, /data-flour-list/);
     assert.match(html, /data-flour-search-title/);
-    assert.ok(t.includes(fr ? 'Ou choisissez-en une autre' : 'Or choose another'));
+    assert.ok(t.includes(fr ? 'Remplacer le mélange' : 'Replace blend')); // round 86 (D): the heading by situation (a blend is selected)
     assert.ok(html.indexOf('data-flour-list') < html.indexOf('type="search"'), 'cards before the search');
     for (const gone of ['data-another-flour', 'data-make-blend', 'data-flour-now', 'data-flour-back', 'data-flour-page-title']) assert.ok(!html.includes(gone), gone);
     assert.ok(!t.includes(fr ? 'Votre farine pour l’instant' : 'Your flour now'));
@@ -79,11 +79,11 @@ test('2: one flour page: the baker\'s flours, then "Or choose another" with the 
     assert.ok(firstCard.indexOf('King Arthur Bread Flour') < firstCard.indexOf('Caputo Pizzeria'));
     // A first-timer: the search part alone, the style's default named once by its full name.
     const first = flourPage(locale, { blend: { flour1: 'pizza00', flour2: null, ratio1: 100 }, chosen: false, recent: [] });
-    assert.ok(!first.includes('data-flour-list') && !first.includes('data-flour-search-title'));
+    assert.ok(!first.includes('data-flour-list')); assert.ok(text(first).includes(fr ? 'Choisir une farine' : 'Choose flour')); // round 86 (D)
     assert.match(first, /type="search"/);
     assert.equal((first.match(/data-flour-default/g) || []).length, 1);
-    // The catalogue shows a few suggestions and "Show all flours".
-    assert.ok(text(html).includes(fr ? 'Afficher toutes les farines' : 'Show all flours'));
+    // The catalogue shows a few suggestions and "View all" on its heading (round 86, D; it was "Show all flours" under the list).
+    assert.ok(text(html).includes(fr ? 'Tout voir ›' : 'View all ›'));
   }
 });
 

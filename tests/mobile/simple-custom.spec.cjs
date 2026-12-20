@@ -64,7 +64,8 @@ for(const locale of ['fr','en']){
   await expect(flour.getByRole('heading',{name:'Suggestions',exact:true})).toBeVisible();
   const filters=flour.locator('details').filter({has:page.locator('summary').filter({hasText:fr?/^Filtres/:/^Filters/})});
   const summary=filters.locator('summary');
-  await expect.poll(()=>filters.evaluate(el=>el.getBoundingClientRect().bottom<=el.nextElementSibling.getBoundingClientRect().top)).toBe(true);
+  // Round 86 (D): Filters and "Enter manually" share one row (the link is its absolutely placed sibling); what follows is the row's next sibling.
+  await expect.poll(()=>filters.evaluate(el=>el.getBoundingClientRect().bottom<=el.parentElement.nextElementSibling.getBoundingClientRect().top)).toBe(true);
   await summary.tap();
   await filters.getByRole('combobox',{name:'Type',exact:true}).selectOption('bread_flour');
   await expect(flour.getByRole('heading',{name:/résultats?|results?/})).toBeVisible();

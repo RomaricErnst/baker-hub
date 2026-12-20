@@ -3,12 +3,13 @@ import { useState, useEffect, useRef } from 'react';
 import { useLocale } from 'next-intl';
 import { FLOUR_DATA, type FlourKey, type FlourBlend, type WSource, blendWIsApproximate, wIsStated as wIsStatedSource } from '../data';
 import FlourScan, {matchScannedFlour} from './FlourScan';
-import FlourCatalogueBrowser, {FlourProductButton, catalogueWSource, flourBehaviour, flourEngineW, flourNumbers} from './FlourCatalogueBrowser';
+import FlourCatalogueBrowser, {FlourProductButton, FlourDetailsButton, PackPhoto, catalogueWSource, flourBehaviour, flourEngineW, flourNumbers} from './FlourCatalogueBrowser';
 import { blendSuggestions } from '../lib/blendSuggestions';
 import { archivedBlendSelections } from '../lib/flourRecovery';
 import { FLOUR_DB, type FlourEntry } from '@/lib/flourDatabase';
 import { strengthVsStyle, LONG_COLD_H } from '../utils/flourFit';
 import UnitInput from './UnitInput';
+import FitLine from './FitLine';
 import { recommendedFlourName } from '../lib/flourGuidance';
 import { prefersBroiler } from '../utils/ovenWords';
 import { formatPercent, usReader, ukReader, canadaReader } from '../utils/units';
@@ -232,6 +233,10 @@ interface FlourPickerProps {
   /** Round 58: sets the plan's fridge time (the strong-flour line's way to 48 h); absent where fridge time is not offered. */
   onFridgeTime?: (h: number) => void;
   fridgeTimeH?: number;
+  /** Round 86 (B): the selection a catalogue tap, a scan match, a hand entry or another of the baker's flours replaced,
+   *  kept by the page until the baker commits (leaves the step forward, Update recipe, or makes a new blend). */
+  restore?: FlourBlend | null;
+  onRestoreChange?: (blend: FlourBlend | null) => void;
 }
 
 // ── Main component ────────────────────────────────
@@ -499,10 +504,11 @@ function computeBlendW(b: FlourBlend): number | null {
   if (w1 == null || w2 == null || w3 == null) return null;
   return Math.round((w1 * p1 + (w2 ?? 0) * p2 + (w3 ?? 0) * p3) / 100);
 }
-/** One of the baker's flours: every component and its share is on the card, with a small bar (a blend is never hidden). */
-function FlourCard({ blend, locale, tag, sub, selected, onPick, onChangeBlend }: {
+/** One of the baker's flours: every component and its share is on the card, with a small bar (a blend is never hidden).
+ *  Round 86 (D): the selected bag carries its pack photo (only a real pack image) and Details beside its name. */
+function FlourCard({ blend, locale, tag, sub, selected, onPick, onChangeBlend, entry, onChooseW, recipeHydration }: {
   blend: FlourBlend; locale: string; tag: string | null; sub: string | null; selected: boolean;
-  onPick?: () => void; onChangeBlend?: () => void;
+  onPick?: () => void; onChangeBlend?: () => void; entry?: FlourEntry; onChooseW?: (w: number) => void; recipeHydration?: number | null;
 }) {
   const isBlend = !!blend.flour2;
   const fr = locale === 'fr';
@@ -510,13 +516,17 @@ function FlourCard({ blend, locale, tag, sub, selected, onPick, onChangeBlend }:
   const name = parts.length > 1 ? blendTitle(parts.map(p => p.name)) : parts[0]?.name ?? '';
   const pct = (v: number) => formatPercent(v, fr ? 'fr' : 'en');
   const label = parts.length > 1 ? `${parts.map(p => `${p.name} ${pct(p.pct)}`).join(', ')}` : name;
+  const photo = !isBlend && entry?.bagImage ? entry : undefined;
   return <div data-flour-card data-selected={selected ? 'true' : 'false'} style={{ border: selected ? '2px solid var(--terra)' : '1px solid var(--border)', borderRadius: 16, background: selected ? '#F6EEE2' : 'var(--warm)', overflow: 'hidden' }}>
+    <div style={{ display: 'flex', alignItems: 'center', paddingRight: !isBlend && entry ? 8 : 0 }}>
     <button type="button" role={onPick ? 'radio' : undefined} aria-checked={onPick ? selected : undefined} aria-label={[tag, label, sub].filter(Boolean).join(' · ')} onClick={onPick} disabled={!onPick}
-      style={{ display: 'block', width: '100%', textAlign: 'left', padding: '12px 14px', minHeight: 64, border: 0, background: 'transparent', color: 'var(--char)', cursor: 'pointer', fontFamily: 'var(--font-ui)' }}>
+      style={{ display: 'flex', alignItems: 'center', gap: 12, flex: 1, minWidth: 0, textAlign: 'left', padding: '12px 14px', minHeight: 64, border: 0, background: 'transparent', color: 'var(--char)', cursor: 'pointer', fontFamily: 'var(--font-ui)' }}>
+      {photo && <PackPhoto entry={photo} />}
+      <span style={{ display: 'block', flex: 1, minWidth: 0 }}>
       {tag && <span data-flour-tag style={{ display: 'inline-block', fontSize: 13, fontWeight: 600, color: 'var(--terra)', background: 'var(--cream)', borderRadius: 20, padding: '3px 10px', marginBottom: 6 }}>{tag}</span>}
       <span style={{ display: 'flex', alignItems: 'flex-start', gap: 8 }}>
         <strong style={{ flex: 1, minWidth: 0, fontSize: 16, lineHeight: 1.3 }}>{name}</strong>
-        {selected && <span aria-hidden style={{ color: 'var(--terra)', fontSize: 18, lineHeight: 1 }}>✓</span>}
+        {selected && !entry && <span aria-hidden style={{ color: 'var(--terra)', fontSize: 18, lineHeight: 1 }}>✓</span>}
       </span>
       {sub && <span style={{ display: 'block', marginTop: 3, fontSize: 14, color: 'var(--smoke)' }}>{sub}</span>}
       {parts.length > 1 && <span aria-hidden style={{ display: 'block', marginTop: 8 }}>
@@ -530,11 +540,14 @@ function FlourCard({ blend, locale, tag, sub, selected, onPick, onChangeBlend }:
           </span>)}
         </span>
       </span>}
+      </span>
     </button>
+    {!isBlend && entry && <FlourDetailsButton entry={entry} current={selected} onChoose={onPick ?? (() => {})} onChooseW={onChooseW} recipeHydration={recipeHydration} />}
+    </div>
     {onChangeBlend && <div style={{ borderTop: '1px solid var(--border)', padding: '0 14px', display: 'flex', gap: 20 }}>
       {/* Round 51 (2): the ticked card opens the blend editor: "Blend with another flour" for one flour, "Change the
           blend" for a blend (the page's "Make a blend with X" button is gone). */}
-      <button type="button" data-change-blend={isBlend ? 'change' : 'start'} onClick={onChangeBlend} style={{ minHeight: 44, padding: '8px 0', border: 0, background: 'transparent', color: 'var(--terra)', fontSize: 15, fontWeight: 600, cursor: 'pointer' }}>{isBlend ? (fr ? 'Modifier le mélange' : 'Change the blend') : (fr ? 'Mélanger avec une autre farine' : 'Blend with another flour')}</button>
+      <button type="button" data-change-blend={isBlend ? 'change' : 'start'} onClick={onChangeBlend} style={{ flex: 1, display: 'flex', justifyContent: 'space-between', alignItems: 'center', minHeight: 44, padding: '8px 0', border: 0, background: 'transparent', color: 'var(--terra)', fontSize: 15, fontWeight: 600, cursor: 'pointer', textAlign: 'left' }}>{isBlend ? (fr ? 'Modifier le mélange' : 'Change the blend') : (fr ? 'Mélanger avec une autre farine' : 'Blend with another flour')}<span aria-hidden className="bh-row-chevron" /></button>
     </div>}
   </div>;
 }
@@ -561,13 +574,38 @@ function entryForThird(blend: FlourBlend): FlourEntry | null {
   };
 }
 /** Round 46 (A): a flour chosen from the catalogue is that flour alone; a blend is made on its own page. */
+/** Round 86 (B): two selections are the same when every stored field is (components, shares, W and its source,
+ *  hand-entered values); fields left undefined do not count. */
+export function sameBlend(a: FlourBlend, b: FlourBlend): boolean {
+  const norm = (x: FlourBlend) => JSON.stringify(Object.keys(x).sort().filter(k => (x as unknown as Record<string, unknown>)[k] !== undefined && (x as unknown as Record<string, unknown>)[k] !== null).map(k => [k, (x as unknown as Record<string, unknown>)[k]]));
+  return norm(a) === norm(b);
+}
+/** Round 86 (B): what the restore row keeps after `current` is replaced by `next`: the first deliberate selection
+ *  replaced (the original survives bag A then bag B), nothing for a suggested default or an edit of the same flours,
+ *  and nothing once the baker is back on the kept selection. Returns `kept` itself when it does not change. */
+export function keptSelection(current: FlourBlend, next: FlourBlend, kept: FlourBlend | null, deliberate: boolean): FlourBlend | null {
+  if (kept) return sameBlend(next, kept) ? null : kept;
+  if (!deliberate || flourKey(next) === flourKey(current)) return kept;
+  return JSON.parse(JSON.stringify(current)) as FlourBlend;
+}
+/** Round 86 (B): the restore row's wordings, fullest first: "Restore Nuvola 85% + Manitoba Oro 15%", then "Restore
+ *  blend 85/15"; one flour, "Restore Caputo Nuvola". */
+export function restoreLabels(b: FlourBlend, locale: string): string[] {
+  const fr = locale === 'fr';
+  const parts = blendParts(b, locale);
+  const verb = fr ? 'Rétablir' : 'Restore';
+  if (parts.length < 2) return [`${verb} ${parts[0]?.name ?? ''}`];
+  const names = blendTitle(parts.map(p => p.name)).split(' + ');
+  const pct = (v: number) => formatPercent(v, fr ? 'fr' : 'en');
+  return [`${verb} ${names.map((n, i) => `${n} ${pct(parts[i].pct)}`).join(' + ')}`, `${verb} ${fr ? 'le mélange' : 'blend'} ${parts.map(p => Math.round(p.pct)).join('/')}`];
+}
 function singleFlour<T extends FlourBlend>(b: T): T {
   if (!b.flour2 && !b.flour3) return b;
   return {...b, flour2: null, ratio1: 100, ratio2: undefined, flour3: null, w2: undefined, w3: undefined, w2Source: undefined, w3Source: undefined,
     customFlour2Name: undefined, customFlour3Name: undefined, manualFlour2: undefined, manualFlour3: undefined};
 }
 
-export default function FlourPicker({ blend, onBlendChange, bakeType = 'pizza', mode = 'custom', styleKey, onManualEntryChange, recent = [], chosen = false, initialView = null, onViewChange, planColdH = null, planSummary = null, recipeHydration = null, onFridgeTime, fridgeTimeH }: FlourPickerProps & {
+export default function FlourPicker({ blend, onBlendChange, bakeType = 'pizza', mode = 'custom', styleKey, onManualEntryChange, recent = [], chosen = false, initialView = null, onViewChange, planColdH = null, planSummary = null, recipeHydration = null, onFridgeTime, fridgeTimeH, restore = null, onRestoreChange }: FlourPickerProps & {
   /** Round 47 (5): the page the baker was on (their flours, the catalogue, the blend), so Resume returns there. */
   initialView?: 'list' | 'catalogue' | 'blend' | null; onViewChange?: (view: 'list' | 'catalogue' | 'blend' | null) => void }) {
   // Accordion
@@ -739,6 +777,8 @@ export default function FlourPicker({ blend, onBlendChange, bakeType = 'pizza', 
 
   function assignBlendFlour(entry: FlourEntry, key: FlourKey, label: string, r1ForSlot2 = 85, source?: WSource) {
     setUnmatchedScan(null);
+    // Round 86 (B): making a new blend commits: the kept selection goes.
+    if (blendSlot !== 1) onRestoreChange?.(null);
     // Same rule for additions: default to what the database says it knows.
     source = source ?? catalogueWSource(entry);
     const manualMetadata = entry.id.startsWith('manual-') ? {type:key, ...(entry.protein == null ? {} : {protein:entry.protein,proteinSource:'manual' as const})} : undefined;
@@ -759,10 +799,34 @@ export default function FlourPicker({ blend, onBlendChange, bakeType = 'pizza', 
     setBlendShowFullSearch(false); setBlendSearchQuery(''); setBlendRoad(null);
   }
 
+  // Round 86 (B): a replacement keeps what it replaced, once: comparing bag A then bag B still restores the ORIGINAL
+  // selection (only a deliberate one: a suggested default is not kept). A change that keeps the same flours (an exact W
+  // typed for the selected bag) is an edit, not a replacement. Landing back on the kept selection drops the row.
+  const [tapped, setTapped] = useState(false);
+  // When the page opened: a bake before it has happened ("Last time"); one after is still to come.
+  const [now] = useState(() => Date.now());
+  function replaceWith(next: FlourBlend) {
+    const kept = keptSelection(blend, next, restore, chosen || !!blend.brandProduct);
+    if (kept !== restore) onRestoreChange?.(kept);
+    setTapped(true);
+    onBlendChange(next);
+  }
+  function restoreSelection() {
+    if (!restore) return;
+    const next = JSON.parse(JSON.stringify(restore)) as FlourBlend;
+    setBlendSelectedF2(entryForSecond(next)); setBlendSelectedF3(entryForThird(next)); setBlendSlot(2);
+    setBlendRatio(next.flour2 && next.ratio1 < 100 ? next.ratio1 : 85); setBlendRatio2(next.ratio2 ?? 10);
+    setScanCandidate(null); setUnmatchedScan(null); setRoad(null);
+    onRestoreChange?.(null); setTapped(true);
+    onBlendChange(next);
+  }
+  // Round 86 (B): a scan whose reading is not confident shows its candidate before anything is replaced.
+  const [scanCandidate, setScanCandidate] = useState<FlourEntry | null>(null);
+
   function selectDBEntry(f: FlourEntry, statedW?: number) {
-    setUnmatchedScan(null); setRoad(null);
+    setUnmatchedScan(null); setRoad(null); setScanCandidate(null);
     const autoTile: FlourKey = flourBehaviour(f);
-    onBlendChange(singleFlour({
+    replaceWith(singleFlour({
       ...blend,
       flour1: autoTile,
       flour2: blend.flour2,
@@ -876,7 +940,7 @@ export default function FlourPicker({ blend, onBlendChange, bakeType = 'pizza', 
     const next = JSON.parse(JSON.stringify(r.blend)) as FlourBlend;
     setBlendSelectedF2(entryForSecond(next)); setBlendSelectedF3(entryForThird(next));
     setBlendRatio(next.flour2 && next.ratio1 < 100 ? next.ratio1 : 85); setBlendRatio2(next.ratio2 ?? 10);
-    onBlendChange(next);
+    replaceWith(next);
   }
   const currentKey = chosen || blend.brandProduct ? flourKey(blend) : null;
   const inRecent = !!currentKey && recent.some(r => r.key === currentKey);
@@ -898,22 +962,42 @@ export default function FlourPicker({ blend, onBlendChange, bakeType = 'pizza', 
     return bits.length ? bits.join(' · ') : null;
   }
   function renderList() {
+    // Round 86 (B): "Selected" after a tap; "Last time" only for a bake that has happened ("From another bake" for one
+    // still to come); the selected bag shows its photo and Details; the replaced selection waits under it.
+    const selectedTag = isFr ? 'Sélectionnée' : 'Selected';
     const cards: { key: string; blend: FlourBlend; tag: string | null; sub: string | null; selected: boolean; recent?: RecentFlour }[] = [];
-    if (currentKey && !inRecent && (chosen || blend.brandProduct)) cards.push({ key: 'current', blend, tag: recent.length ? (isFr ? 'Cette fournée' : 'This bake') : null, sub: flourDetail(blend), selected: true });
-    recent.forEach((r, i) => cards.push({
-      key: r.key, blend: r.blend, recent: r, selected: r.key === currentKey,
-      tag: i === 0 ? `${isFr ? 'La dernière fois' : 'Last time'} · ${flourDay(r.last, locale)}` : null,
-      sub: i === 0 ? (r.key === currentKey ? flourDetail(blend) : null)
-        : r.uses > 1 ? (isFr ? `Utilisée ${r.uses} fois · dernière le ${flourDate(r.last, locale)}` : `Used ${r.uses} times · last ${flourDate(r.last, locale)}`)
-        : (isFr ? `Utilisée le ${flourDate(r.last, locale)}` : `Used ${flourDate(r.last, locale)}`),
-    }));
+    if (currentKey && !inRecent && (chosen || blend.brandProduct)) cards.push({ key: 'current', blend, tag: selectedTag, sub: flourDetail(blend), selected: true });
+    recent.forEach((r, i) => {
+      const past = r.last <= now;
+      const history = past ? `${isFr ? 'La dernière fois' : 'Last time'} · ${flourDay(r.last, locale)}` : (isFr ? 'D’une autre fournée' : 'From another bake');
+      const selected = r.key === currentKey;
+      cards.push({
+        key: r.key, blend: r.blend, recent: r, selected,
+        tag: selected && tapped ? selectedTag : i === 0 ? history : null,
+        sub: selected ? flourDetail(blend)
+          : i === 0 ? null
+          : !past ? (isFr ? 'D’une autre fournée' : 'From another bake')
+          : r.uses > 1 ? (isFr ? `Utilisée ${r.uses} fois · dernière le ${flourDate(r.last, locale)}` : `Used ${r.uses} times · last ${flourDate(r.last, locale)}`)
+          : (isFr ? `Utilisée le ${flourDate(r.last, locale)}` : `Used ${flourDate(r.last, locale)}`),
+      });
+    });
+    const restoreShown = restore && !sameBlend(restore, blend) ? restore : null;
     if (!cards.length) return null;
-    return <section data-flour-list aria-labelledby="bh-flour-list-title">
-      <h3 id="bh-flour-list-title" data-recent-title style={PAGE_TITLE}>{title}</h3>
-      <div role="radiogroup" aria-labelledby="bh-flour-list-title" style={{display:'grid',gap:10}}>
-        {cards.map(card => <FlourCard key={card.key} blend={card.blend} locale={locale} tag={card.tag} sub={card.sub} selected={card.selected}
+    const listLabel = recent.length && styleKey ? recentFloursTitle(styleKey, locale) : (isFr ? 'Votre farine' : 'Your flour');
+    return <section data-flour-list aria-labelledby={recent.length ? 'bh-flour-list-title' : undefined} aria-label={recent.length ? undefined : listLabel}>
+      {recent.length > 0 && <h3 id="bh-flour-list-title" data-recent-title style={PAGE_TITLE}>{title}</h3>}
+      <div role="radiogroup" aria-label={listLabel} style={{display:'grid',gridTemplateColumns:'minmax(0,1fr)',gap:10}}>
+        {cards.map(card => <div key={card.key} style={{minWidth:0}}><FlourCard blend={card.blend} locale={locale} tag={card.tag} sub={card.sub} selected={card.selected}
           onPick={() => card.recent ? pickRecent(card.recent) : undefined}
-          onChangeBlend={card.selected && !!blend.brandProduct ? openBlendPage : undefined} />)}
+          entry={card.selected && !card.blend.flour2 ? chosenEntry : undefined}
+          onChooseW={card.selected && chosenEntry ? (w => selectDBEntry(chosenEntry, w)) : undefined}
+          recipeHydration={recipeHydration}
+          onChangeBlend={card.selected && !!blend.brandProduct ? openBlendPage : undefined} />
+          {card.selected && restoreShown && <button type="button" data-flour-restore onClick={restoreSelection}
+            style={{ display: 'flex', alignItems: 'center', gap: 8, width: '100%', minHeight: 44, margin: '4px 0 0', padding: '8px 2px', border: 0, borderBottom: '1px solid var(--border)', background: 'transparent', color: 'var(--terra)', fontSize: 15, fontWeight: 600, textAlign: 'left', cursor: 'pointer', fontFamily: 'var(--font-ui)' }}>
+            <FitLine as="span" style={{ flex: 1, minWidth: 0 }} spoken={restoreLabels(restoreShown, locale)[0]} variants={restoreLabels(restoreShown, locale)} />
+            <span aria-hidden className="bh-row-chevron" /></button>}
+        </div>)}
       </div>
       {strengthNote()}
     </section>;
@@ -957,8 +1041,16 @@ export default function FlourPicker({ blend, onBlendChange, bakeType = 'pizza', 
   const listShown = listAvailable && (recent.length > 0 || chosen || !!blend.brandProduct);
   // Round 61 (item 19, Sam: Simple's New York recipe read "Strong bread flour" and Custom's flour page "Pizza flour 00"): the
   // default named here is the one the recipe and the shopping list name for the style.
-  const defaultName = !listShown && !chosen && !blend.brandProduct && !(styleKey && STARTING_BLEND_TEXT[styleKey])
+  // Round 86 (B): the unnamed default this bake uses is said, "Suggested", with or without the baker's own flours above
+  // (beside them the page used to name no flour at all).
+  const defaultName = !chosen && !blend.brandProduct && !(styleKey && STARTING_BLEND_TEXT[styleKey])
     ? (styleKey ? recommendedFlourName(styleKey, locale, prefersBroiler()) : blendParts(blend, locale).map(p => p.name).join(' + ')) : '';
+  // Round 86 (D): the search's heading says what a pick does here.
+  const selectionShown = chosen || !!blend.brandProduct;
+  const searchHeading = !selectionShown ? (isFr ? 'Choisir une farine' : 'Choose flour') : blend.flour2 ? (isFr ? 'Remplacer le mélange' : 'Replace blend') : (isFr ? 'Changer de farine' : 'Change flour');
+  const blendSearchHeading = blendSlot === 3 && !blend.flour3 ? (isFr ? 'Ajouter une troisième farine' : 'Add a third flour')
+    : blendSlot === 2 && !blend.flour2 ? (isFr ? 'Ajouter une deuxième farine' : 'Add a second flour')
+    : (isFr ? 'Changer de farine' : 'Change flour');
   return (
     <div ref={selectionRef} data-flour-view={shownView}>
       {styleKey && STARTING_BLEND_TEXT[styleKey] && <p style={{fontSize:14,lineHeight:1.5,marginBottom:12}}>{STARTING_BLEND_TEXT[styleKey][isFr?'fr':'en']}</p>}
@@ -969,15 +1061,20 @@ export default function FlourPicker({ blend, onBlendChange, bakeType = 'pizza', 
           the rise chips and a few suggestions. A scan or a flour typed by hand opens in place of both. */}
       {shownView === 'list' && <>
         <div hidden={road === 'scan' || road === 'type'}>{renderList()}</div>
-        <section ref={flourSearchRef} data-flour-search aria-labelledby={listShown ? 'bh-flour-search-title' : undefined} hidden={road === 'scan' || road === 'type'} style={{marginTop: listShown ? 24 : 0}}>
-        {/* The step's own title asks the question; the second part has its heading only beside the baker's flours. */}
-        {listShown && <h3 id="bh-flour-search-title" data-flour-search-title style={PAGE_TITLE}>{isFr ? 'Ou choisissez-en une autre' : 'Or choose another'}</h3>}
-        {defaultName && <p data-flour-default style={{fontSize:15,margin:'0 0 12px',color:'var(--ash)'}}>{isFr ? 'Par défaut pour ce style : ' : 'The default for this style: '}<strong style={{color:'var(--char)'}}>{defaultName}</strong></p>}
-        <FlourCatalogueBrowser shownAbove={recent.map(r=>r.blend.flour2?'':(r.blend.brandProduct??'')).filter(Boolean)} riseChips band={riseBandChosen} onBandChange={setRiseBandChosen} planBand={planBand} planSummary={planSummary} planColdH={planColdH} selectedName={blend.flour2?undefined:blend.brandProduct} recipeHydration={recipeHydration} styleKey={styleKey ?? undefined} onChoose={f=>selectDBEntry(f)} onChooseW={(f,w)=>selectDBEntry(f,w)} recommendedIds={[...localIds, ...(bakeType === 'bread' ? (BREAD_FAV_BY_STYLE[styleKey ?? ''] ?? BREAD_FAV_BY_STYLE.pain_campagne) : (PIZZA_FAV_BY_STYLE[styleKey ?? ''] ?? CROWD_FAV_IDS))].filter((id, i, all) => all.indexOf(id) === i)} onGeneric={openManualFlour} onScan={()=>setRoad(road==='scan'?null:'scan')}/>
+        {/* Round 86 (B): a low-confidence scan shows its candidate; nothing is replaced until the baker taps it. */}
+        {scanCandidate && <section data-scan-candidate aria-labelledby="bh-scan-candidate" style={{margin:'0 0 16px',padding:'10px 12px 4px',border:'1px solid var(--border)',borderRadius:12}}>
+          <h3 id="bh-scan-candidate" style={{...PAGE_TITLE,margin:'0 0 2px'}}>{isFr ? 'Est-ce votre farine ?'.replace(' ?', '\u202f?') : 'Is this your flour?'}</h3>
+          <p style={{margin:'0 0 4px',fontSize:14,color:'var(--ash)'}}>{isFr ? 'La photo n’était pas assez nette pour en être sûr.' : 'The photo was not clear enough to be sure.'}</p>
+          <FlourProductButton entry={scanCandidate} onChoose={() => selectDBEntry(scanCandidate)} onChooseW={w => selectDBEntry(scanCandidate, w)} recipeHydration={recipeHydration} />
+          <button type="button" data-scan-candidate-no onClick={() => setScanCandidate(null)} style={{minHeight:44,padding:'8px 0',border:0,background:'transparent',color:'var(--terra)',fontSize:15,cursor:'pointer'}}>{isFr ? 'Ce n’est pas la mienne' : 'Not this one'}</button>
+        </section>}
+        <section ref={flourSearchRef} data-flour-search aria-labelledby="bh-flour-search-title" hidden={road === 'scan' || road === 'type'} style={{marginTop: listShown ? 20 : 0}}>
+        {defaultName && <p data-flour-default style={{fontSize:15,margin:'0 0 14px',color:'var(--ash)'}}><span data-flour-tag style={{display:'inline-block',fontSize:13,fontWeight:600,color:'var(--terra)',background:'var(--cream)',borderRadius:20,padding:'3px 10px',marginRight:8}}>{isFr ? 'Suggérée' : 'Suggested'}</span><strong style={{color:'var(--char)'}}>{defaultName}</strong></p>}
+        <FlourCatalogueBrowser heading={searchHeading} hasSelection={selectionShown} selectedId={blend.flour2 ? undefined : chosenEntry?.id} shownAbove={recent.map(r=>r.blend.flour2?'':(r.blend.brandProduct??'')).filter(Boolean)} riseChips band={riseBandChosen} onBandChange={setRiseBandChosen} planBand={planBand} planSummary={planSummary} planColdH={planColdH} recipeHydration={recipeHydration} styleKey={styleKey ?? undefined} onChoose={f=>selectDBEntry(f)} onChooseW={(f,w)=>selectDBEntry(f,w)} recommendedIds={[...localIds, ...(bakeType === 'bread' ? (BREAD_FAV_BY_STYLE[styleKey ?? ''] ?? BREAD_FAV_BY_STYLE.pain_campagne) : (PIZZA_FAV_BY_STYLE[styleKey ?? ''] ?? CROWD_FAV_IDS))].filter((id, i, all) => all.indexOf(id) === i)} onGeneric={openManualFlour} onScan={()=>setRoad(road==='scan'?null:'scan')}/>
         </section>
         {(road === 'scan' || road === 'type') && <div ref={flourRoadRef} tabIndex={-1} aria-label={road === 'scan' ? (isFr ? 'Scanner une farine' : 'Scan a flour') : (isFr ? 'Choisir un type de farine' : 'Choose a flour type')}>
           {road === 'type' && <button type="button" onClick={()=>{setRoad(null);setUnmatchedScan(null);}} style={{minHeight:44,padding:'8px 0',border:0,background:'transparent',fontSize:16,color:'var(--terra)',cursor:'pointer'}}>{isFr ? '← Retour à la recherche de farine' : '← Back to flour search'}</button>}
-        {road==='scan'&&<FlourScan onResult={result=>{const match=matchScannedFlour(result.name);if(match){selectDBEntry(match);}else{setUnmatchedScan(result.name);setManualName(result.name);setManualType(blend.flour1 ?? 'pizza00');fromScan(result);setRoad('type');}}} onCancel={()=>{setRoad(null);setUnmatchedScan(null);}}/>}
+        {road==='scan'&&<FlourScan onResult={result=>{const match=matchScannedFlour(result.name);if(match&&result.confidence==='low'){setScanCandidate(match);setRoad(null);}else if(match){selectDBEntry(match);}else{setUnmatchedScan(result.name);setManualName(result.name);setManualType(blend.flour1 ?? 'pizza00');fromScan(result);setRoad('type');}}} onCancel={()=>{setRoad(null);setUnmatchedScan(null);}}/>}
         {road==='type'&&<section className="manual-flour-form" aria-label={isFr?'Saisir une farine':'Enter your flour'}>
           <h3>{isFr?'Votre farine':'Your flour'}</h3>
           <label style={{display:'block',marginBottom:16}}>{isFr?'Type de farine':'Flour type'}
@@ -1001,7 +1098,7 @@ export default function FlourPicker({ blend, onBlendChange, bakeType = 'pizza', 
           <button type="button" disabled={!manualFlourSelection(blend,manualType,manualName,manualQWText,manualProtein,locale,unmatchedScan?scanEstimateW:null)} onClick={()=>{
             const selection=manualFlourSelection(blend,manualType,manualName,manualQWText,manualProtein,locale,unmatchedScan?scanEstimateW:null);
             if(!selection)return;
-            onBlendChange(singleFlour(selection));setBlendSelectedF2(null);setBlendSelectedF3(null);setRoad(null);setUnmatchedScan(null);setPickerOpen(false);
+            replaceWith(singleFlour(selection));setBlendSelectedF2(null);setBlendSelectedF3(null);setRoad(null);setUnmatchedScan(null);setPickerOpen(false);
             requestAnimationFrame(()=>selectionRef.current?.scrollIntoView({block:'nearest',behavior:'smooth'}));
           }} className="manual-flour-submit">{isFr?'Utiliser cette farine':'Use this flour'}</button>
         </section>}
@@ -1103,7 +1200,7 @@ export default function FlourPicker({ blend, onBlendChange, bakeType = 'pizza', 
                 <div>
                   {(blendSelectedF2 || blendSlot===3) && <button type="button" onClick={()=>{setBlendSlot(2);setBlendShowFullSearch(false);setBlendRoad(null);}} style={{minHeight:44}}>{isFr?'Annuler':'Cancel'}</button>}
                   <div hidden={blendRoad==='scan'||blendRoad==='type'}>
-                    <FlourCatalogueBrowser key={blendSlot} styleKey={styleKey ?? undefined}
+                    <FlourCatalogueBrowser key={blendSlot} styleKey={styleKey ?? undefined} heading={blendSearchHeading}
                       recommendedIds={blendOptions.map(option=>option.id)}
                       blendMode
                       onChoose={entry=>{const ratio=blendSlot===1?blend.ratio1:additionRatio(entry.id);if(blendSlot===2)setBlendRatio(ratio);assignBlendFlour(entry,flourBehaviour(entry),`${entry.brand} ${entry.name}`.trim(),ratio);}}

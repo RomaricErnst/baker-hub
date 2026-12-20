@@ -111,7 +111,8 @@ test('preferment: Simple direct; Custom poolish 30 % in 10–50 % with one guida
 test('flour: 00 by default; a flour its mill names for the style, or a type 0, reads "Fits this style"',()=>{
   a.equal(data.STYLE_DEFAULT_BLENDS.contemporary,undefined,'no preset blend: the 00 default');
   const src=read('app/components/FlourCatalogueBrowser.tsx');
-  a.match(src,/styleKey==='contemporary'&&\(\(\(f\.usesPublished[^)]*\)\?\?\[\]\)\.includes\('contemporary'\)\|\|f\.type==='0'\)\)return \{text:locale==='fr'\?'Adaptée à ce style':'Fits this style'\}/);
+  // Round 86 (D): not where the list's heading already names the style (`!headingNamesStyle`).
+  a.match(src,/styleKey==='contemporary'&&!headingNamesStyle&&\(\(\(f\.usesPublished[^)]*\)\?\?\[\]\)\.includes\('contemporary'\)\|\|f\.type==='0'\)\)return \{text:locale==='fr'\?'Adaptée à ce style':'Fits this style'\}/);
   const DB=require('../lib/flourCatalogue.json');
   a.ok(DB.find(f=>f.id==='caputo_nuvola').usesPublished.includes('contemporary'));
 });

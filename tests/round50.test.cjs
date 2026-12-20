@@ -125,7 +125,8 @@ test('9: strip segments in proportion to time, each wide enough for its short wo
 
 test('10–11: flour, tray, cups, pacing, US names', () => {
   assert.match(page, /data-flour-default-next/);
-  assert.match(read('app/components/FlourCatalogueBrowser.tsx'), /data-flour-none-manual/);
+  // Round 86 (D): the hand entry is one route, "Enter manually" beside the search (data-flour-manual); the empty state offers Clear search.
+  assert.match(read('app/components/FlourCatalogueBrowser.tsx'), /data-flour-manual/);
   assert.match(read('app/data.ts'), /name: 'Home oven \+ stone or steel'/);
   assert.match(focacciaTray(950, 19, true), /^Plaque d’environ 23 × 33 cm · huilez-la/);
   assert.equal(K.cupsNote('metric', 'en'), 'Cups are approximate, about 127 g of flour each.');

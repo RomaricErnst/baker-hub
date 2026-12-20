@@ -37,6 +37,6 @@ test('flour editing identifies the target and cancellation does not commit a ble
  // Round 64 (owner): "Use this blend" is gone (the blend applies live; it only returned to the list).
  assert.ok(!picker.includes('data-use-blend'));
  assert.ok(picker.includes('const additionRatio = (id: string) => blend.flour2 ? blend.ratio1'));
- assert.ok(picker.includes('onBlendChange(singleFlour({'));
+ assert.ok(picker.includes('replaceWith(singleFlour({')); // round 86 (B): a catalogue pick replaces through replaceWith (the replaced selection is kept)
  assert.ok(picker.includes('name !== blend.brandProduct && name !== blend.customFlour2Name'));
 });

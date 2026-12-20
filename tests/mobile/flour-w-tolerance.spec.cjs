@@ -24,7 +24,8 @@ for(const fr of [false,true])test(`${fr?'fr':'en'}: a typed W 200/320/380 moves 
  const seen=[];
  for(const W of ['200','320','380']){
   await page.goto(fr?'/fr':'/');
-  await page.getByRole('button',{name:L('Enter my flour','Saisir ma farine'),exact:true}).tap();
+  // Round 86 (D): the hand entry is "Enter manually", beside the filters.
+  await page.getByRole('button',{name:L('Enter manually','Saisir à la main'),exact:true}).tap();
   const form=page.locator('section.manual-flour-form:visible');
   await form.locator('select').selectOption('pizza00');
   await form.locator('summary').tap();
@@ -71,7 +72,7 @@ test('a W changed after the recipe re-times the plan',async({page})=>{
   sessionStorage.setItem('bh_locale_resume',JSON.stringify({activeStep:6,advancedStep:6,setupOverview:false,activeTab:'setup'}));},seed);
  const stored=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('bh_session_v1')||'null'));
  const enterW=async W=>{
-  await page.getByRole('button',{name:'Enter my flour',exact:true}).filter({visible:true}).first().tap();
+  await page.getByRole('button',{name:'Enter manually',exact:true}).filter({visible:true}).first().tap(); // round 86 (D)
   const form=page.locator('section.manual-flour-form:visible');
   await form.locator('select').selectOption('pizza00');
   await form.locator('summary').tap();

@@ -1,5 +1,5 @@
 'use client';
-import {useEffect,useRef,useState} from 'react';
+import {useEffect,useRef,useState,type CSSProperties} from 'react';
 import {useLocale} from 'next-intl';
 import {markPageBack} from '../lib/pageBack';
 import {FLOUR_DB,FLOUR_PHOTO_PROVENANCE,publishedW,type FlourEntry} from '@/lib/flourDatabase';
@@ -117,19 +117,18 @@ function SourceNote({src,fr}:{src:FigureSource;fr:boolean}){
 }
 /** Round 46 (A): the W the catalogue reads for the rise bands (a published range's middle, else the W shown). */
 export function catalogueW(f:FlourEntry):number|null{return f.wRange?Math.round((f.wRange[0]+f.wRange[1])/2):f.w??null;}
-export function FlourProductButton({entry,onChoose,onChooseW,selected=false,onChange,changeLabel,fit,fitLess=false,swatch,onRemove,removeLabel,recipeHydration}:{entry:FlourEntry;onChoose:()=>void;onChooseW?:(w:number)=>void;selected?:boolean;onChange?:()=>void;changeLabel?:string;fit?:string|null;fitLess?:boolean;swatch?:string;onRemove?:()=>void;removeLabel?:string;recipeHydration?:number|null}){
+/** Round 86 (D): one Details control and its sheet, on a catalogue row and on the selected card alike. The sheet's
+ *  brown button chooses the flour; on the selected card (`current`) it shows only once an exact W is typed. Opening and
+ *  closing Details never selects. */
+export function FlourDetailsButton({entry,onChoose,onChooseW,recipeHydration,current=false}:{entry:FlourEntry;onChoose:()=>void;onChooseW?:(w:number)=>void;recipeHydration?:number|null;current?:boolean}){
  const provenance=(FLOUR_PHOTO_PROVENANCE as Record<string,{source?:string;credit?:{author:string;license:string;licenseUrl:string;sourceUrl:string};modifications?:string}>)[entry.id];
  const fr=useLocale()==='fr',dialog=useRef<HTMLDialogElement>(null),trigger=useRef<HTMLButtonElement>(null),[open,setOpen]=useState(false);
  // Round 52 (P2, Nantes): a baker who knows this flour's W types it here; it is then the flour's stated W.
  const [typedW,setTypedW]=useState('');
  const exactW=/^\d{2,3}$/.test(typedW.trim())&&+typedW>=100&&+typedW<=450?+typedW:null;
  useEffect(()=>{if(open)dialog.current?.showModal();else if(dialog.current?.open)dialog.current.close();},[open]);
- return <><div style={{border:selected?'2px solid var(--terra)':'1px solid var(--border)',borderRadius:12,background:selected?'#f4ecdf':'var(--warm)',marginBottom:10,overflow:'hidden',display:'flex',flexWrap:'wrap',alignItems:'center'}}>
- <button type="button" aria-pressed={selected} onClick={onChoose} style={{flex:1,minWidth:0,display:'flex',alignItems:'center',gap:12,textAlign:'left',padding:12,minHeight:96,border:0,background:'transparent',color:'var(--char)',cursor:'pointer'}}>
- {swatch&&<span aria-hidden style={{width:12,height:12,borderRadius:3,background:swatch,flexShrink:0,alignSelf:'flex-start',marginTop:5}}/>}{entry.bagImage&&<img src={entry.bagImage} alt="" loading="lazy" width={56} height={76} style={{objectFit:'contain'}}/>}<span style={{flex:1,minWidth:0}}><strong style={{display:'block'}}>{entry.brand} {entry.name}</strong><small style={{display:'block',marginTop:6,color:'var(--smoke)'}}>{flourNumbers(entry,fr)}</small>{fit&&<span data-flour-fit style={{display:'block',marginTop:4,fontSize:14,color:fitLess?'var(--ash)':'var(--sage-text)'}}>{fit}</span>}</span></button>
- <button ref={trigger} type="button" aria-haspopup="dialog" onClick={()=>setOpen(true)} style={{minHeight:44,minWidth:64,padding:'8px 10px',marginRight:4,border:0,background:'transparent',color:'var(--terra)',fontSize:14,cursor:'pointer',textDecoration:'underline'}} aria-label={`${fr?'Photo et détails':'Photo and details'} · ${entry.brand} ${entry.name}`}>{fr?'Détails':'Details'}</button>
- {(onChange||onRemove)&&<div style={{width:'100%',borderTop:'1px solid var(--border)',padding:'0 12px',display:'flex',flexWrap:'wrap',gap:'0 20px'}}>{onChange&&<button type="button" data-flour-change onClick={onChange} style={{minHeight:44,padding:'8px 0',border:0,background:'transparent',color:'var(--terra)',fontSize:14,fontWeight:600,textDecoration:'underline',textUnderlineOffset:3,cursor:'pointer'}}>{changeLabel}</button>}{onRemove&&<button type="button" data-flour-remove onClick={onRemove} style={{minHeight:44,padding:'8px 0',border:0,background:'transparent',color:'var(--ash)',fontSize:14,textDecoration:'underline',textUnderlineOffset:3,cursor:'pointer'}}>{removeLabel}</button>}</div>}
- </div>
+ return <>
+ <button ref={trigger} type="button" data-flour-details aria-haspopup="dialog" onClick={()=>setOpen(true)} style={{flexShrink:0,minHeight:44,minWidth:64,padding:'8px 4px 8px 10px',border:0,background:'transparent',color:'var(--terra)',fontSize:15,cursor:'pointer',fontFamily:'var(--font-ui)'}} aria-label={`${fr?'Photo et détails':'Photo and details'} · ${entry.brand} ${entry.name}`}>{fr?'Détails':'Details'}</button>
  <dialog ref={dialog} onClose={()=>{setOpen(false);trigger.current?.focus({preventScroll:true});}} style={{margin:'auto',width:'min(92vw,460px)',maxHeight:'85dvh',padding:24,border:'1px solid var(--border)',borderRadius:18,background:'var(--warm)',color:'var(--char)'}} aria-label={`${entry.brand} ${entry.name}`}>
  <button type="button" onClick={()=>setOpen(false)} style={{float:'right',minHeight:44}}>{fr?'Fermer':'Close'}</button><h2>{entry.brand} {entry.name}</h2>
  {entry.bagImage&&<img src={entry.bagImage} alt={`${entry.brand} ${entry.name}`} width={240} height={280} loading="lazy" decoding="async" style={{objectFit:'contain',display:'block',margin:'12px auto',maxWidth:'100%'}}/>}
@@ -141,35 +140,59 @@ export function FlourProductButton({entry,onChoose,onChooseW,selected=false,onCh
  {/* Round 74: how the catalogue's figures are sourced, a public page; Back returns to this sheet's step. */}
  <p style={{margin:'0 0 8px',fontSize:13}}><a data-flour-guide href={fr?'/fr/flour-guide':'/flour-guide'} onClick={()=>markPageBack()} style={{display:'inline-flex',alignItems:'center',minHeight:44,color:'var(--terra)',textDecoration:'underline',textUnderlineOffset:3}}>{fr?'D’où viennent ces chiffres →':'Where these figures come from →'}</a></p>
  {onChooseW&&<label data-exact-w style={{display:'block',margin:'0 0 12px',fontSize:15}}>{fr?'W exact (si vous le connaissez)':'Exact W (if known)'}<input type="text" inputMode="numeric" value={typedW} onChange={e=>setTypedW(e.target.value)} placeholder={fr?'ex. 300':'e.g. 300'} aria-label={fr?'W exact de cette farine':'Exact W of this flour'} style={{display:'block',width:'100%',minHeight:44,marginTop:4,padding:'8px 10px',border:'1px solid var(--border)',borderRadius:8,background:'var(--card, #fff)',font:'inherit'}}/></label>}
- <button type="button" onClick={()=>{setOpen(false);if(exactW&&onChooseW)onChooseW(exactW);else onChoose();}} style={{width:'100%',minHeight:48,background:'var(--terra)',color:'white',border:0,borderRadius:10}}>{exactW&&onChooseW?(fr?`Utiliser avec W ${exactW}`:`Use with W ${exactW}`):entry.w==null?(fr?'Utiliser avec l’estimation':'Use with type estimate'):(fr?'Utiliser cette farine':'Use this flour')}</button>
+ {(!current||(exactW&&onChooseW))&&<button type="button" onClick={()=>{setOpen(false);if(exactW&&onChooseW)onChooseW(exactW);else onChoose();}} style={{width:'100%',minHeight:48,background:'var(--terra)',color:'white',border:0,borderRadius:10}}>{exactW&&onChooseW?(fr?`Utiliser avec W ${exactW}`:`Use with W ${exactW}`):entry.w==null?(fr?'Utiliser avec l’estimation':'Use with type estimate'):(fr?'Utiliser cette farine':'Use this flour')}</button>}
  {provenance?.credit&&<p style={{fontSize:11,marginTop:12,color:'var(--smoke)'}}><a href={provenance.credit.sourceUrl} target="_blank" rel="noreferrer">{provenance.credit.author}</a> · <a href={provenance.credit.licenseUrl} target="_blank" rel="noreferrer">{provenance.credit.license}</a><br/>{fr?'Image redimensionnée et convertie en WebP.':'Image resized and converted to WebP.'}</p>}
  </dialog></>;
 }
-export default function FlourCatalogueBrowser({onChoose,onChooseW,recommendedIds,onGeneric,onScan,styleKey,blendMode=false,riseChips=false,band:bandProp,onBandChange,planBand=null,planColdH=null,planSummary=null,selectedName,recipeHydration,shownAbove=[]}:{planSummary?:string|null;shownAbove?:string[];riseChips?:boolean;blendMode?:boolean;onChoose:(f:FlourEntry)=>void;recommendedIds:string[];onGeneric:()=>void;onScan:()=>void;styleKey?:string;band?:RiseBand|null;onBandChange?:(b:RiseBand|null)=>void;planBand?:RiseBand|null;planColdH?:number|null;selectedName?:string;recipeHydration?:number|null;onChooseW?:(f:FlourEntry,w:number)=>void}){
+/** The pack photo column (round 86, D): a fixed 48 px column, the pack contained, never cropped; no placeholder. */
+export function PackPhoto({entry}:{entry:FlourEntry}){
+ return <span aria-hidden style={{width:48,flexShrink:0,display:'flex',justifyContent:'center',alignSelf:'center'}}>{entry.bagImage?<img src={entry.bagImage} alt="" loading="lazy" width={48} height={64} style={{objectFit:'contain',width:48,height:64}}/>:null}</span>;
+}
+/** A catalogue row (round 86, D): one quiet list with 1 px dividers, a fixed photo column, the name in 16 px semibold
+ *  (it wraps: "Super" stays visible), the figures in 14 px and an equal 44 px Details target. The flour selected for
+ *  this bake, when a search finds it, says "Selected" and is pressed. */
+export function FlourProductButton({entry,onChoose,onChooseW,selected=false,onChange,changeLabel,fit,fitLess=false,swatch,onRemove,removeLabel,recipeHydration}:{entry:FlourEntry;onChoose:()=>void;onChooseW?:(w:number)=>void;selected?:boolean;onChange?:()=>void;changeLabel?:string;fit?:string|null;fitLess?:boolean;swatch?:string;onRemove?:()=>void;removeLabel?:string;recipeHydration?:number|null}){
+ const fr=useLocale()==='fr';
+ return <div data-flour-row data-selected={selected?'true':undefined} style={{borderBottom:'1px solid var(--border)',display:'flex',flexWrap:'wrap',alignItems:'center'}}>
+ <button type="button" aria-pressed={selected} onClick={onChoose} style={{flex:1,minWidth:0,display:'flex',alignItems:'center',gap:12,textAlign:'left',padding:'10px 0',minHeight:76,border:0,background:'transparent',color:'var(--char)',cursor:'pointer',fontFamily:'var(--font-ui)'}}>
+ {swatch&&<span aria-hidden style={{width:12,height:12,borderRadius:3,background:swatch,flexShrink:0,alignSelf:'flex-start',marginTop:5}}/>}<PackPhoto entry={entry}/><span style={{flex:1,minWidth:0}}><strong style={{display:'block',fontSize:16,fontWeight:600,lineHeight:1.3}}>{entry.brand} {entry.name}</strong><span style={{display:'block',marginTop:3,fontSize:14,color:'var(--smoke)'}}>{flourNumbers(entry,fr)}</span>{selected&&<span data-flour-row-selected style={{display:'block',marginTop:3,fontSize:14,fontWeight:600,color:'var(--sage-text)'}}>{fr?'Sélectionnée':'Selected'}</span>}{fit&&!selected&&<span data-flour-fit style={{display:'block',marginTop:3,fontSize:14,color:fitLess?'var(--ash)':'var(--sage-text)'}}>{fit}</span>}</span></button>
+ <FlourDetailsButton entry={entry} onChoose={onChoose} onChooseW={onChooseW} recipeHydration={recipeHydration}/>
+ {(onChange||onRemove)&&<div style={{width:'100%',display:'flex',flexWrap:'wrap',gap:'0 20px',marginTop:-6}}>{onChange&&<button type="button" data-flour-change onClick={onChange} style={{minHeight:44,padding:'8px 0',border:0,background:'transparent',color:'var(--terra)',fontSize:14,fontWeight:600,textDecoration:'underline',textUnderlineOffset:3,cursor:'pointer'}}>{changeLabel}</button>}{onRemove&&<button type="button" data-flour-remove onClick={onRemove} style={{minHeight:44,padding:'8px 0',border:0,background:'transparent',color:'var(--ash)',fontSize:14,textDecoration:'underline',textUnderlineOffset:3,cursor:'pointer'}}>{removeLabel}</button>}</div>}
+ </div>;
+}
+export default function FlourCatalogueBrowser({onChoose,onChooseW,recommendedIds,onGeneric,onScan,styleKey,blendMode=false,riseChips=false,band:bandProp,onBandChange,planBand=null,planColdH=null,planSummary=null,selectedName,selectedId,hasSelection=false,heading,recipeHydration,shownAbove=[]}:{hasSelection?:boolean;planSummary?:string|null;shownAbove?:string[];riseChips?:boolean;blendMode?:boolean;onChoose:(f:FlourEntry)=>void;recommendedIds:string[];onGeneric:()=>void;onScan:()=>void;styleKey?:string;band?:RiseBand|null;onBandChange?:(b:RiseBand|null)=>void;planBand?:RiseBand|null;planColdH?:number|null;selectedName?:string;selectedId?:string;heading?:string;recipeHydration?:number|null;onChooseW?:(f:FlourEntry,w:number)=>void}){
+ // Round 86 (D): the selected bag is one product, by id (Nuvola Super stays distinct from Nuvola); a name alone (an
+ // older caller) is read as that product's id.
+ const selId=selectedId??(selectedName?FLOUR_DB.find(f=>`${f.brand} ${f.name}`===selectedName)?.id:undefined);
  // Round 58 (3): the card's tag reads the plan's fridge hours against the mills' own tables (Molini Lario by W, or the
  // product's own published cold hours); the flour already chosen above has no tag here (said once, on its card).
  const fitOf=(f:FlourEntry):{text:string;less?:boolean}|null=>{
-  if(!riseChips||(selectedName&&`${f.brand} ${f.name}`===selectedName))return null;
+  if(!riseChips||(selId&&f.id===selId))return null;
   const stated=publishedW(f),w=stated??catalogueW(f),v=planFit(f,w,stated!=null,planColdH);
   if(v==='less')return {text:locale==='fr'?'Tient moins que votre planning':'Holds less than your plan',less:true};
   if(v==='longer')return {text:locale==='fr'?'Faite pour une pousse plus longue que votre planning':'Made for a longer rise than your plan',less:true};
+  // Round 70 (10): a flour that holds the plan says the plan itself ("Fine for this plan: 9 h 30 poolish + 27 h dough").
+  // Round 86 (D): once a plan exists its line wins over "Fits this style" (one wording per list).
+  if(v==='fits'&&planBand)return {text:planSummary?(locale==='fr'?`Convient à ce planning : ${planSummary}`:`Fine for this plan: ${planSummary}`):riseFitText(planBand,locale,planBand)};
   // Round 59 (owner): for the contemporary Neapolitan, a flour its mill names for it (Caputo Nuvola: "contemporary
   // pizza"; GMI Pizza Moderna; Grassi H16…) or an Italian type 0 reads "Fits this style" (the same tag, never over a
-  // plan it holds less than).
-  if(styleKey==='contemporary'&&(((f.usesPublished as string[]|undefined)??[]).includes('contemporary')||f.type==='0'))return {text:locale==='fr'?'Adaptée à ce style':'Fits this style'};
-  // Round 70 (10): a flour that holds the plan says the plan itself ("Fine for this plan: 9 h 30 poolish + 27 h dough").
-  if(v==='fits'&&planBand)return {text:planSummary?(locale==='fr'?`Convient à ce planning : ${planSummary}`:`Fine for this plan: ${planSummary}`):riseFitText(planBand,locale,planBand)};
+  // plan it holds less than). Round 86 (D): not where the list's heading already names the style.
+  if(styleKey==='contemporary'&&!headingNamesStyle&&(((f.usesPublished as string[]|undefined)??[]).includes('contemporary')||f.type==='0'))return {text:locale==='fr'?'Adaptée à ce style':'Fits this style'};
   const b=riseBand(catalogueW(f));return b?{text:riseFitText(b,locale,null)}:null;
  };
- const fr=useLocale()==='fr',[query,setQuery]=useState(''),[brand,setBrand]=useState(''),[type,setType]=useState(''),[country,setCountry]=useState('');const firstLimit=Math.min(riseChips?6:4,recommendedIds.filter(id=>FLOUR_DB.some(f=>f.id===id&&f.brand!=='Generic'&&f.bagImage)).length)||4;const [limit,setLimit]=useState(firstLimit);const [bandState,setBandState]=useState<RiseBand|null>(bandProp??null);const band=bandProp!==undefined?bandProp:bandState;const setBand=(b:RiseBand|null)=>{setBandState(b);onBandChange?.(b);};const locale=fr?'fr':'en';
+ const fr=useLocale()==='fr',[query,setQuery]=useState(''),[brand,setBrand]=useState(''),[type,setType]=useState(''),[country,setCountry]=useState('');const firstLimit=Math.min(riseChips?6:4,recommendedIds.filter(id=>FLOUR_DB.some(f=>f.id===id&&f.brand!=='Generic'&&f.bagImage&&f.id!==selId)).length)||4;const [limit,setLimit]=useState(firstLimit);const [bandState,setBandState]=useState<RiseBand|null>(bandProp??null);const band=bandProp!==undefined?bandProp:bandState;const setBand=(b:RiseBand|null)=>{setBandState(b);onBandChange?.(b);};const locale=fr?'fr':'en';
+ const listTitleRef=useRef<HTMLDivElement>(null);
  const catalog=FLOUR_DB.filter(f=>f.brand!=='Generic'&&(!!f.bagImage||f.addedRound===58)) /* round 58: research additions have no photo yet */,filtersActive=!!(brand||type||country||band),active=!!query||filtersActive;
  // Round 65 (review 18): a flour already shown above as one of the baker's own ("Last time") is not listed again.
- const ordered=orderFlourCatalogue(catalog,recommendedIds,readerFlourCountry()).filter(f=>!shownAbove.includes(`${f.brand} ${f.name}`.trim()));
+ // Round 86 (D): nor the bag selected for this bake, in the suggestions; a search for it finds it, marked Selected.
+ const ordered=orderFlourCatalogue(catalog,recommendedIds,readerFlourCountry()).filter(f=>!shownAbove.includes(`${f.brand} ${f.name}`.trim())||(!!query.trim()&&f.id===selId)).filter(f=>active||f.id!==selId);
  const noGluten=glutenFreeQuery(query);
  const filtered=noGluten?[]:ordered.filter(f=>matchesFlour(f,query)&&(!brand||brandOption(f.brand)===brand)&&(!type||flourTypeOption(f.type)===type)&&(!country||f.country===country)&&(!band||!!query.trim()||riseBand(catalogueW(f))===band)); // round 50 (10): a typed name is found whatever the rise chip
  const visible = blendMode && recommendedIds.length>0 && !active && limit<=4 ? filtered.filter(f=>recommendedIds.includes(f.id)) : filtered;
  const list=visible.slice(0,limit),style=ALL_STYLES[styleKey as keyof typeof ALL_STYLES],styleLabel=style?(fr?style.nameFr:style.name):'';
  const field={width:'100%',fontSize:16,minHeight:44,height:44,border:'1px solid var(--border)',borderRadius:8,background:'white',padding:8,color:'var(--char)'};
+ const link:CSSProperties={flexShrink:0,minHeight:44,padding:'8px 0 8px 12px',border:0,background:'transparent',color:'var(--terra)',fontSize:15,cursor:'pointer',fontFamily:'var(--font-ui)',whiteSpace:'nowrap'};
+ const clearFilters=()=>{setBrand('');setType('');setCountry('');setBand(null);setLimit(query?15:firstLimit);};
  const controls=<>
  {riseChips&&<div data-rise-chips role="group" aria-labelledby="bh-rise-title" style={{marginBottom:12}}>
  <p id="bh-rise-title" style={{fontSize:14,fontWeight:600,margin:'4px 0 8px',color:'var(--char)'}}>{fr?'Combien de temps va-t-elle pousser\u00a0?':'How long will it rise?'}</p>
@@ -180,21 +203,50 @@ export default function FlourCatalogueBrowser({onChoose,onChooseW,recommendedIds
  </div>}
 
  <div role="group" aria-label={fr?'Filtres':'Filters'} style={{display:'grid',gridTemplateColumns:'repeat(3,minmax(0,1fr))',gap:8}}>{[{label:fr?'Marque':'Brand',value:brand,set:setBrand,values:catalog.map(f=>brandOption(f.brand))},{label:'Type',value:type,set:setType,values:catalog.map(f=>flourTypeOption(f.type))},{label:fr?'Pays':'Country',value:country,set:setCountry,values:catalog.map(f=>f.country)}].map(d=><label key={d.label} style={{fontSize:14,fontWeight:d.value?600:400}}>{d.label}<select value={d.value} style={{...field,marginTop:4,borderColor:d.value?'var(--terra)':'var(--border)',background:d.value?'#f4ecdf':'white'}} onChange={e=>{d.set(e.target.value);setLimit(15);}}><option value="">{fr?'Tous':'All'}</option>{[...new Set(d.values)].sort().map(v=><option key={v} value={v}>{d.label===(fr?'Pays':'Country')?new Intl.DisplayNames([fr?'fr':'en'],{type:'region'}).of(v.toUpperCase())||v:d.label==='Type'?flourTypeLabel(v,fr):v}</option>)}</select></label>)}</div>
- {filtersActive&&<button type="button" data-filters-clear onClick={()=>{setBrand('');setType('');setCountry('');setBand(null);setLimit(query?15:firstLimit);}} style={{minHeight:44,marginTop:8,padding:'8px 0',border:0,background:'transparent',color:'var(--terra)',fontSize:15,textDecoration:'underline',textUnderlineOffset:3,cursor:'pointer'}}>{fr?'Effacer les filtres':'Clear filters'}</button>}
+ {filtersActive&&<button type="button" data-filters-clear onClick={clearFilters} style={{minHeight:44,marginTop:8,padding:'8px 0',border:0,background:'transparent',color:'var(--terra)',fontSize:15,textDecoration:'underline',textUnderlineOffset:3,cursor:'pointer'}}>{fr?'Effacer les filtres':'Clear filters'}</button>}
  </>;
+ // Round 86 (D): the list's heading. Before any selection it names the style (so no card repeats "Fits this style");
+ // beside a selected bag it reads "Other popular flours"; a search or a filter counts its results.
+ const suggestionsTitle=blendMode&&recommendedIds.length>0&&limit<=4?'Suggestions':limit>firstLimit&&!active?(fr?'Catalogue':'Catalogue'):(selId||hasSelection)?(fr?'Autres farines courantes':'Other popular flours'):(fr?`Choix courants${styleLabel?' · '+styleLabel:' pour ce style'}`:`Common choices${styleLabel?' · '+styleLabel:' for this style'}`);
+ const headingNamesStyle=!active&&!selId&&!hasSelection&&!!styleLabel&&!(blendMode&&recommendedIds.length>0&&limit<=4)&&limit<=firstLimit;
+ const listTitle=noGluten?(fr?'Sans gluten':'Gluten-free'):active?`${filtered.length} ${filtered.length===1?(fr?'résultat':'result'):(fr?'résultats':'results')}`:suggestionsTitle;
+ // "View all" expands in place (the flour page); "Show fewer" folds back to the same suggestions, the heading in view.
+ const expanded=riseChips&&limit>=filtered.length&&filtered.length>(active?15:firstLimit)&&limit>(active?15:firstLimit);
+ const collapse=()=>{setLimit(active?15:firstLimit);requestAnimationFrame(()=>listTitleRef.current?.scrollIntoView({block:'nearest',behavior:'instant'}));};
+ const viewAll=riseChips&&list.length<filtered.length?<button type="button" data-flour-show-all onClick={()=>setLimit(filtered.length)} style={link}>{fr?'Tout voir ›':'View all ›'}</button>:expanded?<button type="button" data-flour-show-fewer onClick={collapse} style={link}>{fr?'Voir moins':'Show fewer'}</button>:null;
  return <div>
- <label style={{display:'block',marginBottom:12}}>{blendMode?(fr?'Rechercher une farine':'Search flours'):(fr?'Rechercher une marque, un produit ou un type':'Search a brand, product or flour type')}<input type="search" value={query} onChange={e=>{setQuery(e.target.value);setLimit(e.target.value?15:firstLimit);}} onKeyDown={e=>{if(e.key==='Enter')e.currentTarget.blur();}} placeholder={fr?'Ex. Caputo, T65, complète':'e.g. Caputo, T65, wholemeal'} style={{...field,marginTop:6}}/></label>
- <details style={{marginBottom:12}}>
- <summary className="bh-chevron" style={{minHeight:44,padding:'10px 0',cursor:'pointer',color:'var(--terra)',overflowWrap:'anywhere'}}>{fr?'Filtres':'Filters'}{[band?riseChipLabel(band,locale):'',brand,type?flourTypeLabel(type,fr):'',country?new Intl.DisplayNames([fr?'fr':'en'],{type:'region'}).of(country.toUpperCase()):''].filter(Boolean).map(value=>` · ${value}`).join('')}</summary>
+ {/* Round 86 (D): the heading says what a pick does (Choose / Change flour / Replace blend / Add a second flour), with
+     the scan beside it and the hand entry beside the filters: one route each, no buttons under the list. */}
+ <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',gap:8,margin:'0 0 4px'}}>
+  {heading?<h3 id={blendMode?undefined:'bh-flour-search-title'} data-flour-search-title style={{fontSize:17,fontWeight:600,margin:0,color:'var(--char)',minWidth:0}}>{heading}</h3>:<span/>}
+  <button type="button" data-flour-scan onClick={onScan} style={link}>{fr?'Scanner mon sac':'Scan my bag'}</button>
+ </div>
+ <input type="search" value={query} aria-label={blendMode?(fr?'Rechercher une farine':'Search flours'):(fr?'Rechercher une marque, un produit ou un type':'Search a brand, product or flour type')} onChange={e=>{setQuery(e.target.value);setLimit(e.target.value?15:firstLimit);}} onKeyDown={e=>{if(e.key==='Enter')e.currentTarget.blur();}} placeholder={fr?'Marque, produit ou type de farine':'Brand, product or flour type'} style={{...field,display:'block'}}/>
+ <div style={{position:'relative',margin:'4px 0 0'}}>
+ <details>
+ <summary className="bh-chevron" style={{minHeight:44,padding:'10px 0',paddingRight:150,cursor:'pointer',color:'var(--terra)',overflowWrap:'anywhere'}}>{fr?'Filtres':'Filters'}{[band?riseChipLabel(band,locale):'',brand,type?flourTypeLabel(type,fr):'',country?new Intl.DisplayNames([fr?'fr':'en'],{type:'region'}).of(country.toUpperCase()):''].filter(Boolean).map(value=>` · ${value}`).join('')}</summary>
  {controls}
  </details>
- <h3 style={{fontSize:16,fontWeight:600,margin:'20px 0 10px'}}>{noGluten?(fr?'Sans gluten':'Gluten-free'):active?`${filtered.length} ${filtered.length===1?(fr?'résultat':'result'):(fr?'résultats':'results')}`:(blendMode&&recommendedIds.length>0&&limit<=4?'Suggestions':limit>4?(fr?'Catalogue':'Catalogue'):(fr?`Choix courants${styleLabel?' · '+styleLabel:' pour ce style'}`:`Common choices${styleLabel?' · '+styleLabel:' for this style'}`))}</h3>
- {list.map(f=><div key={f.id}>{blendMode && !active && limit<=4 && recommendedIds.length>0 && <h4 style={{fontSize:14,fontWeight:600,margin:'16px 0 8px'}}>{/^0{1,2}$/.test(f.type)?`Type ${f.type}`:flourTypeLabel(f.type,fr)}</h4>}<FlourProductButton entry={f} onChoose={()=>onChoose(f)} onChooseW={onChooseW?w=>onChooseW(f,w):undefined} fit={fitOf(f)?.text??null} fitLess={!!fitOf(f)?.less} recipeHydration={recipeHydration}/></div>)}{noGluten?<p data-gluten-free>{fr?'Baker Hub ne propose pas encore de pâtes sans gluten.':'Baker Hub doesn’t make gluten-free doughs yet.'}</p>:!list.length&&(!blendMode||active)&&<div data-flour-none><p>{fr?'Aucune farine trouvée. Essayez moins de mots ou retirez un filtre.':'No matching flour. Try fewer words or clear a filter.'}</p>
-  {/* Round 50 (10): a flour the catalogue does not have can still be used: its bag's details, by hand. */}
-  <button type="button" data-flour-none-manual onClick={onGeneric} style={{minHeight:44,padding:'10px 12px',border:'1.5px solid var(--terra)',borderRadius:9,fontSize:15,background:'var(--warm)',color:'var(--terra)',fontWeight:600,cursor:'pointer'}}>{fr?'Saisir ma farine à la main':'Enter my flour by hand'}</button></div>}
- {/* Round 51 (2): on the flour page a few suggestions, then every flour in one tap (the blend editor keeps its steps of 15). */}
- {list.length<filtered.length&&<button type="button" data-flour-show-all={riseChips?'':undefined} onClick={()=>setLimit(riseChips?filtered.length:limit+15)} style={{minHeight:44,width:'100%',border:'1px solid var(--border)',borderRadius:9}}>{riseChips?(fr?'Afficher toutes les farines':'Show all flours'):(fr?'Afficher plus de farines':'Show more flours')}</button>}
- <div style={{display:'flex',flexWrap:'wrap',gap:10,margin:'12px 0'}}><button type="button" onClick={onScan} style={{minHeight:44,padding:'10px 12px',border:'1px solid var(--border)',borderRadius:9,fontSize:14}}>{fr?'Scanner mon sac':'Scan my bag'}</button><button type="button" onClick={onGeneric} style={{minHeight:44,padding:'10px 12px',border:'1px solid var(--border)',borderRadius:9,fontSize:14}}>{fr?'Saisir ma farine':'Enter my flour'}</button></div>
+ <button type="button" data-flour-manual onClick={onGeneric} style={{...link,position:'absolute',top:0,right:0}}>{fr?'Saisir à la main':'Enter manually'}</button>
+ </div>
+ {/* An empty result says it once, below ("No matching flour"), not also as "0 results". */}
+ <div ref={listTitleRef} hidden={active&&!noGluten&&!filtered.length} style={{display:active&&!noGluten&&!filtered.length?'none':'flex',alignItems:'center',justifyContent:'space-between',gap:8,borderTop:'1px solid var(--border)',margin:'8px 0 0',paddingTop:4}}>
+  <h3 data-catalogue-title style={{fontSize:16,fontWeight:600,margin:'10px 0',minWidth:0}}>{listTitle}</h3>{viewAll}
+ </div>
+ <div data-flour-results style={{borderTop:list.length?'1px solid var(--border)':undefined}}>
+ {list.map(f=><div key={f.id}>{blendMode && !active && limit<=4 && recommendedIds.length>0 && <h4 style={{fontSize:14,fontWeight:600,margin:'16px 0 8px'}}>{/^0{1,2}$/.test(f.type)?`Type ${f.type}`:flourTypeLabel(f.type,fr)}</h4>}<FlourProductButton entry={f} selected={!!selId&&f.id===selId} onChoose={()=>onChoose(f)} onChooseW={onChooseW?w=>onChooseW(f,w):undefined} fit={fitOf(f)?.text??null} fitLess={!!fitOf(f)?.less} recipeHydration={recipeHydration}/></div>)}
+ </div>
+ {noGluten?<p data-gluten-free>{fr?'Baker Hub ne propose pas encore de pâtes sans gluten.':'Baker Hub doesn’t make gluten-free doughs yet.'}</p>:!list.length&&(!blendMode||active)&&<div data-flour-none>
+  {/* Round 86 (D): one useful answer: what to try, then the one thing to undo (the hand entry is beside the search). */}
+  <p style={{fontSize:18,fontWeight:600,margin:'4px 0 6px',fontFamily:'var(--font-display)'}}>{fr?'Aucune farine trouvée':'No matching flour'}</p>
+  <p style={{margin:'0 0 10px',fontSize:15,lineHeight:1.45,color:'var(--ash)'}}>{filtersActive?(fr?'Essayez un nom plus court, retirez un filtre, ou saisissez les valeurs imprimées sur votre sac.':'Try a shorter name, clear a filter, or enter the details printed on your bag.'):(fr?'Essayez un nom plus court, ou saisissez les valeurs imprimées sur votre sac.':'Try a shorter name, or enter the details printed on your bag.')}</p>
+  <div style={{display:'flex',flexWrap:'wrap',gap:10}}>
+  {!!query&&<button type="button" data-flour-clear-search onClick={()=>{setQuery('');setLimit(firstLimit);}} style={{minHeight:44,padding:'10px 16px',border:'1px solid var(--border)',borderRadius:12,fontSize:15,background:'var(--warm)',color:'var(--terra)',cursor:'pointer'}}>{fr?'Effacer la recherche':'Clear search'}</button>}
+  {filtersActive&&<button type="button" data-filters-clear-none onClick={clearFilters} style={{minHeight:44,padding:'10px 16px',border:'1px solid var(--border)',borderRadius:12,fontSize:15,background:'var(--warm)',color:'var(--terra)',cursor:'pointer'}}>{fr?'Effacer les filtres':'Clear filters'}</button>}
+  </div></div>}
+ {/* Round 51 (2): the blend editor keeps its steps of 15; the flour page's "View all" sits on the list's heading. */}
+ {!riseChips&&list.length<filtered.length&&<button type="button" onClick={()=>setLimit(limit+15)} style={{minHeight:44,width:'100%',border:'1px solid var(--border)',borderRadius:9,marginTop:12}}>{fr?'Afficher plus de farines':'Show more flours'}</button>}
+ {expanded&&list.length>8&&<button type="button" data-flour-show-fewer-end onClick={collapse} style={{...link,display:'block',margin:'4px 0 0 auto'}}>{fr?'Voir moins':'Show fewer'}</button>}
  </div>;
 }
 /** Round 61 (item 19: French flours for a Chicago reader, US brands first for a Melbourne one): with the reader's country,

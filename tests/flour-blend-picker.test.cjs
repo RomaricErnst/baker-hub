@@ -4,7 +4,7 @@ const source=fs.readFileSync('app/components/FlourPicker.tsx','utf8');
 const tree=ts.createSourceFile('picker.tsx',source,ts.ScriptTarget.Latest,true,ts.ScriptKind.TSX);
 let handler;function visit(node){if(ts.isFunctionDeclaration(node)&&node.name?.text==='assignBlendFlour')handler=node.getText(tree);ts.forEachChild(node,visit);}visit(tree);
 function choose(blend,slot,key,w,sourceKind='exact'){
- let result;const context={blend,blendSlot:slot,blendRatio:blend.ratio1,blendRatio2:blend.ratio2??10,flourEngineW:entry=>entry.w,onBlendChange:value=>result=value,entry:{id:sourceKind==='manual'?'manual-2':'product',w,wPublished:true,protein:12},key,sourceKind};
+ let result;const context={blend,blendSlot:slot,blendRatio:blend.ratio1,blendRatio2:blend.ratio2??10,flourEngineW:entry=>entry.w,onBlendChange:value=>result=value,onRestoreChange:()=>{} /* round 86: a new blend commits the kept selection */,entry:{id:sourceKind==='manual'?'manual-2':'product',w,wPublished:true,protein:12},key,sourceKind};
  for(const name of new Set(handler.match(/\bset[A-Z]\w*/g)))context[name]=()=>{};
  vm.runInNewContext(ts.transpileModule(handler+'\nassignBlendFlour(entry,key,"Chosen flour",blend.flour2 ? blend.ratio1 : 85,sourceKind)',{compilerOptions:{target:ts.ScriptTarget.ES2020}}).outputText,context);
  return result;
