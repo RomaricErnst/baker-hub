@@ -72,7 +72,7 @@ for(const lang of ['en','fr']){
    const cards=flour.locator('[data-flour-card]');
    await expect(cards).toHaveCount(2);
    await expect(cards.first()).toHaveAttribute('data-selected','true');
-   await expect(cards.first().locator('[data-flour-tag]')).toHaveText(L('Last time · Sat 5 Dec','La dernière fois · sam. 5 déc.'));
+   await expect(cards.first().locator('[data-flour-tag]')).toHaveText(L('Last time · Sat 5 Dec','Dernière fois · sam. 5 déc.')); // round 88: « Dernière fois », one line
    // The blend is on the card: both flours and their share, never behind a panel.
    await expect(cards.first().locator('[data-flour-part]')).toHaveCount(2);
    await expect(cards.first()).toContainText(fr?'88 %':'88%');

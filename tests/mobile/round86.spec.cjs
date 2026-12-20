@@ -165,14 +165,14 @@ for(const lang of ['en','fr']){
  test(`${lang}: "Last time" only for a bake that happened; a planned bake reads "From another bake"`,async({page})=>{
   await open(page,'future',lang);
   await expect(page.locator('[data-flour-list]')).toContainText(L('From another bake','D’une autre fournée'));
-  await expect(page.locator('[data-flour-list]')).not.toContainText(L('Last time','La dernière fois'));
+  await expect(page.locator('[data-flour-list]')).not.toContainText(L('Last time','Dernière fois'));
   // Nothing chosen for this bake: the page says which flour it uses.
   await expect(page.locator('[data-flour-default]')).toContainText(L('Suggested','Suggérée'));
  });
 
  test(`${lang}: a remembered flour reads "Last time"; the blend editor's headings; a pick survives a visit to Preferment`,async({page})=>{
   await open(page,'remembered',lang);
-  await expect(page.locator('[data-flour-list]')).toContainText(L('Last time','La dernière fois'));
+  await expect(page.locator('[data-flour-list]')).toContainText(L('Last time','Dernière fois'));
   await page.locator('[data-change-blend="start"]').tap();
   await expect(page.locator('[data-blend-page] [data-flour-search-title]')).toHaveText(L('Add a second flour','Ajouter une deuxième farine'));
   if(process.env.R86_SHOTS&&page.viewportSize().width===390)await page.screenshot({path:path.join(process.env.R86_SHOTS,`blend-editor-${lang}-390.png`)});

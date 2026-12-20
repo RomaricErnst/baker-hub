@@ -31,6 +31,8 @@ async function boot(page,{at,store,lang}){
 async function toSection(page,re){await page.locator('.bh-bake-navigator-trigger').first().tap();await expect(page.getByRole('dialog')).toBeVisible();await page.getByRole('dialog').getByRole('button',{name:re}).first().tap();await page.waitForTimeout(600);}
 async function toRecipe(page,fr){if(!(await page.locator('[data-recipe-plan]:visible').count()))await toSection(page,fr?/^Recette/:/^Recipe/);await expect(page.locator('[data-recipe-plan]:visible').first()).toBeVisible({timeout:20000});}
 const norm=s=>s.replace(/[\u00a0\u202f]/g,' ');
+/** One line: the element's height is about one line-height (plus its own vertical padding), never two. */
+async function oneLine(loc){const r=await loc.evaluate(e=>{const cs=getComputedStyle(e);const lh=parseFloat(cs.lineHeight)||parseFloat(cs.fontSize)*1.4;const pad=parseFloat(cs.paddingTop)+parseFloat(cs.paddingBottom);return {h:e.getBoundingClientRect().height-pad,lh};});expect(r.h,`${r.h} for a ${r.lh} px line`).toBeLessThan(r.lh*1.5);}
 async function noOverflow(page){expect(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth)).toBe(true);}
 const shotDir='/home/claude/bh-r88-scratch/shots';
 async function shot(page,name){if(!fs.existsSync(shotDir))return;await page.screenshot({path:path.join(shotDir,`${name}-${page.viewportSize().width}.png`)});}
@@ -158,7 +160,11 @@ for(const lang of ['en','fr']){
   const selected=page.locator('[data-flour-card][data-selected="true"]');
   await expect(selected).toHaveCount(1);
   await expect(selected.locator('[data-flour-tag]')).toHaveCount(1);
-  await expect(selected.locator('[data-flour-tag]')).toHaveText(L('Last time · Sat 12 Dec','La dernière fois · sam. 12 déc.'));
+  await expect(selected.locator('[data-flour-tag]')).toHaveText(L('Last time · Sat 12 Dec','Dernière fois · sam. 12 déc.'));
+  // One line (coordinator): beside the photo when it fits, else across the card above the name; never inside the card's edge.
+  await oneLine(selected.locator('[data-flour-tag]'));
+  const tagBox=await selected.locator('[data-flour-tag]').boundingBox(),cardBox=await selected.boundingBox();
+  expect(tagBox.x+tagBox.width).toBeLessThanOrEqual(cardBox.x+cardBox.width);
   // The storage row, directly under the bag, closed; its summary says the values.
   const storage=page.locator('[data-flour-storage]:visible');
   await expect(storage).toHaveCount(1);
@@ -181,10 +187,49 @@ for(const lang of ['en','fr']){
   await storage.getByRole('button',{name:L(/^Humid, /,/^Humide, /)}).tap();
   await cold.check();
   expect(norm((await row.innerText()).trim())).toMatch(L(/^(Storage · )?Humid, (cold )?from the fridge/,/^(Stockage · )?[Hh]umide, (sortie )?du frigo/));
+  await oneLine(row.locator('[data-fit-level]'));
   await expect.poll(()=>page.evaluate(()=>{const s=JSON.parse(localStorage.getItem('bh_session_v1')||'{}');return [s.humidity,s.flourInFridge];})).toEqual(['humid',true]);
   await noOverflow(page);
   await row.evaluate(e=>{e.scrollIntoView({block:'start'});window.scrollBy(0,-200);});await page.waitForTimeout(200);
   await shot(page,`flour-storage-open-${lang}`);
+  expect(errors).toEqual([]);
+ });
+
+ test(`${lang}: the other labels stay one line: From another bake, Selected`,async({page})=>{
+  const errors=[];page.on('pageerror',e=>errors.push(e.message));
+  const s=JSON.parse(poolish.bh_session_v1);
+  const cur={...s,flourChosen:true,flourBlend:nuvola};
+  const entry=(id,sess,createdAt,eat)=>({v:1,id,createdAt,updatedAt:createdAt,bakeType:'pizza',styleKey:'contemporary',bakeName:'Pizza night',numItems:10,itemWeight:260,kitchenTemp:18,eatTime:eat,session:{...sess,eatTime:eat},rating:null,note:'',photoIds:[],accountEventId:null});
+  // The other bake is still to come: "From another bake".
+  const store={...poolish,bh_session_v1:JSON.stringify(cur),bh_journal_current_v1:'r88-cur',
+   bh_journal_v1:JSON.stringify([entry('r88-next',{...s,flourChosen:true,flourBlend:nuvola,tab:'custom'},SGT('2026-12-10T09:00'),SGT('2027-01-02T19:30')),entry('r88-cur',cur,SGT('2026-12-17T09:00'),cur.eatTime)])};
+  await page.clock.install({time:new Date(SGT('2026-12-17T10:30'))});
+  await page.route('http://127.0.0.1:54321/**',r=>r.fulfill({status:401,contentType:'application/json',body:'{}'}));
+  await page.addInitScript(([st])=>{if(location.protocol==='about:'||sessionStorage.getItem('r88-seeded'))return;sessionStorage.setItem('r88-seeded','1');localStorage.clear();localStorage.setItem('bh_pointers_v1','all');for(const [k,v] of Object.entries(st))localStorage.setItem(k,v);},[store]);
+  await page.goto(fr?'/fr':'/');
+  const res=page.getByRole('button',{name:fr?/^Reprendre/:/^Resume/}).first();
+  await expect(res.or(page.locator('.bh-bake-navigator-trigger')).or(page.locator('[data-live-bake]')).first()).toBeVisible({timeout:20000});
+  if(await res.isVisible().catch(()=>false))await res.tap();
+  else if(!(await page.locator('.bh-bake-navigator-trigger').first().isVisible().catch(()=>false)))await page.locator('[data-live-bake]').first().tap();
+  await expect(page.locator('.bh-bake-navigator-trigger').first()).toBeVisible({timeout:20000});
+  if(!(await page.locator('[data-edit-choices]:visible').count())){await page.locator('.bh-bake-navigator-trigger').first().tap();await page.getByRole('dialog').getByRole('button',{name:fr?/^Recette/:/^Recipe/}).first().tap();}
+  await page.locator('[data-edit-choices]:visible').first().tap();
+  await page.getByRole('button',{name:fr?/: Farine/:/Edit: Flour/}).first().tap();
+  await expect(page.locator('[data-flour-view]')).toBeVisible();
+  const selected=page.locator('[data-flour-card][data-selected="true"]');
+  await expect(selected.locator('[data-flour-tag]')).toHaveText(L('From another bake','D’une autre fournée'));
+  await oneLine(selected.locator('[data-flour-tag]'));
+  // A catalogue pick: "Selected".
+  await page.locator('[data-flour-results] [data-flour-row] button[aria-pressed]').first().tap();
+  await expect(selected.locator('[data-flour-tag]')).toHaveText(L('Selected','Sélectionnée'),{timeout:10000});
+  await oneLine(selected.locator('[data-flour-tag]'));
+  // The longest storage summary stays one line too.
+  const storage=page.locator('[data-flour-storage]:visible');
+  await storage.locator('summary').tap();
+  await storage.getByRole('button',{name:L(/^Very humid, /,/^Très humide, /)}).tap();
+  await storage.getByRole('checkbox').check();
+  await oneLine(storage.locator('summary [data-fit-level]'));
+  await noOverflow(page);
   expect(errors).toEqual([]);
  });
 }

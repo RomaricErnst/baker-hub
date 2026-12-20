@@ -121,9 +121,9 @@ test('B: "Last time" only for a bake that has happened; a planned one reads "Fro
   const future = [{ key: 'k', blend: one('Caputo Nuvola', 280), last: Date.parse('2099-12-31T11:00Z'), uses: 1 }];
   for (const locale of ['en', 'fr']) {
     const fr = locale === 'fr';
-    assert.ok(text(page(locale, { blend: bagB, chosen: true, recent: past })).includes(fr ? 'La dernière fois' : 'Last time'));
+    assert.ok(text(page(locale, { blend: bagB, chosen: true, recent: past })).includes(fr ? 'Dernière fois' : 'Last time')); // round 88: « Dernière fois » (one line)
     const t = text(page(locale, { blend: bagB, chosen: true, recent: future }));
-    assert.ok(!t.includes(fr ? 'La dernière fois' : 'Last time'));
+    assert.ok(!t.includes(fr ? 'Dernière fois' : 'Last time'));
     assert.ok(t.includes(fr ? 'D’une autre fournée' : 'From another bake'));
   }
 });
