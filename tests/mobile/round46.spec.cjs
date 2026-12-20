@@ -76,8 +76,8 @@ for(const lang of ['en','fr']){
    await expect(cards.first().locator('[data-flour-part]')).toHaveCount(2);
    await expect(cards.first()).toContainText(fr?'88 %':'88%');
    await expect.poll(async()=>(await stored(page))?.flourBlend?.customFlour2Name).toBe('Caputo Manitoba Oro');
-   // Round 51 (2): one page; "Or choose another" and the search follow the cards (the separate page is gone).
-   await expect(flour.locator('[data-flour-search-title]')).toHaveText(L('Or choose another','Ou choisissez-en une autre'));
+   // Round 51 (2): one page; the search follows the cards. Round 86 (D): its heading reads by situation (a blend: "Replace blend").
+   await expect(flour.locator('[data-flour-search-title]')).toHaveText(L('Replace blend','Remplacer le mélange'));
    await noOverflow(page);
    // One tap: another of the baker's flours, alone.
    await cards.nth(1).locator('[role="radio"]').tap();

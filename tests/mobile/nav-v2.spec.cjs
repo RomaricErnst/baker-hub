@@ -602,7 +602,9 @@ test('Custom: editable weight and sequential equipment preserve choices when goi
  })).toBe(true);
  await page.evaluate(()=>window.scrollTo(0,document.body.scrollHeight));await fixedAction();
  const lastField=climate.locator('input:visible,select:visible').last();
- await lastField.scrollIntoViewIfNeeded();
+ // Round 86 (D): the search sits right under the sticky bars at the page's end; scrollIntoViewIfNeeded leaves an element
+ // already inside the viewport where it is, so it is centred explicitly (the check is the field's reach, not the scroll).
+ await lastField.evaluate(el=>el.scrollIntoView({block:'center'}));
  await unobscured(lastField);
  const back=climate.getByRole('button',{name:'Étape précédente',exact:true});
  await back.scrollIntoViewIfNeeded();await fits(page,back);await unobscured(back);

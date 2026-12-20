@@ -77,7 +77,8 @@ for(const lang of ['en','fr']){
    for(let i=0;i<6&&!(await page.locator('#step-6:visible').count());i++){await fwd(page).tap();await page.waitForTimeout(300);}
    const flour=page.locator('#step-6');
    await expect(flour.locator('[data-recent-title]')).toHaveText(L('Your Neapolitan flours','Vos farines napolitaines'));
-   await expect(flour.getByRole('heading',{name:L('Or choose another','Ou choisissez-en une autre'),exact:true})).toBeVisible();
+   // Round 86 (D): the heading reads by situation (the ticked blend: "Replace blend").
+   await expect(flour.getByRole('heading',{name:L('Replace blend','Remplacer le mélange'),exact:true})).toBeVisible();
    await expect(flour.getByRole('searchbox')).toBeVisible();
    for(const gone of ['[data-another-flour]','[data-make-blend]','[data-flour-now]','[data-flour-back]'])await expect(flour.locator(gone)).toHaveCount(0);
    await expect(flour.getByText(L('Your flour now','Votre farine pour l’instant'))).toHaveCount(0);

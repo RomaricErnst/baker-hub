@@ -547,7 +547,7 @@ function FlourCard({ blend, locale, tag, sub, selected, onPick, onChangeBlend, e
     {onChangeBlend && <div style={{ borderTop: '1px solid var(--border)', padding: '0 14px', display: 'flex', gap: 20 }}>
       {/* Round 51 (2): the ticked card opens the blend editor: "Blend with another flour" for one flour, "Change the
           blend" for a blend (the page's "Make a blend with X" button is gone). */}
-      <button type="button" data-change-blend={isBlend ? 'change' : 'start'} onClick={onChangeBlend} style={{ flex: 1, display: 'flex', justifyContent: 'space-between', alignItems: 'center', minHeight: 44, padding: '8px 0', border: 0, background: 'transparent', color: 'var(--terra)', fontSize: 15, fontWeight: 600, cursor: 'pointer', textAlign: 'left' }}>{isBlend ? (fr ? 'Modifier le mélange' : 'Change the blend') : (fr ? 'Mélanger avec une autre farine' : 'Blend with another flour')}<span aria-hidden>›</span></button>
+      <button type="button" data-change-blend={isBlend ? 'change' : 'start'} onClick={onChangeBlend} style={{ flex: 1, display: 'flex', justifyContent: 'space-between', alignItems: 'center', minHeight: 44, padding: '8px 0', border: 0, background: 'transparent', color: 'var(--terra)', fontSize: 15, fontWeight: 600, cursor: 'pointer', textAlign: 'left' }}>{isBlend ? (fr ? 'Modifier le mélange' : 'Change the blend') : (fr ? 'Mélanger avec une autre farine' : 'Blend with another flour')}<span aria-hidden className="bh-row-chevron" /></button>
     </div>}
   </div>;
 }
@@ -996,7 +996,7 @@ export default function FlourPicker({ blend, onBlendChange, bakeType = 'pizza', 
           {card.selected && restoreShown && <button type="button" data-flour-restore onClick={restoreSelection}
             style={{ display: 'flex', alignItems: 'center', gap: 8, width: '100%', minHeight: 44, margin: '4px 0 0', padding: '8px 2px', border: 0, borderBottom: '1px solid var(--border)', background: 'transparent', color: 'var(--terra)', fontSize: 15, fontWeight: 600, textAlign: 'left', cursor: 'pointer', fontFamily: 'var(--font-ui)' }}>
             <FitLine as="span" style={{ flex: 1, minWidth: 0 }} spoken={restoreLabels(restoreShown, locale)[0]} variants={restoreLabels(restoreShown, locale)} />
-            <span aria-hidden>›</span></button>}
+            <span aria-hidden className="bh-row-chevron" /></button>}
         </div>)}
       </div>
       {strengthNote()}
