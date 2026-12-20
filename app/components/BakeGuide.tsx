@@ -205,15 +205,18 @@ const D = {
 };
 
 // ── Section sub-component ────────────────────────────
+/** Round 82: a heading a page of several steps says once ("What to do" over its first part only). */
+const SaidHeadingCtx = createContext<string | null>(null);
 function Section({ icon, title, children }: {
   icon: string | null; title: string; children: React.ReactNode;
 }) {
+  const said = useContext(SaidHeadingCtx);
   return (
     <div style={{ marginTop: '16px' }}>
-      <div style={{
+      <div hidden={said === title} style={{
         fontSize: '18px', fontWeight: 600, color: D.char,
         fontFamily: 'var(--font-ui)', marginBottom: '8px',
-        display: 'flex', alignItems: 'center', gap: '4px',
+        display: said === title ? 'none' : 'flex', alignItems: 'center', gap: '4px',
       }}>
         {icon && <span>{icon}</span>}{title}
       </div>
@@ -431,7 +434,9 @@ interface DirectInfo { status: DirectStatus; onAllSteps: (opener: HTMLElement) =
   /** Round 82: one Tips / Ask row for the whole page, on its last part (`chips`), the panels shared (`footer`). */
   footer?: PageFooter; chips?: boolean;
   /** Round 82: a readiness sign moved here from the rise before this action ("Before shaping: …"). */
-  before?: ReactNode }
+  before?: ReactNode;
+  /** Round 82: a heading an earlier part of the page already shows ("What to do"): not repeated. */
+  saidHeading?: string }
 /** Round 82: the Tips / Ask state of a page of several cards (one row of chips for the page). */
 type PageFooter = StepFooter & { setPanel: (update: (p: 'why' | 'tips' | 'ask' | null) => 'why' | 'tips' | 'ask' | null) => void; counts: { why: number; tips: number }; tipsName: string };
 function usePageFooter(): PageFooter {
@@ -663,7 +668,7 @@ function StepCard({
   const doneLabel = direct?.doneLabel;
   const titleId = direct && headInfo !== false ? `bh-step-title-${number}` : direct && part ? `bh-step-part-${number}` : undefined;
   return (
-    <section ref={divRef} data-guide-step={number} data-guide-phase={stepPhase} data-guide-title={title} data-guide-done={done ? 'true' : undefined} data-guide-anchor={anchor ? 'true' : undefined} data-guide-action={(action ?? !passive) ? 'true' : undefined} data-guide-wait={wait ? 'true' : undefined} data-guide-end={handsEnd} data-guide-mark={overview ? mark : undefined} hidden={hidden} tabIndex={-1} aria-label={direct ? undefined : `${title} · ${fr ? 'Étape' : 'Step'} ${displayNumber}`} aria-labelledby={titleId} data-direct-step={direct && headInfo !== false ? 'true' : undefined} data-direct-part={direct && part ? part : undefined} style={{ display: !hidden && (open || (overview && !direct)) ? undefined : 'none', background: D.warm, borderRadius: 0,
+    <section ref={divRef} data-guide-step={number} data-guide-phase={stepPhase} data-guide-title={title} data-guide-done={done ? 'true' : undefined} data-guide-anchor={anchor ? 'true' : undefined} data-guide-action={(action ?? !passive) ? 'true' : undefined} data-guide-wait={wait ? 'true' : undefined} data-guide-end={handsEnd} data-guide-exact={exactTime ? 'true' : undefined} data-guide-mark={overview ? mark : undefined} hidden={hidden} tabIndex={-1} aria-label={direct ? undefined : `${title} · ${fr ? 'Étape' : 'Step'} ${displayNumber}`} aria-labelledby={titleId} data-direct-step={direct && headInfo !== false ? 'true' : undefined} data-direct-part={direct && part ? part : undefined} style={{ display: !hidden && (open || (overview && !direct)) ? undefined : 'none', background: D.warm, borderRadius: 0,
       // Longhands only: the bottom border changes with the overview, and a shorthand beside it makes React warn.
       borderTop: 'none', borderLeft: 'none', borderRight: 'none', borderBottom: overview && !line && !direct ? `1px solid ${D.border}` : 'none', scrollMarginTop: 140 }}>
       {line?.day && <div data-line-day style={{ display: 'flex', alignItems: 'stretch' }}>
@@ -756,7 +761,7 @@ function StepCard({
           </span>
         </div>}
         {lateAsk !== null && !done && at !== undefined && onDoneAt && <LateDoneChoice fr={fr} plannedAt={at} tappedAt={lateAsk} finishLeadMs={finishLeadH !== undefined ? Math.round(finishLeadH * 3600000) : undefined} onPlanned={() => { setLateAsk(null); onDone(); }} onAt={t => { setLateAsk(null); onDoneAt(t); }}/>}
-        <StepFooterCtx.Provider value={footer}><AskSlotCtx.Provider value={setAskSpec}>{children}</AskSlotCtx.Provider></StepFooterCtx.Provider>
+        <SaidHeadingCtx.Provider value={direct?.saidHeading ?? null}><StepFooterCtx.Provider value={footer}><AskSlotCtx.Provider value={setAskSpec}>{children}</AskSlotCtx.Provider></StepFooterCtx.Provider></SaidHeadingCtx.Provider>
         {direct?.after}
         {chips.length > 0 && <div data-step-footer role="group" aria-label={fr ? 'En savoir plus sur cette étape' : 'More about this step'} style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 16 }}>
           {chips.map(c => <QuietChip key={c.kind} data={c.kind} on={footerPanel === c.kind} label={c.label} name={c.name} onTap={() => setFooterPanel(p => p === c.kind ? null : c.kind)} />)}
@@ -2031,9 +2036,9 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
     const order = (p: string) => els.filter(i => stepRefs.current[i]!.dataset.guidePhase === p).sort((a, b) => (at(a) || Number.MAX_SAFE_INTEGER) - (at(b) || Number.MAX_SAFE_INTEGER) || a - b);
     const items: PageItem[] = [...order('preparation'), ...order('cooking')].map(n => { const el = stepRefs.current[n]!;
       const wait = el.dataset.guidePhase === 'preparation' && (el.dataset.guideWait === 'true' || el.dataset.guideAction !== 'true');
-      return { step: n, at: at(n), end: Number(el.dataset.guideEnd) || at(n), phase: el.dataset.guidePhase ?? '', wait,
+      return { step: n, at: at(n), end: Number(el.dataset.guideEnd) || at(n), phase: el.dataset.guidePhase ?? '', wait, exact: el.dataset.guideExact === 'true',
         folds: wait ? foldTicks.filter(f => foldHostOf(f.at) === n).map(f => ({ id: f.id, at: f.at })) : undefined }; });
-    return buildPages(items, batchTimes);
+    return buildPages(items);
   })();
   const pageByKey = new Map(guidePages.map(p => [p.key, p]));
   const pageOfIndex = pageIndex(guidePages);
@@ -2344,7 +2349,7 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
     const isAction = acts.includes(s);
     return { status, onAllSteps, after, before: readyBefore(s), footer: pageFooter, chips: s === last,
       head: s === readSteps[0] ? { title: pageTitleOf(readStep), time: acts.length ? new Date(timeOfStep(acts[0])) : undefined, duration: span > 0 ? span : null } : false,
-      part: isAction ? 'action' : 'wait',
+      part: isAction ? 'action' : 'wait', saidHeading: s !== readSteps[0] ? t('sectionTitles.whatToDo') : undefined,
       doneLabel: isAction ? actionDoneLabel(titleOfStep(s), l === 'fr', formatPlanClock(new Date(timeOfStep(s)), l)) : undefined };
   };
   /** The sheet's rows: one per page, the whole day in order (the oven's last, round 81), a page's actions and times on
@@ -3101,7 +3106,8 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
               : []),
             // With the batch line above, its first fold replaces the generic first set.
             ...(foldsAsChecklist && !batchFirstFoldShown
-              ? [{ bold: l === 'fr' ? 'À chaque heure de la liste : une série de rabats' : 'At each time above: one set of stretch & folds', note: (t.raw('bulk.set1') as { note: string }).note }]
+              // Round 82: on a fold's own page there is no list of times above: "One set of stretch & folds".
+              ? [{ bold: riseFoldPages ? (l === 'fr' ? 'Une série de rabats' : 'One set of stretch & folds') : l === 'fr' ? 'À chaque heure de la liste : une série de rabats' : 'At each time above: one set of stretch & folds', note: (t.raw('bulk.set1') as { note: string }).note }]
               : scheduledFoldMinutes(schedule.bulkFermHours, styleKey).length
               ? scheduledFoldMinutes(schedule.bulkFermHours, styleKey).filter((_, index) => !(index === 0 && batchFirstFoldShown)).map(minutes =>
                   (minutes === 15

@@ -43,11 +43,12 @@ test('A zero gap merges: the shaping (22:30–22:45) and the fridge (22:45) are 
 test('Any gap does not merge: 5 minutes, or a quarter on the plan grid, keeps two pages',()=>{
   // The fridge 15 min after the shaping ends: two kitchen visits.
   a.deepEqual(keys(D.buildPages(maya({fridgeLate:0.25}))),['1','fold:fold-1','fold:fold-2','3','4','5','6','7']);
-  // A batch plan's own minutes: 22:45 and 22:50 are not one visit.
-  const exact=maya({fridgeLate:5/60});
-  a.deepEqual(keys(D.buildPages(exact,true)).slice(3,5),['3','4']);
-  // On the quarter grid 22:50 shows as 22:45: the plan's own grid merges them.
-  a.deepEqual(keys(D.buildPages(exact,false)).slice(3,4),['3+4']);
+  // Steps shown at the plan's own minutes (a mixer batch's mix): 22:45 and 22:50 are not one visit.
+  const late=maya({fridgeLate:5/60});
+  a.deepEqual(keys(D.buildPages(late.map(i=>i.step===3||i.step===4?{...i,exact:true}:i))).slice(3,5),['3','4']);
+  a.deepEqual(keys(D.buildPages(late,true)).slice(3,5),['3','4']);
+  // On the quarter grid the plan shows, 22:50 reads 22:45: the plan's own grid merges them.
+  a.deepEqual(keys(D.buildPages(late)).slice(3,4),['3+4']);
 });
 
 test('Never across a wait or a fold: two actions with a rise between them stay apart even at the same minute',()=>{
@@ -108,7 +109,7 @@ test('A page of several actions is named by them; each action has its own named 
   a.equal(D.pageTitle(['Start Dough'],false,short),'Start Dough');
   const fridge=D.actionDoneLabel('Mettre les pâtons au réfrigérateur',true,'22h45');
   a.deepEqual(fridge,{todo:'Pâtons au frigo',done:'Au frigo à 22h45 · Annuler'});
-  a.deepEqual(D.actionDoneLabel('Shaped dough into the fridge',false,'10:45pm'),{todo:'Balls in the fridge',done:'In the fridge at 10:45pm · Undo'});
+  a.deepEqual(D.actionDoneLabel('Shaped dough into the fridge',false,'10:45pm'),{todo:'Balls in the fridge',done:'In fridge at 10:45pm · Undo'});
   a.equal(D.actionDoneLabel('Diviser et façonner',true,'22h30').todo,'Façonnage fait');
   a.deepEqual(D.foldDoneLabel(true,'21h15'),{todo:'Rabat fait',done:'Rabat fait à 21h15 · Annuler'});
 });

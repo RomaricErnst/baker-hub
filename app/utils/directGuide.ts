@@ -77,7 +77,9 @@ export function foldStillDue(at: number, now: number, laterFolds: readonly numbe
 
 /** One step of a section, as the page model reads it. `end`: when its hands-on part ends (a fridge move or a take-out
  *  ends where it starts). `folds`: the timed folds a rise lists. */
-export interface PageItem { step: number; at: number; end: number; phase: string; wait: boolean; folds?: { id: string; at: number }[] }
+export interface PageItem { step: number; at: number; end: number; phase: string; wait: boolean; folds?: { id: string; at: number }[];
+  /** The step is shown at the plan's own minute (a mixer batch): compared exactly with another such step. */
+  exact?: boolean }
 export interface GuidePage {
   /** The page's own number: its first action's step, a fold page's `FOLD_PAGE_BASE + index`, a kept wait's step. */
   key: number; phase: string;
@@ -93,17 +95,17 @@ export interface GuidePage {
 export const FOLD_PAGE_BASE = 1000;
 const quarter = (ms: number) => Math.round(ms / 900000) * 900000;
 
-/** The pages of the day, in order, for the items of both sections (preparation first, then the oven's). `exact`: the
- *  plan's own minutes (several mixer batches), else the quarter grid the plan shows. */
+/** The pages of the day, in order, for the items of both sections (preparation first, then the oven's). Times compare
+ *  on the grid the plan shows: the quarter hour, or the plan's own minutes between two steps shown so (`exact`, a mixer
+ *  batch's mix), or everywhere when `exact` is passed. */
 export function buildPages(items: readonly PageItem[], exact = false): GuidePage[] {
-  const grid = (ms: number) => exact ? ms : quarter(ms);
   const pages: GuidePage[] = [];
   let foldIndex = 0;
   for (const phase of [...new Set(items.map(i => i.phase))]) {
     const list = items.filter(i => i.phase === phase);
     const own: GuidePage[] = [];
     /** The page the last action opened, while the next item may still join it (no wait or fold since). */
-    let open: GuidePage | null = null; let openEnd = 0;
+    let open: GuidePage | null = null; let openEnd = 0; let openExact = false;
     /** Waits seen since the last action page, to show on the next one. */
     let pending: number[] = [];
     let pendingReady: number[] = [];
@@ -116,10 +118,11 @@ export function buildPages(items: readonly PageItem[], exact = false): GuidePage
         } else pending.push(item.step);
         continue;
       }
-      if (open && item.at > 0 && openEnd > 0 && grid(item.at) === grid(openEnd)) { open.actions.push(item.step); openEnd = Math.max(openEnd, item.end); continue; }
+      const minutes = exact || (openExact && !!item.exact);
+      if (open && item.at > 0 && openEnd > 0 && (minutes ? item.at === openEnd : quarter(item.at) === quarter(openEnd))) { open.actions.push(item.step); openEnd = Math.max(openEnd, item.end); openExact = !!item.exact; continue; }
       open = { key: item.step, phase, actions: [item.step], waits: pending, ready: pendingReady };
       pending = []; pendingReady = [];
-      openEnd = item.at > 0 ? item.end : 0;
+      openEnd = item.at > 0 ? item.end : 0; openExact = !!item.exact;
       own.push(open);
     }
     // Waits with no action after them in this section: on the last action page before them, else their own page.
@@ -181,7 +184,7 @@ export function actionDoneLabel(title: string, fr: boolean, clock: string): { to
     const starter = /starter|levain/i.test(title);
     const todo = starter ? (fr ? 'Levain au frigo' : 'Starter in the fridge') : balls ? (fr ? 'Pâtons au frigo' : 'Balls in the fridge')
       : loaf ? (fr ? 'Pâton au frigo' : 'Loaf in the fridge') : (fr ? 'Pâte au frigo' : 'Dough in the fridge');
-    return { todo, done: fr ? `Au frigo à ${clock} · ${undo}` : `In the fridge at ${clock} · ${undo}` };
+    return { todo, done: fr ? `Au frigo à ${clock} · ${undo}` : `In fridge at ${clock} · ${undo}` };
   }
   if (isShaping(title)) return { todo: fr ? 'Façonnage fait' : 'Shaping done', done: fr ? `Façonnage fait à ${clock} · ${undo}` : `Shaped at ${clock} · ${undo}` };
   if (isMix(title)) return { todo: fr ? 'Pâte pétrie' : 'Dough mixed', done: fr ? `Pétrie à ${clock} · ${undo}` : `Mixed at ${clock} · ${undo}` };
