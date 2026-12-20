@@ -671,7 +671,9 @@ export default function RecipeOutput({
     if (ws.step) steps.push({ text: ws.step, attr: { 'data-water-temp': '' } });
     if (reserveStep) steps.push({ text: reserveStep, attr: { 'data-water-reserve': '' } });
     return <>
-      <strong data-water-total {...(ws.step ? {} : { 'data-water-temp': '' })} style={{display:'block',fontSize:16,fontWeight:600,color:'var(--char)'}}>{tempOnly ? (fr ? `À ${displayTemp(waterTemp,u,locale)}` : `At ${displayTemp(waterTemp,u,locale)}`) : ws.total}</strong>
+      {/* Round 85 (coordinator): the total and temperature are the row's secondary detail, in the small grey of every row's
+          sub-line ("At 4°C", like the poolish water's "At room temperature"), never a heading above the actions. */}
+      <span data-water-total {...(ws.step ? {} : { 'data-water-temp': '' })} style={{display:'block'}}>{tempOnly ? (fr ? `À ${displayTemp(waterTemp,u,locale)}` : `At ${displayTemp(waterTemp,u,locale)}`) : ws.total}</span>
       {steps.length > 0 && <ol data-water-steps style={{listStyle:'none',margin:'4px 0 0',padding:0,display:'grid',gap:4}}>{steps.map((st, i) => <li key={i} style={{display:'flex',gap:8,fontSize:15,color:'var(--char)'}}>
         {steps.length > 1 && <span aria-hidden="true" style={{fontWeight:700,color:'var(--terra)',minWidth:12}}>{i + 1}</span>}<span {...st.attr}>{st.text}</span></li>)}</ol>}
       {extra}

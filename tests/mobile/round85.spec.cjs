@@ -51,6 +51,9 @@ for(const lang of ['en','fr']){
   expect(lines).toContain(s1);expect(lines).toContain(s2);
   expect(lines.indexOf(s1)).toBeLessThan(lines.indexOf(s2));
   expect(lines.filter(l=>/^[12]$/.test(l))).toEqual(['1','2']);
+  // The target temperature is the row's small grey detail, smaller than the row's label (not a heading).
+  const tStyle=await page.evaluate(()=>{const t=[...document.querySelectorAll('[data-stage]')].find(s=>/^(Final dough|Pâte finale)/.test(s.innerText.trim()));const w=t.querySelector('[data-water-total]');const row=w.closest('div[style*="grid-template-columns"]');const label=row.firstElementChild;const cs=getComputedStyle(w);return {fs:parseFloat(cs.fontSize),fw:+cs.fontWeight,color:cs.color,label:parseFloat(getComputedStyle(label).fontSize)};});
+  expect(tStyle.fs).toBeLessThan(tStyle.label);expect(tStyle.fw).toBeLessThan(600);expect(tStyle.color).toBe('rgb(107, 99, 93)');
   // The % and the grams sit on the row's first line, above the actions (wideSub).
   const top=await page.evaluate(()=>{const t=[...document.querySelectorAll('[data-stage]')].find(s=>/^(Final dough|Pâte finale)/.test(s.innerText.trim()));const w=t.querySelector('[data-water-total]');const row=w.closest('div[style*="grid-template-columns"]');const g=[...row.querySelectorAll('[data-grams]')][0]??[...row.children].at(-1);return {grams:g.getBoundingClientRect().top,total:w.getBoundingClientRect().top};});
   expect(top.grams).toBeLessThan(top.total);
@@ -129,6 +132,8 @@ for(const lang of ['en','fr']){
    await expect(shop.locator('[data-errand-status]')).toContainText(cov);
    await expect(shop).toHaveAttribute('aria-label',`${L('Shopping list','Liste de courses')} · ${cov} · ${L('Shop today','aujourd’hui')}`);
    if(n===1)await expect(rows.nth(0).locator('[data-errand-status]')).toContainText(L('1 of 4 pizzas chosen','1 pizza sur 4 choisie'));
+   // Simple's water row: the total and temperature are the small grey detail too.
+   if(n===0){const t=await page.locator('[data-water-total]:visible').first().evaluate(e=>{const cs=getComputedStyle(e);return {fs:parseFloat(cs.fontSize),fw:+cs.fontWeight,color:cs.color};});expect(t.fs).toBeLessThanOrEqual(13);expect(t.fw).toBeLessThan(600);expect(t.color).toBe('rgb(107, 99, 93)');}
    // Same footer, same order.
    await expect(page.locator('.bh-recipe-next:visible').getByRole('button')).toHaveText([L('Edit choices','Modifier'),L('Preparation →','Préparation →')]);
    const main=MAIN_H[lang][g.width];
