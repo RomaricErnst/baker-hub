@@ -165,5 +165,6 @@ test('A (owner, 16 Dec 22:58): the preview\'s first step offers Start now, recor
   a.match(g,/\{fr \? 'Je commence maintenant' : 'I’m starting now'\}/); // round 72 (1)
   a.match(g,/previewStart: s === previewFirstStep/);
   // Step done stays hidden in a preview.
-  a.match(g,/!preview && !planPreview && !batchCompletion && !held && !lateHere && \(action \?\? !passive\) && lateAsk === null && !earlyAsk && <label data-step-done/);
+  // Round 82: a wait shown as part of a page has no control (`part !== 'wait'`).
+  a.match(g,/!preview && !planPreview && !batchCompletion && !held && !lateHere && \(action \?\? !passive\) && part !== 'wait' && lateAsk === null && !earlyAsk && <label data-step-done/);
 });

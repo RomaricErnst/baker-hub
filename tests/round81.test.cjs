@@ -39,7 +39,9 @@ test('1: Preparation ends before the oven; the oven steps are Baking & serving\'
     a.ok(cook.filter(s=>!s.hidden).every(s=>s.direct));a.ok(prep.filter(s=>!s.hidden).every(s=>s.direct));
   }
   const c=code(guide);
-  a.match(c,/const inList = \(n: number\) => !!phase && stepRefs\.current\[n\]\?\.dataset\.guidePhase === phase;/);
+  // Round 82: a page (one kitchen visit, possibly several steps) belongs to one section; a step reads as its page.
+  // Was: a.match(c,/const inList = \(n: number\) => !!phase && stepRefs\.current\[n\]\?\.dataset\.guidePhase === phase;/);
+  a.match(c,/const inList = \(n: number\) => \{ if \(!phase\) return false; const p = pageByKey\.get\(pageKeyOf\(n\)\); return p \? p\.phase === phase : stepRefs\.current\[n\]\?\.dataset\.guidePhase === phase; \};/);
   a.doesNotMatch(c,/prepCookSteps|ovenRowHere|const overviewAction =/);
   // Preparation's last page leads on with "Baking & serving →" (it starts nothing): the due oven step, else the landing.
   a.match(c,/data-direct-oven className=\{oven\.className\}[^\n]*onClick=\{\(\) => \{ if \(guideMark\?\.cooking\) goToCookingStep\(guideMark\.step\); else onNavigateToCooking\?\.\(\); \}\}/);
@@ -47,9 +49,11 @@ test('1: Preparation ends before the oven; the oven steps are Baking & serving\'
 
 test('1: the green line and "All steps" read the whole day; a row of the other section opens that section on its step',()=>{
   const c=code(guide);
-  a.match(c,/const dayOrder = directOn \? \[\.\.\.sectionSteps\('preparation'\), \.\.\.sectionSteps\('cooking'\)\] : \[\];/);
-  a.match(c,/return nextOutstanding\(\{ read: s, order: dayOrder,/);
-  a.match(c,/return dayOrder\.map\(n => \{ const folds = foldsOf\(n\);/);
+  // Round 82: the day is read page by page (one kitchen visit each), the oven's last; the sheet has one row per page.
+  // Was: dayOrder = [...sectionSteps('preparation'), ...sectionSteps('cooking')]; nextOutstanding({ read: s, …; dayOrder.map(n => { const folds = foldsOf(n);
+  a.match(c,/const dayOrder = directOn \? guidePages\.map\(p => p\.key\) : \[\];/);
+  a.match(c,/return nextOutstanding\(\{ read: key, order: dayOrder,/);
+  a.match(c,/const rows: SheetRow\[\] = dayOrder\.map\(k => \{ const acts = pageActions\(k\);/);
   a.match(c,/onPick=\{n => \{ setSheetOpen\(false\); if \(inList\(n\)\) goDirect\(n\); else goToSectionStep\(n\); \}\}/);
   // A home row or reminder at an oven step's time opens Baking & serving on it (round 60's routing, kept).
   a.match(c,/if \(phase && targetPhase && targetPhase !== phase\) \{ goToSectionStep\(step\); return; \}/);
@@ -63,7 +67,9 @@ test('2: Baking & serving opens on the due oven step, else the step last read, e
   a.match(c,/if \(phase === 'cooking'\) \{\n\s+const away = hiddenAt\.current/);
   a.match(c,/const kept = rememberedCook\.current > 0 && inList\(rememberedCook\.current\) \? rememberedCook\.current : pageOrder\[0\] \?\? 0;/);
   a.match(c,/localStorage\.setItem\(progressKey \+ ':open:cook:view', String\(openRow\)\)/);
-  a.match(c,/const readStep = !directOn \? 0 : openRow > 0 && inList\(openRow\) \? openRow\n\s+: directDue \|\| \(rememberedHere > 0/);
+  // Round 82: the remembered step reads as the page that shows it.
+  // Was: a.match(c,/const readStep = !directOn \? 0 : openRow > 0 && inList\(openRow\) \? openRow\n\s+: directDue \|\| \(rememberedHere > 0/);
+  a.match(c,/const readStep = !directOn \? 0 : openKey > 0 && inList\(openKey\) \? openKey\n\s+: directDue \|\| \(rememberedKey > 0/);
   // The page's section title is for screen readers there too; the bar's "Next" gives way to the green line likewise.
   a.match(page,/\(destination==='protocol'&&protocolView==='dough'\|\|destination==='service'&&serviceView==='dough'\) && eatTime && <h1 className="bh-page-title bh-visually-hidden" data-section-title>/);
   a.match(page,/\(destination==='protocol'&&protocolView==='dough'\|\|destination==='service'&&serviceView==='dough'\)&&typeof guideClock\.readNext==='number'/);

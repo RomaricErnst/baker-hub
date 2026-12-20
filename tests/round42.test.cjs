@@ -17,9 +17,10 @@ test('1: one row of quiet chips under the step (Why, Tips, Ask), one panel at a 
   assert.match(guide, /label: fr \? 'Pourquoi' : 'Why', name: fr \? 'Pourquoi ces étapes' : 'Why these steps'/);
   assert.match(guide, /label: fr \? 'Astuces' : 'Tips'/);
   assert.match(guide, /label: fr \? 'Demander' : 'Ask', name: fr \? 'Poser une question sur cette étape' : 'Ask about this step'/);
-  assert.match(guide, /counts\.why > 0 \?/);
-  assert.match(guide, /counts\.tips > 0 \?/);
-  assert.match(guide, /onTap=\{\(\) => setPanel\(p => p === c\.kind \? null : c\.kind\)\}/);
+  // Round 82: the counts may be the page's (one chip row for a page of several cards).
+  assert.match(guide, /footerCounts\.why > 0 \?/);
+  assert.match(guide, /footerCounts\.tips > 0 \?/);
+  assert.match(guide, /onTap=\{\(\) => setFooterPanel\(p => p === c\.kind \? null : c\.kind\)\}/);
   assert.match(guide, /aria-pressed=\{on\}/);
   assert.match(guide, /minHeight: 44, minWidth: 44/);
   // The fold times stay on the collapsed row only.
