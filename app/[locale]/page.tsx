@@ -114,7 +114,7 @@ import { soonStartLabel, dayClock } from '../utils/startNotice';
 import { nightStepsLine } from '../utils/nightSteps';
 import { checkYeastEntry, entryPlan, entryTiming, type EntryPlan, entryPlanShape, entryPlanSearch, isNightBlock, nearestFittingShownPct, bakerHours, bakerPct, parseDecimal, formatDecimal, normalizeEntryNightKept, nightFreeShownPct, uncovered, type YeastEntryCheck, type YeastEntryInput, type PrefermentPlanOption } from '../utils/yeastEntry';
 import { starterActionLabelFor, starterBuild } from '../utils/starterBuild';
-import { type UnitSystem, cToDisplay, displayTemp, inputTempToC, tempUnit, formatClock, formatPlanClock, browserLanguage, clockRange, roundToQuarter, formatBakeDateTime, dayMonth, displayWeight, formatPercent, defaultUnits, enDateTag, gramsShown, setGramsShown, unitText } from '../utils/units';
+import { type UnitSystem, cToDisplay, displayTemp, inputTempToC, tempUnit, formatClock, formatPlanClock, browserLanguage, clockRange, roundToQuarter, formatBakeDateTime, dayMonth, displayWeight, formatPercent, defaultUnits, enDateTag, gramsShown, setGramsShown, unitText, usEnglish } from '../utils/units';
 import { formatCountdown, formatDuration, formatPlanDuration } from '../utils/duration';
 import {
   ALL_STYLES, OVEN_TYPES, BREAD_OVEN_TYPES, MIXER_TYPES, YEAST_TYPES, PREFERMENT_TYPES,
@@ -131,7 +131,8 @@ import { exitLeadFor, normalizeExitLead, planExitLead, type ExitLead } from '../
 import { DEFAULT_WASTE_PCT, effectiveWastePct, restoredWastePct } from '../utils/doughAllowance';
 import { getBreadProtocol } from '../utils/breadProfiles';
 import { simpleUsualOvenFor, usualOvenLine, isStandardOven } from '../utils/usualOven';
-import { carryNote, customizeLabel, pizzaMenuName, pizzaMenuRowLabel, toppingsRowDetail, toppingsRowLabel } from '../utils/setupCopy';
+import { carryNote, customizeLabel, pizzaMenuName } from '../utils/setupCopy';
+import { menuStatus, shoppingStatus, type ErrandPick } from '../utils/errandStatus';
 import { breadNoun, bakeSubject, jarBakeName } from '../utils/breadNames';
 import { twinOrderWord, twinBakeWhen, jarRowName } from '../utils/twinBakes';
 import { buildItems } from '@/app/components/Timeline';
@@ -916,7 +917,7 @@ const CUSTOM_WALK = [3, 6, 8, 7, 10];
 
 /** The first row's "in 2 h" (round 31), read against the clock at render. */
 function soonNow(startAt:Date,locale:string){return soonStartLabel(startAt,Date.now(),locale);}
-function RecipePlanCard({fr,locale,startAt,startLabel,startKey,startBusy=false,bakeAt,bakeEnd,steps,editable=[],editing=null,onEditTime,editor,notice,notes,moreLabel,onMore,cue=null,readyAt=null,starterReady=null,takeOutWarm=null,busyLabelOf,foldTimes=[],foldBatches=1,eatAt=null,lastAt=null,eatPlural=false}:{cue?:React.ReactNode;
+function RecipePlanCard({fr,locale,startAt,startLabel,startKey,startBusy=false,bakeAt,bakeEnd,steps,editable=[],editing=null,onEditTime,editor,notice,notes,moreLabel,onMore,cue=null,errands=null,readyAt=null,starterReady=null,takeOutWarm=null,busyLabelOf,foldTimes=[],foldBatches=1,eatAt=null,lastAt=null,eatPlural=false}:{cue?:React.ReactNode;errands?:React.ReactNode;
   /** Round 76: several pizzas ("Prêtes vers …"). */
   eatPlural?:boolean;fr:boolean;locale:string;startAt:Date;startLabel?:string;startKey?:string|null;startBusy?:boolean;bakeAt:Date;bakeEnd?:Date|null;steps:{key:string;at:Date;label:string;busy?:boolean}[];editable?:string[];editing?:string|null;onEditTime?:(key:string)=>void;editor?:React.ReactNode;notice?:{key:string;node:React.ReactNode}|null;notes?:Record<string,string>;
   moreLabel?:string|null;onMore?:()=>void;
@@ -966,6 +967,8 @@ function RecipePlanCard({fr,locale,startAt,startLabel,startKey,startBusy=false,b
   const readyText:string[]|null=readyAt?(()=>{const shown=dayOr(readyAt,formatClock(readyAt,locale));if(lastAt&&+lastAt>+readyAt){const l=formatClock(lastAt,locale);return fr?[`À trancher vers ${shown} et ${l}`,`À trancher ${shown} et ${l}`]:[`Ready to slice ~${shown} · last loaf ~${l}`,`Slice ~${shown} · last ~${l}`];}return [fr?`À trancher vers ${shown}`:`Ready to slice ~${shown}`];})():null;
   const answer=readyText??eatText;
   return <section data-recipe-plan aria-labelledby="bh-recipe-plan-title" style={{margin:'0 0 4px'}}>
+    {/* Round 83: the errands (Pizza menu, Shopping list) come before the times, in the navigator's order. */}
+    {errands}
     <div data-plan-header style={{display:'flex',flexWrap:'wrap',alignItems:'center',justifyContent:'space-between',gap:'4px 8px',margin:'0 0 4px'}}>
       {/* Round 65 (style pilot): the section title in the page titles' serif. */}
       <h2 id="bh-recipe-plan-title" className="bh-section-title" style={{margin:0,fontFamily:'var(--font-display, Georgia, serif)',fontSize:22,fontWeight:700}}>{fr?'Horaires clés':'Key times'}</h2>
@@ -2113,6 +2116,8 @@ export default function Home() {
 
     if (session.pizzaParty?.shopTicks) {
       try { localStorage.setItem('bh_shop_ticks_v1', JSON.stringify(session.pizzaParty.shopTicks)); } catch {}
+      // Round 83: the amounts the ticks were made at travel with them (or go, so another bake's amounts never apply).
+      try { if (session.pizzaParty.shopTickAmounts) localStorage.setItem('bh_shop_tick_amounts_v1', JSON.stringify(session.pizzaParty.shopTickAmounts)); else localStorage.removeItem('bh_shop_tick_amounts_v1'); } catch {}
     }
     if (session.pizzaParty?.prepTicks) {
       try { localStorage.setItem('bh_prep_ticks_v1', JSON.stringify(session.pizzaParty.prepTicks)); } catch {}
@@ -3861,6 +3866,7 @@ export default function Home() {
       setPizzaPartyTab('pick');
       try {
         localStorage.removeItem('bh_shop_ticks_v1');
+        localStorage.removeItem('bh_shop_tick_amounts_v1');
         localStorage.removeItem('bh_prep_ticks_v1');
       } catch {}
     }
@@ -3986,10 +3992,13 @@ export default function Home() {
   function buildPizzaPartySnapshot() {
     if (Object.keys(pizzaPartyQtys).length === 0) return null;
     let shopTicks: Record<string, boolean> | undefined;
+    let shopTickAmounts: Record<string, number> | undefined;
     let prepTicks: string[] | undefined;
     try {
       const rawShop = localStorage.getItem('bh_shop_ticks_v1');
       if (rawShop) shopTicks = JSON.parse(rawShop) as Record<string, boolean>;
+      const rawAmounts = localStorage.getItem('bh_shop_tick_amounts_v1');
+      if (rawAmounts) shopTickAmounts = JSON.parse(rawAmounts) as Record<string, number>;
       const rawPrep = localStorage.getItem('bh_prep_ticks_v1');
       if (rawPrep) prepTicks = JSON.parse(rawPrep) as string[];
     } catch { /* mode prive : la fournee se sauve quand meme */ }
@@ -3997,6 +4006,7 @@ export default function Home() {
       qtys: pizzaPartyQtys,
       bakedQtys: Object.keys(bakedPartyQtys).length > 0 ? bakedPartyQtys : undefined,
       shopTicks,
+      shopTickAmounts,
       prepTicks,
     };
   }
@@ -4935,6 +4945,7 @@ export default function Home() {
     if (!await confirmLocalReplacement()) return;
     try {
       localStorage.setItem('bh_shop_ticks_v1',JSON.stringify(session.pizzaParty?.shopTicks ?? {}));
+      if (session.pizzaParty?.shopTickAmounts) localStorage.setItem('bh_shop_tick_amounts_v1',JSON.stringify(session.pizzaParty.shopTickAmounts)); else localStorage.removeItem('bh_shop_tick_amounts_v1');
       localStorage.setItem('bh_prep_ticks_v1',JSON.stringify(session.pizzaParty?.prepTicks ?? []));
     } catch { setRestartFailed(true); return; }
     try { forgetCurrentJournalBake(); } catch {}
@@ -5055,6 +5066,7 @@ export default function Home() {
     // Clear persisted Pizza Party ticks + guide progress — they belong to the old bake
     try {
       localStorage.removeItem('bh_shop_ticks_v1');
+        localStorage.removeItem('bh_shop_tick_amounts_v1');
       localStorage.removeItem('bh_prep_ticks_v1');
       const legacyProgress = localStorage.getItem('bh_guide_done_v1');
       if (legacyProgress) localStorage.setItem('bh_guide_done_v1_backup', legacyProgress);
@@ -5536,6 +5548,7 @@ export default function Home() {
     // Ticks travel in the snapshot (manual saves) — hydrate before tabs read
     if (rb || Object.prototype.hasOwnProperty.call(snap, 'pizzaParty')) {
       try { localStorage.setItem('bh_shop_ticks_v1', JSON.stringify(rb ? {} : snap.pizzaParty?.shopTicks ?? {})); } catch {}
+      try { const amounts = rb ? undefined : snap.pizzaParty?.shopTickAmounts; if (amounts) localStorage.setItem('bh_shop_tick_amounts_v1', JSON.stringify(amounts)); else localStorage.removeItem('bh_shop_tick_amounts_v1'); } catch {}
     }
     if (rb || Object.prototype.hasOwnProperty.call(snap, 'pizzaParty')) {
       try { localStorage.setItem('bh_prep_ticks_v1', JSON.stringify(rb ? [] : snap.pizzaParty?.prepTicks ?? [])); } catch {}
@@ -6378,35 +6391,27 @@ export default function Home() {
     for(const r of rows){if(+r.at-prev>=24*3600000)return fr?`Ensuite, rien à faire avant ${dayOf(r.at)} (${r.label.charAt(0).toLowerCase()+r.label.slice(1)}).`:`Then nothing to do until ${dayOf(r.at)} (${r.label}).`;prev=+r.at;}
     return null;
   }
-  // Round 76 (owner, 18 Dec): one named link above Key times, the destination first, that stays for the whole bake:
-  // "Shopping list · Shop by Thu evening ›" before the shopping deadline (round 48–65's deadline words, unchanged), "Shopping
-  // list · Check ingredients ›" from then until preparation begins (it replaces round 48's starts-soon sentence with its
-  // flour, salt and yeast check, which Start Dough's "in 1 h 30" already says), then "Shopping list ›". One line at
-  // every phone width: the date shortens first, the destination never.
-  const planCueView=(()=>{
+  // Round 76 (owner, 18 Dec): the shopping time cue, which stays for the whole bake: "Shop by Thu evening" before the
+  // shopping deadline (round 48–65's deadline words, unchanged), "Check ingredients" from then until preparation begins
+  // (it replaces round 48's starts-soon sentence with its flour, salt and yeast check, which Start Dough's "in 1 h 30"
+  // already says), then none. Round 83: the cue is the time part of the Shopping list row's status (`shoppingStatus`,
+  // the Recipe's errand row and "Your bake"), the wordings fullest first; the starter lines stay under Key times.
+  const planCue=(()=>{
     if(!recipeGenerated||protocolStale||!eatTime||!schedule)return null;
     const first=+firstRecipeAction,now=executionClock;
     if(!Number.isFinite(first)||now>=+(recipeBakeEnd??eatTime))return null;
     const style={margin:'0 0 6px',fontSize:15,lineHeight:1.4,color:'var(--char)'} as const;
-    const dest=fr?'Liste de courses':'Shopping list';
-    // Several wordings, the fullest first; the last is the destination alone.
-    const link=(state:'shop'|'check'|'begun',cues:string[])=>{
-      const variants=[...cues.map(c=>`${dest} · ${c}`),dest].map(text=><>{text}<span aria-hidden="true"> ›</span></>);
-      return <button type="button" data-plan-cue-shop data-shop-state={state} aria-label={cues.length?`${dest} · ${cues[0]}`:dest} onClick={()=>{setFillingsReturn(null);openDestination('shopping');}}
-        style={{display:'block',width:'100%',minHeight:44,padding:'10px 0',border:0,background:'transparent',font:'inherit',color:'var(--terra)',textAlign:'left',cursor:'pointer'}}>
-        <FitLine as="span" variants={variants} style={{textDecoration:'underline',textUnderlineOffset:3}}/></button>;
-    };
+    type Cue={state:'shop'|'check'|'begun';cues:string[];lines:React.ReactNode};
     // Preparation has begun: the first planned step's time has come, or something is recorded or ticked.
     const begun=first<=now||!!mixExecution||!!execution||shownFeedRecords.length>0||!!guideClock?.done?.length;
-    if(begun)return <p data-plan-cue style={style}>{link('begun',[])}</p>;
+    if(begun)return {state:'begun',cues:[],lines:null} as Cue;
     const aheadH=(first-now)/3600000;
     const at=roundToQuarter(new Date(first));
     if(aheadH<=3){
       // Round 48 (5): a first step days before the bake says why it is now: "Feed now, then the starter rests in the
       // fridge until Fri 9:15pm, so it is ready for Start Dough Sat 7:00am." (else the long wait after it).
       const why=firstStepReason();
-      return <><p data-plan-cue data-starts-soon style={style}>{link('check',[fr?'Vérifier les ingrédients':'Check ingredients'])}</p>
-        {why&&<p data-plan-cue-why style={{...style,color:'var(--ash)'}}>{why}</p>}</>;
+      return {state:'check',cues:[fr?'Vérifier les ingrédients':'Check ingredients'],lines:why?<p data-plan-cue-why style={{...style,color:'var(--ash)'}}>{why}</p>:null} as Cue;
     }
     // Round 48 (5): a day and a reason; round 50 (6, owner): in words. "Shop by Monday evening" / « d’ici lundi soir »;
     // "Shop today" when that evening is today; the first step later today: "Shop by 2:30pm". More than a week away, the
@@ -6419,9 +6424,8 @@ export default function Home() {
     // than a day and a half away, one line on keeping the starter until then.
     const keep=yeastType==='sourdough'&&starterLocation==='rt'&&aheadH>36
       ?<p data-starter-until style={{...style,color:'var(--ash)'}}>{fr?`D’ici ${at.toLocaleDateString('fr-FR',{weekday:'long'})} : rafraîchissez votre levain chaque jour, ou gardez-le au frigo.`:`Until ${at.toLocaleDateString(enDateTag(),{weekday:'long'})}: feed your starter daily, or keep it in the fridge.`}</p>:null;
-    // Round 65 (owner): the line goes when the plan's first row is a starter step (that row says it), else it joins the
-    // shopping line.
-    const cue=(cues:string[])=><><p data-plan-cue style={style}>{link('shop',cues)}</p>{keep&&!firstStarterAction?keep:null}</>;
+    // Round 65 (owner): the line goes when the plan's first row is a starter step (that row says it).
+    const cue=(cues:string[]):Cue=>({state:'shop',cues,lines:keep&&!firstStarterAction?keep:null});
     // Round 65 (P9): the first step later today gives the shops a time ("Shop by 2:30pm" / « d’ici 14h30 »).
     if(daysAhead<=0){const by=formatClock(at,locale);return cue([fr?`d’ici ${by}`:`Shop by ${by}`]);}
     // Round 52 (P2, Edinburgh: "Shop today" at 9:17pm on a Saturday): from 8pm the shops are for tomorrow morning.
@@ -6432,6 +6436,8 @@ export default function Home() {
     const short=dated?dayMonth(eve,locale):eve.toLocaleDateString(fr?'fr-FR':enDateTag(),{weekday:'short'});
     return cue(fr?[`d’ici ${long} soir`,`d’ici ${short} soir`,`d’ici ${short}`]:[`Shop by ${short} evening`,`By ${short} evening`,`By ${short}`]);
   })();
+  // Round 83: under Key times only the starter lines remain (the shopping link moved to the errand rows above).
+  const planCueView=planCue?.lines??null;
   // The busy tag of a plan row, one rule (E1, `busyHit`) for every row (round 23, item 2: the plan's FIRST row, Priya's
   // starter take-out at 11:15pm inside her night, is drawn apart from the steps and had no tag).
   function planRowBusy(key:string,at:Date):boolean {return planRowBusyLabel(key,at)!==null;}
@@ -6638,13 +6644,12 @@ export default function Home() {
   const mealChosenLabel=!hasFillings?undefined:bakeType==='pizza'&&pizzaTallyN>0
     ?(pizzaTallyN>numItems?(fr?`${pizzaTallyN} pizzas pour ${numItems} pâton${numItems>1?'s':''}`:`${pizzaTallyN} pizzas for ${numItems} ball${numItems>1?'s':''}`):fr?`${pizzaTallyN} sur ${numItems} choisie${pizzaTallyN>1?'s':''}`:`${pizzaTallyN} of ${numItems} chosen`)
     :(fr?'Garnitures choisies':'Fillings chosen');
-  // Round 76 (owner, 18 Dec): picked pizzas read "Pizza menu · 3 of 8 chosen" (the count still to choose in view).
-  const fillingsRowLabel=hasFillings
-    ?(bakeType==='pizza'&&pizzaTallyN>0?pizzaMenuRowLabel(fr,numItems,pizzaTallyN):mealChosenLabel)
-    // Round 45 (8): "Add pizzas" read as more dough balls; the row names toppings, as the Pizzas screen's "Skip toppings".
-    :toppingsRowLabel(fr,bakeType==='pizza',numItems);
-  // Round 76: a party of 6 or more says what the menu adds, under the row's name, in the row's own height.
-  const fillingsRowDetail=!hasFillings&&bakeType==='pizza'?toppingsRowDetail(fr,numItems):null;
+  // Round 83: the errand rows' statuses (Recipe and "Your bake" read the same).
+  const errandPicks:ErrandPick[]=bakeType==='pizza'?Object.entries(pizzaPartyQtys).filter(([,q])=>q>0).map(([id,qty])=>{const pizza=getPizzaById(id);return {name:pizza?usEnglish(pizza.name[fr?'fr':'en']??pizza.name.en,fr?'fr':'en'):id,qty};}):[];
+  const errandInput={fr,pizza:bakeType==='pizza',count:numItems,picks:errandPicks,breadPicked:bakeType!=='pizza'&&hasFillings};
+  const menuStatusAll=menuStatus(errandInput);
+  const shoppingStatusVariants=shoppingStatus({...errandInput,fillings:pizzaPartyEnabled||sandwichEnabled,cues:planCue?.cues??[]});
+  const menuRowName=bakeType==='pizza'?pizzaMenuName(fr,numItems):(fr?'Garnitures':'Fillings');
   const pizzaTally=browsingFillings&&bakeType==='pizza'&&pizzaTallyN>0&&(qtyChosen||!!recipeGenerated)
     ?(pizzaTallyN>numItems?(fr?`${pizzaTallyN} pour ${numItems} pâton${numItems>1?'s':''}`:`${pizzaTallyN} for ${numItems} ball${numItems>1?'s':''}`):fr?`${pizzaTallyN} sur ${numItems} choisie${pizzaTallyN>1?'s':''}`:`${pizzaTallyN} of ${numItems} chosen`):undefined;
   const compactBakeContext = recipeGenerated && !browsingFillings && ['shopping','protocol','service'].includes(destination);
@@ -6736,13 +6741,14 @@ export default function Home() {
   })();
   const journeySummary = recipeGenerated&&eatTime ? `${bakeQuantityLabel(numItems,bakeType,styleKey,fr)} · ${formatBakeDateTime(eatTime,locale)}` : undefined;
   const bakeNavigator = bakeType && !showProductHome ? <BakeNavigator active={browsingFillings?'recipe':destination} fr={fr} onChange={next=>{if(next==='batch'){if(recipeGenerated)openSetupReview();else if(styleKey&&qtyChosen)openDestination('organisation');else openDestination('batch');}else if(next==='protocol'&&destination==='recipe'&&!browsingFillings)openPreparationFromRecipe();/* round 76: its back reads ‹ Recipe */else openDestination(next);}} top={stickTop}
-    recipeMeal={pizzaPartyEnabled||(styleKey&&sandwichEnabled)?{label:bakeType==='pizza'?pizzaMenuName(fr,numItems):mealNoun,pizza:bakeType==='pizza',selected:hasFillings,chosen:mealChosenLabel,active:browsingFillings,onChoose:()=>{
+    recipeMeal={pizzaPartyEnabled||(styleKey&&sandwichEnabled)?{label:bakeType==='pizza'?pizzaMenuName(fr,numItems):mealNoun,pizza:bakeType==='pizza',selected:hasFillings,chosen:mealChosenLabel,status:menuStatusAll,active:browsingFillings,onChoose:()=>{
       // From Preparation or Baking & serving, late toppings return to the exact step the baker was on.
       // Elsewhere one Pizzas bar however you arrive (16 Nov 2026 review): after the recipe it is the
       // journey step (‹ Recipe · Shopping list →); before it, back to My bake and on to the recipe.
       if(styleKey&&(destination==='protocol'||destination==='service')){captureEditReturn();setBatchView('fillings');setActiveTab('batch');scrollToStepTop();return;}
       if(recipeGenerated){openToppingsStep();return;}
       setFillingsReturn(null);setBatchView('fillings');setActiveTab('batch');scrollToStepTop();}}:undefined}
+    shoppingStatus={recipeGenerated?shoppingStatusVariants:undefined}
     contextLabel={compactBakeContext?bakeQuantityLabel(numItems,bakeType,styleKey,fr):pizzaTally}
     stepLabel={showStepInBar?currentSubsection:undefined} steps={journeySteps} recipeReady={!!recipeGenerated} summary={journeySummary} nextStep={journeyNext}
     headline={styleKey?(qtyChosen?bakeHeadline(bakeType,styleKey,numItems,eatTime,locale):styleDisplayName(styleKey)):undefined} bakeTimeSet={!!eatTime}
@@ -6754,15 +6760,29 @@ export default function Home() {
   // Round 56 (owner): a bread offers its fillings only when it is one of FILLINGS_BREADS (sandwichEnabled); a loaf to
   // slice has none at all (no row, no navigator entry), so the row is the pizzas' or those breads'.
   const fillingsStep = !!recipeGenerated && (pizzaPartyEnabled||sandwichEnabled);
+  // Round 83 (owner, 20 Dec): the Recipe's errands in the navigator's order, two compact rows between the ingredients and
+  // Key times: the Pizza menu (Fillings for breads with fillings; none for a loaf to slice), then the Shopping list, each a
+  // name, one status line and ›. The statuses come from one source (`menuStatus`, `shoppingStatus`), read here and by
+  // "Your bake", so the counts can never differ. The Shopping list's status is what the list covers, then round 76's time
+  // cue (`planCue`), which shortens, then goes; the coverage stays and may wrap, never cut.
+  const errandRow=(key:'menu'|'shopping',name:string,variants:string[],attrs:Record<string,string>,onClick:()=>void)=>
+    <button key={key} type="button" data-errand={key} {...attrs} onClick={onClick} className="bh-errand-row">
+      <span style={{minWidth:0}}>
+        <span data-errand-name className="bh-one-line" style={{display:'block',fontSize:15,fontWeight:600,lineHeight:1.25,color:'var(--char)'}}>{name}</span>
+        {/* Remounted when its words change, so a longer wording starts again from the fullest. */}
+        <FitLine key={variants.join('|')} as="span" wrapLast data-errand-status="" spoken={variants[0]} variants={variants} style={{fontSize:13,lineHeight:1.25,color:'var(--smoke)'}}/>
+      </span>
+      <span aria-hidden="true" className="bh-errand-go">›</span>
+    </button>;
+  const recipeErrands=recipeGenerated?<div data-recipe-errands className="bh-errands">
+    {fillingsStep&&errandRow('menu',menuRowName,menuStatusAll,{'data-toppings-step':'','data-add-fillings':''},openToppingsStep)}
+    {errandRow('shopping',fr?'Liste de courses':'Shopping list',shoppingStatusVariants,{'data-plan-cue-shop':'','data-shop-state':planCue?.state??'none'},()=>{setFillingsReturn(null);openDestination('shopping');})}
+  </div>:null;
   // Round 76 (owner, 18 Dec, design "Recipe footer" option G): the Recipe goes on to Preparation (the brown button), its
-  // left control opens the choices screen ("Edit choices" / « Modifier »: an editor, not a back step, so no chevron), and
-  // the toppings stay one optional row above the bar. The Shopping list is the named link above Key times.
+  // left control opens the choices screen ("Edit choices" / « Modifier »: an editor, not a back step, so no chevron).
+  // Round 83: the Pizza menu and the Shopping list are the two errand rows above Key times (`recipeErrands`).
   function openPreparationFromRecipe(){recipeScrollRef.current=window.scrollY;setFillingsReturn(null);setPrepFromRecipe(true);setProtocolView('dough');openDestination('protocol');}
   const recipeFooter=<>
-    {/* Pizzas/Fillings are a choice, not a station (round 20, owner): one secondary row. */}
-    {fillingsStep&&<button type="button" data-toppings-step data-add-fillings style={{...SECONDARY_CTA,margin:'4px 0 12px',...(fillingsRowDetail?{flexDirection:'column',gap:0,padding:'8px 16px',lineHeight:1.25}:{})}} onClick={openToppingsStep}>{fillingsRowDetail?<><span>{fillingsRowLabel}</span><span data-party-detail style={{fontSize:13,color:'var(--smoke)'}}>{fillingsRowDetail}</span></>
-      // Round 76 (C): « Carte des pizzas · 3 sur 8 choisies » is too wide at 320 px; the row then reads « Pizzas · … ».
-      :hasFillings&&bakeType==='pizza'&&pizzaTallyN>0?<FitLine as="span" style={{minWidth:0,maxWidth:'100%'}} spoken={fillingsRowLabel} variants={[fillingsRowLabel,(fillingsRowLabel??'').replace(/^[^·]+·/,'Pizzas ·')]}/>:fillingsRowLabel}</button>}
     <BottomActions className="bh-recipe-next">
       <button type="button" className="bh-back-action" data-edit-choices aria-label={fr?'Modifier mes choix':'Edit choices'} onClick={openSetupReview}><span style={{whiteSpace:'nowrap'}}>{fr?'Modifier':'Edit choices'}</span></button>
       {(()=>{const next=oneLineCta(`${(fr?'Préparation':'Preparation')} →`);return <button type="button" data-recipe-next className={next.className} aria-label={next['aria-label']} style={planEdit||preheatEdit||(weekdayHost&&decisionSheet)?{...SECONDARY_CTA,width:'auto'}:NEXT_CTA} onClick={openPreparationFromRecipe}>{next.children}</button>;})()}
@@ -7915,7 +7935,7 @@ export default function Home() {
                           {executionClash && <p data-plan-clash role="status" style={{margin:'0 0 8px',fontSize:15,color:'var(--char)'}}>{planClashText}</p>}
                           {entryNightView('recipe')}
                           {sameDayLine && <p data-same-day style={{margin:'0 0 8px',fontSize:15,color:'var(--char)'}}>{sameDayLine}</p>}
-                                                    {eatTime && (schedule || planEdit) && !isUnleavened && <RecipePlanCard fr={fr} locale={locale} startAt={firstRecipeAction} startLabel={firstRecipeActionLabel} bakeAt={eatTime} bakeEnd={recipeBakeEnd} steps={recipePlanSteps} startKey={recipeStartKey} startBusy={recipeStartBusy} editable={planEditable} editing={preheatEdit?'preheat':planEdit==='pref'?'preferment':planEdit} onEditTime={key=>{if(key==='preheat'){setPlanEdit(null);setPreheatEdit(v=>!v);return;}setPreheatEdit(false);setPlanEdit(current=>{const next=key==='preferment'?'pref':'mix';return current===next?null:next;});}} editor={preheatEdit?preheatEditor:planEditor} notice={planNote?{key:planNote.key,node:planInlineNote}:null} notes={planRowNotes} readyAt={breadReadyAt} eatAt={pizzaEatAt} lastAt={pizzaLastAt??breadLastReadyAt} starterReady={starterReadyLine} takeOutWarm={takeOutWarm} busyLabelOf={planRowBusyLabel} foldTimes={recipeFoldTimes} foldBatches={schedule?.mixingBatches??1} moreLabel={planMoreLabel} onMore={editRecipeTiming} cue={planCueView} eatPlural={numItems>1}/>}{weekdaySheetHost}
+                                                    {eatTime && (schedule || planEdit) && !isUnleavened && <RecipePlanCard fr={fr} locale={locale} startAt={firstRecipeAction} startLabel={firstRecipeActionLabel} bakeAt={eatTime} bakeEnd={recipeBakeEnd} steps={recipePlanSteps} startKey={recipeStartKey} startBusy={recipeStartBusy} editable={planEditable} editing={preheatEdit?'preheat':planEdit==='pref'?'preferment':planEdit} onEditTime={key=>{if(key==='preheat'){setPlanEdit(null);setPreheatEdit(v=>!v);return;}setPreheatEdit(false);setPlanEdit(current=>{const next=key==='preferment'?'pref':'mix';return current===next?null:next;});}} editor={preheatEdit?preheatEditor:planEditor} notice={planNote?{key:planNote.key,node:planInlineNote}:null} notes={planRowNotes} readyAt={breadReadyAt} eatAt={pizzaEatAt} lastAt={pizzaLastAt??breadLastReadyAt} starterReady={starterReadyLine} takeOutWarm={takeOutWarm} busyLabelOf={planRowBusyLabel} foldTimes={recipeFoldTimes} foldBatches={schedule?.mixingBatches??1} moreLabel={planMoreLabel} onMore={editRecipeTiming} cue={planCueView} errands={recipeErrands} eatPlural={numItems>1}/>}{!(eatTime && (schedule || planEdit) && !isUnleavened)&&recipeErrands}{weekdaySheetHost}
                         </div>
                       )}
                     </>
@@ -8806,7 +8826,7 @@ export default function Home() {
                           {executionClash && <p data-plan-clash role="status" style={{margin:'0 0 8px',fontSize:15,color:'var(--char)'}}>{planClashText}</p>}
                           {entryNightView('recipe')}
                           {sameDayLine && <p data-same-day style={{margin:'0 0 8px',fontSize:15,color:'var(--char)'}}>{sameDayLine}</p>}
-                                                    {eatTime && (schedule || planEdit) && !isUnleavened && <RecipePlanCard fr={fr} locale={locale} startAt={firstRecipeAction} startLabel={firstRecipeActionLabel} bakeAt={eatTime} bakeEnd={recipeBakeEnd} steps={recipePlanSteps} startKey={recipeStartKey} startBusy={recipeStartBusy} editable={planEditable} editing={preheatEdit?'preheat':planEdit==='pref'?'preferment':planEdit} onEditTime={key=>{if(key==='preheat'){setPlanEdit(null);setPreheatEdit(v=>!v);return;}setPreheatEdit(false);setPlanEdit(current=>{const next=key==='preferment'?'pref':'mix';return current===next?null:next;});}} editor={preheatEdit?preheatEditor:planEditor} notice={planNote?{key:planNote.key,node:planInlineNote}:null} notes={planRowNotes} readyAt={breadReadyAt} eatAt={pizzaEatAt} lastAt={pizzaLastAt??breadLastReadyAt} starterReady={starterReadyLine} takeOutWarm={takeOutWarm} busyLabelOf={planRowBusyLabel} foldTimes={recipeFoldTimes} foldBatches={schedule?.mixingBatches??1} moreLabel={planMoreLabel} onMore={editRecipeTiming} cue={planCueView} eatPlural={numItems>1}/>}{weekdaySheetHost}
+                                                    {eatTime && (schedule || planEdit) && !isUnleavened && <RecipePlanCard fr={fr} locale={locale} startAt={firstRecipeAction} startLabel={firstRecipeActionLabel} bakeAt={eatTime} bakeEnd={recipeBakeEnd} steps={recipePlanSteps} startKey={recipeStartKey} startBusy={recipeStartBusy} editable={planEditable} editing={preheatEdit?'preheat':planEdit==='pref'?'preferment':planEdit} onEditTime={key=>{if(key==='preheat'){setPlanEdit(null);setPreheatEdit(v=>!v);return;}setPreheatEdit(false);setPlanEdit(current=>{const next=key==='preferment'?'pref':'mix';return current===next?null:next;});}} editor={preheatEdit?preheatEditor:planEditor} notice={planNote?{key:planNote.key,node:planInlineNote}:null} notes={planRowNotes} readyAt={breadReadyAt} eatAt={pizzaEatAt} lastAt={pizzaLastAt??breadLastReadyAt} starterReady={starterReadyLine} takeOutWarm={takeOutWarm} busyLabelOf={planRowBusyLabel} foldTimes={recipeFoldTimes} foldBatches={schedule?.mixingBatches??1} moreLabel={planMoreLabel} onMore={editRecipeTiming} cue={planCueView} errands={recipeErrands} eatPlural={numItems>1}/>}{!(eatTime && (schedule || planEdit) && !isUnleavened)&&recipeErrands}{weekdaySheetHost}
                         </div>
                       )}
                     </>

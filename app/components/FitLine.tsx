@@ -4,8 +4,10 @@ import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type 
 /** Round 63: a quiet fact line that stays on ONE line at every phone width. `variants` go from the fullest wording to
  *  the shortest; the first that fits its box is shown (measured, so a long weekday or a wide number never cuts it).
  *  `spoken` is the whole sentence for a screen reader, whatever fits on screen. */
-export default function FitLine({ variants, spoken, as: Tag = 'p', style, ...rest }: {
+export default function FitLine({ variants, spoken, as: Tag = 'p', style, wrapLast = false, ...rest }: {
   variants: ReactNode[]; spoken?: string; as?: 'p' | 'span'; style?: CSSProperties;
+  /** Round 83: the shortest wording wraps to a second line rather than being cut (a status line may wrap, never clip). */
+  wrapLast?: boolean;
 } & Record<`data-${string}`, string | undefined>) {
   const ref = useRef<HTMLElement | null>(null);
   const [level, setLevel] = useState(0);
@@ -23,7 +25,8 @@ export default function FitLine({ variants, spoken, as: Tag = 'p', style, ...res
     return () => window.removeEventListener('resize', reset);
   }, []);
   const shown = variants[Math.min(level, key - 1)];
-  return <Tag ref={ref as never} className="bh-one-line" style={{ display: 'block', ...style }} {...rest}>
+  const wraps = wrapLast && level >= key - 1;
+  return <Tag ref={ref as never} className={wraps ? undefined : 'bh-one-line'} style={{ display: 'block', ...style }} {...rest}>
     {/* Round 65: when the line shows the spoken wording itself, it is said once (no hidden twin). */}
     {spoken && spoken !== shown && <span className="bh-visually-hidden">{spoken}</span>}
     <span aria-hidden={spoken && spoken !== shown ? true : undefined} data-fit-level={level}>{shown}</span>

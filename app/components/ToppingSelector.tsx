@@ -25,7 +25,7 @@ import { loadCustomPizzas, type CustomPizzaDef } from '../lib/profile';
 import PizzaPlaceholder from './PizzaPlaceholder';
 import { SHOPPING_NOTE_FR } from '../lib/shoppingNoteTranslations';
 import { shoppingAmount } from '../lib/doughShopping';
-import { pizzaQty, shopQty, toppingOilNote } from '../utils/shopAmount';
+import { pizzaQty, shopQty, toppingOilNote, shopMeasure, amountMeasure, growthMark, shopGrams } from '../utils/shopAmount';
 import FitLine from './FitLine';
 import { filterPizzasByCourse, stylePrepNote, pizzaCardLead, type Locale, type FlavorChip } from '../lib/toppingTypes';
 import SelectionCoverage, { trimPicks } from './pizzaParty/SelectionCoverage';
@@ -835,7 +835,7 @@ export function mergeShoppingProducts(map: Record<string, MapItem>, l: 'en' | 'f
 
 /** The toppings' olive oil said on the dough's olive oil row, so the list buys oil once (round 31, item 2: "Olive oil
  *  23 g" for the dough and "Extra virgin olive oil 4.05 drizzles" for the toppings). */
-export function withOneOliveOil<S extends { items: ShoppingItem[] }>(sections: S[], dough: Array<{ name: string; amount: string; tickKey?: string; hint?: string; kind?: string }> | undefined, locale: string) {
+export function withOneOliveOil<S extends { items: ShoppingItem[] }>(sections: S[], dough: Array<{ name: string; amount: string; tickKey?: string; hint?: string; kind?: string; extraMl?: number }> | undefined, locale: string) {
   const oilRow = dough?.find(item => item.kind === 'oil');
   if (!oilRow) return { sections, recipeIngredients: dough };
   let ml = 0, drizzles = 0, found = false;
@@ -848,7 +848,8 @@ export function withOneOliveOil<S extends { items: ShoppingItem[] }>(sections: S
   }) })).filter(section => section.items.length > 0);
   if (!found) return { sections, recipeIngredients: dough };
   const note = toppingOilNote(ml, drizzles, locale);
-  return { sections: kept, recipeIngredients: dough!.map(item => item === oilRow ? { ...item, hint: [item.hint, note].filter(Boolean).join(' · ') } : item) };
+  // Round 83: the toppings' millilitres ride on the row (`extraMl`), so a tick knows when more oil is to buy.
+  return { sections: kept, recipeIngredients: dough!.map(item => item === oilRow ? { ...item, hint: [item.hint, note].filter(Boolean).join(' · '), extraMl: ml } : item) };
 }
 
 /** The cheaper default where the recipe allows it (round 31, item 2): tinned tomatoes, San Marzano as the alternative. */
@@ -1033,6 +1034,10 @@ function ShoppingList({ qtys, locale, numItems, styleKey, recipeIngredients: rec
 }) {
   const l = locale as 'en' | 'fr';
   const [ticked, setTicked] = useState<Record<string, boolean>>({});
+  // Round 83 (owner, 20 Dec): what each ticked line read when it was ticked (its amount in the line's own unit). A line whose
+  // amount has gone up since (a pizza added) is shown unticked with a quiet "+100 g" until it is ticked again; a line that
+  // did not change, or went down, stays ticked. Ticks from before this record keep their tick as they were.
+  const [tickAmounts, setTickAmounts] = useState<Record<string, number>>({});
   const [helpIngredientId, setHelpIngredientId] = useState<string | null>(null);
   const [shoppingLocation, setShoppingLocation] = useState<string>('international');
   const [showLocationPicker, setShowLocationPicker] = useState(false);
@@ -1052,6 +1057,12 @@ function ShoppingList({ qtys, locale, numItems, styleKey, recipeIngredients: rec
         const restored = JSON.parse(rawTicks) as Record<string, boolean>;
         setTicked(prev => ({ ...restored, ...prev }));
       }
+      const rawAmounts = localStorage.getItem(`${storagePrefix}_shop_tick_amounts_v1`);
+      if (rawAmounts) {
+        const restored = JSON.parse(rawAmounts) as Record<string, unknown>;
+        const clean = Object.fromEntries(Object.entries(restored).filter(([, v]) => typeof v === 'number' && Number.isFinite(v))) as Record<string, number>;
+        setTickAmounts(prev => ({ ...clean, ...prev }));
+      }
     } catch {}
     shopTicksHydrated.done = true;
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1062,14 +1073,31 @@ function ShoppingList({ qtys, locale, numItems, styleKey, recipeIngredients: rec
     try { localStorage.setItem(`${storagePrefix}_shop_ticks_v1`, JSON.stringify(ticked)); } catch {}
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ticked]);
+  useEffect(() => {
+    if (!shopTicksHydrated.done) return;
+    try { localStorage.setItem(`${storagePrefix}_shop_tick_amounts_v1`, JSON.stringify(tickAmounts)); } catch {}
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tickAmounts]);
 
   const built = buildShoppingList(qtys, locale, styleKey);
   // Olive oil on one line (round 31, item 2): the toppings' oil joins the dough's olive oil row.
   const { sections, recipeIngredients } = withOneOliveOil(built.sections, recipeIngredientsIn, locale);
   const totalSelected = Object.values(qtys).reduce((sum, qty) => sum + Math.max(0,qty), 0);
 
-  function toggleTick(id: string) {
-    setTicked(prev => ({ ...prev, [id]: !prev[id] }));
+  /** How much a ticked line has grown since its tick (0 when it has not, or nothing was recorded). */
+  function grewBy(id: string, amount: number | undefined): number {
+    const at = tickAmounts[id];
+    return ticked[id] && amount !== undefined && at !== undefined && amount > at + 1e-9 ? amount - at : 0;
+  }
+  const shownTicked = (id: string, amount: number | undefined) => !!ticked[id] && grewBy(id, amount) === 0;
+  const itemMeasure = (item: { totalAmount?: number; unit?: string }) => item.totalAmount && item.unit ? shopMeasure(item.totalAmount, item.unit) : undefined;
+  const doughMeasure = (ing: { amount: string; extraMl?: number }) => { const m = amountMeasure(ing.amount, locale); return m && m.unit === 'ml' && ing.extraMl ? { ...m, value: m.value + shopGrams(ing.extraMl) } : m; };
+  function toggleTick(id: string, amount?: number) {
+    // A grown line reads unticked: a tap ticks it again at its new amount.
+    if (grewBy(id, amount) > 0) { setTickAmounts(prev => ({ ...prev, [id]: amount! })); return; }
+    const next = !ticked[id];
+    setTicked(prev => ({ ...prev, [id]: next }));
+    setTickAmounts(prev => { const copy = { ...prev }; if (next && amount !== undefined) copy[id] = amount; else delete copy[id]; return copy; });
   }
 
   function setLocation(loc: string) {
@@ -1100,7 +1128,7 @@ function ShoppingList({ qtys, locale, numItems, styleKey, recipeIngredients: rec
     sections.forEach(section => {
       text += `${section.label.toUpperCase()}\n`;
       section.items.forEach(item => {
-        const tick = ticked[item.id] ? '✓' : '';
+        const tick = shownTicked(item.id, itemMeasure(item)) ? '✓' : '';
         const name = usEnglish(item.name[l] ?? item.name.en, l);
         const qty = item.totalAmount && item.unit ? formatQty(item.totalAmount, item.unit, locale) : '';
         text += `${tick} ${name}${qty ? '  —  ' + qty : ''}${item.qtyNote?' · '+item.qtyNote:''}\n`;
@@ -1200,16 +1228,20 @@ function ShoppingList({ qtys, locale, numItems, styleKey, recipeIngredients: rec
 
   const currentLocation = LOCATIONS.find(loc => loc.key === shoppingLocation);
   const currentLocationLabel = (l === 'fr' ? currentLocation?.labelFr : currentLocation?.label) ?? 'International';
+  // Round 83: a quiet "+100 g" beside a ticked line that grew since its tick; it reads unticked until ticked again.
+  const growMarkNode = (delta: number, unit: string) => delta > 0 ? <span data-shop-grew style={{ marginLeft: 6, fontSize: 13, fontWeight: 500, color: 'var(--smoke)', whiteSpace: 'nowrap' }}>{growthMark(delta, unit, locale)}</span> : null;
   const renderShopItem = (item: (typeof sections)[number]['items'][number]) => {
               const name = usEnglish(item.name[l] ?? item.name.en, l);
-              const isTicked = ticked[item.id] ?? false;
+              const measure = itemMeasure(item);
+              const grew = grewBy(item.id, measure);
+              const isTicked = shownTicked(item.id, measure);
               const help = ingredientHelpData(item, shoppingLocation, l);
 
               return (
                 <div key={item.id} style={{ borderBottom: '0.5px solid #F0EBE3', background: isTicked ? '#FAFAF8' : '#FDFBF7' }}>
                   <div style={{ display: 'flex', alignItems: 'flex-start', padding: '8px 12px', gap: '12px' }}>
                     <button
-                      onClick={() => toggleTick(item.id)}
+                      onClick={() => toggleTick(item.id, measure)}
                       className="bh-shopping-check" role="checkbox" aria-checked={isTicked} aria-label={name}
                       style={{
                         width: '24px', height: '24px', borderRadius: '4px', flexShrink: 0,
@@ -1241,6 +1273,7 @@ function ShoppingList({ qtys, locale, numItems, styleKey, recipeIngredients: rec
                         </span>
                         <span style={{ fontSize: '16px', fontWeight: 700, color: isTicked ? '#B0A89E' : 'var(--char)', fontFamily: 'var(--font-ui)', flexShrink: 0 }}>
                           {item.totalAmount && item.unit ? formatQty(item.totalAmount, item.unit, locale) : ''}
+                          {item.unit && growMarkNode(grew, item.unit)}
                         </span>
                       </div>
 
@@ -1298,36 +1331,36 @@ function ShoppingList({ qtys, locale, numItems, styleKey, recipeIngredients: rec
                 {l === 'fr' ? 'Pour votre pâte' : 'For your dough'}
               </span>
             </div>
-            {recipeIngredients.map((ing, i) => (
+            {recipeIngredients.map((ing, i) => { const key = ing.tickKey ?? ('dough_' + i); const m = doughMeasure(ing); const grew = grewBy(key, m?.value); const on = shownTicked(key, m?.value); return (
               <div key={i} style={{ display: 'flex', alignItems: 'center', padding: '8px 12px', gap: '12px', borderBottom: '0.5px solid #F0EBE3' }}>
                 <button
                   type="button"
                   className="bh-shopping-check" role="checkbox"
-                  aria-checked={!!ticked[ing.tickKey ?? ('dough_' + i)]}
-                  onClick={() => toggleTick(ing.tickKey ?? ('dough_' + i))}
+                  aria-checked={on}
+                  onClick={() => toggleTick(key, m?.value)}
                   aria-label={ing.name}
                   style={{
                     width: '44px', height: '44px', borderRadius: '4px', flexShrink: 0,
-                    border: ticked[ing.tickKey ?? ('dough_' + i)] ? 'none' : '1.5px solid #C8C0B8',
-                    background: ticked[ing.tickKey ?? ('dough_' + i)] ? '#6B7A5A' : 'transparent',
+                    border: on ? 'none' : '1.5px solid #C8C0B8',
+                    background: on ? '#6B7A5A' : 'transparent',
                     cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center',
                   }}
                 >
-                  {ticked[ing.tickKey ?? ('dough_' + i)] && (
+                  {on && (
                     <svg viewBox="0 0 12 12" width={10} height={10} fill="none" stroke="white" strokeWidth="2" strokeLinecap="round">
                       <path d="M2 6l3 3 5-5"/>
                     </svg>
                   )}
                 </button>
                 {/* Round 65 (review 28): what to buy beside the checkbox, then the name; the use line in normal size. */}
-                <span data-shop-buy style={{ fontSize: '15px', fontWeight: 700, color: 'var(--char)', fontFamily: 'var(--font-ui)', minWidth: 64, maxWidth: '40%', flexShrink: 0, fontVariantNumeric: 'tabular-nums' }}>{shoppingAmount(ing.amount)}</span>
-                <span style={{ fontSize: '15px', color: ticked[ing.tickKey ?? ('dough_' + i)] ? '#B0A89E' : '#2B2420', flex: 1, textDecoration: 'none' }}>
+                <span data-shop-buy style={{ fontSize: '15px', fontWeight: 700, color: 'var(--char)', fontFamily: 'var(--font-ui)', minWidth: 64, maxWidth: '40%', flexShrink: 0, fontVariantNumeric: 'tabular-nums' }}>{shoppingAmount(ing.amount)}{m && growMarkNode(grew, m.unit)}</span>
+                <span style={{ fontSize: '15px', color: on ? '#B0A89E' : '#2B2420', flex: 1, textDecoration: 'none' }}>
                   {/* Round 71 (owner): the yeast's name opens the yeast sheet, as on the Recipe. */}
                   {ing.kind === 'yeast' ? <YeastTypeButton name={ing.name} fr={l === 'fr'} /> : ing.name}
                   {ing.hint && <span data-shop-use style={{ display: 'block', fontSize: '15px', color: 'var(--ash)' }}>{ing.hint.charAt(0).toUpperCase() + ing.hint.slice(1)}</span>}
                 </span>
               </div>
-            ))}
+            ); })}
           </div>
         )}
 

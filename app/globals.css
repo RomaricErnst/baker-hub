@@ -793,6 +793,10 @@ summary.bh-chevron-inline::-webkit-details-marker { display:none; }
 .bh-journey li.is-current .bh-journey-node { left:0; top:14px; width:24px; height:24px; border-color:var(--terra); }
 .bh-journey li.is-current .bh-journey-node::after { content:""; width:10px; height:10px; border-radius:50%; background:var(--terra); }
 .bh-journey li.is-optional .bh-journey-node { border-style:dashed; }
+/* Round 83: the Recipe's errands (Pizza menu, Shopping list), rows like Your bake's: a name, one status line and ›. */
+.bh-errands { margin:0 0 14px; border-bottom:1px solid var(--border); }
+.bh-errand-row { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; column-gap:8px; width:100%; min-height:44px; padding:4px 0; border:0; border-top:1px solid var(--border); background:none; color:inherit; font:inherit; text-align:left; cursor:pointer; }
+.bh-errand-go { font-size:22px; line-height:1; color:var(--terra); padding:0 2px 2px; }
 .bh-journey-part { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; column-gap:8px; width:100%; min-height:52px; padding:6px 0; border:0; background:none; color:inherit; font:inherit; text-align:left; cursor:pointer; }
 .bh-journey-part:disabled { cursor:default; }
 .bh-journey-name { display:flex; flex-wrap:wrap; align-items:center; gap:8px; font-size:16px; line-height:1.3; font-weight:600; }
