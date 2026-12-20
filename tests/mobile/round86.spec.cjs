@@ -146,6 +146,14 @@ for(const lang of ['en','fr']){
   await expect(page.locator('[data-flour-results] [data-flour-row]').first()).toBeVisible();
   // Typing and filtering changed nothing.
   await expect(page.locator('[data-flour-default]')).toContainText(L('Suggested','Suggérée'));
+  // "View all" expands in place; "Show fewer" returns to the same suggestions.
+  const names=()=>page.locator('[data-flour-results] [data-flour-row] strong').allInnerTexts();
+  const before=await names();
+  await page.locator('[data-flour-show-all]').tap();
+  await expect.poll(async()=>(await names()).length).toBeGreaterThan(before.length);
+  expect((await names()).slice(0,before.length)).toEqual(before);
+  await page.locator('[data-flour-show-fewer]').tap();
+  await expect.poll(names).toEqual(before);
   // A tap selects: "Selected", the heading turns to "Change flour"; a suggested default leaves no restore row.
   await row(page,'Caputo Pizzeria').tap();
   await expect(selectedCard(page).locator('[data-flour-tag]')).toHaveText(L('Selected','Sélectionnée'));

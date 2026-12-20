@@ -803,6 +803,8 @@ export default function FlourPicker({ blend, onBlendChange, bakeType = 'pizza', 
   // selection (only a deliberate one: a suggested default is not kept). A change that keeps the same flours (an exact W
   // typed for the selected bag) is an edit, not a replacement. Landing back on the kept selection drops the row.
   const [tapped, setTapped] = useState(false);
+  // When the page opened: a bake before it has happened ("Last time"); one after is still to come.
+  const [now] = useState(() => Date.now());
   function replaceWith(next: FlourBlend) {
     const kept = keptSelection(blend, next, restore, chosen || !!blend.brandProduct);
     if (kept !== restore) onRestoreChange?.(kept);
@@ -962,7 +964,6 @@ export default function FlourPicker({ blend, onBlendChange, bakeType = 'pizza', 
   function renderList() {
     // Round 86 (B): "Selected" after a tap; "Last time" only for a bake that has happened ("From another bake" for one
     // still to come); the selected bag shows its photo and Details; the replaced selection waits under it.
-    const now = Date.now();
     const selectedTag = isFr ? 'Sélectionnée' : 'Selected';
     const cards: { key: string; blend: FlourBlend; tag: string | null; sub: string | null; selected: boolean; recent?: RecentFlour }[] = [];
     if (currentKey && !inRecent && (chosen || blend.brandProduct)) cards.push({ key: 'current', blend, tag: selectedTag, sub: flourDetail(blend), selected: true });
