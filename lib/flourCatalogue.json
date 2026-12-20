@@ -235,7 +235,21 @@
         ],
         "checked": "2026-12-09",
         "quote": "Perfect for medium-duration leavening (8-12 hours)",
-        "note": "Room or cold not stated."
+        "note": "Room or cold not stated.",
+        "other": [
+          {
+            "field": "usesPublished",
+            "value": "long_ferment",
+            "tier": "mill",
+            "source": "https://www.mulinocaputo.it/en/products/professional-pizzeria/",
+            "quote": "Flour with elastic and resistant gluten, ideal for long-rising doughs.",
+            "note": "Round 87: the product page (checked 2026-12-20) gives no hours; the category page's 8–12 h stays the published figure.",
+            "phrase": {
+              "en": "long-rising doughs",
+              "fr": "pâtes à longue maturation"
+            }
+          }
+        ]
       },
       "w": {
         "tier": "provisional"
@@ -419,6 +433,9 @@
       300,
       320
     ],
+    "usesPublished": [
+      "long_cold"
+    ],
     "proteinPublished": true,
     "verification": {
       "checked": "2026-09-19",
@@ -466,6 +483,15 @@
         "checked": "2026-12-09",
         "quote": "Caputo Saccorosso Tipo 00: W 300–320, P/L 0.50–0.60, 13%",
         "note": "US importer Brick Oven Baker (collection page)"
+      },
+      "usesPublished": {
+        "tier": "mill",
+        "sources": [
+          "https://www.mulinocaputo.it/en/products/redbag/"
+        ],
+        "checked": "2026-12-20",
+        "quote": "Ideal for doughs that require long resting times and prolonged leavening in refrigerator cells.",
+        "note": "Round 87: a long cold use without hours (Details note only, never a duration)."
       }
     },
     "plRange": [
@@ -17359,6 +17385,15 @@
         ],
         "checked": "2026-12-09",
         "quote": "pizza contemporanea"
+      },
+      "riseColdUpToH": {
+        "tier": "mill",
+        "sources": [
+          "https://www.grandimolini.it/wp-content/uploads/2026/06/Brochure_LineaPizza_2026_Digitale.pdf"
+        ],
+        "checked": "2026-12-20",
+        "quote": "In frigorifero a 4°C fino a 2 giorni",
+        "note": "Round 87: the brochure the entry's W already cites (Pizza Moderna, W 250, 8/12 ore a temperatura ambiente)."
       }
     },
     "addedRound": 58,
@@ -17366,6 +17401,7 @@
       8.0,
       12.0
     ],
+    "riseColdUpToH": 48,
     "usesPublished": [
       "contemporary"
     ]

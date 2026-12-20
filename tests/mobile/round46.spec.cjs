@@ -88,7 +88,8 @@ for(const lang of ['en','fr']){
    await flour.locator('summary').filter({hasText:L('Filters','Filtres')}).first().tap();
    await flour.locator('[data-rise-chip="days"]').tap();
    await expect(flour.locator('[data-rise-chip="days"]')).toHaveAttribute('aria-pressed','true');
-   await expect(flour.locator('[data-flour-fit]').first()).toHaveText(L('Holds 2–3 days in the fridge','Tient 2–3 jours au frigo')); // round 55: the plain tag
+   await expect(flour.locator('[data-flour-fit]').first()).toHaveText(fr?/^Publié · frigo /:/^Published · fridge /); // round 87 (owner C): a chip lists the products published for its window first, green
+   await expect(flour.locator('[data-flour-fit]').first()).toHaveAttribute('data-fit-kind','published');
    await flour.locator('[data-flour-card][data-selected=true] [data-change-blend]').tap();
    await expect(flour.locator('[data-blend-page]')).toBeVisible();
    await noOverflow(page);

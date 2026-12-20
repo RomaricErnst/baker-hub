@@ -39,7 +39,7 @@ async function chipsOneLine(page){
  const filters=page.locator('#step-6 details').filter({has:page.locator('summary').filter({hasText:/^(Filters|Filtres)/})}).first();
  if(!(await filters.evaluate(d=>d.open)))await filters.locator('summary').tap();
  const chips=page.locator('#step-6 [data-rise-chip]');
- await expect(chips).toHaveCount(3);
+ await expect(chips).toHaveCount(2); // round 87 (owner C): "Same day" is gone
  const boxes=await chips.evaluateAll(bs=>bs.map(b=>{const r=b.getBoundingClientRect();return {top:Math.round(r.top),right:r.right,height:r.height,fits:b.scrollWidth<=b.clientWidth+1};}));
  expect(new Set(boxes.map(b=>b.top)).size).toBe(1);
  for(const b of boxes){expect(b.fits).toBe(true);expect(b.height).toBeGreaterThanOrEqual(44);expect(b.height).toBeLessThan(56);}
@@ -98,7 +98,7 @@ for(const lang of ['en','fr']){
    await expect.poll(async()=>(await stored(page))?.flourBlend?.brandProduct).toBe('Caputo Cuoco');
    // Rise chips: short, on one line; no "Your plan" before a recipe.
    await chipsOneLine(page);
-   await expect(flour.locator('[data-rise-chip]')).toHaveText(fr?['Dans la journée','Une nuit','2–3 jours']:['Same day','Overnight','2–3 days']);
+   await expect(flour.locator('[data-rise-chip]')).toHaveText(fr?['Une nuit','2–3 jours']:['Overnight','2–3 days']); // round 87 (owner C)
    await expect(flour.locator('[data-rise-plan]')).toHaveCount(0);
    await flour.locator('[data-flour-card][data-selected=true] [data-change-blend]').tap();
    await expect(flour.locator('[data-blend-page]')).toBeVisible();

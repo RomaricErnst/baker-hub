@@ -112,7 +112,8 @@ test('flour: 00 by default; a flour its mill names for the style, or a type 0, r
   a.equal(data.STYLE_DEFAULT_BLENDS.contemporary,undefined,'no preset blend: the 00 default');
   const src=read('app/components/FlourCatalogueBrowser.tsx');
   // Round 86 (D): not where the list's heading already names the style (`!headingNamesStyle`).
-  a.match(src,/styleKey==='contemporary'&&!headingNamesStyle&&\(\(\(f\.usesPublished[^)]*\)\?\?\[\]\)\.includes\('contemporary'\)\|\|f\.type==='0'\)\)return \{text:locale==='fr'\?'Adaptée à ce style':'Fits this style'\}/);
+  // Round 87 (owner C): a style statement, never beside a duration chip (`!band`); the tag carries its kind.
+  a.match(src,/!band&&styleKey==='contemporary'&&!headingNamesStyle&&\(\(\(f\.usesPublished[^)]*\)\?\?\[\]\)\.includes\('contemporary'\)\|\|f\.type==='0'\)\)return \{text:locale==='fr'\?'Adaptée à ce style':'Fits this style',kind:'style'\}/);
   const DB=require('../lib/flourCatalogue.json');
   a.ok(DB.find(f=>f.id==='caputo_nuvola').usesPublished.includes('contemporary'));
 });

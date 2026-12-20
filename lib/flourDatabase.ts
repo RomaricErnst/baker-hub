@@ -41,7 +41,9 @@ export type FlourEntry = {
 export type FlourValueSource = {
   tier: 'mill' | 'specialist' | 'provisional';
   sources?: string[]; checked?: string; quote?: string; sourceKind?: string; note?: string;
-  other?: {field?: string; value: unknown; tier: 'mill' | 'specialist'; source: string; quote?: string; note?: string}[];
+  other?: {field?: string; value: unknown; tier: 'mill' | 'specialist'; source: string; quote?: string; note?: string;
+    /** Round 87: the other statement in a few words, for Details ("long-rising doughs"). */
+    phrase?: {en: string; fr: string}}[];
 };
 export const FLOUR_DB = catalogue as unknown as FlourEntry[];
 /** Round 57 (2): the W a product's mill (or a named specialist source) publishes, read as the flour's stated W:
