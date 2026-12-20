@@ -135,7 +135,8 @@ test('10: shop amounts never under what the pizzas use; one pizza is singular; c
   const q=read('app/components/PrototypeQuantityPicker.tsx');
   a.match(q,/`\$\{countMax\} max per bake`/);a.match(q,/data-count-hint/);
   a.match(read('app/components/ToppingSelector.tsx'),/data-fix-over-pick/);
-  a.match(read('app/components/RecipeOutput.tsx'),/`\$\{now\} now · \$\{held\} held back`/);
+  // Round 85 (owner A): the batch's water first, then the split ("306 g each · 268 g now + 38 g held").
+  a.match(read('app/components/RecipeOutput.tsx'),/ · \$\{now\} now \+ \$\{held\} held`/);
   a.match(read('app/components/FlourCatalogueBrowser.tsx'),/`Fine for this plan: \$\{planSummary\}`/);
 });
 

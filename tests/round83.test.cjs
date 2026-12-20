@@ -26,7 +26,8 @@ test('1: the Pizza menu status, every state, EN/FR', () => {
   a.deepEqual(menuStatus(pz(true,1,[])),['Facultatif · Choisir la pizza']);
   a.deepEqual(menuStatus(pz(false,4,[M])),['2 of 4 pizzas chosen']);
   a.deepEqual(menuStatus(pz(true,4,[M])),['2 sur 4 pizzas choisies']);
-  a.deepEqual(menuStatus(pz(true,4,[{name:'Margherita',qty:1}])),['1 sur 4 pizzas choisie']);
+  // Round 85 (owner E): one pizza agrees, « 1 pizza sur 4 choisie ».
+  a.deepEqual(menuStatus(pz(true,4,[{name:'Margherita',qty:1}])),['1 pizza sur 4 choisie']);
   // All picked: the short menu where it fits, else the count (FitLine picks the first that fits one line).
   a.deepEqual(menuStatus(pz(false,4,[M,MA])),[`2${NB}×${NB}Margherita · 2${NB}×${NB}Marinara`,'4 of 4 pizzas chosen']);
   a.deepEqual(menuStatus(pz(true,4,[M,MA])),[`2${NB}×${NB}Margherita · 2${NB}×${NB}Marinara`,'4 sur 4 pizzas choisies']);
@@ -81,7 +82,8 @@ test('1, 3: the rows sit before Key times; the toppings button and the link unde
   a.doesNotMatch(c,/toppingsRowLabel|toppingsRowDetail|pizzaMenuRowLabel|fillingsRowLabel|fillingsRowDetail/);
   a.equal(copy.toppingsRowLabel,undefined);a.equal(copy.toppingsRowDetail,undefined);a.equal(copy.pizzaMenuRowLabel,undefined);
   // One row: a 44 px button with the name, one status line (wraps rather than cut) and ›.
-  a.match(css,/\.bh-errand-row \{[^}]*min-height:44px/);
+  // Round 85 (owner E): 48 px rows (47 inside the hairline).
+  a.match(css,/\.bh-errand-row \{[^}]*min-height:48px/);
   a.match(page,/<FitLine key=\{variants\.join\('\|'\)\} as="span" wrapLast data-errand-status=""/);
   a.match(page,/<span aria-hidden="true" className="bh-errand-go">›<\/span>/);
   // 4: the footer is unchanged.

@@ -45,7 +45,8 @@ test('5: one named Shopping list link, three states, no "Starts soon" sentence',
   // Round 83: the three states are the Shopping list row's time cue (`planCue`), after the coverage.
   a.match(c,/if\(begun\)return \{state:'begun',cues:\[\],lines:null\}/);
   a.match(c,/return \{state:'check',cues:\[fr\?'Vérifier les ingrédients':'Check ingredients'\]/);
-  a.match(c,/errandRow\('shopping',fr\?'Liste de courses':'Shopping list',shoppingStatusVariants,/);
+  // Round 85 (owner E): the coverage is the status line, the cue the name line's right side (`shoppingDeadline`).
+  a.match(c,/errandRow\('shopping',fr\?'Liste de courses':'Shopping list',\[shoppingCoverage\(/);a.match(c,/shoppingDeadline\(planCue\?\.cues\?\?\[\]\)/);
   a.match(c,/fr\?\[`d’ici \$\{long\} soir`,`d’ici \$\{short\} soir`,`d’ici \$\{short\}`\]:\[`Shop by \$\{short\} evening`,`By \$\{short\} evening`,`By \$\{short\}`\]/);
   a.match(c,/const begun=first<=now\|\|!!mixExecution\|\|!!execution\|\|shownFeedRecords\.length>0\|\|!!guideClock\?\.done\?\.length;/);
   a.match(c,/data-plan-cue-why/);a.match(c,/data-starter-until/);

@@ -1877,10 +1877,11 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
   const flourWaterLine = (rest: string) => {
     const flourFr = withSugar ? 'la farine et le sucre' : 'la farine', flourEn = withSugar ? 'the flour and sugar' : 'the flour';
     if (!reserveWater) return l === 'fr' ? `Mélangez ${withSugar ? 'la farine, le sucre' : 'la farine'} et l’eau${rest}.` : `Mix ${withSugar ? 'the flour, sugar' : 'the flour'} and water${rest}.`;
-    if (firstWater == null || keptWater == null || keptWater <= 0 || unevenBatchWater) return l === 'fr' ? `Mélangez ${flourFr} avec l’eau 1${rest} ; gardez l’eau 2 de côté.` : `Mix ${flourEn} with Water 1${rest}; keep Water 2 aside.`;
+    // Round 85 (owner A): the Recipe's labels, "start with" and "hold back" (its Water 1 / Water 2 rows are gone).
+    if (firstWater == null || keptWater == null || keptWater <= 0 || unevenBatchWater) return l === 'fr' ? `Mélangez ${flourFr} avec l’eau de départ de la pétrissée${rest} ; gardez le reste de côté.` : `Mix ${flourEn} with the batch’s starting water${rest}; hold back the rest.`;
     return l === 'fr'
-      ? `Mélangez ${flourFr} avec ${waterAmount(firstWater)} de l’eau${directIceMix ? ' liquide' : ' préparée'} (eau 1) ; gardez les ${waterAmount(keptWater)} restants de côté (eau 2)${rest}.`
-      : `Mix ${flourEn} with ${waterAmount(firstWater)} of the ${directIceMix ? 'liquid' : 'prepared'} water (Water 1); keep the other ${waterAmount(keptWater)} aside (Water 2)${rest}.`;
+      ? `Mélangez ${flourFr} avec ${waterAmount(firstWater)} de l’eau${directIceMix ? ' liquide' : ' préparée'} ; gardez les ${waterAmount(keptWater)} restants de côté${rest}.`
+      : `Mix ${flourEn} with ${waterAmount(firstWater)} of the ${directIceMix ? 'liquid' : 'prepared'} water; hold back the other ${waterAmount(keptWater)}${rest}.`;
   };
   const mixCardStart = showAutolyseStart ? (autolyseAction?.at ?? displayedMixTime) : displayedMixTime;
   const finalDoughYeast = (recipe?.yeast?.convertedGrams ?? 0) > 0;
@@ -3027,9 +3028,10 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
           ];
           // Equal portions read as one list; uneven ones as a small table, one column per batch.
           const table = portions.length > 1 && rows.some(row => row.values.some(v => v !== row.values[0]));
-          // Round 72 (8): uneven batches give each batch's own Water 1 and Water 2, adding up to that batch's water.
+          // Round 72 (8): uneven batches give each batch's own split, adding up to that batch's water. Round 85: the Recipe's
+          // labels, "Start with" / "Hold back".
           if (table && unevenBatchWater) { const w = rows.findIndex(row => row.key === 'water');
-            if (w >= 0) rows.splice(w, 1, ...[0, 1].map(part => ({ key: `water${part + 1}`, label: l === 'fr' ? `Eau ${part + 1}` : `Water ${part + 1}`, grams: 0,
+            if (w >= 0) rows.splice(w, 1, ...[0, 1].map(part => ({ key: `water${part + 1}`, label: part ? (l === 'fr' ? 'Eau gardée de côté' : 'Water held back') : (l === 'fr' ? 'Eau pour commencer' : 'Water to start'), grams: 0,
               values: portions.map(p => { const kept = batchReserveOf(p.water); return displayWeight(part ? kept : p.water - kept, u, l); }) }))); }
           const title = portions.length < 2 ? (l === 'fr' ? 'À incorporer' : 'Use now')
             : table ? (l === 'fr' ? `Par pétrissée · ${portions.length} pétrissées` : `Per batch · ${portions.length} batches`)
@@ -3061,7 +3063,7 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
             {bold:mixerType==='no_knead'?(l==='fr'?'Arrêtez une fois homogène. Couvrez ; les repos et rabats prévus développeront la pâte.':'Stop once combined. Cover; scheduled rests and folds develop the dough.'):styleKey==='pain_seigle'?(l==='fr'?'Mélangez jusqu’à homogénéité ; le seigle reste collant.':'Mix until evenly combined; rye dough remains sticky.'):mixerType==='hand'?(l==='fr'?'Pétrissez à la main jusqu’à une pâte lisse et souple.':'Knead by hand until smooth and stretchy.'):mixerType==='stand'?(l==='fr'?`Pétrissez à vitesse lente (vitesse 2 sur un KitchenAid) jusqu’à une pâte lisse et souple, environ ${kneadMinFor('stand',styleKey)} min.`:`Knead on a low speed (speed 2 on a KitchenAid) until smooth and stretchy, about ${kneadMinFor('stand',styleKey)} min.`):(l==='fr'?'Pétrissez jusqu’à une pâte lisse et souple, à une vitesse « pâte » de votre pétrin.':'Knead until smooth and stretchy, at a dough speed your mixer allows.'),note:''},
             // Round 57 (1): Water 2 once the dough has some strength (The Perfect Loaf: after the gluten has begun to
             // develop, slowly; leave it out if the dough is wet, slack and sloppy).
-            ...(reserveWater&&keptWater!=null&&keptWater>0?[{bold:unevenBatchWater?(l==='fr'?'Réserve d’eau · eau 2':'Reserve · Water 2'):l==='fr'?`Réserve d’eau · ${waterAmount(keptWater)}`:`Reserve · ${waterAmount(keptWater)}`,note:'',ask:(l==='fr'?[['Lisse et elle se tient ?','Incorporez-la petit à petit en pétrissant, chaque ajout absorbé avant le suivant.'],['Molle et collante ?','N’ajoutez pas la réserve.']]:[['Smooth and holds its shape?','Knead it in a little at a time, letting each addition absorb first.'],['Slack and sticky?','Leave the reserve out.']]) as [string,string][]}]:[]),
+            ...(reserveWater&&keptWater!=null&&keptWater>0?[{bold:unevenBatchWater?(l==='fr'?'Eau gardée de côté':'Water held back'):l==='fr'?`Eau gardée de côté · ${waterAmount(keptWater)}`:`Water held back · ${waterAmount(keptWater)}`,note:'',ask:(l==='fr'?[['Lisse et elle se tient ?','Incorporez-la petit à petit en pétrissant, chaque ajout absorbé avant le suivant.'],['Molle et collante ?','N’ajoutez pas la réserve.']]:[['Smooth and holds its shape?','Knead it in a little at a time, letting each addition absorb first.'],['Slack and sticky?','Leave the reserve out.']]) as [string,string][]}]:[]),
             ...(oil>0?[{bold:l==='fr'?'Ajoutez l’huile mesurée en dernier et pétrissez jusqu’à absorption.':'Add the measured oil last and mix until absorbed.',note:''}]:[]),
           ]}/>
         </Section>

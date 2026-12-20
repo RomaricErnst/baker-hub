@@ -210,8 +210,9 @@ export function waterSteps(args: Parameters<typeof waterSplit>[0] & { locale: st
   // Round 67 (12): the parts add up to the total as shown (the ice, the fridge water rounded; the rest is the remainder).
   const parts = (part: number, of: number) => Math.abs(of - grams) < 0.5 ? displayWeightSplit(grams, part, units, locale) : [w(part), w(of - part)];
   if (split && split.ice > 0) { const [ice, water] = parts(split.ice, split.water + split.ice); return { total, step: fr
-    ? `Mélangez ${water} d’eau${starting != null ? ` à ${t(starting)}` : ''} et ${ice} de glace, laissez fondre`
-    : `Mix ${water} water${starting != null ? ` at ${t(starting)}` : ''} + ${ice} ice — let it melt` }; }
+    // Round 85 (owner A): the first of the water's two actions, a sentence like the second ("… with 138 g ice. Let it melt.").
+    ? `Mélangez ${water} d’eau${starting != null ? ` à ${t(starting)}` : ''} avec ${ice} de glace. Laissez fondre.`
+    : `Mix ${water} water${starting != null ? ` at ${t(starting)}` : ''} with ${ice} ice. Let it melt.` }; }
   if (source === 'room' && targetTemp < kitchenTemp - 2 && kitchenTemp - fridgeTemp > 1) {
     const cold = Math.min(grams, Math.round(grams * (kitchenTemp - targetTemp) / (kitchenTemp - fridgeTemp) / 10) * 10);
     if (cold >= grams) return { total, step: fr ? 'Eau sortie du réfrigérateur' : 'Water from the fridge' };

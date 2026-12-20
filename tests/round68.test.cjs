@@ -55,7 +55,8 @@ test('04: the navigator sheet rows are 52 px with an arrow for each page change'
 
 test('05: the reserve step leads with the decision', () => {
   const g=read('app/components/BakeGuide.tsx');
-  a.match(g,/`Reserve · \$\{waterAmount\(keptWater\)\}`/);a.match(g,/`Réserve d’eau · \$\{waterAmount\(keptWater\)\}`/);
+  // Round 85 (owner A): the Recipe's labels, "Water held back · 50 g" / « Eau gardée de côté · 50 g ».
+  a.match(g,/`Water held back · \$\{waterAmount\(keptWater\)\}`/);a.match(g,/`Eau gardée de côté · \$\{waterAmount\(keptWater\)\}`/);
   a.match(g,/\['Slack and sticky\?','Leave the reserve out\.'\]/);a.match(g,/\['Molle et collante \?','N’ajoutez pas la réserve\.'\]/);
 });
 

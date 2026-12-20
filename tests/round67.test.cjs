@@ -44,11 +44,14 @@ test('12: two water parts add up to the total as shown, in grams and in ounces',
   a.deepEqual(U.displayWeightSplit(621,0,'metric','en'),['0 g','621 g']);
   const WP=require('../app/components/WaterPreparation.tsx');
   const s=WP.waterSteps({waterGrams:621,targetTemp:16,kitchenTemp:24,fridgeTemp:6,source:'room',locale:'en',units:'imperial'});
-  const m=/Mix ([\d.]+) oz (?:water at \d+°F|from the fridge) \+ ([\d.]+) oz/.exec(s.step);a.ok(m,s.step);
+  // Round 85: the ice step reads "… with 1.7 oz ice. Let it melt."
+  const m=/Mix ([\d.]+) oz (?:water at \d+°F with|from the fridge \+) ([\d.]+) oz/.exec(s.step);a.ok(m,s.step);
   a.equal(Math.round((+m[1]+ +m[2])*10)/10,num(U.displayWeight(621,'imperial','en')));
   const ro=read('app/components/RecipeOutput.tsx');
   a.match(ro,/const waterParts = \(mixingG: number\) => displayWeightSplit\(mixingG, reserve, u, locale\);/);
-  a.match(ro,/grams=\{waterParts\(row\.grams\)\[1\]\}/);a.match(ro,/grams=\{waterParts\(row\.grams\)\[0\]\}/);
+  // Round 85 (owner A): one Water row with the total; the parts are step 2's words (`reserveWords(start, kept)`).
+  a.match(ro,/sub=\{waterSub\(row\.grams, stagedPref \? finalDoughWaterSubNode : waterSubNode, undefined, row\.grams, true\)\} wideSub/);
+  a.match(ro,/const \[kept, start\] = mixingG !== undefined \? waterParts\(mixingG\) : \['', ''\];/);
 });
 
 test('11: the tray weight link is short and a 44 px target', () => {

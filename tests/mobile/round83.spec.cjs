@@ -27,7 +27,9 @@ async function boot(page,{at,store,lang}){
 async function openNavigator(page){await page.locator('.bh-bake-navigator-trigger').first().tap();await expect(page.getByRole('dialog')).toBeVisible();}
 async function toSection(page,re){await openNavigator(page);await page.getByRole('dialog').getByRole('button',{name:re}).first().tap();await page.waitForTimeout(600);}
 async function toRecipe(page,fr){if(!(await page.locator('[data-recipe-plan]:visible').count()))await toSection(page,fr?/^Recette/:/^Recipe/);await expect(page.locator('[data-recipe-plan]:visible').first()).toBeVisible({timeout:20000});}
-const shown=loc=>loc.locator('[data-fit-level]').first();
+// Round 85 (owner E): the Shopping list's deadline moved to the name line (its own FitLine), so the status is read inside
+// [data-errand-status]; the coverage is the status line.
+const shown=loc=>loc.locator('[data-errand-status] [data-fit-level]').first();
 /** The status line shows one line (or wraps its shortest wording), never cut. */
 const notCut=loc=>loc.evaluate(el=>el.scrollWidth<=el.clientWidth+1);
 
@@ -43,8 +45,9 @@ for(const lang of ['en','fr']){
   await expect(rows.nth(0).locator('[data-errand-name]')).toHaveText(L('Pizza menu','Carte des pizzas'));
   await expect(rows.nth(1).locator('[data-errand-name]')).toHaveText(L('Shopping list','Liste de courses'));
   await expect(shown(rows.nth(0))).toHaveText(L('Optional · Choose your pizzas','Facultatif · Choisir les pizzas'));
-  await expect(shown(rows.nth(1))).toHaveText(L(/^Dough ingredients only( · Shop today)?$/,/^Pâte seulement( · aujourd’hui)?$/));
-  await expect(rows.nth(1)).toContainText(L('Dough ingredients only · Shop today','Pâte seulement · aujourd’hui'));
+  await expect(shown(rows.nth(1))).toHaveText(L('Dough ingredients only','Pâte seulement'));
+  await expect(rows.nth(1)).toHaveAttribute('aria-label',L('Shopping list · Dough ingredients only · Shop today','Liste de courses · Pâte seulement · aujourd’hui'));
+  await expect(rows.nth(1).locator('[data-errand-cue]')).toHaveText(L('Shop today','Aujourd’hui'));
   for(let i=0;i<2;i++){
    const r=rows.nth(i);
    expect((await r.boundingBox()).height).toBeGreaterThanOrEqual(44);
@@ -62,9 +65,10 @@ for(const lang of ['en','fr']){
   await expect(page.getByRole('button',{name:L(/^Choose toppings/,/^Choisir les garnitures/)})).toHaveCount(0);
   const afterBake=await page.evaluate(()=>{const bake=document.querySelector('[data-key-times] > li:last-child');return [...document.querySelectorAll('[data-add-fillings]')].filter(b=>bake.compareDocumentPosition(b)&Node.DOCUMENT_POSITION_FOLLOWING).length;});
   expect(afterBake).toBe(0);
-  // 6: the rows and their gap take at most the old link's 50 px plus one key-times row before the heading.
-  const g=await page.evaluate(()=>{const e=document.querySelector('[data-recipe-errands]').getBoundingClientRect();const h=document.querySelector('[data-plan-header]').getBoundingClientRect();const row=document.querySelector('[data-key-times] > li').getBoundingClientRect();return {span:h.top-e.top,row:row.height};});
-  expect(g.span).toBeLessThanOrEqual(50+g.row+1);
+  // 6: superseded by round 85 (owner E): two 48 px rows and 22 px under them (round85.spec checks the spacing and the
+  // page height against main).
+  const g=await page.evaluate(()=>{const e=document.querySelector('[data-recipe-errands]').getBoundingClientRect();const h=document.querySelector('[data-plan-header]').getBoundingClientRect();return h.top-e.top;});
+  expect(g).toBeLessThanOrEqual(2*48+1+22+1);
   // 4: the footer is unchanged.
   await expect(page.locator('.bh-recipe-next:visible').getByRole('button')).toHaveText([L('Edit choices','Modifier'),L('Preparation →','Préparation →')]);
   // A tap opens the section.
