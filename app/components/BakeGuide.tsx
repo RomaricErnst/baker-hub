@@ -52,7 +52,7 @@ import { RECORDED_ON_PLAN_MS } from '../utils/bakeExecution';
 import { ovenTopWord } from '../utils/ovenWords';
 import { buildBakeLine, lineDay, type LineRow, type LineGap, type LineSpellKind } from '../utils/bakeLine';
 import FitLine from './FitLine';
-import { directNeighbours, directStatus as directStatusOf, foldHost, foldStillDue as foldStillDueAt, nextOutstanding, buildPages, pageIndex, pageSteps, pageTitle, actionDoneLabel, foldDoneLabel, readyBeforeLead, FOLD_PAGE_BASE, type DirectStatus, type DirectStep, type DirectLine, type GuidePage, type PageItem } from '../utils/directGuide';
+import { directNeighbours, directStatus as directStatusOf, foldHost, foldStillDue as foldStillDueAt, nextOutstanding, buildPages, pageIndex, pageSteps, pageTitle, actionDoneLabel, foldDoneLabel, readyBeforeLead, type DirectStatus, type DirectStep, type DirectLine, type GuidePage, type PageItem } from '../utils/directGuide';
 import { Rail, Dot, Part, GUTTER } from './BakeLine';
 import { formatClock, roundToQuarter, usReader, ukReader, fahrenheitFirst, ukOvenText } from '../utils/units';
 
@@ -2249,7 +2249,8 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
    *  page still to come (the fold or the action that ends it), not due yet; an action is on its page. */
   const dueFoldNow = nextActionStep?.fold && 'id' in nextActionStep && nextActionStep.id && dueNowAt(nextActionStep.at, batchTimes) ? nextActionStep.id : null;
   const dueIsWait = !!dayDue && !pageByKey.get(pageKeyOf(dayDue))?.actions.includes(dayDue) && stepRefs.current[dayDue]?.dataset.guidePhase === 'preparation';
-  const duePage = !dayDue ? 0 : dueFoldNow && foldPageOf(dueFoldNow) ? foldPageOf(dueFoldNow)
+  // A late timed action or a missed key step stays the due page before a fold (round 77 B, round 47 6a).
+  const duePage = !dayDue ? 0 : dueFoldNow && dueIsWait && foldPageOf(dueFoldNow) ? foldPageOf(dueFoldNow)
     : dueIsWait ? (dayOrder.find(k => pageAt(k) >= Date.now() - 60000 && !pageDone(k)) ?? pageKeyOf(dayDue)) : pageKeyOf(dayDue) || dayDue;
   const duePageNow = !!duePage && (dueFoldNow && duePage === foldPageOf(dueFoldNow) ? true : dueIsWait ? false : dayDueNow);
   /** The due page when it is a page of this section (the landing and "Back to · …"). */

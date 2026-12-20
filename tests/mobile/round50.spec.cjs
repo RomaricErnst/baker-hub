@@ -36,7 +36,8 @@ async function reopenAt(page,at,fr){
  await expect(page.locator('.bh-bake-navigator-trigger').first()).toBeVisible({timeout:15000});
  if(!(await page.locator('section[data-direct-step]:visible').count()))await toSection(page,fr?/^Préparation/:/^Preparation/);
 }
-const openStep=page=>page.locator('section[data-guide-phase="preparation"]:visible:has([id^="bake-step-"])');
+// Round 82: a page can hold several steps (one kitchen visit); the page is the section that carries its head.
+const openStep=page=>page.locator('section[data-guide-phase="preparation"][data-direct-step]:visible:has([id^="bake-step-"])');
 async function noOverflow(page){expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1)).toBe(true);}
 const workBlocks=async page=>((await stored(page))?.blocks??[]).filter(b=>b.label.startsWith('Work · ')).length;
 
@@ -113,12 +114,15 @@ for(const lang of ['en','fr']){
    // Round 78: the page is the next step to do (no word: not yet due); its green line names the one after, with its day.
    await expect(openStep(page)).toHaveCount(1);
    await expect(openStep(page).locator('[data-prep-status]')).toHaveText('');
-   await expect(openStep(page).locator('[data-direct-next]')).toBeVisible();
-   await expect(page.locator('[data-direct-oven]:visible')).toHaveCount(0);
+   // Round 82: the spread page shows the proof after it (a wait, no page of its own): the green line sits under the
+   // page's last part, and the page is Preparation's last (its brown button is "Baking & serving →", round 81).
+   await expect(page.locator('[data-direct-next]:visible')).toBeVisible();
+   await expect(page.locator('[data-direct-oven]:visible')).toHaveCount(1);
    // 4: a later step ticked more than 30 minutes early asks first; Cancel leaves it unticked, Tick ticks.
    // (the bar's step during the wait is still ahead: open the last action early)
    // Round 78: the last action opened from "All steps".
-   const lastTitle=await page.locator('section[data-guide-phase="preparation"][data-guide-action="true"]').last().getAttribute('data-guide-title');
+   // Round 82: a wait shown on a page (the proof) has no control: the last action that is not a wait.
+   const lastTitle=await page.locator('section[data-guide-phase="preparation"][data-guide-action="true"]:not([data-guide-wait="true"])').last().getAttribute('data-guide-title');
    const last=page.locator(`section[data-guide-title="${lastTitle}"]`);
    if(!(await last.isVisible())){await page.locator('section[data-direct-step]:visible [data-all-steps]').tap();await page.getByRole('dialog').locator('[data-sheet-row]').filter({hasText:lastTitle}).first().tap();}
    const done=last.locator('[data-step-done] input');

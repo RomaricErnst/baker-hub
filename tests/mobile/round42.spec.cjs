@@ -45,9 +45,10 @@ for(const lang of ['en','fr']){
    await toBakeTime(page,fr);await generate(page,fr,'2026-12-05T19:30');
    await page.locator('[data-recipe-next]:visible').first().tap(); // round 76: the Recipe goes on to Preparation
    // Round 78: the fold times are on the rise's row of "All steps" (the overview); a row opens its step.
+   // Round 82: the rise is no page; each fold is a row and a page of its own, the first with the rise's instructions.
    await page.locator('section[data-direct-step]:visible [data-all-steps]').tap();
-   const bulkRow=page.getByRole('dialog').locator('[data-sheet-row]').filter({hasText:L(/Let the dough rise/,/Pointage/)}).first();
-   await expect(bulkRow.locator('[data-sheet-folds]')).toContainText(L('Fold','Rabat'));
+   const bulkRow=page.getByRole('dialog').locator('[data-sheet-row]').filter({hasText:L(/Fold 1/,/Rabat 1/)}).first();
+   await expect(bulkRow).toBeVisible();
    await bulkRow.tap();
    const step=page.locator('section[data-guide-title]:visible').filter({has:page.locator('[data-step-footer]')}).first();
    const footer=step.locator('[data-step-footer]');

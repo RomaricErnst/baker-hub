@@ -94,7 +94,10 @@ for(const lang of ['en','fr']){
    await reopenAt(page,fold1+35*60000,fr);
    await expect(bar(page)).toContainText(L(/fold 2 now/,/rabat 2 maintenant/));
    await expect(nextBtn(page)).not.toContainText(L('Fold','Rabat'));
-   await expect(page.locator('[data-fold-tick="fold-1"]')).toHaveAttribute('data-fold-done','true');
+   // Round 82: each fold is a page of its own: fold 2's page is on screen, fold 1's tick is kept with the bake.
+   await expect(page.locator('[data-fold-tick="fold-2"]')).toBeVisible();
+   await expect(page.locator('[data-fold-tick="fold-1"]')).toHaveCount(0);
+   expect(await page.evaluate(()=>Object.entries(localStorage).find(([k])=>k.endsWith(':folds'))?.[1]??'')).toContain('fold-1');
    await noOverflow(page);
    await page.screenshot({path:test.info().outputPath(`r52-fold-${lang}.png`)});
    // 2: the take-out ticked an hour early: the dough is out of the fridge, and one line says when to check.
@@ -145,6 +148,11 @@ for(const lang of ['en','fr']){
     await expect(bar(page)).toContainText(L(/fold 1 now/,/rabat 1 maintenant/));
     await expect(nextBtn(page)).toContainText(L('Fold 2','Rabat 2'));
     await reopenAt(page,Date.parse('2026-12-10T19:50:00+01:00'),fr);
+    // Round 82: each fold is its own page. Back within half an hour the page read is kept (round 26 B1.1: nothing
+    // switches under the baker); the way back reaches fold 2, the due page, whose green line names what follows it.
+    const backToDue=page.locator('[data-direct-back-to-due]:visible');
+    if(await backToDue.count())await backToDue.tap();
+    await expect(page.locator('[data-direct-title]:visible')).toHaveText(L('Fold 2','Rabat 2'));
     await expect(nextBtn(page)).not.toContainText(L('Fold 2','Rabat 2'));
     await expect(bar(page)).toContainText(L(/fold 2 now/,/rabat 2 maintenant/));
     await noOverflow(page);
@@ -161,7 +169,10 @@ for(const lang of ['en','fr']){
     await expect(page.locator('[data-strip-start]')).toHaveText(L(/^Mix /,/^Pétrissage /));
     await expect(page.locator('[data-strip-now-before]')).toHaveCount(1);
     await reopenAt(page,Date.parse('2026-12-11T20:05:00+08:00'),fr);
-    await expect(nextBtn(page)).toContainText(L('Fold 1','Rabat 1'));
+    // Round 82: the fold five minutes late is its own page, Now; its green line names what follows it (fold 2).
+    await expect(page.locator('[data-direct-title]:visible')).toHaveText(L('Fold 1','Rabat 1'));
+    await expect(page.locator('section[data-direct-step]:visible [data-prep-status]')).toHaveText(L('Now','Maintenant'));
+    await expect(nextBtn(page)).toContainText(L('Fold 2','Rabat 2'));
     await expect(bar(page)).not.toContainText(L(/in 0 min|0 min until/,/dans 0 min/));
     await noOverflow(page);
     expect(errors).toEqual([]);

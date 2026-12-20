@@ -1,3 +1,5 @@
+import { barStepTitle } from './barStepTitle';
+
 // Round 78 (owner, 19 Dec 2026): Preparation as a direct guide. One step fills the page; Previous and Next move one step
 // in the displayed order and never record anything; "All steps" opens the overview as a sheet. Pure rules, shared by the
 // guide (BakeGuide) and its tests.
@@ -190,7 +192,8 @@ export function actionDoneLabel(title: string, fr: boolean, clock: string): { to
   if (isMix(title)) return { todo: fr ? 'Pâte pétrie' : 'Dough mixed', done: fr ? `Pétrie à ${clock} · ${undo}` : `Mixed at ${clock} · ${undo}` };
   if (isStarterOut(title)) return { todo: fr ? 'Levain sorti' : 'Starter out', done: fr ? `Sorti à ${clock} · ${undo}` : `Out at ${clock} · ${undo}` };
   if (isFeed(title)) return { todo: fr ? 'Levain rafraîchi' : 'Starter fed', done: fr ? `Rafraîchi à ${clock} · ${undo}` : `Fed at ${clock} · ${undo}` };
-  return { todo: fr ? 'Fait' : 'Done', done: fr ? `Fait à ${clock} · ${undo}` : `Done at ${clock} · ${undo}` };
+  const what = barStepTitle(title);
+  return { todo: fr ? `Fait\u00a0: ${what}` : `Done: ${what}`, done: fr ? `${what} · fait à ${clock} · ${undo}` : `${what} · done at ${clock} · ${undo}` };
 }
 
 /** Round 82: a fold page's own control ("Fold done" / « Rabat fait »), and once done "Folded at 9:15pm · Undo". */

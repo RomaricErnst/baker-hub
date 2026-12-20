@@ -162,8 +162,11 @@ for(const lang of ['en','fr']){
    await shot(page,'b1-prep-done');
    // Round 46 (B): the ticked step stays open where it is; round 78: "Next step ›" in the bar opens the next one.
    await page.locator('.bh-direct-bar [data-step-next]').tap();
-   // H6: the short rise before the fridge (now the open step) is judged by what it looks like now.
-   await expect(page.locator('[data-guide-step]:visible').getByText(fr?/elle est lisse et légèrement gonflée\./:/it looks smooth and a little puffy\./).first()).toBeVisible();
+   // H6: the short rise before the fridge is judged by what it looks like now. Round 82: the rise is no page; with folds
+   // its readiness sign is on the page of the action that ends it ("Before the fridge: Smooth and a little puffy.").
+   const cue=page.locator('[data-guide-step]:visible').getByText(fr?/lisse et légèrement gonflée\./i:/smooth and a little puffy\./i).first();
+   for(let i=0;i<4&&!(await cue.isVisible());i++)await page.locator('.bh-direct-bar [data-step-next]').tap();
+   await expect(cue).toBeVisible();
    await expect(page.getByText(fr?/elle lèvera au froid/:/it rises in the fridge/)).toHaveCount(0);
    const s=await stored(page);
    const rec=s.mixExecution??s.execution;

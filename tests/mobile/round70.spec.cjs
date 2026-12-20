@@ -52,7 +52,8 @@ for(const lang of ['en','fr']){
   await expect(next).toHaveText(fr?'Suivante ›':'Next step ›');
   const first=await next.getAttribute('data-step-next');
   await next.tap();
-  await expect(page.locator(`#bake-step-${first}`)).toBeVisible();
+  // Round 82: a page number may be a fold's page (no card of its own number): the page shown is the step page's.
+  await expect(page.locator('section[data-direct-step]:visible [id^="bake-step-"]')).toBeVisible();
   await expect(page.locator('.bh-direct-bar [data-step-next]')).not.toHaveAttribute('data-step-next',first);
   await expect(page.locator('[data-step-done]')).toHaveCount(0);
   await noOverflow(page);
