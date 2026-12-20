@@ -94,7 +94,8 @@ for(const lang of ['en','fr']){
    await flour.locator('[data-rise-chip=days]').tap();
    await expect(flour.locator('summary').filter({hasText:L('Filters','Filtres')}).first()).toContainText(L('Filters · 2–3 days','Filtres · 2–3 jours'));
    await expect(flour.getByText(/millers|meuniers/)).toHaveCount(0);
-   await expect(flour.locator('[data-flour-fit]').first()).toHaveText(L('Holds 2–3 days in the fridge','Tient 2–3 jours au frigo'));
+   await expect(flour.locator('[data-flour-fit]').first()).toHaveText(fr?/^Publié · frigo /:/^Published · fridge /); // round 87 (owner C): a chip lists the products published for its window first, green
+   await expect(flour.locator('[data-flour-fit]').first()).toHaveAttribute('data-fit-kind','published');
    await expect(flour.locator('[data-filters-clear]')).toBeVisible();
    expect(await overflow(page)).toBeLessThanOrEqual(1);
   });

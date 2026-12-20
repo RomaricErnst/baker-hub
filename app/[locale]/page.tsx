@@ -115,7 +115,7 @@ import { nightStepsLine } from '../utils/nightSteps';
 import { checkYeastEntry, entryPlan, entryTiming, type EntryPlan, entryPlanShape, entryPlanSearch, isNightBlock, nearestFittingShownPct, bakerHours, bakerPct, parseDecimal, formatDecimal, normalizeEntryNightKept, nightFreeShownPct, uncovered, type YeastEntryCheck, type YeastEntryInput, type PrefermentPlanOption } from '../utils/yeastEntry';
 import { starterActionLabelFor, starterBuild } from '../utils/starterBuild';
 import { type UnitSystem, cToDisplay, displayTemp, inputTempToC, tempUnit, formatClock, formatPlanClock, browserLanguage, clockRange, roundToQuarter, formatBakeDateTime, dayMonth, displayWeight, formatPercent, defaultUnits, enDateTag, gramsShown, setGramsShown, unitText, usEnglish } from '../utils/units';
-import { formatCountdown, formatDuration, formatPlanDuration } from '../utils/duration';
+import { formatCountdown, formatDuration } from '../utils/duration';
 import {
   ALL_STYLES, OVEN_TYPES, BREAD_OVEN_TYPES, MIXER_TYPES, YEAST_TYPES, PREFERMENT_TYPES,
   PIZZA_STYLES, BREAD_STYLES, FLOUR_DATA, prefermentFlourPctFor,
@@ -8206,10 +8206,10 @@ export default function Home() {
               <FlourPicker
                 recent={recentFlourList}
                 chosen={flourChosen}
-                // Round 51 (3): "Your plan" on a rise chip only once a recipe exists (before it, no chip is marked).
-                planColdH={recipeGenerated && eatTime && schedule ? schedule.totalColdHours + (prefGoesInFridge && (prefermentType==='biga'||prefermentType==='poolish') ? prefOffsetH : 0) : null}
-                planSummary={recipeGenerated && eatTime && startTime ? (()=>{const dough=formatPlanDuration(Math.round((+eatTime-+startTime)/900000)/4,locale);const pref=(prefermentType==='biga'||prefermentType==='poolish')&&prefOffsetH>0?formatPlanDuration(Math.round(prefOffsetH*4)/4,locale):null;
-                  const name=prefermentType==='biga'?'biga':'poolish';return pref?(fr?`${name} ${pref} + pâte ${dough}`:`${pref} ${name} + ${dough} dough`):(fr?`pâte ${dough}`:`${dough} dough`);})() : null}
+                // Round 87 (owner C): each card judges the dough's own hours in the fridge (the preferment's fridge time is
+                // not the dough's), with the preferment it uses (a mill's direct-dough hours do not vouch for it).
+                planColdH={recipeGenerated && eatTime && schedule ? schedule.totalColdHours : null}
+                planPreferment={recipeGenerated && eatTime && schedule && (prefermentType==='biga'||prefermentType==='poolish') ? prefermentType : null}
                 // Round 58: the recipe's water (Details says once when it sits outside a mill's published range) and the
                 // strong-flour line's way to 48 h in the fridge, where Fine-tune offers a fridge time.
                 recipeHydration={recipeGenerated && recipe ? recipe.hydration : null}

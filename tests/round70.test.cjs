@@ -137,7 +137,9 @@ test('10: shop amounts never under what the pizzas use; one pizza is singular; c
   a.match(read('app/components/ToppingSelector.tsx'),/data-fix-over-pick/);
   // Round 85 (owner A): the batch's water first, then the split ("306 g each · 268 g now + 38 g held").
   a.match(read('app/components/RecipeOutput.tsx'),/ · \$\{now\} now \+ \$\{held\} held`/);
-  a.match(read('app/components/FlourCatalogueBrowser.tsx'),/`Fine for this plan: \$\{planSummary\}`/);
+  // Round 87 (owner C): "Fine for this plan: 9 h 30 poolish + 27 h dough" is gone (27 h was mix-to-bake, not fridge time);
+  // the tag names the dough's own fridge hours (tests/round87.test.cjs).
+  a.match(read('app/utils/durationEvidence.ts'),/`Estimated to hold this plan · fridge \$\{plan\}`/);
 });
 
 test('2: a longer batch mix never adds a night step where a plan without it exists (the plan starts earlier)', () => {

@@ -99,7 +99,8 @@ test('3: short rise chips; "Your plan" only with a recipe\'s plan, said under th
     // Round 55 (owner): no "Your plan" line and no rise preselected: each card's tag reads against the plan.
     const plan = flourPage(locale, { blend, chosen: true, recent, planColdH: 20 });
     assert.equal((plan.match(/data-rise-plan/g) || []).length, 0);
-    assert.ok(text(plan).includes(locale === 'fr' ? 'Convient à votre planning d’une nuit' : 'Fits your overnight plan'));
+    // Round 87 (owner C): each card reads against the dough's fridge hours, an estimate in grey (no green "Fits your overnight plan").
+    assert.ok(text(plan).includes(locale === 'fr' ? 'Devrait tenir ce planning (estimation)' : 'Estimated to hold this plan'));
   }
   assert.match(page, /planColdH=\{recipeGenerated && eatTime && schedule \?/);
 });
