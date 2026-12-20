@@ -107,6 +107,7 @@ test('A page of several actions is named by them; each action has its own named 
   a.equal(D.pageTitle(['Divide and shape into balls','Shaped dough into the fridge'],false,short),'Shape the balls and refrigerate');
   a.equal(D.pageTitle(['Shape the loaf','Refrigerate the shaped dough'],false,short),'Shape the loaf and refrigerate');
   a.equal(D.pageTitle(['Start Dough'],false,short),'Start Dough');
+  a.equal(D.pageTitle(['Poach the bagels','Bake the bagels'],false,short),'Poach, then bake the bagels');
   const fridge=D.actionDoneLabel('Mettre les pâtons au réfrigérateur',true,'22h45');
   a.deepEqual(fridge,{todo:'Pâtons au frigo',done:'Au frigo à 22h45 · Annuler'});
   a.deepEqual(D.actionDoneLabel('Shaped dough into the fridge',false,'10:45pm'),{todo:'Balls in the fridge',done:'In fridge at 10:45pm · Undo'});
@@ -146,4 +147,33 @@ test('Guide wiring: one card per step, the page opens its cards together; the ba
   a.match(c,/const mark = clockMark\(clockSteps\(\), now\)/);
   // The preheat's hands-on part ends at its start.
   a.match(c,/sc\(false, 'cooking'\)\} quick icon=\{<IconPreheat \/>\}/);
+});
+
+// Coordinator's review of 20 Dec 2026 (1–4).
+const page=read('app/[locale]/page.tsx');
+test('1: set-up to the action that starts the wait, readiness to the action that ends it',()=>{
+  const c=code(guide);
+  // The rise's set-up (container, level mark) is on the mix's page; the rise card drops it in the direct guide.
+  a.match(c,/\{riseSetupBlock\}\n\n\s+<\/StepCard>\n\n\s+\{\/\* ── STEP: Bulk Fermentation/);
+  a.equal((c.match(/\.\.\.\(riseSetupOnMix \? \[\] : riseSetupItems\)/g)||[]).length,2);
+  a.match(c,/isRye \? \(riseSetupOnMix \? null : <Steps items=\{riseSetupItems\} \/>\)/);
+  // A proof before the oven: its readiness sign (poke test, the protocol's sentence) is on the bake's page.
+  a.match(c,/\.\.\.\(proofSplit \? \[\] : \[finalRisePoke\]\)/);
+  a.match(c,/\.\.\.\(proofSplit \? \[\] : profileSteps\(breadProtocol\.proof\[l\]\)\)/);
+  a.match(c,/const proofReady = proofReadyItems\.length > 0 \? <div data-ready-before data-proof-ready>/);
+  a.match(c,/\{!hasPoachStep && proofReady\}/);
+});
+test('2: one sentence per fact on a merged page: the shaping drops its fridge (or proof) cover line',()=>{
+  const c=code(guide);
+  a.equal((c.match(/\.\.\.shapeCover\(isTwoPhase\),/g)||[]).length,4);
+  a.doesNotMatch(c,/isTwoPhase \? \[t\.raw\('divide\.coverCold'\)/);
+  a.match(c,/const fridgeOnShapePage = compoundPage && !!readPage && readPage\.actions\.slice\(1\)\.some\(n => isFridgeIn\(titleOfStep\(n\)\)\);/);
+  a.ok(D.isFridgeIn('Shaped dough into the fridge')&&D.isFridgeIn('Mettre les pâtons au réfrigérateur')&&!D.isFridgeIn('Sortir les pâtons'));
+});
+test('3: one time for one fact: a tap within 15 minutes reads the plan time, in the bar and on the control',()=>{
+  a.match(code(page),/if\(tapped!==undefined&&planned!==undefined&&Math\.abs\(tapped-planned\)<=RECORDED_ON_PLAN_MS\)return \{at:\+row\.at,since:Math\.round\(planned\/900000\)\*900000\};/);
+  a.match(code(guide),/return ticked !== undefined && Math\.abs\(ticked - planned\) > RECORDED_ON_PLAN_MS \? formatClock\(new Date\(ticked\), l\) : formatPlanClock\(new Date\(planned\), l\);/);
+});
+test('4: "Back to" only when reading ahead of the due page',()=>{
+  a.match(code(guide),/directDue > 0 && key !== directDue && dueAt > 0 && dayOrder\.indexOf\(directDue\) < dayOrder\.indexOf\(key\) && <button type="button" data-direct-back-to-due/);
 });

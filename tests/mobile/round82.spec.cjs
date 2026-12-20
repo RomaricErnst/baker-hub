@@ -58,6 +58,9 @@ for(const lang of ['en','fr']){
   for(const c of await controls(page).all()){expect((await c.boundingBox()).height).toBeGreaterThanOrEqual(44);await oneLine(c);}
   // The readiness sign of the rise sits on this page, in the instruction.
   await expect(page.locator('[data-ready-before]:visible')).toContainText(L('Before shaping: ','Avant de façonner\u00a0: '));
+  // Coordinator 2: one sentence per fact: the shaping's own "cover and refrigerate" goes when the fridge is on the page.
+  await expect(page.locator('section[data-guide-title="'+SHAPE+'"]:visible')).not.toContainText(L('Cover and put in the fridge until the time shown','Couvrez et mettez au frigo jusqu’à l’heure indiquée'));
+  await expect(page.locator('section[data-guide-title="'+FRIDGE+'"]:visible')).toContainText(L('Cover the container or tray tightly','Couvrez bien la boîte'));
   // The green line names the 22:45 action, inside the page, until it is confirmed (owner's pass case at 22:35).
   await expect(page.locator('[data-direct-next]:visible')).toContainText(L('Next · 10:45pm','Ensuite · 22h45'));
   // One Tips / Ask row for the page, one brown button.
@@ -72,6 +75,11 @@ for(const lang of ['en','fr']){
   await expect(controls(page).nth(0)).toHaveText(L('Shaping done','Façonnage fait'));
   await expect(controls(page).nth(0).locator('input')).not.toBeChecked();
   await oneLine(controls(page).nth(1));
+  // Coordinator 3: one time for one fact: the tap within 15 minutes is recorded at the plan's 22:45, in the bar too.
+  await expect(page.locator('.bh-bake-navigator-trigger').first()).toContainText(L('since 10:45pm','depuis 22h45'));
+  await expect(page.locator('.bh-bake-navigator-trigger').first()).not.toContainText(L('10:35pm','22h35'));
+  // Coordinator 4: no "Back to" pointing forward: the due take-out is later than this page.
+  await expect(page.locator('[data-direct-back-to-due]:visible')).toHaveCount(0);
   // Refrigeration recorded: tomorrow is next.
   await expect(page.locator('[data-direct-next]:visible')).toContainText(L('Next · Fri 5:15pm · Take the dough out of the fridge','Ensuite · ven. 17h15 · Sortir les pâtons'));
   const after=await ticks(page);
@@ -104,10 +112,15 @@ for(const lang of ['en','fr']){
   await shot(page,`all-steps-${lang}`);
   await sheet.locator('[data-sheet-row]').first().tap();
   await expect(title(page)).toHaveText(L('Start Dough','Pétrir la pâte'));
+  // Coordinator 1: the rise's set-up (container, level mark) is on the mix's page, not on the first fold.
+  const SETUP=L('Transfer dough to a lightly oiled container with a lid','Transférez dans un récipient légèrement huilé avec couvercle');
+  await expect(page.locator('[data-rise-setup]:visible')).toContainText(SETUP);
+  await expect(page.locator('[data-rise-setup]:visible')).toContainText(L('Mark the level with a rubber band','Marquez le niveau avec un élastique'));
   const before=await ticks(page);
   const titles=[];
   for(let i=0;i<10;i++){titles.push((await title(page).textContent()).trim());const nx=bar(page).locator('[data-step-next]');if(!(await nx.count()))break;await nx.tap();
-   if(i===0)await shot(page,`fold-page-${lang}`);}
+   if(i===0){await shot(page,`fold-page-${lang}`);await expect(page.locator('section[data-guide-step]:visible')).not.toContainText(SETUP);
+    await expect(page.locator('section[data-guide-step]:visible')).toContainText(L('One set of stretch & folds','Une série de rabats'));}}
   expect(titles).toEqual([L('Start Dough','Pétrir la pâte'),L('Fold 1','Rabat 1'),L('Fold 2','Rabat 2'),PAGE,L('Take the dough out of the fridge','Sortir les pâtons')]);
   // A wait is no page: the rise has none of its own.
   expect(titles).not.toContain(L('Let the dough rise','Pointage'));

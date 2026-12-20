@@ -52,7 +52,7 @@ import { RECORDED_ON_PLAN_MS } from '../utils/bakeExecution';
 import { ovenTopWord } from '../utils/ovenWords';
 import { buildBakeLine, lineDay, type LineRow, type LineGap, type LineSpellKind } from '../utils/bakeLine';
 import FitLine from './FitLine';
-import { directNeighbours, directStatus as directStatusOf, foldHost, foldStillDue as foldStillDueAt, nextOutstanding, buildPages, pageIndex, pageSteps, pageTitle, actionDoneLabel, foldDoneLabel, readyBeforeLead, type DirectStatus, type DirectStep, type DirectLine, type GuidePage, type PageItem } from '../utils/directGuide';
+import { directNeighbours, directStatus as directStatusOf, foldHost, foldStillDue as foldStillDueAt, nextOutstanding, buildPages, pageIndex, pageSteps, pageTitle, actionDoneLabel, foldDoneLabel, readyBeforeLead, isFridgeIn, type DirectStatus, type DirectStep, type DirectLine, type GuidePage, type PageItem } from '../utils/directGuide';
 import { Rail, Dot, Part, GUTTER } from './BakeLine';
 import { formatClock, roundToQuarter, usReader, ukReader, fahrenheitFirst, ukOvenText } from '../utils/units';
 
@@ -2318,7 +2318,8 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
     const lead = fr ? 'Ensuite' : 'Next';
     return <>
       {/* Reading another page during a bake: one quiet way back to the due page; nothing is recorded. */}
-      {directDue > 0 && key !== directDue && dueAt > 0 && <button type="button" data-direct-back-to-due={String(directDue)} onClick={() => goDirect(directDue)}
+      {/* Round 82 (coordinator): only when reading ahead (the due page comes before this one), never pointing forward. */}
+      {directDue > 0 && key !== directDue && dueAt > 0 && dayOrder.indexOf(directDue) < dayOrder.indexOf(key) && <button type="button" data-direct-back-to-due={String(directDue)} onClick={() => goDirect(directDue)}
         style={{ display: 'block', width: '100%', minHeight: 44, margin: '14px 0 0', padding: '10px 0', border: 0, background: 'transparent', font: 'inherit', fontSize: 15, color: D.terra, textAlign: 'left', cursor: 'pointer' }}>
         <FitLine as="span" style={{ textDecoration: 'underline', textUnderlineOffset: 3 }} spoken={`${backWord} · ${onDay(dueAt, Date.now(), dueExact)} · ${dueTitle}`}
           variants={[`${backWord} · ${onDay(dueAt, Date.now(), dueExact)} · ${barStepTitle(dueTitle)}`, `${backWord} · ${onClock(dueAt, dueExact)} · ${barStepTitle(dueTitle)}`, `${backWord} · ${onClock(dueAt, dueExact)}`]} />
@@ -2334,6 +2335,9 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
     if (!readPage || readPage.fold || !readPage.ready.length || readPage.actions[0] !== s) return undefined;
     return <div data-ready-before><p style={{ margin: '0 0 12px', fontSize: 15, lineHeight: 1.5, color: D.char }}><strong>{readyBeforeLead(titleOfStep(s), l === 'fr')}</strong>{riseReadyText}</p>{confNote('warm') ?? confNote('cool')}</div>;
   };
+  /** Round 82: when step `s` was done as the guide records it (a tap within 15 minutes of the plan: the plan's time). */
+  const recordedClock = (s: number) => { const planned = timeOfStep(s), ticked = tickedAt[String(planned)];
+    return ticked !== undefined && Math.abs(ticked - planned) > RECORDED_ON_PLAN_MS ? formatClock(new Date(ticked), l) : formatPlanClock(new Date(planned), l); };
   /** Round 82: what the direct guide passes to card `s`: the page it belongs to, its part, its named control. */
   const directFor = (s: number, shownInList: boolean): DirectInfo | undefined => {
     if (!directOn || !shownInList) return undefined;
@@ -2351,7 +2355,9 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
     return { status, onAllSteps, after, before: readyBefore(s), footer: pageFooter, chips: s === last,
       head: s === readSteps[0] ? { title: pageTitleOf(readStep), time: acts.length ? new Date(timeOfStep(acts[0])) : undefined, duration: span > 0 ? span : null } : false,
       part: isAction ? 'action' : 'wait', saidHeading: s !== readSteps[0] ? t('sectionTitles.whatToDo') : undefined,
-      doneLabel: isAction ? actionDoneLabel(titleOfStep(s), l === 'fr', formatPlanClock(new Date(timeOfStep(s)), l)) : undefined };
+      // Named controls only where the page holds several actions (a mix with the rise's set-up keeps "Step done"). The time
+      // is the recorded one: a tap within 15 minutes is the plan's time (owner's rule), a tap further off its own clock.
+      doneLabel: isAction && acts.length > 1 ? actionDoneLabel(titleOfStep(s), l === 'fr', recordedClock(s)) : undefined };
   };
   /** The sheet's rows: one per page, the whole day in order (the oven's last, round 81), a page's actions and times on
    *  its row when it has several, the waits after it. */
@@ -2417,6 +2423,33 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
   const riseReadyMoved = riseFoldPages && guidePages.some(p => p.ready.length > 0);
   /** Round 82: the final proof starts with a fridge exit (it is named by the take-out, an action); else it is a pure wait. */
   const proofTakesOut = (styleKey === 'focaccia' && hasCold && isTwoPhase) || shapedOutAtPreheat || (isBread && isTwoPhase && !breadProtocol) || (!isBread && isTwoPhase && !panGuide);
+  /** Round 82 (coordinator, 20 Dec): the rise's set-up (the container, the level mark) is done right after mixing: in the
+   *  direct guide it is on the page of the action that starts the rise (the mix), not on its first fold. */
+  const riseSetupItems: StepItem[] = breadProtocol
+    ? [{bold:l === 'fr' ? 'Gardez la pâte couverte pendant le pointage prévu. Observez son gonflement : la chaleur accélère la pousse.' : 'Keep the dough covered during the planned bulk (first rise). Watch its expansion; a warmer kitchen speeds the rise.',note:''}]
+    : isRye ? (l === 'fr' ? [
+      { bold: 'Laissez la pâte couverte dans son récipient, sans y toucher', note: 'pas de rabats : le seigle a peu de gluten à renforcer' },
+      { bold: 'Lissez la surface d’une main mouillée', note: 'de fines fissures y apparaîtront quand la pâte aura levé' },
+    ] : [
+      { bold: 'Leave the dough covered in its bowl and do not handle it', note: 'no folds: rye has little gluten to strengthen' },
+      { bold: 'Smooth the surface with a wet hand', note: 'fine cracks will show on it once the dough has risen' },
+    ])
+    // Levain doughs follow the recipe card's own rise target; the generic percentage does not apply.
+    // One readiness cue per step: a short rise that goes straight to the fridge is ready when smooth (its
+    // "Ready when"), so no "grown by half to three quarters" under it (20 Nov 2026 round 6, Wei Ling).
+    : (t.raw('bulk.stepsBase') as { bold: string; note: string }[]).map((step, index) => index === 1 && shortColdBulk ? { ...step, note: '' } : isSourdough && /50[-–]75/.test(step.note) ? { ...step, note: l === 'fr' ? 'pour suivre la pousse' : 'to follow the rise' } : step);
+  const riseSetupOnMix = directOn && !briefBulk && !!schedule.bulkFermStart;
+  const riseSetupBlock = riseSetupOnMix ? <div data-rise-setup><Section icon="" title={`${formatPlanClock(schedule.bulkFermStart, _fmtLocale)} · ${simpleMode ? (l==='fr'?'Pointage':'Let the dough rise') : t('stepTitles.bulkFerm')}`}><Steps items={riseSetupItems} /></Section></div> : null;
+  /** Round 82: a page holds the shaping and the fridge (the shaping's own "cover and refrigerate" is then the fridge's
+   *  part), or the shaping and the proof after it (its "cover and leave at room temperature" is the proof's part). */
+  const fridgeOnShapePage = compoundPage && !!readPage && readPage.actions.slice(1).some(n => isFridgeIn(titleOfStep(n)));
+  const proofOnShapePage = compoundPage && !!readPage && readPage.waits.some(n => n > readPage.actions[0]);
+  const shapeCover = (cold: boolean): StepItem[] => cold ? (fridgeOnShapePage ? [] : [t.raw('divide.coverCold') as StepItem]) : (proofOnShapePage ? [] : [t.raw('divide.coverRT') as StepItem]);
+  /** Round 82: the proof before the oven (no take-out) is a wait: its readiness sign (the poke test, the protocol's own
+   *  "ready" sentence) moves to the page of the action that ends it, the bake; its set-up stays on the shaping's page. */
+  const proofSplit = directOn && !proofTakesOut && !isRye && !bakesFromFridge && !shapedOutAtPreheat;
+  const proofReadyItems: StepItem[] = !proofSplit ? [] : breadProtocol ? profileSteps(breadProtocol.proof[l]) : [finalRisePoke];
+  const proofReady = proofReadyItems.length > 0 ? <div data-ready-before data-proof-ready><p style={{ margin: '0 0 6px', fontSize: 15, fontWeight: 700, color: D.char }}>{hasPoachStep ? (l === 'fr' ? 'Avant de pocher\u00a0:' : 'Before poaching:') : l === 'fr' ? 'Avant d’enfourner\u00a0:' : 'Before baking:'}</p><Steps items={proofReadyItems} /></div> : null;
   let stepNum = 0;
   let lastStep = 0;
   let cookingStepNumber = 0;
@@ -3053,7 +3086,7 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
           recipeContext={maestroRecipeContext}
           styleKey={styleKey} kitchenTemp={kitchenTemp} prefermentType={prefermentType} locale={locale ?? 'en'} ovenType={ovenType}
         />
-
+        {riseSetupBlock}
 
       </StepCard>
 
@@ -3088,19 +3121,11 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
 
         <Section icon="" title={t('sectionTitles.whatToDo')}>
           {breadProtocol ? <Steps items={[
-            {bold:l === 'fr' ? 'Gardez la pâte couverte pendant le pointage prévu. Observez son gonflement : la chaleur accélère la pousse.' : 'Keep the dough covered during the planned bulk (first rise). Watch its expansion; a warmer kitchen speeds the rise.',note:''},
+            ...(riseSetupOnMix ? [] : riseSetupItems),
             ...(['ciabatta','focaccia'].includes(styleKey) ? [{bold:l === 'fr' ? 'Si la pâte s’étale, effectuez des rabats doux au début du pointage pour lui donner de la tenue. Préservez les bulles qui se forment ensuite.' : 'If the dough spreads, give it gentle folds early in bulk to build strength. Preserve bubbles as they develop.',note:''}] : []),
-          ]} /> : isRye ? <Steps items={l === 'fr' ? [
-            { bold: 'Laissez la pâte couverte dans son récipient, sans y toucher', note: 'pas de rabats : le seigle a peu de gluten à renforcer' },
-            { bold: 'Lissez la surface d’une main mouillée', note: 'de fines fissures y apparaîtront quand la pâte aura levé' },
-          ] : [
-            { bold: 'Leave the dough covered in its bowl and do not handle it', note: 'no folds: rye has little gluten to strengthen' },
-            { bold: 'Smooth the surface with a wet hand', note: 'fine cracks will show on it once the dough has risen' },
-          ]} /> : <Steps items={[
-            // Levain doughs follow the recipe card's own rise target; the generic percentage does not apply.
-            // One readiness cue per step: a short rise that goes straight to the fridge is ready when smooth (its
-            // "Ready when"), so no "grown by half to three quarters" under it (20 Nov 2026 round 6, Wei Ling).
-            ...(t.raw('bulk.stepsBase') as { bold: string; note: string }[]).map((step, index) => index === 1 && shortColdBulk ? { ...step, note: '' } : isSourdough && /50[-–]75/.test(step.note) ? { ...step, note: l === 'fr' ? 'pour suivre la pousse' : 'to follow the rise' } : step),
+          ]} /> : isRye ? (riseSetupOnMix ? null : <Steps items={riseSetupItems} />) : <Steps items={[
+            // Round 82: the set-up (container, level mark) is on the mix's page in the direct guide (`riseSetupItems`).
+            ...(riseSetupOnMix ? [] : riseSetupItems),
             // Several batches: the first fold waits until the last batch is mixed.
             ...(batchFirstFoldShown
               ? [{ bold: l === 'fr' ? `Premier rabat ${firstBatchFoldMinutes(schedule)[0]} min après la fin de la première pétrissée` : `First fold ${firstBatchFoldMinutes(schedule)[0]} min after the first batch is mixed`, note: l === 'fr' ? 'une fois toutes les pétrissées faites ; suivez les horaires du planning' : 'once every batch is mixed; follow the times in the plan' }]
@@ -3251,7 +3276,7 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
               ] : isBaguette ? [
                 ...(numItems>1 ? [{ bold: l === 'fr' ? `Divisez la pâte en ${numItems} pâtons de même poids.` : `Divide the dough into ${numItems} equal pieces.`, note: (t.raw('divide.baguette.steps') as { bold: string; note: string }[])[0].note }] : []),
                 ...(t.raw('divide.baguette.steps') as { bold: string; note: string }[]).slice(1),
-                ...(isTwoPhase ? [t.raw('divide.coverCold') as { bold: string; note: string }] : [t.raw('divide.coverRT') as { bold: string; note: string }]),
+                ...shapeCover(isTwoPhase),
               ] : isRye ? [
                 ...(numItems>1 ? [{ bold: l === 'fr' ? `Divisez la pâte en ${numItems} pâtons de même poids.` : `Divide the dough into ${numItems} equal pieces.`, note: (t.raw('divide.loafTin.steps') as { bold: string; note: string }[])[0].note }] : []),
                 l === 'fr'
@@ -3264,19 +3289,19 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
               ] : isLoafTin ? [
                 ...(numItems>1 ? [{ bold: l === 'fr' ? `Divisez la pâte en ${numItems} pâtons de même poids.` : `Divide the dough into ${numItems} equal pieces.`, note: (t.raw('divide.loafTin.steps') as { bold: string; note: string }[])[0].note }] : []),
                 ...(t.raw('divide.loafTin.steps') as { bold: string; note: string }[]).slice(1),
-                ...(isTwoPhase ? [t.raw('divide.coverCold') as { bold: string; note: string }] : [t.raw('divide.coverRT') as { bold: string; note: string }]),
+                ...shapeCover(isTwoPhase),
               ] : [
                 // Boule / pain campagne / pain levain / sourdough
                 ...(numItems>1 ? [{ bold: l === 'fr' ? `Divisez la pâte en ${numItems} pâtons de même poids.` : `Divide the dough into ${numItems} equal pieces.`, note: (t.raw('divide.boule.steps') as { bold: string; note: string }[])[0].note }] : []),
                 ...(t.raw('divide.boule.steps') as { bold: string; note: string }[]).slice(1),
-                ...(isTwoPhase ? [t.raw('divide.coverCold') as { bold: string; note: string }] : [t.raw('divide.coverRT') as { bold: string; note: string }]),
+                ...shapeCover(isTwoPhase),
               ]} />
             ) : panGuide ? <Steps items={panGuide.shaping[l]} /> : (
               <>
                 <Steps items={[
                   { bold: l === 'fr' ? `${measure === 'noScale' ? 'Divisez la pâte' : 'Pesez la pâte puis divisez-la'} en ${numItems} pâtons de même poids${recipe?.totalDough ? ` (${displayWeight(Math.round(pieceWeightG(recipe.totalDough, numItems, recipe.wastePct)),u,l)} chacun ; le reste est pour le bol)` : ''}` : `${measure === 'noScale' ? 'Divide the dough' : 'Weigh dough and divide'} into ${numItems} equal pieces${recipe?.totalDough ? ` (${displayWeight(Math.round(pieceWeightG(recipe.totalDough, numItems, recipe.wastePct)),u,l)} each; the rest is for the bowl)` : ''}`, note: (t.raw('divide.pizza.steps') as { bold: string; note: string }[])[0].note },
                   ...(t.raw('divide.pizza.steps') as { bold: string; note: string }[]).slice(1),
-                  ...(isTwoPhase ? [t.raw('divide.coverCold') as { bold: string; note: string }] : [t.raw('divide.coverRT') as { bold: string; note: string }]),
+                  ...shapeCover(isTwoPhase),
                 ]} />
               </>
             )}
@@ -3410,7 +3435,7 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
           {schedule.fridgeRemovalArranged && schedule.coldRetard2End && <p style={{fontSize:14,color:D.smoke}}>{formatPlanTime(schedule.coldRetard2End, _fmtLocale)} · {l === 'fr' ? 'Sortie du réfrigérateur prévue' : 'Fridge removal arranged'}</p>}
 
           <Section icon="" title={t('sectionTitles.whatToDo')}>
-            {breadProtocol ? <Steps items={[...(styleKey === 'focaccia' && hasCold && isTwoPhase ? [{ bold: l === 'fr' ? 'Sortez la plaque du réfrigérateur.' : 'Take the tray out of the fridge.', note: '' }] : []), ...profileSteps(breadProtocol.proof[l])]} /> : isRye ? <Steps items={[
+            {breadProtocol ? <Steps items={[...(styleKey === 'focaccia' && hasCold && isTwoPhase ? [{ bold: l === 'fr' ? 'Sortez la plaque du réfrigérateur.' : 'Take the tray out of the fridge.', note: '' }] : []), ...(proofSplit ? [] : profileSteps(breadProtocol.proof[l]))]} /> : isRye ? <Steps items={[
               l === 'fr'
                 ? { bold: 'Laissez le pain dans son moule, couvert, à température ambiante', note: 'prêt quand la surface se couvre de fines fissures et que la pâte approche du bord du moule' }
                 : { bold: 'Leave the loaf in its tin, covered, at room temperature', note: 'ready when fine cracks cover the surface and the dough nears the rim of the tin' },
@@ -3433,7 +3458,8 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
               { bold: l === 'fr' ? (isBread && numItems===1 ? 'Laissez le pâton se détendre, couvert' : 'Laissez les pâtons se détendre, couverts') : 'Let the shaped dough relax, covered',
                 note: l === 'fr' ? 'à température ambiante, jusqu’à ce que la pâte soit souple et aérée' : 'at room temperature, until relaxed and airy' },
               // "After warmup" only when this step really follows a fridge exit.
-              finalRisePoke,
+              // Round 82: in the direct guide the poke test is the bake's readiness sign, on the bake's page.
+              ...(proofSplit ? [] : [finalRisePoke]),
               finalRisePreheat,
             ]} />}
           </Section>
@@ -3601,6 +3627,7 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
       </StepCard>
 
       {hasPoachStep && <StepCard number={n()} {...sc(false, 'cooking')} icon={<IconPreheat />} title={l === 'fr' ? 'Pocher les bagels' : 'Poach the bagels'} time={schedule.poachStart} duration={(schedule.poachMinutes ?? 0) / 60}>
+        {proofReady}
         <Steps items={profileSteps(breadProtocol!.cookingSteps[l].slice(0,1))} />
         <p>{l === 'fr' ? 'Ce créneau comprend le pochage et la manipulation de toute la fournée. Gardez la plaque prête pour l’enfournement prévu.' : 'This window includes poaching and handling the whole batch. Have the tray ready for the planned oven time.'}</p>
       </StepCard>}
@@ -3608,6 +3635,9 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
       {/* ── STEP: Bake & Eat ─────────────────────────── */}
       <StepCard final={!isBread || servedWarm} number={n()} {...sc(false, 'cooking')} icon={<IconBake />} title={breadProtocol?.cooking === 'boil-bake' ? (hasPoachStep ? (l === 'fr' ? 'Cuire les bagels au four' : 'Bake the bagels') : (l === 'fr' ? 'Pocher puis cuire au four' : 'Poach, then bake')) : breadProtocol?.cooking === 'griddle' ? (l === 'fr' ? 'Cuire à la poêle' : 'Cook on the griddle') : isBread ? (l === 'fr' ? `Cuire ${breadNoun}` : `Bake ${breadNoun}`) : (l === 'fr' ? 'Cuire les pizzas' : 'Bake the pizzas')} time={schedule.bakeStart} until={isBread ? undefined : bakeEnd} duration={schedule.activeCookMinutes ? schedule.activeCookMinutes / 60 : undefined} accent="#5A9A50">
         {lastTimeLine}
+        {/* Round 82: the proof's readiness sign, on the page of the action that ends the proof ("Before baking: …"); the
+            bagels' proof ends at their poach, so theirs is on the poach. */}
+        {!hasPoachStep && proofReady}
         {/* Round 37 (D.md): a party's pace on the bake step itself, before any topping is picked ("Bake in waves of 6, about 12 min each"). */}
         {/* Round 65 (review 12): the pace line ends on when the last pizza comes out (from the bake time, or now once begun). */}
         {!isBread && (() => { const p = partyPacing([], ovenType, new Set(), numItems); if (!p) return null; const bakeAt = schedule?.bakeStart; const last = bakeAt ? formatClock(lastPizzaOut(p, bakeAt, Date.now()), l) : null;

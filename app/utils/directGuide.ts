@@ -162,7 +162,11 @@ export function pageTitle(titles: readonly string[], fr: boolean, short: (t: str
   if (titles.length <= 1) return titles[0] ?? '';
   const last = titles[titles.length - 1];
   const lower = (t: string) => t.charAt(0).toLowerCase() + t.slice(1);
-  const head = titles.slice(0, -1).map(short).join(', ');
+  // The same object said once: "Poach the bagels" + "Bake the bagels" → "Poach, then bake the bagels".
+  const words = (t: string) => short(t).split(' ');
+  const lastWords = words(last);
+  const common = (t: string) => { const w = words(t); let k = 0; while (k < w.length - 1 && k < lastWords.length - 1 && w[w.length - 1 - k] === lastWords[lastWords.length - 1 - k]) k++; return k >= 2 ? w.slice(0, w.length - k).join(' ') : short(t); };
+  const head = titles.slice(0, -1).map(common).join(', ');
   if (isFridgeIn(last)) return fr ? `${head} et mettre au frigo` : `${head} and refrigerate`;
   return fr ? `${head}, puis ${lower(short(last))}` : `${head}, then ${lower(short(last))}`;
 }

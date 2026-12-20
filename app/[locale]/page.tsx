@@ -12,7 +12,7 @@ import { useTranslations, useLocale } from 'next-intl';
 import type { User } from '@supabase/supabase-js';
 import StarterFeedStatus from '../components/StarterFeedStatus';
 import BakeStartStatus from '../components/BakeStartStatus';
-import {normalizeMixExecution, type MixExecution, type AcceptedPlan, normalizeAcceptedPlan, acceptedPlanMove, promptedPreparationAt, normalizeBakeExecution, normalizeStarterFeedRecords, overdueStarterFeed, shiftStarterPlanAfterFeed, recordedOnPlan, recordedYeastFits, type StarterFeedRecord, type BakeExecution} from '../utils/bakeExecution';
+import {normalizeMixExecution, type MixExecution, type AcceptedPlan, normalizeAcceptedPlan, acceptedPlanMove, promptedPreparationAt, normalizeBakeExecution, normalizeStarterFeedRecords, overdueStarterFeed, shiftStarterPlanAfterFeed, recordedOnPlan, RECORDED_ON_PLAN_MS, recordedYeastFits, type StarterFeedRecord, type BakeExecution} from '../utils/bakeExecution';
 import { YEAST_DOSE_B } from '../utils/yeastModel';
 import Header, { markPageBack } from '../components/Header';
 import { recipeWhyRows, neapolitanAdaptations } from '../utils/recipeWhy';
@@ -6692,8 +6692,11 @@ export default function Home() {
     const row=barLineModel.rows.find(r=>+r.at>now&&r.keys.some(k=>/^cold-(in|out)/.test(k)));
     if(!row||!guideClock?.done?.some(t=>Math.abs(t-+row.at)<=15*60000))return null;
     const planned=Object.keys(guideClock.tickedAt??{}).map(Number).find(t=>Math.abs(t-+row.at)<=15*60000);
-    const since=planned!==undefined?guideClock.tickedAt![String(planned)]:undefined;
-    return {at:+row.at,since:since!==undefined&&since<=now?since:undefined};
+    const tapped=planned!==undefined?guideClock.tickedAt![String(planned)]:undefined;
+    // Round 82 (coordinator): one time for one fact. A tap within 15 minutes of the plan is recorded at the plan's time
+    // (owner's rule), as the step's own control says ("In fridge at 10:45pm"); a tap further off reads its own clock.
+    if(tapped!==undefined&&planned!==undefined&&Math.abs(tapped-planned)<=RECORDED_ON_PLAN_MS)return {at:+row.at,since:Math.round(planned/900000)*900000};
+    return {at:+row.at,since:tapped!==undefined&&tapped<=now?tapped:undefined};
   })();
   const barNowLine = (()=>{
     if(!barLineModel||!barNext||bakedDone)return null;
