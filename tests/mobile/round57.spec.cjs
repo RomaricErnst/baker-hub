@@ -53,16 +53,18 @@ for(const lang of ['en','fr']){
    const reserve=page.locator('[data-water-reserve]:visible').first();
    await expect(reserve).toBeVisible({timeout:20000});
    // Round 65 (review 09/10): the second of two numbered parts of the same water.
-   await expect(reserve).toHaveText(fr?/^Commencez avec \d+\s?g · gardez \d+\s?g, à ajouter seulement si la pâte tient$/:/^Start with \d+\s?g · keep \d+\s?g back, add only if the dough holds$/) /* round 65 (owner) */;
+   // Round 85 (owner A): "Start with 378 g. Hold back 35 g. Add only if the dough holds."
+   await expect(reserve).toHaveText(fr?/^Commencez avec \d+\s?g\. Gardez \d+\s?g de côté\. Ajoutez-les seulement si la pâte tient\.$/:/^Start with \d+\s?g\. Hold back \d+\s?g\. Add only if the dough holds\.$/) /* round 65 (owner) */;
    await reserve.evaluate(e=>e.scrollIntoView({block:'center'}));await page.waitForTimeout(200);
    await page.screenshot({path:test.info().outputPath(`water-reserve-${lang}.png`)});
    expect(await overflow(page)).toBeLessThanOrEqual(1);
    // Preparation's Start Dough: Water 1 with the flour, Water 2 once the dough holds, and when to leave it out.
    await toSection(page,L(/^Preparation/,/^Préparation/));
-   const card=page.locator('[data-guide-step]:visible').filter({hasText:L('Water 2','Eau 2')}).first();
+   const card=page.locator('[data-guide-step]:visible').filter({hasText:L('Water held back','Eau gardée de côté')}).first();
    if(!(await card.count())){await page.getByRole('button',{name:L(/^Start Dough/,/^Pétrir la pâte/)}).first().tap();await page.waitForTimeout(500);}
    // Round 68 (05): the reserve step leads with its decision.
-   await expect(page.getByText(L(/^Reserve · \d+ g$/,/^Réserve d’eau · \d+\s?g$/)).first()).toBeVisible({timeout:20000});
+   // Round 85 (owner A): the Recipe's labels, "Water held back · 35 g".
+   await expect(page.getByText(L(/^Water held back · \d+ g$/,/^Eau gardée de côté · \d+\s?g$/)).first()).toBeVisible({timeout:20000});
    await expect(page.getByText(L(/Leave the reserve out\./,/N’ajoutez pas la réserve\./)).first()).toBeVisible();
    expect(await overflow(page)).toBeLessThanOrEqual(1);
    expect(errors).toEqual([]);

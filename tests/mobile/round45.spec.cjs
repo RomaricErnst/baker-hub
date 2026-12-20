@@ -85,7 +85,8 @@ for(const lang of ['en','fr']){
    expect((await lastStore(page)).prefChosenPizza).toBe('poolish');
    // 6: 28 °C with a spiral: ice, not most of the water from the fridge.
    // Round 65 (owner): the water's one step with its ice.
-   await expect(page.getByText(L(/^Mix \d+ g water at \d+°C \+ \d+ g ice — let it melt$/,/^Mélangez \d+\s?g d’eau à \d+\s?°C et \d+\s?g de glace, laissez fondre$/)).first()).toBeVisible();
+   // Round 85 (owner A): step 1 is a sentence, "… with 53 g ice. Let it melt."
+   await expect(page.getByText(L(/^Mix \d+ g water at \d+°C with \d+ g ice\. Let it melt\.$/,/^Mélangez \d+\s?g d’eau à \d+\s?°C avec \d+\s?g de glace\. Laissez fondre\.$/)).first()).toBeVisible();
    await expect(page.getByText(L(/from the fridge \+/,/sortis du réfrigérateur \+/))).toHaveCount(0);
    // 7: the time editor.
    const edit=page.locator('[data-plan-edit]');

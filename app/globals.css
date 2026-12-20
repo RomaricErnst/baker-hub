@@ -794,8 +794,14 @@ summary.bh-chevron-inline::-webkit-details-marker { display:none; }
 .bh-journey li.is-current .bh-journey-node::after { content:""; width:10px; height:10px; border-radius:50%; background:var(--terra); }
 .bh-journey li.is-optional .bh-journey-node { border-style:dashed; }
 /* Round 83: the Recipe's errands (Pizza menu, Shopping list), rows like Your bake's: a name, one status line and ›. */
-.bh-errands { margin:0 0 6px; border-bottom:1px solid var(--border); }
-.bh-errand-row { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; column-gap:8px; width:100%; min-height:44px; padding:4px 0; border:0; border-top:1px solid var(--border); background:none; color:inherit; font:inherit; text-align:left; cursor:pointer; }
+/* Round 85 (owner E): about 16 px above (the Recipe's 32 px gap less 16), 48 px rows (47 inside the hairline, never under
+   44) and 22 px below; no box. The Shopping list's deadline shares the name line (`.bh-errand-head`). */
+.bh-errands { margin:-16px 0 22px; border-bottom:1px solid var(--border); }
+.bh-errand-row { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; column-gap:8px; width:100%; min-height:48px; padding:4px 0; border:0; border-top:1px solid var(--border); background:none; color:inherit; font:inherit; text-align:left; cursor:pointer; }
+/* The deadline wraps under the name only when even its shortest wording (at least 6em) cannot sit beside it (large text). */
+.bh-errand-head { display:flex; flex-wrap:wrap; align-items:baseline; column-gap:8px; }
+/* Custom's stages end on an ingredient row with its own 8 px padding: 8 px less above, so the text gap is the same 16. */
+.bh-recipe-output:has(> [data-recipe-stages]:last-child) + * > .bh-errands, .bh-recipe-output:has(> [data-recipe-stages]:last-child) + .bh-errands { margin-top:-24px; }
 .bh-errand-row:first-child { border-top:0; }
 .bh-errand-go { font-size:22px; line-height:1; color:var(--terra); padding:0 2px 2px; }
 .bh-journey-part { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; column-gap:8px; width:100%; min-height:52px; padding:6px 0; border:0; background:none; color:inherit; font:inherit; text-align:left; cursor:pointer; }

@@ -7,8 +7,8 @@ import { starterStepShownTime, inventedStarterHistory } from '../utils/sharedSta
 import type { StarterEvent } from './SchedulePicker';
 import { recommendedFlourName, flourProductName } from '../lib/flourGuidance';
 import { prefersBroiler } from '../utils/ovenWords';
-import { mixingBatchPlan } from '../utils/mixingBatches';
-import { Fragment, createContext, useContext, useState, type ReactNode } from 'react';
+import { batchDecimals, mixingBatchPlan, splitAmount } from '../utils/mixingBatches';
+import { createContext, useContext, useState, type ReactNode } from 'react';
 import { RECIPE_VIEW_KEY, freshYeastMeasure, yeastSpoonDilution, cupsLine, cupsNote, displayVolume, flourCups, iceCubes, isCupKind, measureOf, starterCups, volumeShown, volumeText, type MeasureMode, type RecipeView, type VolumeKind } from '../utils/kitchenMeasures';
 import { useTranslations, useLocale } from 'next-intl';
 import { commercialDilution, type RecipeResult, type YeastResult, type YeastWarningKey } from '../utils';
@@ -665,13 +665,15 @@ export default function RecipeOutput({
     const ws = waterSteps({waterGrams:grams,targetTemp:waterTemp,kitchenTemp,fridgeTemp,source:waterSource,measuredWaterTemp,waterMethod,idealWaterTemp:result.thermal?.idealWaterTemp,directIceSupported:mixerType==='spiral',locale,units:u});
     const fr = locale === 'fr';
     const [kept, start] = mixingG !== undefined ? waterParts(mixingG) : ['', ''];
-    const reserveStep = mixingG !== undefined && reserve > 0 ? (fr ? `Commencez avec ${start} · gardez ${kept}, à ajouter seulement si la pâte tient` : `Start with ${start} · keep ${kept} back, add only if the dough holds`) : null;
+    const reserveStep = mixingG !== undefined && reserve > 0 ? reserveWords(start, kept) : null;
     type WStep = { text: string; attr: Record<string, string> };
     const steps: WStep[] = [];
     if (ws.step) steps.push({ text: ws.step, attr: { 'data-water-temp': '' } });
     if (reserveStep) steps.push({ text: reserveStep, attr: { 'data-water-reserve': '' } });
     return <>
-      <strong data-water-total {...(ws.step ? {} : { 'data-water-temp': '' })} style={{display:'block',fontSize:16,fontWeight:600,color:'var(--char)'}}>{tempOnly ? (fr ? `À ${displayTemp(waterTemp,u,locale)}` : `At ${displayTemp(waterTemp,u,locale)}`) : ws.total}</strong>
+      {/* Round 85 (coordinator): the total and temperature are the row's secondary detail, in the small grey of every row's
+          sub-line ("At 4°C", like the poolish water's "At room temperature"), never a heading above the actions. */}
+      <span data-water-total {...(ws.step ? {} : { 'data-water-temp': '' })} style={{display:'block'}}>{tempOnly ? (fr ? `À ${displayTemp(waterTemp,u,locale)}` : `At ${displayTemp(waterTemp,u,locale)}`) : ws.total}</span>
       {steps.length > 0 && <ol data-water-steps style={{listStyle:'none',margin:'4px 0 0',padding:0,display:'grid',gap:4}}>{steps.map((st, i) => <li key={i} style={{display:'flex',gap:8,fontSize:15,color:'var(--char)'}}>
         {steps.length > 1 && <span aria-hidden="true" style={{fontWeight:700,color:'var(--terra)',minWidth:12}}>{i + 1}</span>}<span {...st.attr}>{st.text}</span></li>)}</ol>}
       {extra}
@@ -683,13 +685,22 @@ export default function RecipeOutput({
   // Round 72 (8): this batch's share of the reserve, as Preparation splits each batch (306 g = 268 + 38, 305 g = 268 + 37).
   const finalMixWater = result.preferment ? result.preferment.finalWater : result.sourdough ? result.water - (result.sourdough.starterGramsMid - Math.round(result.sourdough.starterGramsMid / 2)) : result.water;
   const batchReserve = reserve > 0 && finalMixWater > 0 ? Math.min(waterPerBatch, Math.round(reserve * waterPerBatch / finalMixWater)) : 0;
-  const reserveLabel = locale === 'fr' ? 'Eau 2' : 'Water 2';
+  // Round 85 (owner A): every batch's water and hold-back, as Preparation splits them, to say when the per-batch hold-back
+  // does not add up to the whole reserve (2 × 38 g for 75 g: rounding, kept equal; the batch line says so).
+  const batchWaters = Array.from({ length: Math.max(1, batchPlan.count) }, (_, i) => splitAmount(batchPlan.totals.water, batchPlan.count, i, batchDecimals('water', batchPlan.totals.water, batchPlan.count)));
+  const batchRounded = reserve > 0 && finalMixWater > 0 && batchPlan.count > 1
+    && batchWaters.reduce((sum, w) => sum + Math.min(w, Math.round(reserve * w / finalMixWater)), 0) !== reserve;
   const reserveIf = locale === 'fr' ? 'seulement si la pâte tient' : 'only if the dough holds';
   // Round 65 (review 09/10): two short numbered parts of the same water, the temperature (1, the water line) then the
   // split (2): "2 · Start with 412 g; hold back 35 g, only if the dough holds" (no Water 1/Water 2 amounts twice).
   // Round 67 (12): the two parts add up to the water's total as shown (the reserve rounded, the start the remainder).
   const waterParts = (mixingG: number) => displayWeightSplit(mixingG, reserve, u, locale);
-  const reserveLine = (mixingG: number) => reserve > 0 ? <span data-water-reserve style={{display:'block'}}>{locale === 'fr' ? `Commencez avec ${waterParts(mixingG)[1]} · gardez ${waterParts(mixingG)[0]}, à ajouter ${reserveIf}` : `Start with ${waterParts(mixingG)[1]} · keep ${waterParts(mixingG)[0]} back, add ${reserveIf}`}</span> : null;
+  // Round 85 (owner A): one set of words for the reserve wherever the water is split: "Start with 537 g. Hold back 75 g. Add
+  // only if the dough holds." / « Commencez avec 537 g. Gardez 75 g de côté. Ajoutez-les seulement si la pâte tient. »
+  function reserveWords(start: string, kept: string) {
+    return locale === 'fr' ? `Commencez avec ${start}. Gardez ${kept} de côté. Ajoutez-les ${reserveIf}.` : `Start with ${start}. Hold back ${kept}. Add ${reserveIf}.`;
+  }
+  const reserveLine = (mixingG: number) => reserve > 0 ? <span data-water-reserve style={{display:'block'}}>{reserveWords(waterParts(mixingG)[1], waterParts(mixingG)[0])}</span> : null;
   const waterSubNode = <WaterPreparation readOnly waterGrams={waterMain} targetTemp={waterTemp} kitchenTemp={kitchenTemp} fridgeTemp={fridgeTemp} locale={locale} units={u} source={waterSource} onSourceChange={onWaterSourceChange} measuredWaterTemp={measuredWaterTemp} onMeasuredWaterTempChange={onMeasuredWaterTempChange} waterMethod={waterMethod} onWaterMethodChange={onWaterMethodChange} spiralIceConfirmed={spiralIceConfirmed} onSpiralIceConfirmedChange={onSpiralIceConfirmedChange} targetDoughTemp={result.thermal?.targetDoughTemp} achievedDoughTempC={result.thermal?.doughTempC} waterWasClamped={result.thermal?.waterWasClamped} idealWaterTemp={result.thermal?.idealWaterTemp} directIceSupported={mixerType === 'spiral' && oil === 0 && sugar === 0 && !!styleKey && !['brioche','pain_mie','pain_viennois'].includes(styleKey)} />;
   const finalDoughWaterSubNode = <WaterPreparation readOnly waterGrams={result.preferment?.finalWater ?? waterMain} targetTemp={waterTemp} kitchenTemp={kitchenTemp} fridgeTemp={fridgeTemp} locale={locale} units={u} source={waterSource} onSourceChange={onWaterSourceChange} measuredWaterTemp={measuredWaterTemp} onMeasuredWaterTempChange={onMeasuredWaterTempChange} waterMethod={waterMethod} onWaterMethodChange={onWaterMethodChange} spiralIceConfirmed={spiralIceConfirmed} onSpiralIceConfirmedChange={onSpiralIceConfirmedChange} targetDoughTemp={result.thermal?.targetDoughTemp} achievedDoughTempC={result.thermal?.doughTempC} waterWasClamped={result.thermal?.waterWasClamped} idealWaterTemp={result.thermal?.idealWaterTemp} directIceSupported={mixerType === 'spiral' && oil === 0 && sugar === 0 && !!styleKey && !['brioche','pain_mie','pain_viennois'].includes(styleKey)} />;
 
@@ -843,10 +854,12 @@ export default function RecipeOutput({
       case 'water':
         if (stage.key === 'preferment') return <IngRow key={key} label={t('recipeOutput.ingredientWater')} grams={wStr(row.grams)} advancedPct={pctOf(row.grams)} sub={t('recipeOutput.atRoomTemp')} />;
         if (stage.key === 'levain') return <IngRow key={key} label={t('recipeOutput.ingredientWater')} grams={wStr(row.grams)} vol="water" volG={row.grams} />;
-        if (reserve > 0 && !enrichment) return <Fragment key={key}>
-          <IngRow label={locale === 'fr' ? 'Eau 1' : 'Water 1'} grams={waterParts(row.grams)[1]} advancedPct={pctOf(row.grams - reserve)} sub={waterSub(row.grams, stagedPref ? finalDoughWaterSubNode : waterSubNode, undefined, undefined, true)} vol="water" volG={row.grams - reserve} />
-          <IngRow label={reserveLabel} grams={waterParts(row.grams)[0]} advancedPct={pctOf(reserve)} sub={<span data-water-reserve>{reserveIf}</span>} vol="water" volG={reserve} />
-        </Fragment>;
+        // Round 85 (owner A, supersedes round 57's Water 1 / Water 2 rows here): one Water row with the final dough's total
+        // and its %, the target temperature, then the two actions in order: (1) how to prepare all of it (the ice mix, the
+        // fridge/room split or its feel; none when there is nothing to prepare) and (2) "Start with 537 g. Hold back 75 g.
+        // Add only if the dough holds." The amounts are this stage's own water (the poolish's water is its own row). The
+        // actions span the row (`wideSub`), so "Water · 40.1 % · 612 g" stays one line above them.
+        if (reserve > 0 && !enrichment) return <IngRow key={key} label={t('recipeOutput.ingredientWater')} grams={wStr(row.grams)} advancedPct={pctOf(row.grams)} sub={waterSub(row.grams, stagedPref ? finalDoughWaterSubNode : waterSubNode, undefined, row.grams, true)} wideSub vol="water" volG={row.grams} />;
         return <IngRow key={key} label={t('recipeOutput.ingredientWater')} grams={wStr(row.grams)} advancedPct={pctOf(row.grams)} sub={!enrichment ? waterSub(row.grams, stagedPref ? finalDoughWaterSubNode : waterSubNode) : undefined} vol="water" volG={row.grams} />;
       case 'salt': return <IngRow key={key} label={t('recipeOutput.ingredientSalt')} grams={sStr(row.grams)} advancedPct={pctView ? pctStr(saltPct) : undefined} vol="salt" volG={row.grams} />;
       case 'oil': return <IngRow key={key} label={t('recipeOutput.ingredientOil')} grams={wStr(row.grams)} advancedPct={pctView ? pctStr(oilPct) : undefined} vol="oil" volG={row.grams} />;
@@ -1033,7 +1046,8 @@ export default function RecipeOutput({
               )}
             </>}
           />}
-          {water > 0 && <IngRow label={t('recipeOutput.ingredientWater')} grams={wStr(sdActive ? waterMain : water)} vol="water" volG={sdActive ? waterMain : water} noPct={sdActive} pct={pctStr(waterPct)} sub={
+          {/* Round 85: with a reserve the two actions span the row, as in Custom's final dough (the sentences are longer). */}
+          {water > 0 && <IngRow label={t('recipeOutput.ingredientWater')} grams={wStr(sdActive ? waterMain : water)} vol="water" volG={sdActive ? waterMain : water} noPct={sdActive} pct={pctStr(waterPct)} wideSub={reserve > 0 && !enrichment} sub={
             !enrichment ? <>{waterSub(waterMain, waterSubNode, sdActive ? <span style={{display:'block'}}>{locale === 'fr' ? `${wStr(sdHalf)} d’eau sont déjà dans le levain indiqué ci-dessous.` : `${wStr(sdHalf)} water is already in the starter shown below.`}</span> : undefined, sdActive ? waterMain : water)}</> : undefined} advancedPct={pctView ? pctStr(waterPct) : undefined} />}
           {mode==='custom' && flourBlend?.flour2 && <p className="bh-key-detail">{[flourBlend.flour1,flourBlend.flour2,flourBlend.flour3].filter(Boolean).map((key,index)=>{
             const ratio=index===0?flourBlend.ratio1:index===1?(flourBlend.flour3?flourBlend.ratio2??0:100-flourBlend.ratio1):100-flourBlend.ratio1-(flourBlend.ratio2??0);
@@ -1160,9 +1174,11 @@ export default function RecipeOutput({
                 return parts.map((p, i) => { const g = i === parts.length - 1 ? left : Math.round(flourPerBatch * finals[i] / sum); left -= g;
                   return { label: `${locale === 'fr' ? p.nameFr : p.name}${hasPref ? (locale === 'fr' ? ' (pâte finale)' : ' (final dough)') : ''}`, value: wStr(g), highlight: false, isTotal: false }; }).filter(row => row.value !== wStr(0));
               })(),
-              // Round 70 (10): with Water 2 the batch's water reads as Preparation gives it, "268 g now · 38 g held back".
+              // Round 70 (10): with a reserve the batch's water reads as Preparation gives it. Round 85 (owner A): the batch's
+              // total first, then the split, "306 g each · 268 g now + 38 g held" ("each" only when every batch has it).
               { label: hasPref ? t('recipeOutput.waterFinalDough') : t('recipe.water'), value: reserve > 0 ? (() => { const [held, now] = displayWeightSplit(Math.round(waterPerBatch), batchReserve, u, locale);
-                  return locale === 'fr' ? `${now} maintenant · ${held} en réserve` : `${now} now · ${held} held back`; })() : wStr(Math.round(waterPerBatch)), highlight: false, isTotal: false },
+                  const each = batchWaters.every(w => w === batchWaters[0]);
+                  return locale === 'fr' ? `${wStr(Math.round(waterPerBatch))}${each ? ' chacune' : ''} · ${now} maintenant + ${held} en réserve` : `${wStr(Math.round(waterPerBatch))}${each ? ' each' : ''} · ${now} now + ${held} held`; })() : wStr(Math.round(waterPerBatch)), highlight: false, isTotal: false },
               { label: t('recipe.salt'), value: sStr(Math.round(saltPerBatch)), highlight: false, isTotal: false },
               ...(yeastPerBatch !== null ? [{
                 label: yeastTypeName || (locale === 'fr' ? 'Levure' : 'Yeast'),
@@ -1187,6 +1203,11 @@ export default function RecipeOutput({
               </div>
             ))}
           </div>
+          {/* Round 85 (owner A): the batch amounts are the ones to follow when the batches are mixed apart; when the hold-back
+              is rounded per batch (2 × 38 g for 75 g), the line says the batch amounts are rounded. */}
+          {effectiveBatches > 1 && <p data-batch-follow style={{ margin: '0 0 12px', fontSize: 13, lineHeight: 1.5, color: 'var(--ash)' }}>{locale === 'fr'
+            ? `Si vous pétrissez séparément, suivez les quantités par pétrissée.${batchRounded ? ' Elles sont arrondies.' : ''}`
+            : `If mixing separately, follow the batch amounts throughout.${batchRounded ? ' They are rounded.' : ''}`}</p>}
         </details>
       )}
 
@@ -1197,7 +1218,8 @@ export default function RecipeOutput({
           poolish/biga there, so callouts based on the main-dough yeast
           amount would contradict the preferment card. */}
       {/* Small preferment yeast dose: the help opens under the yeast row in the stage (16 Nov 2026). */}
-      {yeastInfo && !hasPref && (
+      {/* Round 85 (E): drawn only with something in it (empty, it added the column's 20 px gap above the errands). */}
+      {yeastInfo && !hasPref && (yeastInfo.notRecommended || filteredWarnings.length > 0 || !!entryNote) && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
 
           {/* The small-dose help now opens under the yeast row itself. */}

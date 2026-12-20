@@ -130,8 +130,9 @@ test('owner (15 Dec): water as one total and its one step', () => {
   const WP=require('../app/components/WaterPreparation.tsx');
   const ice=WP.waterSteps({waterGrams:490,targetTemp:19,kitchenTemp:31,fridgeTemp:6,source:'room',locale:'en',units:'metric'});
   a.equal(ice.total,'490 g at 19°C');
-  a.match(ice.step,/^Mix \d+ g water at 31°C \+ \d+ g ice — let it melt$/);
+  // Round 85 (owner A): step 1 is a sentence like step 2, "… with 53 g ice. Let it melt."
+  a.match(ice.step,/^Mix \d+ g water at 31°C with \d+ g ice\. Let it melt\.$/);
   const fr=WP.waterSteps({waterGrams:490,targetTemp:19,kitchenTemp:31,fridgeTemp:6,source:'room',locale:'fr',units:'metric'});
-  a.match(fr.step,/^Mélangez \d+\s?g d’eau à 31\s?°C et \d+\s?g de glace, laissez fondre$/);
+  a.match(fr.step,/^Mélangez \d+\s?g d’eau à 31\s?°C avec \d+\s?g de glace\. Laissez fondre\.$/);
   a.equal(WP.waterSteps({waterGrams:400,targetTemp:22,kitchenTemp:22,fridgeTemp:6,source:'room',locale:'en',units:'metric'}).step,null);
 });
