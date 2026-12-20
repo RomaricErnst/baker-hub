@@ -95,13 +95,13 @@ export function durationBadge(ev: DurationEvidence, ask: DurationAsk, locale: st
   const t = (text: string) => ({ text, green: ev.green });
   switch (ev.kind) {
     case 'none': return null;
-    case 'published': return t(chip ? (fr ? `Publié · ${fridge}` : `Published · ${fridge}`) : (fr ? `Publié pour ce planning · frigo ${plan}` : `Published for this plan · fridge ${plan}`));
+    case 'published': return t(chip ? (fr ? `Publié · ${fridge}` : `Published · ${fridge}`) : (fr ? `Publié pour ce planning · ${fridge}` : `Published for this plan · ${fridge}`));
     case 'direct-only': { const biga = 'preferment' in ask && ask.preferment === 'biga';
       return t(fr ? `Publié pour une pâte directe, pas ${biga ? 'une biga' : 'un poolish'}` : `Published for a direct dough, not a ${biga ? 'biga' : 'poolish'}`); }
     case 'published-short': return t(chip ? (fr ? `Publié jusqu’à ${own![1]}\u00a0h au frigo` : `Published up to ${own![1]}\u00a0h in the fridge`)
       : (fr ? `Publié jusqu’à ${own![1]}\u00a0h au frigo\u202f; votre planning en a ${plan}` : `Published up to ${own![1]}\u00a0h in the fridge; your plan has ${plan}`));
     case 'published-long': return t(chip ? (fr ? `Publié pour ${span(own!)} au frigo` : `Published for ${span(own!)} in the fridge`)
-      : (fr ? `Publié pour ${span(own!)} au frigo\u202f; votre planning en a ${plan}` : `Published for ${span(own!)} in the fridge; your plan has ${plan}`));
+      : (fr ? `Publié pour ${span(own!)} au froid\u202f; votre planning en prévoit ${plan}` : `Published for ${span(own!)} in the fridge; your plan has ${plan}`)); // owner, 21 Dec: neutral, never a fault
     case 'total-short': return t(chip ? (fr ? `Le moulin indique ${span(ev.total!)}` : `The mill gives ${span(ev.total!)}`)
       : (fr ? `Le moulin indique ${span(ev.total!)}\u202f; votre planning est plus long` : `The mill gives ${span(ev.total!)}; your plan is longer`));
     case 'estimated': return t(chip === 'overnight' ? (fr ? 'Devrait tenir une nuit (estimation)' : 'Estimated to hold a night')

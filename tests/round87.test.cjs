@@ -89,7 +89,13 @@ test('cases: exact product, unknown W with hours, estimate only, plan longer tha
   assert.deepEqual(D.durationBadge(cp, { coldH: 17 }, 'en'), { text: 'Published up to 14\u00a0h in the fridge; your plan has 17\u00a0h', green: false });
   assert.equal(D.durationBadge(cp, { coldH: 17 }, 'fr').text, 'Publié jusqu’à 14\u00a0h au frigo\u202f; votre planning en a 17\u00a0h');
   // Within published hours: green, naming the dough's fridge hours; with a poolish it says the hours are a direct dough's.
-  assert.deepEqual(D.durationBadge(D.durationEvidence(by('gmp_t65'), { coldH: 17 }), { coldH: 17 }, 'en'), { text: 'Published for this plan · fridge 17\u00a0h', green: true });
+  assert.deepEqual(D.durationBadge(D.durationEvidence(by('gmp_t65'), { coldH: 17 }), { coldH: 17 }, 'en'), { text: 'Published for this plan · fridge 12–24\u00a0h', green: true }); // owner, 21 Dec: the mill's own range
+  // A plan shorter than the mill's figure: grey, neutral (owner, 21 Dec): Caputo Nuvola 48 h on a 20 h 45 plan.
+  const nv = D.durationEvidence(by('caputo_nuvola'), { coldH: 20.75 });
+  assert.equal(nv.kind, 'published-long'); assert.equal(nv.green, false);
+  assert.equal(D.durationBadge(nv, { coldH: 20.75 }, 'en').text, 'Published for 48\u00a0h in the fridge; your plan has 20\u00a0h\u00a045');
+  assert.equal(D.durationBadge(nv, { coldH: 20.75 }, 'fr').text, 'Publié pour 48\u00a0h au froid\u202f; votre planning en prévoit 20\u00a0h\u00a045');
+  assert.doesNotMatch(D.durationBadge(nv, { coldH: 20.75 }, 'en').text + D.durationBadge(nv, { coldH: 20.75 }, 'fr').text, /Fine|Convient|less|moins|longer|plus long/);
   assert.deepEqual(D.durationBadge(D.durationEvidence(by('gmp_t65'), { coldH: 17, preferment: 'poolish' }), { coldH: 17, preferment: 'poolish' }, 'en'), { text: 'Published for a direct dough, not a poolish', green: false });
   // Mill contradictions never read green for a longer plan: Caputo Pizzeria (8–12 h), Polselli Classica (8–10), Vivace (16–18).
   for (const [id, h] of [['caputo_pizzeria', 27], ['caputo_pizzeria', 17], ['polselli_classica', 17], ['polselli_vivace', 24]]) {

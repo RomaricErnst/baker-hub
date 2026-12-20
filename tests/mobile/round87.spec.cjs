@@ -146,6 +146,10 @@ for(const lang of ['en','fr']){
   await shot(page,`plan-direct-only-${lang}`,page.locator('[data-flour-results]'));
   // Estimates are grey and name the dough's fridge hours.
   await search(page).fill('Nuvola');
+  // A plan shorter than the mill's figure (owner, 21 Dec): grey and neutral, never "Fine".
+  const nu=rowOf(page,'Caputo Nuvola').first().locator('[data-flour-fit]');
+  await expect(nu).toHaveAttribute('data-fit-kind','published-long');
+  await expect(nu).toHaveText(L('Published for 48\u00a0h in the fridge; your plan has 20\u00a0h\u00a045','Publié pour 48\u00a0h au froid\u202f; votre planning en prévoit 20\u00a0h\u00a045'));
   const nv=rowOf(page,'Caputo Nuvola Super').locator('[data-flour-fit]');
   await expect(nv).toHaveText(fr?/^Devrait tenir ce planning \(estimation\) · frigo \d+\u00a0h(\u00a0\d+)?$/:/^Estimated to hold this plan · fridge \d+\u00a0h(\u00a0\d+)?$/);
   await noOverflow(page);
