@@ -74,9 +74,11 @@ for(const lang of ['en','fr']){
 
  test(`${lang}: 5: one named Shopping list link, before the deadline, before preparation, during the bake`,async({page})=>{
   const states=[
-   ['2026-12-15T10:00','shop',L(/^Shopping list · (Shop by|By) Wed(nesday)? evening ›$|^Shopping list · By Wed ›$/,/^Liste de courses · d’ici mer(credi|\.) (soir )?›$/)],
-   ['2026-12-17T18:30','check',L('Shopping list · Check ingredients ›','Liste de courses · Vérifier les ingrédients ›')],
-   ['2026-12-18T12:00','begun',L('Shopping list ›','Liste de courses ›')],
+   // Round 83: the three states are the Shopping list errand row's time cue, after what the list covers (the cue shortens,
+   // then goes; the coverage stays).
+   ['2026-12-15T10:00','shop',L(/^Dough ingredients only( · (Shop by|By) Wed(nesday)? evening| · By Wed)?$/,/^Pâte seulement( · d’ici mer(credi|\.) (soir)?)?$/)],
+   ['2026-12-17T18:30','check',L(/^Dough ingredients only( · Check ingredients)?$/,/^Pâte seulement( · Vérifier les ingrédients)?$/)],
+   ['2026-12-18T12:00','begun',L('Dough ingredients only','Pâte seulement')],
   ];
   for(const [at,state,text] of states){
    const ctx=await page.context().browser().newContext({...test.info().project.use,timezoneId:'Asia/Singapore',serviceWorkers:'block',locale:fr?'fr-FR':'en-GB'});
@@ -85,9 +87,9 @@ for(const lang of ['en','fr']){
    await toRecipe(p,fr);
    const link=p.locator('[data-plan-cue-shop]:visible');
    await expect(link).toHaveAttribute('data-shop-state',state);
-   await expect(link).toHaveText(text);
-   expect(await link.evaluate(el=>el.textContent?.trim().startsWith(document.documentElement.lang==='fr'?'Liste de courses':'Shopping list'))).toBe(true);
-   const fit=await oneLine(link.locator('.bh-one-line'));expect(fit.lines).toBe(1);expect(fit.over).toBe(false);
+   await expect(link.locator('[data-errand-status] [data-fit-level]')).toHaveText(text);
+   await expect(link.locator('[data-errand-name]')).toHaveText(L('Shopping list','Liste de courses'));
+   const fit=await oneLine(link.locator('[data-errand-status]'));expect(fit.lines).toBe(1);expect(fit.over).toBe(false);
    expect((await link.boundingBox()).height).toBeGreaterThanOrEqual(44);
    await expect(p.getByText(L(/Starts soon|Check you have flour/,/Ça commence bientôt|Vérifiez farine/))).toHaveCount(0);
    // The link sits above Key times' rows and opens the Shopping list.
@@ -100,14 +102,15 @@ for(const lang of ['en','fr']){
  });
 
  test(`${lang}: 4, 8: the toppings row by party size; "My choices" in Your bake`,async({page})=>{
-  for(const [n,label,detail] of [[1,L('Choose toppings (optional)','Choisir les garnitures (facultatif)'),null],[8,L('Choose toppings','Choisir les garnitures'),L('Optional · Shopping & bake order','Facultatif · Courses et ordre de cuisson')]]){
+  // Round 83 (supersedes the toppings row): the Pizza menu errand row ("Pizzas" for one pizza, the navigator's name).
+  for(const [n,label,detail] of [[1,'Pizzas',L('Optional · Choose your pizza','Facultatif · Choisir la pizza')],[8,L('Pizza menu','Carte des pizzas'),L('Optional · Choose your pizzas','Facultatif · Choisir les pizzas')]]){
    const ctx=await page.context().browser().newContext({...test.info().project.use,timezoneId:'Asia/Singapore',serviceWorkers:'block'});
    const p=await ctx.newPage();
    await boot(p,{at:SGT('2026-12-17T18:30'),store:withSession(neapolitan,{numItems:n}),lang});
    await toRecipe(p,fr);
    const row=p.locator('[data-add-fillings]:visible');
-   if(detail){await expect(row.locator('span').first()).toHaveText(label);await expect(row.locator('[data-party-detail]')).toHaveText(detail);}
-   else{await expect(row).toHaveText(label);expect(await row.evaluate(el=>el.getClientRects().length&&el.getBoundingClientRect().height)).toBeLessThan(60);}
+   await expect(row.locator('[data-errand-name]')).toHaveText(label);await expect(row.locator('[data-errand-status] [data-fit-level]')).toHaveText(detail);
+   expect(await row.evaluate(el=>el.getClientRects().length&&el.getBoundingClientRect().height)).toBeLessThan(60);
    await noOverflow(p);
    if(n===8){
     await p.locator('.bh-bake-navigator-trigger').first().tap();
@@ -118,12 +121,12 @@ for(const lang of ['en','fr']){
    }
    await ctx.close();
   }
-  // Picks: "Pizza menu · 3 of 8 chosen" on one line (FR falls back to « Pizzas · 3 sur 8 choisies » where it must).
+  // Picks (round 83): the status "3 of 8 pizzas chosen" on one line under the row's name.
   await boot(page,{at:SGT('2026-12-17T18:30'),store:withSession(neapolitan,{numItems:8,pizzaParty:{qtys:{margherita:3}}}),lang});
   await toRecipe(page,fr);
   const row=page.locator('[data-add-fillings]:visible');
-  await expect(row.locator('[data-fit-level]')).toHaveText(L(/^(Pizza menu|Pizzas) · 3 of 8 chosen$/,/^(Carte des pizzas|Pizzas) · 3 sur 8 choisies$/));
-  const fit=await oneLine(row.locator('.bh-one-line'));expect(fit.lines).toBe(1);expect(fit.over).toBe(false);
+  await expect(row.locator('[data-fit-level]')).toHaveText(L('3 of 8 pizzas chosen','3 sur 8 pizzas choisies'));
+  const fit=await oneLine(row.locator('[data-errand-status]'));expect(fit.lines).toBe(1);expect(fit.over).toBe(false);
   await noOverflow(page);
  });
 

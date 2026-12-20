@@ -69,7 +69,7 @@ for(const lang of ['en','fr']){
    await start(page,SGT('2026-12-09T19:00'),lang,{ovenBread:'standard_bread',mixer:'hand',kitchenTemp:18});
    await focaccia(page,fr,'2026-12-12T12:00');
    // 5: a day and a reason, never "Today: shopping" on a Wednesday.
-   await expect(page.locator('[data-plan-cue-shop]')).toHaveAccessibleName(L('Shopping list · Shop by Thu evening','Liste de courses · d’ici jeudi soir')) // round 76: the destination first // round 64: no "(first step: …)"; round 50 (6);
+   await expect(page.locator('[data-plan-cue-shop]')).toHaveAccessibleName(L(/^Shopping list · [^·]+ · Shop by Thu evening$/,/^Liste de courses · [^·]+ · d’ici jeudi soir$/)) // round 83: the errand row, coverage then cue; // round 76: the destination first // round 64: no "(first step: …)"; round 50 (6);
    await noOverflow(page);
    await toSection(page,L(/^Preparation/,/^Préparation/));
    const s=await stored(page);

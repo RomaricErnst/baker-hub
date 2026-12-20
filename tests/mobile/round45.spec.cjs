@@ -120,8 +120,10 @@ for(const lang of ['en','fr']){
    expect((await stored(page)).blocks.some(b=>(b.coveredActions??[]).some(c=>c.id==='mix'))).toBe(true);
    // 8: the toppings row.
    const add=page.locator('[data-add-fillings]:visible');
-   await expect(add).toHaveText(L(/^(Choose toppings|Plan your pizzas|Plan your pizza party)/,/^(Choisir les garnitures|Prévoir vos pizzas|Organiser votre soirée pizza)/)); // round 45 (8); round 73 (3): by quantity
-   expect(await lines(add)).toBe(1);
+   // Round 83: the Pizza menu errand row: its name on one line, its status naming pizzas, never dough balls.
+   await expect(add.locator('[data-errand-name]')).toHaveText(L('Pizza menu','Carte des pizzas'));
+   await expect(add.locator('[data-errand-status] [data-fit-level]')).toHaveText(L('Optional · Choose your pizzas','Facultatif · Choisir les pizzas'));
+   expect(await lines(add.locator('[data-errand-name]'))).toBe(1);
    // 10: six pizzas for four balls: informed, never forced.
    await add.tap();
    const card=page.getByRole('group',{name:/^Margherita(?: · \d+)?$/});

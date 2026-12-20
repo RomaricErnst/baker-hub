@@ -61,7 +61,8 @@ for(const lang of ['en','fr']){
    // 5: Start Dough within 3 h: one line above the plan, its last words open the shopping list.
    // Round 47 (2): folded into the one line under Your plan's title.
    // Round 76: one named link, "Shopping list · Check ingredients ›" (the sentence is gone).
-   await expect(page.locator('[data-recipe-plan] [data-starts-soon] [data-plan-cue-shop]')).toHaveAccessibleName(L('Shopping list · Check ingredients','Liste de courses · Vérifier les ingrédients'));
+   // Round 83: the cue is the Shopping list errand row's time part, after what the list covers.
+   await expect(page.locator('[data-recipe-plan] [data-plan-cue-shop][data-shop-state="check"]')).toHaveAccessibleName(L('Shopping list · Dough ingredients only · Check ingredients','Liste de courses · Pâte seulement · Vérifier les ingrédients'));
    // B (i): Simple's water in ml under the grams; (ii) no scale: the volume is the amount.
    await expect(page.locator('[data-vol]').first()).toBeVisible();
    // Round 41: "No kitchen scale?" is the "+ Cups" chip; the weight stays the amount, cups a grey line under it.

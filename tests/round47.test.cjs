@@ -47,7 +47,8 @@ test('2: countdowns beyond 48 h read in days', () => {
 });
 
 test('2: one line under Your plan: shop, then the first step; Starts soon folded in (one line, never two)', () => {
-  assert.match(page, /const planCueView=\(\(\)=>\{/);
+  // Round 83: the cue's words are the Shopping list row's time part (`planCue`); planCueView keeps the starter lines.
+  assert.match(page, /const planCue=\(\(\)=>\{/);
   // Round 48 (5): a day and a reason ("Shop before Thu evening: first step …").
   // Round 50 (6): "Shop by Monday evening (first step: Tuesday 7:45pm, kneading)".
   // Round 76 (owner): one named link, "Shopping list · Shop by Thu evening ›" (the destination first).

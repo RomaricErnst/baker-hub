@@ -63,3 +63,45 @@ export function pizzaQty(amount: number, unit: string, locale: string): string {
   const label = LABEL[unit]?.[l][n > 1 ? 1 : 0] ?? unit;
   return label ? `${n} ${label}` : String(n);
 }
+
+// Round 83 (owner, 20 Dec): a ticked line whose amount goes up (a pizza added after shopping) is not left silently ticked.
+// The amounts compared are the ones the list shows (bought amounts), so a change hidden by the shop's rounding keeps
+// the tick.
+
+/** A topping total as the number the list shows: shop-rounded grams or millilitres, whole counts, half spoons, leaves by
+ *  five, a drizzle or "a few" (2). */
+export function shopMeasure(total: number, unit: string): number {
+  if (!(total > 0)) return 0;
+  if (unit === 'g' || unit === 'ml') return shopGrams(total);
+  if (unit === 'drizzle') return total <= 1 ? 1 : 2;
+  if (unit === 'leaves') return total >= 10 ? Math.round(total / 5) * 5 : Math.max(1, Math.round(total));
+  if (unit === 'tbsp') return Math.max(1, Math.round(total * 2)) / 2;
+  return Math.max(1, Math.ceil(total - 1e-9));
+}
+
+/** A dough line's amount as a number and its unit, read from the text the list shows ("1,056 g", « 1 056 g », "30 ml",
+ *  "3 ⅛ tsp table salt · 19 g" → 19 g); undefined when the text has no weight or volume. */
+export function amountMeasure(text: string, locale: string): { value: number; unit: string } | undefined {
+  const fr = locale.startsWith('fr');
+  const m = /(\d[\d.,\u00a0\u202f ]*)\s*(kg|g|ml|l|oz|lb)\b/.exec(text);
+  if (!m) return undefined;
+  let digits = m[1].trim().replace(/[\u00a0\u202f ]/g, '');
+  digits = fr ? digits.replace(/\./g, '').replace(',', '.') : digits.replace(/,/g, '');
+  const value = Number(digits);
+  return Number.isFinite(value) ? { value, unit: m[2] } : undefined;
+}
+
+/** The quiet mark beside a grown line: "+100 g" / « +100 g », "+2 slices", "+½ tbsp". */
+export function growthMark(delta: number, unit: string, locale: string): string {
+  const l: L = locale.startsWith('fr') ? 'fr' : 'en';
+  const nb = '\u00a0';
+  if (unit === 'tbsp') {
+    const halves = Math.max(1, Math.round(delta * 2));
+    const whole = Math.floor(halves / 2);
+    return `+${halves % 2 ? (whole ? `${whole}${nb}½` : '½') : whole}${nb}${LABEL.tbsp[l][0]}`;
+  }
+  const label = LABEL[unit]?.[l];
+  if (label) { const n = Math.max(1, Math.round(delta)); return `+${n}${nb}${label[n > 1 ? 1 : 0]}`; }
+  const shown = Math.round(delta * 10) / 10;
+  return `+${shown.toLocaleString(l === 'fr' ? 'fr-FR' : 'en-US')}${nb}${unit}`;
+}

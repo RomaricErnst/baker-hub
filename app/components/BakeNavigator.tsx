@@ -2,6 +2,7 @@
 import {useEffect,useRef,useState,type CSSProperties,type ReactNode} from 'react';
 import {createPortal} from 'react-dom';
 import {BAKE_DESTINATIONS,type BakeDestination} from '../lib/bakeNavigation';
+import FitLine from './FitLine';
 const icons:Record<BakeDestination,string>={
   batch:'M4 9h16l-2 11H6L4 9Z M8 9l4-6 4 6 M9 13v3 M15 13v3',
   organisation:'M4 6h16 M4 12h16 M4 18h16 M8 3v6 M16 9v6 M10 15v6',
@@ -37,13 +38,16 @@ const SUBTITLES:Record<string,{en:string;fr:string}> = {
  * into The basics and Customize and only the group you are in is open. Replaces the step link
  * ("Where you are") and the Sections dropdown; Menu keeps the app.
  */
-export default function BakeNavigator({active,fr,onChange,top=0,recipeMeal,contextLabel,stepLabel,steps,recipeReady=true,summary,nextStep,headline,bakeTimeSet=false,line,lineAlone=false}:{
+export default function BakeNavigator({active,fr,onChange,top=0,recipeMeal,shoppingStatus,contextLabel,stepLabel,steps,recipeReady=true,summary,nextStep,headline,bakeTimeSet=false,line,lineAlone=false}:{
   /** Round 43: once the plan has started, the bake-day Bake Line under the bar (Preparation and Baking & serving). */
   line?:ReactNode;
   /** Round 78: Preparation's bar may name the bake rather than a step (the green line names it); the strip stays. */
   lineAlone?:boolean;
   contextLabel?:string;active:BakeDestination;fr:boolean;onChange:(destination:BakeDestination)=>void;top?:number;
-  recipeMeal?:{label:string;recipeLabel?:string;pizza?:boolean;active:boolean;selected:boolean;chosen?:string;onChoose:()=>void};
+  /** Round 83: `status` is the Pizza menu row's status from `menuStatus` (the Recipe's errand row reads the same words). */
+  recipeMeal?:{label:string;recipeLabel?:string;pizza?:boolean;active:boolean;selected:boolean;chosen?:string;status?:string[];onChoose:()=>void};
+  /** Round 83: the Shopping list's status once the recipe exists (`shoppingStatus`, the same words as the Recipe's row). */
+  shoppingStatus?:string[];
   /** The setup step on screen, shown after the section name. */
   stepLabel?:string;
   /** My bake's answers, listed under it in the sheet while it is the current part. */
@@ -108,13 +112,13 @@ export default function BakeNavigator({active,fr,onChange,top=0,recipeMeal,conte
     // The full name stays the accessible text (and shows on wide screens); a phone shows the short one.
     ?<><span className="bh-bar-full">{next.text}</span><span aria-hidden="true" className="bh-bar-short">{next.short}</span></>:next.text):contextLabel;
 
-  type Part={key:string;label:string;sub:string;current:boolean;locked:boolean;optional?:boolean;done?:boolean;go:()=>void};
+  type Part={key:string;label:string;sub:string|string[];current:boolean;locked:boolean;optional?:boolean;done?:boolean;go:()=>void};
   const parts:Part[]=[
     {key:'batch',label:name('batch'),sub:fr?SUBTITLES.batch.fr:SUBTITLES.batch.en,current:section==='batch'&&!recipeMeal?.active,locked:false,done:recipeReady,go:()=>onChange('batch')},
     {key:'recipe',label:recipeMeal?.recipeLabel??name('recipe'),sub:fr?SUBTITLES.recipe.fr:SUBTITLES.recipe.en,current:section==='recipe'&&!recipeMeal?.active,locked:!recipeReady,done:recipeReady,go:()=>onChange('recipe')},
     // "Optional" only while nothing is picked (round 23, item 11); then what is picked ("3 of 4 chosen").
-    ...(recipeMeal?[{key:'meal',label:recipeMeal.label,sub:recipeMeal.selected&&recipeMeal.chosen?recipeMeal.chosen:(recipeMeal.pizza===false?SUBTITLES.fillings:SUBTITLES.meal)[fr?'fr':'en'],current:recipeMeal.active,locked:false,optional:!recipeMeal.selected,done:recipeMeal.selected,go:recipeMeal.onChoose}]:[]),
-    {key:'shopping',label:name('shopping'),sub:fr?SUBTITLES.shopping.fr:SUBTITLES.shopping.en,current:section==='shopping',locked:!recipeReady,go:()=>onChange('shopping')},
+    ...(recipeMeal?[{key:'meal',label:recipeMeal.label,sub:recipeMeal.status??(recipeMeal.selected&&recipeMeal.chosen?recipeMeal.chosen:(recipeMeal.pizza===false?SUBTITLES.fillings:SUBTITLES.meal)[fr?'fr':'en']),current:recipeMeal.active,locked:false,optional:!recipeMeal.selected,done:recipeMeal.selected,go:recipeMeal.onChoose}]:[]),
+    {key:'shopping',label:name('shopping'),sub:shoppingStatus??(fr?SUBTITLES.shopping.fr:SUBTITLES.shopping.en),current:section==='shopping',locked:!recipeReady,go:()=>onChange('shopping')},
     {key:'protocol',label:name('protocol'),sub:fr?SUBTITLES.protocol.fr:SUBTITLES.protocol.en,current:section==='protocol',locked:!recipeReady,go:()=>onChange('protocol')},
     {key:'service',label:name('service'),sub:fr?SUBTITLES.service.fr:SUBTITLES.service.en,current:section==='service',locked:!recipeReady,go:()=>onChange('service')},
   ];
@@ -201,7 +205,7 @@ export default function BakeNavigator({active,fr,onChange,top=0,recipeMeal,conte
                 <button type="button" disabled={part.locked} aria-current={part.current?'page':undefined} aria-describedby={part.locked?`bh-journey-sub-${part.key}`:undefined} onClick={()=>choose(part.go)} className="bh-journey-part">
                   <span className="bh-journey-name"><span {...(part.key==='meal'?{}:{'data-destination-label':''})}>{part.label}</span>{part.current&&<span aria-hidden="true" className="bh-journey-here">{fr?'Vous êtes ici':'You are here'}</span>}</span>
                   {/* The headline under My choices says what the choices are; "Style, quantity, time" above it would repeat that. */}
-                  {!(part.key==='batch'&&part.current&&steps?.length)&&<span aria-hidden="true" id={`bh-journey-sub-${part.key}`} className="bh-journey-sub">{part.locked?(part.key==='recipe'?(bakeTimeSet?(fr?'Prête quand vous créez votre recette':'Ready when you create your recipe'):(fr?'Prête dès l’heure de cuisson choisie':'Ready once you set the bake time')):(fr?'S’ouvre avec votre recette':'Opens with your recipe')):part.sub}</span>}
+                  {!(part.key==='batch'&&part.current&&steps?.length)&&<span aria-hidden="true" id={`bh-journey-sub-${part.key}`} className="bh-journey-sub">{part.locked?(part.key==='recipe'?(bakeTimeSet?(fr?'Prête quand vous créez votre recette':'Ready when you create your recipe'):(fr?'Prête dès l’heure de cuisson choisie':'Ready once you set the bake time')):(fr?'S’ouvre avec votre recette':'Opens with your recipe')):Array.isArray(part.sub)?<FitLine key={part.sub.join('|')} as="span" wrapLast variants={part.sub}/>:part.sub}</span>}
                   {!part.current&&!part.locked&&<span aria-hidden="true" className="bh-journey-go">→</span>}
                 </button>
                 {part.key==='batch'&&part.current&&stepCard()}
