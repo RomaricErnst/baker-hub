@@ -252,11 +252,11 @@ for(const fr of [false,true]){
    const companion=page.locator('[data-companion-action]:visible');
    await expect(companion.getByRole('button').last()).toHaveText(L('Shopping list →','Liste de courses →'));
    await section(page,fr,L('Recipe','Recette'));
-   await expect(page.locator('[data-add-fillings]:visible')).toContainText(L(/(Pizza menu|Pizzas) · 3 of 4 chosen/,/(Carte des pizzas|Pizzas) · 3 sur 4 choisies/)); // round 76: the Pizza menu's name
+   await expect(page.locator('[data-add-fillings]:visible')).toContainText(L(/Pizza menu.*3 of 4 pizzas chosen/,/Carte des pizzas.*3 sur 4 pizzas choisies/)); // round 83: the errand row's name and status
    const t=page.locator('.bh-bake-navigator-trigger:visible').first();await t.tap();
    const nav=page.getByRole('navigation',{name:L('Your bake','Votre fournée'),exact:true});
-   await expect(nav).toContainText(L('3 of 4 chosen','3 sur 4 choisies'));
-   await expect(nav).not.toContainText(L('Optional · choose toppings','Facultatif · choisir les garnitures'));
+   await expect(nav).toContainText(L('3 of 4 pizzas chosen','3 sur 4 pizzas choisies')); // round 83: the Recipe row's status
+   await expect(nav).not.toContainText(L(/Optional · choose/i,/Facultatif · choisir/i));
    await page.locator('.bh-journey-scrim').first().tap({position:{x:10,y:10}});
    // 12: the cooking screen has the standard bar, its way back named.
    await section(page,fr,L('Baking & serving','Cuisson & service'));

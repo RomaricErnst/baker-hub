@@ -46,7 +46,9 @@ for(const fr of [false,true])test(`${fr?'fr':'en'}: the whole route, without det
  const NEXT=L('Preparation →','Préparation →');
  await expect(bar(page).getByRole('button')).toHaveText([L('Edit choices','Modifier'),NEXT]);
  await expect(bar(page).getByRole('button').first()).toHaveAccessibleName(L('Edit choices','Modifier mes choix'));
- await expect(page.locator('[data-add-fillings]:visible')).toHaveText(L('Choose toppings (optional)','Choisir les garnitures (facultatif)')); // round 76: 4 pizzas
+ // Round 83: the Pizza menu is the first errand row above Key times (round 76's "Choose toppings (optional)" is gone).
+ await expect(page.locator('[data-add-fillings]:visible [data-errand-name]')).toHaveText(L('Pizza menu','Carte des pizzas'));
+ await expect(page.locator('[data-add-fillings]:visible [data-errand-status] [data-fit-level]')).toHaveText(L('Optional · Choose your pizzas','Facultatif · Choisir les pizzas'));
  await expect(page.locator('.bh-fillings-invitation')).toHaveCount(0);
  // Start Dough moves in place, on the Recipe: no trip to the timing screen.
  await expect(page.locator('[data-change-times]')).toHaveCount(0);
@@ -80,8 +82,8 @@ for(const fr of [false,true])test(`${fr?'fr':'en'}: the whole route, without det
  await expect(bar(page).getByRole('button').first()).toHaveAccessibleName(L('Back to Recipe','Retour à la recette'));
  await bar(page).getByRole('button').first().tap();
  await expect(page.locator('.bh-navigator-current')).toContainText(L('Recipe','Recette'));
- // The Shopping list is the named link above Key times.
- await expect(page.locator('[data-plan-cue-shop]:visible')).toHaveAccessibleName(L(/^Shopping list( · |$)/,/^Liste de courses( · |$)/));
+ // The Shopping list is the second errand row above Key times (round 83: its name, then what it covers).
+ await expect(page.locator('[data-plan-cue-shop]:visible')).toHaveAccessibleName(L(/^Shopping list · Dough ingredients only( · |$)/,/^Liste de courses · Pâte seulement( · |$)/));
  await page.locator('[data-plan-cue-shop]:visible').tap();
  await expect(page.locator('.bh-navigator-current')).toContainText(L('Shopping list','Liste de courses'));
  await expect(page.getByRole('button',{name:L('Add toppings — optional','Ajouter des garnitures — facultatif')}).filter({visible:true})).toHaveCount(0);
@@ -147,10 +149,12 @@ for(const fr of [false,true])test(`${fr?'fr':'en'}: fillings by type of bread (r
  const openNav=async()=>{const t=page.locator('.bh-bake-navigator-trigger:visible').first();if(await t.getAttribute('aria-expanded')!=='true')await t.tap();return page.getByRole('navigation',{name:L('Your bake','Votre fournée'),exact:true});};
  // A bread to fill: the row and the navigator entry.
  await seedBread(page,{style:'baguette',fr});
- await expect(page.locator('[data-add-fillings]:visible')).toHaveText(L('Choose fillings (optional)','Choisir les garnitures (facultatif)'));
+ // Round 83: the row is the "Fillings" errand with its status; Your bake reads the same status.
+ await expect(page.locator('[data-add-fillings]:visible [data-errand-name]')).toHaveText(L('Fillings','Garnitures'));
+ await expect(page.locator('[data-add-fillings]:visible [data-errand-status] [data-fit-level]')).toHaveText(L('Optional · Choose fillings','Facultatif · Choisir les garnitures'));
  let nav=await openNav();
  await expect(nav.getByText(L('Fillings','Garnitures'),{exact:true})).toHaveCount(1);
- await expect(nav).toContainText(L('Optional · choose fillings','Facultatif · choisir les garnitures'));
+ await expect(nav).toContainText(L('Optional · Choose fillings','Facultatif · Choisir les garnitures'));
  // A loaf to slice with tartines saved: no row, no entry, no fillings on the shopping list or in Preparation.
  await page.evaluate(()=>sessionStorage.removeItem('route-seeded'));
  // Batch CI: the first tab is closed first, so its own saves (the two tabs share storage) cannot reach the second

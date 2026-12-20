@@ -80,19 +80,18 @@ for(const lang of ['en','fr']){
 
  test(`${lang}: 3, the pizza row and the navigator by quantity`,async({browser},info)=>{
   test.setTimeout(180000);
-  // Round 76: "Choose toppings (optional)" up to 5 pizzas, "Choose toppings" with its sub-line from 6.
-  for(const [n,label,detail] of [[2,L('Choose toppings (optional)','Choisir les garnitures (facultatif)'),null],[4,L('Choose toppings (optional)','Choisir les garnitures (facultatif)'),null],[8,L('Choose toppings','Choisir les garnitures'),L('Optional · Shopping & bake order','Facultatif · Courses et ordre de cuisson')]]){
+  // Round 83 (supersedes round 76's toppings row): the Pizza menu errand row, the same name and status at every quantity.
+  for(const [n,label,detail] of [[2,L('Pizza menu','Carte des pizzas'),L('Optional · Choose your pizzas','Facultatif · Choisir les pizzas')],[4,L('Pizza menu','Carte des pizzas'),L('Optional · Choose your pizzas','Facultatif · Choisir les pizzas')],[8,L('Pizza menu','Carte des pizzas'),L('Optional · Choose your pizzas','Facultatif · Choisir les pizzas')]]){
    const context=await browser.newContext({storageState:info.project.use.storageState,serviceWorkers:'block',locale:fr?'fr-FR':'en-GB',timezoneId:'Asia/Singapore',viewport:info.project.use.viewport,hasTouch:true,isMobile:true});
    const page=await context.newPage();
    await boot(page,{at:SGT('2026-12-17T18:30'),store:withCount(neapolitan,n),lang});
    await toRecipe(page,fr);
    const row=page.locator('[data-add-fillings]:visible').first();
    await row.scrollIntoViewIfNeeded();
-   if(detail){await expect(row.locator('span').first()).toHaveText(label);await expect(row.locator('[data-party-detail]')).toHaveText(detail);}
-   else await expect(row).toHaveText(label);
+   await expect(row.locator('[data-errand-name]')).toHaveText(label);await expect(row.locator('[data-errand-status] [data-fit-level]')).toHaveText(detail);
    // The row keeps its height (two short lines in the room of one).
    expect((await row.boundingBox()).height).toBeLessThanOrEqual(56);
-   for(const part of await row.locator('span').all())expect((await oneLine(part)).over).toBe(false);
+   for(const part of [row.locator('[data-errand-name]'),row.locator('[data-errand-status]')])expect((await oneLine(part)).over).toBe(false);
    await page.locator('.bh-bake-navigator-trigger').first().tap();
    await expect(page.getByRole('dialog').getByText(L('Pizza menu','Carte des pizzas'),{exact:true})).toBeVisible();
    await context.close();

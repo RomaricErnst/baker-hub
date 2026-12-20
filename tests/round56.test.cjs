@@ -55,10 +55,10 @@ test('2: fillings by type of bread, one list', () => {
   for (const k of hidden) { assert.equal(breadOffersFillings(k), false, k); assert.equal(bakeSandwichFamily(k), null, k); assert.equal(BREAD_MEAL_EXAMPLES[k], undefined, k); }
   // The meal journey on a bread already made keeps its tartines.
   assert.equal(sandwichFamilyForStyle('pain_campagne'), 'tartine');
-  // Round 76: the row's words come from `toppingsRowLabel` (breads unchanged).
-  const { toppingsRowLabel } = require('../app/utils/setupCopy.ts');
-  assert.equal(toppingsRowLabel(false, false), 'Choose fillings (optional)');
-  assert.equal(toppingsRowLabel(true, false), 'Choisir les garnitures (facultatif)');
+  // Round 83: the row is the "Fillings" errand; its status comes from `menuStatus` (round 76's `toppingsRowLabel` is retired).
+  const { menuStatus } = require('../app/utils/errandStatus.ts');
+  assert.deepEqual(menuStatus({ fr: false, pizza: false, count: 2, picks: [] }), ['Optional · Choose fillings']);
+  assert.deepEqual(menuStatus({ fr: true, pizza: false, count: 2, picks: [] }), ['Facultatif · Choisir les garnitures']);
   const page = read('app/[locale]/page.tsx');
   assert.doesNotMatch(page, /sandwichFamilyForStyle\(/, 'the bake reads bakeSandwichFamily only');
   assert.match(page, /const fillingsStep = !!recipeGenerated && \(pizzaPartyEnabled\|\|sandwichEnabled\);/);

@@ -72,9 +72,8 @@ test('2: Customize says what it opens, by product, one line at 320 px', () => {
 test('3: the pizza row grows with the party; the navigator names the menu', () => {
   // Round 76 (owner, 18 Dec): round 73's "Plan your pizzas" / "Plan your pizza party" are retired (`toppingsRowLabel`,
   // `toppingsRowDetail`; tests/round76.test.cjs); the navigator's names stay.
-  a.equal(copy.toppingsRowLabel(false,true,2),'Choose toppings (optional)');
-  a.equal(copy.toppingsRowLabel(false,true,6),'Choose toppings');
-  a.equal(copy.toppingsRowDetail(false,6),'Optional · Shopping & bake order');
+  // Round 83: round 76's toppings row is retired too; the Recipe's Pizza menu row reads `menuStatus` (tests/round83).
+  a.equal(copy.toppingsRowLabel,undefined);a.equal(copy.toppingsRowDetail,undefined);
   a.equal(copy.pizzaMenuName(false,1),'Pizzas');a.equal(copy.pizzaMenuName(false,4),'Pizza menu');a.equal(copy.pizzaMenuName(true,4),'Carte des pizzas');
 });
 

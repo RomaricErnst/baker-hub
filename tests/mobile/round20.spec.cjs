@@ -171,7 +171,7 @@ for(const fr of [false,true]){
    await expect(bar.locator('[data-recipe-next]')).toHaveAccessibleName(L('Preparation →','Préparation →')); // round 76
    expect(await fitsOneLine(bar.locator('[data-recipe-next]')),'Recipe button on one line').toBe(true);
    const add=page.locator('[data-add-fillings]:visible');
-   await expect(add).toHaveText(L(/^Choose toppings/,/^Choisir les garnitures/)); // round 45 (8); round 76: "(optional)" up to 5
+   await expect(add.locator('[data-errand-name]')).toHaveText(L('Pizza menu','Carte des pizzas')); // round 83: the Pizza menu errand row (round 76's "Choose toppings" is gone)
    await add.tap();
    await expect(page.locator('[data-skip-fillings]')).toHaveCount(0);
    const companion=page.locator('[data-companion-action]:visible');

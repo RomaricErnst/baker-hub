@@ -139,7 +139,7 @@ export interface SessionData {
   awaitingRecipeChoice?: boolean;
   /** Custom was reached from the bake-time question: its bake-time step asks only that question, and a clash is asked once, when the recipe is created. */
   customBakeQuestion?: boolean;
-  pizzaParty?: { qtys: Record<string, number>; bakedQtys?: Record<string, number>; shopTicks?: Record<string, boolean>; prepTicks?: string[] } | null;
+  pizzaParty?: { qtys: Record<string, number>; bakedQtys?: Record<string, number>; shopTicks?: Record<string, boolean>; shopTickAmounts?: Record<string, number>; prepTicks?: string[] } | null;
   bakedDone?: boolean;
   prefGoesInFridge?: boolean;
   /** Custom poolish storage chosen by the baker; absent means the planner chooses. */
@@ -277,7 +277,7 @@ export function restoreStarterEvents(events: SessionData['starterEvents'], offse
 
 // One recoverable previous bake, persisted across reloads on this device.
 const PREVIOUS_BAKE_KEY = 'bh_previous_bake_v1';
-const PROGRESS_KEYS = ['bh_shop_ticks_v1', 'bh_prep_ticks_v1', 'bh_guide_done_v1'];
+const PROGRESS_KEYS = ['bh_shop_ticks_v1', 'bh_shop_tick_amounts_v1', 'bh_prep_ticks_v1', 'bh_guide_done_v1'];
 export function hasPreviousBake(): boolean {
   try { return !!localStorage.getItem(PREVIOUS_BAKE_KEY); } catch { return false; }
 }
@@ -288,7 +288,7 @@ export function preservePreviousBake(): boolean {
     const session = store.read();
     if (!session) return true; // A second click must not erase the recovery copy.
     const snapshot=JSON.parse(session) as SessionData;
-    snapshot.pizzaParty={...snapshot.pizzaParty,qtys:snapshot.pizzaParty?.qtys ?? {},shopTicks:JSON.parse(localStorage.getItem('bh_shop_ticks_v1') ?? '{}'),prepTicks:JSON.parse(localStorage.getItem('bh_prep_ticks_v1') ?? '[]')};
+    snapshot.pizzaParty={...snapshot.pizzaParty,qtys:snapshot.pizzaParty?.qtys ?? {},shopTicks:JSON.parse(localStorage.getItem('bh_shop_ticks_v1') ?? '{}'),shopTickAmounts:JSON.parse(localStorage.getItem('bh_shop_tick_amounts_v1') ?? '{}'),prepTicks:JSON.parse(localStorage.getItem('bh_prep_ticks_v1') ?? '[]')};
     if (!archiveLocalBake(snapshot)) return false;
     const progress = Object.fromEntries(PROGRESS_KEYS.map(key => [key, localStorage.getItem(key)]));
     localStorage.setItem(PREVIOUS_BAKE_KEY, JSON.stringify({session, progress}));

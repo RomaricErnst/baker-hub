@@ -17,24 +17,11 @@ const page=read('app/[locale]/page.tsx'),guide=read('app/components/BakeGuide.ts
 const code=s=>s.split('\n').filter(l=>!/^\s*(\/\/|\*|\/\*)/.test(l)).join('\n');
 
 test('4: the toppings row by party size; round 73\'s party words are retired', () => {
-  a.equal(copy.toppingsRowLabel(false,true,1),'Choose toppings (optional)');
-  a.equal(copy.toppingsRowLabel(false,true,5),'Choose toppings (optional)');
-  a.equal(copy.toppingsRowLabel(true,true,4),'Choisir les garnitures (facultatif)');
-  a.equal(copy.toppingsRowLabel(false,true,6),'Choose toppings');
-  a.equal(copy.toppingsRowLabel(true,true,8),'Choisir les garnitures');
-  a.equal(copy.toppingsRowDetail(false,5),null);
-  a.equal(copy.toppingsRowDetail(false,6),'Optional · Shopping & bake order');
-  a.equal(copy.toppingsRowDetail(true,8),'Facultatif · Courses et ordre de cuisson');
-  a.equal(copy.toppingsRowLabel(false,false,8),'Choose fillings (optional)','breads unchanged');
-  a.equal(copy.pizzaMenuRowLabel(false,8,3),'Pizza menu · 3 of 8 chosen');
-  a.equal(copy.pizzaMenuRowLabel(true,8,3),'Carte des pizzas · 3 sur 8 choisies');
-  a.equal(copy.pizzaMenuRowLabel(true,8,1),'Carte des pizzas · 1 sur 8 choisie');
-  a.equal(copy.pizzaMenuRowLabel(false,8,9),'Pizza menu · 9 for 8 balls');
-  a.equal(copy.pizzaMenuRowLabel(false,1,1),'Pizzas · 1 of 1 chosen','one pizza: the navigator\'s own name');
+  // Round 83 (owner, 20 Dec): the toppings row (`toppingsRowLabel`, `toppingsRowDetail`, `pizzaMenuRowLabel`) is retired; the
+  // Recipe's Pizza menu errand row reads `menuStatus` (tests/round83.test.cjs).
+  a.equal(copy.toppingsRowLabel,undefined);a.equal(copy.toppingsRowDetail,undefined);a.equal(copy.pizzaMenuRowLabel,undefined);
   a.equal(copy.chooseToppingsLabel,undefined);a.equal(copy.partyEntryDetail,undefined);
   for(const gone of ['Plan your pizza party','Plan your pizzas','Organiser votre soirée pizza','Prévoir vos pizzas'])a.ok(!page.includes(gone),gone);
-  // C: « Carte des pizzas · 3 sur 8 choisies » falls back to « Pizzas · … » where it does not fit.
-  a.match(page,/fillingsRowLabel\?\?''\)\.replace\(\/\^\[\^·\]\+·\/,'Pizzas ·'\)/);
 });
 
 test('1, 2, 3: the Recipe footer, no "Follow step by step", the serving time under Bake', () => {
@@ -55,9 +42,10 @@ test('5: one named Shopping list link, three states, no "Starts soon" sentence',
   const c=code(page);
   a.ok(!c.includes('Starts soon: first step'));a.ok(!c.includes('Ça commence bientôt'));
   a.ok(!c.includes('Check you have flour, salt and'));
-  a.match(c,/link\('begun',\[\]\)/);
-  a.match(c,/link\('check',\[fr\?'Vérifier les ingrédients':'Check ingredients'\]\)/);
-  a.match(c,/const dest=fr\?'Liste de courses':'Shopping list';/);
+  // Round 83: the three states are the Shopping list row's time cue (`planCue`), after the coverage.
+  a.match(c,/if\(begun\)return \{state:'begun',cues:\[\],lines:null\}/);
+  a.match(c,/return \{state:'check',cues:\[fr\?'Vérifier les ingrédients':'Check ingredients'\]/);
+  a.match(c,/errandRow\('shopping',fr\?'Liste de courses':'Shopping list',shoppingStatusVariants,/);
   a.match(c,/fr\?\[`d’ici \$\{long\} soir`,`d’ici \$\{short\} soir`,`d’ici \$\{short\}`\]:\[`Shop by \$\{short\} evening`,`By \$\{short\} evening`,`By \$\{short\}`\]/);
   a.match(c,/const begun=first<=now\|\|!!mixExecution\|\|!!execution\|\|shownFeedRecords\.length>0\|\|!!guideClock\?\.done\?\.length;/);
   a.match(c,/data-plan-cue-why/);a.match(c,/data-starter-until/);
