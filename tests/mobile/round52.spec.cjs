@@ -149,9 +149,10 @@ for(const lang of ['en','fr']){
     await expect(nextBtn(page)).toContainText(L('Fold 2','Rabat 2'));
     await reopenAt(page,Date.parse('2026-12-10T19:50:00+01:00'),fr);
     // Round 82: each fold is its own page. Back within half an hour the page read is kept (round 26 B1.1: nothing
-    // switches under the baker); fold 2, the due page, is the next one ("Back to" is for reading ahead only), and its green
-    // line names what follows it.
-    if(!/Fold 2|Rabat 2/.test(await page.locator('[data-direct-title]:visible').textContent()??''))await page.locator('.bh-direct-bar [data-step-next]').tap();
+    // switches under the baker); the way back reaches fold 2, the due page, whose green line names what follows it.
+    const backToDue=page.locator('[data-direct-back-to-due]:visible');
+    if(!/Fold 2|Rabat 2/.test(await page.locator('[data-direct-title]:visible').textContent()??''))await expect(backToDue).toContainText(L('Back to · 7:45pm · Fold 2','Revenir · 19h45 · Rabat 2'));
+    if(await backToDue.count())await backToDue.tap();
     await expect(page.locator('[data-direct-title]:visible')).toHaveText(L('Fold 2','Rabat 2'));
     await expect(nextBtn(page)).not.toContainText(L('Fold 2','Rabat 2'));
     await expect(bar(page)).toContainText(L(/fold 2 now/,/rabat 2 maintenant/));

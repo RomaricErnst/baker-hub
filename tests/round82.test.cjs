@@ -171,9 +171,12 @@ test('2: one sentence per fact on a merged page: the shaping drops its fridge (o
   a.ok(D.isFridgeIn('Shaped dough into the fridge')&&D.isFridgeIn('Mettre les pâtons au réfrigérateur')&&!D.isFridgeIn('Sortir les pâtons'));
 });
 test('3: one time for one fact: a tap within 15 minutes reads the plan time, in the bar and on the control',()=>{
-  a.match(code(page),/if\(tapped!==undefined&&planned!==undefined&&Math\.abs\(tapped-planned\)<=RECORDED_ON_PLAN_MS\)return \{at:\+row\.at,since:Math\.round\(planned\/900000\)\*900000\};/);
+  // (a) never "since" a time still ahead: the plain rest state until it has passed, then "since" the recorded time.
+  a.match(code(page),/const row=ahead&&ticked\(ahead\)\?ahead:\[\.\.\.barLineModel\.rows\]\.reverse\(\)\.find\(r=>\+r\.at<=now&&cold\(r\)&&ticked\(r\)\);/);
+  a.match(code(page),/if\(tapped!==undefined&&planned!==undefined&&Math\.abs\(tapped-planned\)<=RECORDED_ON_PLAN_MS\)\{const at=Math\.round\(planned\/900000\)\*900000;return \{at:\+row\.at,since:at<=now\?at:undefined\};\}/);
   a.match(code(guide),/return ticked !== undefined && Math\.abs\(ticked - planned\) > RECORDED_ON_PLAN_MS \? formatClock\(new Date\(ticked\), l\) : formatPlanClock\(new Date\(planned\), l\);/);
 });
-test('4: "Back to" only when reading ahead of the due page',()=>{
-  a.match(code(guide),/directDue > 0 && key !== directDue && dueAt > 0 && dayOrder\.indexOf\(directDue\) < dayOrder\.indexOf\(key\) && <button type="button" data-direct-back-to-due/);
+test('4 (b): "Back to" while a step is due, from any other page, before or after it; none during a wait',()=>{
+  a.match(code(guide),/directDue > 0 && key !== directDue && dueAt > 0 && duePageNow && <button type="button" data-direct-back-to-due/);
+  a.doesNotMatch(code(guide),/dayOrder\.indexOf\(directDue\) < dayOrder\.indexOf\(key\)/);
 });

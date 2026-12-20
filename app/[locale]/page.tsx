@@ -6689,13 +6689,19 @@ export default function Home() {
   const barEarly = (()=>{
     if(!barLineModel)return null;
     const now=Date.now();
-    const row=barLineModel.rows.find(r=>+r.at>now&&r.keys.some(k=>/^cold-(in|out)/.test(k)));
-    if(!row||!guideClock?.done?.some(t=>Math.abs(t-+row.at)<=15*60000))return null;
+    const cold=(r:{keys:string[]})=>r.keys.some(k=>/^cold-(in|out)/.test(k));
+    const ticked=(r:{at:Date})=>!!guideClock?.done?.some(t=>Math.abs(t-+r.at)<=15*60000);
+    // Round 82 (coordinator): the fridge step ticked once its time has passed reads "since" its recorded time too
+    // ("In the fridge since 10:45pm · out 5:15pm"); before its time, the plain rest state (below).
+    const ahead=barLineModel.rows.find(r=>+r.at>now&&cold(r));
+    const row=ahead&&ticked(ahead)?ahead:[...barLineModel.rows].reverse().find(r=>+r.at<=now&&cold(r)&&ticked(r));
+    if(!row||!guideClock)return null;
     const planned=Object.keys(guideClock.tickedAt??{}).map(Number).find(t=>Math.abs(t-+row.at)<=15*60000);
     const tapped=planned!==undefined?guideClock.tickedAt![String(planned)]:undefined;
     // Round 82 (coordinator): one time for one fact. A tap within 15 minutes of the plan is recorded at the plan's time
     // (owner's rule), as the step's own control says ("In fridge at 10:45pm"); a tap further off reads its own clock.
-    if(tapped!==undefined&&planned!==undefined&&Math.abs(tapped-planned)<=RECORDED_ON_PLAN_MS)return {at:+row.at,since:Math.round(planned/900000)*900000};
+    // Never "since" a time still ahead: until the recorded time has passed, the plain rest state ("In the fridge · out …").
+    if(tapped!==undefined&&planned!==undefined&&Math.abs(tapped-planned)<=RECORDED_ON_PLAN_MS){const at=Math.round(planned/900000)*900000;return {at:+row.at,since:at<=now?at:undefined};}
     return {at:+row.at,since:tapped!==undefined&&tapped<=now?tapped:undefined};
   })();
   const barNowLine = (()=>{

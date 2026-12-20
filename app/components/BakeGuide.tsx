@@ -2318,8 +2318,9 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
     const lead = fr ? 'Ensuite' : 'Next';
     return <>
       {/* Reading another page during a bake: one quiet way back to the due page; nothing is recorded. */}
-      {/* Round 82 (coordinator): only when reading ahead (the due page comes before this one), never pointing forward. */}
-      {directDue > 0 && key !== directDue && dueAt > 0 && dayOrder.indexOf(directDue) < dayOrder.indexOf(key) && <button type="button" data-direct-back-to-due={String(directDue)} onClick={() => goDirect(directDue)}
+      {/* Round 82 (coordinator): only while a step is due (its time has come, or an unticked action held), from any other
+          page, before or after it; with nothing due (a wait) the green "Next" alone. */}
+      {directDue > 0 && key !== directDue && dueAt > 0 && duePageNow && <button type="button" data-direct-back-to-due={String(directDue)} onClick={() => goDirect(directDue)}
         style={{ display: 'block', width: '100%', minHeight: 44, margin: '14px 0 0', padding: '10px 0', border: 0, background: 'transparent', font: 'inherit', fontSize: 15, color: D.terra, textAlign: 'left', cursor: 'pointer' }}>
         <FitLine as="span" style={{ textDecoration: 'underline', textUnderlineOffset: 3 }} spoken={`${backWord} · ${onDay(dueAt, Date.now(), dueExact)} · ${dueTitle}`}
           variants={[`${backWord} · ${onDay(dueAt, Date.now(), dueExact)} · ${barStepTitle(dueTitle)}`, `${backWord} · ${onClock(dueAt, dueExact)} · ${barStepTitle(dueTitle)}`, `${backWord} · ${onClock(dueAt, dueExact)}`]} />

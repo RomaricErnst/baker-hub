@@ -75,11 +75,16 @@ for(const lang of ['en','fr']){
   await expect(controls(page).nth(0)).toHaveText(L('Shaping done','Façonnage fait'));
   await expect(controls(page).nth(0).locator('input')).not.toBeChecked();
   await oneLine(controls(page).nth(1));
-  // Coordinator 3: one time for one fact: the tap within 15 minutes is recorded at the plan's 22:45, in the bar too.
-  await expect(page.locator('.bh-bake-navigator-trigger').first()).toContainText(L('since 10:45pm','depuis 22h45'));
-  await expect(page.locator('.bh-bake-navigator-trigger').first()).not.toContainText(L('10:35pm','22h35'));
-  // Coordinator 4: no "Back to" pointing forward: the due take-out is later than this page.
+  // Coordinator 3 (a): one time for one fact: the tap within 15 minutes is recorded at the plan's 22:45; until 22:45 has
+  // passed the bar says the plain rest state (never "since" a time still ahead), then "since 10:45pm".
+  const navBar=page.locator('.bh-bake-navigator-trigger').first();
+  await expect(navBar).toContainText(L('out 5:15pm','sortie 17h15'));
+  await expect(navBar).not.toContainText(L('since','depuis'));
+  // Coordinator 4 (b): nothing is due (the dough rests until the take-out): the green "Next", no "Back to".
   await expect(page.locator('[data-direct-back-to-due]:visible')).toHaveCount(0);
+  await page.clock.fastForward('00:16:00');
+  await expect(navBar).toContainText(L('since 10:45pm','depuis 22h45'),{timeout:15000});
+  await expect(navBar).not.toContainText(L('10:35pm','22h35'));
   // Refrigeration recorded: tomorrow is next.
   await expect(page.locator('[data-direct-next]:visible')).toContainText(L('Next · Fri 5:15pm · Take the dough out of the fridge','Ensuite · ven. 17h15 · Sortir les pâtons'));
   const after=await ticks(page);
@@ -144,6 +149,12 @@ for(const lang of ['en','fr']){
   await expect(fold).toHaveText(L('Fold done','Rabat fait'));
   await oneLine(fold);
   await expect(page.locator('[data-direct-next]:visible')).toContainText(L('Next · 10:30pm · Divide and shape into balls','Ensuite · 22h30 · Diviser et façonner'));
+  // Coordinator (b): fold 2 is due; read from fold 1 (before it), the way back names it.
+  await bar(page).locator('[data-step-prev]').tap();
+  await expect(title(page)).toHaveText(L('Fold 1','Rabat 1'));
+  await expect(page.locator('[data-direct-back-to-due]:visible')).toContainText(L('Back to · 9:45pm · Fold 2','Revenir · 21h45 · Rabat 2'));
+  await page.locator('[data-direct-back-to-due]:visible').tap();
+  await expect(title(page)).toHaveText(L('Fold 2','Rabat 2'));
   await fold.locator('input').check();
   await expect(fold).toHaveText(L('Folded at 9:45pm · Undo','Rabat fait à 21h45 · Annuler'));
   // 22:35: the bar names the shaping (one action), never the page's name.
