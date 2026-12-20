@@ -118,7 +118,8 @@ for(const lang of ['en','fr']){
   await sheet.locator('[data-sheet-row]').first().tap();
   await expect(title(page)).toHaveText(L('Start Dough','Pétrir la pâte'));
   // Coordinator 1: the rise's set-up (container, level mark) is on the mix's page, not on the first fold.
-  const SETUP=L('Transfer dough to a lightly oiled container with a lid','Transférez dans un récipient légèrement huilé avec couvercle');
+  // Round 84: "a clear tub shows the rise" became the word "clear" in the line (the Why chip is gone).
+  const SETUP=L('Transfer dough to a lightly oiled, clear container with a lid','Transférez dans un récipient transparent légèrement huilé, avec couvercle');
   await expect(page.locator('[data-rise-setup]:visible')).toContainText(SETUP);
   await expect(page.locator('[data-rise-setup]:visible')).toContainText(L('Mark the level with a rubber band','Marquez le niveau avec un élastique'));
   const before=await ticks(page);

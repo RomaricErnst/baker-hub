@@ -240,39 +240,29 @@ export function panPizzaGuide(input: {
   return {
     title: both(lang => panShapingTitle(styleKey, count, lang)),
     shaping,
+    // Round 84: what the pan steps already say (corners, resting a springy dough, oiling, edges, base, the 2 min rest) is
+    // not repeated in the tips.
     shapingWatchFor: both(lang => lang === 'fr' ? [
-      'La pâte atteint les coins sans se déchirer',
       'Épaisseur régulière : les zones fines colorent en premier',
     ] : [
-      'The dough reaches the corners without tearing',
       'Even thickness across the pan: thin spots brown first',
     ]),
     shapingPitfalls: both(lang => lang === 'fr' ? [
-      'Forcer une pâte qui se rétracte la déchire : laissez-la reposer, puis reprenez',
-      'Des coins peu huilés : la pizza attache et les bords croustillent moins',
     ] : [
-      'Forcing dough that springs back tears it: let it rest, then try again',
-      'Too little oil in the corners: the pizza sticks and the edges crisp less',
     ]),
     preheat,
     bake,
     bakeWatchFor: both(lang => lang === 'fr' ? [
-      'Bords : brun foncé et croustillants',
-      'Dessous : doré et ferme quand on soulève un coin',
       'Fromage : fondu, avec des bulles dorées',
     ] : [
-      'Edges: deep brown and crisp',
-      'Base: golden and firm when you lift a corner',
       'Cheese: melted, with golden bubbles',
     ]),
     bakePitfalls: both(lang => lang === 'fr' ? [
       'Un dessous pâle manque de chaleur par le bas : descendez la pizza d’un cran ou prolongez de quelques minutes',
       'Une garniture trop humide détrempe la mie : égouttez les ingrédients',
-      'Démouler trop vite : laissez reposer 2 min pour que les bords se décollent',
     ] : [
       'A pale base needs more bottom heat: move the pizza down a rack or bake a few minutes longer',
       'Wet toppings make the crumb soggy: drain them first',
-      'Unmoulding straight away: rest 2 min so the edges release',
     ]),
   };
 }

@@ -1,4 +1,7 @@
 // Approved bilingual step guidance, materialized from prototype review.
+// Round 84 (owner, 20 Dec 2026): repeats removed; the starter's "past its peak" answer reads the starter's signs, not fixed
+// hours (The Perfect Loaf, sourdough starter maintenance; King Arthur Baking, ripe sourdough starter); the fridge-planning
+// questions live on How it works; the weight answer is built from the piece weight in BakeGuide (D2).
 /** Optional tags keep a question out of bakes it does not apply to:
  * `only` — bread or pizza; `ovens` — oven types that have the equipment the
  * answer talks about (stone, steel, peel, dome); `round` — round-pizza handling
@@ -7,7 +10,9 @@
  * in their pan (pan / Detroit, Roman teglia). `except` lists styles the
  * question does not fit (a fougasse is eaten warm: no "let it cool first").
  */
-export interface FaqEntry { q: {en:string;fr:string}; a: {en:string;fr:string}; only?: 'bread' | 'pizza'; ovens?: readonly string[]; round?: boolean; fridge?: boolean; pan?: {en:string;fr:string}; except?: readonly string[]; }
+export interface FaqEntry { q: {en:string;fr:string}; a: {en:string;fr:string}; only?: 'bread' | 'pizza'; ovens?: readonly string[]; round?: boolean; fridge?: boolean; pan?: {en:string;fr:string}; except?: readonly string[];
+  /** Round 84: shown only for pizzas baked in their pan (their own answer; the round pizza's instruction says it). */
+  panOnly?: boolean; }
 export const GUIDE_FAQ: Record<string,FaqEntry[]> = {
   "poolish": [
     {
@@ -120,18 +125,8 @@ export const GUIDE_FAQ: Record<string,FaqEntry[]> = {
         "fr": "Mon levain a dépassé son pic — puis-je l’utiliser ?"
       },
       "a": {
-        "en": "Within ~1–2h past peak, yes — expect slightly more tang. Much later than that, give it a quick refresh feed and mix at the next peak instead.",
-        "fr": "Dans l’heure ou les deux heures après le pic, oui — avec un peu plus d’acidité. Bien au-delà, refaites un rafraîchi rapide et pétrissez au pic suivant."
-      }
-    },
-    {
-      "q": {
-        "en": "How do I know it is at peak?",
-        "fr": "Comment savoir s’il est au pic ?"
-      },
-      "a": {
-        "en": "Look for a clear rise and bubbles throughout, following your starter’s usual pattern. A float test alone cannot confirm readiness.",
-        "fr": "Observez une montée nette et des bulles, selon le rythme habituel de votre levain. Le test de flottaison seul ne confirme pas sa maturité."
+        "en": "If it has only just begun to fall, you can still use it. If it has fallen well back, feed it again and mix at its next peak.",
+        "fr": "S’il commence tout juste à redescendre, vous pouvez encore l’utiliser. S’il est bien retombé, rafraîchissez-le et pétrissez au pic suivant."
       }
     },
     {
@@ -152,16 +147,6 @@ export const GUIDE_FAQ: Record<string,FaqEntry[]> = {
       "a": {
         "en": "Indicative, not definitive. A mature starter that was stirred or is past peak can sink and still leaven perfectly. Volume rise and a domed, bubbled surface are better witnesses.",
         "fr": "Indicatif, pas définitif. Un levain mûr qui a été remué ou a dépassé son pic peut couler et lever parfaitement. La montée en volume et une surface bombée et bullée sont de meilleurs témoins."
-      }
-    },
-    {
-      "q": {
-        "en": "I missed the peak — feed again or use it?",
-        "fr": "J’ai raté le pic — rafraîchir à nouveau ou l’utiliser ?"
-      },
-      "a": {
-        "en": "Within an hour or two past peak, use it — flavour is a touch tangier, power is fine. Much later, give it a quick 1:1 refresh and wait for the new rise.",
-        "fr": "Une à deux heures après le pic, utilisez-le — un peu plus acidulé, la force est là. Bien plus tard, offrez-lui un rafraîchi rapide à 1:1 et attendez la nouvelle montée."
       }
     }
   ],
@@ -204,8 +189,8 @@ export const GUIDE_FAQ: Record<string,FaqEntry[]> = {
         "fr": "De combien doit-elle lever pendant le pointage ?"
       },
       "a": {
-        "en": "Aim for the rise this step describes, not automatically for a doubling. Mark the starting level in a straight-sided container and judge volume, bubbles and dough strength together.",
-        "fr": "Visez la pousse décrite à cette étape, pas systématiquement un doublement. Marquez le niveau initial dans un récipient à bords droits et jugez ensemble le volume, les bulles et la tenue de la pâte."
+        "en": "Go by the signs given before shaping, not automatically by a doubling. Mark the starting level in a straight-sided container and judge volume, bubbles and dough strength together.",
+        "fr": "Fiez-vous aux signes indiqués avant le façonnage, pas systématiquement à un doublement. Marquez le niveau initial dans un récipient à bords droits et jugez ensemble le volume, les bulles et la tenue de la pâte."
       }
     },
     {
@@ -217,49 +202,9 @@ export const GUIDE_FAQ: Record<string,FaqEntry[]> = {
         "en": "Cover and refrigerate the dough if you need to slow it down. Fermentation continues while the dough cools and depends on its temperature; refrigeration does not pause the clock. On return, check its rise and condition, then reassess the remaining schedule.",
         "fr": "Couvrez et réfrigérez la pâte pour ralentir sa fermentation. Elle continue de fermenter pendant son refroidissement, selon sa température ; le froid ne met pas le planning en pause. Au retour, vérifiez sa levée et son état, puis réévaluez le temps restant."
       }
-    },
-    {
-      "q": {
-        "en": "My kitchen got warmer than planned",
-        "fr": "Ma cuisine est devenue plus chaude que prévu"
-      },
-      "a": {
-        "en": "Check the dough earlier: a warmer kitchen speeds fermentation. Follow its rise and surface bubbles before moving to the next step.",
-        "fr": "Surveillez la pâte plus tôt : la chaleur accélère la fermentation. Observez la montée et les bulles avant de passer à l’étape suivante."
-      }
     }
   ],
   "cold": [
-    {
-      "q": {
-        "en": "Can I shorten or extend the fridge time?",
-        "fr": "Puis-je raccourcir ou prolonger le frigo ?"
-      },
-      "a": {
-        "en": "Changing the cold rest can change readiness and flavour. Recheck the schedule and dough condition; there is no single maximum duration for every recipe.",
-        "fr": "Modifier le repos au froid change la maturité et le goût. Revérifiez le planning et la pâte ; aucune durée maximale ne convient à toutes les recettes."
-      }
-    },
-    {
-      "q": {
-        "en": "The dough grew a lot in the fridge — problem?",
-        "fr": "La pâte a beaucoup gonflé au frigo — problème ?"
-      },
-      "a": {
-        "en": "Some growth continues while the dough cools. Check the fridge temperature and dough readiness; growth alone cannot tell you the fridge temperature.",
-        "fr": "La pâte continue de monter pendant son refroidissement. Vérifiez le réfrigérateur et la maturité ; la montée seule ne permet pas de déduire sa température."
-      }
-    },
-    {
-      "q": {
-        "en": "No room in the fridge — can I stay at room temperature?",
-        "fr": "Pas de place au frigo — puis-je rester à température ambiante ?"
-      },
-      "a": {
-        "en": "A room-temperature fermentation needs a different schedule. Recalculate before changing methods; do not substitute hours directly.",
-        "fr": "Une fermentation ambiante nécessite un autre planning. Recalculez avant de changer de méthode ; les durées ne sont pas interchangeables."
-      }
-    },
     {
       "q": {
         "en": "A skin formed on the dough in the fridge",
@@ -289,19 +234,8 @@ export const GUIDE_FAQ: Record<string,FaqEntry[]> = {
         "fr": "Les pâtons ne font pas le même poids — grave ?"
       },
       "a": {
-        "en": "Within ±10 g nobody will notice. Bigger gaps mean uneven bake times — steal a bit of dough from the heavy ones and press it into the seam of the light ones.",
-        "fr": "À ±10 g près, personne ne verra rien. Au-delà, la cuisson devient inégale — prélevez un peu des gros et soudez-le sous les petits."
-      }
-    },
-    {
-      "round": true,
-      "q": {
-        "en": "My balls come out different sizes",
-        "fr": "Mes pâtons sortent de tailles différentes"
-      },
-      "a": {
-        "en": "The scale beats the eye — a few seconds per ball buys even bakes. That said, ±5 g is invisible once baked.",
-        "fr": "La balance bat l’œil — quelques secondes par pâton garantissent des cuissons régulières. Cela dit, ±5 g est invisible une fois cuit."
+        "en": "Aim for pieces within about 4 % of their target weight. Bigger gaps mean uneven bake times: take a little dough from the heavy ones and press it into the seam of the light ones.",
+        "fr": "Visez des pâtons à environ 4 % de leur poids cible. Au-delà, la cuisson devient inégale : prélevez un peu des gros et soudez-le sous les petits."
       }
     },
     {
@@ -318,13 +252,14 @@ export const GUIDE_FAQ: Record<string,FaqEntry[]> = {
   ],
   "proof": [
     {
+      "only": "pizza",
       "q": {
         "en": "Poke test says over-proofed — can I save it?",
         "fr": "Le test du doigt dit sur-levée — récupérable ?"
       },
       "a": {
-        "en": "For pizza: handle gently, stretch a little thinner and bake — expect less puffing. For bread: reshape gently, proof 20–30 min and bake; expect a denser crumb.",
-        "fr": "Pour la pizza : manipulez doucement, étalez un peu plus fin et cuisez — elle gonflera moins. Pour le pain : refaçonnez délicatement, laissez 20–30 min et cuisez ; la mie sera plus dense."
+        "en": "Handle gently, stretch a little thinner and bake: expect less puffing.",
+        "fr": "Manipulez doucement, étalez un peu plus fin et cuisez : elle gonflera moins."
       },
       "pan": {
         "en": "Leave it in its pan, top it lightly and bake now — expect a flatter, denser crumb.",
@@ -332,14 +267,26 @@ export const GUIDE_FAQ: Record<string,FaqEntry[]> = {
       }
     },
     {
+      "only": "bread",
+      "q": {
+        "en": "Poke test says over-proofed — can I save it?",
+        "fr": "Le test du doigt dit sur-levée — récupérable ?"
+      },
+      "a": {
+        "en": "Reshape gently, proof 20–30 min and bake; expect a denser crumb.",
+        "fr": "Refaçonnez délicatement, laissez 20–30 min et cuisez ; la mie sera plus dense."
+      }
+    },
+    {
+      "only": "pizza",
       "fridge": true,
       "q": {
         "en": "Dough is still cold from the fridge — bake anyway?",
         "fr": "La pâte est encore froide du frigo — cuire quand même ?"
       },
       "a": {
-        "en": "For pizza, check that the dough can be stretched without forcing or tearing and follow the planned warm-up. Bread may be baked cold if the recipe calls for it and proofing is complete; temperature alone does not establish readiness.",
-        "fr": "Pour la pizza, vérifiez que la pâte s’étire sans forcer ni se déchirer et suivez le réchauffage prévu. Le pain peut être cuit froid si la recette le prévoit et si l’apprêt est terminé ; la température seule ne suffit pas à juger la maturité."
+        "en": "Check that it stretches without forcing or tearing, and follow the planned warm-up; temperature alone does not establish readiness.",
+        "fr": "Vérifiez qu’elle s’étire sans forcer ni se déchirer et suivez le réchauffage prévu ; la température seule ne suffit pas à juger la maturité."
       },
       "pan": {
         "en": "Let it finish rising in its pan until puffy, as planned; a pan pizza baked cold rises less in the oven and has a denser crumb.",
@@ -347,13 +294,15 @@ export const GUIDE_FAQ: Record<string,FaqEntry[]> = {
       }
     },
     {
+      "only": "bread",
+      "fridge": true,
       "q": {
-        "en": "How does the poke test read?",
-        "fr": "Comment lire le test du doigt ?"
+        "en": "Dough is still cold from the fridge — bake anyway?",
+        "fr": "La pâte est encore froide du frigo — cuire quand même ?"
       },
       "a": {
-        "en": "Press a floured fingertip in: a slow spring-back that leaves a slight dimple means ready; an instant spring-back means wait; no spring-back at all means bake without delay.",
-        "fr": "Enfoncez un doigt fariné : un retour lent qui laisse une légère empreinte = prête ; un retour immédiat = attendez ; aucun retour = enfournez sans tarder."
+        "en": "Bread may be baked cold if the recipe calls for it and proofing is complete; temperature alone does not establish readiness.",
+        "fr": "Le pain peut être cuit froid si la recette le prévoit et si l’apprêt est terminé ; la température seule ne suffit pas à juger la maturité."
       }
     },
     {
@@ -414,20 +363,6 @@ export const GUIDE_FAQ: Record<string,FaqEntry[]> = {
         "en": "Trust time, not the oven beep — the thermostat reads air, the stone lags 45–60 minutes behind it. An infrared thermometer removes all doubt for a few euros.",
         "fr": "Fiez-vous au temps, pas au bip du four — le thermostat lit l’air, la pierre a 45–60 minutes de retard sur lui. Un thermomètre infrarouge lève tout doute pour quelques euros."
       }
-    },
-    {
-      "only": "pizza",
-      "ovens": [
-        "home_oven_steel"
-      ],
-      "q": {
-        "en": "Should I run the broiler during preheat?",
-        "fr": "Dois-je lancer le gril pendant le préchauffage ?"
-      },
-      "a": {
-        "en": "The last 10 minutes, yes — it loads the top of the oven with heat so the first pizza gets colour instead of paying the warm-up cost.",
-        "fr": "Les 10 dernières minutes, oui — cela charge le haut du four en chaleur et la première pizza prend de la couleur au lieu de payer la mise en route."
-      }
     }
   ],
   "bake": [
@@ -443,7 +378,8 @@ export const GUIDE_FAQ: Record<string,FaqEntry[]> = {
       "pan": {
         "en": "Finish under the broiler/grill for 1–2 minutes, watching constantly. A pan pizza bakes on the lowest rack for its base: move it up only for this last browning.",
         "fr": "Terminez sous le gril 1 à 2 minutes en surveillant constamment. Une pizza en moule cuit en bas du four pour son dessous : montez-la seulement pour cette dernière coloration."
-      }
+      },
+      "panOnly": true
     },
     {
       "only": "pizza",
@@ -460,18 +396,6 @@ export const GUIDE_FAQ: Record<string,FaqEntry[]> = {
       "a": {
         "en": "Work faster and flour the peel more — top the pizza ON the peel and give it a small shake test before opening the oven. If it sticks mid-launch, slide it onto parchment, launch, and pull the parchment out after a minute.",
         "fr": "Travaillez plus vite et farinez mieux la pelle — garnissez la pizza SUR la pelle et faites un petit test de glisse avant d’ouvrir le four. Si ça colle au lancement, glissez-la sur du papier cuisson, enfournez, et retirez le papier après une minute."
-      }
-    },
-    {
-      "except": ["fougasse"],
-      "only": "bread",
-      "q": {
-        "en": "Should bread really cool before cutting?",
-        "fr": "Le pain doit-il vraiment refroidir avant la coupe ?"
-      },
-      "a": {
-        "en": "Yes — the crumb finishes setting as steam escapes. Cutting hot gives a gummy texture. The cooling step gives the time for your loaf.",
-        "fr": "Oui — la mie finit de se structurer pendant que la vapeur s’échappe. Couper chaud donne une mie gommeuse. L’étape de refroidissement donne le temps pour votre pain."
       }
     },
     {
@@ -531,14 +455,16 @@ export const GUIDE_FAQ: Record<string,FaqEntry[]> = {
   ],
   "cool": [
     {
-      "except": ["fougasse"],
+      "except": [
+        "fougasse"
+      ],
       "q": {
         "en": "Can I slice it now?",
         "fr": "Puis-je déjà trancher ?"
       },
       "a": {
-        "en": "Let the loaf cool on a rack so the crumb can set. Larger and denser loaves need longer.",
-        "fr": "Laissez refroidir sur une grille pour stabiliser la mie. Les pains volumineux ou denses prennent plus de temps."
+        "en": "Not yet: the crumb finishes setting as steam escapes; sliced hot, it stays gummy.",
+        "fr": "Pas encore : la mie se structure pendant que la vapeur s’échappe ; tranchée chaude, elle reste gommeuse."
       }
     },
     {

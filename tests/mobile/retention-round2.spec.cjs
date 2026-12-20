@@ -70,7 +70,8 @@ test('EN: Step done moves the bar and Go to at once; the overview opens on the s
  // Round 42 (1): the tips open from the step's "Tips" chip.
  await page.getByRole('button',{name:'Rising tips',exact:true}).filter({visible:true}).first().tap();
  await expect(page.getByText(/Under-bulk/)).toHaveCount(0);
- await expect(page.getByText(/Over-bulk/)).toBeVisible();
+ // Round 84 (D3, owner): no diagnosis from the rise alone, "over 75 %" included.
+ await expect(page.getByText(/Over-bulk/)).toHaveCount(0);
 });
 
 test('EN: preheat is its own Now moment and Preparation leads to Baking & serving',async({page},testInfo)=>{

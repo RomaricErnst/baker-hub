@@ -48,6 +48,12 @@ export default async function HowItWorksPage({ params }: { params: Promise<{ loc
         <Fold heading id="science" title={fr ? 'La science et les équations' : 'The science and equations'}><ScienceFolds locale={locale} /></Fold>
         <Fold heading id="sources" title={fr ? 'Sources et références' : 'Sources and references'}><References fr={fr} /><Sources sub fr={fr} title={fr ? 'Les sources, en bref' : 'The sources in short'} items={SOURCES[fr ? 'fr' : 'en']} /></Fold>
       </div>
+      {/* Round 84 (owner): the fridge-planning questions, moved here from the guide's fridge steps (one link there). */}
+      <H2 id="changing-the-plan">{fr ? 'Modifier le planning' : 'Changing the plan'}</H2>
+      <p style={{ margin: '0 0 4px', fontWeight: 600 }}>{fr ? 'Puis-je raccourcir ou prolonger le frigo ?' : 'Can I shorten or extend the fridge time?'}</p>
+      <p style={{ margin: '0 0 12px' }}>{fr ? 'Modifier le repos au froid change la maturité et le goût. Revérifiez le planning et la pâte ; aucune durée maximale ne convient à toutes les recettes.' : 'Changing the cold rest can change readiness and flavour. Recheck the schedule and dough condition; there is no single maximum duration for every recipe.'}</p>
+      <p style={{ margin: '0 0 4px', fontWeight: 600 }}>{fr ? 'Pas de place au frigo — puis-je rester à température ambiante ?' : 'No room in the fridge — can I stay at room temperature?'}</p>
+      <p style={{ margin: '0 0 12px' }}>{fr ? 'Une fermentation ambiante nécessite un autre planning. Recalculez avant de changer de méthode ; les durées ne sont pas interchangeables.' : 'A room-temperature fermentation needs a different schedule. Recalculate before changing methods; do not substitute hours directly.'}</p>
       <Cta href={fr ? '/fr' : '/'}>{fr ? 'Planifier une fournée →' : 'Plan a bake →'}</Cta>
       <GuideLinks fr={fr} current="how-it-works" />
     </SitePage>

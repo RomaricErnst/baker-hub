@@ -18,3 +18,12 @@ export const WOOD_OVEN_FAQ: Record<'preheat'|'bake',FaqEntry[]> = {
   {q:{fr:'Après la cuisson, faut-il garder les cendres ?',en:'After cooking, should I leave the ash?'},a:{fr:'Ne conservez pas une couche de cendres sur la zone de cuisson pour régler sa température. Suivez la notice pour l’arrêt et le nettoyage du foyer ; attendez le refroidissement complet avant de retirer les cendres. La sole propre et sa température mesurée sont vos repères pour la prochaine cuisson.',en:'Do not retain an ash layer on the cooking area to regulate its temperature. Follow the shutdown and firebox-cleaning instructions; let the oven cool completely before removing ash. A clean floor and its measured temperature guide the next bake.'}},
  ],
 };
+
+/** Round 84 (owner, D6): the background fire answers (lighting, wood, ash, log stand and door, lifting for wood flavour, ash
+ *  after cooking) are one guide, « Faire un feu de bois » / "Running a wood fire", opened in place from Preheat and Bake.
+ *  Launch, sticking, turning and heat recovery stay on Bake. Sources: docs/WOOD-OVEN-CONTENT-AUDIT.md. */
+export const WOOD_FIRE_GUIDE: readonly FaqEntry[] = [...WOOD_OVEN_FAQ.preheat, WOOD_OVEN_FAQ.bake[4], WOOD_OVEN_FAQ.bake[5]];
+export const WOOD_FIRE_SOURCES = {
+  en: 'Sources: Forno Bravo (choosing wood and managing the fire; Toscana oven operation) and Ooni (cleaning a pizza oven; firestarters; getting started). Your oven’s manual comes first where designs differ.',
+  fr: 'Sources : Forno Bravo (choix du bois et conduite du feu ; mode d’emploi du four Toscana) et Ooni (nettoyage d’un four à pizza ; allume-feu ; prise en main). La notice de votre four prime lorsque les modèles diffèrent.',
+};

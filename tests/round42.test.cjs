@@ -14,11 +14,12 @@ const pref = read('app/components/PrefermentPicker.tsx');
 const shop = read('app/components/ToppingSelector.tsx');
 
 test('1: one row of quiet chips under the step (Why, Tips, Ask), one panel at a time, chips only with content', () => {
-  assert.match(guide, /label: fr \? 'Pourquoi' : 'Why', name: fr \? 'Pourquoi ces étapes' : 'Why these steps'/);
+  // Round 84 (owner): no Why chip; its reasons are clauses of their lines.
+  assert.doesNotMatch(guide, /label: fr \? 'Pourquoi' : 'Why'/);
   assert.match(guide, /label: fr \? 'Astuces' : 'Tips'/);
   assert.match(guide, /label: fr \? 'Demander' : 'Ask', name: fr \? 'Poser une question sur cette étape' : 'Ask about this step'/);
   // Round 82: the counts may be the page's (one chip row for a page of several cards).
-  assert.match(guide, /footerCounts\.why > 0 \?/);
+  assert.doesNotMatch(guide, /footerCounts\.why > 0 \?/);
   assert.match(guide, /footerCounts\.tips > 0 \?/);
   assert.match(guide, /onTap=\{\(\) => setFooterPanel\(p => p === c\.kind \? null : c\.kind\)\}/);
   assert.match(guide, /aria-pressed=\{on\}/);
