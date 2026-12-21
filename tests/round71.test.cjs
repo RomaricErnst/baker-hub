@@ -15,8 +15,8 @@ test('1: no assumptions line before Generate; nothing unchosen listed as chosen'
 
 test('2: Customize is one quiet row directly under Generate, not in the bottom bar', () => {
   const block=page.slice(page.indexOf('data-generate-recipe'),page.indexOf('data-generate-recipe')+1200);
-  // Round 73 (2): the row says what Customize opens (`customizeRowLabel`), on one line.
-  a.match(block,/<button type="button" data-customize-link className="bh-back-action".*?>\{customizeRowLabel\}<\/button>/);
+  // Round 93 (owner's design): a cream row with a title and a sub-line (`customizeRowTitle`/`customizeRowSub`), right under Generate.
+  a.match(block,/<button type="button" data-customize-link className="bh-customize-row"/);a.match(block,/\{customizeRowTitle\(fr\)\}/);
   a.doesNotMatch(block,/customDesc|outlined/);
 });
 

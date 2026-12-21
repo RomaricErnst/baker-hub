@@ -14,8 +14,16 @@ export function pizzaMenuName(fr: boolean, count: number): string {
   return count > 1 ? (fr ? 'Carte des pizzas' : 'Pizza menu') : 'Pizzas';
 }
 
-/** Round 73 (2): the Customize row says what it opens, on one line at 320 px: a levain bake its starter questions, a
- *  commercial dough the oven, the flour and the preferments its style offers (the Preferment step's own list), a
+/** Round 93 (owner's design, 21 Dec 2026): the bake time's Customize row, a title and a sub-line, the same for every bake. */
+export function customizeRowTitle(fr: boolean): string {
+  return fr ? 'Personnaliser ma recette' : 'Customize my bake';
+}
+export function customizeRowSub(fr: boolean): string {
+  return fr ? 'Four, farine, fermentation et plus' : 'Oven, flour, fermentation & more';
+}
+
+/** Round 73 (2): what Customize opens, on one line at 320 px (My choices' mode switch, SetupReview `modeChip`; the bake
+ *  time's own row is round 93's `customizeRowTitle`/`customizeRowSub`): a levain bake its starter questions, a commercial dough the oven, the flour and the preferments its style offers (the Preferment step's own list), a
  *  direct-only dough its yeast. */
 export function customizeLabel(fr: boolean, opts: { levain: boolean; preferments: readonly string[] }): string {
   const lead = fr ? 'Personnaliser' : 'Customize';

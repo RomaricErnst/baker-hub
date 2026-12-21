@@ -103,3 +103,14 @@ export function flourShoppingName(styleKey: string, locale: string, mode: 'simpl
   if (third) parts.push(`${100-blend.ratio1-blend.ratio2!} % ${name(blend.flour3!, blend.customFlour3Name)}`);
   return parts.join(' + ');
 }
+
+/** Round 93 (owner's design): the Recipe's flour sub-line as two short lines instead of one parenthesised wrap, same
+ *  facts and words: "00 or type 0 pizza flour · medium strength" then "W 250–340 · e.g. Caputo Nuvola". Only a name
+ *  that ends in one parenthesis is split; any other name stays one line. */
+export function flourGuidanceLines(name: string): string[] {
+  const m = /^([^()]+?) \(([^()]+)\)$/.exec(name);
+  if (!m) return [name];
+  const first = m[1].replace(/ of (medium strength)$/, ' · $1').replace(/ de (force moyenne)$/, ' · $1');
+  const second = m[2].replace(/, (e\.g\.|par ex\.|p\. ex\.) /, ' · $1 ');
+  return [first, second];
+}

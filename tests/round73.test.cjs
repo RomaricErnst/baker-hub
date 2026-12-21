@@ -66,7 +66,8 @@ test('2: Customize says what it opens, by product, one line at 320 px', () => {
   a.equal(copy.customizeLabel(true,{levain:true,preferments:[]}),'Personnaliser · levain, rafraîchis, farine');
   a.equal(copy.customizeLabel(false,{levain:false,preferments:['none','poolish']}),'Customize · oven, flour, poolish');
   a.equal(copy.customizeLabel(false,{levain:false,preferments:[]}),'Customize · oven, flour, yeast');
-  a.match(page,/data-customize-link className="bh-back-action" style=\{\{justifySelf:'center',margin:0,paddingLeft:0,paddingRight:0,whiteSpace:'nowrap'/);a.match(page,/>\{customizeRowLabel\}<\/button>/);
+  // Round 93 (owner's design): the bake time's row is its own (title + sub-line); `customizeLabel` stays My choices' switch.
+  a.match(page,/modeChip=\{\{ value: 'simple', onClick: customizeFromSimple, label: customizeRowLabel \}\}/);
 });
 
 test('3: the pizza row grows with the party; the navigator names the menu', () => {

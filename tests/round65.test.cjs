@@ -111,7 +111,8 @@ test('P3, P6, P9, P11 and the editor bound', () => {
 test('review items: guard line, bowl on the total, assumptions above Generate, starter split', () => {
   a.match(page,/nothing during your sleep or work/);a.match(page,/rien pendant la nuit ni au travail/);
   const ro=read('app/components/RecipeOutput.tsx');
-  a.match(ro,/`including \$\{wStr\(bowlG\)\} for the bowl`/);a.doesNotMatch(ro,/recipeOutput\.mixingBuffer/);
+  // Round 93 (owner's design): the allowance is its own line under the yield ("16 g extra in case dough sticks to the bowl.").
+  a.match(ro,/bowlAllowanceLine\(wStr\(bowlG\), locale === 'fr'\)/);a.doesNotMatch(ro,/recipeOutput\.mixingBuffer/);
   // Round 69 (04): the split is the card's destination rows ("In the dough 45 g", "Keep in the jar 39 g").
   a.match(ro,/isFr \? 'Dans la pâte' : 'In the dough'/);
   a.doesNotMatch(page,/data-simple-assumptions/); // round 71: the assumptions line is gone
