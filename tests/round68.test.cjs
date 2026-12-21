@@ -19,7 +19,8 @@ test('08 (owner): a pizza bake is named by its style; the summary gives the quan
   a.match(page,/const line=recipeSummaryLine\(bakeType,styleKey,numItems,eatTime,locale,each,!bakeName\.trim\(\)\);/); // round 76: the line is a button
   const ro=read('app/components/RecipeOutput.tsx');
   a.match(ro,/\(locale === 'fr' \? 'Ingrédients' : 'Ingredients'\)\}/);
-  a.match(ro,/border:on\?'1\.5px solid var\(--terra\)':'1px solid transparent'/);
+  // Round 93 (owner's design): the chips are outlined pills inside the card (round 68's borderless off state is gone).
+  a.match(read('app/globals.css'),/\.bh-view-chip > span \{[^}]*border:1px solid var\(--border\)/);
 });
 
 test('01: the saved bake starts at its earliest step, the starter take-out included, named by its verb', () => {

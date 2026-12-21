@@ -12,10 +12,10 @@ test.setTimeout(150000);
 test.use({timezoneId:'Europe/Paris',actionTimeout:20000});
 
 const L={
- en:{root:'/',bread:/^Bread/,kitchen:/^Temperature where the dough rests/,bakeLabel:'Bake date and time',generate:/^Generate my recipe/,choices:/^Edit choices$/ /* round 76 */,customize:/^Customize · /,
+ en:{root:'/',bread:/^Bread/,kitchen:/^Temperature where the dough rests/,bakeLabel:'Bake date and time',generate:/^Generate my recipe/,choices:/^Edit choices$/ /* round 76 */,customize:/^Customize( · | my bake)/, /* round 93: the bake time's Customize is a row, "Customize my bake" / « Personnaliser ma recette » */
   dough:'Edit: Fine-tune the dough',pref:'Edit: Preferment',yeast:'Edit: Yeast',why:'Why this value?',update:'Update recipe',back:'Back to Recipe',sum:'This style starts at 68%. Your oven adds 3 points: 71%.' /* round 61 (13): the sum in words */,salt:'2.2',
   water:'71%',plan:/^Your plan$/,direct:/^Direct dough/,instant:/^Instant dry yeast/},
- fr:{root:'/fr',bread:/^Pain/,kitchen:/^Température/,bakeLabel:'Date et heure de cuisson',generate:/^Générer ma recette/,choices:/^Modifier mes choix$/,customize:/^Personnaliser · /,
+ fr:{root:'/fr',bread:/^Pain/,kitchen:/^Température/,bakeLabel:'Date et heure de cuisson',generate:/^Générer ma recette/,choices:/^Modifier mes choix$/,customize:/^Personnaliser( · | ma recette)/, /* round 93: the bake time's Customize is a row, "Customize my bake" / « Personnaliser ma recette » */
   dough:'Modifier : Peaufiner la pâte',pref:'Modifier : Préferment',yeast:'Modifier : Levure',why:'Pourquoi cette valeur ?',update:'Mettre à jour la recette',back:'Retour à la recette',sum:'Ce style part de 68\u202f%. Votre four ajoute 3 points\u00a0: 71\u202f%.',salt:'2,2',
   water:'71 %',plan:/^Votre plan$/,direct:/^Pâte directe/,instant:/^Levure sèche instantanée/},
 };
@@ -113,7 +113,7 @@ test('S5: Back to the bake time from the Fine-tune sheet opens the bake time',as
  const time=page.getByLabel('Bake date and time',{exact:true});
  await time.fill(target);await time.blur();
  {/* Round 42 (3): the busy times are toggle chips. */for(const kind of ['weekday','sleep']){const chip=page.locator(`[data-busy-chip="${kind}"]:visible`).first();if(await chip.count()&&await chip.getAttribute('aria-pressed')!=='true')await chip.tap();}}
- await page.getByRole('button',{name:/^Customize · /}).tap();
+ await page.getByRole('button',{name:/^Customize( · | my bake)/}).tap(); /* round 93: the bake time's Customize is a row, "Customize my bake" / « Personnaliser ma recette » */
  const finish=page.locator('[data-finetune-generate]');
  for(let i=0;i<14&&!(await finish.isVisible());i++){
   const forward=page.locator('.bh-step-actions:visible [data-bh-forward]:visible, .bh-batch-actions:visible [data-bh-forward]:visible').first();

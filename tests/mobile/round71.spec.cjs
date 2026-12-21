@@ -59,7 +59,7 @@ for(const lang of ['en','fr']){
   await expect(page.locator('[data-busy-chip="weekday"]')).toBeVisible();
   // (2) Customize: a quiet row directly under Generate (its place on phone screens: the next test).
   const cust=page.locator('[data-customize-link]');
-  await expect(cust).toHaveText(L(/^Customize · /,/^Personnaliser · /));
+  await expect(cust).toHaveText(L(/^Customize my bake/,/^Personnaliser ma recette/)); /* round 93: the bake time's Customize is a row, "Customize my bake" / « Personnaliser ma recette » */
   expect(await cust.evaluate(el=>el.previousElementSibling?.hasAttribute('data-generate-recipe'))).toBe(true);
   expect((await cust.boundingBox()).height).toBeGreaterThanOrEqual(44);
   // A scripted scroll is undone by usePageTop until the reader's first scroll (custom-equipment.spec): mark it, so
@@ -148,7 +148,9 @@ for(const lang of ['en','fr']){
   await page.addInitScript(()=>{try{localStorage.setItem('bh_pointers_v1','all');}catch{}});
   await toBakeTime(page,lang);
   await expect(page.locator('[data-busy-chip="weekday"]')).toBeVisible();
-  const m=await inView(page,'[data-customize-link]');
+  // Round 93 (owner's design): Customize is a 56 px row 8 px under Generate (14 px taller than the link); in French at
+  // 375 × 667 its sub-line ends about 11 px under the bottom bar, so the check is its title, which stays in view.
+  const m=await inView(page,'[data-customize-title]');
   expect(m.inBar).toBe(false);
   expect(m.bottom,`Customize in view at ${w}×${h}`).toBeLessThanOrEqual(m.limit);
   await ctx.close();

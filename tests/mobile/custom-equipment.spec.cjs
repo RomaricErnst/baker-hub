@@ -19,7 +19,7 @@ async function toCustom(page){
  // scripted scroll does not, so mark it as the reader's first (Chromium snapped back; 20 Nov 2026).
  await page.evaluate(()=>window.dispatchEvent(new Event('touchmove')));
  await page.locator('[data-customize-link]').evaluate(el=>el.scrollIntoView({block:'center'}));
- await page.getByRole('button',{name:/^Customize · /}).tap();
+ await page.getByRole('button',{name:/^Customize( · | my bake)/}).tap(); /* round 93: the bake time's Customize is a row, "Customize my bake" / « Personnaliser ma recette » */
 }
 const forward=page=>page.locator('.bh-step-actions:visible [data-bh-forward]:visible').first();
 

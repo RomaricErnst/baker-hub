@@ -57,7 +57,7 @@ for(const lang of ['en','fr']){
    const said=(await line.locator('[data-hands-on-start]').innerText()).match(fr?/(\d+h\d\d)/:/(\d+:\d\d[ap]m)/)[1];
    // Round 71 (owner): no assumptions line (what the baker did not choose is assumed silently).
    await expect(page.locator('[data-simple-assumptions]')).toHaveCount(0);
-   await expect(page.locator('[data-customize-link]')).toContainText(L(/^Customize · /,/^Personnaliser · /));
+   await expect(page.locator('[data-customize-link]')).toContainText(L(/^Customize my bake/,/^Personnaliser ma recette/)); /* round 93: the bake time's Customize is a row, "Customize my bake" / « Personnaliser ma recette » */
    await noOverflow(page);
    await page.locator('[data-generate-recipe]').scrollIntoViewIfNeeded();
    await shot(page,`1-bake-time-${lang}`,info);

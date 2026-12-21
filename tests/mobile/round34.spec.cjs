@@ -69,7 +69,7 @@ for(const lang of ['en','fr']){
    await time.fill('2026-12-05T19:00');await time.blur();
    await page.evaluate(()=>window.dispatchEvent(new Event('touchmove')));
    await page.locator('[data-customize-link]').evaluate(el=>el.scrollIntoView({block:'center'}));
-   await page.getByRole('button',{name:fr?/^Personnaliser · /:/^Customize · /}).tap();
+   await page.getByRole('button',{name:fr?/^Personnaliser( · | ma recette)/:/^Customize( · | my bake)/}).tap(); /* round 93: the bake time's Customize is a row, "Customize my bake" / « Personnaliser ma recette » */
    // Equipment: last time's pizza oven chosen and named as last time's.
    const step=page.locator('#step-3:visible');
    await expect(step).toBeVisible();
@@ -103,7 +103,7 @@ for(const lang of ['en','fr']){
    expect((await stored(page)).ovenType).toBe('pizza_oven'); // round 72 (6): Simple already plans in it
    // My choices › Customize: last time's Custom oven and flour preselected, the two steps named as still to check.
    await page.locator('[data-recipe-choices], .bh-step-actions:visible .bh-back-action').first().tap();
-   await page.getByRole('button',{name:fr?/^Personnaliser · /:/^Customize · /}).first().tap();
+   await page.getByRole('button',{name:fr?/^Personnaliser( · | ma recette)/:/^Customize( · | my bake)/}).first().tap(); /* round 93: the bake time's Customize is a row, "Customize my bake" / « Personnaliser ma recette » */
    await expect.poll(async()=>(await stored(page))?.ovenType,{timeout:20000}).toBe('pizza_oven');
    await expect.poll(async()=>(await stored(page))?.flourBlend?.flour1,{timeout:10000}).toBe('manitoba');
    // Round 60 (c): Customize opens the Equipment step itself (the walk; My choices' "Equipment →" is gone), last time's

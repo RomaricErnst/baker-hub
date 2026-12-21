@@ -43,7 +43,7 @@ for(const locale of ['fr','en']){
   await bakeDate.fill('2026-10-04T18:00');await bakeDate.blur();
   await expect(page.getByRole('region',{name:fr?'Vos moments clés':'Your key times',exact:true})).toHaveCount(0);
   await page.evaluate(()=>{const el=document.querySelector('[data-customize-link]');if(el){document.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true}));el.scrollIntoView({block:'center'});}});
-  await page.getByRole('button',{name:fr?/^Personnaliser · /:/^Customize · /}).tap();
+  await page.getByRole('button',{name:fr?/^Personnaliser( · | ma recette)/:/^Customize( · | my bake)/}).tap(); /* round 93: the bake time's Customize is a row, "Customize my bake" / « Personnaliser ma recette » */
   // Custom opens on equipment (oven, then mixing), preselected from the profile and said so;
   // leaving it settles the kitchen, then flour (Fridge & water is in Fine-tune since 14 Nov 2026).
   await expect(page.locator('#step-3')).toBeVisible();
@@ -212,7 +212,7 @@ for(const locale of ['fr','en'])test(`${locale}: mixer batches open without chan
   await bakeDate.fill('2026-10-04T18:00');await bakeDate.blur();
   await expect(page.getByRole('region',{name:fr?'Vos moments clés':'Your key times',exact:true})).toHaveCount(0);
   await page.evaluate(()=>{const el=document.querySelector('[data-customize-link]');if(el){document.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true}));el.scrollIntoView({block:'center'});}});
-  await page.getByRole('button',{name:fr?/^Personnaliser · /:/^Customize · /}).tap();
+  await page.getByRole('button',{name:fr?/^Personnaliser( · | ma recette)/:/^Customize( · | my bake)/}).tap(); /* round 93: the bake time's Customize is a row, "Customize my bake" / « Personnaliser ma recette » */
  await actions(page).locator('[data-bh-forward]:visible').tap();
  // Round 35 (owner): kneading left the profile (its stored spiral is not read); the baker picks the spiral here.
  await page.locator('#step-3').getByRole('button',{name:fr?/^Pétrin spiral/:/^Spiral mixer/}).tap();

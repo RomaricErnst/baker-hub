@@ -4,7 +4,9 @@ require.extensions['.tsx']=(m,f)=>m._compile(ts.transpileModule(fs.readFileSync(
 const {utils}=require('./load-production.cjs');
 const React=require('react'),{renderToStaticMarkup}=require('react-dom/server'),{NextIntlClientProvider}=require('next-intl');
 const Recipe=require('../app/components/RecipeOutput.tsx').default;
-const {recommendedFlourName,flourShoppingName}=require('../app/lib/flourGuidance.ts');
+const {recommendedFlourName,flourShoppingName,flourGuidanceLines}=require('../app/lib/flourGuidance.ts');
+// Round 93 (owner's design): the guided flour reads as two short lines (`flourGuidanceLines`); the tests look for each line.
+const shownFlour=(locale)=>flourGuidanceLines(recommendedFlourName('neapolitan',locale));
 
 function render(locale,mode,pref='none',yeast='instant',flourBlend,explicitFlour=false){
  const schedule=utils.buildSchedule(new Date('2026-09-21T08:00Z'),new Date('2026-09-22T18:00Z'),[],24,60,'hand','neapolitan');
@@ -17,10 +19,10 @@ function render(locale,mode,pref='none',yeast='instant',flourBlend,explicitFlour
 test('guided flour identity precedes water and has no dead-end flour hint in both languages',()=>{
  for(const locale of ['fr','en'])for(const pref of ['none','poolish','biga']){
   const {html}=render(locale,'simple',pref);
-  const name=recommendedFlourName('neapolitan',locale);
+  const [name,second]=shownFlour(locale);
   const water=require(`../messages/${locale}.json`).recipeOutput.ingredientWater;
   assert.ok(html.indexOf(name)<html.indexOf(`>${water}</div>`),`${locale}/${pref}: flour identity beside first flour ingredient`);
-  assert.ok(html.includes(name));
+  assert.ok(html.includes(name));assert.ok(html.includes(second));
   assert.doesNotMatch(html,/Bien choisir sa farine|Choosing flour|use Custom setup/);
   assert.doesNotMatch(html,/Recommended flour:|Farine conseillée :/);
  }
@@ -67,7 +69,7 @@ test('selected unbranded flour names use the recipe language in both modes',()=>
 test('guided starter accounting: whole flour at the top, the flour added beside the levain in the final dough',()=>{
  for(const locale of ['fr','en']){
   const {html,result}=render(locale,'simple','levain','sourdough');
-  assert.ok(html.includes(recommendedFlourName('neapolitan',locale)));
+  assert.ok(shownFlour(locale).every(line=>html.includes(line)));
   const half=Math.round(result.sourdough.starterGramsMid/2);
   // Round 7: the whole dough gives the total flour, the final dough what is added beside the levain.
   assert.match(html.slice(0,html.indexOf('data-recipe-stages')).replace(/<[^>]+>/g,'|').replace(/[\u00a0\u202f]/g,' '),new RegExp(`\\|${result.flour} g\\|`));

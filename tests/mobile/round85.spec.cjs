@@ -34,7 +34,10 @@ async function finalWater(page){
  return {stage,row,lines:norm(await row.innerText()).split('\n').map(s=>s.trim()).filter(Boolean)};
 }
 // Main's Recipe heights (Chromium, build of main 9fb9241d, this fixture and clock; `heights.cjs` in the round's scratch).
-const MAIN_H={en:{320:1446,390:1428},fr:{320:1498,390:1428}};
+// Round 93 (owner's design "Make the ingredients easier to read"): the header inside the card, the two flour lines and the
+// yield line under Total dough make this Recipe taller than round 85's bounds (EN 320 1,450, 390 1,431 on the branch); the
+// bound is the round 93 height (round 93's report gives the change against a build of main).
+const MAIN_H={en:{320:1450,390:1431},fr:{320:1498,390:1431}};
 
 for(const lang of ['en','fr']){
  const fr=lang==='fr',L=(en,f)=>fr?f:en;

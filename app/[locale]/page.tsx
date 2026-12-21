@@ -131,7 +131,7 @@ import { exitLeadFor, normalizeExitLead, planExitLead, type ExitLead } from '../
 import { DEFAULT_WASTE_PCT, effectiveWastePct, restoredWastePct } from '../utils/doughAllowance';
 import { getBreadProtocol } from '../utils/breadProfiles';
 import { simpleUsualOvenFor, usualOvenLine, isStandardOven } from '../utils/usualOven';
-import { carryNote, customizeLabel, pizzaMenuName } from '../utils/setupCopy';
+import { carryNote, customizeLabel, customizeRowSub, customizeRowTitle, pizzaMenuName } from '../utils/setupCopy';
 import { menuStatus, shoppingStatus, shoppingCoverage, shoppingDeadline, type ErrandPick } from '../utils/errandStatus';
 import { breadNoun, bakeSubject, jarBakeName } from '../utils/breadNames';
 import { twinOrderWord, twinBakeWhen, jarRowName } from '../utils/twinBakes';
@@ -7858,7 +7858,12 @@ export default function Home() {
                   {/* A clash is asked here once, in a sheet, when the baker generates. Customizing
                       first defers it to the end of the customize steps, so it is never asked twice. */}
                   <button type="button" data-generate-recipe style={decisionSheet?{...SECONDARY_CTA,minHeight:48,color:'var(--char)',fontWeight:600}:{...NEXT_CTA,minHeight:48}} onClick={()=>{if(simpleDecisionPending){setDecisionSheet('generate');return;}setAwaitingRecipeChoice(false);if(canGenerate)handleGenerate();}}>{fr?'Générer ma recette':'Generate my recipe'} <span aria-hidden="true">→</span></button>
-                  <button type="button" data-customize-link className="bh-back-action" style={{justifySelf:'center',margin:0,paddingLeft:0,paddingRight:0,whiteSpace:'nowrap',fontSize:15,fontWeight:600,textDecoration:'underline',textUnderlineOffset:3}} onClick={()=>{setAwaitingRecipeChoice(false);setCustomBakeQuestion(true);chooseMode('custom');}}>{customizeRowLabel}</button>
+                  {/* Round 93 (owner's design, 21 Dec 2026): Customize is a quiet cream row 8 px under Generate (56 px, title,
+                      sub-line, right chevron), never a second primary; same handler as round 71's link. Large text wraps. */}
+                  <button type="button" data-customize-link className="bh-customize-row" onClick={()=>{setAwaitingRecipeChoice(false);setCustomBakeQuestion(true);chooseMode('custom');}}>
+                    <span className="bh-customize-text"><span data-customize-title className="bh-customize-title">{customizeRowTitle(fr)}</span><span data-customize-sub className="bh-customize-sub">{customizeRowSub(fr)}</span></span>
+                    <svg aria-hidden="true" focusable="false" width="20" height="20" viewBox="0 0 20 20" className="bh-customize-chevron"><path d="M7.5 4.5 13 10l-5.5 5.5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/></svg>
+                  </button>
                 </div>;
               })()}
             </StepPage>

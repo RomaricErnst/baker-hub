@@ -2594,6 +2594,9 @@ function FermentedSchedulePicker({ onPlanSearchingChange, starterLocationAnswere
   const [customLabel, setCustomLabel] = useState('');
   const [customFrom, setCustomFrom] = useState('');
   const [customTo, setCustomTo] = useState('');
+  // Round 93: the "1 other bake scheduled" row opens in place (display only).
+  const [otherBakesOpen, setOtherBakesOpen] = useState(false);
+  const otherBakesListId = useId();
   // Round 27 (H7): a busy time can repeat every day or on weekdays, under its own name.
   const [customRepeat, setCustomRepeat] = useState<CustomBusyTime['repeat']>('once');
   // Round 52 (P2, Singapore): the days a repeating time falls on, as chips (Mon–Fri for weekdays, every day for daily).
@@ -10672,12 +10675,19 @@ function FermentedSchedulePicker({ onPlanSearchingChange, starterLocationAnswere
         const quiet = localBlocks.filter((block, index, all) => isOtherBakeBlock(block) && !clashLabels.has(block.label) && all.findIndex(b => b.label === block.label) === index
           && all.some(b => b.label === block.label && +b.to > +blockerWindowStart && +b.from < +pendingEatTime));
         if (!quiet.length) return null;
-        return <details data-other-bakes-collapsed style={{ margin: '0 0 8px', fontSize: 14, color: 'var(--ash)' }}>
-          <summary style={{ minHeight: 44, display: 'flex', alignItems: 'center', cursor: 'pointer' }}>{isFr ? `${quiet.length} autre${quiet.length > 1 ? 's' : ''} fournée${quiet.length > 1 ? 's' : ''} · détails` : `${quiet.length} other plan${quiet.length > 1 ? 's' : ''} · details`}</summary>
+        // Round 93 (owner's design): "1 other bake scheduled ⌄", brown, the whole row the tap target; the chevron turns up open.
+        const many = quiet.length > 1;
+        return <div data-other-bakes-collapsed style={{ margin: '0 0 8px', fontSize: 14, color: 'var(--ash)' }}>
+          <button type="button" data-other-bakes-toggle className="bh-other-bakes-toggle" aria-expanded={otherBakesOpen} aria-controls={otherBakesListId} onClick={() => setOtherBakesOpen(open => !open)}>
+            <span>{isFr ? `${quiet.length} autre${many ? 's' : ''} fournée${many ? 's' : ''} prévue${many ? 's' : ''}` : `${quiet.length} other bake${many ? 's' : ''} scheduled`}</span>
+            <svg aria-hidden="true" focusable="false" width="16" height="16" viewBox="0 0 16 16"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/></svg>
+          </button>
+          <div id={otherBakesListId} hidden={!otherBakesOpen}>
           {quiet.map((block, i) => { const spans = localBlocks.filter(b => b.label === block.label).sort((a, b) => +a.from - +b.from); const name = block.label.replace(/ · (?:other bake|autre fournée)$/, '');
             return <p key={i} data-other-bake-busy style={{ display: 'flex', alignItems: 'center', gap: 8, margin: '4px 0', lineHeight: 1.4 }}><span style={{ flex: 1, minWidth: 0 }}><span style={{ fontWeight: 600, color: 'var(--char)' }}>{name}</span>{' · '}{otherBakeSpansText(spans, isFr)}</span>
               <button type="button" onClick={() => applyAndUpdate(_effectiveBlocks.filter(b => b.label !== block.label))} aria-label={(isFr ? 'Retirer ' : 'Remove ') + name} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--smoke)', fontSize: 13, minWidth: 44, minHeight: 44, flexShrink: 0 }}>✕</button></p>; })}
-        </details>;
+          </div>
+        </div>;
       })()}
       {/* Active block chips — custom blocks only */}
       {localBlocks.some(b => !b.label.endsWith(' night') && !b.label.startsWith('Work · ') && !(isOtherBakeBlock(b) && !clashLabels.has(b.label))) && (

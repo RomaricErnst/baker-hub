@@ -45,7 +45,7 @@ for(const lang of ['en','fr']){
    await expect(page.locator('[data-pct-header]')).toHaveCount(0);
    // Round 41: the toggle is the "+ %" chip in the list's header.
    const toggle=page.locator('[data-view-chip="pct"]:visible');
-   await expect(toggle).toHaveText('+ %');
+   await expect(toggle).toHaveText(page.viewportSize().width<360?'%':L('Baker\'s %','% boulanger'),{useInnerText:true}); // round 93: no plus sign
    await toggle.tap();
    await expect(page.locator('[data-pct-header]:visible')).toHaveCount(1);
    await expect(page.locator('[data-pct-header]')).toContainText(L('% of flour','% de farine'));
