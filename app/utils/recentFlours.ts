@@ -3,6 +3,7 @@
 // Memory is per style: a New York bake never inherits the Neapolitan blend.
 import { FLOUR_DATA, ALL_STYLES, type FlourBlend } from '../data';
 import { enDateTag } from './units';
+import { migrateFlourBlend } from '../../lib/flourAliases';
 
 export interface RecentFlourSource {
   id: string;
@@ -47,7 +48,8 @@ export function flourKey(blend: FlourBlend): string {
 
 function usableBlend(raw: unknown, archived?: (b: FlourBlend) => boolean): FlourBlend | null {
   if (!raw || typeof raw !== 'object') return null;
-  const blend = raw as FlourBlend;
+  // Round 89: a saved name of a product folded into another reads the kept one (Caputo Cuoco → Caputo Saccorosso).
+  const blend = migrateFlourBlend(raw as FlourBlend);
   if (!known(blend.flour1) || (blend.flour2 && !known(blend.flour2)) || (blend.flour3 && !known(blend.flour3))) return null;
   if (typeof blend.ratio1 !== 'number' || !Number.isFinite(blend.ratio1)) return null;
   if (archived?.(blend)) return null;

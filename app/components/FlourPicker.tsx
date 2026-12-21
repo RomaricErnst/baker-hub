@@ -22,11 +22,11 @@ import { type RecentFlour, flourKey, blendParts, flourDay, flourDate, recentFlou
 // 65% hydration. Bread already had per-style recommendations; pizza did not.
 const PIZZA_FAV_BY_STYLE: Record<string, string[]> = {
   // Strong 00, the Naples standard.
-  neapolitan:   ['caputo_pizzeria', 'caputo_nuvola', 'stagioni_napoletana', 'caputo_cuoco'],
+  neapolitan:   ['caputo_pizzeria', 'caputo_nuvola', 'stagioni_napoletana', 'caputo_saccorosso'],
   // Contemporary (round 59): type 0 of medium–high strength, Caputo Nuvola first (Caputo: "contemporary pizza").
   contemporary: ['caputo_nuvola', 'caputo_pizzeria', 'caputo_nuvola_super', 'stagioni_napoletana'],
   // Sourdough pizza needs more tolerance for the longer bulk.
-  sourdough:    ['caputo_cuoco', 'stagioni_napoletana', 'caputo_saccorosso', 'caputo_nuvola'],
+  sourdough:    ['caputo_saccorosso', 'stagioni_napoletana', 'caputo_nuvola'],
   // New York is a bread-flour dough: high protein, long cold ferment.
   newyork:      ['ka_bread', 'caputo_americana', 'ka_sir_lancelot', 'generic_bread'],
   // Romana is rolled thin and crisp — a softer, finer 00 suits it.
@@ -48,7 +48,7 @@ const BREAD_FAV_BY_STYLE: Record<string, string[]> = {
   piadina: ['francine_bio_t55', 'caputo_classica', 'generic_00', 'generic_bread'],
   pan_bagnat: ['francine_t65', 'foricher_t65', 'francine_bio_t55', 'generic_bread'],
   ciabatta: ['ka_bread', 'caputo_manitoba', 'foricher_t65', 'generic_bread'],
-  panuozzo: ['caputo_pizzeria', 'caputo_cuoco', 'ka_bread', 'generic_00'],
+  panuozzo: ['caputo_pizzeria', 'caputo_saccorosso', 'ka_bread', 'generic_00'],
   pain_campagne: ['francine_t65', 'foricher_t65', 'celnat_t80_bio', 'ka_bread'],
   pain_levain: ['foricher_t65', 'ka_bread', 'celnat_t80_bio', 'francine_t65'],
   baguette: ['francine_t65', 'foricher_t65', 'gmp_t65', 'francine_bio_t55'],
@@ -981,15 +981,15 @@ export default function FlourPicker({ blend, onBlendChange, bakeType = 'pizza', 
     return bits.length ? bits.join(' · ') : null;
   }
   function renderList() {
-    // Round 86 (B): "Selected" after a tap; "Last time" only for a bake that has happened ("From another bake" for one
-    // still to come); the selected bag shows its photo and Details; the replaced selection waits under it.
+    // Round 86 (B): "Selected" after a tap; "Last time" only for a bake that has happened; the selected bag shows its photo
+    // and Details; the replaced selection waits under it. Round 89 (owner): a bake still to come gives no label at all.
     const selectedTag = isFr ? 'Sélectionnée' : 'Selected';
     const cards: { key: string; blend: FlourBlend; tag: string | null; sub: string | null; selected: boolean; recent?: RecentFlour }[] = [];
     if (currentKey && !inRecent && (chosen || blend.brandProduct)) cards.push({ key: 'current', blend, tag: selectedTag, sub: flourDetail(blend), selected: true });
     recent.forEach((r, i) => {
       const past = r.last <= now;
       // Round 88 (coordinator): « Dernière fois », so the label stays one line (« La dernière fois · sam. 12 déc. » wrapped).
-      const history = past ? `${isFr ? 'Dernière fois' : 'Last time'} · ${flourDay(r.last, locale)}` : (isFr ? 'D’une autre fournée' : 'From another bake');
+      const history = past ? `${isFr ? 'Dernière fois' : 'Last time'} · ${flourDay(r.last, locale)}` : null;
       const selected = r.key === currentKey;
       cards.push({
         key: r.key, blend: r.blend, recent: r, selected,
@@ -997,7 +997,7 @@ export default function FlourPicker({ blend, onBlendChange, bakeType = 'pizza', 
         tag: selected && tapped ? selectedTag : selected || i === 0 ? history : null,
         sub: selected ? flourDetail(blend)
           : i === 0 ? null
-          : !past ? (isFr ? 'D’une autre fournée' : 'From another bake')
+          : !past ? null
           : r.uses > 1 ? (isFr ? `Utilisée ${r.uses} fois · dernière le ${flourDate(r.last, locale)}` : `Used ${r.uses} times · last ${flourDate(r.last, locale)}`)
           : (isFr ? `Utilisée le ${flourDate(r.last, locale)}` : `Used ${flourDate(r.last, locale)}`),
       });

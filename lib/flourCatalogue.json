@@ -317,9 +317,9 @@
     }
   },
   {
-    "id": "caputo_cuoco",
+    "id": "caputo_saccorosso",
     "brand": "Caputo",
-    "name": "Cuoco",
+    "name": "Saccorosso",
     "type": "00",
     "country": "it",
     "w": 310.0,
@@ -334,99 +334,7 @@
       "neapolitan",
       "newyork"
     ],
-    "note": "Red bag. Same flour as Saccorosso professional bag.",
-    "bagImage": "/images/flours/caputo_cuoco.webp",
-    "logo": null,
-    "proteinPublished": true,
-    "hydrationPublished": false,
-    "verification": {
-      "status": "partially-verified",
-      "fields": [
-        "name",
-        "type",
-        "protein",
-        "wRange"
-      ],
-      "source": "https://caputoflour.com/products/caputo-00-chefs-flour",
-      "checked": "2026-09-20",
-      "note": "Current primary product specifications. Any W scalar behind a published range is its calculation midpoint, not an exact published W. Hydration remains recipe estimate.",
-      "sources": [
-        "https://brickovenbaker.com/collections/caputo-flour"
-      ]
-    },
-    "bagImageSource": "https://www.carlodeli.co.uk/product/cuoco-1kg",
-    "wRange": [
-      300,
-      320
-    ],
-    "wRangePublished": true,
-    "usesPublished": [
-      "pizza",
-      "bread",
-      "long_ferment",
-      "home_oven"
-    ],
-    "sourcing": {
-      "usesPublished": {
-        "tier": "mill",
-        "sources": [
-          "https://caputoflour.com/products/caputo-00-chefs-flour"
-        ],
-        "checked": "2026-12-09",
-        "quote": "\"Best for pizza, bread, pasta and pastries, including long-leavened doughs, in high-performance home ovens.\"",
-        "sourceKind": "brand US site"
-      },
-      "w": {
-        "tier": "provisional"
-      },
-      "wRange": {
-        "tier": "mill",
-        "sources": [
-          "https://caputoflour.com/products/caputo-00-chefs-flour"
-        ],
-        "checked": "2026-09-20"
-      },
-      "protein": {
-        "tier": "mill",
-        "sources": [
-          "https://caputoflour.com/products/caputo-00-chefs-flour"
-        ],
-        "checked": "2026-09-20"
-      },
-      "hydration": {
-        "tier": "provisional"
-      },
-      "plRange": {
-        "tier": "specialist",
-        "sources": [
-          "https://brickovenbaker.com/collections/caputo-flour"
-        ],
-        "checked": "2026-12-09",
-        "quote": "P/L 0.50–0.60",
-        "note": "US importer Brick Oven Baker (collection page)"
-      }
-    },
-    "plRange": [
-      0.5,
-      0.6
-    ]
-  },
-  {
-    "id": "caputo_saccorosso",
-    "brand": "Caputo",
-    "name": "Saccorosso",
-    "type": "00",
-    "country": "it",
-    "w": 310.0,
-    "wPublished": true,
-    "protein": 13,
-    "hydration": [
-      62,
-      68
-    ],
-    "bestFor": [],
-    "crowdFavourite": [],
-    "note": "Professional large bag version of Cuoco.",
+    "note": "Professional red bag; also sold as Cuoco (Chef’s Flour), the same flour. Round 89 merged the Cuoco entry (id caputo_cuoco, an alias of this one).",
     "bagImage": "/images/flours/caputo_saccorosso.webp",
     "logo": null,
     "wRange": [
@@ -447,7 +355,9 @@
       ],
       "sources": [
         "https://www.mulinocaputo.it/de/prodotti/saccorosso/",
-        "https://brickovenbaker.com/collections/caputo-flour"
+        "https://brickovenbaker.com/collections/caputo-flour",
+        "https://www.mulinocaputo.it/en/products/saccorosso-5kg/",
+        "https://caputoflour.com/products/caputo-00-chefs-flour"
       ],
       "note": "Only listed fields verified. Other values are provisional."
     },
@@ -497,7 +407,15 @@
     "plRange": [
       0.5,
       0.6
-    ]
+    ],
+    "aliases": [
+      "Cuoco",
+      "Chef’s Flour"
+    ],
+    "specificationNote": {
+      "en": "Sold as Cuoco in the US",
+      "fr": "Vendue sous le nom Cuoco aux États-Unis"
+    }
   },
   {
     "id": "caputo_nuvola",
@@ -730,13 +648,14 @@
         "note": "US importer Brick Oven Baker (collection page)"
       },
       "riseTotalH": {
-        "tier": "specialist",
+        "tier": "importer",
         "sources": [
           "https://d23qcdj3t76mte.cloudfront.net/ts1654212374/attachments/Product/5518/CAP30.tag.0.pdf"
         ],
         "checked": "2026-12-09",
         "quote": "\"even longer leavening times of 36-48 hours\"",
-        "sourceKind": "official importer sheet (Basile Imports, AU)"
+        "sourceKind": "official importer sheet (Basile Imports, AU)",
+        "note": "Round 89 (owner decision 3): importer figure that cites no mill sheet, never published."
       },
       "preferments": {
         "tier": "specialist",
@@ -1293,7 +1212,7 @@
     ],
     "bestFor": [],
     "crowdFavourite": [],
-    "note": "Professional. For long cold ferments 48-96h.",
+    "note": "Professional.",
     "bagImage": "/images/flours/stagioni_gold.webp",
     "logo": null,
     "proteinDryBasisMinimum": 14,
@@ -1436,7 +1355,7 @@
     ],
     "bestFor": [],
     "crowdFavourite": [],
-    "note": "Strong red bag. 48-72h ferments. Slightly nuttier than Caputo.",
+    "note": "Strong red bag. Slightly nuttier than Caputo.",
     "bagImage": "/images/flours/stagioni_rossa.webp",
     "logo": null,
     "proteinDryBasisMinimum": 13,
@@ -1791,22 +1710,24 @@
         "note": "US importer Brick Oven Baker (Petra collection page)"
       },
       "riseRoomH": {
-        "tier": "specialist",
+        "tier": "mill",
         "sources": [
           "https://www.marchispa.it/immagini/documents/12afc9238fab10a20953116ee85b1dde4d07e3ab.pdf"
         ],
         "checked": "2026-12-09",
         "quote": "temperatura ambiente (20°C) ... fino a 12 ore",
-        "note": "Marchi SpA (Italian distributor) product sheet, text from the Petra product description; up to, at 20 °C"
+        "note": "Marchi SpA (Italian distributor) product sheet, text from the Petra product description; up to, at 20 °C",
+        "via": "distributor"
       },
       "riseColdH": {
-        "tier": "specialist",
+        "tier": "mill",
         "sources": [
           "https://www.marchispa.it/immagini/documents/12afc9238fab10a20953116ee85b1dde4d07e3ab.pdf"
         ],
         "checked": "2026-12-09",
         "quote": "controllo refrigerato a +4°C ... fino a 48 ore",
-        "note": "Marchi SpA (Italian distributor) product sheet, text from the Petra product description; up to, at 4 °C"
+        "note": "Marchi SpA (Italian distributor) product sheet, text from the Petra product description; up to, at 4 °C",
+        "via": "distributor"
       },
       "usesPublished": {
         "tier": "specialist",
@@ -1916,13 +1837,14 @@
         "note": "US importer Brick Oven Baker (Petra collection page)"
       },
       "riseColdH": {
-        "tier": "specialist",
+        "tier": "mill",
         "sources": [
           "https://www.marchispa.it/immagini/documents/8957989649d1ed1cfeb16f0c6532586615eb60d0.pdf"
         ],
         "checked": "2026-12-09",
         "quote": "controllo refrigerato a +4°C di 24-48 ore",
-        "note": "Marchi SpA (Italian distributor) product sheet, text from the Petra product description"
+        "note": "Marchi SpA (Italian distributor) product sheet, text from the Petra product description",
+        "via": "distributor"
       },
       "usesPublished": {
         "tier": "specialist",
@@ -2037,22 +1959,24 @@
         "note": "US importer Brick Oven Baker (Petra collection page)"
       },
       "riseRoomH": {
-        "tier": "specialist",
+        "tier": "mill",
         "sources": [
           "https://www.marchispa.it/immagini/documents/7c09fa0dd97febae39a06ae4a8ff3ac5cbcc3891.pdf"
         ],
         "checked": "2026-12-09",
         "quote": "processo breve 4–6 ore a temperatura ambiente",
-        "note": "Marchi SpA (Italian distributor) product sheet, text from the Petra product description"
+        "note": "Marchi SpA (Italian distributor) product sheet, text from the Petra product description",
+        "via": "distributor"
       },
       "riseColdH": {
-        "tier": "specialist",
+        "tier": "mill",
         "sources": [
           "https://www.marchispa.it/immagini/documents/7c09fa0dd97febae39a06ae4a8ff3ac5cbcc3891.pdf"
         ],
         "checked": "2026-12-09",
         "quote": "medio-lungo 24–48 ore con controllo refrigerato",
-        "note": "Marchi SpA (Italian distributor) product sheet, text from the Petra product description"
+        "note": "Marchi SpA (Italian distributor) product sheet, text from the Petra product description",
+        "via": "distributor"
       },
       "usesPublished": {
         "tier": "specialist",
@@ -2147,22 +2071,24 @@
         "note": "Marchi SpA (Italian distributor) product sheet, text from the Petra product description; The mill’s suggested hydration range."
       },
       "riseRoomH": {
-        "tier": "specialist",
+        "tier": "mill",
         "sources": [
           "https://www.marchispa.it/immagini/documents/ec5af7df70757efa85ebb27eaab1169720601f40.pdf"
         ],
         "checked": "2026-12-09",
         "quote": "fino a 16 ore (20°C)",
-        "note": "Marchi SpA (Italian distributor) product sheet, text from the Petra product description"
+        "note": "Marchi SpA (Italian distributor) product sheet, text from the Petra product description",
+        "via": "distributor"
       },
       "riseColdH": {
-        "tier": "specialist",
+        "tier": "mill",
         "sources": [
           "https://www.marchispa.it/immagini/documents/ec5af7df70757efa85ebb27eaab1169720601f40.pdf"
         ],
         "checked": "2026-12-09",
         "quote": "fino a 48 ore (+4°C)",
-        "note": "Marchi SpA (Italian distributor) product sheet, text from the Petra product description"
+        "note": "Marchi SpA (Italian distributor) product sheet, text from the Petra product description",
+        "via": "distributor"
       }
     },
     "riseRoomH": [
@@ -2240,22 +2166,24 @@
         "note": "Marchi SpA (Italian distributor) product sheet, text from the Petra product description; The mill’s suggested hydration range."
       },
       "riseRoomH": {
-        "tier": "specialist",
+        "tier": "mill",
         "sources": [
           "https://www.marchispa.it/immagini/documents/b379b303030f19b9c856dbbca4afd838c27905ad.pdf"
         ],
         "checked": "2026-12-09",
         "quote": "fino a 16 ore (20°C)",
-        "note": "Marchi SpA (Italian distributor) product sheet, text from the Petra product description"
+        "note": "Marchi SpA (Italian distributor) product sheet, text from the Petra product description",
+        "via": "distributor"
       },
       "riseColdH": {
-        "tier": "specialist",
+        "tier": "mill",
         "sources": [
           "https://www.marchispa.it/immagini/documents/b379b303030f19b9c856dbbca4afd838c27905ad.pdf"
         ],
         "checked": "2026-12-09",
         "quote": "fino a 48 ore (+4°C)",
-        "note": "Marchi SpA (Italian distributor) product sheet, text from the Petra product description"
+        "note": "Marchi SpA (Italian distributor) product sheet, text from the Petra product description",
+        "via": "distributor"
       }
     },
     "riseRoomH": [
@@ -2502,13 +2430,13 @@
         "tier": "provisional"
       },
       "riseTotalH": {
-        "tier": "specialist",
+        "tier": "importer",
         "sources": [
           "https://wholesaleitalianfood.com/products/polselli-classica-tipo-00-pizza-flour-neapolitan-2-2lbs"
         ],
         "checked": "2026-12-09",
         "quote": "8–10 h Fermentation",
-        "note": "US importer Wholesale Italian Food (cites polselli.it and Polselli technical director)"
+        "note": "US importer Wholesale Italian Food (cites polselli.it and Polselli technical director); Round 89 (owner decision 3): importer figure that cites no mill sheet, never published."
       }
     },
     "riseTotalH": [
@@ -2575,13 +2503,13 @@
         "tier": "provisional"
       },
       "riseTotalH": {
-        "tier": "specialist",
+        "tier": "importer",
         "sources": [
           "https://wholesaleitalianfood.com/products/polselli-00-pizza-flour-super-55lbs"
         ],
         "checked": "2026-12-09",
         "quote": "24–26 h Fermentation",
-        "note": "US importer Wholesale Italian Food (cites polselli.it and Polselli technical director)"
+        "note": "US importer Wholesale Italian Food (cites polselli.it and Polselli technical director); Round 89 (owner decision 3): importer figure that cites no mill sheet, never published."
       },
       "usesPublished": {
         "tier": "specialist",
@@ -2664,13 +2592,13 @@
         "tier": "provisional"
       },
       "riseTotalH": {
-        "tier": "specialist",
+        "tier": "importer",
         "sources": [
           "https://wholesaleitalianfood.com/products/polselli-00-pizza-flour-vivace-55lbs"
         ],
         "checked": "2026-12-09",
         "quote": "suited to fermentation schedules of about 16 to 18 hours",
-        "note": "US importer Wholesale Italian Food (cites polselli.it and Polselli technical director)"
+        "note": "US importer Wholesale Italian Food (cites polselli.it and Polselli technical director); Round 89 (owner decision 3): importer figure that cites no mill sheet, never published."
       },
       "usesPublished": {
         "tier": "specialist",
@@ -6692,13 +6620,13 @@
         "note": "US importer Brick Oven Baker"
       },
       "riseColdH": {
-        "tier": "specialist",
+        "tier": "importer",
         "sources": [
           "https://brunofinefoods.com.au/products/MDGFLR008"
         ],
         "checked": "2026-12-09",
         "quote": "Rising time: Long (36-72hrs in refrigerator)",
-        "note": "Australian distributor Bruno Fine Foods"
+        "note": "Australian distributor Bruno Fine Foods; Round 89 (owner decision 3): importer figure that cites no mill sheet, never published."
       },
       "usesPublished": {
         "tier": "specialist",
@@ -7464,25 +7392,14 @@
         "note": "Marchi SpA (Italian distributor) product sheet, text from the Petra product description; The mill’s suggested hydration range."
       },
       "riseRoomH": {
-        "tier": "specialist",
+        "tier": "mill",
         "sources": [
           "https://www.marchispa.it/immagini/documents/c848cd80faccb5280b2890ceb3f8aeb2163ac4f6.pdf"
         ],
         "checked": "2026-12-09",
         "quote": "fino a 16 ore (20°C)",
-        "note": "Marchi SpA (Italian distributor) product sheet, text from the Petra product description"
-      },
-      "riseColdH": {
-        "tier": "provisional",
-        "other": [
-          {
-            "value": ">48",
-            "tier": "specialist",
-            "source": "https://www.marchispa.it/immagini/documents/c848cd80faccb5280b2890ceb3f8aeb2163ac4f6.pdf",
-            "quote": "controllo refrigerato a +4°C oltre 48 ore",
-            "note": "Marchi SpA (Italian distributor) product sheet, text from the Petra product description; A lower bound (\"or more\")."
-          }
-        ]
+        "note": "Marchi SpA (Italian distributor) product sheet, text from the Petra product description",
+        "via": "distributor"
       },
       "usesPublished": {
         "tier": "specialist",
@@ -7492,6 +7409,18 @@
         "checked": "2026-12-09",
         "quote": "Farina Petra 1 Pane",
         "note": "Marchi SpA (Italian distributor) product sheet, text from the Petra product description"
+      },
+      "riseColdUpToH": {
+        "tier": "mill",
+        "via": "distributor",
+        "sources": [
+          "https://www.marchispa.it/immagini/documents/c848cd80faccb5280b2890ceb3f8aeb2163ac4f6.pdf",
+          "https://www.marchispa.it/immagini/documents/2b6e5ee170738b45f378bd97fecdccd1ec9addcc.pdf"
+        ],
+        "checked": "2026-12-21",
+        "quote": "con controllo refrigerato a+4°C fino a oltre 48 ore",
+        "sourceKind": "the mill’s product sheet, quoted by its distributor Marchi SpA",
+        "note": "Round 89 (owner decision 1): the mill writes “fino a oltre 48 ore” at +4 °C; 48 is its stated floor, so “up to 48 h” is the most the sentence certainly covers. Display evidence only: the engine reads none of it."
       }
     },
     "riseRoomH": [
@@ -7500,7 +7429,8 @@
     ],
     "usesPublished": [
       "bread"
-    ]
+    ],
+    "riseColdUpToH": 48
   },
   {
     "id": "celnat_t65_bio",
@@ -11895,7 +11825,7 @@
       0.5,
       0.6
     ],
-    "note": "Direct dough; medium maturation, same evening or following day. Manufacturer describes 1-2 days at 0-4 C.",
+    "note": "Direct dough; medium maturation, same evening or following day.",
     "hydrationPublished": false,
     "w": 295.0,
     "wDerivation": "Midpoint of published range for recipe estimates",
@@ -11969,13 +11899,18 @@
         ]
       },
       "riseColdH": {
-        "tier": "specialist",
+        "tier": "importer",
         "sources": [
           "https://brickovenbaker.com/collections/molino-pasini"
         ],
         "checked": "2026-12-09",
         "quote": "Pasini Verde Pizza: Tipo 00; W 280–310; protein 12.6%; P/L 0.50–0.60; dough keeps 1–2 days at 0–4 °C. Uses: Neapolitan pizza, medium rises.",
-        "note": "US importer Brick Oven Baker (Molino Pasini collection); Days in the fridge, as hours."
+        "note": "US importer Brick Oven Baker (Molino Pasini collection); Days in the fridge, as hours.; Round 89 (owner decision 3): importer figure that cites no mill sheet, never published.",
+        "tempC": [
+          0,
+          4
+        ],
+        "unit": "days"
       },
       "labSpecs": {
         "tier": "mill",
@@ -12028,7 +11963,7 @@
       0.52,
       0.55
     ],
-    "note": "Direct or indirect dough; medium-long maturation. Manufacturer describes 1-3 days at 0-4 C.",
+    "note": "Direct or indirect dough; medium-long maturation.",
     "hydrationPublished": false,
     "w": 390.0,
     "wDerivation": "Midpoint of published range for recipe estimates",
@@ -12116,6 +12051,19 @@
         ],
         "checked": "2026-12-09",
         "note": "Mill or specialist sheet values as printed (strings); not read by the engine."
+      },
+      "riseColdH": {
+        "tier": "importer",
+        "sources": [
+          "https://brickovenbaker.com/collections/molino-pasini"
+        ],
+        "checked": "2026-12-09",
+        "tempC": [
+          0,
+          4
+        ],
+        "unit": "days",
+        "note": "US importer Brick Oven Baker (Molino Pasini collection), the catalogue note’s “1-3 days at 0-4 C”; the Molino Pasini sheet gives no hours (research 21 Dec 2026). Round 89 (owner decision 3): never published."
       }
     },
     "usesPublished": [
@@ -12128,7 +12076,11 @@
       "fallingNumberS": ">300",
       "wetGlutenPct": ">=12",
       "stabilityMin": "18"
-    }
+    },
+    "riseColdH": [
+      24.0,
+      72.0
+    ]
   },
   {
     "id": "pivetti_maggica",
@@ -13570,12 +13522,13 @@
         "note": "pack recipe: 500 g flour + 300 ml → 60 %; Water of the mill’s (or the pack’s) own recipe, % of flour."
       },
       "riseRoomH": {
-        "tier": "specialist",
+        "tier": "retailer",
         "sources": [
           "https://www.auchan.fr/mon-fournil-farine-a-pizza-t00/pr-C1789629"
         ],
         "checked": "2026-12-09",
-        "quote": "Laissez lever environ 2-3h jusqu'au doublement du volume"
+        "quote": "Laissez lever environ 2-3h jusqu'au doublement du volume",
+        "note": "Auchan (retailer) product page; Round 89 (owner decision 3): retailer figure that cites no mill sheet, never published."
       }
     },
     "millRecipeHydration": [
@@ -15430,25 +15383,26 @@
         "note": "The middle of the published range."
       },
       "riseRoomH": {
-        "tier": "specialist",
+        "tier": "mill",
         "sources": [
           "https://www.marchispa.it/immagini/documents/42af66d4cf35a447f77c9fe59c9406ddc19c3d16.pdf"
         ],
         "checked": "2026-12-09",
         "quote": "gestione a temperatura ambiente (20°C) fino a 16 ore",
-        "note": "Marchi SpA (Italian distributor) product sheet, text from the Petra product description"
+        "note": "Marchi SpA (Italian distributor) product sheet, text from the Petra product description",
+        "via": "distributor"
       },
-      "riseColdH": {
-        "tier": "provisional",
-        "other": [
-          {
-            "value": ">48",
-            "tier": "specialist",
-            "source": "https://www.marchispa.it/immagini/documents/42af66d4cf35a447f77c9fe59c9406ddc19c3d16.pdf",
-            "quote": "controllo refrigerato a+4°C fino a oltre 48 ore",
-            "note": "Marchi SpA (Italian distributor) product sheet, text from the Petra product description; A lower bound (\"or more\")."
-          }
-        ]
+      "riseColdUpToH": {
+        "tier": "mill",
+        "via": "distributor",
+        "sources": [
+          "https://www.marchispa.it/immagini/documents/42af66d4cf35a447f77c9fe59c9406ddc19c3d16.pdf",
+          "https://azseller.s3.amazonaws.com/5fde132ca9cc36749c65b7c4/items/d5c4db6d-f1d1-4068-86db-a80a24f02570/229d7bc3-aca6-4d7a-ba7c-2b8492d76ebb.pdf"
+        ],
+        "checked": "2026-12-21",
+        "quote": "con controllo refrigerato a +4°C fino a oltre 48 ore",
+        "sourceKind": "the mill’s product sheet, quoted by its distributor Marchi SpA",
+        "note": "Round 89 (owner decision 1): the mill writes “fino a oltre 48 ore” at +4 °C; 48 is its stated floor, so “up to 48 h” is the most the sentence certainly covers. Display evidence only: the engine reads none of it."
       }
     },
     "addedRound": 58,
@@ -15460,7 +15414,8 @@
     "riseRoomH": [
       16.0,
       16.0
-    ]
+    ],
+    "riseColdUpToH": 48
   },
   {
     "id": "dallagiovanna_la_napoletana",
@@ -15554,22 +15509,26 @@
         "note": "US importer Brick Oven Baker; Water of the mill’s (or the pack’s) own recipe, % of flour."
       },
       "riseRoomH": {
-        "tier": "specialist",
+        "tier": "importer",
         "sources": [
           "https://www.rattonpantry.co.uk/products/molino-dallagiovanna-la-napoletana-pizza-flour-type-00-1kg"
         ],
         "checked": "2026-12-09",
         "quote": "Ideal for medium rising time (10-12hr at room temperature +25°C or 12-24hr at fridge temperature +4°C)",
-        "note": "UK importer Ratton Pantry"
+        "note": "UK importer Ratton Pantry; Round 89 (owner decision 3): importer figure that cites no mill sheet, never published."
       },
       "riseColdH": {
-        "tier": "specialist",
+        "tier": "importer",
         "sources": [
           "https://www.rattonpantry.co.uk/products/molino-dallagiovanna-la-napoletana-pizza-flour-type-00-1kg"
         ],
         "checked": "2026-12-09",
         "quote": "12-24hr at fridge temperature +4°C",
-        "note": "UK importer Ratton Pantry"
+        "note": "UK importer Ratton Pantry; Round 89 (owner decision 3): importer figure that cites no mill sheet, never published.",
+        "tempC": [
+          4,
+          4
+        ]
       },
       "usesPublished": {
         "tier": "specialist",
@@ -16179,15 +16138,6 @@
         "quote": "P/L 0.50–0.55",
         "note": "US importer Brick Oven Baker (Molino Pasini collection)"
       },
-      "riseColdH": {
-        "tier": "specialist",
-        "sources": [
-          "https://brickovenbaker.com/collections/molino-pasini"
-        ],
-        "checked": "2026-12-09",
-        "quote": "dough keeps up to 6 days at 0–4 °C",
-        "note": "US importer Brick Oven Baker (Molino Pasini collection); Days in the fridge, as hours."
-      },
       "usesPublished": {
         "tier": "specialist",
         "sources": [
@@ -16196,6 +16146,20 @@
         "checked": "2026-12-09",
         "quote": "New York pizza, long fermentation, pinsa, focaccia",
         "note": "US importer Brick Oven Baker (Molino Pasini collection)"
+      },
+      "riseColdUpToH": {
+        "tier": "importer",
+        "sources": [
+          "https://brickovenbaker.com/collections/molino-pasini"
+        ],
+        "checked": "2026-12-09",
+        "quote": "dough keeps up to 6 days at 0–4 °C",
+        "note": "US importer Brick Oven Baker (Molino Pasini collection); Days in the fridge, as hours.; Round 89 (owner decision 3): importer figure that cites no mill sheet, never published.",
+        "tempC": [
+          0,
+          4
+        ],
+        "unit": "days"
       }
     },
     "addedRound": 58,
@@ -16208,16 +16172,13 @@
       0.5,
       0.55
     ],
-    "riseColdH": [
-      144.0,
-      144.0
-    ],
     "usesPublished": [
       "newyork",
       "long_ferment",
       "pinsa",
       "focaccia"
-    ]
+    ],
+    "riseColdUpToH": 144.0
   },
   {
     "id": "grassi_h12",
@@ -17457,12 +17418,13 @@
         ]
       },
       "riseColdUpToH": {
-        "tier": "specialist",
+        "tier": "retailer",
         "sources": [
           "https://www.kespro.com/en/products/fazer-finnish-00-pizza-flour-20kg-6419811924452"
         ],
         "checked": "2026-12-09",
-        "quote": "cold fermentation for up to 72 hours"
+        "quote": "cold fermentation for up to 72 hours",
+        "note": "Kespro (Kesko foodservice wholesaler) product page; Round 89 (owner decision 3): retailer figure that cites no mill sheet, never published."
       },
       "usesPublished": {
         "tier": "specialist",

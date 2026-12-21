@@ -28,7 +28,8 @@ test('A: up to 3 distinct flours from the last 5 bakes of this style, newest fir
     entry('e', '2026-11-10', 'neapolitan', single('Caputo Cuoco', 310)),
     entry('f', '2026-11-01', 'neapolitan', single('Molino Grassi')), // the 6th bake: beyond the last 5
   ], 'neapolitan');
-  assert.deepEqual(list.map(r => r.blend.brandProduct), ['Caputo Nuvola', 'Caputo Pizzeria', 'Caputo Cuoco']);
+  // Round 89: a saved Caputo Cuoco reads as Caputo Saccorosso, the product it was folded into.
+  assert.deepEqual(list.map(r => r.blend.brandProduct), ['Caputo Nuvola', 'Caputo Pizzeria', 'Caputo Saccorosso']);
   assert.deepEqual(list.map(r => r.uses), [2, 2, 1]);
   assert.equal(list[0].last, SGT('2026-12-05T19:00'));
   assert.equal(flourDay(list[0].last, 'en'), 'Sat 5 Dec');

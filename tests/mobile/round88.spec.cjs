@@ -195,12 +195,12 @@ for(const lang of ['en','fr']){
   expect(errors).toEqual([]);
  });
 
- test(`${lang}: the other labels stay one line: From another bake, Selected`,async({page})=>{
+ test(`${lang}: the other labels stay one line: no label for a bake to come, Selected`,async({page})=>{
   const errors=[];page.on('pageerror',e=>errors.push(e.message));
   const s=JSON.parse(poolish.bh_session_v1);
   const cur={...s,flourChosen:true,flourBlend:nuvola};
   const entry=(id,sess,createdAt,eat)=>({v:1,id,createdAt,updatedAt:createdAt,bakeType:'pizza',styleKey:'contemporary',bakeName:'Pizza night',numItems:10,itemWeight:260,kitchenTemp:18,eatTime:eat,session:{...sess,eatTime:eat},rating:null,note:'',photoIds:[],accountEventId:null});
-  // The other bake is still to come: "From another bake".
+  // The other bake is still to come: no label (round 89).
   const store={...poolish,bh_session_v1:JSON.stringify(cur),bh_journal_current_v1:'r88-cur',
    bh_journal_v1:JSON.stringify([entry('r88-next',{...s,flourChosen:true,flourBlend:nuvola,tab:'custom'},SGT('2026-12-10T09:00'),SGT('2027-01-02T19:30')),entry('r88-cur',cur,SGT('2026-12-17T09:00'),cur.eatTime)])};
   await page.clock.install({time:new Date(SGT('2026-12-17T10:30'))});
@@ -217,8 +217,8 @@ for(const lang of ['en','fr']){
   await page.getByRole('button',{name:fr?/: Farine/:/Edit: Flour/}).first().tap();
   await expect(page.locator('[data-flour-view]')).toBeVisible();
   const selected=page.locator('[data-flour-card][data-selected="true"]');
-  await expect(selected.locator('[data-flour-tag]')).toHaveText(L('From another bake','D’une autre fournée'));
-  await oneLine(selected.locator('[data-flour-tag]'));
+  // Round 89 (owner): a bake still to come gives no label; the pill is not rendered.
+  await expect(selected.locator('[data-flour-tag]')).toHaveCount(0);
   // A catalogue pick: "Selected".
   await page.locator('[data-flour-results] [data-flour-row] button[aria-pressed]').first().tap();
   await expect(selected.locator('[data-flour-tag]')).toHaveText(L('Selected','Sélectionnée'),{timeout:10000});

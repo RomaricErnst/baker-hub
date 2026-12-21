@@ -19,7 +19,8 @@ export function coldHoldFromW(w: number): [number, number] {
   const last = pts[pts.length - 1];
   return [last[1], last[2]];
 }
-const sourced = (e: FlourEntry, f: string) => { const t = e.sourcing?.[f]?.tier; return t === 'mill' || t === 'specialist'; };
+// Round 89: rise hours count only from the mill (durationEvidence's rule); an importer's or a retailer's never do.
+const sourced = (e: FlourEntry, f: string) => e.sourcing?.[f]?.tier === 'mill';
 
 /** The cold hours a product holds: its own published cold hours when its mill (or a specialist) gives them, else the
  *  mill ladder read at its W (published, else the catalogue's estimate: a tag, never the engine). */

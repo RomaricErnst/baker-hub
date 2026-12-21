@@ -34,23 +34,27 @@ const cat = FLOUR_DB.filter(f => f.brand !== 'Generic' && (!!f.bagImage || f.add
 const by = id => FLOUR_DB.find(f => f.id === id);
 const count = (set, chip) => { const o = { published: 0, estimated: 0, unknown: 0, short: 0 }; for (const f of set) { const e = D.durationEvidence(f, { chip }); o[e.group]++; if (e.group === 'estimated' && e.ladder[1] < D.CHIP_WINDOW[chip][0]) o.short++; } return o; };
 
-test('counts: the audit\'s, plus GMI Pizza Moderna published', () => {
-  assert.equal(cat.length, 300);
-  // Audit: overnight 16/211/73; 2–3 days 15/98/113/74 (V/E/E✗/U). Pizza Moderna moves E → V in both.
-  assert.deepEqual(count(cat, 'overnight'), { published: 17, estimated: 210, unknown: 73, short: 0 });
-  assert.deepEqual(count(cat, 'days'), { published: 16, estimated: 97 + 113, unknown: 74, short: 113 });
+test('counts: the audit\'s, plus GMI Pizza Moderna published; round 89\'s evidence clean-up', () => {
+  // Round 89: Caputo Cuoco folded into Caputo Saccorosso (300 → 299 listed).
+  assert.equal(cat.length, 299);
+  // Audit: overnight 16/211/73; 2–3 days 15/98/113/74 (V/E/E✗/U). Pizza Moderna moves E → V in both (round 87: 17/210/73,
+  // 16/210/74). Round 89 (owner decisions 1, 3, 5): Petra 1 and 5072 E → V (the mill's sheet via Marchi, "fino a oltre
+  // 48 ore"); importer/retailer hours never published: Pasini Verde and Dallagiovanna La Napoletana V → E, Fazer 00 V → U
+  // (no W), Uniqua Blu V → E (2–3 days); Cuoco gone (E). Overnight 16/209/74, 2–3 days 15/209/75.
+  assert.deepEqual(count(cat, 'overnight'), { published: 16, estimated: 209, unknown: 74, short: 0 });
+  assert.deepEqual(count(cat, 'days'), { published: 15, estimated: 96 + 113, unknown: 75, short: 113 });
   const q = w => cat.filter(f => B.matchesFlour(f, w));
   // T65 (the release-gate search): 20 results, overnight 4/6/10 (all four Grands Moulins de Paris), 2–3 days 0/8/12.
   assert.equal(q('T65').length, 20);
   assert.deepEqual(count(q('T65'), 'overnight'), { published: 4, estimated: 6, unknown: 10, short: 0 });
   assert.deepEqual(count(q('T65'), 'days'), { published: 0, estimated: 8, unknown: 12, short: 8 });
-  assert.deepEqual(count(q('Caputo'), 'overnight'), { published: 0, estimated: 15, unknown: 0, short: 0 });
+  assert.deepEqual(count(q('Caputo'), 'overnight'), { published: 0, estimated: 14, unknown: 0, short: 0 }); // round 89: Cuoco folded into Saccorosso
   assert.deepEqual(count(q('King Arthur'), 'overnight'), { published: 0, estimated: 10, unknown: 0, short: 0 });
   assert.deepEqual(count(q('Grands Moulins'), 'overnight'), { published: 5, estimated: 3, unknown: 0, short: 0 });
-  assert.deepEqual(count(q('Petra'), 'days'), { published: 5, estimated: 4, unknown: 0, short: 0 });
+  assert.deepEqual(count(q('Petra'), 'days'), { published: 7, estimated: 2, unknown: 0, short: 0 }); // round 89: Petra 1 and 5072 published
 });
 
-test('one judge: the group and the badge agree for all 300 products × 3 durations; green only from published hours', () => {
+test('one judge: the group and the badge agree for all 299 products × 3 durations; green only from published hours', () => {
   const asks = [{ chip: 'overnight' }, { chip: 'days' }, { coldH: 17 }];
   for (const f of cat) for (const ask of asks) for (const locale of ['en', 'fr']) {
     const ev = D.durationEvidence(f, ask), b = D.durationBadge(ev, ask, locale);
@@ -75,8 +79,10 @@ test('cases: exact product, unknown W with hours, estimate only, plan longer tha
   const tr = D.durationEvidence(by('gmp_t65'), ov);
   assert.equal(tr.group, 'published'); assert.deepEqual(D.durationBadge(tr, ov, 'en'), { text: 'Published · fridge 12–24\u00a0h', green: true });
   assert.equal(D.durationBadge(tr, ov, 'fr').text, 'Publié · frigo 12–24\u00a0h');
-  // Unknown W, published hours: Fazer 00 ("up to 72 hours" cold) and GMP 00234 (10–15 h).
-  for (const id of ['fazer_suomalainen_00', 'gmp_froment_t65_00234']) { const f = by(id); assert.ok(f, id); assert.equal(D.durationEvidence(f, ov).group, 'published', id); }
+  // Unknown W, published hours: GMP 00234 (10–15 h). Round 89: Fazer 00's "up to 72 hours" is a wholesaler's (Kespro), never
+  // published: with no W it is unknown.
+  assert.equal(D.durationEvidence(by('fazer_suomalainen_00'), ov).group, 'unknown');
+  for (const id of ['gmp_froment_t65_00234']) { const f = by(id); assert.ok(f, id); assert.equal(D.durationEvidence(f, ov).group, 'published', id); }
   // Estimated W only: Celnat T65.
   const celnat = cat.find(f => /celnat/i.test(f.id) && B.matchesFlour(f, 'T65'));
   const ce = D.durationEvidence(celnat, ov);
@@ -97,8 +103,10 @@ test('cases: exact product, unknown W with hours, estimate only, plan longer tha
   assert.equal(D.durationBadge(nv, { coldH: 20.75 }, 'fr').text, 'Publié pour 48\u00a0h au froid\u202f; votre planning en prévoit 20\u00a0h\u00a045');
   assert.doesNotMatch(D.durationBadge(nv, { coldH: 20.75 }, 'en').text + D.durationBadge(nv, { coldH: 20.75 }, 'fr').text, /Fine|Convient|less|moins|longer|plus long/);
   assert.deepEqual(D.durationBadge(D.durationEvidence(by('gmp_t65'), { coldH: 17, preferment: 'poolish' }), { coldH: 17, preferment: 'poolish' }, 'en'), { text: 'Published for a direct dough, not a poolish', green: false });
-  // Mill contradictions never read green for a longer plan: Caputo Pizzeria (8–12 h), Polselli Classica (8–10), Vivace (16–18).
-  for (const [id, h] of [['caputo_pizzeria', 27], ['caputo_pizzeria', 17], ['polselli_classica', 17], ['polselli_vivace', 24]]) {
+  // Mill contradictions never read green for a longer plan: Caputo Pizzeria (8–12 h). Round 89: Polselli's hours are an
+  // importer's, so Classica and Vivace read as estimates from W (never "The mill gives").
+  for (const [id, h] of [['polselli_classica', 17], ['polselli_vivace', 24]]) assert.equal(D.durationEvidence(by(id), { coldH: h }).kind, 'estimated', id);
+  for (const [id, h] of [['caputo_pizzeria', 27], ['caputo_pizzeria', 17]]) {
     const ev = D.durationEvidence(by(id), { coldH: h });
     assert.equal(ev.kind, 'total-short', `${id} ${h}`); assert.equal(ev.green, false);
   }
@@ -131,10 +139,10 @@ test('the list: two chips; groups in order; the show-all row; the empty verified
     assert.ok(text(none).includes(fr ? 'Combien de temps au frigo\u00a0?' : 'How long in the fridge?'));
     assert.ok(!none.includes('data-fit-kind="estimated'), 'no estimate shown without a chip or a plan');
     const ov = browse(locale, { band: 'overnight' });
-    assert.ok(text(ov).includes(fr ? 'Durée publiée pour une nuit au froid (17)' : 'Published for a night in the fridge (17)'));
-    assert.ok(text(ov).includes(fr ? 'Afficher tous les résultats (300)' : 'Show all results (300)'));
+    assert.ok(text(ov).includes(fr ? 'Durée publiée pour une nuit au froid (16)' : 'Published for a night in the fridge (16)')); // round 89: 17 → 16
+    assert.ok(text(ov).includes(fr ? 'Afficher tous les résultats (299)' : 'Show all results (299)')); // round 89: Cuoco folded
     assert.ok(!ov.includes('data-duration-group="estimated"'), 'groups 2 and 3 behind the row');
-    assert.equal((ov.match(/data-fit-kind="published"/g) || []).length, 17);
+    assert.equal((ov.match(/data-fit-kind="published"/g) || []).length, 16);
     // A plan: the tag reads against the dough's fridge hours; no "Fine for this plan" and no mix-to-bake hours.
     const plan = browse(locale, { planColdH: 27 });
     assert.doesNotMatch(plan, /Fine for this plan|Convient à ce planning/);

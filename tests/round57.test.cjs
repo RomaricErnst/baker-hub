@@ -17,7 +17,8 @@ test('(3) biga note: a known W under 300 says so, with the published range; 300+
   a.equal(BF.bigaLightFlourLine(BF.bigaLightFlour(asBlend('caputo_nuvola')),false),'Nuvola (W 270–290) is light for a long biga: a poolish suits it better.');
   a.equal(BF.bigaLightFlourLine(BF.bigaLightFlour(asBlend('caputo_nuvola')),true),'Nuvola (W 270–290) est un peu faible pour une biga longue : un poolish lui convient mieux.');
   a.ok(BF.bigaLightFlour(asBlend('caputo_pizzeria')));
-  for(const id of ['caputo_cuoco','petra_5037','caputo_manitoba','stagioni_gold'])a.equal(BF.bigaLightFlour(asBlend(id)),null,id);
+  // Round 89: Caputo Cuoco is folded into Caputo Saccorosso (the same W 300–320).
+  for(const id of ['caputo_saccorosso','petra_5037','caputo_manitoba','stagioni_gold'])a.equal(BF.bigaLightFlour(asBlend(id)),null,id);
   a.equal(BF.bigaLightFlour(asBlend('caputo_bio')),null,'estimated W: no note');
   a.equal(BF.bigaLightFlour({flour1:'pizza00',flour2:null,ratio1:100}),null,'default flour');
   // The biga takes the strongest flour: Nuvola with Manitoba Oro is fine.
