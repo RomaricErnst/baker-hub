@@ -3,7 +3,8 @@ const test = require('node:test');
 const assert = require('node:assert');
 const flours = require('../lib/flourCatalogue.json');
 
-const TIERS = new Set(['mill', 'specialist', 'provisional']);
+// Round 89 (owner decision 3): 'importer' and 'retailer' mark rise hours from a seller that cites no mill sheet.
+const TIERS = new Set(['mill', 'specialist', 'provisional', 'importer', 'retailer']);
 const url = s => typeof s === 'string' && /^https?:\/\/\S+$/.test(s);
 const sourcesOf = e => {
   const v = e.verification || {};
@@ -41,7 +42,9 @@ test('the new published fields exist only with a mill or specialist source', () 
   for (const e of flours) for (const f of fields) {
     if (e[f] === undefined) continue;
     const r = (e.sourcing || {})[f];
-    if (!r || !['mill', 'specialist'].includes(r.tier)) bad.push(`${e.id}.${f}`);
+    // Round 89: rise hours may also be a seller's (importer/retailer), shown with that origin and never published.
+    const seller = f.startsWith('rise') && ['importer', 'retailer'].includes(r?.tier);
+    if (!r || (!['mill', 'specialist'].includes(r.tier) && !seller)) bad.push(`${e.id}.${f}`);
   }
   assert.deepEqual(bad, []);
 });

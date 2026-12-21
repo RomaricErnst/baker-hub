@@ -88,12 +88,13 @@ for(const lang of ['en','fr']){
   await expect(page.locator('[data-duration-show-all]')).toBeVisible();
  });
 
- test(`${lang}: Overnight with no query; an exact name; unknown W with published hours (Fazer); Details names the estimate`,async({page})=>{
+ test(`${lang}: Overnight with no query; an exact name; unknown W with published hours (GMP 00234); Fazer is a retailer's; Details names the estimate`,async({page})=>{
   await open(page,lang);
   await chip(page,'overnight');
   const head=page.locator('[data-duration-group="published"] [data-catalogue-title]');
-  await expect(head).toContainText('(17)');
-  await expect(groupRows(page,'published')).toHaveCount(17);
+  // Round 89: 17 → 16 (Petra 1 and 5072 published; Pasini Verde, Dallagiovanna La Napoletana and Fazer 00 are sellers' hours).
+  await expect(head).toContainText('(16)');
+  await expect(groupRows(page,'published')).toHaveCount(16);
   expect(await page.locator('[data-duration-show-all]').textContent()).toMatch(fr?/Afficher tous les résultats \(\d+\)|Tout afficher \(\d+\)/:/Show all results \(\d+\)|Show all \(\d+\)/);
   await expect(page.locator('[data-rise-note]')).toHaveText(L('Products whose mill gives hours for this come first.','Les farines dont le moulin donne une durée passent en premier.'));
   await noOverflow(page);
@@ -102,14 +103,21 @@ for(const lang of ['en','fr']){
   await search(page).fill('Campaillette Grand Siècle');
   await expect(groupRows(page,'published')).toHaveCount(1);
   await expect(groupRows(page,'published').locator('[data-flour-fit]')).toHaveText(L('Published · fridge 12–14\u00a0h','Publié · frigo 12–14\u00a0h'));
-  // No W, published hours: Fazer 00 (cold up to 72 h).
-  await search(page).fill('Fazer');
-  const fz=groupRows(page,'published').filter({hasText:'Suomalainen'});
-  await expect(fz.locator('[data-flour-fit]')).toHaveText(L('Published · fridge up to 72\u00a0h','Publié · frigo jusqu’à 72\u00a0h'));
-  await shot(page,`fazer-published-${lang}`,page.locator('[data-duration-group="published"]'));
+  // No W, published hours: GMP 00234 (cold 10–15 h at the mill).
+  await search(page).fill('00234');
+  const gm=groupRows(page,'published').filter({hasText:'00234'});
+  await expect(gm.locator('[data-flour-fit]')).toHaveText(L('Published · fridge 10–15\u00a0h','Publié · frigo 10–15\u00a0h'));
   // Details: the published hours with their source; an estimate is named as one.
+  await gm.locator('[data-flour-details]').tap();
+  await expect(page.getByRole('dialog').locator('[data-flour-rise="cold"]')).toContainText(L('Fridge 10–15\u00a0h','Frigo 10–15\u00a0h'));
+  await page.getByRole('dialog').getByRole('button',{name:L('Close','Fermer')}).tap();
+  // Round 89 (owner decision 3): Fazer 00's "up to 72 h" is a wholesaler's (Kespro): never published, and with no W unknown.
+  await search(page).fill('Fazer');
+  await expect(page.locator('[data-duration-group="published"] [data-flour-row]').filter({hasText:'Suomalainen'})).toHaveCount(0);
+  await page.locator('[data-duration-show-all]').tap();
+  const fz=groupRows(page,'unknown').filter({hasText:'Suomalainen'});
   await fz.locator('[data-flour-details]').tap();
-  await expect(page.getByRole('dialog').locator('[data-flour-rise="cold"]')).toContainText(L('Fridge up to 72\u00a0h','Frigo jusqu’à 72\u00a0h'));
+  await expect(page.getByRole('dialog').locator('[data-flour-rise="retailer-riseColdUpToH"]')).toContainText(L('Retailer: fridge up to 72\u00a0h','Revendeur\u202f: frigo jusqu’à 72\u00a0h'));
   await page.getByRole('dialog').getByRole('button',{name:L('Close','Fermer')}).tap();
   await search(page).fill('Celnat T65');
   await page.locator('[data-duration-show-all]').tap();

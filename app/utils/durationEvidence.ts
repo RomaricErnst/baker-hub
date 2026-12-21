@@ -35,7 +35,9 @@ export type DurationEvidence = {
   w: number | null; wStated: boolean; ladder: [number, number] | null;
 };
 
-const sourced = (e: FlourEntry, f: string) => { const t = e.sourcing?.[f]?.tier; return t === 'mill' || t === 'specialist'; };
+// Round 89 (owner decisions 1 and 3): rise hours count only from the mill, its own page or sheet (Petra's sheet as its
+// distributor quotes it included); an importer's or a retailer's hours that cite no mill sheet are never published.
+const sourced = (e: FlourEntry, f: string) => e.sourcing?.[f]?.tier === 'mill';
 /** The W the catalogue shows (a range's middle, else the figure), published or estimated alike. */
 const shownW = (f: FlourEntry): number | null => f.wRange ? Math.round((f.wRange[0] + f.wRange[1]) / 2) : f.w ?? null;
 
@@ -148,6 +150,30 @@ export function durationEstimateLine(entry: FlourEntry, locale: string): string 
     : `Estimated: about ${r} in the fridge, from ${w} (Molini Lario’s table). Not published for this flour.`;
 }
 
+/** Round 89 (owner decision 3): hours an importer or a retailer gives without citing a mill sheet, kept in Details with
+ *  their origin ("Importer: 1–3 days at 0–4 °C"); they never count as published. */
+function sellerLines(entry: FlourEntry, locale: string): { text: string; field: string; kind: string }[] {
+  const fr = locale === 'fr', out: { text: string; field: string; kind: string }[] = [];
+  for (const field of ['riseColdH', 'riseColdUpToH', 'riseRoomH', 'riseTotalH']) {
+    const src = entry.sourcing?.[field], v = entry[field] as [number, number] | number | undefined;
+    if (!src || (src.tier !== 'importer' && src.tier !== 'retailer') || v == null) continue;
+    const upTo = typeof v === 'number', r: [number, number] = typeof v === 'number' ? [v, v] : [v[0], Math.max(v[0], v[1])];
+    const days = src.unit === 'days', n = (h: number) => days ? h / 24 : h;
+    const amount = days
+      ? (r[0] === r[1] ? `${n(r[1])}\u00a0${fr ? (n(r[1]) > 1 ? 'jours' : 'jour') : (n(r[1]) > 1 ? 'days' : 'day')}` : fr ? `${n(r[0])} à ${n(r[1])}\u00a0jours` : `${n(r[0])}–\u2060${n(r[1])}\u00a0days`)
+      : span(r).replace('–', '–\u2060');
+    const dur = upTo ? (fr ? `jusqu’à ${amount}` : `up to ${amount}`) : amount;
+    // A range never breaks after its dash (« 0–⁠4 °C » wrapped at 320 px): a word joiner holds it together.
+    const t = src.tempC ? (src.tempC[0] === src.tempC[1] ? `${src.tempC[0]}\u00a0°C` : `${src.tempC[0]}–\u2060${src.tempC[1]}\u00a0°C`) : null;
+    const what = field === 'riseRoomH' ? (fr ? `température ambiante ${dur}` : `room temperature ${dur}`)
+      : field === 'riseTotalH' ? (fr ? `${dur} (ambiante ou frigo non précisé)` : `${dur} (room or fridge not stated)`)
+      : t ? (fr ? `${dur} à ${t}` : `${dur} at ${t}`) : (fr ? `frigo ${dur}` : `fridge ${dur}`);
+    const who = src.tier === 'importer' ? (fr ? 'Importateur' : 'Importer') : (fr ? 'Revendeur' : 'Retailer');
+    out.push({ kind: `${src.tier}-${field}`, field, text: fr ? `${who}\u202f: ${what}` : `${who}: ${what}` });
+  }
+  return out;
+}
+
 const VAGUE_USES = ['long_ferment', 'long_fermentation', 'long_cold', 'cold', 'cold_proof', 'medium_long'];
 /** A second statement by the same mill that does not agree with the hours it publishes (`sourcing[field].other`, with
  *  the phrase in both languages). */
@@ -162,8 +188,9 @@ export function durationDetailLines(entry: FlourEntry, locale: string): { text: 
     const other = ((entry.sourcing?.riseTotalH?.other ?? []) as OtherSay[]).find(o => o.phrase);
     lines.push({ kind: other ? 'conflict' : 'total', field: 'riseTotalH', text: other
       ? (fr ? `Le moulin indique ${span(f.total)} de pousse\u202f; sa page produit parle aussi de «\u00a0${other.phrase!.fr}\u00a0».` : `The mill gives ${span(f.total)} of rising; its product page also says “${other.phrase!.en}”.`)
-      : (fr ? `Le moulin indique ${span(f.total)} de pousse, sans préciser où.` : `The mill gives ${span(f.total)} of rising, without saying where.`) });
+      : (fr ? `Moulin\u202f: ${span(f.total)} (ambiante ou frigo non précisé)` : `Mill: ${span(f.total)} (room or fridge not stated)`) });
   }
+  lines.push(...sellerLines(entry, locale));
   const est = durationEstimateLine(entry, locale);
   if (est) lines.push({ kind: 'estimate', text: est });
   const uses = sourced(entry, 'usesPublished') ? (entry.usesPublished ?? []) : [];

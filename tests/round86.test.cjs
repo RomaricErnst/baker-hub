@@ -116,7 +116,7 @@ test('B: Suggested for the unnamed default (with or without the baker\'s flours)
   }
 });
 
-test('B: "Last time" only for a bake that has happened; a planned one reads "From another bake"', () => {
+test('B: "Last time" only for a bake that has happened; a planned one has no label (round 89, owner)', () => {
   const past = [{ key: 'k', blend: one('Caputo Nuvola', 280), last: Date.parse('2026-12-06T11:00Z'), uses: 1 }];
   const future = [{ key: 'k', blend: one('Caputo Nuvola', 280), last: Date.parse('2099-12-31T11:00Z'), uses: 1 }];
   for (const locale of ['en', 'fr']) {
@@ -124,7 +124,10 @@ test('B: "Last time" only for a bake that has happened; a planned one reads "Fro
     assert.ok(text(page(locale, { blend: bagB, chosen: true, recent: past })).includes(fr ? 'Dernière fois' : 'Last time')); // round 88: « Dernière fois » (one line)
     const t = text(page(locale, { blend: bagB, chosen: true, recent: future }));
     assert.ok(!t.includes(fr ? 'Dernière fois' : 'Last time'));
-    assert.ok(t.includes(fr ? 'D’une autre fournée' : 'From another bake'));
+    // Round 89 (owner): "From another bake" is gone; a bake still to come gives no label and no pill.
+    assert.ok(!t.includes(fr ? 'D’une autre fournée' : 'From another bake'));
+    // Only the bag tapped for this bake says "Selected"; the planned bake's card has no pill.
+    assert.equal((page(locale, { blend: bagB, chosen: true, recent: future }).match(/data-flour-tag/g) || []).length, 1);
   }
 });
 

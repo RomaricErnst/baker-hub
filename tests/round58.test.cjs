@@ -53,8 +53,8 @@ test('water: a measured absorption moves the type\'s water by its distance to th
   a.equal(by('ka_special_patent').absorptionBasis,'14% mb');
   // An importer's own farinograph is read against its own measure of Caputo 00 (61.6): Nuvola Super 63.9 → +2.
   a.equal(pts('caputo_nuvola_super'),2);
-  // No absorption → the type alone: Nuvola, Manitoba Oro, Cuoco.
-  for(const id of ['caputo_nuvola','caputo_manitoba','caputo_cuoco','ka_bread'])a.equal(pts(id),0,id);
+  // No absorption → the type alone: Nuvola, Manitoba Oro, Saccorosso (round 89: Cuoco folded into it).
+  for(const id of ['caputo_nuvola','caputo_manitoba','caputo_saccorosso','ka_bread'])a.equal(pts(id),0,id);
   // A minimum is not a value; an unconfirmed identity is recorded only.
   for(const id of ['stagioni_gold','pasini_ideale_pizza','sriboga_tali_emas_special','pivetti_pizza_red','beksul_strong'])a.equal(by(id).absorptionPct,undefined,id);
   // The engine reads it: Neapolitan, standard home oven, 22 °C, Caputo Americana Super 3 points over Caputo Pizzeria.
@@ -91,8 +91,8 @@ test('fit tag: the plan\'s fridge hours against the mills\' tables',()=>{
   const fit=(id,h)=>{const e=by(id),w=require('../lib/flourDatabase.ts').publishedW(e);return Fit.planFit(e,w??B.catalogueW(e),w!=null,h);};
   a.equal(fit('caputo_pizzeria',24),'fits');a.equal(fit('caputo_pizzeria',72),'less');
   a.equal(fit('caputo_manitoba',24),'longer');a.equal(fit('caputo_manitoba',60),'fits');
-  // A product's own published cold hours win: Fazer 00, up to 72 h.
-  a.equal(fit('fazer_suomalainen_00',72),'fits');a.equal(fit('caputo_nuvola',3),'fits');
+  // A product's own published cold hours win: GMI Pizza Italiana, up to 72 h (round 89: Fazer's 72 h is a retailer's, never published).
+  a.equal(fit('gmi_pizza_italiana',72),'fits');a.equal(fit('fazer_suomalainen_00',72),null);a.equal(fit('caputo_nuvola',3),'fits');
   a.equal(Fit.strengthVsStyle(370,true,true),'strong');a.equal(Fit.strengthVsStyle(370,false,true),null);a.equal(Fit.strengthVsStyle(370,true,false),null);a.equal(Fit.strengthVsStyle(190,true,true),'weak');
 });
 

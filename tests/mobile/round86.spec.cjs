@@ -162,9 +162,10 @@ for(const lang of ['en','fr']){
   await expect(page.locator('[data-flour-search-title]')).toHaveText(L('Change flour','Changer de farine'));
  });
 
- test(`${lang}: "Last time" only for a bake that happened; a planned bake reads "From another bake"`,async({page})=>{
+ test(`${lang}: "Last time" only for a bake that happened; a planned bake has no label (round 89)`,async({page})=>{
   await open(page,'future',lang);
-  await expect(page.locator('[data-flour-list]')).toContainText(L('From another bake','D’une autre fournée'));
+  // Round 89 (owner): "From another bake" is gone; the planned bake's flour carries no label.
+  await expect(page.locator('[data-flour-list]')).not.toContainText(L('From another bake','D’une autre fournée'));
   await expect(page.locator('[data-flour-list]')).not.toContainText(L('Last time','Dernière fois'));
   // Nothing chosen for this bake: the page says which flour it uses.
   await expect(page.locator('[data-flour-default]')).toContainText(L('Suggested','Suggérée'));

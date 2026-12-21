@@ -36,11 +36,19 @@ export type FlourEntry = {
    *  (no source: a catalogue estimate). Only 'mill' and 'specialist' values may drive the engine. When a specialist
    *  source disagrees with the mill, the mill's value is kept and the other is recorded in `other`. */
   sourcing?: Record<string, FlourValueSource>;
+  /** Round 89: other names the same flour is sold under ("Cuoco" for Caputo Saccorosso): found by search and the scan. */
+  aliases?: string[];
   [key: string]: unknown;
 };
 export type FlourValueSource = {
-  tier: 'mill' | 'specialist' | 'provisional';
+  /** Round 89 (owner decision 3): 'importer' and 'retailer' are rise hours from a seller that cites no mill sheet. They
+   *  are shown in Details with their origin and are never published (no green, never a "mill" figure). */
+  tier: 'mill' | 'specialist' | 'provisional' | 'importer' | 'retailer';
   sources?: string[]; checked?: string; quote?: string; sourceKind?: string; note?: string;
+  /** Round 89: the mill's own sheet as its distributor quotes it (Petra's, via Marchi SpA). */
+  via?: 'distributor';
+  /** Round 89: the temperature a seller's hours are given at, and whether they were given in days. */
+  tempC?: [number, number]; unit?: 'days';
   other?: {field?: string; value: unknown; tier: 'mill' | 'specialist'; source: string; quote?: string; note?: string;
     /** Round 87: the other statement in a few words, for Details ("long-rising doughs"). */
     phrase?: {en: string; fr: string}}[];
@@ -57,15 +65,19 @@ export function publishedW(entry: Pick<FlourEntry, 'w' | 'wRange' | 'sourcing'>)
   return null;
 }
 export const FLOUR_ARCHIVE = archived as unknown as FlourEntry[];
+/** Round 89 (owner decision 5): products folded into another (`lib/flourAliases.ts`): Caputo Cuoco → Caputo Saccorosso. */
+export { FLOUR_ID_ALIASES, migrateFlourName, migrateFlourBlend } from './flourAliases';
+import { FLOUR_ID_ALIASES } from './flourAliases';
+const keptId = (id: string) => FLOUR_ID_ALIASES[id]?.id ?? id;
 export const FLOUR_PHOTO_PROVENANCE = provenance;
 const current = new Map(FLOUR_DB.map(flour => [flour.id, flour]));
 const history = new Map([...legacy, ...archived].map(flour => [flour.id, flour as unknown as FlourEntry]));
 /** Recovery is explicit: never substitute a different SKU or enable an archived one. */
 export function resolveSavedFlour(id: string): {status: 'selectable' | 'archived' | 'unknown'; flour?: FlourEntry} {
-  const active = current.get(id);
+  const active = current.get(keptId(id));
   if (active) return {status: 'selectable', flour: active};
   const prior = history.get(id);
   return prior ? {status: 'archived', flour: prior} : {status: 'unknown'};
 }
-export function getFlourById(id: string): FlourEntry | undefined { return current.get(id); }
-export function isSelectableFlour(id: string): boolean { return current.has(id); }
+export function getFlourById(id: string): FlourEntry | undefined { return current.get(keptId(id)); }
+export function isSelectableFlour(id: string): boolean { return current.has(keptId(id)); }

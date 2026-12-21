@@ -8,7 +8,8 @@ import { askPost } from '../lib/askToken';
 
 export function matchScannedFlour(name: string) {
   const normalize = (value: string) => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '');
-  const matches = FLOUR_DB.filter(entry => entry.brand && normalize(`${entry.brand} ${entry.name}`) === normalize(name));
+  // Round 89: a bag printed with another name of the same flour ("Caputo Cuoco") matches the product it is sold as.
+  const matches = FLOUR_DB.filter(entry => entry.brand && [entry.name, ...(entry.aliases ?? [])].some(n => normalize(`${entry.brand} ${n}`) === normalize(name)));
   return matches.length === 1 ? matches[0] : undefined;
 }
 

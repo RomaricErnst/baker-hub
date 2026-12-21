@@ -38,7 +38,7 @@ export async function POST(request: Request) {
 
   const dbSummary = FLOUR_DB
     .filter(f => f.brand.length > 0)
-    .map(f => `${f.brand} ${f.name}: W${f.w}, ${f.protein}% protein${f.wPublished ? '' : ' (W estimated)'}`)
+    .map(f => `${f.brand} ${f.name}${f.aliases?.length ? ` (also sold as ${f.aliases.join(', ')})` : ''}: W${f.w}, ${f.protein}% protein${f.wPublished ? '' : ' (W estimated)'}`)
     .join('\n');
 
   const response = await fetch('https://api.anthropic.com/v1/messages', {
@@ -130,7 +130,7 @@ export function scanReading(text: string): FlourReading | null {
   const claimed = name.toLowerCase();
   const isRealMatch = FLOUR_DB.some(f => {
     const brand = f.brand.toLowerCase();
-    return brand.length > 0 && claimed.includes(brand) && claimed.includes(f.name.toLowerCase());
+    return brand.length > 0 && claimed.includes(brand) && [f.name, ...(f.aliases ?? [])].some(n => claimed.includes(n.toLowerCase()));
   });
   const w = Number(parsed.w);
   const protein = Number(parsed.protein);

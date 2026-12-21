@@ -2,7 +2,7 @@
 import {useEffect,useRef,useState,type CSSProperties} from 'react';
 import {useLocale} from 'next-intl';
 import {markPageBack} from '../lib/pageBack';
-import {FLOUR_DB,FLOUR_PHOTO_PROVENANCE,publishedW,type FlourEntry} from '@/lib/flourDatabase';
+import {FLOUR_DB,FLOUR_PHOTO_PROVENANCE,publishedW,migrateFlourBlend,type FlourEntry} from '@/lib/flourDatabase';
 import {FLOUR_DATA,ALL_STYLES,type FlourKey,type FlourBlend,type WSource} from '../data';
 import {percentRange,formatPercent,shoppingPlace} from '../utils/units';
 import FitLine from './FitLine';
@@ -30,7 +30,9 @@ export function catalogueWSource(entry:FlourEntry):'exact'|'typical'{return publ
 /** Round 57 (O3): a saved blend re-reads each catalogue product it names with today's rules (tile by the flour's type,
  *  the mill's published W as stated), so a bake reopened after the rule changed plans as a new one would. A W the baker
  *  typed or the scanner read ('manual', 'photo') and a manual flour are the baker's and stay. */
-export function withCatalogueRules<B extends FlourBlend>(blend:B):B{
+export function withCatalogueRules<B extends FlourBlend>(input:B):B{
+ // Round 89: a product folded into another (Caputo Cuoco → Caputo Saccorosso) is read as the kept one first.
+ const blend=migrateFlourBlend(input);
  const plain=(t:string)=>t.replace(/[’‘]/g,"'").trim();
  const find=(name?:string)=>name?FLOUR_DB.find(f=>plain(`${f.brand} ${f.name}`)===plain(name)):undefined;
  const manual=blend as B&{manualFlour1?:unknown;manualFlour2?:unknown;manualFlour3?:unknown};
@@ -56,7 +58,7 @@ export function glutenFreeQuery(query:string){const q=normal(query).replace(/[œ
 const SEARCH_STOP=new Set(['farine','farines','flour','flours','de','du','des','d','a','au','la','le','l','les','type','pour','for','the','of']);
 const KIND_WORDS:Record<string,string>={pizza00:'pizza 00 italienne italian',bread:'pain bread boulangere boulanger strong',allpurpose:'tout usage menage all purpose plain patisserie',wholemeal:'complete complet integrale whole wheat wholemeal bise',rye:'seigle rye',semolina:'semoule semola ble dur durum',manitoba:'force forte manitoba strong gruau high gluten'};
 const STRONG_NAME=/\b(strong|very strong|gruau|forte?|manitoba|high gluten|high protein|power|all trumps|kyrol|lancelot)\b/;
-export function matchesFlour(entry:FlourEntry,query:string){const aliases:Record<string,string>={rye:'seigle',wholemeal:'whole wheat complete integrale',bread:'pain bread flour',all_purpose:'all purpose tout usage',spelt:'epeautre',semolina:'semoule semola'};const name=normal([entry.brand,entry.name,entry.manufacturerType||''].join(' '));const kind=flourBehaviour(entry);const text=normal([entry.brand,entry.name,entry.type,entry.manufacturerType||'',aliases[entry.type]||'',KIND_WORDS[kind]||'',STRONG_NAME.test(name)?'force forte strong':'',/^t\d+$/i.test(entry.type)&&+entry.type.slice(1)>=80&&+entry.type.slice(1)<110?'bise':''].join(' '));const tokens=normal(query).replace(/[œ]/g,'oe').split(/\s+/).filter(Boolean);const kept=tokens.filter(t=>!SEARCH_STOP.has(t));return (kept.length?kept:tokens).every(token=>text.includes(token));}
+export function matchesFlour(entry:FlourEntry,query:string){const aliases:Record<string,string>={rye:'seigle',wholemeal:'whole wheat complete integrale',bread:'pain bread flour',all_purpose:'all purpose tout usage',spelt:'epeautre',semolina:'semoule semola'};const name=normal([entry.brand,entry.name,entry.manufacturerType||''].join(' '));const kind=flourBehaviour(entry);const text=normal([entry.brand,entry.name,...(entry.aliases??[]),entry.type,entry.manufacturerType||'',aliases[entry.type]||'',KIND_WORDS[kind]||'',STRONG_NAME.test(name)?'force forte strong':'',/^t\d+$/i.test(entry.type)&&+entry.type.slice(1)>=80&&+entry.type.slice(1)<110?'bise':''].join(' '));const tokens=normal(query).replace(/[œ]/g,'oe').split(/\s+/).filter(Boolean);const kept=tokens.filter(t=>!SEARCH_STOP.has(t));return (kept.length?kept:tokens).every(token=>text.includes(token));}
 export function flourNumbers(f:FlourEntry,fr:boolean){
  const p=f.proteinSpec;let protein:string;
  const num=(v:number)=>fr?String(v).replace('.',','):String(v);
@@ -91,16 +93,19 @@ export function flourWaterDetail(f:FlourEntry,fr:boolean,recipeHydration?:number
  *  page or sheet ("Manufacturer specification"), a named specialist source ("Published reference"), each with the
  *  site and the month it was checked where recorded; anything else is the type's typical value, an estimate. Nothing
  *  is added that the catalogue does not hold. */
-export type FigureSource={kind:'mill'|'specialist'|'estimate';label:string;site?:string;url?:string;checked?:string};
+export type FigureSource={kind:'mill'|'specialist'|'importer'|'retailer'|'estimate';label:string;site?:string;url?:string;checked?:string};
 export function figureSource(f:FlourEntry,field:string,fr:boolean):FigureSource{
  const src=f.sourcing?.[field];
- if(!src||(src.tier!=='mill'&&src.tier!=='specialist'))return {kind:'estimate',label:fr?'Valeur type pour cette farine (estimation)':'Typical for this flour type (estimate)'};
+ // Round 89: an importer's or a retailer's hours name their origin on their own line; the note gives only the site.
+ const seller=src?.tier==='importer'||src?.tier==='retailer';
+ if(!src||(src.tier!=='mill'&&src.tier!=='specialist'&&!seller))return {kind:'estimate',label:fr?'Valeur type pour cette farine (estimation)':'Typical for this flour type (estimate)'};
  const url=src.sources?.find(u=>/^https?:\/\//.test(u));
  let site:string|undefined;try{site=url?new URL(url).hostname.replace(/^www\./,''):undefined;}catch{site=undefined;}
  const d=src.checked&&/^\d{4}-\d{2}/.test(src.checked)?new Date(`${src.checked.slice(0,7)}-15T12:00:00Z`):null;
  // The app's own month names (formatTime's table), never Intl's: WebKit wrote "Sep 2026" where Chromium wrote "Sept 2026".
  const checked=d?`${(fr?['janv.','févr.','mars','avr.','mai','juin','juil.','août','sept.','oct.','nov.','déc.']:['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'])[d.getUTCMonth()]} ${d.getUTCFullYear()}`:undefined;
- return {kind:src.tier,label:src.tier==='mill'?(fr?'Spécification du fabricant':'Manufacturer specification'):(fr?'Référence publiée':'Published reference'),site,url,checked};
+ const label=seller?'':src.tier==='mill'?(src.via==='distributor'?(fr?'Fiche du moulin, via son distributeur':'Mill’s sheet, via its distributor'):(fr?'Spécification du fabricant':'Manufacturer specification')):(fr?'Référence publiée':'Published reference');
+ return {kind:src.tier as FigureSource['kind'],label,site,url,checked};
 }
 /** The field a figure is read from: a W range or a single W; protein as one field. */
 export function strengthField(f:FlourEntry){return f.wRange?'wRange':'w';}
@@ -113,7 +118,7 @@ export function flourWaterField(f:FlourEntry):string|null{
  return null;
 }
 function SourceNote({src,fr}:{src:FigureSource;fr:boolean}){
- return <span data-figure-source={src.kind} style={{display:'block',fontSize:13,color:'var(--smoke)'}}>{src.label}{src.site?<>{' · '}{src.url?<a href={src.url} target="_blank" rel="noreferrer" style={{color:'inherit'}}>{src.site}</a>:src.site}</>:null}{src.checked?(fr?`, vérifié ${src.checked}`:`, checked ${src.checked}`):''}</span>;
+ return <span data-figure-source={src.kind} style={{display:'block',fontSize:13,color:'var(--smoke)'}}>{src.label}{src.site?<>{src.label?' · ':''}{src.url?<a href={src.url} target="_blank" rel="noreferrer" style={{color:'inherit'}}>{src.site}</a>:src.site}</>:null}{src.checked?(fr?`, vérifié ${src.checked}`:`, checked ${src.checked}`):''}</span>;
 }
 /** Round 46 (A): the W the catalogue reads for the rise bands (a published range's middle, else the W shown). */
 export function catalogueW(f:FlourEntry):number|null{return f.wRange?Math.round((f.wRange[0]+f.wRange[1])/2):f.w??null;}
