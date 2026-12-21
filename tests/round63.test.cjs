@@ -48,7 +48,8 @@ test('1 · hands-on line: read from the plan, one sentence, nothing while the se
 // Customize is one quiet row under Generate (tests/round71.test.cjs).
 test('2 · (round 71) no assumptions line, Customize a quiet row',()=>{
   a.doesNotMatch(page,/data-simple-assumptions|simpleAssumptions/);
-  a.match(page,/data-customize-link className="bh-back-action"/);
+  // Round 93 (owner's design): Customize is a quiet cream row, not a link; still never a second primary.
+  a.match(page,/data-customize-link className="bh-customize-row"/);
 });
 
 test('3 · Bake again that learns: last rating and note, one sourced change, never silent',()=>{

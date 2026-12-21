@@ -156,11 +156,14 @@ for(const lang of ['en','fr']){
    for(let i=0;i<4;i++){await page.waitForTimeout(300);await t.fill('2026-12-18T19:30');await t.blur();await page.waitForTimeout(300);if((await t.inputValue())==='2026-12-18T19:30')break;}
    await expect(page.locator('[data-hands-on]')).toBeVisible({timeout:30000});
    const cust=page.locator('[data-customize-link]');
-   await expect(cust).toHaveText(L('Customize · oven, flour, poolish & biga','Personnaliser · four, farine, poolish, biga'));
-   const box=await oneLine(cust);expect(box.over).toBe(false);expect(box.h).toBeGreaterThanOrEqual(44);
+   // Round 93 (owner's design): the bake time's Customize is a row, its title on one line over "Oven, flour, fermentation & more".
+   await expect(cust.locator('[data-customize-title]')).toHaveText(L('Customize my bake','Personnaliser ma recette'));
+   await expect(cust.locator('[data-customize-sub]')).toHaveText(L('Oven, flour, fermentation & more','Four, farine, fermentation et plus'));
+   const box=await oneLine(cust.locator('[data-customize-title]'));expect(box.over).toBe(false);expect((await cust.boundingBox()).height).toBeGreaterThanOrEqual(44);
    if(w===375){
     await page.evaluate(()=>window.scrollTo(0,0));await page.waitForTimeout(300);
-    const pos=await page.evaluate(()=>{const el=document.querySelector('[data-customize-link]');const fixed=[...document.querySelectorAll('body *')].filter(e=>{const cs=getComputedStyle(e);const r=e.getBoundingClientRect();return cs.position==='fixed'&&r.height>0&&r.top>innerHeight/2;}).map(e=>e.getBoundingClientRect().top);return {bottom:el.getBoundingClientRect().bottom,limit:Math.min(innerHeight,...fixed)};});
+    // Round 93: the row is 14 px taller; its title stays above the bar (in French its sub-line ends about 11 px under it).
+    const pos=await page.evaluate(()=>{const el=document.querySelector('[data-customize-title]');const fixed=[...document.querySelectorAll('body *')].filter(e=>{const cs=getComputedStyle(e);const r=e.getBoundingClientRect();return cs.position==='fixed'&&r.height>0&&r.top>innerHeight/2;}).map(e=>e.getBoundingClientRect().top);return {bottom:el.getBoundingClientRect().bottom,limit:Math.min(innerHeight,...fixed)};});
     expect(pos.bottom,'Customize fully visible above the bottom bar').toBeLessThanOrEqual(pos.limit);
    }
    await context.close();

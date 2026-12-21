@@ -187,11 +187,12 @@ for(const lang of ['en','fr']){
    const keep=page.locator('.bh-plan-option').filter({hasText:fr?/^Garder/:/^Keep/});
    for(let i=0;i<40&&!(await stored(page))?.recipeGenerated;i++){if(await keep.count())await keep.first().tap();await page.waitForTimeout(1000);}
    const chip=page.getByRole('button',{name:L('Show the whole formula','Afficher la formule complète'),exact:true}).filter({visible:true});
-   await expect(chip).toHaveText(L('+ Formula','+ Formule'));
+   await expect(chip).toHaveText(L('Formula','Formule'),{useInnerText:true}); // round 93: no plus signs
    await expect(page.locator('[data-whole-formula]')).toBeHidden();
    await chip.tap();await expect(chip).toHaveAttribute('aria-pressed','true');
    await expect(page.locator('[data-whole-formula]')).toBeVisible();
-   await oneLine(page.locator('[data-view-chips]:visible button'));
+   // Round 93: each chip is a pill (a span) inside its 44 px target: no pill grows to a second line.
+   for(const pill of await page.locator('[data-view-chips]:visible button > span').all())expect(await pill.evaluate(e=>e.getBoundingClientRect().height)).toBeLessThan(40);
    await noOverflow(page);
    await page.screenshot({path:test.info().outputPath(`r42-formula-${lang}.png`)});
   });

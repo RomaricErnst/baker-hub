@@ -97,7 +97,8 @@ test('6: a no-fit sourdough search keeps the next day as a fallback; other bakes
   a.match(sp,/sink\.nextDay=\{start:checked\.probe\.start,bake:nextDay/);
   a.match(sp,/found\.length\?found\.slice\(0,3\):sink\.nextDay\?\[sink\.nextDay\]/);
   a.match(sp,/data-other-bakes-collapsed/);
-  a.match(sp,/`\$\{quiet\.length\} other plan\$\{quiet\.length > 1 \? 's' : ''\} · details`/);
+  // Round 93 (owner's design): the line reads "1 other bake scheduled" and opens in place (tests/round93.test.cjs).
+  a.match(sp,/`\$\{quiet\.length\} other bake\$\{many \? 's' : ''\} scheduled`/);
   a.match(read('app/[locale]/page.tsx'),/data-preview-clashes/);
 });
 

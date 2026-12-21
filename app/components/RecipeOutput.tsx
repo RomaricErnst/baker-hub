@@ -5,7 +5,9 @@ import { starterBuild, starterFeedLabelFor } from '../utils/starterBuild';
 import { peakAround } from '../utils/peakTime';
 import { starterStepShownTime, inventedStarterHistory } from '../utils/sharedStarter';
 import type { StarterEvent } from './SchedulePicker';
-import { recommendedFlourName, flourProductName } from '../lib/flourGuidance';
+import { recommendedFlourName, flourProductName, flourGuidanceLines } from '../lib/flourGuidance';
+import { doughYieldLine, bowlAllowanceLine } from '../utils/doughYield';
+import { pieceWeightG } from '../utils/doughAllowance';
 import { prefersBroiler } from '../utils/ovenWords';
 import { batchDecimals, mixingBatchPlan, splitAmount } from '../utils/mixingBatches';
 import { createContext, useContext, useState, type ReactNode } from 'react';
@@ -140,13 +142,22 @@ function PctHeader({ fr }: { fr: boolean }) {
   </div>;
 }
 
-function TotalRow({ label, grams, bowl }: { label: string; grams: string; bowl?: string | null }) {
+/** Round 93 (owner's design): under Total dough, what the dough makes (sage, semibold) and the bowl allowance as a grey
+ *  sentence, both left-aligned across the row; they replace round 65's "including 16 g for the bowl". */
+function TotalNotes({ yieldText, bowl }: { yieldText?: string | null; bowl?: string | null }) {
+  if (!yieldText && !bowl) return null;
+  return <div data-total-notes style={{ gridColumn: '1 / -1', display: 'grid', rowGap: 2, fontFamily: 'var(--font-ui)' }}>
+    {yieldText && <span data-total-yield style={{ fontSize: 15, fontWeight: 600, color: 'var(--sage-text)' }}>{yieldText}</span>}
+    {bowl && <span data-total-bowl style={{ fontSize: 13, lineHeight: 1.4, color: 'var(--smoke)' }}>{bowl}</span>}
+  </div>;
+}
+
+function TotalRow({ label, grams, bowl, yieldText }: { label: string; grams: string; bowl?: string | null; yieldText?: string | null }) {
   const pctCol = useContext(PctColumn);
   return <div data-total-dough style={{ display: 'grid', gridTemplateColumns: rowColumns(pctCol), gap: '0 12px', alignItems: 'center', padding: '12px .1rem 0' }}>
     <div style={{ gridColumn: pctCol ? '1 / 3' : undefined, fontSize: '12px', color: D.muted, textTransform: 'uppercase', letterSpacing: '.06em', fontFamily: 'var(--font-ui)' }}>{label}</div>
     <div style={{ fontFamily: 'var(--font-ui)', fontSize: '18px', lineHeight: 1.2, fontWeight: 700, color: 'var(--gold-text)', textAlign: 'right', whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>{grams}</div>
-    {/* Round 65 (review 15): the bowl allowance on the total itself ("including 13 g for the bowl"), not a line above. */}
-    {bowl && <div data-total-bowl style={{ gridColumn: '1 / -1', fontSize: 13, color: D.muted, textAlign: 'right' }}>{bowl}</div>}
+    <TotalNotes yieldText={yieldText} bowl={bowl} />
   </div>;
 }
 
@@ -599,7 +610,7 @@ export default function RecipeOutput({
   // retain their existing accounting and custom blends keep their own names.
   const showSelectedFlour = mode === 'custom' || explicitFlour;
   const guidedFlourGuidance = !showSelectedFlour && styleKey
-    ? <span>{recommendedFlourName(styleKey, locale, prefersBroiler())}</span> : undefined;
+    ? <span data-flour-guidance>{flourGuidanceLines(recommendedFlourName(styleKey, locale, prefersBroiler())).map((line, i) => <span key={i} style={{ display: 'block' }}>{line}</span>)}</span> : undefined;
 
   // Per-batch: final dough ingredients only.
   // When preferment active: poolish/biga added whole, yeast excluded (already in preferment).
@@ -801,7 +812,9 @@ export default function RecipeOutput({
   const prefYeastLabel = pf ? t(`recipe.yeastNames.${pf.prefYeastType ?? 'instant'}`) : '';
   const totalDoughLabel = inOz ? wStr(totalDough) : `${totalDough.toLocaleString(locale === 'fr' ? 'fr-FR' : 'en-US')} g`;
   const bowlG = wastePct !== undefined && wastePct > 0 ? Math.round(totalDough * wastePct / (100 + wastePct)) : 0;
-  const bowlLine = bowlG > 0 ? (locale === 'fr' ? `dont ${wStr(bowlG)} pour le bol` : `including ${wStr(bowlG)} for the bowl`) : null;
+  // Round 93: the allowance said once, as what it is for (0 and flour-first breads: no line, as before).
+  const bowlLine = bowlG > 0 ? bowlAllowanceLine(wStr(bowlG), locale === 'fr') : null;
+  const yieldLine = numItems > 0 ? doughYieldLine(bakeType, styleKey, numItems, wStr(Math.round(pieceWeightG(totalDough, numItems, bowlG > 0 ? wastePct : undefined))), locale === 'fr') : null;
   const levainBuild = sourdough ? starterBuild(sourdough.starterGramsMid, sourdough.starterGramsMax, sharedStarterFeed?.ratio ?? feedRatio ?? 1) : null;
   // One jar, two bakes: the jar's rest after both doughs, the amount the starter card gives (round 9, N: 61 g here, 122 g there).
   const starterLeft = sharedStarterFeed ? sharedStarterFeed.keep : sourdough && levainBuild ? Math.max(levainBuild.keep, levainBuild.total - sourdough.starterGramsMid) : 0;
@@ -818,7 +831,7 @@ export default function RecipeOutput({
     {pf && yeastDoses && yeastDoses.shownTotal > 0 && <IngRow label={prefYeastLabel} grams={yeastDoses.total} advancedPct={pctOfExact(pf.prefYeastGrams + (pf.finalYeastGrams ?? 0))} />}
     {oil > 0 && <IngRow label={t('recipeOutput.ingredientOil')} grams={wStr(oil)} advancedPct={pctView ? pctStr(oilPct) : undefined} vol="oil" volG={oil} />}
     {sugar > 0 && <IngRow label={t('recipeOutput.ingredientSugar')} grams={wStr(sugar)} advancedPct={pctView ? pctStr(sugarPct) : undefined} vol="sugar" volG={sugar} />}
-    <TotalRow label={t('recipeOutput.totalDough')} grams={totalDoughLabel} bowl={bowlLine} />
+    <TotalRow label={t('recipeOutput.totalDough')} grams={totalDoughLabel} bowl={bowlLine} yieldText={yieldLine} />
   </>;
 
   // Simple sourdough reads one list, what goes in the bowl (round 31, design D1); the stages stay in Custom.
@@ -898,13 +911,15 @@ export default function RecipeOutput({
   // Round 68 (08): off, they read as quiet text buttons (no outline), so the "Ingredients" heading leads; 44 px kept.
   const fr = locale === 'fr';
   const setView = (next: RecipeView, said: string) => { onViewChange?.(next); setViewSaid(said); };
-  const chip = (on: boolean, label: string, name: string, onTap: () => void, key: string) => <button key={key} type="button" data-view-chip={key} aria-pressed={on} aria-label={name} onClick={onTap}
-    style={{minHeight:44,minWidth:44,padding:'0 10px',borderRadius:20,border:on?'1.5px solid var(--terra)':'1px solid transparent',background:on?'var(--cream)':'transparent',color:on?'var(--char)':'var(--terra)',font:'inherit',fontSize:14,fontWeight:on?600:500,whiteSpace:'nowrap',cursor:'pointer',fontVariantNumeric:'tabular-nums'}}>
-    <span aria-hidden="true">{on ? '✓ ' : '+ '}{label}</span>
+  // Round 93 (owner's design): two independent toggle chips inside the card's header, no plus signs; on, a check, the cream
+  // tint and the brown border (the selected-chip style); off, an outlined pill. 44 px targets, aria-pressed, the full name
+  // kept as the accessible name. `short` is shown instead of the label under 360 px ("Baker’s %" → "%").
+  const chip = (on: boolean, label: string, name: string, onTap: () => void, key: string, short?: string) => <button key={key} type="button" data-view-chip={key} aria-pressed={on} aria-label={name} onClick={onTap} className="bh-view-chip">
+    <span aria-hidden="true">{on && <span className="bh-view-chip-check">✓</span>}{short ? <><span className="bh-view-chip-long">{label}</span><span className="bh-view-chip-short">{short}</span></> : label}</span>
   </button>;
-  const viewChips = onViewChange ? <div data-view-chips style={{display:'flex',gap:6,flex:'0 0 auto',alignItems:'center',marginLeft:'auto'}}>
-    {mode === 'simple' && chip(view.pct, '%', fr ? 'Afficher les pourcentages du boulanger' : 'Show baker’s percentages',
-      () => setView({...view, pct: !view.pct}, view.pct ? (fr ? 'Pourcentages masqués' : 'Percentages hidden') : (fr ? 'Pourcentages affichés' : 'Percentages shown')), 'pct')}
+  const viewChips = onViewChange ? <div data-view-chips style={{display:'flex',gap:6,flex:'0 0 auto',alignItems:'center',marginLeft:'auto',flexWrap:'wrap',justifyContent:'flex-end'}}>
+    {mode === 'simple' && chip(view.pct, t('recipe.bakersPercent'), fr ? 'Afficher les pourcentages du boulanger' : 'Show baker’s percentages',
+      () => setView({...view, pct: !view.pct}, view.pct ? (fr ? 'Pourcentages masqués' : 'Percentages hidden') : (fr ? 'Pourcentages affichés' : 'Percentages shown')), 'pct', '%')}
     {chip(view.cups, fr ? 'Tasses' : 'Cups', fr ? 'Afficher les tasses, approximatives' : 'Show cups, approximate',
       () => setView({...view, cups: !view.cups}, view.cups ? (fr ? 'Tasses masquées' : 'Cups hidden') : (fr ? 'Tasses affichées' : 'Cups shown')), 'cups')}
     {simpleSourdough && chip(formulaOn, fr ? 'Formule' : 'Formula', fr ? 'Afficher la formule complète' : 'Show the whole formula',
@@ -930,42 +945,42 @@ export default function RecipeOutput({
     <MeasureCtx.Provider value={{ simple: mode === 'simple', measure, cups: view.cups && !!onViewChange, units: u, locale }}>
     <div className="bh-recipe-output" style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
 
-      {/* ── Compact header row ───────────────────── */}
-      {/* The first ingredient row sits as close under this heading as the plan's under its own (16 Nov 2026). */}
-      <div style={{
-        display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8, flexWrap: simpleSourdough ? 'wrap' : undefined,
-        // Round 88: 1 px less, so the ingredient card's border and 16 px padding move the first row down 16 px, no more.
-        padding: '0 .1rem', marginBottom: '-13px',
-      }}>
-        <div style={{ flex: '1 1 auto', minWidth: 0 }}>
-          {/* A section of the Recipe page: the site's section-title style, under the bake's title. */}
-          <h2 id="bh-whole-dough-title" className="bh-section-title" style={{ margin: '0 0 .2rem' }}>
-            {simpleSourdough ? (locale === 'fr' ? 'Ce qui va dans le saladier' : 'What goes in the bowl') : staged ? (locale === 'fr' ? 'Pâte complète' : 'Whole dough') : (locale === 'fr' ? 'Ingrédients' : 'Ingredients')}
-          </h2>
-          {/* Round 60 (i, audit: an en-US reader started in ounces and °F and did not know where to change it): one quiet
-              tap to grams where the weights first appear; after it, the way back for the rest of the visit. */}
-          {/* Round 63 (item 4): the switch turns the WEIGHTS only ("Show grams" / "Show ounces"); temperatures and inches
-              stay the reader's setting, so grams with °F is one tap (the switch used to turn °C on too). */}
-          {onGramsChange && u === 'imperial' && <button type="button" data-units-toggle onClick={() => onGramsChange(inOz)}
-            style={{minHeight:44,padding:'10px 0',border:0,background:'transparent',font:'inherit',fontSize:14,color:'var(--terra)',textDecoration:'underline',textUnderlineOffset:3,cursor:'pointer'}}>
-            {inOz ? (fr ? 'Afficher en grammes' : 'Show grams') : (fr ? 'Afficher en onces' : 'Show ounces')}</button>}
-          {/* The recipe is the recipe: timing lives in Preparation. */}
-        </div>
-        {viewChips}
-      </div>
-
-      {/* Round 31, item 10: an oven bread has no line here ("This bread's shaping and baking are in Preparation…" added nothing). */}
-      {breadProtocol && (breadProtocol.method === 'unleavened' || breadProtocol.cooking === 'boil-bake' || breadProtocol.cooking === 'griddle') && <p style={{fontSize:15,lineHeight:1.5,margin:0}}>{breadProtocol.method === 'unleavened'
-        ? (locale === 'fr' ? 'Sans levure : un repos couvert détend la pâte avant de l’abaisser.' : 'Unleavened: a covered rest relaxes the dough before rolling.')
-        : breadProtocol.cooking === 'boil-bake'
-          ? (locale === 'fr' ? 'Prévoyez une casserole pour le pochage, puis une plaque pour la cuisson au four.' : 'Have a pan ready for poaching, then a baking tray for the oven.')
-          : breadProtocol.cooking === 'griddle'
-            ? (locale === 'fr' ? 'Cuisson à la poêle ou sur une plaque : gardez les pains cuits couverts pour qu’ils restent souples.' : 'Cook on a skillet or griddle; keep cooked breads covered to stay soft.')
-            : null}</p>}
-
       {/* Round 88 (owner, 21 Dec): the ingredients in one light card (the whole dough, the stages when shown, ending with
           Total dough); the errand rows and Key times stay outside it, unboxed (round 85 E). No text of its own. */}
       <div data-ingredient-card className="bh-ingredient-card">
+      {/* ── Compact header row ───────────────────── */}
+        {/* The first ingredient row sits as close under this heading as the plan's under its own (16 Nov 2026). */}
+        <div style={{
+          display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8, flexWrap: simpleSourdough ? 'wrap' : undefined,
+          // Round 93 (owner's design): the header sits inside the card, on one line with its chips, over a divider.
+          padding: '0 .1rem 2px', borderBottom: '1px solid var(--border)',
+        }} data-ingredients-header>
+          <div style={{ flex: '1 1 auto', minWidth: 0 }}>
+            {/* A section of the Recipe page: the site's section-title style, under the bake's title. */}
+            <h2 id="bh-whole-dough-title" className="bh-section-title" style={{ margin: 0, minHeight: 44, display: 'flex', alignItems: 'center' }}>
+              {simpleSourdough ? (locale === 'fr' ? 'Ce qui va dans le saladier' : 'What goes in the bowl') : staged ? (locale === 'fr' ? 'Pâte complète' : 'Whole dough') : (locale === 'fr' ? 'Ingrédients' : 'Ingredients')}
+            </h2>
+            {/* Round 60 (i, audit: an en-US reader started in ounces and °F and did not know where to change it): one quiet
+                tap to grams where the weights first appear; after it, the way back for the rest of the visit. */}
+            {/* Round 63 (item 4): the switch turns the WEIGHTS only ("Show grams" / "Show ounces"); temperatures and inches
+                stay the reader's setting, so grams with °F is one tap (the switch used to turn °C on too). */}
+            {onGramsChange && u === 'imperial' && <button type="button" data-units-toggle onClick={() => onGramsChange(inOz)}
+              style={{minHeight:44,padding:'10px 0',border:0,background:'transparent',font:'inherit',fontSize:14,color:'var(--terra)',textDecoration:'underline',textUnderlineOffset:3,cursor:'pointer'}}>
+              {inOz ? (fr ? 'Afficher en grammes' : 'Show grams') : (fr ? 'Afficher en onces' : 'Show ounces')}</button>}
+            {/* The recipe is the recipe: timing lives in Preparation. */}
+          </div>
+          {viewChips}
+        </div>
+
+      {/* Round 31, item 10: an oven bread has no line here ("This bread's shaping and baking are in Preparation…" added nothing). */}
+        {breadProtocol && (breadProtocol.method === 'unleavened' || breadProtocol.cooking === 'boil-bake' || breadProtocol.cooking === 'griddle') && <p style={{fontSize:15,lineHeight:1.5,margin:'12px 0 0'}}>{breadProtocol.method === 'unleavened'
+          ? (locale === 'fr' ? 'Sans levure : un repos couvert détend la pâte avant de l’abaisser.' : 'Unleavened: a covered rest relaxes the dough before rolling.')
+          : breadProtocol.cooking === 'boil-bake'
+            ? (locale === 'fr' ? 'Prévoyez une casserole pour le pochage, puis une plaque pour la cuisson au four.' : 'Have a pan ready for poaching, then a baking tray for the oven.')
+            : breadProtocol.cooking === 'griddle'
+              ? (locale === 'fr' ? 'Cuisson à la poêle ou sur une plaque : gardez les pains cuits couverts pour qu’ils restent souples.' : 'Cook on a skillet or griddle; keep cooked breads covered to stay soft.')
+              : null}</p>}
+
       <PctColumn.Provider value={pctView}>
       {simpleSourdough ? <>
         <section data-bowl-list aria-labelledby="bh-whole-dough-title">
@@ -1095,14 +1110,14 @@ export default function RecipeOutput({
           )}
 
           {/* TOTAL DOUGH row */}
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr auto', gap: '0 24px', alignItems: 'center', padding: '12px .1rem 0', marginTop: '.1rem' }}>
+          <div data-total-dough style={{ display: 'grid', gridTemplateColumns: '1fr auto', gap: '0 24px', alignItems: 'center', padding: '12px .1rem 0', marginTop: '.1rem' }}>
             <div style={{ fontSize: '15px', fontWeight: 600, color: 'var(--char)', fontFamily: 'var(--font-ui)' }}>
               {t('recipeOutput.totalDough')}
             </div>
             <div style={{ fontFamily: 'var(--font-ui)', fontSize: '15px', fontWeight: 700, color: 'var(--gold-text)', textAlign: 'right', whiteSpace: 'nowrap' }}>
               {inOz ? wStr(totalDough) : `${totalDough.toLocaleString(locale === 'fr' ? 'fr-FR' : 'en-US')} g`}
             </div>
-            {bowlLine && <div data-total-bowl style={{ gridColumn: '1 / -1', fontSize: 13, color: 'var(--smoke)', textAlign: 'right' }}>{bowlLine}</div>}
+            <TotalNotes yieldText={yieldLine} bowl={bowlLine} />
 
           </div>
         </div>

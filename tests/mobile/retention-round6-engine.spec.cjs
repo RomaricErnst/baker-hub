@@ -38,7 +38,7 @@ test.describe('Priya: Customize after a Simple levain recipe',()=>{
   await page.getByRole('button',{name:/^Generate my recipe/}).tap();
   await expect.poll(async()=>(await stored(page))?.recipeGenerated??false,{timeout:30000}).toBe(true);
   await page.getByRole('button',{name:/^Edit choices$/}).last().tap(); // round 76
-  await page.getByRole('button',{name:/^Customize · /}).tap();
+  await page.getByRole('button',{name:/^Customize( · | my bake)/}).tap(); /* round 93: the bake time's Customize is a row, "Customize my bake" / « Personnaliser ma recette » */
   // Round 60 (c): Customize opens the walk on Equipment; My choices is its way back.
   // Round 88: the walk has no "to check" line any more; its first page is Equipment.
   await expect(page.getByRole('heading',{level:1,name:'Your equipment',exact:true})).toBeVisible();

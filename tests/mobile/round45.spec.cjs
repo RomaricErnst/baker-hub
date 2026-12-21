@@ -60,7 +60,7 @@ for(const lang of ['en','fr']){
    // Round 65 (review 13): the same words, one quiet line directly above Generate.
    // Round 71 (owner): no assumptions line; Customize is one quiet row under Generate.
    await expect(page.locator('[data-simple-assumptions]')).toHaveCount(0);
-   await expect(page.locator('[data-customize-link]')).toHaveText(L(/^Customize · /,/^Personnaliser · /));
+   await expect(page.locator('[data-customize-link]')).toHaveText(L(/^Customize my bake/,/^Personnaliser ma recette/)); /* round 93: the bake time's Customize is a row, "Customize my bake" / « Personnaliser ma recette » */
    await page.locator('[data-customize-link]').evaluate(b=>b.click());
    // 2: why the oven is preselected, in two words.
    await expect(page.locator('#step-3:visible [aria-pressed="true"] [data-carry-tag]')).toHaveText(L('As last time','Comme la dernière fois'));

@@ -166,7 +166,7 @@ for(const lang of ['en','fr']){
    await expect(page.locator('[data-bowl-list]')).toContainText(L('Starter, bubbly','Levain, bien actif'));
    await expect(page.locator('[data-bowl-list]')).toContainText(fr?/dans le pot\./:/in the jar\./);
    // Round 42 (5): the whole formula is the "+ Formula" view chip.
-   await expect(page.locator('[data-view-chip="formula"]:visible')).toHaveText(L('+ Formula','+ Formule'));
+   await expect(page.locator('[data-view-chip="formula"]:visible')).toHaveText(L('Formula','Formule'),{useInnerText:true}); // round 93: no plus signs
    await expect(page.locator('[data-recipe-stages]:visible')).toHaveCount(0);
    expect(await page.locator('body').innerText()).not.toMatch(/Liquid starter · 100% hydration|Levain liquide · 100 %/);
   });
