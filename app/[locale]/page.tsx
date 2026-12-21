@@ -545,7 +545,7 @@ function SetupReview({ flow, modeChip, onJump, onBackToRecipe, forward, busyRow,
         ))}
       </div>
       {/* Customizing is the optional next step, not a mode to review: one quiet link. */}
-      {modeChip && <button type="button" data-mode-switch className="bh-back-action" style={{ minHeight: 44, marginTop: 12, paddingLeft: 0 }} onClick={modeChip.onClick}>{modeChip.value === 'simple' ? (modeChip.label ?? (fr ? 'Personnaliser ma fournée' : 'Customize my bake')) : (fr ? 'Revenir aux réglages conseillés' : 'Use the recommended settings')}</button>}
+      {modeChip && <button type="button" data-mode-switch className="bh-back-action" style={{ minHeight: 44, marginTop: 12, paddingLeft: 0 }} onClick={modeChip.onClick}>{modeChip.value === 'simple' ? (modeChip.label ?? (fr ? 'Personnaliser ma recette' : 'Customize my bake')) : (fr ? 'Revenir aux réglages conseillés' : 'Use the recommended settings')}</button>}
       <BottomActions>{flow.steps.some(step => step.check) ? <div style={{marginTop:22}}><SetupBlockerAction flow={flow} onJump={onJump} /></div> : forward && flow.recipeGenerated && !stale ? <>
         <button type="button" className="bh-back-action" onClick={onBackToRecipe}>{fr ? 'Retour à la recette' : 'Back to Recipe'}</button>
         <button type="button" data-review-forward style={NEXT_CTA} onClick={forward.onClick}>{forward.label}</button>

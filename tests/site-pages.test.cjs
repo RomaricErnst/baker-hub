@@ -44,7 +44,7 @@ test('About uses the app’s own names, the plan card and the starter screen, an
   const fr=about.slice(about.indexOf('  fr: {'));
   // One path: customizing is optional, never a "mode".
   assert.doesNotMatch(about,/Mode Avancé|mode Avancé|l’Avancé|mode Custom|Simple mode|Custom mode|In Custom|Mode Simple|mode Simple|mode Personnalisé|two modes|deux modes|both modes/);
-  assert.match(about,/Customize my bake/);assert.match(fr,/Personnaliser ma fournée/);
+  assert.match(about,/Customize my bake/);assert.match(fr,/Personnaliser ma recette/); // Round 93: one French name for Customize (owner: « recette »)
   // The recipe opens with the plan card; timing is no longer said to live only in Preparation.
   assert.doesNotMatch(about,/La page recette ne montre que la recette|The recipe page shows the recipe; all timing/);
   assert.match(about,/add the plan to your calendar/);assert.match(fr,/ajouter le plan à votre agenda/);
