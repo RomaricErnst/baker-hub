@@ -122,7 +122,9 @@ export function durationGroupTitle(group: DurationGroup, chip: DurationChip, n: 
   if (group === 'published') return chip === 'overnight'
     ? (fr ? (short ? `Publiée pour une nuit (${n})` : `Durée publiée pour une nuit au froid (${n})`) : (short ? `Published for a night (${n})` : `Published for a night in the fridge (${n})`))
     : (fr ? (short ? `Publiée pour 2–3 jours (${n})` : `Durée publiée pour 2–3 jours au froid (${n})`) : (short ? `Published for 2–3 days (${n})` : `Published for 2–3 days in the fridge (${n})`));
-  if (group === 'estimated') return fr ? `Estimation d’après la force (${n})` : `Estimated from strength (${n})`;
+  // Round 90 (3): the rows' own tags say what each carries (an estimate, the mill's unstated rise time, published hours
+  // for another window); the heading only says they are the rest.
+  if (group === 'estimated') return fr ? `Autres résultats (${n})` : `Other results (${n})`;
   return fr ? `Durée inconnue (${n})` : `Duration unknown (${n})`;
 }
 export function durationNoMatch(chip: DurationChip, locale: string): string {

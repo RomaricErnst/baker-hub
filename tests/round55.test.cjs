@@ -74,7 +74,7 @@ test('P0 flour page: tags read against the plan; no millers sentence; rise is th
   assert.doesNotMatch(browser, /setType\('rye'\)/);
   assert.ok(browser.indexOf('const controls=<>\n {riseChips&&<div data-rise-chips') > 0, 'the rise chips open the folded Filters');
   assert.match(browser, /filtersActive&&<button type="button" data-filters-clear/);
-  assert.match(browser, /filtered\.length===1\?\(fr\?'résultat':'result'\)/);
+  assert.match(browser, /found===1\?\(fr\?'résultat':'result'\)/); // round 90: saved flours count among the results
 });
 
 test('P1.1: the starter search builds each dough draft once and skips a mix inside a busy time; one budget per replan', () => {

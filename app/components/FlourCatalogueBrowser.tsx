@@ -58,7 +58,23 @@ export function glutenFreeQuery(query:string){const q=normal(query).replace(/[œ
 const SEARCH_STOP=new Set(['farine','farines','flour','flours','de','du','des','d','a','au','la','le','l','les','type','pour','for','the','of']);
 const KIND_WORDS:Record<string,string>={pizza00:'pizza 00 italienne italian',bread:'pain bread boulangere boulanger strong',allpurpose:'tout usage menage all purpose plain patisserie',wholemeal:'complete complet integrale whole wheat wholemeal bise',rye:'seigle rye',semolina:'semoule semola ble dur durum',manitoba:'force forte manitoba strong gruau high gluten'};
 const STRONG_NAME=/\b(strong|very strong|gruau|forte?|manitoba|high gluten|high protein|power|all trumps|kyrol|lancelot)\b/;
-export function matchesFlour(entry:FlourEntry,query:string){const aliases:Record<string,string>={rye:'seigle',wholemeal:'whole wheat complete integrale',bread:'pain bread flour',all_purpose:'all purpose tout usage',spelt:'epeautre',semolina:'semoule semola'};const name=normal([entry.brand,entry.name,entry.manufacturerType||''].join(' '));const kind=flourBehaviour(entry);const text=normal([entry.brand,entry.name,...(entry.aliases??[]),entry.type,entry.manufacturerType||'',aliases[entry.type]||'',KIND_WORDS[kind]||'',STRONG_NAME.test(name)?'force forte strong':'',/^t\d+$/i.test(entry.type)&&+entry.type.slice(1)>=80&&+entry.type.slice(1)<110?'bise':''].join(' '));const tokens=normal(query).replace(/[œ]/g,'oe').split(/\s+/).filter(Boolean);const kept=tokens.filter(t=>!SEARCH_STOP.has(t));return (kept.length?kept:tokens).every(token=>text.includes(token));}
+/** Round 90 (2): a French or Italian type is one word, however it is typed: "T 65", "t-65", "type 65" read as "t65", and
+ *  "tipo 00" / "type 00" as "00". */
+export function joinFlourTypes(text:string){return text.replace(/\b(?:t|type)\s+(45|55|65|80|85|110|150)\b/g,'t$1').replace(/\b(?:type|tipo)\s+(0{1,2})\b/g,'$1');}
+/** A type token ("t65", "00", "0") matches a whole word only: "65" of "365" or "00" of "1000" never answers it. */
+const TYPE_TOKEN=/^(t\d{2,3}|0{1,2})$/;
+export function queryTokens(query:string){const tokens=joinFlourTypes(normal(query).replace(/[œ]/g,'oe')).split(/\s+/).filter(Boolean);const kept=tokens.filter(t=>!SEARCH_STOP.has(t));return kept.length?kept:tokens;}
+export function tokenIn(text:string,token:string){return TYPE_TOKEN.test(token)?new RegExp(`(^|[^a-z0-9])${token}($|[^a-z0-9])`).test(text):text.includes(token);}
+export function flourSearchText(entry:FlourEntry){const aliases:Record<string,string>={rye:'seigle',wholemeal:'whole wheat complete integrale',bread:'pain bread flour',all_purpose:'all purpose tout usage',spelt:'epeautre',semolina:'semoule semola'};const name=normal([entry.brand,entry.name,entry.manufacturerType||''].join(' '));const kind=flourBehaviour(entry);return joinFlourTypes(normal([entry.brand,entry.name,...(entry.aliases??[]),entry.type,entry.manufacturerType||'',aliases[entry.type]||'',KIND_WORDS[kind]||'',STRONG_NAME.test(name)?'force forte strong':'',/^t\d+$/i.test(entry.type)&&+entry.type.slice(1)>=80&&+entry.type.slice(1)<110?'bise':''].join(' ')));}
+export function matchesFlour(entry:FlourEntry,query:string){const text=flourSearchText(entry);return queryTokens(query).every(token=>tokenIn(text,token));}
+/** Round 90 (1): one of the baker's own flours that is not a catalogue product as such (a blend, a flour typed by hand, a
+ *  product with the baker's own W): found by its own words or by any of its products' words, token by token. */
+/** Round 90 (1): the saved flours a search or a filter adds to the catalogue's rows: every match that is not already a
+ *  listed product's row (that row carries it); a brand, type or country filter passes when one of its products does. */
+export function savedResults<R extends {entryId?:string;searchText:string;entries:FlourEntry[]}>(saved:R[],query:string,listedIds:Set<string>,passes:((f:FlourEntry)=>boolean)|null):R[]{
+ return saved.filter(r=>!(r.entryId&&listedIds.has(r.entryId))&&(!query.trim()||matchesSaved(r,query))&&(!passes||r.entries.some(passes)));
+}
+export function matchesSaved(row:{searchText:string;entries:FlourEntry[]},query:string){const own=joinFlourTypes(normal(row.searchText));const texts=row.entries.map(flourSearchText);return queryTokens(query).every(token=>tokenIn(own,token)||texts.some(t=>tokenIn(t,token)));}
 export function flourNumbers(f:FlourEntry,fr:boolean){
  const p=f.proteinSpec;let protein:string;
  const num=(v:number)=>fr?String(v).replace('.',','):String(v);
@@ -131,7 +147,9 @@ export function FlourDetailsButton({entry,onChoose,onChooseW,recipeHydration,cur
  // Round 52 (P2, Nantes): a baker who knows this flour's W types it here; it is then the flour's stated W.
  const [typedW,setTypedW]=useState('');
  const exactW=/^\d{2,3}$/.test(typedW.trim())&&+typedW>=100&&+typedW<=450?+typedW:null;
- useEffect(()=>{if(open)dialog.current?.showModal();else if(dialog.current?.open)dialog.current.close();},[open]);
+ // Round 90: `shown` follows the open dialog, so a line that measures its own width (FitLine) mounts once it has one.
+ const [shown,setShown]=useState(false);
+ useEffect(()=>{if(open)dialog.current?.showModal();else if(dialog.current?.open)dialog.current.close();const id=requestAnimationFrame(()=>setShown(open));return ()=>cancelAnimationFrame(id);},[open]);
  return <>
  <button ref={trigger} type="button" data-flour-details aria-haspopup="dialog" onClick={()=>setOpen(true)} style={{flexShrink:0,minHeight:44,minWidth:64,padding:'8px 4px 8px 10px',border:0,background:'transparent',color:'var(--terra)',fontSize:15,cursor:'pointer',fontFamily:'var(--font-ui)'}} aria-label={`${fr?'Photo et détails':'Photo and details'} · ${entry.brand} ${entry.name}`}>{fr?'Détails':'Details'}</button>
  <dialog ref={dialog} onClose={()=>{setOpen(false);trigger.current?.focus({preventScroll:true});}} style={{margin:'auto',width:'min(92vw,460px)',maxHeight:'85dvh',padding:24,border:'1px solid var(--border)',borderRadius:18,background:'var(--warm)',color:'var(--char)'}} aria-label={`${entry.brand} ${entry.name}`}>
@@ -140,7 +158,7 @@ export function FlourDetailsButton({entry,onChoose,onChooseW,recipeHydration,cur
  {/* Round 73 (5): each figure with where it comes from. */}
  <dl data-flour-figures style={{margin:'0 0 12px',display:'grid',gap:8}}>{(()=>{const [strength,protein]=flourNumbers(entry,fr).split(' · ');return <>
   <div><dt style={{fontWeight:600}}>{strength}</dt><dd style={{margin:0}}>{entry.w==null&&!entry.wRange?<span style={{display:'block',fontSize:13,color:'var(--smoke)'}}>{fr?`Le calcul utilisera une estimation de type W ~${flourEngineW(entry)}, pas une mesure de cette farine.`:`The calculation will use a type estimate W ~${flourEngineW(entry)}, not a measurement of this flour.`}</span>:<SourceNote src={figureSource(entry,strengthField(entry),fr)} fr={fr}/>}</dd></div>
-  <div><dt style={{fontWeight:600}}>{protein}</dt><dd style={{margin:0}}>{entry.protein==null&&!entry.proteinRange&&!entry.proteinSpec?null:<SourceNote src={figureSource(entry,'protein',fr)} fr={fr}/>}</dd></div></>;})()}</dl><p>{entry.manufacturerType||flourTypeLabel(entry.type,fr)} · {new Intl.DisplayNames([fr?'fr':'en'],{type:'region'}).of(entry.country.toUpperCase())}</p>{entry.specificationNote&&<p>{fr?entry.specificationNote.fr:entry.specificationNote.en}</p>}
+  <div><dt style={{fontWeight:600}}>{protein}</dt><dd style={{margin:0}}>{entry.protein==null&&!entry.proteinRange&&!entry.proteinSpec?null:<SourceNote src={figureSource(entry,'protein',fr)} fr={fr}/>}</dd></div></>;})()}</dl><p>{entry.manufacturerType||flourTypeLabel(entry.type,fr)} · {new Intl.DisplayNames([fr?'fr':'en'],{type:'region'}).of(entry.country.toUpperCase())}</p>{entry.specificationNote&&shown&&(()=>{const n=entry.specificationNote,full=fr?n.fr:n.en,short=fr?n.frShort:n.enShort;/* Round 90: a note with a short form stays one line (Saccorosso's other names at 320 px). */return short?<FitLine data-spec-note="" variants={[full,short]} spoken={full}/>:<p data-spec-note="">{full}</p>;})()}
  {/* Round 87: how long it holds, from the catalogue's evidence only (published hours with their source, else the estimate
      from W named as one, the mill's own conflicting words, or nothing known). */}
  {open&&durationDetailLines(entry,fr?'fr':'en').map(l=><p key={l.kind} data-flour-rise={l.kind} style={{margin:'0 0 8px'}}>{l.text}{l.field&&<SourceNote src={figureSource(entry,l.field,fr)} fr={fr}/>}</p>)}
@@ -161,16 +179,28 @@ function keepHours(text:string){return text.split(/(\d+(?:–\d+)?\u00a0h(?:\u00
 /** A catalogue row (round 86, D): one quiet list with 1 px dividers, a fixed photo column, the name in 16 px semibold
  *  (it wraps: "Super" stays visible), the figures in 14 px and an equal 44 px Details target. The flour selected for
  *  this bake, when a search finds it, says "Selected" and is pressed. */
-export function FlourProductButton({entry,onChoose,onChooseW,selected=false,onChange,changeLabel,fit,fitLess=false,fitKind,swatch,onRemove,removeLabel,recipeHydration}:{entry:FlourEntry;onChoose:()=>void;onChooseW?:(w:number)=>void;selected?:boolean;onChange?:()=>void;changeLabel?:string;fit?:string|null;fitLess?:boolean;fitKind?:string;swatch?:string;onRemove?:()=>void;removeLabel?:string;recipeHydration?:number|null}){
+export function FlourProductButton({entry,onChoose,onChooseW,selected=false,onChange,changeLabel,fit,fitLess=false,fitKind,swatch,onRemove,removeLabel,recipeHydration,history}:{entry:FlourEntry;onChoose:()=>void;onChooseW?:(w:number)=>void;selected?:boolean;history?:string[]|null;onChange?:()=>void;changeLabel?:string;fit?:string|null;fitLess?:boolean;fitKind?:string;swatch?:string;onRemove?:()=>void;removeLabel?:string;recipeHydration?:number|null}){
  const fr=useLocale()==='fr';
  return <div data-flour-row data-selected={selected?'true':undefined} style={{borderBottom:'1px solid var(--border)',display:'flex',flexWrap:'wrap',alignItems:'center'}}>
  <button type="button" aria-pressed={selected} onClick={onChoose} style={{flex:1,minWidth:0,display:'flex',alignItems:'center',gap:12,textAlign:'left',padding:'10px 0',minHeight:76,border:0,background:'transparent',color:'var(--char)',cursor:'pointer',fontFamily:'var(--font-ui)'}}>
- {swatch&&<span aria-hidden style={{width:12,height:12,borderRadius:3,background:swatch,flexShrink:0,alignSelf:'flex-start',marginTop:5}}/>}<PackPhoto entry={entry}/><span style={{flex:1,minWidth:0}}><strong style={{display:'block',fontSize:16,fontWeight:600,lineHeight:1.3}}>{entry.brand} {entry.name}</strong><span style={{display:'block',marginTop:3,fontSize:14,color:'var(--smoke)'}}>{flourNumbers(entry,fr)}</span>{selected&&<span data-flour-row-selected style={{display:'block',marginTop:3,fontSize:14,fontWeight:600,color:'var(--sage-text)'}}>{fr?'Sélectionnée':'Selected'}</span>}{fit&&!selected&&<span data-flour-fit data-fit-kind={fitKind} style={{display:'block',marginTop:3,fontSize:14,color:fitLess?'var(--ash)':'var(--sage-text)'}}>{keepHours(fit)}</span>}</span></button>
+ {swatch&&<span aria-hidden style={{width:12,height:12,borderRadius:3,background:swatch,flexShrink:0,alignSelf:'flex-start',marginTop:5}}/>}<PackPhoto entry={entry}/><span style={{flex:1,minWidth:0}}><strong style={{display:'block',fontSize:16,fontWeight:600,lineHeight:1.3}}>{entry.brand} {entry.name}</strong><span style={{display:'block',marginTop:3,fontSize:14,color:'var(--smoke)'}}>{flourNumbers(entry,fr)}</span>{selected&&<span data-flour-row-selected style={{display:'block',marginTop:3,fontSize:14,fontWeight:600,color:'var(--sage-text)'}}>{fr?'Sélectionnée':'Selected'}</span>}{history&&!selected&&<HistoryLine variants={history}/>}{fit&&!selected&&<span data-flour-fit data-fit-kind={fitKind} style={{display:'block',marginTop:3,fontSize:14,color:fitLess?'var(--ash)':'var(--sage-text)'}}>{keepHours(fit)}</span>}</span></button>
  <FlourDetailsButton entry={entry} onChoose={onChoose} onChooseW={onChooseW} recipeHydration={recipeHydration}/>
  {(onChange||onRemove)&&<div style={{width:'100%',display:'flex',flexWrap:'wrap',gap:'0 20px',marginTop:-6}}>{onChange&&<button type="button" data-flour-change onClick={onChange} style={{minHeight:44,padding:'8px 0',border:0,background:'transparent',color:'var(--terra)',fontSize:14,fontWeight:600,textDecoration:'underline',textUnderlineOffset:3,cursor:'pointer'}}>{changeLabel}</button>}{onRemove&&<button type="button" data-flour-remove onClick={onRemove} style={{minHeight:44,padding:'8px 0',border:0,background:'transparent',color:'var(--ash)',fontSize:14,textDecoration:'underline',textUnderlineOffset:3,cursor:'pointer'}}>{removeLabel}</button>}</div>}
  </div>;
 }
-export default function FlourCatalogueBrowser({onChoose,onChooseW,recommendedIds,onGeneric,onScan,styleKey,blendMode=false,riseChips=false,band:bandProp,onBandChange,planColdH=null,planPreferment=null,selectedName,selectedId,hasSelection=false,heading,recipeHydration,shownAbove=[]}:{hasSelection?:boolean;planPreferment?:'poolish'|'biga'|null;shownAbove?:string[];riseChips?:boolean;blendMode?:boolean;onChoose:(f:FlourEntry)=>void;recommendedIds:string[];onGeneric:()=>void;onScan:()=>void;styleKey?:string;band?:DurationChip|null;onBandChange?:(b:DurationChip|null)=>void;planColdH?:number|null;selectedName?:string;selectedId?:string;heading?:string;recipeHydration?:number|null;onChooseW?:(f:FlourEntry,w:number)=>void}){
+/** Round 90 (1): one of the baker's own flours, offered in the list (no longer as cards above the search). `entryId` when it
+ *  is exactly a catalogue product (that product's row then carries its history); else it is a row of its own. */
+export type SavedFlourRow={key:string;name:string;sub:string|null;history:string[]|null;entryId?:string;entries:FlourEntry[];searchText:string;selected:boolean;onPick:()=>void};
+/** A saved flour's history in its row, one line: "Last time · Sat 12 Dec", else without the weekday. */
+function HistoryLine({variants}:{variants:string[]}){return <FitLine as="span" data-flour-row-history="" style={{marginTop:3,fontSize:14,color:'var(--ash)'}} variants={variants} spoken={variants[0]}/>;}
+function SavedRow({row,fr}:{row:SavedFlourRow;fr:boolean}){
+ const photo=row.entries.length===1?row.entries[0]:undefined;
+ return <div data-flour-row data-flour-saved={row.key} data-selected={row.selected?'true':undefined} style={{borderBottom:'1px solid var(--border)'}}>
+ <button type="button" aria-pressed={row.selected} onClick={row.onPick} style={{width:'100%',display:'flex',alignItems:'center',gap:12,textAlign:'left',padding:'10px 0',minHeight:76,border:0,background:'transparent',color:'var(--char)',cursor:'pointer',fontFamily:'var(--font-ui)'}}>
+ {photo?<PackPhoto entry={photo}/>:<span aria-hidden style={{width:48,flexShrink:0}}/>}<span style={{flex:1,minWidth:0}}><strong style={{display:'block',fontSize:16,fontWeight:600,lineHeight:1.3}}>{row.name}</strong>{row.sub&&<span style={{display:'block',marginTop:3,fontSize:14,color:'var(--smoke)'}}>{row.sub}</span>}{row.selected?<span data-flour-row-selected style={{display:'block',marginTop:3,fontSize:14,fontWeight:600,color:'var(--sage-text)'}}>{fr?'Sélectionnée':'Selected'}</span>:row.history&&<HistoryLine variants={row.history}/>}</span></button>
+ </div>;
+}
+export default function FlourCatalogueBrowser({onChoose,onChooseW,recommendedIds,onGeneric,onScan,styleKey,blendMode=false,riseChips=false,band:bandProp,onBandChange,planColdH=null,planPreferment=null,selectedName,selectedId,hasSelection=false,heading,recipeHydration,saved=[]}:{hasSelection?:boolean;planPreferment?:'poolish'|'biga'|null;saved?:SavedFlourRow[];riseChips?:boolean;blendMode?:boolean;onChoose:(f:FlourEntry)=>void;recommendedIds:string[];onGeneric:()=>void;onScan:()=>void;styleKey?:string;band?:DurationChip|null;onBandChange?:(b:DurationChip|null)=>void;planColdH?:number|null;selectedName?:string;selectedId?:string;heading?:string;recipeHydration?:number|null;onChooseW?:(f:FlourEntry,w:number)=>void}){
  // Round 86 (D): the selected bag is one product, by id (Nuvola Super stays distinct from Nuvola); a name alone (an
  // older caller) is read as that product's id.
  const selId=selectedId??(selectedName?FLOUR_DB.find(f=>`${f.brand} ${f.name}`===selectedName)?.id:undefined);
@@ -193,13 +223,21 @@ export default function FlourCatalogueBrowser({onChoose,onChooseW,recommendedIds
  const [filtersOpen,setFiltersOpen]=useState(false);
  const listTitleRef=useRef<HTMLDivElement>(null);const groupsRef=useRef<HTMLDivElement>(null);
  const catalog=FLOUR_DB.filter(f=>f.brand!=='Generic'&&(!!f.bagImage||f.addedRound===58)) /* round 58: research additions have no photo yet */,filtersActive=!!(brand||type||country||band),active=!!query||filtersActive;
- // Round 65 (review 18): a flour already shown above as one of the baker's own ("Last time") is not listed again.
- // Round 86 (D): nor the bag selected for this bake, in the suggestions; a search for it finds it, marked Selected.
- const ordered=orderFlourCatalogue(catalog,recommendedIds,readerFlourCountry()).filter(f=>!shownAbove.includes(`${f.brand} ${f.name}`.trim())||(!!query.trim()&&f.id===selId)).filter(f=>active||f.id!==selId);
+ // Round 90 (1, supersedes round 65's "not listed again"): the baker's own flours sit in the list. At rest, up to two of
+ // them come first (one row per product), then the usual suggestions without those products; the selected bag is the
+ // card above. A search or a filter reads the whole catalogue and every saved flour: a saved product is its catalogue
+ // row, with its history; a blend, a hand-typed flour or the baker's own W is a row of its own. Nothing is dropped.
+ const savedById=new Map(saved.filter(r=>r.entryId).map(r=>[r.entryId!,r] as const));
+ const resting=!active?saved.filter(r=>!r.selected).filter((r,i,all)=>all.findIndex(o=>(o.entryId??o.key)===(r.entryId??r.key))===i).slice(0,2):[];
+ const restingIds=new Set(resting.map(r=>r.entryId).filter(Boolean));
+ const ordered=orderFlourCatalogue(catalog,recommendedIds,readerFlourCountry()).filter(f=>active||(f.id!==selId&&!restingIds.has(f.id)));
  const noGluten=glutenFreeQuery(query);
- const filtered=noGluten?[]:ordered.filter(f=>matchesFlour(f,query)&&(!brand||brandOption(f.brand)===brand)&&(!type||flourTypeOption(f.type)===type)&&(!country||f.country===country)); // round 87 (owner C): a duration chip orders and groups, it never hides (below)
+ const passes=(f:FlourEntry)=>(!brand||brandOption(f.brand)===brand)&&(!type||flourTypeOption(f.type)===type)&&(!country||f.country===country);
+ const filtered=noGluten?[]:ordered.filter(f=>matchesFlour(f,query)&&passes(f)); // round 87 (owner C): a duration chip orders and groups, it never hides (below)
+ const listedIds=new Set(catalog.map(f=>f.id));
+ const savedFound=noGluten||!active?[]:savedResults(saved,query,listedIds,brand||type||country?passes:null);
  // Round 87: under a chip, the products published for its window first; the others one quiet row away, in two groups.
- const grouped=!!band&&riseChips&&!noGluten&&filtered.length>0;
+ const grouped=!!band&&riseChips&&!noGluten&&filtered.length+savedFound.length>0;
  const groups=grouped?(()=>{const g:{published:FlourEntry[];estimated:FlourEntry[];unknown:FlourEntry[]}={published:[],estimated:[],unknown:[]};for(const f of filtered)g[durationEvidence(f,{chip:band!}).group].push(f);return g;})():null;
  const visible = blendMode && recommendedIds.length>0 && !active && limit<=4 ? filtered.filter(f=>recommendedIds.includes(f.id)) : filtered;
  const list=visible.slice(0,limit),style=ALL_STYLES[styleKey as keyof typeof ALL_STYLES],styleLabel=style?(fr?style.nameFr:style.name):'';
@@ -222,25 +260,28 @@ export default function FlourCatalogueBrowser({onChoose,onChooseW,recommendedIds
  // beside a selected bag it reads "Other popular flours"; a search or a filter counts its results.
  const suggestionsTitle=blendMode&&recommendedIds.length>0&&limit<=4?'Suggestions':limit>firstLimit&&!active?(fr?'Catalogue':'Catalogue'):(selId||hasSelection)?(fr?'Autres farines courantes':'Other popular flours'):(fr?`Choix courants${styleLabel?' · '+styleLabel:' pour ce style'}`:`Common choices${styleLabel?' · '+styleLabel:' for this style'}`);
  const headingNamesStyle=!active&&!selId&&!hasSelection&&!!styleLabel&&!(blendMode&&recommendedIds.length>0&&limit<=4)&&limit<=firstLimit;
- const listTitle=noGluten?(fr?'Sans gluten':'Gluten-free'):active?`${filtered.length} ${filtered.length===1?(fr?'résultat':'result'):(fr?'résultats':'results')}`:suggestionsTitle;
+ const found=filtered.length+savedFound.length;
+ const listTitle=noGluten?(fr?'Sans gluten':'Gluten-free'):active?`${found} ${found===1?(fr?'résultat':'result'):(fr?'résultats':'results')}`:suggestionsTitle;
  // "View all" expands in place (the flour page); "Show fewer" folds back to the same suggestions, the heading in view.
  const expanded=!grouped&&riseChips&&limit>=filtered.length&&filtered.length>(active?15:firstLimit)&&limit>(active?15:firstLimit);
  const collapse=()=>{setLimit(active?15:firstLimit);requestAnimationFrame(()=>listTitleRef.current?.scrollIntoView({block:'nearest',behavior:'instant'}));};
  const viewAll=riseChips&&list.length<filtered.length?<button type="button" data-flour-show-all onClick={()=>setLimit(filtered.length)} style={link}>{fr?'Tout voir ›':'View all ›'}</button>:expanded?<button type="button" data-flour-show-fewer onClick={collapse} style={link}>{fr?'Voir moins':'Show fewer'}</button>:null;
- const row=(f:FlourEntry)=>{const fit=fitOf(f);return <FlourProductButton entry={f} selected={!!selId&&f.id===selId} onChoose={()=>onChoose(f)} onChooseW={onChooseW?w=>onChooseW(f,w):undefined} fit={fit?.text??null} fitLess={!!fit?.less} fitKind={fit?.kind} recipeHydration={recipeHydration}/>;};
+ const row=(f:FlourEntry)=>{const fit=fitOf(f),mine=savedById.get(f.id);return <FlourProductButton entry={f} selected={!!selId&&f.id===selId||!!mine?.selected} history={mine?.history} onChoose={mine&&!mine.selected?mine.onPick:()=>onChoose(f)} onChooseW={onChooseW?w=>onChooseW(f,w):undefined} fit={fit?.text??null} fitLess={!!fit?.less} fitKind={fit?.kind} recipeHydration={recipeHydration}/>;};
  const groupHead={fontSize:16,fontWeight:600,margin:'10px 0',minWidth:0};
  // Round 87 (owner C): "Published for a night in the fridge (4)" and its rows; "Show all T65 results (20)" opens the
  // estimated and unknown groups (brand, type, country and the search kept: only the duration is relaxed).
- const durationGroups=()=>{if(!groups||!band)return null;const n=groups.published.length,rest=groups.estimated.length+groups.unknown.length;
+ const durationGroups=()=>{if(!groups||!band)return null;const n=groups.published.length,rest=groups.estimated.length+groups.unknown.length+savedFound.length;
+  // Round 90 (1): a saved blend or hand-typed flour has no published hours: it sits with the unknown ones, first.
+  const count=(g:'estimated'|'unknown')=>groups[g].length+(g==='unknown'?savedFound.length:0);
   const title=(g:'published'|'estimated'|'unknown',k:number)=>[durationGroupTitle(g,band,k,locale),durationGroupTitle(g,band,k,locale,true)];
-  const sub=(g:'estimated'|'unknown')=>groups[g].length?<div key={g} data-duration-group={g}><div style={{marginTop:8}}><FitLine as="span" style={groupHead} variants={title(g,groups[g].length)} spoken={title(g,groups[g].length)[0]}/></div><div style={{borderTop:'1px solid var(--border)'}}>{groups[g].map(f=><div key={f.id}>{row(f)}</div>)}</div></div>:null;
+  const sub=(g:'estimated'|'unknown')=>count(g)?<div key={g} data-duration-group={g}><div style={{marginTop:8}}><FitLine as="span" style={groupHead} variants={title(g,count(g))} spoken={title(g,count(g))[0]}/></div><div style={{borderTop:'1px solid var(--border)'}}>{g==='unknown'&&savedFound.map(r=><div key={r.key}><SavedRow row={r} fr={fr}/></div>)}{groups[g].map(f=><div key={f.id}>{row(f)}</div>)}</div></div>:null;
   return <div ref={groupsRef} data-flour-results data-duration-results={band}>
   <div data-duration-group="published" style={{borderTop:'1px solid var(--border)',margin:'8px 0 0'}}>
    {n?<h3 data-catalogue-title style={{margin:0}}><FitLine as="span" style={groupHead} variants={title('published',n)} spoken={title('published',n)[0]}/></h3>
     :<p data-duration-none style={{fontSize:15,fontWeight:600,margin:'10px 0',color:'var(--char)'}}>{durationNoMatch(band,locale)}</p>}
    {n>0&&<div style={{borderTop:'1px solid var(--border)'}}>{groups.published.map(f=><div key={f.id}>{row(f)}</div>)}</div>}
   </div>
-  {rest>0&&!relaxed&&<button type="button" data-duration-show-all onClick={()=>setRelaxed(true)} style={{...link,display:'block',width:'100%',textAlign:'left',padding:'8px 0',minHeight:44}}><FitLine as="span" variants={durationShowAll(query,filtered.length,locale)} spoken={durationShowAll(query,filtered.length,locale)[0]}/></button>}
+  {rest>0&&!relaxed&&<button type="button" data-duration-show-all onClick={()=>setRelaxed(true)} style={{...link,display:'block',width:'100%',textAlign:'left',padding:'8px 0',minHeight:44}}><FitLine as="span" variants={durationShowAll(query,found,locale)} spoken={durationShowAll(query,found,locale)[0]}/></button>}
   {relaxed&&<>{sub('estimated')}{sub('unknown')}<button type="button" data-duration-show-fewer onClick={()=>{setRelaxed(false);requestAnimationFrame(()=>groupsRef.current?.scrollIntoView({block:'nearest',behavior:'instant'}));}} style={{...link,display:'block',margin:'4px 0 0 auto'}}>{fr?'Voir moins':'Show fewer'}</button></>}
  </div>;};
  return <div>
@@ -261,13 +302,14 @@ export default function FlourCatalogueBrowser({onChoose,onChooseW,recommendedIds
  <button type="button" data-flour-manual onClick={onGeneric} style={{...link,position:'absolute',top:0,right:0}}>{fr?'Saisir à la main':'Enter manually'}</button>
  </div>
  {/* An empty result says it once, below ("No matching flour"), not also as "0 results". */}
- <div ref={listTitleRef} hidden={active&&!noGluten&&!filtered.length||grouped} style={{display:active&&!noGluten&&!filtered.length||grouped?'none':'flex',alignItems:'center',justifyContent:'space-between',gap:8,borderTop:'1px solid var(--border)',margin:'8px 0 0',paddingTop:4}}>
+ <div ref={listTitleRef} hidden={active&&!noGluten&&!found||grouped} style={{display:active&&!noGluten&&!found||grouped?'none':'flex',alignItems:'center',justifyContent:'space-between',gap:8,borderTop:'1px solid var(--border)',margin:'8px 0 0',paddingTop:4}}>
   <h3 data-catalogue-title style={{fontSize:16,fontWeight:600,margin:'10px 0',minWidth:0}}>{listTitle}</h3>{viewAll}
  </div>
- {groups?durationGroups():<div data-flour-results style={{borderTop:list.length?'1px solid var(--border)':undefined}}>
+ {groups?durationGroups():<div data-flour-results style={{borderTop:list.length||resting.length||savedFound.length?'1px solid var(--border)':undefined}}>
+ {[...resting,...savedFound].map(r=>{const f=r.entryId?catalog.find(e=>e.id===r.entryId):undefined;return <div key={r.key}>{f?row(f):<SavedRow row={r} fr={fr}/>}</div>;})}
  {list.map(f=><div key={f.id}>{blendMode && !active && limit<=4 && recommendedIds.length>0 && <h4 style={{fontSize:14,fontWeight:600,margin:'16px 0 8px'}}>{/^0{1,2}$/.test(f.type)?`Type ${f.type}`:flourTypeLabel(f.type,fr)}</h4>}{row(f)}</div>)}
  </div>}
- {noGluten?<p data-gluten-free>{fr?'Baker Hub ne propose pas encore de pâtes sans gluten.':'Baker Hub doesn’t make gluten-free doughs yet.'}</p>:!list.length&&(!blendMode||active)&&<div data-flour-none>
+ {noGluten?<p data-gluten-free>{fr?'Baker Hub ne propose pas encore de pâtes sans gluten.':'Baker Hub doesn’t make gluten-free doughs yet.'}</p>:!list.length&&!savedFound.length&&!resting.length&&(!blendMode||active)&&<div data-flour-none>
   {/* Round 86 (D): one useful answer: what to try, then the one thing to undo (the hand entry is beside the search). */}
   <p style={{fontSize:18,fontWeight:600,margin:'4px 0 6px',fontFamily:'var(--font-display)'}}>{fr?'Aucune farine trouvée':'No matching flour'}</p>
   <p style={{margin:'0 0 10px',fontSize:15,lineHeight:1.45,color:'var(--ash)'}}>{filtersActive?(fr?'Essayez un nom plus court, retirez un filtre, ou saisissez les valeurs imprimées sur votre sac.':'Try a shorter name, clear a filter, or enter the details printed on your bag.'):(fr?'Essayez un nom plus court, ou saisissez les valeurs imprimées sur votre sac.':'Try a shorter name, or enter the details printed on your bag.')}</p>

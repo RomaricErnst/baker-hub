@@ -89,7 +89,8 @@ for(const lang of ['en','fr']){
    await expect(flour.locator('[data-change-blend]')).toHaveCount(1);
    await expect(flour.locator('[data-flour-card][data-selected=true] [data-change-blend]')).toHaveText(L('Change the blend','Modifier le mélange'));
    // A single flour ticked: "Blend with another flour", which opens the blend editor.
-   await flour.locator('[data-flour-card]').nth(1).locator('[role="radio"]').tap();
+   // Round 90: the baker's other flour is a row of the list (no second card), tapped like any row.
+   await flour.locator('[data-flour-results] [data-flour-row]').first().locator('button[aria-pressed]').tap();
    await expect(flour.locator('[data-flour-card][data-selected=true] [data-change-blend]')).toHaveText(L('Blend with another flour','Mélanger avec une autre farine'));
    // A flour picked below is the ticked card at the top.
    await flour.getByRole('searchbox').fill('Cuoco');

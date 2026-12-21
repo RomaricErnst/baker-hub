@@ -86,7 +86,8 @@ for(const lang of ['en','fr']){
   await noOverflow(page);
   await shot(page,`cuoco-search-${lang}`,page.locator('[data-flour-results]'));
   await page.locator('[data-flour-results] [data-flour-row] [data-flour-details]').first().tap();
-  await expect(page.getByRole('dialog')).toContainText(L('Sold as Cuoco in the US','Vendue sous le nom Cuoco aux États-Unis'));
+  // Round 90 (coordinator): Caputo's US name is Chef's Flour; Cuoco is the European/UK 1 kg bag.
+  await expect(page.getByRole('dialog').locator('[data-spec-note]')).toContainText(L('Also sold as Cuoco (1\u00a0kg) and Chef’s Flour','Aussi vendue sous les noms Cuoco (1\u00a0kg) et Chef’s Flour'));
  });
 
  test(`${lang}: the bag from a bake still to come has no label; a catalogue tap reads "Selected"`,async({page})=>{

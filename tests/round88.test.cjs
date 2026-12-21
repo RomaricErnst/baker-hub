@@ -110,7 +110,7 @@ test('3: flour page: no walk line, no style heading, one label, storage row unde
   const page=read('app/[locale]/page.tsx'),picker=read('app/components/FlourPicker.tsx'),cat=read('app/components/FlourCatalogueBrowser.tsx');
   a.doesNotMatch(page,/data-walk-tag|pageTag/);
   a.doesNotMatch(picker,/data-recent-title/);
-  a.match(picker,/tag: selected && tapped \? selectedTag : selected \|\| i === 0 \? history : null,/);
+  a.match(picker,/tag: tapped \? selectedTag : historyOf\(r\)/); // round 90: only the selected bag is a card
   a.match(picker,/\{card\.selected && storage\}/);
   a.match(page,/storage=\{flourChosen \? <div style=\{\{marginTop:4\}\}><ClimatePicker/);
   a.match(cat,/<details data-flour-filters open=\{filtersOpen\|\|filtersActive\} onToggle=\{e=>setFiltersOpen\(e\.currentTarget\.open\)\}>/);

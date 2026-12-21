@@ -3,7 +3,7 @@ import { useState, useEffect, useLayoutEffect, useRef } from 'react';
 import { useLocale } from 'next-intl';
 import { FLOUR_DATA, type FlourKey, type FlourBlend, type WSource, blendWIsApproximate, wIsStated as wIsStatedSource } from '../data';
 import FlourScan, {matchScannedFlour} from './FlourScan';
-import FlourCatalogueBrowser, {FlourProductButton, FlourDetailsButton, PackPhoto, catalogueWSource, flourBehaviour, flourEngineW, flourNumbers} from './FlourCatalogueBrowser';
+import FlourCatalogueBrowser, {type SavedFlourRow, FlourProductButton, FlourDetailsButton, PackPhoto, catalogueWSource, flourBehaviour, flourEngineW, flourNumbers} from './FlourCatalogueBrowser';
 import { blendSuggestions } from '../lib/blendSuggestions';
 import { archivedBlendSelections } from '../lib/flourRecovery';
 import { FLOUR_DB, type FlourEntry } from '@/lib/flourDatabase';
@@ -273,14 +273,12 @@ function BlendPercentageInput({name, value, max, locale, onCommit}: {name:string
   </label>;
 }
 
-export function BlendBar({ parts, onChange, locale, approx }: {
+export function BlendBar({ parts, onChange, locale }: {
   parts: { name: string; pct: number; w: number }[];
   onChange: (pcts: number[]) => void;
   locale: string;
-  // A blend is never better known than its least-known part. Printing 244
-  // rather than ~244 would claim a precision that feeds straight into the
-  // fermentation windows.
-  approx: boolean;
+  // Round 90 (5): the blend's W always reads "~" (it was marked only when a part's W was typical); kept for callers.
+  approx?: boolean;
 }) {
   const ref = useRef<HTMLDivElement | null>(null);
   const blendW = Math.round(parts.reduce((a, p) => a + p.w * p.pct / 100, 0));
@@ -314,7 +312,8 @@ export function BlendBar({ parts, onChange, locale, approx }: {
       {/* Round 65 (review 19): the blend's ratio and strength first, above the bar and the bags. */}
       <div data-blend-summary style={{display:'flex',justifyContent:'space-between',alignItems:'baseline',gap:12,margin:'0 0 8px',fontSize:16,fontWeight:600,color:'var(--char)'}}>
         <span>{parts.map(p=>`${p.pct}${locale === 'fr' ? '\u202f%' : '%'}`).join(' / ')}</span>
-        <span style={{ color: 'var(--gold-text)' }}>{locale === 'fr' ? 'Force du mélange' : 'Blend strength'} W{approx ? ' ~' : ' '}{blendW}</span>
+        {/* Round 90 (5): a blend's W is always an estimate (shares × each flour's W, ranges by their middle), never measured. */}
+        <span data-blend-w style={{ color: 'var(--gold-text)', whiteSpace: 'nowrap' }}>{locale === 'fr' ? `W du mélange ~${blendW}` : `Blend W ~${blendW}`}</span>
       </div>
       <div ref={ref} style={{
         position: 'relative', height: '44px', borderRadius: '12px', overflow: 'hidden',
@@ -980,27 +979,45 @@ export default function FlourPicker({ blend, onBlendChange, bakeType = 'pizza', 
     if (p !== undefined) bits.push(`${isFr ? 'protéines' : 'protein'} ${formatPercent(p, isFr ? 'fr' : 'en')}`);
     return bits.length ? bits.join(' · ') : null;
   }
+  // Round 88 (coordinator): « Dernière fois », so the label stays one line (« La dernière fois · sam. 12 déc. » wrapped).
+  // Round 89 (owner): a bake still to come gives no label at all.
+  function historyOf(r: RecentFlour): string | null {
+    return r.last <= now ? `${isFr ? 'Dernière fois' : 'Last time'} · ${flourDay(r.last, locale)}` : null;
+  }
+  // Round 90 (1): the baker's own flours as rows of the list. A plain catalogue product (no W of the baker's own, not typed
+  // by hand) is that product's row (`entryId`); a blend, a hand-typed flour or a product with the baker's W is its own row.
+  // The selection on screen joins them when it is not a plain product, so a search finds it too, marked Selected.
+  function savedRows(): SavedFlourRow[] {
+    const pct = (v: number) => formatPercent(v, isFr ? 'fr' : 'en');
+    const row = (b: FlourBlend, key: string, history: string[] | null, selected: boolean, onPick: () => void): SavedFlourRow => {
+      const m = b as ManualFlourBlend;
+      const parts = blendParts(b, locale);
+      const names = [b.brandProduct, b.customFlour2Name, b.customFlour3Name];
+      const manual = [m.manualFlour1, m.manualFlour2, m.manualFlour3];
+      const entries = names.map((n, i) => !manual[i] && n ? FLOUR_DB.find(f => `${f.brand} ${f.name}` === n) : undefined).filter((f): f is FlourEntry => !!f);
+      const ownW = b.w1Source === 'manual' || b.w1Source === 'photo';
+      const entryId = !b.flour2 && !m.manualFlour1 && !ownW && entries.length === 1 ? entries[0].id : undefined;
+      const name = parts.length > 1 ? parts.map(p => `${p.name} ${pct(p.pct)}`).join(' + ') : parts[0]?.name ?? '';
+      return { key, name, sub: flourDetail(b), history, entryId, entries, searchText: parts.map(p => p.name).join(' '), selected, onPick };
+    };
+    // The row's history steps down to the date alone where the weekday does not fit (a 320 px row in French).
+    const rows = recent.map(r => row(r.blend, r.key, r.last <= now ? [historyOf(r)!, `${isFr ? 'Dernière fois' : 'Last time'} · ${flourDate(r.last, locale)}`] : null, r.key === currentKey, () => pickRecent(r)));
+    if (currentKey && !inRecent && (blend.flour2 || (blend as ManualFlourBlend).manualFlour1))
+      rows.unshift(row(blend, 'current', null, true, () => {}));
+    return rows;
+  }
   function renderList() {
     // Round 86 (B): "Selected" after a tap; "Last time" only for a bake that has happened; the selected bag shows its photo
     // and Details; the replaced selection waits under it. Round 89 (owner): a bake still to come gives no label at all.
     const selectedTag = isFr ? 'Sélectionnée' : 'Selected';
     const cards: { key: string; blend: FlourBlend; tag: string | null; sub: string | null; selected: boolean; recent?: RecentFlour }[] = [];
     if (currentKey && !inRecent && (chosen || blend.brandProduct)) cards.push({ key: 'current', blend, tag: selectedTag, sub: flourDetail(blend), selected: true });
-    recent.forEach((r, i) => {
-      const past = r.last <= now;
-      // Round 88 (coordinator): « Dernière fois », so the label stays one line (« La dernière fois · sam. 12 déc. » wrapped).
-      const history = past ? `${isFr ? 'Dernière fois' : 'Last time'} · ${flourDay(r.last, locale)}` : null;
-      const selected = r.key === currentKey;
-      cards.push({
-        key: r.key, blend: r.blend, recent: r, selected,
-        // Round 88 (owner): the selected bag keeps ONE label, wherever it sits: "Selected" when tapped, else its history.
-        tag: selected && tapped ? selectedTag : selected || i === 0 ? history : null,
-        sub: selected ? flourDetail(blend)
-          : i === 0 ? null
-          : !past ? null
-          : r.uses > 1 ? (isFr ? `Utilisée ${r.uses} fois · dernière le ${flourDate(r.last, locale)}` : `Used ${r.uses} times · last ${flourDate(r.last, locale)}`)
-          : (isFr ? `Utilisée le ${flourDate(r.last, locale)}` : `Used ${flourDate(r.last, locale)}`),
-      });
+    // Round 90 (1): only the selected bag is a card here; the baker's other flours are rows of the list below
+    // (`savedRows`), so a search always finds them.
+    recent.forEach(r => {
+      if (r.key !== currentKey) return;
+      // Round 88 (owner): the selected bag keeps ONE label, wherever it sits: "Selected" when tapped, else its history.
+      cards.push({ key: r.key, blend: r.blend, recent: r, selected: true, tag: tapped ? selectedTag : historyOf(r), sub: flourDetail(blend) });
     });
     const restoreShown = restore && !sameBlend(restore, blend) ? restore : null;
     if (!cards.length) return null;
@@ -1059,7 +1076,7 @@ export default function FlourPicker({ blend, onBlendChange, bakeType = 'pizza', 
   // Round 51 (2): "Your flour now: …" is gone (the ticked card says it, and the line named only a blend's first flour).
   // A first-timer who has picked nothing reads the style's default once, by its full name, above the search; a
   // style's starting blend says so in its own sentence (STARTING_BLEND_TEXT).
-  const listShown = listAvailable && (recent.length > 0 || chosen || !!blend.brandProduct);
+  const listShown = listAvailable && (chosen || !!blend.brandProduct);
   // Round 61 (item 19, Sam: Simple's New York recipe read "Strong bread flour" and Custom's flour page "Pizza flour 00"): the
   // default named here is the one the recipe and the shopping list name for the style.
   // Round 86 (B): the unnamed default this bake uses is said, "Suggested", with or without the baker's own flours above
@@ -1091,7 +1108,7 @@ export default function FlourPicker({ blend, onBlendChange, bakeType = 'pizza', 
         </section>}
         <section ref={flourSearchRef} data-flour-search aria-labelledby="bh-flour-search-title" hidden={road === 'scan' || road === 'type'} style={{marginTop: listShown ? 20 : 0}}>
         {defaultName && <p data-flour-default style={{fontSize:15,margin:'0 0 14px',color:'var(--ash)'}}><span data-flour-tag style={{display:'inline-block',whiteSpace:'nowrap',fontSize:13,fontWeight:600,color:'var(--terra)',background:'var(--cream)',borderRadius:20,padding:'3px 10px',marginRight:8}}>{isFr ? 'Suggérée' : 'Suggested'}</span><strong style={{color:'var(--char)'}}>{defaultName}</strong></p>}
-        <FlourCatalogueBrowser heading={searchHeading} hasSelection={selectionShown} selectedId={blend.flour2 ? undefined : chosenEntry?.id} shownAbove={recent.map(r=>r.blend.flour2?'':(r.blend.brandProduct??'')).filter(Boolean)} riseChips band={riseBandChosen} onBandChange={setRiseBandChosen} planPreferment={planPreferment} planColdH={planColdH} recipeHydration={recipeHydration} styleKey={styleKey ?? undefined} onChoose={f=>selectDBEntry(f)} onChooseW={(f,w)=>selectDBEntry(f,w)} recommendedIds={[...localIds, ...(bakeType === 'bread' ? (BREAD_FAV_BY_STYLE[styleKey ?? ''] ?? BREAD_FAV_BY_STYLE.pain_campagne) : (PIZZA_FAV_BY_STYLE[styleKey ?? ''] ?? CROWD_FAV_IDS))].filter((id, i, all) => all.indexOf(id) === i)} onGeneric={openManualFlour} onScan={()=>setRoad(road==='scan'?null:'scan')}/>
+        <FlourCatalogueBrowser heading={searchHeading} hasSelection={selectionShown} selectedId={blend.flour2 ? undefined : chosenEntry?.id} saved={savedRows()} riseChips band={riseBandChosen} onBandChange={setRiseBandChosen} planPreferment={planPreferment} planColdH={planColdH} recipeHydration={recipeHydration} styleKey={styleKey ?? undefined} onChoose={f=>selectDBEntry(f)} onChooseW={(f,w)=>selectDBEntry(f,w)} recommendedIds={[...localIds, ...(bakeType === 'bread' ? (BREAD_FAV_BY_STYLE[styleKey ?? ''] ?? BREAD_FAV_BY_STYLE.pain_campagne) : (PIZZA_FAV_BY_STYLE[styleKey ?? ''] ?? CROWD_FAV_IDS))].filter((id, i, all) => all.indexOf(id) === i)} onGeneric={openManualFlour} onScan={()=>setRoad(road==='scan'?null:'scan')}/>
         </section>
         {(road === 'scan' || road === 'type') && <div ref={flourRoadRef} tabIndex={-1} aria-label={road === 'scan' ? (isFr ? 'Scanner une farine' : 'Scan a flour') : (isFr ? 'Choisir un type de farine' : 'Choose a flour type')}>
           {road === 'type' && <button type="button" onClick={()=>{setRoad(null);setUnmatchedScan(null);}} style={{minHeight:44,padding:'8px 0',border:0,background:'transparent',fontSize:16,color:'var(--terra)',cursor:'pointer'}}>{isFr ? '← Retour à la recherche de farine' : '← Back to flour search'}</button>}

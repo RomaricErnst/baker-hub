@@ -74,7 +74,7 @@ for(const lang of ['en','fr']){
    await pick(page,'Pasini Verde','Pasini Verde');
    const note=await toWhy(page,fr);
    await expect(note).toHaveAttribute('data-flour-water','type');
-   await expect(note).toHaveText(L('Molino Pasini Verde absorbs 56% water (Molino Pasini’s sheet), on a moisture basis not comparable with the reference, so its type sets the water.','Molino Pasini Verde absorbe 56 % d’eau (fiche Molino Pasini), sur une base d’humidité non comparable à la référence : son type fixe l’eau.'));
+   await expect(note).toHaveText(L('Molino Pasini Verde tests at 56% absorption (Molino Pasini), on a moisture basis not comparable with the reference, so its type sets the water.','Molino Pasini Verde, absorption au test 56\u202f% (Molino Pasini), sur une base d’humidité non comparable à la référence\u00a0: son type fixe l’eau.')); // round 90 (6)
    await expect(page.locator('#step-10:visible details[open]').first()).not.toContainText(L('flour −3','farine −3'));
    await expect(page.locator('#step-10:visible').getByRole('textbox',{name:L(/^Hydration/,/^Hydratation/)})).toHaveValue('66');
    await page.screenshot({path:info.outputPath(`verde-why-${lang}.png`)});
