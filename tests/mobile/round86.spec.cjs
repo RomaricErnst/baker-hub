@@ -165,8 +165,9 @@ for(const lang of ['en','fr']){
  test(`${lang}: "Last time" only for a bake that happened; a planned bake has no label (round 89)`,async({page})=>{
   await open(page,'future',lang);
   // Round 89 (owner): "From another bake" is gone; the planned bake's flour carries no label.
-  await expect(page.locator('[data-flour-list]')).not.toContainText(L('From another bake','D’une autre fournée'));
-  await expect(page.locator('[data-flour-list]')).not.toContainText(L('Last time','Dernière fois'));
+  // Round 90: with nothing chosen there is no card; the planned bake's flour is a row of the list, still with no label.
+  await expect(page.locator('[data-flour-view]')).not.toContainText(L('From another bake','D’une autre fournée'));
+  await expect(page.locator('[data-flour-view]')).not.toContainText(L('Last time','Dernière fois'));
   // Nothing chosen for this bake: the page says which flour it uses.
   await expect(page.locator('[data-flour-default]')).toContainText(L('Suggested','Suggérée'));
  });

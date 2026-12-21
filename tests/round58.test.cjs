@@ -67,15 +67,15 @@ test('water: a measured absorption moves the type\'s water by its distance to th
 });
 
 test('"Why this value?" says how sure the flour\'s water is',()=>{
-  a.equal(L.flourWaterBasis(blendOf(by('caputo_pizzeria')),'en').line,'Caputo Pizzeria absorbs 58–60% water (Caputo’s sheet).');
-  a.equal(L.flourWaterBasis(blendOf(by('caputo_pizzeria')),'fr').line,'Caputo Pizzeria absorbe 58–60 % d’eau (fiche Caputo).');
-  a.equal(L.flourWaterBasis(blendOf(by('caputo_nuvola_super')),'en').line,'Caputo Nuvola Super absorbs 63.9% water (importer’s test).');
+  a.equal(L.flourWaterBasis(blendOf(by('caputo_pizzeria')),'en').line,'Caputo Pizzeria tests at 58–60% absorption (Caputo).' /* round 90 (6) */);
+  a.equal(L.flourWaterBasis(blendOf(by('caputo_pizzeria')),'fr').line,'Caputo Pizzeria, absorption au test 58–60 % (Caputo).');
+  a.equal(L.flourWaterBasis(blendOf(by('caputo_nuvola_super')),'en').line,'Caputo Nuvola Super tests at 63.9% absorption (importer).');
   a.equal(L.flourWaterBasis(blendOf(by('caputo_nuvola')),'en').line,'Caputo Nuvola: no absorption published, so its type sets the water; W sets the rise.');
   a.equal(L.flourWaterBasis(blendOf(by('caputo_nuvola')),'fr').line,'Caputo Nuvola : pas d’absorption publiée, son type fixe l’eau ; le W fixe la pousse.');
   a.equal(L.flourWaterBasis(blendOf(by('caputo_nuvola')),'en').measured,false);a.equal(L.flourWaterBasis(blendOf(by('caputo_americana_super')),'en').measured,true);
   // Round 59: a figure on a basis not comparable with the reference is said, and the type sets the water.
   a.equal(L.flourWaterBasis(blendOf(by('shipton_t55')),'en').measured,false);
-  a.match(L.flourWaterBasis(blendOf(by('shipton_t55')),'en').line,/absorbs 56–58% water \(importer’s test\), on a moisture basis not comparable with the reference, so its type sets the water\.$/);
+  a.match(L.flourWaterBasis(blendOf(by('shipton_t55')),'en').line,/tests at 56–58% absorption \(importer\), on a moisture basis not comparable with the reference, so its type sets the water\.$/);
 });
 
 test('Details: no estimated water range; a published one, or one line when the recipe sits outside it',()=>{

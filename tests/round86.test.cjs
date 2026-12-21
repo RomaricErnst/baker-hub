@@ -148,8 +148,8 @@ test('D: the selected bag appears once: its card carries the photo and Details; 
   }
   // In search results the selected bag is marked Selected and pressed (one state, one wording).
   const browser = read('app/components/FlourCatalogueBrowser.tsx');
-  assert.match(browser, /selected=\{!!selId&&f\.id===selId\}/);
-  assert.match(browser, /\.filter\(f=>active\|\|f\.id!==selId\)/);
+  assert.match(browser, /selected=\{!!selId&&f\.id===selId\|\|!!mine\?\.selected\}/); // round 90: a saved flour's catalogue row can be the selection
+  assert.match(browser, /\.filter\(f=>active\|\|\(f\.id!==selId&&!restingIds\.has\(f\.id\)\)\)/); // round 90: at rest, neither the selection nor the saved rows shown first
   assert.match(browser, /aria-pressed=\{selected\} onClick=\{onChoose\}/);
   assert.match(browser, /data-flour-row-selected[^>]*>\{fr\?'Sélectionnée':'Selected'\}/);
 });

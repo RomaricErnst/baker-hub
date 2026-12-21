@@ -413,8 +413,10 @@
       "Chef’s Flour"
     ],
     "specificationNote": {
-      "en": "Sold as Cuoco in the US",
-      "fr": "Vendue sous le nom Cuoco aux États-Unis"
+      "en": "Also sold as Cuoco (1 kg) and Chef’s Flour",
+      "fr": "Aussi vendue sous les noms Cuoco (1 kg) et Chef’s Flour",
+      "enShort": "Also: Cuoco, Chef’s Flour",
+      "frShort": "Aussi : Cuoco, Chef’s Flour"
     }
   },
   {

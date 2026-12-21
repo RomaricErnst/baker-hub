@@ -89,14 +89,16 @@ for(const lang of ['en','fr']){
    await expect(flour.locator('[data-change-blend]')).toHaveCount(1);
    await expect(flour.locator('[data-flour-card][data-selected=true] [data-change-blend]')).toHaveText(L('Change the blend','Modifier le mélange'));
    // A single flour ticked: "Blend with another flour", which opens the blend editor.
-   await flour.locator('[data-flour-card]').nth(1).locator('[role="radio"]').tap();
+   // Round 90: the baker's other flour is a row of the list (no second card), tapped like any row.
+   await flour.locator('[data-flour-results] [data-flour-row]').first().locator('button[aria-pressed]').tap();
    await expect(flour.locator('[data-flour-card][data-selected=true] [data-change-blend]')).toHaveText(L('Blend with another flour','Mélanger avec une autre farine'));
    // A flour picked below is the ticked card at the top.
    await flour.getByRole('searchbox').fill('Cuoco');
-   await flour.getByRole('button',{name:/^Caputo Cuoco W/}).first().tap();
+   // Round 89: Cuoco is Caputo Saccorosso's other name.
+   await flour.getByRole('button',{name:/^Caputo Saccorosso W/}).first().tap();
    await expect(flour.locator('[data-flour-card]').first()).toHaveAttribute('data-selected','true');
-   await expect(flour.locator('[data-flour-card]').first()).toContainText('Caputo Cuoco');
-   await expect.poll(async()=>(await stored(page))?.flourBlend?.brandProduct).toBe('Caputo Cuoco');
+   await expect(flour.locator('[data-flour-card]').first()).toContainText('Caputo Saccorosso');
+   await expect.poll(async()=>(await stored(page))?.flourBlend?.brandProduct).toBe('Caputo Saccorosso');
    // Rise chips: short, on one line; no "Your plan" before a recipe.
    await chipsOneLine(page);
    await expect(flour.locator('[data-rise-chip]')).toHaveText(fr?['Une nuit','2–3 jours']:['Overnight','2–3 days']); // round 87 (owner C)

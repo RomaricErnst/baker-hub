@@ -70,7 +70,8 @@ for(const lang of ['en','fr']){
    await expect(flour.locator('[data-recent-title]')).toHaveCount(0); // round 88 (owner): no style heading above the bags; the name stays the group's
    await expect(flour.getByRole('radiogroup',{name:L('Your Neapolitan flours','Vos farines napolitaines'),exact:true})).toBeVisible();
    const cards=flour.locator('[data-flour-card]');
-   await expect(cards).toHaveCount(2);
+   // Round 90: only the selected bag is a card; the baker's other flour leads the list as a row, with its history.
+   await expect(cards).toHaveCount(1);
    await expect(cards.first()).toHaveAttribute('data-selected','true');
    await expect(cards.first().locator('[data-flour-tag]')).toHaveText(L('Last time · Sat 5 Dec','Dernière fois · sam. 5 déc.')); // round 88: « Dernière fois », one line
    // The blend is on the card: both flours and their share, never behind a panel.
@@ -81,8 +82,11 @@ for(const lang of ['en','fr']){
    await expect(flour.locator('[data-flour-search-title]')).toHaveText(L('Replace blend','Remplacer le mélange'));
    await noOverflow(page);
    // One tap: another of the baker's flours, alone.
-   await cards.nth(1).locator('[role="radio"]').tap();
-   await expect(cards.nth(1)).toHaveAttribute('data-selected','true');
+   const mine=flour.locator('[data-flour-results] [data-flour-row]').first();
+   await expect(mine).toContainText('Caputo Pizzeria');
+   await expect(mine.locator('[data-flour-row-history]')).toBeVisible();
+   await mine.locator('button[aria-pressed]').tap();
+   await expect(cards.first()).toContainText('Caputo Pizzeria');
    await expect.poll(async()=>{const b=(await stored(page))?.flourBlend;return [b?.brandProduct,b?.flour2];}).toEqual(['Caputo Pizzeria',null]);
    // The catalogue: "How long will it rise?" in words.
    // Round 55 (owner): the rise is the first filter, inside the folded Filters.

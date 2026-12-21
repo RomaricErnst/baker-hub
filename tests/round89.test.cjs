@@ -111,7 +111,8 @@ test('Caputo Cuoco is Caputo Saccorosso: one product, found by either name, the 
   assert.deepEqual([s.wRange, s.protein], [[300, 320], 13]);
   assert.deepEqual(cat.filter(f => B.matchesFlour(f, 'Cuoco')).map(f => f.id), ['caputo_saccorosso']);
   assert.ok(cat.filter(f => B.matchesFlour(f, 'Saccorosso')).some(f => f.id === 'caputo_saccorosso'));
-  assert.deepEqual(s.specificationNote, { en: 'Sold as Cuoco in the US', fr: 'Vendue sous le nom Cuoco aux États-Unis' });
+  // Round 90 (coordinator): Caputo's US site sells it as Chef's Flour; Cuoco is the European/UK 1 kg bag.
+  assert.deepEqual(s.specificationNote, { en: 'Also sold as Cuoco (1\u00a0kg) and Chef’s Flour', fr: 'Aussi vendue sous les noms Cuoco (1\u00a0kg) et Chef’s Flour', enShort: 'Also: Cuoco, Chef’s Flour', frShort: 'Aussi\u00a0: Cuoco, Chef’s Flour' });
   assert.equal(matchScannedFlour('Caputo Cuoco')?.id, 'caputo_saccorosso');
   assert.equal(scanReading('{"name":"Caputo Cuoco 00","w":310,"protein":13,"source":"database"}').source, 'database');
   assert.equal(FLOUR_ID_ALIASES.caputo_cuoco.keptName, `${s.brand} ${s.name}`);

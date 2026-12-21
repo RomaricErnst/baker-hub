@@ -72,7 +72,7 @@ for(const lang of ['en','fr']){
   await all.tap();
   await expect(groupRows(page,'estimated')).toHaveCount(6);
   await expect(groupRows(page,'unknown')).toHaveCount(10);
-  await expect(page.locator('[data-duration-group="estimated"] .bh-one-line, [data-duration-group="estimated"] [data-fit-level]').first()).toContainText(L('Estimated from strength (6)','Estimation d’après la force (6)'));
+  await expect(page.locator('[data-duration-group="estimated"] .bh-one-line, [data-duration-group="estimated"] [data-fit-level]').first()).toContainText(L('Other results (6)','Autres résultats (6)') /* round 90 (3) */);
   await expect(page.locator('[data-duration-group="unknown"]').first()).toContainText(L('Duration unknown (10)','Durée inconnue (10)'));
   // Estimated W only (Celnat T65): grey, never green.
   const celnat=rowOf(page,'Celnat T65 Bio').locator('[data-flour-fit]');

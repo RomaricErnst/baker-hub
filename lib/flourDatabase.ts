@@ -15,7 +15,7 @@ export type FlourEntry = {
   wRange?: [number, number]; wRangePublished?: boolean; wApproximate?: boolean;
   manufacturerType?: string; catalogStatus?: string; bagImageSource?: string;
   verification?: {status?: string; fields?: string[]; source?: string; checked?: string};
-  specificationNote?: {en: string; fr: string};
+  specificationNote?: {en: string; fr: string; enShort?: string; frShort?: string};
   // Round 57a (data only; no engine reads these yet). Each value below carries its evidence in `sourcing[field]`.
   /** Alveograph P/L range as published. */
   plRange?: [number, number];
