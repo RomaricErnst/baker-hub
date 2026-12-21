@@ -59,7 +59,7 @@ for(const lang of ['en','fr']){
   await openFlour(page,lang,{other:'past'});
   await page.waitForTimeout(300);
   const y=await page.evaluate(()=>{const top=el=>el?Math.round(el.getBoundingClientRect().top):null;const bar=[...document.querySelectorAll('.bh-step-actions')].find(el=>el.getClientRects().length&&getComputedStyle(el).position==='fixed');return {heading:top(document.querySelector('[data-flour-search-title]')),input:top(document.querySelector('[data-flour-search] input[type="search"]')),footer:bar?Math.round(bar.getBoundingClientRect().top):innerHeight,scrollY:Math.round(scrollY)};});
-  if(MEASURE){fs.mkdirSync(path.dirname(MEASURE),{recursive:true});const all=fs.existsSync(MEASURE)?JSON.parse(fs.readFileSync(MEASURE,'utf8')):{};all[`${lang}-${page.viewportSize().width}x${page.viewportSize().height}`]=y;fs.writeFileSync(MEASURE,JSON.stringify(all,null,1));}
+  if(MEASURE){fs.mkdirSync(path.dirname(MEASURE),{recursive:true});const all=fs.existsSync(MEASURE)?JSON.parse(fs.readFileSync(MEASURE,'utf8')):{};all[`${lang}-${page.viewportSize().width}x${page.viewportSize().height}`]=y;fs.writeFileSync(MEASURE,JSON.stringify(all,null,1));await shot(page,`${process.env.R90_TAG||'after'}-entry-${lang}`);}
   if(page.viewportSize().width>=390){expect(y.heading).toBeLessThan(y.footer);expect(y.input+44).toBeLessThanOrEqual(y.footer);}
   await expect(card(page)).toHaveCount(1);
   await expect(card(page)).toContainText('King Arthur 00 Pizza Flour');
