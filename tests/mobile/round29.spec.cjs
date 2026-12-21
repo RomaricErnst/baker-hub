@@ -112,7 +112,9 @@ test.describe('round 29 (en-US)',()=>{
   await forward(page).tap();
   await generate(page,false,'2026-12-05T13:00');
   await expect.poll(async()=>(await stored(page))?.recipeGenerated,{timeout:60000}).toBe(true);
-  await expect(page.getByText('Bread flour (12.5%+ protein)').filter({visible:true}).first()).toBeVisible();
+  // Round 93: the recipe shows a guided flour name with its bracketed part on a second line ("Bread flour" / "12.5%+ protein").
+  await expect(page.getByText('Bread flour',{exact:true}).filter({visible:true}).first()).toBeVisible();
+  await expect(page.getByText('12.5%+ protein',{exact:true}).filter({visible:true}).first()).toBeVisible();
   await expect(page.getByText(/Strong bread flour/).filter({visible:true})).toHaveCount(0);
   const recipe=await page.locator('body').innerText();
   // Salt as US bakers measure it: table-salt teaspoons first, grams beside them, never ounces; one kosher-salt note.

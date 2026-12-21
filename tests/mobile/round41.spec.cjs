@@ -60,11 +60,11 @@ for(const lang of ['en','fr']){
    expect(Math.abs((page.viewportSize().width-16)-(chip.x+chip.width))).toBeLessThan(40); // round 93: inside the card's 16 px padding
    const before=await listText(page);
    await pct.tap();
-   await expect(pct).toHaveAttribute('aria-pressed','true');await expect(pct).toHaveText(new RegExp('^✓\\s*'+(page.viewportSize().width<360?'%':L('Baker\'s %','% boulanger'))+'$'),{useInnerText:true});
+   await expect(pct).toHaveAttribute('aria-pressed','true');await expect(pct).toHaveText(new RegExp('^✓\\s*'+(page.viewportSize().width<360?'%':L('Baker\'s %','% boulanger'))+'\\s*$'),{useInnerText:true});
    await expect(page.locator('[data-view-said]:visible, [data-view-said]').first()).toHaveText(L('Percentages shown','Pourcentages affichés'));
    await expect(page.locator('[data-pct-header]:visible')).toHaveCount(1);
    await cups.tap();
-   await expect(cups).toHaveAttribute('aria-pressed','true');await expect(cups).toHaveText(L(/^✓\s*Cups$/,/^✓\s*Tasses$/),{useInnerText:true});
+   await expect(cups).toHaveAttribute('aria-pressed','true');await expect(cups).toHaveText(L(/^✓\s*Cups\s*$/,/^✓\s*Tasses\s*$/),{useInnerText:true});
    await expect(page.locator('[data-view-said]').first()).toHaveText(L('Cups shown','Tasses affichées'));
    // On: cream fill and a brown border, never a filled brown button.
    // Round 93: the pill is the chip's drawn span inside its 44 px target.
