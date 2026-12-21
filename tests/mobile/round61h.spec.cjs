@@ -1,5 +1,6 @@
 // @ts-check
 const {test,expect}=require('../../.ci-tools/node_modules/@playwright/test');
+const {HOME_RESUME}=require('./home-entry.cjs'); // round 94: the brown card or Continue planning, not Resume →
 
 // 14 Dec 2026 round 61h (CLAUDE.md, Round 61h; owner option B): round 60's one-time card is three one-time pointers on
 // the real controls: after the first recipe the bar, then the Menu; Preparation's bottom button on the first visit; the
@@ -39,7 +40,7 @@ async function toSection(page,re){
 async function reopenAt(page,at,fr){
  const path=new URL(page.url()).pathname;
  await page.goto('about:blank');await page.clock.setSystemTime(new Date(at));await page.goto(path);
- const resume=page.getByRole('button',{name:fr?/^Reprendre/:/^Resume/}).first();
+ const resume=page.locator(HOME_RESUME).first();
  await expect(resume.or(page.locator('.bh-bake-navigator-trigger')).first()).toBeVisible({timeout:15000});
  if(await resume.isVisible().catch(()=>false))await resume.tap();
  await expect(page.locator('.bh-bake-navigator-trigger').first()).toBeVisible({timeout:15000});

@@ -1,5 +1,6 @@
 // Round 61h: storage cleared → the one-time pointers seeded as seen again (bh_pointers_v1), as the config does.
 const {test,expect}=require('../../.ci-tools/node_modules/@playwright/test');
+const {HOME_RESUME}=require('./home-entry.cjs'); // round 94: the brown card or Continue planning, not Resume →
 const fs=require('node:fs'),path=require('node:path');
 
 // 18 Nov 2026 retention round 3, Priya: London 19 °C, fridge 5 °C, starter in the fridge fed 4–5 days ago 1:1:1,
@@ -21,7 +22,7 @@ async function open(page,at){
  await page.addInitScript(([s])=>{if(sessionStorage.getItem('r3-seeded'))return;sessionStorage.setItem('r3-seeded','1');localStorage.clear();localStorage.setItem('bh_pointers_v1','all');for(const k in s)localStorage.setItem(k,s[k]);},[storage]);
  await page.goto('/');
  // One bake under way: home keeps the single Resume card.
- await page.getByRole('button',{name:'Resume →',exact:true}).tap();
+ await page.locator(HOME_RESUME).tap();
  await page.locator('.bh-bake-navigator-trigger').tap();
  await page.getByRole('navigation',{name:'Your bake',exact:true}).getByRole('button').filter({has:page.getByText('Recipe',{exact:true})}).tap();
 }

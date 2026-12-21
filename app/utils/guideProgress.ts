@@ -146,8 +146,24 @@ export function rowStep(steps: readonly ClockStep[], now: number): { step: numbe
 
 /** Round 77 (B): home's question for a missed step the plan depends on; `short` where the full one does not fit one line
  *  ("Poolish made?" / « Poolish préparé ? »). */
-export function missedStepQuestion(ask: 'poolish' | 'biga' | 'feed', fr: boolean, short = false): string {
+export function missedStepQuestion(ask: 'poolish' | 'biga' | 'feed' | 'mix', fr: boolean, short = false): string {
+  // Round 94: home asks about a late, unrecorded mix as Preparation does ("Have you mixed the dough?").
+  if (ask === 'mix') return short ? (fr ? 'Pâte pétrie\u00a0?' : 'Dough mixed?') : (fr ? 'Avez-vous pétri la pâte\u00a0?' : 'Did you mix the dough?');
   if (short) return ask === 'feed' ? (fr ? 'Levain rafraîchi\u00a0?' : 'Starter fed?') : ask === 'biga' ? (fr ? 'Biga préparée\u00a0?' : 'Biga made?') : (fr ? 'Poolish préparé\u00a0?' : 'Poolish made?');
   if (ask === 'feed') return fr ? 'Avez-vous rafraîchi le levain\u00a0?' : 'Did you feed the starter?';
   return fr ? `Avez-vous préparé ${ask === 'biga' ? 'la biga' : 'le poolish'}\u00a0?` : `Did you make the ${ask}?`;
+}
+
+/** Round 94 (home, owner design "A clear way back into the bake"): Start Dough is late and unrecorded when its time has
+ *  passed by more than `lateMs` (RECORDED_ON_PLAN_MS, when Preparation's own "Have you mixed the dough?" appears), it is
+ *  not ticked, nothing after it is ticked, and the guide's clock is still on it: no later step's time has come, a wait
+ *  included (round 26 B1.3: Preparation's question goes once the clock is on a later step; the folds inside the rise are
+ *  not steps of their own). The caller adds what the session recorded (a mix record). Never a gate. */
+export function missedMixStep(steps: readonly ClockStep[], now: number, lateMs = 15 * 60000): ClockStep | null {
+  const sorted = [...steps].sort((a, b) => a.at - b.at || a.step - b.step);
+  const mix = sorted.find(s => s.mix);
+  if (!mix || mix.done || now - mix.at <= lateMs) return null;
+  if (sorted.some(o => o.done && o.at >= mix.at && o.step !== mix.step)) return null;
+  if (sorted.some(o => o.at > mix.at + 60000 && o.at <= now)) return null;
+  return mix;
 }

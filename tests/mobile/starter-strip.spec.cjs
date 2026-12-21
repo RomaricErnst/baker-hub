@@ -1,5 +1,6 @@
 // Round 61h: storage cleared → the one-time pointers seeded as seen again (bh_pointers_v1), as the config does.
 const {test,expect}=require('../../.ci-tools/node_modules/@playwright/test');
+const {HOME_RESUME}=require('./home-entry.cjs'); // round 94: the brown card or Continue planning, not Resume →
 const fs=require('node:fs'),path=require('node:path');
 
 // Round 64 (owner): the Recipe shows Key times; the Bake Line, its starter lane and the "Starter ready 4–7pm" line under
@@ -17,7 +18,7 @@ async function openRecipe(page,fr){
  await page.route('http://127.0.0.1:54321/**',r=>r.fulfill({status:401,contentType:'application/json',body:'{}'}));
  await page.addInitScript(([s])=>{if(sessionStorage.getItem('strip-seeded'))return;sessionStorage.setItem('strip-seeded','1');localStorage.clear();localStorage.setItem('bh_pointers_v1','all');for(const k in s)localStorage.setItem(k,s[k]);},[storage]);
  await page.goto(fr?'/fr':'/');
- await page.getByRole('button',{name:fr?'Reprendre →':'Resume →',exact:true}).tap();
+ await page.locator(HOME_RESUME).tap();
  await page.locator('.bh-bake-navigator-trigger').tap();
  await page.getByRole('navigation',{name:fr?'Votre fournée':'Your bake',exact:true}).getByRole('button').filter({has:page.getByText(fr?'Recette':'Recipe',{exact:true})}).tap();
  const plan=page.locator('[data-recipe-plan]:visible');

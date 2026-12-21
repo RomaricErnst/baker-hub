@@ -28,7 +28,7 @@ import { pushProfile, pullAndMergeProfile } from '../lib/supabase/profileSync';
 import OpeningChoices from '../components/OpeningChoices';
 import StylePicker, { StylePhotoPreload } from '../components/StylePicker';
 import BakeNavigator, {type BakeStepLink} from '../components/BakeNavigator';
-import { bakeWhat, bakeHeadline, recipeSummaryLine, bakeCount } from '../utils/bakeHeadline';
+import { bakeHeadline, recipeSummaryLine, bakeCount } from '../utils/bakeHeadline';
 import BakeTypeChooser from '../components/BakeTypeChooser';
 import {getServingTimeEstimate, breadCoolingRange, SERVED_WARM_BREADS, breadSliceMinutes, breadReadyLine, breadReadyShort, breadReadyShortest} from '../utils/servingTime';
 import FitLine, { ShrinkMiddle } from '../components/FitLine';
@@ -83,10 +83,10 @@ import { getPrefPeakH_RT, getPrefOptH, getStarterFridgeWarmupH } from '../compon
 import { starterStripModel } from '../components/StarterStrip';
 import { readyLabel } from '../utils/peakTime';
 import { peakClock } from '../utils/peakTime';
-import { buildBakeLine, nowState, snapshotModel, lineRows } from '../utils/bakeLine';
+import { buildBakeLine, nowState, lineRows } from '../utils/bakeLine';
 import { planSpansDays, keyRowLabelVariants, batchFoldName } from '../utils/planKeySteps';
 import OnboardingPointers from '../components/OnboardingPointers';
-import { BakeLineMini, BakeLineStrip, stripShown } from '../components/BakeLine';
+import { BakeLineStrip, stripShown } from '../components/BakeLine';
 import YeastHelper from '../components/YeastHelper';
 const PizzaParty = dynamic(() => import('../components/PizzaParty'), { ssr: false });
 const SandwichParty = dynamic(() => import('../components/SandwichParty'), { ssr: false });
@@ -102,9 +102,9 @@ import { flourShoppingName } from '../lib/flourGuidance';
 import { prefersBroiler } from '../utils/ovenWords';
 import { clockMark, missedStepQuestion } from '../utils/guideProgress';
 import { ovenBusyMinutes, bakeEndAt, ovenClash, nextFreeOvenShift, ovenBusyClause, ovenUseEnd, ovenFreeAt, ovenTakenAt, type OvenUse } from '../utils/ovenWindow';
-import { listJournal, recordGeneratedBake, refreshCurrentJournalSnapshot, forgetCurrentJournalBake, setCurrentJournalId, currentJournalId, getJournalEntry, dueJournalEntry, liveJournalBakes, mergeSharedJarRows, homeJournalRows, guidePlanSnapshot, journalDueStep, journalBakeFinished, type JournalEntry, type LiveJournalBake } from '../lib/localJournal';
+import { listJournal, recordGeneratedBake, refreshCurrentJournalSnapshot, forgetCurrentJournalBake, setCurrentJournalId, currentJournalId, getJournalEntry, liveJournalBakes, liveBakeRows, mergeSharedJarRows, homeLayout, journalBakeOver, sessionJournalEntry, guidePlanSnapshot, journalBakeFinished, type JournalEntry, type LiveJournalBake, type HomeLayout } from '../lib/localJournal';
 import { deleteJournalPhotos } from '../lib/journalPhotos';
-import { archiveLocalBake, preservePreviousBake, acceptCurrentSessionStorage, clearSession, loadSession, saveSession, serializeStarterEvents, restoreStarterEvents, normalizeMixingBatches, normalizeFlourTarget, stashAuthIntent, readAuthIntent, clearAuthIntent, type SessionData } from '../lib/session';
+import { archiveLocalBake, setDraftHiddenFromHome, preservePreviousBake, acceptCurrentSessionStorage, clearSession, loadSession, saveSession, serializeStarterEvents, restoreStarterEvents, normalizeMixingBatches, normalizeFlourTarget, stashAuthIntent, readAuthIntent, clearAuthIntent, type SessionData } from '../lib/session';
 import { upsertBakeEvent } from '../lib/supabase/saveBakeEvent';
 import { bakeEventTitle, type BakeEvent } from '../lib/supabase/fetchBakeEvents';
 import { useSessionSave, hasSessionWork } from '../hooks/useSessionSave';
@@ -1127,6 +1127,9 @@ const FASTER_BREAD = ['ciabatta', 'fougasse', 'focaccia'];
 /** Round 66: no other sourdough bake's feed to share (rule B). */
 const NO_JAR_FEEDS: JarFeed[] = [];
 
+/** Round 94: home's id for a draft's generated recipe that has no journal entry. */
+const DRAFT_SESSION_ID = 'draft-session';
+
 export default function Home() {
   const t = useTranslations();
   const locale = useLocale();
@@ -1836,27 +1839,22 @@ export default function Home() {
   //
   // Hold the session until the baker resumes it or starts a recoverable new bake.
   const [pendingSession, setPendingSession] = useState<SessionData | null>(null);
-  const [dueEntry, setDueEntry] = useState<JournalEntry | null>(null);
   // Home: one row per bake under way, the most pressing first (17 Nov 2026 retention round 2).
   const [liveBakes, setLiveBakes] = useState<LiveJournalBake[]>([]);
-  // Planned bakes not shown on home (round 18, H1): "2 more planned · My bakes".
-  const [hiddenBakes, setHiddenBakes] = useState(0);
+  // Round 94 (owner design "A clear way back into the bake"): home, top to bottom (`homeLayout`).
+  const [homePlan, setHomePlan] = useState<HomeLayout | null>(null);
   const [libraryRequest, setLibraryRequest] = useState(0);
   // A bake removed from its sheet: "Removed · Undo" where its row was, until the next navigation (round 18, H3).
   const journalRemoval = useSyncExternalStore(subscribeJournalRemoval, pendingJournalRemoval, () => null);
   const [removedRowIndex, setRemovedRowIndex] = useState(0);
-  // Rows only with two or more bakes under way: one bake keeps the single Resume card, so the app looks exactly
-  // as a single-bake app for a baker who never runs two (18 Nov 2026 retention round 3, owner's rule B).
-  const showLiveRows = liveBakes.length > 0;
-  const homeHasBake = showLiveRows || (showWelcomeBack && !!pendingSession);
-  // A setup not finished yet sits under the bakes under way, so it is not lost behind them.
-  const pendingSetupRow = showLiveRows && !!pendingSession && !pendingSession.recipeGenerated && !!pendingSession.styleKey;
+  // Round 94: one bake or several, home leads with the most urgent step (the single Resume card is gone); anything
+  // above the family cards turns their heading into "Start a new bake".
+  const homeHasBake = !!homePlan && (!!homePlan.primary || !!homePlan.again || homePlan.draft || homePlan.more > 0);
   // A bake that is over (baked, or three hours past its time) is offered again, not resumed.
   // Round 61 (item 4): the bake's journal entry rated, or every step ticked, is over too (home read "Now: Bake the pizzas"
   // after the rating); its rating shows on the card.
   const pendingJournal = (() => { if (!pendingSession?.recipeGenerated) return null; try { const id = currentJournalId(); return id ? getJournalEntry(id) : null; } catch { return null; } })();
   const pendingOver = !!pendingSession?.recipeGenerated && (!!pendingSession.bakedDone || (!!pendingSession.eatTime && +new Date(pendingSession.eatTime) + 3 * 3600000 < Date.now()) || (!!pendingJournal && journalBakeFinished(pendingJournal)));
-  const pendingFinished = !dueEntry && pendingOver;
   const [localSaveConflict, setLocalSaveConflict] = useState(false);
   useEffect(() => {
     const conflict = () => setLocalSaveConflict(true);
@@ -1903,8 +1901,6 @@ export default function Home() {
       return;
     }
     setPendingSession(session);
-    // Another bake has the step that is due: the banner offers that one (17 Nov retention review).
-    try { const due = dueJournalEntry(); setDueEntry(due && due.id !== currentJournalId() ? due : null); } catch {}
     // After the bake: reopening within the evening goes straight to "How did it turn out?"; once the bake
     // is half a day past it is over, and home offers it again rather than reopening its last screen.
     const now = Date.now(), eatAt = session.eatTime ? +new Date(session.eatTime) : null;
@@ -3738,6 +3734,129 @@ export default function Home() {
     openDestination('recipe');
   }
 
+  // Round 94 (owner design "A clear way back into the bake", 21 Dec 2026): home leads with the next timed step. One brown
+  // card (the most urgent bake: a late key step asked first), a plain row for each other bake due now or within 12 h,
+  // "My bakes · N more scheduled", "Continue planning" for the draft; after the bake, "Bake again" and "Rate your last
+  // bake". No mini timeline (it lives in Preparation), no Rate rows (ratings live in My bakes).
+  function openHomeBake(row: LiveJournalBake) {
+    // The step the card names, in Preparation (round 69's row rule); a bake whose guide never saved its steps opens by
+    // the clock, as Resume did (its step was read from the plan's timeline, and a missed key step is the guide's to find).
+    answerWelcomeBack(); resumeToNow.current = true; rowOpensStep.current = row.fromGuide ? row.at : false; landOnOpenStep();
+    // The bake already in this browser's draft resumes from it (it may be a second ahead of its entry).
+    if ((row.entry.id === currentJournalId() || row.entry.id === DRAFT_SESSION_ID) && pendingSession?.recipeGenerated) { const own = loadSession(); acceptCurrentSessionStorage(); if (own) { applySession(own); return; } }
+    void openJournalEntry(row.entry, false);
+  }
+  function continueDraft() {
+    const own = loadSession(); acceptCurrentSessionStorage(); answerWelcomeBack();
+    if (!own) return;
+    // The draft as it was left; a bake time that has passed is asked again, every other choice kept (round 94).
+    const passed = !!own.eatTime && +new Date(own.eatTime) < Date.now();
+    applySession(own);
+    if (passed) { const custom = own.tab === 'custom'; setBakeTimeQuestion(true); openSetupStep(custom ? 9 : 7, custom); }
+    else scrollToStepTop();
+  }
+  function againHome(entry: JournalEntry) {
+    if (entry.id === DRAFT_SESSION_ID || (pendingSession?.recipeGenerated && entry.id === currentJournalId())) { bakePendingAgain(); return; }
+    answerWelcomeBack();
+    void openJournalEntry(entry, true);
+  }
+  function renderHome() {
+    const plan = homePlan;
+    if (!plan || !homeHasBake) return journalRemoval ? <div style={{margin:'0 0 14px'}}><RemovedUndo entry={journalRemoval.entry} onUndo={undoRemovedBake}/></div> : null;
+    const now = Date.now();
+    const nameOf = (entry: JournalEntry) => journalTitle(entry, locale);
+    const shown = [plan.primary, ...plan.soon].filter((row): row is LiveJournalBake => !!row);
+    const homeEntries = shown.flatMap(other => [other.entry, ...(other.jarWith ?? [])]);
+    // One name per bake (round 6, A6); a jar row names both bakes (round 8, S6), the same name once (round 9, N).
+    const parts = (row: LiveJournalBake) => {
+      const jarEntries = [row.entry, ...(row.jarWith ?? [])];
+      const name = jarRowName(jarEntries.map(nameOf), locale);
+      // Two bakes of the same name: the bake day tells them apart (round 9, S7), then their order (round 77, C).
+      const day = jarEntries.length > 1 ? '' : twinBakeWhen(row.entry.eatTime, homeEntries.filter(other => other.id !== row.entry.id && nameOf(other) === nameOf(row.entry)).map(other => other.eatTime), locale);
+      const count = jarEntries.length > 1 ? '' : bakeCount(row.entry.bakeType, row.entry.styleKey, row.entry.numItems, fr);
+      const twin = (() => {
+        if (jarEntries.length > 1 || row.entry.eatTime == null) return '';
+        const group = homeEntries.filter(other => (other.id === row.entry.id || nameOf(other) === nameOf(row.entry) && other.eatTime === row.entry.eatTime && bakeCount(other.bakeType, other.styleKey, other.numItems, fr) === count))
+          .filter((other, i, all) => all.findIndex(o => o.id === other.id) === i)
+          .sort((a, b) => (a.createdAt ?? Infinity) - (b.createdAt ?? Infinity) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+        return group.length > 1 ? twinOrderWord(group.findIndex(other => other.id === row.entry.id), group.length, fr) : '';
+      })();
+      return { name: [day && day[0].toUpperCase() + day.slice(1), name].filter(Boolean).join(' · '), tail: [count, twin].filter(Boolean).join(' · '), twin };
+    };
+    // The time first: today's clock alone, another day with its weekday ("Wed 8:00am" / « mer. 8h00 »), a week on its date.
+    const whenOf = (ms: number) => {
+      const at = new Date(roundToQuarter(new Date(ms)));
+      return +at - now > 6 * 86400000 ? formatTime(at, locale) : at.toDateString() === new Date(now).toDateString() ? formatClock(at, locale) : dayClock(at, locale);
+    };
+    // A bake saved without its steps is named by the plan's own moment: the preferment, the mix or the bake.
+    const stepOf = (row: LiveJournalBake) => {
+      if (row.label) return barStepTitle(row.label);
+      const s = row.entry.session as { startTime?: unknown; prefermentType?: unknown };
+      const start = s.startTime == null ? null : +new Date(s.startTime as number);
+      if (row.at === row.entry.eatTime) return fr ? 'Cuisson' : 'Bake';
+      if (start != null && row.at < start) return s.prefermentType === 'biga' ? (fr ? 'Préparer la biga' : 'Make Biga') : (fr ? 'Préparer le poolish' : 'Make Poolish');
+      return fr ? 'Pétrir' : 'Start Dough';
+    };
+    const lead = (row: LiveJournalBake, short = false) => row.ask ? missedStepQuestion(row.ask, fr, short)
+      : `${row.current && row.at <= now ? (fr ? 'Maintenant' : 'Now') : whenOf(row.at)} · ${stepOf(row)}`;
+    const dueLine = (row: LiveJournalBake) => {
+      const at = new Date(roundToQuarter(new Date(row.at)));
+      const today = at.toDateString() === new Date(now).toDateString();
+      return fr ? `${row.ask === 'biga' ? 'prévue' : 'prévu'} ${today ? `à ${formatClock(at, locale)}` : dayClock(at, locale)}` : `due ${today ? `at ${formatClock(at, locale)}` : dayClock(at, locale)}`;
+    };
+    const p = plan.primary;
+    const pp = p ? parts(p) : null;
+    const removal = journalRemoval ? <RemovedUndo key="removed" entry={journalRemoval.entry} onUndo={undoRemovedBake}/> : null;
+    type Row = { key: string; kind: string; lead: string; tail: string; onClick: () => void; attrs?: Record<string, string | undefined> };
+    const rows: Row[] = [];
+    for (const row of plan.soon) {
+      const n = parts(row);
+      // The bake's name on the right; twins keep their order word ("· second").
+      rows.push({ key: row.entry.id, kind: 'soon', lead: lead(row, true), tail: [n.name, n.twin].filter(Boolean).join(' · '), onClick: () => openHomeBake(row),
+        attrs: { 'data-live-bake': row.entry.id, 'data-live-jar': row.jarWith?.length ? row.jarWith.map(entry => entry.id).join(' ') : undefined, 'data-live-ask': row.ask } });
+    }
+    if (plan.again) rows.push({ key: 'again', kind: 'again', lead: fr ? 'Refaire' : 'Bake again', tail: nameOf(plan.again), onClick: () => againHome(plan.again!), attrs: { 'data-live-again': '' } });
+    const myBakes = fr ? 'Mes fournées' : 'My bakes';
+    if (plan.more > 0) rows.push({ key: 'more', kind: 'more', lead: myBakes, tail: fr ? `${plan.more} ${plan.more > 1 ? 'autres prévues' : 'autre prévue'}` : `${plan.more} more scheduled`, onClick: () => setLibraryRequest(n => n + 1), attrs: { 'data-home-more': '' } });
+    else if (plan.rateLast && plan.again) { const id = plan.again.id; rows.push({ key: 'rate', kind: 'rate', lead: myBakes, tail: fr ? 'Notez votre dernière fournée' : 'Rate your last bake', onClick: () => setJournalEntryRequest({ id, n: Date.now() }) }); }
+    else if (plan.myBakes) rows.push({ key: 'mybakes', kind: 'mybakes', lead: myBakes, tail: '', onClick: () => setLibraryRequest(n => n + 1) });
+    const draftName = pendingSession && plan.draft ? (pendingSession.bakeName?.trim() || (pendingSession.styleKey ? styleDisplayName(pendingSession.styleKey as StyleKey) : pendingSession.bakeType === 'pizza' ? 'Pizza' : (fr ? 'Pain et repas' : 'Bread & meals'))) : '';
+    const continueLabel = fr ? 'Reprendre mes choix' : 'Continue planning';
+    // The draft alone under the card is its own outlined card, two lines (the design's page 1 and "Only a draft").
+    const draftCard = plan.draft && !rows.length;
+    if (plan.draft && !draftCard) rows.push({ key: 'draft', kind: 'draft', lead: continueLabel, tail: draftName, onClick: continueDraft, attrs: { 'data-live-setup': '' } });
+    return <nav data-home-bakes data-live-bakes={p ? '' : undefined} aria-label={fr ? 'Vos fournées' : 'Your bakes'} className="bh-home-bakes">
+      {removal && removedRowIndex === 0 && removal}
+      {p && pp && <div className="bh-home-primary">
+        <button type="button" data-home-primary data-live-bake={p.entry.id} data-live-jar={p.jarWith?.length ? p.jarWith.map(entry => entry.id).join(' ') : undefined} data-live-ask={p.ask}
+          aria-label={[lead(p), pp.name, ...(p.ask ? [dueLine(p)] : pp.tail ? [pp.tail] : [])].join(' · ')}
+          style={{...NEXT_CTA, flex: '1 1 auto', width: 'auto', minWidth: 0, minHeight: 60, padding: '10px 14px 10px 16px', display: 'flex', alignItems: 'center', gap: 10, textAlign: 'left', whiteSpace: 'normal', lineHeight: 1.3}}
+          onClick={() => openHomeBake(p)}>
+          <span style={{flex: '1 1 auto', minWidth: 0, display: 'block'}}>
+            <span data-home-step style={{display: 'block', fontSize: 16, fontWeight: 700}}>{lead(p)}</span>
+            <span className="bh-one-line" data-home-name style={{display: 'block', fontSize: 14, fontWeight: 400, opacity: 0.92}}>{p.ask ? <ShrinkMiddle middle={pp.name} tail={` · ${dueLine(p)}`}/> : pp.tail ? <ShrinkMiddle middle={pp.name} tail={` · ${pp.tail}`}/> : pp.name}</span>
+          </span>
+          <span aria-hidden="true" style={{flex: '0 0 auto', fontSize: 18}}>→</span>
+        </button>
+        {p.entry.id !== DRAFT_SESSION_ID && <button type="button" data-live-more={p.entry.id} aria-label={fr ? `Options pour ${nameOf(p.entry)}` : `Options for ${nameOf(p.entry)}`} onClick={() => setJournalEntryRequest({ id: p.entry.id, n: Date.now() })}
+          style={{flex: '0 0 44px', minWidth: 44, minHeight: 48, padding: 0, border: 'none', background: 'transparent', color: 'var(--smoke)', font: 'inherit', fontSize: 20, lineHeight: 1, cursor: 'pointer'}}><span aria-hidden="true">⋯</span></button>}
+      </div>}
+      {removal && removedRowIndex !== 0 && removal}
+      {rows.length > 0 && <div className="bh-home-rows" data-home-rows>
+        {rows.map(row => <button key={row.key} type="button" className="bh-home-row" data-home-row={row.kind} {...row.attrs} aria-label={[row.lead, row.tail].filter(Boolean).join(' · ')} onClick={row.onClick}>
+          <span className="bh-home-row-lead" data-row-lead>{row.lead}</span>
+          <span className="bh-home-row-tail">{row.tail && <span className="bh-home-row-name">{row.tail}</span>}<span aria-hidden="true">→</span></span>
+        </button>)}
+      </div>}
+      {draftCard && <button type="button" className="bh-home-draft" data-home-row="draft" data-live-setup aria-label={`${continueLabel} · ${draftName}`} onClick={continueDraft}>
+        <span style={{flex: '1 1 auto', minWidth: 0, display: 'block'}}>
+          <span data-row-lead style={{display: 'block', fontWeight: 600, color: 'var(--terra)'}}>{continueLabel}</span>
+          <span className="bh-one-line" style={{display: 'block', fontSize: 15, color: 'var(--char)'}}>{draftName}</span>
+        </span>
+        <span aria-hidden="true" style={{flex: '0 0 auto', color: 'var(--terra)'}}>→</span>
+      </button>}
+    </nav>;
+  }
   useEffect(()=>{ if(destination!=='protocol') setPrepFromRecipe(false); },[destination]);
   // ── Handlers ──────────────────────────────
   const [showProductHome,setShowProductHome]=useState(false);
@@ -3748,19 +3867,29 @@ export default function Home() {
   useEffect(() => {
     if (!homeShown) return;
     try {
-      const rows = liveJournalBakes(Date.now(), locale);
-      const draftShown = !!pendingSession?.recipeGenerated || (!!bakeType && recipeGenerated);
-      // The bakes under way and the newest plan; older plans wait in My bakes (round 18, H1). With one bake
-      // (owner's rule B) nothing changes.
-      const home = homeJournalRows(rows, Date.now());
-      setHiddenBakes(home.hidden);
+      const now = Date.now();
+      const entries = listJournal(), ownId = currentJournalId();
+      let rows = liveBakeRows(entries, now, locale).filter(row => !row.rate);
+      let over = entries.filter(entry => journalBakeOver(entry, now));
+      // A draft's recipe with no journal entry reads as one (round 94), so it has its card too.
+      if (pendingSession?.recipeGenerated && !entries.some(entry => entry.id === ownId)) {
+        const own = sessionJournalEntry(pendingSession, ownId ?? DRAFT_SESSION_ID);
+        if (pendingOver) over = [...over, own]; else rows = [...rows, ...liveBakeRows([own], now, locale).filter(row => !row.rate)];
+      }
+      // The bake open in this page, back on the family cards (‹ Previous, round 28 B1), is not offered as another bake
+      // when it is the only one (owner's rule B).
+      if (bakeType && recipeGenerated && rows.length === 1 && rows[0].entry.id === ownId) rows = [];
       // Two bakes on one jar: one row for the jar's step (round 8, S6); with one bake the rows are unchanged.
-      // Round 52 (8, Edinburgh, Singapore): a bake that is over and unrated is its rate row even alone (A7), never the
-      // single card's "Now: Bake the pizzas · since 6:30pm" hours later.
-      setLiveBakes(rows.length === 1 && !rows[0].rate && rows[0].entry.id === currentJournalId() && draftShown ? [] : mergeSharedJarRows(home.rows, Date.now(), locale));
+      rows = mergeSharedJarRows(rows, now, locale);
+      const draft = !!pendingSession && !pendingSession.recipeGenerated && !!pendingSession.bakeType && !pendingSession.hiddenFromHome;
+      const plan = homeLayout({ rows, over, draft, journalSize: entries.length, now });
+      // A finished draft not in the journal is offered again, never rated here (it has no entry to rate).
+      if (plan.again?.id === DRAFT_SESSION_ID) plan.rateLast = false;
+      setHomePlan(plan);
+      setLiveBakes(plan.primary ? [plan.primary, ...plan.soon] : []);
     } catch {}
   // journalRemoval: a removal or an Undo changes the rows (the sheet's delete left them stale).
-  }, [homeShown, locale, pendingSession, bakeType, recipeGenerated, journalId, journalRemoval]);
+  }, [homeShown, locale, pendingSession, pendingOver, bakeType, recipeGenerated, journalId, journalRemoval]);
   // Leaving home, or another section, ends Undo (round 18, H3).
   const removalMovedPage = useRef(false);
   useEffect(() => { noteJournalNavigation('page', `${homeShown ? 'home' : 'bake'}:${destination}:${activeTab}`, removalMovedPage.current); removalMovedPage.current = false; }, [homeShown, destination, activeTab]);
@@ -3769,7 +3898,6 @@ export default function Home() {
     const removal = pendingJournalRemoval();
     if (!removal || removal.entry.id !== id) return;
     setRemovedRowIndex(Math.max(0, liveBakes.findIndex(row => row.entry.id === id || !!row.jarWith?.some(entry => entry.id === id))));
-    if (dueEntry?.id === id) setDueEntry(null);
     if (!removal.session) return;
     removalMovedPage.current = true; window.setTimeout(() => { removalMovedPage.current = false; }, 0);
     if (bakeType) startOver(); else { clearSession(); setPendingSession(null); }
@@ -7147,6 +7275,8 @@ export default function Home() {
           onLogo={bakeType && !showProductHome ? () => { saveSession(buildSessionPayload()); try { sessionStorage.removeItem('bh_locale_resume'); } catch {} window.location.assign(fr ? '/fr' : '/'); } : undefined}
           onContinueBake={() => { setShowProductHome(false); setShowWelcomeBack(false); if(pendingSession) { applySession(pendingSession); setPendingSession(null); } }}
           hasCurrentBake={!!bakeType || !!pendingSession}
+          homeDraft={pendingSession && !pendingSession.recipeGenerated && pendingSession.bakeType ? { name: pendingSession.bakeName?.trim() || (pendingSession.styleKey ? styleDisplayName(pendingSession.styleKey as StyleKey) : pendingSession.bakeType === 'pizza' ? 'Pizza' : (fr ? 'Pain et repas' : 'Bread & meals')), hidden: !!pendingSession.hiddenFromHome } : null}
+          onDraftOnHome={shown => { const s = setDraftHiddenFromHome(!shown); if (s) setPendingSession(s); }}
           onOpenLocalBake={openLocalBake}
           onResumeBakeEvent={(event: BakeEvent) => { void restoreFromBakeEvent(event).then(ok => { if (ok) forgetCurrentJournalBake(); }); }}
           onRebakeBakeEvent={(event: BakeEvent) => { void restoreFromBakeEvent(event, { rebake: true }).then(ok => { if (ok) forgetCurrentJournalBake(); }); }}
@@ -7233,187 +7363,7 @@ export default function Home() {
           onUndo={()=>{setMixExecution(undefined);setExecutionClash(false);saveSession(buildSessionPayload({mixExecution:undefined,executionClash:false}));}}
         />}
 
-        {/* ── Nav #6: welcome-back inline banner (was a fixed toast that
-             covered tap targets above the bottom nav) ── */}
-        {/* Several bakes under way: one compact row each, the most pressing first, each opening its bake at the
-            step that is due (17 Nov 2026 retention round 2: one card offered only the bake already baked). */}
-        {homeShown && destination === 'batch' && journalRemoval && !showLiveRows && <div style={{margin:'0 0 14px'}}><RemovedUndo entry={journalRemoval.entry} onUndo={undoRemovedBake}/></div>}
-        {homeShown && destination === 'batch' && showLiveRows && <nav data-live-bakes aria-label={fr ? 'Fournées en cours' : 'Bakes under way'} style={{display:'flex',flexDirection:'column',gap:6,margin:'0 0 4px'}}>
-          {liveBakes.flatMap((row, index) => {
-            // One name per bake: the Recipe's title ("Pizza night", "Baguettes"), as the rating sheet (20 Nov 2026 round 6).
-            const nameOf = (entry: JournalEntry) => journalTitle(entry, locale);
-            // A row for the shared jar names both bakes (round 8, S6); two of the same name read once, "· both bakes" (round 9, N).
-            const jarEntries = [row.entry, ...(row.jarWith ?? [])];
-            const name = jarRowName(jarEntries.map(nameOf), locale);
-            // Two bakes of the same name: the bake day tells them apart ("Sam. · Baguette · …", 18 Nov 2026 retention round 4),
-            // and the bake time too when they bake the same day ("Sat 8:30pm · Pizza night · …", round 9, S7). Every
-            // bake on home counts, those named inside a jar row included.
-            const homeEntries = liveBakes.flatMap(other => [other.entry, ...(other.jarWith ?? [])]);
-            const day = jarEntries.length > 1 ? '' : twinBakeWhen(row.entry.eatTime, homeEntries.filter(other => other.id !== row.entry.id && nameOf(other) === nameOf(row.entry)).map(other => other.eatTime), locale);
-            const at = new Date(roundToQuarter(new Date(row.at)));
-            // The step's own time beside its name (18 Nov 2026 retention round 3).
-            // Round 71 (owner): with its day, today included ("Thu 4:30pm  Start Dough").
-            const when = row.rate || row.ask ? '' : !row.label || +at - Date.now() > 6 * 86400000 ? formatTime(at, locale) : dayClock(at, locale);
-            // Baked and not rated: the row's action is the rating (20 Nov 2026 round 6, Thomas).
-            // Round 67 (13): two lines, the bake (its name, the baker's own kept as typed, and the quantity: "Pizza night · 2
-            // trays") then what comes next, short, with its day and time ("Start Dough · Wed 1:30pm" / « Pétrir · mer. 13h30 »).
-            // Round 69 (0, owner): the quantity is always said ("Wed 7:30pm · Roman tray pizza · 2 trays"); at 320 px the
-            // weekday goes before the quantity does ("7:30pm · Roman tray pizza · 2 trays"), then the name shortens.
-            const count = jarEntries.length > 1 ? '' : bakeCount(row.entry.bakeType, row.entry.styleKey, row.entry.numItems, fr);
-            const Day = day && day[0].toUpperCase() + day.slice(1);
-            // Round 77 (C): the same name, bake time and quantity: their order tells them apart ("· first", « · première »).
-            const twinWord = (() => {
-              if (jarEntries.length > 1 || row.entry.eatTime == null) return '';
-              const group = homeEntries.filter(other => (other.id === row.entry.id || nameOf(other) === nameOf(row.entry) && other.eatTime === row.entry.eatTime && bakeCount(other.bakeType, other.styleKey, other.numItems, fr) === count))
-                .filter((other, i, all) => all.findIndex(o => o.id === other.id) === i)
-                .sort((a, b) => (a.createdAt ?? Infinity) - (b.createdAt ?? Infinity) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
-              return group.length > 1 ? twinOrderWord(group.findIndex(other => other.id === row.entry.id), group.length, fr) : '';
-            })();
-            const text = [Day, name, count, twinWord].filter(Boolean).join(' · ');
-            // A day alone (bakes on different days) is what tells them apart: it stays, and the name shortens.
-            const clock = Day && /\d/.test(Day) ? Day.replace(/^\S+\s+/, '') : Day;
-            const lineVariants = [text, ...(clock && clock !== Day ? [[clock, name, count, twinWord].filter(Boolean).join(' · ')] : []),
-              // Inline, not flex (combo4 CI, WebKit 320 FR): flex items read as separate lines, so the row's text lost
-              // "Ma teglia du mercredi · 2 plaques" as one phrase. The name shortens with an ellipsis in the room measured
-              // between the time and the quantity (ShrinkMiddle); the quantity always follows it whole.
-              count ? <ShrinkMiddle key="short" lead={clock ? `${clock} · ` : undefined} middle={name} tail={` · ${[count, twinWord].filter(Boolean).join(' · ')}`}/> : <span key="short">{[clock, name].filter(Boolean).join(' · ')}</span>];
-            // Round 77 (B): a missed step the plan depends on is asked about, in place of the time and the step.
-            const next = row.rate ? (fr ? 'Noter' : 'Rate') : row.ask ? missedStepQuestion(row.ask, fr) : row.label ? barStepTitle(row.label) : '';
-            // The name and step may shorten; the time never does (320–390 px, 18 Nov 2026 retention round 4).
-            const removedHere = journalRemoval && index === removedRowIndex ? [<RemovedUndo key="removed" entry={journalRemoval.entry} onUndo={undoRemovedBake}/>] : [];
-            // A quiet "⋯" opens the bake's sheet (Resume / Bake again / Delete), round 18, H3.
-            const rowName = jarEntries.length > 1 ? nameOf(row.entry) : name;
-            // Round 44 (owner A): a mini line per bake, drawn only from the plan saved with it (the guide's :plan snapshot);
-            // a bake without one gets none, and nothing is rebuilt from its session. Rows show only with two bakes (rule B).
-            // Round 65 (review 07): the mini line on the lead (first) row only; the others name their next step and time.
-            const snap = row.rate || index > 0 ? null : (()=>{const plan=guidePlanSnapshot(row.entry.id,locale);return plan?snapshotModel(plan.steps,locale):null;})();
-            const rowLine = snap ? <div aria-hidden="true" data-live-line={row.entry.id} style={{padding:'2px 48px 0 6px'}}><BakeLineMini model={snap.model} compress now={Date.now()} done={snap.done} merge/></div> : null;
-            return [...removedHere, <div key={row.entry.id} style={{display:'flex',flexDirection:'column',minWidth:0}}><div style={{display:'flex',alignItems:'stretch',gap:4,minWidth:0}}><button type="button" data-live-bake={row.entry.id} data-live-jar={row.jarWith?.length ? row.jarWith.map(entry => entry.id).join(' ') : undefined} aria-label={`${[text, row.rate ? next : row.label].filter(Boolean).join(' · ')} ${when}`.trim()}
-              // The first row is the one filled button, at the other rows' type size and weight (round 18: 16/700 clipped "Start Do…").
-              style={{...(index === 0 ? {...NEXT_CTA, padding: SECONDARY_CTA.padding, fontSize: SECONDARY_CTA.fontSize, fontWeight: SECONDARY_CTA.fontWeight} : SECONDARY_CTA), flex: '1 1 auto', width: 'auto', minHeight: 48, display: 'flex', alignItems: 'center', gap: 6, whiteSpace: 'normal', minWidth: 0, textAlign: 'left', lineHeight: 1.3}}
-              data-live-rate={row.rate ? true : undefined}
-              onClick={() => {
-                if (row.rate) { setJournalEntryRequest({ id: row.entry.id, n: Date.now() }); return; }
-                answerWelcomeBack(); resumeToNow.current = true; rowOpensStep.current = row.at; landOnOpenStep();
-                // The bake already in this browser's draft resumes from it (it may be a second ahead of its entry).
-                if (row.entry.id === currentJournalId() && pendingSession?.recipeGenerated) { const own = loadSession(); acceptCurrentSessionStorage(); if (own) { applySession(own); return; } }
-                void openJournalEntry(row.entry, false);
-              }}>{/* Round 42: the name may wrap to a second line, never cut; the time beside it never shortens; one action (⋯), no →. */}<span data-live-text style={{minWidth: 0, flex: '1 1 auto', display: 'block'}}><FitLine as="span" data-live-name="" variants={lineVariants} style={{fontWeight: 700}}/><span style={{display: 'flex', minWidth: 0, gap: 8, fontWeight: 400}}>{/* Round 68 (02): the time first, then the step it opens, then where it goes: "1:30pm  Start Dough →". */}{when && <span data-live-time style={{flexShrink: 0, whiteSpace: 'nowrap', fontWeight: 700}}>{when}</span>}{next && (row.ask && !row.rate ? <FitLine as="span" data-live-step="" variants={[next, missedStepQuestion(row.ask, fr, true)]} spoken={next} style={{minWidth: 0}}/> : <span className="bh-one-line" data-live-step style={{minWidth: 0}}>{next}</span>)}{!row.rate && <span aria-hidden="true" data-live-ask={row.ask ? true : undefined} style={{flexShrink: 0, marginLeft: row.ask ? 6 : 'auto'}}>{row.ask ? '›' : '→'}</span>}</span></span></button>
-              <button type="button" data-live-more={row.entry.id} aria-label={fr ? `Options pour ${rowName}` : `Options for ${rowName}`} onClick={() => setJournalEntryRequest({ id: row.entry.id, n: Date.now() })}
-                style={{flex: '0 0 44px', minWidth: 44, minHeight: 48, padding: 0, border: 'none', background: 'transparent', color: 'var(--smoke)', font: 'inherit', fontSize: 20, lineHeight: 1, cursor: 'pointer'}}><span aria-hidden="true">⋯</span></button></div>{rowLine}</div>];
-          })}
-          {/* Round 37 (A.md): one row per bake: a bake already on home as "· Rate" keeps Bake again in its ⋯ sheet. */}
-          {pendingOver && pendingSession?.styleKey && !liveBakes.some(row => row.rate && row.entry.id === currentJournalId()) && (() => { const cta = oneLineCta(`${pendingSession.bakeName || bakeTitleName(pendingSession.bakeType ?? null, pendingSession.styleKey ?? null, pendingSession.numItems, pendingSession.nameHour ?? (pendingSession.eatTime ? new Date(pendingSession.eatTime).getHours() : undefined), fr, styleDisplayName(pendingSession.styleKey as StyleKey))} · ${fr ? 'Refaire' : 'Bake again'}`); return <button type="button" data-live-again className={cta.className} aria-label={cta['aria-label']} style={{...SECONDARY_CTA, minHeight: 48, justifyContent: 'space-between', textAlign: 'left'}} onClick={bakePendingAgain}>{cta.children}</button>; })()}
-          {pendingSetupRow && (() => { const cta = oneLineCta(`${styleDisplayName(pendingSession!.styleKey as StyleKey)} · ${fr ? 'à compléter' : 'unfinished'}`); return <button type="button" data-live-setup className={cta.className} aria-label={cta['aria-label']} style={{...SECONDARY_CTA, minHeight: 48, justifyContent: 'space-between', textAlign: 'left'}}
-            onClick={() => { const own = loadSession(); acceptCurrentSessionStorage(); answerWelcomeBack(); if (own) { applySession(own); scrollToStepTop(); } }}>{cta.children}</button>; })()}
-          {journalRemoval && removedRowIndex >= liveBakes.length && <RemovedUndo entry={journalRemoval.entry} onUndo={undoRemovedBake}/>}
-          {hiddenBakes > 0 && <button type="button" data-home-more onClick={() => setLibraryRequest(n => n + 1)}
-            style={{alignSelf: 'flex-start', minHeight: 44, padding: '0 2px', border: 'none', background: 'transparent', color: 'var(--smoke)', font: 'inherit', fontSize: 14, textDecoration: 'underline', textUnderlineOffset: 3, cursor: 'pointer'}}>
-            {fr ? `${hiddenBakes} ${hiddenBakes > 1 ? 'autres prévues' : 'autre prévue'} · Mes fournées` : `${hiddenBakes} more planned · My bakes`}</button>}
-        </nav>}
-        {showWelcomeBack && destination === 'batch' && !showLiveRows && (
-          <div style={{
-            background: 'var(--warm)',
-            border: '1px solid var(--border)',
-            borderRadius: '18px',
-            padding: '8px 8px 8px 14px',
-            margin: '0 0 14px',
-            minHeight: '56px',
-            // 16 px labels never wrap inside a button: side by side when they fit, stacked when not (16 Nov 2026 design review).
-            display: 'flex', flexWrap: 'wrap',
-            alignItems: 'center',
-            gap: '10px',
-            boxShadow: 'var(--card-shadow, 0 2px 12px rgba(43, 36, 32,0.06))',
-          }}>
-            <span style={{
-              fontFamily: 'var(--font-ui)', fontSize: '13.5px',
-              color: 'var(--ash)', flexBasis: '100%', minWidth: 0, lineHeight: 1.35,
-            }}>
-              {/* Sentence case, not uppercase with letter-spacing: the tracked
-                  caps made the label long enough that the two controls could not
-                  sit beside it, so the row wrapped to three and the banner ate
-                  200px above the hero.
-
-                  It also names what is waiting. "You have a dough in progress"
-                  makes the baker tap Resume to find out whether they want it,
-                  which is a decision without information. Style answers what it
-                  is and the bake time answers whether it is still any use —
-                  those are the two facts that decide it. Progress is left out
-                  on purpose; it speaks to sunk cost, not to fit. */}
-              {(() => {
-                const shown = dueEntry?.session ?? pendingSession;
-                // One name per bake: the Recipe's title, "Pizza night" (20 Nov 2026 round 6).
-                const st = shown?.styleKey
-                  ? (shown.bakeName || bakeTitleName(shown.bakeType ?? null, shown.styleKey ?? null, shown.numItems, shown.nameHour ?? (shown.eatTime ? new Date(shown.eatTime).getHours() : undefined), fr, styleDisplayName(shown.styleKey as StyleKey)))
-                  : null;
-                // With the date (20 Nov 2026 retention round 5, Maya): on a Wednesday "bake Sat 7:30pm" could be last
-                // week's bake or this week's, and read the same before and after Bake again.
-                const when = shown?.eatTime
-                  ? formatBakeDateTime(new Date(shown.eatTime), locale)
-                  : null;
-                // Under way, the card says what is due, as the bar will (owner's decision D1, 20 Nov 2026 round 6):
-                // "Now: Start Dough · since 6:00pm" / "Next: Take the dough out of the fridge · 5:15pm".
-                const due = (() => {
-                  if (pendingFinished || !shown?.recipeGenerated) return null;
-                  try { const id = dueEntry?.id ?? currentJournalId(); return id ? journalDueStep(id, locale, shown.eatTime ? +new Date(shown.eatTime) : null) : null; } catch { return null; }
-                })();
-                const dueText = due?.ask ? missedStepQuestion(due.ask, fr).replace(/ /g, '\u00a0') : due ? (() => {
-                  const at = new Date(roundToQuarter(new Date(due.at)));
-                  const time = at.toDateString() === new Date().toDateString() ? formatClock(at, locale) : `${at.toLocaleDateString(fr ? 'fr-FR' : enDateTag(), { weekday: 'short' })} ${formatClock(at, locale)}`;
-                  return due.kind === 'now' && due.at <= Date.now()
-                    ? (fr ? `Maintenant : ${due.title} · depuis ${time}` : `Now: ${due.title} · since ${time}`)
-                    : (fr ? `Ensuite : ${due.title} · ${time}` : `Next: ${due.title} · ${time}`);
-                })() : null;
-                const head = st ?? (locale === 'fr' ? 'Vous avez une pâte en cours' : 'You have a dough in progress');
-                return (
-                  <>
-                    <span style={{ color: 'var(--char)', fontWeight: 600 }}>{head}</span>
-                    {/* Round 37 (D.md): the style and quantity beside the name, so this week's Pizza night is told from last week's. */}
-                    {shown?.styleKey && shown.numItems ? <span data-home-what style={{ color: 'var(--smoke)' }}>{` · ${bakeWhat(shown.bakeType ?? null, shown.styleKey, shown.numItems, fr)}`}</span> : null}
-                    {dueText ? <span data-home-due style={{ color: 'var(--smoke)' }}>{` · ${dueText}`}</span> : when && (
-                      <span style={{ color: 'var(--smoke)' }}>
-                        {/* The day and time travel together: FR never leaves "19h30" alone on a line. */}
-                        {locale === 'fr' ? ` · ${pendingFinished ? 'cuisson du' : 'cuisson'}\u00a0${when.replace(/ /g, '\u00a0')}` : ` · ${pendingFinished ? 'baked' : 'bake'}\u00a0${when.replace(/ /g, '\u00a0')}`}
-                        {pendingFinished && pendingJournal?.rating != null && <span data-home-rated>{fr ? ` · notée\u00a0${pendingJournal.rating}/5` : ` · rated\u00a0${pendingJournal.rating}/5`}</span>}
-                      </span>
-                    )}
-                  </>
-                );
-              })()}
-            </span>
-            <button
-              onClick={() => {
-                // This is where the session is APPLIED. Nothing was restored on
-                // mount — see the comment on pendingSession — so Resume now
-                // does the thing it says rather than dismissing a banner over
-                // state that had already appeared by itself.
-                if (dueEntry) { const entry = dueEntry; setDueEntry(null); answerWelcomeBack(); resumeToNow.current = true; void openJournalEntry(entry, false); return; }
-                if (pendingFinished) { bakePendingAgain(); return; }
-                const s = loadSession();
-                acceptCurrentSessionStorage();
-                answerWelcomeBack();
-                if (!s) return;
-                applySession(s);
-                resumeToNow.current = true;
-                if (s.recipeGenerated && !s.navigation) setActiveTab('plan');
-                else if (!s.recipeGenerated) scrollToStepTop();
-              }}
-              style={{
-                background: 'var(--terra)', border: 'none',
-                color: 'white', cursor: 'pointer', fontSize: '16px',
-                fontFamily: 'var(--font-ui)', fontWeight: 600,
-                padding: '10px 14px', minHeight: '44px',
-                borderRadius: '12px', flex: '1 1 auto', whiteSpace: 'nowrap',
-              }}
-            >
-              {pendingFinished
-                ? (locale === 'fr' ? 'Refaire →' : 'Bake again →')
-                : pendingSession?.recipeGenerated && !pendingSession.navigation
-                ? (locale === 'fr' ? 'Voir les ingrédients →' : 'View ingredients →')
-                : (locale === 'fr' ? 'Reprendre →' : 'Resume →')}
-            </button>
-          </div>
-        )}
+        {homeShown && destination === 'batch' && renderHome()}
 
         {/* Cloud « Reprendre » — same banner, but the session lives only in
             the account (fresh device); hydrates on tap via restoreFromBakeEvent */}
@@ -7493,9 +7443,11 @@ export default function Home() {
             lineHeight: 1.2,
             // Round 67 (05): with a saved bake above, the heading is a size smaller and the promise line gives way, so
             // both family cards still show within the first 480 px at 320 px wide.
-            ...(homeHasBake ? { fontSize: 'clamp(1.3rem, 5.5vw, 2rem)', margin: '0 0 4px' } : { fontSize: 'clamp(1.6rem, 6vw, 2rem)', margin: '0 0 8px' }),
-          }}>
-            {locale === 'fr' ? 'Que souhaitez-vous préparer\u00a0?' : 'What would you like to make?'}
+            // Round 94: with anything above the family cards they start a separate plan: "Start a new bake", left-aligned
+            // under the bake rows; with nothing above, the first visit's question.
+            ...(homeHasBake ? { fontSize: 'clamp(1.3rem, 5.5vw, 2rem)', margin: '0 0 8px', textAlign: 'left' } : { fontSize: 'clamp(1.6rem, 6vw, 2rem)', margin: '0 0 8px' }),
+          }} data-home-heading={homeHasBake ? 'new' : 'first'}>
+            {homeHasBake ? (locale === 'fr' ? 'Nouvelle fournée' : 'Start a new bake') : locale === 'fr' ? 'Que souhaitez-vous préparer\u00a0?' : 'What would you like to make?'}
           </h1>
           {!homeHasBake && <p data-home-promise style={{margin:'0 auto 20px',maxWidth:'34ch',fontSize:15,lineHeight:1.45,color:'var(--smoke)',textAlign:'center'}}>
             {locale === 'fr' ? 'On planifie à rebours de l’heure où vous enfournez.' : 'We plan back from when you want to bake.'}

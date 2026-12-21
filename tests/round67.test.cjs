@@ -74,7 +74,8 @@ test('13: a home row names the bake and its quantity; generated step names trans
   // Round 69 (0, owner): twin rows keep the quantity too.
   a.match(page,/const count = jarEntries\.length > 1 \? '' : bakeCount\(row\.entry\.bakeType, row\.entry\.styleKey, row\.entry\.numItems, fr\);/);
   // Round 77 (B): a missed step the plan depends on is asked about first.
-  a.match(page,/const next = row\.rate \? \(fr \? 'Noter' : 'Rate'\) : row\.ask \? missedStepQuestion\(row\.ask, fr\) : row\.label \? barStepTitle\(row\.label\) : '';/);
+  // Round 94 (owner design): the card leads with the question, else the time and the step (no Rate rows on home).
+  a.match(page,/const lead = \(row: LiveJournalBake, short = false\) => row\.ask \? missedStepQuestion\(row\.ask, fr, short\)/);
 });
 
 test('05/06/07/08/09/10: layout and vocabulary', () => {

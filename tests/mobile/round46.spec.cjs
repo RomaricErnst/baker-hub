@@ -1,5 +1,6 @@
 // @ts-check
 const {test,expect}=require('../../.ci-tools/node_modules/@playwright/test');
+const {HOME_RESUME}=require('./home-entry.cjs'); // round 94: the brown card or Continue planning, not Resume →
 
 // 6 Dec 2026 round 46 (CLAUDE.md, round 46): the three tested redesigns (A the baker's flours, B Preparation as one
 // progression on the rail, C the bake-day strip) and the five live bugs (D). EN/FR, run at 320 and 390.
@@ -36,7 +37,7 @@ async function reopenAt(page,at,fr){
  // Away and back, as a baker comes back (the clock moves while the page is closed).
  const path=new URL(page.url()).pathname;
  await page.goto('about:blank');await page.clock.setSystemTime(new Date(at));await page.goto(path);
- const resume=page.getByRole('button',{name:fr?/^Reprendre/:/^Resume/}).first();
+ const resume=page.locator(HOME_RESUME).first();
  // Round 48: wait for the page to settle on home's Resume or the bake (the bare isVisible check raced a slow load).
  await expect(resume.or(page.locator('.bh-bake-navigator-trigger')).first()).toBeVisible({timeout:15000});
  if(await resume.isVisible().catch(()=>false))await resume.tap();

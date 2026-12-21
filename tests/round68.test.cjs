@@ -31,12 +31,15 @@ test('01: the saved bake starts at its earliest step, the starter take-out inclu
 test('02: a home row opens its step in Preparation; toppings from its ⋯ sheet; the time first', () => {
   const page=read('app/[locale]/page.tsx');
   // Round 69 (01): the row passes its step's time, and lands on it.
-  a.match(page,/rowOpensStep\.current = row\.at;/);
+  // Round 94: the card's step when it came from the guide's saved plan; else the clock (a wait, a fold, no snapshot).
+  a.match(page,/rowOpensStep\.current = row\.fromGuide \? row\.at : false;/);
   a.match(page,/if\(bakedDone\|\|\(!named&&!\(execution\|\|mixExecution\|\|firstDue<=now\+12\*3600_000\)\)\)return;/);
   a.match(page,/onResumeToppings=\{entry =>/);
   a.match(read('app/components/BakeJournal.tsx'),/data-resume-toppings/);
   // Round 77 (B): a row asking about a missed step fits its question with FitLine.
-  a.match(page,/\{when && <span data-live-time style=\{\{flexShrink: 0, whiteSpace: 'nowrap', fontWeight: 700\}\}>\{when\}<\/span>\}\{next && \(row\.ask && !row\.rate \? <FitLine as="span" data-live-step="" .*?\/> : <span className="bh-one-line" data-live-step/);
+  // Round 94 (owner design): the time first, then the step ("Wed 8:00am · Start Dough"), on the card's first line; a plain
+  // row takes the short question.
+  a.match(page,/: `\$\{row\.current && row\.at <= now \? \(fr \? 'Maintenant' : 'Now'\) : whenOf\(row\.at\)\} · \$\{stepOf\(row\)\}`;/);
 });
 
 test('03: clash options lead with the day and time; the keep option says it in words', () => {

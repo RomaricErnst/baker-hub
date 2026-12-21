@@ -35,7 +35,9 @@ test('H1: three restarted plans → the newest and "2 more planned"; a started b
  // Rule B: one bake → the rows as they are.
  seed([entry('a',NOW-3*H)]);home=J.homeJournalRows(J.liveJournalBakes(NOW),NOW);
  assert.equal(home.rows.length,1);assert.equal(home.hidden,0);
- assert.match(fs.readFileSync('app/[locale]/page.tsx','utf8'),/rows\.length === 1 && !rows\[0\]\.rate && rows\[0\]\.entry\.id === currentJournalId\(\) && draftShown \? \[\]/);
+ // Round 94: one bake returning is home's brown card (the single Resume card is gone); only the bake open in the page,
+ // back on the family cards, is not offered as another bake.
+ assert.match(fs.readFileSync('app/[locale]/page.tsx','utf8'),/if \(bakeType && recipeGenerated && rows\.length === 1 && rows\[0\]\.entry\.id === ownId\) rows = \[\];/);
 });
 
 test('H3: delete is immediate; Undo restores the entry, its guide keys and the draft; photos go only once Undo is gone',async()=>{
@@ -64,7 +66,8 @@ test('H3: delete is immediate; Undo restores the entry, its guide keys and the d
 
 test('H2/H4: no "Start a new bake" on home; the Fine-tune row is "Fine-tune the dough"',()=>{
  const page=fs.readFileSync('app/[locale]/page.tsx','utf8');
- assert.doesNotMatch(page,/'Start a new bake'/);
+ // Round 94 (owner design): "Start a new bake" is home's heading over the family cards when anything sits above them.
+ assert.match(page,/homeHasBake \? \(locale === 'fr' \? 'Nouvelle fournée' : 'Start a new bake'\)/);
  assert.match(page,/step\.id===10 \? \(fr \? 'Peaufiner la pâte' : 'Fine-tune the dough'\)/);
  assert.match(fs.readFileSync('app/components/Header.tsx','utf8'),/'Start a new bake'/,'Menu keeps it');
 });

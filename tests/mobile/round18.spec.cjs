@@ -1,5 +1,6 @@
 // Round 61h: storage cleared → the one-time pointers seeded as seen again (bh_pointers_v1), as the config does.
 const {test,expect}=require('../../.ci-tools/node_modules/@playwright/test');
+const {HOME_RESUME}=require('./home-entry.cjs'); // round 94: the brown card or Continue planning, not Resume →
 
 // Round 18 (24 Nov 2026, owner): home shows the bakes under way and the newest plan, older plans behind
 // "2 more planned · My bakes" (H1); no "Start a new bake" on home (H2); a quiet "⋯" opens the bake's sheet and
@@ -35,18 +36,20 @@ const journalIds=page=>page.evaluate(()=>JSON.parse(localStorage.getItem('bh_jou
 for(const fr of [false,true]){
  const L=(en,f)=>fr?f:en, path=fr?'/fr':'/', lang=fr?'fr':'en';
  test.describe(`round 18 (${lang})`,()=>{
-  test('three restarted bakes: home shows the newest and "2 more planned"; no Start a new bake',async({page})=>{
+  // Round 94 (owner design "A clear way back into the bake"): "My bakes · N more scheduled" replaces "N more planned ·
+  // My bakes"; "Start a new bake" is home's heading over the family cards (not a button).
+  test('three restarted bakes: home shows the newest and "2 more scheduled"; no Start a new bake button',async({page})=>{
    const errors=[];page.on('pageerror',e=>errors.push(e.message));
    await open(page,restarted(),path);
    const rows=page.locator('[data-live-bake]');
    await expect(rows).toHaveCount(1);
    await expect(rows.first()).toHaveAttribute('data-live-bake','c');
    const more=page.locator('[data-home-more]');
-   await expect(more).toHaveText(L('2 more planned · My bakes','2 autres prévues · Mes fournées'));
+   await expect(more).toHaveAccessibleName(L('My bakes · 2 more scheduled','Mes fournées · 2 autres prévues'));
    await expect(page.getByRole('button',{name:L('Start a new bake','Nouvelle fournée'),exact:true})).toHaveCount(0);
-   // The brown first row reads at the other rows' size and weight.
-   const font=await rows.first().evaluate(n=>[getComputedStyle(n).fontSize,getComputedStyle(n).fontWeight]);
-   expect(font).toEqual(['14px','500']);
+   await expect(page.getByRole('heading',{name:L('Start a new bake','Nouvelle fournée'),exact:true})).toBeVisible();
+   // Round 94: the card's two lines, the step at 16/700 and the bake at 14/400 (it was one 14/500 row).
+   expect(await rows.first().locator('[data-home-step]').evaluate(n=>[getComputedStyle(n).fontSize,getComputedStyle(n).fontWeight])).toEqual(['16px','700']);
    await shot(page,`home-3-bakes-${lang}`);
    await more.tap();
    await expect(page.getByRole('heading',{name:L('On this device','Sur cet appareil')}).or(page.getByText(L('My bakes','Mes fournées'),{exact:true})).first()).toBeVisible();
@@ -55,10 +58,10 @@ for(const fr of [false,true]){
 
   test('a started bake stays on home beside the newest plan',async({page})=>{
    await open(page,restarted(true),path);
-   await expect(page.locator('[data-live-bake]')).toHaveCount(2);
+   // Round 94: the started bake is the card; the plans due beyond 12 h are "My bakes · 2 more scheduled".
+   await expect(page.locator('[data-live-bake]')).toHaveCount(1);
    await expect(page.locator('[data-live-bake="a"]')).toBeVisible();
-   await expect(page.locator('[data-live-bake="c"]')).toBeVisible();
-   await expect(page.locator('[data-home-more]')).toHaveText(L('1 more planned · My bakes','1 autre prévue · Mes fournées'));
+   await expect(page.locator('[data-home-more]')).toHaveAccessibleName(L('My bakes · 2 more scheduled','Mes fournées · 2 autres prévues'));
   });
 
   test('"⋯" → Delete → "Removed · Undo" → Undo restores it',async({page})=>{
@@ -90,10 +93,11 @@ for(const fr of [false,true]){
    expect(errors).toEqual([]);
   });
 
-  test('one bake: the single card, unchanged but for Start a new bake',async({page})=>{
+  // Round 94 (owner design, rule B): one bake is its brown card and nothing else; "Start a new bake" heads the family cards.
+  test('one bake: the card alone, the family cards under "Start a new bake"',async({page})=>{
    await open(page,oneBake(),path);
-   await expect(page.locator('[data-live-bakes]')).toHaveCount(0);
-   await expect(page.getByRole('button',{name:L(/^(Resume|View ingredients) →$/,/^(Reprendre|Voir les ingrédients) →$/)})).toBeVisible();
+   await expect(page.locator('[data-home-primary]')).toBeVisible();
+   await expect(page.locator('[data-home-row]')).toHaveCount(0);
    await expect(page.getByRole('button',{name:L('Start a new bake','Nouvelle fournée'),exact:true})).toHaveCount(0);
    await shot(page,`home-1-bake-${lang}`);
   });
@@ -102,7 +106,7 @@ for(const fr of [false,true]){
    const errors=[];page.on('pageerror',e=>errors.push(e.message));
    const s=session({tab:'custom'});
    await open(page,{bh_session_v1:JSON.stringify(s),bh_journal_v1:JSON.stringify([entryFor('one',s,NOW-3*H)]),bh_journal_current_v1:'one'},path);
-   await page.getByRole('button',{name:L(/^(Resume|View ingredients) →$/,/^(Reprendre|Voir les ingrédients) →$/)}).tap();
+   await page.locator(HOME_RESUME).tap();
    const trigger=page.locator('.bh-bake-navigator-trigger:visible').first();
    if(await trigger.getAttribute('aria-expanded')!=='true')await trigger.tap();
    await page.getByRole('navigation',{name:L('Your bake','Votre fournée'),exact:true}).getByRole('button',{name:L(/^My choices/,/^Mes choix/)}).first().tap(); // round 76
@@ -116,7 +120,7 @@ for(const fr of [false,true]){
    const errors=[];page.on('pageerror',e=>errors.push(e.message));
    const s=session({tab:'custom',startTime:NOW-2*H,eatTime:NOW+6*H,kitchenTemp:30,execution:{method:'none',actualAt:NOW-2*H,recordedAt:NOW-2*H+60000,prefHours:0,inFridge:false,recipe:{flour:600,water:390,salt:17,totalDough:1040}}});
    await open(page,{bh_session_v1:JSON.stringify(s),bh_journal_v1:JSON.stringify([entryFor('one',s,NOW-3*H)]),bh_journal_current_v1:'one'},path);
-   await page.getByRole('button',{name:L(/^(Resume|View ingredients) →$/,/^(Reprendre|Voir les ingrédients) →$/)}).tap();
+   await page.locator(HOME_RESUME).tap();
    // Preparation: each step's quiet "Ask about this step" line opens the question box, words only (round 27, H3:
    // it was inside the folded tips); the tips stay folded and hold no box.
    const line=page.getByRole('button',{name:L('Ask about this step','Poser une question sur cette étape'),exact:true}).filter({visible:true}).first();

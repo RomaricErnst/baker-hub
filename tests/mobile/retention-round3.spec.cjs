@@ -1,5 +1,6 @@
 // Round 61h: storage cleared → the one-time pointers seeded as seen again (bh_pointers_v1), as the config does.
 const {test,expect}=require('../../.ci-tools/node_modules/@playwright/test');
+const {HOME_RESUME}=require('./home-entry.cjs'); // round 94: the brown card or Continue planning, not Resume →
 
 // 18 Nov 2026 retention round 3 (flow). Owner: "need to make sure the bake can proceed if baker don't care to tick
 // some box. It should be helpful without blocking", and multi-bake must cost nothing for a baker with one bake.
@@ -31,10 +32,10 @@ async function reopen(page,at,path='/'){
  await page.goto(path);
 }
 async function resumeFromHome(page){
- // One bake under way: the single-bake home, exactly as before multi-bake (owner's rule B).
- await expect(page.locator('[data-live-bakes]')).toHaveCount(0);
- await expect(page.locator('[data-live-bake]')).toHaveCount(0);
- await page.getByRole('button',{name:/^(Resume|View ingredients|Reprendre|Voir les ingrédients) →$/}).tap();
+ // One bake under way: its card and nothing else (owner's rule B; round 94: the card replaced the single Resume card).
+ await expect(page.locator('[data-live-bake]')).toHaveCount(1);
+ await expect(page.locator('[data-home-row]')).toHaveCount(0);
+ await page.locator(HOME_RESUME).tap();
 }
 async function sectionsReachable(page,fr=false){
  await page.locator('.bh-bake-navigator-trigger').tap();
@@ -173,7 +174,7 @@ test.describe('a loaf, zero ticks and one tick',()=>{
    // Round 7 (D4, 20 Nov 2026): a baguette's apprêt is at most 1 h 45 to the bake at 22 °C (was 2 h 45), so the
    // first rise runs longer and the shaping moves 9:15 → 10:15.
    ['2026-11-21T10:20:00Z','Preparation','Now: Divide and shape'],
-   ['2026-11-21T10:50:00Z','Preparation','Rising · '], // round 46 (D3)
+   ['2026-11-21T10:50:00Z','Preparation','Rising · '], // round 46 (D3); round 94: during a wait the card opens by the clock
    ['2026-11-21T11:20:00Z','Baking & serving','Now: Preheat the oven'],
    ['2026-11-21T12:05:00Z','Baking & serving','Now: Bake'],
   ]){
@@ -247,10 +248,10 @@ test.describe('two bakes on one device',()=>{
   await expect.poll(async()=>(await stored(page))?.recipeGenerated??false,{timeout:20000}).toBe(true);
   await expect(page.locator('[data-oven-sheet]')).toHaveCount(0);
   expect((await stored(page)).eatTime).toBe(Date.parse('2026-11-20T18:00:00Z'));
-  // Home with this one bake: the single Resume card, no rows.
+  // Home with this one bake: its card, no rows (round 94: the card replaced the single Resume card).
   await reopen(page,'2026-11-19T09:00:00Z','/fr');
-  await expect(page.locator('[data-live-bakes]')).toHaveCount(0);
-  await expect(page.getByRole('button',{name:/^(Reprendre|Voir les ingrédients) →$/})).toBeVisible();
+  await expect(page.locator(HOME_RESUME)).toBeVisible();
+  await expect(page.locator('[data-home-row]')).toHaveCount(0);
   await shot(page,'one-bake-home');
  });
 });

@@ -1,5 +1,6 @@
 // @ts-check
 const {test,expect}=require('../../.ci-tools/node_modules/@playwright/test');
+const {HOME_RESUME}=require('./home-entry.cjs'); // round 94: the brown card or Continue planning, not Resume →
 
 // 8 Dec 2026 round 53 (CLAUDE.md, round 53), EN and FR (times read in Asia/Singapore).
 // Arjun: a 30 °C kitchen, a starter kept in the fridge, asleep 22:30–6:00, free on Friday, plans on waking for a pain au
@@ -98,7 +99,7 @@ async function openFixture(page,name,at,lang){
  await page.route('http://127.0.0.1:54321/**',r=>r.fulfill({status:401,contentType:'application/json',body:'{}'}));
  await page.addInitScript(store=>{if(location.protocol==='about:'||localStorage.getItem('bh_session_v1'))return;for(const [k,v] of Object.entries(store))localStorage.setItem(k,v);},fixture(name));
  await page.goto(lang==='fr'?'/fr':'/');
- const resume=page.getByRole('button',{name:lang==='fr'?/^Reprendre/:/^Resume/}).first();
+ const resume=page.locator(HOME_RESUME).first();
  await expect(resume.or(page.locator('.bh-bake-navigator-trigger')).first()).toBeVisible({timeout:15000});
  if(await resume.isVisible().catch(()=>false))await resume.tap();
  await expect(page.locator('.bh-bake-navigator-trigger').first()).toBeVisible({timeout:15000});

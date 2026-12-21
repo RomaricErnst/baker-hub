@@ -1,5 +1,6 @@
 // Round 61h: storage cleared → the one-time pointers seeded as seen again (bh_pointers_v1), as the config does.
 const {test,expect}=require('../../.ci-tools/node_modules/@playwright/test');
+const {HOME_RESUME}=require('./home-entry.cjs'); // round 94: the brown card or Continue planning, not Resume →
 
 // 20 Nov 2026 retention round 6 (flow). Maya: Singapore, 6 Neapolitan pizzas Sat 21 Nov 7:30pm, kitchen 30 °C,
 // dough Fri 6:00pm, standard home oven. The home card says what is due (D1), a tick marks only its step (D2,
@@ -37,14 +38,16 @@ async function install(page,storage,at){
  await page.addInitScript(([storage])=>{if(sessionStorage.getItem('r6-seeded'))return;sessionStorage.setItem('r6-seeded','1');localStorage.clear();localStorage.setItem('bh_pointers_v1','all');for(const k in storage)localStorage.setItem(k,storage[k]);},[storage]);
 }
 async function reopen(page,at){await page.goto('about:blank');await page.clock.setFixedTime(new Date(at));await page.goto('/');}
-const resume=page=>page.getByRole('button',{name:/^(Resume|View ingredients) →$/}).tap();
+const resume=page=>page.locator(HOME_RESUME).tap();
 
-test('D1: under way, the home card says what is due, as the bar does; before the first step it is dated',async({page})=>{
+// Round 94 (owner design "A clear way back into the bake"): the brown card leads with the next step and its time
+// ("6:00pm · Start Dough", "Now · Start Dough"), then the bake and its quantity; the dated "bake Sat 21 Nov" line is gone.
+test('D1: under way, the home card says what is due, as the bar does; before the first step it names that step',async({page})=>{
  await install(page,storageFor('maya-6',session()),'2026-11-20T04:00:00Z');
- // Friday noon: before the first step, the dated line, and the bake's name.
+ // Friday noon: before the first step, that step with its time, and the bake's name.
  await reopen(page,'2026-11-20T04:00:00Z');
- await expect(page.getByText('Classic Neapolitan',{exact:true})).toBeVisible(); // round 68 (owner, item 08): the style names the bake
- await expect(page.getByText(/bake\sSat\s21\sNov\s·\s7:30pm/)).toBeVisible();
+ await expect(page.locator('[data-home-name]')).toContainText('Classic Neapolitan'); // round 68 (owner, item 08): the style names the bake
+ await expect(page.locator('[data-home-step]')).toHaveText(/^6:00pm · /);
  await resume(page);
  // Round 78: Preparation opens on its first step (a preview); the bar names the bake there (one meaning per time).
  await expect(page.locator('[data-direct-title]:visible')).toHaveText('Start Dough');
@@ -52,14 +55,15 @@ test('D1: under way, the home card says what is due, as the bar does; before the
  await expect.poll(()=>page.evaluate(()=>Object.keys(localStorage).some(k=>k.endsWith(':plan')))).toBe(true);
  // 6:20pm: twenty minutes after Start Dough.
  await reopen(page,'2026-11-20T10:20:00Z');
- await expect(page.locator('[data-home-due]')).toContainText('Now: Start Dough · since 6:00pm');
+ // Round 94: 20 minutes late and nothing recorded, the card asks (as Preparation's late question does).
+ await expect(page.locator('[data-home-step]')).toHaveText('Did you mix the dough?');
  await shot(page,'d1-home-now');
  await resume(page);
  await expect(bar(page)).toContainText('Now: Start Dough');
  // Saturday 10:00am, the balls in the fridge: the take-out is next, named by its action, on the card and the bar.
  // Round 59: the balls' time out of the fridge at 30 °C (1 h 45) puts the take-out at 5:45pm (was 5:15pm).
  await reopen(page,'2026-11-21T02:00:00Z');
- await expect(page.locator('[data-home-due]')).toContainText(/Next: Take the dough out of the fridge · 5:45pm/);
+ await expect(page.locator('[data-home-step]')).toHaveText('5:45pm · Dough out'); // the bar's short step name (round 30)
  await shot(page,'d1-home-next');
  await resume(page);
  // Round 43: the bar says where the dough is and when it comes out; the home card keeps naming the step.
@@ -96,17 +100,20 @@ test('A2/A3/A1: the fold at its clock time with how to do it, one readiness cue,
  await shot(page,'a1-bake');
 });
 
-test('A6/A7: a baked, unrated bake stays on home as a row to rate, named as its Recipe',async({page})=>{
+// Round 94 (owner design): ratings live in My bakes; home has no "<name> · Rate" rows (A7 superseded), and with upcoming
+// work it offers no "Rate your last bake" either.
+test('A6/A7: a baked, unrated bake is rated from My bakes, named as its Recipe; home shows no Rate row',async({page})=>{
  // Maya's bake is over (Sat), unrated; her next bake (Tue) is the one on screen.
  const next=session({startTime:Date.parse('2026-11-24T10:00:00Z'),eatTime:Date.parse('2026-11-25T11:30:00Z'),numItems:4});
  const done=session();
  await install(page,storageFor('maya-next',next,[entryFor('maya-sat',done)]),'2026-11-22T05:00:00Z');
  await reopen(page,'2026-11-22T05:00:00Z');
- const rate=page.locator('[data-live-rate]');
- await expect(rate).toHaveCount(1);
- await expect(rate).toContainText('Classic Neapolitan');await expect(rate).toContainText('Rate'); // round 68: the style names it; Rate on the second line
+ await expect(page.locator('[data-home-primary]')).toBeVisible();
+ await expect(page.locator('[data-live-rate]')).toHaveCount(0);
+ await expect(page.locator('[data-home-row="rate"]')).toHaveCount(0);
  await shot(page,'a7-rate-row');
- await rate.tap();
+ await page.getByRole('button',{name:'Menu',exact:true}).tap();await page.getByRole('button',{name:'My bakes',exact:true}).tap();
+ await page.locator('#bakerhub-menu [data-journal-entry="maya-sat"]').tap();
  const sheet=page.getByRole('dialog').first();
  await expect(sheet.locator('strong').first()).toHaveText('Classic Neapolitan');
  await expect(sheet).toContainText('Neapolitan');
@@ -120,7 +127,7 @@ test('A13: Bake again of a Customized bake opens on its bake time, then the reci
  const custom=session({tab:'custom'});
  await install(page,storageFor('maya-custom',custom),'2026-11-25T04:00:00Z');
  await reopen(page,'2026-11-25T04:00:00Z');
- await page.getByRole('button',{name:'Bake again →',exact:true}).tap();
+ await page.locator('[data-home-row="again"]').tap(); // round 94: "Bake again · Classic Neapolitan"
  await expect(page.getByText('How much dough?',{exact:true})).toHaveCount(0);
  // Round 34 (owner): the kitchen temperature is asked again first, last week's 30 °C preset; then the bake time.
  await expect(page.locator('[data-last-kitchen]')).toHaveText('Last time: 30°C');

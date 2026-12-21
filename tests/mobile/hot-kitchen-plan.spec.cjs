@@ -1,5 +1,6 @@
 // Round 61h: storage cleared → the one-time pointers seeded as seen again (bh_pointers_v1), as the config does.
 const {test,expect}=require('../../.ci-tools/node_modules/@playwright/test');
+const {resumeToRecipe}=require('./home-entry.cjs'); // round 94: the brown card opens Preparation; these read the Recipe (main's "View ingredients →")
 
 // Round 8 (21 Nov 2026, owner: "simplify for hot kitchen on short plan, especially for the Simple protocol";
 // tests/hot-kitchen-plan.test.cjs). Wei Ling (Singapore, 31 °C, 4 Neapolitan pizzas, same day: Start Dough
@@ -49,7 +50,7 @@ for(const lang of ['en','fr'])for(const [name,b] of Object.entries(bakers)){
   const w=words[lang],times=b[lang];
   await install(page,{bh_session_v1:JSON.stringify(b.session)},Z(b.now));
   await page.goto(lang==='fr'?'/fr':'/');
-  await page.getByRole('button',{name:w.resume}).first().tap();
+  await resumeToRecipe(page);
   // Round 65 (owner): one Key times row per hands-on step: one row into the fridge, one take-out row (not the shaping),
   // the shaping on its own row.
   const {rows}=await keyTimes(page);
@@ -73,7 +74,7 @@ test('en: Simple at 24 °C, a long plan moves the dough into the fridge once',as
  const s={...base,kitchenTemp:24,humidity:'normal',startTime:Z('2026-11-27T15:00'),eatTime:Z('2026-11-28T11:00'),savedAt:Z('2026-11-26T03:55'),blocks:[]};
  await install(page,{bh_session_v1:JSON.stringify(s)},Z('2026-11-26T04:00'));
  await page.goto('/');
- await page.getByRole('button',{name:words.en.resume}).first().tap();
+ await resumeToRecipe(page);
  // Round 64: Key times and their workload lines (see above); the 1:15am shaping time is in Preparation only.
  // Round 65 (owner): one row per hands-on step.
  const {rows}=await keyTimes(page);

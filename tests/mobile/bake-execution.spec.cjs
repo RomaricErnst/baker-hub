@@ -1,5 +1,6 @@
 // Round 26 (owner B1.2): a prompt more than 15 minutes late offers "Done at … (as planned)" and "Done just now".
 const {test,expect}=require('../../.ci-tools/node_modules/@playwright/test');
+const {HOME_RESUME}=require('./home-entry.cjs'); // round 94: the brown card or Continue planning, not Resume →
 test.use({timezoneId:'UTC'});
 const NOW=Date.parse('2026-11-04T22:00Z'),H=3600000;
 const stored=page=>page.evaluate(()=>JSON.parse(localStorage.getItem('bh_session_v1')));
@@ -32,7 +33,7 @@ for(const locale of ['en','fr'])for(const bread of [false,true])test(`${locale} 
  await expect.poll(async()=>{const s=await stored(page);return s.startTime-s.prefOffsetH*H>NOW;}).toBe(true);
  expect((await stored(page)).eatTime).toBe(original.eatTime);
  await page.reload();
- const resume=page.getByRole('button',{name:/^Resume|^Reprendre/}).first();if(await resume.isVisible())await resume.tap();
+ const resume=page.locator(HOME_RESUME).first();if(await resume.isVisible())await resume.tap();
  await expect.poll(async()=>(await stored(page)).prefermentType).toBe(method);
  expect((await stored(page)).execution).toBeUndefined();
 });
@@ -77,7 +78,7 @@ for(const locale of ['en','fr'])test(`${locale}: mixing is one completed action;
  await expect(status.getByText(question,{exact:true})).toHaveCount(0);
  await expect(page.getByRole('dialog')).toHaveCount(0);
  await page.reload();
- const resume=page.getByRole('button',{name:/^Resume|^Reprendre/}).first();if(await resume.isVisible())await resume.tap();
+ const resume=page.locator(HOME_RESUME).first();if(await resume.isVisible())await resume.tap();
  await expect(status.getByRole('button',{name:fr?'À une autre heure ?':'Different time?',exact:true})).toBeVisible();
  expect((await stored(page)).execution).toEqual(mixed);
  await status.getByRole('button',{name:fr?'Annuler la confirmation':'Undo completion',exact:true}).tap();
@@ -86,7 +87,7 @@ for(const locale of ['en','fr'])test(`${locale}: mixing is one completed action;
  // retention round 3, owner's rule A: prompts are optional shortcuts, never gates).
  await page.clock.setFixedTime(NOW+60*60000);
  await page.reload();
- const again=page.getByRole('button',{name:/^Resume|^Reprendre/}).first();if(await again.isVisible())await again.tap();
+ const again=page.locator(HOME_RESUME).first();if(await again.isVisible())await again.tap();
  await expect(page.getByText(fr?/^(Avez-vous pétri|C’est l’heure de pétrir)/:/^(Have you mixed|Time to mix)/)).toHaveCount(0);
 });
 
@@ -101,7 +102,7 @@ test('post-preferment overdue mixing is confirmed once without changing the made
  const before=await stored(page),later=before.startTime+20*60000;
  await page.clock.setFixedTime(later);
  await page.reload();
- const resume=page.getByRole('button',{name:/^Resume/}).first();if(await resume.isVisible())await resume.tap();
+ const resume=page.locator(HOME_RESUME).first();if(await resume.isVisible())await resume.tap();
  // While the mix is still the clock's step (18 Nov 2026 retention round 3: once a later step is, the question goes).
  await expect(status.getByText('Time to mix the dough',{exact:true})).toBeVisible();
  await status.getByRole('button',{name:'Already done',exact:true}).tap();
@@ -112,7 +113,7 @@ test('post-preferment overdue mixing is confirmed once without changing the made
  await expect(status.getByText('Time to mix the dough',{exact:true})).toHaveCount(0);
  await expect(page.getByRole('dialog')).toHaveCount(0);
  await page.reload();
- const resumed=page.getByRole('button',{name:/^Resume/}).first();if(await resumed.isVisible())await resumed.tap();
+ const resumed=page.locator(HOME_RESUME).first();if(await resumed.isVisible())await resumed.tap();
  await expect(status.getByRole('button',{name:'Different time?',exact:true})).toBeVisible();
  expect((await stored(page)).mixExecution).toEqual(mixed);
  expect((await stored(page)).execution).toEqual(prepared);
@@ -133,7 +134,7 @@ for(const confirm of [true,false])test(`sourdough missed feed ${confirm?'confirm
  else {expect(saved.starterFeedRecords??[]).toHaveLength(0);expect(saved.lastFedTime).toBe(original.lastFedTime);}
  await expect(page.getByRole('dialog')).toHaveCount(0);
  await page.reload();
- const resume=page.getByRole('button',{name:/^Resume/}).first();if(await resume.isVisible())await resume.tap();
+ const resume=page.locator(HOME_RESUME).first();if(await resume.isVisible())await resume.tap();
  await expect(feed).toHaveCount(0);
  expect((await stored(page)).starterFeedRecords??[]).toEqual(saved.starterFeedRecords??[]);
  expect((await stored(page)).eatTime).toBe(original.eatTime);
@@ -157,7 +158,7 @@ test('reopening during starter recovery preserves history and never revives the 
  };
  await expect.poll(validRecovery).toBe(true);
  await page.reload();
- const resume=page.getByRole('button',{name:/^Resume/}).filter({visible:true}).first();
+ const resume=page.locator(HOME_RESUME).filter({visible:true}).first();
  const review=page.getByRole('button',{name:/^(Review|Adjust) timing$/}).filter({visible:true}).first();
  const heading=page.getByRole('heading',{name:'Your baking plan',exact:true}).filter({visible:true});
  // A reload mid-bake reopens the recipe directly (its plan card); older builds offered Resume first.

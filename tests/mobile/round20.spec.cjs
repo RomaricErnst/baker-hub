@@ -1,5 +1,6 @@
 // Round 61h: storage cleared → the one-time pointers seeded as seen again (bh_pointers_v1), as the config does.
 const {test,expect}=require('../../.ci-tools/node_modules/@playwright/test');
+const {HOME_RESUME,resumeToRecipe}=require('./home-entry.cjs'); // round 94: the brown card opens Preparation; these read the Recipe (main's "View ingredients →")
 
 // Round 20 (25 Nov 2026), EN and FR:
 // 3: a recorded mix (15 min late through "Different time?", or "Done now" before the plan) keeps a plan: no clash line,
@@ -63,7 +64,7 @@ const fitsOneLine=locator=>locator.evaluate(el=>{
  const tops=new Set([...range.getClientRects()].filter(r=>r.width>1).map(r=>Math.round(r.top)));
  return tops.size===1&&el.scrollWidth<=el.clientWidth+1;
 });
-const resume=async(page,fr)=>{const r=page.getByRole('button',{name:fr?/Reprendre|Voir les ingrédients/:/Resume|View ingredients/}).first();await expect(r).toBeVisible({timeout:20000});await r.tap();};
+const resume=async(page,fr)=>{const r=page.locator(HOME_RESUME).first();await expect(r).toBeVisible({timeout:20000});await r.tap();};
 
 for(const fr of [false,true]){
  const L=(en,f)=>fr?f:en, path=fr?'/fr':'/', lang=fr?'fr':'en';

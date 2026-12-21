@@ -1,4 +1,5 @@
 const {test,expect}=require('../../.ci-tools/node_modules/@playwright/test');
+const {HOME_RESUME,resumeToRecipe}=require('./home-entry.cjs'); // round 94: the brown card opens Preparation; these read the Recipe (main's "View ingredients →")
 
 async function seedBread(page,{style,locale,tab='guide'}){
  const bake=new Date();bake.setDate(bake.getDate()+4);bake.setHours(18,0,0,0);
@@ -103,7 +104,7 @@ for(const scenario of [
   await noOverflow(page);
   await testInfo.attach(`${scenario.style}-served`,{body:await page.screenshot({fullPage:true}),contentType:'image/png'});
   await page.reload();
-  await page.getByRole('button',{name:fr?'Voir les ingrédients →':'View ingredients →',exact:true}).tap();
+  await page.locator(HOME_RESUME).tap();
   await page.locator('.bh-header-menu').tap();
   await page.getByRole('dialog',{name:'Menu',exact:true}).getByRole('button',{name:fr?'Sandwichs et garnitures':'Sandwiches & fillings',exact:true}).tap();
   await expect(ready).toBeDisabled();

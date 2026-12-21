@@ -1,4 +1,5 @@
 const {test,expect}=require('../../.ci-tools/node_modules/@playwright/test');
+const {HOME_RESUME}=require('./home-entry.cjs'); // round 94: the brown card or Continue planning, not Resume →
 
 // These contracts cover the replacement journey. Legacy mobile specs remain
 // intact as the reference for functionality outside this navigation change.
@@ -377,7 +378,7 @@ for(const bread of [true,false])test(`late ${bread?'bread fillings':'pizza toppi
  // Resume a persisted catalogue detour, not only the in-memory return path.
  // A reload mid-bake reopens it where it was, without a Resume card.
  await page.reload();
- await expect(page.getByRole('button',{name:'Reprendre →',exact:true})).toHaveCount(0);
+ await expect(page.locator(HOME_RESUME)).toHaveCount(0);
  await expect(page.getByRole('dialog',{name:'Ma sélection',exact:true})).toHaveCount(0);
  // The catalogue has its own heading while the return still points to Preparation.
  await expect(page.locator('.bh-navigator-current')).toContainText(bread?'Garnitures':/Pizzas|Pizza menu|Carte des pizzas/);
@@ -805,7 +806,7 @@ for(const mode of ['simple','custom']){
   await expect(end.getByRole('button',{name:'Enregistrer',exact:true})).toBeVisible();
   await expect(end.getByRole('button',{name:'Partager',exact:true})).toBeVisible();
   await page.reload();
-  await expect(page.getByRole('button',{name:'Reprendre →',exact:true})).toHaveCount(0);
+  await expect(page.locator(HOME_RESUME)).toHaveCount(0);
   await expect(end).toBeVisible();
   await page.getByRole('button',{name:'Annuler le dernier',exact:true}).tap();
   await expect(end).toHaveCount(0);

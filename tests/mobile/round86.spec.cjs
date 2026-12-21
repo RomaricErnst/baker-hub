@@ -1,5 +1,6 @@
 // @ts-check
 const {test,expect}=require('../../.ci-tools/node_modules/@playwright/test');
+const {HOME_RESUME}=require('./home-entry.cjs'); // round 94: the brown card or Continue planning, not Resume →
 const fs=require('node:fs'),path=require('node:path');
 
 // 20 Dec 2026 round 86 (CLAUDE.md, round 86): the flour picker, owner decisions B and D. (B) A replaced flour or blend
@@ -39,7 +40,7 @@ async function open(page,kind,lang){
  const st=store(kind);
  await page.addInitScript(([st])=>{if(location.protocol==='about:'||sessionStorage.getItem('r86-seeded'))return;sessionStorage.setItem('r86-seeded','1');localStorage.clear();localStorage.setItem('bh_pointers_v1','all');for(const [k,v] of Object.entries(st))localStorage.setItem(k,v);},[st]);
  await page.goto(lang==='fr'?'/fr':'/');
- const res=page.getByRole('button',{name:lang==='fr'?/^Reprendre/:/^Resume/}).first();
+ const res=page.locator(HOME_RESUME).first();
  await expect(res.or(page.locator('.bh-bake-navigator-trigger')).or(page.locator('[data-live-bake]')).first()).toBeVisible({timeout:20000});
  if(await res.isVisible().catch(()=>false))await res.tap();
  else if(!(await page.locator('.bh-bake-navigator-trigger').first().isVisible().catch(()=>false)))await page.locator('[data-live-bake]').first().tap();

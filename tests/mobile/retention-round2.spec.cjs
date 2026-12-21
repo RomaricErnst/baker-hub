@@ -1,5 +1,6 @@
 // Round 61h: storage cleared → the one-time pointers seeded as seen again (bh_pointers_v1), as the config does.
 const {test,expect}=require('../../.ci-tools/node_modules/@playwright/test');
+const {HOME_RESUME}=require('./home-entry.cjs'); // round 94: the brown card or Continue planning, not Resume →
 
 // 17 Nov 2026 retention round 2: the bake-day guide follows the clock and the baker's ticks.
 // Maya: 6 pizzas, Singapore 30 °C, dough Fri 6:00pm, bake Sat 7:30pm (short bulk straight to the fridge).
@@ -24,8 +25,8 @@ async function open(page,{at,tz='Asia/Singapore',locale='en-SG',path='/',storage
 }
 const mayaStorage=(session=pizzaSession(),more={})=>({bh_session_v1:JSON.stringify(session),bh_journal_v1:JSON.stringify([entryFor('maya-1',session,more)]),bh_journal_current_v1:'maya-1'});
 
-// One bake under way: home is the single-bake Resume card (18 Nov 2026 retention round 3: rows only with two).
-const resumeOne=async page=>{await expect(page.locator('[data-live-bakes]')).toHaveCount(0);await page.getByRole('button',{name:/^(Resume|View ingredients) →$/}).tap();};
+// One bake under way: home is the bake's card and nothing else (round 94, rule B; the single Resume card is gone).
+const resumeOne=async page=>{await expect(page.locator('[data-home-primary]')).toHaveCount(1);await expect(page.locator('[data-home-row]')).toHaveCount(0);await page.locator(HOME_RESUME).tap();};
 test.use({timezoneId:'Asia/Singapore',locale:'en-SG'});
 
 /** Round 78: Preparation is a direct guide: a step is opened through "All steps" (or is already the page). Round 82: a
@@ -114,7 +115,8 @@ test('EN: after the bake the app opens on the rating; its Bake again carries the
 
 test('EN: days after the bake, home offers it again instead of reopening its last screen',async({page})=>{
  await open(page,{at:new Date('2026-11-25T02:00:00Z'),storage:mayaStorage()});
- await expect(page.getByRole('button',{name:'Bake again →',exact:true})).toBeVisible();
+ // Round 94: "Bake again · <name>" is home's row after the bake (the single card's "Bake again →" is gone).
+ await expect(page.locator('[data-home-row="again"]')).toBeVisible();
  await expect(page.locator('[data-live-bake]')).toHaveCount(0);
  await expect(page.locator('.bh-navigator-current')).toHaveCount(0);
 });
@@ -161,7 +163,7 @@ test.describe('two bakes',()=>{
   await expect(rows).toHaveCount(2);
   await expect(rows.nth(0)).toHaveAttribute('data-live-bake','baguettes');
   await expect(rows.nth(0)).toContainText('Pétrissage');
-  await expect(rows.nth(1)).toContainText('18h45Façonnage'); // round 68 (02): the time first, then the step
+  await expect(rows.nth(1)).toContainText('18h45 · Façonnage'); // round 68 (02): the time first, then the step; round 94: "18h45 · Façonnage ··· Pain de campagne"
   await rows.nth(0).tap();
   // "Oui, le …" / "Déjà fait" on the mixing question records the mix even with the poolish noted a few seconds later.
   await page.locator('.bh-bake-navigator-trigger').tap();

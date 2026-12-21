@@ -1,5 +1,6 @@
 // Round 61h: storage cleared → the one-time pointers seeded as seen again (bh_pointers_v1), as the config does.
 const {test,expect}=require('../../.ci-tools/node_modules/@playwright/test');
+const {HOME_RESUME,resumeToRecipe,openBakeFromHome}=require('./home-entry.cjs'); // round 94: the brown card opens Preparation; these read the Recipe (main's "View ingredients →")
 const fs=require('node:fs'),path=require('node:path');
 
 // 21 Nov 2026 round 8 (small track), EN and FR.
@@ -56,28 +57,25 @@ for(const lang of ['en','fr']){
  test.describe(`one jar, two bakes (${lang})`,()=>{
   test.use({timezoneId:'Europe/London',locale:fr?'fr-FR':'en-GB'});
 
-  test('home: one row for the jar\'s step, naming both bakes; the other bake keeps a row for its mix',async({page})=>{
+  // Round 94 (owner design): the jar's step is the brown card, naming both bakes; the other bake's mix, Friday 5:30pm
+  // (more than 12 h on), is "My bakes · 1 more scheduled".
+  test('home: one card for the jar\'s step, naming both bakes; the other bake waits in My bakes',async({page})=>{
    await open(page,storage(lang),Z('2026-11-19T12:00'),lang);
    const rows=page.locator('[data-live-bake]');
-   await expect(rows).toHaveCount(2);
+   await expect(rows).toHaveCount(1);
    const jarRow=page.locator('[data-live-jar]');
    await expect(jarRow).toHaveCount(1);
    await expect(jarRow).toHaveAttribute('data-live-bake',CAMP);
-   const out=fr?'Sortir le levain du réfrigérateur':'Take starter out of the fridge';
-   // Round 67 (13): the row shows the step's short name (barStepTitle); its accessible name keeps the full one.
-   await expect(page.locator(`[data-live-bake][aria-label*="${out}"]`)).toHaveCount(1);
-   await expect(jarRow).toHaveAttribute('aria-label',new RegExp(`^Campagne ${fr?'et':'&'} .+ · ${out} `));
-   // The fridge step on the quarter hour: 7:02pm → 7:00pm.
-   await expect(jarRow.locator('[data-live-time]')).toHaveText(fr?'jeu. 19h00':'Thu 7:00pm'); // round 71: the day, today too
-   const other=page.locator(`[data-live-bake="${MINE}"]`);
-   await expect(other).toContainText(fr?'Pétrir':'Start Dough'); // round 67 (13): the step's short name
-   await expect(other.locator('[data-live-time]')).toContainText(fr?'17h30':'5:30pm');
+   // The fridge step on the quarter hour: 7:02pm → 7:00pm (today's clock alone, round 94).
+   await expect(jarRow.locator('[data-home-step]')).toHaveText(fr?/^19h00 · Sortir le levain/:/^7:00pm · Take starter out/);
+   await expect(jarRow.locator('[data-home-name]')).toHaveText(new RegExp(`^Campagne ${fr?'et':'&'} `));
+   await expect(page.locator('[data-home-more]')).toHaveAccessibleName(fr?'Mes fournées · 1 autre prévue':'My bakes · 1 more scheduled');
    await shot(page,`r8-home-jar-${lang}`);
   });
 
   test('the bake that follows: the jar\'s fridge dates, the shared feed with both amounts, its share in the shopping list',async({page})=>{
    await open(page,storage(lang),Z('2026-11-19T12:00'),lang);
-   await page.locator(`[data-live-bake="${MINE}"]`).tap();
+   await openBakeFromHome(page,MINE,fr); // round 94: from My bakes when home counts it
    await section(page,lang,fr?'Recette':'Recipe');
    const sum=page.getByText(fr?'Préparer le levain':'Prepare the starter',{exact:true});
    await sum.scrollIntoViewIfNeeded();await sum.tap();
@@ -114,7 +112,7 @@ for(const lang of ['en','fr']){
   test('a feed recorded in the campagne is done in this bake (no feed question)',async({page})=>{
    const rec=[{kind:'pre_mix',plannedAt:Z('2026-11-20T08:15'),actualAt:Z('2026-11-20T08:15'),recordedAt:Z('2026-11-20T08:16'),ratio:1,stated:false}];
    await open(page,storage(lang,{campRecords:rec}),Z('2026-11-20T09:00'),lang);
-   await page.locator(`[data-live-bake="${MINE}"]`).tap();
+   await openBakeFromHome(page,MINE,fr); // round 94: its card or row, else My bakes
    await expect(page.getByText(fr?/Avez-vous rafraîchi/:/Have you fed/)).toHaveCount(0);
    await section(page,lang,fr?'Préparation':'Preparation');
    const feed=page.getByRole('button',{name:fr?/^Rafraîchi final.*8h15/:/^Final feed.*8:15am/}).first(); // round 66: the feed before mixing is "Final feed"
@@ -129,7 +127,7 @@ for(const lang of ['en','fr']){
    const solo=jar({...base},Z('2026-11-13T07:33'),Z('2026-11-20T08:30'),Z('2026-11-20T17:42'),Z('2026-11-20T17:30'));
    await open(page,{...fixture,bh_session_v1:JSON.stringify(solo),bh_journal_v1:JSON.stringify([{...baseEntry,session:solo}])},Z('2026-11-19T12:00'),lang);
    await expect(page.locator('[data-live-jar]')).toHaveCount(0);
-   await page.getByRole('button',{name:fr?/^(Reprendre|Voir les ingrédients)/:/^(Resume|View ingredients)/}).first().tap();
+   await page.locator(HOME_RESUME).first().tap();
    await section(page,lang,fr?'Recette':'Recipe');
    const sum=page.getByText(fr?'Préparer le levain':'Prepare the starter',{exact:true});
    await sum.scrollIntoViewIfNeeded();await sum.tap();
@@ -154,7 +152,7 @@ for(const lang of ['en','fr']){
     confirmedSettings:['oven=home_oven_standard','yeast=instant','climate=22','mixer=hand'],
     startTime:Z('2026-11-27T08:45'),eatTime:Z('2026-11-27T18:30'),savedAt:Z('2026-11-26T18:00'),blocks:[]};
    await open(page,{bh_session_v1:JSON.stringify(s)},Z('2026-11-26T19:30'),lang);
-   await page.getByRole('button',{name:fr?/^(Reprendre|Voir les ingrédients)/:/^(Resume|View ingredients)/}).first().tap();
+   await page.locator(HOME_RESUME).first().tap();
    await expect(page.getByText(fr?/Au-delà de 8\s*h à température ambiante, surveillez régulièrement la pâte\./:/Beyond 8h at room temperature, check the dough regularly\./).first()).toBeVisible();
    await expect(page.getByText(/own preparation schedule|propre planning de préparation/)).toHaveCount(0);
    await page.getByText(fr?/Au-delà de 8/:/Beyond 8h/).first().scrollIntoViewIfNeeded();

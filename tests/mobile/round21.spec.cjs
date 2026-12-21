@@ -1,4 +1,5 @@
 const {test,expect}=require('../../.ci-tools/node_modules/@playwright/test');
+const {HOME_RESUME,resumeToRecipe}=require('./home-entry.cjs'); // round 94: the brown card opens Preparation; these read the Recipe (main's "View ingredients →")
 
 // Round 21 (25 Nov 2026), EN and FR:
 // E1 (owner): a quick step may sit on a busy time's edge, a long one ends by its start. Simple Neapolitan, 22 °C, Nights
@@ -83,7 +84,7 @@ for(const fr of [false,true]){
    await later.clock.install({time:new Date(mixAt-10*60000)});
    await later.route('http://127.0.0.1:54321/**',r=>r.fulfill({status:401,contentType:'application/json',body:'{}'}));
    await later.goto(fr?'/fr':'/');
-   const resume=later.getByRole('button',{name:fr?/Reprendre|Voir les ingrédients/:/Resume|View ingredients/}).first();
+   const resume=later.locator(HOME_RESUME).first();
    await expect(resume).toBeVisible({timeout:20000});await resume.tap();
    await section(later,fr,L('Preparation','Préparation'));
    await expect(later.locator('.bh-start-status:visible')).toHaveCount(0);

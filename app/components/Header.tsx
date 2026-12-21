@@ -245,7 +245,7 @@ export default function Header({
   onSaveSession,
   onNewSession,
   onRestorePreviousBake,
-  onOpenLocalBake, onContinueBake, hasCurrentBake,
+  onOpenLocalBake, onContinueBake, hasCurrentBake, homeDraft, onDraftOnHome,
   onBack,
   onReviewPlan,
   onOpenPizzas,
@@ -288,6 +288,9 @@ export default function Header({
   onOpenLocalBake?: (session: SessionData) => void;
   onContinueBake?: () => void;
   hasCurrentBake?: boolean;
+  /** Round 94: the draft waiting on home (setup not finished): My bakes can hide it from home and show it again. */
+  homeDraft?: { name: string; hidden: boolean } | null;
+  onDraftOnHome?: (shown: boolean) => void;
   onBack?: () => void;
   onReviewPlan?: () => void;
   onOpenPizzas?: () => void;
@@ -677,6 +680,11 @@ export default function Header({
           </div>}
           {menuPage === 'library' && <>
             {hasCurrentBake && <button style={menuButton} onClick={()=>{setMenuOpen(false);onContinueBake?.();}}>{locale==='fr'?'Reprendre ma fournée':'Continue current bake'}</button>}
+            {/* Round 94: one flag on the draft, no new screen: hidden from home, recovered here. */}
+            {homeDraft && onDraftOnHome && <div data-draft-home style={{display:'flex',alignItems:'center',gap:8,padding:'10px 16px 0'}}>
+              <span style={{flex:'1 1 auto',minWidth:0,fontSize:14,color:'var(--ash)',overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}}>{locale==='fr'?`Brouillon · ${homeDraft.name}`:`Draft · ${homeDraft.name}`}</span>
+              <button type="button" data-draft-home-toggle={homeDraft.hidden?'show':'hide'} onClick={()=>onDraftOnHome(homeDraft.hidden)} style={{...menuButton,width:'auto',flex:'0 0 auto',minHeight:44}}>{homeDraft.hidden?(locale==='fr'?'Afficher sur l’accueil':'Show on Home'):(locale==='fr'?'Masquer de l’accueil':'Hide from Home')}</button>
+            </div>}
             <section aria-label={tJ('onDevice')} style={{padding:'12px 16px 4px'}}>
               <h3 style={{margin:0,fontSize:15}}>{tJ('onDevice')}</h3>
               <p style={{margin:'2px 0 0',fontSize:12,color:'var(--smoke)'}}>{tJ('deviceOnly')}</p>

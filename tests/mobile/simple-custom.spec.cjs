@@ -1,4 +1,5 @@
 const {test,expect}=require('../../.ci-tools/node_modules/@playwright/test');
+const {HOME_RESUME}=require('./home-entry.cjs'); // round 94: the brown card or Continue planning, not Resume →
 
 test.use({timezoneId:'Asia/Singapore'});
 const NOW=Date.parse('2026-10-03T15:25:00+08:00');
@@ -178,7 +179,7 @@ for(const locale of ['fr','en']){
   const formula=async()=>{const s=await stored(page);return {tab:s?.tab,preferment:s?.prefermentType,hydration:s?.manualHydration,salt:s?.manualSalt,flour:s?.flourBlend};};
   await expect.poll(formula).toEqual({tab:'simple',preferment:'poolish',hydration:64,salt:2.7,flour:data.flourBlend});
   await page.reload();
-  const resume=page.getByRole('button',{name:fr?'Reprendre →':'Resume →',exact:true});
+  const resume=page.locator(HOME_RESUME);
   await expect(resume).toBeVisible();await resume.tap();
   await expect.poll(formula).toEqual({tab:'simple',preferment:'poolish',hydration:64,salt:2.7,flour:data.flourBlend});
   await nextToRecipe(page,fr);

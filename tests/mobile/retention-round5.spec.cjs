@@ -1,5 +1,6 @@
 // Round 61h: storage cleared → the one-time pointers seeded as seen again (bh_pointers_v1), as the config does.
 const {test,expect}=require('../../.ci-tools/node_modules/@playwright/test');
+const {HOME_RESUME}=require('./home-entry.cjs'); // round 94: the brown card or Continue planning, not Resume →
 
 // 20 Nov 2026 retention round 5 (Maya: Singapore, 6 Neapolitan pizzas Sat 21 Nov 7:30pm, kitchen 30 °C, dough Fri
 // 6:00pm, standard home oven). Her five changes: a 45 min home-oven preheat, the next step named during a long
@@ -20,13 +21,15 @@ async function install(page,storage,at){
  await page.addInitScript(([storage])=>{if(sessionStorage.getItem('r5-seeded'))return;sessionStorage.setItem('r5-seeded','1');localStorage.clear();localStorage.setItem('bh_pointers_v1','all');for(const k in storage)localStorage.setItem(k,storage[k]);},[storage]);
 }
 async function reopen(page,at){await page.goto('about:blank');await page.clock.setFixedTime(new Date(at));await page.goto('/');}
-const resume=page=>page.getByRole('button',{name:/^(Resume|View ingredients) →$/}).tap();
+const resume=page=>page.locator(HOME_RESUME).tap();
 
-test('the home row says the date; the next-day reopen at mix time lands on Start Dough, with no clock time already missed',async({page})=>{
+// Round 94 (owner design): home's card leads with the next step and its day ("Fri 6:00pm · Start Dough"); the dated
+// "bake Sat 21 Nov" line is gone.
+test('the home card says the step and its day; the next-day reopen at mix time lands on Start Dough, with no clock time already missed',async({page})=>{
  await install(page,storageFor('maya-5',session()),'2026-11-19T04:30:00Z');
- // Thursday lunchtime: the row names the bake with its date.
+ // Thursday lunchtime: the card names Friday's step with its day.
  await reopen(page,'2026-11-19T04:30:00Z');
- await expect(page.getByText(/bake\sSat\s21\sNov\s·\s7:30pm/)).toBeVisible();
+ await expect(page.locator('[data-home-step]')).toHaveText(/^Fri 6:00pm · /);
  await resume(page);
  // She leaves the app on the Shopping list.
  await page.locator('.bh-bake-navigator-trigger').tap();
@@ -80,7 +83,7 @@ test('the rating sheet is titled with the bake, not "My bakes"; the row says whe
  // One name per bake since round 6 (A6): the Recipe's title, the style beneath it.
  await expect(sheet.locator('strong').first()).toHaveText('Classic Neapolitan'); // round 68 (owner, item 08): the style names the bake
  await expect(sheet).toContainText('Neapolitan');
- // A week later, home says when it was baked.
+ // A week later, home offers it again (round 94: "Bake again · <name>"; the dated "baked …" line is gone).
  await reopen(page,'2026-11-25T12:00:00Z');
- await expect(page.getByText(/baked\sSat\s21\sNov\s·\s7:30pm/)).toBeVisible();
+ await expect(page.locator('[data-home-row="again"]')).toHaveAccessibleName('Bake again · Classic Neapolitan');
 });

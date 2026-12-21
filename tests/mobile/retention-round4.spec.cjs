@@ -1,5 +1,6 @@
 // Round 61h: storage cleared → the one-time pointers seeded as seen again (bh_pointers_v1), as the config does.
 const {test,expect}=require('../../.ci-tools/node_modules/@playwright/test');
+const {HOME_RESUME}=require('./home-entry.cjs'); // round 94: the brown card or Continue planning, not Resume →
 const fs=require('node:fs'),path=require('node:path');
 
 // 18 Nov 2026 retention round 4 (flow). Owner: live bakes never leave home; home rows name the next thing to do in
@@ -64,14 +65,16 @@ test.describe('item 1 · live bakes never leave home',()=>{
  test('a tap on a family card, then a reload, keeps both rows',async({page})=>{
   await install(page,storage,'2026-11-20T18:00:00Z');
   await reopen(page,'2026-11-20T18:00:00Z');
-  await expect(page.locator('[data-live-bake]')).toHaveCount(2);
+  // Round 94 (owner design): the loaf is the card; the pizza, next due Sunday, is "My bakes · 1 more scheduled".
+  await expect(page.locator('[data-live-bake]')).toHaveCount(1);
+  await expect(page.locator('[data-home-more]')).toHaveAccessibleName('My bakes · 1 more scheduled');
   await page.getByRole('button',{name:'Pizza',exact:true}).tap();
   await expect(page.getByRole('button',{name:'Classic Neapolitan',exact:true})).toBeVisible();
   await reopen(page,'2026-11-20T18:05:00Z');
   await shot(page,'home-after-family-tap');
-  await expect(page.locator('[data-live-bake]')).toHaveCount(2);
+  await expect(page.locator('[data-live-bake]')).toHaveCount(1);
   await expect(page.locator('[data-live-bake="loaf"]')).toBeVisible();
-  await expect(page.locator('[data-live-bake="pizza"]')).toBeVisible();
+  await expect(page.locator('[data-home-more]')).toHaveAccessibleName('My bakes · 1 more scheduled');
  });
  test('rating one bake keeps the other on home',async({page})=>{
   // The loaf was baked and rated; the pizza is still under way.
@@ -80,7 +83,8 @@ test.describe('item 1 · live bakes never leave home',()=>{
   await reopen(page,'2026-11-21T15:00:00Z');
   await shot(page,'home-after-rating');
   await expect(page.locator('[data-live-bake="pizza"]')).toBeVisible();
-  await expect(page.locator('[data-live-again]')).toBeVisible();
+  // Round 94 (owner design): Bake again is offered when no work is upcoming; the pizza is.
+  await expect(page.locator('[data-live-again]')).toHaveCount(0);
  });
 });
 
@@ -94,18 +98,15 @@ test.describe('item 3 · home rows',()=>{
   await reopen(page,'2026-11-21T09:45:00Z','/fr');
   await shot(page,'rows-fr-320');
   const sat=page.locator('[data-live-bake="sat"]');
-  // Round 69 (0, owner): twin rows name their quantity too.
   // Saturday 9:45: the final rise (a wait) is under way; the next thing to do is the oven at 11:15.
-  await expect(sat).toHaveAttribute('aria-label','Sam. · Baguettes · 2 baguettes · Préchauffer le four sam. 11h15'); // round 71: the time carries its day, today too
-  await expect(page.locator('[data-live-bake="sun"]')).toHaveAttribute('aria-label','Dim. · Baguettes · 2 baguettes · Pétrir la pâte dim. 7h00');
-  // Ordered by that time, and the time fully on screen.
-  await expect(page.locator('[data-live-bake]').first()).toHaveAttribute('data-live-bake','sat');
-  for(const id of ['sat','sun']){
-   const time=page.locator(`[data-live-bake="${id}"] [data-live-time]`);
-   const box=await time.boundingBox(),button=await page.locator(`[data-live-bake="${id}"]`).boundingBox();
-   expect(box.x+box.width).toBeLessThanOrEqual(button.x+button.width);
-   expect(await time.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
-  }
+  // Round 94 (owner design): the card leads with the time and the step, today's clock alone; Sunday's bake (21 h on) is
+  // "Mes fournées · 1 autre prévue", so no twin day is needed.
+  await expect(sat).toHaveAttribute('aria-label','11h15 · Préchauffer · Baguettes · 2 baguettes');
+  await expect(page.locator('[data-live-bake="sun"]')).toHaveCount(0);
+  await expect(page.locator('[data-home-more]')).toHaveAccessibleName('Mes fournées · 1 autre prévue');
+  // The time and the step fully on screen.
+  const step=sat.locator('[data-home-step]');
+  expect(await step.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
  });
  test('a poolish made hours ago gives way to the knead due soon',async({page})=>{
   const plan=JSON.stringify({locale:'en',steps:[
@@ -116,7 +117,7 @@ test.describe('item 3 · home rows',()=>{
   const pizza=session({startTime:Date.parse('2026-11-22T16:00:00Z'),eatTime:Date.parse('2026-11-22T19:00:00Z')});
   await install(page,{bh_journal_v1:JSON.stringify([entryFor('bag',loaf({prefermentType:'poolish',prefOffsetH:5.5,startTime:Date.parse('2026-11-21T12:30:00Z'),eatTime:Date.parse('2026-11-22T10:00:00Z')})),entryFor('pizza',pizza)]),[planKey('bag')]:plan},'2026-11-21T12:10:00Z');
   await reopen(page,'2026-11-21T12:10:00Z');
-  await expect(page.locator('[data-live-bake="bag"]')).toHaveAttribute('aria-label','Baguettes · 2 baguettes · Pétrir la pâte sam. 12h30'); // round 67 (13): the quantity; round 71: the day, today too
+  await expect(page.locator('[data-live-bake="bag"]')).toHaveAttribute('aria-label','12h30 · Pétrir · Baguettes · 2 baguettes'); // round 94: the time and step first (today's clock alone), then the bake and its quantity
  });
 });
 
@@ -125,7 +126,7 @@ const priya=JSON.parse(fs.readFileSync(path.join(__dirname,'fixtures/priya-levai
 async function openPriya(page,at,url='/'){
  await install(page,priya,at);
  await reopen(page,at,url);
- await page.getByRole('button',{name:/^(Resume|Reprendre) →$/}).tap();
+ await page.locator(HOME_RESUME).tap();
 }
 const preparation=async(page,fr=false)=>{
  await page.locator('.bh-bake-navigator-trigger').tap();
@@ -139,7 +140,7 @@ test.describe('items 2 and 5 · a levain bake',()=>{
   // Round 47 (6a): in Preparation the question is on the feed's own step; elsewhere the card.
   await expect(page.getByRole('region',{name:'Starter feeding'}).or(page.locator('[data-late-question]')).first()).toBeVisible();
   await page.goto('about:blank');await page.clock.setFixedTime(new Date('2026-11-20T17:35:00Z'));await page.goto('/');
-  await page.getByRole('button',{name:'Resume →',exact:true}).tap();
+  await page.locator(HOME_RESUME).tap();
   await preparation(page);
   await shot(page,'mix-1735');
   await expect(page.getByRole('region',{name:'Starter feeding'})).toHaveCount(0);
@@ -169,7 +170,7 @@ test.describe('items 2 and 5 · a levain bake',()=>{
   expect(s.startTime).toBe(Date.parse('2026-11-20T17:30:00Z'));
   // 5:50pm: the mix, unticked after a tick, holds Now with the one quiet line, and no second "Step done" below.
   await reopen(page,'2026-11-20T17:50:00Z');
-  await page.getByRole('button',{name:'Resume →',exact:true}).tap();
+  await page.locator(HOME_RESUME).tap();
   await expect(bar(page)).toContainText('Now: Start Dough');
   const mix=page.locator('section[data-guide-title="Start Dough"]');
   await openStepTitled(page,'Start Dough');
@@ -226,7 +227,7 @@ test.describe('the bake step says until when',()=>{
  test('six pizzas one at a time: Sat 7:30–9:00pm on the bake step, as on the plan',async({page})=>{
   await install(page,{bh_session_v1:JSON.stringify(session()),bh_journal_v1:JSON.stringify([entryFor('maya',session())]),bh_journal_current_v1:'maya'},'2026-11-21T11:35:00Z');
   await reopen(page,'2026-11-21T11:35:00Z');
-  await page.getByRole('button',{name:/^(Resume|View ingredients) →$/}).tap();
+  await page.locator(HOME_RESUME).tap();
   const bake=page.locator('section[data-guide-title="Bake the pizzas"]');
   await shot(page,'bake-range');
   await expect(bake).toContainText('Sat 7:30–9:00pm');

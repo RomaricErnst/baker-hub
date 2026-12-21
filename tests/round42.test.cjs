@@ -127,6 +127,7 @@ test('11: a suggested bake found with a raised levain keeps that raise when chos
 
 test('home rows: the name may wrap to two lines beside its time; no arrow beside ⋯', () => {
   // Round 67 (13): two set lines, the bake and its quantity, then the next step and its time (each one line, never cut mid-time).
-  assert.match(page, /data-live-text style=\{\{minWidth: 0, flex: '1 1 auto', display: 'block'\}\}>/);
+  // Round 94 (owner design): the card's first line is the time and the step, never cut; the name line shortens.
+  assert.match(page, /<span data-home-step style=\{\{display: 'block', fontSize: 16, fontWeight: 700\}\}>\{lead\(p\)\}<\/span>/);
   assert.doesNotMatch(page, /<span aria-hidden="true" style=\{\{flexShrink: 0, marginLeft: 'auto'\}\}>→<\/span><\/button>/);
 });

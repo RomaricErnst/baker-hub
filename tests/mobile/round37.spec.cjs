@@ -1,5 +1,6 @@
 // @ts-check
 const {test,expect}=require('../../.ci-tools/node_modules/@playwright/test');
+const {HOME_RESUME}=require('./home-entry.cjs'); // round 94: the brown card or Continue planning, not Resume →
 
 // 3 Dec 2026 round 37 (the big run before friends; CLAUDE.md, round 37). EN/FR, run at 320 and 390.
 test.use({serviceWorkers:'block'});
@@ -53,7 +54,7 @@ for(const lang of ['en','fr']){
    await page.screenshot({path:test.info().outputPath(`r37-bakers-pct-${lang}.png`),fullPage:true});
    expect(JSON.parse(await page.evaluate(()=>localStorage.getItem('bh_recipe_view_v1'))).pct).toBe(true);
    await page.reload();
-   const resume=page.getByRole('button',{name:/^Resume|^Reprendre/}).first();if(await resume.isVisible())await resume.tap();
+   const resume=page.locator(HOME_RESUME).first();if(await resume.isVisible())await resume.tap();
    await expect(page.locator('[data-pct-header]:visible')).toHaveCount(1);
    // Round 41 (2): "Adjust %" opens Fine-tune for this recipe; the bake stays the Simple bake it is.
    await page.locator('[data-adjust-pct]:visible').tap();
@@ -70,7 +71,7 @@ for(const lang of ['en','fr']){
    // Round 60 (a): the button names a step ("Go to: … ↓") within the hour before it: open Preparation then.
    const mixAt=(await stored(page)).startTime;
    await page.goto('about:blank');await page.clock.setSystemTime(new Date(mixAt-30*60000));await page.goto(fr?'/fr':'/');
-   const resume=page.getByRole('button',{name:fr?/^Reprendre/:/^Resume/}).first();
+   const resume=page.locator(HOME_RESUME).first();
    await expect(resume.or(page.locator('.bh-bake-navigator-trigger')).first()).toBeVisible({timeout:15000});
    if(await resume.isVisible().catch(()=>false))await resume.tap();
    if(!(await page.locator('section[data-direct-step]:visible').count())){

@@ -141,6 +141,8 @@ export interface SessionData {
   customBakeQuestion?: boolean;
   pizzaParty?: { qtys: Record<string, number>; bakedQtys?: Record<string, number>; shopTicks?: Record<string, boolean>; shopTickAmounts?: Record<string, number>; prepTicks?: string[] } | null;
   bakedDone?: boolean;
+  /** Round 94: a draft (no recipe yet) the baker hid from home in My bakes; "Show on Home" clears it. */
+  hiddenFromHome?: boolean;
   prefGoesInFridge?: boolean;
   /** Custom poolish storage chosen by the baker; absent means the planner chooses. */
   poolishStorage?: 'auto' | 'fridge' | 'room';
@@ -230,6 +232,18 @@ export function saveSession(data: Omit<SessionData, 'version' | 'savedAt'>): boo
     const payload: SessionData = { ...data, execution: normalizeBakeExecution(data.execution), mixExecution:normalizeMixExecution(data.mixExecution), starterFeedRecords:normalizeStarterFeedRecords(data.starterFeedRecords), starterRecoveryPending:data.starterRecoveryPending===true, timingOverrides: normalizeTimingOverrides(data.timingOverrides), sandwichParty: data.sandwichParty ? normalizeSandwichSnapshot(data.sandwichParty) : null, mixingBatches: normalizeMixingBatches(data.mixingBatches), mixerCapacityG: normalizeMixerCapacity(data.mixerCapacityG), resultNotes: normalizeResultNotes(data.resultNotes), previousNote: normalizeResultNotes(data.previousNote), version: 1, savedAt: Date.now() };
     return sessionStore().write(JSON.stringify(payload));
   } catch { return false; }
+}
+
+/** Round 94: hides the stored draft from home (or shows it again) without touching anything else, its save time included. */
+export function setDraftHiddenFromHome(hidden: boolean): SessionData | null {
+  try {
+    const raw = sessionStore().read();
+    if (!raw) return null;
+    const data = JSON.parse(raw) as SessionData;
+    if (data.version !== 1 || data.recipeGenerated) return null;
+    if (hidden) data.hiddenFromHome = true; else delete data.hiddenFromHome;
+    return sessionStore().write(JSON.stringify(data)) ? loadSession() : null;
+  } catch { return null; }
 }
 
 export function loadSession(): SessionData | null {

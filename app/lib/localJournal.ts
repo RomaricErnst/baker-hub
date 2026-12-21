@@ -11,9 +11,11 @@
 // or a full quota must never block planning a bake.
 import { sharedStarterFeedFor, savedStarterUse, type StarterUse } from '../utils/sharedStarter';
 import type { SessionData } from './session';
-import { rowStep, clockMark, missedKeyStep, type ClockStep } from '../utils/guideProgress';
+import { rowStep, clockMark, missedKeyStep, missedMixStep, type ClockStep } from '../utils/guideProgress';
 import { translateGuideTitle } from '../utils/guideTitles';
 import { getStarterFridgeWarmupH } from '../utils/starterPeak';
+import { foldActionLabel } from '../utils/scheduleAvailability';
+import { foldStillDue } from '../utils/directGuide';
 
 export const JOURNAL_KEY = 'bh_journal_v1';
 export const JOURNAL_CURRENT_KEY = 'bh_journal_current_v1';
@@ -254,8 +256,11 @@ export interface LiveJournalBake {
   rate?: boolean;
   /** Other bakes whose starter step this row is too: one jar, two bakes (round 8, S6; mergeSharedJarRows). */
   jarWith?: JournalEntry[];
-  /** Round 77 (B): the row asks about a missed step the plan depends on ("Did you make the poolish? ›"). */
-  ask?: 'poolish' | 'biga' | 'feed';
+  /** Round 77 (B): the row asks about a missed step the plan depends on ("Did you make the poolish? ›"); round 94: a
+   *  late, unrecorded Start Dough too ("Did you mix the dough?"). */
+  ask?: 'poolish' | 'biga' | 'feed' | 'mix';
+  /** Round 94: the row names a step of the guide's own saved plan (its `:plan` snapshot), so a tap can open that step. */
+  fromGuide?: boolean;
 }
 
 /** A baked bake stays on home as "Rate" for this long after its bake time, until rated (20 Nov 2026 round 6,
@@ -300,11 +305,59 @@ export function journalBakeFinished(entry: JournalEntry): boolean {
 }
 
 export function liveJournalBakes(now = Date.now(), locale?: string): LiveJournalBake[] {
+  return liveBakeRows(listJournal(), now, locale);
+}
+
+/** The fold home names for a bake (round 94), from the plan's hands-on moments (`computedRecipe.handsOn`) and the
+ *  guide's own fold ticks (`:folds`): the first fold not ticked and after the last ticked step that is still due (the
+ *  guide's `foldStillDue`, FOLD_LATE_MS one hour), else one ahead of `nextAt`. */
+function homeFold(entry: JournalEntry, steps: readonly ClockStep[], now: number, nextAt: number | null): { id: string; at: number; current: boolean } | null {
+  const handsOn = (entry.session?.computedRecipe as { handsOn?: { id?: unknown; at?: unknown }[] } | null | undefined)?.handsOn;
+  if (!Array.isArray(handsOn)) return null;
+  const folds = handsOn.filter((a): a is { id: string; at: number } => typeof a?.id === 'string' && /^fold-\d+$/.test(a.id) && typeof a.at === 'number' && Number.isFinite(a.at))
+    .sort((a, b) => a.at - b.at);
+  if (!folds.length) return null;
+  let done: unknown = [];
+  try { done = JSON.parse(storage()?.getItem('bh_guide_done_v2:' + JSON.stringify({ bake: entry.id }) + ':folds') ?? '[]'); } catch {}
+  const ticked = new Set(Array.isArray(done) ? done.filter((f): f is string => typeof f === 'string') : []);
+  const lastTick = Math.max(0, ...steps.filter(step => step.done).map(step => step.at));
+  const actions = steps.filter(step => step.action).map(step => step.at);
+  for (const f of folds) {
+    if (ticked.has(f.id) || f.at <= lastTick) continue;
+    if (f.at <= now) { if (foldStillDue(f.at, now, folds.map(x => x.at), actions, 60 * 60000)) return { ...f, current: true }; continue; }
+    return nextAt != null && f.at < nextAt ? { ...f, current: false } : null;
+  }
+  return null;
+}
+
+/** Round 94: the step a bake's home card names. The guide's own clock (`clockMark`, what the bar names, round 6 D1)
+ *  wherever it names something to do: a due or held action, or the next step when nothing is due (after a long rest);
+ *  during a wait the row's next action (`rowStep`, round 4), and the card then opens by the clock (`duringWait`): the
+ *  guide lands on what the wait holds (a due fold, which its saved steps do not list) or on that next action. A late key
+ *  step is asked about first (both read it). */
+function homeStep(steps: readonly ClockStep[], now: number): (ReturnType<typeof rowStep> & { duringWait?: boolean }) | null {
+  const row = rowStep(steps, now);
+  if (row?.asks) return row;
+  const mark = clockMark(steps, now);
+  const marked = mark ? steps.find(step => step.step === mark.step) : undefined;
+  if (!mark || !marked) return row;
+  if (mark.kind === 'next' || marked.action || marked.phase === 'cooking') return { step: mark.step, current: mark.kind === 'now' && marked.at <= now };
+  return row ? { ...row, duringWait: true } : row;
+}
+
+/** A mix the session recorded (Start Dough's own record, or a direct dough's record). */
+function mixRecorded(session: JournalEntry['session']): boolean {
+  return !!session?.mixExecution || session?.execution?.method === 'none';
+}
+
+/** The rows of `liveJournalBakes` for the given entries (round 94: home also builds one for a draft whose recipe has
+ *  no journal entry, `sessionJournalEntry`). */
+export function liveBakeRows(entries: JournalEntry[], now = Date.now(), locale?: string): LiveJournalBake[] {
   const rows: LiveJournalBake[] = [];
-  for (const entry of listJournal()) {
+  for (const entry of entries) {
     if (entry.eatTime == null || !entry.session?.recipeGenerated) continue;
     const plan = locale ? guidePlanSnapshot(entry.id, locale) : null;
-    const pick = plan ? rowStep(plan.steps, now) : null;
+    const pick = plan ? homeStep(plan.steps, now) : null;
     // Over: marked baked, every guide step ticked, or two hours past the bake time. Unrated, it stays as "Rate"
     // (never a stale step such as "Cuisson et dégustation" at 9h15 at 10:00).
     const over = journalBakeFinished(entry) || entry.eatTime + 2 * 3600000 <= now || (!!plan && !pick && entry.eatTime <= now);
@@ -314,8 +367,17 @@ export function liveJournalBakes(now = Date.now(), locale?: string): LiveJournal
     }
     if (!journalBakeInProgress(entry, now)) continue;
     // The guide's next thing to do (rowStep), by its own name in the page's language and its own time.
+    // Round 94: a late Start Dough with nothing recorded is asked about, as Preparation does (never a gate).
+    const missedMix = plan && !pick?.asks && !mixRecorded(entry.session) ? missedMixStep(plan.steps, now) : null;
+    if (missedMix) { rows.push({ entry, at: missedMix.at, label: plan!.steps.find(step => step.step === missedMix.step)?.title ?? null, current: true, ask: 'mix', fromGuide: true }); continue; }
     const marked = pick && plan ? plan.steps.find(step => step.step === pick.step) : undefined;
-    if (marked) { rows.push({ entry, at: marked.at, label: marked.title, current: pick!.current, ...(pick!.asks ? { ask: pick!.asks } : {}) }); continue; }
+    // Round 94 (design: "Now · Fold dough"): a fold is an action of its own inside the rise, which the guide's saved steps
+    // do not list; it is named when it is due (as the guide's bar: until the next fold or action, an hour at most) or when
+    // it comes before the step the row would name.
+    const fold = plan && !pick?.asks ? homeFold(entry, plan.steps, now, marked && !pick?.current ? marked.at : null) : null;
+    // The guide finds its own due fold (its fold pages follow the live plan): the card opens by the clock.
+    if (fold) { rows.push({ entry, at: fold.at, label: foldActionLabel(fold.id, locale?.startsWith('fr') ? 'fr' : 'en') ?? 'Fold', current: fold.current }); continue; }
+    if (marked) { rows.push({ entry, at: marked.at, label: marked.title, current: pick!.current, ...(pick!.asks ? { ask: pick!.asks } : {}), ...(pick!.duringWait ? {} : { fromGuide: true }) }); continue; }
     const steps = (entry.session.computedRecipe?.timelineSteps ?? [])
       .filter(step => Number.isFinite(step.time) && typeof step.label === 'string' && step.label)
       .sort((a, b) => a.time - b.time);
@@ -400,7 +462,7 @@ export function mergeSharedJarRows(rowsIn: LiveJournalBake[], now = Date.now(), 
     const next = (locale ? guidePlanSnapshot(use.id, locale)?.steps : undefined)
       ?.filter(step => step.at > row.at + 60000 && !step.done && !(step.at <= shared.at + 60000 && nearAny(step.at, done)))
       .sort((x, y) => x.at - y.at)[0];
-    doneMoves.set(use.id, next ? { entry: row.entry, at: next.at, label: next.title, current: false } : { entry: row.entry, at: use.mixAt, label: null, current: false });
+    doneMoves.set(use.id, next ? { entry: row.entry, at: next.at, label: next.title, current: false, fromGuide: true } : { entry: row.entry, at: use.mixAt, label: null, current: false });
   }
   if (doneMoves.size) rows = rows.map(r => doneMoves.get(r.entry.id) ?? r);
   for (const follower of all) {
@@ -414,7 +476,7 @@ export function mergeSharedJarRows(rowsIn: LiveJournalBake[], now = Date.now(), 
     // The follower's next step after the shared feed: its guide's, else its mix.
     const after = Math.max(shared.at, follower.feedAt) + 60000;
     const next = (locale ? guidePlanSnapshot(follower.id, locale)?.steps : undefined)?.filter(step => step.at > after && !step.done).sort((a, b) => a.at - b.at)[0];
-    moved.set(follower.id, next ? { entry: fRow.entry, at: next.at, label: next.title, current: false } : { entry: fRow.entry, at: follower.mixAt, label: null, current: false });
+    moved.set(follower.id, next ? { entry: fRow.entry, at: next.at, label: next.title, current: false, fromGuide: true } : { entry: fRow.entry, at: follower.mixAt, label: null, current: false });
     joined.set(leader.id, [...(joined.get(leader.id) ?? []), fRow.entry]);
   }
   if (!moved.size) return doneMoves.size ? sortRows(rows) : rows;
@@ -464,4 +526,57 @@ export function homeJournalRows(rows: LiveJournalBake[], now = Date.now()): { ro
   }
   const kept = rows.filter(row => shown.has(row.entry.id));
   return { rows: kept, hidden: rows.length - kept.length };
+}
+
+/** Round 94: a draft's generated recipe with no journal entry (an older bake, or storage that refused the entry) reads
+ *  as one, so home names its step the same way. */
+export function sessionJournalEntry(session: SessionData, id: string): JournalEntry {
+  const eat = session.eatTime == null ? null : +new Date(session.eatTime);
+  return { v: 1, id, createdAt: session.savedAt ?? 0, updatedAt: session.savedAt ?? 0, bakeType: session.bakeType ?? null, styleKey: session.styleKey ?? null,
+    bakeName: session.bakeName ?? '', numItems: session.numItems ?? 0, itemWeight: session.itemWeight ?? 0, kitchenTemp: typeof session.kitchenTemp === 'number' ? session.kitchenTemp : null,
+    eatTime: Number.isFinite(eat) ? eat : null, session, rating: null, note: '', photoIds: [], accountEventId: null };
+}
+
+/** A bake that is over for home (round 94): finished (`journalBakeFinished`) or two hours past its bake time, as
+ *  `liveJournalBakes` reads it. */
+export function journalBakeOver(entry: JournalEntry, now = Date.now()): boolean {
+  return entry.eatTime != null && !!entry.session?.recipeGenerated && entry.eatTime <= now && (journalBakeFinished(entry) || entry.eatTime + 2 * 3600000 <= now);
+}
+
+/** Within this lead a second bake's next step earns its own row under the brown card (round 94). */
+export const HOME_SOON_MS = 12 * 3600000;
+
+export interface HomeLayout {
+  /** The brown card: the most urgent hands-on step (a question about a late key step first). */
+  primary: LiveJournalBake | null;
+  /** Other bakes with a step due now, a late key step, or a step within HOME_SOON_MS: one plain row each. */
+  soon: LiveJournalBake[];
+  /** Later plans, behind "My bakes · N more scheduled". */
+  more: number;
+  /** After the bake (no upcoming work): the last bake, offered again. */
+  again: JournalEntry | null;
+  /** After the bake: the last bake is still to rate ("My bakes · Rate your last bake"). */
+  rateLast: boolean;
+  /** After the bake: a plain "My bakes" row adds something (an older bake to find). */
+  myBakes: boolean;
+  /** The draft (setup not finished) is shown: "Continue planning". */
+  draft: boolean;
+}
+
+/** Home, top to bottom (round 94, owner design "A clear way back into the bake"; supersedes round 6 A7's rate rows and
+ *  round 18 H1's "N more planned" link): the brown card is the most urgent hands-on step (late key steps first, then by
+ *  time); other bakes due now or within 12 h get a row each; the rest is one "My bakes · N more scheduled" row; with no
+ *  upcoming work, one "Bake again" and, while the last bake is unrated (RATE_ROW_MS), "Rate your last bake"; then the
+ *  draft. `rows` are the live rows (rate rows are ignored); `over` the bakes that are over, any order. */
+export function homeLayout(input: { rows: LiveJournalBake[]; over: JournalEntry[]; draft: boolean; journalSize?: number; now?: number }): HomeLayout {
+  const now = input.now ?? Date.now();
+  const active = input.rows.filter(row => !row.rate).slice()
+    .sort((a, b) => Number(!!b.ask) - Number(!!a.ask) || a.at - b.at || (a.entry.eatTime ?? 0) - (b.entry.eatTime ?? 0));
+  const primary = active[0] ?? null;
+  const soon = active.slice(1).filter(row => !!row.ask || row.current || row.at <= now + HOME_SOON_MS);
+  const more = active.length - (primary ? 1 : 0) - soon.length;
+  const last = primary ? null : input.over.slice().sort((a, b) => (b.eatTime ?? 0) - (a.eatTime ?? 0))[0] ?? null;
+  const rateLast = !!last && last.rating == null && last.eatTime != null && now - last.eatTime < RATE_ROW_MS;
+  const myBakes = !!last && !rateLast && (input.journalSize ?? input.over.length) > 1;
+  return { primary, soon, more, again: last, rateLast, myBakes, draft: input.draft };
 }

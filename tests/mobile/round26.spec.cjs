@@ -1,5 +1,6 @@
 // Round 61h: a context of its own takes the config's storage (the one-time pointers seen).
 const {test,expect}=require('../../.ci-tools/node_modules/@playwright/test');
+const {HOME_RESUME}=require('./home-entry.cjs'); // round 94: the brown card or Continue planning, not Resume →
 
 // 29 Nov 2026 round 26 (final fresh-eyes test), EN and FR.
 // B1 bake day: a late mix offers "Done at … (as planned)" / "Done just now"; the open step stays put while the clock
@@ -137,7 +138,7 @@ for(const lang of ['en','fr']){
    const mixAt=(await stored(plan)).startTime;
    await plan.close();
    const page=await visit(context,mixAt+20*60000,lang);
-   const resume=page.getByRole('button',{name:fr?/Reprendre/:/Resume/}).first();
+   const resume=page.locator(HOME_RESUME).first();
    await expect(resume).toBeVisible({timeout:20000});await resume.tap();
    await section(page,fr,fr?'Préparation':'Preparation');
    await shot(page,'b1-prep-late');

@@ -15,10 +15,11 @@ test('0: a home row always names its quantity; at 320 px the weekday goes first,
   const page=read('app/[locale]/page.tsx');
   a.match(page,/const count = jarEntries\.length > 1 \? '' : bakeCount\(/); // no longer dropped for twin rows
   // Round 77 (C): same name, time and quantity add their order.
-  a.match(page,/const lineVariants = \[text, \.\.\.\(clock && clock !== Day \? \[\[clock, name, count, twinWord\]/);
-  a.match(page,/<FitLine as="span" data-live-name="" variants=\{lineVariants\}/);
+  // Round 94 (owner design): the card's second line is the name and the quantity; the name shortens, the quantity stays whole.
+  a.match(page,/<ShrinkMiddle middle=\{pp\.name\} tail=\{` · \$\{pp\.tail\}`\}\/>/);
   // The last form shortens the name inline in a measured room (not flex: its text stays one phrase), the count whole after it.
-  a.match(page,/count \? <ShrinkMiddle key="short" lead=\{clock \? `\$\{clock\} · ` : undefined\} middle=\{name\} tail=\{` · \$\{\[count, twinWord\]\.filter\(Boolean\)\.join\(' · '\)\}`\}\/>/);
+  // Round 94: the time moved to the card's first line; the second keeps the count and order whole (\`parts\`).
+  a.match(page,/tail: \[count, twin\]\.filter\(Boolean\)\.join\(' · '\)/);
 });
 
 test('01: a named task lands on its opened step; the navigator keeps the overview', () => {
@@ -27,7 +28,7 @@ test('01: a named task lands on its opened step; the navigator keeps the overvie
   a.match(hook,/const ANCHOR_SETTLE_MS=1500;/);
   a.match(hook,/if\(interacted\|\|performance\.now\(\)>until\)return;/); // any reader input ends the hold
   const page=read('app/[locale]/page.tsx');
-  a.match(page,/rowOpensStep\.current = row\.at; landOnOpenStep\(\);/);
+  a.match(page,/rowOpensStep\.current = row\.fromGuide \? row\.at : false; landOnOpenStep\(\);/); // round 94: the guide's own step, else the clock
   a.match(page,/setGuideOpenAt\(\{at:namedAt,n:Date\.now\(\)\}\)/);
   a.match(page,/openAtRequest=\{guideOpenAt\?\?undefined\}/);
   a.equal((page.match(/landOnOpenStep\(\);/g)||[]).length,3); // home row, Start now (two status cards)

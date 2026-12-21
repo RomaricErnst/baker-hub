@@ -1,5 +1,6 @@
 // @ts-check
 const {test,expect}=require('../../.ci-tools/node_modules/@playwright/test');
+const {HOME_RESUME}=require('./home-entry.cjs'); // round 94: the brown card or Continue planning, not Resume →
 const fs=require('node:fs'),path=require('node:path');
 
 // 16 Dec 2026 round 66 (CLAUDE.md, round 66, T2): Dana (Denver) planned a pain au levain for Sat 10:00 (mix Fri 7:15pm,
@@ -60,7 +61,7 @@ test('en: the pizza shares the loaf\'s final feed; both cards say one feed, one 
  await page.getByRole('button',{name:'Menu',exact:true}).tap();
  await page.getByRole('button',{name:/My bakes/}).first().tap();
  await page.getByRole('button',{name:/sourdough loaf/i}).first().tap(); // round 68 (07): "1 sourdough loaf" after the day
- const resume=page.getByRole('button',{name:/^(Open|Resume|Continue)/}).first();
+ const resume=page.locator(HOME_RESUME).first();
  if(await resume.isVisible().catch(()=>false))await resume.tap();
  const loaf=await starterCard(page);
  expect(loaf.amount).toBe(pizza.amount); // round 69 (04): the same destinations on both cards

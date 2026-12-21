@@ -1,5 +1,6 @@
 // Round 61h: storage cleared → the one-time pointers seeded as seen again (bh_pointers_v1), as the config does.
 const {test,expect}=require('../../.ci-tools/node_modules/@playwright/test');
+const {HOME_RESUME,resumeToRecipe,openBakeFromHome}=require('./home-entry.cjs'); // round 94: the brown card opens Preparation; these read the Recipe (main's "View ingredients →")
 const fs=require('node:fs'),path=require('node:path');
 
 // 22 Nov 2026 round 9 (sourdough and the shared jar), EN and FR.
@@ -57,16 +58,17 @@ for(const lang of ['en','fr']){
    await open(page,storage(lang),Z('2026-11-19T12:00'),lang);
    const jarRow=page.locator('[data-live-jar]');
    await expect(jarRow).toHaveCount(1);
-   await expect(jarRow).toHaveAttribute('aria-label',fr?/^(?:Pain au levain|Sourdough loaf) · les deux fournées · Sortir le levain/:/^(?:Pain au levain|Sourdough loaf) · both bakes · Take starter out/);
+   // Round 94 (owner design): the card leads with the time and step, then the name once for both bakes.
+   await expect(jarRow).toHaveAttribute('aria-label',fr?/^19h00 · Sortir le levain[^·]* · (?:Pain au levain|Sourdough loaf) · les deux fournées$/:/^7:00pm · Take starter out[^·]* · (?:Pain au levain|Sourdough loaf) · both bakes$/);
    await expect(jarRow).not.toHaveAttribute('aria-label',/(?:Pain au levain|Sourdough loaf) (&|et) (?:Pain au levain|Sourdough loaf)/);
-   // Same name, same day: the bake time tells them apart.
-   await expect(page.locator(`[data-live-bake="${MINE}"]`)).toHaveAttribute('aria-label',fr?/^Sam\. 10h00 · (?:Pain au levain|Sourdough loaf) · 1 [^·]+ · Pétrir la pâte/:/^Sat 10:00am · (?:Pain au levain|Sourdough loaf) · 1 [^·]+ · Start Dough/);
+   // The other bake's mix (Friday, more than 12 h on) waits in My bakes.
+   await expect(page.locator('[data-home-more]')).toHaveAccessibleName(fr?'Mes fournées · 1 autre prévue':'My bakes · 1 more scheduled');
    await shot(page,`r9-home-twins-${lang}`);
   });
 
   test('the shared feed line names each bake by its bake time',async({page})=>{
    await open(page,storage(lang),Z('2026-11-19T12:00'),lang);
-   await page.locator(`[data-live-bake="${MINE}"]`).tap();
+   await openBakeFromHome(page,MINE,fr); // round 94: from My bakes when home counts it
    await section(page,lang,fr?'Recette':'Recipe');
    const sum=page.getByText(fr?'Préparer le levain':'Prepare the starter',{exact:true});
    await sum.scrollIntoViewIfNeeded();await sum.tap();
@@ -101,7 +103,7 @@ for(const lang of ['en','fr']){
     // No hydration of the baker's: the flour's own sets the water, so the flour weight differs (Thomas's B3 case).
     const s={...base,autoStarterPct:undefined,starterPctOverride:undefined,manualHydration:undefined,flourBlend:{flour1:flour,flour2:null,ratio1:100}};
     await open(p,{...fixture,bh_session_v1:JSON.stringify(s),bh_journal_v1:JSON.stringify([{...baseEntry,session:s}])},Z('2026-11-17T12:00'),lang);
-    await p.getByRole('button',{name:fr?/^(Reprendre|Voir les ingrédients)/:/^(Resume|View ingredients)/}).first().tap();
+    await p.locator(HOME_RESUME).first().tap();
     await section(p,lang,fr?'Recette':'Recipe');
     const finalStage=p.locator('[data-recipe-stages] [data-stage="final"]').first();
     await expect(finalStage).toBeVisible();
