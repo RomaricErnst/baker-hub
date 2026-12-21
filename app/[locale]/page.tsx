@@ -3668,6 +3668,18 @@ export default function Home() {
     if(execution||mixExecution)return;
     setReplanRequested(true);editRecipeTiming();
   }
+  // Round 92 (2): the updated plan's "Back" returns where Adjust timing was opened: Preparation (its "Not yet", All steps)
+  // goes back to Preparation, everything else to the Recipe as before. Nothing is changed or recorded.
+  function cancelFreshPlan() {
+    setReplanRequested(false);
+    if(fillingsReturn?.destination==='protocol'&&!fillingsReturn.forward)finishFillings();else openDestination('recipe');
+  }
+  // Round 92 (2): Preparation's "Not yet" on an overdue step is the Recipe's "Not yet · Update plan" for that step.
+  function notYetFromPreparation(request:{kind:'preferment'|'mix'|'feed';event?:StarterEvent}) {
+    if(request.kind==='feed')updateStarterAfterMissedFeed(undefined,request.event);
+    else if(request.kind==='mix')requestRemainingMixPlan();
+    else requestFreshPlan();
+  }
   useEffect(()=>{if(destination!=='organisation')setReplanRequested(false);},[destination]);
   useEffect(()=>{if(!recipeGenerated)setGuideClock(null);},[recipeGenerated]);
   // A resumed bake opens on the section of the step the bar names (header and page agree: a take-out at the
@@ -6927,7 +6939,7 @@ export default function Home() {
                 sessionRestored={sessionRestored}
                 recipeGenerated={recipeGenerated}
                 flourStrength={flourStrength}
-                completedMixAt={mixExecution?.actualAt} execution={execution} validateMadeFormula={(candidate,times)=>!execution||madeFormulaMatches(execution,candidate,times)} replanRequested={replanRequested||(yeastType==='sourdough'&&starterRecoveryPending)} onCancelReplan={()=>{setReplanRequested(false);openDestination('recipe');}} onAcceptReplan={acceptFreshPlan}
+                completedMixAt={mixExecution?.actualAt} execution={execution} validateMadeFormula={(candidate,times)=>!execution||madeFormulaMatches(execution,candidate,times)} replanRequested={replanRequested||(yeastType==='sourdough'&&starterRecoveryPending)} onCancelReplan={cancelFreshPlan} onAcceptReplan={acceptFreshPlan}
                 startTimeInPast={startTimeInPast}
                 tang={tang}
                 onTangChange={setTang}
@@ -7012,7 +7024,7 @@ export default function Home() {
                 sessionRestored={sessionRestored}
                 recipeGenerated={recipeGenerated}
                 flourStrength={flourStrength}
-                completedMixAt={mixExecution?.actualAt} execution={execution} validateMadeFormula={(candidate,times)=>!execution||madeFormulaMatches(execution,candidate,times)} replanRequested={replanRequested||(yeastType==='sourdough'&&starterRecoveryPending)} onCancelReplan={()=>{setReplanRequested(false);openDestination('recipe');}} onAcceptReplan={acceptFreshPlan}
+                completedMixAt={mixExecution?.actualAt} execution={execution} validateMadeFormula={(candidate,times)=>!execution||madeFormulaMatches(execution,candidate,times)} replanRequested={replanRequested||(yeastType==='sourdough'&&starterRecoveryPending)} onCancelReplan={cancelFreshPlan} onAcceptReplan={acceptFreshPlan}
                 startTimeInPast={startTimeInPast}
                 tang={tang}
                 onTangChange={setTang}
@@ -8036,7 +8048,7 @@ export default function Home() {
                 {destination==='protocol'&&eatTime&&prepOverview&&(executionClash||preparationBusy)&&<PreparationTimingSummary calendarOutdated={calendarOutdated} clash={executionClash||preparationBusy} clashText={planClashText} nightLine={entryNightView('preparation')} fr={fr} locale={locale} startAt={firstRecipeAction} startLabel={firstRecipeActionLabel} bakeAt={eatTime} helperAt={coveredFridgeRemovalAt} onAdjustTiming={editRecipeTiming} onAddToCalendar={addPlanToCalendar} afterMix={recordedMixAt!==undefined?{mixAt:recordedMixAt,onApply:moveBakeAfterMix}:undefined}/>}
                 <BakeGuide
                   pizzaDiameterCm={bakeType==='pizza'?pizzaDiameter:undefined} trayCm={trayGiven} onStarterCheck={editRecipeTiming} takeOutNote={shortOutLine??undefined} measure={measure}
-                  onStarterFed={event=>tickStarterFeed(event,true)} onStarterFedAt={(event,at)=>updateStarterAfterMissedFeed(at,event)} onStartNow={startNow} onMixDoneAt={recordMixAt} openMixRequest={openMixRequest} openAtRequest={guideOpenAt??undefined} onStepCount={setPrepStepCount} maestroFacts={maestroFactsLine} onStarterUnfed={event=>tickStarterFeed(event,false)} starterFedTimes={starterFedTimes} starterFeedRecords={shownFeedRecords}
+                  onStarterFed={event=>tickStarterFeed(event,true)} onStarterFedAt={(event,at)=>updateStarterAfterMissedFeed(at,event)} onStartNow={startNow} onMixDoneAt={recordMixAt} onNotYet={notYetFromPreparation} openMixRequest={openMixRequest} openAtRequest={guideOpenAt??undefined} onStepCount={setPrepStepCount} maestroFacts={maestroFactsLine} onStarterUnfed={event=>tickStarterFeed(event,false)} starterFedTimes={starterFedTimes} starterFeedRecords={shownFeedRecords}
                   preparationMade={!!execution} mixingMade={!!mixExecution||execution?.method==='none'} onMixComplete={!isUnleavened?recordGuideMix:undefined} onPreparationComplete={!isUnleavened&&yeastType!=='sourdough'&&prefermentType!=='none'?done=>{if(done)markPreparationMade(plannedPreparationAt,true);else if(!mixExecution&&!undoStartNow('preferment')){setExecution(undefined);saveSession(buildSessionPayload({execution:undefined}));}}:undefined}
                   onBackToRecipe={()=>openDestination('recipe')}
                   backSection={destination==='service'?{label:fr?'Retour à la préparation':'Back to Preparation',onClick:()=>{setProtocolView('dough');openDestination('protocol');}}:prepFromRecipe?{label:fr?'Retour à la recette':'Back to Recipe',onClick:()=>{pageScrollRestore.current=recipeScrollRef.current;openDestination('recipe');}}:{label:fr?'Retour aux courses':'Back to Shopping list',onClick:()=>openDestination('shopping')}}
@@ -8927,7 +8939,7 @@ export default function Home() {
                 {destination==='protocol'&&eatTime&&prepOverview&&(executionClash||preparationBusy)&&<PreparationTimingSummary calendarOutdated={calendarOutdated} clash={executionClash||preparationBusy} clashText={planClashText} nightLine={entryNightView('preparation')} fr={fr} locale={locale} startAt={firstRecipeAction} startLabel={firstRecipeActionLabel} bakeAt={eatTime} helperAt={coveredFridgeRemovalAt} onAdjustTiming={editRecipeTiming} onAddToCalendar={addPlanToCalendar} afterMix={recordedMixAt!==undefined?{mixAt:recordedMixAt,onApply:moveBakeAfterMix}:undefined}/>}
                 <BakeGuide
                   pizzaDiameterCm={bakeType==='pizza'?pizzaDiameter:undefined} trayCm={trayGiven} onStarterCheck={editRecipeTiming} takeOutNote={shortOutLine??undefined} measure={measure}
-                  onStarterFed={event=>tickStarterFeed(event,true)} onStarterFedAt={(event,at)=>updateStarterAfterMissedFeed(at,event)} onStartNow={startNow} onMixDoneAt={recordMixAt} openMixRequest={openMixRequest} openAtRequest={guideOpenAt??undefined} onStepCount={setPrepStepCount} maestroFacts={maestroFactsLine} onStarterUnfed={event=>tickStarterFeed(event,false)} starterFedTimes={starterFedTimes} starterFeedRecords={shownFeedRecords}
+                  onStarterFed={event=>tickStarterFeed(event,true)} onStarterFedAt={(event,at)=>updateStarterAfterMissedFeed(at,event)} onStartNow={startNow} onMixDoneAt={recordMixAt} onNotYet={notYetFromPreparation} openMixRequest={openMixRequest} openAtRequest={guideOpenAt??undefined} onStepCount={setPrepStepCount} maestroFacts={maestroFactsLine} onStarterUnfed={event=>tickStarterFeed(event,false)} starterFedTimes={starterFedTimes} starterFeedRecords={shownFeedRecords}
                   preparationMade={!!execution} mixingMade={!!mixExecution||execution?.method==='none'} onMixComplete={!isUnleavened?recordGuideMix:undefined} onPreparationComplete={!isUnleavened&&yeastType!=='sourdough'&&prefermentType!=='none'?done=>{if(done)markPreparationMade(plannedPreparationAt,true);else if(!mixExecution&&!undoStartNow('preferment')){setExecution(undefined);saveSession(buildSessionPayload({execution:undefined}));}}:undefined}
                   onBackToRecipe={()=>openDestination('recipe')}
                   backSection={destination==='service'?{label:fr?'Retour à la préparation':'Back to Preparation',onClick:()=>{setProtocolView('dough');openDestination('protocol');}}:prepFromRecipe?{label:fr?'Retour à la recette':'Back to Recipe',onClick:()=>{pageScrollRestore.current=recipeScrollRef.current;openDestination('recipe');}}:{label:fr?'Retour aux courses':'Back to Shopping list',onClick:()=>openDestination('shopping')}}

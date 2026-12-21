@@ -120,7 +120,8 @@ test('item 1: the time editor plans the requested bake (entryPlan) even when the
   assert.match(picker, /movedBakeRef\.current!==\+pendingEatTime&&\(\+pendingStart<=Date\.now\(\)/);
   // No plan at the requested bake: the bakes that fit alone (no card, no "past" line, no timeline).
   assert.match(picker, /const chipsAlone=eatTimeSet&&!currentCandidateValid&&mode!=='simple'&&!inputsOnly&&movedBakeRef\.current===\+pendingEatTime/);
-  assert.match(picker, /\{startComputed && coherentTimes && !chipsAlone && !replanNoPlan && \(\(\) => \{/);
+  // Round 92: nor while the restart card offers a plan (one answer).
+  assert.match(picker, /\{startComputed && coherentTimes && !chipsAlone && !replanNoPlan && !\(restartCard && restartOptions\.length > 0\) && \(\(\) => \{/);
   assert.match(picker, /yeastTooSlow&&yeastTiming&&!chipsAlone&&<div className="bh-plan-notice" data-yeast-too-slow/);
 });
 

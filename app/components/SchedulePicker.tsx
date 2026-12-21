@@ -10982,7 +10982,9 @@ function FermentedSchedulePicker({ onPlanSearchingChange, starterLocationAnswere
 
       {/* Both modes use the full action list, including starter and preferment actions. */}
       <div>
-      {startComputed && coherentTimes && !chipsAlone && !replanNoPlan && (() => {
+      {/* Round 92 (1): while the restart card offers a plan it is the one answer: the editor (its rows, heading, "past" and
+          "too long" sentences, all judged on the plan the card replaces) comes back after "Use this plan" or "Back". */}
+      {startComputed && coherentTimes && !chipsAlone && !replanNoPlan && !(restartCard && restartOptions.length > 0) && (() => {
         const isLevainType = prefermentType === 'levain' || isSourdough;
         const cardPrefColor = isLevainType ? '#4A7FA5' : '#C4A030';
         // The pref/mix ZONE-TIER computation (green/gold/red bands and their
