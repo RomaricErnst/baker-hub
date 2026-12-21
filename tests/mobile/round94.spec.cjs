@@ -59,6 +59,8 @@ async function oneLineRows(page){
   const h=await row.locator('[data-row-lead]').first().evaluate(el=>({h:el.getBoundingClientRect().height,lh:parseFloat(getComputedStyle(el).lineHeight)||20,sw:el.scrollWidth,cw:el.clientWidth}));
   expect(h.h).toBeLessThan(h.lh*1.6);expect(h.sw).toBeLessThanOrEqual(h.cw+1);
   expect((await row.boundingBox()).height).toBeGreaterThanOrEqual(44);
+  // On the right, only a bake's name may shorten; an action ("3 more scheduled", "Rate your last bake") stays whole.
+  if(/^(more|rate)$/.test(await row.getAttribute('data-home-row')??''))expect(await row.locator('.bh-home-row-name').evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
  }
 }
 
@@ -168,7 +170,7 @@ for(const lang of ['en','fr']){
   await expect(page.locator('[data-home-primary]')).toHaveCount(0);
   await expect(rows).toHaveCount(2);
   await expect(rows.nth(0)).toHaveAccessibleName(L('Bake again · Contemporary Neapolitan','Refaire · Napolitaine contemporaine'));
-  await expect(rows.nth(1)).toHaveAccessibleName(L('My bakes · Rate your last bake','Mes fournées · Notez votre dernière fournée'));
+  await expect(rows.nth(1)).toHaveAccessibleName(L('My bakes · Rate your last bake','Mes fournées · Notez la dernière'));
   await expect(page.locator('[data-live-rate]')).toHaveCount(0);
   await expect(page.getByText(/· (Rate|Noter)$/)).toHaveCount(0);
   await expect(page.locator('[data-home-heading="new"]')).toBeVisible();

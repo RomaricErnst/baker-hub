@@ -3818,7 +3818,7 @@ export default function Home() {
     if (plan.again) rows.push({ key: 'again', kind: 'again', lead: fr ? 'Refaire' : 'Bake again', tail: nameOf(plan.again), onClick: () => againHome(plan.again!), attrs: { 'data-live-again': '' } });
     const myBakes = fr ? 'Mes fournées' : 'My bakes';
     if (plan.more > 0) rows.push({ key: 'more', kind: 'more', lead: myBakes, tail: fr ? `${plan.more} ${plan.more > 1 ? 'autres prévues' : 'autre prévue'}` : `${plan.more} more scheduled`, onClick: () => setLibraryRequest(n => n + 1), attrs: { 'data-home-more': '' } });
-    else if (plan.rateLast && plan.again) { const id = plan.again.id; rows.push({ key: 'rate', kind: 'rate', lead: myBakes, tail: fr ? 'Notez votre dernière fournée' : 'Rate your last bake', onClick: () => setJournalEntryRequest({ id, n: Date.now() }) }); }
+    else if (plan.rateLast && plan.again) { const id = plan.again.id; rows.push({ key: 'rate', kind: 'rate', lead: myBakes, tail: fr ? 'Notez la dernière' : 'Rate your last bake', onClick: () => setJournalEntryRequest({ id, n: Date.now() }) }); }
     else if (plan.myBakes) rows.push({ key: 'mybakes', kind: 'mybakes', lead: myBakes, tail: '', onClick: () => setLibraryRequest(n => n + 1) });
     const draftName = pendingSession && plan.draft ? (pendingSession.bakeName?.trim() || (pendingSession.styleKey ? styleDisplayName(pendingSession.styleKey as StyleKey) : pendingSession.bakeType === 'pizza' ? 'Pizza' : (fr ? 'Pain et repas' : 'Bread & meals'))) : '';
     const continueLabel = fr ? 'Reprendre mes choix' : 'Continue planning';
