@@ -77,6 +77,8 @@ interface BakeGuideProps extends WaterSettingsProps, CompletionActions {
   starterFeedRecords?:{plannedAt:number;actualAt:number;stated?:boolean;seed?:number;flour?:number;mixKept?:number}[];
   /** The mix done at a time the baker gives (round 26: a late tap's "Done just now"). */
   onMixDoneAt?:(at:number)=>void;
+  /** Round 92 (2): "Not yet" on an overdue preferment, mix or feed: the Recipe's own "Not yet · Update plan". */
+  onNotYet?:(request:{kind:'preferment'|'mix'|'feed';event?:StarterEvent})=>void;
   /** Bumped by "Start now" on the Recipe: Preparation opens the Start Dough step. */
   openMixRequest?:number;
   /** Round 43: a dot tapped on the bar's Bake Line opens the step planned at that time (as Go to does). */
@@ -512,7 +514,9 @@ function DoneTimeEditor({at,fr,stated,onChange}:{at:number;fr:boolean;stated:boo
  *  the baker knows). "Done at 5:30pm (as planned)" keeps the plan; "Done just now · 6:10pm" records the tap's clock. */
 /** `finishLeadMs` (the mix): "Done just now" means the mixing is finished at the tap (round 28, H1): the mix is recorded
  *  as started that long before, so the rise starts at the tap ("Finished mixing just now · 6:30pm"). */
-export function LateDoneChoice({fr,plannedAt,tappedAt,onPlanned,onAt,finishLeadMs}:{fr:boolean;plannedAt:number;tappedAt:number;onPlanned:()=>void;onAt:(at:number)=>void;finishLeadMs?:number}){
+/** Round 92 (2): `onNotYet` adds "Not yet" beside "Different time?" on the same line: the Recipe's "Not yet · Update plan"
+ *  (Adjust timing for a preferment or a mix, the starter re-plan for a feed), so "I haven't started" is as near as Done. */
+export function LateDoneChoice({fr,plannedAt,tappedAt,onPlanned,onAt,finishLeadMs,onNotYet}:{fr:boolean;plannedAt:number;tappedAt:number;onPlanned:()=>void;onAt:(at:number)=>void;finishLeadMs?:number;onNotYet?:()=>void}){
   const locale=fr?'fr':'en';
   const [value,setValue]=useState<string|null>(null);
   const local=(ms:number)=>{const d=new Date(ms);d.setMinutes(d.getMinutes()-d.getTimezoneOffset());return d.toISOString().slice(0,16);};
@@ -529,7 +533,8 @@ export function LateDoneChoice({fr,plannedAt,tappedAt,onPlanned,onAt,finishLeadM
       ?(fr?`Pétrissage terminé à l’instant · ${formatClock(new Date(tappedAt),locale)}`:`Finished mixing just now · ${formatClock(new Date(tappedAt),locale)}`)
       :(fr?`Fait à l’instant · ${formatClock(new Date(shownNow),locale)}`:`Done just now · ${formatClock(new Date(shownNow),locale)}`)}</button>
     {value===null
-      ?<button type="button" style={link} onClick={()=>setValue(local(Math.floor(Date.now()/300000)*300000))}>{fr?'À une autre heure ?':'Different time?'}</button>
+      ?<span style={{display:'inline-flex',alignItems:'center',whiteSpace:'nowrap'}}><button type="button" style={link} onClick={()=>setValue(local(Math.floor(Date.now()/300000)*300000))}>{fr?'À une autre heure ?':'Different time?'}</button>
+        {onNotYet&&<><span aria-hidden="true" style={{padding:'0 8px',color:D.smoke}}>·</span><button type="button" data-late-not-yet style={link} onClick={onNotYet}>{fr?'Pas encore':'Not yet'}</button></>}</span>
       :<><input type="datetime-local" aria-label={fr?'Heure réelle':'Actual time'} value={value} onChange={e=>setValue(e.target.value)} style={{minHeight:44}}/>
         <button type="button" disabled={!valid} style={plain} onClick={()=>{if(valid&&parsed<=Date.now())onAt(parsed);}}>{fr?'Enregistrer':'Set time'}</button></>}
   </div>;
@@ -542,7 +547,7 @@ const SHORT_AWAY_MS = 30 * 60000;
 
 // ── Step card ────────────────────────────────────────
 function StepCard({
-  number, displayNumber = number, icon, title, previewStart = false, onStartNow, exactTime = false, time, duration, open, done, overview = false, onToggle, onDone, children, divRef, final = false, completeLabel, batchCompletion = false, preview = false, onReturnCurrent, onPrevious, onNext, hidden = false, stepPhase = 'preparation', after, previousLabel, nextLabel, passive = false, overviewNote, noteClosedOnly = false, mark, anchor = false, action, held = false, finishLeadH, lateMixAfterH, doneAt, doneStated = false, doneReplacesTime = false, onDoneTimeChange, until, onDoneAt, folded = false, lateQuestion, direct, wait = false, quick = false,
+  number, displayNumber = number, icon, title, previewStart = false, onStartNow, exactTime = false, time, duration, open, done, overview = false, onToggle, onDone, children, divRef, final = false, completeLabel, batchCompletion = false, preview = false, onReturnCurrent, onPrevious, onNext, hidden = false, stepPhase = 'preparation', after, previousLabel, nextLabel, passive = false, overviewNote, noteClosedOnly = false, mark, anchor = false, action, held = false, finishLeadH, lateMixAfterH, doneAt, doneStated = false, doneReplacesTime = false, onDoneTimeChange, until, onDoneAt, onNotYet, folded = false, lateQuestion, direct, wait = false, quick = false,
 }: {
   number: number; displayNumber?: number; icon: React.ReactNode; title: string; overview?: boolean; totalSteps?: number;
   externalProgress?: boolean; hidden?: boolean; stepPhase?: 'preparation' | 'cooking'; previousLabel?: string; nextLabel?: string;
@@ -577,6 +582,8 @@ function StepCard({
   /** A timed action (mix, preferment, starter feed) recorded at a time the baker gives. A tap more than 15 minutes
    *  after the planned time asks which it was (round 26, owner B1): "Done at 5:30pm (as planned)" or "Done just now". */
   onDoneAt?: (at: number) => void;
+  /** Round 92 (2): the step's "Not yet" beside the late Done choices. */
+  onNotYet?: () => void;
   /** The preview's first step: one quiet "Start now" that records the start at the tap (owner, 16 Dec 2026). */
   previewStart?: boolean;
   /** Round 72 (1): the page judges "I'm starting now" (keep, revised plan, or too early) before anything is recorded. */
@@ -744,7 +751,7 @@ function StepCard({
         {preview && <p style={{color:D.smoke,fontSize:12}}>{fr ? 'Aperçu — votre progression ne change pas.' : 'Preview — your progress stays unchanged.'}</p>}
         {done && doneAt && onDoneTimeChange && <DoneTimeEditor at={doneAt} fr={fr} stated={doneStated} onChange={onDoneTimeChange}/>}
         {lateHere && lateAsk === null && at !== undefined && onDoneAt && <div data-late-question><p style={{ margin: '0 0 8px', fontSize: 16, fontWeight: 700, color: D.char }}>{lateQuestion}</p>
-          <LateDoneChoice fr={fr} plannedAt={at} tappedAt={clockNow()} finishLeadMs={finishLeadH !== undefined ? Math.round(finishLeadH * 3600000) : undefined} onPlanned={() => onDone()} onAt={t => onDoneAt(t)}/></div>}
+          <LateDoneChoice fr={fr} plannedAt={at} tappedAt={clockNow()} finishLeadMs={finishLeadH !== undefined ? Math.round(finishLeadH * 3600000) : undefined} onPlanned={() => onDone()} onAt={t => onDoneAt(t)} onNotYet={onNotYet}/></div>}
         {held && !lateHere && !done && (action ?? !passive) && part !== 'wait' && lateAsk === null && <p data-held-step style={{margin:'-8px 0 12px',fontSize:15,color:D.ash}}>{fr ? 'Fait ?' : 'Done?'} · <button type="button" onClick={tap} style={{minHeight:44,padding:'10px 0',border:0,background:'transparent',font:'inherit',color:D.terra,textDecoration:'underline',textUnderlineOffset:3,cursor:'pointer'}}>{fr ? 'Étape faite' : 'Step done'}</button></p>}
         {/* "Step done" near the top of the open step, full size (round 26, B1.5: an 18 px box below long panels was
             missed, and the one tapped belonged to whatever step had opened). The bottom bar keeps back and forward only. */}
@@ -761,7 +768,7 @@ function StepCard({
             <button type="button" data-early-tick-no onClick={() => setEarlyAsk(false)} style={{ minHeight: 44, padding: '10px 0', border: 0, background: 'transparent', font: 'inherit', color: D.ash, textDecoration: 'underline', textUnderlineOffset: 3, cursor: 'pointer' }}>{fr ? 'Annuler' : 'Cancel'}</button>
           </span>
         </div>}
-        {lateAsk !== null && !done && at !== undefined && onDoneAt && <LateDoneChoice fr={fr} plannedAt={at} tappedAt={lateAsk} finishLeadMs={finishLeadH !== undefined ? Math.round(finishLeadH * 3600000) : undefined} onPlanned={() => { setLateAsk(null); onDone(); }} onAt={t => { setLateAsk(null); onDoneAt(t); }}/>}
+        {lateAsk !== null && !done && at !== undefined && onDoneAt && <LateDoneChoice fr={fr} plannedAt={at} tappedAt={lateAsk} finishLeadMs={finishLeadH !== undefined ? Math.round(finishLeadH * 3600000) : undefined} onPlanned={() => { setLateAsk(null); onDone(); }} onAt={t => { setLateAsk(null); onDoneAt(t); }} onNotYet={onNotYet}/>}
         <SaidHeadingCtx.Provider value={direct?.saidHeading ?? null}><StepFooterCtx.Provider value={footer}><AskSlotCtx.Provider value={setAskSpec}>{children}</AskSlotCtx.Provider></StepFooterCtx.Provider></SaidHeadingCtx.Provider>
         {direct?.after}
         {chips.length > 0 && <div data-step-footer role="group" aria-label={fr ? 'En savoir plus sur cette étape' : 'More about this step'} style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 16 }}>
@@ -1274,7 +1281,7 @@ function AllStepsSheet({ fr, locale, rows, reading, due, dueNow, subtitle, summa
   </div>, document.body);
 }
 
-export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterFeed,jarSteps,onStarterFed, onStarterFedAt, onStartNow, onMixDoneAt, openMixRequest, openAtRequest, onStarterUnfed, starterFedTimes, starterFeedRecords, mixingMade,onMixComplete,preparationMade, onPreparationComplete,
+export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterFeed,jarSteps,onStarterFed, onStarterFedAt, onStartNow, onMixDoneAt, onNotYet, openMixRequest, openAtRequest, onStarterUnfed, starterFedTimes, starterFeedRecords, mixingMade,onMixComplete,preparationMade, onPreparationComplete,
   onSave,onShare,onRepeat,resultNotes,onResultNotesChange,sessionSaved,onBakedChange,completionEnabled=true,
   schedule, mixerType, styleKey, kitchenTemp, fridgeTemp = 4, measuredWaterTemp, onMeasuredWaterTempChange, waterMethod, onWaterMethodChange, spiralIceConfirmed, onSpiralIceConfirmedChange, mixingBatches, mixerCapacityG, onMixingBatchesChange, waterSource = 'room', onWaterSourceChange, numItems,
   prefermentType, oil, hydration, ovenType, ovenConstruction, prefStartTime, feedTime, starterEvents,
@@ -2563,6 +2570,12 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
           if (!doneSteps.has(s)) { const next = new Set(doneSteps); next.add(s); setDoneSteps(next); saveProgress(next); }
         });
       })(),
+      // Round 92 (2): "Not yet" beside the late Done choices, for the step the Recipe's "Not yet · Update plan" covers.
+      onNotYet: actionDone || !onNotYet ? undefined
+        : starterFeed ? () => onNotYet({ kind: 'feed', event: starterFeed })
+        : firstAction ? () => onNotYet({ kind: 'preferment' })
+        : mixing && onMixComplete ? () => onNotYet({ kind: 'mix' })
+        : undefined,
       onDone: () => {
         // The step the baker ticks is the step whose panel it is in; ticking it releases the open panel (round 26, B1.1).
         // Round 46 (B): on the Preparation list the ticked step stays open where it is; "Next step" moves on.
