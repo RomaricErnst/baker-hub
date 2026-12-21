@@ -3050,7 +3050,7 @@
     "country": "fr",
     "w": 220,
     "wPublished": false,
-    "protein": 11.0,
+    "protein": 10.3,
     "hydration": [
       62,
       68
@@ -3066,7 +3066,7 @@
       "status": "not-yet-verified",
       "fields": [],
       "sources": [
-        "https://www.grandsmoulinsdeparis.com/media/fiche_technique/00231.pdf"
+        "https://www.grandsmoulinsdeparis.com/media/fiche_technique/00033.pdf"
       ]
     },
     "bagImageSource": "https://shop.bakeplus.com/tradition-t65-25-kg.html",
@@ -3077,11 +3077,11 @@
       "protein": {
         "tier": "mill",
         "sources": [
-          "https://www.grandsmoulinsdeparis.com/media/fiche_technique/00231.pdf"
+          "https://www.grandsmoulinsdeparis.com/media/fiche_technique/00033.pdf"
         ],
-        "checked": "2026-12-09",
-        "quote": "Protéines (g) 11,0",
-        "note": "per 100 g; snapshot had 11 marked unpublished — now published"
+        "checked": "2026-12-21",
+        "quote": "Protéines (g) 10,3",
+        "note": "per 100 g; Round 90: sheet 00033 is TRADITION T65 (00231 is the Label Rouge CRC product)"
       },
       "hydration": {
         "tier": "provisional"
@@ -3089,32 +3089,32 @@
       "millRecipeHydration": {
         "tier": "mill",
         "sources": [
-          "https://www.grandsmoulinsdeparis.com/media/fiche_technique/00231.pdf"
+          "https://www.grandsmoulinsdeparis.com/media/fiche_technique/00033.pdf"
         ],
-        "checked": "2026-12-09",
-        "quote": "Eau 690 g (+/- 20 g)",
-        "note": "per 1000 g flour → 67–71 %; Water of the mill’s (or the pack’s) own recipe, % of flour."
+        "checked": "2026-12-21",
+        "quote": "Partir à 650 g puis ajouter 40 g … Partir à 660 g puis ajouter 50 g",
+        "note": "per 1000 g flour → 69–71 %; Water of the mill’s (or the pack’s) own recipe, % of flour."
       },
       "riseColdH": {
         "tier": "mill",
         "sources": [
-          "https://www.grandsmoulinsdeparis.com/media/fiche_technique/00231.pdf"
+          "https://www.grandsmoulinsdeparis.com/media/fiche_technique/00033.pdf"
         ],
-        "checked": "2026-12-09",
+        "checked": "2026-12-21",
         "quote": "cold retard 12 to 24 h at 4°C",
         "note": "tool paraphrase of the sheet's 'Blocage' line; autolyse 60 min, bulk 2 h with 3 folds or 1 h with 2 folds, apprêt 30–60 min"
       },
       "usesPublished": {
         "tier": "mill",
         "sources": [
-          "https://www.grandsmoulinsdeparis.com/media/fiche_technique/00231.pdf"
+          "https://www.grandsmoulinsdeparis.com/media/fiche_technique/00033.pdf"
         ],
-        "checked": "2026-12-09",
+        "checked": "2026-12-21",
         "quote": "pain de tradition française"
       }
     },
     "millRecipeHydration": [
-      67.0,
+      69.0,
       71.0
     ],
     "riseColdH": [
@@ -4338,7 +4338,7 @@
     "country": "us",
     "w": 200,
     "wPublished": false,
-    "protein": 11.0,
+    "protein": 11.5,
     "hydration": [
       58,
       64
@@ -4371,11 +4371,11 @@
       "protein": {
         "tier": "mill",
         "sources": [
-          "https://www.kingarthurbaking.com/pro/products/type-00"
+          "https://www.kingarthurbaking.com/blog/2024/01/31/hard-vs-soft-wheat"
         ],
-        "checked": "2026-12-09",
-        "quote": "Protein 11.0% (pro Type 00)",
-        "note": "pro Type 00; retail '00' Pizza Flour bag gives no protein figure"
+        "checked": "2026-12-21",
+        "quote": "Our '00' pizza flour (11.5%), which includes hard wheat",
+        "note": "Round 90: King Arthur's own figure for the retail '00' Pizza Flour (blog, 31 Jan 2024); the pro Type 00 sheet (11.0 %, 50 lb) stays in labSpecs"
       },
       "hydration": {
         "tier": "provisional"

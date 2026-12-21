@@ -780,6 +780,8 @@ utils.ts STYLE_FERM_DEFAULTS · SchedulePicker.tsx STYLE_FERM_DEFAULTS · Fermen
 - Home mini lines per bake: done in round 44 from saved snapshots only; revisit if the line should show where the dough is (the snapshot has no spells).
 
 
+- Round 91 (21 Dec 2026, owner "Yes"): catalogue protein from the mills' own figures: King Arthur 00 Pizza Flour (retail) 11.5 % (King Arthur blog, 31 Jan 2024; the pro Type 00's 11.0 % stays in labSpecs); GMP Tradition T65 points at its own sheet 00033 (10.3 % protein, 690–710 g water per kg, 12–24 h at 4 °C; 00231 is the Label Rouge product). Single-flour W, type and hydration unchanged; protein orders flours in a blend's preferment (`comparableW`), so a 50/50 GMP T65 + Francine T65 or KA 00 + Barilla 00 with a poolish can swap which flour goes in it. Test: `tests/round58.test.cjs` (mill water 69–71 %).
+
 ## Supabase & Auth
 - Project: mguwsdonfsyioyelseuf (ap-southeast-1) · URL https://mguwsdonfsyioyelseuf.supabase.co
 - Anon key in .env.local (NEXT_PUBLIC_SUPABASE_ANON_KEY) — NEVER commit .env.local

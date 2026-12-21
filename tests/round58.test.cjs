@@ -82,7 +82,8 @@ test('Details: no estimated water range; a published one, or one line when the r
   a.equal(B.flourWaterDetail(by('caputo_nuvola'),false,60),null);
   a.equal(B.flourWaterDetail(by('petra_5063'),false,62).text,'Suggested water · 55–70%');
   a.deepEqual(B.flourWaterDetail(by('petra_5063'),false,72),{outside:true,text:'Your recipe: 72% water (style, oven, kitchen); the mill suggests 55–70%.'});
-  a.equal(B.flourWaterDetail(by('gmp_t65'),true,null).text,'Recette du moulin · 67–71 % d’eau');
+  // Round 91: GMP Tradition T65's own sheet (00033) gives 690–710 g per kg; 00231 (67–71 %) is the Label Rouge product.
+  a.equal(B.flourWaterDetail(by('gmp_t65'),true,null).text,'Recette du moulin · 69–71 % d’eau');
   a.equal(B.flourWaterDetail(by('caputo_pizzeria'),false,null).text,'Absorption · 58–60%');
 });
 
