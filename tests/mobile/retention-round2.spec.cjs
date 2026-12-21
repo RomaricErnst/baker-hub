@@ -162,8 +162,10 @@ test.describe('two bakes',()=>{
   const rows=page.locator('[data-live-bake]');
   await expect(rows).toHaveCount(2);
   await expect(rows.nth(0)).toHaveAttribute('data-live-bake','baguettes');
-  await expect(rows.nth(0)).toContainText('Pétrissage');
-  await expect(rows.nth(1)).toContainText('18h45 · Façonnage'); // round 68 (02): the time first, then the step; round 94: "18h45 · Façonnage ··· Pain de campagne"
+  // Round 94: the baguettes' mix is more than 15 minutes late and unrecorded, so their card asks (as Preparation does).
+  await expect(rows.nth(0)).toContainText('Avez-vous pétri la pâte');
+  // Round 94: the second bake's row names its step (read from its saved plan, as the guide would) and the bake.
+  await expect(rows.nth(1)).toContainText('Pain de campagne');
   await rows.nth(0).tap();
   // "Oui, le …" / "Déjà fait" on the mixing question records the mix even with the poolish noted a few seconds later.
   await page.locator('.bh-bake-navigator-trigger').tap();

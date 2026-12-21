@@ -63,7 +63,7 @@ test('D1: under way, the home card says what is due, as the bar does; before the
  // Saturday 10:00am, the balls in the fridge: the take-out is next, named by its action, on the card and the bar.
  // Round 59: the balls' time out of the fridge at 30 °C (1 h 45) puts the take-out at 5:45pm (was 5:15pm).
  await reopen(page,'2026-11-21T02:00:00Z');
- await expect(page.locator('[data-home-step]')).toHaveText('5:45pm · Dough out'); // the bar's short step name (round 30)
+ await expect(page.locator('[data-home-step]')).toHaveText('5:45pm · Take the dough out of the fridge'); // round 94: the title of the page the tap opens
  await shot(page,'d1-home-next');
  await resume(page);
  // Round 43: the bar says where the dough is and when it comes out; the home card keeps naming the step.

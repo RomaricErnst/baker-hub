@@ -174,7 +174,9 @@ test.describe('a loaf, zero ticks and one tick',()=>{
    // Round 7 (D4, 20 Nov 2026): a baguette's apprêt is at most 1 h 45 to the bake at 22 °C (was 2 h 45), so the
    // first rise runs longer and the shaping moves 9:15 → 10:15.
    ['2026-11-21T10:20:00Z','Preparation','Now: Divide and shape'],
-   ['2026-11-21T10:50:00Z','Preparation','Rising · '], // round 46 (D3); round 94: during a wait the card opens by the clock
+   // Round 94 (owner review of #234): during the final rise the card names the next action, the preheat at 11:15, and
+   // opens that step in Baking & serving (a wait is never a destination; the bar still says where the dough is).
+   ['2026-11-21T10:50:00Z','Baking & serving','Rising · '], // round 46 (D3)
    ['2026-11-21T11:20:00Z','Baking & serving','Now: Preheat the oven'],
    ['2026-11-21T12:05:00Z','Baking & serving','Now: Bake'],
   ]){

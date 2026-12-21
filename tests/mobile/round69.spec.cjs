@@ -34,7 +34,7 @@ for(const lang of ['en','fr']){
  const fr=lang==='fr';
  test(`${lang}: home rows name the quantity on one line; a row lands on its step, opened, nothing ticked`,async({page})=>{
   await page.setViewportSize({width:page.viewportSize().width,height:480});
-  await boot(page,{at:SGT('2026-12-16T13:45'),lang,store:twins()});
+  await boot(page,{at:SGT('2026-12-16T13:40'),lang,store:twins()}); // round 94: before the mix is 15 min late (the card then asks)
   // Round 94 (owner design): the first twin is the brown card (its step, then the bake and quantity), the second a plain
   // row under it (its step, then the bake); both end with their order (round 77, C).
   const rows=page.locator('[data-live-bake]');await expect(rows).toHaveCount(2,{timeout:20000});

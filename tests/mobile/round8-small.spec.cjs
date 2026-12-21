@@ -116,8 +116,13 @@ for(const lang of ['en','fr']){
    await expect(page.getByText(fr?/Avez-vous rafraîchi/:/Have you fed/)).toHaveCount(0);
    await section(page,lang,fr?'Préparation':'Preparation');
    const feed=page.getByRole('button',{name:fr?/^Rafraîchi final.*8h15/:/^Final feed.*8:15am/}).first(); // round 66: the feed before mixing is "Final feed"
-   // Round 69 (01): the home row already landed on this feed, opened; a tap would close it.
-   if(!(await page.locator('[id^="bake-step-"]:visible').count()))await feed.tap();
+   // Round 69 (01): the home row already landed on this feed, opened; a tap would close it. Round 94: the card opens its
+   // own target (the next action of this bake); the feed is then opened from All steps.
+   const onFeed=async()=>/Final feed|Rafraîchi final/.test((await page.locator('[data-direct-title]:visible').first().textContent().catch(()=>''))??'');
+   if(!(await onFeed())){
+    if(await feed.isVisible().catch(()=>false))await feed.tap();
+    else{await page.locator('section[data-direct-step]:visible [data-all-steps]').tap();await page.getByRole('dialog').locator('[data-sheet-row]').filter({hasText:fr?/Rafraîchi final/:/Final feed/}).first().tap();}
+   }
    const done=page.getByRole('checkbox',{name:fr?'Étape faite':'Step done'}).first();
    await expect(done).toBeChecked();
    await shot(page,`r8-follower-feed-carried-${lang}`);
@@ -152,7 +157,7 @@ for(const lang of ['en','fr']){
     confirmedSettings:['oven=home_oven_standard','yeast=instant','climate=22','mixer=hand'],
     startTime:Z('2026-11-27T08:45'),eatTime:Z('2026-11-27T18:30'),savedAt:Z('2026-11-26T18:00'),blocks:[]};
    await open(page,{bh_session_v1:JSON.stringify(s)},Z('2026-11-26T19:30'),lang);
-   await page.locator(HOME_RESUME).first().tap();
+   await resumeToRecipe(page); // round 94: the card opens the next step in Preparation; the note is the Recipe's
    await expect(page.getByText(fr?/Au-delà de 8\s*h à température ambiante, surveillez régulièrement la pâte\./:/Beyond 8h at room temperature, check the dough regularly\./).first()).toBeVisible();
    await expect(page.getByText(/own preparation schedule|propre planning de préparation/)).toHaveCount(0);
    await page.getByText(fr?/Au-delà de 8/:/Beyond 8h/).first().scrollIntoViewIfNeeded();

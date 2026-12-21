@@ -74,8 +74,10 @@ for(const lang of ['en','fr']){
   // Reopened with the poolish recorded: the normal timeline, home included.
   await page.goto('about:blank');await home(page,lang);
   await expect(page.locator('body')).not.toContainText(L('Did you make the poolish?','Avez-vous préparé le poolish'));
+  // Round 94 (owner review of #234): the card names the next action, Start Dough, and opens that page.
+  await expect(page.locator('[data-home-primary] [data-home-step]')).toContainText(L(' · Start Dough',' · Pétrir la pâte'));
   await resume(page,lang);
-  await expect(page.locator('.bh-bake-navigator').first()).toContainText(L('Next: Start Dough','Ensuite : Pétrir'),{timeout:20000});
+  await expect(page.locator('[data-direct-title]:visible')).toHaveText(L('Start Dough','Pétrir la pâte'),{timeout:20000});
   await expect(page.locator('[data-late-question]:visible')).toHaveCount(0);
  });
 

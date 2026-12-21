@@ -3739,9 +3739,10 @@ export default function Home() {
   // "My bakes · N more scheduled", "Continue planning" for the draft; after the bake, "Bake again" and "Rate your last
   // bake". No mini timeline (it lives in Preparation), no Rate rows (ratings live in My bakes).
   function openHomeBake(row: LiveJournalBake) {
-    // The step the card names, in Preparation (round 69's row rule); a bake whose guide never saved its steps opens by
-    // the clock, as Resume did (its step was read from the plan's timeline, and a missed key step is the guide's to find).
-    answerWelcomeBack(); resumeToNow.current = true; rowOpensStep.current = row.fromGuide ? row.at : false; landOnOpenStep();
+    // The step the card names (round 94: the card's label and its target are one answer, `homeTarget`). A step due now is
+    // the guide's own Now (its due or held action, a due fold, a late key step), which the guide opens by its clock; a
+    // step ahead is opened at its time (round 69's row rule).
+    answerWelcomeBack(); resumeToNow.current = true; rowOpensStep.current = row.current ? false : row.at; landOnOpenStep();
     // The bake already in this browser's draft resumes from it (it may be a second ahead of its entry).
     if ((row.entry.id === currentJournalId() || row.entry.id === DRAFT_SESSION_ID) && pendingSession?.recipeGenerated) { const own = loadSession(); acceptCurrentSessionStorage(); if (own) { applySession(own); return; } }
     void openJournalEntry(row.entry, false);
@@ -3790,7 +3791,8 @@ export default function Home() {
     };
     // A bake saved without its steps is named by the plan's own moment: the preferment, the mix or the bake.
     const stepOf = (row: LiveJournalBake) => {
-      if (row.label) return barStepTitle(row.label);
+      // The title of the page the tap opens (round 94), never shortened: card and page read the same words.
+      if (row.label) return row.label;
       const s = row.entry.session as { startTime?: unknown; prefermentType?: unknown };
       const start = s.startTime == null ? null : +new Date(s.startTime as number);
       if (row.at === row.entry.eatTime) return fr ? 'Cuisson' : 'Bake';

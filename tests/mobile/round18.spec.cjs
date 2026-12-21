@@ -121,6 +121,10 @@ for(const fr of [false,true]){
    const s=session({tab:'custom',startTime:NOW-2*H,eatTime:NOW+6*H,kitchenTemp:30,execution:{method:'none',actualAt:NOW-2*H,recordedAt:NOW-2*H+60000,prefHours:0,inFridge:false,recipe:{flour:600,water:390,salt:17,totalDough:1040}}});
    await open(page,{bh_session_v1:JSON.stringify(s),bh_journal_v1:JSON.stringify([entryFor('one',s,NOW-3*H)]),bh_journal_current_v1:'one'},path);
    await page.locator(HOME_RESUME).tap();
+   // Round 94: the card opens its next action (here the bake, in Baking & serving); Preparation is one tap away.
+   const trig=page.locator('.bh-bake-navigator-trigger:visible').first();await trig.waitFor({timeout:20000});
+   if(!(await page.locator('.bh-navigator-current').first().innerText()).match(L(/Preparation/,/Préparation/))){await trig.tap();await page.getByRole('navigation',{name:L('Your bake','Votre fournée'),exact:true}).getByRole('button').filter({has:page.getByText(L('Preparation','Préparation'),{exact:true})}).tap();}
+   await page.waitForTimeout(800);
    // Preparation: each step's quiet "Ask about this step" line opens the question box, words only (round 27, H3:
    // it was inside the folded tips); the tips stay folded and hold no box.
    const line=page.getByRole('button',{name:L('Ask about this step','Poser une question sur cette étape'),exact:true}).filter({visible:true}).first();

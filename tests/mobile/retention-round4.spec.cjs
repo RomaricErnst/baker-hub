@@ -72,9 +72,10 @@ test.describe('item 1 · live bakes never leave home',()=>{
   await expect(page.getByRole('button',{name:'Classic Neapolitan',exact:true})).toBeVisible();
   await reopen(page,'2026-11-20T18:05:00Z');
   await shot(page,'home-after-family-tap');
-  await expect(page.locator('[data-live-bake]')).toHaveCount(1);
-  await expect(page.locator('[data-live-bake="loaf"]')).toBeVisible();
-  await expect(page.locator('[data-home-more]')).toHaveAccessibleName('My bakes · 1 more scheduled');
+  // Both bakes stay: at 18:05 the pizza's 4pm mix is late and unrecorded, so its card asks first (round 94); the loaf is
+  // its row under it or "1 more scheduled".
+  await expect(page.locator('[data-live-bake="pizza"]')).toHaveAttribute('data-live-ask','mix');
+  await expect(page.locator('[data-live-bake="loaf"]').or(page.locator('[data-home-more]')).first()).toBeVisible();
  });
  test('rating one bake keeps the other on home',async({page})=>{
   // The loaf was baked and rated; the pizza is still under way.
@@ -101,7 +102,7 @@ test.describe('item 3 · home rows',()=>{
   // Saturday 9:45: the final rise (a wait) is under way; the next thing to do is the oven at 11:15.
   // Round 94 (owner design): the card leads with the time and the step, today's clock alone; Sunday's bake (21 h on) is
   // "Mes fournées · 1 autre prévue", so no twin day is needed.
-  await expect(sat).toHaveAttribute('aria-label','11h15 · Préchauffer · Baguettes · 2 baguettes');
+  await expect(sat).toHaveAttribute('aria-label','11h15 · Préchauffer le four · Baguettes · 2 baguettes');
   await expect(page.locator('[data-live-bake="sun"]')).toHaveCount(0);
   await expect(page.locator('[data-home-more]')).toHaveAccessibleName('Mes fournées · 1 autre prévue');
   // The time and the step fully on screen.
@@ -117,7 +118,7 @@ test.describe('item 3 · home rows',()=>{
   const pizza=session({startTime:Date.parse('2026-11-22T16:00:00Z'),eatTime:Date.parse('2026-11-22T19:00:00Z')});
   await install(page,{bh_journal_v1:JSON.stringify([entryFor('bag',loaf({prefermentType:'poolish',prefOffsetH:5.5,startTime:Date.parse('2026-11-21T12:30:00Z'),eatTime:Date.parse('2026-11-22T10:00:00Z')})),entryFor('pizza',pizza)]),[planKey('bag')]:plan},'2026-11-21T12:10:00Z');
   await reopen(page,'2026-11-21T12:10:00Z');
-  await expect(page.locator('[data-live-bake="bag"]')).toHaveAttribute('aria-label','12h30 · Pétrir · Baguettes · 2 baguettes'); // round 94: the time and step first (today's clock alone), then the bake and its quantity
+  await expect(page.locator('[data-live-bake="bag"]')).toHaveAttribute('aria-label','12h30 · Pétrir la pâte · Baguettes · 2 baguettes'); // round 94: the time and step first (today's clock alone), then the bake and its quantity
  });
 });
 

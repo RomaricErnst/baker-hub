@@ -28,7 +28,7 @@ test('01: a named task lands on its opened step; the navigator keeps the overvie
   a.match(hook,/const ANCHOR_SETTLE_MS=1500;/);
   a.match(hook,/if\(interacted\|\|performance\.now\(\)>until\)return;/); // any reader input ends the hold
   const page=read('app/[locale]/page.tsx');
-  a.match(page,/rowOpensStep\.current = row\.fromGuide \? row\.at : false; landOnOpenStep\(\);/); // round 94: the guide's own step, else the clock
+  a.match(page,/rowOpensStep\.current = row\.current \? false : row\.at; landOnOpenStep\(\);/); // round 94: the time homeTarget names with the label
   a.match(page,/setGuideOpenAt\(\{at:namedAt,n:Date\.now\(\)\}\)/);
   a.match(page,/openAtRequest=\{guideOpenAt\?\?undefined\}/);
   a.equal((page.match(/landOnOpenStep\(\);/g)||[]).length,3); // home row, Start now (two status cards)

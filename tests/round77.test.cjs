@@ -84,7 +84,7 @@ test('B: a direct dough is unchanged; a sourdough pre-mix feed and a biga ask th
 test('B: wiring: the guide marks the steps, opens the missed one, home asks', () => {
   a.match(guide,/asks:firstAction\?\(prefermentType==='biga'\?'biga':'poolish'\):starterFeed\?\.kind==='pre_mix'\?'feed':undefined/);
   a.match(guide,/const missed = missedKeyStep\(clockSteps\(\), now\);\n\s*if \(missed\) return missed\.step;/);
-  a.match(journal,/\.\.\.\(pick!\.asks \? \{ ask: pick!\.asks \} : \{\}\)/);
+  a.match(journal,/if \(asked\) return \{ at: asked\.at, label: name\(asked\), current: true, ask: row!\.asks \};/); // round 94: homeTarget
   // Round 94: the single card is gone; the brown card asks ("Did you make the poolish?").
   a.match(page,/row\.ask \? missedStepQuestion\(row\.ask, fr, short\)/);
 });

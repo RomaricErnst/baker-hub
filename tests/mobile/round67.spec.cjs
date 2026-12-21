@@ -46,7 +46,7 @@ for(const lang of ['en','fr']){
   // Two saved bakes: one row each, "Pizza night · 2 trays" then the next step and its time.
   // Round 68 (owner, item 08): the generated name is the style; the second bake carries the baker's own name.
   const st={...roman};const j=JSON.parse(st.bh_journal_v1);j.push({...j[0],id:'r67-twin',createdAt:j[0].createdAt+1000,updatedAt:j[0].updatedAt+1000,bakeName:fr?'Ma teglia du mercredi':'My Wednesday tray'});st.bh_journal_v1=JSON.stringify(j);
-  const p2=await page.context().newPage();await boot(p2,{at:SGT('2026-12-16T14:00'),lang,store:st});
+  const p2=await page.context().newPage();/* round 94: before the mix is 15 min late (then the card asks) */await boot(p2,{at:SGT('2026-12-16T13:40'),lang,store:st});
   const rows=p2.locator('[data-live-bake]');await expect(rows).toHaveCount(2,{timeout:20000});
   const texts=await rows.allInnerTexts();
   // Round 94 (owner design): the brown card names the bake and its quantity under its step; the second bake's plain row

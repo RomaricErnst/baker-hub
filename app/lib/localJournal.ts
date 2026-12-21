@@ -15,6 +15,7 @@ import { rowStep, clockMark, missedKeyStep, missedMixStep, type ClockStep } from
 import { translateGuideTitle } from '../utils/guideTitles';
 import { getStarterFridgeWarmupH } from '../utils/starterPeak';
 import { foldActionLabel } from '../utils/scheduleAvailability';
+import { starterActionLabel } from '../utils/starterBuild';
 import { foldStillDue } from '../utils/directGuide';
 
 export const JOURNAL_KEY = 'bh_journal_v1';
@@ -259,8 +260,6 @@ export interface LiveJournalBake {
   /** Round 77 (B): the row asks about a missed step the plan depends on ("Did you make the poolish? ›"); round 94: a
    *  late, unrecorded Start Dough too ("Did you mix the dough?"). */
   ask?: 'poolish' | 'biga' | 'feed' | 'mix';
-  /** Round 94: the row names a step of the guide's own saved plan (its `:plan` snapshot), so a tap can open that step. */
-  fromGuide?: boolean;
 }
 
 /** A baked bake stays on home as "Rate" for this long after its bake time, until rated (20 Nov 2026 round 6,
@@ -272,28 +271,34 @@ export const RATE_ROW_MS = 72 * 3600000;
  *  considers (in progress, not finished); a bake two hours past its time is over (17 Nov 2026 retention round 2). */
 /** The guide's own steps for a bake (titles in the language it was last shown in, times, ticks), saved by
  *  the guide under the bake's journal id. */
-export function guidePlanSnapshot(id: string, locale?: string): { locale: string; steps: (ClockStep & { title: string })[] } | null {
-  const read = (suffix: string) => {
+/** Round 94: a fold page of the guide, as saved with its plan (`folds`): its id, time and title. */
+export interface SnapshotFold { id: string; at: number; title: string }
+export function guidePlanSnapshot(id: string, locale?: string): { locale: string; steps: (ClockStep & { title: string; page?: string })[]; folds?: SnapshotFold[] } | null {
+  const read = (suffix: string): { locale: string; steps: (ClockStep & { title: string; page?: string })[]; folds?: SnapshotFold[] } | null => {
     try {
       const raw = storage()?.getItem('bh_guide_done_v2:' + JSON.stringify({ bake: id }) + ':plan' + suffix);
       const value = raw ? JSON.parse(raw) : null;
       if (!value || typeof value.locale !== 'string' || !Array.isArray(value.steps)) return null;
       const steps = value.steps.filter((s: unknown): s is ClockStep & { title: string } => !!s && typeof s === 'object'
         && Number.isFinite((s as ClockStep).at) && Number.isInteger((s as ClockStep).step) && typeof (s as { title?: unknown }).title === 'string' && !!(s as { title: string }).title);
-      return steps.length ? { locale: value.locale as string, steps: steps as (ClockStep & { title: string })[] } : null;
+      const folds = Array.isArray(value.folds) ? (value.folds as unknown[]).filter((f): f is SnapshotFold => !!f && typeof f === 'object'
+        && typeof (f as SnapshotFold).id === 'string' && Number.isFinite((f as SnapshotFold).at) && typeof (f as SnapshotFold).title === 'string') : undefined;
+      return steps.length ? { locale: value.locale as string, steps: steps as (ClockStep & { title: string; page?: string })[], ...(folds ? { folds } : {}) } : null;
     } catch { return null; }
   };
   const plan = read('');
   if (!plan || !locale) return plan;
   // Round 65 (R08): a generated title is always shown in the page's language (the table leaves unknown titles alone).
-  if (plan.locale === locale) return { locale, steps: plan.steps.map(step => ({ ...step, title: translateGuideTitle(step.title, locale) })) };
+  if (plan.locale === locale) return { ...plan, locale, steps: plan.steps.map(step => ({ ...step, title: translateGuideTitle(step.title, locale), ...(step.page ? { page: translateGuideTitle(step.page, locale) } : {}) })) };
   // Shown last in the other language: its titles in this one, from the guide's own copy when it was shown here
   // (same step at the same time), else from the table of the guide's titles (18 Nov 2026 retention round 4).
   const own = read(':' + locale);
+  const fr = locale.startsWith('fr') ? 'fr' : 'en';
   return { locale, steps: plan.steps.map(step => {
     const same = own?.steps.find(o => o.step === step.step && o.at === step.at);
-    return { ...step, title: same?.title ?? translateGuideTitle(step.title, locale) };
-  }) };
+    const page = same?.page ?? (step.page ? translateGuideTitle(step.page, locale) : undefined);
+    return { ...step, title: same?.title ?? translateGuideTitle(step.title, locale), ...(page ? { page } : {}) };
+  }), ...(plan.folds ? { folds: plan.folds.map(f => ({ ...f, title: own?.folds?.find(o => o.id === f.id)?.title ?? foldActionLabel(f.id, fr) ?? f.title })) } : {}) };
 }
 
 /** A bake that is finished for home (round 61, item 4: Julien rated his pizzas at 22:30 and home still read "Now: Bake
@@ -308,41 +313,106 @@ export function liveJournalBakes(now = Date.now(), locale?: string): LiveJournal
   return liveBakeRows(listJournal(), now, locale);
 }
 
-/** The fold home names for a bake (round 94), from the plan's hands-on moments (`computedRecipe.handsOn`) and the
- *  guide's own fold ticks (`:folds`): the first fold not ticked and after the last ticked step that is still due (the
- *  guide's `foldStillDue`, FOLD_LATE_MS one hour), else one ahead of `nextAt`. */
-function homeFold(entry: JournalEntry, steps: readonly ClockStep[], now: number, nextAt: number | null): { id: string; at: number; current: boolean } | null {
+/** Round 94: the folds of a bake still to do: the guide's fold pages as saved with its plan (`folds`: their time and
+ *  title, what a tap opens), else, for a plan saved before them, the plan's hands-on folds (`computedRecipe.handsOn`);
+ *  not ticked (`:folds`) and after the last ticked step. */
+function homeFolds(entry: JournalEntry, plan: { steps: readonly ClockStep[]; folds?: SnapshotFold[] }, locale: string): SnapshotFold[] {
   const handsOn = (entry.session?.computedRecipe as { handsOn?: { id?: unknown; at?: unknown }[] } | null | undefined)?.handsOn;
-  if (!Array.isArray(handsOn)) return null;
-  const folds = handsOn.filter((a): a is { id: string; at: number } => typeof a?.id === 'string' && /^fold-\d+$/.test(a.id) && typeof a.at === 'number' && Number.isFinite(a.at))
-    .sort((a, b) => a.at - b.at);
-  if (!folds.length) return null;
+  const fr = locale.startsWith('fr') ? 'fr' : 'en';
+  const folds: SnapshotFold[] = plan.folds ?? (Array.isArray(handsOn) ? handsOn
+    .filter((a): a is { id: string; at: number } => typeof a?.id === 'string' && /^fold-\d+$/.test(a.id) && typeof a.at === 'number' && Number.isFinite(a.at))
+    .map(a => ({ id: a.id, at: a.at, title: foldActionLabel(a.id, fr) ?? (fr === 'fr' ? 'Rabat' : 'Fold') })) : []);
   let done: unknown = [];
   try { done = JSON.parse(storage()?.getItem('bh_guide_done_v2:' + JSON.stringify({ bake: entry.id }) + ':folds') ?? '[]'); } catch {}
   const ticked = new Set(Array.isArray(done) ? done.filter((f): f is string => typeof f === 'string') : []);
-  const lastTick = Math.max(0, ...steps.filter(step => step.done).map(step => step.at));
-  const actions = steps.filter(step => step.action).map(step => step.at);
-  for (const f of folds) {
-    if (ticked.has(f.id) || f.at <= lastTick) continue;
-    if (f.at <= now) { if (foldStillDue(f.at, now, folds.map(x => x.at), actions, 60 * 60000)) return { ...f, current: true }; continue; }
-    return nextAt != null && f.at < nextAt ? { ...f, current: false } : null;
-  }
-  return null;
+  const lastTick = Math.max(0, ...plan.steps.filter(step => step.done).map(step => step.at));
+  return folds.filter(f => !ticked.has(f.id) && f.at > lastTick).sort((a, b) => a.at - b.at);
 }
 
-/** Round 94: the step a bake's home card names. The guide's own clock (`clockMark`, what the bar names, round 6 D1)
- *  wherever it names something to do: a due or held action, or the next step when nothing is due (after a long rest);
- *  during a wait the row's next action (`rowStep`, round 4), and the card then opens by the clock (`duringWait`): the
- *  guide lands on what the wait holds (a due fold, which its saved steps do not list) or on that next action. A late key
- *  step is asked about first (both read it). */
-function homeStep(steps: readonly ClockStep[], now: number): (ReturnType<typeof rowStep> & { duringWait?: boolean }) | null {
+/** Round 94 (owner, review of #234: "the brown card opens the named step"): what a bake's home card NAMES and what its
+ *  tap OPENS, one answer so they cannot disagree. `at` is the time the guide is opened at (`rowOpensStep`: it opens the
+ *  fold page within 5 minutes of it, else the step planned at it) and `label` is the title of that page (the guide's own
+ *  `page`, saved with its plan). In order: a late key step (asked about, round 77 B; a late mix, `missedMixStep`); an
+ *  action due now and not ticked (the guide's Now or held Now on an action, or a due fold: "Now · Fold 2"); else the next
+ *  action, a fold included ("11:15am · Preheat"), even while a wait or rise is under way: a wait is never a destination. */
+export function homeTarget(entry: JournalEntry, plan: { steps: readonly (ClockStep & { title: string; page?: string })[]; folds?: SnapshotFold[] }, now: number, locale: string):
+  { at: number; label: string; current: boolean; ask?: LiveJournalBake['ask'] } | null {
+  const steps = plan.steps;
+  const name = (s: { title: string; page?: string }) => s.page || s.title;
   const row = rowStep(steps, now);
-  if (row?.asks) return row;
+  const asked = row?.asks ? steps.find(s => s.step === row.step) : undefined;
+  if (asked) return { at: asked.at, label: name(asked), current: true, ask: row!.asks };
+  const mix = mixRecorded(entry.session) ? null : missedMixStep(steps, now);
+  const mixStep = mix ? steps.find(s => s.step === mix.step) : undefined;
+  if (mixStep) return { at: mixStep.at, label: name(mixStep), current: true, ask: 'mix' };
+  const isAction = (s: ClockStep) => !!s.action || s.phase === 'cooking';
+  const folds = homeFolds(entry, plan, locale);
   const mark = clockMark(steps, now);
-  const marked = mark ? steps.find(step => step.step === mark.step) : undefined;
-  if (!mark || !marked) return row;
-  if (mark.kind === 'next' || marked.action || marked.phase === 'cooking') return { step: mark.step, current: mark.kind === 'now' && marked.at <= now };
-  return row ? { ...row, duringWait: true } : row;
+  const marked = mark ? steps.find(s => s.step === mark.step) : undefined;
+  if (mark?.kind === 'now' && marked && isAction(marked) && !marked.done && marked.at <= now) return { at: marked.at, label: name(marked), current: true };
+  const actionTimes = steps.filter(s => s.action).map(s => s.at);
+  const dueFold = folds.find(f => f.at <= now && foldStillDue(f.at, now, folds.map(x => x.at), actionTimes, 60 * 60000));
+  if (dueFold) return { at: dueFold.at, label: dueFold.title, current: true };
+  const lastTick = Math.max(0, ...steps.filter(s => s.done).map(s => s.at));
+  const next = steps.filter(s => isAction(s) && !s.done && s.at > now && s.at >= lastTick).sort((a, b) => a.at - b.at || a.step - b.step)[0];
+  const fold = folds.find(f => f.at > now);
+  if (fold && (!next || fold.at < next.at)) return { at: fold.at, label: fold.title, current: false };
+  return next ? { at: next.at, label: name(next), current: false } : null;
+}
+
+/** Round 94: a bake saved without the guide's steps, read as the guide would list it: the plan's hands-on moments
+ *  (`computedRecipe.handsOn`, or its preferment, mix and bake), the starter's planned steps, with what the session
+ *  recorded (preferment, mix, feeds) as done and the key steps marked as the guide marks them (`asks`, `mix`). Every step
+ *  is an action at the time the guide's own step takes, titled as the guide titles it, so `homeTarget` reads it as it
+ *  reads a saved plan. Folds come from `handsOn` there (`homeFolds`). */
+const HANDS_ON_TITLES: Record<string, [string, string]> = {
+  autolyse: ['Start Dough', 'Pétrir la pâte'], mix: ['Start Dough', 'Pétrir la pâte'],
+  divide: ['Divide and shape', 'Diviser et façonner'], 'cold-in': ['Dough into the fridge', 'Mettre la pâte au réfrigérateur'],
+  'cold-in-2': ['Shaped dough into the fridge', 'Pâtons au réfrigérateur'], 'cold-out': ['Take the dough out of the fridge', 'Sortir la pâte du réfrigérateur'],
+  'cold-out-2': ['Take the dough out of the fridge', 'Sortir la pâte du réfrigérateur'], preheat: ['Preheat the oven', 'Préchauffer le four'],
+  poach: ['Poach', 'Pocher'], roll: ['Roll', 'Rouler'], bake: ['Bake', 'Cuire'],
+};
+export function sessionClockPlan(entry: JournalEntry, locale: string): { steps: (ClockStep & { title: string; page: string })[] } | null {
+  const s = entry.session as SessionData & { prefOffsetH?: unknown; prefermentType?: unknown; starterEvents?: { kind: string; time: unknown; historicalStorage?: boolean }[] };
+  const fr = locale.startsWith('fr');
+  const start = finite(s.startTime == null ? null : +new Date(s.startTime as unknown as number));
+  const pref = s.prefermentType === 'poolish' || s.prefermentType === 'biga' ? s.prefermentType : null;
+  const prefAt = pref && start != null && finite(s.prefOffsetH) ? start - (s.prefOffsetH as number) * 3600000 : null;
+  const handsOn = (s.computedRecipe as { handsOn?: { id?: unknown; at?: unknown }[] } | null | undefined)?.handsOn;
+  type Raw = { at: number; title: string; cooking?: boolean; asks?: ClockStep['asks']; mix?: boolean; done?: boolean };
+  const raw: Raw[] = [];
+  const prefDone = !!s.execution && s.execution.method !== 'none';
+  if (prefAt != null) raw.push({ at: prefAt, title: pref === 'biga' ? (fr ? 'Préparer la biga' : 'Make Biga') : (fr ? 'Préparer le poolish' : 'Make Poolish'), asks: pref!, done: prefDone });
+  const acts = Array.isArray(handsOn) ? handsOn.filter((a): a is { id: string; at: number } => typeof a?.id === 'string' && typeof a.at === 'number' && Number.isFinite(a.at)) : [];
+  for (const a of acts) {
+    const id = a.id.replace(/-batch-\d+$/, '');
+    const t = HANDS_ON_TITLES[id];
+    if (!t || (id === 'autolyse' && acts.some(o => o.id.startsWith('mix') && o.id !== 'mix-finish'))) continue;
+    raw.push({ at: a.at, title: t[fr ? 1 : 0], cooking: id === 'preheat' || id === 'bake', ...(id === 'mix' ? { mix: true, done: mixRecorded(s) } : {}) });
+  }
+  if (!acts.length && start != null) raw.push({ at: start, title: fr ? 'Pétrir la pâte' : 'Start Dough', mix: true, done: mixRecorded(s) });
+  if (!acts.length && entry.eatTime != null) raw.push({ at: entry.eatTime, title: fr ? 'Cuire' : 'Bake', cooking: true });
+  // Without hands-on moments, the plan's timeline gives the steps between (as the guide has them: a later step's time
+  // ends the mix's question); its waits are steps but never targets.
+  const timeline = !acts.length ? (s.computedRecipe?.timelineSteps ?? []).filter(t => Number.isFinite(t.time) && typeof t.label === 'string' && t.label && t.id !== 'mixing' && t.id !== 'eat' && (start == null || t.time > start)) : [];
+  const waits: number[] = [];
+  for (const t of timeline) {
+    if (WAITING_STEPS.has(t.id) || t.id === 'bulk_ferm' || t.id === 'final_proof') { waits.push(t.time); continue; }
+    raw.push({ at: t.time, title: translateGuideTitle(t.label, locale), cooking: t.id === 'preheat' });
+  }
+  const events = (s.starterEvents ?? []).filter(e => typeof e?.time === 'number' && Number.isFinite(e.time) && !e.historicalStorage) as { kind: string; time: number }[];
+  const lastFed = Math.max(-Infinity, ...events.filter(e => e.kind === 'last_fed').map(e => e.time));
+  const fed = (s.starterFeedRecords ?? []).flatMap(r => [r.plannedAt, r.actualAt]);
+  for (const e of events) {
+    if (e.time <= lastFed) continue;
+    const title = starterActionLabel(e.kind, fr);
+    if (!title) continue;
+    raw.push({ at: e.time, title, ...(e.kind === 'pre_mix' ? { asks: 'feed' as const } : {}), done: fed.some(t => Math.abs(t - e.time) <= 60000) });
+  }
+  if (!raw.length) return null;
+  const all: (Raw & { action: boolean })[] = [...raw.map(r => ({ ...r, action: true })), ...waits.map(at => ({ at, title: '', action: false }))].sort((a, b) => a.at - b.at);
+  return { steps: all.map((r, i) => ({ step: i + 1, at: r.at, phase: r.cooking ? 'cooking' : 'preparation', action: r.action, done: !!r.done, title: r.title, page: r.title,
+    ...(r.asks ? { asks: r.asks } : {}), ...(r.mix ? { mix: true } : {}) })) };
 }
 
 /** A mix the session recorded (Start Dough's own record, or a direct dough's record). */
@@ -357,27 +427,23 @@ export function liveBakeRows(entries: JournalEntry[], now = Date.now(), locale?:
   for (const entry of entries) {
     if (entry.eatTime == null || !entry.session?.recipeGenerated) continue;
     const plan = locale ? guidePlanSnapshot(entry.id, locale) : null;
-    const pick = plan ? homeStep(plan.steps, now) : null;
+    const target = plan && locale ? homeTarget(entry, plan, now, locale) : null;
     // Over: marked baked, every guide step ticked, or two hours past the bake time. Unrated, it stays as "Rate"
     // (never a stale step such as "Cuisson et dégustation" at 9h15 at 10:00).
-    const over = journalBakeFinished(entry) || entry.eatTime + 2 * 3600000 <= now || (!!plan && !pick && entry.eatTime <= now);
+    const over = journalBakeFinished(entry) || entry.eatTime + 2 * 3600000 <= now || (!!plan && !target && entry.eatTime <= now);
     if (over) {
       if (entry.rating == null && entry.eatTime <= now && now - entry.eatTime < RATE_ROW_MS) rows.push({ entry, at: entry.eatTime, label: null, current: false, rate: true });
       continue;
     }
     if (!journalBakeInProgress(entry, now)) continue;
-    // The guide's next thing to do (rowStep), by its own name in the page's language and its own time.
-    // Round 94: a late Start Dough with nothing recorded is asked about, as Preparation does (never a gate).
-    const missedMix = plan && !pick?.asks && !mixRecorded(entry.session) ? missedMixStep(plan.steps, now) : null;
-    if (missedMix) { rows.push({ entry, at: missedMix.at, label: plan!.steps.find(step => step.step === missedMix.step)?.title ?? null, current: true, ask: 'mix', fromGuide: true }); continue; }
-    const marked = pick && plan ? plan.steps.find(step => step.step === pick.step) : undefined;
-    // Round 94 (design: "Now · Fold dough"): a fold is an action of its own inside the rise, which the guide's saved steps
-    // do not list; it is named when it is due (as the guide's bar: until the next fold or action, an hour at most) or when
-    // it comes before the step the row would name.
-    const fold = plan && !pick?.asks ? homeFold(entry, plan.steps, now, marked && !pick?.current ? marked.at : null) : null;
-    // The guide finds its own due fold (its fold pages follow the live plan): the card opens by the clock.
-    if (fold) { rows.push({ entry, at: fold.at, label: foldActionLabel(fold.id, locale?.startsWith('fr') ? 'fr' : 'en') ?? 'Fold', current: fold.current }); continue; }
-    if (marked) { rows.push({ entry, at: marked.at, label: marked.title, current: pick!.current, ...(pick!.asks ? { ask: pick!.asks } : {}), ...(pick!.duringWait ? {} : { fromGuide: true }) }); continue; }
+    // Round 94: the card's step and its tap are one answer (`homeTarget`).
+    if (target) { rows.push({ entry, at: target.at, label: target.label, current: target.current, ...(target.ask ? { ask: target.ask } : {}) }); continue; }
+    if (plan) continue;
+    // A bake saved without the guide's steps: its plan read as the guide lists it (`sessionClockPlan`), the same answer.
+    const derived = locale ? sessionClockPlan(entry, locale) : null;
+    const fromPlan = derived ? homeTarget(entry, derived, now, locale!) : null;
+    if (fromPlan) { rows.push({ entry, at: fromPlan.at, label: fromPlan.label, current: fromPlan.current, ...(fromPlan.ask ? { ask: fromPlan.ask } : {}) }); continue; }
+    if (derived) continue;
     const steps = (entry.session.computedRecipe?.timelineSteps ?? [])
       .filter(step => Number.isFinite(step.time) && typeof step.label === 'string' && step.label)
       .sort((a, b) => a.time - b.time);
@@ -462,7 +528,7 @@ export function mergeSharedJarRows(rowsIn: LiveJournalBake[], now = Date.now(), 
     const next = (locale ? guidePlanSnapshot(use.id, locale)?.steps : undefined)
       ?.filter(step => step.at > row.at + 60000 && !step.done && !(step.at <= shared.at + 60000 && nearAny(step.at, done)))
       .sort((x, y) => x.at - y.at)[0];
-    doneMoves.set(use.id, next ? { entry: row.entry, at: next.at, label: next.title, current: false, fromGuide: true } : { entry: row.entry, at: use.mixAt, label: null, current: false });
+    doneMoves.set(use.id, next ? { entry: row.entry, at: next.at, label: next.page || next.title, current: false } : { entry: row.entry, at: use.mixAt, label: null, current: false });
   }
   if (doneMoves.size) rows = rows.map(r => doneMoves.get(r.entry.id) ?? r);
   for (const follower of all) {
@@ -476,7 +542,7 @@ export function mergeSharedJarRows(rowsIn: LiveJournalBake[], now = Date.now(), 
     // The follower's next step after the shared feed: its guide's, else its mix.
     const after = Math.max(shared.at, follower.feedAt) + 60000;
     const next = (locale ? guidePlanSnapshot(follower.id, locale)?.steps : undefined)?.filter(step => step.at > after && !step.done).sort((a, b) => a.at - b.at)[0];
-    moved.set(follower.id, next ? { entry: fRow.entry, at: next.at, label: next.title, current: false, fromGuide: true } : { entry: fRow.entry, at: follower.mixAt, label: null, current: false });
+    moved.set(follower.id, next ? { entry: fRow.entry, at: next.at, label: next.page || next.title, current: false } : { entry: fRow.entry, at: follower.mixAt, label: null, current: false });
     joined.set(leader.id, [...(joined.get(leader.id) ?? []), fRow.entry]);
   }
   if (!moved.size) return doneMoves.size ? sortRows(rows) : rows;

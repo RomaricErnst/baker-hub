@@ -73,7 +73,7 @@ for(const lang of ['en','fr']){
   const b=bake('r94-contemporary');
   await boot(page,{at:SGT('2026-12-15T10:00'),lang,st:store({bakes:[b],session:draft()})});
   const card=page.locator('[data-home-primary]');await expect(card).toBeVisible({timeout:20000});
-  await expect(card.locator('[data-home-step]')).toHaveText(L('Wed 8:00pm · Start Dough','mer. 20h00 · Pétrir'));
+  await expect(card.locator('[data-home-step]')).toHaveText(L('Wed 8:00pm · Start Dough','mer. 20h00 · Pétrir la pâte'));
   await expect(card.locator('[data-home-name]')).toHaveText(L('Contemporary Neapolitan · 4 pizzas','Napolitaine contemporaine · 4 pizzas'));
   await expect(page.locator('[data-live-more]')).toHaveCount(1);
   expect((await page.locator('[data-live-more]').boundingBox()).width).toBeGreaterThanOrEqual(44);
@@ -127,11 +127,11 @@ for(const lang of ['en','fr']){
   await boot(page,{at:SGT('2026-12-16T20:05'),lang,st:store({bakes:[later[0],soon,now,later[1],later[2]],session:draft()})});
   const card=page.locator('[data-home-primary]');await expect(card).toBeVisible({timeout:20000});
   await expect(card).toHaveAttribute('data-live-bake','r94-now');
-  await expect(card.locator('[data-home-step]')).toHaveText(L('Now · Start Dough','Maintenant · Pétrir'));
+  await expect(card.locator('[data-home-step]')).toHaveText(L('Now · Start Dough','Maintenant · Pétrir la pâte'));
   const rows=page.locator('[data-home-row]');
   await expect(rows).toHaveCount(3);
   await expect(rows.nth(0)).toHaveAttribute('data-home-row','soon');
-  await expect(rows.nth(0)).toHaveAccessibleName(L('10:30pm · Start Dough · Pizza lunch','22h30 · Pétrir · Pizzas du midi'));
+  await expect(rows.nth(0)).toHaveAccessibleName(L('10:30pm · Start Dough · Pizza lunch','22h30 · Pétrir la pâte · Pizzas du midi'));
   await expect(rows.nth(1)).toHaveAccessibleName(L('My bakes · 3 more scheduled','Mes fournées · 3 autres prévues'));
   await expect(rows.nth(2)).toHaveAccessibleName(L('Continue planning · Classic Neapolitan','Reprendre mes choix · Napolitaine classique'));
   await oneLineRows(page);await noOverflow(page);
@@ -145,6 +145,23 @@ for(const lang of ['en','fr']){
   await boot(page,{at:SGT('2026-12-16T20:05'),lang,st:store({bakes:[bake('r94-now'),...later]})});
   await page.locator('[data-home-more]').tap({timeout:20000});
   await expect(page.getByRole('dialog').or(page.locator('body')).getByText(L('My bakes','Mes fournées')).first()).toBeVisible();
+ });
+ test(`${lang}: during a rise the card names the next action and opens that same page, never the rise`,async({page})=>{
+  // Owner review of #234: the card's label and where it lands are one step. 8:50pm: the rise began at 8:40pm, the first
+  // fold is next. Checked on the fixture's saved plan, then again once the guide has saved its own pages.
+  const b=bake('r94-contemporary');b.session.mixExecution={actualAt:b.session.startTime,plannedAt:b.session.startTime,recordedAt:b.session.startTime,stated:false};b.entry.session=b.session;
+  b.plan.steps[0].done=true;
+  await boot(page,{at:SGT('2026-12-16T20:50'),lang,st:store({bakes:[b],session:b.session,current:b.entry.id})});
+  for(let pass=0;pass<2;pass++){
+   const card=page.locator('[data-home-primary]');await expect(card).toBeVisible({timeout:20000});
+   const label=(await card.locator('[data-home-step]').innerText()).split(' · ').slice(1).join(' · ');
+   expect(label).not.toMatch(L(/rise/i,/lever|pousse|pointage/i));
+   await card.tap();
+   const title=page.locator('[data-direct-title]:visible');
+   await expect(title).toHaveText(label,{timeout:20000});
+   await shot(page,`rise-opened-pass${pass}`,lang);
+   await page.goto('about:blank');await page.goto(lang==='fr'?'/fr':'/'); // a new visit: home, with the guide's own pages saved
+  }
  });
  test(`${lang}: an overdue mix asks, and the tap opens its question in Preparation without marking it done`,async({page})=>{
   const b=bake('r94-contemporary');
