@@ -331,6 +331,7 @@ export default function BakeTab({ onBack, backLabel, onCookingGuide, onPrepareFi
   // Round 95: the photos take the first view's spare height (two rows), measured on a phone like home's strips
   // (round 80): the viewport less the grid's top, the bottom bar and the name rows. Wider screens keep 160 px.
   const gridRef = useRef<HTMLDivElement>(null);
+  const headRef = useRef<HTMLDivElement>(null);
   const [photoH, setPhotoH] = useState<number | null>(null);
   const cardCount = selectedEntries.length;
   useEffect(() => {
@@ -360,11 +361,14 @@ export default function BakeTab({ onBack, backLabel, onCookingGuide, onPrepareFi
     window.addEventListener('resize', onResize);
     const t1 = window.setTimeout(fit, 250);
     document.fonts?.ready.then(fit).catch(() => {});
-    // The panel showing, or what sits above the grid changing size (a measurement is idempotent: the photos do not
-    // move the grid's top).
-    const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(() => fit()) : null;
-    if (observer) { observer.observe(document.body); if (gridRef.current?.parentElement) observer.observe(gridRef.current.parentElement); }
-    return () => { window.removeEventListener('resize', onResize); window.clearTimeout(t1); observer?.disconnect(); };
+    // The panel showing, or what sits above the grid changing size. Only the block above the grid is observed, and the
+    // fit runs on the next frame: the photos it sizes never resize what is observed (observing the body, they did, and
+    // WebKit reported "ResizeObserver loop completed with undelivered notifications").
+    let frame = 0;
+    const later = () => { cancelAnimationFrame(frame); frame = requestAnimationFrame(fit); };
+    const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(later) : null;
+    if (observer && headRef.current) observer.observe(headRef.current);
+    return () => { window.removeEventListener('resize', onResize); window.clearTimeout(t1); cancelAnimationFrame(frame); observer?.disconnect(); };
   }, [cardCount, totalDone > 0, !!pacing]); // eslint-disable-line react-hooks/exhaustive-deps
 
   function changeDoneCount(pizzaId: string, delta: number) {
@@ -453,7 +457,7 @@ export default function BakeTab({ onBack, backLabel, onCookingGuide, onPrepareFi
       {/* Round 95 (C, review page 6): "My pizzas", the baked count on the title's line, the bake's day, the two quiet
           links on one row, one hint, then the photo cards. A tap opens the pizza's own card (it never marks anything
           baked and sets no order); the pizzas' long descriptions are on those cards. */}
-      <div data-cards-head style={{ padding: '4px 0 0' }}>
+      <div ref={headRef} data-cards-head style={{ padding: '4px 0 0' }}>
         <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
           <h1 className="bh-page-title" style={{ margin: 0 }}>{l === 'fr' ? 'Mes pizzas' : 'My pizzas'}</h1>
           {totalOrdered > 0 && <span data-baked-count style={{ fontFamily: 'var(--font-ui)', fontSize: 15, fontWeight: 700, color: 'var(--sage-text)', whiteSpace: 'nowrap' }}>{bakedCountLabel(totalDone, totalOrdered, l === 'fr')}</span>}

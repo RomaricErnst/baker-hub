@@ -38,7 +38,7 @@ jobs:
   iphone:
     needs: scope
     runs-on: macos-15
-    timeout-minutes: 60
+    timeout-minutes: 85
     strategy:
       fail-fast: false
       matrix:
@@ -78,7 +78,8 @@ jobs:
       - name: Build isolated app
         run: npm run build
       - name: Run iPhone rendering and interaction checks
-        timeout-minutes: 50
+        # The curated suite outgrew 50 min (round 95: ~920 of ~965 tests done at 50 min).
+        timeout-minutes: 75
         run: node .ci-tools/node_modules/@playwright/test/cli.js test --config=playwright.mobile.config.cjs --project=iphone-webkit-${{ matrix.width }}
       - name: Upload screenshots, traces and report
         if: always()
