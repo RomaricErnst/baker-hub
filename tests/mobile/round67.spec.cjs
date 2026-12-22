@@ -1,5 +1,6 @@
 // @ts-check
 const {test,expect}=require('../../.ci-tools/node_modules/@playwright/test');
+const {HOME_RESUME}=require('./home-entry.cjs'); // round 94: the brown card or Continue planning, not Resume →
 const fs=require('node:fs'),path=require('node:path');
 
 // 16 Dec 2026 round 67 (CLAUDE.md, round 67): the outside mobile review. Home's two family cards within 480 px (05) and
@@ -16,7 +17,7 @@ async function boot(page,{at,store,lang}){
  await page.goto(lang==='fr'?'/fr':'/');
 }
 async function resume(page,fr){
- const res=page.getByRole('button',{name:fr?/^Reprendre/:/^Resume/}).first();
+ const res=page.locator(HOME_RESUME).first();
  await expect(res.or(page.locator('.bh-bake-navigator-trigger')).first()).toBeVisible({timeout:20000});
  if(await res.isVisible().catch(()=>false))await res.tap();
  await expect(page.locator('.bh-bake-navigator-trigger').first()).toBeVisible({timeout:20000});
@@ -45,12 +46,16 @@ for(const lang of ['en','fr']){
   // Two saved bakes: one row each, "Pizza night · 2 trays" then the next step and its time.
   // Round 68 (owner, item 08): the generated name is the style; the second bake carries the baker's own name.
   const st={...roman};const j=JSON.parse(st.bh_journal_v1);j.push({...j[0],id:'r67-twin',createdAt:j[0].createdAt+1000,updatedAt:j[0].updatedAt+1000,bakeName:fr?'Ma teglia du mercredi':'My Wednesday tray'});st.bh_journal_v1=JSON.stringify(j);
-  const p2=await page.context().newPage();await boot(p2,{at:SGT('2026-12-16T14:00'),lang,store:st});
+  const p2=await page.context().newPage();/* round 94: before the mix is 15 min late (then the card asks) */await boot(p2,{at:SGT('2026-12-16T13:40'),lang,store:st});
   const rows=p2.locator('[data-live-bake]');await expect(rows).toHaveCount(2,{timeout:20000});
   const texts=await rows.allInnerTexts();
-  expect(texts.join('\n')).toContain(fr?'Romaine sur plaque · 2 plaques':'Roman tray pizza · 2 trays');
-  expect(texts.join('\n')).toContain(fr?'Ma teglia du mercredi · 2 plaques':'My Wednesday tray · 2 trays'); // the baker's own name, as typed
-  for(const t of texts)expect(t).toMatch(fr?/\d+h\d\d/:/\d+:\d\d[ap]m/);
+  // Round 94 (owner design): the brown card names the bake and its quantity under its step; the second bake's plain row
+  // names it on the right ("1:30pm · Start Dough ··· My Wednesday tray").
+  // Same step and time: either may lead; the card carries the quantity.
+  expect(texts.join('\n')).toContain(fr?'Romaine sur plaque':'Roman tray pizza');
+  expect(texts.join('\n')).toContain(fr?'Ma teglia du mercredi':'My Wednesday tray'); // the baker's own name, as typed
+  expect(await p2.locator('[data-home-primary] [data-home-name]').innerText()).toMatch(fr?/ · 2\splaques$/:/ · 2 trays$/);
+  for(const t of texts)expect(t).toMatch(fr?/\d+h\d\d|Maintenant/:/\d+:\d\d[ap]m|Now/);
   if(fr)for(const t of texts)expect(t).not.toMatch(/Mix and knead|Start Dough/);
   await firstView(p2); // round 68 (02): with two rows above too
   await noOverflow(p2);

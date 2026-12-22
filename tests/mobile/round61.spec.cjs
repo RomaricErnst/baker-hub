@@ -1,5 +1,6 @@
 // @ts-check
 const {test,expect}=require('../../.ci-tools/node_modules/@playwright/test');
+const {HOME_RESUME}=require('./home-entry.cjs'); // round 94: the brown card or Continue planning, not Resume →
 
 // 14 Dec 2026 round 61 (CLAUDE.md, round 61): fresh testers after batch 56–60. A step opened from Your plan goes back to
 // the Recipe (15); a step on a later day is named on Preparation's button (7); the open due card's button is its own
@@ -41,7 +42,7 @@ async function reopenAt(page,at,fr,resume=true){
  const path=new URL(page.url()).pathname;
  await page.goto('about:blank');await page.clock.setSystemTime(new Date(at));await page.goto(path);
  if(!resume)return;
- const res=page.getByRole('button',{name:fr?/^Reprendre/:/^Resume/}).first();
+ const res=page.locator(HOME_RESUME).first();
  await expect(res.or(page.locator('.bh-bake-navigator-trigger')).first()).toBeVisible({timeout:15000});
  if(await res.isVisible().catch(()=>false))await res.tap();
  await expect(page.locator('.bh-bake-navigator-trigger').first()).toBeVisible({timeout:15000});
@@ -101,9 +102,10 @@ for(const lang of ['en','fr']){
    await expect(sheet.getByRole('button',{name:L('3 out of 5','3 sur 5'),exact:true})).toHaveAttribute('aria-pressed','true');
    // Home, 20 minutes later (within 3 h of the bake time): no "Now: Bake the pizzas"; the bake is baked and rated.
    await reopenAt(page,SGT('2026-12-11T21:50'),fr,false);
-   await expect(page.locator('[data-home-due]')).toHaveCount(0);
-   await expect(page.locator('[data-home-rated]')).toHaveText(fr?/notée\s3\/5/:/rated\s3\/5/);
-   await expect(page.getByRole('button',{name:L('Bake again →','Refaire →')}).first()).toBeVisible();
+   await expect(page.locator('[data-home-primary]')).toHaveCount(0);
+   // Round 94 (owner design): after the bake, one "Bake again" row; rated, no "Rate your last bake" (ratings live in My bakes).
+   await expect(page.locator('[data-home-row="again"]')).toBeVisible();
+   await expect(page.locator('[data-home-row="rate"]')).toHaveCount(0);
    await noOverflow(page);
    expect(errors).toEqual([]);
   });

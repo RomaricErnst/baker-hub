@@ -1,5 +1,6 @@
 // @ts-check
 const {test,expect}=require('../../.ci-tools/node_modules/@playwright/test');
+const {HOME_RESUME}=require('./home-entry.cjs'); // round 94: the brown card or Continue planning, not Resume →
 
 // 4 Dec 2026 round 42 (CLAUDE.md, round 42): step footer chips, the clash sheet's count, busy-time chips, Your plan's
 // header chips, + Formula and the yeast "?", the preferment's quiet values, Fine-tune's chips, the shopping header,
@@ -167,7 +168,7 @@ for(const lang of ['en','fr']){
    expect(saved.manualHydration??null).toBe(before.manualHydration??null);
    expect(saved.tab).toBe('simple');
    await page.reload();
-   const resume=page.getByRole('button',{name:/^(Resume|Reprendre)/}).first();if(await resume.isVisible().catch(()=>false))await resume.tap();
+   const resume=page.locator(HOME_RESUME).first();if(await resume.isVisible().catch(()=>false))await resume.tap();
    await expect.poll(async()=>{const s=await stored(page);return [s?.tab,s?.manualHydration??null,s?.recipeGenerated];}).toEqual(['simple',before.manualHydration??null,true]);
   });
 

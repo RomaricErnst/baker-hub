@@ -1,5 +1,6 @@
 // Round 61h: storage cleared → the one-time pointers seeded as seen again (bh_pointers_v1), as the config does.
 const {test,expect}=require('../../.ci-tools/node_modules/@playwright/test');
+const {HOME_RESUME,resumeToRecipe}=require('./home-entry.cjs'); // round 94: home's card (it opens the bake's step in Preparation), not "View ingredients →"
 
 // Round 15 (23 Nov 2026, owner decision O2): an entered amount's plan is built from scratch from the current inputs, the same
 // Use/Keep line wherever it can be saved or seen, Keep remembered as "keep the night steps for this amount".
@@ -38,7 +39,9 @@ for(const locale of ['en','fr']){
 
  test(`${locale}: the time editor and Preparation carry the same Use/Keep line; the bake moved back plans as if typed there`,async({page})=>{
   const errors=await open(page,b3,locale);
-  await page.getByRole('button',{name:/ingrédients|ingredients/i}).first().tap();
+  // Round 94: home's single "View ingredients →" card is now the bake's card; it opens the bake's step in Preparation,
+  // where "All steps" holds Adjust timing (the next line), as the old card's landing did.
+  await page.locator(HOME_RESUME).first().tap({timeout:30000});
   {const r78=page.locator('section[data-direct-step]:visible [data-all-steps]');await r78.or(page.getByRole('button',{name:/^(Adjust timing|Ajuster les horaires)$/})).first().waitFor({timeout:30000});if(!(await page.getByRole('button',{name:/^(Adjust timing|Ajuster les horaires)$/}).count()))await r78.tap();} // round 78: the summary (Adjust timing) is at the top of "All steps"
   await expect(page.getByRole('button',{name:fr?'Ajuster les horaires':'Adjust timing',exact:true})).toBeVisible({timeout:30000});
   {const r78=page.locator('section[data-direct-step]:visible [data-all-steps]');await r78.or(page.getByRole('button',{name:/^(Adjust timing|Ajuster les horaires)$/})).first().waitFor({timeout:30000});if(!(await page.getByRole('button',{name:/^(Adjust timing|Ajuster les horaires)$/}).count()))await r78.tap();} // round 78: the summary (Adjust timing) is at the top of "All steps"

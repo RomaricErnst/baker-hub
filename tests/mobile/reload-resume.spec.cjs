@@ -1,9 +1,10 @@
 const {test,expect}=require('../../.ci-tools/node_modules/@playwright/test');
+const {HOME_RESUME}=require('./home-entry.cjs'); // round 94: the brown card or Continue planning, not Resume →
 
 // A reload in the middle of a generated bake reopens it where it was; a new
 // visit to the landing still offers the Resume card.
 const navigator=page=>page.locator('.bh-bake-navigator-trigger');
-const resumeCard=(page,fr)=>page.getByRole('button',{name:fr?'Reprendre →':'Resume →',exact:true});
+const resumeCard=(page,fr)=>page.locator(HOME_RESUME);
 async function seed(page,locale){
  await page.route('http://127.0.0.1:54321/**',r=>r.fulfill({status:401,contentType:'application/json',body:'{}'}));
  const now=Date.now(),bake=now+4*86400000;

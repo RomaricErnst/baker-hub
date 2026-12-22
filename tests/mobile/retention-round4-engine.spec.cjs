@@ -1,5 +1,6 @@
 // Round 61h: storage cleared → the one-time pointers seeded as seen again (bh_pointers_v1), as the config does.
 const {test,expect}=require('../../.ci-tools/node_modules/@playwright/test');
+const {HOME_RESUME,resumeToRecipe}=require('./home-entry.cjs'); // round 94: the brown card opens Preparation; these read the Recipe (main's "View ingredients →")
 
 // 18 Nov 2026 retention round 4 (engine), owner's decisions:
 // item 4, a longer preheat moves only the Preheat step; item 7, Bake again one hour later keeps the time out of the
@@ -28,7 +29,7 @@ test.describe('Maya: a longer preheat',()=>{
   const s={...breadBase,tab:'simple',savedAt:start-48*H,bakeType:'pizza',styleKey:'neapolitan',numItems:6,itemWeight:250,pizzaDiameter:30,ovenType:'home_oven_standard',yeastType:'instant',kitchenTemp:30,humidity:'humid',prefermentType:'none',prefOffsetH:0,startTime:start,eatTime:eat,blocks:[],previousNote:'Bases a bit pale — preheat longer.'};
   await install(page,{bh_session_v1:JSON.stringify(s)},'2026-11-19T02:00:00Z');
   await page.goto('/');
-  await page.getByRole('button',{name:/^(Resume|View ingredients) →$/}).first().tap();
+  await resumeToRecipe(page); // round 94: the card opens Preparation; the plan rows are the Recipe's
   await allSteps(page);
   await expect(planRow(page,'Take the shaped dough out of the fridge')).toContainText('5:45pm');
   await page.getByRole('button',{name:/Preheat/}).first().tap();

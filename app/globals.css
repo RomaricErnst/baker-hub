@@ -933,3 +933,14 @@ details.bh-fold > summary:focus-visible { outline: 2px solid var(--terra); outli
 
 /* Round 86 (D): a row's chevron is drawn, never text (the row's name stays its own). */
 .bh-row-chevron::after { content: '\203A'; }
+
+/* Round 94 (owner design "A clear way back into the bake"): home's bake card and its plain rows. */
+.bh-home-bakes { display:flex; flex-direction:column; gap:14px; margin:0 0 20px; text-align:left; }
+.bh-home-primary { display:flex; align-items:center; gap:4px; min-width:0; }
+.bh-home-rows { display:flex; flex-direction:column; min-width:0; }
+.bh-home-row { display:flex; align-items:center; gap:12px; width:100%; min-height:48px; padding:0 4px; margin:0; border:0; border-bottom:1px solid var(--border); border-radius:0; background:transparent; color:var(--char); font:inherit; font-size:15px; line-height:1.3; text-align:left; cursor:pointer; min-width:0; }
+.bh-home-row:last-child { border-bottom:0; }
+.bh-home-row-lead { flex:0 0 auto; max-width:78%; font-weight:600; color:var(--terra); white-space:normal; }
+.bh-home-row-tail { flex:1 1 0; min-width:0; display:flex; justify-content:flex-end; align-items:center; gap:6px; color:var(--smoke); }
+.bh-home-row-name { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.bh-home-draft { display:flex; align-items:center; gap:10px; width:100%; min-height:60px; padding:10px 16px; margin:0; border:1px solid var(--border); border-radius:12px; background:var(--warm); color:var(--char); font:inherit; font-size:15px; line-height:1.3; text-align:left; cursor:pointer; box-shadow:var(--card-shadow, 0 2px 12px rgba(43,36,32,0.06)); }

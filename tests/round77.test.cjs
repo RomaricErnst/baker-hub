@@ -77,15 +77,16 @@ test('B: a direct dough is unchanged; a sourdough pre-mix feed and a biga ask th
   // The home row's short form where the question does not fit one line (FitLine, measured in the reader's browser).
   a.deepEqual(['poolish','biga','feed'].map(k=>G.missedStepQuestion(k,false,true)),['Poolish made?','Biga made?','Starter fed?']);
   a.deepEqual(['poolish','biga','feed'].map(k=>G.missedStepQuestion(k,true,true)),['Poolish préparé\u00a0?','Biga préparée\u00a0?','Levain rafraîchi\u00a0?']);
-  a.match(page,/<FitLine as="span" data-live-step="" variants=\{\[next, missedStepQuestion\(row\.ask, fr, true\)\]\} spoken=\{next\}/);
+  // Round 94 (owner design): the brown card asks in full; a plain row under it takes the short form.
+  a.match(page,/lead: lead\(row, true\)/);
 });
 
 test('B: wiring: the guide marks the steps, opens the missed one, home asks', () => {
   a.match(guide,/asks:firstAction\?\(prefermentType==='biga'\?'biga':'poolish'\):starterFeed\?\.kind==='pre_mix'\?'feed':undefined/);
   a.match(guide,/const missed = missedKeyStep\(clockSteps\(\), now\);\n\s*if \(missed\) return missed\.step;/);
-  a.match(journal,/\.\.\.\(pick!\.asks \? \{ ask: pick!\.asks \} : \{\}\)/);
-  a.match(page,/const dueText = due\?\.ask \? missedStepQuestion\(due\.ask, fr\)\.replace\(\/ \/g, '\\u00a0'\)/);
-  a.match(page,/row\.ask \? missedStepQuestion\(row\.ask, fr\)/);
+  a.match(journal,/if \(asked\) return \{ at: asked\.at, label: name\(asked\), current: true, ask: row!\.asks \};/); // round 94: homeTarget
+  // Round 94: the single card is gone; the brown card asks ("Did you make the poolish?").
+  a.match(page,/row\.ask \? missedStepQuestion\(row\.ask, fr, short\)/);
 });
 
 test('A: "Find a bake time starting now" never records: it opens the bake-time question on the proposal', () => {

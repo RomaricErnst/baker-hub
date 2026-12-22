@@ -1,6 +1,7 @@
 // Round 61h: storage cleared → the one-time pointers seeded as seen again (bh_pointers_v1), as the config does.
 // @ts-check
 const {test,expect}=require('../../.ci-tools/node_modules/@playwright/test');
+const {HOME_RESUME}=require('./home-entry.cjs'); // round 94: the brown card or Continue planning, not Resume →
 
 // 4 Dec 2026 round 43 (CLAUDE.md, round 43): the Bake Line. Your plan is the line (every row, the rail beside it, the
 // spells in words, busy times hatched and named); each "Before your recipe" option carries a mini line on one shared
@@ -101,7 +102,7 @@ for(const lang of ['en','fr']){
    await expect(page.locator('[data-navigator-line] [data-strip-now]')).toHaveCount(0);
    await page.clock.setFixedTime(new Date(SGT('2026-12-05T10:00')));
    await page.reload();
-   const resume=page.getByRole('button',{name:L(/^Resume/,/^Reprendre/)}).first();
+   const resume=page.locator(HOME_RESUME).first();
    if(await resume.count())await resume.tap();
    const bar=page.locator('.bh-bake-navigator-trigger:visible').first();
    // Round 44 (owner B): one line at 320 px, the countdown on the line, the whole sentence for screen readers.
@@ -133,7 +134,7 @@ for(const lang of ['en','fr']){
    // A hands-on step that is due: "Now: <step>" (round 48, 2; it read "<step> · now"), still one line.
    await page.clock.setFixedTime(new Date(SGT('2026-12-05T19:31')));
    await page.reload();
-   {const r=page.getByRole('button',{name:L(/^Resume/,/^Reprendre/)}).first();if(await r.count())await r.tap();}
+   {const r=page.locator(HOME_RESUME).first();if(await r.count())await r.tap();}
    await expect(page.locator('.bh-bake-navigator-trigger:visible .bh-navigator-line').first()).toContainText(L('Now: ','Maintenant : '));
    await oneLineBar();
    // The line stays in view while the step is read.
@@ -162,19 +163,15 @@ for(const lang of ['en','fr']){
   {step:6,at:Date.parse(day+'T12:00:00Z'),phase:'cooking',action:true,done:false,title:'Bake the baguettes'}]});
  test.describe('round 44 home (en)',()=>{
   test.use({timezoneId:'Europe/London',locale:'en-GB'});
-  test('A: a mini line under a bake that has a saved plan; none for a bake without one',async({page})=>{
+  // Round 94 (owner design "A clear way back into the bake"): home has no mini line; the timeline lives in Preparation.
+  test('A: no mini line on home, with or without a saved plan',async({page})=>{
    const storage={bh_session_v1:JSON.stringify(loaf),bh_journal_v1:JSON.stringify([entryFor('loaf',loaf),entryFor('pizza',pizza)]),bh_journal_current_v1:'loaf',[planKey('loaf')]:loafPlan};
    await page.clock.install({time:new Date('2026-11-21T08:00:00Z')});
    await page.route('http://127.0.0.1:54321/**',r=>r.fulfill({status:401,contentType:'application/json',body:'{}'}));
    await page.addInitScript(([s])=>{if(sessionStorage.getItem('r44-seeded'))return;sessionStorage.setItem('r44-seeded','1');localStorage.clear();localStorage.setItem('bh_pointers_v1','all');for(const k in s)localStorage.setItem(k,s[k]);},[storage]);
    await page.goto('/');
-   await expect(page.locator('[data-live-bake]')).toHaveCount(2);
-   const line=page.locator('[data-live-line="loaf"]');
-   await expect(line).toHaveCount(1);
-   await expect(line).toHaveAttribute('aria-hidden','true');
-   await expect(line.locator('[data-line-now]')).toHaveCount(1);
-   await expect(page.locator('[data-live-line="pizza"]')).toHaveCount(0);
-   await inside(page,line.locator('svg'));
+   await expect(page.locator('[data-live-bake="loaf"]')).toBeVisible();
+   await expect(page.locator('[data-live-line]')).toHaveCount(0);
    await noOverflow(page);
    await page.screenshot({path:test.info().outputPath(`r44-home-${test.info().project.name}.png`)});
   });

@@ -37,7 +37,9 @@ test('3: every start time carries its day, today included', () => {
   a.match(picker,/data-suggest-start>\{isFr\?`Début \$\{fmtCardDT\(/);
   a.match(picker,/`Mix \$\{dayClock\(mixShown,'en'\)\}, bake at/);
   // Round 77 (B): a row asking about a missed step has no time.
-  a.match(page,/const when = row\.rate \|\| row\.ask \? '' : [^;]*dayClock\(at, locale\);/);
+  // Round 94 (owner design "A clear way back into the bake": "6:45pm · Preheat oven", "Wed 8:00am · Start dough"): on
+  // home, today's step reads its clock alone, another day's its weekday too (supersedes "today included" for home).
+  a.match(page,/at\.toDateString\(\) === new Date\(now\)\.toDateString\(\) \? formatClock\(at, locale\) : dayClock\(at, locale\);/);
 });
 
 test('4: the yeast type changes amounts only; the plan is the same for every type', () => {

@@ -1,5 +1,6 @@
 // @ts-check
 const {test,expect}=require('../../.ci-tools/node_modules/@playwright/test');
+const {HOME_RESUME}=require('./home-entry.cjs'); // round 94: the brown card or Continue planning, not Resume →
 const fs=require('node:fs'),path=require('node:path');
 
 // 19 Dec 2026 round 80 (CLAUDE.md, round 80; owner-approved "one-view screens use the height they have"): on a phone Home's
@@ -17,7 +18,7 @@ async function boot(page,{lang,store,size}){
  await page.addInitScript(([st])=>{if(location.protocol==='about:'||localStorage.getItem('bh_session_v1'))return;for(const [k,v] of Object.entries(st))localStorage.setItem(k,v);},[store]);
  await page.goto(lang==='fr'?'/fr':'/');
  await expect(page.locator('[id^="opening-title-"]')).toHaveCount(2,{timeout:20000});
- if(store===roman)await expect(page.getByRole('button',{name:lang==='fr'?/^Reprendre/:/^Resume/}).first()).toBeVisible({timeout:20000});
+ if(store===roman)await expect(page.locator(HOME_RESUME).first()).toBeVisible({timeout:20000});
  await page.waitForTimeout(600);
 }
 const strips=page=>page.locator('.bh-opening-foods').evaluateAll(els=>els.map(e=>Math.round(e.getBoundingClientRect().height)));
@@ -50,8 +51,11 @@ for(const lang of ['en','fr']){
   });
   test(`${lang}, ${label}: at 320 × 568 the strips are main's size`,async({page})=>{
    await boot(page,{lang,store,size:{width:320,height:568}});
-   expect(await strips(page)).toEqual(store===roman?[68,68]:[88,88]);
-   await expect(page.locator('[data-home-fill]')).not.toHaveAttribute('data-filled','');
+   // Round 94: with a bake, home's card replaced the Resume card; in French it is a line shorter at 320 px, and the strips
+   // take that height (round 80's own rule), never less than main's size.
+   const [a,b]=await strips(page);
+   if(store===roman){expect(a).toBe(b);expect(a).toBeGreaterThanOrEqual(68);expect(a).toBeLessThanOrEqual(88);}
+   else{expect([a,b]).toEqual([88,88]);await expect(page.locator('[data-home-fill]')).not.toHaveAttribute('data-filled','');}
   });
  }
  test(`${lang}: a height change under 100 px resizes nothing; entering a taller view does; a family tap still works`,async({page})=>{

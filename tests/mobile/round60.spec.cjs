@@ -1,5 +1,6 @@
 // @ts-check
 const {test,expect}=require('../../.ci-tools/node_modules/@playwright/test');
+const {HOME_RESUME}=require('./home-entry.cjs'); // round 94: the brown card or Continue planning, not Resume →
 
 // 13 Dec 2026 round 60 (CLAUDE.md, round 60): simpler bake day. Preparation's button is the section's forward until a
 // step is within the hour; the oven's rows open in place; Baking & serving is the same list; Your plan's rows open their
@@ -38,7 +39,7 @@ async function toSection(page,re){
 async function reopenAt(page,at,fr){
  const path=new URL(page.url()).pathname;
  await page.goto('about:blank');await page.clock.setSystemTime(new Date(at));await page.goto(path);
- const resume=page.getByRole('button',{name:fr?/^Reprendre/:/^Resume/}).first();
+ const resume=page.locator(HOME_RESUME).first();
  await expect(resume.or(page.locator('.bh-bake-navigator-trigger')).first()).toBeVisible({timeout:15000});
  if(await resume.isVisible().catch(()=>false))await resume.tap();
  await expect(page.locator('.bh-bake-navigator-trigger').first()).toBeVisible({timeout:15000});

@@ -1,5 +1,6 @@
 // @ts-check
 const {test,expect}=require('../../.ci-tools/node_modules/@playwright/test');
+const {HOME_RESUME}=require('./home-entry.cjs'); // round 94: the brown card or Continue planning, not Resume →
 const fs=require('node:fs'),path=require('node:path');
 
 // 21 Dec 2026 round 92 (CLAUDE.md, round 92): a late baker gets one answer. The reviewer's bake (Contemporary
@@ -25,7 +26,7 @@ async function install(page,store,at){
 }
 const home=(page,lang)=>page.goto(lang==='fr'?'/fr':'/');
 async function resume(page,lang){
- const res=page.getByRole('button',{name:lang==='fr'?/^Reprendre/:/^Resume/}).first();
+ const res=page.locator(HOME_RESUME).first();
  await expect(res.or(page.locator('.bh-bake-navigator-trigger')).first()).toBeVisible({timeout:20000});
  if(await res.isVisible().catch(()=>false))await res.tap();
  await expect(page.locator('.bh-bake-navigator-trigger').first()).toBeVisible({timeout:20000});

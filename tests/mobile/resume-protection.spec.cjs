@@ -1,4 +1,5 @@
 const {test,expect}=require('../../.ci-tools/node_modules/@playwright/test');
+const {HOME_RESUME}=require('./home-entry.cjs'); // round 94: the brown card or Continue planning, not Resume →
 // Round 18 (H2): home has no "Start a new bake"; a family card on home starts a fresh bake.
 const startNewBake=async page=>{await page.getByRole('button',{name:'Pizza',exact:true}).tap();};
 const draft=()=>({version:1,savedAt:Date.now(),bakeName:'AUDIT resume protection',tab:'simple',bakeType:'pizza',styleKey:'neapolitan',numItems:4,itemWeight:260,pizzaDiameter:30,ovenType:'home_oven_standard',mixerType:'hand',yeastType:'instant',kitchenTemp:22,humidity:'normal',fridgeTemp:5,flourBlend:{flour1:'pizza00',flour2:null,ratio1:100},prefermentType:'none',prefOffsetH:0,flourInFridge:false,eatTime:null,startTime:null,blocks:[],recipeGenerated:false,modeChosen:true,activeStep:3,highestStep:3,activeTab:'batch'});
@@ -12,7 +13,7 @@ for(const locale of ['fr','en']) {
   await expect(page.getByRole('button',{name:locale==='fr'?'Masquer':'Dismiss',exact:true})).toHaveCount(0);
   await startNewBake(page);
   await expect(page.getByRole('dialog')).not.toBeVisible();
-  await expect(page.getByRole('button',{name:locale==='fr'?'Reprendre →':'Resume →',exact:true})).toHaveCount(0);
+  await expect(page.locator(HOME_RESUME)).toHaveCount(0);
   // No undo banner (13 Nov 2026): the earlier bake is found again in My bakes, below.
   const undo=page.getByRole('button',{name:locale==='fr'?'Annuler la nouvelle fournée':'Undo new bake',exact:true});
   await expect(undo).toHaveCount(0);
@@ -20,7 +21,7 @@ for(const locale of ['fr','en']) {
   await page.locator('.bh-batch-content').getByRole('button',{name:locale==='fr'?'Napolitaine classique':'Classic Neapolitan',exact:true}).tap();
   await expect.poll(()=>page.evaluate(()=>JSON.parse(localStorage.getItem('bh_session_v1'))?.bakeType)).toBe('pizza');
   await page.reload();
-  await expect(page.getByRole('button',{name:locale==='fr'?'Reprendre →':'Resume →',exact:true})).toHaveCount(1);
+  await expect(page.locator(HOME_RESUME)).toHaveCount(1);
   await expect(page.getByRole('button',{name:locale==='fr'?'Annuler la nouvelle fournée':'Undo new bake',exact:true})).toHaveCount(0);
   await page.getByRole('button',{name:'Menu',exact:true}).tap();
   await page.getByRole('button',{name:locale==='fr'?'Mes fournées':'My bakes',exact:true}).tap();
@@ -36,7 +37,7 @@ for(const locale of ['fr','en']) {
   await expect(page.getByRole('dialog')).not.toBeVisible();
   expect(await page.evaluate(()=>localStorage.getItem('bh_session_v1'))).toBeNull();
   await page.reload();
-  await expect(page.getByRole('button',{name:locale==='fr'?'Reprendre →':'Resume →',exact:true})).toHaveCount(0);
+  await expect(page.locator(HOME_RESUME)).toHaveCount(0);
   await expect(page.getByRole('button',{name:locale==='fr'?'Annuler la nouvelle fournée':'Undo new bake',exact:true})).toHaveCount(0);
   await page.getByRole('button',{name:'Menu',exact:true}).tap();
   await page.getByRole('button',{name:locale==='fr'?'Mes fournées':'My bakes',exact:true}).tap();
@@ -50,7 +51,7 @@ for(const locale of ['fr','en']) {
   await page.goto(locale==='fr'?'/fr':'/');
   await page.evaluate(value=>localStorage.setItem('bh_session_v1',JSON.stringify(value)),draft());
   await page.reload();
-  await expect(page.getByRole('button',{name:locale==='fr'?'Reprendre →':'Resume →',exact:true})).toBeVisible();
+  await expect(page.locator(HOME_RESUME)).toBeVisible();
   const newer=JSON.stringify({...draft(),bakeName:'AUDIT newer draft',numItems:24});
   await page.evaluate(value=>localStorage.setItem('bh_session_v1',value),newer);
   await startNewBake(page);
@@ -63,7 +64,7 @@ for(const locale of ['fr','en']) {
   const original=draft();
   await page.evaluate(value=>localStorage.setItem('bh_session_v1',JSON.stringify(value)),original);
   await page.reload();
-  await page.getByRole('button',{name:locale==='fr'?'Reprendre →':'Resume →',exact:true}).tap();
+  await page.locator(HOME_RESUME).tap();
   await expect.poll(()=>page.evaluate(()=>JSON.parse(localStorage.getItem('bh_session_v1')).savedAt)).not.toBe(original.savedAt);
   // A second tab writes a distinct named fixture, after the first tab settled.
   const other=await context.newPage();await other.goto(locale==='fr'?'/fr':'/');

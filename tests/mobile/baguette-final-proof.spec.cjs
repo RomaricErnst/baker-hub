@@ -1,5 +1,6 @@
 // Round 61h: storage cleared → the one-time pointers seeded as seen again (bh_pointers_v1), as the config does.
 const {test,expect}=require('../../.ci-tools/node_modules/@playwright/test');
+const {HOME_RESUME,resumeToRecipe}=require('./home-entry.cjs'); // round 94: the brown card opens Preparation; these read the Recipe (main's "View ingredients →")
 
 // 20 Nov 2026 round 7 (D4, Thomas, Lyon, 20 °C): baguettes kneaded Friday 21:00, asleep 23:30–7:00, baked
 // Saturday noon. A shaped baguette proofs at most the equivalent of 1.5 h at 24 °C (2 h to the bake at
@@ -25,7 +26,7 @@ const session={version:1,tab:'simple',bakeType:'bread',bakeName:'',styleKey:'bag
 test('Thomas, baguettes at 20 °C: out of the fridge at 9h30, a short apprêt, the yeast re-solved',async({page})=>{
  await install(page,{bh_session_v1:JSON.stringify(session)},'2026-11-26T19:30:00Z');
  await page.goto('/fr');
- await page.getByRole('button',{name:/^(Reprendre|Voir les ingrédients)/}).first().tap();
+ await resumeToRecipe(page);
  await page.screenshot({path:process.env.SHOT??'test-results/baguette-final-proof.png',fullPage:true});
  // Round 64: Key times. The take-out is a key time; the fridge and the preheat are in the workload lines.
  const plan=page.locator('[data-recipe-plan-steps]:visible').first();

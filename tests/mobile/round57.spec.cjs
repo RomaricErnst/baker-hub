@@ -1,5 +1,6 @@
 // @ts-check
 const {test,expect}=require('../../.ci-tools/node_modules/@playwright/test');
+const {HOME_RESUME}=require('./home-entry.cjs'); // round 94: the brown card or Continue planning, not Resume →
 const fs=require('node:fs'),path=require('node:path');
 
 // 9 Dec 2026 round 57 (CLAUDE.md, round 57): a protocol adapted to the flour. (1) a water reserve (bassinage) for a
@@ -87,7 +88,7 @@ for(const lang of ['en','fr']){
    await page.route('http://127.0.0.1:54321/**',r=>r.fulfill({status:401,contentType:'application/json',body:'{}'}));
    await page.addInitScript(s=>{if(location.protocol==='about:'||localStorage.getItem('bh_session_v1'))return;for(const [k,v] of Object.entries(s))localStorage.setItem(k,v);},store);
    await page.goto(fr?'/fr':'/');
-   const resume=page.getByRole('button',{name:fr?/^Reprendre/:/^Resume/}).first();
+   const resume=page.locator(HOME_RESUME).first();
    await expect(resume.or(page.locator('.bh-bake-navigator-trigger')).first()).toBeVisible({timeout:20000});
    if(await resume.isVisible().catch(()=>false))await resume.tap();
    await expect(page.locator('.bh-bake-navigator-trigger').first()).toBeVisible({timeout:20000});

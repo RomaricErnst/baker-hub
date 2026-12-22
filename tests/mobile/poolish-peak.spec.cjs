@@ -1,5 +1,6 @@
 // Round 61h: storage cleared → the one-time pointers seeded as seen again (bh_pointers_v1), as the config does.
 const {test,expect}=require('../../.ci-tools/node_modules/@playwright/test');
+const {HOME_RESUME,resumeToRecipe}=require('./home-entry.cjs'); // round 94: the brown card opens Preparation; these read the Recipe (main's "View ingredients →")
 
 // 18 Nov 2026, owner's decision (round-4 retest, Thomas, Lyon 20 °C): a poolish is never past its peak at
 // the knead. 2 baguettes, poolish 20 %, fresh yeast, poolish 7:00, knead 18:15. Yeast model (19 Nov 2026):
@@ -32,7 +33,7 @@ test('storage fixed to room: the poolish holds its peak dose, the final dough it
  const errors=[];page.on('pageerror',e=>errors.push(e.message));
  await open(page,{...thomas,savedAt:Z('2026-11-20T17:00'),poolishStorage:'room',recipeGenerated:true,activeStep:99,advancedStep:99,highestStep:99,advancedHighestStep:99,setupOverview:false,activeTab:'plan'});
  await page.goto('/');
- await page.getByRole('button',{name:/^(Resume|View ingredients) →$/}).first().tap();
+ await resumeToRecipe(page);
  await goRecipe(page);
  await expect(page.locator('[data-recipe-stages]')).toBeVisible();
  // Before (#137): 0.2 g in the poolish and 0.5 g in the final dough (0.7 g). Yeast model (Phase 3 refit,
@@ -64,7 +65,7 @@ test('storage auto: Generate keeps the room-temperature poolish, which now peaks
  const errors=[];page.on('pageerror',e=>errors.push(e.message));
  await open(page,{...thomas,savedAt:Z('2026-11-20T17:00'),recipeGenerated:false,activeStep:7,advancedStep:9,highestStep:7,advancedHighestStep:9,setupOverview:false,activeTab:'setup'});
  await page.goto('/');
- await page.getByRole('button',{name:/^Resume/}).first().tap();
+ await page.locator(HOME_RESUME).first().tap();
  // A draft keeps its saved times on reopening: Nights off and on again asks the planner afresh.
  const plan=page.getByRole('region',{name:'Your key times',exact:true});
  await expect(plan).toContainText('Room temperature');

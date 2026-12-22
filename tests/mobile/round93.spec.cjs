@@ -1,6 +1,7 @@
 // @ts-check
 const {test,expect}=require('../../.ci-tools/node_modules/@playwright/test');
 const fs=require('node:fs'),path=require('node:path');
+const {HOME_RESUME}=require('./home-entry.cjs');
 
 // 21 Dec 2026 round 93 (CLAUDE.md, round 93): the owner's two designs.
 // Bake time: (1) the other bakes this plan does not clash with read "1 other bake scheduled" / « 1 autre fournée prévue »
@@ -111,7 +112,7 @@ for(const lang of ['en','fr']){
 
  // ── The Recipe's ingredients card ──
  async function openRecipe(page){
-  const res=page.getByRole('button',{name:fr?/^Reprendre/:/^Resume/}).first();
+  const res=page.locator(HOME_RESUME).first(); // round 94: the brown card, not Resume →
   await expect(res.or(page.locator('.bh-bake-navigator-trigger')).first()).toBeVisible({timeout:20000});
   if(await res.isVisible().catch(()=>false))await res.tap();
   await expect(page.locator('.bh-bake-navigator-trigger').first()).toBeVisible({timeout:20000});

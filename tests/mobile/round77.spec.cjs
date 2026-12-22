@@ -1,5 +1,6 @@
 // @ts-check
 const {test,expect}=require('../../.ci-tools/node_modules/@playwright/test');
+const {HOME_RESUME}=require('./home-entry.cjs'); // round 94: the brown card or Continue planning, not Resume →
 const fs=require('node:fs'),path=require('node:path');
 
 // 18 Dec 2026 round 77 (CLAUDE.md, round 77): three fixes before the beta. (A) "Find a bake time starting now" opens the
@@ -22,7 +23,7 @@ async function install(page,store,at){
 }
 const home=(page,lang)=>page.goto(lang==='fr'?'/fr':'/');
 async function resume(page,lang){
- const res=page.getByRole('button',{name:lang==='fr'?/^Reprendre/:/^Resume/}).first();
+ const res=page.locator(HOME_RESUME).first();
  await expect(res.or(page.locator('.bh-bake-navigator-trigger')).first()).toBeVisible({timeout:20000});
  if(await res.isVisible().catch(()=>false))await res.tap();
  await expect(page.locator('.bh-bake-navigator-trigger').first()).toBeVisible({timeout:20000});
@@ -57,9 +58,10 @@ for(const lang of ['en','fr']){
   if(w===320&&process.env.R77_SHOTS)await page.screenshot({path:path.join(process.env.R77_SHOTS,`prep-${lang}-320.png`)});
   // Nothing recorded by the question being asked.
   let st=await stored(page);expect(st.execution).toBeFalsy();
-  // Home: the single card asks.
+  // Home: the brown card asks (round 94: its first line; the bake and "due at 7:00am" under it).
   await page.goto('about:blank');await home(page,lang);
-  await expect(page.locator('[data-home-due]')).toHaveText(L(/^ · Did\u00a0you\u00a0make\u00a0the\u00a0poolish\?$/,/^ · Avez-vous\u00a0préparé\u00a0le\u00a0poolish\u00a0\?$/));
+  await expect(page.locator('[data-home-primary] [data-home-step]')).toHaveText(L('Did you make the poolish?','Avez-vous préparé le poolish\u00a0?'));
+  await expect(page.locator('[data-home-primary] [data-home-name]')).toContainText(L('due at 7:00am','prévu à 7h00'));
   await noOverflow(page);
   if(w===320&&process.env.R77_SHOTS)await page.screenshot({path:path.join(process.env.R77_SHOTS,`home-${lang}-320.png`)});
   // Answered "as planned": the normal timeline (Start Dough next), the question gone.
@@ -72,8 +74,10 @@ for(const lang of ['en','fr']){
   // Reopened with the poolish recorded: the normal timeline, home included.
   await page.goto('about:blank');await home(page,lang);
   await expect(page.locator('body')).not.toContainText(L('Did you make the poolish?','Avez-vous préparé le poolish'));
+  // Round 94 (owner review of #234): the card names the next action, Start Dough, and opens that page.
+  await expect(page.locator('[data-home-primary] [data-home-step]')).toContainText(L(' · Start Dough',' · Pétrir la pâte'));
   await resume(page,lang);
-  await expect(page.locator('.bh-bake-navigator').first()).toContainText(L('Next: Start Dough','Ensuite : Pétrir'),{timeout:20000});
+  await expect(page.locator('[data-direct-title]:visible')).toHaveText(L('Start Dough','Pétrir la pâte'),{timeout:20000});
   await expect(page.locator('[data-late-question]:visible')).toHaveCount(0);
  });
 
@@ -88,18 +92,12 @@ for(const lang of ['en','fr']){
   await page.goto('about:blank');await home(page,lang);
   const row=page.locator('[data-live-bake="r77-poolish"]');
   await expect(row).toBeVisible({timeout:20000});
-  // The question whole, or its short form where it does not fit one line (measured: WebKit sets text wider).
-  await expect(row.locator('[data-live-step] [data-fit-level]')).toHaveText(L(/^(Did you make the poolish\?|Poolish made\?)$/,/^(Avez-vous préparé le poolish\u00a0\?|Poolish préparé\u00a0\?)$/));
-  await expect(row.locator('[data-live-step]')).toContainText(L('Did you make the poolish?','Avez-vous préparé le poolish\u00a0?'));
-  await expect(row.locator('[data-live-ask]')).toHaveText('›');
-  await expect(row.locator('[data-live-time]')).toHaveCount(0);
-  const step=await row.locator('[data-live-step]').boundingBox();
-  expect(step.height).toBeLessThan(26);
-  // Never cut: the shown wording fits its box; the short one with about 10 % to spare at 320 px.
-  expect(await row.locator('[data-live-step]').evaluate(el=>el.scrollWidth<=el.clientWidth+0.5)).toBe(true);
-  const room=await row.locator('[data-live-text]').evaluate(el=>el.getBoundingClientRect().width);
-  const shortW=await page.evaluate(([t,f])=>{const s=document.createElement('span');s.style.cssText='position:absolute;visibility:hidden;white-space:nowrap;font:'+f;s.textContent=t;document.body.append(s);const w=s.getBoundingClientRect().width;s.remove();return w;},[L('Poolish made?','Poolish préparé\u00a0?'),await row.locator('[data-live-step]').evaluate(el=>getComputedStyle(el).font)]);
-  expect(shortW*1.1+14).toBeLessThanOrEqual(room);
+  // Round 94 (owner design): the late step leads, so this bake is the brown card and asks in full, no time.
+  await expect(row).toHaveAttribute('data-home-primary',/.*/);
+  await expect(row.locator('[data-home-step]')).toHaveText(L('Did you make the poolish?','Avez-vous préparé le poolish\u00a0?'));
+  await expect(row).toHaveAttribute('data-live-ask','poolish');
+  // Never cut: the question fits its line.
+  expect(await row.locator('[data-home-step]').evaluate(el=>el.scrollWidth<=el.clientWidth+0.5)).toBe(true);
   await noOverflow(page);
   await row.tap();
   await expect(page.locator('[data-late-question]')).toBeVisible({timeout:20000});
@@ -142,5 +140,5 @@ test('B, a starter\'s pre-mix feed missed: "Did you feed the starter?" first',as
  await expect(page.locator('[data-late-question]')).toContainText('Have you fed the starter?');
  await snapshotSaved(page);
  await page.goto('about:blank');await home(page,'en');
- await expect(page.locator('[data-home-due]')).toHaveText(/^ · Did\u00a0you\u00a0feed\u00a0the\u00a0starter\?$/);
+ await expect(page.locator('[data-home-primary] [data-home-step]')).toHaveText('Did you feed the starter?'); // round 94: the brown card asks
 });

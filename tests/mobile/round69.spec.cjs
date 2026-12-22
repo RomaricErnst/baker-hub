@@ -1,5 +1,6 @@
 // @ts-check
 const {test,expect}=require('../../.ci-tools/node_modules/@playwright/test');
+const {HOME_RESUME,openBakeFromHome}=require('./home-entry.cjs'); // round 94: the brown card or Continue planning, not Resume →
 const fs=require('node:fs'),path=require('node:path');
 
 // 16 Dec 2026 round 69 (CLAUDE.md, round 69): the outside review "Keep the baker's place". Home rows say the quantity
@@ -17,7 +18,7 @@ async function boot(page,{at,store,lang}){
  await page.goto(lang==='fr'?'/fr':'/');
 }
 async function resume(page,fr){
- const res=page.getByRole('button',{name:fr?/^Reprendre/:/^Resume/}).first();
+ const res=page.locator(HOME_RESUME).first();
  await expect(res.or(page.locator('.bh-bake-navigator-trigger')).first()).toBeVisible({timeout:20000});
  if(await res.isVisible().catch(()=>false))await res.tap();
  await expect(page.locator('.bh-bake-navigator-trigger').first()).toBeVisible({timeout:20000});
@@ -33,16 +34,17 @@ for(const lang of ['en','fr']){
  const fr=lang==='fr';
  test(`${lang}: home rows name the quantity on one line; a row lands on its step, opened, nothing ticked`,async({page})=>{
   await page.setViewportSize({width:page.viewportSize().width,height:480});
-  await boot(page,{at:SGT('2026-12-16T13:45'),lang,store:twins()});
+  await boot(page,{at:SGT('2026-12-16T13:40'),lang,store:twins()}); // round 94: before the mix is 15 min late (the card then asks)
+  // Round 94 (owner design): the first twin is the brown card (its step, then the bake and quantity), the second a plain
+  // row under it (its step, then the bake); both end with their order (round 77, C).
   const rows=page.locator('[data-live-bake]');await expect(rows).toHaveCount(2,{timeout:20000});
-  for(const row of await rows.all()){
-   const name=row.locator('[data-live-name]');
-   // Round 77 (C): the twins (same name, time and quantity) end with their order.
-   await expect(name).toContainText(fr?/· 2\splaques · (première|seconde)$/:/· 2 trays · (first|second)$/);
-   await expect(row).toHaveAttribute('aria-label',fr?/^Mer\. 19h30 · Romaine sur plaque · 2\splaques/:/^Wed 7:30pm · Roman tray pizza · 2 trays/);
-   const h=await name.evaluate(el=>el.getBoundingClientRect().height);expect(h).toBeLessThan(26); // one line
-  }
-  expect((await rows.locator('[data-live-name]').allTextContents()).map(t=>t.split(' · ').at(-1)).sort()).toEqual(fr?['première','seconde']:['first','second']);
+  const brown=page.locator('[data-home-primary]'),row=page.locator('[data-home-row="soon"]');
+  const name=brown.locator('[data-home-name]');
+  await expect(name).toContainText(fr?/· 2\splaques · (première|seconde)$/:/· 2 trays · (first|second)$/);
+  await expect(brown).toHaveAttribute('aria-label',fr?/ · Mer\. 19h30 · Romaine sur plaque · 2\splaques · (première|seconde)$/:/ · Wed 7:30pm · Roman tray pizza · 2 trays · (first|second)$/);
+  await expect(row).toHaveAttribute('aria-label',fr?/ · Mer\. 19h30 · Romaine sur plaque · (première|seconde)$/:/ · Wed 7:30pm · Roman tray pizza · (first|second)$/);
+  expect((await name.evaluate(el=>el.getBoundingClientRect().height))).toBeLessThan(26); // one line
+  expect([await brown.getAttribute('aria-label'),await row.getAttribute('aria-label')].map(t=>t.split(' · ').at(-1)).sort()).toEqual(fr?['première','seconde']:['first','second']);
   await noOverflow(page);
   await rows.first().tap();
   const open=page.locator('[id^="bake-step-"]:visible').first();await expect(open).toBeVisible({timeout:20000});
@@ -130,6 +132,7 @@ const mine=jar({...base,bakeName:'',savedAt:base.savedAt+H,levainNeed:{mid:142,m
 const entryOf=(id,s)=>({...baseEntry,id,bakeType:s.bakeType,styleKey:s.styleKey,bakeName:'',numItems:s.numItems,eatTime:s.eatTime,session:s});
 const jarStore=(lang,single)=>single?{...pf,bh_session_v1:JSON.stringify(mine),bh_journal_v1:JSON.stringify([{...baseEntry,bakeName:'',session:mine}])}
  :{...pf,bh_session_v1:JSON.stringify(mine),bh_journal_v1:JSON.stringify([entryOf(CAMP,camp),{...baseEntry,bakeName:'',session:mine}])};
+
 for(const lang of ['en','fr'])test.describe(`starter made vs used (${lang})`,()=>{
  const fr=lang==='fr';
  test.use({timezoneId:'Europe/London',locale:fr?'fr-FR':'en-GB'});
@@ -138,7 +141,8 @@ for(const lang of ['en','fr'])test.describe(`starter made vs used (${lang})`,()=
   await page.route('http://127.0.0.1:54321/**',r=>r.fulfill({status:401,contentType:'application/json',body:'{}'}));
   await page.addInitScript(([s])=>{if(sessionStorage.getItem('seeded'))return;sessionStorage.setItem('seeded','1');localStorage.clear();localStorage.setItem('bh_pointers_v1','all');for(const k in s)localStorage.setItem(k,s[k]);},[jarStore(lang,single)]);
   await page.goto(fr?'/fr':'/');
-  await page.locator(`[data-live-bake="${MINE}"]`).or(page.getByRole('button',{name:fr?/^Reprendre/:/^Resume/})).first().tap({timeout:20000});
+  // Round 94: this bake's own row when home shows one, else My bakes (a plan beyond 12 h is "N more scheduled").
+  await openBakeFromHome(page,MINE,fr);
   await page.waitForTimeout(1200);
   await toSection(page,fr?/^Recette/:/^Recipe/);
   const sum=page.getByText(fr?'Préparer le levain':'Prepare the starter',{exact:true});await sum.scrollIntoViewIfNeeded();await sum.tap();

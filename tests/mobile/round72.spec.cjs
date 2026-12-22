@@ -1,5 +1,6 @@
 // @ts-check
 const {test,expect}=require('../../.ci-tools/node_modules/@playwright/test');
+const {HOME_RESUME}=require('./home-entry.cjs'); // round 94: the brown card or Continue planning, not Resume →
 const fs=require('node:fs'),path=require('node:path');
 
 // 17 Dec 2026 round 72 (CLAUDE.md, round 72): the outside reviewer's live walkthrough "recovery and reliability".
@@ -17,7 +18,7 @@ async function boot(page,{at,store,lang,tz}){
  await page.route('http://127.0.0.1:54321/**',r=>r.fulfill({status:401,contentType:'application/json',body:'{}'}));
  await page.addInitScript(([st])=>{if(location.protocol==='about:'||localStorage.getItem('bh_session_v1'))return;localStorage.setItem('bh_pointers_v1','all');for(const [k,v] of Object.entries(st))localStorage.setItem(k,v);},[store]);
  await page.goto(lang==='fr'?'/fr':'/');
- const res=page.getByRole('button',{name:lang==='fr'?/^Reprendre/:/^Resume/}).first();
+ const res=page.locator(HOME_RESUME).first();
  await expect(res.or(page.locator('.bh-bake-navigator-trigger')).first()).toBeVisible({timeout:20000});
  if(await res.isVisible().catch(()=>false))await res.tap();
  await expect(page.locator('.bh-bake-navigator-trigger').first()).toBeVisible({timeout:20000});
@@ -136,7 +137,7 @@ for(const lang of ['en','fr'])test.describe(`2, shared final feed in Preparation
   await page.route('http://127.0.0.1:54321/**',r=>r.fulfill({status:401,contentType:'application/json',body:'{}'}));
   await page.addInitScript(([s])=>{if(sessionStorage.getItem('seeded'))return;sessionStorage.setItem('seeded','1');localStorage.clear();localStorage.setItem('bh_pointers_v1','all');for(const k in s)localStorage.setItem(k,s[k]);},[jarStore]);
   await page.goto(fr?'/fr':'/');
-  await page.locator(`[data-live-bake="${MINE}"]`).or(page.getByRole('button',{name:fr?/^Reprendre/:/^Resume/})).first().tap({timeout:20000});
+  await page.locator(`[data-live-bake="${MINE}"]`).or(page.locator(HOME_RESUME)).first().tap({timeout:20000});
   await page.waitForTimeout(1200);
   await toSection(page,fr?/^Recette/:/^Recipe/);
   const sum=page.getByText(fr?'Préparer le levain':'Prepare the starter',{exact:true});await sum.scrollIntoViewIfNeeded();await sum.tap();

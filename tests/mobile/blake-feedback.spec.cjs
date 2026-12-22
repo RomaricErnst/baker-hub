@@ -1,4 +1,5 @@
 const {test,expect}=require('../../.ci-tools/node_modules/@playwright/test');
+const {HOME_RESUME}=require('./home-entry.cjs'); // round 94: the brown card or Continue planning, not Resume →
 // 14 Nov 2026: the flour basis sits behind Adjust on Quantity, in Simple and Custom alike.
 for(const lang of ['fr','en'])test(`${lang}: Quantity asks only how many; the flour basis waits behind Adjust and survives reload`,async({page})=>{
  const fr=lang==='fr';
@@ -18,7 +19,9 @@ for(const lang of ['fr','en'])test(`${lang}: Quantity asks only how many; the fl
  await flour.fill('750');await flour.blur();
  await expect.poll(()=>page.evaluate(()=>JSON.parse(localStorage.getItem('bh_session_v1')||'null')?.totalFlourTarget)).toBe(750);
  await page.reload();
- const resume=page.getByRole('button',{name:fr?'Reprendre →':'Resume →',exact:true});
+ const resume=page.locator(HOME_RESUME);
+ // Round 94: home's rows come from an effect after the first paint; wait for the draft's row or the bake itself.
+ await expect(resume.or(page.locator('[data-adjust-weight]')).first()).toBeVisible({timeout:20000});
  if(await resume.count())await resume.tap();
  await page.locator('[data-adjust-weight]').tap();
  await expect(flour).toHaveValue('750');

@@ -63,7 +63,8 @@ test('3: one topping amount for the style everywhere; the chicken note says the 
 test('4: a rated or ticked bake is over on home; the last step leads to the rating', () => {
   a.match(read('app/lib/localJournal.ts'),/export function journalBakeFinished\(entry: JournalEntry\): boolean \{\n  if \(entry\.session\?\.bakedDone \|\| entry\.rating != null\) return true;/);
   a.match(page,/\(!!pendingJournal && journalBakeFinished\(pendingJournal\)\)/);
-  a.match(page,/data-home-rated/);
+  // Round 94: the single card that said "rated 4/5" is gone; a rated last bake leaves "Bake again" alone on home.
+  a.match(read('app/lib/localJournal.ts'),/const rateLast = !!last && last\.rating == null/);
   a.match(guide,/data-guide-rate/);
   a.match(guide,/'Noter cette fournée' : 'Rate this bake'/);
   a.equal((page.match(/onRate=\{\(\)=>setJournalRequest\(v=>v\+1\)\}/g)||[]).length,2);

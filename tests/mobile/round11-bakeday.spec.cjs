@@ -1,4 +1,5 @@
 const {test,expect}=require('../../.ci-tools/node_modules/@playwright/test');
+const {HOME_RESUME}=require('./home-entry.cjs'); // round 94: the brown card or Continue planning, not Resume →
 
 // 22 Nov 2026 round 11 (bake day), EN and FR.
 // 3: a mix recorded within the plan's 15 minutes ("Mixed now" 1 min early, Maya) never reads "The rest of the plan needs new times".
@@ -67,7 +68,7 @@ for(const lang of ['en','fr']){
    await plan.close();
    // One minute before the planned mix: Preparation, "Mixed now".
    const page=await visit(context,mixAt-60000,lang);
-   const resume=page.getByRole('button',{name:fr?/Reprendre/:/Resume/}).first();
+   const resume=page.locator(HOME_RESUME).first();
    await expect(resume).toBeVisible({timeout:20000});await resume.tap();
    await section(page,fr,fr?'Préparation':'Preparation');
    // Round 21 (P): no separate "Done now" card; the step's own Step done, then "Different time?" (the tap's clock).

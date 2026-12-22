@@ -1,4 +1,5 @@
 const {test,expect}=require('../../.ci-tools/node_modules/@playwright/test');
+const {HOME_RESUME}=require('./home-entry.cjs'); // round 94: the brown card or Continue planning, not Resume →
 
 // Round 7 (owner, 20 Nov 2026): the "Your bake" sheet sums My bake up in one headline line (option A),
 // and the Recipe reads whole dough first, then a smaller breakdown by stage. Custom's % column is one
@@ -19,7 +20,7 @@ async function open(page,data,fr){
  await page.addInitScript(data=>{if(sessionStorage.getItem('r7-seeded'))return;sessionStorage.setItem('r7-seeded','1');localStorage.setItem('bh_session_v1',JSON.stringify(data));
   sessionStorage.setItem('bh_locale_resume',JSON.stringify({activeStep:data.activeStep,advancedStep:data.advancedStep,setupOverview:data.setupOverview,activeTab:data.activeTab,reviewMode:true}));},data);
  await page.goto(fr?'/fr':'/');
- const resume=page.getByRole('button',{name:fr?'Reprendre →':'Resume →',exact:true});
+ const resume=page.locator(HOME_RESUME);
  if(await resume.isVisible().catch(()=>false))await resume.tap();
 }
 async function toRecipe(page,fr){

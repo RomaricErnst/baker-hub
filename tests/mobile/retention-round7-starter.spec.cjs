@@ -1,5 +1,6 @@
 // Round 61h: storage cleared → the one-time pointers seeded as seen again (bh_pointers_v1), as the config does.
 const {test,expect}=require('../../.ci-tools/node_modules/@playwright/test');
+const {HOME_RESUME,openBakeFromHome}=require('./home-entry.cjs'); // round 94: the brown card or Continue planning, not Resume →
 const fs=require('node:fs'),path=require('node:path');
 
 // 20 Nov 2026 retention round 7 (starter track).
@@ -134,7 +135,7 @@ test.describe('one jar, two bakes (London)',()=>{
 
  test('rule B: one sourdough bake keeps its own feed, said as before',async({page})=>{
   await open(page,{...fixture});
-  await page.getByRole('button',{name:'Resume →',exact:true}).tap();
+  await page.locator(HOME_RESUME).tap();
   await preparation(page);
   await openFinalFeed(page); // round 66: the feed before mixing is "Final feed"; round 78: one step on the page
   await expect(page.getByText(/^Mix \d+ g starter/).first()).toBeVisible();
@@ -149,7 +150,7 @@ test.describe('one jar, two bakes (London)',()=>{
   await open(page,{...fixture,bh_journal_v1:JSON.stringify([baseEntry,entryOf('bag-1',bag)])});
   // Two bakes under way: home lists one row each.
   await page.locator('[data-live-bake]').first().waitFor().catch(()=>{});
-  await page.getByRole('button',{name:/^(Resume|Pain au levain|Sourdough)/}).first().tap();
+  await openBakeFromHome(page,baseEntry.id,false); // round 94: the bake's card or row, else My bakes (was its row or Resume)
   await preparation(page);
   await openFinalFeed(page); // round 66: the feed before mixing is "Final feed"
   // Round 72 (2): the shared feed's step gives the Recipe's destination list (each dough, then the jar), not "… g for …".
@@ -169,7 +170,7 @@ test.describe('one jar, two bakes (London)',()=>{
   const camp=shifted({...base,bakeName:'Campagne',levainNeed:{mid:120,max:130}},Z('2026-11-20T08:15'),Z('2026-11-20T17:27'),Z('2026-11-20T17:15'));
   const mine={...base,savedAt:base.savedAt+H};
   await open(page,{...fixture,bh_session_v1:JSON.stringify(mine),bh_journal_v1:JSON.stringify([entryOf('camp-1',camp),{...baseEntry,session:mine}])});
-  await page.getByRole('button',{name:/^(Resume|Pain au levain|Sourdough)/}).first().tap();
+  await openBakeFromHome(page,baseEntry.id,false); // round 94: the bake's card or row, else My bakes (was its row or Resume)
   await preparation(page);
   // Its own Thursday 8:30pm feed is the campagne's to do: planned once, the jar's (round 8, S6: the bake that follows
   // shows the jar's own steps, so one Thursday feed, the campagne's, at its time); its pre-mix feed is the campagne's.
@@ -202,7 +203,7 @@ test.describe('Task 4: a saved levain plan opened before its first feed',()=>{
   await page.route('http://127.0.0.1:54321/**',r=>r.fulfill({status:401,contentType:'application/json',body:'{}'}));
   await page.addInitScript(([s])=>{if(sessionStorage.getItem('r7-t4'))return;sessionStorage.setItem('r7-t4','1');localStorage.clear();localStorage.setItem('bh_pointers_v1','all');for(const k in s)localStorage.setItem(k,s[k]);},[priya]);
   await page.goto('/');
-  await page.getByRole('button',{name:'Resume →',exact:true}).tap();
+  await page.locator(HOME_RESUME).tap();
   await page.locator('.bh-bake-navigator-trigger').tap();
   await page.getByRole('navigation',{name:'Your bake',exact:true}).getByRole('button').filter({has:page.getByText('Recipe',{exact:true})}).tap();
   await page.getByRole('button',{name:'Change times',exact:true}).tap();

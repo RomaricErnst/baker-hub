@@ -1979,15 +1979,6 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
   const previewStartAt = guidePreview ? previewFirstAt : null;
   // Owner (16 Dec 2026): the preview's first step offers "Start now"; it records the start at the tap and the guide is live.
   const previewFirstStep = guidePreview ? Math.min(...clockSteps().filter(st => st.at === previewFirstAt).map(st => st.step)) : 0;
-  // Home names each bake under way by this guide's own step and time (18 Nov 2026 retention round 3: rows
-  // named plan labels, in another language, for steps already ticked). Kept with the bake's ticks.
-  const planSnapshot = progressScope && loadedProgressKey === progressKey && stepTimesCtx
-    ? JSON.stringify({ locale: l, steps: clockSteps().map(step => ({ ...step, title: stepRefs.current[step.step]?.dataset.guideTitle ?? '' })) }) : null;
-  useEffect(() => {
-    if (!planSnapshot) return;
-    // One copy per language as well: home names a bake in the page's language (18 Nov 2026 retention round 4).
-    try { for (const key of [progressKey + ':plan', progressKey + ':plan:' + l]) if (localStorage.getItem(key) !== planSnapshot) localStorage.setItem(key, planSnapshot); } catch {}
-  }, [planSnapshot, progressKey, l]);
   const markAt = guideMark ? stepTimesCtx?.times.get(guideMark.step) ?? 0 : 0;
   // Round 55 (Bangkok): inside a mix that starts with an autolyse, once the starter (or yeast) and salt go in, the bar names
   // that moment ("Now: Add starter and salt · 12:00pm" / « Maintenant : Levain et sel · 12h00 ») until the mix ends.
@@ -2288,6 +2279,24 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
   const pageActions = (key: number) => pageByKey.get(key)?.actions ?? [];
   const pageAt = (key: number) => { const f = foldOfPage(key); if (f) return f.at; const a = pageActions(key); return a.length ? timeOfStep(a[0]) : timeOfStep(key); };
   const pageTitleOf = (key: number) => { const f = foldOfPage(key); if (f) return f.title; const a = pageActions(key); return a.length ? pageTitle(a.map(titleOfStep), l === 'fr', barStepTitle) : titleOfStep(key); };
+  // Home names each bake under way by this guide's own step and time (18 Nov 2026 retention round 3: rows
+  // named plan labels, in another language, for steps already ticked). Kept with the bake's ticks.
+  // Round 94: each step carries the title of the page that shows it (`page`, what a tap from home opens), and the fold
+  // pages are listed (`folds`: id, time, title), so home's card names exactly the page its tap opens. Only Preparation's
+  // guide knows the folds; the other guide keeps the folds already saved.
+  const planSnapshot = progressScope && loadedProgressKey === progressKey && stepTimesCtx
+    ? JSON.stringify({ locale: l, steps: clockSteps().map(step => ({ ...step, title: stepRefs.current[step.step]?.dataset.guideTitle ?? '', page: pageTitleOf(pageKeyOf(step.step) || step.step) })),
+      ...(phase === 'preparation' ? { folds: guidePages.flatMap(p => { const f = p.fold ? foldOfPage(p.key) : null; return f ? [{ id: f.id, at: f.at, title: f.title }] : []; }) } : {}) }) : null;
+  useEffect(() => {
+    if (!planSnapshot) return;
+    // One copy per language as well: home names a bake in the page's language (18 Nov 2026 retention round 4).
+    try { for (const key of [progressKey + ':plan', progressKey + ':plan:' + l]) {
+      const stored = localStorage.getItem(key);
+      let value = planSnapshot;
+      if (phase !== 'preparation') { try { const folds = stored ? JSON.parse(stored).folds : undefined; if (Array.isArray(folds)) value = JSON.stringify({ ...JSON.parse(planSnapshot), folds }); } catch {} }
+      if (stored !== value) localStorage.setItem(key, value);
+    } } catch {}
+  }, [planSnapshot, progressKey, l, phase]);
   const pageDone = (key: number) => { const f = foldOfPage(key); if (f) return doneFolds.has(f.id); const a = pageActions(key); return a.length > 0 && a.every(n => stepIsDone(n)); };
   const directMissed = directOn && guideMark && !guidePreview ? missedKeyStep(clockSteps(), Date.now())?.step ?? 0 : 0;
   /** During a bake, the step due in the whole day: the missed key step (round 77 B), a late timed action, else the clock's mark. */

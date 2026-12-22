@@ -1,5 +1,6 @@
 // @ts-check
 const {test,expect}=require('../../.ci-tools/node_modules/@playwright/test');
+const {HOME_RESUME}=require('./home-entry.cjs'); // round 94: the brown card or Continue planning, not Resume →
 const fs=require('node:fs'),path=require('node:path');
 
 // 16 Dec 2026 round 66 (CLAUDE.md, round 66, T2): Dana (Denver) planned a pain au levain for Sat 10:00 (mix Fri 7:15pm,
@@ -60,7 +61,7 @@ test('en: the pizza shares the loaf\'s final feed; both cards say one feed, one 
  await page.getByRole('button',{name:'Menu',exact:true}).tap();
  await page.getByRole('button',{name:/My bakes/}).first().tap();
  await page.getByRole('button',{name:/sourdough loaf/i}).first().tap(); // round 68 (07): "1 sourdough loaf" after the day
- const resume=page.getByRole('button',{name:/^(Open|Resume|Continue)/}).first();
+ const resume=page.getByRole('button',{name:/^(Open|Resume|Continue)/}).first(); // the bake's own sheet (round 94 left it)
  if(await resume.isVisible().catch(()=>false))await resume.tap();
  const loaf=await starterCard(page);
  expect(loaf.amount).toBe(pizza.amount); // round 69 (04): the same destinations on both cards
@@ -72,9 +73,11 @@ test('fr: the shared feed in French',async({page})=>{
  await planPizza(page);
  await expect(page.locator('[data-recipe-plan]:visible')).toBeVisible({timeout:60000});
  await page.goto('/fr');
- const row=page.getByRole('button',{name:/^Pizza au levain · /}).first(); // round 68 (owner, item 08): the style names it
- await expect(row).toBeVisible({timeout:60000});
- await row.tap();
+ // Round 94: the bake's card or row names it after its step ("… · Pizza au levain · …"); a plan beyond 12 h is in My bakes.
+ const row=page.locator('[data-live-bake][aria-label*="Pizza au levain"]').first();
+ await expect(row.or(page.locator('[data-home-more]')).first()).toBeVisible({timeout:60000});
+ if(await row.count())await row.tap();
+ else{await page.getByRole('button',{name:'Menu',exact:true}).tap();await page.getByRole('button',{name:'Mes fournées',exact:true}).tap();await page.getByRole('button',{name:/pizza au levain/i}).first().tap();await page.getByRole('dialog').getByRole('button',{name:'Ouvrir ma fournée',exact:true}).tap();}
  // Round 68 (02): a home row opens its step in Preparation; the starter card is on the Recipe.
  await page.locator('.bh-bake-navigator-trigger').first().tap();await page.getByRole('dialog').getByRole('button',{name:/^Recette/}).first().tap();
  const card=await starterCard(page);
