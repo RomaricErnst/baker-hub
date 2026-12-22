@@ -81,7 +81,8 @@ for(const lang of ['en','fr']){
    await expect(page.locator('.bh-navigator-current')).toContainText(L('Shopping list','Liste de courses'));
    const list=await page.locator('body').innerText();
    expect(list).not.toMatch(/\d\.\d{3,}|\d+[.,]\d+ (leaves|drizzles|feuilles|filets)|\d{2,}[.,]\d+ g\b/);
-   expect(list).toMatch(fr?/Tomates pelées en boîte/:/Tinned tomatoes/);
+   // Round 96: the shopping country's shelf name (en-GB → UK "Tinned plum tomatoes…", fr-FR → France « Tomates pelées en conserve »).
+   expect(list).toMatch(fr?/Tomates pelées en (boîte|conserve)/:/Tinned (plum )?tomatoes/);
    expect((list.match(fr?/huile d’olive/gi:/olive oil/gi)||[]).length).toBeLessThanOrEqual(1);
    expect(await unnamedButtons(page)).toEqual([]);
    // 8: Preparation: one bottom bar.
