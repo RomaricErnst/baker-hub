@@ -98,7 +98,7 @@ test.describe('round 28 (en-US)',()=>{
   const page=await visit(context,'2026-11-30T10:00:00-05:00','en');
   await page.getByRole('button',{name:'Menu',exact:true}).tap();
   await page.getByRole('button',{name:'Language & units',exact:true}).tap();
-  await expect(page.getByLabel(/Shopping country/)).toHaveValue('us');
+  await expect(page.getByLabel(/Where you shop/)).toHaveValue('us');
   await expect(page.getByLabel(/^Units/)).toHaveValue('imperial');
  });
 });

@@ -101,7 +101,7 @@ test('7: Fine-tune opens on Hydration, Salt and Yeast; the rest from chips', () 
 test('8: the pantry group under the buy list and the names control in the header', () => {
   assert.match(shop, /`Vous les avez peut-être \(\$\{pantry\.length\}\)` : `You may have these \(\$\{pantry\.length\}\)`/);
   // Round 95 (owner: the country is what it sets): the control reads, "Ingredient names: Singapore" / « Noms des ingrédients : Singapour ».
-  assert.match(shop, /`Pays des courses\$\{NNBSP\}: \$\{currentLocationLabel\} ▾` : `Shopping country: \$\{currentLocationLabel\} ▾`/);
+  assert.match(shop, /`Pays des courses\$\{NNBSP\}: \$\{currentLocationLabel\} ▾` : `Where you shop: \$\{currentLocationLabel\} ▾`/);
   assert.doesNotMatch(shop, /you may have it|vous l’avez peut-être'/);
 });
 

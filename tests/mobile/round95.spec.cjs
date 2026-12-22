@@ -189,10 +189,10 @@ for(const [lang,locale] of LANGS) test.describe(lang,()=>{
     await resumeToRecipe(page);
     await section(page,/Liste de courses|Shopping/);
     const control=page.locator('[data-names-control]');
-    await expect(control).toHaveText(fr?/^Pays des courses\u202f: \S.* ▾$/:/^Shopping country: \S.* ▾$/);
+    await expect(control).toHaveText(fr?/^Pays des courses\u202f: \S.* ▾$/:/^Where you shop: \S.* ▾$/);
     const box=await control.boundingBox();expect(box.height).toBeLessThan(50); // one line, 44 px target
     await control.tap();
-    await expect(page.locator('[data-names-help]')).toHaveText(fr?'Adapte les noms, marques et magasins à ce pays.':'Adapts names, brands and shops to this country.');
+    await expect(page.locator('[data-names-help]')).toHaveText(fr?'Adapte les noms, marques et magasins à ce pays.':'Matches product names, brands and shops to this country.');
   });
 
   test('4: busy times that push the bake to tomorrow are named in the "too late" line',async({page})=>{
