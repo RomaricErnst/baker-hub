@@ -957,6 +957,8 @@ export function buildShoppingList(
   return { sections };
 }
 
+/** U+202F, the narrow no-break space French puts before « : ; ! ? » (round 95). */
+const NNBSP = '\u202f';
 const LOCATIONS = [
   { key: 'singapore',    label: 'Singapore', labelFr: 'Singapour' },
   { key: 'france',       label: 'France', labelFr: 'France' },
@@ -1298,13 +1300,16 @@ function ShoppingList({ qtys, locale, numItems, styleKey, recipeIngredients: rec
       <div style={{margin:'8px 0 0',display:'flex',alignItems:'center',justifyContent:'space-between',flexWrap:'wrap',gap:8}}>
         <h1 className="bh-page-title" style={{margin:0}}>{l === 'fr' ? 'Liste de courses' : 'Shopping list'}</h1>
         {/* Round 42 (8): the ingredient names are a header control. */}
-        <button type="button" data-names-control aria-expanded={showLocationPicker} aria-label={l === 'fr' ? `Noms des ingrédients : ${currentLocationLabel}` : `Ingredient names: ${currentLocationLabel}`} onClick={() => setShowLocationPicker(v => !v)}
-          style={{ marginLeft: 'auto', fontSize: 14, minHeight: 44, color: 'var(--char)', background: showLocationPicker ? 'var(--cream)' : 'transparent', border: showLocationPicker ? '1.5px solid var(--terra)' : '1px solid var(--border)', borderRadius: 20, padding: '0 14px', cursor: 'pointer', whiteSpace: 'nowrap' }}>
-          {l === 'fr' ? `Noms : ${currentLocationLabel} ▾` : `Names: ${currentLocationLabel} ▾`}
+        <button type="button" data-names-control aria-expanded={showLocationPicker} aria-label={l === 'fr' ? `Noms des ingrédients${NNBSP}: ${currentLocationLabel}` : `Ingredient names: ${currentLocationLabel}`} onClick={() => setShowLocationPicker(v => !v)}
+          style={{ marginLeft: 'auto', fontSize: 14, minHeight: 44, color: 'var(--char)', background: showLocationPicker ? 'var(--cream)' : 'transparent', border: showLocationPicker ? '1.5px solid var(--terra)' : '1px solid var(--border)', borderRadius: 20, padding: '0 10px', cursor: 'pointer', whiteSpace: 'nowrap' }}>
+          {/* Round 95 (10 px sides: « Noms des ingrédients : International ▾ » stays one line at 320 px with WebKit's margin) */}
+          {/* Round 95: the label names what it sets ("Noms : Singapour" left its purpose unclear). */}
+          {l === 'fr' ? `Noms des ingrédients${NNBSP}: ${currentLocationLabel} ▾` : `Ingredient names: ${currentLocationLabel} ▾`}
         </button>
       </div>
       {showLocationPicker && (
         <div data-names-options style={{ marginTop: '8px', display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
+          <p data-names-help style={{ flexBasis: '100%', margin: '0 0 2px', fontSize: 14, color: 'var(--ash)' }}>{l === 'fr' ? 'Adapte les noms aux produits vendus dans ce pays.' : 'Matches names to products sold in this country.'}</p>
           {LOCATIONS.map(loc => (
             <button key={loc.key} type="button" aria-pressed={shoppingLocation === loc.key} onClick={() => setLocation(loc.key)}
               style={{ fontSize: 14, minHeight: 44, padding: '0 14px', borderRadius: 20, cursor: 'pointer', whiteSpace: 'nowrap',
@@ -1573,7 +1578,9 @@ export default function ToppingSelector({ locale, preheatLeadMin, numItems, acti
   const dietMisses = filter.dietary.length ? Object.entries(qtys).filter(([id, q]) => q > 0 && (() => { const p = getPizzaById(id); return !!p && !filter.dietary.every(d => p.dietary.includes(d)); })()).reduce((a, [, q]) => a + q, 0) : 0;
   const removeExtra = () => { if (Object.values(qtys).filter(q => q > 0).length > 1) { setRemoveChoice(true); setSummarySheetOpen(true); } else setAllQtys(trimPicks(qtys, numItems)); };
   const overBy = Math.max(0, Object.values(qtys).reduce((a, b) => a + b, 0) - numItems);
-  const summaryTitle = removeChoice && overBy > 0 ? (l === 'fr' ? (overBy > 1 ? `Choisissez les ${overBy} pizzas à retirer` : 'Choisissez la pizza à retirer') : (overBy > 1 ? `Choose which ${overBy} pizzas to remove` : 'Choose which pizza to remove')) : (l === 'fr' ? 'Mes pizzas' : 'My pizzas');
+  /** Round 95 (3): every dough ball has its pizza: the heading says so ("Your 4 pizzas") and stops asking. */
+  const menuComplete = countKnown && numItems > 0 && Object.values(qtys).reduce((a, b) => a + b, 0) === numItems;
+  const summaryTitle = removeChoice && overBy > 0 ? (l === 'fr' ? (overBy > 1 ? `Choisissez les ${overBy} pizzas à retirer` : 'Choisissez la pizza à retirer') : (overBy > 1 ? `Choose which ${overBy} pizzas to remove` : 'Choose which pizza to remove')) : (l === 'fr' ? 'Ma sélection' : 'My selection');
   // The request is the tap's time: a selector mounted by that tap opens the choice; one mounted later does not.
   const seenRemoveRequest = useRef(0);
   useEffect(() => { if (!removeRequest || removeRequest === seenRemoveRequest.current || Date.now() - removeRequest > 5000) return; seenRemoveRequest.current = removeRequest; setRemoveChoice(true); setSummarySheetOpen(true); }, [removeRequest]);
@@ -1841,7 +1848,7 @@ export default function ToppingSelector({ locale, preheatLeadMin, numItems, acti
           {/* Round 68 (06): the task is the heading ("Choose 2 pizzas"), with "+ Create" beside it (it replaces the instruction
               line and the dashed "Create my own pizza" row), so the first pizza comes into view sooner. */}
           <div data-pizzas-head style={{display:'flex',alignItems:'center',justifyContent:'space-between',gap:8,marginBottom:4}}>
-            <h1 className="bh-page-title" style={{margin:0}}>{countKnown ? (l === 'fr' ? `Choisissez ${numItems} pizza${numItems > 1 ? 's' : ''}` : `Choose ${numItems} pizza${numItems === 1 ? '' : 's'}`) : (l === 'fr' ? 'Quelles pizzas ?' : 'Which pizzas?')}</h1>
+            <h1 className="bh-page-title" style={{margin:0}}>{countKnown ? (menuComplete ? (l === 'fr' ? (numItems > 1 ? `Vos ${numItems} pizzas` : 'Votre pizza') : (numItems > 1 ? `Your ${numItems} pizzas` : 'Your pizza')) : l === 'fr' ? `Choisissez ${numItems} pizza${numItems > 1 ? 's' : ''}` : `Choose ${numItems} pizza${numItems === 1 ? '' : 's'}`) : (l === 'fr' ? 'Quelles pizzas ?' : 'Which pizzas?')}</h1>
             <button type="button" data-create-pizza aria-label={l === 'fr' ? 'Créer ma pizza' : 'Create my own pizza'} onClick={() => setCreateOpen(true)} style={{flexShrink:0,minHeight:44,minWidth:44,padding:'0 4px',border:0,background:'transparent',color:'var(--terra)',font:'inherit',fontSize:15,fontWeight:600,cursor:'pointer',whiteSpace:'nowrap'}}>{l === 'fr' ? '+ Créer' : '+ Create'}</button>
           </div>
           {/* One line under the title once pizzas are picked: a short tally (the full list is in the selection sheet). */}
@@ -1851,7 +1858,7 @@ export default function ToppingSelector({ locale, preheatLeadMin, numItems, acti
             {dietMisses>0 ? <><strong style={{color:'var(--char)'}}>{l==='fr'?(dietMisses>1?`${dietMisses} pizzas choisies ne correspondent pas à ce filtre`:'1 pizza choisie ne correspond pas à ce filtre'):(dietMisses>1?`${dietMisses} selected pizzas don’t match this filter`:'1 selected pizza doesn’t match this filter')}</strong>{' · '}<button type="button" data-diet-review onClick={()=>setSummarySheetOpen(true)} style={{minHeight:44,margin:'-12px 0',verticalAlign:'baseline',border:0,background:'none',color:'var(--terra)',textDecoration:'underline',textUnderlineOffset:2,padding:0,font:'inherit',cursor:'pointer'}}>{l==='fr'?'Revoir':'Review'}</button></>
             : totalQty===0||(tallyInBar&&countKnown&&totalQty<=numItems)
               ? (!countKnown ? (l === 'fr' ? 'Choisissez vos pizzas : vous fixerez la quantité ensuite.' : 'Pick your pizzas; you’ll set how many next.')
-                : <>{l === 'fr' ? `Choisissez une pizza pour chacun de vos ${numItems} pâton${numItems > 1 ? 's' : ''}.` : `Pick one for each of your ${numItems} dough ball${numItems === 1 ? '' : 's'}.`}{totalQty>0&&<>{' '}<button type="button" data-see-selection onClick={()=>setSummarySheetOpen(true)} style={{minHeight:44,margin:'-12px 0',verticalAlign:'baseline',border:0,background:'none',color:'var(--terra)',textDecoration:'underline',textUnderlineOffset:2,padding:0,font:'inherit',cursor:'pointer'}}>{l === 'fr' ? 'Voir ma sélection' : 'See my selection'}</button></>}</>)
+                : <>{!menuComplete&&(l === 'fr' ? `Choisissez une pizza pour chacun de vos ${numItems} pâton${numItems > 1 ? 's' : ''}.` : `Pick one for each of your ${numItems} dough ball${numItems === 1 ? '' : 's'}.`)}{totalQty>0&&<>{menuComplete?'':' '}<button type="button" data-see-selection onClick={()=>setSummarySheetOpen(true)} style={{minHeight:44,margin:'-12px 0',verticalAlign:'baseline',border:0,background:'none',color:'var(--terra)',textDecoration:'underline',textUnderlineOffset:2,padding:0,font:'inherit',cursor:'pointer'}}>{l === 'fr' ? 'Voir ma sélection' : 'See my selection'}</button></>}</>)
               : <><strong style={{color:'var(--char)'}}>{!countKnown ? (l === 'fr' ? `${totalQty} choisie${totalQty > 1 ? 's' : ''}` : `${totalQty} chosen`) : totalQty > numItems
                 ? (()=>{
                     // Round 26 (H6): "9 pizzas for 8 balls: add a ball or remove a pizza", and "add a ball" does it.
@@ -2352,7 +2359,8 @@ export default function ToppingSelector({ locale, preheatLeadMin, numItems, acti
               <div style={{ padding: '8px 12px 0', display: 'flex', flexDirection: 'column', gap: '4px' }}>
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', margin: '4px 2px 0' }}>
                   <span style={{ fontFamily: 'var(--font-ui)', fontSize: '11px', color: 'var(--smoke)', textTransform: 'uppercase', letterSpacing: '1.5px' }}>
-                    {l === 'fr' ? 'Mes pizzas' : 'My pizzas'}
+                    {/* Round 95: "My pizzas" is the cooking cards' title; the baker's own pizzas are their creations. */}
+                    {l === 'fr' ? 'Mes créations' : 'My creations'}
                   </span>
                   <button
                     onClick={() => setCreateOpen(true)}

@@ -267,8 +267,9 @@ for(const fr of [false,true]){
    await page.locator('.bh-direct-bar [data-step-next]').tap();
    await expect(page.locator('[data-direct-title]:visible')).toHaveText(L(/^Bake the pizzas/,/^Cuire les pizzas/));
    const startCook=page.locator('.bh-direct-bar [data-cook-pizzas]');
-   await expect(startCook).toHaveText(L('Bake order →','Ordre de cuisson →'));await startCook.tap();
-   await expect(page.getByRole('heading',{name:L(/Which pizza|Pizza/,/pizza/i)}).first()).toBeVisible();
+   // Round 95: the button names the page it opens, "My pizzas" (it read "Bake order"); the page's title is that name.
+   await expect(startCook).toHaveText(L('My pizzas →','Mes pizzas →'));await startCook.tap();
+   await expect(page.getByRole('heading',{name:L('My pizzas','Mes pizzas')}).first()).toBeVisible();
    await expect(page.locator('[data-cook-back]:visible')).toHaveAccessibleName(L('Back to Preparation','Retour à la préparation'));
    await shot(page,`r23-cook-bar-${lang}`);
    // 8: 25 minutes after the planned mix, Step done then "Different time?" opens on now (to 5 minutes).

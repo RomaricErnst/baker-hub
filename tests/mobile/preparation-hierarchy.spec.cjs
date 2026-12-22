@@ -50,7 +50,8 @@ test('existing pizza: late selection returns to service after reload and prepara
  await page.reload();
  // Optional summary must honor the same late-return destination as direct confirmation.
  await page.locator('[data-see-selection]:visible').first().tap();
- await page.getByRole('dialog',{name:'Mes pizzas',exact:true}).getByRole('button',{name:'Retour à Cuisson & service',exact:true}).tap();
+ // Round 95: the selection sheet is « Ma sélection », distinct from the cooking cards' « Mes pizzas ».
+ await page.getByRole('dialog',{name:'Ma sélection',exact:true}).getByRole('button',{name:'Retour à Cuisson & service',exact:true}).tap();
  await expect(page.locator('.bh-navigator-current')).toContainText('Cuisson & service');
  await expect.poll(()=>page.evaluate(()=>JSON.parse(localStorage.getItem('bh_existing_base_v1')).done.margherita)).toBe(1);
  await page.getByRole('button',{name:'Préparer les garnitures',exact:true}).tap();

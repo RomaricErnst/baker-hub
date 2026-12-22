@@ -164,12 +164,13 @@ for(const lang of ['en','fr']){
   await bar(page).locator('[data-step-next]').tap();
   await expect(title(page)).toHaveText(BAKE);
   const order=bar(page).locator('[data-cook-pizzas]');
-  await expect(order).toHaveText(L('Bake order →','Ordre de cuisson →'));
+  // Round 95: the button names the page it opens, "My pizzas" (it read "Bake order"), the cards page's title.
+  await expect(order).toHaveText(L('My pizzas →','Mes pizzas →'));
   await expect(page.locator('[data-cook-pizzas]:visible')).toHaveCount(1);
   await oneLine(order);await spare(bar(page));await targets(page);
   expect(await recorded(page)).toBe(before);
   await order.tap();
-  await expect(page.getByRole('heading',{name:L('Which pizza goes in next?','Quelle pizza part en premier ?')})).toBeVisible({timeout:20000});
+  await expect(page.getByRole('heading',{name:L('My pizzas','Mes pizzas')}).first()).toBeVisible({timeout:20000});
   await expect(page.locator('[data-cook-back]:visible')).toHaveAccessibleName(L('Back to Preparation','Retour à la préparation'));
   expect(await recorded(page)).toBe(before);
  });

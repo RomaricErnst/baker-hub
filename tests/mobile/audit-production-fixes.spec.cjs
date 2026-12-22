@@ -32,8 +32,11 @@ for(const locale of ['fr','en']){
   await seed(page,locale,true);
   const visible=()=>page.locator('[data-testid="selection-coverage"]:visible');
   const coverage=locale==='fr'?'Garnitures pour vos 2 pizzas choisies':'Toppings for your 2 chosen pizzas';
-  await expect(visible()).toContainText(coverage);
-  await expect(visible()).toContainText('22');
+  // Round 95: the bake opens on the cooking cards, whose partial-menu line says it ("2 pizzas chosen of 24 · Choose the
+  // other 22"); Shopping and Preparation keep the coverage line.
+  const partial=page.locator('[data-cards-partial]:visible');
+  await expect(partial).toContainText(locale==='fr'?'2 pizzas choisies sur 24':'2 pizzas chosen of 24');
+  await expect(partial).toContainText('22');
   await expect(page.getByText(locale==='fr'?'Tout est prêt. Bon appétit !':'Everything is ready. Enjoy!',{exact:true})).toHaveCount(0);
   await navigate(page,locale==='fr'?'Liste de courses':'Shopping list',locale);
   await expect(visible()).toContainText(coverage);

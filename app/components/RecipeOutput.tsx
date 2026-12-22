@@ -823,8 +823,10 @@ export default function RecipeOutput({
     {/* Several flours with a preferment: one Flour line at 100 %, each flour under it in grams (round 52: the grams are
         the chosen blend of the whole flour; the poolish or biga takes the first flour, the final dough the rest). */}
     {parts.length > 1 && showSelectedFlour
-      ? <IngRow label={t('recipeOutput.ingredientFlour')} grams={wStr(flour)} advancedPct={pctView ? formatPercent(100, locale) : undefined}
-          sub={<span data-flour-parts style={{display:'flex',flexDirection:'column'}}>{parts.map((part, index) => <span key={`${part.key}-${index}`}>{flourName(index)} · {wStr(part.grams)}</span>)}</span>} />
+      ? <IngRow label={t('recipeOutput.ingredientFlour')} grams={wStr(flour)} advancedPct={pctView ? formatPercent(100, locale) : undefined} vol="flour" volG={flour}
+          // Round 95 (1): with Cups on, each flour of the blend reads its own cups, from its own grams.
+          sub={<span data-flour-parts style={{display:'flex',flexDirection:'column'}}>{parts.map((part, index) => { const cups = view.cups && onViewChange ? cupsLine('flour', part.grams, u, locale) : null;
+            return <span key={`${part.key}-${index}`}>{flourName(index)} · {wStr(part.grams)}{cups && <span data-part-cups> · {cups}</span>}</span>; })}</span>} />
       : <IngRow label={singleFlourLabel} grams={wStr(flour)} advancedPct={pctView ? formatPercent(100, locale) : undefined} sub={guidedFlourGuidance} vol="flour" volG={flour} />}
     <IngRow label={t('recipeOutput.ingredientWater')} grams={wStr(water)} advancedPct={pctView ? pctStr(waterPct) : undefined} vol="water" volG={water} />
     <IngRow label={t('recipeOutput.ingredientSalt')} grams={sStr(salt)} advancedPct={pctView ? pctStr(saltPct) : undefined} sub={saltNote} vol="salt" volG={salt} />
@@ -1001,7 +1003,7 @@ export default function RecipeOutput({
         {/* Direct dough: the whole dough only. */}
         <div>
 
-          {result.flourParts?.length ? result.flourParts.map((part, index) => { const grams = part.grams - (sdActive && index === 0 ? sdHalf : 0); return <IngRow key={`${part.key}-${index}`} label={flourProductName(locale === 'fr' ? part.nameFr : part.name,locale)} grams={wStr(grams)} noPct={sdActive} pct={pctStr(grams / flour * 100)} highlight advancedPct={pctView && !sdActive ? pctStr(grams / flour * 100) : undefined} />; }) : <IngRow
+          {result.flourParts?.length ? result.flourParts.map((part, index) => { const grams = part.grams - (sdActive && index === 0 ? sdHalf : 0); return <IngRow key={`${part.key}-${index}`} label={flourProductName(locale === 'fr' ? part.nameFr : part.name,locale)} grams={wStr(grams)} vol="flour" volG={grams} noPct={sdActive} pct={pctStr(grams / flour * 100)} highlight advancedPct={pctView && !sdActive ? pctStr(grams / flour * 100) : undefined} />; }) : <IngRow
             label={t('recipeOutput.ingredientFlour')}
             grams={wStr(flourMain)}
             vol="flour" volG={flourMain}

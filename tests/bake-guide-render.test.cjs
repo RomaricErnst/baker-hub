@@ -118,7 +118,8 @@ test('cooking phase shows local step numbers while pizza advice leads into one q
  const globalStep=Number(initial.match(/data-guide-step="(\d+)" data-guide-phase="cooking" data-guide-title="Bake the pizzas"/)[1]);
  assert.ok(globalStep>2,'persisted global step identity is retained');
  // The last oven page's way on is the pizzas' bake order, on the bar (one brown button); the step's own row is not repeated.
- assert.match(initial,/<button[^>]*data-cook-pizzas[^>]*aria-label="Bake order: which pizza goes in next\? →"/);
+ // Round 95: the button names the page it opens, the cards page "My pizzas" (it read "Bake order").
+ assert.match(initial,/<button[^>]*data-cook-pizzas[^>]*aria-label="My pizzas →"/);
  assert.equal((initial.match(/data-cook-pizzas/g)||[]).length,1);
  const useState=React.useState;
  try {
