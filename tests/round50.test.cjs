@@ -34,7 +34,7 @@ test('2: the requested day is searched first (default plans, then its levers); a
 test('3: the button follows the clock: the due action (a fold included), "Then" when its card is open; the bar agrees', () => {
   // Round 52 (1): no "Then" on the due card, folds current until the next hands-on moment (tests/round52.test.cjs).
   assert.match(guide, /if \(fold && \(!next \|\| fold\.at <= next\.at\)\) return \{ title: fold\.title, at: fold\.at, step: fold\.step, cooking: false, fold: true, id: fold\.id \};/);
-  assert.match(page, /const clockNext = guideClock \? \(guideClock\.action===false&&guideClock\.nextAction \? guideClock\.nextAction : \{title:guideClock\.title,at:guideClock\.at\}\) : null;/);
+  assert.match(page, /const clockNext = guideClock \? \(guideClock\.action===false&&guideClock\.nextAction \? guideClock\.nextAction : \{title:guideClock\.title,at:guideClock\.at,cooking:guideClock\.cooking\}\) : null;/); // round 95: the step's section rides along
   // Landing scrolls to Now; finished days fold under their header. Round 78: Preparation lands on the due step itself
   // (the direct guide), scrolled to the page's top, the arrival focus kept on the page title.
   assert.match(guide, /scrollOnlyRef\.current = true; goDirect\(directDue\);/);

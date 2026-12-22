@@ -408,7 +408,7 @@ for(const bread of [true,false])test(`late ${bread?'bread fillings':'pizza toppi
  else expect(Object.values(after.pizzaParty?.qtys||{})).toContain(2);
  await navigate(page,'Cuisson & service');
  if(bread){await expect(choices.getByRole('button')).toHaveText(['Guide de cuisson','Assembler et servir']);await choices.getByRole('button',{name:'Assembler et servir',exact:true}).tap();}
- else{await expect(choices).toHaveCount(0);/* round 60 (a): Baking & serving is a list; the Bake row opens in place with its button to the cooking order */await openLastCookingRow(page);/* round 81: the Bake page's way on (the bar) is the bake order */await page.locator('.bh-direct-bar [data-cook-pizzas]').tap();await expect(page.getByRole('button',{name:'← Four et conseils de cuisson',exact:true})).toBeVisible();}
+ else{await expect(choices).toHaveCount(0);/* round 60 (a): Baking & serving is a list; the Bake row opens in place with its button to the cooking order */await openLastCookingRow(page);/* round 81: the Bake page's way on (the bar) is the bake order; round 95: the cards page's quiet link "‹ Guide de cuisson" replaced "← Four et conseils de cuisson" */await page.locator('.bh-direct-bar [data-cook-pizzas]').tap();await expect(page.getByRole('button',{name:'Guide de cuisson',exact:true}).filter({visible:true})).toBeVisible();}
  if(bread)await expect(page.getByRole('button',{name:'Un sandwich prêt',exact:true})).toBeVisible();
  // A late preparation detour must return to the active cooking queue or assembly view.
  await page.getByRole('button',{name:/^(?:Préparer les garnitures|Revoir la préparation des garnitures)$/}).tap();
@@ -423,7 +423,7 @@ for(const bread of [true,false])test(`late ${bread?'bread fillings':'pizza toppi
  await page.getByRole('button',{name:bread?'Revenir à l’assemblage →':'Retour à Cuisson & service →',exact:true}).tap();
  await expect(page.locator('.bh-navigator-current')).toContainText('Cuisson & service');
  if(bread)await expect(page.getByRole('button',{name:'Un sandwich prêt',exact:true})).toBeVisible();
- else await expect(page.getByRole('button',{name:'← Four et conseils de cuisson',exact:true})).toBeVisible();
+ else await expect(page.getByRole('button',{name:'Guide de cuisson',exact:true}).filter({visible:true})).toBeVisible();
  await navigate(page,'Préparation');
  await choices.getByRole('button',{name:'Pâte',exact:true}).tap();
  await expect(current).toHaveAttribute('data-guide-title',stepLabel);
@@ -448,7 +448,7 @@ for(const bread of [true,false])test(`late ${bread?'bread fillings':'pizza toppi
  // fillings' own button on the step (bread).
  await openLastCookingRow(page);
  if(bread)await page.getByRole('button',{name:'Assembler mes sandwichs →',exact:true}).tap();else await page.locator('.bh-direct-bar [data-cook-pizzas]').tap();
- if(bread)await expect(choices.getByRole('button',{name:'Assembler et servir',exact:true})).toHaveAttribute('aria-pressed','true');else await expect(page.getByRole('button',{name:'← Four et conseils de cuisson',exact:true})).toBeVisible();
+ if(bread)await expect(choices.getByRole('button',{name:'Assembler et servir',exact:true})).toHaveAttribute('aria-pressed','true');else await expect(page.getByRole('button',{name:'Guide de cuisson',exact:true}).filter({visible:true})).toBeVisible();
  expect(await page.evaluate(()=>Object.fromEntries(Object.entries(localStorage).filter(([key])=>key.startsWith('bh_guide_done_v2:')&&!key.endsWith(':view'))))).toEqual(progress);
  await noOverflow(page);
 

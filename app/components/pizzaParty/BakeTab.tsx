@@ -20,6 +20,7 @@ import { AskMaestro } from '../BakeGuide';
 import SelectionCoverage from './SelectionCoverage';
 import { partyPacing, pacingLine, pacingHours, longServiceTip, lastPizzaOut, lastOutLine } from '../../utils/partyPacing';
 import { formatDuration } from '../../utils/duration';
+import { bakedCountLabel, partialMenuLine, chooseRestLabel } from '../../utils/bakeCards';
 
 // Word units need a space and a FR translation — raw join produced "5leaves".
 const UNIT_LABELS: Record<string, { en: string; fr: string }> = {
@@ -198,7 +199,20 @@ interface BakeTabProps extends CompletionActions {
   /** The standard bottom bar's way back (round 23, item 12: the cooking screen was the only one without it). */
   onBack?: () => void;
   backLabel?: string;
+  /** Round 95 (C): the page's quiet links on the cards page, the bake's day under the title, and the way to the pizza
+   *  selection for a partial menu. Absent: not shown. */
+  onCookingGuide?: () => void;
+  onPrepareFillings?: () => void;
+  prepareLabel?: string;
+  onChoosePizzas?: () => void;
+  whenLabel?: string;
 }
+
+/** Round 95 (round 80's rule: pictures take spare height): the cards' photos share what the first view leaves, two rows
+ *  of them, between these bounds. */
+const CARD_GAP = 12;
+const PHOTO_MIN = 96;
+const PHOTO_MAX = 200;
 
 const DESSERT_IDS: ReadonlySet<string> = new Set(DESSERT_PIZZAS.map(p => p.id));
 
@@ -243,7 +257,7 @@ const BAKE_FAQ: Array<{ q: { en: string; fr: string }; a: { en: string; fr: stri
   },
 ];
 
-export default function BakeTab({ onBack, backLabel, maestroContext, selectedPizzas, plannedPizzaCount, bakeTime, onTrimPicks, locale, styleKey, kitchenTemp, prefermentType, bakeEventId, ovenType, onEnsureBakeEvent, onSave, onShare, sessionSaved, onRepeat, resultNotes, onResultNotesChange, saveKind, onBakedQtysChange, initialDoneCounts, onFinishBake }: BakeTabProps) {
+export default function BakeTab({ onBack, backLabel, onCookingGuide, onPrepareFillings, prepareLabel, onChoosePizzas, whenLabel, maestroContext, selectedPizzas, plannedPizzaCount, bakeTime, onTrimPicks, locale, styleKey, kitchenTemp, prefermentType, bakeEventId, ovenType, onEnsureBakeEvent, onSave, onShare, sessionSaved, onRepeat, resultNotes, onResultNotesChange, saveKind, onBakedQtysChange, initialDoneCounts, onFinishBake }: BakeTabProps) {
   const t = useTranslations('bake');
   const l = locale as 'en' | 'fr';
   const [sheetPizzaId, setSheetPizzaId] = useState<string | null>(null);
@@ -313,6 +327,49 @@ export default function BakeTab({ onBack, backLabel, maestroContext, selectedPiz
   const bakeOrderIds = pacing ? pacing.order.map(entry => entry.pizza.id) : [];
   const orderedEntries = pacing ? [...selectedEntries].sort((a, b) => bakeOrderIds.indexOf(a.pizza.id) - bakeOrderIds.indexOf(b.pizza.id)) : selectedEntries;
   const nextToBake = pacing ? (() => { const e = orderedEntries.find(({ pizza, qty }) => (doneCounts[pizza.id] ?? 0) < qty); return e ? { pizza: e.pizza, qty: e.qty, n: (doneCounts[e.pizza.id] ?? 0) + 1 } : null; })() : null;
+
+  // Round 95: the photos take the first view's spare height (two rows), measured on a phone like home's strips
+  // (round 80): the viewport less the grid's top, the bottom bar and the name rows. Wider screens keep 160 px.
+  const gridRef = useRef<HTMLDivElement>(null);
+  const headRef = useRef<HTMLDivElement>(null);
+  const [photoH, setPhotoH] = useState<number | null>(null);
+  const cardCount = selectedEntries.length;
+  useEffect(() => {
+    const fit = () => {
+      const grid = gridRef.current;
+      if (!grid || window.innerWidth > 767) { setPhotoH(null); return; }
+      if (!grid.offsetParent) return; // in a hidden panel: measured when it shows (the observer below)
+      const viewH = window.visualViewport?.height ?? window.innerHeight;
+      const top = grid.getBoundingClientRect().top + window.scrollY + 12; // the grid's own top padding
+      // The fixed bottom bar on screen, as BottomActions measures it (its variable can lag this first measurement).
+      const bar = Math.max(parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--bh-bottom-bar')) || 0,
+        ...Array.from(document.querySelectorAll<HTMLElement>('.bh-step-actions')).filter(el => getComputedStyle(el).position === 'fixed').map(el => Math.ceil(el.getBoundingClientRect().height)));
+      const rows = Math.min(2, Math.ceil(cardCount / 2));
+      const names = Array.from(grid.querySelectorAll<HTMLElement>('[data-card-name]')).slice(0, rows * 2);
+      const rowName = (r: number) => Math.max(44, ...names.slice(r * 2, r * 2 + 2).map(n => n.offsetHeight));
+      const nameH = Array.from({ length: rows }, (_, r) => rowName(r)).reduce((a, b) => a + b, 0);
+      const free = viewH - top - bar - 12 - nameH - (rows - 1) * CARD_GAP - rows * 2;
+      // When the first view cannot hold the rows at a readable size (a long party with its bake order above, a small
+      // phone), the page scrolls anyway: the photos keep a size from the card's width instead of shrinking to a strip.
+      const cardW = (grid.clientWidth - CARD_GAP) / 2;
+      const h = free / rows >= cardW * 0.6 ? free / rows : cardW * 0.8;
+      setPhotoH(Math.round(Math.max(PHOTO_MIN, Math.min(PHOTO_MAX, h))));
+    };
+    fit();
+    let width = window.innerWidth;
+    const onResize = () => { if (window.innerWidth !== width) { width = window.innerWidth; fit(); } };
+    window.addEventListener('resize', onResize);
+    const t1 = window.setTimeout(fit, 250);
+    document.fonts?.ready.then(fit).catch(() => {});
+    // The panel showing, or what sits above the grid changing size. Only the block above the grid is observed, and the
+    // fit runs on the next frame: the photos it sizes never resize what is observed (observing the body, they did, and
+    // WebKit reported "ResizeObserver loop completed with undelivered notifications").
+    let frame = 0;
+    const later = () => { cancelAnimationFrame(frame); frame = requestAnimationFrame(fit); };
+    const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(later) : null;
+    if (observer && headRef.current) observer.observe(headRef.current);
+    return () => { window.removeEventListener('resize', onResize); window.clearTimeout(t1); cancelAnimationFrame(frame); observer?.disconnect(); };
+  }, [cardCount, totalDone > 0, !!pacing]); // eslint-disable-line react-hooks/exhaustive-deps
 
   function changeDoneCount(pizzaId: string, delta: number) {
     setDoneCounts(prev => {
@@ -397,22 +454,27 @@ export default function BakeTab({ onBack, backLabel, maestroContext, selectedPiz
         @keyframes bhChipIn { from { transform: translateY(6px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
       `}</style>
 
-      <div style={{ padding: '16px 16px 0' }}>
-        <h2 style={{
-          fontFamily: 'var(--font-ui)', fontSize: '26px',
-          fontWeight: 700, color: 'var(--char)', margin: '0 0 2px',
-        }}>
-          {servedDone ? (l === 'fr' ? 'Service terminé pour votre sélection' : 'Your selected pizzas are baked') : totalDone > 0 ? (l === 'fr' ? 'Quelle pizza part ensuite ?' : 'Which pizza goes next?') : t('header.title')}
-        </h2>
-        <p style={{
-          fontFamily: 'var(--font-ui)', fontSize: '13px',
-          color: 'var(--smoke)', margin: '0 0 12px',
-        }}>
-          {servedDone ? (l === 'fr' ? 'Retrouvez les pizzas servies ci-dessous.' : 'Your baked pizzas are listed below.') : t('header.subtitle')}
-        </p>
-        {plannedPizzaCount != null && <SelectionCoverage selected={totalOrdered} planned={plannedPizzaCount} locale={l} onRemoveExtra={onTrimPicks} />}
+      {/* Round 95 (C, review page 6): "My pizzas", the baked count on the title's line, the bake's day, the two quiet
+          links on one row, one hint, then the photo cards. A tap opens the pizza's own card (it never marks anything
+          baked and sets no order); the pizzas' long descriptions are on those cards. */}
+      <div ref={headRef} data-cards-head style={{ padding: '4px 0 0' }}>
+        <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
+          <h1 className="bh-page-title" style={{ margin: 0 }}>{l === 'fr' ? 'Mes pizzas' : 'My pizzas'}</h1>
+          {totalOrdered > 0 && <span data-baked-count style={{ fontFamily: 'var(--font-ui)', fontSize: 15, fontWeight: 700, color: 'var(--sage-text)', whiteSpace: 'nowrap' }}>{bakedCountLabel(totalDone, totalOrdered, l === 'fr')}</span>}
+        </div>
+        {whenLabel && <p data-cards-when style={{ margin: '2px 0 0', fontSize: 14, color: 'var(--ash)' }}>{whenLabel}</p>}
+        {(onCookingGuide || onPrepareFillings) && <div data-cards-links style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap', margin: '6px 0 0', borderBottom: '1px solid var(--border)' }}>
+          {onCookingGuide ? <button type="button" className="bh-back-action" data-cooking-guide onClick={onCookingGuide} style={{ minHeight: 44, paddingLeft: 0, paddingRight: 0, whiteSpace: 'nowrap' }}><span aria-hidden="true">‹ </span>{l === 'fr' ? 'Guide de cuisson' : 'Cooking guide'}</button> : <span />}
+          {onPrepareFillings && prepareLabel && <button type="button" className="bh-back-action" data-cards-prepare onClick={onPrepareFillings} style={{ minHeight: 44, paddingLeft: 0, paddingRight: 0, whiteSpace: 'nowrap', marginLeft: 'auto' }}>{prepareLabel}<span aria-hidden="true"> ›</span></button>}
+        </div>}
+        {plannedPizzaCount != null && totalOrdered > plannedPizzaCount && <SelectionCoverage selected={totalOrdered} planned={plannedPizzaCount} locale={l} onRemoveExtra={onTrimPicks} />}
+        {/* A partial menu: what is chosen of the dough balls, and the way to choose the rest (round 95). */}
+        {plannedPizzaCount != null && totalOrdered > 0 && totalOrdered < plannedPizzaCount && <p data-cards-partial style={{ fontFamily: 'var(--font-ui)', fontSize: 14, lineHeight: 1.5, color: 'var(--ash)', margin: '12px 0 0' }}>
+          {partialMenuLine(totalOrdered, plannedPizzaCount, l === 'fr')}
+          {onChoosePizzas && <>{' · '}<button type="button" data-choose-pizzas onClick={onChoosePizzas} style={{ font: 'inherit', color: 'var(--terra)', background: 'none', border: 0, padding: '12px 0', margin: '-12px 0', minHeight: 44, textDecoration: 'underline', textUnderlineOffset: 3, cursor: 'pointer' }}>{chooseRestLabel(plannedPizzaCount - totalOrdered, l === 'fr')}</button></>}
+        </p>}
         {/* Party quantities (round 27): the order to bake them in and the pace, in one block. */}
-        {pacing && !servedDone && <section data-party-pacing aria-label={l === 'fr' ? 'Ordre de cuisson' : 'Bake order'} style={{ margin: '0 0 12px', padding: '12px 14px', border: '1px solid var(--border)', borderRadius: 12, background: 'var(--warm)' }}>
+        {pacing && !servedDone && <section data-party-pacing aria-label={l === 'fr' ? 'Ordre de cuisson' : 'Bake order'} style={{ margin: '12px 0 0', padding: '12px 14px', border: '1px solid var(--border)', borderRadius: 12, background: 'var(--warm)' }}>
           <p style={{ margin: '0 0 6px', fontSize: 15, fontWeight: 700, color: 'var(--char)' }}>{l === 'fr' ? 'Ordre de cuisson' : 'Bake order'}</p>
           <p data-party-pace style={{ margin: '0 0 8px', fontSize: 14, color: 'var(--ash)' }}>{pacingLine(pacing, l === 'fr', ovenType)} · {/* Round 63 (item 6): with a bake time, when the last pizza comes out (it replaces the total: the host reads a clock). */}
             {bakeTime && Number.isFinite(+bakeTime)
@@ -424,10 +486,11 @@ export default function BakeTab({ onBack, backLabel, maestroContext, selectedPiz
           {nextToBake && <p data-party-next style={{ margin: 0, fontSize: 15, fontWeight: 600, color: 'var(--char)' }}>{l === 'fr' ? `Ensuite : ${nextToBake.pizza.name.fr} (${nextToBake.n} sur ${nextToBake.qty})` : `Next: ${nextToBake.pizza.name.en} (${nextToBake.n} of ${nextToBake.qty})`}</p>}
         </section>}
         {totalDone > 0 && (
-          <div style={{ marginBottom: '16px' }}>
-            <div style={{
-              fontFamily: 'var(--font-ui)', fontSize: '11px',
-              color: allSelectedDone ? '#6B7A5A' : 'var(--smoke)',
+          <div style={{ margin: '12px 0 0' }}>
+            {/* The count is on the title's line (round 95); this says only what the count cannot: all done, or done early. */}
+            {(allSelectedDone || extraDone > 0) && <div style={{
+              fontFamily: 'var(--font-ui)', fontSize: '13px',
+              color: allSelectedDone ? 'var(--sage-text)' : 'var(--smoke)',
               marginBottom: '8px',
             }}>
               {allSelectedDone && bakedEarly
@@ -437,11 +500,9 @@ export default function BakeTab({ onBack, backLabel, maestroContext, selectedPiz
                     {' · '}<button type="button" data-undo-baked onClick={() => setDoneCounts({})} style={{minHeight:44,padding:'0 6px',border:0,background:'transparent',font:'inherit',color:'var(--terra)',textDecoration:'underline',cursor:'pointer'}}>{l === 'fr' ? 'Annuler' : 'Undo'}</button></span>
                 : allSelectedDone
                 ? (l === 'fr' ? 'Toutes les pizzas sélectionnées sont cuites !' : 'All selected pizzas baked!')
-                : (l === 'fr'
-                  ? `${totalDone} / ${totalOrdered} cuites`
-                  : `${totalDone} / ${totalOrdered} baked`)}
-            </div>
-            {extraDone > 0 && <p style={{fontSize:12,color:'var(--smoke)',margin:'0 0 8px'}}>{l === 'fr' ? `+ ${extraDone} hors quantité prévue` : `+ ${extraDone} beyond planned quantity`}</p>}
+                : null}
+              {extraDone > 0 && <span style={{display:'block',fontSize:12,color:'var(--smoke)',marginTop:allSelectedDone?4:0}}>{l === 'fr' ? `+ ${extraDone} hors quantité prévue` : `+ ${extraDone} beyond planned quantity`}</span>}
+            </div>}
             <div style={{ height: '4px', borderRadius: '2px', background: 'var(--border)' }}>
               <div style={{
                 height: '100%', borderRadius: '2px',
@@ -452,6 +513,7 @@ export default function BakeTab({ onBack, backLabel, maestroContext, selectedPiz
             </div>
           </div>
         )}
+        {selectedEntries.length > 0 && <p data-cards-hint style={{ fontFamily: 'var(--font-ui)', fontSize: 14, color: 'var(--ash)', margin: '12px 0 0' }}>{l === 'fr' ? 'Touchez une pizza pour voir sa fiche.' : 'Tap a pizza to see its card.'}</p>}
       </div>
 
       {selectedEntries.length === 0 ? (
@@ -459,17 +521,20 @@ export default function BakeTab({ onBack, backLabel, maestroContext, selectedPiz
           {l === 'fr' ? "Sélectionnez des pizzas dans l'onglet Choisir" : 'Select pizzas in the Pick tab'}
         </div>
       ) : (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '12px', padding: '16px' }}>
+        <div ref={gridRef} data-cards-grid data-photo-h={photoH ?? undefined} style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: `${CARD_GAP}px`, padding: '12px 0 16px' }}>
           {orderedEntries.map(({ pizza, qty }) => {
             const bakedCount = doneCounts[pizza.id] ?? 0;
             // Lightly muted when done — still clearly visible, since real
             // parties rebake favourites beyond the plan.
             const cardDone = qty > 0 && bakedCount >= qty;
+            const name = usEnglish(pizza.name[l], l);
             return (
               <div
                 key={pizza.id}
                 role="button"
                 tabIndex={0}
+                data-pizza-card={pizza.id}
+                aria-label={qty > 1 ? `${name} ×${qty}` : name}
                 onKeyDown={event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); setSheetPizzaId(pizza.id); } }}
                 onClick={() => setSheetPizzaId(pizza.id)}
                 style={{
@@ -477,14 +542,16 @@ export default function BakeTab({ onBack, backLabel, maestroContext, selectedPiz
                   borderRadius: '16px',
                   overflow: 'hidden',
                   cursor: 'pointer',
+                  background: 'var(--card)',
                   boxShadow: '0 2px 8px rgba(43, 36, 32,0.06)',
+                  display: 'flex', flexDirection: 'column',
                 }}
               >
-                <div style={{ height: '160px', background: '#2B2420', overflow: 'hidden', position: 'relative' }}>
+                <div style={{ height: `${photoH ?? 160}px`, background: '#2B2420', overflow: 'hidden', position: 'relative', flexShrink: 0 }}>
                   {pizza.id.startsWith('custom_') ? (
                     pizza.photoUrl
                       ? <img src={pizza.photoUrl} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
-                      : <PizzaPlaceholder name={usEnglish(pizza.name[l], l)} size="card" />
+                      : <PizzaPlaceholder name={name} size="card" />
                   ) : (
                   <img
                     src={getImageSrc(pizza.id)}
@@ -502,7 +569,7 @@ export default function BakeTab({ onBack, backLabel, maestroContext, selectedPiz
                     if (baked === 0) return null;
                     const allDone = baked >= qty;
                     return (
-                      <div style={{
+                      <div aria-hidden="true" style={{
                         position: 'absolute', top: '8px', right: '8px',
                         background: baked > qty ? '#9C8248' : '#6B7A5A', borderRadius: '8px',
                         padding: '3px 8px',
@@ -519,31 +586,18 @@ export default function BakeTab({ onBack, backLabel, maestroContext, selectedPiz
                           fontFamily: 'var(--font-ui)', fontSize: '11px',
                           color: 'white', fontWeight: 700, lineHeight: 1,
                         }}>
-                          {baked}/{qty}
+                          {l === 'fr' ? `${baked} sur ${qty}` : `${baked} of ${qty}`}
                         </span>
                       </div>
                     );
                   })()}
                 </div>
-                <div style={{ padding: '12px' }}>
-                  <div style={{ display: 'flex', alignItems: 'baseline' }}>
-                    <span style={{ fontFamily: 'var(--font-ui)', fontSize: '15px', fontWeight: 700, color: 'var(--char)' }}>
-                      {usEnglish(pizza.name[l], l)}
-                    </span>
-                    {qty > 1 && (
-                      <span style={{ fontFamily: 'var(--font-ui)', fontSize: '13px', color: 'var(--smoke)', marginLeft: '6px' }}>
-                        &times;{qty}
-                      </span>
-                    )}
-                  </div>
-                  {pizza.story && (
-                    <div style={{
-                      fontFamily: 'var(--font-ui)', fontSize: '12px', color: 'var(--smoke)',
-                      marginTop: '2px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
-                    }}>
-                      {pizzaStory(pizza, l, styleKey)}
-                    </div>
-                  )}
+                <div data-card-name style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6, padding: '10px 12px', minHeight: 44, flex: 1 }}>
+                  <span style={{ fontFamily: 'var(--font-ui)', fontSize: '15px', fontWeight: 700, color: 'var(--char)', lineHeight: 1.25, minWidth: 0, overflowWrap: 'anywhere' }}>
+                    {name}
+                    {qty > 1 && <span style={{ fontSize: '13px', fontWeight: 400, color: 'var(--smoke)', marginLeft: '6px', whiteSpace: 'nowrap' }}>&times;{qty}</span>}
+                  </span>
+                  <span aria-hidden="true" style={{ fontSize: 18, lineHeight: 1, color: 'var(--char)', flexShrink: 0 }}>›</span>
                 </div>
               </div>
             );
@@ -679,6 +733,9 @@ export default function BakeTab({ onBack, backLabel, maestroContext, selectedPiz
                 />
                 )}
               </div>
+
+              {/* Round 95: the pizza's description lives here, off the cards. */}
+              {pizza.story && <p data-sheet-story style={{ margin: '12px 16px 0', fontFamily: 'var(--font-ui)', fontSize: 14, lineHeight: 1.5, color: 'var(--ash)' }}>{pizzaStory(pizza, l, styleKey)}</p>}
 
               {/* Assembly note */}
               {assemblyNote && (
@@ -1074,7 +1131,7 @@ export default function BakeTab({ onBack, backLabel, maestroContext, selectedPiz
                       display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '4px',
                       transition: 'color 0.2s ease',
                     }}>
-                      {baked > qty ? baked : `${baked} / ${qty}`}
+                      {baked > qty ? baked : l === 'fr' ? `${baked} sur ${qty}` : `${baked} of ${qty}`}
                       {isComplete && baked <= qty && (
                         <svg key={`bh-done-${sheetPizzaId}`} viewBox="0 0 12 12" width={12} height={12}
                           fill="none" stroke="#6B7A5A" strokeWidth="2.4"

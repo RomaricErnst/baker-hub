@@ -1,5 +1,5 @@
 import { FLOUR_DATA, type FlourBlend } from '../data';
-import { ukReader, canadaReader } from '../utils/units';
+import { canadaReader, shoppingPlace } from '../utils/units';
 
 // Buying guidance for the existing style formulas, not a change to their hydration.
 const recommendations: Record<string, {fr:string;en:string}> = {
@@ -71,6 +71,38 @@ const caRecommendations: Record<string, {fr:string;en:string}> = {
   piadina: {fr:'Farine tout usage (p. ex. Five Roses), sans levure incorporée',en:'All-purpose flour (e.g. Five Roses), not self-rising'},
 };
 
+// Round 96 (owner: country names worth the setting): Australian and Singapore shelf names. Australia sells "plain flour"
+// and "baker's flour" or "bread & pizza flour" (Woolworths: Laucke Wallaby Bakers Flour; Coles: Lighthouse Bread & Pizza);
+// Singapore "bread flour (high protein)" and "plain flour (all purpose)" (FairPrice: Bake King). Sources: round 96 file.
+const auRecommendations: Record<string, string> = {
+  newyork: 'Bread flour or baker’s flour (13% protein or more)',
+  sourdough: 'Bread flour or baker’s flour, or strong 00 flour',
+  pain_campagne: 'Baker’s flour (85%) and rye flour (15%)',
+  pain_levain: 'Bread flour or baker’s flour',
+  pain_complet: 'Wholemeal plain flour',
+  pain_seigle: 'Rye flour (70%) and baker’s flour (30%)',
+  pain_au_seigle: 'Baker’s flour (70%) and rye flour (30%)',
+  brioche: 'Bread flour or baker’s flour, for brioche',
+  pain_viennois: 'Plain flour, not self-raising',
+  pain_mie: 'Plain flour, not self-raising',
+  piadina: 'Plain flour, not self-raising',
+};
+const sgRecommendations: Record<string, string> = {
+  newyork: 'Bread flour (high protein, 13% or more)',
+  sourdough: 'Bread flour (high protein) or strong 00 flour',
+  pain_campagne: 'Bread flour (85%) and rye flour (15%)',
+  pain_levain: 'Bread flour (high protein)',
+  pain_complet: 'Wholemeal flour',
+  pain_seigle: 'Rye flour (70%) and bread flour (30%)',
+  pain_au_seigle: 'Bread flour (70%) and rye flour (30%)',
+  brioche: 'Bread flour (high protein), for brioche',
+  pain_viennois: 'Plain flour (all-purpose), not self-raising',
+  pain_mie: 'Plain flour (all-purpose), not self-raising',
+  piadina: 'Plain flour (all-purpose), not self-raising',
+};
+/** The shopping country, read only in a browser (the menu's choice, else the browser's region). */
+const placeIs = (place: string) => typeof window !== 'undefined' && shoppingPlace() === place;
+
 export function flourProductName(name:string, locale:string):string {
   return locale==='fr' ? name.replace(/^King Arthur Bread Flour$/i, 'Farine à pain King Arthur') : name;
 }
@@ -79,7 +111,10 @@ export function recommendedFlourName(styleKey: string, locale: string, us = fals
   const ca = canadaReader() ? caRecommendations[styleKey] : undefined;
   if (ca) return ca[locale === 'fr' ? 'fr' : 'en'];
   if (us && locale !== 'fr') return usRecommendations[styleKey] ?? recommendations[styleKey]?.en ?? 'Bread flour';
-  if (locale !== 'fr' && ukReader()) return ukRecommendations[styleKey] ?? (recommendations[styleKey] ? recommendations[styleKey].en : 'Strong white bread flour');
+  // Round 96: British names follow the shopping country (en-GB browsers default to it, as before), not the browser alone.
+  if (locale !== 'fr' && placeIs('uk')) return ukRecommendations[styleKey] ?? (recommendations[styleKey] ? recommendations[styleKey].en : 'Strong white bread flour');
+  if (locale !== 'fr' && placeIs('australia')) return auRecommendations[styleKey] ?? (recommendations[styleKey] && !/French/.test(recommendations[styleKey].en) ? recommendations[styleKey].en : 'Bread flour or baker’s flour');
+  if (locale !== 'fr' && placeIs('singapore')) return sgRecommendations[styleKey] ?? (recommendations[styleKey] && !/French/.test(recommendations[styleKey].en) ? recommendations[styleKey].en : 'Bread flour (high protein)');
   return (recommendations[styleKey] ?? {
     fr:'Farine de blé panifiable (T65 ou équivalent)',
     en:'White bread flour (French T65 or equivalent)',

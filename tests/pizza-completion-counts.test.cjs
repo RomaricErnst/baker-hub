@@ -16,7 +16,7 @@ test('actual pizza service exposes repeat and result notes only after all select
  const [one,two]=require('../app/lib/toppingDatabase.ts').PIZZAS;
  try {for(const locale of ['fr','en']){
   const render=done=>renderToStaticMarkup(React.createElement(NextIntlClientProvider,{locale,messages:require(`../messages/${locale}.json`),timeZone:'UTC'},React.createElement(BakeTab,{selectedPizzas:{[one.id]:2,[two.id]:2},initialDoneCounts:done,locale,onSave(){},onRepeat(){},resultNotes:'Less salt',onResultNotesChange(){},saveKind:'download'})));
-  const partial=render({[one.id]:4});a.ok(!partial.includes(locale==='fr'?'Refaire cette recette':'Make this again'));a.ok(!partial.includes('<textarea'));a.match(partial,/2 \/ 4/);
+  const partial=render({[one.id]:4});a.ok(!partial.includes(locale==='fr'?'Refaire cette recette':'Make this again'));a.ok(!partial.includes('<textarea'));a.match(partial,locale==='fr'?/2 sur 4 cuites/:/2 of 4 baked/); // round 95: "2 of 4 baked", never "2 / 4"
   const complete=render({[one.id]:4,[two.id]:2});a.ok(complete.includes(locale==='fr'?'Refaire cette recette':'Make this again'));a.ok(complete.includes('Less salt'));a.ok(complete.includes(locale==='fr'?'Télécharger la recette':'Download recipe'));
  }}finally{Module._resolveFilename=resolve;}
 });
@@ -29,7 +29,9 @@ test('one selected pizza out of 24 never claims the whole bake is ready',()=>{
   assertScoped(html,locale);
  }
  function assertScoped(html,locale){
-  a.match(html,locale==='fr'?/Garnitures pour votre pizza choisie · 23 à choisir/:/Toppings for your chosen pizza · 23 still to choose/);
+  // Round 95 (review page 6, partial menu): what is chosen of the dough balls ("1 pizza chosen of 24"); the link to choose
+  // the rest comes with the page's way to the selection (absent here).
+  a.match(html,locale==='fr'?/1 pizza choisie sur 24/:/1 pizza chosen of 24/);
   a.match(html,locale==='fr'?/Votre sélection est cuite/:/Your selected pizzas are baked/);
   a.doesNotMatch(html,/Everything is ready|Tout est prêt|Which pizza goes in next|Quelle pizza enfourner/);
  }

@@ -9782,13 +9782,19 @@ function FermentedSchedulePicker({ onPlanSearchingChange, starterLocationAnswere
         if(newNightHandsOn(acts,blocks).length||findAvailabilityConflicts(acts,blocks,now).length)return null;
         return {start:plan.times.start,bake,prefHours:plan.times.prefHours,inFridge:plan.times.inFridge,blocks};
       };
-      for(const slot of [at(12,30),at(19,0)]){const c=tryBake(slot);if(c)return {candidate:c,tooLateH:null as number|null};}
+      for(const slot of [at(12,30),at(19,0)]){const c=tryBake(slot);if(c)return {candidate:c,tooLateH:null as number|null,tooLateBusy:false};}
       // The earliest plan today, on the quarter hour, up to 9:30pm.
       const first=Math.ceil((now+3600000)/900000)*900000;
-      for(let t=first;t<=latest;t+=900000){const c=tryBake(new Date(t));if(c)return {candidate:c,tooLateH:null as number|null};}
+      for(let t=first;t<=latest;t+=900000){const c=tryBake(new Date(t));if(c)return {candidate:c,tooLateH:null as number|null,tooLateBusy:false};}
       // Too late: how long this dough needs, the engine's shortest accepted plan (styleSpeed, the cards' tags).
       const need=shortestHours(styleKey,kitchenTemp);
-      return need?{candidate:null,tooLateH:Math.max(1,Math.round(need))}:null;
+      if(!need)return null;
+      // Round 95 (4): the sentence names the binding cause. The dough's length only when it does not fit before the last
+      // bake today; when it does, busy times are what push the bake to tomorrow, and the line says so in the same slot;
+      // with neither, no line (the suggested bakes give the earliest time).
+      if(now+need*3600000>latest)return {candidate:null,tooLateH:Math.max(1,Math.round(need)),tooLateBusy:false};
+      const busy=blocksFor(new Date(latest)).some(b=>+new Date(b.to)>now&&+new Date(b.from)<latest);
+      return busy?{candidate:null,tooLateH:null,tooLateBusy:true}:null;
     }catch{return null;}
   // eslint-disable-next-line react-hooks/exhaustive-deps
   },[eatTimeSet,isSourdough,styleKey,kitchenTemp,prefermentType,numItems,mixingBatches,preheatMin,planLadder,localBlocks]);
@@ -9875,7 +9881,8 @@ function FermentedSchedulePicker({ onPlanSearchingChange, starterLocationAnswere
   const startNowNote=startNowTarget?.sourdough&&mode==='simple'&&simpleStarterAnswer!=='ready'&&!startNowTarget.candidate?<p data-start-now-note style={{fontSize:14,color:'var(--ash)',margin:'0 0 8px'}}>{isFr?'Commencer maintenant demande un levain bien monté : il faut d’abord le rafraîchir.':'Starting now needs a bubbly starter: it needs a feed first.'}</p>
     :startNowTarget?.candidate&&startNowTarget.skippedNight?<p data-start-now-note style={{fontSize:14,color:'var(--ash)',margin:'0 0 8px'}}>{isFr?'En commençant maintenant, la première cuisson tomberait la nuit : voici la première après.':'Starting now, the first bake would fall in the night: this is the first one after it.'}</p>:null;
   const todayChip=todayTarget?.candidate?<button type="button" data-today-chip key="today" onClick={()=>applySuggestedTarget(todayTarget.candidate!)}>{isFr?'Aujourd’hui':'Today'} · {fmtCardHM(todayTarget.candidate.bake,isFr)}</button>:null;
-  const tooLateToday=todayTarget?.tooLateH?<p data-too-late-today style={{fontSize:14,color:'var(--ash)',margin:'0 0 8px'}}>{isFr?`Trop tard pour aujourd’hui : cette pâte demande environ ${todayTarget.tooLateH} h.`:`Too late for today: this dough needs about ${todayTarget.tooLateH} h.`}</p>:null;
+  const tooLateToday=todayTarget?.tooLateH?<p data-too-late-today style={{fontSize:14,color:'var(--ash)',margin:'0 0 8px'}}>{isFr?`Trop tard pour aujourd’hui : cette pâte demande environ ${todayTarget.tooLateH} h.`:`Too late for today: this dough needs about ${todayTarget.tooLateH} h.`}</p>
+    :todayTarget?.tooLateBusy?<p data-too-late-today="busy" style={{fontSize:14,color:'var(--ash)',margin:'0 0 8px'}}>{isFr?'Trop tard pour aujourd’hui avec vos indisponibilités.':'Too late for today with your busy times.'}</p>:null;
   const targetChoices=<div className="bh-target-choices">{[...(!eatTimeSet&&todayChip?[todayChip]:[]),...(!eatTimeSet&&startNowChip?[startNowChip]:[]),...shownTargets.filter(c=>eatTimeSet||!todayTarget?.candidate||c.bake.toDateString()!==todayTarget.candidate.bake.toDateString()).map(candidate=><button type="button" key={+candidate.bake} data-suggest-bake={+candidate.bake} onClick={()=>applySuggestedTarget(candidate)}>{candidate.bake.toDateString()===pendingEatTime.toDateString()&&suggestedTargets.every(other=>other.bake.toDateString()===pendingEatTime.toDateString())?fmtCardHM(candidate.bake,isFr):fmtCardDT(candidate.bake,isFr)}{candidate.assistance?<small style={{display:'block'}}>{isFr?`Vérifier ${candidate.assistance} intervention${candidate.assistance>1?'s':''} à assurer`:`Review ${candidate.assistance} step${candidate.assistance>1?'s':''} needing cover`}</small>:null}{leverLine(candidate)&&<small style={{display:'block'}} data-suggest-levers>{leverLine(candidate)}</small>}{/* Round 61 (item 12): no second line naming the step that cleared ("Fold 2 · 7:59pm" read as the chip's title, off the quarter grid). */}</button>)]}</div>;
 
   // The starter's own questions. Custom levain shows them on the Starter step

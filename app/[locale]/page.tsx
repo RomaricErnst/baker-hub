@@ -49,7 +49,7 @@ import MixingBatchControl from '../components/MixingBatchControl';
 const SchedulePicker = dynamic(() => import('../components/SchedulePicker'), { ssr: false });
 import { starterFeedToMixHours } from '../lib/starterTiming';
 import { mixerDoughCapacity, suggestedMixingBatchCount } from '../utils/mixingBatches';
-import { doughShoppingItems as buildDoughShoppingItems, yeastShoppingName, yeastBuyingHint, breadFinishShopping, trayOilGrams, trayOilHint, type TrayOil } from '../lib/doughShopping';
+import { doughShoppingItems as buildDoughShoppingItems, yeastShoppingName, yeastBuyingHint, breadFinishShopping, flourPartIds, trayOilGrams, trayOilHint, type TrayOil } from '../lib/doughShopping';
 import { trayOilTbsp, traySizeInUse } from '../utils/panPizza';
 import { isPanPizzaStyle } from '../utils/panPizza';
 import { buildPlanCalendar, calendarBakeId, downloadPlanCalendar, exportedSteps, hasExportedPlan, keyPlanEvents, readExportedSteps, writeExportedSteps, type PlanCalendarEvent } from '../utils/planCalendar';
@@ -114,7 +114,8 @@ import { soonStartLabel, dayClock } from '../utils/startNotice';
 import { nightStepsLine } from '../utils/nightSteps';
 import { checkYeastEntry, entryPlan, entryTiming, type EntryPlan, entryPlanShape, entryPlanSearch, isNightBlock, nearestFittingShownPct, bakerHours, bakerPct, parseDecimal, formatDecimal, normalizeEntryNightKept, nightFreeShownPct, uncovered, type YeastEntryCheck, type YeastEntryInput, type PrefermentPlanOption } from '../utils/yeastEntry';
 import { starterActionLabelFor, starterBuild } from '../utils/starterBuild';
-import { type UnitSystem, cToDisplay, displayTemp, inputTempToC, tempUnit, formatClock, formatPlanClock, browserLanguage, clockRange, roundToQuarter, formatBakeDateTime, dayMonth, displayWeight, formatPercent, defaultUnits, enDateTag, gramsShown, setGramsShown, unitText, usEnglish } from '../utils/units';
+import { type UnitSystem, cToDisplay, displayTemp, inputTempToC, tempUnit, formatClock, formatPlanClock, browserLanguage, clockRange, roundToQuarter, formatBakeDateTime, dayMonth, displayWeight, formatPercent, defaultUnits, enDateTag, gramsShown, setGramsShown, unitText, usEnglish, shoppingPlace } from '../utils/units';
+import { localIngredientName, flourKindFor, yeastItemFor } from '../lib/countryIngredients';
 import { formatCountdown, formatDuration } from '../utils/duration';
 import {
   ALL_STYLES, OVEN_TYPES, BREAD_OVEN_TYPES, MIXER_TYPES, YEAST_TYPES, PREFERMENT_TYPES,
@@ -1237,7 +1238,10 @@ export default function Home() {
   /** Bumped by "Start now": Preparation opens the Start Dough step (round 26, B1.2). */
   const [openMixRequest,setOpenMixRequest]=useState(0);
   /** Round 69 (01): Preparation or Baking & serving opens the step planned nearest this time (a home row's step). */
-  const [guideOpenAt,setGuideOpenAt]=useState<{at:number;n:number}|null>(null);
+  // `section`: the section the request opened (a home row's step). Round 96 (CI, iphone-webkit-390): on a slow phone the
+  // guide could mount after the baker had left that section, and the request, still unserved, was served when another
+  // section opened later (Cuisson & service went back to Preparation's « Pétrir la pâte »). Leaving the section voids it.
+  const [guideOpenAt,setGuideOpenAt]=useState<{at:number;n:number;section?:BakeDestination}|null>(null);
   const [prepEntry,setPrepEntry]=useState(0);
   const [executionClock,setExecutionClock]=useState(()=>Date.now());
   useEffect(()=>{const refresh=()=>setExecutionClock(Date.now());const visible=()=>{if(document.visibilityState==='visible')refresh();};const timer=setInterval(refresh,30000);window.addEventListener('focus',refresh);document.addEventListener('visibilitychange',visible);return()=>{clearInterval(timer);window.removeEventListener('focus',refresh);document.removeEventListener('visibilitychange',visible);};},[]);
@@ -1541,7 +1545,7 @@ export default function Home() {
   ]);
   const [bakePhotoUrl, setBakePhotoUrl] = useState<string | null>(null);
   const [bakedDone, setBakedDone] = useState(false);
-  const [guideClock, setGuideClock] = useState<{kind:'now'|'next';title:string;at:number;cooking?:boolean;done?:number[];action?:boolean;nextAction?:{title:string;at:number;exact?:boolean}|null;tickedAt?:Record<string,number>;readNext?:number|null;preview?:boolean}|null>(null);
+  const [guideClock, setGuideClock] = useState<{kind:'now'|'next';title:string;at:number;cooking?:boolean;done?:number[];action?:boolean;nextAction?:{title:string;at:number;exact?:boolean;cooking?:boolean}|null;tickedAt?:Record<string,number>;readNext?:number|null;preview?:boolean}|null>(null);
   // Round 64: the Recipe keeps the scroll it had when its link opened Preparation; Back to Recipe returns there.
   const recipeScrollRef = useRef<number|null>(null);
   const pageScrollRestore = useRef<number|null>(null);
@@ -2933,6 +2937,10 @@ export default function Home() {
     return tbsp ? {tbsp: tbsp * n, vessel: styleKey === 'pan' ? 'pan' : 'tray', count: n} : undefined;
   };
   // Dough ingredients for the Pizza Party shopping list — the host shops once.
+  // Round 96: the shopping country (menu or the list's own control) renames the dough's flour and yeast; the lists below
+  // re-read it when it changes.
+  const [shopPlace, setShopPlace] = useState('international');
+  useEffect(() => { const sync = () => setShopPlace(shoppingPlace()); sync(); window.addEventListener('bh-shopping-location', sync); return () => window.removeEventListener('bh-shopping-location', sync); }, []);
   const doughShoppingItems = useMemo(() => {
     const cr = tab === 'custom' ? advancedRecipe : recipe;
     if (!cr) return undefined;
@@ -2946,21 +2954,28 @@ export default function Home() {
         return locale === 'fr' ? `rafraîchi final commun · ${sharedFeedFlour.flour} g de farine pour les deux fournées, ${own} g sur cette liste` : `shared final feed · ${sharedFeedFlour.flour} g flour for both bakes, ${own} g on this list`; })() : null;
       const hint = [vol ? vol.charAt(0).toLowerCase() + vol.slice(1) : null, share].filter(Boolean).join(' · ');
       items.push({ tickKey: 'dough_starter_feeds', name: starterFeedFlourName, amount: displayWeight(Math.round(starterFeedFlour), units, locale), ...(hint ? { hint } : {}) }); }
-    return items;
-  }, [tab, advancedRecipe, recipe, yeastType, locale, units, styleKey, flourChosen, flourBlend, starterFeedFlour, starterFeedFlourName, measure, numItems, sharedFeedFlour]);
+    // Round 96: the flour and yeast rows open the country sheet; the yeast reads as the country's shelf names it.
+    return items.map(item => {
+      const flour = item.tickKey === 'dough_0' ? flourKindFor(undefined, styleKey) : item.tickKey?.startsWith('dough_flour_') ? flourKindFor(item.tickKey.slice('dough_flour_'.length), styleKey) : null;
+      if (flour) return { ...item, helpId: `dough:${flour}` };
+      if (item.kind !== 'yeast') return item;
+      const id = `dough:${yeastItemFor(cr.preferment?.prefYeastType ?? cr.yeast?.yeastType ?? yeastType)}`;
+      return { ...item, helpId: id, name: localIngredientName(id, shopPlace, locale) ?? item.name };
+    });
+  }, [tab, advancedRecipe, recipe, yeastType, locale, units, styleKey, flourChosen, flourBlend, starterFeedFlour, starterFeedFlourName, measure, numItems, sharedFeedFlour, shopPlace]);
 
   const sandwichDoughIngredients = useMemo(() => {
     const cr = tab === 'custom' ? advancedRecipe : recipe;
     if (!cr) return undefined;
     const fr = locale === 'fr';
     const rows = [
-      ...(cr.flourParts?.length ? cr.flourParts.map(part=>({id:`flour_${part.key}`,name:fr?part.nameFr:part.name,grams:part.grams})) : [{id:'flour', name:flourShoppingName(styleKey ?? '', locale, flourChosen ? 'custom' : 'simple', flourBlend, !cr.preferment && !cr.sourdough, prefersBroiler()), grams:cr.flour}]),
+      ...(cr.flourParts?.length ? cr.flourParts.map((part,index)=>({id:`flour_${flourPartIds(cr.flourParts!)[index]}`,name:fr?part.nameFr:part.name,grams:part.grams})) : [{id:'flour', name:flourShoppingName(styleKey ?? '', locale, flourChosen ? 'custom' : 'simple', flourBlend, !cr.preferment && !cr.sourdough, prefersBroiler()), grams:cr.flour}]),
       {id:'water', name:fr?'Eau':'Water', grams:cr.water},
       {id:'salt', name:fr?'Sel':'Salt', grams:cr.salt},
       // Round 49 (3): a focaccia's tray oil on the same line, said as the estimate it is.
       (()=>{const tray=trayOilFor(cr),note=trayOilHint(cr.oil ?? 0,tray,locale,g=>displayWeight(g,units,locale));return {id:'olive_oil', name:fr?'Huile d’olive':'Olive oil', grams:(cr.oil ?? 0)+trayOilGrams(tray), ...(note?{note}:{})};})(),
       {id:'sugar', name:fr?'Sucre':'Sugar', grams:cr.sugar},
-      {id:'yeast', name:(()=>{const grams=recipeYeastTotal(cr) ?? 0, hint=yeastBuyingHint(grams, yeastType ?? 'instant', locale, units);return yeastShoppingName(yeastType ?? 'instant', locale)+(hint?` · ${hint}`:'');})(), grams:recipeYeastTotal(cr) ?? 0},
+      {id:'yeast', name:(()=>{const grams=recipeYeastTotal(cr) ?? 0, hint=yeastBuyingHint(grams, yeastType ?? 'instant', locale, units);return (localIngredientName(`dough:${yeastItemFor(yeastType ?? 'instant')}`, shopPlace, locale) ?? yeastShoppingName(yeastType ?? 'instant', locale))+(hint?` · ${hint}`:'');})(), grams:recipeYeastTotal(cr) ?? 0},
       ...(['milk','eggs','butter'] as const).map(id=>({id,name:({milk:fr?'Lait':'Milk',eggs:eggShoppingLabel(cr.enrichment?.eggs ?? 0,fr),butter:fr?'Beurre':'Butter'})[id],grams:cr.enrichment?.[id] ?? 0})),
     ];
     if (starterFeedFlour > 0) {
@@ -2982,7 +2997,7 @@ export default function Home() {
       return v ? (kind === 'flour' ? v.charAt(0).toLowerCase() + v.slice(1) : v) : undefined;
     };
     return rows.filter(row=>Number.isFinite(row.grams)&&row.grams>0).map(row=>{const vol=volFor(row);return vol?{...row,vol}:row;});
-  }, [tab, advancedRecipe, recipe, locale, styleKey, flourChosen, flourBlend, numItems, units, yeastType, starterFeedFlour, starterFeedFlourName, measure]);
+  }, [tab, advancedRecipe, recipe, locale, styleKey, flourChosen, flourBlend, numItems, units, yeastType, starterFeedFlour, starterFeedFlourName, measure, shopPlace]);
 
   // Builds the computedRecipe payload from the live recipe object — single source of truth
   function buildComputedRecipe(): SessionData['computedRecipe'] {
@@ -3681,6 +3696,8 @@ export default function Home() {
   // A resumed bake opens on the section of the step the bar names (header and page agree: a take-out at the
   // preheat is a Preparation step), once the guide has said which step that is (18 Nov 2026 retention round 4).
   const resumeSectionPending=useRef(false);
+  // Round 96: a home row's request belongs to the section it opened; leaving that section voids it (see `guideOpenAt`).
+  useEffect(()=>{if(guideOpenAt?.section&&destination!==guideOpenAt.section)setGuideOpenAt(null);},[destination]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(()=>{
     if(!resumeSectionPending.current||!guideClock||guideClock.kind!=='now')return;
     resumeSectionPending.current=false;
@@ -3711,7 +3728,7 @@ export default function Home() {
     // Round 69 (01): the row's own step opens (the step planned nearest its time, in its section), whatever it is.
     const rowStepPhase=named&&plan?[...plan.steps].sort((a,b)=>Math.abs(a.at-namedAt)-Math.abs(b.at-namedAt))[0]?.phase:undefined;
     if(named){
-      setGuideOpenAt({at:namedAt,n:Date.now()});
+      setGuideOpenAt({at:namedAt,n:Date.now(),...(rowStepPhase?{section:rowStepPhase==='cooking'?'service':'protocol'}:{})});
       if(rowStepPhase==='cooking'){if(destination!=='service'){setServiceView('dough');openDestination('service');}return;}
       if(rowStepPhase){if(destination!=='protocol'){setProtocolView('dough');openDestination('protocol');}return;}
     }
@@ -6840,7 +6857,7 @@ export default function Home() {
   const barWait = !!guideClock&&guideClock.kind==='now'&&guideClock.action===false&&!!guideClock.nextAction;
   // Round 50 (3): the bar and Preparation's button name the same next step: during a wait (now or next), the guide's next
   // action (a fold inside the rise included), never the wait itself.
-  const clockNext = guideClock ? (guideClock.action===false&&guideClock.nextAction ? guideClock.nextAction : {title:guideClock.title,at:guideClock.at}) : null;
+  const clockNext = guideClock ? (guideClock.action===false&&guideClock.nextAction ? guideClock.nextAction : {title:guideClock.title,at:guideClock.at,cooking:guideClock.cooking}) : null;
   const barNext = barWait&&guideClock?.nextAction ? guideClock.nextAction : guideClock&&guideClock.kind==='next' ? clockNext : null;
   // Round 55 (Montréal, Bangkok): the next fridge step (balls in, take-out) ticked before its time moves the dough there:
   // the bar's place, the strip's Now tick at the start of that spell, and "since" the tick's own time.
@@ -6877,6 +6894,9 @@ export default function Home() {
     const now=Date.now();
     // Round 30: the full step name for screen readers and wide screens, its short name on a phone (barStepTitle).
     const barNext=(prefix:string,title:string,when?:string)=>({text:prefix+title,short:prefix+barStepTitle(title),when});
+    // The cards and fillings views of Baking & serving are that section too; the bar shows "Next" only in Preparation
+    // and Baking & serving (BakeNavigator), so another destination keeps its own rule.
+    const sameSection=(section:'protocol'|'service')=>!(destination==='protocol'||destination==='service')||destination===section;
     // The same 15-minute grid as the step list (FR showed 18h40 here and 18h45 on the step).
     // Round 75 (1): a batch's fold keeps its own minute (`onMinute`).
     const whenOf=(exact:Date,onMinute=false)=>{const at=onMinute?exact:roundToQuarter(exact);return at.toDateString()===new Date(now).toDateString()?formatClock(at,locale):`${at.toLocaleDateString(fr?'fr-FR':enDateTag(),{weekday:'short'})} ${formatClock(at,locale)}`;};
@@ -6894,22 +6914,31 @@ export default function Home() {
       // names another time, the bar names the bake rather than a second "Next" on the same screen. Round 81: Baking &
       // serving too (the same direct guide).
       if((destination==='protocol'&&protocolView==='dough'||destination==='service'&&serviceView==='dough')&&typeof guideClock.readNext==='number'&&Math.round(guideClock.readNext/900000)!==Math.round(clockNext!.at/900000))return undefined;
+      // Round 95 (12): "Next: …" only on the section that step belongs to; elsewhere the bar names where the baker is
+      // (Friday's cooking cards read "Next: Knead · Thu 5:30pm", as if Thursday's kneading followed Friday's bake).
+      if(!sameSection(clockNext!.cooking?'service':'protocol'))return undefined;
       return barNext(fr?'Ensuite : ':'Next: ',clockNext!.title,whenOf(new Date(clockNext!.at),'exact' in clockNext!&&!!clockNext!.exact));
     }
     const next=[...planCalendarEvents(now),{key:'bake',at:eatTime,label:bakeCalendarLabel}].filter(e=>+e.at>now).sort((a,b)=>+a.at-+b.at)[0];
     if(!next)return undefined;
+    if(!sameSection(next.key==='bake'?'service':'protocol'))return undefined;
     const when=whenOf(new Date(next.at),next.key==='folds'&&(schedule.mixingBatches??1)>1);
     return barNext(fr?'Ensuite : ':'Next: ',next.key==='folds'&&(schedule.mixingBatches??1)>1?next.label.replace(/ · [^·]*$/,''):next.label,when);
   })();
   const journeySummary = recipeGenerated&&eatTime ? `${bakeQuantityLabel(numItems,bakeType,styleKey,fr)} · ${formatBakeDateTime(eatTime,locale)}` : undefined;
+  // Round 95 (C): Baking & serving's pizza cards ("My pizzas"): BakeTab heads the page and holds its two quiet links.
+  const pizzaCardsView=destination==='service'&&bakeType==='pizza'&&serviceView==='fillings';
+  const prepareFillingsLabel=fillingsProgress.total>0&&fillingsProgress.done>=fillingsProgress.total?(fr?'Revoir la préparation des garnitures':'Review filling preparation'):(fr?'Préparer les garnitures':'Prepare toppings and fillings');
+  // From Preparation or Baking & serving, late toppings return to the exact step the baker was on.
+  // Elsewhere one Pizzas bar however you arrive (16 Nov 2026 review): after the recipe it is the
+  // journey step (‹ Recipe · Shopping list →); before it, back to My bake and on to the recipe.
+  const chooseMeal=()=>{
+    if(styleKey&&(destination==='protocol'||destination==='service')){captureEditReturn();setBatchView('fillings');setActiveTab('batch');scrollToStepTop();return;}
+    if(recipeGenerated){openToppingsStep();return;}
+    setFillingsReturn(null);setBatchView('fillings');setActiveTab('batch');scrollToStepTop();};
+  const cookCards=pizzaCardsView?{onCookingGuide:()=>{setServiceView('dough');scrollToStepTop();},onPrepareFillings:hasFillings?prepareFillingsFromService:undefined,prepareLabel:prepareFillingsLabel,onChoosePizzas:chooseMeal,whenLabel:eatTime?formatBakeDateTime(eatTime,locale):undefined}:undefined;
   const bakeNavigator = bakeType && !showProductHome ? <BakeNavigator active={browsingFillings?'recipe':destination} fr={fr} onChange={next=>{if(next==='batch'){if(recipeGenerated)openSetupReview();else if(styleKey&&qtyChosen)openDestination('organisation');else openDestination('batch');}else if(next==='protocol'&&destination==='recipe'&&!browsingFillings)openPreparationFromRecipe();/* round 76: its back reads ‹ Recipe */else openDestination(next);}} top={stickTop}
-    recipeMeal={pizzaPartyEnabled||(styleKey&&sandwichEnabled)?{label:bakeType==='pizza'?pizzaMenuName(fr,numItems):mealNoun,pizza:bakeType==='pizza',selected:hasFillings,chosen:mealChosenLabel,status:menuStatusAll,active:browsingFillings,onChoose:()=>{
-      // From Preparation or Baking & serving, late toppings return to the exact step the baker was on.
-      // Elsewhere one Pizzas bar however you arrive (16 Nov 2026 review): after the recipe it is the
-      // journey step (‹ Recipe · Shopping list →); before it, back to My bake and on to the recipe.
-      if(styleKey&&(destination==='protocol'||destination==='service')){captureEditReturn();setBatchView('fillings');setActiveTab('batch');scrollToStepTop();return;}
-      if(recipeGenerated){openToppingsStep();return;}
-      setFillingsReturn(null);setBatchView('fillings');setActiveTab('batch');scrollToStepTop();}}:undefined}
+    recipeMeal={pizzaPartyEnabled||(styleKey&&sandwichEnabled)?{label:bakeType==='pizza'?pizzaMenuName(fr,numItems):mealNoun,pizza:bakeType==='pizza',selected:hasFillings,chosen:mealChosenLabel,status:menuStatusAll,active:browsingFillings,onChoose:chooseMeal}:undefined}
     shoppingStatus={recipeGenerated?shoppingStatusVariants:undefined}
     contextLabel={compactBakeContext?bakeQuantityLabel(numItems,bakeType,styleKey,fr):pizzaTally}
     stepLabel={showStepInBar?currentSubsection:undefined} steps={journeySteps} recipeReady={!!recipeGenerated} summary={journeySummary} nextStep={journeyNext}
@@ -7274,7 +7303,9 @@ export default function Home() {
           // which is also the moment it becomes useful: it is how they switch
           // Pizza <-> Pain.
           onNewSession={bakeType ? requestNewSession : undefined}
-          onLogo={bakeType && !showProductHome ? () => { saveSession(buildSessionPayload()); try { sessionStorage.removeItem('bh_locale_resume'); } catch {} window.location.assign(fr ? '/fr' : '/'); } : undefined}
+          // Round 95 (2): the wordmark goes Home. A same-URL navigation keeps history.state, so the loaded page read the
+          // entry as a reload mid-bake and reopened the section; the entry is marked as home first (the plan is saved).
+          onLogo={bakeType && !showProductHome ? () => { saveSession(buildSessionPayload()); try { sessionStorage.removeItem('bh_locale_resume'); } catch {} try { history.replaceState({...history.state, bhAllSteps: undefined, bakerNavigation: {home: true}}, ''); } catch {} window.location.assign(fr ? '/fr' : '/'); } : undefined}
           onContinueBake={() => { setShowProductHome(false); setShowWelcomeBack(false); if(pendingSession) { applySession(pendingSession); setPendingSession(null); } }}
           hasCurrentBake={!!bakeType || !!pendingSession}
           homeDraft={pendingSession && !pendingSession.recipeGenerated && pendingSession.bakeType ? { name: pendingSession.bakeName?.trim() || (pendingSession.styleKey ? styleDisplayName(pendingSession.styleKey as StyleKey) : pendingSession.bakeType === 'pizza' ? 'Pizza' : (fr ? 'Pain et repas' : 'Bread & meals')), hidden: !!pendingSession.hiddenFromHome } : null}
@@ -7470,7 +7501,7 @@ export default function Home() {
 {/* Round 78: Preparation is a direct guide: its step's title heads the page; the section's name stays for screen readers.
     Round 81: Baking & serving too. */}
 {recipeGenerated && compactBakeContext && (destination==='protocol'&&protocolView==='dough'||destination==='service'&&serviceView==='dough') && eatTime && <h1 className="bh-page-title bh-visually-hidden" data-section-title>{destination==='protocol'?(fr?'Préparation':'Preparation'):(fr?'Cuisson & service':'Baking & serving')}</h1>}
-{recipeGenerated && compactBakeContext && (destination==='protocol'&&protocolView!=='dough'||destination==='service'&&serviceView!=='dough') && eatTime && <div data-section-title style={{margin:'4px 0 8px'}}>
+{recipeGenerated && compactBakeContext && (destination==='protocol'&&protocolView!=='dough'||destination==='service'&&serviceView!=='dough'&&!pizzaCardsView) && eatTime && <div data-section-title style={{margin:'4px 0 8px'}}>
   <h1 className="bh-page-title" style={{margin:'0 0 2px'}}>{destination==='protocol'?(fr?'Préparation':'Preparation'):(fr?'Cuisson & service':'Baking & serving')}</h1>
   {/* Round 46 (B): the subline says what the page is: "All 8 steps, in order · Sat 9:45am → Sun 11:30am" (the guide
       writes the count into the slot, so the page does not re-render for it). */}
@@ -7609,7 +7640,7 @@ export default function Home() {
                 <button data-bh-forward type="button" disabled={!styleKey} aria-describedby={!styleKey?'bh-style-choice-hint':undefined} style={{...NEXT_CTA,opacity:styleKey?1:0.5,cursor:styleKey?'pointer':'not-allowed'}} onClick={()=>{if(!styleKey)return;setBatchView('quantity');setActiveStep(2);setAdvancedStep(2);scrollToStepTop();}}>{/* Name where the button goes; the card already says what is selected. */}{fr?'Quantité':'Quantity'} →</button>
               </BottomActions>
             </> : batchView==='kitchen' ? <>
-              <h1 className="bh-page-title">{fr?'Quelle température là où la pâte repose ?':'How warm is it where the dough rests?'}</h1>
+              <h1 className="bh-page-title">{fr?'À quelle température reposera la pâte\u202f?':'How warm is it where the dough rests?'}</h1>
               {quickRebake&&tab==='custom'&&rebakeIntro}
               <KitchenSlider value={kitchenTemp} units={units} fr={fr} onChange={c=>{setKitchenTemp(c);if(rebakeApplied?.kitchenTemp!==undefined)setRebakeApplied(null);if(kitchenAnswered||recipeGenerated)confirmSetting('climate',c);}}/>
               {/* Round 34: asked on every bake; last time's value presets the slider and is named. */}
@@ -7654,14 +7685,14 @@ export default function Home() {
             selectedCount={Object.values(bakeType==='pizza'?pizzaPartyQtys:sandwichParty.qtys).reduce((sum,qty)=>sum+qty,0)} onChoose={openLateFillings} />}
 
 
-          {destination==='service'&&bakeType==='pizza'&&serviceView==='fillings'&&<button type="button" className="bh-section-back" onClick={()=>{setServiceView('dough');scrollToStepTop();}}>{fr?'← Four et conseils de cuisson':'← Oven and cooking advice'}</button>}
+          {/* Round 95: on the pizza cards the way back to the guide is one of the cards page's two quiet links (BakeTab). */}
 
           {hasFillings&&(destination==='protocol'||(destination==='service'&&bakeType!=='pizza'))&&<section className="bh-section-choices bh-preparation-tabs" aria-label={fr?'À préparer':'What to prepare'}>
             <button type="button" aria-pressed={(destination==='protocol'?protocolView:serviceView)==='dough'} onClick={()=>{if(destination==='protocol')setProtocolView('dough');else setServiceView('dough');}}>{destination==='protocol'?(fr?'Pâte':'Dough'):bakeType==='bread'?(fr?'Guide de cuisson':'Baking guide'):(fr?'Guide de cuisson':'Cooking guide')}</button>
             {hasFillings&&<button type="button" aria-pressed={(destination==='protocol'?protocolView:serviceView)==='fillings'} onClick={()=>{if(destination==='protocol')setProtocolView('fillings');else setServiceView('fillings');}}>{destination==='protocol'?(fr?'Garnitures':'Fillings'):(bakeType==='pizza'?(fr?'Cuire les pizzas':'Cook the pizzas'):(fr?'Assembler et servir':'Assemble and serve'))}</button>}
           </section>}
           {/* Bread: from the assembly view only; the baking guide does not repeat it (14 Nov 2026 audit). */}
-          {destination==='service'&&hasFillings&&(bakeType==='pizza'||serviceView==='fillings')&&<button type="button" className="bh-section-back" onClick={prepareFillingsFromService}>{fillingsProgress.total>0&&fillingsProgress.done>=fillingsProgress.total?(fr?'Revoir la préparation des garnitures':'Review filling preparation'):(fr?'Préparer les garnitures':'Prepare toppings and fillings')}</button>}
+          {destination==='service'&&hasFillings&&(bakeType==='pizza'||serviceView==='fillings')&&!pizzaCardsView&&<button type="button" className="bh-section-back" onClick={prepareFillingsFromService}>{prepareFillingsLabel}</button>}
           {recipeGenerated&&((destination==='protocol'&&protocolView==='dough')||(destination==='service'&&serviceView==='dough'))&&<div className="bh-local-progress" ref={setGuideProgressTarget}/>}
           {destination==='shopping'&&bakeType==='pizza'&&!recipeGenerated&&<div className="bh-section-empty"><p>{fr?'Terminez vos choix pour ajouter les ingrédients de votre pâte.':'Finish your choices to add your dough ingredients.'}</p><button type="button" style={NEXT_CTA} onClick={()=>openDestination('organisation')}>{fr?'Terminer mes choix':'Finish my choices'}</button></div>}
           {(destination==='protocol'||destination==='service')&&!recipeGenerated&&(destination==='protocol'?protocolView:serviceView)==='dough'&&<div className="bh-section-empty"><p>{fr?'Terminez vos choix pour obtenir vos étapes de préparation.':'Finish your choices to get the dough instructions.'}</p><button type="button" style={NEXT_CTA} onClick={()=>openDestination('organisation')}>{fr?'Terminer mes choix':'Finish my choices'}</button></div>}
@@ -8082,7 +8113,7 @@ export default function Home() {
                   selectionDoneLabel={fillingsDoneLabel} skipLabel={fillingsSkipLabel} selectionForward={fillingsForward} selectionBackLabel={fillingsReturn?.forward?(fr?'Retour à la recette':'Back to Recipe'):undefined}
                   directSelectionReturn={!!fillingsReturn}
                   onPrepProgress={setFillingsProgress} prepContinueLabel={prepContinueLabel}
-                  onCookBack={()=>openDestination('protocol')} cookBackLabel={fr?'Retour à la préparation':'Back to Preparation'}
+                  onCookBack={()=>openDestination('protocol')} cookBackLabel={fr?'Retour à la préparation':'Back to Preparation'} cookCards={cookCards}
                   active={companionVisible}
                   doughConfigured={recipeGenerated}
                   onHasSelection={setPizzasConfirmed}
@@ -8973,7 +9004,7 @@ export default function Home() {
                   selectionDoneLabel={fillingsDoneLabel} skipLabel={fillingsSkipLabel} selectionForward={fillingsForward} selectionBackLabel={fillingsReturn?.forward?(fr?'Retour à la recette':'Back to Recipe'):undefined}
                   directSelectionReturn={!!fillingsReturn}
                   onPrepProgress={setFillingsProgress} prepContinueLabel={prepContinueLabel}
-                  onCookBack={()=>openDestination('protocol')} cookBackLabel={fr?'Retour à la préparation':'Back to Preparation'}
+                  onCookBack={()=>openDestination('protocol')} cookBackLabel={fr?'Retour à la préparation':'Back to Preparation'} cookCards={cookCards}
                   active={companionVisible}
                   doughConfigured={recipeGenerated}
                   onHasSelection={setPizzasConfirmed}

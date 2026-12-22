@@ -78,9 +78,10 @@ test('2: Baking & serving opens on the due oven step, else the step last read, e
 test('2: the last oven page goes on to the rating once every step is done, else the bake order with pizzas, else nothing',()=>{
   const c=code(guide);
   a.match(c,/if \(cookingAllDone && onRate\) \{ const rate = oneLineCta\(fr \? 'Noter cette fournée' : 'Rate this bake'\);/);
-  a.match(c,/if \(bakeOrderOnBar\) \{ const order = oneLineCta\(fr \? 'Ordre de cuisson' : 'Bake order'\);/);
+  // Round 95: the button names the page it opens, the cards page "My pizzas" / « Mes pizzas » (it read "Bake order").
+  a.match(c,/if \(bakeOrderOnBar\) \{ const order = oneLineCta\(fr \? 'Mes pizzas' : 'My pizzas'\);/);
   a.match(c,/return <>\{back\}<span \/><\/>;/);
-  for(const [lang,label] of [['en','Bake order: which pizza goes in next? →'],['fr','Ordre de cuisson : quelle pizza part ensuite ? →']]){
+  for(const [lang,label] of [['en','My pizzas →'],['fr','Mes pizzas →']]){
     const html=render(props({phase:'cooking',locale:lang,pizzasChosen:true,onNavigateToPizzaParty:()=>{}}),lang);
     a.ok(html.includes(`aria-label="${label}"`),lang);
     a.equal((html.match(/data-cook-pizzas/g)||[]).length,1,lang+': the bar holds it, not the step as well');
