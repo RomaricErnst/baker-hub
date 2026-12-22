@@ -16,6 +16,10 @@ const NB=/[\u00a0\u202f]/g;
 const LANGS=[['fr','fr-FR'],['en','en-GB']];
 // The page mounts Pizza Party in Simple's and Custom's trees (one hidden): every cards-page locator reads the visible one.
 
+/** Page errors and console errors, read at the end of each test (round 95 CI: the cards' ResizeObserver loop, WebKit). */
+const errorsOf=new WeakMap();
+test.beforeEach(({page})=>{const errors=[];errorsOf.set(page,errors);page.on('pageerror',e=>errors.push(e.message));page.on('console',m=>{if(m.type()==='error'&&/ResizeObserver/.test(m.text()))errors.push(m.text());});});
+test.afterEach(({page})=>{expect(errorsOf.get(page)).toEqual([]);});
 async function open(page,at,lang,seed){
   await page.clock.install({time:new Date(at)});
   await page.route('http://127.0.0.1:54321/**',r=>r.fulfill({status:401,contentType:'application/json',body:'{}'}));
