@@ -1,5 +1,6 @@
 // Round 61h: storage cleared → the one-time pointers seeded as seen again (bh_pointers_v1), as the config does.
 const {test,expect}=require('../../.ci-tools/node_modules/@playwright/test');
+const {HOME_RESUME,resumeToRecipe}=require('./home-entry.cjs'); // round 94: home's card (it opens the bake's step in Preparation), not "View ingredients →"
 
 // Round 13 (22 Nov 2026): the time editor plans the requested bake first, D2 continuity, a method change replans, texts.
 // B3: 4 Neapolitan pizzas, 22 °C, Nights, clock Thu 7:30pm, bake Fri 7:30pm; the calculated plan kneads Thu 8:30pm.
@@ -67,7 +68,9 @@ for(const locale of ['en','fr']){
   // 0.5 % entered over the 7:30pm plan (its knead recorded 23 h before): Start Dough Fri 4:00pm.
   const fast=Z('2026-11-27T16:00:00+08:00');
   const errors=await open(page,b3({yeastPctOverride:0.5,startTime:fast,acceptedStartTime:fast,acceptedPreparationAt:fast,activeTab:'plan'}),locale,null);
-  await page.getByRole('button',{name:/ingrédients|ingredients/i}).first().tap();
+  // Round 94: home's single "View ingredients →" card is now the bake's card, which opens its step in Preparation; this
+  // test starts from the Recipe, so it goes there.
+  await resumeToRecipe(page,30000);
   await expect(page.locator('[data-recipe-plan]:visible')).toHaveCount(1,{timeout:30000});
   await page.locator('button:visible').filter({hasText:fr?/^Recette/:/^Recipe/}).first().tap();
   // Round 64: in the navigator (the Recipe's own "Preparation · N steps →" link has the same first word).

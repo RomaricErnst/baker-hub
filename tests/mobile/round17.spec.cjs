@@ -1,5 +1,6 @@
 // Round 61h: storage cleared → the one-time pointers seeded as seen again (bh_pointers_v1), as the config does.
 const {test,expect}=require('../../.ci-tools/node_modules/@playwright/test');
+const {HOME_RESUME,resumeToRecipe}=require('./home-entry.cjs'); // round 94: home's card (it opens the bake's step in Preparation), not "View ingredients →"
 
 // Round 17 (23 Nov 2026): an entered amount gets ONE plan, built from scratch from the current inputs (yeastEntry
 // entryPlan, owner O2), whatever the route; the night line is built from the plan shown, with one night definition
@@ -49,7 +50,9 @@ for(const locale of ['en','fr']){
  test(`${locale}: finding 1 — Preparation › Adjust timing plans an entered amount as Fine-tune does (one plan, one line)`,async({page,browser})=>{
   // Route A: 0.14 % kneaded for dinner; Preparation › Adjust timing; bake Fri 11:30; Update recipe.
   const errors=await open(page,b3(),locale);
-  await page.getByRole('button',{name:/ingrédients|ingredients/i}).first().tap();
+  // Round 94: home's single "View ingredients →" card is now the bake's card; it opens the bake's step in Preparation,
+  // where "All steps" holds Adjust timing (the next line), as the old card's landing did.
+  await page.locator(HOME_RESUME).first().tap({timeout:30000});
   {const r78=page.locator('section[data-direct-step]:visible [data-all-steps]');await r78.or(page.getByRole('button',{name:/^(Adjust timing|Ajuster les horaires)$/})).first().waitFor({timeout:30000});if(!(await page.getByRole('button',{name:/^(Adjust timing|Ajuster les horaires)$/}).count()))await r78.tap();} // round 78: the summary (Adjust timing) is at the top of "All steps"
   await page.getByRole('button',{name:fr?'Ajuster les horaires':'Adjust timing',exact:true}).first().tap();
   const bake=page.getByLabel(fr?'Date et heure de cuisson':'Bake date and time');
