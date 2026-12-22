@@ -19,7 +19,8 @@ for(const locale of ['en','fr'])test(`${locale}: kitchen on its own screen, then
  await quantity.fill('4');await quantity.blur();
  await actions(page).locator('[data-bh-forward]:visible').tap();
  // Kitchen screen.
- await expect(page.getByRole('heading',{name:fr?'Quelle température là où la pâte repose ?':'How warm is it where the dough rests?'})).toBeVisible();
+ // Round 95: « À quelle température reposera la pâte ? » (it read « Quelle température là où la pâte repose ? », verbless).
+ await expect(page.getByRole('heading',{name:fr?'À quelle température reposera la pâte\u202f?':'How warm is it where the dough rests?'})).toBeVisible();
  const slider=page.getByRole('slider',{name:fr?'Température là où la pâte repose':'Temperature where the dough rests'});
  expect((await slider.boundingBox()).height).toBeGreaterThanOrEqual(44);
  // The zone track is drawn by the page, not the browser's default slider.

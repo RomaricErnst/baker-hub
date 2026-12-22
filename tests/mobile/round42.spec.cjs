@@ -248,7 +248,8 @@ for(const lang of ['en','fr']){
    await toBakeTime(page,fr);await generate(page,fr,'2026-12-05T19:00');
    await page.locator('[data-plan-cue-shop]:visible').first().tap(); // round 76: the Shopping list is the named link above Key times
    const names=page.locator('[data-names-control]:visible');
-   await expect(names).toHaveText(L(/^Names: .+ ▾$/,/^Noms : .+ ▾$/));
+   // Round 95: the control names what it sets ("Ingredient names: …" / « Noms des ingrédients : … »).
+   await expect(names).toHaveText(L(/^Where you shop: .+ ▾$/,/^Pays des courses\u202f: .+ ▾$/));
    expect((await names.boundingBox()).height).toBeGreaterThanOrEqual(44);
    await names.tap();await expect(page.locator('[data-names-options] button').first()).toBeVisible();
    await noOverflow(page);

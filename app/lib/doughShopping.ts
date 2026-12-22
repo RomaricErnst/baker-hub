@@ -20,6 +20,14 @@ interface DoughShoppingRecipe {
 }
 
 /** The name on the packet, so the baker buys the yeast the amount was computed for. */
+/** Round 95 (1): one identity per blend part. Two flours of one type (Caputo Nuvola and Manitoba Oro are both 'pizza00')
+ *  shared `dough_flour_pizza00`: one tick ticked both rows and the cups line read the first flour's grams twice. A part
+ *  whose key an earlier part already uses gets its index; every other part keeps its key, so ticks already saved match. */
+export function flourPartIds(parts: { key: string }[]): string[] {
+  const seen = new Set<string>();
+  return parts.map((part, index) => { const id = seen.has(part.key) ? `${part.key}_${index}` : part.key; seen.add(part.key); return id; });
+}
+
 export function yeastShoppingName(yeastType: string | undefined, locale: string): string {
   const fr = locale === 'fr';
   switch (yeastType) {
@@ -119,8 +127,9 @@ export function doughShoppingItems(input: {
   const starterFlour = Math.round(starterGrams / 2);
   const starterHint = starterFlour > 0 ? (fr ? `dont ${weight(starterFlour)} dans le levain` : `includes ${weight(starterFlour)} in the starter`) : undefined;
   const less = feedsListed ? starterFlour : 0;
+  const partIds = flourPartIds(recipe.flourParts ?? []);
   const flourRows: DoughShoppingItem[] = recipe.flourParts?.length
-      ? recipe.flourParts.map((part, index) => ({ tickKey: `dough_flour_${part.key}`, name: fr ? part.nameFr : part.name, amount: weight(part.grams - (index === 0 ? less : 0)) }))
+      ? recipe.flourParts.map((part, index) => ({ tickKey: `dough_flour_${partIds[index]}`, name: fr ? part.nameFr : part.name, amount: weight(part.grams - (index === 0 ? less : 0)) }))
       : [{ tickKey: 'dough_0', name: flourName, amount: weight(recipe.flour - less) }];
   if (starterHint && !feedsListed && flourRows[0]) flourRows[0] = { ...flourRows[0], hint: starterHint };
   const items: DoughShoppingItem[] = [
@@ -186,7 +195,8 @@ export function doughShoppingItems(input: {
     if (item.kind === 'oil') return ['oil', oilG];
     if (item.tickKey === 'dough_milk') return ['milk', enrichment?.milk ?? 0];
     if (item.tickKey === 'dough_0') return ['flour', recipe.flour - less];
-    const part = recipe.flourParts?.findIndex(p => item.tickKey === `dough_flour_${p.key}`) ?? -1;
+    // Each flour row reads its own grams (round 95: the lookup by type found the first of two flours of one type).
+    const part = partIds.findIndex(id => item.tickKey === `dough_flour_${id}`);
     if (part >= 0) return ['flour', recipe.flourParts![part].grams - (part === 0 ? less : 0)];
     return null;
   };

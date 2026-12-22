@@ -43,6 +43,8 @@ interface PizzaPartyProps extends CompletionActions {
   /** The cooking screen's way back, in the standard bottom bar (round 23). */
   onCookBack?: () => void;
   cookBackLabel?: string;
+  /** Round 95: the cooking cards' quiet links, the bake's day and the way to choose the rest of a partial menu. */
+  cookCards?: { onCookingGuide?: () => void; onPrepareFillings?: () => void; prepareLabel?: string; onChoosePizzas?: () => void; whenLabel?: string };
   recipeIngredients?: Array<{ name: string; amount: string }>;
   onSelectionBack?:()=>void;
   onBackToRecipe?:()=>void;
@@ -80,7 +82,7 @@ function pillToTab(pill: Pill): Tab {
   return 'pick';
 }
 
-export default function PizzaParty({onCookBack, cookBackLabel, countKnown=true, tallyInBar=false, onAddBalls, locale, maestroContext, kitchenTemp, prefermentType, bakeTime, preheatLeadMin, numItems, styleKey: initialStyleKey, t, activeTab, onTabChange, doughConfigured, onHasSelection, bakeEventId, initialQtys, onQtysSnapshot, getQtysRef, onGoToMyDough, ovenType, onEnsureBakeEvent, onSave, onShare, sessionSaved, onRepeat, resultNotes, onResultNotesChange, saveKind, onBakedQtysChange, onFinishBake, bakedQtys, restoreToken, recipeIngredients,onSelectionBack,onBackToRecipe, shoppingBackLabel,onSelectionDone,selectionDoneLabel, selectionBackLabel,selectionForward,skipLabel,directSelectionReturn=false,prepContinueLabel,onPrepProgress,active=true,storagePrefix="bh",baseReady=false }: PizzaPartyProps) {
+export default function PizzaParty({onCookBack, cookBackLabel, cookCards, countKnown=true, tallyInBar=false, onAddBalls, locale, maestroContext, kitchenTemp, prefermentType, bakeTime, preheatLeadMin, numItems, styleKey: initialStyleKey, t, activeTab, onTabChange, doughConfigured, onHasSelection, bakeEventId, initialQtys, onQtysSnapshot, getQtysRef, onGoToMyDough, ovenType, onEnsureBakeEvent, onSave, onShare, sessionSaved, onRepeat, resultNotes, onResultNotesChange, saveKind, onBakedQtysChange, onFinishBake, bakedQtys, restoreToken, recipeIngredients,onSelectionBack,onBackToRecipe, shoppingBackLabel,onSelectionDone,selectionDoneLabel, selectionBackLabel,selectionForward,skipLabel,directSelectionReturn=false,prepContinueLabel,onPrepProgress,active=true,storagePrefix="bh",baseReady=false }: PizzaPartyProps) {
   // initialQtys ne sert qu'au tout premier montage : un useState ne relit pas
   // sa valeur initiale. A la reprise d'une session, les pizzas etaient bien
   // dans l'etat de la page — donc dans le resume — mais le selecteur gardait
@@ -236,7 +238,7 @@ export default function PizzaParty({onCookBack, cookBackLabel, countKnown=true, 
           onRepeat={onRepeat} resultNotes={resultNotes} onResultNotesChange={onResultNotesChange} saveKind={saveKind}
           onBakedQtysChange={onBakedQtysChange} onFinishBake={onFinishBake}
           initialDoneCounts={bakedQtys}
-          onBack={onCookBack} backLabel={cookBackLabel}
+          onBack={onCookBack} backLabel={cookBackLabel} {...cookCards}
         />
       )}
     </div>

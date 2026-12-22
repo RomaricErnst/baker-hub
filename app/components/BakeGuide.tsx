@@ -146,7 +146,7 @@ interface BakeGuideProps extends WaterSettingsProps, CompletionActions {
     /** Round 70 (A): the guide is a preview (its first step not due yet, nothing ticked). */
     preview?: boolean;
     /** Round 46 (D3): the marked step is something to do (a wait is not); the next thing to do after now. */
-    action?: boolean; nextAction?: { title: string; at: number; exact?: boolean } | null;
+    action?: boolean; nextAction?: { title: string; at: number; exact?: boolean; cooking?: boolean } | null;
     /** Round 55: when each ticked step was ticked, by its planned time (an early take-out says "out since 5:40pm"). */
     tickedAt?: Record<string, number>;
     /** Round 78: the green line's time on the step being read in Preparation (null: none), so the bar never says "Next"
@@ -2465,8 +2465,9 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
     // the pizzas' bake order ("Which pizza goes in next?") for a party with pizzas chosen, else nothing.
     if (cookingAllDone && onRate) { const rate = oneLineCta(fr ? 'Noter cette fournée' : 'Rate this bake');
       return <>{back}<button type="button" data-guide-next data-guide-rate className={rate.className} aria-label={rate['aria-label']} onClick={onRate} style={{ ...NEXT_CTA, minHeight: 48 }}>{rate.children}</button></>; }
-    if (bakeOrderOnBar) { const order = oneLineCta(fr ? 'Ordre de cuisson' : 'Bake order');
-      return <>{back}<button type="button" data-cook-pizzas className={order.className} aria-label={fr ? 'Ordre de cuisson : quelle pizza part ensuite ? →' : 'Bake order: which pizza goes in next? →'} onClick={onNavigateToPizzaParty} style={{ ...NEXT_CTA, minHeight: 48 }}>{order.children}</button></>; }
+    // Round 95: the forward button names its destination, the cards page "My pizzas" (it read "Bake order").
+    if (bakeOrderOnBar) { const order = oneLineCta(fr ? 'Mes pizzas' : 'My pizzas');
+      return <>{back}<button type="button" data-cook-pizzas className={order.className} aria-label={order['aria-label']} onClick={onNavigateToPizzaParty} style={{ ...NEXT_CTA, minHeight: 48 }}>{order.children}</button></>; }
     return <>{back}<span /></>;
   };
   const allStepsSheet = directOn && active && sheetOpen ? <AllStepsSheet fr={l === 'fr'} locale={l} rows={sheetRows()} reading={readStep} due={duePage} dueNow={duePageNow}
