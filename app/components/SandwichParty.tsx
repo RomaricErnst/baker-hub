@@ -14,7 +14,8 @@ import CompanionSteps from './CompanionSteps';
 import BottomActions from './BottomActions';
 import { breadCompanionLabel } from '../lib/companionLabels';
 import { BREAD_STYLES } from '../data';
-import { displayWeight, displaySaltWeight, weightUnits, type UnitSystem } from '../utils/units';
+import { displayWeight, displaySaltWeight, weightUnits, shoppingPlace, type UnitSystem } from '../utils/units';
+import { localIngredientName } from '../lib/countryIngredients';
 
 type Recipe = typeof SANDWICH_RECIPES[number];
 type Translation = {fr:string; en:string};
@@ -118,6 +119,10 @@ export default function SandwichParty({units='metric',onSave,onShare,sessionSave
   const ingredientsFor = (recipe:Recipe) => effectiveIngredients(recipe,snapshot.ingredientOverrides?.[recipe.id]);
   const ingredient = (id:string) => SANDWICH_INGREDIENTS[id];
   const ingredientName = (id:string) => ingredient(id) ? tr(ingredient(id).name) : id;
+  // Round 96: the shopping list names a filling as the chosen country's shelf does ("Arugula", "Eggplant").
+  const [shopPlace,setShopPlace]=useState('international');
+  useEffect(()=>{const sync=()=>setShopPlace(shoppingPlace());sync();window.addEventListener('bh-shopping-location',sync);return ()=>window.removeEventListener('bh-shopping-location',sync);},[]);
+  const shopIngredientName = (id:string) => localIngredientName(`meal:${id}`,shopPlace,isFr?'fr':'en') ?? ingredientName(id);
   const kcal = (recipe:Recipe) => estimatedSandwichKcal(recipe,snapshot.ingredientOverrides?.[recipe.id]);
   const lighter = (recipe:Recipe) => isLighterSandwich(recipe,snapshot.ingredientOverrides?.[recipe.id]);
   const stepsFor = (recipe:Recipe) => effectiveSandwichSteps(recipe,snapshot.ingredientOverrides?.[recipe.id]);
@@ -255,7 +260,7 @@ export default function SandwichParty({units='metric',onSave,onShare,sessionSave
           {breadIngredients.filter(item=>item.id!=='water').map(item=><label key={item.id} className={styles.check}><input type="checkbox" checked={!!snapshot.shopTicks[`dough:${item.id}:${item.grams}`]} onChange={event=>update({shopTicks:{...snapshot.shopTicks,[`dough:${item.id}:${item.grams}`]:event.target.checked}})}/><span className={snapshot.shopTicks[`dough:${item.id}:${item.grams}`]?styles.checked:''}>{item.id==='yeast'?<DoughYeastName name={item.name} isFr={isFr}/>:item.name}{item.note&&<small data-shop-note style={{display:'block',fontSize:13,color:'var(--smoke)'}}>{item.note}</small>}</span><strong className={styles.checkAmount}>{amountText(item.grams,item.id==='salt'&&item.vol?'salt-vol':item.id)}{item.vol&&<span data-shop-vol style={{display:'block',fontSize:13,fontWeight:400,color:'var(--smoke)'}}>{item.vol}</span>}</strong></label>)}
         </div>}
         {total>0&&<div className={styles.panelHeading}><h3>{t('Pour les garnitures','For the fillings')}</h3></div>}
-        {shopping.map(({ingredientId:id,grams,key})=><label key={id} className={styles.check}><input type="checkbox" checked={!!snapshot.shopTicks[key]} onChange={event=>update({shopTicks:{...snapshot.shopTicks,[key]:event.target.checked}})}/><span className={snapshot.shopTicks[key]?styles.checked:''}>{id==='chicken'?ingredientName('chicken_raw'):ingredientName(id)}{id==='mozzarella'&&<small style={{display:'block',fontSize:13,lineHeight:1.4}}>{drainedWeightShoppingNote[isFr?'fr':'en']}</small>}{id==='chicken'&&<small style={{display:'block',fontSize:13,lineHeight:1.4}}>{t(`Achat estimé pour ${amountText(grams)} cuits. Le rendement varie. Ou achetez ${amountText(grams)} déjà cuits.`,`Estimated purchase for ${amountText(grams)} cooked. Yield varies. Or buy ${amountText(grams)} already cooked.`)}</small>}</span><strong className={styles.checkAmount}>{id==='chicken'?'≈ ':''}{amountText(id==='chicken'?estimateRawChickenPurchase(grams):grams)}</strong></label>)}
+        {shopping.map(({ingredientId:id,grams,key})=><label key={id} className={styles.check}><input type="checkbox" checked={!!snapshot.shopTicks[key]} onChange={event=>update({shopTicks:{...snapshot.shopTicks,[key]:event.target.checked}})}/><span className={snapshot.shopTicks[key]?styles.checked:''}>{id==='chicken'?shopIngredientName('chicken_raw'):shopIngredientName(id)}{id==='mozzarella'&&<small style={{display:'block',fontSize:13,lineHeight:1.4}}>{drainedWeightShoppingNote[isFr?'fr':'en']}</small>}{id==='chicken'&&<small style={{display:'block',fontSize:13,lineHeight:1.4}}>{t(`Achat estimé pour ${amountText(grams)} cuits. Le rendement varie. Ou achetez ${amountText(grams)} déjà cuits.`,`Estimated purchase for ${amountText(grams)} cooked. Yield varies. Or buy ${amountText(grams)} already cooked.`)}</small>}</span><strong className={styles.checkAmount}>{id==='chicken'?'≈ ':''}{amountText(id==='chicken'?estimateRawChickenPurchase(grams):grams)}</strong></label>)}
         {onBackToRecipe ? active&&<BottomActions>
           <button type="button" className="bh-back-action" onClick={onBackToRecipe}><BackLabel text={backLabel??t('Retour à la recette','Back to Recipe')}/></button>
           <button type="button" className={`${button} ${styles.wide}`} style={{margin:0,width:'auto',flex:1}} onClick={()=>go('prep')}>{doughConfigured?t('Préparation','Preparation'):t('Terminer mes choix','Finish my choices')} →</button>
