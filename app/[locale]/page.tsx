@@ -1238,7 +1238,10 @@ export default function Home() {
   /** Bumped by "Start now": Preparation opens the Start Dough step (round 26, B1.2). */
   const [openMixRequest,setOpenMixRequest]=useState(0);
   /** Round 69 (01): Preparation or Baking & serving opens the step planned nearest this time (a home row's step). */
-  const [guideOpenAt,setGuideOpenAt]=useState<{at:number;n:number}|null>(null);
+  // `section`: the section the request opened (a home row's step). Round 96 (CI, iphone-webkit-390): on a slow phone the
+  // guide could mount after the baker had left that section, and the request, still unserved, was served when another
+  // section opened later (Cuisson & service went back to Preparation's « Pétrir la pâte »). Leaving the section voids it.
+  const [guideOpenAt,setGuideOpenAt]=useState<{at:number;n:number;section?:BakeDestination}|null>(null);
   const [prepEntry,setPrepEntry]=useState(0);
   const [executionClock,setExecutionClock]=useState(()=>Date.now());
   useEffect(()=>{const refresh=()=>setExecutionClock(Date.now());const visible=()=>{if(document.visibilityState==='visible')refresh();};const timer=setInterval(refresh,30000);window.addEventListener('focus',refresh);document.addEventListener('visibilitychange',visible);return()=>{clearInterval(timer);window.removeEventListener('focus',refresh);document.removeEventListener('visibilitychange',visible);};},[]);
@@ -3693,6 +3696,8 @@ export default function Home() {
   // A resumed bake opens on the section of the step the bar names (header and page agree: a take-out at the
   // preheat is a Preparation step), once the guide has said which step that is (18 Nov 2026 retention round 4).
   const resumeSectionPending=useRef(false);
+  // Round 96: a home row's request belongs to the section it opened; leaving that section voids it (see `guideOpenAt`).
+  useEffect(()=>{if(guideOpenAt?.section&&destination!==guideOpenAt.section)setGuideOpenAt(null);},[destination]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(()=>{
     if(!resumeSectionPending.current||!guideClock||guideClock.kind!=='now')return;
     resumeSectionPending.current=false;
@@ -3723,7 +3728,7 @@ export default function Home() {
     // Round 69 (01): the row's own step opens (the step planned nearest its time, in its section), whatever it is.
     const rowStepPhase=named&&plan?[...plan.steps].sort((a,b)=>Math.abs(a.at-namedAt)-Math.abs(b.at-namedAt))[0]?.phase:undefined;
     if(named){
-      setGuideOpenAt({at:namedAt,n:Date.now()});
+      setGuideOpenAt({at:namedAt,n:Date.now(),...(rowStepPhase?{section:rowStepPhase==='cooking'?'service':'protocol'}:{})});
       if(rowStepPhase==='cooking'){if(destination!=='service'){setServiceView('dough');openDestination('service');}return;}
       if(rowStepPhase){if(destination!=='protocol'){setProtocolView('dough');openDestination('protocol');}return;}
     }

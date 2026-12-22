@@ -29,7 +29,9 @@ test('01: a named task lands on its opened step; the navigator keeps the overvie
   a.match(hook,/if\(interacted\|\|performance\.now\(\)>until\)return;/); // any reader input ends the hold
   const page=read('app/[locale]/page.tsx');
   a.match(page,/rowOpensStep\.current = row\.current \? false : row\.at; landOnOpenStep\(\);/); // round 94: the time homeTarget names with the label
-  a.match(page,/setGuideOpenAt\(\{at:namedAt,n:Date\.now\(\)\}\)/);
+  // Round 96: the request carries the section it opened, and leaving that section voids it.
+  a.match(page,/setGuideOpenAt\(\{at:namedAt,n:Date\.now\(\),\.\.\.\(rowStepPhase\?\{section:/);
+  a.match(page,/if\(guideOpenAt\?\.section&&destination!==guideOpenAt\.section\)setGuideOpenAt\(null\)/);
   a.match(page,/openAtRequest=\{guideOpenAt\?\?undefined\}/);
   a.equal((page.match(/landOnOpenStep\(\);/g)||[]).length,3); // home row, Start now (two status cards)
   const guide=read('app/components/BakeGuide.tsx');
