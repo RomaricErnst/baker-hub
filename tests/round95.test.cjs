@@ -127,8 +127,8 @@ test('B: French wording: the kitchen question, the names control and its one lin
   const page=read('app/[locale]/page.tsx');
   a.match(page,/\{fr\?'À quelle température reposera la pâte\\u202f\?':'How warm is it where the dough rests\?'\}/);
   const sel=read('app/components/ToppingSelector.tsx');
-  a.match(sel,/`Noms des ingrédients\$\{NNBSP\}: \$\{currentLocationLabel\} ▾` : `Ingredient names: \$\{currentLocationLabel\} ▾`/);
-  a.match(sel,/'Adapte les noms aux produits vendus dans ce pays\.' : 'Matches names to products sold in this country\.'/);
+  a.match(sel,/`Pays des courses\$\{NNBSP\}: \$\{currentLocationLabel\} ▾` : `Shopping country: \$\{currentLocationLabel\} ▾`/);
+  a.match(sel,/'Adapte les noms, marques et magasins à ce pays\.' : 'Adapts names, brands and shops to this country\.'/);
   a.match(sel,/const NNBSP = '\\u202f';/);
   a.doesNotMatch(sel,/`Noms : \$\{currentLocationLabel\}/);
 });

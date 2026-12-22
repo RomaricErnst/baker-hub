@@ -999,7 +999,7 @@ export function IngredientShoppingHelp({item,location,locale,onLocationChange,on
   return <section aria-label={item.name[l] || item.name.en} style={{padding:'16px 12px',fontFamily:'var(--font-ui)'}}>
     <button type="button" autoFocus onClick={onBack} style={SECONDARY_CTA}>{l === 'fr' ? 'Retour aux courses' : 'Back to Shopping list'}</button>
     <h1 style={{fontFamily:'Georgia,serif',fontSize:30}}>{item.name[l] || item.name.en}</h1>
-    <label style={{display:'grid',gap:8,marginBottom:24}}>{l === 'fr' ? 'Noms des ingrédients pour :' : 'Ingredient names for:'}
+    <label style={{display:'grid',gap:8,marginBottom:24}}>{l === 'fr' ? 'Pays des courses :' : 'Shopping country:'}
       <select value={location} onChange={event=>onLocationChange(event.target.value)} style={{minHeight:44,padding:10,border:'1px solid var(--border)',borderRadius:10,background:'var(--cream)'}}>
         {LOCATIONS.map(loc=><option key={loc.key} value={loc.key}>{l === 'fr' ? loc.labelFr : loc.label}</option>)}
       </select>
@@ -1300,16 +1300,16 @@ function ShoppingList({ qtys, locale, numItems, styleKey, recipeIngredients: rec
       <div style={{margin:'8px 0 0',display:'flex',alignItems:'center',justifyContent:'space-between',flexWrap:'wrap',gap:8}}>
         <h1 className="bh-page-title" style={{margin:0}}>{l === 'fr' ? 'Liste de courses' : 'Shopping list'}</h1>
         {/* Round 42 (8): the ingredient names are a header control. */}
-        <button type="button" data-names-control aria-expanded={showLocationPicker} aria-label={l === 'fr' ? `Noms des ingrédients${NNBSP}: ${currentLocationLabel}` : `Ingredient names: ${currentLocationLabel}`} onClick={() => setShowLocationPicker(v => !v)}
+        <button type="button" data-names-control aria-expanded={showLocationPicker} aria-label={l === 'fr' ? `Pays des courses${NNBSP}: ${currentLocationLabel}` : `Shopping country: ${currentLocationLabel}`} onClick={() => setShowLocationPicker(v => !v)}
           style={{ marginLeft: 'auto', fontSize: 14, minHeight: 44, color: 'var(--char)', background: showLocationPicker ? 'var(--cream)' : 'transparent', border: showLocationPicker ? '1.5px solid var(--terra)' : '1px solid var(--border)', borderRadius: 20, padding: '0 10px', cursor: 'pointer', whiteSpace: 'nowrap' }}>
-          {/* Round 95 (10 px sides: « Noms des ingrédients : International ▾ » stays one line at 320 px with WebKit's margin) */}
+          {/* Round 95 (10 px sides: « Pays des courses : International ▾ » stays one line at 320 px with WebKit's margin) */}
           {/* Round 95: the label names what it sets ("Noms : Singapour" left its purpose unclear). */}
-          {l === 'fr' ? `Noms des ingrédients${NNBSP}: ${currentLocationLabel} ▾` : `Ingredient names: ${currentLocationLabel} ▾`}
+          {l === 'fr' ? `Pays des courses${NNBSP}: ${currentLocationLabel} ▾` : `Shopping country: ${currentLocationLabel} ▾`}
         </button>
       </div>
       {showLocationPicker && (
         <div data-names-options style={{ marginTop: '8px', display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
-          <p data-names-help style={{ flexBasis: '100%', margin: '0 0 2px', fontSize: 14, color: 'var(--ash)' }}>{l === 'fr' ? 'Adapte les noms aux produits vendus dans ce pays.' : 'Matches names to products sold in this country.'}</p>
+          <p data-names-help style={{ flexBasis: '100%', margin: '0 0 2px', fontSize: 14, color: 'var(--ash)' }}>{l === 'fr' ? 'Adapte les noms, marques et magasins à ce pays.' : 'Adapts names, brands and shops to this country.'}</p>
           {LOCATIONS.map(loc => (
             <button key={loc.key} type="button" aria-pressed={shoppingLocation === loc.key} onClick={() => setLocation(loc.key)}
               style={{ fontSize: 14, minHeight: 44, padding: '0 14px', borderRadius: 20, cursor: 'pointer', whiteSpace: 'nowrap',

@@ -184,15 +184,15 @@ for(const [lang,locale] of LANGS) test.describe(lang,()=>{
       const name=await grid.nth(i).locator('[data-card-name]').boundingBox();expect(name.y+name.height).toBeLessThanOrEqual(b.y+b.height+0.5);}
   });
 
-  test('B: the shopping names control: "Noms des ingrédients : …", one line inside the selector',async({page})=>{
+  test('B: the shopping names control: "Pays des courses : …" (owner, 22 Dec), one line inside the selector',async({page})=>{
     await open(page,SGT('2026-12-17T10:30'),lang,{...r72,bh_pointers_v1:'all'});
     await resumeToRecipe(page);
     await section(page,/Liste de courses|Shopping/);
     const control=page.locator('[data-names-control]');
-    await expect(control).toHaveText(fr?/^Noms des ingrédients\u202f: \S.* ▾$/:/^Ingredient names: \S.* ▾$/);
+    await expect(control).toHaveText(fr?/^Pays des courses\u202f: \S.* ▾$/:/^Shopping country: \S.* ▾$/);
     const box=await control.boundingBox();expect(box.height).toBeLessThan(50); // one line, 44 px target
     await control.tap();
-    await expect(page.locator('[data-names-help]')).toHaveText(fr?'Adapte les noms aux produits vendus dans ce pays.':'Matches names to products sold in this country.');
+    await expect(page.locator('[data-names-help]')).toHaveText(fr?'Adapte les noms, marques et magasins à ce pays.':'Adapts names, brands and shops to this country.');
   });
 
   test('4: busy times that push the bake to tomorrow are named in the "too late" line',async({page})=>{

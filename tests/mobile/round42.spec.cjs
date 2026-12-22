@@ -249,7 +249,7 @@ for(const lang of ['en','fr']){
    await page.locator('[data-plan-cue-shop]:visible').first().tap(); // round 76: the Shopping list is the named link above Key times
    const names=page.locator('[data-names-control]:visible');
    // Round 95: the control names what it sets ("Ingredient names: …" / « Noms des ingrédients : … »).
-   await expect(names).toHaveText(L(/^Ingredient names: .+ ▾$/,/^Noms des ingrédients\u202f: .+ ▾$/));
+   await expect(names).toHaveText(L(/^Shopping country: .+ ▾$/,/^Pays des courses\u202f: .+ ▾$/));
    expect((await names.boundingBox()).height).toBeGreaterThanOrEqual(44);
    await names.tap();await expect(page.locator('[data-names-options] button').first()).toBeVisible();
    await noOverflow(page);
