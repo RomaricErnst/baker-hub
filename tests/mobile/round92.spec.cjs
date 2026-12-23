@@ -9,7 +9,7 @@ const fs=require('node:fs'),path=require('node:path');
 // judging the plan it replaces ("The plan needs another available time", "…in the past", "Fermentation too long").
 // "Use this plan" saves the card's plan (poolish Mon 7:00am, bake Tue 7:30pm) and the editor then shows it; "Back"
 // keeps the old plan and returns to Preparation. (2) Preparation's overdue poolish, Start Dough and starter feed carry
-// "Not yet" beside "Different time?", one line, which opens the Recipe's own "Not yet · Update plan" flow.
+// "Not yet" beside "Different time?", one line, which opens the Recipe's own "Not yet" answer (round 104: one card in place).
 // EN/FR, 320 and 390.
 test.use({serviceWorkers:'block',timezoneId:'Asia/Singapore'});
 const SGT=s=>Date.parse(s+'+08:00');
@@ -104,7 +104,9 @@ for(const lang of ['en','fr']){
   const notYet=await notYetLine(page);
   await shot(page,`after-preparation-poolish-${lang}`);
   await notYet.tap();
+  // Round 104: Preparation's "Not yet" shows one card in place (the same region name), not the Adjust timing page.
   await expect(card(page)).toHaveCount(1,{timeout:20000});
+  await expect(card(page)).toHaveAttribute('data-rescue',/same|moved|none/);
   await expect(stale(page)).toHaveCount(0);
   await card(page).getByRole('button',{name:L('Back','Retour'),exact:true}).tap();
   // Back where Adjust timing was opened, the old plan intact (its question still asked), nothing recorded.
@@ -120,7 +122,7 @@ for(const lang of ['en','fr']){
   expect(planOf(await stored(page))).toEqual(before);
  });
 
- test(`${lang}: an overdue Start Dough carries "Not yet", which re-times through Adjust timing`,async({page})=>{
+ test(`${lang}: an overdue Start Dough carries "Not yet", which answers in place (round 104)`,async({page})=>{
   // The same bake as a direct dough: Start Dough Mon 7:00am, missed, clock Mon 7:20am (late, before its next step).
   await install(page,journal(reviewer({prefermentType:'none',prefOffsetH:0,acceptedPreparationAt:MIX})),SGT('2026-12-21T07:20'));
   await home(page,lang);await resume(page,lang);
@@ -129,7 +131,9 @@ for(const lang of ['en','fr']){
   const notYet=await notYetLine(page);
   await shot(page,`after-preparation-mix-${lang}`);
   await notYet.tap();
-  await expect(page.getByText(L(/When will the first pizza go into the oven\?/,/Quand enfourner la première pizza/))).toBeVisible({timeout:20000});
+  // Round 104: "Not yet" answers in place with one card (it opened the bake-time question): no setup page, nothing recorded.
+  await expect(page.locator('[data-rescue]').filter({visible:true})).toHaveCount(1,{timeout:20000});
+  await expect(page.getByText(L(/When will the first pizza go into the oven\?/,/Quand enfourner la première pizza/)).filter({visible:true})).toHaveCount(0);
   await expect(stale(page)).toHaveCount(0);
   expect(planOf(await stored(page))).toEqual(before);
  });

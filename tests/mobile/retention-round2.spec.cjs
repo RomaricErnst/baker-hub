@@ -161,12 +161,16 @@ test.describe('two bakes',()=>{
   await open(page,{at:new Date('2026-11-21T17:30:00Z'),tz:'Europe/Paris',locale:'fr-FR',path:'/fr',storage});
   const rows=page.locator('[data-live-bake]');
   await expect(rows).toHaveCount(2);
-  await expect(rows.nth(0)).toHaveAttribute('data-live-bake','baguettes');
-  // Round 94: the baguettes' mix is more than 15 minutes late and unrecorded, so their card asks (as Preparation does).
-  await expect(rows.nth(0)).toContainText('Avez-vous pétri la pâte');
-  // Round 94: the second bake's row names its step (read from its saved plan, as the guide would) and the bake.
-  await expect(rows.nth(1)).toContainText('Pain de campagne');
-  await rows.nth(0).tap();
+  // Round 104 (owner decision): Home asks about an unrecorded mix until the next action is due (it stopped at the next
+  // step's time, a wait included), so the campagne, mixed at 12h30 on the plan and never recorded, asks too and, being
+  // the older question, comes first. The baguettes' row still asks (round 94).
+  await expect(rows.nth(0)).toHaveAttribute('data-live-bake','campagne');
+  await expect(rows.nth(0)).toContainText('Pain de campagne');
+  const baguettes=page.locator('[data-live-bake="baguettes"]');
+  // As the second row it asks in the row's short form (« Pâte pétrie ? »).
+  await expect(baguettes).toHaveAttribute('data-live-ask','mix');
+  await expect(baguettes).toContainText('Pâte pétrie');
+  await baguettes.tap();
   // "Oui, le …" / "Déjà fait" on the mixing question records the mix even with the poolish noted a few seconds later.
   await page.locator('.bh-bake-navigator-trigger').tap();
   await page.getByRole('navigation',{name:'Votre fournée',exact:true}).getByRole('button').filter({has:page.getByText('Recette',{exact:true})}).tap();

@@ -8429,7 +8429,9 @@ function FermentedSchedulePicker({ onPlanSearchingChange, starterLocationAnswere
   useEffect(()=>{if(!replanRequested)return;const timer=setInterval(()=>setRestartRevision(v=>v+1),30000);return()=>clearInterval(timer);},[replanRequested]);
   const restartOptions=useMemo(()=>{
     if(!replanRequested||execution||isSourdough||!eatTimeSet)return [];
-    const methods=['biga','poolish','none'] as const;
+    // Round 104: Simple offers no preferment the baker does not have (no Biga/Poolish for a baker who never chose one).
+    const allMethods=['biga','poolish','none'] as const;
+    const methods=mode==='simple'?allMethods.filter(method=>method==='none'||method===prefermentType):allMethods;
     const results=methods.flatMap(method=>{
       const modes=method==='poolish'?[true,false]:method==='biga'?bigaModes():[false];
       const choices=modes.map(inFridge=>{
@@ -8447,7 +8449,7 @@ function FermentedSchedulePicker({ onPlanSearchingChange, starterLocationAnswere
     });
     return results.sort((a,b)=>Number(b.method===prefermentType)-Number(a.method===prefermentType)||Number(b.targetFit)-Number(a.targetFit));
   // Re-run only on inputs that affect a whole-plan solve, never on proposal selection.
-  },[restartRevision,replanRequested,execution,isSourdough,eatTimeSet,bigaStorage,+pendingEatTime,JSON.stringify(repairBlocks),kitchenTemp,fridgeTemp,styleKey,mixerType,numItems,mixingBatches,flourStrength,preheatMin,exitLeadMin,preheatExtraMin,prefermentType,targetDoughTemp,prefermentFlourPct,doughMassG,hydrationPct,flourTempC,poolishPeakAtMix,planLadder]);
+  },[restartRevision,replanRequested,execution,isSourdough,eatTimeSet,bigaStorage,+pendingEatTime,JSON.stringify(repairBlocks),kitchenTemp,fridgeTemp,styleKey,mixerType,numItems,mixingBatches,flourStrength,preheatMin,exitLeadMin,preheatExtraMin,prefermentType,targetDoughTemp,prefermentFlourPct,doughMassG,hydrationPct,flourTempC,poolishPeakAtMix,planLadder,mode]);
   // Round 37 (8): after "Not yet · Update plan" with no plan at this bake there is one state: the sheet's sentence and
   // its later bake. No "Updated plan" card saying no plan was found under it, and no stale Start Dough below.
   const replanNoPlan=replanRequested&&!execution&&!isSourdough&&restartOptions.length===0;

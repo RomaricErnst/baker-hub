@@ -36,7 +36,7 @@ test('01: a named task lands on its opened step; the navigator keeps the overvie
   a.match(page,/openDestination\(section,\{way:named\?'home':'resume',\.\.\.\(named\?\{at:namedRow\.at,label:namedRow\.label\}:\{\}\)\}\);/);
   a.match(page,/if\(guideArrival&&destination!==\(guideArrival\.section==='cooking'\?'service':'protocol'\)\)setGuideArrival\(null\);/);
   a.match(page,/arrival=\{guideArrival\} onArrived=\{arrived\}/);
-  a.equal((page.match(/landOnOpenStep\(\);/g)||[]).length,3); // home row, Start now (two status cards)
+  a.equal((page.match(/landOnOpenStep\(\);/g)||[]).length,4); // home row, Start now (two status cards); round 104: the "Not yet" card's Start now
   const guide=read('app/components/BakeGuide.tsx');
   a.match(guide,/if \(pageArrival && directOn && pageArrival\.section !== phase\) \{ seenArrival\.current = pageArrival\.n;/);
 });

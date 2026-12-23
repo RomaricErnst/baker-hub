@@ -49,7 +49,11 @@ test('missedMixStep: a mix late by more than 15 min, unticked, while the clock i
  assert.equal(G.missedMixStep(steps,NOW+15*60000),null);
  assert.equal(G.missedMixStep(steps,NOW+16*60000).step,1);
  assert.equal(G.missedMixStep(steps,NOW+39*60000).step,1);
- assert.equal(G.missedMixStep(steps,NOW+40*60000),null);   // the rise's time has come: the clock is on it (as Preparation)
+ // Round 104 (owner decision): the rise's time (a wait) no longer ends the question; the next action, a fold included, does.
+ assert.equal(G.missedMixStep(steps,NOW+40*60000).step,1);
+ assert.equal(G.missedMixStep(steps,NOW+149*60000).step,1);
+ assert.equal(G.missedMixStep(steps,NOW+60*60000,undefined,[NOW+75*60000]).step,1);
+ assert.equal(G.missedMixStep(steps,NOW+75*60000,undefined,[NOW+75*60000]),null);
  assert.equal(G.missedMixStep(steps,NOW+150*60000),null);
  assert.equal(G.missedMixStep(steps.map(s=>s.step===1?{...s,done:true}:s),NOW+30*60000),null);
  assert.equal(G.missedMixStep(steps.map(s=>s.step===2?{...s,done:true}:s),NOW+30*60000),null);

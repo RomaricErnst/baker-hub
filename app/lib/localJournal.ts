@@ -346,11 +346,13 @@ export function homeTarget(entry: JournalEntry, plan: { steps: readonly (ClockSt
   const row = rowStep(steps, now);
   const asked = row?.asks ? steps.find(s => s.step === row.step) : undefined;
   if (asked) return { at: asked.at, label: name(asked), current: true, ask: row!.asks };
-  const mix = mixRecorded(entry.session) ? null : missedMixStep(steps, now);
+  // Round 104: asked until answered or the next action is due, a fold included; a ticked fold is an answer.
+  const pendingFolds = homeFolds(entry, plan, locale), plannedFolds = plan.folds?.length ?? pendingFolds.length;
+  const mix = mixRecorded(entry.session) || pendingFolds.length < plannedFolds ? null : missedMixStep(steps, now, undefined, pendingFolds.map(f => f.at));
   const mixStep = mix ? steps.find(s => s.step === mix.step) : undefined;
   if (mixStep) return { at: mixStep.at, label: name(mixStep), current: true, ask: 'mix' };
   const isAction = (s: ClockStep) => !!s.action || s.phase === 'cooking';
-  const folds = homeFolds(entry, plan, locale);
+  const folds = pendingFolds;
   const mark = clockMark(steps, now);
   const marked = mark ? steps.find(s => s.step === mark.step) : undefined;
   if (mark?.kind === 'now' && marked && isAction(marked) && !marked.done && marked.at <= now) return { at: marked.at, label: name(marked), current: true };

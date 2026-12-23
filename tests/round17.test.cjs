@@ -114,7 +114,7 @@ test('findings 1, 2, 4: one plan from the current inputs, ranked by night weight
 });
 
 test('finding 1: the page builds every schedule with the shape of the plan the picker applies; the line reads the plan on screen', () => {
-  assert.match(page, /const plan = cachedEntryPlan\(effectiveYeastOverride, o\);\n    return plan \? plan\.shape : entryPlanShape\(effectiveYeastOverride, o\);/);
+  assert.match(page, /const plan = cachedEntryPlan\(effectiveYeastOverride, o\);\n\s+return plan \? plan\.shape : entryPlanShape\(effectiveYeastOverride, o\);/ /* round 103: the same derivation, now inside resolveEntryShape (read only when no accepted shape holds) */);
   assert.match(page, /return cachedEntryPlan\(effectiveYeastOverride, o\)\?\.timing \?\? entryTiming/);
   assert.match(page, /const screenNightSteps = useMemo\(\(\) => schedule \? nightHandsOn\(/);
   assert.doesNotMatch(page, /entryNightAllowedIds|nightAllowed/);
