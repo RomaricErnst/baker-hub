@@ -42,6 +42,10 @@ const TABLE=[
  ['home, already on the due page: kept, nothing moves',arr('home'),onDue,keep(3)],
  // ── A tab reopened long after its last save ("resume"): the due step.
  ['resume, a ticked card behind',arr('resume'),tickedBehind,open(3,'due')],
+ // Round 104: Home's card for a bake saved without its hands-on steps (it can only show the bake's time) resumes: the due
+ // step (Shape, page 4, due now) opens, never the oven step the card could only guess; with the oven's step due, there.
+ ['resume from a card that could not name the step: the due step (Shape), not Bake',arr('resume'),st({due:4,dueNow:true}),open(4,'due')],
+ ['the same card met by Baking & serving (its arrival is for Preparation): ignored',arr('resume'),st({section:'cooking',first:6}),{kind:'ignore'}],
  ['resume during a wait: the next page to come',arr('resume'),duringWait,open(2,'due')],
  ['resume before the bake: the step last read',arr('resume'),preview,open(2,'fallback')],
  ['resume, nothing read yet: the first step',arr('resume'),fresh,open(1,'fallback')],
@@ -152,4 +156,25 @@ test('sessionClockPlan lists the take-out of a starter kept in the fridge; homeT
  // A counter starter, or once the feed's time has come: no take-out (as the guide).
  assert.equal(J.sessionClockPlan(entry({starterLocation:'rt'}),'en',NOW).steps[0].title,'Feed the starter');
  assert.equal(J.sessionClockPlan(entry(),'en',feed+MIN).steps[0].title,'Feed the starter');
+});
+
+test('round 104: a bake saved without its hands-on steps resumes from home; named steps stay named',()=>{
+ const J=require('../app/lib/localJournal.ts');
+ const H=3600000,NOW=Date.UTC(2026,10,20,11,20),start=NOW-80*MIN,eat=NOW+24*H+10*MIN;
+ // Maya's bake (retention round 2): mixed and recorded, no hands-on moments saved; today's plan shapes at 7:15pm.
+ const session={version:1,savedAt:start-24*H,tab:'simple',bakeType:'pizza',styleKey:'neapolitan',bakeName:'',numItems:6,itemWeight:250,kitchenTemp:30,prefermentType:'none',yeastType:'instant',
+  startTime:start,eatTime:eat,recipeGenerated:true,execution:{method:'none',actualAt:start,recordedAt:start+MIN,prefHours:0,inFridge:false,recipe:{flour:893,water:580,salt:25,totalDough:1498}}};
+ const entry=s=>({v:1,id:'maya',createdAt:s.savedAt,updatedAt:s.savedAt,bakeType:'pizza',styleKey:'neapolitan',bakeName:'',numItems:6,itemWeight:250,kitchenTemp:30,eatTime:eat,session:s,rating:null,note:'',photoIds:[],accountEventId:null});
+ assert.equal(J.sessionClockPlan(entry(session),'en',NOW).coarse,true);
+ const [row]=J.liveBakeRows([entry(session)],NOW,'en');
+ assert.equal(row.resume,true);            // the tap opens the due step (the bar's), it does not name "Bake"
+ // Not mixed yet: the mix is the session's own time and stays a named step (and its question names it).
+ const ahead={...session,execution:undefined,startTime:NOW+2*H};
+ assert.equal(J.liveBakeRows([entry(ahead)],NOW,'en')[0].resume,undefined);
+ // Saved with its hands-on moments: named as before.
+ const full={...session,computedRecipe:{handsOn:[{id:'mix',at:start},{id:'divide',at:NOW-5*MIN},{id:'cold-in-2',at:NOW+15*MIN},{id:'preheat',at:eat-45*MIN},{id:'bake',at:eat}]}};
+ assert.equal(J.sessionClockPlan(entry(full),'en',NOW).coarse,undefined);
+ assert.equal(J.liveBakeRows([entry(full)],NOW,'en')[0].resume,undefined);
+ const page=fs.readFileSync(path.join(__dirname,'..','app/[locale]/page.tsx'),'utf8');
+ assert.match(page,/rowOpensStep\.current = row\.resume \? false : row\.label/);
 });

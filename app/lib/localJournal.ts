@@ -264,6 +264,10 @@ export interface LiveJournalBake {
   /** Round 77 (B): the row asks about a missed step the plan depends on ("Did you make the poolish? ›"); round 94: a
    *  late, unrecorded Start Dough too ("Did you mix the dough?"). */
   ask?: 'poolish' | 'biga' | 'feed' | 'mix';
+  /** Round 104: the row comes from a bake saved without its hands-on steps (only its preferment, mix and bake are known
+   *  here), so the step it shows may not be the guide's due step: its tap resumes (the guide opens the due step, which
+   *  the bar names) instead of naming a step. A question (`ask`) still names its step. */
+  resume?: boolean;
 }
 
 /** A baked bake stays on home as "Rate" for this long after its bake time, until rated (20 Nov 2026 round 6,
@@ -378,7 +382,7 @@ const HANDS_ON_TITLES: Record<string, [string, string]> = {
   'cold-out-2': ['Take the dough out of the fridge', 'Sortir la pâte du réfrigérateur'], preheat: ['Preheat the oven', 'Préchauffer le four'],
   poach: ['Poach', 'Pocher'], roll: ['Roll', 'Rouler'], bake: ['Bake', 'Cuire'],
 };
-export function sessionClockPlan(entry: JournalEntry, locale: string, now = Date.now()): { steps: (ClockStep & { title: string; page: string })[] } | null {
+export function sessionClockPlan(entry: JournalEntry, locale: string, now = Date.now()): { steps: (ClockStep & { title: string; page: string })[]; coarse?: boolean } | null {
   const s = entry.session as SessionData & { prefOffsetH?: unknown; prefermentType?: unknown; starterEvents?: { kind: string; time: unknown; historicalStorage?: boolean }[] };
   const fr = locale.startsWith('fr');
   const start = finite(s.startTime == null ? null : +new Date(s.startTime as unknown as number));
@@ -423,8 +427,17 @@ export function sessionClockPlan(entry: JournalEntry, locale: string, now = Date
   }
   if (!raw.length) return null;
   const all: (Raw & { action: boolean })[] = [...raw.map(r => ({ ...r, action: true })), ...waits.map(at => ({ at, title: '', action: false }))].sort((a, b) => a.at - b.at);
+  // `coarse`: no hands-on moments were saved with the recipe, so the steps between the mix and the bake are not known here.
   return { steps: all.map((r, i) => ({ step: i + 1, at: r.at, phase: r.cooking ? 'cooking' : 'preparation', action: r.action, done: !!r.done, title: r.title, page: r.title,
-    ...(r.asks ? { asks: r.asks } : {}), ...(r.mix ? { mix: true } : {}) })) };
+    ...(r.asks ? { asks: r.asks } : {}), ...(r.mix ? { mix: true } : {}) })), ...(!acts.length ? { coarse: true } : {}) };
+}
+
+/** Round 104: a step named from a coarse plan (`sessionClockPlan` without hands-on moments) after the mix: the steps
+ *  between the mix and the bake are not known here, so it may not be the guide's due step. The preferment, the starter's
+ *  steps and the mix itself are the session's own times and stay named. */
+function coarseAfterMix(entry: JournalEntry, plan: { coarse?: boolean }, at: number): boolean {
+  const start = finite(entry.session?.startTime == null ? null : +new Date(entry.session.startTime as unknown as number));
+  return !!plan.coarse && start != null && at > start;
 }
 
 /** A mix the session recorded (Start Dough's own record, or a direct dough's record). */
@@ -454,7 +467,7 @@ export function liveBakeRows(entries: JournalEntry[], now = Date.now(), locale?:
     // A bake saved without the guide's steps: its plan read as the guide lists it (`sessionClockPlan`), the same answer.
     const derived = locale ? sessionClockPlan(entry, locale, now) : null;
     const fromPlan = derived ? homeTarget(entry, derived, now, locale!) : null;
-    if (fromPlan) { rows.push({ entry, at: fromPlan.at, label: fromPlan.label, current: fromPlan.current, ...(fromPlan.ask ? { ask: fromPlan.ask } : {}) }); continue; }
+    if (fromPlan) { rows.push({ entry, at: fromPlan.at, label: fromPlan.label, current: fromPlan.current, ...(fromPlan.ask ? { ask: fromPlan.ask } : coarseAfterMix(entry, derived!, fromPlan.at) ? { resume: true } : {}) }); continue; }
     if (derived) continue;
     const steps = (entry.session.computedRecipe?.timelineSteps ?? [])
       .filter(step => Number.isFinite(step.time) && typeof step.label === 'string' && step.label)

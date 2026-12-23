@@ -115,27 +115,39 @@ for(const lang of ['en','fr']){
   const st=await stored(page);
   expect(st.execution.method).toBe('poolish');expect(st.execution.started).toBeFalsy();expect(st.eatTime).toBe(BAKE);
  });
- test(`${lang}: 104 a late "Start now" from the Recipe's card records a start; the moved-bake card names the new time`,async({page})=>{
-  // The direct dough of the round-92 reviewer (a 36 h 30 plan no start at 7:20am keeps): the card gives the new bake time.
+ test(`${lang}: 104 "Not yet" never proposes a bake earlier than the planned one`,async({page})=>{
+  // The direct dough of the round-92 reviewer: a 36 h 30 plan, 20 minutes late. No start now keeps Tue 7:30pm and no
+  // later bake plans either; the card was offering the same evening (a day early, with more yeast). It now offers no
+  // bake at all: one sentence and the way to the bake time; nothing is recorded or moved.
   await install(page,journal(direct()),SGT('2026-12-21T07:20'));
   await home(page,lang);await resume(page);
   const late=page.locator('[data-late-question]').filter({visible:true});
   await expect(late).toBeVisible({timeout:20000});
+  const before=await stored(page);
   await late.locator('[data-late-not-yet]').tap();
-  await expect(rescue(page)).toHaveAttribute('data-rescue','moved',{timeout:20000});
+  await expect(rescue(page)).toHaveAttribute('data-rescue',/^(none|moved)$/,{timeout:20000});
+  const kind=await rescue(page).getAttribute('data-rescue');
   await expect(bakeTimePage(page)).toHaveCount(0);
   const start=rescue(page).locator('[data-rescue-start]');
-  await expect(start).toHaveText(L(/^Start now · bake (at \d|\w{3} \d)/,/^Commencer · cuisson (à \d|\w{3}\. \d)/));
   const box=await start.boundingBox(),room=await rescue(page).evaluate(el=>el.getBoundingClientRect().width);
   expect(box.width*1.1).toBeLessThanOrEqual(room);
   await noOverflow(page);
-  await shot(page,`104-rescue-moved-${lang}`);
-  const before=await stored(page);
-  await start.tap();
-  await expect(rescue(page)).toHaveCount(0,{timeout:20000});
-  const st=await stored(page);
-  expect(st.execution.started).toBe(true);expect(st.eatTime).not.toBe(before.eatTime);
-  await expect(page.locator('section[data-direct-step]:visible [data-prep-status]').first()).toHaveText(L('Started','Commencé'),{timeout:20000});
+  await shot(page,`104-rescue-not-earlier-${lang}`);
+  expect((await stored(page)).eatTime).toBe(before.eatTime);
+  if(kind==='moved'){
+   await expect(start).toHaveText(L(/^Start now · bake (at \d|\w{3} \d)/,/^Commencer · cuisson (à \d|\w{3}\. \d)/));
+   await start.tap();
+   await expect(rescue(page)).toHaveCount(0,{timeout:20000});
+   const st=await stored(page);
+   expect(st.execution.started).toBe(true);expect(st.eatTime).toBeGreaterThan(before.eatTime);
+  }else{
+   await expect(rescue(page).locator('[data-rescue-line]')).toHaveText(L('No plan starts now for this bake.','Aucun plan ne part de maintenant pour cette cuisson.'));
+   await expect(start).toHaveText(L('Choose a bake time','Choisir une heure de cuisson'));
+   await start.tap();
+   await expect(rescue(page)).toHaveCount(0,{timeout:20000});
+   const st=await stored(page);
+   expect(st.execution).toBeFalsy();expect(st.eatTime).toBe(before.eatTime);expect(st.startTime).toBe(before.startTime);
+  }
  });
 
  test(`${lang}: 104 a forgotten fold gets one line; Home asks about the mix until the next action is due`,async({page})=>{

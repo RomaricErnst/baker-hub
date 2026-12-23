@@ -64,7 +64,7 @@ import { journalTitle, RemovedUndo } from '../components/BakeJournal';
 import { useReloadOnNewDeployment } from '../hooks/useReloadOnNewDeployment';
 import { noteJournalNavigation, pendingJournalRemoval, subscribeJournalRemoval, undoJournalRemoval, removeJournalBake, finalizeJournalRemoval } from '../lib/journalRemoval';
 import StartNowSheet from '../components/StartNowSheet';
-import { findBakeStartingNow as findBakeStartingNowAt, proposedBakeStartingNow } from '../utils/startNow';
+import { findBakeStartingNow as findBakeStartingNowAt, findLaterBakeStartingNow, proposedBakeStartingNow } from '../utils/startNow';
 import SwitchBakeDialog, { switchSubject } from '../components/SwitchBakeDialog';
 import { YeastChoiceCtx, YeastTypeSheet, type CommercialYeast } from '../components/YeastChoice';
 import {commercialPrefermentWindow, commercialPrefermentPlanValid, commercialReadinessWindow, automaticCommercialPlan, earliestPrefermentBake, validateConfirmedBake, STYLE_FERM_DEFAULTS, type StarterEvent } from '../components/SchedulePicker';
@@ -3754,13 +3754,16 @@ export default function Home() {
         if(r?.valid&&newNightHandsOn(r.schedule?.availabilityActions??[],blocks).length<=newNightHandsOn(schedule?.availabilityActions??[],blocks).length)best=mix;}
       if(best!==null)return {mix:best,bake:+eatTime,sameBake:true};
     }else return null;
-    // The bake-time search's rules; when they refuse every bake only for the start itself (a start at night is the
-    // baker's own, said by the button), the same search with the steps of the hour from now set aside.
+    // Never a bake earlier than the one planned: the nearest LATER bake, under the bake-time search's night rule. When
+    // that rule refuses every bake, once more with the start step itself set aside (the preferment or the mix the baker
+    // is doing right now, at night by their own choice); every other step, in that hour too, still counts.
     const nightsOf=(actions:{id:string;at:Date}[])=>{const n=newNightHandsOn(actions,blocks);return {steps:n.length,wakeUps:n.filter(step=>isDeepNight(step)).length};};
-    const found=findBakeStartingNow(at)??findBakeStartingNowAt({at,requestedBake:+eatTime,doughMs:+eatTime-+startTime,
+    const isStart=(a:{id:string;at:Date})=>Math.abs(+a.at-at)<=60000&&(a.id==='preferment'||a.id==='mix'||a.id==='autolyse');
+    const search=(nights:(actions:{id:string;at:Date}[])=>{steps:number;wakeUps:number})=>findLaterBakeStartingNow({at,plannedBake:+eatTime,doughMs:+eatTime-+startTime,
       prefWindow:commercialMethod==='none'?null:commercialPrefermentWindow(commercialMethod,prefGoesInFridge,kitchenTemp,styleKey??'',fridgeTemp)??null,
       check:(mix,bake)=>{const r=startNowPlan(at,mix,bake);return r?{valid:r.valid,actions:r.schedule?.availabilityActions??[]}:null;},
-      nights:actions=>nightsOf(actions.filter(a=>+a.at>at+3600000)),allowedNights:nightsOf(schedule?.availabilityActions??[])});
+      nights,allowedNights:nightsOf(schedule?.availabilityActions??[])});
+    const found=search(nightsOf)??search(actions=>nightsOf(actions.filter(a=>!isStart(a))));
     return found?{mix:found.mix,bake:found.bake,sameBake:false,...(commercialMethod==='none'?yeastOf(found.mix,found.bake):{})}:null;
   };
   const rescuePlan=useMemo(()=>{try{return rescue?rescuePlanAt(rescue.kind,Date.now()):null;}catch{return null;}},
@@ -3951,7 +3954,7 @@ export default function Home() {
     // step ahead is opened at its time (round 69's row rule).
     // Round 102: the card's step is named to the guide whether it is ahead or due now (its time and its label), so the
     // label and the landing are one step by construction, a display-only step such as the starter's take-out included.
-    answerWelcomeBack(); resumeToNow.current = true; rowOpensStep.current = row.label ? {at: row.at, label: row.label} : row.current ? false : {at: row.at}; landOnOpenStep();
+    answerWelcomeBack(); resumeToNow.current = true; rowOpensStep.current = row.resume ? false : row.label ? {at: row.at, label: row.label} : row.current ? false : {at: row.at}; landOnOpenStep();
     resumeFor.current = row.entry.id; setResumeTick(n => n + 1);
     // The bake already in this browser's draft resumes from it (it may be a second ahead of its entry).
     if ((row.entry.id === currentJournalId() || row.entry.id === DRAFT_SESSION_ID) && pendingSession?.recipeGenerated) { const own = loadSession(); acceptCurrentSessionStorage(); if (own) { applySession(own); return; } }

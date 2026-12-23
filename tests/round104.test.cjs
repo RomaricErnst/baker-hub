@@ -37,7 +37,8 @@ test('"Not yet" answers in place: one card, never the bake-time page; Simple is 
   assert.match(page, /function rescueToBakeTime\(\)\{setRescue\(null\);setReplanRequested\(true\);editRecipeTiming\(\);\}/);
   // Judged by round 72's start-now checks; nothing recorded before the button.
   assert.match(page, /if\(startNowValid\(at,new Date\(at\),eatTime\)\)return \{mix:at,bake:\+eatTime,sameBake:true/);
-  assert.match(page, /const found=findBakeStartingNow\(at\)\?\?findBakeStartingNowAt\(\{at,requestedBake:\+eatTime,/);
+  assert.match(page, /const found=search\(nightsOf\)\?\?search\(actions=>nightsOf\(actions\.filter\(a=>!isStart\(a\)\)\)\);/);
+  assert.match(page, /const isStart=\(a:\{id:string;at:Date\}\)=>Math\.abs\(\+a\.at-at\)<=60000&&\(a\.id==='preferment'\|\|a\.id==='mix'\|\|a\.id==='autolyse'\);/);
   assert.match(page, /Start now · \$\{meal\}/);
   assert.match(status, /\{fr\?'Pas encore':'Not yet'\}/);
   assert.match(picker, /const methods=mode==='simple'\?allMethods\.filter\(method=>method==='none'\|\|method===prefermentType\):allMethods;/);
@@ -74,4 +75,28 @@ test('Home asks about the mix until the next action is due; a forgotten fold get
   assert.equal(G.missedMixStep(steps.map(s => s.step === 2 ? { ...s, done: true } : s), t + 70 * MIN), null); // answered by a later tick
   assert.match(guide, /riseUnderWay && clockNow\(\) - f\.at > RECORDED_ON_PLAN_MS && <p data-fold-late/);
   assert.match(guide, /'Sautez-le, ou faites-le maintenant\.' : 'Skip it, or do it now\.'/);
+});
+
+test('"Not yet" never proposes a bake earlier than the planned one: the nearest later bake', () => {
+  const S = require('../app/utils/startNow.ts');
+  // The round-92 fixture's shape: a direct dough planned 36 h 30 ahead, 20 minutes late; a start now plans only for
+  // bakes 10 to 14 h away (the same evening) or 36 h 30 to 40 h away. The same evening is earlier than the plan: never offered.
+  const at = +new Date(2026, 11, 21, 7, 20), planned = +new Date(2026, 11, 22, 19, 30);
+  const hours = bake => (bake - at) / H;
+  const check = (mix, bake) => ({ valid: +mix === at && ((hours(+bake) >= 10 && hours(+bake) <= 14) || (hours(+bake) >= 36.5 && hours(+bake) <= 40)), actions: [{ id: 'mix', at: mix }] });
+  const none = () => ({ steps: 0, wakeUps: 0 });
+  // The search this card used before went to the same evening.
+  assert.ok(S.findBakeStartingNow({ at, requestedBake: planned, doughMs: planned - (at - 20 * MIN), prefWindow: null, check, nights: none, allowedNights: none() }).bake < planned);
+  const later = S.findLaterBakeStartingNow({ at, plannedBake: planned, doughMs: 36.5 * H, prefWindow: null, check, nights: none, allowedNights: none() });
+  assert.equal(later.bake, +new Date(2026, 11, 22, 20, 0)); // the first quarter hour after the plan that plans (36 h 40 from now)
+  assert.equal(later.mix, at);
+  // Nothing later plans: no offer (the card then leads to the bake time), never an earlier bake.
+  assert.equal(S.findLaterBakeStartingNow({ at, plannedBake: planned, doughMs: 36.5 * H, prefWindow: null, check: (mix, bake) => ({ valid: hours(+bake) <= 14, actions: [] }), nights: none, allowedNights: none() }), null);
+  // Never between 11pm and 7am; the night rule is the caller's (`nights` against `allowedNights`).
+  const anyTime = S.findLaterBakeStartingNow({ at, plannedBake: +new Date(2026, 11, 22, 22, 50), doughMs: 30 * H, prefWindow: null, check: () => ({ valid: true, actions: [] }), nights: none, allowedNights: none() });
+  assert.equal(anyTime.bake, +new Date(2026, 11, 23, 7, 0));
+  assert.equal(S.findLaterBakeStartingNow({ at, plannedBake: planned, doughMs: 30 * H, prefWindow: null, check: () => ({ valid: true, actions: [{ id: 'cold-in', at: new Date(at) }] }), nights: a => ({ steps: a.length, wakeUps: 0 }), allowedNights: none() }), null);
+  // A preferment started now: its mix anywhere in its own window.
+  const pref = S.findLaterBakeStartingNow({ at, plannedBake: planned, doughMs: 12 * H, prefWindow: { min: 24, max: 58 }, check: (mix, bake) => ({ valid: +bake - +mix >= 10 * H, actions: [] }), nights: none, allowedNights: none() });
+  assert.ok(pref.bake > planned && pref.mix >= at + 24 * H && pref.mix <= at + 58 * H);
 });

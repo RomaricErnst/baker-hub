@@ -29,7 +29,7 @@ test('01: a named task lands on its opened step; the navigator keeps the overvie
   a.match(hook,/if\(interacted\|\|performance\.now\(\)>until\)return;/); // any reader input ends the hold
   const page=read('app/[locale]/page.tsx');
   // Round 102: the row's step is named whether ahead or due now, by its time and its label (one arrival).
-  a.match(page,/rowOpensStep\.current = row\.label \? \{at: row\.at, label: row\.label\} : row\.current \? false : \{at: row\.at\}; landOnOpenStep\(\);/);
+  a.match(page,/rowOpensStep\.current = row\.resume \? false : row\.label \? \{at: row\.at, label: row\.label\} : row\.current \? false : \{at: row\.at\}; landOnOpenStep\(\);/); // round 104: a bake saved without its steps resumes
   // Round 102: the row's request is the one arrival (it replaced `guideOpenAt`, round 96's section and the guide's
   // 5-second test for a request made before it mounted): it carries its section, leaving that section voids it, and
   // the guide drops an arrival for another section where it would consume it.
