@@ -5,7 +5,7 @@ import { oneLineCta } from '../lib/navButtons';
 import { breadNoun } from '../utils/breadNames';
 import { drainedWeightShoppingNote } from '../lib/ingredientWeights';
 
-import { useEffect, useId, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { SANDWICH_FAMILIES, SANDWICH_RECIPES, SANDWICH_INGREDIENTS, estimateRawChickenPurchase, partitionSandwichSteps } from '../lib/sandwichCatalog';
 import { type SandwichSnapshot, sandwichFamilyForStyle, bakeSandwichFamily, effectiveIngredients, estimatedSandwichKcal, aggregateSandwichShopping, sandwichPrepKey, updateSandwichRecipe, effectiveSandwichSteps, isLighterSandwich } from '../lib/sandwich';
 import styles from './sandwichParty/SandwichParty.module.css';
@@ -16,7 +16,6 @@ import { breadCompanionLabel } from '../lib/companionLabels';
 import { BREAD_STYLES } from '../data';
 import { displayWeight, displaySaltWeight, weightUnits, shoppingPlace, type UnitSystem } from '../utils/units';
 import { localIngredientName } from '../lib/countryIngredients';
-import { IngredientShoppingHelp, ingredientHelpData } from './ToppingSelector';
 
 type Recipe = typeof SANDWICH_RECIPES[number];
 type Translation = {fr:string; en:string};
@@ -30,6 +29,8 @@ export interface SandwichPartyProps extends CompletionActions {
   onChange: (snapshot: SandwichSnapshot) => void;
   /** Whole bread recipe, already calculated by the dough engine. */
   breadIngredients?: Array<{id:string; name:string; grams:number; vol?:string; note?:string; helpId?:string}>;
+  /** Round 107: the country page of a dough row (the pizza list's own), given by the page so the bread code does not load the pizza catalogue. */
+  doughHelp?: {label:(helpId:string,place:string)=>string|null; page:(helpId:string,name:string,place:string,onPlace:(place:string)=>void,onBack:()=>void)=>ReactNode};
   /** Round 50 (11): the bread list in the baker's units (an American list reads ounces and pounds first; salt keeps its
    *  grams with the table-salt spoons beside them, round 29 H1). */
   units?: UnitSystem;
@@ -72,7 +73,7 @@ function imperialAmount(grams:number, fr:boolean):string {
   const lb = Math.floor(oz / 16), rest = Math.ceil(oz - lb * 16 - 0.05);
   return rest === 16 ? `${lb + 1} lb` : rest > 0 ? `${lb} lb ${rest} oz` : `${lb} lb`;
 }
-export default function SandwichParty({units='metric',onSave,onShare,sessionSaved,saveKind,onRepeat,resultNotes,onResultNotesChange,isFr,styleKey,snapshot,onChange,breadIngredients=[],availableDoughWeight,numItems,onAdjustBread,onMatchBreadCount,hideNavigation=false,doughConfigured=true,onRevealNavigation,phase,onPhaseChange,onSelectionBack,onBackToRecipe,backLabel,onSelectionDone,selectionDoneLabel,selectionBackLabel,selectionForward,skipLabel,directSelectionReturn=false,prepContinueLabel,onPrepProgress,active=true,baseReady=false,deferBreadSteps=!baseReady,bakeFillingsOnly=false}:SandwichPartyProps) {
+export default function SandwichParty({units='metric',onSave,onShare,sessionSaved,saveKind,onRepeat,resultNotes,onResultNotesChange,isFr,styleKey,snapshot,onChange,breadIngredients=[],doughHelp,availableDoughWeight,numItems,onAdjustBread,onMatchBreadCount,hideNavigation=false,doughConfigured=true,onRevealNavigation,phase,onPhaseChange,onSelectionBack,onBackToRecipe,backLabel,onSelectionDone,selectionDoneLabel,selectionBackLabel,selectionForward,skipLabel,directSelectionReturn=false,prepContinueLabel,onPrepProgress,active=true,baseReady=false,deferBreadSteps=!baseReady,bakeFillingsOnly=false}:SandwichPartyProps) {
   const tr = (value:Translation) => value[isFr ? 'fr' : 'en'];
   const t = (fr:string,en:string) => isFr ? fr : en;
   const [search,setSearch] = useState('');
@@ -127,8 +128,8 @@ export default function SandwichParty({units='metric',onSave,onShare,sessionSave
   // yeast open the country page the pizza list opens, with its country choice.
   const [helpId,setHelpId]=useState<string|null>(null);
   const setShopCountry=(place:string)=>{setShopPlace(place);try{localStorage.setItem('bh_shopping_location',place);}catch{}window.dispatchEvent(new CustomEvent('bh-shopping-location',{detail:place}));};
-  const doughHelpLink=(item:{name:string;helpId?:string})=>{if(!item.helpId)return null;const help=ingredientHelpData({id:item.helpId},shopPlace,isFr?'fr':'en');
-    return help.available?<button type="button" data-dough-help aria-label={`${help.label} · ${item.name}`} onClick={event=>{event.preventDefault();setHelpId(item.helpId!);}} style={{display:'block',background:'none',border:0,color:'var(--terra)',textDecoration:'underline',textUnderlineOffset:2,font:'inherit',fontSize:13,minHeight:44,padding:'2px 0',cursor:'pointer'}}>{help.label}</button>:null;};
+  const doughHelpLink=(item:{name:string;helpId?:string})=>{if(!item.helpId||!doughHelp)return null;const label=doughHelp.label(item.helpId,shopPlace);
+    return label?<button type="button" data-dough-help aria-label={`${label} · ${item.name}`} onClick={event=>{event.preventDefault();setHelpId(item.helpId!);}} style={{display:'block',background:'none',border:0,color:'var(--terra)',textDecoration:'underline',textUnderlineOffset:2,font:'inherit',fontSize:13,minHeight:44,padding:'2px 0',cursor:'pointer'}}>{label}</button>:null;};
   const shopIngredientName = (id:string) => localIngredientName(`meal:${id}`,shopPlace,isFr?'fr':'en') ?? ingredientName(id);
   const kcal = (recipe:Recipe) => estimatedSandwichKcal(recipe,snapshot.ingredientOverrides?.[recipe.id]);
   const lighter = (recipe:Recipe) => isLighterSandwich(recipe,snapshot.ingredientOverrides?.[recipe.id]);
@@ -200,7 +201,7 @@ export default function SandwichParty({units='metric',onSave,onShare,sessionSave
   const lateForward = !!selectionForward && directSelectionReturn && !selectionBackLabel ? selectionForward : null;
 
   const helpRow = helpId ? breadIngredients.find(item=>item.helpId===helpId) : undefined;
-  if (helpRow && (phase??snapshot.tab)==='shop') return <div className={styles.party}><IngredientShoppingHelp item={{id:helpId!,name:{en:helpRow.name.split(' · ')[0],fr:helpRow.name.split(' · ')[0]},category:'base',forPizzas:[]} as Parameters<typeof IngredientShoppingHelp>[0]['item']} location={shopPlace} locale={isFr?'fr':'en'} onLocationChange={setShopCountry} onBack={()=>setHelpId(null)}/></div>;
+  if (helpRow && doughHelp && (phase??snapshot.tab)==='shop') return <div className={styles.party}>{doughHelp.page(helpId!,helpRow.name.split(' · ')[0],shopPlace,setShopCountry,()=>setHelpId(null))}</div>;
   return <div className={styles.party}>
     {/* In Preparation and Baking & serving the page already has its title: the fillings head a
         section there (16 Nov 2026 design pass). */}
