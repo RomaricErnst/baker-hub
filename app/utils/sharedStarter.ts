@@ -359,6 +359,26 @@ export function starterEventsWithSharedFeed<E extends TimedEvent>(events: E[], s
     .map(e => e === own ? sharedFeed : e);
 }
 
+/** Round 107 (Priya: the loaf said "Take starter out of the fridge" while the pizza's plan already had the jar on the
+ *  counter): the spans in which another live sourdough bake's plan has the jar out of the fridge, from its first starter
+ *  step (or a later take-out) to its mix or the jar's return to the fridge. A take-out of this bake inside one says
+ *  "Your jar is already out for the pizzas". Display only; nothing with one bake (rule B). */
+export function jarOutSpans(others: readonly StarterUse[], now: number): { name: string; from: number; until: number }[] {
+  const spans: { name: string; from: number; until: number }[] = [];
+  for (const other of others) {
+    if (!(other.mixAt > now)) continue;
+    const steps = (other.events ?? []).filter(e => !e.historicalStorage && ['refresh', 'intermediate_refresh', 'pre_mix', 'fridge_out', 'fridge_in'].includes(e.kind) && +e.time < other.mixAt)
+      .sort((a, b) => +a.time - +b.time);
+    let from: number | null = null;
+    for (const step of steps) {
+      if (step.kind === 'fridge_in') { if (from !== null) spans.push({ name: other.name, from, until: +step.time }); from = null; }
+      else if (from === null) from = +step.time;
+    }
+    if (from !== null) spans.push({ name: other.name, from, until: other.mixAt });
+  }
+  return spans;
+}
+
 /** A starter kept in the fridge always has its take-out step (round 11, Priya: the pizza's plan began with "Refresh
  *  feed 9:45pm" and never said to take the starter out). The planner times a fridge starter's first feed after its
  *  warm-up (the revival's removal is part of its busy-time check) but draws the removal only for some plans; here the

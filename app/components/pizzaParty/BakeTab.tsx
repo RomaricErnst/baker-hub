@@ -8,6 +8,9 @@ import { useTranslations } from 'next-intl';
 import { PIZZAS, DESSERT_PIZZAS, getCustomPizzaList, toppingMultiplier, pizzaStory, type Pizza } from '../../lib/toppingDatabase';
 import { usEnglish, formatClock } from '../../utils/units';
 import { spoonTotalNote, toppingBuyName } from '../ToppingSelector';
+import { readerText } from '../../utils/readerText';
+import { pizzaQty } from '../../utils/shopAmount';
+import { storedUnits, weightUnits } from '../../utils/units';
 import type { StyleKey, IngredientCategory, Ingredient } from '../../lib/toppingTypes';
 import { createClient } from '@/app/lib/supabase/client';
 import { uploadPhoto, ALLOWED_MIME_TYPES } from '@/app/lib/photoUpload';
@@ -437,10 +440,17 @@ export default function BakeTab({ onBack, backLabel, onCookingGuide, onPrepareFi
   const getImageSrc = (pizzaId: string) => approvedPizzaImage(pizzaId, styleKey);
   // Round 61 (item 3): one pizza's amounts at the style's size, as Shopping bought them (a New York pie is ×1.35 of the
   // 30 cm amounts: 135 g of mozzarella, not 100 g); a spoon or slice note follows the grams.
+  // Round 107 (Camille: "Sauce marinara cuite" at the oven, on no list): with tinned tomatoes also picked, the list buys
+  // and Fillings prepares one tomato line (rounds 6, 28); the card names the cooked sauce by that line.
+  const oneTomato = selectedEntries.flatMap(e => e.pizza.ingredients).find(i => i.id === 'san_marzano');
+  const cardName = (ing: Ingredient) => toppingBuyName(oneTomato && ing.id === 'marinara_sauce' ? oneTomato : ing, l);
   const sheetQty = (ing: Ingredient) => {
     const q = ing.qtyPerPizza!;
     const m = toppingMultiplier(ing, styleKey);
-    const raw = l === 'fr' ? q.noteFR : q.noteEN;
+    const raw = l === 'fr' ? q.noteFR : readerText(q.noteEN, l);
+    // Round 107: an imperial reader's card in ounces and spoons, as the shopping list ("108 g per pizza" in Columbus).
+    const imperial = l === 'en' && (q.unit === 'g' || q.unit === 'ml') && weightUnits(storedUnits()) === 'imperial';
+    if (imperial) return { amount: pizzaQty(q.amount * m, q.unit, l), note: m === 1 ? raw : readerText(spoonTotalNote(q.noteEN, q.amount, q.amount * m, q.unit, false) ?? q.noteEN, l) };
     if (m === 1) return { amount: fmtQtyUnit(q.amount, q.unit, l === 'fr'), note: raw };
     const scaled = q.amount * m;
     const amount = q.unit === 'g' || q.unit === 'ml' ? fmtQtyUnit(Math.round(scaled), q.unit, l === 'fr') : fmtQtyUnit(Math.round(scaled * 2) / 2, q.unit, l === 'fr');
@@ -799,7 +809,7 @@ export default function BakeTab({ onBack, backLabel, onCookingGuide, onPrepareFi
                         fontSize: '15px', fontWeight: 600,
                         color: 'var(--char)',
                       }}>
-                        {toppingBuyName(ing, l)}
+                        {cardName(ing)}
                       </span>
                       {/* Qty + hint — right-aligned below name */}
                       {ing.qtyPerPizza && (
@@ -877,7 +887,7 @@ export default function BakeTab({ onBack, backLabel, onCookingGuide, onPrepareFi
                         fontSize: '15px', fontWeight: 600,
                         color: 'var(--char)',
                       }}>
-                        {toppingBuyName(ing, l)}
+                        {cardName(ing)}
                       </span>
                       {/* Qty + hint — right-aligned below name */}
                       {ing.qtyPerPizza && (

@@ -58,7 +58,8 @@ export function recipeStages(result: StageInput, feedRatio = 1): RecipeStage[] {
       ] },
       { key: 'final', rows: [
         { kind: 'preferment', grams: prefTotal },
-        ...(byPart ? parts!.map((p, part) => ({ kind: 'flour' as const, part, grams: p.grams - byPart[part] })) : finalFlourRows(pf.prefFlour, result.flour)),
+        // Round 107 (Kenji: "Caputo Manitoba Oro 0% 0 g"): a flour that went whole into the preferment has no final-dough row.
+        ...(byPart ? parts!.map((p, part) => ({ kind: 'flour' as const, part, grams: p.grams - byPart[part] })).filter(row => Math.round(row.grams) > 0) : finalFlourRows(pf.prefFlour, result.flour)),
         { kind: 'water', grams: pf.finalWater },
         ...tail.slice(0, 1),
         ...(pf.finalYeastGrams && pf.finalYeastGrams > 0 ? [{ kind: 'yeast' as const, grams: pf.finalYeastGrams }] : []),

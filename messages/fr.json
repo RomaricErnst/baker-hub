@@ -1052,25 +1052,25 @@
             "note": "utilisez une balance"
           },
           {
-            "bold": "Préfaçonnage : repliez les bords du pâton vers le centre",
-            "note": "clé en bas"
+            "bold": "Repliez les bords de chaque pâton vers le centre",
+            "note": "puis retournez-le, le pli en dessous"
           },
           {
-            "bold": "Serrez et glissez : posez la main sur la boule",
-            "note": "glissez-la vers vous sur surface non farinée — crée la tension"
+            "bold": "Posez la main en coupe sur la boule",
+            "note": "faites-la glisser vers vous sur un plan non fariné : le dessus se tend"
           },
           {
-            "bold": "Placez dans une boîte couverte ou sur une plaque farinée",
-            "note": "clé en bas, bien espacées"
+            "bold": "Posez les boules dans une boîte fermée ou sur une plaque farinée",
+            "note": "le pli en dessous, bien espacées"
           }
         ],
         "watchFor": [
           "Peau lisse et tendue sans déchirures ni plis visibles sur le dessus",
-          "Garde sa forme ronde — ne s’étale pas immédiatement (si oui, gluten faible)"
+          "Garde sa forme ronde, sans s’étaler aussitôt"
         ],
         "pitfalls": [
           "Fariner la surface : réduit la friction, la boule n’aura pas de tension de surface",
-          "Déchirer la peau lors du façonnage — pré-façonnez d’abord grossièrement, reposez 5 min, puis boule finale"
+          "Déchirer la peau en façonnant : faites d’abord une boule grossière, laissez reposer 5 min, puis resserrez-la"
         ]
       },
       "coverRT": {
@@ -1089,7 +1089,7 @@
           "note": "les pâtons ne doivent pas sécher au froid"
         },
         {
-          "bold": "Empilez au frigo — étagère du fond",
+          "bold": "Mettez la boîte au frigo, sur l’étagère du fond",
           "note": "là où la température est la plus stable"
         }
       ],

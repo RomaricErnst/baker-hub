@@ -1,11 +1,12 @@
 'use client';
 import { YeastTypeButton } from './YeastChoice';
 import { toppingMultiplier } from '../lib/toppingDatabase';
-import { defaultShoppingLocation, browserLanguage, usEnglish } from '../utils/units';
+import { initialShoppingLocation, shoppingPlace, usEnglish } from '../utils/units';
 import { countryWhere, localIngredientName, shopName } from '../lib/countryIngredients';
 import { pizzaStory } from '../lib/toppingDatabase';
 import { BackLabel } from './BackLabel';
 import { pizzaShoppingWeightNote } from '../lib/ingredientWeights';
+import { readerText } from '../utils/readerText';
 import { useState, useMemo, useEffect, useRef } from 'react';
 import { NEXT_CTA, SECONDARY_CTA, SHEET_CLOSE, SHEET_TITLE, oneLineCta } from '../lib/navButtons';
 import { createClient } from '@/app/lib/supabase/client';
@@ -500,7 +501,7 @@ export function PizzaIngredientDetails({pizza,locale,styleKey}: {pizza: Pizza; l
           const multiplier = toppingMultiplier(ingredient, style);
           return <div key={ingredient.id} style={{padding:'8px 0',borderBottom:'1px solid var(--border)'}}>
             <div style={{display:'flex',justifyContent:'space-between',gap:12,fontSize:14}}><strong>{usEnglish(ingredient.name[l], l)}</strong><span style={{whiteSpace:'nowrap',flexShrink:0}}>{quantity ? pizzaQty(quantity.amount * multiplier,quantity.unit,locale) : ''}</span></div>
-            {note && <p style={{fontSize:13,lineHeight:1.5,margin:'4px 0'}}>{note[l]}</p>}
+            {note && <p style={{fontSize:13,lineHeight:1.5,margin:'4px 0'}}>{readerText(note[l], l)}</p>}
           </div>;
         })}
       </section>;
@@ -861,7 +862,8 @@ const CHEAPER_DEFAULT: Record<string, { name: Locale; was: Locale }> = {
 /** A topping's name as the shopping list buys it (round 61, item 20: Shopping bought "Tinned tomatoes" and the oven sheet
  *  and Fillings asked for "San Marzano DOP tomatoes"): the cheaper default's name where there is one; American words. */
 export function toppingBuyName(ing: { id: string; name: Locale }, l: 'en' | 'fr'): string {
-  return usEnglish(CHEAPER_DEFAULT[ing.id]?.name[l] ?? ing.name[l] ?? ing.name.en, l);
+  // Round 107: the shelf name of the baker's country first, as the list (the list said "Fresh cilantro", Fillings "Fresh coriander").
+  return localIngredientName(ing.id, shoppingPlace(), l) ?? usEnglish(CHEAPER_DEFAULT[ing.id]?.name[l] ?? ing.name[l] ?? ing.name.en, l);
 }
 
 export function buildShoppingList(
@@ -925,7 +927,7 @@ export function buildShoppingList(
   }
 
   Object.values(ingredientMap).forEach(item => {
-    item.qtyNote = pizzaShoppingWeightNote(item.id,item.totalAmount,item.unit,locale) || item.qtyNote;
+    item.qtyNote = readerText(pizzaShoppingWeightNote(item.id,item.totalAmount,item.unit,locale) || item.qtyNote, l) || undefined;
     item.forPizzas = Object.entries(item.pizzaCount).map(([name, count]) =>
       count > 1 ? `${name} ×${count}` : name
     );
@@ -1073,7 +1075,7 @@ function ShoppingList({ qtys, locale, numItems, styleKey, recipeIngredients: rec
     try {
       const saved = localStorage.getItem('bh_shopping_location');
       // Before a choice, the browser's region (round 28, H6).
-      setShoppingLocation(saved || defaultShoppingLocation(browserLanguage()));
+      setShoppingLocation(saved || initialShoppingLocation());
     } catch {}
     try {
       const rawTicks = localStorage.getItem(`${storagePrefix}_shop_ticks_v1`);

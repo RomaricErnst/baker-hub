@@ -142,10 +142,35 @@ export function defaultShoppingLocation(language?: string): string {
   if (/^(en|fr)-ca\b/.test(tag)) return 'canada';
   return 'international';
 }
-/** The ingredient names the baker reads: the place chosen in the menu, else the browser's region (round 56). */
+// Round 107: where the language names no country ("en", "fr", "de-DE", "vi"), the device's time zone does. Only zones
+// that lie in one country the app can shop in; a country the list does not offer (`known`) is never returned.
+const ZONE_PLACE: [RegExp, string][] = [
+  [/^Asia\/Singapore$/, 'singapore'], [/^Europe\/Paris$/, 'france'], [/^Europe\/London$/, 'uk'], [/^Australia\//, 'australia'],
+  [/^Asia\/(Ho_Chi_Minh|Saigon)$/, 'vietnam'],
+  [/^America\/(New_York|Chicago|Denver|Los_Angeles|Phoenix|Anchorage|Detroit|Boise|Indiana\/.+|Kentucky\/.+|North_Dakota\/.+)$|^Pacific\/Honolulu$/, 'us'],
+  [/^America\/(Toronto|Vancouver|Montreal|Edmonton|Winnipeg|Halifax|Regina|St_Johns|Moncton)$/, 'canada'],
+];
+const ZONE_PLACES_KNOWN = ['singapore', 'france', 'uk', 'us', 'australia', 'canada'];
+/** The shopping country a time zone names, if the app offers it. */
+export function placeFromTimeZone(zone: string | undefined, known: readonly string[] = ZONE_PLACES_KNOWN): string | undefined {
+  const place = zone ? ZONE_PLACE.find(([re]) => re.test(zone))?.[1] : undefined;
+  return place && known.includes(place) ? place : undefined;
+}
+/** The device's time zone, read safely. */
+export function deviceTimeZone(): string | undefined {
+  if (typeof window === 'undefined') return undefined; // the browser's zone only: a server or a test has none to shop in
+  try { return Intl.DateTimeFormat().resolvedOptions().timeZone; } catch { return undefined; }
+}
+/** Before a choice: the language's country, else the time zone's (round 107), else International. */
+export function initialShoppingLocation(language = browserLanguage(), zone = deviceTimeZone(), known?: readonly string[]): string {
+  const byLanguage = defaultShoppingLocation(language);
+  return byLanguage !== 'international' ? byLanguage : placeFromTimeZone(zone, known) ?? 'international';
+}
+/** The ingredient names the baker reads: the place chosen in the menu, else the browser's region (round 56), else the
+ *  time zone's (round 107). */
 export function shoppingPlace(): string {
   try { const place = typeof localStorage !== 'undefined' ? localStorage.getItem('bh_shopping_location') : null; if (place) return place; } catch {}
-  return defaultShoppingLocation(browserLanguage());
+  return initialShoppingLocation();
 }
 /** True when the baker reads Canadian names (round 56: « farine tout usage », « farine à pain », Robin Hood, Five Roses). */
 export function canadaReader(): boolean { return typeof window !== 'undefined' && shoppingPlace() === 'canada'; }
@@ -231,6 +256,10 @@ const US_SPELLING: [RegExp, string][] = [
   [/\baubergines\b/g, 'eggplants'], [/\bAubergines\b/g, 'Eggplants'], [/\baubergine\b/g, 'eggplant'], [/\bAubergine\b/g, 'Eggplant'],
   [/\bchillies\b/g, 'chiles'], [/\bChillies\b/g, 'Chiles'], [/\bchilli\b/g, 'chili'], [/\bChilli\b/g, 'Chili'],
   [/\bcentre\b/g, 'center'], [/\bCentre\b/g, 'Center'], [/\bcentres\b/g, 'centers'],
+  // Round 107 (Megan, Columbus): the Fillings tab and the cards said "tinned", "coriander", "sweetcorn" after the list's
+  // "canned", "cilantro", "corn".
+  [/\btinned\b/g, 'canned'], [/\bTinned\b/g, 'Canned'], [/\bfresh coriander\b/g, 'fresh cilantro'], [/\bFresh coriander\b/g, 'Fresh cilantro'],
+  [/\bsweetcorn\b/g, 'corn'], [/\bSweetcorn\b/g, 'Corn'], [/\bcornicione\b/g, 'rim'], [/\bpalette knife\b/g, 'spatula'],
   [/\bfavourite\b/g, 'favorite'], [/\bFavourite\b/g, 'Favorite'], [/\bflavour/g, 'flavor'], [/\bFlavour/g, 'Flavor'], [/\bcolour/g, 'color'],
 ];
 /** English text in American spelling and names (Dana, Chicago: "courgette, aubergine", "chilli", "centre",
