@@ -101,6 +101,22 @@ const sgRecommendations: Record<string, string> = {
   pain_mie: 'Plain flour (all-purpose), not self-raising',
   piadina: 'Plain flour (all-purpose), not self-raising',
 };
+// Round 97 (owner: Vietnam as a shopping country): the shelf names in Vietnam, with the Vietnamese shelf word in brackets.
+// Supermarkets sell "bột mì bánh mì" (Meizan, at WinMart, Bách Hóa Xanh, AEON, MM Mega Market) and Bakers' Choice
+// "bột mì số 13" (LOTTE Mart), and "bột mì đa dụng" (all-purpose). Sources: round 97 file. EN and FR.
+const vnRecommendations: Record<string, {fr:string;en:string}> = {
+  newyork: {fr:'Farine à pain (bột mì bánh mì ou số 13)',en:'Bread flour (bột mì bánh mì or số 13)'},
+  sourdough: {fr:'Farine à pain (bột mì bánh mì ou số 13) ou farine 00 forte',en:'Bread flour (bột mì bánh mì or số 13) or strong 00 flour'},
+  pain_campagne: {fr:'Farine à pain (85 %) et farine de seigle (15 %)',en:'Bread flour (85%) and rye flour (15%)'},
+  pain_levain: {fr:'Farine à pain (bột mì bánh mì ou số 13)',en:'Bread flour (bột mì bánh mì or số 13)'},
+  pain_complet: {fr:'Farine complète (bột mì nguyên cám)',en:'Wholemeal flour (bột mì nguyên cám)'},
+  pain_seigle: {fr:'Farine de seigle (70 %) et farine à pain (30 %)',en:'Rye flour (70%) and bread flour (30%)'},
+  pain_au_seigle: {fr:'Farine à pain (70 %) et farine de seigle (30 %)',en:'Bread flour (70%) and rye flour (30%)'},
+  brioche: {fr:'Farine à pain (bột mì bánh mì), pour brioche',en:'Bread flour (bột mì bánh mì), for brioche'},
+  pain_viennois: {fr:'Farine tout usage (bột mì đa dụng), sans levure incorporée',en:'All-purpose flour (bột mì đa dụng), not self-raising'},
+  pain_mie: {fr:'Farine tout usage (bột mì đa dụng), sans levure incorporée',en:'All-purpose flour (bột mì đa dụng), not self-raising'},
+  piadina: {fr:'Farine tout usage (bột mì đa dụng), sans levure incorporée',en:'All-purpose flour (bột mì đa dụng), not self-raising'},
+};
 /** The shopping country, read only in a browser (the menu's choice, else the browser's region). */
 const placeIs = (place: string) => typeof window !== 'undefined' && shoppingPlace() === place;
 
@@ -115,6 +131,8 @@ export function recommendedFlourName(styleKey: string, locale: string, us = fals
   // Round 96: British names follow the shopping country (en-GB browsers default to it, as before), not the browser alone.
   if (locale !== 'fr' && placeIs('uk')) return ukRecommendations[styleKey] ?? (recommendations[styleKey] ? recommendations[styleKey].en : 'Strong white bread flour');
   if (locale !== 'fr' && placeIs('australia')) return auRecommendations[styleKey] ?? (recommendations[styleKey] && !/French/.test(recommendations[styleKey].en) ? recommendations[styleKey].en : 'Bread flour or baker’s flour');
+  const vn = placeIs('vietnam') ? vnRecommendations[styleKey] : undefined;
+  if (vn) return vn[locale === 'fr' ? 'fr' : 'en'];
   if (locale !== 'fr' && placeIs('singapore')) return sgRecommendations[styleKey] ?? (recommendations[styleKey] && !/French/.test(recommendations[styleKey].en) ? recommendations[styleKey].en : 'Bread flour (high protein)');
   return (recommendations[styleKey] ?? {
     fr:'Farine de blé panifiable (T65 ou équivalent)',

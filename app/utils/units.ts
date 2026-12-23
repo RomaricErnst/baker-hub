@@ -140,6 +140,8 @@ export function defaultShoppingLocation(language?: string): string {
   if (/^fr-fr\b/.test(tag)) return 'france';
   // Round 56 (owner, Montréal): Canadian names for en-CA and fr-CA.
   if (/^(en|fr)-ca\b/.test(tag)) return 'canada';
+  // Round 97: Vietnamese shelves for a browser in Vietnam (vi-VN, en-VN, fr-VN) or set to Vietnamese alone.
+  if (/^[a-z]{2,3}-vn\b/.test(tag) || /^vi$/.test(tag)) return 'vietnam';
   return 'international';
 }
 // Round 107: where the language names no country ("en", "fr", "de-DE", "vi"), the device's time zone does. Only zones

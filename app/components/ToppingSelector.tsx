@@ -969,6 +969,8 @@ const LOCATIONS = [
   { key: 'us',           label: 'US', labelFr: 'États-Unis' },
   { key: 'australia',    label: 'Australia', labelFr: 'Australie' },
   { key: 'canada',       label: 'Canada', labelFr: 'Canada' },
+  // Round 97 (owner, 22 Dec 2026): Vietnam; « Vietnam » is the usual French spelling.
+  { key: 'vietnam',      label: 'Vietnam', labelFr: 'Vietnam' },
   { key: 'international',label: 'International', labelFr: 'International' },
 ];
 
