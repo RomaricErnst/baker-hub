@@ -7841,7 +7841,6 @@ export default function Home() {
               ) : (
               planEdit||weekdayHost?null:<>{startNowProposalLine}{renderSimpleScheduler()}</>
               )}
-              {simpleUsualOvenNode}
               {/* The bake time is when it goes in the oven; a loaf then needs time to cool (16 Nov 2026:
                   a baker entered lunch time). Not for flatbreads or breads served warm. */}
               {showCoolingNote &&
@@ -7892,6 +7891,8 @@ export default function Home() {
                   </button>
                 </div>;
               })()}
+              {/* Round 105: under Generate and Customize, so Customize stays in view at 375 × 667 (round 71, owner). */}
+              {simpleUsualOvenNode}
             </StepPage>
 
             {/* Generate now lives in the last page's nav bar (StepPage). */}

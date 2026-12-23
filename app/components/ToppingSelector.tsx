@@ -1015,7 +1015,7 @@ export function ingredientHelpData(item: Pick<ShoppingItem, 'goodEnough' | 'comp
     label:alternatives.length ? 'Alternatives' : l === 'fr' ? 'Où le trouver' : 'Where to find it'};
 }
 
-const HELP_H2 = {margin:'18px 0 6px',fontSize:16,fontWeight:700,color:'var(--char)'} as const;
+const HELP_H2 = {margin:'18px 0 6px',fontFamily:'var(--font-ui)',fontSize:16,fontWeight:700,color:'var(--char)'} as const;
 export function IngredientShoppingHelp({item,location,locale,onLocationChange,onBack}: {
   item: ShoppingItem; location:string; locale:string; onLocationChange:(value:string)=>void; onBack:()=>void;
 }) {
@@ -1025,7 +1025,6 @@ export function IngredientShoppingHelp({item,location,locale,onLocationChange,on
   // top, no bottom bar"): the page title's type, the way back in the bottom bar on the left, as every other page.
   return <section data-shop-help aria-label={shopItemName(item, location, l)} style={{margin:'8px 0 0',fontFamily:'var(--font-ui)',fontSize:15,lineHeight:1.5,color:'var(--char)'}}>
     <h1 className="bh-page-title" style={{margin:'0 0 14px'}}>{shopItemName(item, location, l)}</h1>
-    <BottomActions><button type="button" className="bh-back-action" data-shop-help-back onClick={onBack}><BackLabel text={l === 'fr' ? 'Retour aux courses' : 'Back to Shopping list'}/></button></BottomActions>
     <label style={{display:'grid',gap:8,marginBottom:24,fontSize:14,color:'var(--ash)'}}>{l === 'fr' ? 'Pays des courses\u00a0:' : 'Where you shop:'}
       <select value={location} onChange={event=>onLocationChange(event.target.value)} style={{minHeight:44,padding:10,border:'1px solid var(--border)',borderRadius:10,background:'var(--cream)'}}>
         {LOCATIONS.map(loc=><option key={loc.key} value={loc.key}>{l === 'fr' ? loc.labelFr : loc.label}</option>)}
@@ -1042,6 +1041,7 @@ export function IngredientShoppingHelp({item,location,locale,onLocationChange,on
       {help.note && <p>{help.note}</p>}
     </>}
     {!help.available && <p>{l === 'fr' ? 'Pas encore de suggestion pour ce pays.' : 'No suggestions for this location yet.'}</p>}
+    <BottomActions><button type="button" className="bh-back-action" data-shop-help-back onClick={onBack}><BackLabel text={l === 'fr' ? 'Retour aux courses' : 'Back to Shopping list'}/></button></BottomActions>
   </section>;
 }
 

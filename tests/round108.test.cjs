@@ -5,6 +5,7 @@ const page=read('app/[locale]/page.tsx'),list=read('app/components/ToppingSelect
 test('where-to-find page: the page title type and the bottom bar',()=>{
   a.match(list,/<h1 className="bh-page-title" style=\{\{margin:'0 0 14px'\}\}>\{shopItemName\(item, location, l\)\}<\/h1>/);
   a.match(list,/<BottomActions><button type="button" className="bh-back-action" data-shop-help-back/);
+  a.ok(list.indexOf('data-shop-help-back')>list.indexOf('Pas encore de suggestion pour ce pays'),'the bar closes the page (its slot left a gap under the title)');
   a.doesNotMatch(list,/fontFamily:'Georgia,serif',fontSize:30/);
 });
 test('shopping: no help link on pantry rows; one tick style',()=>{

@@ -24,7 +24,7 @@ async function open(page,lang,extra){
 /** A Simple bake to its bake-time page. */
 async function toBakeTime(page,fr,family,style){
   await page.getByRole('button',{name:family,exact:true}).tap();
-  await page.getByRole('button',{name:style,exact:true}).tap();
+  await page.getByRole('button',typeof style==='string'?{name:style,exact:true}:{name:style}).first().tap();
   await page.getByRole('button',{name:fr?/^Quantité →$/:/^Quantity →$/}).tap();
   await page.locator('.bh-batch-actions:visible [data-bh-forward]:visible').first().tap();
   await page.locator('.bh-batch-actions:visible [data-bh-forward]:visible').tap();
@@ -61,7 +61,7 @@ for(const [lang,locale] of [['en','en-GB'],['fr','fr-FR']]) test.describe(`batch
     const t=await text.boundingBox(),c=await change.boundingBox(),vw=page.viewportSize().width;
     expect(t.height).toBeLessThan(30);expect(c.x+c.width).toBeLessThanOrEqual(vw);expect(c.height).toBeGreaterThanOrEqual(44);
     expect(Math.abs((t.y+t.height/2)-(c.y+c.height/2))).toBeLessThan(8);
-    await text.scrollIntoViewIfNeeded();await shot(page,'105-oven-line',lang);
+    await text.evaluate(el=>el.scrollIntoView({block:'center'}));await shot(page,'105-oven-line',lang);
     await noOverflow(page);
     // One tap opens the existing choices in place; one tap sets the oven.
     await change.tap();
@@ -83,7 +83,7 @@ for(const [lang,locale] of [['en','en-GB'],['fr','fr-FR']]) test.describe(`batch
     test.setTimeout(240000);
     const errors=[];page.on('pageerror',e=>errors.push(e.message));
     await open(page,lang);
-    await toBakeTime(page,fr,L('Bread','Pain'),'Baguette');
+    await toBakeTime(page,fr,L('Bread & meals','Pain & repas'),/^Baguette\b/);
     await expect(page.locator('[data-usual-oven-text]:visible')).toHaveCount(1);
     await generate(page,fr);
     await toShopping(page);
