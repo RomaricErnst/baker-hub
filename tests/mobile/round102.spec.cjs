@@ -45,7 +45,8 @@ const recorded=page=>page.evaluate(()=>{const s=JSON.parse(localStorage.getItem(
  return JSON.stringify({ex:s.execution??null,mix:s.mixExecution??null,feeds:s.starterFeedRecords??null,ticks:Object.keys(localStorage).filter(k=>k.startsWith('bh_guide_done_v2')&&!/:(plan|open|view|steps|cook)/.test(k)).sort().map(k=>[k,localStorage.getItem(k)])});});
 /** The app goes to the background, or comes back (the tab stays alive). */
 const visibility=(page,state)=>page.evaluate(v=>{Object.defineProperty(document,'visibilityState',{configurable:true,get:()=>v});Object.defineProperty(document,'hidden',{configurable:true,get:()=>v==='hidden'});document.dispatchEvent(new Event('visibilitychange'));},state);
-async function throttle(page,rate){const cdp=await page.context().newCDPSession(page);await cdp.send('Emulation.setCPUThrottlingRate',{rate});}
+// CPU throttling is Chromium's (CDP); on WebKit the case runs unthrottled (the CI phone is slow enough).
+async function throttle(page,rate){if(page.context().browser()?.browserType().name()!=='chromium')return;const cdp=await page.context().newCDPSession(page);await cdp.send('Emulation.setCPUThrottlingRate',{rate});}
 
 for(const lang of ['en','fr']){
  const fr=lang==='fr',L=(en,f)=>fr?f:en;

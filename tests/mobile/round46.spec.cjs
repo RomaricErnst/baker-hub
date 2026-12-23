@@ -42,6 +42,9 @@ async function reopenAt(page,at,fr){
  await expect(resume.or(page.locator('.bh-bake-navigator-trigger')).first()).toBeVisible({timeout:15000});
  if(await resume.isVisible().catch(()=>false))await resume.tap();
  await expect(page.locator('.bh-bake-navigator-trigger').first()).toBeVisible({timeout:15000});
+ // Round 104: the guide's step is given a moment to show before going on through the bar: the instant check decided by
+ // the phone's speed whether a second entry (the bar's sheet) followed Home's card.
+ await page.locator('section[data-direct-step]:visible').first().waitFor({state:'visible',timeout:4000}).catch(()=>{});
  if(!(await page.locator('section[data-direct-step]:visible').count()))await toPreparation(page,fr);
  await page.evaluate(()=>window.scrollTo(0,0));
 }
@@ -188,7 +191,23 @@ for(const lang of ['en','fr']){
    await page.getByRole('button',{name:L('Generate my recipe','Générer ma recette'),exact:true}).tap();await keep(page);
    await toPreparation(page,fr);
    const s=await stored(page);
-   await reopenAt(page,s.startTime+75*60000,fr);
+   // Round 104 (owner decision; WebKit CI, fr): 75 minutes after a mix never recorded, with no action due yet, Home's
+   // card asks "Did you mix the dough?" and opens Start Dough, the step it names; the bar still says where the dough is.
+   // `reopenAt` went on to Preparation through the bar whenever no step was on screen the instant after the tap, which
+   // opened the due page (the rise) on a fast run and left Start Dough on a slow one: the same test passed in English
+   // and failed in French. The entry is now explicit: Home's card and its step, then on to the rise.
+   {const path=new URL(page.url()).pathname;
+    await page.goto('about:blank');await page.clock.setSystemTime(new Date(s.startTime+75*60000));await page.goto(path);
+    const card=page.locator('[data-home-primary]').first(),shown=page.locator('section[data-direct-step]:visible');
+    await expect(card.or(shown).first()).toBeVisible({timeout:15000});
+    if(await card.isVisible().catch(()=>false)){
+     await expect(card.locator('[data-home-step]')).toHaveText(L('Did you mix the dough?','Avez-vous pétri la pâte\u00a0?'));
+     await card.tap();
+     await expect(shown).toHaveAttribute('data-guide-title',L('Start Dough','Pétrir la pâte'),{timeout:15000});
+     await page.locator('.bh-direct-bar [data-step-next]:visible').tap();
+    }
+    await expect(shown).not.toHaveAttribute('data-guide-action','true',{timeout:15000});
+    await page.evaluate(()=>window.scrollTo(0,0));}
    const bar=page.locator('.bh-bake-navigator-trigger:visible').first();
    await expect(bar).toContainText(L('Rising · ','En pousse · '));
    await expect(bar).not.toContainText(L(' · now',' · maintenant'));

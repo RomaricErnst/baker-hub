@@ -38,6 +38,11 @@ const TABLE=[
  ['home, the card names a step ahead (Shape) while Fold 2 is due',arr('home',{at:1}),st({...tickedBehind,named:4}),open(4,'named')],
  ['home, the named step is the oven\'s: its section opens on it',arr('home',{at:1}),st({...tickedBehind,namedElsewhere:6}),{kind:'section',step:6}],
  ['home, a row without a step (an older bake): the due step',arr('home'),tickedBehind,open(3,'due')],
+ // Round 104 (round46 D on WebKit): Home's card asks about a mix never recorded during the rise and names Start Dough
+ // (page 1) while the next page (Fold 1) is the due one: the named step opens. Going on to Preparation through the bar's
+ // sheet afterwards is a section arrival of its own and opens the due page; two entries, two decisions, each its own.
+ ['home, the card asks about the mix during the rise: Start Dough, not the page to come',arr('home',{at:1,label:'Start Dough'}),st({...duringWait,open:0,named:1}),open(1,'named')],
+ ['then Preparation opened from the bar\'s sheet: the due page',arr('section'),st({...duringWait}),open(2,'due')],
  ['home, reading ahead before: the due step all the same',arr('home'),ahead,open(3,'due')],
  ['home, already on the due page: kept, nothing moves',arr('home'),onDue,keep(3)],
  // ── A tab reopened long after its last save ("resume"): the due step.
