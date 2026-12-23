@@ -8,6 +8,7 @@ import BottomActions from '../BottomActions';
 import { BackLabel } from '../BackLabel';
 import { NEXT_CTA, oneLineCta } from '../../lib/navButtons';
 import { shopQty } from '../../utils/shopAmount';
+import { readerText } from '../../utils/readerText';
 
 function formatQty(amount: number, unit: IngredientUnit, locale: string): string {
   return shopQty(amount, unit, locale);
@@ -233,7 +234,7 @@ export default function PrepTab({ locale, selectedPizzas, onGoToBake, onGoToShop
             textDecoration: done ? 'line-through' : undefined,
             opacity: done ? 0.6 : 1,
           }}>
-            {l === 'fr' ? task.textFr : task.text}
+            {l === 'fr' ? task.textFr : readerText(task.text, l)}
           </span>
         </div>
       </div>

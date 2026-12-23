@@ -47,7 +47,10 @@ export function withCatalogueRules<B extends FlourBlend>(input:B):B{
  return next;
 }
 const normal=(value:string)=>value.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[_-]/g,' ').replace(/[’‘]/g,"'");
-const brandOption=(brand:string)=>brand.replace(/[’‘]/g,"'");
+// Round 108 (Kenji: "Allinson / Allinson's, Marriage's / Marriages, Molini Pivetti / Pivetti …" as separate filter
+// options): one option per mill, under the mill's own name.
+const BRAND_ALIASES:Record<string,string>={'Allinson':"Allinson's",'Marriages':"Marriage's",'Pivetti':'Molini Pivetti','Mulino Casillo':'Molino Casillo','Mulino Rossetto':'Molino Rossetto','Nisshin':'Nisshin Seifun'};
+const brandOption=(brand:string)=>{const name=brand.replace(/[’‘]/g,"'").trim();return BRAND_ALIASES[name]??name;};
 export const flourTypeOption=(type:string)=>normal(flourTypeLabel(type,false)).replace(/\s+/g,'_');
 /** Round 37 (16): a search for a gluten-free flour ("gluten free", "sans gluten", "celiac", "coeliac", « cœliaque »,
  *  or "gluten" alone) is answered with one kind line, never with high-gluten flours. */
@@ -109,6 +112,7 @@ export function flourWaterDetail(f:FlourEntry,fr:boolean,recipeHydration?:number
  *  page or sheet ("Manufacturer specification"), a named specialist source ("Published reference"), each with the
  *  site and the month it was checked where recorded; anything else is the type's typical value, an estimate. Nothing
  *  is added that the catalogue does not hold. */
+const FILE_HOST=/(^|\.)(cloudfront\.net|amazonaws\.com|azureedge\.net|akamaized\.net|googleusercontent\.com|storage\.googleapis\.com|cdn\.shopify\.com|shopifycdn\.com|windows\.net)$|^cdn\d*\.|^(static|assets|media|files)\./i;
 export type FigureSource={kind:'mill'|'specialist'|'importer'|'retailer'|'estimate';label:string;site?:string;url?:string;checked?:string};
 export function figureSource(f:FlourEntry,field:string,fr:boolean):FigureSource{
  const src=f.sourcing?.[field];
@@ -117,6 +121,9 @@ export function figureSource(f:FlourEntry,field:string,fr:boolean):FigureSource{
  if(!src||(src.tier!=='mill'&&src.tier!=='specialist'&&!seller))return {kind:'estimate',label:fr?'Valeur type pour cette farine (estimation)':'Typical for this flour type (estimate)'};
  const url=src.sources?.find(u=>/^https?:\/\//.test(u));
  let site:string|undefined;try{site=url?new URL(url).hostname.replace(/^www\./,''):undefined;}catch{site=undefined;}
+ // Round 107 (Kenji: a source shown as "d23qcdj3t76mte.cloudfront.net" reads as no source): a file host is not a name;
+ // the mill's own sheet is named by the mill, any other by nothing (the link still opens it).
+ if(site&&FILE_HOST.test(site))site=src.tier==='mill'?f.brand:undefined;
  const d=src.checked&&/^\d{4}-\d{2}/.test(src.checked)?new Date(`${src.checked.slice(0,7)}-15T12:00:00Z`):null;
  // The app's own month names (formatTime's table), never Intl's: WebKit wrote "Sep 2026" where Chromium wrote "Sept 2026".
  const checked=d?`${(fr?['janv.','févr.','mars','avr.','mai','juin','juil.','août','sept.','oct.','nov.','déc.']:['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'])[d.getUTCMonth()]} ${d.getUTCFullYear()}`:undefined;
@@ -253,7 +260,7 @@ export default function FlourCatalogueBrowser({onChoose,onChooseW,recommendedIds
  {band&&<p data-rise-note style={{fontSize:14,lineHeight:1.45,margin:'8px 0 0',color:'var(--ash)'}}>{fr?'Les farines dont le moulin donne une durée passent en premier.':'Products whose mill gives hours for this come first.'}</p>}
  </div>}
 
- <div role="group" aria-label={fr?'Filtres':'Filters'} style={{display:'grid',gridTemplateColumns:'repeat(3,minmax(0,1fr))',gap:8}}>{[{label:fr?'Marque':'Brand',value:brand,set:setBrand,values:catalog.map(f=>brandOption(f.brand))},{label:'Type',value:type,set:setType,values:catalog.map(f=>flourTypeOption(f.type))},{label:fr?'Pays':'Country',value:country,set:setCountry,values:catalog.map(f=>f.country)}].map(d=><label key={d.label} style={{fontSize:14,fontWeight:d.value?600:400}}>{d.label}<select value={d.value} style={{...field,marginTop:4,borderColor:d.value?'var(--terra)':'var(--border)',background:d.value?'#f4ecdf':'white'}} onChange={e=>{d.set(e.target.value);setLimit(15);}}><option value="">{fr?'Tous':'All'}</option>{[...new Set(d.values)].sort().map(v=><option key={v} value={v}>{d.label===(fr?'Pays':'Country')?new Intl.DisplayNames([fr?'fr':'en'],{type:'region'}).of(v.toUpperCase())||v:d.label==='Type'?flourTypeLabel(v,fr):v}</option>)}</select></label>)}</div>
+ <div role="group" aria-label={fr?'Filtres':'Filters'} style={{display:'grid',gridTemplateColumns:'repeat(3,minmax(0,1fr))',gap:8}}>{[{label:fr?'Marque':'Brand',value:brand,set:setBrand,values:catalog.map(f=>brandOption(f.brand))},{label:'Type',value:type,set:setType,values:catalog.map(f=>flourTypeOption(f.type))},{label:fr?'Pays':'Country',value:country,set:setCountry,values:catalog.map(f=>f.country)}].map(d=><label key={d.label} style={{fontSize:14,fontWeight:d.value?600:400}}>{d.label}<select value={d.value} style={{...field,marginTop:4,borderColor:d.value?'var(--terra)':'var(--border)',background:d.value?'#f4ecdf':'white'}} onChange={e=>{d.set(e.target.value);setLimit(15);}}><option value="">{fr?'Tous':'All'}</option>{/* Round 108: sorted by the name shown, case ignored ("ASDA" came before "Aashirvaad", Germany before Finland). */}{[...new Set(d.values)].map(v=>({v,name:d.label===(fr?'Pays':'Country')?new Intl.DisplayNames([fr?'fr':'en'],{type:'region'}).of(v.toUpperCase())||v:d.label==='Type'?flourTypeLabel(v,fr):v})).sort((x,y)=>d.label==='Type'?(x.v<y.v?-1:x.v>y.v?1:0):x.name.localeCompare(y.name,fr?'fr':'en',{sensitivity:'base'})).map(({v,name})=><option key={v} value={v}>{name}</option>)}</select></label>)}</div>
  {filtersActive&&<button type="button" data-filters-clear onClick={clearFilters} style={{minHeight:44,marginTop:8,padding:'8px 0',border:0,background:'transparent',color:'var(--terra)',fontSize:15,textDecoration:'underline',textUnderlineOffset:3,cursor:'pointer'}}>{fr?'Effacer les filtres':'Clear filters'}</button>}
  </>;
  // Round 86 (D): the list's heading. Before any selection it names the style (so no card repeats "Fits this style");

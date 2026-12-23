@@ -193,6 +193,8 @@ interface BakeGuideProps extends WaterSettingsProps, CompletionActions {
   sharedStarterFeed?: { at: number; seed: number; flour: number; water: number; ratio: number; jarNeed?: { mid: number; max: number }; dests?: StarterDestination[] } | null;
   /** Round 66: the jar follows another bake until its mix (jarHandoverFor): its feeds before then, with that bake's amounts. */
   jarSteps?: { before: number; need: { mid: number; max: number } } | null;
+  /** Round 107: when another live sourdough bake's plan has the jar out of the fridge (jarOutSpans). */
+  jarOut?: readonly { name: string; from: number; until: number }[] | null;
   onMixTimeChange?: (at: number) => void;
   onPrefTimeChange?: (at: number) => void;
   /** Bake again: the note from the bake this one repeats, shown on the oven steps ("Last time: …"). */
@@ -330,6 +332,8 @@ function useWeightText() {
     // Round 61 (item 17): an imperial reader's lone °C and centimetres, an American reader's words ("center").
     if (locale !== 'fr' && units === 'imperial') out = imperialRunningText(out);
     out = usEnglish(out, locale);
+    // Round 107: every guide line names the oven's top heat for its reader (it was the bake steps and the FAQ only).
+    if (locale !== 'fr') out = ovenTopWord(out);
     if (locale !== 'fr' && (units === 'imperial' || usReader())) out = fahrenheitFirst(out);
     if (locale !== 'fr' && units === 'metric' && ukReader()) out = ukOvenText(out);
     return out;
@@ -482,7 +486,9 @@ function notYetIn(at: number, now: number, locale: string): string {
   // to the step's quarter-hour time, by 5 min.
   const d = new Date(Math.round(at / 900000) * 900000);
   const left = formatCountdown(Math.max(300000, Math.round((+d - now) / 300000) * 300000) / 3600000, locale);
-  return locale === 'fr' ? `dans ${left}` : `in ${left}`;
+  // Round 108 (Priya: "· in 1 / h" broke before the unit): the count never breaks inside.
+  const whole = left.replace(/ /g, '\u00a0');
+  return locale === 'fr' ? `dans\u00a0${whole}` : `in\u00a0${whole}`;
 }
 function useStepTimes(): StepTimes {
   const [, setVersion] = useState(0);
@@ -1286,7 +1292,7 @@ function AllStepsSheet({ fr, locale, rows, reading, due, dueNow, subtitle, summa
   </div>, document.body);
 }
 
-export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterFeed,jarSteps,onStarterFed, onStarterFedAt, onStartNow, onMixDoneAt, onNotYet, arrival, onArrived, onStarterUnfed, starterFedTimes, starterFeedRecords, mixingMade,onMixComplete,preparationMade, onPreparationComplete,
+export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterFeed,jarSteps,jarOut,onStarterFed, onStarterFedAt, onStartNow, onMixDoneAt, onNotYet, arrival, onArrived, onStarterUnfed, starterFedTimes, starterFeedRecords, mixingMade,onMixComplete,preparationMade, onPreparationComplete,
   onSave,onShare,onRepeat,resultNotes,onResultNotesChange,sessionSaved,onBakedChange,completionEnabled=true,
   schedule, mixerType, styleKey, kitchenTemp, fridgeTemp = 4, measuredWaterTemp, onMeasuredWaterTempChange, waterMethod, onWaterMethodChange, spiralIceConfirmed, onSpiralIceConfirmedChange, mixingBatches, mixerCapacityG, onMixingBatchesChange, waterSource = 'room', onWaterSourceChange, numItems,
   prefermentType, oil, hydration, ovenType, ovenConstruction, prefStartTime, feedTime, starterEvents,
@@ -2776,6 +2782,8 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
         // Round 53: a done feed keeps the amounts it was done with (the recipe's levain may move after it).
         const record = feeding ? feedRecordOf(event) : undefined;
         const eventSeed = shared?.seed ?? record?.seed ?? own.seed, eventPart = shared?.flour ?? record?.flour ?? own.flour;
+        // Round 107: this bake's take-out while the other bake's plan already has the jar on the counter.
+        const outFor = event.kind === 'fridge_out' && !(event as { jar?: boolean }).jar ? jarOut?.find(span => +event.time > span.from && +event.time <= span.until) : undefined;
         const title = feeding ? starterFeedLabelFor(event, starterEvents ?? [], l === 'fr')! : event.kind === 'fridge_in' ? (l === 'fr' ? 'Réfrigérer le levain' : 'Refrigerate your starter') : (l === 'fr' ? 'Sortir le levain du réfrigérateur' : 'Take starter out of the fridge');
         return <StepCard key={`${event.kind}-${index}`} number={n()} {...sc(false,'preparation',false,feeding?event:undefined)} icon={<IconStarter />} title={title} time={starterStepShownTime(event)} accent="#6A7FA8">
           {/* Round 53: a feed done at another time that moved nothing else says once that the mix stays. */}
@@ -2788,7 +2796,7 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
               // the note "The next time is a guide: check the starter."
               event.kind === 'pre_mix' ? {bold: l === 'fr' ? 'Le levain a-t-il monté et fait des bulles ? Vérifiez s’il monte encore, s’il est à son pic ou s’il commence à redescendre.' : 'Has the starter risen and filled with bubbles? Check whether it is still rising, at its peak or already falling.', note: ''} :
               {bold: l === 'fr' ? 'Attendez une nette montée, des bulles et un dessus encore bombé avant utilisation.' : 'Wait for a clear rise, bubbles and a still-domed top before use.', note: starterCheckHere(event) ? '' : (l === 'fr' ? 'Le créneau suivant reste indicatif : vérifiez le levain.' : 'The next time is a guide: check the starter.')},
-            ] : [{bold: event.kind === 'fridge_in' ? (l === 'fr' ? 'Couvrez le récipient et placez le levain au réfrigérateur.' : 'Cover the container and put the starter in the fridge.') : (l === 'fr' ? 'Sortez le récipient et laissez-le couvert à température ambiante.' : 'Take the container out and leave covered at room temperature.'), note: event.kind === 'fridge_in' ? displayTemp(fridgeTemp, u, l) : displayTemp(kitchenTemp, u, l)}]} />
+            ] : [{bold: event.kind === 'fridge_in' ? (l === 'fr' ? 'Couvrez le récipient et placez le levain au réfrigérateur.' : 'Cover the container and put the starter in the fridge.') : outFor ? (l === 'fr' ? `Votre bocal est déjà sorti pour ${outFor.name} : laissez-le couvert à température ambiante.` : `Your jar is already out for ${outFor.name}: leave it covered at room temperature.`) : (l === 'fr' ? 'Sortez le récipient et laissez-le couvert à température ambiante.' : 'Take the container out and leave covered at room temperature.'), note: event.kind === 'fridge_in' ? displayTemp(fridgeTemp, u, l) : displayTemp(kitchenTemp, u, l)}]} />
             {/* Round 72 (2): where this shared feed goes, the Recipe's own list (it read "408 g: 204 g for the loaves …" here). */}
             {shared?.dests && <StarterDestinations dests={shared.dests} amount={g => `${g} g`}/>}
           </Section>
@@ -3070,7 +3078,7 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
           ] : [
             {bold:batch&&batch.count>1?(measure==='noScale'?(l==='fr'?'Mesurez les ingrédients de chaque pétrissée ci-dessus.':'Measure each batch’s ingredients shown above.'):(l==='fr'?'Pesez les ingrédients de chaque pétrissée ci-dessus.':'Weigh each batch’s ingredients shown above.')):measure==='noScale'?(l==='fr'?'Mesurez les ingrédients ci-dessus.':'Measure the ingredients above.'):(l==='fr'?'Pesez les ingrédients ci-dessus.':'Weigh the ingredients above.'),note:recipe?.yeast?.yeastType==='active_dry'?(l==='fr'?'Réactivez la levure selon le sachet avec une partie de l’eau mesurée.':'Activate the yeast as directed on its packet using part of the measured water.'):''},
             ...mixSequence,
-            {bold:mixerType==='no_knead'?(l==='fr'?'Arrêtez une fois homogène. Couvrez ; les repos et rabats prévus développeront la pâte.':'Stop once combined. Cover; scheduled rests and folds develop the dough.'):styleKey==='pain_seigle'?(l==='fr'?'Mélangez jusqu’à homogénéité ; le seigle reste collant.':'Mix until evenly combined; rye dough remains sticky.'):mixerType==='hand'?(l==='fr'?'Pétrissez à la main jusqu’à une pâte lisse et souple.':'Knead by hand until smooth and stretchy.'):mixerType==='stand'?(l==='fr'?`Pétrissez à vitesse lente (vitesse 2 sur un KitchenAid) jusqu’à une pâte lisse et souple, environ ${kneadMinFor('stand',styleKey)} min.`:`Knead on a low speed (speed 2 on a KitchenAid) until smooth and stretchy, about ${kneadMinFor('stand',styleKey)} min.`):(l==='fr'?'Pétrissez jusqu’à une pâte lisse et souple, à une vitesse « pâte » de votre pétrin.':'Knead until smooth and stretchy, at a dough speed your mixer allows.'),note:''},
+            {bold:mixerType==='no_knead'?(l==='fr'?'Arrêtez une fois homogène. Couvrez ; les repos et rabats prévus développeront la pâte.':'Stop once combined. Cover; scheduled rests and folds develop the dough.'):styleKey==='pain_seigle'?(l==='fr'?'Mélangez jusqu’à homogénéité ; le seigle reste collant.':'Mix until evenly combined; rye dough remains sticky.'):mixerType==='hand'?(l==='fr'?`Pétrissez à la main jusqu’à une pâte lisse et souple, environ ${kneadMinFor('hand',styleKey)} min.`:`Knead by hand until smooth and stretchy, about ${kneadMinFor('hand',styleKey)} min.`):mixerType==='stand'?(l==='fr'?`Pétrissez à vitesse lente (vitesse 2 sur un KitchenAid) jusqu’à une pâte lisse et souple, environ ${kneadMinFor('stand',styleKey)} min.`:`Knead on a low speed (speed 2 on a KitchenAid) until smooth and stretchy, about ${kneadMinFor('stand',styleKey)} min.`):(l==='fr'?`Pétrissez jusqu’à une pâte lisse et souple, à une vitesse « pâte » de votre pétrin, environ ${kneadMinFor(mixerType ?? 'spiral',styleKey)} min.`:`Knead until smooth and stretchy, at a dough speed your mixer allows, about ${kneadMinFor(mixerType ?? 'spiral',styleKey)} min.`),note:''},
             // Round 57 (1): Water 2 once the dough has some strength (The Perfect Loaf: after the gluten has begun to
             // develop, slowly; leave it out if the dough is wet, slack and sloppy).
             ...(reserveWater&&keptWater!=null&&keptWater>0?[{bold:unevenBatchWater?(l==='fr'?'Eau gardée de côté':'Water held back'):l==='fr'?`Eau gardée de côté · ${waterAmount(keptWater)}`:`Water held back · ${waterAmount(keptWater)}`,note:'',ask:(l==='fr'?[['Lisse et elle se tient ?','Incorporez-la petit à petit en pétrissant, chaque ajout absorbé avant le suivant.'],['Molle et collante ?','N’ajoutez pas la réserve.']]:[['Smooth and holds its shape?','Knead it in a little at a time, letting each addition absorb first.'],['Slack and sticky?','Leave the reserve out.']]) as [string,string][]}]:[]),

@@ -14,7 +14,7 @@ import { SITE_GUIDES, guideHref } from '../lib/siteMeta';
 // Back from a public page (round 74: the helpers live in app/lib/pageBack.ts, re-exported for existing callers).
 export { markPageBack, pageBackClick } from '../lib/pageBack';
 import { markPageBack, pageBackClick } from '../lib/pageBack';
-import { type UnitSystem, displayWeight, formatBakeDateTime, defaultShoppingLocation, browserLanguage, readerUnits } from '../utils/units';
+import { type UnitSystem, displayWeight, formatBakeDateTime, initialShoppingLocation, readerUnits } from '../utils/units';
 import { ALL_STYLES } from '@/app/data';
 import SessionViewer from './SessionViewer';
 import {listedLocalBakes, type LocalBake, type SessionData, readAuthIntent, clearAuthIntent, type AuthIntent} from '../lib/session';
@@ -338,7 +338,7 @@ export default function Header({
   const [user, setUser] = useState<User | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [shoppingLocation, setShoppingLocation] = useState('international');
-  useEffect(() => { const sync = () => { try { setShoppingLocation(localStorage.getItem('bh_shopping_location') || defaultShoppingLocation(browserLanguage())); } catch {} }; sync(); window.addEventListener('bh-shopping-location',sync); return () => window.removeEventListener('bh-shopping-location',sync); }, []);
+  useEffect(() => { const sync = () => { try { setShoppingLocation(localStorage.getItem('bh_shopping_location') || initialShoppingLocation()); } catch {} }; sync(); window.addEventListener('bh-shopping-location',sync); return () => window.removeEventListener('bh-shopping-location',sync); }, []);
   const [menuPage, setMenuPage] = useState<'main' | 'settings' | 'library' | 'account'>('main');
   const menuButton: React.CSSProperties = { width: '100%', textAlign: 'left', minHeight: 44, padding: '10px 14px', border: '1px solid var(--border)', borderRadius: 10, background: 'white', color: 'var(--char)', font: 'inherit', cursor: 'pointer', textDecoration: 'none', boxSizing: 'border-box' };
   const menuGroup: React.CSSProperties = { fontSize: 11, letterSpacing: '.08em', textTransform: 'uppercase', color: 'var(--smoke)', margin: '12px 0 4px' };

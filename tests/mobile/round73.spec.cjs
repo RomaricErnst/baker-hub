@@ -41,11 +41,9 @@ for(const lang of ['en','fr']){
   await expect(summary).toHaveText(L('Why this recipe?','Pourquoi cette recette\u00a0?'));
   // The line under the summary: same place, one line, a 44 px target; nothing of the panel shows closed.
   // The round 72 pointer stays visible under the summary (a Simple pizza in the assumed oven), then the panel's row.
-  const pointer=page.locator('[data-recipe-guard]');
-  await expect(pointer).toBeVisible();
-  await expect(pointer).toHaveText(L('Using a pizza oven? Customize','Un four à pizza\u00a0? Personnaliser'));
-  expect(await page.evaluate(()=>{const p=document.querySelector('[data-recipe-guard]');return p.previousElementSibling?.hasAttribute('data-bake-summary')&&p.nextElementSibling?.hasAttribute('data-why-recipe');})).toBe(true);
-  expect((await pointer.boundingBox()).height).toBeLessThan(30);
+  // Round 105: that pointer is gone (the bake-time page states the oven); the panel's row follows the summary.
+  await expect(page.locator('[data-oven-customize]')).toHaveCount(0);
+  await expect(page.getByText(L('Using a pizza oven?','Un four à pizza\u00a0?'))).toHaveCount(0);
   expect((await summary.boundingBox()).height).toBeGreaterThanOrEqual(44);
   await expect(page.locator('[data-why-rows]')).toBeHidden();
   await noOverflow(page);

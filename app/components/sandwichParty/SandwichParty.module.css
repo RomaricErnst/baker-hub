@@ -31,9 +31,10 @@
 .quantityLabel { flex:1; font-size:14px; }
 .summary { margin:16px 0; padding:12px 0; border-top:1px solid var(--border); border-bottom:1px solid var(--border); font-size:14px; line-height:1.6; }
 .check { display:flex; align-items:start; gap:10px; min-height:48px; padding:12px 0; border-bottom:1px solid var(--border); cursor:pointer; font-size:15px; line-height:1.45; }
-.check input { width:22px; height:22px; flex-shrink:0; margin:0; accent-color:var(--terra); }
+/* Round 108: one tick style on every shopping list (the pizza list's sage tick and greyed name, no strike-through). */
+.check input { width:24px; height:24px; flex-shrink:0; margin:0; accent-color:var(--sage); }
 .check span { min-width:0; flex:1; }
-.checked { color:var(--smoke); text-decoration:line-through; }
+.checked { color:var(--smoke); }
 .checkAmount { font-variant-numeric:tabular-nums; white-space:nowrap; }
 .panelHeading { display:flex; align-items:center; justify-content:space-between; gap:12px; margin:18px 0 10px; }
 .panelHeading h3 { margin:0; }

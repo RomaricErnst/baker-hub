@@ -90,7 +90,7 @@ test('B: Preparation opens steps in place on the rail; "Next step: X ↓" never 
   // Round 82: a wait shown as part of a page has no control (`part !== 'wait'`).
   assert.match(guide, /!held && !lateHere && \(action \?\? !passive\) && part !== 'wait' && lateAsk === null && !earlyAsk && <label data-step-done/); // round 50 (4)
   // Round 81 (coordinator): the countdown joins the step's time line ("· in 24 h 15"); no second "Not yet: at <time>".
-  assert.match(guide, /return locale === 'fr' \? `dans \$\{left\}` : `in \$\{left\}`;/);
+  assert.match(guide, /return locale === 'fr' \? `dans\\u00a0\$\{whole\}` : `in\\u00a0\$\{whole\}`;/ /* round 108: the count never breaks (no-break spaces) */);
   assert.doesNotMatch(guide.split('\n').filter(l=>!/^\s*(\/\/|\*|\/\*)/.test(l)).join('\n'), /Not yet: at|Pas encore : à/);
   // A wait is never the step that opens; the next thing to do opens when due within 30 minutes.
   // Round 47 (6a): a late timed step (its question on it) comes first.

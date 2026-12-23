@@ -54,8 +54,6 @@
     "generateBtn": "Generate my recipe →",
     "generateBtnPizzaParty": "Plan my pizza party →",
     "editSetup": "← Edit dough setup",
-    "staleBanner": "Settings changed — regenerate to update your bake plan",
-    "regenerate": "Regenerate",
     "emptyBakePlan": "Complete your dough setup to generate your bake plan",
     "confirmOverwrite": "This will overwrite your saved bake plan. Continue?"
   },
@@ -1068,7 +1066,7 @@
         ],
         "watchFor": [
           "Smooth, taut skin with no tears or folds visible on top",
-          "Holds its round shape — doesn't immediately spread flat (if it does, gluten is weak)"
+          "Holds its round shape; doesn't spread flat at once"
         ],
         "pitfalls": [
           "Flouring the surface: reduces friction, ball won't get surface tension — use bare, slightly damp surface",

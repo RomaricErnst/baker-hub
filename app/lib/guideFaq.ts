@@ -360,8 +360,8 @@ export const GUIDE_FAQ: Record<string,FaqEntry[]> = {
         "fr": "Comment savoir si la pierre est vraiment chaude ?"
       },
       "a": {
-        "en": "Trust time, not the oven beep — the thermostat reads air, the stone lags 45–60 minutes behind it. An infrared thermometer removes all doubt for a few euros.",
-        "fr": "Fiez-vous au temps, pas au bip du four — le thermostat lit l’air, la pierre a 45–60 minutes de retard sur lui. Un thermomètre infrarouge lève tout doute pour quelques euros."
+        "en": "Trust time, not the oven beep — the thermostat reads air, the stone lags 45–60 minutes behind it. An inexpensive infrared thermometer removes all doubt.",
+        "fr": "Fiez-vous au temps, pas au bip du four — le thermostat lit l’air, la pierre a 45–60 minutes de retard sur lui. Un thermomètre infrarouge bon marché lève tout doute."
       }
     }
   ],

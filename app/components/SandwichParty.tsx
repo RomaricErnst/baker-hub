@@ -5,7 +5,7 @@ import { oneLineCta } from '../lib/navButtons';
 import { breadNoun } from '../utils/breadNames';
 import { drainedWeightShoppingNote } from '../lib/ingredientWeights';
 
-import { useEffect, useId, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { SANDWICH_FAMILIES, SANDWICH_RECIPES, SANDWICH_INGREDIENTS, estimateRawChickenPurchase, partitionSandwichSteps } from '../lib/sandwichCatalog';
 import { type SandwichSnapshot, sandwichFamilyForStyle, bakeSandwichFamily, effectiveIngredients, estimatedSandwichKcal, aggregateSandwichShopping, sandwichPrepKey, updateSandwichRecipe, effectiveSandwichSteps, isLighterSandwich } from '../lib/sandwich';
 import styles from './sandwichParty/SandwichParty.module.css';
@@ -28,7 +28,9 @@ export interface SandwichPartyProps extends CompletionActions {
   snapshot: SandwichSnapshot;
   onChange: (snapshot: SandwichSnapshot) => void;
   /** Whole bread recipe, already calculated by the dough engine. */
-  breadIngredients?: Array<{id:string; name:string; grams:number; vol?:string; note?:string}>;
+  breadIngredients?: Array<{id:string; name:string; grams:number; vol?:string; note?:string; helpId?:string}>;
+  /** Round 107: the country page of a dough row (the pizza list's own), given by the page so the bread code does not load the pizza catalogue. */
+  doughHelp?: {label:(helpId:string,place:string)=>string|null; page:(helpId:string,name:string,place:string,onPlace:(place:string)=>void,onBack:()=>void)=>ReactNode};
   /** Round 50 (11): the bread list in the baker's units (an American list reads ounces and pounds first; salt keeps its
    *  grams with the table-salt spoons beside them, round 29 H1). */
   units?: UnitSystem;
@@ -71,7 +73,7 @@ function imperialAmount(grams:number, fr:boolean):string {
   const lb = Math.floor(oz / 16), rest = Math.ceil(oz - lb * 16 - 0.05);
   return rest === 16 ? `${lb + 1} lb` : rest > 0 ? `${lb} lb ${rest} oz` : `${lb} lb`;
 }
-export default function SandwichParty({units='metric',onSave,onShare,sessionSaved,saveKind,onRepeat,resultNotes,onResultNotesChange,isFr,styleKey,snapshot,onChange,breadIngredients=[],availableDoughWeight,numItems,onAdjustBread,onMatchBreadCount,hideNavigation=false,doughConfigured=true,onRevealNavigation,phase,onPhaseChange,onSelectionBack,onBackToRecipe,backLabel,onSelectionDone,selectionDoneLabel,selectionBackLabel,selectionForward,skipLabel,directSelectionReturn=false,prepContinueLabel,onPrepProgress,active=true,baseReady=false,deferBreadSteps=!baseReady,bakeFillingsOnly=false}:SandwichPartyProps) {
+export default function SandwichParty({units='metric',onSave,onShare,sessionSaved,saveKind,onRepeat,resultNotes,onResultNotesChange,isFr,styleKey,snapshot,onChange,breadIngredients=[],doughHelp,availableDoughWeight,numItems,onAdjustBread,onMatchBreadCount,hideNavigation=false,doughConfigured=true,onRevealNavigation,phase,onPhaseChange,onSelectionBack,onBackToRecipe,backLabel,onSelectionDone,selectionDoneLabel,selectionBackLabel,selectionForward,skipLabel,directSelectionReturn=false,prepContinueLabel,onPrepProgress,active=true,baseReady=false,deferBreadSteps=!baseReady,bakeFillingsOnly=false}:SandwichPartyProps) {
   const tr = (value:Translation) => value[isFr ? 'fr' : 'en'];
   const t = (fr:string,en:string) => isFr ? fr : en;
   const [search,setSearch] = useState('');
@@ -122,6 +124,12 @@ export default function SandwichParty({units='metric',onSave,onShare,sessionSave
   // Round 96: the shopping list names a filling as the chosen country's shelf does ("Arugula", "Eggplant").
   const [shopPlace,setShopPlace]=useState('international');
   useEffect(()=>{const sync=()=>setShopPlace(shoppingPlace());sync();window.addEventListener('bh-shopping-location',sync);return ()=>window.removeEventListener('bh-shopping-location',sync);},[]);
+  // Round 107 (Thomas, Ho Chi Minh City: "the baguette list has no country and no help at all"): the dough's flour and
+  // yeast open the country page the pizza list opens, with its country choice.
+  const [helpId,setHelpId]=useState<string|null>(null);
+  const setShopCountry=(place:string)=>{setShopPlace(place);try{localStorage.setItem('bh_shopping_location',place);}catch{}window.dispatchEvent(new CustomEvent('bh-shopping-location',{detail:place}));};
+  const doughHelpLink=(item:{name:string;helpId?:string})=>{if(!item.helpId||!doughHelp)return null;const label=doughHelp.label(item.helpId,shopPlace);
+    return label?<button type="button" data-dough-help aria-label={`${label} · ${item.name}`} onClick={event=>{event.preventDefault();setHelpId(item.helpId!);}} style={{display:'block',background:'none',border:0,color:'var(--terra)',textDecoration:'underline',textUnderlineOffset:2,font:'inherit',fontSize:13,minHeight:44,padding:'2px 0',cursor:'pointer'}}>{label}</button>:null;};
   const shopIngredientName = (id:string) => localIngredientName(`meal:${id}`,shopPlace,isFr?'fr':'en') ?? ingredientName(id);
   const kcal = (recipe:Recipe) => estimatedSandwichKcal(recipe,snapshot.ingredientOverrides?.[recipe.id]);
   const lighter = (recipe:Recipe) => isLighterSandwich(recipe,snapshot.ingredientOverrides?.[recipe.id]);
@@ -192,6 +200,8 @@ export default function SandwichParty({units='metric',onSave,onShare,sessionSave
   };
   const lateForward = !!selectionForward && directSelectionReturn && !selectionBackLabel ? selectionForward : null;
 
+  const helpRow = helpId ? breadIngredients.find(item=>item.helpId===helpId) : undefined;
+  if (helpRow && doughHelp && (phase??snapshot.tab)==='shop') return <div className={styles.party}>{doughHelp.page(helpId!,helpRow.name.split(' · ')[0],shopPlace,setShopCountry,()=>setHelpId(null))}</div>;
   return <div className={styles.party}>
     {/* In Preparation and Baking & serving the page already has its title: the fillings head a
         section there (16 Nov 2026 design pass). */}
@@ -254,10 +264,10 @@ export default function SandwichParty({units='metric',onSave,onShare,sessionSave
       {tab==='shop'&&<>
         {!doughConfigured && <div className={styles.card}><p>{t('Cette liste contient les garnitures. Complétez votre pâte pour ajouter les ingrédients du pain.','This list contains fillings. Finish your dough plan to include the bread ingredients.')}</p>{onAdjustBread&&<button className={styles.button} type="button" onClick={onAdjustBread}>{t('Compléter ma pâte','Finish my dough')}</button>}</div>}
         {breadIngredients.length>0&&total===0&&<div>
-          {breadIngredients.filter(item=>item.id!=='water').map(item=><label key={item.id} className={styles.check}><input type="checkbox" checked={!!snapshot.shopTicks[`dough:${item.id}:${item.grams}`]} onChange={event=>update({shopTicks:{...snapshot.shopTicks,[`dough:${item.id}:${item.grams}`]:event.target.checked}})}/><span className={snapshot.shopTicks[`dough:${item.id}:${item.grams}`]?styles.checked:''}>{item.id==='yeast'?<DoughYeastName name={item.name} isFr={isFr}/>:item.name}{item.note&&<small data-shop-note style={{display:'block',fontSize:13,color:'var(--smoke)'}}>{item.note}</small>}</span><strong className={styles.checkAmount}>{amountText(item.grams,item.id==='salt'&&item.vol?'salt-vol':item.id)}{item.vol&&<span data-shop-vol style={{display:'block',fontSize:13,fontWeight:400,color:'var(--smoke)'}}>{item.vol}</span>}</strong></label>)}
+          {breadIngredients.filter(item=>item.id!=='water').map(item=><label key={item.id} className={styles.check}><input type="checkbox" checked={!!snapshot.shopTicks[`dough:${item.id}:${item.grams}`]} onChange={event=>update({shopTicks:{...snapshot.shopTicks,[`dough:${item.id}:${item.grams}`]:event.target.checked}})}/><span className={snapshot.shopTicks[`dough:${item.id}:${item.grams}`]?styles.checked:''}>{item.id==='yeast'?<DoughYeastName name={item.name} isFr={isFr}/>:item.name}{item.note&&<small data-shop-note style={{display:'block',fontSize:13,color:'var(--smoke)'}}>{item.note}</small>}{doughHelpLink(item)}</span><strong className={styles.checkAmount}>{amountText(item.grams,item.id==='salt'&&item.vol?'salt-vol':item.id)}{item.vol&&<span data-shop-vol style={{display:'block',fontSize:13,fontWeight:400,color:'var(--smoke)'}}>{item.vol}</span>}</strong></label>)}
         </div>}
         {breadIngredients.length>0&&total>0&&<div><div className={styles.panelHeading}><h3>{t('Pour la pâte','For the dough')}</h3></div>
-          {breadIngredients.filter(item=>item.id!=='water').map(item=><label key={item.id} className={styles.check}><input type="checkbox" checked={!!snapshot.shopTicks[`dough:${item.id}:${item.grams}`]} onChange={event=>update({shopTicks:{...snapshot.shopTicks,[`dough:${item.id}:${item.grams}`]:event.target.checked}})}/><span className={snapshot.shopTicks[`dough:${item.id}:${item.grams}`]?styles.checked:''}>{item.id==='yeast'?<DoughYeastName name={item.name} isFr={isFr}/>:item.name}{item.note&&<small data-shop-note style={{display:'block',fontSize:13,color:'var(--smoke)'}}>{item.note}</small>}</span><strong className={styles.checkAmount}>{amountText(item.grams,item.id==='salt'&&item.vol?'salt-vol':item.id)}{item.vol&&<span data-shop-vol style={{display:'block',fontSize:13,fontWeight:400,color:'var(--smoke)'}}>{item.vol}</span>}</strong></label>)}
+          {breadIngredients.filter(item=>item.id!=='water').map(item=><label key={item.id} className={styles.check}><input type="checkbox" checked={!!snapshot.shopTicks[`dough:${item.id}:${item.grams}`]} onChange={event=>update({shopTicks:{...snapshot.shopTicks,[`dough:${item.id}:${item.grams}`]:event.target.checked}})}/><span className={snapshot.shopTicks[`dough:${item.id}:${item.grams}`]?styles.checked:''}>{item.id==='yeast'?<DoughYeastName name={item.name} isFr={isFr}/>:item.name}{item.note&&<small data-shop-note style={{display:'block',fontSize:13,color:'var(--smoke)'}}>{item.note}</small>}{doughHelpLink(item)}</span><strong className={styles.checkAmount}>{amountText(item.grams,item.id==='salt'&&item.vol?'salt-vol':item.id)}{item.vol&&<span data-shop-vol style={{display:'block',fontSize:13,fontWeight:400,color:'var(--smoke)'}}>{item.vol}</span>}</strong></label>)}
         </div>}
         {total>0&&<div className={styles.panelHeading}><h3>{t('Pour les garnitures','For the fillings')}</h3></div>}
         {shopping.map(({ingredientId:id,grams,key})=><label key={id} className={styles.check}><input type="checkbox" checked={!!snapshot.shopTicks[key]} onChange={event=>update({shopTicks:{...snapshot.shopTicks,[key]:event.target.checked}})}/><span className={snapshot.shopTicks[key]?styles.checked:''}>{id==='chicken'?shopIngredientName('chicken_raw'):shopIngredientName(id)}{id==='mozzarella'&&<small style={{display:'block',fontSize:13,lineHeight:1.4}}>{drainedWeightShoppingNote[isFr?'fr':'en']}</small>}{id==='chicken'&&<small style={{display:'block',fontSize:13,lineHeight:1.4}}>{t(`Achat estimé pour ${amountText(grams)} cuits. Le rendement varie. Ou achetez ${amountText(grams)} déjà cuits.`,`Estimated purchase for ${amountText(grams)} cooked. Yield varies. Or buy ${amountText(grams)} already cooked.`)}</small>}</span><strong className={styles.checkAmount}>{id==='chicken'?'≈ ':''}{amountText(id==='chicken'?estimateRawChickenPurchase(grams):grams)}</strong></label>)}

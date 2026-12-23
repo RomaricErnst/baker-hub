@@ -82,11 +82,8 @@ test('5: the sleep chip pencil is larger, its target at least 44 px', () => {
 
 test('6, 7: the pizza-oven pointer and the Recipe line name the oven only when it was chosen', () => {
   a.match(page,/const ovenExplicit = !!ovenType && \(confirmed\('oven', ovenType\) \|\| \(tab === 'simple' && \(simpleOvenChanged/);
-  a.match(page,/const ovenCustomizeHint = tab === 'simple' && bakeType === 'pizza' && !ovenExplicit/);
-  // Round 72 (7): the pointer moved from the guide's preheat step to the Recipe's quiet line under the title.
-  a.match(page,/if\(ovenCustomizeHint\)return 'customize';/);
-  // Round 73 (1): the line sits inside "Why this recipe?" (it took the line's place under the summary).
-  a.match(page,/\{fr\?'Un four à pizza\\u00a0\? ':'Using a pizza oven\? '\}<button type="button" data-oven-customize onClick=\{customizeFromSimple\}/);
+  // Round 105: the "Using a pizza oven? Customize" pointer (rounds 71-73) is gone; the bake-time page states the oven.
+  a.doesNotMatch(page,/ovenCustomizeHint|data-oven-customize|Using a pizza oven/);
   a.doesNotMatch(read('app/components/BakeGuide.tsx'),/ovenCustomize|data-oven-customize/);
   a.match(page,/const oven=ovenExplicit\?/);
 });

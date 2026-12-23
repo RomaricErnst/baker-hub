@@ -183,7 +183,7 @@ test.describe('round 47 (en-US, no scale)',()=>{
   await expect(mix).toContainText('Measure the ingredients above.');
   await expect(mix).not.toContainText('Weigh');
   // A countdown beyond 48 h reads in days.
-  await expect(mix.locator('[data-not-yet]')).toContainText(/in \d days( \d+\s?h)?$/);
+  await expect(mix.locator('[data-not-yet]')).toContainText(/in\s\d\sdays(\s\d+\s?h)?$/); // Round 108: no-break spaces in the countdown.
   await noOverflow(page);
   expect(errors).toEqual([]);
  });

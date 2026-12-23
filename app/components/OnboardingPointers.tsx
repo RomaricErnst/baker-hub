@@ -17,7 +17,6 @@ function anchorFor(id: PointerId): { rect: Rect; aimX: number } | null {
     const bar = trigger.closest('.bh-bake-navigator') ?? trigger;
     const t = box(trigger); return { rect: box(bar), aimX: t.left + Math.min(t.width / 2, 64) };
   }
-  if (id === 'menu') { const menu = firstVisible('.bh-header-menu'); if (!menu) return null; const r = box(menu); return { rect: r, aimX: r.left + r.width / 2 }; }
   if (id === 'button') {
     const button = firstVisible('.bh-step-actions [data-prep-next]:not([data-preview-next]), .bh-step-actions [data-to-oven], .bh-step-actions [data-prep-fillings], .bh-step-actions [data-step-done-bar]');
     if (!button) return null; const r = box(button); return { rect: r, aimX: r.left + r.width / 2 };
@@ -25,6 +24,18 @@ function anchorFor(id: PointerId): { rect: Rect; aimX: number } | null {
   const tick = firstVisible('[data-navigator-line] [data-strip-now]'); if (!tick) return null;
   const strip = tick.closest('[data-bake-strip]') ?? tick; const k = box(tick);
   return { rect: box(strip), aimX: k.left + k.width / 2 };
+}
+// Round 108: what a callout never lies over: a title or anything that takes a tap.
+const KEEP_CLEAR = 'h1, h2, button, a[href], input, select, textarea, summary, label, [role="button"], [role="checkbox"], [role="tab"]';
+function coversControl(place: PointerPlace, height: number): boolean {
+  const top = place.side === 'below' ? place.top! : window.innerHeight - place.bottom! - height;
+  const box = { left: place.left, right: place.left + place.width, top, bottom: top + height };
+  return Array.from(document.querySelectorAll(KEEP_CLEAR)).some(el => {
+    if (el.closest('[data-pointer]') || !visible(el)) return false;
+    const r = el.getBoundingClientRect();
+    if (r.width < 8 || r.height < 8) return false; // visually hidden text
+    return r.left < box.right && r.right > box.left && r.top < box.bottom && r.bottom > box.top;
+  });
 }
 const inView = (r: Rect) => r.width > 0 && r.top >= 0 && r.top + r.height <= window.innerHeight;
 function pageBusy(keyboardOpen: boolean) {
@@ -41,6 +52,8 @@ export default function OnboardingPointers({ fr, keyboardOpen, wanted }: { fr: b
   const seen = useRef<Set<PointerId> | null>(null);
   const since = useRef<Partial<Record<PointerId, number>>>({});
   const lastEnd = useRef(0);
+  const shownThisVisit = useRef(false); // round 108: one pointer per visit
+  const node = useRef<HTMLDivElement>(null);
   const live = useRef({ wanted, keyboardOpen, current });
   live.current = { wanted, keyboardOpen, current };
 
@@ -55,20 +68,21 @@ export default function OnboardingPointers({ fr, keyboardOpen, wanted }: { fr: b
         const a = anchorFor(cur);
         if (!a || !inView(a.rect) || pageBusy(kb)) { setPlace(p => p ? null : p); return; }
         const next = placePointer(a.rect, window.innerWidth, window.innerHeight, { aimX: a.aimX });
+        if (coversControl(next, node.current?.offsetHeight || 64)) { setPlace(p => p ? null : p); return; }
         setPlace(p => p && p.left === next.left && p.top === next.top && p.bottom === next.bottom && p.arrowX === next.arrowX && p.width === next.width ? p : next);
         return;
       }
-      if (POINTER_ORDER.every(id => all.has(id))) return;
+      if (shownThisVisit.current || POINTER_ORDER.every(id => all.has(id))) return;
       // A pointer waits until its control has been on screen, still, for a moment (never during a page change).
       const ready: Partial<Record<PointerId, boolean>> = {};
       for (const id of POINTER_ORDER) {
         const a = w[id] && !all.has(id) ? anchorFor(id) : null;
-        if (a && inView(a.rect)) { since.current[id] ??= now; ready[id] = now - since.current[id]! >= 700; } else delete since.current[id];
+        if (a && inView(a.rect) && !coversControl(placePointer(a.rect, window.innerWidth, window.innerHeight, { aimX: a.aimX }), 64)) { since.current[id] ??= now; ready[id] = now - since.current[id]! >= 700; } else delete since.current[id];
       }
       if (now - lastEnd.current < 600 || pageBusy(kb)) return;
       const id = nextPointer(ready, all);
       if (!id) return;
-      all.add(id);
+      all.add(id); shownThisVisit.current = true;
       try { localStorage.setItem(POINTERS_KEY, writeSeenPointers(all)); } catch {}
       setCurrent(id);
     };
@@ -87,7 +101,7 @@ export default function OnboardingPointers({ fr, keyboardOpen, wanted }: { fr: b
   // (5.2:1 on --char; dark surfaces only), a text button.
   const edge = '1px solid var(--char)';
   return <div data-pointer-live aria-live="polite">
-    {shown && <div data-pointer={current} role="note" aria-labelledby={textId} aria-roledescription={fr ? 'astuce' : 'tip'} className="bh-pointer"
+    {shown && <div ref={node} data-pointer={current} role="note" aria-labelledby={textId} aria-roledescription={fr ? 'astuce' : 'tip'} className="bh-pointer"
       style={{ position: 'fixed', zIndex: 900, left: place.left, width: place.width, ...(place.side === 'below' ? { top: place.top } : { bottom: place.bottom }), boxSizing: 'border-box',
         pointerEvents: 'none', display: 'flex', alignItems: 'center', gap: 8, padding: '4px 4px 4px 12px', background: 'var(--char)', border: edge, borderRadius: 12, boxShadow: '0 4px 16px rgba(43,36,32,0.24)',
         fontSize: 14, lineHeight: 1.35, color: 'var(--cream)' }}>

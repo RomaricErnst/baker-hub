@@ -2,7 +2,7 @@
  * measured the way the recipe card does. Pure, so the page can build its list
  * from the live recipe with one call.
  */
-import { displayWeight, displaySaltWeight, weightUnits, type UnitSystem } from '../utils/units';
+import { displayWeight, displaySaltWeight, weightUnits, shoppingPlace, type UnitSystem } from '../utils/units';
 import { formatYeastDose } from '../utils/prefermentDose';
 import { stageYeastDoses } from '../utils/recipeStages';
 import { volumeText, type MeasureMode } from '../utils/kitchenMeasures';
@@ -48,8 +48,12 @@ export function yeastBuyingHint(grams: number, yeastType: string | undefined, lo
 }
 
 /** "1 sachet (7 g)" when a dry-yeast dose fits in one sachet (FR packs: 5.5 g). */
-export function yeastSachet(grams: number, yeastType: string | undefined, locale: string, units: UnitSystem = 'metric'): string | undefined {
+export function yeastSachet(grams: number, yeastType: string | undefined, locale: string, units: UnitSystem = 'metric', place: string = typeof window === 'undefined' ? 'international' : shoppingPlace()): string | undefined {
   if (!(grams > 0) || yeastType === 'fresh' || yeastType === 'sourdough') return undefined;
+  // Round 107 (Thomas, Ho Chi Minh City: "1 sachet (5,5 g)" is the French sachet): the pack size follows the country the
+  // baker shops in, not the language: 5.5 g in France, 7 g where the packs are the English-language ones; a country whose
+  // pack the app does not know gets the sachet without a size.
+  if (locale === 'fr' && place !== 'france' && place !== 'international') return grams > 7 ? undefined : ['uk', 'us', 'australia'].includes(place) ? '1 sachet (7 g)' : '1 sachet';
   if (locale === 'fr') return grams <= 5.5 ? '1 sachet (5,5 g)' : undefined;
   if (grams > 7) return undefined;
   return units === 'imperial' ? '1 packet (¼ oz)' : '1 sachet (7 g)';

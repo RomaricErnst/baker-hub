@@ -90,6 +90,6 @@ test('(j) the pointers: once, after the first recipe',()=>{
   const pointers=read('app/utils/pointers.ts');
   a.match(pointers,/LEGACY_CONTROLS_HINT_KEY = 'bh_controls_hint_v1'/);
   a.match(pointers,/'Tap to move around your bake'/);
-  a.match(pointers,/'New bake, your bakes, sharing and settings'/);
-  a.match(pointers,/'Nouvelle fournée, vos fournées, partage et réglages'/);
+  // Round 108: the Menu's pointer is gone (fewer coach marks).
+  a.doesNotMatch(pointers,/New bake, your bakes, sharing and settings/);
 });
