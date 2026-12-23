@@ -124,6 +124,8 @@ for(const [lang,locale] of LANGS) test.describe(lang,()=>{
     await counter(page,fr,1,2);
     await bakeOne(page,fr,1);
     await counter(page,fr,2,2);
+    // The reopened page is built from what is stored: wait for the second count to be saved, as after the first (WebKit 320 reopened before the save).
+    await expect.poll(()=>bakedSum(page)).toBe(2);
     // The phone reopened later: both counts, the picks and the bake itself.
     const later=await reopen(page,NOW+3600000,lang);
     await enter(later);await cards(later);

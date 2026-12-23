@@ -150,7 +150,7 @@ for(const lang of ['en','fr']){
    await expect(page.locator(`section[data-guide-title="${first}"]`)).not.toHaveAttribute('data-guide-done','true');
    // A step read early says so, and its tick is plain.
    // Round 81 (coordinator): on the step's time line, "· in 24 h 15" (its time is not said a second time).
-   await expect(openStep(page).locator('[data-direct-when] [data-not-yet]')).toHaveText(L(/^ · in \d/,/^ · dans \d/));
+   await expect(openStep(page).locator('[data-direct-when] [data-not-yet]')).toHaveText(L(/^\s·\sin\s\d/,/^\s·\sdans\s\d/)); // Round 108: the countdown's spaces are no-break, so it never wraps; \s matches both.
    await expect(openStep(page).locator('[data-step-done-plain]')).toHaveCount(1);
    // C: the strip: places in words, the preferment as one, Now and the time left; no dots, no counts.
    const line=page.locator('[data-navigator-line]:visible');
