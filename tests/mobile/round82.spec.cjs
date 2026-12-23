@@ -172,12 +172,13 @@ for(const lang of ['en','fr']){
   await expect(trigger).toBeVisible({timeout:20000});
   await expect(trigger).not.toContainText(PAGE);
   await expect(trigger).toContainText(L(/Shape/,/Façonner/));
-  // Home: the bake's line names the individual action. Round 102: home through the logo (a new address load reopened the
-  // bake itself, on the fold just ticked; it now opens the due page, whose own title is the page's name).
+  // Home, through the logo (round 102: a new address load reopens the bake itself, now on the due page).
   await page.locator('[data-logo-home]').tap();
   await expect(page.locator(HOME_RESUME).first()).toBeVisible({timeout:20000});
-  const home=page.locator('body');
-  await expect(home).toContainText(L(/Divide and shape into balls|Shape the balls/,/Diviser et façonner|Façonner/),{timeout:20000});
-  await expect(home).not.toContainText(PAGE);
+  // Round 94 names the card by the page its tap opens (the page's own title); this check had only ever read the bake
+  // reopened by the address load, never home. The card and its landing are one page (round 102).
+  await expect(page.locator('[data-home-step]')).toContainText(PAGE,{timeout:20000});
+  await page.locator(HOME_RESUME).first().tap();
+  await expect(title(page)).toHaveText(PAGE,{timeout:20000});
  });
 }
