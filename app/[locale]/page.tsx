@@ -3616,7 +3616,8 @@ export default function Home() {
     const fresh=startNowRecipe(at,mix,bake)??recipe!;
     // Round 104: starting the dough now is a start, not a finished mix (the mix step stays Now for its own length).
     const exec={...startNowExec(at,mix,fresh)!,...(commercialMethod==='none'?{started:true}:{})};
-    const valid=startNowValid(at,mix,bake);
+    // Round 104: a late start that keeps the bake by the late-start rule is a plan that holds.
+    const valid=startNowValid(at,mix,bake)||(+mix===at&&+bake===+eatTime&&lateStartKeepsBake(at));
     const start=commercialMethod==='none'?new Date(at):mix;
     setChangeBase(acceptedSnapRef.current);setPlanMoved({from:+startTime,to:+start,...(+bake!==+eatTime?{bakeFrom:+eatTime}:{})});
     const accepted=acceptedPlan?{...acceptedPlan,startTime:+start,preparationAt:at,bakeAt:+bake}:acceptedPlan;
@@ -3736,6 +3737,28 @@ export default function Home() {
   // nothing is recorded until the button. With no plan from now, the card leads to the bake time as before.
   const [rescue,setRescue]=useState<{kind:'mix'|'preferment'|'mix-after'}|null>(null);
   type RescuePlan={mix:number;bake:number;sameBake:boolean;yeastFrom?:number;yeastTo?:number};
+  // A direct dough started a little late keeps its bake: the plan from now to the planned bake holds when it builds, the
+  // yeast of the recipe the baker has stays in the readiness band on it (`recordedYeastFits`, 0.9–1.1: the same dough,
+  // a little late), and it brings no clash and no night step the accepted plan did not already have (by step; the start
+  // itself is the baker's own act). The start-now check alone judged the plan against the style's readiness window
+  // afresh, so a plan accepted outside it (the round-92 reviewer's 36 h 30, window 12–35 h) could not be started 20
+  // minutes late: "No plan starts now for this bake."
+  const lateStartKeepsBake=(at:number):boolean=>{
+    if(!eatTime||!schedule||!recipe||!styleKey||!mixerType||commercialMethod!=='none'||yeastType==='sourdough')return false;
+    try{
+      const mix=new Date(at);
+      const plan=buildSchedule(mix,eatTime,blocks,kitchenTemp,planPreheatMin,mixerType,styleKey,numItems,selectedMixingBatches,false,levainBulkFactor,exitLeadMin,planLadder);
+      if(+plan.bakeStart!==+eatTime||!hasCoherentScheduleShape(plan,mix)||plan.bulkConflict)return false;
+      const acts=plan.availabilityActions??[],was=schedule.availabilityActions??[];
+      const clashWas=new Set(findAvailabilityConflicts(was,blocks).map(c=>c.action.id));
+      if(findAvailabilityConflicts(planActions(acts,[],at),blocks,at).some(c=>!clashWas.has(c.action.id)))return false;
+      const nightWas=new Set(newNightHandsOn(was,blocks).map(a=>a.id));
+      const startStep=(a:{id:string;at:Date})=>Math.abs(+a.at-at)<=60000&&(a.id==='mix'||a.id==='autolyse');
+      if(newNightHandsOn(acts,blocks).some(a=>!nightWas.has(a.id)&&!startStep(a)))return false;
+      const fresh=startNowRecipe(at,mix,eatTime);
+      return !!fresh&&!fresh.protocolIssue&&recordedYeastFits(recipe.yeast?.convertedGrams,fresh.yeast?.convertedGrams,YEAST_DOSE_B);
+    }catch{return false;}
+  };
   const rescuePlanAt=(kind:'mix'|'preferment'|'mix-after',at:number):RescuePlan|null=>{
     if(!eatTime||!recipe||!commercialMethod||yeastType==='sourdough')return null;
     const yeastOf=(mix:number,bake:number)=>({yeastFrom:recipe.yeast?.convertedGrams,yeastTo:startNowRecipe(at,new Date(mix),new Date(bake))?.yeast?.convertedGrams});
@@ -3745,7 +3768,7 @@ export default function Home() {
       return ok?{mix:at,bake:+eatTime,sameBake:true}:null;
     }
     if(kind==='mix'&&commercialMethod==='none'){
-      if(startNowValid(at,new Date(at),eatTime))return {mix:at,bake:+eatTime,sameBake:true,...yeastOf(at,+eatTime)};
+      if(startNowValid(at,new Date(at),eatTime)||lateStartKeepsBake(at))return {mix:at,bake:+eatTime,sameBake:true,...yeastOf(at,+eatTime)};
     }else if(kind==='preferment'&&commercialMethod!=='none'){
       if(startNowValid(at,startTime,eatTime))return {mix:+startTime,bake:+eatTime,sameBake:true};
       const win=commercialPrefermentWindow(commercialMethod,prefGoesInFridge,kitchenTemp,styleKey??'',fridgeTemp);

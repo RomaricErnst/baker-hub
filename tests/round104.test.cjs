@@ -36,7 +36,11 @@ test('"Not yet" answers in place: one card, never the bake-time page; Simple is 
   assert.match(page, /if\(commercialMethod&&yeastType!=='sourdough'\)\{openRescue\(commercialMethod==='none'\?'mix':'preferment'\);return;\}/);
   assert.match(page, /function rescueToBakeTime\(\)\{setRescue\(null\);setReplanRequested\(true\);editRecipeTiming\(\);\}/);
   // Judged by round 72's start-now checks; nothing recorded before the button.
-  assert.match(page, /if\(startNowValid\(at,new Date\(at\),eatTime\)\)return \{mix:at,bake:\+eatTime,sameBake:true/);
+  assert.match(page, /if\(startNowValid\(at,new Date\(at\),eatTime\)\|\|lateStartKeepsBake\(at\)\)return \{mix:at,bake:\+eatTime,sameBake:true/);
+  // The late-start rule: the baker's yeast in band on the plan from now, no clash or night step the accepted plan lacked.
+  assert.match(page, /return !!fresh&&!fresh\.protocolIssue&&recordedYeastFits\(recipe\.yeast\?\.convertedGrams,fresh\.yeast\?\.convertedGrams,YEAST_DOSE_B\);/);
+  assert.match(page, /if\(findAvailabilityConflicts\(planActions\(acts,\[\],at\),blocks,at\)\.some\(c=>!clashWas\.has\(c\.action\.id\)\)\)return false;/);
+  assert.match(page, /if\(newNightHandsOn\(acts,blocks\)\.some\(a=>!nightWas\.has\(a\.id\)&&!startStep\(a\)\)\)return false;/);
   assert.match(page, /const found=search\(nightsOf\)\?\?search\(actions=>nightsOf\(actions\.filter\(a=>!isStart\(a\)\)\)\);/);
   assert.match(page, /const isStart=\(a:\{id:string;at:Date\}\)=>Math\.abs\(\+a\.at-at\)<=60000&&\(a\.id==='preferment'\|\|a\.id==='mix'\|\|a\.id==='autolyse'\);/);
   assert.match(page, /Start now · \$\{meal\}/);

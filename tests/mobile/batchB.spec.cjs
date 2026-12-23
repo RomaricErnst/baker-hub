@@ -115,39 +115,63 @@ for(const lang of ['en','fr']){
   const st=await stored(page);
   expect(st.execution.method).toBe('poolish');expect(st.execution.started).toBeFalsy();expect(st.eatTime).toBe(BAKE);
  });
- test(`${lang}: 104 "Not yet" never proposes a bake earlier than the planned one`,async({page})=>{
-  // The direct dough of the round-92 reviewer: a 36 h 30 plan, 20 minutes late. No start now keeps Tue 7:30pm and no
-  // later bake plans either; the card was offering the same evening (a day early, with more yeast). It now offers no
-  // bake at all: one sentence and the way to the bake time; nothing is recorded or moved.
+ test(`${lang}: 104 twenty minutes late on a 36 h 30 plan: "Not yet" keeps the bake (Start now · dinner unchanged)`,async({page})=>{
+  // The direct dough of the round-92 reviewer: Start Dough Mon 7:00am, bake Tue 7:30pm, reopened Mon 7:20am. The plan
+  // sits outside the style's readiness window (12–35 h), so the start-now check refused it at any minute and the card
+  // read "No plan starts now for this bake." (before that, the same evening with more yeast). Twenty minutes late the
+  // baker's yeast is in band on the plan from now and nothing new clashes: the bake holds.
   await install(page,journal(direct()),SGT('2026-12-21T07:20'));
   await home(page,lang);await resume(page);
   const late=page.locator('[data-late-question]').filter({visible:true});
   await expect(late).toBeVisible({timeout:20000});
   const before=await stored(page);
   await late.locator('[data-late-not-yet]').tap();
-  await expect(rescue(page)).toHaveAttribute('data-rescue',/^(none|moved)$/,{timeout:20000});
-  const kind=await rescue(page).getAttribute('data-rescue');
+  await expect(rescue(page)).toHaveAttribute('data-rescue','same',{timeout:20000});
   await expect(bakeTimePage(page)).toHaveCount(0);
+  await expect(rescue(page).locator('[data-rescue-line]')).toHaveText(L('Start the dough now: the bake stays on Tue 22 Dec · 7:30pm.','Pétrissez maintenant : la cuisson reste le mar. 22 déc. · 19h30.'));
   const start=rescue(page).locator('[data-rescue-start]');
+  await expect(start).toHaveText(L('Start now · dinner unchanged','Commencer · dîner inchangé'));
+  await noOverflow(page);
+  await shot(page,`104-rescue-late-20min-${lang}`);
+  await start.tap();
+  await expect(rescue(page)).toHaveCount(0,{timeout:20000});
+  const st=await stored(page);
+  expect(st.execution.started).toBe(true);expect(st.eatTime).toBe(before.eatTime);expect(st.executionClash).toBeFalsy();
+  expect(Math.abs(st.startTime-SGT('2026-12-21T07:20'))).toBeLessThan(120000);
+  await expect(page.locator('section[data-direct-step]:visible [data-prep-status]').first()).toHaveText(L('Started','Commencé'),{timeout:20000});
+  await expect(page.locator('[data-plan-clash]').filter({visible:true})).toHaveCount(0);
+ });
+
+ test(`${lang}: 104 a day late, the bake cannot hold: "Not yet" gives the nearest later bake, never an earlier one`,async({page})=>{
+  // The same dough reopened Tue 9:00am, 10 h 30 before its bake, nothing mixed: no dough of this style is ready that
+  // fast (12 h at least), so the card moves the bake later and says so; nothing changes before its button.
+  await install(page,journal(direct()),SGT('2026-12-22T09:00'));
+  await home(page,lang);await resume(page);
+  await expect(page.locator('section[data-direct-step]:visible [data-direct-title]').first()).toBeVisible({timeout:20000});
+  const late=page.locator('[data-late-question]').filter({visible:true});
+  if(!await late.count()){
+   await page.locator('section[data-direct-step]:visible [data-all-steps]').tap();
+   await page.getByRole('dialog').locator('[data-sheet-row]').filter({hasText:L('Start Dough','Pétrir la pâte')}).first().tap();
+  }
+  await expect(late).toContainText(L('Have you mixed the dough?','Avez-vous pétri la pâte'),{timeout:20000});
+  const before=await stored(page);
+  await late.locator('[data-late-not-yet]').tap();
+  await expect(rescue(page)).toHaveAttribute('data-rescue','moved',{timeout:20000});
+  await expect(bakeTimePage(page)).toHaveCount(0);
+  await expect(rescue(page).locator('[data-rescue-line]')).toHaveText(L(/^Start the dough now.*: the bake will be at \d+:\d\dpm \(was 7:30pm\)\.$/,/^Pétrissez maintenant.* : la cuisson sera à \d+h\d\d \(au lieu de 19h30\)\.$/));
+  const start=rescue(page).locator('[data-rescue-start]');
+  await expect(start).toHaveText(L(/^Start now · bake at \d+:\d\dpm$/,/^Commencer · cuisson à \d+h\d\d$/));
   const box=await start.boundingBox(),room=await rescue(page).evaluate(el=>el.getBoundingClientRect().width);
   expect(box.width*1.1).toBeLessThanOrEqual(room);
   await noOverflow(page);
-  await shot(page,`104-rescue-not-earlier-${lang}`);
-  expect((await stored(page)).eatTime).toBe(before.eatTime);
-  if(kind==='moved'){
-   await expect(start).toHaveText(L(/^Start now · bake (at \d|\w{3} \d)/,/^Commencer · cuisson (à \d|\w{3}\. \d)/));
-   await start.tap();
-   await expect(rescue(page)).toHaveCount(0,{timeout:20000});
-   const st=await stored(page);
-   expect(st.execution.started).toBe(true);expect(st.eatTime).toBeGreaterThan(before.eatTime);
-  }else{
-   await expect(rescue(page).locator('[data-rescue-line]')).toHaveText(L('No plan starts now for this bake.','Aucun plan ne part de maintenant pour cette cuisson.'));
-   await expect(start).toHaveText(L('Choose a bake time','Choisir une heure de cuisson'));
-   await start.tap();
-   await expect(rescue(page)).toHaveCount(0,{timeout:20000});
-   const st=await stored(page);
-   expect(st.execution).toBeFalsy();expect(st.eatTime).toBe(before.eatTime);expect(st.startTime).toBe(before.startTime);
-  }
+  await shot(page,`104-rescue-moved-${lang}`);
+  expect((await stored(page)).eatTime).toBe(before.eatTime);expect((await stored(page)).execution).toBeFalsy();
+  await start.tap();
+  await expect(rescue(page)).toHaveCount(0,{timeout:20000});
+  const st=await stored(page);
+  expect(st.execution.started).toBe(true);
+  // Later than planned, the same evening (the first bake a start at 9:00am reaches), never earlier.
+  expect(st.eatTime).toBeGreaterThan(before.eatTime);expect(st.eatTime).toBeLessThanOrEqual(SGT('2026-12-22T23:00'));
  });
 
  test(`${lang}: 104 a forgotten fold gets one line; Home asks about the mix until the next action is due`,async({page})=>{
