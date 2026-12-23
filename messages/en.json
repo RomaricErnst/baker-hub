@@ -54,8 +54,6 @@
     "generateBtn": "Generate my recipe →",
     "generateBtnPizzaParty": "Plan my pizza party →",
     "editSetup": "← Edit dough setup",
-    "staleBanner": "Settings changed — regenerate to update your bake plan",
-    "regenerate": "Regenerate",
     "emptyBakePlan": "Complete your dough setup to generate your bake plan",
     "confirmOverwrite": "This will overwrite your saved bake plan. Continue?"
   },

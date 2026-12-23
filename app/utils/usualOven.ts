@@ -54,6 +54,14 @@ export function usualOvenLine(oven: string, fr: boolean): string {
   return fr ? `Cuisson dans votre ${name}` : `Baking in your ${name}`;
 }
 
+/** Round 105: the oven Simple assumed, said once on the bake-time screen ("Baking in a home oven, on a tray"). A pizza in
+ *  the standard oven bakes on a tray (the guide's own method); any other oven reads as the chosen one does. */
+export function assumedOvenLine(oven: string, fr: boolean): string {
+  if (oven === 'home_oven_standard') return fr ? 'Cuisson au four, sur une plaque' : 'Baking in a home oven, on a tray';
+  if (oven === 'standard_bread') return fr ? 'Cuisson au four de cuisine' : 'Baking in a home oven';
+  return usualOvenLine(oven, fr);
+}
+
 /** Round 101 (6): the oven Bake again starts in, when it is not the previous bake's. A Simple bake whose oven was
  *  only assumed (the standard home oven, never picked with "Change") bakes again in the usual oven saved since, as a
  *  new bake does; an oven the baker chose for that bake, in Custom or with "Change", is kept (null). `allowed`: the

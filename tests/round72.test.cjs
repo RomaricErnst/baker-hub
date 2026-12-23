@@ -111,8 +111,9 @@ test('6: Simple plans with the equipment the baker chose before; a fresh profile
 });
 
 test('7: the pizza-oven pointer is the Recipe\'s quiet line (Simple, assumed oven); the guide has none', () => {
-  a.match(page,/if\(ovenCustomizeHint\)return 'customize';/);
-  a.match(page,/\{fr\?'Personnaliser':'Customize'\}/);
+  // Round 105: the pointer is gone (the bake-time page states the oven, "Change" sets it in one tap).
+  a.doesNotMatch(page,/ovenCustomizeHint|data-oven-customize/);
+  a.match(page,/assumedOvenLine\(ovenType, fr\)/);
   a.doesNotMatch(guide,/data-oven-customize|ovenCustomize/);
 });
 

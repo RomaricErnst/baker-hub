@@ -54,8 +54,6 @@
     "generateBtn": "Générer ma recette →",
     "generateBtnPizzaParty": "Planifier ma pizza party →",
     "editSetup": "← Modifier les paramètres",
-    "staleBanner": "Réglages modifiés — régénérez pour mettre à jour",
-    "regenerate": "Régénérer",
     "emptyBakePlan": "Complétez vos paramètres pour générer votre recette",
     "confirmOverwrite": "Ceci écrasera votre recette sauvegardée. Continuer ?"
   },

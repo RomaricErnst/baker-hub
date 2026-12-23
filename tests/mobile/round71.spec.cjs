@@ -73,7 +73,7 @@ for(const lang of ['en','fr']){
   await page.waitForTimeout(800);
   // (7) No oven named that was not chosen. Round 72 (7): for a Simple pizza in the assumed oven the line points to Customize.
   await page.locator('[data-why-recipe]:not([open]) summary').first().tap().catch(()=>{}); /* round 73 (1): the line sits inside "Why this recipe?" */
-  await expect(page.locator('[data-recipe-guard]')).toHaveText(L('Using a pizza oven? Customize','Un four à pizza\u00a0? Personnaliser'));
+  await expect(page.locator('[data-oven-customize]')).toHaveCount(0); // round 105: the pointer is gone
   // (4) The yeast line reads the type with its chevron; the sheet offers the three yeasts with their amounts.
   const plan=await page.locator('[data-recipe-plan]').innerText();
   const before=await session(page);
@@ -130,10 +130,9 @@ for(const lang of ['en','fr']){
   await page.locator('.bh-bake-navigator-trigger').first().tap();
   await page.getByRole('dialog').getByRole('button',{name:fr?/^Recette/:/^Recipe/}).first().tap();
   await page.locator('[data-why-recipe]:not([open]) summary').first().tap().catch(()=>{}); /* round 73 (1): the line sits inside "Why this recipe?" */
-  const hint=page.locator('[data-oven-customize]');
-  await expect(hint).toHaveText(L('Customize','Personnaliser'),{timeout:15000});
-  await hint.evaluate(b=>b.click());
-  await expect(page.locator('[data-customize-walk], [data-equipment-panel], .bh-step-page:visible').first()).toBeVisible({timeout:20000});
+  // Round 105: the Recipe's "Using a pizza oven? Customize" pointer is gone (the bake-time page states the oven).
+  await expect(page.locator('[data-recipe-plan]:visible').first()).toBeVisible({timeout:15000});
+  await expect(page.locator('[data-oven-customize]')).toHaveCount(0);
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1)).toBe(true);
   expect(errors).toEqual([]);
  });

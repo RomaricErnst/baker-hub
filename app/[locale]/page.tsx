@@ -132,7 +132,7 @@ import { exitLeadFor, normalizeExitLead, planExitLead, type ExitLead } from '../
 import { DEFAULT_WASTE_PCT, effectiveWastePct, restoredWastePct } from '../utils/doughAllowance';
 import { getBreadProtocol } from '../utils/breadProfiles';
 import { mergeNotes } from '../utils/bakeNotes';
-import { simpleUsualOvenFor, usualOvenLine, isStandardOven, rebakeUsualOven } from '../utils/usualOven';
+import { simpleUsualOvenFor, usualOvenLine, assumedOvenLine, isStandardOven, rebakeUsualOven } from '../utils/usualOven';
 import { carryNote, customizeLabel, customizeRowSub, customizeRowTitle, pizzaMenuName } from '../utils/setupCopy';
 import { menuStatus, shoppingStatus, shoppingCoverage, shoppingDeadline, type ErrandPick } from '../utils/errandStatus';
 import { breadNoun, bakeSubject, jarBakeName } from '../utils/breadNames';
@@ -5875,10 +5875,13 @@ export default function Home() {
   // quietly, on the bake-time screen; Change picks another oven for this bake only (never the profile, never last time).
   const simpleOvenOptions = (Object.keys(bakeType === 'bread' ? BREAD_OVEN_TYPES : OVEN_TYPES) as AnyOvenType[])
     .filter(key => breadProtocol ? breadProtocol.equipment.includes(key) : key !== 'griddle');
-  const simpleUsualOvenNode = tab === 'simple' && !!styleKey && !!simpleUsualOven && !!ovenType && (ovenType === simpleUsualOven || simpleOvenChanged) && !planEdit
+  // Round 105 (owner): the oven is said once, here, for every Simple bake: the assumed home oven too ("Baking in a home
+  // oven, on a tray · Change"), so no baker has to find Customize to say "I have a stone". One tap sets it; the plan follows.
+  const simpleOvenStated = !!simpleUsualOven && (ovenType === simpleUsualOven || simpleOvenChanged);
+  const simpleUsualOvenNode = tab === 'simple' && !!styleKey && !!ovenType && (simpleOvenStated || simpleOvenChanged || simpleOvenOptions.length > 1) && !planEdit
     ? <div data-usual-oven style={{margin:'12px 0 0'}}>
         <p style={{margin:0,fontSize:14,color:'var(--smoke)',whiteSpace:'nowrap',display:'flex',alignItems:'center',gap:4}}>
-          <span data-usual-oven-text>{usualOvenLine(ovenType, fr)}</span>
+          <span data-usual-oven-text>{simpleOvenStated || simpleOvenChanged ? usualOvenLine(ovenType, fr) : assumedOvenLine(ovenType, fr)}</span>
           <span aria-hidden="true">·</span>
           <button type="button" data-usual-oven-change aria-expanded={simpleOvenChoiceOpen} onClick={()=>setSimpleOvenChoiceOpen(open=>!open)}
             style={{minHeight:44,padding:'0 4px',border:0,background:'transparent',color:'var(--terra)',textDecoration:'underline',textUnderlineOffset:2,font:'inherit',fontSize:14,cursor:'pointer'}}>{fr?'Modifier':'Change'}</button>
@@ -5902,9 +5905,8 @@ export default function Home() {
   // Round 71 (owner): an oven is named only when the baker chose it: Custom's Equipment step, Simple's Change, or the
   // profile's usual oven. Simple's standard home oven is otherwise assumed silently.
   const ovenExplicit = !!ovenType && (confirmed('oven', ovenType) || (tab === 'simple' && (simpleOvenChanged || (!!simpleUsualOven && ovenType === simpleUsualOven))));
-  // Round 72 (7): a Simple pizza in the assumed home oven: the Recipe's quiet line under the title points to Customize, before
-  // any dough is mixed (round 71 put it on the guide's preheat step, too late to change the plan).
-  const ovenCustomizeHint = tab === 'simple' && bakeType === 'pizza' && !ovenExplicit && !!ovenType && isStandardOven(ovenType);
+  // Round 105: the Recipe's pizza-oven pointer to Customize (rounds 72-73) is gone: the bake-time page states the
+  // oven and changes it in one tap.
   const SIMPLE_STEPS: StepDef[] = ([
     { id: 1, group: 'making', chip: fr ? 'Style' : 'Style', title: bakeType==='bread'?(fr?'Choisissez votre pain':'Choose your bread'):(fr?'Quel style de pizza ?':'Which pizza style?'),
       value: styleKey ? styleDisplayName(styleKey) : null,
@@ -6667,7 +6669,6 @@ export default function Home() {
   // in them ("Home oven · nothing during your sleep or work" / « Four de cuisine · rien pendant la nuit ni au travail »).
   const recipeGuardLine=(()=>{
     if(!recipeGenerated||!eatTime||!schedule||!ovenType||isUnleavened)return null;
-    if(ovenCustomizeHint)return 'customize';
     // Round 71 (7): the oven only when the baker chose it; else the busy-time part alone, or nothing.
     const oven=ovenExplicit?(isStandardOven(ovenType)?(fr?'Four de cuisine':'Home oven'):sentenceCase(ovenDisplayName??'')):null;
     const future=blocks.filter(block=>+block.to>Date.now());
@@ -7572,7 +7573,7 @@ export default function Home() {
     line's oven and busy-time facts, then the way to About. */}
 {(()=>{
   const r=displayRecipe ?? recipe;
-  if(!r||!styleKey||!eatTime||!schedule||isUnleavened)return recipeGuardLine&&recipeGuardLine!=='customize'&&<p data-recipe-guard style={{margin:'2px 0 0',fontSize:14,color:'var(--ash)'}}>{recipeGuardLine}</p>;
+  if(!r||!styleKey||!eatTime||!schedule||isUnleavened)return recipeGuardLine&&<p data-recipe-guard style={{margin:'2px 0 0',fontSize:14,color:'var(--ash)'}}>{recipeGuardLine}</p>;
   const hydSum=recommendedHydration(styleKey,ovenType as OvenType,kitchenTemp,humidity,recipeFlourBlend(styleKey,'custom',flourChosen?flourBlend:undefined),mixerType ?? 'hand');
   const basis=flourChosen?flourWaterBasis(flourBlend,locale):null;
   const rows=recipeWhyRows({locale,styleKey,ovenType:ovenType??null,hydration:enrichedDirectOnly||r.enrichment||!Number.isFinite(r.hydration)?null:r.hydration,manualHydration:manualHydration!==undefined,recommended:hydSum.total,sum:hydSum,flourMeasured:!!basis?.measured,
@@ -7580,14 +7581,7 @@ export default function Home() {
     planH:(+eatTime-+startTime)/3600000,fridgeH:schedule.totalColdHours??0,kitchenC:kitchenTemp,doughC:r.targetDoughTemp ?? r.thermal?.targetDoughTemp ?? null,
     preferment:r.preferment&&(prefermentType==='poolish'||prefermentType==='biga')&&prefOffsetH>0?{type:prefermentType,pct:prefermentFlourPct ?? prefPctDefault,hours:prefOffsetH,place:prefermentType==='biga'&&!prefGoesInFridge?'cool':prefGoesInFridge?'fridge':'room'}:null,
     temp:c=>displayTemp(c,units,locale)});
-  const link={minHeight:44,margin:'-12px 0',padding:0,border:0,background:'transparent',font:'inherit',color:'var(--terra)',textDecoration:'underline',textUnderlineOffset:3,cursor:'pointer',verticalAlign:'baseline'} as const;
-  // Round 73 (coordinator, owner): the round 72 pointer stays visible, seen before mixing. It does not share a line with
-  // the panel's row (« Un four à pizza ? Personnaliser · Pourquoi cette recette ? » is 345 px against 288 at 320 px), so a
-  // Simple pizza in the assumed oven keeps both lines; the busy-time words live in the panel.
-  // Round 76: the pointer's 44 px reach sits above "Why this recipe?"'s own (in French its summary took the tap on
-  // « Personnaliser »).
-  const pointer=recipeGuardLine==='customize'?<p data-recipe-guard style={{margin:'2px 0 0',fontSize:14,color:'var(--ash)',position:'relative',zIndex:1}}>{fr?'Un four à pizza\u00a0? ':'Using a pizza oven? '}<button type="button" data-oven-customize onClick={customizeFromSimple} style={link}>{fr?'Personnaliser':'Customize'}</button></p>:null;
-  return <>{pointer}<details data-why-recipe style={{margin:'2px 0 0',fontSize:14,color:'var(--ash)'}}>
+  return <><details data-why-recipe style={{margin:'2px 0 0',fontSize:14,color:'var(--ash)'}}>
     <summary className="bh-chevron" style={{display:'block',lineHeight:'44px',margin:'-12px 0 -11px',cursor:'pointer',color:'var(--terra)'}}>{fr?'Pourquoi cette recette\u00a0?':'Why this recipe?'}</summary>
     <dl data-why-rows style={{margin:'14px 0 0',display:'grid',gap:10,lineHeight:1.45}}>
       {rows.map(row=><div key={row.key} data-why-row={row.key}><dt style={{fontWeight:650,color:'var(--char)'}}>{row.lead}</dt><dd style={{margin:0}}>{row.text}</dd></div>)}
@@ -7595,7 +7589,7 @@ export default function Home() {
     {/* Round 75 (4): where the models rest on fewer sources (the methodology's lower-confidence regimes), one line of
       advice each, in the panel's own quiet type: no score, no warning. */}
     {confidenceLines({kitchenC:kitchenTemp,planH:(+eatTime-+startTime)/3600000,fridgeH:schedule.totalColdHours??0,sourdough:!!r.sourdough,poolishInFridge:!!r.preferment&&prefermentType==='poolish'&&prefGoesInFridge},locale).map(line=><p key={line.key} data-why-check={line.key} style={{margin:'10px 0 0'}}>{line.text}</p>)}
-    {recipeGuardLine&&recipeGuardLine!=='customize'&&<p data-recipe-guard style={{margin:'10px 0 0'}}>{recipeGuardLine}</p>}
+    {recipeGuardLine&&<p data-recipe-guard style={{margin:'10px 0 0'}}>{recipeGuardLine}</p>}
     <p style={{margin:'10px 0 4px'}}><a data-why-how href={fr?'/fr/how-it-works':'/how-it-works'} onClick={()=>markPageBack()} style={{display:'inline-flex',alignItems:'center',minHeight:44,color:'var(--terra)',textDecoration:'underline',textUnderlineOffset:3}}>{fr?'Comment Baker Hub calcule →':'How Baker Hub calculates →'}</a></p>
   </details></>;
 })()}
@@ -7894,39 +7888,6 @@ export default function Home() {
 
             {/* ── Bake plan tab content ── */}
             <div style={{ display: activeTab === 'plan' ? 'block' : 'none' }}>
-
-              {/* Stale banner */}
-              {protocolStale && recipeGenerated && (
-                <div style={{
-                  background: '#F0EBE0',
-                  borderRadius: '16px',
-                  padding: '12px 16px',
-                  marginBottom: '12px',
-                  fontSize: '12px',
-                  color: '#3D3530',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '8px',
-                  flexWrap: 'wrap',
-                }}>
-                  <span>{t('generate.staleBanner')}</span>
-                  <button
-                    onClick={()=>handleGenerate()}
-                    style={{
-                      background: '#6B4423',
-                      color: 'white',
-                      fontSize: '12px',
-                      padding: '12px 16px', minHeight: '44px',
-                      borderRadius: '12px',
-                      border: 'none',
-                      cursor: 'pointer',
-                      marginLeft: '4px',
-                    }}
-                  >
-                    {t('generate.regenerate')}
-                  </button>
-                </div>
-              )}
 
               {/* Empty state */}
               {!recipeGenerated && (
@@ -8792,39 +8753,6 @@ export default function Home() {
 
             {/* ── Bake plan tab content ── */}
             <div style={{ display: activeTab === 'plan' ? 'block' : 'none' }}>
-
-              {/* Stale banner */}
-              {protocolStale && recipeGenerated && (
-                <div style={{
-                  background: '#F0EBE0',
-                  borderRadius: '16px',
-                  padding: '12px 16px',
-                  marginBottom: '12px',
-                  fontSize: '12px',
-                  color: '#3D3530',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '8px',
-                  flexWrap: 'wrap',
-                }}>
-                  <span>{t('generate.staleBanner')}</span>
-                  <button
-                    onClick={()=>handleGenerate()}
-                    style={{
-                      background: '#6B4423',
-                      color: 'white',
-                      fontSize: '12px',
-                      padding: '12px 16px', minHeight: '44px',
-                      borderRadius: '12px',
-                      border: 'none',
-                      cursor: 'pointer',
-                      marginLeft: '4px',
-                    }}
-                  >
-                    {t('generate.regenerate')}
-                  </button>
-                </div>
-              )}
 
               {/* Empty state */}
               {!recipeGenerated && (
