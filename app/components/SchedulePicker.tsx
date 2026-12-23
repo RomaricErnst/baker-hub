@@ -34,6 +34,7 @@ import { prefermentYeastTiming, prefermentYeastStorages, prefermentMassG, type F
 import type {BakeExecution} from '../utils/bakeExecution';
 import { normalizeTimingOverrides, type TimingOverrides } from '../utils/timingOverrides';
 import { OVERNIGHT_FROM_H, eveningBeforeReachH, shapeAllowed } from '../utils/planShapes';
+import { applyEnabled, runApply, warnRefusedApply, STALE_DRAFT_REASON } from '../utils/applyGate';
 
 export function BatchRepairNotice({isFr, numItems, itemWeight, mixerCapacityG, wastePct = 0, onEditQuantity}: {isFr:boolean;numItems:number;itemWeight?:number;mixerCapacityG?:number;wastePct?:number;onEditQuantity?:()=>void}) {
   const oneLoad = itemWeight && mixerCapacityG ? Math.min(numItems, Math.floor(mixerCapacityG / (itemWeight * (1 + Math.max(0,wastePct) / 100)))) : 0;
@@ -2556,6 +2557,10 @@ function FermentedSchedulePicker({ onPlanSearchingChange, starterLocationAnswere
 
   const readyOffset = Number.isFinite(readyTimeOffsetMinutes) && readyTimeOffsetMinutes! > 0 ? readyTimeOffsetMinutes! : 0;
   const [editBoundaryMessage,setEditBoundaryMessage]=useState<string|null>(null);
+  // Round 99: an Apply tap the draft's check refused (keyed to that draft) and a suggested bake that no longer fitted
+  // at the tap (keyed to the bake it was offered for); both are said, never a silent return.
+  const [applyRefusal,setApplyRefusal]=useState<{key:string;reason:string|null}|null>(null);
+  const [staleChoice,setStaleChoice]=useState<number|null>(null);
   const pickerOpenedRef=useRef(false);
   const t = useTranslations('scheduler');
   const tRoot = useTranslations();
@@ -9305,7 +9310,7 @@ function FermentedSchedulePicker({ onPlanSearchingChange, starterLocationAnswere
     const pad=(n:number)=>String(n).padStart(2,'0');
     return `${at.getFullYear()}-${pad(at.getMonth()+1)}-${pad(at.getDate())}T${pad(hour)}:00`;
   },[suggestedTargets,bakeType,styleKey]);
-  const applySuggestedTarget=(candidate:typeof suggestedTargets[number])=>{
+  const applySuggestedTarget=(candidate:typeof suggestedTargets[number]):boolean=>{
     appliedLeverRef.current=candidate.levers?.pct!=null?{bake:+candidate.bake,pct:candidate.levers.pct}:null;
     // Suggested bakes are planned at the default levain %, or at the raised % their levers found (targetSearch).
     probeBulkFactorRef.current=candidate.levers?.factor??(autoStarterPct!=null&&!holdStarterPct?1:starterBulkFactor);
@@ -9316,7 +9321,10 @@ function FermentedSchedulePicker({ onPlanSearchingChange, starterLocationAnswere
     const stillFits=verify?(verify.valid||(!!candidate.assistance&&verify.validation.reason==='busy'))
       :validateScheduleCandidate(commercialCandidateInput(candidate.blocks,candidate.inFridge??prefGoesInFridge,candidate.start,candidate.bake),
           {start:candidate.start,bake:candidate.bake,prefHours:candidate.prefHours}).valid;
-    if(!stillFits){setRepairRevision(value=>value+1);return;}
+    // Round 99: a suggestion that no longer fits at the tap is said (one line above the options, which the search
+    // then renews), never a silent return.
+    if(!stillFits){warnRefusedApply('suggested-bake','no longer fits');setStaleChoice(+pendingEatTime);setRepairRevision(value=>value+1);return false;}
+    setStaleChoice(null);
     const overrides=candidate.starter?{}:normalizeTimingOverrides(manualTimesRef.current);
     if(!overrides.prefLocked)delete overrides.pref;
     rememberOverrides(overrides);
@@ -9339,7 +9347,9 @@ function FermentedSchedulePicker({ onPlanSearchingChange, starterLocationAnswere
       onChange(candidate.start,candidate.bake,candidate.blocks,{preservePlan:true,prefOffsetHours:candidate.prefHours,...(candidate.inFridge!==undefined?{prefInFridge:candidate.inFridge}:{}),timingOverrides:overrides});
     }
     if(!candidate.assistance)onReady?.();
+    return true;
   };
+  const staleChoiceLine=staleChoice===+pendingEatTime?<p data-stale-choice style={{margin:'0 0 8px',fontSize:15,lineHeight:1.45,color:'var(--char)'}}>{STALE_DRAFT_REASON[isFr?'fr':'en']}</p>:null;
   const previewStarter='probe' in currentCandidate?currentCandidate.probe.result:null;
   const timelineStarterEvents=displayStarterEvents.length?displayStarterEvents:(previewStarter?.starterEvents??[]);
   // A pinned mix with no starter plan at it (round 7, Task 2): the editor stays, at the pin, with its ways on.
@@ -9608,6 +9618,7 @@ function FermentedSchedulePicker({ onPlanSearchingChange, starterLocationAnswere
     ? <div className="bh-simple-decision" data-simple-decision role="status" style={{border:'1px solid var(--border)',borderRadius:12,padding:'14px 16px',margin:'12px 0',background:'var(--warm)'}}>
         {clashHeading?<p style={{margin:'0 0 4px',fontSize:15,lineHeight:1.4,color:'var(--char)'}}>{clashHeading}</p>
           :<p style={{margin:'0 0 12px',fontSize:15,lineHeight:1.5,color:'var(--char)'}}>{simpleDecisionSentence}</p>}
+        {staleChoiceLine}
         {simpleConflicts.length>1&&<details data-clash-steps style={{margin:'-6px 0 4px'}}>
           <summary className="bh-chevron" style={{minHeight:44,display:'flex',alignItems:'center',gap:4,cursor:'pointer',fontSize:15,color:'var(--terra)'}}>{isFr?`Voir les ${simpleConflicts.length} étapes`:`See the ${simpleConflicts.length} steps`}</summary>
           <ul style={{margin:'0 0 4px',paddingLeft:18,display:'grid',gap:4,fontSize:15,lineHeight:1.45,color:'var(--char)'}}>
@@ -9621,7 +9632,7 @@ function FermentedSchedulePicker({ onPlanSearchingChange, starterLocationAnswere
         {isSourdough&&!feedFreeSeenRef.current&&simpleConflicts.some(conflict=>conflict.action.id==='starter-feed')&&<p data-no-home-cadence style={{margin:'0 0 12px',fontSize:15,lineHeight:1.5,color:'var(--char)'}}>{isFr
           ?`À ${fmtCardHM(pendingEatTime,true)}, chaque plan prévoit un rafraîchi pendant vos indisponibilités.`
           :`At ${fmtCardHM(pendingEatTime,false)}, every plan puts a feed in your busy times.`}</p>/* round 61 (item 14): the bake it is about, so the free options below it never read as a contradiction */}
-        {sheetSuggestions.map((simpleSuggestion,place)=><button type="button" key={+simpleSuggestion.bake} className="bh-plan-option" {...(place===0?{'data-simple-accept':''}:{'data-simple-accept-next':''})} data-suggest-bake={+simpleSuggestion.bake} style={optionCard} onClick={()=>{setSimpleMoved({from:new Date(pendingEatTime),to:+simpleSuggestion.bake});applySuggestedTarget(simpleSuggestion);}}>
+        {sheetSuggestions.map((simpleSuggestion,place)=><button type="button" key={+simpleSuggestion.bake} className="bh-plan-option" {...(place===0?{'data-simple-accept':''}:{'data-simple-accept-next':''})} data-suggest-bake={+simpleSuggestion.bake} style={optionCard} onClick={()=>{const from=new Date(pendingEatTime);if(applySuggestedTarget(simpleSuggestion))setSimpleMoved({from,to:+simpleSuggestion.bake});}}>
           {(()=>{
             // Every option names its bake time; a moved mix is said with it, once (round 26, B2):
             // "Mix at 6:00pm, bake at 10:00pm" / « Pétrir à 18h00, cuire à 22h00 ».
@@ -9712,7 +9723,7 @@ function FermentedSchedulePicker({ onPlanSearchingChange, starterLocationAnswere
         {isSourdough&&unkeptPin?.nearest!=null&&+pendingStart===unkeptPin.mix&&sheetSuggestions.length<2&&<button type="button" className="bh-plan-option" data-nearest-mix style={optionCard} onClick={applyNearestKeptMix}>
           <strong style={{display:'block'}}>{isFr?`Pétrir ${fmtCardDT(new Date(unkeptPin.nearest),true)}`:`Start Dough ${fmtCardDT(new Date(unkeptPin.nearest),false)}`}</strong>{' '}<small style={{display:'block',fontWeight:400}}>{isFr?`L’horaire le plus proche qui convient · cuisson à ${simpleTimeLabel(pendingEatTime)}`:`The nearest time that fits · bake at ${simpleTimeLabel(pendingEatTime)}`}</small>
         </button>}
-        {shortWarmupChoice&&!sheetSuggestions.some(c=>+c.bake===+shortWarmupChoice.bake)&&sheetSuggestions.length<2&&<button type="button" className="bh-plan-option" data-simple-short-warmup data-short-warmup-bake={+shortWarmupChoice.bake} style={optionCard} onClick={()=>{keepOven();setSimpleMoved({from:new Date(pendingEatTime),to:+shortWarmupChoice.bake});applySuggestedTarget({start:pendingStart,bake:shortWarmupChoice.bake,prefHours:prefOffsetH,blocks:shortWarmupChoice.blocks});}}>
+        {shortWarmupChoice&&!sheetSuggestions.some(c=>+c.bake===+shortWarmupChoice.bake)&&sheetSuggestions.length<2&&<button type="button" className="bh-plan-option" data-simple-short-warmup data-short-warmup-bake={+shortWarmupChoice.bake} style={optionCard} onClick={()=>{const from=new Date(pendingEatTime);if(applySuggestedTarget({start:pendingStart,bake:shortWarmupChoice.bake,prefHours:prefOffsetH,blocks:shortWarmupChoice.blocks})){keepOven();setSimpleMoved({from,to:+shortWarmupChoice.bake});}}}>
           <strong style={{display:'block'}}>{isFr?`Enfourner ${optionWhen(shortWarmupChoice.bake)}`:`Bake ${optionWhen(shortWarmupChoice.bake)}`}</strong>{' '}<small style={{display:'block',fontWeight:400}}>{(()=>{const warm=formatDuration(shortWarmupChoice.warmMin/60,isFr?'fr':'en');
             return isFr?`Sortie du frigo à ${simpleTimeLabel(shortWarmupChoice.exitAt)}, quand vous êtes libre · ${warmWords(shortWarmupChoice.warmMin*60000,warm)}`:`Out of the fridge at ${simpleTimeLabel(shortWarmupChoice.exitAt)}, when you’re free · ${warmWords(shortWarmupChoice.warmMin*60000,warm)}`;})()}</small>
           {optionLine('short')}
@@ -10491,7 +10502,7 @@ function FermentedSchedulePicker({ onPlanSearchingChange, starterLocationAnswere
         {planSearching&&eatTimeSet&&<p role="status" data-searching-plan data-searching-bakes>{isFr?'Recherche d’un créneau…':'Finding a time…'}</p>}
         {searchingTargets&&!planSearching&&eatTimeSet&&!currentCandidateValid&&<p role="status" data-searching-bakes>{isFr?'Recherche du premier créneau compatible…':'Finding the first available baking time…'}</p>}
         {/* Custom's single list of alternatives; Simple uses its decision card. */}
-        {!eatTimeSet&&tooLateToday}{!eatTimeSet&&startNowNote}{(!eatTimeSet||(!currentCandidateValid&&mode!=='simple'&&!inputsOnly))&&(shownTargets.length>0||(!eatTimeSet&&(!!todayChip||!!startNowChip)))&&<div className="bh-target-presets"><p>{eatTimeSet?(shownTargets[0]?.assistance?(isFr?'Ce créneau laisse le temps au levain. Certaines interventions nécessitent de l’aide.':'This bake gives the starter time to mature. Some steps need someone available.'):(isFr?'Ces enfournements conviennent à votre planning :':'These baking times fit your plan:')):(isFr?'Enfournements proposés':'Suggested baking times')}</p>{targetChoices}</div>}
+        {!eatTimeSet&&tooLateToday}{!eatTimeSet&&startNowNote}{(!eatTimeSet||(!currentCandidateValid&&mode!=='simple'&&!inputsOnly))&&(shownTargets.length>0||(!eatTimeSet&&(!!todayChip||!!startNowChip)))&&<div className="bh-target-presets"><p>{eatTimeSet?(shownTargets[0]?.assistance?(isFr?'Ce créneau laisse le temps au levain. Certaines interventions nécessitent de l’aide.':'This bake gives the starter time to mature. Some steps need someone available.'):(isFr?'Ces enfournements conviennent à votre planning :':'These baking times fit your plan:')):(isFr?'Enfournements proposés':'Suggested baking times')}</p>{staleChoiceLine}{targetChoices}</div>}
         {eatTimeSet&&!currentCandidateValid&&!recipeGenerated&&suggestedTargets.length===0&&!searchingTargets&&!readinessUnsupported&&(!isSourdough||lastFedAge||knownPeakTime)&&<p role="status">{repairBlocks.length
           ?<>{isFr?'Les durées de préparation et vos indisponibilités ne laissent aucun créneau vérifié.':'Preparation and your unavailable hours leave no verified baking time.'}{' '}<button type="button" className="bh-back-action" data-decision-availability style={{minHeight:44}} onClick={openAvailability}>{isFr?'Modifier ces moments':'Change these times'}</button></>
           :(isFr?'La préparation nécessite plus de temps. Choisissez un autre jour de cuisson.':'Preparation needs more time. Choose a later baking day.')}</p>}
@@ -11188,7 +11199,10 @@ function FermentedSchedulePicker({ onPlanSearchingChange, starterLocationAnswere
             optionFor:protocol,searchStorage:input=>asSearch(proposeScheduleEdit(input))});
           return ripe.lever==='fridge'||ripe.lever==='later'?{...ripe.result.candidate,inFridge:ripe.inFridge,input:ripe.input}:choice;
         }
-        const preview=!isSourdough?(changed?proposeCommercialEdit(editInput):{...validateScheduleCandidate(editInput),inFridge:prefGoesInFridge,input:editInput}):null;
+        // Round 99: the draft's one check, read by the preview (Apply's enabled state) and by Apply's handler. The input
+        // carries the clock of its render (`now`); the tap passes its own, so a draft the clock has passed is refused.
+        const checkCommercialDraft=(now?:number)=>proposeCommercialEdit(now===undefined?editInput:{...editInput,now});
+        const preview=!isSourdough?(changed?checkCommercialDraft():{...validateScheduleCandidate(editInput),inFridge:prefGoesInFridge,input:editInput}):null;
         const draftInFridge=preview?.inFridge??prefGoesInFridge;
         const validationWindow=preview?.input.prefWindow??commercialInput.prefWindow;
         const draftMix=preview&&Number.isFinite(+preview.times.start)?preview.times.start:pendingStart;
@@ -11284,9 +11298,12 @@ function FermentedSchedulePicker({ onPlanSearchingChange, starterLocationAnswere
           }
           const checked=proposeCommercialEdit(editInput,covered);
           if(!checked.valid)return undefined;
+          const recheck=()=>proposeCommercialEdit({...editInput,now:Date.now()},covered);
           const n=new Set(conflicts.map(c=>c.action.id==='mix-finish'?'mix':c.action.id)).size;
           return {label:n===1?(isFr?'Je m’occupe de cette étape':'I’ll handle this step'):(isFr?`Je m’occupe de ces ${n} étapes`:`I’ll handle these ${n} steps`),
-            onCover:()=>{setUndoTimes({start:pendingStart,bake:pendingEatTime,offset:prefOffsetH,blocks:localBlocks});applyTimes(checked.times.start,checked.times.bake,checked.times.prefHours,covered);closeEdit();}};
+            // Round 99: the cover re-asks its check at the tap, as Apply does (the clock may have passed the draft).
+            onCover:()=>{runApply('editor-cover',true,()=>{const fresh=recheck();return {valid:fresh.valid,value:fresh};},({value})=>{const fresh=value!;
+              setUndoTimes({start:pendingStart,bake:pendingEatTime,offset:prefOffsetH,blocks:localBlocks});applyTimes(fresh.times.start,fresh.times.bake,fresh.times.prefHours,covered);closeEdit();},reason=>setApplyRefusal({key:cacheKey,reason}));}};
         })();
         const applyTimes=(start:Date,bake:Date,offset:number,appliedBlocks:AvailabilityBlock[]=repairBlocks)=>{
           acceptedBakeRef.current=+bake;
@@ -11305,12 +11322,6 @@ function FermentedSchedulePicker({ onPlanSearchingChange, starterLocationAnswere
           onChange(start,bake,appliedBlocks,{preservePlan:true,prefOffsetHours:offset,prefInFridge:draftInFridge,timingOverrides:overrides});
         };
         const closeEdit=()=>{draftOverridesRef.current={};setEditingRow(null);setEditingEnabled(false);setAlternativeBake(null);setEditBaseTimes(null);};
-        const saveEdit=()=>{
-          if(!changed)return;
-          const checked=proposeCommercialEdit(editInput);if(!checked.valid)return;
-          setUndoTimes({start:pendingStart,bake:pendingEatTime,offset:prefOffsetH,blocks:localBlocks});
-          applyTimes(checked.times.start,checked.times.bake,checked.times.prefHours);closeEdit();
-        };
         const hour=3600000,step=900000;
         const originalSignature=JSON.stringify([+pendingStart,+pendingEatTime,prefOffsetH,displayStarterEvents.map(e=>[e.kind,+e.time])]);
         const captureBaseline=()=>{if(keyBaselineRef.current===null)keyBaselineRef.current=originalSignature;};
@@ -11332,7 +11343,9 @@ function FermentedSchedulePicker({ onPlanSearchingChange, starterLocationAnswere
           const retained=evaluateStarterCandidate({...pins,mix:pins.mix??+pendingStart},repairBlocks);
           return retained.valid||pins.mix!==null?retained:(searchStarterCandidate(pins,repairBlocks)??retained);
         };
-        const starterPreview=isSourdough?(starterPins?evaluateStarter(basePins):validateCurrentStarterCandidate(repairBlocks)):null;
+        // Round 99: the starter draft's one check, read by the preview (Apply's enabled state) and by Apply's handler.
+        const checkStarterDraft=()=>evaluateStarter(basePins);
+        const starterPreview=isSourdough?(starterPins?checkStarterDraft():validateCurrentStarterCandidate(repairBlocks)):null;
         const starterResult=starterPreview?.probe.result??solverResult;
         const starterMix=starterPins?.mix!=null?new Date(starterPins.mix):(starterPreview?.probe.start??pendingStart);
         const starterEvents=(starterPins?starterResult?.starterEvents??displayStarterEvents:displayStarterEvents.length?displayStarterEvents:starterResult?.starterEvents??[]).map(labelEvent);
@@ -11437,18 +11450,30 @@ function FermentedSchedulePicker({ onPlanSearchingChange, starterLocationAnswere
         const overrideChanged=JSON.stringify(activeOverrides)!==JSON.stringify(normalizeTimingOverrides(manualTimes));
         const dirty=isSourdough?starterPins!==null&&(+starterMix!==+pendingStart||JSON.stringify(starterEvents.map(e=>[e.kind,+e.time]))!==JSON.stringify(displayStarterEvents.map(e=>[e.kind,+e.time]))||overrideChanged):changed&&(+draftMix!==+pendingStart||+draftBake!==+pendingEatTime||draftPrefOffset!==prefOffsetH||draftInFridge!==prefGoesInFridge||overrideChanged);
         const valid=isSourdough?!!starterPreview?.valid:!!preview?.valid;
-        const cancel=()=>{setEditBoundaryMessage(null);setStarterPins(null);closeEdit();};
-        const accept=()=>{
+        const cancel=()=>{setEditBoundaryMessage(null);setApplyRefusal(null);setStarterPins(null);closeEdit();};
+        // Round 99 (owner: "Apply never does nothing"): Apply is enabled only when the draft's check passes, and its
+        // handler asks that same check again at the tap. Round 98 found the handler returning in silence when the
+        // re-check failed (the clock past the draft, a re-derived plan) although Apply was enabled. Now the refusal is
+        // kept for this draft: Apply greys and the edited row says why (its own sentence, else STALE_DRAFT_REASON).
+        const applyRefused=applyRefusal?.key===cacheKey?applyRefusal:null;
+        const refuseApply=(reason:string|null)=>setApplyRefusal({key:cacheKey,reason});
+        const accept=():boolean=>{
           setEditBoundaryMessage(null);
-          if(isSourdough){
-            const checked=evaluateStarter(basePins);if(!checked.valid)return;
+          if(isSourdough)return runApply('key-timings',dirty,()=>{const checked=checkStarterDraft();return {valid:checked.valid,reason:checked.message,value:checked};},({value})=>{
+            const checked=value!;
             manualMixRef.current=basePins.mix;manualFeed2Ref.current=basePins.feed;manualRefreshRef.current=basePins.refresh;
             checked.probe.effects.forEach(effect=>effect());setHasDragged(true);hasManuallyDragged.current=true;
             const result=checked.probe.result!;acceptedBakeRef.current=+pendingEatTime;
             const overrides=normalizeTimingOverrides({...manualTimesRef.current,...draftOverridesRef.current});rememberOverrides(overrides);setSearchFailed(false);setUnkeptPin(null);
             onChange(checked.probe.start,pendingEatTime,repairBlocks,{preservePlan:true,timingOverrides:overrides,starterRecoveryResolved:replanRequested&&checked.valid&&result.starterEvents.every(event=>!['refresh','intermediate_refresh','pre_mix'].includes(event.kind)||+event.time>Date.now()),starterPlan:{events:result.starterEvents,fridgeOutTime:result.fridgeOutTime,usingPeak2:result.usingPeak2,feed2Time:result.feed2Time,starterFridgeInTime:result.starterFridgeInTime}});
-            setKeyAdjusted(JSON.stringify([+checked.probe.start,+pendingEatTime,prefOffsetH,result.starterEvents.map(e=>[e.kind,+e.time])])!==keyBaselineRef.current);setStarterPins(null);closeEdit();
-          }else{setKeyAdjusted(JSON.stringify([+draftMix,+draftBake,draftPrefOffset,displayStarterEvents.map(e=>[e.kind,+e.time])])!==keyBaselineRef.current);saveEdit();}
+            setKeyAdjusted(JSON.stringify([+checked.probe.start,+pendingEatTime,prefOffsetH,result.starterEvents.map(e=>[e.kind,+e.time])])!==keyBaselineRef.current);setApplyRefusal(null);setStarterPins(null);closeEdit();
+          },refuseApply);
+          return runApply('key-timings',dirty,()=>{const checked=checkCommercialDraft(Date.now());return {valid:checked.valid,value:checked};},({value})=>{
+            const checked=value!;
+            setKeyAdjusted(JSON.stringify([+draftMix,+draftBake,draftPrefOffset,displayStarterEvents.map(e=>[e.kind,+e.time])])!==keyBaselineRef.current);
+            setUndoTimes({start:pendingStart,bake:pendingEatTime,offset:prefOffsetH,blocks:localBlocks});
+            applyTimes(checked.times.start,checked.times.bake,checked.times.prefHours);setApplyRefusal(null);closeEdit();
+          },refuseApply);
         };
         // Show the actual candidate's downstream actions, including changed folds
         // and cold transitions. A sourdough draft uses its own validation build.
@@ -11551,10 +11576,16 @@ function FermentedSchedulePicker({ onPlanSearchingChange, starterLocationAnswere
         // The autolyse and the end of mixing belong to the Start Dough row (the Recipe joins them too).
         for(const anchor of anchors)if(!anchor.note&&coveredConflicts.some(({action})=>+action.at===anchor.at||anchor.id==='mix'&&['autolyse','mix-finish'].includes(action.id)))anchor.note=isFr?'Pendant un moment occupé':'During a busy time';
         if(simpleDecisionPending&&!dirty)for(const anchor of anchors)if(anchor.id==='mix')anchor.note=null;
+        // Round 99: a refused Apply says why on the row being edited, in the slot that already says what is wrong with
+        // a draft (re-rendered at the tap, the check's own sentence is usually there already: "…in the past…").
+        if(applyRefused){
+          const target=anchors.find(anchor=>anchor.id===editingRow)??anchors.find(anchor=>anchor.id==='mix');
+          if(target){target.note=target.note||applyRefused.reason||(isSourdough?starterPreview?.message:rowSentence)||STALE_DRAFT_REASON[isFr?'fr':'en'];target.valid=false;}
+        }
         const conflictRows=(simpleDecisionPending||pinUnkept||mode==='simple'&&fridgeRemovalCovered?[]:currentConflicts).map(({action})=>({id:action.id,at:+action.at,
           name:(action.id.startsWith('starter-')?displayStarterEvents.find(event=>+event.time===+action.at&&!event.historicalStorage)?.label:null)??foldActionLabel(action.id,locale,mixingBatches)??(conflictNames[action.id]??['Étape','Step'])[isFr?0:1],
           cover:()=>coverAction(action)}));
-        return <ScheduleKeyTimings quietClash={simpleDecisionPending} conflictRows={conflictRows} anchors={anchors} blocks={repairBlocks} isFr={isFr} onChange={isSourdough?starterChange:commercialChange} check={check} cacheKey={cacheKey} hasDraft={dirty} onInteractionChange={setKeyDragging} onCancel={cancel} ovenAt={+times.bake} personalized={hasTimingOverrides||coveredConflicts.length>0} adjustment={adjustment} onApply={accept} canApply={dirty&&valid} onOpenChange={handleKeyEditorOpen} focusId={planInline?.focus} inline={!!planInline} onClose={handleInlineClose} applyLabel={planInline?.applyLabel} notice={notice} header={headerReset?<button type="button" className="bh-key-reset" disabled={keyDragging} onClick={resetToRecommendation}>{execution?(isFr?'Recalculer les étapes restantes':'Reset remaining times'):(isFr?'Revenir aux horaires recommandés':'Return to recommended times')}</button>:undefined}>
+        return <ScheduleKeyTimings quietClash={simpleDecisionPending} conflictRows={conflictRows} anchors={anchors} blocks={repairBlocks} isFr={isFr} onChange={isSourdough?starterChange:commercialChange} check={check} cacheKey={cacheKey} hasDraft={dirty} onInteractionChange={setKeyDragging} onCancel={cancel} ovenAt={+times.bake} personalized={hasTimingOverrides||coveredConflicts.length>0} adjustment={adjustment} onApply={accept} canApply={applyEnabled(dirty,{valid},!!applyRefused)} onOpenChange={handleKeyEditorOpen} focusId={planInline?.focus} inline={!!planInline} onClose={handleInlineClose} applyLabel={planInline?.applyLabel} notice={notice} header={headerReset?<button type="button" className="bh-key-reset" disabled={keyDragging} onClick={resetToRecommendation}>{execution?(isFr?'Recalculer les étapes restantes':'Reset remaining times'):(isFr?'Revenir aux horaires recommandés':'Return to recommended times')}</button>:undefined}>
           {/* Round 15 (O2): an entered amount's night steps carry the same Use/Keep line here as in Fine-tune and on the Recipe. */}
           {!isSourdough&&entryNightNode}
           {/* Custom has no "About this plan" (20 Nov 2026 chart review, owner): the curve is gone, and its time list and
