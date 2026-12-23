@@ -33,7 +33,8 @@ test('02: a home row opens its step in Preparation; toppings from its ⋯ sheet;
   const page=read('app/[locale]/page.tsx');
   // Round 69 (01): the row passes its step's time, and lands on it.
   // Round 94: the card's step when it came from the guide's saved plan; else the clock (a wait, a fold, no snapshot).
-  a.match(page,/rowOpensStep\.current = row\.current \? false : row\.at;/); // round 94: the time homeTarget names with the label
+  // Round 102: the row's step is named whether ahead or due now, by its time and its label (one arrival).
+  a.match(page,/rowOpensStep\.current = row\.label \? \{at: row\.at, label: row\.label\} : row\.current \? false : \{at: row\.at\}; landOnOpenStep\(\);/);
   a.match(page,/if\(bakedDone\|\|\(!named&&!\(execution\|\|mixExecution\|\|firstDue<=now\+12\*3600_000\)\)\)return;/);
   a.match(page,/onResumeToppings=\{entry =>/);
   a.match(read('app/components/BakeJournal.tsx'),/data-resume-toppings/);

@@ -10,7 +10,8 @@
 // is far too small for images. Every storage call is wrapped: a private window
 // or a full quota must never block planning a bake.
 import { mergeNotes } from '../utils/bakeNotes';
-import { sharedStarterFeedFor, savedStarterUse, type StarterUse } from '../utils/sharedStarter';
+import { sharedStarterFeedFor, savedStarterUse, withStarterTakeOut, type StarterUse } from '../utils/sharedStarter';
+import { roundToQuarter } from '../utils/units';
 import type { SessionData } from './session';
 import { rowStep, clockMark, missedKeyStep, missedMixStep, type ClockStep } from '../utils/guideProgress';
 import { translateGuideTitle } from '../utils/guideTitles';
@@ -375,7 +376,7 @@ const HANDS_ON_TITLES: Record<string, [string, string]> = {
   'cold-out-2': ['Take the dough out of the fridge', 'Sortir la pâte du réfrigérateur'], preheat: ['Preheat the oven', 'Préchauffer le four'],
   poach: ['Poach', 'Pocher'], roll: ['Roll', 'Rouler'], bake: ['Bake', 'Cuire'],
 };
-export function sessionClockPlan(entry: JournalEntry, locale: string): { steps: (ClockStep & { title: string; page: string })[] } | null {
+export function sessionClockPlan(entry: JournalEntry, locale: string, now = Date.now()): { steps: (ClockStep & { title: string; page: string })[] } | null {
   const s = entry.session as SessionData & { prefOffsetH?: unknown; prefermentType?: unknown; starterEvents?: { kind: string; time: unknown; historicalStorage?: boolean }[] };
   const fr = locale.startsWith('fr');
   const start = finite(s.startTime == null ? null : +new Date(s.startTime as unknown as number));
@@ -403,7 +404,13 @@ export function sessionClockPlan(entry: JournalEntry, locale: string): { steps: 
     if (WAITING_STEPS.has(t.id) || t.id === 'bulk_ferm' || t.id === 'final_proof') { waits.push(t.time); continue; }
     raw.push({ at: t.time, title: translateGuideTitle(t.label, locale), cooking: t.id === 'preheat' });
   }
-  const events = (s.starterEvents ?? []).filter(e => typeof e?.time === 'number' && Number.isFinite(e.time) && !e.historicalStorage) as { kind: string; time: number }[];
+  const planned = (s.starterEvents ?? []).filter(e => typeof e?.time === 'number' && Number.isFinite(e.time) && !e.historicalStorage) as { kind: string; time: number }[];
+  // Round 102: a starter kept in the fridge is taken out before its first feed, a step the guide lists without the plan
+  // holding it (`withStarterTakeOut`, display only). Home reads it too, so its card names the step its tap opens.
+  const events = s.yeastType === 'sourdough' && s.starterLocation === 'fridge' && finite(s.kitchenTemp) != null
+    ? withStarterTakeOut(planned.map(e => ({ kind: e.kind, time: new Date(e.time), own: true })), true, getStarterFridgeWarmupH(s.kitchenTemp as number), now, fr)
+      .map(e => ({ kind: e.kind, time: e.own ? +e.time : +roundToQuarter(e.time) }))
+    : planned;
   const lastFed = Math.max(-Infinity, ...events.filter(e => e.kind === 'last_fed').map(e => e.time));
   const fed = (s.starterFeedRecords ?? []).flatMap(r => [r.plannedAt, r.actualAt]);
   for (const e of events) {
@@ -443,7 +450,7 @@ export function liveBakeRows(entries: JournalEntry[], now = Date.now(), locale?:
     if (target) { rows.push({ entry, at: target.at, label: target.label, current: target.current, ...(target.ask ? { ask: target.ask } : {}) }); continue; }
     if (plan) continue;
     // A bake saved without the guide's steps: its plan read as the guide lists it (`sessionClockPlan`), the same answer.
-    const derived = locale ? sessionClockPlan(entry, locale) : null;
+    const derived = locale ? sessionClockPlan(entry, locale, now) : null;
     const fromPlan = derived ? homeTarget(entry, derived, now, locale!) : null;
     if (fromPlan) { rows.push({ entry, at: fromPlan.at, label: fromPlan.label, current: fromPlan.current, ...(fromPlan.ask ? { ask: fromPlan.ask } : {}) }); continue; }
     if (derived) continue;

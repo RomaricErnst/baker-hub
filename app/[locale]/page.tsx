@@ -101,6 +101,7 @@ import { archivedBlendSelections } from '../lib/flourRecovery';
 import { flourShoppingName } from '../lib/flourGuidance';
 import { prefersBroiler } from '../utils/ovenWords';
 import { clockMark, missedStepQuestion } from '../utils/guideProgress';
+import type { GuideArrival } from '../utils/guideArrival';
 import { ovenBusyMinutes, bakeEndAt, ovenClash, nextFreeOvenShift, ovenBusyClause, ovenUseEnd, ovenFreeAt, ovenTakenAt, type OvenUse } from '../utils/ovenWindow';
 import { listJournal, recordGeneratedBake, refreshCurrentJournalSnapshot, forgetCurrentJournalBake, setCurrentJournalId, currentJournalId, getJournalEntry, liveJournalBakes, liveBakeRows, mergeSharedJarRows, homeLayout, journalBakeOver, sessionJournalEntry, guidePlanSnapshot, journalBakeFinished, type JournalEntry, type LiveJournalBake, type HomeLayout } from '../lib/localJournal';
 import { deleteJournalPhotos } from '../lib/journalPhotos';
@@ -1237,13 +1238,18 @@ export default function Home() {
   const [execution,setExecution]=useState<BakeExecution|undefined>();
   const [replanRequested,setReplanRequested]=useState(false);
   /** Bumped by "Start now": Preparation opens the Start Dough step (round 26, B1.2). */
-  const [openMixRequest,setOpenMixRequest]=useState(0);
-  /** Round 69 (01): Preparation or Baking & serving opens the step planned nearest this time (a home row's step). */
-  // `section`: the section the request opened (a home row's step). Round 96 (CI, iphone-webkit-390): on a slow phone the
-  // guide could mount after the baker had left that section, and the request, still unserved, was served when another
-  // section opened later (Cuisson & service went back to Preparation's « Pétrir la pâte »). Leaving the section voids it.
-  const [guideOpenAt,setGuideOpenAt]=useState<{at:number;n:number;section?:BakeDestination}|null>(null);
-  const [prepEntry,setPrepEntry]=useState(0);
+  /** Round 102 (owner, 23 Dec 2026: "always arrive at the right step"): the one arrival (`app/utils/guideArrival.ts`).
+   *  Every way into Preparation or Baking & serving the page knows issues it: Home's card and rows and a resumed bake
+   *  (the resume effect below), a section opened (`openDestination`), a step picked ("Start now", a row of the other
+   *  section). It names the section and the step (the named one, else the due step); the guide showing that section
+   *  consumes it once and says so (`onArrived`). It replaced `openMixRequest` (round 26), `guideOpenAt` (rounds 43, 69,
+   *  96: on a slow phone a home row's request, still unserved, was served in the section opened next) and `prepEntry`
+   *  (round 78). Opening never ticks (rule A). */
+  const [guideArrival,setGuideArrival]=useState<GuideArrival|null>(null);
+  const arrivalSeq=useRef(0);
+  const arrive=(way:GuideArrival['way'],section:'protocol'|'service',target:{at?:number;label?:string;step?:number;mix?:boolean}={})=>
+    setGuideArrival({n:++arrivalSeq.current,way,section:section==='service'?'cooking':'preparation',...target});
+  const arrived=useCallback((n:number)=>setGuideArrival(current=>current?.n===n?null:current),[]);
   const [executionClock,setExecutionClock]=useState(()=>Date.now());
   useEffect(()=>{const refresh=()=>setExecutionClock(Date.now());const visible=()=>{if(document.visibilityState==='visible')refresh();};const timer=setInterval(refresh,30000);window.addEventListener('focus',refresh);document.addEventListener('visibilitychange',visible);return()=>{clearInterval(timer);window.removeEventListener('focus',refresh);document.removeEventListener('visibilitychange',visible);};},[]);
   const [timingOverrides, setTimingOverrides] = useState<TimingOverrides>({});
@@ -1570,7 +1576,12 @@ export default function Home() {
   // Resume mid-bake opens the guide, where the due step is, not the page last viewed (16 Nov retention review).
   const resumeToNow = useRef(false);
   /** The time of the step a home row names (round 68 (02); round 69 (01): any step, not only the mix), or false. */
-  const rowOpensStep = useRef<number|false>(false);
+  const rowOpensStep = useRef<{at:number;label?:string}|false>(false);
+  /** Round 102: the bake a home row is opening (its journal id), so the arrival is issued for that bake once it is the
+   *  one in the page (another bake's entry is restored asynchronously), and a count that runs the arrival when the bake
+   *  was already in the page (nothing else changes then). */
+  const resumeFor = useRef<string|null>(null);
+  const [resumeTick,setResumeTick]=useState(0);
   /** Round 69 (01): entered from a named task (a home row, "Start now"), Preparation lands on the step it opens: its
    *  card under the bake bar, its name, time, Step done and first detail in view; the schedule above by scrolling up.
    *  Opening never ticks. The navigator sheet's entry keeps the overview. */
@@ -3712,20 +3723,27 @@ export default function Home() {
   // A resumed bake opens on the section of the step the bar names (header and page agree: a take-out at the
   // preheat is a Preparation step), once the guide has said which step that is (18 Nov 2026 retention round 4).
   const resumeSectionPending=useRef(false);
-  // Round 96: a home row's request belongs to the section it opened; leaving that section voids it (see `guideOpenAt`).
-  useEffect(()=>{if(guideOpenAt?.section&&destination!==guideOpenAt.section)setGuideOpenAt(null);},[destination]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Round 96, kept as the second guard (round 102): an arrival belongs to the section it opened; leaving that section
+  // voids it. The guide itself drops an arrival for another section where it would consume it.
+  useEffect(()=>{if(guideArrival&&destination!==(guideArrival.section==='cooking'?'service':'protocol'))setGuideArrival(null);},[destination]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(()=>{
     if(!resumeSectionPending.current||!guideClock||guideClock.kind!=='now')return;
     resumeSectionPending.current=false;
-    if(destination==='service'&&!guideClock.cooking){setProtocolView('dough');openDestination('protocol');}
-    else if(destination==='protocol'&&guideClock.cooking){setServiceView('dough');openDestination('service');}
+    if(destination==='service'&&!guideClock.cooking){setProtocolView('dough');openDestination('protocol',{way:'resume'});}
+    else if(destination==='protocol'&&guideClock.cooking){setServiceView('dough');openDestination('service',{way:'resume'});}
   },[guideClock]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Round 102: Home's card and rows, My bakes, a bake switched to, a tab reopened long after its last save: one arrival.
+  // It names the section and the step the control named (its time and label, `homeTarget`), or only the section of the
+  // due step when the control says "resume"; the guide opens the due step then. It always opens the dough view (never
+  // the Fillings tab the bake was left on) and always issues the arrival, whatever section the bake was left in.
   useEffect(()=>{
     if(!resumeToNow.current||!recipeGenerated)return;
-    resumeToNow.current=false;
-    // Round 68 (02): a home row opens the step it names, in Preparation, whatever page the bake was left on (it reopened
-    // "Which pizzas?"); nothing is ticked. Its ⋯ sheet keeps the way back to the toppings.
-    const namedAt=rowOpensStep.current;rowOpensStep.current=false;const named=namedAt!==false;
+    // Another bake's entry is still being restored: wait until it is the bake in the page.
+    if(resumeFor.current&&resumeFor.current!==DRAFT_SESSION_ID&&resumeFor.current!==(journalId??currentJournalId()))return;
+    resumeToNow.current=false;resumeFor.current=null;
+    // Round 68 (02): a home row opens the step it names, whatever page the bake was left on (it reopened "Which
+    // pizzas?"); nothing is ticked. Its ⋯ sheet keeps the way back to the toppings.
+    const namedRow=rowOpensStep.current;rowOpensStep.current=false;const named=namedRow!==false;
     if(toppingsAfterOpen.current){toppingsAfterOpen.current=false;openDestination('batch');openToppingsStep();return;}
     const now=Date.now();
     // Under way once anything of the plan is due: a preferment or a starter feed counts, not only the mix.
@@ -3739,19 +3757,15 @@ export default function Home() {
     const mark=plan?clockMark(plan.steps,now):null;
     const markedPhase=mark?plan!.steps.find(step=>step.step===mark.step)?.phase:undefined;
     const oven=markedPhase?markedPhase==='cooking':!!eatTime&&+eatTime-90*60_000<=now;
-    // Without a saved snapshot the guide's first report settles it (below).
-    if(!markedPhase){resumeSectionPending.current=true;window.setTimeout(()=>{resumeSectionPending.current=false;},4000);}
+    // Without a saved snapshot the guide's first report settles it (above); a named step settles its own section (the
+    // guide opens the section the step lives in).
+    if(!markedPhase&&!named){resumeSectionPending.current=true;window.setTimeout(()=>{resumeSectionPending.current=false;},4000);}
     // Round 69 (01): the row's own step opens (the step planned nearest its time, in its section), whatever it is.
-    const rowStepPhase=named&&plan?[...plan.steps].sort((a,b)=>Math.abs(a.at-namedAt)-Math.abs(b.at-namedAt))[0]?.phase:undefined;
-    if(named){
-      setGuideOpenAt({at:namedAt,n:Date.now(),...(rowStepPhase?{section:rowStepPhase==='cooking'?'service':'protocol'}:{})});
-      if(rowStepPhase==='cooking'){if(destination!=='service'){setServiceView('dough');openDestination('service');}return;}
-      if(rowStepPhase){if(destination!=='protocol'){setProtocolView('dough');openDestination('protocol');}return;}
-    }
-    if(destination===(oven?'service':'protocol'))return;
-    if(oven){setServiceView('dough');openDestination('service');}
-    else{setProtocolView('dough');openDestination('protocol');}
-  },[recipeGenerated,destination]); // eslint-disable-line react-hooks/exhaustive-deps
+    const rowStepPhase=named&&plan?[...plan.steps].sort((a,b)=>Math.abs(a.at-namedRow.at)-Math.abs(b.at-namedRow.at))[0]?.phase:undefined;
+    const section=rowStepPhase?(rowStepPhase==='cooking'?'service':'protocol'):oven?'service':'protocol';
+    if(section==='service')setServiceView('dough');else setProtocolView('dough');
+    openDestination(section,{way:named?'home':'resume',...(named?{at:namedRow.at,label:namedRow.label}:{})});
+  },[recipeGenerated,destination,journalId,resumeTick]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(()=>{if(!execution&&!mixExecution)return;if(destination==='organisation'){setActiveStep(7);setAdvancedStep(9);setSetupOverview(false);}else if(destination==='batch'&&batchView!=='fillings')openDestination('recipe');},[execution,mixExecution,destination,batchView,activeStep,advancedStep,setupOverview]);
   function acceptFreshPlan(method:'none'|'poolish'|'biga',mix:Date,bake:Date,hours:number,inFridge:boolean,newBlocks:AvailabilityBlock[]) {
     if(execution||mixExecution)return;
@@ -3775,7 +3789,10 @@ export default function Home() {
     // The step the card names (round 94: the card's label and its target are one answer, `homeTarget`). A step due now is
     // the guide's own Now (its due or held action, a due fold, a late key step), which the guide opens by its clock; a
     // step ahead is opened at its time (round 69's row rule).
-    answerWelcomeBack(); resumeToNow.current = true; rowOpensStep.current = row.current ? false : row.at; landOnOpenStep();
+    // Round 102: the card's step is named to the guide whether it is ahead or due now (its time and its label), so the
+    // label and the landing are one step by construction, a display-only step such as the starter's take-out included.
+    answerWelcomeBack(); resumeToNow.current = true; rowOpensStep.current = row.label ? {at: row.at, label: row.label} : row.current ? false : {at: row.at}; landOnOpenStep();
+    resumeFor.current = row.entry.id; setResumeTick(n => n + 1);
     // The bake already in this browser's draft resumes from it (it may be a second ahead of its entry).
     if ((row.entry.id === currentJournalId() || row.entry.id === DRAFT_SESSION_ID) && pendingSession?.recipeGenerated) { const own = loadSession(); acceptCurrentSessionStorage(); if (own) { applySession(own); return; } }
     void openJournalEntry(row.entry, false);
@@ -4652,9 +4669,10 @@ export default function Home() {
     window.scrollTo({ top: 0, behavior: 'instant' });
   }
 
-  function openDestination(next:BakeDestination) {
-    // Round 78: Preparation entered from a section (the Recipe's button, the Shopping list, the menu) opens on the due step.
-    if(next==='protocol')setPrepEntry(n=>n+1);
+  function openDestination(next:BakeDestination,target:{way?:GuideArrival['way'];at?:number;label?:string;step?:number;mix?:boolean}={}) {
+    // Round 78: Preparation entered from a section (the Recipe's button, the Shopping list, the menu) opens on the due
+    // step. Round 102: as one arrival, for Baking & serving too; a named step (`target`) opens instead of the due one.
+    if(next==='protocol'||next==='service'){const {way,...named}=target;arrive(way??(named.step||named.mix?'step':'section'),next,named);}
     setFillingsReturn(null);
     setPrepReturnToService(null);setShoppingReturnToFillings(false);
     if(next==='batch'&&batchView==='fillings')setBatchView(styleKey?'quantity':'style');
@@ -7403,7 +7421,7 @@ export default function Home() {
           fr={fr} method={commercialMethod} plannedAt={promptedPrepAt} now={executionClock} execution={execution} mixLeadMs={mixLeadMs}
           superseded={(!!guideClock&&guideClock.kind==='now'&&guideClock.at>(execution?execution.actualAt:promptedPrepAt+60_000))||laterStepBegun(execution?execution.actualAt:promptedPrepAt)}
           preparing={destination==='protocol'&&protocolView==='dough'} ovenDue={!!guideClock?.cooking} onMade={markPreparationMade} onNotYet={requestFreshPlan}
-          onRecipe={()=>openDestination('recipe')} onNext={()=>{if(commercialMethod==='none'){setOpenMixRequest(n=>n+1);landOnOpenStep();}setProtocolView('dough');openDestination('protocol');}}
+          onRecipe={()=>openDestination('recipe')} onNext={()=>{if(commercialMethod==='none')landOnOpenStep();setProtocolView('dough');openDestination('protocol',commercialMethod==='none'?{mix:true}:{});}}
           onUndo={()=>{setExecution(undefined);saveSession(buildSessionPayload({execution:undefined}));}}
         />}
 
@@ -7412,7 +7430,7 @@ export default function Home() {
           execution={mixExecution?{...mixExecution,method:'none',inFridge:false,prefHours:0}:undefined}
           superseded={(!!guideClock&&guideClock.kind==='now'&&guideClock.at>(mixExecution?mixExecution.actualAt:promptedMixAt+60_000))||laterStepBegun(mixExecution?mixExecution.actualAt:promptedMixAt)}
           preparing={destination==='protocol'&&protocolView==='dough'} ovenDue={!!guideClock?.cooking} onMade={at=>markMixMade(at)} onNotYet={requestRemainingMixPlan}
-          onRecipe={()=>openDestination('recipe')} onNext={()=>{setOpenMixRequest(n=>n+1);landOnOpenStep();setProtocolView('dough');openDestination('protocol');}}
+          onRecipe={()=>openDestination('recipe')} onNext={()=>{landOnOpenStep();setProtocolView('dough');openDestination('protocol',{mix:true});}}
           onUndo={()=>{setMixExecution(undefined);setExecutionClash(false);saveSession(buildSessionPayload({mixExecution:undefined,executionClash:false}));}}
         />}
 
@@ -8058,11 +8076,11 @@ export default function Home() {
                 {destination==='protocol'&&eatTime&&prepOverview&&(executionClash||preparationBusy)&&<PreparationTimingSummary calendarOutdated={calendarOutdated} clash={executionClash||preparationBusy} clashText={planClashText} nightLine={entryNightView('preparation')} fr={fr} locale={locale} startAt={firstRecipeAction} startLabel={firstRecipeActionLabel} bakeAt={eatTime} helperAt={coveredFridgeRemovalAt} onAdjustTiming={editRecipeTiming} onAddToCalendar={addPlanToCalendar} afterMix={recordedMixAt!==undefined?{mixAt:recordedMixAt,onApply:moveBakeAfterMix}:undefined}/>}
                 <BakeGuide
                   pizzaDiameterCm={bakeType==='pizza'?pizzaDiameter:undefined} trayCm={trayGiven} onStarterCheck={editRecipeTiming} takeOutNote={shortOutLine??undefined} measure={measure}
-                  onStarterFed={event=>tickStarterFeed(event,true)} onStarterFedAt={(event,at)=>updateStarterAfterMissedFeed(at,event)} onStartNow={startNow} onMixDoneAt={recordMixAt} onNotYet={notYetFromPreparation} openMixRequest={openMixRequest} openAtRequest={guideOpenAt??undefined} onStepCount={setPrepStepCount} maestroFacts={maestroFactsLine} onStarterUnfed={event=>tickStarterFeed(event,false)} starterFedTimes={starterFedTimes} starterFeedRecords={shownFeedRecords}
+                  onStarterFed={event=>tickStarterFeed(event,true)} onStarterFedAt={(event,at)=>updateStarterAfterMissedFeed(at,event)} onStartNow={startNow} onMixDoneAt={recordMixAt} onNotYet={notYetFromPreparation} arrival={guideArrival} onArrived={arrived} onStepCount={setPrepStepCount} maestroFacts={maestroFactsLine} onStarterUnfed={event=>tickStarterFeed(event,false)} starterFedTimes={starterFedTimes} starterFeedRecords={shownFeedRecords}
                   preparationMade={!!execution} mixingMade={!!mixExecution||execution?.method==='none'} onMixComplete={!isUnleavened?recordGuideMix:undefined} onPreparationComplete={!isUnleavened&&yeastType!=='sourdough'&&prefermentType!=='none'?done=>{if(done)markPreparationMade(plannedPreparationAt,true);else if(!mixExecution&&!undoStartNow('preferment')){setExecution(undefined);saveSession(buildSessionPayload({execution:undefined}));}}:undefined}
                   onBackToRecipe={()=>openDestination('recipe')}
                   backSection={destination==='service'?{label:fr?'Retour à la préparation':'Back to Preparation',onClick:()=>{setProtocolView('dough');openDestination('protocol');}}:prepFromRecipe?{label:fr?'Retour à la recette':'Back to Recipe',onClick:()=>{pageScrollRestore.current=recipeScrollRef.current;openDestination('recipe');}}:{label:fr?'Retour aux courses':'Back to Shopping list',onClick:()=>openDestination('shopping')}}
-                  onOverviewChange={setPrepOverview} prepEntry={prepEntry}
+                  onOverviewChange={setPrepOverview}
                   sheetSummary={eatTime?<PreparationTimingSummary calendarOutdated={calendarOutdated} clash={executionClash||preparationBusy} clashText={planClashText} nightLine={entryNightView('preparation')} fr={fr} locale={locale} startAt={firstRecipeAction} startLabel={firstRecipeActionLabel} bakeAt={eatTime} helperAt={coveredFridgeRemovalAt} onAdjustTiming={editRecipeTiming} onAddToCalendar={addPlanToCalendar} afterMix={recordedMixAt!==undefined?{mixAt:recordedMixAt,onApply:moveBakeAfterMix}:undefined}/>:null} prepRangeText={eatTime?prepRange(roundToQuarter(firstRecipeAction),eatTime,locale):undefined}
                   onRepeat={repeatCurrentRecipe} resultNotes={resultNotes} onResultNotesChange={pageNotesChange} onSave={saveCurrentSession} onShare={shareCurrentSession} sessionSaved={sessionSaved && !!user} onBakedChange={setBakedDone} completionEnabled={!hasFillings} sharedOven={sharedOven}
                   progressScope={journalId} planUnaccepted={planUnaccepted} mixDoneAt={mixExecution?.actualAt??(execution?.method==='none'?execution.actualAt:null)} prefDoneAt={execution&&execution.method!=='none'?execution.actualAt:null} mixDoneStated={!!(mixExecution?.stated??(execution?.method==='none'&&execution.stated))} prefDoneStated={!!(execution&&execution.method!=='none'&&execution.stated)} bakeEnd={recipeBakeEnd}
@@ -8070,9 +8088,9 @@ export default function Home() {
                   progressTarget={(destination==='protocol'&&protocolView==='dough'||destination==='service'&&serviceView==='dough')?guideProgressTarget:null} onClockStep={setGuideClock} lineBlocks={blocks} linePreferment={planLine.preferment}
                   phase={destination==='service'?'cooking':'preparation'} onRate={()=>setJournalRequest(v=>v+1)}
                   active={destination==='protocol'&&protocolView==='dough'||destination==='service'&&serviceView==='dough'}
-                  onNavigateToCooking={()=>{setServiceView('dough');openDestination('service');}}
+                  onNavigateToCooking={step=>{setServiceView('dough');openDestination('service',step?{step}:{});}}
                   onPrepareFillings={hasFillings?()=>{setProtocolView('fillings');openDestination('protocol');}:undefined}
-                  onNavigateToPreparation={()=>{setProtocolView('dough');openDestination('protocol');}}
+                  onNavigateToPreparation={step=>{setProtocolView('dough');openDestination('protocol',step?{step}:{});}}
                   starterEvents={guideStarterEvents} sharedStarterFeed={sharedFeedNote} jarSteps={jarStepsNote}
                   ovenConstruction={ovenConstruction}
                   waterSource={waterSource} onWaterSourceChange={value=>{setWaterSource(value);setMeasuredWaterTemp(undefined);}} measuredWaterTemp={measuredWaterTemp} onMeasuredWaterTempChange={setMeasuredWaterTemp} waterMethod={waterMethod} onWaterMethodChange={setWaterMethod} spiralIceConfirmed={spiralIceConfirmed} onSpiralIceConfirmedChange={setSpiralIceConfirmed} mixerCapacityG={customMixerCapacityG} mixingBatches={mixingBatches} onMixingBatchesChange={setMixingBatches} fridgeTemp={fridgeTemp}
@@ -8949,11 +8967,11 @@ export default function Home() {
                 {destination==='protocol'&&eatTime&&prepOverview&&(executionClash||preparationBusy)&&<PreparationTimingSummary calendarOutdated={calendarOutdated} clash={executionClash||preparationBusy} clashText={planClashText} nightLine={entryNightView('preparation')} fr={fr} locale={locale} startAt={firstRecipeAction} startLabel={firstRecipeActionLabel} bakeAt={eatTime} helperAt={coveredFridgeRemovalAt} onAdjustTiming={editRecipeTiming} onAddToCalendar={addPlanToCalendar} afterMix={recordedMixAt!==undefined?{mixAt:recordedMixAt,onApply:moveBakeAfterMix}:undefined}/>}
                 <BakeGuide
                   pizzaDiameterCm={bakeType==='pizza'?pizzaDiameter:undefined} trayCm={trayGiven} onStarterCheck={editRecipeTiming} takeOutNote={shortOutLine??undefined} measure={measure}
-                  onStarterFed={event=>tickStarterFeed(event,true)} onStarterFedAt={(event,at)=>updateStarterAfterMissedFeed(at,event)} onStartNow={startNow} onMixDoneAt={recordMixAt} onNotYet={notYetFromPreparation} openMixRequest={openMixRequest} openAtRequest={guideOpenAt??undefined} onStepCount={setPrepStepCount} maestroFacts={maestroFactsLine} onStarterUnfed={event=>tickStarterFeed(event,false)} starterFedTimes={starterFedTimes} starterFeedRecords={shownFeedRecords}
+                  onStarterFed={event=>tickStarterFeed(event,true)} onStarterFedAt={(event,at)=>updateStarterAfterMissedFeed(at,event)} onStartNow={startNow} onMixDoneAt={recordMixAt} onNotYet={notYetFromPreparation} arrival={guideArrival} onArrived={arrived} onStepCount={setPrepStepCount} maestroFacts={maestroFactsLine} onStarterUnfed={event=>tickStarterFeed(event,false)} starterFedTimes={starterFedTimes} starterFeedRecords={shownFeedRecords}
                   preparationMade={!!execution} mixingMade={!!mixExecution||execution?.method==='none'} onMixComplete={!isUnleavened?recordGuideMix:undefined} onPreparationComplete={!isUnleavened&&yeastType!=='sourdough'&&prefermentType!=='none'?done=>{if(done)markPreparationMade(plannedPreparationAt,true);else if(!mixExecution&&!undoStartNow('preferment')){setExecution(undefined);saveSession(buildSessionPayload({execution:undefined}));}}:undefined}
                   onBackToRecipe={()=>openDestination('recipe')}
                   backSection={destination==='service'?{label:fr?'Retour à la préparation':'Back to Preparation',onClick:()=>{setProtocolView('dough');openDestination('protocol');}}:prepFromRecipe?{label:fr?'Retour à la recette':'Back to Recipe',onClick:()=>{pageScrollRestore.current=recipeScrollRef.current;openDestination('recipe');}}:{label:fr?'Retour aux courses':'Back to Shopping list',onClick:()=>openDestination('shopping')}}
-                  onOverviewChange={setPrepOverview} prepEntry={prepEntry}
+                  onOverviewChange={setPrepOverview}
                   sheetSummary={eatTime?<PreparationTimingSummary calendarOutdated={calendarOutdated} clash={executionClash||preparationBusy} clashText={planClashText} nightLine={entryNightView('preparation')} fr={fr} locale={locale} startAt={firstRecipeAction} startLabel={firstRecipeActionLabel} bakeAt={eatTime} helperAt={coveredFridgeRemovalAt} onAdjustTiming={editRecipeTiming} onAddToCalendar={addPlanToCalendar} afterMix={recordedMixAt!==undefined?{mixAt:recordedMixAt,onApply:moveBakeAfterMix}:undefined}/>:null} prepRangeText={eatTime?prepRange(roundToQuarter(firstRecipeAction),eatTime,locale):undefined}
                   onRepeat={repeatCurrentRecipe} resultNotes={resultNotes} onResultNotesChange={pageNotesChange} onSave={saveCurrentSession} onShare={shareCurrentSession} sessionSaved={sessionSaved && !!user} onBakedChange={setBakedDone} completionEnabled={!hasFillings} sharedOven={sharedOven}
                   progressScope={journalId} planUnaccepted={planUnaccepted} mixDoneAt={mixExecution?.actualAt??(execution?.method==='none'?execution.actualAt:null)} prefDoneAt={execution&&execution.method!=='none'?execution.actualAt:null} mixDoneStated={!!(mixExecution?.stated??(execution?.method==='none'&&execution.stated))} prefDoneStated={!!(execution&&execution.method!=='none'&&execution.stated)} bakeEnd={recipeBakeEnd}
@@ -8961,9 +8979,9 @@ export default function Home() {
                   progressTarget={(destination==='protocol'&&protocolView==='dough'||destination==='service'&&serviceView==='dough')?guideProgressTarget:null} onClockStep={setGuideClock} lineBlocks={blocks} linePreferment={planLine.preferment}
                   phase={destination==='service'?'cooking':'preparation'} onRate={()=>setJournalRequest(v=>v+1)}
                   active={destination==='protocol'&&protocolView==='dough'||destination==='service'&&serviceView==='dough'}
-                  onNavigateToCooking={()=>{setServiceView('dough');openDestination('service');}}
+                  onNavigateToCooking={step=>{setServiceView('dough');openDestination('service',step?{step}:{});}}
                   onPrepareFillings={hasFillings?()=>{setProtocolView('fillings');openDestination('protocol');}:undefined}
-                  onNavigateToPreparation={()=>{setProtocolView('dough');openDestination('protocol');}}
+                  onNavigateToPreparation={step=>{setProtocolView('dough');openDestination('protocol',step?{step}:{});}}
                   starterEvents={guideStarterEvents} sharedStarterFeed={sharedFeedNote} jarSteps={jarStepsNote}
                   ovenConstruction={ovenConstruction}
                   waterSource={waterSource} onWaterSourceChange={value=>{setWaterSource(value);setMeasuredWaterTemp(undefined);}} measuredWaterTemp={measuredWaterTemp} onMeasuredWaterTempChange={setMeasuredWaterTemp} waterMethod={waterMethod} onWaterMethodChange={setWaterMethod} spiralIceConfirmed={spiralIceConfirmed} onSpiralIceConfirmedChange={setSpiralIceConfirmed} mixerCapacityG={customMixerCapacityG} mixingBatches={mixingBatches} onMixingBatchesChange={setMixingBatches} fridgeTemp={fridgeTemp}

@@ -55,6 +55,7 @@ import { buildBakeLine, lineDay, type LineRow, type LineGap, type LineSpellKind 
 import FitLine from './FitLine';
 import { directNeighbours, directStatus as directStatusOf, foldHost, foldStillDue as foldStillDueAt, nextOutstanding, buildPages, pageIndex, pageSteps, pageTitle, actionDoneLabel, foldDoneLabel, readyBeforeLead, isFridgeIn, type DirectStatus, type DirectStep, type DirectLine, type GuidePage, type PageItem } from '../utils/directGuide';
 import { Rail, Dot, Part, GUTTER } from './BakeLine';
+import { resolveArrival, nearestStep, type GuideArrival, type ArrivalOutcome } from '../utils/guideArrival';
 import { formatClock, roundToQuarter, usReader, ukReader, fahrenheitFirst, ukOvenText } from '../utils/units';
 
 interface BakeGuideProps extends WaterSettingsProps, CompletionActions {
@@ -79,10 +80,13 @@ interface BakeGuideProps extends WaterSettingsProps, CompletionActions {
   onMixDoneAt?:(at:number)=>void;
   /** Round 92 (2): "Not yet" on an overdue preferment, mix or feed: the Recipe's own "Not yet · Update plan". */
   onNotYet?:(request:{kind:'preferment'|'mix'|'feed';event?:StarterEvent})=>void;
-  /** Bumped by "Start now" on the Recipe: Preparation opens the Start Dough step. */
-  openMixRequest?:number;
-  /** Round 43: a dot tapped on the bar's Bake Line opens the step planned at that time (as Go to does). */
-  openAtRequest?:{at:number;n:number}|null;
+  /** Round 102: the one way in. Every entry the page knows (Home's card and rows, a resumed bake, a section opened, a
+   *  step picked: "Start now", a row of the other section) arrives as one object naming the section and the step (the
+   *  named one, else the due step). It is consumed once, by the guide showing that section (`resolveArrival`); it replaced
+   *  `openMixRequest`, `openAtRequest` and `prepEntry`. */
+  arrival?: GuideArrival | null;
+  /** The arrival was consumed (opened, kept or ignored): the page drops it. */
+  onArrived?: (n: number) => void;
   /** Undoing a feed's tick (a tap recorded no time of its own). */
   onStarterUnfed?:(event:StarterEvent)=>void;
   /** Times of starter feeds already confirmed (planned and actual): their steps read as done. */
@@ -152,12 +156,13 @@ interface BakeGuideProps extends WaterSettingsProps, CompletionActions {
     /** Round 78: the green line's time on the step being read in Preparation (null: none), so the bar never says "Next"
      *  with another time on the same screen. */
     readNext?: number | null } | null) => void;
-  onNavigateToCooking?: () => void;
+  /** Round 102: with a step, the section opens on it (the page issues the arrival). */
+  onNavigateToCooking?: (step?: number) => void;
   /** Round 60 (b): the number of rows Preparation's list shows (its steps and the oven's two), for Your plan. */
   onStepCount?: (n: number) => void;
   /** Round 60 (d): extra facts for Maestro (the flour's water range, a typed yeast amount against the calculated one). */
   maestroFacts?: string;
-  onNavigateToPreparation?: () => void;
+  onNavigateToPreparation?: (step?: number) => void;
   recipe?: import('../utils').RecipeResult | null;
   /** Round pizzas: the diameter the baker chose with the quantity, in cm. */
   pizzaDiameterCm?: number;
@@ -194,9 +199,6 @@ interface BakeGuideProps extends WaterSettingsProps, CompletionActions {
   sheetSummary?: ReactNode;
   /** Round 78: the plan's range ("Sat 9:45am → Sun 11:30am"), the sheet's start line once the bake is under way. */
   prepRangeText?: string;
-  /** Round 78: bumped when Preparation is entered from a section (Recipe, Shopping list, menu): it then opens on the due
-   *  step; a return from a detour (the toppings, the Fillings tab) keeps the step read. */
-  prepEntry?: number;
 }
 
 // ── Design tokens ────────────────────────────────────
@@ -541,11 +543,6 @@ export function LateDoneChoice({fr,plannedAt,tappedAt,onPlanned,onAt,finishLeadM
         <button type="button" disabled={!valid} style={plain} onClick={()=>{if(valid&&parsed<=Date.now())onAt(parsed);}}>{fr?'Enregistrer':'Set time'}</button></>}
   </div>;
 }
-
-/** An unticked open step left this long is an old card on return (round 26, B1.1): a mix opened yesterday is not
- *  the step to show today; while the baker is at it (minutes, an hour of mixing), the step stays put. */
-/** Round 48 (2): back within this long (a timer in another app), the open card stays; longer is a return. */
-const SHORT_AWAY_MS = 30 * 60000;
 
 // ── Step card ────────────────────────────────────────
 function StepCard({
@@ -1283,7 +1280,7 @@ function AllStepsSheet({ fr, locale, rows, reading, due, dueNow, subtitle, summa
   </div>, document.body);
 }
 
-export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterFeed,jarSteps,onStarterFed, onStarterFedAt, onStartNow, onMixDoneAt, onNotYet, openMixRequest, openAtRequest, onStarterUnfed, starterFedTimes, starterFeedRecords, mixingMade,onMixComplete,preparationMade, onPreparationComplete,
+export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterFeed,jarSteps,onStarterFed, onStarterFedAt, onStartNow, onMixDoneAt, onNotYet, arrival, onArrived, onStarterUnfed, starterFedTimes, starterFeedRecords, mixingMade,onMixComplete,preparationMade, onPreparationComplete,
   onSave,onShare,onRepeat,resultNotes,onResultNotesChange,sessionSaved,onBakedChange,completionEnabled=true,
   schedule, mixerType, styleKey, kitchenTemp, fridgeTemp = 4, measuredWaterTemp, onMeasuredWaterTempChange, waterMethod, onWaterMethodChange, spiralIceConfirmed, onSpiralIceConfirmedChange, mixingBatches, mixerCapacityG, onMixingBatchesChange, waterSource = 'room', onWaterSourceChange, numItems,
   prefermentType, oil, hydration, ovenType, ovenConstruction, prefStartTime, feedTime, starterEvents,
@@ -1295,7 +1292,7 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
   afterSteps, onBackToRecipe, backSection, onOverviewChange, onNavigateToPizzaParty, pizzaActionLabel, pizzasChosen, onNavigateToFillings, fillingsActionLabel, onPrepareFillings, recipe, simpleMode, addSeeds,
   phase, active = true, onClockStep, onNavigateToCooking, onStepCount, maestroFacts, onNavigateToPreparation, progressTarget, pizzaDiameterCm, trayCm, onStarterCheck,
   progressScope, previousNote, planUnaccepted = false, mixDoneAt, prefDoneAt, mixDoneStated, prefDoneStated, bakeEnd, onMixTimeChange, onPrefTimeChange,
-  lineBlocks, linePreferment, onRate, sheetSummary, prepRangeText, prepEntry = 0,
+  lineBlocks, linePreferment, onRate, sheetSummary, prepRangeText,
 }: BakeGuideProps) {
   const u = units ?? 'metric';
   const l = locale === 'fr' ? 'fr' : 'en';
@@ -1326,7 +1323,6 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
   const rememberedCook = useRef(0);
   /** Round 78: the green line's time on the step being read (reported to the bar with the clock's step). */
   const readNextAtRef = useRef<number | null>(null);
-  const seenPrepEntry = useRef(0);
   // The Now/Next mark follows the clock while Preparation stays open.
   const [, clockTick] = useReducer((x: number) => x + 1, 0);
   useEffect(() => { if (!phase) return; const t = setInterval(clockTick, 60000); return () => clearInterval(t); }, [phase]);
@@ -1352,29 +1348,24 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
   const stepRefs = useRef<(HTMLDivElement | null)[]>([]);
   /** The step the overview opened for the baker (round 26, B1.1): it stays open until ticked or another is opened. */
   const pinnedOpen = useRef(0);
-  /** When the page was last hidden (round 48, 2): a short look away keeps the open card (B1.1); 0 is a landing. */
+  /** When the page was last hidden: a return to the foreground says how long the baker was away. */
   const hiddenAt = useRef(0);
-  /** What brought the baker to the list (round 48, 2): a page load, entering Preparation within the page, or a return. */
-  const landing = useRef<'load' | 'enter' | 'visible'>('load');
+  /** Round 102: the guide's own arrivals, a page loaded inside the bake ('reload') and a return to the foreground
+   *  ('return'). They wait for the guide to be on screen and belong to the section then shown; an arrival from the page
+   *  replaces them. */
+  const ownArrival = useRef<GuideArrival | null>(null);
+  /** The page's arrival already consumed (its number). */
+  const seenArrival = useRef(0);
   const focusRequestedStep = useRef<number | null>(null);
   const previousGuideView = useRef({active:false,phase});
   const viewedPhase = useRef<'preparation' | 'cooking' | undefined>(undefined);
-  /** Round 81: Baking & serving was entered from Preparation (a landing), not back from a detour (the bake order). */
-  const cookFromSection = useRef(false);
   const phasePositions = useRef<Partial<Record<'preparation' | 'cooking', number>>>({});
-  /** Round 81: the step a section was opened on by the baker's own choice (a row of "All steps", the oven's due step from
-   *  Preparation's last page): the arrival keeps it, the landing rule (the due step) does not replace it. */
-  const explicitArrival = useRef(false);
   /** Round 81 (owner, 19 Dec 2026): the oven's steps live in Baking & serving only. A step of the other section (a row of
-   *  "All steps", the oven step the clock names) opens that section on that step. */
+   *  "All steps", the oven step the clock names) opens that section on that step. Round 102: the page issues the arrival
+   *  that names the step; the guide of that section opens it (one path, no row set here beside it). */
   function goToSectionStep(step: number) {
     const target = stepRefs.current[step]?.dataset.guidePhase === 'cooking' ? 'cooking' : 'preparation';
-    if (target === 'cooking') onNavigateToCooking?.(); else onNavigateToPreparation?.();
-    const key = pagesRef.current.pageKeyOf(step) || step;
-    pinnedOpen.current = 0; scrollRowRef.current = key;
-    if (phase && phase !== target) openRowByPhase.current[phase] = openRow;
-    openRowFor.current = target; explicitArrival.current = true;
-    setOpenRow(key); setCurrentStep(0); setScrollNow(n => n + 1);
+    if (target === 'cooking') onNavigateToCooking?.(step); else onNavigateToPreparation?.(step);
   }
   /** Round 60 (a): Baking & serving, open on this step (Preparation's "Baking & serving →" while the oven is on). */
   function goToCookingStep(step: number) { goToSectionStep(step); }
@@ -1401,13 +1392,10 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
   // to its dough step). Leaving a section remembers its row; arriving restores that section's (0: the clock's rule).
   const openRowByPhase = useRef<Partial<Record<'preparation' | 'cooking', number>>>({});
   const openRowPhase = useRef(phase);
-  /** The section a row was opened for while the section changes (goToCookingStep): kept, not replaced. */
-  const openRowFor = useRef<'preparation' | 'cooking' | null>(null);
   useEffect(() => {
     const prev = openRowPhase.current;
     openRowPhase.current = phase;
     if (!prev || !phase || prev === phase) return;
-    if (openRowFor.current === phase) { openRowFor.current = null; return; }
     openRowByPhase.current[prev] = openRow;
     const back = openRowByPhase.current[phase] ?? 0;
     if (back !== openRow) setOpenRow(back);
@@ -1474,25 +1462,22 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
   };
   useEffect(() => {
     focusRequestedStep.current = null;
-    // Round 46 (B): the step the baker opened on the list comes back with the bake (a reload, a detour to the pizzas).
-    // Round 48 (2): a load (a reload, Resume, another bake) never restores the card open on an earlier visit: the list
-    // opens on the step the bar names (the returning effect below).
-    // Within SHORT_AWAY_MS of the last visit (a reload, a detour to the toppings) the card comes back, to be judged as a
-    // short return: kept when unticked and not behind the bar's step.
+    // The step last read comes back with the bake, to be judged by the arrival (round 102): a page loaded inside the bake
+    // is a 'reload' arrival (kept only when not ticked and not behind a due step, within a short absence); Home, a
+    // resumed bake or another bake opened arrive from the page and replace it.
     { let kept = 0, seen = 0; try { kept = Number(localStorage.getItem(progressKey + ':open:view')) || 0;
         seen = Number(localStorage.getItem(progressKey.replace('bh_guide_done_v2:', 'bh_guide_seen_v1:'))) || 0; } catch {}
-      const recent = seen > 0 && Date.now() - seen < SHORT_AWAY_MS && Number.isInteger(kept) && kept > 0;
       // Round 78: Preparation reopens the step last read (a live bake then lands on its due step, below).
       rememberedRead.current = Number.isInteger(kept) && kept > 0 ? kept : 0;
       let cookKept = 0; try { cookKept = Number(localStorage.getItem(progressKey + ':open:cook:view')) || 0; } catch {}
       rememberedCook.current = Number.isInteger(cookKept) && cookKept > 0 ? cookKept : 0;
-      // Round 81: Baking & serving reopens its own step last read (a reload there within a short look away keeps it).
-      const own = phase === 'cooking' ? rememberedCook.current : kept;
-      setOpenRow(recent || (phase && own > 0) ? own : 0); pinnedOpen.current = 0; hiddenAt.current = 0; landing.current = recent ? 'enter' : 'load'; }
+      // Round 81: Baking & serving reopens its own step last read.
+      const own = phase === 'cooking' ? rememberedCook.current : rememberedRead.current;
+      setOpenRow(phase && own > 0 ? own : 0); pinnedOpen.current = 0; hiddenAt.current = 0;
+      openRowByPhase.current = {};
+      ownArrival.current = { n: 0, way: 'reload', section: phase ?? 'preparation', awayMs: seen > 0 ? Math.max(0, Date.now() - seen) : Infinity }; }
     viewedPhase.current = undefined;
     phasePositions.current = {};
-    // Opening another bake (or this one again) is a return: the guide opens on the step the clock names.
-    returning.current = true;
     try {
       const saved=JSON.parse(localStorage.getItem(progressKey+':view')??'{}');
       for(const key of ['preparation','cooking'] as const){
@@ -1581,12 +1566,7 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
 
   useEffect(() => {
     const samePage=previousGuideView.current.active&&previousGuideView.current.phase===phase;
-    // Round 81: Baking & serving entered from Preparation (not back from a detour within it, the pizzas' order).
-    const fromOtherSection=!!previousGuideView.current.phase&&previousGuideView.current.phase!==phase;
     previousGuideView.current={active,phase};
-    // Round 48 (2): arriving in Preparation is a landing: the list opens on the step the bar names. Round 81: Baking &
-    // serving too (its due oven step).
-    if(active&&!samePage&&phase){returning.current=true;hiddenAt.current=0;if(landing.current!=='load')landing.current='enter';if(phase==='cooking')cookFromSection.current=fromOtherSection;}
     const requested=focusRequestedStep.current===currentStep;
     // Entering/reopening a section belongs to the page-level scroll reset.
     // Only an explicit next/previous instruction within this section may
@@ -2122,103 +2102,19 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
       action: markAction, nextAction: nextActionStep ? { ...nextActionStep, exact: batchTimes && nextActionStep.fold } : null, tickedAt, preview: guidePreview,
       readNext: active ? readNextAtRef.current : undefined } : null);
   }, [phase, active, guidePreview, mixSub?.title, mixSub?.at, guideMark?.kind, guideMark?.title, guideMark?.cooking, markAt, doneTimes.join(), markAction, nextActionStep?.title, nextActionStep?.at, JSON.stringify(tickedAt), readNextAtRef.current]); // eslint-disable-line react-hooks/exhaustive-deps
-  // Coming back to the app (reopened, resumed, or switched from another bake): open the step the bar names,
-  // not an old finished card. Only on return, never while the baker is reading (16 Nov review).
-  const returning = useRef(true);
+  // Round 102: the guide's own arrivals. Leaving the page stamps when this bake was last seen; coming back to the
+  // foreground is a 'return' (how long away), judged with the page's arrivals by `resolveArrival` below. While the baker
+  // is reading, nothing here moves the step (round 26, B1.1): the clock moves the marks and the bar only.
   useEffect(() => {
     const seen = () => { try { localStorage.setItem(progressKey.replace('bh_guide_done_v2:', 'bh_guide_seen_v1:'), String(Date.now())); } catch {} };
-    const onVisibility = () => { if (document.visibilityState === 'hidden') { seen(); hiddenAt.current = Date.now(); } else { returning.current = true; landing.current = 'visible'; clockTick(); } };
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') { seen(); hiddenAt.current = Date.now(); return; }
+      ownArrival.current = { n: 0, way: 'return', section: 'preparation', awayMs: hiddenAt.current ? Math.max(0, Date.now() - hiddenAt.current) : Infinity };
+      clockTick();
+    };
     document.addEventListener('visibilitychange', onVisibility); window.addEventListener('pagehide', seen);
     return () => { seen(); document.removeEventListener('visibilitychange', onVisibility); window.removeEventListener('pagehide', seen); };
   }, [progressKey]);
-  useEffect(() => {
-    // Round 81: a section opened on a step the baker chose (a row of "All steps", the oven step from Preparation's last
-    // page) keeps that step: the arrival is not a landing.
-    if (explicitArrival.current && active && phase && openRow > 0 && inList(openRow)) {
-      explicitArrival.current = false; returning.current = false; seenPrepEntry.current = prepEntry; hiddenAt.current = 0; landing.current = 'enter'; return; }
-    if (!returning.current || !active || !phase || loadedProgressKey !== progressKey || !markAt || !guideMark) return;
-    returning.current = false;
-    // Round 81: Baking & serving is the same direct guide. It opens on the due oven step, else the step last read in this
-    // bake, else its first (Preheat); a short look away, or a return from the bake order, keeps the step on screen.
-    if (phase === 'cooking') {
-      const away = hiddenAt.current ? Date.now() - hiddenAt.current : Infinity;
-      const kind = landing.current;
-      hiddenAt.current = 0; landing.current = 'enter';
-      const openNow = openRow > 0 && inList(openRow) ? pageKeyOf(openRow) : 0;
-      const fromSection = cookFromSection.current; cookFromSection.current = false;
-      if (openNow && kind === 'visible' && away < SHORT_AWAY_MS) return;
-      if (openNow && kind === 'enter' && !fromSection) return;
-      if (!directDue) {
-        if (!openNow) { const kept = rememberedCook.current > 0 && inList(rememberedCook.current) ? rememberedCook.current : pageOrder[0] ?? 0; if (kept) keepRead(kept); }
-        return;
-      }
-      if (openNow === directDue) return;
-      scrollOnlyRef.current = true; goDirect(directDue);
-      return;
-    }
-    // Round 48 (2): Preparation opens, and scrolls to, the step the bar names (now, or else next), on every landing and
-    // after an absence; an earlier open card is never restored. A short look away (another app for a timer) keeps the
-    // card the baker has open, unticked (B1.1: nothing switches under the baker while they are on the page).
-    if (phase === 'preparation') {
-      // Round 78: Preparation opens on one step, never on a list. During a bake: the due step (the clock's Now, or the
-      // missed key step of round 77 B, its question in view); otherwise the step last read in this bake, else the first.
-      // A short look away keeps the step on screen (B1.1: nothing switches under the baker; the clock moves the marks).
-      const away = hiddenAt.current ? Date.now() - hiddenAt.current : Infinity;
-      const kind = landing.current;
-      hiddenAt.current = 0; landing.current = 'enter';
-      const openNow = openRow > 0 && inList(openRow) ? pageKeyOf(openRow) : 0;
-      const fromSection = prepEntry !== seenPrepEntry.current; seenPrepEntry.current = prepEntry;
-      if (openNow && kind === 'visible' && away < SHORT_AWAY_MS) return;
-      // Back from a detour (late toppings, the Fillings tab): the step the baker was reading (nothing switches under them).
-      if (openNow && kind === 'enter' && !fromSection) return;
-      if (!directDue) {
-        if (!openNow) { const kept = rememberedRead.current > 0 && inList(rememberedRead.current) ? rememberedRead.current : pageOrder[0] ?? 0; if (kept) keepRead(kept); }
-        return;
-      }
-      const missedHere = !!directDue && pageKeyOf(missedKeyStep(clockSteps(), Date.now())?.step ?? 0) === directDue;
-      // A fold due now inside the due step (a 21:45 reminder during the rise) is brought into view: the second fold.
-      // Round 82: a fold due now is its own page (the due page); a fold on no page of its own is brought into view.
-      const dueFold = nextActionStep?.fold && 'id' in nextActionStep && dueNowAt(nextActionStep.at, batchTimes) && !foldPageOf(nextActionStep.id ?? '') && pageKeyOf(nextActionStep.step) === directDue ? nextActionStep.id ?? null : null;
-      if (dueFold && openNow !== directDue) foldScrollRef.current = dueFold;
-      if (openNow === directDue) { if (missedHere) { questionScrollRef.current = true; scrollRowRef.current = directDue; scrollOnlyRef.current = true; setScrollNow(n => n + 1); } return; }
-      if (missedHere) questionScrollRef.current = true;
-      scrollOnlyRef.current = true; goDirect(directDue);
-    }
-  });
-  // "Start now" on the Recipe opens the Start Dough step itself (round 26, B1.2), not whatever the clock marks.
-  const seenMixRequest = useRef(openMixRequest ?? 0);
-  useEffect(() => {
-    if (!openMixRequest || openMixRequest === seenMixRequest.current || !active || phase !== 'preparation') return;
-    const mix = [...stepKinds.current.entries()].find(([n, kind]) => kind.mixing && !!stepRefs.current[n])?.[0];
-    if (mix === undefined) return;
-    seenMixRequest.current = openMixRequest;
-    returning.current = false;
-    navigateGuideStep(mix);
-  });
-  // Round 43: a dot tapped on the bar's line opens the step of this phase planned nearest its time (round 44: whatever the gap, so a tap is never lost).
-  // Round 69 (01): a request made just before this guide mounted (a home row opening Preparation) is still to serve.
-  const seenAtRequest = useRef(openAtRequest && Date.now() - openAtRequest.n < 5000 ? 0 : openAtRequest?.n ?? 0);
-  useEffect(() => {
-    if (!openAtRequest || openAtRequest.n === seenAtRequest.current || !active || !phase || !stepTimesCtx) return;
-    // Round 78: a reminder at a fold's time lands on that fold, inside the step that lists it (21:45: the second fold).
-    const fold = phase === 'preparation' ? foldTicks.find(f => Math.abs(f.at - openAtRequest.at) <= 5 * 60000) : undefined;
-    const foldHost = fold ? foldHostOf(fold.at) : 0;
-    if (fold && foldHost) {
-      seenAtRequest.current = openAtRequest.n; returning.current = false;
-      // Round 82: the fold's own page (its rise card, with the fold in view, when it has none).
-      const page = foldPageOf(fold.id);
-      if (page) { goDirect(page); return; }
-      foldScrollRef.current = fold.id; goDirect(pageKeyOf(foldHost) || foldHost);
-      return;
-    }
-    // Round 81: any step of the bake; one of the other section opens that section on it (navigateGuideStep).
-    const near = [...stepTimesCtx.times.entries()].filter(([n]) => !!stepRefs.current[n])
-      .map(([n, at]) => ({ n, d: Math.abs(at - openAtRequest.at) })).sort((a, b) => a.d - b.d)[0]; // round 44: the nearest, whatever the gap
-    if (!near) return;
-    seenAtRequest.current = openAtRequest.n;
-    returning.current = false;
-    navigateGuideStep(near.n);
-  });
   let firstPendingPreparation = 0;
   let firstPendingCooking = 0;
   // The overview opens one step when it is due within 30 minutes: the marked Preparation step, else the first pending one.
@@ -2327,8 +2223,68 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
   // Round 82: a step number (an older visit's, a reminder's) reads as the page that shows it.
   const openKey = openRow > 0 ? pageKeyOf(openRow) : 0;
   const rememberedKey = rememberedHere > 0 ? pageKeyOf(rememberedHere) : 0;
-  const readStep = !directOn ? 0 : openKey > 0 && inList(openKey) ? openKey
+  // ── Round 102 (owner, 23 Dec 2026): one explicit arrival ─────────────────────────────────────────────────────────
+  // Every way in is an arrival (`app/utils/guideArrival.ts`): the page's (Home's card and rows, a resumed bake, a
+  // section opened, a step picked) or the guide's own (a reload, a return to the foreground). It is resolved once, here,
+  // from the state of this render (`resolveArrival`: entry × state → step), by the guide showing its section; the step
+  // it opens is the step shown in this same render (no card of another visit in between). It replaced the landing
+  // effect, the card restore's 30-minute rule, the row and mix requests and the entry counter.
+  const pageArrival = arrival && arrival.n !== seenArrival.current ? arrival : null;
+  const pendingArrival = pageArrival ?? ownArrival.current;
+  const arrivalReady = directOn && active && loadedProgressKey === progressKey && !!stepTimesCtx && guidePages.length > 0;
+  /** The step an arrival names, as a page of this section, a step of the other, and a fold to bring into view. */
+  const arrivalNamed = (() => {
+    const none = { page: 0, elsewhere: 0, fold: null as string | null, step: 0 };
+    const a = pendingArrival;
+    if (!a || !arrivalReady || a.way === 'reload' || a.way === 'return') return none;
+    const ofStep = (n: number) => !n || !stepRefs.current[n] ? none : inList(n) ? { ...none, page: pageKeyOf(n) || n, step: n } : { ...none, elsewhere: n, step: n };
+    if (a.step) return ofStep(a.step);
+    if (a.mix) return ofStep([...stepKinds.current.entries()].find(([n, kind]) => kind.mixing && !!stepRefs.current[n])?.[0] ?? 0);
+    if (a.at === undefined) return none;
+    const steps = [...(stepTimesCtx?.times.entries() ?? [])].filter(([n]) => !!stepRefs.current[n]).map(([n, at]) => ({ step: n, at, title: titleOfStep(n), page: pageTitleOf(pageKeyOf(n) || n) }));
+    // A reminder or a row at a fold's time lands on that fold (round 78), unless the control named a step planned then.
+    const fold = phase === 'preparation' ? foldTicks.find(f => Math.abs(f.at - a.at!) <= 5 * 60000) : undefined;
+    const host = fold ? foldHostOf(fold.at) : 0;
+    const stepNamed = !!a.label && a.label !== fold?.title && steps.some(st => Math.abs(st.at - a.at!) <= 5 * 60000 && (st.title === a.label || st.page === a.label));
+    if (fold && host && !stepNamed) { const own = foldPageOf(fold.id); return own ? { ...none, page: own } : { ...none, page: pageKeyOf(host) || host, fold: fold.id }; }
+    return ofStep(nearestStep(steps, a.at, a.label));
+  })();
+  const arrivalOutcome: ArrivalOutcome | null = (() => {
+    const a = pendingArrival;
+    if (!a || !arrivalReady || !phase) return null;
+    const open = openKey > 0 && inList(openKey) ? openKey : 0;
+    const dueIndex = duePage ? dayOrder.indexOf(duePage) : -1, openIndex = open ? dayOrder.indexOf(open) : -1;
+    const dueStepElsewhere = duePage && !directDue && duePageNow ? (pageActions(duePage).includes(dayDue) ? dayDue : headStepOf(duePage)) : 0;
+    return resolveArrival(a, { section: phase, open, openDone: !!open && pageDone(open), openBehind: openIndex >= 0 && dueIndex >= 0 && openIndex < dueIndex,
+      due: directDue, dueElsewhere: dueStepElsewhere, dueNow: duePageNow, named: arrivalNamed.page, namedElsewhere: arrivalNamed.elsewhere,
+      remembered: rememberedKey > 0 && inList(rememberedKey) ? rememberedKey : 0, first: pageOrder[0] ?? 0 });
+  })();
+  const readStep = !directOn ? 0 : arrivalOutcome?.kind === 'open' ? arrivalOutcome.page : openKey > 0 && inList(openKey) ? openKey
     : directDue || (rememberedKey > 0 && inList(rememberedKey) ? rememberedKey : 0) || pageOrder[0] || 0;
+  useEffect(() => {
+    // An arrival for the other section is dropped where it would be consumed (a slow phone: the baker had already left
+    // the section a home row opened, and the row's step was served in the section opened next).
+    if (pageArrival && directOn && pageArrival.section !== phase) { seenArrival.current = pageArrival.n; onArrived?.(pageArrival.n); return; }
+    const o = arrivalOutcome;
+    if (!o || !pendingArrival) return;
+    if (pageArrival) { seenArrival.current = pageArrival.n; onArrived?.(pageArrival.n); }
+    ownArrival.current = null; hiddenAt.current = 0;
+    if (o.kind === 'ignore') return;
+    if (o.kind === 'section') { goToSectionStep(o.step); return; }
+    // A missed step the plan depends on opens with its question in view (round 77 B).
+    const missedPage = phase === 'preparation' ? pageKeyOf(missedKeyStep(clockSteps(), Date.now())?.step ?? 0) : 0;
+    if (o.kind === 'keep') {
+      if (o.page && o.page === directDue && missedPage === o.page) { questionScrollRef.current = true; scrollRowRef.current = o.page; scrollOnlyRef.current = true; setScrollNow(n => n + 1); }
+      return;
+    }
+    if (o.why === 'fallback') { keepRead(o.page); return; }
+    if (missedPage === o.page) questionScrollRef.current = true;
+    if (o.why === 'named') { if (arrivalNamed.fold) foldScrollRef.current = arrivalNamed.fold; goDirect(o.page); return; }
+    // A fold due now on no page of its own is brought into view inside the due step (round 78).
+    const dueFold = nextActionStep?.fold && 'id' in nextActionStep && dueNowAt(nextActionStep.at, batchTimes) && !foldPageOf(nextActionStep.id ?? '') && pageKeyOf(nextActionStep.step) === o.page ? nextActionStep.id ?? null : null;
+    if (dueFold) foldScrollRef.current = dueFold;
+    scrollOnlyRef.current = true; goDirect(o.page);
+  });
   // The step shown is the step kept: a fallback (nothing chosen yet) is pinned at once, so the clock never moves the page.
   useEffect(() => { if (directOn && active && loadedProgressKey === progressKey && readStep > 0 && openRow !== readStep) keepRead(readStep); });
   const readPage = pageByKey.get(readStep) ?? null;
@@ -2382,7 +2338,9 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
     const dueAt = dueAction ? timeOfStep(dueAction) : directDue ? pageAt(directDue) : 0;
     const dueTitle = dueAction ? titleOfStep(dueAction) : directDue ? pageTitleOf(directDue) : '';
     const dueExact = !dueAction && !!foldOfPage(directDue) && batchTimes;
-    const backWord = fr ? 'Revenir' : 'Back to';
+    // Round 102: the way back reads as one phrase, the step then its time ("Back to Fold 2 · 7:45pm" / « Revenir : Rabat 2 ·
+    // 19h45 »; it read "Back to · 7:45pm · Fold 2").
+    const backWord = fr ? 'Revenir\u00a0: ' : 'Back to ';
     const lead = fr ? 'Ensuite' : 'Next';
     return <>
       {/* Reading another page during a bake: one quiet way back to the due page; nothing is recorded. */}
@@ -2390,8 +2348,8 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
           page, before or after it; with nothing due (a wait) the green "Next" alone. */}
       {directDue > 0 && key !== directDue && dueAt > 0 && duePageNow && <button type="button" data-direct-back-to-due={String(directDue)} onClick={() => goDirect(directDue)}
         style={{ display: 'block', width: '100%', minHeight: 44, margin: '14px 0 0', padding: '10px 0', border: 0, background: 'transparent', font: 'inherit', fontSize: 15, color: D.terra, textAlign: 'left', cursor: 'pointer' }}>
-        <FitLine as="span" style={{ textDecoration: 'underline', textUnderlineOffset: 3 }} spoken={`${backWord} · ${onDay(dueAt, Date.now(), dueExact)} · ${dueTitle}`}
-          variants={[`${backWord} · ${onDay(dueAt, Date.now(), dueExact)} · ${barStepTitle(dueTitle)}`, `${backWord} · ${onClock(dueAt, dueExact)} · ${barStepTitle(dueTitle)}`, `${backWord} · ${onClock(dueAt, dueExact)}`]} />
+        <FitLine as="span" style={{ textDecoration: 'underline', textUnderlineOffset: 3 }} spoken={`${backWord}${dueTitle} · ${onDay(dueAt, Date.now(), dueExact)}`}
+          variants={[`${backWord}${dueTitle} · ${onDay(dueAt, Date.now(), dueExact)}`, `${backWord}${barStepTitle(dueTitle)} · ${onDay(dueAt, Date.now(), dueExact)}`, `${backWord}${barStepTitle(dueTitle)} · ${onClock(dueAt, dueExact)}`, `${backWord}${barStepTitle(dueTitle)}`]} />
       </button>}
       {next && <div data-direct-next data-direct-next-at={String(next.at)} style={{ margin: '14px 0 0', padding: '12px 14px', borderRadius: 12, background: 'rgba(107,122,90,.12)', color: 'var(--sage-text)', fontSize: 15, fontWeight: 700 }}>
         <FitLine as="p" style={{ margin: 0 }} spoken={`${lead} · ${onDay(next.at, ref, next.exact)} · ${next.title}`}

@@ -57,19 +57,25 @@ test('1: the green line and "All steps" read the whole day; a row of the other s
   a.match(c,/onPick=\{n => \{ setSheetOpen\(false\); if \(inList\(n\)\) goDirect\(n\); else goToSectionStep\(n\); \}\}/);
   // A home row or reminder at an oven step's time opens Baking & serving on it (round 60's routing, kept).
   a.match(c,/if \(phase && targetPhase && targetPhase !== phase\) \{ goToSectionStep\(step\); return; \}/);
-  a.match(page,/if\(rowStepPhase==='cooking'\)\{if\(destination!=='service'\)\{setServiceView\('dough'\);openDestination\('service'\);\}return;\}/);
-  // A step chosen by the baker is kept on arrival (not replaced by the due step).
-  a.match(c,/if \(explicitArrival\.current && active && phase && openRow > 0 && inList\(openRow\)\)/);
+  // Round 102: the row's section and step travel as one arrival (was: setGuideOpenAt, then openDestination('service')).
+  a.match(page,/const section=rowStepPhase\?\(rowStepPhase==='cooking'\?'service':'protocol'\):oven\?'service':'protocol';/);
+  // A step chosen by the baker is the arrival's step (round 102; it was kept by an `explicitArrival` flag beside the
+  // landing rule): the page issues it, the guide of that section opens it.
+  a.match(c,/if \(target === 'cooking'\) onNavigateToCooking\?\.\(step\); else onNavigateToPreparation\?\.\(step\);/);
+  a.match(page,/onNavigateToCooking=\{step=>\{setServiceView\('dough'\);openDestination\('service',step\?\{step\}:\{\}\);\}\}/);
 });
 
 test('2: Baking & serving opens on the due oven step, else the step last read, else Preheat; its own memory',()=>{
   const c=code(guide);
-  a.match(c,/if \(phase === 'cooking'\) \{\n\s+const away = hiddenAt\.current/);
-  a.match(c,/const kept = rememberedCook\.current > 0 && inList\(rememberedCook\.current\) \? rememberedCook\.current : pageOrder\[0\] \?\? 0;/);
+  // Round 102: one rule for both sections (`resolveArrival`: the due page of this section, else the page on screen,
+  // else the page last read there, else the first); it was a cooking branch of the landing effect.
+  a.match(c,/remembered: rememberedKey > 0 && inList\(rememberedKey\) \? rememberedKey : 0, first: pageOrder\[0\] \?\? 0 \}\);/);
+  a.match(c,/const rememberedHere = phase === 'cooking' \? rememberedCook\.current : rememberedRead\.current;/);
   a.match(c,/localStorage\.setItem\(progressKey \+ ':open:cook:view', String\(openRow\)\)/);
   // Round 82: the remembered step reads as the page that shows it.
   // Was: a.match(c,/const readStep = !directOn \? 0 : openRow > 0 && inList\(openRow\) \? openRow\n\s+: directDue \|\| \(rememberedHere > 0/);
-  a.match(c,/const readStep = !directOn \? 0 : openKey > 0 && inList\(openKey\) \? openKey\n\s+: directDue \|\| \(rememberedKey > 0/);
+  // Round 102: an arrival's step is the step shown in the same render.
+  a.match(c,/const readStep = !directOn \? 0 : arrivalOutcome\?\.kind === 'open' \? arrivalOutcome\.page : openKey > 0 && inList\(openKey\) \? openKey\n\s+: directDue \|\| \(rememberedKey > 0/);
   // The page's section title is for screen readers there too; the bar's "Next" gives way to the green line likewise.
   a.match(page,/\(destination==='protocol'&&protocolView==='dough'\|\|destination==='service'&&serviceView==='dough'\) && eatTime && <h1 className="bh-page-title bh-visually-hidden" data-section-title>/);
   a.match(page,/\(destination==='protocol'&&protocolView==='dough'\|\|destination==='service'&&serviceView==='dough'\)&&typeof guideClock\.readNext==='number'/);

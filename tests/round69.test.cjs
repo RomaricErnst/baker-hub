@@ -28,14 +28,17 @@ test('01: a named task lands on its opened step; the navigator keeps the overvie
   a.match(hook,/const ANCHOR_SETTLE_MS=1500;/);
   a.match(hook,/if\(interacted\|\|performance\.now\(\)>until\)return;/); // any reader input ends the hold
   const page=read('app/[locale]/page.tsx');
-  a.match(page,/rowOpensStep\.current = row\.current \? false : row\.at; landOnOpenStep\(\);/); // round 94: the time homeTarget names with the label
-  // Round 96: the request carries the section it opened, and leaving that section voids it.
-  a.match(page,/setGuideOpenAt\(\{at:namedAt,n:Date\.now\(\),\.\.\.\(rowStepPhase\?\{section:/);
-  a.match(page,/if\(guideOpenAt\?\.section&&destination!==guideOpenAt\.section\)setGuideOpenAt\(null\)/);
-  a.match(page,/openAtRequest=\{guideOpenAt\?\?undefined\}/);
+  // Round 102: the row's step is named whether ahead or due now, by its time and its label (one arrival).
+  a.match(page,/rowOpensStep\.current = row\.label \? \{at: row\.at, label: row\.label\} : row\.current \? false : \{at: row\.at\}; landOnOpenStep\(\);/);
+  // Round 102: the row's request is the one arrival (it replaced `guideOpenAt`, round 96's section and the guide's
+  // 5-second test for a request made before it mounted): it carries its section, leaving that section voids it, and
+  // the guide drops an arrival for another section where it would consume it.
+  a.match(page,/openDestination\(section,\{way:named\?'home':'resume',\.\.\.\(named\?\{at:namedRow\.at,label:namedRow\.label\}:\{\}\)\}\);/);
+  a.match(page,/if\(guideArrival&&destination!==\(guideArrival\.section==='cooking'\?'service':'protocol'\)\)setGuideArrival\(null\);/);
+  a.match(page,/arrival=\{guideArrival\} onArrived=\{arrived\}/);
   a.equal((page.match(/landOnOpenStep\(\);/g)||[]).length,3); // home row, Start now (two status cards)
   const guide=read('app/components/BakeGuide.tsx');
-  a.match(guide,/useRef\(openAtRequest && Date\.now\(\) - openAtRequest\.n < 5000 \? 0 : openAtRequest\?\.n \?\? 0\)/);
+  a.match(guide,/if \(pageArrival && directOn && pageArrival\.section !== phase\) \{ seenArrival\.current = pageArrival\.n;/);
 });
 
 test('02: the Recipe remembers where it was left, per bake, and returns there from Pizzas or the Shopping list', () => {

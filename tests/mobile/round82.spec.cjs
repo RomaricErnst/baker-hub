@@ -99,6 +99,10 @@ for(const lang of ['en','fr']){
   const res=page.locator(HOME_RESUME).first();
   if(await res.isVisible({timeout:3000}).catch(()=>false))await res.tap();
   if(!(await title(page).count()))await toSection(page,fr?/^Préparation/:/^Preparation/);
+  // Round 102: when the reload shows home, its card names the next step ("Fri 5:15pm · Take the dough out of the
+  // fridge") and opens it (it reopened the page last read); the shaping and the fridge are the page before it.
+  await expect(title(page)).toBeVisible({timeout:20000});
+  if((await title(page).innerText()).trim()!==PAGE)await bar(page).locator('[data-step-prev]').tap();
   await expect(title(page)).toHaveText(PAGE,{timeout:20000});
   await expect(controls(page).nth(1).locator('input')).toBeChecked();
   await expect(controls(page).nth(0).locator('input')).not.toBeChecked();
@@ -154,7 +158,7 @@ for(const lang of ['en','fr']){
   // Coordinator (b): fold 2 is due; read from fold 1 (before it), the way back names it.
   await bar(page).locator('[data-step-prev]').tap();
   await expect(title(page)).toHaveText(L('Fold 1','Rabat 1'));
-  await expect(page.locator('[data-direct-back-to-due]:visible')).toContainText(L('Back to · 9:45pm · Fold 2','Revenir · 21h45 · Rabat 2'));
+  await expect(page.locator('[data-direct-back-to-due]:visible')).toContainText(L('Back to Fold 2 · 9:45pm','Revenir\u00a0: Rabat 2 · 21h45')); // round 102: the way back reads the step, then its time (it read "Back to · 7:45pm · Fold 2")
   await page.locator('[data-direct-back-to-due]:visible').tap();
   await expect(title(page)).toHaveText(L('Fold 2','Rabat 2'));
   await fold.locator('input').check();
@@ -168,8 +172,10 @@ for(const lang of ['en','fr']){
   await expect(trigger).toBeVisible({timeout:20000});
   await expect(trigger).not.toContainText(PAGE);
   await expect(trigger).toContainText(L(/Shape/,/Façonner/));
-  // Home: the bake's line names the individual action.
-  await page.goto(fr?'/fr':'/');
+  // Home: the bake's line names the individual action. Round 102: home through the logo (a new address load reopened the
+  // bake itself, on the fold just ticked; it now opens the due page, whose own title is the page's name).
+  await page.locator('[data-logo-home]').tap();
+  await expect(page.locator(HOME_RESUME).first()).toBeVisible({timeout:20000});
   const home=page.locator('body');
   await expect(home).toContainText(L(/Divide and shape into balls|Shape the balls/,/Diviser et façonner|Façonner/),{timeout:20000});
   await expect(home).not.toContainText(PAGE);

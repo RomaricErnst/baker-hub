@@ -152,7 +152,7 @@ for(const lang of ['en','fr']){
     // Round 82: each fold is its own page. Back within half an hour the page read is kept (round 26 B1.1: nothing
     // switches under the baker); the way back reaches fold 2, the due page, whose green line names what follows it.
     const backToDue=page.locator('[data-direct-back-to-due]:visible');
-    if(!/Fold 2|Rabat 2/.test(await page.locator('[data-direct-title]:visible').textContent()??''))await expect(backToDue).toContainText(L('Back to · 7:45pm · Fold 2','Revenir · 19h45 · Rabat 2'));
+    if(!/Fold 2|Rabat 2/.test(await page.locator('[data-direct-title]:visible').textContent()??''))await expect(backToDue).toContainText(L('Back to Fold 2 · 7:45pm','Revenir\u00a0: Rabat 2 · 19h45')); // round 102: the way back reads the step, then its time (it read "Back to · 7:45pm · Fold 2")
     if(await backToDue.count())await backToDue.tap();
     await expect(page.locator('[data-direct-title]:visible')).toHaveText(L('Fold 2','Rabat 2'));
     await expect(nextBtn(page)).not.toContainText(L('Fold 2','Rabat 2'));

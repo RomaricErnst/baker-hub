@@ -137,6 +137,11 @@ test.describe('Maya, zero ticks',()=>{
   await reopen(page,'2026-11-20T13:20:00Z');
   await resumeFromHome(page);
   await expect(bar(page)).toContainText('Now: Shaped dough into the fridge');
+  // Round 102: the card's label and its landing are one step. This bake was saved without its hands-on steps, so home
+  // knows only the mix and asks "Did you mix the dough?": the tap opens Start Dough (it opened the guide's own due step,
+  // another step than the one named). The way back reaches the due page, the shaping and the fridge.
+  await expect(page.locator('[data-direct-title]:visible')).toHaveText('Start Dough');
+  await page.locator('[data-direct-back-to-due]:visible').tap();
   const fridge=page.locator('section[data-guide-title="Shaped dough into the fridge"]');
   // Round 82: the shaping and the fridge are one page (one kitchen visit); the fridge's own named control.
   await fridge.getByRole('checkbox',{name:'Balls in the fridge',exact:true}).click();
