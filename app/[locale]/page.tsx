@@ -148,6 +148,7 @@ import { volumeText, measureOf, readRecipeView, writeRecipeView, type MeasureMod
 import { shortestHours } from '../utils/styleSpeed';
 import { yeastSpoonMeasure } from '../utils/yeastMeasure';
 import { isTraditionalOven, traditionalPreheatExtraMin } from '../utils/ovenPreheat';
+import { applyEnabled, runApply, remainingBakeCheck, warnRefusedApply, STALE_DRAFT_REASON } from '../utils/applyGate';
 
 
 // ── Constants ────────────────────────────────
@@ -843,17 +844,28 @@ function prepRange(from:Date,to:Date,locale:string){
   const a=`${day(from)} ${formatClock(from,locale)}`;
   return from.toDateString()===to.toDateString()?`${a} → ${formatClock(to,locale)}`:`${a} → ${day(to)} ${formatClock(to,locale)}`;
 }
-function RemainingTimingEditor({fr,mixAt,bakeAt,onApply,onClose}:{fr:boolean;mixAt:number;bakeAt:Date;onApply:(bake:Date)=>void;onClose:()=>void}){
+function RemainingTimingEditor({fr,mixAt,bakeAt,onApply,onClose}:{fr:boolean;mixAt:number;bakeAt:Date;onApply:(bake:Date)=>boolean;onClose:()=>void}){
   const local=(d:Date)=>{const x=new Date(d);x.setMinutes(x.getMinutes()-x.getTimezoneOffset());return x.toISOString().slice(0,16);};
   const [value,setValue]=React.useState(local(bakeAt));
-  const chosen=new Date(value),valid=!!value&&Number.isFinite(+chosen)&&+chosen>mixAt;
+  // Round 99: the button and its handler ask one check (`remainingBakeCheck`); a tap it refuses (the clock passed the
+  // time since it was shown) keeps the editor open and says why, under the time.
+  const [refused,setRefused]=React.useState<{value:string;reason:string|null}|null>(null);
+  // The clock the shown check reads: when the editor opened or the time was last typed (the tap reads its own).
+  const [shownAt,setShownAt]=React.useState(()=>Date.now());
+  const check=remainingBakeCheck(value,mixAt,shownAt,fr);
+  const refusal=refused?.value===value?refused:null;
+  const valid=applyEnabled(true,check,!!refusal);
+  const reason=refusal?(refusal.reason??STALE_DRAFT_REASON[fr?'fr':'en']):(!check.valid&&value?check.reason:null);
   const locale=fr?'fr':'en';
   return <div data-remaining-timing style={{display:'flex',flexDirection:'column',gap:8,padding:'4px 0 10px'}}>
     <p style={{margin:0,fontSize:15,lineHeight:1.45,color:'var(--char)'}}>{fr?`Pâte commencée à ${formatClock(new Date(mixAt),locale)} : seules les étapes à venir bougent.`:`Dough started at ${formatClock(new Date(mixAt),locale)}: only the steps still to come move.`}</p>
     <label style={{display:'flex',flexDirection:'column',gap:4,fontSize:15}}>{fr?'Heure de cuisson':'Bake time'}
-      <input type="datetime-local" step={900} value={value} onChange={e=>setValue(e.target.value)} style={{minHeight:44,padding:'0 8px',border:'1px solid var(--border)',borderRadius:8,maxWidth:260}}/></label>
+      <input type="datetime-local" step={900} value={value} onChange={e=>{setValue(e.target.value);setShownAt(Date.now());}} style={{minHeight:44,padding:'0 8px',border:'1px solid var(--border)',borderRadius:8,maxWidth:260}}/></label>
+    {reason&&<p data-remaining-reason role="status" style={{margin:0,fontSize:15,lineHeight:1.45,color:'var(--char)'}}>{reason}</p>}
     <span style={{display:'flex',flexWrap:'wrap',gap:8}}>
-      <button type="button" data-remaining-apply disabled={!valid} style={{...SECONDARY_CTA,width:'auto',minHeight:44,padding:'8px 14px'}} onClick={()=>{if(valid&&+chosen>Date.now())onApply(chosen);}}>{fr?'Mettre à jour les horaires':'Update times'}</button>
+      <button type="button" data-remaining-apply disabled={!valid} style={{...SECONDARY_CTA,width:'auto',minHeight:44,padding:'8px 14px'}} onClick={()=>{
+        runApply('remaining-timing',true,()=>remainingBakeCheck(value,mixAt,Date.now(),fr),checked=>{if(!onApply(checked.value!))setRefused({value,reason:null});},
+          reason=>setRefused({value,reason}));}}>{fr?'Mettre à jour les horaires':'Update times'}</button>
       <button type="button" className="bh-section-back" style={{minHeight:44}} onClick={onClose}>{fr?'Annuler':'Cancel'}</button>
     </span>
   </div>;
@@ -861,7 +873,7 @@ function RemainingTimingEditor({fr,mixAt,bakeAt,onApply,onClose}:{fr:boolean;mix
 
 function PreparationTimingSummary({fr,locale,startAt,startLabel,bakeAt,helperAt,assumedKitchen,calendarOutdated,clash,clashText,nightLine,onAdjustTiming,onAddToCalendar,afterMix}:{calendarOutdated?:boolean;clash?:boolean;clashText?:string;nightLine?:React.ReactNode;fr:boolean;locale:string;startAt:Date;startLabel?:string;bakeAt:Date;helperAt?:Date;assumedKitchen?:React.ReactNode;onAdjustTiming:()=>void;onAddToCalendar?:()=>void;
   /** The mix is recorded: Adjust timing edits the bake time here and moves only the remaining steps (round 26). */
-  afterMix?:{mixAt:number;onApply:(bake:Date)=>void}}){
+  afterMix?:{mixAt:number;onApply:(bake:Date)=>boolean}}){
   // The start and bake times are the page's line under its title; this keeps what acts on them.
   void startLabel; void startAt;
   const [editing,setEditing]=React.useState(false);
@@ -877,7 +889,7 @@ function PreparationTimingSummary({fr,locale,startAt,startLabel,bakeAt,helperAt,
       <button type="button" className="bh-section-back" style={{minHeight:44}} aria-expanded={afterMix?editing:undefined} onClick={afterMix?()=>setEditing(!editing):onAdjustTiming}>{fr?'Ajuster les horaires':'Adjust timing'}</button>
       {onAddToCalendar&&<button type="button" data-add-calendar className="bh-section-back" style={{minHeight:44}} onClick={onAddToCalendar}>{calendarOutdated?(fr?'Mettre à jour mon agenda':'Update my calendar'):(fr?'Ajouter à mon agenda':'Add to my calendar')}</button>}
     </span>
-    {afterMix&&editing&&<RemainingTimingEditor fr={fr} mixAt={afterMix.mixAt} bakeAt={bakeAt} onApply={bake=>{setEditing(false);afterMix.onApply(bake);}} onClose={()=>setEditing(false)}/>}
+    {afterMix&&editing&&<RemainingTimingEditor fr={fr} mixAt={afterMix.mixAt} bakeAt={bakeAt} onApply={bake=>{const applied=afterMix.onApply(bake);if(applied)setEditing(false);return applied;}} onClose={()=>setEditing(false)}/>}
   </section>;
 }
 
@@ -3608,8 +3620,9 @@ export default function Home() {
   // A new bake time after the mix (round 26, B1.4): the recorded mix stays the plan's start, the remaining steps are
   // rebuilt to the new bake and judged as a recorded mix is (busy times, the yeast in the bowl).
   const recordedMixAt=mixExecution?.actualAt??(execution?.method==='none'?execution.actualAt:undefined);
-  function moveBakeAfterMix(bake:Date) {
-    if(recordedMixAt===undefined||!recipe||+bake<=Date.now()||+bake<=recordedMixAt)return;
+  // Round 99: returns whether it applied; the editor's own check (`remainingBakeCheck`) is the one it re-asks.
+  function moveBakeAfterMix(bake:Date):boolean {
+    if(recordedMixAt===undefined||!recipe||!remainingBakeCheck(bake,recordedMixAt,Date.now(),locale==='fr').valid){warnRefusedApply('remaining-timing',recordedMixAt===undefined?'no recorded mix':!recipe?'no recipe':'bake time');return false;}
     const mix=new Date(recordedMixAt);
     const prepared=execution&&execution.method!=='none'?execution:undefined;
     const valid=yeastType==='sourdough'||!execution?(()=>{const plan=buildSchedule(mix,bake,blocks,kitchenTemp,planPreheatMin,mixerType??'hand',styleKey??'',numItems,selectedMixingBatches,yeastType==='sourdough',levainBulkFactor,exitLeadMin,planLadder);
@@ -3618,6 +3631,7 @@ export default function Home() {
         formulaValid:(candidate,times)=>prepared?madeFormulaMatches(prepared,candidate,times,mixExecution?.recipe):madeFormulaMatches(execution!,candidate,times)}).valid;
     setEatTime(bake);setStartTime(mix);setTimingOverrides({});setScheduleCandidateValid(valid);setExecutionClash(!valid);setReplanRequested(false);
     saveSession(buildSessionPayload({eatTime:+bake,startTime:recordedMixAt,timingOverrides:{},executionClash:!valid}));
+    return true;
   }
   function requestRemainingMixPlan() {
     if(mixExecution)return;
