@@ -113,6 +113,7 @@ import { formatYeastDose, recipeYeastTotal } from '../utils/prefermentDose';
 import { stageYeastDoses } from '../utils/recipeStages';
 import { soonStartLabel, dayClock } from '../utils/startNotice';
 import { nightStepsLine } from '../utils/nightSteps';
+import { type AcceptedEntry, acceptedEntryKey, normalizeAcceptedEntry, resolveEntryShape, sameShape } from '../utils/acceptedEntry';
 import { checkYeastEntry, entryPlan, entryTiming, type EntryPlan, entryPlanShape, entryPlanSearch, isNightBlock, nearestFittingShownPct, bakerHours, bakerPct, parseDecimal, formatDecimal, normalizeEntryNightKept, nightFreeShownPct, uncovered, type YeastEntryCheck, type YeastEntryInput, type PrefermentPlanOption } from '../utils/yeastEntry';
 import { starterActionLabelFor, starterBuild } from '../utils/starterBuild';
 import { type UnitSystem, cToDisplay, displayTemp, inputTempToC, tempUnit, formatClock, formatPlanClock, browserLanguage, clockRange, roundToQuarter, formatBakeDateTime, dayMonth, displayWeight, formatPercent, defaultUnits, enDateTag, gramsShown, setGramsShown, unitText, usEnglish, shoppingPlace } from '../utils/units';
@@ -1435,6 +1436,8 @@ export default function Home() {
   const [prefYeastCleared, setPrefYeastCleared] = useState<{type:FlourPreferment;idyPct:number} | null>(null);
   // Round 9 (owner, 22 Nov 2026): the amounts whose night steps the baker chose to keep (the line is not shown again).
   const [entryNightKept, setEntryNightKept] = useState<{yeast?:number;pref?:{type:FlourPreferment;pct:number}} | undefined>(undefined);
+  // Round 103: the shape and knead the plan of an entered amount was accepted with (app/utils/acceptedEntry.ts).
+  const [acceptedEntry, setAcceptedEntry] = useState<AcceptedEntry | null>(null);
   // Fine-tune: a typed yeast amount too slow for the time before the bake. It is not applied.
   // The plan in the last generated recipe: when its dough starts and its first preparation begins.
   // "Have you mixed?" is asked about this plan, never about an unaccepted edit.
@@ -2091,6 +2094,7 @@ export default function Home() {
     setFridgeTimeH(session.yeastPctOverride===undefined&&typeof session.fridgeTimeH==='number'&&(FRIDGE_TIME_CHOICES as readonly number[]).includes(session.fridgeTimeH)?session.fridgeTimeH:undefined);setFridgeTimeNote(null);
     setPrefYeastOverride(normalizePrefYeastOverride(session.prefYeastOverride));setPrefYeastIssue(null);
     setEntryNightKept(normalizeEntryNightKept(session.entryNightKept));
+    setAcceptedEntry(normalizeAcceptedEntry(session.acceptedEntry));
     setAcceptedPlan(normalizeAcceptedPlan(session.acceptedStartTime, session.acceptedPreparationAt, session.acceptedEatTime));
     setStarterPctOverride(session.starterPctOverride);
     setAutoStarterPct(session.autoStarterPct);
@@ -2653,13 +2657,27 @@ export default function Home() {
     }
     return cache.get(key) ?? null;
   };
-  const exitLeadMin = useMemo(() => {
-    if (effectiveYeastOverride === undefined || !yeastEntryBase) return exitLeadOnly;
-    const o: YeastEntryInput = { ...yeastEntryBase, now: Date.now(), defaultWindow: entryDefaultWindow, preferment: entryPrefOptions(effectivePrefYeastOverride, blocks) };
-    const plan = cachedEntryPlan(effectiveYeastOverride, o);
-    return plan ? plan.shape : entryPlanShape(effectiveYeastOverride, o);
+  // Round 103: an accepted plan stays put. The shape is the one the plan was accepted with while its inputs and its
+  // knead are those it was saved for (the clock is not an input); a changed input, or a time recorded off plan, derives
+  // it afresh with the one builder. This deliberately saves something beside round 15's anchor: the accepted plan of
+  // an entered amount, and only that. A room-temperature shape is never applied beyond ROOM_PLAN_MAX_H.
+  const acceptedEntryKeyNow = useMemo(() => effectiveYeastOverride === undefined || !yeastEntryRaw ? null : acceptedEntryKey({
+    yeast: effectiveYeastOverride, pref: prefYeastOverride ? [prefYeastOverride.type, prefYeastOverride.pct] : null, bake: +yeastEntryRaw.bake, blocks: yeastEntryRaw.blocks,
+    kitchenTemp, fridgeTemp, styleKey, mixerType, numItems, itemWeight, batches: selectedMixingBatches, preheat: planPreheatMin, planLadder, lead: exitLeadOnly ?? null,
+    prefermentType: prefermentType ?? 'none', poolishStorage, bigaStorage, prefInFridge: prefGoesInFridgeState, flourStrength, hydration: yeastEntryRaw.hydration, doughTemp: targetDoughTemp ?? null }),
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [effectiveYeastOverride, effectivePrefYeastOverride, yeastEntryBase, exitLeadOnly, poolishStorage, bigaStorage]);
+  [effectiveYeastOverride, prefYeastOverride, yeastEntryRaw, flourStrength, poolishStorage, bigaStorage]);
+  const recordedMixForEntry = mixExecution?.actualAt ?? (execution?.method === 'none' ? execution.actualAt : undefined);
+  const entryShapeNow = useMemo(() => {
+    if (effectiveYeastOverride === undefined || !yeastEntryBase) return { shape: exitLeadOnly, kept: false };
+    return resolveEntryShape(acceptedEntry, acceptedEntryKeyNow, +startTime, +yeastEntryBase.bake, () => {
+      const o: YeastEntryInput = { ...yeastEntryBase, now: Date.now(), defaultWindow: entryDefaultWindow, preferment: entryPrefOptions(effectivePrefYeastOverride, blocks) };
+      const plan = cachedEntryPlan(effectiveYeastOverride, o);
+      return plan ? plan.shape : entryPlanShape(effectiveYeastOverride, o);
+    }, { recordedMixAt: recordedMixForEntry, fallback: exitLeadOnly });
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [effectiveYeastOverride, effectivePrefYeastOverride, yeastEntryBase, exitLeadOnly, poolishStorage, bigaStorage, acceptedEntry, acceptedEntryKeyNow, +startTime, recordedMixForEntry]);
+  const exitLeadMin = entryShapeNow.shape;
   const schedule = useMemo(() => {
     if (!eatTime || startTime >= eatTime) return null;
     if (!mixerType) return null;
@@ -3230,7 +3248,7 @@ export default function Home() {
       kitchenTemp, waterSource, measuredWaterTemp, waterMethod, spiralIceConfirmed, mixingBatches, mixerCapacityG: customMixerCapacityG, resultNotes, previousNote, previousRating, rebakeApplied, preheatExtraMin, exitLead, planExitLead: planExitLead(schedule, kitchenTemp, styleKey), containerCapacityLitres, humidity, fridgeTemp,
       flourBlend, prefermentType, prefermentFlourPct, prefOffsetH, timingOverrides, execution, mixExecution, starterFeedRecords, starterRecoveryPending,
       qtyChosen, flourChosen, prefermentChosen, customKitchenConfirmed, confirmedSettings: adjustOpen && adjustRef.current ? adjustRef.current.confirmed : confirmedSettings, ...(fineTunedSimple ? {fineTunedSimple: true} : {}), ...(prefTapped ? {prefermentTapped: prefTapped} : {}),
-      manualHydration, manualOil, manualSugar, manualSalt, yeastPctOverride, ...(fridgeTimeH!==undefined&&yeastPctOverride===undefined?{fridgeTimeH}:{}), prefYeastOverride, entryNightKept: yeastPctOverride !== undefined || prefYeastOverride ? entryNightKept : undefined, starterPctOverride, autoStarterPct,
+      manualHydration, manualOil, manualSugar, manualSalt, yeastPctOverride, ...(fridgeTimeH!==undefined&&yeastPctOverride===undefined?{fridgeTimeH}:{}), prefYeastOverride, entryNightKept: yeastPctOverride !== undefined || prefYeastOverride ? entryNightKept : undefined, ...(yeastPctOverride !== undefined && acceptedEntry ? {acceptedEntry} : {}), starterPctOverride, autoStarterPct,
       targetDoughTemp, flourInFridge, measuredFlourTemp, measuredPrefermentTemp, wastePct: wasteAllowance, addSeeds, priorityOverride,
       prefGoesInFridge, poolishStorage, bigaStorage,
       startTime: startTime?.getTime() ?? null,
@@ -5600,6 +5618,7 @@ export default function Home() {
     setYeastPctOverride(snap.yeastPctOverride);
     setPrefYeastOverride(normalizePrefYeastOverride(snap.prefYeastOverride));setPrefYeastIssue(null);
     setEntryNightKept(normalizeEntryNightKept(snap.entryNightKept));
+    setAcceptedEntry(rb ? null : normalizeAcceptedEntry(snap.acceptedEntry));
     setAcceptedPlan(rb ? undefined : normalizeAcceptedPlan(snap.acceptedStartTime, snap.acceptedPreparationAt, snap.acceptedEatTime));
     setStarterPctOverride(snap.starterPctOverride);
     setAutoStarterPct(snap.autoStarterPct);
@@ -6769,6 +6788,18 @@ export default function Home() {
     bake:+eatTime,yeastG:recipeYeastTotal(recipe),yeastTotal:prefermentType==='poolish'||prefermentType==='biga',fridgeH:schedule.totalColdHours,
     ...(recipe?.preferment&&(prefermentType==='poolish'||prefermentType==='biga')?(()=>{const d=stageYeastDoses([recipe.preferment.prefYeastGrams,recipe.preferment.finalYeastGrams??0],locale);return {yeastStages:{pref:d.parts[0],final:d.parts[1],name:prefermentType}};})():{})}:null;
   const planSettled=recipeGenerated&&!protocolStale&&!planEdit&&!replanReturn&&!weekdayHost&&!planReplanPending&&!decisionSheet&&['recipe','shopping','protocol','service'].includes(destination);
+  // Round 103: the settled plan of an entered amount is the accepted one: its knead and shape are saved with the entry.
+  // A plan derived afresh in place of a saved one (an input changed, a time recorded off plan) is said by the existing
+  // "Plan updated" line when no other path has said it. Declared before the snapshot effect: the base is the plan the
+  // baker had.
+  useEffect(()=>{
+    if(!planSettled||planRegenPending.current||isRestoringRef.current)return;
+    if(acceptedEntryKeyNow===null){if(acceptedEntry)setAcceptedEntry(null);return;}
+    if(entryShapeNow.kept)return;
+    const next:AcceptedEntry={key:acceptedEntryKeyNow,mix:+startTime,...(exitLeadMin!==undefined?{shape:exitLeadMin}:{})};
+    if(acceptedEntry&&!planMoved&&(acceptedEntry.mix!==next.mix||!sameShape(acceptedEntry.shape,next.shape))){setChangeBase(acceptedSnapRef.current);setPlanMoved({from:acceptedEntry.mix,to:next.mix});}
+    setAcceptedEntry(next);
+  });
   useEffect(()=>{if(planSettled&&!planRegenPending.current&&currentPlanSnap)acceptedSnapRef.current=currentPlanSnap;});
   // Round 55 (Bangkok: a reload opened on My bake › Bake time, and the move read only "Plan updated · Bake Fri 18 Dec ·
   // 8:00pm" while the take-out and the preheat moved too): the restored plan, while it is still the plan the recipe was

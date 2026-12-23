@@ -159,6 +159,8 @@ export interface SessionData {
   /** Round 9 (owner, 22 Nov 2026): the entered amounts whose night steps the baker chose to keep ("keep night steps for this
    * amount", never a plan). */
   entryNightKept?: { yeast?: number; pref?: { type: 'poolish' | 'biga'; pct: number } };
+  /** Round 103: the knead and plan shape an entered yeast amount's plan was accepted with (app/utils/acceptedEntry.ts). */
+  acceptedEntry?: { key: string; mix: number; shape?: number | { rtScale: number; room?: boolean; proof?: boolean; oneTrip?: boolean } };
   /** Custom poolish/biga: baker's preferment yeast, IDY % of the preferment flour; its window is timed to it (round 7). */
   prefYeastOverride?: { type: 'poolish' | 'biga'; pct: number };
   /** Custom levain: baker's starter % of flour; the bulk is timed to it. */
