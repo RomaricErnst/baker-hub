@@ -480,7 +480,9 @@ function notYetIn(at: number, now: number, locale: string): string {
   // to the step's quarter-hour time, by 5 min.
   const d = new Date(Math.round(at / 900000) * 900000);
   const left = formatCountdown(Math.max(300000, Math.round((+d - now) / 300000) * 300000) / 3600000, locale);
-  return locale === 'fr' ? `dans ${left}` : `in ${left}`;
+  // Round 108 (Priya: "· in 1 / h" broke before the unit): the count never breaks inside.
+  const whole = left.replace(/ /g, '\u00a0');
+  return locale === 'fr' ? `dans\u00a0${whole}` : `in\u00a0${whole}`;
 }
 function useStepTimes(): StepTimes {
   const [, setVersion] = useState(0);

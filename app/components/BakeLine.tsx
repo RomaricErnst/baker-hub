@@ -310,6 +310,9 @@ export function stripSegments(model: BakeLineModel, locale: string): StripSegmen
   return segs.filter(s => s.to > s.from);
 }
 function durationWords(ms: number, locale: string): string {
+  // Round 108 ("Bulk 1 h 46", « Pointage 1 h 54 » after a start recorded off the quarter, beside quarter-hour times
+  // everywhere else): a spell of a quarter hour or more reads on the quarter.
+  if (ms >= 15 * 60000) ms = Math.round(ms / 900000) * 900000;
   const h = Math.floor(ms / 3600000), m = Math.round((ms % 3600000) / 60000);
   const nb = ' ';
   if (!h) return `${m}${nb}min`;
@@ -436,7 +439,7 @@ export function BakeLineStrip({ model, now, left, until, due, mixed, mixedAt, lo
         }
         return <span key={s.key} data-strip-seg={s.place} style={{ flex: `0 0 ${Math.max(0, L.x1 - L.x0)}px`, background: s.kind === 'oven' ? 'var(--terra)' : s.place === 'pref' ? 'var(--border)' : st.fill,
           backgroundImage: s.kind === 'out' ? 'repeating-linear-gradient(90deg, transparent 0 6px, rgba(156,130,72,0.35) 6px 7px)' : undefined,
-          display: 'flex', alignItems: 'center', justifyContent: justify, padding: justify === 'center' ? undefined : '0 4px', overflow: 'hidden', whiteSpace: 'nowrap', fontSize: 12, fontWeight: 600, color: 'var(--char)', fontVariantNumeric: 'tabular-nums',
+          display: 'flex', alignItems: 'center', justifyContent: justify, padding: justify === 'center' ? undefined : '0 4px', overflow: 'hidden', whiteSpace: 'nowrap', fontSize: 12, fontWeight: 600, color: s.kind === 'oven' ? '#fff' : 'var(--char)' /* round 108: "Oven" read dark on the brown segment */, fontVariantNumeric: 'tabular-nums',
           borderLeft: i > 0 ? '1px solid var(--warm)' : undefined }}>{shown}</span>; })}
     </div>
     {nowX !== null && <span data-strip-now data-strip-now-before={before || undefined} style={{ position: 'absolute', left: before ? -5 : nowX - 1, top: leftText ? Math.ceil(15 * scale) : 3, width: 2, height: 32, background: 'var(--char)', borderRadius: 1 }} />}

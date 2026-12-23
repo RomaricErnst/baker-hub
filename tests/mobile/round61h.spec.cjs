@@ -48,6 +48,23 @@ async function reopenAt(page,at,fr){
 test.use({storageState:{cookies:[],origins:[]}});
 const SHOTS=process.env.POINTER_SHOTS;
 async function shot(page,name){if(SHOTS)await page.screenshot({path:`${SHOTS}/${name}.png`});}
+/** Round 108: a pointer never lies over a title or a control, so it waits until the reader has scrolled to plain text
+ *  under its control. The reader's first scroll (a scripted scroll is undone by usePageTop until then), then down a step
+ *  at a time until the pointer shows. */
+async function scrollUntilPointer(page){
+ await page.evaluate(()=>window.dispatchEvent(new Event('touchmove')));
+ for(let y=0;y<=2400;y+=90){
+  await page.evaluate(v=>window.scrollTo(0,v),y);
+  await page.waitForTimeout(1300);
+  if(await page.locator('[data-pointer]').count())return;
+ }
+}
+/** Nothing that takes a tap, and no title, under the pointer. */
+async function coversNothing(page){
+ expect(await page.evaluate(()=>{const p=document.querySelector('[data-pointer]').getBoundingClientRect();
+  return Array.from(document.querySelectorAll('h1, h2, button, a[href], input, select, textarea, summary, label')).filter(el=>!el.closest('[data-pointer]')&&el.getClientRects().length).filter(el=>{const r=el.getBoundingClientRect();
+   return r.width>=8&&r.height>=8&&r.left<p.right&&r.right>p.left&&r.top<p.bottom&&r.bottom>p.top;}).map(el=>el.tagName+':'+(el.textContent||'').trim().slice(0,30));})).toEqual([]);
+}
 /** The pointer on screen: one at a time, inside the screen, never the focus, taps pass through its text. */
 async function pointerShown(page,id,text,name){
  const p=page.locator('[data-pointer]');
@@ -78,7 +95,11 @@ for(const lang of ['en','fr']){
    await expect(page.locator('[data-pointer-live]')).toHaveCount(1);
    await expect(page.locator('[data-pointer]')).toHaveCount(0); // nothing before a recipe
    await neapolitan(page,fr,'2026-12-11T19:30');
-   // 1. The bar.
+   // 1. The bar. Round 108: not over the Recipe's title or its links; it shows once plain text is under the bar.
+   await page.waitForTimeout(1500);
+   await expect(page.locator('[data-pointer]')).toHaveCount(0);
+   await scrollUntilPointer(page);
+   await coversNothing(page);
    let p=await pointerShown(page,'bar',L('Tap to move around your bake','Touchez pour naviguer dans votre fournée'),`bar-${lang}-${w}`);
    // It waits while a sheet is open (the bar's own sheet, opened through the pointer's text: taps pass through).
    await page.locator('.bh-bake-navigator-trigger').first().tap();
@@ -87,11 +108,8 @@ for(const lang of ['en','fr']){
    await page.getByRole('dialog').getByRole('button',{name:L('Done','Terminé'),exact:true}).tap();
    p=await pointerShown(page,'bar',L('Tap to move around your bake','Touchez pour naviguer dans votre fournée'),`bar-${lang}-${w}`);
    await p.getByRole('button',{name:L('Got it','Compris'),exact:true}).tap();
-   // 2. Then the Menu, pointing at it.
-   p=await pointerShown(page,'menu',L('New bake, your bakes, sharing and settings','Nouvelle fournée, vos fournées, partage et réglages'),`menu-${lang}-${w}`);
-   const aim=await page.evaluate(()=>{const m=document.querySelector('.bh-header-menu').getBoundingClientRect(),a=document.querySelector('[data-pointer] > span').getBoundingClientRect();return Math.abs((a.left+a.width/2)-(m.left+m.width/2));});
-   expect(aim).toBeLessThan(4);
-   await p.getByRole('button',{name:L('Got it','Compris'),exact:true}).tap();
+   // 2. Round 108: no second pointer follows it (the Menu's is gone; one pointer per visit).
+   await page.waitForTimeout(2000);
    await expect(page.locator('[data-pointer]')).toHaveCount(0);
    // 3. The first Preparation: the bottom button (the strip's tick, if shown, waits its turn).
    // Round 70 (A): the day before, Preparation is a preview (its button pages through the steps): the pointer about the
@@ -109,14 +127,16 @@ for(const lang of ['en','fr']){
    // Round 78: Preparation's bottom button no longer follows the bake (it is "Next step ›", the next step in order), so the
    // button's pointer has no control to point at there: only the strip's shows.
    void BUTTON;
+   await scrollUntilPointer(page); // round 108: once no title or control is under the bar
    await expect(page.locator('[data-pointer]')).toHaveCount(1,{timeout:15000});
    await expect(page.locator('[data-pointer]')).toHaveAttribute('data-pointer','strip');
+   await coversNothing(page);
    p=await pointerShown(page,'strip',STRIP,`strip-${lang}-${w}`);
    await p.getByRole('button',{name:L('Got it','Compris'),exact:true}).tap();
    await toSection(page,fr?/^Préparation/:/^Preparation/);
    await page.waitForTimeout(1500);
    await expect(page.locator('[data-pointer]')).toHaveCount(0);
-   await expect.poll(()=>page.evaluate(()=>JSON.parse(localStorage.getItem('bh_pointers_v1')||'[]'))).toEqual(['bar','menu','strip']);
+   await expect.poll(()=>page.evaluate(()=>JSON.parse(localStorage.getItem('bh_pointers_v1')||'[]'))).toEqual(['bar','strip']); // round 108: no Menu pointer
    // Never again on this device.
    await reopenAt(page,SGT('2026-12-11T16:00'),fr);
    await page.waitForTimeout(1500);

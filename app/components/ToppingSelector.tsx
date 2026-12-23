@@ -1015,24 +1015,27 @@ export function ingredientHelpData(item: Pick<ShoppingItem, 'goodEnough' | 'comp
     label:alternatives.length ? 'Alternatives' : l === 'fr' ? 'Où le trouver' : 'Where to find it'};
 }
 
+const HELP_H2 = {margin:'18px 0 6px',fontSize:16,fontWeight:700,color:'var(--char)'} as const;
 export function IngredientShoppingHelp({item,location,locale,onLocationChange,onBack}: {
   item: ShoppingItem; location:string; locale:string; onLocationChange:(value:string)=>void; onBack:()=>void;
 }) {
   const l = locale === 'fr' ? 'fr' : 'en';
   const help = ingredientHelpData(item,location,l);
-  return <section data-shop-help aria-label={shopItemName(item, location, l)} style={{padding:'16px 12px',fontFamily:'var(--font-ui)'}}>
-    <button type="button" autoFocus onClick={onBack} style={SECONDARY_CTA}>{l === 'fr' ? 'Retour aux courses' : 'Back to Shopping list'}</button>
-    <h1 style={{fontFamily:'Georgia,serif',fontSize:30}}>{shopItemName(item, location, l)}</h1>
-    <label style={{display:'grid',gap:8,marginBottom:24}}>{l === 'fr' ? 'Pays des courses :' : 'Where you shop:'}
+  // Round 108 (Camille, Sofia, Thomas: "a thin serif title unlike every other heading, a full-width outlined back box on
+  // top, no bottom bar"): the page title's type, the way back in the bottom bar on the left, as every other page.
+  return <section data-shop-help aria-label={shopItemName(item, location, l)} style={{margin:'8px 0 0',fontFamily:'var(--font-ui)',fontSize:15,lineHeight:1.5,color:'var(--char)'}}>
+    <h1 className="bh-page-title" style={{margin:'0 0 14px'}}>{shopItemName(item, location, l)}</h1>
+    <BottomActions><button type="button" className="bh-back-action" data-shop-help-back onClick={onBack}><BackLabel text={l === 'fr' ? 'Retour aux courses' : 'Back to Shopping list'}/></button></BottomActions>
+    <label style={{display:'grid',gap:8,marginBottom:24,fontSize:14,color:'var(--ash)'}}>{l === 'fr' ? 'Pays des courses\u00a0:' : 'Where you shop:'}
       <select value={location} onChange={event=>onLocationChange(event.target.value)} style={{minHeight:44,padding:10,border:'1px solid var(--border)',borderRadius:10,background:'var(--cream)'}}>
         {LOCATIONS.map(loc=><option key={loc.key} value={loc.key}>{l === 'fr' ? loc.labelFr : loc.label}</option>)}
       </select>
     </label>
-    {help.alternatives.length > 0 && <><h2>Alternatives</h2>
+    {help.alternatives.length > 0 && <><h2 style={HELP_H2}>Alternatives</h2>
       <p style={{fontSize:13,color:'var(--smoke)'}}>{l === 'fr' ? 'Suggestions uniquement : votre liste de courses reste inchangée.' : 'Suggestions only — your shopping list stays unchanged.'}</p>
       {help.alternatives.map(option=><div key={option.name} style={{padding:'14px 0',borderBottom:'1px solid var(--border)'}}><strong>{option.name}</strong>{option.note && <p>{option.note}</p>}</div>)}
     </>}
-    {help.hasWhere && <><h2>{l === 'fr' ? 'Où chercher' : 'Where to look'}</h2>
+    {help.hasWhere && <><h2 style={HELP_H2}>{l === 'fr' ? 'Où chercher' : 'Where to look'}</h2>
       {help.shops.length > 0 && <p>{help.shops.join(' · ')}</p>}
       {help.online.length > 0 && <p>{help.online.join(' · ')}</p>}
       {help.links.map(link=><p key={link.url}><a href={link.url} target="_blank" rel="noopener noreferrer">{link.label} ↗</a></p>)}
@@ -1310,7 +1313,8 @@ function ShoppingList({ qtys, locale, numItems, styleKey, recipeIngredients: rec
                         <div style={{ fontSize: '14px', color: 'var(--smoke)', marginTop: '4px', lineHeight: 1.4 }}>{item.qtyNote}</div>
                       )}
 
-                      {help.available && <button type="button" onClick={() => setHelpIngredientId(item.id)}
+                      {/* Round 108 (Sofia: a link under garlic and black pepper, 17 rows 2,900 px tall): none on what the kitchen already has. */}
+                      {help.available && !item.isCommonPantry && <button type="button" data-topping-help onClick={() => setHelpIngredientId(item.id)}
                         aria-label={`${help.label} · ${name}`}
                         style={{ background: 'none', border: 0, color:'var(--terra)',textDecoration:'underline',textUnderlineOffset:2, fontSize:13, minHeight:44, padding: '2px 0', marginTop: 0, cursor: 'pointer' }}>
                         {help.label}

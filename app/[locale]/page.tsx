@@ -863,7 +863,7 @@ function RemainingTimingEditor({fr,mixAt,bakeAt,onApply,onClose}:{fr:boolean;mix
       <input type="datetime-local" step={900} value={value} onChange={e=>{setValue(e.target.value);setShownAt(Date.now());}} style={{minHeight:44,padding:'0 8px',border:'1px solid var(--border)',borderRadius:8,maxWidth:260}}/></label>
     {reason&&<p data-remaining-reason role="status" style={{margin:0,fontSize:15,lineHeight:1.45,color:'var(--char)'}}>{reason}</p>}
     <span style={{display:'flex',flexWrap:'wrap',gap:8}}>
-      <button type="button" data-remaining-apply disabled={!valid} style={{...SECONDARY_CTA,width:'auto',minHeight:44,padding:'8px 14px'}} onClick={()=>{
+      <button type="button" data-remaining-apply disabled={!valid} style={{...SECONDARY_CTA,width:'auto',minHeight:44,padding:'8px 14px',...(valid?{}:{opacity:.5,cursor:'default'})}} onClick={()=>{
         runApply('remaining-timing',true,()=>remainingBakeCheck(value,mixAt,Date.now(),fr),checked=>{if(!onApply(checked.value!))setRefused({value,reason:null});},
           reason=>setRefused({value,reason}));}}>{fr?'Mettre à jour les horaires':'Update times'}</button>
       <button type="button" className="bh-section-back" style={{minHeight:44}} onClick={onClose}>{fr?'Annuler':'Cancel'}</button>
@@ -7386,7 +7386,7 @@ export default function Home() {
         {/* Round 61h (owner, 14 Dec, option B): round 60's one-time card is three one-time pointers on the real controls:
             after the first recipe the bar then the Menu, Preparation's bottom button on the first visit, the strip's Now
             tick on the first bake day. One at a time (a queue), once per device (`bh_pointers_v1`). */}
-        <OnboardingPointers fr={fr} keyboardOpen={keyboardOpen} wanted={{bar:recipeGenerated&&destination==='recipe'&&!showProductHome,menu:recipeGenerated&&destination==='recipe'&&!showProductHome,button:recipeGenerated&&destination==='protocol'&&!showProductHome,strip:recipeGenerated&&!showProductHome}} />
+        <OnboardingPointers fr={fr} keyboardOpen={keyboardOpen} wanted={{bar:recipeGenerated&&destination==='recipe'&&!showProductHome,button:recipeGenerated&&destination==='protocol'&&!showProductHome,strip:recipeGenerated&&!showProductHome}} />
         {renderOvenOfferSheet()}
         {yeastSheet}
         {switchAsk && <SwitchBakeDialog fr={fr} subject={switchSubjectNow()} onAnswer={answer => { void answerSwitch(answer); }} />}
@@ -7619,7 +7619,8 @@ export default function Home() {
   // Round 47 (3): with the plan the baker had, every change is named before → after (steps, fridge, yeast).
   const named=changeBase!==null;
   if(named?!planChangeList.length&&!calendarOutdated&&!qty:!parts.length&&!yeast&&!flour&&!calendarOutdated&&!qty)return null;
-  return <div data-plan-moved role="status" style={{margin:'12px 0 0',padding:'10px 14px',border:'1px solid var(--border)',borderRadius:14,fontSize:14,lineHeight:1.5,background:'var(--warm)',display:'flex',gap:12,alignItems:'flex-start'}}>
+  // Round 108 (Daniel: "a dense Plan updated box"): a quiet line with a rule on its left, no box.
+  return <div data-plan-moved role="status" style={{margin:'12px 0 0',padding:'2px 0 2px 12px',borderLeft:'2px solid var(--border)',fontSize:14,lineHeight:1.5,color:'var(--ash)',display:'flex',gap:12,alignItems:'flex-start'}}>
     <span style={{flex:1}}>
       {named?<><strong>{planChangeList.length||!qty?(fr?'Plan mis à jour':'Plan updated'):(fr?'Recette mise à jour':'Recipe updated')}</strong>{qty&&<>{' · '}{qty}</>}{planChangeList.length>0&&<>{fr?' : ':': '}<PlanChangesText changes={planChangeList} fr={fr}/></>}</>
       :<><strong>{parts.length||!qty?(fr?'Plan mis à jour':'Plan updated'):(fr?'Recette mise à jour':'Recipe updated')}</strong>{qty&&<>{' · '}{qty}</>}{parts.length>0&&<>{' · '}{parts.join(' · ')}</>}</>}

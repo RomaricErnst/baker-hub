@@ -642,8 +642,10 @@ export default function BakeTab({ onBack, backLabel, onCookingGuide, onPrepareFi
           takes the lead, because that is the only action left. Both are
           offered from the first baked pizza — real parties change plans, and a
           half-baked evening is still worth keeping. */}
+      {/* Round 108 (Sofia, Megan: "three Enregistrer", "two Save buttons on one screen", both to sign-in): Save is the
+          header's alone here; the end of the evening keeps the message, Share, the notes and Make this again. */}
       {selectedEntries.length > 0 && totalDone > 0 && (onShare || onSave || onEnsureBakeEvent) && (
-        <JourneyCompletion isFr={l==='fr'} sectionLabel={l==='fr'?'Fin du service des pizzas sélectionnées':'Finish serving selected pizzas'} completionMessage={l==='fr'?'Votre sélection est cuite. Bon appétit !':'Your selected pizzas are baked. Enjoy!'} complete={allSelectedDone} quiet={rateOffered} onSave={onSave ?? onEnsureBakeEvent} onShare={onShare} sessionSaved={sessionSaved} onRepeat={onRepeat} resultNotes={resultNotes} onResultNotesChange={onResultNotesChange} saveKind={saveKind}/>
+        <JourneyCompletion isFr={l==='fr'} sectionLabel={l==='fr'?'Fin du service des pizzas sélectionnées':'Finish serving selected pizzas'} completionMessage={l==='fr'?'Votre sélection est cuite. Bon appétit !':'Your selected pizzas are baked. Enjoy!'} complete={allSelectedDone} quiet={rateOffered} onShare={onShare} sessionSaved={sessionSaved} onRepeat={onRepeat} resultNotes={resultNotes} onResultNotesChange={onResultNotesChange} saveKind={saveKind}/>
       )}
       {sheetPizzaId && sheetEntry && (() => {
         const { pizza, qty } = sheetEntry;
