@@ -58,6 +58,8 @@ export interface SessionData {
   mixingBatches?: number;
   mixerCapacityG?: number;
   resultNotes?: string;
+  /** Round 101 (6): Simple's oven was picked with "Change" for this bake (Bake again keeps it). */
+  simpleOvenChanged?: boolean;
   /** Bake again: the note from the bake this one repeats ("Last time: …"), kept until a new bake starts. */
   previousNote?: string;
   /** Round 63 (item 3): the rating of the bake this one repeats, shown with the note where Bake again starts. */

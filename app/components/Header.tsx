@@ -17,7 +17,7 @@ import { markPageBack, pageBackClick } from '../lib/pageBack';
 import { type UnitSystem, displayWeight, formatBakeDateTime, defaultShoppingLocation, browserLanguage, readerUnits } from '../utils/units';
 import { ALL_STYLES } from '@/app/data';
 import SessionViewer from './SessionViewer';
-import {listedLocalBakes, type LocalBake, type SessionData, readAuthIntent, type AuthIntent} from '../lib/session';
+import {listedLocalBakes, type LocalBake, type SessionData, readAuthIntent, clearAuthIntent, type AuthIntent} from '../lib/session';
 import { PIZZAS, DESSERT_PIZZAS } from '@/app/lib/toppingDatabase';
 import { JournalCard, JournalEntrySheet, RemovedUndo } from './BakeJournal';
 import { noteJournalNavigation, pendingJournalRemoval, subscribeJournalRemoval } from '../lib/journalRemoval';
@@ -372,7 +372,23 @@ export default function Header({
   // spotlighted and a contextual line — no hunting for where to sign in.
   const [authSpotlight, setAuthSpotlight] = useState(false);
   const [authReason, setAuthReason] = useState<AuthIntent | null>(null);
-  useEffect(() => { if (!menuOpen) setAuthReason(null); }, [menuOpen]);
+  // Round 101 (2): closing the sign-in sheet without signing in (✕, Escape, the backdrop, a link in it) ends the
+  // intent. Left in place, every later load took "back from sign-in" and reopened the bake: Home, the logo and the
+  // rating sheet were out of reach until the tab was closed. Leaving for Google keeps it (the menu is still open, and
+  // `oauthLeaving` covers the unload); any other unload with the sheet open ends it too.
+  const authSheetWasOpen = useRef(false);
+  const oauthLeaving = useRef(false);
+  useEffect(() => {
+    if (menuOpen) { authSheetWasOpen.current = true; return; }
+    setAuthReason(null);
+    if (authSheetWasOpen.current && !user && !oauthLeaving.current) clearAuthIntent();
+    authSheetWasOpen.current = false;
+  }, [menuOpen]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    const leaving = () => { if (authSheetWasOpen.current && !oauthLeaving.current && !user) clearAuthIntent(); };
+    window.addEventListener('pagehide', leaving);
+    return () => window.removeEventListener('pagehide', leaving);
+  }, [user]);
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | null = null;
     const open = () => {
@@ -469,7 +485,10 @@ export default function Header({
         ? 'http://localhost:3000/auth/callback'
         : 'https://www.bakerhub.app/auth/callback'
       : 'https://www.bakerhub.app/auth/callback';
+    oauthLeaving.current = true;
     await supabase.auth.signInWithOAuth({ provider: 'google', options: { redirectTo } });
+    // Still here a moment later: the redirect did not happen (an error, a blocked pop-up).
+    window.setTimeout(() => { oauthLeaving.current = false; }, 4000);
   }
 
   async function signOut() {

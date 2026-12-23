@@ -77,7 +77,8 @@ test('2: Baking & serving opens on the due oven step, else the step last read, e
 
 test('2: the last oven page goes on to the rating once every step is done, else the bake order with pizzas, else nothing',()=>{
   const c=code(guide);
-  a.match(c,/if \(cookingAllDone && onRate\) \{ const rate = oneLineCta\(fr \? 'Noter cette fournée' : 'Rate this bake'\);/);
+  // Round 101 (7): a pizza bake past its bake time also ends on the rating (with pizzas chosen, "My pizzas" carries it).
+  a.match(c,/if \(\(cookingAllDone \|\| pizzaBakePassed && !bakeOrderOnBar\) && onRate\) \{ const rate = oneLineCta\(fr \? 'Noter cette fournée' : 'Rate this bake'\);/);
   // Round 95: the button names the page it opens, the cards page "My pizzas" / « Mes pizzas » (it read "Bake order").
   a.match(c,/if \(bakeOrderOnBar\) \{ const order = oneLineCta\(fr \? 'Mes pizzas' : 'My pizzas'\);/);
   a.match(c,/return <>\{back\}<span \/><\/>;/);

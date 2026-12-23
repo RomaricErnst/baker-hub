@@ -188,6 +188,8 @@ interface BakeGuideProps extends WaterSettingsProps, CompletionActions {
   onPrefTimeChange?: (at: number) => void;
   /** Bake again: the note from the bake this one repeats, shown on the oven steps ("Last time: …"). */
   previousNote?: string;
+  /** Round 101 (4): the choices were edited and the recipe is not updated yet: the plan on screen is not the bake's. */
+  planUnaccepted?: boolean;
   /** Round 78: the plan's summary (Adjust timing, Add to my calendar, the clash line), at the top of "All steps". */
   sheetSummary?: ReactNode;
   /** Round 78: the plan's range ("Sat 9:45am → Sun 11:30am"), the sheet's start line once the bake is under way. */
@@ -1292,7 +1294,7 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
   units, locale,
   afterSteps, onBackToRecipe, backSection, onOverviewChange, onNavigateToPizzaParty, pizzaActionLabel, pizzasChosen, onNavigateToFillings, fillingsActionLabel, onPrepareFillings, recipe, simpleMode, addSeeds,
   phase, active = true, onClockStep, onNavigateToCooking, onStepCount, maestroFacts, onNavigateToPreparation, progressTarget, pizzaDiameterCm, trayCm, onStarterCheck,
-  progressScope, previousNote, mixDoneAt, prefDoneAt, mixDoneStated, prefDoneStated, bakeEnd, onMixTimeChange, onPrefTimeChange,
+  progressScope, previousNote, planUnaccepted = false, mixDoneAt, prefDoneAt, mixDoneStated, prefDoneStated, bakeEnd, onMixTimeChange, onPrefTimeChange,
   lineBlocks, linePreferment, onRate, sheetSummary, prepRangeText, prepEntry = 0,
 }: BakeGuideProps) {
   const u = units ?? 'metric';
@@ -1499,15 +1501,22 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
       }
     } catch {}
     let completed: number[] = [];
+    let savedSignatures: string[] = [];
     try {
       const raw = localStorage.getItem(progressKey) ?? (progressScope ? localStorage.getItem(legacyProgressKey) : null);
       const stored: unknown = JSON.parse(raw ?? '[]');
       if (Array.isArray(stored)) completed = stored.filter((value): value is number =>
         typeof value === 'number' && Number.isInteger(value) && value > 0 && value <= 30);
       const savedSteps: unknown = JSON.parse(localStorage.getItem(progressKey + ':steps') ?? '[]');
-      if (Array.isArray(savedSteps) && savedSteps.every(sig => typeof sig === 'string')) completed = remapCompletedSteps(completed, savedSteps as string[], currentSignatures());
+      // The list is saved with an empty slot 0 (steps count from 1), which reads back as null: it was refused as
+      // "not all strings", so a restored bake never matched its ticks to its steps.
+      if (Array.isArray(savedSteps) && savedSteps.every(sig => sig === null || typeof sig === 'string')) { savedSignatures = savedSteps.map(sig => typeof sig === 'string' ? sig : ''); completed = remapCompletedSteps(completed, savedSignatures, currentSignatures()); }
     } catch {}
-    knownSignatures.current = currentSignatures();
+    // Round 101 (3): a restored bake matches each tick to its step by title: once "Take starter out of the fridge" had
+    // left the list (its feed's time had come), its tick sat on the feed that took its number. Where the steps are not
+    // on the page yet, the saved titles wait for them and the effect below does the matching; a tick whose step is gone
+    // is dropped, never moved.
+    { const current = currentSignatures(); knownSignatures.current = current.some(Boolean) ? current : savedSignatures; }
     setDoneSteps(new Set(completed));
     try { const at: unknown = JSON.parse(localStorage.getItem(progressKey + ':at') ?? '{}');
       setTickedAt(at && typeof at === 'object' && !Array.isArray(at) ? Object.fromEntries(Object.entries(at as Record<string, unknown>).filter((e): e is [string, number] => typeof e[1] === 'number')) : {}); } catch { setTickedAt({}); }
@@ -1524,6 +1533,7 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
   useEffect(() => {
     if (loadedProgressKey !== progressKey) return;
     const now = currentSignatures();
+    if (!now.some(Boolean)) return;
     const before = knownSignatures.current;
     knownSignatures.current = now;
     if (!before.length || before.join('\n') === now.join('\n') || !doneSteps.size) return;
@@ -2284,7 +2294,8 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
   // Round 94: each step carries the title of the page that shows it (`page`, what a tap from home opens), and the fold
   // pages are listed (`folds`: id, time, title), so home's card names exactly the page its tap opens. Only Preparation's
   // guide knows the folds; the other guide keeps the folds already saved.
-  const planSnapshot = progressScope && loadedProgressKey === progressKey && stepTimesCtx
+  // Round 101 (4): no snapshot of a plan the baker has not accepted (choices edited, recipe not updated).
+  const planSnapshot = progressScope && !planUnaccepted && loadedProgressKey === progressKey && stepTimesCtx
     ? JSON.stringify({ locale: l, steps: clockSteps().map(step => ({ ...step, title: stepRefs.current[step.step]?.dataset.guideTitle ?? '', page: pageTitleOf(pageKeyOf(step.step) || step.step) })),
       ...(phase === 'preparation' ? { folds: guidePages.flatMap(p => { const f = p.fold ? foldOfPage(p.key) : null; return f ? [{ id: f.id, at: f.at, title: f.title }] : []; }) } : {}) }) : null;
   useEffect(() => {
@@ -2443,6 +2454,9 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
   const cookingAllDone = (() => { const cooking = clockSteps().filter(st => st.phase === 'cooking'); return cooking.length > 0 && cooking.every(st => st.done || stepIsDone(st.step)); })();
   /** Round 81: the bake order (round 60's "Start baking the pizzas" on the Bake step) is the last oven page's way on. */
   const bakeOrderOnBar = phase === 'cooking' && !isBread && !!pizzasChosen && !!onNavigateToPizzaParty && !(cookingAllDone && onRate);
+  /** Round 101 (7): a pizza bake is also over once its bake time has passed, ticks or not (never block on ticks). With
+   *  pizzas chosen the last page still leads to "My pizzas", whose bar carries the rating. */
+  const pizzaBakePassed = !isBread && phase === 'cooking' && (() => { const at = clockSteps().filter(st => st.phase === 'cooking').map(st => st.at); return at.length > 0 && Date.now() >= Math.max(...at); })();
   const directBar = () => {
     const fr = l === 'fr';
     const { prev, next } = directNeighbours(pageOrder, readStep);
@@ -2463,7 +2477,7 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
       return <>{back}<button type="button" data-direct-oven className={oven.className} aria-label={oven['aria-label']} onClick={() => { if (guideMark?.cooking) goToCookingStep(guideMark.step); else onNavigateToCooking?.(); }} style={{ ...NEXT_CTA, minHeight: 48 }}>{oven.children}</button></>; }
     // Baking & serving's last page: what the section's end does (round 60/61): the rating once every step is done, else
     // the pizzas' bake order ("Which pizza goes in next?") for a party with pizzas chosen, else nothing.
-    if (cookingAllDone && onRate) { const rate = oneLineCta(fr ? 'Noter cette fournée' : 'Rate this bake');
+    if ((cookingAllDone || pizzaBakePassed && !bakeOrderOnBar) && onRate) { const rate = oneLineCta(fr ? 'Noter cette fournée' : 'Rate this bake');
       return <>{back}<button type="button" data-guide-next data-guide-rate className={rate.className} aria-label={rate['aria-label']} onClick={onRate} style={{ ...NEXT_CTA, minHeight: 48 }}>{rate.children}</button></>; }
     // Round 95: the forward button names its destination, the cards page "My pizzas" (it read "Bake order").
     if (bakeOrderOnBar) { const order = oneLineCta(fr ? 'Mes pizzas' : 'My pizzas');

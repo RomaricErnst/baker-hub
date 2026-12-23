@@ -26,7 +26,8 @@ export function guideStepSignatures(steps: ReadonlyArray<{ phase?: string; title
 
 /** Ticks follow their step when a plan change inserts or removes steps (a late feed adds a
  *  refresh; a new plan drops one). A step that no longer exists loses its tick; with the same
- *  number of steps and no title match (a language switch) numbers are kept. */
+ *  number of steps and no title match (a language switch) numbers are kept, unless the step now at that number is
+ *  another step of the old list (the list shifted: the tick is dropped, never moved). */
 export function remapCompletedSteps(completed: Iterable<number>, before: readonly string[], after: readonly string[]): number[] {
   if (!before.length || !after.length) return [...completed];
   const out = new Set<number>();
@@ -34,7 +35,9 @@ export function remapCompletedSteps(completed: Iterable<number>, before: readonl
     const sig = before[step];
     const index = sig ? after.indexOf(sig) : -1;
     if (index > 0) out.add(index);
-    else if (before.length === after.length && after[step]) out.add(step);
+    // Round 101 (3): only where the step at that number is not another known step moved up or down. "Take starter out of
+    // the fridge" leaves the list at its feed's time; its tick must not land on the feed that took its number.
+    else if (before.length === after.length && after[step] && !before.includes(after[step])) out.add(step);
   }
   return [...out].sort((a, b) => a - b);
 }

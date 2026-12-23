@@ -131,7 +131,8 @@ import {
 import { exitLeadFor, normalizeExitLead, planExitLead, type ExitLead } from '../utils/exitLead';
 import { DEFAULT_WASTE_PCT, effectiveWastePct, restoredWastePct } from '../utils/doughAllowance';
 import { getBreadProtocol } from '../utils/breadProfiles';
-import { simpleUsualOvenFor, usualOvenLine, isStandardOven } from '../utils/usualOven';
+import { mergeNotes } from '../utils/bakeNotes';
+import { simpleUsualOvenFor, usualOvenLine, isStandardOven, rebakeUsualOven } from '../utils/usualOven';
 import { carryNote, customizeLabel, customizeRowSub, customizeRowTitle, pizzaMenuName } from '../utils/setupCopy';
 import { menuStatus, shoppingStatus, shoppingCoverage, shoppingDeadline, type ErrandPick } from '../utils/errandStatus';
 import { breadNoun, bakeSubject, jarBakeName } from '../utils/breadNames';
@@ -1584,6 +1585,14 @@ export default function Home() {
   const toppingsAfterOpen = useRef(false);
   // Bake again: what the baker wrote last time, shown once on the new recipe (16 Nov retention review).
   const [previousNote, setPreviousNote] = useState('');
+  // Round 101 (8): one note per bake. A bake with a journal entry keeps it in its rating sheet ("Notes for next time");
+  // the end of the bake no longer shows a second box for the same text. The sheet's save reaches the bake on screen here.
+  const pageNotesChange = journalId ? undefined : setResultNotes;
+  useEffect(() => {
+    const onNote = (event: Event) => { const d = (event as CustomEvent<{id?: string; note?: string}>).detail; if (d?.id && d.id === journalId && typeof d.note === 'string') setResultNotes(d.note); };
+    window.addEventListener('bh-journal-note', onNote);
+    return () => window.removeEventListener('bh-journal-note', onNote);
+  }, [journalId]);
   // Round 63 (item 3): last time's rating beside its note, and the one change applied from it (with what it replaced).
   const [previousRating, setPreviousRating] = useState<number | null>(null);
   const [rebakeApplied, setRebakeApplied] = useState<{ kitchenTemp?: number; hydration?: number | null } | null>(null);
@@ -2018,14 +2027,14 @@ export default function Home() {
     setItemWeight(session.bakeType==='bread'&&normalizeFlourTarget(session.totalFlourTarget)!==undefined ? session.itemWeight : Math.max(wb.min, Math.min(wb.max, session.itemWeight)));
     setTotalFlourTarget(session.bakeType==='bread' ? normalizeFlourTarget(session.totalFlourTarget) : undefined);
     setPizzaDiameter(session.pizzaDiameter); setTrayCm(Array.isArray(session.trayCm) && session.trayCm.length === 2 ? [Number(session.trayCm[0]), Number(session.trayCm[1])] : null);
-    setOvenType(session.ovenType as AnyOvenType | null);
+    setOvenType(session.ovenType as AnyOvenType | null); setSimpleOvenChanged(session.simpleOvenChanged === true);
     setOvenConstruction(session.ovenConstruction ?? 'tabletop');
     setMixerType(session.mixerType as MixerType | null);
     setYeastType(session.yeastType as YeastType | null);
     setKitchenTemp(session.kitchenTemp);
     setCustomKitchenConfirmed(session.customKitchenConfirmed ?? true);
     setHumidity(session.humidity);
-    setFridgeTemp(session.fridgeTemp); setWaterSource(['room','fridge','tap','measured'].includes(session.waterSource ?? '') ? session.waterSource! : 'room'); setMeasuredWaterTemp(session.measuredWaterTemp); setWaterMethod(session.waterMethod ?? (session.mixerType==='spiral'?'direct':'premelt')); setSpiralIceConfirmed(session.spiralIceConfirmed ?? false); setMixingBatches(normalizeMixingBatches(session.mixingBatches)); setCustomMixerCapacityG(session.mixerCapacityG); setResultNotes((session.resultNotes ?? '')); setPreviousNote(session.previousNote ?? ''); setPreheatExtraMin(Math.max(0, Math.min(120, session.preheatExtraMin ?? 0))); setExitLead(normalizeExitLead(session.exitLead)); setContainerCapacityLitres(session.containerCapacityLitres);
+    setFridgeTemp(session.fridgeTemp); setWaterSource(['room','fridge','tap','measured'].includes(session.waterSource ?? '') ? session.waterSource! : 'room'); setMeasuredWaterTemp(session.measuredWaterTemp); setWaterMethod(session.waterMethod ?? (session.mixerType==='spiral'?'direct':'premelt')); setSpiralIceConfirmed(session.spiralIceConfirmed ?? false); setMixingBatches(normalizeMixingBatches(session.mixingBatches)); setCustomMixerCapacityG(session.mixerCapacityG); setResultNotes((session.recipeGenerated ? (() => { try { const id = currentJournalId(); return id ? getJournalEntry(id)?.note : undefined; } catch { return undefined; } })() : undefined) ?? session.resultNotes ?? ''); setPreviousNote(session.previousNote ?? ''); setPreheatExtraMin(Math.max(0, Math.min(120, session.preheatExtraMin ?? 0))); setExitLead(normalizeExitLead(session.exitLead)); setContainerCapacityLitres(session.containerCapacityLitres);
     if (session.flourBlend) setFlourBlend(withCatalogueRules(session.flourBlend as FlourBlend));
     setPrefermentType(session.prefermentType as PrefermentType);
     // Absent means UNSETTLED, not settled. The `?? true` this replaces was
@@ -2122,6 +2131,8 @@ export default function Home() {
     if (session.pizzaParty?.prepTicks) {
       try { localStorage.setItem('bh_prep_ticks_v1', JSON.stringify(session.pizzaParty.prepTicks)); } catch {}
     }
+    // Round 101 (1): the baked counts come back with the picks (a reload, Home and back, a reopened tab read "0 of 4 baked").
+    setBakedPartyQtys(session.pizzaParty?.bakedQtys ?? {});
     if (session.pizzaParty?.qtys) {
       partyHydratingRef.current = true;
       const rawQtys = session.pizzaParty.qtys;
@@ -3192,7 +3203,7 @@ export default function Home() {
     return {
       // Round 41 (2): an open Adjust is saved as the Simple bake it is (a reload never finds it in Custom's rules).
       tab: adjustOpen ? 'simple' : tab, bakeType, bakeName, nameHour, flourView, styleKey, numItems, itemWeight, totalFlourTarget, pizzaDiameter, ...(trayGiven ? { trayCm: trayGiven } : {}),
-      ovenType, ovenConstruction, mixerType, yeastType,
+      ovenType, ovenConstruction, mixerType, yeastType, ...(simpleOvenChanged ? {simpleOvenChanged: true} : {}),
       kitchenTemp, waterSource, measuredWaterTemp, waterMethod, spiralIceConfirmed, mixingBatches, mixerCapacityG: customMixerCapacityG, resultNotes, previousNote, previousRating, rebakeApplied, preheatExtraMin, exitLead, planExitLead: planExitLead(schedule, kitchenTemp, styleKey), containerCapacityLitres, humidity, fridgeTemp,
       flourBlend, prefermentType, prefermentFlourPct, prefOffsetH, timingOverrides, execution, mixExecution, starterFeedRecords, starterRecoveryPending,
       qtyChosen, flourChosen, prefermentChosen, customKitchenConfirmed, confirmedSettings: adjustOpen && adjustRef.current ? adjustRef.current.confirmed : confirmedSettings, ...(fineTunedSimple ? {fineTunedSimple: true} : {}), ...(prefTapped ? {prefermentTapped: prefTapped} : {}),
@@ -3258,11 +3269,16 @@ export default function Home() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeStep, advancedStep, setupOverview, flourChosen, flourBlend, flourView, prefermentType, prefermentChosen, yeastType]);
 
+  // Round 101 (4): while the choices are edited and the recipe is not yet updated (the stale card), the bake's journal
+  // entry and the guide's plan snapshot keep the last accepted plan: Home read the half-edited one and asked "Did you
+  // mix the dough?" for a start time nobody had accepted. A starter recovery after a recorded feed is not such an edit.
+  const planUnaccepted = recipeGenerated && protocolStale && !starterRecoveryPending;
+  const refreshAcceptedJournal = () => planUnaccepted ? false : refreshCurrentJournalSnapshot(buildSessionPayload());
   // Keep the journal entry of the current bake in step with its progress.
   useEffect(() => {
     if (!recipeGenerated || isRestoringRef.current) return;
     const id = journalId;
-    const timer = window.setTimeout(() => { try { if (id && id === currentJournalId()) refreshCurrentJournalSnapshot(buildSessionPayload()); } catch {} }, 1500);
+    const timer = window.setTimeout(() => { try { if (id && id === currentJournalId()) refreshAcceptedJournal(); } catch {} }, 1500);
     return () => window.clearTimeout(timer);
   });
 
@@ -3926,7 +3942,7 @@ export default function Home() {
   useReloadOnNewDeployment(() => {
     if (localSaveConflict) return false;
     if (!bakeType) return true;
-    try { if (recipeGenerated && journalId && journalId === currentJournalId()) refreshCurrentJournalSnapshot(buildSessionPayload()); } catch {}
+    try { if (recipeGenerated && journalId && journalId === currentJournalId()) refreshAcceptedJournal(); } catch {}
     return saveSession(buildSessionPayload());
   });
   function undoRemovedBake() {
@@ -4000,7 +4016,7 @@ export default function Home() {
     styleSwitchAnswered.current = true;
     if (answer === 'both') {
       // The bake on screen stays as it is in My bakes; the new style becomes a bake of its own.
-      try { refreshCurrentJournalSnapshot(buildSessionPayload()); } catch {}
+      try { refreshAcceptedJournal(); } catch {}
       try { forgetCurrentJournalBake(); } catch {}
       setJournalId(null); setAcceptedPlan(undefined); setPlanMoved(null); setChangeBase(null); acceptedSnapRef.current = null; acceptedAmountsRef.current = null;
     }
@@ -5071,7 +5087,7 @@ export default function Home() {
   function startRecoverableBake(): boolean {
     setPreviousNote('');setPreviousRating(null);setRebakeApplied(null);setPreheatExtraMin(0);setExitLead(undefined);
     // Flush live edits before snapshotting; never accept a conflicting tab's draft.
-    try { if (bakeType) refreshCurrentJournalSnapshot(buildSessionPayload()); } catch {}
+    try { if (bakeType) refreshAcceptedJournal(); } catch {}
     if ((bakeType && !saveSession(buildSessionPayload())) || !preservePreviousBake()) {
       setRestartFailed(true); return false;
     }
@@ -5089,7 +5105,7 @@ export default function Home() {
   async function confirmLocalReplacement(_rebake = false): Promise<boolean> {
     // The bake on screen keeps every confirmation and tick made in the last seconds: its journal entry is
     // written now, not after the 1.5 s debounce (17 Nov 2026 retention round 2: switching lost them).
-    try { if (bakeType && recipeGenerated && journalId && journalId === currentJournalId()) refreshCurrentJournalSnapshot(buildSessionPayload()); } catch {}
+    try { if (bakeType && recipeGenerated && journalId && journalId === currentJournalId()) refreshAcceptedJournal(); } catch {}
     // Preserve live edits before switching, including when another tab owns the draft.
     const current = bakeType ? {...buildSessionPayload(),version:1 as const,savedAt:Date.now()} : loadSession();
     if (current && !archiveLocalBake(current)) { setRestartFailed(true); return false; }
@@ -5244,7 +5260,7 @@ export default function Home() {
     setCloudResume(null);
     setAddSeeds(false);
     setBakeEventId(null);
-    setPizzaPartyQtys({});
+    setPizzaPartyQtys({}); setBakedPartyQtys({});
     setBakePhotoUrl(null);
     setBakedDone(false);
     setStarterEvents([]);
@@ -5498,7 +5514,7 @@ export default function Home() {
     // Unit tests run this function alone; the note is a nicety, never a reason to fail a restore.
     // The note travels in the session (previousNote): Bake again, close the app, Resume, Generate
     // still shows "Last time: …" (16 Nov 2026 design review: it was React state only and was lost).
-    try{const snapNote=(event.dough_snapshot as {resultNotes?:string}|null)?.resultNotes?.trim()??'';setPreviousNote(rb?(pendingPreviousNote.current||snapNote):(snap.previousNote??''));pendingPreviousNote.current='';
+    try{const snapNote=(event.dough_snapshot as {resultNotes?:string}|null)?.resultNotes?.trim()??'';setPreviousNote(rb?mergeNotes(snapNote,pendingPreviousNote.current):(snap.previousNote??''));pendingPreviousNote.current='';
       setPreviousRating(rb?pendingPreviousRating.current:(typeof snap.previousRating==='number'?snap.previousRating:null));pendingPreviousRating.current=null;setRebakeApplied(rb?null:(snap.rebakeApplied??null));}catch{}
     const freshStarterPlan = rb && snap.yeastType === 'sourdough';
     let deltaMs = 0;
@@ -5525,14 +5541,14 @@ export default function Home() {
     setItemWeight(snap.itemWeight);
     setTotalFlourTarget(snap.bakeType==='bread' ? normalizeFlourTarget(snap.totalFlourTarget) : undefined);
     setPizzaDiameter(snap.pizzaDiameter); setTrayCm(Array.isArray(snap.trayCm) && snap.trayCm.length === 2 ? [Number(snap.trayCm[0]), Number(snap.trayCm[1])] : null);
-    setOvenType(snap.ovenType as AnyOvenType | null);
+    setOvenType(snap.ovenType as AnyOvenType | null); setSimpleOvenChanged(snap.simpleOvenChanged === true);
     setOvenConstruction(snap.ovenConstruction ?? 'tabletop');
     setMixerType(snap.mixerType as MixerType | null);
     setYeastType(snap.yeastType as YeastType | null);
     setKitchenTemp(snap.kitchenTemp);
     setCustomKitchenConfirmed(snap.customKitchenConfirmed ?? true);
     setHumidity(snap.humidity);
-    setFridgeTemp(snap.fridgeTemp); setWaterSource(['room','fridge','tap','measured'].includes(snap.waterSource ?? '') ? snap.waterSource! : 'room'); setMeasuredWaterTemp(snap.measuredWaterTemp); setWaterMethod(snap.waterMethod ?? (snap.mixerType==='spiral'?'direct':'premelt')); setSpiralIceConfirmed(snap.spiralIceConfirmed ?? false); setMixingBatches(normalizeMixingBatches(snap.mixingBatches)); setCustomMixerCapacityG(snap.mixerCapacityG); setResultNotes(snap.resultNotes ?? ''); setContainerCapacityLitres(snap.containerCapacityLitres);
+    setFridgeTemp(snap.fridgeTemp); setWaterSource(['room','fridge','tap','measured'].includes(snap.waterSource ?? '') ? snap.waterSource! : 'room'); setMeasuredWaterTemp(snap.measuredWaterTemp); setWaterMethod(snap.waterMethod ?? (snap.mixerType==='spiral'?'direct':'premelt')); setSpiralIceConfirmed(snap.spiralIceConfirmed ?? false); setMixingBatches(normalizeMixingBatches(snap.mixingBatches)); setCustomMixerCapacityG(snap.mixerCapacityG); setResultNotes(rb ? '' : (opts?.journalId ? getJournalEntry(opts.journalId)?.note : undefined) ?? snap.resultNotes ?? ''); setContainerCapacityLitres(snap.containerCapacityLitres);
     if (snap.flourBlend) setFlourBlend(withCatalogueRules(snap.flourBlend as FlourBlend));
     setPrefermentType(snap.prefermentType as PrefermentType);
     setQtyChosen(snap.qtyChosen ?? false);
@@ -5730,6 +5746,10 @@ export default function Home() {
       else if (snap.styleKey) { openDestination('batch'); setBatchView('quantity'); }
       // Round 35 (owner): a Simple bake again plans in instant, as every Simple bake (a bake saved before kept its type).
       if (snap.tab==='simple') { const profileFridge = loadProfile()?.fridgeTemp; setFridgeTemp(typeof profileFridge === 'number' ? profileFridge : 6); }
+      // Round 101 (6): the usual oven saved since, when last time's was only assumed (never chosen).
+      { const protocol = getBreadProtocol(snap.styleKey ?? '');
+        const usual = rebakeUsualOven(snap, loadProfile(), snap.bakeType, protocol ? protocol.equipment : (Object.keys(snap.bakeType === 'bread' ? BREAD_OVEN_TYPES : OVEN_TYPES) as string[]).filter(key => key !== 'griddle'));
+        if (usual) { setOvenType(usual as AnyOvenType); confirmSetting('oven', usual); markProfile('oven'); } }
       // Round 71 (owner): a yeast the baker picked (the Recipe's yeast sheet, Custom's Yeast step) stays.
       if (snap.tab==='simple' && snap.yeastType && snap.yeastType!=='instant' && snap.yeastType!=='sourdough' && getBreadProtocol(snap.styleKey ?? '')?.method!=='unleavened' && !(snap.confirmedSettings ?? []).includes(`yeast=${snap.yeastType}`)) setYeastType('instant');
     }
@@ -5753,7 +5773,7 @@ export default function Home() {
     // Save the finished bake first for account users; a failure keeps it open.
     if (user && !await saveCurrentSession()) return;
     const snapshot = {...buildSessionPayload(),version:1 as const,savedAt:Date.now()};
-    try { refreshCurrentJournalSnapshot(buildSessionPayload()); } catch {}
+    try { refreshAcceptedJournal(); } catch {}
     try { const id=currentJournalId(); pendingPreviousNote.current=(id&&getJournalEntry(id)?.note.trim())||''; pendingPreviousRating.current=(id&&getJournalEntry(id)?.rating)||null; } catch {}
     if (await restoreFromBakeEvent({id:bakeEventId ?? '',dough_snapshot:snapshot,pizza_party_id:null},{rebake:true})) { try { forgetCurrentJournalBake(); } catch {} }
   }
@@ -6936,7 +6956,7 @@ export default function Home() {
     if(styleKey&&(destination==='protocol'||destination==='service')){captureEditReturn();setBatchView('fillings');setActiveTab('batch');scrollToStepTop();return;}
     if(recipeGenerated){openToppingsStep();return;}
     setFillingsReturn(null);setBatchView('fillings');setActiveTab('batch');scrollToStepTop();};
-  const cookCards=pizzaCardsView?{onCookingGuide:()=>{setServiceView('dough');scrollToStepTop();},onPrepareFillings:hasFillings?prepareFillingsFromService:undefined,prepareLabel:prepareFillingsLabel,onChoosePizzas:chooseMeal,whenLabel:eatTime?formatBakeDateTime(eatTime,locale):undefined}:undefined;
+  const cookCards=pizzaCardsView?{onCookingGuide:()=>{setServiceView('dough');scrollToStepTop();},onPrepareFillings:hasFillings?prepareFillingsFromService:undefined,prepareLabel:prepareFillingsLabel,onChoosePizzas:chooseMeal,whenLabel:eatTime?formatBakeDateTime(eatTime,locale):undefined,onRate:journalId?()=>setJournalRequest(v=>v+1):undefined}:undefined;
   const bakeNavigator = bakeType && !showProductHome ? <BakeNavigator active={browsingFillings?'recipe':destination} fr={fr} onChange={next=>{if(next==='batch'){if(recipeGenerated)openSetupReview();else if(styleKey&&qtyChosen)openDestination('organisation');else openDestination('batch');}else if(next==='protocol'&&destination==='recipe'&&!browsingFillings)openPreparationFromRecipe();/* round 76: its back reads ‹ Recipe */else openDestination(next);}} top={stickTop}
     recipeMeal={pizzaPartyEnabled||(styleKey&&sandwichEnabled)?{label:bakeType==='pizza'?pizzaMenuName(fr,numItems):mealNoun,pizza:bakeType==='pizza',selected:hasFillings,chosen:mealChosenLabel,status:menuStatusAll,active:browsingFillings,onChoose:chooseMeal}:undefined}
     shoppingStatus={recipeGenerated?shoppingStatusVariants:undefined}
@@ -8044,8 +8064,8 @@ export default function Home() {
                   backSection={destination==='service'?{label:fr?'Retour à la préparation':'Back to Preparation',onClick:()=>{setProtocolView('dough');openDestination('protocol');}}:prepFromRecipe?{label:fr?'Retour à la recette':'Back to Recipe',onClick:()=>{pageScrollRestore.current=recipeScrollRef.current;openDestination('recipe');}}:{label:fr?'Retour aux courses':'Back to Shopping list',onClick:()=>openDestination('shopping')}}
                   onOverviewChange={setPrepOverview} prepEntry={prepEntry}
                   sheetSummary={eatTime?<PreparationTimingSummary calendarOutdated={calendarOutdated} clash={executionClash||preparationBusy} clashText={planClashText} nightLine={entryNightView('preparation')} fr={fr} locale={locale} startAt={firstRecipeAction} startLabel={firstRecipeActionLabel} bakeAt={eatTime} helperAt={coveredFridgeRemovalAt} onAdjustTiming={editRecipeTiming} onAddToCalendar={addPlanToCalendar} afterMix={recordedMixAt!==undefined?{mixAt:recordedMixAt,onApply:moveBakeAfterMix}:undefined}/>:null} prepRangeText={eatTime?prepRange(roundToQuarter(firstRecipeAction),eatTime,locale):undefined}
-                  onRepeat={repeatCurrentRecipe} resultNotes={resultNotes} onResultNotesChange={setResultNotes} onSave={saveCurrentSession} onShare={shareCurrentSession} sessionSaved={sessionSaved && !!user} onBakedChange={setBakedDone} completionEnabled={!hasFillings} sharedOven={sharedOven}
-                  progressScope={journalId} mixDoneAt={mixExecution?.actualAt??(execution?.method==='none'?execution.actualAt:null)} prefDoneAt={execution&&execution.method!=='none'?execution.actualAt:null} mixDoneStated={!!(mixExecution?.stated??(execution?.method==='none'&&execution.stated))} prefDoneStated={!!(execution&&execution.method!=='none'&&execution.stated)} bakeEnd={recipeBakeEnd}
+                  onRepeat={repeatCurrentRecipe} resultNotes={resultNotes} onResultNotesChange={pageNotesChange} onSave={saveCurrentSession} onShare={shareCurrentSession} sessionSaved={sessionSaved && !!user} onBakedChange={setBakedDone} completionEnabled={!hasFillings} sharedOven={sharedOven}
+                  progressScope={journalId} planUnaccepted={planUnaccepted} mixDoneAt={mixExecution?.actualAt??(execution?.method==='none'?execution.actualAt:null)} prefDoneAt={execution&&execution.method!=='none'?execution.actualAt:null} mixDoneStated={!!(mixExecution?.stated??(execution?.method==='none'&&execution.stated))} prefDoneStated={!!(execution&&execution.method!=='none'&&execution.stated)} bakeEnd={recipeBakeEnd}
                   onMixTimeChange={at=>{if(mixExecution||execution?.method!=='none')markMixMade(at);else markPreparationMade(at);}} onPrefTimeChange={markPreparationMade} previousNote={previousNote}
                   progressTarget={(destination==='protocol'&&protocolView==='dough'||destination==='service'&&serviceView==='dough')?guideProgressTarget:null} onClockStep={setGuideClock} lineBlocks={blocks} linePreferment={planLine.preferment}
                   phase={destination==='service'?'cooking':'preparation'} onRate={()=>setJournalRequest(v=>v+1)}
@@ -8124,7 +8144,7 @@ export default function Home() {
                   onGoToMyDough={openQuantityEdit}
                   ovenType={ovenType ?? undefined}
                   recipeIngredients={doughShoppingItems}
-                  onRepeat={repeatCurrentRecipe} resultNotes={resultNotes} onResultNotesChange={setResultNotes} onSave={saveCurrentSession}
+                  onRepeat={repeatCurrentRecipe} resultNotes={resultNotes} onResultNotesChange={pageNotesChange} onSave={saveCurrentSession}
                   onEnsureBakeEvent={async () => {
                     if (bakeEventId) return bakeEventId;
                     if (!user) return null;
@@ -8935,8 +8955,8 @@ export default function Home() {
                   backSection={destination==='service'?{label:fr?'Retour à la préparation':'Back to Preparation',onClick:()=>{setProtocolView('dough');openDestination('protocol');}}:prepFromRecipe?{label:fr?'Retour à la recette':'Back to Recipe',onClick:()=>{pageScrollRestore.current=recipeScrollRef.current;openDestination('recipe');}}:{label:fr?'Retour aux courses':'Back to Shopping list',onClick:()=>openDestination('shopping')}}
                   onOverviewChange={setPrepOverview} prepEntry={prepEntry}
                   sheetSummary={eatTime?<PreparationTimingSummary calendarOutdated={calendarOutdated} clash={executionClash||preparationBusy} clashText={planClashText} nightLine={entryNightView('preparation')} fr={fr} locale={locale} startAt={firstRecipeAction} startLabel={firstRecipeActionLabel} bakeAt={eatTime} helperAt={coveredFridgeRemovalAt} onAdjustTiming={editRecipeTiming} onAddToCalendar={addPlanToCalendar} afterMix={recordedMixAt!==undefined?{mixAt:recordedMixAt,onApply:moveBakeAfterMix}:undefined}/>:null} prepRangeText={eatTime?prepRange(roundToQuarter(firstRecipeAction),eatTime,locale):undefined}
-                  onRepeat={repeatCurrentRecipe} resultNotes={resultNotes} onResultNotesChange={setResultNotes} onSave={saveCurrentSession} onShare={shareCurrentSession} sessionSaved={sessionSaved && !!user} onBakedChange={setBakedDone} completionEnabled={!hasFillings} sharedOven={sharedOven}
-                  progressScope={journalId} mixDoneAt={mixExecution?.actualAt??(execution?.method==='none'?execution.actualAt:null)} prefDoneAt={execution&&execution.method!=='none'?execution.actualAt:null} mixDoneStated={!!(mixExecution?.stated??(execution?.method==='none'&&execution.stated))} prefDoneStated={!!(execution&&execution.method!=='none'&&execution.stated)} bakeEnd={recipeBakeEnd}
+                  onRepeat={repeatCurrentRecipe} resultNotes={resultNotes} onResultNotesChange={pageNotesChange} onSave={saveCurrentSession} onShare={shareCurrentSession} sessionSaved={sessionSaved && !!user} onBakedChange={setBakedDone} completionEnabled={!hasFillings} sharedOven={sharedOven}
+                  progressScope={journalId} planUnaccepted={planUnaccepted} mixDoneAt={mixExecution?.actualAt??(execution?.method==='none'?execution.actualAt:null)} prefDoneAt={execution&&execution.method!=='none'?execution.actualAt:null} mixDoneStated={!!(mixExecution?.stated??(execution?.method==='none'&&execution.stated))} prefDoneStated={!!(execution&&execution.method!=='none'&&execution.stated)} bakeEnd={recipeBakeEnd}
                   onMixTimeChange={at=>{if(mixExecution||execution?.method!=='none')markMixMade(at);else markPreparationMade(at);}} onPrefTimeChange={markPreparationMade} previousNote={previousNote}
                   progressTarget={(destination==='protocol'&&protocolView==='dough'||destination==='service'&&serviceView==='dough')?guideProgressTarget:null} onClockStep={setGuideClock} lineBlocks={blocks} linePreferment={planLine.preferment}
                   phase={destination==='service'?'cooking':'preparation'} onRate={()=>setJournalRequest(v=>v+1)}
@@ -9015,7 +9035,7 @@ export default function Home() {
                   onGoToMyDough={openQuantityEdit}
                   ovenType={ovenType ?? undefined}
                   recipeIngredients={doughShoppingItems}
-                  onRepeat={repeatCurrentRecipe} resultNotes={resultNotes} onResultNotesChange={setResultNotes} onSave={saveCurrentSession}
+                  onRepeat={repeatCurrentRecipe} resultNotes={resultNotes} onResultNotesChange={pageNotesChange} onSave={saveCurrentSession}
                   onEnsureBakeEvent={async () => {
                     if (bakeEventId) return bakeEventId;
                     if (!user) return null;
@@ -9038,7 +9058,7 @@ export default function Home() {
         )}
 
       {bakeType==='bread' && (sandwichEnabled||destination==='shopping') && <div style={{display:companionVisible?'block':'none',paddingBottom:24}}>
-        <SandwichParty bakeFillingsOnly onRepeat={repeatCurrentRecipe} resultNotes={resultNotes} onResultNotesChange={setResultNotes} onSave={saveCurrentSession} onShare={shareCurrentSession} sessionSaved={sessionSaved && !!user} isFr={locale === 'fr'} styleKey={styleKey} snapshot={sandwichParty}
+        <SandwichParty bakeFillingsOnly onRepeat={repeatCurrentRecipe} resultNotes={resultNotes} onResultNotesChange={pageNotesChange} onSave={saveCurrentSession} onShare={shareCurrentSession} sessionSaved={sessionSaved && !!user} isFr={locale === 'fr'} styleKey={styleKey} snapshot={sandwichParty}
           onBackToRecipe={fillingsStep&&sandwichEnabled&&hasFillings?openToppingsStep:()=>openDestination('recipe')}
           backLabel={fillingsStep&&sandwichEnabled&&hasFillings?(fr?'Retour aux garnitures':'Back to Fillings'):undefined}
           onChange={setSandwichParty} phase={companionPhase==='bake'?'serve':companionPhase} onPhaseChange={openCompanionPhase} onSelectionBack={backFromFillings} onSelectionDone={finishFillings} selectionDoneLabel={fillingsDoneLabel} skipLabel={fillingsSkipLabel} selectionForward={fillingsForward} selectionBackLabel={fillingsReturn?.forward?(fr?'Retour à la recette':'Back to Recipe'):undefined} directSelectionReturn={!!fillingsReturn} onPrepProgress={setFillingsProgress} prepContinueLabel={prepContinueLabel} active={companionVisible} hideNavigation doughConfigured={recipeGenerated} breadIngredients={recipeGenerated ? sandwichDoughIngredients : []} units={units}

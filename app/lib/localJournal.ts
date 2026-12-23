@@ -9,6 +9,7 @@
 // localStorage. Photo bytes live in IndexedDB (journalPhotos.ts) — localStorage
 // is far too small for images. Every storage call is wrapped: a private window
 // or a full quota must never block planning a bake.
+import { mergeNotes } from '../utils/bakeNotes';
 import { sharedStarterFeedFor, savedStarterUse, type StarterUse } from '../utils/sharedStarter';
 import type { SessionData } from './session';
 import { rowStep, clockMark, missedKeyStep, missedMixStep, type ClockStep } from '../utils/guideProgress';
@@ -83,7 +84,8 @@ export function normalizeJournalEntry(raw: unknown): JournalEntry | null {
     eatTime: finite(row.eatTime) ?? finite(session.eatTime),
     session,
     rating: normalizeRating(row.rating),
-    note: typeof row.note === 'string' ? row.note.slice(0, JOURNAL_NOTE_LIMIT) : '',
+    // Round 101 (8): one note per bake; a bake saved with both older texts shows both (mergeNotes).
+    note: mergeNotes(typeof session.resultNotes === 'string' ? session.resultNotes : '', typeof row.note === 'string' ? row.note : '', JOURNAL_NOTE_LIMIT),
     photoIds: Array.isArray(row.photoIds) ? row.photoIds.filter((id): id is string => typeof id === 'string' && !!id).slice(0, JOURNAL_PHOTO_LIMIT) : [],
     accountEventId: typeof row.accountEventId === 'string' && row.accountEventId ? row.accountEventId : null,
   };
@@ -197,7 +199,8 @@ export function updateJournalEntry(id: string, patch: JournalPatch): JournalEntr
     const entries = listJournal();
     const existing = entries.find(entry => entry.id === id);
     if (!existing) return null;
-    const next = normalizeJournalEntry({ ...existing, ...patch });
+    // Round 101 (8): the note is the bake's one note, so the bake's own copy follows it.
+    const next = normalizeJournalEntry({ ...existing, ...patch, ...(typeof patch.note === 'string' ? { session: { ...existing.session, resultNotes: patch.note } } : {}) });
     if (!next) return null;
     return writeJournal(entries.map(entry => entry.id === id ? next : entry)).ok ? next : null;
   } catch { return null; }

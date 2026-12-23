@@ -53,3 +53,15 @@ export function usualOvenLine(oven: string, fr: boolean): string {
   if (oven === 'griddle') return fr ? `Cuisson sur votre ${name}` : `Cooking on your ${name}`;
   return fr ? `Cuisson dans votre ${name}` : `Baking in your ${name}`;
 }
+
+/** Round 101 (6): the oven Bake again starts in, when it is not the previous bake's. A Simple bake whose oven was
+ *  only assumed (the standard home oven, never picked with "Change") bakes again in the usual oven saved since, as a
+ *  new bake does; an oven the baker chose for that bake, in Custom or with "Change", is kept (null). `allowed`: the
+ *  ovens the style can bake in. */
+export function rebakeUsualOven(previous: { tab?: string | null; ovenType?: string | null; simpleOvenChanged?: boolean } | null | undefined,
+  profile: UsualOvenProfile, bakeType: string | null | undefined, allowed?: readonly string[]): string | null {
+  if (!previous || previous.tab !== 'simple' || previous.simpleOvenChanged) return null;
+  if (previous.ovenType && !isStandardOven(previous.ovenType)) return null;
+  const usual = simpleUsualOvenFor(profile, bakeType);
+  return usual && (!allowed || allowed.includes(usual)) ? usual : null;
+}

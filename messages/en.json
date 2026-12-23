@@ -1896,7 +1896,7 @@
     "ratingQuestion": "How did it turn out?",
     "ratingOption": "{rating} out of 5",
     "clearRating": "Clear rating",
-    "noteLabel": "Notes",
+    "noteLabel": "Notes for next time",
     "notePlaceholder": "What you noticed: under-proofed, over-proofed, too sticky…",
     "saveNote": "Save note",
     "noteSaved": "Note saved.",

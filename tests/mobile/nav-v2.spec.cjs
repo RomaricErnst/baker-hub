@@ -882,9 +882,8 @@ test.describe('guided piadina with cooking time set in planning',()=>{
   }
   const end=page.getByRole('region',{name:'Fin de la fournée',exact:true});
   await expect(end.getByRole('button',{name:'Enregistrer',exact:true})).toBeVisible();
-  await end.locator('summary').filter({hasText:'Mes notes pour la prochaine fois'}).tap();
-  await end.getByRole('textbox',{name:'Mes notes pour la prochaine fois',exact:true}).fill('Abaisser plus finement.');
-  await expect.poll(async()=>(await stored(page))?.resultNotes).toBe('Abaisser plus finement.');
+  // Round 101 (8): one notes field, in the bake's rating sheet (round101.spec.cjs); the end of the bake has no second box.
+  await expect(end.getByRole('textbox',{name:'Mes notes pour la prochaine fois',exact:true})).toHaveCount(0);
   await noOverflow(page);
   await testInfo.attach('piadina-completion-notes',{body:await page.screenshot(),contentType:'image/png'});
   await end.getByRole('button',{name:'Refaire cette recette',exact:true}).tap();

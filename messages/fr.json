@@ -1896,7 +1896,7 @@
     "ratingQuestion": "Comment s’est passée votre cuisson ?",
     "ratingOption": "{rating} sur 5",
     "clearRating": "Effacer l’appréciation",
-    "noteLabel": "Notes",
+    "noteLabel": "Mes notes pour la prochaine fois",
     "notePlaceholder": "Ce que vous avez remarqué : pas assez levé, trop levé, trop collant…",
     "saveNote": "Enregistrer la note",
     "noteSaved": "Note enregistrée.",
