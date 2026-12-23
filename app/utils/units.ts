@@ -140,6 +140,8 @@ export function defaultShoppingLocation(language?: string): string {
   if (/^fr-fr\b/.test(tag)) return 'france';
   // Round 56 (owner, Montréal): Canadian names for en-CA and fr-CA.
   if (/^(en|fr)-ca\b/.test(tag)) return 'canada';
+  // Round 97: Vietnamese shelves for a browser in Vietnam (vi-VN, en-VN, fr-VN) or set to Vietnamese alone.
+  if (/^[a-z]{2,3}-vn\b/.test(tag) || /^vi$/.test(tag)) return 'vietnam';
   return 'international';
 }
 /** The ingredient names the baker reads: the place chosen in the menu, else the browser's region (round 56). */

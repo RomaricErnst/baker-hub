@@ -99,8 +99,70 @@ test('the help sheet: national chains first, then shop types, then the older lis
   assert.ok(!anyUk.includes('Oriental City'),'closed in 2008');
 });
 
-test('coverage cells: no empty cell in the six countries',()=>{
+test('coverage cells: no empty cell in the seven countries (Vietnam since round 97)',()=>{
   let empty=0;
   for(const id of all)for(const place of C.COUNTRIES){const cell=C.coverageCell(id,place);if(cell.name==='empty'||cell.where==='empty')empty++;}
   assert.equal(empty,0);
+});
+
+// Round 97 (22 Dec 2026, owner: "Yes" to Vietnam as a shopping country): every item has a Vietnam entry; chains only where
+// checked (round 97 sources file): WinMart and Bách Hóa Xanh national, LOTTE Mart and AEON in the large cities, MM Mega
+// Market with its member card, Annam Gourmet as the imported-food specialist; GO! / Big C never named (nothing found).
+test('Vietnam: every item has a name or "same", a place to look, national chains first; no GO!/Big C',()=>{
+  assert.ok(C.COUNTRIES.includes('vietnam'));
+  let names=0,specific=0,alts=0;
+  for(const id of all){
+    const cell=C.coverageCell(id,'vietnam');
+    assert.notEqual(cell.name,'empty',id);assert.notEqual(cell.where,'empty',id);
+    if(cell.name==='specific')names++;if(cell.where==='specific')specific++;if(cell.alternative)alts++;
+    const where=C.countryWhere(id,'vietnam','fr');
+    assert.doesNotMatch(where.chains.join(' '),/GO!|Big C|Metro\b/);
+    const scopes=where.chains.map(name=>Object.values(C.CHAINS).find(c=>c.name.fr===name&&c.place==='vietnam').scope);
+    const firstOther=scopes.findIndex(s=>s!=='national');
+    if(firstOther>=0)assert.ok(scopes.slice(firstOther).every(s=>s!=='national'),id);
+  }
+  assert.ok(names>=15&&specific>=20&&alts>=5,`${names} names, ${specific} specific, ${alts} alternatives`);
+  for(const chain of ['winmart','bhx'])assert.equal(C.CHAINS[chain].scope,'national');
+  assert.equal(C.CHAINS.mm_vn.name.en,'MM Mega Market (member card)');
+});
+
+test('Vietnam: shelf words in brackets, English or French around them; the basket reads Vietnamese shelves',()=>{
+  assert.equal(C.localIngredientName('san_marzano','vietnam','en'),'Canned whole peeled tomatoes (cà chua lột vỏ)');
+  assert.equal(C.localIngredientName('san_marzano','vietnam','fr'),'Tomates pelées en boîte (cà chua lột vỏ)');
+  assert.equal(C.localIngredientName('mozzarella_lm','vietnam','en'),'Shredded mozzarella (phô mai mozzarella bào)');
+  assert.equal(C.localIngredientName('dough:flour_bread','vietnam','en'),'Bread flour (bột mì bánh mì or số 13)');
+  assert.equal(C.localIngredientName('dough:yeast_instant','vietnam','fr'),'Levure sèche instantanée (men khô)');
+  assert.equal(C.localIngredientName('meal:pepper','vietnam','en'),'Red bell pepper (ớt chuông)');
+  // Every Vietnamese word sits inside brackets: the UI stays English or French.
+  const vi=/[ăđơưạảấầẩẫậắằẳẵặẹẻẽếềểễệỉịọỏốồổỗộớờởỡợụủứừửữựỳỵỷỹ]/i;
+  for(const item of Object.values(C.COUNTRY_ITEMS))for(const v of [item.names?.vietnam,item.note?.vietnam,item.alt?.vietnam?.name,item.alt?.vietnam?.note].filter(Boolean))
+    for(const text of [v.en,v.fr])assert.ok(!vi.test(text.replace(/\([^)]*\)/g,'')),text);
+});
+
+test('Vietnam: where to look for mozzarella and flour, and the help sheet',()=>{
+  assert.deepEqual(C.countryWhere('fior_di_latte','vietnam','en').chains,['Annam Gourmet (Ho Chi Minh City, Hanoi)']);
+  assert.deepEqual(C.countryWhere('mozzarella_lm','vietnam','en').chains,['Bách Hóa Xanh','LOTTE Mart','AEON']);
+  assert.deepEqual(C.countryWhere('dough:flour_bread','vietnam','en').chains,['WinMart','Bách Hóa Xanh','LOTTE Mart','AEON','MM Mega Market (member card)','Lazada (online)','Tiki (online)']);
+  assert.deepEqual(C.countryWhere('dough:flour_00','vietnam','en'),{chains:['Annam Gourmet (Ho Chi Minh City, Hanoi)'],types:['Baking supplier','Imported-food shop','Online'],
+    alternative:{name:'Bread flour (bột mì số 13)',note:'On every supermarket shelf; in a home oven the rim is chewier and browns faster.'}});
+  const {ingredientHelpData}=require('../app/components/ToppingSelector.tsx');
+  const fior=[...PIZZAS].flatMap(p=>p.ingredients).find(i=>i.id==='fior_di_latte');
+  const en=ingredientHelpData(fior,'vietnam','en');
+  assert.deepEqual(en.shops.slice(0,3),['Annam Gourmet (Ho Chi Minh City, Hanoi)','Imported-food shop','Online']);
+  assert.ok(en.alternatives.some(a=>a.name==='Shredded mozzarella (phô mai mozzarella bào)'));
+  const fr=ingredientHelpData({id:'dough:flour_bread'},'vietnam','fr');
+  assert.deepEqual(fr.shops.slice(0,2),['WinMart','Bách Hóa Xanh']);
+});
+
+test('Vietnam: a browser in Vietnam starts on Vietnam; flour names follow the place',()=>{
+  const U=require('../app/utils/units.ts');
+  for(const tag of ['vi-VN','en-VN','fr-VN','vi'])assert.equal(U.defaultShoppingLocation(tag),'vietnam',tag);
+  assert.equal(U.defaultShoppingLocation('en-SG'),'singapore');
+  global.window={};global.localStorage={getItem:k=>k==='bh_shopping_location'?'vietnam':null};
+  try{
+    const F=require('../app/lib/flourGuidance.ts');
+    assert.equal(F.recommendedFlourName('pain_levain','en'),'Bread flour (bột mì bánh mì or số 13)');
+    assert.equal(F.recommendedFlourName('pain_mie','fr'),'Farine tout usage (bột mì đa dụng), sans levure incorporée');
+    assert.equal(F.recommendedFlourName('neapolitan','en'),'00 pizza flour (Pizzeria type or equivalent)');
+  }finally{delete global.window;delete global.localStorage;}
 });

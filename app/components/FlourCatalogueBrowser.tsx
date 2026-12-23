@@ -330,6 +330,6 @@ export function orderFlourCatalogue(catalog:FlourEntry[],recommendedIds:string[]
  const home=(f:FlourEntry)=>!readerCountry?0:f.country===readerCountry?0:f.country==='it'?1:2;
  return [...catalog].sort((a,b)=>Number(!rank.has(a.id))-Number(!rank.has(b.id))||home(a)-home(b)||(rank.get(a.id)??Infinity)-(rank.get(b.id)??Infinity));
 }
-const READER_COUNTRY:Record<string,string>={us:'us',uk:'uk',australia:'au',france:'fr',canada:'ca',singapore:'sg'};
+const READER_COUNTRY:Record<string,string>={us:'us',uk:'uk',australia:'au',france:'fr',canada:'ca',singapore:'sg',vietnam:'vn'};
 /** The flour catalogue's country code for the reader's place (menu choice, else the browser's region); null when none. */
 export function readerFlourCountry():string|null{try{return READER_COUNTRY[shoppingPlace()]??null;}catch{return null;}}
