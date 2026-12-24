@@ -1,5 +1,6 @@
 'use client';
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { shrinkRoom } from '../utils/shrinkRoom';
 
 /** Round 63: a quiet fact line that stays on ONE line at every phone width. `variants` go from the fullest wording to
  *  the shortest; the first that fits its box is shown (measured, so a long weekday or a wide number never cuts it).
@@ -45,8 +46,9 @@ export function ShrinkMiddle({ lead, middle, tail }: { lead?: string; middle: st
     const measure = () => {
       const line = midRef.current?.closest('.bh-one-line') as HTMLElement | null;
       if (!line) return;
-      const next = Math.max(24, Math.floor(line.clientWidth - (leadRef.current?.offsetWidth ?? 0) - (tailRef.current?.offsetWidth ?? 0)) - 1);
-      setRoom(r => (r === next ? r : next));
+      const width = (el: HTMLElement | null) => el?.getBoundingClientRect().width ?? 0;
+      const lead = width(leadRef.current), tail = width(tailRef.current);
+      setRoom(r => shrinkRoom(r, line.clientWidth, lead, tail));
     };
     measure();
     window.addEventListener('resize', measure);
