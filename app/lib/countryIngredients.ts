@@ -17,8 +17,9 @@ type L = { en: string; fr: string };
  *  no-break spaces inside guillemets. */
 const frType = (text: string) => text.replace(/ ([:;!?%])/g, '\u202f$1').replace(/« /g, '«\u00a0').replace(/ »/g, '\u00a0»');
 const t = (en: string, fr: string): L => ({ en, fr: frType(fr) });
-/** The countries with their own names and shops (Vietnam since round 97); International is the generic entry. */
-export const COUNTRIES: Place[] = ['singapore', 'france', 'uk', 'us', 'australia', 'canada', 'vietnam'];
+/** The countries with their own names and shops (Vietnam since round 97, Thailand since 24 Dec 2026); International is
+ *  the generic entry. */
+export const COUNTRIES: Place[] = ['singapore', 'france', 'uk', 'us', 'australia', 'canada', 'vietnam', 'thailand'];
 
 // ── Shop types ─────────────────────────────────────────────────────────────────────────────────────────────────────
 export type ShopType = 'supermarket' | 'supermarket_deli' | 'greengrocer' | 'wet_market' | 'italian_deli' | 'cheese_counter'
@@ -93,6 +94,18 @@ export const CHAINS: Record<string, { name: L; place: Place; scope: Scope }> = {
   annam: { name: t('Annam Gourmet (Ho Chi Minh City, Hanoi)', 'Annam Gourmet (Hô Chi Minh-Ville, Hanoï)'), place: 'vietnam', scope: 'specialist' },
   lazada_vn: { name: t('Lazada (online)', 'Lazada (en ligne)'), place: 'vietnam', scope: 'online' },
   tiki: { name: t('Tiki (online)', 'Tiki (en ligne)'), place: 'vietnam', scope: 'online' },
+  // Thailand (owner, 24 Dec 2026; sources file of the round): Big C (about 1,950 outlets), Lotus's and Tops (over 700
+  // outlets) are found across the country; Villa Market, Gourmet Market and Foodland are mostly in Bangkok, with a few
+  // stores in other cities; Makro (over 170 stores) sells to trade in large packs and anyone may shop there; Lazada
+  // delivers only. MaxValu: no product page found for any kind, so never named.
+  bigc: { name: t('Big C', 'Big C'), place: 'thailand', scope: 'national' },
+  lotuss: { name: t('Lotus’s', 'Lotus’s'), place: 'thailand', scope: 'national' },
+  tops_th: { name: t('Tops', 'Tops'), place: 'thailand', scope: 'national' },
+  villa: { name: t('Villa Market (mostly Bangkok)', 'Villa Market (surtout Bangkok)'), place: 'thailand', scope: 'urban' },
+  gourmet_th: { name: t('Gourmet Market (mostly Bangkok)', 'Gourmet Market (surtout Bangkok)'), place: 'thailand', scope: 'urban' },
+  foodland: { name: t('Foodland (Bangkok, Pattaya)', 'Foodland (Bangkok, Pattaya)'), place: 'thailand', scope: 'urban' },
+  makro_th: { name: t('Makro (wholesale packs)', 'Makro (conditionnements de gros)'), place: 'thailand', scope: 'trade' },
+  lazada_th: { name: t('Lazada (online)', 'Lazada (en ligne)'), place: 'thailand', scope: 'online' },
 };
 
 // ── Kinds: what a shop has to stock ────────────────────────────────────────────────────────────────────────────────
@@ -105,27 +118,28 @@ export type Kind = 'produce' | 'herb' | 'pantry' | 'dairy' | 'cheese_common' | '
 
 /** Chains checked for each kind, in the order shown (national first). Only what the sources file backs. */
 const KIND_CHAINS: Partial<Record<Kind, Partial<Record<Place, string[]>>>> = {
-  fresh_mozzarella: { singapore: ['fairprice', 'cold_storage'], france: ['carrefour', 'intermarche', 'super_u', 'auchan'], uk: ['tesco', 'asda', 'morrisons', 'aldi_uk', 'lidl_uk'], us: ['kroger', 'costco'], australia: ['coles', 'woolworths'], canada: ['loblaws'] },
-  burrata: { singapore: ['fairprice', 'cold_storage'], france: ['carrefour', 'intermarche', 'super_u', 'auchan', 'lidl_fr'], uk: ['tesco', 'sainsburys', 'asda', 'lidl_uk'], us: ['kroger', 'costco'], australia: ['coles', 'woolworths', 'aldi_au'], canada: ['loblaws', 'sobeys'] },
-  pizza_mozzarella: { france: ['leclerc', 'lidl_fr'], uk: ['tesco', 'asda'], us: ['walmart'], australia: ['aldi_au'], vietnam: ['bhx', 'lotte_vn', 'aeon_vn'] },
-  italian_hard_cheese: { france: ['carrefour'], uk: ['tesco', 'morrisons'], vietnam: ['lotte_vn'] },
-  ricotta_mascarpone: { singapore: ['cold_storage'], uk: ['tesco', 'sainsburys', 'morrisons'], vietnam: ['lotte_vn', 'aeon_vn', 'mm_vn'] },
-  cured_italian: { france: ['carrefour', 'intermarche', 'auchan'], uk: ['tesco', 'sainsburys', 'asda', 'morrisons'], australia: ['coles', 'woolworths', 'aldi_au'], canada: ['walmart_ca'], vietnam: ['lotte_vn', 'aeon_vn'] },
+  fresh_mozzarella: { singapore: ['fairprice', 'cold_storage'], france: ['carrefour', 'intermarche', 'super_u', 'auchan'], uk: ['tesco', 'asda', 'morrisons', 'aldi_uk', 'lidl_uk'], us: ['kroger', 'costco'], australia: ['coles', 'woolworths'], canada: ['loblaws'], thailand: ['tops_th', 'villa', 'gourmet_th', 'makro_th'] },
+  burrata: { singapore: ['fairprice', 'cold_storage'], france: ['carrefour', 'intermarche', 'super_u', 'auchan', 'lidl_fr'], uk: ['tesco', 'sainsburys', 'asda', 'lidl_uk'], us: ['kroger', 'costco'], australia: ['coles', 'woolworths', 'aldi_au'], canada: ['loblaws', 'sobeys'], thailand: ['tops_th', 'villa'] },
+  pizza_mozzarella: { france: ['leclerc', 'lidl_fr'], uk: ['tesco', 'asda'], us: ['walmart'], australia: ['aldi_au'], vietnam: ['bhx', 'lotte_vn', 'aeon_vn'], thailand: ['bigc', 'lotuss', 'tops_th', 'villa', 'gourmet_th', 'makro_th'] },
+  italian_hard_cheese: { france: ['carrefour'], uk: ['tesco', 'morrisons'], vietnam: ['lotte_vn'], thailand: ['bigc', 'lotuss', 'tops_th', 'villa', 'makro_th'] },
+  ricotta_mascarpone: { singapore: ['cold_storage'], uk: ['tesco', 'sainsburys', 'morrisons'], vietnam: ['lotte_vn', 'aeon_vn', 'mm_vn'], thailand: ['lotuss', 'tops_th', 'villa', 'gourmet_th', 'makro_th'] },
+  cured_italian: { france: ['carrefour', 'intermarche', 'auchan'], uk: ['tesco', 'sainsburys', 'asda', 'morrisons'], australia: ['coles', 'woolworths', 'aldi_au'], canada: ['walmart_ca'], vietnam: ['lotte_vn', 'aeon_vn'], thailand: ['tops_th', 'villa'] },
   nduja: { uk: ['tesco', 'sainsburys'] },
-  canned_tomatoes: { singapore: ['fairprice'], uk: ['tesco'], us: ['walmart', 'kroger'], australia: ['woolworths', 'aldi_au'], vietnam: ['bhx', 'lotte_vn', 'aeon_vn'] },
-  flour_00: { france: ['carrefour', 'intermarche', 'auchan'], uk: ['tesco', 'sainsburys', 'morrisons'], australia: ['coles', 'woolworths'] },
-  flour_bread: { singapore: ['fairprice', 'cold_storage'], france: ['leclerc', 'carrefour', 'super_u'], uk: ['tesco', 'sainsburys', 'asda', 'aldi_uk'], us: ['walmart', 'kroger'], australia: ['coles', 'woolworths'], canada: ['sobeys'], vietnam: ['winmart', 'bhx', 'lotte_vn', 'aeon_vn', 'mm_vn'] },
-  flour_plain: { singapore: ['fairprice', 'sheng_siong'], france: ['leclerc', 'carrefour'], uk: ['lidl_uk'], us: ['target'], australia: ['aldi_au'], canada: ['loblaws'], vietnam: ['winmart', 'bhx', 'lotte_vn', 'aeon_vn'] },
-  yeast_dry: { singapore: ['fairprice', 'cold_storage'], france: ['leclerc', 'intermarche', 'super_u', 'auchan'], uk: ['tesco', 'sainsburys', 'asda', 'morrisons', 'aldi_uk'], us: ['walmart', 'kroger', 'target'], australia: ['coles', 'woolworths'], canada: ['walmart_ca'], vietnam: ['lotte_vn', 'aeon_vn'] },
+  canned_tomatoes: { singapore: ['fairprice'], uk: ['tesco'], us: ['walmart', 'kroger'], australia: ['woolworths', 'aldi_au'], vietnam: ['bhx', 'lotte_vn', 'aeon_vn'], thailand: ['bigc', 'lotuss', 'tops_th', 'villa', 'makro_th'] },
+  flour_00: { france: ['carrefour', 'intermarche', 'auchan'], uk: ['tesco', 'sainsburys', 'morrisons'], australia: ['coles', 'woolworths'], thailand: ['tops_th'] },
+  flour_bread: { singapore: ['fairprice', 'cold_storage'], france: ['leclerc', 'carrefour', 'super_u'], uk: ['tesco', 'sainsburys', 'asda', 'aldi_uk'], us: ['walmart', 'kroger'], australia: ['coles', 'woolworths'], canada: ['sobeys'], vietnam: ['winmart', 'bhx', 'lotte_vn', 'aeon_vn', 'mm_vn'], thailand: ['bigc', 'lotuss', 'tops_th', 'villa'] },
+  flour_plain: { singapore: ['fairprice', 'sheng_siong'], france: ['leclerc', 'carrefour'], uk: ['lidl_uk'], us: ['target'], australia: ['aldi_au'], canada: ['loblaws'], vietnam: ['winmart', 'bhx', 'lotte_vn', 'aeon_vn'], thailand: ['bigc', 'lotuss', 'tops_th', 'villa', 'gourmet_th', 'foodland'] },
+  yeast_dry: { singapore: ['fairprice', 'cold_storage'], france: ['leclerc', 'intermarche', 'super_u', 'auchan'], uk: ['tesco', 'sainsburys', 'asda', 'morrisons', 'aldi_uk'], us: ['walmart', 'kroger', 'target'], australia: ['coles', 'woolworths'], canada: ['walmart_ca'], vietnam: ['lotte_vn', 'aeon_vn'], thailand: ['bigc', 'lotuss', 'tops_th', 'gourmet_th', 'foodland', 'makro_th'] },
   yeast_fresh: { france: ['intermarche'] },
-  cream: { singapore: ['fairprice'], australia: ['woolworths'], vietnam: ['winmart', 'bhx', 'lotte_vn'] },
-  cheese_common: { vietnam: ['lotte_vn'] },
+  cream: { singapore: ['fairprice'], australia: ['woolworths'], vietnam: ['winmart', 'bhx', 'lotte_vn'], thailand: ['bigc', 'lotuss', 'tops_th', 'foodland', 'makro_th'] },
+  cheese_common: { vietnam: ['lotte_vn'], thailand: ['bigc', 'lotuss', 'tops_th', 'gourmet_th'] },
   japanese_korean: { vietnam: ['lotte_vn'] },
+  flour_wholemeal: { thailand: ['tops_th', 'villa'] }, flour_rye: { thailand: ['tops_th'] }, flour_semolina: { thailand: ['tops_th', 'villa'] },
 };
 /** Specialists and online shops named after the chains (checked: Phoon Huat's flour catalogue; round 97, Vietnam: Annam
- *  Gourmet's shop, Lazada and Tiki product pages). */
+ *  Gourmet's shop, Lazada and Tiki product pages; Thailand: a Lazada page for Caputo 00 flour). */
 const KIND_EXTRAS: Partial<Record<Kind, Partial<Record<Place, string[]>>>> = {
-  flour_00: { singapore: ['phoon_huat'], vietnam: ['annam'] }, flour_bread: { singapore: ['phoon_huat'], vietnam: ['lazada_vn', 'tiki'] },
+  flour_00: { singapore: ['phoon_huat'], vietnam: ['annam'], thailand: ['lazada_th'] }, flour_bread: { singapore: ['phoon_huat'], vietnam: ['lazada_vn', 'tiki'] },
   flour_plain: { singapore: ['phoon_huat'] }, flour_wholemeal: { singapore: ['phoon_huat'] }, flour_rye: { singapore: ['phoon_huat'] },
   fresh_mozzarella: { vietnam: ['annam'] }, burrata: { vietnam: ['annam'] },
   yeast_dry: { vietnam: ['annam'] },
@@ -183,6 +197,17 @@ const VIETNAM_TYPES: Record<Kind, ShopType[]> = {
   yeast_fresh: ['baking_supplier', 'bakery_ask'],
 };
 
+/** Thailand's shop types (owner, 24 Dec 2026). Produce, meat, seafood and Asian groceries are in every supermarket and
+ *  fresh market (talat); Italian, French and Spanish specialities come through the larger supermarkets' imported ranges,
+ *  imported-food shops and online sellers; a bakery-supply shop sells flours and yeast. */
+const THAILAND_TYPES: Record<Kind, ShopType[]> = {
+  ...VIETNAM_TYPES,
+  cream: ['supermarket', 'baking_supplier'], pizza_mozzarella: ['supermarket', 'baking_supplier'],
+  flour_wholemeal: ['supermarket', 'baking_supplier', 'online'], flour_rye: ['baking_supplier', 'imported_foods', 'online'],
+  flour_semolina: ['imported_foods', 'online'],
+};
+const PLACE_TYPES: Partial<Record<Place, Record<Kind, ShopType[]>>> = { vietnam: VIETNAM_TYPES, thailand: THAILAND_TYPES };
+
 /** Label words for a baker shopping anywhere (the International entry). */
 const KIND_LOOK: Partial<Record<Kind, L>> = {
   fresh_mozzarella: t('Look for “fior di latte” or fresh mozzarella sold in its liquid, not the firm block.', 'Cherchez « fior di latte » ou une mozzarella fraîche vendue dans son liquide, pas en bloc.'),
@@ -222,13 +247,19 @@ const named = (kind: Kind, names: Names, extra: Omit<CountryItem, 'kind' | 'same
 const VN_SHREDDED: Alt = { name: t('Shredded mozzarella (phô mai mozzarella bào)', 'Mozzarella râpée (phô mai mozzarella bào)'),
   note: t('In supermarkets across the country; it melts well but tastes less milky and browns faster.', 'Dans les supermarchés de tout le pays ; elle fond bien mais a moins le goût du lait et dore plus vite.') };
 
+// Thailand (24 Dec 2026): fresh mozzarella and burrata are in the larger supermarkets' cheese chillers (Tops, Villa Market,
+// Gourmet Market, Makro); block or shredded mozzarella (มอสซาเรลล่าชีส) is in every hypermarket; bread flour is แป้งขนมปัง.
+const TH_SHREDDED: Alt = { name: t('Mozzarella block or shredded (มอสซาเรลล่าชีส)', 'Mozzarella en bloc ou râpée (มอสซาเรลล่าชีส)'),
+  note: t('In hypermarkets across the country; it melts well but tastes less milky and browns faster.', 'Dans les hypermarchés de tout le pays ; elle fond bien mais a moins le goût du lait et dore plus vite.') };
+const BURRATA_ALT: Alt = { name: t('Fresh mozzarella, torn, with a spoon of whipping cream', 'Mozzarella fraîche déchirée, avec une cuillerée de crème liquide'), note: t('Close to burrata’s creamy centre, without its soft shell.', 'Proche du cœur crémeux de la burrata, sans son enveloppe.') };
+
 // Shared shelf names.
 const ARUGULA: Names = { us: t('Arugula', 'Roquette (arugula)'), canada: t('Arugula', 'Roquette') , singapore: t('Rocket (arugula)', 'Roquette (rocket)') };
 const CILANTRO: Names = { us: t('Fresh cilantro', 'Coriandre fraîche (cilantro)'), canada: t('Fresh cilantro (coriander)', 'Coriandre fraîche'), singapore: t('Fresh coriander (cilantro)', 'Coriandre fraîche') };
 const SCALLION: Names = { us: t('Scallions (green onions)', 'Oignons verts (scallions)'), canada: t('Green onions', 'Oignons verts'), france: t('Oignon nouveau ou cébette', 'Oignon nouveau ou cébette') };
-const EGGPLANT: Names = { us: t('Eggplant', 'Aubergine (eggplant)'), canada: t('Eggplant', 'Aubergine'), australia: t('Eggplant', 'Aubergine (eggplant)'), singapore: t('Eggplant (brinjal)', 'Aubergine (brinjal)'), vietnam: t('Eggplant (cà tím)', 'Aubergine (cà tím)') };
+const EGGPLANT: Names = { us: t('Eggplant', 'Aubergine (eggplant)'), canada: t('Eggplant', 'Aubergine'), australia: t('Eggplant', 'Aubergine (eggplant)'), singapore: t('Eggplant (brinjal)', 'Aubergine (brinjal)'), vietnam: t('Eggplant (cà tím)', 'Aubergine (cà tím)'), thailand: t('Eggplant (มะเขือม่วง)', 'Aubergine (มะเขือม่วง)') };
 const ZUCCHINI: Names = { us: t('Zucchini', 'Courgette (zucchini)'), canada: t('Zucchini', 'Courgette (zucchini)'), australia: t('Zucchini', 'Courgette (zucchini)'), singapore: t('Zucchini', 'Courgette (zucchini)') };
-const CAPSICUM = (what: string, quoi: string): Names => ({ us: t(`${what} bell pepper`, `${quoi} (bell pepper)`), canada: t(`${what} sweet pepper`, quoi), australia: t(`${what} capsicum`, `${quoi} (capsicum)`), singapore: t(`${what} capsicum (bell pepper)`, `${quoi} (capsicum)`), vietnam: t(`${what} bell pepper (ớt chuông)`, `${quoi} (ớt chuông)`) });
+const CAPSICUM = (what: string, quoi: string): Names => ({ us: t(`${what} bell pepper`, `${quoi} (bell pepper)`), canada: t(`${what} sweet pepper`, quoi), australia: t(`${what} capsicum`, `${quoi} (capsicum)`), singapore: t(`${what} capsicum (bell pepper)`, `${quoi} (capsicum)`), vietnam: t(`${what} bell pepper (ớt chuông)`, `${quoi} (ớt chuông)`), thailand: t(`${what} bell pepper (พริกหวาน)`, `${quoi} (พริกหวาน)`) });
 const SHRIMP: Names = { us: t('Raw shrimp, peeled', 'Crevettes crues décortiquées (shrimp)'), canada: t('Raw shrimp, peeled', 'Crevettes crues décortiquées') };
 const MINCE: Names = { uk: t('Beef mince', 'Bœuf haché (beef mince)'), australia: t('Beef mince', 'Bœuf haché (beef mince)'), singapore: t('Minced beef', 'Bœuf haché'), us: t('Ground beef', 'Bœuf haché (ground beef)'), canada: t('Lean ground beef', 'Bœuf haché maigre') };
 const DELI_HAM: Names = { us: t('Deli ham, sliced', 'Jambon cuit en tranches (deli ham)'), canada: t('Black Forest or cooked ham, sliced', 'Jambon cuit tranché'), france: t('Jambon blanc (jambon de Paris)', 'Jambon blanc (jambon de Paris)'), uk: t('Cooked ham, sliced', 'Jambon cuit en tranches (cooked ham)') };
@@ -238,12 +269,14 @@ const TINNED: Names = {
   uk: t('Tinned plum tomatoes (whole or chopped)', 'Tomates pelées en boîte (tinned plum tomatoes)'), australia: t('Canned whole peeled tomatoes', 'Tomates pelées en boîte (canned)'),
   singapore: t('Canned whole peeled tomatoes', 'Tomates pelées en boîte (canned)'), france: t('Tomates pelées en conserve', 'Tomates pelées en conserve'),
   vietnam: t('Canned whole peeled tomatoes (cà chua lột vỏ)', 'Tomates pelées en boîte (cà chua lột vỏ)'),
+  thailand: t('Canned whole peeled tomatoes (มะเขือเทศปอกเปลือก)', 'Tomates pelées en boîte (มะเขือเทศปอกเปลือก)'),
 };
 const CREAM35: Names = {
   us: t('Heavy cream (36 %+ fat)', 'Crème liquide entière (heavy cream)'), canada: t('35 % whipping cream', 'Crème 35 % à fouetter'),
   uk: t('Whipping cream or double cream', 'Crème liquide (whipping ou double cream)'), australia: t('Thickened cream (35 %)', 'Crème liquide (thickened cream)'),
   singapore: t('Whipping cream', 'Crème liquide (whipping cream)'), france: t('Crème liquide entière 30–35 %', 'Crème liquide entière 30–35 %'),
   vietnam: t('Whipping cream (kem tươi)', 'Crème liquide (kem tươi, whipping cream)'),
+  thailand: t('Whipping cream (วิปปิ้งครีม)', 'Crème liquide (วิปปิ้งครีม, whipping cream)'),
 };
 
 /** Toppings, keyed by the pizza database's ingredient id. */
@@ -253,6 +286,7 @@ const TOPPINGS: Record<string, CountryItem> = {
     uk: t('Grated mozzarella or a mozzarella block for cooking', 'Mozzarella râpée ou en bloc à cuire'), australia: t('Shredded mozzarella', 'Mozzarella râpée (shredded)'),
     singapore: t('Shredded mozzarella', 'Mozzarella râpée (shredded)'), france: t('Mozzarella râpée ou spéciale cuisson', 'Mozzarella râpée ou spéciale cuisson'),
     vietnam: t('Shredded mozzarella (phô mai mozzarella bào)', 'Mozzarella râpée (phô mai mozzarella bào)'),
+    thailand: t('Shredded mozzarella (มอสซาเรลล่าชีส)', 'Mozzarella râpée (มอสซาเรลล่าชีส)'),
   }, {
     note: { australia: t('“Pizza cheese” packs are often a blend with cheddar: pick one labelled mozzarella.', 'Les sachets « pizza cheese » mélangent souvent cheddar et mozzarella : prenez-en un marqué mozzarella.') },
     alt: { france: { name: t('Firm mozzarella block, grated at home', 'Mozzarella en bloc, râpée à la maison'), note: t('Melts like the grated bags, without their anti-caking starch.', 'Fond comme la râpée en sachet, sans l’amidon anti-agglomérant.') } },
@@ -261,14 +295,15 @@ const TOPPINGS: Record<string, CountryItem> = {
     us: t('Fresh mozzarella (ball)', 'Mozzarella fraîche (fresh mozzarella)'), canada: t('Fresh mozzarella or bocconcini', 'Mozzarella fraîche ou bocconcini'),
     uk: t('Italian mozzarella ball', 'Boule de mozzarella italienne'), australia: t('Fresh mozzarella or bocconcini', 'Mozzarella fraîche ou bocconcini'),
     singapore: t('Fresh mozzarella ball', 'Boule de mozzarella fraîche'), france: t('Mozzarella au lait de vache (boule)', 'Mozzarella au lait de vache (boule)'),
-    vietnam: t('Fresh mozzarella ball', 'Boule de mozzarella fraîche'),
-  }, { note: { vietnam: t('Sold chilled in its liquid at imported-food shops; buy it close to the bake.', 'Vendue au frais dans son liquide dans les épiceries de produits importés ; achetez-la peu avant la cuisson.') }, alt: {
-    vietnam: VN_SHREDDED,
+    vietnam: t('Fresh mozzarella ball', 'Boule de mozzarella fraîche'), thailand: t('Fresh mozzarella ball', 'Boule de mozzarella fraîche'),
+  }, { note: { vietnam: t('Sold chilled in its liquid at imported-food shops; buy it close to the bake.', 'Vendue au frais dans son liquide dans les épiceries de produits importés ; achetez-la peu avant la cuisson.'),
+    thailand: t('Sold chilled in its liquid in the cheese chiller of the larger supermarkets; buy it close to the bake.', 'Vendue au frais dans son liquide au rayon fromages des grands supermarchés ; achetez-la peu avant la cuisson.') }, alt: {
+    vietnam: VN_SHREDDED, thailand: TH_SHREDDED,
     australia: { name: t('Bocconcini', 'Bocconcini'), note: t('The same fresh cheese in small balls: tear and drain it the same way.', 'Le même fromage frais en petites boules : déchirez-le et égouttez-le de la même façon.') },
     canada: { name: t('Bocconcini', 'Bocconcini'), note: t('The same fresh cheese in small balls: tear and drain it the same way.', 'Le même fromage frais en petites boules : déchirez-le et égouttez-le de la même façon.') },
   } }),
-  buffalo_mozzarella: named('fresh_mozzarella', { france: t('Mozzarella di bufala', 'Mozzarella di bufala') , us: t('Buffalo mozzarella (mozzarella di bufala)', 'Mozzarella di bufala'), uk: t('Buffalo mozzarella', 'Mozzarella di bufala (buffalo)') }, { alt: { vietnam: VN_SHREDDED } }),
-  burrata: same('burrata', { alt: { vietnam: { name: t('Fresh mozzarella, torn, with a spoon of whipping cream', 'Mozzarella fraîche déchirée, avec une cuillerée de crème liquide'), note: t('Close to burrata’s creamy centre, without its soft shell.', 'Proche du cœur crémeux de la burrata, sans son enveloppe.') } } }),
+  buffalo_mozzarella: named('fresh_mozzarella', { france: t('Mozzarella di bufala', 'Mozzarella di bufala') , us: t('Buffalo mozzarella (mozzarella di bufala)', 'Mozzarella di bufala'), uk: t('Buffalo mozzarella', 'Mozzarella di bufala (buffalo)') }, { alt: { vietnam: VN_SHREDDED, thailand: TH_SHREDDED } }),
+  burrata: same('burrata', { alt: { vietnam: BURRATA_ALT, thailand: BURRATA_ALT } }),
   stracciatella: same('italian_fresh_specialty'),
   stracchino: same('italian_fresh_specialty'),
   ricotta: same('ricotta_mascarpone'), mascarpone: same('ricotta_mascarpone'), ricotta_salata: same('italian_fresh_specialty'),
@@ -277,7 +312,7 @@ const TOPPINGS: Record<string, CountryItem> = {
   gorgonzola: same('cheese_specialty'), taleggio: same('cheese_specialty'), smoked_provola: same('cheese_specialty'), brick_cheese: same('cheese_specialty'),
   manchego: same('cheese_specialty'), halloumi: same('cheese_common'), feta: same('cheese_common'),
   brie: same('cheese_common'), camembert: same('cheese_common'), emmental: named('cheese_common', { us: t('Emmentaler (Swiss cheese)', 'Emmental (Swiss cheese)') }),
-  cheddar_cheese: same('cheese_common'), mozzarella_low_moisture: named('pizza_mozzarella', { us: t('Low-moisture mozzarella, shredded', 'Mozzarella à faible humidité, râpée'), australia: t('Shredded mozzarella', 'Mozzarella râpée (shredded)'), uk: t('Grated mozzarella', 'Mozzarella râpée (grated)'), vietnam: t('Shredded mozzarella (phô mai mozzarella bào)', 'Mozzarella râpée (phô mai mozzarella bào)'), }),
+  cheddar_cheese: same('cheese_common'), mozzarella_low_moisture: named('pizza_mozzarella', { us: t('Low-moisture mozzarella, shredded', 'Mozzarella à faible humidité, râpée'), australia: t('Shredded mozzarella', 'Mozzarella râpée (shredded)'), uk: t('Grated mozzarella', 'Mozzarella râpée (grated)'), vietnam: t('Shredded mozzarella (phô mai mozzarella bào)', 'Mozzarella râpée (phô mai mozzarella bào)'), thailand: t('Shredded mozzarella (มอสซาเรลล่าชีส)', 'Mozzarella râpée (มอสซาเรลล่าชีส)') }),
   raclette: same('french_cheese'), reblochon: same('french_cheese'), maroilles: same('french_cheese'), munster: same('french_cheese'),
   ossau_iraty: same('french_cheese'), chevre_frais: named('french_cheese', { us: t('Fresh goat cheese (chèvre log)', 'Chèvre frais (bûche)'), uk: t('Soft goat’s cheese', 'Chèvre frais (soft goat’s cheese)') }),
   cream_cheese: named('dairy', { uk: t('Soft cheese (cream cheese)', 'Fromage frais à tartiner (soft cheese)') }),
@@ -358,7 +393,7 @@ const MEALS: Record<string, CountryItem> = {
   fennel: same('produce'), basil: same('herb'), parsley: same('herb'), mint: same('herb'), garlic: same('produce'), lemon: same('produce'),
   olive_oil: same('pantry'), butter: same('dairy'), bacon_cooked: same('meat'),
   milk: named('dairy', { us: t('2 % milk', 'Lait demi-écrémé (2 %)'), canada: t('2 % milk', 'Lait 2 %'), australia: t('Reduced-fat milk', 'Lait demi-écrémé (reduced-fat)') }),
-  wheat_flour: named('flour_plain', { us: t('All-purpose flour', 'Farine tout usage (all-purpose)'), canada: t('All-purpose flour', 'Farine tout usage'), uk: t('Plain flour', 'Farine de blé (plain flour)'), australia: t('Plain flour', 'Farine de blé (plain flour)'), singapore: t('Plain flour (all-purpose)', 'Farine de blé (plain flour)'), france: t('Farine de blé T45 ou T55', 'Farine de blé T45 ou T55'), vietnam: t('All-purpose flour (bột mì đa dụng)', 'Farine tout usage (bột mì đa dụng)') }),
+  wheat_flour: named('flour_plain', { us: t('All-purpose flour', 'Farine tout usage (all-purpose)'), canada: t('All-purpose flour', 'Farine tout usage'), uk: t('Plain flour', 'Farine de blé (plain flour)'), australia: t('Plain flour', 'Farine de blé (plain flour)'), singapore: t('Plain flour (all-purpose)', 'Farine de blé (plain flour)'), france: t('Farine de blé T45 ou T55', 'Farine de blé T45 ou T55'), vietnam: t('All-purpose flour (bột mì đa dụng)', 'Farine tout usage (bột mì đa dụng)'), thailand: t('All-purpose flour (แป้งอเนกประสงค์)', 'Farine tout usage (แป้งอเนกประสงค์)') }),
   nutmeg: same('pantry'), ham: named('meat', DELI_HAM), chicken: same('meat'), chicken_raw: same('meat'), turkey: same('meat'), roast_beef: same('meat'),
   mortadella: same('cured_italian'), prosciutto: same('cured_italian'), salami: same('cured_italian'), porchetta: same('cured_specialty'),
   beef_kebab: same('meat'), lamb: same('meat'), sausage: same('meat'), pancetta: same('cured_italian'),
@@ -366,7 +401,7 @@ const MEALS: Record<string, CountryItem> = {
   smoked_salmon: same('smoked_fish'), sardine: same('canned_fish'), anchovy: same('canned_fish'), egg: same('dairy'), egg_to_poach: same('dairy'),
   chickpea: named('pantry', { us: t('Canned chickpeas (garbanzo beans)', 'Pois chiches en conserve') }), pomegranate: same('produce'), salt: same('pantry'),
   black_pepper: same('pantry'), white_bean: named('pantry', { us: t('Canned cannellini or navy beans', 'Haricots blancs en conserve'), uk: t('Tinned cannellini or butter beans', 'Haricots blancs en boîte') }),
-  falafel: same('middle_eastern'), hummus: same('pantry'), tahini: same('middle_eastern'), mozzarella: named('fresh_mozzarella', { us: t('Fresh mozzarella', 'Mozzarella fraîche'), australia: t('Fresh mozzarella or bocconcini', 'Mozzarella fraîche ou bocconcini'), canada: t('Fresh mozzarella or bocconcini', 'Mozzarella fraîche ou bocconcini'), vietnam: t('Fresh mozzarella ball', 'Boule de mozzarella fraîche') }, { alt: { vietnam: VN_SHREDDED } }),
+  falafel: same('middle_eastern'), hummus: same('pantry'), tahini: same('middle_eastern'), mozzarella: named('fresh_mozzarella', { us: t('Fresh mozzarella', 'Mozzarella fraîche'), australia: t('Fresh mozzarella or bocconcini', 'Mozzarella fraîche ou bocconcini'), canada: t('Fresh mozzarella or bocconcini', 'Mozzarella fraîche ou bocconcini'), vietnam: t('Fresh mozzarella ball', 'Boule de mozzarella fraîche'), thailand: t('Fresh mozzarella ball', 'Boule de mozzarella fraîche') }, { alt: { vietnam: VN_SHREDDED, thailand: TH_SHREDDED } }),
   burrata: same('burrata'), cream_cheese: named('dairy', { uk: t('Soft cheese (cream cheese)', 'Fromage frais à tartiner (soft cheese)') }), ricotta: same('ricotta_mascarpone'),
   feta: same('cheese_common'), goat_cheese: named('cheese_common', { us: t('Goat cheese (chèvre)', 'Fromage de chèvre') }), emmental: named('cheese_common', { us: t('Emmentaler (Swiss cheese)', 'Emmental (Swiss cheese)') }),
   brie: same('cheese_common'), provolone: same('cheese_specialty'), squacquerone: same('italian_fresh_specialty'), yogurt: same('dairy'), tzatziki: same('dairy'),
@@ -380,6 +415,7 @@ const DRY_YEAST: Names = {
   uk: t('Fast action dried yeast', 'Levure sèche de boulanger (fast action)'), us: t('Instant yeast (RapidRise or bread machine)', 'Levure instantanée (instant yeast)'),
   canada: t('Instant yeast (Quick-Rise)', 'Levure instantanée (levée rapide)'), australia: t('Instant dried yeast', 'Levure sèche instantanée (instant dried)'),
   singapore: t('Instant dry yeast', 'Levure sèche instantanée'), vietnam: t('Instant dry yeast (men khô)', 'Levure sèche instantanée (men khô)'),
+  thailand: t('Instant dry yeast (ยีสต์สำเร็จรูป)', 'Levure sèche instantanée (ยีสต์สำเร็จรูป)'),
 };
 /** The dough's own items, keyed `dough:<id>`. Flour names come from the flour guidance (per country); these carry the kind. */
 const DOUGH: Record<string, CountryItem> = {
@@ -388,25 +424,28 @@ const DOUGH: Record<string, CountryItem> = {
     us: { name: t('Bread flour', 'Farine à pain (bread flour)'), note: t('Works well in a home oven; the rim is chewier and browns faster.', 'Convient bien au four domestique ; la bordure est plus ferme et dore plus vite.') },
     canada: { name: t('Bread flour', 'Farine à pain'), note: t('Works well in a home oven; the rim is chewier and browns faster.', 'Convient bien au four domestique ; la bordure est plus ferme et dore plus vite.') },
     vietnam: { name: t('Bread flour (bột mì số 13)', 'Farine à pain (bột mì số 13)'), note: t('On every supermarket shelf; in a home oven the rim is chewier and browns faster.', 'Dans tous les supermarchés ; au four domestique, la bordure est plus ferme et dore plus vite.') },
+    thailand: { name: t('Bread flour (แป้งขนมปัง)', 'Farine à pain (แป้งขนมปัง)'), note: t('In hypermarkets across the country; in a home oven the rim is chewier and browns faster.', 'Dans les hypermarchés de tout le pays ; au four domestique, la bordure est plus ferme et dore plus vite.') },
   } }),
   flour_bread: named('flour_bread', {
     uk: t('Strong white bread flour', 'Farine de force (strong white bread flour)'), us: t('Bread flour', 'Farine à pain (bread flour)'), canada: t('Bread flour', 'Farine à pain'),
     australia: t('Bread flour or baker’s flour', 'Farine à pain (bread ou baker’s flour)'), singapore: t('Bread flour (high protein)', 'Farine à pain (high protein)'), france: t('Farine de blé T65', 'Farine de blé T65'),
     vietnam: t('Bread flour (bột mì bánh mì or số 13)', 'Farine à pain (bột mì bánh mì ou số 13)'),
+    thailand: t('Bread flour (แป้งขนมปัง)', 'Farine à pain (แป้งขนมปัง)'),
   }),
   flour_plain: named('flour_plain', {
     uk: t('Plain flour', 'Farine de blé (plain flour)'), us: t('All-purpose flour', 'Farine tout usage (all-purpose)'), canada: t('All-purpose flour', 'Farine tout usage'),
     australia: t('Plain flour', 'Farine de blé (plain flour)'), singapore: t('Plain flour (all-purpose)', 'Farine de blé (plain flour)'), france: t('Farine de blé T45 ou T55', 'Farine de blé T45 ou T55'),
     vietnam: t('All-purpose flour (bột mì đa dụng)', 'Farine tout usage (bột mì đa dụng)'),
+    thailand: t('All-purpose flour (แป้งอเนกประสงค์)', 'Farine tout usage (แป้งอเนกประสงค์)'),
   }),
-  flour_wholemeal: named('flour_wholemeal', { us: t('Whole wheat flour', 'Farine de blé complète (whole wheat)'), canada: t('Whole wheat flour', 'Farine de blé entier'), uk: t('Strong wholemeal bread flour', 'Farine complète de force (wholemeal)'), australia: t('Wholemeal plain flour', 'Farine complète (wholemeal)'), singapore: t('Wholemeal flour', 'Farine complète (wholemeal)'), france: t('Farine de blé complète T110 ou T150', 'Farine de blé complète T110 ou T150'), vietnam: t('Wholemeal flour (bột mì nguyên cám)', 'Farine complète (bột mì nguyên cám)') }),
-  flour_rye: named('flour_rye', { france: t('Farine de seigle T130 ou T170', 'Farine de seigle T130 ou T170') }),
+  flour_wholemeal: named('flour_wholemeal', { us: t('Whole wheat flour', 'Farine de blé complète (whole wheat)'), canada: t('Whole wheat flour', 'Farine de blé entier'), uk: t('Strong wholemeal bread flour', 'Farine complète de force (wholemeal)'), australia: t('Wholemeal plain flour', 'Farine complète (wholemeal)'), singapore: t('Wholemeal flour', 'Farine complète (wholemeal)'), france: t('Farine de blé complète T110 ou T150', 'Farine de blé complète T110 ou T150'), vietnam: t('Wholemeal flour (bột mì nguyên cám)', 'Farine complète (bột mì nguyên cám)'), thailand: t('Whole wheat flour (แป้งโฮลวีท)', 'Farine complète (แป้งโฮลวีท)') }),
+  flour_rye: named('flour_rye', { france: t('Farine de seigle T130 ou T170', 'Farine de seigle T130 ou T170'), thailand: t('Rye flour (แป้งไรย์)', 'Farine de seigle (แป้งไรย์)') }),
   flour_semolina: named('flour_semolina', { us: t('Semolina flour', 'Semoule fine (semolina flour)'), uk: t('Semolina', 'Semoule fine (semolina)'), france: t('Semoule fine de blé dur', 'Semoule fine de blé dur') }),
   rice_flour: same('flour_rice'),
   yeast_instant: named('yeast_dry', DRY_YEAST),
-  yeast_active_dry: named('yeast_dry', { uk: t('Dried active yeast', 'Levure sèche active (dried active)'), us: t('Active dry yeast', 'Levure sèche active (active dry)'), canada: t('Traditional active dry yeast', 'Levure sèche active traditionnelle'), australia: t('Active dry yeast', 'Levure sèche active'), singapore: t('Active dry yeast', 'Levure sèche active'), vietnam: t('Active dry yeast (men khô)', 'Levure sèche active (men khô)') }),
+  yeast_active_dry: named('yeast_dry', { uk: t('Dried active yeast', 'Levure sèche active (dried active)'), us: t('Active dry yeast', 'Levure sèche active (active dry)'), canada: t('Traditional active dry yeast', 'Levure sèche active traditionnelle'), australia: t('Active dry yeast', 'Levure sèche active'), singapore: t('Active dry yeast', 'Levure sèche active'), vietnam: t('Active dry yeast (men khô)', 'Levure sèche active (men khô)'), thailand: t('Active dry yeast (ยีสต์)', 'Levure sèche active (ยีสต์)') }),
   yeast_fresh: named('yeast_fresh', { canada: t('Fresh (cake) yeast', 'Levure fraîche'), us: t('Fresh (cake) yeast', 'Levure fraîche (cake yeast)') }, {
-    alt: Object.fromEntries((['singapore', 'uk', 'us', 'australia', 'canada', 'vietnam'] as Place[]).map(p => [p, { name: t('Instant dried yeast, a third of the weight', 'Levure sèche instantanée, un tiers du poids'), note: t('The same rise; choose it in the yeast sheet and the recipe gives its amount.', 'La même levée ; choisissez-la dans la fiche levure et la recette donne sa quantité.') }])) as Partial<Record<Place, Alt>>,
+    alt: Object.fromEntries((['singapore', 'uk', 'us', 'australia', 'canada', 'vietnam', 'thailand'] as Place[]).map(p => [p, { name: t('Instant dried yeast, a third of the weight', 'Levure sèche instantanée, un tiers du poids'), note: t('The same rise; choose it in the yeast sheet and the recipe gives its amount.', 'La même levée ; choisissez-la dans la fiche levure et la recette donne sa quantité.') }])) as Partial<Record<Place, Alt>>,
   }),
   salt: same('pantry'), sugar: named('pantry', { us: t('Granulated sugar', 'Sucre en poudre (granulated)') }), olive_oil: same('pantry'),
   milk: same('dairy'), eggs: same('dairy'), butter: same('dairy'), fleur_de_sel: same('pantry'),
@@ -450,7 +489,7 @@ export function countryWhere(id: string, place: string, locale: string): Country
   const l = lang(locale);
   const chains = [...(KIND_CHAINS[item.kind]?.[place] ?? []), ...(KIND_EXTRAS[item.kind]?.[place] ?? [])].map(chain => CHAINS[chain].name[l]);
   const kindTypes = KIND_TYPES[item.kind];
-  const types = ((place === 'vietnam' ? VIETNAM_TYPES[item.kind] : undefined) ?? kindTypes[place] ?? kindTypes.all).map(type => SHOP_TYPE_LABEL[type][l]);
+  const types = (PLACE_TYPES[place]?.[item.kind] ?? kindTypes[place] ?? kindTypes.all).map(type => SHOP_TYPE_LABEL[type][l]);
   const note = (item.note?.[place] ?? (place === 'international' ? KIND_LOOK[item.kind] : undefined))?.[l];
   const alt = item.alt?.[place];
   return { chains, types, ...(note ? { note } : {}), ...(alt ? { alternative: { name: alt.name[l], note: alt.note[l] } } : {}) };

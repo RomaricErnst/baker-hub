@@ -41,6 +41,8 @@ test('the country before a choice: the time zone, else the language, else Intern
   a.equal(U.initialShoppingLocation('en','Asia/Ho_Chi_Minh',['singapore']),'international','a country the list does not offer is never returned');
   a.equal(U.initialShoppingLocation('fr-FR','Africa/Lagos'),'france','no country for the zone: the language decides');
   a.equal(U.initialShoppingLocation('en-US','Asia/Tokyo'),'us');
+  // 24 Dec 2026: Thailand is offered, so its zone names it, whatever the language.
+  a.equal(U.initialShoppingLocation('en','Asia/Bangkok'),'thailand');a.equal(U.initialShoppingLocation('fr-FR','Asia/Bangkok'),'thailand');
   a.equal(U.initialShoppingLocation('en','Africa/Lagos'),'international');
   a.equal(U.initialShoppingLocation('en-GB',undefined),'uk','no zone (a server): the language');
 });

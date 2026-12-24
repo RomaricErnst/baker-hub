@@ -117,6 +117,22 @@ const vnRecommendations: Record<string, {fr:string;en:string}> = {
   pain_mie: {fr:'Farine tout usage (bột mì đa dụng), sans levure incorporée',en:'All-purpose flour (bột mì đa dụng), not self-raising'},
   piadina: {fr:'Farine tout usage (bột mì đa dụng), sans levure incorporée',en:'All-purpose flour (bột mì đa dụng), not self-raising'},
 };
+// Thailand (owner, 24 Dec 2026): the shelf names in Thailand, with the Thai shelf word in brackets. Supermarkets sell
+// "แป้งขนมปัง" (bread flour: White Swan at Tops, Red Bell at Big C and Lotus's), "แป้งอเนกประสงค์" (all-purpose: Kite at
+// Tops, Frog at Big C, Blue Bell at Lotus's), "แป้งโฮลวีท" (whole wheat) and "แป้งไรย์" (rye). Sources: the round's file.
+const thRecommendations: Record<string, {fr:string;en:string}> = {
+  newyork: {fr:'Farine à pain (แป้งขนมปัง)',en:'Bread flour (แป้งขนมปัง)'},
+  sourdough: {fr:'Farine à pain (แป้งขนมปัง) ou farine 00 forte',en:'Bread flour (แป้งขนมปัง) or strong 00 flour'},
+  pain_campagne: {fr:'Farine à pain (85 %) et farine de seigle (15 %)',en:'Bread flour (85%) and rye flour (15%)'},
+  pain_levain: {fr:'Farine à pain (แป้งขนมปัง)',en:'Bread flour (แป้งขนมปัง)'},
+  pain_complet: {fr:'Farine complète (แป้งโฮลวีท)',en:'Whole wheat flour (แป้งโฮลวีท)'},
+  pain_seigle: {fr:'Farine de seigle (70 %) et farine à pain (30 %)',en:'Rye flour (70%) and bread flour (30%)'},
+  pain_au_seigle: {fr:'Farine à pain (70 %) et farine de seigle (30 %)',en:'Bread flour (70%) and rye flour (30%)'},
+  brioche: {fr:'Farine à pain (แป้งขนมปัง), pour brioche',en:'Bread flour (แป้งขนมปัง), for brioche'},
+  pain_viennois: {fr:'Farine tout usage (แป้งอเนกประสงค์), sans levure incorporée',en:'All-purpose flour (แป้งอเนกประสงค์), not self-raising'},
+  pain_mie: {fr:'Farine tout usage (แป้งอเนกประสงค์), sans levure incorporée',en:'All-purpose flour (แป้งอเนกประสงค์), not self-raising'},
+  piadina: {fr:'Farine tout usage (แป้งอเนกประสงค์), sans levure incorporée',en:'All-purpose flour (แป้งอเนกประสงค์), not self-raising'},
+};
 /** The shopping country, read only in a browser (the menu's choice, else the browser's region). */
 const placeIs = (place: string) => typeof window !== 'undefined' && shoppingPlace() === place;
 
@@ -131,7 +147,7 @@ export function recommendedFlourName(styleKey: string, locale: string, us = fals
   // Round 96: British names follow the shopping country (en-GB browsers default to it, as before), not the browser alone.
   if (locale !== 'fr' && placeIs('uk')) return ukRecommendations[styleKey] ?? (recommendations[styleKey] ? recommendations[styleKey].en : 'Strong white bread flour');
   if (locale !== 'fr' && placeIs('australia')) return auRecommendations[styleKey] ?? (recommendations[styleKey] && !/French/.test(recommendations[styleKey].en) ? recommendations[styleKey].en : 'Bread flour or baker’s flour');
-  const vn = placeIs('vietnam') ? vnRecommendations[styleKey] : undefined;
+  const vn = placeIs('vietnam') ? vnRecommendations[styleKey] : placeIs('thailand') ? thRecommendations[styleKey] : undefined;
   if (vn) return vn[locale === 'fr' ? 'fr' : 'en'];
   if (locale !== 'fr' && placeIs('singapore')) return sgRecommendations[styleKey] ?? (recommendations[styleKey] && !/French/.test(recommendations[styleKey].en) ? recommendations[styleKey].en : 'Bread flour (high protein)');
   return (recommendations[styleKey] ?? {
