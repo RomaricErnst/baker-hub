@@ -1,7 +1,8 @@
 // Round 61h: storage cleared → the one-time pointers seeded as seen again (bh_pointers_v1), as the config does.
 // @ts-check
 const {test,expect}=require('../../.ci-tools/node_modules/@playwright/test');
-const {HOME_RESUME}=require('./home-entry.cjs'); // round 94: the brown card or Continue planning, not Resume →
+const {HOME_RESUME}=require('./home-entry.cjs');
+const {answerMixInGuide}=require('./answer-mix.cjs'); // round 94: the brown card or Continue planning, not Resume →
 
 // 4 Dec 2026 round 43 (CLAUDE.md, round 43): the Bake Line. Your plan is the line (every row, the rail beside it, the
 // spells in words, busy times hatched and named); each "Before your recipe" option carries a mini line on one shared
@@ -104,6 +105,9 @@ for(const lang of ['en','fr']){
    await page.reload();
    const resume=page.locator(HOME_RESUME).first();
    if(await resume.count())await resume.tap();
+   // Round 111 (owner, 24 Dec 2026): the mix was never recorded; she answers Home's question once, then the bar says
+   // where the dough is (until then it names the mix).
+   await answerMixInGuide(page);
    const bar=page.locator('.bh-bake-navigator-trigger:visible').first();
    // Round 44 (owner B): one line at 320 px, the countdown on the line, the whole sentence for screen readers.
    await expect(bar.locator('[aria-hidden="true"]').filter({hasText:L('In the fridge · out','Au frigo · sortie')}).first()).toBeVisible();

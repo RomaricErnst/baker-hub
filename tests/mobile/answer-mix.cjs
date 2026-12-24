@@ -1,0 +1,58 @@
+// Round 111 (owner decision, 24 Dec 2026): Home keeps asking "Did you mix the dough?" until the baker ANSWERS, and until
+// then Home's card and the bar name no later step and never say "Rising" (CLAUDE.md, round 104 (5)). A spec that walks a
+// bake by the clock without recording its mix is no longer following the clock: it sits on that question. Such a spec
+// answers once, the way a baker does, then goes on as before. Nothing here seeds storage: every answer is a tap.
+
+/** True while Home's card asks about the mix. */
+exports.mixAsked = page => page.locator('[data-home-primary][data-live-ask="mix"]').first().isVisible().catch(() => false);
+
+/** On Home: the card that asks → the mix page → "Done at … (as planned)" → Home again (the card then names the step the
+ *  clock is on). Does nothing, and returns false, when Home is not asking. */
+exports.answerMixFromHome = async (page, timeout = 20000) => {
+  // A test about the question itself keeps it: `page.keepMixQuestion = true` before it enters the bake.
+  if (page.keepMixQuestion) return false;
+  // Home's card first (the callers are about to tap it): the question is read once it is on screen.
+  await page.locator('[data-home-primary], [data-home-row="draft"]').first().waitFor({ timeout }).catch(() => {});
+  if (!await exports.mixAsked(page)) return false;
+  await page.locator('[data-home-primary]').first().tap();
+  await exports.answerMixOnStep(page, timeout);
+  await page.locator('[data-logo-home]').first().tap();
+  await page.locator('[data-home-primary]').first().waitFor({ timeout });
+  return true;
+};
+
+/** In the guide, on the mix page (where an arrival lands while the question is open): "Done at … (as planned)". Returns
+ *  false when the page on screen does not ask. */
+exports.answerMixOnStep = async (page, timeout = 20000) => {
+  // The mix's own question only (a late poolish or feed asks with the same controls).
+  const planned = page.locator('[data-late-question]').filter({ visible: true, hasText: /mixed the dough|pétri la pâte/ }).locator('[data-late-planned]').first();
+  // A poolish or biga never recorded is asked about first on the mix page (round 110, 2.3): "Yes", then the mix's question.
+  const pref = page.locator('[data-pref-ask-yes]').filter({ visible: true }).first();
+  try { await planned.or(pref).first().waitFor({ timeout }); } catch { return false; }
+  if (await pref.isVisible().catch(() => false)) { await pref.tap(); try { await planned.waitFor({ timeout }); } catch { return false; } }
+  await planned.tap();
+  await page.locator('[data-late-question]').filter({ visible: true }).first().waitFor({ state: 'detached', timeout }).catch(() => {});
+  return true;
+};
+
+/** In the guide (a reload, a return, or a Home card that could not know the mix: a bake saved before Home read it): when
+ *  the mix's question is open (`data-mix-unanswered` on its step) she goes to it (it is on screen, or the row marked Now
+ *  in "All steps"), answers, and the app is reloaded: a fresh arrival, which opens the step that is due as when the app is
+ *  reopened. Returns false when nothing asks (after two seconds). */
+exports.answerMixInGuide = async (page, { timeout = 20000 } = {}) => {
+  if (page.keepMixQuestion) return false;
+  // The guide marks the mix a moment after it opens (its steps report their times first).
+  await page.locator('[data-mix-unanswered]').first().waitFor({ state: 'attached', timeout: 2000 }).catch(() => {});
+  if (!await page.locator('[data-mix-unanswered]').count()) return false;
+  let asked = await exports.answerMixOnStep(page, 1500);
+  if (!asked) {
+    await page.locator('[data-all-steps]').filter({ visible: true }).first().tap();
+    await page.locator('[data-all-steps-sheet] [data-sheet-now]').first().tap();
+    asked = await exports.answerMixOnStep(page, timeout);
+  }
+  if (!asked) return false;
+  await page.reload();
+  await page.locator('.bh-bake-navigator-trigger').first().waitFor({ timeout });
+  await page.waitForTimeout(600);
+  return true;
+};

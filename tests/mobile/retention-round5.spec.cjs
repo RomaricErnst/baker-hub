@@ -1,6 +1,7 @@
 // Round 61h: storage cleared → the one-time pointers seeded as seen again (bh_pointers_v1), as the config does.
 const {test,expect}=require('../../.ci-tools/node_modules/@playwright/test');
 const {HOME_RESUME}=require('./home-entry.cjs'); // round 94: the brown card or Continue planning, not Resume →
+const {answerMixFromHome,answerMixInGuide}=require('./answer-mix.cjs'); // round 111: the mix question is answered once, as a baker would (on Home; in the guide where a bake saved before Home knew its mix)
 
 // 20 Nov 2026 retention round 5 (Maya: Singapore, 6 Neapolitan pizzas Sat 21 Nov 7:30pm, kitchen 30 °C, dough Fri
 // 6:00pm, standard home oven). Her five changes: a 45 min home-oven preheat, the next step named during a long
@@ -21,7 +22,7 @@ async function install(page,storage,at){
  await page.addInitScript(([storage])=>{if(sessionStorage.getItem('r5-seeded'))return;sessionStorage.setItem('r5-seeded','1');localStorage.clear();localStorage.setItem('bh_pointers_v1','all');for(const k in storage)localStorage.setItem(k,storage[k]);},[storage]);
 }
 async function reopen(page,at){await page.goto('about:blank');await page.clock.setFixedTime(new Date(at));await page.goto('/');}
-const resume=page=>page.locator(HOME_RESUME).tap();
+const resume=async page=>{await answerMixFromHome(page);await page.locator(HOME_RESUME).tap();await answerMixInGuide(page);};
 
 // Round 94 (owner design): home's card leads with the next step and its day ("Fri 6:00pm · Start Dough"); the dated
 // "bake Sat 21 Nov" line is gone.
@@ -59,8 +60,9 @@ test('a long fridge rest names the step after it; the rest step is not opened wi
  await expect(bar(page)).toContainText('Now: in the fridge · out at 5:45pm');
  await expect(page.locator('[data-held-step]')).toHaveCount(0);
  await expect(page.locator('section[data-guide-mark="now"]')).toHaveCount(0);
- // Nothing was ticked for her.
- await expect(page.locator('section[data-guide-done="true"]')).toHaveCount(0);
+ // Nothing was ticked for her beyond her one answer about the mix (round 111: Home asked until she answered).
+ await expect(page.locator('section[data-guide-done="true"]')).toHaveCount(1);
+ await expect(page.locator('section[data-guide-done="true"]')).toHaveAttribute('data-guide-title','Start Dough');
 });
 
 test('the first bake preheats a standard home oven for 45 minutes, without "Allow 30 min minimum"',async({page})=>{

@@ -569,7 +569,7 @@ export function LateDoneChoice({fr,plannedAt,tappedAt,onPlanned,onAt,finishLeadM
 
 // ── Step card ────────────────────────────────────────
 function StepCard({
-  number, displayNumber = number, icon, title, prefAsk, previewStart = false, onStartNow, exactTime = false, time, duration, open, done, overview = false, onToggle, onDone, children, divRef, final = false, completeLabel, batchCompletion = false, preview = false, onReturnCurrent, onPrevious, onNext, hidden = false, stepPhase = 'preparation', after, previousLabel, nextLabel, passive = false, overviewNote, noteClosedOnly = false, mark, anchor = false, action, held = false, finishLeadH, started = false, lateMixAfterH, doneAt, doneStated = false, doneReplacesTime = false, onDoneTimeChange, until, onDoneAt, onNotYet, folded = false, lateQuestion, direct, wait = false, quick = false,
+  number, displayNumber = number, icon, title, prefAsk, mixUnanswered = false, previewStart = false, onStartNow, exactTime = false, time, duration, open, done, overview = false, onToggle, onDone, children, divRef, final = false, completeLabel, batchCompletion = false, preview = false, onReturnCurrent, onPrevious, onNext, hidden = false, stepPhase = 'preparation', after, previousLabel, nextLabel, passive = false, overviewNote, noteClosedOnly = false, mark, anchor = false, action, held = false, finishLeadH, started = false, lateMixAfterH, doneAt, doneStated = false, doneReplacesTime = false, onDoneTimeChange, until, onDoneAt, onNotYet, folded = false, lateQuestion, direct, wait = false, quick = false,
 }: {
   number: number; displayNumber?: number; icon: React.ReactNode; title: string; overview?: boolean; totalSteps?: number;
   externalProgress?: boolean; hidden?: boolean; stepPhase?: 'preparation' | 'cooking'; previousLabel?: string; nextLabel?: string;
@@ -620,6 +620,7 @@ function StepCard({
   lateMixAfterH?: number;
   /** Round 110 (2.3): the mix of a dough whose poolish or biga was never recorded asks about it, once, on the step. */
   prefAsk?: { question: string; yes: () => void; notYet: () => void };
+  mixUnanswered?: boolean;
   /** When the step ends, shown as a range ("Sat 7:30–9:00pm"). */
   until?: Date | null;
   /** Shown under the step's own actions (the end-of-bake block follows "Step done"). */
@@ -702,7 +703,7 @@ function StepCard({
   const doneLabel = direct?.doneLabel;
   const titleId = direct && headInfo !== false ? `bh-step-title-${number}` : direct && part ? `bh-step-part-${number}` : undefined;
   return (
-    <section ref={divRef} data-guide-step={number} data-guide-phase={stepPhase} data-guide-title={title} data-guide-done={done ? 'true' : undefined} data-guide-anchor={anchor ? 'true' : undefined} data-guide-action={(action ?? !passive) ? 'true' : undefined} data-guide-wait={wait ? 'true' : undefined} data-guide-end={handsEnd} data-guide-exact={exactTime ? 'true' : undefined} data-guide-mark={overview ? mark : undefined} hidden={hidden} tabIndex={-1} aria-label={direct ? undefined : `${title} · ${fr ? 'Étape' : 'Step'} ${displayNumber}`} aria-labelledby={titleId} data-direct-step={direct && headInfo !== false ? 'true' : undefined} data-direct-part={direct && part ? part : undefined} style={{ display: !hidden && (open || (overview && !direct)) ? undefined : 'none', background: D.warm, borderRadius: 0,
+    <section ref={divRef} data-guide-step={number} data-guide-phase={stepPhase} data-guide-title={title} data-guide-done={done ? 'true' : undefined} data-mix-unanswered={mixUnanswered ? '' : undefined} data-guide-anchor={anchor ? 'true' : undefined} data-guide-action={(action ?? !passive) ? 'true' : undefined} data-guide-wait={wait ? 'true' : undefined} data-guide-end={handsEnd} data-guide-exact={exactTime ? 'true' : undefined} data-guide-mark={overview ? mark : undefined} hidden={hidden} tabIndex={-1} aria-label={direct ? undefined : `${title} · ${fr ? 'Étape' : 'Step'} ${displayNumber}`} aria-labelledby={titleId} data-direct-step={direct && headInfo !== false ? 'true' : undefined} data-direct-part={direct && part ? part : undefined} style={{ display: !hidden && (open || (overview && !direct)) ? undefined : 'none', background: D.warm, borderRadius: 0,
       // Longhands only: the bottom border changes with the overview, and a shorthand beside it makes React warn.
       borderTop: 'none', borderLeft: 'none', borderRight: 'none', borderBottom: overview && !line && !direct ? `1px solid ${D.border}` : 'none', scrollMarginTop: 140 }}>
       {line?.day && <div data-line-day style={{ display: 'flex', alignItems: 'stretch' }}>
@@ -1229,7 +1230,9 @@ const TERM_TO_STEPID: Record<string, string> = {
 /** Round 78: one row of "All steps" (a step with its time, its folds, the wait after it). */
 interface SheetRow { n: number; at: number; title: string; done: boolean; folds: string | null; waits: { text: string; busy: boolean }[];
   /** Round 82: a fold page's own minute (several mixer batches). `folds` holds a page's actions and times. */
-  exact?: boolean }
+  exact?: boolean;
+  /** Round 111: a second moment of a page with a row of its own (the rest of the balls out): it opens that page. */
+  extra?: string }
 /** Round 78 (owner): "All steps" / « Toutes les étapes », the overview as a bottom sheet over the step being read. A dialog:
  *  Close, the backdrop, Escape and the browser's Back close it; the focus stays inside and returns where it was; the page
  *  keeps its step and scroll. Day headings, one row per step (time, title, its folds), the waits between rows as quiet
@@ -1299,10 +1302,10 @@ function AllStepsSheet({ fr, locale, rows, reading, due, dueNow, subtitle, summa
         const day = row.at ? lineDay(new Date(row.at), locale) : '';
         const before = i > 0 && rows[i - 1].at ? lineDay(new Date(rows[i - 1].at), locale) : '';
         const header = day && day !== before ? <h3 style={{ margin: '14px 0 2px', fontSize: 15, fontWeight: 700, color: D.terra }}>{day}</h3> : null;
-        const isReading = row.n === reading, isDue = row.n === due && dueNow;
-        return <Fragment key={row.n}>
+        const isReading = !row.extra && row.n === reading, isDue = !row.extra && row.n === due && dueNow;
+        return <Fragment key={row.extra ?? row.n}>
           {header}
-          <button type="button" data-sheet-row={String(row.n)} data-sheet-reading={isReading || undefined} data-sheet-now={isDue || undefined} data-sheet-done={row.done || undefined}
+          <button type="button" data-sheet-row={String(row.n)} data-sheet-extra={row.extra} data-sheet-reading={isReading || undefined} data-sheet-now={isDue || undefined} data-sheet-done={row.done || undefined}
             aria-current={isReading ? 'step' : undefined} onClick={() => onPick(row.n)}
             style={{ width: isReading ? 'calc(100% + 16px)' : '100%', margin: isReading ? '0 -8px' : 0, display: 'flex', alignItems: 'center', gap: 12, minHeight: 48, padding: isReading ? '10px 8px' : '10px 0', border: 0, borderBottom: `1px solid ${D.border}`, borderRadius: isReading ? 10 : 0, background: isReading ? 'rgba(107,122,90,.12)' : 'transparent', font: 'inherit', textAlign: 'left', color: D.char, cursor: 'pointer' }}>
             <span style={{ flex: '0 0 auto', minWidth: 58, fontSize: 15, fontWeight: 700, color: D.terra, fontVariantNumeric: 'tabular-nums' }}>{row.at ? (row.exact ? formatClock(new Date(row.at), locale) : formatPlanClock(new Date(row.at), locale)) : ''}</span>
@@ -2012,7 +2015,7 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
     // Owner, 24 Dec 2026: until the baker answers, no later step is Now, whatever its kind (a fold, the shaping, the oven).
     if (unmixed && mark.step !== unmixed.step) mark = { step: unmixed.step, kind: 'now', held: true };
     const { step, kind, held } = mark;
-    return { step, kind, held, cooking: stepPhaseOf(step) === 'cooking', started: kind === 'now' || doneSteps.size > 0 || !!mixingMade || !!preparationMade, title: stepRefs.current[step]?.dataset.guideTitle ?? '' };
+    return { step, kind, held, mixAsked: !!unmixed, cooking: stepPhaseOf(step) === 'cooking', started: kind === 'now' || doneSteps.size > 0 || !!mixingMade || !!preparationMade, title: stepRefs.current[step]?.dataset.guideTitle ?? '' };
   })();
   markRef.current = guideMark;
   // Round 70 (A, owner 16 Dec): until the plan's first step is due (the bar's clock rule: its quarter-hour time has come)
@@ -2493,6 +2496,12 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
       const row = rows[own >= 0 ? own : at >= 0 ? at : 0];
       if (row) row.waits.push(...w);
     }
+    // Round 111 (round 110's 3.4): a staggered take-out's second half is a row at its own time; it opens the take-out page.
+    if (ballsRest && schedule.coldRetard2End) {
+      const step = [...(stepTimesCtx?.times.entries() ?? [])].find(([n, at]) => at === +schedule.coldRetard2End! && !!stepRefs.current[n])?.[0] ?? 0;
+      const i = step ? rows.findIndex(r => r.n === (pageKeyOf(step) || step)) : -1;
+      if (i >= 0) { const own = rows[i]; rows.splice(i + 1, 0, { n: own.n, extra: BALLS_REST_ID, at: ballsRest.at, title: ballsRest.title, done: false, folds: null, waits: own.waits }); rows[i] = { ...own, waits: [] }; }
+    }
     return rows;
   };
   const sheetSubtitle = guidePreview && previewStartAt !== null && Number.isFinite(previewStartAt)
@@ -2598,6 +2607,8 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
       previousLabel: s === 1 ? (l === 'fr' ? 'Retour à la vue d’ensemble' : 'Back to Overview') : phase && stepRefs.current[s - 1]?.dataset.guidePhase === 'preparation' && stepPhase === 'cooking' ? (l === 'fr' ? 'Retour à la préparation' : 'Back to Preparation') : undefined,
       nextLabel: phase && stepRefs.current[s + 1]?.dataset.guidePhase === 'cooking' && stepPhase === 'preparation' ? (onPrepareFillings?(l === 'fr' ? 'Préparer les garnitures' : 'Prepare toppings and fillings'):(l === 'fr' ? 'Cuisson & service' : 'Baking & serving')) : stepRefs.current[s+1]?.dataset.guideTitle ? stepRefs.current[s+1]?.dataset.guideTitle : undefined,
       mark: guideMark?.step === s ? guideMark.kind : undefined,
+      // Round 111: the mix whose question is still open (`missedMixStep`), for the phone specs' shared answer.
+      mixUnanswered: mixing && !!guideMark?.mixAsked,
       held: guideMark?.step === s && guideMark.held,
       doneAt: (mixing && onMixComplete ? mixDoneAt : firstAction ? prefDoneAt : feedRecordOf(starterFeed)?.actualAt) ?? undefined,
       doneStated: mixing && onMixComplete ? !!mixDoneStated : firstAction ? !!prefDoneStated : !!feedRecordOf(starterFeed)?.stated,

@@ -19,6 +19,9 @@ export interface PlanSnapshot {
   /** Round 50 (8): with a poolish or biga, each stage's yeast as the Recipe shows it ("2.95 g"), so a change of either
    *  is named by itself ("yeast 2.95 g (was 2.9 g) · yeast in the biga 0.76 g (was 0.7 g)"). */
   yeastStages?: { pref: string; final: string; name: 'poolish' | 'biga' };
+  /** Round 111: a mix the baker timed (its recorded start, and when it was finished: the one time its step shows). The
+   *  line names the mix by that finish, to the minute ("Start Dough Sat 8:35am"; the grid read 8:30am beside it). */
+  statedMix?: { from: number; to: number };
 }
 export interface PlanChange { kind: 'step' | 'bake' | 'fridge' | 'yeast'; key: string; text: string }
 
@@ -59,8 +62,10 @@ export function planChanges(before: PlanSnapshot | null | undefined, after: Plan
   const bakeShift = before.bake !== undefined && after.bake !== undefined ? Math.abs(after.bake - before.bake) : 0;
   const reasonFor = bakeShift <= 2 * 3600000 ? moved.find(([b, a]) => STARTER.test(a.key + ' ' + a.label) && Math.abs(a.at - b.at) >= 6 * 3600000)?.[1] : undefined;
   const reasonText = fr ? ', pour que le levain soit prêt quand vous êtes libre' : ', so the starter is ready when you’re free';
+  const sm = after.statedMix;
+  const shown = (a: PlanSnapshotStep) => sm && /^(mix|start)/.test(a.key) && a.at >= sm.from - 60000 && a.at <= sm.to + 60000 ? sm.to : q(a.at);
   const stepText = ([b, a]: [PlanSnapshotStep, PlanSnapshotStep]): PlanChange =>
-    ({ kind: 'step', key: a.key, text: `${a.label} ${when(q(a.at), null, locale)} (${was} ${when(q(b.at), q(a.at), locale)})${a === reasonFor ? reasonText : ''}` });
+    ({ kind: 'step', key: a.key, text: `${a.label} ${when(shown(a), null, locale)} (${was} ${when(q(b.at), shown(a), locale)})${a === reasonFor ? reasonText : ''}` });
   const first = moved.filter(([, a]) => KEY_FIRST.test(a.key));
   out.push(...first.map(stepText));
   if (before.fridgeH !== undefined && after.fridgeH !== undefined && Math.abs(before.fridgeH - after.fridgeH) >= 0.25 && (before.fridgeH > 0 || after.fridgeH > 0)) {

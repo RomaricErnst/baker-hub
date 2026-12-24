@@ -1,6 +1,7 @@
 // @ts-check
 const {test,expect}=require('../../.ci-tools/node_modules/@playwright/test');
 const {HOME_RESUME}=require('./home-entry.cjs'); // round 94: the brown card or Continue planning, not Resume →
+const {answerMixFromHome,answerMixInGuide}=require('./answer-mix.cjs'); // round 111: the mix question is answered once, as a baker would (on Home; in the guide where a bake saved before Home knew its mix)
 const fs=require('node:fs'),path=require('node:path');
 
 // 20 Dec 2026 round 82 (CLAUDE.md, round 82; owner-approved 19 Dec: "Group instructions when convenient, but preserve every
@@ -18,7 +19,7 @@ async function boot(page,{at,lang}){
  await page.goto(lang==='fr'?'/fr':'/');
  const res=page.locator(HOME_RESUME).first();
  await expect(res.or(page.locator('.bh-bake-navigator-trigger')).first()).toBeVisible({timeout:20000});
- if(await res.isVisible().catch(()=>false))await res.tap();
+ if(await res.isVisible().catch(()=>false)){await answerMixFromHome(page);await res.tap();await answerMixInGuide(page);}
  await expect(page.locator('.bh-bake-navigator-trigger').first()).toBeVisible({timeout:20000});
 }
 async function toSection(page,re){await page.locator('.bh-bake-navigator-trigger').first().tap();await page.getByRole('dialog').getByRole('button',{name:re}).first().tap();await page.waitForTimeout(600);}
@@ -92,7 +93,8 @@ for(const lang of ['en','fr']){
   expect(after).not.toBe(before);
   // One step id stored for the fridge, none for the shaping (ids as before, no page id).
   const stored=JSON.parse(after.split('|').find(x=>x.startsWith('['))||'[]');
-  expect(stored.length).toBe(1);
+  // Round 111: and the mix, which she answered once on the way in (Home asks until it is answered).
+  expect(stored.length).toBe(2);
   await shot(page,`merged-after-tick-${lang}`);
   // A reload keeps the tick on the fridge, and only there.
   await page.reload();
@@ -178,7 +180,7 @@ for(const lang of ['en','fr']){
   // Round 94 names the card by the page its tap opens (the page's own title); this check had only ever read the bake
   // reopened by the address load, never home. The card and its landing are one page (round 102).
   await expect(page.locator('[data-home-step]')).toContainText(PAGE,{timeout:20000});
-  await page.locator(HOME_RESUME).first().tap();
+  await answerMixFromHome(page);await page.locator(HOME_RESUME).first().tap();await answerMixInGuide(page);
   await expect(title(page)).toHaveText(PAGE,{timeout:20000});
  });
 }

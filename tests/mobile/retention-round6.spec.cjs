@@ -1,6 +1,7 @@
 // Round 61h: storage cleared → the one-time pointers seeded as seen again (bh_pointers_v1), as the config does.
 const {test,expect}=require('../../.ci-tools/node_modules/@playwright/test');
 const {HOME_RESUME}=require('./home-entry.cjs'); // round 94: the brown card or Continue planning, not Resume →
+const {answerMixFromHome,answerMixInGuide}=require('./answer-mix.cjs'); // round 111: the mix question is answered once, as a baker would (on Home; in the guide where a bake saved before Home knew its mix)
 
 // 20 Nov 2026 retention round 6 (flow). Maya: Singapore, 6 Neapolitan pizzas Sat 21 Nov 7:30pm, kitchen 30 °C,
 // dough Fri 6:00pm, standard home oven. The home card says what is due (D1), a tick marks only its step (D2,
@@ -38,7 +39,7 @@ async function install(page,storage,at){
  await page.addInitScript(([storage])=>{if(sessionStorage.getItem('r6-seeded'))return;sessionStorage.setItem('r6-seeded','1');localStorage.clear();localStorage.setItem('bh_pointers_v1','all');for(const k in storage)localStorage.setItem(k,storage[k]);},[storage]);
 }
 async function reopen(page,at){await page.goto('about:blank');await page.clock.setFixedTime(new Date(at));await page.goto('/');}
-const resume=page=>page.locator(HOME_RESUME).tap();
+const resume=async page=>{await answerMixFromHome(page);await page.locator(HOME_RESUME).tap();await answerMixInGuide(page);};
 
 // Round 94 (owner design "A clear way back into the bake"): the brown card leads with the next step and its time
 // ("6:00pm · Start Dough", "Now · Start Dough"), then the bake and its quantity; the dated "bake Sat 21 Nov" line is gone.
@@ -58,8 +59,10 @@ test('D1: under way, the home card says what is due, as the bar does; before the
  // Round 94: 20 minutes late and nothing recorded, the card asks (as Preparation's late question does).
  await expect(page.locator('[data-home-step]')).toHaveText('Did you mix the dough?');
  await shot(page,'d1-home-now');
+ // Round 111 (owner, 24 Dec 2026): Home asks until she answers, so Saturday's card would still ask; she answers here
+ // ("as planned", `resume`), and the clock leads again: the bar says where the dough is (it read "Now: Start Dough").
  await resume(page);
- await expect(bar(page)).toContainText('Now: Start Dough');
+ await expect(bar(page)).toContainText('Rising · ');
  // Saturday 10:00am, the balls in the fridge: the take-out is next, named by its action, on the card and the bar.
  // Round 59: the balls' time out of the fridge at 30 °C (1 h 45) puts the take-out at 5:45pm (was 5:15pm).
  await reopen(page,'2026-11-21T02:00:00Z');

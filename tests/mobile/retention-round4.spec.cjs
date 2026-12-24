@@ -1,6 +1,7 @@
 // Round 61h: storage cleared → the one-time pointers seeded as seen again (bh_pointers_v1), as the config does.
 const {test,expect}=require('../../.ci-tools/node_modules/@playwright/test');
 const {HOME_RESUME}=require('./home-entry.cjs'); // round 94: the brown card or Continue planning, not Resume →
+const {answerMixFromHome,answerMixInGuide}=require('./answer-mix.cjs'); // round 111: the mix question is answered once, as a baker would (on Home; in the guide where a bake saved before Home knew its mix)
 const fs=require('node:fs'),path=require('node:path');
 
 // 18 Nov 2026 retention round 4 (flow). Owner: live bakes never leave home; home rows name the next thing to do in
@@ -124,9 +125,12 @@ test.describe('item 3 · home rows',()=>{
 
 // Priya's levain loaf (fixture of round 3): intermediate feed Thu 8:30pm, pre-mix feed Fri 8:30am, mix Fri 5:30pm.
 const priya=JSON.parse(fs.readFileSync(path.join(__dirname,'fixtures/priya-levain-tue.json'),'utf8'));
-async function openPriya(page,at,url='/'){
+// Round 111 (owner, 24 Dec 2026): Home asks about an unrecorded mix until it is answered; a bake opened after its mix
+// answers once ("as planned") unless the test is about the mix left unanswered (`keepQuestion`).
+async function openPriya(page,at,url='/',keepQuestion=false){
  await install(page,priya,at);
  await reopen(page,at,url);
+ if(!keepQuestion)await answerMixFromHome(page);
  await page.locator(HOME_RESUME).tap();
 }
 const preparation=async(page,fr=false)=>{
@@ -141,7 +145,7 @@ test.describe('items 2 and 5 · a levain bake',()=>{
   // Round 47 (6a): in Preparation the question is on the feed's own step; elsewhere the card.
   await expect(page.getByRole('region',{name:'Starter feeding'}).or(page.locator('[data-late-question]')).first()).toBeVisible();
   await page.goto('about:blank');await page.clock.setFixedTime(new Date('2026-11-20T17:35:00Z'));await page.goto('/');
-  await page.locator(HOME_RESUME).tap();
+  await answerMixFromHome(page);await page.locator(HOME_RESUME).tap();await answerMixInGuide(page);
   await preparation(page);
   await shot(page,'mix-1735');
   await expect(page.getByRole('region',{name:'Starter feeding'})).toHaveCount(0);
@@ -171,7 +175,7 @@ test.describe('items 2 and 5 · a levain bake',()=>{
   expect(s.startTime).toBe(Date.parse('2026-11-20T17:30:00Z'));
   // 5:50pm: the mix, unticked after a tick, holds Now with the one quiet line, and no second "Step done" below.
   await reopen(page,'2026-11-20T17:50:00Z');
-  await page.locator(HOME_RESUME).tap();
+  await page.locator(HOME_RESUME).tap(); // the mix is what this test looks at: unanswered
   await expect(bar(page)).toContainText('Now: Start Dough');
   const mix=page.locator('section[data-guide-title="Start Dough"]');
   await openStepTitled(page,'Start Dough');
@@ -191,7 +195,8 @@ test.describe('items 2 and 5 · a levain bake',()=>{
   await shot(page,'mix-done');
  });
  test('item 5 (round 6, D2): a later tick marks only its step; the mix stays plain, nothing invented',async({page})=>{
-  await openPriya(page,'2026-11-20T22:40:00Z');
+  // Round 111: the mix left unanswered on purpose (a later tick is itself an answer, and marks only its own step).
+  await openPriya(page,'2026-11-20T22:40:00Z','/',true);
   await preparation(page);
   const shape=page.locator('section[data-guide-title="Shape the loaf"]');
   await openStepTitled(page,'Shape the loaf');
@@ -228,7 +233,7 @@ test.describe('the bake step says until when',()=>{
  test('six pizzas one at a time: Sat 7:30–9:00pm on the bake step, as on the plan',async({page})=>{
   await install(page,{bh_session_v1:JSON.stringify(session()),bh_journal_v1:JSON.stringify([entryFor('maya',session())]),bh_journal_current_v1:'maya'},'2026-11-21T11:35:00Z');
   await reopen(page,'2026-11-21T11:35:00Z');
-  await page.locator(HOME_RESUME).tap();
+  await answerMixFromHome(page);await page.locator(HOME_RESUME).tap();await answerMixInGuide(page);
   const bake=page.locator('section[data-guide-title="Bake the pizzas"]');
   await shot(page,'bake-range');
   await expect(bake).toContainText('Sat 7:30–9:00pm');
