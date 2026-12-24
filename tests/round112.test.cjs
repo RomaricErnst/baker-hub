@@ -38,3 +38,54 @@ test('A2: cooling is a range from its low end, and every slice time comes from o
  assert.equal((page.match(/breadTimes\(/g)??[]).length,3); // the bake-time question, the clash sheet's options, the Recipe
  assert.doesNotMatch(page,/breadSliceMinutes|breadCoolingUpperMinutes/);
 });
+
+// ── B: shaped breads in a hot kitchen ──
+const U=require('../app/utils.ts'),OP=require('../app/utils/ovenPreheat.ts'),SD=require('../app/utils/scheduleDraft.ts'),D=require('../app/data.ts'),LB=require('../app/utils/leanBreadBake.ts');
+const night=[{from:new Date(2026,11,25,23),to:new Date(2026,11,26,7),label:'Fri night'}],noon=new Date(2026,11,26,12);
+const build=(T,style='baguette',blocks=night,h=15)=>U.buildSchedule(new Date(+noon-h*3600000),noon,blocks,T,30,'hand',style,3,1,false,1,undefined,'all');
+
+test('B2: at 28 °C and above the oven goes on one hour before the bake; every dough time stands',()=>{
+ for(const T of [28,31,35]){
+  const plan=build(T),hot=OP.withHotProofPreheat(plan,'baguette',T,night);
+  assert.equal(+hot.bakeStart-+hot.preheatStart,3600000,String(T));assert.equal(hot.hotPreheatExtraMin,30);
+  const dough=s=>JSON.stringify({...s,preheatStart:0,hotPreheatExtraMin:undefined,availabilityActions:s.availabilityActions.filter(a=>a.id!=='preheat')});
+  assert.equal(dough(hot),dough(plan));
+  assert.equal(+hot.availabilityActions.find(a=>a.id==='preheat').at,+hot.preheatStart);
+ }
+ // Below 28 °C, a pizza, a griddle bread or a bread already heating for an hour: the very same plan.
+ assert.equal(OP.withHotProofPreheat(build(27),'baguette',27,night).hotPreheatExtraMin,undefined);
+ const cool=build(27);assert.equal(OP.withHotProofPreheat(cool,'baguette',27,night),cool);
+ const pizza=build(31,'neapolitan');assert.equal(OP.withHotProofPreheat(pizza,'neapolitan',31,night),pizza);
+ const hour=U.withLongerPreheat(build(31),noon,30,night);assert.equal(OP.withHotProofPreheat(hour,'baguette',31,night),hour);
+ // Never into a busy time, nor a plan judged otherwise: the oven's own start stands.
+ const errand=[...night,{from:new Date(2026,11,26,10,45),to:new Date(2026,11,26,11,15),label:'Errand'}],kept=build(31,'baguette',errand);
+ assert.equal(OP.withHotProofPreheat(kept,'baguette',31,errand),kept);
+});
+test('B2: over breads, kitchens, windows and busy times only the Preheat step moves, with no clash and no night step gained; the planner\'s verdicts are unchanged',()=>{
+ const A=require('../app/utils/scheduleAvailability.ts');let moved=0;
+ for(const style of Object.keys(D.BREAD_STYLES))for(const T of [24,28,31,34])for(const h of [8,15,26])for(const bakeH of [7,12,19])for(const blocks of [[],night]){
+  const bake=new Date(2026,11,26,bakeH),start=new Date(+bake-h*3600000);
+  const s=U.buildSchedule(start,bake,blocks,T,30,'hand',style,2),q=OP.withHotProofPreheat(s,style,T,blocks);
+  if(q===s)continue;
+  moved++;assert.ok(T>=28);
+  assert.deepEqual(q.availabilityActions.filter(a=>a.id!=='preheat'),[...s.availabilityActions].sort((a,b)=>+a.at-+b.at).filter(a=>a.id!=='preheat'));
+  assert.equal(q.availabilityConflicts.length,s.availabilityConflicts.length);
+  assert.equal(A.newNightHandsOn(q.availabilityActions,blocks).length,A.newNightHandsOn(s.availabilityActions,blocks).length);
+  assert.ok(+q.preheatStart>=+s.finalProofStart);
+ }
+ assert.ok(moved>50,String(moved));
+ // A draft is judged on the plan before the oven moves, and shown with it.
+ const src=read('app/utils/scheduleDraft.ts');
+ assert.match(src,/const found=assessDraft\(input,cache\);\n  return found\.schedule\?\{\.\.\.found,schedule:withHotProofPreheat/);
+ const draft=SD.assessScheduleDraft({start:new Date(+noon-15*3600000),bake:noon,blocks:night,kitchenTemp:31,preheatMin:30,mixerType:'hand',styleKey:'baguette',numItems:3,planLadder:'all',from:new Date(+noon-16*3600000),to:new Date(+noon-14*3600000),methodValid:true,now:0});
+ assert.equal(+draft.schedule.bakeStart-+draft.schedule.preheatStart,3600000);
+});
+test('B1, B2: the test starts with the oven; one preheat value on its step',()=>{
+ assert.match(guide,/const pokeAt = isBread && schedule\?\.preheatStart \? \+schedule\.preheatStart : /);
+ assert.match(guide,/isBread && kitchenTemp >= HOT_PROOF_KITCHEN_C \? \[\{ bold: l === 'fr' \? 'Prête plus tôt\\u00a0\? Remettez-la au frigo jusqu’à ce que le four soit chaud\.' : 'Ready early\? Back in the fridge until the oven is hot\.'/);
+ for(const style of LB.LEAN_BREAD_STYLES)for(const oven of ['standard_bread','home_oven_stone_bread','dutch_oven','steam_oven'])for(const l of ['en','fr']){
+  const card=LB.leanBreadBake(style,350,oven,2);if(!card)continue;
+  const text=card.preheat[l].map(LB.withoutPreheatMinutes).map(x=>x.bold+' '+x.note).join(' ');
+  assert.doesNotMatch(text,/\b(?:20|30) min|(?:for|pendant) 45 min/,`${style} ${oven} ${l}: ${text}`);
+ }
+});

@@ -58,3 +58,37 @@ for(const lang of ['en','fr']){
   await noOverflow(page);await page.locator('[data-bread-ready]').evaluate(el=>el.scrollIntoView({block:'center'}));await shot(page,`A1-after-rye-${lang}`);
  });
 }
+
+// ── B: baguettes in a hot kitchen (Thomas, 31 °C: mix Fri 8:00pm, shaped 9:15pm, out Sat 10:00am, bake noon) ──
+const {HOME_RESUME}=require('./home-entry.cjs');
+const {answerMixFromHome}=require('./answer-mix.cjs');
+const S=t=>SGT(t);
+const NIGHT={label:'Fri night',from:S('2026-12-25T23:00'),to:S('2026-12-26T07:00')};
+const baguettes={version:1,tab:'simple',savedAt:S('2026-12-25T10:00'),bakeType:'bread',styleKey:'baguette',bakeName:'',numItems:3,itemWeight:320,ovenType:'standard_bread',mixerType:'hand',yeastType:'instant',kitchenTemp:31,humidity:'normal',fridgeTemp:6,flourBlend:{flour1:'bread',flour2:null,ratio1:100},flourChosen:false,prefermentType:'none',prefOffsetH:0,prefGoesInFridge:false,flourInFridge:false,startTime:S('2026-12-25T20:00'),eatTime:S('2026-12-26T12:00'),blocks:[NIGHT],recipeGenerated:true,modeChosen:true,qtyChosen:true,customKitchenConfirmed:true,activeStep:99,advancedStep:99,highestStep:99,advancedHighestStep:99,setupOverview:false,activeTab:'plan'};
+async function install(page,session,at){
+ await page.clock.install({time:new Date(at)});
+ await page.route('http://127.0.0.1:54321/**',r=>r.fulfill({status:401,contentType:'application/json',body:'{}'}));
+ await page.addInitScript(([s])=>{if(location.protocol==='about:'||sessionStorage.getItem('r112-seeded'))return;sessionStorage.setItem('r112-seeded','1');localStorage.clear();localStorage.setItem('bh_pointers_v1','all');localStorage.setItem('bh_session_v1',s);},[JSON.stringify(session)]);
+}
+for(const lang of ['en','fr']){
+ const fr=lang==='fr',L=(en,f)=>fr?f:en;
+ test(`${lang}: B: at 31 °C the oven and the poke test start together at 11:00, with what to do when it is ready early`,async({page})=>{
+  test.setTimeout(120000);
+  await install(page,baguettes,S('2026-12-26T10:03'));
+  await page.goto(fr?'/fr':'/');
+  await answerMixFromHome(page);
+  await page.locator(HOME_RESUME).first().tap();
+  const step=page.locator('section[data-direct-step]:visible').first();
+  await expect(step).toContainText(L('From 11:00am, press a floured fingertip','À partir de 11h00, enfoncez un doigt fariné'),{timeout:20000});
+  const early=step.getByText(L('Ready early? Back in the fridge until the oven is hot.','Prête plus tôt\u00a0? Remettez-la au frigo jusqu’à ce que le four soit chaud.'));
+  await expect(early).toBeVisible();
+  await noOverflow(page);await page.mouse.wheel(0,40);await page.waitForTimeout(300);await early.evaluate(el=>el.scrollIntoView({block:'center'}));await page.waitForTimeout(300);await shot(page,`B1-after-take-out-${lang}`);
+  // The Recipe: the preheat an hour before the bake; the take-out and the bake where they were.
+  await page.locator('.bh-bake-navigator-trigger').first().tap();
+  await page.getByRole('dialog').getByRole('button',{name:L(/^Recipe/,/^Recette/)}).first().tap();
+  const row=k=>page.locator(`[data-recipe-plan]:visible li[data-key-time="${k}"]`);
+  await expect(row('preheat')).toContainText(L('11:00am','11h00'),{timeout:20000});
+  await expect(page.locator('[data-recipe-plan]:visible [data-plan-bake]')).toContainText(L('12:00pm','12h00'));
+  await noOverflow(page);await row('preheat').evaluate(el=>el.scrollIntoView({block:'center'}));await shot(page,`B2-after-recipe-${lang}`);
+ });
+}

@@ -537,6 +537,8 @@ export interface ScheduleResult {
   finalProofStart: Date;
   finalProofHours: number;
   restRtHours: number;
+  /** Round 112 (B2): minutes the Preheat step alone starts earlier for a shaped bread proofing in a hot kitchen (ovenPreheat.ts). */
+  hotPreheatExtraMin?: number;
   preheatStart: Date;
   bakeStart: Date;
   totalRTHours: number;

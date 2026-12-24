@@ -152,7 +152,7 @@ import { hydrationWhySentence, hydrationWhyRows } from '../utils/hydrationWhy';
 import { volumeText, measureOf, readRecipeView, writeRecipeView, type MeasureMode, type RecipeView } from '../utils/kitchenMeasures';
 import { shortestHours } from '../utils/styleSpeed';
 import { yeastSpoonMeasure } from '../utils/yeastMeasure';
-import { isTraditionalOven, traditionalPreheatExtraMin } from '../utils/ovenPreheat';
+import { isTraditionalOven, traditionalPreheatExtraMin, withHotProofPreheat } from '../utils/ovenPreheat';
 import { applyEnabled, runApply, remainingBakeCheck, warnRefusedApply, STALE_DRAFT_REASON } from '../utils/applyGate';
 
 
@@ -2704,7 +2704,8 @@ export default function Home() {
       plan.prefermentCooldownHours = cooldown;
       plan.availabilityActions = [...(plan.availabilityActions ?? []), action].sort((a,b)=>+a.at-+b.at);
     }
-    return withLongerPreheat(plan, eatTime, shownPreheatExtraMin, blocks);
+    // Round 112 (B2): in a hot kitchen a shaped bread's oven goes on an hour before the bake (the Preheat step alone).
+    return withHotProofPreheat(withLongerPreheat(plan, eatTime, shownPreheatExtraMin, blocks), styleKey, kitchenTemp, blocks);
   }, [startTime, eatTime, blocks, kitchenTemp, planPreheatMin, shownPreheatExtraMin, exitLeadMin, planLadder, mixerType, styleKey, numItems, selectedMixingBatches, yeastType, prefermentType, prefermentFlourPct, itemWeight, manualHydration, measuredFlourTemp, flourInFridge, targetDoughTemp, fridgeTemp, prefGoesInFridgeState, prefOffsetH, levainBulkFactor]);
 
   // Round 79 (owner): the pizza cards' lead-time badge is shown only for a topping whose prep starts before the preheat
@@ -3087,7 +3088,7 @@ export default function Home() {
           blocks,
           startTime,
           eatTime,
-          preheatMin,
+          preheatMin + (schedule.hotPreheatExtraMin ?? 0),
           (mixerType ?? 'hand') as import('@/app/data').MixerType,
           numItems,
           feedTime ?? null,
@@ -3149,7 +3150,8 @@ export default function Home() {
   // This bake's oven time, from the preheat to the last piece out (18 Nov 2026 retention round 3).
   function currentOvenUse(){
     if(!eatTime||!schedule)return null;
-    const from=ovenTakenAt(Math.min(+(schedule.preheatStart??eatTime),+eatTime));
+    // Round 112 (B2): the hot kitchen's earlier preheat never takes the oven from another bake: the window is the oven's own.
+    const from=ovenTakenAt(Math.min(+(schedule.preheatStart??eatTime)+(schedule.hotPreheatExtraMin??0)*60000,+eatTime));
     return {from,to:ovenUseEnd(+eatTime,ovenBusyMinutes(bakeType,styleKey,numItems,ovenType,itemWeight)),ovenType:ovenType??null};
   }
   // The levain this dough takes, saved with the bake for another live bake sharing the jar (round 7, B5).

@@ -21,6 +21,7 @@ import { poolishCoolingAt } from '../utils/poolishCoolingAt';
 import { foldActionLabel } from '../utils/scheduleAvailability';
 import { confidenceKeys, confidenceLine } from '../utils/confidenceAdvice';
 import { type ScheduleResult, formatPlanTime, formatTime, finalProofWindow, sourdoughBulkH, ballTimeOut } from '../utils';
+import { HOT_PROOF_KITCHEN_C } from '../utils/ovenPreheat';
 import { breadCooling, breadCoolingRange, SERVED_WARM_BREADS } from '../utils/servingTime';
 import { buildMaestroContext, maestroStepWhen, maestroWhen } from '../utils/maestroContext';
 import { pieceWeightG } from '../utils/doughAllowance';
@@ -44,7 +45,7 @@ import { WOOD_OVEN_FAQ, WOOD_FIRE_GUIDE, WOOD_FIRE_SOURCES } from '../lib/woodOv
 import { formatPrefermentDose, formatYeastDose } from '../utils/prefermentDose';
 import { getBreadProtocol } from '../utils/breadProfiles';
 import { firstBatchFoldMinutes, scheduledFoldMinutes } from '../utils/scheduleFolds';
-import { leanBreadBake, nextLoadMinutes, guideUnitText, guideWeightText, type RoundsTakeOut } from '../utils/leanBreadBake';
+import { leanBreadBake, withoutPreheatMinutes, nextLoadMinutes, guideUnitText, guideWeightText, type RoundsTakeOut } from '../utils/leanBreadBake';
 import { panPizzaGuide, isPanPizzaStyle } from '../utils/panPizza';
 import { needsScaleHelp, yeastSpoonMeasure, DILUTION_BASE_YEAST_G, SCALE_HELP_BELOW_G } from '../utils/yeastMeasure';
 import { prefermentDilution } from '../utils/prefermentDose';
@@ -1888,8 +1889,12 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
   };
   // Final rise: the poke test in plain words, and the preheat as a time that leads to the next section.
   // Round 52 (P2, Edinburgh): one time to start checking, not "every 15–20 min" across a 5 h rest: from the preheat or an
-  // hour before the bake, whichever is first.
-  const pokeFrom = schedule?.bakeStart ? new Date(Math.round(Math.min(schedule.preheatStart ? +schedule.preheatStart : Infinity, +schedule.bakeStart - 3600000) / 900000) * 900000) : null;
+  // hour before the bake, whichever is first. Round 112 (B1): a bread's test starts when its oven goes on, never before
+  // (ready with a cold oven, there was nothing to do with it).
+  const pokeAt = isBread && schedule?.preheatStart ? +schedule.preheatStart : Math.min(schedule?.preheatStart ? +schedule.preheatStart : Infinity, +(schedule?.bakeStart ?? 0) - 3600000);
+  const pokeFrom = schedule?.bakeStart ? new Date(Math.round(pokeAt / 900000) * 900000) : null;
+  // Round 112 (B1): in a hot kitchen a shaped bread can be ready before its oven: what to do with it, one line.
+  const readyEarly: StepItem[] = isBread && kitchenTemp >= HOT_PROOF_KITCHEN_C ? [{ bold: l === 'fr' ? 'Prête plus tôt\u00a0? Remettez-la au frigo jusqu’à ce que le four soit chaud.' : 'Ready early? Back in the fridge until the oven is hot.', note: '' }] : [];
   // Round 65 (P8): a pan pizza rises in its pan, not as balls.
   const pokeWhereFr = isBread ? 'la pâte' : panGuide ? (styleKey === 'pan' ? 'la pâte d’un moule' : 'la pâte d’une plaque') : 'un pâton';
   const pokeWhereEn = isBread ? 'the dough' : panGuide ? 'the dough in one pan' : 'one ball';
@@ -2578,7 +2583,7 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
   /** Round 82: the proof before the oven (no take-out) is a wait: its readiness sign (the poke test, the protocol's own
    *  "ready" sentence) moves to the page of the action that ends it, the bake; its set-up stays on the shaping's page. */
   const proofSplit = directOn && !proofTakesOut && !isRye && !bakesFromFridge && !shapedOutAtPreheat;
-  const proofReadyItems: StepItem[] = !proofSplit ? [] : breadProtocol ? profileSteps(breadProtocol.proof[l]) : [finalRisePoke];
+  const proofReadyItems: StepItem[] = !proofSplit ? [] : breadProtocol ? profileSteps(breadProtocol.proof[l]) : [finalRisePoke, ...readyEarly];
   const proofReady = proofReadyItems.length > 0 ? <div data-ready-before data-proof-ready><p style={{ margin: '0 0 6px', fontSize: 15, fontWeight: 700, color: D.char }}>{hasPoachStep ? (l === 'fr' ? 'Avant de pocher\u00a0:' : 'Before poaching:') : l === 'fr' ? 'Avant d’enfourner\u00a0:' : 'Before baking:'}</p><Steps items={proofReadyItems} /></div> : null;
   let stepNum = 0;
   let lastStep = 0;
@@ -3581,7 +3586,7 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
           {hasCold && (() => { const planned = +finalProofWindow(schedule, numItems).start, ticked = tickedAt[String(planned)];
             if (!ticked || planned - ticked < 30 * 60000) return null;
             const early = Math.round((planned - ticked) / 900000) * 900000;
-            const check = Math.round((Math.min(schedule.preheatStart ? +schedule.preheatStart : Infinity, +schedule.bakeStart - 3600000) - early) / 900000) * 900000;
+            const check = Math.round((pokeAt - early) / 900000) * 900000;
             return <p data-out-early style={{margin:'0 0 12px',fontSize:15,color:D.char}}>{l === 'fr' ? `Sortie ${formatPlanDuration(early / 3600000, 'fr')} plus tôt : vérifiez dès ${formatClock(new Date(check), _fmtLocale)}.` : `Out ${formatPlanDuration(early / 3600000, 'en')} early: start checking from ${formatClock(new Date(check), _fmtLocale)}.`}</p>; })()}
           {schedule.fridgeRemovalArranged && schedule.coldRetard2End && <p style={{fontSize:14,color:D.smoke}}>{formatPlanTime(schedule.coldRetard2End, _fmtLocale)} · {l === 'fr' ? 'Sortie du réfrigérateur prévue' : 'Fridge removal arranged'}</p>}
 
@@ -3610,7 +3615,7 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
                 note: l === 'fr' ? 'à température ambiante, jusqu’à ce que la pâte soit souple et aérée' : 'at room temperature, until relaxed and airy' },
               // "After warmup" only when this step really follows a fridge exit.
               // Round 82: in the direct guide the poke test is the bake's readiness sign, on the bake's page.
-              ...(proofSplit ? [] : [finalRisePoke]),
+              ...(proofSplit ? [] : [finalRisePoke, ...readyEarly]),
               finalRisePreheat,
             ]} />}
           </Section>
@@ -3666,8 +3671,9 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
                   // Round 84: forcing a springy dough only for round pizzas (bread is not stretched; the pan step says it);
                   // "go by feel" is the poke instruction; over-proofing is the third response and its answer.
                   ...(!isBread && !panGuide ? [(t.raw('finalProof.pitfalls') as string[])[0]] : []),
-                  // No minute figures here: the only proof duration shown is the planned one.
-                  ...(kitchenTemp >= 26 ? [l === 'fr'
+                  // No minute figures here: the only proof duration shown is the planned one. Round 112: a hot kitchen's
+                  // bread has its own line in the step (`readyEarly`).
+                  ...(kitchenTemp >= 26 && !readyEarly.length ? [l === 'fr'
                     ? `Dans une cuisine à ${displayTemp(kitchenTemp, u, l)}, l’apprêt avance vite : vérifiez la pâte avant la fin de la durée prévue`
                     : `In a kitchen at ${displayTemp(kitchenTemp, u, l)}, the proof moves quickly: check the dough before the planned time is up`] : []),
                 ]} />
@@ -3716,7 +3722,7 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
           ] : [
             { bold: `${formatPlanClock(new Date(ovenBack.at), _fmtLocale)} — take ${ovenBack.after} out and set the oven for this bake`, note: 'the oven and the baking surface are already hot: no second full preheat' },
             { bold: `Bake at ${formatPlanClock(schedule.bakeStart, _fmtLocale)}, once the oven is back at temperature`, note: '' },
-          ]} /> : breadProtocol ? <Steps items={profileSteps(breadProtocol.preheat[l])} /> : leanBake ? <Steps items={ovenSteps(leanBake.preheat[l])} /> : isBread ? (
+          ]} /> : breadProtocol ? <Steps items={profileSteps(breadProtocol.preheat[l])} /> : leanBake ? <Steps items={ovenSteps(schedule.hotPreheatExtraMin ? leanBake.preheat[l].map(withoutPreheatMinutes) : leanBake.preheat[l])} /> : isBread ? (
             // Round 81: the steam oven's "Allow full preheat — 20–30 min" goes when the time line gives the duration.
             <Steps items={ovenSteps((t.raw(
               ovenType === 'dutch_oven' ? 'preheat.dutch.steps' :
