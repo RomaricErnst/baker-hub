@@ -1797,7 +1797,7 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
   const serialMixNote = batch && batch.count > 1 ? <p>{l === 'fr' ? 'Faites les pétrissées l’une après l’autre. La première commence à lever pendant que vous pétrissez la suivante.' : 'Mix the batches one after the other. The first starts rising while you mix the next.'}</p> : null;
   const bgPoolishG = batch?.portion.preferment || null;
   // The bake's own numbers for Maestro (one builder with Pizza Party's box, `buildMaestroContext`).
-  const maestroBuilt = buildMaestroContext({ recipe, schedule, styleKey, numItems, hydration, kitchenTemp, prefermentType, ovenType, locale: l, units: u, measure, now: new Date(clockNow()), mode: simpleMode === undefined ? undefined : simpleMode ? 'simple' : 'custom', starterSteps: starterEvents, sharedFeed: sharedStarterFeed?.dests ? { total: sharedStarterFeed.seed + sharedStarterFeed.flour + sharedStarterFeed.water, dests: sharedStarterFeed.dests } : null });
+  const maestroBuilt = buildMaestroContext({ recipe, schedule, styleKey, numItems, hydration, kitchenTemp, prefermentType, ovenType, locale: l, units: u, measure, starterSteps: starterEvents, sharedFeed: sharedStarterFeed?.dests ? { total: sharedStarterFeed.seed + sharedStarterFeed.flour + sharedStarterFeed.water, dests: sharedStarterFeed.dests } : null , now: new Date(clockNow()), mode: simpleMode === undefined ? undefined : simpleMode ? 'simple' : 'custom' });
   const maestroRecipeContext = maestroBuilt && maestroFacts ? `${maestroBuilt}\n${maestroFacts}` : maestroBuilt;
   const maestroBase: MaestroBase = { styleKey, kitchenTemp, prefermentType, locale: locale ?? 'en', ovenType, recipeContext: maestroRecipeContext };
 
