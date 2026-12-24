@@ -142,6 +142,8 @@ export function defaultShoppingLocation(language?: string): string {
   if (/^(en|fr)-ca\b/.test(tag)) return 'canada';
   // Round 97: Vietnamese shelves for a browser in Vietnam (vi-VN, en-VN, fr-VN) or set to Vietnamese alone.
   if (/^[a-z]{2,3}-vn\b/.test(tag) || /^vi$/.test(tag)) return 'vietnam';
+  // Thailand (owner, 24 Dec 2026): a browser in Thailand (th-TH, en-TH, fr-TH) or set to Thai alone.
+  if (/^[a-z]{2,3}-th\b/.test(tag) || /^th$/.test(tag)) return 'thailand';
   return 'international';
 }
 // Round 107: where the language names no country ("en", "fr", "de-DE", "vi"), the device's time zone does. Only zones
@@ -149,10 +151,12 @@ export function defaultShoppingLocation(language?: string): string {
 const ZONE_PLACE: [RegExp, string][] = [
   [/^Asia\/Singapore$/, 'singapore'], [/^Europe\/Paris$/, 'france'], [/^Europe\/London$/, 'uk'], [/^Australia\//, 'australia'],
   [/^Asia\/(Ho_Chi_Minh|Saigon)$/, 'vietnam'],
+  [/^Asia\/Bangkok$/, 'thailand'],
   [/^America\/(New_York|Chicago|Denver|Los_Angeles|Phoenix|Anchorage|Detroit|Boise|Indiana\/.+|Kentucky\/.+|North_Dakota\/.+)$|^Pacific\/Honolulu$/, 'us'],
   [/^America\/(Toronto|Vancouver|Montreal|Edmonton|Winnipeg|Halifax|Regina|St_Johns|Moncton)$/, 'canada'],
 ];
 const ZONE_PLACES_KNOWN = ['singapore', 'france', 'uk', 'us', 'australia', 'canada'];
+ZONE_PLACES_KNOWN.push('thailand'); // Thailand is offered (24 Dec 2026); its own line so the list above merges untouched
 /** The shopping country a time zone names, if the app offers it. */
 export function placeFromTimeZone(zone: string | undefined, known: readonly string[] = ZONE_PLACES_KNOWN): string | undefined {
   const place = zone ? ZONE_PLACE.find(([re]) => re.test(zone))?.[1] : undefined;

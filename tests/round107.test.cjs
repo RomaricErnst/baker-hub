@@ -35,6 +35,8 @@ test('the country before a choice: the language, else the time zone, else Intern
   a.equal(U.initialShoppingLocation('fr','Europe/Paris'),'france');
   a.equal(U.initialShoppingLocation('en','Asia/Ho_Chi_Minh'),'international','a country the list does not offer is never returned');
   a.equal(U.initialShoppingLocation('en','Asia/Ho_Chi_Minh',['vietnam']),'vietnam');
+  // 24 Dec 2026: Thailand is offered, so its zone names it.
+  a.equal(U.initialShoppingLocation('en','Asia/Bangkok'),'thailand');
   a.equal(U.initialShoppingLocation('en','Africa/Lagos'),'international');
 });
 test('the French sachet size follows the country',()=>{
