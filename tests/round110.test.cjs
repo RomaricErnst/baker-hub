@@ -148,7 +148,7 @@ test('2.2 the clock stays on an unmixed dough while Home asks; the bar reads the
  // The one arrival: a return finds the mix page due now and opens it, whatever later page was on screen.
  assert.deepEqual(A.resolveArrival({n:1,way:'return',section:'preparation',awayMs:3*H},{section:'preparation',open:4,openDone:false,openBehind:false,due:2,dueElsewhere:0,dueNow:true,named:0,namedElsewhere:0,remembered:4,first:1}),{kind:'open',page:2,why:'due'});
  assert.deepEqual(A.resolveArrival({n:2,way:'home',section:'preparation',at:NOW,mix:true},{section:'preparation',open:4,openDone:false,openBehind:false,due:2,dueElsewhere:0,dueNow:true,named:2,namedElsewhere:0,remembered:4,first:1}),{kind:'open',page:2,why:'named'});
- assert.match(guide,/if \(unmixed && mark\.step !== unmixed\.step\) mark = \{ step: unmixed\.step, kind: 'now', held: true \};/);
+ assert.match(guide,/if \(unmixed && mark\.step !== unmixed\.step\.step\) mark = \{ step: unmixed\.step\.step, kind: 'now', held: true \};/); // round 112: through `openMixQuestion`
  // A fridge step ticked: the spell that starts nearest it (the 15-minute shaping before it was taken for the balls' spell).
  const model={rows:[],gaps:[],tail:null,busy:[],starterBand:null,busySteps:0,from:NOW,to:NOW+12*H,summary:'',
   spells:[{from:NOW,to:NOW+15*MIN,kind:'room'},{from:NOW+15*MIN,to:NOW+10*H,kind:'fridge'},{from:NOW+10*H,to:NOW+12*H,kind:'out'}]};

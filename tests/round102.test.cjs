@@ -49,6 +49,13 @@ const TABLE=[
  ['a reload at the same moment: the due fold, not Start Dough',arr('reload',{awayMs:5*60*MIN}),st({open:1,openBehind:true,due:2,dueNow:true,remembered:1}),open(2,'due')],
  ['home, reading ahead before: the due step all the same',arr('home'),ahead,open(3,'due')],
  ['home, already on the due page: kept, nothing moves',arr('home'),onDue,keep(3)],
+ // Round 112 (C1): the mix never recorded and the take-out due (Shape after the cold, page 4): the question has closed on its
+ // own, so Home's card names the take-out and every way in opens it; at a fold (page 2) it still names Start Dough.
+ ['home, the dough is due out of the fridge, the mix never recorded: the take-out opens, not Start Dough',arr('home',{at:1,label:'Take the dough out of the fridge'}),st({open:0,due:4,dueNow:true,named:4}),open(4,'named')],
+ ['the same by a reload after the night',arr('reload',{awayMs:9*60*MIN}),st({open:1,openBehind:true,due:4,dueNow:true,remembered:1}),open(4,'due')],
+ ['the same by the bar\'s sheet',arr('section'),st({open:1,openBehind:true,due:4,dueNow:true,remembered:1}),open(4,'due')],
+ ['the mix never recorded and the preheat due: a return on Start Dough goes to Baking & serving',arr('return',{awayMs:60*MIN}),st({open:1,openBehind:true,dueElsewhere:6,dueNow:true,remembered:1}),{kind:'section',step:6}],
+ ['home at a fold\'s time, the mix never recorded: still Start Dough (a fold does not close the question)',arr('home',{at:1,label:'Start Dough'}),st({due:1,dueNow:true,named:1}),open(1,'named')],
  // ── A tab reopened long after its last save ("resume"): the due step.
  ['resume, a ticked card behind',arr('resume'),tickedBehind,open(3,'due')],
  // Round 104: Home's card for a bake saved without its hands-on steps (it can only show the bake's time) resumes: the due

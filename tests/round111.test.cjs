@@ -12,13 +12,16 @@ test('the mix question stays until it is answered: no later step\'s time ends it
  const steps=[{step:1,at:NOW,mix:true,action:true,done:false,phase:'preparation'},{step:2,at:NOW+45*MIN,action:false,done:false,phase:'preparation'},
   {step:3,at:NOW+4*H,action:true,done:false,phase:'preparation'},{step:4,at:NOW+20*H,action:true,done:false,phase:'cooking'}];
  assert.equal(G.missedMixStep(steps,NOW+15*MIN),null);              // not late yet: the step's own tick covers it
- for(const t of [16*MIN,75*MIN,4*H+MIN,20*H+MIN])assert.equal(G.missedMixStep(steps,NOW+t,undefined,[NOW+75*MIN]).step,1);
+ // Round 112 (C1): the oven's time (step 4, 20 h) ends it; no earlier step here does.
+ assert.equal(G.missedMixStep(steps,NOW+20*H+MIN),null);
+ for(const t of [16*MIN,75*MIN,4*H+MIN,20*H-MIN])assert.equal(G.missedMixStep(steps,NOW+t,undefined,[NOW+75*MIN]).step,1);
  for(const answered of [1,2,3,4])assert.equal(G.missedMixStep(steps.map(s=>s.step===answered?{...s,done:true}:s),NOW+5*H),null);
  // The guide's mark is that step, whatever the clock's own mark is (one mark for the bar and the page's Now).
  assert.equal(G.clockMark(steps,NOW+4*H+MIN).step,3);
- assert.match(guide,/if \(unmixed && mark\.step !== unmixed\.step\) mark = \{ step: unmixed\.step, kind: 'now', held: true \};/);
+ // Round 112: through `openMixQuestion` (a poolish never recorded first; closed at the take-out or the oven).
+ assert.match(guide,/if \(unmixed && mark\.step !== unmixed\.step\.step\) mark = \{ step: unmixed\.step\.step, kind: 'now', held: true \};/);
  // A ticked fold is an answer too.
- assert.match(guide,/const unmixed = onMixComplete && !folds\.some\(f => doneFolds\.has\(f\.id\)\) \? missedMixStep\(/);
+ assert.match(guide,/const unmixed = onMixComplete && !folds\.some\(f => doneFolds\.has\(f\.id\)\) \? openMixQuestion\(/);
 });
 
 test('"Plan updated" names a mix the baker timed by the time they gave, to the minute',()=>{

@@ -89,3 +89,64 @@ test('B1, B2: the test starts with the oven; one preheat value on its step',()=>
   assert.doesNotMatch(text,/\b(?:20|30) min|(?:for|pendant) 45 min/,`${style} ${oven} ${l}: ${text}`);
  }
 });
+
+// ── C: the mix question's side effects ──
+const G=require('../app/utils/guideProgress.ts'),J=require('../app/lib/localJournal.ts'),X=require('../app/utils/bakeExecution.ts');
+const MIN=60000,H=3600000,NOW=new Date(2026,11,25,20,0).getTime();
+// Start Dough 8pm, rise, shaped 9:15pm, into the fridge 9:30pm, out Sat 10am, preheat 11am, bake noon; a fold at 9pm.
+const steps=[{step:1,at:NOW,mix:true,action:true,phase:'preparation'},{step:2,at:NOW+35*MIN,phase:'preparation'},{step:3,at:NOW+75*MIN,action:true,phase:'preparation'},
+ {step:4,at:NOW+90*MIN,action:true,phase:'preparation'},{step:5,at:NOW+14*H,action:true,phase:'preparation'},{step:6,at:NOW+15*H,action:true,phase:'cooking'},{step:7,at:NOW+16*H,action:true,phase:'cooking'}].map(s=>({done:false,...s}));
+const ACTIONS=[['mix',0],['mix-finish',35*MIN],['fold-1',H],['divide',75*MIN],['cold-in-2',90*MIN],['cold-out-2',14*H],['preheat',15*H],['bake',16*H]].map(([id,d])=>({id,at:NOW+d}));
+const TITLES=['','Start Dough','Let the dough rise','Divide and shape','Shaped dough into the fridge','Take the shaped dough out of the fridge','Preheat the oven','Bake'];
+const titled=list=>list.map(s=>({...s,title:TITLES[s.step]}));
+const entry=session=>({v:1,id:'b1',eatTime:NOW+16*H,rating:null,session:{recipeGenerated:true,startTime:NOW,eatTime:NOW+16*H,computedRecipe:{handsOn:ACTIONS},...session}});
+
+test('C1: the question closes at the take-out, the preheat or the bake; a fold, the shaping and the fridge-in never close it',()=>{
+ assert.equal(G.mixClosesAt(ACTIONS),NOW+14*H);
+ assert.equal(G.mixClosesAt(ACTIONS.filter(a=>!a.id.startsWith('cold'))),NOW+15*H); // no fridge: the preheat
+ assert.equal(G.mixClosesAt(ACTIONS.filter(a=>a.id==='mix'||a.id==='bake')),NOW+16*H);assert.equal(G.mixClosesAt([]),null);
+ const closesAt=G.mixClosesAt(ACTIONS);
+ for(const t of [16*MIN,H,76*MIN,91*MIN,5*H,14*H-MIN])assert.equal(G.openMixQuestion(steps,NOW+t,{closesAt})?.ask,'mix',String(t/MIN));
+ for(const t of [14*H,14*H+5*MIN,15*H,16*H])assert.equal(G.openMixQuestion(steps,NOW+t,{closesAt}),null,String(t/MIN));
+ // Then the clock leads as for any baker; nothing is done.
+ assert.deepEqual(G.clockMark(steps,NOW+14*H+5*MIN),{step:5,kind:'now',held:false});
+ assert.deepEqual(G.clockMark(steps,NOW+15*H+MIN),{step:6,kind:'now',held:false});
+ assert.ok(steps.every(s=>!s.done));
+ // Home: the same, from the guide's saved plan or, without one, the recipe's own moments.
+ for(const plan of [{steps:titled(steps),mixClosesAt:closesAt},{steps:titled(steps)}]){
+  assert.equal(J.homeTarget(entry({}),plan,NOW+14*H-5*MIN,'en').ask,'mix');
+  const t=J.homeTarget(entry({}),plan,NOW+14*H+5*MIN,'en');assert.equal(t.ask,undefined);assert.equal(t.label,'Take the shaped dough out of the fridge');
+ }
+});
+test('C3: a poolish or biga never recorded is asked about first, on its own page; then the mix',()=>{
+ for(const kind of ['poolish','biga']){
+  const pref={step:0,at:NOW-12*H,action:true,phase:'preparation',asks:kind,done:false,title:'Make it'};
+  const plan={steps:[pref,...titled(steps)],mixClosesAt:NOW+14*H};
+  const first=J.homeTarget(entry({}),plan,NOW+H,'en');
+  assert.deepEqual([first.ask,first.at],[kind,NOW-12*H]);
+  // Recorded: the mix's question, though the saved plan has not caught up.
+  const then=J.homeTarget(entry({execution:{method:kind}}),plan,NOW+H,'en');
+  assert.deepEqual([then.ask,then.at],['mix',NOW]);
+  assert.equal(J.homeTarget(entry({}),plan,NOW+14*H+MIN,'en').ask,undefined); // both close together
+ }
+});
+test('C4: an answer to the question is not a tick: no more "Done?" holds than for a baker who never answered',()=>{
+ const answered=steps.map(s=>s.mix?{...s,done:true,answer:true}:s),ticked=steps.map(s=>s.mix?{...s,done:true}:s);
+ // Through the whole bake the mark is the clock's own, never held.
+ for(let t=95*MIN;t<=16*H;t+=5*MIN){const m=G.clockMark(answered,NOW+t);assert.equal(m.held,false,String(t/MIN));assert.deepEqual(m,G.clockMark(steps,NOW+t),String(t/MIN));}
+ // A baker who ticks along keeps round 3's hold (the shaping, during the wait after it).
+ const wait=[...ticked.slice(0,3),{step:4,at:NOW+85*MIN,phase:'preparation',done:false},...ticked.slice(4)];
+ assert.equal(G.clockMark(wait,NOW+87*MIN).held,true);
+ assert.equal(G.clockMark(wait.map(s=>s.mix?{...s,answer:true}:s),NOW+87*MIN).held,false);
+ // What makes an answer: the first record, more than 15 minutes late; a changed time keeps it; a start is not one.
+ assert.deepEqual(X.lateAnswer(null,NOW,NOW+16*MIN),{answer:true});assert.deepEqual(X.lateAnswer(null,NOW,NOW+15*MIN),{});
+ assert.deepEqual(X.lateAnswer({},NOW,NOW+5*H),{});assert.deepEqual(X.lateAnswer({answer:true},NOW,NOW+MIN),{answer:true});
+ assert.deepEqual(X.lateAnswer(null,NOW,NOW+H,true),{});
+ const plan=J.sessionClockPlan(entry({execution:{method:'none',answer:true}}),'en',NOW+H);
+ assert.equal(plan.steps.find(s=>s.mix).answer,true);
+});
+test('C2: the Recipe\'s status card reads Home\'s question',()=>{
+ assert.match(page,/return entry\?homeQuestion\(\{\.\.\.entry,eatTime:\+eatTime,session:\{\.\.\.entry\.session,execution,mixExecution\}\},executionClock,locale\):undefined;/);
+ assert.match(page,/commercialMethod==='none'&&homeAsk!==undefined\?homeAsk!=='mix'/);
+ assert.match(page,/superseded=\{!mixExecution&&homeAsk!==undefined\?homeAsk!=='mix'/);
+});

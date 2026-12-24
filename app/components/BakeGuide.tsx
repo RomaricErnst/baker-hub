@@ -33,7 +33,7 @@ import { IconPreferment, IconStarter, IconMix, IconBulk, IconCold, IconDivide, I
 import { ovenBackTitle } from '../utils/sharedOven';
 import { starterStepShownTime } from '../utils/sharedStarter';
 import { bulkRiseCheck, bulkRiseCheckLine, singleFeedSign, singleFridgeFeed, waitingBalls, waitingBallsLine, ballsRestAt, ballsRestTitle, BALLS_REST_ID } from '../utils/readinessSigns';
-import { toggleStepCompletion, guideStepSignatures, remapCompletedSteps, clockMark, missedKeyStep, missedMixStep, missedStepQuestion, type ClockStep } from '../utils/guideProgress';
+import { toggleStepCompletion, guideStepSignatures, remapCompletedSteps, clockMark, missedKeyStep, mixClosesAt, openMixQuestion, missedStepQuestion, type ClockStep } from '../utils/guideProgress';
 import { mixingBatchPlan, largeManualDough } from '../utils/mixingBatches';
 import PhaseSummary from './PhaseSummary';
 import { partyPacing, pacingLine, lastPizzaOut } from '../utils/partyPacing';
@@ -95,6 +95,8 @@ interface BakeGuideProps extends WaterSettingsProps, CompletionActions {
   /** Times of starter feeds already confirmed (planned and actual): their steps read as done. */
   starterFedTimes?:number[];
   mixingMade?:boolean;
+  /** Round 112 (C4): the mix, or the poolish or biga, was recorded by answering the late question, not by a tick. */
+  mixAnswered?:boolean;prefAnswered?:boolean;
   onMixComplete?:(done:boolean)=>void;
   onPreparationComplete?: (done:boolean)=>void;
   afterSteps?: React.ReactNode;
@@ -1326,7 +1328,7 @@ function AllStepsSheet({ fr, locale, rows, reading, due, dueNow, subtitle, summa
   </div>, document.body);
 }
 
-export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterFeed,jarSteps,jarOut,onStarterFed, onStarterFedAt, onStartNow, onMixDoneAt, onNotYet, arrival, onArrived, onStarterUnfed, starterFedTimes, starterFeedRecords, mixingMade,onMixComplete,preparationMade, onPreparationComplete,
+export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,takeOutNote,sharedOven,sharedStarterFeed,jarSteps,jarOut,onStarterFed, onStarterFedAt, onStartNow, onMixDoneAt, onNotYet, arrival, onArrived, onStarterUnfed, starterFedTimes, starterFeedRecords, mixingMade,onMixComplete,preparationMade, onPreparationComplete,
   onSave,onShare,onRepeat,resultNotes,onResultNotesChange,sessionSaved,onBakedChange,completionEnabled=true,
   schedule, mixerType, styleKey, kitchenTemp, fridgeTemp = 4, measuredWaterTemp, onMeasuredWaterTempChange, waterMethod, onWaterMethodChange, spiralIceConfirmed, onSpiralIceConfirmedChange, mixingBatches, mixerCapacityG, onMixingBatchesChange, waterSource = 'room', onWaterSourceChange, numItems,
   prefermentType, oil, hydration, ovenType, ovenConstruction, prefStartTime, feedTime, starterEvents,
@@ -2002,7 +2004,8 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
     return [...timed.filter(([n]) => stepPhaseOf(n) === 'preparation'), ...cooking]
       .map(([n, at]) => { const asks = stepPhaseOf(n) === 'preparation' ? stepKinds.current.get(n)?.asks : undefined;
         const mix = stepPhaseOf(n) === 'preparation' && !!stepKinds.current.get(n)?.mixing;
-        return { step: n, at, phase: stepPhaseOf(n), action: stepRefs.current[n]?.dataset.guideAction === 'true', done: stepIsDone(n), ...(asks ? { asks } : {}), ...(mix ? { mix } : {}) }; });
+        const done = stepIsDone(n), answer = done && ((mix && mixAnswered) || ((asks === 'poolish' || asks === 'biga') && prefAnswered));
+        return { step: n, at, phase: stepPhaseOf(n), action: stepRefs.current[n]?.dataset.guideAction === 'true', done, ...(answer ? { answer } : {}), ...(asks ? { asks } : {}), ...(mix ? { mix } : {}) }; });
   };
   const guideMark = (() => {
     if (!phase || !stepTimesCtx) return null;
@@ -2016,9 +2019,11 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
     // mixed. One mark for the bar and the guide's own Now: they are the same value, and a page saying "Now: Fold 1"
     // under a bar saying "Now: Start Dough" would be two answers. Never a gate: every page stays reachable.
     const folds = (schedule.availabilityActions ?? []).filter(a => a.id.startsWith('fold-'));
-    const unmixed = onMixComplete && !folds.some(f => doneFolds.has(f.id)) ? missedMixStep(clockSteps(), now, undefined, folds.map(f => +f.at)) : null;
-    // Owner, 24 Dec 2026: until the baker answers, no later step is Now, whatever its kind (a fold, the shaping, the oven).
-    if (unmixed && mark.step !== unmixed.step) mark = { step: unmixed.step, kind: 'now', held: true };
+    // Round 112: one question for Home, the bar and the Recipe (`openMixQuestion`): the poolish or biga first when it was
+    // never recorded, then the mix; closed on its own once the dough would be out of the fridge or the oven's time has come.
+    const unmixed = onMixComplete && !folds.some(f => doneFolds.has(f.id)) ? openMixQuestion(clockSteps(), now, { closesAt: mixClosesAt(schedule.availabilityActions), prefRecorded: !!preparationMade || !!prefStarted }) : null;
+    // Owner, 24 Dec 2026: until the baker answers, no fold, fridge-in or shaping before the cold is Now.
+    if (unmixed && mark.step !== unmixed.step.step) mark = { step: unmixed.step.step, kind: 'now', held: true };
     const { step, kind, held } = mark;
     return { step, kind, held, mixAsked: !!unmixed, cooking: stepPhaseOf(step) === 'cooking', started: kind === 'now' || doneSteps.size > 0 || !!mixingMade || !!preparationMade, title: stepRefs.current[step]?.dataset.guideTitle ?? '' };
   })();
@@ -2282,7 +2287,7 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
   // guide knows the folds; the other guide keeps the folds already saved.
   // Round 101 (4): no snapshot of a plan the baker has not accepted (choices edited, recipe not updated).
   const planSnapshot = progressScope && !planUnaccepted && loadedProgressKey === progressKey && stepTimesCtx
-    ? JSON.stringify({ locale: l, steps: clockSteps().map(step => ({ ...step, title: stepRefs.current[step.step]?.dataset.guideTitle ?? '', page: pageTitleOf(pageKeyOf(step.step) || step.step) })),
+    ? JSON.stringify({ locale: l, mixClosesAt: mixClosesAt(schedule.availabilityActions), steps: clockSteps().map(step => ({ ...step, title: stepRefs.current[step.step]?.dataset.guideTitle ?? '', page: pageTitleOf(pageKeyOf(step.step) || step.step) })),
       ...(phase === 'preparation' ? { folds: [...guidePages.flatMap(p => { const f = p.fold ? foldOfPage(p.key) : null; return f ? [{ id: f.id, at: f.at, title: f.title }] : []; }),
         // Round 110 (1.8): the starter-and-salt moment after an early tick, read by Home as a hands-on moment of its own.
         ...(mixAdd ? [{ id: MIX_ADD_ID, at: mixAdd.at, title: mixAdd.title, until: mixAdd.end }] : []),

@@ -92,3 +92,73 @@ for(const lang of ['en','fr']){
   await noOverflow(page);await row('preheat').evaluate(el=>el.scrollIntoView({block:'center'}));await shot(page,`B2-after-recipe-${lang}`);
  });
 }
+
+// ── C: the mix question's side effects ──
+const toSection=async(page,re)=>{await page.locator('.bh-bake-navigator-trigger').first().tap();await page.getByRole('dialog').getByRole('button',{name:re}).first().tap();await page.waitForTimeout(700);};
+const at=async(page,t,fr)=>{await page.goto('about:blank');await page.clock.setSystemTime(new Date(S(t)));await page.goto(fr?'/fr':'/');};
+const stored=page=>page.evaluate(()=>JSON.parse(localStorage.getItem('bh_session_v1')||'null'));
+// Poolish Fri 7:00am, mix Fri 7:00pm, pizzas Sat 7:30pm (as round 110's poolish).
+const poolish={...baguettes,tab:'custom',bakeType:'pizza',styleKey:'neapolitan',numItems:4,itemWeight:260,ovenType:'home_oven_steel',kitchenTemp:22,prefermentType:'poolish',prefermentFlourPct:30,prefermentChosen:true,prefOffsetH:12,startTime:S('2026-12-25T19:00'),eatTime:S('2026-12-26T19:30'),blocks:[]};
+for(const lang of ['en','fr']){
+ const fr=lang==='fr',L=(en,f)=>fr?f:en;
+ const MIX=L('Did you mix the dough?','Avez-vous pétri la pâte\u00a0?'),POOLISH=L('Did you make the poolish?','Avez-vous préparé le poolish\u00a0?');
+ test(`${lang}: C1, C2: the question holds through the shaping and the fridge-in, on Home and on the Recipe alike, and closes at the take-out`,async({page})=>{
+  test.setTimeout(150000);
+  await install(page,baguettes,S('2026-12-25T20:30'));
+  await page.goto(fr?'/fr':'/');
+  const step=page.locator('[data-home-primary] [data-home-step]').first(),card=page.locator('.bh-start-status');
+  await expect(step).toHaveText(MIX,{timeout:20000});
+  await page.locator(HOME_RESUME).first().tap();
+  await expect(page.locator('[data-direct-title]:visible')).toHaveText(L('Start Dough','Pétrir la pâte'),{timeout:20000});
+  await page.waitForTimeout(800);
+  // 10:50pm: the fold, the shaping and the fridge-in are past; Home and the Recipe still ask the same question.
+  await at(page,'2026-12-25T22:50',fr);
+  await expect(step).toHaveText(MIX,{timeout:20000});
+  await page.locator(HOME_RESUME).first().tap();
+  await expect(page.locator('[data-direct-title]:visible')).toHaveText(L('Start Dough','Pétrir la pâte'),{timeout:20000});
+  await toSection(page,L(/^Recipe/,/^Recette/));
+  await expect(card).toContainText(L('Have you mixed the dough?',/Avez-vous pétri la pâte/),{timeout:20000});
+  await noOverflow(page);await shot(page,`C2-after-recipe-asks-${lang}`);
+  // Sat 10:03am: out of the fridge. The question has closed on its own; nothing is recorded; every way in opens the take-out.
+  await at(page,'2026-12-26T10:03',fr);
+  await expect(step).toHaveText(L(/^(Now · )?Take the shaped dough out/,/^(Maintenant · )?Sorti/),{timeout:20000});
+  await shot(page,`C1-after-home-take-out-${lang}`);
+  await page.locator(HOME_RESUME).first().tap();
+  await expect(page.locator('[data-direct-title]:visible')).toHaveText(L(/^Take the shaped dough out/,/^Sortir les pâtons/),{timeout:20000});
+  await expect(page.locator('.bh-bake-navigator-trigger').first()).toContainText(L('Now: Dough out',/Maintenant : Sortir/));
+  await expect(page.locator('[data-mix-unanswered]')).toHaveCount(0);
+  await toSection(page,L(/^Recipe/,/^Recette/));
+  await expect(page.locator('[data-recipe-plan]:visible')).toBeVisible();await expect(card).toHaveCount(0);
+  const s=await stored(page);expect(s.execution).toBeFalsy();expect(s.mixExecution).toBeFalsy();
+  await noOverflow(page);
+ });
+ test(`${lang}: C3, C4: a poolish never recorded is asked about first, one question a tap; the answers are not ticks`,async({page})=>{
+  test.setTimeout(150000);
+  await install(page,poolish,S('2026-12-25T19:25'));
+  await page.goto(fr?'/fr':'/');
+  const card=page.locator('[data-home-primary]').first(),step=card.locator('[data-home-step]'),late=page.locator('[data-late-question]').filter({visible:true});
+  await expect(step).toHaveText(POOLISH,{timeout:20000});
+  await noOverflow(page);await shot(page,`C3-after-home-${lang}`);
+  await card.tap();
+  await expect(late).toHaveCount(1,{timeout:20000});
+  await expect(late).toContainText(L('Have you made the poolish?',/Avez-vous préparé le poolish/));
+  await expect(page.locator('[data-pref-ask]').filter({visible:true})).toHaveCount(0);
+  await expect(page.locator('.bh-bake-navigator-trigger').first()).toContainText(L(/Now: .*[Pp]oolish/,/Maintenant : .*poolish/));
+  await noOverflow(page);await shot(page,`C3-after-tap-${lang}`);
+  await late.locator('[data-late-planned]').tap();
+  await expect.poll(async()=>(await stored(page))?.execution?.method,{timeout:20000}).toBe('poolish');
+  // Then the mix, and only the mix.
+  await page.locator('[data-logo-home]').first().tap();
+  await expect(step).toHaveText(MIX,{timeout:20000});
+  await card.tap();
+  await expect(page.locator('[data-direct-title]:visible')).toHaveText(L('Start Dough','Pétrir la pâte'),{timeout:20000});
+  await expect(late).toHaveCount(1);await expect(late).toContainText(L('Have you mixed the dough?',/Avez-vous pétri la pâte/));
+  await shot(page,`C3-after-then-mix-${lang}`);
+  await late.locator('[data-late-planned]').tap();
+  await expect.poll(async()=>(await stored(page))?.mixExecution?.answer,{timeout:20000}).toBe(true);
+  expect((await stored(page)).execution.answer).toBe(true);
+  await page.locator('[data-logo-home]').first().tap();
+  await expect(card).toBeVisible({timeout:20000});
+  await expect(step).not.toHaveText(MIX);await expect(step).not.toHaveText(POOLISH);
+ });
+}

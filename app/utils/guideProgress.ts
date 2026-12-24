@@ -56,6 +56,9 @@ export interface ClockStep {
   asks?: 'poolish' | 'biga' | 'feed';
   /** Round 77 (B): Start Dough, the step that depends on them. */
   mix?: boolean;
+  /** Round 112 (C4): done by answering the late question ("Did you mix the dough?", more than 15 minutes after its time),
+   *  not by ticking along: it never makes the baker a ticking one (no "Done?" holds). */
+  answer?: boolean;
 }
 export interface ClockMark { step: number; kind: 'now' | 'next'; held: boolean }
 
@@ -91,7 +94,8 @@ export function clockMark(steps: readonly ClockStep[], now: number): ClockMark |
   const missed = missedKeyStep(steps, now);
   if (missed) return { step: missed.step, kind: 'now', held: true };
   const sorted = [...steps].sort((a, b) => a.at - b.at || a.step - b.step);
-  const ticked = sorted.some(s => s.done);
+  // Round 112 (C4): an answer to the late question is a fact, not "at least one tick in the bake".
+  const ticked = sorted.some(s => s.done && !s.answer);
   const lastDoneAt = Math.max(-Infinity, ...sorted.filter(s => s.done).map(s => s.at));
   const pending = sorted.filter(s => !s.done && s.at >= lastDoneAt);
   if (!pending.length) return null;
@@ -164,16 +168,37 @@ export function missedStepQuestion(ask: 'poolish' | 'biga' | 'feed' | 'mix', fr:
  *  not steps of their own). The caller adds what the session recorded (a mix record). Never a gate. */
 /** Round 104 (owner decision): the question stays until the baker answers or the next ACTION is due (a fold included,
  *  `foldTimes`): a wait's time (the rise) no longer ends it, so a baker who has not mixed is not shown "Rising". */
-export function missedMixStep(steps: readonly ClockStep[], now: number, lateMs = 15 * 60000, foldTimes: readonly number[] = []): ClockStep | null {
+export function missedMixStep(steps: readonly ClockStep[], now: number, lateMs = 15 * 60000, foldTimes: readonly number[] = [], closesAt: number | null = null): ClockStep | null {
   // Round 110 (owner, 24 Dec 2026, replacing round 104's "until answered or the next action is due"): the question stays
   // until the baker ANSWERS: the mix ticked or recorded, "Not yet" (the rescue card), or any later step ticked or
-  // recorded (the caller adds what the session recorded and a ticked fold). A later step's time, a fold's included, no
-  // longer ends it: a dough that was never mixed is not "Rising", and its first fold is not "Now". Never a gate.
-  // `foldTimes` is kept for callers; it no longer ends the question.
+  // recorded (the caller adds what the session recorded and a ticked fold). A fold's time, or the dough going into the
+  // fridge, does not end it: a dough that was never mixed is not "Rising", and its first fold is not "Now". Never a gate.
+  // Round 112 (C1): it closes on its own at a step that cannot happen without a mix and belongs to a later phase
+  // (`mixClosesAt`: out of the fridge, the preheat, the bake; without it, the oven's first step). From then the plan is
+  // followed by the clock; nothing is recorded as done.
+  // `foldTimes` is kept for callers; it does not end the question.
   void foldTimes;
   const sorted = [...steps].sort((a, b) => a.at - b.at || a.step - b.step);
   const mix = sorted.find(s => s.mix);
   if (!mix || mix.done || now - mix.at <= lateMs) return null;
   if (sorted.some(o => o.done && o.at >= mix.at && o.step !== mix.step)) return null;
+  if (now >= Math.min(closesAt ?? Infinity, ...sorted.filter(s => s.phase === 'cooking' && s.at > mix.at).map(s => s.at))) return null;
   return mix;
+}
+
+/** Round 112 (C1): the plan's first step that cannot happen without a mix and belongs to a later phase: the dough out of
+ *  the fridge (dividing after a cold spell is at or after it), the preheat, or the bake (poaching and rolling just before
+ *  it included). Folds and the fridge-in are not (owner's decision of 24 Dec 2026). From the plan's hands-on actions. */
+export function mixClosesAt(actions: readonly { id: string; at: Date | number }[] | null | undefined): number | null {
+  const at = (actions ?? []).filter(a => /^(?:cold-out(?:-2)?|preheat|poach|roll|bake)$/.test(a.id)).map(a => +a.at).filter(Number.isFinite);
+  return at.length ? Math.min(...at) : null;
+}
+
+/** Round 112 (C2, C3): the one open question about a dough never recorded, for Home's card, the bar and the Recipe's
+ *  status card. A poolish or biga never recorded is asked about first (the earlier fact); once it is answered, the mix. */
+export function openMixQuestion(steps: readonly ClockStep[], now: number, o: { closesAt?: number | null; prefRecorded?: boolean }): { step: ClockStep; ask: 'mix' | 'poolish' | 'biga' } | null {
+  const mix = missedMixStep(steps, now, undefined, [], o.closesAt ?? null);
+  if (!mix) return null;
+  const pref = o.prefRecorded ? undefined : steps.find(s => (s.asks === 'poolish' || s.asks === 'biga') && !s.done && s.at < mix.at);
+  return pref ? { step: pref, ask: pref.asks as 'poolish' | 'biga' } : { step: mix, ask: 'mix' };
 }
