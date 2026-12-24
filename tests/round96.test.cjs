@@ -243,7 +243,8 @@ test('Thailand: a browser in Thailand, or its time zone, starts on Thailand; flo
   for(const [tag,place] of [['en-SG','singapore'],['vi-VN','vietnam'],['en-GB','uk'],['fr-FR','france'],['en','international']])assert.equal(U.defaultShoppingLocation(tag),place);
   assert.equal(U.placeFromTimeZone('Asia/Bangkok'),'thailand');
   assert.equal(U.initialShoppingLocation('fr','Asia/Bangkok'),'thailand');
-  assert.equal(U.initialShoppingLocation('en-GB','Asia/Bangkok'),'uk','a language that names a country settles it');
+  // Batch D (E1, owner): the place wins over the language: a British phone in Bangkok shops in Thailand (was the UK).
+  assert.equal(U.initialShoppingLocation('en-GB','Asia/Bangkok'),'thailand');assert.equal(U.initialShoppingLocation('en-GB','Asia/Tokyo'),'uk','no country for the zone: the language');
   global.window={};global.localStorage={getItem:k=>k==='bh_shopping_location'?'thailand':null};
   try{
     const F=require('../app/lib/flourGuidance.ts');
