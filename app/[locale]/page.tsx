@@ -32,7 +32,7 @@ import StylePicker, { StylePhotoPreload } from '../components/StylePicker';
 import BakeNavigator, {type BakeStepLink} from '../components/BakeNavigator';
 import { bakeHeadline, recipeSummaryLine, bakeCount } from '../utils/bakeHeadline';
 import BakeTypeChooser from '../components/BakeTypeChooser';
-import {getServingTimeEstimate, breadCoolingRange, SERVED_WARM_BREADS, breadTimes, breadLine, sliceWords, type SliceKind} from '../utils/servingTime';
+import {getServingTimeEstimate, quarterUp, breadCoolingRange, SERVED_WARM_BREADS, breadTimes, breadLine, sliceWords, type SliceKind} from '../utils/servingTime';
 import FitLine, { ShrinkMiddle } from '../components/FitLine';
 import { handsOnSummary, handsOnLine } from '../utils/handsOn';
 import { bakeOutcome, bakeAgainOffer, lastTimeParts, repeatExactly, offerWhy } from '../utils/bakeAgain';
@@ -6778,7 +6778,7 @@ export default function Home() {
   const breadLastReadyAt = (()=>{
     if(!breadReadyAt||!styleKey)return null;
     const next=nextLoadMinutes(styleKey,itemWeight,ovenType,numItems);
-    return next?new Date(Math.round((+breadReadyAt+(breadOvenLoads(styleKey,ovenType,numItems)-1)*next*60000)/300000)*300000):null;
+    return next?quarterUp(+breadReadyAt+(breadOvenLoads(styleKey,ovenType,numItems)-1)*next*60000):null;
   })();
   const coveredAt=new Set(blocks.flatMap(block=>[...(block.coveredActions??[]).map(action=>action.at),...(block.fridgeRemoval?[block.fridgeRemoval.at]:[])]));
   // Round 61e (item 3): a covered step stays covered when its time moves within the same busy time (stepCovered, the

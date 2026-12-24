@@ -148,7 +148,7 @@ for(const lang of ['en','fr']){
    const ready=page.locator('[data-bread-ready]');
    await expect(ready).toBeVisible({timeout:20000});
    // Round 112 (A1): the line says in the oven, out, and from when it gives warm slices (the short forms are for 320 px).
-   await expect(ready.locator('[data-fit-level]')).toHaveText(fr?/^(Au four à|Four) 11h00 · sortie (à )?11h25 · tranches (tièdes )?(dès )?11h45$/:/^(In the oven|Oven) 11:00am · out 11:25am · (warm slices|slice) (from )?11:45am$/);
+   await expect(ready.locator('[data-fit-level]')).toHaveText(fr?/^(Au four à|Four) 11h00 · sortie (à )?11h30 · tranches (tièdes )?(dès )?11h45$/:/^(In the oven|Oven) 11:00am · out 11:30am · (warm slices|slice) (from )?11:45am$/);
    // Round 112 (A1): at 320 px it may break, only between its phrases: each phrase is whole on one line.
    expect(await ready.locator('[data-fit-level] span').evaluateAll(els=>els.map(el=>new Set([...el.getClientRects()].map(r=>Math.round(r.top))).size))).toEqual([1,1,1]);
    await expect(page.locator('[data-hands-on]')).toBeVisible();

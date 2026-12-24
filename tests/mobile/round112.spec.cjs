@@ -82,7 +82,7 @@ for(const lang of ['en','fr']){
   await expect(step).toContainText(L('From 11:00am, press a floured fingertip','À partir de 11h00, enfoncez un doigt fariné'),{timeout:20000});
   const early=step.getByText(L('Ready early? Back in the fridge until the oven is hot.','Prête plus tôt\u00a0? Remettez-la au frigo jusqu’à ce que le four soit chaud.'));
   await expect(early).toBeVisible();
-  await noOverflow(page);await page.mouse.wheel(0,40);await page.waitForTimeout(300);await early.evaluate(el=>el.scrollIntoView({block:'center'}));await page.waitForTimeout(300);await shot(page,`B1-after-take-out-${lang}`);
+  await noOverflow(page);await page.evaluate(()=>window.dispatchEvent(new Event('pointerdown')));await page.waitForTimeout(300);await early.evaluate(el=>el.scrollIntoView({block:'center'}));await page.waitForTimeout(300);await shot(page,`B1-after-take-out-${lang}`);
   // The Recipe: the preheat an hour before the bake; the take-out and the bake where they were.
   await page.locator('.bh-bake-navigator-trigger').first().tap();
   await page.getByRole('dialog').getByRole('button',{name:L(/^Recipe/,/^Recette/)}).first().tap();
@@ -118,7 +118,11 @@ for(const lang of ['en','fr']){
   await expect(page.locator('[data-direct-title]:visible')).toHaveText(L('Start Dough','Pétrir la pâte'),{timeout:20000});
   await toSection(page,L(/^Recipe/,/^Recette/));
   await expect(card).toContainText(L('Have you mixed the dough?',/Avez-vous pétri la pâte/),{timeout:20000});
+  // The baker sees one question on every section (the guide's own copy is in the hidden, still mounted Preparation).
+  const seen=page.getByText(L(/^Have you mixed the dough\?$/,/^Avez-vous pétri la pâte.\?$/)).filter({visible:true});
+  await expect(seen).toHaveCount(1);
   await noOverflow(page);await shot(page,`C2-after-recipe-asks-${lang}`);
+  for(const re of [L(/^Baking & serving/,/^Cuisson & service/),L(/^Preparation/,/^Préparation/)]){await toSection(page,re);await expect(seen).toHaveCount(1,{timeout:20000});}
   // Sat 10:03am: out of the fridge. The question has closed on its own; nothing is recorded; every way in opens the take-out.
   await at(page,'2026-12-26T10:03',fr);
   await expect(step).toHaveText(L(/^(Now · )?Take the (shaped )?dough out/,/^(Maintenant · )?Sorti/),{timeout:20000});

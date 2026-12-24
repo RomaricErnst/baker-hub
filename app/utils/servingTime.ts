@@ -135,7 +135,8 @@ export function getServingTimeEstimate(input: ServingTimeInput): ServingTimeEsti
 
 // ── Round 63 (item 8): the bake time is when the bread goes INTO the oven; when it can be sliced ─────────────────────
 /** Round 112 (A1): what a bread's bake time means: in the oven, out (the upper end of the guide's bake time for the
- *  piece), and when it can be cut (`breadCooling`), each on the 5-minute grid. Null for breads with nothing to wait for
+ *  piece), and when it can be cut (`breadCooling`). Each is on the quarter hour, as every displayed time
+ *  (CI, 25 Dec 2026: "8:35pm" on the plan), rounded UP: never an "out" before the bake ends, nor slices before their time. Null for breads with nothing to wait for
  *  (griddle breads, breads served warm, focaccia and fougasse) or no bake time on record. */
 export interface BreadTimes { kind: SliceKind; out: Date; slice: Date | null }
 const NO_SLICE_LINE: readonly string[] = [...SERVED_WARM_BREADS, 'focaccia', 'fougasse'];
@@ -144,11 +145,13 @@ export function breadCookMinutes(styleKey: string, itemWeight: number): number |
   if (profile?.cooking === 'griddle') return null;
   return (profile ? profile.cookMinutes[1] : leanBreadMinutes(styleKey, itemWeight)?.[1]) ?? null;
 }
+/** The quarter hour at or after a time. */
+export const quarterUp = (ms: number): Date => new Date(Math.ceil(ms / 900000) * 900000);
 export function breadTimes(styleKey: string, itemWeight: number, bakeAt: Date): BreadTimes | null {
   const cook = NO_SLICE_LINE.includes(styleKey) ? null : breadCookMinutes(styleKey, itemWeight);
   const cooling = breadCooling(styleKey, itemWeight);
   if (!cook || !cooling) return null;
-  const at = (minutes: number) => new Date(Math.round((+bakeAt + minutes * 60000) / 300000) * 300000);
+  const at = (minutes: number) => quarterUp(+bakeAt + minutes * 60000);
   return { kind: cooling.kind, out: at(cook), slice: cooling.from === null ? null : at(cook + cooling.from) };
 }
 /** Minutes from the oven to the knife, from the low end of the cooling. Null when no time is given. */

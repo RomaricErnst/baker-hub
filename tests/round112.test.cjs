@@ -2,7 +2,7 @@
 const {test}=require('node:test'),assert=require('node:assert/strict');
 const fs=require('node:fs'),path=require('node:path');
 require('./load-production.cjs');
-const S=require('../app/utils/servingTime.ts');
+const S=require('../app/utils/servingTime.ts'),D=require('../app/data.ts');
 const read=f=>fs.readFileSync(path.join(__dirname,'..',f),'utf8');
 const guide=read('app/components/BakeGuide.tsx'),page=read('app/[locale]/page.tsx');
 const at=(h,m=0)=>new Date(2026,11,24,h,m);
@@ -10,11 +10,11 @@ const hm=d=>d&&`${d.getHours()}:${String(d.getMinutes()).padStart(2,'0')}`;
 
 test('A1: the chosen time is the oven; out and the slices follow from the plan\'s own numbers',()=>{
  const loaf=S.breadTimes('pain_levain',900,at(19));
- assert.deepEqual([loaf.kind,hm(loaf.out),hm(loaf.slice)],['warm','19:50','20:50']); // the owner's example
+ assert.deepEqual([loaf.kind,hm(loaf.out),hm(loaf.slice)],['warm','20:00','21:00']); // 50 min in the oven, 1 h of cooling, on the quarter hour
  const baguette=S.breadTimes('baguette',320,at(19));
- assert.deepEqual([baguette.kind,hm(baguette.out),hm(baguette.slice)],['warm','19:25','19:45']);
+ assert.deepEqual([baguette.kind,hm(baguette.out),hm(baguette.slice)],['warm','19:30','19:45']);
  const whole=S.breadTimes('pain_complet',900,at(19));
- assert.deepEqual([whole.kind,hm(whole.slice)],['slice','22:50']);
+ assert.deepEqual([whole.kind,hm(whole.slice)],['slice','23:00']);
  assert.equal(S.breadTimes('pain_seigle',750,at(19)).kind,'nextDay');
  const brioche=S.breadTimes('brioche',400,at(19));
  assert.deepEqual([brioche.kind,brioche.slice],['whenCool',null]); // no sourced time: none given
@@ -24,6 +24,21 @@ test('A1: the chosen time is the oven; out and the slices follow from the plan\'
  assert.deepEqual(line('warm','20h50',true),['Au four à 19h00 · sortie à 19h50 · tranches tièdes dès 20h50','Four 19h00 · sortie 19h50 · tranches tièdes 20h50','Four 19h00 · sortie 19h50 · tranches 20h50']);
  assert.equal(line('nextDay',null,false)[0],'In the oven 7:00pm · out 7:50pm · slice the next day');
  assert.equal(line('whenCool',null,true)[0],'Au four à 19h00 · sortie à 19h50 · à trancher à froid');
+});
+
+test('A1: the shown times sit on the quarter hour, never before the real ones, and agree with each other',()=>{
+ // Dana's loaf at 6:45pm read "~8:35pm" on her plan (round61e, round62).
+ const dana=S.breadTimes('pain_levain',900,at(18,45));assert.deepEqual([hm(dana.out),hm(dana.slice)],['19:45','20:45']);
+ for(const style of Object.keys(D.BREAD_STYLES))for(const w of [90,250,320,400,700,900,1000,1300])for(const m of [0,15,30,45]){
+  const bake=at(19,m),t=S.breadTimes(style,w,bake);if(!t)continue;
+  const cook=S.breadCookMinutes(style,w),from=S.breadCooling(style,w).from;
+  assert.equal(+t.out%900000,0);assert.ok(+t.out>=+bake+cook*60000&&+t.out<+bake+(cook+15)*60000,`${style} ${w}`);
+  if(!t.slice)continue;
+  const ready=+bake+(cook+from)*60000;
+  assert.equal(+t.slice%900000,0);assert.ok(+t.slice>=ready&&+t.slice<ready+900000,`${style} ${w}`);
+  assert.ok(+t.slice>=+t.out);if(from%15===0)assert.equal(+t.slice-+t.out,from*60000); // "out" and "slices" are the cooling apart
+ }
+ assert.match(page,/return next\?quarterUp\(/); // a Dutch oven's last loaf too
 });
 
 test('A2: cooling is a range from its low end, and every slice time comes from one function',()=>{
@@ -40,7 +55,7 @@ test('A2: cooling is a range from its low end, and every slice time comes from o
 });
 
 // ── B: shaped breads in a hot kitchen ──
-const U=require('../app/utils.ts'),OP=require('../app/utils/ovenPreheat.ts'),SD=require('../app/utils/scheduleDraft.ts'),D=require('../app/data.ts'),LB=require('../app/utils/leanBreadBake.ts');
+const U=require('../app/utils.ts'),OP=require('../app/utils/ovenPreheat.ts'),SD=require('../app/utils/scheduleDraft.ts'),LB=require('../app/utils/leanBreadBake.ts');
 const night=[{from:new Date(2026,11,25,23),to:new Date(2026,11,26,7),label:'Fri night'}],noon=new Date(2026,11,26,12);
 const build=(T,style='baguette',blocks=night,h=15)=>U.buildSchedule(new Date(+noon-h*3600000),noon,blocks,T,30,'hand',style,3,1,false,1,undefined,'all');
 
