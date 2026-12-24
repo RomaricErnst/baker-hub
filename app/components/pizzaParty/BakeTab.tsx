@@ -8,6 +8,9 @@ import { useTranslations } from 'next-intl';
 import { PIZZAS, DESSERT_PIZZAS, getCustomPizzaList, toppingMultiplier, pizzaStory, type Pizza } from '../../lib/toppingDatabase';
 import { usEnglish, formatClock } from '../../utils/units';
 import { spoonTotalNote, toppingBuyName } from '../ToppingSelector';
+import { readerText } from '../../utils/readerText';
+import { pizzaQty } from '../../utils/shopAmount';
+import { storedUnits, weightUnits } from '../../utils/units';
 import type { StyleKey, IngredientCategory, Ingredient } from '../../lib/toppingTypes';
 import { createClient } from '@/app/lib/supabase/client';
 import { uploadPhoto, ALLOWED_MIME_TYPES } from '@/app/lib/photoUpload';
@@ -15,6 +18,7 @@ import type { User } from '@supabase/supabase-js';
 import { useRef } from 'react';
 import BottomActions from '../BottomActions';
 import { BackLabel } from '../BackLabel';
+import { NEXT_CTA, oneLineCta } from '../../lib/navButtons';
 import PizzaPlaceholder from '../PizzaPlaceholder';
 import { AskMaestro } from '../BakeGuide';
 import SelectionCoverage from './SelectionCoverage';
@@ -196,6 +200,9 @@ interface BakeTabProps extends CompletionActions {
   sessionSaved?: boolean;
   onBakedQtysChange?: (qtys: Record<string, number>) => void;
   initialDoneCounts?: Record<string, number>;
+  /** Round 101 (7): the pizza path ends as the bread path does, with "Rate this bake →" on the bar's right, once every
+   *  chosen pizza is marked baked or the bake time has passed. Opens the bake's rating sheet; records nothing. */
+  onRate?: () => void;
   /** The standard bottom bar's way back (round 23, item 12: the cooking screen was the only one without it). */
   onBack?: () => void;
   backLabel?: string;
@@ -257,7 +264,7 @@ const BAKE_FAQ: Array<{ q: { en: string; fr: string }; a: { en: string; fr: stri
   },
 ];
 
-export default function BakeTab({ onBack, backLabel, onCookingGuide, onPrepareFillings, prepareLabel, onChoosePizzas, whenLabel, maestroContext, selectedPizzas, plannedPizzaCount, bakeTime, onTrimPicks, locale, styleKey, kitchenTemp, prefermentType, bakeEventId, ovenType, onEnsureBakeEvent, onSave, onShare, sessionSaved, onRepeat, resultNotes, onResultNotesChange, saveKind, onBakedQtysChange, initialDoneCounts, onFinishBake }: BakeTabProps) {
+export default function BakeTab({ onBack, backLabel, onCookingGuide, onPrepareFillings, prepareLabel, onChoosePizzas, whenLabel, maestroContext, selectedPizzas, plannedPizzaCount, bakeTime, onTrimPicks, locale, styleKey, kitchenTemp, prefermentType, bakeEventId, ovenType, onEnsureBakeEvent, onSave, onShare, sessionSaved, onRepeat, resultNotes, onResultNotesChange, saveKind, onBakedQtysChange, initialDoneCounts, onFinishBake, onRate }: BakeTabProps) {
   const t = useTranslations('bake');
   const l = locale as 'en' | 'fr';
   const [sheetPizzaId, setSheetPizzaId] = useState<string | null>(null);
@@ -291,7 +298,12 @@ export default function BakeTab({ onBack, backLabel, onCookingGuide, onPrepareFi
     save();
   }, [doneCounts, bakeEventId, onEnsureBakeEvent]);
 
+  // Round 101 (1): the counts travel up when the baker changes them, never on mount: a tab mounted before the bake was
+  // restored reported its empty start and the next save erased the stored counts.
+  const countsReported = useRef(doneCounts);
   useEffect(() => {
+    if (countsReported.current === doneCounts) return;
+    countsReported.current = doneCounts;
     onBakedQtysChange?.(doneCounts);
   }, [doneCounts, onBakedQtysChange]);
 
@@ -320,6 +332,17 @@ export default function BakeTab({ onBack, backLabel, onCookingGuide, onPrepareFi
   const allSelectedDone = selectedEntries.length > 0 && selectedEntries.every(({pizza, qty}) => (doneCounts[pizza.id] ?? 0) >= qty);
   // Round 70 (9): a count made more than an hour before the bake time is a preview, not the bake (BAKED_COUNTS_FROM_MS).
   const bakedEarly = !!bakeTime && Number.isFinite(+bakeTime) && Date.now() < +bakeTime - BAKED_COUNTS_FROM_MS;
+  // Round 101 (7): the bake's last thing to do, as on the bread path.
+  const bakeTimePassed = !!bakeTime && Number.isFinite(+bakeTime) && Date.now() >= +bakeTime;
+  const [, setRateTick] = useState(0);
+  useEffect(() => {
+    if (!onRate || !bakeTime || !Number.isFinite(+bakeTime)) return;
+    const wait = +bakeTime - Date.now();
+    if (wait <= 0 || wait > 12 * 3600000) return;
+    const timer = window.setTimeout(() => setRateTick(n => n + 1), wait + 500);
+    return () => window.clearTimeout(timer);
+  }, [bakeTime, onRate]);
+  const rateOffered = !!onRate && !!onBack && (bakeTimePassed || (allSelectedDone && !bakedEarly));
   const servedDone = allSelectedDone && !bakedEarly;
   // The dough balls bound the service (round 28, H2: 12 picks for 10 balls read "12 pizzas, about 3h").
   const pacing = partyPacing(selectedEntries, ovenType, DESSERT_IDS, plannedPizzaCount);
@@ -417,10 +440,17 @@ export default function BakeTab({ onBack, backLabel, onCookingGuide, onPrepareFi
   const getImageSrc = (pizzaId: string) => approvedPizzaImage(pizzaId, styleKey);
   // Round 61 (item 3): one pizza's amounts at the style's size, as Shopping bought them (a New York pie is ×1.35 of the
   // 30 cm amounts: 135 g of mozzarella, not 100 g); a spoon or slice note follows the grams.
+  // Round 107 (Camille: "Sauce marinara cuite" at the oven, on no list): with tinned tomatoes also picked, the list buys
+  // and Fillings prepares one tomato line (rounds 6, 28); the card names the cooked sauce by that line.
+  const oneTomato = selectedEntries.flatMap(e => e.pizza.ingredients).find(i => i.id === 'san_marzano');
+  const cardName = (ing: Ingredient) => toppingBuyName(oneTomato && ing.id === 'marinara_sauce' ? oneTomato : ing, l);
   const sheetQty = (ing: Ingredient) => {
     const q = ing.qtyPerPizza!;
     const m = toppingMultiplier(ing, styleKey);
-    const raw = l === 'fr' ? q.noteFR : q.noteEN;
+    const raw = l === 'fr' ? q.noteFR : readerText(q.noteEN, l);
+    // Round 107: an imperial reader's card in ounces and spoons, as the shopping list ("108 g per pizza" in Columbus).
+    const imperial = l === 'en' && (q.unit === 'g' || q.unit === 'ml') && weightUnits(storedUnits()) === 'imperial';
+    if (imperial) return { amount: pizzaQty(q.amount * m, q.unit, l), note: m === 1 ? raw : readerText(spoonTotalNote(q.noteEN, q.amount, q.amount * m, q.unit, false) ?? q.noteEN, l) };
     if (m === 1) return { amount: fmtQtyUnit(q.amount, q.unit, l === 'fr'), note: raw };
     const scaled = q.amount * m;
     const amount = q.unit === 'g' || q.unit === 'ml' ? fmtQtyUnit(Math.round(scaled), q.unit, l === 'fr') : fmtQtyUnit(Math.round(scaled * 2) / 2, q.unit, l === 'fr');
@@ -612,8 +642,10 @@ export default function BakeTab({ onBack, backLabel, onCookingGuide, onPrepareFi
           takes the lead, because that is the only action left. Both are
           offered from the first baked pizza — real parties change plans, and a
           half-baked evening is still worth keeping. */}
+      {/* Round 108 (Sofia, Megan: "three Enregistrer", "two Save buttons on one screen", both to sign-in): Save is the
+          header's alone here (a downloaded recipe, which has no header Save, keeps its button); the end of the evening keeps the message, Share, the notes and Make this again. */}
       {selectedEntries.length > 0 && totalDone > 0 && (onShare || onSave || onEnsureBakeEvent) && (
-        <JourneyCompletion isFr={l==='fr'} sectionLabel={l==='fr'?'Fin du service des pizzas sélectionnées':'Finish serving selected pizzas'} completionMessage={l==='fr'?'Votre sélection est cuite. Bon appétit !':'Your selected pizzas are baked. Enjoy!'} complete={allSelectedDone} onSave={onSave ?? onEnsureBakeEvent} onShare={onShare} sessionSaved={sessionSaved} onRepeat={onRepeat} resultNotes={resultNotes} onResultNotesChange={onResultNotesChange} saveKind={saveKind}/>
+        <JourneyCompletion isFr={l==='fr'} sectionLabel={l==='fr'?'Fin du service des pizzas sélectionnées':'Finish serving selected pizzas'} completionMessage={l==='fr'?'Votre sélection est cuite. Bon appétit !':'Your selected pizzas are baked. Enjoy!'} complete={allSelectedDone} quiet={rateOffered} onSave={saveKind==='download'?onSave:undefined} onShare={onShare} sessionSaved={sessionSaved} onRepeat={onRepeat} resultNotes={resultNotes} onResultNotesChange={onResultNotesChange} saveKind={saveKind}/>
       )}
       {sheetPizzaId && sheetEntry && (() => {
         const { pizza, qty } = sheetEntry;
@@ -779,7 +811,7 @@ export default function BakeTab({ onBack, backLabel, onCookingGuide, onPrepareFi
                         fontSize: '15px', fontWeight: 600,
                         color: 'var(--char)',
                       }}>
-                        {toppingBuyName(ing, l)}
+                        {cardName(ing)}
                       </span>
                       {/* Qty + hint — right-aligned below name */}
                       {ing.qtyPerPizza && (
@@ -857,7 +889,7 @@ export default function BakeTab({ onBack, backLabel, onCookingGuide, onPrepareFi
                         fontSize: '15px', fontWeight: 600,
                         color: 'var(--char)',
                       }}>
-                        {toppingBuyName(ing, l)}
+                        {cardName(ing)}
                       </span>
                       {/* Qty + hint — right-aligned below name */}
                       {ing.qtyPerPizza && (
@@ -1186,6 +1218,8 @@ export default function BakeTab({ onBack, backLabel, onCookingGuide, onPrepareFi
       })()}
       {onBack && backLabel && <BottomActions>
         <button type="button" className="bh-back-action" data-cook-back onClick={onBack}><BackLabel text={backLabel}/></button>
+        {rateOffered && (() => { const rate = oneLineCta(l === 'fr' ? 'Noter cette fournée' : 'Rate this bake');
+          return <button type="button" data-guide-rate className={rate.className} aria-label={rate['aria-label']} onClick={onRate} style={{ ...NEXT_CTA, minHeight: 48 }}>{rate.children}</button>; })()}
       </BottomActions>}
     </div>
   );

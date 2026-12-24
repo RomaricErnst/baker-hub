@@ -209,7 +209,7 @@ export default function LearnModal({ term, onClose, footer }: LearnModalProps) {
               letterSpacing: '.07em', marginBottom: '8px',
               fontFamily: 'var(--font-ui)',
             }}>
-              Practical tip
+              {isFr ? 'Conseil pratique' : 'Practical tip'}
             </div>
             <p style={{
               fontSize: '13px', color: 'var(--ash)',
@@ -233,7 +233,7 @@ export default function LearnModal({ term, onClose, footer }: LearnModalProps) {
                 letterSpacing: '.07em', marginBottom: '8px',
                 fontFamily: 'var(--font-ui)',
               }}>
-                Also note
+                {isFr ? 'À noter aussi' : 'Also note'}
               </div>
               <p style={{
                 fontSize: '13px', color: 'var(--ash)',

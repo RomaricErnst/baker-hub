@@ -43,8 +43,8 @@ for(const lang of ['en','fr']){
    const errors=[];page.on('pageerror',e=>errors.push(e.message));
    await start(page,SGT('2026-12-02T11:00'),lang,{version:1,weekdayAsked:true},{yeast:'fresh',fridgeTemp:3,kitchenTemp:24,mixer:'stand',ovenPizza:'pizza_oven'});
    await toBakeTime(page,fr);
-   // No usual oven in the profile: Simple says nothing about the oven (last time's is never used).
-   await expect(page.locator('[data-usual-oven]')).toHaveCount(0);
+   // Round 105: the oven the plan assumes is stated once, with Change (it was silent without a usual oven).
+   await expect(page.locator('[data-usual-oven-text]:visible')).toHaveCount(1);
    await generate(page,fr);
    const s=await stored(page);
    expect(s.yeastType).toBe('fresh');
@@ -102,12 +102,13 @@ for(const lang of ['en','fr']){
    expect(change.x+change.width).toBeLessThanOrEqual(page.viewportSize().width-8);
   });
 
-  test('Simple with a standard usual oven: no line, the default oven',async({page})=>{
+  // Round 105: the assumed home oven is stated too ("Baking in a home oven, on a tray · Change").
+  test('Simple with a standard usual oven: the assumed oven, said once',async({page})=>{
    test.setTimeout(120000);
    await start(page,SGT('2026-12-02T11:00'),lang,{version:1,weekdayAsked:true,ovenTypePizza:'home_oven_standard'});
    await toBakeTime(page,fr);
    await expect(page.getByLabel(fr?'Date et heure de cuisson':'Bake date and time',{exact:true})).toBeVisible();
-   await expect(page.locator('[data-usual-oven]')).toHaveCount(0);
+   await expect(page.locator('[data-usual-oven-text]:visible')).toHaveText(fr?'Cuisson au four, sur une plaque':'Baking in a home oven, on a tray');
   });
 
   // Round 71 (owner): last time's picked yeast is the Simple recipe's own yeast (no longer a Custom-only preselection), so

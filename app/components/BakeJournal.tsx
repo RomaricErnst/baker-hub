@@ -299,7 +299,7 @@ export function JournalEntrySheet({ entry: initial, units, signedIn, onClose, on
               placeholder={t('notePlaceholder')}
               style={{ width: '100%', boxSizing: 'border-box', padding: 12, borderRadius: 8, border: '1px solid var(--border)', background: 'var(--paper)', color: 'var(--char)', font: 'inherit', fontSize: 16, resize: 'vertical' }} />
             <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginTop: 8 }}>
-              <button type="button" disabled={!noteChanged} onClick={() => commit({ note }, 'noteSaved')}
+              <button type="button" disabled={!noteChanged} onClick={() => { if (commit({ note }, 'noteSaved')) try { window.dispatchEvent(new CustomEvent('bh-journal-note', { detail: { id: current.id, note } })); } catch {} }}
                 style={{ ...secondary, width: 'auto', ...(noteChanged ? { background: 'var(--warm)', borderColor: 'var(--terra)', color: 'var(--terra)', fontWeight: 600 } : { opacity: 0.5, cursor: 'default' }) }}>{t('saveNote')}</button>
               {status === 'noteSaved' && <span role="status" style={{ fontSize: 13, color: 'var(--sage)' }}>{t('noteSaved')}</span>}
             </div>

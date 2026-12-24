@@ -1,11 +1,12 @@
 'use client';
 import { YeastTypeButton } from './YeastChoice';
 import { toppingMultiplier } from '../lib/toppingDatabase';
-import { defaultShoppingLocation, browserLanguage, usEnglish } from '../utils/units';
+import { initialShoppingLocation, shoppingPlace, usEnglish } from '../utils/units';
 import { countryWhere, localIngredientName, shopName } from '../lib/countryIngredients';
 import { pizzaStory } from '../lib/toppingDatabase';
 import { BackLabel } from './BackLabel';
 import { pizzaShoppingWeightNote } from '../lib/ingredientWeights';
+import { readerText } from '../utils/readerText';
 import { useState, useMemo, useEffect, useRef } from 'react';
 import { NEXT_CTA, SECONDARY_CTA, SHEET_CLOSE, SHEET_TITLE, oneLineCta } from '../lib/navButtons';
 import { createClient } from '@/app/lib/supabase/client';
@@ -500,7 +501,7 @@ export function PizzaIngredientDetails({pizza,locale,styleKey}: {pizza: Pizza; l
           const multiplier = toppingMultiplier(ingredient, style);
           return <div key={ingredient.id} style={{padding:'8px 0',borderBottom:'1px solid var(--border)'}}>
             <div style={{display:'flex',justifyContent:'space-between',gap:12,fontSize:14}}><strong>{usEnglish(ingredient.name[l], l)}</strong><span style={{whiteSpace:'nowrap',flexShrink:0}}>{quantity ? pizzaQty(quantity.amount * multiplier,quantity.unit,locale) : ''}</span></div>
-            {note && <p style={{fontSize:13,lineHeight:1.5,margin:'4px 0'}}>{note[l]}</p>}
+            {note && <p style={{fontSize:13,lineHeight:1.5,margin:'4px 0'}}>{readerText(note[l], l)}</p>}
           </div>;
         })}
       </section>;
@@ -861,7 +862,8 @@ const CHEAPER_DEFAULT: Record<string, { name: Locale; was: Locale }> = {
 /** A topping's name as the shopping list buys it (round 61, item 20: Shopping bought "Tinned tomatoes" and the oven sheet
  *  and Fillings asked for "San Marzano DOP tomatoes"): the cheaper default's name where there is one; American words. */
 export function toppingBuyName(ing: { id: string; name: Locale }, l: 'en' | 'fr'): string {
-  return usEnglish(CHEAPER_DEFAULT[ing.id]?.name[l] ?? ing.name[l] ?? ing.name.en, l);
+  // Round 107: the shelf name of the baker's country first, as the list (the list said "Fresh cilantro", Fillings "Fresh coriander").
+  return localIngredientName(ing.id, shoppingPlace(), l) ?? usEnglish(CHEAPER_DEFAULT[ing.id]?.name[l] ?? ing.name[l] ?? ing.name.en, l);
 }
 
 export function buildShoppingList(
@@ -925,7 +927,7 @@ export function buildShoppingList(
   }
 
   Object.values(ingredientMap).forEach(item => {
-    item.qtyNote = pizzaShoppingWeightNote(item.id,item.totalAmount,item.unit,locale) || item.qtyNote;
+    item.qtyNote = readerText(pizzaShoppingWeightNote(item.id,item.totalAmount,item.unit,locale) || item.qtyNote, l) || undefined;
     item.forPizzas = Object.entries(item.pizzaCount).map(([name, count]) =>
       count > 1 ? `${name} ×${count}` : name
     );
@@ -1015,30 +1017,33 @@ export function ingredientHelpData(item: Pick<ShoppingItem, 'goodEnough' | 'comp
     label:alternatives.length ? 'Alternatives' : l === 'fr' ? 'Où le trouver' : 'Where to find it'};
 }
 
+const HELP_H2 = {margin:'18px 0 6px',fontFamily:'var(--font-ui)',fontSize:16,fontWeight:700,color:'var(--char)'} as const;
 export function IngredientShoppingHelp({item,location,locale,onLocationChange,onBack}: {
   item: ShoppingItem; location:string; locale:string; onLocationChange:(value:string)=>void; onBack:()=>void;
 }) {
   const l = locale === 'fr' ? 'fr' : 'en';
   const help = ingredientHelpData(item,location,l);
-  return <section data-shop-help aria-label={shopItemName(item, location, l)} style={{padding:'16px 12px',fontFamily:'var(--font-ui)'}}>
-    <button type="button" autoFocus onClick={onBack} style={SECONDARY_CTA}>{l === 'fr' ? 'Retour aux courses' : 'Back to Shopping list'}</button>
-    <h1 style={{fontFamily:'Georgia,serif',fontSize:30}}>{shopItemName(item, location, l)}</h1>
-    <label style={{display:'grid',gap:8,marginBottom:24}}>{l === 'fr' ? 'Pays des courses :' : 'Where you shop:'}
+  // Round 108 (Camille, Sofia, Thomas: "a thin serif title unlike every other heading, a full-width outlined back box on
+  // top, no bottom bar"): the page title's type, the way back in the bottom bar on the left, as every other page.
+  return <section data-shop-help aria-label={shopItemName(item, location, l)} style={{margin:'8px 0 0',fontFamily:'var(--font-ui)',fontSize:15,lineHeight:1.5,color:'var(--char)'}}>
+    <h1 className="bh-page-title" style={{margin:'0 0 14px'}}>{shopItemName(item, location, l)}</h1>
+    <label style={{display:'grid',gap:8,marginBottom:24,fontSize:14,color:'var(--ash)'}}>{l === 'fr' ? 'Pays des courses\u00a0:' : 'Where you shop:'}
       <select value={location} onChange={event=>onLocationChange(event.target.value)} style={{minHeight:44,padding:10,border:'1px solid var(--border)',borderRadius:10,background:'var(--cream)'}}>
         {LOCATIONS.map(loc=><option key={loc.key} value={loc.key}>{l === 'fr' ? loc.labelFr : loc.label}</option>)}
       </select>
     </label>
-    {help.alternatives.length > 0 && <><h2>Alternatives</h2>
+    {help.alternatives.length > 0 && <><h2 style={HELP_H2}>Alternatives</h2>
       <p style={{fontSize:13,color:'var(--smoke)'}}>{l === 'fr' ? 'Suggestions uniquement : votre liste de courses reste inchangée.' : 'Suggestions only — your shopping list stays unchanged.'}</p>
       {help.alternatives.map(option=><div key={option.name} style={{padding:'14px 0',borderBottom:'1px solid var(--border)'}}><strong>{option.name}</strong>{option.note && <p>{option.note}</p>}</div>)}
     </>}
-    {help.hasWhere && <><h2>{l === 'fr' ? 'Où chercher' : 'Where to look'}</h2>
+    {help.hasWhere && <><h2 style={HELP_H2}>{l === 'fr' ? 'Où chercher' : 'Where to look'}</h2>
       {help.shops.length > 0 && <p>{help.shops.join(' · ')}</p>}
       {help.online.length > 0 && <p>{help.online.join(' · ')}</p>}
       {help.links.map(link=><p key={link.url}><a href={link.url} target="_blank" rel="noopener noreferrer">{link.label} ↗</a></p>)}
       {help.note && <p>{help.note}</p>}
     </>}
     {!help.available && <p>{l === 'fr' ? 'Pas encore de suggestion pour ce pays.' : 'No suggestions for this location yet.'}</p>}
+    <BottomActions><button type="button" className="bh-back-action" data-shop-help-back onClick={onBack}><BackLabel text={l === 'fr' ? 'Retour aux courses' : 'Back to Shopping list'}/></button></BottomActions>
   </section>;
 }
 
@@ -1075,7 +1080,7 @@ function ShoppingList({ qtys, locale, numItems, styleKey, recipeIngredients: rec
     try {
       const saved = localStorage.getItem('bh_shopping_location');
       // Before a choice, the browser's region (round 28, H6).
-      setShoppingLocation(saved || defaultShoppingLocation(browserLanguage()));
+      setShoppingLocation(saved || initialShoppingLocation());
     } catch {}
     try {
       const rawTicks = localStorage.getItem(`${storagePrefix}_shop_ticks_v1`);
@@ -1310,7 +1315,8 @@ function ShoppingList({ qtys, locale, numItems, styleKey, recipeIngredients: rec
                         <div style={{ fontSize: '14px', color: 'var(--smoke)', marginTop: '4px', lineHeight: 1.4 }}>{item.qtyNote}</div>
                       )}
 
-                      {help.available && <button type="button" onClick={() => setHelpIngredientId(item.id)}
+                      {/* Round 108 (Sofia: a link under garlic and black pepper, 17 rows 2,900 px tall): none on what the kitchen already has. */}
+                      {help.available && !item.isCommonPantry && <button type="button" data-topping-help onClick={() => setHelpIngredientId(item.id)}
                         aria-label={`${help.label} · ${name}`}
                         style={{ background: 'none', border: 0, color:'var(--terra)',textDecoration:'underline',textUnderlineOffset:2, fontSize:13, minHeight:44, padding: '2px 0', marginTop: 0, cursor: 'pointer' }}>
                         {help.label}

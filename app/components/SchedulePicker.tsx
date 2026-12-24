@@ -3342,19 +3342,28 @@ function FermentedSchedulePicker({ onPlanSearchingChange, starterLocationAnswere
   }, [replanPending, eatTimeSet]);
 
   // Auto-regenerate preset blocks when bake date changes
+  // Round 101 (5): the nights and weekdays the window just left held, so a preset with nothing to cover there (a bake
+  // two hours away, as Bake again pre-fills) is applied to the first window that holds one. Asleep read ticked in the
+  // short window, then unticked once the bake moved to a day with nights before it, and the plan was made with no night.
+  const presetWindowRef = useRef<{nights:number;workdays:number}|null>(null);
   useEffect(() => {
+    const freshWorkdays = getWorkdaysInWindow(blockerWindowStart, pendingEatTime);
+    const freshNights   = getNightsInWindow(blockerWindowStart, pendingEatTime);
+    const had = presetWindowRef.current;
+    if (eatTimeSet) presetWindowRef.current = { nights: freshNights.length, workdays: freshWorkdays.length };
     if (!eatTimeSet || confirmedPlan || resumeFrozenRef.current) return;
-    const wasWorkActive = blocks.some(b => b.label.startsWith('Work · '));
+    // A window that held nights or workdays keeps the baker's answer for this bake (blocks removed there stay removed).
+    const saved = had ? loadProfile()?.blockers ?? DEFAULT_BLOCKERS : null;
+    const lateWork = !!saved?.work.enabled && had!.workdays === 0 && freshWorkdays.length > 0;
+    const lateNights = !!saved?.sleep.enabled && had!.nights === 0 && freshNights.length > 0;
+    const wasWorkActive = lateWork || blocks.some(b => b.label.startsWith('Work · '));
     // Night preset labels are `<Weekday> night` (suffix), not `Night · ` —
     // the old prefix check never matched, so nights were both (a) never
     // regenerated on date change and (b) kept as stale "custom" blocks below.
-    const wasNightActive = blocks.some(b => b.label.endsWith(' night'));
+    const wasNightActive = lateNights || blocks.some(b => b.label.endsWith(' night'));
     // The baker's repeating busy times are re-made for the new window, like the presets (round 27, H7).
     const repeating = loadCustomBusy().filter(c => c.repeat !== 'once' && blocks.some(b => b.label === c.label));
     if (!wasWorkActive && !wasNightActive && !repeating.length) return;
-
-    const freshWorkdays = getWorkdaysInWindow(blockerWindowStart, pendingEatTime);
-    const freshNights   = getNightsInWindow(blockerWindowStart, pendingEatTime);
 
     // Keep any custom blocks (non-preset), then re-add active presets
     const repeatingLabels = repeatingBusyLabels(repeating);

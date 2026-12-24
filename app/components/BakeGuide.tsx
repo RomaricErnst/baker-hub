@@ -184,10 +184,14 @@ interface BakeGuideProps extends WaterSettingsProps, CompletionActions {
   sharedStarterFeed?: { at: number; seed: number; flour: number; water: number; ratio: number; jarNeed?: { mid: number; max: number }; dests?: StarterDestination[] } | null;
   /** Round 66: the jar follows another bake until its mix (jarHandoverFor): its feeds before then, with that bake's amounts. */
   jarSteps?: { before: number; need: { mid: number; max: number } } | null;
+  /** Round 107: when another live sourdough bake's plan has the jar out of the fridge (jarOutSpans). */
+  jarOut?: readonly { name: string; from: number; until: number }[] | null;
   onMixTimeChange?: (at: number) => void;
   onPrefTimeChange?: (at: number) => void;
   /** Bake again: the note from the bake this one repeats, shown on the oven steps ("Last time: …"). */
   previousNote?: string;
+  /** Round 101 (4): the choices were edited and the recipe is not updated yet: the plan on screen is not the bake's. */
+  planUnaccepted?: boolean;
   /** Round 78: the plan's summary (Adjust timing, Add to my calendar, the clash line), at the top of "All steps". */
   sheetSummary?: ReactNode;
   /** Round 78: the plan's range ("Sat 9:45am → Sun 11:30am"), the sheet's start line once the bake is under way. */
@@ -322,6 +326,8 @@ function useWeightText() {
     // Round 61 (item 17): an imperial reader's lone °C and centimetres, an American reader's words ("center").
     if (locale !== 'fr' && units === 'imperial') out = imperialRunningText(out);
     out = usEnglish(out, locale);
+    // Round 107: every guide line names the oven's top heat for its reader (it was the bake steps and the FAQ only).
+    if (locale !== 'fr') out = ovenTopWord(out);
     if (locale !== 'fr' && (units === 'imperial' || usReader())) out = fahrenheitFirst(out);
     if (locale !== 'fr' && units === 'metric' && ukReader()) out = ukOvenText(out);
     return out;
@@ -474,7 +480,9 @@ function notYetIn(at: number, now: number, locale: string): string {
   // to the step's quarter-hour time, by 5 min.
   const d = new Date(Math.round(at / 900000) * 900000);
   const left = formatCountdown(Math.max(300000, Math.round((+d - now) / 300000) * 300000) / 3600000, locale);
-  return locale === 'fr' ? `dans ${left}` : `in ${left}`;
+  // Round 108 (Priya: "· in 1 / h" broke before the unit): the count never breaks inside.
+  const whole = left.replace(/ /g, '\u00a0');
+  return locale === 'fr' ? `dans\u00a0${whole}` : `in\u00a0${whole}`;
 }
 function useStepTimes(): StepTimes {
   const [, setVersion] = useState(0);
@@ -1281,7 +1289,7 @@ function AllStepsSheet({ fr, locale, rows, reading, due, dueNow, subtitle, summa
   </div>, document.body);
 }
 
-export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterFeed,jarSteps,onStarterFed, onStarterFedAt, onStartNow, onMixDoneAt, onNotYet, openMixRequest, openAtRequest, onStarterUnfed, starterFedTimes, starterFeedRecords, mixingMade,onMixComplete,preparationMade, onPreparationComplete,
+export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterFeed,jarSteps,jarOut,onStarterFed, onStarterFedAt, onStartNow, onMixDoneAt, onNotYet, openMixRequest, openAtRequest, onStarterUnfed, starterFedTimes, starterFeedRecords, mixingMade,onMixComplete,preparationMade, onPreparationComplete,
   onSave,onShare,onRepeat,resultNotes,onResultNotesChange,sessionSaved,onBakedChange,completionEnabled=true,
   schedule, mixerType, styleKey, kitchenTemp, fridgeTemp = 4, measuredWaterTemp, onMeasuredWaterTempChange, waterMethod, onWaterMethodChange, spiralIceConfirmed, onSpiralIceConfirmedChange, mixingBatches, mixerCapacityG, onMixingBatchesChange, waterSource = 'room', onWaterSourceChange, numItems,
   prefermentType, oil, hydration, ovenType, ovenConstruction, prefStartTime, feedTime, starterEvents,
@@ -1292,7 +1300,7 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
   units, locale,
   afterSteps, onBackToRecipe, backSection, onOverviewChange, onNavigateToPizzaParty, pizzaActionLabel, pizzasChosen, onNavigateToFillings, fillingsActionLabel, onPrepareFillings, recipe, simpleMode, addSeeds,
   phase, active = true, onClockStep, onNavigateToCooking, onStepCount, maestroFacts, onNavigateToPreparation, progressTarget, pizzaDiameterCm, trayCm, onStarterCheck,
-  progressScope, previousNote, mixDoneAt, prefDoneAt, mixDoneStated, prefDoneStated, bakeEnd, onMixTimeChange, onPrefTimeChange,
+  progressScope, previousNote, planUnaccepted = false, mixDoneAt, prefDoneAt, mixDoneStated, prefDoneStated, bakeEnd, onMixTimeChange, onPrefTimeChange,
   lineBlocks, linePreferment, onRate, sheetSummary, prepRangeText, prepEntry = 0,
 }: BakeGuideProps) {
   const u = units ?? 'metric';
@@ -1499,15 +1507,22 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
       }
     } catch {}
     let completed: number[] = [];
+    let savedSignatures: string[] = [];
     try {
       const raw = localStorage.getItem(progressKey) ?? (progressScope ? localStorage.getItem(legacyProgressKey) : null);
       const stored: unknown = JSON.parse(raw ?? '[]');
       if (Array.isArray(stored)) completed = stored.filter((value): value is number =>
         typeof value === 'number' && Number.isInteger(value) && value > 0 && value <= 30);
       const savedSteps: unknown = JSON.parse(localStorage.getItem(progressKey + ':steps') ?? '[]');
-      if (Array.isArray(savedSteps) && savedSteps.every(sig => typeof sig === 'string')) completed = remapCompletedSteps(completed, savedSteps as string[], currentSignatures());
+      // The list is saved with an empty slot 0 (steps count from 1), which reads back as null: it was refused as
+      // "not all strings", so a restored bake never matched its ticks to its steps.
+      if (Array.isArray(savedSteps) && savedSteps.every(sig => sig === null || typeof sig === 'string')) { savedSignatures = savedSteps.map(sig => typeof sig === 'string' ? sig : ''); completed = remapCompletedSteps(completed, savedSignatures, currentSignatures()); }
     } catch {}
-    knownSignatures.current = currentSignatures();
+    // Round 101 (3): a restored bake matches each tick to its step by title: once "Take starter out of the fridge" had
+    // left the list (its feed's time had come), its tick sat on the feed that took its number. Where the steps are not
+    // on the page yet, the saved titles wait for them and the effect below does the matching; a tick whose step is gone
+    // is dropped, never moved.
+    { const current = currentSignatures(); knownSignatures.current = current.some(Boolean) ? current : savedSignatures; }
     setDoneSteps(new Set(completed));
     try { const at: unknown = JSON.parse(localStorage.getItem(progressKey + ':at') ?? '{}');
       setTickedAt(at && typeof at === 'object' && !Array.isArray(at) ? Object.fromEntries(Object.entries(at as Record<string, unknown>).filter((e): e is [string, number] => typeof e[1] === 'number')) : {}); } catch { setTickedAt({}); }
@@ -1524,6 +1539,7 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
   useEffect(() => {
     if (loadedProgressKey !== progressKey) return;
     const now = currentSignatures();
+    if (!now.some(Boolean)) return;
     const before = knownSignatures.current;
     knownSignatures.current = now;
     if (!before.length || before.join('\n') === now.join('\n') || !doneSteps.size) return;
@@ -2284,7 +2300,8 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
   // Round 94: each step carries the title of the page that shows it (`page`, what a tap from home opens), and the fold
   // pages are listed (`folds`: id, time, title), so home's card names exactly the page its tap opens. Only Preparation's
   // guide knows the folds; the other guide keeps the folds already saved.
-  const planSnapshot = progressScope && loadedProgressKey === progressKey && stepTimesCtx
+  // Round 101 (4): no snapshot of a plan the baker has not accepted (choices edited, recipe not updated).
+  const planSnapshot = progressScope && !planUnaccepted && loadedProgressKey === progressKey && stepTimesCtx
     ? JSON.stringify({ locale: l, steps: clockSteps().map(step => ({ ...step, title: stepRefs.current[step.step]?.dataset.guideTitle ?? '', page: pageTitleOf(pageKeyOf(step.step) || step.step) })),
       ...(phase === 'preparation' ? { folds: guidePages.flatMap(p => { const f = p.fold ? foldOfPage(p.key) : null; return f ? [{ id: f.id, at: f.at, title: f.title }] : []; }) } : {}) }) : null;
   useEffect(() => {
@@ -2443,6 +2460,9 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
   const cookingAllDone = (() => { const cooking = clockSteps().filter(st => st.phase === 'cooking'); return cooking.length > 0 && cooking.every(st => st.done || stepIsDone(st.step)); })();
   /** Round 81: the bake order (round 60's "Start baking the pizzas" on the Bake step) is the last oven page's way on. */
   const bakeOrderOnBar = phase === 'cooking' && !isBread && !!pizzasChosen && !!onNavigateToPizzaParty && !(cookingAllDone && onRate);
+  /** Round 101 (7): a pizza bake is also over once its bake time has passed, ticks or not (never block on ticks). With
+   *  pizzas chosen the last page still leads to "My pizzas", whose bar carries the rating. */
+  const pizzaBakePassed = !isBread && phase === 'cooking' && (() => { const at = clockSteps().filter(st => st.phase === 'cooking').map(st => st.at); return at.length > 0 && Date.now() >= Math.max(...at); })();
   const directBar = () => {
     const fr = l === 'fr';
     const { prev, next } = directNeighbours(pageOrder, readStep);
@@ -2463,7 +2483,7 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
       return <>{back}<button type="button" data-direct-oven className={oven.className} aria-label={oven['aria-label']} onClick={() => { if (guideMark?.cooking) goToCookingStep(guideMark.step); else onNavigateToCooking?.(); }} style={{ ...NEXT_CTA, minHeight: 48 }}>{oven.children}</button></>; }
     // Baking & serving's last page: what the section's end does (round 60/61): the rating once every step is done, else
     // the pizzas' bake order ("Which pizza goes in next?") for a party with pizzas chosen, else nothing.
-    if (cookingAllDone && onRate) { const rate = oneLineCta(fr ? 'Noter cette fournée' : 'Rate this bake');
+    if ((cookingAllDone || pizzaBakePassed && !bakeOrderOnBar) && onRate) { const rate = oneLineCta(fr ? 'Noter cette fournée' : 'Rate this bake');
       return <>{back}<button type="button" data-guide-next data-guide-rate className={rate.className} aria-label={rate['aria-label']} onClick={onRate} style={{ ...NEXT_CTA, minHeight: 48 }}>{rate.children}</button></>; }
     // Round 95: the forward button names its destination, the cards page "My pizzas" (it read "Bake order").
     if (bakeOrderOnBar) { const order = oneLineCta(fr ? 'Mes pizzas' : 'My pizzas');
@@ -2797,6 +2817,8 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
         // Round 53: a done feed keeps the amounts it was done with (the recipe's levain may move after it).
         const record = feeding ? feedRecordOf(event) : undefined;
         const eventSeed = shared?.seed ?? record?.seed ?? own.seed, eventPart = shared?.flour ?? record?.flour ?? own.flour;
+        // Round 107: this bake's take-out while the other bake's plan already has the jar on the counter.
+        const outFor = event.kind === 'fridge_out' && !(event as { jar?: boolean }).jar ? jarOut?.find(span => +event.time > span.from && +event.time <= span.until) : undefined;
         const title = feeding ? starterFeedLabelFor(event, starterEvents ?? [], l === 'fr')! : event.kind === 'fridge_in' ? (l === 'fr' ? 'Réfrigérer le levain' : 'Refrigerate your starter') : (l === 'fr' ? 'Sortir le levain du réfrigérateur' : 'Take starter out of the fridge');
         return <StepCard key={`${event.kind}-${index}`} number={n()} {...sc(false,'preparation',false,feeding?event:undefined)} icon={<IconStarter />} title={title} time={starterStepShownTime(event)} accent="#6A7FA8">
           {/* Round 53: a feed done at another time that moved nothing else says once that the mix stays. */}
@@ -2809,7 +2831,7 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
               // the note "The next time is a guide: check the starter."
               event.kind === 'pre_mix' ? {bold: l === 'fr' ? 'Le levain a-t-il monté et fait des bulles ? Vérifiez s’il monte encore, s’il est à son pic ou s’il commence à redescendre.' : 'Has the starter risen and filled with bubbles? Check whether it is still rising, at its peak or already falling.', note: ''} :
               {bold: l === 'fr' ? 'Attendez une nette montée, des bulles et un dessus encore bombé avant utilisation.' : 'Wait for a clear rise, bubbles and a still-domed top before use.', note: starterCheckHere(event) ? '' : (l === 'fr' ? 'Le créneau suivant reste indicatif : vérifiez le levain.' : 'The next time is a guide: check the starter.')},
-            ] : [{bold: event.kind === 'fridge_in' ? (l === 'fr' ? 'Couvrez le récipient et placez le levain au réfrigérateur.' : 'Cover the container and put the starter in the fridge.') : (l === 'fr' ? 'Sortez le récipient et laissez-le couvert à température ambiante.' : 'Take the container out and leave covered at room temperature.'), note: event.kind === 'fridge_in' ? displayTemp(fridgeTemp, u, l) : displayTemp(kitchenTemp, u, l)}]} />
+            ] : [{bold: event.kind === 'fridge_in' ? (l === 'fr' ? 'Couvrez le récipient et placez le levain au réfrigérateur.' : 'Cover the container and put the starter in the fridge.') : outFor ? (l === 'fr' ? `Votre bocal est déjà sorti pour ${outFor.name} : laissez-le couvert à température ambiante.` : `Your jar is already out for ${outFor.name}: leave it covered at room temperature.`) : (l === 'fr' ? 'Sortez le récipient et laissez-le couvert à température ambiante.' : 'Take the container out and leave covered at room temperature.'), note: event.kind === 'fridge_in' ? displayTemp(fridgeTemp, u, l) : displayTemp(kitchenTemp, u, l)}]} />
             {/* Round 72 (2): where this shared feed goes, the Recipe's own list (it read "408 g: 204 g for the loaves …" here). */}
             {shared?.dests && <StarterDestinations dests={shared.dests} amount={g => `${g} g`}/>}
           </Section>
@@ -3091,7 +3113,7 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
           ] : [
             {bold:batch&&batch.count>1?(measure==='noScale'?(l==='fr'?'Mesurez les ingrédients de chaque pétrissée ci-dessus.':'Measure each batch’s ingredients shown above.'):(l==='fr'?'Pesez les ingrédients de chaque pétrissée ci-dessus.':'Weigh each batch’s ingredients shown above.')):measure==='noScale'?(l==='fr'?'Mesurez les ingrédients ci-dessus.':'Measure the ingredients above.'):(l==='fr'?'Pesez les ingrédients ci-dessus.':'Weigh the ingredients above.'),note:recipe?.yeast?.yeastType==='active_dry'?(l==='fr'?'Réactivez la levure selon le sachet avec une partie de l’eau mesurée.':'Activate the yeast as directed on its packet using part of the measured water.'):''},
             ...mixSequence,
-            {bold:mixerType==='no_knead'?(l==='fr'?'Arrêtez une fois homogène. Couvrez ; les repos et rabats prévus développeront la pâte.':'Stop once combined. Cover; scheduled rests and folds develop the dough.'):styleKey==='pain_seigle'?(l==='fr'?'Mélangez jusqu’à homogénéité ; le seigle reste collant.':'Mix until evenly combined; rye dough remains sticky.'):mixerType==='hand'?(l==='fr'?'Pétrissez à la main jusqu’à une pâte lisse et souple.':'Knead by hand until smooth and stretchy.'):mixerType==='stand'?(l==='fr'?`Pétrissez à vitesse lente (vitesse 2 sur un KitchenAid) jusqu’à une pâte lisse et souple, environ ${kneadMinFor('stand',styleKey)} min.`:`Knead on a low speed (speed 2 on a KitchenAid) until smooth and stretchy, about ${kneadMinFor('stand',styleKey)} min.`):(l==='fr'?'Pétrissez jusqu’à une pâte lisse et souple, à une vitesse « pâte » de votre pétrin.':'Knead until smooth and stretchy, at a dough speed your mixer allows.'),note:''},
+            {bold:mixerType==='no_knead'?(l==='fr'?'Arrêtez une fois homogène. Couvrez ; les repos et rabats prévus développeront la pâte.':'Stop once combined. Cover; scheduled rests and folds develop the dough.'):styleKey==='pain_seigle'?(l==='fr'?'Mélangez jusqu’à homogénéité ; le seigle reste collant.':'Mix until evenly combined; rye dough remains sticky.'):mixerType==='hand'?(l==='fr'?`Pétrissez à la main jusqu’à une pâte lisse et souple, environ ${kneadMinFor('hand',styleKey)} min.`:`Knead by hand until smooth and stretchy, about ${kneadMinFor('hand',styleKey)} min.`):mixerType==='stand'?(l==='fr'?`Pétrissez à vitesse lente (vitesse 2 sur un KitchenAid) jusqu’à une pâte lisse et souple, environ ${kneadMinFor('stand',styleKey)} min.`:`Knead on a low speed (speed 2 on a KitchenAid) until smooth and stretchy, about ${kneadMinFor('stand',styleKey)} min.`):(l==='fr'?`Pétrissez jusqu’à une pâte lisse et souple, à une vitesse « pâte » de votre pétrin, environ ${kneadMinFor(mixerType ?? 'spiral',styleKey)} min.`:`Knead until smooth and stretchy, at a dough speed your mixer allows, about ${kneadMinFor(mixerType ?? 'spiral',styleKey)} min.`),note:''},
             // Round 57 (1): Water 2 once the dough has some strength (The Perfect Loaf: after the gluten has begun to
             // develop, slowly; leave it out if the dough is wet, slack and sloppy).
             ...(reserveWater&&keptWater!=null&&keptWater>0?[{bold:unevenBatchWater?(l==='fr'?'Eau gardée de côté':'Water held back'):l==='fr'?`Eau gardée de côté · ${waterAmount(keptWater)}`:`Water held back · ${waterAmount(keptWater)}`,note:'',ask:(l==='fr'?[['Lisse et elle se tient ?','Incorporez-la petit à petit en pétrissant, chaque ajout absorbé avant le suivant.'],['Molle et collante ?','N’ajoutez pas la réserve.']]:[['Smooth and holds its shape?','Knead it in a little at a time, letting each addition absorb first.'],['Slack and sticky?','Leave the reserve out.']]) as [string,string][]}]:[]),

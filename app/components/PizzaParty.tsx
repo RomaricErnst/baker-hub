@@ -44,7 +44,7 @@ interface PizzaPartyProps extends CompletionActions {
   onCookBack?: () => void;
   cookBackLabel?: string;
   /** Round 95: the cooking cards' quiet links, the bake's day and the way to choose the rest of a partial menu. */
-  cookCards?: { onCookingGuide?: () => void; onPrepareFillings?: () => void; prepareLabel?: string; onChoosePizzas?: () => void; whenLabel?: string };
+  cookCards?: { onCookingGuide?: () => void; onPrepareFillings?: () => void; prepareLabel?: string; onChoosePizzas?: () => void; whenLabel?: string; onRate?: () => void };
   recipeIngredients?: Array<{ name: string; amount: string }>;
   onSelectionBack?:()=>void;
   onBackToRecipe?:()=>void;
@@ -223,6 +223,7 @@ export default function PizzaParty({onCookBack, cookBackLabel, cookCards, countK
 
       {activeTab === 'bake' && (
         <BakeTab
+          key={`cook:${restoreToken??0}`}
           plannedPizzaCount={numItems} bakeTime={bakeTime}
           selectedPizzas={qtys}
           onTrimPicks={removeExtra}

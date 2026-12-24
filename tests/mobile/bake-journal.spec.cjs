@@ -84,7 +84,7 @@ for(const lang of ['en','fr'])test(`${lang}: journal entry without signing in �
  await expect(sheet.getByText(fr?'Comment s’est passée votre cuisson ?':'How did it turn out?',{exact:true})).toBeVisible();
  await sheet.getByRole('button',{name:fr?'4 sur 5':'4 out of 5',exact:true}).tap();
  await expect(sheet.getByRole('button',{name:fr?'4 sur 5':'4 out of 5',exact:true})).toHaveAttribute('aria-pressed','true');
- await sheet.getByLabel('Notes',{exact:true}).fill('Leopard spots, a little pale underneath');
+ await sheet.getByLabel(/^(Notes for next time|Mes notes pour la prochaine fois)$/).fill('Leopard spots, a little pale underneath');
  await sheet.getByRole('button',{name:fr?'Enregistrer la note':'Save note',exact:true}).tap();
  await expect(sheet.getByRole('status')).toHaveText(fr?'Note enregistrée.':'Note saved.');
  await expect(sheet.getByRole('button',{name:fr?'Ouvrir ma fournée':'Open my bake',exact:true})).toBeVisible();
@@ -95,7 +95,7 @@ for(const lang of ['en','fr'])test(`${lang}: journal entry without signing in �
  await openMyBakes(page,fr);
  await expect(menu.locator(`[data-journal-entry="${first.id}"]`)).toContainText(fr?'Noté 4/5':'Rated 4/5');
  await menu.locator(`[data-journal-entry="${first.id}"]`).tap();
- await expect(sheet.getByLabel('Notes',{exact:true})).toHaveValue('Leopard spots, a little pale underneath');
+ await expect(sheet.getByLabel(/^(Notes for next time|Mes notes pour la prochaine fois)$/)).toHaveValue('Leopard spots, a little pale underneath');
  await expect(sheet.getByRole('button',{name:fr?'4 sur 5':'4 out of 5',exact:true})).toHaveAttribute('aria-pressed','true');
 
  // Delete is immediate, with Undo in My bakes where its card was (round 18, H3); never a confirm.

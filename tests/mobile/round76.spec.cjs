@@ -58,11 +58,11 @@ for(const lang of ['en','fr']){
   await expect(page.locator('[data-bake-rename]')).toHaveAccessibleName(L('Rename this bake','Renommer la fournée'));
   const box=await summary.evaluate(el=>{const r=el.getBoundingClientRect();return r.height;});
   expect(box).toBeGreaterThanOrEqual(44);
-  await expect(page.locator('[data-recipe-guard]')).toHaveText(L('Using a pizza oven? Customize','Un four à pizza\u00a0? Personnaliser'));
+  await expect(page.locator('[data-oven-customize]')).toHaveCount(0); // round 105: the pointer is gone (the oven is said on the bake-time page)
   await expect(page.locator('[data-why-recipe] summary')).toHaveText(L('Why this recipe?','Pourquoi cette recette\u00a0?'));
-  // A tap lands on what it reads: the summary's text, and the pointer's "Customize" under it.
+  // A tap lands on what it reads: the summary's text (round 105: the pointer under it is gone).
   expect(await page.evaluate(()=>{const hit=sel=>{const el=document.querySelector(sel);const r=el.getClientRects()[0];return document.elementFromPoint(r.left+r.width/2,r.top+r.height/2)?.closest('button');};
-   return [hit('[data-summary-edit] span')?.hasAttribute('data-summary-edit'),hit('[data-oven-customize]')?.hasAttribute('data-oven-customize')];})).toEqual([true,true]);
+   return [hit('[data-summary-edit] span')?.hasAttribute('data-summary-edit')];})).toEqual([true]);
   await noOverflow(page);
   await summary.tap();
   await expect(page.getByRole('heading',{level:1,name:L('What would you like to change?','Que souhaitez-vous modifier\u00a0?'),exact:true})).toBeVisible();

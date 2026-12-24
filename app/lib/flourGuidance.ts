@@ -3,7 +3,8 @@ import { canadaReader, shoppingPlace } from '../utils/units';
 
 // Buying guidance for the existing style formulas, not a change to their hydration.
 const recommendations: Record<string, {fr:string;en:string}> = {
-  neapolitan: {fr:'Farine à pizza 00 (type Pizzeria ou équivalent)',en:'00 pizza flour (Pizzeria type or equivalent)'},
+  // Round 107 (Camille, Lyon: "a decision she cannot make"; owner's plan: supermarket T45/T55 works).
+  neapolitan: {fr:'Farine à pizza 00 (ou T45/T55 du supermarché)',en:'00 pizza flour (Pizzeria type or equivalent)'},
   contemporary: {fr:'Farine à pizza 00 ou type 0 de force moyenne (W 250–340, par ex. Caputo Nuvola)',en:'00 or type 0 pizza flour of medium strength (W 250–340, e.g. Caputo Nuvola)'},
   newyork: {fr:'Farine de blé panifiable forte (13 % de protéines ou plus)',en:'Strong bread flour (13% protein or more)'},
   pizza_romana: {fr:'Farine à pizza mi-forte (W250–280)',en:'Medium-strong pizza flour (W250–280)'},

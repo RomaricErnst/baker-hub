@@ -9,7 +9,7 @@ const page=read('app/[locale]/page.tsx'),comp=read('app/components/OnboardingPoi
 
 test('seen store: once per device; round 60 card counts for the bar and the Menu; "all" pre-dismisses',()=>{
   a.deepEqual([...P.readSeenPointers(null,null)],[]);
-  a.deepEqual([...P.readSeenPointers(null,'1')].sort(),['bar','menu']);
+  a.deepEqual([...P.readSeenPointers(null,'1')].sort(),['bar']); // round 108: the Menu's pointer is gone
   a.deepEqual([...P.readSeenPointers('all',null)],P.POINTER_ORDER);
   a.deepEqual([...P.readSeenPointers('["button","bogus"]',null)],['button']);
   a.deepEqual([...P.readSeenPointers('{not json',null)],[]);
@@ -19,9 +19,11 @@ test('seen store: once per device; round 60 card counts for the bar and the Menu
 
 test('queue: one at a time, in order; the Menu after the bar; the button and the strip never together',()=>{
   const none=new Set();
-  a.equal(P.nextPointer({bar:true,menu:true},none),'bar');
-  a.equal(P.nextPointer({menu:true},none),null,'the Menu waits for the bar');
-  a.equal(P.nextPointer({bar:true,menu:true},new Set(['bar'])),'menu');
+  a.equal(P.nextPointer({bar:true},none),'bar');
+  // Round 108: no Menu pointer; one pointer per visit; none over a title or a control.
+  a.deepEqual(P.POINTER_ORDER,['bar','button','strip']);
+  a.match(comp,/if \(shownThisVisit\.current \|\| POINTER_ORDER\.every/);
+  a.match(comp,/if \(coversControl\(next, node\.current\?\.offsetHeight \|\| 64\)\) \{ setPlace\(p => p \? null : p\); return; \}/);
   a.equal(P.nextPointer({button:true,strip:true},none),'button');
   a.equal(P.nextPointer({button:true,strip:true},new Set(['button'])),'strip');
   a.equal(P.nextPointer({strip:true},new Set(['strip'])),null);
@@ -40,7 +42,6 @@ test('placement: below a top control, above a bottom one, inside the screen, arr
 
 test('texts: the owner strings, EN and FR, no glyphs',()=>{
   a.equal(P.POINTER_TEXT.bar.fr,'Touchez pour naviguer dans votre fournée');
-  a.equal(P.POINTER_TEXT.menu.en,'New bake, your bakes, sharing and settings');
   a.equal(P.POINTER_TEXT.button.fr,'Ce bouton suit votre fournée : il vous mène à l’étape du moment');
   a.equal(P.POINTER_TEXT.strip.en,'Where your dough is now — the tick is now');
   for(const t of Object.values(P.POINTER_TEXT))for(const s of [t.en,t.fr])a.doesNotMatch(s,/[↑↗→↓\u{1F300}-\u{1FAFF}]/u);

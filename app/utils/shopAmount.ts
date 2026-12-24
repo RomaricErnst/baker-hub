@@ -10,6 +10,25 @@ export function shopGrams(x: number): number {
   return Math.max(step, Math.ceil(x / step - 1e-9) * step);
 }
 
+import { storedUnits, weightUnits, type UnitSystem } from './units';
+
+// Round 107 (Megan, Columbus: "300 g of mozzarella in a Kroger aisle"): an imperial reader's toppings in ounces, spoons
+// and cups, as the dough lines already are. English only; the grams behind them are unchanged.
+const FRACTIONS = ['', '¼', '½', '¾'];
+const quarters = (q: number) => { const whole = Math.floor(q / 4), frac = FRACTIONS[q % 4]; return whole ? `${whole}${frac ? ` ${frac}` : ''}` : frac; };
+/** Grams as the ounces a shop sells: whole ounces, never less than the pizzas use ("11 oz" for 300 g). */
+export function shopOunces(grams: number): string { return `${Math.max(1, Math.ceil(grams / 28.3495 - 0.05))} oz`; }
+/** Millilitres as spoons (under ¼ cup) or quarter cups ("2 tbsp", "½ cup"). */
+export function shopVolume(ml: number): string {
+  if (ml < 59) {
+    const halves = Math.max(1, Math.ceil(ml / 14.787 * 2 - 0.1)), whole = Math.floor(halves / 2);
+    return `${halves % 2 ? (whole ? `${whole} ½` : '½') : whole} tbsp`;
+  }
+  const q = Math.max(1, Math.ceil(ml / 236.59 * 4 - 0.1));
+  return `${quarters(q)} ${q > 4 ? 'cups' : 'cup'}`;
+}
+const imperialReader = (l: L, units?: UnitSystem) => l === 'en' && weightUnits(units ?? storedUnits()) === 'imperial';
+
 type L = 'en' | 'fr';
 const LABEL: Record<string, Record<L, [string, string]>> = {
   // Round 32 (12): a count says what it counts ("Fresh chilli · 2" had no unit).
@@ -24,9 +43,10 @@ const LABEL: Record<string, Record<L, [string, string]>> = {
 };
 
 /** One topping total as it is bought: "200 g", "About 20 leaves", "A few drizzles", "3 cloves", "1 ½ tbsp". */
-export function shopQty(total: number, unit: string, locale: string): string {
+export function shopQty(total: number, unit: string, locale: string, units?: UnitSystem): string {
   const l: L = locale.startsWith('fr') ? 'fr' : 'en';
   const fr = l === 'fr';
+  if ((unit === 'g' || unit === 'ml') && imperialReader(l, units)) return unit === 'g' ? shopOunces(shopGrams(total)) : shopVolume(shopGrams(total));
   if (unit === 'g' || unit === 'ml') return `${shopGrams(total).toLocaleString(fr ? 'fr-FR' : 'en-US')} ${unit}`;
   if (unit === 'drizzle') return total <= 1 ? (fr ? '1 filet' : '1 drizzle') : (fr ? 'Quelques filets' : 'A few drizzles');
   if (unit === 'leaves') {
@@ -55,8 +75,10 @@ export function toppingOilNote(ml: number, drizzles: number, locale: string): st
 }
 
 /** One pizza's amount (the pizza detail sheet): whole grams and whole counts, never a float, no shop rounding. */
-export function pizzaQty(amount: number, unit: string, locale: string): string {
+export function pizzaQty(amount: number, unit: string, locale: string, units?: UnitSystem): string {
   const l: L = locale.startsWith('fr') ? 'fr' : 'en';
+  if (unit === 'g' && amount >= 10 && imperialReader(l, units)) return `${(amount / 28.3495).toLocaleString('en-US', { maximumFractionDigits: 1 })} oz`;
+  if (unit === 'ml' && imperialReader(l, units)) return shopVolume(amount);
   if (unit === 'g' || unit === 'ml') return `${Math.max(1, Math.round(amount))} ${unit}`;
   if (unit === 'tbsp') return shopQty(amount, unit, locale);
   const n = Math.max(1, Math.round(amount));
@@ -102,6 +124,7 @@ export function growthMark(delta: number, unit: string, locale: string): string 
   }
   const label = LABEL[unit]?.[l];
   if (label) { const n = Math.max(1, Math.round(delta)); return `+${n}${nb}${label[n > 1 ? 1 : 0]}`; }
+  if ((unit === 'g' || unit === 'ml') && imperialReader(l)) return `+${(unit === 'g' ? shopOunces(delta) : shopVolume(delta)).replace(/ /g, nb)}`;
   const shown = Math.round(delta * 10) / 10;
   return `+${shown.toLocaleString(l === 'fr' ? 'fr-FR' : 'en-US')}${nb}${unit}`;
 }

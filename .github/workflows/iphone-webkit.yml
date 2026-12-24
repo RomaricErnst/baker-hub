@@ -41,6 +41,9 @@ jobs:
     timeout-minutes: 85
     strategy:
       fail-fast: false
+      # Round 101 (owner): one macOS runner at a time. Two widths side by side asked for two macOS runners at once and
+      # the second was often cancelled; one after the other, each still has its own timeouts.
+      max-parallel: 1
       matrix:
         width: ${{ fromJSON(needs.scope.outputs.widths) }}
     env:
