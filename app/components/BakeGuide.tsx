@@ -2004,11 +2004,13 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
     if (!clock) return null;
     let mark = clock;
     // Round 110 (2.2): while Home asks "Did you mix the dough?" (`missedMixStep`: the mix late, not recorded, not ticked,
-    // nothing ticked after it and no action or fold due yet) the clock stays on the mix. The bar read "Rising · fold
-    // 7:15pm" for a dough that was not mixed.
+    // nothing ticked after it) the mark stays on the mix: the bar read "Rising · fold 7:15pm" for a dough that was not
+    // mixed. One mark for the bar and the guide's own Now: they are the same value, and a page saying "Now: Fold 1"
+    // under a bar saying "Now: Start Dough" would be two answers. Never a gate: every page stays reachable.
     const folds = (schedule.availabilityActions ?? []).filter(a => a.id.startsWith('fold-'));
     const unmixed = onMixComplete && !folds.some(f => doneFolds.has(f.id)) ? missedMixStep(clockSteps(), now, undefined, folds.map(f => +f.at)) : null;
-    if (unmixed && mark.step !== unmixed.step && stepRefs.current[mark.step]?.dataset.guideAction !== 'true' && stepPhaseOf(mark.step) === 'preparation') mark = { step: unmixed.step, kind: 'now', held: true };
+    // Owner, 24 Dec 2026: until the baker answers, no later step is Now, whatever its kind (a fold, the shaping, the oven).
+    if (unmixed && mark.step !== unmixed.step) mark = { step: unmixed.step, kind: 'now', held: true };
     const { step, kind, held } = mark;
     return { step, kind, held, cooking: stepPhaseOf(step) === 'cooking', started: kind === 'now' || doneSteps.size > 0 || !!mixingMade || !!preparationMade, title: stepRefs.current[step]?.dataset.guideTitle ?? '' };
   })();
