@@ -165,15 +165,15 @@ export function missedStepQuestion(ask: 'poolish' | 'biga' | 'feed' | 'mix', fr:
 /** Round 104 (owner decision): the question stays until the baker answers or the next ACTION is due (a fold included,
  *  `foldTimes`): a wait's time (the rise) no longer ends it, so a baker who has not mixed is not shown "Rising". */
 export function missedMixStep(steps: readonly ClockStep[], now: number, lateMs = 15 * 60000, foldTimes: readonly number[] = []): ClockStep | null {
+  // Round 110 (owner, 24 Dec 2026, replacing round 104's "until answered or the next action is due"): the question stays
+  // until the baker ANSWERS: the mix ticked or recorded, "Not yet" (the rescue card), or any later step ticked or
+  // recorded (the caller adds what the session recorded and a ticked fold). A later step's time, a fold's included, no
+  // longer ends it: a dough that was never mixed is not "Rising", and its first fold is not "Now". Never a gate.
+  // `foldTimes` is kept for callers; it no longer ends the question.
+  void foldTimes;
   const sorted = [...steps].sort((a, b) => a.at - b.at || a.step - b.step);
   const mix = sorted.find(s => s.mix);
   if (!mix || mix.done || now - mix.at <= lateMs) return null;
   if (sorted.some(o => o.done && o.at >= mix.at && o.step !== mix.step)) return null;
-  // Due as the guide reads it (its `dueNowAt`): every shown time is on the quarter-hour grid, so an action planned at
-  // 8:06pm is shown, and due, at 8:00pm. Read on the raw minute, Home still asked about the mix at 8:05pm while the bar
-  // said "fold 1 now" (WebKit CI, round52 levain), and its card opened the mix.
-  const due = (at: number) => at <= now + 60000 || Math.round(at / 900000) * 900000 <= now;
-  if (sorted.some(o => (o.action || o.phase === 'cooking') && o.at > mix.at + 60000 && due(o.at))) return null;
-  if (foldTimes.some(at => at > mix.at + 60000 && due(at))) return null;
   return mix;
 }

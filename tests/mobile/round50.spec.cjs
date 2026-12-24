@@ -1,6 +1,7 @@
 // @ts-check
 const {test,expect}=require('../../.ci-tools/node_modules/@playwright/test');
 const {HOME_RESUME}=require('./home-entry.cjs'); // round 94: the brown card or Continue planning, not Resume →
+const {answerMixFromHome,answerMixInGuide}=require('./answer-mix.cjs'); // round 111: the mix question is answered once, as a baker would (on Home; in the guide where a bake saved before Home knew its mix)
 
 // 7 Dec 2026 round 50 (CLAUDE.md, round 50): the third fresh retest (Toulouse, Chicago, Melbourne). EN/FR, en-US for
 // the Chicago case. Run at 320 and 390.
@@ -33,7 +34,7 @@ async function reopenAt(page,at,fr){
  await page.goto('about:blank');await page.clock.setSystemTime(new Date(at));await page.goto(path);
  const resume=page.locator(HOME_RESUME).first();
  await expect(resume.or(page.locator('.bh-bake-navigator-trigger')).first()).toBeVisible({timeout:15000});
- if(await resume.isVisible().catch(()=>false))await resume.tap();
+ if(await resume.isVisible().catch(()=>false)){await answerMixFromHome(page);await resume.tap();await answerMixInGuide(page);}
  await expect(page.locator('.bh-bake-navigator-trigger').first()).toBeVisible({timeout:15000});
  // Batch B (WebKit CI): give the guide's step a moment to show before going on through the bar; the instant check let
  // the phone's speed decide whether a second entry (the bar's sheet, the due page) followed Home's card.

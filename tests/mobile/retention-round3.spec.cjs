@@ -154,13 +154,15 @@ test.describe('Maya, zero ticks',()=>{
   await install(page,storageFor('maya-1',session()),'2026-11-20T13:20:00Z');
   await reopen(page,'2026-11-20T13:20:00Z');
   await resumeFromHome(page);
-  await expect(bar(page)).toContainText('Now: Shaped dough into the fridge');
-  // Round 102: the card's label and its landing are one step. This bake was saved without its hands-on steps, so home
-  // knows only the mix and asks "Did you mix the dough?": the tap opens Start Dough (it opened the guide's own due step,
-  // another step than the one named). The way back reaches the due page, the shaping and the fridge.
+  // Round 111 (owner decision, 24 Dec 2026): Home asks "Did you mix the dough?" until she answers, and until then the
+  // bar names the mix, never a later step (it read "Now: Shaped dough into the fridge"). Never a gate: she pages on to
+  // the shaping and the fridge with the step buttons and ticks the fridge, a later step, which is an answer.
+  await expect(bar(page)).toContainText('Now: Start Dough');
+  await expect(bar(page)).not.toContainText('Rising');
   await expect(page.locator('[data-direct-title]:visible')).toHaveText('Start Dough');
-  await page.locator('[data-direct-back-to-due]:visible').tap();
+  await expect(page.locator('[data-direct-back-to-due]:visible')).toHaveCount(0);
   const fridge=page.locator('section[data-guide-title="Shaped dough into the fridge"]');
+  for(let i=0;i<8&&!await fridge.isVisible().catch(()=>false);i++){await page.locator('.bh-direct-bar [data-step-next]:visible').tap();await page.waitForTimeout(250);}
   // Round 82: the shaping and the fridge are one page (one kitchen visit); the fridge's own named control.
   await fridge.getByRole('checkbox',{name:'Balls in the fridge',exact:true}).click();
   // 20 Nov 2026 round 6 (owner's decision D2): ticking a later step no longer ticks the mix, the rise and the

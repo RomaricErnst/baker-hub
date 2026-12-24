@@ -6989,6 +6989,7 @@ export default function Home() {
   const currentPlanSnap:PlanSnapshot|null=recipeGenerated&&eatTime&&schedule?{
     steps:[{key:(prefStartTime&&+prefStartTime===+firstRecipeAction?'preferment':+startTime===+firstRecipeAction?'mix':'start'),label:firstRecipeActionLabel??'',at:+firstRecipeAction},...recipePlanSteps.map(step=>({key:step.key,label:step.label,at:+step.at}))],
     bake:+eatTime,yeastG:recipeYeastTotal(recipe),yeastTotal:prefermentType==='poolish'||prefermentType==='biga',fridgeH:schedule.totalColdHours,
+    ...((rec=>rec?.stated&&!rec.started?{statedMix:{from:rec.actualAt,to:rec.actualAt+Math.round((schedule.mixingDurationH??0)*3600000)}}:{})(mixExecution??(execution?.method==='none'?execution:undefined))),
     ...(recipe?.preferment&&(prefermentType==='poolish'||prefermentType==='biga')?(()=>{const d=stageYeastDoses([recipe.preferment.prefYeastGrams,recipe.preferment.finalYeastGrams??0],locale);return {yeastStages:{pref:d.parts[0],final:d.parts[1],name:prefermentType}};})():{})}:null;
   const planSettled=recipeGenerated&&!protocolStale&&!planEdit&&!replanReturn&&!weekdayHost&&!planReplanPending&&!decisionSheet&&['recipe','shopping','protocol','service'].includes(destination);
   // Round 103: the settled plan of an entered amount is the accepted one: its knead and shape are saved with the entry.

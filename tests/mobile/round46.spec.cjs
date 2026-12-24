@@ -1,6 +1,7 @@
 // @ts-check
 const {test,expect}=require('../../.ci-tools/node_modules/@playwright/test');
 const {HOME_RESUME}=require('./home-entry.cjs'); // round 94: the brown card or Continue planning, not Resume →
+const {answerMixFromHome,answerMixInGuide}=require('./answer-mix.cjs'); // round 111: the mix question is answered once, as a baker would (on Home; in the guide where a bake saved before Home knew its mix)
 
 // 6 Dec 2026 round 46 (CLAUDE.md, round 46): the three tested redesigns (A the baker's flours, B Preparation as one
 // progression on the rail, C the bake-day strip) and the five live bugs (D). EN/FR, run at 320 and 390.
@@ -40,7 +41,7 @@ async function reopenAt(page,at,fr){
  const resume=page.locator(HOME_RESUME).first();
  // Round 48: wait for the page to settle on home's Resume or the bake (the bare isVisible check raced a slow load).
  await expect(resume.or(page.locator('.bh-bake-navigator-trigger')).first()).toBeVisible({timeout:15000});
- if(await resume.isVisible().catch(()=>false))await resume.tap();
+ if(await resume.isVisible().catch(()=>false)){await answerMixFromHome(page);await resume.tap();await answerMixInGuide(page);}
  await expect(page.locator('.bh-bake-navigator-trigger').first()).toBeVisible({timeout:15000});
  // Round 104: the guide's step is given a moment to show before going on through the bar: the instant check decided by
  // the phone's speed whether a second entry (the bar's sheet) followed Home's card.

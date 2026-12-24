@@ -90,7 +90,7 @@ test('short lead: Not yet keeps the biga and names the new bake time; nothing ch
  }
 });
 
-for(const locale of ['en','fr'])test(`${locale}: mixing is one completed action; reload preserves it; an unanswered question goes with the clock`,async({page})=>{
+for(const locale of ['en','fr'])test(`${locale}: mixing is one completed action; reload preserves it; an unanswered question stays until it is answered`,async({page})=>{
  const fr=locale==='fr',original=await seed(page,{locale,method:'none',extra:{startTime:NOW-30*60000}});
  const status=page.getByRole('region',{name:fr?'Préparation de la fournée':'Bake preparation'});
  const question=fr?'C’est l’heure de pétrir':'Time to mix the dough';
@@ -107,12 +107,14 @@ for(const locale of ['en','fr'])test(`${locale}: mixing is one completed action;
  expect((await stored(page)).execution).toEqual(mixed);
  await status.getByRole('button',{name:fr?'Annuler la confirmation':'Undo completion',exact:true}).tap();
  await expect.poll(async()=>(await stored(page)).execution).toBeUndefined();
- // Nothing recorded and the clock on a later step (the rise): the question is not left waiting (18 Nov 2026
- // retention round 3, owner's rule A: prompts are optional shortcuts, never gates).
+ // Nothing recorded and the clock on a later step (the rise). Owner's rule of 24 Dec 2026 (rounds 110 and 111), replacing
+ // 18 Nov 2026's "the question goes with the clock": the mix is asked about until the baker answers; the clock never
+ // answers for them, and records nothing.
  await page.clock.setFixedTime(NOW+60*60000);
  await page.reload();
  const again=page.locator(HOME_RESUME).first();if(await again.isVisible())await again.tap();
- await expect(page.getByText(fr?/^(Avez-vous pétri|C’est l’heure de pétrir)/:/^(Have you mixed|Time to mix)/)).toHaveCount(0);
+ await expect(page.getByText(fr?/^(Avez-vous pétri|C’est l’heure de pétrir)/:/^(Have you mixed|Time to mix)/)).toHaveCount(1);
+ expect((await stored(page)).execution).toBeUndefined();
 });
 
 

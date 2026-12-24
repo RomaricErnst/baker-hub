@@ -1,6 +1,7 @@
 // @ts-check
 const {test,expect}=require('../../.ci-tools/node_modules/@playwright/test');
 const {HOME_RESUME}=require('./home-entry.cjs');
+const {answerMixOnStep}=require('./answer-mix.cjs'); // round 111
 const fs=require('node:fs'),path=require('node:path');
 
 // 24 Dec 2026, batch B (CLAUDE.md, rounds 103 and 104).
@@ -175,7 +176,7 @@ for(const lang of ['en','fr']){
   expect(st.eatTime).toBeGreaterThan(before.eatTime);expect(st.eatTime).toBeLessThanOrEqual(SGT('2026-12-22T23:00'));
  });
 
- test(`${lang}: 104 a forgotten fold gets one line; Home asks about the mix until the next action is due`,async({page})=>{
+ test(`${lang}: 104 a forgotten fold gets one line; Home asks about the mix until it is answered`,async({page})=>{
   const f=fixture('r73-neapolitan.json');
   // 8:50pm: the rise has begun on the clock, nothing recorded. The guide saves its own plan, then Home is read.
   await install(page,f,SGT('2026-12-17T20:50'));
@@ -186,12 +187,20 @@ for(const lang of ['en','fr']){
   const card=page.locator('[data-home-primary]').first();
   await expect(card.locator('[data-home-step]')).toHaveText(L('Did you mix the dough?','Avez-vous pétri la pâte\u00a0?'),{timeout:20000});
   await shot(page,`104-home-ask-${lang}`);
-  // 9:16pm: the first fold is due: the next action ends the question.
+  // Round 111 (owner decision, 24 Dec 2026; it read "the next action ends the question"): at 9:16pm the first fold is due
+  // and Home STILL asks: a dough nobody mixed has no fold to do. The bar names the mix, never "Rising"; nothing is
+  // recorded by the clock.
   await page.goto('about:blank');await page.clock.setSystemTime(new Date(SGT('2026-12-17T21:16')));await page.goto(lang==='fr'?'/fr':'/');
-  await expect(card.locator('[data-home-step]')).not.toHaveText(L('Did you mix the dough?','Avez-vous pétri la pâte\u00a0?'),{timeout:20000});
-  await expect(card).toContainText(L('Fold 1','Rabat 1'));
+  await expect(card.locator('[data-home-step]')).toHaveText(L('Did you mix the dough?','Avez-vous pétri la pâte\u00a0?'),{timeout:20000});
+  await expect(card).not.toContainText(L('Fold 1','Rabat 1'));
+  expect((await stored(page)).execution).toBeFalsy();
+  // She answers ("Done at 8:00pm (as planned)"): the clock leads again.
+  await card.tap();
+  await expect(page.locator('.bh-bake-navigator-trigger').first()).not.toContainText(L('Rising','En pousse'));
+  await answerMixOnStep(page);
   // 9:35pm, fold 1 not done, the rise under way: one line on its page.
   await page.goto('about:blank');await page.clock.setSystemTime(new Date(SGT('2026-12-17T21:35')));await page.goto(lang==='fr'?'/fr':'/');
+  await expect(card).toContainText(L('Fold 1','Rabat 1'),{timeout:20000});
   await card.tap();
   const lateFold=page.locator('[data-fold-late]').filter({visible:true});
   await expect(lateFold).toHaveText(L('Skip it, or do it now.','Sautez-le, ou faites-le maintenant.'),{timeout:20000});
@@ -252,6 +261,20 @@ for(const lang of ['en','fr']){
   expect(await step.locator('[data-direct-when]').first().innerText()).toMatch(L(/^Fri 5:15pm · 3 h/,/^ven\. 17h15 · 3 h/));
   await expect(step.locator('[data-step-done] input').first()).toBeChecked();
   await shot(page,`104-move-after-${lang}`);
+  // Round 111: the rest of the balls is a row of its own in All steps, at its time, after the take-out; it opens the
+  // take-out page (where its line is) and is never the Now or the reading row.
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.bh-journey-scrim')).toHaveCount(0,{timeout:20000});
+  await step.locator('[data-all-steps]').tap();
+  const extra=page.locator('[data-all-steps-sheet] [data-sheet-extra]');
+  await expect(extra).toHaveCount(1,{timeout:20000});
+  await expect(extra).toContainText(L(/rest of the balls/,/reste des pâtons/));
+  await expect(extra).not.toHaveAttribute('data-sheet-now',/.*/);
+  expect(await page.evaluate(()=>{const rows=[...document.querySelectorAll('[data-all-steps-sheet] [data-sheet-row]')];const i=rows.findIndex(r=>r.hasAttribute('data-sheet-extra'));return i>0&&rows[i-1].getAttribute('data-sheet-row')===rows[i].getAttribute('data-sheet-row');})).toBe(true);
+  await noOverflow(page);
+  await shot(page,`111-all-steps-rest-${lang}`);
+  await extra.tap();
+  await expect(step.locator('[data-direct-title]').first()).toContainText(L(/out of the fridge/,/Sortir/),{timeout:20000});
  });
  test(`${lang}: 103 an accepted plan with an entered yeast amount stays put when the app is reopened later`,async({page})=>{
   // Custom Neapolitan, 6 × 260 g, 22 °C, spiral, 0.15 % instant typed; bake Sat 16 Jan 7:00pm, Start Dough Fri 4:45pm.

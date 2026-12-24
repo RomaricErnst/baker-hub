@@ -1,5 +1,6 @@
 // @ts-check
 const {test,expect}=require('../../.ci-tools/node_modules/@playwright/test');
+const {answerMixInGuide}=require('./answer-mix.cjs');
 
 // 1 Dec 2026 round 30, EN and FR (times read in Asia/Singapore).
 // 1. Pain au levain, starter on the counter, 20 °C, work 8:30–18:30 + Nights, planned Tue 1 Dec 10:00 for Wed 9 Dec
@@ -42,7 +43,10 @@ async function generate(page,fr,bake,timeout=60000){
  await expect(go).toBeEnabled({timeout:30000});await go.tap();
  await expect.poll(async()=>(await stored(page))?.recipeGenerated,{timeout}).toBe(true);
 }
-async function reopenAt(page,at){await page.clock.setSystemTime(new Date(at));await page.reload();await expect(page.locator('.bh-navigator-band:visible')).toBeVisible();await page.waitForTimeout(800);}
+// Round 111 (owner, 24 Dec 2026): once the mix is late and unrecorded the bar stays on it until she answers; she answers
+// once ("as planned"), and the next arrival follows the clock as these moments expect.
+async function reopenAt(page,at){await page.clock.setSystemTime(new Date(at));await page.reload();await expect(page.locator('.bh-navigator-band:visible')).toBeVisible();await page.waitForTimeout(800);
+ if(await answerMixInGuide(page,{reload:true}))await expect(page.locator('.bh-navigator-band:visible')).toBeVisible();}
 
 for(const lang of ['en','fr']){
  const fr=lang==='fr',L=(en,f)=>fr?f:en;

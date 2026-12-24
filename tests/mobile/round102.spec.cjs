@@ -1,5 +1,6 @@
 // @ts-check
 const {test,expect}=require('../../.ci-tools/node_modules/@playwright/test');
+const {answerMixFromHome}=require('./answer-mix.cjs');
 const fs=require('node:fs'),path=require('node:path');
 const {SGT}=require('./clock.cjs');
 
@@ -108,6 +109,9 @@ for(const lang of ['en','fr']){
   await page.waitForTimeout(400);
   // Fri 5:16pm, a new visit: "Now · Take the dough out of the fridge".
   await visit(page,SGT('2026-12-18T17:16'),lang);
+  // Round 111 (owner, 24 Dec 2026): the mix was never recorded, so Home asks about it first; she answers ("as planned")
+  // and the card names the step the clock is on.
+  await answerMixFromHome(page);
   await tapCard(page,TAKEOUT);
   await expect(page.getByRole('button',{name:L('Dough','Pâte'),exact:true})).toHaveAttribute('aria-pressed','true');
   await shot(page,'3-fillings',lang);

@@ -1,6 +1,7 @@
 // @ts-check
 const {test,expect}=require('../../.ci-tools/node_modules/@playwright/test');
 const {HOME_RESUME}=require('./home-entry.cjs'); // round 94: the brown card or Continue planning, not Resume →
+const {answerMixFromHome,answerMixInGuide}=require('./answer-mix.cjs'); // round 111: the mix question is answered once, as a baker would (on Home; in the guide where a bake saved before Home knew its mix)
 const fs=require('node:fs'),path=require('node:path');
 
 // 19 Dec 2026 round 78 (CLAUDE.md, round 78): Preparation as a direct guide. One step fills the page; "‹ Previous" and
@@ -19,7 +20,7 @@ async function boot(page,{at,lang}){
  await page.goto(lang==='fr'?'/fr':'/');
  const res=page.locator(HOME_RESUME).first();
  await expect(res.or(page.locator('.bh-bake-navigator-trigger')).first()).toBeVisible({timeout:20000});
- if(await res.isVisible().catch(()=>false))await res.tap();
+ if(await res.isVisible().catch(()=>false)){await answerMixFromHome(page);await res.tap();await answerMixInGuide(page);}
  await expect(page.locator('.bh-bake-navigator-trigger').first()).toBeVisible({timeout:20000});
 }
 async function toSection(page,re){await page.locator('.bh-bake-navigator-trigger').first().tap();await page.getByRole('dialog').getByRole('button',{name:re}).first().tap();await page.waitForTimeout(600);}

@@ -75,14 +75,14 @@ test('Home asks about the mix until the next action is due; a forgotten fold get
     { step: 3, at: t + 150 * MIN, action: true, done: false, phase: 'preparation' }];
   assert.equal(G.missedMixStep(steps, t + 70 * MIN).step, 1);                           // the rise (a wait) does not end it
   assert.equal(G.missedMixStep(steps, t + 70 * MIN, undefined, [t + 75 * MIN]).step, 1);
-  assert.equal(G.missedMixStep(steps, t + 75 * MIN, undefined, [t + 75 * MIN]), null);  // a fold due does
-  assert.equal(G.missedMixStep(steps, t + 150 * MIN), null);                            // the next action step does
+  assert.equal(G.missedMixStep(steps, t + 75 * MIN, undefined, [t + 75 * MIN]).step, 1); // round 110 (owner, 24 Dec 2026): until the baker answers; a later step's time no longer ends it (a fold due ended it)
+  assert.equal(G.missedMixStep(steps, t + 150 * MIN).step, 1);                         // nor does the next action step
   // Due on the quarter-hour grid, as the guide and the bar read it: a fold planned at :06 is shown, and due, at :00
   // (round52's levain: Fold 1 at 8:06pm, Home at 8:05pm still asked about the mix and its card opened the mix page).
   assert.equal(G.missedMixStep(steps, t + 59 * MIN, undefined, [t + 66 * MIN]).step, 1);
-  assert.equal(G.missedMixStep(steps, t + 60 * MIN, undefined, [t + 66 * MIN]), null);
-  assert.equal(G.missedMixStep(steps, t + 65 * MIN, undefined, [t + 66 * MIN]), null);
-  assert.equal(G.missedMixStep(steps.map(s => s.step === 3 ? { ...s, at: t + 156 * MIN } : s), t + 150 * MIN), null);
+  assert.equal(G.missedMixStep(steps, t + 60 * MIN, undefined, [t + 66 * MIN]).step, 1);
+  assert.equal(G.missedMixStep(steps, t + 65 * MIN, undefined, [t + 66 * MIN]).step, 1);
+  assert.equal(G.missedMixStep(steps.map(s => s.step === 3 ? { ...s, at: t + 156 * MIN } : s), t + 150 * MIN).step, 1);
   assert.equal(G.missedMixStep(steps.map(s => s.step === 3 ? { ...s, at: t + 156 * MIN } : s), t + 149 * MIN).step, 1);
   assert.equal(G.missedMixStep(steps.map(s => s.step === 2 ? { ...s, done: true } : s), t + 70 * MIN), null); // answered by a later tick
   // Round 110 (1.1): only for a fold still ahead of the last tick (`foldActions`).

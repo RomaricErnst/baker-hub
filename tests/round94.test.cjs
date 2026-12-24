@@ -60,8 +60,8 @@ test('missedMixStep: a mix late by more than 15 min, unticked, while the clock i
  assert.equal(G.missedMixStep(steps,NOW+40*60000).step,1);
  assert.equal(G.missedMixStep(steps,NOW+148*60000).step,1); // due from a minute before its time, as the guide reads it
  assert.equal(G.missedMixStep(steps,NOW+60*60000,undefined,[NOW+75*60000]).step,1);
- assert.equal(G.missedMixStep(steps,NOW+75*60000,undefined,[NOW+75*60000]),null);
- assert.equal(G.missedMixStep(steps,NOW+150*60000),null);
+ assert.equal(G.missedMixStep(steps,NOW+75*60000,undefined,[NOW+75*60000]).step,1); // round 110 (owner, 24 Dec 2026): until the baker answers; a later step's time no longer ends it
+ assert.equal(G.missedMixStep(steps,NOW+150*60000).step,1);
  assert.equal(G.missedMixStep(steps.map(s=>s.step===1?{...s,done:true}:s),NOW+30*60000),null);
  assert.equal(G.missedMixStep(steps.map(s=>s.step===2?{...s,done:true}:s),NOW+30*60000),null);
  assert.equal(G.missedStepQuestion('mix',false),'Did you mix the dough?');
