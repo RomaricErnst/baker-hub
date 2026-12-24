@@ -59,7 +59,9 @@ export default function BakeNavigator({active,fr,onChange,top=0,recipeMeal,shopp
   /** After the recipe: the plan's next step ("Next: Fold 1 · 4:00 pm"), shown in the bar instead of repeating the page title. */
   nextStep?:string|{text:string;short?:string;when?:string;now?:boolean;
     /** Round 44: the bake-day sentence's end that never shortens ("3:30pm", " · now"), and the whole sentence for screen readers. */
-    tail?:string;sr?:string};
+    tail?:string;sr?:string;
+    /** Round 110: a hands-on step whose time has come (shown on every section). */
+    due?:boolean};
   /** My bake in one line while it is the current part: "4 Neapolitan pizzas · Sun 22 Nov, 7:00pm" (the what alone before a bake time). */
   headline?:string;
   /** The bake time is set: a Recipe still to come waits for "Create my recipe", not for the bake time. */
@@ -104,11 +106,15 @@ export default function BakeNavigator({active,fr,onChange,top=0,recipeMeal,shopp
   const stepCount:string|null=null;
   // Setup says how far along the choices are; later parts say what comes next in the plan.
   // The Recipe's own summary card already says what comes next, so its bar names the section alone.
-  const showsNext=!!nextStep&&(section==='protocol'||section==='service')&&!recipeMeal?.active;
+  // Round 110 (2.6): a step that is due now is said on every section ("Recipe · Now: Shape the loaf"): the app can
+  // reopen on the Recipe or My choices, where nothing said a step was due.
+  const inGuide=(section==='protocol'||section==='service')&&!recipeMeal?.active;
+  const dueElsewhere=!inGuide&&typeof nextStep==='object'&&!!nextStep?.due;
+  const showsNext=!!nextStep&&(inGuide||dueElsewhere);
   // The plan's next step keeps its time in view (round 30): the time is its own run after the line, so a long
   // step title is what ends in an ellipsis, never the time ("Ensuite : Pétrir la pât…" lost 17h00 at 320 px).
   const next=showsNext&&nextStep?(typeof nextStep==='string'?{text:nextStep}:nextStep):null;
-  const barDetail:ReactNode=stepLabel?(stepCount?`${stepLabel} · ${stepCount}`:stepLabel):next?.sr?<span aria-hidden="true">{next.text}</span>:next?(next.short&&next.short!==next.text
+  const barDetail:ReactNode=stepLabel&&!dueElsewhere?(stepCount?`${stepLabel} · ${stepCount}`:stepLabel):next?.sr?<span aria-hidden="true">{next.text}</span>:next?(next.short&&next.short!==next.text
     // The full name stays the accessible text (and shows on wide screens); a phone shows the short one.
     ?<><span className="bh-bar-full">{next.text}</span><span aria-hidden="true" className="bh-bar-short">{next.short}</span></>:next.text):contextLabel;
 

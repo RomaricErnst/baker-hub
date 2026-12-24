@@ -110,7 +110,11 @@ test('A6/A7: a baked, unrated bake is rated from My bakes, named as its Recipe; 
  await reopen(page,'2026-11-22T05:00:00Z');
  await expect(page.locator('[data-home-primary]')).toBeVisible();
  await expect(page.locator('[data-live-rate]')).toHaveCount(0);
- await expect(page.locator('[data-home-row="rate"]')).toHaveCount(0);
+ // Round 110 (3.1, spec: "a finished, unrated bake stays on Home for 72 h"): with another bake under way, Saturday's
+ // unrated bake keeps one way to its rating on Home, "My bakes · Rate your last bake" (it had none); still no
+ // "<name> · Rate" row (round 94's design).
+ await expect(page.locator('[data-home-row="rate"]')).toHaveCount(1);
+ await expect(page.locator('[data-home-row="rate"]')).toHaveAccessibleName('My bakes · Rate your last bake');
  await shot(page,'a7-rate-row');
  await page.getByRole('button',{name:'Menu',exact:true}).tap();await page.getByRole('button',{name:'My bakes',exact:true}).tap();
  await page.locator('#bakerhub-menu [data-journal-entry="maya-sat"]').tap();

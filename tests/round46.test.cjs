@@ -142,5 +142,5 @@ test('D2/D5: no "Start preparation →" mid-bake in Preparation; the bar button 
 });
 test('D3/D4: a wait is never "now" on the bar (where the dough is, then the next thing to do); a wait has no Step done', () => {
   assert.match(page, /const barWait = !!guideClock&&guideClock\.kind==='now'&&guideClock\.action===false&&!!guideClock\.nextAction;/);
-  assert.match(page, /if\(barLineModel&&barWait&&barNowLine\)return \{text:barNowLine\.text,tail:barNowLine\.time\?' '\+barNowLine\.time:'',sr:barNowLine\.full,now:true\};/);
+  assert.match(page, /if\(barLineModel&&barWait&&barNowLine\)return \{text:barNowLine\.text,tail:barNowLine\.time\?' '\+barNowLine\.time:'',sr:barNowLine\.full,now:true,due:!!barNowLine\.due\};/ /* round 110 (2.6): a due step is said on every section */);
 });

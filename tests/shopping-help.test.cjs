@@ -21,7 +21,7 @@ test('alternatives deduplicate and dedicated help explicitly leaves shopping lis
  const item={...base,goodEnough:alternative,compromise:alternative,localSwap:{france:{name:{en:'Fresh cheese',fr:'Fromage frais'}}},whereToFind:{france:{shops:['Market'],online:['Delivery'],links:[{label:'Shop',url:'https://example.com'}]}}};
  const original=JSON.stringify(item);
  assert.equal(ingredientHelpData(item,'france','en').alternatives.length,2);
- assert.equal(ingredientHelpData(item,'france','en').label,'Alternatives');
+ assert.equal(ingredientHelpData(item,'france','en').label,'Where to find it'); // round 110 (4): one name for the link (it read "Alternatives" on some rows of the same list)
  const html=renderToStaticMarkup(React.createElement(IngredientShoppingHelp,{item,location:'france',locale:'en',onLocationChange(){},onBack(){}}));
  assert.ok(html.includes('Suggestions only — your shopping list stays unchanged.'));
  assert.ok(html.includes('Where to look'));assert.ok(html.includes('Back to Shopping list'));assert.ok(html.includes('https://example.com'));

@@ -64,7 +64,7 @@ test('4: a rated or ticked bake is over on home; the last step leads to the rati
   a.match(read('app/lib/localJournal.ts'),/export function journalBakeFinished\(entry: JournalEntry\): boolean \{\n  if \(entry\.session\?\.bakedDone \|\| entry\.rating != null\) return true;/);
   a.match(page,/\(!!pendingJournal && journalBakeFinished\(pendingJournal\)\)/);
   // Round 94: the single card that said "rated 4/5" is gone; a rated last bake leaves "Bake again" alone on home.
-  a.match(read('app/lib/localJournal.ts'),/const rateLast = !!last && last\.rating == null/);
+  a.match(read('app/lib/localJournal.ts'),/const rateLast = !!rate && \(!!primary \|\| rate === last\);/); // round 110 (3.1): the most recent unrated finished bake, also with a bake under way
   a.match(guide,/data-guide-rate/);
   a.match(guide,/'Noter cette fournée' : 'Rate this bake'/);
   a.equal((page.match(/onRate=\{\(\)=>setJournalRequest\(v=>v\+1\)\}/g)||[]).length,2);

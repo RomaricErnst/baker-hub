@@ -86,7 +86,8 @@ test('6: Bake again takes the usual oven only when last time\'s oven was assumed
 
 test('7: the pizza cards page offers the rating in its bar once every pick is baked or the bake time has passed',()=>{
  const tab=read('app/components/pizzaParty/BakeTab.tsx');
- assert.match(tab,/const rateOffered = !!onRate && !!onBack && \(bakeTimePassed \|\| \(allSelectedDone && !bakedEarly\)\);/);
+ // Round 110 (3.2): with pizzas chosen, once the last is baked (or the bake is two hours past); not from the bake time on.
+ assert.match(tab,/const rateOffered = !!onRate && !!onBack && \(bakeOver \|\| \(allSelectedDone && !bakedEarly\)\);/);
  assert.match(tab,/oneLineCta\(l === 'fr' \? 'Noter cette fournée' : 'Rate this bake'\)/);
  const guide=read('app/components/BakeGuide.tsx');
  assert.match(guide,/oneLineCta\(fr \? 'Noter cette fournée' : 'Rate this bake'\)/,'the bread path\'s own words');

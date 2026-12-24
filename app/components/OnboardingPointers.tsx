@@ -37,13 +37,17 @@ function coversControl(place: PointerPlace, height: number): boolean {
     return r.left < box.right && r.right > box.left && r.top < box.bottom && r.bottom > box.top;
   });
 }
+const ASKING_CARD = '.bh-start-status, [data-rescue], [data-late-done]';
 const inView = (r: Rect) => r.width > 0 && r.top >= 0 && r.top + r.height <= window.innerHeight;
 function pageBusy(keyboardOpen: boolean) {
   if (keyboardOpen) return true;
   const vv = window.visualViewport; if (vv && vv.height < window.innerHeight - 120) return true;
   const a = document.activeElement as HTMLElement | null;
   if (a && (a.tagName === 'TEXTAREA' || a.tagName === 'SELECT' || (a.tagName === 'INPUT' && !['checkbox', 'radio', 'button', 'submit'].includes((a as HTMLInputElement).type)) || a.isContentEditable)) return true;
-  return Array.from(document.querySelectorAll('[role="dialog"], [role="alertdialog"], [aria-modal="true"]')).some(visible);
+  if (Array.from(document.querySelectorAll('[role="dialog"], [role="alertdialog"], [aria-modal="true"]')).some(visible)) return true;
+  // Round 110 (1.4): nor while a card that asks or offers something is on screen (the late-step question, the rescue
+  // card: its first sentence is plain text, so `coversControl` let the callout lie over it).
+  return Array.from(document.querySelectorAll(ASKING_CARD)).some(el => { if (!visible(el)) return false; const r = el.getBoundingClientRect(); return r.bottom > 0 && r.top < window.innerHeight; });
 }
 
 export default function OnboardingPointers({ fr, keyboardOpen, wanted }: { fr: boolean; keyboardOpen: boolean; wanted: Partial<Record<PointerId, boolean>> }) {

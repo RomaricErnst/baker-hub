@@ -258,6 +258,10 @@ for(const [lang,locale] of LANGS) test.describe(lang,()=>{
     const bake=await reopen(page,AT_BAKE,lang);
     await enter(bake);await cards(bake);
     await bakeOne(bake,fr);
+    // Round 110 (3.2): with pizzas chosen the rating is offered once the last one is marked baked (it was the screen's
+    // brown button from the bake time on, with one of two baked).
+    await expect(bake.locator('[data-guide-rate]:visible')).toHaveCount(0);
+    await bakeOne(bake,fr,1);
     const rate=bake.locator('.bh-bottom-actions:visible [data-guide-rate], [data-guide-rate]:visible').first();
     await expect(rate).toBeVisible();
     await expect(rate).toHaveAccessibleName(fr?'Noter cette fournée →':'Rate this bake →');

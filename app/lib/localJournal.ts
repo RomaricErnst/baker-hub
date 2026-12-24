@@ -259,6 +259,8 @@ export interface LiveJournalBake {
   current: boolean;
   /** Baked and not rated yet: the row offers the rating (20 Nov 2026 round 6). */
   rate?: boolean;
+  /** Round 110 (3.1): the dough exists (something recorded or ticked, or a step's time has come): it keeps a row on Home. */
+  started?: boolean;
   /** Other bakes whose starter step this row is too: one jar, two bakes (round 8, S6; mergeSharedJarRows). */
   jarWith?: JournalEntry[];
   /** Round 77 (B): the row asks about a missed step the plan depends on ("Did you make the poolish? ›"); round 94: a
@@ -280,7 +282,10 @@ export const RATE_ROW_MS = 72 * 3600000;
 /** The guide's own steps for a bake (titles in the language it was last shown in, times, ticks), saved by
  *  the guide under the bake's journal id. */
 /** Round 94: a fold page of the guide, as saved with its plan (`folds`): its id, time and title. */
-export interface SnapshotFold { id: string; at: number; title: string }
+/** `until` (round 110): a hands-on moment that ends at a time of its own (`MIX_ADD_ID`), never a fold to tick. */
+export interface SnapshotFold { id: string; at: number; title: string; until?: number }
+/** Round 110 (1.8): the starter (or yeast) and salt going into a dough whose mix card was ticked during its autolyse. */
+export const MIX_ADD_ID = 'mix-add';
 export function guidePlanSnapshot(id: string, locale?: string): { locale: string; steps: (ClockStep & { title: string; page?: string })[]; folds?: SnapshotFold[] } | null {
   const read = (suffix: string): { locale: string; steps: (ClockStep & { title: string; page?: string })[]; folds?: SnapshotFold[] } | null => {
     try {
@@ -333,7 +338,8 @@ function homeFolds(entry: JournalEntry, plan: { steps: readonly ClockStep[]; fol
   let done: unknown = [];
   try { done = JSON.parse(storage()?.getItem('bh_guide_done_v2:' + JSON.stringify({ bake: entry.id }) + ':folds') ?? '[]'); } catch {}
   const ticked = new Set(Array.isArray(done) ? done.filter((f): f is string => typeof f === 'string') : []);
-  const lastTick = Math.max(0, ...plan.steps.filter(step => step.done).map(step => step.at));
+  // Round 110 (1.1): a ticked fold counts as a tick: folds planned before it are behind the baker, as in the guide.
+  const lastTick = Math.max(0, ...plan.steps.filter(step => step.done).map(step => step.at), ...folds.filter(f => ticked.has(f.id)).map(f => f.at));
   return folds.filter(f => !ticked.has(f.id) && f.at > lastTick).sort((a, b) => a.at - b.at);
 }
 
@@ -351,7 +357,7 @@ export function homeTarget(entry: JournalEntry, plan: { steps: readonly (ClockSt
   const asked = row?.asks ? steps.find(s => s.step === row.step) : undefined;
   if (asked) return { at: asked.at, label: name(asked), current: true, ask: row!.asks };
   // Round 104: asked until answered or the next action is due, a fold included; a ticked fold is an answer.
-  const pendingFolds = homeFolds(entry, plan, locale), plannedFolds = plan.folds?.length ?? pendingFolds.length;
+  const pendingFolds = homeFolds(entry, plan, locale).filter(f => f.until === undefined || now < f.until), plannedFolds = plan.folds?.length ?? pendingFolds.length;
   const mix = mixRecorded(entry.session) || pendingFolds.length < plannedFolds ? null : missedMixStep(steps, now, undefined, pendingFolds.map(f => f.at));
   const mixStep = mix ? steps.find(s => s.step === mix.step) : undefined;
   if (mixStep) return { at: mixStep.at, label: name(mixStep), current: true, ask: 'mix' };
@@ -361,7 +367,7 @@ export function homeTarget(entry: JournalEntry, plan: { steps: readonly (ClockSt
   const marked = mark ? steps.find(s => s.step === mark.step) : undefined;
   if (mark?.kind === 'now' && marked && isAction(marked) && !marked.done && marked.at <= now) return { at: marked.at, label: name(marked), current: true };
   const actionTimes = steps.filter(s => s.action).map(s => s.at);
-  const dueFold = folds.find(f => f.at <= now && foldStillDue(f.at, now, folds.map(x => x.at), actionTimes, 60 * 60000));
+  const dueFold = folds.find(f => f.at <= now && (f.until !== undefined || foldStillDue(f.at, now, folds.map(x => x.at), actionTimes, 60 * 60000)));
   if (dueFold) return { at: dueFold.at, label: dueFold.title, current: true };
   const lastTick = Math.max(0, ...steps.filter(s => s.done).map(s => s.at));
   const next = steps.filter(s => isAction(s) && !s.done && s.at > now && s.at >= lastTick).sort((a, b) => a.at - b.at || a.step - b.step)[0];
@@ -462,7 +468,7 @@ export function liveBakeRows(entries: JournalEntry[], now = Date.now(), locale?:
     }
     if (!journalBakeInProgress(entry, now)) continue;
     // Round 94: the card's step and its tap are one answer (`homeTarget`).
-    if (target) { rows.push({ entry, at: target.at, label: target.label, current: target.current, ...(target.ask ? { ask: target.ask } : {}) }); continue; }
+    if (target) { rows.push({ entry, at: target.at, label: target.label, current: target.current, ...(target.ask ? { ask: target.ask } : {}), ...(journalBakeStarted(entry, now) ? { started: true } : {}) }); continue; }
     if (plan) continue;
     // A bake saved without the guide's steps: its plan read as the guide lists it (`sessionClockPlan`), the same answer.
     const derived = locale ? sessionClockPlan(entry, locale, now) : null;
@@ -648,6 +654,9 @@ export interface HomeLayout {
   again: JournalEntry | null;
   /** After the bake: the last bake is still to rate ("My bakes · Rate your last bake"). */
   rateLast: boolean;
+  /** Round 110 (3.1): the bake that row rates: the most recent finished, unrated bake (RATE_ROW_MS), also while another
+   *  bake is under way (then there is no `again`). */
+  rate: JournalEntry | null;
   /** After the bake: a plain "My bakes" row adds something (an older bake to find). */
   myBakes: boolean;
   /** The draft (setup not finished) is shown: "Continue planning". */
@@ -664,10 +673,15 @@ export function homeLayout(input: { rows: LiveJournalBake[]; over: JournalEntry[
   const active = input.rows.filter(row => !row.rate).slice()
     .sort((a, b) => Number(!!b.ask) - Number(!!a.ask) || a.at - b.at || (a.entry.eatTime ?? 0) - (b.entry.eatTime ?? 0));
   const primary = active[0] ?? null;
-  const soon = active.slice(1).filter(row => !!row.ask || row.current || row.at <= now + HOME_SOON_MS);
+  // Round 110 (3.1): a bake whose dough exists keeps its row whatever the hour of its next step (a shaped loaf in the
+  // fridge overnight was "1 more scheduled").
+  const soon = active.slice(1).filter(row => !!row.ask || row.current || row.at <= now + HOME_SOON_MS || !!row.started);
   const more = active.length - (primary ? 1 : 0) - soon.length;
   const last = primary ? null : input.over.slice().sort((a, b) => (b.eatTime ?? 0) - (a.eatTime ?? 0))[0] ?? null;
-  const rateLast = !!last && last.rating == null && last.eatTime != null && now - last.eatTime < RATE_ROW_MS;
+  // Round 110 (3.1): the rating is offered for the most recent finished bake still unrated, with or without a bake under
+  // way (with one, a finished bake had no way to its rating on Home).
+  const rate = input.over.filter(e => e.rating == null && e.eatTime != null && now - e.eatTime < RATE_ROW_MS).sort((a, b) => (b.eatTime ?? 0) - (a.eatTime ?? 0))[0] ?? null;
+  const rateLast = !!rate && (!!primary || rate === last);
   const myBakes = !!last && !rateLast && (input.journalSize ?? input.over.length) > 1;
-  return { primary, soon, more, again: last, rateLast, myBakes, draft: input.draft };
+  return { primary, soon, more, again: last, rateLast, rate: rateLast ? rate : null, myBakes, draft: input.draft };
 }

@@ -4,7 +4,7 @@ import {useLocale} from 'next-intl';
 import {markPageBack} from '../lib/pageBack';
 import {FLOUR_DB,FLOUR_PHOTO_PROVENANCE,publishedW,migrateFlourBlend,type FlourEntry} from '@/lib/flourDatabase';
 import {FLOUR_DATA,ALL_STYLES,type FlourKey,type FlourBlend,type WSource} from '../data';
-import {percentRange,formatPercent,shoppingPlace} from '../utils/units';
+import {percentRange,formatPercent,shoppingPlace,usEnglish} from '../utils/units';
 import FitLine from './FitLine';
 import {type DurationChip,type DurationAsk,durationEvidence,durationBadge,durationGroupTitle,durationNoMatch,durationShowAll,durationChipLabel,durationDetailLines} from '../utils/durationEvidence';
 
@@ -141,7 +141,10 @@ export function flourWaterField(f:FlourEntry):string|null{
  return null;
 }
 function SourceNote({src,fr}:{src:FigureSource;fr:boolean}){
- return <span data-figure-source={src.kind} style={{display:'block',fontSize:13,color:'var(--smoke)'}}>{src.label}{src.site?<>{src.label?' · ':''}{src.url?<a href={src.url} target="_blank" rel="noreferrer" style={{color:'inherit'}}>{src.site}</a>:src.site}</>:null}{src.checked?(fr?`, vérifié ${src.checked}`:`, checked ${src.checked}`):''}</span>;
+ // Round 110 (1.7): a figure whose site is not named (a seller's file host) still names its source: the link reads
+ // "Source" (the line began ", checked Dec 2026").
+ const name=src.site??(src.url?'Source':undefined);
+ return <span data-figure-source={src.kind} style={{display:'block',fontSize:13,color:'var(--smoke)'}}>{src.label}{name?<>{src.label?' · ':''}{src.url?<a href={src.url} target="_blank" rel="noreferrer" style={{color:'inherit'}}>{name}</a>:name}</>:null}{src.checked?(src.label||name?(fr?`, vérifié ${src.checked}`:`, checked ${src.checked}`):(fr?`Vérifié ${src.checked}`:`Checked ${src.checked}`)):''}</span>;
 }
 /** Round 46 (A): the W the catalogue reads for the rise bands (a published range's middle, else the W shown). */
 export function catalogueW(f:FlourEntry):number|null{return f.wRange?Math.round((f.wRange[0]+f.wRange[1])/2):f.w??null;}
@@ -265,7 +268,7 @@ export default function FlourCatalogueBrowser({onChoose,onChooseW,recommendedIds
  </>;
  // Round 86 (D): the list's heading. Before any selection it names the style (so no card repeats "Fits this style");
  // beside a selected bag it reads "Other popular flours"; a search or a filter counts its results.
- const suggestionsTitle=blendMode&&recommendedIds.length>0&&limit<=4?'Suggestions':limit>firstLimit&&!active?(fr?'Catalogue':'Catalogue'):(selId||hasSelection)?(fr?'Autres farines courantes':'Other popular flours'):(fr?`Choix courants${styleLabel?' · '+styleLabel:' pour ce style'}`:`Common choices${styleLabel?' · '+styleLabel:' for this style'}`);
+ const suggestionsTitle=blendMode&&recommendedIds.length>0&&limit<=4?'Suggestions':limit>firstLimit&&!active?(fr?'Catalogue':usEnglish('Catalogue','en')):(selId||hasSelection)?(fr?'Autres farines courantes':'Other popular flours'):(fr?`Choix courants${styleLabel?' · '+styleLabel:' pour ce style'}`:`Common choices${styleLabel?' · '+styleLabel:' for this style'}`);
  const headingNamesStyle=!active&&!selId&&!hasSelection&&!!styleLabel&&!(blendMode&&recommendedIds.length>0&&limit<=4)&&limit<=firstLimit;
  const found=filtered.length+savedFound.length;
  const listTitle=noGluten?(fr?'Sans gluten':'Gluten-free'):active?`${found} ${found===1?(fr?'résultat':'result'):(fr?'résultats':'results')}`:suggestionsTitle;

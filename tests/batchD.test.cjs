@@ -83,6 +83,9 @@ test('D: balls that wait: until when they stay good, and a staggered take-out wh
   const party=R.waitingBalls({exit,bake,bakeEnd:bake+(100/60)*H,maxH});
   a.equal(party.staggerMin,45);
   a.equal(R.waitingBallsLine(party,bake+(100/60)*H,clock,dur,false),'Your last pizza bakes around 21:10: take half the balls out now, the rest 45 min later.');
+  // Round 110 (3.4): the guide gives the take-out's time, and the line names the rest by its clock time.
+  a.equal(R.waitingBallsLine(party,bake+(100/60)*H,clock,dur,false,bake-2*H),`Your last pizza bakes around 21:10: take half the balls out, the rest at ${clock(new Date(bake-2*H+45*60000))}.`);
+  a.equal(R.ballsRestAt(bake-2*H,45),bake-2*H+45*60000);
   a.match(R.waitingBallsLine(party,bake+(100/60)*H,clock,dur,true),/^Dernière pizza vers 21:10\u00a0: sortez la moitié des pâtons maintenant, le reste 45 min plus tard\.$/);
   // With the stagger the last ball is out the time out plus half the bake: inside the limit here.
   a.ok(2.25+100/60/2<=maxH);

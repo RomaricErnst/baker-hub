@@ -47,11 +47,23 @@ async function sectionsReachable(page,fr=false){
 // Round 104 (owner decision): Home asks about a mix never recorded until the next action is due, so during the first rise
 // the card opens Start Dough, whose page asks once ("Have you mixed the dough?"); `mixAsked` marks that moment. It is a
 // question, never a gate: the sections stay reachable and nothing is ticked for her.
-async function noPrompts(page,mixAsked=false){
+// Round 110 (2.2): while Home asks about the mix the bar stays on it and never says "Rising" for a dough not mixed
+// (`mixAsked`: bar "Now: Start Dough", the mix page asks once, every section reachable). `answerMix` gives the one
+// answer ("Done at … (as planned)"); from there the clock drives the bar as before, with no other tick (`answered`: the
+// mix alone reads as done).
+async function noPrompts(page,mixAsked=false,answered=false){
  // Nothing asks before letting her continue: no unanswered question, no held line, nothing ticked for her.
  await expect(page.getByText(/^(Have you mixed the dough\?|Have you made the|Avez-vous)/)).toHaveCount(mixAsked?1:0);
- await expect(page.locator('[data-held-step]')).toHaveCount(0);
- await expect(page.locator('section[data-guide-done="true"]')).toHaveCount(0);
+ // After her answer (a tick), an unticked action step holds Now with its quiet "Done?" line (the tick rule).
+ if(!answered){await expect(page.locator('[data-held-step]')).toHaveCount(0);await expect(page.locator('section[data-guide-done="true"]')).toHaveCount(0);}
+}
+async function answerMix(page,text){
+ await expect(bar(page)).toContainText('Now: Start Dough',{timeout:20000});
+ await expect(bar(page)).not.toContainText('Rising');
+ await noPrompts(page,true);
+ await sectionsReachable(page);
+ await page.locator('[data-late-planned]').filter({visible:true}).first().tap();
+ await expect(bar(page)).toContainText(text,{timeout:20000});
 }
 
 test.describe('Maya, zero ticks',()=>{
@@ -93,12 +105,14 @@ test.describe('Maya, zero ticks',()=>{
   // Round 76: opened from the Recipe (here through the menu), Preparation goes back to the Recipe; else to the Shopping list.
   await expect(page.getByRole('button',{name:/^Back to (Recipe|Shopping list)$/}).first()).toBeVisible();
   await shot(page,'maya-thu-preparation');
+  let mixAnswered=false;
   for(const [at,section,text] of moments){
    await reopen(page,at);
    await resumeFromHome(page);
    await expect(page.locator('.bh-navigator-current')).toContainText(section);
+   if(at==='2026-11-20T10:50:00Z'){await answerMix(page,text);mixAnswered=true;continue;}
    await expect(bar(page)).toContainText(text,{timeout:20000});
-   await noPrompts(page,at==='2026-11-20T10:50:00Z');
+   await noPrompts(page,false,mixAnswered);
    await sectionsReachable(page);
    await shot(page,'maya-'+at.slice(5,16).replace(/[:T]/g,''));
   }
@@ -112,7 +126,8 @@ test.describe('Maya, zero ticks',()=>{
   await page.getByRole('navigation',{name:'Your bake',exact:true}).getByRole('button').filter({has:page.getByText('Preparation',{exact:true})}).tap();
   await expect(page.getByRole('button',{name:'Baking & serving →',exact:true})).toBeVisible();
   expect((await stored(page)).mixExecution).toBeUndefined();
-  expect((await stored(page)).execution).toBeUndefined();
+  // Round 110 (2.2): her one answer about the mix ("as planned") is the only record; the clock recorded nothing.
+  {const ex=(await stored(page)).execution;expect(ex?.method).toBe('none');expect(ex?.stated).toBeFalsy();}
   // Hours after the bake, reopening asks how it went (the sheet), not a gate on the guide.
   await reopen(page,'2026-11-21T14:00:00Z');
   await expect(page.getByRole('dialog',{name:'Bake journal entry'}).getByText('How did it turn out?')).toBeVisible();
@@ -176,6 +191,7 @@ test.describe('a loaf, zero ticks and one tick',()=>{
  test('zero ticks: the bar follows the clock to the oven',async({page})=>{
   test.setTimeout(180000);
   await install(page,storageFor('loaf-1',loaf()),'2026-11-21T06:00:00Z');
+  let mixAnswered=false;
   for(const [at,section,text] of [
    ['2026-11-21T07:10:00Z','Preparation','Now: Start Dough'],
    ['2026-11-21T08:00:00Z','Preparation','Rising · '], // round 46 (D3)
@@ -184,15 +200,18 @@ test.describe('a loaf, zero ticks and one tick',()=>{
    ['2026-11-21T10:20:00Z','Preparation','Now: Divide and shape'],
    // Round 94 (owner review of #234): during the final rise the card names the next action, the preheat at 11:15, and
    // opens that step in Baking & serving (a wait is never a destination; the bar still says where the dough is).
-   ['2026-11-21T10:50:00Z','Baking & serving','Rising · '], // round 46 (D3)
+   // Round 110 (2.2): the mix was answered at 8:00, which counts as a tick: the unticked shaping then holds Now until the
+   // preheat's time (the tick rule of retention round 3); it read "Rising" in Baking & serving for a zero-tick baker.
+   ['2026-11-21T10:50:00Z','Preparation','Now: Divide and shape'],
    ['2026-11-21T11:20:00Z','Baking & serving','Now: Preheat the oven'],
    ['2026-11-21T12:05:00Z','Baking & serving','Now: Bake'],
   ]){
    await reopen(page,at);
    await resumeFromHome(page);
    await expect(page.locator('.bh-navigator-current')).toContainText(section);
+   if(at==='2026-11-21T08:00:00Z'){await answerMix(page,text);mixAnswered=true;continue;}
    await expect(bar(page)).toContainText(text,{timeout:20000});
-   await noPrompts(page,at==='2026-11-21T08:00:00Z');
+   await noPrompts(page,false,mixAnswered);
    await sectionsReachable(page);
    await shot(page,'loaf-'+at.slice(11,16).replace(':',''));
   }

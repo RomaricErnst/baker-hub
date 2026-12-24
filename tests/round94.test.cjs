@@ -28,7 +28,11 @@ test('homeLayout: the most urgent bake is the card, late key steps first, then b
 test('homeLayout: rule B, one bake is the card and nothing else',()=>{
  const home=J.homeLayout({rows:[row('one',NOW+40*H)],over:[entry('old',{},NOW-50*H)],draft:false,now:NOW});
  assert.equal(home.primary.entry.id,'one');assert.deepEqual(home.soon,[]);assert.equal(home.more,0);
- assert.equal(home.again,null);assert.equal(home.rateLast,false);assert.equal(home.myBakes,false);
+ // Round 110 (3.1, spec: "a finished, unrated bake stays on Home for 72 h"): the earlier bake, unrated 50 h ago, keeps
+ // its way to the rating beside the card (it had none while another bake was under way); rated or older, nothing.
+ assert.equal(home.again,null);assert.equal(home.rateLast,true);assert.equal(home.rate.id,'old');assert.equal(home.myBakes,false);
+ const quiet=J.homeLayout({rows:[row('one',NOW+40*H)],over:[{...entry('old',{},NOW-50*H),rating:4},entry('older',{},NOW-80*H)],draft:false,now:NOW});
+ assert.equal(quiet.rateLast,false);assert.equal(quiet.rate,null);assert.deepEqual(quiet.soon,[]);
 });
 test('homeLayout: after the bake, Bake again the last bake; "Rate your last bake" only while it is unrated (72 h)',()=>{
  const last=entry('last',{},NOW-14*H),older=entry('older',{},NOW-40*H);
@@ -40,9 +44,12 @@ test('homeLayout: after the bake, Bake again the last bake; "Rate your last bake
  assert.equal(home.rateLast,false);assert.equal(home.myBakes,false); // the row would add nothing
  home=J.homeLayout({rows:[],over:[{...last,eatTime:NOW-80*H}],draft:false,journalSize:1,now:NOW});
  assert.equal(home.rateLast,false);
- // With upcoming work there is no Bake again and no rating prompt.
+ // With upcoming work there is no Bake again; round 110 (3.1): the rating prompt stays (the finished bake left Home).
  home=J.homeLayout({rows:[row('next',NOW+3*H)],over:[last],draft:true,now:NOW});
- assert.equal(home.again,null);assert.equal(home.rateLast,false);
+ assert.equal(home.again,null);assert.equal(home.rateLast,true);assert.equal(home.rate.id,'last');
+ // Round 110 (3.1): a bake whose dough exists keeps its row beyond 12 h; a plan not started is "more scheduled".
+ home=J.homeLayout({rows:[row('a',NOW+H),{...row('loaf',NOW+18*H),started:true},row('plan',NOW+18*H)],over:[],draft:false,now:NOW});
+ assert.deepEqual([home.soon.map(r=>r.entry.id),home.more],[['loaf'],1]);
 });
 test('missedMixStep: a mix late by more than 15 min, unticked, while the clock is still on it',()=>{
  const steps=[{step:1,at:NOW,mix:true,action:true,done:false,phase:'preparation'},{step:2,at:NOW+40*60000,action:false,done:false,phase:'preparation'},{step:3,at:NOW+150*60000,action:true,done:false,phase:'preparation'}];

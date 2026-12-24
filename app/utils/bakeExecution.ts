@@ -39,6 +39,8 @@ export interface BakeExecution {
 }
 /** Round 104: a mix the baker said they are starting is under way, not done, for the mix's own length; a tick ends it
  * sooner (the page clears `started`). After that length the record reads as any recorded mix. */
+/** Round 110 (1.2): how long a poolish or biga the baker said they are starting reads as under way (weigh, stir, cover). */
+export const PREF_STARTED_MS = 15 * 60_000;
 export function mixStartedOnly(record: { actualAt: number; started?: boolean } | undefined | null, mixLeadMs: number, now: number): boolean {
   return !!record && record.started === true && now < record.actualAt + Math.max(mixLeadMs, 5 * 60_000);
 }

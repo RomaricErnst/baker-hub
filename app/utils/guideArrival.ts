@@ -31,6 +31,8 @@ export interface GuideArrival {
   step?: number;
   /** The control named Start Dough ("Start now"). */
   mix?: boolean;
+  /** Round 110: the control named the preferment's own step ("Start now" on a late poolish or biga). */
+  pref?: boolean;
   /** A reload or a return: how long the baker was away from this bake. */
   awayMs?: number;
 }
