@@ -129,7 +129,7 @@ test('8: the Recipe collapses the batches into one row; each batch\'s water part
 
 test('9: a later bake says when it is eaten: "Bake 10:15am · Slice ~2:00pm", a party\'s last pizza', () => {
   a.match(page,/servedAtFor\(slot\)\?`\$\{fr\?'Cuire':'Bake'\} \$\{at\(slot\)\} · \$\{servedAtFor\(slot\)\}`/);
-  a.match(page,/`\$\{fr\?'tranches':'Slice'\} ~\$\{formatClock\(roundToQuarter/);
+  a.match(page,/`\$\{fr\?'tranches':'Slice'\} ~\$\{formatClock\(times\.slice,locale/); // round 112 (A2): the one slice-time function, `breadTimes`
   a.match(page,/`\$\{fr\?'dernière':'last'\} ~\$\{formatClock/);
   a.match(read('app/components/SchedulePicker.tsx'),/data-suggest-when data-suggest-served>\{isFr\?`Cuire \$\{simpleTimeLabel/);
 });

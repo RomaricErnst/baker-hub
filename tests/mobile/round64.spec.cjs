@@ -139,7 +139,7 @@ for(const lang of ['en','fr']){
     expect(keys.some(k=>/^starter-pre_mix/.test(k))||keys[0]!=='mix').toBe(true);
     await expect(plan(page).locator('[data-plan-start]')).toContainText(L(/starter|feed/i,/levain|rafra/i));
     const ready=plan(page).locator('[data-bread-ready]');
-    await expect(ready.locator('[data-fit-level]')).toHaveText(L(/^Ready to slice ~/,/^À trancher vers /)); // round 76: the Bake row's sub-line
+    await expect(ready.locator('[data-fit-level]')).toHaveText(L(/^(Warm slices from|Slice) ~/,/^Tranches (tièdes )?vers /)); // round 76: the Bake row's sub-line; round 112 (A2): a loaf up to 1 kg gives warm slices from 1 h
     expect(await lines(ready)).toBe(1);
     // Owner, 15 Dec: the starter's ready window under Start Dough (the old strip's band, whole hours).
     const starter=plan(page).locator('[data-key-time="mix"] [data-starter-ready], li:has([data-starter-ready]) [data-starter-ready]').first();

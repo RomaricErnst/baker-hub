@@ -180,7 +180,9 @@ test('French details: one oven-setting wording, spaced units, fougasse eaten war
  assert.match(fougasse,/servez-la le jour même/);
  const en=guide('fougasse','en',{numItems:2,weight:400,oven:'standard_bread'}).text;
  assert.doesNotMatch(en,/Still warm\? Check again|Should bread really cool before cutting|Can I slice it now/);
- assert.match(guide('pain_campagne','fr',{numItems:1,weight:800,oven:'standard_bread'}).text,/Encore chaud \? Vérifiez dans 30 min/);
+ // Round 112 (A2): a loaf up to 1 kg gives warm slices after 1 h; the cold underside is for clean slices. Wholemeal waits.
+ assert.match(guide('pain_campagne','fr',{numItems:1,weight:800,oven:'standard_bread'}).text,/Tranches tièdes après 1\s?h, plus nettes après 2\s?h\.[\s\S]*Pour des tranches nettes, le dessous du pain n’est plus chaud au toucher/);
+ assert.match(guide('pain_complet','fr',{numItems:1,weight:800,oven:'standard_bread'}).text,/Comptez environ 3–4\s?h avant de trancher\.[\s\S]*Encore chaud \? Vérifiez dans 30 min/);
 });
 
 test('Preparation renders no empty or collapsed-only headings',()=>{

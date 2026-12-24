@@ -21,7 +21,7 @@ import { poolishCoolingAt } from '../utils/poolishCoolingAt';
 import { foldActionLabel } from '../utils/scheduleAvailability';
 import { confidenceKeys, confidenceLine } from '../utils/confidenceAdvice';
 import { type ScheduleResult, formatPlanTime, formatTime, finalProofWindow, sourdoughBulkH, ballTimeOut } from '../utils';
-import { breadCoolingRange, SERVED_WARM_BREADS } from '../utils/servingTime';
+import { breadCooling, breadCoolingRange, SERVED_WARM_BREADS } from '../utils/servingTime';
 import { buildMaestroContext, maestroStepWhen, maestroWhen } from '../utils/maestroContext';
 import { pieceWeightG } from '../utils/doughAllowance';
 import { pieceWeightAnswer } from '../utils/pieceTolerance';
@@ -3905,7 +3905,9 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
 
       {isBread && !servedWarm && <StepCard final number={n()} {...sc(false, 'cooking')} icon={<IconBake />} title={breadProtocol?.cooking === 'griddle' ? (l === 'fr' ? 'Garder les pains souples' : 'Keep the breads soft') : (l === 'fr' ? `Laisser refroidir ${breadNoun}` : `Cool ${breadNoun}`)}>
         {breadProtocol ? <Steps items={profileSteps(breadProtocol.cooling[l])} /> : (() => {
-          const range = breadCoolingRange(styleKey, pieceWeight);
+          const range = breadCoolingRange(styleKey, pieceWeight, l === 'fr');
+          // Round 112 (A2): a loaf up to 1 kg has a low end (thick warm slices) and a clean-slice time.
+          const clean = breadCooling(styleKey, pieceWeight)?.clean ?? null;
           return <><Section icon="" title={t('sectionTitles.whatToDo')}><Steps items={[
             {bold:styleKey === 'pain_seigle'
               ? (l === 'fr' ? 'Démoulez le pain s’il est encore dans son moule et posez-le à découvert sur une grille.' : 'Unmould the loaf if it is still in its tin and place it uncovered on a rack.')
@@ -3914,8 +3916,9 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
               : (l === 'fr' ? 'Laissez refroidir à découvert sur une grille, sans rien poser dessus.' : 'Leave to cool uncovered on a rack, with nothing on top.'),note:''},
             {bold:isFougasse
               ? (l === 'fr' ? `Comptez environ ${range} avant de servir : la fougasse se mange tiède.` : `Allow about ${range} before serving: fougasse is best warm.`)
+              : clean ? (l === 'fr' ? `Tranches tièdes après 1\u00a0h, plus nettes après ${clean / 60}\u00a0h.` : `Warm slices after 1 h, cleanest after ${clean / 60} h.`)
               : (l === 'fr' ? `Comptez environ ${range} avant de trancher.` : `Allow about ${range} before slicing.`),note:''},
-          ]}/></Section><p style={{marginTop:16,fontSize:15,lineHeight:1.5}}><strong>{l === 'fr' ? 'Prêt quand : ' : 'Ready when: '}</strong>{styleKey === 'pain_seigle' ? (l === 'fr' ? 'Attendez le lendemain pour trancher ; une fois refroidi, emballez-le pour éviter qu’il sèche.' : 'Wait until tomorrow to slice; once cool, wrap it to keep it from drying out.') : isFougasse ? (l === 'fr' ? 'Elle est encore tiède et se détache facilement à la main ; servez-la le jour même.' : 'Still warm and easy to tear by hand; serve it the same day.') : (l === 'fr' ? 'Le dessous du pain n’est plus chaud au toucher. Encore chaud ? Vérifiez dans 30 min.' : 'The loaf no longer feels warm underneath. Still warm? Check again in 30 min.')}</p></>;
+          ]}/></Section><p style={{marginTop:16,fontSize:15,lineHeight:1.5}}><strong>{l === 'fr' ? 'Prêt quand : ' : 'Ready when: '}</strong>{styleKey === 'pain_seigle' ? (l === 'fr' ? 'Attendez le lendemain pour trancher ; une fois refroidi, emballez-le pour éviter qu’il sèche.' : 'Wait until tomorrow to slice; once cool, wrap it to keep it from drying out.') : isFougasse ? (l === 'fr' ? 'Elle est encore tiède et se détache facilement à la main ; servez-la le jour même.' : 'Still warm and easy to tear by hand; serve it the same day.') : clean ? (l === 'fr' ? 'Pour des tranches nettes, le dessous du pain n’est plus chaud au toucher.' : 'For clean slices, the loaf no longer feels warm underneath.') : (l === 'fr' ? 'Le dessous du pain n’est plus chaud au toucher. Encore chaud ? Vérifiez dans 30 min.' : 'The loaf no longer feels warm underneath. Still warm? Check again in 30 min.')}</p></>;
         })()}
         {!breadProtocol && <StepExtras tips={null} faqKey="cool" coachStepId="cool" coachTitle={l === 'fr' ? 'Refroidissement' : 'Cooling'} recipeContext={maestroRecipeContext} styleKey={styleKey} kitchenTemp={kitchenTemp} locale={l} ovenType={ovenType} />}
         {fillingsAction}
