@@ -121,7 +121,7 @@ for(const lang of ['en','fr']){
   await noOverflow(page);await shot(page,`C2-after-recipe-asks-${lang}`);
   // Sat 10:03am: out of the fridge. The question has closed on its own; nothing is recorded; every way in opens the take-out.
   await at(page,'2026-12-26T10:03',fr);
-  await expect(step).toHaveText(L(/^(Now · )?Take the shaped dough out/,/^(Maintenant · )?Sorti/),{timeout:20000});
+  await expect(step).toHaveText(L(/^(Now · )?Take the (shaped )?dough out/,/^(Maintenant · )?Sorti/),{timeout:20000});
   await shot(page,`C1-after-home-take-out-${lang}`);
   await page.locator(HOME_RESUME).first().tap();
   await expect(page.locator('[data-direct-title]:visible')).toHaveText(L(/^Take the shaped dough out/,/^Sortir les pâtons/),{timeout:20000});

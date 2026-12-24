@@ -202,9 +202,9 @@ test.describe('a loaf, zero ticks and one tick',()=>{
    ['2026-11-21T10:20:00Z','Preparation','Now: Divide and shape'],
    // Round 94 (owner review of #234): during the final rise the card names the next action, the preheat at 11:15, and
    // opens that step in Baking & serving (a wait is never a destination; the bar still says where the dough is).
-   // Round 110 (2.2): the mix was answered at 8:00, which counts as a tick: the unticked shaping then holds Now until the
-   // preheat's time (the tick rule of retention round 3); it read "Rising" in Baking & serving for a zero-tick baker.
-   ['2026-11-21T10:50:00Z','Preparation','Now: Divide and shape'],
+   // Round 112 (C4): the mix answered at 8:00, late, is an answer, not a tick: the shaping holds nothing and the bar reads
+   // as for a baker who never ticks (round 110 had it hold "Now: Divide and shape" here).
+   ['2026-11-21T10:50:00Z','Baking & serving','Rising · '],
    ['2026-11-21T11:20:00Z','Baking & serving','Now: Preheat the oven'],
    ['2026-11-21T12:05:00Z','Baking & serving','Now: Bake'],
   ]){
