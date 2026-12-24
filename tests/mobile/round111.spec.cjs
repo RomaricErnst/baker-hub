@@ -70,4 +70,30 @@ for(const lang of ['en','fr']){
   await expect(card).toBeVisible({timeout:20000});
   await expect(card.locator('[data-home-step]')).not.toHaveText(ASK);
  });
+ // 25 Dec 2026 (WebKit CI, 390 px): the day after, "Napolitaine classique · prévu jeu. 20h00" left the name within a pixel of
+ // its room; the line's own measuring never settled there and Home was the error screen. The name is walked across its
+ // room in 0.05 px steps, with an inline box's `offsetWidth` rounded outward as WebKit rounds it (Chromium too, then).
+ test(`${lang}: the day after, Home's question survives a name as wide as its room`,async({page})=>{
+  const errors=[];page.on('pageerror',e=>errors.push(e.message));
+  await page.addInitScript(()=>{const d=Object.getOwnPropertyDescriptor(HTMLElement.prototype,'offsetWidth');Object.defineProperty(HTMLElement.prototype,'offsetWidth',{configurable:true,get(){if(getComputedStyle(this).display!=='inline')return d.get.call(this);const r=this.getBoundingClientRect();return Math.ceil(r.right-0.001)-Math.floor(r.left+0.001);}});});
+  await install(page,fixture('r73-neapolitan.json'),SGT('2026-12-17T20:02'));
+  const card=page.locator('[data-home-primary]').first();
+  await page.goto(url);await card.tap();
+  await expect(page.locator('[data-direct-title]:visible').first()).toBeVisible({timeout:20000});
+  await page.waitForTimeout(800);
+  await page.goto('about:blank');await page.clock.setSystemTime(new Date(SGT('2026-12-18T17:16')));await page.goto(url);
+  await expect(card).toContainText(L('due Thu 8:00pm','prévu jeu. 20h00'),{timeout:20000});
+  await page.evaluate(()=>document.fonts.ready);
+  const walked=await page.evaluate(async()=>{
+   const line=document.querySelector('[data-home-name]'),mid=[...line.querySelectorAll('span')].find(x=>getComputedStyle(x).display==='inline-block');
+   const copy=mid.cloneNode(true);copy.style.maxWidth='none';copy.style.position='absolute';mid.parentNode.appendChild(copy);const natural=copy.getBoundingClientRect().width;copy.remove();
+   const room=line.clientWidth-mid.nextSibling.getBoundingClientRect().width,css=document.head.appendChild(document.createElement('style'));
+   let steps=0;
+   for(let d=-4;d<=2;d+=0.05){css.textContent=`[data-home-name] span[style*="inline-block"]{letter-spacing:${(room+d-natural)/mid.textContent.length}px}`;window.dispatchEvent(new Event('resize'));await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));if(!document.querySelector('[data-home-primary]'))return `gone at ${d.toFixed(2)}`;steps++;}
+   return steps;
+  });
+  expect(walked).toBeGreaterThan(100);
+  await expect(card).toBeVisible();
+  expect(errors).toEqual([]);
+ });
 }

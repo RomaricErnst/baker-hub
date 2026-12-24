@@ -40,3 +40,25 @@ test('a step due now is in the bar on every section; the rest of the balls is a 
  assert.match(guide,/rows\.splice\(i \+ 1, 0, \{ n: own\.n, extra: BALLS_REST_ID, at: ballsRest\.at, title: ballsRest\.title, done: false, folds: null, waits: own\.waits \}\);/);
  assert.match(guide,/const isReading = !row\.extra && row\.n === reading, isDue = !row\.extra && row\.n === due && dueNow;/);
 });
+
+// 25 Dec 2026 (WebKit CI, 390 px, French): "Napolitaine classique · prévu jeu. 20h00" crashed Home. The line measures itself
+// after every render; the tail read 118 px beside a shortened name and 119 px beside a whole one (WebKit rounds an inline
+// box outward), so a name between the two rooms never settled and React stopped the page.
+test('a line that measures itself after every render settles, whatever the browser rounds',()=>{
+ const {shrinkRoom}=require('../app/utils/shrinkRoom.ts');
+ const LEFT=32;
+ const settle=(line,name,tail,measure)=>{let room=null;for(let i=0;i<12;i++){const start=LEFT+(room===null?name:Math.min(name,room));const next=shrinkRoom(room,line,0,measure(start,tail));if(next===room)return room;room=next;}return NaN;};
+ const outward=(start,width)=>Math.ceil(start+width-1e-6)-Math.floor(start+1e-6),exact=(start,width)=>width,nearest=(start,width)=>Math.round(start+width)-Math.round(start);
+ // The case CI met: 253 px of line, a 117.8 px tail, a name between 133 and 134 px (room 134 whole, 133 shortened).
+ assert.ok(Number.isFinite(settle(253,133.4,117.797,outward)));
+ for(const measure of [outward,exact,nearest])for(let name=130;name<=140;name+=0.05)for(const tail of [114.297,117.5,117.797,118])for(const line of [183,253]){
+  const room=settle(line,name,tail,measure);
+  assert.ok(Number.isFinite(room),`${name} ${tail} ${line}`);
+  assert.ok(room+tail<=line,'the tail is never cut');
+ }
+ // A real change of width (rotation, a shorter tail) is followed.
+ assert.equal(shrinkRoom(134,300,0,117.8),181);assert.equal(shrinkRoom(134,183,0,117.8),64);assert.equal(shrinkRoom(null,40,0,117.8),24);
+ // The component measures sub-pixel widths, never the rounded offsetWidth.
+ const fit=read('app/components/FitLine.tsx');
+ assert.match(fit,/setRoom\(r => shrinkRoom\(r, line\.clientWidth, lead, tail\)\)/);assert.doesNotMatch(fit,/offsetWidth/);
+});
