@@ -393,6 +393,8 @@ type StepFlow = {
   nextIdFor: (id: number) => number;
   onGenerate: () => void;
   onReview?: () => void;
+  /** Round 110 (2.5): where that way back leads when it is not the choices (after a recorded step: the Recipe). */
+  reviewLabel?: string;
   editReturn?: { label: string; onReturn: () => void };
   showGenerate: boolean;
   generationBlocker?: SetupBlocker;
@@ -829,7 +831,7 @@ function StepPage({ flow, id, children, nextOverride, backOverride }: { flow: St
       {isLast && !flow.editReturn && nextOverride === undefined && flow.onReview && <button type="button" className="bh-back-action" onClick={flow.onReview}>{fr ? 'Revoir mes choix' : 'Review my choices'}</button>}
 
       {nextOverride !== null && <StepActions>
-        {backOverride ?? <button type="button" className="bh-back-action" onClick={()=>flow.editReturn ? flow.onReview?.() : flow.onPrev(id)}><BackLabel text={flow.editReturn ? (fr?'Retour à mes choix':'Back to my choices') : (fr?'Étape précédente':'Previous step')}/></button>}
+        {backOverride ?? <button type="button" className="bh-back-action" onClick={()=>flow.editReturn ? flow.onReview?.() : flow.onPrev(id)}><BackLabel text={flow.editReturn ? (flow.reviewLabel ?? (fr?'Retour à mes choix':'Back to my choices')) : (fr?'Étape précédente':'Previous step')}/></button>}
         {nextOverride !== undefined ? nextOverride : flow.editReturn ? <button type="button" style={nextStyle} onClick={flow.editReturn.onReturn}>{flow.editReturn.label}</button> : next}
       </StepActions>}
     </div>
@@ -6431,7 +6433,10 @@ export default function Home() {
     onNext: (id) => {if(fillingsReturn&&recipeGenerated&&!customizeWalk){setSetupOverview(true);scrollToStepTop();}else advanceAdv(id);},
     nextIdFor: nextCustomStep,
     onGenerate: handleGenerate,
-    onReview: () => { setSetupOverview(true); scrollToStepTop(); },
+    // Round 110 (2.5): once a step is recorded My choices is the bake-time page alone (`openSetupReview`), so its way
+    // back is the Recipe ("‹ My choices" led to a list that no longer opens, and did nothing).
+    onReview: () => { if (execution || mixExecution) { openDestination('recipe'); return; } setSetupOverview(true); scrollToStepTop(); },
+    reviewLabel: execution || mixExecution ? (fr ? 'Retour à la recette' : 'Back to Recipe') : undefined,
     showGenerate: canGenerate && !!eatTime && !(sessionRestored && recipeGenerated),
     generationBlocker,
     generateLabel: recipeGenerated ? (fr ? 'Mettre à jour ma recette' : 'Update my recipe') : (fr ? 'Créer ma recette' : 'Create my recipe'),
@@ -6494,7 +6499,10 @@ export default function Home() {
     onNext: (id) => {if(fillingsReturn&&recipeGenerated){setSetupOverview(true);scrollToStepTop();}else advance(id);},
     nextIdFor: (id) => nextUnanswered(SIMPLE_STEPS, id, highestStep),
     onGenerate: handleGenerate,
-    onReview: () => { setSetupOverview(true); scrollToStepTop(); },
+    // Round 110 (2.5): once a step is recorded My choices is the bake-time page alone (`openSetupReview`), so its way
+    // back is the Recipe ("‹ My choices" led to a list that no longer opens, and did nothing).
+    onReview: () => { if (execution || mixExecution) { openDestination('recipe'); return; } setSetupOverview(true); scrollToStepTop(); },
+    reviewLabel: execution || mixExecution ? (fr ? 'Retour à la recette' : 'Back to Recipe') : undefined,
     showGenerate: canGenerate && !(sessionRestored && recipeGenerated),
     generationBlocker,
     generateLabel: recipeGenerated ? (fr ? 'Mettre à jour ma recette' : 'Update my recipe') : (fr ? 'Créer ma recette' : 'Create my recipe'),

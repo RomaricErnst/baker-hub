@@ -48,9 +48,19 @@ export function waitingBalls(o: { exit: number; bake: number; bakeEnd: number | 
   const late = o.bakeEnd != null && o.bakeEnd > useBy + 5 * 60000;
   return { useBy, staggerMin: late ? Math.max(15, Math.round((o.bakeEnd! - o.bake) / 2 / 900000) * 15) : null };
 }
-export function waitingBallsLine(w: { useBy: number; staggerMin: number | null }, bakeEnd: number | null, clock: (d: Date) => string, duration: (hours: number) => string, fr: boolean): string {
+export function waitingBallsLine(w: { useBy: number; staggerMin: number | null }, bakeEnd: number | null, clock: (d: Date) => string, duration: (hours: number) => string, fr: boolean, exit?: number): string {
+  // Round 110 (3.4): the rest by its clock time ("the rest at 6:15pm"; "45 min later" after a "now" that meant the
+  // take-out's time), the time Home then names.
+  if (w.staggerMin != null && bakeEnd != null && exit != null) { const at = clock(new Date(ballsRestAt(exit, w.staggerMin)));
+    return fr ? `Dernière pizza vers ${clock(new Date(bakeEnd))}\u00a0: sortez la moitié des pâtons, le reste à ${at}.`
+      : `Your last pizza bakes around ${clock(new Date(bakeEnd))}: take half the balls out, the rest at ${at}.`; }
   if (w.staggerMin != null && bakeEnd != null) return fr
     ? `Dernière pizza vers ${clock(new Date(bakeEnd))}\u00a0: sortez la moitié des pâtons maintenant, le reste ${duration(w.staggerMin / 60)} plus tard.`
     : `Your last pizza bakes around ${clock(new Date(bakeEnd))}: take half the balls out now, the rest ${duration(w.staggerMin / 60)} later.`;
   return fr ? `Les pâtons restent bons à étaler jusqu’à ${clock(new Date(w.useBy))}.` : `The balls stay good to stretch until ${clock(new Date(w.useBy))}.`;
 }
+
+/** Round 110 (3.4): when the second half of the balls comes out. */
+export function ballsRestAt(exit: number, staggerMin: number): number { return exit + staggerMin * 60000; }
+export const BALLS_REST_ID = 'balls-rest';
+export function ballsRestTitle(fr: boolean): string { return fr ? 'Sortir le reste des pâtons' : 'Take the rest of the balls out'; }

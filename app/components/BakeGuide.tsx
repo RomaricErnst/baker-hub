@@ -31,7 +31,7 @@ import LearnModal from './LearnModal';
 import { IconPreferment, IconStarter, IconMix, IconBulk, IconCold, IconDivide, IconProof, IconPreheat, IconBake } from './StepIcons';
 import { ovenBackTitle } from '../utils/sharedOven';
 import { starterStepShownTime } from '../utils/sharedStarter';
-import { bulkRiseCheck, bulkRiseCheckLine, singleFeedSign, singleFridgeFeed, waitingBalls, waitingBallsLine } from '../utils/readinessSigns';
+import { bulkRiseCheck, bulkRiseCheckLine, singleFeedSign, singleFridgeFeed, waitingBalls, waitingBallsLine, ballsRestAt, ballsRestTitle, BALLS_REST_ID } from '../utils/readinessSigns';
 import { toggleStepCompletion, guideStepSignatures, remapCompletedSteps, clockMark, missedKeyStep, missedMixStep, missedStepQuestion, type ClockStep } from '../utils/guideProgress';
 import { mixingBatchPlan, largeManualDough } from '../utils/mixingBatches';
 import PhaseSummary from './PhaseSummary';
@@ -1089,7 +1089,7 @@ export function stepFactsText(section: Element | null): string {
 // Inside the closed disclosure the questions and figure titles are bold
 // paragraphs, not headings: a heading in collapsed content was read out as an
 // empty heading in the Preparation outline.
-function StepExtras({ tips, visuals, faqKey, faqOverride, coachStepId, coachTitle, styleKey, locale, ovenType, inline, links }: {
+function StepExtras({ tips, visuals, faqKey, faqOverride, coachStepId, coachTitle, styleKey, locale, ovenType, inline, links, kitchenTemp }: {
   tips: React.ReactNode;
   /** Round 84 (D7, D10): the advice as a disclosure in the step itself (a later feed, the starter's fridge removal), opened in
    *  place, never in the Tips panel. */
@@ -1115,7 +1115,11 @@ function StepExtras({ tips, visuals, faqKey, faqOverride, coachStepId, coachTitl
   const panPizza = isPanPizzaStyle(styleKey);
   const bread = !!getBreadProtocol(styleKey) || ['pain_campagne','pain_levain','baguette','pain_complet','pain_seigle','pain_au_seigle','fougasse','brioche','pain_mie','pain_viennois'].includes(styleKey);
   const roundPizza = !bread && !isPanPizzaStyle(styleKey);
-  const faq = (faqOverride ?? (faqKey ? (GUIDE_FAQ[faqKey] ?? []) : [])).map(e => panPizza && e.pan ? { ...e, a: e.pan } : e).filter(e =>
+  // Round 110 (4, Thomas at 31 °C): in a kitchen of 28 °C or more there is no cooler spot to send the dough to: an answer
+  // that is only that advice is not shown, and one that also offers a shorter proof keeps that half.
+  const hot = kitchenTemp >= 28;
+  const noCoolerSpot = (e: (typeof GUIDE_FAQ)[string][number]) => !hot ? e : { ...e, a: { en: e.a.en.replace('A cooler spot or shorter proof next time restores', 'A shorter proof next time restores'), fr: e.a.fr.replace('Un endroit plus frais ou une pousse plus courte la prochaine fois redonnera', 'Une pousse plus courte la prochaine fois redonnera') } };
+  const faq = (faqOverride ?? (faqKey ? (GUIDE_FAQ[faqKey] ?? []) : [])).map(e => panPizza && e.pan ? { ...e, a: e.pan } : e).map(noCoolerSpot).filter(e => !(hot && /somewhere cooler/.test(e.a.en))).filter(e =>
     (!e.fridge || planHasFridge) &&
     (!e.except || !e.except.includes(styleKey)) &&
     // Each question appears only where it applies: bread or pizza, the oven in
@@ -1159,8 +1163,8 @@ function StepExtras({ tips, visuals, faqKey, faqOverride, coachStepId, coachTitl
         <div style={{fontSize:15,lineHeight:1.55}}>{tips}</div>
         {faq.length > 0 && <div role="group" aria-label={l === 'fr' ? 'Questions fréquentes' : 'Common questions'} style={{marginTop:12}}>
           {faq.map((f,i)=><div key={i} style={{marginBottom:16}}>
-            <p style={{fontSize:14,fontWeight:600,margin:'0 0 4px',color:D.char}}>{guideUnitText(l === 'en' ? ovenTopWord(f.q[l]) : f.q[l], units, l)}</p>
-            <p style={{fontSize:14,lineHeight:1.6,margin:0,color:D.ash}}>{guideUnitText(l === 'en' ? ovenTopWord(f.a[l]) : f.a[l], units, l)}</p>
+            <p style={{fontSize:14,fontWeight:600,margin:'0 0 4px',color:D.char}}>{usEnglish(guideUnitText(l === 'en' ? ovenTopWord(f.q[l]) : f.q[l], units, l), l)}</p>
+            <p style={{fontSize:14,lineHeight:1.6,margin:0,color:D.ash}}>{/* Round 110 (4): the answers in the reader's English too ("colour", "top element"). */}{usEnglish(guideUnitText(l === 'en' ? ovenTopWord(f.a[l]) : f.a[l], units, l), l)}</p>
           </div>)}
         </div>}
         {links && <div data-tips-links style={{ marginTop: 8, display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 4 }}>{links}</div>}
@@ -2053,6 +2057,7 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
     if (Date.now() >= end) return null;
     return { step, at: +mixAct.at, end, now: +mixAct.at <= Date.now() + 60000, title: isSourdough ? (l === 'fr' ? 'Levain et sel' : 'Add starter and salt') : (l === 'fr' ? 'Levure et sel' : 'Add yeast and salt') };
   })();
+  const ballsRest = ballsWait?.staggerMin != null && schedule.coldRetard2End ? { at: ballsRestAt(+schedule.coldRetard2End, ballsWait.staggerMin), title: ballsRestTitle(l === 'fr') } : null;
   const doneTimes = stepTimesCtx ? clockSteps().filter(step => step.done).map(step => step.at) : [];
   // Round 46 (D3): a wait is never "now" on the bar: the bar says where the dough is and the next thing to do.
   const markAction = guideMark ? guideMark.cooking || stepRefs.current[guideMark.step]?.dataset.guideAction === 'true' : false;
@@ -2270,7 +2275,9 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
     ? JSON.stringify({ locale: l, steps: clockSteps().map(step => ({ ...step, title: stepRefs.current[step.step]?.dataset.guideTitle ?? '', page: pageTitleOf(pageKeyOf(step.step) || step.step) })),
       ...(phase === 'preparation' ? { folds: [...guidePages.flatMap(p => { const f = p.fold ? foldOfPage(p.key) : null; return f ? [{ id: f.id, at: f.at, title: f.title }] : []; }),
         // Round 110 (1.8): the starter-and-salt moment after an early tick, read by Home as a hands-on moment of its own.
-        ...(mixAdd ? [{ id: MIX_ADD_ID, at: mixAdd.at, title: mixAdd.title, until: mixAdd.end }] : [])] } : {}) }) : null;
+        ...(mixAdd ? [{ id: MIX_ADD_ID, at: mixAdd.at, title: mixAdd.title, until: mixAdd.end }] : []),
+        // Round 110 (3.4): the second half of the balls, out later than the first (`waitingBalls`): Home names it at its time.
+        ...(ballsRest ? [{ id: BALLS_REST_ID, at: ballsRest.at, title: ballsRest.title, until: +schedule.bakeStart }] : [])] } : {}) }) : null;
   useEffect(() => {
     if (!planSnapshot) return;
     // One copy per language as well: home names a bake in the page's language (18 Nov 2026 retention round 4).
@@ -2321,6 +2328,7 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
     if (a.pref) return ofStep([...stepKinds.current.entries()].find(([n, kind]) => kind.firstAction && !kind.mixing && !!stepRefs.current[n])?.[0] ?? 0);
     if (a.at === undefined) return none;
     if (mixAdd && a.label === mixAdd.title && Math.abs(a.at - mixAdd.at) <= 5 * 60000) return ofStep(mixAdd.step);
+    if (ballsRest && a.label === ballsRest.title && Math.abs(a.at - ballsRest.at) <= 5 * 60000) return ofStep([...(stepTimesCtx?.times.entries() ?? [])].find(([n, at]) => at === +schedule.coldRetard2End! && !!stepRefs.current[n])?.[0] ?? 0);
     const steps = [...(stepTimesCtx?.times.entries() ?? [])].filter(([n]) => !!stepRefs.current[n]).map(([n, at]) => ({ step: n, at, title: titleOfStep(n), page: pageTitleOf(pageKeyOf(n) || n) }));
     // A reminder or a row at a fold's time lands on that fold (round 78), unless the control named a step planned then.
     const fold = phase === 'preparation' ? foldTicks.find(f => Math.abs(f.at - a.at!) <= 5 * 60000) : undefined;
@@ -3554,7 +3562,7 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
 
           {takeOutNote && hasCold && <p data-short-out style={{margin:'0 0 12px',fontSize:15,color:D.char}}>{takeOutNote}</p>}
           {/* Round 106 (D): until when the balls stay good to stretch; a bake that runs past it staggers the take-out. */}
-          {ballsWait && <p data-balls-wait={ballsWait.staggerMin != null ? 'stagger' : 'use-by'} style={{margin:'0 0 12px',fontSize:15,color:D.char}}>{waitingBallsLine(ballsWait, bakeEnd ? +bakeEnd : null, d => formatClock(d, _fmtLocale), h => formatPlanDuration(h, l === 'fr' ? 'fr' : 'en'), l === 'fr')}</p>}
+          {ballsWait && <p data-balls-wait={ballsWait.staggerMin != null ? 'stagger' : 'use-by'} style={{margin:'0 0 12px',fontSize:15,color:D.char}}>{waitingBallsLine(ballsWait, bakeEnd ? +bakeEnd : null, d => formatClock(d, _fmtLocale), h => formatPlanDuration(h, l === 'fr' ? 'fr' : 'en'), l === 'fr', +schedule.coldRetard2End!)}</p>}
           {hasCold && confNote('fridge')}
           {/* Round 52 (2, Edinburgh): a take-out ticked well before its time says when to start checking, one line. */}
           {hasCold && (() => { const planned = +finalProofWindow(schedule, numItems).start, ticked = tickedAt[String(planned)];
@@ -3779,7 +3787,7 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
         {!hasPoachStep && proofReady}
         {/* Round 37 (D.md): a party's pace on the bake step itself, before any topping is picked ("Bake in waves of 6, about 12 min each"). */}
         {/* Round 65 (review 12): the pace line ends on when the last pizza comes out (from the bake time, or now once begun). */}
-        {!isBread && (() => { const p = partyPacing([], ovenType, new Set(), numItems); if (!p) return null; const bakeAt = schedule?.bakeStart; /* Round 110 (1.7): not once the bake is ticked (it read now + 10 min for hours after the last pizza). */ const last = bakeAt && !stepIsDone(lastStep) ? formatClock(lastPizzaOut(p, bakeAt, Date.now()), l) : null;
+        {!isBread && (() => { const p = partyPacing([], ovenType, new Set(), numItems); if (!p) return null; const bakeAt = schedule?.bakeStart; /* Round 110 (1.7): not once the bake is ticked (it read now + 10 min for hours after the last pizza). */ const last = bakeAt && !stepIsDone(lastStep) && Date.now() < +bakeAt /* round 110 (3.3): once the bake has begun, My pizzas gives the one end time (it knows how many are baked; this line counted all of them from now) */ ? formatClock(lastPizzaOut(p, bakeAt, Date.now()), l) : null;
           return <p data-bake-pacing style={{margin:'0 0 8px',fontSize:15,color:D.ash}}>{pacingLine(p, l === 'fr', ovenType)}{last ? <span data-bake-last-out>{l === 'fr' ? ` · dernière pizza vers ${last}` : ` · last pizza out about ${last}`}</span> : null}</p>; })()}
         <Section icon="" title={t('sectionTitles.whatToDo')}>
           {/* Only genuinely smaller pieces: 4 × 200 g is the reference itself. */}

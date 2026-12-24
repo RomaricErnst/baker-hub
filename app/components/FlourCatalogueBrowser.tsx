@@ -4,7 +4,7 @@ import {useLocale} from 'next-intl';
 import {markPageBack} from '../lib/pageBack';
 import {FLOUR_DB,FLOUR_PHOTO_PROVENANCE,publishedW,migrateFlourBlend,type FlourEntry} from '@/lib/flourDatabase';
 import {FLOUR_DATA,ALL_STYLES,type FlourKey,type FlourBlend,type WSource} from '../data';
-import {percentRange,formatPercent,shoppingPlace} from '../utils/units';
+import {percentRange,formatPercent,shoppingPlace,usEnglish} from '../utils/units';
 import FitLine from './FitLine';
 import {type DurationChip,type DurationAsk,durationEvidence,durationBadge,durationGroupTitle,durationNoMatch,durationShowAll,durationChipLabel,durationDetailLines} from '../utils/durationEvidence';
 
@@ -268,7 +268,7 @@ export default function FlourCatalogueBrowser({onChoose,onChooseW,recommendedIds
  </>;
  // Round 86 (D): the list's heading. Before any selection it names the style (so no card repeats "Fits this style");
  // beside a selected bag it reads "Other popular flours"; a search or a filter counts its results.
- const suggestionsTitle=blendMode&&recommendedIds.length>0&&limit<=4?'Suggestions':limit>firstLimit&&!active?(fr?'Catalogue':'Catalogue'):(selId||hasSelection)?(fr?'Autres farines courantes':'Other popular flours'):(fr?`Choix courants${styleLabel?' · '+styleLabel:' pour ce style'}`:`Common choices${styleLabel?' · '+styleLabel:' for this style'}`);
+ const suggestionsTitle=blendMode&&recommendedIds.length>0&&limit<=4?'Suggestions':limit>firstLimit&&!active?(fr?'Catalogue':usEnglish('Catalogue','en')):(selId||hasSelection)?(fr?'Autres farines courantes':'Other popular flours'):(fr?`Choix courants${styleLabel?' · '+styleLabel:' pour ce style'}`:`Common choices${styleLabel?' · '+styleLabel:' for this style'}`);
  const headingNamesStyle=!active&&!selId&&!hasSelection&&!!styleLabel&&!(blendMode&&recommendedIds.length>0&&limit<=4)&&limit<=firstLimit;
  const found=filtered.length+savedFound.length;
  const listTitle=noGluten?(fr?'Sans gluten':'Gluten-free'):active?`${found} ${found===1?(fr?'résultat':'result'):(fr?'résultats':'results')}`:suggestionsTitle;

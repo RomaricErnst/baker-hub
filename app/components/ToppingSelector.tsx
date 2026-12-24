@@ -1016,7 +1016,8 @@ export function ingredientHelpData(item: Pick<ShoppingItem, 'goodEnough' | 'comp
   const note = country?.note || (oldNote ? oldNote.replace(/\bMarketplace\b/g, 'CS Fresh') : '');
   return {alternatives, shops, online, links, note, hasWhere,
     available:alternatives.length > 0 || hasWhere,
-    label:alternatives.length ? 'Alternatives' : l === 'fr' ? 'Où le trouver' : 'Where to find it'};
+    // Round 110 (4): one name for one link (a list showed "Alternatives" and "Where to find it" for the same page).
+    label:l === 'fr' ? 'Où le trouver' : 'Where to find it'};
 }
 
 const HELP_H2 = {margin:'18px 0 6px',fontFamily:'var(--font-ui)',fontSize:16,fontWeight:700,color:'var(--char)'} as const;

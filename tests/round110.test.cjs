@@ -98,7 +98,7 @@ test('1.7 a figure with no site still names its source; no "last pizza out" once
  const flour=read('app/components/FlourCatalogueBrowser.tsx');
  assert.match(flour,/const name=src\.site\?\?\(src\.url\?'Source':undefined\);/);
  assert.match(flour,/src\.label\|\|name\?\(fr\?`, vérifié \$\{src\.checked\}`:`, checked \$\{src\.checked\}`\):\(fr\?`Vérifié \$\{src\.checked\}`:`Checked \$\{src\.checked\}`\)/);
- assert.match(guide,/const last = bakeAt && !stepIsDone\(lastStep\) \? formatClock\(lastPizzaOut/);
+ assert.match(guide,/const last = bakeAt && !stepIsDone\(lastStep\) && Date\.now\(\) < \+bakeAt /); // 3.3: nor once the bake has begun (My pizzas gives the one end time)
 });
 
 test('1.8 the mix card ticked during its autolyse: the starter and salt stay named on Home until the mix ends',()=>{
@@ -192,4 +192,21 @@ test('3.2 Bake again never proposes today with the plan\'s start behind, nor a p
  assert.match(page,/const next = nextRebakeAt\(\+oldEat, Date\.now\(\), rebakeLeadMs\(snap\)\);/);
  assert.match(journal,/beforeOven \|\| current\.rating == null \? secondary/);
  assert.match(read('app/components/pizzaParty/BakeTab.tsx'),/const bakeOver = bakeTimePassed && \(selectedEntries\.length === 0 \|\| Date\.now\(\) >= \+bakeTime! \+ 2 \* 3600000\);/);
+});
+
+test('3.3 the card keeps the guide\'s rack; 3.4 the second half of the balls is named by its time, on Home too',()=>{
+ const tab=read('app/components/pizzaParty/BakeTab.tsx');
+ assert.doesNotMatch(tab,/One rack lower lets the top brown|on the stone, middle rack|un cran plus bas laisse dorer/);
+ const RS=require('../app/utils/readinessSigns.ts');
+ const e=entry('party',{startTime:NOW-30*H});
+ const steps=[
+  {step:1,at:NOW-30*H,mix:true,action:true,done:true,phase:'preparation',title:'Start Dough',page:'Start Dough'},
+  {step:2,at:NOW,action:true,done:true,phase:'preparation',title:'Take the dough out of the fridge',page:'Take the dough out of the fridge'},
+  {step:3,at:NOW+75*MIN,action:true,done:false,phase:'cooking',title:'Preheat the oven',page:'Preheat the oven'},
+  {step:4,at:NOW+135*MIN,action:true,done:false,phase:'cooking',title:'Bake the pizzas',page:'Bake the pizzas'}];
+ const folds=[{id:RS.BALLS_REST_ID,at:RS.ballsRestAt(NOW,60),title:RS.ballsRestTitle(false),until:NOW+135*MIN}];
+ assert.deepEqual(J.homeTarget(e,{steps,folds},NOW+30*MIN,'en'),{at:NOW+60*MIN,label:'Take the rest of the balls out',current:false});
+ assert.deepEqual(J.homeTarget(e,{steps,folds},NOW+62*MIN,'en'),{at:NOW+60*MIN,label:'Take the rest of the balls out',current:true});
+ assert.equal(J.homeTarget(e,{steps,folds},NOW+76*MIN,'en').label,'Preheat the oven'); // the oven's time has come
+ assert.equal(RS.ballsRestTitle(true),'Sortir le reste des pâtons');
 });
