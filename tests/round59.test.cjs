@@ -54,7 +54,8 @@ test('time out of the fridge: N h at 24 °C along the warming path, minimum 13 �
   // A cool kitchen (below 16 °C): the minimum is the time out itself.
   const cool=utils.ballTimeOut('contemporary',14);a.equal(cool.minH,cool.targetH);
   // Other styles and sourdough pizza keep the engine's warm-up and proof.
-  a.equal(utils.ballTimeOut('newyork',20),null);a.equal(utils.ballTimeOut('sourdough',20),null);a.equal(utils.ballTimeOut('neapolitan',20,true),null);
+  // Round 106: New York balls have the classic's 2 h (its own ball's warming path); Pizza romana keeps the generic bounds.
+  a.deepEqual(utils.ballTimeOut('newyork',20),{minH:1.25,targetH:2.25,maxH:3.5,warmH:1.25});a.equal(utils.ballTimeOut('pizza_romana',20),null);a.equal(utils.ballTimeOut('sourdough',20),null);a.equal(utils.ballTimeOut('neapolitan',20,true),null);
 });
 
 test('the plan: balls leave the fridge the time out before the bake (classic 20 °C: 5 h → 2 h 15); the fridge takes the rest',()=>{
@@ -65,9 +66,12 @@ test('the plan: balls leave the fridge the time out before the bake (classic 20 
     a.equal((+s.bakeStart-+s.coldRetard2End)/H,out,style);
     a.equal((+s.rtWarmupEnd-+s.coldRetard2End)/H,1.25,`${style}: warm-up to 13 °C`);
   }
-  // New York keeps its 45 min warm-up and 3.5 h proof (5 h out at 20 °C).
+  // Round 106: New York balls come out 2 h 15 before the bake at 20 °C (was 5 h); Pizza romana keeps its 45 min warm-up and
+  // 3.5 h proof (5 h out at 20 °C).
   const ny=utils.buildSchedule(start,bake,[],20,45,'hand','newyork',4,1,false,1,undefined,'all');
-  a.equal((+ny.bakeStart-+ny.coldRetard2End)/H,5);
+  a.equal((+ny.bakeStart-+ny.coldRetard2End)/H,2.25);
+  const rom=utils.buildSchedule(start,bake,[],20,45,'hand','pizza_romana',4,1,false,1,undefined,'all');
+  a.equal((+rom.bakeStart-+rom.coldRetard2End)/H,5);
   // Busy until 18:00 for a 19:30 bake: the balls may come out at 18:00 (1 h 30, above the 1 h 15 minimum at 20 °C).
   const eat=new Date('2026-12-17T19:30:00Z'),mix=new Date(+eat-26*H);
   const work=[{label:'Work',from:new Date('2026-12-17T09:00:00Z'),to:new Date('2026-12-17T18:00:00Z')}];
@@ -145,15 +149,18 @@ test('About states the rule with the engine\'s numbers (EN and FR); Maestro read
   const about=read('app/[locale]/how-it-works/HowItWorksDetail.tsx');
   const q=h=>({1.5:'1½',1.75:'1¾',2:'2',2.25:'2¼',2.5:'2½',2.75:'2¾',3:'3',3.5:'3½',4:'4'})[h];
   const c=T=>q(utils.ballTimeOut('neapolitan',T).targetH),k=T=>q(utils.ballTimeOut('contemporary',T).targetH);
-  a.ok(about.includes(`the classic ${c(18)} hours before the bake at 18 °C, ${c(20)} at 20 °C, ${c(24)} at 24 °C, ${c(28)} at 28 °C, ${c(32)} at 32 °C; the contemporary ${k(18)}, ${k(20)}, ${k(24)}, ${k(28)} and ${k(32)}.`));
+  a.ok(about.includes(`the classic and New York ${c(18)} hours before the bake at 18 °C, ${c(20)} at 20 °C, ${c(24)} at 24 °C, ${c(28)} at 28 °C, ${c(32)} at 32 °C; the contemporary ${k(18)}, ${k(20)}, ${k(24)}, ${k(28)} and ${k(32)}.`));
   a.match(about,/never more than 6 hours: the longest rise of shaped balls published/);
   a.match(about,/\['Contemporary Neapolitan', '24 h', '3 h'\]/);a.match(about,/\['Napolitaine contemporaine', '24 h', '3 h'\]/);
-  a.match(about,/la classique 2 h 30 avant la cuisson à 18 °C, 2 h 15 à 20 °C, 2 heures à 24 °C, 1 h 45 à 28 °C, 1 h 30 à 32 °C ; la contemporaine 4 heures, 3 h 30, 3 heures, 2 h 45 et 2 h 15\./);
+  a.match(about,/la classique et la new-yorkaise 2 h 30 avant la cuisson à 18 °C, 2 h 15 à 20 °C, 2 heures à 24 °C, 1 h 45 à 28 °C, 1 h 30 à 32 °C ; la contemporaine 4 heures, 3 h 30, 3 heures, 2 h 45 et 2 h 15\./);
   const mc=require('../app/utils/maestroContext.ts');
   const start=new Date('2026-12-14T08:00:00Z'),s=utils.buildSchedule(start,new Date(+start+30*H),[],20,45,'hand','contemporary',4,1,false,1,undefined,'all');
   const r=utils.calculateRecipe('contemporary','pizza_oven',4,260,20,'normal',s,6,'instant','simple');
   const ctx=mc.buildMaestroContext({recipe:r,schedule:s,styleKey:'contemporary',numItems:4,hydration:r.hydration,kitchenTemp:20});
   a.match(ctx,/STYLE: contemporary Neapolitan \(canotto\)/);a.match(ctx,/fermentation of 3 h out of the fridge in a 24°C kitchen/);
-  const classic=mc.buildMaestroContext({recipe:r,schedule:s,styleKey:'newyork',numItems:4,hydration:r.hydration,kitchenTemp:20});
+  // Round 106: New York reads the balls' rule too (2 h); a style with the generic bounds reads neither line.
+  const ny=mc.buildMaestroContext({recipe:r,schedule:s,styleKey:'newyork',numItems:4,hydration:r.hydration,kitchenTemp:20});
+  a.doesNotMatch(ny,/STYLE:/);a.match(ny,/fermentation of 2 h out of the fridge in a 24°C kitchen/);
+  const classic=mc.buildMaestroContext({recipe:r,schedule:s,styleKey:'pizza_romana',numItems:4,hydration:r.hydration,kitchenTemp:20});
   a.doesNotMatch(classic,/STYLE:|BALLS OUT/);
 });

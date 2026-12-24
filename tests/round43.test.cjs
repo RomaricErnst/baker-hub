@@ -18,7 +18,8 @@ const bake=at(5,19,30),bakeEnd=at(5,20,30);
 const night={label:'Friday night',from:at(4,23),to:at(5,7)};
 // Round 59: the line is read on New York, whose take-out is still 4 h before the bake at 22 °C (Neapolitan balls now come
 // out 2 h 15 before it: round59.test.cjs).
-function plan(blocks=[night],style='newyork',start=at(4,18),temp=22){
+// Round 106: on Pizza romana, a style with the generic bounds (New York balls have their own time out since then).
+function plan(blocks=[night],style='pizza_romana',start=at(4,18),temp=22){
  return utils.buildSchedule(start,bake,blocks,temp,45,'hand',style,4,1,undefined,1,undefined,'all');
 }
 /** Builds the line as the page will: rows = the calendar's events with the rows' busy tag (busyHit). */
@@ -38,17 +39,17 @@ test('the plan is as the prototypes drew it (fixture check)',()=>{
 
 test('spells: where the dough is, with its length in words (EN and FR)',()=>{
  const {model}=lineFor(plan());
- assert.deepEqual(model.spells.map(s=>s.label),['Room temp · 2 h 45','Fridge · 18 h 45','Out of the fridge · 4 h','Oven · 1 h']);
+ assert.deepEqual(model.spells.map(s=>s.label),['Room temp · 3 h','Fridge · 18 h 30','Out of the fridge · 4 h','Oven · 1 h']);
  const fr=lineFor(plan(),{locale:'fr'}).model;
- assert.deepEqual(fr.spells.map(s=>s.label),['Ambiante · 2 h 45','Frigo · 18 h 45','Hors du frigo · 4 h','Four · 1 h']);
+ assert.deepEqual(fr.spells.map(s=>s.label),['Ambiante · 3 h','Frigo · 18 h 30','Hors du frigo · 4 h','Four · 1 h']);
  // Each spell's words are written once, in its first part, in readable type (never a count).
  const labels=model.gaps.concat([model.tail]).flatMap(g=>g?g.parts.map(p=>p.spellLabel).filter(Boolean):[]);
- assert.deepEqual(labels,['Room temp · 2 h 45','Fridge · 18 h 45','Out of the fridge · 4 h','Oven · 1 h']);
+ assert.deepEqual(labels,['Room temp · 3 h','Fridge · 18 h 30','Out of the fridge · 4 h','Oven · 1 h']);
 });
 
 test('the summary leads: EN and FR',()=>{
- assert.equal(lineFor(plan()).model.summary,'Fri 6:00pm to Sat 7:30pm: 2 h 45 at room temperature, 18 h 45 in the fridge, 4 h out, then the bake. No steps in your busy times.');
- assert.equal(lineFor(plan(),{locale:'fr'}).model.summary,'Du ven. 18h00 au sam. 19h30 : 2 h 45 à température ambiante, 18 h 45 au frigo, 4 h hors du frigo, puis la cuisson. Aucune étape pendant vos indisponibilités.');
+ assert.equal(lineFor(plan()).model.summary,'Fri 6:00pm to Sat 7:30pm: 3 h at room temperature, 18 h 30 in the fridge, 4 h out, then the bake. No steps in your busy times.');
+ assert.equal(lineFor(plan(),{locale:'fr'}).model.summary,'Du ven. 18h00 au sam. 19h30 : 3 h à température ambiante, 18 h 30 au frigo, 4 h hors du frigo, puis la cuisson. Aucune étape pendant vos indisponibilités.');
  // No busy times: no sentence about them.
  assert.doesNotMatch(lineFor(plan([]),{blocks:[]}).model.summary,/busy/);
 });
@@ -173,7 +174,7 @@ test('render: the rows are the list, the rail is aria-hidden, no summary sentenc
  // The gaps with words are read (their rail is hidden); a gap without words stays hidden.
  assert.ok((html.match(/<li data-line-gap/g)||[]).length>0);
  assert.match(html,/<li data-line-gap[^>]*><div[^>]*><span aria-hidden="true"/);
- assert.match(html,/data-line-spell-label="true"[^>]*>Fridge · 18 h 45</);
+ assert.match(html,/data-line-spell-label="true"[^>]*>Fridge · 18 h 30</);
  assert.match(html,/Asleep 11pm–7am<span data-line-busy-note="true"> · nothing to do until 3:30pm/);
  assert.doesNotMatch(html,/#?(?:red|C4522A|ff0000)|⚠|Work/i);
  // Every gutter and gap is aria-hidden.

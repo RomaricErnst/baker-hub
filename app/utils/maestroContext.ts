@@ -231,7 +231,7 @@ export function buildMaestroContext(input: MaestroContextInput): string | undefi
     : '';
 
   // Round 59: the contemporary Neapolitan's own handling, and the balls' time out of the fridge (ballTimeOut in utils.ts).
-  const ballN = styleKey === 'contemporary' ? 3 : styleKey === 'neapolitan' ? 2 : 0;
+  const ballN = styleKey === 'contemporary' ? 3 : styleKey === 'neapolitan' || styleKey === 'newyork' ? 2 : 0; // round 106: New York as the classic
   const styleLine = (styleKey === 'contemporary'
     ? '\nSTYLE: contemporary Neapolitan (canotto): a tall, airy, open rim from a wetter dough and a long cold rise; open the ball from the centre outwards and leave the rim untouched so its air stays; a slightly cooler, longer bake than the classic (about 430–450°C, 60–90 s in a pizza oven).'
     : '') + (ballN && schedule?.coldRetard2Start

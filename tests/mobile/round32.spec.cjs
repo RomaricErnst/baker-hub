@@ -110,7 +110,8 @@ test.describe('round 32 (en) busy exit',()=>{
   const errors=[];page.on('pageerror',e=>errors.push(e.message));
   await start(page,SGT('2026-12-02T11:00'),'en');
   await page.getByRole('button',{name:'Pizza',exact:true}).tap();
-  await page.getByRole('button',{name:/^New York/}).tap();
+  // Round 106: New York balls have their time out too; read on a thin Roman pizza (generic bounds).
+  await page.getByRole('button',{name:/^Thin Roman/}).tap();
   await page.getByRole('button',{name:/^Quantity →$/}).tap();
   await page.locator('.bh-step-actions:visible [data-bh-forward]:visible, .bh-batch-actions:visible [data-bh-forward]:visible').first().tap();
   const k=page.locator('[data-kitchen-slider]:visible');if(await k.count())await page.locator('.bh-batch-actions:visible [data-bh-forward]:visible').tap();

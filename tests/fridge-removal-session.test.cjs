@@ -9,7 +9,8 @@ test('arrangement survives saved draft and is retired permanently after a commit
  const start=new Date('2026-10-29T18:00Z'),bake=new Date('2026-10-30T19:00Z');
  const plain=[{label:'Work',from:new Date('2026-10-30T09:00Z'),to:new Date('2026-10-30T18:00Z')}];
  // Round 59: on New York, whose take-out still falls at work (Neapolitan balls now leave at 18:00, their 1 h minimum).
- const build=(blocks,target=bake)=>utils.buildSchedule(start,target,blocks,24,45,'hand','newyork',4);
+ // Round 106: on Pizza romana, a style with the generic bounds (New York balls have their own time out since then).
+ const build=(blocks,target=bake)=>utils.buildSchedule(start,target,blocks,24,45,'hand','pizza_romana',4);
  const removal=getFinalFridgeRemoval(build(plain).availabilityActions);
  assert.ok(removal);
  const blocks=plain.map(b=>({...b,fridgeRemoval:{at:+removal.at,bake:+bake}}));

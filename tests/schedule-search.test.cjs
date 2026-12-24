@@ -86,7 +86,8 @@ test('direct dough with no clash-free plan offers the plan that needs the baker 
  const work={from:new Date('2026-11-04T09:00:00+08:00'),to:new Date('2026-11-04T18:00:00+08:00'),label:'Work · Wed, Nov 4'};
  const input={id:'mix',at:morning,start:morning,bake,prefHours:0,hasPreferment:false,prefWarmupHours:0,supported:true,blocks:[work],
   // Round 59: on New York (Neapolitan balls may now leave at 18:00 for the 20:00 bake, so a clash-free plan exists).
-  kitchenTemp:27,preheatMin:45,mixerType:'hand',styleKey:'newyork',numItems:4,window:b=>({from:new Date(+b-30*H),to:new Date(+b-8*H)}),methodValid:()=>true,now:tonight};
+  // Round 106: on Pizza romana, a style with the generic bounds (New York balls have their own time out since then).
+  kitchenTemp:27,preheatMin:45,mixerType:'hand',styleKey:'pizza_romana',numItems:4,window:b=>({from:new Date(+b-30*H),to:new Date(+b-8*H)}),methodValid:()=>true,now:tonight};
  const retained=validateScheduleCandidate(input);
  assert.equal(retained.valid,false);
  assert.ok(findAvailabilityConflicts(retained.schedule.availabilityActions,[work],tonight).length>=4);
