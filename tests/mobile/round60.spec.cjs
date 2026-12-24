@@ -91,6 +91,9 @@ for(const lang of ['en','fr']){
    await noOverflow(page);
    // Within the hour: "Go to: Start Dough · …"; the pointers never come back.
    await reopenAt(page,SGT('2026-12-10T17:00'),fr);
+   // Batch B (WebKit CI): give the guide's step a moment to show before going on through the bar; the instant check let
+   // the phone's speed decide whether a second entry (the bar's sheet, the due page) followed Home's card.
+   await page.locator('section[data-direct-step]:visible').first().waitFor({state:'visible',timeout:4000}).catch(()=>{});
    if(!(await page.locator('section[data-direct-step]:visible').count()))await toSection(page,fr?/^Préparation/:/^Preparation/);
    // Round 61 (5): Start Dough's card opens here, so within the hour (not yet due) the button stays the way on; once due
    // it is that card's own "Step done" ("Go to: Start Dough ↓" with the card on screen did nothing).
@@ -98,6 +101,9 @@ for(const lang of ['en','fr']){
    // Round 65 (T1): within the hour the button names it ("Go to: …"; the tap scrolls to its open card).
    await expect(page.locator('.bh-direct-bar [data-step-next]')).toHaveText(fr?'Suivante ›':'Next step ›'); // round 78
    await reopenAt(page,SGT('2026-12-10T17:31'),fr);
+   // Batch B (WebKit CI): give the guide's step a moment to show before going on through the bar; the instant check let
+   // the phone's speed decide whether a second entry (the bar's sheet, the due page) followed Home's card.
+   await page.locator('section[data-direct-step]:visible').first().waitFor({state:'visible',timeout:4000}).catch(()=>{});
    if(!(await page.locator('section[data-direct-step]:visible').count()))await toSection(page,fr?/^Préparation/:/^Preparation/);
    // Round 78: due, Start Dough is the page (Now) with its own Step done.
    await expect(page.locator('[data-direct-title]:visible')).toHaveText(L('Start Dough','Pétrir la pâte'));

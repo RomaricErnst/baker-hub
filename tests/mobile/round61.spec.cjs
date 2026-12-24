@@ -78,6 +78,9 @@ for(const lang of ['en','fr']){
    await expect(page.locator('[data-bake-strip]').first()).toBeAttached();
    // (5) At the mix, with its card open, the button is that card's own "Step done", and it ticks it.
    await reopenAt(page,mixAt+2*60000,fr);
+   // Batch B (WebKit CI): give the guide's step a moment to show before going on through the bar; the instant check let
+   // the phone's speed decide whether a second entry (the bar's sheet, the due page) followed Home's card.
+   await page.locator('section[data-direct-step]:visible').first().waitFor({state:'visible',timeout:4000}).catch(()=>{});
    if(!(await page.locator('section[data-direct-step]:visible').count()))await toSection(page,fr?/^Préparation/:/^Preparation/);
    // Round 78: at the mix Preparation opens on it, Now, with its own Step done, which ticks it.
    const step=page.locator('section[data-direct-step]:visible');

@@ -43,6 +43,10 @@ const TABLE=[
  // sheet afterwards is a section arrival of its own and opens the due page; two entries, two decisions, each its own.
  ['home, the card asks about the mix during the rise: Start Dough, not the page to come',arr('home',{at:1,label:'Start Dough'}),st({...duringWait,open:0,named:1}),open(1,'named')],
  ['then Preparation opened from the bar\'s sheet: the due page',arr('section'),st({...duringWait}),open(2,'due')],
+ // Round 104 (round52's levain on WebKit): once a fold is due (on the quarter grid) Home no longer asks about the mix: its
+ // card names the fold (page 2) and that page opens; no route opens Start Dough then.
+ ['home, a fold is due and the mix was never recorded: the card names the fold, its page opens',arr('home',{at:1,label:'Fold 1'}),st({due:2,dueNow:true,named:2}),open(2,'named')],
+ ['a reload at the same moment: the due fold, not Start Dough',arr('reload',{awayMs:5*60*MIN}),st({open:1,openBehind:true,due:2,dueNow:true,remembered:1}),open(2,'due')],
  ['home, reading ahead before: the due step all the same',arr('home'),ahead,open(3,'due')],
  ['home, already on the due page: kept, nothing moves',arr('home'),onDue,keep(3)],
  // ── A tab reopened long after its last save ("resume"): the due step.

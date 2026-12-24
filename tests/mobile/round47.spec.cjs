@@ -44,6 +44,8 @@ async function reopenAt(page,at,fr){
  await expect(resume.or(page.locator('.bh-bake-navigator-trigger')).first()).toBeVisible({timeout:15000});
  if(await resume.isVisible().catch(()=>false))await resume.tap();
  await expect(page.locator('.bh-bake-navigator-trigger').first()).toBeVisible({timeout:15000});
+ // Batch B (WebKit CI): the guide's step is given a moment to show before this instant check decides the route.
+ await page.locator('section[data-direct-step]:visible').first().waitFor({state:'visible',timeout:4000}).catch(()=>{});
  if(!(await page.locator('[data-prep-count-slot]').count()))await toSection(page,fr?/^Préparation/:/^Preparation/);
  await page.evaluate(()=>window.scrollTo(0,0));
 }

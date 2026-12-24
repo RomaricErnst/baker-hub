@@ -62,6 +62,9 @@ for(const lang of ['en','fr']){
  });
  test(`${lang}: before bake day, Preparation's button names the next step`,async({page})=>{
   await openStore(page,fixture('r65-dana-loaf.json'),'2026-12-23T20:00:00-07:00',lang);
+  // Batch B (WebKit CI): give the guide's step a moment to show before going on through the bar; the instant check let
+  // the phone's speed decide whether a second entry (the bar's sheet, the due page) followed Home's card.
+  await page.locator('section[data-direct-step]:visible').first().waitFor({state:'visible',timeout:4000}).catch(()=>{});
   if(!(await page.locator('section[data-direct-step]:visible').count()))await toSection(page,fr?/^Préparation/:/^Preparation/);
   // Round 78: a preview pages through the steps with the bar's "Next step ›"; the start is the "All steps" sheet's line.
   const btn=page.locator('.bh-direct-bar [data-step-next]');
