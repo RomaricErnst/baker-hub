@@ -259,6 +259,8 @@ export interface LiveJournalBake {
   current: boolean;
   /** Baked and not rated yet: the row offers the rating (20 Nov 2026 round 6). */
   rate?: boolean;
+  /** Round 110 (3.1): the dough exists (something recorded or ticked, or a step's time has come): it keeps a row on Home. */
+  started?: boolean;
   /** Other bakes whose starter step this row is too: one jar, two bakes (round 8, S6; mergeSharedJarRows). */
   jarWith?: JournalEntry[];
   /** Round 77 (B): the row asks about a missed step the plan depends on ("Did you make the poolish? ›"); round 94: a
@@ -466,7 +468,7 @@ export function liveBakeRows(entries: JournalEntry[], now = Date.now(), locale?:
     }
     if (!journalBakeInProgress(entry, now)) continue;
     // Round 94: the card's step and its tap are one answer (`homeTarget`).
-    if (target) { rows.push({ entry, at: target.at, label: target.label, current: target.current, ...(target.ask ? { ask: target.ask } : {}) }); continue; }
+    if (target) { rows.push({ entry, at: target.at, label: target.label, current: target.current, ...(target.ask ? { ask: target.ask } : {}), ...(journalBakeStarted(entry, now) ? { started: true } : {}) }); continue; }
     if (plan) continue;
     // A bake saved without the guide's steps: its plan read as the guide lists it (`sessionClockPlan`), the same answer.
     const derived = locale ? sessionClockPlan(entry, locale, now) : null;
@@ -652,6 +654,9 @@ export interface HomeLayout {
   again: JournalEntry | null;
   /** After the bake: the last bake is still to rate ("My bakes · Rate your last bake"). */
   rateLast: boolean;
+  /** Round 110 (3.1): the bake that row rates: the most recent finished, unrated bake (RATE_ROW_MS), also while another
+   *  bake is under way (then there is no `again`). */
+  rate: JournalEntry | null;
   /** After the bake: a plain "My bakes" row adds something (an older bake to find). */
   myBakes: boolean;
   /** The draft (setup not finished) is shown: "Continue planning". */
@@ -668,10 +673,15 @@ export function homeLayout(input: { rows: LiveJournalBake[]; over: JournalEntry[
   const active = input.rows.filter(row => !row.rate).slice()
     .sort((a, b) => Number(!!b.ask) - Number(!!a.ask) || a.at - b.at || (a.entry.eatTime ?? 0) - (b.entry.eatTime ?? 0));
   const primary = active[0] ?? null;
-  const soon = active.slice(1).filter(row => !!row.ask || row.current || row.at <= now + HOME_SOON_MS);
+  // Round 110 (3.1): a bake whose dough exists keeps its row whatever the hour of its next step (a shaped loaf in the
+  // fridge overnight was "1 more scheduled").
+  const soon = active.slice(1).filter(row => !!row.ask || row.current || row.at <= now + HOME_SOON_MS || !!row.started);
   const more = active.length - (primary ? 1 : 0) - soon.length;
   const last = primary ? null : input.over.slice().sort((a, b) => (b.eatTime ?? 0) - (a.eatTime ?? 0))[0] ?? null;
-  const rateLast = !!last && last.rating == null && last.eatTime != null && now - last.eatTime < RATE_ROW_MS;
+  // Round 110 (3.1): the rating is offered for the most recent finished bake still unrated, with or without a bake under
+  // way (with one, a finished bake had no way to its rating on Home).
+  const rate = input.over.filter(e => e.rating == null && e.eatTime != null && now - e.eatTime < RATE_ROW_MS).sort((a, b) => (b.eatTime ?? 0) - (a.eatTime ?? 0))[0] ?? null;
+  const rateLast = !!rate && (!!primary || rate === last);
   const myBakes = !!last && !rateLast && (input.journalSize ?? input.over.length) > 1;
-  return { primary, soon, more, again: last, rateLast, myBakes, draft: input.draft };
+  return { primary, soon, more, again: last, rateLast, rate: rateLast ? rate : null, myBakes, draft: input.draft };
 }

@@ -144,7 +144,7 @@ test('Guide wiring: one card per step, the page opens its cards together; the ba
   a.match(c,/data-direct-part=\{direct && part \? part : undefined\}/);
   a.match(c,/data-action-done=\{doneLabel \? title : undefined\}/);
   // The clock's marks still read the steps (clockSteps), never the pages.
-  a.match(c,/const mark = clockMark\(clockSteps\(\), now\)/);
+  a.match(c,/const clock = clockMark\(clockSteps\(\), now\)/ /* round 110 (2.2): the mark may stay on an unmixed dough */);
   // The preheat's hands-on part ends at its start.
   a.match(c,/sc\(false, 'cooking'\)\} quick icon=\{<IconPreheat \/>\}/);
 });

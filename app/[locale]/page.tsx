@@ -1,5 +1,6 @@
 'use client';
 import { busyRowTag, busyKind } from '../utils/busyWords';
+import { nextRebakeAt, rebakeLeadMs } from '../utils/rebakeDate';
 import { minutesPerPizza } from '../utils/partyPacing';
 import { flourWaterBasis } from '../utils/flourWaterLine';
 import { barStepTitle } from '../utils/barStepTitle';
@@ -865,7 +866,7 @@ function RemainingTimingEditor({fr,mixAt,bakeAt,onApply,onClose,describe}:{fr:bo
   const reason=refusal?(refusal.reason??STALE_DRAFT_REASON[fr?'fr':'en']):(!check.valid&&value?check.reason:null);
   const locale=fr?'fr':'en';
   return <div data-remaining-timing style={{display:'flex',flexDirection:'column',gap:8,padding:'4px 0 10px'}}>
-    <p data-remaining-line={told?(told.blocked?'blocked':'change'):'plain'} role="status" style={{margin:0,fontSize:15,lineHeight:1.45,color:'var(--char)'}}>{told?told.text:fr?`Pâte commencée à ${formatClock(new Date(mixAt),locale)} : seules les étapes à venir bougent.`:`Dough started at ${formatClock(new Date(mixAt),locale)}: only the steps still to come move.`}</p>
+    <p data-remaining-line={told?(told.blocked?'blocked':'change'):'plain'} role="status" style={{margin:0,fontSize:15,lineHeight:1.45,color:'var(--char)'}}>{told?told.text:/* Round 110 (2.1): no time here (the mix's one time is on its step). */fr?'Pâte pétrie\u00a0: seules les étapes à venir bougent.':'Dough mixed: only the steps still to come move.'}</p>
     <label style={{display:'flex',flexDirection:'column',gap:4,fontSize:15}}>{fr?'Heure de cuisson':'Bake time'}
       <input type="datetime-local" step={900} value={value} onChange={e=>{setValue(e.target.value);setShownAt(Date.now());}} style={{minHeight:44,padding:'0 8px',border:'1px solid var(--border)',borderRadius:8,maxWidth:260}}/></label>
     {reason&&<p data-remaining-reason role="status" style={{margin:0,fontSize:15,lineHeight:1.45,color:'var(--char)'}}>{reason}</p>}
@@ -4079,7 +4080,8 @@ export default function Home() {
     }
     if (plan.again) rows.push({ key: 'again', kind: 'again', lead: fr ? 'Refaire' : 'Bake again', tail: nameOf(plan.again), onClick: () => againHome(plan.again!), attrs: { 'data-live-again': '' } });
     const myBakes = fr ? 'Mes fournées' : 'My bakes';
-    if (plan.more > 0) rows.push({ key: 'more', kind: 'more', lead: myBakes, tail: fr ? `${plan.more} ${plan.more > 1 ? 'autres prévues' : 'autre prévue'}` : `${plan.more} more scheduled`, onClick: () => setLibraryRequest(n => n + 1), attrs: { 'data-home-more': '' } });
+    if (plan.rateLast && plan.rate && plan.primary) { const id = plan.rate.id; rows.push({ key: 'rate', kind: 'rate', lead: myBakes, tail: fr ? 'Notez la dernière' : 'Rate your last bake', onClick: () => setJournalEntryRequest({ id, n: Date.now() }) }); }
+    else if (plan.more > 0) rows.push({ key: 'more', kind: 'more', lead: myBakes, tail: fr ? `${plan.more} ${plan.more > 1 ? 'autres prévues' : 'autre prévue'}` : `${plan.more} more scheduled`, onClick: () => setLibraryRequest(n => n + 1), attrs: { 'data-home-more': '' } });
     else if (plan.rateLast && plan.again) { const id = plan.again.id; rows.push({ key: 'rate', kind: 'rate', lead: myBakes, tail: fr ? 'Notez la dernière' : 'Rate your last bake', onClick: () => setJournalEntryRequest({ id, n: Date.now() }) }); }
     else if (plan.myBakes) rows.push({ key: 'mybakes', kind: 'mybakes', lead: myBakes, tail: '', onClick: () => setLibraryRequest(n => n + 1) });
     const draftName = pendingSession && plan.draft ? (pendingSession.bakeName?.trim() || (pendingSession.styleKey ? styleDisplayName(pendingSession.styleKey as StyleKey) : pendingSession.bakeType === 'pizza' ? 'Pizza' : (fr ? 'Pain et repas' : 'Bread & meals'))) : '';
@@ -4134,8 +4136,10 @@ export default function Home() {
     try {
       const now = Date.now();
       const entries = listJournal(), ownId = currentJournalId();
-      let rows = liveBakeRows(entries, now, locale).filter(row => !row.rate);
-      let over = entries.filter(entry => journalBakeOver(entry, now));
+      // Round 110 (3.1): one rule for "over" (a bread an hour out of the oven was neither under way nor over: no row).
+      const live = liveBakeRows(entries, now, locale), toRate = new Set(live.filter(row => row.rate).map(row => row.entry.id));
+      let rows = live.filter(row => !row.rate);
+      let over = entries.filter(entry => journalBakeOver(entry, now) || toRate.has(entry.id));
       // A draft's recipe with no journal entry reads as one (round 94), so it has its card too.
       if (pendingSession?.recipeGenerated && !entries.some(entry => entry.id === ownId)) {
         const own = sessionJournalEntry(pendingSession, ownId ?? DRAFT_SESSION_ID);
@@ -4149,7 +4153,7 @@ export default function Home() {
       const draft = !!pendingSession && !pendingSession.recipeGenerated && !!pendingSession.bakeType && !pendingSession.hiddenFromHome;
       const plan = homeLayout({ rows, over, draft, journalSize: entries.length, now });
       // A finished draft not in the journal is offered again, never rated here (it has no entry to rate).
-      if (plan.again?.id === DRAFT_SESSION_ID) plan.rateLast = false;
+      if (plan.again?.id === DRAFT_SESSION_ID || plan.rate?.id === DRAFT_SESSION_ID) plan.rateLast = false;
       setHomePlan(plan);
       setLiveBakes(plan.primary ? [plan.primary, ...plan.soon] : []);
     } catch {}
@@ -5751,10 +5755,8 @@ export default function Home() {
     let deltaMs = 0;
     if (rb && snap.eatTime) {
       const oldEat = new Date(snap.eatTime);
-      const next = new Date(oldEat.getTime());
-      next.setDate(next.getDate() + 7);
-      const now = Date.now();
-      while (next.getTime() <= now) next.setDate(next.getDate() + 7);
+      // Round 110 (3.2): the date the journal's button names (`nextRebakeAt`): never today with the plan's start behind.
+      const next = nextRebakeAt(+oldEat, Date.now(), rebakeLeadMs(snap));
       deltaMs = next.getTime() - oldEat.getTime();
     }
     const shiftD = (d: Date) => rb ? new Date(d.getTime() + deltaMs) : d;
@@ -7129,6 +7131,11 @@ export default function Home() {
   // Round 46 (D1): "Have you mixed?" goes once the clock is on a later step (round 26 B1.3), also during a long rest:
   // a later hands-on step of the dough (a fold, into or out of the fridge, shaping) whose time has come. The mix and
   // the preferment's own steps are not "later" here (the mix is the preferment's own next step, asked by the clock).
+  // Round 110 (2.3): a poolish or biga never recorded is asked about once more when the mix comes due: from the mix's
+  // time until the mix's own question takes over (15 minutes), while no later step has begun. "Not yet" leads to the
+  // rescue card. Before, the question went the minute the clock reached the mix, which lists "Poolish 376 g".
+  const prefAskedAtMix=!!commercialMethod&&commercialMethod!=='none'&&yeastType!=='sourdough'&&!execution&&!mixExecution&&recipeGenerated
+    &&executionClock>=+startTime&&executionClock<=+startTime+RECORDED_ON_PLAN_MS&&!(schedule?.availabilityActions??[]).some(a=>!/^(mix|preferment|autolyse)/.test(a.id)&&+a.at>+startTime+60_000&&+a.at<=executionClock);
   const laterStepBegun=(after:number)=>(schedule?.availabilityActions??[]).some(a=>!/^(mix|preferment|autolyse)/.test(a.id)&&+a.at>after+60_000&&+a.at<=executionClock);
   // Round 46 (D3): during a wait the clock's step is the wait itself ("Let the dough rise"); the bar then names where the
   // dough is and the next thing to do ("Rising · spread the dough 11:45am"), never "<wait> · now".
@@ -7186,9 +7193,9 @@ export default function Home() {
       // Round 44 (owner B), once the plan has started: one line at 320 px. A hands-on step reads "<step> · now"; a wait reads
       // where the dough is and the next step's time, "In the fridge · out 3:30pm" (the countdown sits on the line's Now
       // mark); screen readers hear the whole sentence. The step name may shorten with an ellipsis, the time never.
-      if(barLineModel&&barWait&&barNowLine)return {text:barNowLine.text,tail:barNowLine.time?' '+barNowLine.time:'',sr:barNowLine.full,now:true};
+      if(barLineModel&&barWait&&barNowLine)return {text:barNowLine.text,tail:barNowLine.time?' '+barNowLine.time:'',sr:barNowLine.full,now:true,due:!!barNowLine.due};
       // Round 48 (2): the current step reads "Now: Spread the dough in the tray" (it read "… · now", the word last).
-      if(barLineModel&&(guideClock.kind==='now'||guideClock.at<=now))return {text:(fr?'Maintenant : ':'Now: ')+barStepTitle(guideClock.title),tail:'',sr:`${fr?'Maintenant : ':'Now: '}${guideClock.title}`,now:true};
+      if(barLineModel&&(guideClock.kind==='now'||guideClock.at<=now))return {text:(fr?'Maintenant : ':'Now: ')+barStepTitle(guideClock.title),tail:'',sr:`${fr?'Maintenant : ':'Now: '}${guideClock.title}`,now:true,due:true};
       if(guideClock.kind==='now'||guideClock.at<=now)return barNext(fr?'Maintenant : ':'Now: ',guideClock.title);
       if(barNowLine)return {text:barNowLine.text,tail:barNowLine.time?' '+barNowLine.time:'',sr:barNowLine.full,now:true};
       // Round 78 (one meaning per time): on Preparation the green line names what follows the step being read; when it
@@ -7686,7 +7693,7 @@ export default function Home() {
         })()}
         {!rescue&&!bakedDone&&!bakeTimeIsPast&&!needsMixCheck&&recipeGenerated&&commercialMethod&&yeastType!=='sourdough'&&!showProductHome&&!showWelcomeBack&&!isUnleavened&&!replanRequested&&<BakeStartStatus
           fr={fr} method={commercialMethod} plannedAt={promptedPrepAt} now={executionClock} execution={execution} mixLeadMs={mixLeadMs}
-          superseded={(!!guideClock&&guideClock.kind==='now'&&guideClock.at>(execution?execution.actualAt:promptedPrepAt+60_000))||laterStepBegun(execution?execution.actualAt:promptedPrepAt)}
+          superseded={prefAskedAtMix?false:(!!guideClock&&guideClock.kind==='now'&&guideClock.at>(execution?execution.actualAt:promptedPrepAt+60_000))||laterStepBegun(execution?execution.actualAt:promptedPrepAt)}
           preparing={destination==='protocol'&&protocolView==='dough'} ovenDue={!!guideClock?.cooking} onMade={markPreparationMade} onStarted={at=>markPreparationMade(at,false,true)} onNotYet={requestFreshPlan}
           onRecipe={()=>openDestination('recipe')} onNext={()=>{if(commercialMethod==='none')landOnOpenStep();setProtocolView('dough');openDestination('protocol',commercialMethod==='none'?{mix:true}:{});}}
           onUndo={()=>{setExecution(undefined);saveSession(buildSessionPayload({execution:undefined}));}}

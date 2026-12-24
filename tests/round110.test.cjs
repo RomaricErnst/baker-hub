@@ -118,3 +118,78 @@ test('1.8 the mix card ticked during its autolyse: the starter and salt stay nam
  assert.match(guide,/if \(ticked === undefined \|\| ticked >= \+mixAct\.at - 60000\) return null;/);
  assert.match(guide,/\.\.\.\(mixAdd \? \[\{ id: MIX_ADD_ID, at: mixAdd\.at, title: mixAdd\.title, until: mixAdd\.end \}\] : \[\]\)/);
 });
+
+// ── Group 2: late and missed steps ──────────────────────────────────────────────────────────────────────────────────
+const G=require('../app/utils/guideProgress.ts');
+const L=require('../app/utils/bakeLine.ts');
+const nav=read('app/components/BakeNavigator.tsx');
+
+test('2.1 a mix the baker timed shows one time on its step: when it was finished',()=>{
+ assert.match(guide,/done && doneAt && doneStated && finishLeadH \? <span data-done-one-time/);
+ assert.match(guide,/`\$\{fr \? 'Terminé à' : 'Done at'\} \$\{formatClock\(new Date\(doneAt \+ Math\.round\(finishLeadH \* 3600000\)\), locale\)\}`/);
+ // "Change time" speaks in the same time; the record keeps its start.
+ assert.match(guide,/<DoneTimeEditor at=\{doneAt \+ lead\} fr=\{fr\} stated=\{doneStated\} onChange=\{t => onDoneTimeChange\(t - lead\)\}\/>/);
+ // The editor's sentence states no time.
+ assert.match(page,/'Dough mixed: only the steps still to come move\.'/);
+ assert.doesNotMatch(page,/Dough started at \$\{/);
+});
+
+test('2.2 the clock stays on an unmixed dough while Home asks; the bar reads the fridge step\'s own spell and tick',()=>{
+ const steps=[{step:1,at:NOW,mix:true,action:true,done:false,phase:'preparation'},{step:2,at:NOW+45*MIN,action:false,done:false,phase:'preparation'},{step:3,at:NOW+4*H,action:true,done:false,phase:'preparation'}];
+ const folds=[NOW+75*MIN];
+ // 60 minutes late, the rise "begun", fold not due: Home asks, and the guide's mark is held on the mix by the same test.
+ assert.equal(G.missedMixStep(steps,NOW+60*MIN,undefined,folds).step,1);
+ assert.equal(G.clockMark(steps,NOW+60*MIN).step,2); // the clock alone names the rise
+ assert.equal(G.missedMixStep(steps,NOW+76*MIN,undefined,folds),null); // the fold is due: the clock leads again
+ assert.match(guide,/if \(unmixed && mark\.step !== unmixed\.step && stepRefs\.current\[mark\.step\]\?\.dataset\.guideAction !== 'true' && stepPhaseOf\(mark\.step\) === 'preparation'\) mark = \{ step: unmixed\.step, kind: 'now', held: true \};/);
+ // A fridge step ticked: the spell that starts nearest it (the 15-minute shaping before it was taken for the balls' spell).
+ const model={rows:[],gaps:[],tail:null,busy:[],starterBand:null,busySteps:0,from:NOW,to:NOW+12*H,summary:'',
+  spells:[{from:NOW,to:NOW+15*MIN,kind:'room'},{from:NOW+15*MIN,to:NOW+10*H,kind:'fridge'},{from:NOW+10*H,to:NOW+12*H,kind:'out'}]};
+ const state=L.nowState(model,NOW+70*MIN,{key:'cold-out-2',label:'Take the dough out of the fridge',at:NOW+10*H},'en',{early:{at:NOW+15*MIN,since:NOW+70*MIN}});
+ assert.match(state.full,/^Now: in the fridge since /);
+ assert.doesNotMatch(state.full,/room temperature/);
+ assert.match(page,/const ticked=\(r:\{at:Date\}\)=>!!guideClock\?\.done\?\.some\(t=>Math\.abs\(t-\+r\.at\)<OWN\);/);
+});
+
+test('2.3 the mix of a poolish or biga dough asks once about a preferment never recorded',()=>{
+ assert.match(guide,/prefAsk: mixing && onMixComplete && onPreparationComplete && onNotYet && \(prefermentType === 'poolish' \|\| prefermentType === 'biga'\) && !preparationMade && !prefStarted && !mixingMade/);
+ assert.match(guide,/yes: \(\) => onPreparationComplete\(true\), notYet: \(\) => onNotYet\(\{ kind: 'preferment' \}\)/);
+ assert.match(guide,/clockNow\(\) - at > lateAfterMs && !prefAsk;/); // the mix's own question waits for the answer
+ assert.equal(G.missedStepQuestion('poolish',true),'Avez-vous préparé le poolish\u00a0?');
+});
+
+test('2.4 the starter check answers in place; 2.6 a due step is said on every section; 2.8 a later fold has an instruction',()=>{
+ assert.match(guide,/'Wait, then check again: the plan stays as it is\.'/);
+ assert.match(guide,/data-starter-check-adjust onClick=\{onAdjust\}/);
+ assert.match(nav,/const dueElsewhere=!inGuide&&typeof nextStep==='object'&&!!nextStep\?\.due;/);
+ assert.match(nav,/const barDetail:ReactNode=stepLabel&&!dueElsewhere\?/);
+ assert.match(guide,/readFold\.first \? foldCue\(f\.id\) : \[\(t\.raw\('bulk\.set1'\) as \{ note: string \}\)\.note, foldCue\(f\.id\)!\]/);
+});
+
+// ── Group 3: Home and after the bake ────────────────────────────────────────────────────────────────────────────────
+const R=require('../app/utils/rebakeDate.ts');
+test('3.1 Home: a dough that exists keeps its row; a finished unrated bake keeps its way to the rating',()=>{
+ const row=(id,at,extra={})=>({entry:entry(id),at,label:'Start Dough',current:at<=NOW,...extra});
+ let home=J.homeLayout({rows:[row('pizza',NOW+H),{...row('loaf',NOW+17*H),started:true}],over:[],draft:false,now:NOW});
+ assert.deepEqual([home.primary.entry.id,home.soon.map(r=>r.entry.id),home.more],['pizza',['loaf'],0]);
+ home=J.homeLayout({rows:[row('baguettes',NOW+H)],over:[entry('pizza',{},NOW-2*H)],draft:false,now:NOW});
+ assert.equal(home.rateLast,true);assert.equal(home.rate.id,'pizza');assert.equal(home.again,null);
+ assert.match(page,/let over = entries\.filter\(entry => journalBakeOver\(entry, now\) \|\| toRate\.has\(entry\.id\)\);/);
+});
+
+test('3.2 Bake again never proposes today with the plan\'s start behind, nor a past date; quiet while unrated',()=>{
+ const sun=new Date(2027,0,10,11,0).getTime(),lead=20*H;
+ // A week later at 9:00, two hours before the same hour: the plan (20 h) can no longer start, so the Sunday after.
+ assert.equal(+R.nextRebakeAt(sun,new Date(2027,0,17,9,0).getTime(),lead),new Date(2027,0,24,11,0).getTime());
+ // Three days after the bake: next Sunday.
+ assert.equal(+R.nextRebakeAt(sun,new Date(2027,0,13,9,0).getTime(),lead),new Date(2027,0,17,11,0).getTime());
+ // Eight days after: never the 17th (past).
+ assert.equal(+R.nextRebakeAt(sun,new Date(2027,0,18,9,0).getTime(),lead),new Date(2027,0,24,11,0).getTime());
+ assert.equal(R.rebakeLeadMs({startTime:sun-20*H,eatTime:sun,prefermentType:'poolish',prefOffsetH:11}),31*H);
+ assert.equal(R.rebakeLeadMs({startTime:sun-20*H,eatTime:sun,prefermentType:'levain',prefOffsetH:0}),20*H);
+ const journal=read('app/components/BakeJournal.tsx');
+ assert.match(journal,/nextRebakeAt\(current\.eatTime, openedAt, rebakeLeadMs\(ses\)\)/);
+ assert.match(page,/const next = nextRebakeAt\(\+oldEat, Date\.now\(\), rebakeLeadMs\(snap\)\);/);
+ assert.match(journal,/beforeOven \|\| current\.rating == null \? secondary/);
+ assert.match(read('app/components/pizzaParty/BakeTab.tsx'),/const bakeOver = bakeTimePassed && \(selectedEntries\.length === 0 \|\| Date\.now\(\) >= \+bakeTime! \+ 2 \* 3600000\);/);
+});

@@ -342,7 +342,11 @@ export default function BakeTab({ onBack, backLabel, onCookingGuide, onPrepareFi
     const timer = window.setTimeout(() => setRateTick(n => n + 1), wait + 500);
     return () => window.clearTimeout(timer);
   }, [bakeTime, onRate]);
-  const rateOffered = !!onRate && !!onBack && (bakeTimePassed || (allSelectedDone && !bakedEarly));
+  // Round 110 (3.2): with pizzas chosen, the rating is offered once the last one is marked baked ("Rate this bake →" was
+  // the screen's one brown button from the bake time on, with 0 of 10 baked); a baker who marks none still gets it once
+  // the bake is over by the journal's own rule (two hours past the bake time).
+  const bakeOver = bakeTimePassed && (selectedEntries.length === 0 || Date.now() >= +bakeTime! + 2 * 3600000);
+  const rateOffered = !!onRate && !!onBack && (bakeOver || (allSelectedDone && !bakedEarly));
   const servedDone = allSelectedDone && !bakedEarly;
   // The dough balls bound the service (round 28, H2: 12 picks for 10 balls read "12 pizzas, about 3h").
   const pacing = partyPacing(selectedEntries, ovenType, DESSERT_IDS, plannedPizzaCount);

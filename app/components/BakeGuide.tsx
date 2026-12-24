@@ -32,7 +32,7 @@ import { IconPreferment, IconStarter, IconMix, IconBulk, IconCold, IconDivide, I
 import { ovenBackTitle } from '../utils/sharedOven';
 import { starterStepShownTime } from '../utils/sharedStarter';
 import { bulkRiseCheck, bulkRiseCheckLine, singleFeedSign, singleFridgeFeed, waitingBalls, waitingBallsLine } from '../utils/readinessSigns';
-import { toggleStepCompletion, guideStepSignatures, remapCompletedSteps, clockMark, missedKeyStep, type ClockStep } from '../utils/guideProgress';
+import { toggleStepCompletion, guideStepSignatures, remapCompletedSteps, clockMark, missedKeyStep, missedMixStep, missedStepQuestion, type ClockStep } from '../utils/guideProgress';
 import { mixingBatchPlan, largeManualDough } from '../utils/mixingBatches';
 import PhaseSummary from './PhaseSummary';
 import { partyPacing, pacingLine, lastPizzaOut } from '../utils/partyPacing';
@@ -318,15 +318,22 @@ export function StarterStates({ fr }: { fr: boolean }) {
   </ul>;
 }
 export function StarterCheck({ fr, onAdjust }: { fr: boolean; onAdjust: () => void }) {
-  const [ready, setReady] = useState(false);
+  // Round 110 (2.4): each answer is given in place, in the words of the readiness signs above (`StarterStates`). "Still
+  // rising" and "Already falling" opened the bake-time page, which read "No complete plan found" for a plan that had not
+  // changed; the way to the plan is now one quiet link under "Already falling", for a starter that has fallen well back.
+  const [answer, setAnswer] = useState<'ready' | 'rising' | 'falling' | null>(null);
   const chip = (on: boolean): React.CSSProperties => ({ minHeight: 44, padding: '0 6px', borderRadius: 12, border: on ? '1.5px solid var(--terra)' : '1px solid var(--border)', background: on ? 'var(--cream)' : 'var(--paper)', color: 'var(--char)', font: 'inherit', fontSize: 14, fontWeight: on ? 600 : 500, cursor: 'pointer' });
+  const line = answer === 'ready' ? (fr ? 'Pétrissez à l’heure prévue.' : 'Start the dough at the planned time.')
+    : answer === 'rising' ? (fr ? 'Attendez, puis vérifiez à nouveau\u00a0: le plan ne change pas.' : 'Wait, then check again: the plan stays as it is.')
+    : answer === 'falling' ? (fr ? 'À peine\u00a0? Pétrissez maintenant. Bien retombé\u00a0? Rafraîchissez-le à nouveau.' : 'Only just? Start the dough now. Well back? Feed it again.') : null;
   return <div data-starter-check style={{ margin: '4px 0 12px' }}>
     <div role="group" aria-label={fr ? 'Où en est votre levain ?' : 'How is your starter?'} style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 6 }}>
-      <button type="button" data-starter-check-ready aria-pressed={ready} style={chip(ready)} onClick={() => setReady(true)}>{fr ? 'Prêt' : 'Ready'}</button>
-      <button type="button" data-starter-check-rising style={chip(false)} onClick={onAdjust}>{fr ? 'Monte encore' : 'Still rising'}</button>
-      <button type="button" data-starter-check-falling style={chip(false)} onClick={onAdjust}>{fr ? 'Retombe déjà' : 'Already falling'}</button>
+      <button type="button" data-starter-check-ready aria-pressed={answer === 'ready'} style={chip(answer === 'ready')} onClick={() => setAnswer('ready')}>{fr ? 'Prêt' : 'Ready'}</button>
+      <button type="button" data-starter-check-rising aria-pressed={answer === 'rising'} style={chip(answer === 'rising')} onClick={() => setAnswer('rising')}>{fr ? 'Monte encore' : 'Still rising'}</button>
+      <button type="button" data-starter-check-falling aria-pressed={answer === 'falling'} style={chip(answer === 'falling')} onClick={() => setAnswer('falling')}>{fr ? 'Retombe déjà' : 'Already falling'}</button>
     </div>
-    {ready && <p role="status" style={{ margin: '6px 0 0', fontSize: 14, color: 'var(--ash)' }}>{fr ? 'Pétrissez à l’heure prévue.' : 'Start the dough at the planned time.'}</p>}
+    {line && <p role="status" data-starter-check-answer={answer ?? undefined} style={{ margin: '6px 0 0', fontSize: 14, color: 'var(--ash)' }}>{line}
+      {answer === 'falling' && <>{' '}<button type="button" data-starter-check-adjust onClick={onAdjust} style={{ minHeight: 44, padding: '0 2px', border: 0, background: 'transparent', font: 'inherit', color: 'var(--terra)', textDecoration: 'underline', textUnderlineOffset: 3, cursor: 'pointer' }}>{fr ? 'Ajuster le plan' : 'Adjust the plan'}</button></>}</p>}
   </div>;
 }
 function useWeightText() {
@@ -562,7 +569,7 @@ export function LateDoneChoice({fr,plannedAt,tappedAt,onPlanned,onAt,finishLeadM
 
 // ── Step card ────────────────────────────────────────
 function StepCard({
-  number, displayNumber = number, icon, title, previewStart = false, onStartNow, exactTime = false, time, duration, open, done, overview = false, onToggle, onDone, children, divRef, final = false, completeLabel, batchCompletion = false, preview = false, onReturnCurrent, onPrevious, onNext, hidden = false, stepPhase = 'preparation', after, previousLabel, nextLabel, passive = false, overviewNote, noteClosedOnly = false, mark, anchor = false, action, held = false, finishLeadH, started = false, lateMixAfterH, doneAt, doneStated = false, doneReplacesTime = false, onDoneTimeChange, until, onDoneAt, onNotYet, folded = false, lateQuestion, direct, wait = false, quick = false,
+  number, displayNumber = number, icon, title, prefAsk, previewStart = false, onStartNow, exactTime = false, time, duration, open, done, overview = false, onToggle, onDone, children, divRef, final = false, completeLabel, batchCompletion = false, preview = false, onReturnCurrent, onPrevious, onNext, hidden = false, stepPhase = 'preparation', after, previousLabel, nextLabel, passive = false, overviewNote, noteClosedOnly = false, mark, anchor = false, action, held = false, finishLeadH, started = false, lateMixAfterH, doneAt, doneStated = false, doneReplacesTime = false, onDoneTimeChange, until, onDoneAt, onNotYet, folded = false, lateQuestion, direct, wait = false, quick = false,
 }: {
   number: number; displayNumber?: number; icon: React.ReactNode; title: string; overview?: boolean; totalSteps?: number;
   externalProgress?: boolean; hidden?: boolean; stepPhase?: 'preparation' | 'cooking'; previousLabel?: string; nextLabel?: string;
@@ -611,6 +618,8 @@ function StepCard({
   started?: boolean;
   /** Round 55: a mix that starts with an autolyse is asked about this many hours after its start. */
   lateMixAfterH?: number;
+  /** Round 110 (2.3): the mix of a dough whose poolish or biga was never recorded asks about it, once, on the step. */
+  prefAsk?: { question: string; yes: () => void; notYet: () => void };
   /** When the step ends, shown as a range ("Sat 7:30–9:00pm"). */
   until?: Date | null;
   /** Shown under the step's own actions (the end-of-bake block follows "Step done"). */
@@ -645,7 +654,7 @@ function StepCard({
   // Round 55 (Bangkok, 12:05 just after the starter and salt went in): a mix that starts with an autolyse is asked about
   // 15 minutes after the starter (or yeast) and salt go in, never mid-autolyse (`lateMixAfterH`).
   const lateAfterMs = finishLeadH !== undefined && lateMixAfterH !== undefined ? Math.max(RECORDED_ON_PLAN_MS, Math.round(lateMixAfterH * 3600000)) : RECORDED_ON_PLAN_MS;
-  const lateHere = overview && open && !done && !preview && !planPreview && !!onDoneAt && !!lateQuestion && at !== undefined && clockNow() - at > lateAfterMs;
+  const lateHere = overview && open && !done && !preview && !planPreview && !!onDoneAt && !!lateQuestion && at !== undefined && clockNow() - at > lateAfterMs && !prefAsk;
   // The step's question line (round 27, H3): its tips name the subject; a step without tips asks about itself.
   const [askSpec, setAskSpec] = useState<AskSpec | null>(null);
   // Round 42 (1): the footer's chips and panels; one panel open at a time.
@@ -724,9 +733,12 @@ function StepCard({
           {headInfo.exact ? formatTime(headInfo.time, locale) : formatPlanTime(headInfo.time, locale)}{headInfo.duration ? ` · ${headInfo.exact ? formatDuration(headInfo.duration, fr ? 'fr' : 'en') : formatPlanDuration(headInfo.duration, fr ? 'fr' : 'en')}` : ''}{earlyHead && headAt !== undefined && <span data-not-yet>{` · ${notYetIn(headAt, clockNow(), locale)}`}</span>}
         </p>
         : time && <p data-direct-when style={{ margin: '0 0 14px', fontSize: 15, fontWeight: 700, color: D.terra }}>
+          {/* Round 110 (2.1): a mix the baker timed shows ONE time, the one they gave: when it was finished ("Sat · Done at
+              8:35am"). It read "Sat 8:00am · 30 min" over "Done · 7:55–8:35am" beside a plan line's 8:30. */}
+          {done && doneAt && doneStated && finishLeadH ? <span data-done-one-time style={{ color: D.sage }}>{[formatPlanTime(time, locale).replace(/\s*\S+$/, ''), `${fr ? 'Terminé à' : 'Done at'} ${formatClock(new Date(doneAt + Math.round(finishLeadH * 3600000)), locale)}`].filter(Boolean).join(' · ')}</span> : <>
           {until && +until > +time ? `${formatPlanTime(time, locale).replace(/\s*\S+$/, '')} ${clockRange(roundToQuarter(time), roundToQuarter(until), locale)}` : timeOf(time)}{duration && !(until && +until > +time) ? ` · ${durationOf(duration)}` : ''}{early && at !== undefined && <span data-not-yet>{` · ${notYetIn(at, clockNow(), locale)}`}</span>}
           {overviewNote && !noteClosedOnly && <span data-direct-note style={{ display: 'block', marginTop: 4, fontWeight: 400, color: D.terra, lineHeight: 1.5 }}>{overviewNote}</span>}
-          {done && doneAt && doneStated && <span style={{ display: 'block', marginTop: 4, fontWeight: 400, color: D.sage }}>{fr ? 'Terminé' : 'Done'} · {finishLeadH ? clockRange(new Date(doneAt), new Date(doneAt + Math.round(finishLeadH * 3600000)), locale) : formatClock(new Date(doneAt), locale)}</span>}
+          {done && doneAt && doneStated && <span style={{ display: 'block', marginTop: 4, fontWeight: 400, color: D.sage }}>{fr ? 'Terminé' : 'Done'} · {formatClock(new Date(doneAt), locale)}</span>}</>}
         </p>}
       </div>}
       {/* Round 82: one part of a page of several: its own time and title, then its note and recorded time. */}
@@ -766,7 +778,15 @@ function StepCard({
       {open && <div id={`bake-step-${number}`} style={{ padding: direct ? (direct.chips === false ? '0' : '0 0 20px') : overview ? (line ? '0 4px 20px 0' : '0 20px 20px') : '0 0 20px' }}>
         {direct?.before}
         {preview && <p style={{color:D.smoke,fontSize:12}}>{fr ? 'Aperçu — votre progression ne change pas.' : 'Preview — your progress stays unchanged.'}</p>}
-        {done && doneAt && onDoneTimeChange && <DoneTimeEditor at={doneAt} fr={fr} stated={doneStated} onChange={onDoneTimeChange}/>}
+        {/* Round 110 (2.1): the mix's time is when it was finished, here as on its heading (the record keeps its start). */}
+        {done && doneAt && onDoneTimeChange && (() => { const lead = finishLeadH ? Math.round(finishLeadH * 3600000) : 0; return <DoneTimeEditor at={doneAt + lead} fr={fr} stated={doneStated} onChange={t => onDoneTimeChange(t - lead)}/>; })()}
+        {prefAsk && !done && !preview && !planPreview && <div data-pref-ask role="group" aria-label={prefAsk.question} style={{ margin: '0 0 12px' }}>
+          <p style={{ margin: '0 0 8px', fontSize: 16, fontWeight: 700, color: D.char }}>{prefAsk.question}</p>
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 16 }}>
+            <button type="button" data-pref-ask-yes onClick={prefAsk.yes} style={{ ...SECONDARY_CTA, width: 'auto', minHeight: 44, padding: '10px 14px', fontSize: 15, color: 'var(--char)' }}>{fr ? 'Oui' : 'Yes'}</button>
+            <button type="button" data-pref-ask-no onClick={prefAsk.notYet} style={{ minHeight: 44, padding: '10px 0', border: 0, background: 'transparent', font: 'inherit', fontSize: 15, color: D.terra, textDecoration: 'underline', textUnderlineOffset: 3, cursor: 'pointer' }}>{fr ? 'Pas encore' : 'Not yet'}</button>
+          </span>
+        </div>}
         {lateHere && lateAsk === null && at !== undefined && onDoneAt && <div data-late-question><p style={{ margin: '0 0 8px', fontSize: 16, fontWeight: 700, color: D.char }}>{lateQuestion}</p>
           <LateDoneChoice fr={fr} plannedAt={at} tappedAt={clockNow()} finishLeadMs={finishLeadH !== undefined ? Math.round(finishLeadH * 3600000) : undefined} onPlanned={() => onDone()} onAt={t => onDoneAt(t)} onNotYet={onNotYet}/></div>}
         {held && !lateHere && !done && (action ?? !passive) && part !== 'wait' && lateAsk === null && <p data-held-step style={{margin:'-8px 0 12px',fontSize:15,color:D.ash}}>{fr ? 'Fait ?' : 'Done?'} · <button type="button" onClick={tap} style={{minHeight:44,padding:'10px 0',border:0,background:'transparent',font:'inherit',color:D.terra,textDecoration:'underline',textUnderlineOffset:3,cursor:'pointer'}}>{fr ? 'Étape faite' : 'Step done'}</button></p>}
@@ -1976,8 +1996,15 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
     if (!phase || !stepTimesCtx) return null;
     const now = Date.now();
     if (now > +schedule.bakeStart + 3 * 3600000) return null;
-    const mark = clockMark(clockSteps(), now);
-    if (!mark) return null;
+    const clock = clockMark(clockSteps(), now);
+    if (!clock) return null;
+    let mark = clock;
+    // Round 110 (2.2): while Home asks "Did you mix the dough?" (`missedMixStep`: the mix late, not recorded, not ticked,
+    // nothing ticked after it and no action or fold due yet) the clock stays on the mix. The bar read "Rising · fold
+    // 7:15pm" for a dough that was not mixed.
+    const folds = (schedule.availabilityActions ?? []).filter(a => a.id.startsWith('fold-'));
+    const unmixed = onMixComplete && !folds.some(f => doneFolds.has(f.id)) ? missedMixStep(clockSteps(), now, undefined, folds.map(f => +f.at)) : null;
+    if (unmixed && mark.step !== unmixed.step && stepRefs.current[mark.step]?.dataset.guideAction !== 'true' && stepPhaseOf(mark.step) === 'preparation') mark = { step: unmixed.step, kind: 'now', held: true };
     const { step, kind, held } = mark;
     return { step, kind, held, cooking: stepPhaseOf(step) === 'cooking', started: kind === 'now' || doneSteps.size > 0 || !!mixingMade || !!preparationMade, title: stepRefs.current[step]?.dataset.guideTitle ?? '' };
   })();
@@ -2567,6 +2594,11 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
       doneReplacesTime: !mixing && !firstAction && !!feedRecordOf(starterFeed)?.stated,
       finishLeadH: mixing && onMixComplete ? schedule.mixingDurationH ?? undefined : undefined,
       started: (mixing && !!onMixComplete && mixStarted) || (firstAction && !mixing && prefStarted),
+      // Round 110 (2.3): at its time, the mix of a poolish or biga dough asks about a preferment never recorded ("Yes" is
+      // the plan's time, as a tick; "Not yet" opens the rescue card). The mix's own late question waits for the answer.
+      prefAsk: mixing && onMixComplete && onPreparationComplete && onNotYet && (prefermentType === 'poolish' || prefermentType === 'biga') && !preparationMade && !prefStarted && !mixingMade && !lateAnswering && !guidePreview
+        && (stepTimesCtx?.times.get(s) ?? Infinity) <= Date.now() + 60000
+        ? { question: missedStepQuestion(prefermentType, l === 'fr'), yes: () => onPreparationComplete(true), notYet: () => onNotYet({ kind: 'preferment' }) } : undefined,
       lateMixAfterH: mixing && onMixComplete ? lateMixAfterGuideH : undefined,
       onDoneTimeChange: mixing && onMixComplete ? onMixTimeChange : firstAction ? onPrefTimeChange : undefined,
       anchor: mixing || preferment,
@@ -3210,7 +3242,9 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
         </div> : readFold && (() => { const f = foldTicks.find(x => x.id === readFold.id); if (!f) return null; const done = doneFolds.has(f.id);
           const label = foldDoneLabel(l === 'fr', formatClock(new Date(batchTimes ? f.at : Math.round(f.at / 900000) * 900000), _fmtLocale));
           return <div data-fold-ticks style={{margin:'-4px 0 12px'}}>
-            {foldCue(f.id) && <p data-fold-cue style={{margin:'0 0 10px',fontSize:15,lineHeight:1.5,color:D.char}}>{foldCue(f.id)}</p>}
+            {/* Round 110 (2.8): a fold page after the first says how to fold, then its cue, as sentences (it showed the cue alone, a
+                lowercase fragment: "dough should feel more cohesive and resist tearing"). The first fold page carries the rise's own how-to. */}
+            {foldCue(f.id) && <p data-fold-cue style={{margin:'0 0 10px',fontSize:15,lineHeight:1.5,color:D.char}}>{readFold.first ? foldCue(f.id) : [(t.raw('bulk.set1') as { note: string }).note, foldCue(f.id)!].map(x => { const v = x.trim(); return v.charAt(0).toUpperCase() + v.slice(1) + (/[.!?]$/.test(v) ? '' : '.'); }).join(' ')}</p>}
             {/* Round 104: a fold forgotten (more than 15 minutes late, the rise still under way) gets one line. */}
             {!done && !guidePreview && riseUnderWay && clockNow() - f.at > RECORDED_ON_PLAN_MS && foldActions.some(x => x.id === f.id) && <p data-fold-late style={{margin:'0 0 10px',fontSize:15,lineHeight:1.5,color:D.ash}}>{l === 'fr' ? 'Sautez-le, ou faites-le maintenant.' : 'Skip it, or do it now.'}</p>}
             {!guidePreview && <label data-fold-tick={f.id} data-fold-done={done || undefined} className="bh-step-done" style={{display:'inline-flex',alignItems:'center',gap:10,fontSize:15,fontWeight:600,minHeight:44,padding:'0 14px',border:`1.5px solid ${done ? D.sage : D.border}`,borderRadius:12,background:'var(--card, #fff)',color:D.char,cursor:'pointer',scrollMarginTop:140}}>

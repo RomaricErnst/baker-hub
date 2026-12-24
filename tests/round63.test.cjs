@@ -170,9 +170,12 @@ test('8 · bread: into the oven, and when it can be sliced',()=>{
 
 test('9 · starter check: three plain choices on the last feed, never ticked for the baker',()=>{
   const guide=read('app/components/BakeGuide.tsx');
-  a.ok(guide.includes("data-starter-check-ready aria-pressed={ready} style={chip(ready)} onClick={() => setReady(true)}>{fr ? 'Prêt' : 'Ready'}</button>"));
-  a.ok(guide.includes("data-starter-check-rising style={chip(false)} onClick={onAdjust}>{fr ? 'Monte encore' : 'Still rising'}</button>"));
-  a.ok(guide.includes("data-starter-check-falling style={chip(false)} onClick={onAdjust}>{fr ? 'Retombe déjà' : 'Already falling'}</button>"));
+  a.ok(guide.includes("data-starter-check-ready aria-pressed={answer === 'ready'} style={chip(answer === 'ready')} onClick={() => setAnswer('ready')}>{fr ? 'Prêt' : 'Ready'}</button>")); // round 110: one state for the three answers
+  // Round 110 (2.4): both answer in place (they opened the bake-time page: "No complete plan found" for an unchanged
+  // plan); the way to the plan is one link under "Already falling".
+  a.ok(guide.includes("data-starter-check-rising aria-pressed={answer === 'rising'} style={chip(answer === 'rising')} onClick={() => setAnswer('rising')}>{fr ? 'Monte encore' : 'Still rising'}</button>"));
+  a.ok(guide.includes("data-starter-check-falling aria-pressed={answer === 'falling'} style={chip(answer === 'falling')} onClick={() => setAnswer('falling')}>{fr ? 'Retombe déjà' : 'Already falling'}</button>"));
+  a.ok(guide.includes("data-starter-check-adjust onClick={onAdjust}"));
   // Ready only says to go on: no tick, no record.
   a.ok(!/StarterCheck[\s\S]{0,1400}(toggleStep|recordMixAt|markStepDone)/.test(guide.slice(guide.indexOf('export function StarterCheck'),guide.indexOf('function useWeightText'))));
   a.match(guide,/event\.kind === 'pre_mix' && \+event\.time <= Date\.now\(\) && Date\.now\(\) < \+bgMixStart/);

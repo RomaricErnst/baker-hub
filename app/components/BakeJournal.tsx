@@ -2,6 +2,7 @@
 // Bake journal kept on this device: list rows for the "My bakes" menu page and
 // the entry sheet (rating, note, photos, resume, bake again, delete).
 // Same sheet shape as SessionViewer, without the account calls.
+import { nextRebakeAt, rebakeLeadMs } from '../utils/rebakeDate';
 import { useEffect, useRef, useState } from 'react';
 import { enDateTag } from '../utils/units';
 import { createPortal } from 'react-dom';
@@ -234,7 +235,8 @@ export function JournalEntrySheet({ entry: initial, units, signedIn, onClose, on
   const due = begun ? journalDueStep(current.id, locale, current.eatTime, openedAt) : null;
   const shortWhen = (at: number) => { const d = roundToQuarter(new Date(at)); const day = d.toLocaleDateString(fr ? 'fr-FR' : enDateTag(), { weekday: 'short' }); return `${day.charAt(0).toUpperCase()}${day.slice(1)} ${formatClock(d, locale)}`; };
   const timeRow = (at: number, what: string, attr: string, strong = true) => <p {...{ [attr]: '' }} aria-label={`${formatBakeDateTime(roundToQuarter(new Date(at)), locale)} · ${what}`} style={{ display: 'grid', gridTemplateColumns: '7.5em minmax(0,1fr)', columnGap: 8, margin: '0 0 4px', fontSize: 15 }}><span aria-hidden="true" style={{ fontWeight: strong ? 700 : 400, fontVariantNumeric: 'tabular-nums' }}>{shortWhen(at)}</span><span aria-hidden="true">{what}</span></p>;
-  const nextWeek = current.eatTime != null ? new Date(current.eatTime + 7 * 86400000) : null;
+  // Round 110 (3.2): the date Bake again opens on (it read last week's date + 7 days: today, or a day already past).
+  const nextWeek = current.eatTime != null ? nextRebakeAt(current.eatTime, openedAt, rebakeLeadMs(ses)) : null;
   const nextWeekLabel = nextWeek ? nextWeek.toLocaleDateString(locale === 'fr' ? 'fr-FR' : enDateTag(), { weekday: 'short', day: 'numeric', month: 'short' }) : '';
   const noteChanged = note !== current.note;
   // A bake still to come offers neither the rating nor Bake again (round 20, item 7): both belong after the bake.
@@ -358,7 +360,8 @@ export function JournalEntrySheet({ entry: initial, units, signedIn, onClose, on
                 retention round 4). Delete is always there: it has an Undo (round 18). */}
             {inProgress && <button type="button" onClick={() => { onResume(current); onClose(); }} style={beforeOven ? { ...secondary, background: 'var(--terra)', color: 'white', borderColor: 'var(--terra)', fontWeight: 600 } : secondary}>{t('resume')}</button>}
             {inProgress && beforeOven && current.bakeType === 'pizza' && onResumeToppings && <button type="button" data-resume-toppings onClick={() => { onResumeToppings(current); onClose(); }} style={secondary}>{locale === 'fr' ? 'Reprendre les garnitures' : 'Resume toppings'}</button>}
-            {!future && <button type="button" onClick={() => { onRebake(current); onClose(); }} style={{ ...(beforeOven ? secondary : { ...secondary, background: 'var(--terra)', color: 'white', borderColor: 'var(--terra)', fontWeight: 600 }), whiteSpace: 'nowrap' }} aria-label={t('rebake', { date: nextWeekLabel }).replace(/ \(\)$/, '')}>{/* Batch D (E3): one line at 320 px; the full phrase stays the accessible name (« Refaire la semaine suivante (sam. 2 janv.) → » wrapped). */}{nextWeekLabel ? (locale === 'fr' ? `Refaire ${nextWeekLabel}` : `Bake again ${nextWeekLabel}`) : t('rebake', { date: '' }).replace(/ \(\)$/, '')} →</button>}
+            {/* Round 110 (3.2): while the bake is still to rate, Bake again is a quiet button (the sheet was opened to rate). */}
+            {!future && <button type="button" data-journal-rebake onClick={() => { onRebake(current); onClose(); }} style={{ ...(beforeOven || current.rating == null ? secondary : { ...secondary, background: 'var(--terra)', color: 'white', borderColor: 'var(--terra)', fontWeight: 600 }), whiteSpace: 'nowrap' }} aria-label={t('rebake', { date: nextWeekLabel }).replace(/ \(\)$/, '')}>{/* Batch D (E3): one line at 320 px; the full phrase stays the accessible name (« Refaire la semaine suivante (sam. 2 janv.) → » wrapped). */}{nextWeekLabel ? (locale === 'fr' ? `Refaire ${nextWeekLabel}` : `Bake again ${nextWeekLabel}`) : t('rebake', { date: '' }).replace(/ \(\)$/, '')} →</button>}
             {signedIn && onSaveToAccount && !current.accountEventId && <>
               <button type="button" disabled={savingAccount} aria-busy={savingAccount} onClick={() => void saveToAccount()} style={secondary}>{savingAccount ? t('savingToAccount') : t('saveToAccount')}</button>
               <p style={{ margin: 0, fontSize: 12, color: 'var(--smoke)' }}>{t('saveToAccountNote')}</p>
