@@ -69,6 +69,7 @@ export function YeastModelSectionEn() {
           ['Biga M', '1.55', 'Fitted: nine biga lineages (Modernist Bread, Giorilli, Zaghini and others)'],
           ['Warm-dough rise R', '0.76 from 28 °C', 'Fitted (± 0.06) to hot-kitchen doses and temperature-speed statements'],
           ['Fresh, active dry', '× 3, × 1.33', 'Published: Modernist Bread Vol. 6 KM p. xi'],
+          ['Dry yeast in spoons', '3.1 g per teaspoon', 'Published: King Arthur’s ingredient weight chart (instant yeast, 2¼ teaspoons = 7 g); shown to the nearest ⅛ teaspoon'],
         ]} />
         <P>Sources set their own level (how far the dough rises, the flour, the style), and they differ from each other by a factor of about 1.9. Once each source has its level, the model follows the shape of its numbers within a factor of about 1.4. Seven sources held back from the fit followed it within a factor of 1.55 inside each source. Copies of the same table count once, and measured data and professional books count more than recipe sites and forums.</P>
         <H>Worked examples</H>
@@ -116,6 +117,7 @@ export function YeastModelSectionFr() {
           ['M du biga', '1,55', 'Ajusté : neuf lignées de biga (Modernist Bread, Giorilli, Zaghini et d’autres)'],
           ['Pousse d’une pâte chaude R', '0,76 dès 28 °C', 'Ajusté (± 0,06) sur les doses des cuisines chaudes et les rapports de vitesse selon la température'],
           ['Fraîche, sèche active', '× 3, × 1,33', 'Publié : Modernist Bread vol. 6 KM p. xi'],
+          ['Levure sèche en cuillères', '3,1 g par cuillère à café', 'Publié : tableau des poids d’ingrédients de King Arthur (levure instantanée, 2¼ cuillères à café = 7 g) ; affichée au ⅛ de cuillère à café le plus proche'],
         ]} />
         <P>Chaque source a son propre niveau (jusqu’où la pâte lève, la farine, le style), et les sources diffèrent entre elles d’un facteur 1,9 environ. Une fois ce niveau pris en compte, le modèle suit la forme de leurs chiffres à un facteur 1,4 près environ. Sept sources écartées de l’ajustement l’ont suivi à un facteur 1,55 près au sein de chaque source. Les copies d’un même tableau comptent une seule fois, et les mesures et les livres professionnels comptent davantage que les sites de recettes et les forums.</P>
         <H>Exemples chiffrés</H>

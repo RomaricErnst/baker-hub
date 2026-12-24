@@ -212,3 +212,19 @@ test('About: the cold retard follows the flour tolerance, and a stated W moves t
   a.match(page,/onBlendChange=\{b => \{[\s\S]{0,400}recipeFlourStrength\(styleKey \?\? '', 'custom', b\) !== flourStrength\) setPlanReplanPending\(true\)/);
 });
 
+
+test('About: New York balls take the classic Neapolitan\'s time out of the fridge (round 106)',()=>{
+  // The sentence gives one row of hours for "the classic and New York": the engine must give both the same at each
+  // temperature it names, and the plan must use it (20 °C: out 2 h 15 before the bake, the fridge takes the rest).
+  const q=h=>({1.5:'1½',1.75:'1¾',2:'2',2.25:'2¼',2.5:'2½'})[h];
+  for(const T of [18,20,24,28,32])a.equal(utils.ballTimeOut('newyork',T).targetH,utils.ballTimeOut('neapolitan',T).targetH,`${T} °C`);
+  const c=T=>q(utils.ballTimeOut('newyork',T).targetH);
+  a.ok(en.includes(`as long as 2 hours (classic, New York) or 3 hours (contemporary)`));
+  a.ok(en.includes(`the classic and New York ${c(18)} hours before the bake at 18 °C, ${c(20)} at 20 °C, ${c(24)} at 24 °C, ${c(28)} at 28 °C, ${c(32)} at 32 °C`));
+  a.ok(fr.includes('2 heures (classique, new-yorkaise) ou 3 heures (contemporaine)')&&fr.includes('la classique et la new-yorkaise 2 h 30 avant la cuisson à 18 °C, 2 h 15 à 20 °C, 2 heures à 24 °C, 1 h 45 à 28 °C, 1 h 30 à 32 °C'));
+  a.ok(en.includes('J. Kenji López-Alt (New York balls rested at least 2 hours after the cold)')&&fr.includes('J. Kenji López-Alt (pâtons new-yorkais reposés au moins 2 heures après le froid)'));
+  const start=new Date('2026-12-14T08:00:00Z'),s=utils.buildSchedule(start,new Date(+start+30*3600000),[],20,60,'hand','newyork',4,1,false,1,undefined,'all');
+  a.equal((+s.bakeStart-+s.coldRetard2End)/3600000,utils.ballTimeOut('newyork',20).targetH);
+  // The Neapolitan styles alone take the longer proof of an entered amount (the TSG's subject).
+  a.ok(!utils.BALL_PROOF_STYLES.has('newyork'));
+});

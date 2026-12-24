@@ -148,6 +148,16 @@ export const GUIDE_FAQ: Record<string,FaqEntry[]> = {
         "en": "Indicative, not definitive. A mature starter that was stirred or is past peak can sink and still leaven perfectly. Volume rise and a domed, bubbled surface are better witnesses.",
         "fr": "Indicatif, pas définitif. Un levain mûr qui a été remué ou a dépassé son pic peut couler et lever parfaitement. La montée en volume et une surface bombée et bullée sont de meilleurs témoins."
       }
+    },
+    {
+      "q": {
+        "en": "My starter is slow after the fridge. What now?",
+        "fr": "Mon levain est lent en sortant du frigo. Que faire ?"
+      },
+      "a": {
+        "en": "Feed it once or twice at room temperature before you bake with it. It is back to strength when it doubles within 6 to 8 hours of a feed.",
+        "fr": "Rafraîchissez-le une ou deux fois à température ambiante avant de l’utiliser. Il a retrouvé sa force quand il double en 6 à 8 heures après un rafraîchi."
+      }
     }
   ],
   "mix": [

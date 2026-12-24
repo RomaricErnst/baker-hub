@@ -20,7 +20,7 @@ import { useTranslations, useLocale } from 'next-intl';
 import { poolishCoolingAt } from '../utils/poolishCoolingAt';
 import { foldActionLabel } from '../utils/scheduleAvailability';
 import { confidenceKeys, confidenceLine } from '../utils/confidenceAdvice';
-import { type ScheduleResult, formatPlanTime, formatTime, finalProofWindow } from '../utils';
+import { type ScheduleResult, formatPlanTime, formatTime, finalProofWindow, sourdoughBulkH, ballTimeOut } from '../utils';
 import { breadCoolingRange, SERVED_WARM_BREADS } from '../utils/servingTime';
 import { buildMaestroContext, maestroStepWhen, maestroWhen } from '../utils/maestroContext';
 import { pieceWeightG } from '../utils/doughAllowance';
@@ -31,6 +31,7 @@ import LearnModal from './LearnModal';
 import { IconPreferment, IconStarter, IconMix, IconBulk, IconCold, IconDivide, IconProof, IconPreheat, IconBake } from './StepIcons';
 import { ovenBackTitle } from '../utils/sharedOven';
 import { starterStepShownTime } from '../utils/sharedStarter';
+import { bulkRiseCheck, bulkRiseCheckLine, singleFeedSign, singleFridgeFeed, waitingBalls, waitingBallsLine } from '../utils/readinessSigns';
 import { toggleStepCompletion, guideStepSignatures, remapCompletedSteps, clockMark, missedKeyStep, type ClockStep } from '../utils/guideProgress';
 import { mixingBatchPlan, largeManualDough } from '../utils/mixingBatches';
 import PhaseSummary from './PhaseSummary';
@@ -131,6 +132,8 @@ interface BakeGuideProps extends WaterSettingsProps, CompletionActions {
   planningMode?: 'last_fed' | 'know_peak';
   feedRatio?: 1 | 2 | 4 | 5 | 10;
   starterLocation?: 'rt' | 'fridge';
+  /** Round 106: the levain % factor of the room-temperature bulk (starterBulkFactor), to tell a bulk cut short. */
+  levainBulkFactor?: number;
   units?: UnitSystem;
   locale?: string;
   onNavigateToPizzaParty?: () => void;
@@ -1299,7 +1302,7 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
   feed2Time = null, fridgeOutTime = null,
   starterState = 'rt_fed', starterMature = true, starterHasRye = false,
   usingPeak2 = false, planningMode = 'last_fed',
-  feedRatio = 1, starterLocation = 'rt',
+  feedRatio = 1, starterLocation = 'rt', levainBulkFactor,
   units, locale,
   afterSteps, onBackToRecipe, backSection, onOverviewChange, onNavigateToPizzaParty, pizzaActionLabel, pizzasChosen, onNavigateToFillings, fillingsActionLabel, onPrepareFillings, recipe, simpleMode, addSeeds,
   phase, active = true, onClockStep, onNavigateToCooking, onStepCount, maestroFacts, onNavigateToPreparation, progressTarget, pizzaDiameterCm, trayCm, onStarterCheck,
@@ -1710,10 +1713,17 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
   // one line; when shaping waits after it (busy time), the exit's time.
   const bulkExit = hasCold && schedule.coldRetard1Start && schedule.coldRetard1End && schedule.divideBallTime
     && +schedule.coldRetard1End <= +schedule.divideBallTime + 60000 ? schedule.coldRetard1End : null;
+  // Round 106 (C): a levain bulk cut short at bedtime, or any levain bulk in a kitchen below 21 °C, is checked by eye
+  // at the take-out before shaping (readinessSigns.ts); no other plan gets the line.
+  const riseCheck = bulkExit && bulkRiseCheck({ isSourdough, shapedAfterCold: true, kitchenTemp, bulkH: schedule.bulkFermHours,
+    fullBulkH: levainBulkFactor === undefined ? undefined : sourdoughBulkH(styleKey, kitchenTemp) * levainBulkFactor }) ? bulkRiseCheckLine(l === 'fr') : '';
+  // Round 106 (D): cold-proofed balls with a time out of the fridge (Neapolitan, New York): the take-out step's line.
+  const ballsWait = !isBread && isTwoPhase && schedule.coldRetard2End ? waitingBalls({ exit: +schedule.coldRetard2End, bake: +schedule.bakeStart, bakeEnd: bakeEnd ? +bakeEnd : null,
+    maxH: ballTimeOut(styleKey, kitchenTemp, isSourdough)?.maxH }) : null;
   const shapeAfterFridgeLead = !bulkExit ? null
     : +schedule.divideBallTime - +bulkExit <= 5 * 60000
-      ? { bold: l === 'fr' ? 'Sortez la pâte du réfrigérateur.' : 'Take the dough out of the fridge.', note: '' }
-      : { bold: l === 'fr' ? `Sortez la pâte du réfrigérateur à ${formatPlanClock(bulkExit, _fmtLocale)} et gardez-la couverte jusqu’au façonnage.` : `Take the dough out of the fridge at ${formatPlanClock(bulkExit, _fmtLocale)} and keep it covered until shaping.`, note: '' };
+      ? { bold: l === 'fr' ? 'Sortez la pâte du réfrigérateur.' : 'Take the dough out of the fridge.', note: riseCheck }
+      : { bold: l === 'fr' ? `Sortez la pâte du réfrigérateur à ${formatPlanClock(bulkExit, _fmtLocale)} et gardez-la couverte jusqu’au façonnage.` : `Take the dough out of the fridge at ${formatPlanClock(bulkExit, _fmtLocale)} and keep it covered until shaping.`, note: riseCheck };
   // Another live bake still in the same oven when this one's preheat would start (20 Nov 2026 round 6, Thomas).
   const ovenBack = sharedOven && breadProtocol?.cooking !== 'griddle' && +sharedOven.at <= +schedule.bakeStart && (!schedule.preheatStart || +sharedOven.at > +schedule.preheatStart) ? sharedOven : null;
   // Pan / Detroit and Roman teglia bake in their pan: own shaping, preheat and
@@ -1787,7 +1797,7 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
   const serialMixNote = batch && batch.count > 1 ? <p>{l === 'fr' ? 'Faites les pétrissées l’une après l’autre. La première commence à lever pendant que vous pétrissez la suivante.' : 'Mix the batches one after the other. The first starts rising while you mix the next.'}</p> : null;
   const bgPoolishG = batch?.portion.preferment || null;
   // The bake's own numbers for Maestro (one builder with Pizza Party's box, `buildMaestroContext`).
-  const maestroBuilt = buildMaestroContext({ recipe, schedule, styleKey, numItems, hydration, kitchenTemp, prefermentType, ovenType, locale: l, units: u, measure, starterSteps: starterEvents, sharedFeed: sharedStarterFeed?.dests ? { total: sharedStarterFeed.seed + sharedStarterFeed.flour + sharedStarterFeed.water, dests: sharedStarterFeed.dests } : null });
+  const maestroBuilt = buildMaestroContext({ recipe, schedule, styleKey, numItems, hydration, kitchenTemp, prefermentType, ovenType, locale: l, units: u, measure, now: new Date(clockNow()), mode: simpleMode === undefined ? undefined : simpleMode ? 'simple' : 'custom', starterSteps: starterEvents, sharedFeed: sharedStarterFeed?.dests ? { total: sharedStarterFeed.seed + sharedStarterFeed.flour + sharedStarterFeed.water, dests: sharedStarterFeed.dests } : null });
   const maestroRecipeContext = maestroBuilt && maestroFacts ? `${maestroBuilt}\n${maestroFacts}` : maestroBuilt;
   const maestroBase: MaestroBase = { styleKey, kitchenTemp, prefermentType, locale: locale ?? 'en', ovenType, recipeContext: maestroRecipeContext };
 
@@ -2769,6 +2779,7 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
         // Round 84 (D10): the full starter advice once, on the first feed shown; every other starter step (later feeds, the
         // fridge removal) keeps an inline "Starter advice" that opens the same advice in place.
         const firstFeed = shownStarter.findIndex(event => ['refresh', 'intermediate_refresh', 'pre_mix'].includes(event.kind));
+        const onlyFeed = singleFridgeFeed(starterEvents, starterLocation);
         return shownStarter.map((event, index) => {
         const feeding = ['refresh', 'intermediate_refresh', 'pre_mix'].includes(event.kind);
         // The feed shared with another live bake: one feed of both builds, at its ratio (round 7 B5; any feed of the jar at
@@ -2794,6 +2805,8 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
               {bold: l === 'fr' ? 'Couvrez le récipient et marquez le niveau.' : 'Cover the container and mark the level.', note: l === 'fr' ? `Laissez à ${displayTemp(kitchenTemp, u, l)}.` : `Keep at ${displayTemp(kitchenTemp, u, l)}.`},
               // Round 63 (item 9): on the last feed before mixing, once its time has come, the three choices below replace
               // the note "The next time is a guide: check the starter."
+              // Round 106 (B): the weekly baker's single feed of a fridge starter states its readiness sign; the sign decides.
+              event === onlyFeed && !shared && !jarNeed ? {bold: singleFeedSign(l === 'fr'), note: ''} :
               event.kind === 'pre_mix' ? {bold: l === 'fr' ? 'Le levain a-t-il monté et fait des bulles ? Vérifiez s’il monte encore, s’il est à son pic ou s’il commence à redescendre.' : 'Has the starter risen and filled with bubbles? Check whether it is still rising, at its peak or already falling.', note: ''} :
               {bold: l === 'fr' ? 'Attendez une nette montée, des bulles et un dessus encore bombé avant utilisation.' : 'Wait for a clear rise, bubbles and a still-domed top before use.', note: starterCheckHere(event) ? '' : (l === 'fr' ? 'Le créneau suivant reste indicatif : vérifiez le levain.' : 'The next time is a guide: check the starter.')},
             ] : [{bold: event.kind === 'fridge_in' ? (l === 'fr' ? 'Couvrez le récipient et placez le levain au réfrigérateur.' : 'Cover the container and put the starter in the fridge.') : outFor ? (l === 'fr' ? `Votre bocal est déjà sorti pour ${outFor.name} : laissez-le couvert à température ambiante.` : `Your jar is already out for ${outFor.name}: leave it covered at room temperature.`) : (l === 'fr' ? 'Sortez le récipient et laissez-le couvert à température ambiante.' : 'Take the container out and leave covered at room temperature.'), note: event.kind === 'fridge_in' ? displayTemp(fridgeTemp, u, l) : displayTemp(kitchenTemp, u, l)}]} />
@@ -3475,6 +3488,8 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
           accent="#7A8C6E">
 
           {takeOutNote && hasCold && <p data-short-out style={{margin:'0 0 12px',fontSize:15,color:D.char}}>{takeOutNote}</p>}
+          {/* Round 106 (D): until when the balls stay good to stretch; a bake that runs past it staggers the take-out. */}
+          {ballsWait && <p data-balls-wait={ballsWait.staggerMin != null ? 'stagger' : 'use-by'} style={{margin:'0 0 12px',fontSize:15,color:D.char}}>{waitingBallsLine(ballsWait, bakeEnd ? +bakeEnd : null, d => formatClock(d, _fmtLocale), h => formatPlanDuration(h, l === 'fr' ? 'fr' : 'en'), l === 'fr')}</p>}
           {hasCold && confNote('fridge')}
           {/* Round 52 (2, Edinburgh): a take-out ticked well before its time says when to start checking, one line. */}
           {hasCold && (() => { const planned = +finalProofWindow(schedule, numItems).start, ticked = tickedAt[String(planned)];

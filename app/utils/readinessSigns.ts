@@ -1,0 +1,56 @@
+// Round 106 (batch D): two readiness signs that stand where a plan leans on the optimistic side of the sources.
+// Display only: neither changes a plan.
+
+/** Below this kitchen temperature a levain dough shaped after its fridge spell gets the rise check (owner, 24 Dec 2026).
+ *  The sources that end a warm bulk early do so at 23–26 °C (The Perfect Loaf, bulk fermentation: about half the warm
+ *  time before a fridge-finished bulk, once the dough is visibly puffy; The Sourdough Journey, two-stage bulk: 2.5–3 h
+ *  at about 26 °C); the only measured cool-kitchen data (The Sourdough Journey's timetables, 19 and 21 °C dough) run
+ *  far longer than the plan's bulk, so the baker's eye decides. */
+export const COOL_BULK_CHECK_C = 21;
+
+/** Whether the shaping step after a fridge spell carries "Not risen by about half? …": a levain dough whose warm bulk
+ *  was cut short before the fridge (the bedtime retard) or whose kitchen is below COOL_BULK_CHECK_C. `fullBulkH`
+ *  undefined (a viewer without the levain factor): the temperature alone decides. */
+export function bulkRiseCheck(o: { isSourdough: boolean; shapedAfterCold: boolean; kitchenTemp: number; bulkH: number; fullBulkH?: number }): boolean {
+  if (!o.isSourdough || !o.shapedAfterCold) return false;
+  const cut = o.fullBulkH !== undefined && o.bulkH + 0.25 <= o.fullBulkH + 1e-9;
+  return cut || o.kitchenTemp < COOL_BULK_CHECK_C;
+}
+export function bulkRiseCheckLine(fr: boolean): string {
+  return fr ? 'La pâte n’a pas gonflé de moitié\u00a0? Laissez le pointage se finir 1 à 2\u00a0h hors du frigo avant de façonner.'
+    : 'Not risen by about half? Leave it out 1 to 2 h before shaping.';
+}
+
+const FEEDS = ['refresh', 'intermediate_refresh', 'pre_mix'];
+/** The one feed of a fridge-kept starter's plan that is also the levain build (the weekly baker's single feed, which
+ *  rises with the rest stretch): its step states the readiness sign, and the sign, not a second scheduled feed,
+ *  decides (owner, 24 Dec 2026; King Arthur: a fridge starter is ready when it doubles; one or two feedings after a
+ *  missed week). Null when the plan has another feed, the starter is on the counter or the feed is a shared jar's. */
+export function singleFridgeFeed<E extends { kind: string; time: Date; jar?: boolean }>(events: readonly E[] | undefined, starterLocation: string | undefined): E | null {
+  if (starterLocation !== 'fridge' || !events) return null;
+  const lastFed = events.filter(e => e.kind === 'last_fed').map(e => +e.time).sort((a, b) => b - a)[0] ?? -Infinity;
+  const feeds = events.filter(e => FEEDS.includes(e.kind) && +e.time > lastFed);
+  return feeds.length === 1 && feeds[0].kind === 'pre_mix' && !feeds[0].jar ? feeds[0] : null;
+}
+export function singleFeedSign(fr: boolean): string {
+  return fr ? 'Prêt quand il a doublé et forme un dôme. Encore plat à l’heure du pétrissage\u00a0? Rafraîchissez-le une fois de plus et attendez le dôme.'
+    : 'Ready when it has doubled and domes. Still flat at mixing time? Feed it once more and wait for the dome.';
+}
+
+/** Round 106 (D): balls that wait. A style whose balls have a time out of the fridge (ballTimeOut) also has a longest
+ *  one (`maxH`: twice the fermentation of the time out, never more than the Neapolitan specification's six hours; Tom
+ *  Lehmann, PMQ: tempered balls are "good for use over the next three hours"). The take-out step says until when the
+ *  balls stay good to stretch; when the last pizza bakes after that (a party, a hot kitchen), it says to take half out
+ *  now and the rest half the bake's length later, so no ball waits longer than the first half does. Null: no line. */
+export function waitingBalls(o: { exit: number; bake: number; bakeEnd: number | null; maxH: number | undefined }): { useBy: number; staggerMin: number | null } | null {
+  if (!o.maxH || !Number.isFinite(o.exit) || !Number.isFinite(o.bake) || !(o.bake > o.exit)) return null;
+  const useBy = o.exit + o.maxH * 3600000;
+  const late = o.bakeEnd != null && o.bakeEnd > useBy + 5 * 60000;
+  return { useBy, staggerMin: late ? Math.max(15, Math.round((o.bakeEnd! - o.bake) / 2 / 900000) * 15) : null };
+}
+export function waitingBallsLine(w: { useBy: number; staggerMin: number | null }, bakeEnd: number | null, clock: (d: Date) => string, duration: (hours: number) => string, fr: boolean): string {
+  if (w.staggerMin != null && bakeEnd != null) return fr
+    ? `Dernière pizza vers ${clock(new Date(bakeEnd))}\u00a0: sortez la moitié des pâtons maintenant, le reste ${duration(w.staggerMin / 60)} plus tard.`
+    : `Your last pizza bakes around ${clock(new Date(bakeEnd))}: take half the balls out now, the rest ${duration(w.staggerMin / 60)} later.`;
+  return fr ? `Les pâtons restent bons à étaler jusqu’à ${clock(new Date(w.useBy))}.` : `The balls stay good to stretch until ${clock(new Date(w.useBy))}.`;
+}

@@ -25,6 +25,9 @@ const FACTS = `Facts: a baking stone or steel needs 45–60 minutes of preheatin
 export const FR_VOCABULARY = ' Use French baker\'s words: « rafraîchi » / « rafraîchir » for feeding the starter (never « nourrissage », « nourrir » or « repas »), « pétrissage » for mixing, « pointage » and « apprêt » for the two rises, « rabat » for a fold, « grigne » for the score, « tourner » for rotating a pizza in the oven (never « retourner », which means flipping it over). Write temperatures and durations the French way: « 20 °C », « 4 h 30 ».';
 /** Round 31, item 1 (blind review: "about 4½ tbsp" of salt for 28 g, a feed "tonight" nine days early, UK plain flour
  *  "a bit more protein than 00"): amounts, dates and flour claims only from the context. */
+/** Round 106: a missing ingredient or tool is answered inside this bake (a baker short of semolina was offered another
+ *  dough), and the context's BAKER and RISE SO FAR lines set the words and the hour of the answer. */
+export const THIS_BAKE_RULES = `When the baker lacks an ingredient or a tool, say how to carry on with this same recipe: what to use in its place and in what amount, whether it can be left out, or what to get before the step that needs it. Never answer with a different recipe, style or dough, and never tell the baker to start again. When the context has a BAKER line, write for that baker. When it has a RISE SO FAR line, start from it: it is the plan's clock, not something seen, so say what the dough should look like at this hour and what to do if it does not.`;
 export const MEASURE_RULES = `Never convert grams into spoons, cups or millilitres yourself. When the context has a MEASURES line, give a spoon or cup amount only as written there; for any other ingredient give grams only. Do not compare the protein of flours, or say one has more or less protein than another, unless the context gives a protein value for each.`;
 export function timingPrompt(now: unknown, stepAt: unknown): string {
   const clean = (v: unknown) => typeof v === 'string' && v.trim() ? v.replace(/[\r\n]+/g, ' ').trim().slice(0, 80) : '';
@@ -191,6 +194,7 @@ ${APP_PHILOSOPHY}
 ${EVIDENCE_RULES}
 ${FACTS}
 ${MEASURE_RULES}
+${THIS_BAKE_RULES}
 ${STYLE}${clockPrompt(locale)}${unitsPrompt(units ?? contextUnits(recipeContext), recipeContext)}${locale === 'fr' ? ` Reply entirely in French.${FR_VOCABULARY}` : ''}`;
     const { text, complete, stop } = await streamCoachAnswer(sys, q);
     const plain = plainCoachText(text);

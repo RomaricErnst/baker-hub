@@ -5,10 +5,10 @@
  *  - Below SCALE_HELP_BELOW_G a 1 g kitchen scale cannot resolve the dose:
  *    every such dose gets the weighing help (0.1 g scale or dilution), with a
  *    spoon measure beside it when one exists.
- *  - Every dry-yeast dose from 0.35 g to 6 g gets a spoon measure: the nearest
- *    spoon when it is within 15 %, otherwise the two spoons it falls between.
+ *  - Every dry-yeast dose from 0.35 g to 6 g gets one spoon measure on the ⅛
+ *    teaspoon grid (yeastSpoonMeasure).
  */
-import { dryYeastSpoonHint } from './prefermentDose';
+import { eighthSpoons } from './units';
 
 export const SCALE_HELP_BELOW_G = 1;
 /** The dilution is mixed from a weighable base: 5 g of yeast in 500 g of water
@@ -19,28 +19,23 @@ export function needsScaleHelp(grams: number): boolean {
   return Number.isFinite(grams) && grams > 0 && grams < SCALE_HELP_BELOW_G;
 }
 
-// The usual measuring spoons, with ⅓ and ⅔ (marked on most sets, and the halfway reading a baker can level).
-const SPOONS = [[1 / 8, '⅛'], [1 / 4, '¼'], [1 / 3, '⅓'], [1 / 2, '½'], [2 / 3, '⅔'], [3 / 4, '¾'], [1, '1'], [1.5, '1½'], [2, '2']] as const;
-export const YEAST_G_PER_TSP = 7 / 2.25; // packet convention: 7 g = 2¼ tsp
-const GRAMS_PER_TSP = YEAST_G_PER_TSP;
+/** One conversion for dry yeast in spoons: 3.1 g per level teaspoon (King Arthur's ingredient weight chart: instant
+ *  yeast, 2¼ teaspoons = 7 g, the packet). */
+export const YEAST_G_PER_TSP = 7 / 2.25;
 
-/** One spoon to measure with (20 Nov 2026 round 6, Maya and Wei Ling: "between ¼ and ½ tsp" left them guessing):
- *  the nearest spoon within 12 % ("≈ ⅓ tsp"); else "a scant ½ tsp" just under a spoon (at least 80 % of it), or
- *  "a heaped ¼ tsp" just over one. */
+/** One spoon to measure with, on the ⅛ teaspoon grid the salt line uses (round 106; persona 1: the same 1.2 g read
+ *  "a heaped ⅓ tsp" one day and "a scant ½ tsp" the next; persona 5: 0.9 g read "≈ ¼ tsp", 13 % under). The nearest
+ *  eighth within 12 % reads "≈ ⅜ tsp"; a dose further from it, which only happens under ½ tsp where an eighth is a
+ *  large step, reads "a heaped ¼ tsp" or "a scant ¼ tsp". One rule for every dose from 0.35 g to 6 g. */
 export function yeastSpoonMeasure(grams: number, type: string, locale: string): string {
-  const single = dryYeastSpoonHint(grams, type, locale);
-  if (single) return single;
   if (!Number.isFinite(grams) || grams < 0.35 || grams > 6 || (type !== 'instant' && type !== 'active_dry')) return '';
-  const tsp = grams / GRAMS_PER_TSP;
+  const tsp = grams / YEAST_G_PER_TSP;
   const fr = locale === 'fr';
   const unit = fr ? 'c. à café' : 'tsp';
-  const nearest = SPOONS.reduce((best, spoon) => Math.abs(tsp - spoon[0]) < Math.abs(tsp - best[0]) ? spoon : best);
-  if (Math.abs(tsp - nearest[0]) <= nearest[0] * 0.12) return `≈ ${nearest[1]} ${unit}`;
-  const above = SPOONS.findIndex(spoon => spoon[0] > tsp);
-  if (above <= 0) return '';
-  const upper = SPOONS[above], lower = SPOONS[above - 1];
-  if (tsp >= upper[0] * 0.8) return fr ? `un peu moins de ${upper[1]} ${unit}` : `a scant ${upper[1]} ${unit}`;
-  return fr ? `${lower[1]} ${unit} bombée` : `a heaped ${lower[1]} ${unit}`;
+  const near = Math.max(1, Math.round(tsp * 8)) / 8, label = eighthSpoons(near);
+  if (Math.abs(tsp - near) <= near * 0.12) return `≈ ${label} ${unit}`;
+  if (tsp < near) return fr ? `un peu moins de ${label} ${unit}` : `a scant ${label} ${unit}`;
+  return fr ? `${label} ${unit} bombée` : `a heaped ${label} ${unit}`;
 }
 
 /** The "roundest" baker's percentage that produces exactly this gram amount.

@@ -109,7 +109,7 @@ test('9: weight first with Cups on: shopping yeast, Use now, the starter card', 
   const { doughShoppingItems } = require('../app/lib/doughShopping.ts');
   const recipe = { flour: 600, salt: 17, oil: 20, yeast: { convertedGrams: 1.2, yeastType: 'instant' } };
   const none = doughShoppingItems({ recipe, yeastType: 'instant', locale: 'en', flourName: 'Flour', simple: true, measure: 'noScale' });
-  assert.match(none.find(i => i.tickKey === 'dough_2').hint, /^you’ll use 1\.2.g · a heaped ⅓.tsp/);
+  assert.match(none.find(i => i.tickKey === 'dough_2').hint, /^you’ll use 1\.2.g · ≈ ⅜.tsp/); // round 106: the ⅛ teaspoon grid (was a heaped ⅓ tsp)
   assert.match(guide, /return \{ value: weight, sub: vol \};/);
   assert.match(out, /const jarAmount = \(g: number\) => noScale \? `\$\{g\} g \(≈ \$\{starterCups/);
 });

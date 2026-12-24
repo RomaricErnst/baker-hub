@@ -8313,7 +8313,7 @@ export default function Home() {
                   usingPeak2={usingPeak2}
                   planningMode={planningMode}
                   feedRatio={nextFeedRatio}
-                  starterLocation={starterLocation}
+                  starterLocation={starterLocation} levainBulkFactor={levainBulkFactor}
                   units={units}
                   locale={locale}
                   onNavigateToFillings={hasBreadFillings?()=>{setServiceView('fillings');openDestination('service');}:undefined}
@@ -9171,7 +9171,7 @@ export default function Home() {
                   usingPeak2={usingPeak2}
                   planningMode={planningMode}
                   feedRatio={nextFeedRatio}
-                  starterLocation={starterLocation}
+                  starterLocation={starterLocation} levainBulkFactor={levainBulkFactor}
                   units={units}
                   locale={locale}
                   onNavigateToFillings={hasBreadFillings?()=>{setServiceView('fillings');openDestination('service');}:undefined}
