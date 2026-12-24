@@ -16,7 +16,7 @@ import {useState} from 'react';
 import type {BakeExecution} from '../utils/bakeExecution';
 import {preparationStatus,RECORDED_ON_PLAN_MS} from '../utils/bakeExecution';
 
-export default function BakeStartStatus({fr,method,plannedAt,now,execution,preparing,superseded=false,ovenDue=false,mixLeadMs,onMade,onNotYet,onRecipe,onNext,onUndo}:{
+export default function BakeStartStatus({fr,method,plannedAt,now,execution,preparing,superseded=false,ovenDue=false,mixLeadMs,onMade,onStarted,onNotYet,onRecipe,onNext,onUndo}:{
   /** The mix's length: "Finished mixing just now" records the mix as started that long before the tap (round 28, H1). */
   mixLeadMs?:number;
   fr:boolean;method:'none'|'poolish'|'biga';plannedAt:number;now:number;execution?:BakeExecution;preparing:boolean;
@@ -24,7 +24,9 @@ export default function BakeStartStatus({fr,method,plannedAt,now,execution,prepa
   ovenDue?:boolean;
   /** A later step of the plan is now current: the confirmation note, or the unanswered question, has done its job. */
   superseded?:boolean;
-  onMade:(at:number)=>void;onNotYet:()=>void;onRecipe:()=>void;onNext:()=>void;onUndo:()=>void;
+  onMade:(at:number)=>void;
+  /** Round 104: "Start now" tapped late records a start, not a finished mix. */
+  onStarted?:(at:number)=>void;onNotYet:()=>void;onRecipe:()=>void;onNext:()=>void;onUndo:()=>void;
 }) {
   const [different,setDifferent]=useState(false),[time,setTime]=useState('');
   const status=preparationStatus(plannedAt,execution,now);
@@ -63,7 +65,7 @@ export default function BakeStartStatus({fr,method,plannedAt,now,execution,prepa
         <div className="bh-start-actions"><button type="button" style={STATUS_ANSWER} onClick={()=>{
           // More than 15 minutes late, "Start now" is the time it starts: recorded, and said ("Dough started · 6:10pm",
           // Change time) (round 26, owner B1.2). On time it opens the step, the plan's time stands.
-          if(Date.now()-plannedAt>RECORDED_ON_PLAN_MS)onMade(Date.now());
+          if(Date.now()-plannedAt>RECORDED_ON_PLAN_MS)(onStarted??onMade)(Date.now());
           onNext();}}>{fr?'Je commence →':'Start now →'}</button><button type="button" style={STATUS_BUTTON} onClick={()=>onMade(plannedAt)}>{fr?'Déjà fait':'Already done'}</button></div>
       </>:<>
       <p><strong>{method==='none'?(status==='unconfirmed'?(fr?'Avez-vous pétri la pâte ?':'Have you mixed the dough?'):(fr?'Pétrir la pâte':'Start Dough')):status==='unconfirmed'?(fr?`Avez-vous préparé ${noun} ?`:`Have you made ${noun}?`):(fr?`Préparer ${noun}`:`Make ${noun}`)}</strong></p>
@@ -77,7 +79,7 @@ export default function BakeStartStatus({fr,method,plannedAt,now,execution,prepa
           ?(fr?`Pétrissage terminé à l’instant · ${fmt(now)}`:`Finished mixing just now · ${fmt(now)}`)
           :(fr?`Fait à l’instant · ${fmt(now)}`:`Done just now · ${fmt(now)}`)}</button>}
         {status==='unconfirmed'&&!late&&<button type="button" style={STATUS_ANSWER} onClick={()=>onMade(plannedAt)}>{fr?(new Date(plannedAt).toDateString()===new Date(now).toDateString()?'Oui, à':'Oui, le'):'Yes, at'} {fmt(plannedAt)}</button>}
-        {status==='unconfirmed'&&<button type="button" style={STATUS_BUTTON} onClick={onNotYet}>{fr?'Pas encore · Actualiser le plan':'Not yet · Update plan'}</button>}
+        {status==='unconfirmed'&&<button type="button" style={STATUS_BUTTON} onClick={onNotYet}>{fr?'Pas encore':'Not yet'}</button>}
       </div>
       <button type="button" className="bh-start-link" onClick={()=>{if(!different&&!time){const d=new Date(Math.floor(Date.now()/300000)*300000);d.setMinutes(d.getMinutes()-d.getTimezoneOffset());setTime(d.toISOString().slice(0,16));}setDifferent(!different);}}>{fr?'À une autre heure ?':'Different time?'}</button>
       <button type="button" className="bh-start-link" onClick={onRecipe}>{fr?'Voir la recette':'View recipe'}</button>

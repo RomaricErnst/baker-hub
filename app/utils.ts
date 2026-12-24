@@ -616,7 +616,7 @@ export function styleMaxFinalProofHours(styleKey: string, kitchenTemp: number, h
 }
 
 /** Round 59 (owner, 13 Dec 2026): time out of the fridge for cold-proofed pizza balls (`ballOutH24` in
- * STYLE_FERM_DEFAULTS: classic Neapolitan 2 h, contemporary 3 h). The balls leave the fridge at its temperature and
+ * STYLE_FERM_DEFAULTS: classic Neapolitan 2 h, contemporary 3 h; New York 2 h since round 106). The balls leave the fridge at its temperature and
  * warm towards the kitchen on Newton's law (the engine's piece τ, `thermalTauH` of the style's ball); the time out is
  * the one whose fermentation (the yeast model's r(T) integrated along that warming path, `pathHeq`) equals N hours
  * out of the fridge in a 24 °C kitchen on the same path, so 2 h (3 h) at 24 °C, longer in a cool kitchen, shorter in a
@@ -856,7 +856,12 @@ const STYLE_FERM_DEFAULTS: Record<string, { coldH: number; rtH: number; coldHReq
   // time 3 h beside it (sources 2–7 h), out of the fridge for the fermentation of 3 h at 24 °C (Gozney's canotto:
   // "around 3 hours"). Kept in step with SchedulePicker.tsx and FermentChart.tsx.
   contemporary:  { coldH: 24, rtH: 3, ballOutH24: 3 },           // sweet: 27h
-  newyork:       { coldH: 24, rtH: 2 },                          // sweet: 26h
+  // Round 106 (owner: "ok if temperature sensitive"): New York balls come out of the fridge for the fermentation of 2 h
+  // in a 24 °C kitchen, as the classic Neapolitan's (ballTimeOut). Sources: J. Kenji López-Alt's New York-style dough
+  // (Serious Eats): balls rest "at least 2 hours" at room temperature after the cold; Modernist Cuisine, cold-proofing
+  // pizza dough: tempered 2 hours, or to 13 °C; Tom Lehmann (PMQ): tempered up to 2½ h, then usable for about 3 h (an
+  // outer limit, not a target). coldH and rtH are unchanged (no three-engine change).
+  newyork:       { coldH: 24, rtH: 2, ballOutH24: 2 },           // sweet: 26h
   pizza_romana:  { coldH: 24, rtH: 2 },                          // sweet: 26h — same window as neapolitan
   // Round 27 (T1): optional overnight cold up to 24 h, only with busy times (Bonci's teglia, Katie Parla's Rome: "budget
   // 12 to 24 hours for cold fermenting"; Detroit-style pan, Alexandra Stafford: "transfer the dough to the fridge for 24
@@ -951,7 +956,9 @@ export const PROOF_SCALE_MAX = 3;
  * Pizza tempers cold-proofed balls about 2 h; the AVPN disciplinare (2022, 2024) leaves the ball rise "di durata
  * variabile". */
 export const BALL_PROOF_MAX_H = 6;
-/** Styles with a ball time out (`ballOutH24`): the proof fit is offered only for them. */
+/** The Neapolitan styles (the TSG's and AVPN's subject): the proof fit is offered only for them. New York has a ball time
+ * out too (round 106) but no source for a longer rise of its balls, so an entered amount scales its time out within the
+ * balls' own minimum and maximum only. */
 export const BALL_PROOF_STYLES = new Set(['neapolitan', 'contemporary']);
 /** A baker-entered yeast amount timed on a room-temperature plan (round 9, bug I): no fridge, the bulk takes
  * the window (`enteredYeastTiming` with `roomPlans`, when the fridge cannot absorb the amount). */

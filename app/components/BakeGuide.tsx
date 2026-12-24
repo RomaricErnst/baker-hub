@@ -20,7 +20,7 @@ import { useTranslations, useLocale } from 'next-intl';
 import { poolishCoolingAt } from '../utils/poolishCoolingAt';
 import { foldActionLabel } from '../utils/scheduleAvailability';
 import { confidenceKeys, confidenceLine } from '../utils/confidenceAdvice';
-import { type ScheduleResult, formatPlanTime, formatTime, finalProofWindow } from '../utils';
+import { type ScheduleResult, formatPlanTime, formatTime, finalProofWindow, sourdoughBulkH, ballTimeOut } from '../utils';
 import { breadCoolingRange, SERVED_WARM_BREADS } from '../utils/servingTime';
 import { buildMaestroContext, maestroStepWhen, maestroWhen } from '../utils/maestroContext';
 import { pieceWeightG } from '../utils/doughAllowance';
@@ -31,6 +31,7 @@ import LearnModal from './LearnModal';
 import { IconPreferment, IconStarter, IconMix, IconBulk, IconCold, IconDivide, IconProof, IconPreheat, IconBake } from './StepIcons';
 import { ovenBackTitle } from '../utils/sharedOven';
 import { starterStepShownTime } from '../utils/sharedStarter';
+import { bulkRiseCheck, bulkRiseCheckLine, singleFeedSign, singleFridgeFeed, waitingBalls, waitingBallsLine } from '../utils/readinessSigns';
 import { toggleStepCompletion, guideStepSignatures, remapCompletedSteps, clockMark, missedKeyStep, type ClockStep } from '../utils/guideProgress';
 import { mixingBatchPlan, largeManualDough } from '../utils/mixingBatches';
 import PhaseSummary from './PhaseSummary';
@@ -55,6 +56,7 @@ import { buildBakeLine, lineDay, type LineRow, type LineGap, type LineSpellKind 
 import FitLine from './FitLine';
 import { directNeighbours, directStatus as directStatusOf, foldHost, foldStillDue as foldStillDueAt, nextOutstanding, buildPages, pageIndex, pageSteps, pageTitle, actionDoneLabel, foldDoneLabel, readyBeforeLead, isFridgeIn, type DirectStatus, type DirectStep, type DirectLine, type GuidePage, type PageItem } from '../utils/directGuide';
 import { Rail, Dot, Part, GUTTER } from './BakeLine';
+import { resolveArrival, nearestStep, type GuideArrival, type ArrivalOutcome } from '../utils/guideArrival';
 import { formatClock, roundToQuarter, usReader, ukReader, fahrenheitFirst, ukOvenText } from '../utils/units';
 
 interface BakeGuideProps extends WaterSettingsProps, CompletionActions {
@@ -79,10 +81,13 @@ interface BakeGuideProps extends WaterSettingsProps, CompletionActions {
   onMixDoneAt?:(at:number)=>void;
   /** Round 92 (2): "Not yet" on an overdue preferment, mix or feed: the Recipe's own "Not yet · Update plan". */
   onNotYet?:(request:{kind:'preferment'|'mix'|'feed';event?:StarterEvent})=>void;
-  /** Bumped by "Start now" on the Recipe: Preparation opens the Start Dough step. */
-  openMixRequest?:number;
-  /** Round 43: a dot tapped on the bar's Bake Line opens the step planned at that time (as Go to does). */
-  openAtRequest?:{at:number;n:number}|null;
+  /** Round 102: the one way in. Every entry the page knows (Home's card and rows, a resumed bake, a section opened, a
+   *  step picked: "Start now", a row of the other section) arrives as one object naming the section and the step (the
+   *  named one, else the due step). It is consumed once, by the guide showing that section (`resolveArrival`); it replaced
+   *  `openMixRequest`, `openAtRequest` and `prepEntry`. */
+  arrival?: GuideArrival | null;
+  /** The arrival was consumed (opened, kept or ignored): the page drops it. */
+  onArrived?: (n: number) => void;
   /** Undoing a feed's tick (a tap recorded no time of its own). */
   onStarterUnfed?:(event:StarterEvent)=>void;
   /** Times of starter feeds already confirmed (planned and actual): their steps read as done. */
@@ -127,6 +132,8 @@ interface BakeGuideProps extends WaterSettingsProps, CompletionActions {
   planningMode?: 'last_fed' | 'know_peak';
   feedRatio?: 1 | 2 | 4 | 5 | 10;
   starterLocation?: 'rt' | 'fridge';
+  /** Round 106: the levain % factor of the room-temperature bulk (starterBulkFactor), to tell a bulk cut short. */
+  levainBulkFactor?: number;
   units?: UnitSystem;
   locale?: string;
   onNavigateToPizzaParty?: () => void;
@@ -152,12 +159,13 @@ interface BakeGuideProps extends WaterSettingsProps, CompletionActions {
     /** Round 78: the green line's time on the step being read in Preparation (null: none), so the bar never says "Next"
      *  with another time on the same screen. */
     readNext?: number | null } | null) => void;
-  onNavigateToCooking?: () => void;
+  /** Round 102: with a step, the section opens on it (the page issues the arrival). */
+  onNavigateToCooking?: (step?: number) => void;
   /** Round 60 (b): the number of rows Preparation's list shows (its steps and the oven's two), for Your plan. */
   onStepCount?: (n: number) => void;
   /** Round 60 (d): extra facts for Maestro (the flour's water range, a typed yeast amount against the calculated one). */
   maestroFacts?: string;
-  onNavigateToPreparation?: () => void;
+  onNavigateToPreparation?: (step?: number) => void;
   recipe?: import('../utils').RecipeResult | null;
   /** Round pizzas: the diameter the baker chose with the quantity, in cm. */
   pizzaDiameterCm?: number;
@@ -173,6 +181,10 @@ interface BakeGuideProps extends WaterSettingsProps, CompletionActions {
   prefDoneAt?: number | null;
   /** Whether the baker gave that time ("Different time?"); a tap shows "Done" with no time (18 Nov 2026 retention round 4). */
   mixDoneStated?: boolean;
+  /** Round 104: the baker said they are starting the mix: the step reads "Started" and stays Now (not done). */
+  mixStarted?: boolean;
+  /** Round 104: "Not yet" is being answered by the page's card: the step does not ask again under it. */
+  lateAnswering?: boolean;
   prefDoneStated?: boolean;
   /** Pizzas baked one after another: when the last comes out, for the bake step's time ("7:30–9:00pm"). */
   bakeEnd?: Date | null;
@@ -196,9 +208,6 @@ interface BakeGuideProps extends WaterSettingsProps, CompletionActions {
   sheetSummary?: ReactNode;
   /** Round 78: the plan's range ("Sat 9:45am → Sun 11:30am"), the sheet's start line once the bake is under way. */
   prepRangeText?: string;
-  /** Round 78: bumped when Preparation is entered from a section (Recipe, Shopping list, menu): it then opens on the due
-   *  step; a return from a detour (the toppings, the Fillings tab) keeps the step read. */
-  prepEntry?: number;
 }
 
 // ── Design tokens ────────────────────────────────────
@@ -548,14 +557,9 @@ export function LateDoneChoice({fr,plannedAt,tappedAt,onPlanned,onAt,finishLeadM
   </div>;
 }
 
-/** An unticked open step left this long is an old card on return (round 26, B1.1): a mix opened yesterday is not
- *  the step to show today; while the baker is at it (minutes, an hour of mixing), the step stays put. */
-/** Round 48 (2): back within this long (a timer in another app), the open card stays; longer is a return. */
-const SHORT_AWAY_MS = 30 * 60000;
-
 // ── Step card ────────────────────────────────────────
 function StepCard({
-  number, displayNumber = number, icon, title, previewStart = false, onStartNow, exactTime = false, time, duration, open, done, overview = false, onToggle, onDone, children, divRef, final = false, completeLabel, batchCompletion = false, preview = false, onReturnCurrent, onPrevious, onNext, hidden = false, stepPhase = 'preparation', after, previousLabel, nextLabel, passive = false, overviewNote, noteClosedOnly = false, mark, anchor = false, action, held = false, finishLeadH, lateMixAfterH, doneAt, doneStated = false, doneReplacesTime = false, onDoneTimeChange, until, onDoneAt, onNotYet, folded = false, lateQuestion, direct, wait = false, quick = false,
+  number, displayNumber = number, icon, title, previewStart = false, onStartNow, exactTime = false, time, duration, open, done, overview = false, onToggle, onDone, children, divRef, final = false, completeLabel, batchCompletion = false, preview = false, onReturnCurrent, onPrevious, onNext, hidden = false, stepPhase = 'preparation', after, previousLabel, nextLabel, passive = false, overviewNote, noteClosedOnly = false, mark, anchor = false, action, held = false, finishLeadH, started = false, lateMixAfterH, doneAt, doneStated = false, doneReplacesTime = false, onDoneTimeChange, until, onDoneAt, onNotYet, folded = false, lateQuestion, direct, wait = false, quick = false,
 }: {
   number: number; displayNumber?: number; icon: React.ReactNode; title: string; overview?: boolean; totalSteps?: number;
   externalProgress?: boolean; hidden?: boolean; stepPhase?: 'preparation' | 'cooking'; previousLabel?: string; nextLabel?: string;
@@ -600,6 +604,8 @@ function StepCard({
   exactTime?: boolean;
   /** The mix's own length (hours): a late "Done just now" ends the mix at the tap (round 28, H1). */
   finishLeadH?: number;
+  /** Round 104: started, not finished: the status word says so. */
+  started?: boolean;
   /** Round 55: a mix that starts with an autolyse is asked about this many hours after its start. */
   lateMixAfterH?: number;
   /** When the step ends, shown as a range ("Sat 7:30–9:00pm"). */
@@ -706,7 +712,7 @@ function StepCard({
           serif, the page's heading for this step) and its day and time. No step number. */}
       {direct ? (open ? <>{headInfo !== false && <div data-direct-head>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, minHeight: 44 }}>
-          <span data-prep-status={direct.status ?? 'plain'} data-prep-state={direct.status === 'preview' ? 'preview' : 'live'} style={{ fontSize: 15, fontWeight: 700, color: D.terra, whiteSpace: 'nowrap' }}>{directStatusWord(direct.status, fr)}</span>
+          <span data-prep-status={direct.status ?? 'plain'} data-prep-state={direct.status === 'preview' ? 'preview' : 'live'} data-prep-started={started && !done ? '' : undefined} style={{ fontSize: 15, fontWeight: 700, color: D.terra, whiteSpace: 'nowrap' }}>{started && !done && direct.status !== 'preview' ? (fr ? 'Commencé' : 'Started') : directStatusWord(direct.status, fr)}</span>
           <button type="button" data-all-steps aria-haspopup="dialog" onClick={event => direct.onAllSteps(event.currentTarget)} style={{ minHeight: 44, padding: '10px 0', border: 0, background: 'transparent', font: 'inherit', fontSize: 15, color: D.terra, textDecoration: 'underline', textUnderlineOffset: 3, cursor: 'pointer', whiteSpace: 'nowrap' }}>{fr ? 'Toutes les étapes ›' : 'All steps ›'}</button>
         </div>
         <h2 id={`bh-step-title-${number}`} data-direct-title tabIndex={-1} className="bh-direct-title" style={{ margin: '2px 0 4px', fontFamily: 'var(--font-display, Georgia, serif)', fontSize: 28, fontWeight: 700, lineHeight: 1.15, letterSpacing: '-.015em', color: D.char }}>{headInfo ? headInfo.title : title}</h2>
@@ -1289,19 +1295,19 @@ function AllStepsSheet({ fr, locale, rows, reading, due, dueNow, subtitle, summa
   </div>, document.body);
 }
 
-export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterFeed,jarSteps,jarOut,onStarterFed, onStarterFedAt, onStartNow, onMixDoneAt, onNotYet, openMixRequest, openAtRequest, onStarterUnfed, starterFedTimes, starterFeedRecords, mixingMade,onMixComplete,preparationMade, onPreparationComplete,
+export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterFeed,jarSteps,jarOut,onStarterFed, onStarterFedAt, onStartNow, onMixDoneAt, onNotYet, arrival, onArrived, onStarterUnfed, starterFedTimes, starterFeedRecords, mixingMade,onMixComplete,preparationMade, onPreparationComplete,
   onSave,onShare,onRepeat,resultNotes,onResultNotesChange,sessionSaved,onBakedChange,completionEnabled=true,
   schedule, mixerType, styleKey, kitchenTemp, fridgeTemp = 4, measuredWaterTemp, onMeasuredWaterTempChange, waterMethod, onWaterMethodChange, spiralIceConfirmed, onSpiralIceConfirmedChange, mixingBatches, mixerCapacityG, onMixingBatchesChange, waterSource = 'room', onWaterSourceChange, numItems,
   prefermentType, oil, hydration, ovenType, ovenConstruction, prefStartTime, feedTime, starterEvents,
   feed2Time = null, fridgeOutTime = null,
   starterState = 'rt_fed', starterMature = true, starterHasRye = false,
   usingPeak2 = false, planningMode = 'last_fed',
-  feedRatio = 1, starterLocation = 'rt',
+  feedRatio = 1, starterLocation = 'rt', levainBulkFactor,
   units, locale,
   afterSteps, onBackToRecipe, backSection, onOverviewChange, onNavigateToPizzaParty, pizzaActionLabel, pizzasChosen, onNavigateToFillings, fillingsActionLabel, onPrepareFillings, recipe, simpleMode, addSeeds,
   phase, active = true, onClockStep, onNavigateToCooking, onStepCount, maestroFacts, onNavigateToPreparation, progressTarget, pizzaDiameterCm, trayCm, onStarterCheck,
-  progressScope, previousNote, planUnaccepted = false, mixDoneAt, prefDoneAt, mixDoneStated, prefDoneStated, bakeEnd, onMixTimeChange, onPrefTimeChange,
-  lineBlocks, linePreferment, onRate, sheetSummary, prepRangeText, prepEntry = 0,
+  progressScope, previousNote, planUnaccepted = false, mixStarted = false, lateAnswering = false, mixDoneAt, prefDoneAt, mixDoneStated, prefDoneStated, bakeEnd, onMixTimeChange, onPrefTimeChange,
+  lineBlocks, linePreferment, onRate, sheetSummary, prepRangeText,
 }: BakeGuideProps) {
   const u = units ?? 'metric';
   const l = locale === 'fr' ? 'fr' : 'en';
@@ -1332,7 +1338,6 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
   const rememberedCook = useRef(0);
   /** Round 78: the green line's time on the step being read (reported to the bar with the clock's step). */
   const readNextAtRef = useRef<number | null>(null);
-  const seenPrepEntry = useRef(0);
   // The Now/Next mark follows the clock while Preparation stays open.
   const [, clockTick] = useReducer((x: number) => x + 1, 0);
   useEffect(() => { if (!phase) return; const t = setInterval(clockTick, 60000); return () => clearInterval(t); }, [phase]);
@@ -1358,29 +1363,24 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
   const stepRefs = useRef<(HTMLDivElement | null)[]>([]);
   /** The step the overview opened for the baker (round 26, B1.1): it stays open until ticked or another is opened. */
   const pinnedOpen = useRef(0);
-  /** When the page was last hidden (round 48, 2): a short look away keeps the open card (B1.1); 0 is a landing. */
+  /** When the page was last hidden: a return to the foreground says how long the baker was away. */
   const hiddenAt = useRef(0);
-  /** What brought the baker to the list (round 48, 2): a page load, entering Preparation within the page, or a return. */
-  const landing = useRef<'load' | 'enter' | 'visible'>('load');
+  /** Round 102: the guide's own arrivals, a page loaded inside the bake ('reload') and a return to the foreground
+   *  ('return'). They wait for the guide to be on screen and belong to the section then shown; an arrival from the page
+   *  replaces them. */
+  const ownArrival = useRef<GuideArrival | null>(null);
+  /** The page's arrival already consumed (its number). */
+  const seenArrival = useRef(0);
   const focusRequestedStep = useRef<number | null>(null);
   const previousGuideView = useRef({active:false,phase});
   const viewedPhase = useRef<'preparation' | 'cooking' | undefined>(undefined);
-  /** Round 81: Baking & serving was entered from Preparation (a landing), not back from a detour (the bake order). */
-  const cookFromSection = useRef(false);
   const phasePositions = useRef<Partial<Record<'preparation' | 'cooking', number>>>({});
-  /** Round 81: the step a section was opened on by the baker's own choice (a row of "All steps", the oven's due step from
-   *  Preparation's last page): the arrival keeps it, the landing rule (the due step) does not replace it. */
-  const explicitArrival = useRef(false);
   /** Round 81 (owner, 19 Dec 2026): the oven's steps live in Baking & serving only. A step of the other section (a row of
-   *  "All steps", the oven step the clock names) opens that section on that step. */
+   *  "All steps", the oven step the clock names) opens that section on that step. Round 102: the page issues the arrival
+   *  that names the step; the guide of that section opens it (one path, no row set here beside it). */
   function goToSectionStep(step: number) {
     const target = stepRefs.current[step]?.dataset.guidePhase === 'cooking' ? 'cooking' : 'preparation';
-    if (target === 'cooking') onNavigateToCooking?.(); else onNavigateToPreparation?.();
-    const key = pagesRef.current.pageKeyOf(step) || step;
-    pinnedOpen.current = 0; scrollRowRef.current = key;
-    if (phase && phase !== target) openRowByPhase.current[phase] = openRow;
-    openRowFor.current = target; explicitArrival.current = true;
-    setOpenRow(key); setCurrentStep(0); setScrollNow(n => n + 1);
+    if (target === 'cooking') onNavigateToCooking?.(step); else onNavigateToPreparation?.(step);
   }
   /** Round 60 (a): Baking & serving, open on this step (Preparation's "Baking & serving →" while the oven is on). */
   function goToCookingStep(step: number) { goToSectionStep(step); }
@@ -1407,13 +1407,10 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
   // to its dough step). Leaving a section remembers its row; arriving restores that section's (0: the clock's rule).
   const openRowByPhase = useRef<Partial<Record<'preparation' | 'cooking', number>>>({});
   const openRowPhase = useRef(phase);
-  /** The section a row was opened for while the section changes (goToCookingStep): kept, not replaced. */
-  const openRowFor = useRef<'preparation' | 'cooking' | null>(null);
   useEffect(() => {
     const prev = openRowPhase.current;
     openRowPhase.current = phase;
     if (!prev || !phase || prev === phase) return;
-    if (openRowFor.current === phase) { openRowFor.current = null; return; }
     openRowByPhase.current[prev] = openRow;
     const back = openRowByPhase.current[phase] ?? 0;
     if (back !== openRow) setOpenRow(back);
@@ -1480,25 +1477,22 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
   };
   useEffect(() => {
     focusRequestedStep.current = null;
-    // Round 46 (B): the step the baker opened on the list comes back with the bake (a reload, a detour to the pizzas).
-    // Round 48 (2): a load (a reload, Resume, another bake) never restores the card open on an earlier visit: the list
-    // opens on the step the bar names (the returning effect below).
-    // Within SHORT_AWAY_MS of the last visit (a reload, a detour to the toppings) the card comes back, to be judged as a
-    // short return: kept when unticked and not behind the bar's step.
+    // The step last read comes back with the bake, to be judged by the arrival (round 102): a page loaded inside the bake
+    // is a 'reload' arrival (kept only when not ticked and not behind a due step, within a short absence); Home, a
+    // resumed bake or another bake opened arrive from the page and replace it.
     { let kept = 0, seen = 0; try { kept = Number(localStorage.getItem(progressKey + ':open:view')) || 0;
         seen = Number(localStorage.getItem(progressKey.replace('bh_guide_done_v2:', 'bh_guide_seen_v1:'))) || 0; } catch {}
-      const recent = seen > 0 && Date.now() - seen < SHORT_AWAY_MS && Number.isInteger(kept) && kept > 0;
       // Round 78: Preparation reopens the step last read (a live bake then lands on its due step, below).
       rememberedRead.current = Number.isInteger(kept) && kept > 0 ? kept : 0;
       let cookKept = 0; try { cookKept = Number(localStorage.getItem(progressKey + ':open:cook:view')) || 0; } catch {}
       rememberedCook.current = Number.isInteger(cookKept) && cookKept > 0 ? cookKept : 0;
-      // Round 81: Baking & serving reopens its own step last read (a reload there within a short look away keeps it).
-      const own = phase === 'cooking' ? rememberedCook.current : kept;
-      setOpenRow(recent || (phase && own > 0) ? own : 0); pinnedOpen.current = 0; hiddenAt.current = 0; landing.current = recent ? 'enter' : 'load'; }
+      // Round 81: Baking & serving reopens its own step last read.
+      const own = phase === 'cooking' ? rememberedCook.current : rememberedRead.current;
+      setOpenRow(phase && own > 0 ? own : 0); pinnedOpen.current = 0; hiddenAt.current = 0;
+      openRowByPhase.current = {};
+      ownArrival.current = { n: 0, way: 'reload', section: phase ?? 'preparation', awayMs: seen > 0 ? Math.max(0, Date.now() - seen) : Infinity }; }
     viewedPhase.current = undefined;
     phasePositions.current = {};
-    // Opening another bake (or this one again) is a return: the guide opens on the step the clock names.
-    returning.current = true;
     try {
       const saved=JSON.parse(localStorage.getItem(progressKey+':view')??'{}');
       for(const key of ['preparation','cooking'] as const){
@@ -1587,12 +1581,7 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
 
   useEffect(() => {
     const samePage=previousGuideView.current.active&&previousGuideView.current.phase===phase;
-    // Round 81: Baking & serving entered from Preparation (not back from a detour within it, the pizzas' order).
-    const fromOtherSection=!!previousGuideView.current.phase&&previousGuideView.current.phase!==phase;
     previousGuideView.current={active,phase};
-    // Round 48 (2): arriving in Preparation is a landing: the list opens on the step the bar names. Round 81: Baking &
-    // serving too (its due oven step).
-    if(active&&!samePage&&phase){returning.current=true;hiddenAt.current=0;if(landing.current!=='load')landing.current='enter';if(phase==='cooking')cookFromSection.current=fromOtherSection;}
     const requested=focusRequestedStep.current===currentStep;
     // Entering/reopening a section belongs to the page-level scroll reset.
     // Only an explicit next/previous instruction within this section may
@@ -1724,10 +1713,17 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
   // one line; when shaping waits after it (busy time), the exit's time.
   const bulkExit = hasCold && schedule.coldRetard1Start && schedule.coldRetard1End && schedule.divideBallTime
     && +schedule.coldRetard1End <= +schedule.divideBallTime + 60000 ? schedule.coldRetard1End : null;
+  // Round 106 (C): a levain bulk cut short at bedtime, or any levain bulk in a kitchen below 21 °C, is checked by eye
+  // at the take-out before shaping (readinessSigns.ts); no other plan gets the line.
+  const riseCheck = bulkExit && bulkRiseCheck({ isSourdough, shapedAfterCold: true, kitchenTemp, bulkH: schedule.bulkFermHours,
+    fullBulkH: levainBulkFactor === undefined ? undefined : sourdoughBulkH(styleKey, kitchenTemp) * levainBulkFactor }) ? bulkRiseCheckLine(l === 'fr') : '';
+  // Round 106 (D): cold-proofed balls with a time out of the fridge (Neapolitan, New York): the take-out step's line.
+  const ballsWait = !isBread && isTwoPhase && schedule.coldRetard2End ? waitingBalls({ exit: +schedule.coldRetard2End, bake: +schedule.bakeStart, bakeEnd: bakeEnd ? +bakeEnd : null,
+    maxH: ballTimeOut(styleKey, kitchenTemp, isSourdough)?.maxH }) : null;
   const shapeAfterFridgeLead = !bulkExit ? null
     : +schedule.divideBallTime - +bulkExit <= 5 * 60000
-      ? { bold: l === 'fr' ? 'Sortez la pâte du réfrigérateur.' : 'Take the dough out of the fridge.', note: '' }
-      : { bold: l === 'fr' ? `Sortez la pâte du réfrigérateur à ${formatPlanClock(bulkExit, _fmtLocale)} et gardez-la couverte jusqu’au façonnage.` : `Take the dough out of the fridge at ${formatPlanClock(bulkExit, _fmtLocale)} and keep it covered until shaping.`, note: '' };
+      ? { bold: l === 'fr' ? 'Sortez la pâte du réfrigérateur.' : 'Take the dough out of the fridge.', note: riseCheck }
+      : { bold: l === 'fr' ? `Sortez la pâte du réfrigérateur à ${formatPlanClock(bulkExit, _fmtLocale)} et gardez-la couverte jusqu’au façonnage.` : `Take the dough out of the fridge at ${formatPlanClock(bulkExit, _fmtLocale)} and keep it covered until shaping.`, note: riseCheck };
   // Another live bake still in the same oven when this one's preheat would start (20 Nov 2026 round 6, Thomas).
   const ovenBack = sharedOven && breadProtocol?.cooking !== 'griddle' && +sharedOven.at <= +schedule.bakeStart && (!schedule.preheatStart || +sharedOven.at > +schedule.preheatStart) ? sharedOven : null;
   // Pan / Detroit and Roman teglia bake in their pan: own shaping, preheat and
@@ -1801,7 +1797,7 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
   const serialMixNote = batch && batch.count > 1 ? <p>{l === 'fr' ? 'Faites les pétrissées l’une après l’autre. La première commence à lever pendant que vous pétrissez la suivante.' : 'Mix the batches one after the other. The first starts rising while you mix the next.'}</p> : null;
   const bgPoolishG = batch?.portion.preferment || null;
   // The bake's own numbers for Maestro (one builder with Pizza Party's box, `buildMaestroContext`).
-  const maestroBuilt = buildMaestroContext({ recipe, schedule, styleKey, numItems, hydration, kitchenTemp, prefermentType, ovenType, locale: l, units: u, measure, starterSteps: starterEvents, sharedFeed: sharedStarterFeed?.dests ? { total: sharedStarterFeed.seed + sharedStarterFeed.flour + sharedStarterFeed.water, dests: sharedStarterFeed.dests } : null });
+  const maestroBuilt = buildMaestroContext({ recipe, schedule, styleKey, numItems, hydration, kitchenTemp, prefermentType, ovenType, locale: l, units: u, measure, starterSteps: starterEvents, sharedFeed: sharedStarterFeed?.dests ? { total: sharedStarterFeed.seed + sharedStarterFeed.flour + sharedStarterFeed.water, dests: sharedStarterFeed.dests } : null , now: new Date(clockNow()), mode: simpleMode === undefined ? undefined : simpleMode ? 'simple' : 'custom' });
   const maestroRecipeContext = maestroBuilt && maestroFacts ? `${maestroBuilt}\n${maestroFacts}` : maestroBuilt;
   const maestroBase: MaestroBase = { styleKey, kitchenTemp, prefermentType, locale: locale ?? 'en', ovenType, recipeContext: maestroRecipeContext };
 
@@ -2128,103 +2124,19 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
       action: markAction, nextAction: nextActionStep ? { ...nextActionStep, exact: batchTimes && nextActionStep.fold } : null, tickedAt, preview: guidePreview,
       readNext: active ? readNextAtRef.current : undefined } : null);
   }, [phase, active, guidePreview, mixSub?.title, mixSub?.at, guideMark?.kind, guideMark?.title, guideMark?.cooking, markAt, doneTimes.join(), markAction, nextActionStep?.title, nextActionStep?.at, JSON.stringify(tickedAt), readNextAtRef.current]); // eslint-disable-line react-hooks/exhaustive-deps
-  // Coming back to the app (reopened, resumed, or switched from another bake): open the step the bar names,
-  // not an old finished card. Only on return, never while the baker is reading (16 Nov review).
-  const returning = useRef(true);
+  // Round 102: the guide's own arrivals. Leaving the page stamps when this bake was last seen; coming back to the
+  // foreground is a 'return' (how long away), judged with the page's arrivals by `resolveArrival` below. While the baker
+  // is reading, nothing here moves the step (round 26, B1.1): the clock moves the marks and the bar only.
   useEffect(() => {
     const seen = () => { try { localStorage.setItem(progressKey.replace('bh_guide_done_v2:', 'bh_guide_seen_v1:'), String(Date.now())); } catch {} };
-    const onVisibility = () => { if (document.visibilityState === 'hidden') { seen(); hiddenAt.current = Date.now(); } else { returning.current = true; landing.current = 'visible'; clockTick(); } };
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') { seen(); hiddenAt.current = Date.now(); return; }
+      ownArrival.current = { n: 0, way: 'return', section: 'preparation', awayMs: hiddenAt.current ? Math.max(0, Date.now() - hiddenAt.current) : Infinity };
+      clockTick();
+    };
     document.addEventListener('visibilitychange', onVisibility); window.addEventListener('pagehide', seen);
     return () => { seen(); document.removeEventListener('visibilitychange', onVisibility); window.removeEventListener('pagehide', seen); };
   }, [progressKey]);
-  useEffect(() => {
-    // Round 81: a section opened on a step the baker chose (a row of "All steps", the oven step from Preparation's last
-    // page) keeps that step: the arrival is not a landing.
-    if (explicitArrival.current && active && phase && openRow > 0 && inList(openRow)) {
-      explicitArrival.current = false; returning.current = false; seenPrepEntry.current = prepEntry; hiddenAt.current = 0; landing.current = 'enter'; return; }
-    if (!returning.current || !active || !phase || loadedProgressKey !== progressKey || !markAt || !guideMark) return;
-    returning.current = false;
-    // Round 81: Baking & serving is the same direct guide. It opens on the due oven step, else the step last read in this
-    // bake, else its first (Preheat); a short look away, or a return from the bake order, keeps the step on screen.
-    if (phase === 'cooking') {
-      const away = hiddenAt.current ? Date.now() - hiddenAt.current : Infinity;
-      const kind = landing.current;
-      hiddenAt.current = 0; landing.current = 'enter';
-      const openNow = openRow > 0 && inList(openRow) ? pageKeyOf(openRow) : 0;
-      const fromSection = cookFromSection.current; cookFromSection.current = false;
-      if (openNow && kind === 'visible' && away < SHORT_AWAY_MS) return;
-      if (openNow && kind === 'enter' && !fromSection) return;
-      if (!directDue) {
-        if (!openNow) { const kept = rememberedCook.current > 0 && inList(rememberedCook.current) ? rememberedCook.current : pageOrder[0] ?? 0; if (kept) keepRead(kept); }
-        return;
-      }
-      if (openNow === directDue) return;
-      scrollOnlyRef.current = true; goDirect(directDue);
-      return;
-    }
-    // Round 48 (2): Preparation opens, and scrolls to, the step the bar names (now, or else next), on every landing and
-    // after an absence; an earlier open card is never restored. A short look away (another app for a timer) keeps the
-    // card the baker has open, unticked (B1.1: nothing switches under the baker while they are on the page).
-    if (phase === 'preparation') {
-      // Round 78: Preparation opens on one step, never on a list. During a bake: the due step (the clock's Now, or the
-      // missed key step of round 77 B, its question in view); otherwise the step last read in this bake, else the first.
-      // A short look away keeps the step on screen (B1.1: nothing switches under the baker; the clock moves the marks).
-      const away = hiddenAt.current ? Date.now() - hiddenAt.current : Infinity;
-      const kind = landing.current;
-      hiddenAt.current = 0; landing.current = 'enter';
-      const openNow = openRow > 0 && inList(openRow) ? pageKeyOf(openRow) : 0;
-      const fromSection = prepEntry !== seenPrepEntry.current; seenPrepEntry.current = prepEntry;
-      if (openNow && kind === 'visible' && away < SHORT_AWAY_MS) return;
-      // Back from a detour (late toppings, the Fillings tab): the step the baker was reading (nothing switches under them).
-      if (openNow && kind === 'enter' && !fromSection) return;
-      if (!directDue) {
-        if (!openNow) { const kept = rememberedRead.current > 0 && inList(rememberedRead.current) ? rememberedRead.current : pageOrder[0] ?? 0; if (kept) keepRead(kept); }
-        return;
-      }
-      const missedHere = !!directDue && pageKeyOf(missedKeyStep(clockSteps(), Date.now())?.step ?? 0) === directDue;
-      // A fold due now inside the due step (a 21:45 reminder during the rise) is brought into view: the second fold.
-      // Round 82: a fold due now is its own page (the due page); a fold on no page of its own is brought into view.
-      const dueFold = nextActionStep?.fold && 'id' in nextActionStep && dueNowAt(nextActionStep.at, batchTimes) && !foldPageOf(nextActionStep.id ?? '') && pageKeyOf(nextActionStep.step) === directDue ? nextActionStep.id ?? null : null;
-      if (dueFold && openNow !== directDue) foldScrollRef.current = dueFold;
-      if (openNow === directDue) { if (missedHere) { questionScrollRef.current = true; scrollRowRef.current = directDue; scrollOnlyRef.current = true; setScrollNow(n => n + 1); } return; }
-      if (missedHere) questionScrollRef.current = true;
-      scrollOnlyRef.current = true; goDirect(directDue);
-    }
-  });
-  // "Start now" on the Recipe opens the Start Dough step itself (round 26, B1.2), not whatever the clock marks.
-  const seenMixRequest = useRef(openMixRequest ?? 0);
-  useEffect(() => {
-    if (!openMixRequest || openMixRequest === seenMixRequest.current || !active || phase !== 'preparation') return;
-    const mix = [...stepKinds.current.entries()].find(([n, kind]) => kind.mixing && !!stepRefs.current[n])?.[0];
-    if (mix === undefined) return;
-    seenMixRequest.current = openMixRequest;
-    returning.current = false;
-    navigateGuideStep(mix);
-  });
-  // Round 43: a dot tapped on the bar's line opens the step of this phase planned nearest its time (round 44: whatever the gap, so a tap is never lost).
-  // Round 69 (01): a request made just before this guide mounted (a home row opening Preparation) is still to serve.
-  const seenAtRequest = useRef(openAtRequest && Date.now() - openAtRequest.n < 5000 ? 0 : openAtRequest?.n ?? 0);
-  useEffect(() => {
-    if (!openAtRequest || openAtRequest.n === seenAtRequest.current || !active || !phase || !stepTimesCtx) return;
-    // Round 78: a reminder at a fold's time lands on that fold, inside the step that lists it (21:45: the second fold).
-    const fold = phase === 'preparation' ? foldTicks.find(f => Math.abs(f.at - openAtRequest.at) <= 5 * 60000) : undefined;
-    const foldHost = fold ? foldHostOf(fold.at) : 0;
-    if (fold && foldHost) {
-      seenAtRequest.current = openAtRequest.n; returning.current = false;
-      // Round 82: the fold's own page (its rise card, with the fold in view, when it has none).
-      const page = foldPageOf(fold.id);
-      if (page) { goDirect(page); return; }
-      foldScrollRef.current = fold.id; goDirect(pageKeyOf(foldHost) || foldHost);
-      return;
-    }
-    // Round 81: any step of the bake; one of the other section opens that section on it (navigateGuideStep).
-    const near = [...stepTimesCtx.times.entries()].filter(([n]) => !!stepRefs.current[n])
-      .map(([n, at]) => ({ n, d: Math.abs(at - openAtRequest.at) })).sort((a, b) => a.d - b.d)[0]; // round 44: the nearest, whatever the gap
-    if (!near) return;
-    seenAtRequest.current = openAtRequest.n;
-    returning.current = false;
-    navigateGuideStep(near.n);
-  });
   let firstPendingPreparation = 0;
   let firstPendingCooking = 0;
   // The overview opens one step when it is due within 30 minutes: the marked Preparation step, else the first pending one.
@@ -2333,8 +2245,68 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
   // Round 82: a step number (an older visit's, a reminder's) reads as the page that shows it.
   const openKey = openRow > 0 ? pageKeyOf(openRow) : 0;
   const rememberedKey = rememberedHere > 0 ? pageKeyOf(rememberedHere) : 0;
-  const readStep = !directOn ? 0 : openKey > 0 && inList(openKey) ? openKey
+  // ── Round 102 (owner, 23 Dec 2026): one explicit arrival ─────────────────────────────────────────────────────────
+  // Every way in is an arrival (`app/utils/guideArrival.ts`): the page's (Home's card and rows, a resumed bake, a
+  // section opened, a step picked) or the guide's own (a reload, a return to the foreground). It is resolved once, here,
+  // from the state of this render (`resolveArrival`: entry × state → step), by the guide showing its section; the step
+  // it opens is the step shown in this same render (no card of another visit in between). It replaced the landing
+  // effect, the card restore's 30-minute rule, the row and mix requests and the entry counter.
+  const pageArrival = arrival && arrival.n !== seenArrival.current ? arrival : null;
+  const pendingArrival = pageArrival ?? ownArrival.current;
+  const arrivalReady = directOn && active && loadedProgressKey === progressKey && !!stepTimesCtx && guidePages.length > 0;
+  /** The step an arrival names, as a page of this section, a step of the other, and a fold to bring into view. */
+  const arrivalNamed = (() => {
+    const none = { page: 0, elsewhere: 0, fold: null as string | null, step: 0 };
+    const a = pendingArrival;
+    if (!a || !arrivalReady || a.way === 'reload' || a.way === 'return') return none;
+    const ofStep = (n: number) => !n || !stepRefs.current[n] ? none : inList(n) ? { ...none, page: pageKeyOf(n) || n, step: n } : { ...none, elsewhere: n, step: n };
+    if (a.step) return ofStep(a.step);
+    if (a.mix) return ofStep([...stepKinds.current.entries()].find(([n, kind]) => kind.mixing && !!stepRefs.current[n])?.[0] ?? 0);
+    if (a.at === undefined) return none;
+    const steps = [...(stepTimesCtx?.times.entries() ?? [])].filter(([n]) => !!stepRefs.current[n]).map(([n, at]) => ({ step: n, at, title: titleOfStep(n), page: pageTitleOf(pageKeyOf(n) || n) }));
+    // A reminder or a row at a fold's time lands on that fold (round 78), unless the control named a step planned then.
+    const fold = phase === 'preparation' ? foldTicks.find(f => Math.abs(f.at - a.at!) <= 5 * 60000) : undefined;
+    const host = fold ? foldHostOf(fold.at) : 0;
+    const stepNamed = !!a.label && a.label !== fold?.title && steps.some(st => Math.abs(st.at - a.at!) <= 5 * 60000 && (st.title === a.label || st.page === a.label));
+    if (fold && host && !stepNamed) { const own = foldPageOf(fold.id); return own ? { ...none, page: own } : { ...none, page: pageKeyOf(host) || host, fold: fold.id }; }
+    return ofStep(nearestStep(steps, a.at, a.label));
+  })();
+  const arrivalOutcome: ArrivalOutcome | null = (() => {
+    const a = pendingArrival;
+    if (!a || !arrivalReady || !phase) return null;
+    const open = openKey > 0 && inList(openKey) ? openKey : 0;
+    const dueIndex = duePage ? dayOrder.indexOf(duePage) : -1, openIndex = open ? dayOrder.indexOf(open) : -1;
+    const dueStepElsewhere = duePage && !directDue && duePageNow ? (pageActions(duePage).includes(dayDue) ? dayDue : headStepOf(duePage)) : 0;
+    return resolveArrival(a, { section: phase, open, openDone: !!open && pageDone(open), openBehind: openIndex >= 0 && dueIndex >= 0 && openIndex < dueIndex,
+      due: directDue, dueElsewhere: dueStepElsewhere, dueNow: duePageNow, named: arrivalNamed.page, namedElsewhere: arrivalNamed.elsewhere,
+      remembered: rememberedKey > 0 && inList(rememberedKey) ? rememberedKey : 0, first: pageOrder[0] ?? 0 });
+  })();
+  const readStep = !directOn ? 0 : arrivalOutcome?.kind === 'open' ? arrivalOutcome.page : openKey > 0 && inList(openKey) ? openKey
     : directDue || (rememberedKey > 0 && inList(rememberedKey) ? rememberedKey : 0) || pageOrder[0] || 0;
+  useEffect(() => {
+    // An arrival for the other section is dropped where it would be consumed (a slow phone: the baker had already left
+    // the section a home row opened, and the row's step was served in the section opened next).
+    if (pageArrival && directOn && pageArrival.section !== phase) { seenArrival.current = pageArrival.n; onArrived?.(pageArrival.n); return; }
+    const o = arrivalOutcome;
+    if (!o || !pendingArrival) return;
+    if (pageArrival) { seenArrival.current = pageArrival.n; onArrived?.(pageArrival.n); }
+    ownArrival.current = null; hiddenAt.current = 0;
+    if (o.kind === 'ignore') return;
+    if (o.kind === 'section') { goToSectionStep(o.step); return; }
+    // A missed step the plan depends on opens with its question in view (round 77 B).
+    const missedPage = phase === 'preparation' ? pageKeyOf(missedKeyStep(clockSteps(), Date.now())?.step ?? 0) : 0;
+    if (o.kind === 'keep') {
+      if (o.page && o.page === directDue && missedPage === o.page) { questionScrollRef.current = true; scrollRowRef.current = o.page; scrollOnlyRef.current = true; setScrollNow(n => n + 1); }
+      return;
+    }
+    if (o.why === 'fallback') { keepRead(o.page); return; }
+    if (missedPage === o.page) questionScrollRef.current = true;
+    if (o.why === 'named') { if (arrivalNamed.fold) foldScrollRef.current = arrivalNamed.fold; goDirect(o.page); return; }
+    // A fold due now on no page of its own is brought into view inside the due step (round 78).
+    const dueFold = nextActionStep?.fold && 'id' in nextActionStep && dueNowAt(nextActionStep.at, batchTimes) && !foldPageOf(nextActionStep.id ?? '') && pageKeyOf(nextActionStep.step) === o.page ? nextActionStep.id ?? null : null;
+    if (dueFold) foldScrollRef.current = dueFold;
+    scrollOnlyRef.current = true; goDirect(o.page);
+  });
   // The step shown is the step kept: a fallback (nothing chosen yet) is pinned at once, so the clock never moves the page.
   useEffect(() => { if (directOn && active && loadedProgressKey === progressKey && readStep > 0 && openRow !== readStep) keepRead(readStep); });
   const readPage = pageByKey.get(readStep) ?? null;
@@ -2388,7 +2360,9 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
     const dueAt = dueAction ? timeOfStep(dueAction) : directDue ? pageAt(directDue) : 0;
     const dueTitle = dueAction ? titleOfStep(dueAction) : directDue ? pageTitleOf(directDue) : '';
     const dueExact = !dueAction && !!foldOfPage(directDue) && batchTimes;
-    const backWord = fr ? 'Revenir' : 'Back to';
+    // Round 102: the way back reads as one phrase, the step then its time ("Back to Fold 2 · 7:45pm" / « Revenir : Rabat 2 ·
+    // 19h45 »; it read "Back to · 7:45pm · Fold 2").
+    const backWord = fr ? 'Revenir\u00a0: ' : 'Back to ';
     const lead = fr ? 'Ensuite' : 'Next';
     return <>
       {/* Reading another page during a bake: one quiet way back to the due page; nothing is recorded. */}
@@ -2396,8 +2370,8 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
           page, before or after it; with nothing due (a wait) the green "Next" alone. */}
       {directDue > 0 && key !== directDue && dueAt > 0 && duePageNow && <button type="button" data-direct-back-to-due={String(directDue)} onClick={() => goDirect(directDue)}
         style={{ display: 'block', width: '100%', minHeight: 44, margin: '14px 0 0', padding: '10px 0', border: 0, background: 'transparent', font: 'inherit', fontSize: 15, color: D.terra, textAlign: 'left', cursor: 'pointer' }}>
-        <FitLine as="span" style={{ textDecoration: 'underline', textUnderlineOffset: 3 }} spoken={`${backWord} · ${onDay(dueAt, Date.now(), dueExact)} · ${dueTitle}`}
-          variants={[`${backWord} · ${onDay(dueAt, Date.now(), dueExact)} · ${barStepTitle(dueTitle)}`, `${backWord} · ${onClock(dueAt, dueExact)} · ${barStepTitle(dueTitle)}`, `${backWord} · ${onClock(dueAt, dueExact)}`]} />
+        <FitLine as="span" style={{ textDecoration: 'underline', textUnderlineOffset: 3 }} spoken={`${backWord}${dueTitle} · ${onDay(dueAt, Date.now(), dueExact)}`}
+          variants={[`${backWord}${dueTitle} · ${onDay(dueAt, Date.now(), dueExact)}`, `${backWord}${barStepTitle(dueTitle)} · ${onDay(dueAt, Date.now(), dueExact)}`, `${backWord}${barStepTitle(dueTitle)} · ${onClock(dueAt, dueExact)}`, `${backWord}${barStepTitle(dueTitle)}`]} />
       </button>}
       {next && <div data-direct-next data-direct-next-at={String(next.at)} style={{ margin: '14px 0 0', padding: '12px 14px', borderRadius: 12, background: 'rgba(107,122,90,.12)', color: 'var(--sage-text)', fontSize: 15, fontWeight: 700 }}>
         <FitLine as="p" style={{ margin: 0 }} spoken={`${lead} · ${onDay(next.at, ref, next.exact)} · ${next.title}`}
@@ -2561,6 +2535,7 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
       doneStated: mixing && onMixComplete ? !!mixDoneStated : firstAction ? !!prefDoneStated : !!feedRecordOf(starterFeed)?.stated,
       doneReplacesTime: !mixing && !firstAction && !!feedRecordOf(starterFeed)?.stated,
       finishLeadH: mixing && onMixComplete ? schedule.mixingDurationH ?? undefined : undefined,
+      started: mixing && !!onMixComplete && mixStarted,
       lateMixAfterH: mixing && onMixComplete ? lateMixAfterGuideH : undefined,
       onDoneTimeChange: mixing && onMixComplete ? onMixTimeChange : firstAction ? onPrefTimeChange : undefined,
       anchor: mixing || preferment,
@@ -2578,7 +2553,7 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
       direct: directFor(s, shownInList),
       done: actionDone,
       // Round 47 (5): a closed row done or behind the clock folds to one line; only the current step is open.
-      lateQuestion: phase === 'preparation' ? (starterFeed ? (l === 'fr' ? 'Avez-vous rafraîchi le levain ?' : 'Have you fed the starter?') : mixing && onMixComplete ? (l === 'fr' ? 'Avez-vous pétri la pâte ?' : 'Have you mixed the dough?') : firstAction ? (prefermentType === 'biga' ? (l === 'fr' ? 'Avez-vous préparé la biga ?' : 'Have you made the biga?') : (l === 'fr' ? 'Avez-vous préparé le poolish ?' : 'Have you made the poolish?')) : undefined) : undefined,
+      lateQuestion: phase === 'preparation' && !lateAnswering ? (starterFeed ? (l === 'fr' ? 'Avez-vous rafraîchi le levain ?' : 'Have you fed the starter?') : mixing && onMixComplete ? (l === 'fr' ? 'Avez-vous pétri la pâte ?' : 'Have you mixed the dough?') : firstAction ? (prefermentType === 'biga' ? (l === 'fr' ? 'Avez-vous préparé la biga ?' : 'Have you made the biga?') : (l === 'fr' ? 'Avez-vous préparé le poolish ?' : 'Have you made the poolish?')) : undefined) : undefined,
       folded: phase === 'preparation' && stepPhase === 'preparation' && currentStep === 0 && (actionDone || (!!guideMark && s !== guideMark.step && (stepTimesCtx?.times.get(s) ?? Infinity) < markAt)),
       // Round 46 (B): a row opens in place; tapping the open row closes it.
       onToggle: () => { if (shownInList && currentStep === 0 && overviewOpens(s)) { pinnedOpen.current = 0; setOpenRow(-1); } else navigateGuideStep(s); },
@@ -2804,6 +2779,7 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
         // Round 84 (D10): the full starter advice once, on the first feed shown; every other starter step (later feeds, the
         // fridge removal) keeps an inline "Starter advice" that opens the same advice in place.
         const firstFeed = shownStarter.findIndex(event => ['refresh', 'intermediate_refresh', 'pre_mix'].includes(event.kind));
+        const onlyFeed = singleFridgeFeed(starterEvents, starterLocation);
         return shownStarter.map((event, index) => {
         const feeding = ['refresh', 'intermediate_refresh', 'pre_mix'].includes(event.kind);
         // The feed shared with another live bake: one feed of both builds, at its ratio (round 7 B5; any feed of the jar at
@@ -2829,6 +2805,8 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
               {bold: l === 'fr' ? 'Couvrez le récipient et marquez le niveau.' : 'Cover the container and mark the level.', note: l === 'fr' ? `Laissez à ${displayTemp(kitchenTemp, u, l)}.` : `Keep at ${displayTemp(kitchenTemp, u, l)}.`},
               // Round 63 (item 9): on the last feed before mixing, once its time has come, the three choices below replace
               // the note "The next time is a guide: check the starter."
+              // Round 106 (B): the weekly baker's single feed of a fridge starter states its readiness sign; the sign decides.
+              event === onlyFeed && !shared && !jarNeed ? {bold: singleFeedSign(l === 'fr'), note: ''} :
               event.kind === 'pre_mix' ? {bold: l === 'fr' ? 'Le levain a-t-il monté et fait des bulles ? Vérifiez s’il monte encore, s’il est à son pic ou s’il commence à redescendre.' : 'Has the starter risen and filled with bubbles? Check whether it is still rising, at its peak or already falling.', note: ''} :
               {bold: l === 'fr' ? 'Attendez une nette montée, des bulles et un dessus encore bombé avant utilisation.' : 'Wait for a clear rise, bubbles and a still-domed top before use.', note: starterCheckHere(event) ? '' : (l === 'fr' ? 'Le créneau suivant reste indicatif : vérifiez le levain.' : 'The next time is a guide: check the starter.')},
             ] : [{bold: event.kind === 'fridge_in' ? (l === 'fr' ? 'Couvrez le récipient et placez le levain au réfrigérateur.' : 'Cover the container and put the starter in the fridge.') : outFor ? (l === 'fr' ? `Votre bocal est déjà sorti pour ${outFor.name} : laissez-le couvert à température ambiante.` : `Your jar is already out for ${outFor.name}: leave it covered at room temperature.`) : (l === 'fr' ? 'Sortez le récipient et laissez-le couvert à température ambiante.' : 'Take the container out and leave covered at room temperature.'), note: event.kind === 'fridge_in' ? displayTemp(fridgeTemp, u, l) : displayTemp(kitchenTemp, u, l)}]} />
@@ -3202,6 +3180,8 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
           const label = foldDoneLabel(l === 'fr', formatClock(new Date(batchTimes ? f.at : Math.round(f.at / 900000) * 900000), _fmtLocale));
           return <div data-fold-ticks style={{margin:'-4px 0 12px'}}>
             {foldCue(f.id) && <p data-fold-cue style={{margin:'0 0 10px',fontSize:15,lineHeight:1.5,color:D.char}}>{foldCue(f.id)}</p>}
+            {/* Round 104: a fold forgotten (more than 15 minutes late, the rise still under way) gets one line. */}
+            {!done && !guidePreview && riseUnderWay && clockNow() - f.at > RECORDED_ON_PLAN_MS && <p data-fold-late style={{margin:'0 0 10px',fontSize:15,lineHeight:1.5,color:D.ash}}>{l === 'fr' ? 'Sautez-le, ou faites-le maintenant.' : 'Skip it, or do it now.'}</p>}
             {!guidePreview && <label data-fold-tick={f.id} data-fold-done={done || undefined} className="bh-step-done" style={{display:'inline-flex',alignItems:'center',gap:10,fontSize:15,fontWeight:600,minHeight:44,padding:'0 14px',border:`1.5px solid ${done ? D.sage : D.border}`,borderRadius:12,background:'var(--card, #fff)',color:D.char,cursor:'pointer',scrollMarginTop:140}}>
               <input type="checkbox" checked={done} onChange={() => toggleFold(f.id)} style={{width:22,height:22,margin:0,accentColor:D.terra}}/>
               {done ? label.done : label.todo}
@@ -3508,6 +3488,8 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
           accent="#7A8C6E">
 
           {takeOutNote && hasCold && <p data-short-out style={{margin:'0 0 12px',fontSize:15,color:D.char}}>{takeOutNote}</p>}
+          {/* Round 106 (D): until when the balls stay good to stretch; a bake that runs past it staggers the take-out. */}
+          {ballsWait && <p data-balls-wait={ballsWait.staggerMin != null ? 'stagger' : 'use-by'} style={{margin:'0 0 12px',fontSize:15,color:D.char}}>{waitingBallsLine(ballsWait, bakeEnd ? +bakeEnd : null, d => formatClock(d, _fmtLocale), h => formatPlanDuration(h, l === 'fr' ? 'fr' : 'en'), l === 'fr')}</p>}
           {hasCold && confNote('fridge')}
           {/* Round 52 (2, Edinburgh): a take-out ticked well before its time says when to start checking, one line. */}
           {hasCold && (() => { const planned = +finalProofWindow(schedule, numItems).start, ticked = tickedAt[String(planned)];

@@ -37,7 +37,8 @@ test('3: the button follows the clock: the due action (a fold included), "Then" 
   assert.match(page, /const clockNext = guideClock \? \(guideClock\.action===false&&guideClock\.nextAction \? guideClock\.nextAction : \{title:guideClock\.title,at:guideClock\.at,cooking:guideClock\.cooking\}\) : null;/); // round 95: the step's section rides along
   // Landing scrolls to Now; finished days fold under their header. Round 78: Preparation lands on the due step itself
   // (the direct guide), scrolled to the page's top, the arrival focus kept on the page title.
-  assert.match(guide, /scrollOnlyRef\.current = true; goDirect\(directDue\);/);
+  // Round 102: the due page an arrival opens (`resolveArrival`), scrolled the same way.
+  assert.match(guide, /scrollOnlyRef\.current = true; goDirect\(o\.page\);/);
   // The scroll keeps the arrival focus on the title; the early-tick question is Preparation's only, and the last
   // Preparation step open leads on to the toppings or the oven.
   assert.match(guide, /if \(!scrollOnly\) el\.focus\(\{ preventScroll: true \}\);/);

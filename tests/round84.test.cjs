@@ -48,7 +48,7 @@ test('D3: one end-of-rise cue, no universal percentage, no diagnosis from the ri
   a.doesNotMatch(code(guide),/bulk\.pitfallsBase/);
   a.doesNotMatch(JSON.stringify(GUIDE_FAQ.bulk),/describes|%/);
   a.doesNotMatch(JSON.stringify(GUIDE_FAQ.starter),/1–2h|1 ou 2 heures|deux heures/);
-  a.equal(GUIDE_FAQ.starter.length,3);
+  a.equal(GUIDE_FAQ.starter.length,4); // round 106: the slow-after-the-fridge answer (King Arthur: one or two feedings; doubles in 6 to 8 hours)
 });
 
 test('D4: no hands tip that contradicts the fold instruction (wet hand) for oiled doughs', () => {

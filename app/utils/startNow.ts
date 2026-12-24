@@ -57,3 +57,30 @@ export function proposedBakeStartingNow({ at, requestedBake, doughMs, prefWindow
   if (found) return { bake: found.bake, feasible: true };
   return { bake: dayAt(1), feasible: false };
 }
+
+/** Round 104: "Not yet" never proposes a bake earlier than the one planned. The step starts now; the answer is the
+ *  nearest bake AFTER the planned one, on the quarter hour (07:00–23:00), within `horizonH`, that plans under the same
+ *  night rule as `findBakeStartingNow` (`nights` against `allowedNights`). The planned bake itself is the caller's first
+ *  question (the plan kept). */
+export function findLaterBakeStartingNow({ at, plannedBake, doughMs, prefWindow, check, nights, allowedNights, horizonH = 48, budgetMs = 2000 }: {
+  at: number; plannedBake: number; doughMs: number; prefWindow: { min: number; max: number } | null;
+  check: StartNowPlanCheck; nights: (actions: { id: string; at: Date }[]) => { steps: number; wakeUps: number }; allowedNights: { steps: number; wakeUps: number };
+  horizonH?: number; budgetMs?: number;
+}): { mix: number; bake: number } | null {
+  const q = (ms: number) => Math.ceil(ms / 900000) * 900000, H = 3600000;
+  const until = (typeof performance !== 'undefined' ? performance.now() : Date.now()) + budgetMs;
+  const late = () => (typeof performance !== 'undefined' ? performance.now() : Date.now()) > until;
+  const first = q(Math.max(plannedBake, at) + 1);
+  for (let bake = first; bake <= plannedBake + horizonH * H && !late(); bake += 900000) {
+    const hour = new Date(bake).getHours(); if (hour >= 23 || hour < 7) continue;
+    const mixes = !prefWindow ? [at] : (() => { const out: number[] = []; for (let h = prefWindow.min; h <= prefWindow.max + 1e-9; h += 0.25) out.push(q(at + h * H));
+      return out.filter(m => m < bake).sort((a, b) => Math.abs(bake - a - doughMs) - Math.abs(bake - b - doughMs)); })();
+    for (const mix of mixes) {
+      if (late()) return null;
+      const r = check(new Date(mix), new Date(bake));
+      const n = r?.valid ? nights([...r.actions, ...(prefWindow ? [{ id: 'preferment', at: new Date(at) }] : [])]) : null;
+      if (n && n.steps <= allowedNights.steps && n.wakeUps <= allowedNights.wakeUps) return { mix, bake };
+    }
+  }
+  return null;
+}

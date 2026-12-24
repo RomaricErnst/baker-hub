@@ -78,7 +78,7 @@ test('5: without a scale the shopping list gives spoons and cups beside the gram
   assert.equal(scale.find(i => i.tickKey === 'dough_0').hint, undefined);
   assert.match(none.find(i => i.tickKey === 'dough_0').hint, /^about 4 ¾\u00a0cups$/);
   assert.match(none.find(i => i.tickKey === 'dough_1').hint, /tsp table salt$/);
-  assert.match(none.find(i => i.tickKey === 'dough_2').hint, /^you’ll use 1\.2.g · a heaped ⅓.tsp$/ /* round 71: no fresh alternative (the yeast sheet) */);
+  assert.match(none.find(i => i.tickKey === 'dough_2').hint, /^you’ll use 1\.2.g · ≈ ⅜.tsp$/ /* round 106: the ⅛ teaspoon grid (was a heaped ⅓ tsp); round 71: no fresh alternative (the yeast sheet) */);
   assert.match(none.find(i => i.kind === 'oil').hint, /tbsp/);
   const fr = doughShoppingItems({ recipe, yeastType: 'instant', locale: 'fr', flourName: 'Farine', simple: true, measure: 'noScale' });
   assert.match(fr.find(i => i.tickKey === 'dough_0').hint, /^environ 4\u00a0tasses ¾$/);

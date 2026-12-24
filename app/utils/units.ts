@@ -142,17 +142,22 @@ export function defaultShoppingLocation(language?: string): string {
   if (/^(en|fr)-ca\b/.test(tag)) return 'canada';
   // Round 97: Vietnamese shelves for a browser in Vietnam (vi-VN, en-VN, fr-VN) or set to Vietnamese alone.
   if (/^[a-z]{2,3}-vn\b/.test(tag) || /^vi$/.test(tag)) return 'vietnam';
+  // Thailand (owner, 24 Dec 2026): a browser in Thailand (th-TH, en-TH, fr-TH) or set to Thai alone.
+  if (/^[a-z]{2,3}-th\b/.test(tag) || /^th$/.test(tag)) return 'thailand';
   return 'international';
 }
-// Round 107: where the language names no country ("en", "fr", "de-DE", "vi"), the device's time zone does. Only zones
-// that lie in one country the app can shop in; a country the list does not offer (`known`) is never returned.
+// Round 107, then batch D (owner, 24 Dec 2026: "language based on phone setting, location for shopping based on phone
+// location (Vietnam if in Vietnam)"): before a choice, the shopping country is where the device is, read from its time
+// zone (no location permission is asked); the language decides only when the zone lies in no country the app can shop
+// in, then International. Only zones that lie in one such country are listed.
 const ZONE_PLACE: [RegExp, string][] = [
   [/^Asia\/Singapore$/, 'singapore'], [/^Europe\/Paris$/, 'france'], [/^Europe\/London$/, 'uk'], [/^Australia\//, 'australia'],
   [/^Asia\/(Ho_Chi_Minh|Saigon)$/, 'vietnam'],
+  [/^Asia\/Bangkok$/, 'thailand'],
   [/^America\/(New_York|Chicago|Denver|Los_Angeles|Phoenix|Anchorage|Detroit|Boise|Indiana\/.+|Kentucky\/.+|North_Dakota\/.+)$|^Pacific\/Honolulu$/, 'us'],
   [/^America\/(Toronto|Vancouver|Montreal|Edmonton|Winnipeg|Halifax|Regina|St_Johns|Moncton)$/, 'canada'],
 ];
-const ZONE_PLACES_KNOWN = ['singapore', 'france', 'uk', 'us', 'australia', 'canada'];
+const ZONE_PLACES_KNOWN = ['singapore', 'france', 'uk', 'us', 'australia', 'canada', 'vietnam', 'thailand'];
 /** The shopping country a time zone names, if the app offers it. */
 export function placeFromTimeZone(zone: string | undefined, known: readonly string[] = ZONE_PLACES_KNOWN): string | undefined {
   const place = zone ? ZONE_PLACE.find(([re]) => re.test(zone))?.[1] : undefined;
@@ -163,13 +168,12 @@ export function deviceTimeZone(): string | undefined {
   if (typeof window === 'undefined') return undefined; // the browser's zone only: a server or a test has none to shop in
   try { return Intl.DateTimeFormat().resolvedOptions().timeZone; } catch { return undefined; }
 }
-/** Before a choice: the language's country, else the time zone's (round 107), else International. */
+/** Before a choice: the time zone's country, else the language's, else International. A choice always wins (shoppingPlace). */
 export function initialShoppingLocation(language = browserLanguage(), zone = deviceTimeZone(), known?: readonly string[]): string {
-  const byLanguage = defaultShoppingLocation(language);
-  return byLanguage !== 'international' ? byLanguage : placeFromTimeZone(zone, known) ?? 'international';
+  return placeFromTimeZone(zone, known) ?? defaultShoppingLocation(language);
 }
-/** The ingredient names the baker reads: the place chosen in the menu, else the browser's region (round 56), else the
- *  time zone's (round 107). */
+/** The ingredient names the baker reads: the place chosen in the menu, else the device's time zone's country, else the
+ *  browser language's (batch D). */
 export function shoppingPlace(): string {
   try { const place = typeof localStorage !== 'undefined' ? localStorage.getItem('bh_shopping_location') : null; if (place) return place; } catch {}
   return initialShoppingLocation();

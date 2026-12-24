@@ -37,7 +37,7 @@ test('1: the context carries the app’s own spoon values, salt in teaspoons, ne
   const ctx = mc.buildMaestroContext({ recipe, schedule: null, styleKey: 'neapolitan', numItems: 6, hydration: 66, kitchenTemp: 22, locale: 'en', units: 'metric' });
   assert.match(ctx, /MEASURES .*\[salt\] salt: 4 ⅝ tsp table salt \(28 g\)/);
   assert.match(ctx, /\[oil\] oil: 1 ½ tbsp \(23 g\)/);
-  assert.match(ctx, /\[yeast\] yeast: ≈ ⅓ tsp/);
+  assert.match(ctx, /\[yeast\] yeast: ≈ ⅜ tsp/); // round 106: the ⅛ teaspoon grid (was ≈ ⅓ tsp)
   const fr = mc.buildMaestroContext({ recipe, schedule: null, styleKey: 'neapolitan', numItems: 6, hydration: 66, kitchenTemp: 22, locale: 'fr', units: 'metric' });
   assert.match(fr, /\[salt\] sel : 4 ⅝ c\. à café de sel fin \(28 g\)/);
   // A preferment's yeast is another amount: no yeast spoon to check against.

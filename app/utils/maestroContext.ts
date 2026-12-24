@@ -100,7 +100,7 @@ function span(ms: number): string {
  *  for a plan of 2 h 45 at room temperature, 16 h 30 in the fridge, then 4 h out before the bake).
  *  Round 61 (item 1: Maestro called Dana's shaped proof the rise "before shaping"): with the shaping time, each phase
  *  says whether it is the bulk (before shaping) or the shaped dough, and the shaping is named between them. */
-export function maestroPhases(schedule: ScheduleTimes | null | undefined): string | null {
+function doughSegments(schedule: ScheduleTimes | null | undefined): { start: number; end: number; spells: number; segs: { cold: boolean; a: number; b: number }[] } | null {
   const start = schedule?.bulkFermStart ? +schedule.bulkFermStart : NaN, end = schedule?.bakeStart ? +schedule.bakeStart : NaN;
   if (!Number.isFinite(start) || !Number.isFinite(end) || !(end > start)) return null;
   const pairs: [Date | null | undefined, Date | null | undefined][] = [[schedule!.coldRetard1Start, schedule!.coldRetard1End], [schedule!.coldRetard2Start, schedule!.coldRetard2End]];
@@ -115,6 +115,12 @@ export function maestroPhases(schedule: ScheduleTimes | null | undefined): strin
     at = Math.max(at, b);
   }
   if (end > at) segs.push({ cold: false, a: at, b: end });
+  return { start, end, spells: spells.length, segs };
+}
+export function maestroPhases(schedule: ScheduleTimes | null | undefined): string | null {
+  const d = doughSegments(schedule);
+  if (!d || !schedule) return null;
+  const { start, end, segs } = d, spells = { length: d.spells };
   const shape = schedule?.divideBallTime ? +schedule.divideBallTime : NaN;
   if (!Number.isFinite(shape) || shape <= start || shape >= end) {
     const parts = segs.map((g, i) => g.cold ? `fridge ${span(g.b - g.a)}` : `room temperature ${span(g.b - g.a)}${i === segs.length - 1 && spells.length ? ' before the bake' : ''}`);
@@ -131,6 +137,24 @@ export function maestroPhases(schedule: ScheduleTimes | null | undefined): strin
   }
   if (!parts.includes('shaping')) parts.push('shaping');
   return `from mixing to baking, in this order: ${parts.join(', then ')}, then the bake`;
+}
+
+/** Round 106: where the dough is at the moment of the question, by the plan's own clock ("the rise so far"), so an
+ *  answer speaks of this hour of this bake: "mixed 3 h 30 min ago; by the plan it is now in the fridge, since 9:15pm
+ *  (2 h 15 min so far, of 18 h 30 min)". Nothing is claimed as seen: it is the plan's clock. */
+export function maestroRiseSoFar(schedule: ScheduleTimes | null | undefined, now: Date, locale = 'en'): string | null {
+  const d = doughSegments(schedule);
+  if (!d) return null;
+  const t = +now;
+  if (!Number.isFinite(t)) return null;
+  if (t < d.start) return `the dough is not mixed yet; the mix is planned ${maestroStepWhen(new Date(d.start), now, locale)}`;
+  if (t >= d.end) return `the bake time has come; the dough was mixed ${span(t - d.start)} ago`;
+  const g = d.segs.find(x => t >= x.a && t < x.b);
+  if (!g) return null;
+  const shape = schedule?.divideBallTime ? +schedule.divideBallTime : NaN;
+  const shaped = Number.isFinite(shape) && t >= shape;
+  const where = `${shaped ? 'shaped' : 'in its bulk rise (before shaping)'}, ${g.cold ? 'in the fridge' : 'at room temperature'}`;
+  return `mixed ${span(t - d.start)} ago; by the plan the dough is now ${where}, since ${maestroClock(new Date(g.a), locale)} (${span(t - g.a)} so far, of ${span(g.b - g.a)})`;
 }
 
 export interface MaestroContextInput {
@@ -151,8 +175,10 @@ export interface MaestroContextInput {
   starterSteps?: ReadonlyArray<{ kind: string; time: Date | string | number; feedingRatio?: number }>;
   /** Round 72 (2): one final feed for two bakes: where its starter goes (the Recipe's and Preparation's list). */
   sharedFeed?: { total: number; dests: ReadonlyArray<{ label: string; grams: number }> } | null;
-  /** The moment of the question, for the steps' "(today)"/"(in 2 days)". */
+  /** The moment of the question, for the steps' "(today)"/"(in 2 days)" and the rise so far. */
   now?: Date;
+  /** Round 106: who is asking: a baker who follows the plan as given ('simple') or one who customized it ('custom'). */
+  mode?: 'simple' | 'custom';
 }
 
 /** The app's spoon values for this recipe: salt, the final dough's yeast (none beside a preferment, whose own yeast is
@@ -231,7 +257,7 @@ export function buildMaestroContext(input: MaestroContextInput): string | undefi
     : '';
 
   // Round 59: the contemporary Neapolitan's own handling, and the balls' time out of the fridge (ballTimeOut in utils.ts).
-  const ballN = styleKey === 'contemporary' ? 3 : styleKey === 'neapolitan' ? 2 : 0;
+  const ballN = styleKey === 'contemporary' ? 3 : styleKey === 'neapolitan' || styleKey === 'newyork' ? 2 : 0; // round 106: New York as the classic
   const styleLine = (styleKey === 'contemporary'
     ? '\nSTYLE: contemporary Neapolitan (canotto): a tall, airy, open rim from a wetter dough and a long cold rise; open the ball from the centre outwards and leave the rim untouched so its air stays; a slightly cooler, longer bake than the classic (about 430–450°C, 60–90 s in a pizza oven).'
     : '') + (ballN && schedule?.coldRetard2Start
@@ -246,9 +272,13 @@ export function buildMaestroContext(input: MaestroContextInput): string | undefi
   const starterLine = recipe.sourdough && steps.length ? `\nSTARTER STEPS (the plan's own, in order; the next feed is the first one not past): ${steps.join('; ')}.` : '';
   const sharedLine = recipe.sourdough && input.sharedFeed?.dests.length ? `\nSHARED FINAL FEED (one feed for two bakes): ${input.sharedFeed.total} g made; it goes: ${input.sharedFeed.dests.map(d => `${d.label} ${d.grams} g`).join(', ')}.` : '';
 
+  // Round 106: who asks and where the dough is by the plan's clock. Only with the moment of the question (the guide).
+  const riseSoFar = input.now ? maestroRiseSoFar(schedule, input.now, locale) : null;
+  const bakerLine = input.mode === 'simple' ? '\nBAKER: follows the plan as the app gave it and did not customize it: answer in plain kitchen words, no baker\'s percentages or jargon.'
+    : input.mode === 'custom' ? '\nBAKER: customized this bake (equipment, flour, method or amounts): precise terms and numbers are welcome.' : '';
   return `Computed recipe estimates and settings, not measurements or proof of correctness.
 DOUGH: ${dough.join('; ')}.
-SCHEDULE: ${sched.join('; ')}.
+SCHEDULE: ${sched.join('; ')}.${riseSoFar ? `\nRISE SO FAR (the plan's clock at the moment of the question, not something seen): ${riseSoFar}.` : ''}${bakerLine}
 LEAVENING: ${leaven.join('; ')}.${starterLine}${sharedLine}${method}${styleLine}${hydrationLine(styleKey, hydration)}${measuresLine(maestroMeasures({ recipe, prefermentType, locale, units, measure }))}
 ${readerLine(locale, units)}
 Actual dough condition and equipment may differ from these estimates.`;

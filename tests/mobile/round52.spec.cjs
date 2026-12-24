@@ -34,6 +34,9 @@ async function reopenAt(page,at,fr){
  await expect(resume.or(page.locator('.bh-bake-navigator-trigger')).first()).toBeVisible({timeout:15000});
  if(await resume.isVisible().catch(()=>false))await resume.tap();
  await expect(page.locator('.bh-bake-navigator-trigger').first()).toBeVisible({timeout:15000});
+ // Batch B (WebKit CI): give the guide's step a moment to show before going on through the bar; the instant check let
+ // the phone's speed decide whether a second entry (the bar's sheet, the due page) followed Home's card.
+ await page.locator('section[data-direct-step]:visible').first().waitFor({state:'visible',timeout:4000}).catch(()=>{});
  if(!(await page.locator('section[data-direct-step]:visible').count()))await toSection(page,fr?/^Préparation/:/^Preparation/);
  await page.waitForTimeout(600);
 }
@@ -152,7 +155,7 @@ for(const lang of ['en','fr']){
     // Round 82: each fold is its own page. Back within half an hour the page read is kept (round 26 B1.1: nothing
     // switches under the baker); the way back reaches fold 2, the due page, whose green line names what follows it.
     const backToDue=page.locator('[data-direct-back-to-due]:visible');
-    if(!/Fold 2|Rabat 2/.test(await page.locator('[data-direct-title]:visible').textContent()??''))await expect(backToDue).toContainText(L('Back to · 7:45pm · Fold 2','Revenir · 19h45 · Rabat 2'));
+    if(!/Fold 2|Rabat 2/.test(await page.locator('[data-direct-title]:visible').textContent()??''))await expect(backToDue).toContainText(L('Back to Fold 2 · 7:45pm','Revenir\u00a0: Rabat 2 · 19h45')); // round 102: the way back reads the step, then its time (it read "Back to · 7:45pm · Fold 2")
     if(await backToDue.count())await backToDue.tap();
     await expect(page.locator('[data-direct-title]:visible')).toHaveText(L('Fold 2','Rabat 2'));
     await expect(nextBtn(page)).not.toContainText(L('Fold 2','Rabat 2'));

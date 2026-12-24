@@ -89,6 +89,11 @@ for(const lang of ['en','fr'])test(`${lang}: journal entry without signing in �
  await expect(sheet.getByRole('status')).toHaveText(fr?'Note enregistrée.':'Note saved.');
  await expect(sheet.getByRole('button',{name:fr?'Ouvrir ma fournée':'Open my bake',exact:true})).toBeVisible();
  await expect(sheet.getByRole('button',{name:fr?/^Refaire la semaine suivante \(/:/^Bake again next week \(/})).toBeVisible();
+ // Batch D (E3): the button is one line (« Refaire la semaine suivante (sam. 2 janv.) → » wrapped); the full phrase is its name.
+ {const again=sheet.getByRole('button',{name:fr?/^Refaire la semaine suivante \(/:/^Bake again next week \(/});
+  await expect(again).toHaveText(fr?/^Refaire \S+ \d+ \S+ →$/:/^Bake again \S+ \d+ \S+ →$/);
+  expect((await again.boundingBox()).height).toBeLessThanOrEqual(52);
+  if(process.env.SHOTS)await page.screenshot({path:`${process.env.SHOTS}/E3-rebake-${fr?'fr':'en'}-${page.viewportSize().width}.png`});}
  await expect(sheet.getByRole('button',{name:fr?'Enregistrer dans mon compte':'Save to my account'})).toHaveCount(0);
 
  await page.reload();

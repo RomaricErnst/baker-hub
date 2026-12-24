@@ -28,14 +28,23 @@ test('the oven\'s top heat: one word per reader, never "grill/grill"',()=>{
   a.equal(O.ovenTopWord('Set oven to max with fan',false),'Set oven to max with fan');
   a.match(read('app/components/BakeGuide.tsx'),/if \(locale !== 'fr'\) out = ovenTopWord\(out\);/);
 });
-test('the country before a choice: the language, else the time zone, else International',()=>{
-  a.equal(U.initialShoppingLocation('fr-FR','Asia/Singapore'),'france','a language that names a country settles it');
+// Batch D (owner, 24 Dec 2026): the order is reversed: where the device is (its time zone) comes first, the language
+// decides only where the zone names no country the app can shop in; Vietnam is offered.
+test('the country before a choice: the time zone, else the language, else International',()=>{
+  a.equal(U.initialShoppingLocation('fr-FR','Asia/Ho_Chi_Minh'),'vietnam','a French phone in Vietnam shops in Vietnam');
+  a.equal(U.initialShoppingLocation('fr-FR','Europe/Paris'),'france');
+  a.equal(U.initialShoppingLocation('en-US','America/New_York'),'us');
+  a.equal(U.initialShoppingLocation('en-GB','Europe/London'),'uk');
+  a.equal(U.initialShoppingLocation('fr-FR','Asia/Singapore'),'singapore','the place wins over the language');
   a.equal(U.initialShoppingLocation('en','Asia/Singapore'),'singapore');
   a.equal(U.initialShoppingLocation('de-DE','America/Chicago'),'us');
-  a.equal(U.initialShoppingLocation('fr','Europe/Paris'),'france');
-  a.equal(U.initialShoppingLocation('en','Asia/Ho_Chi_Minh'),'international','a country the list does not offer is never returned');
-  a.equal(U.initialShoppingLocation('en','Asia/Ho_Chi_Minh',['vietnam']),'vietnam');
+  a.equal(U.initialShoppingLocation('en','Asia/Ho_Chi_Minh',['singapore']),'international','a country the list does not offer is never returned');
+  a.equal(U.initialShoppingLocation('fr-FR','Africa/Lagos'),'france','no country for the zone: the language decides');
+  a.equal(U.initialShoppingLocation('en-US','Asia/Tokyo'),'us');
+  // 24 Dec 2026: Thailand is offered, so its zone names it, whatever the language.
+  a.equal(U.initialShoppingLocation('en','Asia/Bangkok'),'thailand');a.equal(U.initialShoppingLocation('fr-FR','Asia/Bangkok'),'thailand');
   a.equal(U.initialShoppingLocation('en','Africa/Lagos'),'international');
+  a.equal(U.initialShoppingLocation('en-GB',undefined),'uk','no zone (a server): the language');
 });
 test('the French sachet size follows the country',()=>{
   const {yeastSachet}=require('../app/lib/doughShopping.ts');

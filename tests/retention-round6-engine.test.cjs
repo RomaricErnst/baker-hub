@@ -47,7 +47,8 @@ const opts=extra=>({start,bake,blocks,kitchenTemp:20,preheatMin:60,mixerType:'ha
 test('B4: out of the fridge at 19:00 after work, bake after the shortest warm-up (20:45)',()=>{
  // Round 59: on New York (its warm-up and proof bounds unchanged). Thomas's Neapolitan balls now leave the fridge at
  // 19:00 local for the 20:30 bake (1 h 30, above their 1 h 15 minimum at 20 °C): no clash, no option needed (below).
- const STYLE='newyork';
+ // Round 106: on Pizza romana, a style with the generic bounds (New York balls have their own time out since then).
+ const STYLE='pizza_romana';
  const base=utils.buildSchedule(start,bake,blocks,20,60,'hand',STYLE,4,1,false,1);
  assert.equal(+base.coldRetard2End,+d('2026-12-04T16:45'),'the 20:30 bake needs the dough out at 17:45, at work');
  const o=utils.shortWarmupOption({...opts({before:d('2026-12-04T20:45')}),styleKey:STYLE});
@@ -75,7 +76,7 @@ test('B4, round 59: Thomas\'s Neapolitan balls come out at 19:00 after work for 
 });
 
 test('B4: no option when it would not bake earlier, or when the exit is free anyway',()=>{
- const opts=extra=>({start,bake,blocks,kitchenTemp:20,preheatMin:60,mixerType:'hand',styleKey:'newyork',numItems:4,mixingBatches:1,isSourdough:false,...extra}); // round 59: on New York
+ const opts=extra=>({start,bake,blocks,kitchenTemp:20,preheatMin:60,mixerType:'hand',styleKey:'pizza_romana',numItems:4,mixingBatches:1,isSourdough:false,...extra}); // round 59: on New York; round 106: on Pizza romana (generic bounds)
  assert.equal(utils.shortWarmupOption(opts({before:d('2026-12-04T19:45')})),null,'not earlier than the later bake offered');
  assert.equal(utils.shortWarmupOption(opts({blocks:[blocks[0]]})),null,'the exit is not in busy time');
  assert.equal(utils.shortWarmupOption(opts({blocks:[]})),null);

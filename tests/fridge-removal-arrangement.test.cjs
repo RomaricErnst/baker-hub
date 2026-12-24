@@ -8,7 +8,8 @@ const start=new Date('2030-04-02T18:00Z'),bake=new Date('2030-04-03T19:00Z');
 const work={from:new Date('2030-04-03T09:00Z'),to:new Date('2030-04-03T18:00Z'),label:'Work'};
 // Round 59: Neapolitan balls may now come out at 18:00 for a 19:00 bake (their 1 h minimum time out at 24 °C), so work
 // until 18:00 no longer clashes for them; the arrangement is exercised on New York, whose exit bounds are unchanged.
-function input(blocks,extra={}){return {start,bake,blocks,kitchenTemp:24,preheatMin:45,mixerType:'hand',styleKey:'newyork',numItems:4,from:new Date(+bake-120*H),to:new Date(+bake-H),methodValid:true,now:Date.parse('2030-04-01T08:00Z'),...extra};}
+// Round 106: on Pizza romana, a style with the generic bounds (New York balls have their own time out since then).
+function input(blocks,extra={}){return {start,bake,blocks,kitchenTemp:24,preheatMin:45,mixerType:'hand',styleKey:'pizza_romana',numItems:4,from:new Date(+bake-120*H),to:new Date(+bake-H),methodValid:true,now:Date.parse('2030-04-01T08:00Z'),...extra};}
 function arrange(blocks,schedule){const action=getFinalFridgeRemoval(schedule.availabilityActions);assert.ok(action);return blocks.map(b=>({...b,fridgeRemoval:{at:+action.at,bake:action.fridgeRemovalBake}}));}
 function withoutArrangement(schedule){const {fridgeRemovalArranged,availabilityConflicts,...rest}=schedule;return rest;}
 

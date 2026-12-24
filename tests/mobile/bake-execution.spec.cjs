@@ -13,29 +13,39 @@ async function seed(page,{locale='en',method='biga',lead=36,bread=false,mode='cu
  if(expectStatus)await expect(page.getByRole('region',{name:extra.yeastType==='sourdough'?(locale==='fr'?'Rafraîchi du levain':'Starter feeding'):(locale==='fr'?'Préparation de la fournée':'Bake preparation')})).toBeVisible();
  return data;
 }
-for(const locale of ['en','fr'])for(const bread of [false,true])test(`${locale} ${bread?'bread':'pizza'}: missed start, cancel, accept and reload`,async({page},testInfo)=>{
+// Round 104 (batch B): "Not yet" (it read "Not yet · Update plan") no longer opens the bake-time page with an updated-plan
+// card offering other methods: it shows one card in place (one sentence, one button, Back). Back keeps everything; the
+// button records the start with the baker's own method. The assertions on a method switch went with that card.
+for(const locale of ['en','fr'])for(const bread of [false,true])test(`${locale} ${bread?'bread':'pizza'}: missed start, Not yet is one card in place; Back keeps the plan; Start now records the start and survives a reload`,async({page})=>{
  const fr=locale==='fr',original=await seed(page,{locale,bread});
  const status=page.getByRole('region',{name:fr?'Préparation de la fournée':'Bake preparation'});
  await expect(status.getByRole('button',{name:fr?/^Fait (à|le) .* \(comme prévu\)$/:/^Done at .* \(as planned\)$/})).toBeVisible();
  await expect.poll(async()=>(await stored(page)).execution).toBeUndefined();
- await status.getByRole('button',{name:fr?'Pas encore · Actualiser le plan':'Not yet · Update plan',exact:true}).tap();
- const proposal=page.getByRole('region',{name:fr?'Nouveau plan':'Updated plan'}).filter({visible:true});
- await expect(proposal).toBeVisible();
+ const notYet=status.getByRole('button',{name:fr?'Pas encore':'Not yet',exact:true});
+ await notYet.tap();
+ const card=page.locator('[data-rescue]').filter({visible:true});
+ await expect(card).toHaveCount(1);
+ await expect(status).toHaveCount(0);
+ await expect(page.locator('[data-replan-method]').filter({visible:true})).toHaveCount(0);
+ await expect(card.locator('p')).toHaveCount(1);
  await expect.poll(async()=>(await stored(page)).prefermentType).toBe(original.prefermentType);
- await proposal.getByRole('button',{name:fr?'Retour':'Back',exact:true}).tap();
+ await card.getByRole('button',{name:fr?'Retour':'Back',exact:true}).tap();
  await expect(status).toBeVisible();
- await status.getByRole('button',{name:fr?'Pas encore · Actualiser le plan':'Not yet · Update plan',exact:true}).tap();
- await expect(proposal.locator('[data-replan-method]').first()).toBeVisible();
- const method=await proposal.locator('[data-replan-method]').first().getAttribute('data-replan-method');
- await testInfo.attach('updated-plan',{body:await page.screenshot({path:`/tmp/bake-plan-${locale}-${bread?'bread':'pizza'}.png`}),contentType:'image/png'});
- await proposal.locator('[data-replan-method]').first().tap();
- await expect.poll(async()=>(await stored(page)).prefermentType).toBe(method);
- await expect.poll(async()=>{const s=await stored(page);return s.startTime-s.prefOffsetH*H>NOW;}).toBe(true);
+ expect((await stored(page)).execution).toBeUndefined();
  expect((await stored(page)).eatTime).toBe(original.eatTime);
+ await notYet.tap();
+ const kind=await card.getAttribute('data-rescue');
+ expect(['same','moved']).toContain(kind);
+ await card.locator('[data-rescue-start]').tap();
+ await expect.poll(async()=>(await stored(page)).execution?.method).toBe(original.prefermentType);
+ const after=await stored(page);
+ expect(after.prefermentType).toBe(original.prefermentType);
+ expect(Math.abs(after.execution.actualAt-NOW)).toBeLessThan(120000);
+ if(kind==='same')expect(after.eatTime).toBe(original.eatTime);else expect(after.eatTime).toBeGreaterThan(original.eatTime);
  await page.reload();
  const resume=page.locator(HOME_RESUME).first();if(await resume.isVisible())await resume.tap();
- await expect.poll(async()=>(await stored(page)).prefermentType).toBe(method);
- expect((await stored(page)).execution).toBeUndefined();
+ await expect.poll(async()=>(await stored(page)).execution?.actualAt).toBe(after.execution.actualAt);
+ expect((await stored(page)).eatTime).toBe(after.eatTime);
 });
 test('made record persists actual time, recipe and dose; correction preserves ingredients',async({page})=>{
  const original=await seed(page,{method:'poolish'});
@@ -56,14 +66,28 @@ test('made record persists actual time, recipe and dose; correction preserves in
  await expect.poll(async()=>(await stored(page)).execution).toBeUndefined();
 });
 
-test('short lead explicitly replaces biga with direct dough',async({page})=>{
- await seed(page,{lead:12});
- await page.getByRole('button',{name:'Not yet · Update plan',exact:true}).tap();
- const proposal=page.getByRole('region',{name:'Updated plan'}).filter({visible:true});
- await expect(proposal.locator('[data-replan-method]').first()).toHaveAttribute('data-replan-method','none');
- await proposal.locator('[data-replan-method]').first().tap();
- await expect.poll(async()=>(await stored(page)).prefermentType).toBe('none');
- await expect.poll(async()=>(await stored(page)).computedRecipe?.hasPreferment).toBe(false);
+// Round 104: with a short lead "Not yet" no longer offers direct dough in place of the biga (one answer, the baker's
+// own method): the card gives the bake time a biga started now reaches, and nothing changes until its button.
+test('short lead: Not yet keeps the biga and names the new bake time; nothing changes before the button',async({page})=>{
+ const original=await seed(page,{lead:12});
+ await page.getByRole('button',{name:'Not yet',exact:true}).tap();
+ const card=page.locator('[data-rescue]').filter({visible:true});
+ await expect(card).toHaveCount(1);
+ await expect(page.locator('[data-replan-method]').filter({visible:true})).toHaveCount(0);
+ const kind=await card.getAttribute('data-rescue');
+ expect(['moved','none']).toContain(kind);
+ const before=await stored(page);
+ expect(before.prefermentType).toBe('biga');expect(before.eatTime).toBe(original.eatTime);expect(before.execution).toBeUndefined();
+ if(kind==='moved'){
+  await expect(card.locator('[data-rescue-start]')).toHaveText(/^Start now · bake /);
+  await card.locator('[data-rescue-start]').tap();
+  await expect.poll(async()=>(await stored(page)).execution?.method).toBe('biga');
+  expect((await stored(page)).eatTime).toBeGreaterThan(original.eatTime);
+ }else{
+  // No plan from now: the card leads to the bake time, where the updated plan is offered as before.
+  await card.locator('[data-rescue-start]').tap();
+  await expect(page.getByRole('region',{name:'Updated plan'}).filter({visible:true}).or(page.getByText(/When will the first pizza go into the oven\?/)).first()).toBeVisible();
+ }
 });
 
 for(const locale of ['en','fr'])test(`${locale}: mixing is one completed action; reload preserves it; an unanswered question goes with the clock`,async({page})=>{

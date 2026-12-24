@@ -29,16 +29,6 @@ export function formatYeastDose(grams:number, locale='en') {
   return `${new Intl.NumberFormat(locale,{maximumFractionDigits:1}).format(grams)} g`;
 }
 
-// Approximate packet convention for dry yeast (7 g = 2¼ tsp).
-// Avoid "scant" and "heaped": those measures cannot reliably resolve small doses.
-export function dryYeastSpoonHint(grams:number, type:string, locale:string) {
-  if (!Number.isFinite(grams) || grams < 0.35 || grams > 6 || (type!=='instant' && type!=='active_dry')) return '';
-  const spoons = [[1/8,'⅛'],[1/4,'¼'],[1/2,'½'],[3/4,'¾'],[1,'1'],[1.5,'1½'],[2,'2']] as const;
-  const nearest = spoons.reduce((best,spoon)=>Math.abs(grams-spoon[0]*7/2.25)<Math.abs(grams-best[0]*7/2.25)?spoon:best);
-  return Math.abs(grams-nearest[0]*7/2.25)<=grams*0.15
-    ? `≈ ${nearest[1]} ${locale==='fr'?'c. à café':'tsp'}` : '';
-}
-
 /** All the yeast the baker weighs for a recipe, in the selected yeast: the preferment's dose plus the
  * final dough's share when a poolish would be past its peak with all of it (data.ts), else the direct dose. */
 export function recipeYeastTotal(recipe: { preferment?: { prefYeastGrams: number; finalYeastGrams?: number } | null; yeast?: { convertedGrams: number } | null } | null | undefined): number | undefined {

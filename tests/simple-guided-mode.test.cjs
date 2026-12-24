@@ -82,10 +82,11 @@ test('returning edited inputs to generated values clears stale recipe status',()
  assert.deepEqual(writes,[true,false]);
 });
 test('dry yeast spoon hints use useful tolerances without pretending an arbitrary small dose fits a spoon',()=>{
- const {dryYeastSpoonHint}=require('../app/utils/prefermentDose.ts');
+ // Round 106: one spoon rule, on the ⅛ teaspoon grid (yeastSpoonMeasure); the older 15 % hint is gone.
+ const dryYeastSpoonHint=require('../app/utils/yeastMeasure.ts').yeastSpoonMeasure;
  assert.match(dryYeastSpoonHint(1.73,'instant','en'),/½ tsp/);
  assert.match(dryYeastSpoonHint(.8,'instant','fr'),/¼ c. à café/);
- for(const [g,type] of [[.227,'instant'],[.51,'instant'],[1,'fresh'],[NaN,'instant']])assert.equal(dryYeastSpoonHint(g,type,'en'),'');
+ for(const [g,type] of [[.227,'instant'],[1,'fresh'],[NaN,'instant']])assert.equal(dryYeastSpoonHint(g,type,'en'),'');
 });
 test('Customize after the Simple starter answer asks Custom’s own starter questions',()=>{
  const {writes}=choose({tab:'simple',simpleStarterAnswer:'fridge'},'custom');

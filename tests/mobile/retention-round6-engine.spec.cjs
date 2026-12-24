@@ -79,7 +79,8 @@ test.describe('Thomas: pizza kneaded after work',()=>{
   await page.getByRole('button',{name:/^Pizza/}).first().tap();
   // Round 59: a Neapolitan's balls now come out at 19h00 after work with nothing to choose (their time out of the
   // fridge); the clash this story exercises is read on a New York pizza, as round 59's unit test (B4) does.
-  await page.getByRole('button',{name:/^Pizza new-yorkaise/}).first().tap();
+  // Round 106: New York balls have their time out too; the story is read on a thin Roman pizza (generic bounds).
+  await page.getByRole('button',{name:/^Romaine fine/}).first().tap();
   await walkTo(page,/plan/i);
   const bakeDate=page.getByLabel('Date et heure de cuisson',{exact:true});
   await bakeDate.fill('2026-12-04T20:30');await bakeDate.blur();

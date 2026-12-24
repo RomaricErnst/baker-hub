@@ -66,7 +66,8 @@ for(const mode of ['simple','custom'])test(`${mode}: screenshot clock; adding wo
 // the one final fridge removal. These are software fixtures, not bake trials.
 // Round 59: a Neapolitan's balls now come out at the end of work (their time out of the fridge), so the party's busy
 // take-out is read on a New York pizza, as round 59's fridge-removal unit tests do.
-const PARTY_STYLE='newyork';
+// Round 106: New York balls have their time out too; a thin Roman pizza keeps the generic bounds this story needs.
+const PARTY_STYLE='pizza_romana';
 const PARTY_NOW=Date.parse('2026-10-25T12:00:00+08:00');
 const PARTY_MIX=Date.parse('2026-10-29T18:00:00+08:00');
 const PARTY_BAKE=Date.parse('2026-10-30T19:00:00+08:00');

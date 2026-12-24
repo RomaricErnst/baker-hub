@@ -36,13 +36,15 @@ test('one rule for small yeast doses: weighing help under 1 g, a spoon measure a
  for(const grams of [1,1.61,1.95,2.88,0,NaN])a.equal(needsScaleHelp(grams),false,String(grams));
  a.equal(yeastSpoonMeasure(0.79,'instant','en'),'≈ ¼ tsp');
  a.equal(yeastSpoonMeasure(1.61,'instant','en'),'≈ ½ tsp');
- a.equal(yeastSpoonMeasure(2.88,'instant','en'),'≈ 1 tsp');
+ // Round 106: the ⅛ teaspoon grid at 7 g = 2¼ tsp (was ¼, ⅓, ½, ⅔, ¾, 1 …): 2.88 g is ⅞ tsp, 0.92 g a heaped ¼,
+ // 1.3 g ⅜ (it read "a scant ½" while 1.2 g read "a heaped ⅓"), 1.95 g ⅝.
+ a.equal(yeastSpoonMeasure(2.88,'instant','en'),'≈ ⅞ tsp');
  // One spoon, never "between ¼ and ½" (20 Nov 2026 round 6, Maya and Wei Ling).
- a.equal(yeastSpoonMeasure(0.92,'instant','en'),'≈ ⅓ tsp');
- a.equal(yeastSpoonMeasure(1.3,'instant','en'),'a scant ½ tsp');
+ a.equal(yeastSpoonMeasure(0.92,'instant','en'),'a heaped ¼ tsp');
+ a.equal(yeastSpoonMeasure(1.3,'instant','en'),'≈ ⅜ tsp');a.equal(yeastSpoonMeasure(1.2,'instant','en'),'≈ ⅜ tsp');a.equal(yeastSpoonMeasure(0.66,'instant','en'),'a scant ¼ tsp');
  a.equal(yeastSpoonMeasure(0.5,'instant','en'),'a heaped ⅛ tsp');
- a.equal(yeastSpoonMeasure(1.95,'instant','en'),'≈ ⅔ tsp');
- a.equal(yeastSpoonMeasure(1.3,'active_dry','fr'),'un peu moins de ½ c. à café');
+ a.equal(yeastSpoonMeasure(1.95,'instant','en'),'≈ ⅝ tsp');a.equal(yeastSpoonMeasure(3.6,'instant','en'),'≈ 1 ⅛ tsp');
+ a.equal(yeastSpoonMeasure(1.3,'active_dry','fr'),'≈ ⅜ c. à café');a.equal(yeastSpoonMeasure(0.92,'instant','fr'),'¼ c. à café bombée');
  for(let grams=0.4;grams<=6;grams+=0.07)a.ok(yeastSpoonMeasure(grams,'instant','en'),'spoon for '+grams.toFixed(2));
  a.equal(yeastSpoonMeasure(1.95,'fresh','en'),'');a.equal(yeastSpoonMeasure(0.2,'instant','en'),'');a.equal(yeastSpoonMeasure(8,'instant','en'),'');
 });

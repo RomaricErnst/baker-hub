@@ -34,6 +34,13 @@ export interface BakeExecution {
   recipe: RecipeResult;
   /** The baker gave this time ("Different time?"); a tap is recorded as planned and shows no time. */
   stated?: boolean;
+  /** Round 104: "I'm starting now" for a direct dough: the mix has begun, it is not finished (`mixStartedOnly`). */
+  started?: boolean;
+}
+/** Round 104: a mix the baker said they are starting is under way, not done, for the mix's own length; a tick ends it
+ * sooner (the page clears `started`). After that length the record reads as any recorded mix. */
+export function mixStartedOnly(record: { actualAt: number; started?: boolean } | undefined | null, mixLeadMs: number, now: number): boolean {
+  return !!record && record.started === true && now < record.actualAt + Math.max(mixLeadMs, 5 * 60_000);
 }
 export function normalizeBakeExecution(value: unknown): BakeExecution | undefined {
   if (!value || typeof value !== 'object') return undefined;
@@ -219,7 +226,9 @@ export function shiftStarterPlanAfterFeed<T extends {kind:string;time:Date;bellP
 /** Mixing is one confirmed action, including for sourdough and a made preferment. */
 export interface MixExecution {actualAt:number;recordedAt:number;recipe:RecipeResult;
  /** The baker gave this time; a tap ("Step done", "Yes, at …") is the plan's time and shows none (18 Nov 2026 retention round 4). */
- stated?:boolean}
+ stated?:boolean;
+ /** Round 104: started, not finished (`mixStartedOnly`). */
+ started?:boolean}
 export function normalizeMixExecution(value:unknown):MixExecution|undefined {
  if(!value||typeof value!=='object')return undefined;
  const v=value as MixExecution;

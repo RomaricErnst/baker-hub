@@ -74,6 +74,9 @@ for(const lang of ['en','fr']){
    const resume=page.locator(HOME_RESUME).first();
    await expect(resume.or(page.locator('.bh-bake-navigator-trigger')).first()).toBeVisible({timeout:15000});
    if(await resume.isVisible().catch(()=>false))await resume.tap();
+   // Batch B (WebKit CI): give the guide's step a moment to show before going on through the bar; the instant check let
+   // the phone's speed decide whether a second entry (the bar's sheet, the due page) followed Home's card.
+   await page.locator('section[data-direct-step]:visible').first().waitFor({state:'visible',timeout:4000}).catch(()=>{});
    if(!(await page.locator('section[data-direct-step]:visible').count())){
     await page.locator('.bh-bake-navigator-trigger').first().tap();
     await page.getByRole('dialog').getByRole('button',{name:fr?/^Préparation/:/^Preparation/}).first().tap();

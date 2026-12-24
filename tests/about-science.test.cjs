@@ -178,12 +178,12 @@ test('About: one fridge trip for hot kitchens and when the bake is not customize
   const room=plan(31,6,'hot');a.equal(room.totalColdHours,0);
   // Shaped pieces out of the fridge: 45 min, 30 min from 30 °C.
   // (Round 59: on New York; Neapolitan balls warm until their core reaches 13 °C, About's own bullet, round59.test.)
-  for(const [T,m] of [[24,45],[28,45],[30,30]]){const two=plan(T,30,'off','newyork');a.ok(two.rtWarmupStart,`${T}`);a.equal((+two.rtWarmupEnd-+two.rtWarmupStart)/60000,m,`${T} °C warm-up`);}
+  for(const [T,m] of [[24,45],[28,45],[30,30]]){const two=plan(T,30,'off','pizza_romana'/* round 106: New York balls have their time out too */);a.ok(two.rtWarmupStart,`${T}`);a.equal((+two.rtWarmupEnd-+two.rtWarmupStart)/60000,m,`${T} °C warm-up`);}
   for(const T of [24,28,30]){const two=plan(T,30,'off');a.equal((+two.rtWarmupEnd-+two.rtWarmupStart)/3600000,Math.min(utils.ballTimeOut('neapolitan',T).warmH,(+two.preheatStart-+two.rtWarmupStart)/3600000),`Neapolitan ${T} °C warm-up`);}
   a.ok(en.includes('One trip to the fridge for a yeast dough in a kitchen at 28 °C or more, and in every kitchen when you do not customize your bake'));
-  a.ok(en.includes('at least 0.1 % instant yeast')&&en.includes('Shaped pieces take 45 minutes out of the fridge before the final proof (30 minutes from 30 °C; Neapolitan balls: see below)'));
+  a.ok(en.includes('at least 0.1 % instant yeast')&&en.includes('Shaped pieces take 45 minutes out of the fridge before the final proof (30 minutes from 30 °C; Neapolitan and New York balls: see below)'));
   a.ok(fr.includes('Un seul passage au frigo pour une pâte à la levure dans une cuisine à 28 °C ou plus, et dans toutes les cuisines quand vous ne personnalisez pas votre fournée'));
-  a.ok(fr.includes('au moins 0,1 % de levure instantanée')&&fr.includes('Les pâtons sortent du frigo 45 minutes avant l’apprêt (30 minutes dès 30 °C ; pâtons napolitains : voir plus bas)'));
+  a.ok(fr.includes('au moins 0,1 % de levure instantanée')&&fr.includes('Les pâtons sortent du frigo 45 minutes avant l’apprêt (30 minutes dès 30 °C ; pâtons napolitains et new-yorkais : voir plus bas)'));
   a.doesNotMatch(about,/two cold spells|deux passages au froid/);
   // Sourdough (round 9, K): not customized ('all') one trip, shaped before the cold; customized ('hot') keeps the engine's plan.
   // Priya, 20 °C, Fri 7:00 → Sat 8:30pm: shape 1:30pm, in 1:45pm (Custom: two spells).
@@ -212,3 +212,19 @@ test('About: the cold retard follows the flour tolerance, and a stated W moves t
   a.match(page,/onBlendChange=\{b => \{[\s\S]{0,400}recipeFlourStrength\(styleKey \?\? '', 'custom', b\) !== flourStrength\) setPlanReplanPending\(true\)/);
 });
 
+
+test('About: New York balls take the classic Neapolitan\'s time out of the fridge (round 106)',()=>{
+  // The sentence gives one row of hours for "the classic and New York": the engine must give both the same at each
+  // temperature it names, and the plan must use it (20 °C: out 2 h 15 before the bake, the fridge takes the rest).
+  const q=h=>({1.5:'1½',1.75:'1¾',2:'2',2.25:'2¼',2.5:'2½'})[h];
+  for(const T of [18,20,24,28,32])a.equal(utils.ballTimeOut('newyork',T).targetH,utils.ballTimeOut('neapolitan',T).targetH,`${T} °C`);
+  const c=T=>q(utils.ballTimeOut('newyork',T).targetH);
+  a.ok(en.includes(`as long as 2 hours (classic, New York) or 3 hours (contemporary)`));
+  a.ok(en.includes(`the classic and New York ${c(18)} hours before the bake at 18 °C, ${c(20)} at 20 °C, ${c(24)} at 24 °C, ${c(28)} at 28 °C, ${c(32)} at 32 °C`));
+  a.ok(fr.includes('2 heures (classique, new-yorkaise) ou 3 heures (contemporaine)')&&fr.includes('la classique et la new-yorkaise 2 h 30 avant la cuisson à 18 °C, 2 h 15 à 20 °C, 2 heures à 24 °C, 1 h 45 à 28 °C, 1 h 30 à 32 °C'));
+  a.ok(en.includes('J. Kenji López-Alt (New York balls rested at least 2 hours after the cold)')&&fr.includes('J. Kenji López-Alt (pâtons new-yorkais reposés au moins 2 heures après le froid)'));
+  const start=new Date('2026-12-14T08:00:00Z'),s=utils.buildSchedule(start,new Date(+start+30*3600000),[],20,60,'hand','newyork',4,1,false,1,undefined,'all');
+  a.equal((+s.bakeStart-+s.coldRetard2End)/3600000,utils.ballTimeOut('newyork',20).targetH);
+  // The Neapolitan styles alone take the longer proof of an entered amount (the TSG's subject).
+  a.ok(!utils.BALL_PROOF_STYLES.has('newyork'));
+});

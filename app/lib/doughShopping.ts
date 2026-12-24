@@ -2,7 +2,7 @@
  * measured the way the recipe card does. Pure, so the page can build its list
  * from the live recipe with one call.
  */
-import { displayWeight, displaySaltWeight, weightUnits, shoppingPlace, type UnitSystem } from '../utils/units';
+import { displayWeight, displaySaltWeight, weightUnits, shoppingPlace, eighthSpoons, TABLE_SALT_G_PER_TSP, type UnitSystem } from '../utils/units';
 import { formatYeastDose } from '../utils/prefermentDose';
 import { stageYeastDoses } from '../utils/recipeStages';
 import { volumeText, type MeasureMode } from '../utils/kitchenMeasures';
@@ -139,7 +139,11 @@ export function doughShoppingItems(input: {
   const items: DoughShoppingItem[] = [
     ...flourRows,
     // Salt in imperial: table-salt teaspoons with grams beside them, as everywhere (round 29 H1).
-    { tickKey: 'dough_1', name: fr ? 'Sel' : 'Salt', amount: displaySaltWeight(Math.round(recipe.salt), units, locale) },
+    // Batch D (E2): on the list the spoons and the grams are the amount and "table salt" is the name: "3 tsp table salt ·
+    // 18 g" beside "Salt" broke between 18 and g at 390 px. A number never leaves its unit (no-break spaces).
+    weightUnits(units) === 'imperial' && recipe.salt > 0
+      ? { tickKey: 'dough_1', name: fr ? 'Sel fin' : 'Table salt', amount: `${eighthSpoons(Math.round(recipe.salt) / TABLE_SALT_G_PER_TSP)}\u00a0${fr ? 'c.\u00a0à\u00a0café' : 'tsp'} · ${Math.round(recipe.salt)}\u00a0g` }
+      : { tickKey: 'dough_1', name: fr ? 'Sel' : 'Salt', amount: displaySaltWeight(Math.round(recipe.salt), units, locale) },
   ];
   const yeastGrams = recipe.preferment != null ? recipe.preferment.prefYeastGrams + (recipe.preferment.finalYeastGrams ?? 0) : recipe.yeast?.convertedGrams;
   const leavened = yeastType === 'sourdough' || (!!yeastGrams && yeastGrams > 0);

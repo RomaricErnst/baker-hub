@@ -121,7 +121,7 @@ for(const lang of ['en','fr']){
   await expect(title(page)).toHaveText(L('Take the dough out of the fridge','Sortir les pâtons'));
   await expect(step(page).locator('[data-prep-status]')).toHaveText(L('Ahead','En avance'));
   const backTo=step(page).locator('[data-direct-back-to-due]');
-  await expect(backTo).toContainText(L(/Back to · 10:30pm · \S/,/Revenir · 22h30 · \S/));
+  await expect(backTo).toContainText(L(/Back to \S.* · 10:30pm/,/Revenir\u00a0: \S.* · 22h30/)); // round 102: the way back reads the step, then its time (it read "Back to · 7:45pm · Fold 2")
   await oneLine(backTo.locator('.bh-one-line'));
   if(SHOTS&&fr&&w===320){await backTo.scrollIntoViewIfNeeded();await page.screenshot({path:path.join(SHOTS,'reading-ahead-fr-320.png')});await page.evaluate(()=>window.scrollTo(0,0));}
   expect(await recorded(page)).toBe(before);

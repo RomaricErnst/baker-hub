@@ -44,9 +44,12 @@ async function sectionsReachable(page,fr=false){
   await expect(nav.getByRole('button').filter({has:page.getByText(name,{exact:true})}).first()).toBeEnabled();
  await page.locator('.bh-journey-done').tap();
 }
-async function noPrompts(page){
+// Round 104 (owner decision): Home asks about a mix never recorded until the next action is due, so during the first rise
+// the card opens Start Dough, whose page asks once ("Have you mixed the dough?"); `mixAsked` marks that moment. It is a
+// question, never a gate: the sections stay reachable and nothing is ticked for her.
+async function noPrompts(page,mixAsked=false){
  // Nothing asks before letting her continue: no unanswered question, no held line, nothing ticked for her.
- await expect(page.getByText(/^(Have you mixed the dough\?|Have you made the|Avez-vous)/)).toHaveCount(0);
+ await expect(page.getByText(/^(Have you mixed the dough\?|Have you made the|Avez-vous)/)).toHaveCount(mixAsked?1:0);
  await expect(page.locator('[data-held-step]')).toHaveCount(0);
  await expect(page.locator('section[data-guide-done="true"]')).toHaveCount(0);
 }
@@ -95,7 +98,7 @@ test.describe('Maya, zero ticks',()=>{
    await resumeFromHome(page);
    await expect(page.locator('.bh-navigator-current')).toContainText(section);
    await expect(bar(page)).toContainText(text,{timeout:20000});
-   await noPrompts(page);
+   await noPrompts(page,at==='2026-11-20T10:50:00Z');
    await sectionsReachable(page);
    await shot(page,'maya-'+at.slice(5,16).replace(/[:T]/g,''));
   }
@@ -137,6 +140,11 @@ test.describe('Maya, zero ticks',()=>{
   await reopen(page,'2026-11-20T13:20:00Z');
   await resumeFromHome(page);
   await expect(bar(page)).toContainText('Now: Shaped dough into the fridge');
+  // Round 102: the card's label and its landing are one step. This bake was saved without its hands-on steps, so home
+  // knows only the mix and asks "Did you mix the dough?": the tap opens Start Dough (it opened the guide's own due step,
+  // another step than the one named). The way back reaches the due page, the shaping and the fridge.
+  await expect(page.locator('[data-direct-title]:visible')).toHaveText('Start Dough');
+  await page.locator('[data-direct-back-to-due]:visible').tap();
   const fridge=page.locator('section[data-guide-title="Shaped dough into the fridge"]');
   // Round 82: the shaping and the fridge are one page (one kitchen visit); the fridge's own named control.
   await fridge.getByRole('checkbox',{name:'Balls in the fridge',exact:true}).click();
@@ -184,7 +192,7 @@ test.describe('a loaf, zero ticks and one tick',()=>{
    await resumeFromHome(page);
    await expect(page.locator('.bh-navigator-current')).toContainText(section);
    await expect(bar(page)).toContainText(text,{timeout:20000});
-   await noPrompts(page);
+   await noPrompts(page,at==='2026-11-21T08:00:00Z');
    await sectionsReachable(page);
    await shot(page,'loaf-'+at.slice(11,16).replace(':',''));
   }
