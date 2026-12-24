@@ -1,7 +1,7 @@
 'use client';
 import { YeastTypeButton } from './YeastChoice';
 import { toppingMultiplier } from '../lib/toppingDatabase';
-import { initialShoppingLocation, shoppingPlace, usEnglish } from '../utils/units';
+import { initialShoppingLocation, shoppingPlace, usEnglish, storedUnits, weightUnits } from '../utils/units';
 import { countryWhere, localIngredientName, shopName } from '../lib/countryIngredients';
 import { pizzaStory } from '../lib/toppingDatabase';
 import { BackLabel } from './BackLabel';
@@ -927,7 +927,7 @@ export function buildShoppingList(
   }
 
   Object.values(ingredientMap).forEach(item => {
-    item.qtyNote = readerText(pizzaShoppingWeightNote(item.id,item.totalAmount,item.unit,locale) || item.qtyNote, l) || undefined;
+    item.qtyNote = readerText(pizzaShoppingWeightNote(item.id,item.totalAmount,item.unit,locale,l==='en'&&weightUnits(storedUnits())==='imperial') || item.qtyNote, l) || undefined;
     item.forPizzas = Object.entries(item.pizzaCount).map(([name, count]) =>
       count > 1 ? `${name} ×${count}` : name
     );

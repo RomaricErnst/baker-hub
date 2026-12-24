@@ -265,7 +265,7 @@ const US_SPELLING: [RegExp, string][] = [
   // Round 107 (Megan, Columbus): the Fillings tab and the cards said "tinned", "coriander", "sweetcorn" after the list's
   // "canned", "cilantro", "corn".
   [/\btinned\b/g, 'canned'], [/\bTinned\b/g, 'Canned'], [/\bfresh coriander\b/g, 'fresh cilantro'], [/\bFresh coriander\b/g, 'Fresh cilantro'],
-  [/\bsweetcorn\b/g, 'corn'], [/\bSweetcorn\b/g, 'Corn'], [/\bcornicione\b/g, 'rim'], [/\bpalette knife\b/g, 'spatula'],
+  [/\bsweetcorn\b/g, 'corn'], [/\bSweetcorn\b/g, 'Corn'], [/\bcornicione\b/g, 'rim'], [/\bpalette knife or spatula\b/g, 'spatula'], [/\bpalette knife\b/g, 'spatula'],
   [/\bfavourite\b/g, 'favorite'], [/\bFavourite\b/g, 'Favorite'], [/\bflavour/g, 'flavor'], [/\bFlavour/g, 'Flavor'], [/\bcolour/g, 'color'],
 ];
 /** English text in American spelling and names (Dana, Chicago: "courgette, aubergine", "chilli", "centre",

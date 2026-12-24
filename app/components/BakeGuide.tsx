@@ -54,6 +54,7 @@ import { RECORDED_ON_PLAN_MS } from '../utils/bakeExecution';
 import { ovenTopWord } from '../utils/ovenWords';
 import { buildBakeLine, lineDay, type LineRow, type LineGap, type LineSpellKind } from '../utils/bakeLine';
 import FitLine from './FitLine';
+import { MIX_ADD_ID } from '../lib/localJournal';
 import { directNeighbours, directStatus as directStatusOf, foldHost, foldStillDue as foldStillDueAt, nextOutstanding, buildPages, pageIndex, pageSteps, pageTitle, actionDoneLabel, foldDoneLabel, readyBeforeLead, isFridgeIn, type DirectStatus, type DirectStep, type DirectLine, type GuidePage, type PageItem } from '../utils/directGuide';
 import { Rail, Dot, Part, GUTTER } from './BakeLine';
 import { resolveArrival, nearestStep, type GuideArrival, type ArrivalOutcome } from '../utils/guideArrival';
@@ -183,6 +184,8 @@ interface BakeGuideProps extends WaterSettingsProps, CompletionActions {
   mixDoneStated?: boolean;
   /** Round 104: the baker said they are starting the mix: the step reads "Started" and stays Now (not done). */
   mixStarted?: boolean;
+  /** Round 110 (1.2): the poolish or biga was started from the rescue card: under way, not done. */
+  prefStarted?: boolean;
   /** Round 104: "Not yet" is being answered by the page's card: the step does not ask again under it. */
   lateAnswering?: boolean;
   prefDoneStated?: boolean;
@@ -1306,7 +1309,7 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
   units, locale,
   afterSteps, onBackToRecipe, backSection, onOverviewChange, onNavigateToPizzaParty, pizzaActionLabel, pizzasChosen, onNavigateToFillings, fillingsActionLabel, onPrepareFillings, recipe, simpleMode, addSeeds,
   phase, active = true, onClockStep, onNavigateToCooking, onStepCount, maestroFacts, onNavigateToPreparation, progressTarget, pizzaDiameterCm, trayCm, onStarterCheck,
-  progressScope, previousNote, planUnaccepted = false, mixStarted = false, lateAnswering = false, mixDoneAt, prefDoneAt, mixDoneStated, prefDoneStated, bakeEnd, onMixTimeChange, onPrefTimeChange,
+  progressScope, previousNote, planUnaccepted = false, mixStarted = false, prefStarted = false, lateAnswering = false, mixDoneAt, prefDoneAt, mixDoneStated, prefDoneStated, bakeEnd, onMixTimeChange, onPrefTimeChange,
   lineBlocks, linePreferment, onRate, sheetSummary, prepRangeText,
 }: BakeGuideProps) {
   const u = units ?? 'metric';
@@ -2004,6 +2007,25 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
     if (now < +mixAct.at || now >= end) return null;
     return { at: +mixAct.at, title: isSourdough ? (l === 'fr' ? 'Levain et sel' : 'Add starter and salt') : (l === 'fr' ? 'Levure et sel' : 'Add yeast and salt') };
   })();
+  // Round 110 (1.8): the mix card ticked while its autolyse was still under way (Priya ticked "Mix flour and water, rest
+  // 30 min" after mixing them; at the starter's time Home said "1:15pm · Fold 1"). The moment the starter (or yeast)
+  // and salt go in stays named, on the bar and on Home, from the tick until the mix ends. Nothing is recorded; a tick
+  // at or after that moment, a recorded time, or any later tick ends it.
+  const mixAdd = (() => {
+    if (!phase || !autolyseAction || !stepTimesCtx || guidePreview) return null;
+    const mixAct = schedule.availabilityActions?.find(a => a.id === 'mix');
+    if (!mixAct || +mixAct.at <= +autolyseAction.at) return null;
+    const step = [...stepKinds.current.entries()].find(([n, kind]) => kind.mixing && !!stepRefs.current[n])?.[0] ?? 0;
+    const planned = step ? stepTimesCtx.times.get(step) : undefined;
+    if (!step || planned === undefined || !stepIsDone(step)) return null;
+    const ticked = tickedAt[String(planned)];
+    if (ticked === undefined || ticked >= +mixAct.at - 60000) return null;
+    if (clockSteps().some(st => st.done && st.at > planned) || (schedule.availabilityActions ?? []).some(a => a.id.startsWith('fold-') && doneFolds.has(a.id))) return null;
+    const finish = schedule.availabilityActions?.find(a => a.id === 'mix-finish');
+    const end = finish ? +(finish.end ?? finish.at) : +mixAct.at + 3600000;
+    if (Date.now() >= end) return null;
+    return { step, at: +mixAct.at, end, now: +mixAct.at <= Date.now() + 60000, title: isSourdough ? (l === 'fr' ? 'Levain et sel' : 'Add starter and salt') : (l === 'fr' ? 'Levure et sel' : 'Add yeast and salt') };
+  })();
   const doneTimes = stepTimesCtx ? clockSteps().filter(step => step.done).map(step => step.at) : [];
   // Round 46 (D3): a wait is never "now" on the bar: the bar says where the dough is and the next thing to do.
   const markAction = guideMark ? guideMark.cooking || stepRefs.current[guideMark.step]?.dataset.guideAction === 'true' : false;
@@ -2015,7 +2037,9 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
   const foldActions = (() => {
     if (!stepTimesCtx) return [] as { id: string; step: number; at: number; title: string }[];
     const prep = clockSteps().filter(st => st.phase === 'preparation').sort((a, b) => a.at - b.at || a.step - b.step);
-    const lastTick = Math.max(0, ...prep.filter(st => st.done).map(st => st.at));
+    // Round 110 (1.1): a ticked fold is a tick too. A fold planned before the last tick, a later fold's included, is
+    // behind the baker (ticking a late Fold 4 named "Now · Fold 3" on the bar and on Home).
+    const lastTick = Math.max(0, ...prep.filter(st => st.done).map(st => st.at), ...(schedule.availabilityActions ?? []).filter(a => a.id.startsWith('fold-') && doneFolds.has(a.id)).map(a => +a.at));
     return (schedule.availabilityActions ?? []).filter(a => a.id.startsWith('fold-') && +a.at > lastTick && !doneFolds.has(a.id))
       .flatMap(a => { const host = [...prep].reverse().find(st => st.at <= +a.at && !st.action); return host ? [{ id: a.id, step: host.step, at: +a.at, title: foldActionLabel(a.id, l, schedule.mixingBatches) ?? (l === 'fr' ? 'Rabat' : 'Fold') }] : []; })
       .sort((a, b) => a.at - b.at);
@@ -2120,10 +2144,12 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
   useEffect(() => {
     if (!phase) return;
     // Round 43: the times of ticked steps, so the bar's line puts a check on their dots (a tick never moves Now).
-    onClockStep?.(guideMark ? { kind: guideMark.kind, title: mixSub ? mixSub.title : guideMark.title, at: mixSub ? mixSub.at : markAt, cooking: guideMark.cooking, done: doneTimes,
+    onClockStep?.(guideMark && mixAdd ? { kind: mixAdd.now ? 'now' : 'next', title: mixAdd.title, at: mixAdd.at, cooking: false, done: doneTimes, action: true, nextAction: null, tickedAt, preview: false,
+      readNext: active ? readNextAtRef.current : undefined }
+    : guideMark ? { kind: guideMark.kind, title: mixSub ? mixSub.title : guideMark.title, at: mixSub ? mixSub.at : markAt, cooking: guideMark.cooking, done: doneTimes,
       action: markAction, nextAction: nextActionStep ? { ...nextActionStep, exact: batchTimes && nextActionStep.fold } : null, tickedAt, preview: guidePreview,
       readNext: active ? readNextAtRef.current : undefined } : null);
-  }, [phase, active, guidePreview, mixSub?.title, mixSub?.at, guideMark?.kind, guideMark?.title, guideMark?.cooking, markAt, doneTimes.join(), markAction, nextActionStep?.title, nextActionStep?.at, JSON.stringify(tickedAt), readNextAtRef.current]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [phase, active, guidePreview, mixAdd?.at, mixAdd?.now, mixSub?.title, mixSub?.at, guideMark?.kind, guideMark?.title, guideMark?.cooking, markAt, doneTimes.join(), markAction, nextActionStep?.title, nextActionStep?.at, JSON.stringify(tickedAt), readNextAtRef.current]); // eslint-disable-line react-hooks/exhaustive-deps
   // Round 102: the guide's own arrivals. Leaving the page stamps when this bake was last seen; coming back to the
   // foreground is a 'return' (how long away), judged with the page's arrivals by `resolveArrival` below. While the baker
   // is reading, nothing here moves the step (round 26, B1.1): the clock moves the marks and the bar only.
@@ -2215,7 +2241,9 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
   // Round 101 (4): no snapshot of a plan the baker has not accepted (choices edited, recipe not updated).
   const planSnapshot = progressScope && !planUnaccepted && loadedProgressKey === progressKey && stepTimesCtx
     ? JSON.stringify({ locale: l, steps: clockSteps().map(step => ({ ...step, title: stepRefs.current[step.step]?.dataset.guideTitle ?? '', page: pageTitleOf(pageKeyOf(step.step) || step.step) })),
-      ...(phase === 'preparation' ? { folds: guidePages.flatMap(p => { const f = p.fold ? foldOfPage(p.key) : null; return f ? [{ id: f.id, at: f.at, title: f.title }] : []; }) } : {}) }) : null;
+      ...(phase === 'preparation' ? { folds: [...guidePages.flatMap(p => { const f = p.fold ? foldOfPage(p.key) : null; return f ? [{ id: f.id, at: f.at, title: f.title }] : []; }),
+        // Round 110 (1.8): the starter-and-salt moment after an early tick, read by Home as a hands-on moment of its own.
+        ...(mixAdd ? [{ id: MIX_ADD_ID, at: mixAdd.at, title: mixAdd.title, until: mixAdd.end }] : [])] } : {}) }) : null;
   useEffect(() => {
     if (!planSnapshot) return;
     // One copy per language as well: home names a bake in the page's language (18 Nov 2026 retention round 4).
@@ -2229,8 +2257,9 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
   const pageDone = (key: number) => { const f = foldOfPage(key); if (f) return doneFolds.has(f.id); const a = pageActions(key); return a.length > 0 && a.every(n => stepIsDone(n)); };
   const directMissed = directOn && guideMark && !guidePreview ? missedKeyStep(clockSteps(), Date.now())?.step ?? 0 : 0;
   /** During a bake, the step due in the whole day: the missed key step (round 77 B), a late timed action, else the clock's mark. */
-  const dayDue = !directOn || !guideMark || guidePreview ? 0 : directMissed || lateTimedStep || guideMark.step;
-  const dayDueNow = !!dayDue && (dayDue === directMissed || dayDue === lateTimedStep || (guideMark?.kind === 'now' && guideMark.step === dayDue));
+  const mixAddDue = mixAdd?.now && !directMissed && !lateTimedStep ? mixAdd.step : 0;
+  const dayDue = !directOn || !guideMark || guidePreview ? 0 : directMissed || lateTimedStep || mixAddDue || guideMark.step;
+  const dayDueNow = !!dayDue && (dayDue === directMissed || dayDue === lateTimedStep || dayDue === mixAddDue || (guideMark?.kind === 'now' && guideMark.step === dayDue));
   /** Round 82: the page of the due step. A fold due now is its own page; a wait (no page of its own) points to the next
    *  page still to come (the fold or the action that ends it), not due yet; an action is on its page. */
   const dueFoldNow = nextActionStep?.fold && 'id' in nextActionStep && nextActionStep.id && dueNowAt(nextActionStep.at, batchTimes) ? nextActionStep.id : null;
@@ -2262,7 +2291,9 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
     const ofStep = (n: number) => !n || !stepRefs.current[n] ? none : inList(n) ? { ...none, page: pageKeyOf(n) || n, step: n } : { ...none, elsewhere: n, step: n };
     if (a.step) return ofStep(a.step);
     if (a.mix) return ofStep([...stepKinds.current.entries()].find(([n, kind]) => kind.mixing && !!stepRefs.current[n])?.[0] ?? 0);
+    if (a.pref) return ofStep([...stepKinds.current.entries()].find(([n, kind]) => kind.firstAction && !kind.mixing && !!stepRefs.current[n])?.[0] ?? 0);
     if (a.at === undefined) return none;
+    if (mixAdd && a.label === mixAdd.title && Math.abs(a.at - mixAdd.at) <= 5 * 60000) return ofStep(mixAdd.step);
     const steps = [...(stepTimesCtx?.times.entries() ?? [])].filter(([n]) => !!stepRefs.current[n]).map(([n, at]) => ({ step: n, at, title: titleOfStep(n), page: pageTitleOf(pageKeyOf(n) || n) }));
     // A reminder or a row at a fold's time lands on that fold (round 78), unless the control named a step planned then.
     const fold = phase === 'preparation' ? foldTicks.find(f => Math.abs(f.at - a.at!) <= 5 * 60000) : undefined;
@@ -2535,7 +2566,7 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
       doneStated: mixing && onMixComplete ? !!mixDoneStated : firstAction ? !!prefDoneStated : !!feedRecordOf(starterFeed)?.stated,
       doneReplacesTime: !mixing && !firstAction && !!feedRecordOf(starterFeed)?.stated,
       finishLeadH: mixing && onMixComplete ? schedule.mixingDurationH ?? undefined : undefined,
-      started: mixing && !!onMixComplete && mixStarted,
+      started: (mixing && !!onMixComplete && mixStarted) || (firstAction && !mixing && prefStarted),
       lateMixAfterH: mixing && onMixComplete ? lateMixAfterGuideH : undefined,
       onDoneTimeChange: mixing && onMixComplete ? onMixTimeChange : firstAction ? onPrefTimeChange : undefined,
       anchor: mixing || preferment,
@@ -3181,7 +3212,7 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
           return <div data-fold-ticks style={{margin:'-4px 0 12px'}}>
             {foldCue(f.id) && <p data-fold-cue style={{margin:'0 0 10px',fontSize:15,lineHeight:1.5,color:D.char}}>{foldCue(f.id)}</p>}
             {/* Round 104: a fold forgotten (more than 15 minutes late, the rise still under way) gets one line. */}
-            {!done && !guidePreview && riseUnderWay && clockNow() - f.at > RECORDED_ON_PLAN_MS && <p data-fold-late style={{margin:'0 0 10px',fontSize:15,lineHeight:1.5,color:D.ash}}>{l === 'fr' ? 'Sautez-le, ou faites-le maintenant.' : 'Skip it, or do it now.'}</p>}
+            {!done && !guidePreview && riseUnderWay && clockNow() - f.at > RECORDED_ON_PLAN_MS && foldActions.some(x => x.id === f.id) && <p data-fold-late style={{margin:'0 0 10px',fontSize:15,lineHeight:1.5,color:D.ash}}>{l === 'fr' ? 'Sautez-le, ou faites-le maintenant.' : 'Skip it, or do it now.'}</p>}
             {!guidePreview && <label data-fold-tick={f.id} data-fold-done={done || undefined} className="bh-step-done" style={{display:'inline-flex',alignItems:'center',gap:10,fontSize:15,fontWeight:600,minHeight:44,padding:'0 14px',border:`1.5px solid ${done ? D.sage : D.border}`,borderRadius:12,background:'var(--card, #fff)',color:D.char,cursor:'pointer',scrollMarginTop:140}}>
               <input type="checkbox" checked={done} onChange={() => toggleFold(f.id)} style={{width:22,height:22,margin:0,accentColor:D.terra}}/>
               {done ? label.done : label.todo}
@@ -3714,7 +3745,7 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
         {!hasPoachStep && proofReady}
         {/* Round 37 (D.md): a party's pace on the bake step itself, before any topping is picked ("Bake in waves of 6, about 12 min each"). */}
         {/* Round 65 (review 12): the pace line ends on when the last pizza comes out (from the bake time, or now once begun). */}
-        {!isBread && (() => { const p = partyPacing([], ovenType, new Set(), numItems); if (!p) return null; const bakeAt = schedule?.bakeStart; const last = bakeAt ? formatClock(lastPizzaOut(p, bakeAt, Date.now()), l) : null;
+        {!isBread && (() => { const p = partyPacing([], ovenType, new Set(), numItems); if (!p) return null; const bakeAt = schedule?.bakeStart; /* Round 110 (1.7): not once the bake is ticked (it read now + 10 min for hours after the last pizza). */ const last = bakeAt && !stepIsDone(lastStep) ? formatClock(lastPizzaOut(p, bakeAt, Date.now()), l) : null;
           return <p data-bake-pacing style={{margin:'0 0 8px',fontSize:15,color:D.ash}}>{pacingLine(p, l === 'fr', ovenType)}{last ? <span data-bake-last-out>{l === 'fr' ? ` · dernière pizza vers ${last}` : ` · last pizza out about ${last}`}</span> : null}</p>; })()}
         <Section icon="" title={t('sectionTitles.whatToDo')}>
           {/* Only genuinely smaller pieces: 4 × 200 g is the reference itself. */}

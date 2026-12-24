@@ -46,7 +46,9 @@ const LABEL: Record<string, Record<L, [string, string]>> = {
 export function shopQty(total: number, unit: string, locale: string, units?: UnitSystem): string {
   const l: L = locale.startsWith('fr') ? 'fr' : 'en';
   const fr = l === 'fr';
-  if ((unit === 'g' || unit === 'ml') && imperialReader(l, units)) return unit === 'g' ? shopOunces(shopGrams(total)) : shopVolume(shopGrams(total));
+  // Round 110 (1.5): one rounding. Whole ounces of the grams the pizzas use (162 g of chicken: "6 oz"); rounded to the
+  // metric shop step first it read "7 oz" beside a card's "5.7 oz".
+  if ((unit === 'g' || unit === 'ml') && imperialReader(l, units)) return unit === 'g' ? shopOunces(total) : shopVolume(total);
   if (unit === 'g' || unit === 'ml') return `${shopGrams(total).toLocaleString(fr ? 'fr-FR' : 'en-US')} ${unit}`;
   if (unit === 'drizzle') return total <= 1 ? (fr ? '1 filet' : '1 drizzle') : (fr ? 'Quelques filets' : 'A few drizzles');
   if (unit === 'leaves') {

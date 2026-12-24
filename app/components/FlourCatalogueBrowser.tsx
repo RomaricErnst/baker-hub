@@ -141,7 +141,10 @@ export function flourWaterField(f:FlourEntry):string|null{
  return null;
 }
 function SourceNote({src,fr}:{src:FigureSource;fr:boolean}){
- return <span data-figure-source={src.kind} style={{display:'block',fontSize:13,color:'var(--smoke)'}}>{src.label}{src.site?<>{src.label?' · ':''}{src.url?<a href={src.url} target="_blank" rel="noreferrer" style={{color:'inherit'}}>{src.site}</a>:src.site}</>:null}{src.checked?(fr?`, vérifié ${src.checked}`:`, checked ${src.checked}`):''}</span>;
+ // Round 110 (1.7): a figure whose site is not named (a seller's file host) still names its source: the link reads
+ // "Source" (the line began ", checked Dec 2026").
+ const name=src.site??(src.url?'Source':undefined);
+ return <span data-figure-source={src.kind} style={{display:'block',fontSize:13,color:'var(--smoke)'}}>{src.label}{name?<>{src.label?' · ':''}{src.url?<a href={src.url} target="_blank" rel="noreferrer" style={{color:'inherit'}}>{name}</a>:name}</>:null}{src.checked?(src.label||name?(fr?`, vérifié ${src.checked}`:`, checked ${src.checked}`):(fr?`Vérifié ${src.checked}`:`Checked ${src.checked}`)):''}</span>;
 }
 /** Round 46 (A): the W the catalogue reads for the rise bands (a published range's middle, else the W shown). */
 export function catalogueW(f:FlourEntry):number|null{return f.wRange?Math.round((f.wRange[0]+f.wRange[1])/2):f.w??null;}

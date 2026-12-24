@@ -23,7 +23,8 @@ test('"I\'m starting now" is a start, not a finish, for the mix\'s own length', 
   assert.equal(E.mixStartedOnly(undefined, lead, at), false);
   assert.equal(E.mixStartedOnly({ actualAt: at, started: true }, 0, at + 4 * MIN), true);      // never shorter than 5 minutes
   // The page: the start-now paths mark it, the guide reads the step as not done, a tick clears it.
-  assert.match(page, /const exec=\{\.\.\.startNowExec\(at,mix,fresh\)!,\.\.\.\(commercialMethod==='none'\?\{started:true\}:\{\}\)\};/);
+  // Round 110 (1.2): the rescue card's start of a poolish or biga is a start too (`prefBegun`).
+  assert.match(page, /const exec=\{\.\.\.startNowExec\(at,mix,fresh\)!,\.\.\.\(commercialMethod==='none'\|\|prefBegun\?\{started:true\}:\{\}\)\};/);
   assert.match(page, /mixingMade=\{\(!!mixExecution\|\|execution\?\.method==='none'\)&&!mixStarted\} mixStarted=\{mixStarted\}/);
   assert.match(page, /else if\(execution\?\.method==='none'&&execution\.started\)\{\s*const next=\{\.\.\.execution,started:undefined\}/);
   assert.match(status, /\(onStarted\?\?onMade\)\(Date\.now\(\)\)/);
@@ -84,7 +85,8 @@ test('Home asks about the mix until the next action is due; a forgotten fold get
   assert.equal(G.missedMixStep(steps.map(s => s.step === 3 ? { ...s, at: t + 156 * MIN } : s), t + 150 * MIN), null);
   assert.equal(G.missedMixStep(steps.map(s => s.step === 3 ? { ...s, at: t + 156 * MIN } : s), t + 149 * MIN).step, 1);
   assert.equal(G.missedMixStep(steps.map(s => s.step === 2 ? { ...s, done: true } : s), t + 70 * MIN), null); // answered by a later tick
-  assert.match(guide, /riseUnderWay && clockNow\(\) - f\.at > RECORDED_ON_PLAN_MS && <p data-fold-late/);
+  // Round 110 (1.1): only for a fold still ahead of the last tick (`foldActions`).
+  assert.match(guide, /riseUnderWay && clockNow\(\) - f\.at > RECORDED_ON_PLAN_MS && foldActions\.some\(x => x\.id === f\.id\) && <p data-fold-late/);
   assert.match(guide, /'Sautez-le, ou faites-le maintenant\.' : 'Skip it, or do it now\.'/);
 });
 

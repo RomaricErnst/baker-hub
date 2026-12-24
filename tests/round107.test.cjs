@@ -7,7 +7,7 @@ const U=require('../app/utils/units.ts'),S=require('../app/utils/shopAmount.ts')
 
 test('US reader: toppings in ounces, spoons and cups; metric and French unchanged',()=>{
   a.equal(S.shopQty(300,'g','en','imperial'),'11 oz');a.equal(S.shopQty(70,'g','en','imperial'),'3 oz');a.equal(S.shopQty(225,'g','en','imperial'),'8 oz');
-  a.equal(S.shopQty(30,'ml','en','imperial'),'2 tbsp');a.equal(S.shopQty(120,'ml','en','imperial'),'¾ cup');
+  a.equal(S.shopQty(30,'ml','en','imperial'),'2 tbsp');a.equal(S.shopQty(120,'ml','en','imperial'),'½ cup'); // round 110 (1.5): one rounding, from the millilitres used (½ cup is 118 ml); rounded to the metric shop step first (125 ml) it read "¾ cup"
   a.equal(S.shopQty(300,'g','en','metric'),'300 g');a.equal(S.shopQty(300,'g','fr','imperial'),'300 g');
   a.equal(S.pizzaQty(108,'g','en','imperial'),'3.8 oz');a.equal(S.pizzaQty(108,'g','en','metric'),'108 g');
   a.equal(S.shopQty(300,'g','en'),'300 g','no stored units (a test, the server): metric');

@@ -476,7 +476,10 @@ export function nowState(model: BakeLineModel, now: number, next: { key: string;
   const found = model.spells.find(s => s.from <= now && now < s.to && !s.preferment) ?? null;
   // Round 52 (2): the dough's place follows a take-out ticked early ("Out of the fridge · preheat 5:45pm").
   // Round 55: any fridge step ticked early (the balls into the fridge too), by the place of the spell it starts.
-  const earlySpell = opts?.early ? model.spells.find(s => !s.preferment && Math.abs(s.from - opts.early!.at) <= 15 * 60000) ?? null : null;
+  // Round 110 (2.2): the spell that starts nearest the step (the first within 15 minutes was the 15-minute shaping before
+  // the balls' fridge spell: "Rising · at room temperature" with the balls in the fridge).
+  const earlySpell = opts?.early ? model.spells.filter(s => !s.preferment && Math.abs(s.from - opts.early!.at) <= 15 * 60000)
+    .sort((a, b) => Math.abs(a.from - opts.early!.at) - Math.abs(b.from - opts.early!.at))[0] ?? null : null;
   const spell = earlySpell && found ? { ...found, kind: earlySpell.kind } : found && opts?.outEarly && found.kind === 'fridge' ? { ...found, kind: 'out' as LineSpellKind } : found;
   if (!spell || !next) return null;
   const since = earlySpell && opts?.early?.since !== undefined && (spell.kind === 'out' || spell.kind === 'fridge')

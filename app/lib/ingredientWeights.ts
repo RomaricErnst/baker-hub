@@ -1,4 +1,4 @@
-import { shopGrams } from '../utils/shopAmount';
+import { shopGrams, shopOunces } from '../utils/shopAmount';
 import type {Ingredient} from './toppingTypes';
 
 /** These fresh cheeses are sold in packing liquid; low-moisture pizza cheese is not. */
@@ -46,12 +46,19 @@ export function withCookedChickenWeight(ingredient: Ingredient): Ingredient {
 /** Shopping/export note only; never changes the recipe's cooked-weight total.
  * Breast estimate matches sandwichCatalog's 0.73 tenderloin-yield assumption.
  * That cut-specific estimate must not silently be applied to thighs or bone-in poultry. */
-export function pizzaShoppingWeightNote(id: string, cookedGrams: number | undefined, unit: string | undefined, locale: string): string {
+export function pizzaShoppingWeightNote(id: string, cookedGrams: number | undefined, unit: string | undefined, locale: string, imperial = false): string {
   const l = locale === 'fr' ? 'fr' : 'en';
   if (DRAINED_MOZZARELLA_IDS.has(id)) return mozzarellaShoppingNote(unit)[l];
   if (!COOKED_CHICKEN_IDS.has(id) || unit !== 'g' || !Number.isFinite(cookedGrams) || (cookedGrams ?? 0) <= 0) return '';
   // Round 61 (item 3): the grams the list shows ("150 g" beside "for 162 g cooked" read as two amounts).
   const cooked = shopGrams(cookedGrams!);
+  // Round 110 (1.5): an imperial reader's note carries the list's own figure (the row read "7 oz", its note "for 6.2 oz
+  // cooked" and the card "5.7 oz": whole ounces from the grams the pizzas use, once).
+  if (imperial && l === 'en') {
+    const oz = shopOunces(cookedGrams!);
+    if (id === 'chicken_thigh_grilled') return `You need ${oz} cooked thigh meat, without skin or bones. Buy more if starting raw: yield varies with the cut and cooking. Or buy ${oz} already cooked.`;
+    return `Buy about ${shopOunces(cookedGrams! / 0.73)} raw boneless skinless breast for ${oz} cooked (estimated 73% yield; varies with cooking). Or ${oz} already cooked.`;
+  }
   if (id === 'chicken_thigh_grilled') return l === 'fr'
     ? `Il faut ${cooked} g de haut de cuisse cuit, sans peau ni os. Pour un achat cru, prévoyez davantage : la perte varie selon la découpe et la cuisson. Ou achetez ${cooked} g déjà cuits.`
     : `You need ${cooked} g cooked thigh meat, without skin or bones. Buy more if starting raw: yield varies with the cut and cooking. Or buy ${cooked} g already cooked.`;

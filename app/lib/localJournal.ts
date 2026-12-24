@@ -280,7 +280,10 @@ export const RATE_ROW_MS = 72 * 3600000;
 /** The guide's own steps for a bake (titles in the language it was last shown in, times, ticks), saved by
  *  the guide under the bake's journal id. */
 /** Round 94: a fold page of the guide, as saved with its plan (`folds`): its id, time and title. */
-export interface SnapshotFold { id: string; at: number; title: string }
+/** `until` (round 110): a hands-on moment that ends at a time of its own (`MIX_ADD_ID`), never a fold to tick. */
+export interface SnapshotFold { id: string; at: number; title: string; until?: number }
+/** Round 110 (1.8): the starter (or yeast) and salt going into a dough whose mix card was ticked during its autolyse. */
+export const MIX_ADD_ID = 'mix-add';
 export function guidePlanSnapshot(id: string, locale?: string): { locale: string; steps: (ClockStep & { title: string; page?: string })[]; folds?: SnapshotFold[] } | null {
   const read = (suffix: string): { locale: string; steps: (ClockStep & { title: string; page?: string })[]; folds?: SnapshotFold[] } | null => {
     try {
@@ -333,7 +336,8 @@ function homeFolds(entry: JournalEntry, plan: { steps: readonly ClockStep[]; fol
   let done: unknown = [];
   try { done = JSON.parse(storage()?.getItem('bh_guide_done_v2:' + JSON.stringify({ bake: entry.id }) + ':folds') ?? '[]'); } catch {}
   const ticked = new Set(Array.isArray(done) ? done.filter((f): f is string => typeof f === 'string') : []);
-  const lastTick = Math.max(0, ...plan.steps.filter(step => step.done).map(step => step.at));
+  // Round 110 (1.1): a ticked fold counts as a tick: folds planned before it are behind the baker, as in the guide.
+  const lastTick = Math.max(0, ...plan.steps.filter(step => step.done).map(step => step.at), ...folds.filter(f => ticked.has(f.id)).map(f => f.at));
   return folds.filter(f => !ticked.has(f.id) && f.at > lastTick).sort((a, b) => a.at - b.at);
 }
 
@@ -351,7 +355,7 @@ export function homeTarget(entry: JournalEntry, plan: { steps: readonly (ClockSt
   const asked = row?.asks ? steps.find(s => s.step === row.step) : undefined;
   if (asked) return { at: asked.at, label: name(asked), current: true, ask: row!.asks };
   // Round 104: asked until answered or the next action is due, a fold included; a ticked fold is an answer.
-  const pendingFolds = homeFolds(entry, plan, locale), plannedFolds = plan.folds?.length ?? pendingFolds.length;
+  const pendingFolds = homeFolds(entry, plan, locale).filter(f => f.until === undefined || now < f.until), plannedFolds = plan.folds?.length ?? pendingFolds.length;
   const mix = mixRecorded(entry.session) || pendingFolds.length < plannedFolds ? null : missedMixStep(steps, now, undefined, pendingFolds.map(f => f.at));
   const mixStep = mix ? steps.find(s => s.step === mix.step) : undefined;
   if (mixStep) return { at: mixStep.at, label: name(mixStep), current: true, ask: 'mix' };
@@ -361,7 +365,7 @@ export function homeTarget(entry: JournalEntry, plan: { steps: readonly (ClockSt
   const marked = mark ? steps.find(s => s.step === mark.step) : undefined;
   if (mark?.kind === 'now' && marked && isAction(marked) && !marked.done && marked.at <= now) return { at: marked.at, label: name(marked), current: true };
   const actionTimes = steps.filter(s => s.action).map(s => s.at);
-  const dueFold = folds.find(f => f.at <= now && foldStillDue(f.at, now, folds.map(x => x.at), actionTimes, 60 * 60000));
+  const dueFold = folds.find(f => f.at <= now && (f.until !== undefined || foldStillDue(f.at, now, folds.map(x => x.at), actionTimes, 60 * 60000)));
   if (dueFold) return { at: dueFold.at, label: dueFold.title, current: true };
   const lastTick = Math.max(0, ...steps.filter(s => s.done).map(s => s.at));
   const next = steps.filter(s => isAction(s) && !s.done && s.at > now && s.at >= lastTick).sort((a, b) => a.at - b.at || a.step - b.step)[0];
