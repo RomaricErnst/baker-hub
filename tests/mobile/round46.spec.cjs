@@ -204,6 +204,10 @@ for(const lang of ['en','fr']){
      await expect(card.locator('[data-home-step]')).toHaveText(L('Did you mix the dough?','Avez-vous pétri la pâte\u00a0?'));
      await card.tap();
      await expect(shown).toHaveAttribute('data-guide-title',L('Start Dough','Pétrir la pâte'),{timeout:15000});
+     // Round 110 (2.2): while Home asks about the mix the bar never says "Rising" (the dough is not mixed for all the
+     // app knows); answered "as planned", the clock leads again.
+     await expect(page.locator('.bh-bake-navigator-trigger:visible').first()).not.toContainText(L('Rising','En pousse'));
+     await page.locator('[data-late-planned]').filter({visible:true}).first().tap();
      await page.locator('.bh-direct-bar [data-step-next]:visible').tap();
     }
     await expect(shown).not.toHaveAttribute('data-guide-action','true',{timeout:15000});

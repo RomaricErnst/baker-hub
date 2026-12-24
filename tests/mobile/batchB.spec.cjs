@@ -113,7 +113,8 @@ for(const lang of ['en','fr']){
   await rescue(page).locator('[data-rescue-start]').tap();
   await expect(rescue(page)).toHaveCount(0,{timeout:20000});
   const st=await stored(page);
-  expect(st.execution.method).toBe('poolish');expect(st.execution.started).toBeFalsy();expect(st.eatTime).toBe(BAKE);
+  // Round 110 (1.2): the poolish started from the card is a start too (its step opens, started and not done).
+  expect(st.execution.method).toBe('poolish');expect(st.execution.started).toBe(true);expect(st.eatTime).toBe(BAKE);
  });
  test(`${lang}: 104 twenty minutes late on a 36 h 30 plan: "Not yet" keeps the bake (Start now · dinner unchanged)`,async({page})=>{
   // The direct dough of the round-92 reviewer: Start Dough Mon 7:00am, bake Tue 7:30pm, reopened Mon 7:20am. The plan
@@ -238,9 +239,12 @@ for(const lang of ['en','fr']){
   // The ticked take-out kept its time and its tick; the fridge is as long as it was.
   await page.keyboard.press('Escape').catch(()=>{});
   await page.goto('about:blank');await page.goto(lang==='fr'?'/fr':'/');
-  await expect(page.locator('[data-home-primary]').first()).toContainText(L('Preheat','Préchauffer'),{timeout:20000});
+  // Round 110 (3.4): this party's take-out is staggered (half the balls now, the rest later): Home names the rest at its
+  // time before the preheat.
+  await expect(page.locator('[data-home-primary]').first()).toContainText(L(/Preheat|Take the rest of the balls out/,/Préchauffer|Sortir le reste des pâtons/),{timeout:20000});
   await page.locator('[data-home-primary]').first().tap();
-  await expect(step.locator('[data-direct-title]').first()).toContainText(L('Preheat','Préchauffer'),{timeout:20000});
+  // Round 110 (3.4): the card's "rest of the balls" opens the take-out step, where the line is.
+  await expect(step.locator('[data-direct-title]').first()).toContainText(L(/Preheat|Take the dough out of the fridge/,/Préchauffer|Sortir les pâtons/),{timeout:20000});
   await page.getByRole('button',{name:L(/Preparation/,/préparation/i)}).filter({visible:true}).last().tap();
   await expect(step.locator('[data-direct-title]').first()).toContainText(L(/out of the fridge/,/Sortir/),{timeout:20000});
   // The same time; its length is now the truth (3 h out of the fridge, it read 2 h 15).
