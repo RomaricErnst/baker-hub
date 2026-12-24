@@ -15,6 +15,7 @@ import BottomActions from './BottomActions';
 import { breadCompanionLabel } from '../lib/companionLabels';
 import { BREAD_STYLES } from '../data';
 import { displayWeight, displaySaltWeight, weightUnits, shoppingPlace, type UnitSystem } from '../utils/units';
+import { readerText } from '../utils/readerText';
 import { localIngredientName } from '../lib/countryIngredients';
 
 type Recipe = typeof SANDWICH_RECIPES[number];
@@ -75,6 +76,9 @@ function imperialAmount(grams:number, fr:boolean):string {
 }
 export default function SandwichParty({units='metric',onSave,onShare,sessionSaved,saveKind,onRepeat,resultNotes,onResultNotesChange,isFr,styleKey,snapshot,onChange,breadIngredients=[],doughHelp,availableDoughWeight,numItems,onAdjustBread,onMatchBreadCount,hideNavigation=false,doughConfigured=true,onRevealNavigation,phase,onPhaseChange,onSelectionBack,onBackToRecipe,backLabel,onSelectionDone,selectionDoneLabel,selectionBackLabel,selectionForward,skipLabel,directSelectionReturn=false,prepContinueLabel,onPrepProgress,active=true,baseReady=false,deferBreadSteps=!baseReady,bakeFillingsOnly=false}:SandwichPartyProps) {
   const tr = (value:Translation) => value[isFr ? 'fr' : 'en'];
+  // Batch D (E3): a step's instruction for the baker reading it: °F, inches and American words for an imperial English
+  // reader ("refrigerate at 4°C", "bake at 180°C" stood in an ounces list); French and metric as written.
+  const instruction = (value:Translation) => readerText(tr(value), isFr ? 'fr' : 'en', units);
   const t = (fr:string,en:string) => isFr ? fr : en;
   const [search,setSearch] = useState('');
   const [reviewOpen,setReviewOpen] = useState(false);
@@ -286,7 +290,7 @@ export default function SandwichParty({units='metric',onSave,onShare,sessionSave
         </nav>}
         {preparationOrder.map(({recipe})=><section ref={element=>{preparationRef.current[recipe.id]=element;}} className={styles.card} key={recipe.id} style={{marginBottom:12,scrollMarginTop:'calc(var(--bh-header-height, 80px) + 100px)'}}><h3>{tr(recipe.name)} · {count(snapshot.qtys[recipe.id])}</h3>
           <p className={styles.muted}>{ingredientsFor(recipe).map(item=>`${ingredientName(item.ingredientId)} ${amountText(item.grams*count(snapshot.qtys[recipe.id]))}`).join(' · ')}</p>
-          {partitionSandwichSteps(stepsFor(recipe),deferBreadSteps).prep.map(step=>{const key=sandwichPrepKey(recipe,step.id,count(snapshot.qtys[recipe.id]),snapshot.ingredientOverrides?.[recipe.id]);return <label key={key} className={styles.check}><input type="checkbox" checked={!!snapshot.prepTicks[key]} onChange={event=>update({prepTicks:{...snapshot.prepTicks,[key]:event.target.checked}})}/><span className={snapshot.prepTicks[key]?styles.checked:''}><strong>{tr(step.title)}</strong>{stepTiming(step)}<br/>{tr(step.instruction)}</span></label>;})}
+          {partitionSandwichSteps(stepsFor(recipe),deferBreadSteps).prep.map(step=>{const key=sandwichPrepKey(recipe,step.id,count(snapshot.qtys[recipe.id]),snapshot.ingredientOverrides?.[recipe.id]);return <label key={key} className={styles.check}><input type="checkbox" checked={!!snapshot.prepTicks[key]} onChange={event=>update({prepTicks:{...snapshot.prepTicks,[key]:event.target.checked}})}/><span className={snapshot.prepTicks[key]?styles.checked:''}><strong>{tr(step.title)}</strong>{stepTiming(step)}<br/>{instruction(step.instruction)}</span></label>;})}
           <button className={`${styles.button} ${styles.wide}`} type="button" onClick={()=>setDetailId(recipe.id)}>{t('Voir la recette','View recipe')}</button>
         </section>)}
         <button type="button" className={`${button} ${styles.wide}`} onClick={()=>go('serve')}>{prepContinueLabel??(hideNavigation&&!baseReady?t('Cuisson & service','Baking & serving'):t('Passer à l’assemblage','Start assembly'))} →</button>
@@ -296,7 +300,7 @@ export default function SandwichParty({units='metric',onSave,onShare,sessionSave
         <p className={styles.muted}>{t('Laissez refroidir le pain avant de le garnir, sauf indication contraire de la recette.','Let bread cool before filling, unless the recipe says otherwise.')}</p>
         {selected.map(recipe=>{const done=Math.min(count(snapshot.completed[recipe.id]),count(snapshot.qtys[recipe.id]));const qty=count(snapshot.qtys[recipe.id]);return <section key={recipe.id} className={styles.card} style={{marginBottom:12}}>
           <div className={styles.cardTop}><h3>{tr(recipe.name)}</h3><span>{done}/{qty}</span></div>
-          <ol className={styles.steps}>{partitionSandwichSteps(stepsFor(recipe),deferBreadSteps).serve.map(step=><li key={step.id}><strong>{tr(step.title)}</strong>{tr(step.instruction)}</li>)}</ol>
+          <ol className={styles.steps}>{partitionSandwichSteps(stepsFor(recipe),deferBreadSteps).serve.map(step=><li key={step.id}><strong>{tr(step.title)}</strong>{instruction(step.instruction)}</li>)}</ol>
           <div className={styles.filters}><button type="button" className={button} disabled={done>=qty||stepsFor(recipe).some(step=>step.id.endsWith('-correct-before-serving'))} onClick={()=>update({completed:{...snapshot.completed,[recipe.id]:done+1}})}>{readyLabel}</button><button type="button" className={styles.button} disabled={!done} onClick={()=>update({completed:{...snapshot.completed,[recipe.id]:done-1}})}>{t('Annuler le dernier','Undo last')}</button></div>
         </section>;})}
         {completed>0&&<JourneyCompletion isFr={isFr} complete={completed===total} onSave={onSave} onShare={onShare} sessionSaved={sessionSaved} saveKind={saveKind} onRepeat={onRepeat} resultNotes={resultNotes} onResultNotesChange={onResultNotesChange}/>}
@@ -331,7 +335,7 @@ export default function SandwichParty({units='metric',onSave,onShare,sessionSave
           })}
           {snapshot.ingredientOverrides?.[detail.id]&&<button type="button" className={`${styles.button} ${styles.wide}`} onClick={()=>{onChange(updateSandwichRecipe({...snapshot,familyId:family.id},detail.id,count(snapshot.qtys[detail.id]),{}));}}>{t('Rétablir les garnitures','Reset fillings')}</button>}
           <p className={styles.muted}>{t('Allergènes de la recette de base','Base recipe allergens')} : {detail.allergens.map(allergen=>({gluten:t('gluten','gluten'),milk:t('lait','milk'),egg:t('œuf','egg'),fish:t('poisson','fish'),sesame:t('sésame','sesame'),nuts:t('fruits à coque','nuts'),mustard:t('moutarde','mustard'),soy:t('soja','soy')}[allergen])).join(', ')}. {t('Vérifiez les étiquettes de vos produits.','Check your product labels.')}</p>
-          <h3 style={{marginTop:22}}>{t('Préparation et cuisson','Preparation and cooking')}</h3><ol className={styles.steps}>{stepsFor(detail).map(step=><li key={step.id}><strong>{tr(step.title)}{stepTiming(step)}</strong>{tr(step.instruction)}</li>)}</ol>
+          <h3 style={{marginTop:22}}>{t('Préparation et cuisson','Preparation and cooking')}</h3><ol className={styles.steps}>{stepsFor(detail).map(step=><li key={step.id}><strong>{tr(step.title)}{stepTiming(step)}</strong>{instruction(step.instruction)}</li>)}</ol>
           {quantityControls(detail)}
         </div>
         <div className={styles.sheetFooter}><button type="button" className={`${button} ${styles.wide}`} style={{marginTop:0}} onClick={()=>setDetailId(null)}>{t('Terminé','Done')}</button></div>

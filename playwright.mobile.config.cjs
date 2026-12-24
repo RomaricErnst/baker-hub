@@ -1,5 +1,38 @@
 const { defineConfig, devices } = require('./.ci-tools/node_modules/@playwright/test');
 
+// Batch D (E1, owner 24 Dec 2026): before a choice the app takes the shopping country from the device's time zone, and
+// the language decides only where the zone names none. Nearly every spec runs in Asia/Singapore (the fixtures' clock)
+// with an en-GB, fr-FR or en-US reader, and was written when the language decided: its flour names, shop names and yeast
+// packs are that language's country's. So the suite's readers shop where their language says, as before: every context
+// starts with that country standing in for a saved choice (read only when nothing is saved, so a spec that clears
+// localStorage keeps it, and a real choice still wins). One place, instead of a pin in 120 specs. A spec that checks
+// the time-zone rule itself sets `window.__bhShopByZone = true` in an init script (tests/mobile/batchD.spec.cjs).
+const playwrightTest = require('./.ci-tools/node_modules/@playwright/test');
+function shopWhereTheLanguageSays() {
+  try {
+    const tag = ((navigator.languages && navigator.languages[0]) || navigator.language || '').toLowerCase();
+    const place = /^en-us\b/.test(tag) ? 'us' : /^en-gb\b/.test(tag) ? 'uk' : /^en-au\b/.test(tag) ? 'australia' : /^(en|zh|ms)-sg\b/.test(tag) ? 'singapore'
+      : /^fr-fr\b/.test(tag) ? 'france' : /^(en|fr)-ca\b/.test(tag) ? 'canada' : (/^[a-z]{2,3}-vn\b/.test(tag) || tag === 'vi') ? 'vietnam' : null;
+    if (!place) return; // a language without a country ("en", "fr"): the app's own rule, the time zone
+    const read = Storage.prototype.getItem;
+    Storage.prototype.getItem = function (key) {
+      const value = read.call(this, key);
+      return value === null && key === 'bh_shopping_location' && this === window.localStorage && !window.__bhShopByZone ? place : value;
+    };
+  } catch {}
+}
+if (!playwrightTest.test.__bhShopping) {
+  const pinned = playwrightTest.test.extend({
+    browser: [async ({ browser }, use) => {
+      const newContext = browser.newContext.bind(browser);
+      browser.newContext = async (...options) => { const context = await newContext(...options); await context.addInitScript(shopWhereTheLanguageSays); return context; };
+      await use(browser);
+    }, { scope: 'worker' }],
+  });
+  pinned.__bhShopping = true;
+  playwrightTest.test = pinned;
+}
+
 module.exports = defineConfig({
   testDir: './tests/mobile',
   // The replacement journey supersedes legacy bottom-tab/graph selectors.

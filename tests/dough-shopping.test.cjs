@@ -35,7 +35,8 @@ test('quantities follow the selected units, with one format',()=>{
  a.deepEqual(metric.map(item=>item.amount),['616 g','15 g','1 sachet (7 g)','18 g']);
  const imperial=list({...base,oil:18},{units:'imperial'});
  // Salt in imperial: table-salt teaspoons with grams (round 29 H1, owner); pack sizes stay in ounces.
- a.deepEqual(imperial.map(item=>item.amount),['21.7 oz','2 ½ tsp table salt · 15 g','1 packet (¼ oz)','0.6 oz']);
+ a.deepEqual(imperial.map(item=>item.amount),['21.7 oz','2 ½\u00a0tsp · 15\u00a0g','1 packet (¼ oz)','0.6 oz']); // batch D (E2): the name carries "table salt"; a number keeps its unit
+ a.equal(imperial.find(item=>item.tickKey==='dough_1').name,'Table salt');
  for(const item of [...metric,...imperial].filter(item=>item.tickKey!=='dough_2'&&!(item.tickKey==='dough_1'&&imperial.includes(item))))a.match(item.amount,/^[\d.,]+ (g|oz)$/);
  const parts=list({...base,flourParts:[{key:'bread',name:'Bread flour',nameFr:'Farine T65',grams:554.4},{key:'rye',name:'Rye flour',nameFr:'Farine de seigle',grams:61.6}]},{locale:'fr'});
  a.deepEqual(parts.slice(0,2),[{tickKey:'dough_flour_bread',name:'Farine T65',amount:'554 g'},{tickKey:'dough_flour_rye',name:'Farine de seigle',amount:'62 g'}]);
