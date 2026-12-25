@@ -138,5 +138,5 @@ test('9: the two iPhone widths run one after the other, with their timeouts',()=
  const yml=read('.github/workflows/iphone-webkit.yml');
  const job=yml.slice(yml.indexOf('  iphone:'),yml.indexOf('  starter-matrix:'));
  assert.match(job,/strategy:\n\s+fail-fast: false\n(\s+#.*\n)*\s+max-parallel: 1\n\s+matrix:\n\s+width:/);
- assert.match(job,/timeout-minutes: 85/);assert.match(job,/timeout-minutes: 75/);
+ assert.match(job,/timeout-minutes: 110/);assert.match(job,/timeout-minutes: 100/);
 });
