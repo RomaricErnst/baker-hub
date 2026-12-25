@@ -200,7 +200,16 @@ test('reopening during starter recovery preserves history and never revives the 
  expect((await stored(page)).starterFeedRecords??[]).toHaveLength(0);
  // Times change from the plan on the Recipe (Change times) or Preparation's summary.
  const change=page.locator('[data-change-times]').filter({visible:true}).first();
- await expect(review.or(heading).or(change).first()).toBeVisible();
+ // Home's card opens the feed in Preparation instead when the reload came back on Home (seen twice, 25 Dec 2026): the way
+ // on there is "Update my recipe", and the missed feed is not revived either.
+ const update=page.getByRole('button',{name:'Update my recipe',exact:true}).filter({visible:true}).first();
+ await expect(review.or(heading).or(change).or(update).first()).toBeVisible();
+ if(!(await review.or(heading).or(change).first().isVisible())){
+  await expect(update).toBeEnabled();
+  await expect(feed).toHaveCount(0);
+  await expect.poll(validRecovery).toBe(true);
+  return;
+ }
  if(!(await heading.isVisible())){if(await review.isVisible())await review.tap();else await change.tap();}
  await expect(heading).toBeVisible();
  await expect(feed).toHaveCount(0);
