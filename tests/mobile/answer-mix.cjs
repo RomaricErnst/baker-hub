@@ -13,6 +13,13 @@ exports.answerMixFromHome = async (page, timeout = 20000) => {
   if (page.keepMixQuestion) return false;
   // Home's card first (the callers are about to tap it): the question is read once it is on screen.
   await page.locator('[data-home-primary], [data-home-row="draft"]').first().waitFor({ timeout }).catch(() => {});
+  // Round 112 (C3): once the mix is late too, Home asks about a poolish or biga never recorded first; then about the mix.
+  if (await page.locator('[data-home-primary][data-live-ask="poolish"], [data-home-primary][data-live-ask="biga"]').first().isVisible().catch(() => false) && await mixLate(page)) {
+    await page.locator('[data-home-primary]').first().tap();
+    if (!await answerPrefOnStep(page, timeout)) return false;
+    await page.locator('[data-logo-home]').first().tap();
+    await page.locator('[data-home-primary][data-live-ask="mix"]').first().waitFor({ timeout });
+  }
   if (!await exports.mixAsked(page)) return false;
   await page.locator('[data-home-primary]').first().tap();
   await exports.answerMixOnStep(page, timeout);
@@ -20,6 +27,17 @@ exports.answerMixFromHome = async (page, timeout = 20000) => {
   await page.locator('[data-home-primary]').first().waitFor({ timeout });
   return true;
 };
+
+/** The stored bake's Start Dough is more than 15 minutes past. */
+const mixLate = page => page.evaluate(() => { const s = JSON.parse(localStorage.getItem('bh_session_v1') || 'null'); return !!s?.startTime && Date.now() - s.startTime > 15 * 60000; });
+/** On the poolish's or biga's own page: "Done at … (as planned)". False when it is not on screen. */
+async function answerPrefOnStep(page, timeout = 20000) {
+  const planned = page.locator('[data-late-question]').filter({ visible: true, hasText: /made the (?:poolish|biga)|préparé (?:le poolish|la biga)/ }).locator('[data-late-planned]').first();
+  try { await planned.waitFor({ timeout }); } catch { return false; }
+  await planned.tap();
+  await planned.waitFor({ state: 'detached', timeout }).catch(() => {});
+  return true;
+}
 
 /** In the guide, on the mix page (where an arrival lands while the question is open): "Done at … (as planned)". Returns
  *  false when the page on screen does not ask. */
@@ -46,8 +64,14 @@ exports.answerMixInGuide = async (page, { timeout = 20000 } = {}) => {
   if (!await page.locator('[data-mix-unanswered]').count()) return false;
   let asked = await exports.answerMixOnStep(page, 1500);
   if (!asked) {
-    await page.locator('[data-all-steps]').filter({ visible: true }).first().tap();
-    await page.locator('[data-all-steps-sheet] [data-sheet-now]').first().tap();
+    const toNow = async () => {
+      await page.locator('[data-all-steps]').filter({ visible: true }).first().tap();
+      await page.locator('[data-all-steps-sheet] [data-sheet-now]').first().tap();
+    };
+    // Round 112 (C3): the mark is on a poolish or biga never recorded first, then on the mix.
+    let pref = await answerPrefOnStep(page, 500);
+    if (!pref) { await toNow(); pref = await answerPrefOnStep(page, 1000); }
+    if (pref) await toNow();
     asked = await exports.answerMixOnStep(page, timeout);
   }
   if (!asked) return false;

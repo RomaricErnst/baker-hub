@@ -228,3 +228,14 @@ test('About: New York balls take the classic Neapolitan\'s time out of the fridg
   // The Neapolitan styles alone take the longer proof of an entered amount (the TSG's subject).
   a.ok(!utils.BALL_PROOF_STYLES.has('newyork'));
 });
+
+test('About: a bread\'s bake time, and when it can be sliced (round 112), are the serving-time rules',()=>{
+  const {breadCooling}=require('../app/utils/servingTime.ts');
+  const h=(style,w)=>{const c=breadCooling(style,w);return [c.from,c.clean,c.to].map(m=>m===null?null:m/60);};
+  a.deepEqual(h('pain_levain',900),[1,2,3]);a.deepEqual(h('pain_campagne',1000),[1,2,3]);
+  a.deepEqual(h('pain_complet',900),[3,null,4]);a.deepEqual(h('pain_seigle',900),[24,null,24]);
+  a.deepEqual(h('pain_au_seigle',800),[2,null,3]);a.deepEqual(h('pain_levain',1200),[3,null,4]);
+  a.equal(breadCooling('brioche',400).from,null);
+  for(const s of ['A loaf up to 1 kg gives warm slices 1 hour after it comes out and its cleanest after 2 (The Perfect Loaf: 1 to 2 hours; America&rsquo;s Test Kitchen: about 3)','A wholemeal loaf waits 3 to 4 hours (Busby&rsquo;s Bakery) and rye 24 (King Arthur)','Light rye waits 2 to 3 hours and a loaf over 1 kg 3 to 4'])a.ok(en.includes(s),s);
+  for(const s of ['des tranches tièdes 1 heure après sa sortie, et les plus nettes après 2 (The Perfect Loaf : 1 à 2 heures ; America’s Test Kitchen : environ 3)','Un pain complet attend 3 à 4 heures (Busby’s Bakery), le seigle 24 (King Arthur)','Un pain au seigle léger attend 2 à 3 heures, un pain de plus de 1 kg 3 à 4'])a.ok(fr.replace(/\u00a0/g,' ').includes(s),s);
+});

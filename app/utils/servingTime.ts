@@ -22,17 +22,50 @@ export interface ServingTimeEstimate {
 /** Breads eaten warm from the oven (round 31, item 10): no cooling note at the bake time and no cooling step. */
 export const SERVED_WARM_BREADS: readonly string[] = ['pita'];
 
-/** How long a bread cools before slicing: the guide's Cool step and the bake-time note say the same. */
-export function breadCoolingRange(style: string, weight: number): string {
-  return style === 'pain_seigle' ? '12–24 h' : style === 'fougasse' && weight <= 500 ? '10–15 min' : style === 'baguette' && weight <= 400 ? '20–30 min' : style === 'pain_viennois' && weight <= 400 ? '30–60 min' : weight <= 400 ? '1–2 h' : weight <= 1000 ? '2–3 h' : '3–4 h';
+/** Round 112 (A2, owner 24 Dec 2026): when a bread can be cut, from the low end of its cooling, never only the long end.
+ *  'warm': good slightly warm from `from`; 'slice': cut from `from`; 'nextDay': rye; 'whenCool': no sourced time, so none
+ *  is given (brioche is hard to slice while warm, America's Test Kitchen; pan loaves whose own step says to cool
+ *  completely); 'serveWarm': eaten warm, no wait.
+ *  `clean` is when a loaf's slices are cleanest; `to` stays the cautious upper end (`breadCoolingUpperMinutes`).
+ *  Loaves up to 1 kg: 1 to 2 hours (The Perfect Loaf). Wholemeal: 3 to 4 hours (Busby's Bakery). Rye: 24 hours (King
+ *  Arthur, Jeffrey's Sourdough Rye). Light rye keeps the 2 to 3 hours it had: Busby's gives longer from a quarter of rye
+ *  flour, so the 1 hour is not claimed for it. The other breads keep the values they had. */
+export type SliceKind = 'warm' | 'slice' | 'nextDay' | 'whenCool' | 'serveWarm';
+export interface BreadCooling { kind: SliceKind; from: number | null; clean: number | null; to: number | null }
+const WHEN_COOL: readonly string[] = ['brioche', 'pain_mie', 'pan_bagnat'];
+export function breadCooling(style: string, weight: number): BreadCooling | null {
+  const to = PROFILE_COOLING[style] ?? breadCoolingUpperMinutes(style, weight);
+  if (to === null) return null;
+  const cooling = (kind: SliceKind, from: number | null, clean: number | null = null): BreadCooling => ({ kind, from, clean, to });
+  if (WHEN_COOL.includes(style)) return { ...cooling('whenCool', null), to: null };
+  if (style === 'panuozzo') return { ...cooling('serveWarm', null), to: null };
+  if (style === 'pain_seigle') return cooling('nextDay', 1440);
+  if (PROFILE_COOLING[style] !== undefined) return cooling('slice', to);
+  if (style === 'fougasse' && weight <= 500) return cooling('warm', 10);
+  if (style === 'baguette' && weight <= 400) return cooling('warm', 20);
+  if (style === 'pain_viennois' && weight <= 400) return cooling('slice', 30);
+  if (style === 'pain_complet' && weight > 400) return cooling('slice', 180);
+  if (style === 'pain_au_seigle' && weight > 400 && weight <= 1000) return cooling('slice', 120);
+  // Above 1 kg no source gives a shorter wait: the low end of the range it had.
+  if (weight > 1000) return cooling('slice', 180);
+  return cooling('warm', 60, 120);
 }
 
-/** Upper endpoints of breadCoolingRange; keep boundary rules aligned.
+/** How long a bread cools before slicing: the guide's Cool step and the bake-time note say the same. Null when no time is sourced. */
+export function breadCoolingRange(style: string, weight: number, fr = false): string | null {
+  const c = breadCooling(style, weight);
+  if (!c || c.from === null || c.to === null) return null;
+  const gap = fr ? '\u00a0' : ' ';
+  const inHours = c.to > 60, unit = inHours ? 'h' : 'min', n = (m: number) => inHours ? m / 60 : m;
+  return `${c.from === c.to ? n(c.to) : `${n(c.from)}–${n(c.to)}`}${gap}${unit}`;
+}
+
+/** Upper endpoints of breadCooling; keep boundary rules aligned.
  * This is a planning allowance, not a measured cooling model.
  */
 export function breadCoolingUpperMinutes(style: string, weight: number): number | null {
   if (!Number.isFinite(weight) || weight <= 0) return null;
-  return style === 'pain_seigle' ? 1440 : style === 'fougasse' && weight <= 500 ? 15 : style === 'baguette' && weight <= 400 ? 30 : style === 'pain_viennois' && weight <= 400 ? 60 : weight <= 400 ? 120 : weight <= 1000 ? 180 : 240;
+  return style === 'pain_seigle' ? 1440 : style === 'fougasse' && weight <= 500 ? 15 : style === 'baguette' && weight <= 400 ? 30 : style === 'pain_viennois' && weight <= 400 ? 60 : weight <= 400 ? 120 : weight <= 1000 && style !== 'pain_complet' ? 180 : 240;
 }
 
 // Numeric cooling instructions already present in BREAD_PROTOCOLS.
@@ -101,27 +134,48 @@ export function getServingTimeEstimate(input: ServingTimeInput): ServingTimeEsti
 }
 
 // ── Round 63 (item 8): the bake time is when the bread goes INTO the oven; when it can be sliced ─────────────────────
-/** Minutes from the oven to the knife: the guide's own bake time for the piece (its upper end) and the upper end of
- *  its cooling (`breadCoolingUpperMinutes`, the Cool step's range). Null for breads with no cooling to wait for
- *  (griddle breads, breads served warm) or no bake time on record. */
-export function breadSliceMinutes(styleKey: string, itemWeight: number): number | null {
+/** Round 112 (A1): what a bread's bake time means: in the oven, out (the upper end of the guide's bake time for the
+ *  piece), and when it can be cut (`breadCooling`). Each is on the quarter hour, as every displayed time
+ *  (CI, 25 Dec 2026: "8:35pm" on the plan), rounded UP: never an "out" before the bake ends, nor slices before their time. Null for breads with nothing to wait for
+ *  (griddle breads, breads served warm, focaccia and fougasse) or no bake time on record. */
+export interface BreadTimes { kind: SliceKind; out: Date; slice: Date | null }
+const NO_SLICE_LINE: readonly string[] = [...SERVED_WARM_BREADS, 'focaccia', 'fougasse'];
+export function breadCookMinutes(styleKey: string, itemWeight: number): number | null {
   const profile = getBreadProtocol(styleKey);
-  if (profile?.cooking === 'griddle' || SERVED_WARM_BREADS.includes(styleKey)) return null;
-  const cook = profile ? profile.cookMinutes[1] : leanBreadMinutes(styleKey, itemWeight)?.[1];
-  const cooling = PROFILE_COOLING[styleKey] ?? breadCoolingUpperMinutes(styleKey, itemWeight);
-  if (!cook || cooling === null) return null;
-  return cook + cooling;
+  if (profile?.cooking === 'griddle') return null;
+  return (profile ? profile.cookMinutes[1] : leanBreadMinutes(styleKey, itemWeight)?.[1]) ?? null;
 }
-/** "Into the oven 11:00am · ready to slice about 2:00pm" / « Au four à 11h00 · prêt à trancher vers 14h00 »;
- *  `oven` and `ready` are the two times already formatted (the ready time with its day when it is another day). */
-export function breadReadyLine(oven: string, ready: string, fr: boolean): string {
-  return fr ? `Au four à ${oven} · prêt à trancher vers ${ready}` : `Into the oven ${oven} · ready to slice about ${ready}`;
+/** The quarter hour at or after a time. */
+export const quarterUp = (ms: number): Date => new Date(Math.ceil(ms / 900000) * 900000);
+export function breadTimes(styleKey: string, itemWeight: number, bakeAt: Date): BreadTimes | null {
+  const cook = NO_SLICE_LINE.includes(styleKey) ? null : breadCookMinutes(styleKey, itemWeight);
+  const cooling = breadCooling(styleKey, itemWeight);
+  if (!cook || !cooling) return null;
+  const at = (minutes: number) => quarterUp(+bakeAt + minutes * 60000);
+  return { kind: cooling.kind, out: at(cook), slice: cooling.from === null ? null : at(cook + cooling.from) };
 }
-/** The same fact, shorter, for a screen too narrow for the full line. */
-export function breadReadyShort(oven: string, ready: string, fr: boolean): string {
-  return fr ? `Au four ${oven} · à trancher vers ${ready}` : `In the oven ${oven} · slice from about ${ready}`;
+/** Minutes from the oven to the knife, from the low end of the cooling. Null when no time is given. */
+export function breadSliceMinutes(styleKey: string, itemWeight: number): number | null {
+  const cook = SERVED_WARM_BREADS.includes(styleKey) ? null : breadCookMinutes(styleKey, itemWeight);
+  const from = breadCooling(styleKey, itemWeight)?.from ?? null;
+  return !cook || from === null ? null : cook + from;
 }
-/** Round 68 (WebKit 320 at 14 px): the shortest, "Oven 11:00am · slice about 3:15pm" / « Four 11h00 · tranches vers 15h15 ». */
-export function breadReadyShortest(oven: string, ready: string, fr: boolean): string {
-  return fr ? `Four ${oven} · tranches vers ${ready}` : `Oven ${oven} · slice about ${ready}`;
+/** The words for when a bread can be cut; `at` is the slice time already formatted (with its day when it is another day). */
+export function sliceWords(kind: SliceKind, at: string | null, fr: boolean): string {
+  if (kind === 'nextDay') return fr ? 'à trancher le lendemain' : 'slice the next day';
+  if (kind === 'serveWarm') return fr ? 'à servir chaud' : 'serve warm';
+  if (kind === 'whenCool' || !at) return fr ? 'à trancher à froid' : 'slice once cool';
+  if (kind === 'warm') return fr ? `tranches tièdes dès ${at}` : `warm slices from ${at}`;
+  return fr ? `à trancher dès ${at}` : `slice from ${at}`;
+}
+/** "In the oven 7:00pm · out 7:50pm · warm slices from 8:50pm" / « Au four à 19h00 · sortie à 19h50 · tranches tièdes dès
+ *  20h50 », then shorter wordings for a narrow screen. Each is a list of phrases: a line may break between them only. */
+export function breadLine(oven: string, out: string, kind: SliceKind, at: string | null, fr: boolean): string[][] {
+  const words = sliceWords(kind, at, fr);
+  const timed = !!at && (kind === 'warm' || kind === 'slice');
+  const short = !timed ? words : fr ? (kind === 'warm' ? `tranches tièdes ${at}` : `tranches ${at}`) : (kind === 'warm' ? `warm slices ${at}` : `slice ${at}`);
+  const last = !timed ? words : fr ? `tranches ${at}` : `slice ${at}`;
+  return fr
+    ? [[`Au four à ${oven}`, `sortie à ${out}`, words], [`Four ${oven}`, `sortie ${out}`, short], [`Four ${oven}`, `sortie ${out}`, last]]
+    : [[`In the oven ${oven}`, `out ${out}`, words], [`Oven ${oven}`, `out ${out}`, short], [`Oven ${oven}`, `out ${out}`, last]];
 }

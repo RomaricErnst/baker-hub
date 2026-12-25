@@ -113,7 +113,9 @@ for(const locale of ['en','fr'])test(`${locale}: mixing is one completed action;
  await page.clock.setFixedTime(NOW+60*60000);
  await page.reload();
  const again=page.locator(HOME_RESUME).first();if(await again.isVisible())await again.tap();
- await expect(page.getByText(fr?/^(Avez-vous pétri|C’est l’heure de pétrir)/:/^(Have you mixed|Time to mix)/)).toHaveCount(1);
+ // Round 112 (C2): the reload lands on the Recipe, whose card now asks as Home does; Preparation's own copy is in its
+ // hidden, still mounted section. The baker sees one question: visible ones are counted.
+ await expect(page.getByText(fr?/^(Avez-vous pétri|C’est l’heure de pétrir)/:/^(Have you mixed|Time to mix)/).filter({visible:true})).toHaveCount(1);
  expect((await stored(page)).execution).toBeUndefined();
 });
 
@@ -198,7 +200,16 @@ test('reopening during starter recovery preserves history and never revives the 
  expect((await stored(page)).starterFeedRecords??[]).toHaveLength(0);
  // Times change from the plan on the Recipe (Change times) or Preparation's summary.
  const change=page.locator('[data-change-times]').filter({visible:true}).first();
- await expect(review.or(heading).or(change).first()).toBeVisible();
+ // Home's card opens the feed in Preparation instead when the reload came back on Home (seen twice, 25 Dec 2026): the way
+ // on there is "Update my recipe", and the missed feed is not revived either.
+ const update=page.getByRole('button',{name:'Update my recipe',exact:true}).filter({visible:true}).first();
+ await expect(review.or(heading).or(change).or(update).first()).toBeVisible();
+ if(!(await review.or(heading).or(change).first().isVisible())){
+  await expect(update).toBeEnabled();
+  await expect(feed).toHaveCount(0);
+  await expect.poll(validRecovery).toBe(true);
+  return;
+ }
  if(!(await heading.isVisible())){if(await review.isVisible())await review.tap();else await change.tap();}
  await expect(heading).toBeVisible();
  await expect(feed).toHaveCount(0);

@@ -81,7 +81,8 @@ for(const lang of ['en','fr']){
   await page.goto(url);await card.tap();
   await expect(page.locator('[data-direct-title]:visible').first()).toBeVisible({timeout:20000});
   await page.waitForTimeout(800);
-  await page.goto('about:blank');await page.clock.setSystemTime(new Date(SGT('2026-12-18T17:16')));await page.goto(url);
+  await page.goto('about:blank');await page.clock.setSystemTime(new Date(SGT('2026-12-18T15:16'))); // round 112 (C1): before the take-out, where the question closes (it was 17:16)
+  await page.goto(url);
   await expect(card).toContainText(L('due Thu 8:00pm','prévu jeu. 20h00'),{timeout:20000});
   await page.evaluate(()=>document.fonts.ready);
   const walked=await page.evaluate(async()=>{
@@ -94,6 +95,10 @@ for(const lang of ['en','fr']){
   });
   expect(walked).toBeGreaterThan(100);
   await expect(card).toBeVisible();
+  // Round 112 (C1): out of the fridge, a step no unmixed dough can reach: the question has closed, the card names the step.
+  await page.goto('about:blank');await page.clock.setSystemTime(new Date(SGT('2026-12-18T17:16')));await page.goto(url);
+  await expect(card.locator('[data-home-step]')).toHaveText(L(/out of the fridge/,/^(Maintenant · )?Sorti/),{timeout:20000});
+  {const s=await stored(page);expect(s.execution).toBeFalsy();expect(s.mixExecution).toBeFalsy();}
   expect(errors).toEqual([]);
  });
 }

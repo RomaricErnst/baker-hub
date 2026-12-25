@@ -38,7 +38,7 @@ jobs:
   iphone:
     needs: scope
     runs-on: macos-15
-    timeout-minutes: 85
+    timeout-minutes: 110
     strategy:
       fail-fast: false
       # Round 101 (owner): one macOS runner at a time. Two widths side by side asked for two macOS runners at once and
@@ -82,7 +82,7 @@ jobs:
         run: npm run build
       - name: Run iPhone rendering and interaction checks
         # The curated suite outgrew 50 min (round 95: ~920 of ~965 tests done at 50 min).
-        timeout-minutes: 75
+        timeout-minutes: 100
         run: node .ci-tools/node_modules/@playwright/test/cli.js test --config=playwright.mobile.config.cjs --project=iphone-webkit-${{ matrix.width }}
       - name: Upload screenshots, traces and report
         if: always()

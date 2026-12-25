@@ -21,7 +21,8 @@ import { poolishCoolingAt } from '../utils/poolishCoolingAt';
 import { foldActionLabel } from '../utils/scheduleAvailability';
 import { confidenceKeys, confidenceLine } from '../utils/confidenceAdvice';
 import { type ScheduleResult, formatPlanTime, formatTime, finalProofWindow, sourdoughBulkH, ballTimeOut } from '../utils';
-import { breadCoolingRange, SERVED_WARM_BREADS } from '../utils/servingTime';
+import { HOT_PROOF_KITCHEN_C } from '../utils/ovenPreheat';
+import { breadCooling, breadCoolingRange, SERVED_WARM_BREADS } from '../utils/servingTime';
 import { buildMaestroContext, maestroStepWhen, maestroWhen } from '../utils/maestroContext';
 import { pieceWeightG } from '../utils/doughAllowance';
 import { pieceWeightAnswer } from '../utils/pieceTolerance';
@@ -32,7 +33,7 @@ import { IconPreferment, IconStarter, IconMix, IconBulk, IconCold, IconDivide, I
 import { ovenBackTitle } from '../utils/sharedOven';
 import { starterStepShownTime } from '../utils/sharedStarter';
 import { bulkRiseCheck, bulkRiseCheckLine, singleFeedSign, singleFridgeFeed, waitingBalls, waitingBallsLine, ballsRestAt, ballsRestTitle, BALLS_REST_ID } from '../utils/readinessSigns';
-import { toggleStepCompletion, guideStepSignatures, remapCompletedSteps, clockMark, missedKeyStep, missedMixStep, missedStepQuestion, type ClockStep } from '../utils/guideProgress';
+import { toggleStepCompletion, guideStepSignatures, remapCompletedSteps, clockMark, missedKeyStep, mixClosesAt, openMixQuestion, missedStepQuestion, type ClockStep } from '../utils/guideProgress';
 import { mixingBatchPlan, largeManualDough } from '../utils/mixingBatches';
 import PhaseSummary from './PhaseSummary';
 import { partyPacing, pacingLine, lastPizzaOut } from '../utils/partyPacing';
@@ -44,7 +45,7 @@ import { WOOD_OVEN_FAQ, WOOD_FIRE_GUIDE, WOOD_FIRE_SOURCES } from '../lib/woodOv
 import { formatPrefermentDose, formatYeastDose } from '../utils/prefermentDose';
 import { getBreadProtocol } from '../utils/breadProfiles';
 import { firstBatchFoldMinutes, scheduledFoldMinutes } from '../utils/scheduleFolds';
-import { leanBreadBake, nextLoadMinutes, guideUnitText, guideWeightText, type RoundsTakeOut } from '../utils/leanBreadBake';
+import { leanBreadBake, withoutPreheatMinutes, nextLoadMinutes, guideUnitText, guideWeightText, type RoundsTakeOut } from '../utils/leanBreadBake';
 import { panPizzaGuide, isPanPizzaStyle } from '../utils/panPizza';
 import { needsScaleHelp, yeastSpoonMeasure, DILUTION_BASE_YEAST_G, SCALE_HELP_BELOW_G } from '../utils/yeastMeasure';
 import { prefermentDilution } from '../utils/prefermentDose';
@@ -94,6 +95,8 @@ interface BakeGuideProps extends WaterSettingsProps, CompletionActions {
   /** Times of starter feeds already confirmed (planned and actual): their steps read as done. */
   starterFedTimes?:number[];
   mixingMade?:boolean;
+  /** Round 112 (C4): the mix, or the poolish or biga, was recorded by answering the late question, not by a tick. */
+  mixAnswered?:boolean;prefAnswered?:boolean;
   onMixComplete?:(done:boolean)=>void;
   onPreparationComplete?: (done:boolean)=>void;
   afterSteps?: React.ReactNode;
@@ -1325,7 +1328,7 @@ function AllStepsSheet({ fr, locale, rows, reading, due, dueNow, subtitle, summa
   </div>, document.body);
 }
 
-export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterFeed,jarSteps,jarOut,onStarterFed, onStarterFedAt, onStartNow, onMixDoneAt, onNotYet, arrival, onArrived, onStarterUnfed, starterFedTimes, starterFeedRecords, mixingMade,onMixComplete,preparationMade, onPreparationComplete,
+export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,takeOutNote,sharedOven,sharedStarterFeed,jarSteps,jarOut,onStarterFed, onStarterFedAt, onStartNow, onMixDoneAt, onNotYet, arrival, onArrived, onStarterUnfed, starterFedTimes, starterFeedRecords, mixingMade,onMixComplete,preparationMade, onPreparationComplete,
   onSave,onShare,onRepeat,resultNotes,onResultNotesChange,sessionSaved,onBakedChange,completionEnabled=true,
   schedule, mixerType, styleKey, kitchenTemp, fridgeTemp = 4, measuredWaterTemp, onMeasuredWaterTempChange, waterMethod, onWaterMethodChange, spiralIceConfirmed, onSpiralIceConfirmedChange, mixingBatches, mixerCapacityG, onMixingBatchesChange, waterSource = 'room', onWaterSourceChange, numItems,
   prefermentType, oil, hydration, ovenType, ovenConstruction, prefStartTime, feedTime, starterEvents,
@@ -1888,8 +1891,12 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
   };
   // Final rise: the poke test in plain words, and the preheat as a time that leads to the next section.
   // Round 52 (P2, Edinburgh): one time to start checking, not "every 15–20 min" across a 5 h rest: from the preheat or an
-  // hour before the bake, whichever is first.
-  const pokeFrom = schedule?.bakeStart ? new Date(Math.round(Math.min(schedule.preheatStart ? +schedule.preheatStart : Infinity, +schedule.bakeStart - 3600000) / 900000) * 900000) : null;
+  // hour before the bake, whichever is first. Round 112 (B1): a bread's test starts when its oven goes on, never before
+  // (ready with a cold oven, there was nothing to do with it).
+  const pokeAt = isBread && schedule?.preheatStart ? +schedule.preheatStart : Math.min(schedule?.preheatStart ? +schedule.preheatStart : Infinity, +(schedule?.bakeStart ?? 0) - 3600000);
+  const pokeFrom = schedule?.bakeStart ? new Date(Math.round(pokeAt / 900000) * 900000) : null;
+  // Round 112 (B1): in a hot kitchen a shaped bread can be ready before its oven: what to do with it, one line.
+  const readyEarly: StepItem[] = isBread && kitchenTemp >= HOT_PROOF_KITCHEN_C ? [{ bold: l === 'fr' ? 'Prête plus tôt\u00a0? Remettez-la au frigo jusqu’à ce que le four soit chaud.' : 'Ready early? Back in the fridge until the oven is hot.', note: '' }] : [];
   // Round 65 (P8): a pan pizza rises in its pan, not as balls.
   const pokeWhereFr = isBread ? 'la pâte' : panGuide ? (styleKey === 'pan' ? 'la pâte d’un moule' : 'la pâte d’une plaque') : 'un pâton';
   const pokeWhereEn = isBread ? 'the dough' : panGuide ? 'the dough in one pan' : 'one ball';
@@ -1997,7 +2004,8 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
     return [...timed.filter(([n]) => stepPhaseOf(n) === 'preparation'), ...cooking]
       .map(([n, at]) => { const asks = stepPhaseOf(n) === 'preparation' ? stepKinds.current.get(n)?.asks : undefined;
         const mix = stepPhaseOf(n) === 'preparation' && !!stepKinds.current.get(n)?.mixing;
-        return { step: n, at, phase: stepPhaseOf(n), action: stepRefs.current[n]?.dataset.guideAction === 'true', done: stepIsDone(n), ...(asks ? { asks } : {}), ...(mix ? { mix } : {}) }; });
+        const done = stepIsDone(n), answer = done && ((mix && mixAnswered) || ((asks === 'poolish' || asks === 'biga') && prefAnswered));
+        return { step: n, at, phase: stepPhaseOf(n), action: stepRefs.current[n]?.dataset.guideAction === 'true', done, ...(answer ? { answer } : {}), ...(asks ? { asks } : {}), ...(mix ? { mix } : {}) }; });
   };
   const guideMark = (() => {
     if (!phase || !stepTimesCtx) return null;
@@ -2011,9 +2019,11 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
     // mixed. One mark for the bar and the guide's own Now: they are the same value, and a page saying "Now: Fold 1"
     // under a bar saying "Now: Start Dough" would be two answers. Never a gate: every page stays reachable.
     const folds = (schedule.availabilityActions ?? []).filter(a => a.id.startsWith('fold-'));
-    const unmixed = onMixComplete && !folds.some(f => doneFolds.has(f.id)) ? missedMixStep(clockSteps(), now, undefined, folds.map(f => +f.at)) : null;
-    // Owner, 24 Dec 2026: until the baker answers, no later step is Now, whatever its kind (a fold, the shaping, the oven).
-    if (unmixed && mark.step !== unmixed.step) mark = { step: unmixed.step, kind: 'now', held: true };
+    // Round 112: one question for Home, the bar and the Recipe (`openMixQuestion`): the poolish or biga first when it was
+    // never recorded, then the mix; closed on its own once the dough would be out of the fridge or the oven's time has come.
+    const unmixed = onMixComplete && !folds.some(f => doneFolds.has(f.id)) ? openMixQuestion(clockSteps(), now, { closesAt: mixClosesAt(schedule.availabilityActions), prefRecorded: !!preparationMade || !!prefStarted }) : null;
+    // Owner, 24 Dec 2026: until the baker answers, no fold, fridge-in or shaping before the cold is Now.
+    if (unmixed && mark.step !== unmixed.step.step) mark = { step: unmixed.step.step, kind: 'now', held: true };
     const { step, kind, held } = mark;
     return { step, kind, held, mixAsked: !!unmixed, cooking: stepPhaseOf(step) === 'cooking', started: kind === 'now' || doneSteps.size > 0 || !!mixingMade || !!preparationMade, title: stepRefs.current[step]?.dataset.guideTitle ?? '' };
   })();
@@ -2277,7 +2287,7 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
   // guide knows the folds; the other guide keeps the folds already saved.
   // Round 101 (4): no snapshot of a plan the baker has not accepted (choices edited, recipe not updated).
   const planSnapshot = progressScope && !planUnaccepted && loadedProgressKey === progressKey && stepTimesCtx
-    ? JSON.stringify({ locale: l, steps: clockSteps().map(step => ({ ...step, title: stepRefs.current[step.step]?.dataset.guideTitle ?? '', page: pageTitleOf(pageKeyOf(step.step) || step.step) })),
+    ? JSON.stringify({ locale: l, mixClosesAt: mixClosesAt(schedule.availabilityActions), steps: clockSteps().map(step => ({ ...step, title: stepRefs.current[step.step]?.dataset.guideTitle ?? '', page: pageTitleOf(pageKeyOf(step.step) || step.step) })),
       ...(phase === 'preparation' ? { folds: [...guidePages.flatMap(p => { const f = p.fold ? foldOfPage(p.key) : null; return f ? [{ id: f.id, at: f.at, title: f.title }] : []; }),
         // Round 110 (1.8): the starter-and-salt moment after an early tick, read by Home as a hands-on moment of its own.
         ...(mixAdd ? [{ id: MIX_ADD_ID, at: mixAdd.at, title: mixAdd.title, until: mixAdd.end }] : []),
@@ -2578,7 +2588,7 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
   /** Round 82: the proof before the oven (no take-out) is a wait: its readiness sign (the poke test, the protocol's own
    *  "ready" sentence) moves to the page of the action that ends it, the bake; its set-up stays on the shaping's page. */
   const proofSplit = directOn && !proofTakesOut && !isRye && !bakesFromFridge && !shapedOutAtPreheat;
-  const proofReadyItems: StepItem[] = !proofSplit ? [] : breadProtocol ? profileSteps(breadProtocol.proof[l]) : [finalRisePoke];
+  const proofReadyItems: StepItem[] = !proofSplit ? [] : breadProtocol ? profileSteps(breadProtocol.proof[l]) : [finalRisePoke, ...readyEarly];
   const proofReady = proofReadyItems.length > 0 ? <div data-ready-before data-proof-ready><p style={{ margin: '0 0 6px', fontSize: 15, fontWeight: 700, color: D.char }}>{hasPoachStep ? (l === 'fr' ? 'Avant de pocher\u00a0:' : 'Before poaching:') : l === 'fr' ? 'Avant d’enfourner\u00a0:' : 'Before baking:'}</p><Steps items={proofReadyItems} /></div> : null;
   let stepNum = 0;
   let lastStep = 0;
@@ -3581,7 +3591,7 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
           {hasCold && (() => { const planned = +finalProofWindow(schedule, numItems).start, ticked = tickedAt[String(planned)];
             if (!ticked || planned - ticked < 30 * 60000) return null;
             const early = Math.round((planned - ticked) / 900000) * 900000;
-            const check = Math.round((Math.min(schedule.preheatStart ? +schedule.preheatStart : Infinity, +schedule.bakeStart - 3600000) - early) / 900000) * 900000;
+            const check = Math.round((pokeAt - early) / 900000) * 900000;
             return <p data-out-early style={{margin:'0 0 12px',fontSize:15,color:D.char}}>{l === 'fr' ? `Sortie ${formatPlanDuration(early / 3600000, 'fr')} plus tôt : vérifiez dès ${formatClock(new Date(check), _fmtLocale)}.` : `Out ${formatPlanDuration(early / 3600000, 'en')} early: start checking from ${formatClock(new Date(check), _fmtLocale)}.`}</p>; })()}
           {schedule.fridgeRemovalArranged && schedule.coldRetard2End && <p style={{fontSize:14,color:D.smoke}}>{formatPlanTime(schedule.coldRetard2End, _fmtLocale)} · {l === 'fr' ? 'Sortie du réfrigérateur prévue' : 'Fridge removal arranged'}</p>}
 
@@ -3610,7 +3620,7 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
                 note: l === 'fr' ? 'à température ambiante, jusqu’à ce que la pâte soit souple et aérée' : 'at room temperature, until relaxed and airy' },
               // "After warmup" only when this step really follows a fridge exit.
               // Round 82: in the direct guide the poke test is the bake's readiness sign, on the bake's page.
-              ...(proofSplit ? [] : [finalRisePoke]),
+              ...(proofSplit ? [] : [finalRisePoke, ...readyEarly]),
               finalRisePreheat,
             ]} />}
           </Section>
@@ -3666,8 +3676,9 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
                   // Round 84: forcing a springy dough only for round pizzas (bread is not stretched; the pan step says it);
                   // "go by feel" is the poke instruction; over-proofing is the third response and its answer.
                   ...(!isBread && !panGuide ? [(t.raw('finalProof.pitfalls') as string[])[0]] : []),
-                  // No minute figures here: the only proof duration shown is the planned one.
-                  ...(kitchenTemp >= 26 ? [l === 'fr'
+                  // No minute figures here: the only proof duration shown is the planned one. Round 112: a hot kitchen's
+                  // bread has its own line in the step (`readyEarly`).
+                  ...(kitchenTemp >= 26 && !readyEarly.length ? [l === 'fr'
                     ? `Dans une cuisine à ${displayTemp(kitchenTemp, u, l)}, l’apprêt avance vite : vérifiez la pâte avant la fin de la durée prévue`
                     : `In a kitchen at ${displayTemp(kitchenTemp, u, l)}, the proof moves quickly: check the dough before the planned time is up`] : []),
                 ]} />
@@ -3716,7 +3727,7 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
           ] : [
             { bold: `${formatPlanClock(new Date(ovenBack.at), _fmtLocale)} — take ${ovenBack.after} out and set the oven for this bake`, note: 'the oven and the baking surface are already hot: no second full preheat' },
             { bold: `Bake at ${formatPlanClock(schedule.bakeStart, _fmtLocale)}, once the oven is back at temperature`, note: '' },
-          ]} /> : breadProtocol ? <Steps items={profileSteps(breadProtocol.preheat[l])} /> : leanBake ? <Steps items={ovenSteps(leanBake.preheat[l])} /> : isBread ? (
+          ]} /> : breadProtocol ? <Steps items={profileSteps(breadProtocol.preheat[l])} /> : leanBake ? <Steps items={ovenSteps(schedule.hotPreheatExtraMin ? leanBake.preheat[l].map(withoutPreheatMinutes) : leanBake.preheat[l])} /> : isBread ? (
             // Round 81: the steam oven's "Allow full preheat — 20–30 min" goes when the time line gives the duration.
             <Steps items={ovenSteps((t.raw(
               ovenType === 'dutch_oven' ? 'preheat.dutch.steps' :
@@ -3905,7 +3916,9 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
 
       {isBread && !servedWarm && <StepCard final number={n()} {...sc(false, 'cooking')} icon={<IconBake />} title={breadProtocol?.cooking === 'griddle' ? (l === 'fr' ? 'Garder les pains souples' : 'Keep the breads soft') : (l === 'fr' ? `Laisser refroidir ${breadNoun}` : `Cool ${breadNoun}`)}>
         {breadProtocol ? <Steps items={profileSteps(breadProtocol.cooling[l])} /> : (() => {
-          const range = breadCoolingRange(styleKey, pieceWeight);
+          const range = breadCoolingRange(styleKey, pieceWeight, l === 'fr');
+          // Round 112 (A2): a loaf up to 1 kg has a low end (thick warm slices) and a clean-slice time.
+          const clean = breadCooling(styleKey, pieceWeight)?.clean ?? null;
           return <><Section icon="" title={t('sectionTitles.whatToDo')}><Steps items={[
             {bold:styleKey === 'pain_seigle'
               ? (l === 'fr' ? 'Démoulez le pain s’il est encore dans son moule et posez-le à découvert sur une grille.' : 'Unmould the loaf if it is still in its tin and place it uncovered on a rack.')
@@ -3914,8 +3927,9 @@ export default function BakeGuide({measure,takeOutNote,sharedOven,sharedStarterF
               : (l === 'fr' ? 'Laissez refroidir à découvert sur une grille, sans rien poser dessus.' : 'Leave to cool uncovered on a rack, with nothing on top.'),note:''},
             {bold:isFougasse
               ? (l === 'fr' ? `Comptez environ ${range} avant de servir : la fougasse se mange tiède.` : `Allow about ${range} before serving: fougasse is best warm.`)
+              : clean ? (l === 'fr' ? `Tranches tièdes après 1\u00a0h, plus nettes après ${clean / 60}\u00a0h.` : `Warm slices after 1 h, cleanest after ${clean / 60} h.`)
               : (l === 'fr' ? `Comptez environ ${range} avant de trancher.` : `Allow about ${range} before slicing.`),note:''},
-          ]}/></Section><p style={{marginTop:16,fontSize:15,lineHeight:1.5}}><strong>{l === 'fr' ? 'Prêt quand : ' : 'Ready when: '}</strong>{styleKey === 'pain_seigle' ? (l === 'fr' ? 'Attendez le lendemain pour trancher ; une fois refroidi, emballez-le pour éviter qu’il sèche.' : 'Wait until tomorrow to slice; once cool, wrap it to keep it from drying out.') : isFougasse ? (l === 'fr' ? 'Elle est encore tiède et se détache facilement à la main ; servez-la le jour même.' : 'Still warm and easy to tear by hand; serve it the same day.') : (l === 'fr' ? 'Le dessous du pain n’est plus chaud au toucher. Encore chaud ? Vérifiez dans 30 min.' : 'The loaf no longer feels warm underneath. Still warm? Check again in 30 min.')}</p></>;
+          ]}/></Section><p style={{marginTop:16,fontSize:15,lineHeight:1.5}}><strong>{l === 'fr' ? 'Prêt quand : ' : 'Ready when: '}</strong>{styleKey === 'pain_seigle' ? (l === 'fr' ? 'Attendez le lendemain pour trancher ; une fois refroidi, emballez-le pour éviter qu’il sèche.' : 'Wait until tomorrow to slice; once cool, wrap it to keep it from drying out.') : isFougasse ? (l === 'fr' ? 'Elle est encore tiède et se détache facilement à la main ; servez-la le jour même.' : 'Still warm and easy to tear by hand; serve it the same day.') : clean ? (l === 'fr' ? 'Pour des tranches nettes, le dessous du pain n’est plus chaud au toucher.' : 'For clean slices, the loaf no longer feels warm underneath.') : (l === 'fr' ? 'Le dessous du pain n’est plus chaud au toucher. Encore chaud ? Vérifiez dans 30 min.' : 'The loaf no longer feels warm underneath. Still warm? Check again in 30 min.')}</p></>;
         })()}
         {!breadProtocol && <StepExtras tips={null} faqKey="cool" coachStepId="cool" coachTitle={l === 'fr' ? 'Refroidissement' : 'Cooling'} recipeContext={maestroRecipeContext} styleKey={styleKey} kitchenTemp={kitchenTemp} locale={l} ovenType={ovenType} />}
         {fillingsAction}

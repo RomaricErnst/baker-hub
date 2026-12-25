@@ -217,7 +217,7 @@ test('10: no "shaping and baking are in Preparation" line, no cooling for pitas,
   const { SERVED_WARM_BREADS } = require('../app/utils/servingTime.ts');
   assert.deepEqual([...SERVED_WARM_BREADS], ['pita']);
   const page = read('app/[locale]/page.tsx');
-  assert.match(page, /!\['focaccia','fougasse',\.\.\.SERVED_WARM_BREADS\]\.includes\(styleKey\)/);
+  assert.match(page, /!\['focaccia','fougasse','panuozzo',\.\.\.SERVED_WARM_BREADS\]\.includes\(styleKey\)/); // round 112 (A2): the panuozzo is served warm too
   const guide = read('app/components/BakeGuide.tsx');
   assert.match(guide, /\{isBread && !servedWarm && <StepCard final number=\{n\(\)\}/);
   const picker = read('app/components/StylePicker.tsx');

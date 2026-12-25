@@ -1,5 +1,6 @@
 import {buildSchedule,hasCoherentScheduleShape,withLongerPreheat,type AvailabilityBlock,type PlanLadder,type PlanShape,type ScheduleResult} from '../utils';
 import type {MixerType} from '../data';
+import {withHotProofPreheat} from './ovenPreheat';
 import {planActions,findAvailabilityConflicts,type AvailabilityAction} from './scheduleAvailability';
 export interface ScheduleDraftInput {
   isSourdough?: boolean;
@@ -23,7 +24,13 @@ export type DraftBuildCache = Map<string, ScheduleResult>;
 const blocksKeys = new WeakMap<AvailabilityBlock[], string>();
 function blocksKey(blocks:AvailabilityBlock[]){let k=blocksKeys.get(blocks);if(k===undefined){k=JSON.stringify(blocks.map(b=>[+b.from,+b.to,b.label,b.coveredActions??null]));blocksKeys.set(blocks,k);}return k;}
 /** Read-only preview using the production schedule builder and action-duration checks. */
-export function assessScheduleDraft(input:ScheduleDraftInput,cache?:DraftBuildCache):{schedule:ScheduleResult|null; valid:boolean; reason:'date'|'range'|'method'|'busy'|'timing'|null; conflict?:AvailabilityAction} {
+export function assessScheduleDraft(input:ScheduleDraftInput,cache?:DraftBuildCache):DraftAssessment {
+  // Round 112 (B2): the hot kitchen's earlier preheat is put on the plan once it is judged, so no judgement reads it.
+  const found=assessDraft(input,cache);
+  return found.schedule?{...found,schedule:withHotProofPreheat(found.schedule,input.styleKey,input.kitchenTemp,input.blocks)}:found;
+}
+interface DraftAssessment {schedule:ScheduleResult|null; valid:boolean; reason:'date'|'range'|'method'|'busy'|'timing'|null; conflict?:AvailabilityAction}
+function assessDraft(input:ScheduleDraftInput,cache?:DraftBuildCache):DraftAssessment {
   const {start,bake,from,to,extraActions=[],now=Date.now()}=input;
   if(![+start,+bake].every(Number.isFinite)||(input.completedMixAt===undefined&&+start<=now)||+bake<=+start)return {schedule:null,valid:false,reason:'date'};
   const build=()=>withLongerPreheat(buildSchedule(start,bake,input.blocks,input.kitchenTemp,input.preheatMin,input.mixerType,input.styleKey,input.numItems,input.mixingBatches,input.isSourdough,input.starterFactor??1,input.exitLeadMin,input.planLadder),bake,input.preheatExtraMin??0,input.blocks);

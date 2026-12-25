@@ -36,6 +36,13 @@ export interface BakeExecution {
   stated?: boolean;
   /** Round 104: "I'm starting now" for a direct dough: the mix has begun, it is not finished (`mixStartedOnly`). */
   started?: boolean;
+  /** Round 112 (C4): recorded by answering the late question (`lateAnswer`), not by ticking along. */
+  answer?: boolean;
+}
+/** Round 112 (C4): a first record made more than 15 minutes after the step's planned time answers Home's question; a later
+ *  change of its time keeps what it was. A start ("Start now") is not an answer: its tick comes after. */
+export function lateAnswer(previous: { answer?: boolean } | null | undefined, plannedAt: number, now: number, started = false): { answer?: true } {
+  return (previous ? previous.answer : !started && now - plannedAt > RECORDED_ON_PLAN_MS) ? { answer: true } : {};
 }
 /** Round 104: a mix the baker said they are starting is under way, not done, for the mix's own length; a tick ends it
  * sooner (the page clears `started`). After that length the record reads as any recorded mix. */
@@ -230,7 +237,9 @@ export interface MixExecution {actualAt:number;recordedAt:number;recipe:RecipeRe
  /** The baker gave this time; a tap ("Step done", "Yes, at …") is the plan's time and shows none (18 Nov 2026 retention round 4). */
  stated?:boolean;
  /** Round 104: started, not finished (`mixStartedOnly`). */
- started?:boolean}
+ started?:boolean;
+ /** Round 112 (C4): recorded by answering the late question (`lateAnswer`). */
+ answer?:boolean}
 export function normalizeMixExecution(value:unknown):MixExecution|undefined {
  if(!value||typeof value!=='object')return undefined;
  const v=value as MixExecution;

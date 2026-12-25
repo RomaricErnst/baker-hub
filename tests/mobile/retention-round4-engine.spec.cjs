@@ -82,7 +82,8 @@ test.describe('Thomas',()=>{
   await expect(sheet).toContainText('Les baguettes occupent le four de 9h15 à 10h45.');
   await expect(sheet).not.toContainText('pendant la nuit'); // round 31, A2
   // Round 72 (9): the later bake says when the loaf can be sliced.
-  await expect(sheet.getByRole('button',{name:/^Cuire 11h30 · tranches ~15h15$/})).toBeVisible();
+  // Round 112 (A2): from the low end of its cooling (45 min in the oven, then 1 h), not the long end.
+  await expect(sheet.getByRole('button',{name:/^Cuire 11h30 · tranches ~13h15$/})).toBeVisible();
   await sheet.getByRole('button',{name:/^Garder .*9h15/}).tap();
   await expect.poll(async()=>(await stored(page))?.recipeGenerated??false,{timeout:20000}).toBe(true);
   expect((await stored(page)).eatTime).toBe(Z('2026-11-22T08:15'));

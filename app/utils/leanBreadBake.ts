@@ -85,6 +85,16 @@ export function guideUnitText(text: string, units: UnitSystem, locale = 'en', fr
   return guideWeightText(ovenTempText(text, units, fromC), units, locale);
 }
 
+/** Round 112 (B2): one preheat value. When the plan turns the oven on an hour before the bake (hot kitchen), the oven's
+ *  own "allow 30 min" beside "1 h" would read as a second figure: the minutes go, the reason stays. */
+export function withoutPreheatMinutes(step: GuideStep): GuideStep {
+  const note = step.note
+    .replace(/^(?:allow|comptez) 30 min(?: of preheating| de préchauffage)?(?:\s*;\s*|$)/, '')
+    .replace(/^20(?:–| à )30 min$/, '')
+    .replace(/for the 30 min of preheating/, 'while the oven heats').replace(/pendant les 30 min de chauffe/, 'pendant la chauffe');
+  return { ...step, bold: step.bold.replace(/ (?:for|pendant) 45 min$/, ''), note };
+}
+
 /** Preheat for the lean breads: a heavy tray needs 30 min at 230–250 °C; a stone,
  * steel or cast-iron pot needs 45 min to heat through. Other breads keep the
  * oven's own figure. */

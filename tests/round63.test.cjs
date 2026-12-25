@@ -161,10 +161,11 @@ test('7 · small: no-knead names its folds, alike names told apart, the ice coun
 test('8 · bread: into the oven, and when it can be sliced',()=>{
   a.equal(ST.breadSliceMinutes('pita',90),null); // served warm
   const m=ST.breadSliceMinutes('pain_campagne',900);
-  a.ok(m>=180+30&&m<=180+70,String(m)); // the bake, then 2–3 h to cool (a 900 g loaf)
+  a.equal(m,50+60); // round 112 (A2): the bake, then the low end of the cooling (1 h, The Perfect Loaf), not its long end
   a.equal(ST.breadSliceMinutes('pain_seigle',900)>=1440,true); // rye waits until the next day
-  a.equal(ST.breadReadyLine('11:00am','2:00pm',false),'Into the oven 11:00am · ready to slice about 2:00pm');
-  a.equal(ST.breadReadyLine('11h00','14h00',true),'Au four à 11h00 · prêt à trancher vers 14h00');
+  // Round 112 (A1): the line says in the oven, out, and from when it can be cut (round112.test has every kind).
+  a.equal(ST.breadLine('11:00am','11:50am','warm','12:50pm',false)[0].join(' · '),'In the oven 11:00am · out 11:50am · warm slices from 12:50pm');
+  a.equal(ST.breadLine('11h00','11h50','warm','12h50',true)[0].join(' · '),'Au four à 11h00 · sortie à 11h50 · tranches tièdes dès 12h50');
   a.match(page,/data-bread-ready/);
 });
 

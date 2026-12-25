@@ -11154,7 +11154,7 @@ function FermentedSchedulePicker({ onPlanSearchingChange, starterLocationAnswere
         // Derived hands-on actions stay visible, using the protocol's canonical times.
         for(const action of schedule?.availabilityActions ?? []) {
           if(action.id === 'mix' || action.id === 'bake' || +action.at < +pendingStart || +action.at > +pendingEatTime) continue;
-          rows.push({id:`dough:${action.id}`,at:+action.at,endAt:action.id==='preheat'?+action.at+(preheatMin+preheatExtraMin)*60000:action.end ? +action.end : undefined,
+          rows.push({id:`dough:${action.id}`,at:+action.at,endAt:action.id==='preheat'?+action.at+(preheatMin+preheatExtraMin+(schedule?.hotPreheatExtraMin??0))*60000:action.end ? +action.end : undefined,
             name:(foldActionLabel(action.id,locale,mixingBatches) ?? (conflictNames[action.id] ?? ['Étape','Step'])[isFr?0:1]),timeText:fmtCardDT(action.at,isFr),
             waitLabel:action.id==='cold-in'||action.id==='cold-in-2'?(isFr?'Fermentation au réfrigérateur':'Fermentation in the fridge'):action.id==='preheat'?(isFr?'Préchauffage du four':'Oven preheating'):action.id==='mix-finish'||action.id==='cold-out-2'?(isFr?'Levée à température ambiante':'Rise at room temperature'):action.id==='mix'?(isFr?'Repos de la pâte':'Dough rest'):undefined,
             marker:action.id.startsWith('cold')?'cold':'step',color:action.id.startsWith('cold')?'#5B87AD':'#3D5A30',editable:false,
@@ -11230,7 +11230,7 @@ function FermentedSchedulePicker({ onPlanSearchingChange, starterLocationAnswere
         const previewRows=rows.filter(row=>(row.id!=='pref-in'||!!preview?.input.prefCooldownHours)&&(row.id!=='pref-out'||!!preview?.input.prefWarmupHours)).filter(row=>!row.id.startsWith('dough:')||!preview?.schedule||preview.schedule.availabilityActions?.some(a=>`dough:${a.id}`===row.id)).map(row=>{
           const action=preview?.schedule?.availabilityActions?.find(a=>`dough:${a.id}`===row.id||a.id===row.id);
           const at=row.id==='pref'?+draftMix-draftPrefOffset*3600000:row.id==='pref-out'?+draftMix-(preview?.input.prefWarmupHours??0)*3600000:row.id==='pref-in'?+draftMix-(preview?.input.prefCooldownHours??0)*3600000:row.id==='ready'?+draftBake+readyOffset*60000:action?+action.at:row.at;
-          return preview?.schedule?{...row,at,originalAt:at!==row.at?row.at:undefined,endAt:action?(action.id==='preheat'?+action.at+(preheatMin+preheatExtraMin)*60000:action.end?+action.end:undefined):row.endAt,note:undefined,timeText:fmtCardDT(new Date(at),isFr)}:row;
+          return preview?.schedule?{...row,at,originalAt:at!==row.at?row.at:undefined,endAt:action?(action.id==='preheat'?+action.at+(preheatMin+preheatExtraMin+(preview.schedule.hotPreheatExtraMin??0))*60000:action.end?+action.end:undefined):row.endAt,note:undefined,timeText:fmtCardDT(new Date(at),isFr)}:row;
         }).sort((a,b)=>a.at-b.at);
         const conditioning=preview&&hasPrefActive?prefermentConditioningAction(preview.input,draftMix):undefined;
         if(conditioning&&!previewRows.some(r=>r.id===(conditioning.id==='preferment-cold-in'?'pref-in':'pref-out'))){
@@ -11239,7 +11239,7 @@ function FermentedSchedulePicker({ onPlanSearchingChange, starterLocationAnswere
         // A new candidate may introduce or remove a cold phase: display its full action set.
         for(const action of preview?.schedule?.availabilityActions??[]) {
           if(action.id==='mix'||action.id==='bake'||action.id==='preferment-cold-in'||previewRows.some(row=>row.id===`dough:${action.id}`))continue;
-          previewRows.push({id:`dough:${action.id}`,at:+action.at,endAt:action.id==='preheat'?+action.at+(preheatMin+preheatExtraMin)*60000:action.end?+action.end:undefined,name:(foldActionLabel(action.id,locale,mixingBatches) ?? (conflictNames[action.id]??['Étape','Step'])[isFr?0:1]),timeText:fmtCardDT(action.at,isFr),marker:action.id.startsWith('cold')?'cold':'step',color:action.id.startsWith('cold')?'#5B87AD':'#3D5A30',editable:false,waitLabel:action.id==='cold-in'||action.id==='cold-in-2'?(isFr?'Fermentation au réfrigérateur':'Fermentation in the fridge'):undefined});
+          previewRows.push({id:`dough:${action.id}`,at:+action.at,endAt:action.id==='preheat'?+action.at+(preheatMin+preheatExtraMin+(preview?.schedule?.hotPreheatExtraMin??0))*60000:action.end?+action.end:undefined,name:(foldActionLabel(action.id,locale,mixingBatches) ?? (conflictNames[action.id]??['Étape','Step'])[isFr?0:1]),timeText:fmtCardDT(action.at,isFr),marker:action.id.startsWith('cold')?'cold':'step',color:action.id.startsWith('cold')?'#5B87AD':'#3D5A30',editable:false,waitLabel:action.id==='cold-in'||action.id==='cold-in-2'?(isFr?'Fermentation au réfrigérateur':'Fermentation in the fridge'):undefined});
         }
         previewRows.sort((a,b)=>a.at-b.at);
         // "14 h 20", not "14.3 h".

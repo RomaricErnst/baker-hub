@@ -158,7 +158,7 @@ test('1: set-up to the action that starts the wait, readiness to the action that
   a.equal((c.match(/\.\.\.\(riseSetupOnMix \? \[\] : riseSetupItems\)/g)||[]).length,2);
   a.match(c,/isRye \? \(riseSetupOnMix \? null : <Steps items=\{riseSetupItems\} \/>\)/);
   // A proof before the oven: its readiness sign (poke test, the protocol's sentence) is on the bake's page.
-  a.match(c,/\.\.\.\(proofSplit \? \[\] : \[finalRisePoke\]\)/);
+  a.match(c,/\.\.\.\(proofSplit \? \[\] : \[finalRisePoke, \.\.\.readyEarly\]\)/); // round 112 (B1): the hot kitchen's "Ready early?" line follows it
   a.match(c,/\.\.\.\(proofSplit \? \[\] : profileSteps\(breadProtocol\.proof\[l\]\)\)/);
   a.match(c,/const proofReady = proofReadyItems\.length > 0 \? <div data-ready-before data-proof-ready>/);
   a.match(c,/\{!hasPoachStep && proofReady\}/);

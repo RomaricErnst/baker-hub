@@ -48,9 +48,9 @@ test('cooling ranges distinguish small breads, loaves and rye',()=>{
  const {breadCoolingRange}=require('../app/components/BakeGuide.tsx');
  assert.equal(breadCoolingRange('baguette',250),'20–30 min');
  assert.equal(breadCoolingRange('fougasse',400),'10–15 min');
- assert.equal(breadCoolingRange('pain_campagne',800),'2–3 h');
+ assert.equal(breadCoolingRange('pain_campagne',800),'1–3 h'); // round 112 (A2): from the low end, 1 h (The Perfect Loaf)
  assert.equal(breadCoolingRange('pain_campagne',1400),'3–4 h');
- assert.equal(breadCoolingRange('pain_seigle',800),'12–24 h');
+ assert.equal(breadCoolingRange('pain_seigle',800),'24 h');
 });
 
 test('spiral mixing groups both visual cues and keeps secondary guidance behind help',()=>{
