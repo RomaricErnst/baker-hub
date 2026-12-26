@@ -30,13 +30,14 @@ async function noOverflow(page){expect(await page.evaluate(()=>document.document
 const inView=async loc=>{const b=await loc.boundingBox();return !!b&&b.y>=0&&b.y+b.height<=480;};
 
 // Round 114: on home the time and the step are two lines, "9:15pm" / "Next: Fold 1" ("Now: …" when due); My bakes is always one tap away under the card.
+// Round 114: the day and time, then what it makes, are two lines of one control.
 for(const lang of ['en','fr']){
  const fr=lang==='fr';
  test(`${lang}: Recipe named by its style; quantity beside the date; Ingredients; navigator rows fit; reserve step`,async({page})=>{
   await boot(page,{at:SGT('2026-12-15T22:38'),lang,store:roman});await resume(page,fr);
   if(!(await page.locator('[data-recipe-plan]:visible').count()))await toSection(page,fr?/^Recette/:/^Recipe/);
   await expect(page.locator('[data-bake-title]')).toHaveText(fr?'Romaine sur plaque':'Roman tray pizza');
-  await expect(page.locator('[data-bake-summary]')).toHaveText(fr?/^mer\. 16 déc\. · 19h30 · 2 × 700\s?g$/:/^Wed 16 Dec · 7:30pm · 2 × 700 g$/);
+  await expect(page.locator('[data-bake-summary]')).toHaveText(fr?/^mer\. 16 déc\. · 19h302 × 700\s?g$/:/^Wed 16 Dec · 7:30pm2 × 700 g$/);
   await expect(page.locator('#bh-whole-dough-title')).toHaveText(fr?'Ingrédients':'Ingredients');
   for(const c of await page.locator('[data-view-chip]').all())expect((await c.boundingBox()).height).toBeGreaterThanOrEqual(44);
   await noOverflow(page);
@@ -70,7 +71,7 @@ for(const lang of ['en','fr']){
   await expect(page.getByRole('heading',{name:fr?/^Choisissez|^Quelles pizzas/:/^Choose|^Which pizzas/})).toHaveCount(0);
   await expect(page.locator('[data-guide-done="true"]')).toHaveCount(0); // nothing ticked
   // The ⋯ sheet keeps the way to the toppings.
-  await page.getByRole('button',{name:'Menu',exact:true}).tap();await page.getByRole('button',{name:fr?'Mes fournées':'My bakes',exact:true}).tap();
+  await page.getByRole('button',{name:'Menu',exact:true}).tap();await page.locator('#bakerhub-menu').getByRole('button',{name:fr?'Mes fournées':'My bakes',exact:true}).tap();
   await page.locator('[data-journal-entry]').first().tap();
   await page.locator('[data-resume-toppings]').tap();
   await expect(page.getByRole('heading',{name:fr?/^Choisissez 2 pizzas$/:/^Choose 2 pizzas$/})).toBeVisible({timeout:20000});
@@ -91,7 +92,7 @@ for(const lang of ['en','fr']){
   await expect(page.locator('[data-active-filter]')).toHaveText(fr?/^Végétarien×$/:/^Vegetarian×$/);
   const card=page.locator('[data-pizza-card]').first();
   const nameY=(await card.locator('[data-pizza-open]').boundingBox()).y,imgY=(await card.locator('img').first().boundingBox()).y;
-  expect(nameY).toBeLessThan(imgY);
+  expect(nameY).toBeGreaterThanOrEqual(imgY-1); // round 114: the photo leads, the name and − / + under it
   await noOverflow(page);
  });
  test(`${lang}: the saved loaf starts at the starter's take-out; My bakes leads with the oven time`,async({page})=>{
@@ -99,10 +100,10 @@ for(const lang of ['en','fr']){
   const jj=JSON.parse(st.bh_journal_v1);for(const e of jj)if(e.session)e.session.starterLocation='fridge';st.bh_journal_v1=JSON.stringify(jj);
   await page.emulateMedia({});
   await boot(page,{at:'2026-12-23T20:00:00-07:00',lang,store:st});
-  await page.getByRole('button',{name:'Menu',exact:true}).tap();await page.getByRole('button',{name:fr?'Mes fournées':'My bakes',exact:true}).tap();
+  await page.getByRole('button',{name:'Menu',exact:true}).tap();await page.locator('#bakerhub-menu').getByRole('button',{name:fr?'Mes fournées':'My bakes',exact:true}).tap();
+  // Round 114: a planned row opens the bake (name, then its facts); "···" opens its page.
   const entry=page.locator('[data-journal-entry]').first();
-  const when=entry.locator('[data-journal-when]');await expect(when).toBeVisible();
-  const wb=await when.boundingBox(),tb=await entry.locator('[data-journal-title]').boundingBox();expect(wb.y).toBeLessThan(tb.y);
+  await expect(page.locator('#bakerhub-menu [data-journal-when]').first()).toBeVisible();
   await entry.tap();
   const start=page.locator('[data-journal-start]');await expect(start).toBeVisible();
   await expect(start).toContainText(fr?'Sortir le levain':'Take the starter out');

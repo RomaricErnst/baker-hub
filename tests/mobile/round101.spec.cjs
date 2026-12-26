@@ -237,7 +237,7 @@ for(const [lang,locale] of LANGS) test.describe(lang,()=>{
     await page.evaluate(()=>{const p=JSON.parse(localStorage.getItem('bh_profile_v1'));localStorage.setItem('bh_profile_v1',JSON.stringify({...p,ovenTypePizza:'pizza_oven'}));});
     const later=await reopen(page,SGT('2026-12-26T10:00'),lang);
     await later.getByRole('button',{name:'Menu',exact:true}).tap();
-    await later.getByRole('button',{name:fr?'Mes fournées':'My bakes',exact:true}).tap();
+    await later.locator('#bakerhub-menu').getByRole('button',{name:fr?'Mes fournées':'My bakes',exact:true}).tap();
     await later.locator('#bakerhub-menu [data-journal-entry]').first().tap();
     await later.getByRole('dialog',{name:fr?'Fournée du journal':'Bake journal entry'}).getByRole('button',{name:fr?/^Refaire la semaine suivante/:/^Bake again next week/}).tap();
     await expect(later.getByLabel(fr?'Nombre de pizzas':'Number of pizzas',{exact:true})).toBeVisible();
@@ -306,7 +306,7 @@ for(const [lang,locale] of LANGS) test.describe(lang,()=>{
     await old.addInitScript(([st])=>{if(sessionStorage.getItem('seeded2'))return;sessionStorage.setItem('seeded2','1');localStorage.clear();for(const [k,v] of Object.entries(st))localStorage.setItem(k,v);},[store]);
     await old.goto(fr?'/fr':'/');
     await old.getByRole('button',{name:'Menu',exact:true}).tap();
-    await old.getByRole('button',{name:fr?'Mes fournées':'My bakes',exact:true}).tap();
+    await old.locator('#bakerhub-menu').getByRole('button',{name:fr?'Mes fournées':'My bakes',exact:true}).tap();
     await old.locator('#bakerhub-menu [data-journal-entry]').first().tap();
     const oldSheet=old.getByRole('dialog',{name:fr?'Fournée du journal':'Bake journal entry'});
     await expect(oldSheet.getByRole('textbox',{name:fr?'Mes notes pour la prochaine fois':'Notes for next time',exact:true})).toHaveValue(two.join('\n'));

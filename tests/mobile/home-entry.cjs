@@ -30,7 +30,7 @@ exports.openBakeFromHome = async (page, id, fr, timeout = 20000) => {
   await own.or(any).first().waitFor({ timeout });
   if (await own.count()) { await own.first().tap(); return; }
   await page.getByRole('button', { name: 'Menu', exact: true }).tap();
-  await page.getByRole('button', { name: fr ? 'Mes fournées' : 'My bakes', exact: true }).tap();
+  await page.locator('#bakerhub-menu').getByRole('button',{name:fr ? 'Mes fournées' : 'My bakes',exact:true}).tap();
   await page.locator(`#bakerhub-menu [data-journal-entry="${id}"]`).tap();
   await page.getByRole('dialog').getByRole('button', { name: fr ? 'Ouvrir ma fournée' : 'Open my bake', exact: true }).tap();
 };

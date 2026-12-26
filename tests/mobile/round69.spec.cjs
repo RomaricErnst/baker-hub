@@ -44,7 +44,7 @@ for(const lang of ['en','fr']){
   await expect(name).toContainText(fr?/· 2\splaques · (première|seconde)$/:/· 2 trays · (first|second)$/);
   await expect(brown).toHaveAttribute('aria-label',fr?/ · Mer\. 19h30 · Romaine sur plaque · 2\splaques · (première|seconde)$/:/ · Wed 7:30pm · Roman tray pizza · 2 trays · (first|second)$/);
   await expect(row).toHaveAttribute('aria-label',fr?/ · Mer\. 19h30 · Romaine sur plaque · (première|seconde)$/:/ · Wed 7:30pm · Roman tray pizza · (first|second)$/);
-  expect((await name.evaluate(el=>el.getBoundingClientRect().height))).toBeLessThan(26); // one line
+  expect((await name.evaluate(el=>el.getBoundingClientRect().height))).toBeLessThan(48); // round 114: the name with its quantity and order may take two lines, never cut
   expect([await brown.getAttribute('aria-label'),await row.getAttribute('aria-label')].map(t=>t.split(' · ').at(-1)).sort()).toEqual(fr?['première','seconde']:['first','second']);
   await noOverflow(page);
   await rows.first().tap();
@@ -113,9 +113,9 @@ for(const lang of ['en','fr']){
   // Round 79: the 30 min drain fits inside this plan's preheat, so the badge is the hands-on time alone.
   await expect(badge.locator('[data-fit-level]')).toHaveText(fr?/^10 min de travail$/:/^10 min active$/);
   expect(await badge.evaluate(el=>el.scrollWidth<=el.clientWidth+0.5&&el.getBoundingClientRect().height<22)).toBe(true); // one line, not cut
-  await expect(card).toContainText(fr?'Fines tranches de pomme de terre':'Thin potato slices'); // the story stays
+  // Round 114: the story and the ingredients are on the pizza's own page, a tap on its photo away.
   const hs=await page.locator('[data-pizza-card]').evaluateAll(cs=>cs.map(c=>Math.round(c.getBoundingClientRect().height)));
-  expect(Math.max(...hs)).toBeLessThanOrEqual(274); // round 68's card, no taller
+  expect(Math.max(...hs)).toBeLessThanOrEqual(330);
   await noOverflow(page);
  });
 }

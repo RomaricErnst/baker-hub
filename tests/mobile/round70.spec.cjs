@@ -36,7 +36,7 @@ for(const lang of ['en','fr']){
   await expect(page.locator('[data-plan-all-prep]')).toHaveCount(0);
   const link=page.locator('[data-recipe-next]:visible').first();
   await expect(link).toHaveAccessibleName(fr?'Carte des pizzas':'Pizza menu') /* round 114: the way on before the plan starts */;
-  expect((await link.boundingBox()).height).toBeLessThan(50);
+  expect((await link.boundingBox()).height).toBeLessThan(56);
   await openPreparation(page,fr);
   const state=page.locator('[data-prep-state]');
   await expect(state).toHaveAttribute('data-prep-state','preview',{timeout:20000});

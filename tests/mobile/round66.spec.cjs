@@ -77,7 +77,7 @@ test('fr: the shared feed in French',async({page})=>{
  const row=page.locator('[data-live-bake][aria-label*="Pizza au levain"]').first();
  await expect(row.or(page.locator('[data-home-more]')).first()).toBeVisible({timeout:60000});
  if(await row.count())await row.tap();
- else{await page.getByRole('button',{name:'Menu',exact:true}).tap();await page.getByRole('button',{name:'Mes fournées',exact:true}).tap();await page.getByRole('button',{name:/pizza au levain/i}).first().tap();await page.getByRole('dialog').getByRole('button',{name:'Ouvrir ma fournée',exact:true}).tap();}
+ else{await page.getByRole('button',{name:'Menu',exact:true}).tap();await page.locator('#bakerhub-menu').getByRole('button',{name:'Mes fournées',exact:true}).tap();await page.getByRole('button',{name:/pizza au levain/i}).first().tap();await page.getByRole('dialog').getByRole('button',{name:'Ouvrir ma fournée',exact:true}).tap();}
  // Round 68 (02): a home row opens its step in Preparation; the starter card is on the Recipe.
  await page.locator('.bh-bake-navigator-trigger').first().tap();await page.getByRole('dialog').getByRole('button',{name:/^Recette/}).first().tap();
  const card=await starterCard(page);

@@ -48,7 +48,7 @@ async function openMyBakes(page,fr){
   if(await auto.count())await auto.getByRole('button',{name:fr?'Fermer':'Close',exact:true}).tap();
   try{await page.getByRole('button',{name:'Menu',exact:true}).tap({timeout:5000});break;}catch(e){if(i>=5)throw e;}
  }
- await page.getByRole('button',{name:fr?'Mes fournées':'My bakes',exact:true}).tap();
+ await page.locator('#bakerhub-menu').getByRole('button',{name:fr?'Mes fournées':'My bakes',exact:true}).tap();
 }
 
 for(const lang of ['en','fr'])test(`${lang}: journal entry without signing in — rate, note, reload, delete`,async({page})=>{

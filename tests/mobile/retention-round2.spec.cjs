@@ -195,7 +195,7 @@ test.describe('two bakes',()=>{
   await expect(bulk).toHaveAttribute('data-guide-done','true');
   const openBake=async name=>{
    await page.getByRole('button',{name:'Menu',exact:true}).tap();
-   await page.getByRole('button',{name:'Mes fournées',exact:true}).tap();
+   await page.locator('#bakerhub-menu').getByRole('button',{name:'Mes fournées',exact:true}).tap();
    await page.locator(`#bakerhub-menu [data-journal-entry="${name}"]`).tap();
    await page.getByRole('dialog').getByRole('button',{name:'Ouvrir ma fournée',exact:true}).tap();
   };

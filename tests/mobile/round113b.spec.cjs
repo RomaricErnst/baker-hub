@@ -175,7 +175,7 @@ for(const lang of ['en','fr']){
   await page.goto(url);
   const own=page.locator('[data-live-bake="pizza"]').first();
   if(await own.waitFor({timeout:4000}).then(()=>true,()=>false))await own.tap();
-  else{await page.getByRole('button',{name:'Menu',exact:true}).tap();await page.getByRole('button',{name:L('My bakes','Mes fournées'),exact:true}).tap();await page.locator('#bakerhub-menu [data-journal-entry="pizza"]').tap();await page.getByRole('dialog').getByRole('button',{name:L('Open my bake','Ouvrir ma fournée'),exact:true}).tap();}
+  else{await page.getByRole('button',{name:'Menu',exact:true}).tap();await page.locator('#bakerhub-menu').getByRole('button',{name:L('My bakes','Mes fournées'),exact:true}).tap();await page.locator('#bakerhub-menu [data-journal-entry="pizza"]').tap();await page.getByRole('dialog').getByRole('button',{name:L('Open my bake','Ouvrir ma fournée'),exact:true}).tap();}
   await expect(page.locator('.bh-bake-navigator-trigger').first()).toBeVisible({timeout:20000});
   await expect.poll(()=>page.evaluate(()=>localStorage.getItem('bh_journal_current_v1'))).toBe('pizza');
   await page.waitForTimeout(800);
