@@ -337,7 +337,7 @@ for(const [lang,locale] of LANGS) test.describe(`${lang} starter`,()=>{
     // (Which step the guide opens on is round 102's; the take-out is the page before the feed.)
     if(!takeOut.test(await open1.getAttribute('data-guide-title')??''))await page.locator('[data-step-prev]:visible').tap();
     await expect(open1).toHaveAttribute('data-guide-title',takeOut,{timeout:20000});
-    await page.getByRole('checkbox',{name:fr?'Étape faite':'Step done',exact:true}).check();
+    await page.getByRole('checkbox',{name:fr?'Étape faite':'Step done',exact:true}).click(); // round 114: once done it reads "Done · Undo"
     await expect(open1).toHaveAttribute('data-guide-done','true');
     await page.waitForTimeout(800);
     // Five minutes after the feed's time the take-out has left the list. Its tick goes with it.

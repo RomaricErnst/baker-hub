@@ -138,8 +138,8 @@ for(const [lang,locale] of LANGS) test.describe(lang,()=>{
     await expect(page.locator('[data-cooking-guide]:visible')).toHaveText(fr?'‹ Guide de cuisson':'‹ Cooking guide');
     await expect(page.locator('[data-cards-prepare]:visible')).toBeVisible();
     await expect(page.getByText(/Quelle pizza part|Which pizza goes next/)).toHaveCount(0);
-    // The bar names the section (12): never the next day's kneading on the cooking cards.
-    await expect(page.locator('.bh-bake-navigator-trigger').first()).not.toContainText(/Ensuite|Next:/);
+    // Round 114: one line under the section, the same on every page: when the plan starts.
+    await expect(page.locator('[data-navigator-bake]').first()).toHaveText(fr?/^Début jeu\. 17h30$/:/^Starts Thu 5:30pm$/);
     const grid=page.locator('[data-pizza-card]:visible');
     await expect(grid).toHaveCount(4);
     const boxes=await Promise.all([0,1,2,3].map(i=>grid.nth(i).boundingBox()));

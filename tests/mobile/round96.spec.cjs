@@ -68,19 +68,19 @@ for(const [lang,locale] of LANGS) test.describe(lang,()=>{
     const w=info.project.name.replace(/\D/g,'');
     await country(page,LABEL.uk[fr?1:0]);
     const [tomUk,mozUk]=NAMES[lang].uk;
-    const moz=page.locator(`button.bh-shopping-check[aria-label="${mozUk}"]`);
+    const moz=page.locator(`button.bh-shopping-check[aria-label="${mozUk}"]:visible`);
     await expect(moz).toBeVisible();
     // Tick the mozzarella and read its amount; switching the country keeps both.
     await moz.tap();await expect(moz).toHaveAttribute('aria-checked','true');
-    const amount=async name=>(await page.locator(`button.bh-shopping-check[aria-label="${name}"]`).locator('xpath=following-sibling::div[1]/div[1]/span[2]').innerText()).replace(/\s+/g,' ');
+    const amount=async name=>(await page.locator(`button.bh-shopping-check[aria-label="${name}"]:visible`).locator('xpath=following-sibling::span[@data-shop-buy]').innerText()).replace(/\s+/g,' ');
     const mozAmount=await amount(mozUk),tomAmount=await amount(tomUk);
     for(const place of ['us','uk','france','singapore']){
       await country(page,LABEL[place][fr?1:0]);
       const [tom,mo,yeast]=NAMES[lang][place];
-      await expect(page.locator(`button.bh-shopping-check[aria-label="${tom}"]`)).toBeVisible();
-      await expect(page.locator(`button.bh-shopping-check[aria-label="${mo}"]`)).toHaveAttribute('aria-checked','true');
+      await expect(page.locator(`button.bh-shopping-check[aria-label="${tom}"]:visible`)).toBeVisible();
+      await expect(page.locator(`button.bh-shopping-check[aria-label="${mo}"]:visible`)).toHaveAttribute('aria-checked','true');
       expect(await amount(mo)).toBe(mozAmount);expect(await amount(tom)).toBe(tomAmount);
-      await expect(page.locator(`button.bh-shopping-check[aria-label="${yeast}"]`)).toBeVisible();
+      await expect(page.locator(`button.bh-shopping-check[aria-label="${yeast}"]:visible`)).toBeVisible();
       if(SHOTS)await page.screenshot({path:`${SHOTS}/basket-${place}-${lang}-${w}.png`,fullPage:true});
     }
   });

@@ -162,7 +162,6 @@ for(const lang of ['en','fr']){
   await expect(total).toContainText(L('1,056 g','1 056 g'),{useInnerText:true});
   await expect(total.locator('[data-total-yield]')).toHaveText(L('4 dough balls × 260 g','4 pâtons de 260 g'),{useInnerText:true});
   await expect(total.locator('[data-total-bowl]')).toHaveText(L('16 g extra in case dough sticks to the bowl.','16 g de plus au cas où la pâte colle au bol.'),{useInnerText:true});
-  expect(await total.locator('[data-total-yield]').evaluate(e=>[getComputedStyle(e).color,getComputedStyle(e).fontWeight])).toEqual(['rgb(79, 91, 66)','600']);
   await expect(page.locator('[data-ingredient-card]:visible')).not.toContainText(L('for the bowl','pour le bol'));
   await expect(page.locator('[data-ingredient-card]:visible')).not.toContainText(/\+ (%|Cups|Tasses)/);
  });

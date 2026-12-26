@@ -85,8 +85,8 @@ for(const lang of ['en','fr']){
   await expect(page.locator('[data-home-heading="new"]')).toHaveText(L('Start a new bake','Nouvelle fournée'));
   await expect(page.getByRole('button',{name:/^(Resume|Reprendre) →/})).toHaveCount(0);
   await expect(page.getByText(/unfinished|à compléter/)).toHaveCount(0);
-  // One brown button on the screen: the card.
-  const brown=await page.evaluate(()=>[...document.querySelectorAll('button')].filter(b=>b.getClientRects().length&&getComputedStyle(b).backgroundColor==='rgb(107, 68, 35)').length);expect(brown).toBe(1);
+  // Round 114: brown is the thing to do now; the mix is tomorrow, so nothing is brown yet.
+  const brown=await page.evaluate(()=>[...document.querySelectorAll('button')].filter(b=>b.getClientRects().length&&getComputedStyle(b).backgroundColor==='rgb(107, 68, 35)').length);expect(brown).toBe(0);
   if(w===390){ // Same footprint (390 × 844): main put the Pizza card's top at 261 px.
    const top=await page.locator('[data-early-family="pizza"]').evaluate(el=>el.getBoundingClientRect().top);
    expect(top).toBeLessThanOrEqual(700); // round 114: the card carries the step's photo; the Pizza card stays in the first view
@@ -104,7 +104,7 @@ for(const lang of ['en','fr']){
   await expect(page.locator('[data-guide-done="true"]')).toHaveCount(0);
   // (2) Classic: the draft resumes where it was left (its choices kept).
   await page.evaluate(()=>{sessionStorage.removeItem('r94-seeded');});await page.goto(lang==='fr'?'/fr':'/');
-  await resumeBake(page);
+  await page.locator('[data-home-more][data-live-setup]').tap({timeout:20000});await page.locator('[data-draft-home]').tap();
   await expect(page.locator('[data-home-bakes]')).toHaveCount(0,{timeout:20000});
   // Where it was left: the Equipment and kitchen step (the fixture's activeStep 3).
   await expect(page.locator('h1:visible').first()).toContainText(L(/kitchen/i,/cuisine/i),{timeout:20000});
