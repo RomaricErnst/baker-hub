@@ -71,7 +71,8 @@ for(const lang of ['en','fr']){
   await expect(start).toHaveText(L('Start now · dinner unchanged','Commencer · dîner inchangé'));
   const box=await start.boundingBox(),room=await rescue(page).evaluate(el=>el.getBoundingClientRect().width);
   expect(box.height).toBeGreaterThanOrEqual(44);expect(box.width).toBeLessThanOrEqual(room);expect(await start.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
-  expect(await start.evaluate(el=>getComputedStyle(el).backgroundColor)).not.toBe('rgb(107, 68, 35)');
+  expect(await start.evaluate(el=>getComputedStyle(el).backgroundColor)).toBe('rgb(107, 68, 35)'); // round 114: starting now is the thing to do now; no "Step done" beside it
+  await expect(page.locator('[data-step-done]:visible')).toHaveCount(0);
   await expect(rescue(page)).toBeInViewport();
   await noOverflow(page);
   await shot(page,`104-rescue-${lang}`);

@@ -1025,6 +1025,7 @@ html.bh-large-text .bh-header.has-center { grid-template-columns:auto 1fr auto; 
 html.bh-large-text .bh-bar-line, html.bh-large-text .bh-bar-section, html.bh-large-text .bh-navigator-name, html.bh-large-text .bh-navigator-bake, html.bh-large-text .bh-step-cta-name { white-space:normal; text-align:center; }
 html.bh-large-text .bh-bar-line { flex-wrap:wrap; justify-content:center; }
 html.bh-large-text .bh-strip-ends { flex-wrap:wrap; }
+html.bh-large-text [data-pizzas-head] { flex-wrap:wrap; }
 /* Steppers: − and + around a value that can also be typed or picked. */
 .bh-stepper { display:grid; grid-template-columns:56px minmax(0,1fr) 56px; align-items:center; gap:10px; }
 .bh-stepper > button { width:56px; height:56px; display:inline-flex; align-items:center; justify-content:center; padding:0; border:0; border-radius:50%; background:var(--cream); color:var(--terra); cursor:pointer; }

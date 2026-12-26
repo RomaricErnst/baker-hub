@@ -103,7 +103,7 @@ for(const lang of ['en','fr']){
   await page.locator('[data-add-fillings]:visible').tap();
   const pizza=page.getByRole('group',{name:/^Margherita(?: · \d+)?$/});
   for(let i=0;i<2;i++)await pizza.getByRole('button',{name:/^\+/}).tap();
-  await toSection(page,fr?/^Préparer les garnitures/:/^Prepare the toppings/); // round 114: a page of its own, under Preparation in "Your bake"
+  await toSection(page,fr?/^Garnitures/:/^Toppings/); // round 114: a page of its own, under Preparation in "Your bake"
   await expect(title(page)).toHaveCount(0);
   await page.waitForTimeout(400);
   // Fri 5:16pm, a new visit: "Now · Take the dough out of the fridge".

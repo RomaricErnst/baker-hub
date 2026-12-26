@@ -153,7 +153,7 @@ for(const fr of [false,true]){
    const s=session({startTime:NOW+2*H,eatTime:NOW+8*H,pizzaParty:{qtys:{diavola:2,marinara:2}}});
    await seeded(page,{bh_session_v1:JSON.stringify(s),bh_journal_v1:JSON.stringify([entryFor('one',s,NOW-H)]),bh_journal_current_v1:'one'},path);
    await resume(page,fr);
-   await section(page,fr,L('Prepare the toppings','Préparer les garnitures')); // round 114: the toppings' own page, under Preparation in "Your bake"
+   await section(page,fr,L('Toppings','Garnitures')); // round 114: the toppings' own page, under Preparation in "Your bake"
    for(const name of L(['Spicy Calabrian salami','Garlic','Dried oregano','Fresh chilli'],['Salami calabrais épicé','Ail','Origan séché','Piment frais']))
     await expect(page.getByText(name,{exact:true}).filter({visible:true}).first()).toBeVisible();
    const bar=page.locator('.bh-step-actions:visible').last();

@@ -67,7 +67,7 @@ for(const lang of ['en','fr'])test(`${lang}: journal entry without signing in �
  // Round 114: one list, this device's bakes and the account's; a row opens the bake, "···" its page.
  await expect(menu.getByText(fr?'Connectez-vous pour retrouver vos fournées sur tous vos appareils.':'Sign in to keep your bakes on all your devices.',{exact:true})).toBeVisible();
  const card=menu.locator(`[data-journal-entry="${first.id}"]`);
- await expect(menu.locator('.bh-bake-row').filter({has:card})).toContainText('4 pizzas');
+ await expect(menu.locator('.bh-bake-row').filter({has:page.locator(`[data-journal-entry="${first.id}"]`)})).toContainText('4 pizzas');
  await card.tap();
 
  const sheet=page.getByRole('dialog',{name:fr?'Fournée du journal':'Bake journal entry'});
