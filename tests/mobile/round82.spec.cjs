@@ -46,7 +46,7 @@ async function shot(page,name){if(SHOTS&&page.viewportSize().width===390)await p
 
 for(const lang of ['en','fr']){
  const fr=lang==='fr',L=(en,f)=>fr?f:en;
- const SHAPE=L('Shape the balls','Façonner'),FRIDGE=L('Shaped dough into the fridge','Mettre les pâtons au réfrigérateur');
+ const SHAPE=L('Divide and shape into balls','Diviser et façonner'),FRIDGE=L('Shaped dough into the fridge','Mettre les pâtons au réfrigérateur');
  const PAGE=L('Shape the balls and refrigerate','Façonner et mettre au frigo');
 
  test(`${lang}: the shaping and the fridge are one page with two named controls; ticking the second leaves the first; a reload keeps it`,async({page})=>{
