@@ -31,22 +31,19 @@ test('evening mix, bulk ends before the night: shape at the end of bulk and cold
  }
 });
 
-test('her 19 °C kitchen: a bulk (20 % levain) that would run past 23:00 is not cut at bedtime; at 21 °C it still is',()=>{
+test('her 19 °C kitchen: the modelled bulk (20 % levain) would run past 23:00 from an after-work mix; the bulk retard ends it in the fridge at bedtime',()=>{
  const mix=new Date(2026,10,20,18,0);
  // Without busy times the modelled bulk runs its full length (it would end after 23:00).
  const free=utils.buildSchedule(mix,bake,[],19,45,'no_knead','pain_levain',1,1,true,utils.starterBulkFactor(20,19));
  assert.ok(free.bulkFermHours>6.5,'pain au levain bulk at 19 °C with 20 % levain');
- // Rounds 28 and 61e ended this bulk in the fridge at 23:00 after 73 % of it. Round 113 (owner, 26 Dec 2026: some weekday
- // evenings no longer fit): at 19 °C at least three quarters of the bulk come first, so the night clash is reported and another bake offered.
+ // Round 61e (item 1, owner 14 Dec 2026): Custom ('hot', this call's default) takes the bedtime bulk retard too when a night
+ // busy time starts inside the window (it was Simple's only, round 28 B2): the bulk ends in the fridge at 23:00 (at least
+ // half of it has run), the dough is shaped on waking, and the night clash is gone instead of reported.
  for(const ladder of ['hot','all']){
   const s=utils.buildSchedule(mix,bake,blocks,19,45,'no_knead','pain_levain',1,1,true,utils.starterBulkFactor(20,19),undefined,ladder);
-  assert.ok(s.bulkFermHours>=free.bulkFermHours-0.25,ladder);
-  assert.ok(findAvailabilityConflicts(s.availabilityActions,blocks).length>0,ladder);
-  // At 21 °C the bulk retard ends the bulk in the fridge at bedtime, one spell, no clash (as before).
-  const warm=utils.buildSchedule(new Date(+mix+60*60000),bake,blocks,21,45,'no_knead','pain_levain',1,1,true,utils.starterBulkFactor(20,21),undefined,ladder);
-  assert.equal(+warm.coldRetardStart,+new Date(2026,10,20,23,0),ladder);
-  assert.equal(warm.coldRetard2Start,null,ladder+': one fridge spell');
-  assert.deepEqual(findAvailabilityConflicts(warm.availabilityActions,blocks).map(c=>c.action.id),[],ladder);
+  assert.equal(+s.coldRetardStart,+new Date(2026,10,20,23,0),ladder);
+  assert.equal(s.coldRetard2Start,null,ladder+': one fridge spell');
+  assert.deepEqual(findAvailabilityConflicts(s.availabilityActions,blocks).map(c=>c.action.id),[],ladder);
  }
 });
 

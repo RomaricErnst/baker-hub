@@ -8075,25 +8075,28 @@ function FermentedSchedulePicker({ longBulk = false, onLongBulkChange, onPlanSea
       }
       return false;
     };
-    const attempt=function*(factor:number,floor:number,holdRatio:boolean):SearchWork<typeof main|null>{
+    // At the last-feed ratio `main` recommends, and kept there: another ratio would be applied after the plan, the search
+    // run again from it, and `main` itself be another plan (one had gained a feed that way).
+    const mainRatio=(main.probe.result.recommendedNextFeedRatio??nextFeedRatio) as typeof nextFeedRatio;
+    const attempt=function*(factor:number,floor:number):SearchWork<typeof main|null>{
       if(!doughFits(factor,floor))return null;
-      const before=probeBulkFactorRef.current;
-      probeBulkFactorRef.current=factor;bulkShareFloorRef.current=floor;
+      const before=probeBulkFactorRef.current,beforeRatio=probeRatioRef.current;
+      probeBulkFactorRef.current=factor;bulkShareFloorRef.current=floor;if(mainRatio!==nextFeedRatio)probeRatioRef.current=mainRatio;
       try{
-        const c=yield* searchStarterCandidateG(pins,candidateBlocks,preserveStorage,bake,true,holdRatio);
-        return c?.valid&&c.probe.result&&c.validation.schedule&&measure(c).every((n,i)=>n<=was[i])?c:null;
-      }finally{probeBulkFactorRef.current=before;bulkShareFloorRef.current=null;}
+        const c=yield* searchStarterCandidateG(pins,candidateBlocks,preserveStorage,bake,true,true);
+        return c?.valid&&c.probe.result&&c.validation.schedule&&(c.probe.result.recommendedNextFeedRatio??mainRatio)===mainRatio&&measure(c).every((n,i)=>n<=was[i])?c:null;
+      }finally{probeBulkFactorRef.current=before;bulkShareFloorRef.current=null;probeRatioRef.current=beforeRatio;}
     };
     const base=baseBulkFactor(),long=base*bulkStretch;
-    const longer=yield* attempt(long,Math.max(BULK_RETARD_COOL_SHARE,1/bulkStretch),false);
+    const longer=yield* attempt(long,Math.max(BULK_RETARD_COOL_SHARE,1/bulkStretch));
     if(longer)return {checked:longer,factor:long,pct:null,long:true};
     const share=bulkRetardMinShare(kitchenTemp);
     if(share<=BULK_RETARD_MIN_SHARE||warmBulkShare(main.validation.schedule,mainFactor)>=share-1e-6)return null;
-    if(mainPct===null){const same=yield* attempt(base,share,false);if(same)return {checked:same,factor:base,pct:null,long:false};}
+    if(mainPct===null){const same=yield* attempt(base,share);if(same)return {checked:same,factor:base,pct:null,long:false};}
     if(!mayRaise||!candidateBlocks.length||planningMode!=='last_fed')return null;
     for(const pct of raisedStarterPcts(kitchenTemp)){
       if(mainPct!==null&&pct<mainPct)continue;
-      const factor=starterBulkFactorFor(pct,kitchenTemp),raised=yield* attempt(factor,share,true);
+      const factor=starterBulkFactorFor(pct,kitchenTemp),raised=yield* attempt(factor,share);
       if(!raised)continue;
       const ratios=raised.probe.result!.starterEvents.filter(e=>['refresh','intermediate_refresh','pre_mix'].includes(e.kind)&&+e.time>=now)
         .sort((a,b)=>+a.time-+b.time).map(e=>e.feedingRatio??nextFeedRatio);
