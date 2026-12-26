@@ -18,7 +18,7 @@ import { Fragment, isValidElement, useState, useReducer, useRef, useEffect, useL
 import { markPageBack } from '../lib/pageBack';
 import { useTranslations, useLocale } from 'next-intl';
 import { poolishCoolingAt } from '../utils/poolishCoolingAt';
-import { foldActionLabel } from '../utils/scheduleAvailability';
+import { busyHit, foldActionLabel } from '../utils/scheduleAvailability';
 import { confidenceKeys, confidenceLine } from '../utils/confidenceAdvice';
 import { type ScheduleResult, formatPlanTime, formatTime, finalProofWindow, sourdoughBulkH, ballTimeOut } from '../utils';
 import { HOT_PROOF_KITCHEN_C } from '../utils/ovenPreheat';
@@ -32,7 +32,7 @@ import LearnModal from './LearnModal';
 import { IconPreferment, IconStarter, IconMix, IconBulk, IconCold, IconDivide, IconProof, IconPreheat, IconBake } from './StepIcons';
 import { ovenBackTitle } from '../utils/sharedOven';
 import { starterStepShownTime } from '../utils/sharedStarter';
-import { bulkRiseCheck, bulkRiseCheckLine, singleFeedSign, singleFridgeFeed, waitingBalls, waitingBallsLine, ballsRestAt, ballsRestTitle, BALLS_REST_ID } from '../utils/readinessSigns';
+import { bulkRiseCheck, bulkRiseCheckLine, laterShapingAt, singleFeedSign, singleFridgeFeed, waitingBalls, waitingBallsLine, ballsRestAt, ballsRestTitle, BALLS_REST_ID } from '../utils/readinessSigns';
 import { toggleStepCompletion, guideStepSignatures, remapCompletedSteps, clockMark, missedKeyStep, mixClosesAt, openMixQuestion, missedStepQuestion, type ClockStep } from '../utils/guideProgress';
 import { mixingBatchPlan, largeManualDough } from '../utils/mixingBatches';
 import PhaseSummary from './PhaseSummary';
@@ -1748,8 +1748,12 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
     && +schedule.coldRetard1End <= +schedule.divideBallTime + 60000 ? schedule.coldRetard1End : null;
   // Round 106 (C): a levain bulk cut short at bedtime, or any levain bulk in a kitchen below 21 °C, is checked by eye
   // at the take-out before shaping (readinessSigns.ts); no other plan gets the line.
-  const riseCheck = bulkExit && bulkRiseCheck({ isSourdough, shapedAfterCold: true, kitchenTemp, bulkH: schedule.bulkFermHours,
-    fullBulkH: levainBulkFactor === undefined ? undefined : sourdoughBulkH(styleKey, kitchenTemp) * levainBulkFactor }) ? bulkRiseCheckLine(l === 'fr') : '';
+  // Round 113: the line names a shaping time the plan holds (the bake never moves), or is not there.
+  const riseLater = bulkExit && bulkRiseCheck({ isSourdough, shapedAfterCold: true, kitchenTemp, bulkH: schedule.bulkFermHours,
+    fullBulkH: levainBulkFactor === undefined ? undefined : sourdoughBulkH(styleKey, kitchenTemp) * levainBulkFactor })
+    ? laterShapingAt({ takeOut: +schedule.divideBallTime, endBy: schedule.coldRetard2Start && schedule.coldRetard2End ? +schedule.coldRetard2End - 2 * 3600000 : +schedule.bakeStart - 3600000, divisionMin: schedule.divisionMinutes ?? 15,
+      busy: (from, to) => (lineBlocks ?? []).some(b => busyHit({ id: 'divide', at: new Date(from), end: new Date(to) }, +b.from, +b.to)) }) : null;
+  const riseCheck = riseLater ? bulkRiseCheckLine(l === 'fr', formatPlanClock(new Date(riseLater), _fmtLocale)) : '';
   // Round 106 (D): cold-proofed balls with a time out of the fridge (Neapolitan, New York): the take-out step's line.
   const ballsWait = !isBread && isTwoPhase && schedule.coldRetard2End ? waitingBalls({ exit: +schedule.coldRetard2End, bake: +schedule.bakeStart, bakeEnd: bakeEnd ? +bakeEnd : null,
     maxH: ballTimeOut(styleKey, kitchenTemp, isSourdough)?.maxH }) : null;

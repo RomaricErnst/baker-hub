@@ -7,9 +7,9 @@ import { scheduledFoldMinutes } from './utils/scheduleFolds';
 import { actionConflicts, busyHit, findAvailabilityConflicts, isTimeBlocked, mainEdgesActive, isFridgeRemovalCovered, newNightHandsOn, nightScore, type AvailabilityAction, type AvailabilityConflict } from './utils/scheduleAvailability';
 import { ENRICHED_FORMULAS, ENRICHMENT_WATER_FRACTIONS, type RecipeEnrichment } from './utils/enrichedFormulas';
 import { yeastActivity, pathHeq, hoursToHeq, riseTarget, doseForHeq, yeastBudget, thermalTauH, type PathResult, type ThermalPhase } from './utils/yeastModel';
-import { bedtimeBlock, BULK_RETARD_MIN_SHARE, HOT_ROOM_MIN_IDY_PCT, SAME_DAY_LEVAIN_MIN_C, SHAPE_TRAITS, TRAY_PROOF_AFTER_COLD_H, optionalColdHours, selectPlanShape, shapeAllowed, trayProofAfterColdMs,
+import { bedtimeBlock, bulkRetardMinShare, BULK_RETARD_MIN_SHARE, HOT_ROOM_MIN_IDY_PCT, SAME_DAY_LEVAIN_MIN_C, SHAPE_TRAITS, TRAY_PROOF_AFTER_COLD_H, optionalColdHours, selectPlanShape, shapeAllowed, trayProofAfterColdMs,
   type DoughShape, type FinalProofMode, type PlanLadder, type ShapeJudge } from './utils/planShapes';
-export { BULK_RETARD_MIN_SHARE, HOT_ROOM_MIN_IDY_PCT, SAME_DAY_LEVAIN_MIN_C, TRAY_PROOF_AFTER_COLD_H, type PlanLadder };
+export { bulkRetardMinShare, BULK_RETARD_MIN_SHARE, HOT_ROOM_MIN_IDY_PCT, SAME_DAY_LEVAIN_MIN_C, TRAY_PROOF_AFTER_COLD_H, type PlanLadder };
 // ══════════════════════════════════════════
 // BAKER HUB — Utils & Engine
 // ══════════════════════════════════════════
@@ -1562,11 +1562,14 @@ function buildSchedulePhases(
   const bulkConflict: ScheduleResult['bulkConflict'] = null;
   // Round 28 (B2): a levain bulk finished in the fridge at bedtime ('bulkRetard', Simple's ladder, tried last): the
   // room-temperature bulk ends where the first busy time starts (the night, a quick step on its edge, rule E1) when at
-  // least BULK_RETARD_MIN_SHARE of it has run, and the bulk goes on slowly in the fridge until shaping (a bulk retard:
+  // least bulkRetardMinShare of it has run, and the bulk goes on slowly in the fridge until shaping (a bulk retard:
   // The Perfect Loaf, "Bulk fermentation retard": end the warm bulk early and refrigerate overnight; Hamelman,
   // Bread, retarding during bulk). Persona 11: mix 7:30pm at 20 °C, into the fridge 11:00pm (was 1:45am).
   const retardBulkH = hotPlan === 'bulkRetard' && isSourdough ? (() => {
-    const earliest = +fermStart + INITIAL_BULK_H * BULK_RETARD_MIN_SHARE * 3600000, natural = +fermStart + INITIAL_BULK_H * 3600000;
+    // Round 113: the share grows below 21 °C to three quarters at 20 °C (bulkRetardMinShare); the last quarter hour is
+    // the plan's own grid, never a cut (a bulk that would end at 11:10pm still goes into the fridge at 11:00pm).
+    const natural = +fermStart + INITIAL_BULK_H * 3600000;
+    const earliest = +fermStart + Math.min(INITIAL_BULK_H * bulkRetardMinShare(kitchenTemp), INITIAL_BULK_H - 0.25) * 3600000;
     // Bedtime: a night busy time (the Nights preset, a baker's own night, or any busy time starting 21:00–24:00).
     const bed = relevantBlocks.filter(bedtimeBlock).map(b => +b.from)
       .filter(from => from >= earliest && from < natural).sort((a, b) => a - b)[0];

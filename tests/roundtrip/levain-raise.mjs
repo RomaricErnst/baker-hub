@@ -63,19 +63,21 @@ async function run(o){
  return out;
 }
 
-// Round 61e (item 1, owner 14 Dec 2026): Custom takes the bedtime bulk retard too, so her Saturday 10:00 now plans at the
-// default levain: mixed Friday evening, the bulk into the fridge at 23:00, shaped on waking, no raise (Simple already
-// did, round 28 B2). The raise is exercised at Saturday 8:00, where shaping on waking is too late for the bake.
+// Round 61e planned her Saturday 10:00 at the default levain with its bulk ended in the fridge at 23:00, after less than
+// the whole of it. Round 113 (owner, 26 Dec 2026): at 19 °C at least three quarters of the warm bulk come before the fridge, so the
+// levain is raised instead: the same bake, mixed Friday evening, the bulk in full before the night. (Saturday 8:00 below as before.)
 {
  const ten=await run({busy:'weekdays+nights',remount:true});
  assert.ok(ten.kept&&ten.valid,'Saturday 10:00 kept with a valid plan');
- assert.equal(ten.rec.autoPct,undefined,'no raise: the bulk retard plans it at the default levain');
+ assert.ok(ten.rec.autoPct>22.5&&ten.rec.autoPct<=30,`raised levain ${ten.rec.autoPct}`);
  assert.deepEqual(ten.busyFeeds,[],'no starter step in busy time');
+ assert.equal(ten.conflicts,0,'no listed clash');
  assert.equal(ten.tr?.pill,'green');
- assert.equal(+ten.s.coldRetardStart,+new Date(2026,10,20,23,0),'the bulk into the fridge at bedtime');
- assert.ok(!ten.s.coldRetard2Start,'one fridge spell');
+ const h=p=>-5.368*Math.log(p)-0.6014,full=5*2**0.3*h(ten.rec.autoPct/100)/h(0.225); // the engine's bulk at 19 °C
+ assert.ok(ten.s.bulkFermHours>=full-0.26,`the whole bulk first: ${ten.s.bulkFermHours} of ${full}`);
+ assert.ok(+ten.s.bulkFermStart+ten.s.bulkFermHours*hour<=+new Date(2026,10,20,23,0),'the bulk ends before the night');
  assert.ok(ten.remount.valid&&ten.remount.start===ten.rec.start&&ten.remount.events===ten.rec.events,'remount keeps it');
- console.log('Sat 10:00, Custom',fmt(+new Date(ten.rec.start)),'retard',fmt(+ten.s.coldRetardStart));
+ console.log('Sat 10:00, Custom',ten.rec.autoPct+'%',fmt(+new Date(ten.rec.start)),'bulk',ten.s.bulkFermHours,'fridge',ten.s.coldRetardStart&&fmt(+ten.s.coldRetardStart),'shape',fmt(+ten.s.divideBallTime));
 }
 const SAT8=+new Date(2026,10,21,8,0);
 // Her bake at 8:00: raised, kept, nothing hands-on in busy time, green, levain build before work.

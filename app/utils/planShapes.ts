@@ -62,6 +62,20 @@ export const HOT_ROOM_MIN_IDY_PCT = 0.1;
 export const LEVAIN_BULK_STRETCH_MAX = 0.25;
 /** A levain bulk finished in the fridge runs at least this share of its room-temperature time first (round 28, B2). */
 export const BULK_RETARD_MIN_SHARE = 0.5;
+/** Round 113 (owner, 26 Dec 2026): in a cool kitchen the retard cuts less of the warm bulk: at least three quarters of it
+ *  runs first at BULK_RETARD_FULL_C and below. "Half first" is said of dough at 23–24 °C (The Perfect Loaf, bulk
+ *  fermentation guide: half the time, once the dough is visibly puffy; The Sourdough Journey, two-stage bulk: 2.5–3 h at
+ *  26 °C), and a cool dough rises far more slowly (The Sourdough Journey's timetables: 13 h to a 75 % rise at 19 °C with
+ *  20 % starter). No source gives a share for a cool kitchen: three quarters is a judgement (the whole bulk cost 30 of 76
+ *  swept weekday plans). A straight line between the two temperatures: no step at 21 °C. */
+export const BULK_RETARD_COOL_C = 21;
+export const BULK_RETARD_FULL_C = 20;
+export const BULK_RETARD_COOL_SHARE = 0.75;
+/** The least share of a levain dough's warm bulk that runs before the bedtime retard, in this kitchen. */
+export function bulkRetardMinShare(kitchenTemp: number): number {
+  const cool = (BULK_RETARD_COOL_C - kitchenTemp) / (BULK_RETARD_COOL_C - BULK_RETARD_FULL_C);
+  return BULK_RETARD_MIN_SHARE + (BULK_RETARD_COOL_SHARE - BULK_RETARD_MIN_SHARE) * Math.max(0, Math.min(1, cool));
+}
 /** From this kitchen temperature (°C) a levain dough may take the same-day room plan (round 53). */
 export const SAME_DAY_LEVAIN_MIN_C = 26;
 /** Weekday dinners (round 26, B2): the readiness window of a lean cold-retarded dough reaches back to this many hours

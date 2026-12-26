@@ -33,7 +33,7 @@ import { kneadMinFor, bigaWindow, bigaCoolOffered, type BigaStorage, type MixerT
 import { prefermentYeastTiming, prefermentYeastStorages, prefermentMassG, type FlourPreferment } from '../utils/prefermentYeast';
 import type {BakeExecution} from '../utils/bakeExecution';
 import { normalizeTimingOverrides, type TimingOverrides } from '../utils/timingOverrides';
-import { OVERNIGHT_FROM_H, eveningBeforeReachH, shapeAllowed } from '../utils/planShapes';
+import { BULK_RETARD_COOL_C, OVERNIGHT_FROM_H, eveningBeforeReachH, shapeAllowed } from '../utils/planShapes';
 import { applyEnabled, runApply, warnRefusedApply, STALE_DRAFT_REASON } from '../utils/applyGate';
 
 export function BatchRepairNotice({isFr, numItems, itemWeight, mixerCapacityG, wastePct = 0, onEditQuantity}: {isFr:boolean;numItems:number;itemWeight?:number;mixerCapacityG?:number;wastePct?:number;onEditQuantity?:()=>void}) {
@@ -9145,6 +9145,11 @@ function FermentedSchedulePicker({ onPlanSearchingChange, starterLocationAnswere
       return result.found?{...result.candidate.times,...(coolTarget?{inFridge:false}:{}),blocks:chronologicalBlocks(candidateBlocks),clearedAction:firstReadinessConflict && result.candidate.schedule?.availabilityActions?.find(a=>a.id===firstReadinessConflict.action.id)}:null;
     };
     let sameDayLever:SuggestedTargets[number]|null=null;
+    // Round 113: in a cool kitchen more of the warm bulk comes before the bedtime fridge (bulkRetardMinShare), and the
+    // default search alone may then find no bake in a week. When no bake from the requested clock time on fits, the later
+    // days are tried at that time with the same levers, nearest first, before the other hours: a sheet with another day,
+    // never Keep alone.
+    let laterDayLever:SuggestedTargets[number]|null=null,laterDaysTried=false;
     const scan=function*(pass:'day'|'rest'|'all'):Generator<void,void>{
     for(const [index,bake] of bakeChoices.entries()) {
       if(pass==='day'&&!(index<nearChoices&&onDay(bake,0)))continue;
@@ -9153,6 +9158,11 @@ function FermentedSchedulePicker({ onPlanSearchingChange, starterLocationAnswere
       if(index>=nearChoices&&(found.length||assisted))break;
       if(found.length&&!preferredBake(bake))break;
       if(+bake<=now||(eatTimeSet&&+bake===+pendingEatTime))continue;
+      if(sameDayFirst&&kitchenTemp<BULK_RETARD_COOL_C&&pass==='rest'&&!laterDaysTried&&!found.length&&!sink?.nextDay&&!preferredBake(bake)){
+        laterDaysTried=true;
+        for(let day=2;day<=7&&!laterDayLever;day++){const at=new Date(pendingEatTime);at.setDate(at.getDate()+day);laterDayLever=yield* leverAt(at);}
+        if(laterDayLever){if(sink)sink.nextDay=laterDayLever;break;}
+      }
       const candidateBlocks=blocksFor(bake);
       if(!candidateBlocks)continue;
       if(isSourdough){
@@ -9252,6 +9262,7 @@ function FermentedSchedulePicker({ onPlanSearchingChange, starterLocationAnswere
       // The next day only when the requested day has none (and only before the default suggestion).
       const lever=sameDayLever??(yield* leverOnDay(1,first));
       if(lever)return first&&+first.bake!==+lever.bake?[lever,first]:[lever];
+      if(laterDayLever)return [laterDayLever];
     }
     return plain;
   },[clearJumpMs,canRaiseStarterPct,nextFeedRatioOverride,ovenClashAt,repairRevision,bigaStorage,isSourdough,readinessUnsupported,execution,completedMixAt,eatTimeSet,currentCandidateValid,+pendingEatTime,JSON.stringify(manualTimes),JSON.stringify(localBlocks.map(b=>[b.label,+b.from,+b.to])),styleKey,flourStrength,kitchenTemp,fridgeTemp,preheatMin,exitLeadMin,preheatExtraMin,mixerType,numItems,mixingBatches,prefermentType,hasPrefActive,prefGoesInFridge,prefOffsetH,prefRTWarmupH,prefCooldownHours,_optimalMix,planningMode,lastFedTime?.getTime(),lastFedAge,starterLocation,lastFeedRatio,nextFeedRatio,ratioMode,starterMature,starterHasRye,knownPeakTime?.getTime(),tang,holdStarterPct,starterBulkFactor,autoStarterPct,planLadder]);
