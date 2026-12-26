@@ -1324,7 +1324,7 @@ function ShoppingList({ bakeLine, doughMixed, forward, qtys, locale, numItems, s
       </div>
 
       {/* Footer: primary = onward journey (prep), share is secondary */}
-      <div style={{ padding: '12px 0 16px', borderTop: '1px solid #E0D8CF', background: '#FDFBF7' }}>
+      <div style={{ padding: '16px 0' }}>
         {!onBackToRecipe && <button
           onClick={() => onGoPrep?.()}
           style={{ ...NEXT_CTA, marginBottom: '8px' }}
