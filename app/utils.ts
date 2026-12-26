@@ -409,6 +409,21 @@ export function sourdoughBulkH(styleKey: string, kitchenTemp: number): number {
   return (nativeSourdough ? ALL_STYLES[styleKey as StyleKey].bulkH : ALL_STYLES.pain_levain.bulkH) * Math.pow(2, (22 - Math.min(30, kitchenTemp)) / 10);
 }
 
+/** Round 115 (owner, 26 Dec 2026): "use the longer rise whenever the baker's time allows it". The longer warm bulk of a
+ *  cool kitchen, as a multiplier on sourdoughBulkH: 1 from 24 °C up, where the modelled bulk (4.35 h) is within the
+ *  published times (The Perfect Loaf: 4–4.5 h at 24 °C), growing by the same ratio for each degree below so that a 20 °C
+ *  kitchen gets 7 h (The Perfect Loaf: 6–8 h in a kitchen around 20 °C). About 6.2 h at 21 °C, 7.9 at 19, 8.9 at 18: one
+ *  smooth curve through two published points, on the short side of Alexandra Stafford's 8–10 h at 21 °C (50 % rise) and far
+ *  under The Sourdough Journey's 11.5–13 h (a 75 % rise, the dough at the kitchen's temperature throughout; this dough
+ *  leaves the bowl near 24 °C). Below 18 °C the ratio is held: no published point. The starter % scales it as today's. */
+export const COOL_BULK_FROM_C = 24;
+const COOL_BULK_20_H = 7, COOL_BULK_HELD_C = 18;
+export function coolBulkStretch(kitchenTemp: number): number {
+  if (!(kitchenTemp < COOL_BULK_FROM_C)) return 1;
+  const at20 = COOL_BULK_20_H / sourdoughBulkH('pain_levain', 20);
+  return Math.pow(at20, (COOL_BULK_FROM_C - Math.max(COOL_BULK_HELD_C, kitchenTemp)) / (COOL_BULK_FROM_C - 20));
+}
+
 function sourdoughGuidance(
   kitchenTemp: number,
   flour: number,
@@ -1564,14 +1579,11 @@ function buildSchedulePhases(
   const bulkConflict: ScheduleResult['bulkConflict'] = null;
   // Round 28 (B2): a levain bulk finished in the fridge at bedtime ('bulkRetard', Simple's ladder, tried last): the
   // room-temperature bulk ends where the first busy time starts (the night, a quick step on its edge, rule E1) when at
-  // least bulkRetardMinShare of it has run, and the bulk goes on slowly in the fridge until shaping (a bulk retard:
+  // least BULK_RETARD_MIN_SHARE of it has run, and the bulk goes on slowly in the fridge until shaping (a bulk retard:
   // The Perfect Loaf, "Bulk fermentation retard": end the warm bulk early and refrigerate overnight; Hamelman,
   // Bread, retarding during bulk). Persona 11: mix 7:30pm at 20 °C, into the fridge 11:00pm (was 1:45am).
   const retardBulkH = hotPlan === 'bulkRetard' && isSourdough ? (() => {
-    // Round 113: the share grows below 21 °C to three quarters at 20 °C (bulkRetardMinShare); the last quarter hour is
-    // the plan's own grid, never a cut (a bulk that would end at 11:10pm still goes into the fridge at 11:00pm).
-    const natural = +fermStart + INITIAL_BULK_H * 3600000;
-    const earliest = +fermStart + Math.min(INITIAL_BULK_H * bulkRetardMinShare(kitchenTemp), INITIAL_BULK_H - 0.25) * 3600000;
+    const earliest = +fermStart + INITIAL_BULK_H * BULK_RETARD_MIN_SHARE * 3600000, natural = +fermStart + INITIAL_BULK_H * 3600000;
     // Bedtime: a night busy time (the Nights preset, a baker's own night, or any busy time starting 21:00–24:00).
     const bed = relevantBlocks.filter(bedtimeBlock).map(b => +b.from)
       .filter(from => from >= earliest && from < natural).sort((a, b) => a - b)[0];

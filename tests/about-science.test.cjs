@@ -246,6 +246,9 @@ test('About: the divide-and-shape minutes and the bedtime retard are the engine\
   a.ok(en.includes('Dividing and shaping takes 15 minutes in the plan, and 30 for baguettes'));
   a.ok(fr.includes('La division et le façonnage prennent 15 minutes dans le planning, et 30 pour les baguettes'));
   a.equal(S.bulkRetardMinShare(21),0.5);a.equal(S.bulkRetardMinShare(20),0.75);a.equal(S.bulkRetardMinShare(19),0.75);a.equal(S.bulkRetardMinShare(16),0.75);
-  a.ok(en.includes('From 21 °C at least half of the room-temperature bulk comes first')&&en.includes('at 20 °C and below at least three quarters'));
-  a.ok(fr.includes('Dès 21 °C, au moins la moitié du pointage')&&fr.includes('à 20 °C et en dessous au moins les trois quarts'));
+  // Round 115: a preference, never a requirement; the engine's own limit is half.
+  a.equal(S.BULK_RETARD_MIN_SHARE,0.5);a.ok(en.includes('three quarters at 20 °C and below')&&fr.includes('les trois quarts à 20 °C et en dessous'));
+  const h=T=>utils.sourdoughBulkH('pain_levain',T)*utils.coolBulkStretch(T);
+  a.ok(Math.abs(h(20)-7)<0.01&&Math.abs(h(21)-6.25)<0.13&&Math.abs(h(19)-8)<0.13&&h(24)>4&&h(24)<4.5,[24,21,20,19].map(h).join());
+  a.ok(en.includes('about 7 hours at 20 °C, 6¼ at 21 °C and 8 at 19 °C')&&fr.includes('environ 7 heures à 20 °C, 6 h 15 à 21 °C et 8 heures à 19 °C'));
 });

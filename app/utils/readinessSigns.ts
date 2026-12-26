@@ -33,6 +33,13 @@ export function bulkRiseCheckLine(fr: boolean, clock: string): string {
     : `Not risen by about half? Leave it out and shape at ${clock}.`;
 }
 
+/** Round 115 (owner, 26 Dec 2026): a sourdough plan in a kitchen below COOL_BULK_FROM_C that kept today's bulk, for want of
+ *  time (coolBulkPreferenceG), says so once on the Recipe. */
+export function coolKitchenLine(pizza: boolean, fr: boolean): string {
+  return fr ? `Cuisine fraîche\u00a0: une pousse plus longue donne ${pizza ? 'une pâte plus légère' : 'un pain plus léger'}.`
+    : `Your kitchen is cool: a longer rise gives ${pizza ? 'a lighter dough' : 'a lighter loaf'}.`;
+}
+
 const FEEDS = ['refresh', 'intermediate_refresh', 'pre_mix'];
 /** The one feed of a fridge-kept starter's plan that is also the levain build (the weekly baker's single feed, which
  *  rises with the rest stretch): its step states the readiness sign, and the sign, not a second scheduled feed,

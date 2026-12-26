@@ -5,7 +5,7 @@ import React, { useState, useCallback, useMemo } from 'react';
 import { createRoot } from 'react-dom/client';
 import SchedulePicker from '../../app/components/SchedulePicker';
 import StarterStrip from '../../app/components/StarterStrip';
-import {buildSchedule,starterBulkFactor,raisedLevainFits} from '../../app/utils';
+import {buildSchedule,starterBulkFactor,coolBulkStretch,raisedLevainFits} from '../../app/utils';
 import {profileBlocksForBake} from '../../app/utils/scheduleAvailability';
 import {loadProfile,DEFAULT_BLOCKERS} from '../../app/lib/profile';
 import {starterFeedToMixHours} from '../../app/lib/starterTiming';
@@ -32,7 +32,10 @@ function Harness({ sc }: { sc: any }) {
   // (autoStarterPct, allowed only without a baker % and when raisedLevainFits for sc.flour g).
   const [autoPct,setAutoPct]=useState<number|undefined>(undefined);
   const AUTO=!!sc.levainAuto;
-  const factor=AUTO?starterBulkFactor(sc.bakerPct??autoPct,sc.temp):bulkFactor;
+  // Round 115: the longer warm bulk of a cool kitchen, as page.tsx holds it (only where the levain % is the page's).
+  const [longBulk,setLongBulk]=useState(false);
+  const factor=(AUTO?starterBulkFactor(sc.bakerPct??autoPct,sc.temp):bulkFactor)*(longBulk?coolBulkStretch(sc.temp):1);
+  w.__h.rec.longBulk=longBulk;
   w.__h.rec.autoPct=autoPct;
   const [startTime, setStartTime] = useState<Date>(sc.start);
   // sc.extraBlocks (round 27): one-off busy times beside the profile's presets (the picker applies presets only to
@@ -86,6 +89,7 @@ function Harness({ sc }: { sc: any }) {
     <SchedulePicker key={pickerKey}
       startTime={startTime} eatTime={eatTime} blocks={blocks} preheatMin={45}
       styleKey={sc.style} kitchenTemp={sc.temp} starterBulkFactor={factor}
+      {...(AUTO&&!sc.noCoolBulk?{longBulk,onLongBulkChange:setLongBulk}:{})}
       {...(AUTO?{autoStarterPct:sc.bakerPct===undefined?autoPct??null:null,onAutoStarterPctChange:(p:number|null)=>setAutoPct(p??undefined),
         canRaiseStarterPct:sc.bakerPct===undefined?(pct:number,ratios:number[])=>sc.raiseFits!==false&&raisedLevainFits(sc.flour??500,sc.temp,sc.feedToMixLive?liveFeedToMixH:undefined,pct,ratios):undefined}:{})}
       replanPending={replanPending} onReplanHandled={()=>setReplanPending(false)} bakeType={sc.commercial||sc.full&&sc.style==='sourdough'?'pizza':'bread'} isSourdough={!sc.commercial} prefermentType={sc.commercial?(sc.preferment??'poolish'):'levain'} mode={sc.mode??'custom'} planLadder={sc.planLadder}
