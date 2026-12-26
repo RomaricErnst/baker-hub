@@ -66,7 +66,7 @@ for(const lang of ['en','fr']){
   await expect(card.getByText(L(/Let it melt|Hold back|Start with/,/Laissez fondre|Gardez \d|Commencez avec/))).toHaveCount(0); // Preparation stays mounted, hidden
   // The card: white, 1 px border, 18 px radius, 16 px inside; the whole dough to Total dough and the stages inside it.
   const box=await card.evaluate(e=>{const cs=getComputedStyle(e);return {bg:cs.backgroundColor,bw:cs.borderTopWidth,r:cs.borderTopLeftRadius,p:cs.paddingTop,shadow:cs.boxShadow};});
-  expect(box.bg).toBe('rgb(255, 255, 255)'); // round 114: white, no border or shadow
+  expect(box.shadow).toBe('none'); // round 114: the list sits on the page, ruled lines between its rows, no card around it
   await expect(card.locator('[data-whole-dough]')).toHaveCount(1);await expect(card.locator('[data-recipe-stages]')).toHaveCount(1);
   await expect(card).toContainText(L('Total dough','Pâte totale').split(' ')[0]);
   // The errand rows and Key times stay outside it.

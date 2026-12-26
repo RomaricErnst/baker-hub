@@ -131,7 +131,7 @@ for(const lang of ['en','fr']){
    if(n===1)await expect(rows.nth(0).locator('[data-errand-status]')).toContainText(L('1 of 4 pizzas chosen','1 pizza sur 4 choisie'));
    // Round 114: the water is an ingredient like the others, its amount over its name, its temperature under it.
    // Same footer, same order.
-   await expect(page.locator('.bh-recipe-next:visible').getByRole('button')).toHaveText([L('Edit choices','Modifier'),L('Pizza menu','Carte des pizzas')]); // round 114: the way on before the plan starts
+   await expect(page.locator('.bh-recipe-next:visible').getByRole('button')).toHaveText([L('Edit choices','Modifier'),n===0?L('Pizza menu','Carte des pizzas'):L('Shopping list','Liste de courses')]); // round 114: the way on before the plan starts
    // Round 114: the Recipe opens on the bake's photo and larger amounts, so round 93's height bound no longer applies.
   });
  }

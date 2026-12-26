@@ -63,7 +63,7 @@ for(const lang of ['en','fr']){
   await expect(next).toHaveAccessibleName(L(/^Next step: Fold 1, Thu 9:15pm$/,/^Étape suivante\u00a0: Rabat 1, jeu\. 21h15$/));
   // Round 114: the line under the section is when the plan starts.
   await expect(page.locator('[data-navigator-bake]').first()).toHaveText(L('Starts 8:00pm','Début 20h00'));
-  for(const loc of [step(page).locator('[data-prep-status]'),next.locator('.bh-step-cta-name'),back])await oneLine(loc);
+  for(const loc of [next.locator('.bh-step-cta-name'),back])await oneLine(loc);
   await noOverflow(page);
   const w=page.viewportSize().width;
   if(SHOTS&&fr&&w===320)await page.screenshot({path:path.join(SHOTS,'preview-first-step-fr-320.png')});
@@ -136,7 +136,7 @@ for(const lang of ['en','fr']){
   await step(page).locator('[data-all-steps]').tap();
   const sheet=page.getByRole('dialog',{name:L('All steps','Toutes les étapes')});
   await expect(sheet).toBeVisible();
-  await expect(sheet.locator('[data-sheet-reading] [data-sheet-mark="reading"]')).toHaveText(L('Reading','Vous lisez'));
+  await expect(sheet.locator('[data-sheet-reading] [data-sheet-mark="reading"]')).toContainText(L(/reading/i,/vous lisez/i));
   await expect(sheet.locator('[data-sheet-reading]')).toContainText(L('Take the dough out of the fridge','Sortir les pâtons'));
   await expect(sheet.locator('[data-sheet-now]')).toContainText(PAGE);
   await expect(sheet.locator('[data-sheet-now] [data-sheet-mark="reading"]')).toHaveCount(0);

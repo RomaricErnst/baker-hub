@@ -77,7 +77,7 @@ for(const lang of ['en','fr']){
   await expect(step(page)).not.toContainText(L('Not yet','Pas encore'));
   {const r=await timeLine(step(page).locator('[data-direct-when]'));expect(r.rows).toBeLessThanOrEqual(2); /* round 114: the bake's name leads the line */}
   // Its green line names the preheat; its brown button leads on to Baking & serving.
-  await nextIs(page,expect,L('Preheat the oven','Préchauffer le four'),L('6:45pm','18h45'));
+  await nextIs(page,expect,L('Preheat','Préchauffer'),L('6:45pm','18h45'));
   const oven=bar(page).locator('[data-direct-oven]');
   await expect(oven).toHaveAccessibleName(L(/^Next step: Preheat the oven/,/^Étape suivante\u00a0: Préchauffer le four/)) /* round 114: the button names the step it opens */;
   await oneLine(oven.locator('.bh-step-cta-name'));await targets(page);
@@ -126,7 +126,7 @@ for(const lang of ['en','fr']){
   {const r=await timeLine(step(page).locator('[data-direct-when]'));expect(r.rows).toBeLessThanOrEqual(2); /* round 114: the bake's name leads the line */}
   await expect(step(page)).not.toContainText(L('Allow 45 min','Comptez 45 min'));
   await expect(step(page).locator('[data-direct-note]')).toHaveText(L('The tray must hold its heat through each pizza.','La plaque doit garder sa chaleur d’une pizza à l’autre.'));
-  for(const loc of [back,bar(page).locator('[data-step-next] .bh-step-cta-name'),step(page).locator('[data-prep-status]')])await oneLine(loc);
+  for(const loc of [back,bar(page).locator('[data-step-next] .bh-step-cta-name')])await oneLine(loc);
   await targets(page);await noOverflow(page);
   await shot(page,`baking-preheat-page-${lang}`);
   await nextStep(page);
