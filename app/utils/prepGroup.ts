@@ -23,6 +23,7 @@ function work(note: string): string {
     .filter(s => !/^(?:if |for softer|for a raw|use pasteurised|no pre-cooking)/.test(s) && !/\bif needed\b|\bonly if\b/.test(s))
     .join(' ')
     .replace(/\b(?:never|do not|don.t|no) [^.;—,]*/g, '')
+    .replace(/\btear\b[^.;]*\bafter baking\b/g, '') // torn onto the baked pizza: before it, only taken out
     .replace(/\bcook(?:ed)? (?:sauce|meat)\b/g, '');
 }
 

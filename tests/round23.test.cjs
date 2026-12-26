@@ -96,7 +96,9 @@ test('12: the .ics preheat lasts until the bake; garlic and chilli are "Slice & 
   const page = read('app/[locale]/page.tsx');
   assert.match(page, /event\.key==='preheat'&&eatTime&&\+eatTime>\+event\.at\?\{\.\.\.event,end:new Date\(\+eatTime\)\}/);
   const prep = read('app/components/pizzaParty/PrepTab.tsx');
-  assert.match(prep, /\{ id: 'chop',\s+en: 'Slice & chop',\s+fr: 'Émincer' \}/);
+  // Round 113 (B9): the groups are the work asked for (`prepGroup`): garlic and chilli are "Cut, grate & crush".
+  assert.match(prep, /const station = prepGroup\(task\.text\);/);
+  assert.match(read('app/utils/prepGroup.ts'), /\{ id: 'cut', en: 'Cut, grate & crush', fr: 'À couper, râper, écraser' \}/);
   assert.doesNotMatch(read('app/lib/toppingDatabase.ts'), /\dmm\b/);
   // Round 46 (A): the W now sits on the flour card's line ("W 300", a no-break space).
   assert.match(read('app/components/FlourPicker.tsx'), /bits\.push\(`W\$\{'\\u00a0'\}/);

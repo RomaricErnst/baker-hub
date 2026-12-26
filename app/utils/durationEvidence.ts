@@ -144,7 +144,7 @@ export function durationChipLabel(chip: DurationChip, locale: string): string {
 }
 
 /** Details: the estimate in words, only where the product has no own cold hours and a W. For a direct dough: with a poolish
- *  or biga the planner stops sooner (`prefermentLimitLine`; round 113, p3 F2). */
+ *  or biga the planner stops sooner (`prefermentLimitLine` in prefermentLimit.ts; round 113, p3 F2). */
 export function durationEstimateLine(entry: FlourEntry, locale: string): string | null {
   const f = durationFacts(entry), fr = locale === 'fr';
   if (f.own || !f.ladder || f.w == null) return null;
@@ -200,13 +200,4 @@ export function durationDetailLines(entry: FlourEntry, locale: string): { text: 
   if (!f.own && uses.some(u => VAGUE_USES.includes(u))) lines.push({ kind: 'vague', field: 'usesPublished', text: fr ? 'Le moulin la destine aux longues fermentations, sans durée.' : 'The mill describes it for long fermentation, without hours.' });
   if (!lines.length && f.w == null) lines.push({ kind: 'unknown', text: fr ? 'Durée inconnue\u202f: le moulin ne publie ni W ni temps de pousse.' : 'Duration unknown: the mill publishes neither W nor rise times.' });
   return lines;
-}
-
-/** Round 113 (p3 F2): a start refused for being too early with a poolish or biga says why, once. `asked` and `limit` are the
- *  hours before the bake, in words. */
-export function prefermentLimitLine(type: 'poolish' | 'biga', asked: string, limit: string, locale: string): string {
-  const biga = type === 'biga';
-  return locale === 'fr'
-    ? `${asked} avant cuisson, c’est trop long\u00a0: une partie de la farine a déjà fermenté dans ${biga ? 'la biga' : 'le poolish'}, donc ${limit} au plus\u00a0; un froid plus long convient à une pâte directe.`
-    : `${asked} before baking is too long: part of the flour has already fermented in the ${type}, so ${limit} at most; a longer time in the fridge suits a direct dough.`;
 }

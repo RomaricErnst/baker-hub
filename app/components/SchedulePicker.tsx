@@ -1,5 +1,5 @@
 'use client';
-import { prefermentLimitLine } from '../utils/durationEvidence';
+import { prefermentLimitLine } from '../utils/prefermentLimit';
 import {starterFeedLabelFor} from '../utils/starterBuild';
 import { ASLEEP, WEEKDAY_DAYTIMES, busyShadeLabel, busyWhen, busyKind, hoursRange } from '../utils/busyWords';
 import { shortestHours } from '../utils/styleSpeed';
