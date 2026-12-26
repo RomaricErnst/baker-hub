@@ -23,7 +23,7 @@ test('queue: one at a time, in order; the Menu after the bar; the button and the
   // Round 108: no Menu pointer; one pointer per visit; none over a title or a control.
   a.deepEqual(P.POINTER_ORDER,['bar','button','strip']);
   a.match(comp,/if \(shownThisVisit\.current \|\| POINTER_ORDER\.every/);
-  a.match(comp,/if \(coversControl\(next, node\.current\?\.offsetHeight \|\| 64\)\) \{ setPlace\(p => p \? null : p\); return; \}/);
+  a.match(comp,/const next = clearPlace\(a, node\.current\?\.offsetHeight \|\| 64\);\s+if \(!next\) \{ setPlace\(p => p \? null : p\); return; \}/); // round 114: the other side is tried before it waits
   a.equal(P.nextPointer({button:true,strip:true},none),'button');
   a.equal(P.nextPointer({button:true,strip:true},new Set(['button'])),'strip');
   a.equal(P.nextPointer({strip:true},new Set(['strip'])),null);
