@@ -113,7 +113,10 @@ test('R2 · p7 finding 3: "the rest of the balls" is what the take-out asked for
   const exit = CET('2027-01-16T18:45'), bake = CET('2027-01-16T21:45'), end = bake + H;
   assert.ok(S.waitingBalls({ exit, bake, bakeEnd: end, maxH: 3.5 }).staggerMin > 0); // what added "7:15pm · the rest" at 9:20pm
   assert.equal(S.ballsRestKey(exit), `rest:${exit}`);
-  assert.match(guide, /const kept = ballsWait && schedule\.coldRetard2End \? tickedAt\[ballsRestKey\(\+schedule\.coldRetard2End\)\] : undefined;\n    if \(ballsWait && kept !== undefined\) ballsWait\.staggerMin = kept > 0 \? kept : null;/);
+  // Read from its record before the ticks are in state: the first render of a reopened bake has the same steps as the next.
+  assert.match(guide, /if \(loadedProgressKey !== progressKey && ballsWait\) \{ try \{ ticks = JSON\.parse\(localStorage\.getItem\(progressKey \+ ':at'\)/);
+  assert.match(guide, /const found = ballsWait && schedule\.coldRetard2End \? ticks\[ballsRestKey\(\+schedule\.coldRetard2End\)\] : undefined;/);
+  assert.match(guide, /if \(ballsWait && kept !== undefined\) ballsWait\.staggerMin = kept > 0 \? kept : null;/);
   // A ticked fold is done too.
   assert.match(read('app/lib/localJournal.ts'), /export function guideDoneTimes\(id: string\)/);
   assert.match(page, /return id\?guideDoneTimes\(id\):\[\];/);
