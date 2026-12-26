@@ -51,3 +51,13 @@ test('the one line, on a plan that kept the shorter rise',()=>{
   // "Not risen by about half?" is Preparation's; this line is the Recipe's: never both on a page.
   a.doesNotMatch(read('app/components/BakeGuide.tsx'),/coolKitchenLine/);a.doesNotMatch(read('app/components/RecipeOutput.tsx'),/bulkRiseCheckLine/);
 });
+
+test('the preference costs a warm kitchen nothing, and its own loop yields (the page keeps answering)',()=>{
+  const p=read('app/components/SchedulePicker.tsx'),i=p.indexOf('function* coolBulkPreferenceG('),body=p.slice(i,p.indexOf('/** Round 66 (T2, one jar): a plan whose levain',i));
+  // The first statement leaves before any work from COOL_BULK_FROM_C up (28 °C and above included).
+  const first=body.slice(body.indexOf('{\n')+2).split('\n')[0];
+  a.match(first,/^\s*if\(.*!\(kitchenTemp<COOL_BULK_FROM_C\).*\)return null;$/);
+  a.match(body,/const doughFits=function\*[\s\S]*?for\(let at=[\s\S]*?\n        yield;/);
+  a.match(body,/if\(!\(yield\* doughFits\(factor,floor\)\)\)return null;/);
+  a.match(p,/kitchenTemp<BULK_RETARD_COOL_C&&pass==='rest'&&!laterDaysTried/,'later days with the levers: cool kitchens only');
+});

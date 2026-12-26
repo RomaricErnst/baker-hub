@@ -8065,11 +8065,13 @@ function FermentedSchedulePicker({ longBulk = false, onLongBulkChange, onPlanSea
     const was=measure(main);
     const sf=STYLE_FERM_DEFAULTS[styleKey]??FERM_FALLBACK;
     // The cheap necessary test of starterLeversAt, with the share: some mix gives dough steps clear of the busy times.
-    const doughFits=(factor:number,floor:number)=>{
+    // It yields as the searches do (searchSlicer), so the page keeps answering while it runs.
+    const doughFits=function*(factor:number,floor:number):SearchWork<boolean>{
       const delta=sourdoughBulkH(styleKey,kitchenTemp)*(factor-1);
       const from=new Date(+bake-((sf.preferredColdH??sf.coldH)+sf.rtH+delta)*hour),to=new Date(+bake-Math.max(1,(sf.minTotalFermH??4)+delta)*hour);
       for(let at=Math.ceil(Math.max(+from,now+1)/900000)*900000;at<=+to;at+=900000){
         if(pins.mix!==null&&at!==pins.mix)continue;
+        yield;
         const dough=assessScheduleDraft({planLadder,starterFactor:factor,isSourdough,start:new Date(at),bake,from,to,blocks:candidateBlocks,kitchenTemp,preheatMin,preheatExtraMin,mixerType,styleKey,numItems,mixingBatches,now,methodValid:true});
         if(dough.valid&&dough.schedule&&warmBulkShare(dough.schedule,factor)>=floor-1e-6&&newNightHandsOn((dough.schedule.availabilityActions??[]).filter(a=>+a.at>=now),candidateBlocks).length<=was[0])return true;
       }
@@ -8079,7 +8081,7 @@ function FermentedSchedulePicker({ longBulk = false, onLongBulkChange, onPlanSea
     // run again from it, and `main` itself be another plan (one had gained a feed that way).
     const mainRatio=(main.probe.result.recommendedNextFeedRatio??nextFeedRatio) as typeof nextFeedRatio;
     const attempt=function*(factor:number,floor:number):SearchWork<typeof main|null>{
-      if(!doughFits(factor,floor))return null;
+      if(!(yield* doughFits(factor,floor)))return null;
       const before=probeBulkFactorRef.current,beforeRatio=probeRatioRef.current;
       probeBulkFactorRef.current=factor;bulkShareFloorRef.current=floor;if(mainRatio!==nextFeedRatio)probeRatioRef.current=mainRatio;
       try{
