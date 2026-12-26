@@ -3612,7 +3612,7 @@ export default function Home() {
     saveSession(buildSessionPayload({execution:o.execution,...(o.mixExecution?{mixExecution:o.mixExecution}:{}),starterRecoveryPending:false,startTime:o.mix,eatTime:o.bake,prefOffsetH:o.prefH,timingOverrides:{},executionClash:!o.ok,remaining:o.remaining,acceptedEatTime:accepted?.bakeAt}));
     if(destination!=='protocol'&&destination!=='service')openDestination('recipe');
   }
-  /** Undo of a record: the plan as it was before it (R1: without the fact, the plan without it). */
+  /** Undo of a record: the plan as it was before it (R1: no fact, no change). */
   function undoRecord(which:'pref'|'mix'){
     const point=remaining?.before?.[which],direct=which==='mix'&&!mixExecution;
     const cleared={...(which==='pref'||direct?{execution:undefined}:{}),...(which==='mix'?{mixExecution:undefined}:{}),executionClash:false};

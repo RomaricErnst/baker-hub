@@ -67,8 +67,9 @@ test('H1: US bakers read US flour names; everyone else is unchanged', () => {
 
 test('H2: one preheat value, on the plan grid; the dough is planned with the oven’s own figure', () => {
   // The page shows the preheat on the quarter hour: 20 min → 30 min, moved by withLongerPreheat (the Preheat step alone).
+  // Round 113: the same figure for any bake time (`preheatMinFor`), so a moved bake is judged on the plan it gives.
   // Round 31, item 7: a traditional oven's longer fire joins the chosen extra (the larger of the two).
-  assert.match(page, /const preheatMin = basePreheatMin >= 15 \? Math\.ceil\(\(basePreheatMin \+ Math\.max\(preheatExtraMin, traditionalExtraMin\)\) \/ 15\) \* 15/);
+  assert.match(page, /return basePreheatMin >= 15 \? Math\.ceil\(\(basePreheatMin \+ Math\.max\(chosenMin, traditionalExtraMin\)\) \/ 15\) \* 15/);
   assert.match(page, /withLongerPreheat\(plan, eatTime, shownPreheatExtraMin, blocks\)/);
   const bake = at('2026-12-05T13:00'), start = at('2026-12-04T20:30');
   const plan = u.buildSchedule(start, bake, [], 22, 20, 'hand', 'focaccia', 1, 1, false, 1, undefined, 'all');

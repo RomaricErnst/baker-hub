@@ -38,8 +38,9 @@ test('Maya (30 °C, nights): mixed 1 min early, the remaining plan fits; the dos
     a.equal(check(D(26,21,14),false),true);
   }finally{Date.now=realNow;}
   const page=fs.readFileSync(path.join(__dirname,'../app/[locale]/page.tsx'),'utf8');
-  a.match(page,/const onPlan=recordedOnPlan\(at,plannedPreparationAt\);/);
-  a.match(page,/formulaValid:onPlan\?undefined:\(candidate,times\)=>madeFormulaMatches\(actual,candidate,times\)/);
+  // Round 113: on plan, the plan stands whatever the minute's dose; off plan, the one rule judges it (`mixedRule`).
+  a.match(page,/const onPlan=recordedOnPlan\(at,planned\)/);
+  a.match(page,/const plan=onPlan\?\{mix:at,bake:from\.bake,ok:true,shape:from\.shape,moves:true\}:mixedRule\(at,from,actual\.recipe,actual\);/);
 });
 
 test('a feed recorded within 15 minutes keeps the rest of the starter plan',()=>{

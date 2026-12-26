@@ -124,9 +124,11 @@ export function moveBake<P extends { availabilityActions?: Action[] }>(o: { old:
 export function bakeMoveChoices(o: { base: { extra: number; shape?: PlanShape }; bake: number; now: number; done: readonly number[]; old: readonly Action[]; preheatMin: number }): BakeMoveChoice[] {
   const last = o.done.length ? Math.max(...o.done) + MINUTE : -Infinity;
   const exit = o.old.filter(a => a.id.startsWith('cold-out')).pop(), preheat = o.old.find(a => a.id === 'preheat');
-  const extra = preheat && +preheat.at <= last ? Math.max(0, (o.bake - +preheat.at) / MINUTE - o.preheatMin) : o.base.extra;
+  const kept = (at: Date) => Math.max(0, (o.bake - +at) / MINUTE - o.preheatMin);
+  // Done, a preheat stays; due and not ticked (the oven may well be on), it stays only when it cannot be still to come.
+  const extras = !preheat || +preheat.at > Math.max(last, o.now) ? [o.base.extra] : +preheat.at <= last ? [kept(preheat.at)] : [o.base.extra, kept(preheat.at)];
   const shapes: (PlanShape | undefined)[] = [o.base.shape, ...(exit && +exit.at <= Math.max(last, o.now) ? [Math.round((o.bake - +exit.at) / MINUTE)] : [])];
-  return shapes.map(shape => ({ ...(shape !== undefined ? { shape } : {}), extra }));
+  return extras.flatMap(extra => shapes.map(shape => ({ ...(shape !== undefined ? { shape } : {}), extra })));
 }
 
 /** R5: what is said when the yeast in the bowl is outside the band of the plan on screen. Null: nothing (the balls are

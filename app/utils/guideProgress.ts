@@ -109,7 +109,7 @@ export function clockMark(steps: readonly ClockStep[], now: number): ClockMark |
     for (const s of due) {
       if (!s.action || s.phase === 'cooking' || !ticked && !s.started) continue;
       const nextAt = Math.min(sorted.find(o => o.at > s.at && o.action)?.at ?? Infinity, s.started ? s.holdUntil ?? Infinity : Infinity);
-      if (now < nextAt) return restOrNow(sorted, s, now) ?? { step: s.step, kind: 'now', held: due.some(o => o !== s && o.at >= s.at) };
+      if (now < nextAt) return restOrNow(sorted, s, now) ?? { step: s.step, kind: 'now', held: !s.started && due.some(o => o !== s && o.at >= s.at) };
     }
   }
   // Steps planned at the same minute (a sourdough mix and its bulk, a take-out at the preheat): the first of
