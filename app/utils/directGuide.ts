@@ -62,10 +62,14 @@ export function nextOutstanding(o: {
   return null;
 }
 
-/** A fold is still to do until the next fold or hands-on step after it, or `lateMs` after its time (the bar's rule). */
+/** A fold is still to do until the next fold or hands-on step after it, or `lateMs` after its time (the bar's rule). Round
+ *  113: not in the last quarter hour before that step (folding right before dividing tightens the dough: Home asked for
+ *  "Fold 2" one minute before the shaping), its own first quarter hour aside. */
+const FOLD_CLOSES_MS = 15 * 60000;
 export function foldStillDue(at: number, now: number, laterFolds: readonly number[], laterActions: readonly number[], lateMs: number): boolean {
-  const next = Math.min(Infinity, ...laterFolds.filter(t => t > at), ...laterActions.filter(t => t > at));
-  return now < Math.min(next, at + lateMs);
+  const action = Math.min(Infinity, ...laterActions.filter(t => t > at));
+  const closes = Math.min(action, Math.max(at + FOLD_CLOSES_MS, action - FOLD_CLOSES_MS));
+  return now < Math.min(closes, ...laterFolds.filter(t => t > at), at + lateMs);
 }
 
 // ── Round 82 (owner, 19 Dec 2026): one page per kitchen visit ─────────────────────────────────────────────────────────
