@@ -94,7 +94,7 @@ test.describe('Maya, zero ticks',()=>{
   await page.getByRole('navigation',{name:'Your bake',exact:true}).getByRole('button').filter({has:page.getByText('Preparation',{exact:true})}).tap();
   // Round 78 (one meaning per time): on Preparation the green line names what follows the step read, so the bar names
   // the bake rather than a second "Next" with another time.
-  await expect(bar(page)).not.toContainText('Next:');
+  await expect(bar(page)).toContainText('Starts Fri 6:00pm'); // round 114: one line under the section, when the plan starts
   // Round 60 (a): more than an hour before the next step, Preparation's one button is the way on (Baking & serving);
   // the bar names the step (it was a plain "Next step: … ↓" while nothing was due for half a day).
   // Round 61 (7): Start Dough is on a later day (Friday), so the button names it with its day instead of the way on.
@@ -236,12 +236,12 @@ test.describe('a loaf, zero ticks and one tick',()=>{
   await reopen(page,'2026-11-21T10:50:00Z');
   await resumeFromHome(page);
   await expect(bar(page)).toContainText('Now: Divide and shape');
-  const held=page.locator('[data-held-step]:visible');
-  await expect(held).toHaveText('Done? · Step done');
+  const held=page.locator('[data-step-done]:visible input'); // round 114: its one "Step done" is in the bar
+  await expect(held).toHaveCount(1);
   await shot(page,'loaf-held');
   // Nothing waits for it: Baking & serving is one tap away.
   await sectionsReachable(page);
-  await held.getByRole('button',{name:'Step done',exact:true}).tap();
+  await held.tap();
   await expect(bar(page)).toContainText('Rising · '); // round 46 (D3): the shaped dough rises, the bar names the next step
   // 11:20, after the preheat time: the grace is over without any answer; the clock's step is Now.
   await reopen(page,'2026-11-21T11:20:00Z');

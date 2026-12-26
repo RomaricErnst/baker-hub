@@ -7431,7 +7431,7 @@ export default function Home() {
     if(guideClock){
       const under=mixStarted?mixExecution??execution:prefStarted?execution:null;
       if(under&&(guideClock.kind==='now'||guideClock.at-now<RECORDED_ON_PLAN_MS))return {text:`${fr?'Début':'Started'} ${formatClock(new Date(under.actualAt),locale)}`,due:true};
-      if(homeAsk==='mix')return {text:fr?'Pâte pétrie\u202f?':'Dough mixed?',due:true};
+      if(homeAsk==='mix')return dueLine(fr?'Pétrir la pâte':'Start Dough'); // until she answers, the bar names no later step (round 111)
       if(barWait&&barNowLine?.due&&barNext)return dueLine(barNext.title);
       if((guideClock.kind==='now'||guideClock.at<=now)&&!barWait)return dueLine(guideClock.title);
       if(clockNext)return nextLine(clockNext.title,new Date(clockNext.at),'exact' in clockNext&&!!clockNext.exact);

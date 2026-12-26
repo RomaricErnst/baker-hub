@@ -67,8 +67,8 @@ test.describe('item 1 · live bakes never leave home',()=>{
   await install(page,storage,'2026-11-20T18:00:00Z');
   await reopen(page,'2026-11-20T18:00:00Z');
   // Round 94 (owner design): the loaf is the card; the pizza, next due Sunday, is "My bakes · 1 more scheduled".
-  await expect(page.locator('[data-live-bake]')).toHaveCount(1);
-  await expect(page.locator('[data-home-more]')).toHaveAccessibleName('My bakes · 1 more scheduled');
+  // Round 114: a bake under way keeps its row under the card.
+  await expect(page.locator('[data-live-bake]')).toHaveCount(2);
   await page.getByRole('button',{name:'Pizza',exact:true}).tap();
   await expect(page.getByRole('button',{name:'Classic Neapolitan',exact:true})).toBeVisible();
   await reopen(page,'2026-11-20T18:05:00Z');
@@ -103,9 +103,8 @@ test.describe('item 3 · home rows',()=>{
   // Saturday 9:45: the final rise (a wait) is under way; the next thing to do is the oven at 11:15.
   // Round 94 (owner design): the card leads with the time and the step, today's clock alone; Sunday's bake (21 h on) is
   // "Mes fournées · 1 autre prévue", so no twin day is needed.
-  await expect(sat).toHaveAttribute('aria-label','11h15 · Préchauffer le four · Baguettes · 2 baguettes');
-  await expect(page.locator('[data-live-bake="sun"]')).toHaveCount(0);
-  await expect(page.locator('[data-home-more]')).toHaveAccessibleName('Mes fournées · 1 autre prévue');
+  await expect(sat).toHaveAttribute('aria-label','11h15 · Préchauffer le four · Sam. · Baguettes · 2 baguettes');
+  await expect(page.locator('[data-live-bake="sun"]')).toHaveCount(1); // round 114: it starts by the end of tomorrow: a row, and the day tells the two apart
   // The time and the step fully on screen.
   const step=sat.locator('[data-home-step]');
   expect(await step.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
@@ -189,7 +188,7 @@ test.describe('items 2 and 5 · a levain bake',()=>{
   await expect.poll(async()=>(await stored(page)).mixExecution?.actualAt??null).toBe(Date.parse('2026-11-20T17:30:00Z'));
   s=await stored(page);
   expect(s.mixExecution.stated).toBe(false);
-  await expect(mix).toContainText('Done');
+  await expect(page.locator('[data-done-place="undo"]:visible')).toContainText('Done');
   await expect(mix).not.toContainText('Done ·');
   await expect(mix).not.toContainText('Completed');
   await shot(page,'mix-done');
@@ -201,7 +200,7 @@ test.describe('items 2 and 5 · a levain bake',()=>{
   const shape=page.locator('section[data-guide-title="Shape the loaf"]');
   await openStepTitled(page,'Shape the loaf');
   // Round 82: the shaping and the fridge are one page (one kitchen visit); the shaping's own control.
-  await shape.getByRole('checkbox',{name:'Shaping done',exact:true}).click();
+  await page.getByRole('checkbox',{name:'Shaping done',exact:true}).click();
   // Round 50 (4): hours before its time, the tick asks once ("Not yet (…). Tick anyway?"); Tick ticks.
   await shape.locator('[data-early-tick-yes]').click();
   await expect(shape).toHaveAttribute('data-guide-done','true');

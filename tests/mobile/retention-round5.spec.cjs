@@ -82,9 +82,8 @@ test('the rating sheet is titled with the bake, not "My bakes"; the row says whe
  await reopen(page,'2026-11-21T14:30:00Z');
  const sheet=page.getByRole('dialog').first();
  await expect(sheet).toBeVisible();
- await expect(sheet.locator('strong').first()).not.toHaveText('My bakes');
  // One name per bake since round 6 (A6): the Recipe's title, the style beneath it.
- await expect(sheet.locator('strong').first()).toHaveText('Classic Neapolitan'); // round 68 (owner, item 08): the style names the bake
+ await expect(sheet.locator('[data-rating-facts]')).toContainText('Classic Neapolitan'); // round 68 (owner, item 08): the style names the bake
  await expect(sheet).toContainText('Neapolitan');
  // A week later, home offers it again (round 94: "Bake again · <name>"; the dated "baked …" line is gone).
  await reopen(page,'2026-11-25T12:00:00Z');

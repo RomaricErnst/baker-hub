@@ -1,6 +1,6 @@
 // Round 61h: storage cleared → the one-time pointers seeded as seen again (bh_pointers_v1), as the config does.
 const {test,expect}=require('../../.ci-tools/node_modules/@playwright/test');
-const {HOME_RESUME,resumeToRecipe}=require('./home-entry.cjs'); // round 94: the brown card opens Preparation; these read the Recipe (main's "View ingredients →")
+const {HOME_RESUME,resumeToRecipe,resumeBake}=require('./home-entry.cjs'); // round 94: the brown card opens Preparation; these read the Recipe (main's "View ingredients →")
 
 // 18 Nov 2026, owner's decision (round-4 retest, Thomas, Lyon 20 °C): a poolish is never past its peak at
 // the knead. 2 baguettes, poolish 20 %, fresh yeast, poolish 7:00, knead 18:15. Yeast model (19 Nov 2026):
@@ -65,7 +65,7 @@ test('storage auto: Generate keeps the room-temperature poolish, which now peaks
  const errors=[];page.on('pageerror',e=>errors.push(e.message));
  await open(page,{...thomas,savedAt:Z('2026-11-20T17:00'),recipeGenerated:false,activeStep:7,advancedStep:9,highestStep:7,advancedHighestStep:9,setupOverview:false,activeTab:'setup'});
  await page.goto('/');
- await page.locator(HOME_RESUME).first().tap();
+ await resumeBake(page); // round 114: a draft waits in My bakes
  // A draft keeps its saved times on reopening: Nights off and on again asks the planner afresh.
  const plan=page.getByRole('region',{name:'Your key times',exact:true});
  await expect(plan).toContainText('Room temperature');
