@@ -54,8 +54,8 @@ async function country(page,label){
   await page.locator('[data-names-options]').getByRole('button',{name:label,exact:true}).tap();
   await page.waitForTimeout(300);
 }
-const row=(page,name)=>page.locator(`button.bh-shopping-check[aria-label="${name}"]`);
-const amount=async(page,name)=>(await row(page,name).locator('xpath=following-sibling::div[1]/div[1]/span[2]').innerText()).replace(/\s+/g,' ');
+const row=(page,name)=>page.locator(`button.bh-shopping-check[aria-label="${name}"]:visible`);
+const amount=async(page,name)=>(await row(page,name).locator('xpath=following-sibling::span[@data-shop-buy]').innerText()).replace(/\s+/g,' ');
 
 // [tomatoes, mozzarella, yeast] as the list names them.
 const NAMES={

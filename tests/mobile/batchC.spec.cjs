@@ -128,9 +128,9 @@ test.describe('batch C (en-US)',()=>{
     }
     await toShopping(page);
     await page.locator('[data-names-control]').waitFor();
-    const moz=page.locator('button.bh-shopping-check[aria-label="Fresh mozzarella (ball)"]');
+    const moz=page.locator('button.bh-shopping-check[aria-label="Fresh mozzarella (ball)"]:visible');
     await expect(moz).toBeVisible();
-    const amount=(await moz.locator('xpath=following-sibling::div[1]/div[1]/span[2]').innerText()).trim();
+    const amount=(await moz.locator('xpath=following-sibling::span[@data-shop-buy]').innerText()).trim();
     expect(amount).toMatch(/^\d+ oz$/);
     const body=await page.locator('body').innerText();
     expect(body).not.toMatch(/\b(Tinned|coriander|Sweetcorn)\b/);

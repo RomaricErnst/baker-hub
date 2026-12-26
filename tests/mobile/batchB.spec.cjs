@@ -41,6 +41,7 @@ async function noOverflow(page){expect(await page.evaluate(()=>document.document
 const stored=page=>page.evaluate(()=>JSON.parse(localStorage.getItem('bh_session_v1')||'null'));
 const SHOTS=process.env.BB_SHOTS;
 const shot=async(page,name,full=false)=>{if(SHOTS)await page.screenshot({path:path.join(SHOTS,`${name}-${page.viewportSize().width}.png`),fullPage:full});};
+// Round 114: a step's line starts with the bake's name; its main button has the page's width.
 for(const lang of ['en','fr']){
  const fr=lang==='fr',L=(en,f)=>fr?f:en;
  const rescue=page=>page.locator('[data-rescue]').filter({visible:true});
@@ -69,7 +70,7 @@ for(const lang of ['en','fr']){
   const start=rescue(page).locator('[data-rescue-start]');
   await expect(start).toHaveText(L('Start now · dinner unchanged','Commencer · dîner inchangé'));
   const box=await start.boundingBox(),room=await rescue(page).evaluate(el=>el.getBoundingClientRect().width);
-  expect(box.height).toBeGreaterThanOrEqual(44);expect(box.width*1.1).toBeLessThanOrEqual(room);
+  expect(box.height).toBeGreaterThanOrEqual(44);expect(box.width).toBeLessThanOrEqual(room);expect(await start.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
   expect(await start.evaluate(el=>getComputedStyle(el).backgroundColor)).not.toBe('rgb(107, 68, 35)');
   await expect(rescue(page)).toBeInViewport();
   await noOverflow(page);
@@ -166,7 +167,7 @@ for(const lang of ['en','fr']){
   const start=rescue(page).locator('[data-rescue-start]');
   await expect(start).toHaveText(L(/^Start now · bake at \d+:\d\dpm$/,/^Commencer · cuisson à \d+h\d\d$/));
   const box=await start.boundingBox(),room=await rescue(page).evaluate(el=>el.getBoundingClientRect().width);
-  expect(box.width*1.1).toBeLessThanOrEqual(room);
+  expect(box.width).toBeLessThanOrEqual(room);expect(await start.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
   await noOverflow(page);
   await shot(page,`104-rescue-moved-${lang}`);
   expect((await stored(page)).eatTime).toBe(before.eatTime);expect((await stored(page)).execution).toBeFalsy();
@@ -260,8 +261,8 @@ for(const lang of ['en','fr']){
   await page.locator('[data-all-steps-sheet] [data-sheet-row]').filter({hasText:L(/dough out of the fridge/,/Sortir les pâtons/)}).first().tap();
   await expect(step.locator('[data-direct-title]').first()).toContainText(L(/out of the fridge/,/Sortir/),{timeout:20000});
   // The same time; its length is now the truth (3 h out of the fridge, it read 2 h 15).
-  expect(outAt).toMatch(L(/^Fri 5:15pm · 2 h 15/,/^ven\. 17h15 · 2 h 15/));
-  expect(await step.locator('[data-direct-when]').first().innerText()).toMatch(L(/^Fri 5:15pm · 3 h/,/^ven\. 17h15 · 3 h/));
+  expect(outAt).toMatch(L(/Fri 5:15pm · 2 h 15/,/ven\. 17h15 · 2 h 15/));
+  expect(await step.locator('[data-direct-when]').first().innerText()).toMatch(L(/Fri 5:15pm · 3 h/,/ven\. 17h15 · 3 h/));
   await expect(page.locator('[data-step-done]:visible input').first()).toBeChecked();
   await shot(page,`104-move-after-${lang}`);
   // Round 113: nor does "All steps" (the staggered take-out's own row: round111.test.cjs, and round 110's Home row).

@@ -161,9 +161,9 @@ test.describe('batch D E2 (en-US)',()=>{
     await toBakeTime(page,false,/^Pizza/,/^Classic Neapolitan/);
     await generate(page,false);
     await toSection(page,/Shopping/);
-    const salt=page.locator('button.bh-shopping-check[aria-label="Table salt"]');
+    const salt=page.locator('button.bh-shopping-check[aria-label="Table salt"]:visible');
     await expect(salt).toBeVisible();
-    const amount=salt.locator('xpath=following-sibling::span[1]');
+    const amount=salt.locator('xpath=following-sibling::span[@data-shop-buy]');
     const text=await amount.innerText();
     expect(text).toMatch(/^[\d ⅛¼⅜½⅝¾⅞]+\u00a0tsp · \d+\u00a0g$/);
     // Two lines at most (it may break at the dot), never a lone "g".
