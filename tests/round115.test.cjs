@@ -30,12 +30,14 @@ function guide(style,lang,{mixer='hand',numItems=4,weight=260,yeast='instant',te
 const STIR=/Stir the yeast into a (spoonful|little) of the water kept aside, then add it with the salt\./g;
 const DELAYEZ=/Délayez la levure dans (une cuillerée|un peu) de l’eau gardée de côté, puis ajoutez-la avec le sel\./g;
 
+// Round 114: an amount is set in bold inside its line; the text join leaves a space after it that the page does not show.
+const tight=text=>text.replace(/ ([:,.])/g,'$1');
 test('A1: after a rest, dry instant yeast goes in dissolved, once, in water already counted', () => {
   // The kept water: its own spoon first, the rest only if the dough holds; no grams twice.
   const contemporary=guide('contemporary','en');
   a.ok(contemporary.recipe.waterReserve>0);
   a.equal(contemporary.text.match(STIR)?.length,1);
-  a.ok(contemporary.text.includes(`Hold back ${contemporary.recipe.waterReserve} g: a little for the yeast, the rest only if the dough holds.`));
+  a.ok(tight(contemporary.text).includes(`Hold back ${contemporary.recipe.waterReserve} g: a little for the yeast, the rest only if the dough holds.`));
   a.match(contemporary.text,/Water held back · the rest/);a.doesNotMatch(contemporary.text,/Water held back · \d/);
   const fr=guide('contemporary','fr');
   a.equal(fr.text.match(DELAYEZ)?.length,1);
