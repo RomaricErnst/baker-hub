@@ -48,7 +48,7 @@ test('A11 one tomato line and one olive-oil line',()=>{
  assert.equal(tomatoes.length,1);assert.equal(tomatoes[0].totalAmount,240);assert.match(tomatoes[0].qtyNote,/every pizza with tomato/)/* round 65 (P10): Fillings makes one sauce, the list says no "simmer" */;
  const four=buildShoppingList({margherita:3,quattro_formaggi:1},'fr','neapolitan').sections.flatMap(s=>s.items);
  const oils=four.filter(i=>['evo_oil','evo_oil_finish','olio_base','evo_oil_base'].includes(i.id));
- assert.equal(oils.length,1);assert.equal(oils[0].totalAmount,30);assert.equal(oils[0].unit,'ml');assert.match(oils[0].qtyNote,/filets pour finir/);
+ assert.equal(oils.length,1);assert.equal(oils[0].totalAmount,8/* round 115 (C1): 4 Formaggi's oil, AVPN's 6–7 g */);assert.equal(oils[0].unit,'ml');assert.match(oils[0].qtyNote,/filets pour finir/);
 });
 
 test('A6 one name per bake: the Recipe\'s automatic title',()=>{

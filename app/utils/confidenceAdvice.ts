@@ -32,6 +32,8 @@ export type ConfidenceInput = {
   sourdough: boolean;
   /** A poolish stored in the fridge (any fridge time). */
   poolishInFridge: boolean;
+  /** No finger test in this bake's steps (round 115): a loaf out of the fridge as the oven heats, a bread with its own sign. */
+  noFingerTest?: boolean;
 };
 
 /** The scenarios this bake is in, in reading order: the kitchen, the fridge, the poolish; or the starter. */
@@ -40,7 +42,7 @@ export function confidenceKeys(i: ConfidenceInput): ConfidenceKey[] {
   const out: ConfidenceKey[] = [];
   if (i.kitchenC >= HOT_KITCHEN_C) out.push('warm');
   else if (i.kitchenC < COOL_KITCHEN_C) out.push('cool');
-  if (i.planH != null && i.planH > 0 && i.fridgeH > LONG_FRIDGE_SHARE * i.planH) out.push('fridge');
+  if (!i.noFingerTest && i.planH != null && i.planH > 0 && i.fridgeH > LONG_FRIDGE_SHARE * i.planH) out.push('fridge');
   if (i.poolishInFridge) out.push('poolishFridge');
   return out;
 }
@@ -48,7 +50,7 @@ export function confidenceKeys(i: ConfidenceInput): ConfidenceKey[] {
 const LINES: Record<ConfidenceKey, [string, string]> = {
   warm: ['Warm kitchen: check the rise a little earlier.', 'Cuisine chaude : vérifiez la pousse un peu plus tôt.'],
   cool: ['Your dough may need longer: check its volume before moving on.', 'Votre pâte peut demander plus de temps : vérifiez son volume avant de passer à la suite.'],
-  fridge: ['Fridge temperature matters: check how far the dough has risen.', 'La température du frigo compte : vérifiez de combien la pâte a levé.'],
+  fridge: ['Fridges vary: the finger test decides, not the clock.', 'Chaque frigo est différent : fiez-vous au test du doigt.'],
   poolishFridge: ['Check for bubbles and a surface starting to flatten.', 'Vérifiez les bulles et une surface qui commence à s’aplanir.'],
   starter: ['Your starter’s condition comes before the estimated time.', 'L’état de votre levain passe avant l’heure estimée.'],
 };

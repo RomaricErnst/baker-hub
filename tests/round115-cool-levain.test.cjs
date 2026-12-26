@@ -4,8 +4,8 @@ const {test}=require('node:test'),a=require('node:assert/strict'),fs=require('no
 const {utils}=require('./load-production.cjs');
 const S=require('../app/utils/planShapes.ts'),R=require('../app/utils/readinessSigns.ts');
 const read=p=>fs.readFileSync(path.join(__dirname,'..',p),'utf8');
-const d=(day,h,m=0)=>new Date(2026,11,day,h,m);
-const week=(bed=23)=>{const out=[];for(let day=13;day<=19;day++){out.push({from:d(day,bed),to:d(day+1,7),label:'Sleep night'});if(day>=14&&day<=18)out.push({from:d(day,8,30),to:d(day,18,30),label:'Work · Weekdays'});}return out;};
+const d=(day,h,m=0)=>new Date(2026,11,day,Math.floor(h),m+(h%1)*60);
+const week=(bed=23,wake=7)=>{const out=[];for(let day=13;day<=19;day++){out.push({from:d(day,bed),to:d(day+1,wake),label:'Sleep night'});if(day>=14&&day<=18)out.push({from:d(day,8,30),to:d(day,18,30),label:'Work · Weekdays'});}return out;};
 const bulk=T=>utils.sourdoughBulkH('pain_levain',T)*utils.coolBulkStretch(T);
 
 test('the longer bulk: today\'s from 24 °C, 7 h at 20 °C, one smooth curve, held below 18 °C',()=>{
@@ -20,7 +20,7 @@ test('the engine cuts a bulk at bedtime as before (half); the cooler share is on
   a.equal(S.BULK_RETARD_MIN_SHARE,0.5);
   for(const T of [21,24])a.equal(S.bulkRetardMinShare(T),0.5);a.equal(S.bulkRetardMinShare(20.5),0.625);for(const T of [20,16])a.equal(S.bulkRetardMinShare(T),0.75);
   // Persona 2 (19 °C, 27.5 %, bed at 22:30): today's plan stands, clear of clashes.
-  const f=utils.starterBulkFactor(27.5,19),s=utils.buildSchedule(d(15,19,5),d(16,20,15),week(22.5),19,45,'hand','pain_levain',1,1,true,f,undefined,'all');
+  const f=utils.starterBulkFactor(27.5,19),s=utils.buildSchedule(d(15,19,5),d(16,20,15),week(22.5,6.5),19,45,'hand','pain_levain',1,1,true,f,undefined,'all');
   a.equal(+s.coldRetardStart,+d(15,22,30));a.deepEqual(s.availabilityConflicts,[]);
   a.doesNotMatch(read('app/utils.ts').replace(/^(import|export) .*$/gm,''),/bulkRetardMinShare\(/,'no plan reads the preference');
 });

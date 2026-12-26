@@ -65,9 +65,9 @@ for(const lang of ['en','fr']){
    if(!(await card.count())){await page.getByRole('button',{name:L(/^Start Dough/,/^Pétrir la pâte/)}).first().tap();await page.waitForTimeout(500);}
    // Round 68 (05): the reserve step leads with its decision.
    // Round 85 (owner A): the Recipe's labels, "Water held back · 35 g".
-   await expect(page.getByText(L(/^Water held back · \d+ g$/,/^Eau gardée de côté · \d+\s?g$/)).first()).toBeVisible({timeout:20000});
-   // Round 113 (B6): beside ice the reserve is named as water.
-   await expect(page.getByText(L(/Keep \d+ g of the water aside, not the ice; add it only if the dough holds\./,/Gardez \d+\s?g d’eau de côté, pas la glace\s;\s?ajoutez-les seulement si la pâte tient\./)).first()).toBeVisible();
+   await expect(page.getByText(L(/^Water held back · the rest$/,/^Eau gardée de côté · le reste$/)).first()).toBeVisible({timeout:20000});
+   // Round 113 (B6): beside ice the reserve is named as water. Round 115 (A1): a spoonful of it dissolves the dry yeast.
+   await expect(page.getByText(L(/Keep \d+ g of the water aside, not the ice: a little for the yeast, the rest only if the dough holds\./,/Gardez \d+\s?g d’eau de côté, pas la glace\s: un peu pour la levure, le reste seulement si la pâte tient\./)).first()).toBeVisible();
    await expect(page.getByText(L(/Leave the reserve out\./,/N’ajoutez pas la réserve\./)).first()).toBeVisible();
    expect(await overflow(page)).toBeLessThanOrEqual(1);
    expect(errors).toEqual([]);

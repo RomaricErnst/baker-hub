@@ -1827,10 +1827,10 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
   // the active batch's own times are in the step body.
   const displayedMixTime = schedule.batchMixWindows?.[0]?.start ?? bgMixStart;
   // Round 75 (4): the methodology's lower-confidence regimes as advice on the step they concern (a warm or cool kitchen on
-  // the rise, a long fridge on the take-out). A poolish and a levain already say what to look for on their own steps
+  // the rise; the long fridge's line is on "Why this recipe?" only since round 115: this step has its own test). A poolish and a levain already say what to look for on their own steps
   // ("Ready when: the surface is bubbly…", "The next time is a guide: check the starter."), so nothing is added there.
   const confKeys = confidenceKeys({ kitchenC: kitchenTemp, planH: (+schedule.bakeStart - +displayedMixTime) / 3600000, fridgeH: schedule.totalColdHours ?? 0, sourdough: isSourdough, poolishInFridge: false });
-  const confNote = (key: 'warm' | 'cool' | 'fridge') => confKeys.includes(key) ? <p data-step-check={key} style={{margin:'0 0 12px',fontSize:15,lineHeight:1.5,color:D.ash}}>{confidenceLine(key, l)}</p> : null;
+  const confNote = (key: 'warm' | 'cool') => confKeys.includes(key) ? <p data-step-check={key} style={{margin:'0 0 12px',fontSize:15,lineHeight:1.5,color:D.ash}}>{confidenceLine(key, l)}</p> : null;
   const displayedMixDuration = schedule.mixingDurationH;
   const laterAutolysedBatch = preMixAutolyse > 0 && currentStep !== 0 && (batch?.active ?? 0) > 0;
   const showAutolyseStart = preMixAutolyse > 0 && !laterAutolysedBatch;
@@ -1951,16 +1951,29 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
   const keptWater = liquidWater != null && firstWater != null ? liquidWater - firstWater : null;
   // Sugar goes in with the flour and water; oil comes last.
   const withSugar = !!recipe && recipe.sugar > 0;
+  // Round 115 (A1, A4; King Arthur, "Using the autolyse method", 2017): after a flour-and-water rest, dry instant yeast
+  // does not dissolve in the dough: it is stirred into a little of the water kept back from the rest. A liquid preferment
+  // (poolish) goes in before the rest, for the water it holds; a stiff one (biga) after it. No extra water in either case.
+  const restInMix = preMixAutolyse === 0 && autolyseMinFor(mixerType, styleKey) > 0;
+  const poolishFirst = restInMix && isPoolish;
+  const mixYeastG = batch?.portion.yeast ?? 0;
+  const yeastDilutedInSpoons = measure === 'noScale' && !noScaleYeastSpoon(mixYeastG, 'instant') && !!yeastSpoonDilution(mixYeastG, 'instant', u, l);
+  const stirYeast = restInMix && !isSourdough && mixYeastG > 0 && (recipe?.yeast?.yeastType ?? 'instant') === 'instant' && !yeastDilutedInSpoons;
+  // Beside "how to weigh it" the yeast may already be in its water: words true of both.
+  const yeastWaterLittle = !hasPref && measure !== 'noScale' && needsScaleHelp(mixYeastG);
   const flourWaterLine = (rest: string) => {
-    const flourFr = withSugar ? 'la farine et le sucre' : 'la farine', flourEn = withSugar ? 'the flour and sugar' : 'the flour';
-    if (!reserveWater) return l === 'fr' ? `Mélangez ${withSugar ? 'la farine, le sucre' : 'la farine'} et l’eau${rest}.` : `Mix ${withSugar ? 'the flour, sugar' : 'the flour'} and water${rest}.`;
+    const pool = poolishFirst ? (l === 'fr' ? 'le poolish préparé' : 'prepared poolish') : '';
+    const flourFr = pool ? `la farine${withSugar ? ', le sucre' : ''} et ${pool}` : withSugar ? 'la farine et le sucre' : 'la farine', flourEn = pool ? `the flour${withSugar ? ', sugar' : ''} and ${pool}` : withSugar ? 'the flour and sugar' : 'the flour';
+    const andWater = l === 'fr' ? (pool ? `, l’eau et ${pool}` : ' et l’eau') : (pool ? `, water and ${pool}` : ' and water');
+    if (!reserveWater) return (l === 'fr' ? `Mélangez ${withSugar ? 'la farine, le sucre' : 'la farine'}${andWater}${rest}.` : `Mix ${withSugar ? 'the flour, sugar' : 'the flour'}${andWater}${rest}.`)
+      + (stirYeast ? (l === 'fr' ? ` Gardez ${yeastWaterLittle ? 'un peu d’eau' : 'une cuillerée d’eau'} de côté pour la levure.` : ` Keep ${yeastWaterLittle ? 'a little' : 'a spoonful'} of the water aside for the yeast.`) : '');
     // Round 85 (owner A): the Recipe's labels, "start with" and "hold back" (its Water 1 / Water 2 rows are gone).
     if (firstWater == null || keptWater == null || keptWater <= 0 || unevenBatchWater) return l === 'fr' ? `Mélangez ${flourFr} avec l’eau de départ de la pétrissée${rest} ; gardez le reste de côté.` : `Mix ${flourEn} with the batch’s starting water${rest}; hold back the rest.`;
     // Round 88 (owner): the reserve is said here, where the water goes in, and only here ("Hold back 15 g; add it only if
     // the dough holds."); the Recipe gives the water's amount alone. The grams are unchanged (`keptWater`).
     return l === 'fr'
-      ? `Mélangez ${withSugar ? 'la farine, le sucre' : 'la farine'} et l’eau${rest}. ${holdBackWords(waterAmount(keptWater), true, iceInMix)}`
-      : `Mix ${withSugar ? 'the flour, sugar' : 'the flour'} and water${rest}. ${holdBackWords(waterAmount(keptWater), false, iceInMix)}`;
+      ? `Mélangez ${withSugar ? 'la farine, le sucre' : 'la farine'}${andWater}${rest}. ${holdBackWords(waterAmount(keptWater), true, iceInMix, stirYeast)}`
+      : `Mix ${withSugar ? 'the flour, sugar' : 'the flour'}${andWater}${rest}. ${holdBackWords(waterAmount(keptWater), false, iceInMix, stirYeast)}`;
   };
   // Round 88 (owner, "the Recipe says what, Preparation says how"): the ice in this mix is one instruction, before the
   // water goes in: with a stand or spiral mixer "Add the ice with the water; it melts as it mixes.", else "Stir until the
@@ -1970,10 +1983,14 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
   const leavenLine = isSourdough ? (l === 'fr' ? 'le levain mûr et le sel' : 'the ripe starter and salt')
     // Since the yeast model (19 Nov 2026) the final dough after a poolish or biga has its own yeast: the method
     // names it (20 Nov 2026 round 6, Thomas: "Levure 2,8 g" was listed, never added in the steps).
-    : hasPref ? (finalDoughYeast
+    : hasPref && !poolishFirst ? (finalDoughYeast
       ? (l === 'fr' ? `${isBiga ? 'la biga préparée' : 'le poolish préparé'} et la levure, puis le sel` : `the prepared ${isBiga ? 'biga' : 'poolish'} and the yeast, then the salt`)
       : (l === 'fr' ? `${isBiga ? 'la biga préparée' : 'le poolish préparé'}, puis le sel` : `the prepared ${isBiga ? 'biga' : 'poolish'}, then the salt`))
+    : poolishFirst && !finalDoughYeast ? (l === 'fr' ? 'le sel' : 'the salt')
     : (l === 'fr' ? 'la levure et le sel' : 'the yeast and salt');
+  const leavenStep = !stirYeast ? (l === 'fr' ? `Ajoutez ${leavenLine}.` : `Add ${leavenLine}.`)
+    : (isBiga ? (l === 'fr' ? 'Ajoutez la biga préparée. ' : 'Add the prepared biga. ') : '')
+      + (l === 'fr' ? `Délayez la levure dans ${yeastWaterLittle ? 'un peu' : 'une cuillerée'} de l’eau gardée de côté, puis ajoutez-la avec le sel.` : `Stir the yeast into ${yeastWaterLittle ? 'a little' : 'a spoonful'} of the water kept aside, then add it with the salt.`);
   // A mix started late says the rest's length, not a clock time it has already missed: at 6:20 "rest 30 min,
   // until 6:30pm" was wrong by 20 minutes (20 Nov 2026 retention round 5). The plan itself is unchanged.
   // Also after a one-tap tick, which records the plan's time (20 Nov 2026 round 6, Thomas: ticked at 14:50, the card
@@ -1991,7 +2008,7 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
     // Autolyse inside the mixing window: flour and water, the planned rest, then leavening and salt.
     {bold:flourWaterLine(''),note:''},
     {bold:kneadResumes?(l==='fr'?`Couvrez et laissez reposer ${mixRestMin} min, jusqu’à ${kneadResumes}.`:`Cover and rest ${mixRestMin} min, until ${kneadResumes}.`):(mixOpenedLate?(l==='fr'?`Couvrez et laissez reposer ${mixRestMin} min.`:`Cover and rest ${mixRestMin} min.`):l==='fr'?`Couvrez et laissez reposer ${mixRestMin} min, comme prévu au planning.`:`Cover and rest ${mixRestMin} min, as scheduled.`),note:l==='fr'?AUTOLYSE_NOTE.fr:AUTOLYSE_NOTE.en},
-    {bold:l==='fr'?`Ajoutez ${leavenLine}.`:`Add ${leavenLine}.`,note:''},
+    {bold:leavenStep,note:''},
   ] : [
     {bold:flourWaterLine(''),note:''},
     {bold:l==='fr'?`Ajoutez ${leavenLine}.`:`Add ${leavenLine}.`,note:''},
@@ -3204,7 +3221,7 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
             {bold:mixerType==='no_knead'?(l==='fr'?'Arrêtez une fois homogène. Couvrez ; les repos et rabats prévus développeront la pâte.':'Stop once combined. Cover; scheduled rests and folds develop the dough.'):styleKey==='pain_seigle'?(l==='fr'?'Mélangez jusqu’à homogénéité ; le seigle reste collant.':'Mix until evenly combined; rye dough remains sticky.'):mixerType==='hand'?(l==='fr'?`Pétrissez à la main jusqu’à une pâte lisse et souple, environ ${kneadMinFor('hand',styleKey)} min.`:`Knead by hand until smooth and stretchy, about ${kneadMinFor('hand',styleKey)} min.`):mixerType==='stand'?(l==='fr'?`Pétrissez à vitesse lente (vitesse 2 sur un KitchenAid) jusqu’à une pâte lisse et souple, environ ${kneadMinFor('stand',styleKey)} min.`:`Knead on a low speed (speed 2 on a KitchenAid) until smooth and stretchy, about ${kneadMinFor('stand',styleKey)} min.`):(l==='fr'?`Pétrissez jusqu’à une pâte lisse et souple, à une vitesse « pâte » de votre pétrin, environ ${kneadMinFor(mixerType ?? 'spiral',styleKey)} min.`:`Knead until smooth and stretchy, at a dough speed your mixer allows, about ${kneadMinFor(mixerType ?? 'spiral',styleKey)} min.`),note:''},
             // Round 57 (1): Water 2 once the dough has some strength (The Perfect Loaf: after the gluten has begun to
             // develop, slowly; leave it out if the dough is wet, slack and sloppy).
-            ...(reserveWater&&keptWater!=null&&keptWater>0?[{bold:unevenBatchWater?(l==='fr'?'Eau gardée de côté':'Water held back'):l==='fr'?`Eau gardée de côté · ${waterAmount(keptWater)}`:`Water held back · ${waterAmount(keptWater)}`,note:'',ask:(l==='fr'?[['Lisse et elle se tient ?','Incorporez-la petit à petit en pétrissant, chaque ajout absorbé avant le suivant.'],['Molle et collante ?','N’ajoutez pas la réserve.']]:[['Smooth and holds its shape?','Knead it in a little at a time, letting each addition absorb first.'],['Slack and sticky?','Leave the reserve out.']]) as [string,string][]}]:[]),
+            ...(reserveWater&&keptWater!=null&&keptWater>0?[{bold:unevenBatchWater?(l==='fr'?'Eau gardée de côté':'Water held back'):stirYeast?(l==='fr'?'Eau gardée de côté · le reste':'Water held back · the rest'):l==='fr'?`Eau gardée de côté · ${waterAmount(keptWater)}`:`Water held back · ${waterAmount(keptWater)}`,note:'',ask:(l==='fr'?[['Lisse et elle se tient ?','Incorporez-la petit à petit en pétrissant, chaque ajout absorbé avant le suivant.'],['Molle et collante ?','N’ajoutez pas la réserve.']]:[['Smooth and holds its shape?','Knead it in a little at a time, letting each addition absorb first.'],['Slack and sticky?','Leave the reserve out.']]) as [string,string][]}]:[]),
             ...(oil>0?[{bold:l==='fr'?'Ajoutez l’huile mesurée en dernier et pétrissez jusqu’à absorption.':'Add the measured oil last and mix until absorbed.',note:''}]:[]),
           ]}/>
         </Section>
@@ -3604,7 +3621,6 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
           {takeOutNote && hasCold && <p data-short-out style={{margin:'0 0 12px',fontSize:15,color:D.char}}>{takeOutNote}</p>}
           {/* Round 106 (D): until when the balls stay good to stretch; a bake that runs past it staggers the take-out. */}
           {ballsWait && <p data-balls-wait={ballsWait.staggerMin != null ? 'stagger' : 'use-by'} style={{margin:'0 0 12px',fontSize:15,color:D.char}}>{waitingBallsLine(ballsWait, bakeEnd ? +bakeEnd : null, d => formatClock(d, _fmtLocale), h => formatPlanDuration(h, l === 'fr' ? 'fr' : 'en'), l === 'fr', +schedule.coldRetard2End!)}</p>}
-          {hasCold && confNote('fridge')}
           {/* Round 52 (2, Edinburgh): a take-out ticked well before its time says when to start checking, one line. */}
           {hasCold && (() => { const planned = +finalProofWindow(schedule, numItems).start, ticked = tickedAt[String(planned)];
             if (!ticked || planned - ticked < 30 * 60000) return null;

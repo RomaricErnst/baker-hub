@@ -57,7 +57,9 @@ test('storage fixed to room: the poolish holds its peak dose, the final dough it
  await page.locator('.bh-bake-navigator-trigger').tap();
  await page.getByRole('navigation',{name:'Your bake',exact:true}).getByRole('button').filter({has:page.getByText('Preparation',{exact:true})}).tap();
  await page.locator('section[data-direct-step]:visible [data-all-steps]').tap();await page.getByRole('dialog').locator('[data-sheet-row]').filter({hasText:/Start Dough/}).first().tap(); // round 78: Start Dough's row in "All steps"
- await expect(page.getByText('Add the prepared poolish and the yeast, then the salt.',{exact:true}).first()).toBeVisible();
+ // Round 115 (A4): the baguette rests after the flour and water; the liquid poolish goes in before that rest. Fresh yeast: added as before.
+ await expect(page.getByText(/^Mix the flour, water and prepared poolish\./).first()).toBeVisible();
+ await expect(page.getByText('Add the yeast and salt.',{exact:true}).first()).toBeVisible();
  expect(errors).toEqual([]);
 });
 
