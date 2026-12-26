@@ -64,6 +64,7 @@ import { scalePicks, allPicksBaked, BAKED_COUNTS_FROM_MS } from '../utils/pizzaP
 import { bakeTitleName } from '../utils/bakeTitle';
 import { setPercent } from '../utils/yeastMeasure';
 import { planChanges, PLAN_CHANGES_SHOWN, type PlanChange, type PlanSnapshot } from '../utils/planChanges';
+import { movePhotoInto } from '../utils/calmMotion';
 import { journalTitle, RemovedUndo } from '../components/BakeJournal';
 import { useReloadOnNewDeployment } from '../hooks/useReloadOnNewDeployment';
 import { noteJournalNavigation, pendingJournalRemoval, subscribeJournalRemoval, undoJournalRemoval, removeJournalBake, finalizeJournalRemoval } from '../lib/journalRemoval';
@@ -4149,6 +4150,19 @@ export default function Home() {
     const passed = bakeTimePassed(own); // before the session is applied, which clears a passed bake time
     applySession(own); reopenDraft(own, passed);
   }
+  /** Round 114: the draft goes at once; what it returns puts it back (My bakes' "Undo", until My bakes is left). */
+  function deleteDraft(): (() => void) | null {
+    if (homeKeptDraft) {
+      const kept = homeKeptDraft; dropKeptDraft(kept.session); setHomeKeptDraft(null);
+      return () => { archiveLocalBake(kept.session, true); setHomeKeptDraft(keptDraft()); };
+    }
+    const own = loadSession();
+    if (!own || own.recipeGenerated || !pendingSession) return null;
+    acceptCurrentSessionStorage();
+    if (!clearSession()) return null;
+    setPendingSession(null);
+    return () => { if (saveSession(own)) setPendingSession(own); };
+  }
   function bakeTimePassed(own: SessionData) { return !!own.eatTime && +new Date(own.eatTime) < Date.now(); }
   function reopenDraft(own: SessionData, passed: boolean) {
     // The draft as it was left; a bake time that has passed is asked again, every other choice kept (round 94).
@@ -4248,7 +4262,7 @@ export default function Home() {
       {removal && removedRowIndex === 0 && removal}
       {p && pp && (() => { const photo = photoOf(p), began = startedAt(p); return <div className="bh-home-card" data-due={due(p) || undefined}>
         <button type="button" data-home-primary data-live-bake={p.entry.id} data-live-jar={p.jarWith?.length ? p.jarWith.map(entry => entry.id).join(' ') : undefined} data-live-ask={p.ask}
-          aria-label={[lead(p), pp.name, ...(p.ask ? [dueLine(p)] : pp.tail ? [pp.tail] : [])].join(' · ')} onClick={() => openHomeBake(p)}>
+          aria-label={[lead(p), pp.name, ...(p.ask ? [dueLine(p)] : pp.tail ? [pp.tail] : [])].join(' · ')} onClick={event => movePhotoInto(event.currentTarget.querySelector('.bh-home-photo'), () => openHomeBake(p))}>
           {photo && <span className="bh-photo bh-home-photo" data-home-photo><img src={photo} alt="" decoding="async" fetchPriority="high"/></span>}
           <span className="bh-home-panel">
             {p.ask || p.cooling ? <><span data-home-step className="bh-home-question">{p.ask ? lead(p) : p.label}</span>
@@ -7469,6 +7483,10 @@ export default function Home() {
   const strip=(action?:React.ReactNode)=>barLineModel&&stripShown(barLineModel)?<BakeLineStrip model={barLineModel} action={action} now={barEarly?Math.max(Date.now(),barEarly.at):Date.now()} mixed={(!!mixExecution||execution?.method==='none')&&!mixStarted} mixedAt={(()=>{const rec=mixExecution??(execution?.method==='none'?execution:undefined);return rec&&rec.stated?rec.actualAt+mixLeadMs:null;})()} locale={locale}/>:undefined;
   const stepStrip=strip(<span className="bh-strip-action"><span className="bh-strip-long">{fr?'Toutes les étapes':'All steps'}</span><span className="bh-strip-short">{fr?'Étapes':'All steps'}</span><Chevron/></span>);
   const toppingsBy=eatTime?(fr?`avant ${dayClock(roundToQuarter(eatTime),locale)}`:`before ${dayClock(roundToQuarter(eatTime),locale)}`):'';
+  /** Round 114: the shopping list says which bake it is for: "Classic Neapolitan · Bake Fri 7:30pm". */
+  const shopBakeLine=eatTime&&recipeGenerated?`${bakeName||bakeAutoName} · ${fr?'Cuire':'Bake'} ${dayClock(roundToQuarter(eatTime),locale)}`:undefined;
+  const calmForward=!!recipeGenerated&&!planPreviewNow&&!protocolStale&&!planReplanPending;
+  const doughIsMixed=!!mixExecution||execution?.method==='none';
   const toppingsDone=fillingsProgress.total>0&&fillingsProgress.done>=fillingsProgress.total;
   /** The toppings' page goes back to where it was opened from: the step on screen, or the section. */
   const openToppingsPrep=()=>{toppingsFrom.current=destination==='protocol'||destination==='service'?'guide':destination==='recipe'?'recipe':'shopping';setProtocolView('fillings');openDestination('protocol');};
@@ -7935,8 +7953,8 @@ export default function Home() {
           onLogo={bakeType && !showProductHome ? () => { saveSession(buildSessionPayload()); try { sessionStorage.removeItem('bh_locale_resume'); } catch {} try { history.replaceState({...history.state, bhAllSteps: undefined, bakerNavigation: {home: true}}, ''); } catch {} window.location.assign(fr ? '/fr' : '/'); } : undefined}
           onContinueBake={() => { setShowProductHome(false); setShowWelcomeBack(false); if(pendingSession) { applySession(pendingSession); setPendingSession(null); } }}
           hasCurrentBake={!!bakeType || !!pendingSession}
-          homeDraft={pendingSession && !pendingSession.recipeGenerated && pendingSession.bakeType ? { name: draftNameOf(pendingSession) } : homeShown && homeKeptDraft ? { name: draftNameOf(homeKeptDraft.session) } : null}
-          onContinueDraft={continueDraft}
+          homeDraft={pendingSession && !pendingSession.recipeGenerated && pendingSession.bakeType ? { name: draftNameOf(pendingSession), styleKey: pendingSession.styleKey } : homeShown && homeKeptDraft ? { name: draftNameOf(homeKeptDraft.session), styleKey: homeKeptDraft.session.styleKey } : null}
+          onContinueDraft={continueDraft} onDeleteDraft={deleteDraft}
           onOpenLocalBake={openLocalBake}
           onResumeBakeEvent={(event: BakeEvent) => { void restoreFromBakeEvent(event).then(ok => { if (ok) forgetCurrentJournalBake(); }); }}
           onRebakeBakeEvent={(event: BakeEvent) => { void restoreFromBakeEvent(event, { rebake: true }).then(ok => { if (ok) forgetCurrentJournalBake(); }); }}
@@ -8102,10 +8120,10 @@ export default function Home() {
     Round 81: Baking & serving too. */}
 {recipeGenerated && compactBakeContext && (destination==='protocol'&&protocolView==='dough'||destination==='service'&&serviceView==='dough') && eatTime && <h1 className="bh-page-title bh-visually-hidden" data-section-title>{destination==='protocol'?(fr?'Préparation':'Preparation'):(fr?'Cuisson & service':'Baking & serving')}</h1>}
 {recipeGenerated && compactBakeContext && (destination==='protocol'&&protocolView!=='dough'||destination==='service'&&serviceView!=='dough'&&!pizzaCardsView) && eatTime && <div data-section-title style={{margin:'4px 0 8px'}}>
-  <h1 className="bh-page-title" style={{margin:'0 0 2px'}}>{destination==='protocol'?(fr?'Préparation':'Preparation'):(fr?'Cuisson & service':'Baking & serving')}</h1>
+  <h1 className="bh-page-title" style={{margin:'0 0 2px'}}>{destination==='protocol'?(fr?'Préparer les garnitures':bakeType==='pizza'?'Prepare the toppings':'Prepare the fillings'):(fr?'Cuisson & service':'Baking & serving')}</h1>
   {/* Round 46 (B): the subline says what the page is: "All 8 steps, in order · Sat 9:45am → Sun 11:30am" (the guide
       writes the count into the slot, so the page does not re-render for it). */}
-  <p data-section-times style={{margin:0,fontSize:14,color:'var(--ash)'}}>{destination==='protocol'?<><span data-prep-count-slot/><span data-prep-range>{prepRange(roundToQuarter(firstRecipeAction),eatTime,locale)}</span></>:formatBakeDateTime(eatTime,locale)}</p>
+  <p data-section-times style={{margin:0,fontSize:16,color:'var(--ash)'}}>{destination==='protocol'?(()=>{const n=bakeType==='pizza'?Object.values(pizzaPartyQtys).reduce((sum,q)=>sum+Math.max(0,q),0):0;const by=toppingsBy.charAt(0).toUpperCase()+toppingsBy.slice(1);return n?`${fr?`Pour ${n} pizza${n>1?'s':''}`:`For ${n} pizza${n>1?'s':''}`} · ${toppingsBy}`:by;})():formatBakeDateTime(eatTime,locale)}</p>
 </div>}
 {recipeGenerated && compactBakeContext && destination==='shopping' && bakeType!=='pizza' && <h1 className="bh-page-title bh-bake-title bh-visually-hidden">{bakeName || bakeAutoTitle}</h1>}
 {/* The Pizzas page opens on its own question; the bake's name and day add nothing to choosing (13 Nov 2026). */}
@@ -8622,7 +8640,7 @@ export default function Home() {
                   selectionDoneLabel={fillingsDoneLabel} skipLabel={fillingsSkipLabel} selectionForward={fillingsForward} selectionBackLabel={fillingsReturn?.forward?(fr?'Retour à la recette':'Back to Recipe'):undefined}
                   directSelectionReturn={!!fillingsReturn}
                   onPrepProgress={setFillingsProgress} prepContinueLabel={prepContinueLabel} forward={sectionForward} prepBar={toppingsBar}
-                  onCookBack={()=>openDestination('protocol')} cookBackLabel={fr?'Retour à la préparation':'Back to Preparation'} cookCards={cookCards}
+                  calmForward={calmForward} bakeLine={shopBakeLine} doughMixed={doughIsMixed} onCookBack={()=>openDestination('protocol')} cookBackLabel={fr?'Retour à la préparation':'Back to Preparation'} cookCards={cookCards}
                   active={companionVisible}
                   doughConfigured={recipeGenerated}
                   onHasSelection={setPizzasConfirmed}
@@ -9483,7 +9501,7 @@ export default function Home() {
                   selectionDoneLabel={fillingsDoneLabel} skipLabel={fillingsSkipLabel} selectionForward={fillingsForward} selectionBackLabel={fillingsReturn?.forward?(fr?'Retour à la recette':'Back to Recipe'):undefined}
                   directSelectionReturn={!!fillingsReturn}
                   onPrepProgress={setFillingsProgress} prepContinueLabel={prepContinueLabel} forward={sectionForward} prepBar={toppingsBar}
-                  onCookBack={()=>openDestination('protocol')} cookBackLabel={fr?'Retour à la préparation':'Back to Preparation'} cookCards={cookCards}
+                  calmForward={calmForward} bakeLine={shopBakeLine} doughMixed={doughIsMixed} onCookBack={()=>openDestination('protocol')} cookBackLabel={fr?'Retour à la préparation':'Back to Preparation'} cookCards={cookCards}
                   active={companionVisible}
                   doughConfigured={recipeGenerated}
                   onHasSelection={setPizzasConfirmed}
@@ -9518,7 +9536,7 @@ export default function Home() {
 
       {bakeType==='bread' && (sandwichEnabled||destination==='shopping') && <div style={{display:companionVisible?'block':'none',paddingBottom:24}}>
         <SandwichParty bakeFillingsOnly onRepeat={repeatCurrentRecipe} resultNotes={resultNotes} onResultNotesChange={pageNotesChange} onSave={saveCurrentSession} onShare={shareCurrentSession} sessionSaved={sessionSaved && !!user} isFr={locale === 'fr'} styleKey={styleKey} snapshot={sandwichParty}
-          onBackToRecipe={fillingsStep&&sandwichEnabled&&hasFillings?openToppingsStep:()=>openDestination('recipe')}
+          calmForward={calmForward} bakeLine={shopBakeLine} onBackToRecipe={fillingsStep&&sandwichEnabled&&hasFillings?openToppingsStep:()=>openDestination('recipe')}
           backLabel={fillingsStep&&sandwichEnabled&&hasFillings?(fr?'Retour aux garnitures':'Back to Fillings'):undefined}
           onChange={setSandwichParty} phase={companionPhase==='bake'?'serve':companionPhase} onPhaseChange={openCompanionPhase} onSelectionBack={backFromFillings} onSelectionDone={finishFillings} selectionDoneLabel={fillingsDoneLabel} skipLabel={fillingsSkipLabel} selectionForward={fillingsForward} selectionBackLabel={fillingsReturn?.forward?(fr?'Retour à la recette':'Back to Recipe'):undefined} directSelectionReturn={!!fillingsReturn} onPrepProgress={setFillingsProgress} prepContinueLabel={prepContinueLabel} forward={sectionForward} prepBar={toppingsBar} active={companionVisible} hideNavigation doughConfigured={recipeGenerated} breadIngredients={recipeGenerated ? sandwichDoughIngredients : []} units={units} doughHelp={breadDoughHelp}
           onAdjustBread={openQuantityEdit} onMatchBreadCount={count=>{setNumItems(count);setQtyChosen(true);if(recipeGenerated)openQuantityEdit();}}

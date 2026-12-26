@@ -1047,3 +1047,67 @@ html.bh-large-text .bh-strip-ends { flex-wrap:wrap; }
 /* A text action is brown words with a 44 px reach, not underlined; inside a sentence the underline stays. */
 button[style*="text-decoration: underline"]:not(p button) { text-decoration:none !important; color:var(--terra) !important; font-weight:500; }
 .bh-tick { flex-shrink:0; vertical-align:-.12em; }
+/* Lists to buy and to prepare: tick, name with its detail, amount at the right. */
+.bh-shop-heading { margin:22px 0 2px !important; font:600 17px/1.3 var(--font-ui) !important; color:var(--char); }
+.bh-shop-aisle { margin:14px 0 0; font:500 14px/1.4 var(--font-ui); color:var(--smoke); }
+.bh-shop-row { display:grid; grid-template-columns:36px minmax(0,1fr) auto; align-items:center; column-gap:8px; min-height:60px; padding:7px 0; border-bottom:1px solid var(--border); cursor:pointer; }
+.bh-shop-row .bh-shopping-check { justify-self:start; margin-left:-10px; padding:0; display:flex; align-items:center; justify-content:center; color:#fff; cursor:pointer; }
+.bh-shop-name { min-width:0; font-size:16px; line-height:1.35; color:var(--char); overflow-wrap:break-word; }
+.bh-shop-detail { display:block; font-size:14px; line-height:1.4; font-weight:400; color:var(--smoke); }
+.bh-shop-amount { max-width:44vw; text-align:right; font-size:16px; font-weight:600; color:var(--char); font-variant-numeric:tabular-nums; }
+.bh-shop-row[data-on] .bh-shop-name, .bh-shop-row[data-on] .bh-shop-amount { color:var(--smoke); }
+.bh-shop-where { display:flex; align-items:center; min-height:44px; margin:-9px 0 -11px; padding:0; border:0; background:transparent; font:400 14px/1.4 var(--font-ui); color:var(--smoke); cursor:pointer; }
+.bh-coverage { width:100%; justify-content:space-between; min-height:48px; border-bottom:1px solid var(--border); font-size:16px; }
+/* The pizza menu: two to a row, − and + under each photo. */
+.bh-pizza-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:18px 12px; padding:10px 0; }
+.bh-grid-wide { grid-column:1/-1; }
+.bh-pizza-card { display:flex; flex-direction:column; min-width:0; }
+.bh-pizza-card-photo { aspect-ratio:16/10; border-radius:14px; overflow:hidden; background:var(--cream); cursor:pointer; }
+.bh-pizza-card-photo img { display:block; width:100%; height:100%; object-fit:cover; }
+.bh-pizza-card-name { min-height:44px; margin-bottom:-6px; padding:8px 0 4px; border:0; background:transparent; font:600 16px/1.25 var(--font-ui); color:var(--char); text-align:left; overflow-wrap:break-word; cursor:pointer; }
+.bh-pizza-card-count { display:grid; grid-template-columns:48px 1fr 48px; align-items:center; margin-top:auto; padding-top:6px; }
+.bh-pizza-card-count > span { text-align:center; font-size:18px; font-weight:600; color:var(--char); font-variant-numeric:tabular-nums; }
+.bh-pizza-card-count > button { width:48px; height:48px; display:inline-flex; align-items:center; justify-content:center; padding:0; border:0; border-radius:50%; background:var(--cream); color:var(--terra); cursor:pointer; }
+/* Menu, and My bakes as a page of its own. */
+.bh-menu { position:fixed; top:50%; left:50%; transform:translate(-50%,-50%); z-index:200; width:min(390px,calc(100vw - 24px)); max-height:86dvh; box-sizing:border-box; padding:16px 20px 20px; overflow-y:auto; border-radius:20px; background:var(--warm); color:var(--char); font:400 16px/1.5 var(--font-ui); outline:none; }
+.bh-menu[data-page] { inset:0; transform:none; width:100%; max-height:none; border-radius:0; padding:calc(env(safe-area-inset-top,0px) + 12px) max(16px,calc((100vw - 640px) / 2)) calc(28px + env(safe-area-inset-bottom,0px)); }
+.bh-menu-head { position:sticky; top:-16px; z-index:2; display:flex; align-items:center; justify-content:space-between; gap:12px; margin:0 0 8px; padding:6px 0; background:var(--warm); }
+.bh-menu[data-page] .bh-menu-head { top:calc(-1 * (env(safe-area-inset-top,0px) + 12px)); }
+.bh-menu-rows { display:flex; flex-direction:column; }
+.bh-menu-rows > button, .bh-menu-rows > a { display:flex; align-items:center; width:100%; min-height:48px; padding:0; border:0; background:transparent; color:var(--char); font:inherit; text-align:left; text-decoration:none; cursor:pointer; }
+.bh-menu-rows > button:focus-visible, .bh-menu-rows > a:focus-visible { outline:2px solid var(--terra); outline-offset:2px; border-radius:6px; }
+.bh-menu-rows > hr { width:100%; height:1px; margin:8px 0; border:0; background:var(--border); }
+.bh-menu-rows > h3 { margin:14px 0 2px; padding-top:14px; border-top:1px solid var(--border); font:500 14px/1.4 var(--font-ui); color:var(--smoke); }
+.bh-my-bakes { display:flex; flex-direction:column; gap:14px; }
+.bh-my-bakes .bh-bake-row img, .bh-bake-row-main img { width:72px; height:72px; }
+.bh-bake-row-main { display:flex; align-items:center; gap:14px; width:100%; padding:0; border:0; background:transparent; color:var(--char); font:inherit; text-align:left; cursor:pointer; }
+.bh-bake-row-main img { flex-shrink:0; border-radius:14px; object-fit:cover; }
+.bh-baked-photo { display:block; width:100%; padding:0 0 6px; border:0; background:transparent; color:var(--char); font:inherit; text-align:left; cursor:pointer; }
+.bh-baked-photo img { display:block; width:100%; height:210px; margin-bottom:8px; border-radius:18px; object-fit:cover; }
+.bh-bake-row-note { display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+.bh-row-options { display:flex; flex-wrap:wrap; gap:0 24px; padding:2px 0 6px; }
+.bh-removed { display:flex; align-items:center; justify-content:space-between; gap:12px; min-height:56px; padding:4px 14px; border-radius:14px; background:var(--cream); font-size:16px; }
+/* One bake: what it was, how it turned out. */
+.bh-page-sheet { position:fixed; inset:0; z-index:300; display:flex; flex-direction:column; background:var(--warm); color:var(--char); font:400 16px/1.5 var(--font-ui); }
+.bh-page-sheet-body { flex:1; min-height:0; overflow-y:auto; padding:env(safe-area-inset-top,0px) max(16px,calc((100vw - 640px) / 2)) 24px; }
+.bh-page-sheet-body > .bh-recipe-photo { margin-top:0; }
+.bh-page-sheet-bar { display:grid; grid-template-columns:auto minmax(0,1fr); align-items:center; gap:12px; padding:12px max(16px,calc((100vw - 640px) / 2)) calc(14px + env(safe-area-inset-bottom,0px)); border-top:1px solid var(--border); background:var(--warm); }
+.bh-page-sheet-bar .bh-back-action { padding-left:0; }
+.bh-rating { margin:18px 0 16px; padding:0; border:0; }
+.bh-rating-row { display:flex; justify-content:space-between; }
+.bh-rating-row > button { width:54px; height:54px; padding:0; border:1.5px solid var(--border); border-radius:50%; background:transparent; color:var(--char); font:600 18px/1 var(--font-ui); font-variant-numeric:tabular-nums; cursor:pointer; }
+.bh-rating-row > button[aria-pressed="true"] { border:2px solid var(--terra); background:var(--cream); color:var(--terra); }
+.bh-rating-ends { display:flex; justify-content:space-between; margin-top:6px; font-size:15px; color:var(--ash); }
+.bh-note { display:block; width:100%; box-sizing:border-box; min-height:96px; padding:12px; border:1px solid var(--border); border-radius:12px; background:var(--paper); color:var(--char); font:inherit; resize:vertical; }
+.bh-page-actions { display:flex; flex-direction:column; align-items:flex-start; margin-top:14px; }
+.bh-page-actions > div { display:flex; justify-content:space-between; align-items:center; width:100%; }
+/* Two calm motions, off under reduced motion (`calmMotion.ts`): Home's photo into the step's, and "Step done". */
+.bh-menu-rows > hr:first-child { display:none; }
+::view-transition-old(root) { display:none; }
+::view-transition-new(root) { animation:none; }
+::view-transition-group(bh-photo) { animation-duration:.34s; animation-timing-function:ease-in-out; }
+@media (prefers-reduced-motion: no-preference) {
+  .bh-just-ticked .bh-strip-dot { transition:left .5s ease-in-out; }
+  .bh-just-ticked .bh-step-done input:checked ~ .bh-done-mark svg path { stroke-dasharray:16; animation:bh-tick-draw .3s ease-out both; }
+}
+@keyframes bh-tick-draw { from { stroke-dashoffset:16; } to { stroke-dashoffset:0; } }

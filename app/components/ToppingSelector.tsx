@@ -1,5 +1,8 @@
 'use client';
-import Chevron from './Chevron';
+import Chevron, { Tick } from './Chevron';
+import ShopRow from './ShopRow';
+import { StepSign } from './StepSign';
+import { extraDoughLine } from '../utils/extraDough';
 import { YeastTypeButton } from './YeastChoice';
 import { toppingMultiplier } from '../lib/toppingDatabase';
 import { initialShoppingLocation, shoppingPlace, usEnglish, storedUnits, weightUnits } from '../utils/units';
@@ -189,6 +192,9 @@ const STYLE_NAMES_FR: Record<string, string> = {
 type Qty = Record<string, number>;
 
 interface Props {
+  bakeLine?: string; doughMixed?: boolean;
+  /** Round 114: with a bake under way the way on is not what is due now: cream, not brown. */
+  calmForward?: boolean;
   locale: string;
   styleKey?: string;
   /** Round 79: the plan's preheat lead in minutes (bake time minus preheat start), for the cards' lead-time badge. */
@@ -424,65 +430,27 @@ function PizzaCard({ pizza, qty, locale, onQtyChange, onTap, styleKey, preheatLe
   return (
     // Round 31, item 6 (screen reader: the card was a button holding the "+ Margherita" button): the card is a plain
     // box a finger can tap anywhere; its name is the button that opens the details, the stepper stays apart.
-    <div
-      data-pizza-card
-      role="group"
-      aria-label={`${name}${qty > 0 ? ` · ${qty}` : ''}`}
-      style={S.card(qty > 0)}
-      onClick={onTap}
-    >
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', padding: '12px' }}>
-        {/* Round 68 (06): the pizza's name above its photo, so the first result is named as soon as it shows. */}
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
-            <button type="button" data-pizza-open onClick={e => { e.stopPropagation(); onTap(); }} style={{ color: '#2B2420', flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', padding: 0, border: 0, background: 'transparent', font: 'inherit', fontSize: '16px', fontWeight: 700, textAlign: 'left', cursor: 'pointer', minHeight: 24 }}>
-              {name}
-            </button>
-
-          </div>
-        <div style={{ width: '100%', aspectRatio: '2 / 1', maxHeight:120, borderRadius: '8px', overflow: 'hidden', flexShrink: 0, background: '#2B2420' }}>
-          {pizza.id.startsWith('custom_') ? (
-            pizza.photoUrl
-              ? <img src={pizza.photoUrl} alt={name} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-              : <PizzaPlaceholder name={name} size="thumb" />
-          ) : (
-          <img
-            src={approvedPizzaImage(pizza.id, styleKey)}
-            alt={name}
-            loading="lazy" decoding="async" width={640} height={320}
-            style={{ width: '100%', height: '100%', objectFit: 'cover' }}
-            onError={e => {
-              const img = e.target as HTMLImageElement;
-              img.style.display = 'none';
-            }}
-          />
-          )}
-        </div>
-        {/* Right: 3 rows */}
-        <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: '2px' }}>
-          {/* Row 2: story tagline — 2 line max */}
-          {pizza.story && (
-            <div style={{ fontSize: '14px', color: '#6b6058', lineHeight: 1.45, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical' as const, overflow: 'hidden' }}>
-              {pizzaStory(pizza, l, styleKey)}
-            </div>
-          )}
-          {/* Row 3: occasion tags · wine pairing · time · qty controls */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-            {/* left group shrinks + clips so the qty stepper always stays fully visible */}
-            <div style={{ display: 'flex', alignItems: 'center', gap: '4px', flex: 1, minWidth: 0, overflow: 'hidden' }}>
-            {/* Round 69 (05): the hands-on time ("10 min active") and the one step ahead of the bake that decides whether
-                the pizza can still be made ("· drain 30 min ahead"), one line, its narrow form "· 30 min ahead". */}
-            <FitLine as="span" data-pizza-prep="" style={{ fontSize: '12px', color: 'var(--smoke)', minWidth: 0, flex: '1 1 auto' }}
-              variants={advance ? [`${active} · ${advance.full}`, `${active} · ${advance.short}`, `${pizza.prepMinutes} min · ${advance.short}`] : [active]}
-              spoken={advance ? `${active} · ${advance.full}` : undefined} />
-            </div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '4px', flexShrink: 0, marginLeft: 'auto' }} onClick={e => e.stopPropagation()}>
-              {/* Round 69 (05): no room held for "−" and the count before a pizza is chosen, so the prep badge keeps its words. */}
-              <button type="button" aria-label={`− ${name}`} aria-hidden={qty > 0 ? undefined : true} tabIndex={qty > 0 ? undefined : -1} style={{ ...S.qtyBtn, display: qty > 0 ? undefined : 'none' }} onClick={e => onQtyChange(-1, e)}>−</button>
-              <span style={{ fontSize: '15px', fontWeight: 600, color: 'var(--char)', minWidth: '20px', textAlign: 'center', display: qty > 0 ? undefined : 'none' }}>{qty}</span>
-              <button type="button" aria-label={`+ ${name}`} style={S.qtyBtn} onClick={e => onQtyChange(1, e)}>+</button>
-            </div>
-          </div>
-        </div>
+    <div data-pizza-card data-picked={qty > 0 || undefined} className="bh-pizza-card" role="group" aria-label={`${name}${qty > 0 ? ` · ${qty}` : ''}`}>
+      {/* The photo and the name open the pizza (its story, its toppings); round 114: the tagline is in there. */}
+      <div className="bh-pizza-card-photo" onClick={onTap}>
+        {pizza.id.startsWith('custom_') ? (
+          pizza.photoUrl ? <img src={pizza.photoUrl} alt="" /> : <PizzaPlaceholder name={name} size="thumb" />
+        ) : (
+          <img src={approvedPizzaImage(pizza.id, styleKey)} alt="" loading="lazy" decoding="async" width={640} height={400}
+            onError={e => { (e.target as HTMLImageElement).style.display = 'none'; }} />
+        )}
+      </div>
+      <button type="button" data-pizza-open className="bh-pizza-card-name" onClick={onTap}>{name}</button>
+      {/* Round 69 (05): the hands-on time ("10 min active") and the one step ahead of the bake that decides whether
+          the pizza can still be made ("· drain 30 min ahead"), one line, its narrow form "· 30 min ahead". */}
+      <FitLine as="span" data-pizza-prep="" style={{ fontSize: 13, color: 'var(--smoke)', minWidth: 0 }}
+        variants={advance ? [`${active} · ${advance.full}`, `${active} · ${advance.short}`, `${pizza.prepMinutes} min · ${advance.short}`, advance.short] : [active]}
+        spoken={advance ? `${active} · ${advance.full}` : undefined} />
+      {/* The + keeps its place: − and the count come in beside it. */}
+      <div className="bh-pizza-card-count">
+        <button type="button" aria-label={`− ${name}`} aria-hidden={qty > 0 ? undefined : true} tabIndex={qty > 0 ? undefined : -1} style={qty > 0 ? undefined : { visibility: 'hidden' }} onClick={e => onQtyChange(-1, e)}><StepSign/></button>
+        <span aria-hidden="true">{qty > 0 ? qty : ''}</span>
+        <button type="button" aria-label={`+ ${name}`} onClick={e => onQtyChange(1, e)}><StepSign plus/></button>
       </div>
     </div>
   );
@@ -1053,7 +1021,7 @@ export function IngredientShoppingHelp({item,location,locale,onLocationChange,on
   </section>;
 }
 
-function ShoppingList({ forward, qtys, locale, numItems, styleKey, recipeIngredients: recipeIngredientsIn, onGoPrep, onGoPizzas, onBackToRecipe, backLabel, active=true, storagePrefix="bh", baseReady=false, onTrimPicks }: {
+function ShoppingList({ bakeLine, doughMixed, forward, qtys, locale, numItems, styleKey, recipeIngredients: recipeIngredientsIn, onGoPrep, onGoPizzas, onBackToRecipe, backLabel, active=true, storagePrefix="bh", baseReady=false, onTrimPicks }: {
   /** Round 45 (10): more pizzas than balls: the list says so where the baker shops, with the one-tap fix. */
   onTrimPicks?: () => void;
   qtys: Record<string, number>;
@@ -1069,6 +1037,9 @@ function ShoppingList({ forward, qtys, locale, numItems, styleKey, recipeIngredi
   onBackToRecipe?:()=>void;
   backLabel?:string;
   active?:boolean;
+  /** Round 114: "Classic Neapolitan · Bake Fri 7:30pm", under the title. */
+  bakeLine?: string;
+  doughMixed?: boolean;
 }) {
   const l = locale as 'en' | 'fr';
   const [ticked, setTicked] = useState<Record<string, boolean>>({});
@@ -1288,76 +1259,18 @@ function ShoppingList({ forward, qtys, locale, numItems, styleKey, recipeIngredi
               const grew = grewBy(item.id, measure);
               const isTicked = shownTicked(item.id, measure);
               const help = ingredientHelpData(item, shoppingLocation, l);
-
-              return (
-                <div key={item.id} style={{ borderBottom: '0.5px solid #F0EBE3', background: isTicked ? '#FAFAF8' : '#FDFBF7' }}>
-                  <div data-shop-row onClick={event => rowTap(event, () => toggleTick(item.id, measure))} style={{ display: 'flex', alignItems: 'flex-start', padding: '8px 12px', gap: '12px', minHeight: 60, cursor: 'pointer' }}>
-                    <button
-                      onClick={() => toggleTick(item.id, measure)}
-                      className="bh-shopping-check" role="checkbox" aria-checked={isTicked} aria-label={name}
-                      style={{
-                        width: '24px', height: '24px', borderRadius: '4px', flexShrink: 0,
-                        border: isTicked ? 'none' : '1.5px solid #C8C0B8',
-                        background: isTicked ? (item.isCommonPantry ? '#C8C0B8' : '#6B7A5A') : 'transparent',
-                        cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center',
-                        marginTop: '1px',
-                      }}
-                    >
-                      {isTicked && (
-                        <svg viewBox="0 0 12 12" width={10} height={10} fill="none" stroke="white" strokeWidth="2" strokeLinecap="round">
-                          <path d="M2 6l3 3 5-5"/>
-                        </svg>
-                      )}
-                    </button>
-
-                    <div style={{ flex: 1, minWidth: 0 }}>
-                      <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: '8px' }}>
-                        <span
-                          style={{
-                            fontSize: '15px',
-                            color: isTicked ? '#B0A89E' : '#2B2420',
-                            textDecoration: 'none',
-                            fontFamily: 'var(--font-ui)',
-                          }}
-                        >
-                          {name}
-
-                        </span>
-                        <span style={{ fontSize: '16px', fontWeight: 700, color: isTicked ? '#B0A89E' : 'var(--char)', fontFamily: 'var(--font-ui)', flexShrink: 0 }}>
-                          {item.totalAmount && item.unit ? formatQty(item.totalAmount, item.unit, locale) : ''}
-                          {item.unit && growMarkNode(grew, item.unit)}
-                        </span>
-                      </div>
-
-                      {item.qtyNote && (
-                        <div style={{ fontSize: '14px', color: 'var(--smoke)', marginTop: '4px', lineHeight: 1.4 }}>{item.qtyNote}</div>
-                      )}
-
-                      {/* Round 108 (Sofia: a link under garlic and black pepper, 17 rows 2,900 px tall): none on what the kitchen already has. */}
-                      {help.available && !item.isCommonPantry && <button type="button" data-topping-help onClick={() => setHelpIngredientId(item.id)}
-                        aria-label={`${help.label} · ${name}`}
-                        style={{ background: 'none', border: 0, color:'var(--terra)',textDecoration:'underline',textUnderlineOffset:2, fontSize:13, minHeight:44, padding: '2px 0', marginTop: 0, cursor: 'pointer' }}>
-                        {help.label}
-                      </button>}
-                    </div>
-                  </div>
-                </div>
-              );
+              return <ShopRow key={item.id} name={name} detail={item.qtyNote} amount={item.totalAmount && item.unit ? formatQty(item.totalAmount, item.unit, locale) : ''} grew={item.unit && growMarkNode(grew, item.unit)}
+                on={isTicked} onToggle={() => toggleTick(item.id, measure)}
+                // Round 108 (Sofia: a link under garlic and black pepper, 17 rows 2,900 px tall): none on what the kitchen already has.
+                more={help.available && !item.isCommonPantry && <button type="button" data-topping-help className="bh-shop-where" onClick={() => setHelpIngredientId(item.id)} aria-label={`${help.label} · ${name}`}>{help.label}</button>} />;
   };
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
-      {/* Same left edge as every other page title (14 Nov 2026 audit). */}
-      <div style={{margin:'8px 0 0',display:'flex',alignItems:'center',justifyContent:'space-between',flexWrap:'wrap',gap:8}}>
-        <h1 className="bh-page-title" style={{margin:0}}>{l === 'fr' ? 'Liste de courses' : 'Shopping list'}</h1>
-        {/* Round 42 (8): the ingredient names are a header control. */}
-        <button type="button" data-names-control aria-expanded={showLocationPicker} aria-label={l === 'fr' ? `Pays des courses${NNBSP}: ${currentLocationLabel}` : `Where you shop: ${currentLocationLabel}`} onClick={() => setShowLocationPicker(v => !v)}
-          style={{ marginLeft: 'auto', fontSize: 14, minHeight: 44, color: 'var(--char)', background: showLocationPicker ? 'var(--cream)' : 'transparent', border: showLocationPicker ? '1.5px solid var(--terra)' : '1px solid var(--border)', borderRadius: 20, padding: '0 10px', cursor: 'pointer', whiteSpace: 'nowrap' }}>
-          {/* Round 95 (10 px sides: « Pays des courses : International ▾ » stays one line at 320 px with WebKit's margin) */}
-          {/* Round 95: the label names what it sets ("Noms : Singapour" left its purpose unclear). */}
-          {l === 'fr' ? `Pays des courses${NNBSP}: ${currentLocationLabel}` : `Where you shop: ${currentLocationLabel}`}{' '}<Chevron/>
-        </button>
-      </div>
+      <h1 className="bh-page-title" style={{margin:0}}>{l === 'fr' ? 'Liste de courses' : 'Shopping list'}</h1>
+      {bakeLine && <p data-shop-bake style={{margin:'2px 0 0',fontSize:16,color:'var(--ash)'}}>{bakeLine}</p>}
+      {/* Round 42 (8): the ingredient names are a header control; round 95: its label names what it sets. */}
+      <div><button type="button" data-names-control className="bh-act" aria-expanded={showLocationPicker} onClick={() => setShowLocationPicker(v => !v)}>{l === 'fr' ? `Pays des courses${NNBSP}: ${currentLocationLabel}` : `Where you shop: ${currentLocationLabel}`}<Chevron up={showLocationPicker}/></button></div>
       {showLocationPicker && (
         <div data-names-options style={{ marginTop: '8px', display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
           <p data-names-help style={{ flexBasis: '100%', margin: '0 0 2px', fontSize: 14, color: 'var(--ash)' }}>{l === 'fr' ? 'Adapte les noms, marques et magasins à ce pays.' : 'Matches product names, brands and shops to this country.'}</p>
@@ -1371,9 +1284,7 @@ function ShoppingList({ forward, qtys, locale, numItems, styleKey, recipeIngredi
           ))}
         </div>
       )}
-      <div>{baseReady && totalSelected===0
-        ? <p style={{fontSize:14,color:'var(--ash)',margin:'4px 0 12px'}}>{l==='fr'?'Aucune garniture sélectionnée':'No toppings selected'}{onGoPizzas&&<> · <button type="button" data-choose-pizzas onClick={onGoPizzas} style={{font:'inherit',color:'var(--terra)',background:'none',border:0,padding:'12px 0',margin:'-12px 0',textDecoration:'underline',textUnderlineOffset:3,cursor:'pointer'}}>{l==='fr'?'Ajouter des garnitures':'Add toppings'}</button></>}</p>
-        : <SelectionCoverage selected={totalSelected} planned={numItems} locale={locale} onChoose={onGoPizzas} onRemoveExtra={onTrimPicks} />}
+      <div>
         {everythingBought && <p data-shop-bought role="status" style={{ margin: '0 0 12px', fontSize: 14, fontWeight: 600, color: 'var(--sage-text)' }}>{boughtWords(l === 'fr')}</p>}</div>
       {/* List */}
       <div style={{ flex: 1, overflowY: 'auto', paddingBottom: '16px' }}>
@@ -1382,64 +1293,28 @@ function ShoppingList({ forward, qtys, locale, numItems, styleKey, recipeIngredi
             after a long topping catalogue. */}
         {recipeIngredients && recipeIngredients.length > 0 && (
           <div style={{ marginBottom: '20px' }}>
-            {/* Sentence-case group headings, no rule (16 Nov 2026 design review). */}
-            <div style={{ padding: '10px 12px 8px', background: '#F0EBE0' }}>
-              <span style={{ fontSize: '15px', fontWeight: 600, color: 'var(--char)', fontFamily: 'var(--font-ui)' }}>
-                {l === 'fr' ? 'Pour votre pâte' : 'For your dough'}
-              </span>
-            </div>
-            {recipeIngredients.map((ing, i) => { const key = ing.tickKey ?? ('dough_' + i); const m = doughMeasure(ing); const grew = grewBy(key, m?.value); const on = shownTicked(key, m?.value); return (
-              <div key={i} data-shop-row onClick={event => rowTap(event, () => toggleTick(key, m?.value))} style={{ display: 'flex', alignItems: 'center', padding: '8px 12px', gap: '12px', borderBottom: '0.5px solid #F0EBE3', cursor: 'pointer' }}>
-                <button
-                  type="button"
-                  className="bh-shopping-check" role="checkbox"
-                  aria-checked={on}
-                  onClick={() => toggleTick(key, m?.value)}
-                  aria-label={ing.name}
-                  style={{
-                    width: '44px', height: '44px', borderRadius: '4px', flexShrink: 0,
-                    border: on ? 'none' : '1.5px solid #C8C0B8',
-                    background: on ? '#6B7A5A' : 'transparent',
-                    cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center',
-                  }}
-                >
-                  {on && (
-                    <svg viewBox="0 0 12 12" width={10} height={10} fill="none" stroke="white" strokeWidth="2" strokeLinecap="round">
-                      <path d="M2 6l3 3 5-5"/>
-                    </svg>
-                  )}
-                </button>
-                {/* Round 65 (review 28): what to buy beside the checkbox, then the name; the use line in normal size. */}
-                <span data-shop-buy style={{ fontSize: '15px', fontWeight: 700, color: 'var(--char)', fontFamily: 'var(--font-ui)', minWidth: 64, maxWidth: '40%', flexShrink: 0, fontVariantNumeric: 'tabular-nums' }}>{shoppingAmount(ing.amount)}{m && growMarkNode(grew, m.unit)}</span>
-                <span style={{ fontSize: '15px', color: on ? '#B0A89E' : '#2B2420', flex: 1, textDecoration: 'none' }}>
-                  {/* Round 71 (owner): the yeast's name opens the yeast sheet, as on the Recipe. */}
-                  {ing.kind === 'yeast' ? <YeastTypeButton name={ing.name} fr={l === 'fr'} /> : ing.name}
-                  {ing.hint && <span data-shop-use style={{ display: 'block', fontSize: '15px', color: 'var(--ash)' }}>{ing.hint.charAt(0).toUpperCase() + ing.hint.slice(1)}</span>}
-                  {ing.helpId && (() => { const help = ingredientHelpData({ id: ing.helpId }, shoppingLocation, l); return help.available && <button type="button" data-dough-help onClick={() => setHelpIngredientId(ing.helpId!)}
-                    aria-label={`${help.label} · ${ing.name}`}
-                    style={{ display: 'block', background: 'none', border: 0, color:'var(--terra)',textDecoration:'underline',textUnderlineOffset:2, fontSize:13, minHeight:44, padding: '2px 0', cursor: 'pointer' }}>
-                    {help.label}
-                  </button>; })()}
-                </span>
-              </div>
-            ); })}
+            <h2 className="bh-shop-heading">{l === 'fr' ? 'Pour votre pâte' : 'For your dough'}</h2>
+            {recipeIngredients.map((ing, i) => { const key = ing.tickKey ?? ('dough_' + i); const m = doughMeasure(ing); const help = ing.helpId ? ingredientHelpData({ id: ing.helpId }, shoppingLocation, l) : null;
+              // Round 71 (owner): the yeast's name opens the yeast sheet, as on the Recipe.
+              return <ShopRow key={i} name={ing.name} title={ing.kind === 'yeast' ? <YeastTypeButton name={ing.name} fr={l === 'fr'} /> : undefined} detail={ing.hint && ing.hint.charAt(0).toUpperCase() + ing.hint.slice(1)}
+                amount={shoppingAmount(ing.amount)} grew={m && growMarkNode(grewBy(key, m.value), m.unit)} on={shownTicked(key, m?.value)} onToggle={() => toggleTick(key, m?.value)}
+                more={help?.available && <button type="button" data-dough-help className="bh-shop-where" onClick={() => setHelpIngredientId(ing.helpId!)} aria-label={`${help.label} · ${ing.name}`}>{help.label}</button>} />; })}
           </div>
         )}
 
+        {/* Round 114: what the toppings cover heads them (it stood under the page title). */}
+        <h2 className="bh-shop-heading">{l === 'fr' ? 'Pour vos garnitures' : 'For your toppings'}</h2>
+        <SelectionCoverage selected={totalSelected} planned={numItems} locale={locale} onChoose={onGoPizzas} onRemoveExtra={onTrimPicks} doughMixed={doughMixed} />
         {sections.map(section => section.items.some(item => !item.isCommonPantry) && (
-          <div key={section.label} style={{ marginBottom: '20px' }}>
-            <div style={{ padding: '10px 12px 8px', background: '#F0EBE0', marginTop: '8px' }}>
-              <span style={{ fontSize: '15px', fontWeight: 600, color: 'var(--char)', fontFamily: 'var(--font-ui)' }}>
-                {section.label}
-              </span>
-            </div>
+          <div key={section.label}>
+            <h3 className="bh-shop-aisle">{section.label}</h3>
             {section.items.filter(item => !item.isCommonPantry).map(renderShopItem)}
           </div>
         ))}
         {/* Round 42 (8): what the baker may already have, one collapsed group under the buy list; the count stays in view. */}
         {(() => { const pantry = sections.flatMap(section => section.items.filter(item => item.isCommonPantry)); return pantry.length > 0 && (
           <details data-pantry-group style={{ marginBottom: '20px' }}>
-            <summary className="bh-chevron" style={{ minHeight: 44, padding: '10px 12px', background: '#F0EBE0', cursor: 'pointer', fontSize: 15, fontWeight: 600, color: 'var(--char)', display: 'flex', alignItems: 'center', gap: 4 }}>
+            <summary className="bh-chevron" style={{ minHeight: 44, padding: '10px 0', cursor: 'pointer', fontSize: 15, fontWeight: 500, color: 'var(--terra)', display: 'flex', alignItems: 'center' }}>
               {l === 'fr' ? `Vous les avez peut-être (${pantry.length})` : `You may have these (${pantry.length})`}
             </summary>
             {pantry.map(renderShopItem)}
@@ -1469,7 +1344,7 @@ function ShoppingList({ forward, qtys, locale, numItems, styleKey, recipeIngredi
             {l === 'fr' ? 'En texte' : 'As text'}
           </button>
           <button type="button" onClick={handleShareLink} disabled={linkBusy} style={{ minHeight: 44, padding: '10px 12px', border: `1px solid ${linkCopied ? '#6B7A5A' : '#E0D8CF'}`, borderRadius: 12, background: 'transparent', color: linkCopied ? '#6B7A5A' : '#3D3530', fontSize: 14, cursor: linkBusy ? 'default' : 'pointer', opacity: linkBusy ? 0.6 : 1 }}>
-            {linkCopied ? (l === 'fr' ? 'Lien copié ✓' : 'Link copied ✓') : (l === 'fr' ? 'En lien à cocher' : 'As a checklist link')}
+            {linkCopied ? (l === 'fr' ? 'Lien copié' : 'Link copied') : (l === 'fr' ? 'En lien à cocher' : 'As a checklist link')}
           </button>
         </div>}
         {linkError && (
@@ -1525,7 +1400,7 @@ export function shoppingSpoonNote(note: string | undefined, fr: boolean): string
   return spoon ? `${spoon[1]} ${fr ? 'par pizza' : 'per pizza'}` : note;
 }
 
-export default function ToppingSelector({ forward, locale, preheatLeadMin, numItems, activePill, onPillChange, t, styleKey, controlledQtys, onQtysChange, hidePillBar, onStyleChange, activeStyleKey, onStyleKeyChange, doughConfigured, onGoToMyDough, recipeIngredients,onSelectionBack,onBackToRecipe, shoppingBackLabel,onSelectionDone,selectionDoneLabel, selectionBackLabel,selectionForward,skipLabel,countKnown=true,tallyInBar=false,directSelectionReturn=false,active=true,storagePrefix="bh",baseReady=false,onAddBalls,removeRequest }: Props) {
+export default function ToppingSelector({ calmForward, bakeLine, doughMixed, forward, locale, preheatLeadMin, numItems, activePill, onPillChange, t, styleKey, controlledQtys, onQtysChange, hidePillBar, onStyleChange, activeStyleKey, onStyleKeyChange, doughConfigured, onGoToMyDough, recipeIngredients,onSelectionBack,onBackToRecipe, shoppingBackLabel,onSelectionDone,selectionDoneLabel, selectionBackLabel,selectionForward,skipLabel,countKnown=true,tallyInBar=false,directSelectionReturn=false,active=true,storagePrefix="bh",baseReady=false,onAddBalls,removeRequest }: Props) {
   const l = locale as 'en' | 'fr';
 
   // On-screen keyboard detection — position:fixed bottom bars anchor to the
@@ -1644,6 +1519,7 @@ export default function ToppingSelector({ forward, locale, preheatLeadMin, numIt
   // pizza to remove", − 1 + per pizza); the same pizza picked twice is trimmed at once (the last chosen first).
   const [removeChoice, setRemoveChoice] = useState(false);
   const dietMisses = filter.dietary.length ? Object.entries(qtys).filter(([id, q]) => q > 0 && (() => { const p = getPizzaById(id); return !!p && !filter.dietary.every(d => p.dietary.includes(d)); })()).reduce((a, [, q]) => a + q, 0) : 0;
+  const calm = calmForward ? { background: 'var(--cream)', color: 'var(--char)', boxShadow: 'none' } : {};
   const removeExtra = () => { if (Object.values(qtys).filter(q => q > 0).length > 1) { setRemoveChoice(true); setSummarySheetOpen(true); } else setAllQtys(trimPicks(qtys, numItems)); };
   const overBy = Math.max(0, Object.values(qtys).reduce((a, b) => a + b, 0) - numItems);
   /** Round 95 (3): every dough ball has its pizza: the heading says so ("Your 4 pizzas") and stops asking. */
@@ -1916,8 +1792,8 @@ export default function ToppingSelector({ forward, locale, preheatLeadMin, numIt
           {/* Round 68 (06): the task is the heading ("Choose 2 pizzas"), with "+ Create" beside it (it replaces the instruction
               line and the dashed "Create my own pizza" row), so the first pizza comes into view sooner. */}
           <div data-pizzas-head style={{display:'flex',alignItems:'center',justifyContent:'space-between',gap:8,marginBottom:4}}>
-            <h1 className="bh-page-title" style={{margin:0}}>{countKnown ? (menuComplete ? (l === 'fr' ? (numItems > 1 ? `Vos ${numItems} pizzas` : 'Votre pizza') : (numItems > 1 ? `Your ${numItems} pizzas` : 'Your pizza')) : l === 'fr' ? `Choisissez ${numItems} pizza${numItems > 1 ? 's' : ''}` : `Choose ${numItems} pizza${numItems === 1 ? '' : 's'}`) : (l === 'fr' ? 'Quelles pizzas ?' : 'Which pizzas?')}</h1>
-            <button type="button" data-create-pizza aria-label={l === 'fr' ? 'Créer ma pizza' : 'Create my own pizza'} onClick={() => setCreateOpen(true)} style={{flexShrink:0,minHeight:44,minWidth:44,padding:'0 4px',border:0,background:'transparent',color:'var(--terra)',font:'inherit',fontSize:15,fontWeight:600,cursor:'pointer',whiteSpace:'nowrap'}}>{l === 'fr' ? '+ Créer' : '+ Create'}</button>
+            <h1 className="bh-page-title" style={{margin:0,whiteSpace:totalQty>0&&totalQty<numItems?'nowrap':undefined}}>{countKnown ? (totalQty > 0 && totalQty < numItems ? (l === 'fr' ? `${totalQty} sur ${numItems} choisie${totalQty > 1 ? 's' : ''}` : `${totalQty} of ${numItems} chosen`) : menuComplete ? (l === 'fr' ? (numItems > 1 ? `Vos ${numItems} pizzas` : 'Votre pizza') : (numItems > 1 ? `Your ${numItems} pizzas` : 'Your pizza')) : l === 'fr' ? `Choisissez ${numItems} pizza${numItems > 1 ? 's' : ''}` : `Choose ${numItems} pizza${numItems === 1 ? '' : 's'}`) : (l === 'fr' ? 'Quelles pizzas ?' : 'Which pizzas?')}</h1>
+            <button type="button" data-create-pizza aria-label={l === 'fr' ? 'Créer ma pizza' : 'Create my own pizza'} onClick={() => setCreateOpen(true)} style={{flexShrink:0,minHeight:44,minWidth:44,padding:0,border:0,background:'transparent',color:'var(--terra)',font:'inherit',fontSize:15,fontWeight:500,cursor:'pointer',whiteSpace:'nowrap'}}>{l === 'fr' ? '+ Créer' : '+ Create'}</button>
           </div>
           {/* One line under the title once pizzas are picked: a short tally (the full list is in the selection sheet). */}
           {!(countKnown&&totalQty===0)&&<p data-pizza-count style={{margin:'0 0 12px',fontSize:14,lineHeight:1.45,color:'var(--ash)'}}>
@@ -1926,14 +1802,15 @@ export default function ToppingSelector({ forward, locale, preheatLeadMin, numIt
             {dietMisses>0 ? <><strong style={{color:'var(--char)'}}>{l==='fr'?(dietMisses>1?`${dietMisses} pizzas choisies ne correspondent pas à ce filtre`:'1 pizza choisie ne correspond pas à ce filtre'):(dietMisses>1?`${dietMisses} selected pizzas don’t match this filter`:'1 selected pizza doesn’t match this filter')}</strong>{' · '}<button type="button" data-diet-review onClick={()=>setSummarySheetOpen(true)} style={{minHeight:44,margin:'-12px 0',verticalAlign:'baseline',border:0,background:'none',color:'var(--terra)',textDecoration:'underline',textUnderlineOffset:2,padding:0,font:'inherit',cursor:'pointer'}}>{l==='fr'?'Revoir':'Review'}</button></>
             : totalQty===0||(tallyInBar&&countKnown&&totalQty<=numItems)
               ? (!countKnown ? (l === 'fr' ? 'Choisissez vos pizzas : vous fixerez la quantité ensuite.' : 'Pick your pizzas; you’ll set how many next.')
-                : <>{!menuComplete&&(l === 'fr' ? `Choisissez une pizza pour chacun de vos ${numItems} pâton${numItems > 1 ? 's' : ''}.` : `Pick one for each of your ${numItems} dough ball${numItems === 1 ? '' : 's'}.`)}{totalQty>0&&<>{menuComplete?'':' '}<button type="button" data-see-selection onClick={()=>setSummarySheetOpen(true)} style={{minHeight:44,margin:'-12px 0',verticalAlign:'baseline',border:0,background:'none',color:'var(--terra)',textDecoration:'underline',textUnderlineOffset:2,padding:0,font:'inherit',cursor:'pointer'}}>{l === 'fr' ? 'Voir ma sélection' : 'See my selection'}</button></>}</>)
+                // Round 114: the title says how many of how many; under it, the selection and the number.
+                : <span style={{display:'flex',flexWrap:'wrap',gap:'0 20px'}}><button type="button" data-see-selection className="bh-act" onClick={()=>setSummarySheetOpen(true)}>{l === 'fr' ? 'Voir ma sélection' : 'See my selection'}</button>{onGoToMyDough&&<button type="button" data-change-number className="bh-act" onClick={onGoToMyDough}>{l === 'fr' ? 'Changer le nombre' : 'Change the number'}</button>}</span>)
               : <><strong style={{color:'var(--char)'}}>{!countKnown ? (l === 'fr' ? `${totalQty} choisie${totalQty > 1 ? 's' : ''}` : `${totalQty} chosen`) : totalQty > numItems
                 ? (()=>{
                     // Round 26 (H6): "9 pizzas for 8 balls: add a ball or remove a pizza", and "add a ball" does it.
                     const extra=totalQty-numItems;
                     const addText=l==='fr'?(extra===1?'ajoutez un pâton':`ajoutez ${extra} pâtons`):(extra===1?'add a ball':`add ${extra} balls`);
                     const removeText=l==='fr'?(extra===1?'retirez une pizza':`retirez ${extra} pizzas`):(extra===1?'remove a pizza':`remove ${extra} pizzas`);
-                    const lead=l==='fr'?`${totalQty} pizzas pour ${numItems} pâton${numItems>1?'s':''} : `:`${totalQty} pizzas for ${numItems} ball${numItems>1?'s':''}: `;
+                    const lead=doughMixed?extraDoughLine(totalQty,numItems,l==='fr')+' ':l==='fr'?`${totalQty} pizzas pour ${numItems} pâton${numItems>1?'s':''} : `:`${totalQty} pizzas for ${numItems} ball${numItems>1?'s':''}: `;
                     // Round 45 (10): both ways are one tap here; the bar keeps its usual way on (inform, never force).
                     const link={minHeight:44,margin:'-12px 0',verticalAlign:'baseline',border:0,background:'none',color:'var(--terra)',textDecoration:'underline',textUnderlineOffset:2,padding:0,font:'inherit',fontWeight:'inherit',cursor:'pointer'} as const;
                     const trim=removeExtra;
@@ -1944,7 +1821,7 @@ export default function ToppingSelector({ forward, locale, preheatLeadMin, numIt
           {/* Dough only: skipping should not mean scrolling past the whole catalogue (16 Nov 2026 review). */}
           {skipLabel && totalQty === 0 && onSelectionDone && <button type="button" data-skip-fillings onClick={onSelectionDone} className="bh-skip-row">{skipLabel}<span aria-hidden="true">{'\u00a0→'}</span></button>}
           {/* ── Results strip ── */}
-          <div style={{ padding: '0 0 6px', background: '#FDFBF7', borderBottom: '1px solid #E0D8CF', flexShrink: 0 }}>
+          <div style={{ padding: '0 0 4px' }}>
             <input
               type="search"
               value={nameSearch}
@@ -1967,7 +1844,7 @@ export default function ToppingSelector({ forward, locale, preheatLeadMin, numIt
             const moreCnt = (filter.complexity !== null ? 1 : 0) + (filter.region !== null || (filter.regions ?? []).length > 0 ? 1 : 0) + (filter.season !== 'all' ? 1 : 0) + filter.wine.length + (filter.budget !== null ? 1 : 0);
             const active = (filter.ingredientChips ?? []).length + (filter.base !== null ? 1 : 0) + filter.dietary.length + filter.occasion.length + moreCnt;
             const ctl = (on: boolean): React.CSSProperties => ({ flex: '1 1 0', minWidth: 0, minHeight: 44, padding: '4px 10px', borderRadius: 20, border: on ? '1px solid var(--terra)' : '1px solid var(--border)', background: on ? 'var(--cream)' : '#FDFBF7', color: 'var(--char)', fontSize: 14, fontWeight: on ? 600 : 500, cursor: 'pointer', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', fontFamily: 'var(--font-ui)' });
-            return <div data-filter-controls style={{ display: 'flex', gap: 8, padding: '4px 0 8px', borderBottom: '1px solid #E0D8CF', background: '#FDFBF7' }}>
+            return <div data-filter-controls style={{ display: 'flex', gap: 8, padding: '4px 0 8px' }}>
               {!baseReady && <button type="button" data-style-chip onClick={() => setShowStylePicker(true)} style={ctl(!!styleKey)}>
                 {styleKey ? (l === 'fr' ? (STYLE_NAMES_FR[styleKey] ?? styleKey) : (STYLE_NAMES[styleKey] ?? styleKey)) : (l === 'fr' ? 'Tous les styles' : 'All styles')}{' '}<Chevron/>
               </button>}
@@ -2473,7 +2350,7 @@ export default function ToppingSelector({ forward, locale, preheatLeadMin, numIt
               )}
 
               {/* Pizza cards */}
-              <div style={{ padding: '8px 0', display: 'flex', flexDirection: 'column', gap: '12px' }}>
+              <div className="bh-pizza-grid">
                 {visibleFiltered.map(pizza => (
                   <PizzaCard
                     key={pizza.id}
@@ -2487,14 +2364,14 @@ export default function ToppingSelector({ forward, locale, preheatLeadMin, numIt
                   />
                 ))}
                 {filtered.length === 0 && (
-                  <div style={{ textAlign: 'center', padding: '24px 16px 8px', color: 'var(--smoke)', fontSize: '13px' }}>
+                  <div className="bh-grid-wide" style={{ textAlign: 'center', padding: '24px 16px 8px', color: 'var(--smoke)', fontSize: '13px' }}>
                     {l === 'fr'
                       ? 'Aucune pizza ne correspond — essayez d\'effacer les filtres'
                       : 'No pizzas match — try clearing some filters'}
                   </div>
                 )}
                 {pizzaPageCount > 1 && (
-                  <nav
+                  <nav className="bh-grid-wide"
                     aria-label={l === 'fr' ? 'Pages de pizzas' : 'Pizza pages'}
                     style={{
                       display: 'flex', alignItems: 'center', justifyContent: 'space-between',
@@ -2565,7 +2442,7 @@ export default function ToppingSelector({ forward, locale, preheatLeadMin, numIt
       ══════════════════════════════════════ */}
       {activePill === 'shopping' && (
         <>
-        <ShoppingList forward={forward}
+        <ShoppingList forward={forward} bakeLine={bakeLine} doughMixed={doughMixed}
           baseReady={baseReady}
           storagePrefix={storagePrefix}
           qtys={qtys}
@@ -2800,9 +2677,7 @@ export default function ToppingSelector({ forward, locale, preheatLeadMin, numIt
                         fontSize: '14px',
                         color: 'var(--terra)',
                         flexShrink: 0,
-                      }}>
-                        ✓
-                      </span>
+                      }}><Tick/></span>
                     )}
                   </div>
                 );
@@ -2867,11 +2742,11 @@ export default function ToppingSelector({ forward, locale, preheatLeadMin, numIt
             return <button type="button" data-fix-over-pick className={cta.className} aria-label={cta['aria-label']} onClick={removeExtra} style={{...NEXT_CTA,width:'100%',minHeight:44}}>{cta.children}</button>;
           })() : selectionForward&&directSelectionReturn&&!selectionBackLabel ? (()=>{
             const cta=oneLineCta(selectionForward.label);
-            return <button type="button" className={cta.className} aria-label={cta['aria-label']} onClick={selectionForward.onClick} style={{...NEXT_CTA,width:'100%',minHeight:44}}>{cta.children}</button>;
+            return <button type="button" className={cta.className} aria-label={cta['aria-label']} onClick={selectionForward.onClick} style={{...NEXT_CTA,...calm,width:'100%',minHeight:44}}>{cta.children}</button>;
           })() : (()=>{
             const label=directSelectionReturn&&onSelectionDone ? selectionDoneLabel : totalQty === 0 ? (onSelectionDone&&!baseReady?(selectionDoneLabel??(l==='fr'?'Définir ma recette':'Set up my recipe')):(l === 'fr' ? 'Choisissez vos pizzas' : 'Choose your pizzas')) : (l === 'fr' ? `Voir ma sélection · ${totalQty} pizza${totalQty > 1 ? 's' : ''}` : `Review selection · ${totalQty} pizza${totalQty > 1 ? 's' : ''}`);
             const oneLine=label&&/ →$/.test(label)?oneLineCta(label):null;
-            return <button type="button" disabled={selectionActionDisabled} className={oneLine?.className} aria-label={oneLine?.['aria-label']} onClick={() => (totalQty===0||directSelectionReturn)?onSelectionDone?.():setSummarySheetOpen(true)} style={{...NEXT_CTA,width:'100%',minHeight:44,opacity:selectionActionDisabled ? .65 : 1}}>
+            return <button type="button" disabled={selectionActionDisabled} className={oneLine?.className} aria-label={oneLine?.['aria-label']} onClick={() => (totalQty===0||directSelectionReturn)?onSelectionDone?.():setSummarySheetOpen(true)} style={{...NEXT_CTA,...calm,width:'100%',minHeight:44}}>
               {oneLine?oneLine.children:label}
             </button>;
           })()}

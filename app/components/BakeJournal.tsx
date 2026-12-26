@@ -10,7 +10,8 @@ import dynamic from 'next/dynamic';
 import { journalMaestroContext } from '@/app/utils/maestroContext';
 // Round 60 (d): the guide's question box, loaded only when a baker opens it on a finished bake.
 const AskMaestro = dynamic(() => import('./BakeGuide').then(m => m.AskMaestro), { ssr: false });
-import { SHEET_CLOSE, SHEET_TITLE } from '@/app/lib/navButtons';
+import { NEXT_CTA } from '@/app/lib/navButtons';
+const JournalShare = dynamic(() => import('./JournalShare'), { ssr: false });
 import { useLocale, useTranslations } from 'next-intl';
 import { ALL_STYLES } from '@/app/data';
 import { bakeTitleName } from '@/app/utils/bakeTitle';
@@ -18,7 +19,9 @@ import { displayTemp, displayWeight, formatBakeDateTime, dayMonth, formatClock, 
 import { withStarterTakeOut } from '@/app/utils/sharedStarter';
 import { getStarterFridgeWarmupH } from '@/app/utils/starterPeak';
 import { starterFeedRoleLabel } from '@/app/utils/starterBuild';
-import { bakeWhat } from '@/app/utils/bakeHeadline';
+import { bakeWhat, bakeCount } from '@/app/utils/bakeHeadline';
+import { dayClock } from '@/app/utils/startNotice';
+import { MoreDots } from './Chevron';
 import {
   JOURNAL_NOTE_LIMIT, JOURNAL_PHOTO_LIMIT, journalBakeInProgress, updateJournalEntry, journalDueStep,
   type JournalEntry,
@@ -61,40 +64,58 @@ function journalFacts(entry: JournalEntry, locale: string, units: UnitSystem, t:
   ].filter(Boolean).join(' · ');
 }
 
-export function JournalCard({ entry, units, current, onOpen, all }: {
-  entry: JournalEntry; units: UnitSystem; current: boolean; onOpen: (entry: JournalEntry) => void;
+/** One bake in My bakes (round 114). Still to come: the dish, the name, the day and how many, the next step; the row opens
+ *  the bake and "···" its options. Baked: the baker's own photo, large, else the dish small (a style photo never passes for
+ *  theirs), with the day, the rating and the note; the row opens the rating page. */
+export function JournalCard({ entry, units, current, onOpen, onResume, all }: {
+  entry: JournalEntry; units: UnitSystem; current: boolean; onOpen: (entry: JournalEntry) => void; onResume?: (entry: JournalEntry) => void;
   /** The list's bakes, to tell apart two the app named alike (round 63, item 7). */
   all?: readonly JournalEntry[];
 }) {
   const t = useTranslations('journal');
-  const locale = useLocale();
-  const extras = [
-    current ? t('currentBake') : null,
-    entry.rating ? t('rated', { rating: entry.rating }) : null,
-    entry.note ? t('hasNote') : null,
-    entry.photoIds.length ? t('photoCount', { count: entry.photoIds.length }) : null,
-    entry.accountEventId ? t('savedToAccount') : null,
-  ].filter(Boolean);
-  const listed = journalListTitle(entry, all ?? [], locale);
-  const cap = (x: string) => x.charAt(0).toUpperCase() + x.slice(1);
-  const when = entry.eatTime != null ? (() => { const d = new Date(entry.eatTime); const fr = locale === 'fr';
-    return { day: cap(d.toLocaleDateString(fr ? 'fr-FR' : enDateTag(), { weekday: 'short', day: 'numeric', month: 'short' }).replace(/,/g, '')), clock: formatClock(d, locale) }; })() : null;
-  return (
-    <button type="button" data-journal-entry={entry.id} onClick={() => onOpen(entry)} style={{
-      display: 'block', width: '100%', textAlign: 'left', minHeight: 44, padding: '8px 14px', marginTop: 8,
-      border: '1px solid var(--border)', borderRadius: 12, background: 'white', color: 'var(--char)',
-      font: 'inherit', cursor: 'pointer', boxSizing: 'border-box',
-    }}>
-      {/* Round 68 (07): the oven's day and time first, the time aligned on its own ("Sun 20 Dec   9:00am"), then what it is
-          (the baker's own name as typed, else "1 sourdough loaf"), then the weight and the kitchen. Order unchanged. */}
-      {when && <span data-journal-when style={{ display: 'flex', justifyContent: 'space-between', gap: 8, fontWeight: 700 }}><span>{when.day}</span><span style={{ fontVariantNumeric: 'tabular-nums' }}>{when.clock}</span></span>}
-      <span data-journal-title style={{ display: 'block', fontWeight: when ? 500 : 600 }}>{entry.bakeName.trim() || (entry.bakeType && entry.styleKey ? cap(bakeWhat(entry.bakeType, entry.styleKey, entry.numItems, locale === 'fr')) : listed.title)}</span>
-      <span style={{ display: 'block', fontSize: 13, color: 'var(--ash)' }}>
-        {[entry.numItems && entry.itemWeight ? (entry.numItems === 1 ? displayWeight(entry.itemWeight, units, locale) : `${entry.numItems} × ${displayWeight(entry.itemWeight, units, locale)}`) : null, entry.kitchenTemp != null ? t('kitchen', { temp: displayTemp(entry.kitchenTemp, units, locale) }) : null].filter(Boolean).join(' · ')}
-      </span>
-      {extras.length > 0 && <span style={{ display: 'block', fontSize: 12, color: 'var(--smoke)', marginTop: 2 }}>{extras.join(' · ')}</span>}
-    </button>
-  );
+  const locale = useLocale(), fr = locale === 'fr';
+  const [openedAt] = useState(() => Date.now());
+  const planned = bakeAhead(entry, openedAt);
+  const photo = useOwnPhoto(planned ? null : entry.photoIds[0] ?? null);
+  const dish = (ALL_STYLES as Record<string, { image?: string }>)[entry.styleKey ?? '']?.image;
+  const name = entry.bakeName.trim() || journalStyleName(entry, locale) || journalTitle(entry, locale);
+  const when = entry.eatTime != null ? new Date(entry.eatTime) : null;
+  // Two bakes alike on one day are told apart by the oven's time (round 63, item 7).
+  const twin = !!when && !!all?.some(other => other.id !== entry.id && other.styleKey === entry.styleKey && other.eatTime != null && new Date(other.eatTime).toDateString() === when.toDateString());
+  const day = when ? `${dayMonth(when, locale)}${twin ? ` · ${formatClock(when, locale)}` : ''}` : null;
+  const count = bakeCount(entry.bakeType, entry.styleKey, entry.numItems, fr);
+  const due = planned ? journalDueStep(entry.id, locale, entry.eatTime, openedAt) : null;
+  const start = typeof entry.session?.startTime === 'number' ? entry.session.startTime : null;
+  const step = !planned ? null : due ? `${due.kind === 'now' ? (fr ? 'Maintenant\u00a0: ' : 'Now: ') : (fr ? 'Ensuite\u00a0: ' : 'Next: ')}${due.title} ${dayClock(roundToQuarter(new Date(due.at)), locale)}`
+    : start && start > openedAt ? `${fr ? 'Début' : 'Starts'} ${dayClock(roundToQuarter(new Date(start)), locale)}` : null;
+  const facts = [day, planned ? count : entry.rating ? `${entry.rating}/5` : count].filter(Boolean).join(' · ');
+  const text = <span className="bh-bake-row-text">
+    <span data-journal-title className="bh-bake-row-name">{name}</span>
+    <span data-journal-when className="bh-bake-row-facts">{facts}</span>
+    {step && <span className="bh-bake-row-step" data-due={due?.kind === 'now' || undefined}>{step}</span>}
+    {!planned && entry.note && <span className="bh-bake-row-facts bh-bake-row-note">{entry.note}</span>}
+  </span>;
+  void units; void current; void t;
+  if (!planned) return <button type="button" data-journal-entry={entry.id} className={photo ? 'bh-baked-photo' : 'bh-bake-row-main'} onClick={() => onOpen(entry)}>
+    {photo ? <img src={photo} alt="" decoding="async"/> : dish && <img src={dish} alt="" width={72} height={72} loading="lazy" decoding="async"/>}{text}</button>;
+  return <div className="bh-bake-row">
+    <button type="button" data-journal-open={entry.id} onClick={() => (onResume ?? onOpen)(entry)}>{dish && <img src={dish} alt="" width={72} height={72} loading="lazy" decoding="async"/>}{text}</button>
+    <button type="button" className="bh-more" data-journal-entry={entry.id} aria-label={`${fr ? 'Options pour' : 'Options for'} ${name}`} onClick={() => onOpen(entry)}><MoreDots/></button>
+  </div>;
+}
+
+/** Still to come, or under way. */
+export const bakeAhead = (entry: JournalEntry, now: number) => entry.eatTime != null && journalBakeInProgress(entry, now) && !entry.session?.bakedDone;
+
+/** The baker's first photo of a bake, from this device. */
+function useOwnPhoto(id: string | null): string | null {
+  const [url, setUrl] = useState<string | null>(null);
+  useEffect(() => {
+    let made: string | null = null, gone = false;
+    if (id) void readJournalPhotos([id]).then(rows => { if (gone || !rows[0]) return; try { made = URL.createObjectURL(rows[0].blob); setUrl(made); } catch {} });
+    return () => { gone = true; setUrl(null); if (made) try { URL.revokeObjectURL(made); } catch {} };
+  }, [id]);
+  return url;
 }
 
 /** "Removed · Undo" where a removed bake's row was, until the next navigation (round 18, H3). */
@@ -102,22 +123,26 @@ export function RemovedUndo({ entry, onUndo }: { entry: JournalEntry; onUndo: ()
   const t = useTranslations('journal');
   const locale = useLocale();
   return (
-    <div role="status" data-journal-removed={entry.id} style={{ display: 'flex', alignItems: 'center', gap: 6, minHeight: 48, padding: '0 4px 0 14px', border: '1px dashed var(--border)', borderRadius: 12, color: 'var(--smoke)', fontSize: 15 }}>
-      <span>{t('removed', { name: journalTitle(entry, locale) })} ·</span>
-      <button type="button" data-journal-undo onClick={onUndo} aria-label={t('undoLabel', { name: journalTitle(entry, locale) })}
-        style={{ minHeight: 44, minWidth: 44, padding: '0 10px', border: 'none', background: 'transparent', color: 'var(--char)', font: 'inherit', fontWeight: 600, textDecoration: 'underline', textUnderlineOffset: 3, cursor: 'pointer' }}>{t('undo')}</button>
+    <div role="status" data-journal-removed={entry.id} className="bh-removed">
+      <span>{t('removed', { name: journalTitle(entry, locale) })}</span>
+      <button type="button" data-journal-undo onClick={onUndo} aria-label={t('undoLabel', { name: journalTitle(entry, locale) })} className="bh-act">{t('undo')}</button>
     </div>
   );
 }
 
+/** The open bake's own copy of the note follows (the Recipe's result notes). */
+function sayNote(id: string, note: string) { try { window.dispatchEvent(new CustomEvent('bh-journal-note', { detail: { id, note } })); } catch {} }
+
 type Status = 'noteSaved' | 'photoFailed' | 'storageFailed' | 'saveToAccountFailed' | null;
 
 /** Render with key={entry.id}: the sheet keeps its own copy of the entry while open. */
-export function JournalEntrySheet({ entry: initial, units, signedIn, onClose, onChange, onResume, onResumeToppings, onRebake, onSaveToAccount, removeAt }: {
+export function JournalEntrySheet({ entry: initial, units, signedIn, onClose, onChange, onResume, onResumeToppings, onRebake, onSaveToAccount, removeAt, onBack = onClose }: {
   entry: JournalEntry | null;
   units: UnitSystem;
   signedIn: boolean;
   onClose: () => void;
+  /** The page's own way back (My bakes when it was opened there). */
+  onBack?: () => void;
   /** Called with the stored entry after each change, or null after delete. */
   onChange: (id: string, entry: JournalEntry | null) => void;
   onResume: (entry: JournalEntry) => void;
@@ -135,6 +160,10 @@ export function JournalEntrySheet({ entry: initial, units, signedIn, onClose, on
   const [photos, setPhotos] = useState<Array<{ id: string; url: string; blob: Blob }>>([]);
   const [adding, setAdding] = useState(false);
   const [rateNow, setRateNow] = useState(false);
+  const [sharing, setSharing] = useState(false);
+  // Whether this bake was already rated when the page opened (then Bake again leads; else Done).
+  const [ratedBefore] = useState(() => initial?.rating != null);
+  const noteTimer = useRef<ReturnType<typeof setTimeout> | null>(null), notePending = useRef<string | null>(null);
   const [asking, setAsking] = useState(false);
   // The moment the sheet opened: whether the bake is still to come (round 20, item 7).
   const [openedAt] = useState(() => Date.now());
@@ -160,13 +189,27 @@ export function JournalEntrySheet({ entry: initial, units, signedIn, onClose, on
 
   useEffect(() => {
     if (!entry) return;
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onBack(); };
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
-  }, [entry, onClose]);
+  }, [entry, onBack]);
+
+  // Round 114: a note is kept as it is typed (no Save button), at the latest when the page closes.
+  const entryId = entry?.id;
+  useEffect(() => () => {
+    if (noteTimer.current) clearTimeout(noteTimer.current);
+    if (entryId && notePending.current !== null) { const kept = notePending.current; notePending.current = null; const next = updateJournalEntry(entryId, { note: kept }); if (next) { onChange(entryId, next); sayNote(entryId, kept); } }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [entryId]);
 
   if (!entry || typeof document === 'undefined') return null;
   const current = entry;
+  function keepNote() {
+    if (noteTimer.current) { clearTimeout(noteTimer.current); noteTimer.current = null; }
+    if (notePending.current === null) return;
+    const kept = notePending.current; notePending.current = null;
+    if (commit({ note: kept }, 'noteSaved')) sayNote(current.id, kept);
+  }
 
   function commit(patch: Parameters<typeof updateJournalEntry>[1], success?: Status): boolean {
     const next = updateJournalEntry(current.id, patch);
@@ -207,10 +250,6 @@ export function JournalEntrySheet({ entry: initial, units, signedIn, onClose, on
     commit({ accountEventId: id });
   }
 
-  // Sentence-case labels, as everywhere else (16 Nov 2026 design review).
-  const sectionLabel: React.CSSProperties = { fontSize: 15, fontWeight: 600, color: 'var(--char)', margin: '0 0 10px' };
-  const secondary: React.CSSProperties = { width: '100%', minHeight: 44, padding: '10px 14px', borderRadius: 12, border: '1px solid var(--border)', background: 'var(--cream)', color: 'var(--char)', font: 'inherit', cursor: 'pointer' };
-  const divider = { height: 1, background: 'var(--border)', margin: '16px 20px 0' };
   const inProgress = journalBakeInProgress(current);
   const beforeOven = inProgress && (current.eatTime == null || current.eatTime > Date.now());
   // Before the bake there is nothing to rate: the entry shows the plan instead.
@@ -238,137 +277,102 @@ export function JournalEntrySheet({ entry: initial, units, signedIn, onClose, on
   // Round 110 (3.2): the date Bake again opens on (it read last week's date + 7 days: today, or a day already past).
   const nextWeek = current.eatTime != null ? nextRebakeAt(current.eatTime, openedAt, rebakeLeadMs(ses)) : null;
   const nextWeekLabel = nextWeek ? nextWeek.toLocaleDateString(locale === 'fr' ? 'fr-FR' : enDateTag(), { weekday: 'short', day: 'numeric', month: 'short' }) : '';
-  const noteChanged = note !== current.note;
   // A bake still to come offers neither the rating nor Bake again (round 20, item 7): both belong after the bake.
   const future = current.eatTime != null && current.eatTime > openedAt;
 
+  const dish = (ALL_STYLES as Record<string, { image?: string }>)[current.styleKey ?? '']?.image;
+  const lead = photos[0]?.url ?? dish;
+  const name = journalTitle(current, locale);
+  const day = current.eatTime != null ? dayMonth(new Date(current.eatTime), locale) : null;
+  const askTitle = !beforeBake && !ratedBefore;
+  const again = nextWeekLabel ? (fr ? `Refaire ${nextWeekLabel}` : `Bake again ${nextWeekLabel}`) : t('rebake', { date: '' }).replace(/ \(\)$/, '');
+  const act = { className: 'bh-act', type: 'button' as const };
+  // One brown button: before the bake, the bake itself; a bake just rated, Done; one rated before, Bake again.
+  const openBake = inProgress && beforeOven, againLeads = !openBake && !future && ratedBefore;
+  const rebake = () => { onRebake(current); onClose(); };
+
   return createPortal(
     <>
-      <div onClick={onClose} style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)', zIndex: 299 }} />
-      <div role="dialog" aria-modal="true" aria-label={t('sheetLabel')} style={{
-        position: 'fixed', bottom: 0, left: 0, right: 0, maxHeight: '92dvh', display: 'flex', flexDirection: 'column',
-        background: 'var(--warm)', color: 'var(--char)', borderRadius: '20px 20px 0 0', zIndex: 300,
-        maxWidth: 680, margin: '0 auto', fontFamily: 'var(--font-ui)', fontSize: 15, lineHeight: 1.5,
-      }}>
-        {/* The same header as the other sheets: a 17 px title and the cream ✕ (SHEET_TITLE / SHEET_CLOSE). */}
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, padding: '8px 16px 8px 20px', borderBottom: '1px solid var(--border)', flexShrink: 0 }}>
-          {/* One bake's sheet is titled with that bake, not "My bakes" (20 Nov 2026 retention round 5, Maya). */}
-          <strong style={SHEET_TITLE}>{journalTitle(current, locale)}</strong>
-          <button type="button" onClick={onClose} aria-label={t('close')} style={SHEET_CLOSE}><span aria-hidden="true">✕</span></button>
-        </div>
+      <div role="dialog" aria-modal="true" aria-label={t('sheetLabel')} className="bh-page-sheet" data-rating-page>
+        <div className="bh-page-sheet-body">
+          {lead && <div className="bh-photo bh-recipe-photo" data-rating-photo={photos[0] ? 'own' : 'dish'}><img src={lead} alt="" decoding="async"/></div>}
+          {/* One bake's page is titled with that bake, or with the question it asks. */}
+          <h2 className="bh-page-title" style={{ margin: lead ? '0' : '16px 0 0' }}>{askTitle ? t('ratingQuestion') : name}</h2>
+          <p data-rating-facts style={{ margin: '2px 0 0', fontSize: 16, color: 'var(--ash)' }}>{[askTitle ? name : null, day].filter(Boolean).join(' · ')}</p>
+          <p style={{ margin: 0, fontSize: 14, color: 'var(--smoke)' }}>{journalFacts(current, locale, units, t)}</p>
 
-        <div style={{ overflowY: 'auto', flex: 1 }}>
-          <div style={{ padding: '16px 20px 0' }}>
-            <p style={{ margin: 0, fontSize: 13, color: 'var(--ash)' }}>{journalFacts(current, locale, units, t)}</p>
-            {current.eatTime != null && !beforeBake && <p style={{ margin: 0, fontSize: 13, color: 'var(--ash)' }}>{t('bakeAt', { date: formatBakeDateTime(new Date(current.eatTime), locale) })}</p>}
-            <p style={{ margin: '8px 0 0', fontSize: 12, color: 'var(--smoke)' }}>{current.accountEventId ? t('savedToAccount') : t('deviceOnly')}</p>
-          </div>
-
-          {beforeBake ? <>
-          <div style={divider} />
-          <div data-journal-plan style={{ padding: '16px 20px 0' }}>
+          {beforeBake ? <div data-journal-plan style={{ paddingTop: 16 }}>
             {firstAction && !begun && timeRow(firstAction.at, firstAction.what, 'data-journal-start')}
-            {firstAction && begun && <p data-journal-began style={{ margin: '0 0 4px', fontSize: 13, color: 'var(--ash)' }}>{fr ? `Commencé ${shortWhen(firstAction.at)} · ${firstAction.what}` : `Started ${shortWhen(firstAction.at)} · ${firstAction.what}`}</p>}
+            {firstAction && begun && <p data-journal-began style={{ margin: '0 0 4px', fontSize: 14, color: 'var(--ash)' }}>{fr ? `Commencé ${shortWhen(firstAction.at)} · ${firstAction.what}` : `Started ${shortWhen(firstAction.at)} · ${firstAction.what}`}</p>}
             {due && timeRow(due.at, due.title, 'data-journal-next')}
             {current.eatTime != null && <div style={{ marginBottom: 8 }}>{timeRow(current.eatTime, fr ? 'Enfourner' : 'Bake', 'data-journal-bake', false)}</div>}
-            <p style={{ margin: 0, fontSize: 13, color: 'var(--ash)' }}>{t('beforeBakeNote')}</p>
-            {!future && <button type="button" data-rate-now onClick={() => setRateNow(true)} style={{ minHeight: 44, padding: 0, border: 'none', background: 'transparent', color: 'var(--terra)', font: 'inherit', fontSize: 14, textDecoration: 'underline', cursor: 'pointer' }}>{t('rateNow')}</button>}
-          </div>
-          </> : <>
-          <div style={divider} />
-          <fieldset style={{ border: 'none', margin: 0, padding: '16px 20px 0' }}>
-            <legend style={{ ...sectionLabel, padding: 0, float: 'left', width: '100%' }}>{t('ratingQuestion')}</legend>
-            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', clear: 'both' }}>
-              {([1, 2, 3, 4, 5] as const).map(value => {
-                const on = current.rating === value;
-                return (
-                  <button key={value} type="button" aria-pressed={on} aria-label={t('ratingOption', { rating: value })}
-                    onClick={() => commit({ rating: value })}
-                    style={{ minWidth: 44, minHeight: 44, borderRadius: 20, border: `1px solid ${on ? 'var(--terra)' : 'var(--border)'}`, background: on ? 'var(--terra)' : 'white', color: on ? 'white' : 'var(--char)', font: 'inherit', fontWeight: 600, cursor: 'pointer', fontVariantNumeric: 'tabular-nums' }}>
-                    {value}
-                  </button>
-                );
-              })}
-              {current.rating != null && <button type="button" onClick={() => commit({ rating: null })} style={{ minHeight: 44, padding: '0 8px', border: 'none', background: 'transparent', color: 'var(--ash)', font: 'inherit', fontSize: 13, textDecoration: 'underline', cursor: 'pointer' }}>{t('clearRating')}</button>}
+            {!future && <button {...act} data-rate-now onClick={() => setRateNow(true)}>{t('rateNow')}</button>}
+          </div> : <>
+          <fieldset className="bh-rating">
+            <legend className="bh-visually-hidden">{t('ratingQuestion')}</legend>
+            <div className="bh-rating-row">
+              {([1, 2, 3, 4, 5] as const).map(value => <button key={value} type="button" aria-pressed={current.rating === value} aria-label={t('ratingOption', { rating: value })} onClick={() => commit({ rating: value })}>{value}</button>)}
             </div>
+            <div className="bh-rating-ends" aria-hidden="true"><span>{fr ? 'Décevant' : 'Disappointing'}</span><span>{fr ? 'Excellent' : 'Excellent'}</span></div>
           </fieldset>
 
-          <div style={divider} />
-          <div style={{ padding: '16px 20px 0' }}>
-            <label htmlFor={`journal-note-${current.id}`} style={{ ...sectionLabel, display: 'block' }}>{t('noteLabel')}</label>
-            <textarea id={`journal-note-${current.id}`} value={note} maxLength={JOURNAL_NOTE_LIMIT} rows={3}
-              onChange={e => { setNote(e.target.value); if (status === 'noteSaved') setStatus(null); }}
-              placeholder={t('notePlaceholder')}
-              style={{ width: '100%', boxSizing: 'border-box', padding: 12, borderRadius: 8, border: '1px solid var(--border)', background: 'var(--paper)', color: 'var(--char)', font: 'inherit', fontSize: 16, resize: 'vertical' }} />
-            <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginTop: 8 }}>
-              <button type="button" disabled={!noteChanged} onClick={() => { if (commit({ note }, 'noteSaved')) try { window.dispatchEvent(new CustomEvent('bh-journal-note', { detail: { id: current.id, note } })); } catch {} }}
-                style={{ ...secondary, width: 'auto', ...(noteChanged ? { background: 'var(--warm)', borderColor: 'var(--terra)', color: 'var(--terra)', fontWeight: 600 } : { opacity: 0.5, cursor: 'default' }) }}>{t('saveNote')}</button>
-              {status === 'noteSaved' && <span role="status" style={{ fontSize: 13, color: 'var(--sage)' }}>{t('noteSaved')}</span>}
-            </div>
-          </div>
+          <textarea id={`journal-note-${current.id}`} aria-label={t('noteLabel')} value={note} maxLength={JOURNAL_NOTE_LIMIT} rows={3} placeholder={t('noteLabel')} className="bh-note"
+            onChange={e => { const text = e.target.value; setNote(text); setStatus(null); notePending.current = text; if (noteTimer.current) clearTimeout(noteTimer.current); noteTimer.current = setTimeout(keepNote, 700); }} onBlur={keepNote} />
+          {status === 'noteSaved' && <p role="status" data-note-kept style={{ margin: '4px 0 0', fontSize: 15, color: 'var(--sage-text)' }}>{t('noteSaved')}</p>}
 
-          {/* Round 60 (d, FB gap 1 "why did it fail?"): the question box on the bake itself, with its own details
-              (what was made, the plan, the rating and the note), where a result is judged. */}
-          <div style={divider} />
-          <div data-journal-ask style={{ padding: '4px 20px 0' }}>
-            {asking
-              ? <AskMaestro stepId="after-bake" stepTitle={locale === 'fr' ? 'Après la cuisson' : 'After the bake'} label={locale === 'fr' ? 'Une question sur cette fournée ?' : 'A question about this bake?'}
-                  styleKey={current.styleKey ?? ''} kitchenTemp={current.kitchenTemp ?? 20} prefermentType={current.session?.prefermentType} locale={locale}
-                  ovenType={current.session?.ovenType ?? undefined} recipeContext={journalMaestroContext(current, locale, units)} units={units} autoFocus />
-              : <button type="button" data-journal-ask-open onClick={() => setAsking(true)} style={{ minHeight: 44, padding: '10px 0', border: 'none', background: 'transparent', color: 'var(--terra)', font: 'inherit', fontSize: 15, textDecoration: 'underline', textUnderlineOffset: 3, cursor: 'pointer' }}>{locale === 'fr' ? 'Poser une question sur cette fournée' : 'Ask about this bake'}</button>}
-          </div>
-
-          <div style={divider} />
-          <div style={{ padding: '16px 20px 0' }}>
-            <div style={sectionLabel}>{t('photosLabel')}</div>
-            <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
-              {photos.map(photo => (
-                <div key={photo.id} style={{ position: 'relative', width: 88, height: 88 }}>
-                  <img src={photo.url} alt="" style={{ width: 88, height: 88, objectFit: 'cover', borderRadius: 12, display: 'block' }} />
-                  <button type="button" onClick={() => removePhoto(photo.id)} aria-label={t('removePhoto')}
-                    style={{ position: 'absolute', top: -10, right: -10, width: 44, height: 44, padding: 0, border: 'none', background: 'transparent', cursor: 'pointer' }}>
-                    <span aria-hidden="true" style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', width: 26, height: 26, borderRadius: '50%', background: 'var(--char)', color: 'white', fontSize: 14, lineHeight: 1 }}>×</span>
-                  </button>
-                </div>
-              ))}
-              {current.photoIds.length < JOURNAL_PHOTO_LIMIT && (
-                <label style={{ position: 'relative', width: 88, height: 88, borderRadius: 12, border: '1.5px dashed var(--border)', display: 'flex', alignItems: 'center', justifyContent: 'center', textAlign: 'center', fontSize: 12, color: 'var(--ash)', cursor: 'pointer', padding: 6, boxSizing: 'border-box' }}>
-                  {adding ? t('addingPhoto') : t('addPhoto')}
-                  <input type="file" accept="image/*" multiple disabled={adding} style={{ position: 'absolute', width: 1, height: 1, opacity: 0, pointerEvents: 'none' }}
-                    onChange={e => { const files = Array.from(e.target.files ?? []); e.target.value = ''; if (files.length) void addPhotos(files); }} />
-                </label>
-              )}
-            </div>
-            <p style={{ margin: '8px 0 0', fontSize: 12, color: 'var(--smoke)' }}>{t('photoLimit', { count: current.photoIds.length })}</p>
-          </div>
+          {photos.length > 0 && <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', marginTop: 14 }}>
+            {photos.map(photo => (
+              <div key={photo.id} style={{ position: 'relative', width: 88, height: 88 }}>
+                <img src={photo.url} alt="" style={{ width: 88, height: 88, objectFit: 'cover', borderRadius: 12, display: 'block' }} />
+                <button type="button" onClick={() => removePhoto(photo.id)} aria-label={t('removePhoto')}
+                  style={{ position: 'absolute', top: -10, right: -10, width: 44, height: 44, padding: 0, border: 'none', background: 'transparent', cursor: 'pointer' }}>
+                  <span aria-hidden="true" style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', width: 26, height: 26, borderRadius: '50%', background: 'var(--char)', color: 'white', fontSize: 14, lineHeight: 1 }}>×</span>
+                </button>
+              </div>
+            ))}
+          </div>}
           </>}
 
           {(status === 'photoFailed' || status === 'storageFailed' || status === 'saveToAccountFailed') && (
-            <p role="status" style={{ margin: '12px 20px 0', fontSize: 13, color: 'var(--ash)' }}>{t(status)}</p>
+            <p role="status" style={{ margin: '12px 0 0', fontSize: 15, color: 'var(--ash)' }}>{t(status)}</p>
           )}
-          {/* Round 65 (review 30): Delete sits with the sheet's options at the end of its content, away from Bake again. */}
-          <div style={{ ...divider, margin: '16px 20px 0' }} />
-          <div style={{ padding: '4px 20px 0' }}>
-            <button type="button" data-journal-delete onClick={remove} style={{ minHeight: 44, border: 'none', background: 'transparent', color: 'var(--ash)', font: 'inherit', fontSize: 13, textDecoration: 'underline', cursor: 'pointer', padding: 0 }}>{t('delete')}</button>
+          <div className="bh-page-actions">
+            {!beforeBake && <div>
+              {current.photoIds.length < JOURNAL_PHOTO_LIMIT ? <label className="bh-act" style={{ position: 'relative' }}>{adding ? t('addingPhoto') : t('addPhoto')}
+                <input type="file" accept="image/*" multiple disabled={adding} style={{ position: 'absolute', width: 1, height: 1, opacity: 0, pointerEvents: 'none' }}
+                  onChange={e => { const files = Array.from(e.target.files ?? []); e.target.value = ''; if (files.length) void addPhotos(files); }} /></label>
+                : <span style={{ fontSize: 14, color: 'var(--smoke)' }}>{t('photoLimit', { count: current.photoIds.length })}</span>}
+              <button {...act} data-journal-share onClick={() => setSharing(true)}>{fr ? 'Partager' : 'Share'}</button>
+            </div>}
+            {inProgress && !openBake && <button {...act} onClick={() => { onResume(current); onClose(); }}>{t('resume')}</button>}
+            {inProgress && beforeOven && current.bakeType === 'pizza' && onResumeToppings && <button {...act} data-resume-toppings onClick={() => { onResumeToppings(current); onClose(); }}>{fr ? 'Reprendre les garnitures' : 'Resume toppings'}</button>}
+            {!future && !againLeads && <button {...act} data-journal-rebake onClick={rebake} aria-label={t('rebake', { date: nextWeekLabel }).replace(/ \(\)$/, '')}>{again}</button>}
+            {/* Round 60 (d, FB gap 1 "why did it fail?"): the question box on the bake itself, with its own details. */}
+            {!beforeBake && <div data-journal-ask style={{ display: 'block' }}>
+              {asking
+                ? <AskMaestro stepId="after-bake" stepTitle={fr ? 'Après la cuisson' : 'After the bake'} label={fr ? 'Une question sur cette fournée ?' : 'A question about this bake?'}
+                    styleKey={current.styleKey ?? ''} kitchenTemp={current.kitchenTemp ?? 20} prefermentType={current.session?.prefermentType} locale={locale}
+                    ovenType={current.session?.ovenType ?? undefined} recipeContext={journalMaestroContext(current, locale, units)} units={units} autoFocus />
+                : <button {...act} data-journal-ask-open onClick={() => setAsking(true)}>{fr ? 'Poser une question sur cette fournée' : 'Ask about this bake'}</button>}
+            </div>}
+            {!beforeBake && current.rating != null && <button {...act} onClick={() => commit({ rating: null })}>{t('clearRating')}</button>}
+            {signedIn && onSaveToAccount && !current.accountEventId && <>
+              <button {...act} disabled={savingAccount} aria-busy={savingAccount} onClick={() => void saveToAccount()}>{savingAccount ? t('savingToAccount') : t('saveToAccount')}</button>
+              <p style={{ margin: 0, fontSize: 14, color: 'var(--smoke)' }}>{t('saveToAccountNote')}</p>
+            </>}
+            <button {...act} data-journal-delete onClick={remove}>{t('delete')}</button>
+            <p style={{ margin: '4px 0 0', fontSize: 14, color: 'var(--smoke)' }}>{current.accountEventId ? t('savedToAccount') : t('deviceOnly')}</p>
           </div>
-          <div style={{ height: 16 }} />
         </div>
 
-        <div style={{ borderTop: '1px solid var(--border)', padding: '12px 20px', paddingBottom: 'calc(12px + env(safe-area-inset-bottom, 0px))', display: 'grid', gap: 8, flexShrink: 0 }}>
-          <>
-            {/* Right after the bake, opening it again is not the next thing to do: Bake again leads (18 Nov 2026
-                retention round 4). Delete is always there: it has an Undo (round 18). */}
-            {inProgress && <button type="button" onClick={() => { onResume(current); onClose(); }} style={beforeOven ? { ...secondary, background: 'var(--terra)', color: 'white', borderColor: 'var(--terra)', fontWeight: 600 } : secondary}>{t('resume')}</button>}
-            {inProgress && beforeOven && current.bakeType === 'pizza' && onResumeToppings && <button type="button" data-resume-toppings onClick={() => { onResumeToppings(current); onClose(); }} style={secondary}>{locale === 'fr' ? 'Reprendre les garnitures' : 'Resume toppings'}</button>}
-            {/* Round 110 (3.2): while the bake is still to rate, Bake again is a quiet button (the sheet was opened to rate). */}
-            {!future && <button type="button" data-journal-rebake onClick={() => { onRebake(current); onClose(); }} style={{ ...(beforeOven || current.rating == null ? secondary : { ...secondary, background: 'var(--terra)', color: 'white', borderColor: 'var(--terra)', fontWeight: 600 }), whiteSpace: 'nowrap' }} aria-label={t('rebake', { date: nextWeekLabel }).replace(/ \(\)$/, '')}>{/* Batch D (E3): one line at 320 px; the full phrase stays the accessible name (« Refaire la semaine suivante (sam. 2 janv.) → » wrapped). */}{nextWeekLabel ? (locale === 'fr' ? `Refaire ${nextWeekLabel}` : `Bake again ${nextWeekLabel}`) : t('rebake', { date: '' }).replace(/ \(\)$/, '')} →</button>}
-            {signedIn && onSaveToAccount && !current.accountEventId && <>
-              <button type="button" disabled={savingAccount} aria-busy={savingAccount} onClick={() => void saveToAccount()} style={secondary}>{savingAccount ? t('savingToAccount') : t('saveToAccount')}</button>
-              <p style={{ margin: 0, fontSize: 12, color: 'var(--smoke)' }}>{t('saveToAccountNote')}</p>
-            </>}
-          </>
+        <div className="bh-page-sheet-bar">
+          <button type="button" className="bh-back-action" data-journal-close onClick={onBack} aria-label={removeAt ? (fr ? 'Retour à Mes fournées' : 'Back to My bakes') : t('close')}><span style={{ whiteSpace: 'nowrap' }}>{removeAt ? (fr ? '‹ Mes fournées' : '‹ My bakes') : t('close')}</span></button>
+          {openBake ? <button type="button" style={NEXT_CTA} onClick={() => { onResume(current); onClose(); }}>{t('resume')}</button>
+            : againLeads ? <button type="button" data-journal-rebake style={NEXT_CTA} onClick={rebake} aria-label={t('rebake', { date: nextWeekLabel }).replace(/ \(\)$/, '')}>{again}</button>
+            : <button type="button" data-journal-done style={{ ...NEXT_CTA, ...(current.rating == null ? { background: 'var(--cream)', color: 'var(--char)', boxShadow: 'none' } : {}) }} onClick={onBack}>{fr ? 'Terminé' : 'Done'}</button>}
         </div>
       </div>
+      {sharing && <JournalShare entry={current} title={name} photos={photos} locale={locale} onClose={() => setSharing(false)} />}
     </>,
     document.body,
   );

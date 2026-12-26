@@ -56,6 +56,7 @@ import { onTimeMs } from '../utils/remainingPlan';
 import { ovenTopWord } from '../utils/ovenWords';
 import { buildBakeLine, lineDay, type LineRow, type LineGap, type LineSpellKind } from '../utils/bakeLine';
 import Chevron, { Tick } from './Chevron';
+import { markJustTicked } from '../utils/calmMotion';
 import StepCta from './StepCta';
 import { stepPhoto } from '../utils/stepPhotos';
 import { MIX_ADD_ID } from '../lib/localJournal';
@@ -922,7 +923,7 @@ function StepCard({
  *  "Done · Undo" line once it is done, and a quiet line at the end of a step that is still ahead. */
 function StepDone({ place, now, done, words, fr, onTap, data }: { place: 'done' | 'undo' | 'early'; now: boolean; done: boolean; words: string; fr: boolean; onTap: () => void; data: Record<string, string | undefined> }) {
   return <label {...data} data-done-place={place} data-done-now={now || undefined} className="bh-step-done">
-    <input type="checkbox" checked={done} onChange={onTap} title={done ? (fr ? 'Annuler cette étape' : 'Undo this step') : (fr ? 'Marquer comme terminée' : 'Mark as completed')}/>
+    <input type="checkbox" checked={done} onChange={() => { if (!done) markJustTicked(); onTap(); }} title={done ? (fr ? 'Annuler cette étape' : 'Undo this step') : (fr ? 'Marquer comme terminée' : 'Mark as completed')}/>
     <span className="bh-done-mark" aria-hidden="true"><svg width="12" height="10" viewBox="0 0 12 10" fill="none"><path d="M1.5 5.2 4.6 8.2 10.5 1.8" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/></svg></span>
     <span>{words}</span>{done && <span className="bh-done-undo">{fr ? 'Annuler' : 'Undo'}</span>}
   </label>;
