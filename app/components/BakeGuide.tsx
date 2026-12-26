@@ -55,7 +55,7 @@ import { RECORDED_ON_PLAN_MS } from '../utils/bakeExecution';
 import { onTimeMs } from '../utils/remainingPlan';
 import { ovenTopWord } from '../utils/ovenWords';
 import { buildBakeLine, lineDay, type LineRow, type LineGap, type LineSpellKind } from '../utils/bakeLine';
-import Chevron, { Tick } from './Chevron';
+import Chevron, { Arrow, Tick } from './Chevron';
 import { markJustTicked } from '../utils/calmMotion';
 import StepCta from './StepCta';
 import { stepPhoto } from '../utils/stepPhotos';
