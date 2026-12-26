@@ -4,6 +4,7 @@ const {HOME_RESUME}=require('./home-entry.cjs'); // round 94: the brown card or 
 // Round 7 (owner, 20 Nov 2026): the "Your bake" sheet sums My bake up in one headline line (option A),
 // and the Recipe reads whole dough first, then a smaller breakdown by stage. Custom's % column is one
 // aligned column; Simple has none. Checked at 320 px in EN and FR.
+// Round 114: the day and time, then what it makes, are two lines of one control.
 test.use({timezoneId:'Asia/Singapore',viewport:{width:320,height:568}});
 const NOW=Date.parse('2026-11-20T15:25:00+08:00');
 const BAKE=Date.parse('2026-11-22T19:00:00+08:00');
@@ -62,7 +63,7 @@ for(const fr of [false,true]){
   const errors=[];page.on('pageerror',e=>errors.push(e.message));
   await open(page,seed('custom','poolish',GENERATED),fr);
   await toRecipe(page,fr);
-  await expect(page.locator('[data-bake-summary]')).toHaveText(L(/^Sun 22 Nov · 7:00pm · 4 × \d+ g$/,/^dim\. 22 nov\. · 19h00 · 4 × \d+\s?g$/)); // round 68 (owner, item 08): the title names the style
+  await expect(page.locator('[data-bake-summary]')).toHaveText(L(/^Sun 22 Nov · 7:00pm4 × \d+ g$/,/^dim\. 22 nov\. · 19h004 × \d+\s?g$/)); // round 68 (owner, item 08): the title names the style
   await expect(page.locator('[data-recipe-when]')).toHaveCount(0);
   const whole=page.locator('[data-whole-dough]:visible'),stages=page.locator('[data-recipe-stages]:visible');
   await expect(whole).toBeVisible();await expect(stages).toBeVisible();

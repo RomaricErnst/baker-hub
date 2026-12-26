@@ -78,7 +78,7 @@ test.describe('Maya, zero ticks',()=>{
   const moments=[
    // [UTC instant, section the bake opens on, bar text]
    ['2026-11-20T10:10:00Z','Preparation','Now: Start Dough'],
-   ['2026-11-20T10:50:00Z','Preparation','Rising · '], // round 46 (D3): a wait is never "now"; where the dough is
+   ['2026-11-20T10:50:00Z','Preparation','Now: at room temperature'], // round 46 (D3): a wait is never "now"; where the dough is
    // Round 8 (hot kitchen, one fridge spell): shaped at 7:15pm after the warm rise, into the fridge at 7:34pm.
    ['2026-11-20T11:20:00Z','Preparation','Now: Divide and shape into balls'],
    ['2026-11-20T11:40:00Z','Preparation','Now: Shaped dough into the fridge'],
@@ -203,7 +203,7 @@ test.describe('a loaf, zero ticks and one tick',()=>{
   let mixAnswered=false;
   for(const [at,section,text] of [
    ['2026-11-21T07:10:00Z','Preparation','Now: Start Dough'],
-   ['2026-11-21T08:00:00Z','Preparation','Rising · '], // round 46 (D3)
+   ['2026-11-21T08:00:00Z','Preparation','Now: at room temperature'], // round 46 (D3)
    // Round 7 (D4, 20 Nov 2026): a baguette's apprêt is at most 1 h 45 to the bake at 22 °C (was 2 h 45), so the
    // first rise runs longer and the shaping moves 9:15 → 10:15.
    ['2026-11-21T10:20:00Z','Preparation','Now: Divide and shape'],
@@ -211,7 +211,7 @@ test.describe('a loaf, zero ticks and one tick',()=>{
    // opens that step in Baking & serving (a wait is never a destination; the bar still says where the dough is).
    // Round 112 (C4): the mix answered at 8:00, late, is an answer, not a tick: the shaping holds nothing and the bar reads
    // as for a baker who never ticks (round 110 had it hold "Now: Divide and shape" here).
-   ['2026-11-21T10:50:00Z','Baking & serving','Rising · '],
+   ['2026-11-21T10:50:00Z','Baking & serving','Now: at room temperature'],
    ['2026-11-21T11:20:00Z','Baking & serving','Now: Preheat the oven'],
    ['2026-11-21T12:05:00Z','Baking & serving','Now: Bake'],
   ]){
@@ -242,7 +242,7 @@ test.describe('a loaf, zero ticks and one tick',()=>{
   // Nothing waits for it: Baking & serving is one tap away.
   await sectionsReachable(page);
   await held.tap();
-  await expect(bar(page)).toContainText('Rising · '); // round 46 (D3): the shaped dough rises, the bar names the next step
+  await expect(bar(page)).toContainText('Now: at room temperature'); // round 46 (D3): the shaped dough rises, the bar names the next step
   // 11:20, after the preheat time: the grace is over without any answer; the clock's step is Now.
   await reopen(page,'2026-11-21T11:20:00Z');
   await resumeFromHome(page);

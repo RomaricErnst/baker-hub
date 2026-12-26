@@ -215,7 +215,7 @@ for(const lang of ['en','fr']){
     await expect(shown).not.toHaveAttribute('data-guide-action','true',{timeout:15000});
     await page.evaluate(()=>window.scrollTo(0,0));}
    const bar=page.locator('.bh-bake-navigator-trigger:visible').first();
-   await expect(bar).toContainText(L('Rising · ','En pousse · '));
+   await expect(bar).toContainText(L('Now: at room temperature','Maintenant : à température ambiante')) /* round 114: the line shows the next step; where the dough is stays in its spoken text */;
    await expect(bar).not.toContainText(L(' · now',' · maintenant'));
    // Round 55 (Bangkok): a same-day plan shows its strip too.
    await expect(page.locator('[data-bake-strip]')).toHaveCount(1);

@@ -63,14 +63,14 @@ for(const lang of ['en','fr']){
   test('home: one card for the jar\'s step, naming both bakes; the other bake waits in My bakes',async({page})=>{
    await open(page,storage(lang),Z('2026-11-19T12:00'),lang);
    const rows=page.locator('[data-live-bake]');
-   await expect(rows).toHaveCount(1);
+   await expect(rows).toHaveCount(2); // round 114: the other bake starts by the end of tomorrow: its row is under the card
    const jarRow=page.locator('[data-live-jar]');
    await expect(jarRow).toHaveCount(1);
    await expect(jarRow).toHaveAttribute('data-live-bake',CAMP);
    // The fridge step on the quarter hour: 7:02pm → 7:00pm (today's clock alone, round 94).
    await expect(jarRow.locator('[data-home-step]')).toHaveText(fr?/: Sortir le levain/:/: Take (the )?starter out/);await expect(jarRow.locator('[data-home-time]')).toHaveText(fr?/19h00$/:/7:00pm$/);
    await expect(jarRow.locator('[data-home-name]')).toHaveText(new RegExp(`^Campagne ${fr?'et':'&'} `));
-   await expect(page.locator('[data-home-more]')).toHaveAccessibleName(fr?'Mes fournées · 1 autre prévue':'My bakes · 1 more scheduled');
+   await expect(page.locator('[data-home-more]')).toHaveAccessibleName(fr?'Mes fournées':'My bakes');
    await shot(page,`r8-home-jar-${lang}`);
   });
 
@@ -98,7 +98,7 @@ for(const lang of ['en','fr']){
    await shot(page,`r8-follower-starter-card-${lang}`);
    // The levain build's flour (this dough's share of the shared feed) is what the list buys for the feeds:
    // the jar's Thursday feed is the campagne's (bought on its list).
-   const buildFlour=await page.locator('[data-recipe-stages]').first().evaluate(el=>{const rows=[...el.querySelectorAll('*')].filter(n=>n.children.length===0&&/g$/.test(n.textContent.trim()));return rows.map(n=>n.textContent.trim());});
+   const buildFlour=await page.locator('[data-recipe-stages]').first().evaluate(el=>[...el.textContent.matchAll(/\d+(?=\s?g)/g)].map(m=>m[0]));
    await section(page,lang,fr?'Liste de courses':'Shopping list');
    const feedRow=page.getByText(fr?'Farine pour les rafraîchis du levain':'Flour for the starter feeds',{exact:true}).first();
    await expect(feedRow).toBeVisible();
@@ -124,7 +124,7 @@ for(const lang of ['en','fr']){
     if(await feed.isVisible().catch(()=>false))await feed.tap();
     else{await page.locator('section[data-direct-step]:visible [data-all-steps]').tap();await page.getByRole('dialog').locator('[data-sheet-row]').filter({hasText:fr?/Rafraîchi final/:/Final feed/}).first().tap();}
    }
-   const done=page.getByRole('checkbox',{name:fr?'Étape faite':'Step done'}).first();
+   const done=page.locator('[data-step-done]:visible input').first();
    await expect(done).toBeChecked();
    await shot(page,`r8-follower-feed-carried-${lang}`);
   });

@@ -64,7 +64,7 @@ test('D1: under way, the home card says what is due, as the bar does; before the
  // Round 111 (owner, 24 Dec 2026): Home asks until she answers, so Saturday's card would still ask; she answers here
  // ("as planned", `resume`), and the clock leads again: the bar says where the dough is (it read "Now: Start Dough").
  await resume(page);
- await expect(bar(page)).toContainText('Rising · ');
+ await expect(bar(page)).toContainText('Now: at room temperature · fold at 7:00pm') /* round 114: the line shows the next step; where the dough is stays in its spoken text */;
  // Saturday 10:00am, the balls in the fridge: the take-out is next, named by its action, on the card and the bar.
  // Round 59: the balls' time out of the fridge at 30 °C (1 h 45) puts the take-out at 5:45pm (was 5:15pm).
  await reopen(page,'2026-11-21T02:00:00Z');
@@ -91,7 +91,7 @@ test('A2/A3/A1: the fold at its clock time with how to do it, one readiness cue,
  await page.waitForTimeout(1500);
  await openStepTitled(page,'Let the dough rise');
  await expect(rise).toContainText(/\d{1,2}:\d{2}[ap]m — one set of stretch & folds/);
- await expect(rise).toContainText('with a wet hand');
+ await expect(rise).toContainText(/with a wet hand/i);
  await expect(rise).not.toContainText('After 15 min');
  await expect(rise).not.toContainText('half to three quarters');
  await expect(rise).not.toContainText('Do I really need the stretch');
@@ -119,12 +119,12 @@ test('A6/A7: a baked, unrated bake is rated from My bakes, named as its Recipe; 
  // unrated bake keeps one way to its rating on Home, "My bakes · Rate your last bake" (it had none); still no
  // "<name> · Rate" row (round 94's design).
  await expect(page.locator('[data-home-row="rate"]')).toHaveCount(1);
- await expect(page.locator('[data-home-row="rate"]')).toContainText('How did it turn out?');
+ await expect(page.locator('[data-home-row="rate"]')).toHaveAccessibleName('Rate your last bake · Classic Neapolitan');
  await shot(page,'a7-rate-row');
  await page.getByRole('button',{name:'Menu',exact:true}).tap();await page.getByRole('button',{name:'My bakes',exact:true}).tap();
  await page.locator('#bakerhub-menu [data-journal-entry="maya-sat"]').tap();
  const sheet=page.getByRole('dialog').first();
- await expect(sheet.locator('strong').first()).toHaveText('Classic Neapolitan');
+ await expect(sheet.locator('[data-rating-facts]')).toContainText('Classic Neapolitan');
  await expect(sheet).toContainText('Neapolitan');
  await shot(page,'a6-sheet');
  await sheet.locator('fieldset button[aria-pressed]').nth(3).tap();
