@@ -71,7 +71,7 @@ test('1: Preparation says how: the ice by hand or with a mixer, the reserve wher
     a.ok(hand.text.includes(lang==='fr'?'Remuez jusqu’à ce que la glace ait fondu.':'Stir until the ice is gone.'),'by hand: stir');
     a.ok(!/Add the ice with the water|Ajoutez la glace avec/.test(hand.text));
     const kept=hand.recipe.waterReserve;a.ok(kept>0);
-    a.ok(hand.text.includes(lang==='fr'?`Gardez ${kept} g de côté ; ajoutez-les seulement si la pâte tient.`:`Hold back ${kept} g; add it only if the dough holds.`),'the reserve on the mixing step');
+    a.ok(hand.text.includes(lang==='fr'?`Gardez ${kept} g d’eau de côté, pas la glace ; ajoutez-les seulement si la pâte tient.`:`Keep ${kept} g of the water aside, not the ice; add it only if the dough holds.`),'the reserve on the mixing step');
     // The ice comes before the water goes in.
     a.ok(hand.text.indexOf(lang==='fr'?'Remuez jusqu’à':'Stir until')<hand.text.indexOf(lang==='fr'?'Mélangez la farine':'Mix the flour'));
     const stand=guideText('neapolitan',lang,{mixer:'stand',temp:30});

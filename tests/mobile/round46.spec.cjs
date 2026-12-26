@@ -171,7 +171,7 @@ for(const lang of ['en','fr']){
    // Round 78: the page opens on the next thing to do (no word: it is not due yet), with what follows it in the green line.
    await expect(page.locator('section[data-direct-step]:visible')).toHaveCount(1);
    await expect(page.locator('section[data-direct-step]:visible [data-prep-status]')).toHaveText('');
-   await expect(line.locator('[data-strip-left]')).toContainText(L(/ until /,/ dans /)); // round 48 (7); round 50 (9): Now said once
+   await expect(line.locator('[data-strip-left]')).toContainText(L(/ in \d/,/ dans /)); // round 48 (7); round 50 (9): Now said once; round 113 (B12): "… in 7 h 15"
    const bar=page.locator('.bh-bake-navigator-trigger:visible').first();
    await expect(bar.locator('[data-navigator-sr]')).toContainText(L('Now: in the fridge','Maintenant : au frigo'));
    await page.screenshot({path:test.info().outputPath(`r46-prep-night-${lang}.png`)});

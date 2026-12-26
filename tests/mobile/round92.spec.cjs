@@ -59,7 +59,8 @@ for(const lang of ['en','fr']){
   const room=await late.evaluate(el=>el.getBoundingClientRect().width);
   expect((b.x+b.width-a.x)*1.1).toBeLessThanOrEqual(room);
   // The two Done answers stay plain buttons (round 26, B1.2): no filled primary among them.
-  for(const sel of ['[data-late-planned]','[data-late-now]'])expect(await late.locator(sel).evaluate(el=>getComputedStyle(el).backgroundColor)).not.toBe('rgb(107, 68, 35)');
+  // Round 113: a mix still inside its planned time has the one "Yes".
+  for(const sel of ['[data-late-planned]','[data-late-now]'])if(sel==='[data-late-planned]'||await late.locator(sel).count())expect(await late.locator(sel).evaluate(el=>getComputedStyle(el).backgroundColor)).not.toBe('rgb(107, 68, 35)');
   await noOverflow(page);
   return notYet;
  }

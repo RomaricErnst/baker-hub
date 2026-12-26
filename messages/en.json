@@ -1292,8 +1292,12 @@
             "note": "full 60 min preheat"
           },
           {
-            "bold": "With a steel: switch to grill/broil for the last 10 min",
-            "note": "a stone stays on bake: it heats the base more slowly, and top heat would colour the top first"
+            "bold": "For the last 10 min",
+            "note": "",
+            "ask": [
+              ["Stone:", "stay on bake. It heats the base more slowly, and top heat would colour the top first."],
+              ["Steel:", "switch to grill/broil."]
+            ]
           },
           {
             "bold": "Do not open during preheat",
@@ -1560,8 +1564,12 @@
             "note": "confident single forward motion"
           },
           {
-            "bold": "With a steel: switch to grill/broil right after launch",
-            "note": "with a stone, stay on bake; grill only for the last minute if the top is pale"
+            "bold": "Right after launch",
+            "note": "",
+            "ask": [
+              ["Stone:", "stay on bake; grill only for the last minute if the top is pale."],
+              ["Steel:", "switch to grill/broil."]
+            ]
           },
           {
             "bold": "Bake 5–7 min",
@@ -1573,7 +1581,7 @@
           }
         ],
         "watchFor": [
-          "Top colour from the grill: cornicione should show dark spots within 5–7 min",
+          "Top colour: the rim should show dark spots within 5–7 min",
           "Base: lift with a spatula — golden and firm, not pale or soft",
           "Cheese: bubbling and golden — if cheese is done but cornicione is pale, flash it under grill"
         ],

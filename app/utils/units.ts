@@ -266,6 +266,8 @@ const US_SPELLING: [RegExp, string][] = [
   // "canned", "cilantro", "corn".
   [/\btinned\b/g, 'canned'], [/\bTinned\b/g, 'Canned'], [/\bfresh coriander\b/g, 'fresh cilantro'], [/\bFresh coriander\b/g, 'Fresh cilantro'],
   [/\bsweetcorn\b/g, 'corn'], [/\bSweetcorn\b/g, 'Corn'], [/\bcornicione\b/g, 'rim'], [/\bpalette knife or spatula\b/g, 'spatula'], [/\bpalette knife\b/g, 'spatula'],
+  // Round 113 (p5): the menu's stories and the sandwiches (the shopping list already says arugula).
+  [/\brocket\b/g, 'arugula'], [/\bRocket\b/g, 'Arugula'],
   // Round 110 (4): the flour list's title, the oven's top heat and a pizzaiolo's word, for an American reader.
   [/\bCatalogue\b/g, 'Catalog'], [/\bcatalogue\b/g, 'catalog'], [/\btop element\b/g, 'broiler'], [/\bleoparding\b/g, 'char spots'], [/\bcolours\b/g, 'colors'], [/\bColour/g, 'Color'],
   [/\bfavourite\b/g, 'favorite'], [/\bFavourite\b/g, 'Favorite'], [/\bflavour/g, 'flavor'], [/\bFlavour/g, 'Flavor'], [/\bcolour/g, 'color'],

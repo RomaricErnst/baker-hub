@@ -19,6 +19,9 @@ import { getStarterFridgeWarmupH } from '../utils/starterPeak';
 import { foldActionLabel } from '../utils/scheduleAvailability';
 import { starterActionLabel } from '../utils/starterBuild';
 import { foldStillDue } from '../utils/directGuide';
+import { breadTimes, type SliceKind } from '../utils/servingTime';
+import { breadCoolTitle } from '../utils/breadNames';
+import { startedOnly } from '../utils/bakeExecution';
 
 export const JOURNAL_KEY = 'bh_journal_v1';
 export const JOURNAL_CURRENT_KEY = 'bh_journal_current_v1';
@@ -203,7 +206,10 @@ export function updateJournalEntry(id: string, patch: JournalPatch): JournalEntr
     // Round 101 (8): the note is the bake's one note, so the bake's own copy follows it.
     const next = normalizeJournalEntry({ ...existing, ...patch, ...(typeof patch.note === 'string' ? { session: { ...existing.session, resultNotes: patch.note } } : {}) });
     if (!next) return null;
-    return writeJournal(entries.map(entry => entry.id === id ? next : entry)).ok ? next : null;
+    if (!writeJournal(entries.map(entry => entry.id === id ? next : entry)).ok) return null;
+    // Round 113: Home follows at once (a rated bake kept "Rate your last bake" until a reload).
+    try { if (typeof window !== 'undefined') window.dispatchEvent(new Event('bh-journal-changed')); } catch {}
+    return next;
   } catch { return null; }
 }
 
@@ -270,6 +276,9 @@ export interface LiveJournalBake {
    *  here), so the step it shows may not be the guide's due step: its tap resumes (the guide opens the due step, which
    *  the bar names) instead of naming a step. A question (`ask`) still names its step. */
   resume?: boolean;
+  /** Round 113 (3): the bread is out of the oven (or its bake is ticked) and not yet at its slice time: the row says when
+   *  it can be cut and opens the guide's Cool step. `at` is the slice time. */
+  cooling?: { kind: SliceKind; slice: number | null };
 }
 
 /** A baked bake stays on home as "Rate" for this long after its bake time, until rated (20 Nov 2026 round 6,
@@ -316,12 +325,38 @@ export function guidePlanSnapshot(id: string, locale?: string): GuidePlan | null
   }), ...(plan.mixClosesAt !== undefined ? { mixClosesAt: plan.mixClosesAt } : {}), ...(plan.folds ? { folds: plan.folds.map(f => ({ ...f, title: own?.folds?.find(o => o.id === f.id)?.title ?? foldActionLabel(f.id, fr) ?? f.title })) } : {}) };
 }
 
+/** The planned times of everything ticked in the guide, the folds included (round 113: what a moved bake never moves). */
+export function guideDoneTimes(id: string): number[] {
+  const plan = guidePlanSnapshot(id);
+  if (!plan) return [];
+  let folds: unknown = [];
+  try { folds = JSON.parse(storage()?.getItem('bh_guide_done_v2:' + JSON.stringify({ bake: id }) + ':folds') ?? '[]'); } catch {}
+  return [...plan.steps.filter(step => step.done).map(step => step.at), ...(plan.folds ?? []).filter(fold => Array.isArray(folds) && folds.includes(fold.id)).map(fold => fold.at)];
+}
+
 /** A bake that is finished for home (round 61, item 4: Julien rated his pizzas at 22:30 and home still read "Now: Bake
  *  the pizzas · since 20:00"): marked baked, rated, or every guide step ticked. The time rules stay where they are. */
 export function journalBakeFinished(entry: JournalEntry): boolean {
   if (entry.session?.bakedDone || entry.rating != null) return true;
   const plan = guidePlanSnapshot(entry.id);
   return !!plan && plan.steps.length > 0 && plan.steps.every(step => step.done);
+}
+
+/** Round 113 (3): a bread between the oven and the knife. From its bake ticked (or its planned "out" time) to the time it
+ *  can be cut (`breadTimes`, the low end of its cooling, as the bake-time screen says); a bread with no slice time (whole
+ *  "once cool") for two hours after the bake time, as a bake was over before. Null once rated, for pizzas and for breads
+ *  served straight from the oven. */
+export function breadCoolingNow(entry: JournalEntry, now = Date.now()): { kind: SliceKind; slice: number | null; until: number } | null {
+  if (entry.bakeType !== 'bread' || !entry.styleKey || entry.eatTime == null || !entry.session?.recipeGenerated || entry.rating != null || now < entry.eatTime) return null;
+  const times = breadTimes(entry.styleKey, entry.itemWeight, new Date(entry.eatTime));
+  if (!times || times.kind === 'serveWarm') return null;
+  const until = times.slice ? +times.slice : entry.eatTime + 2 * 3600000;
+  if (now >= until) return null;
+  const steps = guidePlanSnapshot(entry.id)?.steps ?? [];
+  // The guide's Cool step has no time of its own, so the bake is the last oven step saved.
+  const bake = steps.filter(s => s.phase === 'cooking').at(-1);
+  if (now < +times.out && !entry.session.bakedDone && !bake?.done) return null;
+  return { kind: times.kind, slice: times.slice ? +times.slice : null, until };
 }
 
 export function liveJournalBakes(now = Date.now(), locale?: string): LiveJournalBake[] {
@@ -400,20 +435,22 @@ export function sessionClockPlan(entry: JournalEntry, locale: string, now = Date
   const pref = s.prefermentType === 'poolish' || s.prefermentType === 'biga' ? s.prefermentType : null;
   const prefAt = pref && start != null && finite(s.prefOffsetH) ? start - (s.prefOffsetH as number) * 3600000 : null;
   const handsOn = (s.computedRecipe as { handsOn?: { id?: unknown; at?: unknown }[] } | null | undefined)?.handsOn;
-  type Raw = { at: number; title: string; cooking?: boolean; asks?: ClockStep['asks']; mix?: boolean; done?: boolean; answer?: boolean };
+  type Raw = { at: number; title: string; cooking?: boolean; asks?: ClockStep['asks']; mix?: boolean; done?: boolean; answer?: boolean; started?: boolean };
+  // Round 113: a mix, poolish or biga under way is not done (`startedOnly`).
+  const mixUnderWay = startedOnly(s.mixExecution ?? (s.execution?.method === 'none' ? s.execution : undefined)), prefUnderWay = !s.mixExecution && s.execution?.method !== 'none' && startedOnly(s.execution);
   // Round 112 (C4): an answer to the late question is not a tick.
   const mixAnswer = !!(s.mixExecution?.answer ?? (s.execution?.method === 'none' && s.execution.answer));
   const raw: Raw[] = [];
   const prefDone = !!s.execution && s.execution.method !== 'none';
-  if (prefAt != null) raw.push({ at: prefAt, title: pref === 'biga' ? (fr ? 'Préparer la biga' : 'Make Biga') : (fr ? 'Préparer le poolish' : 'Make Poolish'), asks: pref!, done: prefDone, answer: prefDone && !!s.execution?.answer });
+  if (prefAt != null) raw.push({ at: prefAt, title: pref === 'biga' ? (fr ? 'Préparer la biga' : 'Make Biga') : (fr ? 'Préparer le poolish' : 'Make Poolish'), asks: pref!, done: prefDone && !prefUnderWay, started: prefUnderWay, answer: prefDone && !!s.execution?.answer });
   const acts = Array.isArray(handsOn) ? handsOn.filter((a): a is { id: string; at: number } => typeof a?.id === 'string' && typeof a.at === 'number' && Number.isFinite(a.at)) : [];
   for (const a of acts) {
     const id = a.id.replace(/-batch-\d+$/, '');
     const t = HANDS_ON_TITLES[id];
     if (!t || (id === 'autolyse' && acts.some(o => o.id.startsWith('mix') && o.id !== 'mix-finish'))) continue;
-    raw.push({ at: a.at, title: t[fr ? 1 : 0], cooking: id === 'preheat' || id === 'bake', ...(id === 'mix' ? { mix: true, done: mixRecorded(s), answer: mixAnswer } : {}) });
+    raw.push({ at: a.at, title: t[fr ? 1 : 0], cooking: id === 'preheat' || id === 'bake', ...(id === 'mix' ? { mix: true, done: mixRecorded(s) && !mixUnderWay, started: mixUnderWay, answer: mixAnswer } : {}) });
   }
-  if (!acts.length && start != null) raw.push({ at: start, title: fr ? 'Pétrir la pâte' : 'Start Dough', mix: true, done: mixRecorded(s), answer: mixAnswer });
+  if (!acts.length && start != null) raw.push({ at: start, title: fr ? 'Pétrir la pâte' : 'Start Dough', mix: true, done: mixRecorded(s) && !mixUnderWay, started: mixUnderWay, answer: mixAnswer });
   if (!acts.length && entry.eatTime != null) raw.push({ at: entry.eatTime, title: fr ? 'Cuire' : 'Bake', cooking: true });
   // Without hands-on moments, the plan's timeline gives the steps between (as the guide has them: a later step's time
   // ends the mix's question); its waits are steps but never targets.
@@ -439,9 +476,10 @@ export function sessionClockPlan(entry: JournalEntry, locale: string, now = Date
     raw.push({ at: e.time, title, ...(e.kind === 'pre_mix' ? { asks: 'feed' as const } : {}), done: fed.some(t => Math.abs(t - e.time) <= 60000) });
   }
   if (!raw.length) return null;
+  const foldsAt = acts.filter(a => a.id.startsWith('fold-')).map(a => a.at);
   const all: (Raw & { action: boolean })[] = [...raw.map(r => ({ ...r, action: true })), ...waits.map(at => ({ at, title: '', action: false }))].sort((a, b) => a.at - b.at);
   // `coarse`: no hands-on moments were saved with the recipe, so the steps between the mix and the bake are not known here.
-  return { steps: all.map((r, i) => ({ step: i + 1, at: r.at, phase: r.cooking ? 'cooking' : 'preparation', action: r.action, done: !!r.done, ...(r.answer ? { answer: true } : {}), title: r.title, page: r.title,
+  return { steps: all.map((r, i) => ({ step: i + 1, at: r.at, phase: r.cooking ? 'cooking' : 'preparation', action: r.action, done: !!r.done, ...(r.started ? { started: true, holdUntil: Math.min(Infinity, ...foldsAt.filter(t => t > r.at)) } : {}), ...(r.answer ? { answer: true } : {}), title: r.title, page: r.title,
     ...(r.asks ? { asks: r.asks } : {}), ...(r.mix ? { mix: true } : {}) })), ...(!acts.length ? { coarse: true } : {}) };
 }
 
@@ -479,7 +517,13 @@ export function liveBakeRows(entries: JournalEntry[], now = Date.now(), locale?:
     const target = plan && locale ? homeTarget(entry, plan, now, locale) : null;
     // Over: marked baked, every guide step ticked, or two hours past the bake time. Unrated, it stays as "Rate"
     // (never a stale step such as "Cuisson et dégustation" at 9h15 at 10:00).
-    const over = journalBakeFinished(entry) || entry.eatTime + 2 * 3600000 <= now || (!!plan && !target && entry.eatTime <= now);
+    // Round 113 (3): a cooling bread is neither over nor on an oven step; at its slice time it is over (then to rate).
+    const cooling = breadCoolingNow(entry, now);
+    if (cooling) {
+      rows.push({ entry, at: cooling.until, label: breadCoolTitle(entry.styleKey, !!locale?.startsWith('fr')), current: true, started: true, cooling: { kind: cooling.kind, slice: cooling.slice } });
+      continue;
+    }
+    const over = breadSliceable(entry, now) || journalBakeFinished(entry) || entry.eatTime + 2 * 3600000 <= now || (!!plan && !target && entry.eatTime <= now);
     if (over) {
       if (entry.rating == null && entry.eatTime <= now && now - entry.eatTime < RATE_ROW_MS) rows.push({ entry, at: entry.eatTime, label: null, current: false, rate: true });
       continue;
@@ -652,10 +696,17 @@ export function sessionJournalEntry(session: SessionData, id: string): JournalEn
     eatTime: Number.isFinite(eat) ? eat : null, session, rating: null, note: '', photoIds: [], accountEventId: null };
 }
 
+/** Past the time a bread can be cut (round 113, 3): over, whether its steps were ticked or not. */
+function breadSliceable(entry: JournalEntry, now: number): boolean {
+  if (entry.bakeType !== 'bread' || !entry.styleKey || entry.eatTime == null) return false;
+  const slice = breadTimes(entry.styleKey, entry.itemWeight, new Date(entry.eatTime))?.slice;
+  return !!slice && +slice <= now;
+}
+
 /** A bake that is over for home (round 94): finished (`journalBakeFinished`) or two hours past its bake time, as
  *  `liveJournalBakes` reads it. */
 export function journalBakeOver(entry: JournalEntry, now = Date.now()): boolean {
-  return entry.eatTime != null && !!entry.session?.recipeGenerated && entry.eatTime <= now && (journalBakeFinished(entry) || entry.eatTime + 2 * 3600000 <= now);
+  return entry.eatTime != null && !!entry.session?.recipeGenerated && entry.eatTime <= now && !breadCoolingNow(entry, now) && (breadSliceable(entry, now) || journalBakeFinished(entry) || entry.eatTime + 2 * 3600000 <= now);
 }
 
 /** Within this lead a second bake's next step earns its own row under the brown card (round 94). */
@@ -693,7 +744,7 @@ export function homeLayout(input: { rows: LiveJournalBake[]; over: JournalEntry[
   const primary = active[0] ?? null;
   // Round 110 (3.1): a bake whose dough exists keeps its row whatever the hour of its next step (a shaped loaf in the
   // fridge overnight was "1 more scheduled").
-  const soon = active.slice(1).filter(row => !!row.ask || row.current || row.at <= now + HOME_SOON_MS || !!row.started);
+  const soon = active.slice(1).filter(row => !!row.ask || row.current || row.at <= now + HOME_SOON_MS || !!row.started || !!row.cooling);
   const more = active.length - (primary ? 1 : 0) - soon.length;
   const last = primary ? null : input.over.slice().sort((a, b) => (b.eatTime ?? 0) - (a.eatTime ?? 0))[0] ?? null;
   // Round 110 (3.1): the rating is offered for the most recent finished bake still unrated, with or without a bake under

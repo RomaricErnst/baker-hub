@@ -75,7 +75,8 @@ test('total formula percentages accompany total weights, never remaining stage w
  for(const pref of ['biga','poolish']){
   const r=make('instant',pref),html=render(r,pref,undefined,'en',true);
   const totals=html.match(/<section (?:aria-label="(?:Total ingredients|Quantités totales)"|data-whole-dough[^>]*)>([\s\S]*?)<\/section>/)[1].replace(/<[^>]+>/g,'');
-  a.match(totals,new RegExp('Flour100%'+Math.round(r.flour)+' g'));
+  // Round 113 (A2): the flour not chosen is named as on the shopping list and in My choices, never a bare "Flour".
+  a.match(totals,new RegExp('00 pizza flour[A-Za-z ]*100%'+Math.round(r.flour)+' g'));
   a.match(totals,new RegExp('Water[0-9.]+%'+Math.round(r.water)+' g'));
   // Round 7 (owner): no "Of which prefermented flour" row; the poolish stage below shows its flour.
   a.doesNotMatch(totals,/Of which prefermented flour/);

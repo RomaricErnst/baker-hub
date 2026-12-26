@@ -18,6 +18,12 @@ const FRACTIONS = ['', '¼', '½', '¾'];
 const quarters = (q: number) => { const whole = Math.floor(q / 4), frac = FRACTIONS[q % 4]; return whole ? `${whole}${frac ? ` ${frac}` : ''}` : frac; };
 /** Grams as the ounces a shop sells: whole ounces, never less than the pizzas use ("11 oz" for 300 g). */
 export function shopOunces(grams: number): string { return `${Math.max(1, Math.ceil(grams / 28.3495 - 0.05))} oz`; }
+/** Round 113 (p5): the grams or millilitres the list shows for a total (whole ounces for an imperial reader), which a
+ *  count beside them is computed from. */
+export function boughtAmount(total: number, unit: string, locale: string, units?: UnitSystem): number {
+  if (unit === 'g' && imperialReader(locale.startsWith('fr') ? 'fr' : 'en', units)) return parseInt(shopOunces(total), 10) * 28.3495;
+  return unit === 'g' || unit === 'ml' ? shopGrams(total) : total;
+}
 /** Millilitres as spoons (under ¼ cup) or quarter cups ("2 tbsp", "½ cup"). */
 export function shopVolume(ml: number): string {
   if (ml < 59) {

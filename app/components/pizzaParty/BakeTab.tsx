@@ -7,7 +7,7 @@ import { useState, useEffect } from 'react';
 import { useTranslations } from 'next-intl';
 import { PIZZAS, DESSERT_PIZZAS, getCustomPizzaList, toppingMultiplier, pizzaStory, type Pizza } from '../../lib/toppingDatabase';
 import { usEnglish, formatClock } from '../../utils/units';
-import { spoonTotalNote, toppingBuyName } from '../ToppingSelector';
+import { spoonTotalNote, countHolds, noteWithoutCount, toppingBuyName } from '../ToppingSelector';
 import { readerText } from '../../utils/readerText';
 import { pizzaQty } from '../../utils/shopAmount';
 import { storedUnits, weightUnits } from '../../utils/units';
@@ -453,7 +453,10 @@ export default function BakeTab({ onBack, backLabel, onCookingGuide, onPrepareFi
   const sheetQty = (ing: Ingredient) => {
     const q = ing.qtyPerPizza!;
     const m = toppingMultiplier(ing, styleKey);
-    const raw = l === 'fr' ? q.noteFR : readerText(q.noteEN, l);
+    const said = l === 'fr' ? q.noteFR : readerText(q.noteEN, l);
+    // Round 113 (p5): a spoon count the weights do not support leaves the card; its advice stays.
+    const holds = countHolds(said, q.amount), raw = holds ? said : noteWithoutCount(said);
+    if (!holds) return { amount: l === 'en' && (q.unit === 'g' || q.unit === 'ml') && weightUnits(storedUnits()) === 'imperial' ? pizzaQty(q.amount * m, q.unit, l) : fmtQtyUnit(m === 1 ? q.amount : Math.round(q.amount * m), q.unit, l === 'fr'), note: raw };
     // Round 107: an imperial reader's card in ounces and spoons, as the shopping list ("108 g per pizza" in Columbus).
     const imperial = l === 'en' && (q.unit === 'g' || q.unit === 'ml') && weightUnits(storedUnits()) === 'imperial';
     if (imperial) return { amount: pizzaQty(q.amount * m, q.unit, l), note: m === 1 ? raw : readerText(spoonTotalNote(q.noteEN, q.amount, q.amount * m, q.unit, false) ?? q.noteEN, l) };

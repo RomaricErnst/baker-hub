@@ -55,7 +55,7 @@ test('actual apply handler persists pins and preferment offset immediately; rese
   const start=source.indexOf('const handleScheduleChange =');
   const end=source.indexOf('\n  };',start)+5;
   const writes=[],state={};
-  const context={execution:undefined,mixExecution:undefined,mixExecution:undefined,completedMixAt:undefined,normalizeTimingOverrides,sessionRestored:false,eatTime:null,recipeGenerated:false,protocolStale:false,isRestoringRef:{current:false},
+  const context={execution:undefined,planExecution:undefined/* round 113 */,mixExecution:undefined,completedMixAt:undefined,normalizeTimingOverrides,sessionRestored:false,eatTime:null,recipeGenerated:false,protocolStale:false,isRestoringRef:{current:false},
     repairKey:(st,et,bl,offset)=>JSON.stringify([+st,+et,bl,offset]),
     buildSessionPayload:overrides=>({timingOverrides:{mix:123},...overrides}),
     saveSession:value=>writes.push(value)};

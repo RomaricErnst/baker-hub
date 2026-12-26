@@ -1292,8 +1292,12 @@
             "note": "préchauffage complet 60 min"
           },
           {
-            "bold": "Avec un acier : passez en grill les 10 dernières minutes",
-            "note": "une pierre reste en cuisson : elle chauffe la base plus lentement, le grill colorerait le dessus d’abord"
+            "bold": "Les 10 dernières minutes",
+            "note": "",
+            "ask": [
+              ["Pierre :", "restez en cuisson. Elle chauffe la base plus lentement, le grill colorerait le dessus d’abord."],
+              ["Acier :", "passez en grill."]
+            ]
           },
           {
             "bold": "N’ouvrez pas pendant le préchauffage",
@@ -1560,8 +1564,12 @@
             "note": "geste unique assuré"
           },
           {
-            "bold": "Avec un acier : passez en grill juste après l’enfournement",
-            "note": "avec une pierre, restez en cuisson ; grill seulement la dernière minute si le dessus est pâle"
+            "bold": "Juste après l’enfournement",
+            "note": "",
+            "ask": [
+              ["Pierre :", "restez en cuisson ; grill seulement la dernière minute si le dessus est pâle."],
+              ["Acier :", "passez en grill."]
+            ]
           },
           {
             "bold": "Cuisez 5–7 min",
@@ -1573,7 +1581,7 @@
           }
         ],
         "watchFor": [
-          "Couleur du haut avec le grill : le bord doit montrer des taches foncées en 5–7 min",
+          "Couleur du haut : le bord doit montrer des taches foncées en 5–7 min",
           "Base : soulevez avec une spatule — dorée et ferme, pas pâle",
           "Fromage : bouillonnant et doré — si le fromage est prêt mais le bord est pâle, passez sous le grill"
         ],

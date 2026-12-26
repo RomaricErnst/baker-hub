@@ -58,7 +58,7 @@ test('1: the green line and "All steps" read the whole day; a row of the other s
   // A home row or reminder at an oven step's time opens Baking & serving on it (round 60's routing, kept).
   a.match(c,/if \(phase && targetPhase && targetPhase !== phase\) \{ goToSectionStep\(step\); return; \}/);
   // Round 102: the row's section and step travel as one arrival (was: setGuideOpenAt, then openDestination('service')).
-  a.match(page,/const section=rowStepPhase\?\(rowStepPhase==='cooking'\?'service':'protocol'\):oven\?'service':'protocol';/);
+  a.match(page,/const section=cool\?'service':rowStepPhase\?\(rowStepPhase==='cooking'\?'service':'protocol'\):oven\?'service':'protocol';/);
   // A step chosen by the baker is the arrival's step (round 102; it was kept by an `explicitArrival` flag beside the
   // landing rule): the page issues it, the guide of that section opens it.
   a.match(c,/if \(target === 'cooking'\) onNavigateToCooking\?\.\(step\); else onNavigateToPreparation\?\.\(step\);/);

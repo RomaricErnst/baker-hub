@@ -111,7 +111,7 @@ test('7: Bake again drops the saved "other bake" blocks and takes only the bakes
   // otherBakeBlocks reads liveJournalBakes, which never returns a bake that is over except as a Rate row, skipped.
   assert.match(page, /function otherBakeBlocks\(\):AvailabilityBlock\[\]\{[\s\S]{0,200}if\(row\.rate\|\|other\.id===own\|\|other\.eatTime==null\)continue;/);
   const journal = fs.readFileSync(path.join(__dirname, '../app/lib/localJournal.ts'), 'utf8');
-  assert.match(journal, /const over = journalBakeFinished\(entry\) \|\| entry\.eatTime \+ 2 \* 3600000 <= now/ /* round 61 (4): rated or all ticked is over too */);
+  assert.match(journal, /const over = breadSliceable\(entry, now\) \|\| journalBakeFinished\(entry\) \|\| entry\.eatTime \+ 2 \* 3600000 <= now/ /* round 61 (4): rated or all ticked is over too; round 113 (A3): a loaf once it can be cut */);
 });
 
 // ── 8. One state after "Not yet · Update plan" with no plan ──────────────────────────────────────────────────────

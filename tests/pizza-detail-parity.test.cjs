@@ -52,7 +52,8 @@ test('fresh finishing herbs are not sorted into the drain station merely for tak
  const PrepTab=require('../app/components/pizzaParty/PrepTab.tsx').default;
  for(const locale of ['en','fr']){
   const html=renderToStaticMarkup(React.createElement(PrepTab,{locale,selectedPizzas:{margherita:1},styleKey:'neapolitan',onGoToBake(){},onGoToShopping(){},onGoToPizzas(){}}));
-  const herbs=html.indexOf(locale==='fr'?'Herbes &amp; finitions':'Herbs &amp; finish');
+  // Round 113 (B9): the groups are the work asked for; a herb only has to be taken out.
+  const herbs=html.indexOf(locale==='fr'?'À ouvrir et sortir':'Open &amp; take out');
   assert.ok(herbs>=0);assert.ok(html.slice(herbs).includes(locale==='fr'?'Basilic':'Fresh basil'));
  }
 });

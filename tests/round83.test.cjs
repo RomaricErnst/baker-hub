@@ -71,7 +71,7 @@ test('1: the Shopping list status: coverage, then the time cue, which shortens a
   a.match(page,/const planCue=\(\(\)=>\{/);
   a.match(page,/return \{state:'check',cues:\[fr\?'Vérifier les ingrédients':'Check ingredients'\]/);
   a.match(page,/if\(begun\)return \{state:'begun',cues:\[\],lines:null\}/);
-  a.match(page,/cues:planCue\?\.cues\?\?\[\]/);
+  a.match(page,/cues:shopCues\}/); // round 113 (B10)
 });
 
 test('1, 3: the rows sit before Key times; the toppings button and the link under the heading are gone', () => {

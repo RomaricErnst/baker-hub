@@ -102,8 +102,8 @@ test('A: Preparation uses the Recipe\'s labels (no Water 1 / Water 2)', () => {
   const code=s=>s.split('\n').filter(l=>!/^\s*(\/\/|\*|\/\*)/.test(l)).join('\n');
   a.doesNotMatch(code(guide),/\(Water [12]\)|\(eau [12]\)|Water \$\{part \+ 1\}|Eau \$\{part \+ 1\}|Reserve · Water 2|eau 2 de côté/);
   // Round 88 (owner): the hold-back is said where the water goes in, "Hold back 75 g; add it only if the dough holds."
-  a.match(guide,/and water\$\{rest\}\. \$\{holdBackWords\(waterAmount\(keptWater\), false\)\}/);
-  a.match(guide,/et l’eau\$\{rest\}\. \$\{holdBackWords\(waterAmount\(keptWater\), true\)\}/);
+  a.match(guide,/and water\$\{rest\}\. \$\{holdBackWords\(waterAmount\(keptWater\), false, iceInMix\)\}/);
+  a.match(guide,/et l’eau\$\{rest\}\. \$\{holdBackWords\(waterAmount\(keptWater\), true, iceInMix\)\}/);
   a.match(guide,/`Water held back · \$\{waterAmount\(keptWater\)\}`/);a.match(guide,/`Eau gardée de côté · \$\{waterAmount\(keptWater\)\}`/);
   a.doesNotMatch(code(recipeSrc),/'Eau 1' : 'Water 1'|'Eau 2' : 'Water 2'/);
 });
@@ -123,7 +123,7 @@ test('E: « 1 pizza sur 4 choisie »; the deadline is its own wording, the cover
   // The accessible name keeps coverage and the full deadline (round 83's words).
   a.deepEqual(shoppingStatus({...input,cues:['Shop today']})[0],'Dough for 4 pizzas · Toppings for 1 · Shop today');
   a.match(page,/\[shoppingCoverage\(\{\.\.\.errandInput,fillings:pizzaPartyEnabled\|\|sandwichEnabled\}\)\]/);
-  a.match(page,/`\$\{fr\?'Liste de courses':'Shopping list'\} · \$\{shoppingStatusVariants\[0\]\}`,shoppingDeadline\(planCue\?\.cues\?\?\[\]\)/);
+  a.match(page,/`\$\{fr\?'Liste de courses':'Shopping list'\} · \$\{shoppingStatusVariants\[0\]\}`,shoppingDeadline\(shopCues\)/);
   a.match(page,/<FitLine key=\{cue\.join\('\|'\)\} as="span" wrapLast data-errand-cue=""/);
 });
 

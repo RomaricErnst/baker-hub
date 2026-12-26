@@ -40,8 +40,9 @@ test('"Plan updated" names a mix the baker timed by the time they gave, to the m
 test('a step due now is in the bar on every section; the rest of the balls is a row of "All steps"',()=>{
  assert.match(nav,/const dueElsewhere=!inGuide&&typeof nextStep==='object'&&!!nextStep\?\.due;/);
  assert.match(nav,/const barDetail:ReactNode=stepLabel&&!dueElsewhere\?/);
- assert.match(guide,/rows\.splice\(i \+ 1, 0, \{ n: own\.n, extra: BALLS_REST_ID, at: ballsRest\.at, title: ballsRest\.title, done: false, folds: null, waits: own\.waits \}\);/);
- assert.match(guide,/const isReading = !row\.extra && row\.n === reading, isDue = !row\.extra && row\.n === due && dueNow;/);
+ // Round 113 (A4): the rest of the balls is a step of its own (page, tick, key time), so no extra row is spliced in.
+ assert.match(guide,/\{ballsRest && <StepCard .*? title=\{ballsRest\.title\}/);assert.doesNotMatch(guide,/extra: BALLS_REST_ID/);
+ assert.match(guide,/const isReading = row\.n === reading, isDue = row\.n === due && dueNow;/);
 });
 
 // 25 Dec 2026 (WebKit CI, 390 px, French): "Napolitaine classique · prévu jeu. 20h00" crashed Home. The line measures itself

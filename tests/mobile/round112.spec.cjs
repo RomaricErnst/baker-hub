@@ -138,7 +138,9 @@ for(const lang of ['en','fr']){
  });
  test(`${lang}: C3, C4: a poolish never recorded is asked about first, one question a tap; the answers are not ticks`,async({page})=>{
   test.setTimeout(150000);
-  await install(page,poolish,S('2026-12-25T19:25'));
+  // Round 113: 8:05pm (it was 7:25pm): the mix of 7:00pm is late once its 40 minutes, plus 15, are over; ticked before that
+  // it is on time, a tick like any other, never an answer to a late question.
+  await install(page,poolish,S('2026-12-25T20:05'));
   await page.goto(fr?'/fr':'/');
   const card=page.locator('[data-home-primary]').first(),step=card.locator('[data-home-step]'),late=page.locator('[data-late-question]').filter({visible:true});
   await expect(step).toHaveText(POOLISH,{timeout:20000});

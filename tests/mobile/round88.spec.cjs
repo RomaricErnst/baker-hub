@@ -86,7 +86,8 @@ for(const lang of ['en','fr']){
   // Preparation: the stand mixer takes the ice with the water; the reserve on the mixing step.
   const mix=await mixCard(page,fr);
   await expect(mix).toContainText(L('Add the ice with the water; it melts as it mixes.','Ajoutez la glace avec l’eau\u00a0; elle fond pendant le pétrissage.'));
-  await expect(mix).toContainText(L(/Hold back \d+ g; add it only if the dough holds\./,/Gardez \d+\s?g de côté\s; ajoutez-les seulement si la pâte tient\./));
+  // Round 113 (B6): beside ice the reserve is named as water.
+  await expect(mix).toContainText(L(/Keep \d+ g of the water aside, not the ice; add it only if the dough holds\./,/Gardez \d+\s?g d’eau de côté, pas la glace\s; ajoutez-les seulement si la pâte tient\./));
   await expect(mix).not.toContainText(L('Stir until the ice is gone','Remuez jusqu’à ce que la glace'));
   await expect(mix).not.toContainText(L('Let it melt','Laissez fondre'));
   await mix.getByText(L(/Add the ice with the water/,/Ajoutez la glace avec/)).first().evaluate(e=>e.scrollIntoView({block:'center'}));await page.waitForTimeout(200);

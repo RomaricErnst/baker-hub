@@ -29,11 +29,11 @@ test('01: a named task lands on its opened step; the navigator keeps the overvie
   a.match(hook,/if\(interacted\|\|performance\.now\(\)>until\)return;/); // any reader input ends the hold
   const page=read('app/[locale]/page.tsx');
   // Round 102: the row's step is named whether ahead or due now, by its time and its label (one arrival).
-  a.match(page,/rowOpensStep\.current = row\.resume \? false : row\.label \? \{at: row\.at, label: row\.label\} : row\.current \? false : \{at: row\.at\}; landOnOpenStep\(\);/); // round 104: a bake saved without its steps resumes
+  a.match(page,/rowOpensStep\.current = row\.resume \? false : row\.label \? \{at: row\.at, label: row\.label, \.\.\.\(row\.cooling \? \{cool: true\} : \{\}\)\} : row\.current \? false : \{at: row\.at\}; landOnOpenStep\(\);/); // round 104: a bake saved without its steps resumes
   // Round 102: the row's request is the one arrival (it replaced `guideOpenAt`, round 96's section and the guide's
   // 5-second test for a request made before it mounted): it carries its section, leaving that section voids it, and
   // the guide drops an arrival for another section where it would consume it.
-  a.match(page,/openDestination\(section,\{way:named\?'home':'resume',\.\.\.\(named\?\{at:namedRow\.at,label:namedRow\.label\}:\{\}\)\}\);/);
+  a.match(page,/openDestination\(section,\{way:named\?'home':'resume',\.\.\.\(cool\?\{cool\}:named\?\{at:namedRow\.at,label:namedRow\.label\}:\{\}\)\}\);/);
   a.match(page,/if\(guideArrival&&destination!==\(guideArrival\.section==='cooking'\?'service':'protocol'\)\)setGuideArrival\(null\);/);
   a.match(page,/arrival=\{guideArrival\} onArrived=\{arrived\}/);
   a.equal((page.match(/landOnOpenStep\(\);/g)||[]).length,4); // home row, Start now (two status cards); round 104: the "Not yet" card's Start now

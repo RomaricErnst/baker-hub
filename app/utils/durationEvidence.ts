@@ -143,13 +143,14 @@ export function durationChipLabel(chip: DurationChip, locale: string): string {
   return chip === 'overnight' ? (fr ? 'Une nuit' : 'Overnight') : (fr ? '2–3 jours' : '2–3 days');
 }
 
-/** Details: the estimate in words, only where the product has no own cold hours and a W. */
+/** Details: the estimate in words, only where the product has no own cold hours and a W. For a direct dough: with a poolish
+ *  or biga the planner stops sooner (`prefermentLimitLine` in prefermentLimit.ts; round 113, p3 F2). */
 export function durationEstimateLine(entry: FlourEntry, locale: string): string | null {
   const f = durationFacts(entry), fr = locale === 'fr';
   if (f.own || !f.ladder || f.w == null) return null;
   const w = f.wStated ? `W\u00a0${f.w}` : `W\u00a0~${f.w}`, r = `${f.ladder[0]}–${f.ladder[1]}\u00a0h`;
-  return fr ? `Estimation\u202f: environ ${r} au frigo, d’après ${w} (table de Molini Lario). Non publiée pour cette farine.`
-    : `Estimated: about ${r} in the fridge, from ${w} (Molini Lario’s table). Not published for this flour.`;
+  return fr ? `Estimation\u202f: environ ${r} au frigo pour une pâte directe, d’après ${w} (table de Molini Lario). Non publiée pour cette farine.`
+    : `Estimated: about ${r} in the fridge for a direct dough, from ${w} (Molini Lario’s table). Not published for this flour.`;
 }
 
 /** Round 89 (owner decision 3): hours an importer or a retailer gives without citing a mill sheet, kept in Details with

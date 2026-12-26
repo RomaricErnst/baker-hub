@@ -76,7 +76,7 @@ test('2: Adjust is Fine-tune for the recipe on screen: adopts the recipe’s met
   assert.match(open, /setPrefermentChosen\(true\)/);
   assert.match(open, /openSetupStep\(10, true\)/);
   const page = read('app/[locale]/page.tsx');
-  assert.match(page, /const planLadder: PlanLadder = tab === 'simple' \|\| adjustOpen \? 'all' : 'hot';/);
+  assert.match(page, /const planLadder: PlanLadder = tab === 'simple' \|\| adjustOpen \|\| \(simplePlanKept && \(prefermentType === 'none' \|\| prefermentType === 'levain'\)\) \? 'all' : 'hot';/); // round 113 (A2): Customize on a Simple recipe keeps its plan rules
   // No edit: back to Simple and the Recipe without regenerating; an edit regenerates, then Undo is offered.
   const finish = pageFunction('finishAdjust');
   assert.match(finish, /if \(recipeInputKey === a\.key && !protocolStale && !planReplanPending\) \{ closeAdjust\(false\); return; \}/);

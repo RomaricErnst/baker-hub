@@ -27,7 +27,9 @@ import { loadCustomPizzas, type CustomPizzaDef } from '../lib/profile';
 import PizzaPlaceholder from './PizzaPlaceholder';
 import { SHOPPING_NOTE_FR } from '../lib/shoppingNoteTranslations';
 import { shoppingAmount } from '../lib/doughShopping';
-import { pizzaQty, shopQty, toppingOilNote, shopMeasure, amountMeasure, growthMark, shopGrams } from '../utils/shopAmount';
+import { pizzaQty, shopQty, toppingOilNote, shopMeasure, amountMeasure, growthMark, shopGrams, boughtAmount } from '../utils/shopAmount';
+import { HONEY_G_PER_TBSP } from '../utils/kitchenMeasures';
+import { boughtWords, noteBought, shoppingSignature } from '../utils/shoppingBought';
 import FitLine from './FitLine';
 import { filterPizzasByCourse, stylePrepNote, pizzaCardLead, type Locale, type FlavorChip } from '../lib/toppingTypes';
 import SelectionCoverage, { trimPicks } from './pizzaParty/SelectionCoverage';
@@ -907,7 +909,7 @@ export function buildShoppingList(
         // A counted piece with its own noun reads as one amount: "2 cloves", not "2 pcs" over "cloves".
         const counted = ing.qtyPerPizza.unit === 'pcs' && ing.qtyPerPizza.noteEN === 'cloves';
         item.unit = counted ? 'cloves' : ing.qtyPerPizza.unit;
-        item.qtyNote = counted ? undefined : spoonTotalNote(l === 'fr' ? ing.qtyPerPizza.noteFR : ing.qtyPerPizza.noteEN, ing.qtyPerPizza.amount, item.totalAmount, ing.qtyPerPizza.unit, l === 'fr')
+        item.qtyNote = counted ? undefined : spoonTotalNote(l === 'fr' ? ing.qtyPerPizza.noteFR : ing.qtyPerPizza.noteEN, ing.qtyPerPizza.amount, boughtAmount(item.totalAmount, ing.qtyPerPizza.unit, l), ing.qtyPerPizza.unit, l === 'fr')
           ?? shoppingSpoonNote(l === 'fr' ? ing.qtyPerPizza.noteFR : ing.qtyPerPizza.noteEN, l === 'fr');
       }
       const pizzaName = usEnglish(pizza.name[l] ?? pizza.name.en, l);
@@ -992,7 +994,7 @@ export function ingredientHelpData(item: Pick<ShoppingItem, 'goodEnough' | 'comp
     const name = (option?.name[l] || option?.name.en || '').trim();
     if (!name || seen.has(name.toLowerCase())) return [];
     seen.add(name.toLowerCase());
-    return [{name, note:option?.note?.[l] || option?.note?.en || ''}];
+    return [{name: usEnglish(name, l), note: usEnglish(option?.note?.[l] || option?.note?.en || '', l)}];
   });
   const where = item.whereToFind?.[location as import('../lib/toppingTypes').ShoppingContext];
   const placeLabel = (value: string) => l === 'fr' ? value.replace(/\bItalian delis\b/gi, 'Épiceries italiennes') : value;
@@ -1014,7 +1016,7 @@ export function ingredientHelpData(item: Pick<ShoppingItem, 'goodEnough' | 'comp
   const hasWhere = shops.length + online.length + links.length > 0;
   const oldNote = shoppingNoteText(where?.note,l);
   const note = country?.note || (oldNote ? oldNote.replace(/\bMarketplace\b/g, 'CS Fresh') : '');
-  return {alternatives, shops, online, links, note, hasWhere,
+  return {alternatives, shops, online, links, note: usEnglish(note, l), hasWhere,
     available:alternatives.length > 0 || hasWhere,
     // Round 110 (4): one name for one link (a list showed "Alternatives" and "Where to find it" for the same page).
     label:l === 'fr' ? 'Où le trouver' : 'Where to find it'};
@@ -1126,6 +1128,17 @@ function ShoppingList({ qtys, locale, numItems, styleKey, recipeIngredients: rec
   const shownTicked = (id: string, amount: number | undefined) => !!ticked[id] && grewBy(id, amount) === 0;
   const itemMeasure = (item: { totalAmount?: number; unit?: string }) => item.totalAmount && item.unit ? shopMeasure(item.totalAmount, item.unit) : undefined;
   const doughMeasure = (ing: { amount: string; extraMl?: number }) => { const m = amountMeasure(ing.amount, locale); return m && m.unit === 'ml' && ing.extraMl ? { ...m, value: m.value + shopGrams(ing.extraMl) } : m; };
+  // Round 113 (p4 F3): the end of the list: every line to buy ticked (what the kitchen may already have aside).
+  const allBought = [...(recipeIngredients ?? []).map((ing, i) => shownTicked(ing.tickKey ?? ('dough_' + i), doughMeasure(ing)?.value)),
+    ...sections.flatMap(section => section.items.filter(item => !item.isCommonPantry).map(item => shownTicked(item.id, itemMeasure(item))))];
+  const everythingBought = allBought.length > 0 && allBought.every(Boolean);
+  const boughtSignature = shoppingSignature(qtys, recipeIngredientsIn);
+  // Declared after the effect that stores the ticks, which it is read with.
+  useEffect(() => { if (shopTicksHydrated.done) noteBought(storagePrefix, everythingBought, boughtSignature); },
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  [everythingBought, boughtSignature, ticked]);
+  /** The whole row ticks (p1 F3: only the box did), except its own links. */
+  const rowTap = (event: { target: EventTarget }, tick: () => void) => { if (!(event.target as HTMLElement).closest('button, a')) tick(); };
   function toggleTick(id: string, amount?: number) {
     // A grown line reads unticked: a tap ticks it again at its new amount.
     if (grewBy(id, amount) > 0) { setTickAmounts(prev => ({ ...prev, [id]: amount! })); return; }
@@ -1276,7 +1289,7 @@ function ShoppingList({ qtys, locale, numItems, styleKey, recipeIngredients: rec
 
               return (
                 <div key={item.id} style={{ borderBottom: '0.5px solid #F0EBE3', background: isTicked ? '#FAFAF8' : '#FDFBF7' }}>
-                  <div style={{ display: 'flex', alignItems: 'flex-start', padding: '8px 12px', gap: '12px' }}>
+                  <div data-shop-row onClick={event => rowTap(event, () => toggleTick(item.id, measure))} style={{ display: 'flex', alignItems: 'flex-start', padding: '8px 12px', gap: '12px', minHeight: 60, cursor: 'pointer' }}>
                     <button
                       onClick={() => toggleTick(item.id, measure)}
                       className="bh-shopping-check" role="checkbox" aria-checked={isTicked} aria-label={name}
@@ -1358,7 +1371,8 @@ function ShoppingList({ qtys, locale, numItems, styleKey, recipeIngredients: rec
       )}
       <div>{baseReady && totalSelected===0
         ? <p style={{fontSize:14,color:'var(--ash)',margin:'4px 0 12px'}}>{l==='fr'?'Aucune garniture sélectionnée':'No toppings selected'}{onGoPizzas&&<> · <button type="button" data-choose-pizzas onClick={onGoPizzas} style={{font:'inherit',color:'var(--terra)',background:'none',border:0,padding:'12px 0',margin:'-12px 0',textDecoration:'underline',textUnderlineOffset:3,cursor:'pointer'}}>{l==='fr'?'Ajouter des garnitures':'Add toppings'}</button></>}</p>
-        : <SelectionCoverage selected={totalSelected} planned={numItems} locale={locale} onChoose={onGoPizzas} onRemoveExtra={onTrimPicks} />}</div>
+        : <SelectionCoverage selected={totalSelected} planned={numItems} locale={locale} onChoose={onGoPizzas} onRemoveExtra={onTrimPicks} />}
+        {everythingBought && <p data-shop-bought role="status" style={{ margin: '0 0 12px', fontSize: 14, fontWeight: 600, color: 'var(--sage-text)' }}>{boughtWords(l === 'fr')}</p>}</div>
       {/* List */}
       <div style={{ flex: 1, overflowY: 'auto', paddingBottom: '16px' }}>
         {/* Dough is the first thing to buy. Keeping it above the toppings
@@ -1373,7 +1387,7 @@ function ShoppingList({ qtys, locale, numItems, styleKey, recipeIngredients: rec
               </span>
             </div>
             {recipeIngredients.map((ing, i) => { const key = ing.tickKey ?? ('dough_' + i); const m = doughMeasure(ing); const grew = grewBy(key, m?.value); const on = shownTicked(key, m?.value); return (
-              <div key={i} style={{ display: 'flex', alignItems: 'center', padding: '8px 12px', gap: '12px', borderBottom: '0.5px solid #F0EBE3' }}>
+              <div key={i} data-shop-row onClick={event => rowTap(event, () => toggleTick(key, m?.value))} style={{ display: 'flex', alignItems: 'center', padding: '8px 12px', gap: '12px', borderBottom: '0.5px solid #F0EBE3', cursor: 'pointer' }}>
                 <button
                   type="button"
                   className="bh-shopping-check" role="checkbox"
@@ -1478,9 +1492,20 @@ function ShoppingList({ qtys, locale, numItems, styleKey, recipeIngredients: rec
 /** Spoons for the whole amount bought, from its grams (round 28: "Tomatoes 240 g · about 5 tbsp" was one pizza's
  *  spoons beside three pizzas' grams): the note's spoons per pizza give the grams in a spoon. Null when the note
  *  has no spoon count or the amount is not in grams or millilitres. */
+/** Round 113 (p5: "2.9 oz · about 3 tbsp" of BBQ sauce, 27 g a spoon): a spoon count holds only while its spoon is no
+ *  heavier than honey's, the heaviest the app has a figure for (HONEY_G_PER_TBSP); else the weight stands alone. */
+export function countHolds(note: string | undefined, perPizza: number): boolean {
+  const m = note?.match(/^(?:about |environ )?(\d+)(?:[–-](\d+))?\s*(?:tbsp|c\.à\.s\.)/);
+  return !m || perPizza / ((Number(m[1]) + Number(m[2] ?? m[1])) / 2) <= HONEY_G_PER_TBSP;
+}
+/** The note without a count that does not hold ("spread to 1cm from edge"). */
+export function noteWithoutCount(note: string | undefined): string {
+  return (note ?? '').replace(/^[^·]*(?:tbsp|c\.à\.s\.)[^·]*(?:· )?/, '');
+}
 export function spoonTotalNote(note: string | undefined, perPizza: number, total: number | undefined, unit: string, fr: boolean): string | null {
   const m = note?.match(/^(?:about |environ )?(\d+)(?:[–-](\d+))?\s*(tbsp|c\.à\.s\.|slices|tranches)/);
   if (!m || !total || !(perPizza > 0) || (unit !== 'g' && unit !== 'ml')) return null;
+  if (!countHolds(note, perPizza)) return '';
   const low = Number(m[1]), high = Number(m[2] ?? m[1]);
   // Slices (pepperoni) keep their range, scaled to the grams bought.
   if (m[3] === 'slices' || m[3] === 'tranches') {

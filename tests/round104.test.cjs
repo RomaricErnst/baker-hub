@@ -14,19 +14,16 @@ const read = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
 const page = read('app/[locale]/page.tsx'), guide = read('app/components/BakeGuide.tsx'), picker = read('app/components/SchedulePicker.tsx'), status = read('app/components/BakeStartStatus.tsx');
 const MIN = 60000, H = 3600000;
 
-test('"I\'m starting now" is a start, not a finish, for the mix\'s own length', () => {
-  const at = Date.UTC(2026, 11, 18, 11, 10), lead = 40 * MIN;
-  assert.equal(E.mixStartedOnly({ actualAt: at, started: true }, lead, at + 1 * MIN), true);
-  assert.equal(E.mixStartedOnly({ actualAt: at, started: true }, lead, at + 39 * MIN), true);
-  assert.equal(E.mixStartedOnly({ actualAt: at, started: true }, lead, at + 40 * MIN), false); // then it reads as any recorded mix
-  assert.equal(E.mixStartedOnly({ actualAt: at }, lead, at + 1 * MIN), false);                 // "Done", "Finished mixing just now"
-  assert.equal(E.mixStartedOnly(undefined, lead, at), false);
-  assert.equal(E.mixStartedOnly({ actualAt: at, started: true }, 0, at + 4 * MIN), true);      // never shorter than 5 minutes
+test('"I\'m starting now" is a start, not a finish, until the baker ticks it', () => {
+  // Round 113 (rule A): the clock ended it after the mix's own length; the step then read "Done" while Home still named it.
+  assert.equal(E.startedOnly({ actualAt: 0, started: true }), true);
+  assert.equal(E.startedOnly({ actualAt: 0 }), false);
+  assert.equal(E.startedOnly(undefined), false);
   // The page: the start-now paths mark it, the guide reads the step as not done, a tick clears it.
   // Round 110 (1.2): the rescue card's start of a poolish or biga is a start too (`prefBegun`).
   assert.match(page, /const exec=\{\.\.\.startNowExec\(at,mix,fresh\)!,\.\.\.\(commercialMethod==='none'\|\|prefBegun\?\{started:true\}:\{\}\)\};/);
   assert.match(page, /mixingMade=\{\(!!mixExecution\|\|execution\?\.method==='none'\)&&!mixStarted\} mixStarted=\{mixStarted\}/);
-  assert.match(page, /else if\(execution\?\.method==='none'&&execution\.started\)\{\s*const next=\{\.\.\.execution,started:undefined\}/);
+  assert.match(page, /else if\(execution\?\.method==='none'&&execution\.started\)\{\s*const next=\{\.\.\.execution,started:undefined,stated:false\}/);
   assert.match(status, /\(onStarted\?\?onMade\)\(Date\.now\(\)\)/);
   assert.match(guide, /started && !done && direct\.status !== 'preview' \? \(fr \? 'Commencé' : 'Started'\)/);
 });
@@ -37,13 +34,13 @@ test('"Not yet" answers in place: one card, never the bake-time page; Simple is 
   assert.match(page, /if\(commercialMethod&&yeastType!=='sourdough'\)\{openRescue\(commercialMethod==='none'\?'mix':'preferment'\);return;\}/);
   assert.match(page, /function rescueToBakeTime\(\)\{setRescue\(null\);setReplanRequested\(true\);editRecipeTiming\(\);\}/);
   // Judged by round 72's start-now checks; nothing recorded before the button.
-  assert.match(page, /if\(startNowValid\(at,new Date\(at\),eatTime\)\|\|lateStartKeepsBake\(at\)\)return \{mix:at,bake:\+eatTime,sameBake:true/);
+  assert.match(page, /check:\(mix,bake\)=>\{const r=startNowPlan\(at,mix,bake\);return r\|\|\+bake===\+eatTime\?\{ok:!!r\?\.valid\|\|\+bake===\+eatTime&&lateStartKeepsBake\(at\)/);
   // The late-start rule: the baker's yeast in band on the plan from now, no clash or night step the accepted plan lacked.
   assert.match(page, /return !!fresh&&!fresh\.protocolIssue&&recordedYeastFits\(recipe\.yeast\?\.convertedGrams,fresh\.yeast\?\.convertedGrams,YEAST_DOSE_B\);/);
   assert.match(page, /if\(findAvailabilityConflicts\(planActions\(acts,\[\],at\),blocks,at\)\.some\(c=>!clashWas\.has\(c\.action\.id\)\)\)return false;/);
   assert.match(page, /if\(newNightHandsOn\(acts,blocks\)\.some\(a=>!nightWas\.has\(a\.id\)&&!startStep\(a\)\)\)return false;/);
-  assert.match(page, /const found=search\(nightsOf\)\?\?search\(actions=>nightsOf\(actions\.filter\(a=>!isStart\(a\)\)\)\);/);
-  assert.match(page, /const isStart=\(a:\{id:string;at:Date\}\)=>Math\.abs\(\+a\.at-at\)<=60000&&\(a\.id==='preferment'\|\|a\.id==='mix'\|\|a\.id==='autolyse'\);/);
+  // Round 113: the search itself is the rule's (tests/round113a.test.cjs).
+  assert.match(page, /const plan=remainingPlan\(\{step:'mix',at,/);
   assert.match(page, /Start now · \$\{meal\}/);
   assert.match(status, /\{fr\?'Pas encore':'Not yet'\}/);
   assert.match(picker, /const methods=mode==='simple'\?allMethods\.filter\(method=>method==='none'\|\|method===prefermentType\):allMethods;/);
@@ -62,11 +59,11 @@ test('moving the bake after the mix: the engine keeps a take-out already done (e
     if (a) assert.equal(+b.at, +a.at, id);
   }
   // The page: done steps are read from the guide's own snapshot; a bake that would move one is not applied.
-  assert.match(page, /const kept=old\.filter\(a=>a\.id!=='bake'&&\+a\.at<=last\+60000\);/);
-  assert.match(page, /if\(found&&!found\.ok\)\{warnRefusedApply\('remaining-timing','steps done would move'\);return false;\}/);
-  assert.match(page, /if\(pinned\)setExitLead\(pinned\);\s*if\(found\?\.ok&&found\.pinPreheat\)setPreheatExtraMin\(found\.extra\);/);
+  // Round 113: the past, the ways to keep it and the plan applied are the rule's (`pastBroken`, `bakeMoveChoices`, `moveBake`).
+  assert.match(page, /if\(!found\|\|!found\.move\.ok\)\{warnRefusedApply\('remaining-timing','steps done would move'\);return false;\}/);
+  assert.match(page, /setRemaining\(next\);setPreheatExtraMin\(move\.extra\);/);
   // The sentence is read from the two plans; "the dough is fine" only when the remaining plan is valid.
-  assert.match(page, /const fine=remainingValidFor\(bake,found\.lead\);/);
+  assert.match(page, /const fine=found\.fine;/);
 });
 
 test('Home asks about the mix until the next action is due; a forgotten fold gets one line', () => {

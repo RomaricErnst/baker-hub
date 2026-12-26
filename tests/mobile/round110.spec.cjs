@@ -137,8 +137,9 @@ for(const lang of ['en','fr']){
   const b={...a,styleKey:'contemporary',bakeName:'',startTime:a.startTime+86400000,eatTime:a.eatTime+86400000,acceptedStartTime:a.startTime+86400000,acceptedEatTime:a.eatTime+86400000};
   const store={bh_session_v1:JSON.stringify(a),bh_profile_v1:contemporary.bh_profile_v1,bh_journal_current_v1:'r110-a',
    bh_journal_v1:JSON.stringify([entryFor('r110-a',a,SGT('2026-12-16T10:00')),entryFor('r110-b',b,SGT('2026-12-16T11:00'))])};
-  // Thu 17 Dec 8:50pm: the first bake's mix is 50 minutes late; the second starts tomorrow at 8:00pm.
-  await install(page,store,SGT('2026-12-17T20:50'));
+  // Thu 17 Dec 9:00pm: the first bake's mix is an hour late; the second starts tomorrow at 8:00pm. (Round 113: at 8:50pm
+  // the 40-minute mix of 8:00pm was within its planned end plus 15 minutes, on time: one "Yes", no "just now".)
+  await install(page,store,SGT('2026-12-17T21:00'));
   await home(page,lang);
   const row=page.locator('.bh-home-row[data-home-row="soon"]').first();
   await expect(page.locator('[data-home-primary]')).toBeVisible({timeout:20000});
@@ -161,7 +162,7 @@ for(const lang of ['en','fr']){
   await expect(late).toHaveCount(1,{timeout:20000});
   await late.locator('[data-late-now]').tap();
   const when=page.locator('section[data-direct-step]:visible [data-direct-when]').first();
-  await expect(when.locator('[data-done-one-time]')).toHaveText(L(/Done at 8:50pm$/,/Terminé à 20h50$/),{timeout:20000});
+  await expect(when.locator('[data-done-one-time]')).toHaveText(L(/Done at 9:00pm$/,/Terminé à 21h00$/),{timeout:20000});
   await expect(when).not.toContainText(/–| min\b|\d h\b/);
   await noOverflow(page);
   await shot(page,`2-1-late-mix-one-time-${lang}`);

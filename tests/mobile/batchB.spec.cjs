@@ -86,7 +86,8 @@ for(const lang of ['en','fr']){
   await expect(done).not.toBeChecked();
   const st=await stored(page);
   expect(st.execution.started).toBe(true);expect(st.execution.method).toBe('none');
-  expect(st.eatTime).toBe(before.eatTime);expect(Math.abs(st.startTime-SGT('2026-12-17T20:40'))).toBeLessThan(120000);
+  expect(st.eatTime).toBe(before.eatTime);// Round 113: a mix starts on the quarter hour its step is shown on, so its length adds up.
+  expect(st.startTime).toBe(SGT('2026-12-17T20:45'));
   await shot(page,`104-started-${lang}`);
   // The tick finishes it.
   await done.tap();
@@ -139,7 +140,7 @@ for(const lang of ['en','fr']){
   await expect(rescue(page)).toHaveCount(0,{timeout:20000});
   const st=await stored(page);
   expect(st.execution.started).toBe(true);expect(st.eatTime).toBe(before.eatTime);expect(st.executionClash).toBeFalsy();
-  expect(Math.abs(st.startTime-SGT('2026-12-21T07:20'))).toBeLessThan(120000);
+  expect(st.startTime).toBe(SGT('2026-12-21T07:15')); // round 113: the quarter hour of the tap
   await expect(page.locator('section[data-direct-step]:visible [data-prep-status]').first()).toHaveText(L('Started','Commencé'),{timeout:20000});
   await expect(page.locator('[data-plan-clash]').filter({visible:true})).toHaveCount(0);
  });
@@ -244,37 +245,32 @@ for(const lang of ['en','fr']){
   await editor.locator('[data-remaining-apply]').tap();
   await expect.poll(async()=>(await stored(page)).eatTime).toBe(SGT('2026-12-18T20:15'));
   const st=await stored(page);
-  expect(st.startTime).toBe(before.startTime);expect(st.exitLead.min).toBe(180);
+  expect(st.startTime).toBe(before.startTime);expect(st.remaining.shape).toBe(180); // round 113: kept with the moved plan, so moving back gives the first one
   // The ticked take-out kept its time and its tick; the fridge is as long as it was.
   await page.keyboard.press('Escape').catch(()=>{});
   await page.goto('about:blank');await page.goto(lang==='fr'?'/fr':'/');
-  // Round 110 (3.4): this party's take-out is staggered (half the balls now, the rest later): Home names the rest at its
-  // time before the preheat.
-  await expect(page.locator('[data-home-primary]').first()).toContainText(L(/Preheat|Take the rest of the balls out/,/Préchauffer|Sortir le reste des pâtons/),{timeout:20000});
+  // Round 113 (R2): every ball came out at the ticked take-out, so the moved bake adds no "rest of the balls" (it did, for
+  // balls already on the counter): Home names the preheat.
+  await expect(page.locator('[data-home-primary]').first()).toContainText(L(/Preheat/,/Préchauffer/),{timeout:20000});
   await page.locator('[data-home-primary]').first().tap();
-  // Round 110 (3.4): the card's "rest of the balls" opens the take-out step, where the line is.
-  await expect(step.locator('[data-direct-title]').first()).toContainText(L(/Preheat|Take the dough out of the fridge/,/Préchauffer|Sortir les pâtons/),{timeout:20000});
-  await page.getByRole('button',{name:L(/Preparation/,/préparation/i)}).filter({visible:true}).last().tap();
+  // Round 113 (R2 with A4): no rest of the balls here; the take-out is a row of All steps.
+  await expect(step.locator('[data-direct-title]').first()).toContainText(L(/Preheat/,/Préchauffer/),{timeout:20000});
+  await step.locator('[data-all-steps]').tap();
+  await page.locator('[data-all-steps-sheet] [data-sheet-row]').filter({hasText:L(/dough out of the fridge/,/Sortir les pâtons/)}).first().tap();
   await expect(step.locator('[data-direct-title]').first()).toContainText(L(/out of the fridge/,/Sortir/),{timeout:20000});
   // The same time; its length is now the truth (3 h out of the fridge, it read 2 h 15).
   expect(outAt).toMatch(L(/^Fri 5:15pm · 2 h 15/,/^ven\. 17h15 · 2 h 15/));
   expect(await step.locator('[data-direct-when]').first().innerText()).toMatch(L(/^Fri 5:15pm · 3 h/,/^ven\. 17h15 · 3 h/));
   await expect(step.locator('[data-step-done] input').first()).toBeChecked();
   await shot(page,`104-move-after-${lang}`);
-  // Round 111: the rest of the balls is a row of its own in All steps, at its time, after the take-out; it opens the
-  // take-out page (where its line is) and is never the Now or the reading row.
+  // Round 113: nor does "All steps" (the staggered take-out's own row: round111.test.cjs, and round 110's Home row).
   await page.keyboard.press('Escape');
   await expect(page.locator('.bh-journey-scrim')).toHaveCount(0,{timeout:20000});
   await step.locator('[data-all-steps]').tap();
-  const extra=page.locator('[data-all-steps-sheet] [data-sheet-extra]');
-  await expect(extra).toHaveCount(1,{timeout:20000});
-  await expect(extra).toContainText(L(/rest of the balls/,/reste des pâtons/));
-  await expect(extra).not.toHaveAttribute('data-sheet-now',/.*/);
-  expect(await page.evaluate(()=>{const rows=[...document.querySelectorAll('[data-all-steps-sheet] [data-sheet-row]')];const i=rows.findIndex(r=>r.hasAttribute('data-sheet-extra'));return i>0&&rows[i-1].getAttribute('data-sheet-row')===rows[i].getAttribute('data-sheet-row');})).toBe(true);
+  await expect(page.locator('[data-all-steps-sheet] [data-sheet-row]').first()).toBeVisible({timeout:20000});
+  await expect(page.locator('[data-all-steps-sheet] [data-sheet-row]').filter({hasText:L(/rest of the balls/,/reste des pâtons/)})).toHaveCount(0);
   await noOverflow(page);
   await shot(page,`111-all-steps-rest-${lang}`);
-  await extra.tap();
-  await expect(step.locator('[data-direct-title]').first()).toContainText(L(/out of the fridge/,/Sortir/),{timeout:20000});
  });
  test(`${lang}: 103 an accepted plan with an entered yeast amount stays put when the app is reopened later`,async({page})=>{
   // Custom Neapolitan, 6 × 260 g, 22 °C, spiral, 0.15 % instant typed; bake Sat 16 Jan 7:00pm, Start Dough Fri 4:45pm.
