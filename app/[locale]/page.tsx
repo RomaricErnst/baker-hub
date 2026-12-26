@@ -7220,8 +7220,10 @@ export default function Home() {
   const menuStatusAll=menuStatus(errandInput);
   // Round 113 (p4 F3): with every line ticked, "Everything is bought" in the deadline's place, on the Recipe and in "Your bake".
   const allBought=!!recipeGenerated&&(bakeType==='bread'?breadListBought(sandwichParty,sandwichDoughIngredients??[]):shopTicksRev>=0&&isBought('bh',shoppingSignature(pizzaPartyQtys,doughShoppingItems)));
-  const shopCues=planCue&&planCue.state!=='begun'&&allBought?[boughtWords(fr)]:planCue?.cues??[];
-  const shoppingStatusVariants=shoppingStatus({...errandInput,fillings:pizzaPartyEnabled||sandwichEnabled,cues:shopCues});
+  const shopBought=!!planCue&&planCue.state!=='begun'&&allBought;
+  const shopCues=shopBought?[boughtWords(fr)]:planCue?.cues??[];
+  // Bought: where both do not fit, that word stays and the coverage goes (it was the other way round in "Your bake").
+  const shoppingStatusVariants=(all=>shopBought?[all[0],boughtWords(fr)]:all)(shoppingStatus({...errandInput,fillings:pizzaPartyEnabled||sandwichEnabled,cues:shopCues}));
   const menuRowName=bakeType==='pizza'?pizzaMenuName(fr,numItems):(fr?'Garnitures':'Fillings');
   const pizzaTally=browsingFillings&&bakeType==='pizza'&&pizzaTallyN>0&&(qtyChosen||!!recipeGenerated)
     ?(pizzaTallyN>numItems?(fr?`${pizzaTallyN} pour ${numItems} pâton${numItems>1?'s':''}`:`${pizzaTallyN} for ${numItems} ball${numItems>1?'s':''}`):fr?`${pizzaTallyN} sur ${numItems} choisie${pizzaTallyN>1?'s':''}`:`${pizzaTallyN} of ${numItems} chosen`):undefined;
@@ -7394,7 +7396,7 @@ export default function Home() {
     </button>;
   const recipeErrands=recipeGenerated?<div data-recipe-errands className="bh-errands">
     {fillingsStep&&errandRow('menu',menuRowName,menuStatusAll,{'data-toppings-step':'','data-add-fillings':''},openToppingsStep)}
-    {errandRow('shopping',fr?'Liste de courses':'Shopping list',[shoppingCoverage({...errandInput,fillings:pizzaPartyEnabled||sandwichEnabled})],{'data-plan-cue-shop':'','data-shop-state':allBought&&planCue&&planCue.state!=='begun'?'bought':planCue?.state??'none'},()=>{setFillingsReturn(null);openDestination('shopping');},`${fr?'Liste de courses':'Shopping list'} · ${shoppingStatusVariants[0]}`,shoppingDeadline(shopCues))}
+    {errandRow('shopping',fr?'Liste de courses':'Shopping list',[shoppingCoverage({...errandInput,fillings:pizzaPartyEnabled||sandwichEnabled})],{'data-plan-cue-shop':'','data-shop-state':shopBought?'bought':planCue?.state??'none'},()=>{setFillingsReturn(null);openDestination('shopping');},`${fr?'Liste de courses':'Shopping list'} · ${shoppingStatusVariants[0]}`,shoppingDeadline(shopCues))}
   </div>:null;
   // Round 76 (owner, 18 Dec, design "Recipe footer" option G): the Recipe goes on to Preparation (the brown button), its
   // left control opens the choices screen ("Edit choices" / « Modifier »: an editor, not a back step, so no chevron).

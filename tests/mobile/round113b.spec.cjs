@@ -186,4 +186,85 @@ for(const lang of ['en','fr']){
   await expect(page.locator('.bh-bake-navigator-trigger').first()).toContainText(L('Now','Maintenant'));
   await noOverflow(page);await shot(page,`A5-${lang}`);
  });
+
+ test(`${lang}: A2 a stone alone in Customize keeps the plan and names one flour everywhere`,async({page})=>{
+  test.setTimeout(180000);
+  const p=bake('r73-neapolitan.json','p',T('2027-01-16T19:30'));
+  await install(page,store([p],'p'),T('2027-01-14T18:00'));
+  await page.goto(url);await card(page).tap();
+  const recipe=page.locator('[data-recipe-plan]:visible').first();
+  const toRecipe=async()=>{await page.locator('.bh-bake-navigator-trigger').first().tap();await page.getByRole('dialog').getByRole('button',{name:L(/^Recipe/,/^Recette/)}).first().tap();};
+  await toRecipe();await expect(recipe).toBeVisible({timeout:20000});
+  const plan=async()=>(await page.evaluate(k=>JSON.parse(localStorage.getItem(k)||'null'),planKey('p')+':plan'))?.steps.filter(x=>x.phase==='preparation').map(x=>[x.title,x.at]);
+  const flour=async()=>(await page.locator('body').innerText()).split('\n').map(t=>t.trim()).filter(t=>/^(Bread flour|Pizza flour|00 pizza flour|Farine (de blé|à pain|à pizza|type|forte|T\d))/i.test(t))[0];
+  const before=await flour(),steps=await plan();expect(before).toBeTruthy();
+  await page.getByRole('button',{name:L(/^Edit choices/,/^Modifier/)}).filter({visible:true}).first().tap();
+  await page.getByRole('button',{name:L(/^Customize/,/^Personnaliser/)}).filter({visible:true}).first().tap();
+  await page.getByText(L('Home oven + stone or steel',/Four .*pierre ou acier/)).filter({visible:true}).first().tap();
+  const update=page.getByRole('button',{name:L(/^Update recipe/,/^Mettre à jour la recette/)}).filter({visible:true}).last();
+  for(let i=0;i<8&&!await update.isVisible().catch(()=>false);i++){await page.locator('[data-bh-forward]:visible').last().tap();await page.waitForTimeout(700);}
+  await update.tap();
+  await expect(recipe).toBeVisible({timeout:60000});await page.waitForTimeout(3000);
+  expect(await flour()).toBe(before);
+  expect(await plan()).toEqual(steps);
+  await noOverflow(page);await shot(page,`A2-recipe-${lang}`);
+  await page.getByRole('button',{name:L(/^Edit choices/,/^Modifier/)}).filter({visible:true}).first().tap();
+  await expect(page.getByText(before,{exact:false}).filter({visible:true}).first()).toBeVisible({timeout:20000});
+  await shot(page,`A2-choices-${lang}`);
+ });
+
+ test(`${lang}: B7 B9 B10 the whole shopping row ticks, "bought" everywhere, and the toppings sit by their work`,async({page})=>{
+  test.setTimeout(150000);
+  const p=bake('r73-neapolitan.json','p',T('2027-01-16T19:30'),{pizzaParty:{qtys:{margherita:2,pepperoni:2}}});
+  // Before the dough begins: the list still has its deadline.
+  await install(page,store([p],'p'),p.entry.session.startTime-6*3600000);
+  await page.goto(url);await card(page).tap();
+  const go=async name=>{await page.locator('.bh-bake-navigator-trigger').first().tap();await page.getByRole('dialog').getByRole('button',{name}).first().tap();};
+  await go(L(/^Shopping/,/^(Liste de )?courses/i));
+  const rows=page.locator('[data-shop-row]:visible');
+  await expect(rows.first()).toBeVisible({timeout:20000});
+  // Weight only for the pepperoni: no slice count.
+  await expect(rows.filter({hasText:/pepperoni/i}).first()).not.toContainText(/slices|tranches/);
+  await expect(page.locator('[data-shop-bought]:visible')).toHaveCount(0);
+  await noOverflow(page);await shot(page,`B10-list-${lang}`);
+  const n=await rows.count();expect(n).toBeGreaterThan(4);
+  // A tap on the row's words, away from its box, ticks it; 44 px at least. The yeast's own link keeps its tap.
+  for(let i=0;i<n;i++){const r=rows.nth(i);await r.scrollIntoViewIfNeeded();const b=await r.boundingBox();expect(b.height).toBeGreaterThanOrEqual(44);await r.tap({position:{x:70,y:14}});}
+  await expect(page.locator('[data-shop-bought]:visible').first()).toHaveText(L('Everything is bought','Tout est acheté'));
+  await page.locator('[data-shop-bought]:visible').first().scrollIntoViewIfNeeded();
+  await noOverflow(page);await shot(page,`B10-bought-${lang}`);
+  await page.locator('.bh-bake-navigator-trigger').first().tap();
+  await expect(page.getByRole('dialog')).toContainText(L('Everything is bought','Tout est acheté'));
+  await shot(page,`B10-navigator-${lang}`);
+  await page.getByRole('dialog').getByRole('button',{name:L(/^Recipe/,/^Recette/)}).first().tap();
+  const errand=page.locator('[data-errand="shopping"]:visible').first();
+  await expect(errand).toContainText(L('Everything is bought','Tout est acheté'),{timeout:20000});
+  await errand.scrollIntoViewIfNeeded();await noOverflow(page);await shot(page,`B10-recipe-${lang}`);
+  // One unticked: the deadline is back.
+  await errand.tap();await expect(rows.first()).toBeVisible({timeout:20000});
+  const b=await rows.first().boundingBox();await rows.first().tap({position:{x:b.width-12,y:b.height/2}});
+  await expect(page.locator('[data-shop-bought]:visible')).toHaveCount(0);
+  // The toppings to prepare.
+  await go(L(/^Preparation/,/^Préparation/));
+  await page.getByRole('button',{name:L(/^(Prepare toppings|Fillings$)/,/^(Préparer les garnitures|Garnitures$)/)}).filter({visible:true}).first().tap();
+  const main=page.locator('body');
+  await expect(main).toContainText(L('Drain','À égoutter'),{timeout:20000});
+  await expect(main).toContainText(L('Open & take out','À ouvrir et sortir'));
+  await expect(main).not.toContainText(L('Slice & chop','Émincer'));
+  await noOverflow(page);await shot(page,`B9-${lang}`);
+ });
+
+ test(`${lang}: B11 "Last time: 5/5 · note" keeps its rating after a reload`,async({page})=>{
+  const p=bake('r73-neapolitan.json','p',T('2027-01-16T19:30'),{previousNote:L('more salt','plus de sel'),previousRating:5});
+  await install(page,store([p],'p'),T('2027-01-15T12:00'));
+  await page.goto(url);await card(page).tap();
+  await expect(page.locator('.bh-bake-navigator-trigger').first()).toBeVisible({timeout:20000});
+  await page.reload();
+  if(await card(page).isVisible().catch(()=>false))await card(page).tap();
+  await expect(page.locator('.bh-bake-navigator-trigger').first()).toBeVisible({timeout:20000});
+  await page.locator('.bh-bake-navigator-trigger').first().tap();await page.getByRole('dialog').getByRole('button',{name:L(/^Recipe/,/^Recette/)}).first().tap();
+  await expect(page.locator('[data-previous-note]:visible, [data-recipe-plan]:visible').first()).toBeVisible({timeout:20000});
+  await expect(page.locator('body')).toContainText(/5\/5\s·\s(more salt|plus de sel)/);
+  expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('bh_session_v1')).previousRating)).toBe(5);
+ });
 }
