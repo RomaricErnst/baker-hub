@@ -32,7 +32,7 @@ import LearnModal from './LearnModal';
 import { IconPreferment, IconStarter, IconMix, IconBulk, IconCold, IconDivide, IconProof, IconPreheat, IconBake } from './StepIcons';
 import { ovenBackTitle } from '../utils/sharedOven';
 import { starterStepShownTime } from '../utils/sharedStarter';
-import { bulkRiseCheck, bulkRiseCheckLine, singleFeedSign, singleFridgeFeed, waitingBalls, waitingBallsLine, ballsRestAt, ballsRestTitle, BALLS_REST_ID } from '../utils/readinessSigns';
+import { bulkRiseCheck, bulkRiseCheckLine, singleFeedSign, singleFridgeFeed, waitingBalls, waitingBallsLine, ballsRestAt, ballsRestTitle } from '../utils/readinessSigns';
 import { toggleStepCompletion, guideStepSignatures, remapCompletedSteps, clockMark, missedKeyStep, mixClosesAt, openMixQuestion, missedStepQuestion, type ClockStep } from '../utils/guideProgress';
 import { mixingBatchPlan, largeManualDough } from '../utils/mixingBatches';
 import PhaseSummary from './PhaseSummary';
@@ -1233,9 +1233,7 @@ const TERM_TO_STEPID: Record<string, string> = {
 /** Round 78: one row of "All steps" (a step with its time, its folds, the wait after it). */
 interface SheetRow { n: number; at: number; title: string; done: boolean; folds: string | null; waits: { text: string; busy: boolean }[];
   /** Round 82: a fold page's own minute (several mixer batches). `folds` holds a page's actions and times. */
-  exact?: boolean;
-  /** Round 111: a second moment of a page with a row of its own (the rest of the balls out): it opens that page. */
-  extra?: string }
+  exact?: boolean }
 /** Round 78 (owner): "All steps" / « Toutes les étapes », the overview as a bottom sheet over the step being read. A dialog:
  *  Close, the backdrop, Escape and the browser's Back close it; the focus stays inside and returns where it was; the page
  *  keeps its step and scroll. Day headings, one row per step (time, title, its folds), the waits between rows as quiet
@@ -1305,10 +1303,10 @@ function AllStepsSheet({ fr, locale, rows, reading, due, dueNow, subtitle, summa
         const day = row.at ? lineDay(new Date(row.at), locale) : '';
         const before = i > 0 && rows[i - 1].at ? lineDay(new Date(rows[i - 1].at), locale) : '';
         const header = day && day !== before ? <h3 style={{ margin: '14px 0 2px', fontSize: 15, fontWeight: 700, color: D.terra }}>{day}</h3> : null;
-        const isReading = !row.extra && row.n === reading, isDue = !row.extra && row.n === due && dueNow;
-        return <Fragment key={row.extra ?? row.n}>
+        const isReading = row.n === reading, isDue = row.n === due && dueNow;
+        return <Fragment key={row.n}>
           {header}
-          <button type="button" data-sheet-row={String(row.n)} data-sheet-extra={row.extra} data-sheet-reading={isReading || undefined} data-sheet-now={isDue || undefined} data-sheet-done={row.done || undefined}
+          <button type="button" data-sheet-row={String(row.n)} data-sheet-reading={isReading || undefined} data-sheet-now={isDue || undefined} data-sheet-done={row.done || undefined}
             aria-current={isReading ? 'step' : undefined} onClick={() => onPick(row.n)}
             style={{ width: isReading ? 'calc(100% + 16px)' : '100%', margin: isReading ? '0 -8px' : 0, display: 'flex', alignItems: 'center', gap: 12, minHeight: 48, padding: isReading ? '10px 8px' : '10px 0', border: 0, borderBottom: `1px solid ${D.border}`, borderRadius: isReading ? 10 : 0, background: isReading ? 'rgba(107,122,90,.12)' : 'transparent', font: 'inherit', textAlign: 'left', color: D.char, cursor: 'pointer' }}>
             <span style={{ flex: '0 0 auto', minWidth: 58, fontSize: 15, fontWeight: 700, color: D.terra, fontVariantNumeric: 'tabular-nums' }}>{row.at ? (row.exact ? formatClock(new Date(row.at), locale) : formatPlanClock(new Date(row.at), locale)) : ''}</span>
@@ -2290,9 +2288,7 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
     ? JSON.stringify({ locale: l, mixClosesAt: mixClosesAt(schedule.availabilityActions), steps: clockSteps().map(step => ({ ...step, title: stepRefs.current[step.step]?.dataset.guideTitle ?? '', page: pageTitleOf(pageKeyOf(step.step) || step.step) })),
       ...(phase === 'preparation' ? { folds: [...guidePages.flatMap(p => { const f = p.fold ? foldOfPage(p.key) : null; return f ? [{ id: f.id, at: f.at, title: f.title }] : []; }),
         // Round 110 (1.8): the starter-and-salt moment after an early tick, read by Home as a hands-on moment of its own.
-        ...(mixAdd ? [{ id: MIX_ADD_ID, at: mixAdd.at, title: mixAdd.title, until: mixAdd.end }] : []),
-        // Round 110 (3.4): the second half of the balls, out later than the first (`waitingBalls`): Home names it at its time.
-        ...(ballsRest ? [{ id: BALLS_REST_ID, at: ballsRest.at, title: ballsRest.title, until: +schedule.bakeStart }] : [])] } : {}) }) : null;
+        ...(mixAdd ? [{ id: MIX_ADD_ID, at: mixAdd.at, title: mixAdd.title, until: mixAdd.end }] : [])] } : {}) }) : null;
   useEffect(() => {
     if (!planSnapshot) return;
     // One copy per language as well: home names a bake in the page's language (18 Nov 2026 retention round 4).
@@ -2343,7 +2339,6 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
     if (a.pref) return ofStep([...stepKinds.current.entries()].find(([n, kind]) => kind.firstAction && !kind.mixing && !!stepRefs.current[n])?.[0] ?? 0);
     if (a.at === undefined) return none;
     if (mixAdd && a.label === mixAdd.title && Math.abs(a.at - mixAdd.at) <= 5 * 60000) return ofStep(mixAdd.step);
-    if (ballsRest && a.label === ballsRest.title && Math.abs(a.at - ballsRest.at) <= 5 * 60000) return ofStep([...(stepTimesCtx?.times.entries() ?? [])].find(([n, at]) => at === +schedule.coldRetard2End! && !!stepRefs.current[n])?.[0] ?? 0);
     const steps = [...(stepTimesCtx?.times.entries() ?? [])].filter(([n]) => !!stepRefs.current[n]).map(([n, at]) => ({ step: n, at, title: titleOfStep(n), page: pageTitleOf(pageKeyOf(n) || n) }));
     // A reminder or a row at a fold's time lands on that fold (round 78), unless the control named a step planned then.
     const fold = phase === 'preparation' ? foldTicks.find(f => Math.abs(f.at - a.at!) <= 5 * 60000) : undefined;
@@ -2505,12 +2500,6 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
       let at = -1; rows.forEach((r, i) => { if (r.at && r.at <= timeOfStep(n)) at = i; });
       const row = rows[own >= 0 ? own : at >= 0 ? at : 0];
       if (row) row.waits.push(...w);
-    }
-    // Round 111 (round 110's 3.4): a staggered take-out's second half is a row at its own time; it opens the take-out page.
-    if (ballsRest && schedule.coldRetard2End) {
-      const step = [...(stepTimesCtx?.times.entries() ?? [])].find(([n, at]) => at === +schedule.coldRetard2End! && !!stepRefs.current[n])?.[0] ?? 0;
-      const i = step ? rows.findIndex(r => r.n === (pageKeyOf(step) || step)) : -1;
-      if (i >= 0) { const own = rows[i]; rows.splice(i + 1, 0, { n: own.n, extra: BALLS_REST_ID, at: ballsRest.at, title: ballsRest.title, done: false, folds: null, waits: own.waits }); rows[i] = { ...own, waits: [] }; }
     }
     return rows;
   };
@@ -3693,6 +3682,18 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
           />}
         </StepCard>
       )}
+
+      {/* Round 113 (p4 F1, p6 F2): the second half of the balls (`waitingBalls`) is a step of its own: its page, its tick, its
+          row in "All steps" and on Home. It was a line of the first take-out, which opened as "Done". */}
+      {ballsRest && <StepCard number={n()} {...sc()} icon={<IconProof />} title={ballsRest.title} passive action time={new Date(ballsRest.at)} accent="#7A8C6E">
+        <div data-balls-rest><Section icon="" title={t('sectionTitles.whatToDo')}><Steps items={l === 'fr' ? [
+          { bold: 'Sortez le reste des pâtons du réfrigérateur.', note: 'couverts, à température ambiante' },
+          { bold: 'Enfournez d’abord les pâtons sortis en premier.', note: '' },
+        ] : [
+          { bold: 'Take the rest of the balls out of the fridge.', note: 'covered, at room temperature' },
+          { bold: 'Bake the balls that came out first, first.', note: '' },
+        ]} /></Section></div>
+      </StepCard>}
 
       {/* ── STEP: Preheat Oven ───────────────────────── */}
       {styleKey === 'greek_pita' && schedule.rollStart && <StepCard number={n()} {...sc()} icon={<IconDivide />} title={l === 'fr' ? 'Étaler et piquer' : 'Roll and dock'} time={schedule.rollStart} duration={(+schedule.bakeStart - +schedule.rollStart) / 3600000}>

@@ -608,7 +608,9 @@ export default function RecipeOutput({
   // Keep the buying identity beside its ingredient, not in a distant footer.
   // Only the optional explanation is collapsed; stage/starter quantities below
   // retain their existing accounting and custom blends keep their own names.
-  const showSelectedFlour = mode === 'custom' || explicitFlour;
+  // Round 113 (p5): a single flour nobody chose is the suggested one, in Custom too: "Bread flour (12.5%+ protein)" here and
+  // on the shopping list (the blend's stand-in type read "Pizza flour 00" here only).
+  const showSelectedFlour = explicitFlour || (mode === 'custom' && ((result.flourParts?.length ?? 0) > 1 || !!flourBlend?.flour2));
   const guidedFlourGuidance = !showSelectedFlour && styleKey
     ? <span data-flour-guidance>{flourGuidanceLines(recommendedFlourName(styleKey, locale, prefersBroiler())).map((line, i) => <span key={i} style={{ display: 'block' }}>{line}</span>)}</span> : undefined;
 

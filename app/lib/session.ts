@@ -156,6 +156,8 @@ export interface SessionData {
   fridgeTimeH?: number;
   /** Round 41 (2): a Simple bake whose dough was fine-tuned through the Recipe's "Adjust %". */
   fineTunedSimple?: boolean;
+  /** Round 113: Customize was opened from a Simple recipe, whose plan rules (one trip to the fridge) stay. */
+  simplePlanKept?: boolean;
   /** Round 9 (owner, 22 Nov 2026): the entered amounts whose night steps the baker chose to keep ("keep night steps for this
    * amount", never a plan). */
   entryNightKept?: { yeast?: number; pref?: { type: 'poolish' | 'biga'; pct: number } };
@@ -332,7 +334,9 @@ export function restorePreviousBake(): SessionData | null {
 }
 
 // Independent snapshots: switching bakes never evicts earlier recovery copies.
-export interface LocalBake { id: string; session: SessionData }
+/** `home` (round 113): an unfinished plan set aside when another bake was opened: Home keeps offering it ('shown') until it
+ *  is continued, or hidden from My bakes ('hidden'). */
+export interface LocalBake { id: string; session: SessionData; home?: 'shown' | 'hidden' }
 const LOCAL_BAKES_KEY = 'bh_local_bakes_v1';
 export function localBakes(): LocalBake[] {
   try { const value = JSON.parse(localStorage.getItem(LOCAL_BAKES_KEY) ?? '[]'); const rows: LocalBake[] = Array.isArray(value) ? value.filter(row=>row?.id && row.session?.version===1) : [];
@@ -354,13 +358,33 @@ export function listedLocalBakes(): LocalBake[] {
   }
   return rows.filter(row => newest.get(localBakeIdentity(row.session)) === row);
 }
-export function archiveLocalBake(data: SessionData): boolean {
+/** The unfinished plan Home offers beside the bakes when the stored draft is another bake (round 113, p8 F3: opening a bake
+ *  moved the draft to "Earlier plans"): the one set aside last. */
+export function keptDraft(): LocalBake | null {
+  return localBakes().filter(row => row.home && !row.session.recipeGenerated && !!row.session.bakeType)
+    .sort((a, b) => (b.session.savedAt ?? 0) - (a.session.savedAt ?? 0))[0] ?? null;
+}
+/** Shows or hides a kept draft on Home; null forgets the mark (the plan was continued, and is the draft again). */
+export function markKeptDraft(id: string, home: 'shown' | 'hidden' | null): boolean {
+  try {
+    const rows = localBakes(), row = rows.find(item => item.id === id);
+    if (!row) return false;
+    if (home) row.home = home; else rows.splice(rows.indexOf(row), 1);
+    localStorage.setItem(LOCAL_BAKES_KEY, JSON.stringify(rows));
+    return true;
+  } catch { return false; }
+}
+export function archiveLocalBake(data: SessionData, keepOnHome = false): boolean {
   if (!data.bakeType || (!data.styleKey && !Object.keys(data.pizzaParty?.qtys ?? {}).length && !data.sandwichParty?.familyId)) return true;
   try {
     const rows=localBakes();
     const content=JSON.stringify({...data,savedAt:0});
-    if(rows.some(row=>JSON.stringify({...row.session,savedAt:0})===content)) return true;
-    rows.unshift({id:crypto.randomUUID(),session:data});
+    const keep=keepOnHome&&!data.recipeGenerated&&!!data.styleKey&&!data.hiddenFromHome;
+    const same=rows.find(row=>JSON.stringify({...row.session,savedAt:0})===content);
+    if(same&&(!keep||same.home==='shown')) return true;
+    // One kept copy per plan: the screen's and the stored draft's are the same plan.
+    if(keep) for(const row of rows) if(row.home&&localBakeIdentity(row.session)===localBakeIdentity(data)) delete row.home;
+    if(same) same.home='shown'; else rows.unshift({id:crypto.randomUUID(),session:data,...(keep?{home:'shown' as const}:{})});
     localStorage.setItem(LOCAL_BAKES_KEY,JSON.stringify(rows));
     return true;
   } catch { return false; }
