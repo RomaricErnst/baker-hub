@@ -123,7 +123,7 @@ test('4: lower-confidence regimes become advice, with the fit\'s own thresholds'
   a.equal(conf.confidenceLine('warm','en'),'Warm kitchen: check the rise a little earlier.');
   a.equal(conf.confidenceLine('warm','fr'),'Cuisine chaude : vérifiez la pousse un peu plus tôt.');
   a.equal(conf.confidenceLine('cool','en'),'Your dough may need longer: check its volume before moving on.');
-  a.equal(conf.confidenceLine('fridge','en'),'Fridge temperature matters: check how far the dough has risen.');
+  a.equal(conf.confidenceLine('fridge','en'),'Fridges vary: the finger test decides, not the clock.'); // round 115 (B1)
   a.equal(conf.confidenceLine('poolishFridge','en'),'Check for bubbles and a surface starting to flatten.');
   a.equal(conf.confidenceLine('starter','en'),'Your starter’s condition comes before the estimated time.');
   // A Simple Classic Neapolitan at 31 °C baked tomorrow evening: its plan holds most of its time in the fridge.
@@ -131,7 +131,7 @@ test('4: lower-confidence regimes become advice, with the fit\'s own thresholds'
   a.deepEqual(conf.confidenceKeys({kitchenC:31,planH:23.5,fridgeH:s.totalColdHours,sourdough:false,poolishInFridge:false}),['warm','fridge']);
   // Placed in "Why this recipe?" and on the rise / take-out steps; the poolish and levain steps keep their own cues.
   a.match(page,/data-why-check=\{line\.key\}/);
-  a.match(guide,/\{confNote\('warm'\) \?\? confNote\('cool'\)\}/);a.match(guide,/\{hasCold && confNote\('fridge'\)\}/);
+  a.match(guide,/\{confNote\('warm'\) \?\? confNote\('cool'\)\}/);a.doesNotMatch(guide,/confNote\('fridge'\)/); // round 115 (B1): the take-out step has its own test
   a.match(guide,/The surface is bubbly and beginning to flatten after rising\./);a.match(guide,/The next time is a guide: check the starter\./);
 });
 

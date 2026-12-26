@@ -41,7 +41,7 @@ test('4: only a preferment the baker tapped becomes last time’s; the round-37 
   // Remembered with the bake (a reload between the tap and the recipe keeps it), cleared for a new bake.
   assert.match(page, /\.\.\.\(prefTapped \? \{prefermentTapped: prefTapped\} : \{\}\)/);
   assert.match(page, /setPrefPresetWhy\(null\);setPrefTapped\(null\);setLastStarterAnswer\(null\); setSimpleOvenChanged\(false\);/);
-  assert.match(page, /setAutoStarterPct\(undefined\);setPrefTapped\(null\);/);
+  assert.match(page, /setAutoStarterPct\(undefined\);setLongBulk\(false\);setPrefTapped\(null\);/);
   // Stored under new keys; the old ones (which also held walked-past presets) are never read.
   assert.match(profile, /next\[bakeType === 'bread' \? 'prefChosenBread' : 'prefChosenPizza'\] = preferment/);
   assert.match(page, /const lastPref = bt === 'bread' \? last\.prefChosenBread : last\.prefChosenPizza;/);

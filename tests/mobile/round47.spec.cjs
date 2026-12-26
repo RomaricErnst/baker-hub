@@ -184,7 +184,9 @@ test.describe('round 47 (en-US, no scale)',()=>{
   await expect(feed).toContainText(/1:2:2 · ≈ .+ starter, .+ flour, .+ water/);
   const mix=page.locator('section[data-guide-phase="preparation"][data-guide-title^="Mix flour and water"]').first();
   await openGuideStep(page,mix,/Mix flour and water/);
-  await expect(mix).toContainText(/Starter\s*[\d.]+ oz\s*About [^,]+\scups?, stirred down/);
+  // Round 115 (A2): the starter is the % the bulk is planned for (17.5 % at 24 °C, 3.2 oz here), small enough for spoons:
+  // "About 6 tbsp + 1 tsp, stirred down".
+  await expect(mix).toContainText(/Starter\s*[\d.]+ oz\s*About [^,]+\s(?:cups?|tbsp|tsp), stirred down/);
   await expect(mix).toContainText('Measure the ingredients above.');
   await expect(mix).not.toContainText('Weigh');
   // A countdown beyond 48 h reads in days.

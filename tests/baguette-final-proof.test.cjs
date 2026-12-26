@@ -110,7 +110,7 @@ test('a room-temperature plan stays at room temperature: the shorter apprêt goe
  a.equal(s.totalColdHours,0);
  a.equal(s.finalProofBound,'style');
  a.equal(hm(s.divideBallTime),'10:00');      // main: 6:15
- a.equal(s.finalProofHours,1.75);            // main: 5.5
+ a.equal(s.finalProofHours,1.5);             // main: 5.5; 1.75 before round 113 (the 30-minute shaping starts at the same time)
  a.equal(+s.totalRTHours.toFixed(2),8.28);   // the window is unchanged; the bulk holds what the apprêt gave up
  a.ok(Math.abs(recipe(s).yeast.pct-0.167)<0.0015,`IDY ${recipe(s).yeast.pct}`);   // main 0.1696 %
  // Every window main plans at room temperature here (6–11 h at 16–20 °C, no busy times) stays there.
@@ -134,7 +134,7 @@ test('no new night step: where the shorter apprêt would add folds before 7:00, 
  const s=plan([],16,'baguette',new Date(+bake-8*H));
  a.ok(onMain(s));
  a.equal(hm(s.divideBallTime),'6:15');
- a.equal(s.finalProofHours,5.5);
+ a.equal(s.finalProofHours,5.25);            // 5.5 before round 113: shaping takes 30 minutes from the same 6:15
  a.deepEqual(nightIds(s).sort(),['divide','fold-1','fold-2','mix','mix-finish']);
  // Every baguette plan of the grid: a step at night only where main had that step at night.
  for(const T of [16,18,20,22,24,26])for(const blocks of [[],night])for(let w=6;w<=30;w++){

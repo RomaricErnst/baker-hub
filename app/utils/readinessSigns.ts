@@ -16,9 +16,28 @@ export function bulkRiseCheck(o: { isSourdough: boolean; shapedAfterCold: boolea
   const cut = o.fullBulkH !== undefined && o.bulkH + 0.25 <= o.fullBulkH + 1e-9;
   return cut || o.kitchenTemp < COOL_BULK_CHECK_C;
 }
-export function bulkRiseCheckLine(fr: boolean): string {
-  return fr ? 'La pâte n’a pas gonflé de moitié\u00a0? Laissez le pointage se finir 1 à 2\u00a0h hors du frigo avant de façonner.'
-    : 'Not risen by about half? Leave it out 1 to 2 h before shaping.';
+/** Round 113 (owner, 26 Dec 2026): when an under-risen dough may be shaped later without moving the bake: up to two hours
+ *  after the take-out (The Sourdough Journey, two-stage bulk: about two hours on the counter before shaping), the shaped
+ *  dough keeping what follows it in the plan: `endBy`, the shaping's latest end (the shortest final proof, 1 h, before
+ *  the bake; or the shortest shaped cold, 2 h, before the last take-out). Clear of busy times, on the quarter hour.
+ *  Null where the plan holds less than an hour of that (a dough out of the fridge after work): no line, since "leave it
+ *  out" there would move the bake. */
+export function laterShapingAt(o: { takeOut: number; endBy: number; divisionMin: number; busy: (from: number, to: number) => boolean }): number | null {
+  const Q = 900000, H = 3600000;
+  const last = Math.min(o.takeOut + 2 * H, o.endBy - o.divisionMin * 60000);
+  for (let at = Math.floor(last / Q) * Q; at >= o.takeOut + H; at -= Q) if (!o.busy(at, at + o.divisionMin * 60000)) return at;
+  return null;
+}
+export function bulkRiseCheckLine(fr: boolean, clock: string): string {
+  return fr ? `La pâte n’a pas gonflé de moitié\u00a0? Laissez-la dehors et façonnez à ${clock}.`
+    : `Not risen by about half? Leave it out and shape at ${clock}.`;
+}
+
+/** Round 115 (owner, 26 Dec 2026): a sourdough plan in a kitchen below COOL_BULK_FROM_C that kept today's bulk, for want of
+ *  time (coolBulkPreferenceG), says so once on the Recipe. */
+export function coolKitchenLine(pizza: boolean, fr: boolean): string {
+  return fr ? `Cuisine fraîche\u00a0: une pousse plus longue donne ${pizza ? 'une pâte plus légère' : 'un pain plus léger'}.`
+    : `Your kitchen is cool: a longer rise gives ${pizza ? 'a lighter dough' : 'a lighter loaf'}.`;
 }
 
 const FEEDS = ['refresh', 'intermediate_refresh', 'pre_mix'];

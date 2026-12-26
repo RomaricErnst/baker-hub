@@ -102,8 +102,8 @@ test('A: Preparation uses the Recipe\'s labels (no Water 1 / Water 2)', () => {
   const code=s=>s.split('\n').filter(l=>!/^\s*(\/\/|\*|\/\*)/.test(l)).join('\n');
   a.doesNotMatch(code(guide),/\(Water [12]\)|\(eau [12]\)|Water \$\{part \+ 1\}|Eau \$\{part \+ 1\}|Reserve · Water 2|eau 2 de côté/);
   // Round 88 (owner): the hold-back is said where the water goes in, "Hold back 75 g; add it only if the dough holds."
-  a.match(guide,/and water\$\{rest\}\. \$\{holdBackWords\(waterAmount\(keptWater\), false, iceInMix\)\}/);
-  a.match(guide,/et l’eau\$\{rest\}\. \$\{holdBackWords\(waterAmount\(keptWater\), true, iceInMix\)\}/);
+  a.match(guide,/andWater\}\$\{rest\}\. \$\{holdBackWords\(waterAmount\(keptWater\), false, iceInMix, stirYeast\)\}/);
+  a.match(guide,/andWater\}\$\{rest\}\. \$\{holdBackWords\(waterAmount\(keptWater\), true, iceInMix, stirYeast\)\}/);
   a.match(guide,/`Water held back · \$\{waterAmount\(keptWater\)\}`/);a.match(guide,/`Eau gardée de côté · \$\{waterAmount\(keptWater\)\}`/);
   a.doesNotMatch(code(recipeSrc),/'Eau 1' : 'Water 1'|'Eau 2' : 'Water 2'/);
 });

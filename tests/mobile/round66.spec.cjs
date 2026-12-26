@@ -11,6 +11,9 @@ const fs=require('node:fs'),path=require('node:path');
 test.use({serviceWorkers:'block',timezoneId:'America/Denver'});
 test.setTimeout(240000);
 const fixture=JSON.parse(fs.readFileSync(path.join(__dirname,'fixtures','r66-dana-loaf.json'),'utf8'));
+// Round 115 (A2): her loaf's saved levain as today's rule saves it, 22.5 % at 20 °C (it was 85 g, 17 %, for a feed 11 h 45
+// before the mix). A bake saved before is brought up to date when it is next opened.
+for(const key of ['bh_session_v1','bh_journal_v1']){const v=JSON.parse(fixture[key]);for(const s of Array.isArray(v)?v.map(e=>e.session):[v])if(s.levainNeed)s.levainNeed={mid:115,max:127};fixture[key]=JSON.stringify(v);}
 async function open(page,lang){
  await page.clock.install({time:new Date('2026-12-21T20:05:00-07:00')});
  await page.route('http://127.0.0.1:54321/**',r=>r.fulfill({status:401,contentType:'application/json',body:'{}'}));

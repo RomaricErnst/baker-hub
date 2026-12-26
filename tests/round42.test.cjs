@@ -119,7 +119,7 @@ test('10: an open, unapplied Adjust is saved as the bake before it', () => {
 });
 
 test('11: a suggested bake found with a raised levain keeps that raise when chosen', () => {
-  assert.match(picker, /appliedLeverRef\.current=candidate\.levers\?\.pct!=null\?\{bake:\+candidate\.bake,pct:candidate\.levers\.pct\}:null;/);
+  assert.match(picker, /const pct=candidate\.cool\?candidate\.cool\.pct:candidate\.levers\?\.pct\?\?null;appliedLeverRef\.current=pct!=null\?\{bake:\+candidate\.bake,pct\}:null;/); // round 115: or a cool kitchen's plan's own %
   assert.match(picker, /const mayRaise=\(pct:number,ratios:number\[\]\)=>pct===leverPct\|\|!!canRaiseStarterPct\?\.\(pct,ratios\);/);
   assert.equal((picker.match(/if\(!mayRaise\(pct,ratios\)\)break;/g) || []).length, 2);
   // The path harness can read the plan's own feed-to-mix hours, as the page's canRaiseStarterPct does.

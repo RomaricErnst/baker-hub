@@ -25,7 +25,7 @@ export interface RemainingPlan {
   /** The dough is mixed: `shape` is the plan's. Before the mix (a preferment recorded) the plan's own derivation gives it. */
   mixed?: true;
   /** The plan the bake moves are built from (R3): the one on screen at the first move after the mix. */
-  base?: { bake: number; extra: number; shape?: PlanShape };
+  base?: { bake: number; extra: number; shape?: PlanShape; /** Round 115: made with the longer bulk. */ long?: true };
   before?: { pref?: PlanPoint; mix?: PlanPoint };
   /** The bake time the baker chose since, if they moved it. */
   asked?: number;

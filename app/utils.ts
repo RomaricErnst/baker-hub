@@ -4,12 +4,12 @@ import { comparableW } from './utils/flourStrength';
 import { starterBuild } from './utils/starterBuild';
 import { BREAD_FERMENTATION_DEFAULTS, getBreadProtocol, breadActiveCookMinutes, breadPoachMinutes } from './utils/breadProfiles';
 import { scheduledFoldMinutes } from './utils/scheduleFolds';
-import { actionConflicts, busyHit, findAvailabilityConflicts, isTimeBlocked, mainEdgesActive, isFridgeRemovalCovered, newNightHandsOn, nightScore, type AvailabilityAction, type AvailabilityConflict } from './utils/scheduleAvailability';
+import { actionConflicts, busyHit, isDeepNight, findAvailabilityConflicts, isTimeBlocked, mainEdgesActive, isFridgeRemovalCovered, newNightHandsOn, nightHandsOn, nightScore, type AvailabilityAction, type AvailabilityConflict } from './utils/scheduleAvailability';
 import { ENRICHED_FORMULAS, ENRICHMENT_WATER_FRACTIONS, type RecipeEnrichment } from './utils/enrichedFormulas';
 import { yeastActivity, pathHeq, hoursToHeq, riseTarget, doseForHeq, yeastBudget, thermalTauH, type PathResult, type ThermalPhase } from './utils/yeastModel';
-import { bedtimeBlock, BULK_RETARD_MIN_SHARE, HOT_ROOM_MIN_IDY_PCT, SAME_DAY_LEVAIN_MIN_C, SHAPE_TRAITS, TRAY_PROOF_AFTER_COLD_H, optionalColdHours, selectPlanShape, shapeAllowed, trayProofAfterColdMs,
+import { bedtimeBlock, bulkRetardMinShare, BULK_RETARD_MIN_SHARE, HOT_ROOM_MIN_IDY_PCT, SAME_DAY_LEVAIN_MIN_C, SHAPE_TRAITS, TRAY_PROOF_AFTER_COLD_H, optionalColdHours, selectPlanShape, shapeAllowed, trayProofAfterColdMs,
   type DoughShape, type FinalProofMode, type PlanLadder, type ShapeJudge } from './utils/planShapes';
-export { BULK_RETARD_MIN_SHARE, HOT_ROOM_MIN_IDY_PCT, SAME_DAY_LEVAIN_MIN_C, TRAY_PROOF_AFTER_COLD_H, type PlanLadder };
+export { bulkRetardMinShare, BULK_RETARD_MIN_SHARE, HOT_ROOM_MIN_IDY_PCT, SAME_DAY_LEVAIN_MIN_C, TRAY_PROOF_AFTER_COLD_H, type PlanLadder };
 // ══════════════════════════════════════════
 // BAKER HUB — Utils & Engine
 // ══════════════════════════════════════════
@@ -341,7 +341,7 @@ function starterBand(kitchenTemp: number): { min: number; max: number } {
   return kitchenTemp >= 28 ? { min: 10, max: 15 } : kitchenTemp >= 24 ? { min: 15, max: 20 } : { min: 20, max: 25 };
 }
 
-/** Recommended mid starter % before feed-timing adjustment. Reference for starterBulkFactor.
+/** Recommended mid starter %, the recipe's without a choice. Reference for starterBulkFactor.
  * The same for every flour (21 Nov 2026): no source ties the inoculation to flour strength,
  * which sets how long a dough holds, not how fast it ferments. */
 export function referenceStarterPct(kitchenTemp: number): number {
@@ -393,9 +393,9 @@ export function raisedStarterPcts(kitchenTemp: number): number[] {
 export function raisedLevainFits(flour: number, kitchenTemp: number, feedToMixH: number | undefined,
   raisedPct: number, feedRatios: readonly number[]): boolean {
   if (!(flour > 0) || !(raisedPct > 0)) return false;
-  const usual = sourdoughGuidance(kitchenTemp, flour, feedToMixH);
+  const usual = sourdoughGuidance(kitchenTemp, flour);
   const usualBuild = starterBuild(usual.starterGramsMid, usual.starterGramsMax, 1);
-  const raised = sourdoughGuidance(kitchenTemp, flour, feedToMixH, undefined, raisedPct);
+  const raised = sourdoughGuidance(kitchenTemp, flour, undefined, raisedPct);
   let available = Math.max(usualBuild.keep, usualBuild.total - usual.starterGramsMid);
   const ratios = feedRatios.length ? feedRatios : [1];
   for (const ratio of ratios.slice(0, -1)) available *= 0.9 * (1 + 2 * ratio);
@@ -409,28 +409,31 @@ export function sourdoughBulkH(styleKey: string, kitchenTemp: number): number {
   return (nativeSourdough ? ALL_STYLES[styleKey as StyleKey].bulkH : ALL_STYLES.pain_levain.bulkH) * Math.pow(2, (22 - Math.min(30, kitchenTemp)) / 10);
 }
 
+/** Round 115 (owner, 26 Dec 2026): "use the longer rise whenever the baker's time allows it". The longer warm bulk of a
+ *  cool kitchen, as a multiplier on sourdoughBulkH: 1 from 24 °C up, where the modelled bulk (4.35 h) is within the
+ *  published times (The Perfect Loaf: 4–4.5 h at 24 °C), growing by the same ratio for each degree below so that a 20 °C
+ *  kitchen gets 7 h (The Perfect Loaf: 6–8 h in a kitchen around 20 °C). About 6.2 h at 21 °C, 7.9 at 19, 8.9 at 18: one
+ *  smooth curve through two published points, on the short side of Alexandra Stafford's 8–10 h at 21 °C (50 % rise) and far
+ *  under The Sourdough Journey's 11.5–13 h (a 75 % rise, the dough at the kitchen's temperature throughout; this dough
+ *  leaves the bowl near 24 °C). Below 18 °C the ratio is held: no published point. The starter % scales it as today's. */
+export const COOL_BULK_FROM_C = 24;
+const COOL_BULK_20_H = 7, COOL_BULK_HELD_C = 18;
+export function coolBulkStretch(kitchenTemp: number): number {
+  if (!(kitchenTemp < COOL_BULK_FROM_C)) return 1;
+  const at20 = COOL_BULK_20_H / sourdoughBulkH('pain_levain', 20);
+  return Math.pow(at20, (COOL_BULK_FROM_C - Math.max(COOL_BULK_HELD_C, kitchenTemp)) / (COOL_BULK_FROM_C - 20));
+}
+
 function sourdoughGuidance(
   kitchenTemp: number,
   flour: number,
-  feedToMixH?: number,
   flourStrength?: number,
   starterPctOverride?: number,
 ): SourdoughResult {
+  // Round 115 (A2): the time from the last feed to the mix does not change the starter % either. A 0.7–1.3 ratio did
+  // (12 % to 23 % at 24 °C) while the plan's bulk stayed the one of the kitchen's reference %, so the dough and its
+  // times disagreed; the ratio had no source. The recipe's % is now the % the bulk was planned for.
   let { min, max } = starterBand(kitchenTemp);
-
-  if (feedToMixH && feedToMixH > 0) {
-    const basePeakH = kitchenTemp >= 28 ? 5 : kitchenTemp >= 24 ? 7 : 9;
-    const mid = (min + max) / 2;
-    // Clamp the ratio before applying it — an unclamped short feed-to-mix
-    // window (common on hot-kitchen "refresh now" plans) was scaling mid by
-    // up to 2.5x+ and pinning the result at the 30% ceiling for any window
-    // under ~2h. [0.7, 1.3] lets real timing differences nudge the % gently
-    // without letting a short window dominate the whole range.
-    const ratio = Math.max(0.7, Math.min(1.3, basePeakH / feedToMixH));
-    const adjMid = Math.max(5, Math.min(30, Math.round(mid * ratio)));
-    min = Math.max(5,  adjMid - 3);
-    max = Math.min(30, adjMid + 3);
-  }
 
   // Flour strength does not change the starter % (21 Nov 2026): it sets how long
   // the dough holds (the bulk cues below), not how much leavening it needs.
@@ -1033,6 +1036,8 @@ function buildSchedulePhases(
   hotPlan: HotPlan = 'engine',
   /** Round 59: read the balls' time out (ballTimeOut); false builds the plan with the generic bounds. */
   ballRule: boolean | 'apply' = true,
+  /** Round 113: minutes of the divide-and-shape step (buildSchedule passes the style's own). */
+  divisionMin = divisionMinutesFor(numItems),
 ): ScheduleResult {
   // Round 59: the balls' time out acts only on a plan whose shaped balls take a fridge spell. A plan the generic bounds
   // build without one (room temperature, the bulk chilled before shaping, a short spell rewritten) stays exactly that.
@@ -1041,9 +1046,9 @@ function buildSchedulePhases(
   if (ballRule === true && ballTimeOut(styleKey, kitchenTemp, isSourdough)) {
     const args = [startTime, eatTime, availabilityBlocks, kitchenTemp, preheatMin, mixerType, styleKey,
       mixingBatches, numItems, isSourdough, starterFactor, fromFridge, planShape, proofMode, hotPlan] as const;
-    const generic = buildSchedulePhases(...args, false);
+    const generic = buildSchedulePhases(...args, false, divisionMin);
     if (!generic.coldRetard2Start) return generic;
-    const ball = buildSchedulePhases(...args, 'apply');
+    const ball = buildSchedulePhases(...args, 'apply', divisionMin);
     ball.genericRTHours = generic.totalRTHours;
     return ball;
   }
@@ -1187,7 +1192,7 @@ function buildSchedulePhases(
 
   const minCold1H = isTropical ? 2 : 4;
   const minCold2H = 2;
-  const divideH = divisionMinutesFor(numItems) / 60;
+  const divideH = divisionMin / 60;
   const minTwoPhaseWindow = initialBulkH + minCold1H + divideH + minCold2H + minFinalRT + preheatH;
   // 'styleRoom' keeps a plan at room temperature; 'styleBulk' keeps the cold before shaping (buildSchedule).
   // Hot kitchen, one fridge spell (buildSchedule's hot ladder): 'shapeFirst' shapes at the end of the
@@ -1659,7 +1664,7 @@ function buildSchedulePhases(
   // Moving shaping beyond the final proof cannot resolve a clash. Keep the
   // viable shaping time so the baker can cover it or choose a later bake.
   const nextAvailableDivision = pushOutOfBlockers(coldRetardEnd, relevantBlocks);
-  const divideBallTime = +nextAvailableDivision + divisionMinutesFor(numItems) * 60000 + minFinalRT * 3600000 <= +eatTime
+  const divideBallTime = +nextAvailableDivision + divisionMin * 60000 + minFinalRT * 3600000 <= +eatTime
     ? nextAvailableDivision : coldRetardEnd;
 
   return accountScheduleTime({
@@ -1709,8 +1714,21 @@ export function finalProofWindow(schedule: ScheduleResult, numItems = 4): { star
   return { start, end, hours: Math.max(0, (+end - +start) / 3600000) };
 }
 
-export function divisionMinutesFor(numItems = 4): number {
-  return 15 + 2 * Math.max(0, (Number.isFinite(numItems) ? Math.floor(numItems) : 4) - 4);
+/** Minutes of a style's divide-and-shape step where 15 cannot hold its own steps (round 113, owner 26 Dec 2026): a
+ *  baguette is divided, pre-shaped, rested and shaped, and the rest alone is at least 15 minutes (King Arthur, Classic
+ *  Baguettes: "15 minutes (or for up to 1 hour)"; The Perfect Loaf, sourdough baguettes: 35). */
+const STYLE_DIVISION_MIN: Readonly<Record<string, number>> = { baguette: 30 };
+let usualShaping = false;
+/** Runs `fn` with every style's divide-and-shape step at the usual minutes: the automatic plan's search picks the knead
+ *  it always picked (round 113: searched with the longer step, 27 of 11,232 swept baguette plans moved to a knead with
+ *  one more night step), and buildSchedule then gives that knead the longer step where it costs nothing. */
+export function withUsualShaping<T>(fn: () => T): T {
+  const previous = usualShaping; usualShaping = true;
+  try { return fn(); } finally { usualShaping = previous; }
+}
+/** Minutes to divide and shape: 15 (a style's own with `styleKey`), and 2 more for each piece after the fourth. */
+export function divisionMinutesFor(numItems = 4, styleKey?: string): number {
+  return ((styleKey ? STYLE_DIVISION_MIN[styleKey] : undefined) ?? 15) + 2 * Math.max(0, (Number.isFinite(numItems) ? Math.floor(numItems) : 4) - 4);
 }
 
 
@@ -1765,8 +1783,36 @@ export function buildSchedule(
    *  'all' every kitchen (Simple), 'off' the engine's plan shape (a bake under way when it shipped). */
   planLadder: PlanLadder = 'hot',
 ): ScheduleResult {
+  const build = (divisionMin: number) => buildScheduleShaped(startTime, eatTime, availabilityBlocks, kitchenTemp, preheatMin,
+    mixerType, styleKey, numItems, requestedMixingBatches, isSourdough, starterFactor, exitLeadMin, planLadder, divisionMin);
+  const usual = divisionMinutesFor(numItems), own = divisionMinutesFor(numItems, styleKey);
+  const plan = build(usual);
+  if (own === usual || usualShaping) return plan;
+  // Round 113 (owner's condition): the style's own shaping time stands only where it costs the baker nothing: no new
+  // clash, no hands-on step newly between 22:00 and 07:00 nor pushed past 23:00, no newly invalid preparation and the
+  // same fridge spells, the dough out of the fridge at the same time (to the minutes the step gained): the longer step
+  // is the same plan, never another one (a 16 °C plan had come out 1 h 45 before the bake instead of 3 h 30).
+  // Elsewhere the plan with the usual 15 minutes stands, whole.
+  const longer = build(own), night = nightActionIds(plan, availabilityBlocks);
+  const steps = (p: ScheduleResult) => { const n = newNightHandsOn(p.availabilityActions ?? [], availabilityBlocks); return { night: n.length, deep: n.filter(a => isDeepNight(a)).length }; };
+  const now = steps(plan), then = steps(longer);
+  // The night line's own reading too (nightHandsOn: after 22:00, so a step moved from 22:00 to 22:15 is a night step gained).
+  const said = (p: ScheduleResult) => nightHandsOn(p.availabilityActions ?? [], availabilityBlocks).length;
+  const out = (p: ScheduleResult) => +(p.coldRetard2End ?? p.coldRetardEnd ?? 0);
+  return (!longer.preparationInvalid || !!plan.preparationInvalid)
+    && (longer.availabilityConflicts?.length ?? 0) <= (plan.availabilityConflicts?.length ?? 0)
+    && [...nightActionIds(longer, availabilityBlocks)].every(id => night.has(id)) && then.night <= now.night && then.deep <= now.deep && said(longer) <= said(plan)
+    && fridgeSpellCount(longer) === fridgeSpellCount(plan) && Math.abs(out(longer) - out(plan)) <= (own - usual) * 60000 ? longer : plan;
+}
+
+function buildScheduleShaped(
+  startTime: Date, eatTime: Date, availabilityBlocks: AvailabilityBlock[],
+  kitchenTemp: number, preheatMin: number, mixerType: MixerType, styleKey: string, numItems: number | undefined,
+  requestedMixingBatches: number, isSourdough: boolean, starterFactor: number, exitLeadMin: PlanShape | undefined,
+  planLadder: PlanLadder, divisionMin: number,
+): ScheduleResult {
   const buildWith = (ball: boolean) => (mode: FinalProofMode, hot: HotPlan = 'engine') => buildScheduleOnce(startTime, eatTime, availabilityBlocks, kitchenTemp, preheatMin,
-    mixerType, styleKey, numItems, requestedMixingBatches, isSourdough, starterFactor, exitLeadMin, mode, hot, ball);
+    mixerType, styleKey, numItems, requestedMixingBatches, isSourdough, starterFactor, exitLeadMin, mode, hot, ball, divisionMin);
   // A shaped fridge spell the baker chose for this bake (bake from the fridge, the shortest warm-up, an
   // arranged take-out, Bake again's exit lead) is kept: only the plan that keeps the shaped spell may replace it.
   const shapedSpellChosen = (typeof exitLeadMin === 'number' && Number.isFinite(exitLeadMin) && exitLeadMin > 0)
@@ -1808,6 +1854,7 @@ function buildScheduleOnce(
   hotPlan: HotPlan = 'engine',
   /** Round 59: read the balls' time out (ballTimeOut); false builds the plan with the generic bounds. */
   ballRule = true,
+  divisionMin = divisionMinutesFor(numItems),
 ): ScheduleResult {
   const mixingBatches = Number.isFinite(requestedMixingBatches) ? Math.max(1, Math.min(100, Math.floor(requestedMixingBatches))) : 1;
   const poachMinutes = breadPoachMinutes(styleKey, numItems);
@@ -1819,8 +1866,8 @@ function buildScheduleOnce(
   // take it only as a repair around busy times.
   const fromFridge = !poachMinutes && BAKE_FROM_FRIDGE_STYLES.has(styleKey)
     && (isSourdough || availabilityBlocks.some(block => block.bakeFromFridge === +eatTime));
-  const schedule = buildSchedulePhases(startTime, fermentationEnd, availabilityBlocks, kitchenTemp, poachMinutes ? 0 : preheatMin, mixerType, styleKey, mixingBatches, numItems, isSourdough, isSourdough ? starterFactor : 1, fromFridge, poachMinutes ? undefined : exitLeadMin, proofMode, hotPlan, ballRule);
-  schedule.divisionMinutes = divisionMinutesFor(numItems);
+  const schedule = buildSchedulePhases(startTime, fermentationEnd, availabilityBlocks, kitchenTemp, poachMinutes ? 0 : preheatMin, mixerType, styleKey, mixingBatches, numItems, isSourdough, isSourdough ? starterFactor : 1, fromFridge, poachMinutes ? undefined : exitLeadMin, proofMode, hotPlan, ballRule, divisionMin);
+  schedule.divisionMinutes = divisionMin;
   const requiredCold = REQUIRED_COLD_MIN_HOURS[styleKey] ?? 0;
   if (requiredCold) {
     // This is the existing supported recipe's minimum cold budget, not a universal
@@ -2704,7 +2751,7 @@ export function calculateRecipe(
   flourInFridge?: boolean,                 // custom mode only — flour temp = 4°C vs kitchenTemp
   wastePct?: number,                       // mixing loss buffer (bowl loss), % of the total dough
   prefGoesInFridgeOverride?: boolean,      // custom mode only — from SchedulePicker
-  feedToMixH?: number,                     // sourdough only — hours from feed to mix
+  feedToMixH?: number,                     // unused since round 115 (A2); kept for the callers' argument order
   prefActualHours?: number,                // actual planned preferment window (prefOffsetH)
   measuredFlourTemp?: number,              // measured temperature at mixing, °C
   measuredPrefermentTemp?: number,         // measured poolish, biga or levain temperature, °C
@@ -2827,7 +2874,7 @@ export function calculateRecipe(
     directNeedIDY = undefined;
 
     if (!unleavened && yeastType === 'sourdough') {
-      sourdough = sourdoughGuidance(kitchenTemp, flour, feedToMixH, blendProfile?.fermToleranceMultiplier, starterPctOverride);
+      sourdough = sourdoughGuidance(kitchenTemp, flour, blendProfile?.fermToleranceMultiplier, starterPctOverride);
     } else if (!unleavened) {
       const path = doughThermalPath(schedule, numItems, itemWeight, hydration, kitchenTemp, fridgeTemp, targetFDT);
       yeast = recommendYeast(
