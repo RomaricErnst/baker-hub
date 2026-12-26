@@ -138,7 +138,7 @@ for(const fr of [false,true]){
    const dinner=session({bakeName:'Dinner',startTime:NOW+30*H,eatTime:NOW+36*H});
    await seeded(page,{bh_session_v1:JSON.stringify(dinner),bh_journal_v1:JSON.stringify([entryFor('dinner',dinner,NOW-H),entryFor('lunch',lunch,NOW-3*H)]),bh_journal_current_v1:'dinner'},path);
    const rows=page.locator('[data-live-bake]');
-   await expect(rows).toHaveCount(1);
+   await expect(rows).toHaveCount(2); // round 114: tomorrow's start is a row under the card
    await expect(rows.first()).toHaveAttribute('data-live-bake','lunch');
    const dots=page.getByRole('button',{name:L('Options for Lunch','Options pour Lunch'),exact:true});
    await dots.tap();
@@ -146,15 +146,14 @@ for(const fr of [false,true]){
    await expect(sheet.locator('[data-rate-now]')).toHaveCount(0);
    await expect(sheet.getByRole('button',{name:L(/^Bake again/,/^Refaire/)})).toHaveCount(0);
    await sheet.getByRole('button',{name:L('Delete from this device','Supprimer de cet appareil'),exact:true}).tap();
-   await expect(page.locator('[data-journal-removed="lunch"]')).toContainText(L('Lunch removed ·','Lunch supprimée ·'));
+   await expect(page.locator('[data-journal-removed="lunch"]')).toContainText(L('Lunch · deleted','Lunch · supprimée'));
   });
 
   test('8: Preparation › Fillings lists every topping, with the standard bottom bar',async({page})=>{
    const s=session({startTime:NOW+2*H,eatTime:NOW+8*H,pizzaParty:{qtys:{diavola:2,marinara:2}}});
    await seeded(page,{bh_session_v1:JSON.stringify(s),bh_journal_v1:JSON.stringify([entryFor('one',s,NOW-H)]),bh_journal_current_v1:'one'},path);
    await resume(page,fr);
-   await section(page,fr,L('Preparation','Préparation'));
-   await page.getByRole('button',{name:L('Fillings','Garnitures'),exact:true}).tap();
+   await section(page,fr,L('Prepare the toppings','Préparer les garnitures')); // round 114: the toppings' own page, under Preparation in "Your bake"
    for(const name of L(['Spicy Calabrian salami','Garlic','Dried oregano','Fresh chilli'],['Salami calabrais épicé','Ail','Origan séché','Piment frais']))
     await expect(page.getByText(name,{exact:true}).filter({visible:true}).first()).toBeVisible();
    const bar=page.locator('.bh-step-actions:visible').last();
@@ -170,7 +169,7 @@ for(const fr of [false,true]){
    await section(page,fr,L('Recipe','Recette'));
    const bar=page.locator('.bh-recipe-next:visible').last();
    await expect(bar.locator('[data-recipe-next]')).toHaveAccessibleName(L('Pizza menu','Carte des pizzas')) /* round 114: the way on before the plan starts */; // round 76
-   expect(await fitsOneLine(bar.locator('[data-recipe-next]')),'Recipe button on one line').toBe(true);
+   expect(await fitsOneLine(bar.locator('[data-recipe-next] .bh-step-cta-name')),'Recipe button on one line').toBe(true);
    const add=page.locator('[data-add-fillings]:visible');
    await expect(add.locator('[data-errand-name]')).toHaveText(L('Pizza menu','Carte des pizzas')); // round 83: the Pizza menu errand row (round 76's "Choose toppings" is gone)
    await add.tap();

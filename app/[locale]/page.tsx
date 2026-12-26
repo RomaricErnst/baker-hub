@@ -7533,7 +7533,7 @@ export default function Home() {
         {/* Remounted when its words change, so a longer wording starts again from the fullest. */}
         <FitLine key={variants.join('|')} as="span" wrapLast data-errand-status="" spoken={variants[0]} variants={variants} style={{fontSize:13,lineHeight:1.25,color:'var(--smoke)'}}/>
       </span>
-      <span aria-hidden="true" className="bh-errand-go">›</span>
+      <span aria-hidden="true" className="bh-errand-go"><Arrow/></span>
     </button>;
   const recipeErrands=recipeGenerated?<div data-recipe-errands className="bh-errands">
     {fillingsStep&&errandRow('menu',menuRowName,menuStatusAll,{'data-toppings-step':'','data-add-fillings':''},openToppingsStep)}

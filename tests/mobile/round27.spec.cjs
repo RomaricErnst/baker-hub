@@ -41,6 +41,7 @@ async function neapolitan(page,fr,temp){
  await forward(page).tap();
 }
 
+// Round 114: an ingredient's amount is a figure over its name.
 for(const lang of ['en','fr']){
  const fr=lang==='fr';
  test.describe(`round 27 (${lang})`,()=>{
@@ -166,7 +167,7 @@ test.describe('round 27 (en-US)',()=>{
   const text=(await page.locator('body').innerText());
   expect(text).toMatch(/\d+(\.\d)? oz/);
   // Round 29 (owner): salt in table-salt teaspoons with grams beside them, never ounces.
-  expect(text).toMatch(/Salt\s*\n(?:[^\n]*\n)?\s*[\d ⅛¼⅜½⅝¾⅞]+ tsp table salt · \d+ g/);
+  expect(text).toMatch(/[\d ⅛¼⅜½⅝¾⅞]+ tsp\s+table salt\s+\d+ g\s+Salt/);
   expect(await page.evaluate(()=>localStorage.getItem('bh_units'))).toBe(null);
  });
 });
