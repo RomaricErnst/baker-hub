@@ -187,6 +187,8 @@ test.describe('two bakes',()=>{
   const nextAction=await page.locator('section[data-guide-phase="preparation"][data-guide-action="true"]:not([data-guide-done="true"])').first().getAttribute('data-guide-title');
   const bulk=page.locator(`section[data-guide-title="${nextAction}"]`);
   await page.waitForTimeout(500);
+  // Round 114: a step two hours and two folds ahead has no "done" yet: at its time it has.
+  await page.clock.setFixedTime(new Date('2026-11-21T19:32:00Z'));await page.reload();await expect(page.locator('section[data-direct-step]:visible').first()).toBeVisible({timeout:20000});
   await openStepTitled(page,nextAction);
   // Round 82: on a page of several actions the control is named by its action (« Façonnage fait », « Pâtons au frigo »).
   await page.locator('[data-step-done]:visible:not([data-done-place="undo"]) input').first().click();

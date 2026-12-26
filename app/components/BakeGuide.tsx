@@ -2534,7 +2534,8 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
     }
     // A page of several actions (shape, then the fridge): each of the others keeps its own quiet line, so a later one can be
     // ticked without the first ("says I shaped when I didn't", D2), and an earlier one undone.
-    for (const a of acts) if (a !== open && a !== last && (a.done || a.at - now <= EARLY_REACH_MS)) out.set(a.n, { place: 'early' });
+    const reached = dayOrder.slice(0, dayOrder.indexOf(readStep)).every(k => pageDone(k) || dueNowAt(pageAt(k)));
+    for (const a of acts) if (a !== open && a !== last && (a.done || a.at - now <= EARLY_REACH_MS && (reached || !!open && out.has(open.n)))) out.set(a.n, { place: 'early' });
     return out;
   })();
   const controlFor = (n: number) => pageControls.get(n);

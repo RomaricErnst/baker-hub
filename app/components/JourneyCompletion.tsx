@@ -24,7 +24,7 @@ export default function JourneyCompletion({isFr,complete=true,onSave,onShare,ses
     catch(e) { if(!(e instanceof DOMException&&e.name==='AbortError'))setError(true); }
     finally { setBusy(false); }
   }
-  return <section aria-label={sectionLabel ?? (isFr?'Fin de la fournée':'Finish your bake')} style={{marginTop:24,padding:'20px 0',borderTop:'1px solid var(--border)'}}>
+  return <section aria-label={sectionLabel ?? (isFr?'Fin de la fournée':'Finish your bake')} style={{marginTop:24,marginBottom:'var(--bh-bottom-bar,0px)' /* it follows the bar's own space: its last button stays above the bar, "Done · Undo" included */,padding:'20px 0',borderTop:'1px solid var(--border)'}}>
     {complete&&<p role="status" style={{fontWeight:700}}>{completionMessage ?? (isFr?'Tout est prêt. Bon appétit !':'Everything is ready. Enjoy!')}</p>}
     {note&&<p>{note}</p>}
     <div style={{display:'flex',flexWrap:'wrap',gap:12}}>
