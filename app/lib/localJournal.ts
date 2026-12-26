@@ -20,6 +20,7 @@ import { foldActionLabel } from '../utils/scheduleAvailability';
 import { starterActionLabel } from '../utils/starterBuild';
 import { foldStillDue } from '../utils/directGuide';
 import { breadTimes, type SliceKind } from '../utils/servingTime';
+import { breadCoolTitle } from '../utils/breadNames';
 
 export const JOURNAL_KEY = 'bh_journal_v1';
 export const JOURNAL_CURRENT_KEY = 'bh_journal_current_v1';
@@ -275,8 +276,8 @@ export interface LiveJournalBake {
    *  the bar names) instead of naming a step. A question (`ask`) still names its step. */
   resume?: boolean;
   /** Round 113 (3): the bread is out of the oven (or its bake is ticked) and not yet at its slice time: the row says when
-   *  it can be cut and opens the guide's Cool step (`openAt`; none known: it resumes). `at` is the slice time. */
-  cooling?: { kind: SliceKind; slice: number | null; openAt?: number };
+   *  it can be cut and opens the guide's Cool step. `at` is the slice time. */
+  cooling?: { kind: SliceKind; slice: number | null };
 }
 
 /** A baked bake stays on home as "Rate" for this long after its bake time, until rated (20 Nov 2026 round 6,
@@ -342,12 +343,11 @@ export function breadCoolingNow(entry: JournalEntry, now = Date.now()): { kind: 
   const until = times.slice ? +times.slice : entry.eatTime + 2 * 3600000;
   if (now >= until) return null;
   const steps = guidePlanSnapshot(entry.id)?.steps ?? [];
-  const cool = steps.find(isCoolStep), bake = cool && steps.filter(s => s.phase === 'cooking' && s.step < cool.step).at(-1);
-  if (now < +times.out && !entry.session.bakedDone && !bake?.done && !cool?.done) return null;
+  // The guide's Cool step has no time of its own, so the bake is the last oven step saved.
+  const bake = steps.filter(s => s.phase === 'cooking').at(-1);
+  if (now < +times.out && !entry.session.bakedDone && !bake?.done) return null;
   return { kind: times.kind, slice: times.slice ? +times.slice : null, until };
 }
-/** The guide's Cool step (`Cool the loaf` / « Laisser refroidir le pain »). */
-const isCoolStep = (s: { title: string; phase?: string }) => s.phase === 'cooking' && /^(Cool |Laisser refroidir )/.test(s.title);
 
 export function liveJournalBakes(now = Date.now(), locale?: string): LiveJournalBake[] {
   return liveBakeRows(listJournal(), now, locale);
@@ -507,8 +507,7 @@ export function liveBakeRows(entries: JournalEntry[], now = Date.now(), locale?:
     // Round 113 (3): a cooling bread is neither over nor on an oven step; at its slice time it is over (then to rate).
     const cooling = breadCoolingNow(entry, now);
     if (cooling) {
-      const step = plan?.steps.find(isCoolStep);
-      rows.push({ entry, at: cooling.until, label: step ? step.page || step.title : null, current: true, started: true, ...(step ? {} : { resume: true }), cooling: { kind: cooling.kind, slice: cooling.slice, ...(step ? { openAt: step.at } : {}) } });
+      rows.push({ entry, at: cooling.until, label: breadCoolTitle(entry.styleKey, !!locale?.startsWith('fr')), current: true, started: true, cooling: { kind: cooling.kind, slice: cooling.slice } });
       continue;
     }
     const over = breadSliceable(entry, now) || journalBakeFinished(entry) || entry.eatTime + 2 * 3600000 <= now || (!!plan && !target && entry.eatTime <= now);

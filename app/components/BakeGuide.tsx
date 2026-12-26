@@ -2337,6 +2337,8 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
     if (a.step) return ofStep(a.step);
     if (a.mix) return ofStep([...stepKinds.current.entries()].find(([n, kind]) => kind.mixing && !!stepRefs.current[n])?.[0] ?? 0);
     if (a.pref) return ofStep([...stepKinds.current.entries()].find(([n, kind]) => kind.firstAction && !kind.mixing && !!stepRefs.current[n])?.[0] ?? 0);
+    // Round 113: the bread on its rack: the oven section's last card (Cool), which has no time of its own.
+    if (a.cool) return ofStep(isBread && !servedWarm ? stepRefs.current.reduce((last, el, i) => el?.dataset.guidePhase === 'cooking' ? i : last, 0) : 0);
     if (a.at === undefined) return none;
     if (mixAdd && a.label === mixAdd.title && Math.abs(a.at - mixAdd.at) <= 5 * 60000) return ofStep(mixAdd.step);
     const steps = [...(stepTimesCtx?.times.entries() ?? [])].filter(([n]) => !!stepRefs.current[n]).map(([n, at]) => ({ step: n, at, title: titleOfStep(n), page: pageTitleOf(pageKeyOf(n) || n) }));

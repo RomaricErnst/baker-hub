@@ -1273,7 +1273,7 @@ export default function Home() {
    *  (round 78). Opening never ticks (rule A). */
   const [guideArrival,setGuideArrival]=useState<GuideArrival|null>(null);
   const arrivalSeq=useRef(0);
-  const arrive=(way:GuideArrival['way'],section:'protocol'|'service',target:{at?:number;label?:string;step?:number;mix?:boolean;pref?:boolean}={})=>
+  const arrive=(way:GuideArrival['way'],section:'protocol'|'service',target:{at?:number;label?:string;step?:number;mix?:boolean;pref?:boolean;cool?:boolean}={})=>
     setGuideArrival({n:++arrivalSeq.current,way,section:section==='service'?'cooking':'preparation',...target});
   const arrived=useCallback((n:number)=>setGuideArrival(current=>current?.n===n?null:current),[]);
   const [executionClock,setExecutionClock]=useState(()=>Date.now());
@@ -1607,7 +1607,7 @@ export default function Home() {
   // Resume mid-bake opens the guide, where the due step is, not the page last viewed (16 Nov retention review).
   const resumeToNow = useRef(false);
   /** The time of the step a home row names (round 68 (02); round 69 (01): any step, not only the mix), or false. */
-  const rowOpensStep = useRef<{at:number;label?:string}|false>(false);
+  const rowOpensStep = useRef<{at:number;label?:string;cool?:boolean}|false>(false);
   /** Round 102: the bake a home row is opening (its journal id), so the arrival is issued for that bake once it is the
    *  one in the page (another bake's entry is restored asynchronously), and a count that runs the arrival when the bake
    *  was already in the page (nothing else changes then). */
@@ -1979,7 +1979,8 @@ export default function Home() {
     // the Resume card.
     const reloadedOn = (history.state as {bakerNavigation?: {home?: boolean; family?: string | null; route?: string; view?: string; simpleStep?: number; customStep?: number; overview?: boolean}} | null)?.bakerNavigation;
     const reloadedMidBake = !bakeOver && !!session.recipeGenerated && !!reloadedOn && !reloadedOn.home && reloadedOn.family === session.bakeType;
-    if (rateNow && !readAuthIntent()) {
+    // Round 113: the wordmark goes Home even then (it reopened the rating, and Home's other bakes were out of reach).
+    if (rateNow && !reloadedOn?.home && !readAuthIntent()) {
       acceptCurrentSessionStorage(); answerWelcomeBack();
       applySession(session);
       setServiceView('dough'); openDestination('service');
@@ -3985,7 +3986,8 @@ export default function Home() {
     const firstDue=Math.min(+startTime,plannedPreparationAt,...starterEvents.filter(event=>event.kind!=='last_fed'&&event.kind!=='known_peak').map(event=>+event.time));
     // Within half a day of the first step, the bake reopens where its Now/Next step is, not on the section it
     // was left on while planning (18 Nov 2026 retention round 4: Baking & serving while "Next: Start Dough").
-    if(bakedDone||(!named&&!(execution||mixExecution||firstDue<=now+12*3600_000)))return;
+    const cool=namedRow!==false&&!!namedRow.cool;
+    if(bakedDone&&!cool||(!named&&!(execution||mixExecution||firstDue<=now+12*3600_000)))return;
     // The section of the step the bar names (the guide's own snapshot), so header and page agree (a take-out at
     // the preheat is a Preparation step); without one, the oven from 90 minutes before the bake.
     const plan=(()=>{try{const id=journalId??currentJournalId();return id?guidePlanSnapshot(id):null;}catch{return null;}})();
@@ -3997,9 +3999,9 @@ export default function Home() {
     if(!markedPhase&&!named){resumeSectionPending.current=true;window.setTimeout(()=>{resumeSectionPending.current=false;},4000);}
     // Round 69 (01): the row's own step opens (the step planned nearest its time, in its section), whatever it is.
     const rowStepPhase=named&&plan?[...plan.steps].sort((a,b)=>Math.abs(a.at-namedRow.at)-Math.abs(b.at-namedRow.at))[0]?.phase:undefined;
-    const section=rowStepPhase?(rowStepPhase==='cooking'?'service':'protocol'):oven?'service':'protocol';
+    const section=cool?'service':rowStepPhase?(rowStepPhase==='cooking'?'service':'protocol'):oven?'service':'protocol';
     if(section==='service')setServiceView('dough');else setProtocolView('dough');
-    openDestination(section,{way:named?'home':'resume',...(named?{at:namedRow.at,label:namedRow.label}:{})});
+    openDestination(section,{way:named?'home':'resume',...(cool?{cool}:named?{at:namedRow.at,label:namedRow.label}:{})});
   },[recipeGenerated,destination,journalId,resumeTick]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(()=>{if(!execution&&!mixExecution)return;if(destination==='organisation'){setActiveStep(7);setAdvancedStep(9);setSetupOverview(false);}else if(destination==='batch'&&batchView!=='fillings')openDestination('recipe');},[execution,mixExecution,destination,batchView,activeStep,advancedStep,setupOverview]);
   function acceptFreshPlan(method:'none'|'poolish'|'biga',mix:Date,bake:Date,hours:number,inFridge:boolean,newBlocks:AvailabilityBlock[]) {
@@ -4054,7 +4056,7 @@ export default function Home() {
     // step ahead is opened at its time (round 69's row rule).
     // Round 102: the card's step is named to the guide whether it is ahead or due now (its time and its label), so the
     // label and the landing are one step by construction, a display-only step such as the starter's take-out included.
-    answerWelcomeBack(); resumeToNow.current = true; rowOpensStep.current = row.resume ? false : row.label ? {at: row.cooling?.openAt ?? row.at, label: row.label} : row.current ? false : {at: row.at}; landOnOpenStep();
+    answerWelcomeBack(); resumeToNow.current = true; rowOpensStep.current = row.resume ? false : row.label ? {at: row.at, label: row.label, ...(row.cooling ? {cool: true} : {})} : row.current ? false : {at: row.at}; landOnOpenStep();
     resumeFor.current = row.entry.id; setResumeTick(n => n + 1);
     // The bake already in this browser's draft resumes from it (it may be a second ahead of its entry).
     if ((row.entry.id === currentJournalId() || row.entry.id === DRAFT_SESSION_ID) && pendingSession?.recipeGenerated) { const own = loadSession(); acceptCurrentSessionStorage(); if (own) { applySession(own); return; } }
@@ -4123,7 +4125,7 @@ export default function Home() {
     };
     // Round 113: a bread on its rack: when it can be cut, in the bake-time screen's words.
     const coolingLead = (c: NonNullable<LiveJournalBake['cooling']>, label: string | null) =>
-      `${label ?? (fr ? 'Laisser refroidir le pain' : 'Cool the bread')} · ${sliceWords(c.kind, c.slice === null ? null : whenOf(c.slice), fr)}`;
+      `${label ?? ''} · ${sliceWords(c.kind, c.slice === null ? null : whenOf(c.slice), fr)}`;
     const lead = (row: LiveJournalBake, short = false) => row.ask ? missedStepQuestion(row.ask, fr, short) : row.cooling ? coolingLead(row.cooling, row.label)
       : `${row.current && row.at <= now ? (fr ? 'Maintenant' : 'Now') : whenOf(row.at)} · ${stepOf(row)}`;
     const dueLine = (row: LiveJournalBake) => {
@@ -4970,7 +4972,7 @@ export default function Home() {
     window.scrollTo({ top: 0, behavior: 'instant' });
   }
 
-  function openDestination(next:BakeDestination,target:{way?:GuideArrival['way'];at?:number;label?:string;step?:number;mix?:boolean;pref?:boolean}={}) {
+  function openDestination(next:BakeDestination,target:{way?:GuideArrival['way'];at?:number;label?:string;step?:number;mix?:boolean;pref?:boolean;cool?:boolean}={}) {
     // Round 78: Preparation entered from a section (the Recipe's button, the Shopping list, the menu) opens on the due
     // step. Round 102: as one arrival, for Baking & serving too; a named step (`target`) opens instead of the due one.
     if(next==='protocol'||next==='service'){const {way,...named}=target;arrive(way??(named.step||named.mix||named.pref?'step':'section'),next,named);}
