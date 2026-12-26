@@ -10,6 +10,7 @@ const SHOTS='/tmp/claude-0/-home-claude/95a4be40-6056-5c1e-aeaf-75fb16280be2/scr
 const shot=async(page,name)=>{if(process.env.R3_SHOTS)await page.screenshot({path:SHOTS+(process.env.R3_SHOTS)+'-'+name+'.png'});};
 const stored=page=>page.evaluate(()=>JSON.parse(localStorage.getItem('bh_session_v1')));
 const bar=page=>page.locator('.bh-bake-navigator').first();
+// Round 114: the step's one "Step done" is in the bottom bar (or at the step's end while it is ahead), so it is looked for on the page.
 test.use({actionTimeout:20000});
 function session(extra={}){
  const start=Date.parse('2026-11-20T10:00:00Z'),eat=Date.parse('2026-11-21T11:30:00Z');
@@ -225,7 +226,7 @@ test.describe('a loaf, zero ticks and one tick',()=>{
   await install(page,storageFor('loaf-1',loaf()),'2026-11-21T07:10:00Z');
   await reopen(page,'2026-11-21T07:10:00Z');
   await resumeFromHome(page);
-  await page.locator('section[data-guide-title="Start Dough"]').getByRole('checkbox',{name:'Step done',exact:true}).click();
+  await page.getByRole('checkbox',{name:'Step done',exact:true}).click();
   await expect.poll(async()=>(await stored(page)).execution?.actualAt??null).not.toBeNull();
   // 10:50: the shaping (10:15 since round 7's baguette apprêt bound) is unticked and the final rise (a wait) is
   // the clock's step: Now stays on the shaping.

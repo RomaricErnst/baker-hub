@@ -5,6 +5,7 @@ const fs=require('node:fs'),path=require('node:path');
 // 26 Dec 2026, round 113 part 2 (CLAUDE.md): "Create my recipe" always answers; one flour everywhere; Home keeps a cooling
 // loaf, every planned bake and an unfinished plan beside the rating; the second half of the balls is a step of its own; the
 // app opens on the bake whose step is due. EN/FR; the suite's widths. R113B_SHOTS=<dir> writes screenshots.
+// Round 114: the step's one "Step done" is in the bottom bar (or at the step's end while it is ahead), so it is looked for on the page.
 test.use({serviceWorkers:'block',timezoneId:'Europe/London'});
 const T=s=>Date.parse(s+'Z');
 const SHOTS=process.env.R113B_SHOTS;
@@ -144,13 +145,13 @@ for(const lang of ['en','fr']){
   await openAt(page,out.at+60000,url);
   if(await card(page).isVisible().catch(()=>false)||!await title(page).isVisible().catch(()=>false)){await card(page).waitFor({timeout:20000});await card(page).tap();}
   await expect(title(page)).toHaveText(L(/out of the fridge/,/^Sortir les pâtons$/),{timeout:20000});
-  await page.locator('section[data-direct-step]:visible [data-step-done] input').first().tap();
+  await page.locator('[data-step-done]:visible input').first().tap();
   await openAt(page,rest.at+60000,url);
   await expect(card(page).locator('[data-home-step]')).toHaveText(`${L('Now','Maintenant')} · ${REST}`,{timeout:20000});
   await noOverflow(page);await shot(page,`A4-home-${lang}`);
   await card(page).tap();
   await expect(title(page)).toHaveText(REST,{timeout:20000});
-  const tick=page.locator('section[data-direct-step]:visible [data-step-done] input').first();
+  const tick=page.locator('[data-step-done]:visible input').first();
   await expect(tick).not.toBeChecked();
   await noOverflow(page);await shot(page,`A4-page-${lang}`);
   await tick.tap();await expect(tick).toBeChecked();

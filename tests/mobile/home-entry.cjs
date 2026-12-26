@@ -1,11 +1,20 @@
 // Round 94 (owner design "A clear way back into the bake", 21 Dec 2026): home's way back into a bake. A bake with a recipe
 // is the brown card (it opens its next step in Preparation); a draft is "Continue planning" (it resumes where it was left).
 // Main's single "Resume →" / "View ingredients →" card is gone; specs that tapped it tap these.
-exports.HOME_RESUME = '[data-home-primary], [data-home-row="draft"]';
+// Round 114 (one brown step on home, the rest in My bakes): a draft waits in My bakes; home's link names it
+// ("My bakes · 1 draft"), and it is resumed from its row there. `resumeBake` taps through both.
+exports.HOME_RESUME = '[data-home-primary], [data-home-more][data-live-setup]';
+exports.resumeBake = async (page, opts = { timeout: 20000 }) => {
+  const entry = page.locator(exports.HOME_RESUME).first();
+  await entry.waitFor(opts);
+  const draft = await entry.getAttribute('data-live-setup') !== null;
+  await entry.tap(opts);
+  if (draft) await page.locator('[data-draft-home]').tap(opts);
+};
 /** Taps home's way back into the bake, then opens the Recipe (main's "View ingredients →" landed there; the card opens
  *  the next step in Preparation). `root` is the page. */
 exports.resumeToRecipe = async (page, timeout = 20000) => {
-  await page.locator(exports.HOME_RESUME).first().tap({ timeout });
+  await exports.resumeBake(page, { timeout });
   const trigger = page.locator('.bh-bake-navigator-trigger').first();
   await trigger.waitFor({ timeout });
   await page.waitForTimeout(600);

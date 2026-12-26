@@ -5,6 +5,7 @@ const {answerMixFromHome,answerMixInGuide}=require('./answer-mix.cjs'); // round
 
 // 7 Dec 2026 round 52 (CLAUDE.md, round 52): the fourth fresh retest (Edinburgh, Nantes, Singapore). The bake-day button
 // and bar follow the clock at every step, folds included (a direct pizza, a biga, a levain), EN/FR, at 320 and 390.
+// Round 114: the step's one "Step done" is in the bottom bar (or at the step's end while it is ahead), so it is looked for on the page.
 test.use({serviceWorkers:'block'});
 const stored=page=>page.evaluate(()=>JSON.parse(localStorage.getItem('bh_session_v1')||'null'));
 async function start(page,at,lang,prof,last){
@@ -78,7 +79,7 @@ for(const lang of ['en','fr']){
    await expect(page.locator('[data-direct-oven]:visible')).toHaveCount(0);
    await reopenAt(page,mix+5*60000,fr);
    await expect(page.locator('[data-direct-title]:visible')).toHaveText(L('Start Dough','Pétrir la pâte'));
-   await expect(page.locator('section[data-direct-step]:visible [data-step-done]')).toBeVisible();
+   await expect(page.locator('[data-step-done]:visible')).toBeVisible();
    await expect(page.locator('[data-strip-start]')).toHaveText(L(/^Mix /,/^Pétrissage /));
    // Each fold at its time: the bar and the button name it; ticking it moves both on.
    const folds=await page.evaluate(()=>[...document.querySelectorAll('[data-fold-tick]')].map(e=>e.getAttribute('data-fold-tick')));
@@ -111,7 +112,7 @@ for(const lang of ['en','fr']){
    const step=page.locator('section[data-direct-step]:visible');
    // Round 78: the take-out is the page, else it is opened from "All steps".
    if(!/out of the fridge|Sortir/i.test(await step.getAttribute('data-guide-title')??'')){await page.locator('section[data-direct-step]:visible [data-all-steps]').tap();await page.getByRole('dialog').locator('[data-sheet-row]').filter({hasText:L(/out of the fridge/i,/Sortir/)}).first().tap();}
-   await step.locator('[data-step-done] input').tap();
+   await page.locator('[data-step-done]:visible input').tap();
    if(await step.locator('[data-early-tick-yes]').count())await step.locator('[data-early-tick-yes]').tap();
    await expect(step).toHaveAttribute('data-guide-done','true');
    await expect(step.locator('[data-out-early]')).toHaveText(L(/^Out 1 h early: start checking from 4:30pm\.$/,/^Sortie 1 h plus tôt : vérifiez dès 16h30\.$/));

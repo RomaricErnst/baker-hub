@@ -6,6 +6,7 @@ const {HOME_RESUME}=require('./home-entry.cjs'); // round 94: the brown card or 
 // the Recipe (15); a step on a later day is named on Preparation's button (7); the open due card's button is its own
 // "Step done" (5); the strip shows before the first step (9); a rated bake is over on home, with its rating (4). EN/FR,
 // 320 and 390.
+// Round 114: the step's one "Step done" is in the bottom bar (or at the step's end while it is ahead), so it is looked for on the page.
 test.use({serviceWorkers:'block'});
 const SGT=s=>Date.parse(s+'+08:00');
 const stored=page=>page.evaluate(()=>JSON.parse(localStorage.getItem('bh_session_v1')||'null'));
@@ -85,7 +86,7 @@ for(const lang of ['en','fr']){
    // Round 78: at the mix Preparation opens on it, Now, with its own Step done, which ticks it.
    const step=page.locator('section[data-direct-step]:visible');
    await expect(step.locator('[data-prep-status]')).toHaveText(L('Now','Maintenant'));
-   const box=step.locator('[data-step-done] input');
+   const box=page.locator('[data-step-done]:visible input');
    if(await box.count()){await box.tap();await expect(step.locator('[data-prep-status]')).toHaveText(L('Done','Fait'));}
    else await expect(step.locator('[data-late-question]')).toBeVisible();
    await noOverflow(page);

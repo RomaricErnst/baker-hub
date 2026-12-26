@@ -27,6 +27,7 @@ const mayaStorage=(session=pizzaSession(),more={})=>({bh_session_v1:JSON.stringi
 
 // One bake under way: home is the bake's card and nothing else (round 94, rule B; the single Resume card is gone).
 const resumeOne=async page=>{await expect(page.locator('[data-home-primary]')).toHaveCount(1);await expect(page.locator('[data-home-row]')).toHaveCount(0);await page.locator(HOME_RESUME).tap();};
+// Round 114: the step's one "Step done" is in the bottom bar (or at the step's end while it is ahead), so it is looked for on the page.
 test.use({timezoneId:'Asia/Singapore',locale:'en-SG'});
 
 /** Round 78: Preparation is a direct guide: a step is opened through "All steps" (or is already the page). Round 82: a
@@ -134,7 +135,7 @@ test('EN: mixing with Step done records it and stays in Preparation (no setup, n
  await page.clock.fastForward('01:30:30');
  await expect(page.locator('[data-prep-state="live"]')).toBeVisible({timeout:20000});
  await openStepTitled(page,'Start Dough');
- await page.locator('section[data-guide-title="Start Dough"]').getByRole('checkbox',{name:'Step done',exact:true}).click();
+ await page.getByRole('checkbox',{name:'Step done',exact:true}).click();
  // A tick is the plan's time, never the minute of the tap (18 Nov 2026 retention round 4, owner's design).
  await expect.poll(async()=>(await stored(page)).execution?.actualAt??0).toBe(Date.parse('2026-11-20T12:00:00Z'));
  expect((await stored(page)).execution.stated).toBe(false);
@@ -188,7 +189,7 @@ test.describe('two bakes',()=>{
   await page.waitForTimeout(500);
   await openStepTitled(page,nextAction);
   // Round 82: on a page of several actions the control is named by its action (« Façonnage fait », « Pâtons au frigo »).
-  await bulk.locator('[data-step-done] input').click();
+  await page.locator('[data-step-done]:visible input').click();
   // Round 50 (4): more than 30 minutes early the tick asks once.
   { const yes=bulk.locator('[data-early-tick-yes]'); if(await yes.count())await yes.click(); }
   await expect(bulk).toHaveAttribute('data-guide-done','true');

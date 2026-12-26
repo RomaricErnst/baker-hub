@@ -5,6 +5,7 @@ const {HOME_RESUME}=require('./home-entry.cjs'); // round 94: the brown card or 
 // 13 Dec 2026 round 60 (CLAUDE.md, round 60): simpler bake day. Preparation's button is the section's forward until a
 // step is within the hour; the oven's rows open in place; Baking & serving is the same list; Your plan's rows open their
 // step in Preparation; Customize after a Simple recipe walks every Custom page; the one-time pointers. EN/FR, 320 and 390.
+// Round 114: the step's one "Step done" is in the bottom bar (or at the step's end while it is ahead), so it is looked for on the page.
 test.use({serviceWorkers:'block'});
 const SGT=s=>Date.parse(s+'+08:00');
 const stored=page=>page.evaluate(()=>JSON.parse(localStorage.getItem('bh_session_v1')||'null'));
@@ -107,7 +108,7 @@ for(const lang of ['en','fr']){
    if(!(await page.locator('section[data-direct-step]:visible').count()))await toSection(page,fr?/^Préparation/:/^Preparation/);
    // Round 78: due, Start Dough is the page (Now) with its own Step done.
    await expect(page.locator('[data-direct-title]:visible')).toHaveText(L('Start Dough','Pétrir la pâte'));
-   await expect(page.locator('section[data-direct-step]:visible [data-step-done]')).toBeVisible();
+   await expect(page.locator('[data-step-done]:visible')).toBeVisible();
    await expect(page.locator('[data-pointer]')).toHaveCount(0); // round 61h: no pointer in a suite that starts with them seen
    expect(errors).toEqual([]);
   });

@@ -4,6 +4,7 @@ const {HOME_RESUME}=require('./home-entry.cjs'); // round 94: the brown card or 
 
 // 6 Dec 2026 round 47 (CLAUDE.md, round 47): guidance after the recipe and on bake day. Display only. EN/FR, and
 // en-US for the no-scale walk (item 4). Run at 320 and 390.
+// Round 114: the step's one "Step done" is in the bottom bar (or at the step's end while it is ahead), so it is looked for on the page.
 test.use({serviceWorkers:'block'});
 const SGT=s=>Date.parse(s+'+08:00');
 const stored=page=>page.evaluate(()=>JSON.parse(localStorage.getItem('bh_session_v1')||'null'));
@@ -98,7 +99,7 @@ for(const lang of ['en','fr']){
    // At the mix, tick it; it folds once the clock is past it.
    await reopenAt(page,s.startTime+5*60000,fr);
    await expect(openStep(page)).toHaveCount(1);
-   await page.locator('[data-guide-phase=preparation]:visible [data-step-done]').first().tap();
+   await page.locator('[data-step-done]:visible').first().tap();
    // Back the next day (> 6 h): no old card is open; the button goes to the take-out, never back to a past step.
    // Round 59: the balls' time out of the fridge at 20 °C (2 h 15) puts the take-out at 5:15pm; round 60 (a): the button
    // names it within the hour.
@@ -147,7 +148,7 @@ for(const lang of ['en','fr']){
    await expect(q).toContainText(L('Have you mixed the dough?','Avez-vous pétri la pâte ?'));
    await expect(q.locator('[data-late-planned]')).toBeVisible();
    await expect(page.locator('.bh-start-status')).toHaveCount(0);
-   await expect(openStep(page).locator('[data-step-done]')).toHaveCount(0);
+   await expect(page.locator('[data-step-done]:visible')).toHaveCount(0);
    await noOverflow(page);
    expect(errors).toEqual([]);
   });

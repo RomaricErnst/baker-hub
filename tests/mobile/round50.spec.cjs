@@ -5,6 +5,7 @@ const {answerMixFromHome,answerMixInGuide}=require('./answer-mix.cjs'); // round
 
 // 7 Dec 2026 round 50 (CLAUDE.md, round 50): the third fresh retest (Toulouse, Chicago, Melbourne). EN/FR, en-US for
 // the Chicago case. Run at 320 and 390.
+// Round 114: the step's one "Step done" is in the bottom bar (or at the step's end while it is ahead), so it is looked for on the page.
 test.use({serviceWorkers:'block'});
 const SGT=s=>Date.parse(s+'+08:00');
 const stored=page=>page.evaluate(()=>JSON.parse(localStorage.getItem('bh_session_v1')||'null'));
@@ -111,7 +112,7 @@ for(const lang of ['en','fr']){
    // Round 78: the due step is the page, Now, with its own Step done; the bar's "Next step ›" reads the step after it.
    const next=page.locator('.bh-direct-bar [data-step-next]');
    await expect(openStep(page).locator('[data-prep-status]')).toHaveText(L('Now','Maintenant'));
-   await expect(openStep(page).locator('[data-step-done]')).toBeVisible();
+   await expect(page.locator('[data-step-done]:visible')).toBeVisible();
    await expect(next).toHaveAccessibleName(new RegExp('^'+L('Next step: ','Étape suivante\u00a0: ')));
    // A wait with nothing due for hours: no card open, the rail's Now in view, with its day when the next step is tomorrow.
    // (the fridge step at 10:45pm stays Now for 2 h, then Spread, Sat 9:15am, is next and nothing is due)
@@ -130,14 +131,14 @@ for(const lang of ['en','fr']){
    const lastTitle=await page.locator('section[data-guide-phase="preparation"][data-guide-action="true"]:not([data-guide-wait="true"])').last().getAttribute('data-guide-title');
    const last=page.locator(`section[data-guide-title="${lastTitle}"]`);
    if(!(await last.isVisible())){await page.locator('section[data-direct-step]:visible [data-all-steps]').tap();await page.getByRole('dialog').locator('[data-sheet-row]').filter({hasText:lastTitle}).first().tap();}
-   const done=last.locator('[data-step-done] input');
+   const done=page.locator('[data-step-done]:visible input');
    await done.tap();
    const ask=last.locator('[data-early-tick]');
    await expect(ask).toContainText(L(/^Not yet \(.+\)\. Tick anyway\?/,/^Pas encore \(.+\)\. Cocher quand même \?/));
    await ask.locator('[data-early-tick-no]').tap();
    await expect(ask).toHaveCount(0);
    await expect(last).not.toHaveAttribute('data-guide-done','true');
-   await last.locator('[data-step-done] input').tap();
+   await page.locator('[data-step-done]:visible input').tap();
    await last.locator('[data-early-tick-yes]').tap();
    await expect(last).toHaveAttribute('data-guide-done','true');
    await noOverflow(page);

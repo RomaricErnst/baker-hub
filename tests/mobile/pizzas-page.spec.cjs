@@ -4,6 +4,7 @@ const {test,expect}=require('../../.ci-tools/node_modules/@playwright/test');
 // and pizzas. The style is the first filter chip, the pool size sits in the search field, the
 // results count shows only while filtering, "Create my own pizza" sits above the first pizza, and
 // "See my selection" under the title opens the selection sheet; the tally sits in the Your bake bar.
+// Round 114: no glyphs (a drawn arrow says "opens here").
 test.use({timezoneId:'Asia/Singapore'});
 
 for(const fr of [false,true])test(`${fr?'fr':'en'}: Pizzas page, first visit to a chosen pizza`,async({page})=>{
@@ -31,7 +32,7 @@ for(const fr of [false,true])test(`${fr?'fr':'en'}: Pizzas page, first visit to 
  await expect(page.locator('[data-results-count]')).toHaveCount(0);
  await expect(page.locator('[data-pizza-count]')).toHaveCount(0); // round 68 (06): the heading says it until a pizza is picked
  await expect(page.getByRole('searchbox')).toHaveAttribute('placeholder',L(/^Search \d+ pizzas or an ingredient…$/,/^Rechercher parmi \d+ pizzas ou un ingrédient…$/));
- await expect(page.locator('[data-style-chip]')).toHaveText(L('Neapolitan ▾',/^Napolitaine ▾$/));
+ await expect(page.locator('[data-style-chip]')).toHaveText(L(/^Neapolitan\s*$/,/^Napolitaine\s*$/));
  await expect(page.locator('[data-create-pizza]')).toHaveText(L('+ Create','+ Créer')); // round 68 (06): in the heading row
  await expect(page.locator('[data-create-pizza]')).toHaveAccessibleName(L('Create my own pizza','Créer ma pizza'));
 
@@ -39,8 +40,8 @@ for(const fr of [false,true])test(`${fr?'fr':'en'}: Pizzas page, first visit to 
  const card=page.getByRole('group',{name:/^Margherita(?: · \d+)?$/});
  await card.getByRole('button',{name:/^\+/}).tap();
  // The tally rides in the sticky Your bake bar (25 Nov 2026): one place, in view at every scroll position.
- await expect(page.locator('[data-navigator-bake]')).toHaveText(L('· 1 of 4 chosen','· 1 sur 4 choisie'));
- await expect(page.locator('[data-pizza-count]')).not.toContainText(L('of 4 chosen','sur 4 choisie'));
+ await expect(page.locator('[data-navigator-bake]')).toHaveText(L('1 of 4 chosen','1 sur 4 choisie'));
+ await expect(page.locator('[data-pizzas-head] h1')).toHaveText(L('1 of 4 chosen','1 sur 4 choisie')); // the title says it too, with the selection and the number under it
  await page.evaluate(()=>window.scrollTo(0,document.documentElement.scrollHeight));
  await expect(page.locator('[data-navigator-bake]')).toBeInViewport();
  await page.evaluate(()=>window.scrollTo(0,0));

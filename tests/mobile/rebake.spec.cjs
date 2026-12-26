@@ -1,4 +1,5 @@
 const {test,expect}=require('../../.ci-tools/node_modules/@playwright/test');
+// Round 114: one bar: the section's button in the header.
 
 // Bake again from My bakes: the kitchen is asked again, then the scheduler opens
 // on the shifted bake (a week later), not the previous bake's times, and the
@@ -37,9 +38,9 @@ for(const mode of ['simple','custom'])test(`${mode}: bake again opens the next w
  const nextWeek=await local(page,9,19); // the draft's own bake, a week on
  // A Customized bake opens on its bake time, then Create my recipe (20 Nov 2026 round 6, A13); round 34: the kitchen
  // temperature first, last week's value as its preset.
- if(mode==='custom'){await expect(page.locator('.bh-bake-navigator').first()).toContainText('Kitchen');await expect(page.locator('[data-last-kitchen]')).toHaveText(/^Last time: \d+\s?°C$/);
+ if(mode==='custom'){await expect(page.locator('.bh-bake-navigator-trigger').first()).toContainText('Kitchen');await expect(page.locator('[data-last-kitchen]')).toHaveText(/^Last time: \d+\s?°C$/);
   await page.locator('.bh-batch-actions:visible [data-bh-forward]:visible').tap();
-  await expect(page.locator('.bh-bake-navigator').first()).toContainText('Bake time');await expect(page.getByLabel('Number of pizzas',{exact:true})).toHaveCount(0);return expect(errors).toEqual([]);}
+  await expect(page.locator('.bh-bake-navigator-trigger').first()).toContainText('Bake time');await expect(page.getByLabel('Number of pizzas',{exact:true})).toHaveCount(0);return expect(errors).toEqual([]);}
  // Bake again opens on how much (18 Nov 2026 retention round 3); the kitchen follows, then the bake time.
  await expect(page.getByLabel('Number of pizzas',{exact:true})).toBeVisible();
  await page.locator('.bh-step-actions:visible [data-bh-forward]:visible, .bh-batch-actions:visible [data-bh-forward]:visible').first().tap();

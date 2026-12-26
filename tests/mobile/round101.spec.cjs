@@ -11,6 +11,7 @@ const {pinClock,SGT}=require('./clock.cjs');
 // no plan to the journal, and Home asks nothing about it; (5) Asleep stays applied when a too-close bake time moves;
 // (6) Bake again bakes in the usual oven saved since; (7) the pizza path ends with "Rate this bake →"; (8) one notes
 // field, in the rating sheet. EN/FR at 320 and 390. Shots: SHOTS=<dir>.
+// Round 114: the step's one "Step done" is in the bottom bar (or at the step's end while it is ahead), so it is looked for on the page.
 test.use({serviceWorkers:'block',timezoneId:'Asia/Singapore'});
 const stored=page=>page.evaluate(()=>JSON.parse(localStorage.getItem('bh_session_v1')||'null'));
 const journal=page=>page.evaluate(()=>JSON.parse(localStorage.getItem('bh_journal_v1')||'[]'));
@@ -144,9 +145,9 @@ for(const [lang,locale] of LANGS) test.describe(lang,()=>{
     const intent=()=>page.evaluate(()=>sessionStorage.getItem('bh_auth_intent'));
     // Round 108: Save is the header's alone on the Mes pizzas end screen (the end block's own Save is gone).
     await expect(page.getByRole('region',{name:fr?'Fin du service des pizzas sélectionnées':'Finish serving selected pizzas',exact:true}).getByRole('button',{name:fr?'Enregistrer':'Save',exact:true})).toHaveCount(0);
-    const save=page.locator('.bh-header-save:visible').first();
+    // Round 114: "Keep in my account" is Menu's first row (it was the header's Save).
     const menu=page.locator('#bakerhub-menu');
-    const ask=async()=>{await save.scrollIntoViewIfNeeded();await save.tap();await expect(menu).toBeVisible();expect(await intent()).toBe('save');};
+    const ask=async()=>{await page.locator('.bh-header-menu').tap();await menu.locator('[data-keep-account]').getByRole('button').tap();await expect(menu).toBeVisible();await expect.poll(intent).toBe('save');expect(await intent()).toBe('save');};
     // Close.
     await ask();
     await menu.getByRole('button',{name:fr?'Fermer':'Close',exact:true}).first().tap();
@@ -335,7 +336,7 @@ for(const [lang,locale] of LANGS) test.describe(`${lang} starter`,()=>{
     // (Which step the guide opens on is round 102's; the take-out is the page before the feed.)
     if(!takeOut.test(await open1.getAttribute('data-guide-title')??''))await page.locator('[data-step-prev]:visible').tap();
     await expect(open1).toHaveAttribute('data-guide-title',takeOut,{timeout:20000});
-    await open1.getByRole('checkbox',{name:fr?'Étape faite':'Step done',exact:true}).check();
+    await page.getByRole('checkbox',{name:fr?'Étape faite':'Step done',exact:true}).check();
     await expect(open1).toHaveAttribute('data-guide-done','true');
     await page.waitForTimeout(800);
     // Five minutes after the feed's time the take-out has left the list. Its tick goes with it.

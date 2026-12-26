@@ -175,7 +175,7 @@ for(const lang of ['en','fr']){
 }
 
 // 9: at 150 % zoom (260 px) the header and the main button fit.
-test('9: 260 px — the wordmark beside Save, the Recipe button whole',async({page})=>{
+test('9: 260 px — Home, the section and Menu side by side, the Recipe button whole',async({page})=>{
  test.setTimeout(120000);
  await page.setViewportSize({width:260,height:560});
  await start(page,SGT('2026-12-02T11:00'),'fr');
@@ -183,8 +183,8 @@ test('9: 260 px — the wordmark beside Save, the Recipe button whole',async({pa
  await page.getByLabel('Date et heure de cuisson',{exact:true}).fill('2026-12-02T19:30');
  await page.getByRole('button',{name:'Générer ma recette',exact:true}).tap();
  await expect.poll(async()=>(await stored(page))?.recipeGenerated,{timeout:60000}).toBe(true);
- const logo=await page.locator('.bh-wordmark').boundingBox(),save=await page.locator('.bh-header-save').boundingBox();
- expect(logo.x+logo.width).toBeLessThanOrEqual(save.x+1);
+ const home=await page.locator('[data-logo-home]').boundingBox(),bar=await page.locator('.bh-bake-navigator-trigger').boundingBox(),menu=await page.locator('.bh-header-menu').boundingBox();
+ expect(home.x+home.width).toBeLessThanOrEqual(bar.x+1);expect(bar.x+bar.width).toBeLessThanOrEqual(menu.x+1);
  const cut=await page.evaluate(()=>[...document.querySelectorAll('.bh-step-actions .bh-cta-text')].filter(e=>e.scrollWidth>e.clientWidth+1).map(e=>e.textContent));
  expect(cut).toEqual([]);
 });
