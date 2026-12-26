@@ -252,29 +252,32 @@ for(const lang of ['en','fr']){
   // time before the preheat.
   await expect(page.locator('[data-home-primary]').first()).toContainText(L(/Preheat|Take the rest of the balls out/,/Préchauffer|Sortir le reste des pâtons/),{timeout:20000});
   await page.locator('[data-home-primary]').first().tap();
-  // Round 110 (3.4): the card's "rest of the balls" opens the take-out step, where the line is.
-  await expect(step.locator('[data-direct-title]').first()).toContainText(L(/Preheat|Take the dough out of the fridge/,/Préchauffer|Sortir les pâtons/),{timeout:20000});
-  await page.getByRole('button',{name:L(/Preparation/,/préparation/i)}).filter({visible:true}).last().tap();
+  // Round 113 (A4): the rest of the balls is a step of its own: the card opens it (it opened the take-out step before),
+  // and the first take-out is a row of All steps.
+  await expect(step.locator('[data-direct-title]').first()).toContainText(L(/Preheat|Take the rest of the balls out/,/Préchauffer|Sortir le reste des pâtons/),{timeout:20000});
+  await step.locator('[data-all-steps]').tap();
+  await page.locator('[data-all-steps-sheet] [data-sheet-row]').filter({hasText:L(/dough out of the fridge/,/Sortir les pâtons/)}).first().tap();
   await expect(step.locator('[data-direct-title]').first()).toContainText(L(/out of the fridge/,/Sortir/),{timeout:20000});
   // The same time; its length is now the truth (3 h out of the fridge, it read 2 h 15).
   expect(outAt).toMatch(L(/^Fri 5:15pm · 2 h 15/,/^ven\. 17h15 · 2 h 15/));
   expect(await step.locator('[data-direct-when]').first().innerText()).toMatch(L(/^Fri 5:15pm · 3 h/,/^ven\. 17h15 · 3 h/));
   await expect(step.locator('[data-step-done] input').first()).toBeChecked();
   await shot(page,`104-move-after-${lang}`);
-  // Round 111: the rest of the balls is a row of its own in All steps, at its time, after the take-out; it opens the
-  // take-out page (where its line is) and is never the Now or the reading row.
+  // Round 113 (A4, supersedes round 111's extra row): the rest of the balls is a step's own row, right after the
+  // take-out, not ticked with it; it opens its own page.
   await page.keyboard.press('Escape');
   await expect(page.locator('.bh-journey-scrim')).toHaveCount(0,{timeout:20000});
   await step.locator('[data-all-steps]').tap();
-  const extra=page.locator('[data-all-steps-sheet] [data-sheet-extra]');
+  const sheetRows=page.locator('[data-all-steps-sheet] [data-sheet-row]');
+  const extra=sheetRows.filter({hasText:L(/rest of the balls/,/reste des pâtons/)});
   await expect(extra).toHaveCount(1,{timeout:20000});
-  await expect(extra).toContainText(L(/rest of the balls/,/reste des pâtons/));
-  await expect(extra).not.toHaveAttribute('data-sheet-now',/.*/);
-  expect(await page.evaluate(()=>{const rows=[...document.querySelectorAll('[data-all-steps-sheet] [data-sheet-row]')];const i=rows.findIndex(r=>r.hasAttribute('data-sheet-extra'));return i>0&&rows[i-1].getAttribute('data-sheet-row')===rows[i].getAttribute('data-sheet-row');})).toBe(true);
+  await expect(extra).not.toHaveAttribute('data-sheet-done','true');
+  const words=await sheetRows.allInnerTexts(),at=words.findIndex(t=>L(/rest of the balls/,/reste des pâtons/).test(t));
+  expect(words[at-1]).toMatch(L(/dough out of the fridge/,/Sortir les pâtons/));
   await noOverflow(page);
   await shot(page,`111-all-steps-rest-${lang}`);
   await extra.tap();
-  await expect(step.locator('[data-direct-title]').first()).toContainText(L(/out of the fridge/,/Sortir/),{timeout:20000});
+  await expect(step.locator('[data-direct-title]').first()).toContainText(L(/rest of the balls/,/reste des pâtons/),{timeout:20000});
  });
  test(`${lang}: 103 an accepted plan with an entered yeast amount stays put when the app is reopened later`,async({page})=>{
   // Custom Neapolitan, 6 × 260 g, 22 °C, spiral, 0.15 % instant typed; bake Sat 16 Jan 7:00pm, Start Dough Fri 4:45pm.
