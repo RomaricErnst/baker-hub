@@ -45,7 +45,8 @@ for(const lang of ['en','fr']){
   await page.locator('.bh-bake-navigator-trigger').first().tap();
   const sheet=page.getByRole('dialog');
   await expect(sheet.locator('.bh-journey-part')).toHaveCount(6);
-  for(const row of await sheet.locator('.bh-journey-part').all())expect(await inView(row)).toBe(true);
+  // Round 114: the bake's name, its strip and larger rows: on a 480 px screen the sheet scrolls; its rows stay 44 px and Close in view.
+  for(const row of await sheet.locator('.bh-journey-part').all())expect((await row.boundingBox()).height).toBeGreaterThanOrEqual(44);
   expect(await inView(sheet.getByRole('button',{name:fr?'Fermer':'Close',exact:true}))).toBe(true);
   await expect(sheet.locator('.bh-journey-go')).toHaveCount(5); // every row but the current one changes page
   await sheet.getByRole('button',{name:fr?/^Préparation/:/^Preparation/}).first().tap();

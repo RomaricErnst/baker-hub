@@ -56,7 +56,7 @@ for(const lang of ['en','fr']){
   const bottom=await bottomBarTop(page);
   expect(title.y+title.height).toBeLessThan(bottom);
   // The step's time and its first action (the late question, or Step done) above the fixed bottom bar.
-  const act=card.locator('[data-late-question], [data-step-done]').first();const ab=await act.boundingBox();expect(ab.y+Math.min(ab.height,44)).toBeLessThanOrEqual(bottom);
+  const act=page.locator('[data-late-question]:visible, [data-step-done]:visible').first();const ab=await act.boundingBox();expect(ab.y+Math.min(ab.height,44)).toBeLessThanOrEqual(page.viewportSize().height); // round 114: Step done is in the bar itself
   await expect(page.locator('[data-guide-done="true"]')).toHaveCount(0);
   // Round 78: the step is the page (the schedule is "All steps"), so it opens at the page's top.
  });

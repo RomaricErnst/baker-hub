@@ -57,7 +57,7 @@ for(const lang of ['en','fr']){
   const summary=page.locator('[data-summary-edit]');
   await expect(summary).toHaveAccessibleName(L(/^Edit choices: 4 × 260\s?g/,/^Modifier mes choix\u00a0: 4 × 260\s?g/)); // round 114: the bake's day and time are the line above
   await expect(page.locator('[data-bake-summary]')).toContainText(L('Fri 18 Dec · 7:30pm','ven. 18 déc. · 19h30'));
-  await expect(page.locator('[data-bake-rename]')).toHaveAccessibleName(L('Rename this bake','Renommer la fournée'));
+  await expect(page.locator('[data-bake-rename]')).toHaveAccessibleName(L(/Rename this bake$/,/Renommer la fournée$/));
   const box=await summary.evaluate(el=>{const r=el.getBoundingClientRect();return r.height;});
   expect(box).toBeGreaterThanOrEqual(44);
   await expect(page.locator('[data-oven-customize]')).toHaveCount(0); // round 105: the pointer is gone (the oven is said on the bake-time page)

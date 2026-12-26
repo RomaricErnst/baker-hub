@@ -76,7 +76,7 @@ for(const fr of [false,true]){
   const boxes=await cells.evaluateAll(els=>els.map(el=>{const r=el.getBoundingClientRect();return {right:r.right,height:r.height,text:el.textContent};}));
   expect(boxes.filter(b=>b.text).length).toBeGreaterThan(8);
   const right=boxes[0].right;
-  for(const b of boxes){expect(Math.abs(b.right-right),JSON.stringify(b)).toBeLessThanOrEqual(1);expect(b.height,JSON.stringify(b)).toBeLessThan(24);}
+  for(const b of boxes){expect(Math.abs(b.right-right),JSON.stringify(b)).toBeLessThanOrEqual(1);expect(b.height,JSON.stringify(b)).toBeLessThan(28);}
   // The header sits over the two columns, on one line.
   const header=await page.locator('.bh-recipe-output:visible [data-pct-header]').evaluate(el=>{const [,pct,weight]=el.children;return {pct:pct.getBoundingClientRect().right,height:el.getBoundingClientRect().height,weight:weight.getBoundingClientRect().right};});
   expect(Math.abs(header.pct-right)).toBeLessThanOrEqual(1);

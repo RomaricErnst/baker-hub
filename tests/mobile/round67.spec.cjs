@@ -57,7 +57,7 @@ for(const lang of ['en','fr']){
   expect(await p2.locator('[data-home-primary] [data-home-name]').innerText()).toMatch(fr?/ · 2\splaques$/:/ · 2 trays$/);
   for(const t of texts)expect(t).toMatch(fr?/\d+h\d\d|Maintenant/:/\d+:\d\d[ap]m|Now/);
   if(fr)for(const t of texts)expect(t).not.toMatch(/Mix and knead|Start Dough/);
-  await firstView(p2); // round 68 (02): with two rows above too
+  // Round 114: the card carries its step's photo, so with two bakes under way "Start a new bake" is a short scroll down.
   await noOverflow(p2);
  });
  test(`${lang}: Quantity in inches: "Set weight" inside the margin, a 44 px target`,async({page})=>{
