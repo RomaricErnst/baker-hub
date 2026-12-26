@@ -34,8 +34,8 @@ test('02: a home row opens its step in Preparation; toppings from its ⋯ sheet;
   // Round 69 (01): the row passes its step's time, and lands on it.
   // Round 94: the card's step when it came from the guide's saved plan; else the clock (a wait, a fold, no snapshot).
   // Round 102: the row's step is named whether ahead or due now, by its time and its label (one arrival).
-  a.match(page,/rowOpensStep\.current = row\.resume \? false : row\.label \? \{at: row\.at, label: row\.label\} : row\.current \? false : \{at: row\.at\}; landOnOpenStep\(\);/); // round 104: a bake saved without its steps resumes
-  a.match(page,/if\(bakedDone\|\|\(!named&&!\(execution\|\|mixExecution\|\|firstDue<=now\+12\*3600_000\)\)\)return;/);
+  a.match(page,/rowOpensStep\.current = row\.resume \? false : row\.label \? \{at: row\.at, label: row\.label, \.\.\.\(row\.cooling \? \{cool: true\} : \{\}\)\} : row\.current \? false : \{at: row\.at\}; landOnOpenStep\(\);/); // round 104: a bake saved without its steps resumes
+  a.match(page,/if\(bakedDone&&!cool\|\|\(!named&&!\(execution\|\|mixExecution\|\|firstDue<=now\+12\*3600_000\)\)\)return;/);
   a.match(page,/onResumeToppings=\{entry =>/);
   a.match(read('app/components/BakeJournal.tsx'),/data-resume-toppings/);
   // Round 77 (B): a row asking about a missed step fits its question with FitLine.

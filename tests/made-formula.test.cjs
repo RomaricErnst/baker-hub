@@ -20,7 +20,11 @@ for(const styleKey of ['neapolitan','baguette','pan'])for(const method of ['none
  // preferment holds only its own dose, sized for its own window (yeast model, 19 Nov 2026); the final dough's
  // yeast is weighed at the mix for the dough's new path, so the same poolish or biga still fits.
  if(!recipe.protocolIssue&&styleKey!=='pan')assert.equal(context.madeFormulaMatches(fact,shifted,{prefHours:hours}),method!=='none','a weighed direct dough cannot be green with old yeast; a made preferment stays valid');
- if(recipe.preferment){const wrongDose={...fact,recipe:{...recipe,preferment:{...recipe.preferment,prefYeastGrams:recipe.preferment.prefYeastGrams+1}}};assert.equal(context.madeFormulaMatches(wrongDose,schedule,{prefHours:hours}),false,'dose comparison applies even when the existing model clamps its recommendation');}
+ // Round 113 (reason: a poolish made late was refused every plan on a dose sized for its planned hours): what is made is
+ // judged by its own window of hours (`prefWindow`), as one started now; other flour or water is another preferment.
+ if(recipe.preferment){const other=change=>({...fact,recipe:{...recipe,preferment:{...recipe.preferment,...change}}});
+  assert.equal(context.madeFormulaMatches(other({prefYeastGrams:recipe.preferment.prefYeastGrams*1.2}),schedule,{prefHours:hours}),!recipe.protocolIssue);
+  assert.equal(context.madeFormulaMatches(other({prefFlour:recipe.preferment.prefFlour+20}),schedule,{prefHours:hours}),false);}
  assert.deepEqual(fact.recipe,recipe,'checking never changes the used ingredients');
 });
 

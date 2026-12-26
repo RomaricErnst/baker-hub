@@ -122,7 +122,7 @@ for(const lang of ['en','fr']){
    // dots, no counts, no caption (steps live in Preparation). Screen readers hear the bar's sentence.
    await expect(line.locator('[data-strip-now]')).toHaveCount(1);
    // Round 48 (7): "Now · 7 h 15 until <the next step>" above the bar (round 59: the take-out at 5:15pm; was 5 h 30).
-   await expect(line.locator('[data-strip-left]')).toHaveText(L(/^7 h 15 until \S/,/^\S.* dans 7 h 15$/)) // round 50 (9): Now said once;
+   await expect(line.locator('[data-strip-left]')).toHaveText(L(/^\S.* in 7 h 15$/,/^\S.* dans 7 h 15$/)) // round 50 (9): Now said once; round 113 (B12): a sentence, "Take the dough out … in 7 h 15";
    // Round 50 (9): widths in proportion to time; at 320 px the fridge may keep only its length ("18 h 15").
    await expect(line.locator('[data-strip-seg="fridge"]')).toContainText(L(/Fridge|\d+\s?h/,/Frigo|\d+\s?h/));
    await expect(line.locator('[data-line-dot], [data-line-caption], [data-line-count]')).toHaveCount(0);

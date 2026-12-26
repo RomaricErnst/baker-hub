@@ -382,6 +382,14 @@ export function stripLayout(segs: StripSegment[], width: number, labelPx: (label
     const r = { x0: x, x1: x + w, showLabel: mode[i] === 'label', ...(mode[i] === 'short' ? { short: dur[i] } : {}) }; x += w; return r; });
 }
 
+/** Round 113 (p3, p7): the segment the dough is in keeps its word only while that costs no other: a 15-minute shaping kept
+ *  "Shaped 15 min", every longer spell had to be at least as wide, and the whole strip went blank. */
+export function stripLayoutFor(segs: StripSegment[], width: number, labelPx: (label: string) => number, current: number) {
+  const words = (layout: ReturnType<typeof stripLayout>) => layout.filter(l => l.showLabel || l.short).length;
+  const kept = stripLayout(segs, width, labelPx, current), plain = stripLayout(segs, width, labelPx);
+  return words(kept) >= words(plain) ? kept : plain;
+}
+
 export function BakeLineStrip({ model, now, left, until, due, mixed, mixedAt, locale }: { model: BakeLineModel; now: number; left?: string | null; until?: string | null; due?: boolean; mixed?: boolean; /** Round 61 (item 8): a mix recorded with its time: when it finished. */ mixedAt?: number | null; locale: string }) {
   const [ref, width] = useWidth(300);
   const fr = locale.startsWith('fr');
@@ -390,7 +398,7 @@ export function BakeLineStrip({ model, now, left, until, due, mixed, mixedAt, lo
   // Round 55 (Sydney, text at 140 %): words are measured at the text size on screen, so a label that does not fit drops
   // instead of being clipped, and the countdown keeps its own line.
   const scale = fontScale(ref.current);
-  const layout = stripLayout(segs, width, label => label.length * 6.5 * scale, segs.findIndex(s => s.kind !== 'oven' && s.from <= now && now < s.to));
+  const layout = stripLayoutFor(segs, width, label => label.length * 6.5 * scale, segs.findIndex(s => s.kind !== 'oven' && s.from <= now && now < s.to));
   const at = (t: number) => {
     const i = segs.findIndex(s => s.from <= t && t < s.to);
     if (i < 0) return t < segs[0].from ? 0 : width;
@@ -403,9 +411,10 @@ export function BakeLineStrip({ model, now, left, until, due, mixed, mixedAt, lo
   const nowX = before ? 0 : now >= model.from && now <= model.to ? at(now) : null;
   // Round 48 (7): "Now · 5 h 15 until shaping" above the bar, clear of the segments' words: what the countdown counts to.
   // Round 50 (9): "Now" is said once on screen (the bar and Preparation say it): the tick's label is the countdown alone.
+  // Round 113 (p3, p5): the step, then its time, as in French: "Shape the balls in 45 min" ("45 min until shape the balls").
   // Round 52 (1): a step due now reads "fold 1 now" / « Rabat 1 maintenant » (never "0 min until fold 1").
   const leftText = nowX !== null && due && until ? (fr ? `${until.charAt(0).toUpperCase()}${until.slice(1)} maintenant` : `${until} now`)
-    : nowX !== null && left ? (until ? (fr ? `${until.charAt(0).toUpperCase()}${until.slice(1)} dans ${left}` : `${left} until ${until}`) : (fr ? `encore ${left}` : `${left} left`)) : null;
+    : nowX !== null && left ? (until ? `${until.charAt(0).toUpperCase()}${until.slice(1)} ${fr ? 'dans' : 'in'} ${left}` : (fr ? `encore ${left}` : `${left} left`)) : null;
   const lw = leftText ? leftText.length * 6.6 * scale : 0;
   const day = (ms: number) => new Date(ms).toLocaleDateString(fr ? 'fr-FR' : enDateTag(), { weekday: 'short' });
   // Round 48 (7): the left end is the dough's own start ("Mixed Sat 7:00am", or the preferment's), never a starter feed

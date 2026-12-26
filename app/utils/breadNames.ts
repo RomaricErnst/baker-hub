@@ -32,6 +32,10 @@ export function breadNoun(styleKey: string | null | undefined, count: number, fr
   return fr ? (count === 1 ? 'pain' : 'pains') : (count === 1 ? 'loaf' : 'loaves');
 }
 
+/** The guide's Cool step, as Home names it while the bread is on its rack (round 113). */
+export function breadCoolTitle(styleKey: string | null | undefined, fr: boolean): string {
+  return styleKey === 'brioche' ? (fr ? 'Laisser refroidir la brioche' : 'Cool the brioche') : styleKey === 'focaccia' ? (fr ? 'Laisser refroidir la focaccia' : 'Cool the focaccia') : fr ? 'Laisser refroidir le pain' : 'Cool the bread';
+}
 /** Default bake title when the baker has not named the bake. */
 export function breadBakeTitle(styleKey: string | null | undefined, fr: boolean): string {
   const name = styleKey ? NAMES[styleKey] : undefined;

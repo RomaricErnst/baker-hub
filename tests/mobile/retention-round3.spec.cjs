@@ -124,6 +124,9 @@ test.describe('Maya, zero ticks',()=>{
   // Preparation's forward action leads to the oven without a single tick.
   await page.locator('.bh-bake-navigator-trigger').tap();
   await page.getByRole('navigation',{name:'Your bake',exact:true}).getByRole('button').filter({has:page.getByText('Preparation',{exact:true})}).tap();
+  // Round 113 (A4): Preparation reopens on the page last read (the first take-out); the rest of the balls is the step after
+  // it, the last of Preparation.
+  await page.getByRole('button',{name:/^Next step: Take the rest of the balls out/}).filter({visible:true}).tap();
   await expect(page.getByRole('button',{name:'Baking & serving →',exact:true})).toBeVisible();
   expect((await stored(page)).mixExecution).toBeUndefined();
   // Round 110 (2.2): her one answer about the mix ("as planned") is the only record; the clock recorded nothing.

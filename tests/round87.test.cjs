@@ -88,7 +88,7 @@ test('cases: exact product, unknown W with hours, estimate only, plan longer tha
   const ce = D.durationEvidence(celnat, ov);
   assert.equal(ce.group, 'estimated'); assert.deepEqual(D.durationBadge(ce, ov, 'en'), { text: 'Estimated to hold a night', green: false });
   assert.equal(D.durationBadge(ce, { coldH: 17 }, 'fr') && D.durationBadge(D.durationEvidence(celnat, { coldH: 17 }), { coldH: 17 }, 'fr').text, 'Devrait tenir ce planning (estimation) · frigo 17\u00a0h');
-  assert.match(D.durationEstimateLine(celnat, 'en'), /^Estimated: about \d+–\d+\u00a0h in the fridge, from W\u00a0~\d+ \(Molini Lario’s table\)\. Not published for this flour\.$/);
+  assert.match(D.durationEstimateLine(celnat, 'en'), /^Estimated: about \d+–\d+\u00a0h in the fridge for a direct dough, from W\u00a0~\d+ \(Molini Lario’s table\)\. Not published for this flour\.$/);
   // A plan longer than published: Campaillette 12–14 h, 17 h plan.
   const camp = by('gmp_campaillette_grand_siecle'), cp = D.durationEvidence(camp, { coldH: 17 });
   assert.equal(cp.kind, 'published-short');

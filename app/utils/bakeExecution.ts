@@ -38,18 +38,20 @@ export interface BakeExecution {
   started?: boolean;
   /** Round 112 (C4): recorded by answering the late question (`lateAnswer`), not by ticking along. */
   answer?: boolean;
+  /** Round 113 (R2): the time the plan runs from when `actualAt`, given once later steps were done, could not move them. */
+  planAt?: number;
 }
 /** Round 112 (C4): a first record made more than 15 minutes after the step's planned time answers Home's question; a later
  *  change of its time keeps what it was. A start ("Start now") is not an answer: its tick comes after. */
-export function lateAnswer(previous: { answer?: boolean } | null | undefined, plannedAt: number, now: number, started = false): { answer?: true } {
-  return (previous ? previous.answer : !started && now - plannedAt > RECORDED_ON_PLAN_MS) ? { answer: true } : {};
+export function lateAnswer(previous: { answer?: boolean } | null | undefined, plannedAt: number, now: number, started = false, onTimeMs = RECORDED_ON_PLAN_MS): { answer?: true } {
+  // Round 113 (R6): a mix ticked before its planned end is on time, not an answer to a late question (`onTimeMs`).
+  return (previous ? previous.answer : !started && now - plannedAt > onTimeMs) ? { answer: true } : {};
 }
-/** Round 104: a mix the baker said they are starting is under way, not done, for the mix's own length; a tick ends it
- * sooner (the page clears `started`). After that length the record reads as any recorded mix. */
-/** Round 110 (1.2): how long a poolish or biga the baker said they are starting reads as under way (weigh, stir, cover). */
-export const PREF_STARTED_MS = 15 * 60_000;
-export function mixStartedOnly(record: { actualAt: number; started?: boolean } | undefined | null, mixLeadMs: number, now: number): boolean {
-  return !!record && record.started === true && now < record.actualAt + Math.max(mixLeadMs, 5 * 60_000);
+/** Round 104: a mix, poolish or biga the baker said they are starting is under way, not done, until its tick (the page
+ * clears `started`). Round 113: the clock never ends it (rule A). It did, after the mix's own length: the step then read
+ * "Done" with its box ticked while Home still named it, and the baker who tapped the box to finish unticked it. */
+export function startedOnly(record: { started?: boolean } | undefined | null): boolean {
+  return record?.started === true;
 }
 export function normalizeBakeExecution(value: unknown): BakeExecution | undefined {
   if (!value || typeof value !== 'object') return undefined;
@@ -239,7 +241,9 @@ export interface MixExecution {actualAt:number;recordedAt:number;recipe:RecipeRe
  /** Round 104: started, not finished (`mixStartedOnly`). */
  started?:boolean;
  /** Round 112 (C4): recorded by answering the late question (`lateAnswer`). */
- answer?:boolean}
+ answer?:boolean;
+ /** Round 113 (R2): the time the plan runs from, when it is not `actualAt` (as `BakeExecution.planAt`). */
+ planAt?:number}
 export function normalizeMixExecution(value:unknown):MixExecution|undefined {
  if(!value||typeof value!=='object')return undefined;
  const v=value as MixExecution;

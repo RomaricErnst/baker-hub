@@ -123,7 +123,7 @@ for(const lang of ['en','fr']){
   await search(page).fill('Celnat T65');
   await page.locator('[data-duration-show-all]').tap();
   await rowOf(page,'Celnat T65 Bio').locator('[data-flour-details]').tap();
-  await expect(page.getByRole('dialog').locator('[data-flour-rise="estimate"]')).toHaveText(fr?/^Estimation\u202f: environ \d+–\d+\u00a0h au frigo, d’après W\u00a0~\d+ \(table de Molini Lario\)\. Non publiée pour cette farine\.$/:/^Estimated: about \d+–\d+\u00a0h in the fridge, from W\u00a0~\d+ \(Molini Lario’s table\)\. Not published for this flour\.$/);
+  await expect(page.getByRole('dialog').locator('[data-flour-rise="estimate"]')).toHaveText(fr?/^Estimation\u202f: environ \d+–\d+\u00a0h au frigo pour une pâte directe, d’après W\u00a0~\d+ \(table de Molini Lario\)\. Non publiée pour cette farine\.$/:/^Estimated: about \d+–\d+\u00a0h in the fridge for a direct dough, from W\u00a0~\d+ \(Molini Lario’s table\)\. Not published for this flour\.$/);
   await shot(page,`details-estimate-${lang}`);
  });
 

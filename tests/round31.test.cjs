@@ -194,7 +194,7 @@ test('7: a traditional oven fires 90 min before the bake, never into a busy time
   // A 7:30 bake already fires at 6:45, in the night: the plan has that step either way, so the oven gets its 90 min.
   assert.equal(op.traditionalPreheatExtraMin(at(7, 30), [], 45), 45);
   const page = read('app/[locale]/page.tsx');
-  assert.match(page, /Math\.max\(preheatExtraMin, traditionalExtraMin\)/);
+  assert.match(page, /Math\.max\(chosenMin, traditionalExtraMin\)/);
   assert.match(page, /const planPreheatMin = basePreheatMin;/, 'the dough is planned with the oven’s own figure');
 });
 

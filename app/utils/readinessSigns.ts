@@ -63,4 +63,7 @@ export function waitingBallsLine(w: { useBy: number; staggerMin: number | null }
 /** Round 110 (3.4): when the second half of the balls comes out. */
 export function ballsRestAt(exit: number, staggerMin: number): number { return exit + staggerMin * 60000; }
 export const BALLS_REST_ID = 'balls-rest';
+/** Round 113: kept with the guide's tick times: the minutes the rest of the balls waited when the take-out at `exit` was
+ *  ticked, 0 when every ball came out. */
+export function ballsRestKey(exit: number): string { return `rest:${exit}`; }
 export function ballsRestTitle(fr: boolean): string { return fr ? 'Sortir le reste des pâtons' : 'Take the rest of the balls out'; }

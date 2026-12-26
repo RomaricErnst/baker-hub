@@ -89,7 +89,7 @@ test('5–10: bake day', () => {
   a.match(page,/Date\.now\(\) >= \+firstRecipeAction - 12\*3600000;/);
   // 10: a fold is current an hour at most.
   a.match(guide,/export const FOLD_LATE_MS = 60 \* 60000;/);
-  a.match(guide,/f\.at \+ FOLD_LATE_MS\)\);/);
+  a.match(guide,/foldStillDueAt\(f\.at, now, foldActions\.map\(g => g\.at\), steps\.map\(st => st\.at\), FOLD_LATE_MS\)/); // round 113: the shared rule
 });
 
 test('11, 12: the party tiles in bake order with the next pizza; editor chips', () => {

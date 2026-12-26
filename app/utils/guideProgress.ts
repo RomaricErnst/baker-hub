@@ -59,6 +59,11 @@ export interface ClockStep {
   /** Round 112 (C4): done by answering the late question ("Did you mix the dough?", more than 15 minutes after its time),
    *  not by ticking along: it never makes the baker a ticking one (no "Done?" holds). */
   answer?: boolean;
+  /** Round 113: the baker said they are starting it: under way, neither done nor missed. It stays the one to do until
+   *  `holdUntil` (the next fold or action), whether anything is ticked or not; then the clock moves on, and only the
+   *  baker's tick makes it done (rule A). */
+  started?: boolean;
+  holdUntil?: number;
 }
 export interface ClockMark { step: number; kind: 'now' | 'next'; held: boolean }
 
@@ -81,7 +86,7 @@ export function missedKeyStep(steps: readonly ClockStep[], now: number, lateMs =
   const sorted = [...steps].sort((a, b) => a.at - b.at || a.step - b.step);
   if (sorted.some(s => s.phase === 'cooking' && s.at <= now)) return null;
   for (const s of sorted) {
-    if (!s.asks || s.done || now - s.at <= lateMs) continue;
+    if (!s.asks || s.done || s.started || now - s.at <= lateMs) continue;
     if (sorted.some(o => o.done && o.at > s.at)) continue;
     const mix = sorted.find(o => o.mix && o.at > s.at);
     if (mix && now >= mix.at) continue;
@@ -100,11 +105,11 @@ export function clockMark(steps: readonly ClockStep[], now: number): ClockMark |
   const pending = sorted.filter(s => !s.done && s.at >= lastDoneAt);
   if (!pending.length) return null;
   const due = pending.filter(s => s.at <= now);
-  if (ticked) {
+  if (ticked || due.some(s => s.started)) {
     for (const s of due) {
-      if (!s.action || s.phase === 'cooking') continue;
-      const nextAction = sorted.find(o => o.at > s.at && o.action);
-      if (!nextAction || now < nextAction.at) return restOrNow(sorted, s, now) ?? { step: s.step, kind: 'now', held: due.some(o => o !== s && o.at >= s.at) };
+      if (!s.action || s.phase === 'cooking' || !ticked && !s.started) continue;
+      const nextAt = Math.min(sorted.find(o => o.at > s.at && o.action)?.at ?? Infinity, s.started ? s.holdUntil ?? Infinity : Infinity);
+      if (now < nextAt) return restOrNow(sorted, s, now) ?? { step: s.step, kind: 'now', held: !s.started && due.some(o => o !== s && o.at >= s.at) };
     }
   }
   // Steps planned at the same minute (a sourdough mix and its bulk, a take-out at the preheat): the first of
@@ -180,7 +185,7 @@ export function missedMixStep(steps: readonly ClockStep[], now: number, lateMs =
   void foldTimes;
   const sorted = [...steps].sort((a, b) => a.at - b.at || a.step - b.step);
   const mix = sorted.find(s => s.mix);
-  if (!mix || mix.done || now - mix.at <= lateMs) return null;
+  if (!mix || mix.done || mix.started || now - mix.at <= lateMs) return null;
   if (sorted.some(o => o.done && o.at >= mix.at && o.step !== mix.step)) return null;
   if (now >= Math.min(closesAt ?? Infinity, ...sorted.filter(s => s.phase === 'cooking' && s.at > mix.at).map(s => s.at))) return null;
   return mix;

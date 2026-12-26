@@ -42,13 +42,14 @@ test('1.1 a ticked fold is a tick: a fold planned before it is behind the baker,
 });
 
 test('1.2 "Start now" on a late poolish opens the poolish step, started and not done',()=>{
- assert.equal(E.PREF_STARTED_MS,15*MIN);
- assert.match(page,/recordStartNow\(at,new Date\(kind==='mix'\?at:plan\.mix\),new Date\(plan\.bake\),kind==='preferment'\);/);
+ // Round 113: started until its tick; the clock never ends it (rule A).
+ assert.equal(E.startedOnly({started:true}),true);assert.equal(E.startedOnly({}),false);assert.equal(E.startedOnly(undefined),false);
+ assert.match(page,/recordStartNow\(at,new Date\(kind==='mix'\?at:plan\.mix\),new Date\(plan\.bake\),kind==='preferment',plan\.shape\);/);
  assert.match(page,/openDestination\('protocol',kind==='preferment'\?\{pref:true\}:\{mix:true\}\);/);
- assert.match(page,/const prefStarted=!mixExecution&&mixStartedOnly\(execution&&execution\.method!=='none'\?execution:undefined,PREF_STARTED_MS,executionClock\);/);
+ assert.match(page,/const prefStarted=!mixExecution&&startedOnly\(execution&&execution\.method!=='none'\?execution:undefined\);/);
  assert.equal((page.match(/preparationMade=\{!!execution&&!prefStarted\} prefStarted=\{prefStarted\}/g)||[]).length,2);
  // The tick finishes it: the record keeps its time.
- assert.match(page,/if\(done&&execution\?\.started&&execution\.method!=='none'\)\{const next=\{\.\.\.execution,started:undefined\};/);
+ assert.match(page,/if\(done&&execution\?\.started&&execution\.method!=='none'\)\{const next=\{\.\.\.execution,started:undefined,stated:false\};/);
  // The guide resolves the named step: the preferment's own.
  assert.match(guide,/if \(a\.pref\) return ofStep\(\[\.\.\.stepKinds\.current\.entries\(\)\]\.find\(\(\[n, kind\]\) => kind\.firstAction && !kind\.mixing/);
  // resolveArrival: a named page opens whatever is due (the mix, hours away, was the due page).
@@ -59,11 +60,14 @@ test('1.2 "Start now" on a late poolish opens the poolish step, started and not 
 test('1.3 the clash line: never for a preferment already in the dough; else what happens and what to do',()=>{
  const picker=read('app/components/SchedulePicker.tsx');
  assert.match(picker,/prefWindow:prefUsed\?undefined:execution\.prefWindow,/);
- assert.equal((page.match(/prefUsed:/g)||[]).length,2); // the recorded mix, and a bake moved after it
+ // Round 113: a recorded mix, and a bake moved after it, are judged by the yeast in the bowl alone (`doughVerdict`): no window at all.
+ assert.match(page,/const doughVerdict=\(plan:ScheduleResult,mix:Date/);
  assert.doesNotMatch(page,/ne correspond plus à la levure/);
  assert.doesNotMatch(page,/no longer suits the yeast/);
- assert.match(page,/The dough will be ready before the bake time: move the bake earlier\./);
- assert.match(page,/La pâte aura besoin de plus de temps\\u00a0: retardez la cuisson\./);
+ // Round 113 (R5): the sentences are the rule's; never "bake earlier" (tests/round113a.test.cjs).
+ const rule=read('app/utils/remainingPlan.ts');
+ assert.match(rule,/La pâte aura besoin de plus de temps\\u00a0: retardez la cuisson\./);
+ assert.doesNotMatch(page+rule,/avancez la cuisson|move the bake earlier/);
  // The band is the recorded-mix check's own.
  assert.equal(E.recordedYeastFits(1.7,1.75,1.15),true);
  assert.equal(E.recordedYeastFits(1.7,1.2,1.15),false);
@@ -161,7 +165,7 @@ test('2.2 the clock stays on an unmixed dough while Home asks; the bar reads the
 test('2.3 the mix of a poolish or biga dough asks once about a preferment never recorded',()=>{
  assert.match(guide,/prefAsk: mixing && onMixComplete && onPreparationComplete && onNotYet && \(prefermentType === 'poolish' \|\| prefermentType === 'biga'\) && !preparationMade && !prefStarted && !mixingMade/);
  assert.match(guide,/yes: \(\) => onPreparationComplete\(true\), notYet: \(\) => onNotYet\(\{ kind: 'preferment' \}\)/);
- assert.match(guide,/clockNow\(\) - at > lateAfterMs && !prefAsk;/); // the mix's own question waits for the answer
+ assert.match(guide,/clockNow\(\) - at > askAfterMs && !prefAsk;/); // the mix's own question waits for the answer
  assert.equal(G.missedStepQuestion('poolish',true),'Avez-vous préparé le poolish\u00a0?');
 });
 

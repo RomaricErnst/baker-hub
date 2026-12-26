@@ -32,7 +32,7 @@ import LearnModal from './LearnModal';
 import { IconPreferment, IconStarter, IconMix, IconBulk, IconCold, IconDivide, IconProof, IconPreheat, IconBake } from './StepIcons';
 import { ovenBackTitle } from '../utils/sharedOven';
 import { starterStepShownTime } from '../utils/sharedStarter';
-import { bulkRiseCheck, bulkRiseCheckLine, singleFeedSign, singleFridgeFeed, waitingBalls, waitingBallsLine, ballsRestAt, ballsRestTitle, BALLS_REST_ID } from '../utils/readinessSigns';
+import { bulkRiseCheck, bulkRiseCheckLine, singleFeedSign, singleFridgeFeed, waitingBalls, waitingBallsLine, ballsRestAt, ballsRestTitle, ballsRestKey, BALLS_REST_ID } from '../utils/readinessSigns';
 import { toggleStepCompletion, guideStepSignatures, remapCompletedSteps, clockMark, missedKeyStep, mixClosesAt, openMixQuestion, missedStepQuestion, type ClockStep } from '../utils/guideProgress';
 import { mixingBatchPlan, largeManualDough } from '../utils/mixingBatches';
 import PhaseSummary from './PhaseSummary';
@@ -47,11 +47,12 @@ import { getBreadProtocol } from '../utils/breadProfiles';
 import { firstBatchFoldMinutes, scheduledFoldMinutes } from '../utils/scheduleFolds';
 import { leanBreadBake, withoutPreheatMinutes, nextLoadMinutes, guideUnitText, guideWeightText, type RoundsTakeOut } from '../utils/leanBreadBake';
 import { panPizzaGuide, isPanPizzaStyle } from '../utils/panPizza';
-import { needsScaleHelp, yeastSpoonMeasure, DILUTION_BASE_YEAST_G, SCALE_HELP_BELOW_G } from '../utils/yeastMeasure';
+import { needsScaleHelp, yeastSpoonMeasure, DILUTION_BASE_YEAST_G, SCALE_HELP_BELOW_G, scaleHelpText } from '../utils/yeastMeasure';
 import { prefermentDilution } from '../utils/prefermentDose';
 import { cupsLine, volumeShown, volumeText, CUP_MIN_G, freshYeastMeasure, yeastSpoonDilution } from '../utils/kitchenMeasures';
 import { commercialDilution } from '../utils';
 import { RECORDED_ON_PLAN_MS } from '../utils/bakeExecution';
+import { onTimeMs } from '../utils/remainingPlan';
 import { ovenTopWord } from '../utils/ovenWords';
 import { buildBakeLine, lineDay, type LineRow, type LineGap, type LineSpellKind } from '../utils/bakeLine';
 import FitLine from './FitLine';
@@ -546,7 +547,9 @@ function DoneTimeEditor({at,fr,stated,onChange}:{at:number;fr:boolean;stated:boo
  *  as started that long before, so the rise starts at the tap ("Finished mixing just now · 6:30pm"). */
 /** Round 92 (2): `onNotYet` adds "Not yet" beside "Different time?" on the same line: the Recipe's "Not yet · Update plan"
  *  (Adjust timing for a preferment or a mix, the starter re-plan for a feed), so "I haven't started" is as near as Done. */
-export function LateDoneChoice({fr,plannedAt,tappedAt,onPlanned,onAt,finishLeadMs,onNotYet}:{fr:boolean;plannedAt:number;tappedAt:number;onPlanned:()=>void;onAt:(at:number)=>void;finishLeadMs?:number;onNotYet?:()=>void}){
+export function LateDoneChoice({fr,plannedAt,tappedAt,onPlanned,onAt,finishLeadMs,onNotYet,onTime=false}:{
+  /** Round 113 (R6): the mix's planned time is not over: one answer, "Yes". */
+  onTime?:boolean;fr:boolean;plannedAt:number;tappedAt:number;onPlanned:()=>void;onAt:(at:number)=>void;finishLeadMs?:number;onNotYet?:()=>void}){
   const locale=fr?'fr':'en';
   const [value,setValue]=useState<string|null>(null);
   const local=(ms:number)=>{const d=new Date(ms);d.setMinutes(d.getMinutes()-d.getTimezoneOffset());return d.toISOString().slice(0,16);};
@@ -558,10 +561,10 @@ export function LateDoneChoice({fr,plannedAt,tappedAt,onPlanned,onAt,finishLeadM
   const five=(ms:number)=>Math.floor(ms/300000)*300000;
   const shownNow=finishLeadMs!==undefined?tappedAt:five(tappedAt);
   return <div data-late-done style={{display:'flex',flexWrap:'wrap',gap:8,alignItems:'center',margin:'-4px 0 12px'}}>
-    <button type="button" data-late-planned style={plain} onClick={onPlanned}>{fr?`Fait à ${formatPlanClock(new Date(plannedAt),locale)} (comme prévu)`:`Done at ${formatPlanClock(new Date(plannedAt),locale)} (as planned)`}</button>
-    <button type="button" data-late-now style={plain} onClick={()=>{const now=clockNow(),grid=Math.floor(now/300000)*300000;onAt(finishLeadMs!==undefined?now-finishLeadMs:grid-shownNow<=300000?shownNow:grid);}}>{finishLeadMs!==undefined
+    <button type="button" data-late-planned style={plain} onClick={onPlanned}>{onTime?(fr?'Oui':'Yes'):fr?`Fait à ${formatPlanClock(new Date(plannedAt),locale)} (comme prévu)`:`Done at ${formatPlanClock(new Date(plannedAt),locale)} (as planned)`}</button>
+    {!onTime&&<button type="button" data-late-now style={plain} onClick={()=>{const now=clockNow(),grid=Math.floor(now/300000)*300000;onAt(finishLeadMs!==undefined?now-finishLeadMs:grid-shownNow<=300000?shownNow:grid);}}>{finishLeadMs!==undefined
       ?(fr?`Pétrissage terminé à l’instant · ${formatClock(new Date(tappedAt),locale)}`:`Finished mixing just now · ${formatClock(new Date(tappedAt),locale)}`)
-      :(fr?`Fait à l’instant · ${formatClock(new Date(shownNow),locale)}`:`Done just now · ${formatClock(new Date(shownNow),locale)}`)}</button>
+      :(fr?`Fait à l’instant · ${formatClock(new Date(shownNow),locale)}`:`Done just now · ${formatClock(new Date(shownNow),locale)}`)}</button>}
     {value===null
       ?<span style={{display:'inline-flex',alignItems:'center',whiteSpace:'nowrap'}}><button type="button" style={link} onClick={()=>setValue(local(Math.floor(Date.now()/300000)*300000))}>{fr?'À une autre heure ?':'Different time?'}</button>
         {onNotYet&&<><span aria-hidden="true" style={{padding:'0 8px',color:D.smoke}}>·</span><button type="button" data-late-not-yet style={link} onClick={onNotYet}>{fr?'Pas encore':'Not yet'}</button></>}</span>
@@ -657,8 +660,11 @@ function StepCard({
   // ("Have you mixed the dough?" with the B1.2 pair), not in a card above the list. Never a gate: the clock moves on.
   // Round 55 (Bangkok, 12:05 just after the starter and salt went in): a mix that starts with an autolyse is asked about
   // 15 minutes after the starter (or yeast) and salt go in, never mid-autolyse (`lateMixAfterH`).
-  const lateAfterMs = finishLeadH !== undefined && lateMixAfterH !== undefined ? Math.max(RECORDED_ON_PLAN_MS, Math.round(lateMixAfterH * 3600000)) : RECORDED_ON_PLAN_MS;
-  const lateHere = overview && open && !done && !preview && !planPreview && !!onDoneAt && !!lateQuestion && at !== undefined && clockNow() - at > lateAfterMs && !prefAsk;
+  const askAfterMs = finishLeadH !== undefined && lateMixAfterH !== undefined ? Math.max(RECORDED_ON_PLAN_MS, Math.round(lateMixAfterH * 3600000)) : RECORDED_ON_PLAN_MS;
+  // Round 113 (R6): a mix is late only after its planned end (plus 15 minutes): before, its tick is one tap, and the
+  // question it asks once it could have begun has one Done ("Yes") beside "Not yet".
+  const lateAfterMs = finishLeadH !== undefined ? onTimeMs(finishLeadH, lateMixAfterH !== undefined ? lateMixAfterH - 0.25 : 0) : RECORDED_ON_PLAN_MS;
+  const lateHere = overview && open && !done && !started && !preview && !planPreview && !!onDoneAt && !!lateQuestion && at !== undefined && clockNow() - at > askAfterMs && !prefAsk;
   // The step's question line (round 27, H3): its tips name the subject; a step without tips asks about itself.
   const [askSpec, setAskSpec] = useState<AskSpec | null>(null);
   // Round 42 (1): the footer's chips and panels; one panel open at a time.
@@ -689,7 +695,7 @@ function StepCard({
     // pace, and the due step or one within 30 minutes always ticks at once (never block on ticks).
     if (!done && stepPhase === 'preparation' && at !== undefined && at - clockNow() > EARLY_TICK_ASK_MS && !earlyAsk) { setEarlyAsk(true); return; }
     setEarlyAsk(false);
-    if (!done && onDoneAt && at !== undefined && Date.now() - at > lateAfterMs) { setLateAsk(Date.now()); return; }
+    if (!done && !started && onDoneAt && at !== undefined && Date.now() - at > lateAfterMs) { setLateAsk(Date.now()); return; }
     setLateAsk(null); onDone();
   };
 
@@ -792,7 +798,7 @@ function StepCard({
           </span>
         </div>}
         {lateHere && lateAsk === null && at !== undefined && onDoneAt && <div data-late-question><p style={{ margin: '0 0 8px', fontSize: 16, fontWeight: 700, color: D.char }}>{lateQuestion}</p>
-          <LateDoneChoice fr={fr} plannedAt={at} tappedAt={clockNow()} finishLeadMs={finishLeadH !== undefined ? Math.round(finishLeadH * 3600000) : undefined} onPlanned={() => onDone()} onAt={t => onDoneAt(t)} onNotYet={onNotYet}/></div>}
+          <LateDoneChoice onTime={clockNow() - at <= lateAfterMs} fr={fr} plannedAt={at} tappedAt={clockNow()} finishLeadMs={finishLeadH !== undefined ? Math.round(finishLeadH * 3600000) : undefined} onPlanned={() => onDone()} onAt={t => onDoneAt(t)} onNotYet={onNotYet}/></div>}
         {held && !lateHere && !done && (action ?? !passive) && part !== 'wait' && lateAsk === null && <p data-held-step style={{margin:'-8px 0 12px',fontSize:15,color:D.ash}}>{fr ? 'Fait ?' : 'Done?'} · <button type="button" onClick={tap} style={{minHeight:44,padding:'10px 0',border:0,background:'transparent',font:'inherit',color:D.terra,textDecoration:'underline',textUnderlineOffset:3,cursor:'pointer'}}>{fr ? 'Étape faite' : 'Step done'}</button></p>}
         {/* "Step done" near the top of the open step, full size (round 26, B1.5: an 18 px box below long panels was
             missed, and the one tapped belonged to whatever step had opened). The bottom bar keeps back and forward only. */}
@@ -1233,9 +1239,7 @@ const TERM_TO_STEPID: Record<string, string> = {
 /** Round 78: one row of "All steps" (a step with its time, its folds, the wait after it). */
 interface SheetRow { n: number; at: number; title: string; done: boolean; folds: string | null; waits: { text: string; busy: boolean }[];
   /** Round 82: a fold page's own minute (several mixer batches). `folds` holds a page's actions and times. */
-  exact?: boolean;
-  /** Round 111: a second moment of a page with a row of its own (the rest of the balls out): it opens that page. */
-  extra?: string }
+  exact?: boolean }
 /** Round 78 (owner): "All steps" / « Toutes les étapes », the overview as a bottom sheet over the step being read. A dialog:
  *  Close, the backdrop, Escape and the browser's Back close it; the focus stays inside and returns where it was; the page
  *  keeps its step and scroll. Day headings, one row per step (time, title, its folds), the waits between rows as quiet
@@ -1305,10 +1309,10 @@ function AllStepsSheet({ fr, locale, rows, reading, due, dueNow, subtitle, summa
         const day = row.at ? lineDay(new Date(row.at), locale) : '';
         const before = i > 0 && rows[i - 1].at ? lineDay(new Date(rows[i - 1].at), locale) : '';
         const header = day && day !== before ? <h3 style={{ margin: '14px 0 2px', fontSize: 15, fontWeight: 700, color: D.terra }}>{day}</h3> : null;
-        const isReading = !row.extra && row.n === reading, isDue = !row.extra && row.n === due && dueNow;
-        return <Fragment key={row.extra ?? row.n}>
+        const isReading = row.n === reading, isDue = row.n === due && dueNow;
+        return <Fragment key={row.n}>
           {header}
-          <button type="button" data-sheet-row={String(row.n)} data-sheet-extra={row.extra} data-sheet-reading={isReading || undefined} data-sheet-now={isDue || undefined} data-sheet-done={row.done || undefined}
+          <button type="button" data-sheet-row={String(row.n)} data-sheet-reading={isReading || undefined} data-sheet-now={isDue || undefined} data-sheet-done={row.done || undefined}
             aria-current={isReading ? 'step' : undefined} onClick={() => onPick(row.n)}
             style={{ width: isReading ? 'calc(100% + 16px)' : '100%', margin: isReading ? '0 -8px' : 0, display: 'flex', alignItems: 'center', gap: 12, minHeight: 48, padding: isReading ? '10px 8px' : '10px 0', border: 0, borderBottom: `1px solid ${D.border}`, borderRadius: isReading ? 10 : 0, background: isReading ? 'rgba(107,122,90,.12)' : 'transparent', font: 'inherit', textAlign: 'left', color: D.char, cursor: 'pointer' }}>
             <span style={{ flex: '0 0 auto', minWidth: 58, fontSize: 15, fontWeight: 700, color: D.terra, fontVariantNumeric: 'tabular-nums' }}>{row.at ? (row.exact ? formatClock(new Date(row.at), locale) : formatPlanClock(new Date(row.at), locale)) : ''}</span>
@@ -1753,6 +1757,15 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
   // Round 106 (D): cold-proofed balls with a time out of the fridge (Neapolitan, New York): the take-out step's line.
   const ballsWait = !isBread && isTwoPhase && schedule.coldRetard2End ? waitingBalls({ exit: +schedule.coldRetard2End, bake: +schedule.bakeStart, bakeEnd: bakeEnd ? +bakeEnd : null,
     maxH: ballTimeOut(styleKey, kitchenTemp, isSourdough)?.maxH }) : null;
+  // Round 113 (R2): what the take-out asked for when it was ticked is what was done: all the balls, or half and the rest
+  // later. A bake moved since never adds "the rest of the balls" at a time already past, nor takes it away.
+  // Before the ticks are in state (the first render of a reopened bake) the record is read where it is kept: the step
+  // "the rest of the balls" came and went between two renders, and Home's "Preheat" opened the step after it.
+  { let ticks: Record<string, unknown> = tickedAt;
+    if (loadedProgressKey !== progressKey && ballsWait) { try { ticks = JSON.parse(localStorage.getItem(progressKey + ':at') ?? '{}') ?? {}; } catch { ticks = {}; } }
+    const found = ballsWait && schedule.coldRetard2End ? ticks[ballsRestKey(+schedule.coldRetard2End)] : undefined;
+    const kept = typeof found === 'number' ? found : undefined;
+    if (ballsWait && kept !== undefined) ballsWait.staggerMin = kept > 0 ? kept : null; }
   const shapeAfterFridgeLead = !bulkExit ? null
     : +schedule.divideBallTime - +bulkExit <= 5 * 60000
       ? { bold: l === 'fr' ? 'Sortez la pâte du réfrigérateur.' : 'Take the dough out of the fridge.', note: riseCheck }
@@ -1885,9 +1898,9 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
     const spoonDilution = measure === 'noScale' && !noScaleYeastSpoon(grams, type) ? yeastSpoonDilution(grams, type, u, l) : null;
     if (spoonDilution) return <div data-guide-yeast data-yeast-spoon-dilution style={{fontSize:14,color:D.ash,marginTop:-4,marginBottom:6}}>{spoonDilution}</div>;
     if (!spoon && !small) return null;
-    const tip = small && bgMainWater != null ? commercialDilution(grams,bgMainWater) : null;
+    const tip = small && bgMainWater != null ? commercialDilution(grams, iceInMix ? mixSplit!.water : bgMainWater, SCALE_HELP_BELOW_G) : null; // round 113 (p6, F3): up to the dose the help is shown for (0.5 g only: "or the method below" had none)
     const kg = (g:number) => g >= 10 ? Math.round(g) : Math.round(g*10)/10;
-    return <div data-guide-yeast style={{fontSize:14,color:D.ash,marginTop:-4,marginBottom:6}}>{spoon && <span>{spoon}</span>}{spoon && small && ' · '}{small && <details data-yeast-help style={{display:'inline'}}><summary style={helpSummary}>{l==='fr'?'comment la peser ▾':'how to weigh it ▾'}</summary><p>{rootT('recipeOutput.precisionScaleBody',{amount:formatYeastDose(grams,l)})}</p>{tip && <p>{rootT('recipeOutput.dilutionBody',{yeastG:DILUTION_BASE_YEAST_G,waterG:tip.waterG*DILUTION_BASE_YEAST_G,solutionG:kg(tip.solutionG),waterInSolutionG:kg(tip.waterInSolutionGrams),remainingWaterG:kg(tip.remainingWaterGrams ?? 0)})}</p>}</details>}</div>;
+    return <div data-guide-yeast style={{fontSize:14,color:D.ash,marginTop:-4,marginBottom:6}}>{spoon && <span>{spoon}</span>}{spoon && small && ' · '}{small && <details data-yeast-help style={{display:'inline'}}><summary style={helpSummary}>{l==='fr'?'comment la peser ▾':'how to weigh it ▾'}</summary><p>{scaleHelpText(rootT('recipeOutput.precisionScaleBody',{amount:formatYeastDose(grams,l)}),!!tip)}</p>{tip && <p>{rootT('recipeOutput.dilutionBody',{yeastG:DILUTION_BASE_YEAST_G,waterG:tip.waterG*DILUTION_BASE_YEAST_G,solutionG:kg(tip.solutionG),waterInSolutionG:kg(tip.waterInSolutionGrams),remainingWaterG:kg(tip.remainingWaterGrams ?? 0)})}</p>}</details>}</div>;
   };
   // Final rise: the poke test in plain words, and the preheat as a time that leads to the next section.
   // Round 52 (P2, Edinburgh): one time to start checking, not "every 15–20 min" across a 5 h rest: from the preheat or an
@@ -1915,7 +1928,11 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
   const lastTimeLine = previousNote?.trim() ? <p data-previous-note style={{margin:'0 0 8px',fontSize:15,color:D.ash}}><strong>{l === 'fr' ? 'La dernière fois : ' : 'Last time: '}</strong>{previousNote.trim()}</p> : null;
   // This batch's share of the reserve (the whole reserve with one batch), never more than the liquid water poured.
   const batchReserve = reserveWater && bgMainWater != null && recipeMixingWater > 0 ? Math.round((recipe?.waterReserve ?? 0) * bgMainWater / recipeMixingWater) : 0;
-  const firstWater = liquidWater != null ? liquidWater - Math.min(batchReserve, liquidWater) : null;
+  // Round 113 (p3, F3): beside ice, the reserve comes from the liquid water only, and never holds back more than there is.
+  const mixSplit = !enriched && recipe?.waterTemp != null && bgMainWater != null
+    ? waterSplit({waterGrams:bgMainWater,targetTemp:recipe.waterTemp,kitchenTemp,fridgeTemp,source:waterSource,measuredWaterTemp,waterMethod,idealWaterTemp:recipe.thermal?.idealWaterTemp,directIceSupported:mixerType==='spiral'}) : null;
+  const iceInMix = (mixSplit?.ice ?? 0) > 0;
+  const firstWater = liquidWater != null ? liquidWater - Math.min(batchReserve, liquidWater, iceInMix ? Math.floor(mixSplit!.water) : Infinity) : null;
   // Round 72 (8): batches of different water ("306 g" and "305 g") each split their own (the instruction read 268 + 38 for both).
   const batchReserveOf = (water: number) => reserveWater && recipeMixingWater > 0 ? Math.min(water, Math.round((recipe?.waterReserve ?? 0) * water / recipeMixingWater)) : 0;
   const unevenBatchWater = reserveWater && !directIceMix && !!batchPortions && new Set(batchPortions.map(p => p.water)).size > 1;
@@ -1938,14 +1955,12 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
     // Round 88 (owner): the reserve is said here, where the water goes in, and only here ("Hold back 15 g; add it only if
     // the dough holds."); the Recipe gives the water's amount alone. The grams are unchanged (`keptWater`).
     return l === 'fr'
-      ? `Mélangez ${withSugar ? 'la farine, le sucre' : 'la farine'} et l’eau${rest}. ${holdBackWords(waterAmount(keptWater), true)}`
-      : `Mix ${withSugar ? 'the flour, sugar' : 'the flour'} and water${rest}. ${holdBackWords(waterAmount(keptWater), false)}`;
+      ? `Mélangez ${withSugar ? 'la farine, le sucre' : 'la farine'} et l’eau${rest}. ${holdBackWords(waterAmount(keptWater), true, iceInMix)}`
+      : `Mix ${withSugar ? 'the flour, sugar' : 'the flour'} and water${rest}. ${holdBackWords(waterAmount(keptWater), false, iceInMix)}`;
   };
   // Round 88 (owner, "the Recipe says what, Preparation says how"): the ice in this mix is one instruction, before the
   // water goes in: with a stand or spiral mixer "Add the ice with the water; it melts as it mixes.", else "Stir until the
   // ice is gone." (`iceMixWords`). The split itself (grams of water and ice) is the "Use now" water line's, unchanged.
-  const iceInMix = !enriched && recipe?.waterTemp != null && bgMainWater != null
-    && (waterSplit({waterGrams:bgMainWater,targetTemp:recipe.waterTemp,kitchenTemp,fridgeTemp,source:waterSource,measuredWaterTemp,waterMethod,idealWaterTemp:recipe.thermal?.idealWaterTemp,directIceSupported:mixerType==='spiral'})?.ice ?? 0) > 0;
   const mixCardStart = showAutolyseStart ? (autolyseAction?.at ?? displayedMixTime) : displayedMixTime;
   const finalDoughYeast = (recipe?.yeast?.convertedGrams ?? 0) > 0;
   const leavenLine = isSourdough ? (l === 'fr' ? 'le levain mûr et le sel' : 'the ripe starter and salt')
@@ -2005,7 +2020,10 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
       .map(([n, at]) => { const asks = stepPhaseOf(n) === 'preparation' ? stepKinds.current.get(n)?.asks : undefined;
         const mix = stepPhaseOf(n) === 'preparation' && !!stepKinds.current.get(n)?.mixing;
         const done = stepIsDone(n), answer = done && ((mix && mixAnswered) || ((asks === 'poolish' || asks === 'biga') && prefAnswered));
-        return { step: n, at, phase: stepPhaseOf(n), action: stepRefs.current[n]?.dataset.guideAction === 'true', done, ...(answer ? { answer } : {}), ...(asks ? { asks } : {}), ...(mix ? { mix } : {}) }; });
+        // Round 113: started, not done: it is the one to do until the next fold or action, never done by the clock.
+        const under = !done && ((mix && mixStarted) || (!!stepKinds.current.get(n)?.firstAction && prefStarted));
+        const holdUntil = under ? Math.min(Infinity, ...(schedule.availabilityActions ?? []).filter(a => a.id.startsWith('fold-') && +a.at > at).map(a => +a.at)) : Infinity;
+        return { step: n, at, phase: stepPhaseOf(n), ...(under ? { started: true, ...(Number.isFinite(holdUntil) ? { holdUntil } : {}) } : {}), action: stepRefs.current[n]?.dataset.guideAction === 'true', done, ...(answer ? { answer } : {}), ...(asks ? { asks } : {}), ...(mix ? { mix } : {}) }; });
   };
   const guideMark = (() => {
     if (!phase || !stepTimesCtx) return null;
@@ -2095,7 +2113,7 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
   const foldTicks = phase === 'preparation' ? (schedule.availabilityActions ?? []).filter(a => a.id.startsWith('fold-')).slice().sort((a, b) => +a.at - +b.at)
     .map(a => ({ id: a.id, at: +a.at, title: foldActionLabel(a.id, l, schedule.mixingBatches) ?? (l === 'fr' ? 'Rabat' : 'Fold') })) : [];
   // Round 65 (review 25): a fold's own cue (the set's note from the second set on); the technique is said once.
-  const foldCue = (id: string): string | null => { const n = Number(/^fold-(\d+)$/.exec(id)?.[1] ?? 0); if (n < 2 || n > 4 || foldTicks.length < 2) return null; return (t.raw(`bulk.set${n}`) as { note: string }).note; };
+  const foldCue = (id: string): string | null => { const n = Number(/^fold-(\d+)$/.exec(id)?.[1] ?? 0); if (n < 2 || n > 4 || foldTicks.length < 2) return null; return usEnglish((t.raw(`bulk.set${n}`) as { note: string }).note, l); };
   const foldsAsChecklist = foldTicks.length > 1;
   const toggleFold = (id: string) => {
     const next = new Set(doneFolds); if (next.has(id)) next.delete(id); else next.add(id);
@@ -2112,7 +2130,7 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
     const next = steps.find(st => st.at > now);
     // Round 61 (item 10, Dana: "fold 4 now" at 1pm for a 10:45 fold, home saying "Let the dough rise"): an unticked fold
     // stays current at most an hour (`FOLD_LATE_MS`), then the bar names the next step.
-    const fold = foldActions.find(f => now < Math.min(foldActions.find(g => g.at > f.at)?.at ?? Infinity, steps.find(st => st.at > f.at)?.at ?? Infinity, f.at + FOLD_LATE_MS));
+    const fold = foldActions.find(f => foldStillDueAt(f.at, now, foldActions.map(g => g.at), steps.map(st => st.at), FOLD_LATE_MS));
     if (fold && (!next || fold.at <= next.at)) return { title: fold.title, at: fold.at, step: fold.step, cooking: false, fold: true, id: fold.id };
     return next ? { title: stepRefs.current[next.step]?.dataset.guideTitle ?? '', at: next.at, step: next.step, cooking: next.phase === 'cooking', fold: false } : null;
   })();
@@ -2234,7 +2252,7 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
     const latestAt = begun[begun.length - 1].at;
     const first = begun.find(st => st.at === latestAt)!;
     const kind = stepKinds.current.get(first.step);
-    if (first.done || now - first.at <= (kind?.mixing && lateMixAfterGuideH !== undefined ? Math.max(RECORDED_ON_PLAN_MS, lateMixAfterGuideH * 3600000) : RECORDED_ON_PLAN_MS)) return 0;
+    if (first.done || first.started || now - first.at <= (kind?.mixing && lateMixAfterGuideH !== undefined ? Math.max(RECORDED_ON_PLAN_MS, lateMixAfterGuideH * 3600000) : RECORDED_ON_PLAN_MS)) return 0;
     return kind && (kind.mixing || kind.firstAction || kind.feed !== undefined) ? first.step : 0;
   })();
   const overviewOpens = (s: number) => {
@@ -2290,9 +2308,7 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
     ? JSON.stringify({ locale: l, mixClosesAt: mixClosesAt(schedule.availabilityActions), steps: clockSteps().map(step => ({ ...step, title: stepRefs.current[step.step]?.dataset.guideTitle ?? '', page: pageTitleOf(pageKeyOf(step.step) || step.step) })),
       ...(phase === 'preparation' ? { folds: [...guidePages.flatMap(p => { const f = p.fold ? foldOfPage(p.key) : null; return f ? [{ id: f.id, at: f.at, title: f.title }] : []; }),
         // Round 110 (1.8): the starter-and-salt moment after an early tick, read by Home as a hands-on moment of its own.
-        ...(mixAdd ? [{ id: MIX_ADD_ID, at: mixAdd.at, title: mixAdd.title, until: mixAdd.end }] : []),
-        // Round 110 (3.4): the second half of the balls, out later than the first (`waitingBalls`): Home names it at its time.
-        ...(ballsRest ? [{ id: BALLS_REST_ID, at: ballsRest.at, title: ballsRest.title, until: +schedule.bakeStart }] : [])] } : {}) }) : null;
+        ...(mixAdd ? [{ id: MIX_ADD_ID, at: mixAdd.at, title: mixAdd.title, until: mixAdd.end }] : [])] } : {}) }) : null;
   useEffect(() => {
     if (!planSnapshot) return;
     // One copy per language as well: home names a bake in the page's language (18 Nov 2026 retention round 4).
@@ -2341,9 +2357,10 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
     if (a.step) return ofStep(a.step);
     if (a.mix) return ofStep([...stepKinds.current.entries()].find(([n, kind]) => kind.mixing && !!stepRefs.current[n])?.[0] ?? 0);
     if (a.pref) return ofStep([...stepKinds.current.entries()].find(([n, kind]) => kind.firstAction && !kind.mixing && !!stepRefs.current[n])?.[0] ?? 0);
+    // Round 113: the bread on its rack: the oven section's last card (Cool), which has no time of its own.
+    if (a.cool) return ofStep(isBread && !servedWarm ? stepRefs.current.reduce((last, el, i) => el?.dataset.guidePhase === 'cooking' ? i : last, 0) : 0);
     if (a.at === undefined) return none;
     if (mixAdd && a.label === mixAdd.title && Math.abs(a.at - mixAdd.at) <= 5 * 60000) return ofStep(mixAdd.step);
-    if (ballsRest && a.label === ballsRest.title && Math.abs(a.at - ballsRest.at) <= 5 * 60000) return ofStep([...(stepTimesCtx?.times.entries() ?? [])].find(([n, at]) => at === +schedule.coldRetard2End! && !!stepRefs.current[n])?.[0] ?? 0);
     const steps = [...(stepTimesCtx?.times.entries() ?? [])].filter(([n]) => !!stepRefs.current[n]).map(([n, at]) => ({ step: n, at, title: titleOfStep(n), page: pageTitleOf(pageKeyOf(n) || n) }));
     // A reminder or a row at a fold's time lands on that fold (round 78), unless the control named a step planned then.
     const fold = phase === 'preparation' ? foldTicks.find(f => Math.abs(f.at - a.at!) <= 5 * 60000) : undefined;
@@ -2505,12 +2522,6 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
       let at = -1; rows.forEach((r, i) => { if (r.at && r.at <= timeOfStep(n)) at = i; });
       const row = rows[own >= 0 ? own : at >= 0 ? at : 0];
       if (row) row.waits.push(...w);
-    }
-    // Round 111 (round 110's 3.4): a staggered take-out's second half is a row at its own time; it opens the take-out page.
-    if (ballsRest && schedule.coldRetard2End) {
-      const step = [...(stepTimesCtx?.times.entries() ?? [])].find(([n, at]) => at === +schedule.coldRetard2End! && !!stepRefs.current[n])?.[0] ?? 0;
-      const i = step ? rows.findIndex(r => r.n === (pageKeyOf(step) || step)) : -1;
-      if (i >= 0) { const own = rows[i]; rows.splice(i + 1, 0, { n: own.n, extra: BALLS_REST_ID, at: ballsRest.at, title: ballsRest.title, done: false, folds: null, waits: own.waits }); rows[i] = { ...own, waits: [] }; }
     }
     return rows;
   };
@@ -2695,6 +2706,7 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
         saveProgress(next);
         { const planned = stepTimesCtx?.times.get(s);
           if (planned !== undefined) { const map = { ...tickedAt }; if (next.has(s)) map[String(planned)] = Date.now(); else delete map[String(planned)];
+            if (schedule.coldRetard2End && planned === +schedule.coldRetard2End) { const key = ballsRestKey(planned); if (next.has(s)) map[key] = ballsWait?.staggerMin ?? 0; else delete map[key]; }
             setTickedAt(map); try { localStorage.setItem(progressKey + ':at', JSON.stringify(map)); } catch {} } }
       },
       divRef: (el: HTMLDivElement | null) => { stepRefs.current[s] = el; },
@@ -3275,7 +3287,7 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
           return <div data-fold-ticks style={{margin:'-4px 0 12px'}}>
             {/* Round 110 (2.8): a fold page after the first says how to fold, then its cue, as sentences (it showed the cue alone, a
                 lowercase fragment: "dough should feel more cohesive and resist tearing"). The first fold page carries the rise's own how-to. */}
-            {foldCue(f.id) && <p data-fold-cue style={{margin:'0 0 10px',fontSize:15,lineHeight:1.5,color:D.char}}>{readFold.first ? foldCue(f.id) : [(t.raw('bulk.set1') as { note: string }).note, foldCue(f.id)!].map(x => { const v = x.trim(); return v.charAt(0).toUpperCase() + v.slice(1) + (/[.!?]$/.test(v) ? '' : '.'); }).join(' ')}</p>}
+            {foldCue(f.id) && <p data-fold-cue style={{margin:'0 0 10px',fontSize:15,lineHeight:1.5,color:D.char}}>{readFold.first ? foldCue(f.id) : [(t.raw('bulk.set1') as { note: string }).note, foldCue(f.id)!].map(x => { const v = usEnglish(x.trim(), l); return v.charAt(0).toUpperCase() + v.slice(1) + (/[.!?]$/.test(v) ? '' : '.'); }).join(' ')}</p>}
             {/* Round 104: a fold forgotten (more than 15 minutes late, the rise still under way) gets one line. */}
             {!done && !guidePreview && riseUnderWay && clockNow() - f.at > RECORDED_ON_PLAN_MS && foldActions.some(x => x.id === f.id) && <p data-fold-late style={{margin:'0 0 10px',fontSize:15,lineHeight:1.5,color:D.ash}}>{l === 'fr' ? 'Sautez-le, ou faites-le maintenant.' : 'Skip it, or do it now.'}</p>}
             {!guidePreview && <label data-fold-tick={f.id} data-fold-done={done || undefined} className="bh-step-done" style={{display:'inline-flex',alignItems:'center',gap:10,fontSize:15,fontWeight:600,minHeight:44,padding:'0 14px',border:`1.5px solid ${done ? D.sage : D.border}`,borderRadius:12,background:'var(--card, #fff)',color:D.char,cursor:'pointer',scrollMarginTop:140}}>
@@ -3694,6 +3706,18 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
         </StepCard>
       )}
 
+      {/* Round 113 (p4 F1, p6 F2): the second half of the balls (`waitingBalls`) is a step of its own: its page, its tick, its
+          row in "All steps" and on Home. It was a line of the first take-out, which opened as "Done". */}
+      {ballsRest && <StepCard number={n()} {...sc()} icon={<IconProof />} title={ballsRest.title} passive action time={new Date(ballsRest.at)} accent="#7A8C6E">
+        <div data-balls-rest><Section icon="" title={t('sectionTitles.whatToDo')}><Steps items={l === 'fr' ? [
+          { bold: 'Sortez le reste des pâtons du réfrigérateur.', note: 'couverts, à température ambiante' },
+          { bold: 'Enfournez d’abord les pâtons sortis en premier.', note: '' },
+        ] : [
+          { bold: 'Take the rest of the balls out of the fridge.', note: 'covered, at room temperature' },
+          { bold: 'Bake the balls that came out first, first.', note: '' },
+        ]} /></Section></div>
+      </StepCard>}
+
       {/* ── STEP: Preheat Oven ───────────────────────── */}
       {styleKey === 'greek_pita' && schedule.rollStart && <StepCard number={n()} {...sc()} icon={<IconDivide />} title={l === 'fr' ? 'Étaler et piquer' : 'Roll and dock'} time={schedule.rollStart} duration={(+schedule.bakeStart - +schedule.rollStart) / 3600000}>
         <Steps items={[{bold:l === 'fr'
@@ -3754,7 +3778,7 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
           ) : ovenType === 'electric_pizza' ? (
             <Steps items={ovenSteps(t.raw('preheat.electricPizza.steps') as { bold: string; note: string }[])} />
           ) : ovenType === 'home_oven_steel' ? (
-            <Steps items={t.raw('preheat.homeSteel.steps') as { bold: string; note: string }[]} />
+            <Steps items={t.raw('preheat.homeSteel.steps') as StepItem[]} />
           ) : (
             // The duration line ("Allow 45 min") is said only when the plan does not already give the preheat a
             // time of at least that long: beside a planned 1 h it read as a contradiction (18 Nov 2026 retention
@@ -3831,7 +3855,7 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
               // Round 81: the launch condition is the one floor check; a masonry oven's floor recovers between pizzas.
               ? ovenSteps((t.raw('bake.pizzaOven.steps') as { bold: string; note: string }[]).map((item, index) => index === 2 && ovenConstruction === 'masonry' ? { ...item, note: `${item.note}${l === 'fr' ? '\u202f; laissez-la remonter entre deux pizzas' : '; let it recover between pizzas'}` } : item))
               // Round 57 (6): the grill/broiler named for the reader (ovenTopWord), as in the FAQ.
-              : (t.raw(ovenType === 'electric_pizza' ? 'bake.electricPizza.steps' : ovenType === 'home_oven_steel' ? 'bake.homeSteel.steps' : ovenType === 'home_oven_standard' ? 'bake.homeStandard.steps' : 'bake.default.steps') as { bold: string; note: string }[]).map(item => l === 'en' ? { bold: ovenTopWord(item.bold), note: ovenTopWord(item.note) } : item))} />
+              : (t.raw(ovenType === 'electric_pizza' ? 'bake.electricPizza.steps' : ovenType === 'home_oven_steel' ? 'bake.homeSteel.steps' : ovenType === 'home_oven_standard' ? 'bake.homeStandard.steps' : 'bake.default.steps') as StepItem[]).map(item => l === 'en' ? { ...item, bold: ovenTopWord(item.bold), note: ovenTopWord(item.note), ...(item.ask ? { ask: item.ask.map(([q, a]) => [q, ovenTopWord(a)] as [string, string]) } : {}) } : item))} />
           )}
         </Section>
 

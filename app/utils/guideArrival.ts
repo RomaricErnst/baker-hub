@@ -33,6 +33,8 @@ export interface GuideArrival {
   mix?: boolean;
   /** Round 110: the control named the preferment's own step ("Start now" on a late poolish or biga). */
   pref?: boolean;
+  /** Round 113: the control named the bread's Cool step (Home while it cools): a step with no time of its own. */
+  cool?: boolean;
   /** A reload or a return: how long the baker was away from this bake. */
   awayMs?: number;
 }

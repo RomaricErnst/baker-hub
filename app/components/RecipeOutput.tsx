@@ -20,7 +20,7 @@ import { type UnitSystem, displayWeight, displayWeightSplit, displaySaltWeight, 
 import PlanNav from './PlanNav';
 import WaterPreparation, { waterSplit, waterGuideLine, waterRowLine, type WaterSource, type WaterSettingsProps } from './WaterPreparation';
 import { formatPrefermentDose, formatYeastDose, prefermentDilution } from '../utils/prefermentDose';
-import { needsScaleHelp, yeastSpoonMeasure, setPercent, DILUTION_BASE_YEAST_G, SCALE_HELP_BELOW_G } from '../utils/yeastMeasure';
+import { needsScaleHelp, yeastSpoonMeasure, setPercent, DILUTION_BASE_YEAST_G, SCALE_HELP_BELOW_G, scaleHelpText } from '../utils/yeastMeasure';
 import { getBreadProtocol } from '../utils/breadProfiles';
 import { eggCountLabel } from '../utils/breadNames';
 import { prefermentFlourByPart } from '../utils/recipeStages';
@@ -608,7 +608,9 @@ export default function RecipeOutput({
   // Keep the buying identity beside its ingredient, not in a distant footer.
   // Only the optional explanation is collapsed; stage/starter quantities below
   // retain their existing accounting and custom blends keep their own names.
-  const showSelectedFlour = mode === 'custom' || explicitFlour;
+  // Round 113 (p5): a single flour nobody chose is the suggested one, in Custom too: "Bread flour (12.5%+ protein)" here and
+  // on the shopping list (the blend's stand-in type read "Pizza flour 00" here only).
+  const showSelectedFlour = explicitFlour || (mode === 'custom' && ((result.flourParts?.length ?? 0) > 1 || !!flourBlend?.flour2));
   const guidedFlourGuidance = !showSelectedFlour && styleKey
     ? <span data-flour-guidance>{flourGuidanceLines(recommendedFlourName(styleKey, locale, prefersBroiler())).map((line, i) => <span key={i} style={{ display: 'block' }}>{line}</span>)}</span> : undefined;
 
@@ -761,7 +763,7 @@ export default function RecipeOutput({
   // How to measure a small yeast dose: opens under the yeast row ("how to weigh it").
   const prefDoseBody = pf && measure !== 'noScale' && needsScaleHelp(pf.prefYeastGrams) ? (<div data-weigh-note style={{background:'var(--cream)',borderRadius:12,padding:'12px 14px',marginTop:6,fontSize:13,lineHeight:1.55,color:'var(--ash)'}}>
             <strong style={{display:'block',color:'var(--char)',fontWeight:600}}>{t('recipeOutput.precisionScaleTitle')}</strong>
-            {t('recipeOutput.precisionScaleBody', { amount: formatPrefermentDose(pf.prefYeastGrams,locale) })}
+            {scaleHelpText(t('recipeOutput.precisionScaleBody', { amount: formatPrefermentDose(pf.prefYeastGrams,locale) }), !!prefermentDoseDilution)}
             {(() => {
               const dilution = prefermentDoseDilution;
               if (!dilution) return null;
@@ -776,7 +778,7 @@ export default function RecipeOutput({
           {/* One neutral note (14 Nov 2026 audit: a yellow and a blue box beside the amount). */}
           {(needsPrecision || yeastInfo.hitMinFloor || dilutionTip) && <div data-weigh-note style={{background:'var(--cream)',borderRadius:12,padding:'12px 14px',display:'flex',flexDirection:'column',gap:10,fontSize:13,lineHeight:1.55,color:'var(--ash)'}}>
             {yeastInfo.hitMinFloor && !needsPrecision && <p style={{margin:0}}>{t('recipeOutput.precisionScaleMin')}</p>}
-            {needsPrecision && <p style={{margin:0}}><strong style={{display:'block',color:'var(--char)',fontWeight:600}}>{t('recipeOutput.precisionScaleTitle')}</strong>{t('recipeOutput.precisionScaleBody', { amount: formatYeastDose(yeastInfo.convertedGrams, locale) })}</p>}
+            {needsPrecision && <p style={{margin:0}}><strong style={{display:'block',color:'var(--char)',fontWeight:600}}>{t('recipeOutput.precisionScaleTitle')}</strong>{scaleHelpText(t('recipeOutput.precisionScaleBody', { amount: formatYeastDose(yeastInfo.convertedGrams, locale) }), !!dilutionTip)}</p>}
             {dilutionTip && <p style={{margin:0}}><strong style={{display:'block',color:'var(--char)',fontWeight:600}}>{t('recipeOutput.dilutionTitle')}</strong>{t('recipeOutput.dilutionBody', {
                 yeastG: DILUTION_BASE_YEAST_G,
                 waterG: dilutionTip.waterG * DILUTION_BASE_YEAST_G,
@@ -826,7 +828,7 @@ export default function RecipeOutput({
       ? <IngRow label={t('recipeOutput.ingredientFlour')} grams={wStr(flour)} advancedPct={pctView ? formatPercent(100, locale) : undefined} vol="flour" volG={flour}
           // Round 95 (1): with Cups on, each flour of the blend reads its own cups, from its own grams.
           sub={<span data-flour-parts style={{display:'flex',flexDirection:'column'}}>{parts.map((part, index) => { const cups = view.cups && onViewChange ? cupsLine('flour', part.grams, u, locale) : null;
-            return <span key={`${part.key}-${index}`}>{flourName(index)} · {wStr(part.grams)}{cups && <span data-part-cups> · {cups}</span>}</span>; })}</span>} />
+            return <span key={`${part.key}-${index}`}>{flourName(index)} · <span style={{whiteSpace:'nowrap'}}>{wStr(part.grams)}</span>{cups && <span data-part-cups> · {cups}</span>}</span>; })}</span>} />
       : <IngRow label={singleFlourLabel} grams={wStr(flour)} advancedPct={pctView ? formatPercent(100, locale) : undefined} sub={guidedFlourGuidance} vol="flour" volG={flour} />}
     <IngRow label={t('recipeOutput.ingredientWater')} grams={wStr(water)} advancedPct={pctView ? pctStr(waterPct) : undefined} vol="water" volG={water} />
     <IngRow label={t('recipeOutput.ingredientSalt')} grams={sStr(salt)} advancedPct={pctView ? pctStr(saltPct) : undefined} sub={saltNote} vol="salt" volG={salt} />

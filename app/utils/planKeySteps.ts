@@ -15,7 +15,7 @@ export type PlanRowIn = { key: string; keys: string[]; at: Date; labels: string[
 
 /** Keys that are key times wherever they sit: Make Poolish/Biga, the pre-mix levain feed, Start Dough, Bake. */
 export function isKeyStageKey(key: string): boolean {
-  return key === 'preferment' || key === 'mix' || key === 'bake' || key.startsWith('starter-pre_mix');
+  return key === 'preferment' || key === 'mix' || key === 'balls-rest' || key === 'bake' || key.startsWith('starter-pre_mix');
 }
 
 const TAKE_OUT = new Set(['cold-out', 'cold-out-2']);
@@ -124,6 +124,7 @@ export function keyRowLabelVariants(keys: string[], labels: string[], fr: boolea
     // Round 67 (02): verbs, every action kept ("Mettre au frais", "Sortir du frigo", "Divide & pan").
     if (/^cold-in/.test(key)) return fr ? 'Mettre au frais' : 'Into the fridge';
     if (/^cold-out/.test(key)) return fr ? 'Sortir du frigo' : 'Out of the fridge';
+    if (key === 'balls-rest') return fr ? 'Le reste des pâtons' : 'Rest of the balls';
     if (key === 'divide') return /pans|moule/i.test(label) ? (fr ? 'Diviser et étaler' : 'Divide & pan') : /plaque|tray/i.test(label) ? label : (fr ? 'Façonner' : 'Shape');
     if (key === 'preheat') return fr ? 'Préchauffer' : 'Preheat';
     if (key === 'preferment-cold-in') return fr ? 'Préferment au frigo' : 'Preferment in the fridge';

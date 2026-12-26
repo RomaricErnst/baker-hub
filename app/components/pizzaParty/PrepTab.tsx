@@ -9,6 +9,7 @@ import { BackLabel } from '../BackLabel';
 import { NEXT_CTA, oneLineCta } from '../../lib/navButtons';
 import { shopQty } from '../../utils/shopAmount';
 import { readerText } from '../../utils/readerText';
+import { PREP_GROUPS, prepGroup } from '../../utils/prepGroup';
 
 function formatQty(amount: number, unit: IngredientUnit, locale: string): string {
   return shopQty(amount, unit, locale);
@@ -46,33 +47,9 @@ interface PrepTask {
   text: string;
   textFr: string;
   timing: number;
-  mustCool: boolean;
   category: string;
   totalAmount?: number;
   unit?: IngredientUnit;
-}
-
-const STATIONS = [
-  { id: 'cool',    en: 'Needs to cool before topping',    fr: 'Doit refroidir avant de garnir' },
-  { id: 'time',    en: 'Allow time ahead', fr: 'À anticiper' },
-  { id: 'board',   en: 'Board — slice & tear',            fr: 'Planche — trancher & déchirer' },
-  { id: 'grate',   en: 'Grate & crush',                   fr: 'Râper & concasser' },
-  { id: 'drain',   en: 'Open & drain',                    fr: 'Ouvrir & égoutter' },
-  { id: 'chop',    en: 'Slice & chop',                    fr: 'Émincer' },
-  { id: 'herbs',   en: 'Herbs & finish',                  fr: 'Herbes & finitions' },
-];
-
-function assignStation(task: PrepTask): string {
-  const note = (task.text + ' ' + task.textFr).toLowerCase();
-  if (task.mustCool) return 'cool';
-  if (task.timing >= 20) return 'time';
-  if (task.category === 'finish' || task.category === 'spice' || note.includes('pick') || note.includes('chiffonade') || note.includes('zest')) return 'herbs';
-  if (note.includes('grate') || note.includes('crush') || note.includes('crumble') || note.includes('blend') || note.includes('râper') || note.includes('concass')) return 'grate';
-  if (note.includes('drain') || note.includes('égoutter') || note.includes('pat dry') || note.includes('éponger') || note.includes('open ') || note.includes('ouvrir')) return 'drain';
-  // Quick knife work, and toppings with no preparation note (garlic, chilli, salami): "Slice & chop", never
-  // "Open & drain" (round 23, item 12).
-  if (task.timing <= 3) return 'chop';
-  return 'board';
 }
 
 export default function PrepTab({ locale, selectedPizzas, onGoToBake, onGoToShopping, styleKey, storagePrefix="bh", onProgress, continueLabel }: Props) {
@@ -130,14 +107,12 @@ export default function PrepTab({ locale, selectedPizzas, onGoToBake, onGoToShop
       for (let index = 0; index < taskKey.length; index++) signature = Math.imul(signature ^ taskKey.charCodeAt(index), 16777619);
       if (!taskMap[taskKey]) {
         const timing = note.timing ?? 0;
-        const mustCool = timing >= 15 && (ing.category === 'meat' || ing.category === 'sauce');
         taskMap[taskKey] = {
           id: `ing_${ing.id}_${signature >>> 0}`,
           ingredientName: toppingBuyName(ing, l),
           text: note.en,
           textFr: note.fr,
           timing,
-          mustCool,
           category: ing.category,
           totalAmount: undefined,
           unit: undefined,
@@ -156,13 +131,14 @@ export default function PrepTab({ locale, selectedPizzas, onGoToBake, onGoToShop
   const taskDone=tasks.filter(task=>completed.has(task.id)).length;
   useEffect(()=>{onProgress?.({done:taskDone,total:taskTotal});},[taskDone,taskTotal,onProgress]);
 
-  // Split into early (get ahead) and flexible
-  const earlyStations = ['cool', 'time'];
-  const flexStations = ['board', 'chop', 'grate', 'drain', 'herbs'];
+  // Round 113 (p1 F2, p4 F2): the groups are the work each topping asks for (`prepGroup`), never its minutes; what has to
+  // cook (and cool) first, then the rest in working order.
+  const earlyStations = ['cook'];
+  const flexStations = ['cut', 'drain', 'open'];
 
   const byStation: Record<string, PrepTask[]> = {};
   tasks.forEach(task => {
-    const station = assignStation(task);
+    const station = prepGroup(task.text);
     if (!byStation[station]) byStation[station] = [];
     byStation[station].push(task);
   });
@@ -244,7 +220,7 @@ export default function PrepTab({ locale, selectedPizzas, onGoToBake, onGoToShop
   function renderStationBlock(stationId: string) {
     const stationTasks = byStation[stationId];
     if (!stationTasks?.length) return null;
-    const station = STATIONS.find(s => s.id === stationId)!;
+    const station = PREP_GROUPS.find(s => s.id === stationId)!;
     return (
       <div key={stationId} style={{ marginBottom: '20px' }}>
         <div style={{

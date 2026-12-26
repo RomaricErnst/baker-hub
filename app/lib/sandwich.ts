@@ -129,3 +129,10 @@ export function updateSandwichRecipe(snapshot: SandwichSnapshot, recipeId: strin
   const next: SandwichSnapshot = {...snapshot,qtys:{...snapshot.qtys,[recipeId]:count(quantity)},completed:{...snapshot.completed,[recipeId]:0},ingredientOverrides:{...snapshot.ingredientOverrides,...(overrides?{[recipeId]:overrides}:{})}};
   return normalizeSandwichSnapshot(next);
 }
+
+/** Round 113 (p4 F3): every line of a bread's shopping list ticked (the water is not bought). */
+export function breadListBought(snapshot: SandwichSnapshot, dough: readonly { id: string; grams: number }[]): boolean {
+  const keys = [...dough.filter(item => item.id !== 'water').map(item => `dough:${item.id}:${item.grams}`),
+    ...aggregateSandwichShopping(snapshot.qtys, snapshot.ingredientOverrides, snapshot.familyId).map(item => item.key)];
+  return keys.length > 0 && keys.every(key => !!snapshot.shopTicks[key]);
+}
