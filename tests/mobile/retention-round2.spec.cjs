@@ -191,7 +191,7 @@ test.describe('two bakes',()=>{
   await page.clock.setFixedTime(new Date('2026-11-21T19:32:00Z'));await page.reload();await expect(page.locator('section[data-direct-step]:visible').first()).toBeVisible({timeout:20000});
   await openStepTitled(page,nextAction);
   // Round 82: on a page of several actions the control is named by its action (« Façonnage fait », « Pâtons au frigo »).
-  await page.locator('[data-step-done]:visible:not([data-done-place="undo"]) input').first().click();
+  await page.locator(`[data-action-done="${nextAction}"]:visible input, [data-step-done]:not([data-action-done]):visible input`).first().click();
   // Round 50 (4): more than 30 minutes early the tick asks once.
   { const yes=bulk.locator('[data-early-tick-yes]'); if(await yes.count())await yes.click(); }
   await expect(bulk).toHaveAttribute('data-guide-done','true');

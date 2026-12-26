@@ -7528,7 +7528,7 @@ export default function Home() {
     stepLabel={showStepInBar?currentSubsection:undefined} steps={journeySteps} recipeReady={!!recipeGenerated} bar={barLine} barInOven={!!clockNext?.cooking||!!guideClock?.cooking&&guideClock.kind==='now'}
     title={recipeGenerated?bakeName||bakeAutoName:undefined} when={recipeGenerated&&eatTime?formatBakeDateTime(eatTime,locale):undefined} onChangeTime={changeBakeTime}
     headline={styleKey?(qtyChosen?bakeHeadline(bakeType,styleKey,numItems,eatTime,locale):styleDisplayName(styleKey)):undefined} bakeTimeSet={!!eatTime}
-    toppings={recipeGenerated&&hasFillings?{label:fr?'Garnitures':bakeType==='pizza'?'Toppings':'Fillings',line:toppingsBy,active:destination==='protocol'&&protocolView==='fillings',done:toppingsDone,onChoose:openToppingsPrep}:undefined}
+    toppings={recipeGenerated&&hasFillings?{label:fr?'Garnitures':bakeType==='pizza'?'Toppings':'Fillings',row:bakeType==='pizza'?undefined:fr?'Préparer les garnitures':'Prepare the fillings',line:toppingsBy,active:destination==='protocol'&&protocolView==='fillings',done:toppingsDone,onChoose:openToppingsPrep}:undefined}
     line={recipeGenerated?strip():undefined} /> : null;
 
   // Toppings are planned with the dough, before buying: Recipe → Toppings → Shopping list.

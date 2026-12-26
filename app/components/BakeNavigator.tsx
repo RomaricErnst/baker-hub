@@ -62,7 +62,7 @@ export default function BakeNavigator({active,fr,onChange,recipeMeal,shoppingSta
   /** The bake time is set: a Recipe still to come waits for "Create my recipe", not for the bake time. */
   bakeTimeSet?:boolean;
   /** The toppings' own page, under Preparation: any time before the bake. */
-  toppings?:{label:string;line:string;active:boolean;done:boolean;onChoose:()=>void};
+  toppings?:{label:string;/** Its row in the sheet, where the choosing has the same short name (a bread's fillings). */row?:string;line:string;active:boolean;done:boolean;onChoose:()=>void};
 }){
   const [open,setOpen]=useState(false);
   const trigger=useRef<HTMLButtonElement>(null);
@@ -109,7 +109,7 @@ export default function BakeNavigator({active,fr,onChange,recipeMeal,shoppingSta
     ...(recipeMeal?[{key:'meal',label:recipeMeal.label,sub:recipeMeal.status??(recipeMeal.selected&&recipeMeal.chosen?recipeMeal.chosen:(recipeMeal.pizza===false?SUBTITLES.fillings:SUBTITLES.meal)[fr?'fr':'en']),current:recipeMeal.active,locked:false,optional:!recipeMeal.selected,done:recipeMeal.selected,go:recipeMeal.onChoose}]:[]),
     {key:'shopping',label:name('shopping'),sub:shoppingStatus??(fr?SUBTITLES.shopping.fr:SUBTITLES.shopping.en),current:section==='shopping',locked:!recipeReady,go:()=>onChange('shopping')},
     {key:'protocol',label:name('protocol'),sub:fr?SUBTITLES.protocol.fr:SUBTITLES.protocol.en,current:section==='protocol'&&!toppings?.active,locked:!recipeReady,go:()=>onChange('protocol')},
-    ...(toppings?[{key:'toppings',label:toppings.label,sub:toppings.line,current:toppings.active,locked:!recipeReady,done:toppings.done,go:toppings.onChoose}]:[]),
+    ...(toppings?[{key:'toppings',label:toppings.row??toppings.label,sub:toppings.line,current:toppings.active,locked:!recipeReady,done:toppings.done,go:toppings.onChoose}]:[]),
     {key:'service',label:name('service'),sub:fr?SUBTITLES.service.fr:SUBTITLES.service.en,current:section==='service',locked:!recipeReady,go:()=>onChange('service')},
   ];
   const curIndex=parts.findIndex(p=>p.current);

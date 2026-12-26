@@ -398,13 +398,14 @@ for(const bread of [true,false])test(`late ${bread?'bread fillings':'pizza toppi
  await expect(page.locator('.bh-navigator-current')).toContainText('Préparation');
  await expect(current).toHaveAttribute('data-guide-title',stepLabel);
  const choices=page.getByRole('region',{name:'À préparer',exact:true});
+ const toPrepToppings=async()=>{await navigator(page).tap();await page.getByRole('navigation',{name:'Votre fournée',exact:true}).getByRole('button',{name:bread?/^Préparer les garnitures/:/^Garnitures/}).tap();await expect(page.locator('.bh-navigator-current')).toContainText('Garnitures');};
 // Round 114: Preparation has no "Pâte / Garnitures" tabs; the toppings are a page of their own, under Preparation in
  // "Votre fournée", and the dough's page is where it was.
  await expect(choices).toHaveCount(0);
- await navigate(page,'Garnitures');
+ await toPrepToppings();
  await expect(page.locator('section[data-direct-step]:visible')).toHaveCount(0);
  await navigate(page,'Préparation');
- await expect(current).toHaveAttribute('data-guide-title',stepLabel);
+ await expect(current).toHaveAttribute('data-guide-title','Pétrir la pâte')/* the section opens on the step due, never on one read ahead */;
  expect(await page.evaluate(()=>Object.fromEntries(Object.entries(localStorage).filter(([key])=>key.startsWith('bh_guide_done_v2:')&&!key.endsWith(':view'))))).toEqual(progress);
  await expect.poll(async()=>bread?(await stored(page))?.sandwichParty?.qtys?.['baguette-jambon-beurre']:Object.values((await stored(page))?.pizzaParty?.qtys||{}).reduce((sum,n)=>sum+n,0)).toBe(2);
  const after=await stored(page);
@@ -422,14 +423,14 @@ for(const bread of [true,false])test(`late ${bread?'bread fillings':'pizza toppi
  if(!bread){
   // The standard bar (round 20): back to the shopping list.
   await page.getByRole('button',{name:'Retour aux courses',exact:true}).filter({visible:true}).last().tap();
-  await navigate(page,'Garnitures');
+  await toPrepToppings();
  }
  await page.getByRole('button',{name:bread?'Revenir à l’assemblage →':'Retour à Cuisson & service →',exact:true}).tap();
  await expect(page.locator('.bh-navigator-current')).toContainText('Cuisson & service');
  if(bread)await expect(page.getByRole('button',{name:'Un sandwich prêt',exact:true})).toBeVisible();
  else await expect(page.getByRole('button',{name:'Guide de cuisson',exact:true}).filter({visible:true})).toBeVisible();
  await navigate(page,'Préparation');
- await expect(current).toHaveAttribute('data-guide-title',stepLabel);
+ await expect(current).toHaveAttribute('data-guide-title','Pétrir la pâte')/* the section opens on the step due, never on one read ahead */;
  expect(await page.evaluate(()=>Object.fromEntries(Object.entries(localStorage).filter(([key])=>key.startsWith('bh_guide_done_v2:')&&!key.endsWith(':view'))))).toEqual(progress);
  await noOverflow(page);
  // The recommended forward path must include dough and baking, not jump
@@ -441,7 +442,7 @@ for(const bread of [true,false])test(`late ${bread?'bread fillings':'pizza toppi
  // preparation is the Garnitures tab of Preparation (the last step no longer leads to it).
  for(let i=0;i<20&&!(await page.locator('[data-direct-oven]:visible').count());i++)await toNext(page);
  await expect(page.locator('[data-direct-oven]')).toHaveAccessibleName(/^Étape suivante\u00a0: Préchauffer/);
- await navigate(page,'Garnitures');
+ await toPrepToppings();
  await expect(page.locator('.bh-navigator-current')).toContainText('Garnitures');
  // Pizza: the standard bar's forward action (round 20), back to Cuisson & service.
  await page.getByRole('button',{name:bread?'Cuisson & service →':/^(Retour à )?Cuisson & service →$/,exact:!bread||undefined}).filter({visible:true}).last().tap();

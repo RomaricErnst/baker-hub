@@ -105,7 +105,8 @@ export function JournalCard({ entry, units, current, onOpen, onResume, all }: {
 }
 
 /** Still to come, or under way. */
-export const bakeAhead = (entry: JournalEntry, now: number) => entry.eatTime != null && journalBakeInProgress(entry, now) && !entry.session?.bakedDone;
+export const bakeAhead = (entry: JournalEntry, now: number) => entry.eatTime != null && journalBakeInProgress(entry, now) && !entry.session?.bakedDone
+  && !(entry.rating && entry.eatTime <= now); // a bake rated is over, however recent
 
 /** The baker's first photo of a bake, from this device. */
 function useOwnPhoto(id: string | null): string | null {
