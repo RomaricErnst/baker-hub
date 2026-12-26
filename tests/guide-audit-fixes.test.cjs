@@ -112,8 +112,9 @@ test('one bulk-rise question, consistent with the 50–75% cue beside it',()=>{
 
 test('a rest named inside the shaping step carries no number that fights the step duration',()=>{
  const en=render('baguette','en',{weight:320,numItems:3}),fr=render('baguette','fr',{weight:320,numItems:3});
- assert.doesNotMatch(en,/bench rest 20 min/);assert.match(en,/let the pieces relax until they no longer spring back/);
- assert.doesNotMatch(fr,/repos de 20 min/);assert.match(fr,/laissez les pâtons se détendre/);
+ // Round 113: a baguette's step is 30 minutes and holds its 15-minute rest, so the rest is named; it still fits the step.
+ assert.doesNotMatch(en,/bench rest 20 min/);assert.match(en,/Cover and rest 15 min, until the pieces no longer spring back/);
+ assert.doesNotMatch(fr,/repos de 20 min/);assert.match(fr,/laissez reposer 15\u00a0min, jusqu’à ce que les pâtons ne se rétractent plus/);
  assert.doesNotMatch(render('pain_campagne','en',{weight:800,numItems:2}),/rest 15 min/);
 });
 

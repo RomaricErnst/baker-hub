@@ -12,7 +12,7 @@ import { useTranslations, useLocale } from 'next-intl';
 import { computePreMixStretchFactor, computeStarterPeakMs, mixNearPeak, planIntermediateFeeds, preMixRiseH, restStretchFactor, type FirstFeedTakeOut } from '../utils/starterPeak';
 import { peakAround, peakNote } from '../utils/peakTime';
 import { starterStepShownTime, inventedStarterHistory, withStarterTakeOut, mixSharesJarFeed, type JarFeed } from '../utils/sharedStarter';
-import { type AvailabilityBlock, type EnteredYeastTiming, type PlanLadder, type PlanShape, type ScheduleResult, enteredYeastTiming, starterBulkFactor as starterBulkFactorFor, raisedStarterPcts, fridgeTimeTiming, fridgeTimeOffered, hoursLabel, requiredPrefWarmupH, requiredPrefCooldownH, findScheduleRepair, buildSchedule, REQUIRED_COLD_MIN_HOURS, fermentationBudget, sourdoughBulkH, sameDayLevainWindowH, bakeFromFridgeOption, shortWarmupOption, BAKE_FROM_FRIDGE_STYLES, fridgeSpellCount } from '../utils';
+import { withUsualShaping, type AvailabilityBlock, type EnteredYeastTiming, type PlanLadder, type PlanShape, type ScheduleResult, enteredYeastTiming, starterBulkFactor as starterBulkFactorFor, raisedStarterPcts, fridgeTimeTiming, fridgeTimeOffered, hoursLabel, requiredPrefWarmupH, requiredPrefCooldownH, findScheduleRepair, buildSchedule, REQUIRED_COLD_MIN_HOURS, fermentationBudget, sourdoughBulkH, sameDayLevainWindowH, bakeFromFridgeOption, shortWarmupOption, BAKE_FROM_FRIDGE_STYLES, fridgeSpellCount } from '../utils';
 import { formatCountdown, formatDuration } from '../utils/duration';
 import { earliestQuarterStart, quarterStartNoEarlier, dayClock } from '../utils/startNotice';
 import { getPrefOptH, getPrefPeakH_RT, getStarterTroughH, getStarterFridgeWarmupH } from './FermentChart';
@@ -1059,6 +1059,10 @@ export type AutomaticCommercialPlan =
  * instead unless the E1 plan has no more of them and no more wake-ups (23:00–06:00): E1 never adds a night step. A plan
  * without busy times is never touched. */
 export function automaticCommercialPlan(c: CommercialPlanContext, currentBlocks: AvailabilityBlock[], et: Date, overrides: TimingOverrides): AutomaticCommercialPlan {
+  // Round 113: a baguette's longer shaping never moves its knead (withUsualShaping).
+  return withUsualShaping(() => automaticCommercialPlanGuarded(c, currentBlocks, et, overrides));
+}
+function automaticCommercialPlanGuarded(c: CommercialPlanContext, currentBlocks: AvailabilityBlock[], et: Date, overrides: TimingOverrides): AutomaticCommercialPlan {
   const plan = batchesClearOfNight(c, currentBlocks, et, automaticCommercialPlanE1(c, currentBlocks, et, overrides));
   if (!plan.times || !currentBlocks.length) return plan;
   const judge = (p: AutomaticCommercialPlan) => {

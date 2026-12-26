@@ -202,7 +202,7 @@ export function buildItems(
 
   // Divide & ball duration
   const extraBalls = Math.max(0, numItems - 4);
-  const divideMin  = 15 + 2 * extraBalls;
+  const divideMin  = schedule.divisionMinutes ?? 15 + 2 * extraBalls;
   const divideH    = divideMin / 60;
 
   // Bulk ferm tip — dynamic based on bulkFermHours

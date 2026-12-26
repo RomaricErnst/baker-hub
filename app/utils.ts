@@ -4,7 +4,7 @@ import { comparableW } from './utils/flourStrength';
 import { starterBuild } from './utils/starterBuild';
 import { BREAD_FERMENTATION_DEFAULTS, getBreadProtocol, breadActiveCookMinutes, breadPoachMinutes } from './utils/breadProfiles';
 import { scheduledFoldMinutes } from './utils/scheduleFolds';
-import { actionConflicts, busyHit, findAvailabilityConflicts, isTimeBlocked, mainEdgesActive, isFridgeRemovalCovered, newNightHandsOn, nightScore, type AvailabilityAction, type AvailabilityConflict } from './utils/scheduleAvailability';
+import { actionConflicts, busyHit, isDeepNight, findAvailabilityConflicts, isTimeBlocked, mainEdgesActive, isFridgeRemovalCovered, newNightHandsOn, nightHandsOn, nightScore, type AvailabilityAction, type AvailabilityConflict } from './utils/scheduleAvailability';
 import { ENRICHED_FORMULAS, ENRICHMENT_WATER_FRACTIONS, type RecipeEnrichment } from './utils/enrichedFormulas';
 import { yeastActivity, pathHeq, hoursToHeq, riseTarget, doseForHeq, yeastBudget, thermalTauH, type PathResult, type ThermalPhase } from './utils/yeastModel';
 import { bedtimeBlock, bulkRetardMinShare, BULK_RETARD_MIN_SHARE, HOT_ROOM_MIN_IDY_PCT, SAME_DAY_LEVAIN_MIN_C, SHAPE_TRAITS, TRAY_PROOF_AFTER_COLD_H, optionalColdHours, selectPlanShape, shapeAllowed, trayProofAfterColdMs,
@@ -1033,6 +1033,8 @@ function buildSchedulePhases(
   hotPlan: HotPlan = 'engine',
   /** Round 59: read the balls' time out (ballTimeOut); false builds the plan with the generic bounds. */
   ballRule: boolean | 'apply' = true,
+  /** Round 113: minutes of the divide-and-shape step (buildSchedule passes the style's own). */
+  divisionMin = divisionMinutesFor(numItems),
 ): ScheduleResult {
   // Round 59: the balls' time out acts only on a plan whose shaped balls take a fridge spell. A plan the generic bounds
   // build without one (room temperature, the bulk chilled before shaping, a short spell rewritten) stays exactly that.
@@ -1041,9 +1043,9 @@ function buildSchedulePhases(
   if (ballRule === true && ballTimeOut(styleKey, kitchenTemp, isSourdough)) {
     const args = [startTime, eatTime, availabilityBlocks, kitchenTemp, preheatMin, mixerType, styleKey,
       mixingBatches, numItems, isSourdough, starterFactor, fromFridge, planShape, proofMode, hotPlan] as const;
-    const generic = buildSchedulePhases(...args, false);
+    const generic = buildSchedulePhases(...args, false, divisionMin);
     if (!generic.coldRetard2Start) return generic;
-    const ball = buildSchedulePhases(...args, 'apply');
+    const ball = buildSchedulePhases(...args, 'apply', divisionMin);
     ball.genericRTHours = generic.totalRTHours;
     return ball;
   }
@@ -1187,7 +1189,7 @@ function buildSchedulePhases(
 
   const minCold1H = isTropical ? 2 : 4;
   const minCold2H = 2;
-  const divideH = divisionMinutesFor(numItems) / 60;
+  const divideH = divisionMin / 60;
   const minTwoPhaseWindow = initialBulkH + minCold1H + divideH + minCold2H + minFinalRT + preheatH;
   // 'styleRoom' keeps a plan at room temperature; 'styleBulk' keeps the cold before shaping (buildSchedule).
   // Hot kitchen, one fridge spell (buildSchedule's hot ladder): 'shapeFirst' shapes at the end of the
@@ -1662,7 +1664,7 @@ function buildSchedulePhases(
   // Moving shaping beyond the final proof cannot resolve a clash. Keep the
   // viable shaping time so the baker can cover it or choose a later bake.
   const nextAvailableDivision = pushOutOfBlockers(coldRetardEnd, relevantBlocks);
-  const divideBallTime = +nextAvailableDivision + divisionMinutesFor(numItems) * 60000 + minFinalRT * 3600000 <= +eatTime
+  const divideBallTime = +nextAvailableDivision + divisionMin * 60000 + minFinalRT * 3600000 <= +eatTime
     ? nextAvailableDivision : coldRetardEnd;
 
   return accountScheduleTime({
@@ -1712,8 +1714,21 @@ export function finalProofWindow(schedule: ScheduleResult, numItems = 4): { star
   return { start, end, hours: Math.max(0, (+end - +start) / 3600000) };
 }
 
-export function divisionMinutesFor(numItems = 4): number {
-  return 15 + 2 * Math.max(0, (Number.isFinite(numItems) ? Math.floor(numItems) : 4) - 4);
+/** Minutes of a style's divide-and-shape step where 15 cannot hold its own steps (round 113, owner 26 Dec 2026): a
+ *  baguette is divided, pre-shaped, rested and shaped, and the rest alone is at least 15 minutes (King Arthur, Classic
+ *  Baguettes: "15 minutes (or for up to 1 hour)"; The Perfect Loaf, sourdough baguettes: 35). */
+const STYLE_DIVISION_MIN: Readonly<Record<string, number>> = { baguette: 30 };
+let usualShaping = false;
+/** Runs `fn` with every style's divide-and-shape step at the usual minutes: the automatic plan's search picks the knead
+ *  it always picked (round 113: searched with the longer step, 27 of 11,232 swept baguette plans moved to a knead with
+ *  one more night step), and buildSchedule then gives that knead the longer step where it costs nothing. */
+export function withUsualShaping<T>(fn: () => T): T {
+  const previous = usualShaping; usualShaping = true;
+  try { return fn(); } finally { usualShaping = previous; }
+}
+/** Minutes to divide and shape: 15 (a style's own with `styleKey`), and 2 more for each piece after the fourth. */
+export function divisionMinutesFor(numItems = 4, styleKey?: string): number {
+  return ((styleKey ? STYLE_DIVISION_MIN[styleKey] : undefined) ?? 15) + 2 * Math.max(0, (Number.isFinite(numItems) ? Math.floor(numItems) : 4) - 4);
 }
 
 
@@ -1768,8 +1783,36 @@ export function buildSchedule(
    *  'all' every kitchen (Simple), 'off' the engine's plan shape (a bake under way when it shipped). */
   planLadder: PlanLadder = 'hot',
 ): ScheduleResult {
+  const build = (divisionMin: number) => buildScheduleShaped(startTime, eatTime, availabilityBlocks, kitchenTemp, preheatMin,
+    mixerType, styleKey, numItems, requestedMixingBatches, isSourdough, starterFactor, exitLeadMin, planLadder, divisionMin);
+  const usual = divisionMinutesFor(numItems), own = divisionMinutesFor(numItems, styleKey);
+  const plan = build(usual);
+  if (own === usual || usualShaping) return plan;
+  // Round 113 (owner's condition): the style's own shaping time stands only where it costs the baker nothing: no new
+  // clash, no hands-on step newly between 22:00 and 07:00 nor pushed past 23:00, no newly invalid preparation and the
+  // same fridge spells, the dough out of the fridge at the same time (to the minutes the step gained): the longer step
+  // is the same plan, never another one (a 16 °C plan had come out 1 h 45 before the bake instead of 3 h 30).
+  // Elsewhere the plan with the usual 15 minutes stands, whole.
+  const longer = build(own), night = nightActionIds(plan, availabilityBlocks);
+  const steps = (p: ScheduleResult) => { const n = newNightHandsOn(p.availabilityActions ?? [], availabilityBlocks); return { night: n.length, deep: n.filter(a => isDeepNight(a)).length }; };
+  const now = steps(plan), then = steps(longer);
+  // The night line's own reading too (nightHandsOn: after 22:00, so a step moved from 22:00 to 22:15 is a night step gained).
+  const said = (p: ScheduleResult) => nightHandsOn(p.availabilityActions ?? [], availabilityBlocks).length;
+  const out = (p: ScheduleResult) => +(p.coldRetard2End ?? p.coldRetardEnd ?? 0);
+  return (!longer.preparationInvalid || !!plan.preparationInvalid)
+    && (longer.availabilityConflicts?.length ?? 0) <= (plan.availabilityConflicts?.length ?? 0)
+    && [...nightActionIds(longer, availabilityBlocks)].every(id => night.has(id)) && then.night <= now.night && then.deep <= now.deep && said(longer) <= said(plan)
+    && fridgeSpellCount(longer) === fridgeSpellCount(plan) && Math.abs(out(longer) - out(plan)) <= (own - usual) * 60000 ? longer : plan;
+}
+
+function buildScheduleShaped(
+  startTime: Date, eatTime: Date, availabilityBlocks: AvailabilityBlock[],
+  kitchenTemp: number, preheatMin: number, mixerType: MixerType, styleKey: string, numItems: number | undefined,
+  requestedMixingBatches: number, isSourdough: boolean, starterFactor: number, exitLeadMin: PlanShape | undefined,
+  planLadder: PlanLadder, divisionMin: number,
+): ScheduleResult {
   const buildWith = (ball: boolean) => (mode: FinalProofMode, hot: HotPlan = 'engine') => buildScheduleOnce(startTime, eatTime, availabilityBlocks, kitchenTemp, preheatMin,
-    mixerType, styleKey, numItems, requestedMixingBatches, isSourdough, starterFactor, exitLeadMin, mode, hot, ball);
+    mixerType, styleKey, numItems, requestedMixingBatches, isSourdough, starterFactor, exitLeadMin, mode, hot, ball, divisionMin);
   // A shaped fridge spell the baker chose for this bake (bake from the fridge, the shortest warm-up, an
   // arranged take-out, Bake again's exit lead) is kept: only the plan that keeps the shaped spell may replace it.
   const shapedSpellChosen = (typeof exitLeadMin === 'number' && Number.isFinite(exitLeadMin) && exitLeadMin > 0)
@@ -1811,6 +1854,7 @@ function buildScheduleOnce(
   hotPlan: HotPlan = 'engine',
   /** Round 59: read the balls' time out (ballTimeOut); false builds the plan with the generic bounds. */
   ballRule = true,
+  divisionMin = divisionMinutesFor(numItems),
 ): ScheduleResult {
   const mixingBatches = Number.isFinite(requestedMixingBatches) ? Math.max(1, Math.min(100, Math.floor(requestedMixingBatches))) : 1;
   const poachMinutes = breadPoachMinutes(styleKey, numItems);
@@ -1822,8 +1866,8 @@ function buildScheduleOnce(
   // take it only as a repair around busy times.
   const fromFridge = !poachMinutes && BAKE_FROM_FRIDGE_STYLES.has(styleKey)
     && (isSourdough || availabilityBlocks.some(block => block.bakeFromFridge === +eatTime));
-  const schedule = buildSchedulePhases(startTime, fermentationEnd, availabilityBlocks, kitchenTemp, poachMinutes ? 0 : preheatMin, mixerType, styleKey, mixingBatches, numItems, isSourdough, isSourdough ? starterFactor : 1, fromFridge, poachMinutes ? undefined : exitLeadMin, proofMode, hotPlan, ballRule);
-  schedule.divisionMinutes = divisionMinutesFor(numItems);
+  const schedule = buildSchedulePhases(startTime, fermentationEnd, availabilityBlocks, kitchenTemp, poachMinutes ? 0 : preheatMin, mixerType, styleKey, mixingBatches, numItems, isSourdough, isSourdough ? starterFactor : 1, fromFridge, poachMinutes ? undefined : exitLeadMin, proofMode, hotPlan, ballRule, divisionMin);
+  schedule.divisionMinutes = divisionMin;
   const requiredCold = REQUIRED_COLD_MIN_HOURS[styleKey] ?? 0;
   if (requiredCold) {
     // This is the existing supported recipe's minimum cold budget, not a universal

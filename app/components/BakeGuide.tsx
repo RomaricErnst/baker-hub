@@ -3430,7 +3430,9 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
                 ...(t.raw('divide.fougasse.steps') as { bold: string; note: string }[]).slice(1),
               ] : isBaguette ? [
                 ...(numItems>1 ? [{ bold: l === 'fr' ? `Divisez la pâte en ${numItems} pâtons de même poids.` : `Divide the dough into ${numItems} equal pieces.`, note: (t.raw('divide.baguette.steps') as { bold: string; note: string }[])[0].note }] : []),
-                ...(t.raw('divide.baguette.steps') as { bold: string; note: string }[]).slice(1),
+                // Round 113: the 30-minute step holds a 15-minute rest (King Arthur's shortest); a plan kept at 15 says when only.
+                ...(t.raw('divide.baguette.steps') as { bold: string; note: string }[]).slice(1).map((step, i) =>
+                  i === 1 && divideMin >= 30 ? { ...step, bold: l === 'fr' ? 'Couvrez et laissez reposer 15\u00a0min, jusqu’à ce que les pâtons ne se rétractent plus' : 'Cover and rest 15 min, until the pieces no longer spring back' } : step),
                 ...shapeCover(isTwoPhase),
               ] : isRye ? [
                 ...(numItems>1 ? [{ bold: l === 'fr' ? `Divisez la pâte en ${numItems} pâtons de même poids.` : `Divide the dough into ${numItems} equal pieces.`, note: (t.raw('divide.loafTin.steps') as { bold: string; note: string }[])[0].note }] : []),

@@ -239,3 +239,13 @@ test('About: a bread\'s bake time, and when it can be sliced (round 112), are th
   for(const s of ['A loaf up to 1 kg gives warm slices 1 hour after it comes out and its cleanest after 2 (The Perfect Loaf: 1 to 2 hours; America&rsquo;s Test Kitchen: about 3)','A wholemeal loaf waits 3 to 4 hours (Busby&rsquo;s Bakery) and rye 24 (King Arthur)','Light rye waits 2 to 3 hours and a loaf over 1 kg 3 to 4'])a.ok(en.includes(s),s);
   for(const s of ['des tranches tièdes 1 heure après sa sortie, et les plus nettes après 2 (The Perfect Loaf : 1 à 2 heures ; America’s Test Kitchen : environ 3)','Un pain complet attend 3 à 4 heures (Busby’s Bakery), le seigle 24 (King Arthur)','Un pain au seigle léger attend 2 à 3 heures, un pain de plus de 1 kg 3 à 4'])a.ok(fr.replace(/\u00a0/g,' ').includes(s),s);
 });
+
+test('About: the divide-and-shape minutes and the bedtime retard are the engine\'s (round 113)',()=>{
+  const S=require('../app/utils/planShapes.ts');
+  a.equal(utils.divisionMinutesFor(4),15);a.equal(utils.divisionMinutesFor(4,'baguette'),30);a.equal(utils.divisionMinutesFor(5)-utils.divisionMinutesFor(4),2);
+  a.ok(en.includes('Dividing and shaping takes 15 minutes in the plan, and 30 for baguettes'));
+  a.ok(fr.includes('La division et le façonnage prennent 15 minutes dans le planning, et 30 pour les baguettes'));
+  a.equal(S.bulkRetardMinShare(21),0.5);a.equal(S.bulkRetardMinShare(20),0.75);a.equal(S.bulkRetardMinShare(19),0.75);a.equal(S.bulkRetardMinShare(16),0.75);
+  a.ok(en.includes('From 21 °C at least half of the room-temperature bulk comes first')&&en.includes('at 20 °C and below at least three quarters'));
+  a.ok(fr.includes('Dès 21 °C, au moins la moitié du pointage')&&fr.includes('à 20 °C et en dessous au moins les trois quarts'));
+});
