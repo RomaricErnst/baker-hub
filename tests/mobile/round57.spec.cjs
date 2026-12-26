@@ -66,7 +66,8 @@ for(const lang of ['en','fr']){
    // Round 68 (05): the reserve step leads with its decision.
    // Round 85 (owner A): the Recipe's labels, "Water held back · 35 g".
    await expect(page.getByText(L(/^Water held back · \d+ g$/,/^Eau gardée de côté · \d+\s?g$/)).first()).toBeVisible({timeout:20000});
-   await expect(page.getByText(L(/Hold back \d+ g; add it only if the dough holds\./,/Gardez \d+\s?g de côté\s;\s?ajoutez-les seulement si la pâte tient\./)).first()).toBeVisible();
+   // Round 113 (B6): beside ice the reserve is named as water.
+   await expect(page.getByText(L(/Keep \d+ g of the water aside, not the ice; add it only if the dough holds\./,/Gardez \d+\s?g d’eau de côté, pas la glace\s;\s?ajoutez-les seulement si la pâte tient\./)).first()).toBeVisible();
    await expect(page.getByText(L(/Leave the reserve out\./,/N’ajoutez pas la réserve\./)).first()).toBeVisible();
    expect(await overflow(page)).toBeLessThanOrEqual(1);
    expect(errors).toEqual([]);

@@ -73,12 +73,12 @@ for(const lang of ['en','fr']){
   await expect(page.locator('[data-guide-step]:visible').first()).toBeVisible({timeout:20000});
   const all=page.getByRole('button',{name:L(/^All steps/,/^Toutes les étapes/)}).first();
   const mixRow=async()=>{await all.tap();const sheet=page.getByRole('dialog');await sheet.getByRole('button',{name:L(/Start Dough/,/Pétri/)}).first().tap();await page.waitForTimeout(600);};
-  // Round 88 (owner): the reserve is said where the water goes in, "Hold back 38 g; add it only if the dough holds.", and
+  // Round 88 (owner): the reserve is said where the water goes in, "Keep 38 g of the water aside, not the ice; …" beside ice (round 113), and
   // the ice is an instruction before it.
   const said=L('add it only if the dough holds','ajoutez-les seulement si la pâte tient');
   if(!(await page.locator('[data-guide-step]:visible').filter({hasText:said}).count()))await mixRow();
   const card=page.locator('[data-guide-step]:visible').filter({hasText:said}).first();
-  await expect(card).toContainText(L('Hold back 38 g; add it only if the dough holds.','Gardez 38 g de côté\u00a0; ajoutez-les seulement si la pâte tient.'),{timeout:20000});
+  await expect(card).toContainText(L('Keep 38 g of the water aside, not the ice; add it only if the dough holds.','Gardez 38 g d’eau de côté, pas la glace\u00a0; ajoutez-les seulement si la pâte tient.'),{timeout:20000});
   await expect(card).toContainText(L(/Add the ice with the water; it melts as it mixes\.|Stir until the ice is gone\./,/Ajoutez la glace avec l’eau\u00a0; elle fond pendant le pétrissage\.|Remuez jusqu’à ce que la glace ait fondu\./));
   await expect(card).not.toContainText(L('Let it melt','Laissez fondre'));
   await expect(card).toContainText(L('Water held back · 38 g','Eau gardée de côté · 38 g'));
