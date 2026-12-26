@@ -130,7 +130,7 @@ for(const lang of ['en','fr']){
   await shot(page,`C1-after-home-take-out-${lang}`);
   await page.locator(HOME_RESUME).first().tap();
   await expect(page.locator('[data-direct-title]:visible')).toHaveText(L(/^Take the shaped dough out/,/^Sortir les pâtons/),{timeout:20000});
-  await expect(page.locator('.bh-bake-navigator-trigger').first()).toContainText(L('Now: Dough out',/Maintenant : Sortir/));
+  await expect(page.locator('.bh-bake-navigator-trigger').first()).toContainText(L('Now: Dough out',/Maintenant\s: Sortir/));
   await expect(page.locator('[data-mix-unanswered]')).toHaveCount(0);
   await toSection(page,L(/^Recipe/,/^Recette/));
   await expect(page.locator('[data-recipe-plan]:visible')).toBeVisible();await expect(card).toHaveCount(0);
@@ -150,7 +150,7 @@ for(const lang of ['en','fr']){
   await expect(late).toHaveCount(1,{timeout:20000});
   await expect(late).toContainText(L('Have you made the poolish?',/Avez-vous préparé le poolish/));
   await expect(page.locator('[data-pref-ask]').filter({visible:true})).toHaveCount(0);
-  await expect(page.locator('.bh-bake-navigator-trigger').first()).toContainText(L(/Now: .*[Pp]oolish/,/Maintenant : .*poolish/));
+  await expect(page.locator('.bh-bake-navigator-trigger').first()).toContainText(L(/Now: .*[Pp]oolish/,/Maintenant\s: .*poolish/));
   await noOverflow(page);await shot(page,`C3-after-tap-${lang}`);
   await late.locator('[data-late-planned]').tap();
   await expect.poll(async()=>(await stored(page))?.execution?.method,{timeout:20000}).toBe('poolish');

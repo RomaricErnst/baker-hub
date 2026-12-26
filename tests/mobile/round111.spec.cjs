@@ -42,14 +42,14 @@ for(const lang of ['en','fr']){
   // Its tap opens the mix; the bar names it, never "Rising"; the page asks once.
   await card.tap();
   await expect(page.locator('[data-direct-title]:visible')).toHaveText(MIX,{timeout:20000});
-  await expect(bar).toContainText(L('Now: Start Dough',/Maintenant : Pétrir/));
+  await expect(bar).toContainText(L('Now: Start Dough',/Maintenant\s: Pétrir/));
   await expect(bar).not.toContainText(L('Rising','En pousse'));
   const late=page.locator('[data-late-question]').filter({visible:true});
   await expect(late).toHaveCount(1);
   // Never a gate: every section opens, and the bar says the same on each (My choices included).
   for(const [re,name] of [[L(/^Recipe/,/^Recette/),'recipe'],[L(/^My choices/,/^Mes choix/),'choices'],[L(/^Baking & serving/,/^Cuisson & service/),'oven']]){
    await toSection(page,re);
-   await expect(bar).toContainText(L('Now: Start Dough',/Maintenant : Pétrir/),{timeout:20000});
+   await expect(bar).toContainText(L('Now: Start Dough',/Maintenant\s: Pétrir/),{timeout:20000});
    await expect(bar).not.toContainText(L('Rising','En pousse'));
    if(name==='choices'){await noOverflow(page);await shot(page,`111-my-choices-bar-${lang}`);}
   }
@@ -62,7 +62,7 @@ for(const lang of ['en','fr']){
   await late.locator('[data-late-now]').tap();
   await expect(page.locator('section[data-direct-step]:visible [data-done-one-time]')).toHaveText(L(/Done at 10:37pm$/,/Terminé à 22h37$/),{timeout:20000});
   await expect(page.getByText(L(/Plan updated: Start Dough (Thu )?10:37pm \(was 8:00pm\)/,/Plan mis à jour : Pétrir la pâte (jeu\. )?22h37 \(au lieu de 20h00\)/)).first()).toBeVisible({timeout:20000});
-  await expect(bar).not.toContainText(L('Now: Start Dough',/Maintenant : Pétrir/));
+  await expect(bar).not.toContainText(L('Now: Start Dough',/Maintenant\s: Pétrir/));
   await noOverflow(page);
   await shot(page,`111-answered-plan-updated-${lang}`);
   // Home no longer asks.

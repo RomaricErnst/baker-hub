@@ -106,9 +106,8 @@ for(const lang of ['en','fr']){
   await install(page,store([loaf,a,b],null,draft),now);
   await page.goto(url);
   await expect(card(page)).toHaveAttribute('data-live-bake','pizza-a',{timeout:20000});
-  await expect(row(page,'more')).toContainText(L('1 more scheduled','1 autre prévue'));
+  await expect(row(page,'more')).toContainText(L('1 planned, 1 draft','1 prévue, 1 brouillon')); // round 114: the later plan and the draft are counted on My bakes' link
   await expect(row(page,'rate')).toContainText(L('Rate your last bake','Notez la dernière'));
-  await expect(row(page,'draft')).toContainText('ocaccia');
   await noOverflow(page);await shot(page,`A3-home-${lang}`);
   // The pizza opened, then Home again: the focaccia is still there, and continues where it was left.
   await card(page).tap();
@@ -116,8 +115,9 @@ for(const lang of ['en','fr']){
   await expect.poll(()=>page.evaluate(()=>localStorage.getItem('bh_journal_current_v1'))).toBe('pizza-a');
   await openAt(page,now+3600000,url);
   if(!await card(page).isVisible().catch(()=>false)){const logo=page.locator('[data-logo-home]').first();await logo.or(card(page)).first().waitFor({timeout:20000});if(!await card(page).isVisible())await logo.tap();}
-  await expect(row(page,'draft')).toContainText('ocaccia',{timeout:20000});
-  await row(page,'draft').tap();
+  await row(page,'more').tap({timeout:20000});
+  await expect(page.locator('[data-draft-home]')).toContainText('ocaccia');
+  await page.locator('[data-draft-home]').tap();
   await expect.poll(()=>page.evaluate(()=>JSON.parse(localStorage.getItem('bh_session_v1')||'null')?.styleKey),{timeout:20000}).toBe('focaccia');
   await expect(page.locator('.bh-bake-navigator-trigger').first()).toBeVisible();
   // It is the draft again: nothing kept twice.
@@ -200,7 +200,7 @@ for(const lang of ['en','fr']){
   const plan=async()=>(await page.evaluate(k=>JSON.parse(localStorage.getItem(k)||'null'),planKey('p')+':plan'))?.steps.filter(x=>x.phase==='preparation').map(x=>[x.title,x.at]);
   const flour=async()=>(await page.locator('body').innerText()).split('\n').map(t=>t.trim()).filter(t=>/^(Bread flour|Pizza flour|00 pizza flour|Farine (de blé|à pain|à pizza|type|forte|T\d))/i.test(t))[0];
   const before=await flour(),steps=await plan();expect(before).toBeTruthy();
-  await page.getByRole('button',{name:L(/^Edit choices/,/^Modifier/)}).filter({visible:true}).first().tap();
+  await page.locator('[data-edit-choices]:visible').tap();
   await page.getByRole('button',{name:L(/^Customize/,/^Personnaliser/)}).filter({visible:true}).first().tap();
   await page.getByText(L('Home oven + stone or steel',/Four .*pierre ou acier/)).filter({visible:true}).first().tap();
   const update=page.getByRole('button',{name:L(/^Update recipe/,/^Mettre à jour la recette/)}).filter({visible:true}).last();
@@ -210,7 +210,7 @@ for(const lang of ['en','fr']){
   expect(await flour()).toBe(before);
   expect(await plan()).toEqual(steps);
   await noOverflow(page);await shot(page,`A2-recipe-${lang}`);
-  await page.getByRole('button',{name:L(/^Edit choices/,/^Modifier/)}).filter({visible:true}).first().tap();
+  await page.locator('[data-edit-choices]:visible').tap();
   await expect(page.getByText(before,{exact:false}).filter({visible:true}).first()).toBeVisible({timeout:20000});
   await shot(page,`A2-choices-${lang}`);
  });
@@ -231,7 +231,7 @@ for(const lang of ['en','fr']){
   await noOverflow(page);await shot(page,`B10-list-${lang}`);
   const n=await rows.count();expect(n).toBeGreaterThan(4);
   // A tap on the row's words, away from its box, ticks it; 44 px at least. The yeast's own link keeps its tap.
-  for(let i=0;i<n;i++){const r=rows.nth(i);await r.scrollIntoViewIfNeeded();const b=await r.boundingBox();expect(b.height).toBeGreaterThanOrEqual(44);await r.tap({position:{x:70,y:14}});}
+  for(let i=0;i<n;i++){const r=rows.nth(i);await r.scrollIntoViewIfNeeded();const b=await r.boundingBox();expect(b.height).toBeGreaterThanOrEqual(44);await r.tap({position:{x:b.width-24,y:14}});}
   await expect(page.locator('[data-shop-bought]:visible').first()).toHaveText(L('Everything is bought','Tout est acheté'));
   await page.locator('[data-shop-bought]:visible').first().scrollIntoViewIfNeeded();
   await noOverflow(page);await shot(page,`B10-bought-${lang}`);
