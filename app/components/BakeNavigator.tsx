@@ -44,7 +44,7 @@ export default function BakeNavigator({active,fr,onChange,recipeMeal,shoppingSta
   line?:ReactNode;
   contextLabel?:string;active:BakeDestination;fr:boolean;onChange:(destination:BakeDestination)=>void;
   /** Round 83: `status` is the Pizza menu row's status from `menuStatus` (the Recipe's errand row reads the same words). */
-  recipeMeal?:{label:string;recipeLabel?:string;pizza?:boolean;active:boolean;selected:boolean;chosen?:string;status?:string[];onChoose:()=>void};
+  recipeMeal?:{label:string;recipeLabel?:string;pizza?:boolean;active:boolean;selected:boolean;/** The tick: every pizza chosen (3 of 4 is not done). */complete?:boolean;chosen?:string;status?:string[];onChoose:()=>void};
   /** Round 83: the Shopping list's status once the recipe exists (`shoppingStatus`, the same words as the Recipe's row). */
   shoppingStatus?:string[];
   /** The setup step on screen. */
@@ -106,7 +106,7 @@ export default function BakeNavigator({active,fr,onChange,recipeMeal,shoppingSta
     {key:'batch',label:name('batch'),sub:fr?SUBTITLES.batch.fr:SUBTITLES.batch.en,current:section==='batch'&&!recipeMeal?.active,locked:false,done:recipeReady,go:()=>onChange('batch')},
     {key:'recipe',label:recipeMeal?.recipeLabel??name('recipe'),sub:fr?SUBTITLES.recipe.fr:SUBTITLES.recipe.en,current:section==='recipe'&&!recipeMeal?.active,locked:!recipeReady,done:recipeReady,go:()=>onChange('recipe')},
     // "Optional" only while nothing is picked (round 23, item 11); then what is picked ("3 of 4 chosen").
-    ...(recipeMeal?[{key:'meal',label:recipeMeal.label,sub:recipeMeal.status??(recipeMeal.selected&&recipeMeal.chosen?recipeMeal.chosen:(recipeMeal.pizza===false?SUBTITLES.fillings:SUBTITLES.meal)[fr?'fr':'en']),current:recipeMeal.active,locked:false,optional:!recipeMeal.selected,done:recipeMeal.selected,go:recipeMeal.onChoose}]:[]),
+    ...(recipeMeal?[{key:'meal',label:recipeMeal.label,sub:recipeMeal.status??(recipeMeal.selected&&recipeMeal.chosen?recipeMeal.chosen:(recipeMeal.pizza===false?SUBTITLES.fillings:SUBTITLES.meal)[fr?'fr':'en']),current:recipeMeal.active,locked:false,optional:!recipeMeal.selected,done:recipeMeal.complete??recipeMeal.selected,go:recipeMeal.onChoose}]:[]),
     {key:'shopping',label:name('shopping'),sub:shoppingStatus??(fr?SUBTITLES.shopping.fr:SUBTITLES.shopping.en),current:section==='shopping',locked:!recipeReady,go:()=>onChange('shopping')},
     {key:'protocol',label:name('protocol'),sub:fr?SUBTITLES.protocol.fr:SUBTITLES.protocol.en,current:section==='protocol'&&!toppings?.active,locked:!recipeReady,go:()=>onChange('protocol')},
     ...(toppings?[{key:'toppings',label:toppings.row??toppings.label,sub:toppings.line,current:toppings.active,locked:!recipeReady,done:toppings.done,go:toppings.onChoose}]:[]),

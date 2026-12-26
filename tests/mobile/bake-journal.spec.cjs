@@ -146,13 +146,13 @@ test('en: photos stay on the device and a new bake adds a second entry',async({p
  // A small PNG chosen from the device: downscaled to JPEG and kept in IndexedDB.
  const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVQI12P8z8DAwMDAxMDAwMDAAAANHQEDasKb6QAAAABJRU5ErkJggg==','base64');
  await sheet.locator('input[type=file]').setInputFiles({name:'crumb.png',mimeType:'image/png',buffer:png});
- await expect(sheet.locator('img')).toHaveCount(1);
+ await expect(sheet.locator('img:not([data-rating-photo] img)')).toHaveCount(1);
  await expect.poll(async()=>(await journal(page))[0].photoIds.length).toBe(1);
  expect(await page.evaluate(()=>localStorage.getItem('bh_journal_v1').length)).toBeLessThan(200000);
  await page.reload();
  await openMyBakes(page,false);
  await page.locator(`[data-journal-entry="${entry.id}"]`).tap();
- await expect(sheet.locator('img')).toHaveCount(1);
+ await expect(sheet.locator('img:not([data-rating-photo] img)')).toHaveCount(1);
  await sheet.locator('[data-journal-close]').tap();
  // Start a new bake: the earlier entry stays, the next generation adds one.
  // A new visit shows the Resume card; a family card on home starts a fresh bake (round 18, H2).

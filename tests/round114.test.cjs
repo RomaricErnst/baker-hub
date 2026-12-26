@@ -64,3 +64,11 @@ test('the stylesheet has no selector joined by accident (a clash sheet lost its 
   a.doesNotMatch(css, /large-text\s*\/\*/);
   a.match(css, /\n\.bh-decision-sheet \[data-simple-decision\] \.bh-plan-option:first-of-type \{ background: var\(--terra\)/);
 });
+
+test('early ticks wait for what comes first; the menu is ticked once complete; the % sits under the weight on a small phone', () => {
+  const guide = read('app/components/BakeGuide.tsx'), nav = read('app/components/BakeNavigator.tsx'), page = read('app/[locale]/page.tsx'), css = read('app/globals.css');
+  a.match(guide, /every\(k => pageDone\(k\) \|\| k !== duePage && dueNowAt\(pageAt\(k\)\)\)/);
+  a.match(nav, /done:recipeMeal\.complete\?\?recipeMeal\.selected/);
+  a.match(page, /complete:bakeType==='pizza'\?pizzaTallyN>=numItems:hasFillings/);
+  a.match(css, /@media \(max-width:360px\) \{[^@]*\[data-with-pct\] \{ grid-template-columns:92px minmax\(0,1fr\) !important; \}/);
+});

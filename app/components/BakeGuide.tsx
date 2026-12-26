@@ -2542,12 +2542,15 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
     const begun = (n: number) => !!kinds(n)?.mixing && mixStarted || !!kinds(n)?.firstAction && prefStarted;
     if (lateAnswering && readPage.actions.some(n => kinds(n)?.mixing || kinds(n)?.firstAction)) return out;
     const acts = fold ? [{ n: foldKey(fold.id), at: fold.at, done: doneFolds.has(fold.id), exact: batchTimes }] : readPage.actions.map(n => ({ n, at: begun(n) ? 0 : timeOfStep(n), done: stepIsDone(n), exact: false }));
+    // Early only once nothing earlier is still to do: done, or behind the step the plan is on (a fold is not ticked while
+    // the mix is due; a step whose time has passed unticked holds nothing).
+    const reached = dayOrder.slice(0, dayOrder.indexOf(readStep)).every(k => pageDone(k) || k !== duePage && dueNowAt(pageAt(k)));
     const open = acts.find(a => !a.done), last = acts.filter(a => a.done).at(-1);
     if (last) out.set(last.n, { place: 'undo', host: undoHost, now: false });
     if (open) {
       const due = !open.at || dueNowAt(open.at, open.exact);
       // The oven's steps follow the oven, not the clock: they are always ticked in the bar.
-      const before = dayOrder.slice(0, dayOrder.indexOf(readStep)).every(k => pageDone(k) || dueNowAt(pageAt(k)));
+      const before = reached;
       // Never for a step far ahead: only one the baker may have reached early.
       const near = !open.at || open.at - now <= EARLY_REACH_MS;
       if (due || phase === 'cooking' && before && near) out.set(open.n, { place: 'done', host: doneHost, now: open.at === 0 || readStep === directDue && duePageNow || phase === 'cooking' && due });
@@ -2555,7 +2558,6 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
     }
     // A page of several actions (shape, then the fridge): each of the others keeps its own quiet line, so a later one can be
     // ticked without the first ("says I shaped when I didn't", D2), and an earlier one undone.
-    const reached = dayOrder.slice(0, dayOrder.indexOf(readStep)).every(k => pageDone(k) || dueNowAt(pageAt(k)));
     for (const a of acts) if (a !== open && a !== last && (a.done || a.at - now <= EARLY_REACH_MS && (reached || !!open && out.has(open.n)))) out.set(a.n, { place: 'early' });
     return out;
   })();

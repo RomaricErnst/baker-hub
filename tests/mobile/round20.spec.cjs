@@ -194,12 +194,12 @@ for(const fr of [false,true]){
    for(let i=0;i<5;i++)await card.getByRole('button',{name:/^[−-]/}).first().tap();
    await expect(tally).toHaveCount(0);
    await expect(companion.getByRole('button').last()).toHaveText(L('Skip toppings →','Sans garniture →'));
-   // Round 76: nothing picked, Skip toppings goes on to Preparation, as the Recipe's own button does.
+   // Round 114: from the Recipe before the plan starts, Skip toppings goes on to Preparation; the Recipe's button is the Pizza menu.
    await companion.getByRole('button').last().tap();
    await expect(page.locator('.bh-navigator-current')).toContainText(L('Preparation','Préparation'));
    await section(page,fr,L('Recipe','Recette'));
    await bar.locator('[data-recipe-next]').tap();
-   await expect(page.locator('.bh-navigator-current')).toContainText(L('Preparation','Préparation'));
+   await expect(page.locator('.bh-navigator-current')).toContainText(L('Pizza menu','Carte des pizzas'));
   });
 
   test('4: one jar, two bakes: header, levain build and shopping tell the shared feed',async({context})=>{

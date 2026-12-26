@@ -198,11 +198,15 @@ test.describe('items 2 and 5 · a levain bake',()=>{
   await openPriya(page,'2026-11-20T22:40:00Z','/',true);
   await preparation(page);
   const shape=page.locator('section[data-guide-title="Shape the loaf"]');
+  // Round 114: while the mix is still the step due, a step ahead is not ticked early; at its own time it is.
+  const shapeAt=await page.evaluate(()=>{for(const k of Object.keys(localStorage))if(k.endsWith(':plan')){const s=JSON.parse(localStorage.getItem(k)).steps.find(x=>x.title==='Shape the loaf');if(s)return s.at;}return 0;});
+  expect(shapeAt).toBeGreaterThan(0);
+  await page.clock.setFixedTime(new Date(shapeAt+60000));await page.reload();await expect(page.locator('section[data-direct-step]:visible').first()).toBeVisible({timeout:20000});
   await openStepTitled(page,'Shape the loaf');
   // Round 82: the shaping and the fridge are one page (one kitchen visit); the shaping's own control.
   await page.getByRole('checkbox',{name:'Shaping done',exact:true}).click();
   // Round 50 (4): hours before its time, the tick asks once ("Not yet (…). Tick anyway?"); Tick ticks.
-  await shape.locator('[data-early-tick-yes]').click();
+  if(await shape.locator('[data-early-tick-yes]').count())await shape.locator('[data-early-tick-yes]').click();
   await expect(shape).toHaveAttribute('data-guide-done','true');
   const overview=page.locator('.bh-step-trigger');if(await overview.isVisible())await overview.tap();
   const mix=page.locator('section[data-guide-title="Start Dough"]');

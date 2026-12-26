@@ -139,7 +139,7 @@ const rowColumns = (pctCol: boolean) => pctCol ? `${GRAMS_COL_PX}px minmax(0,1fr
 
 function PctHeader({ fr }: { fr: boolean }) {
   // Over the two columns; the % label may be wider than its track and runs leftwards, never wrapping.
-  return <div data-pct-header style={{ display: 'grid', gridTemplateColumns: rowColumns(true), gap: '0 12px', padding: '0 .1rem', fontSize: 12, color: 'var(--smoke)', fontFamily: 'var(--font-ui)' }}>
+  return <div data-pct-header data-with-pct style={{ display: 'grid', gridTemplateColumns: rowColumns(true), gap: '0 12px', padding: '0 .1rem', fontSize: 12, color: 'var(--smoke)', fontFamily: 'var(--font-ui)' }}>
     <span style={{ display: 'flex', justifyContent: 'flex-end', whiteSpace: 'nowrap' }}>{fr ? 'Poids' : 'Weight'}</span>
     <span />
     <span style={{ display: 'flex', justifyContent: 'flex-end', whiteSpace: 'nowrap' }}>{fr ? '% de farine' : '% of flour'}</span>
@@ -158,7 +158,7 @@ function TotalNotes({ yieldText, bowl }: { yieldText?: string | null; bowl?: str
 
 function TotalRow({ label, grams, bowl, yieldText }: { label: string; grams: string; bowl?: string | null; yieldText?: string | null }) {
   const pctCol = useContext(PctColumn);
-  return <div data-total-dough className="bh-ing bh-ing-total" style={{ gridTemplateColumns: rowColumns(pctCol) }}>
+  return <div data-total-dough data-with-pct={pctCol || undefined} className="bh-ing bh-ing-total" style={{ gridTemplateColumns: rowColumns(pctCol) }}>
     <span data-grams className="bh-ing-amount"><Figure text={grams} /></span>
     {yieldText || bowl ? <><span className="bh-visually-hidden">{label}</span><TotalNotes yieldText={yieldText ?? label} bowl={bowl} /></> : <span className="bh-ing-name">{label}</span>}
   </div>;
@@ -218,7 +218,7 @@ function IngRow({
   }
   const subEl = sub ? <div className="bh-ing-sub" style={wideSub ? { gridColumn: '1 / -1' } : undefined}>{sub}</div> : null;
   return (
-    <div className={`bh-ing${compact ? ' is-compact' : ''}`} style={{ gridTemplateColumns: rowColumns(pctCol) }}>
+    <div className={`bh-ing${compact ? ' is-compact' : ''}`} data-with-pct={pctCol || undefined} style={{ gridTemplateColumns: rowColumns(pctCol) }}>
       <span data-grams className="bh-ing-amount" style={range ? { fontSize: '.95rem' } : undefined}><Figure text={grams} /></span>
       <div style={{ minWidth: 0 }}>
         <div className="bh-ing-name">{label}</div>
