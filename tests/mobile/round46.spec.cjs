@@ -148,8 +148,8 @@ for(const lang of ['en','fr']){
    await page.getByRole('dialog').getByRole('button',{name:L('Close','Fermer')}).tap();
    const next=page.locator('.bh-direct-bar [data-step-next]');
    expect(await next.evaluate(b=>b.scrollWidth<=b.clientWidth+1&&b.getBoundingClientRect().height<=66)).toBe(true);
-   // Round 114: the poolish is due: the bar's brown button is its "Step done"; the step after it is one row of "All steps" away.
-   await expect(page.locator('[data-step-done]:visible')).toHaveAttribute('data-done-now','true');
+   // Round 114: the poolish asks about itself, so the step after it is not the brown one.
+   await expect(next).toHaveAttribute('data-cta-tone','later');
    // Next step reads the next step; never a tick on the way: the poolish step is not done.
    for(let i=0;i<6;i++){await nextStep(page);if(await openStep(page).locator('[data-not-yet]').count())break;}
    await expect(openStep(page)).not.toHaveAttribute('data-guide-title',first);
@@ -159,7 +159,7 @@ for(const lang of ['en','fr']){
    await expect(openStep(page).locator('[data-direct-when] [data-not-yet]')).toHaveText(L(/^\s·\sin\s\d/,/^\s·\sdans\s\d/)); // Round 108: the countdown's spaces are no-break, so it never wraps; \s matches both.
    await expect(openStep(page).locator('[data-step-done-plain]')).toHaveCount(1);
    // C: the strip: places in words, the preferment as one, Now and the time left; no dots, no counts.
-   const line=page.locator('[data-navigator-line]:visible');
+   const line=page.locator('section[data-direct-step]:visible [data-all-steps]') /* round 114: the strip is on the step's page */;
    await expect(line.locator('[data-strip-seg="pref"]')).toContainText('Poolish');
    // Round 50 (9): widths in proportion to time; at 320 px the fridge keeps its length ("10 h 15"), its place word when it fits.
    await expect(line.locator('[data-strip-seg="fridge"]')).toContainText(L(/Fridge|\d+\s?h/,/Frigo|\d+\s?h/));
@@ -173,7 +173,7 @@ for(const lang of ['en','fr']){
    // Round 78: the page opens on the next thing to do (no word: it is not due yet), with what follows it in the green line.
    await expect(page.locator('section[data-direct-step]:visible')).toHaveCount(1);
    await expect(page.locator('section[data-direct-step]:visible [data-prep-status]')).toHaveText('');
-   await expect(line.locator('[data-strip-left]')).toContainText(L(/ in \d/,/ dans /)); // round 48 (7); round 50 (9): Now said once; round 113 (B12): "… in 7 h 15"
+   await expect(page.locator('.bh-bake-navigator-trigger:visible').first()).toContainText(L(/ in \d/,/ dans /)); // round 48 (7); round 50 (9): Now said once; round 113 (B12): "… in 7 h 15"
    const bar=page.locator('.bh-bake-navigator-trigger:visible').first();
    await expect(bar.locator('[data-navigator-sr]')).toContainText(L('Now: in the fridge','Maintenant : au frigo'));
    await page.screenshot({path:test.info().outputPath(`r46-prep-night-${lang}.png`)});

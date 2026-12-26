@@ -46,7 +46,7 @@ for(const lang of ['en','fr']){
    await expect(page.getByText(L('warmer than the room','plus chaude que la pièce'),{exact:false})).toHaveCount(0);
    await openPreparation(page,fr); // round 114: from "Your bake" (before the plan starts the Recipe's button is the Pizza menu)
    const prep=page.locator('[data-guide-water] [data-water-temp]:visible').first();
-   await expect(prep).toHaveText(L(/^(cool to the touch|barely cool|lukewarm|warm), about \d+°C$/i,/^(fraîche au toucher|à peine fraîche|tiède|chaude), environ \d+\s°C$/i));
+   await expect(prep).toHaveText(L(/^\d+°C, (cool to the touch|barely cool|lukewarm|barely warm|warm)$/i,/^\d+\s°C, (fraîche au toucher|à peine fraîche|à peine tiède|tiède|chaude)$/i));
    await expect(page.getByText(L('warmer than the room','plus chaude que la pièce'),{exact:false})).toHaveCount(0);
    await noOverflow(page);
    await page.screenshot({path:test.info().outputPath(`r38-water-${lang}.png`)});

@@ -171,9 +171,9 @@ test.describe('round 32 (en) volumes',()=>{
   await expect(list).toBeVisible({timeout:20000});
   const text=await list.innerText();
   // Round 42 (9): weight first with Cups on, the volume beneath; an ml line equal to the grams is shown once (round 37).
-  expect(text).toMatch(/Water\s*\n?\s*\d+\s?g/);
-  expect(text).not.toMatch(/Water\s*\n?\s*(\d+)\s?g\s*\n\s*\1\s?ml/);
-  expect(text).toMatch(/Salt\s*\n?\s*\d+\s?g\s*\n\s*[\d ⅛¼⅜½⅝¾⅞]+\stsp table salt/);
+  expect(text).toMatch(/\d+\s?g\s*\n\s*Water/);
+  expect(text).not.toMatch(/(\d+)\s?g\s*\n\s*Water\s*\n\s*\1\s?ml/);
+  expect(text).toMatch(/\d+\s?g\s*\n\s*Salt\s*\n\s*[\d ⅛¼⅜½⅝¾⅞]+\stsp table salt/);
   await page.screenshot({path:test.info().outputPath('r32-7-use-now.png'),fullPage:true});
   expect(errors).toEqual([]);
  });

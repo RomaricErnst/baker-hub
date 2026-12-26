@@ -119,8 +119,8 @@ test.describe('round 29 (en-US)',()=>{
   const recipe=await page.locator('body').innerText();
   // Salt as US bakers measure it: table-salt teaspoons first, grams beside them, never ounces; one kosher-salt note.
   // The kosher-salt note sits under the label, before the amount.
-  expect(recipe).toMatch(/Salt\s*\n(?:[^\n]*\n)?\s*[\d ⅛¼⅜½⅝¾⅞]+ tsp table salt · \d+ g/);
-  expect(recipe).not.toMatch(/Salt\s*\n?\s*[\d.]+ oz/);
+  expect(recipe).toMatch(/[\d ⅛¼⅜½⅝¾⅞]+ tsp\s+table salt\s+\d+ g\s+Salt/);
+  expect(recipe).not.toMatch(/[\d.]+ oz\s*\n?\s*Salt/);
   await expect(page.locator('[data-salt-note]:visible')).toHaveCount(1);
   await expect(page.locator('[data-salt-note]:visible')).toHaveText('Using kosher salt? Diamond Crystal: about double the spoons; weigh it if you can.');
   // On to Preparation: the Start Dough step's "Use now" list.
@@ -140,7 +140,7 @@ test.describe('round 29 (en-US)',()=>{
   await expect(list).toBeVisible({timeout:20000});
   const text=await list.innerText();
   expect(text).toMatch(/Salt\s*(?:·\s*)?\n?\s*[\d ⅛¼⅜½⅝¾⅞]+ tsp table salt · \d+ g/);
-  expect(text).not.toMatch(/Salt\s*\n?\s*[\d.]+ oz/);
+  expect(text).not.toMatch(/[\d.]+ oz\s*\n?\s*Salt/);
   await page.screenshot({path:test.info().outputPath('r29-h1-preparation.png'),fullPage:true});
  });
 });

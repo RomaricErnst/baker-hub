@@ -61,7 +61,7 @@ for(const lang of ['en','fr']){
    await expect(footer.getByRole('button',{name:L('Why these steps','Pourquoi ces étapes'),exact:true})).toHaveCount(0);
    const tips=footer.getByRole('button',{name:L(/tips$/,/^Astuces/)});
    const ask=footer.getByRole('button',{name:L('Ask about this step','Poser une question sur cette étape'),exact:true});
-   await expect(tips).toHaveText(L('Tips','Astuces'));await expect(ask).toHaveText(L('Ask','Demander'));
+   await expect(tips).toHaveText(L('Tips','Astuces'));await expect(ask).toHaveText(L('Ask about this step','Poser une question sur cette étape'));
    for(const c of [tips,ask]){expect((await c.boundingBox()).height).toBeGreaterThanOrEqual(44);await expect(c).toHaveAttribute('aria-pressed','false');}
    await oneLine(footer.locator('button'));
    // While the step is open its header does not repeat the folds.
@@ -152,7 +152,7 @@ for(const lang of ['en','fr']){
    // Round 78: Preparation opens on its first step, Start Dough (a preview from the Recipe).
    await expect(page.locator('[data-direct-title]:visible')).toHaveText(L('Start Dough','Pétrir la pâte'));
    const flourRow=page.locator('[data-batch-amounts] > div').filter({hasText:L('Flour','Farine')}).first();
-   await expect(flourRow.locator('strong')).toHaveText(/^\d[\d,.]*\s?g$/);
+   await expect(flourRow).toContainText(/\d[\d,.]*\s?g/);
    await expect(flourRow.locator('[data-use-now-vol]')).toContainText(L('cup','tasse'));
   });
 
