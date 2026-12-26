@@ -179,5 +179,7 @@ test('p1 finding 5: a fold is no longer "now" in the last quarter hour before th
 
 test('one rule: the case-by-case searches and judges are gone from the page', () => {
   for (const gone of ['findLaterBakeStartingNow', 'remainingValidFor', 'remainingPlanFor', 'mixStartedOnly', 'PREF_STARTED_MS']) assert.ok(!page.includes(gone), gone);
-  assert.match(page, /\(yeastType==='sourdough'\|\|prefermentType==='levain'\), levainBulkFactor, shape, planLadder\)/);
+  // Round 115: the one builder takes the plan's bulk, the page's by default (a moved bake may give the longer one up).
+  assert.match(page, /bulkFactor = levainBulkFactor\): ScheduleResult =>/);
+  assert.match(page, /\(yeastType==='sourdough'\|\|prefermentType==='levain'\), bulkFactor, shape, planLadder\)/);
 });

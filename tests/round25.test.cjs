@@ -64,6 +64,7 @@ test('one short line says what changed, in English and French',()=>{
  assert.match(source,/const sheetSuggestions=\(simpleSuggestion\?\(simpleSuggestion\.levers\?suggestedTargets\.slice\(0,2\):\[simpleSuggestion\]\):\[\]\)/);
  assert.match(source,/data-suggest-levers>\{leverLine\(candidate\)\}/);
  // Choosing it plans at the raised % it was found with.
- assert.match(source,/probeBulkFactorRef\.current=candidate\.levers\?\.factor\?\?/);
+ // Round 115: or at the bulk a cool kitchen's plan prefers (candidate.cool).
+ assert.match(source,/probeBulkFactorRef\.current=candidate\.cool\?\.factor\?\?candidate\.levers\?\.factor\?\?/);
  assert.match(source,/if\(pct!==null\)onAutoStarterPctChange\?\.\(pct\);/);
 });
