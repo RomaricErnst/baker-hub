@@ -121,7 +121,7 @@ test('A6/A7: a baked, unrated bake is rated from My bakes, named as its Recipe; 
  await expect(page.locator('[data-home-row="rate"]')).toHaveCount(1);
  await expect(page.locator('[data-home-row="rate"]')).toHaveAccessibleName('Rate your last bake · Classic Neapolitan');
  await shot(page,'a7-rate-row');
- await page.getByRole('button',{name:'Menu',exact:true}).tap();await page.getByRole('button',{name:'My bakes',exact:true}).tap();
+ await page.getByRole('button',{name:'Menu',exact:true}).tap();await page.locator('#bakerhub-menu').getByRole('button',{name:'My bakes',exact:true}).tap();
  await page.locator('#bakerhub-menu [data-journal-entry="maya-sat"]').tap();
  const sheet=page.getByRole('dialog').first();
  await expect(sheet.locator('[data-rating-facts]')).toContainText('Classic Neapolitan');

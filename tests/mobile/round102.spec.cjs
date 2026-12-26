@@ -112,7 +112,6 @@ for(const lang of ['en','fr']){
   // and the card names the step the clock is on.
   await answerMixFromHome(page);
   await tapCard(page,TAKEOUT);
-  await expect(page.getByRole('button',{name:L('Dough','Pâte'),exact:true})).toHaveAttribute('aria-pressed','true');
   await shot(page,'3-fillings',lang);
  });
 

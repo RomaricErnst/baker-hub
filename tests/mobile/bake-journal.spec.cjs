@@ -86,7 +86,7 @@ for(const lang of ['en','fr'])test(`${lang}: journal entry without signing in �
  await expect(sheet.getByRole('button',{name:fr?'4 sur 5':'4 out of 5',exact:true})).toHaveAttribute('aria-pressed','true');
  await sheet.getByLabel(/^(Notes for next time|Mes notes pour la prochaine fois)$/).fill('Leopard spots, a little pale underneath');
  await sheet.getByLabel(/^(Notes for next time|Mes notes pour la prochaine fois)$/).blur(); // round 114: the note is kept as it is written; no Save button
- await expect(sheet.getByRole('status')).toHaveText(fr?'Note enregistrée.':'Note saved.');
+ await expect(sheet.getByRole('status')).toHaveText(fr?'Note gardée':'Note kept');
  await expect(sheet.getByRole('button',{name:fr?'Ouvrir ma fournée':'Open my bake',exact:true})).toBeVisible();
  await expect(sheet.getByRole('button',{name:fr?/^Refaire la semaine suivante \(/:/^Bake again next week \(/})).toBeVisible();
  // Batch D (E3): the button is one line (« Refaire la semaine suivante (sam. 2 janv.) → » wrapped); the full phrase is its name.
@@ -147,7 +147,7 @@ test('en: photos stay on the device and a new bake adds a second entry',async({p
  const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVQI12P8z8DAwMDAxMDAwMDAAAANHQEDasKb6QAAAABJRU5ErkJggg==','base64');
  await sheet.locator('input[type=file]').setInputFiles({name:'crumb.png',mimeType:'image/png',buffer:png});
  await expect(sheet.locator('img')).toHaveCount(1);
- expect((await journal(page))[0].photoIds.length).toBe(1);
+ await expect.poll(async()=>(await journal(page))[0].photoIds.length).toBe(1);
  expect(await page.evaluate(()=>localStorage.getItem('bh_journal_v1').length)).toBeLessThan(200000);
  await page.reload();
  await openMyBakes(page,false);

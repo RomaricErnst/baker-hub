@@ -247,8 +247,7 @@ for(const lang of ['en','fr']){
   const b=await rows.first().boundingBox();await rows.first().tap({position:{x:b.width-12,y:b.height/2}});
   await expect(page.locator('[data-shop-bought]:visible')).toHaveCount(0);
   // The toppings to prepare.
-  await go(L(/^Preparation/,/^Préparation/));
-  await page.getByRole('button',{name:L(/^(Prepare toppings|Fillings$)/,/^(Préparer les garnitures|Garnitures$)/)}).filter({visible:true}).first().tap();
+  await go(L(/^Toppings/,/^Garnitures/)); // round 114: their own page, under Preparation in "Your bake"
   const main=page.locator('body');
   await expect(main).toContainText(L('Drain','À égoutter'),{timeout:20000});
   await expect(main).toContainText(L('Open & take out','À ouvrir et sortir'));

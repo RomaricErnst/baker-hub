@@ -197,7 +197,7 @@ for(const lang of ['en','fr']){
    await page.keyboard.press('Escape'); // round 78: the "All steps" sheet (where Adjust timing is) closes first
    // The recorded mix on the Recipe: "Dough started · time", Change time, and an Undo at least 44 px wide.
    // Round 114: the record and its Undo are on the step itself ("Done · Undo" above the bar), no card on the Recipe.
-   if(!await page.locator('[data-done-place="undo"]:visible').count())await page.locator('.bh-direct-bar [data-step-prev]').tap();
+   if(!await page.locator('[data-done-place="undo"]:visible').count()){await page.locator('[data-all-steps]:visible').first().tap();await page.locator('[data-sheet-row]').filter({hasText:fr?/Pétrir/:/Start Dough/}).first().tap();}
    const undo=page.locator('[data-done-place="undo"]:visible');
    await expect(undo).toBeVisible();
    const box=await undo.boundingBox();expect(box.width).toBeGreaterThanOrEqual(44);expect(box.height).toBeGreaterThanOrEqual(44);

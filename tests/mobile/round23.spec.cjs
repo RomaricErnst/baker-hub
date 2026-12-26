@@ -164,9 +164,10 @@ for(const fr of [false,true]){
    console.log('R23-JAR shared feed:',!!shared);
    const text=await stages.innerText();
    // The ratio said is the ratio the grams are built at: flour ÷ seed.
-   const m=text.match(fr?/(?:même poids de levain, farine et eau|(\d+) fois plus de farine et d’eau que de levain)[^\n]*\n\s*(\d+)\s*g[\s\S]*?Farine[^\n]*\n\s*(\d+)\s*g/:/(?:equal weights of starter, flour and water|(\d+) times as much flour and water as starter)[^\n]*\n\s*(\d+)\s*g[\s\S]*?Flour[^\n]*\n\s*(\d+)\s*g/);
+   // Round 114: an amount stands over its name: the seed, its name with the ratio, then the flour.
+   const m=text.match(fr?/(\d+)\s*g\s*\n(?:(?!\d+\s*g)[\s\S])*?(?:même poids de levain, farine et eau|(\d+) fois plus de farine et d’eau que de levain)[^\n]*\s*(\d+)\s*g/:/(\d+)\s*g\s*\n(?:(?!\d+\s*g)[\s\S])*?(?:equal weights of starter, flour and water|(\d+) times as much flour and water as starter)[^\n]*\s*(\d+)\s*g/);
    expect(m,text).toBeTruthy();
-   expect(Math.round(+m[3]/+m[2])).toBe(+(m[1]??1));
+   expect(Math.round(+m[3]/+m[1])).toBe(+(m[2]??1));
    if(shared)await expect(stages).toContainText(L(/After both bakes, \d+\s?g stays in the jar/,/Après les deux fournées, il reste \d+\s?g dans le bocal/));
    // No step of this bake sits on the pizza night (the other bake's hands-on time is busy for it).
    const s2=await stored(page);

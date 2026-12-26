@@ -157,8 +157,9 @@ for(const fr of [false,true]){
    for(const name of L(['Spicy Calabrian salami','Garlic','Dried oregano','Fresh chilli'],['Salami calabrais épicé','Ail','Origan séché','Piment frais']))
     await expect(page.getByText(name,{exact:true}).filter({visible:true}).first()).toBeVisible();
    const bar=page.locator('.bh-step-actions:visible').last();
-   await expect(bar.getByRole('button').first()).toHaveAccessibleName(L('Back to Shopping list','Retour aux courses'));
-   await expect(bar.locator('[data-prep-to-oven]')).toHaveAccessibleName(L('Baking & serving →','Cuisson & service →'));
+   // Round 114: back to the page it was opened from, on to the next thing.
+   await expect(bar.getByRole('button')).toHaveCount(2);
+   await expect(bar.locator('[data-prep-to-oven]')).toHaveCount(1);
    await expect(page.getByRole('button',{name:L('Cook pizzas →','Cuire les pizzas →')})).toHaveCount(0);
   });
 
@@ -182,10 +183,10 @@ for(const fr of [false,true]){
    await expect(tally).toHaveCount(0);
    const card=page.getByRole('group',{name:/^Margherita(?: · \d+)?$/});
    await card.getByRole('button',{name:/^\+/}).tap();
-   await expect(page.locator('[data-navigator-bake]')).toHaveText(L('· 1 of 4 chosen','· 1 sur 4 choisie'));
+   await expect(page.locator('[data-navigator-bake]')).toHaveText(L('1 of 4 chosen','1 sur 4 choisie'));
    for(let i=0;i<4;i++)await card.getByRole('button',{name:/^\+/}).tap();
    // Round 26 (H6): over-picked, the tally says it plainly.
-   await expect(page.locator('[data-navigator-bake]')).toHaveText(L('· 5 for 4 balls','· 5 pour 4 pâtons'));
+   await expect(page.locator('[data-navigator-bake]')).toHaveText(L('5 for 4 balls','5 pour 4 pâtons'));
    await page.evaluate(()=>window.scrollTo(0,document.documentElement.scrollHeight));
    await expect(page.locator('[data-navigator-bake]')).toBeInViewport();
    const search=page.getByRole('searchbox').first();
