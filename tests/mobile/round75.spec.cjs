@@ -44,7 +44,7 @@ for(const lang of ['en','fr']){
   await expect(row.locator('[data-key-workload-list]')).toHaveText(L(/4:53pm\s*Batch 1 · Fold 1\s*5:06pm\s*Batch 2 · Fold 1/,/16h53\s*Pétrissée 1 · Rabat 1\s*17h06\s*Pétrissée 2 · Rabat 1/));
   await page.locator('[data-why-recipe] summary').tap();
   await expect(page.locator('[data-why-check]')).toHaveCount(1);
-  await expect(page.locator('[data-why-check="fridge"]')).toHaveText(L('Fridge temperature matters: check how far the dough has risen.','La température du frigo compte : vérifiez de combien la pâte a levé.'));
+  await expect(page.locator('[data-why-check="fridge"]')).toHaveText(L('Fridges vary: the finger test decides, not the clock.','Chaque frigo est différent : fiez-vous au test du doigt.'));
   await noOverflow(page);
  });
 

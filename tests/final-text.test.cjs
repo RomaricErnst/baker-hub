@@ -89,7 +89,7 @@ test('sourdough mixing reads as one sequence with each rest at its clock time an
  // A yeasted autolyse states its end time too.
  const yeasted=guide('pain_campagne','en',{mixer:'hand',oven:'dutch_oven',numItems:1,weight:800,hours:20}).text;
  assert.match(yeasted,/Cover and rest 30 min, until \d{1,2}:\d{2}(am|pm)\./);
- assert.ok(yeasted.indexOf('Cover and rest 30 min')<yeasted.indexOf('Add the yeast and salt'));
+ assert.ok(yeasted.indexOf('Cover and rest 30 min')<yeasted.indexOf('Stir the yeast into')); // round 115 (A1): dry yeast after a rest goes in dissolved
 });
 
 test('round pizza bake: target diameter for the style, one pizza at a time in a home oven',()=>{
@@ -116,7 +116,7 @@ test('pan pizza: no fridge question without a fridge, pan answers, sugar with th
  assert.doesNotMatch(pan,/stretch a little thinner|move the rack \(and steel\/stone\) higher|Position the rack closer to the top|Stretch &amp; bake tips|Stretch & bake tips/);
  assert.match(pan,/A pan pizza bakes on the lowest rack for its base/);
  const mix=pan.slice(pan.indexOf('What to do'),pan.indexOf('Ready when'));
- assert.match(mix,/Mix the flour, sugar and water\. Hold back \d+ g; add it only if the dough holds\./); // round 88: the reserve where the water goes in
+ assert.match(mix,/Mix the flour, sugar and water\. Hold back \d+ g: a little for the yeast, the rest only if the dough holds\./); // round 115 (A1); round 88: the reserve where the water goes in
  assert.ok(mix.indexOf('Knead by hand')<mix.indexOf('Add the measured oil last'));
  assert.doesNotMatch(mix,/Incorporate the measured sugar/);
  const fr=guide('pan','fr',{numItems:2,weight:600,hours:8}).text;

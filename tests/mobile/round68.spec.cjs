@@ -54,7 +54,8 @@ for(const lang of ['en','fr']){
   await expect(reserve.first()).toContainText(fr?'Lisse et elle se tient ?':'Smooth and holds its shape?');
   await expect(reserve.nth(1)).toHaveText(fr?/^Molle et collante \? N’ajoutez pas la réserve\.$/:/^Slack and sticky\? Leave the reserve out\.$/);
   // Round 85 (owner A): the Recipe's labels in Preparation.
-  await expect(page.getByText(fr?/^Eau gardée de côté · 50\s?g$/:/^Water held back · 50 g$/)).toBeVisible();
+  // Round 115 (A1): a little of the 50 g dissolves the dry yeast; the reserve step is what is left.
+  await expect(page.getByText(fr?/^Eau gardée de côté · le reste$/:/^Water held back · the rest$/)).toBeVisible();
  });
  test(`${lang}: a home row opens its step in Preparation; ⋯ resumes the toppings; time first`,async({page})=>{
   const st={...roman};const j=JSON.parse(st.bh_journal_v1);j.push({...j[0],id:'r68-twin',createdAt:j[0].createdAt+1000,updatedAt:j[0].updatedAt+1000});st.bh_journal_v1=JSON.stringify(j);
