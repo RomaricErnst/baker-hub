@@ -37,6 +37,7 @@ async function install(page,st,at){
 const openAt=async(page,at,url)=>{await page.goto('about:blank');await page.clock.setSystemTime(new Date(at));await page.goto(url);};
 const title=page=>page.locator('section[data-direct-step]:visible [data-direct-title]').first();
 
+// Round 114: on home the time and the step are two lines, "9:15pm" / "Next: Fold 1" ("Now: …" when due); My bakes is always one tap away under the card.
 for(const lang of ['en','fr']){
  const fr=lang==='fr',L=(en,f)=>fr?f:en,url=fr?'/fr':'/';
  const card=page=>page.locator('[data-home-primary]').first();
@@ -73,7 +74,7 @@ for(const lang of ['en','fr']){
   // In the oven Wed 8:15pm, out 9:15pm, warm slices from 10:15pm.
   await install(page,fixture('r113-loaf.json'),T('2027-01-13T21:20'));
   await page.goto(url);
-  await expect(card(page).locator('[data-home-step]')).toHaveText(L('Cool the bread · warm slices from 10:15pm','Laisser refroidir le pain · tranches tièdes dès 22h15'),{timeout:20000});
+  await expect(card(page).locator('[data-home-step]')).toHaveText(L('Cool the bread','Laisser refroidir le pain'),{timeout:20000});await expect(card(page).locator('[data-home-time]')).toHaveText(L(/^warm slices from 10:15pm$/i,/^tranches tièdes dès 22h15$/i));
   await expect(page.locator('[data-live-again]')).toHaveCount(0);
   await noOverflow(page);await shot(page,`A3-cooling-${lang}`);
   await card(page).tap();
@@ -147,7 +148,7 @@ for(const lang of ['en','fr']){
   await expect(title(page)).toHaveText(L(/out of the fridge/,/^Sortir les pâtons$/),{timeout:20000});
   await page.locator('[data-step-done]:visible input').first().tap();
   await openAt(page,rest.at+60000,url);
-  await expect(card(page).locator('[data-home-step]')).toHaveText(`${L('Now','Maintenant')} · ${REST}`,{timeout:20000});
+  await expect(card(page).locator('[data-home-step]')).toHaveText(`${L('Now: ','Maintenant\u00a0: ')}${REST}`,{timeout:20000});
   await noOverflow(page);await shot(page,`A4-home-${lang}`);
   await card(page).tap();
   await expect(title(page)).toHaveText(REST,{timeout:20000});

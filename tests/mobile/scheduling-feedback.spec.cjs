@@ -456,7 +456,7 @@ test('compact Organisation progress and one-tap timing editor stay usable on nar
  const navigator=page.locator('.bh-bake-navigator-trigger');
  await expect(navigator).toContainText('Mes choix'); // round 76
  await expect(navigator).toContainText('Heure de cuisson');
- const bar=navigator.locator('.bh-bake-navigator-trigger');
+ const bar=navigator; // round 114: the bar is one button
  const navBox=await navigator.boundingBox(),r=await bar.boundingBox();
  expect(navBox.height).toBeLessThanOrEqual(96);
  expect(r.height).toBeGreaterThanOrEqual(44);expect(r.x+r.width).toBeLessThanOrEqual(page.viewportSize().width);

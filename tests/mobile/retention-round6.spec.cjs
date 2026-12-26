@@ -27,6 +27,7 @@ async function openStepTitled(page,title){
  await page.keyboard.press('Escape');
 }
 
+// Round 114: on home the time and the step are two lines, "9:15pm" / "Next: Fold 1" ("Now: …" when due); My bakes is always one tap away under the card.
 test.use({actionTimeout:20000,timezoneId:'Asia/Singapore',locale:'en-SG'});
 function session(extra={}){
  const start=Date.parse('2026-11-20T10:00:00Z'),eat=Date.parse('2026-11-21T11:30:00Z');
@@ -49,7 +50,7 @@ test('D1: under way, the home card says what is due, as the bar does; before the
  // Friday noon: before the first step, that step with its time, and the bake's name.
  await reopen(page,'2026-11-20T04:00:00Z');
  await expect(page.locator('[data-home-name]')).toContainText('Classic Neapolitan'); // round 68 (owner, item 08): the style names the bake
- await expect(page.locator('[data-home-step]')).toHaveText(/^6:00pm · /);
+ await expect(page.locator('[data-home-time]')).toHaveText('6:00pm');
  await resume(page);
  // Round 78: Preparation opens on its first step (a preview); the bar names the bake there (one meaning per time).
  await expect(page.locator('[data-direct-title]:visible')).toHaveText('Start Dough');
@@ -67,7 +68,7 @@ test('D1: under way, the home card says what is due, as the bar does; before the
  // Saturday 10:00am, the balls in the fridge: the take-out is next, named by its action, on the card and the bar.
  // Round 59: the balls' time out of the fridge at 30 °C (1 h 45) puts the take-out at 5:45pm (was 5:15pm).
  await reopen(page,'2026-11-21T02:00:00Z');
- await expect(page.locator('[data-home-step]')).toHaveText('5:45pm · Take the dough out of the fridge'); // round 94: the title of the page the tap opens
+ await expect(page.locator('[data-home-step]')).toHaveText(/^(Next|Now): Take the dough out of the fridge$/);await expect(page.locator('[data-home-time]')).toHaveText('5:45pm'); // round 94: the title of the page the tap opens
  await shot(page,'d1-home-next');
  await resume(page);
  // Round 43: the bar says where the dough is and when it comes out; the home card keeps naming the step.
@@ -118,7 +119,7 @@ test('A6/A7: a baked, unrated bake is rated from My bakes, named as its Recipe; 
  // unrated bake keeps one way to its rating on Home, "My bakes · Rate your last bake" (it had none); still no
  // "<name> · Rate" row (round 94's design).
  await expect(page.locator('[data-home-row="rate"]')).toHaveCount(1);
- await expect(page.locator('[data-home-row="rate"]')).toHaveAccessibleName('My bakes · Rate your last bake');
+ await expect(page.locator('[data-home-row="rate"]')).toContainText('How did it turn out?');
  await shot(page,'a7-rate-row');
  await page.getByRole('button',{name:'Menu',exact:true}).tap();await page.getByRole('button',{name:'My bakes',exact:true}).tap();
  await page.locator('#bakerhub-menu [data-journal-entry="maya-sat"]').tap();

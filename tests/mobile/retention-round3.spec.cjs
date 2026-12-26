@@ -13,6 +13,7 @@ const stored=page=>page.evaluate(()=>JSON.parse(localStorage.getItem('bh_session
 const bar=page=>page.locator('.bh-bake-navigator').first();
 // Round 114: the step's one "Step done" is in the bottom bar (or at the step's end while it is ahead), so it is looked for on the page.
 // Round 114: the bar's forward button names the step it opens, with its time under it (it read "Next step ›"); the green line that said the same is gone.
+// Round 114: on home the time and the step are two lines, "9:15pm" / "Next: Fold 1" ("Now: …" when due); My bakes is always one tap away under the card.
 test.use({actionTimeout:20000});
 function session(extra={}){
  const start=Date.parse('2026-11-20T10:00:00Z'),eat=Date.parse('2026-11-21T11:30:00Z');
@@ -37,7 +38,7 @@ async function reopen(page,at,path='/'){
 async function resumeFromHome(page){
  // One bake under way: its card and nothing else (owner's rule B; round 94: the card replaced the single Resume card).
  await expect(page.locator('[data-live-bake]')).toHaveCount(1);
- await expect(page.locator('[data-home-row]')).toHaveCount(0);
+ await expect(page.locator('[data-home-row]:not([data-home-more])')).toHaveCount(0);
  await page.locator(HOME_RESUME).tap();
 }
 async function sectionsReachable(page,fr=false){
@@ -288,7 +289,7 @@ test.describe('two bakes on one device',()=>{
   // Home with this one bake: its card, no rows (round 94: the card replaced the single Resume card).
   await reopen(page,'2026-11-19T09:00:00Z','/fr');
   await expect(page.locator(HOME_RESUME)).toBeVisible();
-  await expect(page.locator('[data-home-row]')).toHaveCount(0);
+  await expect(page.locator('[data-home-row]:not([data-home-more])')).toHaveCount(0);
   await shot(page,'one-bake-home');
  });
 });

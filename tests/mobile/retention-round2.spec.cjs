@@ -27,8 +27,9 @@ async function open(page,{at,tz='Asia/Singapore',locale='en-SG',path='/',storage
 const mayaStorage=(session=pizzaSession(),more={})=>({bh_session_v1:JSON.stringify(session),bh_journal_v1:JSON.stringify([entryFor('maya-1',session,more)]),bh_journal_current_v1:'maya-1'});
 
 // One bake under way: home is the bake's card and nothing else (round 94, rule B; the single Resume card is gone).
-const resumeOne=async page=>{await expect(page.locator('[data-home-primary]')).toHaveCount(1);await expect(page.locator('[data-home-row]')).toHaveCount(0);await page.locator(HOME_RESUME).tap();};
+const resumeOne=async page=>{await expect(page.locator('[data-home-primary]')).toHaveCount(1);await expect(page.locator('[data-home-row]:not([data-home-more])')).toHaveCount(0);await page.locator(HOME_RESUME).tap();};
 // Round 114: the step's one "Step done" is in the bottom bar (or at the step's end while it is ahead), so it is looked for on the page.
+// Round 114: on home the time and the step are two lines, "9:15pm" / "Next: Fold 1" ("Now: …" when due); My bakes is always one tap away under the card.
 test.use({timezoneId:'Asia/Singapore',locale:'en-SG'});
 
 /** Round 78: Preparation is a direct guide: a step is opened through "All steps" (or is already the page). Round 82: a

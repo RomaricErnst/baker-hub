@@ -52,6 +52,7 @@ async function section(page,lang,name){
  await page.getByRole('navigation',{name:lang==='fr'?'Votre fournée':'Your bake',exact:true}).getByRole('button').filter({has:page.getByText(name,{exact:true})}).first().tap();
 }
 
+// Round 114: on home the time and the step are two lines, "9:15pm" / "Next: Fold 1" ("Now: …" when due); My bakes is always one tap away under the card.
 for(const lang of ['en','fr']){
  const fr=lang==='fr';
  test.describe(`one jar, two bakes (${lang})`,()=>{
@@ -67,7 +68,7 @@ for(const lang of ['en','fr']){
    await expect(jarRow).toHaveCount(1);
    await expect(jarRow).toHaveAttribute('data-live-bake',CAMP);
    // The fridge step on the quarter hour: 7:02pm → 7:00pm (today's clock alone, round 94).
-   await expect(jarRow.locator('[data-home-step]')).toHaveText(fr?/^19h00 · Sortir le levain/:/^7:00pm · Take starter out/);
+   await expect(jarRow.locator('[data-home-step]')).toHaveText(fr?/: Sortir le levain/:/: Take (the )?starter out/);await expect(jarRow.locator('[data-home-time]')).toHaveText(fr?/19h00$/:/7:00pm$/);
    await expect(jarRow.locator('[data-home-name]')).toHaveText(new RegExp(`^Campagne ${fr?'et':'&'} `));
    await expect(page.locator('[data-home-more]')).toHaveAccessibleName(fr?'Mes fournées · 1 autre prévue':'My bakes · 1 more scheduled');
    await shot(page,`r8-home-jar-${lang}`);

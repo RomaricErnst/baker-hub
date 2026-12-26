@@ -105,7 +105,7 @@ for(const lang of ['en','fr']){
    await page.locator('.bh-bake-navigator-trigger').first().tap();
    await expect(page.getByRole('dialog')).toBeVisible();
    await expect(page.locator('[data-pointer]')).toHaveCount(0);
-   await page.getByRole('dialog').getByRole('button',{name:L('Done','Terminé'),exact:true}).tap();
+   await page.getByRole('dialog').getByRole('button',{name:L('Close','Fermer'),exact:true}).tap();
    p=await pointerShown(page,'bar',L('Tap to move around your bake','Touchez pour naviguer dans votre fournée'),`bar-${lang}-${w}`);
    await p.getByRole('button',{name:L('Got it','Compris'),exact:true}).tap();
    // 2. Round 108: no second pointer follows it (the Menu's is gone; one pointer per visit).

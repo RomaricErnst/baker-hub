@@ -10,6 +10,7 @@ const H=3600000;
 const NOW=Date.parse('2026-11-24T02:00:00Z'); // Tue 10:00am in Singapore
 const SHOTS=process.env.R18_SHOTS;
 const shot=async(page,name)=>{if(SHOTS&&test.info().project.name.endsWith('390'))await page.screenshot({path:`${SHOTS}/${name}.png`});};
+// Round 114: on home the time and the step are two lines, "9:15pm" / "Next: Fold 1" ("Now: …" when due); My bakes is always one tap away under the card.
 test.use({timezoneId:'Asia/Singapore',locale:'en-SG'});
 
 function session(extra={}){
@@ -45,11 +46,11 @@ for(const fr of [false,true]){
    await expect(rows).toHaveCount(1);
    await expect(rows.first()).toHaveAttribute('data-live-bake','c');
    const more=page.locator('[data-home-more]');
-   await expect(more).toHaveAccessibleName(L('My bakes · 2 more scheduled','Mes fournées · 2 autres prévues'));
+   await expect(more).toHaveAccessibleName(L('My bakes · 2 planned','Mes fournées · 2 prévues'));
    await expect(page.getByRole('button',{name:L('Start a new bake','Nouvelle fournée'),exact:true})).toHaveCount(0);
    await expect(page.getByRole('heading',{name:L('Start a new bake','Nouvelle fournée'),exact:true})).toBeVisible();
    // Round 94: the card's two lines, the step at 16/700 and the bake at 14/400 (it was one 14/500 row).
-   expect(await rows.first().locator('[data-home-step]').evaluate(n=>[getComputedStyle(n).fontSize,getComputedStyle(n).fontWeight])).toEqual(['16px','700']);
+   expect(await rows.first().locator('[data-home-step]').evaluate(n=>[getComputedStyle(n).fontSize,getComputedStyle(n).fontWeight])).toEqual(['18px','600']); // round 114: the time leads (serif), the step under it
    await shot(page,`home-3-bakes-${lang}`);
    await more.tap();
    await expect(page.getByRole('heading',{name:L('On this device','Sur cet appareil')}).or(page.getByText(L('My bakes','Mes fournées'),{exact:true})).first()).toBeVisible();
@@ -61,7 +62,7 @@ for(const fr of [false,true]){
    // Round 94: the started bake is the card; the plans due beyond 12 h are "My bakes · 2 more scheduled".
    await expect(page.locator('[data-live-bake]')).toHaveCount(1);
    await expect(page.locator('[data-live-bake="a"]')).toBeVisible();
-   await expect(page.locator('[data-home-more]')).toHaveAccessibleName(L('My bakes · 2 more scheduled','Mes fournées · 2 autres prévues'));
+   await expect(page.locator('[data-home-more]')).toHaveAccessibleName(L('My bakes · 2 planned','Mes fournées · 2 prévues'));
   });
 
   test('"⋯" → Delete → "Removed · Undo" → Undo restores it',async({page})=>{
@@ -97,7 +98,7 @@ for(const fr of [false,true]){
   test('one bake: the card alone, the family cards under "Start a new bake"',async({page})=>{
    await open(page,oneBake(),path);
    await expect(page.locator('[data-home-primary]')).toBeVisible();
-   await expect(page.locator('[data-home-row]')).toHaveCount(0);
+   await expect(page.locator('[data-home-row]:not([data-home-more])')).toHaveCount(0);
    await expect(page.getByRole('button',{name:L('Start a new bake','Nouvelle fournée'),exact:true})).toHaveCount(0);
    await shot(page,`home-1-bake-${lang}`);
   });

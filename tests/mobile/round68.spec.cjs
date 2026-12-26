@@ -29,6 +29,7 @@ async function toSection(page,re){await page.locator('.bh-bake-navigator-trigger
 async function noOverflow(page){expect(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth)).toBe(true);}
 const inView=async loc=>{const b=await loc.boundingBox();return !!b&&b.y>=0&&b.y+b.height<=480;};
 
+// Round 114: on home the time and the step are two lines, "9:15pm" / "Next: Fold 1" ("Now: …" when due); My bakes is always one tap away under the card.
 for(const lang of ['en','fr']){
  const fr=lang==='fr';
  test(`${lang}: Recipe named by its style; quantity beside the date; Ingredients; navigator rows fit; reserve step`,async({page})=>{
@@ -44,7 +45,7 @@ for(const lang of ['en','fr']){
   const sheet=page.getByRole('dialog');
   await expect(sheet.locator('.bh-journey-part')).toHaveCount(6);
   for(const row of await sheet.locator('.bh-journey-part').all())expect(await inView(row)).toBe(true);
-  expect(await inView(sheet.getByRole('button',{name:fr?'Terminé':'Done',exact:true}))).toBe(true);
+  expect(await inView(sheet.getByRole('button',{name:fr?'Fermer':'Close',exact:true}))).toBe(true);
   await expect(sheet.locator('.bh-journey-go')).toHaveCount(5); // every row but the current one changes page
   await sheet.getByRole('button',{name:fr?/^Préparation/:/^Preparation/}).first().tap();
   // Round 78: Preparation opens on a step; the first one is opened from "All steps" when it is not the page.
@@ -62,7 +63,7 @@ for(const lang of ['en','fr']){
   await boot(page,{at:SGT('2026-12-16T12:30'),lang,store:st});
   const row=page.locator('[data-live-bake]').first();await expect(row).toBeVisible({timeout:20000});
   // Round 94 (owner design): the card's first line is the time, then the step (today's clock alone).
-  await expect(row.locator('[data-home-step]')).toHaveText(fr?/^13h30 · /:/^1:30pm · /);
+  await expect(row.locator('[data-home-step]')).toHaveText(fr?/^(Ensuite|Maintenant)\s: /:/^(Next|Now): /);await expect(row.locator('[data-home-time]')).toHaveText(fr?/13h30$/:/1:30pm$/);
   await noOverflow(page);
   await row.tap();
   await expect(page.locator('.bh-navigator-current')).toContainText(fr?/Préparation|Ensuite|Maintenant/:/Preparation|Next|Now/,{timeout:20000});

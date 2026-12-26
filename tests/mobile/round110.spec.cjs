@@ -142,15 +142,15 @@ for(const lang of ['en','fr']){
   // the 40-minute mix of 8:00pm was within its planned end plus 15 minutes, on time: one "Yes", no "just now".)
   await install(page,store,SGT('2026-12-17T21:00'));
   await home(page,lang);
-  const row=page.locator('.bh-home-row[data-home-row="soon"]').first();
+  const row=page.locator('[data-home-row="soon"]').first();
   await expect(page.locator('[data-home-primary]')).toBeVisible({timeout:20000});
   if(await row.count()){
    const name=row.locator('[data-row-name]');
    await expect(name).toBeVisible();
-   // The whole name, on its own line under the step.
+   // Round 114: the name on its own line, then the facts, then the step.
    expect(await name.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
    const lead=await row.locator('[data-row-lead]').boundingBox(),nm=await name.boundingBox();
-   expect(nm.y).toBeGreaterThanOrEqual(lead.y+lead.height-2);
+   expect(lead.y).toBeGreaterThanOrEqual(nm.y+nm.height-2);
    expect((await row.boundingBox()).height).toBeGreaterThanOrEqual(44);
   }
   await noOverflow(page);

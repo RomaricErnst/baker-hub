@@ -38,7 +38,7 @@ const card=page=>page.locator('[data-home-primary]');
 const title=page=>page.locator('[data-direct-title]:visible');
 const trigger=page=>page.locator('.bh-bake-navigator-trigger').first();
 /** The step home's card names ("Now · Fold 2" → "Fold 2"). */
-async function cardStep(page){await expect(card(page)).toBeVisible({timeout:20000});return (await card(page).locator('[data-home-step]').innerText()).split(' · ').slice(1).join(' · ');}
+async function cardStep(page){await expect(card(page)).toBeVisible({timeout:20000});return (await card(page).locator('[data-home-step]').innerText()).replace(/^(Next|Now|Ensuite|Maintenant)\s?:\s/,'');}
 /** Taps home's card: the page it opens carries the step the card named. */
 async function tapCard(page,want){const label=await cardStep(page);if(want)expect(label).toBe(want);await card(page).tap();await expect(title(page)).toHaveText(label,{timeout:20000});return label;}
 async function toSection(page,re){await trigger(page).tap();await page.getByRole('dialog').getByRole('button',{name:re}).first().tap();}
@@ -50,6 +50,7 @@ const visibility=(page,state)=>page.evaluate(v=>{Object.defineProperty(document,
 // CPU throttling is Chromium's (CDP); on WebKit the case runs unthrottled (the CI phone is slow enough).
 async function throttle(page,rate){if(page.context().browser()?.browserType().name()!=='chromium')return;const cdp=await page.context().newCDPSession(page);await cdp.send('Emulation.setCPUThrottlingRate',{rate});}
 
+// Round 114: on home the time and the step are two lines, "9:15pm" / "Next: Fold 1" ("Now: …" when due); My bakes is always one tap away under the card.
 for(const lang of ['en','fr']){
  const fr=lang==='fr',L=(en,f)=>fr?f:en;
  const MIX=L('Start Dough','Pétrir la pâte'),FOLD1=L('Fold 1','Rabat 1'),FOLD2=L('Fold 2','Rabat 2'),PREHEAT=L('Preheat the oven','Préchauffer le four'),TAKEOUT=L('Take the dough out of the fridge','Sortir les pâtons');

@@ -134,7 +134,7 @@ for(const lang of ['en','fr']){
    await line.tap();
    const sheet=page.getByRole('dialog',{name:L('Your bake','Votre fournée'),exact:true});
    await expect(sheet).toBeVisible();
-   await sheet.getByRole('button',{name:L('Done','Terminé'),exact:true}).tap();
+   await sheet.getByRole('button',{name:L('Close','Fermer'),exact:true}).tap();
    // A hands-on step that is due: "Now: <step>" (round 48, 2; it read "<step> · now"), still one line.
    await page.clock.setFixedTime(new Date(SGT('2026-12-05T19:31')));
    await page.reload();

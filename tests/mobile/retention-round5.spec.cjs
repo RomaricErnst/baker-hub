@@ -9,6 +9,7 @@ const {answerMixFromHome,answerMixInGuide}=require('./answer-mix.cjs'); // round
 // step that is due. Plus the rating sheet titled with the bake.
 const H=3600000;
 const bar=page=>page.locator('.bh-bake-navigator').first();
+// Round 114: on home the time and the step are two lines, "9:15pm" / "Next: Fold 1" ("Now: …" when due); My bakes is always one tap away under the card.
 test.use({actionTimeout:20000,timezoneId:'Asia/Singapore',locale:'en-SG'});
 function session(extra={}){
  const start=Date.parse('2026-11-20T10:00:00Z'),eat=Date.parse('2026-11-21T11:30:00Z');
@@ -30,7 +31,7 @@ test('the home card says the step and its day; the next-day reopen at mix time l
  await install(page,storageFor('maya-5',session()),'2026-11-19T04:30:00Z');
  // Thursday lunchtime: the card names Friday's step with its day.
  await reopen(page,'2026-11-19T04:30:00Z');
- await expect(page.locator('[data-home-step]')).toHaveText(/^Fri 6:00pm · /);
+ await expect(page.locator('[data-home-time]')).toHaveText('Fri 6:00pm');
  await resume(page);
  // She leaves the app on the Shopping list.
  await page.locator('.bh-bake-navigator-trigger').tap();

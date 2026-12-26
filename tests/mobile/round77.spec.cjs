@@ -34,6 +34,7 @@ const stored=page=>page.evaluate(()=>JSON.parse(localStorage.getItem('bh_session
 const inView=async loc=>{const b=await loc.boundingBox();const h=loc.page().viewportSize().height;return !!b&&b.y>=0&&b.y+b.height<=h;};
 const snapshotSaved=page=>expect.poll(()=>page.evaluate(()=>Object.keys(localStorage).some(k=>k.endsWith(':plan')))).toBe(true);
 
+// Round 114: on home the time and the step are two lines, "9:15pm" / "Next: Fold 1" ("Now: …" when due); My bakes is always one tap away under the card.
 for(const lang of ['en','fr']){
  const fr=lang==='fr',L=(en,f)=>fr?f:en;
  test(`${lang}: B, the poolish missed at 1:20pm is named first: home asks, Preparation opens on the question`,async({page})=>{
@@ -61,7 +62,7 @@ for(const lang of ['en','fr']){
   // Home: the brown card asks (round 94: its first line; the bake and "due at 7:00am" under it).
   await page.goto('about:blank');await home(page,lang);
   await expect(page.locator('[data-home-primary] [data-home-step]')).toHaveText(L('Did you make the poolish?','Avez-vous préparé le poolish\u00a0?'));
-  await expect(page.locator('[data-home-primary] [data-home-name]')).toContainText(L('due at 7:00am','prévu à 7h00'));
+  await expect(page.locator('[data-home-primary] [data-home-time]')).toHaveText(L('Due at 7:00am','Prévu à 7h00'));
   await noOverflow(page);
   if(w===320&&process.env.R77_SHOTS)await page.screenshot({path:path.join(process.env.R77_SHOTS,`home-${lang}-320.png`)});
   // Answered "as planned": the normal timeline (Start Dough next), the question gone.
@@ -75,7 +76,7 @@ for(const lang of ['en','fr']){
   await page.goto('about:blank');await home(page,lang);
   await expect(page.locator('body')).not.toContainText(L('Did you make the poolish?','Avez-vous préparé le poolish'));
   // Round 94 (owner review of #234): the card names the next action, Start Dough, and opens that page.
-  await expect(page.locator('[data-home-primary] [data-home-step]')).toContainText(L(' · Start Dough',' · Pétrir la pâte'));
+  await expect(page.locator('[data-home-primary] [data-home-step]')).toContainText(L(': Start Dough','\u00a0: Pétrir la pâte'));
   await resume(page,lang);
   await expect(page.locator('[data-direct-title]:visible')).toHaveText(L('Start Dough','Pétrir la pâte'),{timeout:20000});
   await expect(page.locator('[data-late-question]:visible')).toHaveCount(0);
