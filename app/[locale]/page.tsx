@@ -4071,17 +4071,18 @@ export default function Home() {
   function continueDraft() {
     // A plan set aside when another bake was opened comes back as the draft (that bake stays in My bakes).
     if (homeKeptDraft) {
-      const kept = homeKeptDraft; setHomeKeptDraft(null); answerWelcomeBack();
-      void openLocalBake(kept.session).then(ok => { if (ok) reopenDraft(kept.session); });
+      const kept = homeKeptDraft, passed = bakeTimePassed(kept.session); setHomeKeptDraft(null); answerWelcomeBack();
+      void openLocalBake(kept.session).then(ok => { if (ok) reopenDraft(kept.session, passed); });
       return;
     }
     const own = loadSession(); acceptCurrentSessionStorage(); answerWelcomeBack();
     if (!own) return;
-    applySession(own); reopenDraft(own);
+    const passed = bakeTimePassed(own); // before the session is applied, which clears a passed bake time
+    applySession(own); reopenDraft(own, passed);
   }
-  function reopenDraft(own: SessionData) {
+  function bakeTimePassed(own: SessionData) { return !!own.eatTime && +new Date(own.eatTime) < Date.now(); }
+  function reopenDraft(own: SessionData, passed: boolean) {
     // The draft as it was left; a bake time that has passed is asked again, every other choice kept (round 94).
-    const passed = !!own.eatTime && +new Date(own.eatTime) < Date.now();
     if (passed) { const custom = own.tab === 'custom'; setBakeTimeQuestion(true); openSetupStep(custom ? 9 : 7, custom); }
     else scrollToStepTop();
   }
