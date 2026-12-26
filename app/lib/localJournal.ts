@@ -21,6 +21,7 @@ import { starterActionLabel } from '../utils/starterBuild';
 import { foldStillDue } from '../utils/directGuide';
 import { breadTimes, type SliceKind } from '../utils/servingTime';
 import { breadCoolTitle } from '../utils/breadNames';
+import { startedOnly } from '../utils/bakeExecution';
 
 export const JOURNAL_KEY = 'bh_journal_v1';
 export const JOURNAL_CURRENT_KEY = 'bh_journal_current_v1';
@@ -324,6 +325,15 @@ export function guidePlanSnapshot(id: string, locale?: string): GuidePlan | null
   }), ...(plan.mixClosesAt !== undefined ? { mixClosesAt: plan.mixClosesAt } : {}), ...(plan.folds ? { folds: plan.folds.map(f => ({ ...f, title: own?.folds?.find(o => o.id === f.id)?.title ?? foldActionLabel(f.id, fr) ?? f.title })) } : {}) };
 }
 
+/** The planned times of everything ticked in the guide, the folds included (round 113: what a moved bake never moves). */
+export function guideDoneTimes(id: string): number[] {
+  const plan = guidePlanSnapshot(id);
+  if (!plan) return [];
+  let folds: unknown = [];
+  try { folds = JSON.parse(storage()?.getItem('bh_guide_done_v2:' + JSON.stringify({ bake: id }) + ':folds') ?? '[]'); } catch {}
+  return [...plan.steps.filter(step => step.done).map(step => step.at), ...(plan.folds ?? []).filter(fold => Array.isArray(folds) && folds.includes(fold.id)).map(fold => fold.at)];
+}
+
 /** A bake that is finished for home (round 61, item 4: Julien rated his pizzas at 22:30 and home still read "Now: Bake
  *  the pizzas · since 20:00"): marked baked, rated, or every guide step ticked. The time rules stay where they are. */
 export function journalBakeFinished(entry: JournalEntry): boolean {
@@ -425,20 +435,22 @@ export function sessionClockPlan(entry: JournalEntry, locale: string, now = Date
   const pref = s.prefermentType === 'poolish' || s.prefermentType === 'biga' ? s.prefermentType : null;
   const prefAt = pref && start != null && finite(s.prefOffsetH) ? start - (s.prefOffsetH as number) * 3600000 : null;
   const handsOn = (s.computedRecipe as { handsOn?: { id?: unknown; at?: unknown }[] } | null | undefined)?.handsOn;
-  type Raw = { at: number; title: string; cooking?: boolean; asks?: ClockStep['asks']; mix?: boolean; done?: boolean; answer?: boolean };
+  type Raw = { at: number; title: string; cooking?: boolean; asks?: ClockStep['asks']; mix?: boolean; done?: boolean; answer?: boolean; started?: boolean };
+  // Round 113: a mix, poolish or biga under way is not done (`startedOnly`).
+  const mixUnderWay = startedOnly(s.mixExecution ?? (s.execution?.method === 'none' ? s.execution : undefined)), prefUnderWay = !s.mixExecution && s.execution?.method !== 'none' && startedOnly(s.execution);
   // Round 112 (C4): an answer to the late question is not a tick.
   const mixAnswer = !!(s.mixExecution?.answer ?? (s.execution?.method === 'none' && s.execution.answer));
   const raw: Raw[] = [];
   const prefDone = !!s.execution && s.execution.method !== 'none';
-  if (prefAt != null) raw.push({ at: prefAt, title: pref === 'biga' ? (fr ? 'Préparer la biga' : 'Make Biga') : (fr ? 'Préparer le poolish' : 'Make Poolish'), asks: pref!, done: prefDone, answer: prefDone && !!s.execution?.answer });
+  if (prefAt != null) raw.push({ at: prefAt, title: pref === 'biga' ? (fr ? 'Préparer la biga' : 'Make Biga') : (fr ? 'Préparer le poolish' : 'Make Poolish'), asks: pref!, done: prefDone && !prefUnderWay, started: prefUnderWay, answer: prefDone && !!s.execution?.answer });
   const acts = Array.isArray(handsOn) ? handsOn.filter((a): a is { id: string; at: number } => typeof a?.id === 'string' && typeof a.at === 'number' && Number.isFinite(a.at)) : [];
   for (const a of acts) {
     const id = a.id.replace(/-batch-\d+$/, '');
     const t = HANDS_ON_TITLES[id];
     if (!t || (id === 'autolyse' && acts.some(o => o.id.startsWith('mix') && o.id !== 'mix-finish'))) continue;
-    raw.push({ at: a.at, title: t[fr ? 1 : 0], cooking: id === 'preheat' || id === 'bake', ...(id === 'mix' ? { mix: true, done: mixRecorded(s), answer: mixAnswer } : {}) });
+    raw.push({ at: a.at, title: t[fr ? 1 : 0], cooking: id === 'preheat' || id === 'bake', ...(id === 'mix' ? { mix: true, done: mixRecorded(s) && !mixUnderWay, started: mixUnderWay, answer: mixAnswer } : {}) });
   }
-  if (!acts.length && start != null) raw.push({ at: start, title: fr ? 'Pétrir la pâte' : 'Start Dough', mix: true, done: mixRecorded(s), answer: mixAnswer });
+  if (!acts.length && start != null) raw.push({ at: start, title: fr ? 'Pétrir la pâte' : 'Start Dough', mix: true, done: mixRecorded(s) && !mixUnderWay, started: mixUnderWay, answer: mixAnswer });
   if (!acts.length && entry.eatTime != null) raw.push({ at: entry.eatTime, title: fr ? 'Cuire' : 'Bake', cooking: true });
   // Without hands-on moments, the plan's timeline gives the steps between (as the guide has them: a later step's time
   // ends the mix's question); its waits are steps but never targets.
@@ -464,9 +476,10 @@ export function sessionClockPlan(entry: JournalEntry, locale: string, now = Date
     raw.push({ at: e.time, title, ...(e.kind === 'pre_mix' ? { asks: 'feed' as const } : {}), done: fed.some(t => Math.abs(t - e.time) <= 60000) });
   }
   if (!raw.length) return null;
+  const foldsAt = acts.filter(a => a.id.startsWith('fold-')).map(a => a.at);
   const all: (Raw & { action: boolean })[] = [...raw.map(r => ({ ...r, action: true })), ...waits.map(at => ({ at, title: '', action: false }))].sort((a, b) => a.at - b.at);
   // `coarse`: no hands-on moments were saved with the recipe, so the steps between the mix and the bake are not known here.
-  return { steps: all.map((r, i) => ({ step: i + 1, at: r.at, phase: r.cooking ? 'cooking' : 'preparation', action: r.action, done: !!r.done, ...(r.answer ? { answer: true } : {}), title: r.title, page: r.title,
+  return { steps: all.map((r, i) => ({ step: i + 1, at: r.at, phase: r.cooking ? 'cooking' : 'preparation', action: r.action, done: !!r.done, ...(r.started ? { started: true, holdUntil: Math.min(Infinity, ...foldsAt.filter(t => t > r.at)) } : {}), ...(r.answer ? { answer: true } : {}), title: r.title, page: r.title,
     ...(r.asks ? { asks: r.asks } : {}), ...(r.mix ? { mix: true } : {}) })), ...(!acts.length ? { coarse: true } : {}) };
 }
 

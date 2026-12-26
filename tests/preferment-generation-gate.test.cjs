@@ -33,7 +33,7 @@ test('accepted schedule edits persist immediately; changed dates revoke restore 
  const restoredDate=new Date('2030-04-03T18:00Z');
  for(const changed of [false,true])for(const preservePlan of [false,true]){
   const clears=[],markers=[],saved=[];
-  const context={execution:undefined,mixExecution:undefined,completedMixAt:undefined,recipeGenerated:false,protocolStale:false,isRestoringRef:{current:false},sessionRestored:true,eatTime:restoredDate,et:new Date(+restoredDate+(changed?3600000:0)),st:new Date(),bl:[],options:{preservePlan},repairKey:()=> 'accepted-key',setAcceptedScheduleRepair:v=>markers.push(v),setSessionRestored:v=>clears.push(v),setStartTime:()=>{},setEatTime:()=>{},setBlocks:()=>{}};
+  const context={execution:undefined,planExecution:undefined/* round 113 */,mixExecution:undefined,completedMixAt:undefined,recipeGenerated:false,protocolStale:false,isRestoringRef:{current:false},sessionRestored:true,eatTime:restoredDate,et:new Date(+restoredDate+(changed?3600000:0)),st:new Date(),bl:[],options:{preservePlan},repairKey:()=> 'accepted-key',setAcceptedScheduleRepair:v=>markers.push(v),setSessionRestored:v=>clears.push(v),setStartTime:()=>{},setEatTime:()=>{},setBlocks:()=>{}};
   context.buildSessionPayload=overrides=>overrides;
   context.saveSession=value=>saved.push(value);
   vm.runInNewContext(compiled,context);

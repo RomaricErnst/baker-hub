@@ -98,7 +98,9 @@ test('3: changes are named, before → after: the moved steps, the fridge and th
 test('3: the line shows three, then "and 2 more ▾"; one base, frozen when the change begins', () => {
   assert.match(page, /fr\?`et \$\{more\} de plus ▾`:`and \$\{more\} more ▾`/);
   assert.match(page, /setChangeBase\(acceptedSnapRef\.current\);\n        const moved = acceptedPlanMove\(/);
-  assert.match(page, /if\(!tap&&!onPlan&&recipeGenerated\)\{setChangeBase\(acceptedSnapRef\.current\);setPlanMoved/);
+  // Round 113: one place says what a record moved (`applyRecord`), a preferment's or a mix's, never a tap's.
+  assert.match(page, /if\(o\.say&&recipeGenerated\)\{setChangeBase\(acceptedSnapRef\.current\);setPlanMoved/);
+  assert.equal((page.match(/say:!tap&&!onPlan/g) || []).length, 3);
   assert.match(page, /if\(planSettled&&!planRegenPending\.current&&currentPlanSnap\)acceptedSnapRef\.current=currentPlanSnap;/);
   // Preparation shows no half-updated plan before Update recipe.
   assert.match(page, /destination==='protocol'&&protocolView==='dough'&&!\(recipeGenerated&&protocolStale\)/);
@@ -134,7 +136,7 @@ test('5: folded rows, the flour page kept, saved at once; the base flour drawn o
 });
 
 test('6: the late question is on the step; Baking & serving opens on the bar\'s step', () => {
-  assert.match(guide, /const lateHere = overview && open && !done && !preview && !planPreview && !!onDoneAt && !!lateQuestion/); // round 70 (A): never in a preview
+  assert.match(guide, /const lateHere = overview && open && !done && !started && !preview && !planPreview && !!onDoneAt && !!lateQuestion/); // round 70 (A): never in a preview
   // The late timed step is the one the list opens, so its question is in view.
   assert.match(guide, /const step = lateTimedStep \|\| \(guideMark \?/);
   assert.match(guide, /'Have you mixed the dough\?'/);

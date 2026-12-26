@@ -6,6 +6,7 @@ import type { StarterEvent } from '../components/SchedulePicker';
 import type { RecipeEnrichment } from '../utils/enrichedFormulas';
 import { normalizeTimingOverrides, type TimingOverrides } from '../utils/timingOverrides';
 import type { ExitLead } from '../utils/exitLead';
+import type { RemainingPlan } from '../utils/remainingPlan';
 const SESSION_KEY = 'bh_session_v1';
 
 const draftStores = new WeakMap<Storage, ReturnType<typeof createDraftStorage>>();
@@ -163,6 +164,8 @@ export interface SessionData {
   entryNightKept?: { yeast?: number; pref?: { type: 'poolish' | 'biga'; pct: number } };
   /** Round 103: the knead and plan shape an entered yeast amount's plan was accepted with (app/utils/acceptedEntry.ts). */
   acceptedEntry?: { key: string; mix: number; shape?: number | { rtScale: number; room?: boolean; proof?: boolean; oneTrip?: boolean } };
+  /** Round 113: the plan after a recorded step, what undo and a moved bake start from (app/utils/remainingPlan.ts). */
+  remaining?: RemainingPlan;
   /** Custom poolish/biga: baker's preferment yeast, IDY % of the preferment flour; its window is timed to it (round 7). */
   prefYeastOverride?: { type: 'poolish' | 'biga'; pct: number };
   /** Custom levain: baker's starter % of flour; the bulk is timed to it. */
