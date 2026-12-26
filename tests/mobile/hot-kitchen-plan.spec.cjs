@@ -54,7 +54,7 @@ for(const lang of ['en','fr'])for(const [name,b] of Object.entries(bakers)){
   // Round 65 (owner): one Key times row per hands-on step: one row into the fridge, one take-out row (not the shaping),
   // the shaping on its own row.
   const {rows}=await keyTimes(page);
-  const into=rows.filter(t=>w.intoRow.test(t)&&!w.out.test(t)),out=rows.filter(t=>w.out.test(t));
+  const into=rows.filter(t=>w.intoRow.test(t)&&!w.out.test(t)),out=rows.filter(t=>w.out.test(t)&&!/rest of the balls|reste des pâtons/i.test(t)); // round 113 (A4): the rest of the balls has its own row
   expect(into,rows.join(' | ')).toHaveLength(1);
   expect(out,rows.join(' | ')).toHaveLength(1);
   expect(rows.join(' | ')).toMatch(w.shape);

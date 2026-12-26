@@ -9214,6 +9214,7 @@ export default function Home() {
                             view={recipeView} onViewChange={setRecipeViewAndPersist}
                             bakeType={bakeType ?? 'pizza'}
                             prefermentType={prefermentType}
+                            explicitFlour={flourChosen}
                             priorityOverride={priorityOverride}
                             onPriorityOverride={v => setPriorityOverride(v)}
                             flourBlend={flourBlend}
