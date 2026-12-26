@@ -55,7 +55,7 @@ for(const lang of ['en','fr']){
    const name=r.locator('[data-errand-name]');
    expect(await name.evaluate(el=>el.scrollWidth<=el.clientWidth+1&&el.getBoundingClientRect().height<26)).toBe(true);
    expect(await notCut(r.locator('[data-errand-status]'))).toBe(true);
-   await expect(r).toContainText('›');
+   await expect(r.locator('.bh-errand-go svg')).toHaveCount(1); // round 114: drawn, not typed
   }
   // The rows come before the Key times heading; the heading has no link under it any more.
   const order=await page.evaluate(()=>{const e=document.querySelector('[data-recipe-errands]');const h=document.querySelector('[data-plan-header]');return !!(e.compareDocumentPosition(h)&Node.DOCUMENT_POSITION_FOLLOWING);});

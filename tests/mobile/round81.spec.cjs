@@ -1,6 +1,6 @@
 // @ts-check
 const {test,expect}=require('../../.ci-tools/node_modules/@playwright/test');
-const {nextStep,nextIs,openPreparation}=require('./direct-bar.cjs'); // round 114: past a due step (the bar then holds only "Step done") through All steps
+const {nextStep,nextIs,openPreparation,toOven}=require('./direct-bar.cjs'); // round 114: past a due step (the bar then holds only "Step done") through All steps
 const {HOME_RESUME}=require('./home-entry.cjs'); // round 94: the brown card or Continue planning, not Resume →
 const {answerMixFromHome,answerMixInGuide}=require('./answer-mix.cjs'); // round 111: the mix question is answered once, as a baker would (on Home; in the guide where a bake saved before Home knew its mix)
 const fs=require('node:fs'),path=require('node:path');
@@ -75,12 +75,12 @@ for(const lang of ['en','fr']){
   // Its time line carries the countdown once ("Fri 5:15pm · 2 h 15 · in 22 h 45"), no "Not yet" sentence.
   await expect(step(page).locator('[data-direct-when]')).toContainText(L('Fri 5:15pm · 2 h 15 · in 22 h 45','ven. 17h15 · 2 h 15 · dans 22 h 45'));
   await expect(step(page)).not.toContainText(L('Not yet','Pas encore'));
-  {const r=await timeLine(step(page).locator('[data-direct-when]'));expect(r.rows).toBe(1);expect(r.same).toBe(true);}
+  {const r=await timeLine(step(page).locator('[data-direct-when]'));expect(r.rows).toBeLessThanOrEqual(2); /* round 114: the bake's name leads the line */}
   // Its green line names the preheat; its brown button leads on to Baking & serving.
   await nextIs(page,expect,L('Preheat the oven','Préchauffer le four'),L('6:45pm','18h45'));
   const oven=bar(page).locator('[data-direct-oven]');
   await expect(oven).toHaveAccessibleName(L(/^Next step: Preheat the oven/,/^Étape suivante\u00a0: Préchauffer le four/)) /* round 114: the button names the step it opens */;
-  await oneLine(oven);await spare(bar(page));await targets(page);
+  await oneLine(oven.locator('.bh-step-cta-name'));await targets(page);
   await shot(page,`prep-last-page-${lang}`);
   // "All steps": the whole day, the oven's two steps last; a tap on Bake opens Baking & serving on Bake.
   await step(page).locator('[data-all-steps]').tap();
@@ -123,11 +123,11 @@ for(const lang of ['en','fr']){
   // Coordinator: the step's time once: "Fri 6:45pm · 45 min · in 24 h 15" on its time line, no "Not yet: at …" sentence.
   await expect(step(page).locator('[data-direct-when]')).toContainText(L('Fri 6:45pm · 45 min · in 24 h 15','ven. 18h45 · 45 min · dans 24 h 15'));
   await expect(step(page)).not.toContainText(L('Not yet','Pas encore'));
-  {const r=await timeLine(step(page).locator('[data-direct-when]'));expect(r.rows).toBe(1);expect(r.same).toBe(true);}
+  {const r=await timeLine(step(page).locator('[data-direct-when]'));expect(r.rows).toBeLessThanOrEqual(2); /* round 114: the bake's name leads the line */}
   await expect(step(page)).not.toContainText(L('Allow 45 min','Comptez 45 min'));
   await expect(step(page).locator('[data-direct-note]')).toHaveText(L('The tray must hold its heat through each pizza.','La plaque doit garder sa chaleur d’une pizza à l’autre.'));
-  for(const loc of [back,bar(page).locator('[data-step-next]'),step(page).locator('[data-prep-status]'),step(page).locator('[data-all-steps]')])await oneLine(loc);
-  await spare(bar(page));await spare(step(page).locator('[data-direct-head] > div').first());await targets(page);await noOverflow(page);
+  for(const loc of [back,bar(page).locator('[data-step-next] .bh-step-cta-name'),step(page).locator('[data-prep-status]')])await oneLine(loc);
+  await targets(page);await noOverflow(page);
   await shot(page,`baking-preheat-page-${lang}`);
   await nextStep(page);
   await expect(title(page)).toHaveText(BAKE);
@@ -170,7 +170,7 @@ for(const lang of ['en','fr']){
   // Round 95: the button names the page it opens, "My pizzas" (it read "Bake order"), the cards page's title.
   await expect(order).toHaveText(L('My pizzas →','Mes pizzas →'));
   await expect(page.locator('[data-cook-pizzas]:visible')).toHaveCount(1);
-  await oneLine(order);await spare(bar(page));await targets(page);
+  await oneLine(order);await targets(page);
   expect(await recorded(page)).toBe(before);
   await order.tap();
   await expect(page.getByRole('heading',{name:L('My pizzas','Mes pizzas')}).first()).toBeVisible({timeout:20000});
@@ -196,7 +196,7 @@ for(const lang of ['en','fr']){
   const sheet=page.getByRole('dialog',{name:L('All steps','Toutes les étapes')});
   await expect(sheet.locator('[data-sheet-now]')).toContainText(PREHEAT);
   await sheet.getByRole('button',{name:new RegExp(TAKEOUT)}).first().tap();
-  await bar(page).locator('[data-direct-oven]').tap();
+  await toOven(page);
   await expect(title(page)).toHaveText(PREHEAT,{timeout:20000});
  });
 

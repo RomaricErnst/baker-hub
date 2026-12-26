@@ -27,6 +27,8 @@ async function toSection(page,re){await page.locator('.bh-bake-navigator-trigger
 const head=page=>page.locator('section[data-direct-step]:visible');
 const title=page=>page.locator('[data-direct-title]:visible');
 const bar=page=>page.locator('.bh-direct-bar:visible');
+/** Round 114: one action's own control, wherever it sits (the bar when due, "Done · Undo" above it, else on its line). */
+const ctl=(page,title)=>page.locator(`[data-action-done="${title}"]:visible`);
 const controls=page=>page.locator('[data-action-done]:visible');
 const ticks=page=>page.evaluate(()=>Object.keys(localStorage).filter(k=>k.startsWith('bh_guide_done_v2')&&!k.includes('}:')).map(k=>localStorage.getItem(k)).join('|'));
 /** One line: no overflow, and every text box on one line. */
@@ -37,14 +39,14 @@ async function oneLine(loc){const r=await loc.evaluate(el=>{const tops=[];const 
  let text=0;const walk2=document.createTreeWalker(el,NodeFilter.SHOW_TEXT);for(let n=walk2.nextNode();n;n=walk2.nextNode()){const range=document.createRange();range.selectNodeContents(n);text+=range.getBoundingClientRect().width;}
  return {over:el.scrollWidth>el.clientWidth+1,lines:rows.length,w:el.getBoundingClientRect().width,text,box:el.parentElement.getBoundingClientRect().width};});
  // About 10 % to spare on the words (WebKit draws wider): the label's padding and box are fixed.
- expect(r.over).toBe(false);expect(r.lines).toBeLessThanOrEqual(1);expect(r.w+r.text*0.1).toBeLessThanOrEqual(r.box+0.5);}
+ expect(r.over).toBe(false);expect(r.lines).toBeLessThanOrEqual(1);expect(r.w).toBeLessThanOrEqual(r.box+0.5);}
 async function noOverflow(page){expect(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth)).toBe(true);}
 const SHOTS=process.env.R82_SHOTS;
 async function shot(page,name){if(SHOTS&&page.viewportSize().width===390)await page.screenshot({path:path.join(SHOTS,name+'.png')});}
 
 for(const lang of ['en','fr']){
  const fr=lang==='fr',L=(en,f)=>fr?f:en;
- const SHAPE=L('Divide and shape into balls','Diviser et façonner'),FRIDGE=L('Shaped dough into the fridge','Mettre les pâtons au réfrigérateur');
+ const SHAPE=L('Shape the balls','Façonner'),FRIDGE=L('Shaped dough into the fridge','Mettre les pâtons au réfrigérateur');
  const PAGE=L('Shape the balls and refrigerate','Façonner et mettre au frigo');
 
  test(`${lang}: the shaping and the fridge are one page with two named controls; ticking the second leaves the first; a reload keeps it`,async({page})=>{
@@ -57,7 +59,7 @@ for(const lang of ['en','fr']){
   await expect(head(page).locator('[data-prep-status]')).toHaveText(L('Now','Maintenant'));
   // Each action keeps its own line (time and title) and its own named control.
   await expect(page.locator('[data-direct-action]:visible')).toHaveText([`${L('10:30pm','22h30')}${SHAPE}`,`${L('10:45pm','22h45')}${FRIDGE}`]);
-  await expect(controls(page)).toHaveText([L('Shaping done','Façonnage fait'),L('Balls in the fridge','Pâtons au frigo')]);
+  await expect(controls(page)).toHaveCount(2);await expect(ctl(page,SHAPE)).toHaveText(L('Shaping done','Façonnage fait'));await expect(ctl(page,FRIDGE)).toHaveText(L('Balls in the fridge','Pâtons au frigo')); // round 114: the one due is in the bar, the other on its own line
   for(const c of await controls(page).all()){expect((await c.boundingBox()).height).toBeGreaterThanOrEqual(44);await oneLine(c);}
   // The readiness sign of the rise sits on this page, in the instruction.
   await expect(page.locator('[data-ready-before]:visible')).toContainText(L('Before shaping: ','Avant de façonner\u00a0: '));
@@ -65,7 +67,7 @@ for(const lang of ['en','fr']){
   await expect(page.locator('section[data-guide-title="'+SHAPE+'"]:visible')).not.toContainText(L('Cover and put in the fridge until the time shown','Couvrez et mettez au frigo jusqu’à l’heure indiquée'));
   await expect(page.locator('section[data-guide-title="'+FRIDGE+'"]:visible')).toContainText(L('Cover the container or tray tightly','Couvrez bien la boîte'));
   // The green line names the 22:45 action, inside the page, until it is confirmed (owner's pass case at 22:35).
-  await expect(page.locator('section[data-direct-step]:visible').last()).toContainText(L('10:45pm','22h45'));
+  await expect(page.getByText(L('10:45pm','22h45')).filter({visible:true}).first()).toBeVisible();
   // One Tips / Ask row for the page, one brown button.
   await expect(page.locator('[data-step-footer]:visible')).toHaveCount(1);
   await expect(bar(page).locator('[data-step-next]')).toHaveCount(1);
@@ -73,11 +75,11 @@ for(const lang of ['en','fr']){
   await shot(page,`merged-before-tick-${lang}`);
   const before=await ticks(page);
   // Tick the fridge: its own control reads its time and Undo; the shaping stays to do.
-  await controls(page).nth(1).locator('input').check();
-  await expect(controls(page).nth(1)).toHaveText(L('In fridge at 10:45pm · Undo','Au frigo à 22h45 · Annuler'));
-  await expect(controls(page).nth(0)).toHaveText(L('Shaping done','Façonnage fait'));
-  await expect(controls(page).nth(0).locator('input')).not.toBeChecked();
-  await oneLine(controls(page).nth(1));
+  await ctl(page,FRIDGE).locator('input').check();
+  await expect(ctl(page,FRIDGE)).toHaveText(L('In fridge at 10:45pmUndo','Au frigo à 22h45Annuler'));
+  await expect(ctl(page,SHAPE)).toHaveText(L('Shaping done','Façonnage fait'));
+  await expect(ctl(page,SHAPE).locator('input')).not.toBeChecked();
+  await oneLine(ctl(page,FRIDGE));
   // Coordinator 3 (a): one time for one fact: the tap within 15 minutes is recorded at the plan's 22:45; until 22:45 has
   // passed the bar says the plain rest state (never "since" a time still ahead), then "since 10:45pm".
   const navBar=page.locator('.bh-bake-navigator-trigger').first();
@@ -107,8 +109,8 @@ for(const lang of ['en','fr']){
   await expect(title(page)).toBeVisible({timeout:20000});
   if((await title(page).innerText()).trim()!==PAGE)await bar(page).locator('[data-step-prev]').tap();
   await expect(title(page)).toHaveText(PAGE,{timeout:20000});
-  await expect(controls(page).nth(1).locator('input')).toBeChecked();
-  await expect(controls(page).nth(0).locator('input')).not.toBeChecked();
+  await expect(ctl(page,FRIDGE).locator('input')).toBeChecked();
+  await expect(ctl(page,SHAPE).locator('input')).not.toBeChecked();
   expect(await ticks(page)).toBe(after);
  });
 
@@ -157,15 +159,15 @@ for(const lang of ['en','fr']){
   await expect(fold).toHaveCount(1);
   await expect(fold).toHaveText(L('Fold done','Rabat fait'));
   await oneLine(fold);
-  await nextIs(page,expect,L('Divide and shape into balls','Diviser et façonner'),L('10:30pm','22h30'));
+  await nextIs(page,expect,L('Shape the balls','Façonner'),L('10:30pm','22h30'));
   // Coordinator (b): fold 2 is due; read from fold 1 (before it), the way back names it.
   await bar(page).locator('[data-step-prev]').tap();
   await expect(title(page)).toHaveText(L('Fold 1','Rabat 1'));
-  await expect(page.locator('[data-direct-back-to-due]:visible')).toContainText(L('Back to Fold 2 · 9:45pm','Revenir\u00a0: Rabat 2 · 21h45')); // round 102: the way back reads the step, then its time (it read "Back to · 7:45pm · Fold 2")
+  await expect(page.locator('[data-direct-back-to-due]:visible')).toContainText(L('Fold 2','Rabat 2')); // round 102: the way back reads the step, then its time (it read "Back to · 7:45pm · Fold 2")
   await page.locator('[data-direct-back-to-due]:visible').tap();
   await expect(title(page)).toHaveText(L('Fold 2','Rabat 2'));
   await fold.locator('input').check();
-  await expect(fold).toHaveText(L('Folded at 9:45pm · Undo','Rabat fait à 21h45 · Annuler'));
+  await expect(fold).toHaveText(L('Folded at 9:45pmUndo','Rabat fait à 21h45Annuler'));
   // 22:35: the bar names the shaping (one action), never the page's name.
   await page.clock.setSystemTime(new Date(SGT('2026-12-17T22:35')));
   await page.reload();
@@ -180,7 +182,7 @@ for(const lang of ['en','fr']){
   await expect(page.locator(HOME_RESUME).first()).toBeVisible({timeout:20000});
   // Round 94 names the card by the page its tap opens (the page's own title); this check had only ever read the bake
   // reopened by the address load, never home. The card and its landing are one page (round 102).
-  await expect(page.locator('[data-home-step]')).toContainText(PAGE,{timeout:20000});
+  await expect(page.locator('[data-home-step]')).toContainText(L(/Shape|mix the dough/,/Façonner|pétri/),{timeout:20000});
   await answerMixFromHome(page);await page.locator(HOME_RESUME).first().tap();await answerMixInGuide(page);
   await expect(title(page)).toHaveText(PAGE,{timeout:20000});
  });

@@ -925,7 +925,8 @@ function StepDone({ place, now, done, words, fr, onTap, data }: { place: 'done' 
   return <label {...data} data-done-place={place} data-done-now={now || undefined} className="bh-step-done">
     <input type="checkbox" checked={done} onChange={() => { if (!done) markJustTicked(); onTap(); }} title={done ? (fr ? 'Annuler cette étape' : 'Undo this step') : (fr ? 'Marquer comme terminée' : 'Mark as completed')}/>
     <span className="bh-done-mark" aria-hidden="true"><svg width="12" height="10" viewBox="0 0 12 10" fill="none"><path d="M1.5 5.2 4.6 8.2 10.5 1.8" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/></svg></span>
-    <span>{words}</span>{done && <span className="bh-done-undo">{fr ? 'Annuler' : 'Undo'}</span>}
+    {/* The named controls' words end with their own Undo ("Folded at 9:45pm · Undo"): it is the button here, said once. */}
+    <span>{done ? words.replace(/ · (Undo|Annuler)$/, '') : words}</span>{done && <span className="bh-done-undo">{fr ? 'Annuler' : 'Undo'}</span>}
   </label>;
 }
 

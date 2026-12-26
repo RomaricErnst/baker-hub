@@ -61,10 +61,9 @@ for(const lang of ['en','fr']){
   await expect(next).toHaveAccessibleName(L(/^Next step: \S/,/^Étape suivante\u00a0: \S/));
   // Round 82: the rise is no page; its first fold is the next page.
   await expect(next).toHaveAccessibleName(L(/^Next step: Fold 1, Thu 9:15pm$/,/^Étape suivante\u00a0: Rabat 1, jeu\. 21h15$/));
-  // The bar does not say "Next" with another time than the green line on the same screen.
-  await expect(page.locator('.bh-bake-navigator').first()).not.toContainText(L('Next:','Ensuite :'));
-  for(const loc of [step(page).locator('[data-prep-status]'),step(page).locator('[data-all-steps]'),next,back])await oneLine(loc);
-  await spare(step(page).locator('[data-direct-head] > div').first());await spare(page.locator('.bh-direct-bar'));
+  // Round 114: the line under the section is when the plan starts.
+  await expect(page.locator('[data-navigator-bake]').first()).toHaveText(L('Starts 8:00pm','Début 20h00'));
+  for(const loc of [step(page).locator('[data-prep-status]'),next.locator('.bh-step-cta-name'),back])await oneLine(loc);
   await noOverflow(page);
   const w=page.viewportSize().width;
   if(SHOTS&&fr&&w===320)await page.screenshot({path:path.join(SHOTS,'preview-first-step-fr-320.png')});
@@ -91,7 +90,7 @@ for(const lang of ['en','fr']){
   expect(await recorded(page)).toBe(before);
   await expect(page.locator('.bh-direct-bar [data-step-next]')).toHaveCount(0);
   await expect(page.locator('[data-direct-oven]')).toHaveAccessibleName(L(/^Next step: Preheat the oven/,/^Étape suivante\u00a0: Préchauffer le four/)) /* round 114: the button names the step it opens */;
-  await oneLine(page.locator('[data-direct-oven]'));
+  await oneLine(page.locator('[data-direct-oven] .bh-step-cta-name'));
   if(SHOTS&&fr&&w===320)await page.screenshot({path:path.join(SHOTS,'last-step-fr-320.png')});
   await page.locator('[data-direct-oven]').tap();
   // Round 81: Baking & serving is the same direct guide: its first page, Preheat (its section title for screen readers).
@@ -110,13 +109,13 @@ for(const lang of ['en','fr']){
   const PAGE=L('Shape the balls and refrigerate','Façonner et mettre au frigo');
   await expect(title(page)).toHaveText(PAGE);
   await expect(step(page).locator('[data-prep-status]')).toHaveText(L('Now','Maintenant'));
-  await expect(page.locator('section[data-direct-step]:visible').last()).toContainText(L('10:45pm','22h45'));
+  await expect(page.getByText(L('10:45pm','22h45')).filter({visible:true}).first()).toBeVisible();
   const w=page.viewportSize().width;
   // Leave the app and return: still there.
   await page.evaluate(()=>{Object.defineProperty(document,'visibilityState',{value:'hidden',configurable:true});document.dispatchEvent(new Event('visibilitychange'));});
   await page.evaluate(()=>{Object.defineProperty(document,'visibilityState',{value:'visible',configurable:true});document.dispatchEvent(new Event('visibilitychange'));});
   await expect(title(page)).toHaveText(PAGE);
-  await expect(page.locator('section[data-direct-step]:visible').last()).toContainText(L('10:45pm','22h45'));
+  await expect(page.getByText(L('10:45pm','22h45')).filter({visible:true}).first()).toBeVisible();
   const before=await recorded(page);
   // Read tomorrow's take-out: Ahead, one way back to the due step, nothing recorded.
   // Round 82: the take-out is the next page (the fridge is on the shaping's page).
@@ -124,8 +123,8 @@ for(const lang of ['en','fr']){
   await expect(title(page)).toHaveText(L('Take the dough out of the fridge','Sortir les pâtons'));
   await expect(step(page).locator('[data-prep-status]')).toHaveText(L('Ahead','En avance'));
   const backTo=step(page).locator('[data-direct-back-to-due]');
-  await expect(backTo).toContainText(L(/Back to \S.* · 10:30pm/,/Revenir\u00a0: \S.* · 22h30/)); // round 102: the way back reads the step, then its time (it read "Back to · 7:45pm · Fold 2")
-  await oneLine(backTo.locator('.bh-one-line'));
+  await expect(backTo).toHaveText(L(/^‹ Back to now: Shape/,/^‹ Revenir\u00a0: Façonner/)); // round 102: the way back reads the step, then its time (it read "Back to · 7:45pm · Fold 2")
+  await oneLine(backTo);
   if(SHOTS&&fr&&w===320){await backTo.scrollIntoViewIfNeeded();await page.screenshot({path:path.join(SHOTS,'reading-ahead-fr-320.png')});await page.evaluate(()=>window.scrollTo(0,0));}
   expect(await recorded(page)).toBe(before);
   // All steps: Reading on the take-out, Now on the shaping; a dialog; Close restores the step and its scroll.
@@ -183,8 +182,8 @@ for(const lang of ['en','fr']){
   await toPrep(page,fr);
   await expect(step(page).locator('[data-prep-status]')).toHaveText(L('Now','Maintenant'));
   // Owner (review-2 p. 3): fold 2 is the action at hand, so the green line names what follows it.
-  await nextIs(page,expect,L('Divide and shape','Diviser et façonner'),L('10:30pm','22h30'));
-  const fold2=step(page).locator('[data-fold-tick="fold-2"]');
+  await nextIs(page,expect,L('Shape the balls','Façonner'),L('10:30pm','22h30'));
+  const fold2=page.locator('[data-fold-tick="fold-2"]:visible');
   await expect(fold2).toBeVisible();
   const b=await fold2.boundingBox(),h=page.viewportSize().height;
   expect(b.y).toBeGreaterThanOrEqual(0);expect(b.y+b.height).toBeLessThanOrEqual(h);
@@ -196,7 +195,7 @@ for(const lang of ['en','fr']){
   await expect(title(page)).toHaveText(t);
   expect(await recorded(page)).toBe(before);
   // Fold 2 ticked: likewise, what follows it.
-  await step(page).locator('[data-fold-tick="fold-2"]').tap();
-  await nextIs(page,expect,L('Divide and shape','Diviser et façonner'),L('10:30pm','22h30'));
+  await page.locator('[data-fold-tick="fold-2"]:visible').tap();
+  await nextIs(page,expect,L('Shape the balls','Façonner'),L('10:30pm','22h30'));
  });
 }

@@ -13,7 +13,7 @@ exports.nextStep = async page => {
 };
 /** The bar's next step: its name, and its time (or Now) under it. */
 exports.nextIs = async (page, expect, name, line) => {
-  const next = page.locator(NEXT).first();
+  const next = page.locator(`${NEXT}, .bh-direct-bar [data-direct-oven]`).first(); // Preparation's last page: the oven's first step
   await expect(next.locator('.bh-step-cta-name')).toContainText(name);
   if (line !== undefined) await expect(next.locator('.bh-step-cta-line')).toContainText(line);
 };

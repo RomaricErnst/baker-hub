@@ -55,7 +55,8 @@ for(const lang of ['en','fr']){
   expect((await oneLine(answer)).lines).toBe(1);
   // 6: the summary line opens the choices screen; its name says so; 44 px of reach; the title keeps its rename.
   const summary=page.locator('[data-summary-edit]');
-  await expect(summary).toHaveAccessibleName(L(/^Edit choices: Fri 18 Dec · 7:30pm · 4 × 260\s?g/,/^Modifier mes choix\u00a0: ven\. 18 déc\. · 19h30 · 4 × 260\s?g/));
+  await expect(summary).toHaveAccessibleName(L(/^Edit choices: 4 × 260\s?g/,/^Modifier mes choix\u00a0: 4 × 260\s?g/)); // round 114: the bake's day and time are the line above
+  await expect(page.locator('[data-bake-summary]')).toContainText(L('Fri 18 Dec · 7:30pm','ven. 18 déc. · 19h30'));
   await expect(page.locator('[data-bake-rename]')).toHaveAccessibleName(L('Rename this bake','Renommer la fournée'));
   const box=await summary.evaluate(el=>{const r=el.getBoundingClientRect();return r.height;});
   expect(box).toBeGreaterThanOrEqual(44);
@@ -151,10 +152,10 @@ for(const lang of ['en','fr']){
   // Round 78: the footer is "‹ Previous · Next step ›" (one line); the 4:53pm fold is due, so the green line names what
   // follows it (owner, review-2 p. 3), batch 2's fold at its own minute; the step's status and the bar both say Now.
   const next=page.locator('.bh-direct-bar [data-step-next]');
-  expect((await next.boundingBox()).height).toBeLessThan(52);
+  await expect(next).toBeHidden(); // round 114: the due fold has its one "done" in the bar
   await expect(next.locator('.bh-step-cta-name')).toContainText(L('Batch 2 · Fold 1','Pétrissée 2 · Rabat 1'));await expect(next.locator('.bh-step-cta-line')).toContainText(L('5:06pm','17h06')); // round 114: named on the bar's button
   await expect(page.locator('section[data-direct-step]:visible [data-prep-status]')).toHaveText(L('Now','Maintenant'));
-  await expect(page.locator('.bh-navigator-current').first()).toContainText(L('now','maintenant'));
+  await expect(page.locator('.bh-navigator-current').first()).toContainText(L('Now','Maintenant'));
   await noOverflow(page);
  });
 }
