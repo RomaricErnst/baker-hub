@@ -1,4 +1,5 @@
 'use client';
+import Chevron from './Chevron';
 import { YeastTypeButton } from './YeastChoice';
 import { toppingMultiplier } from '../lib/toppingDatabase';
 import { initialShoppingLocation, shoppingPlace, usEnglish, storedUnits, weightUnits } from '../utils/units';
@@ -400,7 +401,7 @@ function FilterSection({ title, badge, open, onToggle, children }: {
           fontSize: '11px', color: 'var(--smoke)',
           transform: open ? 'rotate(180deg)' : 'none',
           transition: 'transform 0.15s', display: 'inline-block',
-        }}>▾</span>
+        }}><Chevron/></span>
       </div>
       <div style={S.secBody(open)}>{children}</div>
     </div>
@@ -1354,7 +1355,7 @@ function ShoppingList({ forward, qtys, locale, numItems, styleKey, recipeIngredi
           style={{ marginLeft: 'auto', fontSize: 14, minHeight: 44, color: 'var(--char)', background: showLocationPicker ? 'var(--cream)' : 'transparent', border: showLocationPicker ? '1.5px solid var(--terra)' : '1px solid var(--border)', borderRadius: 20, padding: '0 10px', cursor: 'pointer', whiteSpace: 'nowrap' }}>
           {/* Round 95 (10 px sides: « Pays des courses : International ▾ » stays one line at 320 px with WebKit's margin) */}
           {/* Round 95: the label names what it sets ("Noms : Singapour" left its purpose unclear). */}
-          {l === 'fr' ? `Pays des courses${NNBSP}: ${currentLocationLabel} ▾` : `Where you shop: ${currentLocationLabel} ▾`}
+          {l === 'fr' ? `Pays des courses${NNBSP}: ${currentLocationLabel}` : `Where you shop: ${currentLocationLabel}`}{' '}<Chevron/>
         </button>
       </div>
       {showLocationPicker && (
@@ -1968,10 +1969,10 @@ export default function ToppingSelector({ forward, locale, preheatLeadMin, numIt
             const ctl = (on: boolean): React.CSSProperties => ({ flex: '1 1 0', minWidth: 0, minHeight: 44, padding: '4px 10px', borderRadius: 20, border: on ? '1px solid var(--terra)' : '1px solid var(--border)', background: on ? 'var(--cream)' : '#FDFBF7', color: 'var(--char)', fontSize: 14, fontWeight: on ? 600 : 500, cursor: 'pointer', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', fontFamily: 'var(--font-ui)' });
             return <div data-filter-controls style={{ display: 'flex', gap: 8, padding: '4px 0 8px', borderBottom: '1px solid #E0D8CF', background: '#FDFBF7' }}>
               {!baseReady && <button type="button" data-style-chip onClick={() => setShowStylePicker(true)} style={ctl(!!styleKey)}>
-                {styleKey ? (l === 'fr' ? (STYLE_NAMES_FR[styleKey] ?? styleKey) : (STYLE_NAMES[styleKey] ?? styleKey)) : (l === 'fr' ? 'Tous les styles' : 'All styles')} ▾
+                {styleKey ? (l === 'fr' ? (STYLE_NAMES_FR[styleKey] ?? styleKey) : (STYLE_NAMES[styleKey] ?? styleKey)) : (l === 'fr' ? 'Tous les styles' : 'All styles')}{' '}<Chevron/>
               </button>}
               <button type="button" data-filters-open onClick={() => setFilterSheetKey('all')} style={ctl(active > 0)}>
-                {(l === 'fr' ? 'Filtres' : 'Filters') + (active ? ` · ${active}` : '')} ▾
+                {(l === 'fr' ? 'Filtres' : 'Filters') + (active ? ` · ${active}` : '')}{' '}<Chevron/>
               </button>
             </div>;
           })()}

@@ -1,4 +1,5 @@
 'use client';
+import Chevron, { Tick } from './Chevron';
 import { useState, useEffect, useLayoutEffect, useRef } from 'react';
 import { useLocale } from 'next-intl';
 import { FLOUR_DATA, type FlourKey, type FlourBlend, type WSource, blendWIsApproximate, wIsStated as wIsStatedSource } from '../data';
@@ -434,7 +435,7 @@ function FilterMenu({ label, value, options, onChange, format }: {
           whiteSpace: 'nowrap', display: 'flex', alignItems: 'center', gap: '4px',
         }}
       >
-        {value ? (format ? format(value) : value) : label} ▾
+        {value ? (format ? format(value) : value) : label}{' '}<Chevron/>
       </button>
       {open && (
         <div style={{
@@ -545,7 +546,7 @@ function FlourCard({ blend, locale, tag, sub, selected, onPick, onChangeBlend, e
       {!tagAbove && pill}
       <span style={{ display: 'flex', alignItems: 'flex-start', gap: 8 }}>
         <strong style={{ flex: 1, minWidth: 0, fontSize: 16, lineHeight: 1.3 }}>{name}</strong>
-        {selected && !entry && <span aria-hidden style={{ color: 'var(--terra)', fontSize: 18, lineHeight: 1 }}>✓</span>}
+        {selected && !entry && <span aria-hidden style={{ color: 'var(--terra)', fontSize: 18, lineHeight: 1 }}><Tick size={18}/></span>}
       </span>
       {sub && <span style={{ display: 'block', marginTop: 3, fontSize: 14, color: 'var(--smoke)' }}>{sub}</span>}
       {parts.length > 1 && <span aria-hidden style={{ display: 'block', marginTop: 8 }}>
@@ -917,7 +918,7 @@ export default function FlourPicker({ blend, onBlendChange, bakeType = 'pizza', 
       }}
     >
       <span>{label}</span>
-      <span style={{ fontSize: '12px', color: 'var(--smoke)' }}>{openSection === key ? '▾' : '▸'}</span>
+      <span style={{ fontSize: '12px', color: 'var(--smoke)' }}><Chevron up={openSection === key}/></span>
     </div>
   );
 

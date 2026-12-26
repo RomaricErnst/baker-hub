@@ -9,6 +9,7 @@
 //  - BakeLineMini: a 24 px horizontal line (the clash sheet's options, on one shared scale; home rows).
 //  - BakeLineBar: the bake-day bar's line, with Now and tappable dots that open their step.
 // Owner guardrails: no curve, no axis, no dragging, durations in words, no step count on a busy band, no red.
+import { Tick } from './Chevron';
 import React, { useEffect, useRef, useState, type ReactNode } from 'react';
 import { horizontalLine, type BakeLineModel, type LineRow, type LinePart, type LineSpellKind } from '../utils/bakeLine';
 import { formatClock, enDateTag } from '../utils/units';
@@ -41,7 +42,7 @@ export function Dot({ row, done }: { row: LineRow; done: boolean }) {
     style={{ position: 'absolute', left: cx - size / 2, top: 15 - size / 2, width: size, height: size, borderRadius: '50%', background: fill, boxSizing: 'border-box',
       border: row.dot === 'preheat' ? '2px solid var(--char)' : '2px solid var(--warm)',
       boxShadow: row.busy ? '0 0 0 3px var(--gold)' : undefined, display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff', fontSize: 8, lineHeight: 1 }}>
-    {done ? '✓' : null}</span>;
+    {done ? <Tick size={8}/> : null}</span>;
 }
 
 export function Part({ part, fr }: { part: LinePart; fr: boolean }) {

@@ -274,7 +274,7 @@ function PctStepper({
               fontSize: '11px', color: 'var(--smoke)', fontFamily: 'var(--font-ui)',
               textDecoration: 'underline', padding: 0, whiteSpace: 'nowrap',
             }}
-          >↺ {reset.label}</button>
+          >{reset.label}</button>
         )}
       </div>
       <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
@@ -549,13 +549,13 @@ function SetupReview({ flow, modeChip, onJump, onBackToRecipe, forward, busyRow,
       {nameField}
       <div>
         {rows.map(row => (
-          <div key={row.key} style={{ display: 'flex', alignItems: 'center', gap: '16px', padding: '16px 0', borderBottom: '1px solid var(--border)' }}>
+          <div key={row.key} className="bh-choice-row">
             <div style={{ flex: 1, minWidth: 0 }}>
-              <span style={{ display: 'block', fontSize: '12px', color: 'var(--smoke)', marginBottom: '5px' }}>{row.label}</span>
-              <strong style={{ fontSize: '14px', lineHeight: 1.5, fontWeight: 600 }}>{row.value}</strong>
+              <span className="bh-choice-label">{row.label}</span>
+              <strong className="bh-choice-value">{row.value}</strong>
               {'check' in row && row.check && <span data-review-check style={{ display: 'block', fontSize: '13px', color: 'var(--smoke)', marginTop: 2 }}>{checkIsLast ? (fr ? 'Comme la dernière fois — à vérifier' : 'As last time — to check') : (fr ? 'Par défaut — à vérifier' : 'Default — to check')}</span>}
             </div>
-            <button onClick={row.onClick} aria-label={fr ? `Modifier : ${row.label}` : `Edit: ${row.label}`} style={{ minWidth:44, minHeight: '44px', border: 'none', background: 'none', color: 'var(--terra)', font: 'inherit', fontSize: '13px', cursor: 'pointer', padding: '8px 0 8px 8px' }}>{fr ? 'Modifier' : 'Edit'}</button>
+            <button onClick={row.onClick} aria-label={fr ? `Modifier : ${row.label}` : `Edit: ${row.label}`} className="bh-act">{fr ? 'Modifier' : 'Edit'}</button>
           </div>
         ))}
       </div>
@@ -565,7 +565,7 @@ function SetupReview({ flow, modeChip, onJump, onBackToRecipe, forward, busyRow,
         <button type="button" className="bh-back-action" onClick={onBackToRecipe}>{fr ? 'Retour à la recette' : 'Back to Recipe'}</button>
         <button type="button" data-review-forward style={NEXT_CTA} onClick={forward.onClick}>{forward.label}</button>
       </> : (flow.recipeGenerated || flow.showGenerate) ? (
-        <button onClick={onBackToRecipe} style={{ ...NEXT_CTA, marginTop: '22px' }}>
+        <button onClick={onBackToRecipe} style={NEXT_CTA}>
           {returnLabel && flow.recipeGenerated ? returnLabel : !flow.recipeGenerated ? (fr ? 'Créer ma recette' : 'Create my recipe') : stale ? (fr ? 'Mettre à jour la recette' : 'Update recipe') : (fr ? 'Retour à la recette' : 'Back to Recipe')}
         </button>
       ) : <div style={{marginTop:22}}><SetupBlockerAction flow={flow} onJump={onJump} /></div>}</BottomActions>
@@ -737,6 +737,22 @@ function BakeTitleField({ value, auto, fr, onCommit }: { value: string; auto: st
   </div>;
 }
 
+/** Round 114: the bake's name among My choices, renamed in place as on the Recipe. */
+function BakeNameRow({ value, auto, fr, onCommit }: { value: string; auto: string; fr: boolean; onCommit: (name: string) => void }) {
+  const [draft, setDraft] = useState<string | null>(null);
+  const commit = () => { const name = (draft ?? '').trim(); onCommit(name && name !== auto ? name : ''); setDraft(null); };
+  return <div className="bh-choice-row" data-name-row>
+    <div style={{ flex: 1, minWidth: 0 }}>
+      <span className="bh-choice-label">{fr ? 'Nom' : 'Name'}</span>
+      {draft !== null
+        ? <input autoFocus aria-label={fr ? 'Nom de la fournée' : 'Bake name'} value={draft} maxLength={100} enterKeyHint="done" onChange={e => setDraft(e.target.value)} onFocus={e => e.currentTarget.select()} onBlur={commit}
+            onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur(); if (e.key === 'Escape') setDraft(null); }} style={{ width: '100%', minHeight: 44, padding: '8px 10px', border: '1px solid var(--border)', borderRadius: 8, background: 'var(--paper)', color: 'var(--char)', font: 'inherit', fontSize: 16 }} />
+        : <strong className="bh-choice-value">{value || auto}</strong>}
+    </div>
+    {draft === null && <button type="button" className="bh-act" aria-label={fr ? 'Modifier : Nom' : 'Edit: Name'} onClick={() => setDraft(value || auto)}>{fr ? 'Modifier' : 'Edit'}</button>}
+  </div>;
+}
+
 function StepActions({ children }: { children: React.ReactNode }) {
   return <BottomActions>{children}</BottomActions>;
 }
@@ -826,7 +842,8 @@ function StepPage({ flow, id, children, nextOverride, backOverride }: { flow: St
       {/* No step counter here: the summary bar above carries it, and two
           "3 of 9" forty pixels apart is just noise. */}
       {/* Round 67 (06): the bake-time screen's title at 24 px, so the plan summary under it reads as its one subject. */}
-      <h1 className="bh-page-title" style={step.group === 'plan' ? { fontSize: 24 } : undefined}>{step.title}</h1>
+      {/* Round 114: the bake-time screen is headed by its question; the step's own title stays for screen readers. */}
+      <h1 className={step.group === 'plan' ? 'bh-visually-hidden' : 'bh-page-title'}>{step.title}</h1>
 
       {children}
 
@@ -1067,8 +1084,8 @@ function KitchenSlider({value,units,fr,onChange}:{value:number;units:UnitSystem;
   const hint='hint' in zone?(fr?zone.hintFr:zone.hint):null;
   return <div data-kitchen-slider data-kitchen-zone={zone.id}>
     <p style={{margin:'0 0 4px',fontSize:40,fontWeight:700,lineHeight:1.1,color:'var(--char)'}} aria-hidden="true">{displayTemp(t,units,fr?'fr':'en')}</p>
-    {/* The zone is named once, in bold under the slider; this line carries only a hint. */}
-    <p style={{margin:hint?'0 0 16px':'0 0 8px',fontSize:16,color:'var(--ash)',minHeight:hint?undefined:0}} aria-live="polite"><span className="bh-visually-hidden">{fr?zone.fr:zone.en}{hint?' · ':''}</span>{hint??''}</p>
+    {/* The zone is named once, here (its names under the slider ran into each other at 320 px in French). */}
+    <p style={{margin:'0 0 8px',fontSize:17,color:'var(--ash)'}} aria-live="polite">{fr?zone.fr:zone.en}{hint?` · ${hint}`:''}</p>
     <div style={{position:'relative',height:44,margin:'8px 0'}}>
     <div aria-hidden="true" style={{position:'absolute',left:0,right:0,top:16,height:12,borderRadius:6,background:`linear-gradient(to right,${stops})`}}/>
     <input type="range" min={KITCHEN_MIN} max={KITCHEN_MAX} step={1} value={t}
@@ -1076,9 +1093,6 @@ function KitchenSlider({value,units,fr,onChange}:{value:number;units:UnitSystem;
       aria-valuetext={`${displayTemp(t,units,fr?'fr':'en')} · ${fr?zone.fr:zone.en}`}
       onChange={e=>onChange(Number(e.currentTarget.value))}
       className="bh-kitchen-range" style={{position:'absolute',inset:0,width:'100%',height:44,margin:0,background:'transparent'}}/>
-    </div>
-    <div aria-hidden="true" style={{position:'relative',height:20,fontSize:12,color:'var(--smoke)',marginTop:4}}>
-      {KITCHEN_ZONES.map(z=><span key={z.id} style={{position:'absolute',left:`${pct((z.from+z.to)/2)}%`,transform:'translateX(-50%)',whiteSpace:'nowrap',fontWeight:z.id===zone.id?700:400,color:z.id===zone.id?'var(--char)':undefined}}>{fr?z.fr:z.en}</span>)}
     </div>
   </div>;
 }
@@ -4201,7 +4215,9 @@ export default function Home() {
     // Round 114: a step's photo, as the guide saved it with its plan (`photo`); a cooling loaf on its rack; else the dish.
     const dishOf = (entry: JournalEntry) => entry.styleKey ? (ALL_STYLES as Record<string, { image?: string }>)[entry.styleKey]?.image ?? null : null;
     const facts = (entry: JournalEntry) => ({ styleKey: entry.styleKey ?? '', mixer: entry.session.mixerType, oven: entry.session.ovenType, items: entry.numItems });
+    // The dish stands in when the step has no photo of its own, and for a plan not begun whose first step is over a day away.
     const photoOf = (row: LiveJournalBake) => {
+      if (!row.started && !row.current && row.at - now > 24 * 3600000) return dishOf(row.entry);
       if (row.cooling) return stepPhoto('cool', facts(row.entry)) ?? dishOf(row.entry);
       const saved = guidePlanSnapshot(row.entry.id);
       if (saved?.folds?.some(fold => fold.at === row.at && fold.until === undefined)) return stepPhoto('fold', facts(row.entry));
@@ -6281,7 +6297,7 @@ export default function Home() {
           <span data-usual-oven-text>{simpleOvenStated || simpleOvenChanged ? usualOvenLine(ovenType, fr) : assumedOvenLine(ovenType, fr)}</span>
           <span aria-hidden="true">·</span>
           <button type="button" data-usual-oven-change aria-expanded={simpleOvenChoiceOpen} onClick={()=>setSimpleOvenChoiceOpen(open=>!open)}
-            style={{minHeight:44,padding:'0 4px',border:0,background:'transparent',color:'var(--terra)',textDecoration:'underline',textUnderlineOffset:2,font:'inherit',fontSize:14,cursor:'pointer'}}>{fr?'Modifier':'Change'}</button>
+            className="bh-act">{fr?'Modifier':'Change'}</button>
         </p>
         {simpleOvenChoiceOpen && <fieldset data-usual-oven-choice style={{border:0,padding:0,margin:'4px 0 0'}}>
           <legend style={{fontSize:14,color:'var(--ash)',marginBottom:6}}>{fr?'Four pour cette fournée':'Oven for this bake'}</legend>
@@ -8193,6 +8209,7 @@ export default function Home() {
                 <button type="button" className="bh-back-action" onClick={()=>{setBatchView('kitchen');scrollToStepTop();}}><BackLabel text={fr?'Étape précédente':'Previous step'}/></button>
                 <button data-bh-forward type="button" disabled={!simpleStarterAnswer} aria-describedby={!simpleStarterAnswer?'bh-starter-choice-hint':undefined} style={{...NEXT_CTA,opacity:simpleStarterAnswer?1:0.5,cursor:simpleStarterAnswer?'pointer':'not-allowed'}} onClick={()=>{if(!simpleStarterAnswer)return;if(recipeGenerated){setPlanReplanPending(true);finishSetupEdit();}else{setPlanReplanPending(true);openBakeTimeInputs();}}}>{recipeGenerated?setupReturnLabel:(fr?'Heure de cuisson →':'Bake time →')}</button></BottomActions>
             </> : <>
+              {styleKey&&ALL_STYLES[styleKey]?.image&&<div className="bh-photo bh-recipe-photo" data-quantity-photo><img src={ALL_STYLES[styleKey].image} alt="" decoding="async"/></div>}
               <h1 className="bh-page-title">{fr?'Quelle quantité de pâte ?':'How much dough?'}</h1>
               {!(quickRebake&&tab==='custom')&&rebakeIntro}
                             {renderQuantity('count')}
@@ -8256,6 +8273,7 @@ export default function Home() {
                 first-time baker onto a review screen. */}
             {setupOverview && (
               <SetupReview
+                nameField={recipeGenerated?<BakeNameRow value={bakeName} auto={bakeAutoName} fr={fr} onCommit={setBakeName}/>:undefined}
                 kitchenRow={!isUnleavened&&kitchenAnswered?{value:`${displayTemp(kitchenTemp,units,fr?'fr':'en')}`,onClick:()=>{captureEditReturn();openDestination('batch');setBatchView('kitchen');scrollToStepTop();}}:undefined}
                 starterRow={simpleStarterScreen&&simpleStarterLabel?{value:simpleStarterLabel,onClick:()=>{captureEditReturn();openSimpleStarter();}}:undefined}
                 stale={protocolStale||planReplanPending}
@@ -8502,10 +8520,10 @@ export default function Home() {
                         }}
                         style={{ flex: 1, background: 'var(--sage)', border: 'none', color: '#fff', borderRadius: '12px', padding: '12px 0', fontSize: '13px', fontWeight: 600, cursor: 'pointer', fontFamily: 'var(--font-ui)' }}
                       >
-                        ✓ {locale === 'fr' ? 'Marquer comme cuite' : 'Mark as baked'}
+                        {locale === 'fr' ? 'Marquer comme cuite' : 'Mark as baked'}
                       </button>
                     ) : (
-                      <p style={{ flex: 1, fontSize: '13px', color: 'var(--sage)', fontWeight: 600, margin: 0 }}>✓ {locale === 'fr' ? 'Cuisson terminée !' : 'Baked!'}</p>
+                      <p style={{ flex: 1, fontSize: '13px', color: 'var(--sage)', fontWeight: 600, margin: 0 }}>{locale === 'fr' ? 'Cuisson terminée !' : 'Baked!'}</p>
                     )}
                   </div>
                 </div>
@@ -8661,6 +8679,7 @@ export default function Home() {
                 first-time baker onto a review screen. */}
             {setupOverview && (
               <SetupReview
+                nameField={recipeGenerated?<BakeNameRow value={bakeName} auto={bakeAutoName} fr={fr} onCommit={setBakeName}/>:undefined}
                 kitchenRow={!isUnleavened&&kitchenAnswered?{value:`${displayTemp(kitchenTemp,units,fr?'fr':'en')}`,onClick:()=>{captureEditReturn();openDestination('batch');setBatchView('kitchen');scrollToStepTop();}}:undefined}
                 stale={protocolStale||planReplanPending}
                 checkIsLast={presetFromLast}
@@ -9364,10 +9383,10 @@ export default function Home() {
                         }}
                         style={{ flex: 1, background: 'var(--sage)', border: 'none', color: '#fff', borderRadius: '12px', padding: '12px 0', fontSize: '13px', fontWeight: 600, cursor: 'pointer', fontFamily: 'var(--font-ui)' }}
                       >
-                        ✓ {locale === 'fr' ? 'Marquer comme cuite' : 'Mark as baked'}
+                        {locale === 'fr' ? 'Marquer comme cuite' : 'Mark as baked'}
                       </button>
                     ) : (
-                      <p style={{ flex: 1, fontSize: '13px', color: 'var(--sage)', fontWeight: 600, margin: 0 }}>✓ {locale === 'fr' ? 'Cuisson terminée !' : 'Baked!'}</p>
+                      <p style={{ flex: 1, fontSize: '13px', color: 'var(--sage)', fontWeight: 600, margin: 0 }}>{locale === 'fr' ? 'Cuisson terminée !' : 'Baked!'}</p>
                     )}
                   </div>
                 </div>

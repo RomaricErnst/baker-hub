@@ -55,7 +55,7 @@ import { RECORDED_ON_PLAN_MS } from '../utils/bakeExecution';
 import { onTimeMs } from '../utils/remainingPlan';
 import { ovenTopWord } from '../utils/ovenWords';
 import { buildBakeLine, lineDay, type LineRow, type LineGap, type LineSpellKind } from '../utils/bakeLine';
-import Chevron from './Chevron';
+import Chevron, { Tick } from './Chevron';
 import StepCta from './StepCta';
 import { stepPhoto } from '../utils/stepPhotos';
 import { MIX_ADD_ID } from '../lib/localJournal';
@@ -247,7 +247,7 @@ function Section({ icon, title, children }: {
   // Round 84: a trimmed list can be empty; its heading goes with it.
   if (isValidElement(children) && children.type === Bullets && !((children.props as { items: unknown[] }).items ?? []).filter(Boolean).length) return null;
   return (
-    <div style={{ marginTop: '16px' }}>
+    <div style={{ marginTop: quiet ? 4 : 16 }}>
       <div hidden={said === title} className={quiet ? 'bh-visually-hidden' : undefined} style={quiet ? { display: said === title ? 'none' : undefined } : {
         fontSize: '18px', fontWeight: 600, color: D.char,
         fontFamily: 'var(--font-ui)', marginBottom: '8px',
@@ -521,6 +521,8 @@ export const directStatusWord = (status: DirectStatus, fr: boolean): string => s
 const clockNow = () => Date.now();
 // Round 50 (4): a tick this long before the step's time asks once first.
 const EARLY_TICK_ASK_MS = 30 * 60000;
+/** Round 114: how far ahead a step can be ticked (a baker ahead of the plan, never tomorrow's take-out). */
+const EARLY_REACH_MS = 3 * 3600000;
 /** Round 60 (a): the bar's button jumps to a step from an hour before it; earlier it is the section's forward. */
 export const PREP_JUMP_AHEAD_MS = 60 * 60000;
 /** Round 61 (item 10): an unticked fold is no longer "now" an hour after its time. */
@@ -763,7 +765,7 @@ function StepCard({
         <span aria-hidden="true" style={{ position: 'relative', flex: `0 0 ${GUTTER}px` }}><Rail kind={line.before} /></span>
         {line.dayFold?.first
           ? <button type="button" data-day-fold aria-expanded={line.dayFold.open} onClick={line.dayFold.toggle} style={{ margin: 0, minHeight: 44, padding: '10px 0 4px', border: 0, borderBottom: `1px solid ${D.border}`, background: 'transparent', font: 'inherit', fontSize: 14, fontWeight: 700, color: 'var(--char)', flex: 1, textAlign: 'left', cursor: 'pointer' }}>
-              {line.day}<span style={{ fontWeight: 400, color: D.smoke }}>{` · ${fr ? (line.dayFold.count > 1 ? `${line.dayFold.count} étapes passées` : '1 étape passée') : (line.dayFold.count > 1 ? `${line.dayFold.count} steps behind you` : '1 step behind you')}`}</span>{line.dayFold.open ? ' ▴' : ' ▾'}</button>
+              {line.day}<span style={{ fontWeight: 400, color: D.smoke }}>{` · ${fr ? (line.dayFold.count > 1 ? `${line.dayFold.count} étapes passées` : '1 étape passée') : (line.dayFold.count > 1 ? `${line.dayFold.count} steps behind you` : '1 step behind you')}`}</span>{' '}<Chevron up={line.dayFold.open}/></button>
           : <p style={{ margin: 0, padding: '10px 0 4px', fontSize: 14, fontWeight: 700, color: 'var(--char)', flex: 1, borderBottom: `1px solid ${D.border}` }}>{line.day}</p>}
       </div>}
       {line?.dayFold && !line.dayFold.open ? null : <>
@@ -818,7 +820,7 @@ function StepCard({
          style={{ width: nextAction ? 'calc(100% + 10px)' : '100%', display: 'flex', gap: 12,
           alignItems: 'center', minHeight:44, padding: nextAction ? '12px 10px' : overview ? '12px 0' : '0 0 16px', margin: nextAction ? '0 0 0 -10px' : undefined, border: 0, borderRadius: nextAction ? 12 : undefined, background: nextAction ? 'var(--cream)' : 'transparent', textAlign: 'left', cursor: overview ? 'pointer' : 'default', color: D.char }}>
         {/* The icon itself becomes the tick once done: no column reserved for it (16 Nov 2026). */}
-        <span aria-hidden="true" style={{ color: done ? D.sage : D.terra, width: 22, height: 22, display: overview && !line ? 'inline-flex' : 'none', alignItems: 'center', justifyContent: 'center', flexShrink: 0, fontSize: done ? 18 : undefined }}>{done ? '✓' : icon}</span>
+        <span aria-hidden="true" style={{ color: done ? D.sage : D.terra, width: 22, height: 22, display: overview && !line ? 'inline-flex' : 'none', alignItems: 'center', justifyContent: 'center', flexShrink: 0, fontSize: done ? 18 : undefined }}>{done ? <Tick size={18}/> : icon}</span>
         <span style={{ flex: 1 }}>
           <strong role={overview?undefined:'heading'} aria-level={overview?undefined:2} style={{ display: 'block', fontSize: overview ? 15 : 22, fontFamily: 'inherit', fontWeight: overview && !nextAction && !done ? (passive ? 500 : 600) : 700, lineHeight:1.2 }}>{title}{overview && mark && !done && ' '}{overview && mark && !done && <span className="bh-step-mark" data-step-mark={mark}>{mark === 'now' ? (fr ? 'Maintenant' : 'Now') : (fr ? 'Ensuite' : 'Next')}</span>}</strong>
           {time && <span style={{ display: 'block', marginTop: 4, fontSize: 14, color: D.smoke }}>
@@ -2521,8 +2523,10 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
       const due = !open.at || dueNowAt(open.at, open.exact);
       // The oven's steps follow the oven, not the clock: they are always ticked in the bar.
       const before = dayOrder.slice(0, dayOrder.indexOf(readStep)).every(k => pageDone(k) || dueNowAt(pageAt(k)));
-      if (due || phase === 'cooking' && before) out.set(open.n, { place: 'done', host: doneHost, now: open.at === 0 || readStep === directDue && duePageNow || phase === 'cooking' && due });
-      else if (before) out.set(open.n, { place: 'early' });
+      // Never for a step far ahead: only one the baker may have reached early.
+      const near = !open.at || open.at - now <= EARLY_REACH_MS;
+      if (due || phase === 'cooking' && before && near) out.set(open.n, { place: 'done', host: doneHost, now: open.at === 0 || readStep === directDue && duePageNow || phase === 'cooking' && due });
+      else if (before && near) out.set(open.n, { place: 'early' });
     }
     return out;
   })();

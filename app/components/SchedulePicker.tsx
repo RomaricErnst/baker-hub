@@ -1,4 +1,6 @@
 'use client';
+import OpensHere, { Tick } from './Chevron';
+import { StepSign } from './StepSign';
 import { prefermentLimitLine } from '../utils/prefermentLimit';
 import {starterFeedLabelFor} from '../utils/starterBuild';
 import { ASLEEP, WEEKDAY_DAYTIMES, busyShadeLabel, busyWhen, busyKind, hoursRange } from '../utils/busyWords';
@@ -1711,8 +1713,8 @@ function SimpleColourBar({
       {/* Hint */}
       <div style={{ fontSize: '13px', color: 'var(--smoke)', textAlign: 'center', marginBottom: '8px' }}>
         {locale === 'fr'
-          ? <><span style={{ color: '#6B7A5A', fontWeight: 600 }}>✓ Meilleur créneau choisi</span> — glissez le losange pour le changer</>
-          : <><span style={{ color: '#6B7A5A', fontWeight: 600 }}>✓ Best start time set</span> — drag the diamond to change it</>}
+          ? <><span style={{ color: '#6B7A5A', fontWeight: 600 }}>Meilleur créneau choisi</span> — glissez le losange pour le changer</>
+          : <><span style={{ color: '#6B7A5A', fontWeight: 600 }}>Best start time set</span> — drag the diamond to change it</>}
       </div>
       <svg
         ref={svgRef}
@@ -10419,16 +10421,26 @@ function FermentedSchedulePicker({ onPlanSearchingChange, starterLocationAnswere
   ) : null;
   if (schedulerSection === 'starter') return <div style={{ fontFamily: 'var(--font-ui)' }}>{starterCard}</div>;
 
+  /** The bake moved by minutes, through the same path as the field (several taps are one change). */
+  const nudgeBake = (minutes: number) => {
+    if (!pickerDate) return;
+    const [y, m, d] = pickerDate.split('-').map(Number), at = new Date(y, m - 1, d, pickerHour ?? 18, pickerMinute + minutes);
+    if (+at <= Date.now()) return;
+    const date = `${at.getFullYear()}-${String(at.getMonth() + 1).padStart(2, '0')}-${String(at.getDate()).padStart(2, '0')}`;
+    setPickerDate(date); setPickerHour(at.getHours()); setPickerMinute(at.getMinutes());
+    if (applyDebounceRef.current) clearTimeout(applyDebounceRef.current);
+    applyDebounceRef.current = setTimeout(() => { applyDebounceRef.current = null; applyTimePick(date, at.getHours(), at.getMinutes()); }, 600);
+  };
+
   return (
     <div className={planInline?'bh-plan-inline':undefined} style={{ fontFamily: 'var(--font-ui)' }}>
 
       {/* Bake time inputs — always visible */}
       <div style={{ marginBottom: '16px' }}>
-        <div style={{ fontWeight: 700, fontSize: '14px', color: 'var(--char)', marginBottom: '4px' }}>
-          {targetLabel}
-        </div>
-        <div style={{ height: 8 }} aria-hidden="true" />
-        <div style={{ display: 'flex', gap: '8px', alignItems: 'center', position: 'relative' }}>
+        <div className="bh-page-title" data-bake-question style={{ margin: '0 0 14px' }}>{targetLabel}</div>
+        {/* Round 114: half an hour earlier or later beside the field; the field itself opens the date and time as before. */}
+        <div className={eatTimeSet ? 'bh-stepper' : undefined} style={{ position: 'relative' }}>
+          {eatTimeSet && <button type="button" data-bake-step="earlier" aria-label={isFr ? '30 minutes plus tôt' : '30 minutes earlier'} onClick={() => nudgeBake(-30)}><StepSign/></button>}
           {/* Date — native picker styled as "Sat 4 Apr" */}
           <div style={{ flex: 2, minWidth: 0, position: 'relative' }}>
             <div style={{
@@ -10506,7 +10518,7 @@ function FermentedSchedulePicker({ onPlanSearchingChange, starterLocationAnswere
               }}
             />
           </div>
-
+          {eatTimeSet && <button type="button" data-bake-step="later" aria-label={isFr ? '30 minutes plus tard' : '30 minutes later'} onClick={() => nudgeBake(30)}><StepSign plus/></button>}
         </div>
         {afterBakeInput&&<div style={{marginTop:16}}>{afterBakeInput}</div>}
         {inputsOnly&&eatTimeSet&&!bakeInPast&&simpleRefreshNote}
@@ -10581,11 +10593,11 @@ function FermentedSchedulePicker({ onPlanSearchingChange, starterLocationAnswere
             const chip=(kind:'sleep'|'weekday',on:boolean,label:string,onTap:()=>void,editOpen:boolean,onEdit:()=>void,extra?:Record<string,string|number>)=>
               <span key={kind} data-busy-row={kind} {...extra} style={{display:'inline-flex',alignItems:'stretch',minWidth:0,borderRadius:22,border:on?'1.5px solid var(--terra)':'1px solid var(--border)',background:on?'var(--cream)':'transparent',maxWidth:'100%'}}>
                 <button type="button" data-busy-chip={kind} aria-pressed={on} onClick={onTap} style={{minHeight:44,minWidth:0,padding:on?'6px 4px 6px 14px':'6px 14px',border:0,background:'transparent',font:'inherit',fontSize:15,fontWeight:on?600:500,color:'var(--char)',whiteSpace:'normal',overflowWrap:'anywhere',textAlign:'left',cursor:'pointer'}}>
-                  {on&&<span aria-hidden="true">{'✓ '}</span>}{label}
+                  {label}
                 </button>
                 {on&&<button type="button" data-busy-edit={kind} aria-expanded={editOpen} aria-label={isFr?`Modifier les heures de ${kind==='sleep'?ASLEEP.fr:'Journées en semaine'}`:`Edit hours for ${kind==='sleep'?'Asleep':'Weekday daytimes'}`} onClick={onEdit}
                   // Round 71 (owner): a larger pencil, its target at least 48 × 44 px.
-                  style={{minHeight:44,minWidth:48,padding:'0 12px 0 6px',border:0,background:'transparent',font:'inherit',fontSize:22,color:'var(--terra)',cursor:'pointer'}}><span aria-hidden="true">✎</span></button>}
+                  style={{minHeight:44,minWidth:48,padding:'0 12px 0 6px',border:0,background:'transparent',font:'inherit',fontSize:22,color:'var(--terra)',cursor:'pointer'}}><OpensHere/></button>}
               </span>;
             const sleepOn=nights.length ? isAnyNightActive() : !!presetHours('sleep').enabled;
             const workAnswered=weekdayAnswered||!!loadProfile()?.weekdayAsked;
@@ -10778,7 +10790,7 @@ function FermentedSchedulePicker({ onPlanSearchingChange, starterLocationAnswere
                   <span style={{ fontSize: '13px', fontWeight: 600, color: 'var(--terra)' }}>
                     {block.label || (isFr ? 'Moment réservé' : 'Time set aside')}
                   </span>
-                  <span style={{ opacity: .7, marginLeft: '.3rem', fontSize: '13px' }}>✓</span>
+                  <span style={{ opacity: .7, marginLeft: '.3rem' }}><Tick/></span>
                   <span style={{
                     marginLeft: '.5rem', fontSize: '12px',
                     color: 'var(--terra)', opacity: .75, fontFamily: 'var(--font-ui)',

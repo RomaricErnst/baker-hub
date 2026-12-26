@@ -1,4 +1,5 @@
 'use client';
+import { Tick } from './Chevron';
 import { useRef, useState, useEffect } from 'react';
 import { PIZZAS, DESSERT_PIZZAS } from '@/app/lib/toppingDatabase';
 import type { BakePhoto } from '@/app/lib/supabase/fetchBakeEvents';
@@ -1264,7 +1265,7 @@ export default function ShareCard({
             }}
           >
             {imgCopied
-              ? (l === 'fr' ? 'Image copiée ✓ — collez-la où vous voulez' : 'Image copied ✓ — paste it anywhere')
+              ? (l === 'fr' ? 'Image copiée — collez-la où vous voulez' : 'Image copied — paste it anywhere')
               : copyingImg
               ? (l === 'fr' ? 'Copie…' : 'Copying…')
               : (l === 'fr' ? 'Copier l’image' : 'Copy image to clipboard')}
@@ -1394,7 +1395,7 @@ export default function ShareCard({
                             background: on ? 'var(--gold)' : 'transparent',
                             color: '#2B2420', fontSize: '11px', fontWeight: 700,
                             display: 'flex', alignItems: 'center', justifyContent: 'center',
-                          }}>{on ? '✓' : ''}</span>
+                          }}>{on ? <Tick size={12}/> : ''}</span>
                           <span style={{
                             flex: 1, fontSize: '12.5px', lineHeight: 1.35,
                             color: on ? '#fff' : 'rgba(255,255,255,0.22)',

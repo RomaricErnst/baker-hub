@@ -1,4 +1,5 @@
 'use client';
+import { Tick } from './Chevron';
 import { usEnglish } from '../utils/units';
 import Image from 'next/image';
 import {useLocale,useTranslations} from 'next-intl';
@@ -34,7 +35,7 @@ export default function StylePicker({bakeType,selected,onSelect,disabledIds=[],d
    {/* Round 67 (07): a bread card is a square thumbnail, the name, one sensory cue (the description's first sentence) and
        its timing; the selection tick sits in the photo's corner, so a chosen card does not grow. */}
    {bread?<span className="bh-bread-photos">
-    <span className="bh-bread-photo"><span className="bh-bread-photo-frame"><Image src={s.image} alt="" fill sizes="96px" style={{objectFit:'cover',objectPosition:'center'}}/></span>{active&&<span data-style-tick aria-hidden="true" className="bh-bread-tick">✓</span>}</span>
+    <span className="bh-bread-photo"><span className="bh-bread-photo-frame"><Image src={s.image} alt="" fill sizes="96px" style={{objectFit:'cover',objectPosition:'center'}}/></span>{active&&<span data-style-tick aria-hidden="true" className="bh-bread-tick"><Tick size={16}/></span>}</span>
    </span>:<Image src={s.image} alt="" width={800} height={500} sizes="(max-width: 600px) 120px, 160px" loading="eager" style={{width:'100%',height:'auto',aspectRatio:'1',objectFit:'cover',background:'#f3ede3',borderRadius:8}}/>}
    <span className={bread?'bh-bread-card-copy':undefined} style={{minWidth:0}}>{bread&&<strong className="bh-bread-card-title" style={{display:'block',fontSize:16,lineHeight:1.3}}>{title}</strong>}{!bread&&<strong style={{display:'block',fontSize:16}}>{title}</strong>}{!bread&&active&&<span style={{display:'block',color:'var(--terra)',fontSize:12,fontWeight:600,marginTop:4}}><span aria-hidden="true">✓ </span>{fr?'Sélectionné':'Selected'}</span>}<span style={{display:'block',fontSize:bread?14:13,lineHeight:1.4,color:'var(--ash)',marginTop:bread?2:4}}>{bread?(description??'').replace(/^([^]+?[.!])\s[^]*$/,'$1'):description}</span>{speed&&<span data-speed-tag style={{display:'block',fontSize:12,fontWeight:600,color:'var(--gold-text)',marginTop:4}}><span aria-hidden="true">{speed.text}</span><span id={`bh-speed-${key}`} className="bh-visually-hidden">{speed.label}</span></span>}{!meal&&use&&<span style={{display:'block',fontSize:12,fontWeight:600,color:'var(--terra)',marginTop:6}}>{use}</span>}</span>
   </button>{disabled&&disabledNote&&<p style={{fontSize:12,color:'var(--smoke)',marginTop:4}}>{disabledNote}</p>}{active&&selectedNote?.key===key&&selectedNote.node}</div>;

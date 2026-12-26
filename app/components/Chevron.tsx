@@ -11,3 +11,7 @@ export function Arrow() {
 export function MoreDots() {
   return <svg aria-hidden="true" width="16" height="4" viewBox="0 0 16 4" fill="currentColor"><circle cx="2" cy="2" r="1.6"/><circle cx="8" cy="2" r="1.6"/><circle cx="14" cy="2" r="1.6"/></svg>;
 }
+/** Chosen, or done. */
+export function Tick({ size = 14 }: { size?: number }) {
+  return <svg aria-hidden="true" className="bh-tick" width={size} height={size} viewBox="0 0 14 14" fill="none"><path d="M2.5 7.5 5.6 10.5 11.5 3.8" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round"/></svg>;
+}

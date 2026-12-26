@@ -104,8 +104,9 @@ export function waterGuideLine(args: Parameters<typeof waterSplit>[0] & { locale
   }
   // Round 38 (1): water warmer than the room is said by how it feels to the hand (`waterFeelWords`), never against
   // the room, which the baker cannot judge without a thermometer.
-  if (targetTemp > kitchenTemp + 2) return { text: fr ? `${feel}, environ ${temp}` : `${feel}, about ${temp}`, help: false };
-  return { text: fr ? `à température ambiante, environ ${temp}` : `room temperature, about ${temp}`, help: false };
+  // Round 114: the temperature first, so the line holds on one line under the amount ("21°C, room temperature" / « 21 °C, ambiante »).
+  if (targetTemp > kitchenTemp + 2) return { text: `${temp}, ${feel}`, help: false };
+  return { text: fr ? `${temp}, ambiante` : `${temp}, room temperature`, help: false };
 }
 /** "405 g of cool water, about 21°C" — one line for a small cooling correction; the feel word follows the water's
  *  temperature (round 38: "barely cool" / « à peine fraîche » from 27 °C, as the water line says). */

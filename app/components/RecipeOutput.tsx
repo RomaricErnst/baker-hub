@@ -1,4 +1,5 @@
 'use client';
+import Chevron from './Chevron';
 import { YeastTypeButton } from './YeastChoice';
 import { poolishCoolingAt } from '../utils/poolishCoolingAt';
 import { starterBuild, starterFeedLabelFor } from '../utils/starterBuild';
@@ -642,7 +643,7 @@ export default function RecipeOutput({
     const entered = waterSource === 'tap' || waterSource === 'measured';
     if (measure === 'noScale' || entered) {
       const guide = waterGuide(grams);
-      return <><span data-water-temp>{guide.text}</span>{guide.help && <> · <details data-water-help style={{display:'inline'}}><summary style={{display:'inline-flex',alignItems:'center',minHeight:44,cursor:'pointer',color:'var(--terra)'}}>{locale === 'fr' ? 'comment l’obtenir ▾' : 'how to get it ▾'}</summary>{extra}{help}</details></>}{!guide.help && extra}</>;
+      return <><span data-water-temp>{guide.text}</span>{guide.help && <> · <details data-water-help style={{display:'inline'}}><summary style={{display:'inline-flex',alignItems:'center',minHeight:44,cursor:'pointer',color:'var(--terra)'}}>{locale === 'fr' ? 'comment l’obtenir' : 'how to get it'}{'\u00a0'}<Chevron/></summary>{extra}{help}</details></>}{!guide.help && extra}</>;
     }
     const line = waterRowLine({waterGrams:grams,targetTemp:waterTemp,kitchenTemp,fridgeTemp,source:waterSource,measuredWaterTemp,waterMethod,idealWaterTemp:result.thermal?.idealWaterTemp,directIceSupported:mixerType==='spiral',locale,units:u});
     return <>
@@ -838,7 +839,7 @@ export default function RecipeOutput({
           })() : null;
           const hint = measureHint(prefermentSpoon,false);
           return <IngRow key={key} label={prefYeastLabel} grams={dose} advancedPct={pctOfExact(row.grams)}
-          sub={prefDoseBody ? <>{ownShare && <span data-pref-own-share>{ownShare} · </span>}{prefermentSpoon && <span>{prefermentSpoon} · </span>}<details data-yeast-help style={{display:'inline'}} onToggle={e=>setPrefWeighOpen(e.currentTarget.open)}><summary style={{display:'inline',padding:'13px 0',margin:'-13px 0',cursor:'pointer',color:'var(--terra)',listStyle:'none'}}>{prefWeighOpen?t('recipeOutput.weighOrDilute').replace('▾','▴'):t('recipeOutput.weighOrDilute')}</summary>{prefDoseBody}</details></> : (ownShare || hint) ? <>{ownShare && <span data-pref-own-share>{ownShare}</span>}{ownShare && hint ? ' · ' : ''}{hint}</> : undefined}
+          sub={prefDoseBody ? <>{ownShare && <span data-pref-own-share>{ownShare} · </span>}{prefermentSpoon && <span>{prefermentSpoon} · </span>}<details data-yeast-help style={{display:'inline'}} onToggle={e=>setPrefWeighOpen(e.currentTarget.open)}><summary style={{display:'inline',padding:'13px 0',margin:'-13px 0',cursor:'pointer',color:'var(--terra)',listStyle:'none'}}>{t('recipeOutput.weighOrDilute')}{'\u00a0'}<Chevron up={prefWeighOpen}/></summary>{prefDoseBody}</details></> : (ownShare || hint) ? <>{ownShare && <span data-pref-own-share>{ownShare}</span>}{ownShare && hint ? ' · ' : ''}{hint}</> : undefined}
           wideSub={!!prefDoseBody} />;
         }
         return <IngRow key={key} label={prefYeastLabel} grams={dose} advancedPct={pctOfExact(row.grams)} />;

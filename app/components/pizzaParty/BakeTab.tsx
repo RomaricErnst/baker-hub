@@ -1086,7 +1086,7 @@ export default function BakeTab({ onBack, backLabel, onCookingGuide, onPrepareFi
                   >
                     <span style={{ display: 'flex', flexDirection: 'column', gap: '1px' }}>
                       <span style={{ fontFamily: 'var(--font-ui)', fontSize: '14px', fontWeight: 600, color: '#6B7A5A' }}>
-                        {l === 'fr' ? '✓ Toutes les pizzas sélectionnées sont cuites' : '✓ All selected pizzas baked'}
+                        {l === 'fr' ? 'Toutes les pizzas sélectionnées sont cuites' : 'All selected pizzas baked'}
                       </span>
                       <span style={{ fontFamily: 'var(--font-ui)', fontSize: '12px', fontStyle: 'italic', color: 'var(--smoke)' }}>
                         {l === 'fr' ? 'Belle fournée.' : 'A beautiful bake.'}
