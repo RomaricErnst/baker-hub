@@ -355,7 +355,7 @@ for(const bread of [true,false])test(`late ${bread?'bread fillings':'pizza toppi
  for(let i=1;i<6&&ticked<0;i++){
   await toNext(page);
   // Round 82: an action on a page of several has its own named control ("Façonnage fait"); the folds are pages.
-  const done=page.locator('[data-step-done]:visible input').first();
+  const done=page.locator('[data-step-done]:visible input, [data-fold-tick]:visible input').first();
   // Round 50 (4): a step ticked more than 30 minutes ahead asks once; Tick ticks.
   if(await done.count()){await done.click();const yes=current.locator('[data-early-tick-yes]');if(await yes.count())await yes.click();await expect(done).toBeChecked();ticked=i;}
  }
@@ -398,11 +398,12 @@ for(const bread of [true,false])test(`late ${bread?'bread fillings':'pizza toppi
  await expect(page.locator('.bh-navigator-current')).toContainText('Préparation');
  await expect(current).toHaveAttribute('data-guide-title',stepLabel);
  const choices=page.getByRole('region',{name:'À préparer',exact:true});
- await expect(choices.getByRole('button')).toHaveText(['Pâte','Garnitures']);
- await expect(choices.getByRole('button',{name:'Pâte',exact:true})).toHaveAttribute('aria-pressed','true');
- await choices.getByRole('button',{name:'Garnitures',exact:true}).tap();
- await expect(choices.getByRole('button',{name:'Garnitures',exact:true})).toHaveAttribute('aria-pressed','true');
- await choices.getByRole('button',{name:'Pâte',exact:true}).tap();
+// Round 114: Preparation has no "Pâte / Garnitures" tabs; the toppings are a page of their own, under Preparation in
+ // "Votre fournée", and the dough's page is where it was.
+ await expect(choices).toHaveCount(0);
+ await navigate(page,'Garnitures');
+ await expect(page.locator('section[data-direct-step]:visible')).toHaveCount(0);
+ await navigate(page,'Préparation');
  await expect(current).toHaveAttribute('data-guide-title',stepLabel);
  expect(await page.evaluate(()=>Object.fromEntries(Object.entries(localStorage).filter(([key])=>key.startsWith('bh_guide_done_v2:')&&!key.endsWith(':view'))))).toEqual(progress);
  await expect.poll(async()=>bread?(await stored(page))?.sandwichParty?.qtys?.['baguette-jambon-beurre']:Object.values((await stored(page))?.pizzaParty?.qtys||{}).reduce((sum,n)=>sum+n,0)).toBe(2);
@@ -416,34 +417,32 @@ for(const bread of [true,false])test(`late ${bread?'bread fillings':'pizza toppi
  if(bread)await expect(page.getByRole('button',{name:'Un sandwich prêt',exact:true})).toBeVisible();
  // A late preparation detour must return to the active cooking queue or assembly view.
  await page.getByRole('button',{name:/^(?:Préparer les garnitures|Revoir la préparation des garnitures)$/}).tap();
- await expect(choices.getByRole('button',{name:'Garnitures',exact:true})).toHaveAttribute('aria-pressed','true');
+ await expect(page.locator('.bh-navigator-current')).toContainText('Garnitures');
  await expect.poll(async()=>(await stored(page))?.navigation?.prepReturnToService).toBe('fillings');
  if(!bread){
   // The standard bar (round 20): back to the shopping list.
   await page.getByRole('button',{name:'Retour aux courses',exact:true}).filter({visible:true}).last().tap();
-  await page.getByRole('button',{name:'Préparation →',exact:true}).tap();
-  await expect(choices.getByRole('button',{name:'Garnitures',exact:true})).toHaveAttribute('aria-pressed','true');
+  await navigate(page,'Garnitures');
  }
  await page.getByRole('button',{name:bread?'Revenir à l’assemblage →':'Retour à Cuisson & service →',exact:true}).tap();
  await expect(page.locator('.bh-navigator-current')).toContainText('Cuisson & service');
  if(bread)await expect(page.getByRole('button',{name:'Un sandwich prêt',exact:true})).toBeVisible();
  else await expect(page.getByRole('button',{name:'Guide de cuisson',exact:true}).filter({visible:true})).toBeVisible();
  await navigate(page,'Préparation');
- await choices.getByRole('button',{name:'Pâte',exact:true}).tap();
  await expect(current).toHaveAttribute('data-guide-title',stepLabel);
  expect(await page.evaluate(()=>Object.fromEntries(Object.entries(localStorage).filter(([key])=>key.startsWith('bh_guide_done_v2:')&&!key.endsWith(':view'))))).toEqual(progress);
  await noOverflow(page);
  // The recommended forward path must include dough and baking, not jump
  // directly from shopping through toppings to serving.
  await navigate(page,'Liste de courses');
- await page.getByRole('button',{name:'Préparation →',exact:true}).tap();
- await expect(choices.getByRole('button',{name:'Pâte',exact:true})).toHaveAttribute('aria-pressed','true');
+ await page.locator('[data-shopping-next]:visible').tap(); // round 114: it names the step it opens
+ await expect(page.locator('section[data-direct-step]:visible')).toHaveCount(1);
  // Round 78: "Suivante ›" walks every step to the last, whose way on is "Cuisson & service →"; the fillings' own
  // preparation is the Garnitures tab of Preparation (the last step no longer leads to it).
- for(let i=0;i<20&&!(await page.locator('[data-direct-oven]:visible').count());i++)await nextStep.tap();
- await expect(page.locator('[data-direct-oven]')).toHaveAccessibleName('Cuisson & service →');
- await choices.getByRole('button',{name:'Garnitures',exact:true}).tap();
- await expect(choices.getByRole('button',{name:'Garnitures',exact:true})).toHaveAttribute('aria-pressed','true');
+ for(let i=0;i<20&&!(await page.locator('[data-direct-oven]:visible').count());i++)await toNext(page);
+ await expect(page.locator('[data-direct-oven]')).toHaveAccessibleName(/^Étape suivante\u00a0: Préchauffer/);
+ await navigate(page,'Garnitures');
+ await expect(page.locator('.bh-navigator-current')).toContainText('Garnitures');
  // Pizza: the standard bar's forward action (round 20), back to Cuisson & service.
  await page.getByRole('button',{name:bread?'Cuisson & service →':/^(Retour à )?Cuisson & service →$/,exact:!bread||undefined}).filter({visible:true}).last().tap();
  await expect(page.locator('.bh-navigator-current')).toContainText('Cuisson & service');
@@ -881,7 +880,7 @@ test.describe('guided piadina with cooking time set in planning',()=>{
   for(let i=0;i<6;i++){
    // Round 82: the griddle heats 5 min before cooking (the same quarter hour): one page, each action with its own control.
    // Round 114: once done, a step's control moves above the bar: the next one still to do is looked for again.
-   for(let k=0;k<4;k++){const box=page.locator('[data-step-done]:visible:not([data-done-place="undo"]) input').first();if(!await box.count())break;await box.check();await page.waitForTimeout(250);}
+   for(let k=0;k<4;k++){const box=page.locator('[data-step-done]:visible:not([data-done-place="undo"]) input').first();if(!await box.count())break;await box.click();await page.waitForTimeout(250);}
    if(!(await page.locator('.bh-direct-bar [data-step-next]').count()))break;
    await nextStep(page);
   }

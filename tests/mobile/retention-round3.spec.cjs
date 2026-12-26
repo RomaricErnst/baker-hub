@@ -130,8 +130,9 @@ test.describe('Maya, zero ticks',()=>{
   await page.getByRole('navigation',{name:'Your bake',exact:true}).getByRole('button').filter({has:page.getByText('Preparation',{exact:true})}).tap();
   // Round 113 (A4): Preparation reopens on the page last read (the first take-out); the rest of the balls is the step after
   // it, the last of Preparation.
-  await page.getByRole('button',{name:/^Next step: Take the rest of the balls out/}).filter({visible:true}).tap();
-  await expect(page.getByRole('button',{name:/^Next step: Preheat/})).toBeVisible();
+  // Round 114: the first take-out, unticked, still has "Step done" in the bar: the next page is in "All steps".
+  await nextStep(page);
+  await expect(page.locator('[data-direct-title]:visible')).toHaveText('Take the rest of the balls out');
   expect((await stored(page)).mixExecution).toBeUndefined();
   // Round 110 (2.2): her one answer about the mix ("as planned") is the only record; the clock recorded nothing.
   {const ex=(await stored(page)).execution;expect(ex?.method).toBe('none');expect(ex?.stated).toBeFalsy();}
@@ -171,7 +172,7 @@ test.describe('Maya, zero ticks',()=>{
   const fridge=page.locator('section[data-guide-title="Shaped dough into the fridge"]');
   for(let i=0;i<8&&!await fridge.isVisible().catch(()=>false);i++){await nextStep(page);await page.waitForTimeout(250);}
   // Round 82: the shaping and the fridge are one page (one kitchen visit); the fridge's own named control.
-  await fridge.getByRole('checkbox',{name:'Balls in the fridge',exact:true}).click();
+  await page.getByRole('checkbox',{name:'Balls in the fridge',exact:true}).click();
   // 20 Nov 2026 round 6 (owner's decision D2): ticking a later step no longer ticks the mix, the rise and the
   // shaping ("says I folded when I didn't"); nothing is recorded for them.
   await expect(fridge).toHaveAttribute('data-guide-done','true');

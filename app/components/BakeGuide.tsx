@@ -872,8 +872,8 @@ function StepCard({
         </div>}
         {lateAsk !== null && !done && at !== undefined && onDoneAt && <div ref={askBox}><LateDoneChoice fr={fr} plannedAt={at} tappedAt={lateAsk} finishLeadMs={finishLeadH !== undefined ? Math.round(finishLeadH * 3600000) : undefined} onPlanned={() => { setLateAsk(null); onDone(); }} onAt={t => { setLateAsk(null); onDoneAt(t); }} onNotYet={onNotYet}/></div>}
         <SaidHeadingCtx.Provider value={direct?.saidHeading ?? null}><StepFooterCtx.Provider value={footer}><AskSlotCtx.Provider value={setAskSpec}>{children}</AskSlotCtx.Provider></StepFooterCtx.Provider></SaidHeadingCtx.Provider>
-        {direct?.control?.place === 'early' && !preview && !planPreview && !done && !lateHere && (action ?? !passive) && part !== 'wait' && lateAsk === null && !earlyAsk &&
-          <StepDone place="early" now={false} done={false} words={doneLabel ? doneLabel.todo : fr ? 'Étape faite' : 'Step done'} fr={fr} onTap={tap} data={{ 'data-step-done': '', 'data-step-done-plain': 'true', 'data-action-done': doneLabel ? title : undefined }}/>}
+        {direct?.control?.place === 'early' && !preview && !planPreview && !lateHere && (action ?? !passive) && part !== 'wait' && lateAsk === null && !earlyAsk &&
+          <StepDone place="early" now={false} done={done} words={doneLabel ? (done ? doneLabel.done : doneLabel.todo) : done ? (fr ? 'Terminé' : 'Done') : (fr ? 'Étape faite' : 'Step done')} fr={fr} onTap={tap} data={{ 'data-step-done': '', 'data-step-done-plain': 'true', 'data-action-done': doneLabel ? title : undefined }}/>}
         {direct?.after}
         {chips.length > 0 && <div data-step-footer role="group" aria-label={fr ? 'En savoir plus sur cette étape' : 'More about this step'} style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 16 }}>
           {chips.map(c => <QuietChip key={c.kind} data={c.kind} on={footerPanel === c.kind} label={c.label} name={c.name} onTap={() => setFooterPanel(p => p === c.kind ? null : c.kind)} />)}
@@ -2510,7 +2510,7 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
   const foldKey = (id: string) => -1 - foldTicks.findIndex(f => f.id === id);
   /** Round 114: the page's completion controls. The first action not done whose time has come has the bar's button; the
    *  last one done has the bar's "Done · Undo"; one still ahead is ticked at the end of its step, when nothing before it
-   *  is still to come. Nothing waits for any of them. */
+   *  is still to come; so is a page's other action. Nothing waits for any of them. */
   const pageControls = ((): Map<number, NonNullable<DirectInfo['control']>> => {
     const out = new Map<number, NonNullable<DirectInfo['control']>>();
     if (!readPage || guidePreview) return out;
@@ -2532,6 +2532,9 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
       if (due || phase === 'cooking' && before && near) out.set(open.n, { place: 'done', host: doneHost, now: open.at === 0 || readStep === directDue && duePageNow || phase === 'cooking' && due });
       else if (before && near) out.set(open.n, { place: 'early' });
     }
+    // A page of several actions (shape, then the fridge): each of the others keeps its own quiet line, so a later one can be
+    // ticked without the first ("says I shaped when I didn't", D2), and an earlier one undone.
+    for (const a of acts) if (a !== open && a !== last && (a.done || a.at - now <= EARLY_REACH_MS)) out.set(a.n, { place: 'early' });
     return out;
   })();
   const controlFor = (n: number) => pageControls.get(n);

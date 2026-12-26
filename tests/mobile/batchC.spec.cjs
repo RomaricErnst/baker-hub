@@ -64,6 +64,7 @@ for(const [lang,locale] of [['en','en-GB'],['fr','fr-FR']]) test.describe(`batch
     await text.evaluate(el=>el.scrollIntoView({block:'center'}));await shot(page,'105-oven-line',lang);
     await noOverflow(page);
     // One tap opens the existing choices in place; one tap sets the oven.
+    await page.evaluate(()=>window.dispatchEvent(new Event('touchmove'))); // the reader's first scroll (a scripted one is undone by usePageTop until then)
     await change.tap();
     await expect(page.locator('[data-usual-oven-option="home_oven_standard"]')).toHaveAttribute('aria-pressed','true');
     await shot(page,'105-oven-choices',lang);

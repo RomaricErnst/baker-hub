@@ -189,7 +189,7 @@ test.describe('two bakes',()=>{
   await page.waitForTimeout(500);
   await openStepTitled(page,nextAction);
   // Round 82: on a page of several actions the control is named by its action (« Façonnage fait », « Pâtons au frigo »).
-  await page.locator('[data-step-done]:visible input').click();
+  await page.locator('[data-step-done]:visible:not([data-done-place="undo"]) input').first().click();
   // Round 50 (4): more than 30 minutes early the tick asks once.
   { const yes=bulk.locator('[data-early-tick-yes]'); if(await yes.count())await yes.click(); }
   await expect(bulk).toHaveAttribute('data-guide-done','true');
