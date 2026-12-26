@@ -255,10 +255,10 @@ function InfoCard({
       background: th.bg,
     }}>
       <div style={{ display: 'flex', gap: '8px', alignItems: 'center', marginBottom: '4px' }}>
-        <span style={{ fontSize: '15px' }}>{icon}</span>
-        <span style={{ fontSize: '13px', fontWeight: 600, color: th.titleColor }}>{title}</span>
+        {icon && <span style={{ fontSize: '15px' }}>{icon}</span>}
+        <span style={{ fontSize: '14px', fontWeight: 600, color: th.titleColor }}>{title}</span>
       </div>
-      <div style={{ fontSize: '12px', color: th.bodyColor, lineHeight: 1.6, paddingLeft: '24px' }}>
+      <div style={{ fontSize: '14px', color: th.bodyColor, lineHeight: 1.5, paddingLeft: icon ? '24px' : 0 }}>
         {body}
       </div>
     </div>

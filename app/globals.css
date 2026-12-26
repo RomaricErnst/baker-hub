@@ -1001,6 +1001,8 @@ details.bh-fold > summary:focus-visible { outline: 2px solid var(--terra); outli
 .bh-step-cta-words { min-width:0; display:flex; flex-direction:column; align-items:center; line-height:1.25; }
 .bh-step-cta-name { max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .bh-step-cta-line { font-size:14px; font-weight:400; white-space:nowrap; }
+/* A name too long for a narrow phone takes a second line; it is never cut. */
+@media (max-width:360px) { .bh-step-cta-name { white-space:normal; text-align:center; text-wrap:balance; } }
 .bh-done-host:empty, .bh-undo-host:empty { display:none; }
 .bh-done-host:not(:empty) ~ button, .bh-done-host:not(:empty) ~ span { display:none !important; }
 .bh-undo-host { grid-column:1/-1; display:flex; justify-content:flex-end; margin:-8px 0 -4px; }

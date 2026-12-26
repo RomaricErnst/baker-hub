@@ -16,6 +16,7 @@ test('the bar names long steps by their short name; the rest pass through', () =
   assert.equal(barStepTitle('Autolyse, then mixing'), 'Autolyse');
   assert.equal(barStepTitle('Autolyse puis pétrissage'), 'Autolyse');
   assert.equal(barStepTitle('Take the dough out of the fridge'), 'Dough out');
+  assert.equal(barStepTitle('Take starter out of the fridge'), 'Starter out'); // round 114: the guide's own title
   assert.equal(barStepTitle('Preheat the oven'), 'Preheat');
   assert.equal(barStepTitle('Préchauffer le four'), 'Préchauffer');
   for (const t of ['Start Dough', 'Sortir les pâtons', 'Shape the loaf', 'Fold 1', 'Let the dough rise']) assert.equal(barStepTitle(t), t);
