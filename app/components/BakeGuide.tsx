@@ -56,6 +56,8 @@ import { onTimeMs } from '../utils/remainingPlan';
 import { ovenTopWord } from '../utils/ovenWords';
 import { buildBakeLine, lineDay, type LineRow, type LineGap, type LineSpellKind } from '../utils/bakeLine';
 import FitLine from './FitLine';
+import Chevron from './Chevron';
+import { stepPhoto } from '../utils/stepPhotos';
 import { MIX_ADD_ID } from '../lib/localJournal';
 import { directNeighbours, directStatus as directStatusOf, foldHost, foldStillDue as foldStillDueAt, nextOutstanding, buildPages, pageIndex, pageSteps, pageTitle, actionDoneLabel, foldDoneLabel, readyBeforeLead, isFridgeIn, type DirectStatus, type DirectStep, type DirectLine, type GuidePage, type PageItem } from '../utils/directGuide';
 import { Rail, Dot, Part, GUTTER } from './BakeLine';
@@ -230,26 +232,52 @@ const D = {
 // ── Section sub-component ────────────────────────────
 /** Round 82: a heading a page of several steps says once ("What to do" over its first part only). */
 const SaidHeadingCtx = createContext<string | null>(null);
+/** Round 114: the headings the layout now says by itself: kept for screen readers only. */
+const QUIET_HEADINGS: ReadonlySet<string> = new Set(['What to do', 'Que faire', 'Use now', 'À incorporer']);
 function Section({ icon, title, children }: {
   icon: string | null; title: string; children: React.ReactNode;
 }) {
   const said = useContext(SaidHeadingCtx);
+  const quiet = QUIET_HEADINGS.has(title);
   // Round 84: a trimmed list can be empty; its heading goes with it.
   if (isValidElement(children) && children.type === Bullets && !((children.props as { items: unknown[] }).items ?? []).filter(Boolean).length) return null;
   return (
     <div style={{ marginTop: '16px' }}>
-      <div hidden={said === title} style={{
+      <div hidden={said === title} className={quiet ? 'bh-visually-hidden' : undefined} style={quiet ? { display: said === title ? 'none' : undefined } : {
         fontSize: '18px', fontWeight: 600, color: D.char,
         fontFamily: 'var(--font-ui)', marginBottom: '8px',
         display: said === title ? 'none' : 'flex', alignItems: 'center', gap: '4px',
       }}>
         {icon && <span>{icon}</span>}{title}
       </div>
-      <div style={{ fontSize: '15px', color: D.ash, lineHeight: 1.6, fontFamily: 'var(--font-ui)' }}>
+      <div className="bh-guide-text" style={{ color: D.char, fontFamily: 'var(--font-ui)' }}>
         {children}
       </div>
     </div>
   );
+}
+
+/** Round 114: only what is weighed, timed or heated is bold in an instruction, each kept on one line. */
+const FIGURE_RE = /((?:≈\s?)?\d[\d.,\u00a0\u202f]*(?:\s?[¼½¾⅛⅓⅔⅜⅝⅞])?(?:\s?[–-]\s?\d[\d.,]*)?[\s\u00a0\u202f]?(?:kg|g|ml|cl|oz|lb|fl oz|min|h|°C|°F|cm|mm|inches|in|tsp|tbsp)(?![\wÀ-ÿ])(?:[\s\u00a0]\d{1,2}(?![\d:h]))?|\d{1,2}(?::\d{2})?(?:am|pm)|\d{1,2}h\d{2})/g;
+export function figures(text: string): React.ReactNode {
+  const parts = text.split(FIGURE_RE);
+  return parts.length < 2 ? text : parts.map((part, i) => i % 2 ? <strong key={i} style={{ whiteSpace: 'nowrap' }}>{part}</strong> : part);
+}
+const sentence = (text: string) => { const v = text.trim(); return !v ? '' : v[0].toUpperCase() + v.slice(1) + (/[.!?:…)]$/.test(v) ? '' : '.'); };
+
+/** Round 114: what goes into the bowl, as large figures in two columns: the amount, its name, one line of detail. */
+export interface AmountRow { key: string; value: string; name: string; detail?: React.ReactNode; wide?: boolean }
+export function Amounts({ rows }: { rows: AmountRow[] }) {
+  return <dl className="bh-amounts" data-step-amounts>{rows.map(given => {
+    // "258 g (≈ 2 cups)": the volume is the detail line.
+    const vol = /^(.*?) \((.*)\)$/.exec(given.value);
+    const row = vol ? { ...given, value: vol[1], detail: <>{vol[2]}{given.detail && <> · {given.detail}</>}</> } : given;
+    const m = /^([≈\s\d.,\u00a0\u202f¼½¾⅛⅓⅔⅜⅝⅞–-]+)(\D.*)?$/.exec(row.value);
+    return <div key={row.key} data-amount={row.key} data-wide={row.wide || undefined}>
+      <dd className="bh-amount">{m ? <>{m[1].trim()}{m[2] && <span className="bh-amount-unit">{'\u00a0'}{m[2].trim()}</span>}</> : row.value}</dd>
+      <dt>{row.name}</dt>
+      {row.detail && <dd className="bh-amount-detail">{row.detail}</dd>}
+    </div>; })}</dl>;
 }
 
 // ── Bullet list ──────────────────────────────────────
@@ -305,7 +333,7 @@ const StepFooterCtx = createContext<StepFooter | null>(null);
 /** A quiet outlined chip, 44 px, aria-pressed; on: cream fill and a brown border (round 41's view chips). */
 export function QuietChip({ on, label, name, onTap, data }: { on: boolean; label: string; name?: string; onTap: () => void; data?: string }) {
   return <button type="button" data-footer-chip={data} aria-pressed={on} aria-label={name} onClick={onTap}
-    style={{ minHeight: 44, minWidth: 44, padding: '0 14px', borderRadius: 20, border: on ? '1.5px solid var(--terra)' : '1px solid var(--border)', background: on ? 'var(--cream)' : 'transparent', color: 'var(--char)', font: 'inherit', fontSize: 15, fontWeight: on ? 600 : 500, whiteSpace: 'nowrap', cursor: 'pointer' }}>{label}</button>;
+    className="bh-act" data-on={on || undefined}>{label}<Chevron up={on}/></button>;
 }
 /** Round 63 (item 9): under the starter's readiness signs, three plain choices. Ready only says to go on as planned (the
  *  step is never ticked for the baker); Still rising and Already falling open the existing Adjust timing. */
@@ -390,15 +418,13 @@ function Steps({ items }: { items: StepItem[] }) {
   }
   // Round 84: no "Why" chip. A reason is a clause of the line it explains (its note); a note that was not a reason is gone.
   return (<>
-    <ol style={{ margin: 0, padding: 0, listStyle: 'none', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+    <ol className="bh-guide-steps bh-guide-text">
       {items.map((item, i) => (
-        <li key={i} style={{ display: 'flex', gap: '8px', alignItems: 'flex-start' }}>
-          <span style={{
-            minWidth: '18px', color: D.char, flexShrink: 0,
-          }}>{i + 1}.</span>
+        <li key={i}>
+          <span className="bh-guide-n">{i + 1}</span>
           <span>
-            <strong style={{ color: D.char }}>{item.bold}</strong>
-            {item.note && <span style={{ color: D.smoke }}>{' — '}{item.note}</span>}
+            {figures(item.note ? sentence(item.bold) : item.bold)}
+            {item.note && <span className="bh-guide-note"> {figures(sentence(item.note))}</span>}
             {/* Round 68 (05): a decision step leads with its question, each answer under it. */}
             {item.ask?.map(([q, a], k) => <span key={k} data-step-ask-line style={{ display: 'block', marginTop: k ? 4 : 2, color: D.char }}><span style={{ fontWeight: 600 }}>{q}</span> {a}</span>)}
           </span>
@@ -456,6 +482,8 @@ const PrepLineCtx = createContext<Map<number, PrepLineInfo> | null>(null);
  *  "Ahead", "Done", else no word) with "All steps ›" beside it, the title, its day and time, the step's own content, then
  *  the way back to the due step when reading another and one green line naming the next outstanding timed action. */
 interface DirectInfo { status: DirectStatus; onAllSteps: (opener: HTMLElement) => void; after?: ReactNode;
+  /** Round 114: the page's photo (its first action's, or the fold's). */
+  photo?: string | null;
   /** Round 82: a page of several steps (one kitchen visit). `head`: this card opens the page and names it (the page's
    *  title, its first action's time and the actions' length); false: a later part of the page (no head). Absent: the
    *  card is the page, as before. */
@@ -575,9 +603,11 @@ export function LateDoneChoice({fr,plannedAt,tappedAt,onPlanned,onAt,finishLeadM
 
 // ── Step card ────────────────────────────────────────
 function StepCard({
-  number, displayNumber = number, icon, title, prefAsk, mixUnanswered = false, previewStart = false, onStartNow, exactTime = false, time, duration, open, done, overview = false, onToggle, onDone, children, divRef, final = false, completeLabel, batchCompletion = false, preview = false, onReturnCurrent, onPrevious, onNext, hidden = false, stepPhase = 'preparation', after, previousLabel, nextLabel, passive = false, overviewNote, noteClosedOnly = false, mark, anchor = false, action, held = false, finishLeadH, started = false, lateMixAfterH, doneAt, doneStated = false, doneReplacesTime = false, onDoneTimeChange, until, onDoneAt, onNotYet, folded = false, lateQuestion, direct, wait = false, quick = false,
+  number, displayNumber = number, icon, title, prefAsk, mixUnanswered = false, previewStart = false, onStartNow, exactTime = false, time, duration, open, done, overview = false, onToggle, onDone, children, divRef, final = false, completeLabel, batchCompletion = false, preview = false, onReturnCurrent, onPrevious, onNext, hidden = false, stepPhase = 'preparation', after, previousLabel, nextLabel, passive = false, overviewNote, noteClosedOnly = false, mark, anchor = false, action, held = false, finishLeadH, started = false, lateMixAfterH, doneAt, doneStated = false, doneReplacesTime = false, onDoneTimeChange, until, onDoneAt, onNotYet, folded = false, lateQuestion, direct, wait = false, quick = false, photo,
 }: {
   number: number; displayNumber?: number; icon: React.ReactNode; title: string; overview?: boolean; totalSteps?: number;
+  /** Round 114: the step's photo (`stepPhoto`), shown by the page it opens. */
+  photo?: string | null;
   externalProgress?: boolean; hidden?: boolean; stepPhase?: 'preparation' | 'cooking'; previousLabel?: string; nextLabel?: string;
   time?: Date; duration?: number | null; accent?: string; passive?: boolean; overviewNote?: React.ReactNode;
   /** The overview note repeats what the open step lists (the fold times): shown on the collapsed row only (round 42, 1). */
@@ -712,7 +742,7 @@ function StepCard({
   const doneLabel = direct?.doneLabel;
   const titleId = direct && headInfo !== false ? `bh-step-title-${number}` : direct && part ? `bh-step-part-${number}` : undefined;
   return (
-    <section ref={divRef} data-guide-step={number} data-guide-phase={stepPhase} data-guide-title={title} data-guide-done={done ? 'true' : undefined} data-mix-unanswered={mixUnanswered ? '' : undefined} data-guide-anchor={anchor ? 'true' : undefined} data-guide-action={(action ?? !passive) ? 'true' : undefined} data-guide-wait={wait ? 'true' : undefined} data-guide-end={handsEnd} data-guide-exact={exactTime ? 'true' : undefined} data-guide-mark={overview ? mark : undefined} hidden={hidden} tabIndex={-1} aria-label={direct ? undefined : `${title} · ${fr ? 'Étape' : 'Step'} ${displayNumber}`} aria-labelledby={titleId} data-direct-step={direct && headInfo !== false ? 'true' : undefined} data-direct-part={direct && part ? part : undefined} style={{ display: !hidden && (open || (overview && !direct)) ? undefined : 'none', background: D.warm, borderRadius: 0,
+    <section ref={divRef} data-guide-step={number} data-guide-phase={stepPhase} data-guide-title={title} data-guide-photo={photo ?? undefined} data-guide-done={done ? 'true' : undefined} data-mix-unanswered={mixUnanswered ? '' : undefined} data-guide-anchor={anchor ? 'true' : undefined} data-guide-action={(action ?? !passive) ? 'true' : undefined} data-guide-wait={wait ? 'true' : undefined} data-guide-end={handsEnd} data-guide-exact={exactTime ? 'true' : undefined} data-guide-mark={overview ? mark : undefined} hidden={hidden} tabIndex={-1} aria-label={direct ? undefined : `${title} · ${fr ? 'Étape' : 'Step'} ${displayNumber}`} aria-labelledby={titleId} data-direct-step={direct && headInfo !== false ? 'true' : undefined} data-direct-part={direct && part ? part : undefined} style={{ display: !hidden && (open || (overview && !direct)) ? undefined : 'none', background: D.warm, borderRadius: 0,
       // Longhands only: the bottom border changes with the overview, and a shorthand beside it makes React warn.
       borderTop: 'none', borderLeft: 'none', borderRight: 'none', borderBottom: overview && !line && !direct ? `1px solid ${D.border}` : 'none', scrollMarginTop: 140 }}>
       {line?.day && <div data-line-day style={{ display: 'flex', alignItems: 'stretch' }}>
@@ -733,16 +763,17 @@ function StepCard({
       {/* Round 78: the direct guide's page head: the status word and "All steps ›" on one line, then the title (display
           serif, the page's heading for this step) and its day and time. No step number. */}
       {direct ? (open ? <>{headInfo !== false && <div data-direct-head>
+        {direct.photo && <StepPhoto src={direct.photo}/>}
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, minHeight: 44 }}>
           <span data-prep-status={direct.status ?? 'plain'} data-prep-state={direct.status === 'preview' ? 'preview' : 'live'} data-prep-started={started && !done ? '' : undefined} style={{ fontSize: 15, fontWeight: 700, color: D.terra, whiteSpace: 'nowrap' }}>{started && !done && direct.status !== 'preview' ? (fr ? 'Commencé' : 'Started') : directStatusWord(direct.status, fr)}</span>
           <button type="button" data-all-steps aria-haspopup="dialog" onClick={event => direct.onAllSteps(event.currentTarget)} style={{ minHeight: 44, padding: '10px 0', border: 0, background: 'transparent', font: 'inherit', fontSize: 15, color: D.terra, textDecoration: 'underline', textUnderlineOffset: 3, cursor: 'pointer', whiteSpace: 'nowrap' }}>{fr ? 'Toutes les étapes ›' : 'All steps ›'}</button>
         </div>
-        <h2 id={`bh-step-title-${number}`} data-direct-title tabIndex={-1} className="bh-direct-title" style={{ margin: '2px 0 4px', fontFamily: 'var(--font-display, Georgia, serif)', fontSize: 28, fontWeight: 700, lineHeight: 1.15, letterSpacing: '-.015em', color: D.char }}>{headInfo ? headInfo.title : title}</h2>
+        <h2 id={`bh-step-title-${number}`} data-direct-title tabIndex={-1} className="bh-direct-title bh-page-title" style={{ margin: '2px 0 4px' }}>{headInfo ? headInfo.title : title}</h2>
         {/* Round 82: a page of several steps says its first action's time and the actions' length ("Thu 10:30pm · 15 min"). */}
-        {headInfo ? headInfo.time && <p data-direct-when style={{ margin: '0 0 14px', fontSize: 15, fontWeight: 700, color: D.terra }}>
+        {headInfo ? headInfo.time && <p data-direct-when style={{ margin: '0 0 14px', fontSize: 15, color: D.ash }}>
           {headInfo.exact ? formatTime(headInfo.time, locale) : formatPlanTime(headInfo.time, locale)}{headInfo.duration ? ` · ${headInfo.exact ? formatDuration(headInfo.duration, fr ? 'fr' : 'en') : formatPlanDuration(headInfo.duration, fr ? 'fr' : 'en')}` : ''}{earlyHead && headAt !== undefined && <span data-not-yet>{` · ${notYetIn(headAt, clockNow(), locale)}`}</span>}
         </p>
-        : time && <p data-direct-when style={{ margin: '0 0 14px', fontSize: 15, fontWeight: 700, color: D.terra }}>
+        : time && <p data-direct-when style={{ margin: '0 0 14px', fontSize: 15, color: D.ash }}>
           {/* Round 110 (2.1): a mix the baker timed shows ONE time, the one they gave: when it was finished ("Sat · Done at
               8:35am"). It read "Sat 8:00am · 30 min" over "Done · 7:55–8:35am" beside a plan line's 8:30. */}
           {done && doneAt && doneStated && finishLeadH ? <span data-done-one-time style={{ color: D.sage }}>{[formatPlanTime(time, locale).replace(/\s*\S+$/, ''), `${fr ? 'Terminé à' : 'Done at'} ${formatClock(new Date(doneAt + Math.round(finishLeadH * 3600000)), locale)}`].filter(Boolean).join(' · ')}</span> : <>
@@ -860,6 +891,11 @@ function StepCard({
       </>}
     </section>
   );
+}
+
+/** Round 114: a page's photo across the screen. The room is kept before it loads (no shift); decorative (the title names it). */
+function StepPhoto({ src }: { src: string }) {
+  return <div className="bh-photo bh-step-photo" data-step-photo><img key={src} src={src} alt="" decoding="async" /></div>;
 }
 
 /** Round 46 (B, D5): the bar's forward button: its full label when it fits ("Next step: Start Dough ↓"), else the short
@@ -1877,7 +1913,7 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
     if (enriched || recipe?.waterTemp == null || bgMainWater == null) return null;
     const guide = waterGuideLine({waterGrams:bgMainWater,targetTemp:recipe.waterTemp,kitchenTemp,fridgeTemp,source:waterSource,measuredWaterTemp,waterMethod,idealWaterTemp:recipe.thermal?.idealWaterTemp,directIceSupported:mixerType==='spiral',locale:l,units:u});
     if (!guide.help) return <div data-guide-water style={{fontSize:14,color:D.ash,marginTop:-4,marginBottom:6}}><span data-water-temp>{guide.text}</span></div>;
-    return <div data-guide-water style={{fontSize:14,color:D.ash,marginTop:-4,marginBottom:6}}><span data-water-temp>{guide.text}</span> · <details data-water-help style={{display:'inline'}}><summary style={helpSummary}>{l==='fr'?'comment l’obtenir ▾':'how to get it ▾'}</summary><div style={{padding:'4px 0 8px'}}><WaterPreparation readOnly
+    return <div data-guide-water style={{fontSize:14,color:D.ash,marginTop:-4,marginBottom:6}}><span data-water-temp>{guide.text}</span> · <details data-water-help style={{display:'inline'}}><summary style={helpSummary}>{l==='fr'?'comment l’obtenir':'how to get it'}</summary><div style={{padding:'4px 0 8px'}}><WaterPreparation readOnly
             waterGrams={bgMainWater} targetTemp={recipe.waterTemp} kitchenTemp={kitchenTemp}
             fridgeTemp={fridgeTemp} locale={l} units={u} source={waterSource} onSourceChange={onWaterSourceChange} measuredWaterTemp={measuredWaterTemp} onMeasuredWaterTempChange={onMeasuredWaterTempChange} waterMethod={waterMethod} onWaterMethodChange={onWaterMethodChange} spiralIceConfirmed={spiralIceConfirmed} onSpiralIceConfirmedChange={onSpiralIceConfirmedChange} targetDoughTemp={recipe.thermal?.targetDoughTemp} achievedDoughTempC={recipe.thermal?.doughTempC} waterWasClamped={recipe.thermal?.waterWasClamped} idealWaterTemp={recipe.thermal?.idealWaterTemp} directIceSupported={mixerType === 'spiral' && recipe.oil === 0 && recipe.sugar === 0 && !['brioche','pain_mie','pain_viennois'].includes(styleKey)} /></div></details></div>;
   })();
@@ -1895,7 +1931,7 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
     if (!spoon && !small) return null;
     const tip = small && bgMainWater != null ? commercialDilution(grams, iceInMix ? mixSplit!.water : bgMainWater, SCALE_HELP_BELOW_G) : null; // round 113 (p6, F3): up to the dose the help is shown for (0.5 g only: "or the method below" had none)
     const kg = (g:number) => g >= 10 ? Math.round(g) : Math.round(g*10)/10;
-    return <div data-guide-yeast style={{fontSize:14,color:D.ash,marginTop:-4,marginBottom:6}}>{spoon && <span>{spoon}</span>}{spoon && small && ' · '}{small && <details data-yeast-help style={{display:'inline'}}><summary style={helpSummary}>{l==='fr'?'comment la peser ▾':'how to weigh it ▾'}</summary><p>{scaleHelpText(rootT('recipeOutput.precisionScaleBody',{amount:formatYeastDose(grams,l)}),!!tip)}</p>{tip && <p>{rootT('recipeOutput.dilutionBody',{yeastG:DILUTION_BASE_YEAST_G,waterG:tip.waterG*DILUTION_BASE_YEAST_G,solutionG:kg(tip.solutionG),waterInSolutionG:kg(tip.waterInSolutionGrams),remainingWaterG:kg(tip.remainingWaterGrams ?? 0)})}</p>}</details>}</div>;
+    return <div data-guide-yeast style={{fontSize:14,color:D.ash,marginTop:-4,marginBottom:6}}>{spoon && <span>{spoon}</span>}{spoon && small && ' · '}{small && <details data-yeast-help style={{display:'inline'}}><summary style={helpSummary}>{l==='fr'?'comment la peser':'how to weigh it'}</summary><p>{scaleHelpText(rootT('recipeOutput.precisionScaleBody',{amount:formatYeastDose(grams,l)}),!!tip)}</p>{tip && <p>{rootT('recipeOutput.dilutionBody',{yeastG:DILUTION_BASE_YEAST_G,waterG:tip.waterG*DILUTION_BASE_YEAST_G,solutionG:kg(tip.solutionG),waterInSolutionG:kg(tip.waterInSolutionGrams),remainingWaterG:kg(tip.remainingWaterGrams ?? 0)})}</p>}</details>}</div>;
   };
   // Final rise: the poke test in plain words, and the preheat as a time that leads to the next section.
   // Round 52 (P2, Edinburgh): one time to start checking, not "every 15–20 min" across a 5 h rest: from the preheat or an
@@ -2293,6 +2329,9 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
   const pageActions = (key: number) => pageByKey.get(key)?.actions ?? [];
   const pageAt = (key: number) => { const f = foldOfPage(key); if (f) return f.at; const a = pageActions(key); return a.length ? timeOfStep(a[0]) : timeOfStep(key); };
   const pageTitleOf = (key: number) => { const f = foldOfPage(key); if (f) return f.title; const a = pageActions(key); return a.length ? pageTitle(a.map(titleOfStep), l === 'fr', barStepTitle) : titleOfStep(key); };
+  // Round 114: a page's photo is its first action's; a fold page's shows the fold.
+  const photoFacts = { styleKey, mixer: mixerType, oven: ovenType, items: numItems };
+  const pagePhoto = (key: number): string | null => foldOfPage(key) ? stepPhoto('fold', photoFacts) : stepRefs.current[pageActions(key)[0] ?? key]?.dataset.guidePhoto ?? null;
   // Home names each bake under way by this guide's own step and time (18 Nov 2026 retention round 3: rows
   // named plan labels, in another language, for steps already ticked). Kept with the bake's ticks.
   // Round 94: each step carries the title of the page that shows it (`page`, what a tap from home opens), and the fold
@@ -2300,7 +2339,7 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
   // guide knows the folds; the other guide keeps the folds already saved.
   // Round 101 (4): no snapshot of a plan the baker has not accepted (choices edited, recipe not updated).
   const planSnapshot = progressScope && !planUnaccepted && loadedProgressKey === progressKey && stepTimesCtx
-    ? JSON.stringify({ locale: l, mixClosesAt: mixClosesAt(schedule.availabilityActions), steps: clockSteps().map(step => ({ ...step, title: stepRefs.current[step.step]?.dataset.guideTitle ?? '', page: pageTitleOf(pageKeyOf(step.step) || step.step) })),
+    ? JSON.stringify({ locale: l, mixClosesAt: mixClosesAt(schedule.availabilityActions), steps: clockSteps().map(step => ({ ...step, title: stepRefs.current[step.step]?.dataset.guideTitle ?? '', page: pageTitleOf(pageKeyOf(step.step) || step.step), ...((photo => photo ? { photo } : {})(pagePhoto(pageKeyOf(step.step) || step.step))) })),
       ...(phase === 'preparation' ? { folds: [...guidePages.flatMap(p => { const f = p.fold ? foldOfPage(p.key) : null; return f ? [{ id: f.id, at: f.at, title: f.title }] : []; }),
         // Round 110 (1.8): the starter-and-salt moment after an early tick, read by Home as a hands-on moment of its own.
         ...(mixAdd ? [{ id: MIX_ADD_ID, at: mixAdd.at, title: mixAdd.title, until: mixAdd.end }] : [])] } : {}) }) : null;
@@ -2475,7 +2514,7 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
   /** Round 82: the rise's readiness sign, on the page of the action that ends it ("Before shaping: Risen by about half…"). */
   const readyBefore = (s: number): ReactNode => {
     if (!readPage || readPage.fold || !readPage.ready.length || readPage.actions[0] !== s) return undefined;
-    return <div data-ready-before><p style={{ margin: '0 0 12px', fontSize: 15, lineHeight: 1.5, color: D.char }}><strong>{readyBeforeLead(titleOfStep(s), l === 'fr')}</strong>{riseReadyText}</p>{confNote('warm') ?? confNote('cool')}</div>;
+    return <div data-ready-before><p style={{ margin: '0 0 12px', fontSize: 17, lineHeight: 1.4, color: D.char }}><strong>{readyBeforeLead(titleOfStep(s), l === 'fr')}</strong>{riseReadyText}</p>{confNote('warm') ?? confNote('cool')}</div>;
   };
   /** Round 82: when step `s` was done as the guide records it (a tap within 15 minutes of the plan: the plan's time). */
   const recordedClock = (s: number) => { const planned = timeOfStep(s), ticked = tickedAt[String(planned)];
@@ -2485,16 +2524,17 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
     if (!directOn || !shownInList) return undefined;
     const onAllSteps = (opener: HTMLElement) => { setSheetOpener(opener); setSheetOpen(true); };
     if (!readPage || !readSteps.includes(s)) return { status: directStatus(pageKeyOf(s) || s), onAllSteps };
+    const photo = pagePhoto(readStep);
     const status = directStatus(readStep);
     const last = readSteps[readSteps.length - 1];
     const after = s === last ? directAfter(readStep) : undefined;
     // A fold page: the rise's card, named by its fold.
-    if (readPage.fold) return { status, onAllSteps, after, head: { title: pageTitleOf(readStep), time: new Date(pageAt(readStep)), exact: batchTimes } };
-    if (!compoundPage) return { status, onAllSteps, after, before: readyBefore(s) };
+    if (readPage.fold) return { status, onAllSteps, after, photo, head: { title: pageTitleOf(readStep), time: new Date(pageAt(readStep)), exact: batchTimes } };
+    if (!compoundPage) return { status, onAllSteps, after, photo, before: readyBefore(s) };
     const acts = readPage.actions;
     const span = acts.length ? (Math.max(...acts.map(n => Number(stepRefs.current[n]?.dataset.guideEnd) || timeOfStep(n))) - timeOfStep(acts[0])) / 3600000 : 0;
     const isAction = acts.includes(s);
-    return { status, onAllSteps, after, before: readyBefore(s), footer: pageFooter, chips: s === last,
+    return { status, onAllSteps, after, photo, before: readyBefore(s), footer: pageFooter, chips: s === last,
       head: s === readSteps[0] ? { title: pageTitleOf(readStep), time: acts.length ? new Date(timeOfStep(acts[0])) : undefined, duration: span > 0 ? span : null } : false,
       part: isAction ? 'action' : 'wait', saidHeading: s !== readSteps[0] ? t('sectionTitles.whatToDo') : undefined,
       // Named controls only where the page holds several actions (a mix with the rise's set-up keeps "Step done"). The time
@@ -2595,7 +2635,10 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
    *  "ready" sentence) moves to the page of the action that ends it, the bake; its set-up stays on the shaping's page. */
   const proofSplit = directOn && !proofTakesOut && !isRye && !bakesFromFridge && !shapedOutAtPreheat;
   const proofReadyItems: StepItem[] = !proofSplit ? [] : breadProtocol ? profileSteps(breadProtocol.proof[l]) : [finalRisePoke, ...readyEarly];
-  const proofReady = proofReadyItems.length > 0 ? <div data-ready-before data-proof-ready><p style={{ margin: '0 0 6px', fontSize: 15, fontWeight: 700, color: D.char }}>{hasPoachStep ? (l === 'fr' ? 'Avant de pocher\u00a0:' : 'Before poaching:') : l === 'fr' ? 'Avant d’enfourner\u00a0:' : 'Before baking:'}</p><Steps items={proofReadyItems} /></div> : null;
+  /** Round 114: what ready balls look like, small beside the sign they are judged by (several balls in the photo). */
+  const ballsReadyPhoto = !isBread && !panGuide && stepPhoto('fridgeBalls', photoFacts) ? <img data-balls-ready className="bh-ready-photo" src="/step-photos/balls-ready-v1.webp" loading="lazy" decoding="async" width={132} height={132}
+    alt={l === 'fr' ? 'Pâtons prêts : larges, lisses et bombés, presque collés.' : 'Balls ready to use: wide, smooth and domed, almost touching.'}/> : null;
+  const proofReady = proofReadyItems.length > 0 ? <div data-ready-before data-proof-ready><p style={{ margin: '0 0 6px', fontSize: 15, fontWeight: 700, color: D.char }}>{hasPoachStep ? (l === 'fr' ? 'Avant de pocher\u00a0:' : 'Before poaching:') : l === 'fr' ? 'Avant d’enfourner\u00a0:' : 'Before baking:'}</p><Steps items={proofReadyItems} />{ballsReadyPhoto}</div> : null;
   let stepNum = 0;
   let lastStep = 0;
   let cookingStepNumber = 0;
@@ -2736,7 +2779,7 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
       {progressControl}
       {active && phase === 'preparation' && countSlot && countText && createPortal(countText, countSlot)}
       {!progressTarget&&<button type="button" onClick={() => setCurrentStep(0)} style={{minHeight:44,padding:'8px 16px',border:`1px solid ${D.border}`,borderRadius:10,background:D.warm}}>{overviewLabel}</button>}
-      <StepCard number={n()} {...sc(true)} icon={<IconMix />} title={t('stepTitles.mixDough')} time={displayedMixTime} duration={displayedMixDuration} overviewNote={mixingOverviewNote}>
+      <StepCard photo={stepPhoto('mix', photoFacts)} number={n()} {...sc(true)} icon={<IconMix />} title={t('stepTitles.mixDough')} time={displayedMixTime} duration={displayedMixDuration} overviewNote={mixingOverviewNote}>
         {serialMixNote}
         <Section icon="" title={l === 'fr' ? 'À incorporer' : 'Use now'}>
           {batch && Object.entries(batch.portion).filter(([,grams]) => grams > 0).map(([key,grams]) => <p key={key}>{({flour:l === 'fr' ? 'Farine' : 'Flour',water:l === 'fr' ? 'Eau' : 'Water',salt:l === 'fr' ? 'Sel' : 'Salt',oil:l === 'fr' ? 'Huile' : 'Oil',sugar:l === 'fr' ? 'Sucre' : 'Sugar'} as Record<string,string>)[key] ?? key} · {key === 'salt' ? displaySaltWeight(grams,u,l) : displayWeight(grams,u,l)}</p>)}
@@ -2750,7 +2793,7 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
       <StepCard number={n()} {...sc()} icon={<IconDivide />} title={numItems===1?(l==='fr'?'Abaisser la pâte':'Roll out the dough'):(l === 'fr' ? 'Diviser et abaisser' : 'Divide and roll')} time={schedule.rollStart ?? schedule.divideBallTime ?? undefined} duration={(schedule.divisionMinutes ?? 10) / 60}>
         <Steps items={profileSteps(numItems===1 && breadProtocol.singleShape ? [breadProtocol.singleShape[l]] : breadProtocol.shaping[l])} />
       </StepCard>
-<StepCard number={n()} {...sc(false, 'cooking')} quick icon={<IconPreheat />} title={l === 'fr' ? 'Chauffer la poêle' : 'Heat the griddle'} time={schedule.preheatStart}>
+<StepCard photo={stepPhoto('preheat', photoFacts)} number={n()} {...sc(false, 'cooking')} quick icon={<IconPreheat />} title={l === 'fr' ? 'Chauffer la poêle' : 'Heat the griddle'} time={schedule.preheatStart}>
         {lastTimeLine}
         <Steps items={profileSteps(breadProtocol.preheat[l])} />
       </StepCard>
@@ -2812,28 +2855,22 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
 
       {/* ── STEP: Make Poolish / Biga ───────────────── */}
       {hasPref && prefStartTime && (
-        <StepCard number={n()} {...sc(false,'preparation',true)} icon={<IconPreferment />}
+        <StepCard photo={stepPhoto(isPoolish ? 'poolish' : 'biga', photoFacts)} number={n()} {...sc(false,'preparation',true)} icon={<IconPreferment />}
           title={isPoolish ? t('stepTitles.makePoolish') : t('stepTitles.makeBiga')}
           time={prefStartTime} accent={D.gold}>
 
           {recipe?.preferment && (() => {
             const { prefFlour, prefWater, prefYeastGrams } = recipe.preferment!;
             const prefSpoon = measure === 'noScale' && prefYeastGrams > 0 ? noScaleYeastSpoon(prefYeastGrams, recipe.preferment!.prefYeastType ?? 'instant') : '';
-            const parts = [
-              // Round 52 (3, Nantes): with a blend, the preferment's flour is named (the first flour: "258 g Caputo Pizzeria").
-              // Round 52 (A): the strongest flour first, topped up from the next ("200 g Caputo Manitoba Oro + 58 g Caputo Pizzeria").
-              recipe.flourParts && recipe.flourParts.length > 1
-                ? prefermentFlourByPart(recipe).map((g, i) => ({ g, part: recipe.flourParts![i] })).filter(x => x.g > 0).sort((x, y) => y.g - x.g)
-                    .map(x => `${withCups(Math.round(x.g),'flour')} ${flourProductName(l === 'fr' ? x.part.nameFr : x.part.name, l)}`).join(' + ')
-                : `${withCups(Math.round(prefFlour),'flour')} ${l === 'fr' ? 'de farine' : 'flour'}`,
-              `${withCups(Math.round(prefWater),'water')} ${l === 'fr' ? 'd’eau' : 'water'}`,
-              prefYeastGrams > 0 ? `${formatPrefermentDose(prefYeastGrams,l)}${prefSpoon ? ` (${prefSpoon})` : ''} ${l === 'fr' ? 'de levure' : 'yeast'}` : null,
-            ].filter(Boolean).join(' · ');
-            return (
-              <div style={{ fontFamily: 'var(--font-ui)', fontSize: '12px', color: D.smoke, marginBottom: '8px' }}>
-                {parts}
-              </div>
-            );
+            // Round 52 (A): each flour that goes in, named, the strongest first. Round 114: as amounts, like the mix.
+            const blend = recipe.flourParts && recipe.flourParts.length > 1
+              ? prefermentFlourByPart(recipe).map((g, i) => ({ g, part: recipe.flourParts![i] })).filter(x => x.g > 0).sort((x, y) => y.g - x.g) : null;
+            return <Amounts rows={[
+              ...(blend ? blend.map((x, i) => ({ key: `flour${i}`, value: withCups(Math.round(x.g),'flour'), name: flourProductName(l === 'fr' ? x.part.nameFr : x.part.name, l) }))
+                : [{ key: 'flour', value: withCups(Math.round(prefFlour),'flour'), name: l === 'fr' ? 'Farine' : 'Flour' }]),
+              { key: 'water', value: withCups(Math.round(prefWater),'water'), name: l === 'fr' ? 'Eau' : 'Water' },
+              ...(prefYeastGrams > 0 ? [{ key: 'yeast', value: formatPrefermentDose(prefYeastGrams,l), name: l === 'fr' ? 'Levure' : 'Yeast', detail: prefSpoon || null }] : []),
+            ]}/>;
           })()}
 
         <Section icon="" title={t('sectionTitles.whatToDo')}>
@@ -2855,7 +2892,7 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
             ]} />
           </Section>
 
-          <p style={{fontSize:15,lineHeight:1.5}}><strong>{l==='fr'?'Prêt quand : ':'Ready when: '}</strong>{isPoolish ? (l==='fr'?'La surface est bulleuse et commence à s’aplanir après la levée.':'The surface is bubbly and beginning to flatten after rising.') : (l==='fr'?'La biga a gonflé ; un morceau ouvert montre des alvéoles à l’intérieur.':'The biga has expanded; a broken-open piece shows aeration inside.')}</p>
+          <p style={{fontSize:17,lineHeight:1.4}}><strong>{l==='fr'?'Prêt quand : ':'Ready when: '}</strong>{isPoolish ? (l==='fr'?'La surface est bulleuse et commence à s’aplanir après la levée.':'The surface is bubbly and beginning to flatten after rising.') : (l==='fr'?'La biga a gonflé ; un morceau ouvert montre des alvéoles à l’intérieur.':'The biga has expanded; a broken-open piece shows aeration inside.')}</p>
           {/* Round 84 (D5, owner): the photo stays (its caption repeated "Ready when"), with the preferment guide one link away and
               the approved collapse answer one tap away (GUIDE_FAQ.poolish/biga, never shown before this round). */}
           <StepExtras visuals={<StepVisual kind={isPoolish ? 'poolish' : 'biga'} locale={l} caption={false} />}
@@ -2897,7 +2934,7 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
         // Round 107: this bake's take-out while the other bake's plan already has the jar on the counter.
         const outFor = event.kind === 'fridge_out' && !(event as { jar?: boolean }).jar ? jarOut?.find(span => +event.time > span.from && +event.time <= span.until) : undefined;
         const title = feeding ? starterFeedLabelFor(event, starterEvents ?? [], l === 'fr')! : event.kind === 'fridge_in' ? (l === 'fr' ? 'Réfrigérer le levain' : 'Refrigerate your starter') : (l === 'fr' ? 'Sortir le levain du réfrigérateur' : 'Take starter out of the fridge');
-        return <StepCard key={`${event.kind}-${index}`} number={n()} {...sc(false,'preparation',false,feeding?event:undefined)} icon={<IconStarter />} title={title} time={starterStepShownTime(event)} accent="#6A7FA8">
+        return <StepCard key={`${event.kind}-${index}`} photo={feeding ? stepPhoto('feed', photoFacts) : null} number={n()} {...sc(false,'preparation',false,feeding?event:undefined)} icon={<IconStarter />} title={title} time={starterStepShownTime(event)} accent="#6A7FA8">
           {/* Round 53: a feed done at another time that moved nothing else says once that the mix stays. */}
           {record?.mixKept !== undefined && <p data-mix-stays style={{ margin: '0 0 8px', fontSize: 15, color: D.char }}>{l === 'fr' ? `Pétrissage toujours à ${formatPlanClock(new Date(record.mixKept), _fmtLocale)}` : `Mix stays at ${formatPlanClock(new Date(record.mixKept), _fmtLocale)}`}</p>}
           <Section icon="" title={t('sectionTitles.whatToDo')}>
@@ -2927,7 +2964,7 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
       {isSourdough && !starterEvents?.length && feedTime && (
         <>
           {/* Feed 1 */}
-          <StepCard
+          <StepCard photo={stepPhoto('feed', photoFacts)}
             number={n()} {...sc()} icon={<IconStarter />}
             title={l === 'fr' ? (usingPeak2 ? 'Rafraîchir le levain — premier rafraîchi' : 'Rafraîchir le levain') : (usingPeak2 ? 'Feed your starter — first feed' : 'Feed your starter')}
             time={feedTime}
@@ -3031,7 +3068,7 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
 
           {/* Feed 2 — Peak 2 scenario only */}
           {usingPeak2 && feed2Time && (
-            <StepCard
+            <StepCard photo={stepPhoto('feed', photoFacts)}
               number={n()} {...sc()} icon={<IconStarter />}
               title={l === 'fr' ? 'Rafraîchir le levain — deuxième rafraîchi' : 'Feed your starter — second feed'}
               time={feed2Time}
@@ -3102,7 +3139,7 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
       )}
 
       {/* ── STEP: Mix Dough ─────────────────────────── */}
-      <StepCard number={n()} {...sc(true)} icon={<IconMix />} title={showAutolyseStart?(simpleMode?(l==='fr'?'Mélangez farine et eau, repos 30 min':'Mix flour and water, rest 30 min'):(l==='fr'?'Autolyse puis pétrissage':'Autolyse, then mixing')):t('stepTitles.mixDough')}
+      <StepCard photo={stepPhoto(showAutolyseStart ? 'autolyse' : 'mix', photoFacts)} number={n()} {...sc(true)} icon={<IconMix />} title={showAutolyseStart?(simpleMode?(l==='fr'?'Mélangez farine et eau, repos 30 min':'Mix flour and water, rest 30 min'):(l==='fr'?'Autolyse puis pétrissage':'Autolyse, then mixing')):t('stepTitles.mixDough')}
         time={showAutolyseStart?(autolyseAction?.at??new Date(+displayedMixTime-(preMixAutolyse+2*(schedule.mixingBatches??1))*60000)):displayedMixTime} duration={showAutolyseStart?autolyseCardHours:displayedMixDuration} exactTime={batchTimes&&!showAutolyseStart} overviewNote={preMixAutolyse?<span>{recipe?.sourdough?(l==='fr'?'Levain et sel à ':'Starter and salt at '):(l==='fr'?'Levure et sel à ':'Yeast and salt at ')}{formatPlanTime(displayedMixTime,_fmtLocale)}</span>:mixingOverviewNote} accent={D.ash}>
 
         {serialMixNote}
@@ -3172,7 +3209,10 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
           return <Section icon="" title={title}>
           <div data-batch-amounts={table ? 'table' : 'list'} style={{overflowX:'auto'}}>
           {table && <div style={{display:'flex',justifyContent:'space-between',gap:12,fontSize:13,color:D.smoke}}><span>{l === 'fr' ? 'Pétrissée' : 'Batch'}</span><span style={{display:'flex',gap:8}}>{portions.map((_,i) => <span key={i} style={cell}>{i + 1}</span>)}</span></div>}
-          {rows.map(row => <Fragment key={row.key}><div style={{display:'flex',justifyContent:'space-between',gap:12}}><span>{row.label}</span>{table ? <span style={{display:'flex',gap:8}}>{row.values.map((v,i) => <strong key={i} style={cell}>{v}</strong>)}</span> : <span style={{textAlign:'right'}}><strong>{row.values[0]}</strong>{row.sub && <span data-use-now-vol style={{display:'block',fontSize:13,color:D.smoke}}>{row.sub}</span>}</span>}</div>{(row.key==='water' || row.key==='water1') && waterHelp}{row.key==='yeast' && yeastHelp(row.grams, !row.sub && !noScale)}</Fragment>)}
+          {!table ? <Amounts rows={rows.map(row => { const help = row.key==='water' ? waterHelp : row.key==='yeast' ? yeastHelp(row.grams, !row.sub && !noScale) : null;
+            return { key: row.key, value: row.values[0], name: row.label, wide: row.key === 'water' && iceInMix,
+              detail: row.sub || help ? <>{row.sub && <span data-use-now-vol style={{display:'block'}}>{row.sub}</span>}{help}</> : null }; })}/>
+          : rows.map(row => <Fragment key={row.key}><div style={{display:'flex',justifyContent:'space-between',gap:12}}><span>{row.label}</span><span style={{display:'flex',gap:8}}>{row.values.map((v,i) => <strong key={i} style={cell}>{v}</strong>)}</span></div>{row.key==='water1' && waterHelp}{row.key==='yeast' && yeastHelp(row.grams, !row.sub && !noScale)}</Fragment>)}
           </div>
           {recipe && largeManualDough(recipe.totalDough, mixerType, batch.count, mixerCapacityG) && <p data-large-dough-note>{l === 'fr'
             ? 'Trop pour votre saladier ? Pétrissez-la en deux moitiés, l’une après l’autre.'
@@ -3183,7 +3223,7 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
         })()}
 
         {/* Round 84 (D5, owner): one visible sign for the poolish at mixing. The biga has no sourced sign yet (flagged). */}
-        {isPoolish && <p data-pref-ready style={{ margin: '8px 0 0', fontSize: 15, lineHeight: 1.5, color: D.char }}><strong>{l === 'fr' ? 'Avant d’ajouter le poolish\u00a0:' : 'Before adding the poolish:'}</strong>{l === 'fr' ? ' de petites bulles sur toute sa surface.' : ' small bubbles across its surface.'}</p>}
+        {isPoolish && <p data-pref-ready style={{ margin: '8px 0 0', fontSize: 17, lineHeight: 1.4, color: D.char }}><strong>{l === 'fr' ? 'Avant d’ajouter le poolish\u00a0:' : 'Before adding the poolish:'}</strong>{l === 'fr' ? ' de petites bulles sur toute sa surface.' : ' small bubbles across its surface.'}</p>}
         <Section icon="" title={t('sectionTitles.whatToDo')}>
           <Steps items={enriched ? [
             {bold:measure==='noScale'?(l==='fr'?'Mesurez tous les ingrédients indiqués.':'Measure all the listed ingredients.'):(l==='fr'?'Pesez tous les ingrédients indiqués.':'Weigh all the listed ingredients.'),note:(recipe?.enrichment?.eggs ?? 0) > 0 ? (l==='fr'?'Pesez les œufs sans coquille.':'Weigh eggs without shells.') : ''},
@@ -3199,9 +3239,9 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
             ...(oil>0?[{bold:l==='fr'?'Ajoutez l’huile mesurée en dernier et pétrissez jusqu’à absorption.':'Add the measured oil last and mix until absorbed.',note:''}]:[]),
           ]}/>
         </Section>
-        <p style={{fontSize:15,lineHeight:1.5,margin:'16px 0'}}><strong>{l==='fr'?'Prêt quand : ':'Ready when: '}</strong>{mixerType==='no_knead'?(l==='fr'?'Il ne reste aucune farine sèche ; couvrez et poursuivez le repos prévu.':'No dry flour remains; cover and continue the planned rest.'):styleKey==='pain_seigle'?(l==='fr'?'La pâte est homogène, sans farine sèche ; elle peut rester collante.':'Evenly combined, without dry flour; it may stay sticky.'):styleKey==='pain_au_seigle'?(l==='fr'?'La pâte est homogène et souple ; le seigle la garde un peu collante et elle se déchire plus vite qu’une pâte de blé.':'Even and supple; the rye keeps it a little sticky and it tears sooner than an all-wheat dough.'):(l==='fr'?'La pâte est lisse, à peine collante, et s’étire sans se déchirer.':'Smooth, slightly tacky, and it stretches without tearing.')}</p>
+        <p style={{fontSize:17,lineHeight:1.4,margin:'16px 0'}}><strong>{l==='fr'?'Prêt quand : ':'Ready when: '}</strong>{mixerType==='no_knead'?(l==='fr'?'Il ne reste aucune farine sèche ; couvrez et poursuivez le repos prévu.':'No dry flour remains; cover and continue the planned rest.'):styleKey==='pain_seigle'?(l==='fr'?'La pâte est homogène, sans farine sèche ; elle peut rester collante.':'Evenly combined, without dry flour; it may stay sticky.'):styleKey==='pain_au_seigle'?(l==='fr'?'La pâte est homogène et souple ; le seigle la garde un peu collante et elle se déchire plus vite qu’une pâte de blé.':'Even and supple; the rye keeps it a little sticky and it tears sooner than an all-wheat dough.'):(l==='fr'?'La pâte est lisse, à peine collante, et s’étire sans se déchirer.':'Smooth, slightly tacky, and it stretches without tearing.')}</p>
         {/* Round 84: "weigh each flour" only when more than one flour goes in here (one may be all in the biga). */}
-        {recipe?.blendProfile?.displayName?.includes(' + ') && (recipe.flourParts ?? []).filter((part, i) => !(recipe.preferment && prefermentFlourByPart(recipe)[i] >= part.grams - 0.5)).length > 1 && <p style={{fontSize:15,lineHeight:1.5}}>{l === 'fr'
+        {recipe?.blendProfile?.displayName?.includes(' + ') && (recipe.flourParts ?? []).filter((part, i) => !(recipe.preferment && prefermentFlourByPart(recipe)[i] >= part.grams - 0.5)).length > 1 && <p style={{fontSize:17,lineHeight:1.4}}>{l === 'fr'
           ? (measure === 'noScale' ? 'Mesurez chaque farine selon les quantités indiquées et mélangez-les pour bien les répartir.' : 'Pesez chaque farine selon les quantités indiquées et mélangez-les pour bien les répartir.')
           : (measure === 'noScale' ? 'Measure each flour according to the listed amounts, then mix them to distribute evenly.' : 'Weigh each flour according to the listed amounts, then mix them to distribute evenly.')}</p>}
 
@@ -3282,9 +3322,9 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
           return <div data-fold-ticks style={{margin:'-4px 0 12px'}}>
             {/* Round 110 (2.8): a fold page after the first says how to fold, then its cue, as sentences (it showed the cue alone, a
                 lowercase fragment: "dough should feel more cohesive and resist tearing"). The first fold page carries the rise's own how-to. */}
-            {foldCue(f.id) && <p data-fold-cue style={{margin:'0 0 10px',fontSize:15,lineHeight:1.5,color:D.char}}>{readFold.first ? foldCue(f.id) : [(t.raw('bulk.set1') as { note: string }).note, foldCue(f.id)!].map(x => { const v = usEnglish(x.trim(), l); return v.charAt(0).toUpperCase() + v.slice(1) + (/[.!?]$/.test(v) ? '' : '.'); }).join(' ')}</p>}
+            {foldCue(f.id) && <p data-fold-cue className="bh-guide-text" style={{margin:'0 0 10px',color:D.char}}>{readFold.first ? foldCue(f.id) : [(t.raw('bulk.set1') as { note: string }).note, foldCue(f.id)!].map(x => { const v = usEnglish(x.trim(), l); return v.charAt(0).toUpperCase() + v.slice(1) + (/[.!?]$/.test(v) ? '' : '.'); }).join(' ')}</p>}
             {/* Round 104: a fold forgotten (more than 15 minutes late, the rise still under way) gets one line. */}
-            {!done && !guidePreview && riseUnderWay && clockNow() - f.at > RECORDED_ON_PLAN_MS && foldActions.some(x => x.id === f.id) && <p data-fold-late style={{margin:'0 0 10px',fontSize:15,lineHeight:1.5,color:D.ash}}>{l === 'fr' ? 'Sautez-le, ou faites-le maintenant.' : 'Skip it, or do it now.'}</p>}
+            {!done && !guidePreview && riseUnderWay && clockNow() - f.at > RECORDED_ON_PLAN_MS && foldActions.some(x => x.id === f.id) && <p data-fold-late style={{margin:'0 0 10px',fontSize:17,lineHeight:1.4,color:D.ash}}>{l === 'fr' ? 'Sautez-le, ou faites-le maintenant.' : 'Skip it, or do it now.'}</p>}
             {!guidePreview && <label data-fold-tick={f.id} data-fold-done={done || undefined} className="bh-step-done" style={{display:'inline-flex',alignItems:'center',gap:10,fontSize:15,fontWeight:600,minHeight:44,padding:'0 14px',border:`1.5px solid ${done ? D.sage : D.border}`,borderRadius:12,background:'var(--card, #fff)',color:D.char,cursor:'pointer',scrollMarginTop:140}}>
               <input type="checkbox" checked={done} onChange={() => toggleFold(f.id)} style={{width:22,height:22,margin:0,accentColor:D.terra}}/>
               {done ? label.done : label.todo}
@@ -3330,7 +3370,7 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
         </Section>
 
         {/* Round 82: with fold pages the readiness sign moves to the page of the action that ends the rise. */}
-        {!riseReadyMoved && <><p style={{fontSize:15,lineHeight:1.5}}>{/* Round 26 (H6): the short room-temperature rise before the fridge is judged by what it looks like now
+        {!riseReadyMoved && <><p style={{fontSize:17,lineHeight:1.4}}>{/* Round 26 (H6): the short room-temperature rise before the fridge is judged by what it looks like now
           ("Smooth; it rises in the fridge" was shown on the room-temperature rise). */}
           {riseReadyCue}</p>
         {confNote('warm') ?? confNote('cool')}</>}
@@ -3419,7 +3459,7 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
 
       {/* ── STEP: Divide & Shape (bread) / Divide & Ball (pizza) ── */}
       {schedule.divideBallTime && (
-        <StepCard number={n()} {...sc()} icon={<IconDivide />}
+        <StepCard photo={stepPhoto('shape', photoFacts)} number={n()} {...sc()} icon={<IconDivide />}
           title={panGuide ? panGuide.title[l] : trayShapeTitle(styleKey, numItems, l === 'fr') ?? (styleKey === 'greek_pita' ? (l === 'fr' ? 'Diviser et bouler' : 'Divide and round') : isBread ? (numItems===1 ? (l==='fr'?`Façonner ${breadNoun}`:(styleKey === 'brioche' ? 'Shape the brioche' : 'Shape the loaf')) : t('stepTitles.divideShape')) : bulkExit && +schedule.divideBallTime - +bulkExit <= 5 * 60000 ? (l === 'fr' ? 'Sortir la pâte et façonner les pâtons' : 'Take the dough out and shape the balls') /* round 55 (Bangkok): named by its take-out (A5) */ : t('stepTitles.divideBall'))}
           time={schedule.divideBallTime} duration={divideMin / 60} accent="#8A6A4A">
           {styleKey === 'focaccia' && recipe?.totalDough ? (() => { const tray = focacciaTray(recipe.totalDough / Math.max(1, numItems), recipe.oil ?? 0, l === 'fr');
@@ -3542,7 +3582,7 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
       {/* ── STEP: Cold Retard 2 (two-phase) ─────────── */}
       {isTwoPhase && schedule.coldRetard2Start && schedule.coldRetard2End &&
         (schedule.coldRetard2End.getTime() - schedule.coldRetard2Start.getTime()) > 0 && (
-        <StepCard number={n()} {...sc()} icon={<IconCold />}
+        <StepCard photo={stepPhoto('fridgeBalls', photoFacts)} number={n()} {...sc()} icon={<IconCold />}
           title={isBread ? t('stepTitles.coldProof') : t('stepTitles.coldRetardBalls')}
           passive action time={schedule.coldRetard2Start}
           duration={(schedule.coldRetard2End.getTime() - schedule.coldRetard2Start.getTime()) / 3600000}
@@ -3631,6 +3671,7 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
               finalRisePreheat,
             ]} />}
           </Section>
+          {!proofSplit && ballsReadyPhoto}
 
           {!breadProtocol && isRye && <StepExtras
             tips={<>
@@ -3722,7 +3763,7 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
           : 'Keep the rounds covered while the pan heats. If a portion springs back, cover it for a few more minutes before continuing.'}]} />
       </StepCard>}
 
-      <StepCard number={n()} {...sc(false, 'cooking')} quick icon={<IconPreheat />} title={breadProtocol?.cooking === 'griddle' ? (l === 'fr' ? 'Chauffer la poêle' : 'Heat the griddle') : ovenBack ? ovenBackTitle(l === 'fr', ovenBack.after, { celsius: leanBake?.tempStaticC, max: !isBread && (ovenType ?? '').startsWith('home_oven') }, u) : t('stepTitles.preheatOven')}
+      <StepCard photo={stepPhoto('preheat', photoFacts)} number={n()} {...sc(false, 'cooking')} quick icon={<IconPreheat />} title={breadProtocol?.cooking === 'griddle' ? (l === 'fr' ? 'Chauffer la poêle' : 'Heat the griddle') : ovenBack ? ovenBackTitle(l === 'fr', ovenBack.after, { celsius: leanBake?.tempStaticC, max: !isBread && (ovenType ?? '').startsWith('home_oven') }, u) : t('stepTitles.preheatOven')}
         overviewNote={preheatReason ?? undefined}
         time={ovenBack ? new Date(ovenBack.at) : schedule.preheatStart} duration={ovenBack ? (+schedule.bakeStart > ovenBack.at ? (+schedule.bakeStart - ovenBack.at) / 3600000 : undefined) : schedule.preheatStart && +schedule.bakeStart > +schedule.preheatStart ? (+schedule.bakeStart - +schedule.preheatStart) / 3600000 : undefined} accent={D.gold}>
         {lastTimeLine}
@@ -3786,7 +3827,7 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
 
         {/* The steps above already say how long to preheat ("Allow 45 min"): no second "Ready when: 30 min at
             full heat" (18 Nov 2026 retention round 3). Without a planned preheat, the plain cue stays. */}
-        {!breadProtocol && !(schedule.preheatStart && +schedule.bakeStart > +schedule.preheatStart) && <p style={{fontSize:15,lineHeight:1.5}}><strong>{l==='fr'?'Prêt quand : ':'Ready when: '}</strong>{l==='fr'?'Le four et la surface de cuisson sont chauds.':'The oven and baking surface are hot.'}</p>}
+        {!breadProtocol && !(schedule.preheatStart && +schedule.bakeStart > +schedule.preheatStart) && <p style={{fontSize:17,lineHeight:1.4}}><strong>{l==='fr'?'Prêt quand : ':'Ready when: '}</strong>{l==='fr'?'Le four et la surface de cuisson sont chauds.':'The oven and baking surface are hot.'}</p>}
 
         {!breadProtocol && <StepExtras
           tips={panGuide || (leanBake && (!leanBake.scored || (ovenType === 'dutch_oven' && isBaguette))) ? null :
@@ -3823,7 +3864,7 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
       </StepCard>}
 
       {/* ── STEP: Bake & Eat ─────────────────────────── */}
-      <StepCard final={!isBread || servedWarm} number={n()} {...sc(false, 'cooking')} icon={<IconBake />} title={breadProtocol?.cooking === 'boil-bake' ? (hasPoachStep ? (l === 'fr' ? 'Cuire les bagels au four' : 'Bake the bagels') : (l === 'fr' ? 'Pocher puis cuire au four' : 'Poach, then bake')) : breadProtocol?.cooking === 'griddle' ? (l === 'fr' ? 'Cuire à la poêle' : 'Cook on the griddle') : isBread ? (l === 'fr' ? `Cuire ${breadNoun}` : `Bake ${breadNoun}`) : (l === 'fr' ? 'Cuire les pizzas' : 'Bake the pizzas')} time={schedule.bakeStart} until={isBread ? undefined : bakeEnd} duration={schedule.activeCookMinutes ? schedule.activeCookMinutes / 60 : undefined} accent="#5A9A50">
+      <StepCard photo={stepPhoto('bake', photoFacts)} final={!isBread || servedWarm} number={n()} {...sc(false, 'cooking')} icon={<IconBake />} title={breadProtocol?.cooking === 'boil-bake' ? (hasPoachStep ? (l === 'fr' ? 'Cuire les bagels au four' : 'Bake the bagels') : (l === 'fr' ? 'Pocher puis cuire au four' : 'Poach, then bake')) : breadProtocol?.cooking === 'griddle' ? (l === 'fr' ? 'Cuire à la poêle' : 'Cook on the griddle') : isBread ? (l === 'fr' ? `Cuire ${breadNoun}` : `Bake ${breadNoun}`) : (l === 'fr' ? 'Cuire les pizzas' : 'Bake the pizzas')} time={schedule.bakeStart} until={isBread ? undefined : bakeEnd} duration={schedule.activeCookMinutes ? schedule.activeCookMinutes / 60 : undefined} accent="#5A9A50">
         {lastTimeLine}
         {/* Round 82: the proof's readiness sign, on the page of the action that ends the proof ("Before baking: …"); the
             bagels' proof ends at their poach, so theirs is on the poach. */}
@@ -3854,7 +3895,7 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
           )}
         </Section>
 
-        {isBread && !breadProtocol && <p style={{fontSize:15,lineHeight:1.5}}><strong>{l==='fr'?'Prêt quand : ':'Ready when: '}</strong>{l==='fr'?'Le pain est cuit à cœur ; posez-le sur la grille de refroidissement.':'The bread is baked through; move it to the cooling rack.'}</p>}
+        {isBread && !breadProtocol && <p style={{fontSize:17,lineHeight:1.4}}><strong>{l==='fr'?'Prêt quand : ':'Ready when: '}</strong>{l==='fr'?'Le pain est cuit à cœur ; posez-le sur la grille de refroidissement.':'The bread is baked through; move it to the cooling rack.'}</p>}
         {!breadProtocol && <StepExtras
           tips={<>
             <Section icon="" title={t('sectionTitles.watchFor')}>
@@ -3933,7 +3974,7 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
           : Date.now() >= +schedule.bakeStart ? null : <button type="button" className="bh-back-action" data-pizza-link onClick={onNavigateToPizzaParty} style={{minHeight:44,marginTop:12,textAlign:'left',paddingLeft:0,paddingRight:0}}><BackLabel text={l === 'fr' ? 'Pas de garnitures prévues ? Choisir des pizzas' : 'No toppings planned? Pick pizzas'}/></button>)}
       </StepCard>
 
-      {isBread && !servedWarm && <StepCard final number={n()} {...sc(false, 'cooking')} icon={<IconBake />} title={breadProtocol?.cooking === 'griddle' ? (l === 'fr' ? 'Garder les pains souples' : 'Keep the breads soft') : (l === 'fr' ? `Laisser refroidir ${breadNoun}` : `Cool ${breadNoun}`)}>
+      {isBread && !servedWarm && <StepCard photo={stepPhoto('cool', photoFacts)} final number={n()} {...sc(false, 'cooking')} icon={<IconBake />} title={breadProtocol?.cooking === 'griddle' ? (l === 'fr' ? 'Garder les pains souples' : 'Keep the breads soft') : (l === 'fr' ? `Laisser refroidir ${breadNoun}` : `Cool ${breadNoun}`)}>
         {breadProtocol ? <Steps items={profileSteps(breadProtocol.cooling[l])} /> : (() => {
           const range = breadCoolingRange(styleKey, pieceWeight, l === 'fr');
           // Round 112 (A2): a loaf up to 1 kg has a low end (thick warm slices) and a clean-slice time.
@@ -3948,7 +3989,7 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
               ? (l === 'fr' ? `Comptez environ ${range} avant de servir : la fougasse se mange tiède.` : `Allow about ${range} before serving: fougasse is best warm.`)
               : clean ? (l === 'fr' ? `Tranches tièdes après 1\u00a0h, plus nettes après ${clean / 60}\u00a0h.` : `Warm slices after 1 h, cleanest after ${clean / 60} h.`)
               : (l === 'fr' ? `Comptez environ ${range} avant de trancher.` : `Allow about ${range} before slicing.`),note:''},
-          ]}/></Section><p style={{marginTop:16,fontSize:15,lineHeight:1.5}}><strong>{l === 'fr' ? 'Prêt quand : ' : 'Ready when: '}</strong>{styleKey === 'pain_seigle' ? (l === 'fr' ? 'Attendez le lendemain pour trancher ; une fois refroidi, emballez-le pour éviter qu’il sèche.' : 'Wait until tomorrow to slice; once cool, wrap it to keep it from drying out.') : isFougasse ? (l === 'fr' ? 'Elle est encore tiède et se détache facilement à la main ; servez-la le jour même.' : 'Still warm and easy to tear by hand; serve it the same day.') : clean ? (l === 'fr' ? 'Pour des tranches nettes, le dessous du pain n’est plus chaud au toucher.' : 'For clean slices, the loaf no longer feels warm underneath.') : (l === 'fr' ? 'Le dessous du pain n’est plus chaud au toucher. Encore chaud ? Vérifiez dans 30 min.' : 'The loaf no longer feels warm underneath. Still warm? Check again in 30 min.')}</p></>;
+          ]}/></Section><p style={{marginTop:16,fontSize:17,lineHeight:1.4}}><strong>{l === 'fr' ? 'Prêt quand : ' : 'Ready when: '}</strong>{styleKey === 'pain_seigle' ? (l === 'fr' ? 'Attendez le lendemain pour trancher ; une fois refroidi, emballez-le pour éviter qu’il sèche.' : 'Wait until tomorrow to slice; once cool, wrap it to keep it from drying out.') : isFougasse ? (l === 'fr' ? 'Elle est encore tiède et se détache facilement à la main ; servez-la le jour même.' : 'Still warm and easy to tear by hand; serve it the same day.') : clean ? (l === 'fr' ? 'Pour des tranches nettes, le dessous du pain n’est plus chaud au toucher.' : 'For clean slices, the loaf no longer feels warm underneath.') : (l === 'fr' ? 'Le dessous du pain n’est plus chaud au toucher. Encore chaud ? Vérifiez dans 30 min.' : 'The loaf no longer feels warm underneath. Still warm? Check again in 30 min.')}</p></>;
         })()}
         {!breadProtocol && <StepExtras tips={null} faqKey="cool" coachStepId="cool" coachTitle={l === 'fr' ? 'Refroidissement' : 'Cooling'} recipeContext={maestroRecipeContext} styleKey={styleKey} kitchenTemp={kitchenTemp} locale={l} ovenType={ovenType} />}
         {fillingsAction}

@@ -29,6 +29,7 @@ import { useBottomNavHeight } from '../hooks/useBottomNavHeight';
 import { pushProfile, pullAndMergeProfile } from '../lib/supabase/profileSync';
 import OpeningChoices from '../components/OpeningChoices';
 import StylePicker, { StylePhotoPreload } from '../components/StylePicker';
+import Chevron from '../components/Chevron';
 import BakeNavigator, {type BakeStepLink} from '../components/BakeNavigator';
 import { bakeHeadline, recipeSummaryLine, bakeCount } from '../utils/bakeHeadline';
 import BakeTypeChooser from '../components/BakeTypeChooser';
@@ -722,19 +723,16 @@ function BakeTitleField({ value, auto, fr, onCommit }: { value: string; auto: st
   const start = () => setDraft(value || auto);
   const commit = () => { const name = (draft ?? '').trim(); onCommit(name && name !== auto ? name : ''); setDraft(null); };
   // The page-title style used across the site (.bh-page-title), so the input matches the heading.
-  const font = { fontFamily: 'var(--font-display, Georgia, serif)', fontSize: 28, fontWeight: 700, lineHeight: 1.15, letterSpacing: '-.015em', color: 'var(--char)' } as const;
+  const font = { fontFamily: 'var(--font-display, Georgia, serif)', fontWeight: 700, letterSpacing: '-.015em', color: 'var(--char)' } as const;
   return <div data-bake-title-field style={{ display: 'flex', alignItems: 'center', gap: 4, minHeight: 44 }}>
     {editing
-      ? <input ref={input} data-bake-title-input aria-label={fr ? 'Nom de la fournée' : 'Bake name'} value={draft} maxLength={100} enterKeyHint="done"
+      ? <input ref={input} data-bake-title-input className="bh-page-title" aria-label={fr ? 'Nom de la fournée' : 'Bake name'} value={draft} maxLength={100} enterKeyHint="done"
           onChange={e => setDraft(e.target.value)} onBlur={commit}
           onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur(); if (e.key === 'Escape') setDraft(null); }}
           style={{ ...font, flex: 1, minWidth: 0, border: 0, borderRadius: 6, padding: '4px 6px', margin: '0 -6px', background: 'var(--warm)' }} />
-      : <h1 className="bh-page-title" data-bake-title onClick={start}
-          style={{ ...font, flex: '0 1 auto', minWidth: 0, margin: 0, padding: '4px 0', borderBottom: '1px dashed var(--border)', cursor: 'text' }}>{value || auto}</h1>}
-    {!editing && <button type="button" data-bake-rename aria-label={fr ? 'Renommer la fournée' : 'Rename this bake'} onClick={start}
-      style={{ width: 44, height: 44, flex: '0 0 44px', display: 'grid', placeItems: 'center', background: 'transparent', border: 0, padding: 0, cursor: 'pointer' }}>
-      <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--terra)" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/></svg>
-    </button>}
+      // Round 114: the title itself renames (no pencil, no dashed line); "Name" in My choices says so in words.
+      : <h1 className="bh-page-title" data-bake-title style={{ margin: 0, minWidth: 0 }}><button type="button" data-bake-rename aria-label={`${value || auto} · ${fr ? 'Renommer la fournée' : 'Rename this bake'}`} onClick={start}
+          style={{ minHeight: 44, padding: 0, border: 0, background: 'transparent', font: 'inherit', letterSpacing: 'inherit', lineHeight: 'inherit', color: 'inherit', textAlign: 'left', cursor: 'text' }}>{value || auto}</button></h1>}
   </div>;
 }
 
@@ -4287,6 +4285,8 @@ export default function Home() {
   useEffect(()=>{ if(destination!=='protocol') setPrepFromRecipe(false); },[destination]);
   // ── Handlers ──────────────────────────────
   const [showProductHome,setShowProductHome]=useState(false);
+  /** The Recipe's bake time once the dough is mixed: the remaining plan's editor, in place. */
+  const [bakeTimeOpen,setBakeTimeOpen]=useState(false);
   // Every bake under way stays on home, whatever the draft holds (18 Nov 2026 retention round 4: a tap on a family
   // card, or rating one bake, hid the others, even after a reload). The rows come from the journal each time home
   // shows; one bake that is the draft keeps the single Resume card (owner's rule B).
@@ -5130,6 +5130,11 @@ export default function Home() {
     rememberGoodPlan();
     if(execution||mixExecution){openSetupStep(tab==='custom'?9:7);return;}
     captureEditReturn();setActiveTab('setup');setReviewMode(true);setSetupOverview(true);scrollToStepTop();
+  }
+  /** The Recipe's quantity: Quantity itself, or (dough made) what can still change, as Edit choices. */
+  function editQuantity() {
+    if(execution||mixExecution){openSetupReview();return;}
+    rememberGoodPlan();captureEditReturn();setReviewMode(true);openSetupStep(2);
   }
   function backToSetupChoices() {
     setSetupOverview(true);setActiveTab('setup');scrollToStepTop();
@@ -7764,6 +7769,30 @@ export default function Home() {
       onChoose={pickYeastType} onClose={() => setYeastSheetOpen(false)} />;
   })() : null;
 
+  // Round 73 (1), below the total since round 114: the three or four decisions behind this bake's numbers, from the
+  // recipe's own calculation (`recipeWhyRows`), its oven and busy-time facts, then the way to About.
+  const whyRecipe=()=>{
+  const r=displayRecipe ?? recipe;
+  if(!r||!styleKey||!eatTime||!schedule||isUnleavened)return recipeGuardLine&&<p data-recipe-guard style={{margin:'2px 0 0',fontSize:14,color:'var(--ash)'}}>{recipeGuardLine}</p>;
+  const hydSum=recommendedHydration(styleKey,ovenType as OvenType,kitchenTemp,humidity,recipeFlourBlend(styleKey,'custom',flourChosen?flourBlend:undefined),mixerType ?? 'hand');
+  const basis=flourChosen?flourWaterBasis(flourBlend,locale):null;
+  const rows=recipeWhyRows({locale,styleKey,ovenType:ovenType??null,hydration:enrichedDirectOnly||r.enrichment||!Number.isFinite(r.hydration)?null:r.hydration,manualHydration:manualHydration!==undefined,recommended:hydSum.total,sum:hydSum,flourMeasured:!!basis?.measured,
+    yeast:r.sourdough&&Number.isFinite(r.sourdough.starterPctMin)?{kind:'levain',pct:levainPlannedPct(r.sourdough),source:starterPctOverride!==undefined?'baker':autoStarterPct!==undefined?'raised':'kitchen'}:r.yeast?{kind:'commercial',amount:r.preferment||!Number.isFinite(r.yeast.convertedGrams)?null:formatYeastDose(r.yeast.convertedGrams,locale)}:null,
+    planH:(+eatTime-+startTime)/3600000,fridgeH:schedule.totalColdHours??0,kitchenC:kitchenTemp,doughC:r.targetDoughTemp ?? r.thermal?.targetDoughTemp ?? null,
+    preferment:r.preferment&&(prefermentType==='poolish'||prefermentType==='biga')&&prefOffsetH>0?{type:prefermentType,pct:prefermentFlourPct ?? prefPctDefault,hours:prefOffsetH,place:prefermentType==='biga'&&!prefGoesInFridge?'cool':prefGoesInFridge?'fridge':'room'}:null,
+    temp:c=>displayTemp(c,units,locale)});
+  return <><details data-why-recipe style={{margin:'-20px 0 0',fontSize:15,color:'var(--ash)'}}>
+    <summary className="bh-chevron" style={{display:'block',lineHeight:'44px',cursor:'pointer',color:'var(--terra)'}}>{fr?'Pourquoi cette recette\u00a0?':'Why this recipe?'}</summary>
+    <dl data-why-rows style={{margin:'14px 0 0',display:'grid',gap:10,lineHeight:1.45}}>
+      {rows.map(row=><div key={row.key} data-why-row={row.key}><dt style={{fontWeight:650,color:'var(--char)'}}>{row.lead}</dt><dd style={{margin:0}}>{row.text}</dd></div>)}
+    </dl>
+    {/* Round 75 (4): where the models rest on fewer sources (the methodology's lower-confidence regimes), one line of
+      advice each, in the panel's own quiet type: no score, no warning. */}
+    {confidenceLines({kitchenC:kitchenTemp,planH:(+eatTime-+startTime)/3600000,fridgeH:schedule.totalColdHours??0,sourdough:!!r.sourdough,poolishInFridge:!!r.preferment&&prefermentType==='poolish'&&prefGoesInFridge},locale).map(line=><p key={line.key} data-why-check={line.key} style={{margin:'10px 0 0'}}>{line.text}</p>)}
+    {recipeGuardLine&&<p data-recipe-guard style={{margin:'10px 0 0'}}>{recipeGuardLine}</p>}
+    <p style={{margin:'10px 0 4px'}}><a data-why-how href={fr?'/fr/how-it-works':'/how-it-works'} onClick={()=>markPageBack()} style={{display:'inline-flex',alignItems:'center',minHeight:44,color:'var(--terra)',textDecoration:'underline',textUnderlineOffset:3}}>{fr?'Comment Baker Hub calcule →':'How Baker Hub calculates →'}</a></p>
+  </details></>;
+  };
   return (
     <YeastChoiceCtx.Provider value={yeastChoice}>
     <div data-navigation-page={visiblePageKey} data-reading={bottomNavCollapsed || undefined} data-keyboard-open={keyboardOpen || undefined} data-mobile-setup={(destination==='organisation'||destination==='batch')&&!recipeGenerated?'true':undefined} style={{ minHeight: '100vh', background: 'var(--warm)' }}>
@@ -8050,53 +8079,24 @@ export default function Home() {
 {/* The Pizzas page opens on its own question; the bake's name and day add nothing to choosing (13 Nov 2026). */}
 {/* The bake's name and summary head the Recipe only: My choices lists the same facts in its rows,
     and Fillings has its own question (14 Nov 2026 audit). */}
-{recipeGenerated && destination==='recipe' && !browsingFillings && <div className="bh-bake-context" style={{padding:'10px 0',borderBottom:'1px solid var(--border)'}}>{(()=>{
+{recipeGenerated && destination==='recipe' && !browsingFillings && <div className="bh-bake-context" style={{padding:'0 0 4px'}}>{styleKey&&ALL_STYLES[styleKey]?.image&&<div className="bh-photo bh-recipe-photo" data-recipe-photo><img src={ALL_STYLES[styleKey].image} alt="" decoding="async"/></div>}{(()=>{
   const title=bakeName || bakeAutoName;
   // The bake title is the page heading wherever the view has none of its own:
   // setup steps, the pizza lists and the pizza shopping list carry their own H1.
   // On the Recipe it is renamed in place.
   void title;
   return <BakeTitleField value={bakeName} auto={bakeAutoName} fr={fr} onCommit={setBakeName}/>;
-})()}<p data-bake-summary style={{margin:'2px 0 8px',fontSize:14,color:'var(--ash)'}}>{(()=>{
-  // One line led by the day: "Sun 22 Nov · 7:00pm · 4 × 260 g Neapolitan" (round 7: the Make Poolish / Bake
-  // card is gone; the plan below carries the times).
+})()}<p data-bake-summary style={{margin:0,display:'flex',flexWrap:'wrap',columnGap:20}}>{(()=>{
+  // Two actions (round 114): the date and time opens the bake time, the quantity opens Quantity. The words are the
+  // summary line's own ("Sun 22 Nov · 7:00pm" and "4 × 260 g"), so the title above never repeats.
   const each=styleKey&&(bakeType==='pizza'||(!bakeName.trim()&&itemWeight>0))?displayWeight(Math.round(itemWeight),units,locale):null;
   const line=recipeSummaryLine(bakeType,styleKey,numItems,eatTime,locale,each,!bakeName.trim());
-  // Round 76 (owner, 18 Dec): the facts are where the baker acts on them: the line opens the choices screen, as "Edit
-  // choices" does, with the title's dashed underline and pencil; its 44 px reach overflows the line (negative margins:
-  // 16 px up into the title row's padding, 8 px down into the 8 px gap under it, and above the pointer's own reach, so a
-  // tap on "Customize" or on this line lands on what it reads). The title's pencil renames; this one edits.
-  return <button type="button" data-summary-edit aria-label={fr?`Modifier mes choix\u00a0: ${line}`:`Edit choices: ${line}`} onClick={openSetupReview}
-    style={{display:'inline',position:'relative',zIndex:1,padding:'16px 0 8px',margin:'-16px 0 -8px',border:0,background:'transparent',font:'inherit',color:'inherit',textAlign:'left',cursor:'pointer'}}>
-    <span style={{textDecorationLine:'underline',textDecorationStyle:'dashed',textDecorationColor:'var(--smoke)',textUnderlineOffset:4}}>{line}</span>
-    <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--terra)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{display:'inline-block',marginLeft:6,verticalAlign:'-2px'}}><path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/></svg>
-  </button>;
+  const cut=eatTime?line.split(' · '):[];
+  const when=cut.length>2?cut.slice(0,2).join(' · '):null,what=when?cut.slice(2).join(' · '):line;
+  return <>{when&&<button type="button" className="bh-act" data-summary-time aria-expanded={recordedMixAt!==undefined?bakeTimeOpen:undefined} aria-label={fr?`Changer l’heure\u00a0: ${when}`:`Change bake time: ${when}`} onClick={()=>{if(recordedMixAt!==undefined)setBakeTimeOpen(open=>!open);else editRecipeTiming();}}>{when}<Chevron up={recordedMixAt!==undefined&&bakeTimeOpen}/></button>}
+  <button type="button" className="bh-act" data-summary-edit aria-label={fr?`Modifier mes choix\u00a0: ${what}`:`Edit choices: ${what}`} onClick={editQuantity}>{what}<Chevron/></button></>;
 })()}</p>
-{/* Round 73 (1): "Why this recipe?" takes the quiet line's place under the summary (the default height stays): the
-    three or four decisions behind this bake's numbers, from the recipe's own calculation (`recipeWhyRows`), then that
-    line's oven and busy-time facts, then the way to About. */}
-{(()=>{
-  const r=displayRecipe ?? recipe;
-  if(!r||!styleKey||!eatTime||!schedule||isUnleavened)return recipeGuardLine&&<p data-recipe-guard style={{margin:'2px 0 0',fontSize:14,color:'var(--ash)'}}>{recipeGuardLine}</p>;
-  const hydSum=recommendedHydration(styleKey,ovenType as OvenType,kitchenTemp,humidity,recipeFlourBlend(styleKey,'custom',flourChosen?flourBlend:undefined),mixerType ?? 'hand');
-  const basis=flourChosen?flourWaterBasis(flourBlend,locale):null;
-  const rows=recipeWhyRows({locale,styleKey,ovenType:ovenType??null,hydration:enrichedDirectOnly||r.enrichment||!Number.isFinite(r.hydration)?null:r.hydration,manualHydration:manualHydration!==undefined,recommended:hydSum.total,sum:hydSum,flourMeasured:!!basis?.measured,
-    yeast:r.sourdough&&Number.isFinite(r.sourdough.starterPctMin)?{kind:'levain',pct:levainPlannedPct(r.sourdough),source:starterPctOverride!==undefined?'baker':autoStarterPct!==undefined?'raised':'kitchen'}:r.yeast?{kind:'commercial',amount:r.preferment||!Number.isFinite(r.yeast.convertedGrams)?null:formatYeastDose(r.yeast.convertedGrams,locale)}:null,
-    planH:(+eatTime-+startTime)/3600000,fridgeH:schedule.totalColdHours??0,kitchenC:kitchenTemp,doughC:r.targetDoughTemp ?? r.thermal?.targetDoughTemp ?? null,
-    preferment:r.preferment&&(prefermentType==='poolish'||prefermentType==='biga')&&prefOffsetH>0?{type:prefermentType,pct:prefermentFlourPct ?? prefPctDefault,hours:prefOffsetH,place:prefermentType==='biga'&&!prefGoesInFridge?'cool':prefGoesInFridge?'fridge':'room'}:null,
-    temp:c=>displayTemp(c,units,locale)});
-  return <><details data-why-recipe style={{margin:'2px 0 0',fontSize:14,color:'var(--ash)'}}>
-    <summary className="bh-chevron" style={{display:'block',lineHeight:'44px',margin:'-12px 0 -11px',cursor:'pointer',color:'var(--terra)'}}>{fr?'Pourquoi cette recette\u00a0?':'Why this recipe?'}</summary>
-    <dl data-why-rows style={{margin:'14px 0 0',display:'grid',gap:10,lineHeight:1.45}}>
-      {rows.map(row=><div key={row.key} data-why-row={row.key}><dt style={{fontWeight:650,color:'var(--char)'}}>{row.lead}</dt><dd style={{margin:0}}>{row.text}</dd></div>)}
-    </dl>
-    {/* Round 75 (4): where the models rest on fewer sources (the methodology's lower-confidence regimes), one line of
-      advice each, in the panel's own quiet type: no score, no warning. */}
-    {confidenceLines({kitchenC:kitchenTemp,planH:(+eatTime-+startTime)/3600000,fridgeH:schedule.totalColdHours??0,sourdough:!!r.sourdough,poolishInFridge:!!r.preferment&&prefermentType==='poolish'&&prefGoesInFridge},locale).map(line=><p key={line.key} data-why-check={line.key} style={{margin:'10px 0 0'}}>{line.text}</p>)}
-    {recipeGuardLine&&<p data-recipe-guard style={{margin:'10px 0 0'}}>{recipeGuardLine}</p>}
-    <p style={{margin:'10px 0 4px'}}><a data-why-how href={fr?'/fr/how-it-works':'/how-it-works'} onClick={()=>markPageBack()} style={{display:'inline-flex',alignItems:'center',minHeight:44,color:'var(--terra)',textDecoration:'underline',textUnderlineOffset:3}}>{fr?'Comment Baker Hub calcule →':'How Baker Hub calculates →'}</a></p>
-  </details></>;
-})()}
+{bakeTimeOpen&&recordedMixAt!==undefined&&eatTime&&<RemainingTimingEditor fr={fr} mixAt={recordedMixAt} bakeAt={eatTime} describe={describeBakeMove} onApply={bake=>{const applied=moveBakeAfterMix(bake);if(applied)setBakeTimeOpen(false);return applied;}} onClose={()=>setBakeTimeOpen(false)}/>}
 {(()=>{const last=lastTimeParts(previousRating,previousNote,fr);return last&&<p data-previous-note style={{margin:'8px 0 0',fontSize:15,color:'var(--ash)'}}><strong>{last.lead}</strong>{last.text}</p>;})()}
 </div>}
 {/* Round 17 (finding 7): not in Preparation, whose heading already gives the plan's new times (one note at most
@@ -8461,6 +8461,7 @@ export default function Home() {
                             starterLocation={starterLocation}
                             starterTimesOnPlan={!!(eatTime && schedule && !isUnleavened)}
                           />
+                          {whyRecipe()}
                           {executionClash && planClashText && <p data-plan-clash role="status" style={{margin:'0 0 8px',fontSize:15,color:'var(--char)'}}>{planClashText}</p>}
                           {entryNightView('recipe')}
                           {sameDayLine && <p data-same-day style={{margin:'0 0 8px',fontSize:15,color:'var(--char)'}}>{sameDayLine}</p>}
@@ -9322,6 +9323,7 @@ export default function Home() {
                             starterLocation={starterLocation}
                             starterTimesOnPlan={!!(eatTime && schedule && !isUnleavened)}
                           />
+                          {whyRecipe()}
                           {executionClash && planClashText && <p data-plan-clash role="status" style={{margin:'0 0 8px',fontSize:15,color:'var(--char)'}}>{planClashText}</p>}
                           {entryNightView('recipe')}
                           {sameDayLine && <p data-same-day style={{margin:'0 0 8px',fontSize:15,color:'var(--char)'}}>{sameDayLine}</p>}

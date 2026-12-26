@@ -130,15 +130,16 @@ const PctColumn = createContext(false);
 /** The stage breakdown's rows: a size smaller than the whole dough's. */
 const CompactRows = createContext(false);
 const PCT_COL_PX = 64;
-const GRAMS_COL_PX = 80;
-const rowColumns = (pctCol: boolean) => pctCol ? `minmax(0,1fr) ${PCT_COL_PX}px ${GRAMS_COL_PX}px` : 'minmax(0,1fr) auto';
+// Round 114: the amount first, in a fixed column on the left; its name beside it, the % (when shown) on the right.
+const GRAMS_COL_PX = 92;
+const rowColumns = (pctCol: boolean) => pctCol ? `${GRAMS_COL_PX}px minmax(0,1fr) ${PCT_COL_PX}px` : `${GRAMS_COL_PX}px minmax(0,1fr)`;
 
 function PctHeader({ fr }: { fr: boolean }) {
   // Over the two columns; the % label may be wider than its track and runs leftwards, never wrapping.
   return <div data-pct-header style={{ display: 'grid', gridTemplateColumns: rowColumns(true), gap: '0 12px', padding: '0 .1rem', fontSize: 12, color: 'var(--smoke)', fontFamily: 'var(--font-ui)' }}>
+    <span style={{ display: 'flex', justifyContent: 'flex-end', whiteSpace: 'nowrap' }}>{fr ? 'Poids' : 'Weight'}</span>
     <span />
     <span style={{ display: 'flex', justifyContent: 'flex-end', whiteSpace: 'nowrap' }}>{fr ? '% de farine' : '% of flour'}</span>
-    <span style={{ display: 'flex', justifyContent: 'flex-end', whiteSpace: 'nowrap' }}>{fr ? 'Poids' : 'Weight'}</span>
   </div>;
 }
 
@@ -146,24 +147,28 @@ function PctHeader({ fr }: { fr: boolean }) {
  *  sentence, both left-aligned across the row; they replace round 65's "including 16 g for the bowl". */
 function TotalNotes({ yieldText, bowl }: { yieldText?: string | null; bowl?: string | null }) {
   if (!yieldText && !bowl) return null;
-  return <div data-total-notes style={{ gridColumn: '1 / -1', display: 'grid', rowGap: 2, fontFamily: 'var(--font-ui)' }}>
-    {yieldText && <span data-total-yield style={{ fontSize: 15, fontWeight: 600, color: 'var(--sage-text)' }}>{yieldText}</span>}
-    {bowl && <span data-total-bowl style={{ fontSize: 13, lineHeight: 1.4, color: 'var(--smoke)' }}>{bowl}</span>}
+  return <div data-total-notes style={{ gridColumn: '2 / -1', display: 'grid', rowGap: 2, fontFamily: 'var(--font-ui)' }}>
+    {yieldText && <span data-total-yield className="bh-ing-name">{yieldText}</span>}
+    {bowl && <span data-total-bowl className="bh-ing-sub">{bowl}</span>}
   </div>;
 }
 
 function TotalRow({ label, grams, bowl, yieldText }: { label: string; grams: string; bowl?: string | null; yieldText?: string | null }) {
   const pctCol = useContext(PctColumn);
-  return <div data-total-dough style={{ display: 'grid', gridTemplateColumns: rowColumns(pctCol), gap: '0 12px', alignItems: 'center', padding: '12px .1rem 0' }}>
-    <div style={{ gridColumn: pctCol ? '1 / 3' : undefined, fontSize: '12px', color: D.muted, textTransform: 'uppercase', letterSpacing: '.06em', fontFamily: 'var(--font-ui)' }}>{label}</div>
-    <div style={{ fontFamily: 'var(--font-ui)', fontSize: '18px', lineHeight: 1.2, fontWeight: 700, color: 'var(--gold-text)', textAlign: 'right', whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>{grams}</div>
-    <TotalNotes yieldText={yieldText} bowl={bowl} />
+  return <div data-total-dough className="bh-ing bh-ing-total" style={{ gridTemplateColumns: rowColumns(pctCol) }}>
+    <span data-grams className="bh-ing-amount"><Figure text={grams} /></span>
+    {yieldText || bowl ? <><span className="bh-visually-hidden">{label}</span><TotalNotes yieldText={yieldText ?? label} bowl={bowl} /></> : <span className="bh-ing-name">{label}</span>}
   </div>;
 }
 
 /** Round 32 (1): in the % column's fixed weight track, an amount with a spoon and a weight ("3 tsp table salt · 18 g",
  *  imperial salt) did not fit 80 px and widened the page by 56 px; it stacks: the spoons, then the salt's name and the
  *  grams on small lines, each inside the track. Any other amount is shown as it is. */
+/** Round 114: the number large, its unit small ("625 g"), kept on one line. */
+function Figure({ text }: { text: string }) {
+  const m = /^([≈\s\d.,\u00a0\u202f¼½¾⅛⅓⅔⅜⅝⅞–-]+)([^\d\s].{0,3})$/.exec(text);
+  return m ? <>{m[1].trim()}<span className="bh-amount-unit">{'\u00a0'}{m[2]}</span></> : <StackedAmount text={text} />;
+}
 function StackedAmount({ text }: { text: string }) {
   const parts = text.split(' · ');
   if (parts.length !== 2) return <>{text}</>;
@@ -208,52 +213,16 @@ function IngRow({
     const line = cupLine ? <span data-vol data-cups style={{display:'block'}}>{volLine}</span> : <span data-vol style={{display:'block'}}>{volLine}</span>;
     sub = sub ? <>{line}{sub}</> : line;
   }
-  const subEl = sub ? (
-          <div style={{
-            fontSize: '12px',
-            color: 'var(--smoke)',
-            fontFamily: 'var(--font-ui)',
-            marginTop: '.1rem',
-            lineHeight: 1.5,
-            ...(wideSub ? {gridColumn:'1 / -1'} : {}),
-          }}>
-            {sub}
-          </div>
-        ) : null;
+  const subEl = sub ? <div className="bh-ing-sub" style={wideSub ? { gridColumn: '1 / -1' } : undefined}>{sub}</div> : null;
   return (
-    <div style={{
-      display: 'grid',
-      gridTemplateColumns: rowColumns(pctCol),
-      gap: '0 12px',
-      alignItems: 'center',
-      // Round 67 (04): the weight first at a kitchen scale (18 px bold, tabular), names 16 px, % 14 px; 1 px less padding
-      // keeps the table's height.
-      padding: compact ? '8px .1rem' : '11px .1rem',
-      borderBottom: `1px solid ${D.line}`,
-    }}>
+    <div className={`bh-ing${compact ? ' is-compact' : ''}`} style={{ gridTemplateColumns: rowColumns(pctCol) }}>
+      <span data-grams className="bh-ing-amount" style={range ? { fontSize: '.95rem' } : undefined}><Figure text={grams} /></span>
       <div style={{ minWidth: 0 }}>
-        <div style={{
-          fontSize: compact ? '14px' : '16px', lineHeight: compact ? undefined : 1.4,
-          fontWeight: highlight ? 600 : 400,
-          color: highlight ? 'var(--char)' : D.muted,
-          letterSpacing: '.02em',
-        }}>
-          {label}
-        </div>
+        <div className="bh-ing-name">{label}</div>
         {!wideSub && subEl}
       </div>
-      {pctCol && <span data-pct style={{ fontSize: compact ? 13 : 14, fontWeight: 400, color: 'var(--smoke)', textAlign: 'right', whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums', fontFamily: 'var(--font-ui)' }}>{!noPct && advancedPct ? advancedPct : ''}</span>}
-      <span data-grams style={{
-        fontFamily: 'var(--font-ui)',
-        fontSize: range ? '.82rem' : compact ? '15px' : '18px', lineHeight: 1.2,
-        fontWeight: compact ? 600 : 700,
-        color: 'var(--char)',
-        textAlign: 'right',
-        whiteSpace: 'nowrap',
-        fontVariantNumeric: 'tabular-nums',
-      }}>{pctCol ? <StackedAmount text={grams} /> : grams}</span>
+      {pctCol && <span data-pct className="bh-ing-pct">{!noPct && advancedPct ? advancedPct : ''}</span>}
       {wideSub && subEl}
-
     </div>
   );
 }
@@ -919,9 +888,9 @@ export default function RecipeOutput({
   // tint and the brown border (the selected-chip style); off, an outlined pill. 44 px targets, aria-pressed, the full name
   // kept as the accessible name. `short` is shown instead of the label under 360 px ("Baker’s %" → "%").
   const chip = (on: boolean, label: string, name: string, onTap: () => void, key: string, short?: string) => <button key={key} type="button" data-view-chip={key} aria-pressed={on} aria-label={name} onClick={onTap} className="bh-view-chip">
-    <span aria-hidden="true">{on && <span className="bh-view-chip-check">✓</span>}{short ? <><span className="bh-view-chip-long">{label}</span><span className="bh-view-chip-short">{short}</span></> : label}</span>
+    <span aria-hidden="true">{short ? <><span className="bh-view-chip-long">{label}</span><span className="bh-view-chip-short">{short}</span></> : label}</span>
   </button>;
-  const viewChips = onViewChange ? <div data-view-chips style={{display:'flex',gap:6,flex:'0 0 auto',alignItems:'center',marginLeft:'auto',flexWrap:'wrap',justifyContent:'flex-end'}}>
+  const viewChips = onViewChange ? <div data-view-chips className="bh-view-chips">
     {mode === 'simple' && chip(view.pct, t('recipe.bakersPercent'), fr ? 'Afficher les pourcentages du boulanger' : 'Show baker’s percentages',
       () => setView({...view, pct: !view.pct}, view.pct ? (fr ? 'Pourcentages masqués' : 'Percentages hidden') : (fr ? 'Pourcentages affichés' : 'Percentages shown')), 'pct', '%')}
     {chip(view.cups, fr ? 'Tasses' : 'Cups', fr ? 'Afficher les tasses, approximatives' : 'Show cups, approximate',
@@ -954,14 +923,10 @@ export default function RecipeOutput({
       <div data-ingredient-card className="bh-ingredient-card">
       {/* ── Compact header row ───────────────────── */}
         {/* The first ingredient row sits as close under this heading as the plan's under its own (16 Nov 2026). */}
-        <div style={{
-          display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8, flexWrap: simpleSourdough ? 'wrap' : undefined,
-          // Round 93 (owner's design): the header sits inside the card, on one line with its chips, over a divider.
-          padding: '0 .1rem 2px', borderBottom: '1px solid var(--border)',
-        }} data-ingredients-header>
-          <div style={{ flex: '1 1 auto', minWidth: 0 }}>
+        <div className="bh-ingredients-header" data-ingredients-header>
+          <div style={{ minWidth: 0 }}>
             {/* A section of the Recipe page: the site's section-title style, under the bake's title. */}
-            <h2 id="bh-whole-dough-title" className="bh-section-title" style={{ margin: 0, minHeight: 44, display: 'flex', alignItems: 'center' }}>
+            <h2 id="bh-whole-dough-title" className={simpleSourdough || staged ? 'bh-section-title' : 'bh-visually-hidden'} style={simpleSourdough || staged ? { margin: '8px 0 0' } : undefined}>
               {simpleSourdough ? (locale === 'fr' ? 'Ce qui va dans le saladier' : 'What goes in the bowl') : staged ? (locale === 'fr' ? 'Pâte complète' : 'Whole dough') : (locale === 'fr' ? 'Ingrédients' : 'Ingredients')}
             </h2>
             {/* Round 60 (i, audit: an en-US reader started in ounces and °F and did not know where to change it): one quiet
@@ -1114,16 +1079,7 @@ export default function RecipeOutput({
           )}
 
           {/* TOTAL DOUGH row */}
-          <div data-total-dough style={{ display: 'grid', gridTemplateColumns: '1fr auto', gap: '0 24px', alignItems: 'center', padding: '12px .1rem 0', marginTop: '.1rem' }}>
-            <div style={{ fontSize: '15px', fontWeight: 600, color: 'var(--char)', fontFamily: 'var(--font-ui)' }}>
-              {t('recipeOutput.totalDough')}
-            </div>
-            <div style={{ fontFamily: 'var(--font-ui)', fontSize: '15px', fontWeight: 700, color: 'var(--gold-text)', textAlign: 'right', whiteSpace: 'nowrap' }}>
-              {inOz ? wStr(totalDough) : `${totalDough.toLocaleString(locale === 'fr' ? 'fr-FR' : 'en-US')} g`}
-            </div>
-            <TotalNotes yieldText={yieldLine} bowl={bowlLine} />
-
-          </div>
+          <TotalRow label={t('recipeOutput.totalDough')} grams={inOz ? wStr(totalDough) : `${totalDough.toLocaleString(locale === 'fr' ? 'fr-FR' : 'en-US')} g`} yieldText={yieldLine} bowl={bowlLine} />
         </div>
       </>}
       </PctColumn.Provider>

@@ -29,7 +29,8 @@ export const PIZZA_STYLES = {
     name: 'Contemporary Neapolitan',
     nameFr: 'Napolitaine contemporaine',
     emoji: '🔥',
-    image: '/images/approved/pizza-style/contemporary-margherita.webp',
+    // Round 114: the tallest, airiest rim of the approved contemporary photos (beside the Classic the Margherita looked the same).
+    image: '/pizzas/cosacca--contemporary.webp',
     desc: 'Tall, airy, open-crumb rim (canotto).',
     descFr: 'Cornicione haut et alvéolé (canotto).',
     hydration: 70, salt: 2.5, yeast: 0.08,
