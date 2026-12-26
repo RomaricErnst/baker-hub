@@ -1759,7 +1759,12 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
     maxH: ballTimeOut(styleKey, kitchenTemp, isSourdough)?.maxH }) : null;
   // Round 113 (R2): what the take-out asked for when it was ticked is what was done: all the balls, or half and the rest
   // later. A bake moved since never adds "the rest of the balls" at a time already past, nor takes it away.
-  { const kept = ballsWait && schedule.coldRetard2End ? tickedAt[ballsRestKey(+schedule.coldRetard2End)] : undefined;
+  // Before the ticks are in state (the first render of a reopened bake) the record is read where it is kept: the step
+  // "the rest of the balls" came and went between two renders, and Home's "Preheat" opened the step after it.
+  { let ticks: Record<string, unknown> = tickedAt;
+    if (loadedProgressKey !== progressKey && ballsWait) { try { ticks = JSON.parse(localStorage.getItem(progressKey + ':at') ?? '{}') ?? {}; } catch { ticks = {}; } }
+    const found = ballsWait && schedule.coldRetard2End ? ticks[ballsRestKey(+schedule.coldRetard2End)] : undefined;
+    const kept = typeof found === 'number' ? found : undefined;
     if (ballsWait && kept !== undefined) ballsWait.staggerMin = kept > 0 ? kept : null; }
   const shapeAfterFridgeLead = !bulkExit ? null
     : +schedule.divideBallTime - +bulkExit <= 5 * 60000
