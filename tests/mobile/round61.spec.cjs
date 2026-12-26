@@ -70,7 +70,7 @@ for(const lang of ['en','fr']){
    await page.evaluate(()=>window.scrollTo(0,0));
    // Round 78: the direct guide's "Next step ›" reads the next step in order, never "Baking & serving →" early.
    const next=page.locator('.bh-direct-bar [data-step-next]');
-   await expect(next).toHaveText(fr?'Suivante ›':'Next step ›');
+   await expect(next).toHaveAccessibleName(fr?/^Étape suivante\u00a0: \S/:/^Next step: \S/); // round 114: it names the step
    await expect(page.locator('[data-direct-oven]:visible')).toHaveCount(0);
    await noOverflow(page);
    const plan=(await stored(page));

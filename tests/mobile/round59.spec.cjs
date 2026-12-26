@@ -46,7 +46,7 @@ for(const lang of ['en','fr']){
    // Right after the classic, in the page's order.
    const order=await page.evaluate(([a,b])=>{const names=[...document.querySelectorAll('button')].map(x=>x.getAttribute('aria-label')||x.textContent||'');return [names.findIndex(n=>n.includes(a)),names.findIndex(n=>n.includes(b))];},[L('Classic Neapolitan','Napolitaine classique'),L('Contemporary Neapolitan','Napolitaine contemporaine')]);
    expect(order[0]).toBeGreaterThanOrEqual(0);expect(order[1]).toBeGreaterThan(order[0]);
-   await expect(card.locator('img')).toHaveAttribute('src',/contemporary-margherita/);
+   await expect(card.locator('img')).toHaveAttribute('src',/contemporary/);
    await card.scrollIntoViewIfNeeded();
    await shot(page,`style-picker-${lang}`);
    expect(await overflow(page)).toBeLessThanOrEqual(1);

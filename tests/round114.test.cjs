@@ -60,7 +60,7 @@ test('the two motions stand down under reduced motion',()=>{
 
 test('the stylesheet has no selector joined by accident (a clash sheet lost its brown button to one)', () => {
   const css = read('app/globals.css');
-  assert.doesNotMatch(css, /large-text html/);
-  assert.doesNotMatch(css, /large-text\s*\/\*/);
-  assert.match(css, /\n\.bh-decision-sheet \[data-simple-decision\] \.bh-plan-option:first-of-type \{ background: var\(--terra\)/);
+  a.doesNotMatch(css, /large-text html/);
+  a.doesNotMatch(css, /large-text\s*\/\*/);
+  a.match(css, /\n\.bh-decision-sheet \[data-simple-decision\] \.bh-plan-option:first-of-type \{ background: var\(--terra\)/);
 });

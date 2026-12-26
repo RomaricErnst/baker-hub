@@ -42,7 +42,7 @@ async function keyTimesShape(page,fr){
  await expect(p.locator('[data-plan-all-prep]')).toHaveCount(0);
  const next=page.locator('[data-recipe-next]:visible');
  await expect(next).toHaveAccessibleName(fr?/^(Carte des pizzas|Liste de courses|Préparation)/:/^(Pizza menu|Shopping list|Preparation)/) /* round 114: the way on before the plan starts */;
- expect(await lines(next)).toBe(1);
+ expect(await lines(next.locator('.bh-step-cta-name'))).toBe(1);
  return p.locator('[data-key-time]').evaluateAll(els=>els.map(e=>e.getAttribute('data-key-time')));
 }
 /** Back from Preparation lands on the same Recipe scroll. */

@@ -43,7 +43,7 @@ test('placement: below a top control, above a bottom one, inside the screen, arr
 test('texts: the owner strings, EN and FR, no glyphs',()=>{
   a.equal(P.POINTER_TEXT.bar.fr,'Touchez pour naviguer dans votre fournée');
   a.equal(P.POINTER_TEXT.button.fr,'Ce bouton suit votre fournée : il vous mène à l’étape du moment');
-  a.equal(P.POINTER_TEXT.strip.en,'Where your dough is now — the tick is now');
+  a.equal(P.POINTER_TEXT.strip.en,'Where your dough is now — the dot is now');
   for(const t of Object.values(P.POINTER_TEXT))for(const s of [t.en,t.fr])a.doesNotMatch(s,/[↑↗→↓\u{1F300}-\u{1FAFF}]/u);
 });
 

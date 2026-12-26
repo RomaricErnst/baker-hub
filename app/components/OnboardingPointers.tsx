@@ -21,7 +21,7 @@ function anchorFor(id: PointerId): { rect: Rect; aimX: number } | null {
     const button = firstVisible('.bh-step-actions [data-prep-next]:not([data-preview-next]), .bh-step-actions [data-to-oven], .bh-step-actions [data-prep-fillings], .bh-step-actions [data-step-done-bar]');
     if (!button) return null; const r = box(button); return { rect: r, aimX: r.left + r.width / 2 };
   }
-  const tick = firstVisible('[data-navigator-line] [data-strip-now]'); if (!tick) return null;
+  const tick = firstVisible('section[data-direct-step] [data-strip-now]:not([data-strip-now-before])') /* round 114: the strip is on the step's page */; if (!tick) return null;
   const strip = tick.closest('[data-bake-strip]') ?? tick; const k = box(tick);
   return { rect: box(strip), aimX: k.left + k.width / 2 };
 }

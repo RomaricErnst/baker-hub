@@ -19,7 +19,7 @@ export const POINTERS_ALL_SEEN = 'all';
 export const POINTER_TEXT: Record<PointerId, { en: string; fr: string }> = {
   bar: { en: 'Tap to move around your bake', fr: 'Touchez pour naviguer dans votre fournée' },
   button: { en: 'This button follows your bake: it takes you to what’s due', fr: 'Ce bouton suit votre fournée : il vous mène à l’étape du moment' },
-  strip: { en: 'Where your dough is now — the tick is now', fr: 'Où en est votre pâte — le trait, c’est maintenant' },
+  strip: { en: 'Where your dough is now — the dot is now', fr: 'Où en est votre pâte — le point, c’est maintenant' },
 };
 /** What each pointer points at (its accessible name says it before the sentence). */
 export const POINTER_SUBJECT: Record<PointerId, { en: string; fr: string }> = {
