@@ -1,5 +1,6 @@
 // @ts-check
 const {test,expect}=require('../../.ci-tools/node_modules/@playwright/test');
+const {nextStep}=require('./direct-bar.cjs'); // round 114: past a due step (the bar then holds only "Step done") through All steps
 const {HOME_RESUME}=require('./home-entry.cjs'); // round 94: the brown card or Continue planning, not Resume →
 const {answerMixFromHome,answerMixInGuide}=require('./answer-mix.cjs'); // round 111: the mix question is answered once, as a baker would (on Home; in the guide where a bake saved before Home knew its mix)
 
@@ -209,7 +210,7 @@ for(const lang of ['en','fr']){
      // app knows); answered "as planned", the clock leads again.
      await expect(page.locator('.bh-bake-navigator-trigger:visible').first()).not.toContainText(L('Rising','En pousse'));
      await page.locator('[data-late-planned]').filter({visible:true}).first().tap();
-     await page.locator('.bh-direct-bar [data-step-next]:visible').tap();
+     await nextStep(page);
     }
     await expect(shown).not.toHaveAttribute('data-guide-action','true',{timeout:15000});
     await page.evaluate(()=>window.scrollTo(0,0));}

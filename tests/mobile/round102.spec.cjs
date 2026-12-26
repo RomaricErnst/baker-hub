@@ -1,5 +1,6 @@
 // @ts-check
 const {test,expect}=require('../../.ci-tools/node_modules/@playwright/test');
+const {nextStep}=require('./direct-bar.cjs'); // round 114: past a due step (the bar then holds only "Step done") through All steps
 const {answerMixFromHome}=require('./answer-mix.cjs');
 const fs=require('node:fs'),path=require('node:path');
 const {SGT}=require('./clock.cjs');
@@ -58,7 +59,7 @@ for(const lang of ['en','fr']){
   await tapCard(page,MIX);
   await page.locator('[data-step-done]:visible').first().tap();
   await page.clock.fastForward('01:14:00');
-  await page.locator('[data-step-next]:visible').tap();
+  await nextStep(page);
   await expect(title(page)).toHaveText(FOLD1);
   await page.locator('[data-fold-tick]:visible').first().tap();
   await expect(page.locator('[data-fold-tick][data-fold-done]:visible')).toHaveCount(1);
@@ -128,7 +129,7 @@ for(const lang of ['en','fr']){
   // A reload on the due step, or on a step read ahead, keeps it.
   await page.reload();
   await expect(title(page)).toHaveText(FOLD2,{timeout:20000});
-  await page.locator('[data-step-next]:visible').tap();
+  await nextStep(page);
   const ahead=(await title(page).innerText()).trim();
   expect(ahead).not.toBe(FOLD2);
   await page.waitForTimeout(300);
@@ -145,7 +146,7 @@ for(const lang of ['en','fr']){
   await visibility(page,'visible');
   await expect(title(page)).toHaveText(FOLD2,{timeout:20000});
   // Reading ahead (the next page), a 10-minute look away keeps the page (B1.1).
-  await page.locator('[data-step-next]:visible').tap();
+  await nextStep(page);
   const ahead=(await title(page).innerText()).trim();
   expect(ahead).not.toBe(FOLD2);
   await visibility(page,'hidden');

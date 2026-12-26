@@ -1,5 +1,5 @@
 const {test,expect}=require('../../.ci-tools/node_modules/@playwright/test');
-const {HOME_RESUME}=require('./home-entry.cjs'); // round 94: the brown card or Continue planning, not Resume →
+const {HOME_RESUME,resumeBake}=require('./home-entry.cjs'); // round 94: the brown card or Continue planning, not Resume →
 
 test.use({timezoneId:'Asia/Singapore'});
 const NOW=Date.parse('2026-10-03T15:25:00+08:00');
@@ -180,7 +180,7 @@ for(const locale of ['fr','en']){
   await expect.poll(formula).toEqual({tab:'simple',preferment:'poolish',hydration:64,salt:2.7,flour:data.flourBlend});
   await page.reload();
   const resume=page.locator(HOME_RESUME);
-  await expect(resume).toBeVisible();await resume.tap();
+  await expect(resume).toBeVisible();await resumeBake(page); // round 114: a draft waits in My bakes
   await expect.poll(formula).toEqual({tab:'simple',preferment:'poolish',hydration:64,salt:2.7,flour:data.flourBlend});
   await nextToRecipe(page,fr);
   // Round 7: the whole dough is open at the top in Simple too (was a closed "Total ingredients" under the stages).

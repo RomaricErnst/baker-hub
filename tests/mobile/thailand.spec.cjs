@@ -6,6 +6,7 @@ const {test,expect}=require('../../.ci-tools/node_modules/@playwright/test');
 // the chains checked for each kind (Big C, Lotus's and Tops, found across the country, first; then Villa Market and
 // Gourmet Market, mostly in Bangkok; then Makro's wholesale packs), and ticks and amounts stay across the switch.
 // EN/FR at 320 and 390. Screenshots go to SHOTS when set.
+// Round 114: no typed ▾: the chevron is drawn.
 test.use({serviceWorkers:'block',timezoneId:'Asia/Bangkok'});
 const ICT=s=>Date.parse(s+'+07:00');
 const stored=page=>page.evaluate(()=>JSON.parse(localStorage.getItem('bh_session_v1')||'null'));
@@ -80,7 +81,7 @@ for(const [lang,locale] of LANGS) test.describe(lang,()=>{
     // Thailand is one of the options, in the page's language.
     await country(page,TH[lang]);
     const control=page.locator('[data-names-control]');
-    await expect(control).toHaveText(fr?'Pays des courses\u202f: Thaïlande ▾':'Where you shop: Thailand ▾');
+    await expect(control).toHaveText(fr?'Pays des courses\u202f: Thaïlande':'Where you shop: Thailand');
     const box=await control.boundingBox();
     expect(box.height).toBeLessThanOrEqual(46);
     expect(await control.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);

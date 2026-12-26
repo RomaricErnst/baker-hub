@@ -1,5 +1,6 @@
 // Round 61h: storage cleared → the one-time pointers seeded as seen again (bh_pointers_v1), as the config does.
 const {test,expect}=require('../../.ci-tools/node_modules/@playwright/test');
+const {nextStep}=require('./direct-bar.cjs'); // round 114: past a due step (the bar then holds only "Step done") through All steps
 const {HOME_RESUME}=require('./home-entry.cjs'); // round 94: the brown card or Continue planning, not Resume →
 
 // 17 Nov 2026 retention round 2: the bake-day guide follows the clock and the baker's ticks.
@@ -88,8 +89,8 @@ test('EN: preheat is its own Now moment and Preparation leads to Baking & servin
  // Round 81 (owner): Preparation ends before the oven (the preheat is Baking & serving's page); its last page's way on
  // is Baking & serving, which opens on the due preheat.
  await expect(page.locator('[data-direct-title]:visible')).not.toHaveText('Preheat the oven');
- for(let i=0;i<12&&!(await page.locator('[data-direct-oven]:visible').count());i++)await page.locator('.bh-direct-bar [data-step-next]').tap();
- const forward=page.getByRole('button',{name:'Baking & serving →',exact:true});
+ for(let i=0;i<12&&!(await page.locator('[data-direct-oven]:visible').count());i++)await nextStep(page);
+ const forward=page.getByRole('button',{name:/^Next step: Preheat/});
  await expect(forward).toBeVisible();
  await expect(page.getByRole('button',{name:/^Go to: /})).toHaveCount(0);
  await testInfo.attach('preparation-at-preheat',{body:await page.screenshot(),contentType:'image/png'});

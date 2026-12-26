@@ -5,6 +5,7 @@ const {test,expect}=require('../../.ci-tools/node_modules/@playwright/test');
 // renames the basket with Vietnamese shelf words in brackets (the UI stays English or French), the help sheet names the
 // chains checked for each kind (national WinMart / Bách Hóa Xanh first, then LOTTE Mart and AEON, then the imported-food
 // specialist), and ticks and amounts stay across the switch. EN/FR at 320 and 390. Screenshots go to SHOTS when set.
+// Round 114: no typed ▾: the chevron is drawn.
 test.use({serviceWorkers:'block',timezoneId:'Asia/Ho_Chi_Minh'});
 const ICT=s=>Date.parse(s+'+07:00');
 const stored=page=>page.evaluate(()=>JSON.parse(localStorage.getItem('bh_session_v1')||'null'));
@@ -79,7 +80,7 @@ for(const [lang,locale] of LANGS) test.describe(lang,()=>{
     // Vietnam is one of the options, in the page's language.
     await country(page,'Vietnam');
     const control=page.locator('[data-names-control]');
-    await expect(control).toHaveText(fr?'Pays des courses\u202f: Vietnam ▾':'Where you shop: Vietnam ▾');
+    await expect(control).toHaveText(fr?'Pays des courses\u202f: Vietnam':'Where you shop: Vietnam');
     const box=await control.boundingBox();
     expect(box.height).toBeLessThanOrEqual(46);
     expect(await control.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);

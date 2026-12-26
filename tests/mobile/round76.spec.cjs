@@ -38,7 +38,7 @@ for(const lang of ['en','fr']){
   await boot(page,{at:SGT('2026-12-17T18:30'),store:neapolitan,lang});
   await toRecipe(page,fr);
   const buttons=bar(page).getByRole('button');
-  await expect(buttons).toHaveText([L('Edit choices','Modifier'),L('Preparation →','Préparation →')]);
+  await expect(buttons).toHaveText([L('Edit choices','Modifier'),L('Pizza menu','Carte des pizzas')]); // round 114: the way on before the plan starts
   await expect(buttons.first()).toHaveAccessibleName(L('Edit choices','Modifier mes choix'));
   await expect(buttons.first()).not.toContainText('‹');
   const next=buttons.last();
@@ -152,7 +152,7 @@ for(const lang of ['en','fr']){
   // follows it (owner, review-2 p. 3), batch 2's fold at its own minute; the step's status and the bar both say Now.
   const next=page.locator('.bh-direct-bar [data-step-next]');
   expect((await next.boundingBox()).height).toBeLessThan(52);
-  await expect(page.locator('section[data-direct-step]:visible [data-direct-next]')).toContainText(L('5:06pm · Batch 2 · Fold 1','17h06 · Pétrissée 2 · Rabat 1'));
+  await expect(next.locator('.bh-step-cta-name')).toContainText(L('Batch 2 · Fold 1','Pétrissée 2 · Rabat 1'));await expect(next.locator('.bh-step-cta-line')).toContainText(L('5:06pm','17h06')); // round 114: named on the bar's button
   await expect(page.locator('section[data-direct-step]:visible [data-prep-status]')).toHaveText(L('Now','Maintenant'));
   await expect(page.locator('.bh-navigator-current').first()).toContainText(L('now','maintenant'));
   await noOverflow(page);

@@ -1,5 +1,6 @@
 // Round 61h: storage cleared → the one-time pointers seeded as seen again (bh_pointers_v1), as the config does.
 const {test,expect}=require('../../.ci-tools/node_modules/@playwright/test');
+const {nextStep}=require('./direct-bar.cjs'); // round 114: past a due step (the bar then holds only "Step done") through All steps
 const {HOME_RESUME}=require('./home-entry.cjs'); // round 94: the brown card or Continue planning, not Resume →
 
 // 18 Nov 2026 retention round 3 (flow). Owner: "need to make sure the bake can proceed if baker don't care to tick
@@ -11,6 +12,7 @@ const shot=async(page,name)=>{if(process.env.R3_SHOTS)await page.screenshot({pat
 const stored=page=>page.evaluate(()=>JSON.parse(localStorage.getItem('bh_session_v1')));
 const bar=page=>page.locator('.bh-bake-navigator').first();
 // Round 114: the step's one "Step done" is in the bottom bar (or at the step's end while it is ahead), so it is looked for on the page.
+// Round 114: the bar's forward button names the step it opens, with its time under it (it read "Next step ›"); the green line that said the same is gone.
 test.use({actionTimeout:20000});
 function session(extra={}){
  const start=Date.parse('2026-11-20T10:00:00Z'),eat=Date.parse('2026-11-21T11:30:00Z');
@@ -97,7 +99,7 @@ test.describe('Maya, zero ticks',()=>{
   // Round 61 (7): Start Dough is on a later day (Friday), so the button names it with its day instead of the way on.
   // Round 70 (A): before its first step Preparation is a preview: the button pages through the steps.
   // Round 78: the direct guide: the bar's "Next step ›" reads the steps; the start is the "All steps" sheet's line.
-  await expect(page.locator('.bh-direct-bar [data-step-next]')).toHaveText('Next step ›');
+  await expect(page.locator('.bh-direct-bar [data-step-next]')).toHaveAccessibleName(/^Next step: \S/);
   await expect(page.locator('[data-prep-state="preview"]')).toHaveText('Preview');
   await page.locator('section[data-direct-step]:visible [data-all-steps]').tap();
   await expect(page.locator('[data-sheet-state="preview"]')).toHaveText('Preview · starts Fri 6:00pm');
@@ -128,7 +130,7 @@ test.describe('Maya, zero ticks',()=>{
   // Round 113 (A4): Preparation reopens on the page last read (the first take-out); the rest of the balls is the step after
   // it, the last of Preparation.
   await page.getByRole('button',{name:/^Next step: Take the rest of the balls out/}).filter({visible:true}).tap();
-  await expect(page.getByRole('button',{name:'Baking & serving →',exact:true})).toBeVisible();
+  await expect(page.getByRole('button',{name:/^Next step: Preheat/})).toBeVisible();
   expect((await stored(page)).mixExecution).toBeUndefined();
   // Round 110 (2.2): her one answer about the mix ("as planned") is the only record; the clock recorded nothing.
   {const ex=(await stored(page)).execution;expect(ex?.method).toBe('none');expect(ex?.stated).toBeFalsy();}
@@ -166,7 +168,7 @@ test.describe('Maya, zero ticks',()=>{
   await expect(page.locator('[data-direct-title]:visible')).toHaveText('Start Dough');
   await expect(page.locator('[data-direct-back-to-due]:visible')).toHaveCount(0);
   const fridge=page.locator('section[data-guide-title="Shaped dough into the fridge"]');
-  for(let i=0;i<8&&!await fridge.isVisible().catch(()=>false);i++){await page.locator('.bh-direct-bar [data-step-next]:visible').tap();await page.waitForTimeout(250);}
+  for(let i=0;i<8&&!await fridge.isVisible().catch(()=>false);i++){await nextStep(page);await page.waitForTimeout(250);}
   // Round 82: the shaping and the fridge are one page (one kitchen visit); the fridge's own named control.
   await fridge.getByRole('checkbox',{name:'Balls in the fridge',exact:true}).click();
   // 20 Nov 2026 round 6 (owner's decision D2): ticking a later step no longer ticks the mix, the rise and the

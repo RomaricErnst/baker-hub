@@ -35,6 +35,7 @@ async function noOverflow(page){expect(await page.evaluate(()=>document.document
 /** No chip or chip label wraps: one line box each. */
 async function oneLine(loc){for(const el of await loc.all())expect(await el.evaluate(e=>{const r=document.createRange();r.selectNodeContents(e);const lines=new Set([...r.getClientRects()].filter(x=>x.width>1).map(x=>Math.round(x.top)));return lines.size;})).toBeLessThanOrEqual(1);}
 
+// Round 114: no typed ✓ or ▾: a pressed chip is filled, a chevron is drawn.
 for(const lang of ['en','fr']){
  const fr=lang==='fr',L=(en,f)=>fr?f:en;
  test.describe(`round 42 (${lang})`,()=>{
@@ -79,7 +80,7 @@ for(const lang of ['en','fr']){
    const chips=page.locator('[data-busy-chips]:visible');
    await expect(page.locator('[data-busy-question]:visible')).toHaveText(L('When can’t you touch the dough?','Quand ne pouvez-vous pas vous occuper de la pâte ?'));
    const sleep=chips.locator('[data-busy-chip="sleep"]'),week=chips.locator('[data-busy-chip="weekday"]'),add=chips.locator('[data-busy-add]');
-   await expect(sleep).toHaveText(L('✓ Asleep 11pm–7am','✓ Nuit 23h–7h'));await expect(sleep).toHaveAttribute('aria-pressed','true');
+   await expect(sleep).toHaveText(L('Asleep 11pm–7am','Nuit 23h–7h'));await expect(sleep).toHaveAttribute('aria-pressed','true');
    await expect(week).toHaveText(L('Weekday daytimes 9am–6pm','Journées en semaine 9h–18h'));await expect(week).toHaveAttribute('aria-pressed','false');
    await expect(add).toHaveText(L('+ Add','+ Ajouter'));
    await expect(chips.getByRole('button',{name:L('Edit hours for Asleep','Modifier les heures de Nuit'),exact:true})).toHaveCount(1);
@@ -249,7 +250,7 @@ for(const lang of ['en','fr']){
    await page.locator('[data-plan-cue-shop]:visible').first().tap(); // round 76: the Shopping list is the named link above Key times
    const names=page.locator('[data-names-control]:visible');
    // Round 95: the control names what it sets ("Ingredient names: …" / « Noms des ingrédients : … »).
-   await expect(names).toHaveText(L(/^Where you shop: .+ ▾$/,/^Pays des courses\u202f: .+ ▾$/));
+   await expect(names).toHaveText(L(/^Where you shop: .+$/,/^Pays des courses\u202f: .+$/));
    expect((await names.boundingBox()).height).toBeGreaterThanOrEqual(44);
    await names.tap();await expect(page.locator('[data-names-options] button').first()).toBeVisible();
    await noOverflow(page);

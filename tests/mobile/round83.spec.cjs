@@ -71,7 +71,7 @@ for(const lang of ['en','fr']){
   const g=await page.evaluate(()=>{const e=document.querySelector('[data-recipe-errands]').getBoundingClientRect();const h=document.querySelector('[data-plan-header]').getBoundingClientRect();return h.top-e.top;});
   expect(g).toBeLessThanOrEqual(2*48+1+22+1);
   // 4: the footer is unchanged.
-  await expect(page.locator('.bh-recipe-next:visible').getByRole('button')).toHaveText([L('Edit choices','Modifier'),L('Preparation →','Préparation →')]);
+  await expect(page.locator('.bh-recipe-next:visible').getByRole('button')).toHaveText([L('Edit choices','Modifier'),L('Pizza menu','Carte des pizzas')]); // round 114: the way on before the plan starts
   // A tap opens the section.
   await rows.nth(1).tap();
   await expect(page.locator('.bh-shopping-check:visible').first()).toBeVisible({timeout:10000});

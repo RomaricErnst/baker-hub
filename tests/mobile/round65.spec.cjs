@@ -25,6 +25,7 @@ async function toSection(page,re){
  await page.getByRole('dialog').getByRole('button',{name:re}).first().tap();
  await page.waitForTimeout(500);
 }
+// Round 114: the bar's forward button names the step it opens, with its time under it (it read "Next step ›").
 for(const lang of ['en','fr']){
  const fr=lang==='fr';
  test(`${lang}: Key times keep the mix after its time; bedtime row; answer box`,async({page})=>{
@@ -69,7 +70,7 @@ for(const lang of ['en','fr']){
   // Round 78: a preview pages through the steps with the bar's "Next step ›"; the start is the "All steps" sheet's line.
   const btn=page.locator('.bh-direct-bar [data-step-next]');
   await expect(btn).toBeVisible({timeout:20000});
-  await expect(btn).toHaveText(fr?'Suivante ›':'Next step ›');
+  await expect(btn).toHaveAccessibleName(fr?/^Étape suivante\u00a0: \S/:/^Next step: \S/);
   await expect(page.locator('[data-prep-state="preview"]')).toHaveText(fr?'Aperçu':'Preview');
   await page.locator('section[data-direct-step]:visible [data-all-steps]').tap();
   await expect(page.locator('[data-sheet-state="preview"]')).toHaveText(fr?/^Aperçu · début /:/^Preview · starts /);

@@ -1,4 +1,5 @@
 const {test,expect}=require('../../.ci-tools/node_modules/@playwright/test');
+const {nextStep}=require('./direct-bar.cjs'); // round 114: past a due step (the bar then holds only "Step done") through All steps
 const {HOME_RESUME,resumeToRecipe}=require('./home-entry.cjs'); // round 94: the brown card opens Preparation; these read the Recipe (main's "View ingredients →")
 
 // Round 23 (26 Nov 2026), EN and FR, from the round-22 live pass:
@@ -264,7 +265,7 @@ for(const fr of [false,true]){
    // Round 47 (6c): Baking & serving opens on the step the bar names (here the first, the preheat): go to the bake.
    // Round 81: one oven step per page; the Bake page's way on (the bar) is the bake order.
    await expect(page.locator('[data-direct-title]:visible')).toHaveText(L('Preheat the oven','Préchauffer le four'));
-   await page.locator('.bh-direct-bar [data-step-next]').tap();
+   await nextStep(page);
    await expect(page.locator('[data-direct-title]:visible')).toHaveText(L(/^Bake the pizzas/,/^Cuire les pizzas/));
    const startCook=page.locator('.bh-direct-bar [data-cook-pizzas]');
    // Round 95: the button names the page it opens, "My pizzas" (it read "Bake order"); the page's title is that name.

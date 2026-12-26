@@ -45,11 +45,12 @@ async function reopenAt(page,at,fr){
 // Round 60 (a): within the hour of a step the button reads "Go to: …" / « Aller à : … » (was "Next step").
 // Round 76 (A): the footer is one line; where the lead does not fit (FR) it reads the step and time and its name gives the whole label in brackets.
 // Round 78: the due fold is named by the step's green line (the bar's brown button only moves between steps).
-const nextBtn=page=>page.locator('section[data-direct-step]:visible [data-direct-next]');
+const nextBtn=page=>page.locator('.bh-direct-bar [data-step-next]');
 const bar=page=>page.locator('.bh-bake-navigator-trigger').first();
 async function noOverflow(page){expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1)).toBe(true);}
 const at=(s,ms)=>new Date(new Date(s).getTime()+ms);
 
+// Round 114: the bar's forward button names the step it opens, with its time under it (it read "Next step ›"); the green line that said the same is gone.
 for(const lang of ['en','fr']){
  const fr=lang==='fr',L=(en,f)=>fr?f:en;
  test.describe(`round 52 (${lang})`,()=>{
@@ -75,7 +76,7 @@ for(const lang of ['en','fr']){
    // Round 65 (T1): the button still names it ("Go to: Start Dough", the tap scrolls to the open card).
    await reopenAt(page,mix-30*60000,fr);
    // Round 70 (A): 30 min before the first step Preparation is a preview: the button pages through the steps.
-   await expect(page.locator('.bh-direct-bar [data-step-next]')).toHaveText(L('Next step ›','Suivante ›'));
+   await expect(page.locator('.bh-direct-bar [data-step-next]')).toHaveAccessibleName(L(/^Next step: \S/,/^Étape suivante\u00a0: \S/));
    await expect(page.locator('[data-direct-oven]:visible')).toHaveCount(0);
    await reopenAt(page,mix+5*60000,fr);
    await expect(page.locator('[data-direct-title]:visible')).toHaveText(L('Start Dough','Pétrir la pâte'));

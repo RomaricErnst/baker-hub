@@ -1,5 +1,6 @@
 // @ts-check
 const {test,expect}=require('../../.ci-tools/node_modules/@playwright/test');
+const {nextStep,openPreparation}=require('./direct-bar.cjs'); // round 114: past a due step (the bar then holds only "Step done") through All steps
 const {HOME_RESUME}=require('./home-entry.cjs'); // round 94: the brown card or Continue planning, not Resume →
 
 // 13 Dec 2026 round 60 (CLAUDE.md, round 60): simpler bake day. Preparation's button is the section's forward until a
@@ -47,6 +48,7 @@ async function reopenAt(page,at,fr){
 }
 async function noOverflow(page){expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1)).toBe(true);}
 
+// Round 114: the bar's forward button names the step it opens, with its time under it (it read "Next step ›"); the green line that said the same is gone.
 for(const lang of ['en','fr']){
  const fr=lang==='fr',L=(en,f)=>fr?f:en;
  test.describe(`round 60 (${lang})`,()=>{
@@ -62,16 +64,16 @@ for(const lang of ['en','fr']){
    // Round 76: the link is gone; the Recipe's own button opens Preparation.
    await expect(page.locator('[data-plan-all-prep]')).toHaveCount(0);
    const all=page.locator('[data-recipe-next]:visible').first();
-   await expect(all).toHaveAccessibleName(fr?'Préparation →':'Preparation →');
+   await expect(all).toHaveAccessibleName(fr?'Carte des pizzas':'Pizza menu') /* round 114: the way on before the plan starts */;
    await expect(page.locator('[data-plan-open]')).toHaveCount(0);
-   await all.tap();
+   await openPreparation(page,fr);
    await expect(page.locator('section[data-direct-step]:visible')).toHaveCount(1);
    // Round 64: the link opens Preparation's list (no step opened for the baker: rows on the Recipe are not taps).
    await expect(page.locator('section[data-guide-phase="preparation"]:visible').first()).toBeVisible();
    // (a) Round 65 (T1): seven hours before Start Dough the one brown button names it ("Next: Start Dough · 5:30pm ↓").
    await page.evaluate(()=>window.scrollTo(0,0));
    await expect(page.locator('[data-direct-oven]:visible')).toHaveCount(0);
-   await expect(page.locator('.bh-direct-bar [data-step-next]')).toHaveText(fr?'Suivante ›':'Next step ›'); // round 78: the direct guide's Next
+   await expect(page.locator('.bh-direct-bar [data-step-next]')).toHaveAccessibleName(fr?/^Étape suivante\u00a0: \S/:/^Next step: \S/); // round 78: the direct guide's Next
    // The oven's rows are their own cards, opening in place (no "· in Baking & serving").
    await expect(page.getByText(L('in Baking & serving','dans Cuisson & service'))).toHaveCount(0);
    // Round 81 (owner): the oven's steps close "All steps" but are Baking & serving's pages: a row opens that section on it.
@@ -86,7 +88,7 @@ for(const lang of ['en','fr']){
    await noOverflow(page);
    // Baking & serving: the same direct guide, Preheat then Bake, one per page, no "Overview" pager.
    await expect(page.locator('section[data-guide-phase="cooking"]:visible')).toHaveCount(1);
-   await page.locator('.bh-direct-bar [data-step-next]').tap();
+   await nextStep(page);
    await expect(page.locator('[data-direct-title]:visible')).toHaveText(L('Bake the pizzas','Cuire les pizzas'));
    await expect(page.getByRole('button',{name:L('Overview','Vue d’ensemble'),exact:true})).toHaveCount(0);
    await noOverflow(page);
@@ -100,7 +102,7 @@ for(const lang of ['en','fr']){
    // it is that card's own "Step done" ("Go to: Start Dough ↓" with the card on screen did nothing).
    await expect(page.locator('section[data-guide-phase="preparation"]:visible [id^="bake-step-"]').first()).toBeVisible();
    // Round 65 (T1): within the hour the button names it ("Go to: …"; the tap scrolls to its open card).
-   await expect(page.locator('.bh-direct-bar [data-step-next]')).toHaveText(fr?'Suivante ›':'Next step ›'); // round 78
+   await expect(page.locator('.bh-direct-bar [data-step-next]')).toHaveAccessibleName(fr?/^Étape suivante\u00a0: \S/:/^Next step: \S/); // round 78
    await reopenAt(page,SGT('2026-12-10T17:31'),fr);
    // Batch B (WebKit CI): give the guide's step a moment to show before going on through the bar; the instant check let
    // the phone's speed decide whether a second entry (the bar's sheet, the due page) followed Home's card.

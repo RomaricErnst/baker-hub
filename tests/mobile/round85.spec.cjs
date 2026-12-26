@@ -136,7 +136,7 @@ for(const lang of ['en','fr']){
    // Simple's water row: the total and temperature are the small grey detail too.
    if(n===0){const t=await page.locator('[data-water-total]:visible').first().evaluate(e=>{const cs=getComputedStyle(e);return {fs:parseFloat(cs.fontSize),fw:+cs.fontWeight,color:cs.color};});expect(t.fs).toBeLessThanOrEqual(13);expect(t.fw).toBeLessThan(600);expect(t.color).toBe('rgb(107, 99, 93)');}
    // Same footer, same order.
-   await expect(page.locator('.bh-recipe-next:visible').getByRole('button')).toHaveText([L('Edit choices','Modifier'),L('Preparation →','Préparation →')]);
+   await expect(page.locator('.bh-recipe-next:visible').getByRole('button')).toHaveText([L('Edit choices','Modifier'),L('Pizza menu','Carte des pizzas')]); // round 114: the way on before the plan starts
    const main=MAIN_H[lang][g.width];
    // WebKit sets text wider than Chromium (the bounds are Chromium heights): EN 320 measured 1,468 on WebKit for 1,450; allow 3 %.
    if(main)expect(g.docH).toBeLessThanOrEqual(Math.round(main*1.03));

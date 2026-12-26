@@ -169,7 +169,7 @@ for(const fr of [false,true]){
    await resume(page,fr);
    await section(page,fr,L('Recipe','Recette'));
    const bar=page.locator('.bh-recipe-next:visible').last();
-   await expect(bar.locator('[data-recipe-next]')).toHaveAccessibleName(L('Preparation →','Préparation →')); // round 76
+   await expect(bar.locator('[data-recipe-next]')).toHaveAccessibleName(L('Pizza menu','Carte des pizzas')) /* round 114: the way on before the plan starts */; // round 76
    expect(await fitsOneLine(bar.locator('[data-recipe-next]')),'Recipe button on one line').toBe(true);
    const add=page.locator('[data-add-fillings]:visible');
    await expect(add.locator('[data-errand-name]')).toHaveText(L('Pizza menu','Carte des pizzas')); // round 83: the Pizza menu errand row (round 76's "Choose toppings" is gone)

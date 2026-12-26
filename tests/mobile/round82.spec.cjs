@@ -1,5 +1,6 @@
 // @ts-check
 const {test,expect}=require('../../.ci-tools/node_modules/@playwright/test');
+const {nextStep,nextIs}=require('./direct-bar.cjs'); // round 114: past a due step (the bar then holds only "Step done") through All steps
 const {HOME_RESUME}=require('./home-entry.cjs'); // round 94: the brown card or Continue planning, not Resume →
 const {answerMixFromHome,answerMixInGuide}=require('./answer-mix.cjs'); // round 111: the mix question is answered once, as a baker would (on Home; in the guide where a bake saved before Home knew its mix)
 const fs=require('node:fs'),path=require('node:path');
@@ -64,7 +65,7 @@ for(const lang of ['en','fr']){
   await expect(page.locator('section[data-guide-title="'+SHAPE+'"]:visible')).not.toContainText(L('Cover and put in the fridge until the time shown','Couvrez et mettez au frigo jusqu’à l’heure indiquée'));
   await expect(page.locator('section[data-guide-title="'+FRIDGE+'"]:visible')).toContainText(L('Cover the container or tray tightly','Couvrez bien la boîte'));
   // The green line names the 22:45 action, inside the page, until it is confirmed (owner's pass case at 22:35).
-  await expect(page.locator('[data-direct-next]:visible')).toContainText(L('Next · 10:45pm','Ensuite · 22h45'));
+  await expect(page.locator('section[data-direct-step]:visible').last()).toContainText(L('10:45pm','22h45'));
   // One Tips / Ask row for the page, one brown button.
   await expect(page.locator('[data-step-footer]:visible')).toHaveCount(1);
   await expect(bar(page).locator('[data-step-next]')).toHaveCount(1);
@@ -88,7 +89,7 @@ for(const lang of ['en','fr']){
   await expect(navBar).toContainText(L('since 10:45pm','depuis 22h45'),{timeout:15000});
   await expect(navBar).not.toContainText(L('10:35pm','22h35'));
   // Refrigeration recorded: tomorrow is next.
-  await expect(page.locator('[data-direct-next]:visible')).toContainText(L('Next · Fri 5:15pm · Take the dough out of the fridge','Ensuite · ven. 17h15 · Sortir les pâtons'));
+  await nextIs(page,expect,L('Take the dough out of the fridge','Sortir les pâtons'),L('Fri 5:15pm','ven. 17h15'));
   const after=await ticks(page);
   expect(after).not.toBe(before);
   // One step id stored for the fridge, none for the shaping (ids as before, no page id).
@@ -131,7 +132,7 @@ for(const lang of ['en','fr']){
   await expect(page.locator('[data-rise-setup]:visible')).toContainText(L('Mark the level with a rubber band','Marquez le niveau avec un élastique'));
   const before=await ticks(page);
   const titles=[];
-  for(let i=0;i<10;i++){titles.push((await title(page).textContent()).trim());const nx=bar(page).locator('[data-step-next]');if(!(await nx.count()))break;await nx.tap();
+  for(let i=0;i<10;i++){titles.push((await title(page).textContent()).trim());const nx=bar(page).locator('[data-step-next]');if(!(await nx.count()))break;await nextStep(page);
    if(i===0){await shot(page,`fold-page-${lang}`);await expect(page.locator('section[data-guide-step]:visible')).not.toContainText(SETUP);
     await expect(page.locator('section[data-guide-step]:visible')).toContainText(L('One set of stretch & folds','Une série de rabats'));}}
   expect(titles).toEqual([L('Start Dough','Pétrir la pâte'),L('Fold 1','Rabat 1'),L('Fold 2','Rabat 2'),PAGE,L('Take the dough out of the fridge','Sortir les pâtons')]);
@@ -141,7 +142,7 @@ for(const lang of ['en','fr']){
   for(let i=0;i<4;i++){const pv=bar(page).locator('[data-step-prev]');if(!(await pv.count()))break;await pv.tap();}
   await expect(title(page)).toHaveText(L('Preheat the oven','Préchauffer le four'));
   await expect(page.locator('[data-direct-action]:visible')).toHaveCount(0);
-  await bar(page).locator('[data-step-next]').tap();
+  await nextStep(page);
   await expect(title(page)).toHaveText(L('Bake the pizzas','Cuire les pizzas'));
   expect(await ticks(page)).toBe(before);
   await noOverflow(page);
@@ -156,7 +157,7 @@ for(const lang of ['en','fr']){
   await expect(fold).toHaveCount(1);
   await expect(fold).toHaveText(L('Fold done','Rabat fait'));
   await oneLine(fold);
-  await expect(page.locator('[data-direct-next]:visible')).toContainText(L('Next · 10:30pm · Divide and shape into balls','Ensuite · 22h30 · Diviser et façonner'));
+  await nextIs(page,expect,L('Divide and shape into balls','Diviser et façonner'),L('10:30pm','22h30'));
   // Coordinator (b): fold 2 is due; read from fold 1 (before it), the way back names it.
   await bar(page).locator('[data-step-prev]').tap();
   await expect(title(page)).toHaveText(L('Fold 1','Rabat 1'));

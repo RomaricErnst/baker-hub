@@ -156,7 +156,7 @@ export default function BakeNavigator({active,fr,onChange,recipeMeal,shoppingSta
   };
 
   return <>
-    <button ref={trigger} type="button" className="bh-bar-button bh-navigator-current bh-bake-navigator-trigger" aria-haspopup="dialog" aria-expanded={open} onClick={()=>{setOpenGroup(null);setChoicesOpen(false);setOpen(true);}}>
+    <button ref={trigger} type="button" className="bh-bar-button bh-bake-navigator bh-navigator-current bh-bake-navigator-trigger" aria-haspopup="dialog" aria-expanded={open} onClick={()=>{setOpenGroup(null);setChoicesOpen(false);setOpen(true);}}>
       <span className="bh-bar-section"><span className="bh-navigator-name">{currentName}</span><Chevron/></span>
       {second&&<>
         <span className="bh-bar-line" data-due={second.due||undefined} aria-hidden={second.sr?true:undefined}><span data-navigator-bake className="bh-navigator-bake">{second.text}</span>{second.when&&<span data-navigator-when className="bh-navigator-when">{` · ${second.when}`}</span>}</span>

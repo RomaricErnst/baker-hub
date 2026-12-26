@@ -1,5 +1,6 @@
 // @ts-check
 const {test,expect}=require('../../.ci-tools/node_modules/@playwright/test');
+const {nextStep}=require('./direct-bar.cjs'); // round 114: past a due step (the bar then holds only "Step done") through All steps
 const fs=require('node:fs'),path=require('node:path');
 const {HOME_RESUME}=require('./home-entry.cjs');
 const {pinClock,SGT}=require('./clock.cjs');
@@ -85,7 +86,7 @@ async function enter(page){
 async function cards(page){
   if(!(await page.locator('[data-cards-grid]:visible').count())){
     await section(page,/Cuisson|Baking/);
-    for(let i=0;i<8&&!(await page.locator('[data-cook-pizzas]:visible').count())&&!(await page.locator('[data-cards-grid]:visible').count());i++){const n=page.locator('[data-step-next]:visible');if(!await n.count())break;await n.first().tap();await page.waitForTimeout(250);}
+    for(let i=0;i<8&&!(await page.locator('[data-cook-pizzas]:visible').count())&&!(await page.locator('[data-cards-grid]:visible').count());i++){if(!await page.locator('.bh-direct-bar [data-step-next]').count())break;await nextStep(page);await page.waitForTimeout(250);}
     if(!(await page.locator('[data-cards-grid]:visible').count()))await page.locator('[data-cook-pizzas]:visible').tap();
   }
   await page.locator('[data-cards-grid]:visible').waitFor();
@@ -286,7 +287,7 @@ for(const [lang,locale] of LANGS) test.describe(lang,()=>{
     const notes=sheet.getByRole('textbox',{name:fr?'Mes notes pour la prochaine fois':'Notes for next time',exact:true});
     const text=fr?'Moins de sel.':'Less salt.';
     await notes.fill(text);
-    await sheet.getByRole('button',{name:fr?'Enregistrer la note':'Save note',exact:true}).tap();
+    await notes.blur(); // round 114: the note is kept as it is written; no Save button
     await expect.poll(async()=>(await journal(bake))[0].note).toBe(text);
     await expect.poll(async()=>(await stored(bake)).resultNotes,{timeout:10000}).toBe(text);
     await notes.scrollIntoViewIfNeeded();

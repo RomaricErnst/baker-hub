@@ -79,7 +79,7 @@ for(const lang of ['en','fr']){
   const before=await session(page);
   const open=page.locator('[data-yeast-type-open]').first();
   await expect(open).toContainText(L('Instant dry yeast','Levure sèche instantanée'));
-  await expect(open).toContainText('▾');
+  await expect(open.locator('svg')).toHaveCount(1); // round 114: the chevron is drawn, not typed
   expect((await open.boundingBox()).height).toBeGreaterThanOrEqual(44);
   await expect(page.getByText(/or [\d.,]+ g fresh yeast|ou [\d.,]+ g de levure fraîche/)).toHaveCount(0);
   await open.tap();

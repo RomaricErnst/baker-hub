@@ -47,7 +47,7 @@ async function reopenAt(page,at,fr){
  await expect(page.locator('.bh-bake-navigator-trigger').first()).toBeVisible({timeout:15000});
  // Batch B (WebKit CI): the guide's step is given a moment to show before this instant check decides the route.
  await page.locator('section[data-direct-step]:visible').first().waitFor({state:'visible',timeout:4000}).catch(()=>{});
- if(!(await page.locator('[data-prep-count-slot]').count()))await toSection(page,fr?/^Préparation/:/^Preparation/);
+ if(!(await page.locator('section[data-direct-step]:visible').count()))await toSection(page,fr?/^Préparation/:/^Preparation/);
  await page.evaluate(()=>window.scrollTo(0,0));
 }
 const openStep=page=>page.locator('section[data-guide-phase="preparation"]:visible:has([id^="bake-step-"])');
@@ -60,6 +60,8 @@ async function openGuideStep(page,section,rowText){
  await page.getByRole('dialog').locator('[data-sheet-row]').filter({hasText:rowText}).first().tap();
 }
 
+// Round 114: no typed ▾: the chevron is drawn.
+// Round 114: the bar's forward button names the step it opens, with its time under it (it read "Next step ›").
 for(const lang of ['en','fr']){
  const fr=lang==='fr',L=(en,f)=>fr?f:en;
  test.describe(`round 47 (${lang})`,()=>{
@@ -83,7 +85,7 @@ for(const lang of ['en','fr']){
    const next=page.locator('.bh-direct-bar [data-step-next]');
    // Round 61 (7): Start Dough is on a later day (Friday), so the button names it with its day, not the way on.
    // Round 70 (A): before the first step Preparation is a preview; the button pages through the steps.
-   await expect(next).toHaveText(L('Next step ›','Suivante ›'));
+   await expect(next).toHaveAccessibleName(L(/^Next step: \S/,/^Étape suivante\u00a0: \S/));
    await page.locator('section[data-direct-step]:visible [data-all-steps]').tap();
    await expect(page.locator('[data-sheet-state="preview"]')).toHaveText(L('Preview · starts Fri 5:30pm','Aperçu · début ven. 17h30'));
    await page.keyboard.press('Escape');
@@ -94,7 +96,7 @@ for(const lang of ['en','fr']){
    // Round 65 (T1): Start Dough's card open here, within the hour: the button still names it ("Go to: …", it scrolls to the
    // card); "Baking & serving" only once every Preparation step is behind or the oven's time has come.
    await expect(openStep(page)).toHaveCount(1);
-   await expect(next).toHaveText(L('Next step ›','Suivante ›')); // round 78
+   await expect(next).toHaveAccessibleName(L(/^Next step: \S/,/^Étape suivante\u00a0: \S/)); // round 78
    await expect(page.locator('[data-direct-oven]:visible')).toHaveCount(0);
    // At the mix, tick it; it folds once the clock is past it.
    await reopenAt(page,s.startTime+5*60000,fr);
@@ -135,7 +137,7 @@ for(const lang of ['en','fr']){
    await expect(note).toContainText(L('Start Dough Fri 8:30am (was 10:30am)','Pétrir la pâte ven. 8h30 (au lieu de 10h30)'));
    await expect(note.locator('[data-plan-change="fridge"]')).toContainText(L('fridge','frigo'));
    const more=note.locator('[data-plan-changes-more]');
-   await expect(more).toHaveText(L(/^and \d more ▾$/,/^et \d de plus ▾$/));
+   await expect(more).toHaveText(L(/^and \d more$/,/^et \d de plus$/));
    await more.tap();
    expect(await note.locator('[data-plan-change]').count()).toBeGreaterThan(3);
    await expect(title).toHaveText(L('Classic Neapolitan','Napolitaine classique')); // round 68 (owner, item 08)

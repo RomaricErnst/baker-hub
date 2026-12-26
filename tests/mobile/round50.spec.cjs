@@ -122,7 +122,7 @@ for(const lang of ['en','fr']){
    await expect(openStep(page).locator('[data-prep-status]')).toHaveText('');
    // Round 82: the spread page shows the proof after it (a wait, no page of its own): the green line sits under the
    // page's last part, and the page is Preparation's last (its brown button is "Baking & serving →", round 81).
-   await expect(page.locator('[data-direct-next]:visible')).toBeVisible();
+   await expect(page.locator('[data-direct-oven] .bh-step-cta-line')).toBeVisible(); // round 114: named on the bar's button, no green line
    await expect(page.locator('[data-direct-oven]:visible')).toHaveCount(1);
    // 4: a later step ticked more than 30 minutes early asks first; Cancel leaves it unticked, Tick ticks.
    // (the bar's step during the wait is still ahead: open the last action early)

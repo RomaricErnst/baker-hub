@@ -1,5 +1,6 @@
 // @ts-check
 const {test,expect}=require('../../.ci-tools/node_modules/@playwright/test');
+const {openPreparation}=require('./direct-bar.cjs'); // round 114
 const {HOME_RESUME}=require('./home-entry.cjs'); // round 94: the brown card or Continue planning, not Resume →
 const fs=require('node:fs'),path=require('node:path');
 
@@ -25,6 +26,7 @@ async function boot(page,{at,lang}){
 async function toSection(page,re){await page.locator('.bh-bake-navigator-trigger').first().tap();await page.getByRole('dialog').getByRole('button',{name:re}).first().tap();await page.waitForTimeout(600);}
 async function noOverflow(page){expect(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth)).toBe(true);}
 
+// Round 114: the bar's forward button names the step it opens, with its time under it (it read "Next step ›").
 for(const lang of ['en','fr']){
  const fr=lang==='fr';
  test(`${lang}: Preparation previews until its first step, then goes live by itself`,async({page})=>{
@@ -33,9 +35,9 @@ for(const lang of ['en','fr']){
   if(!(await page.locator('[data-recipe-plan]:visible').count()))await toSection(page,fr?/^Recette/:/^Recipe/);
   await expect(page.locator('[data-plan-all-prep]')).toHaveCount(0);
   const link=page.locator('[data-recipe-next]:visible').first();
-  await expect(link).toHaveAccessibleName(fr?'Préparation →':'Preparation →');
+  await expect(link).toHaveAccessibleName(fr?'Carte des pizzas':'Pizza menu') /* round 114: the way on before the plan starts */;
   expect((await link.boundingBox()).height).toBeLessThan(50);
-  await link.tap();
+  await openPreparation(page,fr);
   const state=page.locator('[data-prep-state]');
   await expect(state).toHaveAttribute('data-prep-state','preview',{timeout:20000});
   // Round 78: the status word on the step; the start is the "All steps" sheet's line.
@@ -50,7 +52,7 @@ for(const lang of ['en','fr']){
   await expect(page.locator('[data-step-mark]')).toHaveCount(0);
   // The button pages through the steps (round 78: "Next step ›", one step at a time).
   const next=page.locator('.bh-direct-bar [data-step-next]');
-  await expect(next).toHaveText(fr?'Suivante ›':'Next step ›');
+  await expect(next).toHaveAccessibleName(fr?/^Étape suivante\u00a0: \S/:/^Next step: \S/);
   const first=await next.getAttribute('data-step-next');
   await next.tap();
   // Round 82: a page number may be a fold's page (no card of its own number): the page shown is the step page's.

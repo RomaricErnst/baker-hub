@@ -143,7 +143,7 @@ for(const lang of ['en','fr']){
    if((await pct.getAttribute('aria-pressed')==='true')!==p)await pct.tap();
    if((await cups.getAttribute('aria-pressed')==='true')!==c)await cups.tap();
    await expect(pct).toHaveAttribute('aria-pressed',String(p));await expect(cups).toHaveAttribute('aria-pressed',String(c));
-   await expect(pct).toHaveText(p?/^✓/:/^[^✓]/,{useInnerText:true});await expect(cups).toHaveText(c?/^✓/:/^[^✓]/,{useInnerText:true});
+   await expect(pct).not.toContainText('✓');await expect(cups).not.toContainText('✓'); // round 114: a chosen chip is filled, no typed ✓
    await expect(card.locator('[data-pct-header]')).toHaveCount(p?1:0);
    await expect(card.locator('[data-cups]').first()).toHaveCount(c?1:0);
    // Grams stay the amounts, whatever is shown beside them; the yeast type stays a control.
