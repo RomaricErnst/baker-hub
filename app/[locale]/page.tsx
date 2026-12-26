@@ -107,7 +107,7 @@ import { prefersBroiler } from '../utils/ovenWords';
 import { clockMark, missedStepQuestion } from '../utils/guideProgress';
 import type { GuideArrival } from '../utils/guideArrival';
 import { ovenBusyMinutes, bakeEndAt, ovenClash, nextFreeOvenShift, ovenBusyClause, ovenUseEnd, ovenFreeAt, ovenTakenAt, type OvenUse } from '../utils/ovenWindow';
-import { listJournal, homeQuestion, recordGeneratedBake, refreshCurrentJournalSnapshot, forgetCurrentJournalBake, setCurrentJournalId, currentJournalId, getJournalEntry, liveJournalBakes, liveBakeRows, mergeSharedJarRows, homeLayout, journalBakeOver, sessionJournalEntry, guidePlanSnapshot, journalBakeFinished, type JournalEntry, type LiveJournalBake, type HomeLayout } from '../lib/localJournal';
+import { listJournal, homeQuestion, recordGeneratedBake, refreshCurrentJournalSnapshot, forgetCurrentJournalBake, setCurrentJournalId, currentJournalId, getJournalEntry, liveJournalBakes, liveBakeRows, mergeSharedJarRows, homeLayout, journalBakeOver, sessionJournalEntry, guidePlanSnapshot, guideDoneTimes, journalBakeFinished, type JournalEntry, type LiveJournalBake, type HomeLayout } from '../lib/localJournal';
 import { deleteJournalPhotos } from '../lib/journalPhotos';
 import { archiveLocalBake, setDraftHiddenFromHome, preservePreviousBake, acceptCurrentSessionStorage, clearSession, loadSession, saveSession, serializeStarterEvents, restoreStarterEvents, normalizeMixingBatches, normalizeFlourTarget, stashAuthIntent, readAuthIntent, clearAuthIntent, type SessionData } from '../lib/session';
 import { upsertBakeEvent } from '../lib/supabase/saveBakeEvent';
@@ -2692,7 +2692,7 @@ export default function Home() {
   // The plan inputs a remaining plan was made for (never the clock, the bake or a busy time's covers).
   const remainingKeyNow = JSON.stringify([styleKey, kitchenTemp, fridgeTemp, mixerType, numItems, itemWeight, selectedMixingBatches, planPreheatMin, planLadder, prefermentType ?? 'none', yeastType === 'sourdough', effectiveYeastOverride ?? null, levainBulkFactor,
     blocks.map(b => [+b.from, +b.to, b.label])]);
-  const remainingNow = recordedMixAt !== undefined && eatTime ? remainingShape(remaining, remainingKeyNow, +startTime, +eatTime) : null;
+  const remainingNow = eatTime ? remainingShape(remaining, remainingKeyNow, +startTime, +eatTime) : null;
   const entryShapeNow = useMemo(() => {
     if (remainingNow) return { shape: remainingNow.shape, kept: true };
     if (effectiveYeastOverride === undefined || !yeastEntryBase) return { shape: exitLeadOnly, kept: false };
@@ -3295,7 +3295,7 @@ export default function Home() {
       kitchenTemp, waterSource, measuredWaterTemp, waterMethod, spiralIceConfirmed, mixingBatches, mixerCapacityG: customMixerCapacityG, resultNotes, previousNote, previousRating, rebakeApplied, preheatExtraMin, exitLead, planExitLead: planExitLead(schedule, kitchenTemp, styleKey), containerCapacityLitres, humidity, fridgeTemp,
       flourBlend, prefermentType, prefermentFlourPct, prefOffsetH, timingOverrides, execution, mixExecution, starterFeedRecords, starterRecoveryPending,
       qtyChosen, flourChosen, prefermentChosen, customKitchenConfirmed, confirmedSettings: adjustOpen && adjustRef.current ? adjustRef.current.confirmed : confirmedSettings, ...(fineTunedSimple ? {fineTunedSimple: true} : {}), ...(prefTapped ? {prefermentTapped: prefTapped} : {}),
-      manualHydration, manualOil, manualSugar, manualSalt, yeastPctOverride, ...(fridgeTimeH!==undefined&&yeastPctOverride===undefined?{fridgeTimeH}:{}), prefYeastOverride, entryNightKept: yeastPctOverride !== undefined || prefYeastOverride ? entryNightKept : undefined, ...(yeastPctOverride !== undefined && acceptedEntry ? {acceptedEntry} : {}), ...(remaining && (execution || mixExecution) ? {remaining} : {}), starterPctOverride, autoStarterPct,
+      manualHydration, manualOil, manualSugar, manualSalt, yeastPctOverride, ...(fridgeTimeH!==undefined&&yeastPctOverride===undefined?{fridgeTimeH}:{}), prefYeastOverride, entryNightKept: yeastPctOverride !== undefined || prefYeastOverride ? entryNightKept : undefined, ...(yeastPctOverride !== undefined && acceptedEntry ? {acceptedEntry} : {}), ...(remaining ? {remaining} : {}), starterPctOverride, autoStarterPct,
       targetDoughTemp, flourInFridge, measuredFlourTemp, measuredPrefermentTemp, wastePct: wasteAllowance, addSeeds, priorityOverride,
       prefGoesInFridge, poolishStorage, bigaStorage,
       startTime: startTime?.getTime() ?? null,
@@ -3548,7 +3548,11 @@ export default function Home() {
   const planPoint=():PlanPoint=>({mix:+startTime,bake:eatTime?+eatTime:+startTime,prefH:prefOffsetH,extra:preheatExtraMin,...(exitLeadMin!==undefined?{shape:exitLeadMin}:{})});
   /** The plan before this record: kept from the first record on, so a time changed later never starts from a moved plan. */
   const beforeRecord=(which:'pref'|'mix'):PlanPoint=>{const kept=remaining?.before?.[which],recorded=which==='mix'?recordedMixAt!==undefined:!!execution&&execution.method!=='none';
-    const point=recorded&&kept?kept:planPoint();return recorded&&kept&&remaining?.asked!==undefined?{...point,bake:remaining.asked}:point;};
+    return recorded&&kept?{...kept,bake:bakeWanted(kept)}:planPoint();};
+  /** The bake time the baker wants: the one they chose since the record (here, or in the time editor), else the plan's. */
+  const bakeWanted=(point:PlanPoint)=>remaining&&eatTime&&+eatTime!==remaining.bake?+eatTime:remaining?.asked??point.bake;
+  /** Steps ticked after the mix: from then on no other mix time may move them (R2). */
+  const doneAfterMix=()=>doneStepTimes().some(t=>t>+startTime+60000);
   /** What a dough already mixed makes of a plan: it works, is ready before the bake, needs more time, or has no plan. */
   const doughVerdict=(plan:ScheduleResult,mix:Date,used:NonNullable<typeof recipe>|undefined,fact:BakeExecution|undefined=planExecution):'ok'|'early'|'late'|'none'=>{
     if(!hasCoherentScheduleShape(plan,mix)||plan.bulkConflict||plan.preparationInvalid)return 'none';
@@ -3586,7 +3590,7 @@ export default function Home() {
     const best=(bake:number)=>{
       let first:{shape?:PlanShape;plan:ScheduleResult;verdict:ReturnType<typeof doughVerdict>}|null=null;
       const entered=effectiveYeastOverride!==undefined;
-      for(const shape of entered?[()=>from.shape,()=>enteredShapeFor(bake)]:[()=>from.shape]){
+      for(const shape of [()=>from.shape,...(done.length?[()=>exitLeadMin]:[]),...(entered?[()=>enteredShapeFor(bake)]:[])]){
         const s=shape();
         try{const plan=buildPlan(mix,new Date(bake),s);if(!holds(plan))continue;
           const verdict=doughVerdict(plan,mix,used,fact),found={shape:s,plan,verdict};if(verdict==='ok')return found;first??=found;}catch{/* not buildable */}
@@ -3619,8 +3623,9 @@ export default function Home() {
     if(which==='pref'||direct)setExecution(undefined);
     if(which==='mix')setMixExecution(undefined);
     setExecutionClash(false);
-    if(!point){saveSession(buildSessionPayload(cleared));return;}
-    const bake=remaining?.asked??point.bake,next=which==='mix'&&remaining?.before?.pref?{key:remainingKeyNow,mix:point.mix,bake,before:{pref:remaining.before.pref}}:null;
+    // Later steps are done: the plan they were done on stays (R2).
+    if(!point||which==='mix'&&doneAfterMix()){saveSession(buildSessionPayload(cleared));return;}
+    const bake=bakeWanted(point),next=which==='mix'&&remaining?.before?.pref?{key:remainingKeyNow,mix:point.mix,bake,before:{pref:remaining.before.pref}}:null;
     setStartTime(new Date(point.mix));setEatTime(new Date(bake));setPrefOffsetH(point.prefH);setPreheatExtraMin(point.extra);setRemaining(next);setPlanMoved(null);setChangeBase(null);
     const accepted=acceptedPlan?{...acceptedPlan,bakeAt:bake}:acceptedPlan;setAcceptedPlan(accepted);
     saveSession(buildSessionPayload({...cleared,startTime:point.mix,eatTime:bake,prefOffsetH:point.prefH,preheatExtraMin:point.extra,remaining:next??undefined,acceptedEatTime:accepted?.bakeAt}));
@@ -3638,9 +3643,9 @@ export default function Home() {
     // Recorded within the plan's 15 minutes (round 11, Maya: mixed 1 min early): the dough in the bowl is the plan's.
     const onPlan=recordedOnPlan(at,planned),before={...remaining?.before,[direct?'mix':'pref']:from};
     if(direct){
-      const plan=onPlan?{mix:at,bake:from.bake,ok:true,shape:from.shape,moves:true}:mixedRule(at,from,actual.recipe,actual);
+      const plan=onPlan&&!doneAfterMix()?{mix:at,bake:from.bake,ok:true,shape:from.shape,moves:true}:mixedRule(at,from,actual.recipe,actual);
       applyRecord({execution:plan.moves?actual:{...actual,planAt:plan.mix},mix:plan.mix,bake:plan.bake,prefH:0,ok:plan.ok,say:!tap&&!onPlan,
-        remaining:{key:remainingKeyNow,mix:plan.mix,bake:plan.bake,...(plan.shape!==undefined?{shape:plan.shape}:{}),before}});
+        remaining:{key:remainingKeyNow,mixed:true,mix:plan.mix,bake:plan.bake,...(plan.shape!==undefined?{shape:plan.shape}:{}),before}});
       return;
     }
     // The dough it went into is mixed: the time is a fact on its step, the plan runs from the mix.
@@ -3656,12 +3661,12 @@ export default function Home() {
     // confirmed late) moves the mix to it rather than leaving "Yes, at …" without effect (17 Nov 2026 retention round 2).
     if(prepared&&at<prepared.actualAt){if(prepared.actualAt>Date.now())return;at=prepared.actualAt;}
     const from=beforeRecord('mix'),used=mixExecution?.recipe??recipe,onPlan=recordedOnPlan(at,from.mix);
-    const plan=onPlan?{mix:at,bake:from.bake,ok:true,shape:from.shape,moves:true}:mixedRule(at,from,used,prepared);
+    const plan=onPlan&&!doneAfterMix()?{mix:at,bake:from.bake,ok:true,shape:from.shape,moves:true}:mixedRule(at,from,used,prepared);
     const actual:MixExecution={actualAt:at,recordedAt:Math.max(Date.now(),at),recipe:used,stated:!tap&&at!==from.mix,...(started?{started:true}:{}),...(plan.moves?{}:{planAt:plan.mix}),...lateAnswer(mixExecution,from.mix,Date.now(),started,mixOnTimeMs)};
     // Recording the mix never routes into setup and never gates the guide: the dough exists, the steps that
     // follow are what the baker needs. A plan that no longer fits is said in Preparation (17 Nov 2026 retention round 2).
     applyRecord({execution:prepared,mixExecution:actual,mix:plan.mix,bake:plan.bake,prefH:prepared?(plan.mix-(prepared.planAt??prepared.actualAt))/3600000:prefOffsetH,ok:plan.ok,say:!tap&&!onPlan,
-      remaining:{key:remainingKeyNow,mix:plan.mix,bake:plan.bake,...(plan.shape!==undefined?{shape:plan.shape}:{}),before:{...remaining?.before,mix:from}}});
+      remaining:{key:remainingKeyNow,mixed:true,mix:plan.mix,bake:plan.bake,...(plan.shape!==undefined?{shape:plan.shape}:{}),before:{...remaining?.before,mix:from}}});
   }
   // ── Round 72 (1): "I'm starting now" on the preview's first step ─────────────────────────────────────────────────
   // Pressed 14 days early it marked the poolish made and showed "Poolish · 326 h 30", and Undo left the moved plan. Now the
@@ -3751,7 +3756,7 @@ export default function Home() {
     setChangeBase(acceptedSnapRef.current);setPlanMoved({from:+startTime,to:+start,...(+bake!==+eatTime?{bakeFrom:+eatTime}:{})});
     const accepted=acceptedPlan?{...acceptedPlan,startTime:+start,preparationAt:at,bakeAt:+bake}:acceptedPlan;
     setExecution(exec);setReplanRequested(false);setStartTime(start);setEatTime(bake);setPrefOffsetH(exec.prefHours);setTimingOverrides({});setSessionRestored(true);setScheduleCandidateValid(valid);setExecutionClash(!valid);setAcceptedPlan(accepted);
-    const next:RemainingPlan={key:remainingKeyNow,mix:+start,bake:+bake,...(commercialMethod==='none'&&shape!==undefined?{shape}:{}),before};
+    const next:RemainingPlan={key:remainingKeyNow,...(commercialMethod==='none'?{mixed:true as const,...(shape!==undefined?{shape}:{})}:{}),mix:+start,bake:+bake,before};
     setRemaining(next);
     saveSession(buildSessionPayload({execution:exec,remaining:next,startTime:+start,eatTime:+bake,prefOffsetH:exec.prefHours,timingOverrides:{},executionClash:!valid,acceptedStartTime:accepted?.startTime,acceptedPreparationAt:accepted?.preparationAt,acceptedEatTime:accepted?.bakeAt}));
   }
@@ -3783,7 +3788,7 @@ export default function Home() {
   }
   // A new bake time after the mix (round 26, B1.4): the recorded mix stays the plan's start, the remaining steps are
   // rebuilt to the new bake and judged as a recorded mix is (busy times, the yeast in the bowl).
-  const doneStepTimes=():number[]=>{try{const id=journalId??currentJournalId();const snap=id?guidePlanSnapshot(id):null;return snap?snap.steps.filter(step=>step.done).map(step=>step.at):[];}catch{return [];}};
+  const doneStepTimes=():number[]=>{try{const id=journalId??currentJournalId();return id?guideDoneTimes(id):[];}catch{return [];}};
   // Round 113 (R2, R3): the plan for a bake moved after the mix, built from the plan the mix was recorded on (never from
   // the last move): the editor describes it, checks it and applies it, one object. A take-out or a preheat already done
   // keeps its time (the proof, or a longer preheat, takes the difference). A step ticked in the guide, and every step
@@ -3832,7 +3837,7 @@ export default function Home() {
     const found=bakeMoveFor(bake);
     if(!found||!found.move.ok){warnRefusedApply('remaining-timing','steps done would move');return false;}
     const {move,base}=found;
-    const next:RemainingPlan={key:remainingKeyNow,mix:recordedMixAt,bake:+bake,...(move.shape!==undefined?{shape:move.shape}:{}),base,...(remaining?.before?{before:remaining.before}:{}),asked:+bake};
+    const next:RemainingPlan={key:remainingKeyNow,mixed:true,mix:recordedMixAt,bake:+bake,...(move.shape!==undefined?{shape:move.shape}:{}),base,...(remaining?.before?{before:remaining.before}:{}),asked:+bake};
     const accepted=acceptedPlan?{...acceptedPlan,bakeAt:+bake}:acceptedPlan;
     setRemaining(next);setPreheatExtraMin(move.extra);setAcceptedPlan(accepted);
     setEatTime(bake);setStartTime(new Date(recordedMixAt));setTimingOverrides({});setScheduleCandidateValid(move.fine);setExecutionClash(!move.fine);setReplanRequested(false);

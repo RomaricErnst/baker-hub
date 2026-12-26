@@ -317,6 +317,15 @@ export function guidePlanSnapshot(id: string, locale?: string): GuidePlan | null
   }), ...(plan.mixClosesAt !== undefined ? { mixClosesAt: plan.mixClosesAt } : {}), ...(plan.folds ? { folds: plan.folds.map(f => ({ ...f, title: own?.folds?.find(o => o.id === f.id)?.title ?? foldActionLabel(f.id, fr) ?? f.title })) } : {}) };
 }
 
+/** The planned times of everything ticked in the guide, the folds included (round 113: what a moved bake never moves). */
+export function guideDoneTimes(id: string): number[] {
+  const plan = guidePlanSnapshot(id);
+  if (!plan) return [];
+  let folds: unknown = [];
+  try { folds = JSON.parse(storage()?.getItem('bh_guide_done_v2:' + JSON.stringify({ bake: id }) + ':folds') ?? '[]'); } catch {}
+  return [...plan.steps.filter(step => step.done).map(step => step.at), ...(plan.folds ?? []).filter(fold => Array.isArray(folds) && folds.includes(fold.id)).map(fold => fold.at)];
+}
+
 /** A bake that is finished for home (round 61, item 4: Julien rated his pizzas at 22:30 and home still read "Now: Bake
  *  the pizzas · since 20:00"): marked baked, rated, or every guide step ticked. The time rules stay where they are. */
 export function journalBakeFinished(entry: JournalEntry): boolean {

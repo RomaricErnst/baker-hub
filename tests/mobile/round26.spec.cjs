@@ -146,7 +146,8 @@ for(const lang of ['en','fr']){
    // (it was a card at the top of Preparation).
    await expect(page.locator('.bh-start-status')).toHaveCount(0);
    await expect(page.locator('[data-late-question] [data-late-planned]')).toBeVisible();
-   await expect(page.locator('[data-late-question] [data-late-now]')).toBeVisible();
+   // Round 113: twenty minutes in, the mix is not late (its planned end is still ahead): one "Yes", no "just now" yet.
+   await expect(page.locator('[data-late-question] [data-late-now]')).toHaveCount(0);
    // The Start Dough step is open (due); 40 minutes on, the clock marks the rise but the panel stays Start Dough.
    const open=page.locator('[data-guide-step]:visible:has([data-late-question])');
    await expect(open).toHaveCount(1);

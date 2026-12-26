@@ -40,7 +40,7 @@ test('Maya (30 °C, nights): mixed 1 min early, the remaining plan fits; the dos
   const page=fs.readFileSync(path.join(__dirname,'../app/[locale]/page.tsx'),'utf8');
   // Round 113: on plan, the plan stands whatever the minute's dose; off plan, the one rule judges it (`mixedRule`).
   a.match(page,/const onPlan=recordedOnPlan\(at,planned\)/);
-  a.match(page,/const plan=onPlan\?\{mix:at,bake:from\.bake,ok:true,shape:from\.shape,moves:true\}:mixedRule\(at,from,actual\.recipe,actual\);/);
+  a.match(page,/const plan=onPlan&&!doneAfterMix\(\)\?\{mix:at,bake:from\.bake,ok:true,shape:from\.shape,moves:true\}:mixedRule\(at,from,actual\.recipe,actual\);/);
 });
 
 test('a feed recorded within 15 minutes keeps the rest of the starter plan',()=>{

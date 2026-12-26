@@ -44,14 +44,15 @@ test('R1, R4 · p7 finding 1: a poolish made at 10:00 for 7:00 moves the mix to 
 });
 
 test('R1: a time changed later starts from the plan before the record, never from the plan it moved', () => {
-  assert.match(page, /const point=recorded&&kept\?kept:planPoint\(\);/);
+  assert.match(page, /return recorded&&kept\?\{\.\.\.kept,bake:bakeWanted\(kept\)\}:planPoint\(\);/);
   assert.match(page, /onUndo=\{\(\)=>undoRecord\('mix'\)\}/);
   const point = { mix: MIX, bake: BAKE, prefH: 11, extra: 0 };
-  const saved = { key: 'k', mix: MIX + H, bake: BAKE, shape: { rtScale: 1.2 }, before: { pref: point }, asked: BAKE };
+  const saved = { key: 'k', mixed: true, mix: MIX + H, bake: BAKE, shape: { rtScale: 1.2 }, before: { pref: point }, asked: BAKE };
   assert.deepEqual(R.normalizeRemainingPlan(JSON.parse(JSON.stringify(saved))), saved);
   assert.equal(R.normalizeRemainingPlan({ key: 'k', mix: 'x', bake: BAKE }), null);
   // The shape holds for that plan only: another mix, bake or input derives it afresh.
   assert.deepEqual(R.remainingShape(saved, 'k', MIX + H, BAKE), { shape: { rtScale: 1.2 } });
+  assert.equal(R.remainingShape({ ...saved, mixed: undefined }, 'k', MIX + H, BAKE), null); // a preferment only: the plan derives its shape
   for (const [key, mix, bake] of [['other', MIX + H, BAKE], ['k', MIX, BAKE], ['k', MIX + H, BAKE + H], [null, MIX + H, BAKE]]) assert.equal(R.remainingShape(saved, key, mix, bake), null);
 });
 
@@ -113,6 +114,9 @@ test('R2 · p7 finding 3: "the rest of the balls" is what the take-out asked for
   assert.ok(S.waitingBalls({ exit, bake, bakeEnd: end, maxH: 3.5 }).staggerMin > 0); // what added "7:15pm · the rest" at 9:20pm
   assert.equal(S.ballsRestKey(exit), `rest:${exit}`);
   assert.match(guide, /const kept = ballsWait && schedule\.coldRetard2End \? tickedAt\[ballsRestKey\(\+schedule\.coldRetard2End\)\] : undefined;\n    if \(ballsWait && kept !== undefined\) ballsWait\.staggerMin = kept > 0 \? kept : null;/);
+  // A ticked fold is done too.
+  assert.match(read('app/lib/localJournal.ts'), /export function guideDoneTimes\(id: string\)/);
+  assert.match(page, /return id\?guideDoneTimes\(id\):\[\];/);
   assert.match(guide, /if \(next\.has\(s\)\) map\[key\] = ballsWait\?\.staggerMin \?\? 0; else delete map\[key\];/);
 });
 

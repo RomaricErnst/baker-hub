@@ -22,6 +22,8 @@ export interface RemainingPlan {
   /** The inputs it was made for; never the clock. */
   key: string;
   mix: number; bake: number; shape?: PlanShape;
+  /** The dough is mixed: `shape` is the plan's. Before the mix (a preferment recorded) the plan's own derivation gives it. */
+  mixed?: true;
   /** The plan the bake moves are built from (R3): the one on screen at the first move after the mix. */
   base?: { bake: number; extra: number; shape?: PlanShape };
   before?: { pref?: PlanPoint; mix?: PlanPoint };
@@ -82,7 +84,7 @@ export function remainingPlan(o: RemainingInput): RemainingAnswer | null {
   // baker is doing it now, at night by their own choice).
   const itself = (a: Action) => Math.abs(+a.at - at) <= MINUTE && ['preferment', 'mix', 'autolyse'].includes(a.id);
   const search = (nights: (actions: Action[]) => Nights) => findLaterBakeStartingNow({ at, plannedBake: planned.bake, doughMs: o.doughMs, prefWindow: o.step === 'mix' ? null : o.prefWindow,
-    check: (mix, later) => { const r = o.check(mix, later); return r ? { valid: r.ok, actions: r.actions } : null; }, nights, allowedNights: o.allowedNights });
+    check: (mix, later) => { const r = o.check(mix, later); return r ? { valid: r.ok, actions: r.actions } : null; }, nights, allowedNights: o.allowedNights, budgetMs: 1000 });
   const later = search(o.nights) ?? search(actions => o.nights(actions.filter(a => !itself(a))));
   return later ? { ...later, sameBake: false, ok: true } : null;
 }
@@ -146,7 +148,7 @@ export function doughAdvice(o: { verdict: 'early' | 'late' | 'none'; moved: 'ear
 
 /** The saved shape while the plan on screen is the one it was applied to. */
 export function remainingShape(saved: RemainingPlan | null | undefined, key: string | null, mix: number, bake: number): { shape?: PlanShape } | null {
-  return saved && key !== null && saved.key === key && saved.mix === mix && saved.bake === bake ? { shape: saved.shape } : null;
+  return saved?.mixed && key !== null && saved.key === key && saved.mix === mix && saved.bake === bake ? { shape: saved.shape } : null;
 }
 
 export function normalizeRemainingPlan(value: unknown): RemainingPlan | null {
