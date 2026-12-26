@@ -94,7 +94,7 @@ test('5: the ready band names the starter\'s use time; the autolyse row says whe
 
 test('6: a no-fit sourdough search keeps the next day as a fallback; other bakes collapse to one line', () => {
   const sp=read('app/components/SchedulePicker.tsx');
-  a.match(sp,/sink\.nextDay=\{start:checked\.probe\.start,bake:nextDay/);
+  a.match(sp,/sink\.nextDay=yield\* withCoolBulk\(\{start:checked\.probe\.start,bake:nextDay/);
   a.match(sp,/found\.length\?found\.slice\(0,3\):sink\.nextDay\?\[sink\.nextDay\]/);
   a.match(sp,/data-other-bakes-collapsed/);
   // Round 93 (owner's design): the line reads "1 other bake scheduled" and opens in place (tests/round93.test.cjs).

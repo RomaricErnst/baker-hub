@@ -28,7 +28,7 @@ test('2: the requested day is searched first (default plans, then its levers); a
   // A cut search still offers the same-day lever first.
   assert.match(picker, /targets:lever\?\[lever,\.\.\.plain\.filter\(c=>\+c\.bake!==\+lever\.bake\)\.slice\(0,1\)\]:plain/);
   // A suggestion's line is drawn at the levain % it was found with.
-  assert.match(picker, /c\.starter\?\(c\.levers\?\.factor\?\?\(autoStarterPct!=null&&!holdStarterPct\?1:starterBulkFactor\)\):solverBulkFactor\(\)/);
+  assert.match(picker, /c\.starter\?\(c\.cool\?\.factor\?\?c\.levers\?\.factor\?\?baseBulkFactor\(\)\):solverBulkFactor\(\)/);
 });
 
 test('3: the button follows the clock: the due action (a fold included), "Then" when its card is open; the bar agrees', () => {
