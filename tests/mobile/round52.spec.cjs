@@ -117,7 +117,7 @@ for(const lang of ['en','fr']){
    if(await step.locator('[data-early-tick-yes]').count())await step.locator('[data-early-tick-yes]').tap();
    await expect(step).toHaveAttribute('data-guide-done','true');
    await expect(step.locator('[data-out-early]')).toHaveText(L(/^Out 1 h early: start checking from 4:30pm\.$/,/^Sortie 1 h plus tôt : vérifiez dès 16h30\.$/));
-   await expect(bar(page)).toContainText(L(/Out of the fridge/,/Hors du frigo/));
+   await expect(bar(page)).toContainText(L(/out of the fridge/i,/hors du frigo/i));
    expect(errors).toEqual([]);
   });
  });

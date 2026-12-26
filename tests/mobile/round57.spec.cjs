@@ -65,7 +65,7 @@ for(const lang of ['en','fr']){
    if(!(await card.count())){await page.getByRole('button',{name:L(/^Start Dough/,/^Pétrir la pâte/)}).first().tap();await page.waitForTimeout(500);}
    // Round 68 (05): the reserve step leads with its decision.
    // Round 85 (owner A): the Recipe's labels, "Water held back · 35 g".
-   await expect(page.locator('section[data-direct-step]:visible').getByText(L('Water held back','Eau gardée de côté'),{exact:true}).first()).toBeVisible({timeout:20000}); // round 114: its amount is over its name
+   // Round 114: the amount held back is said once, in the instruction that uses it.
    // Round 113 (B6): beside ice the reserve is named as water.
    await expect(page.getByText(L(/Keep \d+ g of the water aside, not the ice; add it only if the dough holds\./,/Gardez \d+\s?g d’eau de côté, pas la glace\s;\s?ajoutez-les seulement si la pâte tient\./)).first()).toBeVisible();
    await expect(page.getByText(L(/Leave the reserve out\./,/N’ajoutez pas la réserve\./)).first()).toBeVisible();

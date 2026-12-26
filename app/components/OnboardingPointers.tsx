@@ -37,6 +37,14 @@ function coversControl(place: PointerPlace, height: number): boolean {
     return r.left < box.right && r.right > box.left && r.top < box.bottom && r.bottom > box.top;
   });
 }
+/** Its place clear of titles and controls: the usual side, else the other one (round 114: a step's strip has its title right
+ *  under it and the photo, which takes no tap, above). Null when neither is clear. */
+function clearPlace(a: { rect: Rect; aimX: number }, height: number): PointerPlace | null {
+  const usual = placePointer(a.rect, window.innerWidth, window.innerHeight, { aimX: a.aimX });
+  if (!coversControl(usual, height)) return usual;
+  const other = placePointer(a.rect, window.innerWidth, window.innerHeight, { aimX: a.aimX, side: usual.side === 'below' ? 'above' : 'below' });
+  return coversControl(other, height) ? null : other;
+}
 const ASKING_CARD = '.bh-start-status, [data-rescue], [data-late-done]';
 const inView = (r: Rect) => r.width > 0 && r.top >= 0 && r.top + r.height <= window.innerHeight;
 function pageBusy(keyboardOpen: boolean) {
@@ -71,8 +79,8 @@ export default function OnboardingPointers({ fr, keyboardOpen, wanted }: { fr: b
         if (!w[cur]) { setCurrent(null); setPlace(null); lastEnd.current = now; return; }
         const a = anchorFor(cur);
         if (!a || !inView(a.rect) || pageBusy(kb)) { setPlace(p => p ? null : p); return; }
-        const next = placePointer(a.rect, window.innerWidth, window.innerHeight, { aimX: a.aimX });
-        if (coversControl(next, node.current?.offsetHeight || 64)) { setPlace(p => p ? null : p); return; }
+        const next = clearPlace(a, node.current?.offsetHeight || 64);
+        if (!next) { setPlace(p => p ? null : p); return; }
         setPlace(p => p && p.left === next.left && p.top === next.top && p.bottom === next.bottom && p.arrowX === next.arrowX && p.width === next.width ? p : next);
         return;
       }
@@ -81,7 +89,7 @@ export default function OnboardingPointers({ fr, keyboardOpen, wanted }: { fr: b
       const ready: Partial<Record<PointerId, boolean>> = {};
       for (const id of POINTER_ORDER) {
         const a = w[id] && !all.has(id) ? anchorFor(id) : null;
-        if (a && inView(a.rect) && !coversControl(placePointer(a.rect, window.innerWidth, window.innerHeight, { aimX: a.aimX }), 64)) { since.current[id] ??= now; ready[id] = now - since.current[id]! >= 700; } else delete since.current[id];
+        if (a && inView(a.rect) && !!clearPlace(a, 64)) { since.current[id] ??= now; ready[id] = now - since.current[id]! >= 700; } else delete since.current[id];
       }
       if (now - lastEnd.current < 600 || pageBusy(kb)) return;
       const id = nextPointer(ready, all);

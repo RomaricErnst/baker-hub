@@ -130,6 +130,9 @@ for(const lang of ['en','fr']){
    // Round 82: a wait shown on a page (the proof) has no control: the last action that is not a wait.
    const lastTitle=await page.locator('section[data-guide-phase="preparation"][data-guide-action="true"]:not([data-guide-wait="true"])').last().getAttribute('data-guide-title');
    const last=page.locator(`section[data-guide-title="${lastTitle}"]`);
+   // Round 114: an action is ticked early within three hours of its time (never a step far ahead).
+   const lastAt=await page.evaluate(t=>{for(const k of Object.keys(localStorage))if(k.endsWith(':plan')){const s=JSON.parse(localStorage.getItem(k)).steps.find(x=>x.title===t);if(s)return s.at;}return null;},lastTitle);
+   if(lastAt)await reopenAt(page,lastAt-2*3600000,fr);
    if(!(await last.isVisible())){await page.locator('section[data-direct-step]:visible [data-all-steps]').tap();await page.getByRole('dialog').locator('[data-sheet-row]').filter({hasText:lastTitle}).first().tap();}
    const done=page.locator('[data-step-done]:visible input');
    await done.tap();
