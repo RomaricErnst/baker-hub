@@ -1,5 +1,6 @@
 // @ts-check
 const {test,expect}=require('../../.ci-tools/node_modules/@playwright/test');
+const {openPreparation}=require('./direct-bar.cjs'); // round 114
 const {HOME_RESUME}=require('./home-entry.cjs'); // round 94: the brown card or Continue planning, not Resume →
 const fs=require('node:fs'),path=require('node:path');
 
@@ -39,7 +40,7 @@ const shotDir='/home/claude/bh-r88-scratch/shots';
 async function shot(page,name){if(!fs.existsSync(shotDir))return;await page.screenshot({path:path.join(shotDir,`${name}-${page.viewportSize().width}.png`)});}
 /** Preparation's Start Dough card (the mixing step). */
 async function mixCard(page,fr){
- await page.locator('[data-recipe-next]:visible').first().tap();
+ await openPreparation(page,fr); // round 114: from "Your bake" (before the plan starts the Recipe's button is the Pizza menu)
  await expect(page.locator('[data-guide-step]:visible').first()).toBeVisible({timeout:20000});
  const said=fr?/Mélangez la farine/:/Mix the flour/;
  if(!(await page.locator('[data-guide-step]:visible').filter({hasText:said}).count())){

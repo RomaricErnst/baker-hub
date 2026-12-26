@@ -1,5 +1,6 @@
 // @ts-check
 const {test,expect}=require('../../.ci-tools/node_modules/@playwright/test');
+const {openPreparation}=require('./direct-bar.cjs'); // round 114
 const {HOME_RESUME}=require('./home-entry.cjs'); // round 94: the brown card or Continue planning, not Resume →
 const fs=require('node:fs'),path=require('node:path');
 
@@ -69,7 +70,7 @@ for(const lang of ['en','fr']){
   await expect(batches).toContainText(L('306 g each · 268 g now + 38 g held','306 g chacune · 268 g maintenant + 38 g en réserve'));
   await expect(batches.locator('[data-batch-follow]')).toHaveText(L('If mixing separately, follow the batch amounts throughout. They are rounded.','Si vous pétrissez séparément, suivez les quantités par pétrissée. Elles sont arrondies.'));
   // Preparation: the same labels, no Water 1 / Water 2, the batch's split.
-  await page.locator('[data-recipe-next]:visible').tap();
+  await openPreparation(page,fr); // round 114: from "Your bake" (before the plan starts the Recipe's button is the Pizza menu)
   await expect(page.locator('[data-guide-step]:visible').first()).toBeVisible({timeout:20000});
   const all=page.getByRole('button',{name:L(/^All steps/,/^Toutes les étapes/)}).first();
   const mixRow=async()=>{await all.tap();const sheet=page.getByRole('dialog');await sheet.getByRole('button',{name:L(/Start Dough/,/Pétri/)}).first().tap();await page.waitForTimeout(600);};

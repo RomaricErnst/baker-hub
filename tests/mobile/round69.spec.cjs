@@ -1,5 +1,6 @@
 // @ts-check
 const {test,expect}=require('../../.ci-tools/node_modules/@playwright/test');
+const {openPreparation}=require('./direct-bar.cjs'); // round 114
 const {HOME_RESUME,openBakeFromHome}=require('./home-entry.cjs'); // round 94: the brown card or Continue planning, not Resume →
 const fs=require('node:fs'),path=require('node:path');
 
@@ -76,7 +77,7 @@ for(const lang of ['en','fr']){
   await expect(page.locator('[data-key-folds]').first()).toHaveAttribute('aria-expanded','true'); // the folds stay open
   // Preparation (round 76: the Recipe's button): back to the folds row it was left from.
   await folds.evaluate(el=>el.scrollIntoView({block:'center'}));await folds.tap();await folds.tap();const f0=(await folds.boundingBox()).y;
-  await page.locator('[data-recipe-next]').first().tap();await page.waitForTimeout(800);
+  await openPreparation(page,fr);await page.waitForTimeout(800);
   await page.getByRole('button',{name:fr?/Retour à la recette/:/Back to Recipe/}).first().tap();await page.waitForTimeout(1800);
   expect(Math.abs((await page.locator('[data-key-folds]').first().boundingBox()).y-f0)).toBeLessThan(6);
  });

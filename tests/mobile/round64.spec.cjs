@@ -1,5 +1,6 @@
 // @ts-check
 const {test,expect}=require('../../.ci-tools/node_modules/@playwright/test');
+const {openPreparation}=require('./direct-bar.cjs'); // round 114
 const {HOME_RESUME}=require('./home-entry.cjs'); // round 94: the brown card or Continue planning, not Resume →
 const fs=require('node:fs'),path=require('node:path');
 
@@ -119,7 +120,7 @@ for(const lang of ['en','fr']){
     const times=await plan(page).locator('[data-plan-time]').allInnerTexts();
     expect(times[0]).toMatch(L(/^(Mon|Tue|Wed|Thu|Fri|Sat|Sun) /,/^(lun|mar|mer|jeu|ven|sam|dim)\. /));
     await expect(plan(page).locator('[data-key-folds]').first()).toContainText(L(/fold/,/rabat/)) /* round 65: the folds are one row */;
-    await page.locator('[data-recipe-next]:visible').first().tap(); // round 76: the Recipe's button
+    await openPreparation(page,fr); // round 114: from "Your bake" (before the plan starts the Recipe's button is the Pizza menu)
     await expect(page.locator('body')).not.toContainText('Make your');
     if(!fr)await expect(page.getByText('Make Poolish').filter({visible:true}).first()).toBeVisible();
     await noOverflow(page);

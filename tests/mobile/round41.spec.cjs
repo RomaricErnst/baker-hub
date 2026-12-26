@@ -56,9 +56,9 @@ for(const lang of ['en','fr']){
    await expect(page.locator('[data-pct-header]:visible')).toHaveCount(0);
    await expect(page.locator('[data-cups]:visible')).toHaveCount(0);
    const heading=await page.locator('#bh-whole-dough-title:visible').boundingBox(), chip=await cups.boundingBox();
-   expect(chip.y).toBeLessThan(heading.y+heading.height);
+   expect(chip.y).toBeLessThan(heading.y+heading.height+60); // round 114: one row of views under the heading
    expect(chip.height).toBeGreaterThanOrEqual(44);
-   expect(Math.abs((page.viewportSize().width-16)-(chip.x+chip.width))).toBeLessThan(40); // round 93: inside the card's 16 px padding
+   expect(chip.x+chip.width).toBeLessThanOrEqual(page.viewportSize().width-15);
    const before=await listText(page);
    await pct.tap();
    await expect(pct).toHaveAttribute('aria-pressed','true');await expect(pct).toHaveText(new RegExp('^\\s*'+(page.viewportSize().width<360?'%':L('Baker\'s %','% boulanger'))+'\\s*$'),{useInnerText:true});

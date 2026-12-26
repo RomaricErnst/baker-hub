@@ -1,5 +1,6 @@
 // @ts-check
 const {test,expect}=require('../../.ci-tools/node_modules/@playwright/test');
+const {openPreparation}=require('./direct-bar.cjs'); // round 114
 
 // 13 Dec 2026 round 59 (CLAUDE.md, round 59): the contemporary Neapolitan as its own card right after the classic, a
 // Simple recipe for it (70 % by hand in a standard home oven: Water 1, then Water 2 only if the dough holds), its own
@@ -91,7 +92,7 @@ for(const lang of ['en','fr']){
    expect(s.kitchenTemp).toBe(20);
    // The spell out of the fridge reads 2 h 15 (was 5 h). Round 64: the spells are on Preparation's line (the Recipe
    // shows Key times), opened by the Recipe's link.
-   await page.locator('[data-recipe-next]:visible').first().tap(); // round 76: the Recipe's button
+   await openPreparation(page,fr); // round 114: from "Your bake" (before the plan starts the Recipe's button is the Pizza menu)
    // Round 78: the spells are the "All steps" sheet's quiet lines.
    await page.locator('section[data-direct-step]:visible [data-all-steps]').tap();
    const row=page.locator('[data-sheet-wait]:visible',{hasText:L('Out of the fridge · 2 h 15','Hors du frigo · 2 h 15')}).first();

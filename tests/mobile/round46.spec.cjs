@@ -148,9 +148,10 @@ for(const lang of ['en','fr']){
    await page.getByRole('dialog').getByRole('button',{name:L('Close','Fermer')}).tap();
    const next=page.locator('.bh-direct-bar [data-step-next]');
    expect(await next.evaluate(b=>b.scrollWidth<=b.clientWidth+1&&b.getBoundingClientRect().height<=66)).toBe(true);
-   await expect.poll(()=>next.evaluate(b=>getComputedStyle(b).backgroundColor)).toBe('rgb(107, 68, 35)');
+   // Round 114: the poolish is due: the bar's brown button is its "Step done"; the step after it is one row of "All steps" away.
+   await expect(page.locator('[data-step-done]:visible')).toHaveAttribute('data-done-now','true');
    // Next step reads the next step; never a tick on the way: the poolish step is not done.
-   for(let i=0;i<6;i++){await next.tap();if(await openStep(page).locator('[data-not-yet]').count())break;}
+   for(let i=0;i<6;i++){await nextStep(page);if(await openStep(page).locator('[data-not-yet]').count())break;}
    await expect(openStep(page)).not.toHaveAttribute('data-guide-title',first);
    await expect(page.locator(`section[data-guide-title="${first}"]`)).not.toHaveAttribute('data-guide-done','true');
    // A step read early says so, and its tick is plain.

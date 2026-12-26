@@ -1,5 +1,6 @@
 // @ts-check
 const {test,expect}=require('../../.ci-tools/node_modules/@playwright/test');
+const {openPreparation}=require('./direct-bar.cjs'); // round 114
 const {HOME_RESUME}=require('./home-entry.cjs'); // round 94: the brown card or Continue planning, not Resume →
 
 // 14 Dec 2026 round 61 (CLAUDE.md, round 61): fresh testers after batch 56–60. A step opened from Your plan goes back to
@@ -61,7 +62,7 @@ for(const lang of ['en','fr']){
    await start(page,SGT('2026-12-10T10:00'),lang);
    await neapolitan(page,fr,'2026-12-13T19:30');
    // (15) Key times' link opens Preparation; its back control goes to the Recipe (round 64: rows are no longer taps).
-   await page.locator('[data-recipe-next]:visible').first().tap(); // round 76: the Recipe's button opens Preparation
+   await openPreparation(page,fr); // round 114: from "Your bake" (before the plan starts the Recipe's button is the Pizza menu)
    await expect(page.locator('section[data-direct-step]:visible')).toHaveCount(1);
    await expect(page.getByRole('button',{name:L('Back to Recipe','Retour à la recette'),exact:true}).first()).toBeVisible();
    await expect(page.getByRole('button',{name:L('Back to Shopping list','Retour aux courses'),exact:true})).toHaveCount(0);

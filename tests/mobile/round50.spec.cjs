@@ -113,7 +113,7 @@ for(const lang of ['en','fr']){
    const next=page.locator('.bh-direct-bar [data-step-next]');
    await expect(openStep(page).locator('[data-prep-status]')).toHaveText(L('Now','Maintenant'));
    await expect(page.locator('[data-step-done]:visible')).toBeVisible();
-   await expect(next).toHaveAccessibleName(new RegExp('^'+L('Next step: ','Étape suivante\u00a0: ')));
+   await expect(next).toBeHidden(); // round 114: a due step has its one "Step done" there; the next one is in "All steps"
    // A wait with nothing due for hours: no card open, the rail's Now in view, with its day when the next step is tomorrow.
    // (the fridge step at 10:45pm stays Now for 2 h, then Spread, Sat 9:15am, is next and nothing is due)
    await reopenAt(page,s.startTime+5*3600000,fr);

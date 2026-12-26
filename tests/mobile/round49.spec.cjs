@@ -51,7 +51,7 @@ for(const lang of ['en','fr']){
    if(await sheet.locator('[data-simple-keep-all], [data-simple-keep]').count())await sheet.locator('[data-simple-keep-all], [data-simple-keep]').first().tap();
    await expect.poll(async()=>(await stored(page))?.recipeGenerated,{timeout:60000}).toBe(true);
    await page.locator('[data-plan-cue-shop]:visible').first().tap(); // round 76: the Shopping list is the named link above Key times
-   const oil=page.locator('label:visible',{hasText:L('Olive oil','Huile d’olive')});
+   const oil=page.locator('[data-shop-row]:visible',{hasText:L('Olive oil','Huile d’olive')});
    await expect(oil).toHaveCount(1);
    await expect(oil.locator('[data-shop-note]')).toHaveText(L(/^\d+\s?g for the dough \+ about \d tbsp for the tray$/,/^\d+\s?g pour la pâte \+ environ \d c\. à soupe pour la plaque$/));
    await noOverflow(page);

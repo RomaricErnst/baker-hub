@@ -81,7 +81,7 @@ for(const lang of ['en','fr']){
    await reopenAt(page,mix+5*60000,fr);
    await expect(page.locator('[data-direct-title]:visible')).toHaveText(L('Start Dough','Pétrir la pâte'));
    await expect(page.locator('[data-step-done]:visible')).toBeVisible();
-   await expect(page.locator('[data-strip-start]')).toHaveText(L(/^Mix /,/^Pétrissage /));
+   await expect(page.locator('[data-strip-start]')).toHaveText(L(/^Mix /,/^Pétrir /));
    // Each fold at its time: the bar and the button name it; ticking it moves both on.
    const folds=await page.evaluate(()=>[...document.querySelectorAll('[data-fold-tick]')].map(e=>e.getAttribute('data-fold-tick')));
    void folds;
@@ -89,7 +89,7 @@ for(const lang of ['en','fr']){
    await reopenAt(page,fold1+60000,fr);
    // Round 78 (owner, review-2 p. 3): the bar names the fold at hand; the green line names what follows it.
    await expect(nextBtn(page)).toContainText(L('Fold 2','Rabat 2'));
-   await expect(bar(page)).toContainText(L(/fold 1 now/,/rabat 1 maintenant/));
+   await expect(bar(page)).toContainText(L(/Now: Fold 1/,/Maintenant\s: Rabat 1/));
    await expect(bar(page)).not.toContainText(L(/in 0 min|0 min until/,/dans 0 min/));
    const tick1=page.locator('[data-fold-tick="fold-1"]');
    await expect(tick1).toBeVisible();
@@ -99,7 +99,7 @@ for(const lang of ['en','fr']){
    await expect(nextBtn(page)).toContainText(L('Fold 2','Rabat 2'));
    // Fold 2, five minutes late: Now, never skipped.
    await reopenAt(page,fold1+35*60000,fr);
-   await expect(bar(page)).toContainText(L(/fold 2 now/,/rabat 2 maintenant/));
+   await expect(bar(page)).toContainText(L(/Now: Fold 2/,/Maintenant\s: Rabat 2/));
    await expect(nextBtn(page)).not.toContainText(L('Fold','Rabat'));
    // Round 82: each fold is a page of its own: fold 2's page is on screen, fold 1's tick is kept with the bake.
    await expect(page.locator('[data-fold-tick="fold-2"]')).toBeVisible();
@@ -152,7 +152,7 @@ for(const lang of ['en','fr']){
     // Fold 1 a few minutes late, then fold 2: each Now in turn, never skipped.
     // Round 78 (owner, review-2 p. 3): the bar names the fold at hand; the green line names what follows it.
     await reopenAt(page,Date.parse('2026-12-10T19:20:00+01:00'),fr);
-    await expect(bar(page)).toContainText(L(/fold 1 now/,/rabat 1 maintenant/));
+    await expect(bar(page)).toContainText(L(/Now: Fold 1/,/Maintenant\s: Rabat 1/));
     await expect(nextBtn(page)).toContainText(L('Fold 2','Rabat 2'));
     await reopenAt(page,Date.parse('2026-12-10T19:50:00+01:00'),fr);
     // Round 82: each fold is its own page. Back within half an hour the page read is kept (round 26 B1.1: nothing
@@ -162,7 +162,7 @@ for(const lang of ['en','fr']){
     if(await backToDue.count())await backToDue.tap();
     await expect(page.locator('[data-direct-title]:visible')).toHaveText(L('Fold 2','Rabat 2'));
     await expect(nextBtn(page)).not.toContainText(L('Fold 2','Rabat 2'));
-    await expect(bar(page)).toContainText(L(/fold 2 now/,/rabat 2 maintenant/));
+    await expect(bar(page)).toContainText(L(/Now: Fold 2/,/Maintenant\s: Rabat 2/));
     await noOverflow(page);
     expect(errors).toEqual([]);
    });
@@ -174,7 +174,7 @@ for(const lang of ['en','fr']){
     const errors=[];page.on('pageerror',e=>errors.push(e.message));
     await openFixture(page,'r52-singapore-levain.json',Date.parse('2026-12-11T14:20:00+08:00'),lang);
     await reopenAt(page,Date.parse('2026-12-11T14:20:00+08:00'),fr);
-    await expect(page.locator('[data-strip-start]')).toHaveText(L(/^Mix /,/^Pétrissage /));
+    await expect(page.locator('[data-strip-start]')).toHaveText(L(/^Mix /,/^Pétrir /));
     await expect(page.locator('[data-strip-now-before]')).toHaveCount(1);
     await reopenAt(page,Date.parse('2026-12-11T20:05:00+08:00'),fr);
     // Round 82: the fold five minutes late is its own page, Now; its green line names what follows it (fold 2).

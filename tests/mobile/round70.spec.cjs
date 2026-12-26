@@ -71,7 +71,7 @@ for(const lang of ['en','fr']){
   const t0=SGT('2026-12-15T22:38');
   await boot(page,{at:t0,lang});
   if(!(await page.locator('[data-recipe-plan]:visible').count()))await toSection(page,fr?/^Recette/:/^Recipe/);
-  await page.locator('[data-recipe-next]:visible').first().tap(); // round 76
+  await openPreparation(page,fr); // round 114: from "Your bake" (before the plan starts the Recipe's button is the Pizza menu)
   const state=page.locator('[data-prep-state]');
   await expect(state).toHaveAttribute('data-prep-state','preview',{timeout:20000});
   const steps=page.locator('[data-guide-step][data-guide-phase="preparation"]');

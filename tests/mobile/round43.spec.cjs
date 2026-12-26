@@ -1,6 +1,7 @@
 // Round 61h: storage cleared → the one-time pointers seeded as seen again (bh_pointers_v1), as the config does.
 // @ts-check
 const {test,expect}=require('../../.ci-tools/node_modules/@playwright/test');
+const {openPreparation}=require('./direct-bar.cjs'); // round 114
 const {HOME_RESUME}=require('./home-entry.cjs');
 const {answerMixInGuide}=require('./answer-mix.cjs'); // round 94: the brown card or Continue planning, not Resume →
 
@@ -45,7 +46,7 @@ for(const lang of ['en','fr']){
    const plan=page.locator('[data-recipe-plan]:visible').first();
    await expect(plan.locator('[data-bake-line], [data-line-gap]')).toHaveCount(0);
    await expect(plan.locator('li[data-key-time]').first()).toBeVisible();
-   await page.locator('[data-recipe-next]:visible').first().tap(); // round 76: the Recipe's button (the link is gone)
+   await openPreparation(page,fr); // round 114: from "Your bake" (before the plan starts the Recipe's button is the Pizza menu)
    await expect(page.locator('section[data-direct-step]:visible')).toHaveCount(1);
    // Round 78: Preparation is a direct guide; the line's spells and the night are its "All steps" sheet.
    await page.locator('section[data-direct-step]:visible [data-all-steps]').tap();
@@ -97,10 +98,11 @@ for(const lang of ['en','fr']){
    await toBakeTime(page,fr);await setTime(page,fr,'2026-12-05T19:30');
    await page.getByRole('button',{name:L('Generate my recipe','Générer ma recette'),exact:true}).tap();
    await expect.poll(async()=>(await stored(page))?.recipeGenerated,{timeout:60000}).toBe(true);
-   await page.locator('[data-recipe-next]:visible').first().tap(); // round 76: the Recipe goes on to Preparation
+   await openPreparation(page,fr); // round 114: from "Your bake" (before the plan starts the Recipe's button is the Pizza menu)
    // Round 61 (9): the strip shows from 12 h before the plan's first step (Start Dough Fri 7:15pm; it is 5pm), with no Now tick yet.
-   await expect(page.locator('[data-navigator-line]:visible')).toHaveCount(1);
-   await expect(page.locator('[data-navigator-line] [data-strip-now]')).toHaveCount(0);
+   // Round 114: the strip is on the step's page (with "All steps") and in the sheet the bar opens, no longer under the bar.
+   await expect(page.locator('section[data-direct-step]:visible [data-bake-strip]')).toHaveCount(1);
+   await expect(page.locator('section[data-direct-step]:visible [data-strip-now]:not([data-strip-now-before])')).toHaveCount(0);
    await page.clock.setFixedTime(new Date(SGT('2026-12-05T10:00')));
    await page.reload();
    const resume=page.locator(HOME_RESUME).first();
