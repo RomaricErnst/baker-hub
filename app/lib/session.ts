@@ -172,6 +172,8 @@ export interface SessionData {
   starterPctOverride?: number;
   /** Levain without a baker %: the % the planner raised it to for this plan's bulk. */
   autoStarterPct?: number;
+  /** Round 115: the plan has the longer warm bulk of a cool kitchen (coolBulkStretch). */
+  longBulk?: boolean;
   starterEvents?: Array<Omit<StarterEvent, 'time'|'bellPeakTime'|'bellStartTime'> & {time:number;bellPeakTime?:number;bellStartTime?:number}>;
   starterState?: string;
   starterLocation?: string;

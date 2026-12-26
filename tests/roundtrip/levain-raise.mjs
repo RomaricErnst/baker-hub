@@ -37,7 +37,7 @@ async function run(o){
  w.__bhTrace=[];
  const eat=new w.Date(o.bake??+new Date(2026,10,21,10,0));
  const m=await w.__mount(doc.querySelector('#root'),{temp:o.temp??19,style:'pain_levain',loc:o.loc??'fridge',age:o.age??'days45',eat,start:new w.Date(clock),
-  lastFed:new w.Date(clock+(o.fedH??-120)*hour),page:true,full:true,ratioMode:'recommend',starterBulkFactor:1,levainAuto:o.auto??true,bakerPct:o.bakerPct,raiseFits:o.raiseFits,
+  lastFed:new w.Date(clock+(o.fedH??-120)*hour),page:true,full:true,ratioMode:'recommend',starterBulkFactor:1,levainAuto:o.auto??true,noCoolBulk:o.noCoolBulk,bakerPct:o.bakerPct,raiseFits:o.raiseFits,
   flour:508,fridgeTemp:5,numItems:1,mixer:o.mixer??'no_knead',flourStrength:o.ftm??1});
  await settle();await settle();
  const deadline=Date.now()+90000;
@@ -63,19 +63,27 @@ async function run(o){
  return out;
 }
 
-// Round 61e (item 1, owner 14 Dec 2026): Custom takes the bedtime bulk retard too, so her Saturday 10:00 now plans at the
-// default levain: mixed Friday evening, the bulk into the fridge at 23:00, shaped on waking, no raise (Simple already
-// did, round 28 B2). The raise is exercised at Saturday 8:00, where shaping on waking is too late for the bake.
+// Round 61e planned her Saturday 10:00 at the default levain with its bulk ended in the fridge at 23:00, after less than
+// three quarters of it. Round 115 (owner, 26 Dec 2026): in a cool kitchen a plan that runs more of its bulk before the
+// fridge is preferred when nothing is worse: the levain is raised, the same bake, mixed Friday evening, the bulk before the
+// night. Without the preference (noCoolBulk) the plan is round 61e's, unchanged.
+{
+ const plain=await run({busy:'weekdays+nights',noCoolBulk:true});
+ assert.ok(plain.kept&&plain.valid&&plain.rec.autoPct===undefined,'today\'s plan: no raise');
+ assert.equal(+plain.s.coldRetardStart,+new Date(2026,10,20,23,0),'the bulk into the fridge at bedtime');
+}
 {
  const ten=await run({busy:'weekdays+nights',remount:true});
  assert.ok(ten.kept&&ten.valid,'Saturday 10:00 kept with a valid plan');
- assert.equal(ten.rec.autoPct,undefined,'no raise: the bulk retard plans it at the default levain');
+ assert.ok(ten.rec.autoPct>22.5&&ten.rec.autoPct<=30,`raised levain ${ten.rec.autoPct}`);
  assert.deepEqual(ten.busyFeeds,[],'no starter step in busy time');
+ assert.equal(ten.conflicts,0,'no listed clash');
  assert.equal(ten.tr?.pill,'green');
- assert.equal(+ten.s.coldRetardStart,+new Date(2026,10,20,23,0),'the bulk into the fridge at bedtime');
- assert.ok(!ten.s.coldRetard2Start,'one fridge spell');
+ const h=p=>-5.368*Math.log(p)-0.6014,full=5*2**0.3*h(ten.rec.autoPct/100)/h(0.225); // the engine's bulk at 19 °C
+ assert.ok(ten.s.bulkFermHours>=full-0.26,`the whole bulk first: ${ten.s.bulkFermHours} of ${full}`);
+ assert.ok(+ten.s.bulkFermStart+ten.s.bulkFermHours*hour<=+new Date(2026,10,20,23,0),'the bulk ends before the night');
  assert.ok(ten.remount.valid&&ten.remount.start===ten.rec.start&&ten.remount.events===ten.rec.events,'remount keeps it');
- console.log('Sat 10:00, Custom',fmt(+new Date(ten.rec.start)),'retard',fmt(+ten.s.coldRetardStart));
+ console.log('Sat 10:00, Custom',ten.rec.autoPct+'%',fmt(+new Date(ten.rec.start)),'bulk',ten.s.bulkFermHours,'fridge',ten.s.coldRetardStart&&fmt(+ten.s.coldRetardStart),'shape',fmt(+ten.s.divideBallTime));
 }
 const SAT8=+new Date(2026,10,21,8,0);
 // Her bake at 8:00: raised, kept, nothing hands-on in busy time, green, levain build before work.
@@ -124,7 +132,7 @@ assert.ok(!short.valid);
 
 // Free or warm bakes are unchanged: same plan with and without the raise wiring.
 for(const o of [{busy:'none'},{busy:'none',temp:25},{busy:'nights',temp:25},{busy:'none',loc:'rt',age:'today',fedH:-11.5}]){
- const a=await run({...o,auto:false}),b=await run(o);
+ const a=await run({...o,auto:false}),b=await run({...o,noCoolBulk:true});
  assert.equal(b.rec.autoPct,undefined,`${JSON.stringify(o)}: no raise`);
  assert.equal(b.rec.start,a.rec.start,`${JSON.stringify(o)}: same mix`);
  assert.deepEqual(b.events,a.events,`${JSON.stringify(o)}: same starter plan`);
@@ -148,7 +156,7 @@ for(const [o,mixAt,buildAt,ratio] of [
  // (9:15), then the build at 22:00 at 1:4:4, peaking at the same 7:45 mix.
  [{busy:'nights',temp:25,bake:+new Date(2026,10,21,8,0),mixer:'hand',loc:'rt',age:'today',fedH:-11.5},new Date(2026,10,20,7,45),new Date(2026,10,19,22,0),4],
 ]){
- const r=await run(o),label=JSON.stringify(o);
+ const r=await run({...o,noCoolBulk:true}),label=JSON.stringify(o); // the established search (round 115's preference comes after it)
  assert.ok(r.kept&&r.valid,`${label}: kept`);
  assert.equal(+new Date(r.rec.start),+mixAt,`${label}: mix ${fmt(+new Date(r.rec.start))}`);
  const last=r.feeds.filter(e=>e.k==='pre_mix').at(-1);

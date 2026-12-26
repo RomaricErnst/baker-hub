@@ -57,8 +57,9 @@ test('C: the rise check, only for a levain dough shaped after the fridge with a 
   a.equal(R.bulkRiseCheck({...base,kitchenTemp:19,isSourdough:false}),false,'a yeast dough');
   a.equal(R.bulkRiseCheck({...base,kitchenTemp:19,shapedAfterCold:false}),false,'shaped before the cold');
   a.equal(R.bulkRiseCheck({...base,fullBulkH:undefined}),false);a.equal(R.bulkRiseCheck({...base,fullBulkH:undefined,kitchenTemp:19}),true);
-  a.equal(R.bulkRiseCheckLine(false),'Not risen by about half? Leave it out 1 to 2 h before shaping.');
-  a.match(R.bulkRiseCheckLine(true),/pointage/);
+  // Round 113: the line names a shaping time the plan holds (laterShapingAt; tests/round113-science.test.cjs).
+  a.equal(R.bulkRiseCheckLine(false,'4:00pm'),'Not risen by about half? Leave it out and shape at 4:00pm.');
+  a.match(R.bulkRiseCheckLine(true,'16h00'),/gonflé de moitié/);
   // The engine's bedtime retard is what the cut detects: persona 11 (20 °C, work and nights, bake Wed 8:30pm).
   const d=(day,h,m=0)=>new Date(2026,11,day,h,m);
   const blocks=[];for(const day of [14,15,16]){blocks.push({from:d(day,8,30),to:d(day,18,30),label:'Work · Weekdays'});blocks.push({from:d(day,23),to:d(day+1,7),label:'Sleep night'});}
@@ -66,7 +67,7 @@ test('C: the rise check, only for a levain dough shaped after the fridge with a 
   const full=utils.sourdoughBulkH('pain_levain',20);
   if(s.bulkFermHours+0.25<=full)a.equal(R.bulkRiseCheck({isSourdough:true,shapedAfterCold:true,kitchenTemp:24,bulkH:s.bulkFermHours,fullBulkH:full}),true);
   const guide=read('app/components/BakeGuide.tsx');
-  a.match(guide,/const riseCheck = bulkExit && bulkRiseCheck\(/);
+  a.match(guide,/const riseLater = bulkExit && bulkRiseCheck\(/);
   a.match(read('app/[locale]/page.tsx'),/starterLocation=\{starterLocation\} levainBulkFactor=\{levainBulkFactor\}/);
 });
 

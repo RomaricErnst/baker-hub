@@ -67,8 +67,10 @@ async function openStep(page,re){
 const noOverflow=async page=>expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1)).toBe(true);
 const SIGN={en:'Ready when it has doubled and domes. Still flat at mixing time? Feed it once more and wait for the dome.',
   fr:'Prêt quand il a doublé et forme un dôme. Encore plat à l’heure du pétrissage\u00a0? Rafraîchissez-le une fois de plus et attendez le dôme.'};
-const CHECK={en:'Not risen by about half? Leave it out 1 to 2 h before shaping.',
-  fr:'La pâte n’a pas gonflé de moitié\u00a0? Laissez le pointage se finir 1 à 2\u00a0h hors du frigo avant de façonner.'};
+// Round 113: the line names a shaping time the plan holds (within two hours of the take-out, the bake unmoved), where it
+// said "1 to 2 h before shaping" whatever the plan's times.
+const CHECK={en:/Not risen by about half\? Leave it out and shape at \d{1,2}:(?:00|15|30|45)[ap]m\./,
+  fr:/La pâte n’a pas gonflé de moitié\u00a0\? Laissez-la dehors et façonnez à \d{1,2}h(?:00|15|30|45)\./};
 
 for(const [lang,locale] of [['en','en-GB'],['fr','fr-FR']]) test.describe(`batch D (${lang})`,()=>{
   test.use({locale});
@@ -120,10 +122,12 @@ for(const [lang,locale] of [['en','en-GB'],['fr','fr-FR']]) test.describe(`batch
     await openStep(page,L(/Final feed/,/Rafraîchi final/));
     await expect(step(page).first()).not.toContainText(SIGN[lang]);
     await expect(step(page).first()).toContainText(L('Has the starter risen and filled with bubbles?','Le levain a-t-il monté et fait des bulles ?'));
-    // Her dough goes into the fridge in one piece and is shaped as it comes out, in a 19 °C kitchen: the rise check.
+    // Her dough goes into the fridge in one piece and is shaped as it comes out, in a 19 °C kitchen. In this device's time
+    // zone the two hours after the take-out are in her busy time: no rise check (round 113: the line names a time the plan
+    // holds, or is not there; tests/mobile/round113c.spec.cjs has it).
     await openStep(page,L(/Shape the loaf/,/Façonner/));
     await expect(step(page).first()).toContainText(L('Take the dough out of the fridge.','Sortez la pâte du réfrigérateur.'));
-    await expect(step(page).first()).toContainText(CHECK[lang]);
+    await expect(step(page).first()).not.toContainText(CHECK[lang]);
     await noOverflow(page);
     await shot(page,'C-cool-shaping',lang);
   });

@@ -27,6 +27,8 @@ import { prefermentFlourByPart } from '../utils/recipeStages';
 import { recipeStages, stageYeastDoses, levainSplit, levainPlannedPct, type RecipeStage, type StageRow } from '../utils/recipeStages';
 
 interface RecipeOutputProps extends WaterSettingsProps {
+  /** Round 115: a cool kitchen's plan that kept the shorter rise (coolKitchenLine). */
+  coolNote?: string;
   /** Round 60 (d): Fine-tune's verdict on a typed yeast amount the recipe does not use, kept as one line of the note. */
   entryNote?: string | null;
   /** Round 60 (i, audit): one tap where the weights first appear (the Menu keeps the setting).
@@ -546,7 +548,7 @@ function StarterPrepCard({
 }
 
 // ── Component ─────────────────────────────────
-export default function RecipeOutput({
+export default function RecipeOutput({ coolNote,
   result, numItems, itemWeight, styleName, styleKey, mixerType, kitchenTemp, fridgeTemp = 6, fermEquivHours, totalColdHours = 0, mode = 'simple', view = { pct: false, cups: false }, onViewChange, onAdjustPct, onUndoAdjust, bakeType = 'pizza', ovenType = null, prefermentType,
   saveStatus, onSave, wastePct, flourBlend, explicitFlour = false, units,
   starterEvents, sharedStarterFeed, jarClash, jarSteps, mixingTime, feedTime, feed2Time, fridgeOutTime, starterPeakTime, planningMode, usingPeak2, feedRatio, starterLocation, starterTimesOnPlan = false,
@@ -1244,6 +1246,8 @@ export default function RecipeOutput({
         </div>
       )}
       {entryNote && !(yeastInfo && !hasPref) && <div data-entry-verdict><InfoCard icon="" level="warn" title={t('recipeOutput.watchOut')} body={entryNote} /></div>}
+
+      {coolNote && <div data-cool-kitchen-note><InfoCard icon="" level="warn" title={t('recipeOutput.watchOut')} body={coolNote} /></div>}
 
       {/* ── Sourdough guidance ────────────────────── */}
       {sourdough && (

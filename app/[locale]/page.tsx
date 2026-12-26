@@ -1,4 +1,5 @@
 'use client';
+import { coolKitchenLine } from '../utils/readinessSigns';
 import { busyRowTag, busyKind } from '../utils/busyWords';
 import { nextRebakeAt, rebakeLeadMs } from '../utils/rebakeDate';
 import { minutesPerPizza } from '../utils/partyPacing';
@@ -134,7 +135,7 @@ import {
 import {
   buildSchedule, ballTimeOut, type PlanLadder, calculateRecipe, recommendedHydration, FRIDGE_TIME_CHOICES, fridgeTimeOffered, fridgeTimeTiming, longestFittingFridgeTime, formatTime, formatPlanTime, requiredPrefWarmupH, requiredPrefCooldownH,
   type AvailabilityBlock, type EnteredYeastTiming, type ScheduleResult,
-  starterBulkFactor, raisedLevainFits, referenceStarterPct, prefTempAfterWarmup, sourdoughBulkH, sameDayLevainWindowH, hasCoherentScheduleShape, withLongerPreheat,
+  starterBulkFactor, coolBulkStretch, COOL_BULK_FROM_C, raisedLevainFits, referenceStarterPct, prefTempAfterWarmup, sourdoughBulkH, sameDayLevainWindowH, hasCoherentScheduleShape, withLongerPreheat,
 } from '../utils';
 import { exitLeadFor, normalizeExitLead, planExitLead, type ExitLead } from '../utils/exitLead';
 import { DEFAULT_WASTE_PCT, effectiveWastePct, restoredWastePct } from '../utils/doughAllowance';
@@ -1474,6 +1475,11 @@ export default function Home() {
   // Levain without a baker-entered %: the % the planner raised the inoculation to so the
   // warm bulk fits the baker's free time (SchedulePicker); undefined is the default amount.
   const [autoStarterPct, setAutoStarterPct] = useState<number | undefined>(undefined);
+  // Round 115: this plan has the longer warm bulk of a cool kitchen (coolBulkStretch; the picker's coolBulkPreferenceG).
+  const [longBulk, setLongBulk] = useState(false);
+  // The picker states the bulk with every plan: only a change renders the page (a warm kitchen never has one).
+  const longBulkNow = useRef(longBulk); longBulkNow.current = longBulk;
+  const stateLongBulk = React.useCallback((long: boolean) => { if (longBulkNow.current !== long) { longBulkNow.current = long; setLongBulk(long); } }, []);
   // Set by explicit plan-input edits (yeast amount, starter %, poolish storage); the scheduler clears it after replanning.
   const [planReplanPending, setPlanReplanPending] = useState(false);
   // A plan-input edit made after generation: the plan step mounts the scheduler, it replans,
@@ -2135,7 +2141,7 @@ export default function Home() {
     setAcceptedEntry(normalizeAcceptedEntry(session.acceptedEntry));setRemaining(normalizeRemainingPlan(session.remaining));
     setAcceptedPlan(normalizeAcceptedPlan(session.acceptedStartTime, session.acceptedPreparationAt, session.acceptedEatTime));
     setStarterPctOverride(session.starterPctOverride);
-    setAutoStarterPct(session.autoStarterPct);
+    setAutoStarterPct(session.autoStarterPct);setLongBulk(session.longBulk===true);
     setTargetDoughTemp(session.targetDoughTemp);
     setFlourInFridge(session.flourInFridge);
     setMeasuredFlourTemp(session.measuredFlourTemp); setMeasuredPrefermentTemp(session.measuredPrefermentTemp);
@@ -2307,7 +2313,7 @@ export default function Home() {
   // Starter choices below come from user controls. Do not include solver outputs
   // (nextFeedRatio, events, peak or validity): planner initialization can refresh
   // those without changing a restored, already validated recipe.
-  const recipeInputKey = JSON.stringify([bakeType,styleKey,numItems,itemWeight,totalFlourTarget,ovenType,ovenConstruction,mixerType,customMixerCapacityG,mixingBatches,yeastType,kitchenTemp,humidity,fridgeTemp,manualHydration,manualOil,manualSugar,manualSalt,flourChosen?flourBlend:null,prefermentType,prefermentType!=='none'?(prefermentFlourPct??prefPctDefault):prefermentFlourPct,targetDoughTemp,flourInFridge,measuredFlourTemp,measuredPrefermentTemp,wasteAllowance,addSeeds,priorityOverride,yeastPctOverride,fridgeTimeH,prefYeastOverride,starterPctOverride,autoStarterPct,starterState,starterLocation,planningMode,lastFedTime?.getTime()??null,knownPeakTime?.getTime()??null,hasNotFedYet,lastFedAge,lastFeedRatio,nextFeedRatioOverride,ratioMode,tang,
+  const recipeInputKey = JSON.stringify([bakeType,styleKey,numItems,itemWeight,totalFlourTarget,ovenType,ovenConstruction,mixerType,customMixerCapacityG,mixingBatches,yeastType,kitchenTemp,humidity,fridgeTemp,manualHydration,manualOil,manualSugar,manualSalt,flourChosen?flourBlend:null,prefermentType,prefermentType!=='none'?(prefermentFlourPct??prefPctDefault):prefermentFlourPct,targetDoughTemp,flourInFridge,measuredFlourTemp,measuredPrefermentTemp,wasteAllowance,addSeeds,priorityOverride,yeastPctOverride,fridgeTimeH,prefYeastOverride,starterPctOverride,autoStarterPct,...(longBulk?['longBulk']:[]),starterState,starterLocation,planningMode,lastFedTime?.getTime()??null,knownPeakTime?.getTime()??null,hasNotFedYet,lastFedAge,lastFeedRatio,nextFeedRatioOverride,ratioMode,tang,
     // Round 9 (bug B): where the poolish or biga ripens changes the recipe; appended so the stale card's indices hold.
     prefermentType==='poolish'?poolishStorage:null,prefermentType==='biga'?bigaStorage:null]);
   const previousRecipeInputKey = useRef(recipeInputKey);
@@ -2567,7 +2573,9 @@ export default function Home() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [tab, advancedStep, styleKey, journalId]);
   const flourStrength = recipeFlourStrength(styleKey ?? '', 'custom', flourChosen ? flourBlend : undefined);
-  const levainBulkFactor = starterBulkFactor(effectiveStarterOverride, kitchenTemp);
+  const plainLevainFactor = starterBulkFactor(effectiveStarterOverride, kitchenTemp);
+  // Round 115: one bulk everywhere. The longer bulk multiplies the factor every plan, guide, line and record already reads.
+  const levainBulkFactor = longBulk && yeastType === 'sourdough' ? plainLevainFactor * coolBulkStretch(kitchenTemp) : plainLevainFactor;
   const handleAutoStarterPct = React.useCallback((pct: number | null) => setAutoStarterPct(pct ?? undefined), []);
   /** `auto`: the calculated recipe for that plan (no entered amount; the preferment's hours given), round 15 (O2). */
   const recipeForSchedule = (schedule: ReturnType<typeof buildSchedule>, auto?: {prefHours: number}) => {
@@ -2714,7 +2722,7 @@ export default function Home() {
   [effectiveYeastOverride, prefYeastOverride, yeastEntryRaw, flourStrength, poolishStorage, bigaStorage]);
   const recordedMixForEntry = recordedMixAt;
   // The plan inputs a remaining plan was made for (never the clock, the bake or a busy time's covers).
-  const remainingKeyNow = JSON.stringify([styleKey, kitchenTemp, fridgeTemp, mixerType, numItems, itemWeight, selectedMixingBatches, planPreheatMin, planLadder, prefermentType ?? 'none', yeastType === 'sourdough', effectiveYeastOverride ?? null, levainBulkFactor,
+  const remainingKeyNow = JSON.stringify([styleKey, kitchenTemp, fridgeTemp, mixerType, numItems, itemWeight, selectedMixingBatches, planPreheatMin, planLadder, prefermentType ?? 'none', yeastType === 'sourdough', effectiveYeastOverride ?? null, plainLevainFactor,
     blocks.map(b => [+b.from, +b.to, b.label])]);
   const remainingNow = eatTime ? remainingShape(remaining, remainingKeyNow, +startTime, +eatTime) : null;
   const entryShapeNow = useMemo(() => {
@@ -2730,8 +2738,8 @@ export default function Home() {
   const exitLeadMin = entryShapeNow.shape;
   // Round 113: the one builder of a plan on screen and of every plan a late step or a moved bake proposes, so what is
   // shown, checked and applied is the same plan.
-  const buildPlan = (mix: Date, bake: Date, shape: PlanShape | undefined, chosenPreheatMin = preheatExtraMin): ScheduleResult =>
-    withHotProofPreheat(withLongerPreheat(buildSchedule(mix, bake, blocks, kitchenTemp, planPreheatMin, mixerType ?? 'hand', styleKey ?? '', numItems, selectedMixingBatches, (yeastType==='sourdough'||prefermentType==='levain'), levainBulkFactor, shape, planLadder),
+  const buildPlan = (mix: Date, bake: Date, shape: PlanShape | undefined, chosenPreheatMin = preheatExtraMin, bulkFactor = levainBulkFactor): ScheduleResult =>
+    withHotProofPreheat(withLongerPreheat(buildSchedule(mix, bake, blocks, kitchenTemp, planPreheatMin, mixerType ?? 'hand', styleKey ?? '', numItems, selectedMixingBatches, (yeastType==='sourdough'||prefermentType==='levain'), bulkFactor, shape, planLadder),
       bake, preheatMinFor(bake, chosenPreheatMin) - planPreheatMin, blocks), styleKey ?? '', kitchenTemp, blocks);
   const schedule = useMemo(() => {
     if (!eatTime || startTime >= eatTime) return null;
@@ -3319,7 +3327,7 @@ export default function Home() {
       kitchenTemp, waterSource, measuredWaterTemp, waterMethod, spiralIceConfirmed, mixingBatches, mixerCapacityG: customMixerCapacityG, resultNotes, previousNote, previousRating, rebakeApplied, preheatExtraMin, exitLead, planExitLead: planExitLead(schedule, kitchenTemp, styleKey), containerCapacityLitres, humidity, fridgeTemp,
       flourBlend, prefermentType, prefermentFlourPct, prefOffsetH, timingOverrides, execution, mixExecution, starterFeedRecords, starterRecoveryPending,
       qtyChosen, flourChosen, prefermentChosen, customKitchenConfirmed, confirmedSettings: adjustOpen && adjustRef.current ? adjustRef.current.confirmed : confirmedSettings, ...(fineTunedSimple ? {fineTunedSimple: true} : {}), ...(simplePlanKept && tab === 'custom' ? {simplePlanKept: true} : {}), ...(prefTapped ? {prefermentTapped: prefTapped} : {}),
-      manualHydration, manualOil, manualSugar, manualSalt, yeastPctOverride, ...(fridgeTimeH!==undefined&&yeastPctOverride===undefined?{fridgeTimeH}:{}), prefYeastOverride, entryNightKept: yeastPctOverride !== undefined || prefYeastOverride ? entryNightKept : undefined, ...(yeastPctOverride !== undefined && acceptedEntry ? {acceptedEntry} : {}), ...(remaining ? {remaining} : {}), starterPctOverride, autoStarterPct,
+      manualHydration, manualOil, manualSugar, manualSalt, yeastPctOverride, ...(fridgeTimeH!==undefined&&yeastPctOverride===undefined?{fridgeTimeH}:{}), prefYeastOverride, entryNightKept: yeastPctOverride !== undefined || prefYeastOverride ? entryNightKept : undefined, ...(yeastPctOverride !== undefined && acceptedEntry ? {acceptedEntry} : {}), ...(remaining ? {remaining} : {}), starterPctOverride, autoStarterPct, ...(longBulk ? {longBulk} : {}),
       targetDoughTemp, flourInFridge, measuredFlourTemp, measuredPrefermentTemp, wastePct: wasteAllowance, addSeeds, priorityOverride,
       prefGoesInFridge, poolishStorage, bigaStorage,
       startTime: startTime?.getTime() ?? null,
@@ -3817,11 +3825,21 @@ export default function Home() {
   // the last move): the editor describes it, checks it and applies it, one object. A take-out or a preheat already done
   // keeps its time (the proof, or a longer preheat, takes the difference). A step ticked in the guide, and every step
   // planned before it, stays as it is; a bake time that would move one is not applied, and the editor names the nearest.
+  // Round 115: the longer bulk the plan was made with stays, unless the new bake no longer fits it: then today's bulk. The
+  // base remembers it, so a bake moved back has its longer bulk again (R3).
   const bakeMoveFor=(bake:Date,done=doneStepTimes())=>{
+    const long=yeastType==='sourdough'&&(remainingNow&&remaining?.base?!!remaining.base.long:longBulk);
+    const own=bakeMoveAt(bake,done,long?plainLevainFactor*coolBulkStretch(kitchenTemp):plainLevainFactor);
+    if(!own)return null;
+    const plain=long&&!(own.move.ok&&own.move.fine)?bakeMoveAt(bake,done,plainLevainFactor):null;
+    const short=!!plain&&plain.move.ok&&(plain.move.fine||!own.move.ok);
+    return {...(short?plain!:own),base:{...own.base,...(long?{long:true as const}:{})},long:long&&!short};
+  };
+  const bakeMoveAt=(bake:Date,done:number[],bulkFactor:number)=>{
     if(recordedMixAt===undefined||!schedule||!eatTime||!mixerType||!styleKey)return null;
     const mix=new Date(recordedMixAt),base=remainingNow&&remaining?.base?remaining.base:{bake:+eatTime,extra:preheatExtraMin,...(exitLeadMin!==undefined?{shape:exitLeadMin}:{})};
     const old=schedule.availabilityActions??[],now=Date.now(),used=mixExecution?.recipe??planExecution?.recipe;
-    const build=(c:BakeMoveChoice)=>{try{return buildPlan(mix,bake,c.shape,c.extra);}catch{return null;}};
+    const build=(c:BakeMoveChoice)=>{try{return buildPlan(mix,bake,c.shape,c.extra,bulkFactor);}catch{return null;}};
     const fine=(plan:ScheduleResult)=>doughVerdict(plan,mix,used)==='ok';
     const choices=bakeMoveChoices({base,bake:+bake,now,done,old,preheatMin:planPreheatMin});
     const found=moveBake({old,done,now,choices,build,fine});
@@ -3860,12 +3878,12 @@ export default function Home() {
     if(recordedMixAt===undefined||!recipe||!remainingBakeCheck(bake,recordedMixAt,Date.now(),locale==='fr').valid){warnRefusedApply('remaining-timing',recordedMixAt===undefined?'no recorded mix':!recipe?'no recipe':'bake time');return false;}
     const found=bakeMoveFor(bake);
     if(!found||!found.move.ok){warnRefusedApply('remaining-timing','steps done would move');return false;}
-    const {move,base}=found;
+    const {move,base}=found;if(found.long!==longBulk&&yeastType==='sourdough')setLongBulk(found.long);
     const next:RemainingPlan={key:remainingKeyNow,mixed:true,mix:recordedMixAt,bake:+bake,...(move.shape!==undefined?{shape:move.shape}:{}),base,...(remaining?.before?{before:remaining.before}:{}),asked:+bake};
     const accepted=acceptedPlan?{...acceptedPlan,bakeAt:+bake}:acceptedPlan;
     setRemaining(next);setPreheatExtraMin(move.extra);setAcceptedPlan(accepted);
     setEatTime(bake);setStartTime(new Date(recordedMixAt));setTimingOverrides({});setScheduleCandidateValid(move.fine);setExecutionClash(!move.fine);setReplanRequested(false);
-    saveSession(buildSessionPayload({eatTime:+bake,startTime:recordedMixAt,timingOverrides:{},executionClash:!move.fine,remaining:next,preheatExtraMin:move.extra,acceptedEatTime:accepted?.bakeAt}));
+    saveSession(buildSessionPayload({eatTime:+bake,startTime:recordedMixAt,timingOverrides:{},executionClash:!move.fine,remaining:next,preheatExtraMin:move.extra,acceptedEatTime:accepted?.bakeAt,longBulk:yeastType==='sourdough'&&found.long||undefined}));
     return true;
   }
   // ── Round 104: "Not yet", one calm answer in place ───────────────────────────────────────────────────────────────
@@ -4007,6 +4025,8 @@ export default function Home() {
   // Round 65 (R02): on the Recipe the take-out is its own key time; its warm-up is the row's second line (the sentence
   // above Key times is gone). The guide's take-out step keeps the sentence.
   // eslint-disable-next-line react-hooks/exhaustive-deps
+  // Round 115: one honest line where a cool kitchen's plan kept the shorter rise.
+  const coolNote = yeastType === 'sourdough' && kitchenTemp < COOL_BULK_FROM_C && !longBulk && schedule ? coolKitchenLine(bakeType === 'pizza', locale === 'fr') : undefined;
   const shortOutLine = useMemo(() => shortOutFor(false), [schedule, eatTime, blocks, yeastType, styleKey, mixerType, startTime, kitchenTemp, planPreheatMin, numItems, selectedMixingBatches, prefermentType, levainBulkFactor, exitLeadMin, planLadder, locale]);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const takeOutWarm = useMemo(() => shortOutLine ? shortOutFor(true) : null, [shortOutLine]);
@@ -5618,7 +5638,7 @@ export default function Home() {
     // kitchen and fridge (17 Nov 2026 retention): applied by family when nothing in the profile says otherwise.
     rememberLastEquipment({bakeType,oven:confirmed('oven',ovenType)?ovenType:null,mixer:confirmed('mixer',mixerType)?mixerType:null,
       yeast:yeastType&&yeastType!=='sourdough'&&confirmed('yeast',yeastType)?yeastType:null});
-    setAutoStarterPct(undefined);setPrefTapped(null);
+    setAutoStarterPct(undefined);setLongBulk(false);setPrefTapped(null);
     setAdjustOpen(false); setAdjustUndo(null); setFineTunedSimple(false); setSimplePlanKept(false);
     setPendingSession(null);
     setScheduleCandidateValid(true);
@@ -5988,7 +6008,7 @@ export default function Home() {
     setAcceptedEntry(rb ? null : normalizeAcceptedEntry(snap.acceptedEntry));setRemaining(rb ? null : normalizeRemainingPlan(snap.remaining));
     setAcceptedPlan(rb ? undefined : normalizeAcceptedPlan(snap.acceptedStartTime, snap.acceptedPreparationAt, snap.acceptedEatTime));
     setStarterPctOverride(snap.starterPctOverride);
-    setAutoStarterPct(snap.autoStarterPct);
+    setAutoStarterPct(snap.autoStarterPct);setLongBulk(snap.longBulk===true);
     setTargetDoughTemp(snap.targetDoughTemp);
     setFlourInFridge(snap.flourInFridge ?? false);
     setAddSeeds(snap.addSeeds ?? false);
@@ -7544,7 +7564,7 @@ export default function Home() {
   const ovenShare = ovenOthers.length ? {others:ovenOthers, leadMin:preheatMin, busyMin:ovenBusyMinutes(bakeType,styleKey,numItems,ovenType,itemWeight), ovenType:ovenType ?? null} : undefined;
   const keepOvenAt = (bakeMs:number) => { ovenKept.current = bakeMs; };
   const renderSimpleScheduler = (extra?: {planInline?: {focus:'mix'|'pref';applyLabel:string;onClose:()=>void};sheetHost?:boolean}) => (
-              <SchedulePicker planInline={extra?.planInline} fasterStyle={tab==='simple'?fasterStyleOption:null} onFasterStyle={k=>selectStyle(k as StyleKey)} bigaStorage={bigaStorage} inputsOnly={!!extra?.sheetHost||!extra?.planInline&&(collectingBakeTime||bakeTimeOnly)} simpleStarterAnswer={simpleStarterAnswer} yeastPctOverride={effectiveYeastOverride} prefYeastPctOverride={effectivePrefYeastOverride} entryNightNode={entryNightView('editor')} planEntry={planEntryFor} entryTimingFor={entryTimingFor} replanPending={planReplanPending} onReplanHandled={()=>setPlanReplanPending(false)} onPlanSearchingChange={setPlanSearching} starterBulkFactor={levainBulkFactor} autoStarterPct={yeastType==='sourdough'&&starterPctOverride===undefined?autoStarterPct??null:null} onAutoStarterPctChange={handleAutoStarterPct} canRaiseStarterPct={canRaiseStarterPct} keptStarterPlan={starterFactsKept} holdStarterPct={starterFactsKept&&starterPctOverride===undefined&&autoStarterPct!=null}
+              <SchedulePicker planInline={extra?.planInline} fasterStyle={tab==='simple'?fasterStyleOption:null} onFasterStyle={k=>selectStyle(k as StyleKey)} bigaStorage={bigaStorage} inputsOnly={!!extra?.sheetHost||!extra?.planInline&&(collectingBakeTime||bakeTimeOnly)} simpleStarterAnswer={simpleStarterAnswer} yeastPctOverride={effectiveYeastOverride} prefYeastPctOverride={effectivePrefYeastOverride} entryNightNode={entryNightView('editor')} planEntry={planEntryFor} entryTimingFor={entryTimingFor} replanPending={planReplanPending} onReplanHandled={()=>setPlanReplanPending(false)} onPlanSearchingChange={setPlanSearching} starterBulkFactor={levainBulkFactor} autoStarterPct={yeastType==='sourdough'&&starterPctOverride===undefined?autoStarterPct??null:null} onAutoStarterPctChange={handleAutoStarterPct} longBulk={longBulk&&yeastType==='sourdough'} onLongBulkChange={stateLongBulk} canRaiseStarterPct={canRaiseStarterPct} keptStarterPlan={starterFactsKept} holdStarterPct={starterFactsKept&&starterPctOverride===undefined&&autoStarterPct!=null}
                 {...poolishInputs} poolishPeakAtMix={poolishPeakAtMix}
                 mixerCapacityG={mixerCapacityG} itemWeight={itemWeight} wastePct={totalFlourTarget===undefined?wasteAllowance:0}
                 onEditQuantity={() => {setBatchView('quantity'); openDestination('batch'); scrollToStepTop();}}
@@ -7632,7 +7652,7 @@ export default function Home() {
                 enteredYeastShownPct={effectiveYeastOverride!==undefined&&yeastType?Math.round(effectiveYeastOverride*(YEAST_TYPES[yeastType]?.conversion??1)*1000)/1000:undefined}
                 poolishStorage={prefermentType==='poolish'?poolishStorage:'auto'} bigaStorage={bigaStorage}
                 yeastPctOverride={effectiveYeastOverride} prefYeastPctOverride={effectivePrefYeastOverride} entryNightNode={entryNightView('editor')} planEntry={planEntryFor} entryTimingFor={entryTimingFor}
-                replanPending={planReplanPending} onReplanHandled={()=>setPlanReplanPending(false)} onPlanSearchingChange={setPlanSearching} starterBulkFactor={levainBulkFactor} autoStarterPct={yeastType==='sourdough'&&starterPctOverride===undefined?autoStarterPct??null:null} onAutoStarterPctChange={handleAutoStarterPct} canRaiseStarterPct={canRaiseStarterPct} keptStarterPlan={starterFactsKept} holdStarterPct={starterFactsKept&&starterPctOverride===undefined&&autoStarterPct!=null}
+                replanPending={planReplanPending} onReplanHandled={()=>setPlanReplanPending(false)} onPlanSearchingChange={setPlanSearching} starterBulkFactor={levainBulkFactor} autoStarterPct={yeastType==='sourdough'&&starterPctOverride===undefined?autoStarterPct??null:null} onAutoStarterPctChange={handleAutoStarterPct} longBulk={longBulk&&yeastType==='sourdough'} onLongBulkChange={stateLongBulk} canRaiseStarterPct={canRaiseStarterPct} keptStarterPlan={starterFactsKept} holdStarterPct={starterFactsKept&&starterPctOverride===undefined&&autoStarterPct!=null}
                 mixerCapacityG={mixerCapacityG} itemWeight={itemWeight} wastePct={totalFlourTarget===undefined?wasteAllowance:0}
                 onEditQuantity={() => {setBatchView('quantity'); openDestination('batch'); scrollToStepTop();}}
                 mixingBatches={selectedMixingBatches}
@@ -8092,7 +8112,7 @@ export default function Home() {
     </dl>
     {/* Round 75 (4): where the models rest on fewer sources (the methodology's lower-confidence regimes), one line of
       advice each, in the panel's own quiet type: no score, no warning. */}
-    {confidenceLines({kitchenC:kitchenTemp,planH:(+eatTime-+startTime)/3600000,fridgeH:schedule.totalColdHours??0,sourdough:!!r.sourdough,poolishInFridge:!!r.preferment&&prefermentType==='poolish'&&prefGoesInFridge},locale).map(line=><p key={line.key} data-why-check={line.key} style={{margin:'10px 0 0'}}>{line.text}</p>)}
+    {confidenceLines({kitchenC:kitchenTemp,planH:(+eatTime-+startTime)/3600000,fridgeH:schedule.totalColdHours??0,sourdough:!!r.sourdough,poolishInFridge:!!r.preferment&&prefermentType==='poolish'&&prefGoesInFridge,noFingerTest:bakeType==='bread'&&(!!getBreadProtocol(styleKey)||!!schedule.coldRetard2Start&&!!schedule.coldRetard2End&&+schedule.coldRetard2End>=+(schedule.preheatStart??schedule.bakeStart)-60000)},locale).map(line=><p key={line.key} data-why-check={line.key} style={{margin:'10px 0 0'}}>{line.text}</p>)}
     {recipeGuardLine&&<p data-recipe-guard style={{margin:'10px 0 0'}}>{recipeGuardLine}</p>}
     <p style={{margin:'10px 0 4px'}}><a data-why-how href={fr?'/fr/how-it-works':'/how-it-works'} onClick={()=>markPageBack()} style={{display:'inline-flex',alignItems:'center',minHeight:44,color:'var(--terra)',textDecoration:'underline',textUnderlineOffset:3}}>{fr?'Comment Baker Hub calcule →':'How Baker Hub calculates →'}</a></p>
   </details></>;
@@ -8424,6 +8444,7 @@ export default function Home() {
                         <div style={{ display: 'flex', flexDirection: 'column', gap: '32px' }}>
 
                           <RecipeOutput
+                            coolNote={coolNote}
                             mixerConfirmed={confirmed('mixer',mixerType)}
                             starterEvents={guideStarterEvents} sharedStarterFeed={sharedFeedNote} jarClash={jarClashLine} jarSteps={jarStepsNote} mixingTime={startTime}
                             
@@ -9283,6 +9304,7 @@ export default function Home() {
                       ) : (
                         <div style={{ display: 'flex', flexDirection: 'column', gap: '32px' }}>
                           <RecipeOutput
+                            coolNote={coolNote}
                             mixerConfirmed={confirmed('mixer',mixerType)}
                             starterEvents={guideStarterEvents} sharedStarterFeed={sharedFeedNote} jarClash={jarClashLine} jarSteps={jarStepsNote} mixingTime={startTime}
                             

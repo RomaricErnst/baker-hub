@@ -1,4 +1,4 @@
-import { buildSchedule, enteredYeastTiming, fermentationWindowForYeast, roomPlanAllowed, ROOM_PLAN, ROOM_PLAN_MAX_H, type AvailabilityBlock, type EnteredYeastTiming, type PlanLadder, type PlanShape } from '../utils';
+import { buildSchedule, divisionMinutesFor, withUsualShaping, enteredYeastTiming, fermentationWindowForYeast, roomPlanAllowed, ROOM_PLAN, ROOM_PLAN_MAX_H, type AvailabilityBlock, type EnteredYeastTiming, type PlanLadder, type PlanShape } from '../utils';
 import type { MixerType } from '../data';
 import { findFixedBakeSchedule, withNightRule, prefermentConditioningAction, type EditInput, type EditTimes } from './scheduleEdit';
 import { findAvailabilityConflicts, nightHandsOn, isDeepNight, type AvailabilityAction } from './scheduleAvailability';
@@ -94,7 +94,7 @@ const earliestOf = (now: number) => (Math.floor(now / QUARTER) + 1) * QUARTER;
 /** The timing the plan uses for an entered dough yeast (IDY %): `enteredYeastTiming` near the calculated
  * plan's window, within `maxH` when given. Its shape is what every schedule of that plan is built with. */
 export function entryTiming(idyPct: number, o: YeastEntryInput, maxH?: number): EnteredYeastTiming | null {
-  return enteredYeastTiming(idyPct, { ...timingInput(o), anchorH: o.anchorH, prefStartH: o.prefStartH, ...(maxH !== undefined ? { maxH } : {}) });
+  return withUsualShaping(() => enteredYeastTiming(idyPct, { ...timingInput(o), anchorH: o.anchorH, prefStartH: o.prefStartH, ...(maxH !== undefined ? { maxH } : {}) }));
 }
 
 /** The plan shape for an entered amount (buildSchedule's last argument); Bake again's lead without one: the shape of
@@ -127,6 +127,9 @@ export const isNightBlock = (block: { label?: string }) => !!block.label?.endsWi
 
 /** The plan the search finds (its times and shape), or null. */
 export function entryPlanSearch(idyPct: number | undefined, o: YeastEntryInput, prefOptions = o.preferment?.options, mode: EntrySearchMode = {}): { times: EditTimes; shape?: PlanShape; inFridge?: boolean; window: { from: Date | null; to: Date | null } } | null {
+  return withUsualShaping(() => entryPlanSearchUsual(idyPct, o, prefOptions, mode));
+}
+function entryPlanSearchUsual(idyPct: number | undefined, o: YeastEntryInput, prefOptions: PrefermentPlanOption[] | undefined, mode: EntrySearchMode): { times: EditTimes; shape?: PlanShape; inFridge?: boolean; window: { from: Date | null; to: Date | null } } | null {
   const now = o.now;
   const timingAt = (bake: Date): EnteredYeastTiming | null => idyPct === undefined ? null
     : entryTiming(idyPct, { ...o, bake }, Math.max(0, (+bake - now) / HOUR));
@@ -174,6 +177,15 @@ export interface EntryPlan { times: EditTimes; shape?: PlanShape; inFridge?: boo
   /** The timing the plan was found with (its shape and band, hours before the bake), for the picker's window. */
   timing: EnteredYeastTiming | null }
 export function entryPlan(idyPct: number | undefined, o: YeastEntryInput): EntryPlan | null {
+  // Round 113: a baguette's 30-minute shaping never chooses the knead or the shape of an entered amount (searched with it,
+  // 18 of 566 swept plans gained a night step); the plan found then takes it where it costs nothing (buildSchedule), and
+  // the night line reads that plan.
+  const plan = withUsualShaping(() => entryPlanUsual(idyPct, o));
+  if (!plan || divisionMinutesFor(o.numItems, o.styleKey) === divisionMinutesFor(o.numItems)) return plan;
+  const blocks = uncovered(plan.blocks);
+  return { ...plan, nightSteps: nightHandsOn(entryPlanActions(plan, { ...o, blocks }), blocks).filter(a => +a.at > o.now) };
+}
+function entryPlanUsual(idyPct: number | undefined, o: YeastEntryInput): EntryPlan | null {
   // Covers this builder put on the nights earlier belong to an earlier plan: read the nights as the baker set them.
   const blocks = o.blocks.map(b => isNightBlock(b) && b.coveredActions ? uncovered([b])[0] : b);
   const input = { ...o, blocks };

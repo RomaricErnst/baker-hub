@@ -54,6 +54,22 @@ test('the recipe\'s starter % and grams are the same for every flour',()=>{
   }
 });
 
+// Round 115 (A2): the last feed's hours scaled the % by 0.7–1.3 while the bulk stayed the reference %'s.
+test('the % shown is the % the bulk was planned for, whatever the last feed\'s time',()=>{
+  for(const T of [...TEMPS,16,19,24,31]){
+    const ref=utils.referenceStarterPct(T);
+    for(const fm of [undefined,3,4,8,12,16,30]){
+      const r=recipe('pain_levain',T,undefined,fm,undefined),[lo,hi]=pctOf(r);
+      a.equal((lo+hi)/2,ref,`${T} °C, fed ${fm} h before`);
+      a.equal(utils.starterBulkFactor((lo+hi)/2,T),1);
+      a.equal(r.sourdough.starterGramsMid,recipe('pain_levain',T,undefined,undefined,undefined).sourdough.starterGramsMid);
+    }
+    // A % the baker or the planner chose is untouched; the jar of a default bake allows the same raises at any feed time.
+    a.deepEqual(pctOf(recipe('pain_levain',T,undefined,4,27.5)),[27.5,27.5]);
+    for(const p of utils.raisedStarterPcts(T))a.equal(utils.raisedLevainFits(508,T,4,p,[1]),utils.raisedLevainFits(508,T,16,p,[1]));
+  }
+});
+
 test('a baker-entered % gets the same bulk on every flour',()=>{
   for(const T of TEMPS)for(const pct of [10,15,25,30]){
     const f=utils.starterBulkFactor(pct,T);
