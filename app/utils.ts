@@ -341,7 +341,7 @@ function starterBand(kitchenTemp: number): { min: number; max: number } {
   return kitchenTemp >= 28 ? { min: 10, max: 15 } : kitchenTemp >= 24 ? { min: 15, max: 20 } : { min: 20, max: 25 };
 }
 
-/** Recommended mid starter % before feed-timing adjustment. Reference for starterBulkFactor.
+/** Recommended mid starter %, the recipe's without a choice. Reference for starterBulkFactor.
  * The same for every flour (21 Nov 2026): no source ties the inoculation to flour strength,
  * which sets how long a dough holds, not how fast it ferments. */
 export function referenceStarterPct(kitchenTemp: number): number {
@@ -393,9 +393,9 @@ export function raisedStarterPcts(kitchenTemp: number): number[] {
 export function raisedLevainFits(flour: number, kitchenTemp: number, feedToMixH: number | undefined,
   raisedPct: number, feedRatios: readonly number[]): boolean {
   if (!(flour > 0) || !(raisedPct > 0)) return false;
-  const usual = sourdoughGuidance(kitchenTemp, flour, feedToMixH);
+  const usual = sourdoughGuidance(kitchenTemp, flour);
   const usualBuild = starterBuild(usual.starterGramsMid, usual.starterGramsMax, 1);
-  const raised = sourdoughGuidance(kitchenTemp, flour, feedToMixH, undefined, raisedPct);
+  const raised = sourdoughGuidance(kitchenTemp, flour, undefined, raisedPct);
   let available = Math.max(usualBuild.keep, usualBuild.total - usual.starterGramsMid);
   const ratios = feedRatios.length ? feedRatios : [1];
   for (const ratio of ratios.slice(0, -1)) available *= 0.9 * (1 + 2 * ratio);
@@ -412,25 +412,13 @@ export function sourdoughBulkH(styleKey: string, kitchenTemp: number): number {
 function sourdoughGuidance(
   kitchenTemp: number,
   flour: number,
-  feedToMixH?: number,
   flourStrength?: number,
   starterPctOverride?: number,
 ): SourdoughResult {
+  // Round 115 (A2): the time from the last feed to the mix does not change the starter % either. A 0.7–1.3 ratio did
+  // (12 % to 23 % at 24 °C) while the plan's bulk stayed the one of the kitchen's reference %, so the dough and its
+  // times disagreed; the ratio had no source. The recipe's % is now the % the bulk was planned for.
   let { min, max } = starterBand(kitchenTemp);
-
-  if (feedToMixH && feedToMixH > 0) {
-    const basePeakH = kitchenTemp >= 28 ? 5 : kitchenTemp >= 24 ? 7 : 9;
-    const mid = (min + max) / 2;
-    // Clamp the ratio before applying it — an unclamped short feed-to-mix
-    // window (common on hot-kitchen "refresh now" plans) was scaling mid by
-    // up to 2.5x+ and pinning the result at the 30% ceiling for any window
-    // under ~2h. [0.7, 1.3] lets real timing differences nudge the % gently
-    // without letting a short window dominate the whole range.
-    const ratio = Math.max(0.7, Math.min(1.3, basePeakH / feedToMixH));
-    const adjMid = Math.max(5, Math.min(30, Math.round(mid * ratio)));
-    min = Math.max(5,  adjMid - 3);
-    max = Math.min(30, adjMid + 3);
-  }
 
   // Flour strength does not change the starter % (21 Nov 2026): it sets how long
   // the dough holds (the bulk cues below), not how much leavening it needs.
@@ -2704,7 +2692,7 @@ export function calculateRecipe(
   flourInFridge?: boolean,                 // custom mode only — flour temp = 4°C vs kitchenTemp
   wastePct?: number,                       // mixing loss buffer (bowl loss), % of the total dough
   prefGoesInFridgeOverride?: boolean,      // custom mode only — from SchedulePicker
-  feedToMixH?: number,                     // sourdough only — hours from feed to mix
+  feedToMixH?: number,                     // unused since round 115 (A2); kept for the callers' argument order
   prefActualHours?: number,                // actual planned preferment window (prefOffsetH)
   measuredFlourTemp?: number,              // measured temperature at mixing, °C
   measuredPrefermentTemp?: number,         // measured poolish, biga or levain temperature, °C
@@ -2827,7 +2815,7 @@ export function calculateRecipe(
     directNeedIDY = undefined;
 
     if (!unleavened && yeastType === 'sourdough') {
-      sourdough = sourdoughGuidance(kitchenTemp, flour, feedToMixH, blendProfile?.fermToleranceMultiplier, starterPctOverride);
+      sourdough = sourdoughGuidance(kitchenTemp, flour, blendProfile?.fermToleranceMultiplier, starterPctOverride);
     } else if (!unleavened) {
       const path = doughThermalPath(schedule, numItems, itemWeight, hydration, kitchenTemp, fridgeTemp, targetFDT);
       yeast = recommendYeast(
