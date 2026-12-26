@@ -700,7 +700,7 @@ test('page landing survives delayed Safari viewport changes and history restore 
  // Keep enough document height to reproduce a retained scroll offset even
  // when this particular two-card page otherwise fits the test viewport.
  await page.addStyleTag({content:'[data-navigation-page]{min-height:calc(100dvh + 300px)!important}'});
- const heading=page.locator('#step-7 h1.bh-page-title').first();
+ const heading=page.locator('#step-7 .bh-page-title').first() /* round 114: the question is the page's title */;
  const clearHeading=async(atTop=true)=>{
   if(atTop)await expect.poll(()=>page.evaluate(()=>scrollY)).toBe(0);
   await expect.poll(()=>heading.evaluate(el=>{
@@ -880,8 +880,8 @@ test.describe('guided piadina with cooking time set in planning',()=>{
   const cooking=page.locator('section[data-guide-phase="cooking"][data-direct-step]:visible');
   for(let i=0;i<6;i++){
    // Round 82: the griddle heats 5 min before cooking (the same quarter hour): one page, each action with its own control.
-   const parts=page.locator('section[data-guide-phase="cooking"]:visible');
-   for(const box of await page.locator('[data-step-done]:visible input').all())if(!await box.isChecked())await box.check();
+   // Round 114: once done, a step's control moves above the bar: the next one still to do is looked for again.
+   for(let k=0;k<4;k++){const box=page.locator('[data-step-done]:visible:not([data-done-place="undo"]) input').first();if(!await box.count())break;await box.check();await page.waitForTimeout(250);}
    if(!(await page.locator('.bh-direct-bar [data-step-next]').count()))break;
    await nextStep(page);
   }

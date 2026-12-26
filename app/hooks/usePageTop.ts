@@ -40,7 +40,8 @@ export function usePageTop(pageKey:string,takeReturn?:(pageKey:string)=>number|P
    const edge=Math.max(header?.bottom??0,bar?.bottom??0);
    const heading=Array.from(document.querySelectorAll<HTMLElement>('.bh-page-title')).find(el=>el.getClientRects().length>0);
    const bounds=heading?.getBoundingClientRect();
-   if(bounds&&window.scrollY<=edge&&bounds.top<edge&&bounds.bottom>0){reset();return;}
+   // Round 114: the one-row header is about half as tall; the offsets repaired (up to about 120 px) are not.
+   if(bounds&&window.scrollY<=Math.max(edge,120)&&bounds.top<edge&&bounds.bottom>0){reset();return;}
    settling=false;
   };
   const viewportChanged=()=>{if(!interacted){reset();cancelAnimationFrame(frame);frame=requestAnimationFrame(reset);}};

@@ -40,7 +40,7 @@ for(const locale of ['fr','en']){
   await expect(page.getByText(locale==='fr'?'Tout est prêt. Bon appétit !':'Everything is ready. Enjoy!',{exact:true})).toHaveCount(0);
   await navigate(page,locale==='fr'?'Liste de courses':'Shopping list',locale);
   await expect(visible()).toContainText(coverage);
-  await navigate(page,locale==='fr'?'Préparation':'Preparation',locale);
+  await navigate(page,locale==='fr'?'Préparer les garnitures':'Prepare the toppings',locale); // round 114: the toppings' own page, under Preparation in "Your bake"
   await expect(visible()).toContainText(coverage);
   await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
  });

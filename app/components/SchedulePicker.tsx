@@ -10437,7 +10437,7 @@ function FermentedSchedulePicker({ onPlanSearchingChange, starterLocationAnswere
 
       {/* Bake time inputs — always visible */}
       <div style={{ marginBottom: '16px' }}>
-        <div className="bh-page-title" data-bake-question style={{ margin: '0 0 14px' }}>{targetLabel}</div>
+        <h2 className="bh-page-title" data-bake-question style={{ margin: '0 0 14px' }}>{targetLabel}</h2>
         {/* Round 114: half an hour earlier or later beside the field; the field itself opens the date and time as before. */}
         <div className={eatTimeSet ? 'bh-stepper' : undefined} style={{ position: 'relative' }}>
           {eatTimeSet && <button type="button" data-bake-step="earlier" aria-label={isFr ? '30 minutes plus tôt' : '30 minutes earlier'} onClick={() => nudgeBake(-30)}><StepSign/></button>}

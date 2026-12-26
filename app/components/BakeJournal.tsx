@@ -297,7 +297,7 @@ export function JournalEntrySheet({ entry: initial, units, signedIn, onClose, on
         <div className="bh-page-sheet-body">
           {lead && <div className="bh-photo bh-recipe-photo" data-rating-photo={photos[0] ? 'own' : 'dish'}><img src={lead} alt="" decoding="async"/></div>}
           {/* One bake's page is titled with that bake, or with the question it asks. */}
-          <h2 className="bh-page-title" style={{ margin: lead ? '0' : '16px 0 0' }}>{askTitle ? t('ratingQuestion') : name}</h2>
+          <h2 id="bh-rating-title" className="bh-page-title" style={{ margin: lead ? '0' : '16px 0 0' }}>{askTitle ? t('ratingQuestion') : name}</h2>
           <p data-rating-facts style={{ margin: '2px 0 0', fontSize: 16, color: 'var(--ash)' }}>{[askTitle ? name : null, day].filter(Boolean).join(' · ')}</p>
           <p style={{ margin: 0, fontSize: 14, color: 'var(--smoke)' }}>{journalFacts(current, locale, units, t)}</p>
 
@@ -308,8 +308,9 @@ export function JournalEntrySheet({ entry: initial, units, signedIn, onClose, on
             {current.eatTime != null && <div style={{ marginBottom: 8 }}>{timeRow(current.eatTime, fr ? 'Enfourner' : 'Bake', 'data-journal-bake', false)}</div>}
             {!future && <button {...act} data-rate-now onClick={() => setRateNow(true)}>{t('rateNow')}</button>}
           </div> : <>
-          <fieldset className="bh-rating">
-            <legend className="bh-visually-hidden">{t('ratingQuestion')}</legend>
+          {/* The question is said once: it is the title until the bake is rated, then the group's own name. */}
+          <fieldset className="bh-rating" aria-labelledby={askTitle ? 'bh-rating-title' : undefined}>
+            {!askTitle && <legend className="bh-visually-hidden">{t('ratingQuestion')}</legend>}
             <div className="bh-rating-row">
               {([1, 2, 3, 4, 5] as const).map(value => <button key={value} type="button" aria-pressed={current.rating === value} aria-label={t('ratingOption', { rating: value })} onClick={() => commit({ rating: value })}>{value}</button>)}
             </div>

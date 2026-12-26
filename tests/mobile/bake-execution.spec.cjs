@@ -65,7 +65,8 @@ test('made record persists actual time, recipe and dose; correction preserves in
  await expect.poll(async()=>(await stored(page)).execution.actualAt).toBe(Date.parse('2026-11-04T13:30Z'));
  expect((await stored(page)).execution.recipe).toEqual(first.recipe);
  await expect(status.getByText('Have you made the poolish?',{exact:true})).toHaveCount(0);
- await page.locator('[data-done-place="undo"]:visible').tap(); // round 114: "Done · Undo" above the bar
+ await page.locator('.bh-direct-bar [data-step-prev]').tap(); // round 114: the record is on its own step, now behind
+ await page.locator('[data-done-place="undo"]:visible').tap(); // "Done · Undo" above the bar
  await expect.poll(async()=>(await stored(page)).execution).toBeUndefined();
 });
 
@@ -106,6 +107,7 @@ for(const locale of ['en','fr'])test(`${locale}: mixing is one completed action;
  await expect(page.getByRole('dialog')).toHaveCount(0);
  await page.reload();
  const resume=page.locator(HOME_RESUME).first();if(await resume.isVisible())await resume.tap();
+ await page.locator('.bh-direct-bar [data-step-prev]').tap(); // round 114: the record is on its own step, now behind
  await expect(status.getByRole('button',{name:fr?'À une autre heure ?':'Different time?',exact:true})).toBeVisible();
  expect((await stored(page)).execution).toEqual(mixed);
  await page.locator('[data-done-place="undo"]:visible').tap();
@@ -145,6 +147,7 @@ test('post-preferment overdue mixing is confirmed once without changing the made
  await expect(page.getByRole('dialog')).toHaveCount(0);
  await page.reload();
  const resumed=page.locator(HOME_RESUME).first();if(await resumed.isVisible())await resumed.tap();
+ await page.locator('.bh-direct-bar [data-step-prev]').tap(); // round 114: the record is on its own step, now behind
  await expect(status.getByRole('button',{name:'Different time?',exact:true})).toBeVisible();
  expect((await stored(page)).mixExecution).toEqual(mixed);
  expect((await stored(page)).execution).toEqual(prepared);

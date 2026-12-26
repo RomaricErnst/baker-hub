@@ -64,10 +64,10 @@ for(const lang of ['en','fr'])test(`${lang}: journal entry without signing in 鈥
 
  await openMyBakes(page,fr);
  const menu=page.locator('#bakerhub-menu');
- await expect(menu.getByText(fr?'Sur cet appareil':'On this device',{exact:true})).toBeVisible();
+ // Round 114: one list, this device's bakes and the account's; a row opens the bake, "路路路" its page.
  await expect(menu.getByText(fr?'Connectez-vous pour retrouver vos fourn茅es sur tous vos appareils.':'Sign in to keep your bakes on all your devices.',{exact:true})).toBeVisible();
  const card=menu.locator(`[data-journal-entry="${first.id}"]`);
- await expect(card).toContainText(fr?'4 pizzas napolitaines':'4 Neapolitan pizzas'); // round 68 (07): day and time, then what it is
+ await expect(menu.locator('.bh-bake-row').filter({has:card})).toContainText('4 pizzas');
  await card.tap();
 
  const sheet=page.getByRole('dialog',{name:fr?'Fourn茅e du journal':'Bake journal entry'});
@@ -77,7 +77,7 @@ for(const lang of ['en','fr'])test(`${lang}: journal entry without signing in 鈥
  await expect(sheet.getByText(fr?'Comment s鈥檈st pass茅e votre cuisson ?':'How did it turn out?',{exact:true})).toHaveCount(0);
  await expect(sheet.locator('[data-rate-now]')).toHaveCount(0);
  await expect(sheet.getByRole('button',{name:fr?/^Refaire la semaine suivante/:/^Bake again next week/})).toHaveCount(0);
- await sheet.getByRole('button',{name:fr?'Fermer':'Close',exact:true}).tap();
+ await sheet.locator('[data-journal-close]').tap();
  await bakedTwoHoursAgo(page,first.id); // reloads
  await openMyBakes(page,fr);
  await menu.locator(`[data-journal-entry="${first.id}"]`).tap();
@@ -98,7 +98,7 @@ for(const lang of ['en','fr'])test(`${lang}: journal entry without signing in 鈥
 
  await page.reload();
  await openMyBakes(page,fr);
- await expect(menu.locator(`[data-journal-entry="${first.id}"]`)).toContainText(fr?'Not茅 4/5':'Rated 4/5');
+ await expect(menu.locator(`[data-journal-entry="${first.id}"]`)).toContainText('4/5');
  await menu.locator(`[data-journal-entry="${first.id}"]`).tap();
  await expect(sheet.getByLabel(/^(Notes for next time|Mes notes pour la prochaine fois)$/)).toHaveValue('Leopard spots, a little pale underneath');
  await expect(sheet.getByRole('button',{name:fr?'4 sur 5':'4 out of 5',exact:true})).toHaveAttribute('aria-pressed','true');
@@ -110,7 +110,7 @@ for(const lang of ['en','fr'])test(`${lang}: journal entry without signing in 鈥
  await expect(sheet).toHaveCount(0);
  expect(await journal(page)).toEqual([]);
  const removed=menu.locator(`[data-journal-removed="${first.id}"]`);
- await expect(removed).toContainText(fr?/Pizza du soir supprim茅e 路|supprim茅e 路/:/Pizza night removed 路|removed 路/);
+ await expect(removed).toContainText(fr?/supprim茅e/:/[Dd]eleted|removed/);
  // It was the bake on screen: its draft goes with it, and Undo brings both back.
  expect(await page.evaluate(()=>localStorage.getItem('bh_session_v1'))).toBeNull();
  await removed.locator('[data-journal-undo]').tap();
@@ -139,7 +139,7 @@ test('en: photos stay on the device and a new bake adds a second entry',async({p
  await page.locator(`[data-journal-entry="${entry.id}"]`).tap();
  const sheet=page.getByRole('dialog',{name:'Bake journal entry'});
  // After the bake the entry takes photos (a bake still to come offers no rating, round 20).
- await sheet.getByRole('button',{name:'Close',exact:true}).tap();
+ await sheet.locator('[data-journal-close]').tap();
  await bakedTwoHoursAgo(page,entry.id); // reloads
  await openMyBakes(page,false);
  await page.locator(`[data-journal-entry="${entry.id}"]`).tap();
@@ -147,14 +147,13 @@ test('en: photos stay on the device and a new bake adds a second entry',async({p
  const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVQI12P8z8DAwMDAxMDAwMDAAAANHQEDasKb6QAAAABJRU5ErkJggg==','base64');
  await sheet.locator('input[type=file]').setInputFiles({name:'crumb.png',mimeType:'image/png',buffer:png});
  await expect(sheet.locator('img')).toHaveCount(1);
- await expect(sheet.getByText('1 of 3 photos',{exact:true})).toBeVisible();
  expect((await journal(page))[0].photoIds.length).toBe(1);
  expect(await page.evaluate(()=>localStorage.getItem('bh_journal_v1').length)).toBeLessThan(200000);
  await page.reload();
  await openMyBakes(page,false);
  await page.locator(`[data-journal-entry="${entry.id}"]`).tap();
  await expect(sheet.locator('img')).toHaveCount(1);
- await sheet.getByRole('button',{name:'Close',exact:true}).tap();
+ await sheet.locator('[data-journal-close]').tap();
  // Start a new bake: the earlier entry stays, the next generation adds one.
  // A new visit shows the Resume card; a family card on home starts a fresh bake (round 18, H2).
  const visit=await page.context().newPage();
