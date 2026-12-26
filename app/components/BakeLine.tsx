@@ -9,7 +9,7 @@
 //  - BakeLineMini: a 24 px horizontal line (the clash sheet's options, on one shared scale; home rows).
 //  - BakeLineBar: the bake-day bar's line, with Now and tappable dots that open their step.
 // Owner guardrails: no curve, no axis, no dragging, durations in words, no step count on a busy band, no red.
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState, type ReactNode } from 'react';
 import { horizontalLine, type BakeLineModel, type LineRow, type LinePart, type LineSpellKind } from '../utils/bakeLine';
 import { formatClock, enDateTag } from '../utils/units';
 
@@ -390,70 +390,43 @@ export function stripLayoutFor(segs: StripSegment[], width: number, labelPx: (la
   return words(kept) >= words(plain) ? kept : plain;
 }
 
-export function BakeLineStrip({ model, now, left, until, due, mixed, mixedAt, locale }: { model: BakeLineModel; now: number; left?: string | null; until?: string | null; due?: boolean; mixed?: boolean; /** Round 61 (item 8): a mix recorded with its time: when it finished. */ mixedAt?: number | null; locale: string }) {
+/** Round 114: the dough's places from mix to bake, with a dot for now on its top edge (it never covers a word). The oven's
+ *  end is sand until the bake is due: brown means now. `action` sits between the two times ("All steps"). */
+export function BakeLineStrip({ model, now, mixed, mixedAt, action, locale }: { model: BakeLineModel; now: number; mixed?: boolean; /** Round 61 (item 8): a mix recorded with its time: when it finished. */ mixedAt?: number | null; action?: ReactNode; locale: string }) {
   const [ref, width] = useWidth(300);
   const fr = locale.startsWith('fr');
   const segs = stripSegments(model, locale);
   if (!segs.length) return null;
   // Round 55 (Sydney, text at 140 %): words are measured at the text size on screen, so a label that does not fit drops
-  // instead of being clipped, and the countdown keeps its own line.
+  // instead of being clipped.
   const scale = fontScale(ref.current);
-  const layout = stripLayoutFor(segs, width, label => label.length * 6.5 * scale, segs.findIndex(s => s.kind !== 'oven' && s.from <= now && now < s.to));
+  const layout = stripLayoutFor(segs, width, label => label.length * 7 * scale, segs.findIndex(s => s.kind !== 'oven' && s.from <= now && now < s.to));
   const at = (t: number) => {
     const i = segs.findIndex(s => s.from <= t && t < s.to);
     if (i < 0) return t < segs[0].from ? 0 : width;
     const s = segs[i], L = layout[i];
     return L.x0 + (L.x1 - L.x0) * (t - s.from) / (s.to - s.from);
   };
-  // Round 52 (P2, Singapore): before the dough's first place (the starter's run-up, the strip starts at the mix) the Now
-  // tick stands just outside the strip's left end, never on its first segment.
   const before = now < segs[0].from && now >= model.from;
   const nowX = before ? 0 : now >= model.from && now <= model.to ? at(now) : null;
-  // Round 48 (7): "Now · 5 h 15 until shaping" above the bar, clear of the segments' words: what the countdown counts to.
-  // Round 50 (9): "Now" is said once on screen (the bar and Preparation say it): the tick's label is the countdown alone.
-  // Round 113 (p3, p5): the step, then its time, as in French: "Shape the balls in 45 min" ("45 min until shape the balls").
-  // Round 52 (1): a step due now reads "fold 1 now" / « Rabat 1 maintenant » (never "0 min until fold 1").
-  const leftText = nowX !== null && due && until ? (fr ? `${until.charAt(0).toUpperCase()}${until.slice(1)} maintenant` : `${until} now`)
-    : nowX !== null && left ? (until ? `${until.charAt(0).toUpperCase()}${until.slice(1)} ${fr ? 'dans' : 'in'} ${left}` : (fr ? `encore ${left}` : `${left} left`)) : null;
-  const lw = leftText ? leftText.length * 6.6 * scale : 0;
   const day = (ms: number) => new Date(ms).toLocaleDateString(fr ? 'fr-FR' : enDateTag(), { weekday: 'short' });
   // Round 48 (7): the left end is the dough's own start ("Mixed Sat 7:00am", or the preferment's), never a starter feed
   // days before it.
   const first = segs[0];
-  // Round 52 (P2): "Mix Fri 6:00pm" / « Pétrissage ven. 18h00 » until the mix is recorded ("Mixed" read as a fact before it).
-  const startWord = first.place === 'pref' ? first.label.split(' ')[0] : mixed ? (fr ? 'Pétrie' : 'Mixed') : (fr ? 'Pétrissage' : 'Mix');
+  const startWord = first.place === 'pref' ? first.label.split(' ')[0] : mixed ? (fr ? 'Pétrie' : 'Mixed') : (fr ? 'Pétrir' : 'Mix');
   const startAt = first.place !== 'pref' && mixed && mixedAt ? mixedAt : first.from;
-  const start = `${startWord} ${day(startAt)} ${formatClock(new Date(startAt), locale)}`;
   const bakeRow = model.rows.find(r => r.bake);
   const bakeAt = bakeRow ? +bakeRow.at : model.to;
-  const end = `${fr ? 'Cuisson' : 'Bake'} ${day(bakeAt)} ${formatClock(new Date(bakeAt), locale)}`;
-  return <div ref={ref} data-bake-strip aria-hidden="true" style={{ position: 'relative', width: '100%', paddingTop: leftText && nowX !== null ? Math.ceil(18 * scale) : 6 }}>
-    {leftText && nowX !== null && <span data-strip-left style={{ position: 'absolute', top: 0, maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis', left: Math.min(Math.max(0, nowX - lw / 2), Math.max(0, width - lw)), fontSize: 12, lineHeight: '14px', color: 'var(--ash)', whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>{leftText}</span>}
-    <div style={{ position: 'relative', height: Math.max(26, Math.ceil(18 * scale) + 8), display: 'flex', borderRadius: 6, overflow: 'hidden', border: '1px solid var(--border)', boxSizing: 'border-box' }}>
-      {segs.map((s, i) => { const L = layout[i]; const st = SEG[s.kind];
-        // Round 50 (9): the Now tick never covers a word: the word moves to the side of the segment away from the tick,
-        // else its short form, else none.
-        const word = L.showLabel ? s.label : L.short ?? '';
-        let shown = word, justify: 'center' | 'flex-start' | 'flex-end' = 'center';
-        if (word && nowX !== null && nowX > L.x0 && nowX < L.x1) {
-          const lw = word.length * 6.5 * scale, c = (L.x0 + L.x1) / 2;
-          if (Math.abs(nowX - c) < lw / 2 + 4) {
-            const leftRoom = nowX - L.x0 - 6, rightRoom = L.x1 - nowX - 6;
-            const fit = (t: string) => t.length * 6.5 * scale;
-            const alt = L.short ?? (s.place === 'pref' ? s.label.split(' ')[0] : s.label.replace(/\s\d.*$/, ''));
-            if (leftRoom >= lw) justify = 'flex-start'; else if (rightRoom >= lw) justify = 'flex-end';
-            else if (alt && leftRoom >= fit(alt)) { shown = alt; justify = 'flex-start'; } else if (alt && rightRoom >= fit(alt)) { shown = alt; justify = 'flex-end'; }
-            else shown = '';
-          }
-        }
-        return <span key={s.key} data-strip-seg={s.place} style={{ flex: `0 0 ${Math.max(0, L.x1 - L.x0)}px`, background: s.kind === 'oven' ? 'var(--terra)' : s.place === 'pref' ? 'var(--border)' : st.fill,
-          backgroundImage: s.kind === 'out' ? 'repeating-linear-gradient(90deg, transparent 0 6px, rgba(156,130,72,0.35) 6px 7px)' : undefined,
-          display: 'flex', alignItems: 'center', justifyContent: justify, padding: justify === 'center' ? undefined : '0 4px', overflow: 'hidden', whiteSpace: 'nowrap', fontSize: 12, fontWeight: 600, color: s.kind === 'oven' ? '#fff' : 'var(--char)' /* round 108: "Oven" read dark on the brown segment */, fontVariantNumeric: 'tabular-nums',
-          borderLeft: i > 0 ? '1px solid var(--warm)' : undefined }}>{shown}</span>; })}
-    </div>
-    {nowX !== null && <span data-strip-now data-strip-now-before={before || undefined} style={{ position: 'absolute', left: before ? -5 : nowX - 1, top: leftText ? Math.ceil(15 * scale) : 3, width: 2, height: 32, background: 'var(--char)', borderRadius: 1 }} />}
-    <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, marginTop: 4, fontSize: 12, color: 'var(--ash)', whiteSpace: 'nowrap' }}>
-      <span data-strip-start>{start}</span><span data-strip-end>{end}</span>
-    </div>
-  </div>;
+  return <span ref={ref as unknown as React.RefObject<HTMLSpanElement>} data-bake-strip aria-hidden="true" className="bh-strip">
+    <span className="bh-strip-bar" style={{ height: Math.max(28, Math.ceil(19 * scale) + 8) }}>
+      {segs.map((s, i) => { const L = layout[i];
+        const due = s.kind === 'oven' && now >= bakeAt;
+        return <span key={s.key} data-strip-seg={s.place} data-strip-due={due || undefined} style={{ flex: `0 0 ${Math.max(0, L.x1 - L.x0)}px`,
+          background: s.kind === 'oven' ? (due ? 'var(--terra)' : '#D9CFBF') : s.place === 'pref' ? 'var(--border)' : s.kind === 'fridge' ? 'var(--fridge)' : 'var(--bread-l)', color: due ? '#fff' : 'var(--char)' }}>{L.showLabel ? s.label : L.short ?? ''}</span>; })}
+    </span>
+    {nowX !== null && <span data-strip-now data-strip-now-before={before || undefined} className="bh-strip-dot" style={{ left: Math.min(Math.max(6, nowX), width - 6) }} />}
+    <span className="bh-strip-ends">
+      <span data-strip-start>{`${startWord} ${day(startAt)} ${formatClock(new Date(startAt), locale)}`}</span>{action}<span data-strip-end>{`${fr ? 'Cuire' : 'Bake'} ${day(bakeAt)} ${formatClock(new Date(bakeAt), locale)}`}</span>
+    </span>
+  </span>;
 }

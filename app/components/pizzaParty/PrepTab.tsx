@@ -16,6 +16,8 @@ function formatQty(amount: number, unit: IngredientUnit, locale: string): string
 }
 
 interface Props {
+  /** Round 114: the page's own bar (back where the baker came from, on to the step due). */
+  bar?: React.ReactNode;
   continueLabel?:string;
   onProgress?:(progress:{done:number;total:number})=>void;
   storagePrefix?:string;
@@ -52,7 +54,7 @@ interface PrepTask {
   unit?: IngredientUnit;
 }
 
-export default function PrepTab({ locale, selectedPizzas, onGoToBake, onGoToShopping, styleKey, storagePrefix="bh", onProgress, continueLabel }: Props) {
+export default function PrepTab({ bar, locale, selectedPizzas, onGoToBake, onGoToShopping, styleKey, storagePrefix="bh", onProgress, continueLabel }: Props) {
   const l = locale as 'en' | 'fr';
   // Persisted so ticks survive leaving/reopening the app (cleared on Start Over)
   const [completed, setCompleted] = useState<Set<string>>(new Set());
@@ -310,7 +312,7 @@ export default function PrepTab({ locale, selectedPizzas, onGoToBake, onGoToShop
       )}
 
       {/* The standard bottom bar (round 20, item 8): back to the shopping list, on to Baking & serving. */}
-      {(() => { const next = oneLineCta(continueLabel ?? (l === 'fr' ? 'Cuisson & service' : 'Baking & serving')); return <BottomActions>
+      {bar ? <BottomActions>{bar}</BottomActions> : (() => { const next = oneLineCta(continueLabel ?? (l === 'fr' ? 'Cuisson & service' : 'Baking & serving')); return <BottomActions>
         <button type="button" className="bh-back-action" onClick={onGoToShopping}><BackLabel text={l === 'fr' ? 'Retour aux courses' : 'Back to Shopping list'}/></button>
         <button type="button" data-prep-to-oven className={next.className} aria-label={next['aria-label']} onClick={onGoToBake} style={{ ...NEXT_CTA, minHeight: 48 }}>{next.children}</button>
       </BottomActions>; })()}

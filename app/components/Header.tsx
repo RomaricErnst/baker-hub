@@ -227,6 +227,15 @@ function RecipeCard({ r, onUpdate, onLoad, onDelete }: {
   );
 }
 
+/** "Already on this phone · Keep in my account": the one line for a copy in the account, in the menu, at the foot of the
+ *  Recipe, in My bakes and under a rating (round 114; the header's Save button read as "my work is not saved yet"). */
+export function KeepInAccount({ fr, saving, saved, onKeep }: { fr: boolean; saving?: boolean; saved: boolean; onKeep: () => void }) {
+  return <div className="bh-keep" data-keep-account={saved ? 'saved' : ''}>
+    <span>{saved ? (fr ? 'Dans votre compte' : 'Saved to your account') : (fr ? 'Déjà sur ce téléphone' : 'Already on this phone')}</span>
+    {!saved && <button type="button" className="bh-act" disabled={saving} aria-busy={saving} onClick={onKeep}>{saving ? (fr ? 'Enregistrement…' : 'Saving…') : fr ? 'Garder dans mon compte' : 'Keep in my account'}</button>}
+  </div>;
+}
+
 export default function Header({
   units = 'metric',
   onUnitsChange,
@@ -245,7 +254,7 @@ export default function Header({
   onSaveSession,
   onNewSession,
   onRestorePreviousBake,
-  onOpenLocalBake, onContinueBake, hasCurrentBake, homeDraft, onDraftOnHome,
+  onOpenLocalBake, onContinueBake, hasCurrentBake, homeDraft, onContinueDraft, center,
   onBack,
   onReviewPlan,
   onOpenPizzas,
@@ -289,8 +298,10 @@ export default function Header({
   onContinueBake?: () => void;
   hasCurrentBake?: boolean;
   /** Round 94: the draft waiting on home (setup not finished): My bakes can hide it from home and show it again. */
-  homeDraft?: { name: string; hidden: boolean } | null;
-  onDraftOnHome?: (shown: boolean) => void;
+  homeDraft?: { name: string } | null;
+  onContinueDraft?: () => void;
+  /** Round 114: the bake's own button, between Home and Menu. */
+  center?: React.ReactNode;
   onBack?: () => void;
   onReviewPlan?: () => void;
   onOpenPizzas?: () => void;
@@ -572,13 +583,7 @@ export default function Header({
 
   return (
     <>
-    <header className="bh-header" style={{
-      background: 'var(--warm)', color: 'var(--char)',
-      padding: '0 12px', display: 'flex', alignItems: 'center',
-      justifyContent: 'space-between', height: '64px', borderBottom: '1px solid var(--border)',
-      position: 'sticky', top: 0, zIndex: 100,
-      
-    }}>
+    <header className={`bh-header${center ? ' has-center' : ''}`}>
       {onBack && (
         <button
           type="button"
@@ -587,13 +592,14 @@ export default function Header({
           style={{ border: 'none', background: 'transparent', color: 'var(--char)', width: '44px', minHeight: '44px', padding: 0, fontSize: '24px', lineHeight: 1, cursor: 'pointer', flexShrink: 0 }}
         >‹</button>
       )}
-      <div ref={menuRef} style={{ minWidth: 0, flex: '1 1 auto' }}>
+      {/* Round 114: inside a bake the bar reads Home · the bake · Menu; the wordmark is Home's. */}
+      <div ref={menuRef} className="bh-header-home">
         {onLogo
-          ? <a href={locale === 'fr' ? '/fr' : '/'} data-logo-home className="bh-wordmark" onClick={e => { e.preventDefault(); onLogo(); }} aria-label={locale === 'fr' ? 'Accueil Baker Hub' : 'Baker Hub home'} style={{ fontFamily: 'Georgia, serif', fontSize: '28px', fontWeight: 700, letterSpacing: '-0.025em', whiteSpace: 'nowrap', display: 'inline-flex', alignItems: 'center', minHeight: 44, color: 'var(--char)', textDecoration: 'none' }}>bakerhub.</a>
-          : <div className="bh-wordmark" style={{ fontFamily: 'Georgia, serif', fontSize: '28px', fontWeight: 700, letterSpacing: '-0.025em', whiteSpace: 'nowrap' }}>bakerhub.</div>}
+          ? <a href={locale === 'fr' ? '/fr' : '/'} data-logo-home className="bh-home-link" onClick={e => { e.preventDefault(); onLogo(); }}>{locale === 'fr' ? 'Accueil' : 'Home'}</a>
+          : <div className="bh-wordmark">bakerhub.</div>}
       </div>
-      <button className="bh-header-menu" onClick={() => setMenuOpen(v => !v)} aria-expanded={menuOpen} aria-controls="bakerhub-menu" aria-haspopup="dialog"
-        style={{ order: 3, border: 'none', background: 'transparent', color: 'var(--char)', minHeight: '44px', minWidth: '44px', flexShrink: 0, padding: '8px', fontFamily: 'var(--font-ui)', fontSize: '16px', fontWeight: 500, cursor: 'pointer' }}>
+      {center && <div className="bh-header-center">{center}</div>}
+      <button className="bh-header-menu" onClick={() => setMenuOpen(v => !v)} aria-expanded={menuOpen} aria-controls="bakerhub-menu" aria-haspopup="dialog">
         Menu
       </button>
 
@@ -619,20 +625,6 @@ export default function Header({
           <span aria-hidden="true" style={{ fontSize: '24px', lineHeight: 1 }}>‹</span>
           {locale === 'fr' ? 'Retour' : 'Back'}
         </a>
-      )}
-
-      {!backHref && !hideActionBar && (
-        <div style={{ order: 2, display: 'flex', alignItems: 'center', gap: '4px', flexShrink: 0 }}>
-          {onSaveSession && recipeGenerated && (
-            <button className="bh-header-save" onClick={() => { if ((!sessionSaved || !user) && !saving) onSaveSession(); }}
-              aria-label={saving ? (locale === 'fr' ? 'Enregistrement en cours' : 'Saving in progress') : sessionSaved ? (user ? (locale === 'fr' ? 'Enregistré dans votre compte' : 'Saved to your account') : (locale === 'fr' ? 'Enregistré sur cet appareil. Enregistrer dans mon compte' : 'Saved on this device. Save to my account')) : (locale === 'fr' ? 'Enregistrer' : 'Save')}
-              title={saving ? (locale === 'fr' ? 'Enregistrement en cours' : 'Saving in progress') : sessionSaved ? (user ? (locale === 'fr' ? 'Enregistré dans votre compte' : 'Saved to your account') : (locale === 'fr' ? 'Enregistré sur cet appareil' : 'Saved on this device')) : undefined}
-              disabled={saving} aria-busy={saving} aria-disabled={(sessionSaved && !!user) || saving}
-              style={{ border: '1px solid var(--border)', borderRadius: '10px', background: 'transparent', color: 'var(--char)', minHeight: '44px', minWidth: '44px', padding: '8px 10px', fontFamily: 'var(--font-ui)', fontSize: '16px', fontWeight: 500, whiteSpace: 'nowrap', cursor: (sessionSaved && user) || saving ? 'default' : 'pointer' }}>
-              {saving ? (locale === 'fr' ? 'Enregistrement…' : 'Saving…') : sessionSaved && user ? (locale === 'fr' ? 'Enregistré' : 'Saved') : (locale === 'fr' ? 'Enregistrer' : 'Save')}
-            </button>
-          )}
-        </div>
       )}
 
     </header>
@@ -665,6 +657,8 @@ export default function Header({
           </div>
           {menuPage !== 'main' && <button onClick={() => setMenuPage('main')} style={{ ...menuButton, marginBottom: 14 }}>{locale === 'fr' ? '‹ Retour au menu' : '‹ Back to menu'}</button>}
           {menuPage === 'main' && <nav aria-label="Menu" style={{ display: 'grid', gap: 8 }}>
+            {/* Round 114: the bake is on this phone already; the account keeps a copy. */}
+            {recipeGenerated && onSaveSession && <KeepInAccount fr={locale === 'fr'} saving={!!saving} saved={!!sessionSaved && !!user} onKeep={() => { setMenuOpen(false); onSaveSession(); }} />}
             {onNewSession && <>
               <div style={menuGroup}>{locale === 'fr' ? 'Ce plan' : 'This plan'}</div>
               {/* My choices and Pizzas live in the bar's "Your bake" sheet only (16 Nov 2026). */}
@@ -699,11 +693,9 @@ export default function Header({
           </div>}
           {menuPage === 'library' && <>
             {hasCurrentBake && <button style={menuButton} onClick={()=>{setMenuOpen(false);onContinueBake?.();}}>{locale==='fr'?'Reprendre ma fournée':'Continue current bake'}</button>}
-            {/* Round 94: one flag on the draft, no new screen: hidden from home, recovered here. */}
-            {homeDraft && onDraftOnHome && <div data-draft-home style={{display:'flex',alignItems:'center',gap:8,padding:'10px 16px 0'}}>
-              <span style={{flex:'1 1 auto',minWidth:0,fontSize:14,color:'var(--ash)',overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}}>{locale==='fr'?`Brouillon · ${homeDraft.name}`:`Draft · ${homeDraft.name}`}</span>
-              <button type="button" data-draft-home-toggle={homeDraft.hidden?'show':'hide'} onClick={()=>onDraftOnHome(homeDraft.hidden)} style={{...menuButton,width:'auto',flex:'0 0 auto',minHeight:44}}>{homeDraft.hidden?(locale==='fr'?'Afficher sur l’accueil':'Show on Home'):(locale==='fr'?'Masquer de l’accueil':'Hide from Home')}</button>
-            </div>}
+            {/* Round 114: an unfinished plan waits here (Home counts it: "My bakes · 1 draft"); its row goes on with it. */}
+            {homeDraft && onContinueDraft && <button type="button" data-draft-home data-live-setup style={{...menuButton,marginBottom:8}} onClick={()=>{setMenuOpen(false);onContinueDraft();}}>
+              <span style={{display:'block',fontWeight:600}}>{homeDraft.name}</span><span style={{display:'block',fontSize:14,color:'var(--ash)'}}>{locale==='fr'?'Brouillon · reprendre mes choix':'Draft · continue planning'}</span></button>}
             <section aria-label={tJ('onDevice')} style={{padding:'12px 16px 4px'}}>
               <h3 style={{margin:0,fontSize:15}}>{tJ('onDevice')}</h3>
               <p style={{margin:'2px 0 0',fontSize:12,color:'var(--smoke)'}}>{tJ('deviceOnly')}</p>

@@ -1,8 +1,9 @@
 'use client';
-import {useEffect,useRef,useState,type CSSProperties,type ReactNode} from 'react';
+import {useEffect,useRef,useState,type ReactNode} from 'react';
 import {createPortal} from 'react-dom';
 import {BAKE_DESTINATIONS,type BakeDestination} from '../lib/bakeNavigation';
 import FitLine from './FitLine';
+import Chevron, {Arrow} from './Chevron';
 const icons:Record<BakeDestination,string>={
   batch:'M4 9h16l-2 11H6L4 9Z M8 9l4-6 4 6 M9 13v3 M15 13v3',
   organisation:'M4 6h16 M4 12h16 M4 18h16 M8 3v6 M16 9v6 M10 15v6',
@@ -30,42 +31,38 @@ const SUBTITLES:Record<string,{en:string;fr:string}> = {
 };
 
 /*
- * One control for moving around a bake (16 Nov 2026, owner-approved option A after a neutral review).
- * The bar names where you are ("My bake · Quantity", "Preparation · 4 pizzas") and the whole bar opens
- * "Your bake": the journey on one line from your choices to the table. A ring marks where you are,
- * what is behind you is ticked, and the parts that need a recipe wait, greyed, until it exists.
- * While My bake is the current part, its answers sit in a card under it; in Custom they are grouped
- * into The basics and Customize and only the group you are in is open. Replaces the step link
- * ("Where you are") and the Sections dropdown; Menu keeps the app.
+ * One control for moving around a bake, in the page's one bar since round 114 (Home · this · Menu). Two lines: where you
+ * are, then what the plan asks for ("Now: Start Dough", "Next: Fold 1 · 6:45pm", "Starts Sat 4:30pm"), the tally on the
+ * Pizza menu, or the question on screen during setup. It opens the bake: its name, date and strip, then the journey from
+ * your choices to the table. A ring marks where you are, what is behind you is ticked, and the parts that need a recipe
+ * wait, greyed, until it exists. While My choices is the current part its answers are listed under it.
  */
-export default function BakeNavigator({active,fr,onChange,top=0,recipeMeal,shoppingStatus,contextLabel,stepLabel,steps,recipeReady=true,summary,nextStep,headline,bakeTimeSet=false,line,lineAlone=false}:{
-  /** Round 43: once the plan has started, the bake-day Bake Line under the bar (Preparation and Baking & serving). */
+/** The bar's second line. `when` never shortens; `sr` is the whole sentence for screen readers. */
+export interface BarLine { text:string; when?:string; sr?:string; due?:boolean }
+export default function BakeNavigator({active,fr,onChange,recipeMeal,shoppingStatus,contextLabel,stepLabel,steps,recipeReady=true,title,when,onChangeTime,bar,headline,bakeTimeSet=false,line,toppings,barInOven=false}:{
+  /** The strip of the dough's places, at the top of the sheet once the plan has one. */
   line?:ReactNode;
-  /** Round 78: Preparation's bar may name the bake rather than a step (the green line names it); the strip stays. */
-  lineAlone?:boolean;
-  contextLabel?:string;active:BakeDestination;fr:boolean;onChange:(destination:BakeDestination)=>void;top?:number;
+  contextLabel?:string;active:BakeDestination;fr:boolean;onChange:(destination:BakeDestination)=>void;
   /** Round 83: `status` is the Pizza menu row's status from `menuStatus` (the Recipe's errand row reads the same words). */
   recipeMeal?:{label:string;recipeLabel?:string;pizza?:boolean;active:boolean;selected:boolean;chosen?:string;status?:string[];onChoose:()=>void};
   /** Round 83: the Shopping list's status once the recipe exists (`shoppingStatus`, the same words as the Recipe's row). */
   shoppingStatus?:string[];
-  /** The setup step on screen, shown after the section name. */
+  /** The setup step on screen. */
   stepLabel?:string;
-  /** My bake's answers, listed under it in the sheet while it is the current part. */
+  /** My choices' answers, listed under it in the sheet while it is the current part. */
   steps?:BakeStepLink[];
   /** False until the recipe exists: Recipe, Shopping list, Preparation and Baking & serving wait. */
   recipeReady?:boolean;
-  /** One line at the top of the sheet once there is a plan ("4 pizzas · Sat 7:30 pm"). */
-  summary?:string;
-  /** After the recipe: the plan's next step ("Next: Fold 1 · 4:00 pm"), shown in the bar instead of repeating the page title. */
-  nextStep?:string|{text:string;short?:string;when?:string;now?:boolean;
-    /** Round 44: the bake-day sentence's end that never shortens ("3:30pm", " · now"), and the whole sentence for screen readers. */
-    tail?:string;sr?:string;
-    /** Round 110: a hands-on step whose time has come (shown on every section). */
-    due?:boolean};
-  /** My bake in one line while it is the current part: "4 Neapolitan pizzas · Sun 22 Nov, 7:00pm" (the what alone before a bake time). */
+  /** The sheet's heading and date once there is a plan, with the way to another bake time. */
+  title?:string;when?:string;onChangeTime?:()=>void;
+  /** The plan's line, and whether its step is the oven's: said under Preparation or Baking & serving in the sheet too. */
+  bar?:BarLine;barInOven?:boolean;
+  /** My choices in one line while it is the current part: "4 Neapolitan pizzas · Sun 22 Nov, 7:00pm" (the what alone before a bake time). */
   headline?:string;
   /** The bake time is set: a Recipe still to come waits for "Create my recipe", not for the bake time. */
   bakeTimeSet?:boolean;
+  /** The toppings' own page, under Preparation: any time before the bake. */
+  toppings?:{label:string;line:string;active:boolean;done:boolean;onChoose:()=>void};
 }){
   const [open,setOpen]=useState(false);
   const trigger=useRef<HTMLButtonElement>(null);
@@ -100,23 +97,9 @@ export default function BakeNavigator({active,fr,onChange,top=0,recipeMeal,shopp
 
   const section = active === 'organisation' ? 'batch' : active;
   const name=(id:BakeDestination)=>{const d=BAKE_DESTINATIONS.find(item=>item.id===id)!;return fr?d.fr:d.en;};
-  const currentName=active==='recipe'&&recipeMeal?.active?recipeMeal.label:name(section);
-  // No "3 of 6": the total grew as answers added steps (Style 2 of 4, Quantity 3 of 6, Bake time 5 of 9
-  // in Custom), so it read as unstable (17 Nov 2026 retention). The step's name is enough; the journey is in the sheet.
-  const stepCount:string|null=null;
-  // Setup says how far along the choices are; later parts say what comes next in the plan.
-  // The Recipe's own summary card already says what comes next, so its bar names the section alone.
-  // Round 110 (2.6): a step that is due now is said on every section ("Recipe · Now: Shape the loaf"): the app can
-  // reopen on the Recipe or My choices, where nothing said a step was due.
-  const inGuide=(section==='protocol'||section==='service')&&!recipeMeal?.active;
-  const dueElsewhere=!inGuide&&typeof nextStep==='object'&&!!nextStep?.due;
-  const showsNext=!!nextStep&&(inGuide||dueElsewhere);
-  // The plan's next step keeps its time in view (round 30): the time is its own run after the line, so a long
-  // step title is what ends in an ellipsis, never the time ("Ensuite : Pétrir la pât…" lost 17h00 at 320 px).
-  const next=showsNext&&nextStep?(typeof nextStep==='string'?{text:nextStep}:nextStep):null;
-  const barDetail:ReactNode=stepLabel&&!dueElsewhere?(stepCount?`${stepLabel} · ${stepCount}`:stepLabel):next?.sr?<span aria-hidden="true">{next.text}</span>:next?(next.short&&next.short!==next.text
-    // The full name stays the accessible text (and shows on wide screens); a phone shows the short one.
-    ?<><span className="bh-bar-full">{next.text}</span><span aria-hidden="true" className="bh-bar-short">{next.short}</span></>:next.text):contextLabel;
+  const currentName=active==='recipe'&&recipeMeal?.active?recipeMeal.label:toppings?.active?toppings.label:name(section);
+  // The tally leads on the Pizza menu; the question on screen leads in setup, unless a step of the plan is due.
+  const second:BarLine|null=recipeMeal?.active&&contextLabel?{text:contextLabel}:stepLabel&&!bar?.due?{text:stepLabel}:bar??(contextLabel?{text:contextLabel}:null);
 
   type Part={key:string;label:string;sub:string|string[];current:boolean;locked:boolean;optional?:boolean;done?:boolean;go:()=>void};
   const parts:Part[]=[
@@ -125,7 +108,8 @@ export default function BakeNavigator({active,fr,onChange,top=0,recipeMeal,shopp
     // "Optional" only while nothing is picked (round 23, item 11); then what is picked ("3 of 4 chosen").
     ...(recipeMeal?[{key:'meal',label:recipeMeal.label,sub:recipeMeal.status??(recipeMeal.selected&&recipeMeal.chosen?recipeMeal.chosen:(recipeMeal.pizza===false?SUBTITLES.fillings:SUBTITLES.meal)[fr?'fr':'en']),current:recipeMeal.active,locked:false,optional:!recipeMeal.selected,done:recipeMeal.selected,go:recipeMeal.onChoose}]:[]),
     {key:'shopping',label:name('shopping'),sub:shoppingStatus??(fr?SUBTITLES.shopping.fr:SUBTITLES.shopping.en),current:section==='shopping',locked:!recipeReady,go:()=>onChange('shopping')},
-    {key:'protocol',label:name('protocol'),sub:fr?SUBTITLES.protocol.fr:SUBTITLES.protocol.en,current:section==='protocol',locked:!recipeReady,go:()=>onChange('protocol')},
+    {key:'protocol',label:name('protocol'),sub:fr?SUBTITLES.protocol.fr:SUBTITLES.protocol.en,current:section==='protocol'&&!toppings?.active,locked:!recipeReady,go:()=>onChange('protocol')},
+    ...(toppings?[{key:'toppings',label:toppings.label,sub:toppings.line,current:toppings.active,locked:!recipeReady,done:toppings.done,go:toppings.onChoose}]:[]),
     {key:'service',label:name('service'),sub:fr?SUBTITLES.service.fr:SUBTITLES.service.en,current:section==='service',locked:!recipeReady,go:()=>onChange('service')},
   ];
   const curIndex=parts.findIndex(p=>p.current);
@@ -137,7 +121,7 @@ export default function BakeNavigator({active,fr,onChange,top=0,recipeMeal,shopp
       <span className="bh-journey-step-label">{step.label}</span>
       <span className={`bh-journey-step-value${step.value?'':' is-todo'}`}>{step.current&&!step.value?(fr?'En cours':'Choosing now'):step.value||(fr?'À choisir':'To choose')}</span>
     </span>
-    {!step.disabled&&<span aria-hidden="true" className="bh-journey-arrow">›</span>}
+    {!step.disabled&&<Arrow/>}
   </button>;
   const stepCard=()=>{
     if(!steps?.length)return null;
@@ -148,7 +132,7 @@ export default function BakeNavigator({active,fr,onChange,top=0,recipeMeal,shopp
       const line=headline??answered;
       return <div className="bh-journey-headline">
         <p data-journey-headline className={line?undefined:'is-todo'}>{line||(fr?'À choisir':'To choose')}</p>
-        <button type="button" className="bh-journey-choices" aria-expanded={false} onClick={()=>setChoicesOpen(true)}>{fr?'Tout voir':'See all'} <span aria-hidden="true">▾</span></button>
+        <button type="button" className="bh-journey-choices" aria-expanded={false} onClick={()=>setChoicesOpen(true)}>{fr?'Tout voir':'See all'}<Chevron/></button>
       </div>;
     }
     if(!steps.some(step=>step.group==='custom'))return <div className="bh-journey-steps">{steps.map(stepRow)}</div>;
@@ -164,30 +148,21 @@ export default function BakeNavigator({active,fr,onChange,top=0,recipeMeal,shopp
         <button type="button" className={`bh-journey-group${isOpen?' is-open':''}`} aria-expanded={isOpen} onClick={()=>setOpenGroup(key)}>
           <span className="bh-journey-group-label">{label}</span>
           {!isOpen&&<span className={`bh-journey-group-value${answered?'':' is-todo'}`}>{answered||(fr?'À choisir':'To choose')}</span>}
-          <span aria-hidden="true" className="bh-journey-arrow">{isOpen?'▴':'▾'}</span>
+          <Chevron up={isOpen}/>
         </button>
         {isOpen&&items.map(stepRow)}
       </div>;
     })}</div>;
   };
 
-  return <div className="bh-bake-navigator" style={{top,scrollMarginTop:top,'--bh-navigator-top':`${top}px`} as CSSProperties}>
-    <button ref={trigger} type="button" className="bh-navigator-band bh-bake-navigator-trigger" aria-haspopup="dialog" aria-expanded={open} onClick={()=>{setOpenGroup(null);setChoicesOpen(false);setOpen(true);}}>
-      <span className={`bh-navigator-current${next?' has-next':''}`}>
-        {/* One line, one run: the detail follows the name and ends in an ellipsis, never wrapping
-            into a second column that leaves "6:00pm" on its own (16 Nov 2026 design review). On a phone the
-            plan's next step stands alone (the page title under the bar names the section) and its time never
-            truncates (round 30). */}
-        <span className="bh-navigator-line"><span className="bh-navigator-name">{currentName}</span>{barDetail&&<> <span data-navigator-bake className="bh-navigator-bake"><span className="bh-navigator-sep">· </span>{barDetail}</span></>}</span>
-        {next?.when&&<span data-navigator-when className="bh-navigator-when"> · {next.when}</span>}
-        {next?.tail&&<span data-navigator-tail aria-hidden={next.sr?true:undefined} className="bh-navigator-when">{next.tail}</span>}
-        {next?.sr&&<span data-navigator-sr className="bh-visually-hidden">{next.sr}</span>}
-        <svg aria-hidden="true" className="bh-navigator-chevron" width="12" height="12" viewBox="0 0 12 12" fill="none"><path d="M2.5 4.5 6 8l3.5-3.5" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"/></svg>
-      </span>
+  return <>
+    <button ref={trigger} type="button" className="bh-bar-button bh-bake-navigator-trigger" aria-haspopup="dialog" aria-expanded={open} onClick={()=>{setOpenGroup(null);setChoicesOpen(false);setOpen(true);}}>
+      <span className="bh-bar-section"><span className="bh-navigator-name">{currentName}</span><Chevron/></span>
+      {second&&<>
+        <span className="bh-bar-line" data-due={second.due||undefined} aria-hidden={second.sr?true:undefined}><span data-navigator-bake className="bh-navigator-bake">{second.text}</span>{second.when&&<span data-navigator-when className="bh-navigator-when">{` · ${second.when}`}</span>}</span>
+        {second.sr&&<span data-navigator-sr className="bh-visually-hidden">{` · ${second.sr}`}</span>}</>}
       <span className="bh-visually-hidden">{fr?' · voir toute la fournée':' · see your whole bake'}</span>
     </button>
-    {/* Round 46 (C): the strip is a glance; a tap opens "Your bake" as the bar does (the bar is the accessible control). */}
-    {(next||lineAlone)&&line&&<div data-navigator-line className="bh-navigator-bake-line" onClick={()=>trigger.current?.click()} style={{cursor:'pointer'}}>{line}</div>}
     {open&&createPortal(<>
       <div className="bh-journey-scrim" onClick={()=>setOpen(false)}/>
       <div ref={sheet} role="dialog" aria-modal="true" aria-label={fr?'Votre fournée':'Your bake'} tabIndex={-1} className="bh-journey-sheet"
@@ -196,23 +171,24 @@ export default function BakeNavigator({active,fr,onChange,top=0,recipeMeal,shopp
         {/* Pull down to close, like the other sheets; the scrim closes it too. */}
         <span aria-hidden="true" className="bh-journey-handle"/>
         <div className="bh-journey-head">
-          <h2>{fr?'Votre fournée':'Your bake'}</h2>
-          <button type="button" className="bh-journey-done" onClick={()=>setOpen(false)}>{fr?'Terminé':'Done'}</button>
+          <h2>{title??(fr?'Votre fournée':'Your bake')}</h2>
+          <button type="button" className="bh-journey-done" onClick={()=>setOpen(false)}>{fr?'Fermer':'Close'}</button>
         </div>
-        <p className="bh-journey-summary">{summary??(fr?'De vos choix jusqu’à la table':'From your choices to the table')}</p>
+        {when&&<p className="bh-journey-summary"><span>{when}</span>{onChangeTime&&<button type="button" className="bh-act" data-change-bake-time onClick={()=>choose(onChangeTime)}>{fr?'Changer l’heure':'Change bake time'}</button>}</p>}
+        {line&&<div data-navigator-line>{line}</div>}
         <nav aria-label={fr?'Votre fournée':'Your bake'}>
           <ol className="bh-journey">
             {parts.map((part,index)=>{
               // A tick means done (choices made, recipe generated, pizzas chosen), not "earlier in the list".
               const done=!part.current&&!!part.done;
               const passed=!part.current&&curIndex>=0&&index<curIndex;
-              return <li key={part.key} className={[part.current?'is-current':'',done?'is-done':'',passed?'is-passed':'',part.locked?'is-locked':'',part.optional?'is-optional':'',index<lastDone?'is-line-full':'',index===lastDone&&index>0?'is-line-top':''].filter(Boolean).join(' ')}>
+              return <li key={part.key} className={[part.current?'is-current':'',done?'is-done':'',passed?'is-passed':'',part.locked?'is-locked':'',part.key==='toppings'?'is-sub':'',index<lastDone?'is-line-full':'',index===lastDone&&index>0?'is-line-top':''].filter(Boolean).join(' ')}>
                 <span aria-hidden="true" className="bh-journey-node"/>
                 <button type="button" disabled={part.locked} aria-current={part.current?'page':undefined} aria-describedby={part.locked?`bh-journey-sub-${part.key}`:undefined} onClick={()=>choose(part.go)} className="bh-journey-part">
-                  <span className="bh-journey-name"><span {...(part.key==='meal'?{}:{'data-destination-label':''})}>{part.label}</span>{part.current&&<span aria-hidden="true" className="bh-journey-here">{fr?'Vous êtes ici':'You are here'}</span>}</span>
+                  <span className="bh-journey-name"><span {...(part.key==='meal'?{}:{'data-destination-label':''})}>{part.label}</span>{part.current&&<span className="bh-visually-hidden">{fr?' · vous êtes ici':' · you are here'}</span>}</span>
                   {/* The headline under My choices says what the choices are; "Style, quantity, time" above it would repeat that. */}
-                  {!(part.key==='batch'&&part.current&&steps?.length)&&<span aria-hidden="true" id={`bh-journey-sub-${part.key}`} className="bh-journey-sub">{part.locked?(part.key==='recipe'?(bakeTimeSet?(fr?'Prête quand vous créez votre recette':'Ready when you create your recipe'):(fr?'Prête dès l’heure de cuisson choisie':'Ready once you set the bake time')):(fr?'S’ouvre avec votre recette':'Opens with your recipe')):Array.isArray(part.sub)?<FitLine key={part.sub.join('|')} as="span" wrapLast variants={part.sub}/>:part.sub}</span>}
-                  {!part.current&&!part.locked&&<span aria-hidden="true" className="bh-journey-go">→</span>}
+                  {!(part.key==='batch'&&part.current&&steps?.length)&&<span aria-hidden="true" id={`bh-journey-sub-${part.key}`} className="bh-journey-sub">{part.locked?(part.key==='recipe'?(bakeTimeSet?(fr?'Prête quand vous créez votre recette':'Ready when you create your recipe'):(fr?'Prête dès l’heure de cuisson choisie':'Ready once you set the bake time')):(fr?'S’ouvre avec votre recette':'Opens with your recipe')):bar&&part.key===(barInOven?'service':'protocol')?`${bar.text}${bar.when?` · ${bar.when}`:''}`:Array.isArray(part.sub)?<FitLine key={part.sub.join('|')} as="span" wrapLast variants={part.sub}/>:part.sub}</span>}
+                  {!part.current&&!part.locked&&<span className="bh-journey-go"><Arrow/></span>}
                 </button>
                 {part.key==='batch'&&part.current&&stepCard()}
               </li>;
@@ -221,5 +197,5 @@ export default function BakeNavigator({active,fr,onChange,top=0,recipeMeal,shopp
         </nav>
       </div>
     </>,document.body)}
-  </div>;
+  </>;
 }

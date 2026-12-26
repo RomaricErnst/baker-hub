@@ -243,18 +243,6 @@ export function saveSession(data: Omit<SessionData, 'version' | 'savedAt'>): boo
   } catch { return false; }
 }
 
-/** Round 94: hides the stored draft from home (or shows it again) without touching anything else, its save time included. */
-export function setDraftHiddenFromHome(hidden: boolean): SessionData | null {
-  try {
-    const raw = sessionStore().read();
-    if (!raw) return null;
-    const data = JSON.parse(raw) as SessionData;
-    if (data.version !== 1 || data.recipeGenerated) return null;
-    if (hidden) data.hiddenFromHome = true; else delete data.hiddenFromHome;
-    return sessionStore().write(JSON.stringify(data)) ? loadSession() : null;
-  } catch { return null; }
-}
-
 export function loadSession(): SessionData | null {
   try {
     const raw = sessionStore().read();
@@ -361,20 +349,11 @@ export function listedLocalBakes(): LocalBake[] {
   }
   return rows.filter(row => newest.get(localBakeIdentity(row.session)) === row);
 }
-/** The unfinished plan Home offers beside the bakes when the stored draft is another bake (round 113, p8 F3: opening a bake
+/** The unfinished plan My bakes offers (Home counts it) when the stored draft is another bake (round 113, p8 F3: opening a bake
  *  moved the draft to "Earlier plans"): the one set aside last. */
 export function keptDraft(): LocalBake | null {
   return localBakes().filter(row => row.home && !row.session.recipeGenerated && !!row.session.bakeType)
     .sort((a, b) => (b.session.savedAt ?? 0) - (a.session.savedAt ?? 0))[0] ?? null;
-}
-/** Shows or hides a kept draft on Home. */
-export function markKeptDraft(id: string, home: 'shown' | 'hidden'): void {
-  try {
-    const rows = localBakes(), row = rows.find(item => item.id === id);
-    if (!row) return;
-    row.home = home;
-    localStorage.setItem(LOCAL_BAKES_KEY, JSON.stringify(rows));
-  } catch {}
 }
 /** The plan was continued and is the draft again: its kept copy goes. */
 export function dropKeptDraft(session: SessionData): void {

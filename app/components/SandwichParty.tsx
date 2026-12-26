@@ -57,7 +57,7 @@ export interface SandwichPartyProps extends CompletionActions {
   /** In the journey with nothing chosen yet: the top-of-page way on to the shopping list. */
   skipLabel?:string;
   directSelectionReturn?:boolean;
-  prepContinueLabel?:string;
+  forward?: React.ReactNode; prepBar?: React.ReactNode; prepContinueLabel?:string;
   onPrepProgress?:(progress:{done:number;total:number})=>void;
   active?:boolean;
   baseReady?:boolean;
@@ -75,7 +75,7 @@ function imperialAmount(grams:number, fr:boolean):string {
   const lb = Math.floor(oz / 16), rest = Math.ceil(oz - lb * 16 - 0.05);
   return rest === 16 ? `${lb + 1} lb` : rest > 0 ? `${lb} lb ${rest} oz` : `${lb} lb`;
 }
-export default function SandwichParty({units='metric',onSave,onShare,sessionSaved,saveKind,onRepeat,resultNotes,onResultNotesChange,isFr,styleKey,snapshot,onChange,breadIngredients=[],doughHelp,availableDoughWeight,numItems,onAdjustBread,onMatchBreadCount,hideNavigation=false,doughConfigured=true,onRevealNavigation,phase,onPhaseChange,onSelectionBack,onBackToRecipe,backLabel,onSelectionDone,selectionDoneLabel,selectionBackLabel,selectionForward,skipLabel,directSelectionReturn=false,prepContinueLabel,onPrepProgress,active=true,baseReady=false,deferBreadSteps=!baseReady,bakeFillingsOnly=false}:SandwichPartyProps) {
+export default function SandwichParty({forward, prepBar, units='metric',onSave,onShare,sessionSaved,saveKind,onRepeat,resultNotes,onResultNotesChange,isFr,styleKey,snapshot,onChange,breadIngredients=[],doughHelp,availableDoughWeight,numItems,onAdjustBread,onMatchBreadCount,hideNavigation=false,doughConfigured=true,onRevealNavigation,phase,onPhaseChange,onSelectionBack,onBackToRecipe,backLabel,onSelectionDone,selectionDoneLabel,selectionBackLabel,selectionForward,skipLabel,directSelectionReturn=false,prepContinueLabel,onPrepProgress,active=true,baseReady=false,deferBreadSteps=!baseReady,bakeFillingsOnly=false}:SandwichPartyProps) {
   const tr = (value:Translation) => value[isFr ? 'fr' : 'en'];
   // Batch D (E3): a step's instruction for the baker reading it: °F, inches and American words for an imperial English
   // reader ("refrigerate at 4°C", "bake at 180°C" stood in an ounces list); French and metric as written.
@@ -279,7 +279,7 @@ export default function SandwichParty({units='metric',onSave,onShare,sessionSave
         {shopping.map(({ingredientId:id,grams,key})=><label key={id} className={styles.check}><input type="checkbox" checked={!!snapshot.shopTicks[key]} onChange={event=>update({shopTicks:{...snapshot.shopTicks,[key]:event.target.checked}})}/><span className={snapshot.shopTicks[key]?styles.checked:''}>{id==='chicken'?shopIngredientName('chicken_raw'):shopIngredientName(id)}{id==='mozzarella'&&<small style={{display:'block',fontSize:13,lineHeight:1.4}}>{drainedWeightShoppingNote[isFr?'fr':'en']}</small>}{id==='chicken'&&<small style={{display:'block',fontSize:13,lineHeight:1.4}}>{t(`Achat estimé pour ${amountText(grams)} cuits. Le rendement varie. Ou achetez ${amountText(grams)} déjà cuits.`,`Estimated purchase for ${amountText(grams)} cooked. Yield varies. Or buy ${amountText(grams)} already cooked.`)}</small>}</span><strong className={styles.checkAmount}>{id==='chicken'?'≈ ':''}{amountText(id==='chicken'?estimateRawChickenPurchase(grams):grams)}</strong></label>)}
         {onBackToRecipe ? active&&<BottomActions>
           <button type="button" className="bh-back-action" onClick={onBackToRecipe}><BackLabel text={backLabel??t('Retour à la recette','Back to Recipe')}/></button>
-          <button type="button" className={`${button} ${styles.wide}`} style={{margin:0,width:'auto',flex:1}} onClick={()=>go('prep')}>{doughConfigured?t('Préparation','Preparation'):t('Terminer mes choix','Finish my choices')} →</button>
+          {forward??<button type="button" className={`${button} ${styles.wide}`} style={{margin:0,width:'auto',flex:1}} onClick={()=>go('prep')}>{doughConfigured?t('Préparation','Preparation'):t('Terminer mes choix','Finish my choices')} →</button>}
         </BottomActions> : <button type="button" className={`${button} ${styles.wide}`} onClick={()=>go('prep')}>{baseReady?t('Préparer les garnitures','Prepare the fillings'):doughConfigured?t('Commencer la préparation','Start the dough preparation'):t('Terminer mes choix','Finish my choices')} →</button>}
       </>}
       {tab==='prep'&&total>0&&<>
@@ -295,7 +295,7 @@ export default function SandwichParty({units='metric',onSave,onShare,sessionSave
           {partitionSandwichSteps(stepsFor(recipe),deferBreadSteps).prep.map(step=>{const key=sandwichPrepKey(recipe,step.id,count(snapshot.qtys[recipe.id]),snapshot.ingredientOverrides?.[recipe.id]);return <label key={key} className={styles.check}><input type="checkbox" checked={!!snapshot.prepTicks[key]} onChange={event=>update({prepTicks:{...snapshot.prepTicks,[key]:event.target.checked}})}/><span className={snapshot.prepTicks[key]?styles.checked:''}><strong>{tr(step.title)}</strong>{stepTiming(step)}<br/>{instruction(step.instruction)}</span></label>;})}
           <button className={`${styles.button} ${styles.wide}`} type="button" onClick={()=>setDetailId(recipe.id)}>{t('Voir la recette','View recipe')}</button>
         </section>)}
-        <button type="button" className={`${button} ${styles.wide}`} onClick={()=>go('serve')}>{prepContinueLabel??(hideNavigation&&!baseReady?t('Cuisson & service','Baking & serving'):t('Passer à l’assemblage','Start assembly'))} →</button>
+        {prepBar&&active?<BottomActions>{prepBar}</BottomActions>:<button type="button" className={`${button} ${styles.wide}`} onClick={()=>go('serve')}>{prepContinueLabel??(hideNavigation&&!baseReady?t('Cuisson & service','Baking & serving'):t('Passer à l’assemblage','Start assembly'))} →</button>}
       </>}
       {tab==='serve'&&total>0&&<>
         <div className={styles.panelHeading}><h3>{t('Assembler et servir','Assemble and serve')}</h3><span aria-live="polite">{completed}/{total}</span></div>

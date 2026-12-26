@@ -892,7 +892,7 @@ export default function RecipeOutput({
   </button>;
   const viewChips = onViewChange ? <div data-view-chips className="bh-view-chips">
     {mode === 'simple' && chip(view.pct, t('recipe.bakersPercent'), fr ? 'Afficher les pourcentages du boulanger' : 'Show baker’s percentages',
-      () => setView({...view, pct: !view.pct}, view.pct ? (fr ? 'Pourcentages masqués' : 'Percentages hidden') : (fr ? 'Pourcentages affichés' : 'Percentages shown')), 'pct', '%')}
+      () => setView({...view, pct: !view.pct}, view.pct ? (fr ? 'Pourcentages masqués' : 'Percentages hidden') : (fr ? 'Pourcentages affichés' : 'Percentages shown')), 'pct', fr ? 'En %' : undefined)}
     {chip(view.cups, fr ? 'Tasses' : 'Cups', fr ? 'Afficher les tasses, approximatives' : 'Show cups, approximate',
       () => setView({...view, cups: !view.cups}, view.cups ? (fr ? 'Tasses masquées' : 'Cups hidden') : (fr ? 'Tasses affichées' : 'Cups shown')), 'cups')}
     {simpleSourdough && chip(formulaOn, fr ? 'Formule' : 'Formula', fr ? 'Afficher la formule complète' : 'Show the whole formula',

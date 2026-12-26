@@ -209,7 +209,7 @@ interface Props {
   recipeIngredients?: Array<{ name: string; amount: string; tickKey?: string; hint?: string; kind?: string }>;
   onSelectionBack?:()=>void;
   onBackToRecipe?:()=>void;
-  shoppingBackLabel?:string;
+  forward?: React.ReactNode; shoppingBackLabel?:string;
   onSelectionDone?:()=>void;
   selectionDoneLabel?:string;
   /** In the journey (Recipe → Toppings → Shopping), the bar's left link goes back to the Recipe. */
@@ -1052,7 +1052,7 @@ export function IngredientShoppingHelp({item,location,locale,onLocationChange,on
   </section>;
 }
 
-function ShoppingList({ qtys, locale, numItems, styleKey, recipeIngredients: recipeIngredientsIn, onGoPrep, onGoPizzas, onBackToRecipe, backLabel, active=true, storagePrefix="bh", baseReady=false, onTrimPicks }: {
+function ShoppingList({ forward, qtys, locale, numItems, styleKey, recipeIngredients: recipeIngredientsIn, onGoPrep, onGoPizzas, onBackToRecipe, backLabel, active=true, storagePrefix="bh", baseReady=false, onTrimPicks }: {
   /** Round 45 (10): more pizzas than balls: the list says so where the baker shops, with the one-tap fix. */
   onTrimPicks?: () => void;
   qtys: Record<string, number>;
@@ -1062,6 +1062,7 @@ function ShoppingList({ qtys, locale, numItems, styleKey, recipeIngredients: rec
   recipeIngredients?: Array<{ name: string; amount: string; tickKey?: string; hint?: string; kind?: string; helpId?: string }>;
   storagePrefix?:string;
   baseReady?:boolean;
+  forward?: React.ReactNode;
   onGoPrep?: () => void;
   onGoPizzas?: () => void;
   onBackToRecipe?:()=>void;
@@ -1480,7 +1481,7 @@ function ShoppingList({ qtys, locale, numItems, styleKey, recipeIngredients: rec
       {active && onBackToRecipe && <BottomActions>
         <button type="button" className="bh-back-action" onClick={onBackToRecipe}><BackLabel text={backLabel??(l==='fr'?'Retour à la recette':'Back to Recipe')}/></button>
         {/* Round 30: one line at 320 px, naming the destination ("Go to preparation →" wrapped to two lines). */}
-        {(()=>{const cta=oneLineCta(l==='fr'?'Préparation':'Preparation');return <button type="button" data-shopping-next className={cta.className} aria-label={cta['aria-label']} onClick={()=>onGoPrep?.()} style={{...NEXT_CTA,flex:1,width:'auto',margin:0}}>{cta.children}</button>;})()}
+        {forward??(()=>{const cta=oneLineCta(l==='fr'?'Préparation':'Preparation');return <button type="button" data-shopping-next className={cta.className} aria-label={cta['aria-label']} onClick={()=>onGoPrep?.()} style={{...NEXT_CTA,flex:1,width:'auto',margin:0}}>{cta.children}</button>;})()}
       </BottomActions>}
     </div>
   );
@@ -1523,7 +1524,7 @@ export function shoppingSpoonNote(note: string | undefined, fr: boolean): string
   return spoon ? `${spoon[1]} ${fr ? 'par pizza' : 'per pizza'}` : note;
 }
 
-export default function ToppingSelector({ locale, preheatLeadMin, numItems, activePill, onPillChange, t, styleKey, controlledQtys, onQtysChange, hidePillBar, onStyleChange, activeStyleKey, onStyleKeyChange, doughConfigured, onGoToMyDough, recipeIngredients,onSelectionBack,onBackToRecipe, shoppingBackLabel,onSelectionDone,selectionDoneLabel, selectionBackLabel,selectionForward,skipLabel,countKnown=true,tallyInBar=false,directSelectionReturn=false,active=true,storagePrefix="bh",baseReady=false,onAddBalls,removeRequest }: Props) {
+export default function ToppingSelector({ forward, locale, preheatLeadMin, numItems, activePill, onPillChange, t, styleKey, controlledQtys, onQtysChange, hidePillBar, onStyleChange, activeStyleKey, onStyleKeyChange, doughConfigured, onGoToMyDough, recipeIngredients,onSelectionBack,onBackToRecipe, shoppingBackLabel,onSelectionDone,selectionDoneLabel, selectionBackLabel,selectionForward,skipLabel,countKnown=true,tallyInBar=false,directSelectionReturn=false,active=true,storagePrefix="bh",baseReady=false,onAddBalls,removeRequest }: Props) {
   const l = locale as 'en' | 'fr';
 
   // On-screen keyboard detection — position:fixed bottom bars anchor to the
@@ -2563,7 +2564,7 @@ export default function ToppingSelector({ locale, preheatLeadMin, numItems, acti
       ══════════════════════════════════════ */}
       {activePill === 'shopping' && (
         <>
-        <ShoppingList
+        <ShoppingList forward={forward}
           baseReady={baseReady}
           storagePrefix={storagePrefix}
           qtys={qtys}

@@ -78,14 +78,13 @@ test('A3: planned bakes, the rating and a cooling loaf each keep their place on 
  assert.match(read('app/lib/localJournal.ts'),/dispatchEvent\(new Event\('bh-journal-changed'\)\)/);
 });
 
-test('A3: an unfinished plan set aside by another bake is kept once, shown, hidden, continued',()=>{
+test('A3: an unfinished plan set aside by another bake is kept once, shown, continued',()=>{
  const draft={version:1,savedAt:5,bakeType:'bread',styleKey:'focaccia',numItems:1,itemWeight:900,eatTime:null,recipeGenerated:false};
  assert.equal(Session.keptDraft(),null);
  assert.ok(Session.archiveLocalBake(draft));assert.equal(Session.keptDraft(),null); // "start a new bake": not kept (13 Nov 2026)
  assert.ok(Session.archiveLocalBake(draft,true));assert.ok(Session.archiveLocalBake({...draft,savedAt:6,kitchenTemp:22},true));
  assert.equal(Session.localBakes().filter(r=>r.home).length,1);
  const kept=Session.keptDraft();assert.equal(kept.session.styleKey,'focaccia');assert.equal(kept.home,'shown');
- Session.markKeptDraft(kept.id,'hidden');assert.equal(Session.keptDraft().home,'hidden');
  Session.dropKeptDraft(kept.session);assert.equal(Session.keptDraft(),null);
  // A made recipe, or a draft the baker hid, is never kept there.
  Session.archiveLocalBake({...draft,styleKey:'baguette',recipeGenerated:true},true);Session.archiveLocalBake({...draft,styleKey:'pita',hiddenFromHome:true},true);
