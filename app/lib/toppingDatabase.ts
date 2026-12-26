@@ -354,7 +354,9 @@ const ING: Record<string, Ingredient> = {
     id: 'pepperoni', category: 'meat', bakeOrder: 'before',
     name: { en: 'Pepperoni', fr: 'Pepperoni' },
     prepNote: { en: 'Slice thin — cups and crisps beautifully in the oven', fr: 'Trancher finement — se gondole et croustille au four' },
-    qtyPerPizza: { amount: 50, unit: 'g', noteEN: '12–15 slices', noteFR: '12–15 tranches' },
+    // Round 113 (p5): the weight only. Slices are cut too differently to count (a US label gives 15 slices per 28 g; the
+    // "12–15 slices" for 50 g here said about half).
+    qtyPerPizza: { amount: 50, unit: 'g' },
     qtyMultiplierByStyle: { roman: 1.2, pan: 1.5 },
     goodEnough: {
       name: { en: 'Salami piccante or diavola salami', fr: 'Salami piccante ou salami diavola' },

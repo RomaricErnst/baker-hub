@@ -54,3 +54,8 @@ export function setPercent(grams: number, flour: number, gramDecimals = 0): numb
   }
   return Math.round(raw * 10) / 10;
 }
+
+/** "Use a scale that reads 0.1 g, or the method below." only where the method is below (round 113, p6 F3). */
+export function scaleHelpText(text: string, methodBelow: boolean): string {
+  return methodBelow ? text : text.replace(/, (?:or the method below|ou la méthode ci-dessous)/, '');
+}

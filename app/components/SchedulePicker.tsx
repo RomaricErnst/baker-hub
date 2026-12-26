@@ -1,4 +1,5 @@
 'use client';
+import { prefermentLimitLine } from '../utils/durationEvidence';
 import {starterFeedLabelFor} from '../utils/starterBuild';
 import { ASLEEP, WEEKDAY_DAYTIMES, busyShadeLabel, busyWhen, busyKind, hoursRange } from '../utils/busyWords';
 import { shortestHours } from '../utils/styleSpeed';
@@ -11254,7 +11255,7 @@ function FermentedSchedulePicker({ onPlanSearchingChange, starterLocationAnswere
         const rangeExplanation=preview&&!preview.valid&&minNeeded!==null&&remaining<minNeeded
           ?(isFr?`Temps avant cuisson : ${duration(Math.floor(remaining*12)/12)} ; ce protocole demande au moins ${duration(Math.ceil(minNeeded*12)/12)}. Il manque ${duration(shortH)}.`:`Time before baking: ${duration(Math.floor(remaining*12)/12)}; this protocol needs at least ${duration(Math.ceil(minNeeded*12)/12)}. Short by ${duration(shortH)}.`)
           :preview&&!preview.valid&&maxAllowed!==null&&remaining>maxAllowed
-          ?(isFr?`Fermentation trop longue : ${duration(remaining)} avant cuisson, au-delà de la limite conseillée de ${duration(maxAllowed)}.`:`Fermentation too long: ${duration(remaining)} before baking, beyond the recommended ${duration(maxAllowed)} limit.`):null;
+          ?(prefermentType==='poolish'||prefermentType==='biga')?prefermentLimitLine(prefermentType,duration(remaining),duration(maxAllowed),isFr?'fr':'en'):(isFr?`Fermentation trop longue : ${duration(remaining)} avant cuisson, au-delà de la limite conseillée de ${duration(maxAllowed)}.`:`Fermentation too long: ${duration(remaining)} before baking, beyond the recommended ${duration(maxAllowed)} limit.`):null;
         const draftConflict = preview?.issue === 'busy' ? findAvailabilityConflicts([
           ...(preview.schedule?.availabilityActions ?? []),
           {id:'mix',at:draftMix},

@@ -7,7 +7,8 @@ import { drainedWeightShoppingNote } from '../lib/ingredientWeights';
 
 import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { SANDWICH_FAMILIES, SANDWICH_RECIPES, SANDWICH_INGREDIENTS, estimateRawChickenPurchase, partitionSandwichSteps } from '../lib/sandwichCatalog';
-import { type SandwichSnapshot, sandwichFamilyForStyle, bakeSandwichFamily, effectiveIngredients, estimatedSandwichKcal, aggregateSandwichShopping, sandwichPrepKey, updateSandwichRecipe, effectiveSandwichSteps, isLighterSandwich } from '../lib/sandwich';
+import { boughtWords } from '../utils/shoppingBought';
+import { type SandwichSnapshot, sandwichFamilyForStyle, bakeSandwichFamily, effectiveIngredients, estimatedSandwichKcal, aggregateSandwichShopping, breadListBought, sandwichPrepKey, updateSandwichRecipe, effectiveSandwichSteps, isLighterSandwich } from '../lib/sandwich';
 import styles from './sandwichParty/SandwichParty.module.css';
 import JourneyCompletion, { type CompletionActions } from './JourneyCompletion';
 import CompanionSteps from './CompanionSteps';
@@ -266,6 +267,7 @@ export default function SandwichParty({units='metric',onSave,onShare,sessionSave
       </>}
       {tab!=='pick'&&tab!=='shop'&&!total&&<div className={styles.empty}><p>{tartine ? t('Choisissez vos tartines et leurs quantités pour commencer.','Choose your tartines and quantities to begin.') : t(`Choisissez vos ${portionPlural} et leurs quantités pour commencer.`,`Choose your ${portionPlural} and quantities to begin.`)}</p><button className={button} type="button" onClick={()=>go('pick')}>{tartine ? t('Choisir mes tartines','Choose tartines') : t(`Choisir mes ${portionPlural}`,`Choose ${portionPlural}`)}</button></div>}
       {tab==='shop'&&<>
+        {breadListBought(snapshot,breadIngredients)&&<p data-shop-bought role="status" style={{margin:'0 0 12px',fontSize:14,fontWeight:600,color:'var(--sage-text)'}}>{boughtWords(isFr)}</p>}
         {!doughConfigured && <div className={styles.card}><p>{t('Cette liste contient les garnitures. Complétez votre pâte pour ajouter les ingrédients du pain.','This list contains fillings. Finish your dough plan to include the bread ingredients.')}</p>{onAdjustBread&&<button className={styles.button} type="button" onClick={onAdjustBread}>{t('Compléter ma pâte','Finish my dough')}</button>}</div>}
         {breadIngredients.length>0&&total===0&&<div>
           {breadIngredients.filter(item=>item.id!=='water').map(item=><label key={item.id} className={styles.check}><input type="checkbox" checked={!!snapshot.shopTicks[`dough:${item.id}:${item.grams}`]} onChange={event=>update({shopTicks:{...snapshot.shopTicks,[`dough:${item.id}:${item.grams}`]:event.target.checked}})}/><span className={snapshot.shopTicks[`dough:${item.id}:${item.grams}`]?styles.checked:''}>{item.id==='yeast'?<DoughYeastName name={item.name} isFr={isFr}/>:item.name}{item.note&&<small data-shop-note style={{display:'block',fontSize:13,color:'var(--smoke)'}}>{item.note}</small>}{doughHelpLink(item)}</span><strong className={styles.checkAmount}>{amountText(item.grams,item.id==='salt'&&item.vol?'salt-vol':item.id)}{item.vol&&<span data-shop-vol style={{display:'block',fontSize:13,fontWeight:400,color:'var(--smoke)'}}>{item.vol}</span>}</strong></label>)}

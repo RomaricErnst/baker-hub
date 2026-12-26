@@ -220,6 +220,9 @@ export function iceMixWords(mixerType: string | undefined, fr: boolean): string 
     : (fr ? 'Remuez jusqu’à ce que la glace ait fondu.' : 'Stir until the ice is gone.');
 }
 /** Round 88 (owner): the reserve on the step where the water goes in, "Hold back 15 g; add it only if the dough holds." */
-export function holdBackWords(kept: string, fr: boolean): string {
+/** Round 113 (p3, F3): "350 g water + 45 g ice", then "Hold back 45 g": two different 45 g. Beside ice, the reserve says
+ *  it is the water ("Keep 45 g of the water aside, not the ice"). */
+export function holdBackWords(kept: string, fr: boolean, withIce = false): string {
+  if (withIce) return fr ? `Gardez ${kept} d’eau de côté, pas la glace\u00a0; ajoutez-les seulement si la pâte tient.` : `Keep ${kept} of the water aside, not the ice; add it only if the dough holds.`;
   return fr ? `Gardez ${kept} de côté\u00a0; ajoutez-les seulement si la pâte tient.` : `Hold back ${kept}; add it only if the dough holds.`;
 }

@@ -364,15 +364,21 @@ export function keptDraft(): LocalBake | null {
   return localBakes().filter(row => row.home && !row.session.recipeGenerated && !!row.session.bakeType)
     .sort((a, b) => (b.session.savedAt ?? 0) - (a.session.savedAt ?? 0))[0] ?? null;
 }
-/** Shows or hides a kept draft on Home; null forgets the mark (the plan was continued, and is the draft again). */
-export function markKeptDraft(id: string, home: 'shown' | 'hidden' | null): boolean {
+/** Shows or hides a kept draft on Home. */
+export function markKeptDraft(id: string, home: 'shown' | 'hidden'): void {
   try {
     const rows = localBakes(), row = rows.find(item => item.id === id);
-    if (!row) return false;
-    if (home) row.home = home; else rows.splice(rows.indexOf(row), 1);
+    if (!row) return;
+    row.home = home;
     localStorage.setItem(LOCAL_BAKES_KEY, JSON.stringify(rows));
-    return true;
-  } catch { return false; }
+  } catch {}
+}
+/** The plan was continued and is the draft again: its kept copy goes. */
+export function dropKeptDraft(session: SessionData): void {
+  try {
+    const rows = localBakes(), key = localBakeIdentity(session), left = rows.filter(row => !(row.home && localBakeIdentity(row.session) === key));
+    if (left.length !== rows.length) localStorage.setItem(LOCAL_BAKES_KEY, JSON.stringify(left));
+  } catch {}
 }
 export function archiveLocalBake(data: SessionData, keepOnHome = false): boolean {
   if (!data.bakeType || (!data.styleKey && !Object.keys(data.pizzaParty?.qtys ?? {}).length && !data.sandwichParty?.familyId)) return true;

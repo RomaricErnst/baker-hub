@@ -92,7 +92,8 @@ import { BakeLineStrip, stripShown } from '../components/BakeLine';
 import YeastHelper from '../components/YeastHelper';
 const PizzaParty = dynamic(() => import('../components/PizzaParty'), { ssr: false });
 const SandwichParty = dynamic(() => import('../components/SandwichParty'), { ssr: false });
-import { createSandwichSnapshot, normalizeSandwichSnapshot, switchSandwichFamily, bakeSandwichFamily, type SandwichSnapshot } from '../lib/sandwich';
+import { createSandwichSnapshot, normalizeSandwichSnapshot, switchSandwichFamily, bakeSandwichFamily, breadListBought, type SandwichSnapshot } from '../lib/sandwich';
+import { SHOP_TICKS_EVENT, boughtWords, isBought, shoppingSignature } from '../utils/shoppingBought';
 import FlourPicker from '../components/FlourPicker';
 import { withCatalogueRules } from '../components/FlourCatalogueBrowser';
 import { bigaLightFlour, bigaLightFlourLine } from '../utils/bigaFlour';
@@ -107,7 +108,7 @@ import type { GuideArrival } from '../utils/guideArrival';
 import { ovenBusyMinutes, bakeEndAt, ovenClash, nextFreeOvenShift, ovenBusyClause, ovenUseEnd, ovenFreeAt, ovenTakenAt, type OvenUse } from '../utils/ovenWindow';
 import { listJournal, breadCoolingNow, homeQuestion, recordGeneratedBake, refreshCurrentJournalSnapshot, forgetCurrentJournalBake, setCurrentJournalId, currentJournalId, getJournalEntry, liveJournalBakes, liveBakeRows, mergeSharedJarRows, homeLayout, journalBakeOver, sessionJournalEntry, guidePlanSnapshot, journalBakeFinished, type JournalEntry, type LiveJournalBake, type HomeLayout } from '../lib/localJournal';
 import { deleteJournalPhotos } from '../lib/journalPhotos';
-import { archiveLocalBake, keptDraft, markKeptDraft, localBakes, localBakeIdentity, type LocalBake, setDraftHiddenFromHome, preservePreviousBake, acceptCurrentSessionStorage, clearSession, loadSession, saveSession, serializeStarterEvents, restoreStarterEvents, normalizeMixingBatches, normalizeFlourTarget, stashAuthIntent, readAuthIntent, clearAuthIntent, type SessionData } from '../lib/session';
+import { archiveLocalBake, keptDraft, markKeptDraft, dropKeptDraft, type LocalBake, setDraftHiddenFromHome, preservePreviousBake, acceptCurrentSessionStorage, clearSession, loadSession, saveSession, serializeStarterEvents, restoreStarterEvents, normalizeMixingBatches, normalizeFlourTarget, stashAuthIntent, readAuthIntent, clearAuthIntent, type SessionData } from '../lib/session';
 import { upsertBakeEvent } from '../lib/supabase/saveBakeEvent';
 import { bakeEventTitle, type BakeEvent } from '../lib/supabase/fetchBakeEvents';
 import { useSessionSave, hasSessionWork } from '../hooks/useSessionSave';
@@ -1118,7 +1119,8 @@ function sugarDefault(sk: string): number {
 
 // ── Oil guidance ──────────────────────────────
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-function oilGuidance(oil: number, ovenType: string, styleKey: string, tFn: (k: string, v?: any) => string): string {
+function oilGuidance(oil: number, ovenType: string, styleKey: string, tr: (k: string, v?: any) => string): string {
+  const tFn: typeof tr = (k, v) => usEnglish(tr(k, v)); // a no-op but for an American reader's English (round 113)
   const isHighTemp = ovenType === 'pizza_oven' || ovenType === 'electric_pizza';
   const styleName = styleKey === 'neapolitan' || styleKey === 'contemporary' ? 'Neapolitan' : 'style';
   if (oil === 0 && isHighTemp) return tFn('dialIn.oil.traditionalHighTemp');
@@ -1133,7 +1135,8 @@ function oilGuidance(oil: number, ovenType: string, styleKey: string, tFn: (k: s
 
 // ── Sugar guidance ────────────────────────────
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-function sugarGuidance(sugar: number, ovenType: string, tFn: (k: string, v?: any) => string): { note: string; warn: boolean } {
+function sugarGuidance(sugar: number, ovenType: string, tr: (k: string, v?: any) => string): { note: string; warn: boolean } {
+  const tFn: typeof tr = (k, v) => usEnglish(tr(k, v));
   const isHighTemp = ovenType === 'pizza_oven' || ovenType === 'electric_pizza';
   if (sugar === 0 && isHighTemp) return { note: tFn('dialIn.sugar.traditionalHighTemp'), warn: false };
   if (sugar === 0 && !isHighTemp) return { note: tFn('dialIn.sugar.traditionalHome'), warn: false };
@@ -1902,6 +1905,9 @@ export default function Home() {
   const [homeKeptDraft, setHomeKeptDraft] = useState<LocalBake | null>(null);
   /** The same plan for My bakes, which can hide it from Home and show it again. */
   const [menuKeptDraft, setMenuKeptDraft] = useState<LocalBake | null>(null);
+  // Round 113: a tick on the shopping list (kept on this device) re-reads "Everything is bought".
+  const [shopTicksRev, setShopTicksRev] = useState(0);
+  useEffect(() => { const on = () => setShopTicksRev(n => n + 1); window.addEventListener(SHOP_TICKS_EVENT, on); return () => window.removeEventListener(SHOP_TICKS_EVENT, on); }, []);
   const [journalChanged, setJournalChanged] = useState(0);
   useEffect(() => { const on = () => setJournalChanged(n => n + 1); window.addEventListener('bh-journal-changed', on); return () => window.removeEventListener('bh-journal-changed', on); }, []);
   const [libraryRequest, setLibraryRequest] = useState(0);
@@ -2089,7 +2095,7 @@ export default function Home() {
     setKitchenTemp(session.kitchenTemp);
     setCustomKitchenConfirmed(session.customKitchenConfirmed ?? true);
     setHumidity(session.humidity);
-    setFridgeTemp(session.fridgeTemp); setWaterSource(['room','fridge','tap','measured'].includes(session.waterSource ?? '') ? session.waterSource! : 'room'); setMeasuredWaterTemp(session.measuredWaterTemp); setWaterMethod(session.waterMethod ?? (session.mixerType==='spiral'?'direct':'premelt')); setSpiralIceConfirmed(session.spiralIceConfirmed ?? false); setMixingBatches(normalizeMixingBatches(session.mixingBatches)); setCustomMixerCapacityG(session.mixerCapacityG); setResultNotes((session.recipeGenerated ? (() => { try { const id = currentJournalId(); return id ? getJournalEntry(id)?.note : undefined; } catch { return undefined; } })() : undefined) ?? session.resultNotes ?? ''); setPreviousNote(session.previousNote ?? ''); setPreheatExtraMin(Math.max(0, Math.min(120, session.preheatExtraMin ?? 0))); setExitLead(normalizeExitLead(session.exitLead)); setContainerCapacityLitres(session.containerCapacityLitres);
+    setFridgeTemp(session.fridgeTemp); setWaterSource(['room','fridge','tap','measured'].includes(session.waterSource ?? '') ? session.waterSource! : 'room'); setMeasuredWaterTemp(session.measuredWaterTemp); setWaterMethod(session.waterMethod ?? (session.mixerType==='spiral'?'direct':'premelt')); setSpiralIceConfirmed(session.spiralIceConfirmed ?? false); setMixingBatches(normalizeMixingBatches(session.mixingBatches)); setCustomMixerCapacityG(session.mixerCapacityG); setResultNotes((session.recipeGenerated ? (() => { try { const id = currentJournalId(); return id ? getJournalEntry(id)?.note : undefined; } catch { return undefined; } })() : undefined) ?? session.resultNotes ?? ''); setPreviousNote(session.previousNote ?? ''); setPreviousRating(typeof session.previousRating === 'number' ? session.previousRating : null); setPreheatExtraMin(Math.max(0, Math.min(120, session.preheatExtraMin ?? 0))); setExitLead(normalizeExitLead(session.exitLead)); setContainerCapacityLitres(session.containerCapacityLitres);
     if (session.flourBlend) setFlourBlend(withCatalogueRules(session.flourBlend as FlourBlend));
     setPrefermentType(session.prefermentType as PrefermentType);
     // Absent means UNSETTLED, not settled. The `?? true` this replaces was
@@ -4220,6 +4226,8 @@ export default function Home() {
       rows = mergeSharedJarRows(rows, now, locale);
       const ownDraft = !!pendingSession && !pendingSession.recipeGenerated && !!pendingSession.bakeType;
       // Round 113: else the unfinished plan set aside when another bake was opened.
+      // A copy of the draft itself (the page closed before the opened bake was saved) is not a second plan.
+      if (ownDraft) dropKeptDraft(pendingSession!);
       const kept = ownDraft || bakeType && !recipeGenerated ? null : keptDraft();
       setHomeKeptDraft(kept?.home === 'shown' ? kept : null); setMenuKeptDraft(kept);
       const draft = ownDraft ? !pendingSession!.hiddenFromHome : kept?.home === 'shown';
@@ -5447,7 +5455,7 @@ export default function Home() {
     } catch { setRestartFailed(true); return false; }
     try { forgetCurrentJournalBake(); } catch {}
     // Continued: the kept copy is the draft again.
-    for (const row of localBakes()) if (row.home && localBakeIdentity(row.session) === localBakeIdentity(session)) markKeptDraft(row.id, null);
+    dropKeptDraft(session);
     applySession(session);
     scrollToStepTop();
     return true;
@@ -7210,7 +7218,10 @@ export default function Home() {
   const errandPicks:ErrandPick[]=bakeType==='pizza'?Object.entries(pizzaPartyQtys).filter(([,q])=>q>0).map(([id,qty])=>{const pizza=getPizzaById(id);return {name:pizza?usEnglish(pizza.name[fr?'fr':'en']??pizza.name.en,fr?'fr':'en'):id,qty};}):[];
   const errandInput={fr,pizza:bakeType==='pizza',count:numItems,picks:errandPicks,breadPicked:bakeType!=='pizza'&&hasFillings};
   const menuStatusAll=menuStatus(errandInput);
-  const shoppingStatusVariants=shoppingStatus({...errandInput,fillings:pizzaPartyEnabled||sandwichEnabled,cues:planCue?.cues??[]});
+  // Round 113 (p4 F3): with every line ticked, "Everything is bought" in the deadline's place, on the Recipe and in "Your bake".
+  const allBought=!!recipeGenerated&&(bakeType==='bread'?breadListBought(sandwichParty,sandwichDoughIngredients??[]):shopTicksRev>=0&&isBought('bh',shoppingSignature(pizzaPartyQtys,doughShoppingItems)));
+  const shopCues=planCue&&planCue.state!=='begun'&&allBought?[boughtWords(fr)]:planCue?.cues??[];
+  const shoppingStatusVariants=shoppingStatus({...errandInput,fillings:pizzaPartyEnabled||sandwichEnabled,cues:shopCues});
   const menuRowName=bakeType==='pizza'?pizzaMenuName(fr,numItems):(fr?'Garnitures':'Fillings');
   const pizzaTally=browsingFillings&&bakeType==='pizza'&&pizzaTallyN>0&&(qtyChosen||!!recipeGenerated)
     ?(pizzaTallyN>numItems?(fr?`${pizzaTallyN} pour ${numItems} pâton${numItems>1?'s':''}`:`${pizzaTallyN} for ${numItems} ball${numItems>1?'s':''}`):fr?`${pizzaTallyN} sur ${numItems} choisie${pizzaTallyN>1?'s':''}`:`${pizzaTallyN} of ${numItems} chosen`):undefined;
@@ -7383,7 +7394,7 @@ export default function Home() {
     </button>;
   const recipeErrands=recipeGenerated?<div data-recipe-errands className="bh-errands">
     {fillingsStep&&errandRow('menu',menuRowName,menuStatusAll,{'data-toppings-step':'','data-add-fillings':''},openToppingsStep)}
-    {errandRow('shopping',fr?'Liste de courses':'Shopping list',[shoppingCoverage({...errandInput,fillings:pizzaPartyEnabled||sandwichEnabled})],{'data-plan-cue-shop':'','data-shop-state':planCue?.state??'none'},()=>{setFillingsReturn(null);openDestination('shopping');},`${fr?'Liste de courses':'Shopping list'} · ${shoppingStatusVariants[0]}`,shoppingDeadline(planCue?.cues??[]))}
+    {errandRow('shopping',fr?'Liste de courses':'Shopping list',[shoppingCoverage({...errandInput,fillings:pizzaPartyEnabled||sandwichEnabled})],{'data-plan-cue-shop':'','data-shop-state':allBought&&planCue&&planCue.state!=='begun'?'bought':planCue?.state??'none'},()=>{setFillingsReturn(null);openDestination('shopping');},`${fr?'Liste de courses':'Shopping list'} · ${shoppingStatusVariants[0]}`,shoppingDeadline(shopCues))}
   </div>:null;
   // Round 76 (owner, 18 Dec, design "Recipe footer" option G): the Recipe goes on to Preparation (the brown button), its
   // left control opens the choices screen ("Edit choices" / « Modifier »: an editor, not a back step, so no chevron).

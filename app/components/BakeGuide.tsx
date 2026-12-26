@@ -47,7 +47,7 @@ import { getBreadProtocol } from '../utils/breadProfiles';
 import { firstBatchFoldMinutes, scheduledFoldMinutes } from '../utils/scheduleFolds';
 import { leanBreadBake, withoutPreheatMinutes, nextLoadMinutes, guideUnitText, guideWeightText, type RoundsTakeOut } from '../utils/leanBreadBake';
 import { panPizzaGuide, isPanPizzaStyle } from '../utils/panPizza';
-import { needsScaleHelp, yeastSpoonMeasure, DILUTION_BASE_YEAST_G, SCALE_HELP_BELOW_G } from '../utils/yeastMeasure';
+import { needsScaleHelp, yeastSpoonMeasure, DILUTION_BASE_YEAST_G, SCALE_HELP_BELOW_G, scaleHelpText } from '../utils/yeastMeasure';
 import { prefermentDilution } from '../utils/prefermentDose';
 import { cupsLine, volumeShown, volumeText, CUP_MIN_G, freshYeastMeasure, yeastSpoonDilution } from '../utils/kitchenMeasures';
 import { commercialDilution } from '../utils';
@@ -1883,9 +1883,9 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
     const spoonDilution = measure === 'noScale' && !noScaleYeastSpoon(grams, type) ? yeastSpoonDilution(grams, type, u, l) : null;
     if (spoonDilution) return <div data-guide-yeast data-yeast-spoon-dilution style={{fontSize:14,color:D.ash,marginTop:-4,marginBottom:6}}>{spoonDilution}</div>;
     if (!spoon && !small) return null;
-    const tip = small && bgMainWater != null ? commercialDilution(grams,bgMainWater) : null;
+    const tip = small && bgMainWater != null ? commercialDilution(grams, iceInMix ? mixSplit!.water : bgMainWater, SCALE_HELP_BELOW_G) : null; // round 113 (p6, F3): up to the dose the help is shown for (0.5 g only: "or the method below" had none)
     const kg = (g:number) => g >= 10 ? Math.round(g) : Math.round(g*10)/10;
-    return <div data-guide-yeast style={{fontSize:14,color:D.ash,marginTop:-4,marginBottom:6}}>{spoon && <span>{spoon}</span>}{spoon && small && ' · '}{small && <details data-yeast-help style={{display:'inline'}}><summary style={helpSummary}>{l==='fr'?'comment la peser ▾':'how to weigh it ▾'}</summary><p>{rootT('recipeOutput.precisionScaleBody',{amount:formatYeastDose(grams,l)})}</p>{tip && <p>{rootT('recipeOutput.dilutionBody',{yeastG:DILUTION_BASE_YEAST_G,waterG:tip.waterG*DILUTION_BASE_YEAST_G,solutionG:kg(tip.solutionG),waterInSolutionG:kg(tip.waterInSolutionGrams),remainingWaterG:kg(tip.remainingWaterGrams ?? 0)})}</p>}</details>}</div>;
+    return <div data-guide-yeast style={{fontSize:14,color:D.ash,marginTop:-4,marginBottom:6}}>{spoon && <span>{spoon}</span>}{spoon && small && ' · '}{small && <details data-yeast-help style={{display:'inline'}}><summary style={helpSummary}>{l==='fr'?'comment la peser ▾':'how to weigh it ▾'}</summary><p>{scaleHelpText(rootT('recipeOutput.precisionScaleBody',{amount:formatYeastDose(grams,l)}),!!tip)}</p>{tip && <p>{rootT('recipeOutput.dilutionBody',{yeastG:DILUTION_BASE_YEAST_G,waterG:tip.waterG*DILUTION_BASE_YEAST_G,solutionG:kg(tip.solutionG),waterInSolutionG:kg(tip.waterInSolutionGrams),remainingWaterG:kg(tip.remainingWaterGrams ?? 0)})}</p>}</details>}</div>;
   };
   // Final rise: the poke test in plain words, and the preheat as a time that leads to the next section.
   // Round 52 (P2, Edinburgh): one time to start checking, not "every 15–20 min" across a 5 h rest: from the preheat or an
@@ -1913,7 +1913,11 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
   const lastTimeLine = previousNote?.trim() ? <p data-previous-note style={{margin:'0 0 8px',fontSize:15,color:D.ash}}><strong>{l === 'fr' ? 'La dernière fois : ' : 'Last time: '}</strong>{previousNote.trim()}</p> : null;
   // This batch's share of the reserve (the whole reserve with one batch), never more than the liquid water poured.
   const batchReserve = reserveWater && bgMainWater != null && recipeMixingWater > 0 ? Math.round((recipe?.waterReserve ?? 0) * bgMainWater / recipeMixingWater) : 0;
-  const firstWater = liquidWater != null ? liquidWater - Math.min(batchReserve, liquidWater) : null;
+  // Round 113 (p3, F3): beside ice, the reserve comes from the liquid water only, and never holds back more than there is.
+  const mixSplit = !enriched && recipe?.waterTemp != null && bgMainWater != null
+    ? waterSplit({waterGrams:bgMainWater,targetTemp:recipe.waterTemp,kitchenTemp,fridgeTemp,source:waterSource,measuredWaterTemp,waterMethod,idealWaterTemp:recipe.thermal?.idealWaterTemp,directIceSupported:mixerType==='spiral'}) : null;
+  const iceInMix = (mixSplit?.ice ?? 0) > 0;
+  const firstWater = liquidWater != null ? liquidWater - Math.min(batchReserve, liquidWater, iceInMix ? Math.floor(mixSplit!.water) : Infinity) : null;
   // Round 72 (8): batches of different water ("306 g" and "305 g") each split their own (the instruction read 268 + 38 for both).
   const batchReserveOf = (water: number) => reserveWater && recipeMixingWater > 0 ? Math.min(water, Math.round((recipe?.waterReserve ?? 0) * water / recipeMixingWater)) : 0;
   const unevenBatchWater = reserveWater && !directIceMix && !!batchPortions && new Set(batchPortions.map(p => p.water)).size > 1;
@@ -1936,14 +1940,12 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
     // Round 88 (owner): the reserve is said here, where the water goes in, and only here ("Hold back 15 g; add it only if
     // the dough holds."); the Recipe gives the water's amount alone. The grams are unchanged (`keptWater`).
     return l === 'fr'
-      ? `Mélangez ${withSugar ? 'la farine, le sucre' : 'la farine'} et l’eau${rest}. ${holdBackWords(waterAmount(keptWater), true)}`
-      : `Mix ${withSugar ? 'the flour, sugar' : 'the flour'} and water${rest}. ${holdBackWords(waterAmount(keptWater), false)}`;
+      ? `Mélangez ${withSugar ? 'la farine, le sucre' : 'la farine'} et l’eau${rest}. ${holdBackWords(waterAmount(keptWater), true, iceInMix)}`
+      : `Mix ${withSugar ? 'the flour, sugar' : 'the flour'} and water${rest}. ${holdBackWords(waterAmount(keptWater), false, iceInMix)}`;
   };
   // Round 88 (owner, "the Recipe says what, Preparation says how"): the ice in this mix is one instruction, before the
   // water goes in: with a stand or spiral mixer "Add the ice with the water; it melts as it mixes.", else "Stir until the
   // ice is gone." (`iceMixWords`). The split itself (grams of water and ice) is the "Use now" water line's, unchanged.
-  const iceInMix = !enriched && recipe?.waterTemp != null && bgMainWater != null
-    && (waterSplit({waterGrams:bgMainWater,targetTemp:recipe.waterTemp,kitchenTemp,fridgeTemp,source:waterSource,measuredWaterTemp,waterMethod,idealWaterTemp:recipe.thermal?.idealWaterTemp,directIceSupported:mixerType==='spiral'})?.ice ?? 0) > 0;
   const mixCardStart = showAutolyseStart ? (autolyseAction?.at ?? displayedMixTime) : displayedMixTime;
   const finalDoughYeast = (recipe?.yeast?.convertedGrams ?? 0) > 0;
   const leavenLine = isSourdough ? (l === 'fr' ? 'le levain mûr et le sel' : 'the ripe starter and salt')
@@ -2093,7 +2095,7 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
   const foldTicks = phase === 'preparation' ? (schedule.availabilityActions ?? []).filter(a => a.id.startsWith('fold-')).slice().sort((a, b) => +a.at - +b.at)
     .map(a => ({ id: a.id, at: +a.at, title: foldActionLabel(a.id, l, schedule.mixingBatches) ?? (l === 'fr' ? 'Rabat' : 'Fold') })) : [];
   // Round 65 (review 25): a fold's own cue (the set's note from the second set on); the technique is said once.
-  const foldCue = (id: string): string | null => { const n = Number(/^fold-(\d+)$/.exec(id)?.[1] ?? 0); if (n < 2 || n > 4 || foldTicks.length < 2) return null; return (t.raw(`bulk.set${n}`) as { note: string }).note; };
+  const foldCue = (id: string): string | null => { const n = Number(/^fold-(\d+)$/.exec(id)?.[1] ?? 0); if (n < 2 || n > 4 || foldTicks.length < 2) return null; return usEnglish((t.raw(`bulk.set${n}`) as { note: string }).note, l); };
   const foldsAsChecklist = foldTicks.length > 1;
   const toggleFold = (id: string) => {
     const next = new Set(doneFolds); if (next.has(id)) next.delete(id); else next.add(id);
@@ -3266,7 +3268,7 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
           return <div data-fold-ticks style={{margin:'-4px 0 12px'}}>
             {/* Round 110 (2.8): a fold page after the first says how to fold, then its cue, as sentences (it showed the cue alone, a
                 lowercase fragment: "dough should feel more cohesive and resist tearing"). The first fold page carries the rise's own how-to. */}
-            {foldCue(f.id) && <p data-fold-cue style={{margin:'0 0 10px',fontSize:15,lineHeight:1.5,color:D.char}}>{readFold.first ? foldCue(f.id) : [(t.raw('bulk.set1') as { note: string }).note, foldCue(f.id)!].map(x => { const v = x.trim(); return v.charAt(0).toUpperCase() + v.slice(1) + (/[.!?]$/.test(v) ? '' : '.'); }).join(' ')}</p>}
+            {foldCue(f.id) && <p data-fold-cue style={{margin:'0 0 10px',fontSize:15,lineHeight:1.5,color:D.char}}>{readFold.first ? foldCue(f.id) : [(t.raw('bulk.set1') as { note: string }).note, foldCue(f.id)!].map(x => { const v = usEnglish(x.trim(), l); return v.charAt(0).toUpperCase() + v.slice(1) + (/[.!?]$/.test(v) ? '' : '.'); }).join(' ')}</p>}
             {/* Round 104: a fold forgotten (more than 15 minutes late, the rise still under way) gets one line. */}
             {!done && !guidePreview && riseUnderWay && clockNow() - f.at > RECORDED_ON_PLAN_MS && foldActions.some(x => x.id === f.id) && <p data-fold-late style={{margin:'0 0 10px',fontSize:15,lineHeight:1.5,color:D.ash}}>{l === 'fr' ? 'Sautez-le, ou faites-le maintenant.' : 'Skip it, or do it now.'}</p>}
             {!guidePreview && <label data-fold-tick={f.id} data-fold-done={done || undefined} className="bh-step-done" style={{display:'inline-flex',alignItems:'center',gap:10,fontSize:15,fontWeight:600,minHeight:44,padding:'0 14px',border:`1.5px solid ${done ? D.sage : D.border}`,borderRadius:12,background:'var(--card, #fff)',color:D.char,cursor:'pointer',scrollMarginTop:140}}>
@@ -3757,7 +3759,7 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
           ) : ovenType === 'electric_pizza' ? (
             <Steps items={ovenSteps(t.raw('preheat.electricPizza.steps') as { bold: string; note: string }[])} />
           ) : ovenType === 'home_oven_steel' ? (
-            <Steps items={t.raw('preheat.homeSteel.steps') as { bold: string; note: string }[]} />
+            <Steps items={t.raw('preheat.homeSteel.steps') as StepItem[]} />
           ) : (
             // The duration line ("Allow 45 min") is said only when the plan does not already give the preheat a
             // time of at least that long: beside a planned 1 h it read as a contradiction (18 Nov 2026 retention
@@ -3834,7 +3836,7 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
               // Round 81: the launch condition is the one floor check; a masonry oven's floor recovers between pizzas.
               ? ovenSteps((t.raw('bake.pizzaOven.steps') as { bold: string; note: string }[]).map((item, index) => index === 2 && ovenConstruction === 'masonry' ? { ...item, note: `${item.note}${l === 'fr' ? '\u202f; laissez-la remonter entre deux pizzas' : '; let it recover between pizzas'}` } : item))
               // Round 57 (6): the grill/broiler named for the reader (ovenTopWord), as in the FAQ.
-              : (t.raw(ovenType === 'electric_pizza' ? 'bake.electricPizza.steps' : ovenType === 'home_oven_steel' ? 'bake.homeSteel.steps' : ovenType === 'home_oven_standard' ? 'bake.homeStandard.steps' : 'bake.default.steps') as { bold: string; note: string }[]).map(item => l === 'en' ? { bold: ovenTopWord(item.bold), note: ovenTopWord(item.note) } : item))} />
+              : (t.raw(ovenType === 'electric_pizza' ? 'bake.electricPizza.steps' : ovenType === 'home_oven_steel' ? 'bake.homeSteel.steps' : ovenType === 'home_oven_standard' ? 'bake.homeStandard.steps' : 'bake.default.steps') as StepItem[]).map(item => l === 'en' ? { ...item, bold: ovenTopWord(item.bold), note: ovenTopWord(item.note), ...(item.ask ? { ask: item.ask.map(([q, a]) => [q, ovenTopWord(a)] as [string, string]) } : {}) } : item))} />
           )}
         </Section>
 
