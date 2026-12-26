@@ -45,7 +45,8 @@ test('R1, R4 · p7 finding 1: a poolish made at 10:00 for 7:00 moves the mix to 
 
 test('R1: a time changed later starts from the plan before the record, never from the plan it moved', () => {
   assert.match(page, /return recorded&&kept\?\{\.\.\.kept,bake:bakeWanted\(kept\)\}:planPoint\(\);/);
-  assert.match(page, /onUndo=\{\(\)=>undoRecord\('mix'\)\}/);
+  // Round 114: the undo is on the step ("Done · Undo"), no longer on the Recipe's card.
+  assert.match(page, /if\(mixExecution\|\|execution\?\.method==='none'\)undoRecord\('mix'\);/);
   const point = { mix: MIX, bake: BAKE, prefH: 11, extra: 0 };
   const saved = { key: 'k', mixed: true, mix: MIX + H, bake: BAKE, shape: { rtScale: 1.2 }, before: { pref: point }, asked: BAKE };
   assert.deepEqual(R.normalizeRemainingPlan(JSON.parse(JSON.stringify(saved))), saved);

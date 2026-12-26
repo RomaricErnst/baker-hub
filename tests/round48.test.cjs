@@ -22,7 +22,7 @@ test('2: Next step is measured against the step the bar names; a load never rest
   // Round 102: the 30-minute rule lives with the arrival (`resolveArrival`: a return or a reload keeps the card only
   // within it, unticked and not behind a due step); it was a constant of the guide's landing effect.
   assert.match(fs.readFileSync(path.join(__dirname, '../app/utils/guideArrival.ts'), 'utf8'), /SHORT_AWAY_MS = 30 \* 60000/);
-  assert.match(page, /text:\(fr\?'Maintenant : ':'Now: '\)\+barStepTitle\(guideClock\.title\)/);
+  assert.match(page, /text:`\$\{fr\?'Maintenant\\u00a0: ':'Now: '\}\$\{barStepTitle\(title\)\}`/); // Round 114: `dueLine`
 });
 
 test('3: no scale: fresh yeast in cube fractions or crumbled spoons; a tiny dose as a dilution in spoons', () => {

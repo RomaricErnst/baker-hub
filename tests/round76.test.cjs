@@ -28,7 +28,7 @@ test('1, 2, 3: the Recipe footer, no "Follow step by step", the serving time und
   const c=code(page);
   a.match(c,/data-edit-choices aria-label=\{fr\?'Modifier mes choix':'Edit choices'\} onClick=\{openSetupReview\}><span style=\{\{whiteSpace:'nowrap'\}\}>\{fr\?'Modifier':'Edit choices'\}<\/span>/);
   a.match(c,/oneLineCta\(`\$\{\(fr\?'Préparation':'Preparation'\)\} →`\)/);
-  a.match(c,/data-recipe-next[^\n]*planEdit\|\|preheatEdit\|\|\(weekdayHost&&decisionSheet\)\?\{\.\.\.SECONDARY_CTA/,'the conditions that make it secondary are kept');
+  a.match(c,/planEdit\|\|preheatEdit\|\|\(weekdayHost&&decisionSheet\)\?\(\(\)=>\{[^\n]*data-recipe-next[^\n]*SECONDARY_CTA/,'the conditions that make it secondary are kept');
   a.equal((c.match(/\{activeTab==='plan'&&recipeFooter\}/g)||[]).length,2,'Simple and Custom share one footer');
   a.ok(!c.includes('data-plan-all-prep'));a.ok(!c.includes('Follow step by step'));a.ok(!c.includes('Suivre pas à pas'));
   a.ok(!c.includes('#EEF1E9'),'the green box is gone');
@@ -54,9 +54,10 @@ test('5: one named Shopping list link, three states, no "Starts soon" sentence',
 
 test('6, 7: the summary line edits the choices; the choices screen asks what to change', () => {
   const c=code(page);
-  a.match(c,/data-summary-edit aria-label=\{fr\?`Modifier mes choix\\u00a0: \$\{line\}`:`Edit choices: \$\{line\}`\} onClick=\{openSetupReview\}/);
-  a.match(c,/position:'relative',zIndex:1,padding:'16px 0 8px',margin:'-16px 0 -8px'/); // 44 px of reach, above the pointer's own
-  a.match(c,/aria-label=\{fr \? 'Renommer la fournée' : 'Rename this bake'\}/,'the title keeps its rename name');
+  // Round 114: two actions: the date and time change the bake time, the quantity its page.
+  a.match(c,/data-summary-time/);a.match(c,/data-summary-edit aria-label=\{fr\?`Modifier mes choix\\u00a0: \$\{what\}`:`Edit choices: \$\{what\}`\} onClick=\{editQuantity\}/);
+  // (as above)
+  a.match(c,/data-bake-rename aria-label=\{`\$\{value \|\| auto\} · \$\{fr \? 'Renommer la fournée' : 'Rename this bake'\}`\}/,'the title keeps its rename name');
   a.match(c,/flow\.recipeGenerated \? \(fr \? 'Que souhaitez-vous modifier\\u00a0\?' : 'What would you like to change\?'\) : \(fr \? 'Revoir mes choix' : 'Review my choices'\)/);
   a.match(c,/flow\.onReview && <button[^\n]*'Revoir mes choix' : 'Review my choices'/,'the walk\'s own review button stays');
 });
@@ -87,7 +88,7 @@ test('10: every :hover rule sits in a hover media query', () => {
     if(!sel.startsWith('@')&&/:hover/.test(sel)&&!stack.slice(0,-1).some(s=>/^@media[^{]*hover\s*:\s*hover/.test(s)))outside.push(sel);
   }
   a.deepEqual(outside,[]);
-  a.match(css,/@media \(hover:hover\) \{ \.bh-opening-choice:hover/);
+  // Round 114: the family tiles have no hover fill (a picture and its name).
 });
 
 test('A, B: Preparation\'s footer on one line; the header says Now by the footer\'s rule', () => {

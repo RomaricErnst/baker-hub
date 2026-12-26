@@ -20,7 +20,8 @@ test('08 (owner): a pizza bake is named by its style; the summary gives the quan
   const ro=read('app/components/RecipeOutput.tsx');
   a.match(ro,/\(locale === 'fr' \? 'Ingrédients' : 'Ingredients'\)\}/);
   // Round 93 (owner's design): the chips are outlined pills inside the card (round 68's borderless off state is gone).
-  a.match(read('app/globals.css'),/\.bh-view-chip > span \{[^}]*border:1px solid var\(--border\)/);
+  // Round 114: the view chips are text actions; on, a cream fill marks them (no outline).
+  a.match(read('app/globals.css'),/\.bh-view-chip\[aria-pressed="true"\] > span \{ background:var\(--cream\)/);
 });
 
 test('01: the saved bake starts at its earliest step, the starter take-out included, named by its verb', () => {
@@ -52,10 +53,10 @@ test('03: clash options lead with the day and time; the keep option says it in w
   a.match(sp,/I keep this time and handle the \$\{simpleConflicts\.length\}\\u00a0steps\./);
 });
 
-test('04: the navigator sheet rows are 52 px with an arrow for each page change', () => {
+test('04: the navigator sheet rows are 54 px with an arrow for each page change', () => {
   const css=read('app/globals.css'),nav=read('app/components/BakeNavigator.tsx');
-  a.match(css,/\.bh-journey-part \{ display:grid; grid-template-columns:minmax\(0,1fr\) auto; align-items:center; column-gap:8px; width:100%; min-height:52px; padding:6px 0;/);
-  a.match(nav,/\{!part\.current&&!part\.locked&&<span aria-hidden="true" className="bh-journey-go">→<\/span>\}/);
+  a.match(css,/\.bh-journey-part \{ display:grid; grid-template-columns:minmax\(0,1fr\) auto; align-items:center; column-gap:8px; width:100%; min-height:54px; padding:6px 0;/);
+  a.match(nav,/\{!part\.current&&!part\.locked&&<span className="bh-journey-go"><Arrow\/><\/span>\}/); // round 114: a drawn arrow
 });
 
 test('05: the reserve step leads with the decision', () => {
@@ -70,10 +71,12 @@ test('06: Pizzas: the task in the heading with + Create; style and Filters fixed
   a.match(t,/`Choose \$\{numItems\} pizza\$\{numItems === 1 \? '' : 's'\}`/);a.match(t,/'\+ Créer' : '\+ Create'/);
   a.match(t,/data-filter-controls/);a.match(t,/data-filters-open onClick=\{\(\) => setFilterSheetKey\('all'\)\}/);
   a.doesNotMatch(t,/className="filter-scroll"/);
-  a.ok(t.indexOf('data-pizza-open')<t.indexOf("src={approvedPizzaImage(pizza.id, styleKey)}"),'the name before the photo');
+  // Round 114: two pizzas to a row, the photo, then the name and − / + under it.
+  a.match(t,/className="bh-pizza-grid"/);a.match(t,/className="bh-pizza-card-count"/);
 });
 
-test('07: My bakes rows lead with the oven day and time', () => {
+test('07: My bakes rows say the name, the day and the next step (round 114)', () => {
   const j=read('app/components/BakeJournal.tsx');
-  a.match(j,/data-journal-when/);a.match(j,/entry\.bakeName\.trim\(\) \|\| \(entry\.bakeType && entry\.styleKey \? cap\(bakeWhat/);
+  // Round 114: the name leads a row, then the day and how many, then the next step.
+  a.match(j,/data-journal-when/);a.match(j,/className="bh-bake-row-name"/);
 });

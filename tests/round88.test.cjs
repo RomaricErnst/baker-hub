@@ -96,9 +96,10 @@ test('1: "Let it melt" is gone from the app; the numbers stay the engine\'s', ()
   a.match(read('app/components/WaterPreparation.tsx'),/export function waterRowLine[\s\S]*?const split = waterSplit\(args\);/);
 });
 
-test('2: the ingredient card: white, 1 px border, 18 px radius, the card shadow, 16 px inside; errands outside', () => {
+test('2: the ingredients are one group; errands outside (round 114: no frame)', () => {
   const css=read('app/globals.css');
-  a.match(css,/\.bh-ingredient-card \{ min-width:0; padding:16px; background:var\(--card\); border:1px solid var\(--border\); border-radius:18px; box-shadow:var\(--card-shadow\); \}/);
+  // Round 114: the card's frame is gone; the group and what stands outside it are unchanged.
+  a.match(css,/\.bh-ingredient-card \{/);
   const ro=read('app/components/RecipeOutput.tsx');
   const open=ro.indexOf('<div data-ingredient-card'),close=ro.indexOf('</PctColumn.Provider>\n      </div>');
   a.ok(open>0&&close>open,'the card wraps the table');

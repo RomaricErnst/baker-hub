@@ -6,7 +6,7 @@ import { useRouter, usePathname } from '../navigation';
 import { createClient } from '@/app/lib/supabase/client';
 import { fetchRecipes, recipeSubtitle, type SavedRecipe } from '@/app/lib/supabase/fetchRecipes';
 import { updateRecipe, deleteRecipe } from '@/app/lib/supabase/saveRecipe';
-import { fetchBakeEvents, deleteBakeEvent, bakeEventTitle, bakeEventDoughSpec, fetchPhotosForEvents, fetchPizzaPartySlots, type BakeEvent, type BakePhoto, type PizzaPartySlot } from '@/app/lib/supabase/fetchBakeEvents';
+import { fetchBakeEvents, deleteBakeEvent, fetchPhotosForEvents, fetchPizzaPartySlots, type BakeEvent, type BakePhoto, type PizzaPartySlot } from '@/app/lib/supabase/fetchBakeEvents';
 import type { User } from '@supabase/supabase-js';
 import Link from 'next/link';
 import { SITE_GUIDES, guideHref } from '../lib/siteMeta';
@@ -14,15 +14,13 @@ import { SITE_GUIDES, guideHref } from '../lib/siteMeta';
 // Back from a public page (round 74: the helpers live in app/lib/pageBack.ts, re-exported for existing callers).
 export { markPageBack, pageBackClick } from '../lib/pageBack';
 import { markPageBack, pageBackClick } from '../lib/pageBack';
-import { type UnitSystem, displayWeight, formatBakeDateTime, initialShoppingLocation, readerUnits } from '../utils/units';
-import { ALL_STYLES } from '@/app/data';
+import { type UnitSystem, initialShoppingLocation, readerUnits } from '../utils/units';
 import SessionViewer from './SessionViewer';
 import {listedLocalBakes, type LocalBake, type SessionData, readAuthIntent, clearAuthIntent, type AuthIntent} from '../lib/session';
-import { PIZZAS, DESSERT_PIZZAS } from '@/app/lib/toppingDatabase';
 import { JournalEntrySheet } from './BakeJournal';
 import MyBakes from './MyBakes';
 import { noteJournalNavigation, pendingJournalRemoval, subscribeJournalRemoval } from '../lib/journalRemoval';
-import { listJournal, currentJournalId, journalBakeInProgress, type JournalEntry } from '../lib/localJournal';
+import { listJournal, currentJournalId, type JournalEntry } from '../lib/localJournal';
 
 function RecipeCard({ r, onUpdate, onLoad, onDelete }: {
   r: SavedRecipe;
@@ -248,14 +246,13 @@ export default function Header({
   sessionSaved,
   saving = false,
   sessionRestored,
-  hideActionBar,
   backHref,
   sessionSummary,
   sessionDoughSpec,
   onSaveSession,
   onNewSession,
   onRestorePreviousBake,
-  onOpenLocalBake, onContinueBake, hasCurrentBake, homeDraft, onContinueDraft, onDeleteDraft, center,
+  onOpenLocalBake, homeDraft, onContinueDraft, onDeleteDraft, center,
   onBack,
   onReviewPlan,
   onOpenPizzas,
@@ -287,7 +284,6 @@ export default function Header({
   sessionSaved?: boolean;
   saving?: boolean;
   sessionRestored?: boolean;
-  hideActionBar?: boolean;
   // Renders a persistent back chip instead of the action pill (About page)
   backHref?: string;
   sessionSummary?: string;
@@ -296,8 +292,6 @@ export default function Header({
   onNewSession?: () => void;
   onRestorePreviousBake?: () => void;
   onOpenLocalBake?: (session: SessionData) => void;
-  onContinueBake?: () => void;
-  hasCurrentBake?: boolean;
   /** Round 94: the draft waiting on home (setup not finished): My bakes can hide it from home and show it again. */
   homeDraft?: { name: string; styleKey?: string | null } | null;
   /** Deletes the draft; returns what puts it back. */
@@ -335,7 +329,6 @@ export default function Header({
   const t = useTranslations('header');
   const tS = useTranslations('session');
   const tAuth = useTranslations('auth');
-  const tJ = useTranslations('journal');
   const locale = useLocale();
   const router = useRouter();
   const pathname = usePathname();
@@ -348,14 +341,12 @@ export default function Header({
   // Opened from My bakes: a removal returns there, with Undo in the list (round 18, H3).
   const [journalFromLibrary, setJournalFromLibrary] = useState(false);
   const removal = useSyncExternalStore(subscribeJournalRemoval, pendingJournalRemoval, () => null);
-  const [confirmDeleteEventId, setConfirmDeleteEventId] = useState<string | null>(null);
   const [user, setUser] = useState<User | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [shoppingLocation, setShoppingLocation] = useState('international');
   useEffect(() => { const sync = () => { try { setShoppingLocation(localStorage.getItem('bh_shopping_location') || initialShoppingLocation()); } catch {} }; sync(); window.addEventListener('bh-shopping-location',sync); return () => window.removeEventListener('bh-shopping-location',sync); }, []);
   const [menuPage, setMenuPage] = useState<'main' | 'settings' | 'library' | 'account'>('main');
   const menuButton: React.CSSProperties = { width: '100%', textAlign: 'left', minHeight: 44, padding: '10px 14px', border: '1px solid var(--border)', borderRadius: 10, background: 'white', color: 'var(--char)', font: 'inherit', cursor: 'pointer', textDecoration: 'none', boxSizing: 'border-box' };
-  const menuGroup: React.CSSProperties = { fontSize: 11, letterSpacing: '.08em', textTransform: 'uppercase', color: 'var(--smoke)', margin: '12px 0 4px' };
   useEffect(() => { if (!menuOpen) setMenuPage('main'); }, [menuOpen]);
   useEffect(() => { noteJournalNavigation('menu', menuOpen ? `open:${menuPage}` : 'closed'); }, [menuOpen, menuPage]);
   useEffect(() => { setJournal(listJournal()); }, [removal]);
@@ -440,7 +431,7 @@ export default function Header({
   }, []);
 
   useEffect(() => {
-    if(menuOpen) { setDeviceBakes(listedLocalBakes()); setJournal(listJournal()); setJournalCurrent(currentJournalId()); setConfirmDeleteEventId(null); }
+    if(menuOpen) { setDeviceBakes(listedLocalBakes()); setJournal(listJournal()); setJournalCurrent(currentJournalId()); }
     if (menuOpen && user) {
       setLoadingRecipes(true);
       Promise.all([fetchRecipes(), fetchBakeEvents()]).then(([recipeData, eventData]) => {

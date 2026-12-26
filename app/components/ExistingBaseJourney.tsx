@@ -183,7 +183,7 @@ export default function ExistingBaseJourney(){
    {detail.notes&&<p style={{whiteSpace:'pre-wrap'}}>{detail.notes}</p>}
  </section>;
  if(!loaded)return <main style={{padding:24}}>{tr('Chargement…','Loading…')}</main>;
- return <><div className="bh-existing-header"><Header hideActionBar onBack={goBack}/></div>
+ return <><div className="bh-existing-header"><Header onBack={goBack}/></div>
  {saveConflict&&<div role="alert" style={{padding:16}}><p>{tr('Une autre fenêtre a modifié cette préparation. La sauvegarde locale est suspendue. Rechargez pour reprendre la version actuelle.','Another window changed this preparation. Local saving is paused. Reload to resume the current version.')}</p><button style={{minHeight:44}} onClick={()=>location.reload()}>{tr('Recharger et reprendre','Reload and resume')}</button></div>}
  <main style={{maxWidth:850,margin:'0 auto',padding:'16px 16px 120px',fontFamily:'var(--font-ui)',color:'var(--char)'}}>
   {draft.base&&!editing&&<BakeNavigator active={draft.section} fr={fr} onChange={go} recipeMeal={{label:draft.base==='pizza'?'Pizzas':tr('Garnitures','Fillings'),recipeLabel:tr('Ingrédients','Ingredients'),active:draft.section==='batch',selected:hasSelection,onChoose:()=>go('batch')}}/>}

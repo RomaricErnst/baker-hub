@@ -35,14 +35,14 @@ test('Simple retains explicit flour identities and stage weights without advance
   for(const name of ['Selected wheat','Selected rye','Selected wholemeal'])assert.ok(html.includes(name),`${locale}/${pref}: ${name}`);
   assert.ok(!html.includes(recommendedFlourName('neapolitan',locale)));
   assert.doesNotMatch(html,/% of flour · Weight|% de farine · Poids|Of which prefermented flour|Dont farine préfermentée|Choosing flour|Bien choisir sa farine/);
-  const plain=html.replace(/<[^>]+>/g,'');
+  const plain=html.replace(/<[^>]+>/g,'').replace(/[\u00a0\u202f]/g,' '); // round 114: the figure comes first, "339 g Selected wheat"
   if(result.preferment){
    const pf=result.preferment;
    // Round 52 (3): the whole flour holds the chosen blend; the final dough's first flour is its share less the preferment's.
    const t1=Math.round(result.flour*.6),w2=Math.round(result.flour*.25),w3=result.flour-t1-w2,w1=t1-pf.prefFlour;
-   assert.ok(plain.includes(`Selected wheat${w1} g`));
-   assert.ok(plain.includes(`Selected rye${w2} g`));
-   assert.ok(plain.includes(`Selected wholemeal${w3} g`));
+   assert.ok(plain.replace(/(\d),(\d)/g,'$1$2').includes(`${w1} gSelected wheat`));
+   assert.ok(plain.replace(/(\d),(\d)/g,'$1$2').includes(`${w2} gSelected rye`));
+   assert.ok(plain.replace(/(\d),(\d)/g,'$1$2').includes(`${w3} gSelected wholemeal`));
    // Round 7: the poolish/biga stage names the flour it takes instead of "Use your primary flour (…)".
    assert.match(html.slice(html.indexOf('data-stage="preferment"'),html.indexOf('data-stage="final"')).replace(/<[^>]+>/g,''),/Selected wheat/);
   }
@@ -72,8 +72,8 @@ test('guided starter accounting: whole flour at the top, the flour added beside 
   assert.ok(shownFlour(locale).every(line=>html.includes(line)));
   const half=Math.round(result.sourdough.starterGramsMid/2);
   // Round 7: the whole dough gives the total flour, the final dough what is added beside the levain.
-  assert.match(html.slice(0,html.indexOf('data-recipe-stages')).replace(/<[^>]+>/g,'|').replace(/[\u00a0\u202f]/g,' '),new RegExp(`\\|${result.flour} g\\|`));
-  assert.match(html.slice(html.indexOf('data-stage="final"')).replace(/<[^>]+>/g,'|').replace(/[\u00a0\u202f]/g,' '),new RegExp(`\\|${result.flour-half} g\\|`));
+  assert.match(html.slice(0,html.indexOf('data-recipe-stages')).replace(/<[^>]+>/g,'|').replace(/[\u00a0\u202f]/g,' '),new RegExp(`\\|${result.flour}\\|+ ?g\\|`));
+  assert.match(html.slice(html.indexOf('data-stage="final"')).replace(/<[^>]+>/g,'|').replace(/[\u00a0\u202f]/g,' '),new RegExp(`\\|${result.flour-half}\\|+ ?g\\|`));
  }
 });
 

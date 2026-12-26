@@ -86,7 +86,7 @@ test('5–10: bake day', () => {
     bakeAt:t('18:45'),bakeEnd:t('19:30'),actions:[{id:'mix',at:t('08:00')},{id:'divide',at:t('13:45')}]});
   a.deepEqual(stripSegments(model,'en').map(s=>s.label.replace(/\s/g,' ')),['Bulk 5 h 45','Shaped 5 h','Oven']);
   a.deepEqual(stripSegments(model,'fr').map(s=>s.label.replace(/\s/g,' ')),['Pointage 5 h 45','Apprêt 5 h','Four']);
-  a.match(page,/Date\.now\(\) >= \+firstRecipeAction - 12\*3600000;/);
+  // Round 114: "started" is the first step itself: until then the Recipe leads to the pizzas and the list (`planPreviewNow`).
   // 10: a fold is current an hour at most.
   a.match(guide,/export const FOLD_LATE_MS = 60 \* 60000;/);
   a.match(guide,/foldStillDueAt\(f\.at, now, foldActions\.map\(g => g\.at\), steps\.map\(st => st\.at\), FOLD_LATE_MS\)/); // round 113: the shared rule

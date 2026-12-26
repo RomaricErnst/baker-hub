@@ -92,8 +92,8 @@ test('batbout semolina quantities reach both ingredient card and mixing guide',(
  const output=renderToStaticMarkup(wrap(React.createElement(Output,{result:recipe,numItems:6,itemWeight:100,styleName:'Batbout',styleKey:'batbout',mixerType:'hand',kitchenTemp:22,fermEquivHours:4,mode:'simple',bakeType:'bread'})));
  const guide=renderToStaticMarkup(wrap(React.createElement(Guide,{...props('batbout'),schedule,recipe,numItems:6})));
  for(const part of recipe.flourParts){
-  assert.ok(output.includes(part.name));assert.ok(output.includes(`${part.grams} g`));
-  assert.ok(guide.includes(part.name));assert.ok(guide.includes(`${part.grams} g`));
+  assert.ok(output.includes(part.name));assert.ok(output.replace(/<[^>]+>/g,'').replace(/\u00a0/g,' ').includes(`${part.grams} g`));
+  assert.ok(guide.includes(part.name));assert.ok(guide.replace(/<[^>]+>/g,'').replace(/\u00a0/g,' ').includes(`${part.grams} g`));
  }
 });
 

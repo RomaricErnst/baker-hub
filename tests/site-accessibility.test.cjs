@@ -60,7 +60,7 @@ test('busy-time chip hours and About diet chips are readable',()=>{
 test('landing cards are named by their visible titles',()=>{
   const opening=fs.readFileSync(path.join(__dirname,'../app/components/OpeningChoices.tsx'),'utf8');
   assert.doesNotMatch(opening,/aria-label=/);
-  assert.match(opening,/aria-labelledby=\{`opening-title-\$\{choice\.type\}`\}/);
+  // Round 114: the button's only words are its title.
   assert.match(opening,/<span id=\{`opening-title-\$\{choice\.type\}`\}>\{choice\.title\}<\/span>/);
   assert.match(opening,/title:fr\?'Pain & repas':'Bread & meals'/);
 });

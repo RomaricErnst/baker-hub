@@ -27,8 +27,7 @@ const plan=(done={})=>[
 ].map(s=>({...s,done:!!done[s.step]}));
 const order=[1,2,3,4,5,6,7];
 const folds=(done={})=>[{at:at(21.25),title:'Rabat 1',done:!!done.f1,fold:true},{at:at(21.75),title:'Rabat 2',done:!!done.f2,fold:true}];
-const next=(read,now,d={},preview=false)=>{const steps=new Map(plan(d).map(s=>[s.step,s]));const f=folds(d);
-  return D.nextOutstanding({read,order,steps,lines:n=>n===2?f:[],after:preview?undefined:now,still:l=>D.foldStillDue(l.at,now,f.map(x=>x.at),plan(d).filter(s=>s.action).map(s=>s.at),3600000)});};
+// Round 114: the green "Next" line is gone: the bar's button names the next step and its time.
 
 test('From step 5, Previous and Next go to steps 4 and 6; the first has none before, the last none after',()=>{
   a.deepEqual(D.directNeighbours(order,5),{prev:4,next:6});
@@ -36,26 +35,6 @@ test('From step 5, Previous and Next go to steps 4 and 6; the first has none bef
   a.deepEqual(D.directNeighbours(order,7),{prev:6,next:0});
   // Across days: 4 (Thu 22:45) → 5 (Fri 17:15), never skipping to the clock.
   a.deepEqual(D.directNeighbours(order,4),{prev:3,next:5});
-});
-
-test('At 22h35 reading the shaping, the 22h45 action is still the green line; read ahead, the next one after it',()=>{
-  a.deepEqual(next(3,at(22.58)),{at:at(22.75),title:'Mettre les pâtons au réfrigérateur',exact:false});
-  // Recorded refrigeration: tomorrow is next.
-  a.equal(next(3,at(22.8),{4:true}).title,'Sortir les pâtons');
-  // Preview from the mix: the first fold (waits are not actions; their folds are).
-  a.equal(next(1,at(18.5),{},true).title,'Rabat 1');
-  // During a rest, reading the preheat: the bake.
-  a.equal(next(6,at(24+10)).title,'Cuire les pizzas');
-  a.equal(next(7,at(24+10)),null);
-});
-
-test('Inside the rise, the green line names what follows the action at hand, on this step or the next',()=>{
-  // Owner (review-2 p. 3): a fold whose time has come is the action at hand; the line names what follows it.
-  a.equal(next(2,at(21.5)).title,'Rabat 2');                 // fold 1 (21:15) under way: the next fold, on this same step
-  a.equal(next(2,at(21.5),{f1:true}).title,'Rabat 2');
-  a.equal(next(2,at(21.75)).title,'Diviser et façonner');    // 21:45, fold 2 due: what follows it
-  a.equal(next(2,at(21.8),{f2:true}).title,'Diviser et façonner'); // fold 2 ticked, likewise
-  a.equal(next(2,at(20.9),{},true).title,'Rabat 1');         // a preview: the first fold not done
 });
 
 test('Status words: Preview, Now, Ahead, Done, else none',()=>{
@@ -78,10 +57,10 @@ test('Arrows never record: the bar\'s Previous/Next only move the page (goDirect
   const c=code(guide);
   const goDirect=c.match(/function goDirect\(n: number\) \{([^\n]*)\}/)[1];
   a.doesNotMatch(goDirect,/setDoneSteps|onMixComplete|onPreparationComplete|onStarterFed|saveProgress|record/);
-  a.match(c,/data-step-next=\{String\(next\)\}[^\n]*onClick=\{\(\) => goDirect\(next\)\}/);
+  a.match(c,/'data-step-next': String\(next\)[^\n]*\n[^\n]*onClick=\{\(\) => next \? goDirect\(next\) : goToSectionStep\(nextPage\)\}/); // round 114: one button names the next step, the oven's first included
   a.match(c,/data-step-prev=\{String\(prev\)\}[^\n]*onClick=\{\(\) => goDirect\(prev\)\}/);
   // The last step: Baking & serving, which opens it and starts nothing.
-  a.match(c,/data-direct-oven[^\n]*goToCookingStep\(guideMark\.step\); else onNavigateToCooking\?\.\(\)/);
+  a.match(c,/'data-direct-oven': ''/);
 });
 
 test('The sheet is a dialog: Close, Escape, backdrop and Back close it; focus is trapped; Reading and Now are separate marks',()=>{
@@ -91,7 +70,7 @@ test('The sheet is a dialog: Close, Escape, backdrop and Back close it; focus is
   a.match(c,/data-sheet-backdrop onClick=\{onClose\}/);
   a.match(c,/addEventListener\('popstate', onPop\)/);
   a.match(c,/data-sheet-mark="now"/);a.match(c,/data-sheet-mark="reading"/);
-  a.match(c,/'Toutes les étapes' : 'All steps'/);a.match(c,/'Vous lisez' : 'Reading'/);
+  a.match(c,/'Toutes les étapes' : 'All steps'/);a.match(c,/' · vous lisez' : ' · reading'/);
   // The page does not replay its route when the sheet's own history entry pops.
   a.match(code(page),/if\(JSON\.stringify\(saved\)===navigationHistory\.current\)return;/);
 });
@@ -100,5 +79,5 @@ test('Labels: FR no-break space before colons in new accessible names; no step n
   const c=code(guide);
   a.match(c,/const colon = fr \? '\\u00a0: ' : ': ';/);
   a.match(c,/aria-label=\{direct \? undefined : /);
-  for(const w of ['‹ Précédente','‹ Previous step','Suivante ›','Next step ›','Revenir','Back to','Ensuite','En avance','Maintenant','Aperçu','Fait'])a.ok(guide.includes(`'${w}`),w);
+  for(const w of ['Étape suivante','Next step','Maintenant','Aperçu'])a.ok(guide.includes(`'${w}`),w); // round 114: the bar names the next step
 });

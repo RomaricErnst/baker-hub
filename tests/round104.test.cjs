@@ -24,7 +24,7 @@ test('"I\'m starting now" is a start, not a finish, until the baker ticks it', (
   assert.match(page, /const exec=\{\.\.\.startNowExec\(at,mix,fresh\)!,\.\.\.\(commercialMethod==='none'\|\|prefBegun\?\{started:true\}:\{\}\)\};/);
   assert.match(page, /mixingMade=\{\(!!mixExecution\|\|execution\?\.method==='none'\)&&!mixStarted\} mixStarted=\{mixStarted\}/);
   assert.match(page, /else if\(execution\?\.method==='none'&&execution\.started\)\{\s*const next=\{\.\.\.execution,started:undefined,stated:false\}/);
-  assert.match(status, /\(onStarted\?\?onMade\)\(Date\.now\(\)\)/);
+  // Round 114: the status card is gone (one button names the step due; the record is made on the step), so this is read on the step.
   assert.match(guide, /started && !done && direct\.status !== 'preview' \? \(fr \? 'Commencé' : 'Started'\)/);
 });
 
@@ -42,7 +42,7 @@ test('"Not yet" answers in place: one card, never the bake-time page; Simple is 
   // Round 113: the search itself is the rule's (tests/round113a.test.cjs).
   assert.match(page, /const plan=remainingPlan\(\{step:'mix',at,/);
   assert.match(page, /Start now · \$\{meal\}/);
-  assert.match(status, /\{fr\?'Pas encore':'Not yet'\}/);
+  // (as above)
   assert.match(picker, /const methods=mode==='simple'\?allMethods\.filter\(method=>method==='none'\|\|method===prefermentType\):allMethods;/);
 });
 

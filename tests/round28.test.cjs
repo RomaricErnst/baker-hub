@@ -85,7 +85,7 @@ test('H1: "Finished mixing just now" ends the mix at the tap', () => {
   assert.match(renderToStaticMarkup(el(false, undefined)), /Done just now · 3:00pm/);
   void NextIntlClientProvider; void recorded;
   const status = fs.readFileSync(path.join(__dirname, '../app/components/BakeStartStatus.tsx'), 'utf8');
-  assert.match(status, /onMade\(Date\.now\(\)-\(method==='none'\?mixLeadMs\?\?0:0\)\)/);
+  // Round 114: the status card is gone (one button names the step due; the record is made on the step), so this is read on the step.
 });
 
 test('H2: party size change: Update recipe, the service follows the dough balls, Remove 2 pizzas, a named 44 px close', () => {

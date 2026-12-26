@@ -21,7 +21,7 @@ export default function SelectionCoverage({selected,planned,locale,onChoose,onRe
     {(doughMixed ? extraDoughLine(selected,planned,fr) : null) ?? (fr ? `Garnitures pour ${selected} pizzas\u00a0: plus que ${planned === 1 ? 'le pâton prévu' : `les ${planned} pâtons prévus`}.` : `Toppings for ${selected} pizzas: more than your ${planned === 1 ? 'one dough ball' : `${planned} dough balls`}.`)}
     {onRemoveExtra && <>{' '}<button type="button" data-remove-extra className="bh-act" style={{fontSize:'inherit',margin:'-12px 0'}} onClick={onRemoveExtra}>{fr ? `Retirer ${selected-planned} pizza${selected-planned>1?'s':''}` : `Remove ${selected-planned} pizza${selected-planned>1?'s':''}`}</button></>}
   </p>;
-  const text = selected === 0 ? (fr ? 'Ajouter des garnitures' : 'Add toppings') : fr ? `${selected} pizza${selected>1?'s':''} sur ${planned}` : `${selected} of ${planned} pizza${planned===1?'':'s'} chosen`;
+  const text = selected === 0 ? (onChoose ? (fr ? 'Ajouter des garnitures' : 'Add toppings') : fr ? 'Pâte uniquement' : 'Dough ingredients only') : fr ? `${selected} pizza${selected>1?'s':''} sur ${planned}` : `${selected} of ${planned} pizza${planned===1?'':'s'} chosen`;
   return onChoose
     ? <button type="button" data-testid="selection-coverage" data-choose-pizzas className="bh-act bh-coverage" onClick={onChoose} aria-label={fr ? `${text} · Carte des pizzas` : `${text} · Pizza menu`}><span>{text}</span><Arrow/></button>
     : <p data-testid="selection-coverage" style={{fontSize:15,color:'var(--ash)',margin:'4px 0 12px'}}>{text}</p>;

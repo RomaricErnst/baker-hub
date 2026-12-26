@@ -625,6 +625,8 @@ export function PizzaSheet({ pizza, qty, locale, styleKey, onQtyChange, onClose 
           padding: '12px 16px 8px',
           background: '#FDFBF7',
         }}>
+          {/* Round 114: the tagline moved in here from the card. */}
+          {pizza.story && <p data-sheet-story style={{margin:'4px 0 8px',fontSize:16,lineHeight:1.45,color:'var(--ash)'}}>{pizzaStory(pizza, l, styleKey)}</p>}
           <p style={{fontSize:13,color:'var(--smoke)',margin:'8px 0'}}>{(pizza.occasion ?? []).map(tag=>OCCASION_LABELS[tag]?.[l] ?? tag).join(' · ')}{pizza.budget?' · '+'€'.repeat(pizza.budget):''}</p>
           <PizzaIngredientDetails pizza={pizza} locale={locale} styleKey={styleKey} />
 
@@ -1110,8 +1112,6 @@ function ShoppingList({ bakeLine, doughMixed, forward, qtys, locale, numItems, s
   useEffect(() => { if (shopTicksHydrated.done) noteBought(storagePrefix, everythingBought, boughtSignature); },
   // eslint-disable-next-line react-hooks/exhaustive-deps
   [everythingBought, boughtSignature, ticked]);
-  /** The whole row ticks (p1 F3: only the box did), except its own links. */
-  const rowTap = (event: { target: EventTarget }, tick: () => void) => { if (!(event.target as HTMLElement).closest('button, a')) tick(); };
   function toggleTick(id: string, amount?: number) {
     // A grown line reads unticked: a tap ticks it again at its new amount.
     if (grewBy(id, amount) > 0) { setTickAmounts(prev => ({ ...prev, [id]: amount! })); return; }

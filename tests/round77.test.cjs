@@ -78,7 +78,7 @@ test('B: a direct dough is unchanged; a sourdough pre-mix feed and a biga ask th
   a.deepEqual(['poolish','biga','feed'].map(k=>G.missedStepQuestion(k,false,true)),['Poolish made?','Biga made?','Starter fed?']);
   a.deepEqual(['poolish','biga','feed'].map(k=>G.missedStepQuestion(k,true,true)),['Poolish préparé\u00a0?','Biga préparée\u00a0?','Levain rafraîchi\u00a0?']);
   // Round 94 (owner design): the brown card asks in full; a plain row under it takes the short form.
-  a.match(page,/lead: lead\(row, true\)/);
+  a.match(page,/lead\(row, true\)/);
 });
 
 test('B: wiring: the guide marks the steps, opens the missed one, home asks', () => {

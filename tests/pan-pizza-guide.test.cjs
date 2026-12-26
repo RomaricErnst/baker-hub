@@ -5,7 +5,9 @@ const resolve=Module._resolveFilename;
 Module._resolveFilename=function(request,...args){return resolve.call(this,request.startsWith('@/')?path.join(__dirname,'..',request.slice(2)):request,...args)};
 require.extensions['.tsx']=(module,filename)=>module._compile(ts.transpileModule(fs.readFileSync(filename,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020,jsx:ts.JsxEmit.ReactJSX,esModuleInterop:true},fileName:filename}).outputText,filename);
 const {utils}=require('./load-production.cjs');
-const React=require('react'),{renderToStaticMarkup}=require('react-dom/server'),{NextIntlClientProvider}=require('next-intl');
+const React=require('react'),{renderToStaticMarkup:rawMarkup}=require('react-dom/server'),{NextIntlClientProvider}=require('next-intl');
+// Round 114: amounts and times are bold inside a line; read the words.
+const renderToStaticMarkup=element=>rawMarkup(element).replace(/<\/?strong[^>]*>/g,'');
 const Guide=require('../app/components/BakeGuide.tsx').default;
 const {panPizzaGuide,panSizeCm,panSizeLabel,isPanPizzaStyle}=require('../app/utils/panPizza.ts');
 const OVENS=['pizza_oven','home_oven_steel','home_oven_standard','electric_pizza',undefined];

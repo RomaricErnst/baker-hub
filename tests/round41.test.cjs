@@ -53,8 +53,9 @@ test('1: the chips replace the three links: toggle buttons, names, a polite live
   assert.match(out, /aria-live="polite" data-view-said/);
   assert.match(out, /'Pourcentages affichés' : 'Percentages shown'/);
   // Round 93 (owner's design): no plus signs; on, a check with the cream tint and brown border (globals.css .bh-view-chip).
-  assert.match(out, /\{on && <span className="bh-view-chip-check">✓<\/span>\}/);
-  assert.match(read('app/globals.css'), /\.bh-view-chip\[aria-pressed="true"\] > span \{ background:var\(--cream\); border:1\.5px solid var\(--terra\)/, 'on: cream fill and a brown border, never a filled button');
+  // Round 114: text actions, not chips: on, the words are bold brown (globals.css .bh-view-chip[aria-pressed]); no glyph.
+  assert.doesNotMatch(out, /✓/);
+  // Round 114: (as above)
   assert.doesNotMatch(out, /const swap =|yeastNoScale/);
   assert.match(out, /'Ajuster les %' : 'Adjust %'/);
   assert.match(out, /'Ajusté' : 'Adjusted'\}\{' · '\}/);

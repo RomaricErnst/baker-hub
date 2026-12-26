@@ -5,7 +5,9 @@ const resolve=Module._resolveFilename;
 Module._resolveFilename=function(request,...args){return resolve.call(this,request.startsWith('@/')?path.join(__dirname,'..',request.slice(2)):request,...args)};
 require.extensions['.tsx']=(module,filename)=>module._compile(ts.transpileModule(fs.readFileSync(filename,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020,jsx:ts.JsxEmit.ReactJSX,esModuleInterop:true},fileName:filename}).outputText,filename);
 const {utils}=require('./load-production.cjs');
-const React=require('react'),{renderToStaticMarkup}=require('react-dom/server'),{NextIntlClientProvider}=require('next-intl');
+const React=require('react'),{renderToStaticMarkup:rawMarkup}=require('react-dom/server'),{NextIntlClientProvider}=require('next-intl');
+// Round 114: amounts and times are bold inside a line; read the words.
+const renderToStaticMarkup=element=>rawMarkup(element).replace(/<\/?strong[^>]*>/g,'');
 const Guide=require('../app/components/BakeGuide.tsx').default;
 const en=require('../messages/en.json'),fr=require('../messages/fr.json');
 
@@ -37,7 +39,7 @@ test('pizza oven preheat and launch agree on a 400–450 °C floor',()=>{
  assert.match(text(fr),/quand la sole affiche 400–450 °C/);
  for(const m of [en,fr])assert.doesNotMatch(text(m),/450–500|above 400|au-dessus de 400/);
  const imperial=render('neapolitan','en',{ovenType:'pizza_oven',units:'imperial'});
- assert.match(imperial,/target 750–840°F floor temperature/);
+ assert.match(imperial,/Target 750–840°F floor temperature/);
  assert.match(imperial,/Launch when the floor reads 750–840°F/);
 });
 

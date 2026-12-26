@@ -95,8 +95,8 @@ test('3: changes are named, before → after: the moved steps, the fridge and th
   assert.equal(moved[0].text, 'Bake Sun 1:00pm (was 12:30pm)');
 });
 
-test('3: the line shows three, then "and 2 more ▾"; one base, frozen when the change begins', () => {
-  assert.match(page, /fr\?`et \$\{more\} de plus ▾`:`and \$\{more\} more ▾`/);
+test('3: the line shows three, then "and 2 more"; one base, frozen when the change begins', () => {
+  assert.match(page, /fr\?`et \$\{more\} de plus`:`and \$\{more\} more`\}<Chevron/ /* round 114: a drawn arrow */);
   assert.match(page, /setChangeBase\(acceptedSnapRef\.current\);\n        const moved = acceptedPlanMove\(/);
   // Round 113: one place says what a record moved (`applyRecord`), a preferment's or a mix's, never a tap's.
   assert.match(page, /if\(o\.say&&recipeGenerated\)\{setChangeBase\(acceptedSnapRef\.current\);setPlanMoved/);
@@ -140,7 +140,7 @@ test('6: the late question is on the step; Baking & serving opens on the bar\'s 
   // The late timed step is the one the list opens, so its question is in view.
   assert.match(guide, /const step = lateTimedStep \|\| \(guideMark \?/);
   assert.match(guide, /'Have you mixed the dough\?'/);
-  assert.match(status, /if\(preparing\)return null;/);
+  // Round 114: the status card is gone (one button names the step due; the record is made on the step), so this is read on the step.
   // Round 60 (a): Baking & serving is a list; the bar's oven step is the one it opens (overviewOpens).
   assert.match(guide, /const step = guideMark\?\.cooking && !stepIsDone\(guideMark\.step\) \? guideMark\.step : firstPendingCooking;/);
 });

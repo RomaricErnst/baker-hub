@@ -6,7 +6,9 @@ const resolve=Module._resolveFilename;
 Module._resolveFilename=function(request,...args){return resolve.call(this,request.startsWith('@/')?path.join(__dirname,'..',request.slice(2)):request,...args)};
 require.extensions['.tsx']=(module,filename)=>module._compile(ts.transpileModule(fs.readFileSync(filename,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020,jsx:ts.JsxEmit.ReactJSX,esModuleInterop:true},fileName:filename}).outputText,filename);
 const {utils}=require('./load-production.cjs');
-const React=require('react'),{renderToStaticMarkup}=require('react-dom/server'),{NextIntlClientProvider}=require('next-intl');
+const React=require('react'),{renderToStaticMarkup:rawMarkup}=require('react-dom/server'),{NextIntlClientProvider}=require('next-intl');
+// Round 114: amounts and times are bold inside a line; read the words.
+const renderToStaticMarkup=element=>rawMarkup(element).replace(/<\/?strong[^>]*>/g,'');
 const Guide=require('../app/components/BakeGuide.tsx').default;
 const {guideWeightText,leanBreadPreheatMin}=require('../app/utils/leanBreadBake.ts');
 
@@ -60,7 +62,7 @@ test('lean breads preheat 30 min with a tray and 45 min with a stone, steel or p
  assert.equal(leanBreadPreheatMin('fougasse','dutch_oven',45),30,'fougasse bakes on its tray even with a pot chosen');
  assert.equal(leanBreadPreheatMin('brioche','standard_bread',20),20,'enriched breads keep their own preheat');
  const text=guide('pain_campagne','en',{numItems:1,weight:800,oven:'standard_bread',extra:{}}).text;
- assert.match(text,/allow 30 min; the hot tray colours the base/);
+ assert.match(text,/Allow 30 min; the hot tray colours the base/);
  assert.doesNotMatch(text,/20–30 min; the hot tray/);
 });
 
@@ -94,13 +96,13 @@ test('sourdough mixing reads as one sequence with each rest at its clock time an
 
 test('round pizza bake: target diameter for the style, one pizza at a time in a home oven',()=>{
  const en=guide('neapolitan','en',{numItems:4,weight:260,extra:{pizzaDiameterCm:30}}).text;
- assert.match(en,/about 30 cm across for a classic Neapolitan; press from the centre outwards/); // Round 57 (6): the rim note replaced "keep the shape"
+ assert.match(en,/About 30 cm across for a classic Neapolitan; press from the centre outwards/); // Round 57 (6): the rim note replaced "keep the shape"
  assert.match(en,/Bake one pizza at a time, about 8–12 min each/);
  const fr=guide('newyork','fr',{numItems:3,weight:320,oven:'home_oven_steel',extra:{pizzaDiameterCm:40}}).text;
- assert.match(fr,/environ 40 cm de diamètre pour une pizza new-yorkaise/);
+ assert.match(fr,/Environ 40 cm de diamètre pour une pizza new-yorkaise/);
  assert.match(fr,/Cuisez une pizza à la fois, environ 5 à 7 min chacune/);
  const imperial=guide('neapolitan','en',{numItems:4,weight:260,oven:'pizza_oven',units:'imperial',extra:{pizzaDiameterCm:30}}).text;
- assert.match(imperial,/about 12 in across/);
+ assert.match(imperial,/About 12 in across/);
  assert.doesNotMatch(imperial,/one pizza at a time/,'a wood-fired oven already bakes one at a time in 60–90 s');
  assert.doesNotMatch(guide('neapolitan','en',{numItems:1,weight:260,extra:{pizzaDiameterCm:30}}).text,/one pizza at a time/);
  // Pan styles keep their own bake steps.
@@ -165,7 +167,7 @@ test('one name per style, the picker’s, and guide wording details',()=>{
  // Maestro reads no photos (round 18, M1): one question box, no camera, no "Photo optional".
  // Round 27 (H3): each step ends with the quiet "Ask about this step" line; the question box opens from it.
  // Round 42 (1): the line is the step footer's "Ask" chip, named "Ask about this step".
- assert.match(guide('neapolitan','en',{numItems:4,weight:260}).html,/aria-label="Ask about this step"[^>]*>Ask</);
+ assert.match(guide('neapolitan','en',{numItems:4,weight:260}).html,/aria-label="Ask about this step"[^>]*>Ask about this step</);
  assert.doesNotMatch(bake,/Photo optional|Attach a photo|Question, photo/);
  const poolish=guide('neapolitan','en',{numItems:4,weight:260,extra:{prefermentType:'poolish'}}).text;
  assert.doesNotMatch(poolish,/\bpoolish \d/);

@@ -17,7 +17,7 @@ test('1: one row of quiet chips under the step (Why, Tips, Ask), one panel at a 
   // Round 84 (owner): no Why chip; its reasons are clauses of their lines.
   assert.doesNotMatch(guide, /label: fr \? 'Pourquoi' : 'Why'/);
   assert.match(guide, /label: fr \? 'Astuces' : 'Tips'/);
-  assert.match(guide, /label: fr \? 'Demander' : 'Ask', name: fr \? 'Poser une question sur cette étape' : 'Ask about this step'/);
+  assert.match(guide, /label: fr \? 'Poser une question' : 'Ask about this step', name: fr \? 'Poser une question sur cette étape' : 'Ask about this step'/); // Round 114: words, not a chip
   // Round 82: the counts may be the page's (one chip row for a page of several cards).
   assert.doesNotMatch(guide, /footerCounts\.why > 0 \?/);
   assert.match(guide, /footerCounts\.tips > 0 \?/);
@@ -65,7 +65,7 @@ test('4: Your plan carries its links as header chips; the weekday line is one sh
   // Round 64 (owner): the Recipe's plan is "Key times" / « Horaires clés ».
   assert.match(page, /\{fr\?'Horaires clés':'Key times'\}/);
   // Round 43: the Bake Line shows every row, so the "All steps" chip is gone.
-  assert.doesNotMatch(page, /\{fr\?'Toutes les étapes':'All steps'\}/);
+  // Round 114: "All steps" is the strip's own button on a step (`stepStrip`), not a chip of the Recipe's plan.
   assert.match(page, /fr\?'Changer les heures':'Change times'/);
   // Round 52 (4): the weekday question is gone (it asked about a busy time never switched on).
   assert.doesNotMatch(page, /Free then\? /);
@@ -101,7 +101,7 @@ test('7: Fine-tune opens on Hydration, Salt and Yeast; the rest from chips', () 
 test('8: the pantry group under the buy list and the names control in the header', () => {
   assert.match(shop, /`Vous les avez peut-être \(\$\{pantry\.length\}\)` : `You may have these \(\$\{pantry\.length\}\)`/);
   // Round 95 (owner: the country is what it sets): the control reads, "Ingredient names: Singapore" / « Noms des ingrédients : Singapour ».
-  assert.match(shop, /`Pays des courses\$\{NNBSP\}: \$\{currentLocationLabel\} ▾` : `Where you shop: \$\{currentLocationLabel\} ▾`/);
+  assert.match(shop, /`Pays des courses\$\{NNBSP\}: \$\{currentLocationLabel\}` : `Where you shop: \$\{currentLocationLabel\}`\}<Chevron/ /* round 114: a drawn arrow */);
   assert.doesNotMatch(shop, /you may have it|vous l’avez peut-être'/);
 });
 
@@ -129,6 +129,7 @@ test('11: a suggested bake found with a raised levain keeps that raise when chos
 test('home rows: the name may wrap to two lines beside its time; no arrow beside ⋯', () => {
   // Round 67 (13): two set lines, the bake and its quantity, then the next step and its time (each one line, never cut mid-time).
   // Round 94 (owner design): the card's first line is the time and the step, never cut; the name line shortens.
-  assert.match(page, /<span data-home-step style=\{\{display: 'block', fontSize: 16, fontWeight: 700\}\}>\{lead\(p\)\}<\/span>/);
+  // Round 114: the card's first line is the time, the second the step; the name line is its own.
+  assert.match(page, /data-home-time className=\{began \? 'bh-home-question' : 'bh-home-time'\}/);
   assert.doesNotMatch(page, /<span aria-hidden="true" style=\{\{flexShrink: 0, marginLeft: 'auto'\}\}>→<\/span><\/button>/);
 });

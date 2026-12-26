@@ -60,7 +60,7 @@ import { markJustTicked } from '../utils/calmMotion';
 import StepCta from './StepCta';
 import { stepPhoto } from '../utils/stepPhotos';
 import { MIX_ADD_ID } from '../lib/localJournal';
-import { directNeighbours, directStatus as directStatusOf, foldHost, foldStillDue as foldStillDueAt, nextOutstanding, buildPages, pageIndex, pageSteps, pageTitle, actionDoneLabel, foldDoneLabel, readyBeforeLead, isFridgeIn, type DirectStatus, type DirectStep, type DirectLine, type GuidePage, type PageItem } from '../utils/directGuide';
+import { directNeighbours, directStatus as directStatusOf, foldHost, foldStillDue as foldStillDueAt, buildPages, pageIndex, pageSteps, pageTitle, actionDoneLabel, foldDoneLabel, readyBeforeLead, isFridgeIn, type DirectStatus, type GuidePage, type PageItem } from '../utils/directGuide';
 import { Rail, Dot, Part, GUTTER } from './BakeLine';
 import { resolveArrival, nearestStep, type GuideArrival, type ArrivalOutcome } from '../utils/guideArrival';
 import { formatClock, roundToQuarter, usReader, ukReader, fahrenheitFirst, ukOvenText } from '../utils/units';
@@ -1492,7 +1492,6 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
     if (target === 'cooking') onNavigateToCooking?.(step); else onNavigateToPreparation?.(step);
   }
   /** Round 60 (a): Baking & serving, open on this step (Preparation's "Baking & serving →" while the oven is on). */
-  function goToCookingStep(step: number) { goToSectionStep(step); }
   function navigateGuideStep(step: number) {
     const targetPhase = stepRefs.current[step]?.dataset.guidePhase;
     // Round 81: a step of the other section opens that section on it (each step lives in one section).
@@ -2257,8 +2256,6 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
   const foldPageOf = (id: string) => guidePages.find(p => p.fold?.id === id)?.key ?? 0;
   const inList = (n: number) => { if (!phase) return false; const p = pageByKey.get(pageKeyOf(n)); return p ? p.phase === phase : stepRefs.current[n]?.dataset.guidePhase === phase; };
   // The page's subline slot ("All 8 steps, in order · "), filled here so the page does not re-render for the count.
-  const [countSlot, setCountSlot] = useState<Element | null>(null);
-  useEffect(() => { const el = document.querySelector('[data-prep-count-slot]'); if (el !== countSlot) setCountSlot(el); });
   // Round 70 (A/B): Preparation's line says which it is: a preview until the first step is due ("Preview · starts Thu
   // 7:45pm"), then the live guide and what it is on ("Live · Now: Fold 1"). The page's own range gives way to it.
   const countText = (() => {
@@ -2812,7 +2809,6 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
   if (breadProtocol?.method === 'unleavened') return <MaestroCtx.Provider value={maestroBase}><PrepLineCtx.Provider value={prepLineMap}><StepTimesCtx.Provider value={stepTimesCtx}><UnitsCtx.Provider value={u}><PlanHasFridgeCtx.Provider value={hasCold}><SimpleModeCtx.Provider value={!!simpleMode}><GuidePreviewCtx.Provider value={guidePreview}>
     <div style={{display:'flex',flexDirection:'column',gap:currentStep===0?4:16}}>
       {progressControl}
-      {active && phase === 'preparation' && countSlot && countText && createPortal(countText, countSlot)}
       {!progressTarget&&<button type="button" onClick={() => setCurrentStep(0)} style={{minHeight:44,padding:'8px 16px',border:`1px solid ${D.border}`,borderRadius:10,background:D.warm}}>{overviewLabel}</button>}
       <StepCard photo={stepPhoto('mix', photoFacts)} number={n()} {...sc(true)} icon={<IconMix />} title={t('stepTitles.mixDough')} time={displayedMixTime} duration={displayedMixDuration} overviewNote={mixingOverviewNote}>
         {serialMixNote}
@@ -2854,7 +2850,6 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
     <SimpleModeCtx.Provider value={!!simpleMode}><GuidePreviewCtx.Provider value={guidePreview}>
     <div style={{ display: 'flex', flexDirection: 'column', gap: currentStep === 0 ? '4px' : '16px' }}>
       {progressControl}
-      {active && phase === 'preparation' && countSlot && countText && createPortal(countText, countSlot)}
 
       {/* ── Header ──────────────────────────────────── */}
       <div style={{ marginBottom: '4px', display: currentStep === 0 && !phase ? undefined : 'none' }}>

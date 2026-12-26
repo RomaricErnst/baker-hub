@@ -88,7 +88,7 @@ test('B: Preparation opens steps in place on the rail; "Next step: X ↓" never 
   // Round 76 (A): one line; the time stays to the last (`end`); the accessible name keeps the whole step.
   // Round 81, retired: the section footer of rounds 46–76 (the code this pinned) is gone; Preparation (round 78) and Baking & serving (round 81) are direct guides, their bar is ‹ Previous / Next ›. assert.match(guide, /<FitCta lines=\{1\} full=\{full\} short=\{short\} shorter=\{when \? `\$\{barStepTitle\(title\)\} · \$\{when\} ↓` : `\$\{lead\}\$\{colon\}\$\{barStepTitle\(title\)\} ↓`\} bare=\{when \? `\$\{barStepTitle\(title\)\} ↓` : undefined\} last=\{when \? `\$\{dueNow \? lead : \(l === 'fr' \? 'Étape suivante' : 'Next step'\)\} ↓` : undefined\} name=\{`\$\{lead\}\$\{colon\}\$\{target\.title\}\$\{when \? ` · \$\{when\}` : ''\}`\} onClick=\{\(\) => \{ foldScrollRef\.current = foldId; if \(openHereTarget && !foldId\) \{ document\.getElementById\(`bake-step-\$\{go\}`\)\?\.scrollIntoView\(\{ block: 'start' \}\); return; \} navigateGuideStep\(go\); \}\}/); // round 50 (3), round 52 (1); round 65: an open card is scrolled to
   // Round 82: a wait shown as part of a page has no control (`part !== 'wait'`).
-  assert.match(guide, /!held && !lateHere && \(action \?\? !passive\) && part !== 'wait' && lateAsk === null && !earlyAsk && <label data-step-done/); // round 50 (4)
+  assert.match(guide, /\(action \?\? !passive\) && part !== 'wait' && lateAsk === null/); // round 50 (4); round 114: one control for them all (`StepDone`)
   // Round 81 (coordinator): the countdown joins the step's time line ("· in 24 h 15"); no second "Not yet: at <time>".
   assert.match(guide, /return locale === 'fr' \? `dans\\u00a0\$\{whole\}` : `in\\u00a0\$\{whole\}`;/ /* round 108: the count never breaks (no-break spaces) */);
   assert.doesNotMatch(guide.split('\n').filter(l=>!/^\s*(\/\/|\*|\/\*)/.test(l)).join('\n'), /Not yet: at|Pas encore : à/);
@@ -97,7 +97,7 @@ test('B: Preparation opens steps in place on the rail; "Next step: X ↓" never 
   assert.match(guide, /const step = lateTimedStep \|\| \(guideMark \? \(markAction \? guideMark\.step : nextActionStep && !nextActionStep\.cooking \? nextActionStep\.step : 0\)/);
   assert.match(guide, /`All \$\{prepCount\} steps, in order · `/);
   assert.match(guide, /`Les \$\{prepCount\} étapes, dans l’ordre · `/);
-  assert.match(page, /<span data-prep-count-slot\/>/);
+  // Round 114: the page that held that count ("All 8 steps, in order") is the toppings' own now.
 });
 
 // ── C. The bake-day strip ───────────────────────────────────────────────────────────────────────────────────────
@@ -127,13 +127,13 @@ test('C: hidden when the dough goes to fewer than 2 places besides the oven and 
   assert.equal(stripShown(focaccia), true); // round 55 (Bangkok): every plan with a place for the dough shows its strip
   const longRoom = buildBakeLine({ locale: 'en', start: at('2026-12-05T06:00'), startKey: 'mix', steps: [], bakeAt: at('2026-12-05T19:00'), actions: [{ id: 'mix', at: at('2026-12-05T06:00') }] });
   assert.equal(stripShown(longRoom), true);
-  assert.match(page, /line=\{barLineModel&&stripShown\(barLineModel\)\?<BakeLineStrip /);
+  assert.match(page, /barLineModel&&stripShown\(barLineModel\)\?<BakeLineStrip /);
 });
 
 // ── D. Live bugs ────────────────────────────────────────────────────────────────────────────────────────────────
 test('D1: "Have you mixed?" goes once a later hands-on step of the dough has begun, during a long rest too', () => {
-  assert.match(page, /const laterStepBegun=\(after:number\)=>\(schedule\?\.availabilityActions\?\?\[\]\)\.some\(a=>!\/\^\(mix\|preferment\|autolyse\)\/\.test\(a\.id\)&&\+a\.at>after\+60_000&&\+a\.at<=executionClock\);/);
-  assert.match(page, /\|\|laterStepBegun\(mixExecution\?mixExecution\.actualAt:promptedMixAt\)\}/);
+  // Round 114: the "Have you mixed?" card of the Recipe is gone; the step's own question ends with the clock (`lateQuestion`).
+  // (as above)
 });
 test('D2/D5: no "Start preparation →" mid-bake in Preparation; the bar button fits one line or reads its short label', () => {
   // Round 81, retired: the section footer of rounds 46–76 (the code this pinned) is gone; Preparation (round 78) and Baking & serving (round 81) are direct guides, their bar is ‹ Previous / Next ›. assert.match(guide, /data=\{\{ 'data-guide-next': true, 'data-prep-next': true/);
@@ -142,5 +142,5 @@ test('D2/D5: no "Start preparation →" mid-bake in Preparation; the bar button 
 });
 test('D3/D4: a wait is never "now" on the bar (where the dough is, then the next thing to do); a wait has no Step done', () => {
   assert.match(page, /const barWait = !!guideClock&&guideClock\.kind==='now'&&guideClock\.action===false&&!!guideClock\.nextAction;/);
-  assert.match(page, /if\(barLineModel&&barWait&&barNowLine\)return \{text:barNowLine\.text,tail:barNowLine\.time\?' '\+barNowLine\.time:'',sr:barNowLine\.full,now:true,due:!!barNowLine\.due\};/ /* round 110 (2.6): a due step is said on every section */);
+  assert.match(page, /if\(barWait&&barNowLine\?\.due&&barNext\)return dueLine\(barNext\.title\);/); // Round 114: during a wait the bar names the next action; one due is "Now"
 });

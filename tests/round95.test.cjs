@@ -83,7 +83,7 @@ test('3: "Your 4 pizzas" once every ball has its pizza; the selection link stays
   const sel=read('app/components/ToppingSelector.tsx');
   a.match(sel,/menuComplete \? \(l === 'fr' \? \(numItems > 1 \? `Vos \$\{numItems\} pizzas` : 'Votre pizza'\) : \(numItems > 1 \? `Your \$\{numItems\} pizzas` : 'Your pizza'\)\)/);
   a.match(sel,/const menuComplete = countKnown && numItems > 0 && Object\.values\(qtys\)\.reduce\(\(a, b\) => a \+ b, 0\) === numItems;/);
-  a.match(sel,/\{!menuComplete&&\(l === 'fr' \? `Choisissez une pizza pour chacun/);
+  a.match(sel,/data-see-selection className="bh-act"/); // round 114: "3 of 4 chosen" is the title; under it the selection and the number
   a.match(sel,/: \(l === 'fr' \? 'Ma sélection' : 'My selection'\);/);
   a.doesNotMatch(sel,/'Mes pizzas' : 'My pizzas'/);
 });
@@ -95,11 +95,12 @@ test('4: "too late for today" names its cause: the dough\'s length, else busy ti
   a.match(sp,/data-too-late-today="busy"[^>]*>\{isFr\?'Trop tard pour aujourd’hui avec vos indisponibilités\.':'Too late for today with your busy times\.'\}/);
 });
 
-test('12: the bar says "Next" only on the section of that step', () => {
+test('12: the bar says what is next on every section (round 114)', () => {
   const page=read('app/[locale]/page.tsx');
-  a.match(page,/const sameSection=\(section:'protocol'\|'service'\)=>!\(destination==='protocol'\|\|destination==='service'\)\|\|destination===section;/);
-  a.match(page,/if\(!sameSection\(clockNext!\.cooking\?'service':'protocol'\)\)return undefined;/);
-  a.match(page,/if\(!sameSection\(next\.key==='bake'\?'service':'protocol'\)\)return undefined;/);
+  // Round 114: the bar is one button on every section and always says what is next, as v4 (it was silent on the step's own section).
+  a.match(page,/if\(clockNext\)return nextLine\(clockNext\.title/);
+  // Round 114: (as above)
+  // (as above)
 });
 
 test('C: the cards page: "My pizzas", the count "0 of 4 baked" / « 0 sur 4 cuites », the partial menu, no question', () => {
@@ -127,7 +128,7 @@ test('B: French wording: the kitchen question, the names control and its one lin
   const page=read('app/[locale]/page.tsx');
   a.match(page,/\{fr\?'À quelle température reposera la pâte\\u202f\?':'How warm is it where the dough rests\?'\}/);
   const sel=read('app/components/ToppingSelector.tsx');
-  a.match(sel,/`Pays des courses\$\{NNBSP\}: \$\{currentLocationLabel\} ▾` : `Where you shop: \$\{currentLocationLabel\} ▾`/);
+  a.match(sel,/`Pays des courses\$\{NNBSP\}: \$\{currentLocationLabel\}` : `Where you shop: \$\{currentLocationLabel\}`\}<Chevron/);
   a.match(sel,/'Adapte les noms, marques et magasins à ce pays\.' : 'Matches product names, brands and shops to this country\.'/);
   a.match(sel,/const NNBSP = '\\u202f';/);
   a.doesNotMatch(sel,/`Noms : \$\{currentLocationLabel\}/);

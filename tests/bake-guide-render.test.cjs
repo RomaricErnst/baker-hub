@@ -83,7 +83,7 @@ test('preferment instructions use actual dose and planned location without final
  const html=renderToStaticMarkup(React.createElement(NextIntlClientProvider,{locale:'en',messages,timeZone:'UTC'},React.createElement(Guide,{schedule,recipe,prefermentType:pref,prefStartTime:new Date('2026-09-23T20:00Z'),mixerType:'spiral',styleKey:'neapolitan',kitchenTemp:28,numItems:4,oil:0,hydration:62,locale:'en'})));
  const section=html.split('aria-label="'+messages.bakeGuide.stepTitles[pref==='biga'?'makeBiga':'makePoolish'])[1];
  assert.ok(section,'preferment section is rendered');
- const prefHtml=section.split('</section>')[0];
+ const prefHtml=section.split('</section>')[0].replace(/<\/?strong[^>]*>/g,''); // Round 114: amounts and times are bold inside a line
  assert.ok(prefHtml.includes('0.2 g'));assert.match(prefHtml,/fresh yeast/i);
  // A biga out of the fridge is the cool-spot biga (round 8, D1).
  assert.ok(cold?/Refrigerate until /.test(prefHtml):pref==='biga'?/Let it ripen in a cool spot \(16–18 °C\) until /.test(prefHtml):prefHtml.includes('Leave at room temperature according to this plan.'));
@@ -96,7 +96,7 @@ test('short mixing duration reads to 5 minutes and hand instructions exclude mac
  schedule.mixingDurationH=.6;
  const html=renderToStaticMarkup(React.createElement(NextIntlClientProvider,{locale:'en',messages,timeZone:'UTC'},React.createElement(Guide,{schedule,mixerType:'hand',styleKey:'pain_campagne',kitchenTemp:22,numItems:1,oil:0,hydration:65,locale:'en'})));
  assert.match(html,/ · 35 min/);
- assert.match(html,/Cover and rest 30 min, until \d{1,2}:\d{2}(am|pm)\./,"the rest is stated with its clock time");
+ assert.match(html.replace(/<\/?strong[^>]*>/g,''),/Cover and rest 30 min, until \d{1,2}:\d{2}(am|pm)\./,"the rest is stated with its clock time");
  assert.match(html,/Knead by hand until smooth and stretchy/);
  assert.doesNotMatch(html,/using only your mixer’s permitted dough speeds/);
 });
@@ -210,7 +210,7 @@ test('guide shows planned times on the quarter grid and a quantity-aware shaping
  assert.ok(html.includes(utils.formatPlanTime(new Date('2026-09-24T08:07Z'),'en')),'mix time on the quarter grid');
  assert.ok(!html.includes(utils.formatTime(new Date('2026-09-24T08:07Z'),'en')),'no off-grid minute');
  assert.ok(html.includes(utils.formatPlanTime(starterEvents[0].time,'en')),'feed time on the quarter grid');
- assert.match(html,/45 min/);assert.match(html,/260 g each/);
+ assert.match(html,/45 min/);assert.match(html.replace(/<\/?strong[^>]*>/g,''),/260 g each/);
 });
 
 test('standard oven guide follows selected topping quantities and one rack position in both languages',()=>{
@@ -250,8 +250,11 @@ test('mixing flour rows exclude prefermented flour and conserve each batch',()=>
   const {displayWeight}=require('../app/utils/units.ts');
   const esc=t=>t.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
   // Batch 1's amount, as a single value (even batches) or the first column of the table.
-  assert.match(html,new RegExp(`<span>Primary flour</span>(<span[^>]*>)?<strong[^>]*>${esc(displayWeight(first,'metric','en'))}</strong>`),`${pref}, ${count}: primary added flour`);
-  assert.match(html,new RegExp(`<span>Second flour</span>(<span[^>]*>)?<strong[^>]*>${esc(displayWeight(portion-first,'metric','en'))}</strong>`),`${pref}, ${count}: second added flour`);
+  // Round 114: the step's amounts are the figure first, then its name (`Amounts`, data-step-amounts); a table keeps name, then figures.
+  const amount=(name,grams)=>{const v=displayWeight(grams,'metric','en').replace(/[\u00a0\u202f ]/g,' '),flat=html.replace(/[\u00a0\u202f]/g,' ').replace(/<[^>]+>/g,'|').replace(/\|+/g,'|').replace(/ ?\| ?/g,'|');
+   const e=esc(v).replace(' ','[ |]*');return new RegExp(`\\|${e}\\|${esc(name)}\\||\\|${esc(name)}\\|${e}\\|`).test(flat);};
+  assert.ok(amount('Primary flour',first),`${pref}, ${count}: primary added flour ${first}`);
+  assert.ok(amount('Second flour',portion-first),`${pref}, ${count}: second added flour`);
  }
 });
 
@@ -261,7 +264,7 @@ test('Simple gives the selected kneading method and one loaf needs no division',
   const recipe=utils.calculateRecipe('pain_campagne','dutch_oven',1,800,22,'normal',schedule,6,'instant','simple','stand');
   const html=renderToStaticMarkup(React.createElement(NextIntlClientProvider,{locale,messages:require('../messages/'+locale+'.json'),timeZone:'UTC'},React.createElement(Guide,{schedule,recipe,mixerType:'stand',styleKey:'pain_campagne',kitchenTemp:22,numItems:1,oil:0,hydration:70,locale,simpleMode:true})));
   // Round 60 (g): a stand mixer's speed and time are named; round 70 (2): the dough's cue first, then the plan's own minutes.
-  assert.ok(html.includes(locale==='fr'?'vitesse 2 sur un KitchenAid) jusqu’à une pâte lisse et souple, environ 7 min':'speed 2 on a KitchenAid) until smooth and stretchy, about 7 min'));
+  assert.ok(html.replace(/<\/?strong[^>]*>/g,'').includes(locale==='fr'?'vitesse 2 sur un KitchenAid) jusqu’à une pâte lisse et souple, environ 7 min':'speed 2 on a KitchenAid) until smooth and stretchy, about 7 min'));
   assert.doesNotMatch(html,/Divide into 1 equal pieces|Divisez en 1 pâtons|Remove balls|Sortez les boules du frigo/);
  }
 });

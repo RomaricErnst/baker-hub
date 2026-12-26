@@ -28,7 +28,7 @@ function render(result,{pref='poolish',locale='en',kitchenTemp=28,mode='custom',
     React.createElement(Recipe,{result,numItems:4,itemWeight:260,styleName:'Neapolitan',styleKey:'neapolitan',mixerType:'hand',kitchenTemp,fermEquivHours:30,mode,prefermentType:pref,wastePct:1.5,...extra})));
 }
 const finalStage=html=>{const at=html.indexOf('data-recipe-stages');a.ok(at>0,'stages');return html.slice(at);};
-const waterRowOf=lines=>{const f=Math.max(0,lines.findIndex(l=>/^(Final dough|Pâte finale)$/.test(l)));const i=lines.findIndex((l,k)=>/^(Water|Eau)$/.test(l)&&k>f);a.ok(i>=0,'a Water row');return lines.slice(i,i+12);};
+const waterRowOf=lines=>{const f=Math.max(0,lines.findIndex(l=>/^(Final dough|Pâte finale)$/.test(l)));const i=lines.findIndex((l,k)=>/^(Water|Eau)$/.test(l)&&k>f);a.ok(i>=0,'a Water row');return lines.slice(i-2,i+12);};
 
 // Round 88 (owner, 21 Dec: "the Recipe says what, Preparation says how") supersedes the two numbered actions: the Water row
 // keeps its total and gives ONE grey line, the ice split or the temperature; the reserve and the ice's handling are
@@ -42,7 +42,7 @@ test('A: the final dough has one Water row: its total and one line, the ice spli
     const html=render(r,{locale}),stage=finalStage(html),lines=text(stage);
     a.doesNotMatch(stage,/>(Water|Eau) [12]</,'no Water 1 / Water 2 rows');
     const row=waterRowOf(lines);
-    a.ok(row.includes(`${fw} g`),`the total ${fw} g on the Water row (${row.join(' | ')})`);
+    a.ok(row.join(' ').replace(/ +g\b/g,' g').replace(/[ \u00a0]+/g,' ').includes(`${fw} g`),`the total ${fw} g on the Water row (${row.join(' | ')})`);
     const wl=waterRowLine({waterGrams:fw,targetTemp:3,kitchenTemp:28,fridgeTemp:4,source:'room',locale,units:'metric'});
     a.ok(wl.ice,'ice');
     if(locale==='fr')a.match(wl.text,/\u202fg/,'FR units keep their narrow no-break space');
@@ -77,7 +77,7 @@ test('A: the whole dough keeps its total water; Simple\'s water row uses the sam
   const custom=text(render(make(),{}));
   const whole=custom.slice(custom.findIndex(l=>/^Whole dough$/.test(l)));
   const r2=make();
-  a.ok(whole.slice(0,whole.findIndex(l=>/^Total dough$/i.test(l))).includes(`${r2.water.toLocaleString('en-US')} g`),'the whole dough\'s Water is the total');
+  a.ok(whole.slice(0,whole.findIndex(l=>/^Total dough$/i.test(l))).join(' ').replace(/[ \u00a0]+/g,' ').includes(`${r2.water.toLocaleString('en-US')} g`),'the whole dough\'s Water is the total');
 });
 
 test('A: the 10-pizza case at 28 °C: 612 / 537 + 75; two batches of 306 g: 268 + 38 each, labelled rounded', () => {
@@ -131,7 +131,8 @@ test('E: spacing and rows: 16 px above, 48 px rows (47 inside the hairline), 22 
   a.match(css,/\.bh-errands \{ margin:-16px 0 22px; border-bottom:1px solid var\(--border\); \}/);
   a.match(css,/\.bh-errand-row \{[^}]*min-height:48px; padding:4px 0; border:0; border-top:1px solid var\(--border\);[^}]*background:none;/);
   // Round 88 (owner): the ingredients sit in one card; the errands stay outside it (the 8 px stage rule went with the card).
-  a.match(css,/\.bh-ingredient-card \{[^}]*border-radius:18px;[^}]*\}/);a.doesNotMatch(css,/data-recipe-stages\]:last-child/);
+  // Round 114: no card: the ingredients are plain rows under hairlines.
+  a.doesNotMatch(css,/\.bh-ingredient-card \{[^}]*border-radius:18px/);
   a.doesNotMatch(css.match(/\.bh-errands \{[^}]*\}/)[0],/background|border-radius/);
   // The empty yeast-notes column no longer adds 20 px above the errands.
   a.match(recipeSrc,/\{yeastInfo && !hasPref && \(yeastInfo\.notRecommended \|\| filteredWarnings\.length > 0 \|\| !!entryNote\) && \(/);

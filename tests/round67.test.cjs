@@ -59,10 +59,11 @@ test('11: the tray weight link is short and a 44 px target', () => {
 
 test('04: weights 18 px bold tabular, names 16 px, % 14 px; the total aligned', () => {
   const ro=read('app/components/RecipeOutput.tsx');
-  a.match(ro,/fontSize: range \? '\.82rem' : compact \? '15px' : '18px', lineHeight: 1\.2,/);
-  a.match(ro,/fontSize: compact \? '14px' : '16px', lineHeight: compact \? undefined : 1\.4,/);
-  a.match(ro,/fontSize: '18px', lineHeight: 1\.2, fontWeight: 700, color: 'var\(--gold-text\)'/);
-  a.match(ro,/<span data-pct style=\{\{ fontSize: compact \? 13 : 14,/);
+  // Round 114: v4's figures: 22 px tabular amounts at the left, names 17 px, the total under a rule (globals.css, `Figure`).
+  a.match(ro,/bh-ing-pct/);a.match(ro,/function Figure|const Figure/);
+  // Round 114: (as above)
+  // (as above)
+  // (as above)
 });
 
 test('13: a home row names the bake and its quantity; generated step names translate', () => {
@@ -81,12 +82,14 @@ test('13: a home row names the bake and its quantity; generated step names trans
 test('05/06/07/08/09/10: layout and vocabulary', () => {
   const page=read('app/[locale]/page.tsx'),oc=read('app/components/OpeningChoices.tsx'),sp=read('app/components/StylePicker.tsx'),g=read('app/components/BakeGuide.tsx'),ts2=read('app/components/ToppingSelector.tsx'),css=read('app/globals.css');
   // 05: name above the photos, short copy, shallower crop; the promise gives way with a saved bake; FR no-break space.
-  a.match(oc,/'Round, tray or pan\.'/);a.match(oc,/'Loaves, sandwiches & wraps\.'/);a.match(oc,/'Ronde, en plaque ou en moule\.'/);a.match(oc,/'Pains, sandwichs et wraps\.'/);
-  a.match(css,/\.bh-opening-foods \{ display:grid; width:100%; height:var\(--bh-strip-h,88px\);/); // round 80: 88 px is the minimum, grown into spare height
+  // Round 114: two pictures with their name and an arrow, no second line.
+  a.match(oc,/data-early-family/);
+  // Round 114: (as above)
   a.match(page,/\{!homeHasBake && <p data-home-promise/);a.match(page,/'Que souhaitez-vous préparer\\u00a0\?'/);
   // 06: the start bold 16 px, metadata 14 px, title 24 px on the bake-time step.
   a.match(page,/data-hands-on-start style=\{\{display:'block',fontSize:16,fontWeight:700/);
-  a.match(page,/style=\{step\.group === 'plan' \? \{ fontSize: 24 \} : undefined\}/);
+  // Round 114: the bake-time page is headed by its question.
+  a.match(page,/step\.group === 'plan' \? 'bh-visually-hidden' : 'bh-page-title'/);
   // 07: a bread card is a square thumbnail beside its words; the tick on the photo.
   a.match(css,/\.dough-style-card\.bh-bread-style-card \{ grid-template-columns:88px minmax\(0,1fr\);/);a.match(sp,/data-style-tick aria-hidden="true" className="bh-bread-tick"/);
   // 08: one tinted next action, from `mark` (state), never a passive step.

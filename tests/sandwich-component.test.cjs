@@ -43,15 +43,15 @@ test('controlled sandwich state supplies shopping, cooking and reversible servic
 });
 test('empty shopping never invents bread or filling purchases',()=>{
  const html=render({...createSandwichSnapshot('baguette'),tab:'shop'});
- assert.match(html,/>Shopping<\/h2>/);
- assert.doesNotMatch(html,/For the fillings|type="checkbox"/);
+ assert.match(html,/>Shopping list<\/h2>/);
+ assert.doesNotMatch(html,/For the fillings|role="checkbox"/);
 });
 test('plain bread shopping exposes real dough purchases without a sandwich selection',()=>{
  const html=render({...createSandwichSnapshot('baguette'),tab:'shop'},{breadIngredients:[{id:'flour',name:'Actual bread flour',grams:520}]});
  // Without fillings the list is the bread batch under one heading.
- assert.match(html,/Shopping list · 1 item/);
+ assert.match(html,/>Shopping list</);
  assert.match(html,/Actual bread flour/);assert.match(html,/520 g/);
- assert.equal((html.match(/type="checkbox"/g)||[]).length,1);
+ assert.equal((html.match(/role="checkbox"/g)||[]).length,1);
  assert.doesNotMatch(html,/For the fillings|Choose your sandwiches and quantities/);
 });
 

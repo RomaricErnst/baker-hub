@@ -49,7 +49,8 @@ test('gram changes invalidate affected shopping/preparation checks and fulfilled
   const old=d.sandwichPrepKey(r,r.steps[0].id,2);
   state={...state,shopTicks:{'ham:140':true,'butter:36':true},prepTicks:{[old]:true},completed:{[r.id]:2}};
   const next=d.updateSandwichRecipe(state,r.id,2,{ham:50});
-  a.equal(next.shopTicks['ham:140'],undefined);
+  // Round 114 (10): less ham than was ticked keeps the tick (it was dropped on any change); more would clear it.
+  a.equal(d.shopTicked(next.shopTicks,'ham',100),true);a.equal(d.shopTicked(state.shopTicks,'ham',141),false);
   a.equal(next.shopTicks['butter:36'],true);
   a.deepEqual(next.prepTicks,{});
   a.equal(next.completed[r.id],0);

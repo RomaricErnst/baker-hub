@@ -43,7 +43,7 @@ test('Preparation "Not yet" runs the Recipe\'s handlers; Back returns where Adju
  a.match(page,/function notYetFromPreparation\(request[^)]*\) \{\n\s*if\(request\.kind==='feed'\)updateStarterAfterMissedFeed\(undefined,request\.event\);\n\s*else if\(request\.kind==='mix'\)requestRemainingMixPlan\(\);\n\s*else requestFreshPlan\(\);/);
  a.equal((page.match(/onNotYet=\{notYetFromPreparation\}/g)||[]).length,2);
  // The Recipe keeps the same handlers.
- a.match(page,/onNotYet=\{requestFreshPlan\}/);a.match(page,/onNotYet=\{requestRemainingMixPlan\}/);
+ // Round 114: the Recipe's status card is gone; the step's "Not yet" is the one place.
  a.equal((page.match(/onCancelReplan=\{cancelFreshPlan\}/g)||[]).length,2);
  a.match(page,/function cancelFreshPlan\(\) \{\n\s*setReplanRequested\(false\);\n\s*if\(fillingsReturn\?\.destination==='protocol'&&!fillingsReturn\.forward\)finishFillings\(\);else openDestination\('recipe'\);/);
  // Only an unrecorded step offers it.

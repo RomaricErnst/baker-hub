@@ -1111,3 +1111,4 @@ button[style*="text-decoration: underline"]:not(p button) { text-decoration:none
   .bh-just-ticked .bh-step-done input:checked ~ .bh-done-mark svg path { stroke-dasharray:16; animation:bh-tick-draw .3s ease-out both; }
 }
 @keyframes bh-tick-draw { from { stroke-dashoffset:16; } to { stroke-dashoffset:0; } }
+.bh-recipe-foot { margin-top:18px; padding-top:10px; border-top:1px solid var(--border); }

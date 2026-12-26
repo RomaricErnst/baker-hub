@@ -115,34 +115,11 @@ test('A page of several actions is named by them; each action has its own named 
   a.deepEqual(D.foldDoneLabel(true,'21h15'),{todo:'Rabat fait',done:'Rabat fait à 21h15 · Annuler'});
 });
 
-test('The green line points inside a page: from the shaping, the fridge; once done, the next page',()=>{
-  const pages=D.buildPages(maya());
-  const order=pages.map(p=>p.key);
-  const title={1:'Pétrir la pâte',3:'Diviser et façonner',4:'Mettre les pâtons au réfrigérateur',5:'Sortir les pâtons',6:'Préchauffer le four',7:'Cuire les pizzas'};
-  const run=(readKey,now,done={},preview=false)=>{
-    const steps=new Map(pages.map(p=>{const f=p.fold;const first=p.actions[0];
-      return [p.key,f?{step:p.key,at:f.id==='fold-1'?at(21.25):at(21.75),title:f.id==='fold-1'?'Rabat 1':'Rabat 2',action:true,done:!!done[f.id]}
-        :{step:p.key,at:maya().find(i=>i.step===first).at,title:title[first],action:true,done:!!done[first]}];}));
-    const lines=k=>{const p=pages.find(x=>x.key===k);return p&&!p.fold?p.actions.slice(1).map(n=>({at:maya().find(i=>i.step===n).at,title:title[n],done:!!done[n]})):[];};
-    return D.nextOutstanding({read:readKey,order,steps,lines,after:preview?undefined:now,still:l=>now<l.at+15*60000});};
-  // The owner's pass case: at 22:35 the 22:45 action is still the line.
-  a.equal(run(3,at(22.58)).title,'Mettre les pâtons au réfrigérateur');
-  // Preview: the same (the page's second action).
-  a.equal(run(3,at(18.5),{},true).title,'Mettre les pâtons au réfrigérateur');
-  // Refrigeration recorded: tomorrow.
-  a.equal(run(3,at(22.8),{4:true}).title,'Sortir les pâtons');
-  // From the mix, the first fold page; from fold 2, the shaping.
-  a.equal(run(1,at(18.5),{},true).title,'Rabat 1');
-  a.equal(run(D.FOLD_PAGE_BASE+1,at(21.75)).title,'Diviser et façonner');
-  // Read from the previous page with the shaping done and the fridge not: the fridge (inside the page).
-  a.equal(run(D.FOLD_PAGE_BASE+1,at(21.8),{3:true}).title,'Mettre les pâtons au réfrigérateur');
-});
-
 test('Guide wiring: one card per step, the page opens its cards together; the bar, home and calendar keep the steps',()=>{
   const c=code(guide);
   a.match(c,/open: directOn \? readSteps\.includes\(s\) && shownInList/);
   a.match(c,/data-direct-part=\{direct && part \? part : undefined\}/);
-  a.match(c,/data-action-done=\{doneLabel \? title : undefined\}/);
+  a.match(c,/'data-action-done': doneLabel \? title : undefined/);
   // The clock's marks still read the steps (clockSteps), never the pages.
   a.match(c,/const clock = clockMark\(clockSteps\(\), now\)/ /* round 110 (2.2): the mark may stay on an unmixed dough */);
   // The preheat's hands-on part ends at its start.
@@ -177,6 +154,6 @@ test('3: one time for one fact: a tap within 15 minutes reads the plan time, in 
   a.match(code(guide),/return ticked !== undefined && Math\.abs\(ticked - planned\) > RECORDED_ON_PLAN_MS \? formatClock\(new Date\(ticked\), l\) : formatPlanClock\(new Date\(planned\), l\);/);
 });
 test('4 (b): "Back to" while a step is due, from any other page, before or after it; none during a wait',()=>{
-  a.match(code(guide),/directDue > 0 && key !== directDue && dueAt > 0 && duePageNow && <button type="button" data-direct-back-to-due/);
+  a.match(code(guide),/data-direct-back-to-due=\{String\(directDue\)\} onClick=\{\(\) => goDirect\(directDue\)\}/); // round 114: "‹ Back to now" under the title
   a.doesNotMatch(code(guide),/dayOrder\.indexOf\(directDue\) < dayOrder\.indexOf\(key\)/);
 });

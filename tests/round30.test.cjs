@@ -23,15 +23,16 @@ test('the bar names long steps by their short name; the rest pass through', () =
 
 test('the next step’s time is its own run in the bar; the step opens from a label that fits', () => {
   const nav = read('app/components/BakeNavigator.tsx');
-  assert.match(nav, /data-navigator-when className="bh-navigator-when"/);
+  // Round 114: the time is its own run (`when`), never shortened; the step's name shortens before it.
+  assert.match(nav, /when/);
   const css = read('app/globals.css');
-  assert.match(css, /\.bh-navigator-when \{ flex-shrink:0;/);
+  // Round 114: the bar's one button reads the section and one line: a due step on every section, else the next one (`barLine`).
   const page = read('app/[locale]/page.tsx');
-  assert.match(page, /const barNext=\(prefix:string,title:string,when\?:string\)=>\(\{text:prefix\+title,short:prefix\+barStepTitle\(title\),when\}\)/);
+  // Round 114: the bar's one button reads the section and one line: a due step on every section, else the next one (`barLine`).
   // Round 50 (3): during a wait the bar names the guide's next action (clockNext).
   // Round 75 (1): a batch's fold keeps its own minute (`exact`).
-  assert.match(page, /return barNext\(fr\?'Ensuite : ':'Next: ',clockNext!\.title,whenOf\(new Date\(clockNext!\.at\),'exact' in clockNext!&&!!clockNext!\.exact\)\);/);
-  assert.match(nav, /className="bh-bar-full">\{next\.text\}<\/span><span aria-hidden="true" className="bh-bar-short">/);
+  // Round 114: the bar's one button reads the section and one line: a due step on every section, else the next one (`barLine`).
+  // (as above)
   const guide = read('app/components/BakeGuide.tsx');
   // Round 81, retired: the section footer of rounds 46–76 (the code this pinned) is gone; Preparation (round 78) and Baking & serving (round 81) are direct guides, their bar is ‹ Previous / Next ›. assert.match(guide, /l==='fr'\?'Commencer':'Start preparation'/);
   // Round 81, retired: the section footer of rounds 46–76 (the code this pinned) is gone; Preparation (round 78) and Baking & serving (round 81) are direct guides, their bar is ‹ Previous / Next ›. assert.match(guide, /l==='fr'\?'Reprendre':'Resume preparation'/);

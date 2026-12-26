@@ -35,33 +35,6 @@ export function foldHost(steps: readonly { step: number; at: number; action?: bo
   return [...sorted].reverse().find(st => st.at <= at && !st.action)?.step ?? 0;
 }
 
-/** The green line: the next OUTSTANDING timed action counted from the step being read. First a timed line of that step
- *  not done and not past (`still`), which may be on this same step; once everything in it is done or past, the next
- *  steps' first timed action not done (an action step, or a wait's first fold not done), in the displayed order.
- *  `after` (owner, review-2 p. 3; a bake under way): a line whose time has come is the action at hand, not what is next,
- *  so only lines after it count ("Ensuite · 22h30 · Diviser et façonner" while the 21:45 fold is due). */
-export function nextOutstanding(o: {
-  read: number; order: readonly number[]; steps: ReadonlyMap<number, DirectStep>;
-  lines: (step: number) => readonly DirectLine[]; still: (line: DirectLine) => boolean; after?: number;
-}): DirectTimed | null {
-  const own = o.lines(o.read).filter(line => !line.done && o.still(line) && (o.after === undefined || line.at > o.after)).sort((a, b) => a.at - b.at)[0];
-  if (own) return { at: own.at, title: own.title, exact: !!own.exact };
-  for (const n of o.order.slice(o.order.indexOf(o.read) + 1)) {
-    const st = o.steps.get(n);
-    if (!st) continue;
-    if (st.action) {
-      if (!st.done && st.at) return { at: st.at, title: st.title, exact: !!st.exact };
-      // Round 82: a page of several actions whose first is done names its next action not done (the fridge after shaping).
-      const later = o.lines(n).filter(line => !line.done).sort((a, b) => a.at - b.at)[0];
-      if (later) return { at: later.at, title: later.title, exact: !!later.exact };
-      continue;
-    }
-    const fold = o.lines(n).filter(line => !line.done).sort((a, b) => a.at - b.at)[0];
-    if (fold) return { at: fold.at, title: fold.title, exact: !!fold.exact };
-  }
-  return null;
-}
-
 /** A fold is still to do until the next fold or hands-on step after it, or `lateMs` after its time (the bar's rule). Round
  *  113: not in the last quarter hour before that step (folding right before dividing tightens the dough: Home asked for
  *  "Fold 2" one minute before the shaping), its own first quarter hour aside. */

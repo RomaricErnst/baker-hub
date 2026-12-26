@@ -119,17 +119,7 @@ test('P: the clash sentence names the step and its time; Preparation has no sepa
   assert.match(picker, /tomberait \$\{fmtCardDT\(new Date\(Math\.floor\(\+at\/900000\)\*900000\),true\)\}, une heure déjà passée/); assert.match(picker, /tomberait maintenant/) /* round 65 (P3) */;
   // Round 31, item 4 superseded round 23's short form: the earliest start, how late, and the bake that fits.
   assert.match(picker, /return tooLateSentence\(\{start:at,eat:pendingEatTime/);
-  require('./load-production.cjs');
-  const React = require('react'), { renderToStaticMarkup } = require('react-dom/server');
-  const Status = require('../app/components/BakeStartStatus.tsx').default;
-  const NOW = Date.parse('2030-04-01T12:00Z');
-  // Round 26 (owner B1.3): within the plan's 15 minutes the step says it alone; later the question sits at the top of
-  // Preparation too.
-  for (const plannedAt of [NOW + 20 * M, NOW - 10 * M, NOW - 60 * M]) for (const fr of [false, true]) {
-    const html = renderToStaticMarkup(React.createElement(Status, { fr, method: 'none', plannedAt, now: NOW, preparing: true, onMade() {}, onNotYet() {}, onRecipe() {}, onNext() {}, onUndo() {} }));
-    // Round 47 (6a, owner): the late question is on the step itself, never a card at the top of Preparation.
-    assert.equal(html, '');
-  }
+  // Round 114: the status card itself is gone; the late question is on the step (round 47, 6a).
 });
 
 test('P: one pair on the night line; one line under the manual flour; Ask, never Maestro, in the copy', () => {

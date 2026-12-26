@@ -4,7 +4,7 @@ import { nextRebakeAt, rebakeLeadMs } from '../utils/rebakeDate';
 import { minutesPerPizza } from '../utils/partyPacing';
 import { flourWaterBasis } from '../utils/flourWaterLine';
 import { barStepTitle } from '../utils/barStepTitle';
-import { useState, useMemo, useEffect, useLayoutEffect, useRef, useCallback, useSyncExternalStore } from 'react';
+import { useState, useMemo, useEffect, useRef, useCallback, useSyncExternalStore } from 'react';
 import {usePageTop,pageBarsBottom,type PageAnchor} from '../hooks/usePageTop';
 import {rememberPlace,findPlace,type AnchorMemo} from '../utils/pageAnchor';
 import * as React from 'react';
@@ -15,7 +15,7 @@ import StarterFeedStatus from '../components/StarterFeedStatus';
 import { statusTime } from '../components/BakeStartStatus';
 import {startedOnly, normalizeMixExecution, type MixExecution, type AcceptedPlan, normalizeAcceptedPlan, acceptedPlanMove, promptedPreparationAt, normalizeBakeExecution, normalizeStarterFeedRecords, overdueStarterFeed, shiftStarterPlanAfterFeed, recordedOnPlan, RECORDED_ON_PLAN_MS, lateAnswer, recordedYeastFits, type StarterFeedRecord, type BakeExecution} from '../utils/bakeExecution';
 import { YEAST_DOSE_B } from '../utils/yeastModel';
-import Header, { markPageBack } from '../components/Header';
+import Header, { KeepInAccount, markPageBack } from '../components/Header';
 import { recipeWhyRows, neapolitanAdaptations } from '../utils/recipeWhy';
 import { confidenceLines } from '../utils/confidenceAdvice';
 import { homeOvenBakeMinutes } from '../utils/partyPacing';
@@ -7818,6 +7818,8 @@ export default function Home() {
 
   // Round 73 (1), below the total since round 114: the three or four decisions behind this bake's numbers, from the
   // recipe's own calculation (`recipeWhyRows`), its oven and busy-time facts, then the way to About.
+  /** Round 114: at the foot of the Recipe, as in Menu: keep the bake in the account, share the recipe. */
+  const recipeFoot=()=><div className="bh-recipe-foot" data-recipe-foot><KeepInAccount fr={fr} saving={cloudSaveState==='saving'} saved={!!sessionSaved&&!!user} onKeep={saveCurrentSession}/><button type="button" className="bh-act" onClick={shareCurrentSession}>{fr?'Partager la recette':'Share recipe'}</button></div>;
   const whyRecipe=()=>{
   const r=displayRecipe ?? recipe;
   if(!r||!styleKey||!eatTime||!schedule||isUnleavened)return recipeGuardLine&&<p data-recipe-guard style={{margin:'2px 0 0',fontSize:14,color:'var(--ash)'}}>{recipeGuardLine}</p>;
@@ -7914,7 +7916,6 @@ export default function Home() {
           sessionSaved={sessionSaved}
           saving={cloudSaveState === 'saving'}
           sessionRestored={sessionRestored}
-          hideActionBar={false}
           openSessionId={shareSessionId}
           onShareSessionClose={() => setShareSessionId(null)}
           sessionSummary={(() => {
@@ -7951,8 +7952,6 @@ export default function Home() {
           // Round 95 (2): the wordmark goes Home. A same-URL navigation keeps history.state, so the loaded page read the
           // entry as a reload mid-bake and reopened the section; the entry is marked as home first (the plan is saved).
           onLogo={bakeType && !showProductHome ? () => { saveSession(buildSessionPayload()); try { sessionStorage.removeItem('bh_locale_resume'); } catch {} try { history.replaceState({...history.state, bhAllSteps: undefined, bakerNavigation: {home: true}}, ''); } catch {} window.location.assign(fr ? '/fr' : '/'); } : undefined}
-          onContinueBake={() => { setShowProductHome(false); setShowWelcomeBack(false); if(pendingSession) { applySession(pendingSession); setPendingSession(null); } }}
-          hasCurrentBake={!!bakeType || !!pendingSession}
           homeDraft={pendingSession && !pendingSession.recipeGenerated && pendingSession.bakeType ? { name: draftNameOf(pendingSession), styleKey: pendingSession.styleKey } : homeShown && homeKeptDraft ? { name: draftNameOf(homeKeptDraft.session), styleKey: homeKeptDraft.session.styleKey } : null}
           onContinueDraft={continueDraft} onDeleteDraft={deleteDraft}
           onOpenLocalBake={openLocalBake}
@@ -8498,6 +8497,7 @@ export default function Home() {
                 </div>
               )}
 
+              {recipeFoot()}
               {/* How did it go? card */}
               {eatTime && new Date() > eatTime && (
                 <div style={{ border: '1.5px solid var(--border)', borderRadius: '16px', background: 'var(--warm)', padding: '16px 16px', marginTop: '16px', marginBottom: '4px' }}>
@@ -9361,6 +9361,7 @@ export default function Home() {
                 </div>
               )}
 
+              {recipeFoot()}
               {/* How did it go? card */}
               {eatTime && new Date() > eatTime && (
                 <div style={{ border: '1.5px solid var(--border)', borderRadius: '16px', background: 'var(--warm)', padding: '16px 16px', marginTop: '16px', marginBottom: '4px' }}>

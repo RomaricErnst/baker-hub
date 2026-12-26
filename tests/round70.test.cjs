@@ -109,7 +109,7 @@ test('A/B: Preparation is a preview until its first step is due; the Recipe\'s l
   a.match(g,/`Preview · starts \$\{start\}`/);a.match(g,/`Aperçu · début \$\{start\}`/);a.match(g,/const start = startDayClock\(/);
   a.match(g,/`Live · \$\{lead\}: \$\{target\.title\}/);a.match(g,/`En cours · \$\{lead\} : \$\{target\.title\}/);
   // Round 81, retired: the section footer of rounds 46–76 (the code this pinned) is gone; Preparation (round 78) and Baking & serving (round 81) are direct guides, their bar is ‹ Previous / Next ›. a.match(g,/'Next step ↓'/);a.match(g,/'Étape suivante ↓'/);
-  a.match(g,/!preview && !planPreview && !batchCompletion/,'no Step done in preview');
+  a.match(g,/!preview && !planPreview && !batchCompletion && \(!held \|\| !!direct\) && !lateHere && \(action \?\? !passive\) && part !== 'wait' && lateAsk === null && !earlyAsk && \(\(\) =>/); // round 114: one control, placed by the page
   a.match(g,/\{!guidePreview && <input type="checkbox" checked=\{done\} onChange=\{\(\) => toggleFold/,'no fold ticks in preview');
   a.match(page,/oneLineCta\(`\$\{\(fr\?'Préparation':'Preparation'\)\} →`\)/); // round 76: the Recipe's own button
   // (8) before the oven's time, Baking & serving previews; the take-out says its time.
@@ -132,7 +132,7 @@ test('10: shop amounts never under what the pizzas use; one pizza is singular; c
   a.equal(shopGrams(202.5),225);
   a.ok([12,57,99,140,260,980,1234].every(x=>shopGrams(x)>=x));
   const cov=read('app/components/pizzaParty/SelectionCoverage.tsx');
-  a.match(cov,/'Toppings for your pizza'/);a.match(cov,/'one dough ball'/);
+  a.match(cov,/pizza\$\{planned===1\?'':'s'\} chosen/);a.match(cov,/'one dough ball'/); // round 114: "3 of 4 pizzas chosen"
   const q=read('app/components/PrototypeQuantityPicker.tsx');
   a.match(q,/`\$\{countMax\} max per bake`/);a.match(q,/data-count-hint/);
   a.match(read('app/components/ToppingSelector.tsx'),/data-fix-over-pick/);
@@ -170,5 +170,5 @@ test('A (owner, 16 Dec 22:58): the preview\'s first step offers Start now, recor
   a.match(g,/previewStart: s === previewFirstStep/);
   // Step done stays hidden in a preview.
   // Round 82: a wait shown as part of a page has no control (`part !== 'wait'`).
-  a.match(g,/!preview && !planPreview && !batchCompletion && !held && !lateHere && \(action \?\? !passive\) && part !== 'wait' && lateAsk === null && !earlyAsk && <label data-step-done/);
+  a.match(g,/!preview && !planPreview && !batchCompletion && \(!held \|\| !!direct\) && !lateHere && \(action \?\? !passive\) && part !== 'wait' && lateAsk === null && !earlyAsk && \(\(\) =>/); // round 114: one control, placed by the page
 });
