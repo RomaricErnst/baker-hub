@@ -129,7 +129,8 @@ test.describe('round 29 (en-US)',()=>{
   await expect(page.locator('.bh-navigator-current')).toContainText('Shopping list');
   const shop=await page.locator('body').innerText();
   // Batch D (E2): on the list "table salt" is the row's name and the amount is "3 ⅛ tsp · 19 g" (it broke between 19 and g).
-  expect(shop).toMatch(/[\d ⅛¼⅜½⅝¾⅞]+\u00a0tsp · \d+\u00a0g\s*\n\s*Table salt/);
+  // Round 114: the row reads name first, its amount on the right.
+  expect(shop).toMatch(/Table salt\s*\n\s*[\d ⅛¼⅜½⅝¾⅞]+\u00a0tsp · \d+\u00a0g/);
   await page.locator('.bh-step-actions:visible, [data-companion-action]:visible').last().getByRole('button').last().tap();
   await expect(page.locator('.bh-navigator-current')).toContainText('Preparation');
   // Open the Start Dough step from the Preparation overview (not the bar's "Next: Start Dough").
