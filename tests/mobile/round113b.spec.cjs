@@ -53,8 +53,8 @@ for(const lang of ['en','fr']){
   await page.locator('.bh-batch-actions:visible [data-bh-forward]:visible').tap();
   const field=page.getByLabel(L('Bake date and time','Date et heure de cuisson'),{exact:true});
   await expect(field).toBeVisible({timeout:20000});
-  // A bake whose steps fall in the night, as Daniel's did at 17 °C.
-  for(let i=0;i<4;i++){await page.waitForTimeout(400);await field.fill('2027-01-20T19:00');await field.blur();await page.waitForTimeout(400);if((await field.inputValue())==='2027-01-20T19:00')break;}
+  // A bake whose preheat falls in the working day (round 120: at 17 °C the evening bake now has a plan, the rise overnight).
+  for(let i=0;i<4;i++){await page.waitForTimeout(400);await field.fill('2027-01-20T18:15');await field.blur();await page.waitForTimeout(400);if((await field.inputValue())==='2027-01-20T18:15')break;}
   await page.locator('[data-bh-forward]:visible').last().tap();
   await page.getByText(L('4–5 days ago',/^Il y a 4.5 jours$/)).filter({visible:true}).first().tap();
   await page.getByText(L('Active & healthy',/^Actif/)).filter({visible:true}).first().tap();

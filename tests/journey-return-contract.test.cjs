@@ -67,7 +67,7 @@ test('the first input edit after generation marks the recipe stale; mounting and
  assert.ok(effect,'Input comparison effect must exist');
  const callback=effect.arguments[0].getText(tree);
  const calls=[];
- const context={generatedRecipeInputKey:{current:null},previousRecipeInputKey:{current:'generated'},recipeInputKey:'generated',recipeGenerated:true,isRestoringRef:{current:false},setProtocolStale(value){calls.push(value);}};
+ const context={justMade:{current:false}/* round 120 C1 */,generatedRecipeInputKey:{current:null},previousRecipeInputKey:{current:'generated'},recipeInputKey:'generated',recipeGenerated:true,isRestoringRef:{current:false},setProtocolStale(value){calls.push(value);}};
  evaluate(`(${callback})();`,context);assert.deepEqual(calls,[]);
  context.recipeInputKey='first quantity edit';
  evaluate(`(${callback})();`,context);assert.deepEqual(calls,[true]);
@@ -127,7 +127,7 @@ test('failed schedule validation cannot clear stale state or return to executabl
 test('successful validation clears stale status and restores the captured edit origin',()=>{
  for(const destination of [null,'recipe','shopping','protocol','service']){
   const calls=[];
-  const context={setRemaining(){}/* round 113 */,numItems:4,recipeYeastTotal:()=>undefined,flourChosen:false,planSearchingRef:{current:false},canGenerate:true,styleKey:'neapolitan',scheduleCandidateValid:true,scheduleEditing:false,schedule:{},commercialPrefermentPlanReady:true,tab:'simple',recipe:{},yeastType:'instant',unsupportedEnrichedMethod:false,recipeGenerated:true,user:null,prefermentType:'none',generatedRecipeInputKey:{current:null},previousRecipeInputKey:{current:'old'},recipeInputKey:'updated',fillingsReturn:destination?{destination,view:'dough'}:null,
+  const context={justMade:{current:false}/* round 120 C1 */,setRemaining(){}/* round 113 */,numItems:4,recipeYeastTotal:()=>undefined,flourChosen:false,planSearchingRef:{current:false},canGenerate:true,styleKey:'neapolitan',scheduleCandidateValid:true,scheduleEditing:false,schedule:{},commercialPrefermentPlanReady:true,tab:'simple',recipe:{},yeastType:'instant',unsupportedEnrichedMethod:false,recipeGenerated:true,user:null,prefermentType:'none',generatedRecipeInputKey:{current:null},previousRecipeInputKey:{current:'old'},recipeInputKey:'updated',fillingsReturn:destination?{destination,view:'dough'}:null,
    startTime:new Date(0),plannedPreparationAt:0,eatTime:null,acceptedPlan:undefined,acceptedPlanMove:()=>null,setPlanMoved(){},setStarterRecoveryPending(){},acceptedAmountsRef:{current:null},setChangeBase(){},acceptedSnapRef:{current:null},nameHour:0,setNameHour(){},styleSwitchAnswered:{current:false},switchFromRef:{current:null},stayAfterUpdateRef:{current:null},resumeToNow:{current:false},openDestination(){},setAcceptedPlan(){},setSessionSaved(){},setSetupOverview(){},setReviewMode(){},setShowResults(){},setRecipeGenerated(value){calls.push(['generated',value]);},setProtocolStale(value){calls.push(['stale',value]);},setExecutionClash(){},finishFillings(){calls.push(['return',destination]);},setActiveTab(value){calls.push(['route',value]);},scrollToStepTop(){}};
   evaluate(fn('handleGenerate')+';handleGenerate();',context);
   assert.deepEqual(calls,[['generated',true],['stale',false],destination?['return',destination]:['route','plan']]);
