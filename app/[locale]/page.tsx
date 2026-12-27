@@ -4975,7 +4975,8 @@ export default function Home() {
       // Round 117 (W2): a recipe already made keeps the starter it was planned with, as it keeps its oven, flour and
       // preferment (adoptRecipeMethod): clearing it took the feeds off the plan for a baker who only looked at Customize.
       // The Starter step shows the answer and changes it; without a recipe that step still asks.
-      if (!recipeGenerated) {
+      if (recipeGenerated) confirmSetting('starterMature',String(starterMature));
+      else {
         setPlanningMode('last_fed');setKnownPeakTime(null);setLastFedTime(null);setLastFedAge(null);
         setStarterEvents([]);setStarterPlanResetKey(k=>k+1);
       }

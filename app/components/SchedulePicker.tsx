@@ -10650,6 +10650,11 @@ function FermentedSchedulePicker({ longBulk = false, onLongBulkChange, onPlanSea
         {afterBakeInput&&<div style={{marginTop:16}}>{afterBakeInput}</div>}
         {inputsOnly&&eatTimeSet&&!bakeInPast&&simpleRefreshNote}
         {/* A chosen yeast amount too slow for the time left: say why, and offer the way out. */}
+        {/* Round 117 (W3): "Already falling" → "Adjust the plan", the last feed done and the starter not yet in the dough: the
+            recipe's own plan still fits, said with the time it holds for. */}
+        {!inputsOnly&&eatTimeSet&&isSourdough&&recipeGenerated&&completedMixAt===undefined&&currentCandidateValid&&+pendingStart===+startTime&&eatTime!=null&&+pendingEatTime===+eatTime&&Date.now()<+pendingStart
+          &&displayStarterEvents.filter(e=>e.kind==='pre_mix').some(e=>+e.time<=Date.now())&&<p data-plan-still-fits className="bh-key-detail" role="status">
+          {isFr?`Votre planning tient toujours\u00a0: levain ${pendingStart.toDateString()===new Date().toDateString()?`à ${fmtCardHM(pendingStart,true)}`:fmtCardDT(pendingStart,true)}.`:`Your plan still fits: starter in ${pendingStart.toDateString()===new Date().toDateString()?`at ${fmtCardHM(pendingStart)}`:fmtCardDT(pendingStart,false)}.`}</p>}
         {!inputsOnly&&eatTimeSet&&!bakeInPast&&yeastTooSlow&&yeastTiming&&!chipsAlone&&<div className="bh-plan-notice" data-yeast-too-slow role="status" style={{margin:'8px 0 12px'}}>
           <p style={{margin:'0 0 10px',fontSize:15,lineHeight:1.5}}>{isFr
             ?`${String(enteredYeastShownPct??yeastPctOverride).replace('.',',')} % de levure demande environ ${formatDuration(Math.round(yeastTiming.center*4)/4,'fr')} : enfournez plus tard ou mettez plus de levure.`
