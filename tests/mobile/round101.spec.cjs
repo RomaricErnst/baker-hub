@@ -189,10 +189,13 @@ for(const [lang,locale] of LANGS) test.describe(lang,()=>{
     await page.waitForTimeout(2500);
     const accepted=(await journal(page))[0].session;
     expect(accepted.protocolStale).not.toBe(true);
-    // Edit choices › Customize, on to the Starter step, which is left unanswered.
+    // Edit choices › Customize, one change, not finished.
     await page.getByRole('button',{name:fr?'Modifier mes choix':'Edit choices',exact:true}).first().tap();
     await page.getByRole('button',{name:fr?/^Personnaliser( · | ma recette)/:/^Customize( · | my bake)/}).first().tap();
     await expect.poll(async()=>(await stored(page))?.tab,{timeout:15000}).toBe('custom');
+    // Round 117 (W2): opening Customize alone changes nothing; another way of kneading does.
+    await page.locator('.bh-step-actions:visible [data-bh-forward]:visible').first().tap();
+    await page.getByRole('button',{name:fr?/^Robot pâtissier/:/^Stand mixer/}).first().tap();
     // Preparation, from the "Your bake" bar: the stale card, no guide.
     await section(page,fr?/^Préparation/:/^Preparation/);
     await expect.poll(async()=>(await stored(page))?.protocolStale,{timeout:15000}).toBe(true);
@@ -201,7 +204,8 @@ for(const [lang,locale] of LANGS) test.describe(lang,()=>{
     const entry=(await journal(page))[0];
     expect(entry.session.protocolStale).not.toBe(true);
     expect(entry.session.startTime).toBe(accepted.startTime);
-    expect(entry.session.tab).toBe('simple');
+    // Round 117: Customize alone keeps the plan valid, so the entry may say Custom (as a yeast dough's does); the plan is the accepted one.
+    expect(entry.session.mixerType).toBe(accepted.mixerType);expect(entry.session.starterEvents).toEqual(accepted.starterEvents);
     // The phone reopened a little later: Home names the accepted plan's step and asks nothing.
     const later=await reopen(page,sunday+20*60000,lang);
     const card=later.locator('[data-home-primary]');
