@@ -41,8 +41,8 @@ for(const lang of ['en','fr']){
   const rows=page.locator('[data-live-bake]');await expect(rows).toHaveCount(2,{timeout:20000});
   const brown=page.locator('[data-home-primary]'),row=page.locator('[data-home-row="soon"]');
   const name=brown.locator('[data-home-name]');
-  await expect(name).toContainText(fr?/· 2\splaques · (première|seconde)$/:/· 2 trays · (first|second)$/);
-  await expect(brown).toHaveAttribute('aria-label',fr?/ · Mer\. 19h30 · Romaine sur plaque · 2\splaques · (première|seconde)$/:/ · Wed 7:30pm · Roman tray pizza · 2 trays · (first|second)$/);
+  await expect(name).toContainText(fr?/· 2\splaques · (première|seconde)$/:/· 2\strays · (first|second)$/);
+  await expect(brown).toHaveAttribute('aria-label',fr?/ · Mer\. 19h30 · Romaine sur plaque · 2\splaques · (première|seconde)$/:/ · Wed 7:30pm · Roman tray pizza · 2\strays · (first|second)$/);
   await expect(row).toHaveAttribute('aria-label',fr?/ · Mer\. 19h30 · Romaine sur plaque · (première|seconde)$/:/ · Wed 7:30pm · Roman tray pizza · (first|second)$/);
   expect((await name.evaluate(el=>el.getBoundingClientRect().height))).toBeLessThan(48); // round 114: the name with its quantity and order may take two lines, never cut
   expect([await brown.getAttribute('aria-label'),await row.getAttribute('aria-label')].map(t=>t.split(' · ').at(-1)).sort()).toEqual(fr?['première','seconde']:['first','second']);

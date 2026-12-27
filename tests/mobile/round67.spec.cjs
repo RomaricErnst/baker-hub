@@ -54,7 +54,7 @@ for(const lang of ['en','fr']){
   // Same step and time: either may lead; the card carries the quantity.
   expect(texts.join('\n')).toContain(fr?'Romaine sur plaque':'Roman tray pizza');
   expect(texts.join('\n')).toContain(fr?'Ma teglia du mercredi':'My Wednesday tray'); // the baker's own name, as typed
-  expect(await p2.locator('[data-home-primary] [data-home-name]').innerText()).toMatch(fr?/ · 2\splaques$/:/ · 2 trays$/);
+  expect(await p2.locator('[data-home-primary] [data-home-name]').innerText()).toMatch(fr?/ · 2\splaques$/:/ · 2\strays$/);
   for(const t of texts)expect(t).toMatch(fr?/\d+h\d\d|Maintenant/:/\d+:\d\d[ap]m|Now/);
   if(fr)for(const t of texts)expect(t).not.toMatch(/Mix and knead|Start Dough/);
   // Round 114: the card carries its step's photo, so with two bakes under way "Start a new bake" is a short scroll down.
