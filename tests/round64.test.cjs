@@ -74,7 +74,7 @@ test('the Recipe: Key times, no Bake Line, no row taps, one link to Preparation;
   // Back to Recipe returns to where Preparation was opened (round 76: the Recipe's button).
   a.match(page,/function openPreparationFromRecipe\(\)\{recipeScrollRef\.current=window\.scrollY;/);
   // Round 69 (01, 02): the return may be a number or an anchor (an element found again).
-  a.match(read('app/hooks/usePageTop.ts'),/const back=takeReturn\?\.\(pageKey\)\?\?0;/);
+  a.match(read('app/hooks/usePageTop.ts'),/const back=document\.querySelector\('\[data-stale-card\]'\)\?0:takeReturn\?\.\(pageKey\)\?\?0;/);
 });
 
 test('"Make Poolish" everywhere; no "Use this blend"', () => {

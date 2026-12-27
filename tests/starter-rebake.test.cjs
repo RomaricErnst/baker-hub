@@ -57,7 +57,7 @@ test('commercial yeast rebake retains settings and requires validation of its ne
  // A Customized bake (round 6): its bake time first. A Simple bake still opens on how much.
  assert.equal(state.setCustomBakeQuestion,true);assert.equal(state.openDestination,'batch');assert.equal(state.setBatchView,'kitchen');
  const simple=(await restore('instant',true,undefined,{tab:'simple'})).state;
- assert.equal(simple.openDestination,'batch');assert.equal(simple.setBatchView,'quantity');assert.equal(simple.setQuickRebake,undefined);
+ assert.equal(simple.openDestination,'batch');assert.equal(simple.setBatchView,'quantity');assert.equal(simple.setQuickRebake,false);
  // Round 35 (owner): a Simple bake again plans in instant at 6 °C (or the profile's fridge), whatever it was saved with.
  const fresh=(await restore('fresh',true,undefined,{tab:'simple',fridgeTemp:3})).state;
  assert.equal(fresh.setYeastType,'instant');assert.equal(fresh.setFridgeTemp,6);
