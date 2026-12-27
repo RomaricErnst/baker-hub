@@ -2155,6 +2155,7 @@ export default function Home() {
     setModeChosen(session.modeChosen);
     setAwaitingRecipeChoice(session.awaitingRecipeChoice ?? !session.modeChosen);
     setCustomBakeQuestion(session.customBakeQuestion === true);
+    setQuickRebake(session.quickRebake === true && !session.recipeGenerated);
 
     // Prefer what was stored; fall back to the end for older snapshots that
     // predate the field, because a generated recipe is itself proof that every
@@ -3325,7 +3326,7 @@ export default function Home() {
       startTime: startTime?.getTime() ?? null,
       eatTime: eatTime?.getTime() ?? null,
       blocks: blocks.map(b => ({ label: b.label, from: b.from.getTime(), to: b.to.getTime(), ...(b.coveredActions?.length?{coveredActions:b.coveredActions}:{}), ...(b.fridgeRemoval ? {fridgeRemoval:b.fridgeRemoval} : {}), ...(b.bakeFromFridge ? {bakeFromFridge:b.bakeFromFridge} : {}), ...(b.shortWarmup ? {shortWarmup:b.shortWarmup} : {}) })),
-      recipeGenerated, protocolStale, executionClash, activeTab, pizzaPartyTab, modeChosen, awaitingRecipeChoice, customBakeQuestion,
+      recipeGenerated, protocolStale, executionClash, activeTab, pizzaPartyTab, modeChosen, awaitingRecipeChoice, customBakeQuestion, quickRebake,
       acceptedStartTime: acceptedPlan?.startTime, acceptedPreparationAt: acceptedPlan?.preparationAt, acceptedEatTime: acceptedPlan?.bakeAt,
       ovenFrom: currentOvenUse()?.from, ovenTo: currentOvenUse()?.to,
       levainNeed: currentLevainNeed(),
@@ -6066,6 +6067,7 @@ export default function Home() {
     setModeChosen(snap.modeChosen);
     setAwaitingRecipeChoice(snap.awaitingRecipeChoice ?? !snap.modeChosen);
     setCustomBakeQuestion(snap.customBakeQuestion === true);
+    setQuickRebake(snap.quickRebake === true && !snap.recipeGenerated);
     // Sourdough starter state — snapshots saved after Jul 2026 include these
     setStarterState((snap.starterState ?? 'rt_fed') as 'rt_fed' | 'fridge_unfed' | 'fridge_fed');
     setStarterLocation((snap.starterLocation ?? 'rt') as 'rt' | 'fridge');

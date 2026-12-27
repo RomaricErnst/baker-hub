@@ -46,3 +46,22 @@ for(const lang of ['en','fr']){const fr=lang==='fr';
   await expect(card).not.toContainText(fr?/suivront/:/will follow/);
  });
 }
+
+test('Bake again of a Customized bake, left half-way: its draft goes on as the same Customized bake',async({page})=>{
+ test.setTimeout(120000);
+ const s=JSON.parse(fs.readFileSync(path.join(__dirname,'fixtures','r113-typed-yeast.json'),'utf8')),j=JSON.parse(s.bh_journal_v1);
+ j[0].session.bakedDone=true;j[0].rating=4;s.bh_journal_v1=JSON.stringify(j);delete s.bh_session_v1;delete s.bh_journal_current_v1;s.bh_pointers_v1='all';
+ await page.clock.install({time:new Date(j[0].session.eatTime+36*3600e3)});
+ await page.route('http://127.0.0.1:54321/**',r=>r.fulfill({status:401,contentType:'application/json',body:'{}'}));
+ await page.addInitScript(([s])=>{if(location.protocol==='about:'||sessionStorage.getItem('r117'))return;sessionStorage.setItem('r117','1');localStorage.clear();for(const [k,v] of Object.entries(s))localStorage.setItem(k,v);},[s]);
+ await page.goto('/');
+ await page.locator('[data-live-again]').first().tap();
+ await expect(page.locator('.bh-kitchen-slider:visible, input[type=range]:visible').first()).toBeVisible();
+ await page.waitForTimeout(1500);
+ await page.locator('[data-logo-home]').first().tap();
+ await page.locator('[data-home-more]').first().tap();
+ await page.getByRole('button',{name:/Draft/}).first().tap();
+ await page.locator('[data-bh-forward]:visible').first().tap();
+ await page.waitForTimeout(1500);
+ expect(await page.evaluate(()=>{const d=JSON.parse(localStorage.getItem('bh_session_v1')||'{}');return [d.tab,d.quickRebake];})).toEqual(['custom',true]);
+});
