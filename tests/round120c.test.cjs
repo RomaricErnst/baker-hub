@@ -1,6 +1,8 @@
 // Round 120 part C, 28 Dec 2026: three faults found by the bakers of round 119. CLAUDE.md, "Round 120, part C".
 const {test}=require('node:test'),a=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 require('./load-production.cjs');
+const Module=require('node:module'),resolve=Module._resolveFilename;
+Module._resolveFilename=function(request,...args){return resolve.call(this,request.startsWith('@/')?path.join(__dirname,'..',request.slice(2)):request,...args);};
 const read=f=>fs.readFileSync(path.join(__dirname,'..',f),'utf8');
 const D=require('../app/utils/durationEvidence.ts');
 const page=read('app/[locale]/page.tsx'),guide=read('app/components/BakeGuide.tsx');
