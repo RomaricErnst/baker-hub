@@ -54,3 +54,9 @@ test('7: late take-outs and overnight levain: what the pages say',()=>{
   a.match(guide,/at - out > RECORDED_ON_PLAN_MS && at < \+schedule\.bakeStart \? at : null/);
   a.match(read('app/components/SchedulePicker.tsx'),/levers\.pct!==null&&kitchenTemp>OVERNIGHT_RISE_MAX_C/);
 });
+
+test('8: baking paper is on the list where the tray bakes round pizzas; a US reader buys parchment paper',()=>{
+  const page=fs.readFileSync(path.join(__dirname,'..','app/[locale]/page.tsx'),'utf8');
+  a.match(page,/\(!ovenType \|\| ovenType === 'home_oven_standard'\) && styleKey !== 'pan' && styleKey !== 'roman'\) \{ const n/);
+  const {usEnglish}=require('../app/utils/units.ts');a.equal(usEnglish('Baking paper','en',true),'Parchment paper');a.equal(usEnglish('Baking paper','en',false),'Baking paper');
+});

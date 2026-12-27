@@ -2781,15 +2781,19 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
     // Round 120 (C2): the flour and water resting, the starter (or yeast) and salt come next, as the bar and Home say, not the fold.
     if (mixAdd && !mixAdding && !guidePreview && pageActions(readStep).includes(mixAdd.step)) return <>{undo}{back}<div ref={setDoneHost} className="bh-done-host"/>
       <StepCta step data={{ 'data-step-mix-add': '' }} name={mixAdd.title} line={onDay(mixAdd.at, Date.now())} brown={false} label={`${fr ? 'Étape suivante' : 'Next step'}${colon}${mixAdd.title}, ${formatPlanTime(new Date(mixAdd.at), l)}`} onClick={() => { goDirect(readStep); setAddOpen(true); }}/></>;
-    const nextPage = next || (phase === 'preparation' ? dayOrder[dayOrder.indexOf(readStep) + 1] ?? 0 : 0);
+    let nextPage = next || (phase === 'preparation' ? dayOrder[dayOrder.indexOf(readStep) + 1] ?? 0 : 0);
+    // Round 121 (p1: the mix answered hours late, the button said "Fold 1 · Now" under a bar saying "Fold 2" or "Shape"): when
+    // the page due now is further on, and what lies between are folds already past, the button goes there.
+    const between = directDue && nextPage ? dayOrder.slice(dayOrder.indexOf(readStep) + 1, dayOrder.indexOf(directDue)) : [];
+    if (!guidePreview && nextPage && directDue && directDue !== nextPage && between.length && pageDone(readStep) && between.every(k => !!foldOfPage(k) && !pageDone(k) && pageAt(k) < Date.now())) nextPage = directDue;
     if (nextPage) { const at = pageAt(nextPage), exact = !!foldOfPage(nextPage) && batchTimes, asked = pageActions(readStep).some(n => !stepIsDone(n) && !!timeOfStep(n) && dueNowAt(timeOfStep(n))),
       // A step still asking about itself leads: the one after it is never the brown one.
       dueNext = !guidePreview && !asked && !!at && dueNowAt(at, exact) && !pageDone(nextPage);
       const elsewhere = otherBakeDue && !duePageNow && !dueNext && (!directDue || dayOrder.indexOf(readStep) <= dayOrder.indexOf(directDue)) ? otherBakeDue : null;
       return <>{undo}{back}<div ref={setDoneHost} className="bh-done-host"/>{elsewhere
         ? <StepCta data={{ 'data-other-bake': '' }} name={elsewhere.name} line={elsewhere.line} brown label={`${elsewhere.name} · ${elsewhere.line}`} onClick={elsewhere.onOpen}/>
-        : <StepCta step data={next ? { 'data-step-next': String(next) } : { 'data-direct-oven': '' }} name={barStepTitle(pageActions(nextPage).length > 1 ? titleOfStep(pageActions(nextPage)[0]) : pageTitleOf(nextPage))} line={dueNext ? (fr ? 'Maintenant' : 'Now') : at ? onDay(at, Date.now(), exact) : undefined} brown={guidePreview || dueNext}
-          label={`${fr ? 'Étape suivante' : 'Next step'}${colon}${named(nextPage)}`} onClick={() => next ? goDirect(next) : goToSectionStep(nextPage)}/>}</>; }
+        : <StepCta step data={next ? { 'data-step-next': String(nextPage) } : { 'data-direct-oven': '' }} name={barStepTitle(pageActions(nextPage).length > 1 ? titleOfStep(pageActions(nextPage)[0]) : pageTitleOf(nextPage))} line={dueNext ? (fr ? 'Maintenant' : 'Now') : at ? onDay(at, Date.now(), exact) : undefined} brown={guidePreview || dueNext}
+          label={`${fr ? 'Étape suivante' : 'Next step'}${colon}${named(nextPage)}`} onClick={() => next ? goDirect(nextPage) : goToSectionStep(nextPage)}/>}</>; }
     // Baking & serving's last page: what the section's end does (round 60/61): the rating once every step is done, else
     // the pizzas' bake order ("Which pizza goes in next?") for a party with pizzas chosen, else nothing.
     if ((cookingAllDone || pizzaBakePassed && !bakeOrderOnBar) && onRate) { const rate = oneLineCta(fr ? 'Noter cette fournée' : 'Rate this bake');
