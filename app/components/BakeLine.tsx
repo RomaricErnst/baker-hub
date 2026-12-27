@@ -10,6 +10,7 @@
 //  - BakeLineBar: the bake-day bar's line, with Now and tappable dots that open their step.
 // Owner guardrails: no curve, no axis, no dragging, durations in words, no step count on a busy band, no red.
 import { Tick } from './Chevron';
+import { formatSpell } from '../utils/duration';
 import React, { useEffect, useRef, useState, type ReactNode } from 'react';
 import { horizontalLine, type BakeLineModel, type LineRow, type LinePart, type LineSpellKind } from '../utils/bakeLine';
 import { formatClock, enDateTag } from '../utils/units';
@@ -314,6 +315,7 @@ function durationWords(ms: number, locale: string): string {
   // Round 108 ("Bulk 1 h 46", « Pointage 1 h 54 » after a start recorded off the quarter, beside quarter-hour times
   // everywhere else): a spell of a quarter hour or more reads on the quarter.
   if (ms >= 15 * 60000) ms = Math.round(ms / 900000) * 900000;
+  if (ms >= 10 * 3600000) return formatSpell(ms / 3600000, locale).replace(' ', '\u00a0'); // round 118: "19¼ h", never like a clock
   const h = Math.floor(ms / 3600000), m = Math.round((ms % 3600000) / 60000);
   const nb = ' ';
   if (!h) return `${m}${nb}min`;
