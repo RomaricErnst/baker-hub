@@ -2484,6 +2484,8 @@ function FermentedSchedulePicker({ longBulk = false, onLongBulkChange, onPlanSea
   const bulkShareFloorRef = useRef<number | null>(null);
   // Round 120: the search takes only a rise that spans the night (overnightRise), for the plan with less levain.
   const overnightRiseRef = useRef(false);
+  /** The bake and feed ratio of the overnight plan just found where nothing else fits: its search runs again at that ratio. */
+  const overnightAtRef = useRef('');
   const overnightRiseOn = () => overnightRiseRef.current || probeBulkFactorRef.current === null && longBulk && autoStarterPct != null && autoStarterPct < referenceStarterPct(kitchenTemp);
   // Round 53: the same-day room plan of a levain dough in a hot kitchen (sameDayLevainWindowH), searched only in the
   // requested bake's last pass and the suggestions' last lever (sameDayRef). A plan already at a mix that close to the
@@ -8915,9 +8917,10 @@ function FermentedSchedulePicker({ longBulk = false, onLongBulkChange, onPlanSea
       }
       // Round 120: still no plan, at the feed ratio the search settled on (another one is applied and searched again first):
       // the whole rise overnight, with less levain.
-      if(!foundValid&&(checked?.probe.result?.recommendedNextFeedRatio??nextFeedRatio)===nextFeedRatio&&canRaiseStarterPct&&!holdStarterPct&&planningMode==='last_fed'&&Object.keys(overrides).length===0&&completedMixAt===undefined&&!execution&&!keptStarterPlan&&!replanRequested){
+      if(!foundValid&&((checked?.probe.result?.recommendedNextFeedRatio??nextFeedRatio)===nextFeedRatio||overnightAtRef.current===`${+pendingEatTime}/${nextFeedRatio}`)&&canRaiseStarterPct&&!holdStarterPct&&planningMode==='last_fed'&&Object.keys(overrides).length===0&&completedMixAt===undefined&&!execution&&!keptStarterPlan&&!replanRequested){
         const night=yield* coolBulkPreferenceG(null,1,null,candidateBlocks,{mix:null,feed:null,refresh:null},false,pendingEatTime,mayRaise);
-        if(night){checked=night.checked;raisedPct=night.pct;longNow=night.long;foundValid=true;unkept=null;}
+        if(night){checked=night.checked;raisedPct=night.pct;longNow=night.long;foundValid=true;unkept=null;
+          overnightAtRef.current=`${+pendingEatTime}/${night.checked.probe.result?.recommendedNextFeedRatio??nextFeedRatio}`;}
       }
       // Always said with the plan (the longer bulk too): a replan running from an earlier render cannot tell what the page holds now.
       if(!(holdStarterPct&&raisedPct===null))onAutoStarterPctChange?.(raisedPct);

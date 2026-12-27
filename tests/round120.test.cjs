@@ -53,7 +53,7 @@ test('B: only where the plan cuts its own rise short or none fits; the baker\'s 
   const i=picker.indexOf('function* coolBulkPreferenceG('),body=picker.slice(i,picker.indexOf('/** Round 66 (T2, one jar): a plan whose levain',i));
   a.match(body,/if\(mayRaise&&bakeType==='bread'&&planningMode==='last_fed'&&\(!found\|\|warmBulkShare\(found\.validation\.schedule!,mainFactor\)<wholeRise\(mainFactor\)\)\)/);
   a.ok(body.indexOf('attempt(long,')<body.indexOf('overnightStarterPcts(')&&body.indexOf('overnightStarterPcts(')<body.indexOf('attempt(base,share)'));
-  a.match(picker,/if\(!foundValid&&[^\n]*===nextFeedRatio&&canRaiseStarterPct&&!holdStarterPct&&/);
+  a.match(picker,/if\(!foundValid&&[^\n]*===nextFeedRatio\|\|[^\n]*&&canRaiseStarterPct&&!holdStarterPct&&/);
   a.match(page,/starterPctOverride === undefined\b[^;]*autoStarterPct < referenceStarterPct\(kitchenTemp\)/);
 });
 
