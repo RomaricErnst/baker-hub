@@ -101,7 +101,12 @@ export interface StarterFeedRecord {
   flour?:number;
   /** Round 53: a feed done at another time that moved nothing else: the mix it kept, said once on the step. */
   mixKept?:number;
+  /** Round 120 (A1): the starter plan as it was before a feed done at another time re-timed it, so Undo gives it back. */
+  before?:Record<string,unknown>;
 }
+/** The session fields a feed done at another time may change (`updateStarterAfterMissedFeed`). */
+export const FEED_PLAN_FIELDS=['startTime','starterEvents','timingOverrides','lastFedTime','lastFedAge','lastFeedRatio','planningMode','knownPeakTime','hasNotFedYet','starterLocation','starterState','simpleStarterAnswer',
+  'fridgeOutTime','feed2Time','usingPeak2','starterFridgeInTime','starterTimingValid','starterRecoveryPending','protocolStale','executionClash','acceptedStartTime','acceptedPreparationAt','acceptedEatTime','eatTime'] as const;
 export function normalizeStarterFeedRecords(value:unknown):StarterFeedRecord[] {
   if(!Array.isArray(value))return [];
   return value.filter((v):v is StarterFeedRecord=>!!v&&['refresh','intermediate_refresh','pre_mix'].includes(v.kind)
