@@ -31,9 +31,9 @@ test('"Plan updated" names a mix the baker timed by the time they gave, to the m
  const grid=P.planChanges(before,after,'en').map(c=>c.text);
  assert.equal(grid[0],'Start Dough Sat 9:00am (was 8:00am)'); // without a stated time: the grid, as before
  const stated=P.planChanges(before,{...after,statedMix:{from:start,to:end}},'en').map(c=>c.text);
- assert.equal(stated[0],'Start Dough Sat 9:35am (was 8:00am)');
+ assert.equal(stated[0],'Dough mixed Sat 9:35am'); // round 121: a finish is called one
  assert.equal(stated[1],grid[1]); // every other step keeps the grid
- assert.match(P.planChanges(before,{...after,statedMix:{from:start,to:end}},'fr')[0].text,/9h35 \(au lieu de 8h00\)$/);
+ assert.match(P.planChanges(before,{...after,statedMix:{from:start,to:end}},'fr')[0].text,/^Pâte pétrie .*9h35$/);
  assert.match(page,/rec\?\.stated&&!rec\.started\?\{statedMix:\{from:rec\.actualAt,to:rec\.actualAt\+Math\.round\(\(schedule\.mixingDurationH\?\?0\)\*3600000\)\}\}/);
 });
 

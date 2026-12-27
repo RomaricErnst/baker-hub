@@ -147,7 +147,7 @@ for(const lang of ['en','fr']){
    await toSection(page,L(/^Preparation/,/^Préparation/));
    await reopenAt(page,s.startTime+25*60000,fr);
    const q=page.locator('[data-late-question]');
-   await expect(q).toContainText(L('Have you mixed the dough?','Avez-vous pétri la pâte ?'));
+   await expect(q).toContainText(L('Have you started the dough?',/Avez-vous commencé la pâte.\?/));
    await expect(q.locator('[data-late-planned]')).toBeVisible();
    await expect(page.locator('.bh-start-status')).toHaveCount(0);
    await expect(page.locator('[data-step-done]:visible')).toHaveCount(0);

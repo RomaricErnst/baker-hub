@@ -127,7 +127,7 @@ for(const lang of ['en','fr']){
   // The same bake as a direct dough: Start Dough Mon 7:00am, missed, clock Mon 7:20am (late, before its next step).
   await install(page,journal(reviewer({prefermentType:'none',prefOffsetH:0,acceptedPreparationAt:MIX})),SGT('2026-12-21T07:20'));
   await home(page,lang);await resume(page,lang);
-  await expect(page.locator('[data-late-question]').filter({visible:true})).toContainText(L('Have you mixed the dough?','Avez-vous pétri la pâte'),{timeout:20000});
+  await expect(page.locator('[data-late-question]').filter({visible:true})).toContainText(L('Have you started the dough?','Avez-vous commencé la pâte'),{timeout:20000});
   const before=planOf(await stored(page));
   const notYet=await notYetLine(page);
   await shot(page,`after-preparation-mix-${lang}`);

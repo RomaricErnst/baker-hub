@@ -60,3 +60,10 @@ test('8: baking paper is on the list where the tray bakes round pizzas; a US rea
   a.match(page,/\(!ovenType \|\| ovenType === 'home_oven_standard'\) && styleKey !== 'pan' && styleKey !== 'roman'\) \{ const n/);
   const {usEnglish}=require('../app/utils/units.ts');a.equal(usEnglish('Baking paper','en',true),'Parchment paper');a.equal(usEnglish('Baking paper','en',false),'Baking paper');
 });
+
+test('9: the list holds the ice of the water line and the peel\'s semolina; Home counts what is baked',()=>{
+  const page=fs.readFileSync(path.join(__dirname,'..','app/[locale]/page.tsx'),'utf8');
+  a.match(page,/if \(iceG > 0\) items\.push\(\{ tickKey: 'dough_ice'/);a.match(page,/\{id:'ice', name:fr\?'Glaçons':'Ice cubes', grams:doughIceG\(cr\)\}/);
+  a.match(page,/ovenType === 'home_oven_steel' \|\| ovenType === 'pizza_oven'\) && styleKey !== 'pan'/);
+  a.match(page,/if \(baked > 0 && baked < of && row\.entry\.eatTime != null && row\.entry\.eatTime <= now\) count = bakedCountLabel/);
+});

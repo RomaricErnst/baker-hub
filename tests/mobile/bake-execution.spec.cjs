@@ -97,7 +97,7 @@ test('short lead: Not yet keeps the biga and names the new bake time; nothing ch
 for(const locale of ['en','fr'])test(`${locale}: mixing is one completed action; reload preserves it; an unanswered question stays until it is answered`,async({page})=>{
  const fr=locale==='fr',original=await seed(page,{locale,method:'none',extra:{startTime:NOW-30*60000}});
  const status=page.locator('section[data-direct-step]:visible');
- const question=fr?'Avez-vous pétri la pâte\u00a0?':'Have you mixed the dough?';
+ const question=fr?'Avez-vous commencé la pâte\u00a0?':'Have you started the dough?'; // round 121: 30 min in, the mix's own time still runs
  await expect(status.getByText(question,{exact:true})).toBeVisible();
  await status.locator('[data-late-planned]').tap();
  await expect.poll(async()=>(await stored(page)).execution?.actualAt).toBe(original.startTime);
@@ -137,7 +137,7 @@ test('post-preferment overdue mixing is confirmed once without changing the made
  await page.reload();
  const resume=page.locator(HOME_RESUME).first();if(await resume.isVisible())await resume.tap();
  // While the mix is still the clock's step (18 Nov 2026 retention round 3: once a later step is, the question goes).
- await expect(status.getByText('Have you mixed the dough?',{exact:true})).toBeVisible();
+ await expect(status.getByText('Have you started the dough?',{exact:true})).toBeVisible();
  await status.locator('[data-late-planned]').tap();
  await expect.poll(async()=>(await stored(page)).mixExecution?.actualAt).toBe(before.startTime);
  const mixed=(await stored(page)).mixExecution;

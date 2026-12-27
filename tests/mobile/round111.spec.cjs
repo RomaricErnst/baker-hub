@@ -61,7 +61,7 @@ for(const lang of ['en','fr']){
   await expect(late).toHaveCount(1,{timeout:20000});
   await late.locator('[data-late-now]').tap();
   await expect(page.locator('section[data-direct-step]:visible [data-done-one-time]')).toHaveText(L(/Done at 10:37pm$/,/Terminé à 22h37$/),{timeout:20000});
-  await expect(page.getByText(L(/Plan updated: Start Dough (Thu )?10:37pm \(was 8:00pm\)/,/Plan mis à jour : Pétrir la pâte (jeu\. )?22h37 \(au lieu de 20h00\)/)).first()).toBeVisible({timeout:20000});
+  await expect(page.getByText(L(/Plan updated: Dough mixed (Thu )?10:37pm/,/Plan mis à jour : Pâte pétrie (jeu\. )?22h37/)).first()).toBeVisible({timeout:20000});
   await expect(bar).not.toContainText(L('Now: Start Dough',/Maintenant\s: Pétrir/));
   await noOverflow(page);
   await shot(page,`111-answered-plan-updated-${lang}`);

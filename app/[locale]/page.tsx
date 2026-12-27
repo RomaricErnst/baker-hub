@@ -126,6 +126,9 @@ import { waitingBalls, ballsRestAt, ballsRestKey, ballsRestTitle, BALLS_REST_ID 
 import { type AcceptedEntry, acceptedEntryKey, normalizeAcceptedEntry, resolveEntryShape, sameShape } from '../utils/acceptedEntry';
 import { checkYeastEntry, entryPlan, entryTiming, type EntryPlan, entryPlanShape, entryPlanSearch, isNightBlock, nearestFittingShownPct, bakerHours, bakerPct, parseDecimal, formatDecimal, normalizeEntryNightKept, nightFreeShownPct, uncovered, type YeastEntryCheck, type YeastEntryInput, type PrefermentPlanOption } from '../utils/yeastEntry';
 import { starterActionLabelFor, starterBuild } from '../utils/starterBuild';
+import { levainSplit } from '../utils/recipeStages';
+import { bakedCountLabel } from '../utils/bakeCards';
+import { waterSplit } from '../components/WaterPreparation';
 import { type UnitSystem, cToDisplay, displayTemp, inputTempToC, tempUnit, formatClock, formatPlanClock, browserLanguage, clockRange, roundToQuarter, formatBakeDateTime, dayMonth, displayWeight, formatPercent, defaultUnits, enDateTag, gramsShown, setGramsShown, unitText, usEnglish, shoppingPlace, tempC } from '../utils/units';
 import { localIngredientName, flourKindFor, yeastItemFor } from '../lib/countryIngredients';
 import { formatCountdown, formatDuration } from '../utils/duration';
@@ -3095,6 +3098,11 @@ export default function Home() {
   // re-read it when it changes.
   const [shopPlace, setShopPlace] = useState('international');
   useEffect(() => { const sync = () => setShopPlace(shoppingPlace()); sync(); window.addEventListener('bh-shopping-location', sync); return () => window.removeEventListener('bh-shopping-location', sync); }, []);
+  // Round 121 (p6, twice: 60 g of ice in the water line, none on the list): the ice the water line asks for.
+  const doughIceG = (cr: typeof recipe): number => { if (!cr || cr.waterTemp == null) return 0;
+    const grams = cr.preferment?.finalWater ?? (cr.sourdough ? cr.water - levainSplit(cr.sourdough.starterGramsMid).water : cr.water);
+    return Math.round(waterSplit({ waterGrams: grams, targetTemp: cr.waterTemp, kitchenTemp, fridgeTemp, source: waterSource, measuredWaterTemp, waterMethod, idealWaterTemp: cr.thermal?.idealWaterTemp,
+      directIceSupported: mixerType === 'spiral' && !cr.oil && !cr.sugar && !!styleKey && !['brioche','pain_mie','pain_viennois'].includes(styleKey) })?.ice ?? 0); };
   const doughShoppingItems = useMemo(() => {
     const cr = tab === 'custom' ? advancedRecipe : recipe;
     if (!cr) return undefined;
@@ -3108,6 +3116,11 @@ export default function Home() {
         return locale === 'fr' ? `rafraîchi final commun · ${sharedFeedFlour.flour} g de farine pour les deux fournées, ${own} g sur cette liste` : `shared final feed · ${sharedFeedFlour.flour} g flour for both bakes, ${own} g on this list`; })() : null;
       const hint = [vol ? vol.charAt(0).toLowerCase() + vol.slice(1) : null, share].filter(Boolean).join(' · ');
       items.push({ tickKey: 'dough_starter_feeds', name: starterFeedFlourName, amount: displayWeight(Math.round(starterFeedFlour), units, locale), ...(hint ? { hint } : {}) }); }
+    const iceG = doughIceG(cr);
+    if (iceG > 0) items.push({ tickKey: 'dough_ice', name: locale === 'fr' ? 'Glaçons' : 'Ice cubes', amount: displayWeight(iceG, units, locale) });
+    // Round 121 (p4): the peel's semolina, where the bake step launches from a peel.
+    if (bakeType === 'pizza' && (ovenType === 'home_oven_steel' || ovenType === 'pizza_oven') && styleKey !== 'pan' && styleKey !== 'roman')
+      items.push({ tickKey: 'dough_peel_semolina', name: locale === 'fr' ? 'Semoule fine' : 'Fine semolina', amount: locale === 'fr' ? `${Math.max(2, Math.ceil((numItems || 1) / 2))} c. à soupe` : `${Math.max(2, Math.ceil((numItems || 1) / 2))} tbsp`, hint: locale === 'fr' ? 'pour la pelle ; de la farine convient aussi' : 'for the peel; flour works too' });
     // Round 121 (p1, twice): the tray's bake step lays each round pizza on baking paper; the list says so before the shop.
     if (bakeType === 'pizza' && (!ovenType || ovenType === 'home_oven_standard') && styleKey !== 'pan' && styleKey !== 'roman') { const n = Math.max(1, numItems || 1), heat = tempC(250, units, locale);
       items.push({ tickKey: 'dough_baking_paper', name: locale === 'fr' ? 'Papier cuisson' : usEnglish('Baking paper', locale), amount: locale === 'fr' ? `${n} feuille${n > 1 ? 's' : ''}` : `${n} sheet${n > 1 ? 's' : ''}`,
@@ -3120,7 +3133,7 @@ export default function Home() {
       const id = `dough:${yeastItemFor(cr.preferment?.prefYeastType ?? cr.yeast?.yeastType ?? yeastType)}`;
       return { ...item, helpId: id, name: localIngredientName(id, shopPlace, locale) ?? item.name };
     });
-  }, [tab, advancedRecipe, recipe, yeastType, locale, units, styleKey, flourChosen, flourBlend, starterFeedFlour, starterFeedFlourName, measure, numItems, sharedFeedFlour, shopPlace, bakeType, ovenType]);
+  }, [tab, advancedRecipe, recipe, yeastType, locale, units, styleKey, flourChosen, flourBlend, starterFeedFlour, starterFeedFlourName, measure, numItems, sharedFeedFlour, shopPlace, bakeType, ovenType, kitchenTemp, fridgeTemp, waterSource, measuredWaterTemp, waterMethod, mixerType]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Round 107: the bread list's flour and yeast rows open the pizza list's country page.
   const breadDoughHelp = useMemo(() => ({
@@ -3135,6 +3148,7 @@ export default function Home() {
     const rows = [
       ...(cr.flourParts?.length ? cr.flourParts.map((part,index)=>({id:`flour_${flourPartIds(cr.flourParts!)[index]}`,name:fr?part.nameFr:part.name,grams:part.grams})) : [{id:'flour', name:flourShoppingName(styleKey ?? '', locale, flourChosen ? 'custom' : 'simple', flourBlend, !cr.preferment && !cr.sourdough, prefersBroiler()), grams:cr.flour}]),
       {id:'water', name:fr?'Eau':'Water', grams:cr.water},
+      {id:'ice', name:fr?'Glaçons':'Ice cubes', grams:doughIceG(cr)},
       {id:'salt', name:fr?'Sel':'Salt', grams:cr.salt},
       // Round 49 (3): a focaccia's tray oil on the same line, said as the estimate it is.
       (()=>{const tray=trayOilFor(cr),note=trayOilHint(cr.oil ?? 0,tray,locale,g=>displayWeight(g,units,locale));return {id:'olive_oil', name:fr?'Huile d’olive':'Olive oil', grams:(cr.oil ?? 0)+trayOilGrams(tray), ...(note?{note}:{})};})(),
@@ -3164,7 +3178,7 @@ export default function Home() {
     const helpFor = (id:string):string|undefined => id==='flour' ? `dough:${flourKindFor(undefined, styleKey)}` : id.startsWith('flour_') ? `dough:${flourKindFor(id.slice('flour_'.length), styleKey)}`
       : id==='yeast' ? `dough:${yeastItemFor(cr.preferment?.prefYeastType ?? cr.yeast?.yeastType ?? yeastType)}` : undefined;
     return rows.filter(row=>Number.isFinite(row.grams)&&row.grams>0).map(row=>{const vol=volFor(row),helpId=helpFor(row.id);return {...row,...(vol?{vol}:{}),...(helpId?{helpId}:{})};});
-  }, [tab, advancedRecipe, recipe, locale, styleKey, flourChosen, flourBlend, numItems, units, yeastType, starterFeedFlour, starterFeedFlourName, measure, shopPlace]);
+  }, [tab, advancedRecipe, recipe, locale, styleKey, flourChosen, flourBlend, numItems, units, yeastType, starterFeedFlour, starterFeedFlourName, measure, shopPlace, kitchenTemp, fridgeTemp, waterSource, measuredWaterTemp, waterMethod, mixerType]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Builds the computedRecipe payload from the live recipe object — single source of truth
   function buildComputedRecipe(): SessionData['computedRecipe'] {
@@ -4319,7 +4333,7 @@ export default function Home() {
       const name = jarRowName(jarEntries.map(nameOf), locale);
       // Two bakes of the same name: the bake day tells them apart (round 9, S7), then their order (round 77, C).
       const day = jarEntries.length > 1 ? '' : twinBakeWhen(row.entry.eatTime, homeEntries.filter(other => other.id !== row.entry.id && nameOf(other) === nameOf(row.entry)).map(other => other.eatTime), locale);
-      const count = jarEntries.length > 1 ? '' : bakeCount(row.entry.bakeType, row.entry.styleKey, row.entry.numItems, fr);
+      let count = jarEntries.length > 1 ? '' : bakeCount(row.entry.bakeType, row.entry.styleKey, row.entry.numItems, fr);
       const twin = (() => {
         if (jarEntries.length > 1 || row.entry.eatTime == null) return '';
         const group = homeEntries.filter(other => (other.id === row.entry.id || nameOf(other) === nameOf(row.entry) && other.eatTime === row.entry.eatTime && bakeCount(other.bakeType, other.styleKey, other.numItems, fr) === count))
@@ -4327,6 +4341,10 @@ export default function Home() {
           .sort((a, b) => (a.createdAt ?? Infinity) - (b.createdAt ?? Infinity) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
         return group.length > 1 ? twinOrderWord(group.findIndex(other => other.id === row.entry.id), group.length, fr) : '';
       })();
+      // Round 121 (p4: 5 of 10 baked, Home said "10 pizzas"): during the service the count is what is baked.
+      const sum = (q?: Record<string, number> | null) => Object.values(q ?? {}).reduce((n, v) => n + Math.max(0, Number(v) || 0), 0);
+      const party = row.entry.bakeType === 'pizza' ? row.entry.session.pizzaParty : null, baked = sum(party?.bakedQtys), of = Math.max(sum(party?.qtys), baked);
+      if (baked > 0 && baked < of && row.entry.eatTime != null && row.entry.eatTime <= now) count = bakedCountLabel(baked, of, fr);
       return { name: [day && day[0].toUpperCase() + day.slice(1), name].filter(Boolean).join(' · '), tail: [count, twin].filter(Boolean).join(' · '), twin };
     };
     // The time first: today's clock alone, another day with its weekday ("Wed 8:00am" / « mer. 8h00 »), a week on its date.
@@ -8008,7 +8026,7 @@ export default function Home() {
             const said=nightStepsLine(steps,fr,commercialMethod==='poolish'||commercialMethod==='biga'?commercialMethod:null);return said?` ${said}`:'';};
           // Round 121 (p7): a shaping that moves to another day is said too ("dinner unchanged" hid a Saturday 7:00 job).
           const shapeOf=(k:RescueKind,p:RescuePlan|null)=>{const was=schedule?.divideBallTime,at=p?actionsOf(k==='preferment'?p.mix:rescueStart(k),p.bake,p.shape).find(a=>a.id==='divide')?.at:undefined;
-            return at&&was&&at.toDateString()!==was.toDateString()?(fr?` Façonnage ${when(+at)}.`:` Shaping moves to ${when(+at)}.`):'';};
+            return at&&was&&at.toDateString()!==was.toDateString()&&at.toDateString()!==new Date(rescueStart(k)).toDateString()?(fr?` Façonnage ${when(+at)}.`:` Shaping moves to ${when(+at)}.`):'';};
           const line=!plan?(fr?'Aucun plan ne part de maintenant pour cette cuisson.':'No plan starts now for this bake.')
             :plan.sameBake?(fr?`${act} : la cuisson reste ${on(plan.bake)}.`:`${act}: the bake stays ${on(plan.bake)}.`)
             :(fr?`${act} : la cuisson sera ${on(plan.bake)} (au lieu de ${when(+eatTime)}).`:`${act}: the bake will be ${on(plan.bake)} (was ${when(+eatTime)}).`);

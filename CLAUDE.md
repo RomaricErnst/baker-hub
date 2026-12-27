@@ -892,6 +892,8 @@ utils.ts STYLE_FERM_DEFAULTS · SchedulePicker.tsx STYLE_FERM_DEFAULTS · Fermen
   (5) The levain build on the Recipe is the plan's own final feed (`finalFeedRatio` in starterBuild.ts), never the picker's current ratio. In a kitchen up to `OVERNIGHT_RISE_MAX_C` the sheet no longer promises "a little more levain": the overnight rise may use less.
   (6) A chilled bulk shaped late came out when it was shaped (`withRecordedShaping` moves `cold-out`); a take-out ticked more than 15 min late reads its own time in the list and strip (`takenOutLate`, display only: the plan's times, and the ticks keyed on them, stay). "Yes" to "Balls out?" is the plan's time, "Bake at …" after "Not yet" is now.
   (7) The bake step keeps "put the last balls back in the fridge meanwhile" when the last pizza is past the balls' limit; the late-mix card names a shaping that moves to another day.
+  (8) The shopping lists hold what the steps ask for: baking paper (home oven's tray, round pizzas), fine semolina (stone, steel, pizza oven), the water line's ice (`doughIceG`, the Recipe's own split). US readers read "parchment paper".
+  (9) While the mix's own time runs, its late question is "Have you started the dough?"; "mixed" once that time is over. "Plan updated" calls a stated finish "Dough mixed 6:25pm". After a mix answered hours late the button goes to the page due now, past folds aside. During the service Home reads "5 of 10 baked".
 
 ## Supabase & Auth
 - Project: mguwsdonfsyioyelseuf (ap-southeast-1) · URL https://mguwsdonfsyioyelseuf.supabase.co
