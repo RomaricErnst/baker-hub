@@ -395,7 +395,9 @@ function homeFolds(entry: JournalEntry, plan: { steps: readonly ClockStep[]; fol
 export function homeTarget(entry: JournalEntry, plan: { steps: readonly (ClockStep & { title: string; page?: string })[]; folds?: SnapshotFold[]; mixClosesAt?: number }, now: number, locale: string):
   { at: number; label: string; current: boolean; ask?: LiveJournalBake['ask'] } | null {
   const steps = plan.steps;
-  const name = (s: { title: string; page?: string }) => s.page || s.title;
+  // Round 122 (p1, p6): with one half of a page done ("Shape and refrigerate", shaped), the card names what is left.
+  const name = (s: { step: number; title: string; page?: string }) =>
+    s.page && !steps.some(o => o.step !== s.step && o.page === s.page && o.done) ? s.page : s.title;
   const row = rowStep(steps, now);
   const asked = row?.asks ? steps.find(s => s.step === row.step) : undefined;
   if (asked) return { at: asked.at, label: name(asked), current: true, ask: row!.asks };

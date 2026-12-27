@@ -821,16 +821,16 @@ export default function BakeTab({ onBack, backLabel, onCookingGuide, onPrepareFi
                           key: 'Stretch',
                           fr: 'Étaler',
                           body: {
-                            en: 'Use knuckles and gravity — no rolling pin. Start from the centre, let the weight do the work. Keep the cornicione ring intact. Work quickly once the dough is out of the fridge.',
-                            fr: "Utilisez les articulations et la gravité — pas de rouleau. Partez du centre, laissez le poids travailler. Gardez le cornicione intact. Travaillez rapidement une fois la pâte sortie du froid.",
+                            en: 'Use knuckles and gravity — no rolling pin. Start from the centre, let the weight do the work. Keep the cornicione ring intact.',
+                            fr: "Utilisez les articulations et la gravité — pas de rouleau. Partez du centre, laissez le poids travailler. Gardez le cornicione intact.",
                           },
                         },
                         {
                           key: 'Top',
                           fr: 'Garnir',
                           body: {
-                            en: 'Sauce first, then cheese, then toppings. Wet toppings go last or they make the base soggy. Top quickly — exposed dough dries fast.',
-                            fr: "Sauce en premier, puis fromage, puis garnitures. Les garnitures humides vont en dernier sinon elles détremperont la base. Garnissez rapidement — la pâte exposée sèche vite.",
+                            en: 'Sauce or cream first, if there is one, then cheese, then toppings. Wet toppings go last or they make the base soggy. Top quickly — exposed dough dries fast.',
+                            fr: "Sauce ou crème d’abord, s’il y en a, puis fromage, puis garnitures. Les garnitures humides vont en dernier sinon elles détremperont la base. Garnissez rapidement — la pâte exposée sèche vite.",
                           },
                         },
                         {
@@ -849,7 +849,11 @@ export default function BakeTab({ onBack, backLabel, onCookingGuide, onPrepareFi
                         {
                           key: 'Watch for',
                           fr: 'À surveiller',
-                          body: {
+                          // Round 122 (p1): dark spots are a pizza oven's sign; at 250 °C the rim turns golden.
+                          body: ovenType !== 'pizza_oven' && ovenType !== 'electric_pizza' ? {
+                            en: 'A golden rim, darker in places, and a base that lifts in one piece. Cheese melted and slightly golden = done.',
+                            fr: 'Un bord doré, plus foncé par endroits, et une base qui se soulève d’un seul geste. Fromage fondu et légèrement doré = cuit.',
+                          } : {
                             en: 'Leoparding on the cornicione (dark spots) = correct fermentation and heat. Cheese melted and slightly golden = done.',
                             fr: "Léopardage sur le cornicione (taches sombres) = fermentation et chaleur correctes. Fromage fondu et légèrement doré = cuit.",
                           },

@@ -1644,6 +1644,8 @@ export default function Home() {
    *  Opening never ticks. The navigator sheet's entry keeps the overview. */
   const landOnOpenStep = () => {
     pendingLanding.current = {at: Date.now(), match: key => key.startsWith('protocol:') || key.startsWith('service:'), anchor: {fallback: 0, find: () => {
+      // Round 122 (p1, p6): a guide page has its own title and photo above its first half: it opens at its top.
+      if (Array.from(document.querySelectorAll('[data-direct-title]')).some(el => el.getClientRects().length > 0)) return null;
       const open = Array.from(document.querySelectorAll<HTMLElement>('[id^="bake-step-"]')).find(el => el.getClientRects().length > 0);
       // The step's own title (its name and time) under the bar, so its first detail shows above the bottom bar too.
       const title = open?.previousElementSibling instanceof HTMLElement ? open.previousElementSibling : open?.closest<HTMLElement>('section[data-guide-step]');
@@ -2065,6 +2067,10 @@ export default function Home() {
     // with the bake that was on screen before (a confirmation read as "You changed your choices").
     generatedRecipeInputKey.current = null; restoredInputsPending.current = true;
     setScheduleCandidateValid(true);
+    // Round 122 (p3, 3 of 3: after a reload the first new quantity went to the bake time, not the recipe): a poolish or
+    // biga recipe already made comes back with its plan accepted, as it was before the reload.
+    if (session.recipeGenerated && !session.protocolStale && (session.prefermentType === 'poolish' || session.prefermentType === 'biga'))
+      setPrefermentValidity({ type: session.prefermentType, valid: true });
 
     const restoredEatTimeIsPast = session.eatTime
       ? new Date(session.eatTime) < new Date()
@@ -4233,7 +4239,10 @@ export default function Home() {
     // Round 69 (01): the row's own step opens (the step planned nearest its time, in its section), whatever it is.
     const rowStepPhase=named&&plan?[...plan.steps].sort((a,b)=>Math.abs(a.at-namedRow.at)-Math.abs(b.at-namedRow.at))[0]?.phase:undefined;
     const section=cool?'service':rowStepPhase?(rowStepPhase==='cooking'?'service':'protocol'):oven?'service':'protocol';
-    if(section==='service')setServiceView('dough');else setProtocolView('dough');
+    // Round 122 (p4, twice): "5 of 10 baked" on Home opens the pizzas being baked, not the guide's bake step.
+    const sumQ=(q:Record<string,number>)=>Object.values(q).reduce((n,v)=>n+Math.max(0,v||0),0),bakedN=sumQ(bakedPartyQtys);
+    const midService=section==='service'&&!cool&&bakeType==='pizza'&&!!eatTime&&+eatTime<=now&&bakedN>0&&bakedN<sumQ(pizzaPartyQtys);
+    if(section==='service')setServiceView(midService?'fillings':'dough');else setProtocolView('dough');
     openDestination(section,{way:named?'home':'resume',...(cool?{cool}:named?{at:namedRow.at,label:namedRow.label}:{})});
   },[recipeGenerated,destination,journalId,resumeTick]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(()=>{if(!execution&&!mixExecution)return;if(destination==='organisation'){setActiveStep(7);setAdvancedStep(9);setSetupOverview(false);}else if(destination==='batch'&&batchView!=='fillings')openDestination('recipe');},[execution,mixExecution,destination,batchView,activeStep,advancedStep,setupOverview]);
@@ -6136,6 +6145,8 @@ export default function Home() {
     setScheduleCandidateValid(true);
     setShowWelcomeBack(false);
     const snap = event.dough_snapshot;
+    if (!opts?.rebake && snap?.recipeGenerated && !snap.protocolStale && (snap.prefermentType === 'poolish' || snap.prefermentType === 'biga'))
+      setPrefermentValidity({ type: snap.prefermentType, valid: true });
     const rb = !!opts?.rebake;
     // Unit tests run this function alone; the note is a nicety, never a reason to fail a restore.
     // The note travels in the session (previousNote): Bake again, close the app, Resume, Generate
@@ -7781,8 +7792,12 @@ export default function Home() {
   })();
   const ovenShare = ovenOthers.length ? {others:ovenOthers, leadMin:preheatMin, busyMin:ovenBusyMinutes(bakeType,styleKey,numItems,ovenType,itemWeight), ovenType:ovenType ?? null} : undefined;
   const keepOvenAt = (bakeMs:number) => { ovenKept.current = bakeMs; };
+  // Round 122 (p3, a dead end: "6 × 280 g" opened the bake time in silence once the poolish was made).
+  const madeForLine = execution && execution.method !== 'none' && !mixExecution ? (count => { const biga = execution.method === 'biga';
+    return fr ? `${biga ? 'La biga est faite' : 'Le poolish est fait'} pour ${count} : seule l’heure de cuisson peut encore changer.`
+      : `The ${biga ? 'biga' : 'poolish'} is made for ${count}, so only the bake time can still change.`; })(bakeQuantityLabel(numItems, bakeType, styleKey, fr)) : undefined;
   const renderSimpleScheduler = (extra?: {planInline?: {focus:'mix'|'pref';applyLabel:string;onClose:()=>void};sheetHost?:boolean}) => (
-              <SchedulePicker planInline={extra?.planInline} fasterStyle={tab==='simple'?fasterStyleOption:null} onFasterStyle={k=>selectStyle(k as StyleKey)} bigaStorage={bigaStorage} inputsOnly={!!extra?.sheetHost||!extra?.planInline&&(collectingBakeTime||bakeTimeOnly)} simpleStarterAnswer={simpleStarterAnswer} yeastPctOverride={effectiveYeastOverride} prefYeastPctOverride={effectivePrefYeastOverride} entryNightNode={entryNightView('editor')} planEntry={planEntryFor} entryTimingFor={entryTimingFor} replanPending={planReplanPending} onReplanHandled={()=>setPlanReplanPending(false)} onPlanSearchingChange={setPlanSearching} starterBulkFactor={levainBulkFactor} autoStarterPct={yeastType==='sourdough'&&starterPctOverride===undefined?autoStarterPct??null:null} onAutoStarterPctChange={handleAutoStarterPct} longBulk={longBulk&&yeastType==='sourdough'} onLongBulkChange={stateLongBulk} canRaiseStarterPct={canRaiseStarterPct} keptStarterPlan={starterFactsKept} holdStarterPct={starterFactsKept&&starterPctOverride===undefined&&autoStarterPct!=null}
+              <SchedulePicker madeForLine={madeForLine} planInline={extra?.planInline} fasterStyle={tab==='simple'?fasterStyleOption:null} onFasterStyle={k=>selectStyle(k as StyleKey)} bigaStorage={bigaStorage} inputsOnly={!!extra?.sheetHost||!extra?.planInline&&(collectingBakeTime||bakeTimeOnly)} simpleStarterAnswer={simpleStarterAnswer} yeastPctOverride={effectiveYeastOverride} prefYeastPctOverride={effectivePrefYeastOverride} entryNightNode={entryNightView('editor')} planEntry={planEntryFor} entryTimingFor={entryTimingFor} replanPending={planReplanPending} onReplanHandled={()=>setPlanReplanPending(false)} onPlanSearchingChange={setPlanSearching} starterBulkFactor={levainBulkFactor} autoStarterPct={yeastType==='sourdough'&&starterPctOverride===undefined?autoStarterPct??null:null} onAutoStarterPctChange={handleAutoStarterPct} longBulk={longBulk&&yeastType==='sourdough'} onLongBulkChange={stateLongBulk} canRaiseStarterPct={canRaiseStarterPct} keptStarterPlan={starterFactsKept} holdStarterPct={starterFactsKept&&starterPctOverride===undefined&&autoStarterPct!=null}
                 {...poolishInputs} poolishPeakAtMix={poolishPeakAtMix}
                 mixerCapacityG={mixerCapacityG} itemWeight={itemWeight} wastePct={totalFlourTarget===undefined?wasteAllowance:0}
                 onEditQuantity={() => {setBatchView('quantity'); openDestination('batch'); scrollToStepTop();}}
@@ -7858,7 +7873,7 @@ export default function Home() {
               />
   );
   const renderCustomScheduler = (section:'all'|'starter'|'plan', extra?: {planInline?: {focus:'mix'|'pref';applyLabel:string;onClose:()=>void};sheetHost?:boolean}) => (
-              <SchedulePicker
+              <SchedulePicker madeForLine={madeForLine}
                 planInline={extra?.planInline}
                 {...poolishInputs} poolishPeakAtMix={poolishPeakAtMix}
                 inputsOnly={!!extra?.sheetHost||!extra?.planInline&&(bakeTimeOnly||customQuestionOnly)&&section!=='starter'}
