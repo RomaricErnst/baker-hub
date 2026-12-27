@@ -56,7 +56,7 @@ test('3: one topping amount for the style everywhere; the chicken note says the 
   a.equal(T.toppingMultiplier({},'neapolitan'),1);
   const bake=read('app/components/pizzaParty/BakeTab.tsx');
   a.match(bake,/const m = toppingMultiplier\(ing, styleKey\);/);
-  a.equal((bake.match(/\{sheetQty\(ing\)\.amount\} \{t\('perPizza'\)\}/g)||[]).length,2);
+  a.match(bake,/const q = ing\.qtyPerPizza \? sheetQty\(ing\) : null;/);a.match(bake,/\{q\.amount\}/); // round 117: one row for both lists
   a.match(W.pizzaShoppingWeightNote('grilled_chicken',162,'g','en'),/for 175 g cooked/); // round 70 (10): rounded up
 });
 
