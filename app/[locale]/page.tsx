@@ -70,7 +70,7 @@ import { useReloadOnNewDeployment } from '../hooks/useReloadOnNewDeployment';
 import { noteJournalNavigation, pendingJournalRemoval, subscribeJournalRemoval, undoJournalRemoval, removeJournalBake, finalizeJournalRemoval } from '../lib/journalRemoval';
 import StartNowSheet from '../components/StartNowSheet';
 import { findBakeStartingNow as findBakeStartingNowAt, proposedBakeStartingNow } from '../utils/startNow';
-import { shapingFacts, shapingNoteLine, withRecordedShaping } from '../utils/lateShaping';
+import { leftOutShare, shapingFacts, shapingNoteLine, withRecordedShaping } from '../utils/lateShaping';
 import { bakeMoveChoices, doughAdvice, moveBake, normalizeRemainingPlan, onTimeMs, pastBroken, remainingPlan, remainingShape, startedAt, type BakeMoveChoice, type PlanPoint, type RemainingAnswer, type RemainingPlan } from '../utils/remainingPlan';
 import SwitchBakeDialog, { switchSubject } from '../components/SwitchBakeDialog';
 import { YeastChoiceCtx, YeastTypeSheet, type CommercialYeast } from '../components/YeastChoice';
@@ -2737,11 +2737,12 @@ export default function Home() {
   // whose recipe is made; without such a tick every plan is the object it was.
   const shapingTicks = useMemo(() => { if (!recipeGenerated || !yeastType || yeastType === 'sourdough') return null;
     const id = journalId ?? currentJournalId(); return guideClock?.tickedAt ?? (id ? guideTickTimes(id) : null); }, [recipeGenerated, yeastType, journalId, guideClock?.tickedAt]);
+  const doughHeq = (p: ScheduleResult) => !styleKey ? NaN : doughThermalPath(p, numItems, itemWeight, manualHydration ?? ALL_STYLES[styleKey].hydration, kitchenTemp, fridgeTemp, targetDoughTemp ?? TARGET_FDT[styleKey] ?? 24).heq;
   const withShaping = (plan: ScheduleResult) => { const facts = shapingFacts(plan, shapingTicks);
     if (!facts || !styleKey) return { plan, note: null };
     const out = bakeType === 'pizza' ? ballTimeOut(styleKey, kitchenTemp) : null, warmH = plan.rtWarmupStart && plan.rtWarmupEnd ? (+plan.rtWarmupEnd - +plan.rtWarmupStart) / 3600000 : 0.75;
     return withRecordedShaping(plan, facts, { minOutH: out?.minH ?? warmH + 1, maxOutH: out?.maxH ?? 0, busy: at => blocks.some(b => busyHit({ id: 'cold-out-2', at: new Date(at) }, +b.from, +b.to)),
-      heq: p => doughThermalPath(p, numItems, itemWeight, manualHydration ?? ALL_STYLES[styleKey].hydration, kitchenTemp, fridgeTemp, targetDoughTemp ?? TARGET_FDT[styleKey] ?? 24).heq }); };
+      heq: doughHeq }); };
   const buildPlan = (mix: Date, bake: Date, shape: PlanShape | undefined, chosenPreheatMin = preheatExtraMin, bulkFactor = levainBulkFactor): ScheduleResult =>
     withShaping(withHotProofPreheat(withLongerPreheat(buildSchedule(mix, bake, blocks, kitchenTemp, planPreheatMin, mixerType ?? 'hand', styleKey ?? '', numItems, selectedMixingBatches, (yeastType==='sourdough'||prefermentType==='levain'), bulkFactor, shape, planLadder),
       bake, preheatMinFor(bake, chosenPreheatMin) - planPreheatMin, blocks), styleKey ?? '', kitchenTemp, blocks)).plan;
@@ -8669,7 +8670,7 @@ export default function Home() {
                   onRepeat={repeatCurrentRecipe} resultNotes={resultNotes} onResultNotesChange={pageNotesChange} onSave={saveCurrentSession} onShare={shareCurrentSession} sessionSaved={sessionSaved && !!user} onBakedChange={setBakedDone} completionEnabled={!hasFillings} sharedOven={sharedOven}
                   progressScope={journalId} planUnaccepted={planUnaccepted} mixDoneAt={mixStarted?null:mixExecution?.actualAt??(execution?.method==='none'?execution.actualAt:null)} prefDoneAt={execution&&execution.method!=='none'&&!prefStarted?execution.actualAt:null} mixDoneStated={!!(mixExecution?.stated??(execution?.method==='none'&&execution.stated))} prefDoneStated={!!(execution&&execution.method!=='none'&&execution.stated)} bakeEnd={recipeBakeEnd}
                   onMixTimeChange={at=>{if(mixExecution||execution?.method!=='none')markMixMade(at);else markPreparationMade(at);}} onPrefTimeChange={markPreparationMade} previousNote={previousNote}
-                  progressTarget={(destination==='protocol'&&protocolView==='dough'||destination==='service'&&serviceView==='dough')?guideProgressTarget:null} onClockStep={setGuideClock} shapingNote={shapingNote?{text:shapingNoteLine(shapingNote,bakeType!=='pizza',locale==='fr'),planned:shapingNote.planned}:null} lineBlocks={blocks} linePreferment={planLine.preferment}
+                  progressTarget={(destination==='protocol'&&protocolView==='dough'||destination==='service'&&serviceView==='dough')?guideProgressTarget:null} onClockStep={setGuideClock} shapingNote={shapingNote?{text:shapingNoteLine(shapingNote,bakeType!=='pizza',locale==='fr'),planned:shapingNote.planned}:null} leftOut={(spell,now)=>schedule?leftOutShare(schedule,spell,now,doughHeq):NaN} lineBlocks={blocks} linePreferment={planLine.preferment}
                   phase={destination==='service'?'cooking':'preparation'} onRate={()=>setJournalRequest(v=>v+1)}
                   active={destination==='protocol'&&protocolView==='dough'||destination==='service'&&serviceView==='dough'}
                   onNavigateToCooking={step=>{setServiceView('dough');openDestination('service',step?{step}:{});}}
@@ -9532,7 +9533,7 @@ export default function Home() {
                   onRepeat={repeatCurrentRecipe} resultNotes={resultNotes} onResultNotesChange={pageNotesChange} onSave={saveCurrentSession} onShare={shareCurrentSession} sessionSaved={sessionSaved && !!user} onBakedChange={setBakedDone} completionEnabled={!hasFillings} sharedOven={sharedOven}
                   progressScope={journalId} planUnaccepted={planUnaccepted} mixDoneAt={mixStarted?null:mixExecution?.actualAt??(execution?.method==='none'?execution.actualAt:null)} prefDoneAt={execution&&execution.method!=='none'&&!prefStarted?execution.actualAt:null} mixDoneStated={!!(mixExecution?.stated??(execution?.method==='none'&&execution.stated))} prefDoneStated={!!(execution&&execution.method!=='none'&&execution.stated)} bakeEnd={recipeBakeEnd}
                   onMixTimeChange={at=>{if(mixExecution||execution?.method!=='none')markMixMade(at);else markPreparationMade(at);}} onPrefTimeChange={markPreparationMade} previousNote={previousNote}
-                  progressTarget={(destination==='protocol'&&protocolView==='dough'||destination==='service'&&serviceView==='dough')?guideProgressTarget:null} onClockStep={setGuideClock} shapingNote={shapingNote?{text:shapingNoteLine(shapingNote,bakeType!=='pizza',locale==='fr'),planned:shapingNote.planned}:null} lineBlocks={blocks} linePreferment={planLine.preferment}
+                  progressTarget={(destination==='protocol'&&protocolView==='dough'||destination==='service'&&serviceView==='dough')?guideProgressTarget:null} onClockStep={setGuideClock} shapingNote={shapingNote?{text:shapingNoteLine(shapingNote,bakeType!=='pizza',locale==='fr'),planned:shapingNote.planned}:null} leftOut={(spell,now)=>schedule?leftOutShare(schedule,spell,now,doughHeq):NaN} lineBlocks={blocks} linePreferment={planLine.preferment}
                   phase={destination==='service'?'cooking':'preparation'} onRate={()=>setJournalRequest(v=>v+1)}
                   active={destination==='protocol'&&protocolView==='dough'||destination==='service'&&serviceView==='dough'}
                   onNavigateToCooking={step=>{setServiceView('dough');openDestination('service',step?{step}:{});}}

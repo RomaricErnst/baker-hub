@@ -52,3 +52,16 @@ test('3: a first-time baker\'s suggested bakes are planned with Asleep, on by de
   const picker=read('app/components/SchedulePicker.tsx');
   a.doesNotMatch(picker,/loadProfile\(\)\?\.blockers(?!\s*\?\?|\?\.\[key\] \?\?)/,'every read falls back to DEFAULT_BLOCKERS');
 });
+
+test('2: a dough never put in the fridge: the model says whether it still holds, the sources how to save it',()=>{
+  const D=(d,h,m=0)=>new Date(2027,0,d,h,m),plan=U.buildSchedule(D(15,20,30),D(16,20),[],21,60,'hand','neapolitan',6,1,false,1,undefined,'off');
+  const heq=p=>U.doughThermalPath(p,6,260,65,21,6,23).heq,inAt=+plan.coldRetard1Start,share=h=>L.leftOutShare(plan,1,inAt+h*H,heq);
+  a.ok(share(2)<0.7&&share(4)<1.1&&share(9)>1.3,[2,4,9].map(share).join());
+  a.ok([1,2,4,6,9].map(share).every((x,i,all)=>!i||x>all[i-1]));
+  const clock=ms=>new Date(ms).getHours()+'h',hours=h=>h+' h',line=(o,fr=false)=>L.leftOutLine({share:1.4,spell:2,sourdough:false,bread:false,untilChill:null,restH:2.25,...o},clock,hours,fr);
+  a.equal(line({share:1.05}),'Chill it now: the plan still holds.');
+  a.equal(line({spell:1}),'It has risen too far: press all the air out before you shape, then follow the plan.');
+  a.equal(line({untilChill:+D(16,17)}),'They have risen too far: press the air out and shape the balls again, then chill until 17h.');
+  a.equal(line({}),'They have risen too far: press the air out and shape the balls again, then let rise 2.25 h before baking.');
+  a.match(line({sourdough:true},true),/ne se rattrape qu’en quelques heures/);
+});

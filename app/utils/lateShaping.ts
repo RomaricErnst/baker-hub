@@ -60,6 +60,27 @@ export function withRecordedShaping(plan: ScheduleResult, facts: ShapingFacts | 
   return { plan: at(out), note: ok ? null : { cause, late: cause === 'shaped' ? shaped > planShape : chilled > planIn, from: planOut, to: out, inBand: inBand(r), planned: [planShape, planIn] } };
 }
 
+/** Round 118 (2): the fermentation of a dough that never went into the fridge at `spell`, up to `now`, as a share of the
+ *  whole plan's (1 is the plan at its bake). */
+export function leftOutShare(plan: ScheduleResult, spell: 1 | 2, now: number, heq: (plan: ScheduleResult) => number): number {
+  const at = new Date(now);
+  return heq({ ...plan, recorded: undefined, ...(spell === 1 ? { coldRetard1Start: null, coldRetard1End: null } : {}), coldRetard2Start: null, coldRetard2End: null,
+    divideBallTime: new Date(Math.min(+plan.divideBallTime, now)), bakeStart: at }) / heq(plan);
+}
+
+/** What to do with it, one line. Inside the band: chill it now. Past it, a yeast dough is pressed out, shaped (again) and
+ *  proofed again (Modernist Cuisine, "Dough CPR": the same batch up to ten times; America's Test Kitchen, "Saving
+ *  Overproofed Dough": reshape and let it rise for the recommended time). No source gives an upper limit in hours, so none
+ *  is said. A sourdough: only within a few hours (Modernist, same page). `restH`: the plan's own time from here to the oven. */
+export function leftOutLine(o: { share: number; spell: 1 | 2; sourdough: boolean; bread: boolean; untilChill: number | null; restH: number }, clock: (ms: number) => string, hours: (h: number) => string, fr: boolean): string {
+  if (o.share <= RECORDED_YEAST_BAND.max) return fr ? 'Au frigo maintenant\u00a0: le planning tient toujours.' : 'Chill it now: the plan still holds.';
+  if (o.sourdough) return fr ? 'Restée dehors, elle a trop fermenté\u00a0: une pâte au levain ne se rattrape qu’en quelques heures. Mieux vaut en refaire une.' : 'Left out, it has fermented too far: a sourdough recovers only within a few hours. Better to start a new one.';
+  if (o.spell === 1) return fr ? 'Elle a trop levé\u00a0: chassez bien l’air avant de façonner, puis suivez le planning.' : 'It has risen too far: press all the air out before you shape, then follow the plan.';
+  const it = fr ? (o.bread ? 'Elle a trop levé\u00a0: chassez l’air et façonnez-la à nouveau' : 'Ils ont trop levé\u00a0: chassez l’air et reformez les pâtons') : o.bread ? 'It has risen too far: press the air out and shape it again' : 'They have risen too far: press the air out and shape the balls again';
+  if (o.untilChill !== null) return fr ? `${it}, puis au frigo jusqu’à ${clock(o.untilChill)}.` : `${it}, then chill until ${clock(o.untilChill)}.`;
+  return fr ? `${it}, puis laissez lever ${hours(o.restH)} avant d’enfourner.` : `${it}, then let rise ${hours(o.restH)} before baking.`;
+}
+
 /** One line: what was off the plan, the take-out's new time, and what to expect when no take-out makes up for it. */
 export function shapingNoteLine(n: ShapingNote, bread: boolean, fr: boolean): string {
   const clock = (ms: number) => formatPlanClock(new Date(ms), fr ? 'fr' : 'en');

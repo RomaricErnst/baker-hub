@@ -876,6 +876,13 @@ utils.ts STYLE_FERM_DEFAULTS · SchedulePicker.tsx STYLE_FERM_DEFAULTS · Fermen
   (W4) A fold ticked more than 15 minutes off the plan reads "Folded", with no time (`fold:<id>` in the guide's `:at` record).
   (S2) `slowRiseLine`: one sentence where a cool or cut-short levain rise ends and the plan has no later shaping: more time out before the fridge, or at bedtime chill it, then 2 hours out before shaping and a later bake (The Sourdough Journey, two-stage bulk).
 
+- **Round 118** (27 Dec 2026; tests `tests/round118.test.cjs`, phone spec `tests/mobile/round118.spec.cjs`):
+  (1) A shaping or a fridge-in ticked more than 15 minutes off the plan (`app/utils/lateShaping.ts`, derived from the guide's tick times, never stored; commercial doughs): rows, lines and calendar carry the recorded time and the true fridge, and outside ±10 % of the plan's fermentation the take-out moves to the nearest quarter hour that helps, never under the shortest time out nor into a busy time. One line says it; "It was on time" puts the ticks back. The recipe reads `plannedSchedule`; everything else `schedule`. With no such tick the plan is the same object. A late take-out moves nothing.
+  (2) A fridge step a ticking baker never ticked is asked about two hours later ("Dough in the fridge?"); "No" gives one line from the model (`leftOutShare`): chill it now, or press the air out and shape again (Modernist Cuisine "Dough CPR", America's Test Kitchen); no hour limit is claimed.
+  (3) Suggested bakes read `DEFAULT_BLOCKERS` when there is no profile: a first-time baker's nights were left out of the suggestion they tapped.
+  (4) Home, the bar and the Recipe ask "Did you mix the dough?" after the mix's shown length plus 15 minutes (`ClockStep.askAfterMs`); until then the mark stays on the mix. The step itself still offers "Yes · Not yet" from 15 minutes in (R6).
+  (5) New York toppings checked, unchanged: 311–554 g a pie against 305 g (Ooni, 14 in) to 425 g for sauce and cheese alone (Pizza Today, 14 in).
+
 ## Supabase & Auth
 - Project: mguwsdonfsyioyelseuf (ap-southeast-1) · URL https://mguwsdonfsyioyelseuf.supabase.co
 - Anon key in .env.local (NEXT_PUBLIC_SUPABASE_ANON_KEY) — NEVER commit .env.local

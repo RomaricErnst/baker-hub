@@ -74,4 +74,19 @@ for(const fr of [false,true]){const L=(en,f)=>fr?f:en,lang=L('en','fr');test.des
   await expect.poll(()=>page.evaluate(()=>(JSON.parse(localStorage.getItem('bh_session_v1')||'null')?.blocks??[]).map(x=>x.label).join())).toMatch(/ night$/);
   await shot(page,`3-suggested-${lang}`);
  });
+
+ test('2: balls never ticked into the fridge: asked once in the morning, one line on what to do',async({page})=>{
+  await open(page,P.mixed18,'20:40',fr);
+  await page.goto('about:blank');await page.clock.setSystemTime(new Date('2027-01-16T07:50:00+01:00'));await page.goto(fr?'/fr':'/');await enter(page);
+  const ask=page.locator('[data-missed-fridge]:visible');
+  await expect(ask).toContainText(L('Balls in the fridge?','Pâtons au frigo\u00a0?'));
+  const [q,no]=[await ask.locator('span').first().boundingBox(),await ask.locator('[data-fridge-no]').boundingBox()];
+  expect(Math.abs((q?.y??0)+(q?.height??0)/2-(no?.y??99)-(no?.height??0)/2)).toBeLessThan(4);
+  await ask.locator('[data-fridge-no]').tap();
+  await expect(ask).toHaveText(L('They have risen too far: press the air out and shape the balls again, then chill until 5:45pm.','Ils ont trop levé\u00a0: chassez l’air et reformez les pâtons, puis au frigo jusqu’à 17h45.'));
+  await noOverflow(page);await shot(page,`2-left-out-${lang}`);
+  await page.reload();await enter(page);
+  await page.locator('[data-fridge-yes]:visible').tap();await expect(ask).toHaveCount(0);
+  await page.reload();await enter(page);await expect(page.locator('section[data-direct-step]:visible').first()).toBeVisible();await expect(ask).toHaveCount(0);
+ });
 });}
