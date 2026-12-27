@@ -37,7 +37,7 @@ test('R1, R4 · p7 finding 1: a poolish made at 10:00 for 7:00 moves the mix to 
   assert.equal(R.startedAt(CET('2027-01-15T10:03'), 'preferment'), CET('2027-01-15T10:00'));
   // Every way in: the record, the rescue card, the preview's first step and "Reset remaining times" ask `prefermentRule`.
   assert.match(page, /onPlan\?\{mix:from\.mix,bake:from\.bake,sameBake:true,ok:true\}:prefermentRule\(at,from\)/);
-  assert.match(page, /if\(kind==='preferment'\)return commercialMethod==='none'\?null:prefermentRule\(at,from\);/);
+  assert.match(page, /if\(kind==='preferment'\)return commercialMethod==='none'\?null:prefermentRule\(at,from,true\);/); // round 117: "Not yet" always finds a bake (lastResort)
   assert.match(page, /const kept=prefermentRule\(at,planPoint\(\)\)/);
   assert.equal((page.match(/remainingRule=\{execution&&execution\.method!=='none'&&!mixExecution\?\(bake:Date\)=>prefermentRule\(execution\.actualAt,/g) || []).length, 2);
   assert.match(read('app/components/SchedulePicker.tsx'), /const rest=!isSourdough&&remainingRule\?remainingRule\(pendingEatTime\):null;/);

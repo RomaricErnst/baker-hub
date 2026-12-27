@@ -3870,7 +3870,14 @@ export default function Home() {
     if(a!==null&&b!==null&&Math.abs(b-a)>=0.25)parts.push(more(b-a,{en:'out of the fridge',fr:'hors du frigo'}));
     if(!parts.length){const shift=(+bake-+eatTime)/3600000;if(Math.abs(shift)>=0.25&&!(found.plan.totalColdHours>0))parts.push(more(shift,{en:'rising',fr:'de pousse'}));}
     if(!parts.length)return null;
-    const fine=found.fine;
+    // Round 117 (F3): balls out of the fridge have the take-out page's own limit (`waitingBalls`), read at the last pizza,
+    // not the first: the dough is not "fine" when some of them bake after it. Balls still to come out are staggered there.
+    const exit=(found.plan.availabilityActions??[]).filter(a=>a.id.startsWith('cold-out')).pop(),restLater=exit?guideClock?.tickedAt?.[ballsRestKey(+exit.at)]:undefined;
+    const last=bakeType==='pizza'&&styleKey?bakeEndAt(+bake,ovenBusyMinutes(bakeType,styleKey,numItems,ovenType)):null;
+    const wait=exit&&+exit.at<=Date.now()&&bakeType==='pizza'&&found.plan.coldRetard2Start?waitingBalls({exit:+exit.at+(restLater??0)*60000,bake:+bake,bakeEnd:last??null,maxH:ballTimeOut(styleKey??'',kitchenTemp,yeastType==='sourdough')?.maxH}):null;
+    const tooLong=wait&&(wait.staggerMin!==null||+bake>wait.useBy);
+    if(tooLong)parts.push(fr?`bons à étaler jusqu’à ${formatClock(new Date(wait.useBy),locale)}, dernière pizza vers ${formatClock(new Date(last??+bake),locale)}`:`good to stretch until ${formatClock(new Date(wait.useBy),locale)}, last pizza around ${formatClock(new Date(last??+bake),locale)}`);
+    const fine=found.fine&&!tooLong;
     return {blocked:false,text:`${fr?'Cuisson':'Bake'} ${new Date(+bake).toDateString()===new Date().toDateString()?(fr?'à ':'at '):''}${clock(bake)}${fr?' : ':': '}${parts.join(', ')}${fine?(fr?' ; la pâte va bien.':'; the dough is fine.'):'.'}`};
   }
   function moveBakeAfterMix(bake:Date):boolean {
@@ -3958,20 +3965,25 @@ export default function Home() {
   const rescuePlan=useMemo(()=>{try{return rescue?rescuePlanAt(rescue.kind,rescueStart(rescue.kind)):null;}catch{return null;}},
   // eslint-disable-next-line react-hooks/exhaustive-deps
   [rescue,Math.floor(executionClock/60000),eatTime?+eatTime:0,+startTime,execution,mixExecution]);
-  /** Round 117 (F2): the poolish is past its use: a new one is offered first, the dough on the old one second. */
+  /** Round 117 (F2): the poolish is past its use: said, with a new one offered beside the dough on the old one. A new one
+   *  that keeps the bake leads; else dinner first (R4), and the new one's bake is the next at the same hour. */
+  const remakePlanAt=(at:number):RescuePlan|null=>{
+    const kept=prefermentRule(at,planPoint());if(kept?.sameBake)return kept;
+    const next=findBakeStartingNow(at);return next?{mix:next.mix,bake:next.bake,sameBake:false}:kept;
+  };
   const rescueRemake=useMemo(():{until:number;plan:RescuePlan|null}|null=>{
     if(rescue?.kind!=='mix-after')return null;
-    try{const until=poolishGoodUntil();return until!==null&&rescueStart('mix')>until?{until,plan:rescuePlanAt('preferment',rescueStart('preferment'))}:null;}catch{return null;}},
+    try{const until=poolishGoodUntil();return until!==null&&rescueStart('mix')>until?{until,plan:remakePlanAt(rescueStart('preferment'))}:null;}catch{return null;}},
   // eslint-disable-next-line react-hooks/exhaustive-deps
   [rescue,Math.floor(executionClock/60000),eatTime?+eatTime:0,+startTime,execution,mixExecution]);
   function openRescue(kind:RescueKind){
     setRescue({kind});
     requestAnimationFrame(()=>document.querySelector('[data-rescue]')?.scrollIntoView({block:'nearest',behavior:'instant'}));
   }
-  function acceptRescue(kind:RescueKind,shown:RescuePlan|null){
+  function acceptRescue(kind:RescueKind,shown:RescuePlan|null,remake=false){
     if(!rescue||!eatTime)return;
     const at=rescueStart(kind);
-    let plan:RescuePlan|null=null;try{plan=rescuePlanAt(kind,at);}catch{plan=null;}
+    let plan:RescuePlan|null=null;try{plan=remake?remakePlanAt(at):rescuePlanAt(kind,at);}catch{plan=null;}
     // The minute moved under the card and its plan no longer holds: the card shows the plan of this minute.
     if(!plan||!shown||plan.sameBake!==shown.sameBake||Math.abs(plan.bake-shown.bake)>60000){setRescue({kind:rescue.kind});return;}
     setRescue(null);
@@ -7899,19 +7911,21 @@ export default function Home() {
   };
   /** After "Not yet": the plan that starts now, said on the step itself in Preparation, above the page elsewhere. */
   const rescueCard=rescue&&recipeGenerated&&!showProductHome&&!showWelcomeBack&&!bakedDone&&eatTime?(()=>{
-          const now=Date.now(),when=(ms:number)=>statusTime(ms,now,fr),plan=rescueRemake?rescueRemake.plan??rescuePlan:rescuePlan,kind:RescueKind=rescueRemake?.plan?'preferment':rescue.kind;
+          const now=Date.now(),when=(ms:number)=>statusTime(ms,now,fr),renew=!!rescueRemake?.plan&&(rescueRemake.plan.sameBake||!rescuePlan),plan=renew?rescueRemake!.plan:rescuePlan,kind:RescueKind=renew?'preferment':rescue.kind,other=!rescueRemake?null:renew?rescuePlan:rescueRemake.plan;
           const prefName=prefermentType==='biga'?(fr?'la biga':'the biga'):(fr?'le poolish':'the poolish');
           const yeast=plan&&plan.yeastFrom!==undefined&&plan.yeastTo!==undefined&&Math.abs(plan.yeastFrom-plan.yeastTo)>=0.05
             ?(fr?` avec ${formatYeastDose(plan.yeastTo,'fr')} de levure (au lieu de ${formatYeastDose(plan.yeastFrom,'fr')})`:` with ${formatYeastDose(plan.yeastTo,'en')} of yeast (was ${formatYeastDose(plan.yeastFrom,'en')})`):'';
           const act=kind==='preferment'
-            ?(fr?`Préparez ${rescueRemake?'un nouveau poolish':prefName} maintenant${plan&&plan.mix!==+startTime?` et pétrissez à ${when(plan.mix)}`:''}`:`Make ${rescueRemake?'a new poolish':prefName} now${plan&&plan.mix!==+startTime?` and start the dough at ${when(plan.mix)}`:''}`)
+            ?(fr?`Préparez ${renew?'un nouveau poolish':prefName} maintenant${plan&&plan.mix!==+startTime?` et pétrissez à ${when(plan.mix)}`:''}`:`Make ${renew?'a new poolish':prefName} now${plan&&plan.mix!==+startTime?` and start the dough at ${when(plan.mix)}`:''}`)
             :(fr?`Pétrissez maintenant${yeast}`:`Start the dough now${yeast}`);
           // "at 7:30pm" today, "on Fri 18 Dec · 7:30pm" another day (FR « à 19h30 », « le ven. 18 déc. · 19h30 »).
           const today=(ms:number)=>new Date(ms).toDateString()===new Date(now).toDateString();
           const on=(ms:number)=>`${today(ms)?(fr?'à':'at'):(fr?'le':'on')} ${when(ms)}`;
           const short=(ms:number)=>today(ms)?`${fr?'à':'at'} ${formatClock(new Date(ms),locale)}`:`${new Date(ms).toLocaleDateString(fr?'fr-FR':enDateTag(),{weekday:'short'})} ${formatClock(new Date(ms),locale)}`;
           // Round 117 (F2): the poolish's own age and limit, before what to do about it.
-          const old=rescueRemake?(fr?`Votre poolish est passé : il était bon jusqu’à ${when(rescueRemake.until)}. `:`Your poolish is past its best: it was good until ${when(rescueRemake.until)}. `):'';
+          const past=rescueRemake?new Date(Math.floor(rescueRemake.until/900000)*900000):null;
+          const pastAt=past?`${past.toDateString()===new Date(now).toDateString()?'':`${past.toLocaleDateString(fr?'fr-FR':enDateTag(),{weekday:'short'})} `}${formatClock(past,locale)}`:'';
+          const old=!past?'':fr?`Votre poolish est passé\u00a0: il était bon jusqu’à ${pastAt}. `:`Your poolish is past its best: it was good until ${pastAt}. `;
           // Round 117 (F6): the night steps of the plan, before the tap that takes it.
           const nightOf=(k:RescueKind,p:RescuePlan|null)=>{if(!p)return '';const start=rescueStart(k),steps=nightHandsOn([...actionsOf(k==='preferment'?p.mix:start,p.bake,p.shape)],blocks).filter(a=>!/^(mix|autolyse)/.test(a.id)||+a.at-start>3600000);
             const said=nightStepsLine(steps,fr,commercialMethod==='poolish'||commercialMethod==='biga'?commercialMethod:null);return said?` ${said}`:'';};
@@ -7923,8 +7937,8 @@ export default function Home() {
           const label=!plan?(fr?'Choisir une heure de cuisson':'Choose a bake time'):plan.sameBake?(fr?`Commencer · ${meal}`:`Start now · ${meal}`):(fr?`Commencer · cuisson ${short(plan.bake)}`:`Start now · bake ${short(plan.bake)}`);
           return <section className="bh-start-status" data-rescue={!plan?'none':plan.sameBake?'same':'moved'} aria-label={fr?'Nouveau plan':'Updated plan'}>
             <p data-rescue-line>{old}{line}{nightOf(kind,plan)}</p>
-            <div className="bh-start-actions"><button type="button" data-rescue-start style={{...NEXT_CTA,whiteSpace:'nowrap'}} onClick={plan?()=>acceptRescue(kind,plan):rescueToBakeTime}>{label}</button></div>
-            {rescueRemake?.plan&&rescuePlan&&<button type="button" className="bh-start-link" data-rescue-anyway onClick={()=>acceptRescue('mix-after',rescuePlan)}>{fr?'Pétrir avec celui-ci':'Use this one anyway'}</button>}
+            <div className="bh-start-actions"><button type="button" data-rescue-start style={{...NEXT_CTA,whiteSpace:'nowrap'}} onClick={plan?()=>acceptRescue(kind,plan,renew):rescueToBakeTime}>{label}</button></div>
+            {other&&<button type="button" className="bh-start-link" data-rescue-other={renew?'keep':'remake'} onClick={()=>acceptRescue(renew?'mix-after':'preferment',other,!renew)}>{renew?(fr?'Pétrir avec celui-ci':'Use this one anyway'):(fr?`Refaire le poolish · cuisson ${short(other.bake)}`:`Make a new one · bake ${short(other.bake)}`)}</button>}
             <button type="button" className="bh-start-link" data-rescue-back onClick={()=>setRescue(null)}>{fr?'Retour':'Back'}</button>
           </section>;
         })():null;
