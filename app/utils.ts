@@ -417,6 +417,11 @@ export function sourdoughBulkH(styleKey: string, kitchenTemp: number): number {
  *  under The Sourdough Journey's 11.5–13 h (a 75 % rise, the dough at the kitchen's temperature throughout; this dough
  *  leaves the bowl near 24 °C). Below 18 °C the ratio is held: no published point. The starter % scales it as today's. */
 export const COOL_BULK_FROM_C = 24;
+/** Round 120: less levain for a rise that lasts the night, in a kitchen up to 21 °C. */
+export const OVERNIGHT_RISE_MAX_C = 21, OVERNIGHT_SHAPED_COLD_MAX_H = 16;
+export function overnightStarterPcts(kitchenTemp: number): number[] {
+  return kitchenTemp <= OVERNIGHT_RISE_MAX_C ? [20, 17.5, 15, 12.5, 10, 7.5] : [];
+}
 const COOL_BULK_20_H = 7, COOL_BULK_HELD_C = 18;
 export function coolBulkStretch(kitchenTemp: number): number {
   if (!(kitchenTemp < COOL_BULK_FROM_C)) return 1;

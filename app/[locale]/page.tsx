@@ -1,5 +1,5 @@
 'use client';
-import { coolKitchenLine } from '../utils/readinessSigns';
+import { coolKitchenLine, overnightRiseLine } from '../utils/readinessSigns';
 import { busyRowTag, busyKind } from '../utils/busyWords';
 import { nextRebakeAt, rebakeLeadMs } from '../utils/rebakeDate';
 import { minutesPerPizza } from '../utils/partyPacing';
@@ -4094,6 +4094,9 @@ export default function Home() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   // Round 115: one honest line where a cool kitchen's plan kept the shorter rise.
   const coolNote = yeastType === 'sourdough' && kitchenTemp < COOL_BULK_FROM_C && !longBulk && schedule ? coolKitchenLine(bakeType === 'pizza', locale === 'fr') : undefined;
+  // Round 120: a levain % below the kitchen's own is the planner's, for the rise through the night.
+  const levainLowered = yeastType === 'sourdough' && starterPctOverride === undefined && autoStarterPct !== undefined && autoStarterPct < referenceStarterPct(kitchenTemp);
+  const overnightNote = levainLowered && schedule ? overnightRiseLine(locale === 'fr') : undefined;
   const shortOutLine = useMemo(() => shortOutFor(false), [schedule, eatTime, blocks, yeastType, styleKey, mixerType, startTime, kitchenTemp, planPreheatMin, numItems, selectedMixingBatches, prefermentType, levainBulkFactor, exitLeadMin, planLadder, locale]);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const takeOutWarm = useMemo(() => shortOutLine ? shortOutFor(true) : null, [shortOutLine]);
@@ -7935,7 +7938,7 @@ export default function Home() {
   const hydSum=recommendedHydration(styleKey,ovenType as OvenType,kitchenTemp,humidity,recipeFlourBlend(styleKey,'custom',flourChosen?flourBlend:undefined),mixerType ?? 'hand');
   const basis=flourChosen?flourWaterBasis(flourBlend,locale):null;
   const rows=recipeWhyRows({locale,styleKey,ovenType:ovenType??null,hydration:enrichedDirectOnly||r.enrichment||!Number.isFinite(r.hydration)?null:r.hydration,manualHydration:manualHydration!==undefined,recommended:hydSum.total,sum:hydSum,flourMeasured:!!basis?.measured,
-    yeast:r.sourdough&&Number.isFinite(r.sourdough.starterPctMin)?{kind:'levain',pct:levainPlannedPct(r.sourdough),source:starterPctOverride!==undefined?'baker':autoStarterPct!==undefined?'raised':'kitchen'}:r.yeast?{kind:'commercial',amount:r.preferment||!Number.isFinite(r.yeast.convertedGrams)?null:formatYeastDose(r.yeast.convertedGrams,locale)}:null,
+    yeast:r.sourdough&&Number.isFinite(r.sourdough.starterPctMin)?{kind:'levain',pct:levainPlannedPct(r.sourdough),source:starterPctOverride!==undefined?'baker':levainLowered?'lowered':autoStarterPct!==undefined?'raised':'kitchen'}:r.yeast?{kind:'commercial',amount:r.preferment||!Number.isFinite(r.yeast.convertedGrams)?null:formatYeastDose(r.yeast.convertedGrams,locale)}:null,
     planH:(+eatTime-+startTime)/3600000,fridgeH:schedule.totalColdHours??0,kitchenC:kitchenTemp,doughC:r.targetDoughTemp ?? r.thermal?.targetDoughTemp ?? null,
     preferment:r.preferment&&(prefermentType==='poolish'||prefermentType==='biga')&&prefOffsetH>0?{type:prefermentType,pct:prefermentFlourPct ?? prefPctDefault,hours:prefOffsetH,place:prefermentType==='biga'&&!prefGoesInFridge?'cool':prefGoesInFridge?'fridge':'room'}:null,
     temp:c=>displayTemp(c,units,locale)});
@@ -8564,7 +8567,7 @@ export default function Home() {
                         <div style={{ display: 'flex', flexDirection: 'column', gap: '32px' }}>
 
                           <RecipeOutput
-                            coolNote={coolNote}
+                            coolNote={coolNote} overnightNote={overnightNote}
                             mixerConfirmed={confirmed('mixer',mixerType)}
                             starterEvents={guideStarterEvents} sharedStarterFeed={sharedFeedNote} jarClash={jarClashLine} jarSteps={jarStepsNote} mixingTime={startTime}
                             
@@ -9103,6 +9106,8 @@ export default function Home() {
                       </label>
                       <p style={{margin:'6px 0 0',fontSize:14,color:'var(--smoke)',lineHeight:1.45}}>{starterPctOverride!==undefined
                         ? (fr?'Le pointage suit cette quantité : moins de levain, pointage plus long.':'The rise follows this amount: less starter, longer rise.')
+                        : levainLowered
+                        ? (fr?'Réduit pour que la pâte pousse toute la nuit.':'Lowered so the dough can rise overnight.')
                         : autoStarterPct!==undefined
                         ? (fr?'Augmenté pour que le pointage tienne dans votre temps libre.':'Raised so the rise fits your free time.')
                         : (fr?'Calculé pour votre cuisine. Modifiez-le, le pointage suit.':'Set for your kitchen. Change it and the rise follows.')}</p>
@@ -9427,7 +9432,7 @@ export default function Home() {
                       ) : (
                         <div style={{ display: 'flex', flexDirection: 'column', gap: '32px' }}>
                           <RecipeOutput
-                            coolNote={coolNote}
+                            coolNote={coolNote} overnightNote={overnightNote}
                             mixerConfirmed={confirmed('mixer',mixerType)}
                             starterEvents={guideStarterEvents} sharedStarterFeed={sharedFeedNote} jarClash={jarClashLine} jarSteps={jarStepsNote} mixingTime={startTime}
                             

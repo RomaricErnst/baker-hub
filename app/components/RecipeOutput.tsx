@@ -30,6 +30,8 @@ import { recipeStages, stageYeastDoses, levainSplit, levainPlannedPct, type Reci
 interface RecipeOutputProps extends WaterSettingsProps {
   /** Round 115: a cool kitchen's plan that kept the shorter rise (coolKitchenLine). */
   coolNote?: string;
+  /** Round 120: the loaf rises through the night with less levain (overnightRiseLine). */
+  overnightNote?: string;
   /** Round 60 (d): Fine-tune's verdict on a typed yeast amount the recipe does not use, kept as one line of the note. */
   entryNote?: string | null;
   /** Round 60 (i, audit): one tap where the weights first appear (the Menu keeps the setting).
@@ -518,7 +520,7 @@ function StarterPrepCard({
 }
 
 // ── Component ─────────────────────────────────
-export default function RecipeOutput({ coolNote,
+export default function RecipeOutput({ coolNote, overnightNote,
   result, numItems, itemWeight, styleName, styleKey, mixerType, kitchenTemp, fridgeTemp = 6, fermEquivHours, totalColdHours = 0, mode = 'simple', view = { pct: false, cups: false }, onViewChange, onAdjustPct, onUndoAdjust, bakeType = 'pizza', ovenType = null, prefermentType,
   saveStatus, onSave, wastePct, flourBlend, explicitFlour = false, units,
   starterEvents, sharedStarterFeed, jarClash, jarSteps, mixingTime, feedTime, feed2Time, fridgeOutTime, starterPeakTime, planningMode, usingPeak2, feedRatio, starterLocation, starterTimesOnPlan = false,
@@ -1204,6 +1206,7 @@ export default function RecipeOutput({ coolNote,
       )}
       {entryNote && !(yeastInfo && !hasPref) && <div data-entry-verdict><InfoCard icon="" level="warn" title={t('recipeOutput.watchOut')} body={entryNote} /></div>}
 
+      {overnightNote && <p data-overnight-rise style={{ margin: 0, fontSize: 15, lineHeight: 1.5, color: 'var(--ash)' }}>{overnightNote}</p>}
       {coolNote && <div data-cool-kitchen-note><InfoCard icon="" level="warn" title={t('recipeOutput.watchOut')} body={coolNote} /></div>}
 
       {/* ── Sourdough guidance ────────────────────── */}
