@@ -451,7 +451,7 @@ export function sessionClockPlan(entry: JournalEntry, locale: string, now = Date
   if (prefAt != null) raw.push({ at: prefAt, title: pref === 'biga' ? (fr ? 'Préparer la biga' : 'Make Biga') : (fr ? 'Préparer le poolish' : 'Make Poolish'), asks: pref!, done: prefDone && !prefUnderWay, started: prefUnderWay, answer: prefDone && !!s.execution?.answer });
   // Round 118 (4): the mix's length, from its start to the rise's (the timeline's), as the guide's own step has it.
   const riseAt = s.computedRecipe?.timelineSteps?.find(t => t.id === 'bulk_ferm')?.time;
-  const asksAfter = (at: number) => typeof riseAt === 'number' && riseAt > at ? { askAfterMs: onTimeMs((riseAt - at) / 3600000) } : {};
+  const asksAfter = (at: number) => typeof riseAt === 'number' && riseAt > at ? { askAfterMs: onTimeMs(Math.ceil((riseAt - at) / 900000 - 1e-6) / 4) } : {};
   const acts = Array.isArray(handsOn) ? handsOn.filter((a): a is { id: string; at: number } => typeof a?.id === 'string' && typeof a.at === 'number' && Number.isFinite(a.at)) : [];
   for (const a of acts) {
     const id = a.id.replace(/-batch-\d+$/, '');

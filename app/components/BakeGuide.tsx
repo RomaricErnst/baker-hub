@@ -1438,7 +1438,7 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
     return autolyseAction && mixAct && +mixAct.at > +autolyseAction.at ? (+mixAct.at - +autolyseAction.at) / 3600000 + 0.25 : undefined; })();
   /** Round 118 (4): Home, the bar and the Recipe ask about the mix once its own length and 15 minutes have passed (R6,
    *  `onTimeMs`). The step itself still offers "Yes · Not yet" from 15 minutes in: a baker who has not begun answers there. */
-  const mixAskAfterMs = onTimeMs(schedule.mixingDurationH ?? 0, lateMixAfterGuideH !== undefined ? lateMixAfterGuideH - 0.25 : 0);
+  const mixAskAfterMs = onTimeMs(Math.ceil((schedule.mixingDurationH ?? 0) * 4 - 1e-6) / 4 /* the step's length as shown, on the plan's quarter hours */, lateMixAfterGuideH !== undefined ? lateMixAfterGuideH - 0.25 : 0);
   const [learnTerm, setLearnTerm] = useState<string | null>(null);
   // Round 60 (a): Baking & serving is a list like Preparation (rows open in place); only the phase-less guide pages.
   const [currentStep, setCurrentStep] = useState(phase ? 0 : 1);
