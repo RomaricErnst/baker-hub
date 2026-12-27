@@ -2305,7 +2305,8 @@ export default function Home() {
   // Starter choices below come from user controls. Do not include solver outputs
   // (nextFeedRatio, events, peak or validity): planner initialization can refresh
   // those without changing a restored, already validated recipe.
-  const recipeInputKey = JSON.stringify([bakeType,styleKey,numItems,itemWeight,totalFlourTarget,ovenType,ovenConstruction,mixerType,customMixerCapacityG,mixingBatches,yeastType,kitchenTemp,humidity,fridgeTemp,manualHydration,manualOil,manualSugar,manualSalt,flourChosen?flourBlend:null,prefermentType,prefermentType!=='none'?(prefermentFlourPct??prefPctDefault):prefermentFlourPct,targetDoughTemp,flourInFridge,measuredFlourTemp,measuredPrefermentTemp,wasteAllowance,addSeeds,priorityOverride,yeastPctOverride,fridgeTimeH,prefYeastOverride,starterPctOverride,autoStarterPct,...(longBulk?['longBulk']:[]),starterState,starterLocation,planningMode,lastFedTime?.getTime()??null,knownPeakTime?.getTime()??null,hasNotFedYet,lastFedAge,lastFeedRatio,nextFeedRatioOverride,ratioMode,tang,
+  // Round 117 (W2): Custom writes a sourdough's method as 'levain' where Simple leaves 'none': the same dough, so the same key.
+  const recipeInputKey = JSON.stringify([bakeType,styleKey,numItems,itemWeight,totalFlourTarget,ovenType,ovenConstruction,mixerType,customMixerCapacityG,mixingBatches,yeastType,kitchenTemp,humidity,fridgeTemp,manualHydration,manualOil,manualSugar,manualSalt,flourChosen?flourBlend:null,yeastType==='sourdough'?'levain':prefermentType,yeastType!=='sourdough'&&prefermentType!=='none'?(prefermentFlourPct??prefPctDefault):prefermentFlourPct,targetDoughTemp,flourInFridge,measuredFlourTemp,measuredPrefermentTemp,wasteAllowance,addSeeds,priorityOverride,yeastPctOverride,fridgeTimeH,prefYeastOverride,starterPctOverride,autoStarterPct,...(longBulk?['longBulk']:[]),starterState,starterLocation,planningMode,lastFedTime?.getTime()??null,knownPeakTime?.getTime()??null,hasNotFedYet,lastFedAge,lastFeedRatio,nextFeedRatioOverride,ratioMode,tang,
     // Round 9 (bug B): where the poolish or biga ripens changes the recipe; appended so the stale card's indices hold.
     prefermentType==='poolish'?poolishStorage:null,prefermentType==='biga'?bigaStorage:null]);
   const previousRecipeInputKey = useRef(recipeInputKey);
@@ -4970,8 +4971,14 @@ export default function Home() {
       // The Simple answer only implied a last feed; Custom's Starter step asks for the real one.
       // Where it is was a real answer, so Customize keeps it (16 Nov 2026 review: asked twice).
       confirmSetting('starterLocation',starterLocation);
-      setSimpleStarterAnswer(null);setPlanningMode('last_fed');setKnownPeakTime(null);setLastFedTime(null);setLastFedAge(null);
-      setStarterEvents([]);setStarterPlanResetKey(k=>k+1);
+      setSimpleStarterAnswer(null);
+      // Round 117 (W2): a recipe already made keeps the starter it was planned with, as it keeps its oven, flour and
+      // preferment (adoptRecipeMethod): clearing it took the feeds off the plan for a baker who only looked at Customize.
+      // The Starter step shows the answer and changes it; without a recipe that step still asks.
+      if (!recipeGenerated) {
+        setPlanningMode('last_fed');setKnownPeakTime(null);setLastFedTime(null);setLastFedAge(null);
+        setStarterEvents([]);setStarterPlanResetKey(k=>k+1);
+      }
     }
     if (key === 'simple') applySimpleCarry();
     if (key === 'simple' && !yeastType) {
