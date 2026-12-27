@@ -895,6 +895,8 @@ utils.ts STYLE_FERM_DEFAULTS · SchedulePicker.tsx STYLE_FERM_DEFAULTS · Fermen
   (8) The shopping lists hold what the steps ask for: baking paper (home oven's tray, round pizzas), fine semolina (stone, steel, pizza oven), the water line's ice (`doughIceG`, the Recipe's own split). US readers read "parchment paper".
   (9) While the mix's own time runs, its late question is "Have you started the dough?"; "mixed" once that time is over. "Plan updated" calls a stated finish "Dough mixed 6:25pm". After a mix answered hours late the button goes to the page due now, past folds aside. During the service Home reads "5 of 10 baked".
 
+- Round 122 (28 Dec 2026, seventh run): one plan rule for a direct dough or a levain, Simple or Custom (`planLadder` 'all'): the same choices gave one fridge trip after Generate then Customize, and two with a 10:15pm shaping when Customize came first. A poolish or biga in Custom keeps the hot-kitchen ladder. `simplePlanKept` is gone.
+
 ## Supabase & Auth
 - Project: mguwsdonfsyioyelseuf (ap-southeast-1) · URL https://mguwsdonfsyioyelseuf.supabase.co
 - Anon key in .env.local (NEXT_PUBLIC_SUPABASE_ANON_KEY) — NEVER commit .env.local

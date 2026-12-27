@@ -132,7 +132,7 @@ export default function SessionViewer({
         (snap.mixerType ?? 'hand') as MixerType,
         (snap.styleKey ?? 'neapolitan') as StyleKey,
         snap.numItems, snap.mixingBatches ?? 1, snap.yeastType === 'sourdough', 1, undefined,
-        snap.tab === 'simple' ? 'all' : 'hot',
+        snap.tab === 'simple' || !snap.prefermentType || snap.prefermentType === 'none' || snap.prefermentType === 'levain' ? 'all' : 'hot',
       );
     } catch { return null; }
   }, [snap, cr]);

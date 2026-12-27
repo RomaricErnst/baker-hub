@@ -1373,9 +1373,6 @@ export default function Home() {
   const [adjustOpen, setAdjustOpen] = useState(false);
   /** A Simple bake fine-tuned through Adjust: its entered amounts and fridge time apply as Custom's do. */
   const [fineTunedSimple, setFineTunedSimple] = useState(false);
-  // Round 113 (p5): a Simple recipe opened with Customize keeps its plan's rules (planLadder): the same oven chosen there
-  // or with the bake time's "Change" gives the same plan. A poolish or biga is another method: Custom's own rules.
-  const [simplePlanKept, setSimplePlanKept] = useState(false);
   /** The bake before the last adjustment: "Adjusted · Undo" restores it. Not saved. */
   const [adjustUndo, setAdjustUndo] = useState<SessionData | null>(null);
   const adjustRef = useRef<{ snapshot: SessionData; key: string; confirmed: string[]; prefermentChosen: boolean; finishing: boolean } | null>(null);
@@ -2061,7 +2058,7 @@ export default function Home() {
     lastCustomCarryRef.current = null; setPresetSteps([]); setLastKitchenTemp(null); setLastYeastShown(null);setPrefPresetWhy(null);setLastStarterAnswer(null);
     setPrefTapped(session.prefermentTapped === 'none' || session.prefermentTapped === 'poolish' || session.prefermentTapped === 'biga' ? session.prefermentTapped : null);
     // Round 41 (2): a restored bake has no Adjust open and no Undo; it says whether it was fine-tuned through Adjust.
-    setAdjustOpen(false); setAdjustUndo(null); setFineTunedSimple(session.tab === 'simple' && session.fineTunedSimple === true); setSimplePlanKept(session.tab === 'custom' && session.simplePlanKept === true);
+    setAdjustOpen(false); setAdjustUndo(null); setFineTunedSimple(session.tab === 'simple' && session.fineTunedSimple === true);
     // The restored bake is what is shown (round 28: Reload › Back kept the home screen, and Resume then showed it bare).
     setShowProductHome(false);
     try { setJournalId(session.recipeGenerated ? currentJournalId() : null); } catch {}
@@ -2501,9 +2498,10 @@ export default function Home() {
   const shownPreheatExtraMin = preheatMin - planPreheatMin;
   // Bake again's fridge-exit lead; `exitLeadMin` below is what every schedule is built with (an entered yeast's fit wins).
   const exitLeadOnly = exitLeadFor(exitLead, kitchenTemp, styleKey);
-  // One trip to the fridge (buildSchedule planLadder): every kitchen in Simple, hot kitchens in Custom (owner,
-  // 21 Nov 2026), none for a bake under way kept as it was made (hotPlanRules.ts). Every planner gets the same.
-  const planLadder: PlanLadder = tab === 'simple' || adjustOpen || (simplePlanKept && (prefermentType === 'none' || prefermentType === 'levain')) ? 'all' : 'hot';
+  // One trip to the fridge (buildSchedule planLadder): every kitchen in Simple, and in Custom for a direct dough or a
+  // levain (round 122, p5: the same choices gave one trip after "Generate" and a 10:15pm shaping after "Customize" first);
+  // with a poolish or biga in Custom, hot kitchens only (owner, 21 Nov 2026). Every planner gets the same.
+  const planLadder: PlanLadder = tab === 'simple' || adjustOpen || !prefermentType || prefermentType === 'none' || prefermentType === 'levain' ? 'all' : 'hot';
   /** Round 41 (2): Custom's entered amounts and fridge time, also in a Simple bake fine-tuned through Adjust. */
   const customRules = tab === 'custom' || fineTunedSimple;
 
@@ -3377,7 +3375,7 @@ export default function Home() {
       ovenType, ovenConstruction, mixerType, yeastType, ...(simpleOvenChanged ? {simpleOvenChanged: true} : {}),
       kitchenTemp, waterSource, measuredWaterTemp, waterMethod, spiralIceConfirmed, mixingBatches, mixerCapacityG: customMixerCapacityG, resultNotes, previousNote, previousRating, rebakeApplied, preheatExtraMin, exitLead, planExitLead: planExitLead(schedule, kitchenTemp, styleKey), containerCapacityLitres, humidity, fridgeTemp,
       flourBlend, prefermentType, prefermentFlourPct, prefOffsetH, timingOverrides, execution, mixExecution, starterFeedRecords, starterRecoveryPending,
-      qtyChosen, flourChosen, prefermentChosen, customKitchenConfirmed, confirmedSettings: adjustOpen && adjustRef.current ? adjustRef.current.confirmed : confirmedSettings, ...(fineTunedSimple ? {fineTunedSimple: true} : {}), ...(simplePlanKept && tab === 'custom' ? {simplePlanKept: true} : {}), ...(prefTapped ? {prefermentTapped: prefTapped} : {}),
+      qtyChosen, flourChosen, prefermentChosen, customKitchenConfirmed, confirmedSettings: adjustOpen && adjustRef.current ? adjustRef.current.confirmed : confirmedSettings, ...(fineTunedSimple ? {fineTunedSimple: true} : {}), ...(prefTapped ? {prefermentTapped: prefTapped} : {}),
       manualHydration, manualOil, manualSugar, manualSalt, yeastPctOverride, ...(fridgeTimeH!==undefined&&yeastPctOverride===undefined?{fridgeTimeH}:{}), prefYeastOverride, entryNightKept: yeastPctOverride !== undefined || prefYeastOverride ? entryNightKept : undefined, ...(yeastPctOverride !== undefined && acceptedEntry ? {acceptedEntry} : {}), ...(remaining ? {remaining} : {}), starterPctOverride, autoStarterPct, ...(longBulk ? {longBulk} : {}),
       targetDoughTemp, flourInFridge, measuredFlourTemp, measuredPrefermentTemp, wastePct: wasteAllowance, addSeeds, priorityOverride,
       prefGoesInFridge, poolishStorage, bigaStorage,
@@ -5085,7 +5083,7 @@ export default function Home() {
     } catch { return false; }
   }
   function chooseMode(key: 'simple' | 'custom') {
-    setAdjustOpen(false); setAdjustUndo(null); setFineTunedSimple(false); setSimplePlanKept(false);
+    setAdjustOpen(false); setAdjustUndo(null); setFineTunedSimple(false);
     const profile = styleKey ? getBreadProtocol(styleKey) : undefined;
     const ordinaryOven = bakeType === 'bread' ? 'standard_bread' : 'home_oven_standard';
     if (!ovenType || (profile && !profile.equipment.includes(ovenType))) {
@@ -5437,7 +5435,7 @@ export default function Home() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [adjustOpen, activeTab, protocolStale, planReplanPending, replanReturn, recipeInputKey]);
   // "Customize my bake" from My bake (Simple): the bake switches to Custom in place. Also the Recipe's baker's % "Adjust" (round 37, item 12).
-  function customizeFromSimple(){ const carry=lastCustomCarryRef.current; const carried=!!(carry?.oven||carry?.mixer||carry?.flour); chooseMode('custom'); if(recipeGenerated){ setSimplePlanKept(true);
+  function customizeFromSimple(){ const carry=lastCustomCarryRef.current; const carried=!!(carry?.oven||carry?.mixer||carry?.flour); chooseMode('custom'); if(recipeGenerated){ 
                   // The recipe was made with this oven and kneading: the Equipment step shows them chosen,
                   // as its row does (18 Nov 2026 retention: "Standard home oven" in the row, nothing selected on the step).
                   // Round 34 (owner): last time's Custom oven, mixer and flour when there are some (applyLastCustomCarry),
@@ -5801,7 +5799,7 @@ export default function Home() {
     rememberLastEquipment({bakeType,oven:confirmed('oven',ovenType)?ovenType:null,mixer:confirmed('mixer',mixerType)?mixerType:null,
       yeast:yeastType&&yeastType!=='sourdough'&&confirmed('yeast',yeastType)?yeastType:null});
     setAutoStarterPct(undefined);setLongBulk(false);setPrefTapped(null);
-    setAdjustOpen(false); setAdjustUndo(null); setFineTunedSimple(false); setSimplePlanKept(false);
+    setAdjustOpen(false); setAdjustUndo(null); setFineTunedSimple(false);
     setPendingSession(null);
     setScheduleCandidateValid(true);
     setBatchView('style');setProtocolView('dough');setServiceView('dough');setFillingsReturn(null);setPrepReturnToService(null);setShoppingReturnToFillings(false);
@@ -6132,7 +6130,7 @@ export default function Home() {
     setStarterPlanResetKey(value => value + 1);
     setConfirmedSettings((snap.confirmedSettings ?? []).filter(item=>typeof item==='string'));
     setTab(snap.tab as 'simple' | 'custom');
-    setAdjustOpen(false); setAdjustUndo(null); setFineTunedSimple(snap.tab === 'simple' && snap.fineTunedSimple === true); setSimplePlanKept(snap.tab === 'custom' && snap.simplePlanKept === true);
+    setAdjustOpen(false); setAdjustUndo(null); setFineTunedSimple(snap.tab === 'simple' && snap.fineTunedSimple === true);
     setBakeType(snap.bakeType as BakeType | null);
     setBakeName(snap.bakeName ?? ''); setNameHour(!rb && typeof snap.nameHour === 'number' ? snap.nameHour : undefined);
     setStyleKey(snap.styleKey as StyleKey | null);

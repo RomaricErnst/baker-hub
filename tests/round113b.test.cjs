@@ -30,8 +30,7 @@ test('A2: one flour on the recipe, My choices and the shopping list; the same pl
  assert.match(recipe,/const showSelectedFlour = explicitFlour \|\| \(mode === 'custom' && \(\(result\.flourParts\?\.length \?\? 0\) > 1 \|\| !!flourBlend\?\.flour2\)\);/);
  assert.match(page,/!flourChosen && !flourBlend\.flour2 && styleKey \? recommendedFlourName\(styleKey, locale, prefersBroiler\(\)\) : flourSummary\(\)/);
  assert.equal(page.match(/explicitFlour=\{flourChosen\}/g).length,2); // Simple's and Custom's recipe: a chosen flour keeps its name
- assert.match(page,/tab === 'simple' \|\| adjustOpen \|\| \(simplePlanKept && \(prefermentType === 'none' \|\| prefermentType === 'levain'\)\) \? 'all' : 'hot'/);
- assert.match(page,/chooseMode\('custom'\); if\(recipeGenerated\)\{ setSimplePlanKept\(true\);/);
+ assert.match(page,/tab === 'simple' \|\| adjustOpen \|\| !prefermentType \|\| prefermentType === 'none' \|\| prefermentType === 'levain' \? 'all' : 'hot'/);
 });
 
 test('A2: a start that moves with the flour alone says so, once',()=>{
