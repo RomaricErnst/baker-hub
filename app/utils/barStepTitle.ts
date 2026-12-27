@@ -28,6 +28,7 @@ const SHORT: [RegExp, string][] = [
   [/^Pétrir la pâte$/, 'Pétrir'],
   [/^Frasage et pétrissage$/, 'Pétrir'],
   [/^Sortir (?:la pâte|le pain|la pâte façonnée)(?: du réfrigérateur)?(?: · .*)?$/, 'Sortir la pâte'],
+  [/^Sortir le pâton(?: du réfrigérateur)?(?: · .*)?$/, 'Sortir le pâton'],
   [/^Sortir le levain(?: du réfrigérateur)?$/, 'Sortir le levain'],
   [/^Mettre le levain au réfrigérateur$/, 'Levain au frigo'],
   [/^Sortir la plaque du réfrigérateur$/, 'Sortir la plaque'],

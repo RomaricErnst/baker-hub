@@ -3,7 +3,7 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs'),vm=require('node:vm'),ts=require('typescript');
 require('./load-production.cjs');
 const {saveSession,loadSession,serializeStarterEvents}=require('../app/lib/session.ts');
-const {overdueStarterFeed,shiftStarterPlanAfterFeed}=require('../app/utils/bakeExecution.ts');
+const {overdueStarterFeed,shiftStarterPlanAfterFeed,FEED_PLAN_FIELDS}=require('../app/utils/bakeExecution.ts');
 const {formatClock}=require('../app/utils/units.ts');
 const {computeStarterPeakMs}=require('../app/utils/starterPeak.ts');
 const source=fs.readFileSync('app/[locale]/page.tsx','utf8');
@@ -11,8 +11,10 @@ const handlers=source.slice(source.indexOf('  function recordedFeedAnchor('),sou
 function recover(actual,guide=false,extra={}){
  const now=Date.now(),last=new Date(now-24*3600000),peak=new Date(now-12*3600000),planned=new Date(now-3600000);
  const events=[{kind:'last_fed',time:last},{kind:'known_peak',time:peak},{kind:'refresh',time:planned,feedingRatio:4},{kind:'pre_mix',time:new Date(now+3600000)}];
- const state={},context={Date,Number,starterEvents:events,starterFeedRecords:[],missedStarterFeed:events[2],nextFeedRatio:1,recipeGenerated:false,starterRecoveryPending:false,shiftStarterPlanAfterFeed,formatClock,locale:'en',lastFedTime:last,knownPeakTime:peak,serializeStarterEvents,saveSession:snapshot=>state.snapshot=snapshot,buildSessionPayload:overrides=>overrides,openDestination:value=>state.destination=value};
+ const state={},context={Date,Number,starterEvents:events,starterFeedRecords:[],missedStarterFeed:events[2],nextFeedRatio:1,recipeGenerated:false,starterRecoveryPending:false,shiftStarterPlanAfterFeed,formatClock,locale:'en',lastFedTime:last,knownPeakTime:peak,serializeStarterEvents,saveSession:snapshot=>state.snapshot=snapshot,buildSessionPayload:(overrides={})=>overrides,openDestination:value=>state.destination=value};
  for(const name of new Set(handlers.match(/\bset[A-Z]\w*/g)))context[name]=value=>state[name]=typeof value==='function'?value(0):value;
+ // Round 120 (A1): the record keeps the plan it moved, for Undo.
+ context.FEED_PLAN_FIELDS=FEED_PLAN_FIELDS;
  // Round 53: the handler freezes a feed's amounts from the recipe (none here).
  Object.assign(context,{recipe:null},extra);
  if(guide){context.feedEvent=events[3];context.feedEvent.feedingRatio=5;context.missedStarterFeed=undefined;}

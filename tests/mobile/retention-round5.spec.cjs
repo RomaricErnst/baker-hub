@@ -47,8 +47,8 @@ test('the home card says the step and its day; the next-day reopen at mix time l
  await expect(page.getByText('Time to mix the dough',{exact:true})).toHaveCount(0);
  const step=page.locator('section[data-guide-step]:visible').filter({hasText:'Cover and rest'}).first();
  await expect(step).toBeVisible();
- await expect(step).not.toContainText(/until \d/);
- await expect(step).toContainText('Cover and rest 30 min.');
+ // Round 118 (4): the end of the rest is a time only "if you began on time".
+ await expect(step).toContainText(/Cover and rest 30 min, until \d+:\d\dpm if you began on time/);
 });
 
 test('a long fridge rest names the step after it; the rest step is not opened with an empty Step done',async({page})=>{

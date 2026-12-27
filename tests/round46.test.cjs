@@ -69,7 +69,8 @@ test('A: the catalogue says in words what each flour is a good fit for (millers\
 test('A: last time is per style from the journal; a catalogue flour is that flour alone; the blend never hides', () => {
   assert.match(page, /const lastOfStyle = recentFlours\(listJournal\(\), styleKey, journalId, b => archivedBlendSelections\(b\)\.length > 0\)\[0\]\?\.blend/);
   assert.match(page, /const keptFlour: FlourBlend \| null = null;/);
-  assert.match(picker, /replaceWith\(singleFlour\(\{/); // round 86 (B): through replaceWith, which keeps what it replaced
+  // Round 120 (C3): the entry's blend is built by blendOfEntry (its card asks the planner with it), then replaces as before.
+  assert.match(picker, /function blendOfEntry[^}]*return singleFlour\(\{/); assert.match(picker, /replaceWith\(blendOfEntry\(f, statedW\)\)/); // round 86 (B): through replaceWith, which keeps what it replaced
   assert.doesNotMatch(picker, /'Your blend'/);
   assert.match(read('app/components/FlourCatalogueBrowser.tsx'), /data-flour-search-title/); assert.match(picker, /heading=\{searchHeading\}/); // round 51 (2): one page; round 86 (D): its heading reads by situation (Choose / Change flour / Replace blend)
 });
@@ -112,9 +113,9 @@ const poolishLine = () => buildBakeLine({ locale: 'en', start: at('2026-12-05T09
   preferment: { at: at('2026-12-05T09:45'), name: 'Poolish' } });
 test('C: the strip is the dough\'s places in words, the preferment as one, then the oven; no steps', () => {
   const segs = stripSegments(poolishLine(), 'en');
-  assert.deepEqual(segs.map(s => s.label.replace(/ /g, ' ')), ['Poolish 11 h 45', 'Bulk 1 h 30', 'Fridge 10 h 15', 'Out 2 h 15', 'Oven'] /* round 55: the first room spell is the bulk; round 61 (item 9): the oven has its word */);
+  assert.deepEqual(segs.map(s => s.label.replace(/ /g, ' ')), ['Poolish 11¾ h', 'Bulk 1 h 30', 'Fridge 10¼ h', 'Out 2 h 15', 'Oven'] /* round 55: the first room spell is the bulk; round 61 (item 9): the oven has its word */);
   assert.deepEqual(segs.map(s => s.kind), ['room', 'room', 'fridge', 'out', 'oven']);
-  assert.equal(stripSegments(poolishLine(), 'fr')[2].label.replace(/ /g, ' '), 'Frigo 10 h 15');
+  assert.equal(stripSegments(poolishLine(), 'fr')[2].label.replace(/ /g, ' '), 'Frigo 10¼ h');
   const layout = stripLayout(segs, 328, l => l.length * 6.5);
   assert.ok(Math.abs(layout[layout.length - 1].x1 - 328) < 0.01, 'fills the width');
   // Round 48 (7): every segment keeps a word, its label or its length.

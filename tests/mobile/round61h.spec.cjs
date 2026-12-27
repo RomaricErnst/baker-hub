@@ -128,8 +128,10 @@ for(const lang of ['en','fr']){
    void BUTTON;
    // Round 114: the strip is on the step's page, under which "Have you mixed the dough?" stands; a pointer never shows over
    // an open question (round 110), so the mix is answered first.
-   const planned=page.locator('[data-late-planned]:visible').first();
-   if(await planned.count())await planned.tap();
+   await require('./answer-mix.cjs').answerMixOnStep(page,6000);
+   // Round 118 (2): the balls' fridge step was never ticked either, and is asked once: another open question.
+   const fridge=page.locator('[data-fridge-yes]:visible').first();
+   await fridge.waitFor({timeout:6000}).then(()=>fridge.tap()).catch(()=>{});
    await scrollUntilPointer(page); // round 108: once no title or control is under the bar
    await expect(page.locator('[data-pointer]')).toHaveCount(1,{timeout:15000});
    await expect(page.locator('[data-pointer]')).toHaveAttribute('data-pointer','strip');

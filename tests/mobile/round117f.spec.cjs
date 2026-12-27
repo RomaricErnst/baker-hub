@@ -75,7 +75,7 @@ for(const fr of [false,true]){const L=(en,f)=>fr?f:en,lang=L('en','fr');test.des
    await expect(page.locator('.bh-step-done:visible')).toHaveCount(1);
    await noOverflow(page);await shot(page,`f4-balls-${lang}`);
    await ask.locator('[data-balls-not-out]').tap();
-   await expect(ask).toHaveText(L('Take the balls out now: they will stretch well from 9:00pm.','Sortez les pâtons maintenant\u00a0: ils s’étaleront bien à partir de 21h00.'));
+   await expect(ask).toContainText(L(/Take the balls out now: they will stretch well from 9:00pm(, after your [\d:]+pm bake)?\./,/Sortez les pâtons maintenant\u00a0: ils s’étaleront bien à partir de 21h00(, après votre cuisson de \d+h\d\d)?\./)); // round 118: past the planned bake, the bake that fits is offered
    await page.reload();await enter(page);
    await page.locator('[data-balls-out]:visible').tap();
    await expect(ask).toHaveCount(0);await page.reload();await enter(page);
@@ -88,7 +88,7 @@ for(const fr of [false,true]){const L=(en,f)=>fr?f:en,lang=L('en','fr');test.des
    await page.getByRole('button',{name:L(/Adjust timing/,/Ajuster les horaires/)}).last().tap();
    const time=page.locator('input[type="datetime-local"]:visible').first();
    await time.fill('2027-01-16T20:30');await time.blur();
-   await expect(page.getByText(L(/good to stretch until 9:00pm, last pizza around 9:30pm\.$/,/bons à étaler jusqu’à 21h00, dernière pizza vers 21h30\.$/)).first()).toBeVisible();
+   await expect(page.getByText(L(/good to stretch until 9:00pm, last pizza around 9:30pm(?:; put the last ones back in the fridge meanwhile)?\.$/,/bons à étaler jusqu’à 21h00, dernière pizza vers 21h30(?: ; remettez les derniers au frigo en attendant)?\.$/)).first()).toBeVisible();
    await expect(page.getByText(L(/the dough is fine/,/la pâte va bien/))).toHaveCount(0);
    await noOverflow(page);await shot(page,`f3-moved-${lang}`);
   });

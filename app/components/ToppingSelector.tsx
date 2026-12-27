@@ -456,13 +456,15 @@ function PizzaCard({ pizza, qty, locale, onQtyChange, onTap, styleKey, preheatLe
   );
 }
 
-export function PizzaIngredientDetails({pizza,locale,styleKey}: {pizza: Pizza; locale: string; styleKey?: string}) {
+/** `tomato`: the tinned tomatoes another chosen pizza brings. The list then buys, and Fillings and the oven card use, that
+ *  one tomato for every pizza, so the menu's card names it too (round 118, Megan: "Cooked marinara" here, tomatoes there). */
+export function PizzaIngredientDetails({pizza,locale,styleKey,tomato}: {pizza: Pizza; locale: string; styleKey?: string; tomato?: Pizza['ingredients'][number]}) {
   const l = locale === 'fr' ? 'fr' : 'en';
   const style = styleKey as import('../lib/toppingTypes').StyleKey | undefined;
   return <div>
     <p style={{fontSize:13,color:'var(--smoke)'}}>{l === 'fr' ? 'Quantités pour une pizza' : 'Amounts for one pizza'}</p>
     {(['before','after'] as const).map(order => {
-      const ingredients = pizza.ingredients.filter(ingredient => (style && ingredient.bakeOrderByStyle?.[style] || ingredient.bakeOrder) === order);
+      const ingredients = pizza.ingredients.map(given => tomato && given.id === 'marinara_sauce' ? { ...tomato, qtyPerPizza: given.qtyPerPizza ?? tomato.qtyPerPizza, name: { en: toppingBuyName(tomato, 'en'), fr: toppingBuyName(tomato, 'fr') } } : given).filter(ingredient => (style && ingredient.bakeOrderByStyle?.[style] || ingredient.bakeOrder) === order);
       if (!ingredients.length) return null;
       return <section key={order}>
         <h3 style={{fontSize:16,fontWeight:600,margin:'16px 0 8px'}}>{order === 'before' ? (l === 'fr' ? 'Avant cuisson' : 'Before baking') : (l === 'fr' ? 'Après cuisson' : 'After baking')}</h3>
@@ -482,8 +484,8 @@ export function PizzaIngredientDetails({pizza,locale,styleKey}: {pizza: Pizza; l
 
 // ─── Pizza sheet ──────────────────────────────────────────────
 
-export function PizzaSheet({ pizza, qty, locale, styleKey, onQtyChange, onClose }: {
-  pizza: Pizza; qty: number; locale: string; styleKey?: string;
+export function PizzaSheet({ pizza, qty, locale, styleKey, onQtyChange, onClose, tomato }: {
+  pizza: Pizza; qty: number; locale: string; styleKey?: string; tomato?: Pizza['ingredients'][number];
   onQtyChange: (delta: number) => void;
   onClose: () => void;
 }) {
@@ -628,7 +630,7 @@ export function PizzaSheet({ pizza, qty, locale, styleKey, onQtyChange, onClose 
           {/* Round 114: the tagline moved in here from the card. */}
           {pizza.story && <p data-sheet-story style={{margin:'4px 0 8px',fontSize:16,lineHeight:1.45,color:'var(--ash)'}}>{pizzaStory(pizza, l, styleKey)}</p>}
           <p style={{fontSize:13,color:'var(--smoke)',margin:'8px 0'}}>{(pizza.occasion ?? []).map(tag=>OCCASION_LABELS[tag]?.[l] ?? tag).join(' · ')}{pizza.budget?' · '+'€'.repeat(pizza.budget):''}</p>
-          <PizzaIngredientDetails pizza={pizza} locale={locale} styleKey={styleKey} />
+          <PizzaIngredientDetails pizza={pizza} locale={locale} styleKey={styleKey} tomato={tomato} />
 
           {pizza.preparationSequence && <p style={{ fontSize: 13, lineHeight: 1.5 }}>{pizza.preparationSequence[l]}</p>}
           {pizza.wineNote && (
@@ -1497,6 +1499,8 @@ export default function ToppingSelector({ calmForward, bakeLine, doughMixed, for
   // Sheet
   const [sheetId, setSheetId] = useState<string | null>(null);
   const sheetPizza = sheetId ? (getPizzaById(sheetId) ?? null) : null;
+  // Tinned tomatoes among the chosen pizzas, or on this one: the one tomato the list buys.
+  const sheetTomato = sheetPizza ? [sheetPizza, ...Object.keys(qtys).filter(id => qtys[id] > 0).map(id => getPizzaById(id))].flatMap(p => p?.ingredients ?? []).find(i => i.id === 'san_marzano') : undefined;
 
   // Custom pizzas — baker's own creations from the profile
   const [customVersion, setCustomVersion] = useState(0);
@@ -2428,7 +2432,7 @@ export default function ToppingSelector({ calmForward, bakeLine, doughMixed, for
                 pizza={sheetPizza}
                 qty={getQty(sheetPizza.id)}
                 locale={locale}
-                styleKey={styleKey}
+                styleKey={styleKey} tomato={sheetTomato}
                 onQtyChange={delta => changeQty(sheetPizza.id, delta)}
                 onClose={() => setSheetId(null)}
               />

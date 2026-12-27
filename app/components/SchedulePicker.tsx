@@ -15,7 +15,7 @@ import { useTranslations, useLocale } from 'next-intl';
 import { computePreMixStretchFactor, computeStarterPeakMs, mixNearPeak, planIntermediateFeeds, preMixRiseH, restStretchFactor, type FirstFeedTakeOut } from '../utils/starterPeak';
 import { peakAround, peakNote } from '../utils/peakTime';
 import { starterStepShownTime, inventedStarterHistory, withStarterTakeOut, mixSharesJarFeed, type JarFeed } from '../utils/sharedStarter';
-import { withUsualShaping, coolBulkStretch, COOL_BULK_FROM_C, type AvailabilityBlock, type EnteredYeastTiming, type PlanLadder, type PlanShape, type ScheduleResult, enteredYeastTiming, starterBulkFactor as starterBulkFactorFor, raisedStarterPcts, fridgeTimeTiming, fridgeTimeOffered, hoursLabel, requiredPrefWarmupH, requiredPrefCooldownH, findScheduleRepair, buildSchedule, REQUIRED_COLD_MIN_HOURS, fermentationBudget, sourdoughBulkH, sameDayLevainWindowH, bakeFromFridgeOption, shortWarmupOption, BAKE_FROM_FRIDGE_STYLES, fridgeSpellCount } from '../utils';
+import { withUsualShaping, coolBulkStretch, referenceStarterPct, COOL_BULK_FROM_C, OVERNIGHT_SHAPED_COLD_MAX_H, overnightStarterPcts, type AvailabilityBlock, type EnteredYeastTiming, type PlanLadder, type PlanShape, type ScheduleResult, enteredYeastTiming, starterBulkFactor as starterBulkFactorFor, raisedStarterPcts, fridgeTimeTiming, fridgeTimeOffered, hoursLabel, requiredPrefWarmupH, requiredPrefCooldownH, findScheduleRepair, buildSchedule, REQUIRED_COLD_MIN_HOURS, fermentationBudget, sourdoughBulkH, sameDayLevainWindowH, bakeFromFridgeOption, shortWarmupOption, BAKE_FROM_FRIDGE_STYLES, fridgeSpellCount } from '../utils';
 import { formatCountdown, formatDuration } from '../utils/duration';
 import { earliestQuarterStart, quarterStartNoEarlier, dayClock } from '../utils/startNotice';
 import { getPrefOptH, getPrefPeakH_RT, getStarterTroughH, getStarterFridgeWarmupH } from './FermentChart';
@@ -2482,13 +2482,18 @@ function FermentedSchedulePicker({ longBulk = false, onLongBulkChange, onPlanSea
     : autoStarterPct != null && !holdStarterPct ? 1 : longBulk ? plainBulkFactor : starterBulkFactor;
   /** The least share of the warm bulk a probed plan runs before the bedtime fridge (a preference pass only; null: the engine's half). */
   const bulkShareFloorRef = useRef<number | null>(null);
+  // Round 120: the search takes only a rise that spans the night (overnightRise), for the plan with less levain.
+  const overnightRiseRef = useRef(false);
+  /** The bake and feed ratio of the overnight plan just found where nothing else fits: its search runs again at that ratio. */
+  const overnightAtRef = useRef('');
+  const overnightRiseOn = () => overnightRiseRef.current || probeBulkFactorRef.current === null && longBulk && autoStarterPct != null && autoStarterPct < referenceStarterPct(kitchenTemp);
   // Round 53: the same-day room plan of a levain dough in a hot kitchen (sameDayLevainWindowH), searched only in the
   // requested bake's last pass and the suggestions' last lever (sameDayRef). A plan already at a mix that close to the
   // bake (a pinned or displayed mix within the same-day window) is judged on that window: cold plans start ≥ 10 h ahead.
   const sameDayRef = useRef(false);
   // Round 56: the probe settings a search sets for its own probes. A search in slices keeps its own values between its
   // slices; everything else (renders, the other search) sees them at rest.
-  const searchProbeRefs = [probeBulkFactorRef, bulkShareFloorRef, probeRatioRef, probeRevivalFromMixRef, revivalRetryRef, holdLaterRef, probeRevivalAtRef, sameDayRef, searchDeadlineRef, feedFreeSeenRef, deferModeRef, nightCapRef] as Array<{ current: unknown }>;
+  const searchProbeRefs = [probeBulkFactorRef, bulkShareFloorRef, overnightRiseRef, probeRatioRef, probeRevivalFromMixRef, revivalRetryRef, holdLaterRef, probeRevivalAtRef, sameDayRef, searchDeadlineRef, feedFreeSeenRef, deferModeRef, nightCapRef] as Array<{ current: unknown }>;
   const [planSearching, setPlanSearching] = useState(false);
   /** One slice of a search: its probe settings in, work up to SEARCH_SLICE_MS, its settings out (kept when it ends). */
   function searchSlicer<T>(work: SearchWork<T>, budgetShift: boolean) {
@@ -5138,7 +5143,8 @@ function FermentedSchedulePicker({ longBulk = false, onLongBulkChange, onPlanSea
     const bakeMs    = et.getTime();
     const nowMs0    = Date.now();
     const windowHBF = (bakeMs - nowMs0) / 3600000;
-    const minFermH  = (_sameDayW ? localSweetTo : Math.max(1, (localSfDef.minTotalFermH ?? 4) + starterBulkDeltaH)) + 1.0;
+    // Round 120: the rise overnight is judged on its own steps (overnightRise); its extra hours are inside the usual total.
+    const minFermH  = (_sameDayW ? localSweetTo : Math.max(1, (localSfDef.minTotalFermH ?? 4) + (overnightRiseOn() ? 0 : starterBulkDeltaH))) + 1.0;
 
     // Compute starter peak params early — needed for suggestion if window too short
     const peakH   = getPrefPeakH_RT('sourdough', kitchenTemp, styleKey ?? 'neapolitan');
@@ -7855,7 +7861,7 @@ function FermentedSchedulePicker({ longBulk = false, onLongBulkChange, onPlanSea
       methodValid:!!result&&!result.windowTooShort&&pinKept&&peakOK&&historyKept&&noNewPastActions&&orderedActions&&storageKept&&displayedPlanKept});
     const allBatchPeaksUsable=planningMode!=='know_peak'||!validation.schedule?.batchMixWindows||!!result?.peakTime&&validation.schedule.batchMixWindows.every(batch=>knownPeakMixUsable(batch.start,result.peakTime!,result.adjPeakHValue??getPrefPeakH_RT('sourdough',kitchenTemp,styleKey)));
     // Round 115: a preference pass (coolBulkPreferenceG) looks only for a plan that runs this share of its bulk.
-    const enoughBulk=bulkShareFloorRef.current==null||!styleKey||!validation.schedule||warmBulkShare(validation.schedule,solverBulkFactor())>=bulkShareFloorRef.current-1e-6;
+    const enoughBulk=bulkShareFloorRef.current==null||!styleKey||!validation.schedule||warmBulkShare(validation.schedule,solverBulkFactor())>=bulkShareFloorRef.current-1e-6&&(!overnightRiseRef.current||overnightRise(validation.schedule));
     const valid=validation.valid&&allBatchPeaksUsable&&enoughBulk;
     const message=valid?null:isTimeBlocked(candidateBake,candidateBlocks)
       ?(isFr?'La cuisson tombe pendant une indisponibilité. Décalez la cuisson ou ajustez vos disponibilités.':'Your bake falls during an unavailable period. Change your baking time or availability.')
@@ -8057,20 +8063,31 @@ function FermentedSchedulePicker({ longBulk = false, onLongBulkChange, onPlanSea
   /** The share of the modelled warm bulk (at this factor) a schedule runs before the fridge or the shaping. */
   const warmBulkShare=(sch:ScheduleResult,factor:number)=>sch.bulkFermHours/Math.max(0.1,sourdoughBulkH(styleKey??'pain_levain',kitchenTemp)*factor);
 
+  /** Round 120: the dough rises through the night on the counter, is shaped in the morning, and the shaped dough waits in
+   *  the fridge no longer than published for shaped loaves (OVERNIGHT_SHAPED_COLD_MAX_H). */
+  const overnightRise=(sch:ScheduleResult):boolean=>{
+    const shape=new Date(sch.divideBallTime),end=+shape-3600000*sch.bulkFermHours;
+    return new Date(end).setHours(0,0,0,0)<new Date(shape).setHours(0,0,0,0)&&shape.getHours()<12
+      &&fridgeSpellCount(sch)===1&&+(sch.coldRetard2Start??sch.coldRetard1Start??sch.coldRetardStart??0)>=+shape&&sch.totalColdHours<=OVERNIGHT_SHAPED_COLD_MAX_H;
+  };
+
   /** Round 115 (owner, 26 Dec 2026: "use the longer rise whenever the baker's time allows it; for tight weekday plans keep
    *  today's timing", and no baker loses a plan). `main` is the plan today's search found for this bake. In a kitchen below
    *  COOL_BULK_FROM_C two plans are preferred to it, in this order, at the same bake:
    *   1. the longer warm bulk (coolBulkStretch), run at least as long as today's whole bulk and at least three quarters;
    *   2. today's bulk with at least bulkRetardMinShare of it before the bedtime fridge, with a little more levain if needed.
+   *  Round 120: when plan 1 does not fit and `found` cuts its own rise short (or there is no plan: `found` null), a loaf in a
+   *  kitchen up to OVERNIGHT_RISE_MAX_C rises whole through the night with less levain (overnightStarterPcts), before 2.
    *  Taken only when valid and green with nothing worse than `main`: no more night steps, starter steps or fridge trips.
    *  Null: `main` stands, untouched. */
-  function* coolBulkPreferenceG(main:ReturnType<typeof evaluateStarterCandidate>,mainFactor:number,mainPct:number|null,candidateBlocks:AvailabilityBlock[],pins:StarterPins,preserveStorage:boolean,bake:Date,
+  function* coolBulkPreferenceG(found:ReturnType<typeof evaluateStarterCandidate>|null,mainFactor:number,mainPct:number|null,candidateBlocks:AvailabilityBlock[],pins:StarterPins,preserveStorage:boolean,bake:Date,
     mayRaise:((pct:number,ratios:number[])=>boolean)|null):SearchWork<{checked:ReturnType<typeof evaluateStarterCandidate>;factor:number;pct:number|null;long:boolean}|null>{
-    if(!onLongBulkChange||!styleKey||!isSourdough||!(kitchenTemp<COOL_BULK_FROM_C)||!main.valid||!main.probe.result||!main.validation.schedule||main.validation.schedule.sameDayRoom)return null;
+    if(!onLongBulkChange||!styleKey||!isSourdough||!(kitchenTemp<COOL_BULK_FROM_C)||found&&(!found.valid||!found.probe.result||!found.validation.schedule||found.validation.schedule.sameDayRoom))return null;
     const now=Date.now(),hour=3600000;
-    const steps=(c:typeof main)=>c.probe.result!.starterEvents.filter(e=>!e.historicalStorage&&+e.time>=now&&e.kind!=='last_fed'&&e.kind!=='known_peak').length;
-    const measure=(c:typeof main)=>[planNightSteps(c,candidateBlocks),steps(c),fridgeSpellCount(c.validation.schedule!)];
-    const was=measure(main);
+    type Plan=ReturnType<typeof evaluateStarterCandidate>;
+    const steps=(c:Plan)=>c.probe.result!.starterEvents.filter(e=>!e.historicalStorage&&+e.time>=now&&e.kind!=='last_fed'&&e.kind!=='known_peak').length;
+    const measure=(c:Plan)=>[planNightSteps(c,candidateBlocks),steps(c),fridgeSpellCount(c.validation.schedule!)];
+    const was=found?measure(found):[0,Infinity,Infinity];
     const sf=STYLE_FERM_DEFAULTS[styleKey]??FERM_FALLBACK;
     // The cheap necessary test of starterLeversAt, with the share: some mix gives dough steps clear of the busy times.
     // It yields as the searches do (searchSlicer), so the page keeps answering while it runs.
@@ -8087,21 +8104,36 @@ function FermentedSchedulePicker({ longBulk = false, onLongBulkChange, onPlanSea
     };
     // At the last-feed ratio `main` recommends, and kept there: another ratio would be applied after the plan, the search
     // run again from it, and `main` itself be another plan (one had gained a feed that way).
-    const mainRatio=(main.probe.result.recommendedNextFeedRatio??nextFeedRatio) as typeof nextFeedRatio;
-    const attempt=function*(factor:number,floor:number):SearchWork<typeof main|null>{
+    const mainRatio=(found?.probe.result?.recommendedNextFeedRatio??nextFeedRatio) as typeof nextFeedRatio;
+    const attempt=function*(factor:number,floor:number):SearchWork<Plan|null>{
       if(!(yield* doughFits(factor,floor)))return null;
       const before=probeBulkFactorRef.current,beforeRatio=probeRatioRef.current;
       probeBulkFactorRef.current=factor;bulkShareFloorRef.current=floor;if(mainRatio!==nextFeedRatio)probeRatioRef.current=mainRatio;
       try{
-        const c=yield* searchStarterCandidateG(pins,candidateBlocks,preserveStorage,bake,true,true);
-        return c?.valid&&c.probe.result&&c.validation.schedule&&(c.probe.result.recommendedNextFeedRatio??mainRatio)===mainRatio&&measure(c).every((n,i)=>n<=was[i])?c:null;
+        let c=yield* searchStarterCandidateG(pins,candidateBlocks,preserveStorage,bake,true,true);
+        // At another ratio than the current one that search has no second pass: a fridge starter's revival from the mix.
+        if(!c&&overnightRiseRef.current&&!revivalRetryRef.current&&probeRatioRef.current!==null){
+          revivalRetryRef.current=true;
+          try{c=yield* searchStarterCandidateG(pins,candidateBlocks,preserveStorage,bake,true,true);}finally{revivalRetryRef.current=false;}
+        }
+        return c?.valid&&c.probe.result&&c.validation.schedule&&(!found||(c.probe.result.recommendedNextFeedRatio??mainRatio)===mainRatio)&&measure(c).every((n,i)=>n<=was[i])?c:null;
       }finally{probeBulkFactorRef.current=before;bulkShareFloorRef.current=null;probeRatioRef.current=beforeRatio;}
     };
     const base=baseBulkFactor(),long=base*bulkStretch;
-    const longer=yield* attempt(long,Math.max(BULK_RETARD_COOL_SHARE,1/bulkStretch));
+    const longer=found&&(yield* attempt(long,Math.max(BULK_RETARD_COOL_SHARE,1/bulkStretch)));
     if(longer)return {checked:longer,factor:long,pct:null,long:true};
+    // A whole rise, to the quarter hour every step is set on.
+    const wholeRise=(factor:number)=>1-0.25/(sourdoughBulkH(styleKey,kitchenTemp)*factor);
+    // Round 120: no plan, or one that cuts its own rise short: the whole rise overnight, with less levain.
+    if(mayRaise&&bakeType==='bread'&&planningMode==='last_fed'&&(!found||warmBulkShare(found.validation.schedule!,mainFactor)<wholeRise(mainFactor))){
+      for(const pct of overnightStarterPcts(kitchenTemp)){
+        const factor=starterBulkFactorFor(pct,kitchenTemp)*bulkStretch;
+        overnightRiseRef.current=true;
+        try{const c=yield* attempt(factor,wholeRise(factor));if(c)return {checked:c,factor,pct,long:true};}finally{overnightRiseRef.current=false;}
+      }
+    }
     const share=bulkRetardMinShare(kitchenTemp);
-    if(share<=BULK_RETARD_MIN_SHARE||warmBulkShare(main.validation.schedule,mainFactor)>=share-1e-6)return null;
+    if(!found||share<=BULK_RETARD_MIN_SHARE||warmBulkShare(found.validation.schedule!,mainFactor)>=share-1e-6)return null;
     if(mainPct===null){const same=yield* attempt(base,share);if(same)return {checked:same,factor:base,pct:null,long:false};}
     if(!mayRaise||!candidateBlocks.length||planningMode!=='last_fed')return null;
     for(const pct of raisedStarterPcts(kitchenTemp)){
@@ -8883,8 +8915,15 @@ function FermentedSchedulePicker({ longBulk = false, onLongBulkChange, onPlanSea
         const better=yield* coolBulkPreferenceG(checked,raisedPct!==null?starterBulkFactorFor(raisedPct,kitchenTemp):baseFactor,raisedPct,candidateBlocks,pins,Object.keys(overrides).length>0,pendingEatTime,canRaiseStarterPct?mayRaise:null);
         if(better){checked=better.checked;raisedPct=better.pct;longNow=better.long;}
       }
-      if((raisedPct??null)!==(autoStarterPct??null)&&!(holdStarterPct&&raisedPct===null))onAutoStarterPctChange?.(raisedPct);
-      // Always said with the plan: a replan running from an earlier render cannot tell what the page holds now.
+      // Round 120: still no plan, at the feed ratio the search settled on (another one is applied and searched again first):
+      // the whole rise overnight, with less levain.
+      if(!foundValid&&((checked?.probe.result?.recommendedNextFeedRatio??nextFeedRatio)===nextFeedRatio||overnightAtRef.current===`${+pendingEatTime}/${nextFeedRatio}`)&&canRaiseStarterPct&&!holdStarterPct&&planningMode==='last_fed'&&Object.keys(overrides).length===0&&completedMixAt===undefined&&!execution&&!keptStarterPlan&&!replanRequested){
+        const night=yield* coolBulkPreferenceG(null,1,null,candidateBlocks,{mix:null,feed:null,refresh:null},false,pendingEatTime,mayRaise);
+        if(night){checked=night.checked;raisedPct=night.pct;longNow=night.long;foundValid=true;unkept=null;
+          overnightAtRef.current=`${+pendingEatTime}/${night.checked.probe.result?.recommendedNextFeedRatio??nextFeedRatio}`;}
+      }
+      // Always said with the plan (the longer bulk too): a replan running from an earlier render cannot tell what the page holds now.
+      if(!(holdStarterPct&&raisedPct===null))onAutoStarterPctChange?.(raisedPct);
       onLongBulkChange?.(longNow);
       setSearchFailed(!foundValid);
       setUnkeptPin(unkept);
@@ -9157,7 +9196,7 @@ function FermentedSchedulePicker({ longBulk = false, onLongBulkChange, onPlanSea
   const suggestionNights=(now:number,bake:Date,blocks:AvailabilityBlock[]):AvailabilityBlock[]|null=>{
     const own=blocks.filter(b=>b.label.endsWith(' night'));
     const declared=localBlocks.some(b=>b.label.endsWith(' night'))||own.length>0
-      ||(eatTimeSet?!getNightsInWindow(new Date(now),pendingEatTime).length&&!!presetHours('sleep').enabled:!!loadProfile()?.blockers?.sleep?.enabled);
+      ||(eatTimeSet?!getNightsInWindow(new Date(now),pendingEatTime).length&&!!presetHours('sleep').enabled:!!presetHours('sleep').enabled);
     if(!declared)return null;
     return [...own,...getNightsInWindow(new Date(now),new Date(+bake+86400000)).map(e=>({from:e.blockStart,to:e.blockEnd,label:e.label}))];
   };
@@ -9173,7 +9212,9 @@ function FermentedSchedulePicker({ longBulk = false, onLongBulkChange, onPlanSea
     const pins={mix:overrides.mix===undefined?undefined:new Date(overrides.mix),preferment:overrides.prefLocked&&overrides.pref!==undefined?new Date(overrides.pref):undefined};
     // Before a bake time is chosen the busy times are not on the plan yet: suggest only bakes that
     // the saved ones allow (17 Nov 2026 retention: "Fri 11:30" offered inside a 9:00–19:00 work day).
-    const savedPresets=!eatTimeSet?loadProfile()?.blockers:undefined;
+    // Round 118 (3): a first-time baker has no profile yet and Asleep on by default: the suggested bakes were planned, and
+    // applied, without their nights ("Shape 9:45pm"), while the same answers through a reopened draft had them (10:00pm).
+    const savedPresets=!eatTimeSet?loadProfile()?.blockers??DEFAULT_BLOCKERS:undefined;
     // A blocked selected bake needs alternatives relative to that bake, not
     // today's presets (which may all precede a bake planned for next week).
     const bakeChoices: Date[]=[];
@@ -9934,7 +9975,7 @@ function FermentedSchedulePicker({ longBulk = false, onLongBulkChange, onPlanSea
       const now=Date.now(),day=new Date(now);
       const at=(h:number,m:number)=>{const d=new Date(day);d.setHours(h,m,0,0);return d;};
       const latest=+at(21,30);
-      const presets=loadProfile()?.blockers;
+      const presets=loadProfile()?.blockers??DEFAULT_BLOCKERS;
       const blocksFor=(bake:Date):AvailabilityBlock[]=>localBlocks.length?localBlocks.map(({label,from,to})=>({label,from,to})):presets?personBlocksForBake(new Date(now),bake,presets,loadCustomBusy(),otherBakeBusy):[];
       const tryBake=(bake:Date)=>{
         if(+bake<=now)return null;
@@ -9983,7 +10024,7 @@ function FermentedSchedulePicker({ longBulk = false, onLongBulkChange, onPlanSea
         const sf=STYLE_FERM_DEFAULTS[styleKey]??FERM_FALLBACK;
         const factor=baseBulkFactor();
         const delta=sourdoughBulkH(styleKey,kitchenTemp)*(factor-1);
-        const presets=loadProfile()?.blockers;
+        const presets=loadProfile()?.blockers??DEFAULT_BLOCKERS;
         const blocksFor=(bake:Date):AvailabilityBlock[]=>localBlocks.length?localBlocks.map(({label,from,to})=>({label,from,to})):presets?personBlocksForBake(new Date(now),bake,presets,loadCustomBusy(),otherBakeBusy):[];
         let skippedNight=false,solved=0;
         // The mix may follow an autolyse (Simple levain kneaded by hand): the plan's first hands-on step, not the mix
@@ -10018,7 +10059,7 @@ function FermentedSchedulePicker({ longBulk = false, onLongBulkChange, onPlanSea
     try{
       const now=Date.now();
       const need=shortestHours(styleKey,kitchenTemp)??1;
-      const presets=loadProfile()?.blockers;
+      const presets=loadProfile()?.blockers??DEFAULT_BLOCKERS;
       const blocksFor=(bake:Date):AvailabilityBlock[]=>localBlocks.length?localBlocks.map(({label,from,to})=>({label,from,to})):presets?personBlocksForBake(new Date(now),bake,presets,loadCustomBusy(),otherBakeBusy):[];
       let skippedNight=false;
       const first=Math.ceil((now+need*3600000)/900000)*900000;

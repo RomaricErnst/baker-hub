@@ -78,16 +78,16 @@ test('3: changes are named, before → after: the moved steps, the fridge and th
   const list = planChanges(before, after, 'en');
   assert.deepEqual(list.map(c => c.kind), ['step', 'fridge', 'yeast', 'step']);
   assert.match(list[0].text, /^Start Dough Sat 8:15am \(was 10:30am\)$/);
-  assert.equal(list[1].text, 'fridge 20 h (was 22 h)');
+  assert.equal(list[1].text, 'fridge 19¾ h (was 21¾ h)');
   assert.equal(list[2].text, 'yeast 1.3 g (was 1.2 g)');
   assert.equal(PLAN_CHANGES_SHOWN, 3);
   const fr = planChanges(before, after, 'fr');
   assert.match(fr[0].text, /^Start Dough sam\. 8h15 \(au lieu de 10h30\)$/);
-  assert.equal(fr[1].text, 'frigo 20 h (au lieu de 22 h)');
+  assert.equal(fr[1].text, 'frigo 19¾ h (au lieu de 21¾ h)');
   // A plan that drops the fridge says it in words.
-  assert.equal(planChanges(before, snap({ fridgeH: 0 }), 'en').find(c => c.kind === 'fridge').text, 'no fridge (was 22 h)');
-  assert.equal(planChanges(before, snap({ fridgeH: 0 }), 'fr').find(c => c.kind === 'fridge').text, 'sans frigo (au lieu de 22 h)');
-  assert.equal(planChanges(snap({ fridgeH: 0 }), before, 'en').find(c => c.kind === 'fridge').text, 'fridge 22 h (none before)');
+  assert.equal(planChanges(before, snap({ fridgeH: 0 }), 'en').find(c => c.kind === 'fridge').text, 'no fridge (was 21¾ h)');
+  assert.equal(planChanges(before, snap({ fridgeH: 0 }), 'fr').find(c => c.kind === 'fridge').text, 'sans frigo (au lieu de 21¾ h)');
+  assert.equal(planChanges(snap({ fridgeH: 0 }), before, 'en').find(c => c.kind === 'fridge').text, 'fridge 21¾ h (none before)');
   // Nothing moved: nothing said.
   assert.deepEqual(planChanges(before, snap(), 'en'), []);
   // A bake moved is named first.

@@ -182,8 +182,8 @@ for(const lang of ['en','fr']){
 
  test(`${lang}: 104 a forgotten fold gets one line; Home asks about the mix until it is answered`,async({page})=>{
   const f=fixture('r73-neapolitan.json');
-  // 8:50pm: the rise has begun on the clock, nothing recorded. The guide saves its own plan, then Home is read.
-  await install(page,f,SGT('2026-12-17T20:50'));
+  // 9:02pm (8:50pm until round 118: the question waits for the mix's 45 minutes and 15 more): the rise has begun, nothing recorded. The guide saves its own plan, then Home is read.
+  await install(page,f,SGT('2026-12-17T21:02'));
   await home(page,lang);await resume(page);
   await expect(page.locator('section[data-direct-step]:visible [data-direct-title]').first()).toBeVisible({timeout:20000});
   await page.waitForTimeout(800);
@@ -242,7 +242,7 @@ for(const lang of ['en','fr']){
   await shot(page,`104-move-before-${lang}`);
   await editor.locator('input[type="datetime-local"]').fill('2026-12-18T20:15');
   await expect(line).toHaveAttribute('data-remaining-line','change');
-  await expect(line).toHaveText(L('Bake at 8:15pm: 45 min more out of the fridge, good to stretch until 8:30pm, last pizza around 9:15pm.','Cuisson à 20h15 : 45 min de plus hors du frigo, bons à étaler jusqu’à 20h30, dernière pizza vers 21h15.')); // round 117 (F3): the balls' limit, read at the last pizza
+  await expect(line).toHaveText(L('Bake at 8:15pm: 45 min more out of the fridge, good to stretch until 8:30pm, last pizza around 9:15pm; put the last ones back in the fridge meanwhile.','Cuisson à 20h15 : 45 min de plus hors du frigo, bons à étaler jusqu’à 20h30, dernière pizza vers 21h15 ; remettez les derniers au frigo en attendant.')); // round 117 (F3): the balls' limit, read at the last pizza
   await noOverflow(page);
   await shot(page,`104-move-line-${lang}`);
   await editor.locator('[data-remaining-apply]').tap();

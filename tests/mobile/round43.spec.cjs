@@ -53,7 +53,7 @@ for(const lang of ['en','fr']){
    const line=page.getByRole('dialog');
    await expect(line.locator('[data-line-summary]')).toHaveCount(0);
    // Durations in words, in readable type (never pale italics).
-   const fridge=line.locator('[data-sheet-wait]:visible').filter({hasText:L(/^Fridge · \d+ h/,/^Frigo · \d+ h/)});
+   const fridge=line.locator('[data-sheet-wait]:visible').filter({hasText:L(/^Fridge · \d+[¼½¾]? h/,/^Frigo · \d+[¼½¾]? h/)});
    await expect(fridge).toHaveCount(1);
    const style=await fridge.evaluate(e=>{const c=getComputedStyle(e);return {size:parseFloat(c.fontSize),italic:c.fontStyle,color:c.color};});
    expect(style.size).toBeGreaterThanOrEqual(13);expect(style.italic).toBe('normal');

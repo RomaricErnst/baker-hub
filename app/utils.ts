@@ -417,6 +417,15 @@ export function sourdoughBulkH(styleKey: string, kitchenTemp: number): number {
  *  under The Sourdough Journey's 11.5–13 h (a 75 % rise, the dough at the kitchen's temperature throughout; this dough
  *  leaves the bowl near 24 °C). Below 18 °C the ratio is held: no published point. The starter % scales it as today's. */
 export const COOL_BULK_FROM_C = 24;
+/** Round 120: a rise that lasts the night on the counter, with less levain, in a kitchen up to 21 °C. Published: Forkish
+ *  (FWSY, Overnight Country Blonde: 12–15 h at about 21 °C with 12 % prefermented flour), King Arthur (Easy Everyday: about
+ *  9 % starter, 15–16 h near 18 °C), The Pantry Mama (10 % up to 21 °C, 15–20 % in a cold room, overnight, shaped in the
+ *  morning). The hours are the app's own (starterBulkFactor × coolBulkStretch). The shaped loaf then waits in the fridge:
+ *  8–12 h (King Arthur), 8–16 h (The Perfect Loaf). Tried from the highest, the nearest to the usual amount. */
+export const OVERNIGHT_RISE_MAX_C = 21, OVERNIGHT_SHAPED_COLD_MAX_H = 16;
+export function overnightStarterPcts(kitchenTemp: number): number[] {
+  return kitchenTemp <= OVERNIGHT_RISE_MAX_C ? [20, 17.5, 15, 12.5, 10, 7.5] : [];
+}
 const COOL_BULK_20_H = 7, COOL_BULK_HELD_C = 18;
 export function coolBulkStretch(kitchenTemp: number): number {
   if (!(kitchenTemp < COOL_BULK_FROM_C)) return 1;
@@ -574,6 +583,8 @@ export interface ScheduleResult {
    *  (the window, not the style, set it; it bridges no busy time). Read and removed by the plan-shape selection. */
   shortColdSpell?: boolean;
   scheduleNote: string | null;
+  /** Round 118: when the balls were really shaped and chilled, off the plan (lateShaping.ts); the planned fields stay. */
+  recorded?: { shapedAt: Date; chilledAt: Date };
 }
 
 function maxRTHours(kitchenTemp: number): number {
@@ -2171,8 +2182,10 @@ export function doughThermalPath(schedule: ScheduleResult, count: number, weight
   const bulkTau = thermalTauH(Math.ceil(Math.max(1, count) / batches) * weight, hydration);
   const pieceTau = thermalTauH(weight, hydration);
   const start = +schedule.bulkFermStart, end = +schedule.bakeStart;
-  const divideAt = schedule.coldRetard1End ? +schedule.coldRetard1End : +schedule.divideBallTime;
-  const cold = [[schedule.coldRetard1Start, schedule.coldRetard1End], [schedule.coldRetard2Start, schedule.coldRetard2End]]
+  // Recorded off the plan (lateShaping.ts): the balls' own times. A bulk shaped as it comes out stayed cold until then.
+  const real = schedule.recorded, bulkOut = real && schedule.coldRetard1End && +schedule.divideBallTime - +schedule.coldRetard1End <= 300000 ? real.shapedAt : schedule.coldRetard1End;
+  const divideAt = bulkOut ? +bulkOut : +(real?.shapedAt ?? schedule.divideBallTime);
+  const cold = [[schedule.coldRetard1Start, bulkOut], [real?.chilledAt ?? schedule.coldRetard2Start, schedule.coldRetard2End]]
     .filter(([from, to]) => from && to && +to > +from).map(([from, to]) => [+from!, +to!] as const);
   const cuts = new Set<number>([start, end]);
   for (const [from, to] of cold) { cuts.add(from); cuts.add(to); }
@@ -2185,7 +2198,7 @@ export function doughThermalPath(schedule: ScheduleResult, count: number, weight
     const mid = (from + to) / 2;
     const inFridge = cold.some(([a, b]) => mid > a && mid < b);
     // The first cold spell holds the bulk (it is divided when it comes out); otherwise pieces after the divide.
-    const firstCold = cold.length > 0 && schedule.coldRetard1Start && mid > +schedule.coldRetard1Start && schedule.coldRetard1End && mid < +schedule.coldRetard1End;
+    const firstCold = cold.length > 0 && schedule.coldRetard1Start && mid > +schedule.coldRetard1Start && bulkOut && mid < +bulkOut;
     const tau = firstCold || mid < divideAt ? bulkTau : pieceTau;
     phases.push({ hours: (to - from) / 3600000, envC: inFridge ? fridgeTemp : kitchenTemp, tauH: tau });
   }

@@ -41,7 +41,7 @@ export type WhyInput = {
   sum: { style: number; oven: number; kitchen: number; flour: number; cap?: number };
   flourMeasured: boolean;
   /** Direct commercial dough: the grams the recipe shows. With a preferment: the final dough's timing only. */
-  yeast: { kind: 'commercial'; amount: string | null } | { kind: 'levain'; pct: number; source: 'kitchen' | 'raised' | 'baker' } | null;
+  yeast: { kind: 'commercial'; amount: string | null } | { kind: 'levain'; pct: number; source: 'kitchen' | 'raised' | 'lowered' | 'baker' } | null;
   /** Hours from Start Dough to the bake, and the plan's hours in the fridge. */
   planH: number | null;
   fridgeH: number;
@@ -74,6 +74,7 @@ export function recipeWhyRows(i: WhyInput): WhyRow[] {
   } else if (i.yeast?.kind === 'levain' && timing) {
     const why = i.yeast.source === 'baker' ? (fr ? 'Votre choix' : 'Your choice')
       : i.yeast.source === 'raised' ? (fr ? 'Augmenté pour tenir vos horaires' : 'Raised to fit your times')
+      : i.yeast.source === 'lowered' ? (fr ? 'Réduit pour pousser toute la nuit' : 'Lowered to rise overnight')
       : (fr ? 'Réglé sur votre cuisine' : 'Set for your kitchen');
     rows.push({ key: 'yeast', lead: fr ? `Levain ${pc(i.yeast.pct)}` : `${pc(i.yeast.pct)} levain`, text: fr ? `${why}\u00a0: ${timing}.` : `${why}: ${timing}.` });
   }

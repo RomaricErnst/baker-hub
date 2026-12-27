@@ -1,6 +1,6 @@
 import React from 'react';
 import { P, B, H2, Bullets, Table, InlineLink } from '../../components/site/SiteBits';
-import { referenceStarterPct, sourdoughBulkH, coolBulkStretch, raisedStarterPcts } from '../../utils';
+import { referenceStarterPct, sourdoughBulkH, coolBulkStretch, OVERNIGHT_RISE_MAX_C, overnightStarterPcts, raisedStarterPcts } from '../../utils';
 import { getStarterFridgeWarmupH } from '../../utils/starterPeak';
 
 // Planning a sourdough bake (round 74). The levain amounts, bulk times, raised levels and fridge warm-ups are read
@@ -47,7 +47,7 @@ export default function SourdoughBody({ fr }: { fr: boolean }) {
       <H2>Combien de levain</H2>
       <P>La quantité conseillée suit la cuisine : moins quand il fait chaud, plus quand il fait frais. À cette quantité, le pointage à température ambiante dure environ :</P>
       <Table label="Levain conseillé et pointage" headers={['Cuisine', 'Levain (% de la farine)', 'Pointage']} rows={levainRows} />
-      <P>Dans une cuisine sous 24&nbsp;°C, le planificateur prend un pointage plus long dès que votre temps le permet&nbsp;: environ {hrs(quarter(sourdoughBulkH('pain_levain', 20) * coolBulkStretch(20)), fr)} à 20&nbsp;°C.</P>
+      <P>Dans une cuisine sous 24&nbsp;°C, le planificateur prend un pointage plus long dès que votre temps le permet&nbsp;: environ {hrs(quarter(sourdoughBulkH('pain_levain', 20) * coolBulkStretch(20)), fr)} à 20&nbsp;°C. Jusqu’à {OVERNIGHT_RISE_MAX_C}&nbsp;°C, si la soirée est trop courte pour cette pousse, un pain peut pousser toute la nuit hors du frigo avec moins de levain ({String(Math.min(...overnightStarterPcts(OVERNIGHT_RISE_MAX_C))).replace('.', ',')} à {Math.max(...overnightStarterPcts(OVERNIGHT_RISE_MAX_C))}&nbsp;%), puis passer la journée au frigo, façonné.</P>
       <P>Quand aucun planning ne tient dans votre temps libre, le planificateur peut augmenter le levain par paliers de 2,5 points jusqu’à {pct(maxRaised, fr)} de la farine, seulement si votre bocal peut le fournir. En personnalisant, vous pouvez fixer votre propre quantité : le pointage est recalé en conséquence.</P>
       <H2>Un bocal pour deux fournées</H2>
       <P>Quand deux fournées au levain en cours utilisent le même levain et que le pétrissage de l’une tombe dans la fenêtre du rafraîchi de l’autre, un seul rafraîchi sert les deux : il est dimensionné pour les deux levains et dit une seule fois, avec la part de chaque fournée et ce qui reste dans le bocal.</P>
@@ -73,7 +73,7 @@ export default function SourdoughBody({ fr }: { fr: boolean }) {
       <H2>How much starter</H2>
       <P>The recommended amount follows the kitchen: less when it is warm, more when it is cool. At that amount, the bulk at room temperature takes about:</P>
       <Table label="Recommended levain and bulk" headers={['Kitchen', 'Levain (% of flour)', 'Bulk']} rows={levainRows} />
-      <P>In a kitchen below 24&nbsp;°C the planner uses a longer bulk whenever your time allows it: about {hrs(quarter(sourdoughBulkH('pain_levain', 20) * coolBulkStretch(20)), fr)} at 20&nbsp;°C.</P>
+      <P>In a kitchen below 24&nbsp;°C the planner uses a longer bulk whenever your time allows it: about {hrs(quarter(sourdoughBulkH('pain_levain', 20) * coolBulkStretch(20)), fr)} at 20&nbsp;°C. Up to {OVERNIGHT_RISE_MAX_C}&nbsp;°C, when the evening is too short for that rise, a loaf can rise overnight on the counter with less starter ({Math.min(...overnightStarterPcts(OVERNIGHT_RISE_MAX_C))} to {Math.max(...overnightStarterPcts(OVERNIGHT_RISE_MAX_C))}%), then spend the day in the fridge, shaped.</P>
       <P>When no plan fits your free time, the planner may raise the levain in steps of 2.5 points up to {pct(maxRaised, fr)} of the flour, only when your jar can supply it. When you customize your bake you can set your own amount: the bulk is re-timed to match.</P>
       <H2>One jar, two bakes</H2>
       <P>When two sourdough bakes under way use the same starter and the mix of one falls inside the ready window of the other’s feed, one feed serves both: it is sized for both levains and said once, with each bake’s share and what stays in the jar.</P>

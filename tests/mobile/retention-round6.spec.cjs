@@ -56,15 +56,15 @@ test('D1: under way, the home card says what is due, as the bar does; before the
  await expect(page.locator('[data-direct-title]:visible')).toHaveText('Start Dough');
  // The card reads the guide's own snapshot, as the home rows do: wait until the guide has saved it.
  await expect.poll(()=>page.evaluate(()=>Object.keys(localStorage).some(k=>k.endsWith(':plan')))).toBe(true);
- // 6:20pm: twenty minutes after Start Dough.
- await reopen(page,'2026-11-20T10:20:00Z');
- // Round 94: 20 minutes late and nothing recorded, the card asks (as Preparation's late question does).
+ // 7:05pm: the mix's 45 minutes and 15 more have passed (round 118; Home asked after 15 minutes, mid-rest).
+ await reopen(page,'2026-11-20T11:05:00Z');
+ // Round 94: late and nothing recorded, the card asks (as Preparation's late question does).
  await expect(page.locator('[data-home-step]')).toHaveText('Did you mix the dough?');
  await shot(page,'d1-home-now');
  // Round 111 (owner, 24 Dec 2026): Home asks until she answers, so Saturday's card would still ask; she answers here
  // ("as planned", `resume`), and the clock leads again: the bar says where the dough is (it read "Now: Start Dough").
  await resume(page);
- await expect(bar(page)).toContainText('Now: at room temperature · fold at 7:00pm') /* round 114: the line shows the next step; where the dough is stays in its spoken text */;
+ await expect(bar(page)).toContainText('Now: Fold 1') /* round 114: the line shows the next step; where the dough is stays in its spoken text */;
  // Saturday 10:00am, the balls in the fridge: the take-out is next, named by its action, on the card and the bar.
  // Round 59: the balls' time out of the fridge at 30 °C (1 h 45) puts the take-out at 5:45pm (was 5:15pm).
  await reopen(page,'2026-11-21T02:00:00Z');

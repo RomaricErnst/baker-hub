@@ -28,7 +28,10 @@ export function formatCountdown(hours: number, locale: string): string {
   return rest ? `${d} ${rest} h` : d;
 }
 
-/** A long spell's length (Round 117: "Frigo 19 h 15" above "Pétrir 19h15" read as a clock time): whole hours from 10 h up. */
+/** A long spell's length (Round 117: "Frigo 19 h 15" above "Pétrir 19h15" read as a clock time): from 10 h up in quarter
+ *  hours with their sign, "19¼ h", exact and never a clock. */
 export function formatSpell(hours: number, locale: string): string {
-  return formatDuration(hours >= 9.75 ? Math.round(hours) : hours, locale);
+  if (hours < 9.99) return formatDuration(hours, locale);
+  const q = Math.round(hours * 4);
+  return `${Math.floor(q / 4)}${['', '¼', '½', '¾'][q % 4]} h`;
 }

@@ -172,7 +172,7 @@ test('2.3 the mix of a poolish or biga dough asks once about a preferment never 
 
 test('2.4 the starter check answers in place; 2.6 a due step is said on every section; 2.8 a later fold has an instruction',()=>{
  assert.match(guide,/'Wait, then check again: the plan stays as it is\.'/);
- assert.match(guide,/data-starter-check-adjust onClick=\{onAdjust\}/);
+ assert.match(guide,/data-starter-fed-again onClick=\{onFedAgain\}/);
  // Round 114: the bar's one button reads the section and one line: a due step on every section, else the next one (`barLine`).
  assert.match(page,/if\(\(guideClock\.kind==='now'\|\|guideClock\.at<=now\)&&!barWait\)return dueLine\(guideClock\.title\);/);
  // (as above)

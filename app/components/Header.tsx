@@ -851,7 +851,9 @@ export default function Header({
       units={units}
       signedIn={!!user}
       onClose={() => setViewingJournal(null)}
-      onBack={() => { setViewingJournal(null); if (journalFromLibrary) { setMenuOpen(true); setMenuPage('library'); } }}
+      onBack={() => { const id = viewingJournal?.id; setViewingJournal(null); if (journalFromLibrary) { setMenuOpen(true); setMenuPage('library'); }
+        // Round 118 (Priya): the bake on screen is rated, so it is over: Home, not its last step asking for the rating again.
+        else if (onLogo && id && id === currentJournalId() && listJournal().some(row => row.id === id && row.rating != null)) onLogo(); }}
       onChange={(id, next) => {
         setJournal(prev => next ? prev.map(row => row.id === id ? next : row) : prev.filter(row => row.id !== id));
         if (next) return;

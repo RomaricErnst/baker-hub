@@ -63,6 +63,11 @@ export function coolKitchenLine(pizza: boolean, fr: boolean): string {
     : `Your kitchen is cool: a longer rise gives ${pizza ? 'a lighter dough' : 'a lighter loaf'}.`;
 }
 
+/** Round 120: the plan whose levain % was lowered so the loaf rises through the night says why, once, on the Recipe. */
+export function overnightRiseLine(fr: boolean): string {
+  return fr ? 'Pousse toute la nuit hors du frigo, avec moins de levain.' : 'Rises overnight on the counter, with less starter.';
+}
+
 const FEEDS = ['refresh', 'intermediate_refresh', 'pre_mix'];
 /** The one feed of a fridge-kept starter's plan that is also the levain build (the weekly baker's single feed, which
  *  rises with the rest stretch): its step states the readiness sign, and the sign, not a second scheduled feed,

@@ -6,7 +6,7 @@ import {FLOUR_DB,FLOUR_PHOTO_PROVENANCE,publishedW,migrateFlourBlend,type FlourE
 import {FLOUR_DATA,ALL_STYLES,type FlourKey,type FlourBlend,type WSource} from '../data';
 import {percentRange,formatPercent,shoppingPlace,usEnglish} from '../utils/units';
 import FitLine from './FitLine';
-import {type DurationChip,type DurationAsk,durationEvidence,durationBadge,durationGroupTitle,durationNoMatch,durationShowAll,durationChipLabel,durationDetailLines} from '../utils/durationEvidence';
+import {type DurationChip,type DurationAsk,claimsPlan,durationEvidence,durationBadge,durationGroupTitle,durationNoMatch,durationShowAll,durationChipLabel,durationDetailLines} from '../utils/durationEvidence';
 
 export function flourTypeLabel(type:string,fr:boolean){
  const labels:Record<string,[string,string]>={all_purpose:['All-purpose','Tout usage'],bread:['Bread flour','Farine de pain'],bread_flour:['Bread flour','Farine de pain'],french:['French wheat flour','Farine de blé française'],french_wheat_flour:['French wheat flour','Farine de blé française'],wheat:['Wheat','Blé'],whole_spelt:['Whole spelt','Épeautre complet'],whole_wheat:['Whole wheat','Blé complet'],wholemeal:['Whole wheat','Blé complet'],high_gluten:['High-gluten','Farine de force'],pastry:['Pastry','Pâtisserie'],rye:['Rye','Seigle'],semolina:['Semolina','Semoule'],spelt:['Spelt','Épeautre'],'t45_blend':['T45 blend','Mélange T45']};
@@ -210,7 +210,7 @@ function SavedRow({row,fr}:{row:SavedFlourRow;fr:boolean}){
  {photo?<PackPhoto entry={photo}/>:<span aria-hidden style={{width:48,flexShrink:0}}/>}<span style={{flex:1,minWidth:0}}><strong style={{display:'block',fontSize:16,fontWeight:600,lineHeight:1.3}}>{row.name}</strong>{row.sub&&<span style={{display:'block',marginTop:3,fontSize:14,color:'var(--smoke)'}}>{row.sub}</span>}{row.selected?<span data-flour-row-selected style={{display:'block',marginTop:3,fontSize:14,fontWeight:600,color:'var(--sage-text)'}}>{fr?'Sélectionnée':'Selected'}</span>:row.history&&<HistoryLine variants={row.history}/>}</span></button>
  </div>;
 }
-export default function FlourCatalogueBrowser({onChoose,onChooseW,recommendedIds,onGeneric,onScan,styleKey,blendMode=false,riseChips=false,band:bandProp,onBandChange,planColdH=null,planPreferment=null,selectedName,selectedId,hasSelection=false,heading,recipeHydration,saved=[]}:{hasSelection?:boolean;planPreferment?:'poolish'|'biga'|null;saved?:SavedFlourRow[];riseChips?:boolean;blendMode?:boolean;onChoose:(f:FlourEntry)=>void;recommendedIds:string[];onGeneric:()=>void;onScan:()=>void;styleKey?:string;band?:DurationChip|null;onBandChange?:(b:DurationChip|null)=>void;planColdH?:number|null;selectedName?:string;selectedId?:string;heading?:string;recipeHydration?:number|null;onChooseW?:(f:FlourEntry,w:number)=>void}){
+export default function FlourCatalogueBrowser({onChoose,onChooseW,recommendedIds,onGeneric,onScan,styleKey,blendMode=false,riseChips=false,band:bandProp,onBandChange,planColdH=null,planColdHWith,planPreferment=null,selectedName,selectedId,hasSelection=false,heading,recipeHydration,saved=[]}:{hasSelection?:boolean;planColdHWith?:(f:FlourEntry)=>number|null;planPreferment?:'poolish'|'biga'|null;saved?:SavedFlourRow[];riseChips?:boolean;blendMode?:boolean;onChoose:(f:FlourEntry)=>void;recommendedIds:string[];onGeneric:()=>void;onScan:()=>void;styleKey?:string;band?:DurationChip|null;onBandChange?:(b:DurationChip|null)=>void;planColdH?:number|null;selectedName?:string;selectedId?:string;heading?:string;recipeHydration?:number|null;onChooseW?:(f:FlourEntry,w:number)=>void}){
  // Round 86 (D): the selected bag is one product, by id (Nuvola Super stays distinct from Nuvola); a name alone (an
  // older caller) is read as that product's id.
  const selId=selectedId??(selectedName?FLOUR_DB.find(f=>`${f.brand} ${f.name}`===selectedName)?.id:undefined);
@@ -222,7 +222,7 @@ export default function FlourCatalogueBrowser({onChoose,onChooseW,recommendedIds
  const fitOf=(f:FlourEntry):{text:string;less?:boolean;kind?:string}|null=>{
   if(!riseChips||(selId&&f.id===selId))return null;
   const ask=askFor();
-  if(ask){const ev=durationEvidence(f,ask),b=durationBadge(ev,ask,locale);if(b)return {text:b.text,less:!b.green,kind:ev.kind};}
+  if(ask){const ev=durationEvidence(f,ask),after='coldH' in ask&&claimsPlan(ev.kind)?planColdHWith?.(f)??null:null,b=durationBadge(ev,ask,locale,after);if(b)return {text:b.text,less:!b.green,kind:ev.kind};}
   // Round 59 (owner): for the contemporary Neapolitan, a flour its mill names for it (Caputo Nuvola: "contemporary
   // pizza"; GMI Pizza Moderna; Grassi H16…) or an Italian type 0 reads "Fits this style": a style statement, never beside
   // a duration chip. Round 86 (D): not where the list's heading already names the style.
