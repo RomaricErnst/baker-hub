@@ -2647,6 +2647,9 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
       const before = reached;
       // Never for a step far ahead: only one the baker may have reached early.
       const near = !open.at || open.at - now <= EARLY_REACH_MS;
+      // Round 118 (Sofia, 1 of 4 baked, one tap on "Step done" ended the evening): with pizzas chosen their own counts end
+      // the bake, so its page has "My pizzas" in the bar, never "Step done".
+      if (phase === 'cooking' && !isBread && pizzasChosen && onNavigateToPizzaParty && open.at && Math.abs(open.at - +schedule.bakeStart) <= 60000) return out;
       if (due || phase === 'cooking' && before && near) out.set(open.n, { place: 'done', host: doneHost, now: open.at === 0 || follows || readStep === directDue && duePageNow || phase === 'cooking' && due });
       else if (before && near) out.set(open.n, { place: 'early' });
     }

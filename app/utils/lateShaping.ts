@@ -15,9 +15,11 @@ export interface ShapingNote { cause: 'shaped' | 'chilled'; late: boolean; from:
  *  take-out says nothing about when it was done (everything ticked at once later on). */
 export function shapingFacts(plan: ScheduleResult | null, ticks: Record<string, number> | null | undefined): ShapingFacts | null {
   if (!plan?.coldRetard2Start || !plan.coldRetard2End || !ticks) return null;
-  const read = (planned: Date) => { const at = ticks[String(+planned)];
-    return Number.isFinite(at) && Math.abs(at - +planned) > RECORDED_ON_PLAN_MS && at < +plan.coldRetard2End! && at > +plan.bulkFermStart ? at : undefined; };
-  const shaped = read(plan.divideBallTime), chilled = read(plan.coldRetard2Start);
+  // "Shaping done" is tapped when it is done: it is late only past the planned END (the fridge's time), 15 minutes more
+  // (Thomas: 10:30pm, 30 min of baguettes, done at 11:00pm read "Shaped late").
+  const read = (planned: Date, end = planned) => { const at = ticks[String(+planned)];
+    return Number.isFinite(at) && (at < +planned ? +planned - at : at - +end) > RECORDED_ON_PLAN_MS && at < +plan.coldRetard2End! && at > +plan.bulkFermStart ? at : undefined; };
+  const shaped = read(plan.divideBallTime, new Date(Math.max(+plan.divideBallTime, +plan.coldRetard2Start))), chilled = read(plan.coldRetard2Start);
   if (shaped === undefined && chilled === undefined) return null;
   if (shaped !== undefined && chilled !== undefined && chilled < shaped) return null;
   return { ...(shaped !== undefined ? { shaped } : {}), ...(chilled !== undefined ? { chilled } : {}) };

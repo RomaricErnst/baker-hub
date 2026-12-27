@@ -434,7 +434,6 @@ const ING: Record<string, Ingredient> = {
     name: { en: 'Anchovy fillets in oil', fr: 'Filets d\'anchois à l\'huile' },
     qtyPerPizza: { amount: 25, unit: 'g', noteEN: '5–6 fillets', noteFR: '5–6 filets' },
     prepNote: { en: 'No extra salt needed — anchovies season the entire pizza', fr: 'Pas besoin de sel — les anchois assaisonnent toute la pizza' },
-    isCommonPantry: true,
     qtyMultiplierByStyle: { roman: 1.2 },
     goodEnough: {
       name: { en: 'Anchovy paste (tube)', fr: "Pâte d'anchois (tube)" },
@@ -510,7 +509,6 @@ const ING: Record<string, Ingredient> = {
   blackOlives: {
     id: 'black_olives', category: 'veg', bakeOrder: 'before',
     name: { en: 'Black olives', fr: 'Olives noires' },
-    isCommonPantry: true,
     qtyPerPizza: { amount: 30, unit: 'g', noteEN: '8–10 olives', noteFR: '8–10 olives' },
   },
 
@@ -518,7 +516,6 @@ const ING: Record<string, Ingredient> = {
     id: 'capers', category: 'veg', bakeOrder: 'before',
     name: { en: 'Capers', fr: 'Câpres' },
     prepNote: { en: 'Rinse if salted', fr: 'Rincer si au sel' },
-    isCommonPantry: true,
     qtyPerPizza: { amount: 1, unit: 'tbsp' },
   },
 
@@ -526,14 +523,12 @@ const ING: Record<string, Ingredient> = {
     id: 'red_onion', category: 'veg', bakeOrder: 'before',
     name: { en: 'Red onion', fr: 'Oignon rouge' },
     prepNote: { en: 'Slice very thin, raw — caramelises in the oven', fr: 'Trancher très finement, cru — caramélise au four' },
-    isCommonPantry: true,
     qtyPerPizza: { amount: 50, unit: 'g', noteEN: '½ onion · sliced thin', noteFR: '½ oignon · tranché fin' },
   },
 
   sweetcorn: {
     id: 'sweetcorn', category: 'veg', bakeOrder: 'before',
     name: { en: 'Sweetcorn', fr: 'Maïs doux' },
-    isCommonPantry: true,
     qtyPerPizza: { amount: 50, unit: 'g', noteEN: 'a small handful', noteFR: 'une petite poignée' },
   },
 
@@ -576,7 +571,6 @@ const ING: Record<string, Ingredient> = {
   roastedPepper: {
     id: 'roasted_pepper', category: 'veg', bakeOrder: 'before',
     name: { en: 'Roasted red pepper', fr: 'Poivron rouge rôti' },
-    isCommonPantry: true,
     qtyPerPizza: { amount: 60, unit: 'g', noteEN: '1 pepper · strips', noteFR: '1 poivron · en lanières' },
   },
 
@@ -731,7 +725,6 @@ const ING: Record<string, Ingredient> = {
     id: 'walnuts', category: 'finish', bakeOrder: 'before',
     name: { en: 'Walnuts', fr: 'Noix' },
     prepNote: { en: 'Roughly crush — toast lightly for more flavour', fr: 'Concasser grossièrement — légèrement torréfier pour plus de goût', timing: 10 },
-    isCommonPantry: true,
     qtyPerPizza: { amount: 30, unit: 'g', noteEN: 'a small handful', noteFR: 'une petite poignée' },
     compromise: { name: { en: 'Pecans or hazelnuts', fr: 'Noix de pécan ou noisettes' } },
   },
@@ -784,7 +777,6 @@ const ING: Record<string, Ingredient> = {
   lemonWedge: {
     id: 'lemon_wedge', category: 'finish', bakeOrder: 'after',
     name: { en: 'Lemon wedge', fr: 'Quartier de citron' },
-    isCommonPantry: true,
     qtyPerPizza: { amount: 1, unit: 'pcs' },
   },
 
@@ -798,7 +790,6 @@ const ING: Record<string, Ingredient> = {
   chilli: {
     id: 'chilli', category: 'veg', bakeOrder: 'before',
     name: { en: 'Fresh chilli', fr: 'Piment frais' },
-    isCommonPantry: true,
     qtyPerPizza: { amount: 1, unit: 'pcs' },
   },
 
@@ -818,7 +809,6 @@ const ING: Record<string, Ingredient> = {
   bbqSauce: {
     id: 'bbq_sauce', category: 'sauce', bakeOrder: 'before',
     name: { en: 'BBQ sauce', fr: 'Sauce BBQ' },
-    isCommonPantry: true,
     qtyPerPizza: { amount: 60, unit: 'g', noteEN: '2–3 tbsp · spread to 1cm from edge', noteFR: '2–3 c.à.s. · étaler à 1cm du bord' },
   },
 
@@ -922,7 +912,6 @@ const ING: Record<string, Ingredient> = {
     name: { en: 'Cornichons', fr: 'Cornichons' },
     qtyPerPizza: { amount: 25, unit: 'g', noteEN: '4–5, sliced lengthwise', noteFR: '4–5, tranchés en longueur' },
     prepNote: { en: 'Slice and add after baking — acidity balances the richness', fr: 'Trancher et ajouter après cuisson — l\'acidité équilibre le gras' },
-    isCommonPantry: true,
   },
 
   freshChives: {
@@ -1474,7 +1463,6 @@ const ING: Record<string, Ingredient> = {
     name: { en: 'Spring onion (sliced)', fr: 'Ciboule (émincée)' },
     prepNote: { en: 'Add after baking for freshness', fr: 'Ajouter après cuisson pour la fraîcheur' },
     qtyPerPizza: { amount: 2, unit: 'tbsp' },
-    isCommonPantry: true,
   },
 
   teriyakiSauce: {
@@ -1934,7 +1922,7 @@ export const PIZZAS: Pizza[] = [
   {
     id: 'bbq_chicken',
     name: { en: 'BBQ Chicken', fr: 'Poulet BBQ' },
-    story: { en: 'BBQ chicken, red onion, mozzarella, BBQ sauce — smoky, sweet, crowd-pleasing', fr: 'Poulet BBQ, oignon rouge, mozzarella, sauce BBQ — fumé, sucré, apprécié de tous' },
+    story: { en: 'BBQ chicken, red onion, corn, mozzarella, BBQ sauce — smoky, sweet, crowd-pleasing', fr: 'Poulet BBQ, oignon rouge, maïs, mozzarella, sauce BBQ — fumé, sucré, apprécié de tous' },
     category: 'fusion', region: 'american',
     base: 'bbq', season: ['all'],
     occasion: ['kids', 'party'],
@@ -1942,7 +1930,7 @@ export const PIZZAS: Pizza[] = [
     budget: 2, complexity: 2, prepMinutes: 15, ovenTemp: 'mid',
     wine: ['lr'],
     flavour: { richness: 3, boldness: 3, creative: 3, refined: 1 },
-    ingredients: [ING.bbqSauce, ING.mozzarellaLM, ING.grilledChicken, ING.redOnion, ING.sweetcorn, ING.freshCoriander],
+    ingredients: [ING.bbqSauce, ING.mozzarellaLM, { ...ING.grilledChicken, qtyPerPizza: { amount: 90, unit: 'g', noteEN: 'a small breast per pizza', noteFR: 'un petit blanc par pizza' } }, { ...ING.redOnion, qtyPerPizza: { amount: 30, unit: 'g', noteEN: 'a few rings', noteFR: 'quelques rondelles' } }, { ...ING.sweetcorn, qtyPerPizza: { amount: 25, unit: 'g', noteEN: '2 tbsp', noteFR: '2 c. à soupe' } }, ING.freshCoriander],
     wineNote: { en: 'Off-dry Riesling or light red', fr: 'Riesling demi-sec ou rouge léger' },
     compatibleStyles: ['neapolitan', 'contemporary', 'sourdough', 'newyork', 'pan'],
   },
@@ -3781,14 +3769,12 @@ export const PIZZAS: Pizza[] = [
           fr: 'Ajouter après cuisson — le croquant frais contre la pizza chaude est essentiel à l\'expérience satay.',
         },
         qtyPerPizza: { amount: 50, unit: 'g' },
-        isCommonPantry: true,
       },
       {
         id: 'red_onion_raw', category: 'finish', bakeOrder: 'after',
         name: { en: 'Red onion (thinly sliced)', fr: 'Oignon rouge (finement tranché)' },
         prepNote: { en: 'Add raw after baking for bite and colour.', fr: 'Ajouter cru après cuisson pour du croquant et de la couleur.' },
         qtyPerPizza: { amount: 30, unit: 'g', noteEN: 'a few rings', noteFR: 'quelques rondelles' },
-        isCommonPantry: true,
       },
       {
         id: 'crushed_peanuts', category: 'finish', bakeOrder: 'after',
@@ -3959,7 +3945,6 @@ export const PIZZAS: Pizza[] = [
         name: { en: 'Fresh lime (wedges)', fr: 'Citron vert frais (quartiers)' },
         prepNote: { en: 'Serve alongside — squeeze over at the table. Essential acid hit.', fr: 'Servir à côté — presser à table. Acidité essentielle.' },
         qtyPerPizza: { amount: 1, unit: 'pcs' },
-        isCommonPantry: true,
       },
     ],
   },
@@ -4124,14 +4109,12 @@ export const PIZZAS: Pizza[] = [
         name: { en: 'Spring onion (sliced)', fr: 'Oignon de printemps (tranché)' },
         prepNote: { en: 'Scatter after baking — the crunch and freshness is essential.', fr: 'Parsemer après cuisson — le croquant et la fraîcheur sont essentiels.' },
         qtyPerPizza: { amount: 20, unit: 'g' },
-        isCommonPantry: true,
       },
       {
         id: 'cucumber_fresh', category: 'finish', bakeOrder: 'after',
         name: { en: 'Cucumber (julienned)', fr: 'Concombre (en julienne)' },
         prepNote: { en: 'Add cold after baking — the cool crunch mirrors the Peking duck pancake experience.', fr: 'Ajouter froid après cuisson — le croquant frais reproduit l\'expérience de la crêpe de canard pékinois.' },
         qtyPerPizza: { amount: 50, unit: 'g' },
-        isCommonPantry: true,
       },
     ],
   },
@@ -4164,7 +4147,6 @@ export const PIZZAS: Pizza[] = [
           fr: 'Mélanger parts égales mayo + ketchup + moutarde américaine + relish de cornichons sucrés + une pincée d\'ail en poudre. Étaler comme base.',
         },
         qtyPerPizza: { amount: 60, unit: 'g' },
-        isCommonPantry: true,
       },
       {
         id: 'ground_beef', category: 'meat', bakeOrder: 'before',
@@ -4238,7 +4220,6 @@ export const PIZZAS: Pizza[] = [
         name: { en: 'Cooked tomato sauce', fr: 'Sauce tomate cuite' },
         prepNote: { en: 'Simmer canned tomatoes with garlic and olive oil 15 min. Must be thick — all the meat releases liquid.', fr: 'Mijoter tomates en conserve avec ail et huile d\'olive 15 min. Doit être épais — toutes les viandes libèrent du liquide.', timing: 15 },
         qtyPerPizza: { amount: 80, unit: 'g' },
-        isCommonPantry: true,
       },
       {
         id: 'mozzarella_low_moisture', category: 'cheese', bakeOrder: 'before',

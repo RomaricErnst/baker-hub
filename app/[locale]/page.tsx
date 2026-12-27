@@ -5239,6 +5239,9 @@ export default function Home() {
   }
   function openSetupReview() {
     rememberGoodPlan();
+    // Round 118 (Kenji): the dough is mixed, so its bake time is what can still change: the Recipe's own editor (the setup
+    // planner asked him to make a poolish that was already in the dough).
+    if(recordedMixAt!==undefined){changeBakeTime();return;}
     if(execution||mixExecution){openSetupStep(tab==='custom'?9:7);return;}
     captureEditReturn();setActiveTab('setup');setReviewMode(true);setSetupOverview(true);scrollToStepTop();
   }
