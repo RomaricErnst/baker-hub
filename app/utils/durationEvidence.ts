@@ -89,12 +89,21 @@ export function durationEvidence(entry: FlourEntry, ask: DurationAsk): DurationE
 const hrs = (h: number) => formatPlanDuration(h, 'en').replace(/ /g, '\u00a0');
 const span = (r: [number, number]) => (r[0] === r[1] ? `${r[0]}` : `${r[0]}–${r[1]}`) + '\u00a0h';
 
-/** The card's tag: the same evidence, in words. null: no tag. */
-export function durationBadge(ev: DurationEvidence, ask: DurationAsk, locale: string): { text: string; green: boolean } | null {
+/** Round 120 (C3): the tags that say the flour suits the plan as it is. */
+export const claimsPlan = (kind: DurationKind) => kind === 'published' || kind === 'direct-only' || kind === 'estimated' || kind === 'estimated-longer';
+
+/** The card's tag: the same evidence, in words. null: no tag. `afterColdH`: the plan's fridge hours once updated for this
+ *  flour, when the planner shortens them: the tag then says that, never that the flour holds the plan. */
+export function durationBadge(ev: DurationEvidence, ask: DurationAsk, locale: string, afterColdH: number | null = null): { text: string; green: boolean } | null {
   const fr = locale === 'fr', chip = 'chip' in ask ? ask.chip : null;
   const own = ev.own, fridge = own ? (ev.upTo ? (fr ? `frigo jusqu’à ${own[1]}\u00a0h` : `fridge up to ${own[1]}\u00a0h`) : (fr ? `frigo ${span(own)}` : `fridge ${span(own)}`)) : '';
   const plan = 'coldH' in ask ? hrs(ask.coldH) : '';
   const t = (text: string) => ({ text, green: ev.green });
+  if (afterColdH !== null && 'coldH' in ask && claimsPlan(ev.kind) && ask.coldH - afterColdH >= 0.25 && hrs(afterColdH) !== plan) {
+    const text = afterColdH > 0 ? (fr ? `Raccourcirait votre planning · frigo ${hrs(afterColdH)} au lieu de ${plan}` : `Would shorten your plan · fridge ${hrs(afterColdH)}, not ${plan}`)
+      : (fr ? 'Raccourcirait votre planning · sans frigo' : 'Would shorten your plan · no fridge');
+    return { text, green: false };
+  }
   switch (ev.kind) {
     case 'none': return null;
     case 'published': return t(chip ? (fr ? `Publié · ${fridge}` : `Published · ${fridge}`) : (fr ? `Publié pour ce planning · ${fridge}` : `Published for this plan · ${fridge}`));

@@ -2682,11 +2682,11 @@ export default function Home() {
   // anchor of an entered amount's plan and what suggestions move towards. Round 15: the picker's own automatic plan
   // (`automaticCommercialPlan`, the one function the picker applies), never a reconstruction and never remembered;
   // when it finds no plan, the knead it falls back to. Busy times without an earlier plan's covers.
-  const automaticAnchor = (busy: AvailabilityBlock[], bake: Date | null) => {
+  const automaticAnchor = (busy: AvailabilityBlock[], bake: Date | null, strength = flourStrength) => {
     if (!customRules || !yeastEntryRaw || !yeastType || yeastType === 'sourdough' || !bake || !styleKey || !mixerType) return null;
     const now = Date.now(), planBlocks = uncovered(busy), eatTime = bake;
     try {
-      const plan = automaticCommercialPlan({ now, styleKey, kitchenTemp, fridgeTemp, flourStrength, tang, preheatMin: planPreheatMin, preheatExtraMin: shownPreheatExtraMin, exitLeadMin: exitLeadOnly, planLadder,
+      const plan = automaticCommercialPlan({ now, styleKey, kitchenTemp, fridgeTemp, flourStrength: strength, tang, preheatMin: planPreheatMin, preheatExtraMin: shownPreheatExtraMin, exitLeadMin: exitLeadOnly, planLadder,
         mixerType: mixerType as MixerType, numItems, mixingBatches: selectedMixingBatches, prefermentType: prefermentType ?? 'none',
         poolishStorage: prefermentType === 'poolish' ? poolishStorage : 'auto', bigaStorage, prefOffsetH: 0, prefInFridge: prefGoesInFridgeState, poolishPeakAtMix,
         execution: planExecution, completedMixAt: mixExecution ? recordedMixAt : undefined, formulaValid: (candidate, times) => !execution || madeFormulaMatches(execution, candidate, times), ...poolishInputs },
@@ -2700,6 +2700,18 @@ export default function Home() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   [tab, yeastEntryRaw, yeastType, flourStrength, poolishStorage, bigaStorage, tang, shownPreheatExtraMin, prefGoesInFridgeState, poolishPeakAtMix, execution, mixExecution, poolishInputs.prefermentFlourPct, poolishInputs.doughMassG, poolishInputs.flourTempC, timingOverrides]);
   const entryAnchor = autoPlan?.anchorH;
+  // Round 120 (C3): a flour that holds less shortens a yeast plan when the recipe is updated (its tolerance): the hours in the
+  // fridge that plan will have, from the planner itself, so the flour's card and "to suit your flour" say one thing. Null when
+  // the flour does not shorten it or the baker's own amount, fridge time or recorded step sets the plan.
+  const flourFridgeCache = useRef(new Map<string, number | null>());
+  const fridgeHoursWith = (blend: FlourBlend): number | null => {
+    const strength = recipeFlourStrength(styleKey ?? '', 'custom', blend);
+    if (!recipeGenerated || !eatTime || !mixerType || !styleKey || (strength === flourStrength && !planReplanPending) || entryInForce || fridgeTimeH !== undefined || execution || mixExecution) return null;
+    const key = JSON.stringify([strength, +eatTime, +startTime, Math.floor(Date.now() / 900000), styleKey, kitchenTemp, fridgeTemp, prefermentType, blocks.map(b => [+b.from, +b.to])]);
+    const cache = flourFridgeCache.current;
+    if (!cache.has(key)) { const found = automaticAnchor(blocks, eatTime, strength); cache.set(key, found ? buildPlan(found.times.start, eatTime, exitLeadOnly).totalColdHours : null); }
+    return cache.get(key) ?? null;
+  };
   const yeastEntryBase = useMemo(() => yeastEntryRaw ? { ...yeastEntryRaw, anchorH: entryAnchor } : null, [yeastEntryRaw, entryAnchor]);
   // Round 17 (finding 1): the shape every schedule is built with is the shape of the plan `entryPlan` builds for these
   // inputs (the picker applies that plan), so the page's schedule, the line and the editor are one plan.
@@ -8865,6 +8877,7 @@ export default function Home() {
                 // Round 87 (owner C): each card judges the dough's own hours in the fridge (the preferment's fridge time is
                 // not the dough's), with the preferment it uses (a mill's direct-dough hours do not vouch for it).
                 planColdH={recipeGenerated && eatTime && schedule ? schedule.totalColdHours : null}
+                planColdHWith={fridgeHoursWith}
                 planPreferment={recipeGenerated && eatTime && schedule && (prefermentType==='biga'||prefermentType==='poolish') ? prefermentType : null}
                 // Round 58: the recipe's water (Details says once when it sits outside a mill's published range) and the
                 // strong-flour line's way to 48 h in the fridge, where Fine-tune offers a fridge time.
