@@ -7890,8 +7890,14 @@ function FermentedSchedulePicker({ longBulk = false, onLongBulkChange, onPlanSea
     const peakOK=!preMix?.bellPeakTime||mixNearPeak(+start,+preMix.bellPeakTime,preMixRiseH(+preMix.time,+preMix.bellPeakTime,before?+before.time:null));
     const actions=starterHandsOnActions(events,now,starterTakeOut);
     const ordered=actions.every(action=>+action.at<=+start);
-    const validation=assessScheduleDraft({planLadder,starterFactor:solverBulkFactor(),isSourdough,start,bake:pendingEatTime,from:readinessWindowFrom??new Date(+pendingEatTime-renderSweetFrom*hour),to:readinessWindowTo??new Date(+pendingEatTime-renderSweetTo*hour),
-      blocks:candidateBlocks,kitchenTemp,preheatMin,preheatExtraMin,mixerType,styleKey,numItems,mixingBatches,now,extraActions:actions,methodValid:peakOK&&ordered&&events.length>0});
+    const judge=(at:number)=>assessScheduleDraft({planLadder,starterFactor:solverBulkFactor(),isSourdough,start,bake:pendingEatTime,from:readinessWindowFrom??new Date(+pendingEatTime-renderSweetFrom*hour),to:readinessWindowTo??new Date(+pendingEatTime-renderSweetTo*hour),
+      blocks:candidateBlocks,kitchenTemp,preheatMin,preheatExtraMin,mixerType,styleKey,numItems,mixingBatches,now:at,extraActions:actions,methodValid:peakOK&&ordered&&events.length>0});
+    let validation=judge(now);
+    // Round 117 (W3): the recipe's own plan while its flour and water rest (the autolyse has begun, the starter goes in
+    // later) still fits: that first step is under way, not a new step in the past. Two minutes into it the plan was
+    // refused, and "The earliest you can start is 7:15pm: too late" stood beside that same 7:15pm plan.
+    const begun=validation.schedule?.availabilityActions?.find(action=>action.id==='autolyse');
+    if(!validation.valid&&validation.reason==='timing'&&begun&&+begun.at<now&&now<+start&&recipeGenerated&&+start===+startTime&&eatTime!=null&&+pendingEatTime===+eatTime)validation=judge(+begun.at);
     const valid=validation.valid;
     const message=valid?null:validation.reason==='busy'?(isFr?'Étape pendant une indisponibilité : ':'Step during unavailable hours: ')+(foldActionLabel(validation.conflict?.id??'',locale,mixingBatches) ?? (conflictNames[validation.conflict?.id??'']??['une étape','an action'])[isFr?0:1])+'.'
       :!peakOK?starterPeakGuidance:(isFr?'Aucun plan complet trouvé pour ces horaires. Essayez un autre créneau.':'No complete plan found for these times. Try another slot.');

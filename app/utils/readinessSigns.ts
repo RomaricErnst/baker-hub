@@ -33,6 +33,29 @@ export function bulkRiseCheckLine(fr: boolean, clock: string): string {
     : `Not risen by about half? Leave it out and shape at ${clock}.`;
 }
 
+/** Round 117 (S2): how long a levain dough that shows no rise may stay out before the fridge or its shaping: up to two
+ *  hours, on the quarter hour, over (`doneMin` of work included) by the next busy time and by 11:00pm. Null under half
+ *  an hour (the fridge step is at bedtime). */
+export function slowRiseUntil(o: { at: number; doneMin: number; endBy?: number; busy: (at: number) => boolean }): number | null {
+  const Q = 900000, night = new Date(o.at); night.setHours(23, 0, 0, 0);
+  const end = Math.min(o.at + 2 * 3600000, +night - o.doneMin * 60000, o.endBy ?? Infinity);
+  let last: number | null = null;
+  for (let at = o.at + Q; at <= end && !o.busy(at); at += Q) if (at >= o.at + 2 * Q) last = at;
+  return last;
+}
+/** Round 117 (S2): one sentence where the rise ends, for a levain dough that shows none. With time, more warm rise: it is
+ *  what a slow dough lacks (The Sourdough Journey, "What is Two-Stage Bulk Fermentation?": a dough short of its target
+ *  before the fridge wants more time in the warm stage, not in the cold one). At bedtime, the same page's counter time
+ *  after the fridge, about two hours before shaping; the plan has no such time, so the bake is later and the line says so.
+ *  A dough shaped before the fridge gets the first form only: that page is about unshaped dough. */
+export function slowRiseLine(fr: boolean, step: 'fridge' | 'shape', clock: string | null): string {
+  if (clock && step === 'fridge') return fr ? `Rien n’a gonflé\u00a0? Laissez-la dehors jusqu’à ${clock}, puis au frigo.` : `No visible rise yet? Leave it out until ${clock}, then chill it.`;
+  if (clock) return fr ? `Rien n’a gonflé\u00a0? Laissez-la dehors et façonnez à ${clock}.` : `No visible rise yet? Leave it out and shape at ${clock}.`;
+  if (step === 'shape') return '';
+  return fr ? 'Rien n’a gonflé\u00a0? Au frigo quand même, puis laissez-la 2\u00a0h dehors avant de façonner et enfournez plus tard.'
+    : 'No visible rise yet? Chill it anyway, then leave it out for 2 hours before shaping and bake later.';
+}
+
 /** Round 115 (owner, 26 Dec 2026): a sourdough plan in a kitchen below COOL_BULK_FROM_C that kept today's bulk, for want of
  *  time (coolBulkPreferenceG), says so once on the Recipe. */
 export function coolKitchenLine(pizza: boolean, fr: boolean): string {
