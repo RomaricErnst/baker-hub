@@ -9157,7 +9157,7 @@ function FermentedSchedulePicker({ longBulk = false, onLongBulkChange, onPlanSea
   const suggestionNights=(now:number,bake:Date,blocks:AvailabilityBlock[]):AvailabilityBlock[]|null=>{
     const own=blocks.filter(b=>b.label.endsWith(' night'));
     const declared=localBlocks.some(b=>b.label.endsWith(' night'))||own.length>0
-      ||(eatTimeSet?!getNightsInWindow(new Date(now),pendingEatTime).length&&!!presetHours('sleep').enabled:!!loadProfile()?.blockers?.sleep?.enabled);
+      ||(eatTimeSet?!getNightsInWindow(new Date(now),pendingEatTime).length&&!!presetHours('sleep').enabled:!!presetHours('sleep').enabled);
     if(!declared)return null;
     return [...own,...getNightsInWindow(new Date(now),new Date(+bake+86400000)).map(e=>({from:e.blockStart,to:e.blockEnd,label:e.label}))];
   };
@@ -9173,7 +9173,9 @@ function FermentedSchedulePicker({ longBulk = false, onLongBulkChange, onPlanSea
     const pins={mix:overrides.mix===undefined?undefined:new Date(overrides.mix),preferment:overrides.prefLocked&&overrides.pref!==undefined?new Date(overrides.pref):undefined};
     // Before a bake time is chosen the busy times are not on the plan yet: suggest only bakes that
     // the saved ones allow (17 Nov 2026 retention: "Fri 11:30" offered inside a 9:00–19:00 work day).
-    const savedPresets=!eatTimeSet?loadProfile()?.blockers:undefined;
+    // Round 118 (3): a first-time baker has no profile yet and Asleep on by default: the suggested bakes were planned, and
+    // applied, without their nights ("Shape 9:45pm"), while the same answers through a reopened draft had them (10:00pm).
+    const savedPresets=!eatTimeSet?loadProfile()?.blockers??DEFAULT_BLOCKERS:undefined;
     // A blocked selected bake needs alternatives relative to that bake, not
     // today's presets (which may all precede a bake planned for next week).
     const bakeChoices: Date[]=[];
@@ -9934,7 +9936,7 @@ function FermentedSchedulePicker({ longBulk = false, onLongBulkChange, onPlanSea
       const now=Date.now(),day=new Date(now);
       const at=(h:number,m:number)=>{const d=new Date(day);d.setHours(h,m,0,0);return d;};
       const latest=+at(21,30);
-      const presets=loadProfile()?.blockers;
+      const presets=loadProfile()?.blockers??DEFAULT_BLOCKERS;
       const blocksFor=(bake:Date):AvailabilityBlock[]=>localBlocks.length?localBlocks.map(({label,from,to})=>({label,from,to})):presets?personBlocksForBake(new Date(now),bake,presets,loadCustomBusy(),otherBakeBusy):[];
       const tryBake=(bake:Date)=>{
         if(+bake<=now)return null;
@@ -9983,7 +9985,7 @@ function FermentedSchedulePicker({ longBulk = false, onLongBulkChange, onPlanSea
         const sf=STYLE_FERM_DEFAULTS[styleKey]??FERM_FALLBACK;
         const factor=baseBulkFactor();
         const delta=sourdoughBulkH(styleKey,kitchenTemp)*(factor-1);
-        const presets=loadProfile()?.blockers;
+        const presets=loadProfile()?.blockers??DEFAULT_BLOCKERS;
         const blocksFor=(bake:Date):AvailabilityBlock[]=>localBlocks.length?localBlocks.map(({label,from,to})=>({label,from,to})):presets?personBlocksForBake(new Date(now),bake,presets,loadCustomBusy(),otherBakeBusy):[];
         let skippedNight=false,solved=0;
         // The mix may follow an autolyse (Simple levain kneaded by hand): the plan's first hands-on step, not the mix
@@ -10018,7 +10020,7 @@ function FermentedSchedulePicker({ longBulk = false, onLongBulkChange, onPlanSea
     try{
       const now=Date.now();
       const need=shortestHours(styleKey,kitchenTemp)??1;
-      const presets=loadProfile()?.blockers;
+      const presets=loadProfile()?.blockers??DEFAULT_BLOCKERS;
       const blocksFor=(bake:Date):AvailabilityBlock[]=>localBlocks.length?localBlocks.map(({label,from,to})=>({label,from,to})):presets?personBlocksForBake(new Date(now),bake,presets,loadCustomBusy(),otherBakeBusy):[];
       let skippedNight=false;
       const first=Math.ceil((now+need*3600000)/900000)*900000;

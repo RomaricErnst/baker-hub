@@ -47,3 +47,8 @@ test('1: balls shaped late: the recorded times, the true fridge, a later take-ou
   // Ticked after the planned take-out: it says nothing about when it was done.
   a.equal(L.shapingFacts(plan,{[shape]:exit+H}),null);
 });
+
+test('3: a first-time baker\'s suggested bakes are planned with Asleep, on by default',()=>{
+  const picker=read('app/components/SchedulePicker.tsx');
+  a.doesNotMatch(picker,/loadProfile\(\)\?\.blockers(?!\s*\?\?|\?\.\[key\] \?\?)/,'every read falls back to DEFAULT_BLOCKERS');
+});

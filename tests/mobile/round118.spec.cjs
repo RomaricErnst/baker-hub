@@ -64,4 +64,14 @@ for(const fr of [false,true]){const L=(en,f)=>fr?f:en,lang=L('en','fr');test.des
   card=await home('18:55');await expect(card).toContainText(L('Start Dough','Pétrir la pâte'));await expect(card).not.toContainText(asks);
   card=await home('19:02');await expect(card).toContainText(asks);await noOverflow(page);
  });
+
+ test('3: a first-time baker takes the suggested bake: Asleep is on in the plan, as after a reopened draft',async({page})=>{
+  await open(page,{bh_pointers_v1:'all'},'18:30',fr);
+  const b=async n=>page.getByRole('button',{name:n}).filter({visible:true}).first().tap();
+  await b(L(/^Pizza/,/^Pizza/));await b(L('Classic Neapolitan','Napolitaine classique'));await b(L('Quantity →','Quantité →'));await b(L('Kitchen →','Cuisine →'));await b(L('Bake time →','Heure de cuisson →'));
+  await b(L(/16 Jan · \d/,/16 janv\. · \d/));
+  await expect(page.locator('[data-busy-chip="sleep"]:visible')).toHaveAttribute('aria-pressed','true');
+  await expect.poll(()=>page.evaluate(()=>(JSON.parse(localStorage.getItem('bh_session_v1')||'null')?.blocks??[]).map(x=>x.label).join())).toMatch(/ night$/);
+  await shot(page,`3-suggested-${lang}`);
+ });
 });}
