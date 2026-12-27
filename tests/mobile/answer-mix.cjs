@@ -18,9 +18,10 @@ exports.answerMixFromHome = async (page, timeout = 20000) => {
     await page.locator('[data-home-primary]').first().tap();
     if (!await answerPrefOnStep(page, timeout)) return false;
     await page.locator('[data-logo-home]').first().tap();
-    await page.locator('[data-home-primary][data-live-ask="mix"]').first().waitFor({ timeout });
-  }
-  if (!await exports.mixAsked(page)) return false;
+    // Round 118 (4): Home asks once the mix's own time and 15 minutes have passed; before that its card is the mix, whose
+    // page takes the answer.
+    await page.locator('[data-home-primary]').first().waitFor({ timeout });
+  } else if (!await exports.mixAsked(page)) return false;
   await page.locator('[data-home-primary]').first().tap();
   await exports.answerMixOnStep(page, timeout);
   await page.locator('[data-logo-home]').first().tap();

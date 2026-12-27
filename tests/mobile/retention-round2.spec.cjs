@@ -168,9 +168,9 @@ test.describe('two bakes',()=>{
   await expect(rows.nth(0)).toHaveAttribute('data-live-bake','campagne');
   await expect(rows.nth(0)).toContainText('Pain de campagne');
   const baguettes=page.locator('[data-live-bake="baguettes"]');
-  // As the second row it asks in the row's short form (« Pâte pétrie ? »).
-  await expect(baguettes).toHaveAttribute('data-live-ask','mix');
-  await expect(baguettes).toContainText('Pâte pétrie');
+  // Round 118 (4): its mix is still under way by its own length, so the row names it and does not ask yet.
+  await expect(baguettes).not.toHaveAttribute('data-live-ask','mix');
+  await expect(baguettes).toContainText('Pétrir');
   await baguettes.tap();
   // "Oui, le …" / "Déjà fait" on the mixing question records the mix even with the poolish noted a few seconds later.
   await page.locator('.bh-bake-navigator-trigger').tap();
