@@ -326,6 +326,11 @@ export function guidePlanSnapshot(id: string, locale?: string): GuidePlan | null
   }), ...(plan.mixClosesAt !== undefined ? { mixClosesAt: plan.mixClosesAt } : {}), ...(plan.folds ? { folds: plan.folds.map(f => ({ ...f, title: own?.folds?.find(o => o.id === f.id)?.title ?? foldActionLabel(f.id, fr) ?? f.title })) } : {}) };
 }
 
+/** When each step was ticked in the guide, by its planned time (round 118: the shaping's and the fridge's, lateShaping.ts). */
+export function guideTickTimes(id: string): Record<string, number> | null {
+  try { const map = JSON.parse(storage()?.getItem('bh_guide_done_v2:' + JSON.stringify({ bake: id }) + ':at') ?? 'null'); return map && typeof map === 'object' && !Array.isArray(map) ? map : null; } catch { return null; }
+}
+
 /** The planned times of everything ticked in the guide, the folds included (round 113: what a moved bake never moves). */
 export function guideDoneTimes(id: string): number[] {
   const plan = guidePlanSnapshot(id);

@@ -1,9 +1,10 @@
 // Round 118, 27 Dec 2026: what keeps the science under 8.5 (round 116). CLAUDE.md, "Round 118".
 process.env.TZ='Europe/Paris';
 const {test}=require('node:test'),a=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
-require('./load-production.cjs');
+const {utils:U}=require('./load-production.cjs');
 const read=f=>fs.readFileSync(path.join(__dirname,'..',f),'utf8');
 const G=require('../app/utils/guideProgress.ts'),{onTimeMs}=require('../app/utils/remainingPlan.ts');
+const L=require('../app/utils/lateShaping.ts');
 const MIN=60000,H=60*MIN;
 
 test('4: the mix is asked about after its own length and 15 minutes; until then it is held, never asked',()=>{
@@ -16,4 +17,33 @@ test('4: the mix is asked about after its own length and 15 minutes; until then 
   // A plan saved before the length was: 15 minutes, as before.
   a.equal(G.openMixQuestion(steps({askAfterMs:undefined}),t+17*MIN,{}).due,true);
   a.match(read('app/lib/localJournal.ts'),/\.\.\.\(open\.due \? \{ ask: open\.ask \} : \{\}\)/);
+});
+
+test('1: balls shaped late: the recorded times, the true fridge, a later take-out back towards the band',()=>{
+  // Kenji (round 116, p3): 29 °C, shaped 1 h 45 late, about 25 % more fermentation than planned.
+  const D=(d,h,m=0)=>new Date(2027,0,d,h,m),plan=U.buildSchedule(D(15,8,45),D(16,18),[],29,60,'hand','neapolitan',6,1,false,1,undefined,'all');
+  const heq=p=>U.doughThermalPath(p,6,260,65,29,6,23).heq,out=U.ballTimeOut('neapolitan',29),shape=+plan.divideBallTime,cold=+plan.coldRetard2Start,exit=+plan.coldRetard2End;
+  const run=(ticks,busy=()=>false)=>L.withRecordedShaping(plan,L.shapingFacts(plan,ticks),{heq,minOutH:out.minH,maxOutH:out.maxH,busy});
+  // Nothing recorded, or within 15 minutes: the very same plan.
+  for(const ticks of [null,{},{[shape]:shape+10*MIN,[cold]:cold+15*MIN}]){const r=run(ticks);a.equal(r.plan,plan);a.equal(r.note,null);}
+  const late=run({[shape]:shape+105*MIN,[cold]:cold+105*MIN});
+  a.ok(Math.abs(heq({...late.plan,coldRetard2End:plan.coldRetard2End})/heq(plan)-1.29)<0.05);
+  a.equal(+late.plan.coldRetard2End,+plan.bakeStart-out.minH*H,'never under the shortest time out');
+  a.equal(late.note.inBand,false);a.match(L.shapingNoteLine(late.note,false,false),/^Shaped late: take the balls out at 5:00pm instead of 4:15pm; they will have risen more than planned\.$/);
+  // The actions every row, line and calendar read carry the recorded times; the planned fields (the ticks' keys) stay.
+  const act=id=>+late.plan.availabilityActions.find(x=>x.id===id).at;
+  a.deepEqual([act('divide'),act('cold-in-2'),act('cold-out-2')],[shape+105*MIN,cold+105*MIN,+late.plan.coldRetard2End]);
+  a.deepEqual([+late.plan.divideBallTime,+late.plan.coldRetard2Start],[shape,cold]);
+  a.ok(Math.abs(late.plan.totalColdHours+late.plan.totalRTHours-plan.totalColdHours-plan.totalRTHours)<1e-9);
+  // Only the shaping ticked so far: the fridge follows it by the planned interval.
+  a.equal(+run({[shape]:shape+105*MIN}).plan.recorded.chilledAt,cold+105*MIN);
+  // Half an hour late: one quarter hour brings it back; not into a busy time.
+  const half={[shape]:shape+45*MIN,[cold]:cold+45*MIN},r=run(half);
+  a.ok(+r.plan.coldRetard2End>exit);
+  a.notEqual(+run(half,t=>t===+r.plan.coldRetard2End).plan.coldRetard2End,+r.plan.coldRetard2End);
+  // Early: more warm-up, never past the balls' own limit.
+  const early=run({[shape]:shape-75*MIN,[cold]:cold-75*MIN});
+  a.ok(+early.plan.coldRetard2End<exit&&+early.plan.coldRetard2End>=+plan.bakeStart-out.maxH*H);a.match(L.shapingNoteLine(early.note,false,true),/^Façonnage en avance\u00a0: sortez les pâtons à /);
+  // Ticked after the planned take-out: it says nothing about when it was done.
+  a.equal(L.shapingFacts(plan,{[shape]:exit+H}),null);
 });

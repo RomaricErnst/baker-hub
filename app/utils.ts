@@ -574,6 +574,8 @@ export interface ScheduleResult {
    *  (the window, not the style, set it; it bridges no busy time). Read and removed by the plan-shape selection. */
   shortColdSpell?: boolean;
   scheduleNote: string | null;
+  /** Round 118: when the balls were really shaped and chilled, off the plan (lateShaping.ts); the planned fields stay. */
+  recorded?: { shapedAt: Date; chilledAt: Date };
 }
 
 function maxRTHours(kitchenTemp: number): number {
@@ -2171,8 +2173,10 @@ export function doughThermalPath(schedule: ScheduleResult, count: number, weight
   const bulkTau = thermalTauH(Math.ceil(Math.max(1, count) / batches) * weight, hydration);
   const pieceTau = thermalTauH(weight, hydration);
   const start = +schedule.bulkFermStart, end = +schedule.bakeStart;
-  const divideAt = schedule.coldRetard1End ? +schedule.coldRetard1End : +schedule.divideBallTime;
-  const cold = [[schedule.coldRetard1Start, schedule.coldRetard1End], [schedule.coldRetard2Start, schedule.coldRetard2End]]
+  // Recorded off the plan (lateShaping.ts): the balls' own times. A bulk shaped as it comes out stayed cold until then.
+  const real = schedule.recorded, bulkOut = real && schedule.coldRetard1End && +schedule.divideBallTime - +schedule.coldRetard1End <= 300000 ? real.shapedAt : schedule.coldRetard1End;
+  const divideAt = bulkOut ? +bulkOut : +(real?.shapedAt ?? schedule.divideBallTime);
+  const cold = [[schedule.coldRetard1Start, bulkOut], [real?.chilledAt ?? schedule.coldRetard2Start, schedule.coldRetard2End]]
     .filter(([from, to]) => from && to && +to > +from).map(([from, to]) => [+from!, +to!] as const);
   const cuts = new Set<number>([start, end]);
   for (const [from, to] of cold) { cuts.add(from); cuts.add(to); }
@@ -2185,7 +2189,7 @@ export function doughThermalPath(schedule: ScheduleResult, count: number, weight
     const mid = (from + to) / 2;
     const inFridge = cold.some(([a, b]) => mid > a && mid < b);
     // The first cold spell holds the bulk (it is divided when it comes out); otherwise pieces after the divide.
-    const firstCold = cold.length > 0 && schedule.coldRetard1Start && mid > +schedule.coldRetard1Start && schedule.coldRetard1End && mid < +schedule.coldRetard1End;
+    const firstCold = cold.length > 0 && schedule.coldRetard1Start && mid > +schedule.coldRetard1Start && bulkOut && mid < +bulkOut;
     const tau = firstCold || mid < divideAt ? bulkTau : pieceTau;
     phases.push({ hours: (to - from) / 3600000, envC: inFridge ? fridgeTemp : kitchenTemp, tauH: tau });
   }
