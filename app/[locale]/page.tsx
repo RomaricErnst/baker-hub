@@ -6952,7 +6952,7 @@ export default function Home() {
     const events:PlanCalendarEvent[]=keyPlanEvents(schedule?.availabilityActions??[],fr,{singleLoaf,panStyle,from,tray:styleKey==='focaccia',batches:schedule?.mixingBatches??1,clock:d=>formatClock(d,locale)})
       .map(event=>sharedOven&&event.key==='preheat'?{...event,at:new Date(sharedOven.at),label:sharedOven.title}:event)
       // The preheat lasts until the bake, as the plan's preheat does (round 23, item 12: the .ics event lasted 10 min).
-      .map(event=>event.key==='preheat'&&eatTime&&+eatTime>+event.at?{...event,end:new Date(+eatTime)}:event).filter(event=>+event.at>=from);
+      .map(event=>event.key==='preheat'&&eatTime&&+eatTime>+event.at?{...event,end:new Date(+eatTime)}:event).filter(event=>event.key==='mix'||+event.at>=from); // a mix under way keeps its own start (round 117, W1)
     if(prefStartTime&&+prefStartTime>=from&&yeastType!=='sourdough')events.push({key:'preferment',at:prefStartTime,label:prefermentType==='biga'?(fr?'Préparer la biga':'Make Biga'):(fr?'Préparer le poolish':'Make Poolish')});
     // Round 113 (p4 F1): the second half of the balls, as the guide's own step (`waitingBalls`).
     const rest=restOfBallsAt();
@@ -7028,17 +7028,11 @@ export default function Home() {
   })();
   const recipePlanSteps = (()=>{
     if(!recipeGenerated||!eatTime||!schedule)return [];
-    // A feed whose time has come stays on the plan until the next step, as the starter card keeps it
-    // (18 Nov 2026 retention round 4: the pre-mix feed vanished from Your plan at 8:31).
-    const dueFeed=yeastType==='sourdough'?overdueStarterFeed(starterEvents,[],Date.now(),+startTime):undefined;
-    const from=Math.min(Date.now(),dueFeed?+dueFeed.time:Infinity)-60000;
-    // The first row is the mix whenever no preferment or starter step leads: a mix under way (or recorded) is
-    // not listed again at the minute of now (round 20: "8:45pm Start Dough" and "9:00pm Start Dough").
+    // Round 117 (W1): the whole plan, as the bake line of Preparation reads it (barLineModel), never from the clock: during
+    // the mix its row read a minute ago ("7:15pm", "7:30pm", "7:45pm" for a 6:45pm autolyse) and a feed left the list once the mix began.
+    // The first row is the mix whenever no preferment or starter step leads: never listed twice (round 20).
     const startRowIsMix=!firstStarterAction&&!(prefStartTime&&+prefStartTime===+firstRecipeAction);
-    const events=planCalendarEvents(from);
-    // Round 65 (R01): every plan's Key times include the mix. A bake reopened after its mix's time (nothing recorded)
-    // listed the starter's first feed and then the shaping: the mix, past the clock, had dropped out of the list.
-    if(!startRowIsMix&&!events.some(e=>e.key==='mix')){const mix=planCalendarEvents(-Infinity).find(e=>e.key==='mix');if(mix&&+mix.at>+firstRecipeAction)events.push(mix);}
+    const events=planCalendarEvents(+firstRecipeAction-60000);
     // Round 70 (5): a levain dough's autolyse row says when the starter goes in, the time the ready band is judged at.
     const levainMixLabel=(e:{key?:string;label:string;at:Date|number})=>yeastType==='sourdough'&&e.key==='mix'&&/autolyse/i.test(e.label)&&+startTime>+e.at
       ?(fr?`Farine + eau · levain à ${formatClock(roundToQuarter(startTime),locale)}`:`Flour + water · ${formatClock(roundToQuarter(startTime),locale)} starter`):e.label;

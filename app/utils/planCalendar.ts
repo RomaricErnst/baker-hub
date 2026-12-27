@@ -92,8 +92,9 @@ export function keyPlanEvents(actions: PlanAction[], fr: boolean, opts: LabelOpt
     const start = Math.min(...mixParts.map(a => +a.at));
     const end = Math.max(...mixParts.map(a => +(a.end ?? a.at)));
     const autolyse = mixParts.some(a => base(a.id) === 'autolyse');
+    // Round 117 (W1): a mix under way keeps the plan's start (it was moved to `from`, so its time followed the clock).
     if (end >= from) events.push({
-      key: 'mix', at: new Date(Math.max(start, from)), end: new Date(end),
+      key: 'mix', at: new Date(start), end: new Date(end),
       label: autolyse ? (fr ? 'Autolyse puis pétrissage' : 'Autolyse, then Start Dough') : (fr ? 'Pétrir la pâte' : 'Start Dough'),
     });
   }
