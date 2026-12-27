@@ -117,7 +117,7 @@ for(const lang of ['en','fr']){
   await expect(mix).toContainText(L('Stir the ice into the water until it is gone.','Remuez la glace dans l’eau jusqu’à ce qu’elle ait fondu.'));
   await expect(mix).not.toContainText(L('Add the ice with the water','Ajoutez la glace avec'));
   await expect(mix).not.toContainText(L('Let it melt','Laissez fondre'));
-  await mix.getByText(L(/Stir until the ice/,/Remuez jusqu’à/)).first().evaluate(e=>e.scrollIntoView({block:'center'}));await page.waitForTimeout(200);
+  await mix.getByText(L(/Stir the ice/,/Remuez la glace/)).first().evaluate(e=>e.scrollIntoView({block:'center'}));await page.waitForTimeout(200);
   await shot(page,`prep-hand-${lang}`);
   await noOverflow(page);
   expect(errors).toEqual([]);

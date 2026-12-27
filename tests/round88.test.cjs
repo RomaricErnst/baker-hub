@@ -77,7 +77,7 @@ test('1: Preparation says how: the ice by hand or with a mixer, the reserve wher
     const stand=guideText('neapolitan',lang,{mixer:'stand',temp:30});
     a.ok(iceOf(stand.recipe,30,'stand')>0);
     a.ok(stand.text.includes(lang==='fr'?'Ajoutez la glace avec l’eau ; elle fond pendant le pétrissage.':'Add the ice with the water; it melts as it mixes.'),'mixer: with the water');
-    a.ok(!/Stir until the ice|Remuez jusqu’à ce que la glace/.test(stand.text));
+    a.ok(!/Stir the ice|Remuez la glace/.test(stand.text));
     a.doesNotMatch(hand.text+stand.text,/Let it melt|Laissez fondre|measured ice during mixing/);
     // No ice: nothing about ice.
     const cool=guideText('neapolitan',lang,{mixer:'hand',temp:20});
