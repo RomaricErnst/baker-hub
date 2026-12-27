@@ -8176,8 +8176,7 @@ export default function Home() {
 
 {showBakeTypeChooser&&bakeType&&<BakeTypeChooser fr={fr} current={bakeType} onChoose={selectBakeType} onClose={()=>setShowBakeTypeChooser(false)}/>}
 {recipeGenerated && protocolStale && ['recipe','shopping','protocol','service'].includes(destination) && <section role="status" data-stale-card className="bh-stale-card" style={{border:'1px solid var(--gold)',borderRadius:14,padding:'14px 16px',margin:'12px 0',background:'var(--warm)'}}>
-  <p style={{margin:'0 0 4px',fontSize:16,fontWeight:700,color:'var(--char)'}}>{staleChange.sentence}</p>
-  <p style={{margin:'0 0 10px',fontSize:14,color:'var(--ash)'}}>{fr?'Les quantités et les horaires suivront après la mise à jour.':'Your amounts and times will follow once you update.'}</p>
+  <p style={{margin:'0 0 10px',fontSize:16,fontWeight:700,color:'var(--char)'}}>{staleChange.sentence}</p>
   <span style={{display:'flex',flexWrap:'wrap',alignItems:'center',gap:'8px 18px'}}>
     <button type="button" style={{...NEXT_CTA,width:'auto',flex:'0 1 auto',padding:'0 18px'}} onClick={()=>{if(canGenerate)stayAfterUpdateRef.current=destination;finishSetupEdit();}}>{canGenerate?(fr?'Mettre à jour ma recette':'Update my recipe'):(generationBlocker?.action??(fr?'Ajuster la recette':'Adjust recipe'))}</button>
     {staleChange.undo&&<button type="button" data-stale-keep className="bh-back-action" style={{minHeight:44}} onClick={staleChange.undo.run}>{staleChange.undo.label}</button>}

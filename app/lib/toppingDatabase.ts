@@ -64,7 +64,7 @@ const ING: Record<string, Ingredient> = {
   marinaraSauce: {
     id: 'marinara_sauce', category: 'sauce', bakeOrder: 'before',
     name: { en: 'Cooked marinara sauce', fr: 'Sauce marinara cuite' },
-    prepNote: { en: 'Simmer 20 min: olive oil, garlic (remove), San Marzano, basil, salt', fr: 'Mijoter 20 min : huile, ail (retirer), San Marzano, basilic, sel', timing: 30 },
+    prepNote: { en: 'Bought: ready to use. Homemade: simmer canned tomatoes 20 min with olive oil, garlic, basil and salt', fr: 'Achetée : prête à l’emploi. Maison : mijoter 20 min des tomates en conserve avec huile d’olive, ail, basilic et sel', timing: 30 },
     prepNoteByStyle: {
       neapolitan: { en: 'For Neapolitan: use raw hand-crushed San Marzano instead — cooked sauce scorches at 450°C. Season with salt only.', fr: 'Pour le napolitain : utiliser des San Marzano écrasées à la main crues — la sauce cuite brûle à 450 °C. Assaisonner avec du sel uniquement.', timing: 0 },
       sourdough:  { en: 'For sourdough: same as Neapolitan — use raw crushed tomatoes, do not cook.', fr: 'Pour le levain : même approche que le napolitain — tomates crues écrasées, ne pas cuire.', timing: 0 },
