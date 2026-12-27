@@ -110,6 +110,9 @@ for(const fr of [false,true]){const L=(en,f)=>fr?f:en,lang=L('en','fr');test.des
    const mix=(await session(page)).mixExecution.actualAt;
    await add.tap();await expect(add).toHaveCount(0);
    expect((await session(page)).mixExecution.actualAt).toBe(mix);
+   // Round 121: the kneading after the rest comes first, then the fold.
+   await expect(page.locator('.bh-bake-navigator-trigger:visible').first()).toContainText(L('Knead','Pétrir'));
+   await page.locator('[data-step-mix-add]:visible').tap();await add.tap();
    await expect(page.locator('.bh-bake-navigator-trigger:visible').first()).toContainText(L('Fold 1','Rabat 1'));
   });
  });

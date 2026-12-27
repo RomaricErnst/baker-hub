@@ -35,3 +35,10 @@ export function starterFeedLabelFor(event: TimedFeed, events: readonly TimedFeed
 export function starterActionLabelFor(event: TimedFeed, events: readonly TimedFeed[], isFr: boolean): string | undefined {
   return starterActionLabel(asPlanned(event, events), isFr);
 }
+
+/** The ratio of the plan's last feed before the mix (round 121): what builds the levain. Undefined when no feed of the
+ *  plan says one. */
+export function finalFeedRatio(events: ReadonlyArray<{ kind: string; time: Date; feedingRatio?: number }> | null | undefined, mix?: Date | null): number | undefined {
+  const feeds = (events ?? []).filter(e => ['pre_mix', 'refresh', 'intermediate_refresh'].includes(e.kind) && (!mix || +e.time <= +mix));
+  return feeds.sort((a, b) => +a.time - +b.time).at(-1)?.feedingRatio;
+}

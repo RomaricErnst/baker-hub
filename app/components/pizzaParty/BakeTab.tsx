@@ -70,16 +70,16 @@ const PIZZA_OVEN_GUIDE: OvenGuide = {
 // lower" and "middle rack" against the guide's top rack), and the surface is named as the oven choice names it.
 const STONE_GUIDE: OvenGuide = {
   high: {
-    en: ['≈ 5–7 min on a well-preheated stone or steel — rotate halfway.', 'It gives its best after 45–60 min of preheating.'],
-    fr: ['≈ 5–7 min sur pierre ou acier bien préchauffé — tourner à mi-cuisson.', 'Le meilleur vient après 45–60 min de préchauffage.'],
+    en: ['≈ 5–7 min on steel, 8–10 min on a stone — rotate halfway.', 'It gives its best after 45–60 min of preheating.'],
+    fr: ['≈ 5–7 min sur acier, 8–10 min sur pierre — tourner à mi-cuisson.', 'Le meilleur vient après 45–60 min de préchauffage.'],
   },
   mid: {
-    en: ['≈ 6–8 min on the stone or steel — rotate halfway.', 'A little longer than a plain pizza: the toppings need the time.'],
-    fr: ['≈ 6–8 min sur pierre ou acier — tourner à mi-cuisson.', 'Un peu plus longtemps qu’une pizza nature : les garnitures en ont besoin.'],
+    en: ['≈ 6–8 min on steel, 9–11 min on a stone — rotate halfway.', 'A little longer than a plain pizza: the toppings need the time.'],
+    fr: ['≈ 6–8 min sur acier, 9–11 min sur pierre — tourner à mi-cuisson.', 'Un peu plus longtemps qu’une pizza nature : les garnitures en ont besoin.'],
   },
   low: {
-    en: ['≈ 7–9 min on the stone or steel.', 'Colour is a better guide than the clock — sugar browns quickly.'],
-    fr: ['≈ 7–9 min sur pierre ou acier.', 'La couleur guide mieux que le chrono — le sucre dore vite.'],
+    en: ['≈ 7–9 min on steel, 10–12 min on a stone.', 'Colour is a better guide than the clock — sugar browns quickly.'],
+    fr: ['≈ 7–9 min sur acier, 10–12 min sur pierre.', 'La couleur guide mieux que le chrono — le sucre dore vite.'],
   },
 };
 

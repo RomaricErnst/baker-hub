@@ -1816,7 +1816,7 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
         : `about ${size} across${styleTitle ? ` for a ${styleInSentence}` : ''}`;
       out[0] = { bold: out[0].bold, note: out[0].note ? `${target} ; ${out[0].note}`.replace(' ; ', l === 'fr' ? ' ; ' : '; ') : target };
     }
-    const homeMinutes = ovenType === 'home_oven_steel' ? '5–7' : ovenType === 'home_oven_standard' || !ovenType ? '8–12' : null;
+    const homeMinutes = ovenType === 'home_oven_steel' ? '5–10' : ovenType === 'home_oven_standard' || !ovenType ? '8–12' : null;
     if (numItems > 1 && homeMinutes) out.push(l === 'fr'
       ? { bold: `Cuisez une pizza à la fois, environ ${homeMinutes.replace('–', ' à ')} min chacune`, note: 'étalez et garnissez la suivante pendant la cuisson ; laissez la surface de cuisson se réchauffer quelques minutes entre deux' }
       : { bold: `Bake one pizza at a time, about ${homeMinutes} min each`, note: 'stretch and top the next one while it bakes; give the baking surface a few minutes to reheat in between' });
@@ -2206,18 +2206,29 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
     const planned = step ? stepTimesCtx.times.get(step) : undefined;
     if (!step || planned === undefined || !stepIsDone(step)) return null;
     const ticked = tickedAt[String(planned)];
-    if (ticked === undefined || ticked >= +mixAct.at - 60000) return null;
+    if (ticked === undefined) return null;
+    // Round 121 (p8: "Starter and salt in" ticked at 12:15, and the 12:45 kneading and its held-back water were gone, Home
+    // said "Fold 1"): by hand the dough rests, then is kneaded; that moment is named too, until its own tick or its end.
+    const finishAct = schedule.availabilityActions?.find(a => a.id === 'mix-finish');
+    const knead = ticked >= +mixAct.at - 60000;
+    if (knead && (!finishAct || (schedule.mixingBatches ?? 1) > 1 || +finishAct.at - +mixAct.at < 10 * 60000 || ticked >= +finishAct.at - 60000)) return null;
+    const at = knead ? +finishAct!.at : +mixAct.at;
     if (clockSteps().some(st => st.done && st.at > planned) || (schedule.availabilityActions ?? []).some(a => a.id.startsWith('fold-') && doneFolds.has(a.id))) return null;
     const finish = schedule.availabilityActions?.find(a => a.id === 'mix-finish');
     const end = finish ? +(finish.end ?? finish.at) : +mixAct.at + 3600000;
     if (Date.now() >= end) return null;
-    return { step, at: +mixAct.at, end, now: +mixAct.at <= Date.now() + 60000, title: isSourdough ? (l === 'fr' ? 'Levain et sel' : 'Add starter and salt') : (l === 'fr' ? 'Levure et sel' : 'Add yeast and salt') };
+    return { step, at, end, knead, now: at <= Date.now() + 60000, title: knead ? (l === 'fr' ? 'Pétrir' : 'Knead') : isSourdough ? (l === 'fr' ? 'Levain et sel' : 'Add starter and salt') : (l === 'fr' ? 'Levure et sel' : 'Add yeast and salt') };
   })();
   // Round 120 (C2): the moment opened before its time (the button after the tick, Home's or the bar's "Next"): the same page.
   const [addOpen, setAddOpen] = useState(false);
   const mixAdding = !!mixAdd && (mixAdd.now || addOpen);
   /** Its card then says that moment only: what goes in now, from "add the ripe starter and salt" on. */
   const addingNow = mixAdding && preMixAutolyse > 0;
+  const kneadingNow = addingNow && !!mixAdd?.knead;
+  /** Round 121 (p7: out at 7:20pm for a planned 5:45pm, « Hors du frigo · 3 h »): the take-out ticked more than 15 minutes
+   *  late, before the bake: the list and the strip read its own time. Display only. */
+  const takenOutLate = (() => { const out = isTwoPhase && schedule.coldRetard2End ? +schedule.coldRetard2End : 0, at = out ? tickedAt[String(out)] : undefined;
+    return at !== undefined && at - out > RECORDED_ON_PLAN_MS && at < +schedule.bakeStart ? at : null; })();
   const ballsRest = ballsWait?.staggerMin != null && schedule.coldRetard2End ? { at: ballsRestAt(+schedule.coldRetard2End, ballsWait.staggerMin), title: ballsRestTitle(l === 'fr') } : null;
   const doneTimes = stepTimesCtx ? clockSteps().filter(step => step.done).map(step => step.at) : [];
   // Round 46 (D3): a wait is never "now" on the bar: the bar says where the dough is and the next thing to do.
@@ -2286,7 +2297,7 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
     try {
       const model = buildBakeLine({ locale: l, start: new Date(prep[0].at), startKey: `g${prep[0].step}`, startLabel: title(prep[0].step), steps,
         bakeAt: new Date(bakeStep ? bakeStep.at : +schedule.bakeStart), bakeLabel: bakeStep ? title(bakeStep.step) : (l === 'fr' ? 'Cuisson' : 'Bake'),
-        actions: schedule.availabilityActions ?? [], blocks: lineBlocks, preferment: linePreferment ?? null,
+        actions: takenOutLate ? (schedule.availabilityActions ?? []).map(a => a.id.startsWith('cold-out') && Math.abs(+a.at - +schedule.coldRetard2End!) <= 60000 ? { ...a, at: new Date(takenOutLate) } : a) : schedule.availabilityActions ?? [], blocks: lineBlocks, preferment: linePreferment ?? null,
         editable: [`g${prep[0].step}`, ...steps.map(x => x.key)] });
       const stepOf = (key: string) => key === 'bake' ? bakeStep?.step ?? 0 : Number(key.slice(1));
       return { model, stepOf };
@@ -2583,15 +2594,16 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
   })();
   const ballsQuestion = (key: number): ReactNode => {
     if (!lateBalls || key === pageKeyOf(lateBalls.step)) return null;
-    const fr = l === 'fr', yes = () => { const next = new Set(doneSteps); next.add(lateBalls.step); setDoneSteps(next); saveProgress(next);
-      const map = { ...tickedAt, [String(lateBalls.at)]: Date.now(), [ballsRestKey(lateBalls.at)]: 0 }; setTickedAt(map); try { localStorage.setItem(progressKey + ':at', JSON.stringify(map)); } catch {} };
+    // "Yes" says they came out as planned; "Bake at …" after "Not yet", that they come out now (round 121).
+    const fr = l === 'fr', yes = (now = false) => { const next = new Set(doneSteps); next.add(lateBalls.step); setDoneSteps(next); saveProgress(next);
+      const map = { ...tickedAt, [String(lateBalls.at)]: now ? Date.now() : lateBalls.at, [ballsRestKey(lateBalls.at)]: 0 }; setTickedAt(map); try { localStorage.setItem(progressKey + ':at', JSON.stringify(map)); } catch {} };
     // Not yet: the balls' own shortest time out (utils.ts `ballTimeOut`, soft enough to stretch), from now.
     // Round 118: past the planned bake, the answer offers the bake that fits (it said "from 8:45pm" under an 8:00pm bake).
     const ready = Math.ceil((Date.now() + lateBalls.minH * 3600000) / 900000) * 900000, at = formatPlanClock(new Date(ready), _fmtLocale), later = ready > +schedule.bakeStart;
     return <div className="bh-start-status" data-late-balls={ballsNotOut ? 'no' : 'ask'} role="status">{ballsNotOut
       ? <><p style={{ margin: 0 }}>{fr ? `Sortez les pâtons maintenant\u00a0: ils s’étaleront bien à partir de ${at}${later ? `, après votre cuisson de ${formatPlanClock(new Date(+schedule.bakeStart), _fmtLocale)}` : ''}.` : `Take the balls out now: they will stretch well from ${at}${later ? `, after your ${formatPlanClock(new Date(+schedule.bakeStart), _fmtLocale)} bake` : ''}.`}</p>
-        {later && onMoveBake && <button type="button" className="bh-start-link" data-balls-bake-later onClick={() => { yes(); if (onMoveBake(new Date(ready))) setBallsNotOut(false); }}>{fr ? `Cuire à ${at}` : `Bake at ${at}`}</button>}</>
-      : <p style={{ margin: 0, display: 'flex', alignItems: 'center', columnGap: 16 }}><span>{fr ? 'Pâtons sortis\u00a0?' : 'Balls out of the fridge?'}</span><button type="button" className="bh-start-link" data-balls-out onClick={yes}>{fr ? 'Oui' : 'Yes'}</button><button type="button" className="bh-start-link" data-balls-not-out onClick={() => setBallsNotOut(true)}>{fr ? 'Pas encore' : 'Not yet'}</button></p>}</div>;
+        {later && onMoveBake && <button type="button" className="bh-start-link" data-balls-bake-later onClick={() => { yes(true); if (onMoveBake(new Date(ready))) setBallsNotOut(false); }}>{fr ? `Cuire à ${at}` : `Bake at ${at}`}</button>}</>
+      : <p style={{ margin: 0, display: 'flex', alignItems: 'center', columnGap: 16 }}><span>{fr ? 'Pâtons sortis\u00a0?' : 'Balls out of the fridge?'}</span><button type="button" className="bh-start-link" data-balls-out onClick={() => yes()}>{fr ? 'Oui' : 'Yes'}</button><button type="button" className="bh-start-link" data-balls-not-out onClick={() => setBallsNotOut(true)}>{fr ? 'Pas encore' : 'Not yet'}</button></p>}</div>;
   };
   /** Round 118 (2): a fridge step a ticking baker never ticked, two hours after it (the bar has moved on to the next step):
    *  asked once, above the step on screen, until answered, a later tick or the oven. Never a gate. */
@@ -2679,7 +2691,7 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
   const addControl = () => {
     const control = pageControls.get(MIX_ADD_KEY), planned = mixAdd ? stepTimesCtx?.times.get(mixAdd.step) : undefined;
     if (control?.place !== 'done' || !control.host || !mixAdd || planned === undefined) return null;
-    const words = isSourdough ? (l === 'fr' ? 'Levain et sel ajoutés' : 'Starter and salt in') : (l === 'fr' ? 'Levure et sel ajoutés' : 'Yeast and salt in');
+    const words = mixAdd.knead ? (l === 'fr' ? 'Pétrissage terminé' : 'Kneading done') : isSourdough ? (l === 'fr' ? 'Levain et sel ajoutés' : 'Starter and salt in') : (l === 'fr' ? 'Levure et sel ajoutés' : 'Yeast and salt in');
     return createPortal(<StepDone place="done" now={mixAdd.now} done={false} words={words} fr={l === 'fr'} data={{ 'data-mix-add': '' }} onTap={() => { const map = { ...tickedAt, [String(planned)]: Math.max(Date.now(), mixAdd.at) }; setAddOpen(false);
       setTickedAt(map); try { localStorage.setItem(progressKey + ':at', JSON.stringify(map)); } catch {} }}/>, control.host);
   };
@@ -2717,7 +2729,8 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
   /** The sheet's rows: one per page, the whole day in order (the oven's last, round 81), a page's actions and times on
    *  its row when it has several, the waits after it. */
   /** Round 118 (1): a shaping or fridge step's row time: the recorded one when it is off the plan (the step's own label). */
-  const rowTime = (n: number) => { const planned = timeOfStep(n), at = schedule.recorded && [+schedule.divideBallTime, +(schedule.coldRetard2Start ?? 0)].includes(planned) ? tickedAt[String(planned)] : undefined;
+  const rowTime = (n: number) => { const planned = timeOfStep(n); if (takenOutLate && planned === +schedule.coldRetard2End!) return takenOutLate;
+    const at = schedule.recorded && [+schedule.divideBallTime, +(schedule.coldRetard2Start ?? 0)].includes(planned) ? tickedAt[String(planned)] : undefined;
     return at !== undefined && Math.abs(at - planned) > RECORDED_ON_PLAN_MS ? at : null; };
   const sheetRows = (): SheetRow[] => {
     // The waits in words ("Fridge · 18 h 30") and a busy time named once ("Asleep 11pm–7am · nothing to do until 5:15pm").
@@ -3389,7 +3402,7 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
           if (table && unevenBatchWater) { const w = rows.findIndex(row => row.key === 'water');
             if (w >= 0) rows.splice(w, 1, ...[0, 1].map(part => ({ key: `water${part + 1}`, label: part ? (l === 'fr' ? 'Eau gardée de côté' : 'Water held back') : (l === 'fr' ? 'Eau pour commencer' : 'Water to start'), grams: 0,
               values: portions.map(p => { const kept = batchReserveOf(p.water); return displayWeight(part ? kept : p.water - kept, u, l); }) }))); }
-          if (addingNow) { const added = ['starter', 'yeast', 'salt', 'oil', ...(poolishFirst ? [] : ['preferment'])]; rows.splice(0, rows.length, ...rows.filter(row => added.includes(row.key))); }
+          if (addingNow) { const added = kneadingNow ? ['oil'] : ['starter', 'yeast', 'salt', 'oil', ...(poolishFirst ? [] : ['preferment'])]; rows.splice(0, rows.length, ...rows.filter(row => added.includes(row.key))); if (!rows.length) return null; }
           const title = portions.length < 2 ? (l === 'fr' ? 'À incorporer' : 'Use now')
             : table ? (l === 'fr' ? `Par pétrissée · ${portions.length} pétrissées` : `Per batch · ${portions.length} batches`)
             : (l === 'fr' ? `Pour chaque pétrissée · ${portions.length} pétrissées` : `For each batch · ${portions.length} batches`);
@@ -3420,8 +3433,8 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
           ] : [
             ...(addingNow ? [] : [{bold:batch&&batch.count>1?(measure==='noScale'?(l==='fr'?'Mesurez les ingrédients de chaque pétrissée ci-dessus.':'Measure each batch’s ingredients shown above.'):(l==='fr'?'Pesez les ingrédients de chaque pétrissée ci-dessus.':'Weigh each batch’s ingredients shown above.')):measure==='noScale'?(l==='fr'?'Mesurez les ingrédients ci-dessus.':'Measure the ingredients above.'):(l==='fr'?'Pesez les ingrédients ci-dessus.':'Weigh the ingredients above.'),note:recipe?.yeast?.yeastType==='active_dry'?(l==='fr'?'Réactivez la levure selon le sachet avec une partie de l’eau mesurée.':'Activate the yeast as directed on its packet using part of the measured water.'):''}]),
             // The dry yeast is woken just before it goes in.
-            ...(addingNow&&recipe?.yeast?.yeastType==='active_dry'?[{bold:l==='fr'?'Réactivez la levure selon le sachet avec une partie de l’eau gardée de côté.':'Activate the yeast as directed on its packet using part of the water kept aside.',note:''}]:[]),
-            ...(addingNow ? mixSequence.slice(mixAddFrom) : mixSequence),
+            ...(addingNow&&!kneadingNow&&recipe?.yeast?.yeastType==='active_dry'?[{bold:l==='fr'?'Réactivez la levure selon le sachet avec une partie de l’eau gardée de côté.':'Activate the yeast as directed on its packet using part of the water kept aside.',note:''}]:[]),
+            ...(kneadingNow ? [] : addingNow ? mixSequence.slice(mixAddFrom) : mixSequence),
             {bold:mixerType==='no_knead'?(l==='fr'?'Arrêtez une fois homogène. Couvrez ; les repos et rabats prévus développeront la pâte.':'Stop once combined. Cover; scheduled rests and folds develop the dough.'):styleKey==='pain_seigle'?(l==='fr'?'Mélangez jusqu’à homogénéité ; le seigle reste collant.':'Mix until evenly combined; rye dough remains sticky.'):mixerType==='hand'?(l==='fr'?`Pétrissez à la main jusqu’à une pâte lisse et souple, environ ${kneadMinFor('hand',styleKey)} min.`:`Knead by hand until smooth and stretchy, about ${kneadMinFor('hand',styleKey)} min.`):mixerType==='stand'?(l==='fr'?`Pétrissez à vitesse lente (vitesse 2 sur un KitchenAid) jusqu’à une pâte lisse et souple, environ ${kneadMinFor('stand',styleKey)} min.`:`Knead on a low speed (speed 2 on a KitchenAid) until smooth and stretchy, about ${kneadMinFor('stand',styleKey)} min.`):(l==='fr'?`Pétrissez jusqu’à une pâte lisse et souple, à une vitesse « pâte » de votre pétrin, environ ${kneadMinFor(mixerType ?? 'spiral',styleKey)} min.`:`Knead until smooth and stretchy, at a dough speed your mixer allows, about ${kneadMinFor(mixerType ?? 'spiral',styleKey)} min.`),note:''},
             // Round 57 (1): Water 2 once the dough has some strength (The Perfect Loaf: after the gluten has begun to
             // develop, slowly; leave it out if the dough is wet, slack and sloppy).
@@ -4061,7 +4074,7 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
         {/* Round 37 (D.md): a party's pace on the bake step itself, before any topping is picked ("Bake in waves of 6, about 12 min each"). */}
         {/* Round 65 (review 12): the pace line ends on when the last pizza comes out (from the bake time, or now once begun). */}
         {!isBread && (() => { const p = partyPacing([], ovenType, new Set(), numItems); if (!p) return null; const bakeAt = schedule?.bakeStart; /* Round 110 (1.7): not once the bake is ticked (it read now + 10 min for hours after the last pizza). */ const last = bakeAt && !stepIsDone(lastStep) && Date.now() < +bakeAt /* round 110 (3.3): once the bake has begun, My pizzas gives the one end time (it knows how many are baked; this line counted all of them from now) */ ? formatClock(lastPizzaOut(p, bakeAt, Date.now()), l) : null;
-          return <p data-bake-pacing style={{margin:'0 0 8px',fontSize:15,color:D.ash}}>{pacingLine(p, l === 'fr', ovenType)}{last ? <span data-bake-last-out>{l === 'fr' ? ` · dernière pizza vers ${last}` : ` · last pizza out about ${last}`}</span> : null}</p>; })()}
+          return <p data-bake-pacing style={{margin:'0 0 8px',fontSize:15,color:D.ash}}>{pacingLine(p, l === 'fr', ovenType)}{last ? <span data-bake-last-out>{l === 'fr' ? ` · dernière pizza vers ${last}` : ` · last pizza out about ${last}`}{ballsWait && ballsWait.staggerMin == null && bakeAt && +lastPizzaOut(p, bakeAt, Date.now()) > ballsWait.useBy + 300000 ? (l === 'fr' ? ' ; remettez les derniers pâtons au frigo en attendant' : '; put the last balls back in the fridge meanwhile') : ''}</span> : null}</p>; })()}
         <Section icon="" title={t('sectionTitles.whatToDo')}>
           {/* Only genuinely smaller pieces: 4 × 200 g is the reference itself. */}
           {styleKey === 'pain_viennois' && recipe && recipe.totalDough / Math.max(1, numItems) < 180 && <p>{l === 'fr'

@@ -100,7 +100,7 @@ test('round pizza bake: target diameter for the style, one pizza at a time in a 
  assert.match(en,/Bake one pizza at a time, about 8–12 min each/);
  const fr=guide('newyork','fr',{numItems:3,weight:320,oven:'home_oven_steel',extra:{pizzaDiameterCm:40}}).text;
  assert.match(fr,/Environ 40 cm de diamètre pour une pizza new-yorkaise/);
- assert.match(fr,/Cuisez une pizza à la fois, environ 5 à 7 min chacune/);
+ assert.match(fr,/Cuisez une pizza à la fois, environ 5 à 10 min chacune/);
  const imperial=guide('neapolitan','en',{numItems:4,weight:260,oven:'pizza_oven',units:'imperial',extra:{pizzaDiameterCm:30}}).text;
  assert.match(imperial,/About 12 in across/);
  assert.doesNotMatch(imperial,/one pizza at a time/,'a wood-fired oven already bakes one at a time in 60–90 s');

@@ -35,7 +35,7 @@ import BakeNavigator, {type BakeStepLink, type BarLine} from '../components/Bake
 import StepCta from '../components/StepCta';
 import { bakeHeadline, recipeSummaryLine, bakeCount } from '../utils/bakeHeadline';
 import BakeTypeChooser from '../components/BakeTypeChooser';
-import {getServingTimeEstimate, quarterUp, breadCoolingRange, SERVED_WARM_BREADS, breadTimes, breadLine, sliceWords, type SliceKind} from '../utils/servingTime';
+import {getServingTimeEstimate, fiveUp, breadCoolingRange, SERVED_WARM_BREADS, breadTimes, breadLine, sliceWords, type SliceKind} from '../utils/servingTime';
 import FitLine from '../components/FitLine';
 import { handsOnSummary, handsOnLine } from '../utils/handsOn';
 import { bakeOutcome, bakeAgainOffer, lastTimeParts, repeatExactly, offerWhy } from '../utils/bakeAgain';
@@ -7138,7 +7138,7 @@ export default function Home() {
   const breadLastReadyAt = (()=>{
     if(!breadReadyAt||!styleKey)return null;
     const next=nextLoadMinutes(styleKey,itemWeight,ovenType,numItems);
-    return next?quarterUp(+breadReadyAt+(breadOvenLoads(styleKey,ovenType,numItems)-1)*next*60000):null;
+    return next?fiveUp(+breadReadyAt+(breadOvenLoads(styleKey,ovenType,numItems)-1)*next*60000):null;
   })();
   const coveredAt=new Set(blocks.flatMap(block=>[...(block.coveredActions??[]).map(action=>action.at),...(block.fridgeRemoval?[block.fridgeRemoval.at]:[])]));
   // Round 61e (item 3): a covered step stays covered when its time moves within the same busy time (stepCovered, the
@@ -8002,6 +8002,9 @@ export default function Home() {
           // Round 117 (F6): the night steps of the plan, before the tap that takes it.
           const nightOf=(k:RescueKind,p:RescuePlan|null)=>{if(!p)return '';const start=rescueStart(k),steps=nightHandsOn([...actionsOf(k==='preferment'?p.mix:start,p.bake,p.shape)],blocks).filter(a=>!/^(mix|autolyse)/.test(a.id)||+a.at-start>3600000);
             const said=nightStepsLine(steps,fr,commercialMethod==='poolish'||commercialMethod==='biga'?commercialMethod:null);return said?` ${said}`:'';};
+          // Round 121 (p7): a shaping that moves to another day is said too ("dinner unchanged" hid a Saturday 7:00 job).
+          const shapeOf=(k:RescueKind,p:RescuePlan|null)=>{const was=schedule?.divideBallTime,at=p?actionsOf(k==='preferment'?p.mix:rescueStart(k),p.bake,p.shape).find(a=>a.id==='divide')?.at:undefined;
+            return at&&was&&at.toDateString()!==was.toDateString()?(fr?` Façonnage ${when(+at)}.`:` Shaping moves to ${when(+at)}.`):'';};
           const line=!plan?(fr?'Aucun plan ne part de maintenant pour cette cuisson.':'No plan starts now for this bake.')
             :plan.sameBake?(fr?`${act} : la cuisson reste ${on(plan.bake)}.`:`${act}: the bake stays ${on(plan.bake)}.`)
             :(fr?`${act} : la cuisson sera ${on(plan.bake)} (au lieu de ${when(+eatTime)}).`:`${act}: the bake will be ${on(plan.bake)} (was ${when(+eatTime)}).`);
@@ -8009,7 +8012,7 @@ export default function Home() {
           const meal=hour>=17?(fr?'dîner inchangé':'dinner unchanged'):hour>=11&&hour<15?(fr?'déjeuner inchangé':'lunch unchanged'):(fr?'cuisson inchangée':'bake unchanged');
           const label=!plan?(fr?'Choisir une heure de cuisson':'Choose a bake time'):plan.sameBake?(fr?`Commencer · ${meal}`:`Start now · ${meal}`):(fr?`Commencer · cuisson ${short(plan.bake)}`:`Start now · bake ${short(plan.bake)}`);
           return <section className="bh-start-status" data-rescue={!plan?'none':plan.sameBake?'same':'moved'} aria-label={fr?'Nouveau plan':'Updated plan'}>
-            <p data-rescue-line>{old}{line}{nightOf(kind,plan)}</p>
+            <p data-rescue-line>{old}{line}{nightOf(kind,plan)}{shapeOf(kind,plan)}</p>
             <div className="bh-start-actions"><button type="button" data-rescue-start style={{...NEXT_CTA,whiteSpace:'nowrap'}} onClick={plan?()=>acceptRescue(kind,plan,renew):rescueToBakeTime}>{label}</button></div>
             {other&&<button type="button" className="bh-start-link" data-rescue-other={renew?'keep':'remake'} onClick={()=>acceptRescue(renew?'mix-after':'preferment',other,!renew)}>{renew?(fr?'Pétrir avec celui-ci':'Use this one anyway'):(fr?`Refaire le poolish · cuisson ${short(other.bake)}`:`Make a new one · bake ${short(other.bake)}`)}</button>}
             <button type="button" className="bh-start-link" data-rescue-back onClick={()=>setRescue(null)}>{fr?'Retour':'Back'}</button>

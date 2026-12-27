@@ -2,7 +2,7 @@
 import Chevron from './Chevron';
 import { YeastTypeButton } from './YeastChoice';
 import { poolishCoolingAt } from '../utils/poolishCoolingAt';
-import { starterBuild, starterFeedLabelFor } from '../utils/starterBuild';
+import { starterBuild, finalFeedRatio, starterFeedLabelFor } from '../utils/starterBuild';
 import { peakAround } from '../utils/peakTime';
 import { starterStepShownTime, inventedStarterHistory } from '../utils/sharedStarter';
 import type { StarterEvent } from './SchedulePicker';
@@ -325,7 +325,7 @@ function StarterPrepCard({
   const predictedPeak = finalCycle?.bellPeakTime ?? (finalCycle?.kind==='known_peak' ? finalCycle.time : starterPeakTime);
   // Compare the minutes the baker sees, so 7:45 vs 7:50 reads as 5 min.
   const peakGapMinutes = mixingTime && predictedPeak ? Math.round(+mixingTime / 60000) - Math.round(+predictedPeak / 60000) : null;
-  const build = starterBuild(sourdough.starterGramsMid, sourdough.starterGramsMax, feedRatio ?? 1);
+  const build = starterBuild(sourdough.starterGramsMid, sourdough.starterGramsMax, finalFeedRatio(starterEvents, mixingTime) ?? feedRatio ?? 1);
   // One jar, two bakes (round 8, S6): what stays in the jar once both doughs have taken theirs.
   const starterLeft = sharedStarterFeed ? sharedStarterFeed.keep : Math.max(build.keep, build.total - sourdough.starterGramsMid);
   // Round 32 (6): without a scale the feed reads in cups and spoons, as the recipe's rows do.
@@ -775,7 +775,10 @@ export default function RecipeOutput({ coolNote, overnightNote,
   const staged = stagedPref || sdActive;
   // With a jar shared with another bake, this dough's levain comes from the shared feed, at its ratio (round 20, item 4:
   // the pizza showed its own 1:1:1 build beside the bread's 1:4:4 feed for both).
-  const stages = staged ? recipeStages(result, sharedStarterFeed?.ratio ?? feedRatio ?? 1) : [];
+  // Round 121 (p2: 35 / 35 / 35 g here, 12 / 48 / 48 g in "Prepare the starter"): the levain is built by the plan's own
+  // final feed, at that feed's ratio.
+  const buildRatio = sharedStarterFeed?.ratio ?? finalFeedRatio(starterEvents, mixingTime) ?? feedRatio ?? 1;
+  const stages = staged ? recipeStages(result, buildRatio) : [];
   const yeastDoses = pf ? stageYeastDoses([pf.prefYeastGrams, pf.finalYeastGrams ?? 0], locale) : null;
   const custom = mode === 'custom';
   const pctOf = (g: number) => pctView ? pctStr(Math.round(g / flour * 1000) / 10) : undefined;
@@ -791,7 +794,7 @@ export default function RecipeOutput({ coolNote, overnightNote,
   // Round 93: the allowance said once, as what it is for (0 and flour-first breads: no line, as before).
   const bowlLine = bowlG > 0 ? bowlAllowanceLine(wStr(bowlG), locale === 'fr') : null;
   const yieldLine = numItems > 0 ? doughYieldLine(bakeType, styleKey, numItems, wStr(Math.round(pieceWeightG(totalDough, numItems, bowlG > 0 ? wastePct : undefined))), locale === 'fr') : null;
-  const levainBuild = sourdough ? starterBuild(sourdough.starterGramsMid, sourdough.starterGramsMax, sharedStarterFeed?.ratio ?? feedRatio ?? 1) : null;
+  const levainBuild = sourdough ? starterBuild(sourdough.starterGramsMid, sourdough.starterGramsMax, buildRatio) : null;
   // One jar, two bakes: the jar's rest after both doughs, the amount the starter card gives (round 9, N: 61 g here, 122 g there).
   const starterLeft = sharedStarterFeed ? sharedStarterFeed.keep : sourdough && levainBuild ? Math.max(levainBuild.keep, levainBuild.total - sourdough.starterGramsMid) : 0;
 
@@ -853,7 +856,7 @@ export default function RecipeOutput({ coolNote, overnightNote,
         if (stage.key === 'levain') {
           // A shared feed builds this levain at the jar's ratio, and says with which bake (round 23, item 3: the
           // follower read "feed 1:1:1" over 19 / 76 / 76 g, which is 1:4:4).
-          const r = sharedStarterFeed?.ratio ?? feedRatio ?? 1;
+          const r = buildRatio;
           const withOther = sharedStarterFeed?.otherName ? (locale === 'fr' ? ` · en commun avec ${sharedStarterFeed.otherName}` : ` · shared with ${sharedStarterFeed.otherName}`) : '';
           if (mode === 'simple') return <IngRow key={key} label={locale === 'fr' ? 'Levain de votre pot' : 'Starter from your jar'} grams={wStr(row.grams)} vol="starter" volG={row.grams} sub={(r === 1 ? (locale === 'fr' ? 'même poids de levain, farine et eau' : 'equal weights of starter, flour and water') : (locale === 'fr' ? `${r} fois plus de farine et d’eau que de levain` : `${r} times as much flour and water as starter`)) + withOther} />;
           return <IngRow key={key} label={locale === 'fr' ? 'Levain de votre pot' : 'Starter from your jar'} grams={wStr(row.grams)} sub={locale === 'fr' ? `Levain liquide · 100 % d’hydratation · rafraîchi 1:${r}:${r}${withOther}` : `Liquid starter · 100% hydration · feed 1:${r}:${r}${withOther}`} />;

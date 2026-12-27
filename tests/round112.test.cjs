@@ -10,11 +10,11 @@ const hm=d=>d&&`${d.getHours()}:${String(d.getMinutes()).padStart(2,'0')}`;
 
 test('A1: the chosen time is the oven; out and the slices follow from the plan\'s own numbers',()=>{
  const loaf=S.breadTimes('pain_levain',900,at(19));
- assert.deepEqual([loaf.kind,hm(loaf.out),hm(loaf.slice)],['warm','20:00','21:00']); // 50 min in the oven, 1 h of cooling, on the quarter hour
+ assert.deepEqual([loaf.kind,hm(loaf.out),hm(loaf.slice)],['warm','19:50','20:50']); // 50 min in the oven, 1 h of cooling, on the five minutes (round 121)
  const baguette=S.breadTimes('baguette',320,at(19));
- assert.deepEqual([baguette.kind,hm(baguette.out),hm(baguette.slice)],['warm','19:30','19:45']);
+ assert.deepEqual([baguette.kind,hm(baguette.out),hm(baguette.slice)],['warm','19:25','19:45']);
  const whole=S.breadTimes('pain_complet',900,at(19));
- assert.deepEqual([whole.kind,hm(whole.slice)],['slice','23:00']);
+ assert.deepEqual([whole.kind,hm(whole.slice)],['slice','22:50']);
  assert.equal(S.breadTimes('pain_seigle',750,at(19)).kind,'nextDay');
  const brioche=S.breadTimes('brioche',400,at(19));
  assert.deepEqual([brioche.kind,brioche.slice],['whenCool',null]); // no sourced time: none given
@@ -26,19 +26,18 @@ test('A1: the chosen time is the oven; out and the slices follow from the plan\'
  assert.equal(line('whenCool',null,true)[0],'Au four à 19h00 · sortie à 19h50 · à trancher à froid');
 });
 
-test('A1: the shown times sit on the quarter hour, never before the real ones, and agree with each other',()=>{
- // Dana's loaf at 6:45pm read "~8:35pm" on her plan (round61e, round62).
- const dana=S.breadTimes('pain_levain',900,at(18,45));assert.deepEqual([hm(dana.out),hm(dana.slice)],['19:45','20:45']);
+test('A1: the shown times sit on the five minutes, never before the real ones, and agree with each other',()=>{
+ const dana=S.breadTimes('pain_levain',900,at(18,45));assert.deepEqual([hm(dana.out),hm(dana.slice)],['19:35','20:35']);
  for(const style of Object.keys(D.BREAD_STYLES))for(const w of [90,250,320,400,700,900,1000,1300])for(const m of [0,15,30,45]){
   const bake=at(19,m),t=S.breadTimes(style,w,bake);if(!t)continue;
   const cook=S.breadCookMinutes(style,w),from=S.breadCooling(style,w).from;
-  assert.equal(+t.out%900000,0);assert.ok(+t.out>=+bake+cook*60000&&+t.out<+bake+(cook+15)*60000,`${style} ${w}`);
+  assert.equal(+t.out%300000,0);assert.ok(+t.out>=+bake+cook*60000&&+t.out<+bake+(cook+5)*60000,`${style} ${w}`);
   if(!t.slice)continue;
   const ready=+bake+(cook+from)*60000;
-  assert.equal(+t.slice%900000,0);assert.ok(+t.slice>=ready&&+t.slice<ready+900000,`${style} ${w}`);
-  assert.ok(+t.slice>=+t.out);if(from%15===0)assert.equal(+t.slice-+t.out,from*60000); // "out" and "slices" are the cooling apart
+  assert.equal(+t.slice%300000,0);assert.ok(+t.slice>=ready&&+t.slice<ready+300000,`${style} ${w}`);
+  assert.ok(+t.slice>=+t.out);if(from%5===0)assert.equal(+t.slice-+t.out,from*60000); // "out" and "slices" are the cooling apart
  }
- assert.match(page,/return next\?quarterUp\(/); // a Dutch oven's last loaf too
+ assert.match(page,/return next\?fiveUp\(/); // a Dutch oven's last loaf too
 });
 
 test('A2: cooling is a range from its low end, and every slice time comes from one function',()=>{

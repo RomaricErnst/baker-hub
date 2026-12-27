@@ -133,7 +133,7 @@ test('10–11: flour, tray, cups, pacing, US names', () => {
   assert.equal(K.cupsNote('metric', 'en'), 'Cups are approximate, about 127 g of flour each.');
   assert.equal(K.cupsNote('metric', 'fr'), 'Tasses approximatives, environ 127 g de farine chacune.');
   const p = { wave: 1, waveMin: 10, waves: 8, totalMin: 80, order: [] };
-  assert.equal(pacingLine(p, false, 'home_oven_steel'), 'One at a time, about 10 min each: 5–7 min in the oven, then a few minutes for it to heat back up');
+  assert.equal(pacingLine(p, false, 'home_oven_steel'), 'One at a time, about 10 min each: 5–10 min in the oven, then a few minutes for it to heat back up');
   assert.equal(flour.recommendedFlourName('pain_levain', 'en', true), 'Bread flour (12.5%+ protein)');
   assert.doesNotMatch(flour.recommendedFlourName('pain_campagne', 'en', true), /French/);
   assert.match(guide, /styleKey === 'focaccia' \? \(l === 'fr' \? 'la focaccia' : 'the focaccia'\)/);

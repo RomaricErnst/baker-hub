@@ -70,17 +70,25 @@ for(const fr of [false,true]){const L=(en,f)=>fr?f:en,lang=L('en','fr');test.des
    const card=page.locator('button:visible').filter({hasText:/Sourdough loaf|Pain au levain/}).first(),add=page.locator('[data-mix-add]:visible');
    await expect(card.or(add).first()).toBeVisible();if(!await add.count())await card.tap();
    await expect(add).toBeVisible();await expect(weigh).toHaveCount(0);
+   await add.tap();
+   // Round 121: the kneading after the rest is the next moment, never the first fold.
+   await expect(next).toContainText(L('Knead','Pétrir'));await noOverflow(page);await shot(page,`knead-next-${lang}`);
+   await next.tap();await expect(add).toContainText(L('Kneading done','Pétrissage terminé'));
+   await expect(page.getByText(L(/^Knead by hand until smooth/,/^Pétrissez à la main jusqu/)).filter({visible:true}).first()).toBeVisible();
+   await expect(page.getByText(L(/^At 7:15pm, add the ripe/,/^À 19h15, ajoutez le levain/)).filter({visible:true})).toHaveCount(0);
+   await noOverflow(page);await shot(page,`knead-${lang}`);
    await add.tap();await expect(page.locator('[data-step-next]:visible')).toContainText(L('Fold 1','Rabat 1'));
   });
  });
  test.describe('C3',()=>{
   test.use({locale:L('en-US','fr-CA'),timezoneId:'America/New_York'});
-  test('a flour that shortens the plan says so, with the hours the updated plan has',async({page})=>{
+  test('a weaker flour that shortens the plan says so, with the hours the updated plan has',async({page})=>{
    test.setTimeout(120000);
    await open(page,fixture('r120-ny-custom.json'),'2027-01-08T23:20:00Z',fr,/New York|new-yorkaise/i);
    await nav(page,L(/^My choices/,/^Mes choix/));
    await page.getByRole('button',{name:L('Edit: Flour','Modifier : Farine')}).or(page.getByRole('button',{name:/^Modifier.*Farine/})).first().tap();
-   const bag=page.getByRole('button',{name:/^King Arthur.*Bread Flour/}).filter({visible:true}).first();
+   const bag=page.getByRole('button',{name:/^King Arthur.*All-Purpose Flour/}).filter({visible:true}).first();
+   await page.locator('input[type=search]:visible').first().fill('King Arthur All-Purpose');
    await expect(bag).toBeVisible();
    await expect(page.getByText(L(/^Would shorten your plan · fridge 19\u00a0h, not 21\u00a0h\u00a015$/,/^Raccourcirait votre planning · frigo 19\u00a0h au lieu de 21\u00a0h\u00a015$/)).filter({visible:true}).first()).toBeVisible();
    await noOverflow(page);await shot(page,`c3-cards-${lang}`);

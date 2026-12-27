@@ -168,5 +168,5 @@ test('Party: from 6 pizzas a bake order and a pace', () => {
   assert.equal(pacing.pacingLine(p, true), 'Une à la fois, environ 2 min chacune');
   const home = pacing.partyPacing(many, 'home_oven_steel', new Set(['nutella']));
   assert.equal(home.wave, 1);
-  assert.equal(pacing.pacingLine(home, false), 'One at a time, about 10 min each');
+  assert.equal(pacing.pacingLine(home, false), 'One at a time, about 12 min each');
 });

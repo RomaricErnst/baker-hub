@@ -884,6 +884,15 @@ utils.ts STYLE_FERM_DEFAULTS · SchedulePicker.tsx STYLE_FERM_DEFAULTS · Fermen
   (4) Home, the bar and the Recipe ask "Did you mix the dough?" after the mix's shown length plus 15 minutes (`ClockStep.askAfterMs`); until then the mark stays on the mix. The step itself still offers "Yes · Not yet" from 15 minutes in (R6).
   (5) New York toppings checked, unchanged: 311–554 g a pie against 305 g (Ooni, 14 in) to 425 g for sauce and cheese alone (Pizza Today, 14 in).
 
+- Round 121 (28 Dec 2026, sixth run of the eight bakers; tests `tests/round121.test.cjs`, phone spec `tests/mobile/round120c.spec.cjs`):
+  (1) An estimated W lifts a weak white-wheat type (`flourTolerance`, source 'typical': bread, all-purpose) to at most pizza 00's 1.0, never down and never above; a stated W is read as before. A US or UK strong bread flour (W about 230–310) read as a W 200 bread flour and got less fridge time than the weaker 00 beside it. Plans on those bags lengthen; hydration is unchanged.
+  (2) Stone and steel have their own bake times (5–7 min on steel, 8–10 on a stone; Baking Steel: 4–6 and 8–10 at 500 °F); a pizza is counted as 12 min with the surface's reheating (`minutesPerPizza`).
+  (3) By hand, after "Starter and salt in" the kneading that follows the rest is a moment of its own (`mixAdd.knead`, from the `mix-finish` action: "Knead · 12:45pm", "Kneading done") on the button, the bar and Home; one batch only.
+  (4) The strip shows a mix of 45 min or more as its own stretch before the bulk; a loaf's out and slice times are on the 5-minute grid; a drizzle is never scaled.
+  (5) The levain build on the Recipe is the plan's own final feed (`finalFeedRatio` in starterBuild.ts), never the picker's current ratio. In a kitchen up to `OVERNIGHT_RISE_MAX_C` the sheet no longer promises "a little more levain": the overnight rise may use less.
+  (6) A chilled bulk shaped late came out when it was shaped (`withRecordedShaping` moves `cold-out`); a take-out ticked more than 15 min late reads its own time in the list and strip (`takenOutLate`, display only: the plan's times, and the ticks keyed on them, stay). "Yes" to "Balls out?" is the plan's time, "Bake at …" after "Not yet" is now.
+  (7) The bake step keeps "put the last balls back in the fridge meanwhile" when the last pizza is past the balls' limit; the late-mix card names a shaping that moves to another day.
+
 ## Supabase & Auth
 - Project: mguwsdonfsyioyelseuf (ap-southeast-1) · URL https://mguwsdonfsyioyelseuf.supabase.co
 - Anon key in .env.local (NEXT_PUBLIC_SUPABASE_ANON_KEY) — NEVER commit .env.local

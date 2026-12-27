@@ -9,7 +9,7 @@ export const PARTY_PACING_FROM = 6;
  *  with a steel 7 + 3, another home oven 12 + 3). */
 export function minutesPerPizza(ovenType: string | null | undefined): number {
   if (ovenType === 'pizza_oven' || ovenType === 'electric_pizza') return 2;
-  return ovenType === 'home_oven_steel' ? 10 : 15;
+  return ovenType === 'home_oven_steel' ? 12 : 15; // 5–7 min on steel, 8–10 on a stone (Baking Steel: 4–6 and 8–10), then the surface heating back up
 }
 
 export interface PartyPacing {
@@ -44,7 +44,7 @@ export function partyPacing(entries: Array<{ pizza: Pizza; qty: number }>, ovenT
 
 /** A pizza's minutes in a home oven, as the bake step says them (round 73: the Neapolitan style's adaptations read it). */
 export function homeOvenBakeMinutes(ovenType: string | null | undefined): string | null {
-  return ovenType === 'home_oven_steel' ? '5–7' : ovenType === 'home_oven' || ovenType === 'home_oven_standard' ? '8–10' : null;
+  return ovenType === 'home_oven_steel' ? '5–10' : ovenType === 'home_oven' || ovenType === 'home_oven_standard' ? '8–10' : null;
 }
 
 /** "Bake in waves of 6, about 12 min each" / « Cuisez par vagues de 6, environ 12 min chacune »; one at a time:
@@ -52,7 +52,7 @@ export function homeOvenBakeMinutes(ovenType: string | null | undefined): string
 export function pacingLine(p: PartyPacing, fr: boolean, ovenType?: string | null): string {
   if (p.wave > 1) return fr ? `Cuisez par vagues de ${p.wave}, environ ${p.waveMin} min chacune` : `Bake in waves of ${p.wave}, about ${p.waveMin} min each`;
   // Round 50 (11): the minutes each pizza takes say what they hold, so they agree with the bake step's oven time
-  // ("about 10 min each" read against "≈ 5–7 min on the stone"): the bake, then the stone or tray heating back up.
+  // ("about 12 min each" read against the oven time): the bake, then the stone or tray heating back up.
   const inOven = homeOvenBakeMinutes(ovenType);
   if (inOven) return fr ? `Une à la fois, environ ${p.waveMin} min chacune : ${inOven} min au four, puis quelques minutes pour qu’il reprenne sa chaleur`
     : `One at a time, about ${p.waveMin} min each: ${inOven} min in the oven, then a few minutes for it to heat back up`;
