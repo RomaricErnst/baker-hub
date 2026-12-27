@@ -186,6 +186,10 @@ for(const lang of ['en','fr'])for(const [name,at,step] of [['a step with a photo
   const box=await card.boundingBox(),x=box.x+box.width/3,y=box.y+box.height/3;
   await page.touchscreen.tap(x,y);await page.touchscreen.tap(x,y);
   await live();
+  // On a busy phone the second tap can land on the open bake: only its timeline is under the card (the list of steps opens,
+  // GitHub's iPhone run, 27 Dec 2026); nothing is ticked.
+  await page.waitForTimeout(500);if(await steps.count()){await page.keyboard.press('Escape');await expect(steps).toBeHidden();}
+  await expect(page.locator('[data-done-place="undo"]:visible')).toHaveCount(0);
   await strip.tap();await expect(steps).toBeVisible();
   await page.keyboard.press('Escape');await expect(steps).toBeHidden();
   // Back (the phone's own) shows the bakes to start; Forward is the bake again, and it takes a tap at once.
