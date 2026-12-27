@@ -141,7 +141,7 @@ test.describe('round 29 (en-US)',()=>{
   await expect(list).toBeVisible({timeout:20000});
   const text=await list.innerText();
   // Round 114: the amount stands over the name.
-  expect(text).toMatch(/[\d ⅛¼⅜½⅝¾⅞]+\s+tsp table salt · \d+\s+g\s*\n\s*Salt/);
+  expect(text).toMatch(/[\d ⅛¼⅜½⅝¾⅞]+\s+tsp\s*\n\s*Salt\s*\n\s*table salt · \d+\s+g/); // round 117: the grams are the line under the name, never cut off
   expect(text).not.toMatch(/[\d.]+ oz\s*\n?\s*Salt/);
   await page.screenshot({path:test.info().outputPath('r29-h1-preparation.png'),fullPage:true});
  });
