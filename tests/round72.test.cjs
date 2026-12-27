@@ -66,8 +66,8 @@ test('2: a shared final feed reads the same destination list in Preparation as o
 });
 
 test('3: baking paper only if rated for the heat; bread: out after 5 min, never left in until the steam tray', () => {
-  a.match(en.bakeGuide.bake.homeStandard.steps[2].note,/^use baking paper only if it is rated for this heat; otherwise slide without it\./);
-  a.match(fr.bakeGuide.bake.homeStandard.steps[2].note,/^n’utilisez le papier cuisson que s’il supporte cette chaleur ; sinon, glissez sans papier\./);
+  a.match(en.bakeGuide.bake.homeStandard.steps[0].note,/Only paper rated for this heat; otherwise a well-floured board or upside-down tray/);
+  a.match(fr.bakeGuide.bake.homeStandard.steps[0].note,/Seulement un papier qui supporte cette chaleur ; sinon, une planche ou une plaque retournée/);
   a.match(en.bakeGuide.bake.homeStandard.steps[4].note,/paper out, 1–2 min under the broiler\/grill/); // the grill only with the paper out (kept)
   const {leanBreadBake}=require('../app/utils/leanBreadBake.ts');
   for(const oven of ['standard_bread','home_oven_stone_bread']){
@@ -77,7 +77,7 @@ test('3: baking paper only if rated for the heat; bread: out after 5 min, never 
   }
   a.equal(en.bakeGuide.bake.stoneBread.steps[4].bold,'Remove steam tray — bake 20–25 min more');
   a.match(en.bakeGuide.bake.stoneBread.steps[2].note,/rated for this heat, slid out after 5 min/);
-  a.match(read('app/components/pizzaParty/BakeTab.tsx'),/only paper rated for this heat; otherwise slide without it/);
+  a.match(read('app/components/pizzaParty/BakeTab.tsx'),/only paper rated for this heat; otherwise on a well-floured board/);
 });
 
 test('4: two mixer batches: the guide shows the engine\'s minutes (21 min, 4:43pm, the rise 4:51pm, folds 4:53pm and 5:06pm)', () => {

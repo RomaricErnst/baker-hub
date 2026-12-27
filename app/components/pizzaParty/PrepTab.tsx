@@ -12,7 +12,7 @@ import ShopRow from '../ShopRow';
 import { readerText } from '../../utils/readerText';
 import { PREP_GROUPS, prepGroup } from '../../utils/prepGroup';
 
-function formatQty(amount: number, unit: IngredientUnit, locale: string): string {
+function formatQty(amount: number, unit: string, locale: string): string {
   return shopQty(amount, unit, locale);
 }
 
@@ -158,7 +158,7 @@ export default function PrepTab({ bar, locale, selectedPizzas, onGoToBake, onGoT
     const text = l === 'fr' ? task.textFr : readerText(task.text, l);
     return <ShopRow key={task.id} name={task.ingredientName} on={completed.has(task.id)} onToggle={() => toggle(task.id)}
       detail={task.timing > 5 && !text.includes(String(task.timing)) ? `${text.replace(/\.$/, '')} · ${task.timing} min` : text}
-      amount={task.totalAmount != null && task.unit ? formatQty(task.totalAmount, task.unit, l) : ''} />;
+      amount={task.totalAmount != null && task.unit ? formatQty(task.totalAmount, task.id.startsWith('ing_garlic_') ? 'cloves' : task.unit, l) : ''} />;
   }
 
   function renderStationBlock(stationId: string) {

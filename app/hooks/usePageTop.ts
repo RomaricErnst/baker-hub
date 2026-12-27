@@ -18,7 +18,8 @@ export function usePageTop(pageKey:string,takeReturn?:(pageKey:string)=>number|P
  useLayoutEffect(()=>{
   let interacted=false,settling=true,frame=0,secondFrame=0,anchorFrame=0;
   // Round 64: a page the reader comes back to (the Recipe, from Preparation's "Back to Recipe") opens where they left it.
-  const back=takeReturn?.(pageKey)??0;
+  // Round 117: choices changed since the recipe: the page opens on the card that says so, never past it on a step.
+  const back=document.querySelector('[data-stale-card]')?0:takeReturn?.(pageKey)??0;
   const anchor=typeof back==='object'?back:null;
   const anchorTop=()=>{
    if(!anchor)return null;

@@ -9,7 +9,7 @@
 // the starter is a plain "ready" band, never a curve; no "Work" label.
 import { busyHit } from './scheduleAvailability';
 import { busyShadeLabel, busyKind, hoursRange } from './busyWords';
-import { formatCountdown, formatDuration } from './duration';
+import { formatCountdown, formatDuration, formatSpell } from './duration';
 import { formatClock, enDateTag } from './units';
 import { readyHours, readyLabel } from './peakTime';
 
@@ -125,7 +125,7 @@ export function lineSpells(input: Pick<BakeLineInput, 'actions' | 'bakeAt' | 'ba
   const spells: LineSpell[] = [];
   const push = (kind: LineSpellKind, from: number, to: number, preferment?: string) => {
     if (!(to > from)) return;
-    const hours = formatDuration((to - from) / HOUR, input.locale);
+    const hours = formatSpell((to - from) / HOUR, input.locale);
     spells.push({ kind, from, to, preferment: !!preferment,
       label: `${preferment ?? SPELL_NAME[kind][fr ? 0 : 1]} · ${hours}`, words: spellWords(kind, hours, fr, preferment) });
   };
@@ -137,7 +137,7 @@ export function lineSpells(input: Pick<BakeLineInput, 'actions' | 'bakeAt' | 'ba
     const pin = acts.find(a => a.id === 'preferment-cold-in' && a.at >= p0 && a.at <= mix)?.at;
     const pout = pin !== undefined ? acts.find(a => a.id === 'preferment-cold-out' && a.at >= pin && a.at <= mix)?.at ?? mix : undefined;
     const name = input.preferment.name;
-    const total = formatDuration((mix - p0) / HOUR, input.locale);
+    const total = formatSpell((mix - p0) / HOUR, input.locale);
     const label = `${name} · ${total}`, words = spellWords('room', total, fr, name);
     const parts: [LineSpellKind, number, number][] = pin === undefined ? [['room', p0, mix]]
       : [['room', p0, pin], ['fridge', pin, pout!], ['room', pout!, mix]];

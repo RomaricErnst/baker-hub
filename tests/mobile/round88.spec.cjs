@@ -7,7 +7,7 @@ const fs=require('node:fs'),path=require('node:path');
 // 21 Dec 2026 round 88 (CLAUDE.md, round 88; owner-approved "Recipe water row, ingredient card, flour page trim").
 // (1) The Recipe's Water row gives its grams and ONE grey line: the ice split ("187 g water + 57 g ice"), else the
 // temperature; no numbered list, no "Let it melt", no reserve sentence (Simple and Custom). Preparation's mixing step
-// says how: with a mixer "Add the ice with the water; it melts as it mixes.", by hand "Stir until the ice is gone.", and
+// says how: with a mixer "Add the ice with the water; it melts as it mixes.", by hand "Stir the ice into the water until it is gone.", and
 // "Hold back 30 g; add it only if the dough holds." where the water goes in. (2) The ingredients sit in one light card;
 // the errand rows stay outside it; 320 px has no horizontal overflow and the Custom % column aligns. (3) The flour page:
 // no "to check" line, no style heading, one label on the selected bag, one storage row under it that opens both settings
@@ -89,7 +89,7 @@ for(const lang of ['en','fr']){
   await expect(mix).toContainText(L('Add the ice with the water; it melts as it mixes.','Ajoutez la glace avec l’eau\u00a0; elle fond pendant le pétrissage.'));
   // Round 113 (B6): beside ice the reserve is named as water.
   await expect(mix).toContainText(L(/Keep \d+ g of the water aside, not the ice; add it only if the dough holds\./,/Gardez \d+\s?g d’eau de côté, pas la glace\s; ajoutez-les seulement si la pâte tient\./));
-  await expect(mix).not.toContainText(L('Stir until the ice is gone','Remuez jusqu’à ce que la glace'));
+  await expect(mix).not.toContainText(L('Stir the ice into the water until it is gone','Remuez jusqu’à ce que la glace'));
   await expect(mix).not.toContainText(L('Let it melt','Laissez fondre'));
   await mix.getByText(L(/Add the ice with the water/,/Ajoutez la glace avec/)).first().evaluate(e=>e.scrollIntoView({block:'center'}));await page.waitForTimeout(200);
   await shot(page,`prep-mixer-${lang}`);
@@ -114,10 +114,10 @@ for(const lang of ['en','fr']){
   await split.evaluate(e=>{const r=e.getBoundingClientRect();if(r.bottom>window.innerHeight-120)window.scrollBy(0,r.bottom-window.innerHeight+160);});await page.waitForTimeout(200);
   await shot(page,`recipe-simple-ice-${lang}`);
   const mix=await mixCard(page,fr);
-  await expect(mix).toContainText(L('Stir until the ice is gone.','Remuez jusqu’à ce que la glace ait fondu.'));
+  await expect(mix).toContainText(L('Stir the ice into the water until it is gone.','Remuez la glace dans l’eau jusqu’à ce qu’elle ait fondu.'));
   await expect(mix).not.toContainText(L('Add the ice with the water','Ajoutez la glace avec'));
   await expect(mix).not.toContainText(L('Let it melt','Laissez fondre'));
-  await mix.getByText(L(/Stir until the ice/,/Remuez jusqu’à/)).first().evaluate(e=>e.scrollIntoView({block:'center'}));await page.waitForTimeout(200);
+  await mix.getByText(L(/Stir the ice/,/Remuez la glace/)).first().evaluate(e=>e.scrollIntoView({block:'center'}));await page.waitForTimeout(200);
   await shot(page,`prep-hand-${lang}`);
   await noOverflow(page);
   expect(errors).toEqual([]);

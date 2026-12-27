@@ -201,6 +201,8 @@ export default function PrototypeQuantityPicker({
   const pizzaNote = bakeType === 'pizza' && (roundView === 'count' || (styleKey !== undefined && isPanPizzaStyle(styleKey)))
     ? eachPizzaNote({ styleKey, itemWeight, diameter: roundPizza && !usesManualWeight ? diameter : undefined, units, locale })
     : null;
+  // Round 117: a ball weight typed in grams has no diameter to show; its own line keeps "Adjust" (it could never be changed again).
+  const countNote = pizzaNote ?? sizeNote ?? (bakeType === 'pizza' ? eachPizzaShort({ styleKey, itemWeight, units, locale }) : null);
 
   function setDiameter(next: number) {
     const value = Math.max(diameterBounds.min, Math.min(diameterBounds.max, Math.round(next)));
@@ -338,7 +340,7 @@ export default function PrototypeQuantityPicker({
         {countHint && <p data-count-hint role="status" style={{ margin: '8px 0 0', fontSize: '14px', lineHeight: 1.45, color: 'var(--ash)' }}>{countHint}</p>}
         {/* The size sits under the count, with its own way to change it, in Simple too. */}
         {roundView === 'count' && trayBlock}
-        {roundView === 'count' && !trayBlock && !countHint && (pizzaNote || sizeNote) && <p data-each-pizza style={{ margin: '12px 0 0', paddingTop: 6, borderTop: '1px solid var(--border)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0 12px', fontSize: 15, lineHeight: 1.45, color: 'var(--ash)' }}><span>{pizzaNote ?? sizeNote}</span><button type="button" data-adjust-weight className="bh-act" aria-expanded={adjustOpen} onClick={() => setAdjustOpen(open => !open)}>{fr ? 'Ajuster' : 'Adjust'}<Chevron up={adjustOpen}/></button></p>}
+        {roundView === 'count' && !trayBlock && !countHint && countNote && <p data-each-pizza style={{ margin: '12px 0 0', paddingTop: 6, borderTop: '1px solid var(--border)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0 12px', fontSize: 15, lineHeight: 1.45, color: 'var(--ash)' }}><span>{countNote}</span><button type="button" data-adjust-weight className="bh-act" aria-expanded={adjustOpen} onClick={() => setAdjustOpen(open => !open)}>{fr ? 'Ajuster' : 'Adjust'}<Chevron up={adjustOpen}/></button></p>}
         {roundView === 'count' && !trayBlock && adjustOpen && !(bakeType==='bread'&&totalFlourTarget!==undefined) && (roundPizza && calculateWeight ? (
           // Round pizzas: say it as a baker would (size and crust); the grams follow.
           // Exact grams stay one tap away for bakers who know their number.

@@ -132,7 +132,7 @@ import {
   ALL_STYLES, OVEN_TYPES, BREAD_OVEN_TYPES, MIXER_TYPES, YEAST_TYPES, PREFERMENT_TYPES,
   PIZZA_STYLES, BREAD_STYLES, FLOUR_DATA, prefermentFlourPctFor,
   isLevainStyle, STYLE_DEFAULT_BLENDS, isStyleDefaultBlend, recipeFlourStrength, recipeFlourBlend, bigaCoolOffered, BIGA_WINDOWS, type BigaStorage,
-  type BakeType, type StyleKey, type OvenType, type BreadOvenType, type AnyOvenType, type MixerType, type YeastType, type FlourBlend, type PrefermentType,
+  type BakeType, type StyleKey, type OvenType, type BreadOvenType, type AnyOvenType, type MixerType, type YeastType, type FlourBlend, type PrefermentType, poolishPeakHours, poolishPastPeakToleranceH,
 } from '../data';
 import {
   buildSchedule, ballTimeOut, type PlanLadder, calculateRecipe, recommendedHydration, FRIDGE_TIME_CHOICES, fridgeTimeOffered, fridgeTimeTiming, longestFittingFridgeTime, formatTime, formatPlanTime, requiredPrefWarmupH, requiredPrefCooldownH,
@@ -2155,6 +2155,7 @@ export default function Home() {
     setModeChosen(session.modeChosen);
     setAwaitingRecipeChoice(session.awaitingRecipeChoice ?? !session.modeChosen);
     setCustomBakeQuestion(session.customBakeQuestion === true);
+    setQuickRebake(session.quickRebake === true && !session.recipeGenerated);
 
     // Prefer what was stored; fall back to the end for older snapshots that
     // predate the field, because a generated recipe is itself proof that every
@@ -2305,7 +2306,8 @@ export default function Home() {
   // Starter choices below come from user controls. Do not include solver outputs
   // (nextFeedRatio, events, peak or validity): planner initialization can refresh
   // those without changing a restored, already validated recipe.
-  const recipeInputKey = JSON.stringify([bakeType,styleKey,numItems,itemWeight,totalFlourTarget,ovenType,ovenConstruction,mixerType,customMixerCapacityG,mixingBatches,yeastType,kitchenTemp,humidity,fridgeTemp,manualHydration,manualOil,manualSugar,manualSalt,flourChosen?flourBlend:null,prefermentType,prefermentType!=='none'?(prefermentFlourPct??prefPctDefault):prefermentFlourPct,targetDoughTemp,flourInFridge,measuredFlourTemp,measuredPrefermentTemp,wasteAllowance,addSeeds,priorityOverride,yeastPctOverride,fridgeTimeH,prefYeastOverride,starterPctOverride,autoStarterPct,...(longBulk?['longBulk']:[]),starterState,starterLocation,planningMode,lastFedTime?.getTime()??null,knownPeakTime?.getTime()??null,hasNotFedYet,lastFedAge,lastFeedRatio,nextFeedRatioOverride,ratioMode,tang,
+  // Round 117 (W2): Custom writes a sourdough's method as 'levain' where Simple leaves 'none': the same dough, so the same key.
+  const recipeInputKey = JSON.stringify([bakeType,styleKey,numItems,itemWeight,totalFlourTarget,ovenType,ovenConstruction,mixerType,customMixerCapacityG,mixingBatches,yeastType,kitchenTemp,humidity,fridgeTemp,manualHydration,manualOil,manualSugar,manualSalt,flourChosen?flourBlend:null,yeastType==='sourdough'?'levain':prefermentType,yeastType!=='sourdough'&&prefermentType!=='none'?(prefermentFlourPct??prefPctDefault):prefermentFlourPct,targetDoughTemp,flourInFridge,measuredFlourTemp,measuredPrefermentTemp,wasteAllowance,addSeeds,priorityOverride,yeastPctOverride,fridgeTimeH,prefYeastOverride,starterPctOverride,autoStarterPct,...(longBulk?['longBulk']:[]),starterState,starterLocation,planningMode,lastFedTime?.getTime()??null,knownPeakTime?.getTime()??null,hasNotFedYet,lastFedAge,lastFeedRatio,nextFeedRatioOverride,ratioMode,tang,
     // Round 9 (bug B): where the poolish or biga ripens changes the recipe; appended so the stale card's indices hold.
     prefermentType==='poolish'?poolishStorage:null,prefermentType==='biga'?bigaStorage:null]);
   const previousRecipeInputKey = useRef(recipeInputKey);
@@ -3325,7 +3327,7 @@ export default function Home() {
       startTime: startTime?.getTime() ?? null,
       eatTime: eatTime?.getTime() ?? null,
       blocks: blocks.map(b => ({ label: b.label, from: b.from.getTime(), to: b.to.getTime(), ...(b.coveredActions?.length?{coveredActions:b.coveredActions}:{}), ...(b.fridgeRemoval ? {fridgeRemoval:b.fridgeRemoval} : {}), ...(b.bakeFromFridge ? {bakeFromFridge:b.bakeFromFridge} : {}), ...(b.shortWarmup ? {shortWarmup:b.shortWarmup} : {}) })),
-      recipeGenerated, protocolStale, executionClash, activeTab, pizzaPartyTab, modeChosen, awaitingRecipeChoice, customBakeQuestion,
+      recipeGenerated, protocolStale, executionClash, activeTab, pizzaPartyTab, modeChosen, awaitingRecipeChoice, customBakeQuestion, quickRebake,
       acceptedStartTime: acceptedPlan?.startTime, acceptedPreparationAt: acceptedPlan?.preparationAt, acceptedEatTime: acceptedPlan?.bakeAt,
       ovenFrom: currentOvenUse()?.from, ovenTo: currentOvenUse()?.to,
       levainNeed: currentLevainNeed(),
@@ -3597,17 +3599,23 @@ export default function Home() {
       const plan=cachedEntryPlan(effectiveYeastOverride,o);return plan?plan.shape:entryPlanShape(effectiveYeastOverride,o);}catch{return undefined;}
   };
   /** A preferment done, or started, at `at`: the planned mix, else the nearest one its window allows, dinner unchanged. */
-  const prefermentRule=(at:number,from:PlanPoint):RemainingAnswer|null=>{
+  const prefermentRule=(at:number,from:PlanPoint,lastResort=false):RemainingAnswer|null=>{
     if(!commercialMethod||commercialMethod==='none')return null;
     const was=actionsOf(from.mix,from.bake,from.shape);
     return remainingPlan({step:'preferment',at,planned:{mix:from.mix,bake:from.bake},doughMs:from.bake-from.mix,
       prefWindow:commercialPrefermentWindow(commercialMethod,prefGoesInFridge,kitchenTemp,styleKey??'',fridgeTemp)??null,
       check:(mix,bake)=>{const r=startNowPlan(at,mix,bake,from.shape);return r?{ok:r.valid,actions:r.schedule?.availabilityActions??[]}:null;},
-      nights:nightCount,allowedNights:nightCount(was)});
+      nights:nightCount,allowedNights:nightCount(was),lastResort});
+  };
+  /** Round 117 (F1): the recipe of a dough not mixed yet, its poolish or biga as made: only the final dough is dosed anew
+   *  (the rule `recipe` follows before the mix). */
+  const freshDoughFor=(fact:BakeExecution,plan:ScheduleResult,mix:number):NonNullable<typeof recipe>|null=>{
+    const next=formulaRecipeFor(fact,plan,fact.method==='none'?0:(mix-fact.actualAt)/3600000),made=fact.recipe.preferment;
+    return next&&!next.protocolIssue?{...next,...(next.preferment&&made?{preferment:{...next.preferment,prefYeastGrams:made.prefYeastGrams,prefYeastGramsIDY:made.prefYeastGramsIDY}}:{})}:null;
   };
   /** A dough mixed at `at`, with what is in the bowl. The shapes tried: the plan's own, then an entered amount's for this
    *  time. Steps ticked since keep their times (R2). */
-  const mixedRule=(at:number,from:PlanPoint,used:NonNullable<typeof recipe>,fact:BakeExecution|undefined):RemainingAnswer&{shape?:PlanShape;moves:boolean}=>{
+  const mixedRule=(at:number,from:PlanPoint,used:NonNullable<typeof recipe>|'fresh',fact:BakeExecution|undefined):RemainingAnswer&{shape?:PlanShape;moves:boolean}=>{
     const mix=new Date(at),done=doneStepTimes().filter(t=>t>+startTime+60000),old=(schedule?.availabilityActions??[]).filter(a=>+a.at>+startTime+60000);
     const early=(actions:{id:string;at:Date}[])=>actions.filter(a=>!/^(mix|autolyse)/.test(a.id));
     const holds=(plan:ScheduleResult)=>!done.length||pastBroken(early(old),early(plan.availabilityActions??[]),done,-Infinity)===null;
@@ -3617,7 +3625,7 @@ export default function Home() {
       for(const shape of [()=>from.shape,...(done.length?[()=>exitLeadMin]:[]),...(entered?[()=>enteredShapeFor(bake)]:[])]){
         const s=shape();
         try{const plan=buildPlan(mix,new Date(bake),s);if(!holds(plan))continue;
-          const verdict=doughVerdict(plan,mix,used,fact),found={shape:s,plan,verdict};if(verdict==='ok')return found;first??=found;}catch{/* not buildable */}
+          const verdict=doughVerdict(plan,mix,used==='fresh'?fact&&freshDoughFor(fact,plan,+mix)||undefined:used,fact),found={shape:s,plan,verdict};if(verdict==='ok')return found;first??=found;}catch{/* not buildable */}
       }
       return first;
     };
@@ -3626,7 +3634,7 @@ export default function Home() {
     if(!planned&&done.length)return {mix:+startTime,bake:+eatTime!,sameBake:true,ok:!executionClash,shape:exitLeadMin,moves:false};
     const answer=remainingPlan({step:'mix',at,planned:{mix:from.mix,bake:from.bake},doughMs:from.bake-from.mix,prefWindow:null,
       check:(_mix,bake)=>{const b=+bake===from.bake?planned:best(+bake);return b?{ok:b.verdict==='ok',early:b.verdict==='early',actions:b.plan.availabilityActions??[]}:null;},
-      nights:nightCount,allowedNights:nightCount(planned?.plan.availabilityActions??[])});
+      nights:nightCount,allowedNights:nightCount(planned?.plan.availabilityActions??[]),lastResort:used==='fresh'});
     const bake=answer?.bake??from.bake;
     return {...(answer??{mix:at,bake,sameBake:true,ok:false}),shape:(bake===from.bake?planned:best(bake))?.shape??from.shape,moves:true};
   };
@@ -3677,15 +3685,15 @@ export default function Home() {
     const plan:RemainingAnswer=onPlan?{mix:from.mix,bake:from.bake,sameBake:true,ok:true}:prefermentRule(at,from)??{mix:from.mix,bake:from.bake,sameBake:true,ok:false};
     applyRecord({execution:actual,mix:plan.mix,bake:plan.bake,prefH:(plan.mix-at)/3600000,ok:plan.ok,say:!tap&&!onPlan,remaining:{key:remainingKeyNow,mix:plan.mix,bake:plan.bake,before}});
   }
-  function markMixMade(at:number,prepared=execution,tap=false,started=false) {
+  function markMixMade(at:number,prepared=execution,tap=false,started=false,rescued?:RescuePlan) {
     try{confirmationAt.current=Date.now();}catch{}
     if(tap)at=recordedMixAt===undefined?+startTime:beforeRecord('mix').mix;
     if(!recipe||!eatTime||!Number.isFinite(at)||(!tap&&!started&&at>Date.now()))return;
     // The dough cannot be mixed before its preferment: a preferment recorded later than the planned mix (it was
     // confirmed late) moves the mix to it rather than leaving "Yes, at …" without effect (17 Nov 2026 retention round 2).
     if(prepared&&at<prepared.actualAt){if(prepared.actualAt>Date.now())return;at=prepared.actualAt;}
-    const from=beforeRecord('mix'),used=mixExecution?.recipe??recipe,onPlan=recordedOnPlan(at,from.mix);
-    const plan=onPlan&&!doneAfterMix()?{mix:at,bake:from.bake,ok:true,shape:from.shape,moves:true}:mixedRule(at,from,used,prepared);
+    const from=beforeRecord('mix'),used=mixExecution?.recipe??rescued?.recipe??recipe,onPlan=!rescued&&recordedOnPlan(at,from.mix);
+    const plan=rescued?{...rescued,ok:true,moves:true}:onPlan&&!doneAfterMix()?{mix:at,bake:from.bake,ok:true,shape:from.shape,moves:true}:mixedRule(at,from,used,prepared);
     const actual:MixExecution={actualAt:at,recordedAt:Math.max(Date.now(),at),recipe:used,stated:!tap&&at!==from.mix,...(started?{started:true}:{}),...(plan.moves?{}:{planAt:plan.mix}),...lateAnswer(mixExecution,from.mix,Date.now(),started,mixOnTimeMs)};
     // Recording the mix never routes into setup and never gates the guide: the dough exists, the steps that
     // follow are what the baker needs. A plan that no longer fits is said in Preparation (17 Nov 2026 retention round 2).
@@ -3863,7 +3871,14 @@ export default function Home() {
     if(a!==null&&b!==null&&Math.abs(b-a)>=0.25)parts.push(more(b-a,{en:'out of the fridge',fr:'hors du frigo'}));
     if(!parts.length){const shift=(+bake-+eatTime)/3600000;if(Math.abs(shift)>=0.25&&!(found.plan.totalColdHours>0))parts.push(more(shift,{en:'rising',fr:'de pousse'}));}
     if(!parts.length)return null;
-    const fine=found.fine;
+    // Round 117 (F3): balls out of the fridge have the take-out page's own limit (`waitingBalls`), read at the last pizza,
+    // not the first: the dough is not "fine" when some of them bake after it. Balls still to come out are staggered there.
+    const exit=(found.plan.availabilityActions??[]).filter(a=>a.id.startsWith('cold-out')).pop(),restLater=exit?guideClock?.tickedAt?.[ballsRestKey(+exit.at)]:undefined;
+    const last=bakeType==='pizza'&&styleKey?bakeEndAt(+bake,ovenBusyMinutes(bakeType,styleKey,numItems,ovenType)):null;
+    const wait=exit&&+exit.at<=Date.now()&&bakeType==='pizza'&&found.plan.coldRetard2Start?waitingBalls({exit:+exit.at+(restLater??0)*60000,bake:+bake,bakeEnd:last??null,maxH:ballTimeOut(styleKey??'',kitchenTemp,yeastType==='sourdough')?.maxH}):null;
+    const tooLong=wait&&(wait.staggerMin!==null||+bake>wait.useBy);
+    if(tooLong)parts.push(fr?`bons à étaler jusqu’à ${formatClock(new Date(wait.useBy),locale)}, dernière pizza vers ${formatClock(new Date(last??+bake),locale)}`:`good to stretch until ${formatClock(new Date(wait.useBy),locale)}, last pizza around ${formatClock(new Date(last??+bake),locale)}`);
+    const fine=found.fine&&!tooLong;
     return {blocked:false,text:`${fr?'Cuisson':'Bake'} ${new Date(+bake).toDateString()===new Date().toDateString()?(fr?'à ':'at '):''}${clock(bake)}${fr?' : ':': '}${parts.join(', ')}${fine?(fr?' ; la pâte va bien.':'; the dough is fine.'):'.'}`};
   }
   function moveBakeAfterMix(bake:Date):boolean {
@@ -3883,8 +3898,9 @@ export default function Home() {
   // one card where the question was: one sentence and one button, "Start now · dinner unchanged" when the plan still
   // fits from now, else the new bake time. Judged by round 72's start-now checks (`startNowValid`, `findBakeStartingNow`);
   // nothing is recorded until the button. With no plan from now, the card leads to the bake time as before.
-  const [rescue,setRescue]=useState<{kind:'mix'|'preferment'|'mix-after'}|null>(null);
-  type RescuePlan={mix:number;bake:number;sameBake:boolean;shape?:PlanShape;yeastFrom?:number;yeastTo?:number};
+  const [rescue,setRescue]=useState<{kind:RescueKind}|null>(null);
+  type RescuePlan={mix:number;bake:number;sameBake:boolean;shape?:PlanShape;yeastFrom?:number;yeastTo?:number;recipe?:NonNullable<typeof recipe>};
+  type RescueKind='mix'|'preferment'|'mix-after';
   // A direct dough started a little late keeps its bake: the plan from now to the planned bake holds when it builds, the
   // yeast of the recipe the baker has stays in the readiness band on it (`recordedYeastFits`, 0.9–1.1: the same dough,
   // a little late), and it brings no clash and no night step the accepted plan did not already have (by step; the start
@@ -3907,40 +3923,72 @@ export default function Home() {
       return !!fresh&&!fresh.protocolIssue&&recordedYeastFits(recipe.yeast?.convertedGrams,fresh.yeast?.convertedGrams,YEAST_DOSE_B);
     }catch{return false;}
   };
-  const rescuePlanAt=(kind:'mix'|'preferment'|'mix-after',at:number):RescuePlan|null=>{
+  /** The poolish or biga a late dough goes on: as recorded, else as planned (the rule a recorded mix follows). */
+  const madePreferment=():BakeExecution|undefined=>execution&&execution.method!=='none'?execution
+    :!execution&&commercialMethod&&commercialMethod!=='none'&&recipe?{method:commercialMethod,actualAt:plannedPreparationAt,recordedAt:Math.max(Date.now(),plannedPreparationAt),stated:false,inFridge:prefGoesInFridge,prefHours:prefOffsetH,prefWindow:commercialPrefermentWindow(commercialMethod,prefGoesInFridge,kitchenTemp,styleKey??'',fridgeTemp),recipe}:undefined;
+  /** Round 117 (F2): until when the poolish made is usable: its peak for the yeast it holds, plus the tolerance the planner
+   *  gives (data.ts `poolishPastPeakToleranceH`, with its sources). Null for a biga or a direct dough. */
+  const poolishGoodUntil=():number|null=>{
+    const fact=madePreferment(),made=fact?.method==='poolish'?fact.recipe.preferment:undefined;
+    if(!fact||!made||!(made.prefFlour>0))return null;
+    const peak=poolishPeakHours(made.prefYeastGramsIDY/made.prefFlour*100,!!fact.inFridge,kitchenTemp,fridgeTemp,prefYeastCtx('poolish',!!fact.inFridge));
+    return Number.isFinite(peak)?fact.actualAt+(peak+poolishPastPeakToleranceH(!!fact.inFridge,kitchenTemp,peak))*3600000:null;
+  };
+  const rescuePlanAt=(kind:RescueKind,at:number):RescuePlan|null=>{
     if(!eatTime||!recipe||!commercialMethod||yeastType==='sourdough')return null;
     const from=planPoint(),yeastOf=(mix:number,bake:number)=>({yeastFrom:recipe.yeast?.convertedGrams,yeastTo:startNowRecipe(at,new Date(mix),new Date(bake))?.yeast?.convertedGrams});
     if(kind==='mix-after'){
-      if(!execution||execution.method==='none')return null;
-      const plan=mixedRule(at,from,recipe,execution);
-      return plan.ok&&plan.moves?{mix:plan.mix,bake:plan.bake,sameBake:plan.sameBake}:null;
+      const fact=madePreferment();
+      if(!fact)return null;
+      // Round 117 (F1): "Not yet" judged the recipe's yeast as if it were in the bowl, so a mix a little too late for it had
+      // no plan at all while "Finished just now" had one. The bowl's plan when it keeps the bake; else, nothing being
+      // weighed yet, the final dough takes the yeast its new time calls for, and dinner stays first (R4).
+      const kept=mixedRule(at,from,recipe,fact);
+      if(kept.ok&&kept.moves&&kept.sameBake)return {mix:kept.mix,bake:kept.bake,sameBake:true,...(kept.shape!==undefined?{shape:kept.shape}:{}),recipe};
+      const fresh=effectiveYeastOverride===undefined?mixedRule(at,from,'fresh',fact):null;
+      if(fresh?.ok&&fresh.moves&&(fresh.sameBake||!kept.ok)){
+        const dose=freshDoughFor(fact,buildPlan(new Date(at),new Date(fresh.bake),fresh.shape),at);
+        if(dose)return {mix:fresh.mix,bake:fresh.bake,sameBake:fresh.sameBake,...(fresh.shape!==undefined?{shape:fresh.shape}:{}),recipe:dose,yeastFrom:recipe.yeast?.convertedGrams,yeastTo:dose.yeast?.convertedGrams};
+      }
+      return kept.ok&&kept.moves?{mix:kept.mix,bake:kept.bake,sameBake:kept.sameBake,...(kept.shape!==undefined?{shape:kept.shape}:{}),recipe}:null;
     }
-    if(kind==='preferment')return commercialMethod==='none'?null:prefermentRule(at,from);
+    if(kind==='preferment')return commercialMethod==='none'?null:prefermentRule(at,from,true);
     if(commercialMethod!=='none')return null;
     // An entered amount stays the baker's: the plan is the one a dough mixed now with it gets.
     if(effectiveYeastOverride!==undefined){const plan=mixedRule(at,from,recipe,startNowExec(at,new Date(at))??undefined);return plan.ok&&plan.moves?plan:null;}
     // A dough started now takes the yeast its new time calls for: nothing is in the bowl yet.
     const plan=remainingPlan({step:'mix',at,planned:{mix:from.mix,bake:from.bake},doughMs:from.bake-from.mix,prefWindow:null,
       check:(mix,bake)=>{const r=startNowPlan(at,mix,bake);return r||+bake===+eatTime?{ok:!!r?.valid||+bake===+eatTime&&lateStartKeepsBake(at),actions:r?.schedule?.availabilityActions??[]}:null;},
-      nights:nightCount,allowedNights:nightCount(schedule?.availabilityActions??[])});
+      nights:nightCount,allowedNights:nightCount(schedule?.availabilityActions??[]),lastResort:true});
     return plan?{...plan,...(exitLeadMin!==undefined?{shape:exitLeadMin}:{}),...yeastOf(plan.mix,plan.bake)}:null;
   };
-  const rescueStart=(kind:'mix'|'preferment'|'mix-after')=>startedAt(Date.now(),kind==='preferment'?'preferment':'mix');
+  const rescueStart=(kind:RescueKind)=>startedAt(Date.now(),kind==='preferment'?'preferment':'mix');
   const rescuePlan=useMemo(()=>{try{return rescue?rescuePlanAt(rescue.kind,rescueStart(rescue.kind)):null;}catch{return null;}},
   // eslint-disable-next-line react-hooks/exhaustive-deps
   [rescue,Math.floor(executionClock/60000),eatTime?+eatTime:0,+startTime,execution,mixExecution]);
-  function openRescue(kind:'mix'|'preferment'|'mix-after'){
+  /** Round 117 (F2): the poolish is past its use: said, with a new one offered beside the dough on the old one. A new one
+   *  that keeps the bake leads; else dinner first (R4), and the new one's bake is the next at the same hour. */
+  const remakePlanAt=(at:number):RescuePlan|null=>{
+    const kept=prefermentRule(at,planPoint());if(kept?.sameBake)return kept;
+    const next=findBakeStartingNow(at);return next?{mix:next.mix,bake:next.bake,sameBake:false}:kept;
+  };
+  const rescueRemake=useMemo(():{until:number;plan:RescuePlan|null}|null=>{
+    if(rescue?.kind!=='mix-after')return null;
+    try{const until=poolishGoodUntil();return until!==null&&rescueStart('mix')>until?{until,plan:remakePlanAt(rescueStart('preferment'))}:null;}catch{return null;}},
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  [rescue,Math.floor(executionClock/60000),eatTime?+eatTime:0,+startTime,execution,mixExecution]);
+  function openRescue(kind:RescueKind){
     setRescue({kind});
     requestAnimationFrame(()=>document.querySelector('[data-rescue]')?.scrollIntoView({block:'nearest',behavior:'instant'}));
   }
-  function acceptRescue(){
+  function acceptRescue(kind:RescueKind,shown:RescuePlan|null,remake=false){
     if(!rescue||!eatTime)return;
-    const at=rescueStart(rescue.kind);
-    let plan:RescuePlan|null=null;try{plan=rescuePlanAt(rescue.kind,at);}catch{plan=null;}
+    const at=rescueStart(kind);
+    let plan:RescuePlan|null=null;try{plan=remake?remakePlanAt(at):rescuePlanAt(kind,at);}catch{plan=null;}
     // The minute moved under the card and its plan no longer holds: the card shows the plan of this minute.
-    if(!plan||!rescuePlan||plan.sameBake!==rescuePlan.sameBake||Math.abs(plan.bake-rescuePlan.bake)>60000){setRescue({kind:rescue.kind});return;}
-    const kind=rescue.kind;setRescue(null);
-    if(kind==='mix-after')markMixMade(at,execution,false,true);
+    if(!plan||!shown||plan.sameBake!==shown.sameBake||Math.abs(plan.bake-shown.bake)>60000){setRescue({kind:rescue.kind});return;}
+    setRescue(null);
+    if(kind==='mix-after')markMixMade(at,madePreferment(),false,true,plan);
     else recordStartNow(at,new Date(kind==='mix'?at:plan.mix),new Date(plan.bake),kind==='preferment',plan.shape);
     // Round 110 (1.2): "Start now" opens the step it starts. For a poolish or biga that is the preferment's own step, at
     // the tap's minute, with the amounts of the plan from now (it opened the due step, the mix hours away, and the
@@ -3952,7 +4000,7 @@ export default function Home() {
   function requestRemainingMixPlan() {
     if(mixExecution)return;
     if(yeastType==='sourdough'){requestSourdoughMixReplan();return;}
-    openRescue(execution&&execution.method!=='none'?'mix-after':'mix');
+    openRescue(madePreferment()?'mix-after':'mix');
   }
   function recordGuideMix(done:boolean) {
     if(!done){
@@ -4970,8 +5018,15 @@ export default function Home() {
       // The Simple answer only implied a last feed; Custom's Starter step asks for the real one.
       // Where it is was a real answer, so Customize keeps it (16 Nov 2026 review: asked twice).
       confirmSetting('starterLocation',starterLocation);
-      setSimpleStarterAnswer(null);setPlanningMode('last_fed');setKnownPeakTime(null);setLastFedTime(null);setLastFedAge(null);
-      setStarterEvents([]);setStarterPlanResetKey(k=>k+1);
+      setSimpleStarterAnswer(null);
+      // Round 117 (W2): a recipe already made keeps the starter it was planned with, as it keeps its oven, flour and
+      // preferment (adoptRecipeMethod): clearing it took the feeds off the plan for a baker who only looked at Customize.
+      // The Starter step shows the answer and changes it; without a recipe that step still asks.
+      if (recipeGenerated) confirmSetting('starterMature',String(starterMature));
+      else {
+        setPlanningMode('last_fed');setKnownPeakTime(null);setLastFedTime(null);setLastFedAge(null);
+        setStarterEvents([]);setStarterPlanResetKey(k=>k+1);
+      }
     }
     if (key === 'simple') applySimpleCarry();
     if (key === 'simple' && !yeastType) {
@@ -6066,6 +6121,7 @@ export default function Home() {
     setModeChosen(snap.modeChosen);
     setAwaitingRecipeChoice(snap.awaitingRecipeChoice ?? !snap.modeChosen);
     setCustomBakeQuestion(snap.customBakeQuestion === true);
+    setQuickRebake(snap.quickRebake === true && !snap.recipeGenerated);
     // Sourdough starter state — snapshots saved after Jul 2026 include these
     setStarterState((snap.starterState ?? 'rt_fed') as 'rt_fed' | 'fridge_unfed' | 'fridge_fed');
     setStarterLocation((snap.starterLocation ?? 'rt') as 'rt' | 'fridge');
@@ -6952,7 +7008,7 @@ export default function Home() {
     const events:PlanCalendarEvent[]=keyPlanEvents(schedule?.availabilityActions??[],fr,{singleLoaf,panStyle,from,tray:styleKey==='focaccia',batches:schedule?.mixingBatches??1,clock:d=>formatClock(d,locale)})
       .map(event=>sharedOven&&event.key==='preheat'?{...event,at:new Date(sharedOven.at),label:sharedOven.title}:event)
       // The preheat lasts until the bake, as the plan's preheat does (round 23, item 12: the .ics event lasted 10 min).
-      .map(event=>event.key==='preheat'&&eatTime&&+eatTime>+event.at?{...event,end:new Date(+eatTime)}:event).filter(event=>+event.at>=from);
+      .map(event=>event.key==='preheat'&&eatTime&&+eatTime>+event.at?{...event,end:new Date(+eatTime)}:event).filter(event=>event.key==='mix'||+event.at>=from); // a mix under way keeps its own start (round 117, W1)
     if(prefStartTime&&+prefStartTime>=from&&yeastType!=='sourdough')events.push({key:'preferment',at:prefStartTime,label:prefermentType==='biga'?(fr?'Préparer la biga':'Make Biga'):(fr?'Préparer le poolish':'Make Poolish')});
     // Round 113 (p4 F1): the second half of the balls, as the guide's own step (`waitingBalls`).
     const rest=restOfBallsAt();
@@ -7028,17 +7084,11 @@ export default function Home() {
   })();
   const recipePlanSteps = (()=>{
     if(!recipeGenerated||!eatTime||!schedule)return [];
-    // A feed whose time has come stays on the plan until the next step, as the starter card keeps it
-    // (18 Nov 2026 retention round 4: the pre-mix feed vanished from Your plan at 8:31).
-    const dueFeed=yeastType==='sourdough'?overdueStarterFeed(starterEvents,[],Date.now(),+startTime):undefined;
-    const from=Math.min(Date.now(),dueFeed?+dueFeed.time:Infinity)-60000;
-    // The first row is the mix whenever no preferment or starter step leads: a mix under way (or recorded) is
-    // not listed again at the minute of now (round 20: "8:45pm Start Dough" and "9:00pm Start Dough").
+    // Round 117 (W1): the whole plan, as the bake line of Preparation reads it (barLineModel), never from the clock: during
+    // the mix its row read a minute ago ("7:15pm", "7:30pm", "7:45pm" for a 6:45pm autolyse) and a feed left the list once the mix began.
+    // The first row is the mix whenever no preferment or starter step leads: never listed twice (round 20).
     const startRowIsMix=!firstStarterAction&&!(prefStartTime&&+prefStartTime===+firstRecipeAction);
-    const events=planCalendarEvents(from);
-    // Round 65 (R01): every plan's Key times include the mix. A bake reopened after its mix's time (nothing recorded)
-    // listed the starter's first feed and then the shaping: the mix, past the clock, had dropped out of the list.
-    if(!startRowIsMix&&!events.some(e=>e.key==='mix')){const mix=planCalendarEvents(-Infinity).find(e=>e.key==='mix');if(mix&&+mix.at>+firstRecipeAction)events.push(mix);}
+    const events=planCalendarEvents(+firstRecipeAction-60000);
     // Round 70 (5): a levain dough's autolyse row says when the starter goes in, the time the ready band is judged at.
     const levainMixLabel=(e:{key?:string;label:string;at:Date|number})=>yeastType==='sourdough'&&e.key==='mix'&&/autolyse/i.test(e.label)&&+startTime>+e.at
       ?(fr?`Farine + eau · levain à ${formatClock(roundToQuarter(startTime),locale)}`:`Flour + water · ${formatClock(roundToQuarter(startTime),locale)} starter`):e.label;
@@ -7449,7 +7499,8 @@ export default function Home() {
       return {text:`${fr?'':'Next: '}${barStepTitle(title)}`,when,sr:barNowLine?.full&&!barNowLine.due?barNowLine.full:`${fr?'Ensuite\u00a0: ':'Next: '}${title} · ${when}`};};
     if(guideClock){
       const under=mixStarted?mixExecution??execution:prefStarted?execution:null;
-      if(under&&(guideClock.kind==='now'||guideClock.at-now<RECORDED_ON_PLAN_MS))return {text:`${fr?'Début':'Started'} ${formatClock(new Date(under.actualAt),locale)}`,due:true};
+      // Only on the started step itself: on Saturday the take-out read Friday's "Started 7:15pm" (round 117).
+      if(under&&guideClock.at-under.actualAt<=RECORDED_ON_PLAN_MS&&(guideClock.kind==='now'||guideClock.at-now<RECORDED_ON_PLAN_MS))return {text:`${fr?'Début':'Started'} ${formatClock(new Date(under.actualAt),locale)}`,due:true};
       if(homeAsk==='mix')return dueLine(fr?'Pétrir la pâte':'Start Dough'); // until she answers, the bar names no later step (round 111)
       if(barWait&&barNowLine?.due&&barNext)return dueLine(barNext.title);
       if((guideClock.kind==='now'||guideClock.at<=now)&&!barWait)return dueLine(guideClock.title);
@@ -7863,17 +7914,24 @@ export default function Home() {
   };
   /** After "Not yet": the plan that starts now, said on the step itself in Preparation, above the page elsewhere. */
   const rescueCard=rescue&&recipeGenerated&&!showProductHome&&!showWelcomeBack&&!bakedDone&&eatTime?(()=>{
-          const now=Date.now(),when=(ms:number)=>statusTime(ms,now,fr),plan=rescuePlan;
+          const now=Date.now(),when=(ms:number)=>statusTime(ms,now,fr),renew=!!rescueRemake?.plan&&(rescueRemake.plan.sameBake||!rescuePlan),plan=renew?rescueRemake!.plan:rescuePlan,kind:RescueKind=renew?'preferment':rescue.kind,other=!rescueRemake?null:renew?rescuePlan:rescueRemake.plan;
           const prefName=prefermentType==='biga'?(fr?'la biga':'the biga'):(fr?'le poolish':'the poolish');
           const yeast=plan&&plan.yeastFrom!==undefined&&plan.yeastTo!==undefined&&Math.abs(plan.yeastFrom-plan.yeastTo)>=0.05
             ?(fr?` avec ${formatYeastDose(plan.yeastTo,'fr')} de levure (au lieu de ${formatYeastDose(plan.yeastFrom,'fr')})`:` with ${formatYeastDose(plan.yeastTo,'en')} of yeast (was ${formatYeastDose(plan.yeastFrom,'en')})`):'';
-          const act=rescue.kind==='preferment'
-            ?(fr?`Préparez ${prefName} maintenant${plan&&plan.mix!==+startTime?` et pétrissez à ${when(plan.mix)}`:''}`:`Make ${prefName} now${plan&&plan.mix!==+startTime?` and start the dough at ${when(plan.mix)}`:''}`)
+          const act=kind==='preferment'
+            ?(fr?`Préparez ${renew?'un nouveau poolish':prefName} maintenant${plan&&plan.mix!==+startTime?` et pétrissez à ${when(plan.mix)}`:''}`:`Make ${renew?'a new poolish':prefName} now${plan&&plan.mix!==+startTime?` and start the dough at ${when(plan.mix)}`:''}`)
             :(fr?`Pétrissez maintenant${yeast}`:`Start the dough now${yeast}`);
           // "at 7:30pm" today, "on Fri 18 Dec · 7:30pm" another day (FR « à 19h30 », « le ven. 18 déc. · 19h30 »).
           const today=(ms:number)=>new Date(ms).toDateString()===new Date(now).toDateString();
           const on=(ms:number)=>`${today(ms)?(fr?'à':'at'):(fr?'le':'on')} ${when(ms)}`;
           const short=(ms:number)=>today(ms)?`${fr?'à':'at'} ${formatClock(new Date(ms),locale)}`:`${new Date(ms).toLocaleDateString(fr?'fr-FR':enDateTag(),{weekday:'short'})} ${formatClock(new Date(ms),locale)}`;
+          // Round 117 (F2): the poolish's own age and limit, before what to do about it.
+          const past=rescueRemake?new Date(Math.floor(rescueRemake.until/900000)*900000):null;
+          const pastAt=past?`${past.toDateString()===new Date(now).toDateString()?'':`${past.toLocaleDateString(fr?'fr-FR':enDateTag(),{weekday:'short'})} `}${formatClock(past,locale)}`:'';
+          const old=!past?'':fr?`Votre poolish est passé\u00a0: il était bon jusqu’à ${pastAt}. `:`Your poolish is past its best: it was good until ${pastAt}. `;
+          // Round 117 (F6): the night steps of the plan, before the tap that takes it.
+          const nightOf=(k:RescueKind,p:RescuePlan|null)=>{if(!p)return '';const start=rescueStart(k),steps=nightHandsOn([...actionsOf(k==='preferment'?p.mix:start,p.bake,p.shape)],blocks).filter(a=>!/^(mix|autolyse)/.test(a.id)||+a.at-start>3600000);
+            const said=nightStepsLine(steps,fr,commercialMethod==='poolish'||commercialMethod==='biga'?commercialMethod:null);return said?` ${said}`:'';};
           const line=!plan?(fr?'Aucun plan ne part de maintenant pour cette cuisson.':'No plan starts now for this bake.')
             :plan.sameBake?(fr?`${act} : la cuisson reste ${on(plan.bake)}.`:`${act}: the bake stays ${on(plan.bake)}.`)
             :(fr?`${act} : la cuisson sera ${on(plan.bake)} (au lieu de ${when(+eatTime)}).`:`${act}: the bake will be ${on(plan.bake)} (was ${when(+eatTime)}).`);
@@ -7881,8 +7939,9 @@ export default function Home() {
           const meal=hour>=17?(fr?'dîner inchangé':'dinner unchanged'):hour>=11&&hour<15?(fr?'déjeuner inchangé':'lunch unchanged'):(fr?'cuisson inchangée':'bake unchanged');
           const label=!plan?(fr?'Choisir une heure de cuisson':'Choose a bake time'):plan.sameBake?(fr?`Commencer · ${meal}`:`Start now · ${meal}`):(fr?`Commencer · cuisson ${short(plan.bake)}`:`Start now · bake ${short(plan.bake)}`);
           return <section className="bh-start-status" data-rescue={!plan?'none':plan.sameBake?'same':'moved'} aria-label={fr?'Nouveau plan':'Updated plan'}>
-            <p data-rescue-line>{line}</p>
-            <div className="bh-start-actions"><button type="button" data-rescue-start style={{...NEXT_CTA,whiteSpace:'nowrap'}} onClick={plan?acceptRescue:rescueToBakeTime}>{label}</button></div>
+            <p data-rescue-line>{old}{line}{nightOf(kind,plan)}</p>
+            <div className="bh-start-actions"><button type="button" data-rescue-start style={{...NEXT_CTA,whiteSpace:'nowrap'}} onClick={plan?()=>acceptRescue(kind,plan,renew):rescueToBakeTime}>{label}</button></div>
+            {other&&<button type="button" className="bh-start-link" data-rescue-other={renew?'keep':'remake'} onClick={()=>acceptRescue(renew?'mix-after':'preferment',other,!renew)}>{renew?(fr?'Pétrir avec celui-ci':'Use this one anyway'):(fr?`Refaire le poolish · cuisson ${short(other.bake)}`:`Make a new one · bake ${short(other.bake)}`)}</button>}
             <button type="button" className="bh-start-link" data-rescue-back onClick={()=>setRescue(null)}>{fr?'Retour':'Back'}</button>
           </section>;
         })():null;
@@ -8175,8 +8234,7 @@ export default function Home() {
 
 {showBakeTypeChooser&&bakeType&&<BakeTypeChooser fr={fr} current={bakeType} onChoose={selectBakeType} onClose={()=>setShowBakeTypeChooser(false)}/>}
 {recipeGenerated && protocolStale && ['recipe','shopping','protocol','service'].includes(destination) && <section role="status" data-stale-card className="bh-stale-card" style={{border:'1px solid var(--gold)',borderRadius:14,padding:'14px 16px',margin:'12px 0',background:'var(--warm)'}}>
-  <p style={{margin:'0 0 4px',fontSize:16,fontWeight:700,color:'var(--char)'}}>{staleChange.sentence}</p>
-  <p style={{margin:'0 0 10px',fontSize:14,color:'var(--ash)'}}>{fr?'Les quantités et les horaires suivront après la mise à jour.':'Your amounts and times will follow once you update.'}</p>
+  <p style={{margin:'0 0 10px',fontSize:16,fontWeight:700,color:'var(--char)'}}>{staleChange.sentence}</p>
   <span style={{display:'flex',flexWrap:'wrap',alignItems:'center',gap:'8px 18px'}}>
     <button type="button" style={{...NEXT_CTA,width:'auto',flex:'0 1 auto',padding:'0 18px'}} onClick={()=>{if(canGenerate)stayAfterUpdateRef.current=destination;finishSetupEdit();}}>{canGenerate?(fr?'Mettre à jour ma recette':'Update my recipe'):(generationBlocker?.action??(fr?'Ajuster la recette':'Adjust recipe'))}</button>
     {staleChange.undo&&<button type="button" data-stale-keep className="bh-back-action" style={{minHeight:44}} onClick={staleChange.undo.run}>{staleChange.undo.label}</button>}

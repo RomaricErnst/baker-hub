@@ -3,7 +3,7 @@
 // the entry sheet (rating, note, photos, resume, bake again, delete).
 // Same sheet shape as SessionViewer, without the account calls.
 import { nextRebakeAt, rebakeLeadMs } from '../utils/rebakeDate';
-import { useEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import { enDateTag } from '../utils/units';
 import { createPortal } from 'react-dom';
 import dynamic from 'next/dynamic';
@@ -15,13 +15,15 @@ const JournalShare = dynamic(() => import('./JournalShare'), { ssr: false });
 import { useLocale, useTranslations } from 'next-intl';
 import { ALL_STYLES } from '@/app/data';
 import { bakeTitleName } from '@/app/utils/bakeTitle';
-import { displayTemp, displayWeight, formatBakeDateTime, dayMonth, formatClock, roundToQuarter, type UnitSystem } from '@/app/utils/units';
+import { displaySaltWeight, displayTemp, displayWeight, formatBakeDateTime, dayMonth, formatClock, roundToQuarter, type UnitSystem } from '@/app/utils/units';
 import { withStarterTakeOut } from '@/app/utils/sharedStarter';
 import { getStarterFridgeWarmupH } from '@/app/utils/starterPeak';
 import { starterFeedRoleLabel } from '@/app/utils/starterBuild';
+import { formatYeastDose } from '@/app/utils/prefermentDose';
 import { bakeWhat, bakeCount } from '@/app/utils/bakeHeadline';
+import { formatSpell } from '@/app/utils/duration';
 import { dayClock } from '@/app/utils/startNotice';
-import { MoreDots } from './Chevron';
+import Chevron, { MoreDots } from './Chevron';
 import {
   JOURNAL_NOTE_LIMIT, JOURNAL_PHOTO_LIMIT, journalBakeInProgress, updateJournalEntry, journalDueStep,
   type JournalEntry,
@@ -67,6 +69,39 @@ function journalFacts(entry: JournalEntry, locale: string, units: UnitSystem, t:
 /** One bake in My bakes (round 114). Still to come: the dish, the name, the day and how many, the next step; the row opens
  *  the bake and "···" its options. Baked: the baker's own photo, large, else the dish small (a style photo never passes for
  *  theirs), with the day, the rating and the note; the row opens the rating page. */
+type FirstStepSession = { startTime?: number; starterEvents?: { kind: string; time: number; isPast?: boolean; historicalStorage?: boolean }[]; starterLocation?: string; starterFeedRecords?: unknown[]; kitchenTemp?: number; prefermentType?: string; yeastType?: string };
+/** The first thing to do for a planned bake, starter and preferment included: the bake's page and its row in My bakes
+ *  (round 117: the row said "Starts Sat 12:15pm", the mix, for a loaf whose starter comes out on Friday). */
+function firstStepOf(entry: JournalEntry, openedAt: number, fr: boolean): { at: number; what: string } | null {
+  const ses = entry.session as unknown as FirstStepSession;
+  const prefLead = entry.session?.prefermentType && entry.session.prefermentType !== 'none' && entry.session.prefermentType !== 'levain' && typeof entry.session.prefOffsetH === 'number' ? entry.session.prefOffsetH * 3600000 : 0;
+  const starterSteps = withStarterTakeOut((ses?.starterEvents ?? []).filter(e => e && !e.isPast && !e.historicalStorage && Number.isFinite(+new Date(e.time as unknown as number)))
+    .map(e => ({ ...e, time: new Date(e.time as unknown as number) })), ses?.yeastType === 'sourdough' && ses?.starterLocation === 'fridge' && !(ses?.starterFeedRecords?.length), getStarterFridgeWarmupH(typeof ses?.kitchenTemp === 'number' ? ses.kitchenTemp : 22), openedAt, fr)
+    .filter(e => e.kind !== 'last_fed' && e.kind !== 'known_peak');
+  return typeof ses?.startTime === 'number' ? [
+    { at: ses.startTime - prefLead, what: prefLead ? (ses.prefermentType === 'biga' ? (fr ? 'Préparer la biga' : 'Make Biga') : (fr ? 'Préparer le poolish' : 'Make Poolish')) : (fr ? 'Pétrir la pâte' : 'Start Dough') },
+    ...starterSteps.map(e => ({ at: +e.time, what: e.kind === 'fridge_out' ? (fr ? 'Sortir le levain' : 'Take the starter out') : e.kind === 'fridge_in' ? (fr ? 'Mettre le levain au frais' : 'Refrigerate starter') : starterFeedRoleLabel(e.kind, fr) ?? (fr ? 'Rafraîchir le levain' : 'Feed the starter') })),
+  ].sort((x, y) => x.at - y.at)[0] : null;
+}
+const YEAST_WORDS: Record<string, [string, string]> = { instant: ['Instant dry yeast', 'Levure sèche instantanée'], active_dry: ['Active dry yeast', 'Levure sèche active'], fresh: ['Fresh yeast', 'Levure fraîche'] };
+/** Round 117: what went into a finished bake, as its recipe gave it (three bakers wanted last week's amounts back). */
+export function bakedAmounts(entry: JournalEntry, units: UnitSystem, locale: string): [string, string][] {
+  const r = entry.session?.computedRecipe, fr = locale === 'fr';
+  if (!r || !(r.flour > 0)) return [];
+  const w = (g: number) => displayWeight(Math.round(g), units, locale);
+  const levain = entry.session?.yeastType === 'sourdough', starter = levain ? entry.session?.levainNeed?.mid : undefined;
+  const yeast = YEAST_WORDS[entry.session?.yeastType ?? ''], pct = `${r.hydration.toLocaleString(fr ? 'fr-FR' : 'en-GB', { maximumFractionDigits: 1 })}${fr ? '\u00a0' : ''}%`;
+  const rows: ([string, string] | null)[] = [
+    [fr ? 'Farine' : 'Flour', w(r.flour)], [fr ? 'Eau' : 'Water', `${w(r.water)} · ${pct}`],
+    starter ? [fr ? 'dont levain' : 'of which starter', w(starter)] : null,
+    r.yeastGrams && yeast && !levain ? [yeast[fr ? 1 : 0], formatYeastDose(r.yeastGrams, locale)] : null,
+    r.salt > 0 ? [fr ? 'Sel' : 'Salt', displaySaltWeight(r.salt, units, locale)] : null,
+    r.sugar > 0 ? [fr ? 'Sucre' : 'Sugar', w(r.sugar)] : null, r.oil > 0 ? [fr ? 'Huile' : 'Oil', w(r.oil)] : null,
+    r.coldH > 0 ? [fr ? 'Au frigo' : 'In the fridge', formatSpell(r.coldH, locale)] : null,
+  ];
+  return rows.filter((row): row is [string, string] => !!row);
+}
+
 export function JournalCard({ entry, units, current, onOpen, onResume, all }: {
   entry: JournalEntry; units: UnitSystem; current: boolean; onOpen: (entry: JournalEntry) => void; onResume?: (entry: JournalEntry) => void;
   /** The list's bakes, to tell apart two the app named alike (round 63, item 7). */
@@ -85,7 +120,7 @@ export function JournalCard({ entry, units, current, onOpen, onResume, all }: {
   const day = when ? `${dayMonth(when, locale)}${twin ? ` · ${formatClock(when, locale)}` : ''}` : null;
   const count = bakeCount(entry.bakeType, entry.styleKey, entry.numItems, fr);
   const due = planned ? journalDueStep(entry.id, locale, entry.eatTime, openedAt) : null;
-  const start = typeof entry.session?.startTime === 'number' ? entry.session.startTime : null;
+  const start = planned ? firstStepOf(entry, openedAt, fr)?.at ?? null : null;
   const step = !planned ? null : due ? `${due.kind === 'now' ? (fr ? 'Maintenant\u00a0: ' : 'Now: ') : (fr ? 'Ensuite\u00a0: ' : 'Next: ')}${due.title} ${dayClock(roundToQuarter(new Date(due.at)), locale)}`
     : start && start > openedAt ? `${fr ? 'Début' : 'Starts'} ${dayClock(roundToQuarter(new Date(start)), locale)}` : null;
   const facts = [day, planned ? count : entry.rating ? `${entry.rating}/5` : count].filter(Boolean).join(' · ');
@@ -165,6 +200,7 @@ export function JournalEntrySheet({ entry: initial, units, signedIn, onClose, on
   // Whether this bake was already rated when the page opened (then Bake again leads; else Done).
   const [ratedBefore] = useState(() => initial?.rating != null);
   const noteTimer = useRef<ReturnType<typeof setTimeout> | null>(null), notePending = useRef<string | null>(null);
+  const [recipeOpen, setRecipeOpen] = useState(false);
   const [asking, setAsking] = useState(false);
   // The moment the sheet opened: whether the bake is still to come (round 20, item 7).
   const [openedAt] = useState(() => Date.now());
@@ -256,19 +292,12 @@ export function JournalEntrySheet({ entry: initial, units, signedIn, onClose, on
   // Before the bake there is nothing to rate: the entry shows the plan instead.
   const beforeBake = !rateNow && current.eatTime != null && current.eatTime > Date.now() && current.rating == null && !current.note && current.photoIds.length === 0;
   // The first thing to do: a poolish or biga starts before the dough (17 Nov retention review).
-  const prefLead = current.session?.prefermentType && current.session.prefermentType !== 'none' && current.session.prefermentType !== 'levain' && typeof current.session.prefOffsetH === 'number' ? current.session.prefOffsetH * 3600000 : 0;
   // Round 65 (Dana: "Start Fri 7:15pm" for a loaf whose first step is Wednesday's feed): a levain's starter steps count.
   // Round 68 (01): the start is the earliest thing to do, the starter's take-out included (the plan shows it,
   // withStarterTakeOut), named by its verb: "Fri 9:15pm  Take the starter out" / « ven. 21h15  Sortir le levain ».
   const fr = locale === 'fr';
-  const ses = current.session as unknown as { startTime?: number; starterEvents?: { kind: string; time: number; isPast?: boolean; historicalStorage?: boolean }[]; starterLocation?: string; starterFeedRecords?: unknown[]; kitchenTemp?: number; prefermentType?: string; yeastType?: string };
-  const starterSteps = withStarterTakeOut((ses?.starterEvents ?? []).filter(e => e && !e.isPast && !e.historicalStorage && Number.isFinite(+new Date(e.time as unknown as number)))
-    .map(e => ({ ...e, time: new Date(e.time as unknown as number) })), ses?.yeastType === 'sourdough' && ses?.starterLocation === 'fridge' && !(ses?.starterFeedRecords?.length), getStarterFridgeWarmupH(typeof ses?.kitchenTemp === 'number' ? ses.kitchenTemp : 22), openedAt, fr)
-    .filter(e => e.kind !== 'last_fed' && e.kind !== 'known_peak');
-  const firstAction = typeof ses?.startTime === 'number' ? [
-    { at: ses.startTime - prefLead, what: prefLead ? (ses.prefermentType === 'biga' ? (fr ? 'Préparer la biga' : 'Make Biga') : (fr ? 'Préparer le poolish' : 'Make Poolish')) : (fr ? 'Pétrir la pâte' : 'Start Dough') },
-    ...starterSteps.map(e => ({ at: +e.time, what: e.kind === 'fridge_out' ? (fr ? 'Sortir le levain' : 'Take the starter out') : e.kind === 'fridge_in' ? (fr ? 'Mettre le levain au frais' : 'Refrigerate starter') : starterFeedRoleLabel(e.kind, fr) ?? (fr ? 'Rafraîchir le levain' : 'Feed the starter') })),
-  ].sort((x, y) => x.at - y.at)[0] : null;
+  const ses = current.session as unknown as FirstStepSession;
+  const firstAction = firstStepOf(current, openedAt, fr);
   const startAt = firstAction ? firstAction.at : null;
   // Once work has begun, the original start is said as such and the next unfinished step leads.
   const begun = startAt != null && startAt <= openedAt;
@@ -287,6 +316,7 @@ export function JournalEntrySheet({ entry: initial, units, signedIn, onClose, on
   const day = current.eatTime != null ? dayMonth(new Date(current.eatTime), locale) : null;
   const askTitle = !beforeBake && !ratedBefore;
   const again = nextWeekLabel ? (fr ? `Refaire ${nextWeekLabel}` : `Bake again ${nextWeekLabel}`) : t('rebake', { date: '' }).replace(/ \(\)$/, '');
+  const amounts = beforeBake ? [] : bakedAmounts(current, units, locale);
   const act = { className: 'bh-act', type: 'button' as const };
   // One brown button: before the bake, the bake itself; a bake just rated, Done; one rated before, Bake again.
   const openBake = inProgress && beforeOven, againLeads = !openBake && !future && ratedBefore;
@@ -349,6 +379,11 @@ export function JournalEntrySheet({ entry: initial, units, signedIn, onClose, on
             {inProgress && !openBake && <button {...act} onClick={() => { onResume(current); onClose(); }}>{t('resume')}</button>}
             {inProgress && beforeOven && current.bakeType === 'pizza' && onResumeToppings && <button {...act} data-resume-toppings onClick={() => { onResumeToppings(current); onClose(); }}>{fr ? 'Reprendre les garnitures' : 'Resume toppings'}</button>}
             {!future && !againLeads && <button {...act} data-journal-rebake onClick={rebake} aria-label={t('rebake', { date: nextWeekLabel }).replace(/ \(\)$/, '')}>{again}</button>}
+            {!beforeBake && amounts.length > 0 && <div style={{ display: 'block' }}>
+              <button {...act} data-journal-recipe aria-expanded={recipeOpen} onClick={() => setRecipeOpen(open => !open)}>{fr ? 'Recette' : 'Recipe'}<Chevron up={recipeOpen}/></button>
+              {recipeOpen && <dl data-journal-amounts style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr) auto', gap: '6px 16px', margin: '0 0 12px', fontSize: 15, color: 'var(--char)' }}>
+                {amounts.map(([name, amount]) => <Fragment key={name}><dt>{name}</dt><dd style={{ margin: 0, fontWeight: 600, textAlign: 'right' }}>{amount}</dd></Fragment>)}</dl>}
+            </div>}
             {/* Round 60 (d, FB gap 1 "why did it fail?"): the question box on the bake itself, with its own details. */}
             {!beforeBake && <div data-journal-ask style={{ display: 'block' }}>
               {asking

@@ -142,6 +142,8 @@ export interface SessionData {
   awaitingRecipeChoice?: boolean;
   /** Custom was reached from the bake-time question: its bake-time step asks only that question, and a clash is asked once, when the recipe is created. */
   customBakeQuestion?: boolean;
+  /** Bake again of a Customized bake, under way (round 117: left half-way, its draft came back as a Simple bake). */
+  quickRebake?: boolean;
   pizzaParty?: { qtys: Record<string, number>; bakedQtys?: Record<string, number>; shopTicks?: Record<string, boolean>; shopTickAmounts?: Record<string, number>; prepTicks?: string[] } | null;
   bakedDone?: boolean;
   /** Round 94: a draft (no recipe yet) the baker hid from home in My bakes; "Show on Home" clears it. */

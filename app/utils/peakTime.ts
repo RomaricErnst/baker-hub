@@ -2,7 +2,7 @@
 // strip in Your plan and any feed row read the same peak (the peak-model invariant: the one value the solver
 // scores) through these helpers, on the plan's 15-minute grid, so they can never disagree ("5:42pm" on the
 // card beside "5:45pm" on the chart). The underlying peak is never changed, only how it is written.
-import { formatPlanClock, formatBakeDateTime, roundToQuarter } from './units';
+import { enDateTag, formatPlanClock, formatBakeDateTime, roundToQuarter } from './units';
 
 const HOUR = 3600000;
 
@@ -57,8 +57,11 @@ export function readyLabel(hours: { from: Date; to: Date }, fr: boolean): string
 
 /** A card note with the peak written from the event's peak, so a note saved before the shared format
  * ("Peak around 5:42pm" in a stored bake) reads like the strip ("around 5:45pm"). Other notes pass. */
-export function peakNote(event: { cardNote?: string; bellPeakTime?: Date }, fr: boolean): string | undefined {
+export function peakNote(event: { time?: Date; cardNote?: string; bellPeakTime?: Date }, fr: boolean): string | undefined {
   const note = event.cardNote;
   if (!note || !event.bellPeakTime || !Number.isFinite(+event.bellPeakTime)) return note;
-  return note.replace(fr ? /\bvers \d{1,2}h\d{2}/ : /\baround \d{1,2}:\d{2}(am|pm)/, peakAround(event.bellPeakTime, fr));
+  // Round 117 (W3): a feed that peaks on another day says the day ("Final feed 8:45pm · Peak around 8:00pm" read as before it).
+  const peak = event.bellPeakTime, day = event.time && event.time.toDateString() !== peak.toDateString()
+    ? `${peak.toLocaleDateString(fr ? 'fr-FR' : enDateTag(), { weekday: 'short' })} ` : '';
+  return note.replace(fr ? /\bvers \d{1,2}h\d{2}/ : /\baround \d{1,2}:\d{2}(am|pm)/, `${fr ? 'vers' : 'around'} ${day}${peakClock(peak, fr)}`);
 }

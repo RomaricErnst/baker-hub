@@ -39,17 +39,17 @@ test('the plan is as the prototypes drew it (fixture check)',()=>{
 
 test('spells: where the dough is, with its length in words (EN and FR)',()=>{
  const {model}=lineFor(plan());
- assert.deepEqual(model.spells.map(s=>s.label),['Room temp · 3 h','Fridge · 18 h 30','Out of the fridge · 4 h','Oven · 1 h']);
+ assert.deepEqual(model.spells.map(s=>s.label),['Room temp · 3 h','Fridge · 19 h','Out of the fridge · 4 h','Oven · 1 h']);
  const fr=lineFor(plan(),{locale:'fr'}).model;
- assert.deepEqual(fr.spells.map(s=>s.label),['Ambiante · 3 h','Frigo · 18 h 30','Hors du frigo · 4 h','Four · 1 h']);
+ assert.deepEqual(fr.spells.map(s=>s.label),['Ambiante · 3 h','Frigo · 19 h','Hors du frigo · 4 h','Four · 1 h']);
  // Each spell's words are written once, in its first part, in readable type (never a count).
  const labels=model.gaps.concat([model.tail]).flatMap(g=>g?g.parts.map(p=>p.spellLabel).filter(Boolean):[]);
- assert.deepEqual(labels,['Room temp · 3 h','Fridge · 18 h 30','Out of the fridge · 4 h','Oven · 1 h']);
+ assert.deepEqual(labels,['Room temp · 3 h','Fridge · 19 h','Out of the fridge · 4 h','Oven · 1 h']);
 });
 
 test('the summary leads: EN and FR',()=>{
- assert.equal(lineFor(plan()).model.summary,'Fri 6:00pm to Sat 7:30pm: 3 h at room temperature, 18 h 30 in the fridge, 4 h out, then the bake. No steps in your busy times.');
- assert.equal(lineFor(plan(),{locale:'fr'}).model.summary,'Du ven. 18h00 au sam. 19h30 : 3 h à température ambiante, 18 h 30 au frigo, 4 h hors du frigo, puis la cuisson. Aucune étape pendant vos indisponibilités.');
+ assert.equal(lineFor(plan()).model.summary,'Fri 6:00pm to Sat 7:30pm: 3 h at room temperature, 19 h in the fridge, 4 h out, then the bake. No steps in your busy times.');
+ assert.equal(lineFor(plan(),{locale:'fr'}).model.summary,'Du ven. 18h00 au sam. 19h30 : 3 h à température ambiante, 19 h au frigo, 4 h hors du frigo, puis la cuisson. Aucune étape pendant vos indisponibilités.');
  // No busy times: no sentence about them.
  assert.doesNotMatch(lineFor(plan([]),{blocks:[]}).model.summary,/busy/);
 });
@@ -174,7 +174,7 @@ test('render: the rows are the list, the rail is aria-hidden, no summary sentenc
  // The gaps with words are read (their rail is hidden); a gap without words stays hidden.
  assert.ok((html.match(/<li data-line-gap/g)||[]).length>0);
  assert.match(html,/<li data-line-gap[^>]*><div[^>]*><span aria-hidden="true"/);
- assert.match(html,/data-line-spell-label="true"[^>]*>Fridge · 18 h 30</);
+ assert.match(html,/data-line-spell-label="true"[^>]*>Fridge · 19 h</);
  assert.match(html,/Asleep 11pm–7am<span data-line-busy-note="true"> · nothing to do until 3:30pm/);
  assert.doesNotMatch(html,/#?(?:red|C4522A|ff0000)|⚠|Work/i);
  // Every gutter and gap is aria-hidden.
