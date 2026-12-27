@@ -56,6 +56,9 @@ export interface ClockStep {
   asks?: 'poolish' | 'biga' | 'feed';
   /** Round 77 (B): Start Dough, the step that depends on them. */
   mix?: boolean;
+  /** Round 118 (4): how late the mix may be before it is asked about: its own length plus 15 minutes (`onTimeMs`, R6).
+   *  Absent in snapshots saved before: 15 minutes. */
+  askAfterMs?: number;
   /** Round 112 (C4): done by answering the late question ("Did you mix the dough?", more than 15 minutes after its time),
    *  not by ticking along: it never makes the baker a ticking one (no "Done?" holds). */
   answer?: boolean;
@@ -201,9 +204,12 @@ export function mixClosesAt(actions: readonly { id: string; at: Date | number }[
 
 /** Round 112 (C2, C3): the one open question about a dough never recorded, for Home's card, the bar and the Recipe's
  *  status card. A poolish or biga never recorded is asked about first (the earlier fact); once it is answered, the mix. */
-export function openMixQuestion(steps: readonly ClockStep[], now: number, o: { closesAt?: number | null; prefRecorded?: boolean }): { step: ClockStep; ask: 'mix' | 'poolish' | 'biga' } | null {
+export function openMixQuestion(steps: readonly ClockStep[], now: number, o: { closesAt?: number | null; prefRecorded?: boolean }): { step: ClockStep; ask: 'mix' | 'poolish' | 'biga'; due: boolean } | null {
   const mix = missedMixStep(steps, now, undefined, [], o.closesAt ?? null);
   if (!mix) return null;
+  // Round 118 (4): held on the mix from 15 minutes in (no later step is Now for a dough not mixed, round 110); ASKED only
+  // once the mix's own time and 15 minutes have passed (Home asked "Did you mix the dough?" during the 30-minute rest).
+  if (now - mix.at <= (mix.askAfterMs ?? 0)) return { step: mix, ask: 'mix', due: false };
   const pref = o.prefRecorded ? undefined : steps.find(s => (s.asks === 'poolish' || s.asks === 'biga') && !s.done && s.at < mix.at);
-  return pref ? { step: pref, ask: pref.asks as 'poolish' | 'biga' } : { step: mix, ask: 'mix' };
+  return pref ? { step: pref, ask: pref.asks as 'poolish' | 'biga', due: true } : { step: mix, ask: 'mix', due: true };
 }

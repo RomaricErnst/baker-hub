@@ -166,7 +166,7 @@ test('2.2 the clock stays on an unmixed dough while Home asks; the bar reads the
 test('2.3 the mix of a poolish or biga dough asks once about a preferment never recorded',()=>{
  assert.match(guide,/prefAsk: mixing && onMixComplete && onPreparationComplete && onNotYet && \(prefermentType === 'poolish' \|\| prefermentType === 'biga'\) && !preparationMade && !prefStarted && !mixingMade/);
  assert.match(guide,/yes: \(\) => onPreparationComplete\(true\), notYet: \(\) => onNotYet\(\{ kind: 'preferment' \}\)/);
- assert.match(guide,/clockNow\(\) - at > askAfterMs && !prefAsk;/); // the mix's own question waits for the answer
+ assert.match(guide,/clockNow\(\) - at > lateAfterMs && !prefAsk;/); // the mix's own question waits for the answer
  assert.equal(G.missedStepQuestion('poolish',true),'Avez-vous préparé le poolish\u00a0?');
 });
 
