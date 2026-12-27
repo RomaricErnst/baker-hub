@@ -17,7 +17,7 @@ test('0: a home row always names its quantity; at 320 px the weekday goes first,
   // Round 77 (C): same name, time and quantity add their order.
   // Round 94 (owner design): the card's second line is the name and the quantity; the name shortens, the quantity stays whole.
   // Round 114: the name line may wrap instead of shortening; the quantity is always in it.
-  a.match(page,/data-home-name className="bh-home-name">\{\[pp\.name, pp\.tail\]/);
+  a.match(page,/data-home-name className="bh-home-name">\{\[pp\.name, pp\.tail\.replace\(/); // its count and its word stay together ("4 pizzas")
   // The last form shortens the name inline in a measured room (not flex: its text stays one phrase), the count whole after it.
   // Round 94: the time moved to the card's first line; the second keeps the count and order whole (\`parts\`).
   a.match(page,/tail: \[count, twin\]\.filter\(Boolean\)\.join\(' · '\)/);

@@ -91,7 +91,7 @@ for(const lang of ['en','fr']){
   await expect(navBar).toContainText(L('since 10:45pm','depuis 22h45'),{timeout:15000});
   await expect(navBar).not.toContainText(L('10:35pm','22h35'));
   // Refrigeration recorded: tomorrow is next.
-  await nextIs(page,expect,L('Take the dough out of the fridge','Sortir les pâtons'),L('Fri 5:15pm','ven. 17h15'));
+  await nextIs(page,expect,L('Dough out','Sortir les pâtons')/* round 114: the bar's short name */,L('Fri 5:15pm','ven. 17h15'));
   const after=await ticks(page);
   expect(after).not.toBe(before);
   // One step id stored for the fridge, none for the shaping (ids as before, no page id).

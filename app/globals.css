@@ -912,7 +912,7 @@ details.bh-fold > summary:focus-visible { outline: 2px solid var(--terra); outli
 .bh-home-links { display:flex; flex-direction:column; align-items:flex-start; }
 .bh-home-links .bh-act { max-width:100%; }
 .bh-home-link-words { min-width:0; overflow:hidden; text-overflow:ellipsis; }
-@media (max-width:360px) { .bh-home-time { font-size:34px; } .bh-home-question { font-size:24px; } .bh-home-line { font-size:17px; } }
+@media (max-width:360px) { .bh-bake-row > button:first-child { gap:10px; } .bh-bake-row img { width:48px; height:48px; flex-basis:48px; } .bh-home-time { font-size:34px; } .bh-home-question { font-size:24px; } .bh-home-line { font-size:17px; } }
 
 /* ── Round 114: the look ──────────────────────
    Photos lead, titles are large, amounts are the biggest thing on a cooking page, lists have rules instead of boxes. */

@@ -4310,7 +4310,7 @@ export default function Home() {
             {dish && <img src={dish} alt="" width={60} height={60} loading="lazy" decoding="async"/>}
             <span className="bh-bake-row-text"><span data-row-name className="bh-bake-row-name">{[n.name, n.twin].filter(Boolean).join(' · ')}</span>
               <span className="bh-bake-row-facts">{rowFacts(row)}</span>
-              <span data-row-lead className="bh-bake-row-step" data-due={due(row) || undefined}>{row.ask || row.cooling ? lead(row, true) : `${word(row)}${stepOf(row)} ${whenOf(row.at)}`}</span></span>
+              <span data-row-lead className="bh-bake-row-step" data-due={due(row) || undefined}>{row.ask || row.cooling ? lead(row, true) : `${word(row)}${barStepTitle(stepOf(row))} ${whenOf(row.at)}`}</span></span>
           </button>
           {more(row.entry)}
         </div>; })}
