@@ -15,7 +15,7 @@ import { useTranslations, useLocale } from 'next-intl';
 import { computePreMixStretchFactor, computeStarterPeakMs, mixNearPeak, planIntermediateFeeds, preMixRiseH, restStretchFactor, type FirstFeedTakeOut } from '../utils/starterPeak';
 import { peakAround, peakNote } from '../utils/peakTime';
 import { starterStepShownTime, inventedStarterHistory, withStarterTakeOut, mixSharesJarFeed, type JarFeed } from '../utils/sharedStarter';
-import { withUsualShaping, coolBulkStretch, COOL_BULK_FROM_C, OVERNIGHT_SHAPED_COLD_MAX_H, overnightStarterPcts, type AvailabilityBlock, type EnteredYeastTiming, type PlanLadder, type PlanShape, type ScheduleResult, enteredYeastTiming, starterBulkFactor as starterBulkFactorFor, raisedStarterPcts, fridgeTimeTiming, fridgeTimeOffered, hoursLabel, requiredPrefWarmupH, requiredPrefCooldownH, findScheduleRepair, buildSchedule, REQUIRED_COLD_MIN_HOURS, fermentationBudget, sourdoughBulkH, sameDayLevainWindowH, bakeFromFridgeOption, shortWarmupOption, BAKE_FROM_FRIDGE_STYLES, fridgeSpellCount } from '../utils';
+import { withUsualShaping, coolBulkStretch, referenceStarterPct, COOL_BULK_FROM_C, OVERNIGHT_SHAPED_COLD_MAX_H, overnightStarterPcts, type AvailabilityBlock, type EnteredYeastTiming, type PlanLadder, type PlanShape, type ScheduleResult, enteredYeastTiming, starterBulkFactor as starterBulkFactorFor, raisedStarterPcts, fridgeTimeTiming, fridgeTimeOffered, hoursLabel, requiredPrefWarmupH, requiredPrefCooldownH, findScheduleRepair, buildSchedule, REQUIRED_COLD_MIN_HOURS, fermentationBudget, sourdoughBulkH, sameDayLevainWindowH, bakeFromFridgeOption, shortWarmupOption, BAKE_FROM_FRIDGE_STYLES, fridgeSpellCount } from '../utils';
 import { formatCountdown, formatDuration } from '../utils/duration';
 import { earliestQuarterStart, quarterStartNoEarlier, dayClock } from '../utils/startNotice';
 import { getPrefOptH, getPrefPeakH_RT, getStarterTroughH, getStarterFridgeWarmupH } from './FermentChart';
@@ -2484,6 +2484,7 @@ function FermentedSchedulePicker({ longBulk = false, onLongBulkChange, onPlanSea
   const bulkShareFloorRef = useRef<number | null>(null);
   // Round 120: the search takes only a rise that spans the night (overnightRise), for the plan with less levain.
   const overnightRiseRef = useRef(false);
+  const overnightRiseOn = () => overnightRiseRef.current || probeBulkFactorRef.current === null && longBulk && autoStarterPct != null && autoStarterPct < referenceStarterPct(kitchenTemp);
   // Round 53: the same-day room plan of a levain dough in a hot kitchen (sameDayLevainWindowH), searched only in the
   // requested bake's last pass and the suggestions' last lever (sameDayRef). A plan already at a mix that close to the
   // bake (a pinned or displayed mix within the same-day window) is judged on that window: cold plans start ≥ 10 h ahead.
@@ -5140,7 +5141,8 @@ function FermentedSchedulePicker({ longBulk = false, onLongBulkChange, onPlanSea
     const bakeMs    = et.getTime();
     const nowMs0    = Date.now();
     const windowHBF = (bakeMs - nowMs0) / 3600000;
-    const minFermH  = (_sameDayW ? localSweetTo : Math.max(1, (localSfDef.minTotalFermH ?? 4) + starterBulkDeltaH)) + 1.0;
+    // Round 120: the rise overnight is judged on its own steps (overnightRise); its extra hours are inside the usual total.
+    const minFermH  = (_sameDayW ? localSweetTo : Math.max(1, (localSfDef.minTotalFermH ?? 4) + (overnightRiseOn() ? 0 : starterBulkDeltaH))) + 1.0;
 
     // Compute starter peak params early — needed for suggestion if window too short
     const peakH   = getPrefPeakH_RT('sourdough', kitchenTemp, styleKey ?? 'neapolitan');
@@ -8112,7 +8114,7 @@ function FermentedSchedulePicker({ longBulk = false, onLongBulkChange, onPlanSea
           revivalRetryRef.current=true;
           try{c=yield* searchStarterCandidateG(pins,candidateBlocks,preserveStorage,bake,true,true);}finally{revivalRetryRef.current=false;}
         }
-        return c?.valid&&c.probe.result&&c.validation.schedule&&(c.probe.result.recommendedNextFeedRatio??mainRatio)===mainRatio&&measure(c).every((n,i)=>n<=was[i])?c:null;
+        return c?.valid&&c.probe.result&&c.validation.schedule&&(!found||(c.probe.result.recommendedNextFeedRatio??mainRatio)===mainRatio)&&measure(c).every((n,i)=>n<=was[i])?c:null;
       }finally{probeBulkFactorRef.current=before;bulkShareFloorRef.current=null;probeRatioRef.current=beforeRatio;}
     };
     const base=baseBulkFactor(),long=base*bulkStretch;
