@@ -33,3 +33,31 @@ test('Bake again leaves "Just this bake" with the bake it was for',async({page})
  const labels=await page.evaluate(()=>(JSON.parse(localStorage.getItem('bh_session_v1')||'{}').blocks??[]).map(b=>b.label));
  expect(labels).toContain('Work');expect(labels).not.toContain('Yoga');
 });
+for(const lang of ['en','fr']){const fr=lang==='fr',step=()=>'section[data-direct-step]:visible';
+ test(`${lang}: the mix forgotten: nothing is asked about balls that do not exist`,async({page})=>{
+  await open(page,lang,'2026-12-25T09:00',()=>{});await page.evaluate(()=>{});
+  await page.locator('[data-home-primary]').first().tap();await expect(page.locator(step()).first()).toBeVisible();await page.waitForTimeout(1500);
+  await expect(page.locator('[data-missed-fridge], [data-late-balls]')).toHaveCount(0);
+ });
+ test(`${lang}: shaped, the bar's button is the fridge minutes later; the take-out forgotten: the bake that fits is offered and taken`,async({page})=>{
+  test.setTimeout(150000);
+  // Mixed on time.
+  await open(page,lang,'2026-12-24T18:16',()=>{});
+  await page.locator('[data-home-primary]').first().tap();
+  await require('./answer-mix.cjs').answerMixOnStep(page,8000);
+  await page.waitForTimeout(1200);
+  // Shaping, on time: its "done", then the fridge's in the same place.
+  await page.clock.setSystemTime(new Date(SG('2026-12-24T20:01')));await page.reload();
+  await page.locator('section[data-direct-step]:visible [data-all-steps]').first().tap();
+  await page.locator('[data-all-steps-sheet] [data-sheet-row]').filter({hasText:fr?/Façonner|Diviser/:/Shape|Divide/}).first().tap();await page.waitForTimeout(900);
+  const done=page.locator('[data-done-place="done"]:visible').first();
+  await done.tap();await expect(done).toContainText(fr?/frigo/i:/fridge/i);await done.tap();await page.waitForTimeout(800);
+  // Friday 7:20pm: the take-out (5:15pm) was missed.
+  await page.clock.setSystemTime(new Date(SG('2026-12-25T19:20')));await page.reload();
+  await page.locator('[data-balls-not-out]:visible').tap();
+  const later=page.locator('[data-balls-bake-later]:visible');await expect(later).toHaveText(fr?/^Cuire à 20h\d\d$/:/^Bake at 8:\d\dpm$/);
+  const t=(await later.innerText()).match(/\d+[:h]\d\d/)[0];await later.tap();
+  await expect(page.locator('[data-late-balls]')).toHaveCount(0);
+  await expect.poll(()=>page.evaluate(()=>new Date(JSON.parse(localStorage.getItem('bh_session_v1')).eatTime).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit',timeZone:'Asia/Singapore'}))).toBe('20:'+t.slice(-2));
+ });
+}

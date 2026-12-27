@@ -69,6 +69,8 @@ import { formatClock, roundToQuarter, usReader, ukReader, fahrenheitFirst, ukOve
 interface BakeGuideProps extends WaterSettingsProps, CompletionActions {
   /** Round 61 (item 4): every Baking & serving step done, the button opens this bake's rating sheet. */
   onRate?: () => void;
+  /** Round 118: a bake moved after the mix, from a missed take-out (page.tsx moveBakeAfterMix). */
+  onMoveBake?: (bake: Date) => boolean;
   /** Round 46 (B): what Your plan's line reads besides the steps: the busy times and the preferment. */
   lineBlocks?: { from: Date; to: Date; label?: string }[];
   linePreferment?: { at: Date; name: string } | null;
@@ -1424,7 +1426,7 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
   afterSteps, onBackToRecipe, backSection, onOverviewChange, onNavigateToPizzaParty, pizzaActionLabel, pizzasChosen, onNavigateToFillings, fillingsActionLabel, onPrepareFillings, recipe, simpleMode, addSeeds,
   leftOut, shapingNote = null, strip, bakeName, headNote, otherBakeDue = null, toppingsRow, phase, active = true, onClockStep, onNavigateToCooking, onStepCount, maestroFacts, onNavigateToPreparation, progressTarget, pizzaDiameterCm, trayCm, onStarterCheck,
   progressScope, previousNote, planUnaccepted = false, mixStarted = false, prefStarted = false, lateAnswering = false, mixDoneAt, prefDoneAt, mixDoneStated, prefDoneStated, bakeEnd, onMixTimeChange, onPrefTimeChange,
-  lineBlocks, linePreferment, onRate, sheetSummary, prepRangeText,
+  lineBlocks, linePreferment, onRate, onMoveBake, sheetSummary, prepRangeText,
 }: BakeGuideProps) {
   const u = units ?? 'metric';
   const l = locale === 'fr' ? 'fr' : 'en';
@@ -2563,9 +2565,11 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
   /** Round 117 (F4): cold balls whose take-out was never ticked, its time passed by more than 15 minutes, the bake ahead:
    *  asked once above the step on screen, as the late mix is. Never a gate; a later tick, or the bake's time, ends it. */
   const [ballsNotOut, setBallsNotOut] = useState(false);
+  /** Round 118 (Lucas): nothing about the balls or the fridge is asked while the mix itself is not recorded. */
+  const mixUnrecorded = () => clockSteps().some(st => st.mix && !st.done && !st.started);
   const lateBalls = (() => {
     const out = !isBread && isTwoPhase && schedule.coldRetard2End ? +schedule.coldRetard2End : null, time = out ? ballTimeOut(styleKey, kitchenTemp, isSourdough) : null;
-    if (!out || !time || guidePreview || Date.now() - out <= RECORDED_ON_PLAN_MS || Date.now() >= +schedule.bakeStart) return null;
+    if (!out || !time || guidePreview || mixUnrecorded() || Date.now() - out <= RECORDED_ON_PLAN_MS || Date.now() >= +schedule.bakeStart) return null;
     const steps = clockSteps(), step = steps.find(st => st.phase === 'preparation' && Math.abs(st.at - out) <= 60000 && !isFridgeIn(titleOfStep(st.step)));
     return !step || step.done || steps.some(st => st.done && st.at > step.at) ? null : { step: step.step, at: step.at, minH: time.minH };
   })();
@@ -2574,15 +2578,18 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
     const fr = l === 'fr', yes = () => { const next = new Set(doneSteps); next.add(lateBalls.step); setDoneSteps(next); saveProgress(next);
       const map = { ...tickedAt, [String(lateBalls.at)]: Date.now(), [ballsRestKey(lateBalls.at)]: 0 }; setTickedAt(map); try { localStorage.setItem(progressKey + ':at', JSON.stringify(map)); } catch {} };
     // Not yet: the balls' own shortest time out (utils.ts `ballTimeOut`, soft enough to stretch), from now.
+    // Round 118: past the planned bake, the answer offers the bake that fits (it said "from 8:45pm" under an 8:00pm bake).
+    const ready = Math.ceil((Date.now() + lateBalls.minH * 3600000) / 900000) * 900000, at = formatPlanClock(new Date(ready), _fmtLocale), later = ready > +schedule.bakeStart;
     return <div className="bh-start-status" data-late-balls={ballsNotOut ? 'no' : 'ask'} role="status">{ballsNotOut
-      ? <p style={{ margin: 0 }}>{(at => fr ? `Sortez les pâtons maintenant\u00a0: ils s’étaleront bien à partir de ${at}.` : `Take the balls out now: they will stretch well from ${at}.`)(formatPlanClock(new Date(Math.ceil((Date.now() + lateBalls.minH * 3600000) / 900000) * 900000), _fmtLocale))}</p>
+      ? <><p style={{ margin: 0 }}>{fr ? `Sortez les pâtons maintenant\u00a0: ils s’étaleront bien à partir de ${at}${later ? `, après votre cuisson de ${formatPlanClock(new Date(+schedule.bakeStart), _fmtLocale)}` : ''}.` : `Take the balls out now: they will stretch well from ${at}${later ? `, after your ${formatPlanClock(new Date(+schedule.bakeStart), _fmtLocale)} bake` : ''}.`}</p>
+        {later && onMoveBake && <button type="button" className="bh-start-link" data-balls-bake-later onClick={() => { yes(); if (onMoveBake(new Date(ready))) setBallsNotOut(false); }}>{fr ? `Cuire à ${at}` : `Bake at ${at}`}</button>}</>
       : <p style={{ margin: 0, display: 'flex', alignItems: 'center', columnGap: 16 }}><span>{fr ? 'Pâtons sortis\u00a0?' : 'Balls out of the fridge?'}</span><button type="button" className="bh-start-link" data-balls-out onClick={yes}>{fr ? 'Oui' : 'Yes'}</button><button type="button" className="bh-start-link" data-balls-not-out onClick={() => setBallsNotOut(true)}>{fr ? 'Pas encore' : 'Not yet'}</button></p>}</div>;
   };
   /** Round 118 (2): a fridge step a ticking baker never ticked, two hours after it (the bar has moved on to the next step):
    *  asked once, above the step on screen, until answered, a later tick or the oven. Never a gate. */
   const [notChilled, setNotChilled] = useState(false);
   const missedFridge = (() => {
-    if (!leftOut || guidePreview || Date.now() >= +schedule.bakeStart) return null;
+    if (!leftOut || guidePreview || mixUnrecorded() || Date.now() >= +schedule.bakeStart) return null;
     const steps = clockSteps(), now = Date.now();
     if (!steps.some(st => st.done)) return null;
     const spells = [{ spell: 1 as const, from: schedule.coldRetard1Start }, { spell: 2 as const, from: schedule.coldRetard2Start }];
@@ -2633,12 +2640,14 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
     const open = acts.find(a => !a.done), last = acts.filter(a => a.done).at(-1);
     if (last) out.set(last.n, { place: 'undo', host: undoHost, now: false });
     if (open) {
-      const due = !open.at || dueNowAt(open.at, open.exact);
+      // Round 118 (Lucas): shaped, the balls go to the fridge minutes later: that is the bar's button, not Saturday's step.
+      const follows = !!last && phase === 'preparation' && open.at - now <= 20 * 60000 && acts.indexOf(open) === acts.indexOf(last) + 1;
+      const due = !open.at || follows || dueNowAt(open.at, open.exact);
       // The oven's steps follow the oven, not the clock: they are always ticked in the bar.
       const before = reached;
       // Never for a step far ahead: only one the baker may have reached early.
       const near = !open.at || open.at - now <= EARLY_REACH_MS;
-      if (due || phase === 'cooking' && before && near) out.set(open.n, { place: 'done', host: doneHost, now: open.at === 0 || readStep === directDue && duePageNow || phase === 'cooking' && due });
+      if (due || phase === 'cooking' && before && near) out.set(open.n, { place: 'done', host: doneHost, now: open.at === 0 || follows || readStep === directDue && duePageNow || phase === 'cooking' && due });
       else if (before && near) out.set(open.n, { place: 'early' });
     }
     // A page of several actions (shape, then the fridge): each of the others keeps its own quiet line, so a later one can be

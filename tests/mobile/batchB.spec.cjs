@@ -242,7 +242,7 @@ for(const lang of ['en','fr']){
   await shot(page,`104-move-before-${lang}`);
   await editor.locator('input[type="datetime-local"]').fill('2026-12-18T20:15');
   await expect(line).toHaveAttribute('data-remaining-line','change');
-  await expect(line).toHaveText(L('Bake at 8:15pm: 45 min more out of the fridge, good to stretch until 8:30pm, last pizza around 9:15pm.','Cuisson à 20h15 : 45 min de plus hors du frigo, bons à étaler jusqu’à 20h30, dernière pizza vers 21h15.')); // round 117 (F3): the balls' limit, read at the last pizza
+  await expect(line).toHaveText(L('Bake at 8:15pm: 45 min more out of the fridge, good to stretch until 8:30pm, last pizza around 9:15pm; put the last ones back in the fridge meanwhile.','Cuisson à 20h15 : 45 min de plus hors du frigo, bons à étaler jusqu’à 20h30, dernière pizza vers 21h15 ; remettez les derniers au frigo en attendant.')); // round 117 (F3): the balls' limit, read at the last pizza
   await noOverflow(page);
   await shot(page,`104-move-line-${lang}`);
   await editor.locator('[data-remaining-apply]').tap();
