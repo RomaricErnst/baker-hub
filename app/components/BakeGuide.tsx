@@ -2663,7 +2663,7 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
     const span = acts.length ? (Math.max(...acts.map(n => Number(stepRefs.current[n]?.dataset.guideEnd) || timeOfStep(n))) - timeOfStep(acts[0])) / 3600000 : 0;
     const isAction = acts.includes(s);
     return { status, onAllSteps, after: adding && s === mixAdd?.step ? addControl() : after, ...look, before: readyBefore(s), footer: pageFooter, chips: s === last,
-      head: s === readSteps[0] ? adding ?? { title: pageTitleOf(readStep), time: acts.length ? new Date(timeOfStep(acts[0])) : undefined, duration: span > 0 ? span : null } : false,
+      head: s === readSteps[0] ? adding ?? { title: pageTitleOf(readStep), time: acts.length ? new Date(rowTime(acts[0]) ?? timeOfStep(acts[0])) : undefined, exact: rowTime(acts[0]) !== null || undefined, duration: span > 0 ? span : null } : false,
       part: isAction ? 'action' : 'wait', saidHeading: s !== readSteps[0] ? t('sectionTitles.whatToDo') : undefined,
       // Named controls only where the page holds several actions (a mix with the rise's set-up keeps "Step done"). The time
       // is the recorded one: a tap within 15 minutes is the plan's time (owner's rule), a tap further off its own clock.

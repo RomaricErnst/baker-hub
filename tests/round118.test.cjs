@@ -42,8 +42,8 @@ test('1: balls shaped late: the recorded times, the true fridge, a later take-ou
   a.ok(+r.plan.coldRetard2End>exit);
   a.notEqual(+run(half,t=>t===+r.plan.coldRetard2End).plan.coldRetard2End,+r.plan.coldRetard2End);
   // Early: more warm-up, never past the balls' own limit.
-  const early=run({[shape]:shape-75*MIN,[cold]:cold-75*MIN});
-  a.ok(+early.plan.coldRetard2End<exit&&+early.plan.coldRetard2End>=+plan.bakeStart-out.maxH*H);a.match(L.shapingNoteLine(early.note,false,true),/^Façonnage en avance\u00a0: sortez les pâtons à /);
+  const early=run({[cold]:cold-60*MIN});
+  a.ok(+early.plan.coldRetard2End<exit&&+early.plan.coldRetard2End>=+plan.bakeStart-out.maxH*H);a.match(L.shapingNoteLine(early.note,false,true),/^Mise au frigo en avance\u00a0: sortez les pâtons à /);
   // Ticked after the planned take-out: it says nothing about when it was done.
   a.equal(L.shapingFacts(plan,{[shape]:exit+H}),null);
 });

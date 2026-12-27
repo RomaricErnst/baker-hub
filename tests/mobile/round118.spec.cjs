@@ -1,0 +1,67 @@
+// @ts-check
+const {test,expect}=require('../../.ci-tools/node_modules/@playwright/test');
+const fs=require('node:fs'),path=require('node:path');
+
+// 27 Dec 2026, round 118 (CLAUDE.md): (1) balls shaped 1 h 45 late: every screen has the recorded time and the true fridge, and
+// the take-out moves towards the readiness band; "It was on time" gives the plan back. (4) Home asks about the mix after its
+// own length and 15 minutes; its step answers from 15 minutes in. Six Neapolitan pizzas at 21 °C. EN/FR; the suite's widths.
+test.use({serviceWorkers:'block',actionTimeout:20000,timezoneId:'Europe/Brussels'});
+const P=JSON.parse(fs.readFileSync(path.join(__dirname,'fixtures','r117-forgotten-poolish.json'),'utf8'));
+const SHOTS=process.env.R118_SHOTS;
+const shot=async(page,name)=>{if(SHOTS)await page.screenshot({path:path.join(SHOTS,`${name}-${page.viewportSize().width}.png`)});};
+const noOverflow=async page=>expect(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth)).toBe(true);
+const T=t=>new Date(`2027-01-15T${t}:00+01:00`);
+async function open(page,store,at,fr){
+ await page.clock.install({time:T(at)});
+ await page.route('http://127.0.0.1:54321/**',r=>r.fulfill({status:401,contentType:'application/json',body:'{}'}));
+ await page.addInitScript(([s])=>{if(location.protocol==='about:'||sessionStorage.getItem('r118'))return;sessionStorage.setItem('r118','1');localStorage.clear();for(const [k,v] of Object.entries(s))localStorage.setItem(k,v);},[store]);
+ await page.goto(fr?'/fr':'/');
+}
+const again=async(page,at,fr)=>{await page.goto('about:blank');await page.clock.setSystemTime(T(at));await page.goto(fr?'/fr':'/');};
+async function enter(page){
+ const card=page.locator('button:visible').filter({hasText:/Neapolitan|Napolitaine/}).first(),trigger=page.locator('.bh-bake-navigator-trigger:visible').first();
+ await expect(card.or(trigger).first()).toBeVisible();if(!await trigger.isVisible())await card.tap();await expect(trigger).toBeVisible();
+}
+
+for(const fr of [false,true]){const L=(en,f)=>fr?f:en,lang=L('en','fr');test.describe(lang,()=>{
+ test.use({locale:L('en-GB','fr-FR')});
+
+ test('1: balls shaped late: the recorded times everywhere, a later take-out, and a way back',async({page})=>{
+  await open(page,P.mixed18,'22:15',fr);await enter(page);
+  await page.locator('.bh-step-done:visible').last().tap();
+  const note=page.locator('[data-shaping-note]:visible');
+  await expect(note.locator('p')).toHaveText(L('Shaped late: take the balls out at 6:45pm instead of 5:45pm; they will have risen more than planned.','Façonnage tardif\u00a0: sortez les pâtons à 18h45 au lieu de 17h45\u00a0; ils auront plus levé que prévu.'));
+  await again(page,'22:30',fr);await enter(page);
+  await page.locator('.bh-step-done:visible').last().tap();
+  await noOverflow(page);await shot(page,`1-late-shaping-${lang}`);
+  const rows=async()=>{await page.getByRole('button',{name:L(/All steps/,/Toutes les étapes/)}).last().tap();const sheet=page.getByRole('dialog');await expect(sheet).toBeVisible();return sheet;};
+  let sheet=await rows();
+  await expect(sheet).toContainText(L(/10:15pm\s*Shape and refrigerate/,/22h15\s*Façonner et mettre au frigo/));
+  await expect(sheet).toContainText(L(/Fridge · 20 h/,/Frigo · 20 h/));
+  await expect(sheet).toContainText(L(/6:45pm\s*Take the balls out/,/18h45\s*Sortir les pâtons/));
+  await shot(page,`1-all-steps-${lang}`);
+  await page.locator('[data-sheet-close]').tap();
+  // Home, and the next day's step, follow.
+  await again(page,'22:40',fr);await enter(page);
+  await expect(page.locator('section[data-direct-step]:visible').first()).toContainText(L('6:45pm','18h45'));
+  await page.locator('[data-shaping-on-time]:visible').tap();
+  await expect(note).toHaveCount(0);
+  await expect(page.locator('section[data-direct-step]:visible').first()).toContainText(L('5:45pm','17h45'));
+  sheet=await rows();
+  await expect(sheet).toContainText(L(/8:30pm\s*Shape and refrigerate/,/20h30\s*Façonner et mettre au frigo/));
+ });
+
+ test('4: Home asks about a 45-minute mix after an hour; the step answers from 15 minutes in',async({page})=>{
+  // The poolish made at 7:00am, Start Dough 6:00pm.
+  const store={...P.mixed18};for(const k of Object.keys(store))if(/^bh_guide_(done|seen)/.test(k))delete store[k];
+  for(const k of ['bh_session_v1','bh_journal_v1']){const v=JSON.parse(store[k]),s=k==='bh_session_v1'?v:v[0].session;delete s.mixExecution;delete s.remaining;s.executionClash=false;store[k]=JSON.stringify(v);}
+  await open(page,store,'18:20',fr);await enter(page);
+  await expect(page.locator('section[data-direct-step]:visible [data-late-question], section[data-direct-step]:visible [data-late-done]').first()).toBeVisible();
+  const home=async at=>{await again(page,at,fr);const logo=page.locator('[data-logo-home]:visible').first(),card=page.locator('[data-home-primary]').first();await expect(logo.or(card).first()).toBeVisible();if(!await card.isVisible())await logo.tap();await expect(card).toBeVisible();return card;};
+  const asks=L('Did you mix the dough?','Avez-vous pétri la pâte\u00a0?');
+  let card=await home('18:20');await expect(card).toContainText(L('Start Dough','Pétrir la pâte'));await expect(card).not.toContainText(asks);await shot(page,`4-home-mixing-${lang}`);
+  // The mix's end and up to 15 minutes more: still the mix, never "Rising" or the next step.
+  card=await home('18:55');await expect(card).toContainText(L('Start Dough','Pétrir la pâte'));await expect(card).not.toContainText(asks);
+  card=await home('19:02');await expect(card).toContainText(asks);await noOverflow(page);
+ });
+});}

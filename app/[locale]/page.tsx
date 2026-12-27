@@ -4049,7 +4049,7 @@ export default function Home() {
     ? (locale === 'fr' ? 'Le jour même, sans frigo : votre cuisine chaude fait le travail.' : 'Same day, no fridge: your warm kitchen does the work.') : null;
   const shortOutFor = (forRecipe: boolean) => {
     try {
-      if (!schedule || !eatTime || !blocks.length || !schedule.wasAutoAdjusted || yeastType === 'sourdough' || !styleKey || !mixerType) return null;
+      if (!schedule || schedule.recorded || !eatTime || !blocks.length || !schedule.wasAutoAdjusted || yeastType === 'sourdough' || !styleKey || !mixerType) return null;
       const exitOf = (plan: typeof schedule) => plan?.coldRetard2End ?? (plan && plan.coldRetardHours > 0 ? plan.coldRetardEnd : null);
       const exit = exitOf(schedule);
       if (!exit) return null;
