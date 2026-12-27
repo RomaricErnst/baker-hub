@@ -2742,7 +2742,10 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
     const named = (n: number) => { const at = pageAt(n); return `${pageTitleOf(n)}${at ? `, ${foldOfPage(n) && batchTimes ? formatTime(new Date(at), l) : formatPlanTime(new Date(at), l)}` : ''}`; };
     // Left: the previous step, or on the first step the section the baker came from (‹ Recipe / ‹ Shopping, round 76;
     // Baking & serving: ‹ Preparation).
-    const back = prev ? <button type="button" className="bh-back-action" data-step-prev={String(prev)} aria-label={`${fr ? 'Étape précédente' : 'Previous step'}${colon}${named(prev)}`} onClick={() => goDirect(prev)}>
+    // The starter-and-salt moment opened early goes back to the flour and water it follows.
+    const back = addOpen && mixAdd && !mixAdd.now && pageActions(readStep).includes(mixAdd.step) ? <button type="button" className="bh-back-action" data-step-prev={String(readStep)} aria-label={`${fr ? 'Étape précédente' : 'Previous step'}${colon}${named(readStep)}`} onClick={() => goDirect(readStep)}>
+        <span aria-hidden="true" style={{ whiteSpace: 'nowrap' }}>{fr ? '‹ Précédente' : '‹ Previous step'}</span></button>
+      : prev ? <button type="button" className="bh-back-action" data-step-prev={String(prev)} aria-label={`${fr ? 'Étape précédente' : 'Previous step'}${colon}${named(prev)}`} onClick={() => goDirect(prev)}>
         <span aria-hidden="true" style={{ whiteSpace: 'nowrap' }}>{fr ? '‹ Précédente' : '‹ Previous step'}</span></button>
       : backSection ? <button type="button" className="bh-back-action" data-step-source onClick={backSection.onClick}><BackLabel text={backSection.label}/></button>
       : onBackToRecipe ? <button type="button" className="bh-back-action" data-step-source onClick={onBackToRecipe}><BackLabel text={fr ? 'Retour à la recette' : 'Back to Recipe'}/></button> : <span />;
