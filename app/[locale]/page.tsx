@@ -7238,6 +7238,7 @@ export default function Home() {
       const wait=bakeType==='pizza'&&schedule.coldRetard2End?waitingBalls({exit:+schedule.coldRetard2End,bake:+eatTime,bakeEnd:null,maxH:ballTimeOut(styleKey??'',kitchenTemp,yeastType==='sourdough')?.maxH}):null;
       const base=remaining?.base?.bake;
       if(recordedMixAt!==undefined&&verdict==='ok')return null;
+      if(shapingNote)return null; // round 118: the shaping's own line says it
       return doughAdvice({verdict:recordedMixAt===undefined||verdict==='ok'?'none':verdict,moved:base===undefined||base===+eatTime?null:+eatTime<base?'earlier':'later',ballsGoodUntil:wait?.useBy??null,bake:+eatTime},fr);
     }
     const night=blocks.some(block=>isNightBlock(block)&&busyHit({id:step.key,at:step.at},+block.from,+block.to));
