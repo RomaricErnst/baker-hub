@@ -66,7 +66,7 @@ for(const lang of ['en','fr']){
   await expect(page.locator('[data-replan-method]').filter({visible:true})).toHaveCount(0);
   await expect(rescue(page).locator('p')).toHaveCount(1);
   await expect(late).toHaveCount(0);
-  await expect(rescue(page).locator('[data-rescue-line]')).toContainText(L(/^Start the dough now.*: the bake stays on Fri 18 Dec · 7:30pm\.$/,/^Pétrissez maintenant.* : la cuisson reste le ven\. 18 déc\. · 19h30\.$/));
+  await expect(rescue(page).locator('[data-rescue-line]')).toContainText(L(/^Start the dough now.*: the bake stays on Fri 18 Dec · 7:30pm\. This plan has a fold at 10:30pm, the dough into the fridge at 11:00pm\.$/,/^Pétrissez maintenant.* : la cuisson reste le ven\. 18 déc\. · 19h30\. Ce planning a un rabat à 22h30, la pâte au frigo à 23h00\.$/)); // round 117 (F6): the night steps, before the tap
   const start=rescue(page).locator('[data-rescue-start]');
   await expect(start).toHaveText(L('Start now · dinner unchanged','Commencer · dîner inchangé'));
   const box=await start.boundingBox(),room=await rescue(page).evaluate(el=>el.getBoundingClientRect().width);
@@ -242,7 +242,7 @@ for(const lang of ['en','fr']){
   await shot(page,`104-move-before-${lang}`);
   await editor.locator('input[type="datetime-local"]').fill('2026-12-18T20:15');
   await expect(line).toHaveAttribute('data-remaining-line','change');
-  await expect(line).toHaveText(L('Bake at 8:15pm: 45 min more out of the fridge; the dough is fine.','Cuisson à 20h15 : 45 min de plus hors du frigo ; la pâte va bien.'));
+  await expect(line).toHaveText(L('Bake at 8:15pm: 45 min more out of the fridge, good to stretch until 8:30pm, last pizza around 9:15pm.','Cuisson à 20h15 : 45 min de plus hors du frigo, bons à étaler jusqu’à 20h30, dernière pizza vers 21h15.')); // round 117 (F3): the balls' limit, read at the last pizza
   await noOverflow(page);
   await shot(page,`104-move-line-${lang}`);
   await editor.locator('[data-remaining-apply]').tap();
