@@ -17,7 +17,7 @@ test('W1: a mix under way keeps the plan\'s start; Key times read the whole plan
 test('W2: Customize on a made recipe keeps the starter it was planned with; one key for Simple and Custom sourdough',()=>{
   const page=read('app/[locale]/page.tsx');
   a.match(page,/if \(recipeGenerated\) confirmSetting\('starterMature',String\(starterMature\)\);\s*else \{\s*setPlanningMode\('last_fed'\)/);
-  a.match(page,/yeastType==='sourdough'\?'levain':prefermentType,yeastType!=='sourdough'&&prefermentType!=='none'/);
+  a.match(page,/yeastType==='sourdough'\?'levain':prefermentType,yeastType==='sourdough'\?null:prefermentType!=='none'/); // round 120 (A3)
 });
 
 test('W3: a feed that peaks on another day says the day',()=>{

@@ -64,14 +64,14 @@ for(const fr of [false,true]){const L=(en,f)=>fr?f:en;test.describe(L('en','fr')
   expect([after.startTime,after.eatTime,after.lastFedTime]).toEqual([before.startTime,before.eatTime,before.lastFedTime]);
  });
 
- test('W3: Already falling, Adjust the plan: his own plan still fits, never "too late"',async({page})=>{
+ test('W3: the bake time opened while the flour and water rest: his own plan still fits, never "too late"',async({page})=>{
   test.setTimeout(90000);
   // The fixture was planned in English: its saved peak note in the page's language, as a bake planned in French has it.
   await install(page,'fed','2027-01-12T18:47:00Z',fr);
   await open(page,'fed','2027-01-12T18:47:00Z',fr);
-  await page.getByRole('button',{name:L(/^Previous step/,/^Étape précédente/)}).first().tap();
-  await page.getByRole('button',{name:L('Already falling','Retombe déjà')}).tap();
-  await page.locator('[data-starter-check-adjust]:visible').tap();
+  // Round 120 (A2): "Already falling" records a new feed now; the bake time is changed from the Recipe.
+  await nav(page,L(/^Recipe/,/^Recette/));
+  await page.locator('[data-summary-time]:visible').first().tap();
   await expect(page.locator('[data-plan-still-fits]')).toHaveText(L('Your plan still fits: starter in at 7:15pm.','Votre planning tient toujours\u00a0: levain à 19h15.'),{timeout:20000});
   await expect(page.getByText(L(/too late for/,/trop tard pour/))).toHaveCount(0);
   await expect(page.locator('[data-simple-decision]')).toHaveCount(0);
