@@ -2009,6 +2009,7 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
   const mixSplit = !enriched && recipe?.waterTemp != null && bgMainWater != null
     ? waterSplit({waterGrams:bgMainWater,targetTemp:recipe.waterTemp,kitchenTemp,fridgeTemp,source:waterSource,measuredWaterTemp,waterMethod,idealWaterTemp:recipe.thermal?.idealWaterTemp,directIceSupported:mixerType==='spiral'}) : null;
   const iceInMix = (mixSplit?.ice ?? 0) > 0;
+  const iceKept = iceInMix && mixerType !== 'stand' && mixerType !== 'spiral' ? 'melted' as const : iceInMix; // round 117: by hand it has melted by then
   const firstWater = liquidWater != null ? liquidWater - Math.min(batchReserve, liquidWater, iceInMix ? Math.floor(mixSplit!.water) : Infinity) : null;
   // Round 72 (8): batches of different water ("306 g" and "305 g") each split their own (the instruction read 268 + 38 for both).
   const batchReserveOf = (water: number) => reserveWater && recipeMixingWater > 0 ? Math.min(water, Math.round((recipe?.waterReserve ?? 0) * water / recipeMixingWater)) : 0;
@@ -2045,8 +2046,8 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
     // Round 88 (owner): the reserve is said here, where the water goes in, and only here ("Hold back 15 g; add it only if
     // the dough holds."); the Recipe gives the water's amount alone. The grams are unchanged (`keptWater`).
     return l === 'fr'
-      ? `Mélangez ${withSugar ? 'la farine, le sucre' : 'la farine'}${andWater}${rest}. ${holdBackWords(waterAmount(keptWater), true, iceInMix, stirYeast)}`
-      : `Mix ${withSugar ? 'the flour, sugar' : 'the flour'}${andWater}${rest}. ${holdBackWords(waterAmount(keptWater), false, iceInMix, stirYeast)}`;
+      ? `Mélangez ${withSugar ? 'la farine, le sucre' : 'la farine'}${andWater}${rest}. ${holdBackWords(waterAmount(keptWater), true, iceKept, stirYeast)}`
+      : `Mix ${withSugar ? 'the flour, sugar' : 'the flour'}${andWater}${rest}. ${holdBackWords(waterAmount(keptWater), false, iceKept, stirYeast)}`;
   };
   // Round 88 (owner, "the Recipe says what, Preparation says how"): the ice in this mix is one instruction, before the
   // water goes in: with a stand or spiral mixer "Add the ice with the water; it melts as it mixes.", else "Stir until the
