@@ -32,7 +32,8 @@ async function dana(page,fr,bake){
  await expect(go).toBeEnabled({timeout:30000});await go.tap();
 }
 function offGrid(text,fr){
- const re=fr?/\b(\d{1,2})h(\d{2})\b/g:/\b(\d{1,2}):(\d{2})\s?(?:am|pm)\b/gi;
+ // Round 121: "~8:35pm", when a bread can be cut, is an estimate on the 5-minute grid, as the pizzas' out time.
+ const re=fr?/(?<!vers )\b(\d{1,2})h(\d{2})\b/g:/(?<!~)\b(\d{1,2}):(\d{2})\s?(?:am|pm)\b/gi;
  return [...text.matchAll(re)].filter(m=>!['00','15','30','45'].includes(m[2])).map(m=>m[0]);
 }
 const shot=(page,name)=>page.screenshot({path:test.info().outputPath(`${name}.png`),fullPage:false});

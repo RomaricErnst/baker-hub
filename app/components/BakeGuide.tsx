@@ -2221,8 +2221,10 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
     if (clockSteps().some(st => st.done && st.at > planned) || (schedule.availabilityActions ?? []).some(a => a.id.startsWith('fold-') && doneFolds.has(a.id))) return null;
     const finish = schedule.availabilityActions?.find(a => a.id === 'mix-finish');
     const end = finish ? +(finish.end ?? finish.at) : +mixAct.at + 3600000;
-    if (Date.now() >= end) return null;
-    return { step, at, end, knead, now: at <= Date.now() + 60000, title: knead ? (l === 'fr' ? 'Pétrir' : 'Knead') : isSourdough ? (l === 'fr' ? 'Levain et sel' : 'Add starter and salt') : (l === 'fr' ? 'Levure et sel' : 'Add yeast and salt') };
+    // Round 122 (p8): the kneading is Now on its shown quarter hour, and stays the one to do until the first fold.
+    const fold = Math.min(...(schedule.availabilityActions ?? []).filter(a => a.id.startsWith('fold-')).map(a => +a.at));
+    if (Date.now() >= (knead && Number.isFinite(fold) ? Math.max(end, fold) : end)) return null;
+    return { step, at, end: knead && Number.isFinite(fold) ? Math.max(end, fold) : end, knead, now: at <= Date.now() + 60000 || knead && Math.round(at / 900000) * 900000 <= Date.now(), title: knead ? (l === 'fr' ? 'Pétrir' : 'Knead') : isSourdough ? (l === 'fr' ? 'Levain et sel' : 'Add starter and salt') : (l === 'fr' ? 'Levure et sel' : 'Add yeast and salt') };
   })();
   // Round 120 (C2): the moment opened before its time (the button after the tick, Home's or the bar's "Next"): the same page.
   const [addOpen, setAddOpen] = useState(false);

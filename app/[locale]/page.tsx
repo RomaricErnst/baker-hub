@@ -1819,7 +1819,6 @@ export default function Home() {
       const newUid = session?.user?.id ?? null;
       if (newUid && newUid !== uid) void pullAndMergeProfile(newUid).then(() => setProfilePullTick(t => t + 1));
       uid = newUid;
-      setProtocolStale(false);
     });
     return () => {
       subscription.unsubscribe(); setProfileListener(null);
@@ -2335,7 +2334,8 @@ export default function Home() {
     // the recipe follows it without a "You changed your choices" card (17 Nov retention review).
     if (changed && recipeGenerated && (justMade.current || (()=>{try{return Date.now()-confirmationAt.current<3000;}catch{return false;}})())) { generatedRecipeInputKey.current = recipeInputKey; return; }
     if (changed && recipeGenerated) {
-      setProtocolStale(generatedRecipeInputKey.current !== recipeInputKey);
+      // Round 122 (p2): a restored bake whose bake time was moved and never applied stays "changed".
+      setProtocolStale(generatedRecipeInputKey.current !== recipeInputKey || pendingBakeTime && !mixExecution && !execution);
     }
   }, [recipeInputKey, recipeGenerated]);
 
@@ -3441,7 +3441,7 @@ export default function Home() {
   // Round 101 (4): while the choices are edited and the recipe is not yet updated (the stale card), the bake's journal
   // entry and the guide's plan snapshot keep the last accepted plan: Home read the half-edited one and asked "Did you
   // mix the dough?" for a start time nobody had accepted. A starter recovery after a recorded feed is not such an edit.
-  const planUnaccepted = recipeGenerated && protocolStale && !starterRecoveryPending;
+  const planUnaccepted = recipeGenerated && (protocolStale || !!acceptedPlan?.bakeAt && !!eatTime && +eatTime !== acceptedPlan.bakeAt && !mixExecution && !execution) && !starterRecoveryPending;
   const refreshAcceptedJournal = () => planUnaccepted ? false : refreshCurrentJournalSnapshot(buildSessionPayload());
   // Keep the journal entry of the current bake in step with its progress.
   useEffect(() => {
@@ -4840,6 +4840,15 @@ export default function Home() {
   // plan: on bake day (Preparation, Baking & serving) the plan stays the one the recipe was made with ("Next: Start
   // Dough · Sun 4:00am" was the 9:00am bake never accepted). Only when the bake time is the one change.
   const keepAcceptedBakeTime=()=>{
+    // Round 122 (p2: Wednesday's mix before the feed moved for Thursday): the whole plan the recipe was made with comes back,
+    // its starter steps too: from this visit, else from the bake's own entry, which an unapplied change never touches.
+    const id=journalId??currentJournalId(),kept=lastGoodPlanRef.current??(id?getJournalEntry(id)?.session??null:null);
+    if(kept&&acceptedPlan?.bakeAt&&kept.recipeGenerated&&+new Date(kept.eatTime as unknown as number)===acceptedPlan.bakeAt&&!kept.protocolStale){
+      lastGoodPlanRef.current=null;setDecisionSheet(null);
+      applySession({...kept,activeTab});saveSession({...kept,activeTab});
+      setStarterPlanResetKey(k=>k+1);setReplanReturn(null);setPlanReplanPending(false);
+      return;
+    }
     if(!acceptedPlan?.bakeAt)return;
     setEatTime(new Date(acceptedPlan.bakeAt));setStartTime(new Date(acceptedPlan.startTime));
     if(acceptedPlan.preparationAt!==acceptedPlan.startTime)setPrefOffsetH((acceptedPlan.startTime-acceptedPlan.preparationAt)/3600000);
@@ -5352,6 +5361,9 @@ export default function Home() {
     if(!execution&&!mixExecution&&commercialMethod&&yeastType!=='sourdough'&&plannedPreparationAt<=Date.now())setReplanRequested(true);
     setBakeTimeQuestion(false);
     rememberGoodPlan();
+    // Round 122 (p8: Change times straight after Generate showed the bake time and no plan): the editor opens on the plan the
+    // recipe was made with, as it does after a reload, instead of searching for one again.
+    if(yeastType==='sourdough'&&recipeGenerated&&!protocolStale&&scheduleCandidateValid){setSessionRestored(true);setStarterPlanResetKey(k=>k+1);}
     captureEditReturn();
     openSetupStep(tab==='custom'?9:7);
   }
