@@ -2564,7 +2564,7 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
     // Not yet: the balls' own shortest time out (utils.ts `ballTimeOut`, soft enough to stretch), from now.
     return <div className="bh-start-status" data-late-balls={ballsNotOut ? 'no' : 'ask'} role="status">{ballsNotOut
       ? <p style={{ margin: 0 }}>{(at => fr ? `Sortez les pâtons maintenant\u00a0: ils s’étaleront bien à partir de ${at}.` : `Take the balls out now: they will stretch well from ${at}.`)(formatPlanClock(new Date(Math.ceil((Date.now() + lateBalls.minH * 3600000) / 900000) * 900000), _fmtLocale))}</p>
-      : <p className="bh-start-compact"><span>{fr ? 'Avez-vous sorti les pâtons\u00a0?' : 'Are the balls out of the fridge?'}</span><button type="button" className="bh-start-link" data-balls-out onClick={yes}>{fr ? 'Oui' : 'Yes'}</button><button type="button" className="bh-start-link" data-balls-not-out onClick={() => setBallsNotOut(true)}>{fr ? 'Pas encore' : 'Not yet'}</button></p>}</div>;
+      : <p style={{ margin: 0, display: 'flex', alignItems: 'center', columnGap: 16 }}><span>{fr ? 'Pâtons sortis\u00a0?' : 'Balls out of the fridge?'}</span><button type="button" className="bh-start-link" data-balls-out onClick={yes}>{fr ? 'Oui' : 'Yes'}</button><button type="button" className="bh-start-link" data-balls-not-out onClick={() => setBallsNotOut(true)}>{fr ? 'Pas encore' : 'Not yet'}</button></p>}</div>;
   };
   const [doneHost, setDoneHost] = useState<HTMLElement | null>(null), [undoHost, setUndoHost] = useState<HTMLElement | null>(null);
   /** A fold's key among the step numbers (folds are pages with no number of their own). */
