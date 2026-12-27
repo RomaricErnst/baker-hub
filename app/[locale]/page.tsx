@@ -6099,7 +6099,10 @@ export default function Home() {
     if (snap.eatTime) setEatTime(shiftD(new Date(snap.eatTime)));
     if (snap.startTime) setStartTime(shiftD(new Date(snap.startTime)));
     {
-      const restored: AvailabilityBlock[] = ((snap.blocks ?? []) as unknown[]).map((b) => {
+      // Round 118: a busy time added for "Just this bake" stays with that bake (Bake again moved it a week on, every week).
+      const onceOnly = rb ? loadCustomBusy().filter(c => c.repeat === 'once') : [];
+      const carriedBlocks = ((snap.blocks ?? []) as { label: string; from: number }[]).filter(b => !onceOnly.some(c => c.label === b.label && +new Date(c.from) === b.from));
+      const restored: AvailabilityBlock[] = (carriedBlocks as unknown[]).map((b) => {
         const bl = b as { label: string; from: number; to: number; fridgeRemoval?: unknown; coveredActions?: unknown; bakeFromFridge?: unknown; shortWarmup?: unknown };
         return { label: bl.label, from: shiftD(new Date(bl.from)), to: shiftD(new Date(bl.to)), coveredActions:rb?undefined:normalizeCoveredActions(bl.coveredActions), fridgeRemoval: rb ? undefined : normalizeFridgeRemoval(bl.fridgeRemoval), ...(!rb&&typeof bl.bakeFromFridge==='number'&&Number.isFinite(bl.bakeFromFridge)?{bakeFromFridge:bl.bakeFromFridge}:{}), ...(!rb&&typeof bl.shortWarmup==='number'&&Number.isFinite(bl.shortWarmup)?{shortWarmup:bl.shortWarmup}:{}) };
       });
