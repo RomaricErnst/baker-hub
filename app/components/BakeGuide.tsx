@@ -920,6 +920,8 @@ function StepCard({
   );
 }
 
+/** The key of the "Starter and salt in" control among a page's controls (no step or fold has it). */
+const MIX_ADD_KEY = -1000;
 /** Round 114: one completion control, moved where the baker is: the bottom bar's button when the step is due, the bar's
  *  "Done · Undo" line once it is done, and a quiet line at the end of a step that is still ahead. */
 function StepDone({ place, now, done, words, fr, onTap, data }: { place: 'done' | 'undo' | 'early'; now: boolean; done: boolean; words: string; fr: boolean; onTap: () => void; data: Record<string, string | undefined> }) {
@@ -2530,7 +2532,10 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
   const [sheetOpen, setSheetOpen] = useState(false);
   const [sheetOpener, setSheetOpener] = useState<HTMLElement | null>(null);
   useEffect(() => { if (!active || !directOn) setSheetOpen(false); }, [active, directOn]);
-  const directStatus = (key: number): DirectStatus => directStatusOf({ step: key, order: dayOrder, done: pageDone(key), preview: guidePreview, due: duePage, dueNow: duePageNow });
+  /** Round 117 (F7): the mix ticked during its flour-and-water rest, the starter (or yeast) and salt due now: the mix's page
+   *  is that moment, as the bar and Home say it: its title, Now, and a control of its own (its tap never undoes the mix). */
+  const addHere = (key: number) => !!mixAdd?.now && !guidePreview && pageActions(key).includes(mixAdd.step);
+  const directStatus = (key: number): DirectStatus => directStatusOf({ step: key, order: dayOrder, done: pageDone(key) && !addHere(key), preview: guidePreview, due: duePage, dueNow: duePageNow });
   const onDay = (at: number, ref: number, exact = false) => { const d = new Date(exact ? at : Math.round(at / 900000) * 900000);
     return d.toDateString() === new Date(ref).toDateString() ? formatClock(d, l) : `${d.toLocaleDateString(l === 'fr' ? 'fr-FR' : enDateTag(), { weekday: 'short' })} ${formatClock(d, l)}`; };
   const onClock = (at: number, exact = false) => formatClock(new Date(exact ? at : Math.round(at / 900000) * 900000), l);
@@ -2544,6 +2549,24 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
     const title = barStepTitle(dueAction ? titleOfStep(dueAction) : pageTitleOf(directDue));
     return <button type="button" className="bh-act" data-direct-back-to-due={String(directDue)} onClick={() => goDirect(directDue)}>
       {`‹ ${fr ? 'Revenir\u00a0: ' : duePageNow ? 'Back to now: ' : 'Back to: '}${title}`}</button>;
+  };
+  /** Round 117 (F4): cold balls whose take-out was never ticked, its time passed by more than 15 minutes, the bake ahead:
+   *  asked once above the step on screen, as the late mix is. Never a gate; a later tick, or the bake's time, ends it. */
+  const [ballsNotOut, setBallsNotOut] = useState(false);
+  const lateBalls = (() => {
+    const out = !isBread && isTwoPhase && schedule.coldRetard2End ? +schedule.coldRetard2End : null, time = out ? ballTimeOut(styleKey, kitchenTemp, isSourdough) : null;
+    if (!out || !time || guidePreview || Date.now() - out <= RECORDED_ON_PLAN_MS || Date.now() >= +schedule.bakeStart) return null;
+    const steps = clockSteps(), step = steps.find(st => st.phase === 'preparation' && Math.abs(st.at - out) <= 60000 && !isFridgeIn(titleOfStep(st.step)));
+    return !step || step.done || steps.some(st => st.done && st.at > step.at) ? null : { step: step.step, at: step.at, minH: time.minH };
+  })();
+  const ballsQuestion = (key: number): ReactNode => {
+    if (!lateBalls || key === pageKeyOf(lateBalls.step)) return null;
+    const fr = l === 'fr', yes = () => { const next = new Set(doneSteps); next.add(lateBalls.step); setDoneSteps(next); saveProgress(next);
+      const map = { ...tickedAt, [String(lateBalls.at)]: Date.now(), [ballsRestKey(lateBalls.at)]: 0 }; setTickedAt(map); try { localStorage.setItem(progressKey + ':at', JSON.stringify(map)); } catch {} };
+    // Not yet: the balls' own shortest time out (utils.ts `ballTimeOut`, soft enough to stretch), from now.
+    return <div className="bh-start-status" data-late-balls={ballsNotOut ? 'no' : 'ask'} role="status">{ballsNotOut
+      ? <p style={{ margin: 0 }}>{(at => fr ? `Sortez les pâtons maintenant\u00a0: ils s’étaleront bien à partir de ${at}.` : `Take the balls out now: they will stretch well from ${at}.`)(formatPlanClock(new Date(Math.ceil((Date.now() + lateBalls.minH * 3600000) / 900000) * 900000), _fmtLocale))}</p>
+      : <p style={{ margin: 0, display: 'flex', alignItems: 'center', columnGap: 16 }}><span>{fr ? 'Pâtons sortis\u00a0?' : 'Balls out of the fridge?'}</span><button type="button" className="bh-start-link" data-balls-out onClick={yes}>{fr ? 'Oui' : 'Yes'}</button><button type="button" className="bh-start-link" data-balls-not-out onClick={() => setBallsNotOut(true)}>{fr ? 'Pas encore' : 'Not yet'}</button></p>}</div>;
   };
   const [doneHost, setDoneHost] = useState<HTMLElement | null>(null), [undoHost, setUndoHost] = useState<HTMLElement | null>(null);
   /** A fold's key among the step numbers (folds are pages with no number of their own). */
@@ -2564,6 +2587,7 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
     // Early only once nothing earlier is still to do: done, or behind the step the plan is on (a fold is not ticked while
     // the mix is due; a step whose time has passed unticked holds nothing).
     const reached = dayOrder.slice(0, dayOrder.indexOf(readStep)).every(k => pageDone(k) || k !== duePage && dueNowAt(pageAt(k)));
+    if (addHere(readStep)) { out.set(MIX_ADD_KEY, { place: 'done', host: doneHost, now: true }); return out; }
     const open = acts.find(a => !a.done), last = acts.filter(a => a.done).at(-1);
     if (last) out.set(last.n, { place: 'undo', host: undoHost, now: false });
     if (open) {
@@ -2589,6 +2613,14 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
     const box = <StepDone place={control.place} now={control.place !== 'early' && control.now} done={done} words={done ? words.done : words.todo} fr={l === 'fr'} onTap={() => toggleFold(id)} data={{ 'data-fold-tick': id, 'data-fold-done': done ? 'true' : undefined }}/>;
     return control.place === 'early' ? box : control.host ? createPortal(box, control.host) : null;
   };
+  /** The starter and salt are in: kept as the mix's own tick time, now at or after that moment (`mixAdd` ends). */
+  const addControl = () => {
+    const control = pageControls.get(MIX_ADD_KEY), planned = mixAdd ? stepTimesCtx?.times.get(mixAdd.step) : undefined;
+    if (control?.place !== 'done' || !control.host || !mixAdd || planned === undefined) return null;
+    const words = isSourdough ? (l === 'fr' ? 'Levain et sel ajoutés' : 'Starter and salt in') : (l === 'fr' ? 'Levure et sel ajoutés' : 'Yeast and salt in');
+    return createPortal(<StepDone place="done" now done={false} words={words} fr={l === 'fr'} data={{ 'data-mix-add': '' }} onTap={() => { const map = { ...tickedAt, [String(planned)]: Date.now() };
+      setTickedAt(map); try { localStorage.setItem(progressKey + ':at', JSON.stringify(map)); } catch {} }}/>, control.host);
+  };
   /** Round 82: the rise's readiness sign, on the page of the action that ends it ("Before shaping: Risen by about half…"). */
   const readyBefore = (s: number): ReactNode => {
     if (!readPage || readPage.fold || !readPage.ready.length || readPage.actions[0] !== s) return undefined;
@@ -2602,18 +2634,19 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
     if (!directOn || !shownInList) return undefined;
     const onAllSteps = (opener: HTMLElement) => { setSheetOpener(opener); setSheetOpen(true); };
     if (!readPage || !readSteps.includes(s)) return { status: directStatus(pageKeyOf(s) || s), onAllSteps };
-    const photo = pagePhoto(readStep), look = { photo, strip, bakeName, back: s === readSteps[0] ? <>{backToNow(readStep)}{phase === 'preparation' && headNote}</> : undefined, control: controlFor(s) };
+    const photo = pagePhoto(readStep), look = { photo, strip, bakeName, back: s === readSteps[0] ? <>{ballsQuestion(readStep)}{backToNow(readStep)}{phase === 'preparation' && headNote}</> : undefined, control: controlFor(s) };
     const status = directStatus(readStep);
     const last = readSteps[readSteps.length - 1];
     const after = readPage.fold && s === last ? foldControl(readPage.fold.id, true) : undefined;
     // A fold page: the rise's card, named by its fold.
     if (readPage.fold) return { status, onAllSteps, after, ...look, control: undefined, head: { title: pageTitleOf(readStep), time: new Date(pageAt(readStep)), exact: batchTimes } };
-    if (!compoundPage) return { status, onAllSteps, after, ...look, before: readyBefore(s) };
+    const adding = addHere(readStep) && mixAdd ? { title: mixAdd.title, time: new Date(mixAdd.at) } : undefined;
+    if (!compoundPage) return { status, onAllSteps, after: adding ? addControl() : after, ...look, before: readyBefore(s), ...(adding ? { head: adding } : {}) };
     const acts = readPage.actions;
     const span = acts.length ? (Math.max(...acts.map(n => Number(stepRefs.current[n]?.dataset.guideEnd) || timeOfStep(n))) - timeOfStep(acts[0])) / 3600000 : 0;
     const isAction = acts.includes(s);
-    return { status, onAllSteps, after, ...look, before: readyBefore(s), footer: pageFooter, chips: s === last,
-      head: s === readSteps[0] ? { title: pageTitleOf(readStep), time: acts.length ? new Date(timeOfStep(acts[0])) : undefined, duration: span > 0 ? span : null } : false,
+    return { status, onAllSteps, after: adding && s === mixAdd?.step ? addControl() : after, ...look, before: readyBefore(s), footer: pageFooter, chips: s === last,
+      head: s === readSteps[0] ? adding ?? { title: pageTitleOf(readStep), time: acts.length ? new Date(timeOfStep(acts[0])) : undefined, duration: span > 0 ? span : null } : false,
       part: isAction ? 'action' : 'wait', saidHeading: s !== readSteps[0] ? t('sectionTitles.whatToDo') : undefined,
       // Named controls only where the page holds several actions (a mix with the rise's set-up keeps "Step done"). The time
       // is the recorded one: a tap within 15 minutes is the plan's time (owner's rule), a tap further off its own clock.
