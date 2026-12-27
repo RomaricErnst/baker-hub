@@ -68,7 +68,7 @@ test('1: Preparation says how: the ice by hand or with a mixer, the reserve wher
   for(const lang of ['en','fr']){
     const hand=guideText('neapolitan',lang,{mixer:'hand',temp:30});
     a.ok(iceOf(hand.recipe,30,'hand')>0,'ice at 30 °C');
-    a.ok(hand.text.includes(lang==='fr'?'Remuez jusqu’à ce que la glace ait fondu.':'Stir until the ice is gone.'),'by hand: stir');
+    a.ok(hand.text.includes(lang==='fr'?'Remuez la glace dans l’eau jusqu’à ce qu’elle ait fondu.':'Stir the ice into the water until it is gone.'),'by hand: stir');
     a.ok(!/Add the ice with the water|Ajoutez la glace avec/.test(hand.text));
     const kept=hand.recipe.waterReserve;a.ok(kept>0);
     a.ok(hand.text.includes(lang==='fr'?`Gardez ${kept} g de cette eau de côté : un peu pour la levure, le reste seulement si la pâte tient.`:`Keep ${kept} g of this water aside: a little for the yeast, the rest only if the dough holds.`/* round 115 (A1) */),'the reserve on the mixing step');
@@ -85,7 +85,7 @@ test('1: Preparation says how: the ice by hand or with a mixer, the reserve wher
     a.doesNotMatch(cool.text,/the ice|la glace/);
   }
   a.equal(WP.iceMixWords('spiral',false),'Add the ice with the water; it melts as it mixes.');
-  a.equal(WP.iceMixWords('no_knead',true),'Remuez jusqu’à ce que la glace ait fondu.');
+  a.equal(WP.iceMixWords('no_knead',true),'Remuez la glace dans l’eau jusqu’à ce qu’elle ait fondu.');
   a.equal(WP.holdBackWords('15\u202fg',true),'Gardez 15\u202fg de côté\u00a0; ajoutez-les seulement si la pâte tient.');
 });
 

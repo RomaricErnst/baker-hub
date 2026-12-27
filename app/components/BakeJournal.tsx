@@ -379,7 +379,7 @@ export function JournalEntrySheet({ entry: initial, units, signedIn, onClose, on
             {inProgress && !openBake && <button {...act} onClick={() => { onResume(current); onClose(); }}>{t('resume')}</button>}
             {inProgress && beforeOven && current.bakeType === 'pizza' && onResumeToppings && <button {...act} data-resume-toppings onClick={() => { onResumeToppings(current); onClose(); }}>{fr ? 'Reprendre les garnitures' : 'Resume toppings'}</button>}
             {!future && !againLeads && <button {...act} data-journal-rebake onClick={rebake} aria-label={t('rebake', { date: nextWeekLabel }).replace(/ \(\)$/, '')}>{again}</button>}
-            {!beforeBake && amounts.length > 0 && <div>
+            {!beforeBake && amounts.length > 0 && <div style={{ display: 'block' }}>
               <button {...act} data-journal-recipe aria-expanded={recipeOpen} onClick={() => setRecipeOpen(open => !open)}>{fr ? 'Recette' : 'Recipe'}<Chevron up={recipeOpen}/></button>
               {recipeOpen && <dl data-journal-amounts style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr) auto', gap: '6px 16px', margin: '0 0 12px', fontSize: 15, color: 'var(--char)' }}>
                 {amounts.map(([name, amount]) => <Fragment key={name}><dt>{name}</dt><dd style={{ margin: 0, fontWeight: 600, textAlign: 'right' }}>{amount}</dd></Fragment>)}</dl>}

@@ -75,7 +75,7 @@ for(const lang of ['en','fr']){
   if(!(await page.locator('[data-guide-step]:visible').filter({hasText:said}).count()))await mixRow();
   const card=page.locator('[data-guide-step]:visible').filter({hasText:said}).first();
   await expect(card).toContainText(L('Keep 38 g of the water aside, not the ice; add it only if the dough holds.','Gardez 38 g d’eau de côté, pas la glace\u00a0; ajoutez-les seulement si la pâte tient.'),{timeout:20000});
-  await expect(card).toContainText(L(/Add the ice with the water; it melts as it mixes\.|Stir until the ice is gone\./,/Ajoutez la glace avec l’eau\u00a0; elle fond pendant le pétrissage\.|Remuez jusqu’à ce que la glace ait fondu\./));
+  await expect(card).toContainText(L(/Add the ice with the water; it melts as it mixes\.|Stir the ice into the water until it is gone\./,/Ajoutez la glace avec l’eau\u00a0; elle fond pendant le pétrissage\.|Remuez la glace dans l’eau jusqu’à ce qu’elle ait fondu\./));
   await expect(card).not.toContainText(L('Let it melt','Laissez fondre'));
   await expect(card).toContainText(L('Water held back · 38 g','Eau gardée de côté · 38 g'));
   await expect(card).not.toContainText(L('Water 1','eau 1'));

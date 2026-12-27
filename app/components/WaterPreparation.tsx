@@ -218,7 +218,7 @@ export function waterRowLine(args: Parameters<typeof waterSplit>[0] & { locale: 
 export function iceMixWords(mixerType: string | undefined, fr: boolean): string {
   return mixerType === 'stand' || mixerType === 'spiral'
     ? (fr ? 'Ajoutez la glace avec l’eau\u00a0; elle fond pendant le pétrissage.' : 'Add the ice with the water; it melts as it mixes.')
-    : (fr ? 'Remuez jusqu’à ce que la glace ait fondu.' : 'Stir until the ice is gone.');
+    : (fr ? 'Remuez la glace dans l’eau jusqu’à ce qu’elle ait fondu.' : 'Stir the ice into the water until it is gone.');
 }
 /** Round 88 (owner): the reserve on the step where the water goes in, "Hold back 15 g; add it only if the dough holds." */
 /** Round 113 (p3, F3): "350 g water + 45 g ice", then "Hold back 45 g": two different 45 g. Beside ice, the reserve says

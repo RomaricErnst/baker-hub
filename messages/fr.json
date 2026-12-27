@@ -1847,12 +1847,12 @@
       "subtitle": "Touchez-la pour voir ses garnitures."
     },
     "section": {
-      "before": "AVANT L’ENFOURNEMENT",
-      "before_roman": "SUR LA TEGLIA",
-      "before_pan": "DANS LE MOULE",
-      "oven": "AU FOUR",
-      "after": "APRÈS LA CUISSON",
-      "after_pan": "APRÈS LA CUISSON — SAUCE COMPRISE"
+      "before": "Avant l’enfournement",
+      "before_roman": "Sur la teglia",
+      "before_pan": "Dans le moule",
+      "oven": "Au four",
+      "after": "Après la cuisson",
+      "after_pan": "Après la cuisson — sauce comprise"
     },
     "assembly": {
       "roman": "Style Teglia — appuyer les doigts huilés dans la pâte avant la première cuisson. Ajouter les garnitures après que la base soit cuite.",

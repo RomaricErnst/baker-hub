@@ -482,6 +482,13 @@ export default function BakeTab({ onBack, backLabel, onCookingGuide, onPrepareFi
     return t('section.after');
   }
 
+  const sheetHeading = (title: string, perPizza = false) => <h3 style={{ margin: '20px 16px 0', fontFamily: 'var(--font-ui)', fontSize: 18, fontWeight: 600, color: 'var(--char)' }}>{title}{perPizza && <span style={{ fontSize: 14, fontWeight: 400, color: 'var(--smoke)' }}> · {t('perPizza')}</span>}</h3>;
+  const sheetRows = (list: Ingredient[]) => list.map((ing, i) => { const q = ing.qtyPerPizza ? sheetQty(ing) : null;
+    return <div key={ing.id} data-sheet-ingredient={ing.id} style={{ margin: '0 16px', padding: '10px 0', borderBottom: i < list.length - 1 ? '1px solid var(--border)' : undefined, fontFamily: 'var(--font-ui)' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 12, fontSize: 16, color: 'var(--char)' }}><span>{cardName(ing)}</span>{q && <strong style={{ whiteSpace: 'nowrap' }}>{q.amount}</strong>}</div>
+      {q?.note && <div style={{ fontSize: 14, lineHeight: 1.4, color: 'var(--smoke)' }}>{q.note}</div>}
+    </div>; });
+
   const sheetEntry = sheetPizzaId ? selectedEntries.find(e => e.pizza.id === sheetPizzaId) : null;
 
   // ── GRID VIEW (always rendered) ──────────────────────────────────────────────
@@ -729,35 +736,19 @@ export default function BakeTab({ onBack, backLabel, onCookingGuide, onPrepareFi
               }}>
                 <div>
                   <span style={{
-                    fontFamily: 'var(--font-ui)',
-                    fontSize: '17px', fontWeight: 700,
+                    fontFamily: 'var(--font-display)',
+                    fontSize: '24px', fontWeight: 700,
                     color: 'var(--char)',
                   }}>
                     {usEnglish(pizza.name[l], l)}
                   </span>
                   {qty > 1 && (
-                    <span style={{ fontFamily: 'var(--font-ui)', fontSize: '13px', color: 'var(--smoke)', marginLeft: '6px' }}>
+                    <span style={{ fontFamily: 'var(--font-ui)', fontSize: '16px', color: 'var(--smoke)', marginLeft: '8px' }}>
                       &times;{qty}
                     </span>
                   )}
                 </div>
-                <button
-                  onClick={closeSheet}
-                  aria-label={l === 'fr' ? 'Fermer' : 'Close'}
-                  style={{
-                    // 32px of paint inside a 44px reach — the mark and the
-                    // target are different sizes, and only one of them has to
-                    // be big enough for a thumb.
-                    width: 32, height: 32, borderRadius: '50%',
-                    border: '1px solid var(--border)',
-                    background: 'var(--cream)',
-                    cursor: 'pointer', fontSize: 16, lineHeight: 1,
-                    color: 'var(--smoke)',
-                    display: 'flex', alignItems: 'center', justifyContent: 'center',
-                    flexShrink: 0,
-                    boxSizing: 'content-box', padding: '6px', margin: '-6px',
-                  }}
-                >×</button>
+                <button type="button" className="bh-act" onClick={closeSheet}>{l === 'fr' ? 'Fermer' : 'Close'}</button>
               </div>
 
               {/* Hero image */}
@@ -777,7 +768,7 @@ export default function BakeTab({ onBack, backLabel, onCookingGuide, onPrepareFi
               </div>
 
               {/* Round 95: the pizza's description lives here, off the cards. */}
-              {pizza.story && <p data-sheet-story style={{ margin: '12px 16px 0', fontFamily: 'var(--font-ui)', fontSize: 14, lineHeight: 1.5, color: 'var(--ash)' }}>{pizzaStory(pizza, l, styleKey)}</p>}
+              {pizza.story && <p data-sheet-story style={{ margin: '12px 16px 0', fontFamily: 'var(--font-ui)', fontSize: 16, lineHeight: 1.5, color: 'var(--ash)' }}>{pizzaStory(pizza, l, styleKey)}</p>}
 
               {/* Assembly note */}
               {assemblyNote && (
@@ -798,76 +789,21 @@ export default function BakeTab({ onBack, backLabel, onCookingGuide, onPrepareFi
                 <h3 style={{ fontSize: 14 }}>{l === 'fr' ? 'Ordre de préparation' : 'Preparation order'}</h3>
                 <p style={{ fontSize: 13, lineHeight: 1.5 }}>{pizza.preparationSequence[l]}</p>
               </section>}
-              {/* BEFORE section */}
-              {beforeIngredients.length > 0 && (
-                <>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', margin: '16px 16px 4px' }}>
-                    <div style={{ width: '3px', height: '16px', borderRadius: '2px', background: 'var(--terra)', flexShrink: 0 }} />
-                    <span style={{ fontFamily: 'var(--font-ui)', fontSize: '11px', color: 'var(--terra)', textTransform: 'uppercase', letterSpacing: '1.5px', fontWeight: 700 }}>
-                      {getBeforeLabel()}
-                    </span>
-                  </div>
-                  {beforeIngredients.map((ing, i) => (
-                    <div key={ing.id} style={{
-                      display: 'flex', flexDirection: 'column',
-                      padding: '12px 16px',
-                      borderBottom: i < beforeIngredients.length - 1
-                        ? '1px solid var(--border)' : undefined,
-                      gap: '2px',
-                    }}>
-                      {/* Ingredient name — full width, no competition */}
-                      <span style={{
-                        fontFamily: 'var(--font-ui)',
-                        fontSize: '15px', fontWeight: 600,
-                        color: 'var(--char)',
-                      }}>
-                        {cardName(ing)}
-                      </span>
-                      {/* Qty + hint — right-aligned below name */}
-                      {ing.qtyPerPizza && (
-                        <div style={{
-                          display: 'flex', flexDirection: 'column',
-                          alignItems: 'flex-end', gap: '1px',
-                        }}>
-                          <span style={{
-                            fontFamily: 'var(--font-ui)',
-                            fontSize: '12px', color: 'var(--smoke)',
-                          }}>
-                            {sheetQty(ing).amount} {t('perPizza')}
-                          </span>
-                          {sheetQty(ing).note && (
-                            <span style={{
-                              fontFamily: 'var(--font-ui)',
-                              fontSize: '11px', color: 'var(--smoke)',
-                              opacity: 0.70, fontStyle: 'italic',
-                            }}>
-                              {sheetQty(ing).note}
-                            </span>
-                          )}
-                        </div>
-                      )}
-                    </div>
-                  ))}
-                </>
-              )}
+              {/* Round 117: the card in the redesign's hand: plain headings, the amount in bold beside its ingredient. */}
+              {beforeIngredients.length > 0 && <>{sheetHeading(getBeforeLabel(), true)}{sheetRows(beforeIngredients)}</>}
 
               {/* AU FOUR / IN THE OVEN section */}
               {(() => {
                 const lines = getOvenGuidance(ovenType, pizza.ovenTemp, l);
                 return (
                   <>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', margin: '16px 16px 4px' }}>
-                      <div style={{ width: '3px', height: '16px', borderRadius: '2px', background: 'var(--bread)', flexShrink: 0 }} />
-                      <span style={{ fontFamily: 'var(--font-ui)', fontSize: '11px', color: 'var(--bread)', textTransform: 'uppercase', letterSpacing: '1.5px', fontWeight: 700 }}>
-                        {t('section.oven')}
-                      </span>
-                    </div>
-                    <div style={{ padding: '8px 16px 2px' }}>
-                      <div style={{ fontFamily: 'var(--font-ui)', fontSize: '13px', color: 'var(--ash)', lineHeight: 1.6 }}>
+                    {sheetHeading(t('section.oven'))}
+                    <div style={{ padding: '4px 16px 0' }}>
+                      <div style={{ fontFamily: 'var(--font-ui)', fontSize: '16px', color: 'var(--char)', lineHeight: 1.5 }}>
                         {lines[0]}
                       </div>
                       {lines[1] && (
-                        <div style={{ fontFamily: 'var(--font-ui)', fontSize: '12px', color: 'var(--smoke)', lineHeight: 1.55, marginTop: '3px' }}>
+                        <div style={{ fontFamily: 'var(--font-ui)', fontSize: '14px', color: 'var(--smoke)', lineHeight: 1.5, marginTop: '4px' }}>
                           {lines[1]}
                         </div>
                       )}
@@ -876,81 +812,30 @@ export default function BakeTab({ onBack, backLabel, onCookingGuide, onPrepareFi
                 );
               })()}
 
-              {/* AFTER section */}
-              {afterIngredients.length > 0 && (
-                <>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', margin: '16px 16px 4px' }}>
-                    <div style={{ width: '3px', height: '16px', borderRadius: '2px', background: 'var(--gold)', flexShrink: 0 }} />
-                    <span style={{ fontFamily: 'var(--font-ui)', fontSize: '11px', color: 'var(--gold-text)', textTransform: 'uppercase', letterSpacing: '1.5px', fontWeight: 700 }}>
-                      {getAfterLabel()}
-                    </span>
-                  </div>
-                  {afterIngredients.map((ing, i) => (
-                    <div key={ing.id} style={{
-                      display: 'flex', flexDirection: 'column',
-                      padding: '12px 16px',
-                      borderBottom: i < afterIngredients.length - 1
-                        ? '1px solid var(--border)' : undefined,
-                      gap: '2px',
-                    }}>
-                      {/* Ingredient name — full width, no competition */}
-                      <span style={{
-                        fontFamily: 'var(--font-ui)',
-                        fontSize: '15px', fontWeight: 600,
-                        color: 'var(--char)',
-                      }}>
-                        {cardName(ing)}
-                      </span>
-                      {/* Qty + hint — right-aligned below name */}
-                      {ing.qtyPerPizza && (
-                        <div style={{
-                          display: 'flex', flexDirection: 'column',
-                          alignItems: 'flex-end', gap: '1px',
-                        }}>
-                          <span style={{
-                            fontFamily: 'var(--font-ui)',
-                            fontSize: '12px', color: 'var(--smoke)',
-                          }}>
-                            {sheetQty(ing).amount} {t('perPizza')}
-                          </span>
-                          {sheetQty(ing).note && (
-                            <span style={{
-                              fontFamily: 'var(--font-ui)',
-                              fontSize: '11px', color: 'var(--smoke)',
-                              opacity: 0.70, fontStyle: 'italic',
-                            }}>
-                              {sheetQty(ing).note}
-                            </span>
-                          )}
-                        </div>
-                      )}
-                    </div>
-                  ))}
-                </>
-              )}
+              {afterIngredients.length > 0 && <>{sheetHeading(getAfterLabel(), true)}{sheetRows(afterIngredients)}</>}
 
               <details key={sheetPizzaId} style={{margin:'16px',borderTop:'1px solid var(--border)'}}>
                 <summary style={{minHeight:44,padding:'12px 0',cursor:'pointer',fontSize:16}}>{l === 'fr' ? 'Conseils pour garnir et cuire' : 'Topping and baking tips'}</summary>
                       {([
                         {
-                          key: 'STRETCH',
-                          fr: 'ÉTIREMENT',
+                          key: 'Stretch',
+                          fr: 'Étaler',
                           body: {
                             en: 'Use knuckles and gravity — no rolling pin. Start from the centre, let the weight do the work. Keep the cornicione ring intact. Work quickly once the dough is out of the fridge.',
                             fr: "Utilisez les articulations et la gravité — pas de rouleau. Partez du centre, laissez le poids travailler. Gardez le cornicione intact. Travaillez rapidement une fois la pâte sortie du froid.",
                           },
                         },
                         {
-                          key: 'TOP',
-                          fr: 'GARNITURE',
+                          key: 'Top',
+                          fr: 'Garnir',
                           body: {
                             en: 'Sauce first, then cheese, then toppings. Wet toppings go last or they make the base soggy. Top quickly — exposed dough dries fast.',
                             fr: "Sauce en premier, puis fromage, puis garnitures. Les garnitures humides vont en dernier sinon elles détremperont la base. Garnissez rapidement — la pâte exposée sèche vite.",
                           },
                         },
                         {
-                          key: 'LAUNCH',
-                          fr: 'ENFOURNEMENT',
+                          key: 'Into the oven',
+                          fr: 'Enfourner',
                           // A tray in a home oven, no peel: the baking-paper way (20 Nov 2026 round 6, Wei Ling); round 70: the paper comes out
                           // after 2 min (it is rated about 220 °C, never under the grill).
                           body: ovenType === 'home_oven_standard' ? {
@@ -962,29 +847,29 @@ export default function BakeTab({ onBack, backLabel, onCookingGuide, onPrepareFi
                           },
                         },
                         {
-                          key: 'WATCH FOR',
-                          fr: 'À SURVEILLER',
+                          key: 'Watch for',
+                          fr: 'À surveiller',
                           body: {
                             en: 'Leoparding on the cornicione (dark spots) = correct fermentation and heat. Cheese melted and slightly golden = done.',
                             fr: "Léopardage sur le cornicione (taches sombres) = fermentation et chaleur correctes. Fromage fondu et légèrement doré = cuit.",
                           },
                         },
                       ] as const).map(({ key, fr: frKey, body }) => (
-                        <div key={key} style={{ padding: '16px 16px 0' }}>
-                          <div style={{ fontFamily: 'var(--font-ui)', fontSize: '11px', color: 'var(--terra)', textTransform: 'uppercase', letterSpacing: '1.5px', fontWeight: 700, marginBottom: '8px' }}>
+                        <div key={key} style={{ padding: '12px 0 0' }}>
+                          <div style={{ fontFamily: 'var(--font-ui)', fontSize: '15px', color: 'var(--char)', fontWeight: 600, marginBottom: '2px' }}>
                             {l === 'fr' ? frKey : key}
                           </div>
-                          <div style={{ fontFamily: 'var(--font-ui)', fontSize: '13px', color: 'var(--ash)', lineHeight: 1.6 }}>
+                          <div style={{ fontFamily: 'var(--font-ui)', fontSize: '15px', color: 'var(--ash)', lineHeight: 1.5 }}>
                             {body[l]}
                           </div>
                         </div>
                       ))}
 
-                <div style={{padding:'20px 16px 0'}}>
-                  <h3 style={{fontSize:16,margin:'0 0 12px'}}>{l === 'fr' ? 'Questions fréquentes' : 'Common questions'}</h3>
+                <div style={{padding:'20px 0 0'}}>
+                  <h3 style={{fontSize:18,fontWeight:600,margin:'0 0 8px'}}>{l === 'fr' ? 'Questions fréquentes' : 'Common questions'}</h3>
                   {BAKE_FAQ.map((f,i)=><div key={i} style={{marginBottom:16}}>
-                    <h4 style={{fontSize:14,margin:'0 0 4px'}}>{l === 'en' ? ovenTopWord(f.q[l]) : f.q[l]}</h4>
-                    <p style={{fontSize:14,lineHeight:1.6,margin:0,color:'var(--ash)'}}>{l === 'en' ? ovenTopWord(f.a[l]) : f.a[l]}</p>
+                    <h4 style={{fontSize:15,margin:'0 0 2px'}}>{l === 'en' ? ovenTopWord(f.q[l]) : f.q[l]}</h4>
+                    <p style={{fontSize:15,lineHeight:1.5,margin:0,color:'var(--ash)'}}>{l === 'en' ? ovenTopWord(f.a[l]) : f.a[l]}</p>
                   </div>)}
                 </div>
                 <div style={{padding:'12px 16px'}}>
@@ -1056,20 +941,10 @@ export default function BakeTab({ onBack, backLabel, onCookingGuide, onPrepareFi
                       // Instant scroll only — smooth scrolling moves targets under fingers
                       if (sheetScrollRef.current) sheetScrollRef.current.scrollTop = 0;
                     }}
-                    style={{
-                      display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-                      width: 'calc(100% - 32px)', margin: '10px 16px 0',
-                      padding: '12px 16px',
-                      background: 'rgba(107,122,90,0.10)',
-                      border: '1px solid rgba(107,122,90,0.4)',
-                      borderRadius: '12px', cursor: 'pointer',
-                      animation: 'bhChipIn 0.25s ease',
-                    }}
+                    data-party-next-button
+                    style={{ ...NEXT_CTA, display: 'block', width: 'calc(100% - 32px)', margin: '12px 16px 0' }}
                   >
-                    <span style={{ fontFamily: 'var(--font-ui)', fontSize: '14px', fontWeight: 600, color: '#6B7A5A' }}>
-                      {l === 'fr' ? `Suivante : ${nextEntry.pizza.name.fr}` : `Next: ${nextEntry.pizza.name.en}`}
-                    </span>
-                    <span style={{ fontFamily: 'var(--font-ui)', fontSize: '15px', color: '#6B7A5A', lineHeight: 1 }}>→</span>
+                    {l === 'fr' ? `Suivante : ${nextEntry.pizza.name.fr} →` : `Next: ${nextEntry.pizza.name.en} →`}
                   </button>
                 )}
                 {isComplete && !nextEntry && !bakedEarly && (
@@ -1089,7 +964,7 @@ export default function BakeTab({ onBack, backLabel, onCookingGuide, onPrepareFi
                       <span style={{ fontFamily: 'var(--font-ui)', fontSize: '14px', fontWeight: 600, color: '#6B7A5A' }}>
                         {l === 'fr' ? 'Toutes les pizzas sélectionnées sont cuites' : 'All selected pizzas baked'}
                       </span>
-                      <span style={{ fontFamily: 'var(--font-ui)', fontSize: '12px', fontStyle: 'italic', color: 'var(--smoke)' }}>
+                      <span style={{ fontFamily: 'var(--font-ui)', fontSize: '14px', color: 'var(--smoke)' }}>
                         {l === 'fr' ? 'Belle fournée.' : 'A beautiful bake.'}
                       </span>
                     </span>
@@ -1147,29 +1022,25 @@ export default function BakeTab({ onBack, backLabel, onCookingGuide, onPrepareFi
 
                 {/* Baked stepper */}
                 <div style={{
-                  flex: 1, height: '44px',
+                  flex: 1, minHeight: '52px',
                   display: 'flex', alignItems: 'center',
-                  background: '#F0EBE0',
-                  borderRadius: '16px',
-                  border: '1px solid var(--border)',
-                  overflow: 'hidden',
                 }}>
                   <button type="button" aria-label={l === 'fr' ? 'Une pizza cuite de moins' : 'One fewer baked'}
                     onClick={() => changeDoneCount(sheetPizzaId, -1)}
                     disabled={baked === 0}
                     style={{
-                      width: '48px', height: '44px', flexShrink: 0,
-                      background: 'transparent', border: 'none',
-                      fontSize: '20px', lineHeight: 1,
-                      color: baked === 0 ? '#C8C0B8' : '#6B7A5A',
+                      width: '52px', height: '52px', flexShrink: 0, borderRadius: '50%',
+                      background: 'var(--cream)', border: 'none',
+                      fontSize: '22px', lineHeight: 1,
+                      color: 'var(--terra)', opacity: baked === 0 ? 0.45 : 1,
                       cursor: baked === 0 ? 'default' : 'pointer',
                       display: 'flex', alignItems: 'center', justifyContent: 'center',
                     }}
                   >−</button>
                   <div style={{ flex: 1, textAlign: 'center', fontFamily: 'var(--font-ui)', lineHeight: 1.2 }}>
                     <div style={{
-                      fontWeight: 700, fontSize: '15px',
-                      color: baked > qty ? '#9C8248' : isComplete ? '#6B7A5A' : 'var(--char)',
+                      fontWeight: 700, fontSize: '18px',
+                      color: 'var(--char)',
                       display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '4px',
                       transition: 'color 0.2s ease',
                     }}>
@@ -1183,17 +1054,17 @@ export default function BakeTab({ onBack, backLabel, onCookingGuide, onPrepareFi
                         </svg>
                       )}
                     </div>
-                    <div style={{ fontSize: '11px', color: 'var(--smoke)', marginTop: '1px' }}>
+                    <div style={{ fontSize: '14px', color: 'var(--smoke)' }}>
                       {l === 'fr' ? 'cuites' : 'baked'}
                     </div>
                   </div>
                   <button type="button" aria-label={l === 'fr' ? 'Une pizza cuite de plus' : 'One more baked'}
                     onClick={() => changeDoneCount(sheetPizzaId, 1)}
                     style={{
-                      width: '48px', height: '44px', flexShrink: 0,
-                      background: baked >= qty ? '#9C8248' : '#6B7A5A',
-                      border: 'none', fontSize: '20px', lineHeight: 1,
-                      color: 'white', cursor: 'pointer',
+                      width: '52px', height: '52px', flexShrink: 0, borderRadius: '50%',
+                      background: baked >= qty ? 'var(--cream)' : 'var(--terra)', // brown while there is one to bake
+                      border: 'none', fontSize: '22px', lineHeight: 1,
+                      color: baked >= qty ? 'var(--terra)' : 'white', cursor: 'pointer',
                       display: 'flex', alignItems: 'center', justifyContent: 'center',
                       transition: 'background 0.15s ease',
                     }}
