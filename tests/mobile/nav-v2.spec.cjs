@@ -447,6 +447,9 @@ for(const bread of [true,false])test(`late ${bread?'bread fillings':'pizza toppi
  await expect(page.locator('.bh-navigator-current')).toContainText('Garnitures');
  await navigate(page,'Cuisson & service');
  await expect(page.locator('.bh-navigator-current')).toContainText('Cuisson & service');
+ // Round 114: from "Votre fournée" the section opens on the view it was left on (the pizzas, the assembly), as before; its
+ // own "Guide de cuisson" leads to the oven's steps.
+ await page.getByRole('button',{name:'Guide de cuisson',exact:true}).filter({visible:true}).first().tap();
  if(bread)await expect(choices.getByRole('button',{name:'Guide de cuisson',exact:true})).toHaveAttribute('aria-pressed','true');else await expect(choices).toHaveCount(0);
  // Round 81: Baking & serving is a direct guide; its last page's way on is the bake order on the bar (pizza), the
  // fillings' own button on the step (bread).
