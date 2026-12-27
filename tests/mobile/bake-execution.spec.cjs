@@ -101,6 +101,10 @@ for(const locale of ['en','fr'])test(`${locale}: mixing is one completed action;
  await expect(status.getByText(question,{exact:true})).toBeVisible();
  await status.locator('[data-late-planned]').tap();
  await expect.poll(async()=>(await stored(page)).execution?.actualAt).toBe(original.startTime);
+ // Round 122: "Yes, started" is a start: the step is under way; its own tick finishes it.
+ expect((await stored(page)).execution.started).toBe(true);
+ await page.locator('.bh-step-done:visible').first().tap();
+ await expect.poll(async()=>(await stored(page)).execution?.started??false).toBe(false);
  const mixed=(await stored(page)).execution;
  expect(mixed.method).toBe('none');
  await expect(status.getByText(question,{exact:true})).toHaveCount(0);

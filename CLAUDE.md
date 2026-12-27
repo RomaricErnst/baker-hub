@@ -886,7 +886,7 @@ utils.ts STYLE_FERM_DEFAULTS · SchedulePicker.tsx STYLE_FERM_DEFAULTS · Fermen
 
 - Round 121 (28 Dec 2026, sixth run of the eight bakers; tests `tests/round121.test.cjs`, phone spec `tests/mobile/round120c.spec.cjs`):
   (1) An estimated W lifts a weak white-wheat type (`flourTolerance`, source 'typical': bread, all-purpose) to at most pizza 00's 1.0, never down and never above; a stated W is read as before. A US or UK strong bread flour (W about 230–310) read as a W 200 bread flour and got less fridge time than the weaker 00 beside it. Plans on those bags lengthen; hydration is unchanged.
-  (2) Stone and steel have their own bake times (5–7 min on steel, 8–10 on a stone; Baking Steel: 4–6 and 8–10 at 500 °F); a pizza is counted as 12 min with the surface's reheating (`minutesPerPizza`).
+  (2) Stone and steel have their own bake times (5–7 min on steel, 8–10 on a stone; Baking Steel: 4–6 and 8–10 at 500 °F); the service is counted at 10 min a pizza (steel, reheating included), the pace line says 12 for a stone.
   (3) By hand, after "Starter and salt in" the kneading that follows the rest is a moment of its own (`mixAdd.knead`, from the `mix-finish` action: "Knead · 12:45pm", "Kneading done") on the button, the bar and Home; one batch only.
   (4) The strip shows a mix of 45 min or more as its own stretch before the bulk; a loaf's out and slice times are on the 5-minute grid; a drizzle is never scaled.
   (5) The levain build on the Recipe is the plan's own final feed (`finalFeedRatio` in starterBuild.ts), never the picker's current ratio. In a kitchen up to `OVERNIGHT_RISE_MAX_C` the sheet no longer promises "a little more levain": the overnight rise may use less.
@@ -896,6 +896,10 @@ utils.ts STYLE_FERM_DEFAULTS · SchedulePicker.tsx STYLE_FERM_DEFAULTS · Fermen
   (9) While the mix's own time runs, its late question is "Have you started the dough?"; "mixed" once that time is over. "Plan updated" calls a stated finish "Dough mixed 6:25pm". After a mix answered hours late the button goes to the page due now, past folds aside. During the service Home reads "5 of 10 baked".
 
 - Round 122 (28 Dec 2026, seventh run): one plan rule for a direct dough or a levain, Simple or Custom (`planLadder` 'all'): the same choices gave one fridge trip after Generate then Customize, and two with a 10:15pm shaping when Customize came first. A poolish or biga in Custom keeps the hot-kitchen ladder. `simplePlanKept` is gone.
+  - "Yes" to "Have you started the dough?" records a start (`recordGuideMix(true, true)`, `started`), never a finished mix.
+  - Balls out and dinner moved past their time out: `ballsBackFor` offers the fridge now and a second take-out at their shortest time before the new bake; applying it unticks the take-out (`bh-untick`).
+  - One "last pizza" time: `ovenBusyMinutes` for pizza is `minutesPerPizza` × pizzas and `bakeEndAt` sits on the 5-minute grid, as `lastPizzaOut`. The bake step keeps "Put the last balls back in the fridge until their turn" while the pizzas bake.
+  - Folds all forgotten: the shaping page says once that it is fine (`data-missed-folds`).
 
 ## Supabase & Auth
 - Project: mguwsdonfsyioyelseuf (ap-southeast-1) · URL https://mguwsdonfsyioyelseuf.supabase.co

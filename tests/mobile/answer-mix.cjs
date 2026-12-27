@@ -44,7 +44,7 @@ async function answerPrefOnStep(page, timeout = 20000) {
  *  false when the page on screen does not ask. */
 exports.answerMixOnStep = async (page, timeout = 20000) => {
   // The mix's own question only (a late poolish or feed asks with the same controls).
-  const planned = page.locator('[data-late-question]').filter({ visible: true, hasText: /mixed the dough|pétri la pâte/ }).locator('[data-late-planned]').first();
+  const planned = page.locator('[data-late-question]').filter({ visible: true, hasText: /(?:mixed|started) the dough|(?:pétri|commencé) la pâte/ }).locator('[data-late-planned]').first();
   // A poolish or biga never recorded is asked about first on the mix page (round 110, 2.3): "Yes", then the mix's question.
   const pref = page.locator('[data-pref-ask-yes]').filter({ visible: true }).first();
   try { await planned.or(pref).first().waitFor({ timeout }); } catch { return false; }

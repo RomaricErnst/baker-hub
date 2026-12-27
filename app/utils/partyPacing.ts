@@ -9,7 +9,7 @@ export const PARTY_PACING_FROM = 6;
  *  with a steel 7 + 3, another home oven 12 + 3). */
 export function minutesPerPizza(ovenType: string | null | undefined): number {
   if (ovenType === 'pizza_oven' || ovenType === 'electric_pizza') return 2;
-  return ovenType === 'home_oven_steel' ? 12 : 15; // 5–7 min on steel, 8–10 on a stone (Baking Steel: 4–6 and 8–10), then the surface heating back up
+  return ovenType === 'home_oven_steel' ? 10 : 15; // the pace on steel, reheating included; a stone takes about 12 (`pacingLine`)
 }
 
 export interface PartyPacing {
@@ -52,8 +52,11 @@ export function homeOvenBakeMinutes(ovenType: string | null | undefined): string
 export function pacingLine(p: PartyPacing, fr: boolean, ovenType?: string | null): string {
   if (p.wave > 1) return fr ? `Cuisez par vagues de ${p.wave}, environ ${p.waveMin} min chacune` : `Bake in waves of ${p.wave}, about ${p.waveMin} min each`;
   // Round 50 (11): the minutes each pizza takes say what they hold, so they agree with the bake step's oven time
-  // ("about 12 min each" read against the oven time): the bake, then the stone or tray heating back up.
+  // ("about 10 min each" read against the oven time): the bake, then the stone or tray heating back up.
   const inOven = homeOvenBakeMinutes(ovenType);
+  // Round 122: stone and steel keep their own pace (round 121: 5–7 min on steel, 8–10 on a stone), the reheating included.
+  if (ovenType === 'home_oven_steel') return fr ? `Une à la fois, environ ${p.waveMin} min chacune sur acier, ${p.waveMin + 2} sur pierre, le temps qu’il reprenne sa chaleur compris`
+    : `One at a time, about ${p.waveMin} min each on steel, ${p.waveMin + 2} on a stone, reheating included`;
   if (inOven) return fr ? `Une à la fois, environ ${p.waveMin} min chacune : ${inOven} min au four, puis quelques minutes pour qu’il reprenne sa chaleur`
     : `One at a time, about ${p.waveMin} min each: ${inOven} min in the oven, then a few minutes for it to heat back up`;
   return fr ? `Une à la fois, environ ${p.waveMin} min chacune` : `One at a time, about ${p.waveMin} min each`;

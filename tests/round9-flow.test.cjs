@@ -97,7 +97,7 @@ test('S5: "Back to the bake time" opens it from another screen; on it, it only c
 test('S6: four pizzas in a home oven from 7:30pm leave it at 8:30pm, not 8:27pm',()=>{
  const at=(h,mi)=>+new Date(2026,10,28,h,mi);
  const busy=O.ovenBusyMinutes('pizza','neapolitan',4,'home_oven_standard');
- assert.equal(busy,57);
+ assert.equal(busy,60);
  assert.equal(O.ovenUseEnd(at(19,30),busy),at(20,30));
  assert.equal(O.ovenUseEnd(at(19,30),45),at(20,15),'already on the grid stays');
  assert.equal(O.ovenFreeAt(at(20,27)),at(20,30),'a saved end before the fix');
