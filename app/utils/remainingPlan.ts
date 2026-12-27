@@ -58,6 +58,8 @@ export interface RemainingInput {
   check: (mix: Date, bake: Date) => PlanCheck | null;
   nights: (actions: Action[]) => Nights;
   allowedNights: Nights;
+  /** Round 117 (F1): with no plan clear of new night steps, the nearest bake that has one (the "Not yet" card names them). */
+  lastResort?: boolean;
 }
 export interface RemainingAnswer { mix: number; bake: number; sameBake: boolean; ok: boolean }
 
@@ -85,7 +87,7 @@ export function remainingPlan(o: RemainingInput): RemainingAnswer | null {
   const itself = (a: Action) => Math.abs(+a.at - at) <= MINUTE && ['preferment', 'mix', 'autolyse'].includes(a.id);
   const search = (nights: (actions: Action[]) => Nights) => findLaterBakeStartingNow({ at, plannedBake: planned.bake, doughMs: o.doughMs, prefWindow: o.step === 'mix' ? null : o.prefWindow,
     check: (mix, later) => { const r = o.check(mix, later); return r ? { valid: r.ok, actions: r.actions } : null; }, nights, allowedNights: o.allowedNights, budgetMs: 1000 });
-  const later = search(o.nights) ?? search(actions => o.nights(actions.filter(a => !itself(a))));
+  const later = search(o.nights) ?? search(actions => o.nights(actions.filter(a => !itself(a)))) ?? (o.lastResort ? search(() => ({ steps: 0, wakeUps: 0 })) : null);
   return later ? { ...later, sameBake: false, ok: true } : null;
 }
 
