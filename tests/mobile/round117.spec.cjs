@@ -65,3 +65,28 @@ test('Bake again of a Customized bake, left half-way: its draft goes on as the s
  await page.waitForTimeout(1500);
  expect(await page.evaluate(()=>{const d=JSON.parse(localStorage.getItem('bh_session_v1')||'{}');return [d.tab,d.quickRebake];})).toEqual(['custom',true]);
 });
+
+for(const lang of ['en','fr']){const fr=lang==='fr';
+ test(`${lang}: a finished bake shows its recipe again`,async({page})=>{
+  await open(page,lang,'2026-12-26T10:00',s=>{s.bakedDone=true;});
+  const row=page.locator('[data-home-row="rate"]').first();await row.tap();
+  await page.locator('[data-journal-recipe]').tap();
+  const dl=page.locator('[data-journal-amounts]');
+  await expect(dl).toContainText(/625\s?g/);await expect(dl).toContainText(/413\s?g/);await expect(dl).toContainText(fr?/Au frigo/:/In the fridge/);
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth)).toBe(true);
+  if(process.env.SHOT)await page.screenshot({path:`/tmp/amounts-${lang}.png`});
+ });
+}
+test('My bakes: a planned loaf starts with its starter, as its own page says',async({page})=>{
+ const s=JSON.parse(fs.readFileSync(path.join(__dirname,'fixtures','r113-loaf.json'),'utf8')),j=JSON.parse(s.bh_journal_v1),ses=j[0].session;
+ // Its guide was never opened: no plan snapshot, so the row reads the saved bake.
+ for(const k of Object.keys(s))if(k.includes(':plan'))delete s[k];s.bh_pointers_v1='all';
+ const first=Math.min(...ses.starterEvents.filter(e=>!e.isPast&&!e.historicalStorage).map(e=>+e.time));expect(first).toBeLessThan(ses.startTime);
+ await page.clock.install({time:new Date(first-3*3600e3)});
+ await page.route('http://127.0.0.1:54321/**',r=>r.fulfill({status:401,contentType:'application/json',body:'{}'}));
+ await page.addInitScript(([s])=>{if(location.protocol==='about:'||sessionStorage.getItem('r117'))return;sessionStorage.setItem('r117','1');localStorage.clear();for(const [k,v] of Object.entries(s))localStorage.setItem(k,v);},[s]);
+ await page.goto('/');await page.locator('[data-home-more]').first().tap();
+ const row=page.locator('[data-journal-open]').first();await expect(row).toBeVisible();
+ const day=new Date(ses.startTime).toLocaleDateString('en-GB',{weekday:'short',timeZone:'Asia/Singapore'}),mix=new Date(ses.startTime).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit',timeZone:'Asia/Singapore'}).replace(/\s/,'').toLowerCase();
+ await expect(row).toContainText(/Starts|Next/);await expect(row).not.toContainText(`Starts ${day} ${mix}`);
+});
