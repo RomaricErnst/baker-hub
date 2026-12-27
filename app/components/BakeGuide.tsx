@@ -2116,6 +2116,7 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
   ];
   // Round 88: the ice before the water goes in (it replaced "Add the measured ice during mixing if shown above."). A later
   // batch already autolysed took its ice with its flour-water mixture.
+  const mixAddFrom = 1 + (iceInMix && !laterAutolysedBatch ? 1 : 0);
   if (iceInMix && !(preMixAutolyse > 0 && laterAutolysedBatch)) mixSequence.unshift({bold:iceMixWords(mixerType, l === 'fr'),note:''});
 
   const stepTimesCtx = useStepTimes();
@@ -2212,6 +2213,11 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
     if (Date.now() >= end) return null;
     return { step, at: +mixAct.at, end, now: +mixAct.at <= Date.now() + 60000, title: isSourdough ? (l === 'fr' ? 'Levain et sel' : 'Add starter and salt') : (l === 'fr' ? 'Levure et sel' : 'Add yeast and salt') };
   })();
+  // Round 120 (C2): the moment opened before its time (the button after the tick, Home's or the bar's "Next"): the same page.
+  const [addOpen, setAddOpen] = useState(false);
+  const mixAdding = !!mixAdd && (mixAdd.now || addOpen);
+  /** Its card then says that moment only: what goes in now, from "add the ripe starter and salt" on. */
+  const addingNow = mixAdding && preMixAutolyse > 0;
   const ballsRest = ballsWait?.staggerMin != null && schedule.coldRetard2End ? { at: ballsRestAt(+schedule.coldRetard2End, ballsWait.staggerMin), title: ballsRestTitle(l === 'fr') } : null;
   const doneTimes = stepTimesCtx ? clockSteps().filter(step => step.done).map(step => step.at) : [];
   // Round 46 (D3): a wait is never "now" on the bar: the bar says where the dough is and the next thing to do.
@@ -2418,7 +2424,7 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
   function foldHostOf(at: number) { return foldHost(clockSteps().filter(st => st.phase === 'preparation'), at); }
   /** The step on screen, kept as it is (no scroll, no focus move). */
   function keepRead(n: number) { setOpenRow(n); }
-  function goDirect(n: number) { if (!n) return; pinnedOpen.current = 0; scrollRowRef.current = n; setOpenRow(n); setScrollNow(x => x + 1); }
+  function goDirect(n: number) { if (!n) return; setAddOpen(false); pinnedOpen.current = 0; scrollRowRef.current = n; setOpenRow(n); setScrollNow(x => x + 1); }
   /** Round 82: a page's fold (a fold page), its first action's time and title, its own name, whether all of it is done. */
   const foldOfPage = (key: number) => { const p = pageByKey.get(key); return p?.fold ? foldTicks.find(f => f.id === p.fold!.id) ?? null : null; };
   const pageActions = (key: number) => pageByKey.get(key)?.actions ?? [];
@@ -2528,7 +2534,7 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
     }
     if (o.why === 'fallback') { keepRead(o.page); return; }
     if (missedPage === o.page) questionScrollRef.current = true;
-    if (o.why === 'named') { if (arrivalNamed.fold) foldScrollRef.current = arrivalNamed.fold; goDirect(o.page); return; }
+    if (o.why === 'named') { if (arrivalNamed.fold) foldScrollRef.current = arrivalNamed.fold; goDirect(o.page); if (mixAdd && pendingArrival.label === mixAdd.title) setAddOpen(true); return; }
     // A fold due now on no page of its own is brought into view inside the due step (round 78).
     const dueFold = nextActionStep?.fold && 'id' in nextActionStep && dueNowAt(nextActionStep.at, batchTimes) && !foldPageOf(nextActionStep.id ?? '') && pageKeyOf(nextActionStep.step) === o.page ? nextActionStep.id ?? null : null;
     if (dueFold) foldScrollRef.current = dueFold;
@@ -2548,7 +2554,7 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
   useEffect(() => { if (!active || !directOn) setSheetOpen(false); }, [active, directOn]);
   /** Round 117 (F7): the mix ticked during its flour-and-water rest, the starter (or yeast) and salt due now: the mix's page
    *  is that moment, as the bar and Home say it: its title, Now, and a control of its own (its tap never undoes the mix). */
-  const addHere = (key: number) => !!mixAdd?.now && !guidePreview && pageActions(key).includes(mixAdd.step);
+  const addHere = (key: number) => !!mixAdd && mixAdding && !guidePreview && pageActions(key).includes(mixAdd.step);
   const directStatus = (key: number): DirectStatus => directStatusOf({ step: key, order: dayOrder, done: pageDone(key) && !addHere(key), preview: guidePreview, due: duePage, dueNow: duePageNow });
   const onDay = (at: number, ref: number, exact = false) => { const d = new Date(exact ? at : Math.round(at / 900000) * 900000);
     return d.toDateString() === new Date(ref).toDateString() ? formatClock(d, l) : `${d.toLocaleDateString(l === 'fr' ? 'fr-FR' : enDateTag(), { weekday: 'short' })} ${formatClock(d, l)}`; };
@@ -2638,7 +2644,7 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
     // Early only once nothing earlier is still to do: done, or behind the step the plan is on (a fold is not ticked while
     // the mix is due; a step whose time has passed unticked holds nothing).
     const reached = dayOrder.slice(0, dayOrder.indexOf(readStep)).every(k => pageDone(k) || k !== duePage && dueNowAt(pageAt(k)));
-    if (addHere(readStep)) { out.set(MIX_ADD_KEY, { place: 'done', host: doneHost, now: true }); return out; }
+    if (addHere(readStep)) { out.set(MIX_ADD_KEY, { place: 'done', host: doneHost, now: !!mixAdd?.now }); return out; }
     const open = acts.find(a => !a.done), last = acts.filter(a => a.done).at(-1);
     if (last) out.set(last.n, { place: 'undo', host: undoHost, now: false });
     if (open) {
@@ -2674,7 +2680,7 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
     const control = pageControls.get(MIX_ADD_KEY), planned = mixAdd ? stepTimesCtx?.times.get(mixAdd.step) : undefined;
     if (control?.place !== 'done' || !control.host || !mixAdd || planned === undefined) return null;
     const words = isSourdough ? (l === 'fr' ? 'Levain et sel ajoutés' : 'Starter and salt in') : (l === 'fr' ? 'Levure et sel ajoutés' : 'Yeast and salt in');
-    return createPortal(<StepDone place="done" now done={false} words={words} fr={l === 'fr'} data={{ 'data-mix-add': '' }} onTap={() => { const map = { ...tickedAt, [String(planned)]: Date.now() };
+    return createPortal(<StepDone place="done" now={mixAdd.now} done={false} words={words} fr={l === 'fr'} data={{ 'data-mix-add': '' }} onTap={() => { const map = { ...tickedAt, [String(planned)]: Math.max(Date.now(), mixAdd.at) }; setAddOpen(false);
       setTickedAt(map); try { localStorage.setItem(progressKey + ':at', JSON.stringify(map)); } catch {} }}/>, control.host);
   };
   /** Round 82: the rise's readiness sign, on the page of the action that ends it ("Before shaping: Risen by about half…"). */
@@ -2748,7 +2754,10 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
     const named = (n: number) => { const at = pageAt(n); return `${pageTitleOf(n)}${at ? `, ${foldOfPage(n) && batchTimes ? formatTime(new Date(at), l) : formatPlanTime(new Date(at), l)}` : ''}`; };
     // Left: the previous step, or on the first step the section the baker came from (‹ Recipe / ‹ Shopping, round 76;
     // Baking & serving: ‹ Preparation).
-    const back = prev ? <button type="button" className="bh-back-action" data-step-prev={String(prev)} aria-label={`${fr ? 'Étape précédente' : 'Previous step'}${colon}${named(prev)}`} onClick={() => goDirect(prev)}>
+    // The starter-and-salt moment opened early goes back to the flour and water it follows.
+    const back = addOpen && mixAdd && !mixAdd.now && pageActions(readStep).includes(mixAdd.step) ? <button type="button" className="bh-back-action" data-step-prev={String(readStep)} aria-label={`${fr ? 'Étape précédente' : 'Previous step'}${colon}${named(readStep)}`} onClick={() => goDirect(readStep)}>
+        <span aria-hidden="true" style={{ whiteSpace: 'nowrap' }}>{fr ? '‹ Précédente' : '‹ Previous step'}</span></button>
+      : prev ? <button type="button" className="bh-back-action" data-step-prev={String(prev)} aria-label={`${fr ? 'Étape précédente' : 'Previous step'}${colon}${named(prev)}`} onClick={() => goDirect(prev)}>
         <span aria-hidden="true" style={{ whiteSpace: 'nowrap' }}>{fr ? '‹ Précédente' : '‹ Previous step'}</span></button>
       : backSection ? <button type="button" className="bh-back-action" data-step-source onClick={backSection.onClick}><BackLabel text={backSection.label}/></button>
       : onBackToRecipe ? <button type="button" className="bh-back-action" data-step-source onClick={onBackToRecipe}><BackLabel text={fr ? 'Retour à la recette' : 'Back to Recipe'}/></button> : <span />;
@@ -2756,6 +2765,9 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
     // first one after Preparation's last. Brown when that step is due, or before the plan has begun. A due step of
     // another bake takes the place while this bake has nothing to do (rule B: only with two bakes).
     const undo = <div ref={setUndoHost} className="bh-undo-host"/>;
+    // Round 120 (C2): the flour and water resting, the starter (or yeast) and salt come next, as the bar and Home say, not the fold.
+    if (mixAdd && !mixAdding && !guidePreview && pageActions(readStep).includes(mixAdd.step)) return <>{undo}{back}<div ref={setDoneHost} className="bh-done-host"/>
+      <StepCta step data={{ 'data-step-mix-add': '' }} name={mixAdd.title} line={onDay(mixAdd.at, Date.now())} brown={false} label={`${fr ? 'Étape suivante' : 'Next step'}${colon}${mixAdd.title}, ${formatPlanTime(new Date(mixAdd.at), l)}`} onClick={() => { goDirect(readStep); setAddOpen(true); }}/></>;
     const nextPage = next || (phase === 'preparation' ? dayOrder[dayOrder.indexOf(readStep) + 1] ?? 0 : 0);
     if (nextPage) { const at = pageAt(nextPage), exact = !!foldOfPage(nextPage) && batchTimes, asked = pageActions(readStep).some(n => !stepIsDone(n) && !!timeOfStep(n) && dueNowAt(timeOfStep(n))),
       // A step still asking about itself leads: the one after it is never the brown one.
@@ -3318,7 +3330,7 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
         time={showAutolyseStart?(autolyseAction?.at??new Date(+displayedMixTime-(preMixAutolyse+2*(schedule.mixingBatches??1))*60000)):displayedMixTime} duration={showAutolyseStart?autolyseCardHours:displayedMixDuration} exactTime={batchTimes&&!showAutolyseStart} overviewNote={preMixAutolyse?<span>{recipe?.sourdough?(l==='fr'?'Levain et sel à ':'Starter and salt at '):(l==='fr'?'Levure et sel à ':'Yeast and salt at ')}{formatPlanTime(displayedMixTime,_fmtLocale)}</span>:mixingOverviewNote} accent={D.ash}>
 
         {serialMixNote}
-        {preMixAutolyse>0&&(schedule.mixingBatches??1)>1&&<p>{l==='fr'?'Avant la première pétrissée, préparez la farine et l’eau de chaque pétrissée dans un récipient séparé : comptez 2 min par pétrissée, puis couvrez au moins 30 min. Les pétrissées suivantes restent couvertes en attendant leur pétrissage. N’ajoutez leur levure ou levain et leur sel qu’à leur tour.':'Before the first mix, combine each batch’s flour and water in a separate container: allow 2 minutes per batch, then cover for at least 30 minutes. Later batches stay covered until their mixing turn. Add their yeast or starter and salt only at that turn.'}</p>}
+        {preMixAutolyse>0&&!addingNow&&(schedule.mixingBatches??1)>1&&<p>{l==='fr'?'Avant la première pétrissée, préparez la farine et l’eau de chaque pétrissée dans un récipient séparé : comptez 2 min par pétrissée, puis couvrez au moins 30 min. Les pétrissées suivantes restent couvertes en attendant leur pétrissage. N’ajoutez leur levure ou levain et leur sel qu’à leur tour.':'Before the first mix, combine each batch’s flour and water in a separate container: allow 2 minutes per batch, then cover for at least 30 minutes. Later batches stay covered until their mixing turn. Add their yeast or starter and salt only at that turn.'}</p>}
         {batch && (() => {
           const portions = batchPortions ?? [batch.portion];
           const fermentedFlour = recipe?.preferment?.prefFlour ?? bgSdHalf;
@@ -3377,6 +3389,7 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
           if (table && unevenBatchWater) { const w = rows.findIndex(row => row.key === 'water');
             if (w >= 0) rows.splice(w, 1, ...[0, 1].map(part => ({ key: `water${part + 1}`, label: part ? (l === 'fr' ? 'Eau gardée de côté' : 'Water held back') : (l === 'fr' ? 'Eau pour commencer' : 'Water to start'), grams: 0,
               values: portions.map(p => { const kept = batchReserveOf(p.water); return displayWeight(part ? kept : p.water - kept, u, l); }) }))); }
+          if (addingNow) { const added = ['starter', 'yeast', 'salt', 'oil', ...(poolishFirst ? [] : ['preferment'])]; rows.splice(0, rows.length, ...rows.filter(row => added.includes(row.key))); }
           const title = portions.length < 2 ? (l === 'fr' ? 'À incorporer' : 'Use now')
             : table ? (l === 'fr' ? `Par pétrissée · ${portions.length} pétrissées` : `Per batch · ${portions.length} batches`)
             : (l === 'fr' ? `Pour chaque pétrissée · ${portions.length} pétrissées` : `For each batch · ${portions.length} batches`);
@@ -3405,8 +3418,10 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
             {bold:l==='fr'?'Réunissez la farine, les liquides, la levure, le sel et le sucre, sans le beurre.':'Combine flour, liquids, yeast, salt and sugar, without the butter.',note:l==='fr'?'Pétrissez jusqu’à ce que la pâte gagne en tenue.':'Knead until the dough begins to gain strength.'},
             {bold:l==='fr'?'Ajoutez le beurre souple progressivement ; laissez chaque ajout s’incorporer.':'Add softened butter gradually; let each addition incorporate.',note:l==='fr'?'Arrêtez quand la pâte est homogène et élastique. Si elle devient grasse ou trop chaude, faites une pause au frais.':'Stop when smooth and elastic. If the dough becomes greasy or too warm, pause and cool it.'},
           ] : [
-            {bold:batch&&batch.count>1?(measure==='noScale'?(l==='fr'?'Mesurez les ingrédients de chaque pétrissée ci-dessus.':'Measure each batch’s ingredients shown above.'):(l==='fr'?'Pesez les ingrédients de chaque pétrissée ci-dessus.':'Weigh each batch’s ingredients shown above.')):measure==='noScale'?(l==='fr'?'Mesurez les ingrédients ci-dessus.':'Measure the ingredients above.'):(l==='fr'?'Pesez les ingrédients ci-dessus.':'Weigh the ingredients above.'),note:recipe?.yeast?.yeastType==='active_dry'?(l==='fr'?'Réactivez la levure selon le sachet avec une partie de l’eau mesurée.':'Activate the yeast as directed on its packet using part of the measured water.'):''},
-            ...mixSequence,
+            ...(addingNow ? [] : [{bold:batch&&batch.count>1?(measure==='noScale'?(l==='fr'?'Mesurez les ingrédients de chaque pétrissée ci-dessus.':'Measure each batch’s ingredients shown above.'):(l==='fr'?'Pesez les ingrédients de chaque pétrissée ci-dessus.':'Weigh each batch’s ingredients shown above.')):measure==='noScale'?(l==='fr'?'Mesurez les ingrédients ci-dessus.':'Measure the ingredients above.'):(l==='fr'?'Pesez les ingrédients ci-dessus.':'Weigh the ingredients above.'),note:recipe?.yeast?.yeastType==='active_dry'?(l==='fr'?'Réactivez la levure selon le sachet avec une partie de l’eau mesurée.':'Activate the yeast as directed on its packet using part of the measured water.'):''}]),
+            // The dry yeast is woken just before it goes in.
+            ...(addingNow&&recipe?.yeast?.yeastType==='active_dry'?[{bold:l==='fr'?'Réactivez la levure selon le sachet avec une partie de l’eau gardée de côté.':'Activate the yeast as directed on its packet using part of the water kept aside.',note:''}]:[]),
+            ...(addingNow ? mixSequence.slice(mixAddFrom) : mixSequence),
             {bold:mixerType==='no_knead'?(l==='fr'?'Arrêtez une fois homogène. Couvrez ; les repos et rabats prévus développeront la pâte.':'Stop once combined. Cover; scheduled rests and folds develop the dough.'):styleKey==='pain_seigle'?(l==='fr'?'Mélangez jusqu’à homogénéité ; le seigle reste collant.':'Mix until evenly combined; rye dough remains sticky.'):mixerType==='hand'?(l==='fr'?`Pétrissez à la main jusqu’à une pâte lisse et souple, environ ${kneadMinFor('hand',styleKey)} min.`:`Knead by hand until smooth and stretchy, about ${kneadMinFor('hand',styleKey)} min.`):mixerType==='stand'?(l==='fr'?`Pétrissez à vitesse lente (vitesse 2 sur un KitchenAid) jusqu’à une pâte lisse et souple, environ ${kneadMinFor('stand',styleKey)} min.`:`Knead on a low speed (speed 2 on a KitchenAid) until smooth and stretchy, about ${kneadMinFor('stand',styleKey)} min.`):(l==='fr'?`Pétrissez jusqu’à une pâte lisse et souple, à une vitesse « pâte » de votre pétrin, environ ${kneadMinFor(mixerType ?? 'spiral',styleKey)} min.`:`Knead until smooth and stretchy, at a dough speed your mixer allows, about ${kneadMinFor(mixerType ?? 'spiral',styleKey)} min.`),note:''},
             // Round 57 (1): Water 2 once the dough has some strength (The Perfect Loaf: after the gluten has begun to
             // develop, slowly; leave it out if the dough is wet, slack and sloppy).

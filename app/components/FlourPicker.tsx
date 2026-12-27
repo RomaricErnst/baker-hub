@@ -227,6 +227,8 @@ interface FlourPickerProps {
   chosen?: boolean;
   /** Round 87: the hours this plan keeps the DOUGH in the fridge (never the preferment's), judged on each card. */
   planColdH?: number | null;
+  /** Round 120: the dough's fridge hours once the plan is updated for this flour, when it shortens them. */
+  planColdHWith?: (blend: FlourBlend) => number | null;
   /** Round 87: the plan's preferment: a mill's direct-dough hours do not vouch for a poolish or biga plan. */
   planPreferment?: 'poolish' | 'biga' | null;
   /** Round 58: the recipe's water (a published range it falls outside of is said once in Details). */
@@ -625,7 +627,7 @@ function singleFlour<T extends FlourBlend>(b: T): T {
     customFlour2Name: undefined, customFlour3Name: undefined, manualFlour2: undefined, manualFlour3: undefined};
 }
 
-export default function FlourPicker({ blend, onBlendChange, bakeType = 'pizza', mode = 'custom', styleKey, onManualEntryChange, recent = [], chosen = false, initialView = null, onViewChange, planColdH = null, planPreferment = null, recipeHydration = null, onFridgeTime, fridgeTimeH, restore = null, onRestoreChange, storage = null }: FlourPickerProps & {
+export default function FlourPicker({ blend, onBlendChange, bakeType = 'pizza', mode = 'custom', styleKey, onManualEntryChange, recent = [], chosen = false, initialView = null, onViewChange, planColdH = null, planColdHWith, planPreferment = null, recipeHydration = null, onFridgeTime, fridgeTimeH, restore = null, onRestoreChange, storage = null }: FlourPickerProps & {
   /** Round 47 (5): the page the baker was on (their flours, the catalogue, the blend), so Resume returns there. */
   initialView?: 'list' | 'catalogue' | 'blend' | null; onViewChange?: (view: 'list' | 'catalogue' | 'blend' | null) => void }) {
   // Accordion
@@ -843,10 +845,9 @@ export default function FlourPicker({ blend, onBlendChange, bakeType = 'pizza', 
   // Round 86 (B): a scan whose reading is not confident shows its candidate before anything is replaced.
   const [scanCandidate, setScanCandidate] = useState<FlourEntry | null>(null);
 
-  function selectDBEntry(f: FlourEntry, statedW?: number) {
-    setUnmatchedScan(null); setRoad(null); setScanCandidate(null);
+  function blendOfEntry(f: FlourEntry, statedW?: number): FlourBlend {
     const autoTile: FlourKey = flourBehaviour(f);
-    replaceWith(singleFlour({
+    return singleFlour({
       ...blend,
       flour1: autoTile,
       flour2: blend.flour2,
@@ -860,7 +861,11 @@ export default function FlourPicker({ blend, onBlendChange, bakeType = 'pizza', 
       brandKey: undefined,
       brandProduct: `${f.brand} ${f.name}`,
       ...{manualFlour1: undefined},
-    }));
+    });
+  }
+  function selectDBEntry(f: FlourEntry, statedW?: number) {
+    setUnmatchedScan(null); setRoad(null); setScanCandidate(null);
+    replaceWith(blendOfEntry(f, statedW));
     setBlendSelectedF2(null); setBlendSelectedF3(null); setBlendSlot(2);
     setPickerOpen(false);
     if (typeof window !== 'undefined') window.scrollTo({top:0,behavior:'instant'});
@@ -1109,7 +1114,7 @@ export default function FlourPicker({ blend, onBlendChange, bakeType = 'pizza', 
         </section>}
         <section ref={flourSearchRef} data-flour-search aria-labelledby="bh-flour-search-title" hidden={road === 'scan' || road === 'type'} style={{marginTop: listShown ? 20 : 0}}>
         {defaultName && <p data-flour-default style={{fontSize:15,margin:'0 0 14px',color:'var(--ash)'}}><span data-flour-tag style={{display:'inline-block',whiteSpace:'nowrap',fontSize:13,fontWeight:600,color:'var(--terra)',background:'var(--cream)',borderRadius:20,padding:'3px 10px',marginRight:8}}>{isFr ? 'Suggérée' : 'Suggested'}</span><strong style={{color:'var(--char)'}}>{defaultName}</strong></p>}
-        <FlourCatalogueBrowser heading={searchHeading} hasSelection={selectionShown} selectedId={blend.flour2 ? undefined : chosenEntry?.id} saved={savedRows()} riseChips band={riseBandChosen} onBandChange={setRiseBandChosen} planPreferment={planPreferment} planColdH={planColdH} recipeHydration={recipeHydration} styleKey={styleKey ?? undefined} onChoose={f=>selectDBEntry(f)} onChooseW={(f,w)=>selectDBEntry(f,w)} recommendedIds={[...localIds, ...(bakeType === 'bread' ? (BREAD_FAV_BY_STYLE[styleKey ?? ''] ?? BREAD_FAV_BY_STYLE.pain_campagne) : (PIZZA_FAV_BY_STYLE[styleKey ?? ''] ?? CROWD_FAV_IDS))].filter((id, i, all) => all.indexOf(id) === i)} onGeneric={openManualFlour} onScan={()=>setRoad(road==='scan'?null:'scan')}/>
+        <FlourCatalogueBrowser heading={searchHeading} hasSelection={selectionShown} selectedId={blend.flour2 ? undefined : chosenEntry?.id} saved={savedRows()} riseChips band={riseBandChosen} onBandChange={setRiseBandChosen} planPreferment={planPreferment} planColdH={planColdH} planColdHWith={planColdHWith ? f => planColdHWith(blendOfEntry(f)) : undefined} recipeHydration={recipeHydration} styleKey={styleKey ?? undefined} onChoose={f=>selectDBEntry(f)} onChooseW={(f,w)=>selectDBEntry(f,w)} recommendedIds={[...localIds, ...(bakeType === 'bread' ? (BREAD_FAV_BY_STYLE[styleKey ?? ''] ?? BREAD_FAV_BY_STYLE.pain_campagne) : (PIZZA_FAV_BY_STYLE[styleKey ?? ''] ?? CROWD_FAV_IDS))].filter((id, i, all) => all.indexOf(id) === i)} onGeneric={openManualFlour} onScan={()=>setRoad(road==='scan'?null:'scan')}/>
         </section>
         {(road === 'scan' || road === 'type') && <div ref={flourRoadRef} tabIndex={-1} aria-label={road === 'scan' ? (isFr ? 'Scanner une farine' : 'Scan a flour') : (isFr ? 'Choisir un type de farine' : 'Choose a flour type')}>
           {road === 'type' && <button type="button" onClick={()=>{setRoad(null);setUnmatchedScan(null);}} style={{minHeight:44,padding:'8px 0',border:0,background:'transparent',fontSize:16,color:'var(--terra)',cursor:'pointer'}}>{isFr ? '← Retour à la recherche de farine' : '← Back to flour search'}</button>}

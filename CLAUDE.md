@@ -923,6 +923,12 @@ utils.ts STYLE_FERM_DEFAULTS · SchedulePicker.tsx STYLE_FERM_DEFAULTS · Fermen
   (B) A loaf in a kitchen up to 21 °C whose plan cuts its own warm rise short, or that has no plan, rises whole through the night with less levain (`overnightStarterPcts`, 20 to 7.5 %, highest first), is shaped in the morning and waits in the fridge at most 16 h (`overnightRise`, `coolBulkPreferenceG`, `found` null when no plan fits). Same rules as round 115: no more night steps, starter steps or fridge trips. Hours are the engine's own law; sources beside the constant in utils.ts. Never over the baker's own %, a pizza, a known peak or a recorded step. No new shape: the page holds `autoStarterPct` below the kitchen's plus `longBulk`.
   One line on the Recipe (`overnightRiseLine`, `data-overnight-rise`). A rise is whole to the quarter hour. The no-plan pass runs only at a settled feed ratio (`overnightAtRef`), and the solver's shortest-window gate leaves out the longer rise's extra hours for it (`overnightRiseOn`).
 
+- **Round 120, part C** (28 Dec 2026; tests `tests/round120c.test.cjs`, phone spec `tests/mobile/round120c.spec.cjs`):
+  (C1) A recipe just made is never "changed": what the app itself writes after it belongs to that recipe until the first tap or key (`justMade`).
+  (C2) After "Mix flour and water" is ticked the button is the starter (or yeast) and salt, as the bar and Home say, before its time too (`mixAdd`, `addOpen`); that page shows only what goes in now and the steps from there (`addingNow`). A tap before its time counts at the plan's time.
+  (C3) A flour card that would say the flour holds the plan asks the planner first (`fridgeHoursWith`, the picker's `automaticCommercialPlan` at that flour's tolerance): "Would shorten your plan · fridge 19 h, not 21 h 15". Not with an entered yeast amount, a chosen fridge time or a recorded step.
+  Starter peak at 19 °C after 1:4:4 (20–26 h), checked, unchanged: King Arthur's 12 h at 78 °F, slowed by the model's own Q10, gives about 24 h.
+
 ## Testing (what works)
 - Live-site automation: JS click helpers; refs go stale after navigation; form_input for date inputs.
 - window.confirm BLOCKS automation and looks like a frozen renderer — override with `window.confirm = () => true` when regenerating saved sessions.

@@ -75,7 +75,7 @@ test('the recipe asks no kneading-equipment question',()=>{
 test('returning edited inputs to generated values clears stale recipe status',()=>{
  let effect;function find(n){if(ts.isCallExpression(n)&&n.expression.getText(tree)==='useEffect'&&n.arguments[0]?.getText(tree).includes('generatedRecipeInputKey.current'))effect=n.arguments[0].getText(tree);ts.forEachChild(n,find);}find(tree);
  const generated={current:'original'},previous={current:'original'},writes=[];
- const context={generatedRecipeInputKey:generated,previousRecipeInputKey:previous,recipeInputKey:'changed',recipeGenerated:true,isRestoringRef:{current:false},setProtocolStale:v=>writes.push(v)};
+ const context={justMade:{current:false}/* round 120 C1 */,generatedRecipeInputKey:generated,previousRecipeInputKey:previous,recipeInputKey:'changed',recipeGenerated:true,isRestoringRef:{current:false},setProtocolStale:v=>writes.push(v)};
  vm.runInNewContext(ts.transpileModule('('+effect+')()',{}).outputText,context);
  context.recipeInputKey='original';
  vm.runInNewContext(ts.transpileModule('('+effect+')()',{}).outputText,context);
