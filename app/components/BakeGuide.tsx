@@ -587,9 +587,9 @@ function DoneTimeEditor({at,fr,stated,onChange}:{at:number;fr:boolean;stated:boo
  *  as started that long before, so the rise starts at the tap ("Finished mixing just now · 6:30pm"). */
 /** Round 92 (2): `onNotYet` adds "Not yet" beside "Different time?" on the same line: the Recipe's "Not yet · Update plan"
  *  (Adjust timing for a preferment or a mix, the starter re-plan for a feed), so "I haven't started" is as near as Done. */
-export function LateDoneChoice({fr,plannedAt,tappedAt,onPlanned,onAt,finishLeadMs,onNotYet}:{
+export function LateDoneChoice({fr,plannedAt,tappedAt,onPlanned,onAt,finishLeadMs,onNotYet,onTime=false}:{
   /** Round 113 (R6): the mix's planned time is not over: one answer, "Yes". */
-  fr:boolean;plannedAt:number;tappedAt:number;onPlanned:()=>void;onAt:(at:number)=>void;finishLeadMs?:number;onNotYet?:()=>void}){
+  onTime?:boolean;fr:boolean;plannedAt:number;tappedAt:number;onPlanned:()=>void;onAt:(at:number)=>void;finishLeadMs?:number;onNotYet?:()=>void}){
   const locale=fr?'fr':'en';
   const [value,setValue]=useState<string|null>(null);
   const local=(ms:number)=>{const d=new Date(ms);d.setMinutes(d.getMinutes()-d.getTimezoneOffset());return d.toISOString().slice(0,16);};
@@ -601,8 +601,8 @@ export function LateDoneChoice({fr,plannedAt,tappedAt,onPlanned,onAt,finishLeadM
   const five=(ms:number)=>Math.floor(ms/300000)*300000;
   const shownNow=finishLeadMs!==undefined?tappedAt:five(tappedAt);
   return <div data-late-done style={{display:'flex',flexWrap:'wrap',gap:8,alignItems:'center',margin:'-4px 0 12px'}}>
-    <button type="button" data-late-planned style={plain} onClick={onPlanned}>{fr?`Fait à ${formatPlanClock(new Date(plannedAt),locale)} (comme prévu)`:`Done at ${formatPlanClock(new Date(plannedAt),locale)} (as planned)`}</button>
-    {<button type="button" data-late-now style={plain} onClick={()=>{const now=clockNow(),grid=Math.floor(now/300000)*300000;onAt(finishLeadMs!==undefined?now-finishLeadMs:grid-shownNow<=300000?shownNow:grid);}}>{finishLeadMs!==undefined
+    <button type="button" data-late-planned style={plain} onClick={onPlanned}>{onTime?(fr?'Oui':'Yes'):fr?`Fait à ${formatPlanClock(new Date(plannedAt),locale)} (comme prévu)`:`Done at ${formatPlanClock(new Date(plannedAt),locale)} (as planned)`}</button>
+    {!onTime&&<button type="button" data-late-now style={plain} onClick={()=>{const now=clockNow(),grid=Math.floor(now/300000)*300000;onAt(finishLeadMs!==undefined?now-finishLeadMs:grid-shownNow<=300000?shownNow:grid);}}>{finishLeadMs!==undefined
       ?(fr?`Pétrissage terminé à l’instant · ${formatClock(new Date(tappedAt),locale)}`:`Finished mixing just now · ${formatClock(new Date(tappedAt),locale)}`)
       :(fr?`Fait à l’instant · ${formatClock(new Date(shownNow),locale)}`:`Done just now · ${formatClock(new Date(shownNow),locale)}`)}</button>}
     {value===null
@@ -702,10 +702,11 @@ function StepCard({
   // ("Have you mixed the dough?" with the B1.2 pair), not in a card above the list. Never a gate: the clock moves on.
   // Round 55 (Bangkok, 12:05 just after the starter and salt went in): a mix that starts with an autolyse is asked about
   // 15 minutes after the starter (or yeast) and salt go in, never mid-autolyse (`lateMixAfterH`).
-  // Round 113 (R6), round 118 (4): a mix is late, and asked about, only after its planned end plus 15 minutes; before, its
-  // tick is one tap.
+  const askAfterMs = finishLeadH !== undefined && lateMixAfterH !== undefined ? Math.max(RECORDED_ON_PLAN_MS, Math.round(lateMixAfterH * 3600000)) : RECORDED_ON_PLAN_MS;
+  // Round 113 (R6): a mix is late only after its planned end (plus 15 minutes): before, its tick is one tap, and the
+  // question it asks once it could have begun has one Done ("Yes") beside "Not yet".
   const lateAfterMs = finishLeadH !== undefined ? onTimeMs(finishLeadH, lateMixAfterH !== undefined ? lateMixAfterH - 0.25 : 0) : RECORDED_ON_PLAN_MS;
-  const lateHere = overview && open && !done && !started && !preview && !planPreview && !!onDoneAt && !!lateQuestion && at !== undefined && clockNow() - at > lateAfterMs && !prefAsk;
+  const lateHere = overview && open && !done && !started && !preview && !planPreview && !!onDoneAt && !!lateQuestion && at !== undefined && clockNow() - at > askAfterMs && !prefAsk;
   // The step's question line (round 27, H3): its tips name the subject; a step without tips asks about itself.
   const [askSpec, setAskSpec] = useState<AskSpec | null>(null);
   // Round 42 (1): the footer's chips and panels; one panel open at a time.
@@ -849,7 +850,7 @@ function StepCard({
           </span>
         </div>}
         {lateHere && lateAsk === null && at !== undefined && onDoneAt && <div data-late-question><p style={{ margin: '0 0 8px', fontSize: 16, fontWeight: 700, color: D.char }}>{lateQuestion}</p>
-          <LateDoneChoice fr={fr} plannedAt={at} tappedAt={clockNow()} finishLeadMs={finishLeadH !== undefined ? Math.round(finishLeadH * 3600000) : undefined} onPlanned={() => onDone()} onAt={t => onDoneAt(t)} onNotYet={onNotYet}/></div>}
+          <LateDoneChoice onTime={clockNow() - at <= lateAfterMs} fr={fr} plannedAt={at} tappedAt={clockNow()} finishLeadMs={finishLeadH !== undefined ? Math.round(finishLeadH * 3600000) : undefined} onPlanned={() => onDone()} onAt={t => onDoneAt(t)} onNotYet={onNotYet}/></div>}
         {held && !direct && !lateHere && !done && (action ?? !passive) && part !== 'wait' && lateAsk === null && <p data-held-step style={{margin:'-8px 0 12px',fontSize:15,color:D.ash}}>{fr ? 'Fait ?' : 'Done?'} · <button type="button" onClick={tap} style={{minHeight:44,padding:'10px 0',border:0,background:'transparent',font:'inherit',color:D.terra,textDecoration:'underline',textUnderlineOffset:3,cursor:'pointer'}}>{fr ? 'Étape faite' : 'Step done'}</button></p>}
         {/* "Step done" near the top of the open step, full size (round 26, B1.5: an 18 px box below long panels was
             missed, and the one tapped belonged to whatever step had opened). The bottom bar keeps back and forward only. */}
@@ -1433,7 +1434,8 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
   // Round 55: hours from the mixing step's start (the autolyse) to 15 minutes after the starter/yeast and salt go in.
   const lateMixAfterGuideH = (() => { const mixAct = schedule.availabilityActions?.find(a => a.id === 'mix');
     return autolyseAction && mixAct && +mixAct.at > +autolyseAction.at ? (+mixAct.at - +autolyseAction.at) / 3600000 + 0.25 : undefined; })();
-  /** Round 118 (4): the mix is asked about once its own length and 15 minutes have passed (R6, `onTimeMs`), everywhere. */
+  /** Round 118 (4): Home, the bar and the Recipe ask about the mix once its own length and 15 minutes have passed (R6,
+   *  `onTimeMs`). The step itself still offers "Yes · Not yet" from 15 minutes in: a baker who has not begun answers there. */
   const mixAskAfterMs = onTimeMs(schedule.mixingDurationH ?? 0, lateMixAfterGuideH !== undefined ? lateMixAfterGuideH - 0.25 : 0);
   const [learnTerm, setLearnTerm] = useState<string | null>(null);
   // Round 60 (a): Baking & serving is a list like Preparation (rows open in place); only the phase-less guide pages.
@@ -2085,6 +2087,8 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
   // read "until 14h45"); a time the baker typed re-times the card, so its clock times hold.
   const mixOpenedLate = !!phase && !mixDoneStated && Date.now() > +mixCardStart + 5 * 60000;
   const kneadResumes = mixFinishAction && !mixOpenedLate ? clockFor(mixFinishAction.at, mixCardStart) : null;
+  // Round 118 (4): while that rest is still under way by the plan, its end is said for a baker who began on time.
+  const restEnds = mixOpenedLate && !kneadResumes && mixFinishAction && +mixFinishAction.at > Date.now() ? clockFor(mixFinishAction.at, mixCardStart) : null;
   const mixSequence: { bold: string; note: string }[] = preMixAutolyse > 0 ? [
     // Wheat sourdough: autolyse before the mix, then starter and salt, then the planned rest.
     laterAutolysedBatch
@@ -2095,7 +2099,7 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
   ] : mixRestMin > 0 ? [
     // Autolyse inside the mixing window: flour and water, the planned rest, then leavening and salt.
     {bold:flourWaterLine(''),note:''},
-    {bold:kneadResumes?(l==='fr'?`Couvrez et laissez reposer ${mixRestMin} min, jusqu’à ${kneadResumes}.`:`Cover and rest ${mixRestMin} min, until ${kneadResumes}.`):(mixOpenedLate?(l==='fr'?`Couvrez et laissez reposer ${mixRestMin} min.`:`Cover and rest ${mixRestMin} min.`):l==='fr'?`Couvrez et laissez reposer ${mixRestMin} min, comme prévu au planning.`:`Cover and rest ${mixRestMin} min, as scheduled.`),note:l==='fr'?AUTOLYSE_NOTE.fr:AUTOLYSE_NOTE.en},
+    {bold:kneadResumes?(l==='fr'?`Couvrez et laissez reposer ${mixRestMin} min, jusqu’à ${kneadResumes}.`:`Cover and rest ${mixRestMin} min, until ${kneadResumes}.`):(mixOpenedLate?(l==='fr'?`Couvrez et laissez reposer ${mixRestMin} min${restEnds?`, jusqu’à ${restEnds} si vous avez commencé à l’heure`:''}.`:`Cover and rest ${mixRestMin} min${restEnds?`, until ${restEnds} if you began on time`:''}.`):l==='fr'?`Couvrez et laissez reposer ${mixRestMin} min, comme prévu au planning.`:`Cover and rest ${mixRestMin} min, as scheduled.`),note:l==='fr'?AUTOLYSE_NOTE.fr:AUTOLYSE_NOTE.en},
     {bold:leavenStep,note:''},
   ] : [
     {bold:flourWaterLine(''),note:''},
@@ -2365,7 +2369,7 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
     const latestAt = begun[begun.length - 1].at;
     const first = begun.find(st => st.at === latestAt)!;
     const kind = stepKinds.current.get(first.step);
-    if (first.done || first.started || now - first.at <= (kind?.mixing && onMixComplete ? mixAskAfterMs : RECORDED_ON_PLAN_MS)) return 0;
+    if (first.done || first.started || now - first.at <= (kind?.mixing && lateMixAfterGuideH !== undefined ? Math.max(RECORDED_ON_PLAN_MS, lateMixAfterGuideH * 3600000) : RECORDED_ON_PLAN_MS)) return 0;
     return kind && (kind.mixing || kind.firstAction || kind.feed !== undefined) ? first.step : 0;
   })();
   const overviewOpens = (s: number) => {
