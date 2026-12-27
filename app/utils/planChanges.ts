@@ -3,7 +3,7 @@
 // fridge length ("Start Dough Sat 8:15am (was 10:30am) · fridge 19 h 45 (was 21 h 45) · yeast 1.3 g (was 1.2 g)").
 // Pure: the page passes the plan the baker had (frozen when the change began) and the plan on screen.
 import { formatClock, enDateTag } from './units';
-import { formatDuration } from './duration';
+import { formatSpell } from './duration';
 import { formatYeastDose } from './prefermentDose';
 
 export interface PlanSnapshotStep { key: string; label: string; at: number }
@@ -78,12 +78,12 @@ export function planChanges(before: PlanSnapshot | null | undefined, after: Plan
   const first = moved.filter(([, a]) => KEY_FIRST.test(a.key));
   out.push(...first.map(stepText));
   if (before.fridgeH !== undefined && after.fridgeH !== undefined && Math.abs(before.fridgeH - after.fridgeH) >= 0.25 && (before.fridgeH > 0 || after.fridgeH > 0)) {
-    const h = (x: number) => formatDuration(Math.round(x * 4) / 4, locale);
+    const h = (x: number) => formatSpell(Math.round(x * 4) / 4, locale);
     // A plan that drops (or gains) the fridge says so in words: "no fridge (was 17 h 30)", "fridge 17 h 30 (none before)".
     const text = after.fridgeH <= 0 ? `${fr ? 'sans frigo' : 'no fridge'} (${was} ${h(before.fridgeH)})`
       : before.fridgeH <= 0 ? `${fr ? 'frigo' : 'fridge'} ${h(after.fridgeH)} (${fr ? 'aucun avant' : 'none before'})`
       : `${fr ? 'frigo' : 'fridge'} ${h(after.fridgeH)} (${was} ${h(before.fridgeH)})`;
-    out.push({ kind: 'fridge', key: 'fridge', text });
+    if (h(before.fridgeH) !== h(after.fridgeH)) out.push({ kind: 'fridge', key: 'fridge', text });
   }
   if (before.yeastStages && after.yeastStages && before.yeastStages.name === after.yeastStages.name) {
     const name = after.yeastStages.name;

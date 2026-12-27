@@ -503,7 +503,7 @@ const ING: Record<string, Ingredient> = {
   artichoke: {
     id: 'artichoke', category: 'veg', bakeOrder: 'before',
     name: { en: 'Artichoke hearts (jarred)', fr: 'Cœurs d\'artichaut (en bocal)' },
-    prepNote: { en: 'Drain and halve before adding', fr: 'Égoutter et couper en deux avant d\'ajouter' },
+    prepNote: { en: 'Drain and quarter before adding', fr: 'Égoutter et couper en quartiers avant d\'ajouter' },
     qtyPerPizza: { amount: 60, unit: 'g', noteEN: 'hearts, quartered', noteFR: 'coeurs en quartiers' },
   },
 
@@ -640,8 +640,8 @@ const ING: Record<string, Ingredient> = {
     name: { en: 'Parmigiano Reggiano', fr: 'Parmesan Reggiano' },
     prepNote: { en: 'Grate finely — melts into other cheeses', fr: 'Râper finement — se mélange aux autres fromages' },
     prepNoteByStyle: {
-      neapolitan: { en: 'Use very sparingly — just a light dusting. Neapolitan style is not parmesan-heavy. Half before baking, half after.', fr: 'Utiliser très peu — juste un léger saupoudrage. Le style napolitain n\'est pas riche en parmesan. Moitié avant, moitié après cuisson.', timing: 3 },
-      sourdough:  { en: 'Use sparingly — light dusting only. Add half before baking, half after.', fr: 'Utiliser avec parcimonie. Moitié avant, moitié après cuisson.', timing: 3 },
+      neapolitan: { en: 'Use very sparingly — just a light dusting. Neapolitan style is not parmesan-heavy.', fr: 'Utiliser très peu — juste un léger saupoudrage. Le style napolitain n\'est pas riche en parmesan.', timing: 3 },
+      sourdough:  { en: 'Use sparingly — light dusting only.', fr: 'Utiliser avec parcimonie.', timing: 3 },
     },
     qtyPerPizza: { amount: 30, unit: 'g', noteEN: 'a small handful · grated', noteFR: 'une petite poignée · râpé' },
     qtyMultiplierByStyle: { roman: 1.2, pan: 1.3 },
@@ -1145,8 +1145,8 @@ const ING: Record<string, Ingredient> = {
     name: { en: 'Pecorino Romano (grated)', fr: 'Pecorino Romano (râpé)' },
     prepNote: { en: 'Grate finely — saltier than parmesan, use sparingly', fr: 'Râper finement — plus salé que le parmesan, utiliser avec parcimonie' },
     prepNoteByStyle: {
-      neapolitan: { en: 'Add half before baking, half after — at 450°C pecorino browns quickly. The post-bake addition gives fresh sharpness.', fr: 'Ajouter moitié avant, moitié après cuisson — à 450 °C le pecorino dore rapidement. L\'ajout après cuisson donne une note fraîche et tranchante.', timing: 3 },
-      sourdough:  { en: 'Same as Neapolitan — split between before and after baking.', fr: 'Même que le napolitain — partager entre avant et après cuisson.', timing: 3 },
+      neapolitan: { en: 'Grate finely — saltier than parmesan, use sparingly', fr: 'Râper finement — plus salé que le parmesan, utiliser avec parcimonie', timing: 3 },
+      sourdough:  { en: 'Grate finely — saltier than parmesan, use sparingly', fr: 'Râper finement — plus salé que le parmesan, utiliser avec parcimonie', timing: 3 },
     },
     qtyPerPizza: { amount: 30, unit: 'g', noteEN: 'a small handful · grated', noteFR: 'une petite poignée · râpé' },
     goodEnough: { name: { en: 'Aged Pecorino or Parmigiano Reggiano', fr: 'Pecorino affiné ou Parmigiano Reggiano' } },

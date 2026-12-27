@@ -7449,7 +7449,8 @@ export default function Home() {
       return {text:`${fr?'':'Next: '}${barStepTitle(title)}`,when,sr:barNowLine?.full&&!barNowLine.due?barNowLine.full:`${fr?'Ensuite\u00a0: ':'Next: '}${title} · ${when}`};};
     if(guideClock){
       const under=mixStarted?mixExecution??execution:prefStarted?execution:null;
-      if(under&&(guideClock.kind==='now'||guideClock.at-now<RECORDED_ON_PLAN_MS))return {text:`${fr?'Début':'Started'} ${formatClock(new Date(under.actualAt),locale)}`,due:true};
+      // Only on the started step itself: on Saturday the take-out read Friday's "Started 7:15pm" (round 117).
+      if(under&&guideClock.at-under.actualAt<=RECORDED_ON_PLAN_MS&&(guideClock.kind==='now'||guideClock.at-now<RECORDED_ON_PLAN_MS))return {text:`${fr?'Début':'Started'} ${formatClock(new Date(under.actualAt),locale)}`,due:true};
       if(homeAsk==='mix')return dueLine(fr?'Pétrir la pâte':'Start Dough'); // until she answers, the bar names no later step (round 111)
       if(barWait&&barNowLine?.due&&barNext)return dueLine(barNext.title);
       if((guideClock.kind==='now'||guideClock.at<=now)&&!barWait)return dueLine(guideClock.title);

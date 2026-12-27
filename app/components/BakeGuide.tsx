@@ -276,7 +276,8 @@ export interface AmountRow { key: string; value: string; name: string; detail?: 
 export function Amounts({ rows }: { rows: AmountRow[] }) {
   return <dl className="bh-amounts" data-step-amounts>{rows.map(given => {
     // "258 g (≈ 2 cups)": the volume is the detail line.
-    const vol = /^(.*?) \((.*)\)$/.exec(given.value);
+    // "2 ⅜ tsp table salt · 14 g": so are the salt's kind and grams (round 117: cut off at 390 px, "· 14").
+    const vol = /^(.*?) \((.*)\)$/.exec(given.value) ?? /^(.*?(?:tsp|c\. à café)) (?:de )?((?:table salt|sel fin) · .*)$/.exec(given.value);
     const row = vol ? { ...given, value: vol[1], detail: <>{vol[2]}{given.detail && <> · {given.detail}</>}</> } : given;
     const m = /^([≈\s\d.,\u00a0\u202f¼½¾⅛⅓⅔⅜⅝⅞–-]+)(\D.*)?$/.exec(row.value);
     return <div key={row.key} data-amount={row.key} data-wide={row.wide || undefined}>
@@ -3560,7 +3561,9 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
               <>
                 <Steps items={[
                   { bold: l === 'fr' ? `${measure === 'noScale' ? 'Divisez la pâte' : 'Pesez la pâte puis divisez-la'} en ${numItems} pâtons de même poids${recipe?.totalDough ? ` (${displayWeight(Math.round(pieceWeightG(recipe.totalDough, numItems, recipe.wastePct)),u,l)} chacun ; le reste est pour le bol)` : ''}` : `${measure === 'noScale' ? 'Divide the dough' : 'Weigh dough and divide'} into ${numItems} equal pieces${recipe?.totalDough ? ` (${displayWeight(Math.round(pieceWeightG(recipe.totalDough, numItems, recipe.wastePct)),u,l)} each; the rest is for the bowl)` : ''}`, note: (t.raw('divide.pizza.steps') as { bold: string; note: string }[])[0].note },
-                  ...(t.raw('divide.pizza.steps') as { bold: string; note: string }[]).slice(1),
+                  // Round 117 (Sofia, 10 balls): half the balls come out first, so they go to the fridge in two boxes.
+                  ...(t.raw('divide.pizza.steps') as { bold: string; note: string }[]).slice(1).map((step, i, all) => i === all.length - 1 && ballsWait?.staggerMin != null
+                    ? { ...step, bold: l === 'fr' ? 'Répartissez les boules dans deux boîtes fermées ou sur deux plaques farinées' : 'Split the balls between two covered containers or floured trays', note: l === 'fr' ? 'vous en sortirez la moitié d’abord' : 'half come out first' } : step),
                   ...shapeCover(isTwoPhase),
                 ]} />
               </>

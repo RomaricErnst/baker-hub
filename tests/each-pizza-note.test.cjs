@@ -32,8 +32,9 @@ test('the quantity screen shows the note under the count, and Custom shows it un
  assert.match(render({bakeType:'pizza',styleKey:'pan',roundView:'count'}),/data-each-pizza[^>]*><span>Each pizza: 600 g in a pan of about 25 × 35 cm/);
  assert.match(render({bakeType:'pizza',styleKey:'roman',roundView:'size',itemWeight:700,locale:'fr'}),/data-each-pizza[^>]*>Chaque pizza : 700/);
  assert.match(render({bakeType:'pizza',styleKey:'neapolitan',roundPizza:true,roundView:'count',itemWeight:260,diameter:30,calculatedWeight:260}),/260 g each · about 30 cm/);
- // A weight the baker typed no longer matches a diameter, so none is claimed.
- assert.doesNotMatch(render({bakeType:'pizza',styleKey:'neapolitan',roundPizza:true,roundView:'count',itemWeight:300,diameter:30,calculatedWeight:260}),/data-each-pizza/);
+ // A weight the baker typed no longer matches a diameter, so none is claimed; its line keeps "Adjust" (round 117).
+ {const typed=render({bakeType:'pizza',styleKey:'neapolitan',roundPizza:true,roundView:'count',itemWeight:300,diameter:30,calculatedWeight:260});
+  assert.match(typed,/data-each-pizza[^>]*><span>300 g each<\/span><button[^>]*data-adjust-weight/);assert.doesNotMatch(typed,/about 30 cm/);}
  assert.doesNotMatch(render({bakeType:'bread',styleKey:'pain_campagne',roundView:'count'}),/data-each-pizza/);
 });
 
