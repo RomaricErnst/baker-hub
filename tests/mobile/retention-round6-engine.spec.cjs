@@ -2,8 +2,8 @@
 const {test,expect}=require('../../.ci-tools/node_modules/@playwright/test');
 
 // 20 Nov 2026 retention round 6 (engine track), owner-approved batch.
-// B2 (Priya): Customize after a Simple sourdough recipe clears the feed Simple implied; Update recipe asks
-// the Starter question and shows no clash computed without it. B4 (Thomas): a pizza kneaded after work
+// B2 (Priya): Customize after a Simple sourdough recipe shows no clash computed without a starter (round 117: the
+// recipe's starter is kept, where round 6 cleared it and asked again). B4 (Thomas): a pizza kneaded after work
 // gets "out of the fridge when you're home, bake after the shortest warm-up" in the Before-your-recipe sheet.
 const stored=page=>page.evaluate(()=>JSON.parse(localStorage.getItem('bh_session_v1')||'null'));
 test.use({actionTimeout:20000});
@@ -23,7 +23,7 @@ async function walkTo(page,title,fill){
 
 test.describe('Priya: Customize after a Simple levain recipe',()=>{
  test.use({timezoneId:'Europe/London',locale:'en-GB'});
- test('Update recipe asks the Starter question, with no clash from a plan without it',async({page})=>{
+ test('Customize keeps the starter, with no clash; another starter answer re-plans',async({page})=>{
   const busy={version:1,blockers:{sleep:{enabled:true,from:'23:00',to:'07:00'},work:{enabled:true,from:'09:00',to:'17:30'}}};
   await install(page,{bh_profile_v1:JSON.stringify(busy)},'2026-11-30T19:30:00Z');
   await page.goto('/');
@@ -45,20 +45,17 @@ test.describe('Priya: Customize after a Simple levain recipe',()=>{
   await page.locator('.bh-step-actions:visible').getByRole('button',{name:'Previous step',exact:true}).tap();
   // Priya's path: the bake time first (the plan now hangs off a provisional mix), then Update recipe.
   await page.getByRole('button',{name:'Edit: Bake time'}).tap();
-  await expect(page.getByText('Tell us when your starter was last fed.')).toBeVisible();
+  // Round 117 (W2): the starter the recipe was planned with stays (looking at Customize took its feeds off the plan), so
+  // nothing is asked and nothing clashes; the Starter step shows the answer, and another answer re-plans as before.
+  await expect(page.getByText('Tell us when your starter was last fed.')).toHaveCount(0);
   await expect(page.locator('[data-simple-decision]')).toHaveCount(0);
   await page.getByRole('button',{name:/Back to my choices/}).tap();
-  // Round 34 (owner): Customize after a Simple recipe shows Equipment and Flour preselected, still to check; passing
-  // them leads on to the Starter question (round 60 (c): My choices' "Equipment →" is gone; its row opens the step).
-  await page.getByRole('button',{name:'Edit: Your equipment',exact:true}).tap();
   const starterHeading=page.getByRole('heading',{name:'Your starter'});
-  for(let i=0;i<8&&!(await starterHeading.isVisible());i++){
-   const next=page.locator('.bh-step-actions:visible [data-bh-forward]:visible, .bh-step-actions:visible button:has-text("Update recipe"), .bh-step-actions:visible button:has-text("Flour →")').first();
-   await next.tap();await page.waitForTimeout(200);
-  }
+  await page.getByRole('button',{name:/^Edit: (?:Your )?[Ss]tarter/}).tap();
   await expect(starterHeading).toBeVisible();
   await expect(page.locator('[data-simple-decision]')).toHaveCount(0);
-  expect((await stored(page)).lastFedTime??null).toBeNull();
+  const kept=await stored(page);
+  expect(kept.lastFedTime??null).not.toBeNull();expect(kept.starterEvents.some(e=>e.kind==='pre_mix')).toBe(true);
   // Answered, the recipe is made from a complete plan, with its starter feeds.
   await page.getByRole('button',{name:'4–5 days ago'}).tap();
   await page.getByRole('button',{name:'Active & healthy'}).tap();

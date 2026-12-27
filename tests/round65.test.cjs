@@ -17,8 +17,8 @@ const page=read('app/[locale]/page.tsx'),guide=read('app/components/BakeGuide.ts
 const at=s=>new Date(Date.parse(s+'Z'));
 
 test('R01: a plan keeps its mix on Key times even when the clock is past it', () => {
-  a.match(page,/Round 65 \(R01\)/);
-  a.match(page,/if\(!startRowIsMix&&!events\.some\(e=>e\.key==='mix'\)\)\{const mix=planCalendarEvents\(-Infinity\)\.find\(e=>e\.key==='mix'\);if\(mix&&\+mix\.at>\+firstRecipeAction\)events\.push\(mix\);\}/);
+  // Round 117 (W1): the rows read the whole plan from its first action, not from the clock, so no step has to be put back.
+  a.match(page,/const events=planCalendarEvents\(\+firstRecipeAction-60000\);/);
 });
 
 test('R02: the take-out is a key time with its warm-up on the row; no sentence above Key times', () => {
