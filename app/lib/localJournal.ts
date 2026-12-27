@@ -538,6 +538,12 @@ export function liveBakeRows(entries: JournalEntry[], now = Date.now(), locale?:
       continue;
     }
     if (!journalBakeInProgress(entry, now)) continue;
+    // Round 122 (p2, two runs: "I've just fed it again", the new plan never chosen, Home said "Wed 7:15am, Next: Mix"): a
+    // starter plan waiting for its update is no plan to announce; the card says what to do, and opens it.
+    if (locale && entry.session.starterRecoveryPending && entry.session.protocolStale && !entry.session.mixExecution) {
+      rows.push({ entry, at: now, label: locale.startsWith('fr') ? 'Mettre à jour votre planning' : 'Update your plan', current: true, started: true });
+      continue;
+    }
     // Round 94: the card's step and its tap are one answer (`homeTarget`).
     if (target) { rows.push({ entry, at: target.at, label: target.label, current: target.current, ...(target.ask ? { ask: target.ask } : {}), ...(journalBakeStarted(entry, now) ? { started: true } : {}) }); continue; }
     if (plan) continue;

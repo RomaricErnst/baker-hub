@@ -58,7 +58,7 @@ test('a later tick leaves the earlier steps unticked; the bar and the row move p
 
 test('oven time: pizzas one at a time, a loaf, and two bakes in one oven',()=>{
  assert.equal(O.ovenBusyMinutes('pizza','neapolitan',6,'home_oven_standard'),90);
- assert.equal(O.bakeEndAt(Date.UTC(2026,10,21,11,30),87),Date.UTC(2026,10,21,13,0),'7:30–9:00pm');
+ assert.equal(O.bakeEndAt(Date.UTC(2026,10,21,11,30),90),Date.UTC(2026,10,21,13,0),'7:30–9:00pm');
  assert.equal(O.bakeEndAt(T,12),null,'one short bake has no range');
  assert.equal(O.ovenBusyMinutes('bread','pain_campagne',1,'dutch_oven'),45);
  assert.ok(O.sameOven('dutch_oven','home_oven_stone_bread'));

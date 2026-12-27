@@ -900,6 +900,10 @@ utils.ts STYLE_FERM_DEFAULTS · SchedulePicker.tsx STYLE_FERM_DEFAULTS · Fermen
   - Balls out and dinner moved past their time out: `ballsBackFor` offers the fridge now and a second take-out at their shortest time before the new bake; applying it unticks the take-out (`bh-untick`).
   - One "last pizza" time: `ovenBusyMinutes` for pizza is `minutesPerPizza` × pizzas and `bakeEndAt` sits on the 5-minute grid, as `lastPizzaOut`. The bake step keeps "Put the last balls back in the fridge until their turn" while the pizzas bake.
   - Folds all forgotten: the shaping page says once that it is fine (`data-missed-folds`).
+  - The auth listener's `setProtocolStale(false)` is gone: it wiped "You changed your choices" on every page load, so a bake time moved and never applied reopened with two plans. `planUnaccepted` also covers a pending bake time (the journal keeps the accepted plan), and `keepAcceptedBakeTime` restores the whole accepted bake, starter steps included. Phone spec `round122.spec.cjs`.
+  - Change times on a sourdough opens the accepted plan (`sessionRestored` and a fresh planner), as after a reload.
+  - Knead is Now on its quarter hour and stays until the first fold (`mixAdd`).
+  - A suggested bake its levers plan gets the cool-kitchen preference too (`withCoolBulk` in `leverAt`). Home says "Update your plan" while a starter recovery waits.
 
 ## Supabase & Auth
 - Project: mguwsdonfsyioyelseuf (ap-southeast-1) · URL https://mguwsdonfsyioyelseuf.supabase.co

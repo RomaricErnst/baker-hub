@@ -214,7 +214,8 @@ test('reopening during starter recovery preserves history and never revives the 
  // on there is "Update my recipe", and the missed feed is not revived either.
  const update=page.getByRole('button',{name:'Update my recipe',exact:true}).filter({visible:true}).first();
  await expect(review.or(heading).or(change).or(update).first()).toBeVisible();
- if(!(await review.or(heading).or(change).first().isVisible())){
+ // Round 122: a waiting update survives the reload, so the Recipe shows it over the old plan.
+ if(await update.isVisible()||!(await review.or(heading).or(change).first().isVisible())){
   await expect(update).toBeEnabled();
   await expect(feed).toHaveCount(0);
   await expect.poll(validRecovery).toBe(true);

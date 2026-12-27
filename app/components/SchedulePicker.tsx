@@ -9124,10 +9124,12 @@ function FermentedSchedulePicker({ longBulk = false, onLongBulkChange, onPlanSea
    *  bake does (coolBulkPreferenceG), so choosing it gives the plan it would get. */
   function* withCoolBulk(candidate:SuggestedTargets[number],candidateBlocks:AvailabilityBlock[]):SearchWork<SuggestedTargets[number]>{
     if(!candidate.starter)return candidate;
-    const factor=baseBulkFactor(),before=probeBulkFactorRef.current;
-    const better=yield* coolBulkPreferenceG(candidate.starter,factor,null,candidateBlocks,{mix:null,feed:null,refresh:null},false,candidate.bake,canRaiseStarterPct??null);
+    // Round 122 (p2: Thursday taken with 27 % levain and 3 h 15 of rise at 19 °C, where typing Thursday gives 11 h at 15 %): a
+    // bake its levers plan gets the same preference, judged from its own levain %.
+    const factor=candidate.levers?.factor??baseBulkFactor(),before=probeBulkFactorRef.current;
+    const better=yield* coolBulkPreferenceG(candidate.starter,factor,candidate.levers?.pct??null,candidateBlocks,{mix:null,feed:null,refresh:null},false,candidate.bake,canRaiseStarterPct??null);
     probeBulkFactorRef.current=before;
-    return better?{...candidate,start:better.checked.probe.start,starter:better.checked,cool:{factor:better.factor,pct:better.pct,long:better.long}}:candidate;
+    return better?{...candidate,...(candidate.levers?{levers:{...candidate.levers,pct:better.pct!==null&&candidate.levers.pct!==null&&better.pct>=candidate.levers.pct?better.pct:null,factor:better.factor}}:{}),start:better.checked.probe.start,starter:better.checked,cool:{factor:better.factor,pct:better.pct,long:better.long}}:candidate;
   }
   function* starterLeversAt(bake:Date,candidateBlocks:AvailabilityBlock[]):Generator<void,SuggestedTargets[number]|null>{
     const pins:StarterPins={mix:null,feed:null,refresh:null};
@@ -9278,7 +9280,8 @@ function FermentedSchedulePicker({ longBulk = false, onLongBulkChange, onPlanSea
       if(tried.has(+bake))return tried.get(+bake)!;
       yield;
       const candidateBlocks=blocksFor(bake);
-      const found=candidateBlocks?yield* starterLeversAt(bake,candidateBlocks):null;
+      const lever=candidateBlocks?yield* starterLeversAt(bake,candidateBlocks):null;
+      const found=lever&&candidateBlocks?yield* withCoolBulk(lever,candidateBlocks):lever;
       tried.set(+bake,found);
       return found;
     };
