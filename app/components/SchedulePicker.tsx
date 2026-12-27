@@ -8120,12 +8120,14 @@ function FermentedSchedulePicker({ longBulk = false, onLongBulkChange, onPlanSea
     const base=baseBulkFactor(),long=base*bulkStretch;
     const longer=found&&(yield* attempt(long,Math.max(BULK_RETARD_COOL_SHARE,1/bulkStretch)));
     if(longer)return {checked:longer,factor:long,pct:null,long:true};
+    // A whole rise, to the quarter hour every step is set on.
+    const wholeRise=(factor:number)=>1-0.25/(sourdoughBulkH(styleKey,kitchenTemp)*factor);
     // Round 120: no plan, or one that cuts its own rise short: the whole rise overnight, with less levain.
-    if(mayRaise&&bakeType==='bread'&&planningMode==='last_fed'&&(!found||warmBulkShare(found.validation.schedule!,mainFactor)<1-1e-6)){
+    if(mayRaise&&bakeType==='bread'&&planningMode==='last_fed'&&(!found||warmBulkShare(found.validation.schedule!,mainFactor)<wholeRise(mainFactor))){
       for(const pct of overnightStarterPcts(kitchenTemp)){
         const factor=starterBulkFactorFor(pct,kitchenTemp)*bulkStretch;
         overnightRiseRef.current=true;
-        try{const c=yield* attempt(factor,1-0.25/(sourdoughBulkH(styleKey,kitchenTemp)*factor));if(c)return {checked:c,factor,pct,long:true};}finally{overnightRiseRef.current=false;}
+        try{const c=yield* attempt(factor,wholeRise(factor));if(c)return {checked:c,factor,pct,long:true};}finally{overnightRiseRef.current=false;}
       }
     }
     const share=bulkRetardMinShare(kitchenTemp);
@@ -8911,13 +8913,14 @@ function FermentedSchedulePicker({ longBulk = false, onLongBulkChange, onPlanSea
         const better=yield* coolBulkPreferenceG(checked,raisedPct!==null?starterBulkFactorFor(raisedPct,kitchenTemp):baseFactor,raisedPct,candidateBlocks,pins,Object.keys(overrides).length>0,pendingEatTime,canRaiseStarterPct?mayRaise:null);
         if(better){checked=better.checked;raisedPct=better.pct;longNow=better.long;}
       }
-      // Round 120: still no plan: the whole rise overnight, with less levain.
-      if(!foundValid&&canRaiseStarterPct&&!holdStarterPct&&planningMode==='last_fed'&&Object.keys(overrides).length===0&&completedMixAt===undefined&&!execution&&!keptStarterPlan&&!replanRequested){
+      // Round 120: still no plan, at the feed ratio the search settled on (another one is applied and searched again first):
+      // the whole rise overnight, with less levain.
+      if(!foundValid&&(checked?.probe.result?.recommendedNextFeedRatio??nextFeedRatio)===nextFeedRatio&&canRaiseStarterPct&&!holdStarterPct&&planningMode==='last_fed'&&Object.keys(overrides).length===0&&completedMixAt===undefined&&!execution&&!keptStarterPlan&&!replanRequested){
         const night=yield* coolBulkPreferenceG(null,1,null,candidateBlocks,{mix:null,feed:null,refresh:null},false,pendingEatTime,mayRaise);
         if(night){checked=night.checked;raisedPct=night.pct;longNow=night.long;foundValid=true;unkept=null;}
       }
-      if((raisedPct??null)!==(autoStarterPct??null)&&!(holdStarterPct&&raisedPct===null))onAutoStarterPctChange?.(raisedPct);
-      // Always said with the plan: a replan running from an earlier render cannot tell what the page holds now.
+      // Always said with the plan (the longer bulk too): a replan running from an earlier render cannot tell what the page holds now.
+      if(!(holdStarterPct&&raisedPct===null))onAutoStarterPctChange?.(raisedPct);
       onLongBulkChange?.(longNow);
       setSearchFailed(!foundValid);
       setUnkeptPin(unkept);
