@@ -6131,7 +6131,9 @@ export default function Home() {
       // Round 37 (7): another bake's hands-on time belongs to that bake, not to this one. Bake again carried last
       // week's "Pizza night (other bake)" a week on, for a bake that was over. Its blocks are dropped and the bakes
       // under way now (never one that is over or more than 2 h past its bake: liveJournalBakes) take their place.
-      if (rb && restored.some(isOtherBakeBlock)) {
+      // Round 118 (Priya): every live bake counts, whether or not last week had one beside it (Bake again put the loaf's shaping
+      // at the minute the pizzas go in, while the same loaf planned as new moved it).
+      if (rb) {
         const kept = restored.filter(block => !isOtherBakeBlock(block));
         const bake = snap.eatTime ? shiftD(new Date(snap.eatTime)) : null;
         const start = busyWindowStart(Date.now(), bake ?? Date.now());
