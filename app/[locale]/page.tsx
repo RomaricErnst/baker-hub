@@ -70,6 +70,7 @@ import { useReloadOnNewDeployment } from '../hooks/useReloadOnNewDeployment';
 import { noteJournalNavigation, pendingJournalRemoval, subscribeJournalRemoval, undoJournalRemoval, removeJournalBake, finalizeJournalRemoval } from '../lib/journalRemoval';
 import StartNowSheet from '../components/StartNowSheet';
 import { findBakeStartingNow as findBakeStartingNowAt, proposedBakeStartingNow } from '../utils/startNow';
+import { leftOutShare, shapingFacts, shapingNoteLine, withRecordedShaping } from '../utils/lateShaping';
 import { bakeMoveChoices, doughAdvice, moveBake, normalizeRemainingPlan, onTimeMs, pastBroken, remainingPlan, remainingShape, startedAt, type BakeMoveChoice, type PlanPoint, type RemainingAnswer, type RemainingPlan } from '../utils/remainingPlan';
 import SwitchBakeDialog, { switchSubject } from '../components/SwitchBakeDialog';
 import { YeastChoiceCtx, YeastTypeSheet, type CommercialYeast } from '../components/YeastChoice';
@@ -110,7 +111,7 @@ import { prefersBroiler } from '../utils/ovenWords';
 import { clockMark, missedStepQuestion } from '../utils/guideProgress';
 import type { GuideArrival } from '../utils/guideArrival';
 import { ovenBusyMinutes, bakeEndAt, ovenClash, nextFreeOvenShift, ovenBusyClause, ovenUseEnd, ovenFreeAt, ovenTakenAt, type OvenUse } from '../utils/ovenWindow';
-import { listJournal, breadCoolingNow, homeQuestion, recordGeneratedBake, refreshCurrentJournalSnapshot, forgetCurrentJournalBake, setCurrentJournalId, currentJournalId, getJournalEntry, liveJournalBakes, liveBakeRows, mergeSharedJarRows, homeLayout, journalBakeOver, sessionJournalEntry, guidePlanSnapshot, journalBakeFinished, type JournalEntry, type LiveJournalBake, type HomeLayout, guideDoneTimes } from '../lib/localJournal';
+import { guideTickTimes, listJournal, breadCoolingNow, homeQuestion, recordGeneratedBake, refreshCurrentJournalSnapshot, forgetCurrentJournalBake, setCurrentJournalId, currentJournalId, getJournalEntry, liveJournalBakes, liveBakeRows, mergeSharedJarRows, homeLayout, journalBakeOver, sessionJournalEntry, guidePlanSnapshot, journalBakeFinished, type JournalEntry, type LiveJournalBake, type HomeLayout, guideDoneTimes } from '../lib/localJournal';
 import { deleteJournalPhotos } from '../lib/journalPhotos';
 import { archiveLocalBake, keptDraft, dropKeptDraft, type LocalBake, preservePreviousBake, acceptCurrentSessionStorage, clearSession, loadSession, saveSession, serializeStarterEvents, restoreStarterEvents, normalizeMixingBatches, normalizeFlourTarget, stashAuthIntent, readAuthIntent, clearAuthIntent, type SessionData } from '../lib/session';
 import { upsertBakeEvent } from '../lib/supabase/saveBakeEvent';
@@ -135,7 +136,7 @@ import {
   type BakeType, type StyleKey, type OvenType, type BreadOvenType, type AnyOvenType, type MixerType, type YeastType, type FlourBlend, type PrefermentType, poolishPeakHours, poolishPastPeakToleranceH,
 } from '../data';
 import {
-  buildSchedule, ballTimeOut, type PlanLadder, calculateRecipe, recommendedHydration, FRIDGE_TIME_CHOICES, fridgeTimeOffered, fridgeTimeTiming, longestFittingFridgeTime, formatTime, formatPlanTime, requiredPrefWarmupH, requiredPrefCooldownH,
+  buildSchedule, ballTimeOut, doughThermalPath, TARGET_FDT, type PlanLadder, calculateRecipe, recommendedHydration, FRIDGE_TIME_CHOICES, fridgeTimeOffered, fridgeTimeTiming, longestFittingFridgeTime, formatTime, formatPlanTime, requiredPrefWarmupH, requiredPrefCooldownH,
   type AvailabilityBlock, type EnteredYeastTiming, type ScheduleResult,
   starterBulkFactor, coolBulkStretch, COOL_BULK_FROM_C, raisedLevainFits, referenceStarterPct, prefTempAfterWarmup, sourdoughBulkH, sameDayLevainWindowH, hasCoherentScheduleShape, withLongerPreheat,
 } from '../utils';
@@ -2732,10 +2733,21 @@ export default function Home() {
   const exitLeadMin = entryShapeNow.shape;
   // Round 113: the one builder of a plan on screen and of every plan a late step or a moved bake proposes, so what is
   // shown, checked and applied is the same plan.
+  // Round 118 (1): the balls' shaping and fridge times the guide recorded off the plan (lateShaping.ts). A commercial dough
+  // whose recipe is made; without such a tick every plan is the object it was.
+  const shapingTicks = useMemo(() => { if (!recipeGenerated || !yeastType || yeastType === 'sourdough') return null;
+    const id = journalId ?? currentJournalId(); return guideClock?.tickedAt ?? (id ? guideTickTimes(id) : null); }, [recipeGenerated, yeastType, journalId, guideClock?.tickedAt]);
+  const doughHeq = (p: ScheduleResult) => !styleKey ? NaN : doughThermalPath(p, numItems, itemWeight, manualHydration ?? ALL_STYLES[styleKey].hydration, kitchenTemp, fridgeTemp, targetDoughTemp ?? TARGET_FDT[styleKey] ?? 24).heq;
+  const withShaping = (plan: ScheduleResult) => { const facts = shapingFacts(plan, shapingTicks);
+    if (!facts || !styleKey) return { plan, note: null };
+    const out = bakeType === 'pizza' ? ballTimeOut(styleKey, kitchenTemp) : null, warmH = plan.rtWarmupStart && plan.rtWarmupEnd ? (+plan.rtWarmupEnd - +plan.rtWarmupStart) / 3600000 : 0.75;
+    return withRecordedShaping(plan, facts, { minOutH: out?.minH ?? warmH + 1, maxOutH: out?.maxH ?? 0, busy: at => blocks.some(b => busyHit({ id: 'cold-out-2', at: new Date(at) }, +b.from, +b.to)),
+      heq: doughHeq }); };
   const buildPlan = (mix: Date, bake: Date, shape: PlanShape | undefined, chosenPreheatMin = preheatExtraMin, bulkFactor = levainBulkFactor): ScheduleResult =>
-    withHotProofPreheat(withLongerPreheat(buildSchedule(mix, bake, blocks, kitchenTemp, planPreheatMin, mixerType ?? 'hand', styleKey ?? '', numItems, selectedMixingBatches, (yeastType==='sourdough'||prefermentType==='levain'), bulkFactor, shape, planLadder),
-      bake, preheatMinFor(bake, chosenPreheatMin) - planPreheatMin, blocks), styleKey ?? '', kitchenTemp, blocks);
-  const schedule = useMemo(() => {
+    withShaping(withHotProofPreheat(withLongerPreheat(buildSchedule(mix, bake, blocks, kitchenTemp, planPreheatMin, mixerType ?? 'hand', styleKey ?? '', numItems, selectedMixingBatches, (yeastType==='sourdough'||prefermentType==='levain'), bulkFactor, shape, planLadder),
+      bake, preheatMinFor(bake, chosenPreheatMin) - planPreheatMin, blocks), styleKey ?? '', kitchenTemp, blocks)).plan;
+  /** The plan as made: what the recipe is dosed for. `schedule` below adds what the baker recorded off it. */
+  const plannedSchedule = useMemo(() => {
     if (!eatTime || startTime >= eatTime) return null;
     if (!mixerType) return null;
     // No style, no schedule. This used to fall back to Neapolitan, which built
@@ -2754,6 +2766,11 @@ export default function Home() {
     // Round 112 (B2): in a hot kitchen a shaped bread's oven goes on an hour before the bake (the Preheat step alone).
     return withHotProofPreheat(withLongerPreheat(plan, eatTime, shownPreheatExtraMin, blocks), styleKey, kitchenTemp, blocks);
   }, [startTime, eatTime, blocks, kitchenTemp, planPreheatMin, shownPreheatExtraMin, exitLeadMin, planLadder, mixerType, styleKey, numItems, selectedMixingBatches, yeastType, prefermentType, prefermentFlourPct, itemWeight, manualHydration, measuredFlourTemp, flourInFridge, targetDoughTemp, fridgeTemp, prefGoesInFridgeState, prefOffsetH, levainBulkFactor]);
+
+  const shapingPlan = useMemo(() => plannedSchedule ? withShaping(plannedSchedule) : null,
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  [plannedSchedule, shapingTicks]);
+  const schedule = shapingPlan?.plan ?? null, shapingNote = shapingPlan?.note ?? null;
 
   // Round 79 (owner): the pizza cards' lead-time badge is shown only for a topping whose prep starts before the preheat
   // visit; the plan's own preheat lead (bake time minus preheat start), else the oven's shown preheat.
@@ -2847,11 +2864,11 @@ export default function Home() {
   const recipe = useMemo(() => {
     if(mixExecution)return mixExecution.recipe;
     if(execution?.method==='none')return execution.recipe;
-    if (!styleKey || !schedule || !ovenType || !yeastType) return null;
+    if (!styleKey || !plannedSchedule || !ovenType || !yeastType) return null;
     try {
       const calculated=calculateRecipe(
         styleKey, ovenType as OvenType, numItems, itemWeight,
-        kitchenTemp, humidity, schedule, fridgeTemp, yeastType, 'custom',
+        kitchenTemp, humidity, plannedSchedule, fridgeTemp, yeastType, 'custom',
         mixerType as MixerType,
         manualHydration, manualOil, manualSugar, flourChosen ? flourBlend : undefined, prefermentType, priorityOverride,
         prefermentFlourPct ?? (
@@ -2886,7 +2903,7 @@ export default function Home() {
     } catch {
       return null;
     }
-  }, [mixExecution, execution, styleKey, ovenType, numItems, itemWeight, totalFlourTarget, kitchenTemp, waterSource, measuredWaterTemp, waterMethod, spiralIceConfirmed, mixingBatches, customMixerCapacityG, humidity, schedule, fridgeTemp, yeastType, mixerType, priorityOverride, manualHydration, manualOil, manualSugar, flourChosen, flourBlend, prefermentType, prefermentFlourPct, prefOffsetH, manualSalt, targetDoughTemp, flourInFridge, measuredFlourTemp, prefTempForBalance, wasteAllowance, addSeeds, prefGoesInFridge, feedToMixH, yeastPctOverride, effectiveYeastOverride, effectivePrefYeastOverride, effectiveStarterOverride]);
+  }, [mixExecution, execution, styleKey, ovenType, numItems, itemWeight, totalFlourTarget, kitchenTemp, waterSource, measuredWaterTemp, waterMethod, spiralIceConfirmed, mixingBatches, customMixerCapacityG, humidity, plannedSchedule, fridgeTemp, yeastType, mixerType, priorityOverride, manualHydration, manualOil, manualSugar, flourChosen, flourBlend, prefermentType, prefermentFlourPct, prefOffsetH, manualSalt, targetDoughTemp, flourInFridge, measuredFlourTemp, prefTempForBalance, wasteAllowance, addSeeds, prefGoesInFridge, feedToMixH, yeastPctOverride, effectiveYeastOverride, effectivePrefYeastOverride, effectiveStarterOverride]);
 
   // ── Baker-entered yeast, checked on the plan's own paths (round 8: bugs 3, 6, 7; M2) ──────────────
   // The calculated dough yeast (IDY %) of the plan before the baker typed: what a suggestion moves towards.
@@ -4033,7 +4050,7 @@ export default function Home() {
     ? (locale === 'fr' ? 'Le jour même, sans frigo : votre cuisine chaude fait le travail.' : 'Same day, no fridge: your warm kitchen does the work.') : null;
   const shortOutFor = (forRecipe: boolean) => {
     try {
-      if (!schedule || !eatTime || !blocks.length || !schedule.wasAutoAdjusted || yeastType === 'sourdough' || !styleKey || !mixerType) return null;
+      if (!schedule || schedule.recorded || !eatTime || !blocks.length || !schedule.wasAutoAdjusted || yeastType === 'sourdough' || !styleKey || !mixerType) return null;
       const exitOf = (plan: typeof schedule) => plan?.coldRetard2End ?? (plan && plan.coldRetardHours > 0 ? plan.coldRetardEnd : null);
       const exit = exitOf(schedule);
       if (!exit) return null;
@@ -7225,6 +7242,7 @@ export default function Home() {
       const wait=bakeType==='pizza'&&schedule.coldRetard2End?waitingBalls({exit:+schedule.coldRetard2End,bake:+eatTime,bakeEnd:null,maxH:ballTimeOut(styleKey??'',kitchenTemp,yeastType==='sourdough')?.maxH}):null;
       const base=remaining?.base?.bake;
       if(recordedMixAt!==undefined&&verdict==='ok')return null;
+      if(shapingNote)return null; // round 118: the shaping's own line says it
       return doughAdvice({verdict:recordedMixAt===undefined||verdict==='ok'?'none':verdict,moved:base===undefined||base===+eatTime?null:+eatTime<base?'earlier':'later',ballsGoodUntil:wait?.useBy??null,bake:+eatTime},fr);
     }
     const night=blocks.some(block=>isNightBlock(block)&&busyHit({id:step.key,at:step.at},+block.from,+block.to));
@@ -8655,7 +8673,7 @@ export default function Home() {
                   onRepeat={repeatCurrentRecipe} resultNotes={resultNotes} onResultNotesChange={pageNotesChange} onSave={saveCurrentSession} onShare={shareCurrentSession} sessionSaved={sessionSaved && !!user} onBakedChange={setBakedDone} completionEnabled={!hasFillings} sharedOven={sharedOven}
                   progressScope={journalId} planUnaccepted={planUnaccepted} mixDoneAt={mixStarted?null:mixExecution?.actualAt??(execution?.method==='none'?execution.actualAt:null)} prefDoneAt={execution&&execution.method!=='none'&&!prefStarted?execution.actualAt:null} mixDoneStated={!!(mixExecution?.stated??(execution?.method==='none'&&execution.stated))} prefDoneStated={!!(execution&&execution.method!=='none'&&execution.stated)} bakeEnd={recipeBakeEnd}
                   onMixTimeChange={at=>{if(mixExecution||execution?.method!=='none')markMixMade(at);else markPreparationMade(at);}} onPrefTimeChange={markPreparationMade} previousNote={previousNote}
-                  progressTarget={(destination==='protocol'&&protocolView==='dough'||destination==='service'&&serviceView==='dough')?guideProgressTarget:null} onClockStep={setGuideClock} lineBlocks={blocks} linePreferment={planLine.preferment}
+                  progressTarget={(destination==='protocol'&&protocolView==='dough'||destination==='service'&&serviceView==='dough')?guideProgressTarget:null} onClockStep={setGuideClock} shapingNote={shapingNote?{text:shapingNoteLine(shapingNote,bakeType!=='pizza',locale==='fr'),planned:shapingNote.planned}:null} leftOut={(spell,now)=>schedule?leftOutShare(schedule,spell,now,doughHeq):NaN} lineBlocks={blocks} linePreferment={planLine.preferment}
                   phase={destination==='service'?'cooking':'preparation'} onRate={()=>setJournalRequest(v=>v+1)}
                   active={destination==='protocol'&&protocolView==='dough'||destination==='service'&&serviceView==='dough'}
                   onNavigateToCooking={step=>{setServiceView('dough');openDestination('service',step?{step}:{});}}
@@ -9518,7 +9536,7 @@ export default function Home() {
                   onRepeat={repeatCurrentRecipe} resultNotes={resultNotes} onResultNotesChange={pageNotesChange} onSave={saveCurrentSession} onShare={shareCurrentSession} sessionSaved={sessionSaved && !!user} onBakedChange={setBakedDone} completionEnabled={!hasFillings} sharedOven={sharedOven}
                   progressScope={journalId} planUnaccepted={planUnaccepted} mixDoneAt={mixStarted?null:mixExecution?.actualAt??(execution?.method==='none'?execution.actualAt:null)} prefDoneAt={execution&&execution.method!=='none'&&!prefStarted?execution.actualAt:null} mixDoneStated={!!(mixExecution?.stated??(execution?.method==='none'&&execution.stated))} prefDoneStated={!!(execution&&execution.method!=='none'&&execution.stated)} bakeEnd={recipeBakeEnd}
                   onMixTimeChange={at=>{if(mixExecution||execution?.method!=='none')markMixMade(at);else markPreparationMade(at);}} onPrefTimeChange={markPreparationMade} previousNote={previousNote}
-                  progressTarget={(destination==='protocol'&&protocolView==='dough'||destination==='service'&&serviceView==='dough')?guideProgressTarget:null} onClockStep={setGuideClock} lineBlocks={blocks} linePreferment={planLine.preferment}
+                  progressTarget={(destination==='protocol'&&protocolView==='dough'||destination==='service'&&serviceView==='dough')?guideProgressTarget:null} onClockStep={setGuideClock} shapingNote={shapingNote?{text:shapingNoteLine(shapingNote,bakeType!=='pizza',locale==='fr'),planned:shapingNote.planned}:null} leftOut={(spell,now)=>schedule?leftOutShare(schedule,spell,now,doughHeq):NaN} lineBlocks={blocks} linePreferment={planLine.preferment}
                   phase={destination==='service'?'cooking':'preparation'} onRate={()=>setJournalRequest(v=>v+1)}
                   active={destination==='protocol'&&protocolView==='dough'||destination==='service'&&serviceView==='dough'}
                   onNavigateToCooking={step=>{setServiceView('dough');openDestination('service',step?{step}:{});}}

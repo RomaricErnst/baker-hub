@@ -182,8 +182,8 @@ for(const lang of ['en','fr']){
 
  test(`${lang}: 104 a forgotten fold gets one line; Home asks about the mix until it is answered`,async({page})=>{
   const f=fixture('r73-neapolitan.json');
-  // 8:50pm: the rise has begun on the clock, nothing recorded. The guide saves its own plan, then Home is read.
-  await install(page,f,SGT('2026-12-17T20:50'));
+  // 9:02pm (8:50pm until round 118: the question waits for the mix's 45 minutes and 15 more): the rise has begun, nothing recorded. The guide saves its own plan, then Home is read.
+  await install(page,f,SGT('2026-12-17T21:02'));
   await home(page,lang);await resume(page);
   await expect(page.locator('section[data-direct-step]:visible [data-direct-title]').first()).toBeVisible({timeout:20000});
   await page.waitForTimeout(800);
