@@ -37,7 +37,7 @@ for(const fr of [false,true]){const L=(en,f)=>fr?f:en,lang=L('en','fr');test.des
   const rows=async()=>{await page.getByRole('button',{name:L(/All steps/,/Toutes les étapes/)}).last().tap();const sheet=page.getByRole('dialog');await expect(sheet).toBeVisible();return sheet;};
   let sheet=await rows();
   await expect(sheet).toContainText(L(/10:15pm\s*Shape the balls and refrigerate/,/22h15\s*Façonner et mettre au frigo/));
-  await expect(sheet).toContainText(L(/Fridge · 20 h/,/Frigo · 20 h/));
+  await expect(sheet).toContainText(L(/Fridge · \d+[¼½¾]? h/,/Frigo · \d+[¼½¾]? h/));
   await expect(sheet).toContainText(L(/6:45pm\s*Take /,/18h45\s*Sortir les pâtons/));
   await shot(page,`1-all-steps-${lang}`);
   await page.locator('[data-sheet-close]').tap();

@@ -67,6 +67,8 @@ test('EN: Step done moves the bar and Go to at once; the overview opens on the s
  await expect(bar(page)).toContainText(/Now: .+ at \d/);
  await expect(bar(page)).not.toContainText('Divide and shape into balls');
  // Round 46 (B): the ticked step stays open where it is; round 78: the bar's brown button reads the next step in order.
+ // Round 118: the fridge, minutes after the shaping, has the bar's button first; then the next step.
+ const fridge=page.locator('[data-done-place="done"]:visible').first();await expect(fridge).toContainText(/fridge/i);await fridge.click();
  await expect(page.locator('.bh-direct-bar [data-step-next]')).toHaveAccessibleName(/^Next step: .+/);
  await expect(page.getByText(/\bStep \d+ \/ \d+/)).toHaveCount(0);
  // A short bulk that goes straight to the fridge: no "less than 30% rise … dense".
