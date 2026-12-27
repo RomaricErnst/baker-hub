@@ -107,7 +107,7 @@ test('6: the first action of the plan (a starter take-out or first feed included
 // ── 7. A finished bake is never another bake's busy time ────────────────────────────────────────────────────────
 test('7: Bake again drops the saved "other bake" blocks and takes only the bakes under way now', () => {
   const page = fs.readFileSync(path.join(__dirname, '../app/[locale]/page.tsx'), 'utf8');
-  assert.match(page, /if \(rb && restored\.some\(isOtherBakeBlock\)\) \{\n\s+const kept = restored\.filter\(block => !isOtherBakeBlock\(block\)\);/);
+  assert.match(page, /if \(rb\) \{\n\s+const kept = restored\.filter\(block => !isOtherBakeBlock\(block\)\);/);
   assert.match(page, /const live = bake \? otherBakeBlocks\(\)\.filter/);
   // otherBakeBlocks reads liveJournalBakes, which never returns a bake that is over except as a Rate row, skipped.
   assert.match(page, /function otherBakeBlocks\(\):AvailabilityBlock\[\]\{[\s\S]{0,200}if\(row\.rate\|\|other\.id===own\|\|other\.eatTime==null\)continue;/);
