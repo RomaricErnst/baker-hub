@@ -357,16 +357,18 @@ export function QuietChip({ on, label, name, onTap, data }: { on: boolean; label
  *  "gone way too far … needs a refreshment") and King Arthur Baking, "Ripe sourdough starter" (risen, beginning to sag:
  *  time to mix; still rising: not yet ripe). */
 export function StarterStates({ fr }: { fr: boolean }) {
-  const rows = fr ? [['Monte encore :', 'attendez, puis vérifiez à nouveau.'], ['À son pic :', 'pétrissez.'], ['Commence à redescendre :', 'à peine, vous pouvez encore pétrir ; s’il est bien retombé, rafraîchissez-le à nouveau et ajustez le planning.']]
-    : [['Still rising:', 'wait, then check again.'], ['At its peak:', 'start the dough.'], ['Already falling:', 'if it has only just begun, you can still start the dough; if it has fallen well back, feed it again and adjust the plan.']];
+  const rows = fr ? [['Monte encore :', 'attendez, puis vérifiez à nouveau.'], ['À son pic :', 'pétrissez.'], ['Commence à redescendre :', 'à peine, vous pouvez encore pétrir ; s’il est bien retombé, rafraîchissez-le à nouveau.']]
+    : [['Still rising:', 'wait, then check again.'], ['At its peak:', 'start the dough.'], ['Already falling:', 'if it has only just begun, you can still start the dough; if it has fallen well back, feed it again.']];
   return <ul data-starter-states style={{ margin: '8px 0 4px', padding: 0, listStyle: 'none', display: 'grid', gap: 4, fontSize: 15, lineHeight: 1.45 }}>
     {rows.map(([state, action]) => <li key={state}><strong style={{ color: D.char }}>{state}</strong> {action}</li>)}
   </ul>;
 }
-export function StarterCheck({ fr, onAdjust }: { fr: boolean; onAdjust: () => void }) {
+export function StarterCheck({ fr, onFedAgain }: { fr: boolean; onFedAgain: () => void }) {
   // Round 110 (2.4): each answer is given in place, in the words of the readiness signs above (`StarterStates`). "Still
   // rising" and "Already falling" opened the bake-time page, which read "No complete plan found" for a plan that had not
-  // changed; the way to the plan is now one quiet link under "Already falling", for a starter that has fallen well back.
+  // changed; round 120 (A2): under
+  // "Already falling" the one link says it was fed again, and the plan follows that feed ("Adjust the plan" answered that
+  // the old plan still fits).
   const [answer, setAnswer] = useState<'ready' | 'rising' | 'falling' | null>(null);
   const chip = (on: boolean): React.CSSProperties => ({ minHeight: 44, padding: '0 6px', borderRadius: 12, border: on ? '1.5px solid var(--terra)' : '1px solid var(--border)', background: on ? 'var(--cream)' : 'var(--paper)', color: 'var(--char)', font: 'inherit', fontSize: 14, fontWeight: on ? 600 : 500, cursor: 'pointer' });
   const line = answer === 'ready' ? (fr ? 'Pétrissez à l’heure prévue.' : 'Start the dough at the planned time.')
@@ -379,7 +381,7 @@ export function StarterCheck({ fr, onAdjust }: { fr: boolean; onAdjust: () => vo
       <button type="button" data-starter-check-falling aria-pressed={answer === 'falling'} style={chip(answer === 'falling')} onClick={() => setAnswer('falling')}>{fr ? 'Retombe déjà' : 'Already falling'}</button>
     </div>
     {line && <p role="status" data-starter-check-answer={answer ?? undefined} style={{ margin: '6px 0 0', fontSize: 14, color: 'var(--ash)' }}>{line}
-      {answer === 'falling' && <>{' '}<button type="button" data-starter-check-adjust onClick={onAdjust} style={{ minHeight: 44, padding: '0 2px', border: 0, background: 'transparent', font: 'inherit', color: 'var(--terra)', cursor: 'pointer' }}>{fr ? 'Ajuster le plan' : 'Adjust the plan'}</button></>}</p>}
+      {answer === 'falling' && <>{' '}<button type="button" data-starter-fed-again onClick={onFedAgain} style={{ minHeight: 44, padding: '0 2px', border: 0, background: 'transparent', font: 'inherit', color: 'var(--terra)', cursor: 'pointer' }}>{fr ? 'C’est fait, rafraîchi à l’instant' : 'I’ve just fed it again'}</button></>}</p>}
   </div>;
 }
 function useWeightText() {
@@ -2909,7 +2911,7 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
         if(mixing&&onMixComplete)onMixComplete(!actionDone);
         // A tick marks only the step tapped (20 Nov 2026 round 6, owner's decision D2: ticking the shaping also ticked
         // "Start Dough" and the folds, which read as "says I folded when I didn't"). Earlier unticked steps stay plain.
-        const next = mixing&&onMixComplete&&actionDone?new Set([...doneSteps].filter(step=>step!==s)):toggleStepCompletion(s, doneSteps);
+        const next = (mixing&&onMixComplete||starterFeed)&&actionDone?new Set([...doneSteps].filter(step=>step!==s)):toggleStepCompletion(s, doneSteps);
         if (doneSteps.has(s) && mixing) {
           setActiveBatch(0);
           try { localStorage.setItem(progressKey + ':batch', '0'); } catch {}
@@ -3126,7 +3128,7 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
           </Section>
 
           {event.kind === 'pre_mix' && <StarterStates fr={l === 'fr'} />}
-          {starterCheckHere(event) && <StarterCheck fr={l === 'fr'} onAdjust={onStarterCheck!} />}
+          {starterCheckHere(event) && <StarterCheck fr={l === 'fr'} onFedAgain={onStarterCheck!} />}
           <StepExtras visuals={<StepVisual kind="starter" locale={l} caption={false} />} tips={null} faqKey="starter" coachStepId="starter" coachTitle={title} recipeContext={maestroRecipeContext} styleKey={styleKey} kitchenTemp={kitchenTemp} prefermentType={prefermentType} locale={locale ?? 'en'} ovenType={ovenType}
             inline={index === firstFeed ? undefined : { label: l === 'fr' ? 'Conseils pour le levain' : 'Starter advice' }} />
         </StepCard>;
