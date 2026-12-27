@@ -868,6 +868,13 @@ utils.ts STYLE_FERM_DEFAULTS · SchedulePicker.tsx STYLE_FERM_DEFAULTS · Fermen
   Later bakes: with the whole bulk, a fridge starter at 19 °C got no later bake for a weekday evening. `targetSearch` tries the later days at the requested time with the levers (feed ratios, a little more levain) once no bake from that time on fits, before the odd hours, below 21 °C only (`laterDayLever`).
   Sweeps against f42542e6. B, automatic (`automaticCommercialPlan` + `buildSchedule`, 16,848 baguette plans): 15,409 take 30 minutes, 1,439 keep 15 (byte-identical); 0 kneads moved, 0 fits lost or gained, 0 clashes, night steps or busy steps gained; dose ratio 0.82–1.05, median 1. B, entered amounts (`entryPlan`, 720 entries): 566 fit before and after, 0 kneads moved, 0 night steps or clashes gained. 14 other styles, 5,376 plans: identical.
 
+- **Round 117, part S** (27 Dec 2026; tests `tests/round117s.test.cjs`, phone spec `tests/mobile/round117s.spec.cjs`):
+  (W1) Key times (`recipePlanSteps`) read the whole plan from its first action, as Preparation's bake line does, never from the clock; `keyPlanEvents` keeps the start of a mix under way. An implied starter take-out (`withStarterTakeOut`) is still floored at now.
+  (W2) Customize on a made sourdough recipe keeps its starter answers and feeds (`chooseMode`, supersedes round 6 B2 there); `recipeInputKey` reads a sourdough's method as 'levain' in both modes. Without a recipe the Starter step still asks.
+  (W3) The recipe's own plan is still valid once its flour-and-water rest has begun (`validateKeptStarterPlan`); after the last feed the editor says "Your plan still fits: starter in at 7:15pm." A peak on another day than its feed names the day (`peakNote`).
+  (W4) A fold ticked more than 15 minutes off the plan reads "Folded", with no time (`fold:<id>` in the guide's `:at` record).
+  (S2) `slowRiseLine`: one sentence where a cool or cut-short levain rise ends and the plan has no later shaping: more time out before the fridge, or at bedtime chill it, then 2 hours out before shaping and a later bake (The Sourdough Journey, two-stage bulk).
+
 ## Supabase & Auth
 - Project: mguwsdonfsyioyelseuf (ap-southeast-1) · URL https://mguwsdonfsyioyelseuf.supabase.co
 - Anon key in .env.local (NEXT_PUBLIC_SUPABASE_ANON_KEY) — NEVER commit .env.local

@@ -152,7 +152,7 @@ export function pageTitle(titles: readonly string[], fr: boolean, short: (t: str
 export function isFridgeIn(title: string): boolean {
   return /into the fridge$|^Refrigerate|^Put .* in fridge|au réfrigérateur$|^Apprêt froid$|^Réfrigérer|^Mettre .* au frigo$|^Chill the poolish$/.test(title);
 }
-const isShaping = (title: string) => /^(?:Divide|Shape|Take the dough out and shape|Spread|Roll)|^(?:Diviser|Division|Façonner|Sortir la pâte et façonner|Étaler|Abaisser)/.test(title);
+export const isShaping = (title: string) => /^(?:Divide|Shape|Take the dough out and shape|Spread|Roll)|^(?:Diviser|Division|Façonner|Sortir la pâte et façonner|Étaler|Abaisser)/.test(title);
 const isMix = (title: string) => /^Start Dough$|^Autolyse|^Mix flour|^Pétrir|^Autolyse puis|^Mélangez farine/.test(title);
 const isFeed = (title: string) => /^Feed|feed$|^Rafraîchir|^Last feed|^Final feed|^Dernier rafraîchi/.test(title);
 const isStarterOut = (title: string) => /^Take (?:the )?starter out|^Remove starter|^Sortir le levain/.test(title);
@@ -177,9 +177,10 @@ export function actionDoneLabel(title: string, fr: boolean, clock: string): { to
   return { todo: fr ? `Fait\u00a0: ${what}` : `Done: ${what}`, done: fr ? `${what} · fait à ${clock} · ${undo}` : `${what} · done at ${clock} · ${undo}` };
 }
 
-/** Round 82: a fold page's own control ("Fold done" / « Rabat fait »), and once done "Folded at 9:15pm · Undo". */
-export function foldDoneLabel(fr: boolean, clock: string): { todo: string; done: string } {
-  return { todo: fr ? 'Rabat fait' : 'Fold done', done: fr ? `Rabat fait à ${clock} · Annuler` : `Folded at ${clock} · Undo` };
+/** Round 82: a fold page's own control ("Fold done" / « Rabat fait »), and once done "Folded at 9:15pm · Undo". Round 117
+ *  (W4): `clock` null, a fold ticked more than 15 minutes off the plan, names no time: the baker gave none. */
+export function foldDoneLabel(fr: boolean, clock: string | null): { todo: string; done: string } {
+  return { todo: fr ? 'Rabat fait' : 'Fold done', done: fr ? `Rabat fait${clock ? ` à ${clock}` : ''} · Annuler` : `Folded${clock ? ` at ${clock}` : ''} · Undo` };
 }
 
 /** Round 82: the readiness sign moved to the page of the action that ends the rise: "Before shaping:" / « Avant de

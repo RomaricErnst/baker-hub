@@ -89,9 +89,13 @@ test('dry yeast spoon hints use useful tolerances without pretending an arbitrar
  for(const [g,type] of [[.227,'instant'],[1,'fresh'],[NaN,'instant']])assert.equal(dryYeastSpoonHint(g,type,'en'),'');
 });
 test('Customize after the Simple starter answer asks Custom’s own starter questions',()=>{
- const {writes}=choose({tab:'simple',simpleStarterAnswer:'fridge'},'custom');
+ const {writes}=choose({tab:'simple',simpleStarterAnswer:'fridge',recipeGenerated:false},'custom');
  assert.equal(writes.setSimpleStarterAnswer,null);assert.equal(writes.setLastFedAge,null);assert.equal(writes.setLastFedTime,null);assert.equal(writes.setPlanningMode,'last_fed');
  assert.ok(!('setStarterLocation' in writes),'where the starter is stays a fact');
  assert.ok('confirm:starterLocation' in writes,'and stays answered in Customize (16 Nov 2026 review)');
+ // Round 117 (W2): a made recipe keeps the starter it was planned with, answered, as its oven and flour.
+ const made=choose({tab:'simple',simpleStarterAnswer:'fridge',recipeGenerated:true,starterMature:true},'custom').writes;
+ for(const name of ['setLastFedAge','setLastFedTime','setPlanningMode','setKnownPeakTime','setStarterEvents'])assert.ok(!(name in made),name);
+ assert.equal(made['confirm:starterMature'],'true');assert.equal(made['confirm:starterLocation'],'fridge');
  const kept=choose({tab:'simple',simpleStarterAnswer:null},'custom').writes;assert.ok(!('setLastFedAge' in kept),'real answers are kept');
 });

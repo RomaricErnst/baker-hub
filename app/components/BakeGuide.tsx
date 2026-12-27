@@ -32,7 +32,7 @@ import LearnModal from './LearnModal';
 import { IconPreferment, IconStarter, IconMix, IconBulk, IconCold, IconDivide, IconProof, IconPreheat, IconBake } from './StepIcons';
 import { ovenBackTitle } from '../utils/sharedOven';
 import { starterStepShownTime } from '../utils/sharedStarter';
-import { bulkRiseCheck, bulkRiseCheckLine, laterShapingAt, singleFeedSign, singleFridgeFeed, waitingBalls, waitingBallsLine, ballsRestAt, ballsRestTitle, ballsRestKey, BALLS_REST_ID } from '../utils/readinessSigns';
+import { bulkRiseCheck, bulkRiseCheckLine, laterShapingAt, slowRiseLine, slowRiseUntil, singleFeedSign, singleFridgeFeed, waitingBalls, waitingBallsLine, ballsRestAt, ballsRestTitle, ballsRestKey, BALLS_REST_ID } from '../utils/readinessSigns';
 import { toggleStepCompletion, guideStepSignatures, remapCompletedSteps, clockMark, missedKeyStep, mixClosesAt, openMixQuestion, missedStepQuestion, type ClockStep } from '../utils/guideProgress';
 import { mixingBatchPlan, largeManualDough } from '../utils/mixingBatches';
 import PhaseSummary from './PhaseSummary';
@@ -60,7 +60,7 @@ import { markJustTicked } from '../utils/calmMotion';
 import StepCta from './StepCta';
 import { stepPhoto } from '../utils/stepPhotos';
 import { MIX_ADD_ID } from '../lib/localJournal';
-import { directNeighbours, directStatus as directStatusOf, foldHost, foldStillDue as foldStillDueAt, buildPages, pageIndex, pageSteps, pageTitle, actionDoneLabel, foldDoneLabel, readyBeforeLead, isFridgeIn, type DirectStatus, type GuidePage, type PageItem } from '../utils/directGuide';
+import { directNeighbours, directStatus as directStatusOf, foldHost, foldStillDue as foldStillDueAt, buildPages, pageIndex, pageSteps, pageTitle, actionDoneLabel, foldDoneLabel, readyBeforeLead, isFridgeIn, isShaping, type DirectStatus, type GuidePage, type PageItem } from '../utils/directGuide';
 import { Rail, Dot, Part, GUTTER } from './BakeLine';
 import { resolveArrival, nearestStep, type GuideArrival, type ArrivalOutcome } from '../utils/guideArrival';
 import { formatClock, roundToQuarter, usReader, ukReader, fahrenheitFirst, ukOvenText } from '../utils/units';
@@ -1830,6 +1830,17 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
     fullBulkH: levainBulkFactor === undefined ? undefined : sourdoughBulkH(styleKey, kitchenTemp) * levainBulkFactor })
     ? laterShapingAt({ takeOut: +schedule.divideBallTime, endBy: schedule.coldRetard2Start && schedule.coldRetard2End ? +schedule.coldRetard2End - 2 * 3600000 : +schedule.bakeStart - 3600000, divisionMin: schedule.divisionMinutes ?? 15,
       busy: (from, to) => (lineBlocks ?? []).some(b => busyHit({ id: 'divide', at: new Date(from), end: new Date(to) }, +b.from, +b.to)) }) : null;
+  // Round 117 (S2): the plan holds no later shaping (a dough out of the fridge after work): the step that ends the warm
+  // rise says what to do instead, one sentence, for the same doughs (`bulkRiseCheck`).
+  const slowRise = (title: string, at: number): string => {
+    const fridge = isFridgeIn(title), out = schedule.coldRetard2End ?? schedule.coldRetardEnd;
+    if (riseLater || !hasCold || !out || !(fridge ? bulkExit : !bulkExit && isShaping(title))
+      || !bulkRiseCheck({ isSourdough, shapedAfterCold: true, kitchenTemp, bulkH: schedule.bulkFermHours, fullBulkH: levainBulkFactor === undefined ? undefined : sourdoughBulkH(styleKey, kitchenTemp) * levainBulkFactor })) return '';
+    const doneMin = fridge ? 0 : schedule.divisionMinutes ?? 15;
+    const until = slowRiseUntil({ at, doneMin, endBy: +(fridge ? bulkExit! : out) - (2 * 60 + doneMin) * 60000,
+      busy: t => (lineBlocks ?? []).some(b => busyHit(fridge ? { id: 'cold-in', at: new Date(t) } : { id: 'divide', at: new Date(t), end: new Date(t + doneMin * 60000) }, +b.from, +b.to)) });
+    return slowRiseLine(l === 'fr', fridge ? 'fridge' : 'shape', until ? formatPlanClock(new Date(until), _fmtLocale) : null);
+  };
   const riseCheck = riseLater ? bulkRiseCheckLine(l === 'fr', formatPlanClock(new Date(riseLater), _fmtLocale)) : '';
   // Round 106 (D): cold-proofed balls with a time out of the fridge (Neapolitan, New York): the take-out step's line.
   const ballsWait = !isBread && isTwoPhase && schedule.coldRetard2End ? waitingBalls({ exit: +schedule.coldRetard2End, bake: +schedule.bakeStart, bakeEnd: bakeEnd ? +bakeEnd : null,
@@ -2214,7 +2225,13 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
     const next = new Set(doneFolds); if (next.has(id)) next.delete(id); else next.add(id);
     setDoneFolds(next);
     try { localStorage.setItem(progressKey + ':folds', JSON.stringify([...next])); } catch {}
+    const map = { ...tickedAt }; if (next.has(id)) map[`fold:${id}`] = Date.now(); else delete map[`fold:${id}`];
+    setTickedAt(map); try { localStorage.setItem(progressKey + ':at', JSON.stringify(map)); } catch {}
   };
+  /** Round 117 (W4): a fold's words. Ticked within 15 minutes of the plan it is the plan's fold, at the plan's time; further
+   *  off, "Folded" alone: a tick never states a time the baker did not give ("Folded at 9:15pm", ticked at 9:46pm). */
+  const foldWords = (f: { id: string; at: number }) => { const ticked = tickedAt[`fold:${f.id}`];
+    return foldDoneLabel(l === 'fr', ticked !== undefined && Math.abs(ticked - f.at) > RECORDED_ON_PLAN_MS ? null : formatClock(new Date(batchTimes ? f.at : Math.round(f.at / 900000) * 900000), _fmtLocale)); };
   // Round 76 (B): one word for one moment. A step is "Now" when its time has come (a batch's fold at its own minute,
   // else its quarter hour), the rule Preparation's button has used since round 55; the header reads it too.
   const dueNowAt = (at: number, exact = false, now = Date.now()) => at <= now + 60000 || (!exact && Math.round(at / 900000) * 900000 <= now);
@@ -2568,14 +2585,14 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
   const foldControl = (id: string, atEnd: boolean) => {
     const f = foldTicks.find(x => x.id === id), control = f && !guidePreview ? controlFor(foldKey(id)) : undefined;
     if (!f || !control || atEnd !== (control.place === 'early')) return null;
-    const done = doneFolds.has(id), words = foldDoneLabel(l === 'fr', formatClock(new Date(batchTimes ? f.at : Math.round(f.at / 900000) * 900000), _fmtLocale));
+    const done = doneFolds.has(id), words = foldWords(f);
     const box = <StepDone place={control.place} now={control.place !== 'early' && control.now} done={done} words={done ? words.done : words.todo} fr={l === 'fr'} onTap={() => toggleFold(id)} data={{ 'data-fold-tick': id, 'data-fold-done': done ? 'true' : undefined }}/>;
     return control.place === 'early' ? box : control.host ? createPortal(box, control.host) : null;
   };
   /** Round 82: the rise's readiness sign, on the page of the action that ends it ("Before shaping: Risen by about half…"). */
   const readyBefore = (s: number): ReactNode => {
     if (!readPage || readPage.fold || !readPage.ready.length || readPage.actions[0] !== s) return undefined;
-    return <div data-ready-before><p style={{ margin: '0 0 12px', fontSize: 17, lineHeight: 1.4, color: D.char }}><strong>{readyBeforeLead(titleOfStep(s), l === 'fr')}</strong>{riseReadyText}</p>{confNote('warm') ?? confNote('cool')}</div>;
+    return <div data-ready-before><p style={{ margin: '0 0 12px', fontSize: 17, lineHeight: 1.4, color: D.char }}><strong>{readyBeforeLead(titleOfStep(s), l === 'fr')}</strong>{riseReadyText}{(() => { const x = slowRise(titleOfStep(s), timeOfStep(s)); return x ? <span data-slow-rise> {x}</span> : null; })()}</p>{confNote('warm') ?? confNote('cool')}</div>;
   };
   /** Round 82: when step `s` was done as the guide records it (a tap within 15 minutes of the plan: the plan's time). */
   const recordedClock = (s: number) => { const planned = timeOfStep(s), ticked = tickedAt[String(planned)];
@@ -3383,7 +3400,6 @@ export default function BakeGuide({mixAnswered=false,prefAnswered=false,measure,
               <span><span style={{color:D.terra,fontVariantNumeric:'tabular-nums'}}>{formatClock(new Date(batchTimes ? f.at : Math.round(f.at / 900000) * 900000), _fmtLocale)}</span> · {f.title}{foldCue(f.id) && <span data-fold-cue style={{display:'block',fontSize:14,fontWeight:400,color:D.ash}}>{foldCue(f.id)}</span>}</span>
             </label>; })}
         </div> : readFold && (() => { const f = foldTicks.find(x => x.id === readFold.id); if (!f) return null; const done = doneFolds.has(f.id);
-          const label = foldDoneLabel(l === 'fr', formatClock(new Date(batchTimes ? f.at : Math.round(f.at / 900000) * 900000), _fmtLocale));
           return <div data-fold-ticks style={{margin:'-4px 0 12px'}}>
             {/* Round 110 (2.8): a fold page after the first says how to fold, then its cue, as sentences (it showed the cue alone, a
                 lowercase fragment: "dough should feel more cohesive and resist tearing"). The first fold page carries the rise's own how-to. */}
