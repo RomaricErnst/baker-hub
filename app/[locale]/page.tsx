@@ -2317,6 +2317,14 @@ export default function Home() {
   const generatedRecipeInputKey = useRef<string | null>(null);
   const confirmationAt = useRef(0);
   const restoredInputsPending = useRef(false);
+  // Round 120 (C1), one rule: a recipe just made is never "changed". Whatever the app itself writes after it (a share filled in,
+  // the planner's %) belongs to that recipe, until the baker touches the page.
+  const justMade = useRef(false);
+  useEffect(() => {
+    const touched = () => { justMade.current = false; };
+    window.addEventListener('pointerdown', touched, true); window.addEventListener('keydown', touched, true);
+    return () => { window.removeEventListener('pointerdown', touched, true); window.removeEventListener('keydown', touched, true); };
+  }, []);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => {
     const changed = previousRecipeInputKey.current !== recipeInputKey;
@@ -2325,7 +2333,7 @@ export default function Home() {
     if (recipeGenerated && generatedRecipeInputKey.current === null) generatedRecipeInputKey.current = previousRecipeInputKey.current;
     // Confirming what happened (mixed, fed, made the poolish) is not a change of choices:
     // the recipe follows it without a "You changed your choices" card (17 Nov retention review).
-    if (changed && recipeGenerated && (()=>{try{return Date.now()-confirmationAt.current<3000;}catch{return false;}})()) { generatedRecipeInputKey.current = recipeInputKey; return; }
+    if (changed && recipeGenerated && (justMade.current || (()=>{try{return Date.now()-confirmationAt.current<3000;}catch{return false;}})())) { generatedRecipeInputKey.current = recipeInputKey; return; }
     if (changed && recipeGenerated) {
       setProtocolStale(generatedRecipeInputKey.current !== recipeInputKey);
     }
@@ -5899,6 +5907,7 @@ export default function Home() {
     }
     previousRecipeInputKey.current = recipeInputKey;
     generatedRecipeInputKey.current = recipeInputKey;
+    justMade.current = true;
     setReviewMode(false);
     // Creating a recipe always opens the Recipe; a pending resume-to-Now is for a bake already generated.
     resumeToNow.current = false;
