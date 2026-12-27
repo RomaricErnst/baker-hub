@@ -50,7 +50,8 @@ test('storage fixed to room: the poolish holds its peak dose, the final dough it
  // Round 8 (flour): the bread flour's tolerance no longer divides the yeast again at a fixed plan (× 0.9): the final dough
  // 2.3 → 2.07 g (one more figure so the stages add up to the whole dough).
  // Round 113 (part 3): the baguettes' 30-minute shaping, 2.04 → 1.99 g (tests/poolish-peak.test.cjs), shown "2 g".
- await expect(finalDough(page)).toContainText(/Fresh yeast(?:[\d.]+%)?2 g/);
+ // Round 114: the weight stands before the name.
+ await expect(finalDough(page)).toContainText(/\D2\s?gFresh yeast/);
  await expect(page.locator('[data-whole-dough]')).toContainText('2.2 g'); // 0.2 + 2 g (was 2.5 g)
  const s=await stored(page);
  expect(s.prefGoesInFridge).toBe(false);expect(s.prefOffsetH).toBe(11.25);expect(s.prefermentFlourPct).toBe(20);

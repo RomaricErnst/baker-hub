@@ -51,7 +51,7 @@ for(const fr of [false,true]){
    await expect(page.getByRole('button',{name:L('Start a new bake','Nouvelle fournée'),exact:true})).toHaveCount(0);
    await expect(page.getByRole('heading',{name:L('Start a new bake','Nouvelle fournée'),exact:true})).toBeVisible();
    // Round 94: the card's two lines, the step at 16/700 and the bake at 14/400 (it was one 14/500 row).
-   expect(await rows.first().locator('[data-home-step]').evaluate(n=>[getComputedStyle(n).fontSize,getComputedStyle(n).fontWeight])).toEqual(['18px','600']); // round 114: the time leads (serif), the step under it
+   expect(await rows.first().locator('[data-home-step]').evaluate(n=>[getComputedStyle(n).fontSize,getComputedStyle(n).fontWeight])).toEqual([page.viewportSize().width<=360?'17px':'18px','600']); // round 114: the time leads (serif), the step under it
    await shot(page,`home-3-bakes-${lang}`);
    await more.tap();
    await expect(page.getByRole('heading',{name:L('On this device','Sur cet appareil')}).or(page.getByText(L('My bakes','Mes fournées'),{exact:true})).first()).toBeVisible();

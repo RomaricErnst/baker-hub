@@ -126,6 +126,10 @@ for(const lang of ['en','fr']){
    // Round 78: Preparation's bottom button no longer follows the bake (it is "Next step ›", the next step in order), so the
    // button's pointer has no control to point at there: only the strip's shows.
    void BUTTON;
+   // Round 114: the strip is on the step's page, under which "Have you mixed the dough?" stands; a pointer never shows over
+   // an open question (round 110), so the mix is answered first.
+   const planned=page.locator('[data-late-planned]:visible').first();
+   if(await planned.count())await planned.tap();
    await scrollUntilPointer(page); // round 108: once no title or control is under the bar
    await expect(page.locator('[data-pointer]')).toHaveCount(1,{timeout:15000});
    await expect(page.locator('[data-pointer]')).toHaveAttribute('data-pointer','strip');

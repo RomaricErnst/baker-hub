@@ -31,8 +31,8 @@ async function checkKeyTimes(page,plan,fr){
  expect(keys).toContain('mix');expect(keys.at(-1)).toBe('bake');
  expect(keys.some(k=>/^starter-pre_mix/.test(k))).toBe(true);
  await expect(plan.locator('li[data-key-time="mix"]')).toContainText(fr?/Pétrir la pâte|pétrissage/:/Start Dough/);
- // No lane, strip, curve or slider on the Recipe.
- await expect(plan.locator('[data-bake-line], [data-line-ready], [data-line-starter], [data-starter-strip], svg path')).toHaveCount(0);
+ // No lane, strip, curve or slider on the Recipe. Round 114: the errands' drawn arrow (.bh-chev) is not one.
+ await expect(plan.locator('[data-bake-line], [data-line-ready], [data-line-starter], [data-starter-strip], svg:not(.bh-chev) path')).toHaveCount(0);
  await expect(plan.getByRole('slider')).toHaveCount(0);
  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(page.viewportSize().width);
 }

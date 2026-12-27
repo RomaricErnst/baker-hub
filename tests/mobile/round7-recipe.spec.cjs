@@ -77,12 +77,14 @@ for(const fr of [false,true]){
   expect(boxes.filter(b=>b.text).length).toBeGreaterThan(8);
   const right=boxes[0].right;
   for(const b of boxes){expect(Math.abs(b.right-right),JSON.stringify(b)).toBeLessThanOrEqual(1);expect(b.height,JSON.stringify(b)).toBeLessThan(28);}
-  // The header sits over the two columns, on one line.
-  const header=await page.locator('.bh-recipe-output:visible [data-pct-header]').evaluate(el=>{const [,pct,weight]=el.children;return {pct:pct.getBoundingClientRect().right,height:el.getBoundingClientRect().height,weight:weight.getBoundingClientRect().right};});
-  expect(Math.abs(header.pct-right)).toBeLessThanOrEqual(1);
+  // The header sits over the two columns, on one line. Round 114: weight · name · %; on a phone of 360 px or less the %
+  // stands under its weight (the name keeps the row) and the header is one line of the two words.
+  const narrow=page.viewportSize().width<=360;
+  const header=await page.locator('.bh-recipe-output:visible [data-pct-header]').evaluate(el=>{const [weight,,pct]=el.children;return {pct:pct.getBoundingClientRect().right,height:el.getBoundingClientRect().height,weight:weight.getBoundingClientRect().right};});
+  if(!narrow)expect(Math.abs(header.pct-right)).toBeLessThanOrEqual(1);
   expect(header.height).toBeLessThan(24);
   const grams=await page.locator('.bh-recipe-output:visible [data-grams]').evaluateAll(els=>els.map(el=>el.getBoundingClientRect().right));
-  for(const g of grams)expect(Math.abs(g-header.weight)).toBeLessThanOrEqual(1);
+  for(const g of grams)expect(Math.abs(g-(narrow?right:header.weight))).toBeLessThanOrEqual(1);
   await noOverflow(page);
   expect(errors).toEqual([]);
  });

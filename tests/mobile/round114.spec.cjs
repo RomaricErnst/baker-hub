@@ -1,5 +1,6 @@
 // @ts-check
 const {test,expect}=require('../../.ci-tools/node_modules/@playwright/test');
+const {answerMixFromHome}=require('./answer-mix.cjs');
 const fs=require('node:fs'),path=require('node:path');
 
 // 26 Dec 2026, round 114 (CLAUDE.md): the approved v4 design in the app. Its numbered points and v4's ten tasks, EN/FR at
@@ -163,9 +164,35 @@ for(const lang of ['en','fr']){
  });
 }
 
-test('reduced motion: no tick drawing, no moving photo',async({page})=>{
+test('reduced motion: no tick drawing',async({page})=>{
  await page.emulateMedia({reducedMotion:'reduce'});await open(page,'en',seed('en'),DUE);
- await page.evaluate(()=>{const w=/** @type {any} */(window);w.__vt=0;const d=/** @type {any} */(document),s=d.startViewTransition?.bind(d);if(s)d.startViewTransition=f=>{w.__vt++;return s(f);};});
  await page.locator('[data-home-primary]').first().tap();await page.locator('[data-step-done]:visible').first().tap();
- expect(await page.evaluate(()=>[/** @type {any} */(window).__vt,document.documentElement.classList.contains('bh-just-ticked')])).toEqual([0,false]);
+ expect(await page.evaluate(()=>document.documentElement.classList.contains('bh-just-ticked'))).toBe(false);
 });
+
+// GitHub's iPhone run, 27 Dec 2026: a bake opened from Home could land dimmed, its page taking no tap, or without its step
+// (the opening waited for a photo's motion; the motion is gone). A baker taps fast: the card twice, the step at once, Back.
+for(const lang of ['en','fr'])for(const [name,at,step] of [['a step with a photo',DUE,['Start Dough','Pétrir la pâte']],['a step without one','2026-12-25T17:20',['Take the dough out of the fridge','Sortir les pâtons']]]){
+ test(`${lang}: Home opens the bake at once (${name}): the card tapped twice, the step at once, Back and again`,async({page})=>{
+  const fr=lang==='fr';
+  await open(page,lang,seed(lang),at);
+  // The take-out: the mix is answered first ("as planned"), else Home asks about it.
+  if(at!==DUE)await answerMixFromHome(page);
+  const card=page.locator('[data-home-primary]').first(),title=page.locator('[data-direct-title]:visible');
+  const live=async()=>{await expect(title).toHaveText(step[fr?1:0]);await expect(page.locator('[inert]')).toHaveCount(0);
+   expect((await page.evaluate(()=>JSON.parse(localStorage.getItem('bh_session_v1')||'{}'))).protocolStale).not.toBe(true);};
+  const strip=page.locator('[data-all-steps]:visible').first(),steps=page.locator('[data-all-steps-sheet]');
+  await expect(card).toBeVisible();
+  const box=await card.boundingBox(),x=box.x+box.width/3,y=box.y+box.height/3;
+  await page.touchscreen.tap(x,y);await page.touchscreen.tap(x,y);
+  await live();
+  await strip.tap();await expect(steps).toBeVisible();
+  await page.keyboard.press('Escape');await expect(steps).toBeHidden();
+  // Back (the phone's own) shows the bakes to start; Forward is the bake again, and it takes a tap at once.
+  await page.goBack();await expect(page.locator('.bh-opening-choice:visible').first()).toBeVisible();
+  await page.goForward();
+  await strip.tap();await expect(steps).toBeVisible();
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(700);await live();
+ });
+}

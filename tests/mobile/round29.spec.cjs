@@ -140,7 +140,8 @@ test.describe('round 29 (en-US)',()=>{
   const list=page.locator('[data-batch-amounts]:visible').first();
   await expect(list).toBeVisible({timeout:20000});
   const text=await list.innerText();
-  expect(text).toMatch(/Salt\s*(?:·\s*)?\n?\s*[\d ⅛¼⅜½⅝¾⅞]+ tsp table salt · \d+ g/);
+  // Round 114: the amount stands over the name.
+  expect(text).toMatch(/[\d ⅛¼⅜½⅝¾⅞]+\s+tsp table salt · \d+\s+g\s*\n\s*Salt/);
   expect(text).not.toMatch(/[\d.]+ oz\s*\n?\s*Salt/);
   await page.screenshot({path:test.info().outputPath('r29-h1-preparation.png'),fullPage:true});
  });

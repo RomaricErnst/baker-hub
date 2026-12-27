@@ -52,7 +52,7 @@ for(const lang of ['en','fr']){
    // Default off (weight first), on the heading's line, right-aligned.
    await expect(pct).toHaveAttribute('aria-pressed','false');await expect(cups).toHaveAttribute('aria-pressed','false');
    // Round 93 (owner's design): no plus signs; "Baker's %" ("%" under 360 px) and "Cups", inside the ingredients card.
-   await expect(pct).toHaveText(page.viewportSize().width<360?'%':L('Baker\'s %','% boulanger'),{useInnerText:true});await expect(cups).toHaveText(L('Cups','Tasses'),{useInnerText:true});
+   await expect(pct).toHaveText(page.viewportSize().width<360?L('Baker\'s %','En %')/* round 114: words at 320 too */:L('Baker\'s %','% boulanger'),{useInnerText:true});await expect(cups).toHaveText(L('Cups','Tasses'),{useInnerText:true});
    await expect(page.locator('[data-pct-header]:visible')).toHaveCount(0);
    await expect(page.locator('[data-cups]:visible')).toHaveCount(0);
    const heading=await page.locator('#bh-whole-dough-title:visible').boundingBox(), chip=await cups.boundingBox();
@@ -61,7 +61,7 @@ for(const lang of ['en','fr']){
    expect(chip.x+chip.width).toBeLessThanOrEqual(page.viewportSize().width-15);
    const before=await listText(page);
    await pct.tap();
-   await expect(pct).toHaveAttribute('aria-pressed','true');await expect(pct).toHaveText(new RegExp('^\\s*'+(page.viewportSize().width<360?'%':L('Baker\'s %','% boulanger'))+'\\s*$'),{useInnerText:true});
+   await expect(pct).toHaveAttribute('aria-pressed','true');await expect(pct).toHaveText(new RegExp('^\\s*'+(page.viewportSize().width<360?L('Baker\'s %','En %')/* round 114: words at 320 too */:L('Baker\'s %','% boulanger'))+'\\s*$'),{useInnerText:true});
    await expect(page.locator('[data-view-said]:visible, [data-view-said]').first()).toHaveText(L('Percentages shown','Pourcentages affichés'));
    await expect(page.locator('[data-pct-header]:visible')).toHaveCount(1);
    await cups.tap();

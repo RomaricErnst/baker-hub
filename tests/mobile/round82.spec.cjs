@@ -83,7 +83,7 @@ for(const lang of ['en','fr']){
   // Coordinator 3 (a): one time for one fact: the tap within 15 minutes is recorded at the plan's 22:45; until 22:45 has
   // passed the bar says the plain rest state (never "since" a time still ahead), then "since 10:45pm".
   const navBar=page.locator('.bh-bake-navigator-trigger').first();
-  await expect(navBar).toContainText(L('out 5:15pm','sortie 17h15'));
+  await expect(navBar).toContainText(L('out at 5:15pm','sortie à 17h15')/* round 114: said in full, for a screen reader */);
   await expect(navBar).not.toContainText(L('since','depuis'));
   // Coordinator 4 (b): nothing is due (the dough rests until the take-out): the green "Next", no "Back to".
   await expect(page.locator('[data-direct-back-to-due]:visible')).toHaveCount(0);

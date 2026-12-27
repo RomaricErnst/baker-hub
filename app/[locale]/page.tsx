@@ -65,7 +65,6 @@ import { scalePicks, allPicksBaked, BAKED_COUNTS_FROM_MS } from '../utils/pizzaP
 import { bakeTitleName } from '../utils/bakeTitle';
 import { setPercent } from '../utils/yeastMeasure';
 import { planChanges, PLAN_CHANGES_SHOWN, type PlanChange, type PlanSnapshot } from '../utils/planChanges';
-import { movePhotoInto } from '../utils/calmMotion';
 import { journalTitle, RemovedUndo } from '../components/BakeJournal';
 import { useReloadOnNewDeployment } from '../hooks/useReloadOnNewDeployment';
 import { noteJournalNavigation, pendingJournalRemoval, subscribeJournalRemoval, undoJournalRemoval, removeJournalBake, finalizeJournalRemoval } from '../lib/journalRemoval';
@@ -4282,14 +4281,14 @@ export default function Home() {
       {removal && removedRowIndex === 0 && removal}
       {p && pp && (() => { const photo = photoOf(p), began = startedAt(p); return <div className="bh-home-card" data-due={due(p) || undefined}>
         <button type="button" data-home-primary data-live-bake={p.entry.id} data-live-jar={p.jarWith?.length ? p.jarWith.map(entry => entry.id).join(' ') : undefined} data-live-ask={p.ask}
-          aria-label={[lead(p), pp.name, ...(p.ask ? [dueLine(p)] : pp.tail ? [pp.tail] : [])].join(' · ')} onClick={event => movePhotoInto(event.currentTarget.querySelector('.bh-home-photo'), () => openHomeBake(p))}>
+          aria-label={[lead(p), pp.name, ...(p.ask ? [dueLine(p)] : pp.tail ? [pp.tail] : [])].join(' · ')} onClick={() => openHomeBake(p)}>
           {photo && <span className="bh-photo bh-home-photo" data-home-photo><img src={photo} alt="" decoding="async" fetchPriority="high"/></span>}
           <span className="bh-home-panel">
             {p.ask || p.cooling ? <><span data-home-step className="bh-home-question">{p.ask ? lead(p) : p.label}</span>
               <span data-home-time className="bh-home-line">{p.ask ? (line => line[0].toUpperCase() + line.slice(1))(dueLine(p)) : sliceWords(p.cooling!.kind, p.cooling!.slice === null ? null : whenOf(p.cooling!.slice), fr)}</span></>
             : <><span data-home-time className={began ? 'bh-home-question' : 'bh-home-time'}>{began ? `${fr ? 'Début ' : 'Started '}${whenOf(began)}` : whenOf(p.at)}</span>
               <span data-home-step className="bh-home-line">{`${began ? '' : word(p)}${stepOf(p)}`}</span></>}
-            <span data-home-name className="bh-home-name">{[pp.name, pp.tail].filter(Boolean).join(' · ')}</span>
+            <span data-home-name className="bh-home-name">{[pp.name, pp.tail.replace(/(\d) /g, '$1\u00a0')].filter(Boolean).join(' · ')}</span>
           </span>
         </button>
         {more(p.entry)}

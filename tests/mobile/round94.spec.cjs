@@ -54,8 +54,8 @@ const shot=async(page,name,lang)=>{const w=page.viewportSize().width;if(w===390|
 const noOverflow=async page=>expect(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth)).toBe(true);
 /** Row labels: one line, the lead (time · step, or the action) never cut. */
 async function oneLineRows(page){
- // The card's name line: the name may shorten, the quantity or the due time never ("· due at 8:00pm").
- for(const line of await page.locator('[data-home-name]').all())expect(await line.evaluate(el=>el.scrollWidth<=el.clientWidth+1&&el.getBoundingClientRect().height<30)).toBe(true);
+ // Round 114: the card's name line is never cut; on a 320 px phone a long name takes a second line.
+ for(const line of await page.locator('[data-home-name]').all())expect(await line.evaluate(el=>el.scrollWidth<=el.clientWidth+1&&el.getBoundingClientRect().height<(innerWidth<=360?46:30))).toBe(true);
  for(const row of await page.locator('[data-home-row]').all()){
   if(await row.getAttribute('data-home-row')==='soon'){const h=await row.locator('[data-row-lead]').first().evaluate(el=>({h:el.getBoundingClientRect().height,lh:parseFloat(getComputedStyle(el).lineHeight)||20,sw:el.scrollWidth,cw:el.clientWidth}));
   expect(h.h).toBeLessThan(h.lh*1.6);expect(h.sw).toBeLessThanOrEqual(h.cw+1);}

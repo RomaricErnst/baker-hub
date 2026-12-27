@@ -16,7 +16,7 @@ It supersedes the layout, sizes and labels in older notes below; rules, engines 
 - **My bakes** (`MyBakes`, a full page in the Menu's dialog): to come, the draft, baked; device and account in one list, once each. A row opens the bake, "···" its page; a draft can be deleted, with Undo. The bake's page (`JournalEntrySheet`): rating with named ends, the note kept as typed, photos, Share without an account (`JournalShare`), Done, or Bake again when it was rated before.
 - **Share card:** cream with the ring (`bakeRing.ts`: from the plan's own moments, not drawn without them), or the baker's photo over a solid dark panel; amounts and flour are off until chosen.
 - **No glyphs:** `Chevron`, `Arrow`, `MoreDots`, `Tick`, `StepSign` are drawn. Text actions are `.bh-act` (brown, 44 px, no underline); a link inside a sentence keeps its underline.
-- **Two motions** (`calmMotion.ts`), off under reduced motion: Home's photo into the step's (View Transition, 340 ms), the tick drawn while the strip's dot slides.
+- **One motion** (`calmMotion.ts`), off under reduced motion (nothing moves on a path that opens or restores a bake: a photo carried from Home into the step could delay the opening on an iPhone): the tick drawn while the strip's dot slides.
 - Serif: Georgia, then Gelasio (self-hosted, OFL). Tests: `tests/round114.test.cjs`, `tests/mobile/round114.spec.cjs`.
 
 ## NVM / Node Setup

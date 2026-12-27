@@ -157,7 +157,8 @@ for(const lang of ['en','fr']){
    // A step read early says so, and its tick is plain.
    // Round 81 (coordinator): on the step's time line, "· in 24 h 15" (its time is not said a second time).
    await expect(openStep(page).locator('[data-direct-when] [data-not-yet]')).toHaveText(L(/^\s·\sin\s\d/,/^\s·\sdans\s\d/)); // Round 108: the countdown's spaces are no-break, so it never wraps; \s matches both.
-   await expect(openStep(page).locator('[data-step-done-plain]')).toHaveCount(1);
+   // Round 114 (coordinator): the poolish is still to make, so a step after it offers no tick yet.
+   await expect(openStep(page).locator('[data-step-done-plain]')).toHaveCount(0);
    // C: the strip: places in words, the preferment as one, Now and the time left; no dots, no counts.
    const line=page.locator('section[data-direct-step]:visible [data-all-steps]') /* round 114: the strip is on the step's page */;
    await expect(line.locator('[data-strip-seg="pref"]')).toContainText('Poolish');

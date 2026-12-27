@@ -34,7 +34,7 @@ async function generate(page,fr,at){
 }
 async function noOverflow(page){expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1)).toBe(true);}
 /** No chip or chip label wraps: one line box each. */
-async function oneLine(loc){for(const el of await loc.all())expect(await el.evaluate(e=>{const r=document.createRange();r.selectNodeContents(e);const lines=new Set([...r.getClientRects()].filter(x=>x.width>1).map(x=>Math.round(x.top)));return lines.size;})).toBeLessThanOrEqual(1);}
+async function oneLine(loc){for(const el of await loc.all())expect(await el.evaluate(e=>{const r=document.createRange();r.selectNodeContents(e);const lines=new Set([...r.getClientRects()].filter(x=>x.width>1&&x.height>14/* round 114: not the chip's 12 px drawn arrow */).map(x=>Math.round(x.top)));return lines.size;})).toBeLessThanOrEqual(1);}
 
 // Round 114: no typed ✓ or ▾: a pressed chip is filled, a chevron is drawn.
 for(const lang of ['en','fr']){
@@ -61,7 +61,7 @@ for(const lang of ['en','fr']){
    await expect(footer.getByRole('button',{name:L('Why these steps','Pourquoi ces étapes'),exact:true})).toHaveCount(0);
    const tips=footer.getByRole('button',{name:L(/tips$/,/^Astuces/)});
    const ask=footer.getByRole('button',{name:L('Ask about this step','Poser une question sur cette étape'),exact:true});
-   await expect(tips).toHaveText(L('Tips','Astuces'));await expect(ask).toHaveText(L('Ask about this step','Poser une question sur cette étape'));
+   await expect(tips).toHaveText(L('Tips','Astuces'));await expect(ask).toHaveText(L('Ask about this step','Poser une question')); // round 114: shorter in French; its accessible name keeps the step
    for(const c of [tips,ask]){expect((await c.boundingBox()).height).toBeGreaterThanOrEqual(44);await expect(c).toHaveAttribute('aria-pressed','false');}
    await oneLine(footer.locator('button'));
    // While the step is open its header does not repeat the folds.
@@ -151,7 +151,7 @@ for(const lang of ['en','fr']){
    await openPreparation(page,fr); // round 114: from "Your bake" (before the plan starts the Recipe's button is the Pizza menu)
    // Round 78: Preparation opens on its first step, Start Dough (a preview from the Recipe).
    await expect(page.locator('[data-direct-title]:visible')).toHaveText(L('Start Dough','Pétrir la pâte'));
-   const flourRow=page.locator('[data-batch-amounts] > div').filter({hasText:L('Flour','Farine')}).first();
+   const flourRow=page.locator('[data-batch-amounts] [data-amount]').filter({hasText:L('Flour','Farine')}).first();
    await expect(flourRow).toContainText(/\d[\d,.]*\s?g/);
    await expect(flourRow.locator('[data-use-now-vol]')).toContainText(L('cup','tasse'));
   });

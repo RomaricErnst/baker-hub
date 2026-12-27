@@ -407,7 +407,7 @@ for(const bread of [true,false])test(`late ${bread?'bread fillings':'pizza toppi
  await toPrepToppings();
  await expect(page.locator('section[data-direct-step]:visible')).toHaveCount(0);
  await navigate(page,'Préparation');
- await expect(current).toHaveAttribute('data-guide-title','Pétrir la pâte')/* the section opens on the step due, never on one read ahead */;
+ await expect(current).toHaveAttribute('data-guide-title','Pointage')/* Round 114: the mix is ticked above, so the step due is the rise; never one read ahead */;
  expect(await page.evaluate(()=>Object.fromEntries(Object.entries(localStorage).filter(([key])=>key.startsWith('bh_guide_done_v2:')&&!key.endsWith(':view'))))).toEqual(progress);
  await expect.poll(async()=>bread?(await stored(page))?.sandwichParty?.qtys?.['baguette-jambon-beurre']:Object.values((await stored(page))?.pizzaParty?.qtys||{}).reduce((sum,n)=>sum+n,0)).toBe(2);
  const after=await stored(page);
@@ -425,13 +425,13 @@ for(const bread of [true,false])test(`late ${bread?'bread fillings':'pizza toppi
  if(!bread){
   // The standard bar (round 20): back to the shopping list.
   await page.getByRole('button',{name:'Retour aux courses',exact:true}).filter({visible:true}).last().tap();
-  await navigate(page,'Cuisson & service');await openLastCookingRow(page);await page.locator('[data-cook-pizzas]:visible').tap(); // round 114: from the list, its own way back
+  await navigate(page,'Cuisson & service'); // round 114: from "Votre fournée"; it opens on the pizzas it was left on
  }else await page.getByRole('button',{name:'Revenir à l’assemblage →',exact:true}).tap();
  await expect(page.locator('.bh-navigator-current')).toContainText('Cuisson & service');
  if(bread)await expect(page.getByRole('button',{name:'Un sandwich prêt',exact:true})).toBeVisible();
  else await expect(page.getByRole('button',{name:'Guide de cuisson',exact:true}).filter({visible:true})).toBeVisible();
  await navigate(page,'Préparation');
- await expect(current).toHaveAttribute('data-guide-title','Pétrir la pâte')/* the section opens on the step due, never on one read ahead */;
+ await expect(current).toHaveAttribute('data-guide-title','Pointage')/* the section opens on the step due (the mix is ticked), never on one read ahead */;
  expect(await page.evaluate(()=>Object.fromEntries(Object.entries(localStorage).filter(([key])=>key.startsWith('bh_guide_done_v2:')&&!key.endsWith(':view'))))).toEqual(progress);
  await noOverflow(page);
  // The recommended forward path must include dough and baking, not jump

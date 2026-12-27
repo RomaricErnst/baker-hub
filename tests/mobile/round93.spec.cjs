@@ -131,7 +131,7 @@ for(const lang of ['en','fr']){
   const pct=head.getByRole('button',{name:L('Show baker’s percentages','Afficher les pourcentages du boulanger'),exact:true});
   const cups=head.getByRole('button',{name:L('Show cups, approximate','Afficher les tasses, approximatives'),exact:true});
   const narrow=page.viewportSize().width<360;
-  await expect(pct).toHaveText(narrow?'%':L('Baker\'s %','% boulanger'),{useInnerText:true});
+  await expect(pct).toHaveText(narrow?L('Baker\'s %','En %')/* round 114: words at 320 too */:L('Baker\'s %','% boulanger'),{useInnerText:true});
   await expect(cups).toHaveText(L('Cups','Tasses'),{useInnerText:true});
   // The heading and the chips on one line (the header is one 44 px row).
   const h=await head.evaluate(e=>e.getBoundingClientRect().height);expect(h).toBeLessThan(60);

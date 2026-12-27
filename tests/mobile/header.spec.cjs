@@ -18,7 +18,8 @@ async function verifyHeader(page, testInfo, state) {
   await expect(header).toHaveCSS('height', '56px');
   // Round 114: three controls, Home · the section (what is on screen, and what is next) · Menu; the wordmark is Home's only.
   for (const className of ['[data-logo-home]', '.bh-bake-navigator-trigger', '.bh-header-menu']) await expect(header.locator(className)).toBeVisible();
-  await expect(header.locator('.bh-header-menu')).toHaveCSS('font-size', '16px');
+  // Round 114: 15 px on a 320 px phone, so the section's name and its line keep their room.
+  await expect(header.locator('.bh-header-menu')).toHaveCSS('font-size', page.viewportSize().width <= 360 ? '15px' : '16px');
   const geometry = await header.evaluate(el => {
     const rect = node => {
       const r = node.getBoundingClientRect();

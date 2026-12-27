@@ -64,11 +64,12 @@ for(const lang of ['en','fr']){
   await expect(page.locator('[data-why-recipe] summary')).toHaveText(L('Why this recipe?','Pourquoi cette recette\u00a0?'));
   // A tap lands on what it reads: the summary's text (round 105: the pointer under it is gone).
   expect(await page.evaluate(()=>{const hit=sel=>{const el=document.querySelector(sel);const r=el.getClientRects()[0];return document.elementFromPoint(r.left+r.width/2,r.top+r.height/2)?.closest('button');};
-   return [hit('[data-summary-edit] span')?.hasAttribute('data-summary-edit')];})).toEqual([true]);
+   return [hit('[data-summary-edit]')?.hasAttribute('data-summary-edit')];/* round 114: its words are the button's own */})).toEqual([true]);
   await noOverflow(page);
   await summary.tap();
-  await expect(page.getByRole('heading',{level:1,name:L('What would you like to change?','Que souhaitez-vous modifier\u00a0?'),exact:true})).toBeVisible();
-  // "Edit choices" opens the same screen.
+  // Round 114: the quantity opens the quantity itself; every choice stays behind "Edit choices".
+  await expect(page.locator('#quantity-count')).toHaveValue('4');
+  // "Edit choices" opens the choices.
   await page.locator('.bh-step-actions:visible').getByRole('button',{name:L('Back to Recipe','Retour à la recette')}).first().tap();
   await toRecipe(page,fr);
   await bar(page).getByRole('button').first().tap();

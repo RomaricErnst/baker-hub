@@ -53,8 +53,11 @@ test('no glyph arrows, ticks or pencils on the screens this round drew',()=>{
  }
 });
 
-test('the two motions stand down under reduced motion',()=>{
+test('the one motion stands down under reduced motion',()=>{
  const m=read('app/utils/calmMotion.ts');a.match(m,/prefers-reduced-motion: reduce/);
+ // Nothing moves on a path that opens or restores a bake: Home's card opens it in the tap itself.
+ a.doesNotMatch(m+read('app/[locale]/page.tsx')+read('app/globals.css'),/startViewTransition|view-transition|movePhotoInto/);
+ a.match(read('app/[locale]/page.tsx'),/data-home-primary[\s\S]{0,700}?onClick=\{\(\) => openHomeBake\(p\)\}/);
  a.match(read('app/globals.css'),/@media \(prefers-reduced-motion: no-preference\) \{\n  \.bh-just-ticked/);
 });
 
