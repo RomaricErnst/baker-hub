@@ -417,7 +417,11 @@ export function sourdoughBulkH(styleKey: string, kitchenTemp: number): number {
  *  under The Sourdough Journey's 11.5–13 h (a 75 % rise, the dough at the kitchen's temperature throughout; this dough
  *  leaves the bowl near 24 °C). Below 18 °C the ratio is held: no published point. The starter % scales it as today's. */
 export const COOL_BULK_FROM_C = 24;
-/** Round 120: less levain for a rise that lasts the night, in a kitchen up to 21 °C. */
+/** Round 120: a rise that lasts the night on the counter, with less levain, in a kitchen up to 21 °C. Published: Forkish
+ *  (FWSY, Overnight Country Blonde: 12–15 h at about 21 °C with 12 % prefermented flour), King Arthur (Easy Everyday: about
+ *  9 % starter, 15–16 h near 18 °C), The Pantry Mama (10 % up to 21 °C, 15–20 % in a cold room, overnight, shaped in the
+ *  morning). The hours are the app's own (starterBulkFactor × coolBulkStretch). The shaped loaf then waits in the fridge:
+ *  8–12 h (King Arthur), 8–16 h (The Perfect Loaf). Tried from the highest, the nearest to the usual amount. */
 export const OVERNIGHT_RISE_MAX_C = 21, OVERNIGHT_SHAPED_COLD_MAX_H = 16;
 export function overnightStarterPcts(kitchenTemp: number): number[] {
   return kitchenTemp <= OVERNIGHT_RISE_MAX_C ? [20, 17.5, 15, 12.5, 10, 7.5] : [];

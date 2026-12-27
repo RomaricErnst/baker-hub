@@ -71,4 +71,28 @@ for(const fr of [false,true]){const L=(en,f)=>fr?f:en,lang=L('en','fr');test.des
   const s=await session(page);expect(s.protocolStale??false).toBe(false);expect(s.lastFedAge).toBe('days45');
   await noOverflow(page);await shot(page,`a3-updated-${lang}`);
  });
+
+ test('B: at 19 °C, dinner between two working days: the loaf rises overnight with less starter, shaped before work',async({page})=>{
+  test.setTimeout(120000);
+  await open(page,'plan','2027-01-11T12:50:00Z',fr);
+  await nav(page,L(/^Recipe/,/^Recette/));
+  await expect(page.locator('[data-overnight-rise]')).toHaveCount(0);
+  await page.locator('[data-summary-time]:visible').first().tap();
+  await page.locator('input[type=datetime-local]:visible').first().fill('2027-01-13T20:30');
+  await expect.poll(async()=>(await session(page)).autoStarterPct,{timeout:60000}).toBe(15);
+  await page.getByRole('button',{name:L(/^Update recipe/,/^Mettre à jour la recette/)}).last().tap();
+  const line=page.locator('[data-overnight-rise]:visible');
+  await expect(line).toHaveText(L('Rises overnight on the counter, with less starter.','Pousse toute la nuit hors du frigo, avec moins de levain.'),{timeout:30000});
+  await expect(page.locator('[data-cool-kitchen-note]')).toHaveCount(0);
+  await expect(page.getByText(L('6:30am','6h30')).filter({visible:true}).first()).toBeVisible();
+  await line.scrollIntoViewIfNeeded();await noOverflow(page);await shot(page,`b-recipe-${lang}`);
+  const made=plan(await session(page));
+  // The same plan after a reload and with the bake time opened again.
+  await page.waitForTimeout(2500);await page.reload();await enter(page);await nav(page,L(/^Recipe/,/^Recette/));
+  await expect(line).toBeVisible();
+  await page.locator('[data-summary-time]:visible').first().tap();await page.waitForTimeout(3000);
+  await expect(page.locator('[data-simple-decision]')).toHaveCount(0);
+  const s=await session(page);expect(plan(s)).toEqual(made);expect(s.autoStarterPct).toBe(15);expect(s.protocolStale??false).toBe(false);
+  await noOverflow(page);
+ });
 });}
