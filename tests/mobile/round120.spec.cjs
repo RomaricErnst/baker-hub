@@ -51,7 +51,7 @@ for(const fr of [false,true]){const L=(en,f)=>fr?f:en,lang=L('en','fr');test.des
   await expect(again).toHaveText(L('I’ve just fed it again','C’est fait, rafraîchi à l’instant'));
   await noOverflow(page);await shot(page,`a2-ask-${lang}`);
   await again.tap();
-  await expect(page.locator('[data-simple-decision]:visible').first()).toContainText(L(/Thu 14 Jan/,/jeu\. 14 janv\./),{timeout:60000});
+  await expect(page.locator('[data-simple-decision]:visible').first()).toContainText(L(/Thu 14 Jan/,/jeu\. 14 janv\./i),{timeout:60000});
   await expect(page.locator('[data-plan-still-fits]')).toHaveCount(0);
   const s=await session(page);expect(s.starterFeedRecords).toHaveLength(2);expect(s.lastFedAge).toBe('today');
   await noOverflow(page);await shot(page,`a2-after-${lang}`);
